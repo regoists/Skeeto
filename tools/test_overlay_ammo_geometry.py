@@ -93,7 +93,7 @@ int main(){
         )
         subprocess.run(["cmd", "/c", "run.bat"], cwd=folder, check=True)
 
-    proxy = (ROOT / "src/skeeto/core/skeeto_proxy.cpp").read_text(encoding="utf-8-sig")
+    proxy = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
     clamp_add = block(proxy, r"^static int ClampAdd\(")
     migration = block(proxy, r"^\s*if \(hadAmmoArcOverlayOffX && !hadAmmoArcOverlaySide\)")
     migrate_source = r'''

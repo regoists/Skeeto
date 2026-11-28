@@ -1,0 +1,12 @@
+#pragma once
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <Windows.h>
+
+void KillStreakHudPaint();
+void KillStreakHudClear();
+void KillStreakHudResetPos();
+void KillStreakHudNudgeScreen(int dx, int dy);
+void KillStreakHudOnSpecialDeath(const char* victimName);
+void KillStreakHudInvalidateFont();

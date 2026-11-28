@@ -130,7 +130,7 @@ int main() {
 class KeyboardSection(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source=(ROOT/'src/skeeto/core/skeeto_proxy.cpp').read_text(encoding='utf-8-sig')
+        source=(ROOT/'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
         cls.temp=tempfile.TemporaryDirectory(prefix='skeeto-kb-'); out=Path(cls.temp.name)
         cpp=out/'test.cpp'; cpp.write_text(HARNESS+block(source,r'^static void KbListSectionTick\(\) \{')+FIXTURES,encoding='utf-8')
         vswhere=Path(os.environ['ProgramFiles(x86)'])/'Microsoft Visual Studio/Installer/vswhere.exe'
@@ -175,7 +175,7 @@ class KeyboardSection(unittest.TestCase):
 class KeyboardSectionContents(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source=(ROOT/'src/skeeto/core/skeeto_proxy.cpp').read_text(encoding='utf-8-sig')
+        source=(ROOT/'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
         harness=r'''#include <windows.h>
 #include <cstdio>
 #include <cstring>

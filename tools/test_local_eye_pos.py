@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
-    source = (ROOT / "src/skeeto/core/skeeto_proxy.cpp").read_text(encoding="utf-8")
+    source = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8")
     at = source.index("bool LocalEyePos(float* outEye) {")
     end = source.index("\n}", at) + 2
     fixture = r'''

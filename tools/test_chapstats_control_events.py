@@ -70,7 +70,7 @@ int main(){
 
 class ChapterControlEvents(unittest.TestCase):
     def test_carry_pummel_release_and_score_toasts(self):
-        source = (ROOT / 'src/skeeto/core/skeeto_proxy.cpp').read_text(encoding='utf-8-sig')
+        source = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
         code = '#include <windows.h>\n#include <cstdint>\n#include <cstdio>\n#include <cstring>\n'
         for pattern in (r'^enum \{\s*\n\s*kCsCi', r'^struct ChapStatsRec \{',
                 r'^enum ChapStatsScoreToastKind', r'^enum ChapStatsScoreDetail'):

@@ -162,8 +162,8 @@ def main():
         menu=(CORE/"skeeto_plugins_menu.h").read_text(encoding="utf-8")
         prefix=menu.split('static const wchar_t* PluginStateText',1)[0]
         helpers=['PluginMenuSnapshotReady','PluginMenuPageCount','PluginMenuRefresh','PluginMenuPaintPump','PluginMenuEnter','PluginMenuStep','PluginMenuAdjust']
-        key_handler=definition((CORE/"skeeto_proxy.cpp").read_text(encoding="utf-8"),'MenuEatsButtonCode')
-        sub_sync=definition((CORE/"skeeto_proxy.cpp").read_text(encoding="utf-8"),'MenuSubSync')
+        key_handler=definition((CORE/"skeeto_client_runtime.cpp").read_text(encoding="utf-8"),'MenuEatsButtonCode')
+        sub_sync=definition((CORE/"skeeto_client_runtime.cpp").read_text(encoding="utf-8"),'MenuSubSync')
         (tmp/"menu_adapter.inc").write_text(prefix+'\n'.join(definition(menu,name) for name in helpers)+'\n'+key_handler+'\n'+sub_sync,encoding="utf-8")
         (tmp / "c_header.c").write_text('#include "skeeto_plugin_api.h"\n_Static_assert(sizeof(void*)==4,"x86");\n_Static_assert(sizeof(SktPluginInfo)==44,"ABI");\n_Static_assert(sizeof(SktMenuItem)==80,"ABI");\nint main(void){return 0;}\n', encoding="utf-8")
         commands = [f'@call "{vs}/VC/Auxiliary/Build/vcvarsall.bat" x86 >nul', '@if errorlevel 1 exit /b 1']

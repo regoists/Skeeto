@@ -1,7 +1,9 @@
 // Homepage layout nest: bounded data, validation and standalone UI serialization.
 // Included only by proxy; no engine calls, file scans or recurring allocations.
 #pragma once
+#include <cmath>
 #include "skeeto_menu_params.h"
+#include "skeeto_mainui_services.h"
 
 static constexpr char kSkeetoDeveloperUrl[] = "https://space.bilibili.com/424692729?spm_id_from=333.1007.0.0";
 static constexpr char kSkeetoOpenSourceUrl[] = "https://github.com/regoists/Skeeto";
@@ -91,7 +93,7 @@ static bool MainUiGameTokens(const char* p,MainUiGameSpec* out){
  }if(!v.count)return false;if(out)*out=v;return true;
 }
 static bool MainUiGameName(const char* p){if(!p||!*p||strlen(p)>=48)return false;for(;*p;++p)if(!isalnum((unsigned char)*p)&&*p!='_')return false;return true;}
-static bool MainUiGameNumber(const char* p){char* end=nullptr;float n=strtof(p,&end);return end!=p&&!*end&&_finite(n)&&n>=-1e9f&&n<=1e9f;}
+static bool MainUiGameNumber(const char* p){char* end=nullptr;float n=strtof(p,&end);return end!=p&&!*end&&std::isfinite(n)&&n>=-1e9f&&n<=1e9f;}
 static bool MainUiNativeRouteValid(const char* p){
  const char* fixed[]={"Video","Audio","KeyboardMouse","MultiplayerSettings","SteamController","CloudSettings","Addons","StatsAndAchievements","Leaderboards_survival","DeveloperCommentary","Credits","ChooseChallengeMode","OpenServerBrowser"};
  for(auto name:fixed)if(!strcmp(p,name))return true;

@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def implementation(name, fragment):
     marker = f"namespace {name} {{"
-    for path in (ROOT / "src/skeeto/core/skeeto_proxy.cpp",):
+    for path in (ROOT / "src/skeeto/core/skeeto_skviewmodel.h",):
         if not path.exists():
             continue
         text = path.read_text(encoding="utf-8-sig")

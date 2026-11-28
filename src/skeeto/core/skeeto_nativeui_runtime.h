@@ -368,7 +368,7 @@ static void TickTarget(int target,unsigned wanted,unsigned revision,int sw,int s
     s.wasEnabled=enabled;s.revision=revision;s.sw=sw;s.sh=sh;
 }
 }
-static void NativeUiPaintPump(int mode) {
+inline void NativeUiPaintPump(int mode) {
     using namespace sknativeui_runtime;
     unsigned wanted=g_nativeUiWanted.load(std::memory_order_acquire);
     if(!wanted && !g_targets[0].wasEnabled && !g_targets[1].wasEnabled)return;

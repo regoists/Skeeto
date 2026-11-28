@@ -88,7 +88,7 @@ static void MenuDrivenEditStart(){
 static void ArtworkAndFonts(){
     unsigned ticks=0,largest=0;
     while(!pixels&&!artFailed&&++ticks<200){unsigned before=decodeOutput;ArtworkStep();if(decodeOutput-before>largest)largest=decodeOutput-before;}
-    Check(pixels&&!artFailed&&decodeOutput==IconCount*classic_hud_artwork::Stride,"all embedded HUD artwork decodes without external assets");
+    Check(pixels&&!artFailed&&decodeOutput==classic_hud_artwork::Count*classic_hud_artwork::Stride,"all classic HUD artwork decodes without external assets");
     Check(ticks>2&&largest<=64*1024+4*65535,"artwork decoding is chunked per tick");
     Check(hud_digit_font::Load()&&hud_numeric_font::Load()&&hud_heart_font::Load()&&hud_cat_font::Load(),"private HUD fonts register");
     fontBank[14]=123;uiFontBank[14]=321;radarFontBank[1][14]=456;supplyradar::font=123;

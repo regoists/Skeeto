@@ -25,7 +25,7 @@ def compile_run(source, folder, media=False):
 
 
 def classifier():
-    cpp = (ROOT / 'src/skeeto/core/skeeto_proxy.cpp').read_text(encoding='utf-8-sig')
+    cpp = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
     source = r'''
 #include <Windows.h>
 #include <cassert>
@@ -111,7 +111,7 @@ int main(){int cases=0;
 
 
 def paint_gates():
-    cpp = (ROOT / 'src/skeeto/core/skeeto_proxy.cpp').read_text(encoding='utf-8-sig')
+    cpp = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
     source = r'''
 #include <Windows.h>
 #include <atomic>
@@ -188,7 +188,7 @@ int main(){
 
 
 def notice_draw():
-    cpp = (ROOT / 'src/skeeto/core/skeeto_proxy.cpp').read_text(encoding='utf-8-sig')
+    cpp = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
     quiet = block(cpp, r'^\tif \(!g_hudPostMissionQuiet && !gameUiVisible && HudAnyCustomPaintWanted\(\)\)')
     assert 'LastMusicNoticePaint()' not in quiet, 'mission_lost quiet must not suppress the Rainie notice'
     assert 'if (!gameUiVisible && !HudCustomHidden() && LastMusicNoticeWanted()) LastMusicNoticePaint();' in cpp

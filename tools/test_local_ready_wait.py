@@ -5,7 +5,7 @@ Native server scheduling, remote clients and real loading are runtime checks.
 import test_fast_load as native
 from pathlib import Path
 
-source=(Path(__file__).resolve().parents[1]/"src/skeeto/core/skeeto_proxy.cpp").read_text(encoding="utf-8")
+source=(Path(__file__).resolve().parents[1]/"src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8")
 begin="static void FastLoadBeginLocalReady(bool background) {"
 edge=begin+source.split(begin,1)[1].split("static void FastLoadGamePump()",1)[0]
 

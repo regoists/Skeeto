@@ -165,7 +165,7 @@ int main(){
 
 
 def main():
-    text = (ROOT / "src/skeeto/core/skeeto_proxy.cpp").read_text(encoding="utf-8-sig")
+    text = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
     source = PRELUDE + implementation("skviewmodel", "tools/local/analysis/viewmodel/pose_core.inc")
     begin = text.index("static bool g_vmEnabled =")
     end = text.index("static void ViewModelGamePump();", begin)

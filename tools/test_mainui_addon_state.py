@@ -20,7 +20,7 @@ def function(source, marker):
 def main():
     core = ROOT / "src/skeeto/core"
     native = (core / "skeeto_mainui_native.h").read_text(encoding="utf-8-sig")
-    proxy = (core / "skeeto_proxy.cpp").read_text(encoding="utf-8-sig")
+    proxy = (core / "skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
     prefix = r'''
 #include <Windows.h>
 #include <cassert>

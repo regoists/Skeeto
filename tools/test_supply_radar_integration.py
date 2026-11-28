@@ -9,7 +9,7 @@ import unittest
 from check_ui_text import WIDE, format_args
 
 ROOT = Path(__file__).resolve().parents[1]
-PROXY = (ROOT / "src/skeeto/core/skeeto_proxy.cpp").read_text(encoding="utf-8-sig")
+PROXY = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
 ENGLISH = (ROOT / "src/skeeto/core/skeeto_ui_en.inc").read_text(encoding="utf-8-sig")
 
 

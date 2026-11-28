@@ -168,7 +168,7 @@ int main(int argc, char** argv) {
 class ChapterPages(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source = (ROOT / "src/skeeto/core/skeeto_proxy.cpp").read_text(encoding="utf-8-sig")
+        source = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
         chunks = ["#include <windows.h>\n#include <cstdint>\n#include <cstdio>\n#include <cstdlib>",
                   '#include "skeeto_ui_text.h"', 'static constexpr int kCsRecMax = 32;',
                   '#include "skeeto_damage_events.h"',

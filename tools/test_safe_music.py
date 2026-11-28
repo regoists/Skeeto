@@ -9,7 +9,7 @@ from test_chapstats_pages import ROOT, block
 
 class SafeMusic(unittest.TestCase):
     def test_real_predicate_latch_and_mixer_boundaries(self):
-        source = (ROOT / 'src/skeeto/core/skeeto_proxy.cpp').read_text(encoding='utf-8-sig')
+        source = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
         extracted = '\n'.join(block(source, pattern) for pattern in [
             r'^static bool SafeMusicSampleMatches\(',
             r'^static bool SafeMusicRequestChapter\(',

@@ -80,7 +80,7 @@ struct Camera {
 	}
 	void Advance(const Input& in, float dt) {
 		if (!ready || !std::isfinite(dt) || dt <= 0.f) return;
-		dt = std::min(dt, 0.05f);
+		dt = (std::min)(dt, 0.05f);
 		constexpr float kRad = 0.017453292519943295f;
 		const float yaw = angles.y * kRad;
 		const float pitch = angles.x * kRad;

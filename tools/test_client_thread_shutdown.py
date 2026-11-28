@@ -15,7 +15,8 @@ def function(source, signature):
     return source[at:end]
 
 def main():
-    source = (ROOT/'src/skeeto/core/skeeto_proxy.cpp').read_text(encoding='utf-8')
+    source = (ROOT/'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8')
+    source += (ROOT / "src/skeeto/core/skeeto_hold_to_fire.cpp").read_text(encoding="utf-8-sig")
     fixture = r'''
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -73,16 +74,16 @@ static BOOL FakeUnhook(HHOOK){++unhooks;return TRUE;}
 #define SetWindowsHookExW FakeHook
 #define UnhookWindowsHookEx FakeUnhook
 '''
-    for signature in ('static bool ClientUiNextMessage(', 'static void HoldSemiRequestStop('):
+    for signature in ('bool ClientUiNextMessage(', 'void HoldSemiRequestStop('):
         if signature in source: fixture += function(source,signature)+'\n'
-    for signature in ('static bool HoldSemiMakeRelease(', 'static bool HoldSemiInjectMouse(', 'static bool HoldSemiInjectReloadKey(', 'static void HoldSemiReleaseOwnedInput('):
+    for signature in ('static bool HoldSemiMakeRelease(', 'static bool HoldSemiInjectMouse(', 'static bool HoldSemiInjectReloadKey(', 'void HoldSemiReleaseOwnedInput('):
         fixture += function(source,signature)+'\n'
     fixture += function(source,'struct XhairGdiBorrow {')+';\n'
     for signature in ('static void XhairGdiplusInit() {','static void XhairGdiplusShutdown() {'):
         fixture += function(source,signature)+'\n'
     for signature in ('static DWORD WINAPI XhairUiThread(', 'static void XhairShutdown() {',
                       'static DWORD WINAPI HoldSemiHookThreadProc(', 'static void HoldSemiEnsureHookThread() {',
-                      'static void HoldSemiShutdownHookThread() {'):
+                      'void HoldSemiShutdownHookThread() {'):
         fixture += function(source,signature)+'\n'
     fixture += r'''
 int main(int argc,char** argv){

@@ -18,7 +18,7 @@ def function(source, signature):
 
 
 def main():
-    source = (ROOT / "src/skeeto/core/skeeto_proxy.cpp").read_text(encoding="utf-8")
+    source = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8")
     fixture = r'''
 #include <Windows.h>
 #include <atomic>

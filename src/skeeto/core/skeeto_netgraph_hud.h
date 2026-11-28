@@ -1,0 +1,12 @@
+#pragma once
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <Windows.h>
+
+void ClampNetGraphHud();
+void NetGraphHudPaint();
+void NetGraphHudNudgeScreen(int dx, int dy);
+void NetGraphHudInvalidateFont();
+void NetGraphHudClearSample();
+float NetGraphHudLerpMsFrom(void* interpVar, void* ratioVar, void* rateVar);

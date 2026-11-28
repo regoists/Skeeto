@@ -158,7 +158,7 @@ int main(int argc,char** argv){
 def main():
     core = ROOT / 'src/skeeto/core'
     style = (core / 'skeeto_style.cpp').read_text(encoding='utf-8-sig')
-    proxy = (core / 'skeeto_proxy.cpp').read_text(encoding='utf-8-sig')
+    proxy = (core / 'skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
     parser = style[style.index('static const char* SkipWs('):style.index('static IFileSystem* FsGet()')]
     style_functions = '\n'.join(block(style, p) for p in [
         r'^static void AddStyleFromJson\(const char\* json\) \{', r'^const DlcStyle\* DlcFindStyle\(',

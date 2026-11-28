@@ -10,11 +10,11 @@ static char g_escUiServerAddress[96]{};
 static unsigned g_escUiServerFaults=0;
 static int g_escUiPresetSkipped=0;
 static void EscUiExtraNotice(const wchar_t* text){wcsncpy_s(g_escUiExtraNotice,text,_TRUNCATE);g_escUiExtraNoticeUntil=GetTickCount()+6000u;}
-static void EscUiExtrasClose(){
+void EscUiExtrasClose(){
     g_escUiExtraPanel=0;g_escUiServerAt=0;g_escUiServerAddress[0]=0;
     MainUiServicesCancelText(g_escUiRenameRequest);g_escUiRenameRequest=0;g_escUiRenameSlot=-1;
 }
-static void EscUiExtrasPump(){
+void EscUiExtrasPump(){
     if(skescpreset::busy){int result=skescpreset::result.exchange(0,std::memory_order_acq_rel);
         if(result){skescpreset::busy=false;
             if(result==1&&g_escUiPresetSkipped){wchar_t text[192]{};swprintf_s(text,UiText(UiId::EscPresetSkipped,L"预设已保存；%d 个滑块的变量不可读取，未收入预设"),g_escUiPresetSkipped);EscUiExtraNotice(text);}

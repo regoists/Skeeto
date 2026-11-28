@@ -101,7 +101,7 @@ class Navigation(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("generator", ROOT / "tools/generate_menu_discovery.py")
         gen = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(gen)
-        source = (CORE / "skeeto_proxy.cpp").read_text(encoding="utf-8-sig")
+        source = (CORE / "skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
         all_source = source + "\n" + "\n".join(p.read_text(encoding="utf-8-sig") for p in CORE.glob("*.h"))
         constants = dict(re.findall(r'(?:static\s+)?constexpr int\s+(kMenuPage\w+)\s*=\s*(\d+)', all_source))
         fixture = PRELUDE + "\n".join(f"constexpr int {k}={v};" for k, v in constants.items())

@@ -102,7 +102,7 @@ class DiscoveryCatalog(unittest.TestCase):
             "PluginPlatformEntry": {(134, 0, 0)},
         }.items():
             self.assertEqual({(r['page'], r['sub'], r['row']) for r in by_id[ident]}, expected, ident)
-        source = (ROOT / "src/skeeto/core/skeeto_proxy.cpp").read_text(encoding="utf-8-sig")
+        source = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
         all_source = source + "\n" + "\n".join(p.read_text(encoding="utf-8-sig") for p in (ROOT / 'src/skeeto/core').glob('*.h'))
         pages = {int(v) for v in re.findall(r'constexpr int\s+kMenuPage\w+\s*=\s*(\d+)', all_source)}
         self.assertTrue(all(r['page'] in pages and 0 <= r['row'] <= 9 and 0 <= r['sub'] < 5 for r in rows))
@@ -126,7 +126,7 @@ class DiscoveryCoverage(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("menu_catalog_cov", ROOT / "tools/generate_menu_discovery.py")
         generator = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(generator)
-        source = (ROOT / "src/skeeto/core/skeeto_proxy.cpp").read_text(encoding="utf-8-sig")
+        source = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
         pages = {k: int(v) for k, v in re.findall(r'constexpr int\s+(kMenuPage\w+)\s*=\s*(\d+)', source)}
         found = {}
         for r in generator.build():

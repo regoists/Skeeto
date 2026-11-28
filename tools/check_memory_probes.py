@@ -32,9 +32,9 @@ FILE_ALLOWED = {
 
 # (相对路径, 外围函数名) -> (允许的最多调用处数, 理由)
 ALLOWED = {
-    ("src/skeeto/core/skeeto_proxy.cpp", "MemoryHudWorkerPump"):
+    ("src/skeeto/core/skeeto_client_runtime.cpp", "MemoryHudWorkerPump"):
         (1, "内存 HUD 的地址空间空闲区扫描（显式遍历区域，不是探测），默认关闭，只在既有 worker 上运行"),
-    ("src/skeeto/core/skeeto_proxy.cpp", "CrashLooksLikeOurs"):
+    ("src/skeeto/core/skeeto_client_runtime.cpp", "CrashLooksLikeOurs"):
         (1, "崩溃过滤器，仅崩溃时执行一次"),
 }
 

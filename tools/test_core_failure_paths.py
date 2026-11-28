@@ -118,8 +118,8 @@ int wmain(int argc,wchar_t** argv){
 
 
 def main():
-    source = (ROOT / "src/skeeto/core/skeeto_proxy.cpp").read_text(encoding="utf-8-sig")
-    production = "\n".join(block(source, rf"^static [^\n]+ {name}\([^\n]*\) \{{")
+    source = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+    production = "\n".join(block(source, rf"^(?:static )?[^\n]+ {name}\([^\n]*\) \{{")
                            for name in ("CvarPokePair", "ListenPokeFloat", "CvarPokeFloatValue"))
     vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
     vs = Path(subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires",

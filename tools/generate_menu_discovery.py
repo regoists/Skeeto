@@ -355,8 +355,56 @@ def subpages(fragment, position, base_condition):
     return sorted(allowed) if restricted else [0]
 
 
+def flatten_proxy_source():
+    """proxy + menu/features true TUs + remaining same-TU skeeto_*.inc includes."""
+    inc_re = re.compile(r'^\s*#include\s+"(skeeto_[^"]+\.inc)"\s*$', re.M)
+    seen = set()
+
+    def expand(path: Path) -> str:
+        key = str(path.resolve())
+        if key in seen:
+            return ""
+        seen.add(key)
+        if not path.exists():
+            return ""
+        text = path.read_text(encoding="utf-8-sig")
+        parts = []
+        last = 0
+        for match in inc_re.finditer(text):
+            parts.append(text[last:match.start()])
+            inc = CORE / match.group(1)
+            if inc.exists():
+                parts.append(f"\n/* begin {match.group(1)} */\n")
+                parts.append(expand(inc))
+                parts.append(f"\n/* end {match.group(1)} */\n")
+            else:
+                parts.append(match.group(0))
+            last = match.end()
+        parts.append(text[last:])
+        return "".join(parts)
+
+    chunks = [expand(CORE / "skeeto_proxy.cpp")]
+    for extra in (
+        "skeeto_client_runtime.h",
+        "skeeto_client_runtime.cpp",
+        "skeeto_menu_runtime.h",
+        "skeeto_menu_runtime.cpp",
+        "skeeto_late_features.h",
+        "skeeto_late_features.cpp",
+        "skeeto_features_runtime.cpp",
+        "skeeto_bus_constants.h",
+        "skeeto_bus_types.h",
+        "skeeto_bus_link.h",
+        "skeeto_shared_data.h",
+    ):
+        path = CORE / extra
+        if path.exists():
+            chunks.append(expand(path))
+    return "\n".join(chunks)
+
+
 def build():
-    source = (CORE / 'skeeto_proxy.cpp').read_text(encoding='utf-8-sig')
+    source = flatten_proxy_source()
     english = {m[1]: wide(m[2]) for m in re.finditer(r'SKEETO_UI\((\w+),\s*(' + LITERAL + r')\)', (CORE / 'skeeto_ui_en.inc').read_text(encoding='utf-8-sig'))}
     constant_source = source + '\n' + '\n'.join(p.read_text(encoding='utf-8-sig') for p in sorted(CORE.glob('*.h')))
     constants = {m[1]: int(m[2]) for m in re.finditer(r'(?:static\s+)?constexpr int\s+(kMenuPage\w+)\s*=\s*(\d+)', constant_source)
@@ -366,8 +414,8 @@ def build():
         if value in constants: return constants[value]
         if re.fullmatch(r'-?\d+', value): return int(value)
         raise ValueError('Nonconstant menu page: ' + value)
-    paint = body(source, r'^static void MenuPaintEngine\(\)\s*\{')
-    key = body(source, r'^static void MenuProcessKeyImpl\(int digit\)\s*\{')
+    paint = body(source, r'^(?:static\s+)?void MenuPaintEngine\(\)\s*\{')
+    key = body(source, r'^(?:static\s+)?void MenuProcessKeyImpl\(int digit\)\s*\{')
     branches = page_branches(paint, constants)
     key_branches = page_branches(key, constants)
     def numbered_target(page, sub, digit):
@@ -404,7 +452,10 @@ def build():
             if target not in page_info or not page_info[target]['zh']:
                 page_info[target] = {'id': ident, 'zh': name, 'en': en, 'help': ('Count','')}
         raw.append({'page': page, 'sub': sub, 'row': row, 'id': ident, 'label_zh':name,'label_en':en,'hint':hint,'action':action,'target':target,'primary':primary})
-    declarations = {m[2]:m[1] for m in re.finditer(r'static\s+(?:constexpr|const)\s+(\w+)\s+(k\w+)\[\]\s*=\s*\{', source)}
+    declarations = {
+        m[2]: m[1]
+        for m in re.finditer(r'(?:static\s+)?(?:constexpr|const)\s+(\w+)\s+(k\w+)\[\]\s*=\s*\{', source)
+    }
     unmapped={name for name,kind in declarations.items() if kind.endswith('MenuItem') and name not in TABLES}
     if unmapped:raise ValueError('Register new numbered-menu tables: '+', '.join(sorted(unmapped)))
     actions = {}

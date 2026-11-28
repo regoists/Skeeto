@@ -15,7 +15,8 @@ from test_chapstats_pages import block
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = "69ccf3684789f0f39a4fa782b6b9fa459c7a73d3"
-SOURCE = "src/skeeto/core/skeeto_proxy.cpp"
+BASELINE_SOURCE = "src/skeeto/core/skeeto_proxy.cpp"
+SOURCE = "src/skeeto/core/skeeto_client_runtime.cpp"
 NAMES = ("CvarPokePair", "ListenPokeFloat", "CvarPokeFloatValue")
 
 FIXTURE = r'''
@@ -102,7 +103,7 @@ def function(source, name):
 
 def main():
     current = (ROOT / SOURCE).read_text(encoding="utf-8-sig")
-    baseline = subprocess.check_output(["git", "show", f"{BASELINE}:{SOURCE}"], cwd=ROOT).decode("utf-8-sig")
+    baseline = subprocess.check_output(["git", "show", f"{BASELINE}:{BASELINE_SOURCE}"], cwd=ROOT).decode("utf-8-sig")
     common = "\n".join(function(current, n) for n in ("PtrCommitted", "CvarParent", "CvarPickValueLayout"))
     # Differences here would need their own equivalence evidence.
     assert common == "\n".join(function(baseline, n) for n in ("PtrCommitted", "CvarParent", "CvarPickValueLayout"))

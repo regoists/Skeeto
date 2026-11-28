@@ -19,7 +19,7 @@ def function(source, signature):
 
 
 def main():
-    source = (ROOT / 'src/skeeto/core/skeeto_proxy.cpp').read_text(encoding='utf-8')
+    source = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8')
     assert '// Campaign outline ownership begin' in source, 'campaign outline ownership is not implemented'
     assert 'g_campaignWitchPublished' not in source, 'Witch no longer needs an Event queue'
     assert 'g_campaignWitchStopped' not in source

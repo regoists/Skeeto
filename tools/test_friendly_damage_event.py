@@ -43,7 +43,7 @@ int main() {
 class DirectFriendlyDamage(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        proxy = (ROOT / "src/skeeto/core/skeeto_proxy.cpp").read_text(encoding="utf-8-sig")
+        proxy = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
         hud = (ROOT / "src/skeeto/core/skeeto_hud.cpp").read_text(encoding="utf-8-sig")
         try:
             cls.ff_helper = block(proxy, r"^static bool FeedbackFriendlyDamageEventAllowed\(")

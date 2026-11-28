@@ -1,3 +1,4 @@
+#pragma once
 // Homepage hub: Paint-owned presentation/profile application; worker snapshots.
 // Included by proxy after homepage/editor/config helpers.
 #pragma once
@@ -85,7 +86,7 @@ static bool MainUiHubDispatch(int action){
  }else return false;
  g_mainUiHubRowsRevision=~0u;++g_mainUiTextRevision;return true;
 }
-static void MainUiHubPump(){
+void MainUiHubPump(){
  MainUiConfigPersistPump();
  const bool on=g_optMainMenuUi&&SkeetoFeaturesOn();const bool show=on&&g_mainUiDraw&&g_mainUiInputReady.load(std::memory_order_relaxed)&&!g_mainUiNative&&!g_mainUiEditing&&!g_mainUiUnderlay;
  MainUiServicesSetWanted(show,show&&g_optMainUiServerQuery&&(g_mainUiPanel==5||(g_mainUiPanel==0&&(g_mainUiFlyout<0||g_mainUiFlyout==12))));

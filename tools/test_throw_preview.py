@@ -11,12 +11,14 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-PROXY = "src/skeeto/core/skeeto_proxy.cpp"
+BASELINE_PROXY = "src/skeeto/core/skeeto_proxy.cpp"
+PROXY = "src/skeeto/core/skeeto_client_runtime.cpp"
+THROW_LAND = "src/skeeto/core/skeeto_throw_land.cpp"
 
 
 def function(source: str, name: str) -> str:
     # These private functions contain no braces in string literals.
-    match = re.search(r"^static [^\n]+\b" + name + r"\([^;]*?\)\s*\{", source, re.M)
+    match = re.search(r"^(?:static )?[^\n]+\b" + name + r"\([^;]*?\)\s*\{", source, re.M)
     if not match:
         raise AssertionError(f"missing production function: {name}")
     depth = 1
@@ -295,24 +297,26 @@ def run() -> None:
     parser.add_argument("--source-ref", help="read an immutable Git revision for a regression red run")
     parser.add_argument("--case", default="all")
     args = parser.parse_args()
-    source = subprocess.check_output(["git", "show", f"{args.source_ref}:{PROXY}"], cwd=ROOT).decode("utf-8") if args.source_ref else (ROOT / PROXY).read_text(encoding="utf-8-sig")
+    source = subprocess.check_output(["git", "show", f"{args.source_ref}:{BASELINE_PROXY}"], cwd=ROOT).decode("utf-8") if args.source_ref else (ROOT / PROXY).read_text(encoding="utf-8-sig")
     code = PRELUDE
-    style = re.search(r"^static int g_throwLandStyle = [^;]+;", source, re.M)
     if not args.source_ref:
-        assert style and style.group() == "static int g_throwLandStyle = kThrowStyleBeam;", "initial style must be beam"
+        source += "\n" + (ROOT / THROW_LAND).read_text(encoding="utf-8-sig")
+    style = re.search(r"^(?:static )?int g_throwLandStyle = [^;]+;", source, re.M)
+    if not args.source_ref:
+        assert style and style.group().removeprefix("static ") == "int g_throwLandStyle = kThrowStyleBeam;", "initial style must be beam"
         assert "g_throwLandStyle = v >= 0 && v < kThrowStyleCount ? v : kThrowStyleBeam;" in source, "valid saved styles must be retained"
         assert "g_throwLandStyle = kThrowStyleBeam;" in function(source, "LoadSettings"), "missing style setting must default to beam"
-        assert "static bool g_optClientThrowLand = false;" in source, "feature stays off by default"
-        assert "static int g_throwLandHz = 0;" in source, "refresh rate must default to the original adaptive cadence"
+        assert "bool g_optClientThrowLand = false;" in source, "feature stays off by default"
+        assert "int g_throwLandHz = 0;" in source, "refresh rate must default to the original adaptive cadence"
         assert "g_throwLandHz = 0;" in function(source, "LoadSettings"), "missing refresh setting must restore adaptive cadence"
-        assert "static bool g_throwLandOnAttack = true;" in source, "attack-only display must be the initial default"
+        assert "bool g_throwLandOnAttack = true;" in source, "attack-only display must be the initial default"
         assert "g_throwLandOnAttack = true;" in function(source, "LoadSettings"), "existing ini without the new key uses attack-only display"
         assert 'fprintf(f, "client_throw_land_on_attack=%d\\n", g_throwLandOnAttack ? 1 : 0);' in source, "display mode must persist"
-        assert 'sscanf(line, "client_throw_land_on_attack=%d", &v)' in function(source, "LoadSettingsClientUxLine"), "saved display mode must load"
+        assert '_stricmp(key, "client_throw_land_on_attack") && sscanf(value, "%d", &v) == 1' in function(source, "ThrowLandSettingsLoad"), "saved display mode must load"
         print("PASS defaults: beam, saved selection preserved, feature disabled", flush=True)
     code += style.group() + "\n" if style else "static int g_throwLandStyle = kThrowStyleClassic;\n"
     for name in ("ClientUxLocalThrowableKind", "ClientUxThrowAccepted", "ClientUxSvGravity", "HazHudThrowableKind", "ClientUxDrawStyledThrowPath", "ClientUxDrawThrowOverlay", "ClientUxPaintThrowLand"):
-        if re.search(r"^static [^\n]+\b" + name + r"\(", source, re.M):
+        if re.search(r"^(?:static )?[^\n]+\b" + name + r"\(", source, re.M):
             code += function(source, name)
     caller = re.search(r"if \((g_optClientThrowLand[^\n]+)\)\s*ClientUxPaintThrowLand\(\);", source)
     assert caller, "production Paint must gate throwable work explicitly"

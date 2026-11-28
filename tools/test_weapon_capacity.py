@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 
 def main():
-    source=(Path(__file__).resolve().parents[1]/'src/skeeto/core/skeeto_proxy.cpp').read_text(encoding='utf-8-sig')
+    source=(Path(__file__).resolve().parents[1]/'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
     fixture=r'''#include <Windows.h>
 #include <cstring>
 #include <cstdint>

@@ -1,5 +1,6 @@
 ﻿#include "skeeto_ui_text.h"
 #include "skeeto_hud.h"
+#include "skeeto_settings_registry.h"
 #include "skeeto_memread.h"
 #include "skeeto_elim_persist.h"
 #include "skeeto_style.h"
@@ -12,7 +13,8 @@
 // =============================================================================
 // TeamHudSlot nest. Teammate / world-notice / revive / cap / map / ammo / item /
 // WitchStartle / DirectorHudPaint. Paint + nest events only.
-// g_opt* / menu / ini stay in proxy. No Listen / Spotlight / Xhair / HandleEvent.
+// Menu stays on the bus. witch_startle / upgradeammo / bwself settings register here.
+// No Listen / Spotlight / Xhair / HandleEvent.
 // Closed module: Wanted() then O(1) return. Gather on the game thread.
 // =============================================================================
 
@@ -7942,3 +7944,114 @@ void WitchStartleOnEvent(void* ev) {
 	}
 	Log("witch_harasser_set first=1 ent=%d", ent);
 }
+
+
+// Settings for HUD features whose Paint already lives in this TU.
+static void WitchStartleSettingsSave(FILE* f) {
+	if (!f) return;
+	fprintf(f,
+		"witch_startle_hud=%d\n"
+		"witch_startle_hud_abs=%d\n"
+		"witch_startle_hud_align=%d\n"
+		"witch_startle_hud_offset_x=%d\n"
+		"witch_startle_hud_offset_y=%d\n"
+		"witch_startle_hud_font=%d\n"
+		"witch_startle_hud_scale=%d\n",
+		g_optWitchStartleHud ? 1 : 0,
+		g_witchStartleHudAbs ? 1 : 0,
+		g_witchStartleHudAlign,
+		g_witchStartleHudOffX,
+		g_witchStartleHudOffY,
+		g_witchStartleHudFont,
+		g_witchStartleHudScale);
+}
+static void WitchStartleSettingsLoad(const char* key, const char* value) {
+	if (!key || !value) return;
+	int v = 0;
+	if (!_stricmp(key, "witch_startle_hud") && sscanf(value, "%d", &v) == 1)
+		g_optWitchStartleHud = v != 0;
+	else if (!_stricmp(key, "witch_startle_hud_abs") && sscanf(value, "%d", &v) == 1)
+		g_witchStartleHudAbs = v != 0;
+	else if (!_stricmp(key, "witch_startle_hud_align") && sscanf(value, "%d", &v) == 1)
+		g_witchStartleHudAlign = v;
+	else if (!_stricmp(key, "witch_startle_hud_offset_x") && sscanf(value, "%d", &v) == 1)
+		g_witchStartleHudOffX = v;
+	else if (!_stricmp(key, "witch_startle_hud_offset_y") && sscanf(value, "%d", &v) == 1)
+		g_witchStartleHudOffY = v;
+	else if (!_stricmp(key, "witch_startle_hud_font") && sscanf(value, "%d", &v) == 1)
+		g_witchStartleHudFont = v;
+	else if (!_stricmp(key, "witch_startle_hud_scale") && sscanf(value, "%d", &v) == 1)
+		g_witchStartleHudScale = v;
+}
+static void UpgradeAmmoSettingsSave(FILE* f) {
+	if (!f) return;
+	fprintf(f,
+		"upgradeammo_hud=%d\n"
+		"upgradeammo_hud_abs=%d\n"
+		"upgradeammo_hud_align=%d\n"
+		"upgradeammo_hud_offset_x=%d\n"
+		"upgradeammo_hud_offset_y=%d\n"
+		"upgradeammo_hud_scale=%d\n",
+		g_optUpgradeAmmoHud ? 1 : 0,
+		g_upgradeAmmoHudAbs ? 1 : 0,
+		g_upgradeAmmoHudAlign,
+		g_upgradeAmmoHudOffX,
+		g_upgradeAmmoHudOffY,
+		g_upgradeAmmoHudScale);
+}
+static void UpgradeAmmoSettingsLoad(const char* key, const char* value) {
+	if (!key || !value) return;
+	int v = 0;
+	if (!_stricmp(key, "upgradeammo_hud") && sscanf(value, "%d", &v) == 1)
+		g_optUpgradeAmmoHud = v != 0;
+	else if (!_stricmp(key, "upgradeammo_hud_abs") && sscanf(value, "%d", &v) == 1)
+		g_upgradeAmmoHudAbs = v != 0;
+	else if (!_stricmp(key, "upgradeammo_hud_align") && sscanf(value, "%d", &v) == 1)
+		g_upgradeAmmoHudAlign = v;
+	else if (!_stricmp(key, "upgradeammo_hud_offset_x") && sscanf(value, "%d", &v) == 1)
+		g_upgradeAmmoHudOffX = v;
+	else if (!_stricmp(key, "upgradeammo_hud_offset_y") && sscanf(value, "%d", &v) == 1)
+		g_upgradeAmmoHudOffY = v;
+	else if (!_stricmp(key, "upgradeammo_hud_scale") && sscanf(value, "%d", &v) == 1)
+		g_upgradeAmmoHudScale = v;
+}
+static void BwSelfSettingsSave(FILE* f) {
+	if (!f) return;
+	fprintf(f,
+		"bwself_hud=%d\n"
+		"bwself_hud_abs=%d\n"
+		"bwself_hud_align=%d\n"
+		"bwself_hud_offset_x=%d\n"
+		"bwself_hud_offset_y=%d\n"
+		"bwself_hud_scale=%d\n",
+		g_optBwSelfHud ? 1 : 0,
+		g_bwSelfHudAbs ? 1 : 0,
+		g_bwSelfHudAlign,
+		g_bwSelfHudOffX,
+		g_bwSelfHudOffY,
+		g_bwSelfHudScale);
+}
+static void BwSelfSettingsLoad(const char* key, const char* value) {
+	if (!key || !value) return;
+	int v = 0;
+	if (!_stricmp(key, "bwself_hud") && sscanf(value, "%d", &v) == 1)
+		g_optBwSelfHud = v != 0;
+	else if (!_stricmp(key, "bwself_hud_abs") && sscanf(value, "%d", &v) == 1)
+		g_bwSelfHudAbs = v != 0;
+	else if (!_stricmp(key, "bwself_hud_align") && sscanf(value, "%d", &v) == 1)
+		g_bwSelfHudAlign = v;
+	else if (!_stricmp(key, "bwself_hud_offset_x") && sscanf(value, "%d", &v) == 1)
+		g_bwSelfHudOffX = v;
+	else if (!_stricmp(key, "bwself_hud_offset_y") && sscanf(value, "%d", &v) == 1)
+		g_bwSelfHudOffY = v;
+	else if (!_stricmp(key, "bwself_hud_scale") && sscanf(value, "%d", &v) == 1)
+		g_bwSelfHudScale = v;
+}
+struct HudOwnedSettingsReg {
+	HudOwnedSettingsReg() {
+		SkeetoSettingsRegister({ "witch_startle_hud", &WitchStartleSettingsSave, &WitchStartleSettingsLoad });
+		SkeetoSettingsRegister({ "upgradeammo_hud", &UpgradeAmmoSettingsSave, &UpgradeAmmoSettingsLoad });
+		SkeetoSettingsRegister({ "bwself_hud", &BwSelfSettingsSave, &BwSelfSettingsLoad });
+	}
+};
+static HudOwnedSettingsReg g_hudOwnedSettingsReg;

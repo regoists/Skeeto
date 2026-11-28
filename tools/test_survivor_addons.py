@@ -241,14 +241,14 @@ class SurvivorAddons(unittest.TestCase):
         return code
 
     def test_independent_categories_and_settings(self):
-        source = (ROOT / 'src/skeeto/core/skeeto_proxy.cpp').read_text(encoding='utf-8-sig')
+        source = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
         code = MENU_HARNESS + self.settings_code(source)
         code += block(source, r'^static int ClientUxBackItemCategory') + '\n'
         code += block(source, r'^static unsigned ClientUxFilterAddonBits') + '\n'
         self.run_fixture(code + CATEGORY_FIXTURE)
 
     def test_both_script_pages_execute_their_actions(self):
-        source = (ROOT / 'src/skeeto/core/skeeto_proxy.cpp').read_text(encoding='utf-8-sig')
+        source = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
         code = MENU_HARNESS + self.settings_code(source)
         for pattern in (r'^enum class SkeetoScriptMenuAction', r'^struct SkeetoScriptMenuItem',
                 r'^static constexpr SkeetoScriptMenuItem kSkeetoScriptMenuItems'):
@@ -264,7 +264,7 @@ class SurvivorAddons(unittest.TestCase):
         self.run_fixture(code + MENU_FIXTURE)
 
     def test_filter_and_native_call_restoration(self):
-        source = (ROOT / 'src/skeeto/core/skeeto_proxy.cpp').read_text(encoding='utf-8-sig')
+        source = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
         functions = self.settings_code(source)
         functions += block(source, r'^static int ClientUxBackItemCategory') + '\n'
         functions += block(source, r'^static unsigned ClientUxFilterAddonBits\(')

@@ -594,18 +594,18 @@ static void UnloadFonts(){hud_digit_font::Unload();hud_numeric_font::Unload();hu
 static void ArtworkStep(){
     if(pixels||artFailed)return;constexpr unsigned size=classic_hud_artwork::Count*classic_hud_artwork::Stride;
     if(!decoding){
-        if(sizeof classic_hud_artwork::packed%6){artFailed=true;return;}
+        if(classic_hud_artwork::PackedSize%6){artFailed=true;return;}
         decoding=(unsigned char*)HeapAlloc(GetProcessHeap(),0,size);if(!decoding){artFailed=true;return;}
         decodeInput=decodeOutput=0;hud_digit_font::Load();hud_numeric_font::Load();hud_heart_font::Load();hud_cat_font::Load();
     }
     unsigned end=decodeOutput+64*1024;if(end>size)end=size;
-    while(decodeOutput<end&&decodeInput<sizeof classic_hud_artwork::packed){
+    while(decodeOutput<end&&decodeInput<classic_hud_artwork::PackedSize){
         auto run=classic_hud_artwork::packed+decodeInput;unsigned n=run[0]|(unsigned(run[1])<<8);
         if(!n||n>(size-decodeOutput)/4){ReleaseArtwork();artFailed=true;return;}
         for(unsigned j=0;j<n;++j)for(unsigned c=0;c<4;++c)decoding[decodeOutput+j*4+c]=run[2+c];
         decodeOutput+=n*4;decodeInput+=6;
     }
-    if(decodeInput>=sizeof classic_hud_artwork::packed){
+    if(decodeInput>=classic_hud_artwork::PackedSize){
         if(decodeOutput!=size){ReleaseArtwork();artFailed=true;return;}
         pixels=decoding;decoding=nullptr;
     }

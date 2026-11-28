@@ -4,7 +4,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PROXY = ROOT / "src/skeeto/core/skeeto_proxy.cpp"
+PROXY = ROOT / "src/skeeto/core/skeeto_client_runtime.cpp"
 
 
 class XhairStyleCatalogChecks(unittest.TestCase):

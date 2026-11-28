@@ -5,7 +5,7 @@ from pathlib import Path
 import test_fast_load as native
 
 ROOT = Path(__file__).resolve().parents[1]
-source = (ROOT / "src/skeeto/core/skeeto_proxy.cpp").read_text(encoding="utf-8")
+source = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8")
 draw=source.split('} else if (g_menuPage == kMenuPageFastLoad || g_menuPage == kMenuPageFastLoadExperiments) {',1)[1].split('} else if (g_menuPage == kMenuPageViewModel)',1)[0]
 assert 'pageNav(MenuPageSubCount(g_menuPage))' in draw,'multi-page loading settings must draw the shared red navigation hint'
 

@@ -23,7 +23,7 @@ def function(source, marker):
 
 
 def main():
-    proxy = (CORE / "skeeto_proxy.cpp").read_text(encoding="utf-8-sig")
+    proxy = (CORE / "skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
     editor = (CORE / "skeeto_mainui_editor.h").read_text(encoding="utf-8-sig")
     services = (CORE / "skeeto_mainui_services.cpp").read_text(encoding="utf-8-sig")
     declarations = proxy[proxy.index("static const char* kMainUiShortcutCommands"):proxy.index("static int MainUiEngineKeyCode")]

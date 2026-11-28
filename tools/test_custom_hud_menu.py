@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "src" / "skeeto" / "core" / "skeeto_proxy.cpp"
+SOURCE = ROOT / "src" / "skeeto" / "core" / "skeeto_client_runtime.cpp"
 ENGLISH = ROOT / "src" / "skeeto" / "core" / "skeeto_ui_en.inc"
 source = SOURCE.read_text(encoding="utf-8")
 english = ENGLISH.read_text(encoding="utf-8")

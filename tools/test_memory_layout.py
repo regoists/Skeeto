@@ -70,7 +70,7 @@ int main(){
 
 class MemoryLayout(unittest.TestCase):
     def test_pairs_stay_on_same_line_without_overlap(self):
-        source=(ROOT/'src/skeeto/core/skeeto_proxy.cpp').read_text(encoding='utf-8-sig')
+        source=(ROOT/'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
         with tempfile.TemporaryDirectory(prefix='skeeto-layout-') as directory:
             out=Path(directory); cpp=out/'layout.cpp'; exe=out/'layout.exe'
             cpp.write_text(HARNESS+block(source,r'^static void MemoryHudPaintLayout\(')+FIXTURE,encoding='utf-8')

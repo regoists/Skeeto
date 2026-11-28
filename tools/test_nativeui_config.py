@@ -42,13 +42,6 @@ def main():
     source = r'''
 #include "skeeto_nativeui_config.h"
 #include <cassert>
-#include <atomic>
-struct SRWLOCK {};
-#define SRWLOCK_INIT {}
-static void AcquireSRWLockShared(SRWLOCK*){}
-static void ReleaseSRWLockShared(SRWLOCK*){}
-static void AcquireSRWLockExclusive(SRWLOCK*){}
-static void ReleaseSRWLockExclusive(SRWLOCK*){}
 #include "skeeto_nativeui_settings.h"
 struct NativeUiMenuItem {sknativeui::Field field;};
 static int g_nativeUiMenuSelection[2]{},g_menuPage=0,g_menuSub=2;
@@ -170,7 +163,8 @@ int main() {
         exe = Path(directory) / "config.exe"
         source = source.replace("    using namespace sknativeui;", "    using namespace sknativeui;\n" + coverage)
         cpp.write_text(source, encoding="utf-8")
-        subprocess.run([compiler, "-std=c++17", "-I", str(HEADER.parent), str(cpp), "-o", str(exe)], check=True)
+        subprocess.run([compiler, "-std=c++17", "-I", str(HEADER.parent), str(cpp),
+                        str(HEADER.parent / "skeeto_nativeui_state.cpp"), "-o", str(exe)], check=True)
         subprocess.run([str(exe)], check=True)
     print("native UI config: defaults, isolation, validation, round trip, bounds and alpha passed")
 

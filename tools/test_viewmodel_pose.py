@@ -81,7 +81,7 @@ int main(int argc,char**argv) {
 class ViewmodelPose(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source = (ROOT / "src/skeeto/core/skeeto_proxy.cpp").read_text(encoding="utf-8-sig")
+        source = (ROOT / "src/skeeto/core/skeeto_skviewmodel.h").read_text(encoding="utf-8-sig")
         production = block(source, r"^namespace skviewmodel\s*\{")
         cls.temp = tempfile.TemporaryDirectory(prefix="skeeto-viewmodel-")
         out = Path(cls.temp.name)

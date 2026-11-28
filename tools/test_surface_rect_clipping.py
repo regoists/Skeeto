@@ -94,7 +94,7 @@ int main(int argc, char** argv) {
 class SurfaceRectClipping(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source = (ROOT / 'src/skeeto/core/skeeto_proxy.cpp').read_text(encoding='utf-8-sig')
+        source = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
         extracted = block(source, r'^struct SurfFillRect \{') + ';\n'
         for name in ['g_surfFillBatch', 'g_surfFillBatchN', 'g_surfFillBatchBroken']:
             decl = re.search(r'^static [^;\n]+\b' + name + r'[^;\n]*;', source, re.M)

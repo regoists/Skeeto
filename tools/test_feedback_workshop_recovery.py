@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def main():
     core = ROOT / "src/skeeto/core"
     style = (core / "skeeto_style.cpp").read_text(encoding="utf-8-sig")
-    proxy = (core / "skeeto_proxy.cpp").read_text(encoding="utf-8-sig")
+    proxy = (core / "skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
     prefix = r'''
 #include <Windows.h>
 #include <atomic>

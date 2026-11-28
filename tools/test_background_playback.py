@@ -12,7 +12,7 @@ from test_chapstats_pages import ROOT, block
 def run():
     cpp = (ROOT / 'src/skeeto/core/skeeto_background.cpp').read_text(encoding='utf-8-sig')
     editor = (ROOT / 'src/skeeto/core/skeeto_mainui_editor.h').read_text(encoding='utf-8-sig')
-    proxy = (ROOT / 'src/skeeto/core/skeeto_proxy.cpp').read_text(encoding='utf-8-sig')
+    proxy = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
     source = r'''
 #include <Windows.h>
 #include <atomic>

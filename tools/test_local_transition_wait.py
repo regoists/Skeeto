@@ -1,7 +1,7 @@
 """Production ConVar lease: local transition wait, ownership and restoration."""
 import test_fast_load as native
 from pathlib import Path
-source=(Path(__file__).resolve().parents[1]/'src/skeeto/core/skeeto_proxy.cpp').read_text(encoding='utf-8')
+source=(Path(__file__).resolve().parents[1]/'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8')
 # Stop at the local transition block's boundary. VPK/async configuration below
 # has its own fixtures and must not leak unrelated production dependencies here.
 pump=source.split('\tconst bool wantTransition=',1)[1].split('\tconst unsigned vpkWant=',1)[0]

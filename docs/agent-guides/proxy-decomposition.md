@@ -1,0 +1,115 @@
+# skeeto_proxy.cpp 拆分方案
+
+目标：降低单文件维护成本与增量编译税，**不改变用户可见行为**。
+
+约束见 `AGENTS.md` 与 `module-performance-and-structure.md`：禁止只为行数按前缀零切；迁出必须带着状态、缓存、调用方与生命周期；总线保留挂接、Paint 分发、菜单总入口、ini 登记与事件总路由。
+
+成熟工程总规划（真 TU / 按域目录 / Settings 登记表）见本文件「成熟结构」节；度量脚本：`python tools/measure_proxy_tu.py`。
+
+## 度量（物理 vs 展开）
+
+| 指标 | 含义 | 当前 | 目标 |
+| --- | --- | --- | --- |
+| `proxy_physical` | `skeeto_proxy.cpp` 行数 | **5**（DllMain → `ClientRuntimeDllMain`） | 总线入口保持极薄 |
+| `expanded_tu` | proxy + 直接或嵌套的 `skeeto_*.inc` 展开（度量脚本口径） | **5** | 入口薄度的回归指标 |
+| `feature_incs` | 被 proxy 吸入的功能 `.inc` 数 | **0** | 0（生成物除外） |
+| `bus_physical` / `bus_expanded_tu` | `skeeto_client_runtime.cpp` 物理行数 / 按同一口径展开 | **58,785 / 58,785** | 主度量，随完整模块迁出降至 ≤12k 级 |
+| `bridge` | `skeeto_proxy_bridge.h` | 引擎/Surf 各有契约头，桥仍有 `g_optFastLoad*` 等业务声明 | 只留跨 TU 内核符号 |
+
+检查结构进度时，以 `bus_expanded_tu` 为主，并记录每次迁出的状态、入口、清理及设置归属。基线 `1afbe27` 的 proxy 为 71,156 个物理行，`build.bat` 的核心 DLL 编译源从 12 个增至 39 个。度量脚本只展开匹配的 `.inc`，两个同 TU 编辑器 `.cpp` 和头文件仍会参与总线编译，行数只反映该口径下的规模。当前 `build.bat` 每次提交完整源列表给 `cl`，增量编译收益仍待单独测量。
+
+**Menu+late 三切结论（续）**：锚点可行（约 26k/22k/23k）。NativeUi/`CmdArg`/`g_surf` 出头后仍未绿编。根因升级为**跨切面共享态过密**：菜单表/枚举、`XhairT`、函数指针 typedef、`g_*` 两千级同文件耦合。尝试过（1）按需 `extern` 手术抬升；（2）激进 `selectany` 共享头——均卡在错误类型推断或坏声明，已回 `finish_bak` 绿编。下一步不要再整段三切；应先做**共享态单 TU**（或按功能卫星：状态与实现同迁），再压 bus。`tools/_phase2_*.py` 为一次性失败留档，不作为日常维护脚本。
+
+## 原则
+
+1. **整坨迁出**：同一功能的数据、Paint/事件入口、清理边一起走；禁止菜单辅助函数碰巧夹在功能块里一起搬走。
+2. **窄桥接**：桥只留引擎/Surf/Cvar/Ent/日志级跨 TU 内核；业务 `g_opt*` 进模块 `*_externs.h` 或域头；**不向 `skeeto_host.h` 堆业务**。
+3. **proxy 变薄入口**：当前仅 DllMain 转发；Hook/Paint/Save/事件等在 `client_runtime`。
+4. **一次一块**：每阶段 `build.bat` 通过再下一块；禁止「先剪切再修依赖」的大爆炸。
+5. **停止条件**：剩余代码是真共享调度，或下一块会拆碎 SaveSettings/MenuPaint 且无法整生命周期带走——记入「暂缓」，不强拆。
+6. **同 TU `.inc` 边界**：过渡期按功能横幅切；终点是真 `.cpp`。禁止「下一横幅」盲切超大空洞。
+7. **先契约、后迁出**：缺类型/FCVAR/Trace/武器枚举时，先出共享头或窄 API，再切功能。
+
+## 禁止
+
+- `proxy_a.cpp`…按字母切文件
+- 为拆分引入框架/反射/插件菜单内核 / 不为结构换 CMake
+- 同一 PR 又加功能又大搬迁（结构轮次仅结构）
+- 扩大 `skeeto_host.h` 的 Extract scar 区
+- 未解耦共享符号/类型时强行升 KillFeed/TAB/菜单巨石真 TU（已验证会炸）
+
+## 阶段（结构债）
+
+| 阶段 | 内容 | 状态 |
+| --- | --- | --- |
+| P0 | bridge + 度量脚本 + 本文件指标 | **完成** |
+| P1 | `script_extras` / `freecam_fpb` 真 TU | 二者已链接。Jockey 音效与采样分支已恢复到基线，FPB 的实机差异待复现 |
+| Mature-0 | 物理 vs 展开度量与验收红线 | **完成** |
+| Mature-1 | `killfeed_types` + `vgui_panel` 解耦 | KillFeed 共用类型已拆出；VGUI 面板实现仍由总线编译，`skeeto_vgui_panel.cpp` 未入链 |
+| Mature-2 | TAB/KillFeed/TPS/ClientUx 升真 TU | 入口已变薄，KillFeed 运行体、多项 ClientUx、NetGraph 和 Clock 等已独立链接，见模块图。TAB/TPS、SiPresence（TabPr）与 LaserRound（Recv）仍在总线。下一块先过结构检查点，再按状态归属评估 Xhair、TAB 或菜单。 |
+| Mature-3 | menu bundle / MainUi/EscUi；editor.h 去实现 | 编辑器头文件已收窄，对应 `.cpp` 由 `client_runtime` 各包含一次，仍属同一 TU。菜单和 UI 调度仍在总线。 |
+| Mature-4 | `core/` 按域目录；artwork 出头文件 | **骨架完成，域文件未迁**。`DOMAIN_LAYOUT.md` 记录目标，工作区域目录只有 README 占位。`classic_hud_artwork.cpp` 已从头文件抽出并独立编译。 |
+| Mature-5 | Settings/菜单登记表 | **进行中**。两套登记表已入链，NetGraph、Clock、RouteProgress 等已搬入 settings 登记表；Memory/SiPresence 仅迁设置，Tank/尸潮提示的布局键仍由总线保存。`MemoryHudLoadSetting` 保留 l4n 迁移。 |
+| 暂缓强拆 | MenuPaintEngine 整坨、整份 SaveSettings 直至登记表覆盖全部键 | 登记表骨架已接入；总线内脏 fprintf/sscanf 继续按模块迁入 |
+
+## 当前文件地图（proxy / bus）
+
+| 文件 | 角色 |
+| --- | --- |
+| `skeeto_proxy.cpp` | **极薄入口**：DllMain → `ClientRuntimeDllMain` |
+| `skeeto_client_runtime.cpp` | **总线体**：Hook、Paint 分发、Save/Load、事件、未迁出功能 |
+| `skeeto_client_runtime.h` | `ClientRuntimeDllMain` 声明 |
+| `skeeto_dsp_lock.cpp/.h` | **已链接**真 TU：听声辨位 DSP 锁定 |
+| `skeeto_mainui_editor.cpp` + 薄 `.h` | 编辑器实现移出头文件（runtime 同 TU include） |
+| `skeeto_escui_editor.cpp` + 薄 `.h` | 同上 |
+| `skeeto_proxy_bridge.h` | 卫星 TU 窄桥（内核符号；业务 opt 不进此头） |
+| `skeeto_engine_helpers.h` / `skeeto_surf_helpers.h` | 引擎读写 / Surf 绘制契约声明（定义仍在 bus） |
+| `skeeto_vgui_panel.h` / `skeeto_killfeed_types.h` | 面板接口与 KillFeed 共用类型；面板实现仍在总线 |
+| `skeeto_settings_registry.*` / `skeeto_menu_page_registry.*` | Settings/菜单登记表 |
+| `skeeto_panel_style.h` / `skeeto_tab_chap.h` | 样式与 TAB/章节选项 |
+| `skeeto_tex_xhair.h` | VTF 准星 per-mat 调参类型 |
+| `skeeto_nativeui_state.cpp` + `skeeto_nativeui_settings.h` | NativeUi 配置/状态跨 TU 单一定义 |
+| `skeeto_idle_flashlight.cpp/.h` + `skeeto_idle_externs.h` | **已链接**闲置手电/视角/人称/武器恢复真 TU |
+| `skeeto_acid_outline.cpp/.h` + `skeeto_acid_externs.h` | **已链接**酸液范围描边真 TU |
+| `skeeto_throw_land.cpp/.h` + `skeeto_throw_land_externs.h` | **已链接**投掷落点预览真 TU（多段切割） |
+| `skeeto_tank_predict.cpp/.h` + `skeeto_tank_predict_externs.h` | **已链接**世界 HUD Tank 行为预测真 TU |
+| `skeeto_no_corpse.cpp/.h` + `skeeto_no_corpse_externs.h` | **已链接**清尸/溶解/force-cvar/director/viewroll/perf pump（菜单脚步调节已退回 bus） |
+| `skeeto_screenfade.cpp/.h` + `skeeto_screenfade_externs.h` | **已链接**屏幕淡入淡出/血量提示/延迟音效/低弹药 |
+| `skeeto_script_extras.cpp/.h` + `skeeto_script_extras_externs.h` | **已链接** parry/ladder/jockey leap/gun reverb；头文件仅 API |
+| `skeeto_tongue_cut.cpp/.h` + `skeeto_tongue_cut_externs.h` | **已链接**砍舌提示 HUD；`MenuAdjustTongueCut` 留 bus；settings 已登记 |
+| `skeeto_hold_to_fire.cpp/.h` + `skeeto_hold_to_fire_externs.h` | **已链接**按住连发 + 霰弹自动装填；settings 已登记 |
+| `skeeto_stagger_hud.cpp/.h` + `skeeto_stagger_hud_externs.h` | **已链接**特感踉跄 HUD；菜单留 bus；`StaggerHudResolveActivityFn` 仍共享 |
+| `skeeto_freecam_fpb.cpp/.h` | **已链接**自由镜头 + FPB；菜单留 bus；与 TPS 共享 ClientMode 指纹（`g_tpsAim*` / `TpsAimResolve`） |
+| `skeeto_killfeed_mod.cpp/.h` + `_externs.h` | **已链接**击杀播报运行体；菜单留 bus；settings 已登记；勿与未入链 `skeeto_killfeed.cpp` 双链 |
+| `skeeto_mate_alert.cpp/.h` + `_externs.h` | **已链接**队友警报（末命/低血/救援）；菜单留 bus；settings 已登记；`MatePlace`/`g_matePlace`/`kMateDefY` 仍在 bus |
+| `skeeto_voice_hud.cpp/.h` + `_externs.h` | **已链接**开麦提示 HUD；菜单留 bus；settings 已登记 |
+| `skeeto_tank_notice_hud.cpp/.h` + `_externs.h` | **已链接**坦克/尸潮出现提示；菜单留 bus；开关 settings 已登记；布局键仍 bus |
+| `skeeto_memory_si_settings.cpp` | Mature-5：memory / si_presence 键登记（运行体仍在 bus） |
+| `skeeto_route_progress_hud.cpp/.h` + `_externs.h` | **已链接**战役完成度 HUD；菜单留 bus；settings 已登记 |
+| `skeeto_director_phase_hud.cpp/.h` + `_externs.h` | **已链接**导演阶段提示；菜单留 bus；settings 已登记；`DirectorTempoRead`/`FindPat` |
+| `skeeto_killstreak_hud.cpp/.h` + `_externs.h` | **已链接**连杀 HUD；菜单/音效列表留 bus；`PlayHitSound` 已导出；settings 已登记 |
+| `skeeto_netgraph_hud.cpp/.h` + `_externs.h` | **已链接**网络状态 HUD，采样与绘制随模块，设置已登记，菜单与关停时的采样清理调用留在总线 |
+| `skeeto_clock_hud.cpp/.h` + `_externs.h` | **已链接**世界时钟 HUD，绘制和字体缓存随模块，设置已登记，菜单留在总线 |
+| `skeeto_trace_types.h` | CONTENTS_* + TraceRay/TraceResult POD |
+| `skeeto_fcvar_bits.h` / `skeeto_client_perf_types.h` / `skeeto_render_effects.h` | FCVAR / glow-perf 组 / EF_NODRAW 与 dissolve 时长 |
+| `skeeto_menu_catalog.generated.inc` / `skeeto_ui_en.inc` | 生成物 / 文案，允许保留 `.inc` |
+| `skeeto_navigation/supply_radar/classic_hud_artwork.cpp` | **已链接** artwork 数据真 TU |
+
+## 成熟结构目标
+
+- 功能默认真 `.cpp` + 窄 `.h`；`.inc` 仅生成物
+- 入口 proxy 极薄；总线体继续按域真 TU 下降
+- 日后目录：`bus/` `menu/` `hud/` `view/` `clientux/` `tab/` `killfeed/` `ui_main/` `ui_esc/` `nativeui/` `navigation/`（真 TU 稳定后再 git mv）
+- 大实现禁止长期躺在被多方 include 的 `.h`；artwork 出头文件
+
+## 验收
+
+每阶段：`cmd /c src\skeeto\build.bat` 成功；`python tools/measure_proxy_tu.py` 记录指标；相关开关默认关时无额外热路径；模块图更新入口符号。
+
+### 当前结构检查点
+
+- Jockey 跳跃音效和采样分支已恢复到 `1afbe27`，定向源码对比通过。格挡和连杀音效的设置读取恢复为基线的有界读取，使用实际回调验证 CRLF、LF、末行无换行的输入。
+- `skeeto_globals.h/.cpp` 为未跟踪草稿，编译清单和有效包含链均未接入。`g_offTankEyeAngles`、`g_offTankAngRotation` 由总线定义。草稿留在本地。
+- 2026-11-28 23:02 的 MSVC x86 构建与部署成功。本地核心和启动 DLL 与游戏目录副本的 SHA-256 分别相同。
+- 用户发现选项曾关闭，开启后在正式 2.2.23 运行正常。此前的现象未证实为重构回归。源码核对覆盖 FPB、闲置恢复、自动连射和弹反的主要入口、初值、设置与 Paint／事件分发。已确认的弹反门控修复仍保留，重构 DLL 的同条件实机对照尚未完成。
+- 设置登记回调的离线对照覆盖 41 个配置键的默认值、合法值、边界与音效路径。迁出的登记回调接受旧版忽略的大写键。原先观察到的开关变化来源尚未确定。

@@ -166,7 +166,8 @@ int main(int argc,char**argv) {
 class ViewmodelMenu(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source = (ROOT / "src/skeeto/core/skeeto_proxy.cpp").read_text(encoding="utf-8-sig")
+        source = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+        source += (ROOT / "src/skeeto/core/skeeto_skviewmodel.h").read_text(encoding="utf-8-sig")
         chunks = ['#include <cmath>\n#include <cstring>\n#include <cwchar>\n#include <cstdio>\n#include <cstdlib>\n#include <cstdint>\n#include <atomic>\n#include "skeeto_ui_text.h"']
         chunks.append(block(source, r"^namespace skviewmodel\s*\{"))
         chunks.append(STUBS)
@@ -178,7 +179,7 @@ class ViewmodelMenu(unittest.TestCase):
         chunks.append(block(source, r"^static const ViewModelMenuItem\* ViewModelMenuItemAt\(int sub, int digit\)\s*\{"))
         chunks.append('static ViewModelMenuAction g_vmSelected=ViewModelMenuAction::PosX;')
         for name in ['ViewModelRequestSave','ViewModelMenuPose','ViewModelEditablePose','ViewModelAxis','ViewModelEdited','ViewModelStepsChanged','ViewModelGlobalMirrorActive','ViewModelMirrorSetGlobal','ViewModelMenuAdjust','ViewModelMenuKey','ViewModelMenuPageSelection','MenuSubSync','MenuSubTurn']:
-            chunks.append(block(source,rf"^static [^;\n]*\b{name}\([^;]*?\)\s*\{{"))
+            chunks.append(block(source,rf"^(?:static )?[^;\n]*\b{name}\([^;]*?\)\s*\{{"))
         chunks.append(FIXTURES)
         cls.temp=tempfile.TemporaryDirectory(prefix="skeeto-viewmodel-menu-")
         folder=cls.temp.name

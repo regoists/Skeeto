@@ -66,7 +66,7 @@ int main(){
 class AmmoFollowActive(unittest.TestCase):
  def test_switching_options_preview_and_large_panel_exclusion(self):
   hud=(ROOT/'src/skeeto/core/skeeto_hud.cpp').read_text(encoding='utf-8-sig')
-  proxy=(ROOT/'src/skeeto/core/skeeto_proxy.cpp').read_text(encoding='utf-8-sig')
+  proxy=(ROOT/'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
   ammo=block(hud,r'^void AmmoHudPaintHud\(\) \{')
   ammo=ammo[:ammo.index('\n\twchar_t clipBuf')].replace('void AmmoHudPaintHud()', 'static void SampleAmmo()')
   ammo+='\n mask=(drawPri?1:0)|(drawSec?2:0);shownClip=clip;shownReserve=ammo;shownSide=secClip;\n}\n'

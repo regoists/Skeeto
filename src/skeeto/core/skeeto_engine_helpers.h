@@ -1,0 +1,92 @@
+#pragma once
+// Narrow cross-TU engine / cvar / entity helpers (defs live in client_runtime).
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <Windows.h>
+#include <cstdint>
+#include <atomic>
+
+struct RecvTable { void* props; int nProps; void* pad; const char* name; };
+struct ClientClass { void* c0; void* c1; const char* name; RecvTable* table; ClientClass* next; int id; };
+enum class SfxEmitBus : unsigned { KillFeedback = 0, ClientUx = 1 };
+
+extern std::atomic_bool g_run;
+extern std::atomic_bool g_ready;
+extern DWORD g_paintTid;
+extern std::atomic<bool> g_paintInGame;
+extern std::atomic<bool> g_paintLoading;
+extern std::atomic_bool g_listenHost;
+extern void* g_cvar;
+extern void* g_trace;
+extern void* g_entlist;
+extern int g_localUserId;
+
+void Log(const char* fmt, ...);
+void ConEcho(const char* s);
+void ClientCmd(const char* cmd);
+void EngClientCmd(const char* cmd);
+void EngClientCmdUnrestricted(const char* cmd);
+int EngLocal();
+void EngGetViewAngles(float* pitchYawRoll);
+void EngSetViewAngles(const float* pitchYawRoll);
+bool EngEmitLocalSfxBus(const char* sample, float vol, SfxEmitBus bus, int pitch = 100);
+bool SkeetoFeaturesOn();
+bool ListenDetectHost();
+void RefreshLocalUserId();
+
+void* EntGet(int i);
+bool EntReadable(void* e);
+ClientClass* EntClientClass(int i);
+bool EntNetDormant(int index);
+const char* EntNetClassName(int i);
+uint8_t* FindRecvProp(RecvTable* table, const char* propName);
+int FindOffset(RecvTable* table, const char* propName);
+
+void* CvarFind(const char* name);
+void* FindCvarVar(const char* name);
+void* CvarParent(void* var);
+int CvarFlagsOf(void* var);
+void CvarWriteFlags(void* var, int flags);
+bool CvarPokeFloatValue(void* var, float v);
+void CvarSetInt(const char* name, int value);
+void CvarSetFloatValue(const char* name, float value);
+bool CvarReadPair(void* var, int* nOut, float* fOut);
+bool CvarWriteValue(const char* name, const char* value);
+bool UnlockConCommand(const char* name, int clearFlags, int setFlags);
+void UnlockOverlayCommand();
+
+int CountPat(const char* module, const char* pattern, uintptr_t* out, int maxOut);
+bool IsCommonInfectedClass(const char* name);
+bool IsWitchClass(const char* name);
+void AngleVectors(float pitch, float yaw, float* forward);
+unsigned SiDamageEpoch();
+unsigned SiDamageGeneration(int ent);
+bool LocalPlayEntIsDead(void* ent);
+bool LocalPlayOptsWanted();
+void LocalPlayResolveClientProps();
+using StaggerActivityFn = int(__thiscall*)(void*, int);
+extern StaggerActivityFn g_staggerActivityFn;
+void StaggerHudResolveActivityFn();
+void SkeetoOnLocalShotReverb();
+
+// Trace line (def in client_runtime); POD ABI in skeeto_trace_types.h.
+struct TraceResultPod;
+bool EngTraceLine(const float* start, const float* end, unsigned mask, void* skip, TraceResultPod* out);
+
+// Shared by SilentSi warning + TongueCut (defs in client_runtime).
+bool SilentSiPlayerSpanReadable(void* entity);
+void SilentSiDrawWarningIcon(int zc, bool proximity, int cx, int cy, int scale, int alpha,
+	COLORREF colorOverride = CLR_INVALID);
+
+void* EngNetChanFromClient();
+float NetGraphHudChanFloat(void* nc, int slot, int flow, float lo, float hi);
+float NetGraphHudLerpMsFrom(void* interpVar, void* ratioVar, void* rateVar);
+const char* EngLookupBinding(const char* binding);
+int WeaponClipCapacity(void* weapon, int kind);
+const char* WeaponEntModelNameDirect(int wepIdx);
+
+// Shared UI-worker wake (defs in client_runtime).
+extern HANDLE g_clientUiStopEvent;
+extern std::atomic<unsigned> g_clientUiWaitFaults;
+bool ClientUiNextMessage(MSG* msg, const std::atomic_bool& running);

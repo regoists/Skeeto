@@ -82,6 +82,32 @@ cl /nologo /LD /MT /O2 /Oy- /EHsc /std:c++17 /utf-8 /W3 /wd4100 /wd4244 /wd4458 
   /DWIN32 /D_CRT_SECURE_NO_WARNINGS /I"%~dp0plugin_sdk\include" ^
   /Fe"%OUT%" /Fo"%OBJ%\\" /Fd"%OBJ%\skeeto.pdb" ^
   "%~dp0core\skeeto_proxy.cpp" ^
+  "%~dp0core\skeeto_dsp_lock.cpp" ^
+  "%~dp0core\skeeto_idle_flashlight.cpp" ^
+  "%~dp0core\skeeto_acid_outline.cpp" ^
+  "%~dp0core\skeeto_throw_land.cpp" ^
+  "%~dp0core\skeeto_tank_predict.cpp" ^
+  "%~dp0core\skeeto_no_corpse.cpp" ^
+  "%~dp0core\skeeto_screenfade.cpp" ^
+  "%~dp0core\skeeto_script_extras.cpp" ^
+  "%~dp0core\skeeto_tongue_cut.cpp" ^
+  "%~dp0core\skeeto_hold_to_fire.cpp" ^
+  "%~dp0core\skeeto_stagger_hud.cpp" ^
+  "%~dp0core\skeeto_freecam_fpb.cpp" ^
+  "%~dp0core\skeeto_killfeed_mod.cpp" ^
+  "%~dp0core\skeeto_mate_alert.cpp" ^
+  "%~dp0core\skeeto_voice_hud.cpp" ^
+  "%~dp0core\skeeto_tank_notice_hud.cpp" ^
+  "%~dp0core\skeeto_memory_si_settings.cpp" ^
+  "%~dp0core\skeeto_route_progress_hud.cpp" ^
+  "%~dp0core\skeeto_director_phase_hud.cpp" ^
+  "%~dp0core\skeeto_killstreak_hud.cpp" ^
+  "%~dp0core\skeeto_netgraph_hud.cpp" ^
+  "%~dp0core\skeeto_clock_hud.cpp" ^
+  "%~dp0core\skeeto_client_runtime.cpp" ^
+  "%~dp0core\skeeto_nativeui_state.cpp" ^
+  "%~dp0core\skeeto_menu_page_registry.cpp" ^
+  "%~dp0core\skeeto_settings_registry.cpp" ^
   "%~dp0core\skeeto_plugins.cpp" ^
   "%~dp0core\skeeto_cache_offload.cpp" ^
   "%~dp0core\skeeto_style.cpp" ^
@@ -93,6 +119,7 @@ cl /nologo /LD /MT /O2 /Oy- /EHsc /std:c++17 /utf-8 /W3 /wd4100 /wd4244 /wd4458 
   "%~dp0core\skeeto_hud.cpp" ^
   "%~dp0core\skeeto_spotlight.cpp" ^
   "%~dp0core\skeeto_navigation.cpp" ^
+  "%~dp0core\skeeto_navigation\supply_radar\classic_hud_artwork.cpp" ^
   "%OBJ%\skeeto_resources.res" ^
   /link /MACHINE:X86 /INCREMENTAL:NO /IMPLIB:"%OBJ%\skeeto.lib" ^
   ws2_32.lib comdlg32.lib user32.lib kernel32.lib gdi32.lib gdiplus.lib ole32.lib shell32.lib ^
@@ -142,11 +169,11 @@ for %%F in (sdk.h controls.h performance.h nav.h nav_incremental.h guidance.h re
 copy /y "%~dp0core\skeeto_navigation\CREDITS.txt" "%ROOT%packages\Skeeto\source\skeeto_navigation\CREDITS.txt" >nul
 if not exist "%ROOT%packages\Skeeto\source\skeeto_navigation\supply_radar" mkdir "%ROOT%packages\Skeeto\source\skeeto_navigation\supply_radar"
 for %%F in ("%~dp0core\skeeto_navigation\supply_radar\*.h" "%~dp0core\skeeto_navigation\supply_radar\CREDITS.txt") do copy /y "%%~fF" "%ROOT%packages\Skeeto\source\skeeto_navigation\supply_radar\%%~nxF" >nul
-for %%F in (skeeto_mainui_layout.h skeeto_mainui_editor.h skeeto_mainui_widgets.h skeeto_mainui_native.h) do copy /y "%~dp0core\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
+for %%F in (skeeto_mainui_layout.h skeeto_mainui_editor.h skeeto_mainui_editor.cpp skeeto_mainui_widgets.h skeeto_mainui_native.h) do copy /y "%~dp0core\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
 for %%F in (skeeto_plugins.h skeeto_plugins.cpp skeeto_plugins_menu.h) do copy /y "%~dp0core\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
 copy /y "%~dp0plugin_sdk\include\skeeto_plugin_api.h" "%ROOT%packages\Skeeto\source\skeeto_plugin_api.h" >nul
 for %%F in (skeeto_nativeui_config.h skeeto_nativeui_settings.h skeeto_nativeui_runtime.h skeeto_nativeui_menu.h skeeto_nativeui_commands.h) do copy /y "%~dp0core\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
-for %%F in (skeeto_menu_params.h skeeto_escui_layout.h skeeto_escui_io.h skeeto_escui_editor.h skeeto_escui_native.h skeeto_escui_extras.h skeeto_escui_presets.h skeeto_escui_geometry.h) do copy /y "%~dp0core\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
+for %%F in (skeeto_menu_params.h skeeto_escui_layout.h skeeto_escui_io.h skeeto_escui_editor.h skeeto_escui_editor.cpp skeeto_escui_native.h skeeto_escui_extras.h skeeto_escui_presets.h skeeto_escui_geometry.h) do copy /y "%~dp0core\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
 for %%F in (skeeto_menu_discovery.h skeeto_menu_discovery_host.h skeeto_menu_discovery_descriptions.h skeeto_menu_catalog.generated.inc) do copy /y "%~dp0core\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
 copy /y "%~dp0core\skeeto_ui_text.h" "%ROOT%packages\Skeeto\source\skeeto_ui_text.h" >nul
 copy /y "%~dp0core\skeeto_tps_aim_aac.h" "%ROOT%packages\Skeeto\source\skeeto_tps_aim_aac.h" >nul

@@ -73,34 +73,55 @@ This table is the single maintained place for file responsibilities and search e
 | Responsibility | Source location (relative to `src/skeeto/`) | Search entry / on-demand record |
 | --- | --- | --- |
 | Numbered menu search | `core/skeeto_menu_discovery.h` (bounded match), `core/skeeto_menu_discovery_host.h` (navigation, text request, and current-page paint), `core/skeeto_menu_discovery_descriptions.h` (purpose metadata when existing description is missing), `core/skeeto_menu_catalog.generated.inc` (compile catalog); generator entry `tools/generate_menu_discovery.py` | `MenuDiscovery*`; compute on confirmed query; Paint only draws current-page cache; return context reuses `MenuReturnFrame` |
-| First-person left/right mirror toggle | `core/skeeto_proxy.cpp` | `ViewModelMirror*` |
-| Viewmodel position, angles, pivot, and scale | `core/skeeto_proxy.cpp` | `skviewmodel::*` / `ViewModelScale*` |
-| VPK map-pack and file-filter experiments | `core/skeeto_vpk_experiments.h`; host wiring in `core/skeeto_fast_load.h`, `core/skeeto_proxy.cpp` | `skvpkexp::Controller` |
-| Load-time texture warmup experiment | `core/skeeto_texture_warmup.h`; `TextureWarmup` wrapper in `core/skeeto_fast_load.h`; menu in `core/skeeto_proxy.cpp` | `fast_load_less_texture_warmup` |
-| Dispatch, Hook, menu, settings, ConVar, event routing, input, crosshair, Listen, and ClientUx | `core/skeeto_proxy.cpp` | `Hooked_EnginePaint` |
-| Throwable trajectory and landing preview | `core/skeeto_proxy.cpp` | `ClientUxPaintThrowLand` |
+| First-person left/right mirror toggle | `core/skeeto_client_runtime.cpp` | `ViewModelMirror*` |
+| Viewmodel position, angles, pivot, and scale | `core/skeeto_client_runtime.cpp` | `skviewmodel::*` / `ViewModelScale*` |
+| VPK map-pack and file-filter experiments | `core/skeeto_vpk_experiments.h`; host wiring in `core/skeeto_fast_load.h`, `core/skeeto_client_runtime.cpp` | `skvpkexp::Controller` |
+| Load-time texture warmup experiment | `core/skeeto_texture_warmup.h`; `TextureWarmup` wrapper in `core/skeeto_fast_load.h`; menu in `core/skeeto_client_runtime.cpp` | `fast_load_less_texture_warmup` |
+| Dispatch, Hook, menu, settings, ConVar, event routing, input, crosshair, Listen, and remaining ClientUx | `core/skeeto_client_runtime.cpp`（薄入口 `core/skeeto_proxy.cpp` → `ClientRuntimeDllMain`）；窄桥 `core/skeeto_proxy_bridge.h`；引擎/绘制契约 `core/skeeto_engine_helpers.h`、`core/skeeto_surf_helpers.h` | `Hooked_EnginePaint` |
+| Throwable trajectory and landing preview | `core/skeeto_throw_land.cpp/.h` + `core/skeeto_throw_land_externs.h` | `ClientUxPaintThrowLand` / `ThrowLand*` |
 | Damage-event classification strategy | `core/skeeto_damage_events.h` | `skeeto_damage::*` |
-| Third-person aim correction (Skeetoscript) | `core/skeeto_proxy.cpp`, `core/skeeto_tps_aim_aac.h` | `TpsAim*` |
-| Free camera (Combat / Visual) | `core/skeeto_proxy.cpp`, `core/skeeto_freecam.h` | `FreeCam*` |
-| First-person body / Lux Advanced (SkeetoScript) | `core/skeeto_proxy.cpp`, `core/skeeto_fpb.h`, `core/skeeto_fpb_dynamic.h`, `core/skeeto_fpb_viewcompat.h`, `core/skeeto_local_draw_gate.h` (DrawModel gate + Studio[25]; dynamic anchor; viewcompat latch; FreeCam world-anchored body; per-MOD profiles; never TerrorPlayer Build / 0x6c0) | `Fpb*` |
-| Hold-to-fire for semi-autos (Skeetoscript) | `core/skeeto_proxy.cpp` | `ClientUxHoldSemiPump` |
-| Anti-crash patch integration | `core/skeeto_proxy.cpp` | `CrashGuard*` |
+| Third-person aim correction (Skeetoscript) | `core/skeeto_client_runtime.cpp`、`core/skeeto_tps_aim_aac.h`、`core/skeeto_proxy_bridge.h` | `TpsAim*` |
+| Free camera (Combat / Visual) | `core/skeeto_freecam_fpb.cpp/.h`（**已链**）、`core/skeeto_freecam.h`；菜单留 `client_runtime` | `FreeCam*` |
+| First-person body / Lux Advanced (SkeetoScript) | `core/skeeto_freecam_fpb.cpp/.h`（**已链**）、`core/skeeto_fpb.h`、`core/skeeto_fpb_dynamic.h`、`core/skeeto_fpb_viewcompat.h`、`core/skeeto_local_draw_gate.h` (DrawModel gate + Studio[25]; dynamic anchor; viewcompat latch; FreeCam world-anchored body; per-MOD profiles; never TerrorPlayer Build / 0x6c0) | `Fpb*` |
+| Hold-to-fire for semi-autos (Skeetoscript) | `core/skeeto_hold_to_fire.cpp/.h` + `core/skeeto_hold_to_fire_externs.h` | `ClientUxHoldSemiPump` / `HoldSemi*` |
+| SI stagger / shove-window world HUD | `core/skeeto_stagger_hud.cpp/.h` + `core/skeeto_stagger_hud_externs.h`（菜单留 `client_runtime`；`StaggerHudResolveActivityFn` 共享解析仍在总线） | `StaggerHud*` |
+| DSP lock (hearing) | `core/skeeto_dsp_lock.cpp/.h`、`core/skeeto_proxy_bridge.h` | `DspLock*` |
+| Idle flashlight / person / weapon restore | `core/skeeto_idle_flashlight.cpp/.h` + `core/skeeto_idle_externs.h` | `Idle*` / `IdlePersonRestore*` |
+| Spitter acid outline | `core/skeeto_acid_outline.cpp/.h` + `core/skeeto_acid_externs.h` | `Acid*` / `ClientUxPaintAcid` |
+| Tank behavior predict (world HUD) | `core/skeeto_tank_predict.cpp/.h` + `core/skeeto_tank_predict_externs.h` | `TankPredict*` |
+| No-corpse / dissolve / force-cvar / director / viewroll / perf pump | `core/skeeto_no_corpse.cpp/.h` + `core/skeeto_no_corpse_externs.h`（菜单 `MenuAdjustLocalDebugFootsteps` 留在 `client_runtime`） | `ClientUxNoCorpse*` / `ClientUxApplyForceCvars` / `ClientUxApplyViewRoll` |
+| Screen fade / HP tip / delayed SFX / low ammo | `core/skeeto_screenfade.cpp/.h` + `core/skeeto_screenfade_externs.h` | `ScreenFade*` |
+| Tongue-cut trainer HUD | `core/skeeto_tongue_cut.cpp/.h` + `core/skeeto_tongue_cut_externs.h`（菜单 `MenuAdjustTongueCut` 留在 `client_runtime`） | `TongueCutHud*` / `ClampTongueCutHud` |
+| Stock HUD panel hide / IPanel | `core/skeeto_client_runtime.cpp`（运行体）、`core/skeeto_vgui_panel.h`（面板接口） | `HudHide*` / `HudVgui*` |
+| KillFeed shared types | `core/skeeto_killfeed_types.h` | `KillFeedVicKind` / `KillFeedDrawGlass` |
+| Kill feed HUD | `core/skeeto_killfeed_mod.cpp/.h` + `core/skeeto_killfeed_mod_externs.h`（菜单留 `client_runtime`；`skeeto_killfeed.cpp` 勿入链） | `KillFeed*` |
+| Mate alert HUD | `core/skeeto_mate_alert.cpp/.h` + `core/skeeto_mate_alert_externs.h`（菜单留 `client_runtime`；`MatePlace`/`g_matePlace` 在 bus） | `MateAlert*` / `ClampMateAlert` |
+| Voice speaking HUD | `core/skeeto_voice_hud.cpp/.h` + `core/skeeto_voice_hud_externs.h`（菜单留 `client_runtime`） | `VoiceHud*` / `ClampVoiceHud` |
+| Tank / horde spawn notice | `core/skeeto_tank_notice_hud.cpp/.h` + `core/skeeto_tank_notice_hud_externs.h`（菜单留 `client_runtime`） | `TankSpawnNoticePaint` / `HordeNoticeTrigger` |
+| Campaign route progress HUD | `core/skeeto_route_progress_hud.cpp/.h` + `core/skeeto_route_progress_hud_externs.h`（菜单留 `client_runtime`） | `RouteProgressHudPaint` |
+| Director phase HUD | `core/skeeto_director_phase_hud.cpp/.h` + `core/skeeto_director_phase_hud_externs.h`（菜单留 `client_runtime`） | `DirectorPhaseHud*` / `DirectorTempoRead` |
+| Kill streak HUD | `core/skeeto_killstreak_hud.cpp/.h` + `core/skeeto_killstreak_hud_externs.h`（菜单/音效扫描留 `client_runtime`） | `KillStreakHud*` |
+| 网络状态 HUD | `core/skeeto_netgraph_hud.cpp/.h` + `core/skeeto_netgraph_hud_externs.h`（独立编译，设置已登记，菜单留 `client_runtime`） | `NetGraphHudPaint` / `NetGraphHudClearSample` |
+| 世界时钟 HUD | `core/skeeto_clock_hud.cpp/.h` + `core/skeeto_clock_hud_externs.h`（独立编译，设置已登记，菜单留 `client_runtime`） | `ClockPaintHud` |
+| Settings / menu page registries | `core/skeeto_settings_registry.*`, `core/skeeto_menu_page_registry.*` | `SkeetoSettings*` / `SkeetoMenuPage*` |
+| Supply radar classic artwork data | `core/skeeto_navigation/supply_radar/classic_hud_artwork.cpp` | `classic_hud_artwork::*` |
+| Anti-crash patch integration | `core/skeeto_client_runtime.cpp` | `CrashGuard*` |
 | Cache offload and reclaim | `core/skeeto_cache_offload.cpp/.h`, `core/skeeto_cache_protocol.h`, `cache_host/skeeto_cache_host.cpp` | `skeeto_cache::StartWorker / Pump / RequestReclaim / StopWorker` |
 | Teammate and world HUD | `core/skeeto_hud.cpp`, `core/skeeto_hud.h` | `TeamHud*` |
 | Elimination-stat persistence | `core/skeeto_elim_persist.cpp`, `core/skeeto_elim_persist.h` | `ElimPersist*` |
 | Navigation, minimap, routes, chapter distance estimate, and supplies | `core/skeeto_navigation.cpp`, `core/skeeto_navigation.h`, `core/skeeto_navigation/` | `skeeto_nav::Pump` |
-| Laser-round notice | `core/skeeto_proxy.cpp` | `LaserRound*` |
-| Teammate throwable notice | `core/skeeto_proxy.cpp` | `ThrowNoticeRecv/ThrowNoticeHudPump/ThrowNoticeConfigure` |
-| Load optimization (experimental) | `core/skeeto_fast_load.h`, `core/skeeto_staticprop_groups.h`; menu/commands in `core/skeeto_proxy.cpp` | `skload::Configure/SetLoading/SplitPath/NextCandidate/Observe/Detach` |
+| Laser-round notice | `core/skeeto_client_runtime.cpp` | `LaserRound*` |
+| Teammate throwable notice | `core/skeeto_client_runtime.cpp` | `ThrowNoticeRecv/ThrowNoticeHudPump/ThrowNoticeConfigure` |
+| Load optimization (experimental) | `core/skeeto_fast_load.h`, `core/skeeto_staticprop_groups.h`; menu/commands in `core/skeeto_client_runtime.cpp` | `skload::Configure/SetLoading/SplitPath/NextCandidate/Observe/Detach` |
 | Supply radar | `core/skeeto_navigation/supply_radar/`, `core/skeeto_navigation.cpp/.h` | `supplyradar::*` |
 | Main-menu background engine, independent saferoom music, and rain love | `core/skeeto_background.cpp`, `core/skeeto_background.h` | `SkeetoSafeMusicResourcePump` |
 | Skeeto plugin platform (optional) | `core/skeeto_plugins.cpp/.h` (load/ABI/bounded snapshot), `core/skeeto_plugins_menu.h` (independent menu adapter), `plugin_sdk/` (public C headers and HelloMenu sample); proxy wiring only | `skplugins::*` |
-| Native chat box and console style | `core/skeeto_nativeui_config.h` (pure config/bounds), `core/skeeto_nativeui_settings.h` (settings snapshot), `core/skeeto_nativeui_runtime.h` (native control bind/restore), `core/skeeto_nativeui_menu.h` (shared menu order), `core/skeeto_nativeui_commands.h` (precise settings commands); proxy wiring only | `NativeUi*` |
-| Custom in-game ESC menu UI (multi-level flyout; live acceptance pending) | `core/skeeto_proxy.cpp` (settings / Paint / native bridge / worker tasks), `core/skeeto_escui_layout.h` (128 elements / parent tree / format), `core/skeeto_escui_io.h` (bounded I/O), `core/skeeto_escui_editor.h` (paint / input / draft), `core/skeeto_escui_geometry.h` (pure layout multi-select / align / snap), `core/skeeto_escui_native.h` (home paint and hit takeover / native active window / native vote), `core/skeeto_escui_extras.h` (read-only info widgets / preset interaction), `core/skeeto_escui_presets.h` (8-slot ConVar value docs / worker storage), `core/skeeto_menu_params.h` (pure slider param rules shared with main menu) | `EscUi*` |
-| Custom main-menu UI experimental build | `core/skeeto_proxy.cpp` (Paint / native wiring), `core/skeeto_mainui_layout.h` (bounded model / serialization), `core/skeeto_mainui_editor.h` (home / editor) | `MainUi*` |
+| Native chat box and console style | `core/skeeto_nativeui_config.h` (pure config/bounds), `core/skeeto_nativeui_settings.h` (settings snapshot), `core/skeeto_nativeui_state.cpp`（配置与状态定义，独立编译）, `core/skeeto_nativeui_runtime.h` (native control bind/restore), `core/skeeto_nativeui_menu.h` (shared menu order), `core/skeeto_nativeui_commands.h` (precise settings commands), `core/skeeto_client_runtime.cpp`（运行接线） | `NativeUi*` |
+| Custom in-game ESC menu UI (multi-level flyout; live acceptance pending) | `core/skeeto_client_runtime.cpp` (settings / Paint / native bridge / worker tasks), `core/skeeto_escui_layout.h` (128 elements / parent tree / format), `core/skeeto_escui_io.h` (bounded I/O), `core/skeeto_escui_editor.cpp/.h`（绘制、输入和草稿，由总线同 TU 编译）, `core/skeeto_escui_geometry.h` (pure layout multi-select / align / snap), `core/skeeto_escui_native.h` (home paint and hit takeover / native active window / native vote), `core/skeeto_escui_extras.h` (read-only info widgets / preset interaction), `core/skeeto_escui_presets.h` (8-slot ConVar value docs / worker storage), `core/skeeto_menu_params.h` (pure slider param rules shared with main menu) | `EscUi*` |
+| Custom main-menu UI experimental build | `core/skeeto_client_runtime.cpp` (Paint / native wiring), `core/skeeto_mainui_layout.h` (bounded model / serialization), `core/skeeto_mainui_editor.cpp/.h`（首页及编辑器，由总线同 TU 编译） | `MainUi*` |
 | Custom home services and main-menu schemes | `core/skeeto_mainui_hub.h` (Paint pages and scheme apply), `core/skeeto_mainui_config.h` (independent main-menu config capture / validate / save gating), `core/skeeto_mainui_services.h/.cpp` (fixed snapshots/tasks, Win32 files and Shell, UDP), `core/skeeto_mainui_battle_days.h` (fixed 7 calendar-day totals, atomically saved with history.bin and details), `core/skeeto_mainui_report.h` (browser battle report generated on worker only when explicitly viewed; at most 10 detail reports; trends accumulate independently by day; Steam career stats are read once on the click action's Paint thread via CareerArchiveRefresh and copied into the task—worker does not call Steam) | `MainUiHub*` |
 | Spotlight night vision | `core/skeeto_spotlight.cpp`, `core/skeeto_spotlight.h` | `SpotlightVision*` |
-| Independent overlay HUD | `core/skeeto_proxy.cpp`, `core/skeeto_hud.cpp` | `HudOverlay*` |
+| Independent overlay HUD | `core/skeeto_client_runtime.cpp`, `core/skeeto_hud.cpp` | `HudOverlay*` |
 | Menu / HUD shared style | `core/skeeto_style.cpp`, `core/skeeto_style.h` | `PanelStyle*` |
 | Career archive, workshop entry | `core/skeeto_career.*`, `core/skeeto_workshop.*` | `CareerArchive*` |
 | Memory reads and readability checks | `core/skeeto_memread.h` (`skmem::`, header-only) | `tools/check_memory_probes.py` |
@@ -108,23 +129,24 @@ This table is the single maintained place for file responsibilities and search e
 | Steam load entry and coexistence | `src/skeeto/bootstrap/wininet_proxy.cpp`, `core/skeeto_bootstrap_{abi,runtime,common,pe}.h` | `skeeto.dll` |
 | Install and transactional maintenance | `tools/bootstrap/lifecycle/`, `tools/package_bootstrap_migration.py` | `skeeto_lifecycle.ps1` |
 | Build and sync | `src/skeeto/build.bat`, `src/skeeto/bootstrap/build_bootstrap.bat` | `runtime/dll` |
-| Hit feedback and workshop asset catalog | `core/skeeto_proxy.cpp`, `core/skeeto_style.cpp/.h` | `Feedback*` / `AssembleSiFx` / `DlcCatalogRecovery*` |
+| Hit feedback and workshop asset catalog | `core/skeeto_client_runtime.cpp`, `core/skeeto_style.cpp/.h` | `Feedback*` / `AssembleSiFx` / `DlcCatalogRecovery*` |
 | Map chapter and names | `core/skeeto_hud.cpp`, `core/skeeto_mission.h` | `MapHudMission*` / `MapHudChapterCounts` |
-| Campaign danger outline, laser red-dot, and interactable-item scan | `core/skeeto_proxy.cpp` | `CampaignOutline*` / `InteractScan*` |
-| SkeetoScript extra effects and attachment hide | `core/skeeto_script_extras.h`, `core/skeeto_proxy.cpp` | `ClientUxBackItems*` / sounds and short flash / `SupplyScan*` |
-| Damage numbers, friendly-fire HUD, and chapter stats | `core/skeeto_proxy.cpp`, `core/skeeto_hud.cpp` | `ClientUxPaintDmgNums` / `DrainDamageEventQueue` |
-| Idle person restore | `core/skeeto_proxy.cpp` | `IdlePersonRestore*` |
-| Jockey skeet | `core/skeeto_proxy.cpp` | `VictimWasAirborne` |
-| Weapon magazine capacity | `core/skeeto_proxy.cpp` | `WeaponClipCapacity` / `WepClipCapResolve` |
+| Campaign danger outline, laser red-dot, and interactable-item scan | `core/skeeto_client_runtime.cpp` | `CampaignOutline*` / `InteractScan*` |
+| SkeetoScript extras (parry / ladder / jockey leap / gun reverb) | `core/skeeto_script_extras.cpp/.h` + `core/skeeto_script_extras_externs.h`（**已链真 TU**）；总线只挂接事件/菜单 | `ScriptExtras*` / `SkeetoOnLocalShotReverb` |
+| Attachment hide / supply scan (still bus) | `core/skeeto_client_runtime.cpp` | `ClientUxBackItems*` / `SupplyScan*` |
+| proxy decomposition plan | `docs/agent-guides/proxy-decomposition.md` | satellite TUs via narrow bridge + `*_externs.h` |
+| Damage numbers, friendly-fire HUD, and chapter stats | `core/skeeto_client_runtime.cpp`, `core/skeeto_hud.cpp` | `ClientUxPaintDmgNums` / `DrainDamageEventQueue` |
+| Jockey skeet | `core/skeeto_client_runtime.cpp` | `VictimWasAirborne` |
+| Weapon magazine capacity | `core/skeeto_client_runtime.cpp` | `WeaponClipCapacity` / `WepClipCapResolve` |
 
 ## Code layering
 
 - Use the module map above as the sole file-responsibility index. New features first reuse the nearest complete module boundary; only split a new module when state, cache, callers, and lifecycle can move together and there is real independent maintenance value.
-- `skeeto_proxy.cpp` continues to own shared dispatch and user wiring; menu, settings, and event routing must not be split into fragments that are hard to cross-check merely because the file is large.
+- `skeeto_client_runtime.cpp` owns shared dispatch and user wiring; `skeeto_proxy.cpp` stays a thin DllMain forwarder. Menu, settings, and event routing must not be split into fragments that are hard to cross-check merely because the bus is large. 新迁出的业务 `g_opt*` 声明放在模块 `*_externs.h`，桥中现存的业务声明随模块归属逐步收窄。
 - `skeeto_hud.cpp` keeps the TeamHudSlot nest intact; do not move menu pages, ini, crosshair, Listen, or Spotlight into it.
-- `skeeto_host.h`: existing shared kernel declarations for proxy; definitions stay in proxy. Do not pile new modules, HUD, crosshair tables, debug variables, or engine interfaces into it.
+- `skeeto_host.h` 提供共享内核声明，实现位于 `skeeto_client_runtime.cpp`。Do not pile new modules, HUD, crosshair tables, debug variables, or engine interfaces into it.
 - Independent modules follow existing responsibilities in the map above; do not split `.cpp` files only to reduce line count or by function-name prefix zero-cut.
-- `skeeto_spotlight.cpp` keeps the SpotlightVision nest intact; `ClampedOffset` that depends on `EngTrace` stays in proxy. Spotlight headers export only nest APIs—no `Log`, `SaveSettings`, `g_paint`, or host interfaces.
+- `skeeto_spotlight.cpp` keeps the SpotlightVision nest intact; `SpotlightClampedOffset` that depends on `EngTrace` stays in `skeeto_client_runtime.cpp`. Spotlight headers export only nest APIs—no `Log`, `SaveSettings`, `g_paint`, or host interfaces.
 - Do not zero-cut Paint, menu, `HandleEvent`, Settings, Xhair, TeamHud, Listen, or Spotlight by function-name prefix; if a move is truly needed, move state, cache, callers, and lifecycle together and verify with a build.
 - Do not expand the `Extract scar` region of `skeeto_host.h` (Ev/GetIface/VGet/ThrowNotice/LocalPlay/`kXhair*`/`g_dbg*`); avoid referencing it when possible.
 - The nest-local prototype area at the top of `skeeto_hud.cpp` holds only necessary internal forward declarations; do not copy them into a public header API.

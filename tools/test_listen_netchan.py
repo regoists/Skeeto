@@ -7,7 +7,7 @@ def function(s,signature):
     while depth:depth+=(s[end]=='{')-(s[end]=='}');end+=1
     return s[at:end]
 def main():
-    source=(ROOT/'src/skeeto/core/skeeto_proxy.cpp').read_text(encoding='utf-8')
+    source=(ROOT/'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8')
     fixture=r'''
 #include <windows.h>
 #include <cassert>
@@ -27,7 +27,7 @@ static float ListenChanLatency(void*){return 0;}
 static void Log(const char*,...){}
 static void* EngNetChanFromServer(){assert(false);return nullptr;}
 '''
-    fixture+=function(source,'static void* EngNetChanFromClient() {')+'\n'
+    fixture+=function(source,'void* EngNetChanFromClient() {')+'\n'
     fixture+=function(source,'static void* EngNetChan() {')+'\n'
     fixture+=r'''
 int main(){

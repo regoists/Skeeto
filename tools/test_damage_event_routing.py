@@ -76,7 +76,7 @@ int main() {
                             "Tank target Paint should clamp using its current placement mode")
 
     def test_world_warning_and_source_hud_use_shared_concise_event(self):
-        proxy = (ROOT / "src/skeeto/core/skeeto_proxy.cpp").read_text(encoding="utf-8-sig")
+        proxy = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
         self.assertGreater(proxy.find("DrainDamageEventQueue"), -1,
                             "the concise event should feed one shared dispatch")
         self.assertGreater(proxy.find("WorldNoticeSetFriendlyFire"), -1,

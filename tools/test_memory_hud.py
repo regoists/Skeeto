@@ -233,7 +233,7 @@ int main(int argc, char** argv) {
 class MemoryHud(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source = (ROOT / 'src/skeeto/core/skeeto_proxy.cpp').read_text(encoding='utf-8-sig')
+        source = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
         policy = block(source, r'^static bool MemoryHudPressure\(')
         pump = block(source, r'^static void MemoryDatacachePump\(\) \{')
         settings = block(source, r'^static bool MemoryHudLoadSetting\(')

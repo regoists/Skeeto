@@ -9,7 +9,7 @@ from test_chapstats_pages import ROOT, block
 
 
 def run():
-    proxy = (ROOT / "src/skeeto/core/skeeto_proxy.cpp").read_text(encoding="utf-8")
+    proxy = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8")
     settings = proxy[proxy.index("static int g_optClientDmgCritThresh ="):
                      proxy.index("static bool g_optClientDirectorHud =")]
     source = r'''

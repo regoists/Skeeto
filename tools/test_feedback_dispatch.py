@@ -504,7 +504,7 @@ class FeedbackDispatch(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         source_path = Path(os.environ.get('SKEETO_FEEDBACK_SOURCE',
-                                         ROOT / 'src/skeeto/core/skeeto_proxy.cpp'))
+                                         ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp'))
         source = source_path.read_text(encoding='utf-8-sig')
         extracted = re.search(r'^static [^;\n]+\bg_inFxPump\s*=\s*false;', source, re.M).group() + '\n'
         extracted += block(source, r'^static void AssembleSiFx\(') + '\n'
@@ -569,7 +569,7 @@ class FeedbackDispatch(unittest.TestCase):
             with self.subTest(case=n): self.case(n)
 
     def test_disproven_event_and_boomer_paths_are_removed(self):
-        source = (ROOT / 'src/skeeto/core/skeeto_proxy.cpp').read_text(encoding='utf-8-sig')
+        source = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
         for event in ['player_hurt', 'infected_hurt', 'weapon_fire', 'weapon_fire_on_empty']:
             self.assertNotIn(f'AddOne("{event}")', source)
             self.assertNotIn(f'!strcmp(n, "{event}")', source)

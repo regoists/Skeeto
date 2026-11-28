@@ -9,8 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 class MainUiReleaseRegressionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.proxy = (ROOT / 'src/skeeto/core/skeeto_proxy.cpp').read_text(encoding='utf-8-sig')
-        cls.editor = (ROOT / 'src/skeeto/core/skeeto_mainui_editor.h').read_text(encoding='utf-8-sig')
+        cls.proxy = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
+        cls.editor = (ROOT / 'src/skeeto/core/skeeto_mainui_editor.cpp').read_text(encoding='utf-8-sig')
 
     def test_solo_play_does_not_force_expert_but_other_shortcuts_keep_it(self):
         mutation = self.proxy.split('static void MainUiPlayCurrentMutation()', 1)[1].split('static bool MainUiCustomSlider', 1)[0]
@@ -22,7 +22,7 @@ class MainUiReleaseRegressionTests(unittest.TestCase):
         self.assertIn('MainUiClearExpertPending();', solo)
         self.assertNotIn('MainUiPushExpertDifficulty()', solo)
 
-        execute = self.editor.split('static void MainUiGameExecute(int action,const char* parameter)', 1)[1].split('static bool MainUiLayoutDispatch', 1)[0]
+        execute = self.editor.split('void MainUiGameExecute(int action,const char* parameter)', 1)[1].split('bool MainUiLayoutDispatch', 1)[0]
         self.assertIn('if(action==915)MainUiClearExpertPending();', execute)
         self.assertIn('else if(action==911||action==912||action==913||action==924)MainUiPushExpertDifficulty();', execute)
 

@@ -133,7 +133,8 @@ int main(int argc,char**argv){
 class ViewmodelIdentity(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        src = (ROOT / "src/skeeto/core/skeeto_proxy.cpp").read_text(encoding="utf-8-sig")
+        src = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+        src += (ROOT / "src/skeeto/core/skeeto_skviewmodel.h").read_text(encoding="utf-8-sig")
         cls.tmp = tempfile.TemporaryDirectory(prefix="skeeto-vm-identity-")
         folder = Path(cls.tmp.name)
         code = "#define _CRT_SECURE_NO_WARNINGS\n#define WIN32_LEAN_AND_MEAN\n#include <Windows.h>\n#include <cmath>\n#include <cstring>\n#include <cstdint>\n#include <cstdlib>\n#include <cstdio>\n"

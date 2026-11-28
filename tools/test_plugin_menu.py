@@ -4,7 +4,7 @@ import re
 
 ROOT=Path(__file__).resolve().parents[1]
 core=ROOT/"src/skeeto/core"
-p=(core/"skeeto_proxy.cpp").read_text(encoding="utf-8")
+p=(core/"skeeto_client_runtime.cpp").read_text(encoding="utf-8")
 assert "kMenuPagePluginPlatform" in p, "platform root page missing"
 assert 'plugin_platform=%d\\n' in p and '"plugin_platform=%d"' in p
 assert 'static bool g_optPluginPlatform = false;' in p

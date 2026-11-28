@@ -157,7 +157,7 @@ int main(){TestCompleteSkeleton();TestBuild();TestSharedOwnerConflict();
 }
 '''
 def main():
-    s=(ROOT/'src/skeeto/core/skeeto_proxy.cpp').read_text(encoding='utf-8-sig')
+    s=(ROOT/'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
     begin=s.index('using ViewModelInfoFn =');end=s.index('using ViewModelBuildFn =',begin)
     chunks=[STUBS,'namespace skviewmodel { '+block(s,r'^static Mat AngleMatrix\(Vec a\)\s*\{')+' }',s[begin:end],s[end:s.index('// One camera plane',end)],'static bool ViewModelMirrorResolve(); static bool ViewModelMirrorInstallBuild(){return true;} static void ViewModelMirrorRemoveBuild(){}']
     for name in ['ViewModelMirrorBones','ViewModelScaleBones','ViewModelScaleFieldPump','Hooked_ViewModelBuild','ViewModelMirrorRestore','ViewModelMirrorPump','SkCmd_ViewModelMirror']:

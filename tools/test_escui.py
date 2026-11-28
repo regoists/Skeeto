@@ -22,7 +22,7 @@ def function(source, marker):
 
 
 def main():
-    proxy = (ROOT / "src/skeeto/core/skeeto_proxy.cpp").read_text(encoding="utf-8-sig")
+    proxy = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
     gate = function(proxy, "static bool EscUiContext(")
     layout = ROOT / "src/skeeto/core/skeeto_escui_layout.h"
     assert layout.exists(), "ESC editable layout model has not been implemented"
@@ -97,7 +97,7 @@ int main() {
 }
 '''
     source = source.replace("int main() {", '#include "' + (layout.parent / "skeeto_escui_geometry.h").as_posix() + '"\nint main() {')
-    editor = (layout.parent / "skeeto_escui_editor.h").read_text(encoding="utf-8")
+    editor = (layout.parent / "skeeto_escui_editor.cpp").read_text(encoding="utf-8")
     harness = '#include <atomic>\n#include "' + (layout.parent / 'skeeto_ui_text.h').as_posix() + '"\n'
     harness += function(proxy, "enum class EscUiStatus") + ';\n'
     harness += function(editor, "enum class EscUiEditAction") + ';\n'
@@ -143,7 +143,7 @@ static void EscUiExtrasClose(){++extrasClosed;}
         harness += function(editor, marker)
     harness += function(editor, "static void EscUiTextStart(")
     harness += function(editor, "static void EscUiPickOpen(")
-    harness += function(editor, "static void EscUiEditorAction(")
+    harness += function(editor, "void EscUiEditorAction(")
     harness += r'''
 static void check_editor(){
     skesc::Item toggle{};toggle.action=skesc::kCommand;strcpy_s(toggle.parameter,"skeeto_hud_toggle");

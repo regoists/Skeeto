@@ -332,15 +332,20 @@ int main(int argc, char** argv) {
 class P0HudLifecycle(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source = (ROOT / 'src/skeeto/core/skeeto_proxy.cpp').read_text(encoding='utf-8-sig')
+        source = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
+        source += (ROOT / 'src/skeeto/core/skeeto_killfeed_mod.cpp').read_text(encoding='utf-8-sig')
         extracted = block(source, r'^struct HudVguiBag \{') + ';\n'
         extracted += 'static HudVguiBag g_hvDmgRecord{};\n'
         extracted += block(source, r'^struct SurfPaintDrawingScope \{') + ';\n'
         for name in ['g_surfPaintDrawingScope', 'g_surfFillBatchN', 'g_surfDrawColorValid']:
             extracted += re.search(r'^static [^;\n]+\b' + name + r'[^;\n]*;', source, re.M).group() + '\n'
-        for pattern in [r'^static void HudVguiBagDropAt\(', r'^static bool HudVguiBagValidateAt\(', r'^static void HudVguiBagAdd\(',
+        for name in ['kDmgNumSizeN', 'kDmgNumSizeVals', 'g_optClientDmgNumSize']:
+            extracted += re.search(r'^static [^;\n]+\b' + name + r'[^;\n]*;', source, re.M).group() + '\n'
+        extracted += block(source, r'^static int ClientDmgNumFontPx\(\) \{') + '\n'
+        extracted += block(source, r'^static int ClientDmgNumCritFontPx\(\) \{') + '\n'
+        for pattern in [r'^static void HudVguiBagDropAt\(', r'^static bool HudVguiBagValidateAt\(', r'^void HudVguiBagAdd\(',
                         r'^static bool HudVguiBagKeepOwned\(', r'^static void HudVguiHandleFault\(', r'^static void\* HudVguiMethod\(',
-                        r'^static void HudVguiApplyBag\(', r'^unsigned long SurfAcquireVguiFont\([^\n]+\) \{',
+                        r'^void HudVguiApplyBag\(', r'^unsigned long SurfAcquireVguiFont\([^\n]+\) \{',
                         r'^static void KillFeedRecordApply\(',
                         r'^static (?:void|bool) SurfDrawingBegin\([^\n]*\) \{', r'^static void SurfDrawingEnd\([^\n]*\) \{',
                         r'^static uint8_t\* SurfDrawingSharedFlag\(',

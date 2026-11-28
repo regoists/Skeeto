@@ -8,7 +8,7 @@ def function(source, signature):
         depth += (source[end]=="{")-(source[end]=="}"); end+=1
     return source[at:end]
 def main():
-    source=(ROOT/"src/skeeto/core/skeeto_proxy.cpp").read_text(encoding="utf-8")
+    source=(ROOT/"src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8")
     globals=source[source.index("struct ThrowNoticeProp {"):source.index("static void ThrowNoticeHudPump();")]
     packet=source[source.index("struct RecvProxyDataPod {"):source.index("// Recv thread: original proxy first")]
     fixture=r'''#define WIN32_LEAN_AND_MEAN
@@ -49,7 +49,8 @@ int main(){
 }
 '''
     fixture=fixture.replace("int main(){", "static void ThrowTests(){")
-    laser_globals=source[source.index("static std::atomic<int> g_laserRoundOp"):source.index("static void LaserRoundHudResetPos();")]
+    laser_start=source.index("static std::atomic<int> g_laserRoundOp")
+    laser_globals=source[laser_start:source.index("bool g_routeProgressAbs =", laser_start)]
     fixture+=r'''
 static DWORD fakeNow=10000;static unsigned checks=0;static int liveIndex=0;
 static void* g_engine=reinterpret_cast<void*>(1);static void* g_entlist=reinterpret_cast<void*>(1);
@@ -60,7 +61,7 @@ static int EntHighestIndex(){return 256;}
 static bool LaserRoundLiveSight(int index){++checks;return index==liveIndex;}
 #define GetTickCount() fakeNow
 static int LaserRoundModelKey(){return 274;}
-'''+laser_globals+function(source,"static void LaserRoundModelRecv(const void* data,")+"\n"+function(source,"static void LaserRoundPatch(bool wanted) {")+"\n"+function(source,"static void LaserRoundApplyCommand() {")+"\n"+function(source,"static void LaserRoundNoticeTick() {")
+'''+laser_globals+function(source,"static void LaserRoundPost(int op) {")+"\n"+function(source,"static void LaserRoundModelRecv(const void* data,")+"\n"+function(source,"static void LaserRoundPatch(bool wanted) {")+"\n"+function(source,"static void LaserRoundApplyCommand() {")+"\n"+function(source,"static void LaserRoundNoticeTick() {")
     fixture+=r'''
 static ClientClass upgradeClass{},otherClass{};static ClientClass* candidateClass=&upgradeClass;
 static int candidateModel=274,candidateEffects=0;static unsigned candidateOwner=~0u;

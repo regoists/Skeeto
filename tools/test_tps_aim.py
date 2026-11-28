@@ -262,7 +262,7 @@ int main() {
 '''
 
 def run():
-    proxy = (ROOT / "src/skeeto/core/skeeto_proxy.cpp").read_text(encoding="utf-8-sig")
+    proxy = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
     begin = "// TPS_AIM_GEOMETRY_BEGIN"
     end = "// TPS_AIM_GEOMETRY_END"
     if begin not in proxy or end not in proxy:

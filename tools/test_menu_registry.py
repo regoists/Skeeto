@@ -5,9 +5,9 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PROXY = (ROOT / "src/skeeto/core/skeeto_proxy.cpp").read_text(encoding="utf-8")
+PROXY = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8")
 LAYOUT = (ROOT / "src/skeeto/core/skeeto_mainui_layout.h").read_text(encoding="utf-8")
-EDITOR = (ROOT / "src/skeeto/core/skeeto_mainui_editor.h").read_text(encoding="utf-8")
+EDITOR = (ROOT / "src/skeeto/core/skeeto_mainui_editor.cpp").read_text(encoding="utf-8")
 
 
 def table_body(source: str, marker: str) -> str:
@@ -488,7 +488,7 @@ _PAGE_ID_SKIP = {"kMenuPageIdNext", "kMenuItemsPerPage"}
 def _load_menu_page_ids() -> dict[str, int]:
     ids: dict[str, int] = {}
     for rel in (
-        "src/skeeto/core/skeeto_proxy.cpp",
+        "src/skeeto/core/skeeto_client_runtime.cpp",
         "src/skeeto/core/skeeto_hud.h",
         "src/skeeto/core/skeeto_host.h",
     ):
