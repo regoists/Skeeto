@@ -18,7 +18,7 @@ PRELUDE = r'''
 #include <string>
 #include "skeeto_ui_text.h"
 #include "skeeto_mainui_services.h"
-int g_menuPage=0,g_menuPagePrev=0,g_menuSub=0,g_navMenuSel=0,g_radarMenuSel=0,g_vmSelected=0,g_soundVolumeMenuSel=0;
+int g_menuPage=0,g_menuPagePrev=0,g_menuSub=0,g_navMenuSel=0,g_radarMenuSel=0,g_vmSelected=0,g_soundVolumeMenuSel=0,g_soundVolumeAuxSel=-1;
 bool g_menuVisible=true,g_menuParked=false;
 int g_sktFontEpoch=1,g_menuFontFlags=0;int g_menuClientCw=1920,g_menuClientCh=1080;constexpr int kMenuMargin=12,kMenuDesignH=720;int g_uiFont=18;float g_menuScale=1;constexpr int kMenuDesignW=600;
 int dirty=0,actions=0,refresh=0,measurements=0,searchClicks=0;int g_menuDiscoveryAnchor=-1;

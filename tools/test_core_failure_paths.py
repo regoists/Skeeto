@@ -118,7 +118,11 @@ int wmain(int argc,wchar_t** argv){
 
 
 def main():
-    source = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+    core = ROOT / "src/skeeto/core"
+    source_path = core / "skeeto_client_runtime.cpp"
+    if not source_path.is_file():
+        source_path = core / "skeeto_proxy.cpp"  # Published baseline before the runtime split.
+    source = source_path.read_text(encoding="utf-8-sig")
     production = "\n".join(block(source, rf"^(?:static )?[^\n]+ {name}\([^\n]*\) \{{")
                            for name in ("CvarPokePair", "ListenPokeFloat", "CvarPokeFloatValue"))
     vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
@@ -143,7 +147,9 @@ def main():
             root = folder / case
             root.mkdir()
             (root / "left4dead2").mkdir()
-            (root / "skeeto_setting.ini").write_text("necola_autoload=0\n", encoding="utf-8")
+            (root / "skeeto_setting.ini").write_text(
+                "necola_autoload=0\nworkshop_update=0\n", encoding="utf-8"
+            )
             shutil.copyfile(folder / "startup.exe", root / "startup.exe")
             shutil.copyfile(ROOT / "runtime/dll/skeeto.dll", root / "skeeto.dll")
             for name in ("engine.dll", "client.dll", "serverbrowser.dll"):
