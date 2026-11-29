@@ -33,6 +33,9 @@ static int px = 35, py = 46, pw = 200, ph = 80;
 static bool visible = true, faultPos = false;
 static unsigned identity = 123, posWrites = 0, sizeWrites = 0, visWrites = 0, posReads = 0;
 static uint32_t HudVguiPanelIdentity(unsigned) { return identity; }
+static const char* panelName = "", *panelClass = "";
+static const char* HudVguiName(unsigned) { return panelName; }
+static const char* HudVguiClass(unsigned) { return panelClass; }
 static void HudVguiGetPos(unsigned, int* x, int* y) {
     ++posReads;
     if (faultPos) { g_hvPanelFaulted = true; return; }
@@ -323,6 +326,17 @@ int main(int argc, char** argv) {
         for (int i = 0; i < 1000; ++i)
             ok &= RetailSurfEnsureDrawingPanelFns() == valid;
         ok &= Check(execQueries == probes, "ABI guard never re-probes each Paint after success or failure");
+    } else if (test == 36) {
+        panelName = "HudAmmo"; panelClass = "AmmoPanel";
+        const uint32_t id = ProductionPanelIdentity(1);
+        panelName = "hudammo"; panelClass = "ammopanel";
+        ok &= Check(id && ProductionPanelIdentity(1) == id, "identity ignores ASCII case");
+        panelClass = "OtherPanel";
+        ok &= Check(ProductionPanelIdentity(1) != id, "a different class changes identity");
+        panelName = ""; panelClass = "";
+        ok &= Check(!ProductionPanelIdentity(1) && !ProductionPanelIdentity(0), "empty and invalid panels have no identity");
+        panelName = "HudAmmo"; g_hvPanelFaulted = true;
+        ok &= Check(!ProductionPanelIdentity(1), "a panel fault invalidates identity");
     } else return 2;
     return ok ? 0 : 1;
 }
@@ -333,8 +347,10 @@ class P0HudLifecycle(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         source = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
+        panels = (ROOT / 'src/skeeto/core/skeeto_vgui_panel.cpp').read_text(encoding='utf-8-sig')
         source += (ROOT / 'src/skeeto/core/skeeto_killfeed_mod.cpp').read_text(encoding='utf-8-sig')
-        extracted = block(source, r'^struct HudVguiBag \{') + ';\n'
+        panel_types = (ROOT / 'src/skeeto/core/skeeto_vgui_panel.h').read_text(encoding='utf-8-sig')
+        extracted = block(panel_types, r'^struct HudVguiBag \{') + ';\n'
         extracted += 'static HudVguiBag g_hvDmgRecord{};\n'
         extracted += block(source, r'^struct SurfPaintDrawingScope \{') + ';\n'
         for name in ['g_surfPaintDrawingScope', 'g_surfFillBatchN', 'g_surfDrawColorValid']:
@@ -344,7 +360,7 @@ class P0HudLifecycle(unittest.TestCase):
         extracted += block(source, r'^static int ClientDmgNumFontPx\(\) \{') + '\n'
         extracted += block(source, r'^static int ClientDmgNumCritFontPx\(\) \{') + '\n'
         for pattern in [r'^static void HudVguiBagDropAt\(', r'^static bool HudVguiBagValidateAt\(', r'^void HudVguiBagAdd\(',
-                        r'^static bool HudVguiBagKeepOwned\(', r'^static void HudVguiHandleFault\(', r'^(?:static )?void\* HudVguiMethod\(',
+                        r'^static bool HudVguiBagKeepOwned\(', r'^static void HudVguiHandleFault\(',
                         r'^void HudVguiApplyBag\(', r'^unsigned long SurfAcquireVguiFont\([^\n]+\) \{',
                         r'^static void KillFeedRecordApply\(',
                         r'^static (?:void|bool) SurfDrawingBegin\([^\n]*\) \{', r'^static void SurfDrawingEnd\([^\n]*\) \{',
@@ -353,6 +369,10 @@ class P0HudLifecycle(unittest.TestCase):
                         r'^void SurfPaintDrawingScope::Suspend\(', r'^SurfPaintDrawingScope::~SurfPaintDrawingScope\(',
                         r'^static void SurfEnsureDmgFont\(\) \{', r'^static void SurfEnsureDmgCritFont\(\) \{']:
             extracted += block(source, pattern) + '\n'
+        extracted += block(panels, r'^void\* HudVguiMethod\(') + '\n'
+        extracted += block(panels, r'^static uint32_t HudVguiIdentityHash\(') + '\n'
+        extracted += block(panels, r'^uint32_t HudVguiPanelIdentity\(').replace(
+            'HudVguiPanelIdentity(', 'ProductionPanelIdentity(') + '\n'
         if re.search(r'^static void SurfDrawingFlushText\(', source, re.M):
             extracted = 'static void SurfDrawingFlushText();\n' + extracted
             extracted += block(source, r'^static void SurfDrawingFlushText\([^\n]*\) \{') + '\n'
@@ -428,6 +448,7 @@ class P0HudLifecycle(unittest.TestCase):
     def test_panel_methods_must_belong_to_retail_module(self): self.case(33)
     def test_unrecognized_root_getter_is_rejected(self): self.case(34)
     def test_missing_panel_module_is_rejected(self): self.case(35)
+    def test_panel_identity_is_case_insensitive_and_fault_aware(self): self.case(36)
 
 
 if __name__ == '__main__': unittest.main()

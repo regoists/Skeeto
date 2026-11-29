@@ -63,6 +63,7 @@
     <ClCompile Include="core\skeeto_memory_si_settings.cpp" />
     <ClCompile Include="core\skeeto_si_presence_hud.cpp" />
     <ClCompile Include="core\skeeto_player_resource.cpp" />
+    <ClCompile Include="core\skeeto_vgui_panel.cpp" />
     <ClCompile Include="core\skeeto_laser_round.cpp" />
     <ClCompile Include="core\skeeto_route_progress_hud.cpp" />
     <ClCompile Include="core\skeeto_director_phase_hud.cpp" />

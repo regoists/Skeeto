@@ -29,6 +29,7 @@
 #include "skeeto_recv_proxy.h"
 #include "skeeto_player_resource.h"
 #include "skeeto_tab_avatar.h"
+#include "skeeto_vgui_panel.h"
 #include "skeeto_tank_notice_hud.h"
 #include "skeeto_route_progress_hud.h"
 #include "skeeto_director_phase_hud.h"
@@ -484,6 +485,7 @@ using ServerLevelShutdownFn = void(__fastcall*)(void*, void*);
 using EnginePaintFn = void(__fastcall*)(void*, void*, int);
 static void* g_baseClient = nullptr;
 static void* g_engineVgui = nullptr;
+void* HudVguiPaintInterface() { return g_engineVgui; }
 static LevelInitPreFn g_origLevelInitPre = nullptr;
 static void* g_hookLevelInitPre = nullptr;
 static bool g_levelInitHookLogged = false;
@@ -12848,24 +12850,6 @@ static bool g_hideHudPinned = false;
 static bool g_hideHudDidStrip = false;
 static bool g_hideHudLogged = false;
 static void* g_hideHudVar = nullptr;
-void* g_ipanel = nullptr;
-static constexpr int kIPanelSetPos = 2;
-static constexpr int kIPanelGetPos = 3;
-static constexpr int kIPanelSetSize = 4;
-static constexpr int kIPanelGetSize = 5;
-static constexpr int kIPanelSetVisible = 14;
-static constexpr int kIPanelIsVisible = 15;
-static constexpr int kIPanelIsKeyboardInputEnabled = 33;
-static constexpr int kIPanelIsMouseInputEnabled = 34;
-static constexpr int kIPanelGetChildCount = 17;
-static constexpr int kIPanelGetChild = 18;
-static constexpr int kIPanelGetParent = 20;
-static constexpr int kIPanelGetName = 36;
-static constexpr int kIPanelGetClassName = 37;
-static constexpr int kSurfGetEmbeddedPanel = 6;
-static constexpr int kVmtEngineGetPanel = 1;
-static constexpr int kPanelClientDll = 2;
-static constexpr int kHudVguiBagMax = 24;
 static constexpr int kHudVguiKindTargetId = 7;
 static constexpr int kHudVguiKindTeam = 1;
 static constexpr int kHudVguiKindWep = 2;
@@ -12921,15 +12905,6 @@ static void HudHideSyncMaster() {
 		|| g_optHudHideProgress || g_optHudHideTips;
 }
 
-struct HudVguiBag {
-	unsigned int pan[kHudVguiBagMax];
-	uint32_t identity[kHudVguiBagMax];
-	int n;
-	int x[kHudVguiBagMax], y[kHudVguiBagMax], w[kHudVguiBagMax], h[kHudVguiBagMax];
-	bool saved[kHudVguiBagMax];
-	bool parked[kHudVguiBagMax];
-	bool wasVisible[kHudVguiBagMax];
-};
 static HudVguiBag g_hvTeam{}, g_hvWep{}, g_hvPickup{}, g_hvScript{};
 static HudVguiBag g_hvProgress{}, g_hvTips{}, g_hvTargetId{};
 HudVguiBag g_hvDmgRecord{};
@@ -12943,7 +12918,6 @@ static bool g_hvLoggedKids = false;
 static bool g_hvLoggedFound = false;
 static bool g_hvUnparkScanned = false;
 static bool g_hvRepairNeeded = false;
-bool g_hvPanelFaulted = false; // Paint thread only; set only when an IPanel SEH guard fires
 static DWORD g_hvFaultRetryAt = 0;
 static constexpr int kHudVguiFaultMax = 3;
 static int g_hvFaultAttempts = 0;
@@ -13044,46 +13018,6 @@ bool IdleSwapDeferEntityHud(bool menuPreview) {
 	return IdleSwapHudQuietActive();
 }
 
-bool HudVguiReady() {
-	if (!g_ipanel)
-		g_ipanel = GetIface("vgui2.dll", "VGUI_Panel009");
-	if (!g_ipanel) return false;
-	// Factory-owned interface; revalidate a changed vtable immediately, otherwise
-	// at most once a second. No VirtualQuery chain for every parked panel/Paint.
-	static void* s_iface = nullptr;
-	static void* s_vtable = nullptr;
-	static DWORD s_at = 0;
-	const DWORD now = GetTickCount();
-	__try {
-		void* vt = *(void**)g_ipanel;
-		if (s_iface == g_ipanel && s_vtable == vt && now - s_at < 1000u) return true;
-		if (!IfaceAlive(g_ipanel)) return false;
-		s_iface = g_ipanel; s_vtable = vt; s_at = now;
-		return true;
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		g_hvPanelFaulted = true;
-		return false;
-	}
-}
-
-void* HudVguiMethod(int slot) {
-	// Observe the actual slot on every call so other plugins may replace it.
-	// Executable-page validation is only repeated when its address changes.
-	static void* s_methods[40]{};
-	static bool s_valid[40]{};
-	if (!g_ipanel || slot < 0 || slot >= 40) return nullptr;
-	__try {
-		void* fn = VGet(g_ipanel, slot);
-		if (fn != s_methods[slot]) {
-			s_methods[slot] = fn;
-			s_valid[slot] = fn && IsExec(fn);
-		}
-		if (s_valid[slot]) return fn;
-	} __except (EXCEPTION_EXECUTE_HANDLER) {}
-	g_hvPanelFaulted = true;
-	return nullptr;
-}
-
 // In-game vgui apply (SetVisible hide/show). Must not use g_paintInGame — HudHideTick runs before PaintCacheLocalPawn updates it.
 bool HudVguiApplyContextOk() {
 	if (!HudVguiReady()) return false;
@@ -13101,186 +13035,6 @@ static bool HudVguiTraverseContextOk() {
 // Panel discovery may run while menu is open so toggling hide works immediately.
 bool HudVguiSearchContextOk() {
 	return HudVguiApplyContextOk();
-}
-
-unsigned int HudVguiEnginePanel(int type) {
-	void* ev = g_engineVgui;
-	if (!ev || !IfaceAlive(ev)) return 0;
-	using Fn = unsigned int(__thiscall*)(void*, int);
-	auto fn = (Fn)VGet(ev, kVmtEngineGetPanel);
-	if (!fn || !IsExec((void*)fn)) return 0;
-	__try {
-		return fn(ev, type);
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		return 0;
-	}
-}
-
-unsigned int HudVguiEmbedded() {
-	if (!g_surf)
-		g_surf = GetIface("vguimatsurface.dll", "VGUI_Surface031");
-	if (!g_surf || !IfaceAlive(g_surf)) return 0;
-	using Fn = unsigned int(__thiscall*)(void*);
-	auto fn = (Fn)VGet(g_surf, kSurfGetEmbeddedPanel);
-	if (!fn || !IsExec((void*)fn)) return 0;
-	__try {
-		return fn(g_surf);
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		return 0;
-	}
-}
-
-static const char* HudVguiSafeStr(const char* n) {
-	if (!n || !PtrCommitted(n)) return "";
-	if ((unsigned char)n[0] < 32 && n[0] != 0) return "";
-	return n;
-}
-
-const char* HudVguiName(unsigned int p) {
-	if (!p || !g_ipanel) return "";
-	using Fn = const char*(__thiscall*)(void*, unsigned int);
-	auto fn = (Fn)HudVguiMethod(kIPanelGetName);
-	if (!fn) return "";
-	__try {
-		return HudVguiSafeStr(fn(g_ipanel, p));
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		g_hvPanelFaulted = true;
-		return "";
-	}
-}
-
-const char* HudVguiClass(unsigned int p) {
-	if (!p || !g_ipanel) return "";
-	using Fn = const char*(__thiscall*)(void*, unsigned int);
-	auto fn = (Fn)HudVguiMethod(kIPanelGetClassName);
-	if (!fn) return "";
-	__try {
-		return HudVguiSafeStr(fn(g_ipanel, p));
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		g_hvPanelFaulted = true;
-		return "";
-	}
-}
-
-int HudVguiChildCount(unsigned int p) {
-	if (!p || !g_ipanel) return 0;
-	using Fn = int(__thiscall*)(void*, unsigned int);
-	auto fn = (Fn)HudVguiMethod(kIPanelGetChildCount);
-	if (!fn) return 0;
-	int n = 0;
-	__try {
-		n = fn(g_ipanel, p);
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		g_hvPanelFaulted = true;
-		return 0;
-	}
-	if (n < 0 || n > 1024) return 0;
-	return n;
-}
-
-unsigned int HudVguiChild(unsigned int p, int i) {
-	if (!p || !g_ipanel || i < 0) return 0;
-	using Fn = unsigned int(__thiscall*)(void*, unsigned int, int);
-	auto fn = (Fn)HudVguiMethod(kIPanelGetChild);
-	if (!fn) return 0;
-	__try {
-		return fn(g_ipanel, p, i);
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		g_hvPanelFaulted = true;
-		return 0;
-	}
-}
-
-int HudVguiFillKids(unsigned int root, unsigned int* out, int maxOut) {
-	if (!root || !out || maxOut <= 0) return 0;
-	const int c = HudVguiChildCount(root);
-	if (c <= 0) return 0;
-	const int n = c > maxOut ? maxOut : c;
-	int got = 0;
-	for (int i = 0; i < n; ++i) {
-		const unsigned int ch = HudVguiChild(root, i);
-		if (!ch) continue;
-		out[got++] = ch;
-	}
-	return got;
-}
-
-unsigned int HudVguiParent(unsigned int p) {
-	if (!p || !g_ipanel) return 0;
-	using Fn = unsigned int(__thiscall*)(void*, unsigned int);
-	auto fn = (Fn)HudVguiMethod(kIPanelGetParent);
-	if (!fn) return 0;
-	__try {
-		return fn(g_ipanel, p);
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		g_hvPanelFaulted = true;
-		return 0;
-	}
-}
-
-void HudVguiSetVisible(unsigned int p, bool vis) {
-	if (!p || !g_ipanel) return;
-	using Fn = void(__thiscall*)(void*, unsigned int, bool);
-	auto fn = (Fn)HudVguiMethod(kIPanelSetVisible);
-	if (!fn) return;
-	__try {
-		fn(g_ipanel, p, vis);
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		g_hvPanelFaulted = true;
-		return;
-	}
-}
-
-void HudVguiGetPos(unsigned int p, int* x, int* y) {
-	if (!p || !g_ipanel || !x || !y) return;
-	using Fn = void(__thiscall*)(void*, unsigned int, int&, int&);
-	auto fn = (Fn)HudVguiMethod(kIPanelGetPos);
-	if (!fn) return;
-	__try {
-		fn(g_ipanel, p, *x, *y);
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		g_hvPanelFaulted = true;
-		return;
-	}
-}
-
-void HudVguiSetPos(unsigned int p, int x, int y) {
-	if (!p || !g_ipanel) return;
-	using Fn = void(__thiscall*)(void*, unsigned int, int, int);
-	auto fn = (Fn)HudVguiMethod(kIPanelSetPos);
-	if (!fn) return;
-	__try {
-		fn(g_ipanel, p, x, y);
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		g_hvPanelFaulted = true;
-		return;
-	}
-}
-
-static void HudVguiSetSize(unsigned int p, int w, int h) {
-	if (!p || !g_ipanel) return;
-	using Fn = void(__thiscall*)(void*, unsigned int, int, int);
-	auto fn = (Fn)HudVguiMethod(kIPanelSetSize);
-	if (!fn) return;
-	__try {
-		fn(g_ipanel, p, w, h);
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		g_hvPanelFaulted = true;
-		return;
-	}
-}
-
-static void HudVguiGetSize(unsigned int p, int* w, int* h) {
-	if (!p || !g_ipanel || !w || !h) return;
-	using Fn = void(__thiscall*)(void*, unsigned int, int&, int&);
-	auto fn = (Fn)HudVguiMethod(kIPanelGetSize);
-	if (!fn) return;
-	__try {
-		fn(g_ipanel, p, *w, *h);
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		g_hvPanelFaulted = true;
-		return;
-	}
 }
 
 static bool HudVguiSkip(const char* n) {
@@ -13389,33 +13143,6 @@ static int HudVguiKindClass(const char* cls) {
 void HudVguiBagClear(HudVguiBag* b) {
 	if (!b) return;
 	memset(b, 0, sizeof(*b));
-}
-
-static uint32_t HudVguiIdentityHash(uint32_t h, const char* s) {
-	// Engine-owned strings are normally short and stable, but a stale VPANEL may
-	// return a dangling pointer. Keep both the read and the walk bounded.
-	for (int i = 0; s && *s && i < 128; ++s, ++i) {
-		unsigned char c = (unsigned char)*s;
-		if (c >= 'A' && c <= 'Z') c = (unsigned char)(c - 'A' + 'a');
-		h = (h ^ c) * 16777619u;
-	}
-	return (h ^ 0xFFu) * 16777619u;
-}
-
-uint32_t HudVguiPanelIdentity(unsigned int p) {
-	if (!p) return 0;
-	__try {
-		const char* name = HudVguiName(p);
-		if (g_hvPanelFaulted) return 0;
-		uint32_t h = HudVguiIdentityHash(2166136261u, name);
-		const char* cls = HudVguiClass(p);
-		if (g_hvPanelFaulted) return 0;
-		h = HudVguiIdentityHash(h, cls);
-		return ((name && name[0]) || (cls && cls[0])) ? h : 0;
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		g_hvPanelFaulted = true;
-		return 0;
-	}
 }
 
 static void HudVguiBagDropAt(HudVguiBag* b, int at) {
@@ -13573,19 +13300,6 @@ static void HudVguiWalkDeep(unsigned int root, int depth, int* budget) {
 	const int got = HudVguiFillKids(root, kids, 64);
 	for (int i = 0; i < got && *budget > 0 && !g_hvPanelFaulted; ++i)
 		HudVguiWalkDeep(kids[i], depth - 1, budget);
-}
-
-bool HudVguiIsVisible(unsigned int p) {
-	if (!p || !g_ipanel) return false;
-	using Fn = bool(__thiscall*)(void*, unsigned int);
-	auto fn = (Fn)HudVguiMethod(kIPanelIsVisible);
-	if (!fn) return false;
-	__try {
-		return fn(g_ipanel, p);
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		g_hvPanelFaulted = true;
-		return false;
-	}
 }
 
 // Paint thread. Viewport children use 64 slots; other nodes stay 8x64. Stop at kHudVguiVisitBudget.
