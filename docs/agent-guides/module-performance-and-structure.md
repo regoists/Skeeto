@@ -129,7 +129,8 @@ This table is the single maintained place for file responsibilities and search e
 | Independent overlay HUD | `core/skeeto_client_runtime.cpp`, `core/skeeto_hud.cpp` | `HudOverlay*` |
 | Menu / HUD shared style | `core/skeeto_style.cpp`, `core/skeeto_style.h` | `PanelStyle*` |
 | TAB input and display state | `core/skeeto_tab_input.cpp/.h` 管理两组绑定和原生计分板切换；总线持有 TAB 行、击杀计数及与章节统计共用的头像 | `SkCmd_TabDown` / `TabBoardTick` / `TabBoardShowing` |
-| Chapter statistics records and scoring | `core/skeeto_chapstats_model.cpp/.h` 持有固定容量的实时记录与结算快照，计算合并与分值；事件解析、身份采集、展示和原生面板恢复仍由总线调度 | `ChapStatsFindLiveRecord` / `ChapStatsFreezeRecords` / `ChapStatsComputeScore` |
+| Chapter statistics records and scoring | `core/skeeto_chapstats_model.cpp/.h` 持有固定容量的实时记录与结算快照，计算合并与分值；事件解析、身份采集和自定义面板绘制仍由总线调度 | `ChapStatsFindLiveRecord` / `ChapStatsFreezeRecords` / `ChapStatsComputeScore` |
+| Native chapter transition panel | `core/skeeto_chapstats_native.cpp/.h` 管理原生结算主体的查找、停放、身份校验与恢复；总线提供快照状态并沿用原 Paint 调用位置 | `ChapStatsNativeTick` / `ChapStatsNativeInSettlePhase` / `ChapStatsNatRelease` |
 | Career archive, workshop entry | `core/skeeto_career.*`, `core/skeeto_workshop.*` | `CareerArchive*` |
 | Memory reads and readability checks | `core/skeeto_memread.h` (`skmem::`, header-only) | `tools/check_memory_probes.py` |
 | Shared declarations and light infrastructure | `core/skeeto_host.h`, `core/skeeto_runtime.h`, `core/skeeto_filesystem.h`, `core/skeeto_ui_text.h`, `core/skeeto_ui_en.inc` | `UiText` |
