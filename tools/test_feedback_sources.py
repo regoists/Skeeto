@@ -32,8 +32,10 @@ static bool EngInGame(){return true;}
 static bool HitModeSiAllowed(){return hitEnabled;}
 static bool HitModeCiAllowed(){return hitEnabled;}
 static void Log(const char*,...){}
-static bool EvBool(void*,const char*){return false;}
-static int EvInt(void*,const char*,int fallback=0){return fallback;}
+static bool eventBlast=false;
+static int eventDamageType=0;
+static bool EvBool(void*,const char* key){return !strcmp(key,"blast") && eventBlast;}
+static int EvInt(void*,const char* key,int fallback=0){return !strcmp(key,"type")?eventDamageType:fallback;}
 static float EvFloat(void*,const char*){return 0;}
 static bool EventWeaponIsMelee(void*){return false;}
 static int applied=0,splats=0;
@@ -149,6 +151,41 @@ int main(int argc,char** argv){
  }else if(test==19){
   Load("ci",CiMedia);Load("si",SiMedia);hitEnabled=false;FeedbackSiHit(0,0,0);
   ok &= Check(!applied && !splats,"hit mode still gates SI hits");
+ }else if(test==26){
+  Load("ci","\"streak\":{\"enabled\":true},\"streak_1\":{\"sound\":\"one\",\"priority\":10},\"grenade\":{\"sounds\":[\"blast_a\",\"blast_b\"],\"priority\":120},\"headshot\":{\"sound\":\"hs\",\"priority\":100}");
+  DlcFx fx{};DlcResolve("ci","grenade",false,false,1,&fx);
+  ok &= Check(fx.soundExtraCount==2 && fx.priority==120,"grenade random pool overrides the ordinary streak");
+  ok &= Check(DlcFindStyle("ci")->namedCount==0,"grenade is a built-in event, not an unused named event");
+  DlcResolve("ci","kill",false,false,1,&fx);ok &= Check(!strcmp(fx.sound,"one"),"ordinary kills ignore grenade media");
+  DlcResolve("ci","kill",true,false,1,&fx);ok &= Check(!strcmp(fx.sound,"hs"),"existing headshots retain their normal priority");
+  FeedbackCi("grenade",false,false,false,0,0,0);
+  ok &= Check(applied==1 && g_ciStreak==1 && last.priority==120,"one CI blast advances the streak exactly once and publishes one effect");
+ }else if(test==27){
+  Load("si","\"streak\":{\"enabled\":true},\"streak_1\":{\"sound\":\"one\",\"priority\":10},\"streak_2\":{\"sound\":\"next\",\"priority\":10},\"grenade\":{\"overlay\":\"blast_icon\",\"sound\":\"blast_voice\",\"priority\":120}");
+  eventDamageType=(1<<6)|(1<<3);FeedbackSiKill((void*)1);
+  ok &= Check(applied==1 && g_siStreak==1 && !strcmp(last.overlay,"blast_icon") && !strcmp(last.sound,"blast_voice"),"SI DMG_BLAST bitmask selects one explosive effect and one streak increment");
+  eventDamageType=2;FeedbackSiKill((void*)1);
+  ok &= Check(applied==2 && g_siStreak==2 && !strcmp(last.sound,"next"),"a subsequent bullet kill returns to ordinary streak media");
+ }else if(test==28){
+  Load("ci","\"kill\":{\"sound\":\"base\",\"priority\":10}");
+  DlcFx fx{};DlcResolve("ci","grenade",false,false,0,&fx);
+  ok &= Check(!strcmp(fx.sound,"base"),"styles without grenade retain their own ordinary kill");
+  Load("ci","\"kill\":{\"sound\":\"base\",\"priority\":10},\"grenade\":{\"sound\":\"equal\",\"priority\":10}");
+  DlcResolve("ci","grenade",false,false,0,&fx);
+  ok &= Check(!strcmp(fx.sound,"base"),"equal-priority grenade must not override the kill base");
+ }else if(test==29){
+  Load("ci","\"grenade\":{\"sound\":\"ci_blast\",\"priority\":120}");
+  Load("si","\"grenade\":{\"overlay\":\"si_blast\",\"priority\":120}");
+  eventDamageType=64;g_optSiVisual=true;g_optSiSound=false;FeedbackSiKill((void*)1);
+  ok &= Check(applied==1 && !strcmp(last.overlay,"si_blast") && !strcmp(last.sound,"ci_blast"),"blast keeps explicit SI-visual/CI-audio composition");
+  DlcSetSelected("si","off");ClearSink();FeedbackSiKill((void*)1);
+  ok &= Check(applied==0,"disabled SI cannot borrow CI grenade media");
+ }else if(test==30){
+  ok &= Check(!EventKillIsBlast((void*)1),"missing blast fields do not guess an explosion");
+  eventBlast=true;ok &= Check(EventKillIsBlast((void*)1),"CI blast flag is accepted");
+  eventBlast=false;eventDamageType=64;ok &= Check(EventKillIsBlast((void*)1),"SI DMG_BLAST is accepted");
+  eventDamageType=8;ok &= Check(!EventKillIsBlast((void*)1),"burn damage is not blast");
+  eventDamageType=2;ok &= Check(!EventKillIsBlast((void*)1),"bullet damage is not blast");
  }else return 2;
  return ok?0:1;
 }
@@ -159,7 +196,8 @@ def main():
     core = ROOT / 'src/skeeto/core'
     style = (core / 'skeeto_style.cpp').read_text(encoding='utf-8-sig')
     proxy = (core / 'skeeto_proxy.cpp').read_text(encoding='utf-8-sig')
-    parser = style[style.index('static const char* SkipWs('):style.index('static IFileSystem* FsGet()')]
+    parser_start = style.index('static const char* SkipWs(')
+    parser = style[parser_start:style.index('static IFileSystem* FsGet()', parser_start)]
     style_functions = '\n'.join(block(style, p) for p in [
         r'^static void AddStyleFromJson\(const char\* json\) \{', r'^const DlcStyle\* DlcFindStyle\(',
         r'^void DlcSetSelected\(', r'^const char\* DlcGetSelected\(', r'^static void Consider\(',
@@ -167,7 +205,7 @@ def main():
     ])
     runtime = '\n'.join(block(proxy, r'^static (?:void|bool|int) '+name+r'\([^;]*?\) \{') for name in [
         'CiChannelOn', 'SiChannelOn', 'AssembleSiFx', 'FeedbackCi', 'FeedbackFf',
-        'FeedbackStreakMax', 'FeedbackAdvanceStreak', 'FeedbackSiHit', 'FeedbackSiKill',
+        'FeedbackStreakMax', 'FeedbackAdvanceStreak', 'FeedbackSiHit', 'EventKillIsBlast', 'FeedbackSiKill',
     ])
     vswhere = Path(os.environ['ProgramFiles(x86)']) / 'Microsoft Visual Studio/Installer/vswhere.exe'
     vs = subprocess.check_output([str(vswhere), '-latest', '-products', '*', '-requires',
@@ -180,7 +218,7 @@ def main():
         built = subprocess.run(['cmd', '/c', 'build.bat'], cwd=work, capture_output=True)
         assert built.returncode == 0, (built.stdout + built.stderr).decode(errors='replace')
         failed = []
-        for case in range(26):
+        for case in range(31):
             result = subprocess.run([str(work / 'fixture.exe'), str(case)], capture_output=True, text=True, timeout=10)
             print(f'case {case}: {"PASS" if result.returncode == 0 else "FAIL"}', flush=True)
             if result.returncode:

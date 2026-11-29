@@ -30,8 +30,8 @@ JSON 可松散放在 left4dead2\skeeto，也可放进 addon VPK 的 skeeto 目�
 二、四种通道
 ------------
 
-  ci  普通感染者：hit、kill、headshot、melee
-  si  特殊感染者/Tank：hit、kill、headshot、melee、streak_1...n
+  ci  普通感染者：hit、kill、headshot、melee、grenade
+  si  特殊感染者/Tank：hit、kill、headshot、melee、grenade、streak_1...n
   ff  友伤：hit 为轻度友伤；kill 为伤害达到重度档，不代表队友死亡
   fx  特殊击杀：事件名由 Skeeto 固定识别
 
@@ -152,6 +152,25 @@ streak_default 作为未匹配档位的后备。
 如果希望刀杀或爆头不打断连杀，不要定义更高优先级的 melee/headshot；
 如果希望它们覆盖连杀，就为对应事件设置更高 priority。
 
+
+可选爆炸击杀块（需要支持 grenade 的新版核心）：
+
+"grenade": {
+  "priority": 120,
+  "overlay": "skeeto/ci/my_style/grenade",
+  "sound": "skeeto/ci/my_style/grenade.mp3"
+}
+
+普感依据 infected_death.blast，特感依据 player_death.type 的 DMG_BLAST 位。
+这是服务器确认的爆炸致死，包括土制炸弹、榴弹，也可能包括爆炸子弹等其他爆炸来源。
+不按投掷时间或当前持有武器猜测。不会额外累计一次击杀，仍遵循原来的图像/声音来源选择。
+优先级须高于普通 kill/连杀才覆盖；未配置时继续用同一套的普通击杀反馈。普感爆头保持原来的爆头分支。
+服务器未发送爆炸标记时，本路径无法确认爆炸击杀。
+
+Confirmed blast feedback uses existing CI/SI death flags. The optional grenade block competes by priority
+with kill/streak and does not add a second kill. Other blast sources such as explosive ammo also qualify.
+No timing or held-weapon inference is used. Without grenade media the same style retains ordinary feedback.
+CI headshots keep their existing route. Older cores ignore grenade. Server blast flags are required.
 
 六、材质、音频与粒子
 --------------------
