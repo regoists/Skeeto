@@ -1,7 +1,47 @@
-// Implementation formerly in skeeto_mainui_editor.h — keep include-once from client_runtime.
-// Homepage editor nest. Paint thread only; drafts never dispatch game actions.
-// Fixed storage and cached titles; existing fonts, input gate and settings writer.
-#pragma once
+#include "skeeto_mainui_editor.h"
+#include "skeeto_mainui_editor_host.h"
+#include "skeeto_mainui_services.h"
+#include "skeeto_surf_helpers.h"
+#include "skeeto_ui_text.h"
+
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <cwchar>
+
+// Paint owns the draft and input. Layout IO uses the existing homepage services.
+static bool g_mainUiEditing=false;
+static MainUiLayoutSlot g_mainUiDraft[kMainUiLayoutMax]{},g_mainUiEditOriginal{};
+static int g_mainUiDraftCount=0,g_mainUiEditSelected=0,g_mainUiEditStatus=0,g_mainUiEditDrag=-1,g_mainUiEditPressed=-1;
+static int g_mainUiEditActionPage=-1,g_mainUiEditActionGroup=-1;
+static bool g_mainUiEditShowHidden=false;
+static bool g_mainUiCvarEditing=false;static wchar_t g_mainUiCvarFields[4][64]{};
+static int g_mainUiEditStartX=0,g_mainUiEditStartY=0,g_mainUiEditTextField=0;
+static MainUiTextRequest g_mainUiTextRequest=0;
+static bool g_mainUiDraftDecor=true,g_mainUiEditSnap=true,g_mainUiEditResize=false,g_mainUiEditTextAll=false;
+static bool g_mainUiEditInputSeed=true,g_mainUiEditKeys[64]{};
+static wchar_t g_mainUiEditText[384]{};
+static float g_mainUiEditCanvasScale=1.f;
+
+bool MainUiEditorActive() { return g_mainUiEditing; }
+bool MainUiEditorTextActive() { return g_mainUiEditTextField != 0; }
+
+void MainUiEditorSuspendInput() {
+    g_mainUiEditInputSeed = true;
+    g_mainUiEditDrag = -1;
+}
+
+void MainUiEditorBack() {
+    if (g_mainUiEditActionPage >= 0) MainUiEditorAction(891);
+    else MainUiEditorAbort();
+}
+
+bool MainUiEditorHitAllowed(int action) {
+    if (g_mainUiEditTextField) return action >= 730 && action <= 737;
+    if (g_mainUiEditActionPage >= 0) return action >= 880 && action <= 898;
+    return action == 738 || action == 739 || (action >= 700 && action <= 725)
+        || (action >= kMainUiEditorHitBase && action < kMainUiEditorHitBase + g_mainUiDraftCount);
+}
 
 struct MainUiActionDef {int action;UiTextEntry title;};
 static constexpr MainUiActionDef kMainUiActions[]={
@@ -86,7 +126,7 @@ static constexpr bool MainUiActionCatalogUnique() {
 	return true;
 }
 static_assert(MainUiActionCatalogUnique(), "duplicate serialized main-menu action id");
-static bool MainUiActionKnown(int action) {
+bool MainUiActionKnown(int action) {
 	for (const auto& item : kMainUiActions) if (item.action == action) return true;
 	return false;
 }
@@ -105,262 +145,12 @@ static const UiTextEntry kMainUiActionGroups[]={
  {UiId::MainUiGroupModes,L"游戏模式与开局"},{UiId::MainUiGroupServers,L"服务器与地图"},{UiId::MainUiGroupGame,L"游戏界面与工具"},
  {UiId::MainUiGroupFeatures,L"Skeeto 功能"},{UiId::MainUiGroupLayout,L"主菜单编辑与方案"},{UiId::MainUiGroupCustom,L"自定义动作 / 子菜单 / 滑块"},{UiId::MainUiGroupElements,L"文字与好友组件"}};
 static int MainUiActionGroupIndices(int group,int* indices){int count=0;for(int i=0;i<(int)(sizeof(kMainUiActions)/sizeof(kMainUiActions[0]));++i)if(MainUiActionGroup(kMainUiActions[i].action)==group)indices[count++]=i;return count;}
-static const wchar_t* MainUiActionTitle(int action) {
+const wchar_t* MainUiActionTitle(int action) {
 	for(const auto& a:kMainUiActions)if(a.action==action)return UiText(a.title.id,a.title.chinese);
 	return L"";
 }
 // Empty built-in titles remain language resources, not serialized Chinese.
 // An explicit user title always wins, including on a default slot.
-static const wchar_t* MainUiSlotTitle(const MainUiLayoutSlot& b){
- if(b.id==0&&b.action==916&&!b.text[0])return UiText(UiId::MainUiCreateLobby,L"快速创建大厅");
- if(b.action>=930&&b.action<=937&&b.paramText[0])return b.paramText;
- if(b.text[0])return b.text;
- if(b.action==928){const auto state=SkeetoBackgroundGetPlayback();return !state.available?UiText(UiId::MainUiPlaybackUnavailable,L"MP4 不可用"):state.paused?UiText(UiId::MainUiPlaybackResume,L"继续"):UiText(UiId::MainUiPlaybackPause,L"暂停");}
- if(MainUiIsElement(b.action))return MainUiElementText(b.action);
- if(b.action==218)return UiText(UiId::MainUiExportButton,L"导出主菜单");
- if(b.action==219)return UiText(UiId::MainUiImportButton,L"导入主菜单");
- if(b.action==211)return UiText(UiId::MainUiHudProfiles,L"主菜单方案");
- if(b.id==644&&b.action==904)return UiText(UiId::SkeetoDeveloper,L"Skeeto开发者");
-if(b.id==645&&b.action==904)return UiText(UiId::SkeetoOpenSource,L"skeeto开源仓库");
- if(b.id==620&&b.action==903)return UiText(UiId::MainUiRelated,L"Skeeto 相关");
- if(b.id==636&&b.action==905)return UiText(UiId::MainUiAutoexec,L"打开 autoexec.cfg");
- if(b.id==637&&b.action==906)return UiText(UiId::MainUiWorkshopL4d2,L"创意工坊");
- if(b.id==217&&b.action==903)return UiText(UiId::MainUiFavoritesTab,L"收藏服务器");
- if(b.id==621&&b.action==903)return UiText(UiId::MainUiWebPresets,L"常用网页");
- if(b.id==622&&b.action==901)return UiText(UiId::MainUiMapSample,L"地图入口：死亡中心");
- if(b.id==632&&b.action==906)return UiText(UiId::MainUiAssetsSample,L"预设素材包");
- if(b.id==634&&b.action==905)return UiText(UiId::MainUiProfileFolderSample,L"主菜单方案目录");
- if(b.id==635&&b.action==905)return UiText(UiId::MainUiFolderSample,L"打开 cfg 文件夹");
- if(b.action==904){switch(b.id){case 640:return UiText(UiId::MainUiWebSoda,L"汽水查服网页");case 641:return UiText(UiId::MainUiWebMaps,L"三方图下载");case 642:return UiText(UiId::MainUiWebSherlock,L"夏洛克查服网页");case 643:return UiText(UiId::MainUiWebCat,L"猫服查服网页");}}
- return MainUiActionTitle(b.action);
-}
-static COLORREF MainUiSlotColor(int preset) {
-	static const COLORREF colors[]={RGB(255,199,86),RGB(105,222,235),RGB(137,224,175),RGB(223,164,245),RGB(255,153,125),RGB(238,240,245),RGB(150,225,210),RGB(145,195,255),RGB(255,145,150),RGB(255,184,125),RGB(190,201,215),RGB(215,229,145)};
-	return preset>=0x1000000&&preset<=0x1ffffff?(COLORREF)(preset&0xffffff):preset>=0&&preset<12?colors[preset]:MainUiAccentColor();
-}
-static MainUiLayoutSlot* MainUiLayoutFind(int id) {
-	for(int i=0;i<g_mainUiLayoutCount;++i)if(g_mainUiLayout[i].id==id)return &g_mainUiLayout[i];
-	return nullptr;
-}
-static void MainUiHubSelect(int);
-static void MainUiGameExecute(int action,const char* parameter){
- MainUiGameSpec v{};if(!MainUiGameSpecValid(action,parameter)||!MainUiGameTokens(parameter,&v)){g_mainUiNotice=2;return;}
- if(action>=911&&action<=915||action==924){const char* prefixes[]={"QuickMatch_","CustomMatch_","FriendsMatch_","GroupServer_","SoloPlay_"};char command[128]{};snprintf(command,sizeof(command),"%s%s",action==924?"FriendsMatch_":prefixes[action-911],v.token[0]);
-  if(action==915)MainUiClearExpertPending();
-  else if(action==911||action==912||action==913||action==924)MainUiPushExpertDifficulty();
-  MainUiOpenNative(command);return;}
- if(action==916){if(v.count==1)MainUiOpenLobbyPreset("coop - - Impossible friends listen");else MainUiOpenLobbyPreset(parameter);return;}
- if(action==917||action==925){MainUiOpenNative(v.token[0]);return;}
- if(action>=919&&action<=921){void* var=CvarFind(v.token[0]);float current=0;if(!var||(CvarFlagsOf(var)&(kFCvarCheat|kFCvarDevOnly|kFCvarHidden))||!CvarReadPair(var,nullptr,&current)||!_finite(current)){g_mainUiNotice=2;return;}
-  int next=1;if(action==920){if(current==strtof(v.token[1],nullptr))next=2;}else if(action==921){for(int i=1;i<v.count;++i)if(current==strtof(v.token[i],nullptr)){next=i+1<v.count?i+1:1;break;}}
-  char command[192]{};snprintf(command,sizeof(command),"%s %s",v.token[0],v.token[next]);EngClientCmd(command);return;
- }
- char command[384]{};if(action==918){if(v.count==3)snprintf(command,sizeof(command),"z_difficulty %s; map %s %s",v.token[2],v.token[0],v.token[1]);else snprintf(command,sizeof(command),"z_difficulty Impossible; map %s %s",v.token[0],v.token[1]);}
- else if(action==922)snprintf(command,sizeof(command),"playdemo %s",v.token[0]);else return;
- MainUiRestore();g_mainUiFlyout=-1;g_mainUiPressed=-1;EngClientCmdUnrestricted(command);
-}
-static constexpr int kMainUiCustomItemAction=330;
-static constexpr int kMainUiCustomItemMax=22;
-static constexpr int kMainUiCustomServerPageSize=22;
-static bool MainUiLayoutDispatch(int id) {
-	if(g_mainUiPanel!=0)return false;
-	auto* b=MainUiLayoutFind(id);if(!b)return false;if(!b->visible)return true;
-	if(b->action==903){g_mainUiFlyout=g_mainUiFlyout==12&&g_mainUiCustomMenu==id?-1:12;
-		g_mainUiCustomMenu=id;g_mainUiCustomPage=0;g_mainUiFlyAnchor=id;g_mainUiFocus=g_mainUiFlyout<0?id:kMainUiCustomItemAction;g_mainUiPressed=-1;return true;}
-	if(b->action==910)return true;
- if(b->action>=911&&b->action<=925){if(!MainUiLayoutParamValid(b->action,b->parameter)){g_mainUiNotice=2;return true;}MainUiGameExecute(b->action,b->parameter);return true;}
-	if(b->action>=904&&b->action<=909){
-  if(!MainUiLayoutParamValid(b->action,b->parameter)){g_mainUiNotice=2;return true;}
-  MainUiHubParameterized(b->action,b->parameter);return true;
- }
- if(b->action==900||b->action==901||b->action==902) {
-		if(!MainUiLayoutParamValid(b->action,b->parameter)){g_mainUiNotice=2;return true;}
-		char command[512]{},parameter[384]{};if(b->action==902)strcpy_s(command,b->parameter);else {MainUiServerConnectParameter(b->parameter,parameter,sizeof(parameter));snprintf(command,sizeof(command),"%s %s",b->action==900?"connect":"map",parameter);}
-		g_mainUiNotice=0;g_mainUiFlyout=-1;if(b->action!=902)MainUiRestore();
-		g_mainUiPressed=-1;g_mainUiInputSeed=true;g_mainUiPopupAt=0;EngClientCmdUnrestricted(command);return true;
-	}
-	{
-		// Dispatch one resolved fixed action; never recurse through another slot.
-		g_mainUiResolving=true;MainUiDispatch(b->action);g_mainUiResolving=false;
-		if(g_mainUiFlyout>=0)g_mainUiFlyAnchor=id;return true;
-	}
-}
-struct MainUiSliderCache {unsigned revision=0,version=0;DWORD readAt=0,lastSendAt=0;MainUiCvarSpec spec{};float value=0,lastSent=0;bool valid=false,available=false,sent=false,initialized=false;wchar_t number[48]{};};
-static MainUiSliderCache g_mainUiCvarCache[kMainUiLayoutMax]{};
-static MainUiLayoutSlot* MainUiCustomSliderSlot(int action){
- if(g_mainUiEditing||g_mainUiPanel!=0)return nullptr;
- if(g_mainUiFlyout==12 && action>=kMainUiCustomItemAction && action<kMainUiCustomItemAction+kMainUiCustomItemMax){int count=0,perPage=MainUiCustomPageSize(),wanted=g_mainUiCustomPage*perPage+action-kMainUiCustomItemAction;
-  for(int i=0;i<g_mainUiLayoutCount;++i){auto& b=g_mainUiLayout[i];if(!b.visible||b.parent!=g_mainUiCustomMenu)continue;if(count++==wanted)return b.action==910?&b:nullptr;}return nullptr;}
- auto* b=MainUiLayoutFind(action);return b&&b->visible&&b->parent<0&&b->action==910?b:nullptr;
-}
-static MainUiSliderCache* MainUiCvarCache(const MainUiLayoutSlot& slot){
- const uintptr_t offset=(uintptr_t)&slot-(uintptr_t)g_mainUiLayout;if(offset>=sizeof(g_mainUiLayout)||offset%sizeof(MainUiLayoutSlot))return nullptr;const int index=(int)(offset/sizeof(MainUiLayoutSlot));if(index>=g_mainUiLayoutCount)return nullptr;
- auto& cache=g_mainUiCvarCache[index];if(cache.revision!=g_mainUiTextRevision||!cache.initialized){MainUiCvarSpec spec{};bool valid=MainUiCvarParse(slot.parameter,&spec);
-  if(!cache.initialized||valid!=cache.valid||strcmp(cache.spec.name,spec.name)||cache.spec.minimum!=spec.minimum||cache.spec.maximum!=spec.maximum||cache.spec.step!=spec.step){unsigned version=cache.version+1;cache=MainUiSliderCache{};cache.version=version;cache.spec=spec;cache.valid=valid;wcscpy_s(cache.number,L"--");}
-  cache.revision=g_mainUiTextRevision;cache.initialized=true;
- }
- if(!cache.valid)return &cache;DWORD now=GetTickCount();if(!cache.readAt||(DWORD)(now-cache.readAt)>=250u){
-  cache.readAt=now;void* var=CvarFind(cache.spec.name);float current=0;bool available=var && !(CvarFlagsOf(var)&(kFCvarCheat|kFCvarDevOnly|kFCvarHidden)) && CvarReadPair(var,nullptr,&current) && _finite(current);
-  if(available!=cache.available||available&&current!=cache.value||!cache.version){cache.sent=false;cache.available=available;cache.value=current;++cache.version;if(available)swprintf_s(cache.number,L"%.4g",double(current));else wcscpy_s(cache.number,L"--");}
- }return &cache;
-}
-static bool MainUiCustomSlider(int action){return MainUiCustomSliderSlot(action)!=nullptr;}
-static bool MainUiPlaybackSlider(int action){
- if(g_mainUiEditing)return false;
- if(g_mainUiPanel==1)return action==929;
- if(g_mainUiPanel!=0)return false;
- if(g_mainUiFlyout==12&&action>=kMainUiCustomItemAction&&action<kMainUiCustomItemAction+kMainUiCustomItemMax){int count=0,wanted=g_mainUiCustomPage*MainUiCustomPageSize()+action-kMainUiCustomItemAction;for(int i=0;i<g_mainUiLayoutCount;++i){const auto& b=g_mainUiLayout[i];if(!b.visible||b.parent!=g_mainUiCustomMenu)continue;if(count++==wanted)return b.action==929;}return false;}
- auto* b=MainUiLayoutFind(action);return b&&b->visible&&b->parent<0&&b->action==929;
-}
-static void MainUiPlaybackDrag(int action,int x,bool final){
- const auto state=SkeetoBackgroundGetPlayback();if(!state.seekable){g_mainUiPlaybackDragId=-1;return;}
- for(int i=0;i<g_mainUiButtonCount;++i){const auto& b=g_mainUiButtons[i];if(b.action!=action)continue;int pad=(b.x1-b.x0)/24;if(pad<4)pad=4;int span=b.x1-b.x0-2*pad;if(span<=0)return;
-  double fraction=double(x-b.x0-pad)/span;if(fraction<0)fraction=0;if(fraction>1)fraction=1;g_mainUiPlaybackFraction=fraction;g_mainUiPlaybackDragId=action;
-  if(final){SkeetoBackgroundSeek((LONGLONG)(fraction*state.duration));g_mainUiPlaybackDragId=-1;}return;
- }
-}
-static void MainUiPlaybackStep(int action,int direction){if(!MainUiPlaybackSlider(action))return;const auto state=SkeetoBackgroundGetPlayback();if(state.seekable)SkeetoBackgroundSeek(state.position+direction*50000000LL);}
-static void MainUiCustomSliderSet(int action,float fraction,int direction=0,bool throttled=false,bool final=false){auto* b=MainUiCustomSliderSlot(action);if(!b)return;auto* c=MainUiCvarCache(*b);if(!c||!c->available)return;
- const auto& spec=c->spec;double raw=direction?double(c->value)+direction*spec.step:spec.minimum+double(fraction)*(spec.maximum-spec.minimum);
- double steps=floor((raw-spec.minimum)/spec.step+.5);float value=(float)(spec.minimum+steps*spec.step);if(value<spec.minimum)value=spec.minimum;if(value>spec.maximum)value=spec.maximum;
- if(c->sent && c->lastSent==value)return;if(value==c->value)return;DWORD now=GetTickCount();if(throttled&&!final&&c->lastSendAt&&(DWORD)(now-c->lastSendAt)<50u)return;char command[128]{};snprintf(command,sizeof(command),"%s %.9g",spec.name,double(value));EngClientCmd(command);c->sent=true;c->lastSent=value;c->lastSendAt=now;c->value=value;c->readAt=now;++c->version;swprintf_s(c->number,L"%.4g",double(value));
-}
-static void MainUiCustomSliderDrag(int action,int x,bool final=false){for(int i=0;i<g_mainUiButtonCount;++i){const auto& b=g_mainUiButtons[i];if(b.action!=action)continue;int padding=(b.x1-b.x0)/24;if(padding<4)padding=4;int span=b.x1-b.x0-2*padding;if(span<=0)return;float f=float(x-b.x0-padding)/span;if(f<0)f=0;if(f>1)f=1;MainUiCustomSliderSet(action,f,0,true,final);return;}}
-static void MainUiDrawSlot(const MainUiLayoutSlot& b,int x,int y,int w,int h,bool registration,int hoverId,int inputId=-1,int fontOverride=-1,const wchar_t* titleOverride=nullptr) {
-	const int id=inputId<0?b.id:inputId;
-	if((b.action==910||b.action==929)&&!titleOverride&&h<g_mainUiFontPx[2]+16)h=g_mainUiFontPx[2]+16;
-	if(registration){if(g_mainUiButtonCount<kMainUiHitMax)g_mainUiButtons[g_mainUiButtonCount++]={x,y,x+w,y+h,id};return;}
-	const bool addonButton=b.action==201||(b.action==917&&!strcmp(b.parameter,"Addons"));
-	const int addonState=addonButton&&!g_mainUiEditing?MainUiAddonsRead():0;
-	const bool addonBadge=addonButton&&!g_mainUiEditing&&addonState!=0&&w>=32&&h>=16;
-	const bool enabled=b.action==928||b.action==929?SkeetoBackgroundGetPlayback().available:(!(b.action>=900&&b.action<=925)||b.action==903)||MainUiLayoutParamValid(b.action,b.parameter);
-	bool hot=!g_mainUiUnderlay.load(std::memory_order_relaxed)&&(g_mainUiMouseMode?hoverId==id:g_mainUiFocus==id);
-	COLORREF accent=MainUiSlotColor(b.color),color=!enabled?RGB(145,155,167):hot||b.color>=0?accent:RGB(244,245,246);
-	int alpha=MulDiv(hot?244:216,b.opacity<0?g_mainUiBackdrop:b.opacity,100);
-	if(alpha>0){COLORREF backdrop=MainUiBackdropColor(color);SurfColor(GetRValue(backdrop),GetGValue(backdrop),GetBValue(backdrop),alpha);SurfFill(x,y,x+w,y+h);}
-	if(hot){SurfColor(GetRValue(accent),GetGValue(accent),GetBValue(accent),255);SurfFill(x,y,x+2,y+h);}
-	int size=fontOverride<0?b.font:fontOverride;int f=size==0?2:size==2?3:1;
-	int addonTitleWidth=0,addonRadius=h/5,addonGap=g_mainUiFontPx[f]/5;
-	if(addonRadius<4)addonRadius=4;if(addonRadius>10)addonRadius=10;if(addonGap<4)addonGap=4;
-	const wchar_t* addonCaption=addonBadge?UiText(UiId::MainUiAddonsLoading,L"Loading..."):nullptr;
-	int addonReserve=0;
-	if(addonBadge){
-		// Font resizing reuses HFont: include the text revision to invalidate measured width.
-		static unsigned long captionFont=0;static unsigned captionRevision=0;static int captionEpoch=0,captionWidth=0;static const wchar_t* caption=nullptr;
-		if(captionFont!=g_mainUiFonts[2]||captionEpoch!=g_sktFontEpoch||captionRevision!=g_mainUiTextRevision||caption!=addonCaption){captionFont=g_mainUiFonts[2];captionEpoch=g_sktFontEpoch;captionRevision=g_mainUiTextRevision;caption=addonCaption;captionWidth=SurfTextWFont(captionFont,caption);}
-		addonReserve=addonState<0?addonGap+16:addonGap*2+addonRadius*2+3+captionWidth;
-		if(addonReserve>(w-16)/2)addonReserve=(w-16)/2;
-	}
-	bool arrow=(b.action>=100&&b.action<=108)||b.action==200||b.action==204||b.action==206||b.action==903;
-    if(b.action==929&&!titleOverride){
-        const auto state=SkeetoBackgroundGetPlayback();int pad=w/24;if(pad<4)pad=4;int span=w-2*pad;
-        LONGLONG position=state.position;if(g_mainUiPlaybackDragId==id&&g_mainUiPressed==id)position=(LONGLONG)(g_mainUiPlaybackFraction*state.duration);
-        struct TimeText{LONGLONG current=-2,total=-2;unsigned version=0;wchar_t text[64]{};};static TimeText times[2]{};auto& time=times[g_mainUiPlaybackDragId==id&&g_mainUiPressed==id?1:0];
-        const LONGLONG current=state.available?position/10000000:-1,total=state.available?state.duration/10000000:-1;
-        if(time.current!=current||time.total!=total){time.current=current;time.total=total;++time.version;if(state.available)swprintf_s(time.text,L"%02lld:%02lld / %02lld:%02lld",current/60,current%60,total/60,total%60);else wcscpy_s(time.text,L"--:-- / --:--");}
-        MainUiText(g_mainUiFonts[2],x+pad,y+2,color,time.text,span,time.version);
-        float fraction=state.duration>0?(float)((double)position/state.duration):0;if(fraction<0)fraction=0;if(fraction>1)fraction=1;
-        int rail=y+h-8,cursor=x+pad+(int)(span*fraction);SurfColor(75,85,98,255);SurfFill(x+pad,rail,x+pad+span,rail+3);
-        SurfColor(GetRValue(accent),GetGValue(accent),GetBValue(accent),enabled?255:90);SurfFill(x+pad,rail,cursor,rail+3);
-        if(state.seekable){SurfColor(244,245,246,255);SurfFill(cursor-2,rail-3,cursor+2,rail+6);}
-    }else if(b.action==910&&!titleOverride){auto* c=MainUiCvarCache(b);int pad=w/24;if(pad<4)pad=4;
-        int numberWidth=w/3;if(numberWidth<28)numberWidth=28;
-        MainUiText(g_mainUiFonts[2],x+pad,y+2,color,MainUiSlotTitle(b),w-2*pad-numberWidth-8);
-        if(c)MainUiText(g_mainUiFonts[2],x+w-pad-numberWidth,y+2,c->available?color:RGB(145,155,167),c->number,numberWidth,c->version);
-        int railY=y+h-7,span=w-2*pad;float fraction=c&&c->available?(c->value-c->spec.minimum)/(c->spec.maximum-c->spec.minimum):0;if(fraction<0)fraction=0;if(fraction>1)fraction=1;
-        SurfColor(75,85,98,255);SurfFill(x+pad,railY,x+pad+span,railY+2);SurfColor(GetRValue(accent),GetGValue(accent),GetBValue(accent),255);SurfFill(x+pad,railY,x+pad+(int)(span*fraction),railY+2);SurfColor(244,245,246,255);int cursor=x+pad+(int)(span*fraction);SurfFill(cursor-2,railY-3,cursor+2,railY+5);
-    }else if(b.action==900&&!titleOverride){const wchar_t* name=nullptr;const wchar_t* details=nullptr;unsigned version=0;MainUiServerPresentation(b,&name,&details,&version);
-  if(h>=g_mainUiFontPx[2]*2+4){int nf=f;if(g_mainUiFontPx[nf]+g_mainUiFontPx[2]+4>h)nf=2;int top=y+(h-g_mainUiFontPx[nf]-g_mainUiFontPx[2]-2)/2;
-   MainUiText(g_mainUiFonts[nf],x+8,top,color,name,w-16,version);MainUiText(g_mainUiFonts[2],x+8,top+g_mainUiFontPx[nf]+2,RGB(180,188,197),details,w-16,version);
-  }else MainUiText(g_mainUiFonts[f],x+8,y+(h-g_mainUiFontPx[f])/2,color,name,w-16,version);
- }else MainUiText(g_mainUiFonts[f],x+8,y+(h-g_mainUiFontPx[f])/2,color,titleOverride?titleOverride:MainUiSlotTitle(b),w-(arrow?28:16)-addonReserve,0,&addonTitleWidth);
-	if(arrow){SurfColor(GetRValue(accent),GetGValue(accent),GetBValue(accent),160);SurfLine(x+w-14,y+h/2-4,x+w-10,y+h/2);SurfLine(x+w-10,y+h/2,x+w-14,y+h/2+4);}
-	if(addonBadge){
-		int afterTitle=x+8+addonTitleWidth+addonGap,right=x+w-8;
-		if(addonState<0)MainUiText(g_mainUiFonts[2],afterTitle,y+(h-g_mainUiFontPx[2])/2,RGB(180,188,197),L"?",right-afterTitle);
-		else {
-			// Anchor to the fitted label's actual end, including renamed labels.
-			// The measured width comes from MainUiText's existing cache. Keep the
-			// fixed eight dots and caption within the actual button's right edge.
-			static const int dx[8]={10,7,0,-7,-10,-7,0,7},dy[8]={0,7,10,7,0,-7,-10,-7};
-			int radius=addonRadius,dot=radius>=6?3:2,cx=afterTitle+radius+dot/2,cy=y+h/2;unsigned phase=(GetTickCount()/90u)%8u;
-			if(cx+radius+dot<=right){
-				for(unsigned i=0;i<8;++i){int alpha=96+int((i+8-phase)%8)*22;SurfColor(255,220,96,alpha);int px=cx+dx[i]*radius/10-dot/2,py=cy+dy[i]*radius/10-dot/2;SurfFill(px,py,px+dot,py+dot);}
-				int captionX=cx+radius+dot+addonGap;
-				MainUiText(g_mainUiFonts[2],captionX,y+(h-g_mainUiFontPx[2])/2,RGB(255,220,96),addonCaption,right-captionX);
-			}
-		}
-	}
-}
-static void MainUiDrawLayout(bool registration) {
-    // Any open flyout owns the screen. Home buttons stay out of both pixels and hits.
-    if(g_mainUiFlyout>=0)return;
-	float s=(g_mainUiSw-48.f)/1040.f;float v=(g_mainUiSh-48.f)/600.f;if(v<s)s=v;
-	auto U=[=](int n){return(int)(n*s+.5f);};int ox=(g_mainUiSw-U(1040))/2,oy=(g_mainUiSh-U(600))/2;
-	int mx=0,my=0,hover=-1;
-	if(!registration&&g_mainUiMouseMode&&!g_mainUiUnderlay.load(std::memory_order_relaxed)&&MainUiMouse(&mx,&my))hover=MainUiHit(mx,my);
-	for(int i=0;i<g_mainUiLayoutCount;++i) {
-		const auto& b=g_mainUiLayout[i];if(!b.visible||b.parent>=0)continue;
-        if(MainUiIsElement(b.action)){if(MainUiElementVisible(b.action)){if(b.action==937)MainUiDrawFriends(b,ox+U(b.x),oy+U(b.y),U(b.w),U(b.h),registration);else if(MainUiIsAccentLine(b.action)){if(!registration)MainUiDrawAccentLine(b,ox+U(b.x),oy+U(b.y),U(b.w),U(b.h));}else if(!registration)MainUiDrawElement(b,ox+U(b.x),oy+U(b.y),U(b.w),U(b.h));}continue;}
-		MainUiDrawSlot(b,ox+U(b.x),oy+U(b.y),U(b.w),U(b.h),registration,hover);
-	}
-}
-static int MainUiCustomChildren(int* indices) {
- int count=0;for(int i=0;i<g_mainUiLayoutCount;++i)if(g_mainUiLayout[i].visible&&g_mainUiLayout[i].parent==g_mainUiCustomMenu)indices[count++]=i;return count;
-}
-static bool MainUiCustomServerList(){if(g_mainUiCustomMenu==217)return true;for(int i=0;i<g_mainUiLayoutCount;++i)if(g_mainUiLayout[i].visible&&g_mainUiLayout[i].parent==g_mainUiCustomMenu&&g_mainUiLayout[i].action==900)return true;return false;}
-static int MainUiCustomPageSize(){if(MainUiCustomServerList())return kMainUiCustomServerPageSize;for(int i=0;i<g_mainUiLayoutCount;++i)if(g_mainUiLayout[i].visible&&g_mainUiLayout[i].parent==g_mainUiCustomMenu&&g_mainUiLayout[i].action==910)return 5;return 9;}
-static void MainUiEditorAddServer(int parent);
-static void MainUiCustomBack() {
- auto* menu=MainUiLayoutFind(g_mainUiCustomMenu);int parent=menu?menu->parent:-1;
- if(parent>=0){g_mainUiCustomMenu=parent;g_mainUiCustomPage=0;g_mainUiFocus=kMainUiCustomItemAction;}
- else {g_mainUiFlyout=-1;g_mainUiFocus=g_mainUiCustomMenu;}g_mainUiPressed=-1;
-}
-static bool MainUiCustomDispatch(int action) {
- if(action==318){MainUiCustomBack();return true;}
- if(action==320){g_optMainUiServerQuery=!g_optMainUiServerQuery;MainUiSettingsChanged();++g_mainUiTextRevision;return true;}
- if(action==321){MainUiEditorAddServer(g_mainUiCustomMenu);return true;}
- int indices[kMainUiLayoutMax]{};int count=MainUiCustomChildren(indices),perPage=MainUiCustomPageSize();
- if(action==319){g_mainUiCustomPage=(g_mainUiCustomPage+1)%((count+perPage-1)/perPage? (count+perPage-1)/perPage:1);g_mainUiFocus=kMainUiCustomItemAction;return true;}
- if(action<kMainUiCustomItemAction||action>=kMainUiCustomItemAction+kMainUiCustomItemMax)return false;
- int at=g_mainUiCustomPage*perPage+action-kMainUiCustomItemAction;if(at>=count)return true;
- int id=g_mainUiLayout[indices[at]].id;if(g_mainUiLayout[indices[at]].action==910)return true;g_mainUiFlyout=-1;
- MainUiLayoutDispatch(id);return true;
-}
-static void MainUiDrawCustomFlyout(bool registration) {
- auto* menu=MainUiLayoutFind(g_mainUiCustomMenu);if(!menu||menu->action!=903)return;
- int indices[kMainUiLayoutMax]{};int count=MainUiCustomChildren(indices),perPage=MainUiCustomPageSize(),pages=(count+perPage-1)/perPage;
- if(g_mainUiCustomPage<0||g_mainUiCustomPage>=(pages?pages:1))g_mainUiCustomPage=0;
- float s=(g_mainUiSw-48.f)/1040.f;float v=(g_mainUiSh-48.f)/600.f;if(v<s)s=v;
- auto U=[=](int n){return(int)(n*s+.5f);};int ox=(g_mainUiSw-U(1040))/2,oy=(g_mainUiSh-U(600))/2;
- const bool servers=MainUiCustomServerList();
- // Server lists reuse the raised wide 2-column chrome from skeeto_mainui_hub.h (16/1008, list 140, footer 510, 11x2=22).
- int x=ox+U(servers?16:312),y=oy+U(servers?24:122),hover=-1,mx=0,my=0;COLORREF accent=MainUiAccentColor();
- if(!registration){if(!g_mainUiUnderlay&&MainUiMouse(&mx,&my))hover=MainUiHit(mx,my);
-  COLORREF backdrop=MainUiBackdropColor(MainUiSlotColor(menu->color));SurfColor(GetRValue(backdrop),GetGValue(backdrop),GetBValue(backdrop),MulDiv(245,g_mainUiBackdrop,100));
-  SurfFill(x,y,x+U(servers?1008:728),oy+U(servers?560:558));SurfColor(GetRValue(accent),GetGValue(accent),GetBValue(accent),255);SurfFill(x,y,x+U(3),oy+U(servers?560:558));
-  MainUiText(g_mainUiFonts[1],x+U(18),oy+U(servers?40:136),accent,MainUiSlotTitle(*menu),U(servers?984:692));
-  if(!count)MainUiText(g_mainUiFonts[2],x+U(18),oy+U(servers?140:192),RGB(180,188,197),UiText(UiId::MainUiCustomEmpty,L"暂无子项；进入编辑模式后新增按钮。"),U(servers?984:692));
- }
- if(servers){
-  const int cols=2,gap=24,colW=(984-gap)/2,listY=140,pitch=33,rowH=31;
-  for(int i=0;i<perPage&&g_mainUiCustomPage*perPage+i<count;++i){const auto& b=g_mainUiLayout[indices[g_mainUiCustomPage*perPage+i]];
-   const int col=i%cols,row=i/cols;
-   MainUiDrawSlot(b,x+U(12+col*(colW+gap)),oy+U(listY+row*pitch),U(colW),U(rowH),registration,hover,kMainUiCustomItemAction+i);}
-  const int fy=oy+U(510),btnW=234,btnGap=16;int bx=x+U(12);
-  MainUiLayoutSlot chrome=MainUiLayoutBlank();chrome.font=0;chrome.id=320;
-  MainUiDrawSlot(chrome,bx,fy,U(btnW),U(32),registration,hover,-1,-1,UiText(g_optMainUiServerQuery?UiId::MainUiQueryOn:UiId::MainUiQueryOff,g_optMainUiServerQuery?L"状态查询：开":L"状态查询：关"));
-  bx+=U(btnW+btnGap);chrome.id=321;MainUiDrawSlot(chrome,bx,fy,U(btnW),U(32),registration,hover,-1,-1,UiText(UiId::MainUiAddServer,L"添加服务器"));
-  bx+=U(btnW+btnGap);chrome.id=318;MainUiDrawSlot(chrome,bx,fy,U(btnW),U(32),registration,hover,-1,-1,UiText(UiId::MainUiCustomBack,L"返回上级"));
-  if(pages>1){bx+=U(btnW+btnGap);chrome.id=319;MainUiDrawSlot(chrome,bx,fy,U(btnW),U(32),registration,hover,-1,-1,UiText(UiId::MainUiCustomNext,L"下一页"));}
- }else{
-  for(int i=0;i<perPage&&g_mainUiCustomPage*perPage+i<count;++i){const auto& b=g_mainUiLayout[indices[g_mainUiCustomPage*perPage+i]];
-   MainUiDrawSlot(b,x+U(18),y+U(53+i*(perPage==5?60:36)),U(b.action==910?(b.w<320?b.w:320):692),U(b.action==910?36:perPage==5?56:32),registration,hover,kMainUiCustomItemAction+i);}
-  MainUiLayoutSlot back=MainUiLayoutBlank();back.id=318;back.font=0;
-  MainUiDrawSlot(back,x+U(18),oy+U(514),U(316),U(32),registration,hover,-1,-1,UiText(UiId::MainUiCustomBack,L"返回上级"));
-  if(pages>1){back.id=319;MainUiDrawSlot(back,x+U(380),oy+U(514),U(330),U(32),registration,hover,-1,-1,UiText(UiId::MainUiCustomNext,L"下一页"));}
- }
-}
 static bool MainUiEditorParentAllowed(int parent,int id) {
  for(int i=0;i<g_mainUiDraftCount;++i)if(g_mainUiDraft[i].id==id&&MainUiIsElement(g_mainUiDraft[i].action)&&parent>=0)return false;
  for(int step=0;parent>=0&&step<kMainUiLayoutMax;++step){if(parent==id)return false;int at=-1;
@@ -387,18 +177,26 @@ static void MainUiEditorDeleteTree(){
 }
 
 static bool g_mainUiDraftDefaultBackdrop=false;
-static void MainUiEditorAbort() {
+void MainUiEditorAbort() {
  g_mainUiDraftDefaultBackdrop=false;
  MainUiServicesCancelText(g_mainUiTextRequest);g_mainUiTextRequest=0;
 	g_mainUiEditing=false;g_mainUiCvarEditing=false;g_mainUiEditTextField=0;g_mainUiEditActionPage=-1;g_mainUiEditDrag=-1;g_mainUiEditInputSeed=true;
-	g_mainUiInputSeed=true;g_mainUiPressed=-1;g_mainUiFocus=-1;g_mainUiPanel=0;g_mainUiFlyout=-1;++g_mainUiTextRevision;
+	MainUiEditorLeaveHome();
 }
-static void MainUiEditorBegin() {
-	if(!g_mainUiInputReady.load(std::memory_order_relaxed))return;
- g_mainUiDraftDefaultBackdrop=false;
-	memcpy(g_mainUiDraft,g_mainUiLayout,sizeof(g_mainUiDraft));g_mainUiDraftCount=g_mainUiLayoutCount;g_mainUiDraftDecor=g_mainUiHomeDecor;
-	g_mainUiEditing=true;g_mainUiEditSelected=0;g_mainUiEditStatus=0;g_mainUiEditDrag=-1;g_mainUiEditTextField=0;g_mainUiEditActionPage=-1;g_mainUiEditActionGroup=-1;g_mainUiEditShowHidden=false;g_mainUiCvarEditing=false;
-	g_mainUiPanel=0;g_mainUiFlyout=-1;g_mainUiFocus=kMainUiEditorHitBase;g_mainUiEditInputSeed=true;++g_mainUiTextRevision;
+void MainUiEditorBegin() {
+    if (!MainUiEditorCopyLayout(g_mainUiDraft, g_mainUiDraftCount, g_mainUiDraftDecor)) return;
+    g_mainUiDraftDefaultBackdrop = false;
+    g_mainUiEditing = true;
+    g_mainUiEditSelected = 0;
+    g_mainUiEditStatus = 0;
+    g_mainUiEditDrag = -1;
+    g_mainUiEditTextField = 0;
+    g_mainUiEditActionPage = -1;
+    g_mainUiEditActionGroup = -1;
+    g_mainUiEditShowHidden = false;
+    g_mainUiCvarEditing = false;
+    g_mainUiEditInputSeed = true;
+    MainUiEditorEnterHome();
 }
 static int MainUiEditorUnusedId() {
 	for(int id=600;id<600+kMainUiLayoutMax;++id){bool used=false;for(int i=0;i<g_mainUiDraftCount;++i)if(g_mainUiDraft[i].id==id)used=true;if(!used)return id;}return -1;
@@ -410,7 +208,7 @@ static bool MainUiEditorCvarStore(){if(g_mainUiEditTextField<3||g_mainUiEditText
  if(g_mainUiEditTextField==3){MainUiCvarSpec tuple{};
   if(MainUiCvarParse(value,&tuple)){MultiByteToWideChar(CP_UTF8,0,tuple.name,-1,g_mainUiCvarFields[0],64);swprintf_s(g_mainUiCvarFields[1],L"%.7g",double(tuple.minimum));swprintf_s(g_mainUiCvarFields[2],L"%.7g",double(tuple.maximum));swprintf_s(g_mainUiCvarFields[3],L"%.7g",double(tuple.step));return true;}
   if(!value[0]||strlen(value)>=64)return false;for(const unsigned char* p=(const unsigned char*)value;*p;++p)if(!isalnum(*p)&&*p!='_')return false;}
- else{if(wcslen(g_mainUiEditText)>=64)return false;char* end=nullptr;float number=strtof(value,&end);if(end==value||*end||!_finite(number))return false;}
+ else{if(wcslen(g_mainUiEditText)>=64)return false;char* end=nullptr;float number=strtof(value,&end);if(end==value||*end||!std::isfinite(number))return false;}
  wcscpy_s(g_mainUiCvarFields[g_mainUiEditTextField-3],g_mainUiEditText);return true;
 }
 static const wchar_t* MainUiExternalHint(int action){
@@ -436,7 +234,7 @@ static void MainUiEditorTextStart(int field) {
 	if(field>=3&&field<=6){if(!g_mainUiCvarEditing)MainUiEditorCvarInit();wcscpy_s(g_mainUiEditText,g_mainUiCvarFields[field-3]);
     }else if(field==8){swprintf_s(g_mainUiEditText,L"%d",b.font>=1008?b.font-1000:b.font==0?14:b.font==2?30:22);}
  else if(field==7){COLORREF rgb=MainUiSlotColor(b.color);swprintf_s(g_mainUiEditText,L"%d %d %d",GetRValue(rgb),GetGValue(rgb),GetBValue(rgb));}else if(field==1)wcscpy_s(g_mainUiEditText,MainUiSlotTitle(b));else MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,b.parameter,-1,g_mainUiEditText,384);
-	g_mainUiEditTextAll=true;g_mainUiEditInputSeed=true;g_mainUiEditStatus=0;++g_mainUiTextRevision;
+	g_mainUiEditTextAll=true;g_mainUiEditInputSeed=true;g_mainUiEditStatus=0;MainUiEditorInvalidateText();
 
 }
 static void MainUiEditorPaste() {
@@ -446,7 +244,7 @@ static void MainUiEditorPaste() {
 	if(p){size_t length=0,limit=bytes/2;while(length<limit&&p[length])++length;
 		if(length<limit&&length<(g_mainUiEditTextField==1?64u:384u)){
 			bool valid=true;for(size_t i=0;i<length;++i)if(p[i]<32||p[i]==127)valid=false;
-			if(valid){wmemcpy(g_mainUiEditText,p,length);g_mainUiEditText[length]=0;g_mainUiEditTextAll=false;++g_mainUiTextRevision;}else g_mainUiEditStatus=3;
+			if(valid){wmemcpy(g_mainUiEditText,p,length);g_mainUiEditText[length]=0;g_mainUiEditTextAll=false;MainUiEditorInvalidateText();}else g_mainUiEditStatus=3;
 		}else g_mainUiEditStatus=3;GlobalUnlock(h);
 	}else g_mainUiEditStatus=3;
 	CloseClipboard();
@@ -455,8 +253,8 @@ static void MainUiEditorTextApply() {
  if(g_mainUiEditTextField==1&&!(g_mainUiDraft[g_mainUiEditSelected].action>=930&&g_mainUiDraft[g_mainUiEditSelected].action<=937)&&wcslen(g_mainUiEditText)>=64){g_mainUiEditStatus=2;return;}
  for(const wchar_t* p=g_mainUiEditText;*p;++p)if(*p<32||*p==127){g_mainUiEditStatus=2;return;}
 	auto& b=g_mainUiDraft[g_mainUiEditSelected];char utf8[384]{};
- if(g_mainUiEditTextField==8){wchar_t* end=nullptr;long n=wcstol(g_mainUiEditText,&end,10);if(end==g_mainUiEditText||*end||n<8||n>96){g_mainUiEditStatus=2;return;}b.font=1000+(int)n;g_mainUiEditTextField=0;g_mainUiEditInputSeed=true;++g_mainUiTextRevision;return;}
- if(g_mainUiEditTextField==7){int rgb[3]{};const wchar_t* at=g_mainUiEditText;for(int i=0;i<3;++i){wchar_t* end=nullptr;long n=wcstol(at,&end,10);if(end==at||n<0||n>255||(i<2&&*end!=L' ')){g_mainUiEditStatus=2;return;}rgb[i]=(int)n;at=end;}while(*at==L' ')++at;if(*at){g_mainUiEditStatus=2;return;}b.color=0x1000000|(int)RGB(rgb[0],rgb[1],rgb[2]);g_mainUiEditTextField=0;g_mainUiEditInputSeed=true;++g_mainUiTextRevision;return;}
+ if(g_mainUiEditTextField==8){wchar_t* end=nullptr;long n=wcstol(g_mainUiEditText,&end,10);if(end==g_mainUiEditText||*end||n<8||n>96){g_mainUiEditStatus=2;return;}b.font=1000+(int)n;g_mainUiEditTextField=0;g_mainUiEditInputSeed=true;MainUiEditorInvalidateText();return;}
+ if(g_mainUiEditTextField==7){int rgb[3]{};const wchar_t* at=g_mainUiEditText;for(int i=0;i<3;++i){wchar_t* end=nullptr;long n=wcstol(at,&end,10);if(end==at||n<0||n>255||(i<2&&*end!=L' ')){g_mainUiEditStatus=2;return;}rgb[i]=(int)n;at=end;}while(*at==L' ')++at;if(*at){g_mainUiEditStatus=2;return;}b.color=0x1000000|(int)RGB(rgb[0],rgb[1],rgb[2]);g_mainUiEditTextField=0;g_mainUiEditInputSeed=true;MainUiEditorInvalidateText();return;}
 
 	int n=WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,g_mainUiEditText,-1,utf8,sizeof(utf8),nullptr,nullptr);
 	if(!n||(g_mainUiEditTextField==1&&!(b.action>=930&&b.action<=937)&&strlen(utf8)>=192)
@@ -468,17 +266,17 @@ static void MainUiEditorTextApply() {
     }
 	if(g_mainUiEditTextField==1&&b.action>=930&&b.action<=937){strcpy_s(b.parameter,utf8);wcscpy_s(b.paramText,g_mainUiEditText);b.title[0]=0;b.text[0]=0;}
  else if(g_mainUiEditTextField==1){strcpy_s(b.title,utf8);wcscpy_s(b.text,g_mainUiEditText);}else {strcpy_s(b.parameter,utf8);wcscpy_s(b.paramText,g_mainUiEditText);}
-	g_mainUiEditTextField=0;g_mainUiEditStatus=0;g_mainUiEditInputSeed=true;++g_mainUiTextRevision;
+	g_mainUiEditTextField=0;g_mainUiEditStatus=0;g_mainUiEditInputSeed=true;MainUiEditorInvalidateText();
 }
-static void MainUiEditorAction(int action) {
+void MainUiEditorAction(int action) {
 	if(action>=kMainUiEditorHitBase&&action<kMainUiEditorHitBase+g_mainUiDraftCount){g_mainUiEditSelected=action-kMainUiEditorHitBase;return;}
 	if(!g_mainUiDraftCount&&action!=720&&action!=723&&action!=724&&action!=725&&action!=715&&action!=716&&action!=718)return;
 	auto& b=g_mainUiDraft[g_mainUiEditSelected];
-    if(action>=892&&action<=898&&g_mainUiEditActionPage>=0){g_mainUiEditActionGroup=action-892;g_mainUiEditActionPage=0;g_mainUiFocus=880;return;}
+    if(action>=892&&action<=898&&g_mainUiEditActionPage>=0){g_mainUiEditActionGroup=action-892;g_mainUiEditActionPage=0;MainUiEditorSetFocus(880);return;}
     if(action>=880&&action<889&&g_mainUiEditActionPage>=0){int at=action-880;
         if(g_mainUiEditActionGroup<0)return;
         int indices[sizeof(kMainUiActions)/sizeof(kMainUiActions[0])]{};int count=MainUiActionGroupIndices(g_mainUiEditActionGroup,indices);at+=g_mainUiEditActionPage*9;
-        if(at<count){int chosen=kMainUiActions[indices[at]].action;if(b.action==903&&chosen!=903)MainUiEditorReparentChildren(b.id,b.parent);if(b.action!=chosen){b.parameter[0]=0;b.paramText[0]=0;}b.action=chosen;if(MainUiIsElement(b.action))b.parent=-1;else if(b.font>=1008)b.font=1;if(b.action==900){if(b.h<56)b.h=56;}else if(b.action==910){b.w=180;b.h=36;}g_mainUiEditActionPage=-1;g_mainUiEditInputSeed=true;++g_mainUiTextRevision;}return;}
+        if(at<count){int chosen=kMainUiActions[indices[at]].action;if(b.action==903&&chosen!=903)MainUiEditorReparentChildren(b.id,b.parent);if(b.action!=chosen){b.parameter[0]=0;b.paramText[0]=0;}b.action=chosen;if(MainUiIsElement(b.action))b.parent=-1;else if(b.font>=1008)b.font=1;if(b.action==900){if(b.h<56)b.h=56;}else if(b.action==910){b.w=180;b.h=36;}g_mainUiEditActionPage=-1;g_mainUiEditInputSeed=true;MainUiEditorInvalidateText();}return;}
     if(action==889||action==890){int indices[sizeof(kMainUiActions)/sizeof(kMainUiActions[0])]{};int count=g_mainUiEditActionGroup<0?7:MainUiActionGroupIndices(g_mainUiEditActionGroup,indices);int pages=(count+8)/9;g_mainUiEditActionPage=(g_mainUiEditActionPage+(action==889?pages-1:1))%pages;return;}
     if(action==891){g_mainUiEditActionPage=-1;g_mainUiEditInputSeed=true;return;}
 	switch(action) {
@@ -486,7 +284,7 @@ static void MainUiEditorAction(int action) {
 	case 738:MainUiEditorTextStart(7);break;
  case 739:MainUiEditorTextStart(8);break;
 	case 702:MainUiEditorTextStart(1);break;
-	case 703:g_mainUiEditActionGroup=-1;g_mainUiEditActionPage=0;g_mainUiFocus=892;g_mainUiEditInputSeed=true;break;
+	case 703:g_mainUiEditActionGroup=-1;g_mainUiEditActionPage=0;MainUiEditorSetFocus(892);g_mainUiEditInputSeed=true;break;
 	case 704:if(b.action==910){g_mainUiCvarEditing=false;MainUiEditorTextStart(3);}else if((b.action>=900&&b.action<=925&&b.action!=903))MainUiEditorTextStart(2);break;
 	case 705:b.visible=!b.visible;break;
     case 718:g_mainUiEditShowHidden=!g_mainUiEditShowHidden;break;
@@ -502,7 +300,7 @@ static void MainUiEditorAction(int action) {
 		for(int i=0;i<g_mainUiDraftCount;++i)if(g_mainUiDraft[i].action==903&&!descendants[i])parents[n++]=g_mainUiDraft[i].id;
 		for(int i=0;i<n;++i)if(parents[i]==b.parent)at=i;b.parent=parents[(at+1)%n];break;}
 	case 720:case 721: {
-		if(g_mainUiDraftCount>=g_mainUiButtonLimit){g_mainUiEditStatus=1;return;}
+		if(g_mainUiDraftCount>=MainUiEditorButtonLimit()){g_mainUiEditStatus=1;return;}
 		MainUiLayoutSlot next=action==721?b:MainUiLayoutBlank();next.id=MainUiEditorUnusedId();
 		if(action==720){next.action=902;next.parent=!g_mainUiDraftCount?-1:b.action==903?b.id:b.parent;next.x=340;next.y=125;next.w=232;next.h=42;}
 		else {next.x+=12;next.y+=12;}
@@ -512,8 +310,7 @@ static void MainUiEditorAction(int action) {
 		break;
 	case 723:g_mainUiDraftDefaultBackdrop=true;MainUiLayoutDefault(g_mainUiDraft,&g_mainUiDraftCount);g_mainUiDraftDecor=true;g_mainUiEditSelected=0;break;
 	case 724:
-		memcpy(g_mainUiLayout,g_mainUiDraft,sizeof(g_mainUiLayout));g_mainUiLayoutCount=g_mainUiDraftCount;g_mainUiHomeDecor=g_mainUiDraftDecor;
-		if(g_mainUiDraftDefaultBackdrop)g_mainUiBackdrop=0;MainUiEditorAbort();MainUiSettingsChanged();return;
+		MainUiEditorApplyLayout(g_mainUiDraft, g_mainUiDraftCount, g_mainUiDraftDecor, g_mainUiDraftDefaultBackdrop);MainUiEditorAbort();MainUiSettingsChanged();return;
 	case 725:MainUiEditorAbort();return;
 	case 730:MainUiEditorPaste();return;
 	case 731:MainUiEditorTextApply();return;
@@ -522,23 +319,23 @@ static void MainUiEditorAction(int action) {
     case 733:case 734:case 735:case 736:if(MainUiEditorCvarStore())MainUiEditorTextStart(action-730);else g_mainUiEditStatus=2;return;
 	}
 	for(int i=0;i<g_mainUiDraftCount;++i)MainUiLayoutClamp(g_mainUiDraft[i]);
-	++g_mainUiTextRevision;
+	MainUiEditorInvalidateText();
 }
-static void MainUiEditorAddServer(int parent){
+void MainUiEditorAddServer(int parent){
  MainUiEditorBegin();if(!g_mainUiEditing)return;
  int at=-1;for(int i=0;i<g_mainUiDraftCount;++i)if(g_mainUiDraft[i].id==parent&&(g_mainUiDraft[i].action==903||g_mainUiDraft[i].action==217))at=i;
  if(at<0)for(int i=0;i<g_mainUiDraftCount;++i)if(g_mainUiDraft[i].action==903&&g_mainUiDraft[i].parent<0&&!wcscmp(g_mainUiDraft[i].text,UiText(UiId::MainUiFavoritesTab,L"收藏服务器"))){at=i;break;}
- if(g_mainUiDraftCount+(at<0?2:1)>g_mainUiButtonLimit){g_mainUiEditStatus=1;return;}
+ if(g_mainUiDraftCount+(at<0?2:1)>MainUiEditorButtonLimit()){g_mainUiEditStatus=1;return;}
  // Explicit Add also works from a list action, never placing the entry on Home.
  if(at<0){at=g_mainUiDraftCount++;auto& menu=g_mainUiDraft[at];menu=MainUiLayoutBlank();menu.id=MainUiEditorUnusedId();menu.x=560;menu.y=262;
   wcscpy_s(menu.text,UiText(UiId::MainUiFavoritesTab,L"收藏服务器"));WideCharToMultiByte(CP_UTF8,0,menu.text,-1,menu.title,192,nullptr,nullptr);}
  g_mainUiDraft[at].action=903;parent=g_mainUiDraft[at].id;g_mainUiEditSelected=at;
  MainUiEditorAction(720);if(g_mainUiEditStatus==1)return;
  auto& b=g_mainUiDraft[g_mainUiEditSelected];b.action=900;b.parent=parent;b.h=64;
- wcscpy_s(b.text,UiText(UiId::MainUiNewServer,L"新服务器（点击修改标题）"));WideCharToMultiByte(CP_UTF8,0,b.text,-1,b.title,192,nullptr,nullptr);++g_mainUiTextRevision;
+ wcscpy_s(b.text,UiText(UiId::MainUiNewServer,L"新服务器（点击修改标题）"));WideCharToMultiByte(CP_UTF8,0,b.text,-1,b.title,192,nullptr,nullptr);MainUiEditorInvalidateText();
 }
-static void MainUiEditorPoll() {
- if(g_mainUiEditTextField&&g_mainUiTextRequest){wchar_t input[384]{};auto result=MainUiServicesTakeText(g_mainUiTextRequest,input,384);if(result!=MainUiTextResult::None){g_mainUiTextRequest=0;if(result==MainUiTextResult::Accepted){wcscpy_s(g_mainUiEditText,input);g_mainUiEditTextAll=false;++g_mainUiTextRevision;MainUiEditorTextApply();}else if(result==MainUiTextResult::Failed)g_mainUiEditStatus=3;}}
+void MainUiEditorPoll() {
+ if(g_mainUiEditTextField&&g_mainUiTextRequest){wchar_t input[384]{};auto result=MainUiServicesTakeText(g_mainUiTextRequest,input,384);if(result!=MainUiTextResult::None){g_mainUiTextRequest=0;if(result==MainUiTextResult::Accepted){wcscpy_s(g_mainUiEditText,input);g_mainUiEditTextAll=false;MainUiEditorInvalidateText();MainUiEditorTextApply();}else if(result==MainUiTextResult::Failed)g_mainUiEditStatus=3;}}
 
 	const int keys[]={VK_LBUTTON,VK_UP,VK_DOWN,VK_LEFT,VK_RIGHT,VK_TAB,VK_RETURN,VK_ESCAPE,0,VK_BACK,VK_DELETE,
 		'V','A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','W','X','Y','Z',
@@ -558,19 +355,19 @@ static void MainUiEditorPoll() {
 		else if(edge(VK_RETURN))MainUiEditorTextApply();
 		else if(ctrl&&edge('V'))MainUiEditorPaste();
 		else if(ctrl&&edge('A'))g_mainUiEditTextAll=true;
-		else if(edge(VK_BACK)||edge(VK_DELETE)) {size_t len=wcslen(g_mainUiEditText);if(g_mainUiEditTextAll||edge(VK_DELETE))g_mainUiEditText[0]=0;else if(len)g_mainUiEditText[len-1]=0;g_mainUiEditTextAll=false;++g_mainUiTextRevision;}
+		else if(edge(VK_BACK)||edge(VK_DELETE)) {size_t len=wcslen(g_mainUiEditText);if(g_mainUiEditTextAll||edge(VK_DELETE))g_mainUiEditText[0]=0;else if(len)g_mainUiEditText[len-1]=0;g_mainUiEditTextAll=false;MainUiEditorInvalidateText();}
 		else if(!ctrl)for(int i=0;i<n;++i)if(down[i]&&!g_mainUiEditKeys[i]) {
 			int key=keys[i];wchar_t c=key>='A'&&key<='Z'?(wchar_t)((shift!=((GetKeyState(VK_CAPITAL)&1)!=0))?key:key+32):key>='0'&&key<='9'?(wchar_t)key:key==VK_SPACE?L' ':key==VK_OEM_PERIOD?L'.':key==VK_OEM_MINUS?(shift?L'_':L'-'):key==VK_OEM_1?(shift?L':':L';'):key==VK_OEM_2?L'/':key==VK_OEM_5?(shift?L'|':L'\\'):key==VK_OEM_7?(shift?L'"':L'\''):0;
-			if(c){if(g_mainUiEditTextAll)g_mainUiEditText[0]=0;g_mainUiEditTextAll=false;size_t len=wcslen(g_mainUiEditText);if(len<(g_mainUiEditTextField==1?63u:383u)){g_mainUiEditText[len]=c;g_mainUiEditText[len+1]=0;++g_mainUiTextRevision;}}
+			if(c){if(g_mainUiEditTextAll)g_mainUiEditText[0]=0;g_mainUiEditTextAll=false;size_t len=wcslen(g_mainUiEditText);if(len<(g_mainUiEditTextField==1?63u:383u)){g_mainUiEditText[len]=c;g_mainUiEditText[len+1]=0;MainUiEditorInvalidateText();}}
 		}
 	} else if(g_mainUiEditActionPage>=0) {
 		if(edge(VK_ESCAPE))MainUiEditorAction(891);
-		else if(edge(VK_TAB)||edge(VK_UP)||edge(VK_DOWN))g_mainUiFocus=MainUiFocusStep(edge(VK_UP)||shift?-1:1);
-		else if(edge(VK_RETURN))MainUiEditorAction(g_mainUiFocus);
+		else if(edge(VK_TAB)||edge(VK_UP)||edge(VK_DOWN))MainUiEditorSetFocus(MainUiFocusStep(edge(VK_UP)||shift?-1:1));
+		else if(edge(VK_RETURN))MainUiEditorAction(MainUiEditorFocus());
 	} else {
 		if(edge(VK_ESCAPE))MainUiEditorAbort();
-		else if(edge(VK_TAB))g_mainUiFocus=MainUiFocusStep(shift?-1:1);
-		else if(edge(VK_RETURN)&&g_mainUiFocus>=700)MainUiEditorAction(g_mainUiFocus);
+		else if(edge(VK_TAB))MainUiEditorSetFocus(MainUiFocusStep(shift?-1:1));
+		else if(edge(VK_RETURN)&&MainUiEditorFocus()>=700)MainUiEditorAction(MainUiEditorFocus());
 		else if(edge(VK_UP)||edge(VK_DOWN)||edge(VK_LEFT)||edge(VK_RIGHT)) {
 			auto& b=g_mainUiDraft[g_mainUiEditSelected];int d=shift?10:1;if(b.parent>=0)d=0;
 			int dx=edge(VK_RIGHT)?d:edge(VK_LEFT)?-d:0,dy=edge(VK_DOWN)?d:edge(VK_UP)?-d:0;
@@ -579,7 +376,7 @@ static void MainUiEditorPoll() {
 	}
 	if(edge(VK_LBUTTON)){g_mainUiEditPressed=hit;
 		if(!g_mainUiEditTextField&&hit>=kMainUiEditorHitBase&&hit<kMainUiEditorHitBase+g_mainUiDraftCount){MainUiSound(true);g_mainUiEditSelected=hit-kMainUiEditorHitBase;g_mainUiEditDrag=g_mainUiDraft[g_mainUiEditSelected].parent<0?g_mainUiEditSelected:-1;g_mainUiEditStartX=mx;g_mainUiEditStartY=my;g_mainUiEditOriginal=g_mainUiDraft[g_mainUiEditSelected];
-			g_mainUiEditResize=false;for(int i=0;i<g_mainUiButtonCount;++i){const auto& r=g_mainUiButtons[i];if(r.action==hit&&mx>=r.x1-12&&my>=r.y1-12)g_mainUiEditResize=true;}}
+			g_mainUiEditResize=MainUiEditorResizeHit(hit,mx,my);}
 	}
 	if(down[0]&&mouse&&g_mainUiEditDrag>=0&&g_mainUiEditDrag<g_mainUiDraftCount) {
 		auto& b=g_mainUiDraft[g_mainUiEditDrag];int dx=(int)((mx-g_mainUiEditStartX)/g_mainUiEditCanvasScale),dy=(int)((my-g_mainUiEditStartY)/g_mainUiEditCanvasScale);
@@ -587,39 +384,42 @@ static void MainUiEditorPoll() {
 		if(g_mainUiEditSnap&&!shift){b.x=(b.x+4)/8*8;b.y=(b.y+4)/8*8;b.w=(b.w+4)/8*8;b.h=(b.h+4)/8*8;}MainUiLayoutClamp(b);
 	}
 	if(!down[0]&&g_mainUiEditKeys[0]) {
-		if(g_mainUiEditDrag<0&&hit==g_mainUiEditPressed&&hit>=700){g_mainUiFocus=hit;MainUiSound(true);MainUiEditorAction(hit);}
+		if(g_mainUiEditDrag<0&&hit==g_mainUiEditPressed&&hit>=700){MainUiEditorSetFocus(hit);MainUiSound(true);MainUiEditorAction(hit);}
 		g_mainUiEditDrag=-1;g_mainUiEditPressed=-1;
 	}
 	memcpy(g_mainUiEditKeys,down,sizeof(down));
 }
-static void MainUiDrawEditor(bool registration) {
-	float s=(g_mainUiSw-48.f)/1040.f;float q=(g_mainUiSh-48.f)/600.f;if(q<s)s=q;
-	auto U=[=](int n){return(int)(n*s+.5f);};int ox=(g_mainUiSw-U(1040))/2,oy=(g_mainUiSh-U(600))/2;
+void MainUiDrawEditor(bool registration) {
+	const auto view=MainUiEditorGetView();
+	const int focus=MainUiEditorFocus();
+	const int backdrop=MainUiEditorBackdrop();
+	float s=(view.width-48.f)/1040.f;float q=(view.height-48.f)/600.f;if(q<s)s=q;
+	auto U=[=](int n){return(int)(n*s+.5f);};int ox=(view.width-U(1040))/2,oy=(view.height-U(600))/2;
 	const COLORREF white=RGB(244,245,246),muted=RGB(180,188,197),accent=MainUiAccentColor();
-	if(registration)g_mainUiButtonCount=0;
-	auto text=[&](int x,int y,const wchar_t* value,int w,COLORREF color){if(!registration)MainUiText(g_mainUiFonts[2],ox+U(x),oy+U(y),color,value,U(w));};
+	if(registration)MainUiEditorClearHits();
+	auto text=[&](int x,int y,const wchar_t* value,int w,COLORREF color){if(!registration)MainUiText(view.bodyFont,ox+U(x),oy+U(y),color,value,U(w));};
 	static wchar_t valueText[5][128]{};static unsigned valueVersion[5]{};
 	auto value=[&](int row,int x,int y,int w,const wchar_t* number,COLORREF color){
 		if(registration)return;
 		if(wcscmp(valueText[row],number)){wcscpy_s(valueText[row],number);++valueVersion[row];}
-		MainUiText(g_mainUiFonts[2],ox+U(x),oy+U(y),color,valueText[row],U(w),valueVersion[row]);
+		MainUiText(view.bodyFont,ox+U(x),oy+U(y),color,valueText[row],U(w),valueVersion[row]);
 	};
 	auto button=[&](int x,int y,int w,int h,int id,const wchar_t* title){
-		if(registration){if(g_mainUiButtonCount<kMainUiHitMax)g_mainUiButtons[g_mainUiButtonCount++]={ox+U(x),oy+U(y),ox+U(x+w),oy+U(y+h),id};return;}
+		if(registration){MainUiEditorAddHit(ox+U(x),oy+U(y),ox+U(x+w),oy+U(y+h),id);return;}
 		SurfColor(18,25,32,230);SurfFill(ox+U(x),oy+U(y),ox+U(x+w),oy+U(y+h));
-		text(x+8,y+8,title,w-16,(g_mainUiFocus==id||(id>=733&&id<=736&&g_mainUiEditTextField==id-730))?accent:white);
+		text(x+8,y+8,title,w-16,(focus==id||(id>=733&&id<=736&&g_mainUiEditTextField==id-730))?accent:white);
 	};
 	text(0,6,UiText(UiId::MainUiEditorTitle,L"主菜单编辑"),640,white);
 	text(0,38,UiText(UiId::MainUiEditorHint,L"拖动移动；右下角缩放；方向键微调，Ctrl 调整大小，Shift 加速。"),1040,muted);
 	const int cx=ox,cy=oy+U(85),cw=U(710),ch=U(410);g_mainUiEditCanvasScale=(float)cw/1040.f;
 	static unsigned long previewFonts[3]{};static int previewPx[3]{},previewActualPx[3]{},previewEpoch=0;
-	if(!registration){const int base[]={g_mainUiFontPx[2],g_mainUiFontPx[1],g_mainUiFontPx[3]};
-		for(int i=0;i<3;++i){int px=(int)(base[i]*710.f/1040.f+.5f);if(previewEpoch!=g_sktFontEpoch||previewPx[i]!=px||!previewFonts[i]){
+	if(!registration){const int epoch=SurfUiFontEpoch();const int base[]={view.fontPx[2],view.fontPx[1],view.fontPx[3]};
+		for(int i=0;i<3;++i){int px=(int)(base[i]*710.f/1040.f+.5f);if(previewEpoch!=epoch||previewPx[i]!=px||!previewFonts[i]){
 			int actual=0;if(HudAcquireLayoutFont(px,&previewFonts[i],&actual,700)){previewActualPx[i]=actual;}
-			else {previewFonts[i]=g_mainUiFonts[2];previewActualPx[i]=g_mainUiFontPx[2];}
+			else {previewFonts[i]=view.bodyFont;previewActualPx[i]=view.fontPx[2];}
 			// Cache a fallback too; retry only on resolution/font-epoch changes.
 			previewPx[i]=px;}}
-		previewEpoch=g_sktFontEpoch;}
+		previewEpoch=epoch;}
 	if(!registration){SurfColor(12,18,24,180);SurfFill(cx,cy,cx+cw,cy+ch);SurfColor(99,115,127,180);SurfLine(cx,cy,cx+cw,cy);SurfLine(cx,cy+ch,cx+cw,cy+ch);}
 	int viewParent=g_mainUiDraftCount?g_mainUiDraft[g_mainUiEditSelected].parent:-1;
 	int childRow=0;
@@ -629,9 +429,9 @@ static void MainUiDrawEditor(bool registration) {
 		bool serverMenu=viewParent==217;for(int k=0;k<g_mainUiDraftCount;++k)if(g_mainUiDraft[k].parent==viewParent&&(g_mainUiDraft[k].action==900||g_mainUiDraft[k].action==910))serverMenu=true;int perPage=serverMenu?kMainUiCustomServerPageSize:9;if(row/perPage!=selectedRow/perPage)continue;if(serverMenu){const int cols=2,gap=24,colW=(984-gap)/2,i=row%perPage,col=i%cols,r=i/cols;bx=28+col*(colW+gap);by=140+r*33;bw=colW;bh=31;}else{bx=312;by=175+(row%perPage)*36;bw=b.action==910?(b.w<320?b.w:320):728;bh=b.action==910?36:32;}}
 		int x=cx+(int)(bx*z+.5f),y=cy+(int)(by*z+.5f),w=(int)(bw*z+.5f),h=(int)(bh*z+.5f);
 		int hitH=h;if(MainUiIsAccentLine(b.action)&&hitH<10)hitH=10;
-		if(registration){if(g_mainUiButtonCount<kMainUiHitMax)g_mainUiButtons[g_mainUiButtonCount++]={x,y,x+w,y+hitH,kMainUiEditorHitBase+i};continue;}
+		if(registration){MainUiEditorAddHit(x,y,x+w,y+hitH,kMainUiEditorHitBase+i);continue;}
 		COLORREF c=!b.visible?muted:b.color>=0?MainUiSlotColor(b.color):white;
-		int opacity=b.opacity<0?(g_mainUiDraftDefaultBackdrop?0:g_mainUiBackdrop):b.opacity;
+		int opacity=b.opacity<0?(g_mainUiDraftDefaultBackdrop?0:backdrop):b.opacity;
 		if(b.visible&&opacity>0)SurfColor(20,25,31,MulDiv(216,opacity,100));
 		else SurfColor(GetRValue(c),GetGValue(c),GetBValue(c),!b.visible?35:i==g_mainUiEditSelected?28:18);
 		if(MainUiIsAccentLine(b.action)){
@@ -683,11 +483,11 @@ static void MainUiDrawEditor(bool registration) {
 	button(476,510,234,30,718,UiText(g_mainUiEditShowHidden?UiId::MainUiEditorHideHidden:UiId::MainUiEditorShowHidden,g_mainUiEditShowHidden?L"隐藏项：显示（点击收起）":L"显示隐藏项（用于恢复）"));
 	const UiTextEntry toolbar[]={{UiId::MainUiEditorAdd,L"新增按钮"},{UiId::MainUiEditorDuplicate,L"复制按钮"},{UiId::MainUiEditorDelete,L"删除按钮及子项"},{UiId::MainUiEditorReset,L"恢复默认"},{UiId::MainUiEditorApply,L"应用并保存"},{UiId::MainUiCancel,L"取消"}};
 	for(int i=0;i<6;++i)button(i*174,551,164,34,720+i,UiText(toolbar[i].id,toolbar[i].chinese));
-	if(g_mainUiEditStatus==1){if(!registration){swprintf_s(number,UiText(UiId::MainUiEditorLimit,L"按钮数量已达 %d 个；在主菜单设置调整上限。"),g_mainUiButtonLimit);text(0,590,number,1040,accent);}}
+	if(g_mainUiEditStatus==1){if(!registration){swprintf_s(number,UiText(UiId::MainUiEditorLimit,L"按钮数量已达 %d 个；在主菜单设置调整上限。"),MainUiEditorButtonLimit());text(0,590,number,1040,accent);}}
 	else if(g_mainUiEditStatus)text(0,590,UiText(g_mainUiEditStatus==2?UiId::MainUiEditorInvalid:UiId::MainUiEditorPasteError,
 		g_mainUiEditStatus==2?L"内容无效或超长；请检查动作参数或主菜单方案格式。":L"无法粘贴：请使用较短的纯文本并重试。"),1040,accent);
 	if(g_mainUiEditTextField) {
-		if(registration)g_mainUiButtonCount=0;
+		if(registration)MainUiEditorClearHits();
 		if(!registration){SurfColor(12,18,24,255);SurfFill(ox+U(80),oy+U(190),ox+U(960),oy+U(432));}
 		text(106,211,UiText(UiId::MainUiEditorTextHint,L"键盘输入 / Ctrl+V 粘贴（支持中文） / Ctrl+A 全选；Enter 应用，Esc 取消。"),826,white);
 		if(g_mainUiDraft[g_mainUiEditSelected].action==910&&g_mainUiEditTextField!=7){const UiTextEntry fields[]={{UiId::MainUiCvarName,L"变量名"},{UiId::MainUiCvarMin,L"最小值"},{UiId::MainUiCvarMax,L"最大值"},{UiId::MainUiCvarStep,L"步进"}};static wchar_t titles[4][96]{};for(int i=0;i<4;++i){if(!registration)swprintf_s(titles[i],L"%s: %s",UiText(fields[i].id,fields[i].chinese),g_mainUiCvarFields[i]);button(106+i*210,237,196,28,733+i,titles[i]);}}
@@ -701,7 +501,7 @@ static void MainUiDrawEditor(bool registration) {
         button(106,394,826,34,737,UiText(UiId::MainUiSystemInput,L"Skeeto 文本输入（支持中文）"));
 	}
     if(g_mainUiEditActionPage>=0){
-        if(registration)g_mainUiButtonCount=0;
+        if(registration)MainUiEditorClearHits();
         if(!registration){SurfColor(12,18,24,255);SurfFill(ox+U(86),oy+U(65),ox+U(950),oy+U(552));SurfColor(42,52,64,255);SurfFill(ox+U(340),oy+U(110),ox+U(342),oy+U(484));}
         text(104,85,UiText(UiId::MainUiEditorChooseAction,L"选择按钮动作"),826,accent);
         for(int i=0;i<7;++i){button(104,125+i*52,218,42,892+i,UiText(kMainUiActionGroups[i].id,kMainUiActionGroups[i].chinese));if(!registration&&g_mainUiEditActionGroup==i){SurfColor(GetRValue(accent),GetGValue(accent),GetBValue(accent),255);SurfFill(ox+U(104),oy+U(125+i*52),ox+U(106),oy+U(167+i*52));}}
@@ -711,7 +511,7 @@ static void MainUiDrawEditor(bool registration) {
         if(total>9){button(360,502,174,34,889,L"<");button(754,502,174,34,890,L">");}
         button(546,502,196,34,891,UiText(UiId::MainUiCancel,L"取消"));
     }
-	if(!registration&&!g_mainUiUnderlay.load(std::memory_order_relaxed)){int mx=0,my=0;if(MainUiMouse(&mx,&my)){
+	if(!registration&&!MainUiEditorUnderlay()){int mx=0,my=0;if(MainUiMouse(&mx,&my)){
 		SurfColor(0,0,0,255);SurfLine(mx+1,my+1,mx+1,my+17);SurfLine(mx+1,my+1,mx+12,my+12);
 		SurfColor(255,255,255,255);SurfLine(mx,my,mx,my+16);SurfLine(mx,my,mx+11,my+11);}}
 }

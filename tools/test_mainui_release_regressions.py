@@ -10,7 +10,7 @@ class MainUiReleaseRegressionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.proxy = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
-        cls.editor = (ROOT / 'src/skeeto/core/skeeto_mainui_editor.cpp').read_text(encoding='utf-8-sig')
+        cls.home_view = (ROOT / 'src/skeeto/core/skeeto_mainui_home_view.inc').read_text(encoding='utf-8-sig')
 
     def test_solo_play_does_not_force_expert_but_other_shortcuts_keep_it(self):
         mutation = self.proxy.split('static void MainUiPlayCurrentMutation()', 1)[1].split('static bool MainUiCustomSlider', 1)[0]
@@ -22,7 +22,7 @@ class MainUiReleaseRegressionTests(unittest.TestCase):
         self.assertIn('MainUiClearExpertPending();', solo)
         self.assertNotIn('MainUiPushExpertDifficulty()', solo)
 
-        execute = self.editor.split('void MainUiGameExecute(int action,const char* parameter)', 1)[1].split('bool MainUiLayoutDispatch', 1)[0]
+        execute = self.home_view.split('void MainUiGameExecute(int action,const char* parameter)', 1)[1].split('bool MainUiLayoutDispatch', 1)[0]
         self.assertIn('if(action==915)MainUiClearExpertPending();', execute)
         self.assertIn('else if(action==911||action==912||action==913||action==924)MainUiPushExpertDifficulty();', execute)
 
@@ -32,8 +32,8 @@ class MainUiReleaseRegressionTests(unittest.TestCase):
 
         self.assertIn('z_difficulty Impossible; map %s coop', self.proxy)
         self.assertIn('coop - - Impossible friends listen', self.proxy)
-        self.assertIn('Impossible friends listen', self.editor)
-        self.assertIn('z_difficulty Impossible; map %s %s', self.editor)
+        self.assertIn('Impossible friends listen', self.home_view)
+        self.assertIn('z_difficulty Impossible; map %s %s', self.home_view)
 
     def test_witch_rage_hint_describes_rage_sampling(self):
         hint = self.proxy.split('WitchRageHudPositionHint', 1)[1].split('));', 1)[0]

@@ -2,22 +2,12 @@
 // Included only by proxy; no engine calls, file scans or recurring allocations.
 #pragma once
 #include <cmath>
-#include "skeeto_menu_params.h"
+#include "skeeto_mainui_layout_types.h"
 #include "skeeto_mainui_services.h"
 
 static constexpr char kSkeetoDeveloperUrl[] = "https://space.bilibili.com/424692729?spm_id_from=333.1007.0.0";
 static constexpr char kSkeetoOpenSourceUrl[] = "https://github.com/regoists/Skeeto";
-static constexpr int kMainUiLayoutMax = 512;
-static constexpr int kMainUiHitMax=kMainUiLayoutMax+64, kMainUiEditorHitBase=2000;
 static int g_mainUiButtonLimit=256;
-struct MainUiLayoutSlot {
-	int id=0, action=0, x=0, y=0, w=0, h=0;
-	int visible=0, color=0, opacity=0, font=0, parent=0;
-	char title[192]{}, parameter[384]{};
-	wchar_t text[64]{},paramText[384]{};
-};
-// Unused array storage is zero-filled; construct defaults only for actual slots.
-static MainUiLayoutSlot MainUiLayoutBlank(){MainUiLayoutSlot b{};b.w=232;b.h=38;b.visible=1;b.color=-1;b.opacity=-1;b.font=1;b.parent=-1;return b;}
 static MainUiLayoutSlot g_mainUiLayout[kMainUiLayoutMax]{};
 static int g_mainUiLayoutCount=0;
 static bool g_mainUiHomeDecor=true;
@@ -25,10 +15,8 @@ static bool g_mainUiLayoutRead=false,g_mainUiLayoutBad=false,g_mainUiAccentLineM
 static bool g_mainUiLayoutSeen[kMainUiLayoutMax]{};
 static int g_mainUiLayoutVersion=0;
 
-static bool MainUiActionKnown(int action);
+bool MainUiActionKnown(int action);
 static bool MainUiLayoutActionValid(int action) { return MainUiActionKnown(action); }
-static bool MainUiIsElement(int action){return action>=930&&action<=938;}
-static bool MainUiIsAccentLine(int action){return action==938;}
 // Shared by the default preset and explicit editor insertion, never auto-overwrites a user layout.
 static void MainUiLayoutWebPresets(MainUiLayoutSlot* slots,int* count,int parent) {
  const char* urls[]={"https://www.kitasoda.com/serverList","https://www.kitasoda.com/maps","http://61.147.247.41:23361/","https://niguban.echocn.cn/index.php?p=servers"};
@@ -38,9 +26,7 @@ static void MainUiLayoutWebPresets(MainUiLayoutSlot* slots,int* count,int parent
   wcscpy_s(b.text,UiText(titles[i].id,titles[i].chinese));WideCharToMultiByte(CP_UTF8,0,b.text,-1,b.title,192,nullptr,nullptr);strcpy_s(b.parameter,urls[i]);MultiByteToWideChar(CP_UTF8,0,b.parameter,-1,b.paramText,384);
  }
 }
-using MainUiCvarSpec=skmenu::CvarSpec;
-static bool MainUiCvarParse(const char* text,MainUiCvarSpec* result){return skmenu::CvarParse(text,result);}
-static void MainUiLayoutDefault(MainUiLayoutSlot* slots,int* count) {
+void MainUiLayoutDefault(MainUiLayoutSlot* slots,int* count) {
  memset(slots,0,sizeof(MainUiLayoutSlot)*kMainUiLayoutMax);*count=0;
  auto add=[&](int id,int action,int parent,int x,int y,int color,int w=232,int h=36,const char* parameter=nullptr){auto& b=slots[(*count)++];b=MainUiLayoutBlank();b.id=id;b.action=action;b.parent=parent;b.x=x;b.y=y;b.w=w;b.h=h;b.color=color;if(parameter){strcpy_s(b.parameter,parameter);MultiByteToWideChar(CP_UTF8,0,parameter,-1,b.paramText,384);}};
  add(4,4,-1,312,34,10,232,40);add(208,208,-1,560,34,5,232,40);add(8,8,-1,808,34,5,232,40);
@@ -73,7 +59,7 @@ static void MainUiLayoutReset() {
 	memset(g_mainUiLayoutSeen,0,sizeof(g_mainUiLayoutSeen));
 }
 static bool MainUiColorValid(int c){return c>=-1&&c<12||(c>=0x1000000&&c<=0x1ffffff);}
-static void MainUiLayoutClamp(MainUiLayoutSlot& b) {
+void MainUiLayoutClamp(MainUiLayoutSlot& b) {
 	auto clamp=[](int v,int lo,int hi){return v<lo?lo:v>hi?hi:v;};
 	if(!(b.font>=1008&&b.font<=1096))b.font=clamp(b.font,0,2);
 	if(MainUiIsAccentLine(b.action)){b.w=clamp(b.w,8,1040);b.h=clamp(b.h,1,80);}
@@ -129,7 +115,7 @@ static bool MainUiGameSpecValid(int action,const char* p){MainUiGameSpec v{};if(
  if(action==922)return v.count==1&&v.token[0][0]!='/'&&v.token[0][0]!='.';
  if(action==925)return v.count==1&&MainUiNativeRouteValid(p);return false;
 }
-static bool MainUiLayoutParamValid(int action,const char* p) {
+bool MainUiLayoutParamValid(int action,const char* p) {
 	if (!p || !p[0] || strlen(p)>=384) return false;
 	if(action>=930&&action<=937){for(const unsigned char* q=(const unsigned char*)p;*q;++q)if(*q<32||*q==127)return false;return true;}
 	if(action>=911&&action<=925)return MainUiGameSpecValid(action,p);

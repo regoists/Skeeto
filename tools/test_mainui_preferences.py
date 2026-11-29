@@ -1,4 +1,5 @@
 """Run actual main-menu preference/key functions with a fake engine on MSVC x86."""
+import argparse
 from pathlib import Path
 import os
 import subprocess
@@ -23,11 +24,17 @@ def function(source, marker):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--preferences-only", action="store_true",
+                        help="Omit the separate background hitbox layout check.")
+    args = parser.parse_args()
     proxy = (CORE / "skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
-    editor = (CORE / "skeeto_mainui_editor.h").read_text(encoding="utf-8-sig")
+    editor = (CORE / "skeeto_mainui_editor.cpp").read_text(encoding="utf-8-sig")
+    home_view = (CORE / "skeeto_mainui_home_view.inc").read_text(encoding="utf-8")
+    hold_to_fire = (CORE / "skeeto_hold_to_fire.cpp").read_text(encoding="utf-8")
     services = (CORE / "skeeto_mainui_services.cpp").read_text(encoding="utf-8-sig")
     declarations = proxy[proxy.index("static const char* kMainUiShortcutCommands"):proxy.index("static int MainUiEngineKeyCode")]
-    actions = editor[editor.index("struct MainUiActionDef"):editor.index("static const wchar_t* MainUiActionTitle")]
+    actions = editor[editor.index("struct MainUiActionDef"):editor.index("const wchar_t* MainUiActionTitle")]
     source = r'''
 #include <Windows.h>
 #include <atomic>
@@ -50,6 +57,8 @@ static bool g_mainUiShowHints=true,g_mainUiShowVersion=true,g_mainUiShowGameName
 static int g_mainUiBackdropRgb=0,g_mainUiAccent=0,g_mainUiBackdrop=0,g_mainUiQuickMode=0,g_mainUiQuickDifficulty=1;
 static int g_mainUiNativeKey=0,g_mainUiHomeKey=0,g_mainUiEditKey=0,g_mainUiKeyCapture=-1,g_mainUiEditTextField=0;
 static int g_mainUiFlyout=-1,g_mainUiPanel=0,g_mainUiPressed=-1,g_mainUiFocus=0,g_mainUiNotice=0;
+static bool MainUiEditorActive(){return g_mainUiEditing;}
+static bool MainUiEditorTextActive(){return g_mainUiEditTextField != 0;}
 static DWORD g_mainUiBindingsAt=0,g_mainUiShortcutStamp=0,g_mainUiConfigSaveAt=0;
 static unsigned g_mainUiTextRevision=0;
 static bool g_mainUiConfigDirty=false;
@@ -71,14 +80,24 @@ static bool Utf8(const char* s,wchar_t* out,int cap){return MultiByteToWideChar(
 '''
     source += function(services, "bool MainUiExternalValid(")
     source += f'#include "{(CORE / "skeeto_mainui_services.h").as_posix()}"\n'
-    source += 'struct Job {int type=0,kind=0;char parameter[512]{};MainUiCareerReport career{};}; static int queuedOpen=-1; static MainUiCareerReport queuedCareer{}; static bool Post(const Job& j){queuedOpen=j.kind;queuedCareer=j.career;return true;}\n'
+    source += function(services, "struct Job {").strip() + ';\n'
+    source += """
+char g_mainUiAvatarUri[kMainUiAvatarUriChars]{};
+static int queuedOpen=-1;
+static MainUiCareerReport queuedCareer{};
+static bool Post(const Job& j,const char* = nullptr,size_t = 0) {
+    queuedOpen=j.kind;
+    queuedCareer=j.career;
+    return true;
+}
+"""
     source += function(services, "bool MainUiServicesOpen(")
     source += function(services, "bool MainUiServicesOpenReport(")
 
     source += f'#include "{(CORE / "skeeto_ui_text.h").as_posix()}"\n'
     source += f'#include "{(CORE / "skeeto_mainui_services.h").as_posix()}"\n'
     source += f'#include "{(CORE / "skeeto_mainui_layout.h").as_posix()}"\n'
-    source += declarations + function(proxy, "static WORD HoldSemiReloadVirtualKey(")
+    source += declarations + function(hold_to_fire, "WORD HoldSemiReloadVirtualKey(")
     source += function(proxy, "static int MainUiEngineKeyCode(")
     for marker in ["static void MainUiRefreshBindings(", "static void MainUiShortcutRequest(", "static void MainUiShortcutsPump(", "static bool MainUiBindShortcut("]:
         source += function(proxy, marker)
@@ -95,13 +114,16 @@ static int MainUiHit(int,int){return -1;}
 static bool MainUiElementVisible(int){return true;}
 static void MainUiDrawFriends(const MainUiLayoutSlot&,int,int,int,int,bool reg){if(reg)++registerCalls;else ++drawCalls;}
 static void MainUiDrawElement(const MainUiLayoutSlot&,int,int,int,int){++drawCalls;}
+static void MainUiDrawAccentLine(const MainUiLayoutSlot&,int,int,int,int){++drawCalls;}
 struct Region{int x,y,w,h,id;};static std::vector<Region> regions;
 static void MainUiDrawSlot(const MainUiLayoutSlot& b,int x,int y,int w,int h,bool reg,int){if(reg){++registerCalls;regions.push_back({x,y,w,h,b.id});}else ++drawCalls;}
 '''
-    source += function(editor, "static void MainUiDrawLayout(bool registration)")
+    source += function(home_view, "static void MainUiDrawLayout(bool registration)")
     background = function(proxy, '\t\telse if (g_mainUiPanel==1) {')
     background = background[background.index('{') + 1:background.rfind('}')]
+    source += f'#include "{(CORE / "skeeto_background.h").as_posix()}"\n'
     source += r'''
+static int g_optBackgroundMp4Advance=SKEETO_BG_MP4_SEQUENTIAL;
 static bool g_optBackgroundEngine=true,g_optBackgroundRandomStart=false;
 static int g_backgroundFit=0;
 static wchar_t g_mainUiBgName[]=L"test.mp4";
@@ -116,7 +138,7 @@ static void BackgroundPage(bool registerButtons,int sw,int sh){
 '''
     source += background + '\n}\n'
     source += r'''
-int main(){
+int main(int argc,char**){
  MainUiCareerReport career{};career.stats.infectedKills={true,12345};strcpy_s(career.weaponNames[0],"AK-47");
  assert(MainUiServicesOpenReport(career)&&queuedOpen==4&&queuedCareer.stats.infectedKills.value==12345);
  career.stats.infectedKills.value=9;career.weaponNames[0][0]='x';assert(queuedCareer.stats.infectedKills.value==12345&&!strcmp(queuedCareer.weaponNames[0],"AK-47"));
@@ -129,14 +151,6 @@ int main(){
  hint.visible=1;hint.opacity=0;assert(!MainUiLayoutHasNavigationHint());
  MainUiLayoutReset();
 
- // Actual background-page branch: one pause/progress row and disjoint hitboxes.
- const int screens[][2]={{640,480},{1024,768},{1920,1080},{2560,1080}};
- for(const auto& screen:screens){regions.clear();BackgroundPage(true,screen[0],screen[1]);bool pause=false,progress=false;
-  for(size_t i=0;i<regions.size();++i){const auto& a=regions[i];assert(a.w>0&&a.h>0&&a.x>=0&&a.y>=0&&a.x+a.w<=screen[0]&&a.y+a.h<=screen[1]);
-   if(a.id==928){assert(!pause);pause=true;}if(a.id==929){assert(!progress);progress=true;}
-   for(size_t j=i+1;j<regions.size();++j){const auto& b=regions[j];assert(a.x+a.w<=b.x||b.x+b.w<=a.x||a.y+a.h<=b.y||b.y+b.h<=a.y);}
-  }assert(pause&&progress);regions.clear();BackgroundPage(false,screen[0],screen[1]);assert(regions.empty());
- }
  // Fixed defaults must never issue bind commands or alter occupied engine keys.
  bindings["F3"]="my_existing_action";auto original=bindings;MainUiShortcutsPump();
  assert(g_mainUiNativeKey==VK_F3&&g_mainUiHomeKey==VK_F4&&g_mainUiEditKey==VK_F5);
@@ -179,6 +193,20 @@ int main(){
  g_mainUiBackdrop=100;MainUiDrawLayout(false);MainUiDrawLayout(true);assert(!drawCalls&&!registerCalls);
  g_mainUiFlyout=-1;MainUiDrawLayout(false);MainUiDrawLayout(true);assert(drawCalls>0&&registerCalls>0);
  puts("PASS: fixed keys without bind mutation, opt-out/custom bind/unbind, in-game/loading/text gates, duplicate-edge suppression, action grouping, appearance roundtrip and invalid-color rollback, imported scheme key isolation, local opt-out persistence, transparent submenu draw/hit suppression and restore.");
+ if(argc>1)return 0;
+ // Actual background-page branch: one pause/progress row and disjoint hitboxes.
+ const int screens[][2]={{640,480},{1024,768},{1920,1080},{2560,1080}};
+ for(const auto& screen:screens){regions.clear();BackgroundPage(true,screen[0],screen[1]);bool pause=false,progress=false;
+  for(size_t i=0;i<regions.size();++i){const auto& a=regions[i];assert(a.w>0&&a.h>0&&a.x>=0&&a.y>=0&&a.x+a.w<=screen[0]&&a.y+a.h<=screen[1]);
+   if(a.id==928){assert(!pause);pause=true;}if(a.id==929){assert(!progress);progress=true;}
+   for(size_t j=i+1;j<regions.size();++j){const auto& b=regions[j];
+     if(!(a.x+a.w<=b.x||b.x+b.w<=a.x||a.y+a.h<=b.y||b.y+b.h<=a.y)){
+       fprintf(stderr,"Overlapping background hitboxes at %d x %d: %d and %d\n",screen[0],screen[1],a.id,b.id);
+       return 1;
+     }
+   }
+  }assert(pause&&progress);regions.clear();BackgroundPage(false,screen[0],screen[1]);assert(regions.empty());
+ }
 }
 '''
     vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
@@ -186,8 +214,8 @@ int main(){
     with tempfile.TemporaryDirectory(prefix="skeeto-mainui-preferences-") as temp:
         folder = Path(temp)
         (folder / "fixture.cpp").write_text(source, encoding="utf-8")
-        (folder / "run.bat").write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul\nif errorlevel 1 exit /b 1\ncl /nologo /EHsc /std:c++17 /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS fixture.cpp /Fe:fixture.exe /link user32.lib\nif errorlevel 1 exit /b 1\nfixture.exe\nexit /b %errorlevel%\n', encoding="utf-8")
-        subprocess.run(["cmd", "/c", "run.bat"], cwd=folder, check=True)
+        (folder / "run.bat").write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul\nif errorlevel 1 exit /b 1\ncl /nologo /EHsc /std:c++17 /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS fixture.cpp /Fe:fixture.exe /link user32.lib\nif errorlevel 1 exit /b 1\nfixture.exe %*\nexit /b %errorlevel%\n', encoding="utf-8")
+        subprocess.run(["cmd", "/c", "run.bat", *(["preferences-only"] if args.preferences_only else [])], cwd=folder, check=True)
 
 
 if __name__ == "__main__":

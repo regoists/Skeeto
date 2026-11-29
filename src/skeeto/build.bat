@@ -113,6 +113,7 @@ cl /nologo /LD /MT /O2 /Oy- /EHsc /std:c++17 /utf-8 /W3 /wd4100 /wd4244 /wd4458 
   "%~dp0core\skeeto_chapstats_native.cpp" ^
   "%~dp0core\skeeto_chapstats_panel.cpp" ^
   "%~dp0core\skeeto_escui_editor.cpp" ^
+  "%~dp0core\skeeto_mainui_editor.cpp" ^
   "%~dp0core\skeeto_client_runtime.cpp" ^
   "%~dp0core\skeeto_nativeui_state.cpp" ^
   "%~dp0core\skeeto_settings_registry.cpp" ^
@@ -177,7 +178,7 @@ for %%F in (sdk.h controls.h performance.h nav.h nav_incremental.h guidance.h re
 copy /y "%~dp0core\skeeto_navigation\CREDITS.txt" "%ROOT%packages\Skeeto\source\skeeto_navigation\CREDITS.txt" >nul
 if not exist "%ROOT%packages\Skeeto\source\skeeto_navigation\supply_radar" mkdir "%ROOT%packages\Skeeto\source\skeeto_navigation\supply_radar"
 for %%F in ("%~dp0core\skeeto_navigation\supply_radar\*.h" "%~dp0core\skeeto_navigation\supply_radar\CREDITS.txt") do copy /y "%%~fF" "%ROOT%packages\Skeeto\source\skeeto_navigation\supply_radar\%%~nxF" >nul
-for %%F in (skeeto_mainui_layout.h skeeto_mainui_editor.h skeeto_mainui_editor.cpp skeeto_mainui_widgets.h skeeto_mainui_native.h) do copy /y "%~dp0core\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
+for %%F in (skeeto_mainui_layout.h skeeto_mainui_layout_types.h skeeto_mainui_editor.h skeeto_mainui_editor_host.h skeeto_mainui_home_view.inc skeeto_mainui_editor.cpp skeeto_mainui_widgets.h skeeto_mainui_native.h) do copy /y "%~dp0core\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
 for %%F in (skeeto_plugins.h skeeto_plugins.cpp skeeto_plugins_menu.h) do copy /y "%~dp0core\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
 copy /y "%~dp0plugin_sdk\include\skeeto_plugin_api.h" "%ROOT%packages\Skeeto\source\skeeto_plugin_api.h" >nul
 for %%F in (skeeto_nativeui_config.h skeeto_nativeui_settings.h skeeto_nativeui_runtime.h skeeto_nativeui_menu.h skeeto_nativeui_commands.h) do copy /y "%~dp0core\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul

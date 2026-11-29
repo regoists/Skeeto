@@ -6,7 +6,7 @@
 // Read the same native flag; hiding MainMenu must not freeze this indicator.
 // Never infer completion from a timer, the VPK directory, or Steam downloads.
 static int MainUiAddonsRead(){
- if(!g_optMainMenuUi||!g_mainUiDraw||!g_mainUiOwned||g_mainUiEditing||g_mainUiConnected||g_mainUiInGame||g_mainUiLoading){MainUiAddonsStop();return -1;}
+ if(!g_optMainMenuUi||!g_mainUiDraw||!g_mainUiOwned||MainUiEditorActive()||g_mainUiConnected||g_mainUiInGame||g_mainUiLoading){MainUiAddonsStop();return -1;}
  const DWORD now=GetTickCount();if(g_mainUiAddonsReadAt&&(LONG)(now-g_mainUiAddonsReadAt)<0)return g_mainUiAddonsState;
  g_mainUiAddonsReadAt=now+100u;g_mainUiAddonsState=-1;
  g_mainUiAddonsState=NativeAddonsLoadState();
@@ -36,7 +36,7 @@ static bool MainUiLobbyNativeBind(MainUiLobbyNativeApi* out){
 }
 static bool MainUiOpenLobbyPreset(const char* parameter){
  // No command execution while importing/editing; this is reached by a click edge.
- if(!g_mainUiInputReady.load(std::memory_order_relaxed)||g_mainUiUnderlay||g_mainUiEditing||g_mainUiConnected||g_mainUiInGame||g_mainUiLoading||!MainUiHomeMatches())return false;
+ if(!g_mainUiInputReady.load(std::memory_order_relaxed)||g_mainUiUnderlay||MainUiEditorActive()||g_mainUiConnected||g_mainUiInGame||g_mainUiLoading||!MainUiHomeMatches())return false;
  char settings[768]{};if(!MainUiLobbySettingsText(parameter,settings,sizeof(settings))){g_mainUiNotice=2;return false;}
  MainUiLobbyNativeApi api{};if(!MainUiLobbyNativeBind(&api)){g_mainUiNotice=1;return false;}
  // FromString allocates via GameUI's own KeyValues allocator; OpenWindow copies

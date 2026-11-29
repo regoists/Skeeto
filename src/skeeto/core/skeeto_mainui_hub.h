@@ -88,7 +88,7 @@ static bool MainUiHubDispatch(int action){
 }
 void MainUiHubPump(){
  MainUiConfigPersistPump();
- const bool on=g_optMainMenuUi&&SkeetoFeaturesOn();const bool show=on&&g_mainUiDraw&&g_mainUiInputReady.load(std::memory_order_relaxed)&&!g_mainUiNative&&!g_mainUiEditing&&!g_mainUiUnderlay;
+ const bool on=g_optMainMenuUi&&SkeetoFeaturesOn();const bool show=on&&g_mainUiDraw&&g_mainUiInputReady.load(std::memory_order_relaxed)&&!g_mainUiNative&&!MainUiEditorActive()&&!g_mainUiUnderlay;
  MainUiServicesSetWanted(show,show&&g_optMainUiServerQuery&&(g_mainUiPanel==5||(g_mainUiPanel==0&&(g_mainUiFlyout<0||g_mainUiFlyout==12))));
  if(show)MainUiPrefetchReportAvatar();
  static bool importsAllowed=false;bool allowImports=on&&!g_mainUiConnected&&!g_mainUiInGame&&!g_mainUiLoading;

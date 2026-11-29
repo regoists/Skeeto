@@ -108,6 +108,8 @@
 #include "skeeto_fpb_dynamic.h"
 #include "skeeto_fpb_viewcompat.h"
 #include "skeeto_mainui_services.h"
+#include "skeeto_mainui_editor.h"
+#include "skeeto_mainui_editor_host.h"
 #include "skeeto_tex_xhair.h"
 #include "skeeto_escui_editor.h"
 #include "skeeto_escui_platform.h"
@@ -33215,29 +33217,17 @@ static DWORD g_mainUiCareerReadAt=0, g_mainUiBgReadAt=0;
 static wchar_t g_mainUiBgName[112]{};
 static unsigned g_mainUiTextRevision=0;
 static char g_mainUiLastCommand[64]{};
-static bool g_mainUiEditing=false,g_mainUiResolving=false;
-static MainUiLayoutSlot g_mainUiDraft[kMainUiLayoutMax]{},g_mainUiEditOriginal{};
-static int g_mainUiDraftCount=0,g_mainUiEditSelected=0,g_mainUiEditStatus=0,g_mainUiEditDrag=-1,g_mainUiEditPressed=-1;
-static int g_mainUiEditActionPage=-1,g_mainUiEditActionGroup=-1;
-static bool g_mainUiEditShowHidden=false;
-static bool g_mainUiCvarEditing=false;static wchar_t g_mainUiCvarFields[4][64]{};
+static bool g_mainUiResolving=false;
 static int g_mainUiCustomMenu=-1,g_mainUiCustomPage=0;
 static bool MainUiCustomDispatch(int action);static void MainUiCustomBack();
-static int g_mainUiEditStartX=0,g_mainUiEditStartY=0,g_mainUiEditTextField=0;
-static MainUiTextRequest g_mainUiTextRequest=0;
-static bool g_mainUiDraftDecor=true,g_mainUiEditSnap=true,g_mainUiEditResize=false,g_mainUiEditTextAll=false;
-static bool g_mainUiEditInputSeed=true,g_mainUiEditKeys[64]{};
-static wchar_t g_mainUiEditText[384]{};
-static float g_mainUiEditCanvasScale=1.f;
-static void MainUiEditorBegin();static void MainUiEditorAbort();static void MainUiEditorAction(int action);
 static bool MainUiLayoutDispatch(int action);static MainUiLayoutSlot* MainUiLayoutFind(int id);
 static void MainUiDispatch(int action);
 static bool g_mainUiMouseMode = true;
 static int g_mainUiMouseX = -1, g_mainUiMouseY = -1;
 static bool g_mainUiHotkeySeed = true, g_mainUiF8 = false, g_mainUiF9 = false;
-static void MainUiSettingsChanged();
+void MainUiSettingsChanged();
 static COLORREF MainUiBackdropColor(COLORREF accent);
-static COLORREF MainUiSlotColor(int);
+COLORREF MainUiSlotColor(int);
 static void MainUiConfigPersistPump();
 // Fixed F3/F4/F5 defaults never mutate engine binds; optional custom binds remain available.
 static bool g_mainUiShowHints=true,g_mainUiShowVersion=true,g_mainUiShowGameName=true,g_mainUiShowLogo=true,g_mainUiShowAccentLine=true;
@@ -33259,10 +33249,10 @@ static void MainUiRefreshBindings(bool force=false){
  if(changed){g_mainUiHotkeySeed=true;g_mainUiInputSeed=true;++g_mainUiTextRevision;}
 }
 static void MainUiShortcutRequest(int which){
- if(!g_engine||!SkeetoFeaturesOn()||EngConnected()||EngInGame()||EngDrawingLoading()||g_mainUiKeyCapture>=0||g_mainUiEditTextField)return;
+ if(!g_engine||!SkeetoFeaturesOn()||EngConnected()||EngInGame()||EngDrawingLoading()||g_mainUiKeyCapture>=0||MainUiEditorTextActive())return;
  DWORD now=GetTickCount();if(g_mainUiShortcutStamp&&(DWORD)(now-g_mainUiShortcutStamp)<80u)return;g_mainUiShortcutStamp=now;
  if(which==0)g_mainUiRequest.store(2,std::memory_order_release);
- else {if(!g_optMainMenuUi)MainUiSetEnabled(true);g_mainUiRequest.store(which==2?(g_mainUiEditing?5:3):1,std::memory_order_release);}
+ else {if(!g_optMainMenuUi)MainUiSetEnabled(true);g_mainUiRequest.store(which==2?(MainUiEditorActive()?5:3):1,std::memory_order_release);}
 }
 static void MainUiShortcutsPump(){
  if(!g_ready.load(std::memory_order_relaxed))return;
@@ -33285,7 +33275,7 @@ static bool MainUiCaptureInput(){if(g_mainUiKeyCapture<0)return false;
   g_mainUiKeyCapture=-1;g_mainUiInputSeed=g_mainUiHotkeySeed=true;return true;
  }return true;
 }
-static void MainUiSound(bool select){static DWORD last=0;DWORD now=GetTickCount();if(!select && last && (DWORD)(now-last)<80u)return;last=now;EngClientCmd(select?"play UI/menu_accept.wav":"play UI/menu_focus.wav");}
+void MainUiSound(bool select){static DWORD last=0;DWORD now=GetTickCount();if(!select && last && (DWORD)(now-last)<80u)return;last=now;EngClientCmd(select?"play UI/menu_accept.wav":"play UI/menu_focus.wav");}
 
 struct MainUiButton { int x0, y0, x1, y1, action; };
 static MainUiButton g_mainUiButtons[kMainUiHitMax]{};
@@ -33310,7 +33300,7 @@ static const MainUiCampaign kMainUiCampaigns[] = {
 static_assert(sizeof(kMainUiCampaigns) / sizeof(kMainUiCampaigns[0]) == 14, "mainmenu campaign tiers");
 
 
-static void MainUiSettingsChanged() {
+void MainUiSettingsChanged() {
  g_mainUiConfigDirty=true;g_mainUiConfigSaveAt=GetTickCount()+400u;
 }
 static void MainUiSharedSettingsChanged(){g_settingsDirty=true;g_settingsSaveAt=GetTickCount()+400u;}
@@ -33345,7 +33335,7 @@ static void MainUiRestore() {
 	if (g_menuVisible && g_mainUiMenuContext.load(std::memory_order_relaxed) && !MenuDiscoveryOwnsFocus(GetForegroundWindow())) g_menuParked = true;
 	g_mainUiInputSeed = true;
 	g_mainUiPressed = -1;
-	g_mainUiEditInputSeed=true;g_mainUiEditDrag=-1;
+	MainUiEditorSuspendInput();
 }
 static void MainUiFindHome(unsigned int p, int depth, int* budget, unsigned int* found, int* hits) {
 	if (!p || !budget || *budget <= 0 || g_hvPanelFaulted) return;
@@ -33490,7 +33480,7 @@ static void MainUiBeforePaint(int mode) {
 	g_mainUiMenuContext.store(context, std::memory_order_release);
 	if (!context) {
         g_mainUiBackgroundOnly.store(false,std::memory_order_relaxed);
-		if(g_mainUiEditing) MainUiEditorAbort();
+		if(MainUiEditorActive()) MainUiEditorAbort();
 		MainUiRestore();
 		g_mainUiHome = 0; g_mainUiIdentity = 0; g_mainUiParent = 0;
 		g_mainUiSearchAt = 0; g_mainUiPopupAt = 0;
@@ -33506,11 +33496,11 @@ static void MainUiBeforePaint(int mode) {
     if(g_mainUiQuitting){g_mainUiDraw=g_mainUiOwned;MainUiGate("quitting");return;}
 	if (!g_gameHwnd || !IsWindow(g_gameHwnd)) g_gameHwnd = FindGameWindow();
 	const bool foreground = g_gameHwnd && GetForegroundWindow() == g_gameHwnd;
-	if (!foreground) { g_mainUiHotkeySeed=true;g_mainUiInputSeed=true;g_mainUiPressed=-1;g_mainUiEditInputSeed=true;g_mainUiEditDrag=-1; }
+	if (!foreground) { g_mainUiHotkeySeed=true;g_mainUiInputSeed=true;g_mainUiPressed=-1;MainUiEditorSuspendInput(); }
 	if(foreground)MainUiShortcutsPump();
-	const bool f8 = foreground && g_mainUiKeyCapture<0 && !g_mainUiEditTextField && g_mainUiNativeKey && (GetAsyncKeyState(g_mainUiNativeKey) & 0x8000) != 0;
-	const bool f9 = foreground && g_mainUiKeyCapture<0 && !g_mainUiEditTextField && g_mainUiHomeKey && (GetAsyncKeyState(g_mainUiHomeKey) & 0x8000) != 0;
-	const bool editKey=foreground&&g_mainUiKeyCapture<0&&!g_mainUiEditTextField&&g_mainUiEditKey&&(GetAsyncKeyState(g_mainUiEditKey)&0x8000)!=0;
+	const bool f8 = foreground && g_mainUiKeyCapture<0 && !MainUiEditorTextActive() && g_mainUiNativeKey && (GetAsyncKeyState(g_mainUiNativeKey) & 0x8000) != 0;
+	const bool f9 = foreground && g_mainUiKeyCapture<0 && !MainUiEditorTextActive() && g_mainUiHomeKey && (GetAsyncKeyState(g_mainUiHomeKey) & 0x8000) != 0;
+	const bool editKey=foreground&&g_mainUiKeyCapture<0&&!MainUiEditorTextActive()&&g_mainUiEditKey&&(GetAsyncKeyState(g_mainUiEditKey)&0x8000)!=0;
 	const bool console = BackgroundConsoleOpen();
     if(g_mainUiBackgroundOnly.load(std::memory_order_relaxed)&&foreground&&!console){
         const bool esc=(GetAsyncKeyState(VK_ESCAPE)&0x8000)!=0;
@@ -33526,16 +33516,16 @@ static void MainUiBeforePaint(int mode) {
 	g_mainUiHotkeySeed = !foreground; g_mainUiF8 = f8; g_mainUiF9 = f9;g_mainUiEditorKeyDown=editKey;
 	// Suspend before the standard Steam overlay chord can produce click-through
 	// user actions. Remain suspended until explicitly resumed by a configured key or command.
-	if (foreground && !g_mainUiEditing && !g_mainUiEditTextField && (GetAsyncKeyState(VK_SHIFT) & 0x8000) && (GetAsyncKeyState(VK_TAB) & 0x8000)) MainUiUseNative();
+	if (foreground && !MainUiEditorActive() && !MainUiEditorTextActive() && (GetAsyncKeyState(VK_SHIFT) & 0x8000) && (GetAsyncKeyState(VK_TAB) & 0x8000)) MainUiUseNative();
 	const int request = foreground ? g_mainUiRequest.exchange(0, std::memory_order_acq_rel) : 0;
 	if (request) {
 		g_mainUiNative = request == 2;
         if(request==2)g_mainUiBackgroundOnly.store(false,std::memory_order_relaxed);
-        if(request==4){if(g_mainUiEditing)MainUiEditorAbort();MenuForceClose();g_mainUiBackgroundEsc=(GetAsyncKeyState(VK_ESCAPE)&0x8000)!=0;}
+        if(request==4){if(MainUiEditorActive())MainUiEditorAbort();MenuForceClose();g_mainUiBackgroundEsc=(GetAsyncKeyState(VK_ESCAPE)&0x8000)!=0;}
 		g_mainUiFlyout=-1; g_mainUiPressed=-1; g_mainUiInputSeed = true;
-		if (request == 2) { if(g_mainUiEditing)MainUiEditorAbort(); MenuForceClose(); }
+		if (request == 2) { if(MainUiEditorActive())MainUiEditorAbort(); MenuForceClose(); }
 		if(request==3)g_mainUiEditorRequested=true;
-        if(request==5){if(g_mainUiEditing){if(g_mainUiEditActionPage>=0)MainUiEditorAction(891);else MainUiEditorAbort();}}
+        if(request==5&&MainUiEditorActive())MainUiEditorBack();
 		if (request == 1 || request==3) { g_mainUiFault = false; g_mainUiSearchAt = 0; g_mainUiPopupAt = 0; }
 	}
 	if ((!g_mainUiBackgroundOnly.load(std::memory_order_relaxed)&&g_mainUiNative) || (!EngGameUiVisible()&&(foreground||!g_mainUiOwned))) {
@@ -33591,12 +33581,12 @@ static void MainUiBeforePaint(int mode) {
 	}
 	g_mainUiDraw = g_mainUiOwned;
 	g_mainUiUnderlay.store(g_mainUiDraw && (console || g_mainUiModal), std::memory_order_release);
-	if (blocked) { g_mainUiInputSeed=true; g_mainUiPressed=-1; g_mainUiEditInputSeed=true; g_mainUiEditDrag=-1; }
+	if (blocked) { g_mainUiInputSeed=true; g_mainUiPressed=-1; MainUiEditorSuspendInput(); }
 	MainUiGate(!foreground ? "focus-input-paused" : g_mainUiUnderlay ? (console ? "console-underlay" : "popup-underlay") : g_mainUiDraw ? "ready" : "home-not-owned");
 	g_mainUiInputReady.store(g_mainUiDraw && !blocked, std::memory_order_release);
     if(g_mainUiEditorRequested && g_mainUiDraw && !blocked){g_mainUiEditorRequested=false;MainUiEditorBegin();}
 }
-static COLORREF MainUiAccentColor() {
+COLORREF MainUiAccentColor() {
 	static const COLORREF colors[] = {RGB(255,199,86),RGB(105,222,235),RGB(137,224,175),RGB(223,164,245),RGB(255,153,125),RGB(238,240,245)};
 	return colors[g_mainUiAccent >= 0 && g_mainUiAccent < 6 ? g_mainUiAccent : 0];
 }
@@ -33925,7 +33915,7 @@ static void MainUiSelectPanel(int panel) {
 }
 static void MainUiDispatch(int action) {
 	if (!g_mainUiDraw || !g_mainUiInputReady.load(std::memory_order_relaxed)) return;
-	if(g_mainUiEditing){MainUiEditorAction(action);return;}
+	if(MainUiEditorActive()){MainUiEditorAction(action);return;}
  if(action>=10000&&action<50000&&MainUiFriendHitAllowed(action)){int row=(action-10000)%32;if(row==31){MainUiFriendsNext((action-10000)/32);g_mainUiPressed=-1;}else MainUiOpenNative("FriendsMatch_");return;}
 
 	if(g_mainUiFlyout==12&&!g_mainUiResolving&&MainUiCustomDispatch(action))return;
@@ -34037,9 +34027,8 @@ static int g_mainUiFriendVisibleRows=0;
 static bool MainUiFriendHitAllowed(int);
 static void MainUiFriendsStop();
 static bool MainUiActionAllowed(int action,bool keyboard) {
- if(action>=10000&&action<50000)return !g_mainUiEditing&&MainUiFriendHitAllowed(action);
-	if(g_mainUiEditing){if(g_mainUiEditTextField)return action>=730&&action<=737;
-		if(g_mainUiEditActionPage>=0)return action>=880&&action<=898;return (action==738||action==739)||(action>=700&&action<=725)||(action>=kMainUiEditorHitBase&&action<kMainUiEditorHitBase+g_mainUiDraftCount);}
+ if(action>=10000&&action<50000)return !MainUiEditorActive()&&MainUiFriendHitAllowed(action);
+	if (MainUiEditorActive()) return MainUiEditorHitAllowed(action);
 	if(action==208)return true;
 	if(action==528&&g_mainUiButtonLimit==512&&g_mainUiLayoutCount>256)return false;
 	if(g_mainUiFlyout==12)return (action>=330&&action<352)||action==318||action==319||action==320||action==321||(!keyboard&&action==g_mainUiCustomMenu);
@@ -34054,7 +34043,7 @@ static bool MainUiActionAllowed(int action,bool keyboard) {
 		return false;
 	return true;
 }
-static int MainUiFocusStep(int dir) {
+int MainUiFocusStep(int dir) {
 	int eligible[kMainUiHitMax]{},n=0,selected=-1;
 	for (int i=0;i<g_mainUiButtonCount && i<kMainUiHitMax;++i) {
 		const int action=g_mainUiButtons[i].action;
@@ -34066,7 +34055,7 @@ static int MainUiFocusStep(int dir) {
 	if (selected<0) return eligible[dir<0 ? n-1 : 0];
 	return eligible[(selected+(dir<0 ? n-1 : dir>0 ? 1 : 0))%n];
 }
-static int MainUiHit(int x,int y) {
+int MainUiHit(int x,int y) {
 	for (int i=g_mainUiButtonCount-1;i>=0;--i) {
 		const auto& b=g_mainUiButtons[i];
 		if (!MainUiActionAllowed(b.action,false)) continue;
@@ -34075,7 +34064,7 @@ static int MainUiHit(int x,int y) {
 	return -1;
 }
 
-static bool MainUiMouse(int* mx, int* my) {
+bool MainUiMouse(int* mx, int* my) {
 	POINT p{}; RECT rect{};
 	if (!g_gameHwnd || !GetCursorPos(&p) || !ScreenToClient(g_gameHwnd, &p)
 		|| !GetClientRect(g_gameHwnd, &rect) || rect.right <= 0 || rect.bottom <= 0) return false;
@@ -34144,7 +34133,7 @@ static void MainUiPollInput() {
 
 // Localized labels and versioned editor values, fitted once per content change.
 // Fixed cache, bounded binary search, no allocation or recurring measurement.
-static void MainUiText(unsigned long font, int x, int y, COLORREF color, const wchar_t* text, int width, unsigned contentVersion=0, int* drawnWidth=nullptr) {
+void MainUiText(unsigned long font, int x, int y, COLORREF color, const wchar_t* text, int width, unsigned contentVersion, int* drawnWidth) {
 	if(drawnWidth)*drawnWidth=0;
 	if (!text || !text[0] || width <= 0) return;
 	struct Fit { const wchar_t* source; unsigned long font; int width,drawnWidth; unsigned contentVersion; wchar_t text[192]; };
@@ -34192,12 +34181,71 @@ static void MainUiText(unsigned long font, int x, int y, COLORREF color, const w
 }
 static void MainUiServerPresentation(const MainUiLayoutSlot& b,const wchar_t** name,const wchar_t** details,unsigned* version);
 #include "skeeto_mainui_widgets.h"
-#include "skeeto_mainui_editor.cpp"
+#include "skeeto_mainui_home_view.inc"
+
+bool MainUiEditorCopyLayout(MainUiLayoutSlot (&draft)[kMainUiLayoutMax], int& count, bool& decor) {
+    if (!g_mainUiInputReady.load(std::memory_order_relaxed)) return false;
+    memcpy(draft, g_mainUiLayout, sizeof(draft));
+    count = g_mainUiLayoutCount;
+    decor = g_mainUiHomeDecor;
+    return true;
+}
+
+void MainUiEditorApplyLayout(const MainUiLayoutSlot (&draft)[kMainUiLayoutMax], int count, bool decor, bool resetBackdrop) {
+    memcpy(g_mainUiLayout, draft, sizeof(g_mainUiLayout));
+    g_mainUiLayoutCount = count;
+    g_mainUiHomeDecor = decor;
+    if (resetBackdrop) g_mainUiBackdrop = 0;
+}
+
+void MainUiEditorEnterHome() {
+    g_mainUiPanel = 0;
+    g_mainUiFlyout = -1;
+    g_mainUiFocus = kMainUiEditorHitBase;
+    ++g_mainUiTextRevision;
+}
+
+void MainUiEditorLeaveHome() {
+    g_mainUiInputSeed = true;
+    g_mainUiPressed = -1;
+    g_mainUiFocus = -1;
+    g_mainUiPanel = 0;
+    g_mainUiFlyout = -1;
+    ++g_mainUiTextRevision;
+}
+
+void MainUiEditorInvalidateText() { ++g_mainUiTextRevision; }
+int MainUiEditorButtonLimit() { return g_mainUiButtonLimit; }
+int MainUiEditorBackdrop() { return g_mainUiBackdrop; }
+bool MainUiEditorUnderlay() { return g_mainUiUnderlay.load(std::memory_order_relaxed); }
+int MainUiEditorFocus() { return g_mainUiFocus; }
+void MainUiEditorSetFocus(int action) { g_mainUiFocus = action; }
+
+MainUiEditorView MainUiEditorGetView() {
+    return {g_mainUiSw, g_mainUiSh, g_mainUiFonts[2],
+        {g_mainUiFontPx[0], g_mainUiFontPx[1], g_mainUiFontPx[2], g_mainUiFontPx[3]}};
+}
+
+void MainUiEditorClearHits() { g_mainUiButtonCount = 0; }
+
+void MainUiEditorAddHit(int x0, int y0, int x1, int y1, int action) {
+    if (g_mainUiButtonCount < kMainUiHitMax)
+        g_mainUiButtons[g_mainUiButtonCount++] = {x0, y0, x1, y1, action};
+}
+
+bool MainUiEditorResizeHit(int action, int x, int y) {
+    for (int i = 0; i < g_mainUiButtonCount; ++i) {
+        const auto& r = g_mainUiButtons[i];
+        if (r.action == action && x >= r.x1 - 12 && y >= r.y1 - 12) return true;
+    }
+    return false;
+}
+
 #include "skeeto_mainui_config.h"
 #include "skeeto_mainui_hub.h"
 
 static void MainUiDrawHome(bool registerButtons) {
-	if(g_mainUiEditing){MainUiDrawEditor(registerButtons);return;}
+	if(MainUiEditorActive()){MainUiDrawEditor(registerButtons);return;}
 	const float a=(g_mainUiSw-48.f)/1040.f,b=(g_mainUiSh-48.f)/600.f;
 	const float s=a<b ? a : b;
 	auto U=[=](int v){return (int)(v*s+.5f);};
@@ -34461,8 +34509,8 @@ static void MainUiAfterPaint(int mode) {
 		++g_mainUiDrawCount;
 	} else if (g_mainUiDraw) {
 		MainUiDrawHome(true); // Hit regions only; no dry-pass drawing/measurement.
-		if(!g_mainUiEditing)g_mainUiFocus=MainUiFocusStep(0);
-		if(g_mainUiEditing)MainUiEditorPoll();else MainUiPollInput();
+		if(!MainUiEditorActive())g_mainUiFocus=MainUiFocusStep(0);
+		if(MainUiEditorActive())MainUiEditorPoll();else MainUiPollInput();
 		if (g_mainUiDraw && !g_menuVisible) { MainUiDrawHome(false); ++g_mainUiDrawCount; }
 		else if (g_menuVisible) { MenuPaintEngine(); ++g_mainUiDrawCount; }
 	}

@@ -1,6 +1,5 @@
 // Main-menu-only text and Steam friends components. Paint owns all state.
 #pragma once
-static COLORREF MainUiSlotColor(int);
 
 static const wchar_t* MainUiElementText(int action) {
  static wchar_t version[32]{};if(!version[0])swprintf_s(version,L"v%s",SKEETO_VERSION_W);
@@ -21,7 +20,7 @@ static bool MainUiElementVisible(int action){
  if(action==936)return g_mainUiNotice!=0;if(action==938)return g_mainUiShowAccentLine;return g_mainUiFlyout<0;
 }
 // Fixed two-pixel buckets, at most 91 handles; never allocate by frame/element.
-static unsigned long MainUiElementFont(int px){
+unsigned long MainUiElementFont(int px){
  static unsigned long fonts[91]{};static bool tried[91]{},valid[91]{};static int epoch=0;
  if(px<12)px=12;if(px>192)px=192;px=(px+1)&~1;int slot=(px-12)/2;
  if(epoch!=g_sktFontEpoch){memset(tried,0,sizeof(tried));memset(valid,0,sizeof(valid));epoch=g_sktFontEpoch;}
@@ -32,7 +31,7 @@ static unsigned long MainUiElementFont(int px){
   }
  }return valid[slot]?fonts[slot]:g_mainUiFonts[2];
 }
-static int MainUiElementPixels(const MainUiLayoutSlot& b,float scale){int base=b.font>=1008&&b.font<=1096?b.font-1000:b.font==0?14:b.font==2?30:22;return (int)(base*(g_mainUiTextAutoScale?scale:1.f)+.5f);}
+int MainUiElementPixels(const MainUiLayoutSlot& b,float scale){int base=b.font>=1008&&b.font<=1096?b.font-1000:b.font==0?14:b.font==2?30:22;return (int)(base*(g_mainUiTextAutoScale?scale:1.f)+.5f);}
 static void MainUiDrawElement(const MainUiLayoutSlot& b,int x,int y,int w,int h){
  float scale=(g_mainUiSw-48.f)/1040.f;float v=(g_mainUiSh-48.f)/600.f;if(v<scale)scale=v;
  int px=MainUiElementPixels(b,scale);if(px>h)px=h;unsigned long font=MainUiElementFont(px);

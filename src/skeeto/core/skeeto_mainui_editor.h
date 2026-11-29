@@ -1,13 +1,17 @@
 #pragma once
-// API only — implementation in skeeto_mainui_editor.cpp (included once from client_runtime).
-#include <Windows.h>
-void MainUiDrawEditor(bool registration);
-void MainUiDrawLayout(bool registration);
-void MainUiDrawCustomFlyout(bool registration);
-void MainUiEditorPoll();
+
+// Paint and input entry points for the homepage editor.
+bool MainUiEditorActive();
+bool MainUiEditorTextActive();
+bool MainUiEditorHitAllowed(int action);
 void MainUiEditorBegin();
 void MainUiEditorAbort();
+void MainUiEditorBack();
+void MainUiEditorSuspendInput();
 void MainUiEditorAction(int action);
-bool MainUiCustomDispatch(int action);
-bool MainUiLayoutDispatch(int id);
-void MainUiGameExecute(int action,const char* parameter);
+void MainUiEditorAddServer(int parent);
+void MainUiEditorPoll();
+void MainUiDrawEditor(bool registration);
+
+bool MainUiActionKnown(int action);
+const wchar_t* MainUiActionTitle(int action);

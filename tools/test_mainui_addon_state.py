@@ -29,6 +29,7 @@ def main():
 #include <cstdint>
 static bool g_optMainMenuUi=true,g_mainUiDraw=true,g_mainUiOwned=true;
 static bool g_mainUiEditing=false,g_mainUiConnected=false,g_mainUiInGame=false,g_mainUiLoading=false;
+static bool MainUiEditorActive(){return g_mainUiEditing;}
 static int g_mainUiAddonsState=-1;
 static DWORD g_mainUiAddonsReadAt=0;
 static unsigned char* fixtureModule=nullptr;
