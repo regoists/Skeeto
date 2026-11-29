@@ -152,13 +152,53 @@ int main(int argc, char** argv) {
         g_optChapStatsDmg = true;
         ChapStatsRec damage{};
         damage.st[kCsTankDmg] = 879; damage.st[kCsWitchDmg] = 250;
-        ok &= Check(ChapStatsDmgScoreCents(damage), 1200, "damage page flooring and weights");
+        ok &= Check(ChapStatsDmgScoreCents(damage, g_csScore), 1200, "damage page flooring and weights");
         ok &= Check(ChapStatsPageScoreContribution(damage, kCsKindDmg), 1200, "damage page contribution");
         ok &= Check(ChapStatsScoreTotal(damage), 1200, "damage adds to total");
         ok &= Check(ChapStatsPageCount(), 6, "damage page visibility");
         ok &= Check(ChapStatsPageKind(2), kCsKindDmg, "damage page order");
         damage.st[kCsTankDmg] = -100; damage.st[kCsWitchDmg] = -100;
-        ok &= Check(ChapStatsDmgScoreCents(damage), 0, "negative damage is clamped");
+        ok &= Check(ChapStatsDmgScoreCents(damage, g_csScore), 0, "negative damage is clamped");
+    } else if (test == 8) {
+        auto& live = ChapStatsLiveRecords();
+        auto& frozen = ChapStatsFrozenRecords();
+        ChapStatsSetClear(live);
+        ChapStatsSetClear(frozen);
+        for (int uid = 1; uid <= 5; ++uid) {
+            auto* r = ChapStatsAllocateLiveRecord(uid);
+            if (!r) return 2;
+            r->ch = uid == 4 ? 2 : 1;
+            r->survivor = uid != 5;
+            r->present = uid < 3;
+            r->st[kCsCi] = uid;
+            r->hsKill[kCsCi] = uid;
+            wcscpy_s(r->name, L"Same name");
+        }
+        auto* r = ChapStatsFindLiveRecord(1);
+        if (!r) return 2;
+        ChapStatsAddDamage(*r, kCsFfDamage, 0x7ffffffe);
+        ChapStatsAddDamage(*r, kCsFfDamage, 5);
+        ok &= Check(r->st[kCsFfDamage], 0x7fffffff, "damage saturation");
+        ChapStatsFreezeRecords();
+        ok &= Check(frozen.n, 2, "two present rows");
+        ok &= Check(frozen.rec[0].userid, 1, "first same-character survivor retained");
+        ok &= Check(frozen.rec[1].userid, 2, "second same-character survivor retained");
+        ok &= Check(frozen.rec[0].st[kCsCi], 4, "absent same-character record merges into first owner");
+        ok &= Check(frozen.rec[0].hsKill[kCsCi], 4, "headshots survive snapshot merge");
+        ok &= Check(frozen.rec[1].st[kCsCi], 2, "separate survivors do not merge");
+        ok &= Check(wcscmp(frozen.rec[1].display, L"Same name (1)") == 0, 1, "unique display labels");
+        ChapStatsSetClear(live);
+        ok &= Check(frozen.n, 2, "snapshot survives live clear");
+        for (int uid = 1; uid <= kCsRecMax; ++uid)
+            if (!ChapStatsAllocateLiveRecord(uid)) return 2;
+        ok &= Check(ChapStatsAllocateLiveRecord(33) == nullptr, 1, "live ledger has a fixed cap");
+        auto* absent = ChapStatsFindLiveRecord(2);
+        if (!absent) return 2;
+        absent->present = false;
+        auto* recycled = ChapStatsAllocateLiveRecord(33);
+        if (!recycled) return 2;
+        ok &= Check(recycled->userid, 33, "only empty absent slot recycled");
+        ok &= Check(live.n, kCsRecMax, "recycling does not grow live ledger");
     } else return 2;
     return ok ? 0 : 1;
 }
@@ -169,19 +209,14 @@ class ChapterPages(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         source = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
-        chunks = ["#include <windows.h>\n#include <cstdint>\n#include <cstdio>\n#include <cstdlib>",
-                  '#include "skeeto_ui_text.h"', 'static constexpr int kCsRecMax = 32;',
-                  '#include "skeeto_damage_events.h"',
+        chunks = ["#include <windows.h>\n#include <cstdint>\n#include <cstdio>\n#include <cstdlib>\n#include <cwchar>",
+                  '#include "skeeto_ui_text.h"', '#include "skeeto_chapstats_model.h"',
                   'static bool g_optChapStatsDmg = false, g_optChapStatsScore = true, g_optChapStatsOverview = true, '
                   'g_optChapStatsKills = true, g_optChapStatsSi = true, '
                   'g_optChapStatsTeam = true, g_optChapStatsSpecial = false;']
-        for pattern in [r"^enum \{\s*\n\s*kCsCi", r"^enum \{\s*\n\s*kCsKindScore",
-                        r"^struct ChapStatsRec \{", r"^struct ChapStatsSet \{",
-                        r"^struct ChapStatsScoreW \{", r"^struct ChapStatsScoreParts \{"]:
-            chunks.append(block(source, pattern) + ";")
         chunks.append(re.search(r"static constexpr ChapStatsScoreW kCsScoreDefault = \{.*?\};", source, re.S).group())
         chunks.append("static ChapStatsScoreW g_csScore = kCsScoreDefault; static constexpr int kCsPagesMax = 7;")
-        for name in ["ChapStatsKillBasePts", "ChapStatsKills", "ChapStatsSiKills", "ChapStatsDmgScoreCents", "ChapStatsScoreOf",
+        for name in ["ChapStatsSiKills", "ChapStatsScoreOf",
                      "ChapStatsScoreTotal", "ChapStatsPageScoreContribution", "ChapStatsPageCount",
                      "ChapStatsPageKind", "ChapStatsFillTabLabels", "ChapStatsScoreMetric"]:
             chunks.append(block(source, rf"^static [^;\n]*\b{name}\([^;]*?\)\s*\{{"))
@@ -197,10 +232,13 @@ class ChapterPages(unittest.TestCase):
                                       "installationPath"], text=True).strip()
         cls.exe = out / "test.exe"
         bat = out / "compile.bat"
+        core = ROOT / "src/skeeto/core"
         bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
-                       f'cl /nologo /EHsc /std:c++17 /utf-8 /W3 /I"{ROOT / "src/skeeto/core"}" '
-                       f'/Fe"{cls.exe}" /Fo"{out / "test.obj"}" "{cpp}"\nexit /b %errorlevel%\n', encoding="utf-8")
-        result = subprocess.run(["cmd", "/c", str(bat)], capture_output=True, text=True, errors="replace")
+                       f'cl /nologo /EHsc /std:c++17 /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /I"{core}" '
+                       f'test.cpp "{core / "skeeto_chapstats_model.cpp"}" /Fe:test.exe\n'
+                       'exit /b %errorlevel%\n', encoding="utf-8")
+        result = subprocess.run(["cmd", "/c", "compile.bat"], cwd=out,
+                                capture_output=True, text=True, errors="replace")
         if result.returncode:
             raise RuntimeError(result.stdout + result.stderr)
 
@@ -220,6 +258,7 @@ class ChapterPages(unittest.TestCase):
     def test_friendly_fire_damage_penalty_is_cumulative(self): self.run_case(5)
     def test_received_friendly_fire_is_recorded_without_score(self): self.run_case(6)
     def test_damage_score_is_included_on_its_own_page(self): self.run_case(7)
+    def test_bounded_ledger_and_snapshot_merge(self): self.run_case(8)
 
 
 if __name__ == "__main__":

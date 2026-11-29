@@ -1,5 +1,6 @@
 #include "skeeto_client_runtime.h"
 #include "skeeto_tab_input.h"
+#include "skeeto_chapstats_model.h"
 #include "skeeto_idle_externs.h"
 #include "skeeto_idle_flashlight.h"
 #include "skeeto_acid_outline.h"
@@ -613,7 +614,6 @@ static void SkCmd_ChapStatsUp(int* cmd);
 static void SkCmd_ChapStatsScoreReload(int* cmd);
 static void ChapStatsScoreHudPaint();
 static void ChapStatsScoreHudClear();
-static void ChapStatsInvalidateNameFit();
 static void KbListSectionTick();
 static void ThrowNoticeHudResetProjectiles();
 void PlayHitSound(const char* relativePath);
@@ -43497,16 +43497,6 @@ static bool EventWeaponIsMelee(void* ev);
 static void TabBoardUncountCiKill(int uid);
 bool VictimWasAirborne(int ve, bool jockey);
 
-enum {
-	kCsCi = 0, kCsSmoker, kCsBoomer, kCsHunter, kCsSpitter, kCsJockey, kCsCharger,
-	kCsTank, kCsWitch, kCsHs,
-	kCsPinned, kCsIncap, kCsDeath, kCsRevive, kCsDefib, kCsHeal, kCsRescue,
-	// Special ops (counted only while g_optChapStatsSpecial is on)
-	kCsMeleeSi, kCsSkeet, kCsMeleeSkeet, kCsCrownMelee, kCsTongueCut, kCsChargerLevel,
-	kCsFfDamage, kCsFfDamageTaken,
-	kCsTankDmg, kCsWitchDmg,    // checkpoint damage; scored on dmg page
-	kCsStatN
-};
 static constexpr int kCsPagesMax = 7;
 static DWORD g_csPageManualAt = 0;
 static bool g_csPageKeyL = false, g_csPageKeyR = false;
@@ -43518,16 +43508,6 @@ static DWORD ChapStatsPageMs() {
 	if (s > 8) s = 8;
 	return (DWORD)s * 1000u;
 }
-
-// Page kinds (slot order depends on score / special toggles).
-enum {
-	kCsKindScore = 0,
-	kCsKindKills,
-	kCsKindDmg,
-	kCsKindSi,
-	kCsKindTeam,
-	kCsKindSpec
-};
 
 // Score column ids for ChapStatsValue (not real st[] indices).
 enum {
@@ -43542,19 +43522,6 @@ enum {
 	kCsColScoreDmg = 206
 };
 
-// Per-type kill bases + team / penalty / special. Headshot applies hs_mul% only to the
-// matching kill's base (not revive/special extras). Melee skeet / level do not also
-// take the plain melee_si bonus.
-struct ChapStatsScoreW {
-	int ci, smoker, boomer, hunter, spitter, jockey, charger, witch, tank, hsMul;
-	int revive, defib, heal, rescue;
-	int pinned, incap, death;
-	int meleeSi, skeet, meleeSkeet, crownMelee, tongueCut, chargerLevel;
-	// Tank/Witch damage contribution: points per full 100 damage dealt (floor).
-	int tankDmgPer100, witchDmgPer100;
-	// Friendly-fire caused: points per damage * 100 (50 = 0.50, 25 = 0.25).
-	int ffDmgMul;
-};
 static constexpr int kCsScoreFileVer = 3;
 static constexpr ChapStatsScoreW kCsScoreDefault = {
 	1, 4, 2, 4, 3, 5, 6, 15, 5, 125,
@@ -43662,21 +43629,6 @@ static void ChapStatsScoreApplyClamp() {
 	w.tankDmgPer100 = ChapStatsScoreClamp(w.tankDmgPer100, 0, 50);
 	w.witchDmgPer100 = ChapStatsScoreClamp(w.witchDmgPer100, 0, 50);
 	w.ffDmgMul = ChapStatsScoreClamp(w.ffDmgMul, 0, 500);
-}
-
-static int ChapStatsKillBasePts(const ChapStatsScoreW& w, int kind) {
-	switch (kind) {
-	case kCsCi: return w.ci;
-	case kCsSmoker: return w.smoker;
-	case kCsBoomer: return w.boomer;
-	case kCsHunter: return w.hunter;
-	case kCsSpitter: return w.spitter;
-	case kCsJockey: return w.jockey;
-	case kCsCharger: return w.charger;
-	case kCsTank: return w.tank;
-	case kCsWitch: return w.witch;
-	default: return 0;
-	}
 }
 
 static bool ChapStatsScoreLoad() {
@@ -43787,24 +43739,6 @@ static int ChapStatsFillTabLabels(const wchar_t** out, int maxOut) {
 	return n;
 }
 
-struct ChapStatsRec {
-	int userid;
-	uint32_t acct;       // player_info_t::friendsID (0 = bot / unknown)
-	int ch;              // survivor character 0..7, -1 unknown
-	bool bot, survivor, present;
-	int st[kCsStatN];
-	// Headshots attributed to each kill type (kCsCi..kCsWitch) for base*hs_mul scoring.
-	int hsKill[kCsWitch + 1];
-	int fitPx;           // font px the fitted name was measured with (0 = stale)
-	wchar_t name[32];
-	wchar_t display[48];  // unique presentation name; userid remains the record identity
-	wchar_t fit[48];
-};
-static constexpr int kCsRecMax = 32;
-struct ChapStatsSet {
-	ChapStatsRec rec[kCsRecMax];
-	int n;
-};
 enum ChapStatsScoreToastKind {
 	kCsToastCommon = 0, kCsToastSi, kCsToastHeadshot, kCsToastRevive,
 	kCsToastSupport, kCsToastPenalty, kCsToastSpecial
@@ -43820,8 +43754,6 @@ static constexpr DWORD kCsScoreToastLifeMs = 2800;
 struct ChapStatsScoreToast { int delta, kind, stat, detail; DWORD born; };
 static ChapStatsScoreToast g_csScoreToast[kCsScoreToastMax]{};
 static int g_csScoreToastN = 0;
-static ChapStatsSet g_csLive{};
-static ChapStatsSet g_csSnap{};
 static bool g_csSnapValid = false;
 static DWORD g_csSnapAt = 0;
 static char g_csSnapMap[64] = {};
@@ -43855,10 +43787,9 @@ static DWORD g_csNatSearchAt = 0;
 static int g_csNatLog = 0;                // 0 idle, 1 hidden, 2 not found, 3 no child: log on change
 
 static int ChapStatsScoreTotal(const ChapStatsRec& r);
-static int ChapStatsKills(const ChapStatsRec& r);
 
 // Battle archive capture. Runs once after the successful exit roster refresh,
-// copies at most kMainUiBattleMates survivor rows out of g_csLive (<= 32 rows, one bounded scan, no
+// copies at most kMainUiBattleMates survivor rows out of the live ledger (<= 32 rows, one bounded scan, no
 // Source calls, no IO) and posts a fixed record to the services worker. Failures (mission_lost,
 // disconnect) are never archived. Cost: ~8 mates * ~250 bytes per record, 10 records kept (~25 KB),
 // written once per chapter by the worker thread.
@@ -43866,9 +43797,10 @@ static void MainUiHubCaptureLive(int result) {
  if(result!=0)return;
  if(!g_optMainUiBattleArchive || !g_optMainMenuUi || !g_optChapStats || !SkeetoFeaturesOn() || g_mainUiBattleCaptured)return;
  if(g_localUserId<=0)return;
- const ChapStatsRec* own=nullptr;for(int i=0;i<g_csLive.n && i<kCsRecMax;++i)if(g_csLive.rec[i].userid==g_localUserId&&!g_csLive.rec[i].bot){own=&g_csLive.rec[i];break;}
+ const ChapStatsSet& liveRecords = ChapStatsLiveRecords();
+ const ChapStatsRec* own=nullptr;for(int i=0;i<liveRecords.n && i<kCsRecMax;++i)if(liveRecords.rec[i].userid==g_localUserId&&!liveRecords.rec[i].bot){own=&liveRecords.rec[i];break;}
  if(!own)return;ChapStatsRec personal=*own;
- if(own->acct)for(int i=0;i<g_csLive.n&&i<kCsRecMax;++i){const auto& r=g_csLive.rec[i];if(&r==own||r.bot||r.acct!=own->acct)continue;for(int k=0;k<kCsStatN;++k)personal.st[k]+=r.st[k];for(int k=0;k<=kCsWitch;++k)personal.hsKill[k]+=r.hsKill[k];}
+ if(own->acct)for(int i=0;i<liveRecords.n&&i<kCsRecMax;++i){const auto& r=liveRecords.rec[i];if(&r==own||r.bot||r.acct!=own->acct)continue;for(int k=0;k<kCsStatN;++k)personal.st[k]+=r.st[k];for(int k=0;k<=kCsWitch;++k)personal.hsKill[k]+=r.hsKill[k];}
  const int localUid=own->userid;own=&personal;MainUiBattleRecord row{};row.result=0;row.seconds=g_mainUiBattleStart?(int)((GetTickCount()-g_mainUiBattleStart)/1000):0;
  row.scoreEnabled=g_optChapStatsScore?1:0;row.score=row.scoreEnabled?ChapStatsScoreTotal(*own):0;
  row.pageMask=(g_optChapStatsKills?1:0)|(g_optChapStatsSi?2:0)|(g_optChapStatsTeam?4:0)|(g_optChapStatsSpecial?8:0)|(g_optChapStatsDmg?16:0);
@@ -43879,11 +43811,11 @@ static void MainUiHubCaptureLive(int result) {
  // Squad rows: every present survivor (bots included), sorted by MVP key (score when scoring is on,
  // else CI+SI+Tank+Witch kills; ties: kills, then local player, then slot order). Top row is the MVP.
  struct Key{int idx,primary,kills,local;};Key keys[kCsRecMax];int keyN=0;
- for(int i=0;i<g_csLive.n&&i<kCsRecMax;++i){const ChapStatsRec& r=g_csLive.rec[i];if(!r.survivor||!r.present)continue;
+ for(int i=0;i<liveRecords.n&&i<kCsRecMax;++i){const ChapStatsRec& r=liveRecords.rec[i];if(!r.survivor||!r.present)continue;
   const int kills=ChapStatsKills(r)+r.st[kCsWitch];keys[keyN++]={i,row.scoreEnabled?ChapStatsScoreTotal(r):kills,kills,r.userid==localUid&&!r.bot};}
  for(int i=1;i<keyN;++i){const Key k=keys[i];int j=i;while(j>0){const Key& o=keys[j-1];const bool better=k.primary!=o.primary?k.primary>o.primary:k.kills!=o.kills?k.kills>o.kills:(k.local&&!o.local);if(!better)break;keys[j]=keys[j-1];--j;}keys[j]=k;}
  row.mateCount=keyN<kMainUiBattleMates?keyN:kMainUiBattleMates;
- for(int m=0;m<row.mateCount;++m){const ChapStatsRec& r=g_csLive.rec[keys[m].idx];MainUiBattleMate& out=row.mates[m];
+ for(int m=0;m<row.mateCount;++m){const ChapStatsRec& r=liveRecords.rec[keys[m].idx];MainUiBattleMate& out=row.mates[m];
   const wchar_t* name=r.display[0]?r.display:r.name;WideCharToMultiByte(CP_UTF8,0,name,-1,out.name,sizeof(out.name),nullptr,nullptr);out.name[sizeof(out.name)-1]=0;
   out.userid=r.userid;out.bot=r.bot?1:0;out.local=(r.userid==localUid&&!r.bot)?1:0;out.score=row.scoreEnabled?keys[m].primary:0;
   memcpy(out.stats,r.st,sizeof(r.st));memcpy(out.headshots,r.hsKill,sizeof(r.hsKill));}
@@ -43923,16 +43855,11 @@ static void ChapStatsScoreHudPush(int uid, int before, int after, int kind, int 
 	g_csScoreToast[g_csScoreToastN++] = { after - before, kind, stat, detail, now };
 }
 
-static void ChapStatsSetClear(ChapStatsSet& s) {
-	s.n = 0;
-}
-
-
 static void ChapStatsClearAll() {
 	g_mainUiBattlePending = false;
 	ChapStatsScoreHudClear();
-	ChapStatsSetClear(g_csLive);
-	ChapStatsSetClear(g_csSnap);
+	ChapStatsSetClear(ChapStatsLiveRecords());
+	ChapStatsSetClear(ChapStatsFrozenRecords());
 	g_csSnapValid = false;
 	g_csSnapAt = 0;
 	g_csSnapMap[0] = 0;
@@ -43951,12 +43878,6 @@ static void ChapStatsClearAll() {
 	memset(g_csTankDupUid, 0, sizeof(g_csTankDupUid));
 	g_csTankDupNext = 0;
 	ChapStatsNatRelease();
-}
-
-static bool ChapStatsRecAny(const ChapStatsRec& r) {
-	for (int i = 0; i < kCsStatN; ++i)
-		if (r.st[i]) return true;
-	return false;
 }
 
 static void ChapStatsFillIdentity(ChapStatsRec& r, int ent, const PlayerInfo& pi) {
@@ -43979,81 +43900,18 @@ static void ChapStatsFillIdentity(ChapStatsRec& r, int ent, const PlayerInfo& pi
 		r.survivor = true;
 }
 
-// Keep same-character survivors as separate rows; suffix only identical labels.
-// Bounded by the 32 player slots and called on refresh/freeze, never every Paint.
-static void ChapStatsUniqueNames(ChapStatsSet& s) {
-	const int n = (s.n >= 0 && s.n <= kCsRecMax) ? s.n : 0;
-	for (int i = 0; i < n; ++i) {
-		ChapStatsRec& r = s.rec[i];
-		const wchar_t* base = r.name[0] ? r.name : L"?";
-		if (!r.survivor) {
-			wcsncpy(r.display, base, 47);
-			r.display[47] = 0;
-			r.fitPx = 0;
-			continue;
-		}
-		int occurrence = 0;
-		for (int j = 0; j < i; ++j)
-			if (s.rec[j].survivor
-				&& !wcscmp(s.rec[j].name[0] ? s.rec[j].name : L"?", base)) ++occurrence;
-		if (!occurrence) {
-			wcsncpy(r.display, base, 47);
-			r.display[47] = 0;
-			r.fitPx = 0;
-			continue;
-		}
-		int suffix = occurrence;
-		for (;;) {
-			swprintf_s(r.display, 48, L"%s (%d)", base, suffix);
-			bool collision = false;
-			for (int j = 0; j < i; ++j)
-				if (s.rec[j].survivor && !wcscmp(s.rec[j].display, r.display)) { collision = true; break; }
-			if (!collision) {
-				for (int j = i + 1; j < n; ++j)
-					if (s.rec[j].survivor
-						&& !wcscmp(s.rec[j].name[0] ? s.rec[j].name : L"?", r.display)) { collision = true; break; }
-			}
-			if (!collision || suffix >= 99) break;
-			++suffix;
-		}
-		r.fitPx = 0;
-	}
-}
-
-static void ChapStatsInvalidateNameFit() {
-	for (int i = 0; i < g_csLive.n && i < kCsRecMax; ++i) g_csLive.rec[i].fitPx = 0;
-	for (int i = 0; i < g_csSnap.n && i < kCsRecMax; ++i) g_csSnap.rec[i].fitPx = 0;
-}
-
-// Slot for a new userid when all 32 are used: only a record with no stats that is
-// no longer present may be recycled (never hands old numbers to a newcomer).
-static int ChapStatsEvictSlot(ChapStatsSet& s) {
-	for (int i = 0; i < s.n; ++i)
-		if (!s.rec[i].present && !ChapStatsRecAny(s.rec[i])) return i;
-	return -1;
-}
-
 static ChapStatsRec* ChapStatsRecFor(int uid) {
 	if (uid <= 0) return nullptr;
-	ChapStatsSet& s = g_csLive;
-	if (s.n < 0 || s.n > kCsRecMax) s.n = 0;
-	for (int i = 0; i < s.n; ++i)
-		if (s.rec[i].userid == uid) return &s.rec[i];
+	if (ChapStatsRec* r = ChapStatsFindLiveRecord(uid)) return r;
 	const int ent = EngPlayerForUserID(uid);
 	if (ent <= 0 || ent > 32) return nullptr;
 	PlayerInfo pi{};
 	if (!EngPlayerInfo(ent, &pi) || pi.userid != uid) return nullptr;
-	int slot = s.n < kCsRecMax ? s.n : ChapStatsEvictSlot(s);
-	if (slot < 0) return nullptr;
-	if (slot == s.n) ++s.n;
-	ChapStatsRec& r = s.rec[slot];
-	memset(&r, 0, sizeof(r));
-	r.userid = uid;
-	r.ch = -1;
-	r.present = true;
-	ChapStatsFillIdentity(r, ent, pi);
-	ChapStatsUniqueNames(s);
-	return &r;
+	ChapStatsRec* r = ChapStatsAllocateLiveRecord(uid);
+	if (!r) return nullptr;
+	ChapStatsFillIdentity(*r, ent, pi);
+	ChapStatsUniqueNames(ChapStatsLiveRecords());
+	return r;
 }
 
 static bool ChapStatsUidIsSurvivor(int uid) {
@@ -44089,10 +43947,7 @@ static void ChapStatsBumpDamage(int uid, int damage) {
 	if (!r) return;
 	const bool toast = ChapStatsScoreHudCaptureWanted(uid);
 	const int before = toast ? ChapStatsScoreTotal(*r) : 0;
-	if (damage > 0x7fffffff - r->st[kCsFfDamage])
-		r->st[kCsFfDamage] = 0x7fffffff;
-	else
-		r->st[kCsFfDamage] += damage;
+	ChapStatsAddDamage(*r, kCsFfDamage, damage);
 	if (toast)
 		ChapStatsScoreHudPush(uid, before, ChapStatsScoreTotal(*r),
 			kCsToastPenalty, kCsFfDamage, kCsDetailNone);
@@ -44102,10 +43957,7 @@ static void ChapStatsBumpTakenDamage(int uid, int damage) {
 	if (damage <= 0) return;
 	ChapStatsRec* r = ChapStatsRecFor(uid);
 	if (!r) return;
-	if (damage > 0x7fffffff - r->st[kCsFfDamageTaken])
-		r->st[kCsFfDamageTaken] = 0x7fffffff;
-	else
-		r->st[kCsFfDamageTaken] += damage;
+	ChapStatsAddDamage(*r, kCsFfDamageTaken, damage);
 }
 
 // AI Tank deaths may arrive as player_death(Tank) and tank_killed: credit once.
@@ -44454,7 +44306,7 @@ static void ChapStatsOnEvent(const char* n, void* ev) {
 			// bind on the event thread (Surface / material work stays on Paint).
 			if (g_csFreezePending) ChapStatsFreezeData(false);
 			ChapStatsScoreHudClear();
-			ChapStatsSetClear(g_csLive);
+			ChapStatsSetClear(ChapStatsLiveRecords());
 			g_csFrozenThisRound = false;
 			g_csFreezePending = false;
 			memset(g_csTankDupUid, 0, sizeof(g_csTankDupUid));
@@ -44474,7 +44326,7 @@ static void ChapStatsOnEvent(const char* n, void* ev) {
 		else if (!strcmp(n, "mission_lost")) {
 			// Wipe: this attempt is not settled; the restart's round_start clears it.
 			ChapStatsScoreHudClear();
-			ChapStatsSetClear(g_csLive);
+			ChapStatsSetClear(ChapStatsLiveRecords());
 			g_csFreezePending = false;
 			g_csFrozenThisRound = true; // nothing to freeze until the next round_start
 		}
@@ -44486,7 +44338,7 @@ static void ChapStatsOnEvent(const char* n, void* ev) {
 
 // Paint thread, bounded 1..32: presence, survivor flag, character and names.
 static void ChapStatsRefreshPlayers() {
-	ChapStatsSet& s = g_csLive;
+	ChapStatsSet& s = ChapStatsLiveRecords();
 	if (s.n < 0 || s.n > kCsRecMax) s.n = 0;
 	for (int i = 0; i < s.n; ++i) s.rec[i].present = false;
 	if (!g_entlist) return;
@@ -44551,8 +44403,9 @@ static int ChapStatsQuietScale(int sw, int sh, int designW, int designH, int max
 static bool ChapStatsEnsureFonts(int sc, bool allowCreate);
 
 static void ChapStatsWarmDesign(int* designW, int* designH, int* maxWidthPct) {
+	const ChapStatsSet& frozenRecords = ChapStatsFrozenRecords();
 	if (!designW || !designH || !maxWidthPct) return;
-	const int n = (g_csSnap.n >= 0 && g_csSnap.n <= kCsRecMax) ? g_csSnap.n : 0;
+	const int n = (frozenRecords.n >= 0 && frozenRecords.n <= kCsRecMax) ? frozenRecords.n : 0;
 	const int total = n; // FreezeData snapshots only present survivor rows.
 	const int maxRows = g_chapStatsMaxRows <= 4 ? 4 : (g_chapStatsMaxRows <= 8 ? 8 : (g_chapStatsMaxRows <= 12 ? 12 : 16));
 	const int shown = total < maxRows ? total : maxRows;
@@ -44648,41 +44501,7 @@ static void ChapStatsFreezeData(bool refreshPlayers) {
 		MainUiHubCaptureLive(0);
 		g_mainUiBattlePending = false;
 	}
-	// Keep every currently present userid as its own row, including survivors that
-	// share a character. Preserve the old takeover behavior only for absent records:
-	// their counters may fold into one present same-character row.
-	{
-		ChapStatsSet out{};
-		out.n = 0;
-		int slotByCh[8];
-		for (int i = 0; i < 8; ++i) slotByCh[i] = -1;
-		const int n = (g_csLive.n >= 0 && g_csLive.n <= kCsRecMax) ? g_csLive.n : 0;
-		auto mergeSt = [](ChapStatsRec& dst, const ChapStatsRec& src) {
-			for (int s = 0; s < kCsStatN; ++s) dst.st[s] += src.st[s];
-			for (int s = 0; s <= kCsWitch; ++s) dst.hsKill[s] += src.hsKill[s];
-		};
-		for (int i = 0; i < n; ++i) {
-			const ChapStatsRec& src = g_csLive.rec[i];
-			if (!src.present || !src.survivor) continue;
-			if (out.n >= kCsRecMax) continue;
-			const int slot = out.n++;
-			out.rec[slot] = src;
-			if (src.ch >= 0 && src.ch < 8 && slotByCh[src.ch] < 0)
-				slotByCh[src.ch] = slot;
-		}
-		for (int i = 0; i < n; ++i) {
-			const ChapStatsRec& src = g_csLive.rec[i];
-			if (src.present || !src.survivor || src.ch < 0 || src.ch > 7) continue;
-			bool any = false;
-			for (int s = 0; s < kCsStatN; ++s) if (src.st[s]) { any = true; break; }
-			if (!any) continue;
-			const int slot = slotByCh[src.ch];
-			if (slot < 0) continue; // no present owner of this character — drop (left the squad)
-			mergeSt(out.rec[slot], src);
-		}
-		g_csSnap = out;
-		ChapStatsUniqueNames(g_csSnap);
-	}
+	ChapStatsFreezeRecords();
 	g_csSnapValid = true;
 	g_csSnapAt = GetTickCount();
 	g_csWarmSnapAt = 0;
@@ -44694,7 +44513,7 @@ static void ChapStatsFreezeData(bool refreshPlayers) {
 	MapHudCopyDisplayNames(g_elimLastMap, g_csSnapCampaign, 64, g_csSnapChapter, 64);
 	// Account for the next chapter immediately — do not wait for round_start.
 	// Human userid is stable across maps; bots get new userids — both must wipe.
-	ChapStatsSetClear(g_csLive);
+	ChapStatsSetClear(ChapStatsLiveRecords());
 	ChapStatsScoreHudClear();
 	memset(g_csTankDupUid, 0, sizeof(g_csTankDupUid));
 	g_csTankDupNext = 0;
@@ -44994,15 +44813,16 @@ static void ChapStatsNativeTick() {
 
 // Every Paint (before the in-game return). O(1) when off and idle.
 static void ChapStatsTick() {
+	const ChapStatsSet& liveRecords = ChapStatsLiveRecords();
 	if (!g_optChapStats) {
 		g_mainUiBattlePending = false;
-		if (g_csLive.n || g_csSnapValid || g_csHeld || g_csFreezePending)
+		if (liveRecords.n || g_csSnapValid || g_csHeld || g_csFreezePending)
 			ChapStatsClearAll();
 		return;
 	}
 	if (!g_engine || !EngConnected()) {
 		g_mainUiBattlePending = false;
-		if (g_csLive.n || g_csSnapValid || g_csHeld || g_csFreezePending)
+		if (liveRecords.n || g_csSnapValid || g_csHeld || g_csFreezePending)
 			ChapStatsClearAll();
 		return;
 	}
@@ -45029,7 +44849,7 @@ static void ChapStatsTick() {
 		g_csSnapValid = false;
 		g_csFrozenThisRound = false; // next chapter's map_transition may freeze again
 		g_csSettleArmed = false;
-		ChapStatsSetClear(g_csSnap);
+		ChapStatsSetClear(ChapStatsFrozenRecords());
 		if (g_csNat.pan || g_csNatRoot || g_csNatTries)
 			ChapStatsNatRelease();
 	}
@@ -45146,12 +44966,6 @@ static bool ChapStatsScoreHudEnsureFonts(int sc, bool allowCreate) {
 	return g_csScoreFontNum && g_csScoreFontSmall;
 }
 
-static int ChapStatsKills(const ChapStatsRec& r) {
-	int k = 0;
-	for (int i = kCsCi; i <= kCsTank; ++i) k += r.st[i];
-	return k;
-}
-
 static int ChapStatsHsKillSum(const ChapStatsRec& r) {
 	int h = 0;
 	for (int i = kCsCi; i <= kCsWitch; ++i) h += r.hsKill[i];
@@ -45165,54 +44979,9 @@ static int ChapStatsSiKills(const ChapStatsRec& r) {
 	return k;
 }
 
-struct ChapStatsScoreParts {
-	// Fixed-point hundredths: all scoring views and toast deltas share this unit.
-	int kills, hs, siKills, siHs, support, penalty, special, dmg, total;
-};
-
-// Per full 100 damage (floor: 879 Tank with tank_dmg_per_100=1 -> +8).
-static int ChapStatsDmgScoreCents(const ChapStatsRec& r) {
-	int tank = r.st[kCsTankDmg];
-	int witch = r.st[kCsWitchDmg];
-	if (tank < 0) tank = 0;
-	if (witch < 0) witch = 0;
-	const ChapStatsScoreW& w = g_csScore;
-	return (tank / 100 * w.tankDmgPer100 + witch / 100 * w.witchDmgPer100) * 100;
-}
-
 static ChapStatsScoreParts ChapStatsScoreOf(const ChapStatsRec& r) {
-	const ChapStatsScoreW& w = g_csScore;
-	ChapStatsScoreParts p{};
-	for (int k = kCsCi; k <= kCsWitch; ++k) {
-		const bool si = k >= kCsSmoker && k <= kCsCharger;
-		if (!(si ? g_optChapStatsSi : g_optChapStatsKills)) continue;
-		const int base = ChapStatsKillBasePts(w, k);
-		p.kills += r.st[k] * base * 100;
-		// Keep the fractional bonus: base 1 with hs_mul 125 is 25 cents.
-		p.hs += r.hsKill[k] * base * (w.hsMul - 100);
-		if (si) {
-			p.siKills += r.st[k] * base * 100;
-			p.siHs += r.hsKill[k] * base * (w.hsMul - 100);
-		}
-	}
-	if (g_optChapStatsDmg)
-		p.dmg = ChapStatsDmgScoreCents(r);
-	if (g_optChapStatsTeam) {
-		p.support = (r.st[kCsRevive] * w.revive + r.st[kCsDefib] * w.defib
-			+ r.st[kCsHeal] * w.heal + r.st[kCsRescue] * w.rescue) * 100;
-		p.penalty = (r.st[kCsPinned] * w.pinned + r.st[kCsIncap] * w.incap + r.st[kCsDeath] * w.death) * 100
-			- skeeto_damage::FriendlyFirePenaltyCents(r.st[kCsFfDamage], w.ffDmgMul);
-	}
-	if (g_optChapStatsSpecial) {
-		// Plain melee SI only: knife skeet / level already pay their own bonus.
-		int plainMelee = r.st[kCsMeleeSi] - r.st[kCsMeleeSkeet] - r.st[kCsChargerLevel];
-		if (plainMelee < 0) plainMelee = 0;
-		p.special = (plainMelee * w.meleeSi + r.st[kCsSkeet] * w.skeet
-			+ r.st[kCsMeleeSkeet] * w.meleeSkeet + r.st[kCsCrownMelee] * w.crownMelee
-			+ r.st[kCsTongueCut] * w.tongueCut + r.st[kCsChargerLevel] * w.chargerLevel) * 100;
-	}
-	p.total = p.kills + p.hs + p.support + p.penalty + p.special + p.dmg;
-	return p;
+	return ChapStatsComputeScore(r, g_csScore,
+		{ g_optChapStatsKills, g_optChapStatsSi, g_optChapStatsDmg, g_optChapStatsTeam, g_optChapStatsSpecial });
 }
 
 static int ChapStatsScoreTotal(const ChapStatsRec& r) {
@@ -45956,7 +45725,7 @@ static bool ChapStatsPaint(bool quiet) {
 		ChapStatsRefreshPlayers();
 	}
 	if (!quiet) TabAvatarUploadTick();
-	const ChapStatsSet& S = live ? g_csLive : g_csSnap;
+	const ChapStatsSet& S = live ? ChapStatsLiveRecords() : ChapStatsFrozenRecords();
 	const int setN = (S.n >= 0 && S.n <= kCsRecMax) ? S.n : 0;
 	const DWORD base = live ? (preview ? 0u : g_csHeldAt) : g_csSnapAt;
 	const DWORD elapsed = now - base;
@@ -46506,10 +46275,11 @@ static void ChapStatsScoreHudPaint() {
 	}
 	g_csScoreToastN = write;
 	int total = 0;
-	const int n = (g_csLive.n >= 0 && g_csLive.n <= kCsRecMax) ? g_csLive.n : 0;
+	const ChapStatsSet& liveRecords = ChapStatsLiveRecords();
+	const int n = (liveRecords.n >= 0 && liveRecords.n <= kCsRecMax) ? liveRecords.n : 0;
 	for (int i = 0; i < n; ++i) {
-		if (g_localUserId > 0 && g_csLive.rec[i].userid == g_localUserId) {
-			total = ChapStatsScoreTotal(g_csLive.rec[i]);
+		if (g_localUserId > 0 && liveRecords.rec[i].userid == g_localUserId) {
+			total = ChapStatsScoreTotal(liveRecords.rec[i]);
 			break;
 		}
 	}

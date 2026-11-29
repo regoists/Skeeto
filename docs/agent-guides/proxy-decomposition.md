@@ -68,6 +68,7 @@
 | `skeeto_settings_registry.*` / `skeeto_menu_page_registry.*` | Settings/菜单登记表 |
 | `skeeto_style.cpp/.h` | TAB 与章节统计共用的面板样式 |
 | `skeeto_tab_input.cpp/.h` | **已链接**，持有 TAB 开关、双击设置及两组绑定状态，按现有游戏线程路径切换 Skeeto 面板和原生计分板。定向验证为 `tools/test_tab_input.py` |
+| `skeeto_chapstats_model.cpp/.h` | **已链接**，持有章节统计记录与结算快照，负责槽位、同名处理、快照合并和计分。事件采集、头像与面板展示仍在总线 |
 | `skeeto_tex_xhair.h` | VTF 准星 per-mat 调参类型 |
 | `skeeto_overlay_window.cpp/.h` | **已链接**，持有共享 GDI+ 会话，实现独立 HUD 的原生窗口与位图生命周期 |
 | `skeeto_xhair_window.cpp/.h` | **已链接**，持有原生准星窗口和提交缓存，处理 Win32 消息、位图提交和销毁 |

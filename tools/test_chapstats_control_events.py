@@ -72,8 +72,9 @@ class ChapterControlEvents(unittest.TestCase):
     def test_carry_pummel_release_and_score_toasts(self):
         source = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
         code = '#include <windows.h>\n#include <cstdint>\n#include <cstdio>\n#include <cstring>\n'
-        for pattern in (r'^enum \{\s*\n\s*kCsCi', r'^struct ChapStatsRec \{',
-                r'^enum ChapStatsScoreToastKind', r'^enum ChapStatsScoreDetail'):
+        model = ROOT / 'src/skeeto/core/skeeto_chapstats_model.h'
+        code += f'#include "{model.as_posix()}"\n'
+        for pattern in (r'^enum ChapStatsScoreToastKind', r'^enum ChapStatsScoreDetail'):
             code += block(source, pattern) + ';\n'
         code += HARNESS + block(source, r'^static void ChapStatsBump\(')
         dispatch = block(source, r'^static void ChapStatsOnEvent\(const char\* n, void\* ev\) \{')
