@@ -99,6 +99,7 @@ cl /nologo /LD /MT /O2 /Oy- /EHsc /std:c++17 /utf-8 /W3 /wd4100 /wd4244 /wd4458 
   "%~dp0core\skeeto_voice_hud.cpp" ^
   "%~dp0core\skeeto_tank_notice_hud.cpp" ^
   "%~dp0core\skeeto_memory_si_settings.cpp" ^
+  "%~dp0core\skeeto_si_presence_hud.cpp" ^
   "%~dp0core\skeeto_route_progress_hud.cpp" ^
   "%~dp0core\skeeto_director_phase_hud.cpp" ^
   "%~dp0core\skeeto_killstreak_hud.cpp" ^

@@ -9,11 +9,14 @@ def function(source, signature):
     return source[at:end]
 def main():
     source=(ROOT/"src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8")
+    si_source=(ROOT/"src/skeeto/core/skeeto_si_presence_hud.cpp").read_text(encoding="utf-8")
+    resource_header=(ROOT/"src/skeeto/core/skeeto_player_resource.h").read_text(encoding="utf-8")
     globals=source[source.index("struct ThrowNoticeProp {"):source.index("static void ThrowNoticeHudPump();")]
     packet=source[source.index("struct RecvProxyDataPod {"):source.index("// Recv thread: original proxy first")]
     fixture=r'''#define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -68,7 +71,13 @@ static int candidateModel=274,candidateEffects=0;static unsigned candidateOwner=
 static bool candidateExists=true,candidateReadable=true;static unsigned candidateReads=0;
 static constexpr int kEfNoDraw=32;
 static ClientClass* EntClientClass(int){return candidateClass;}
-static void* EntGet(int){return candidateExists?&candidateModel:nullptr;}
+struct FallbackPlayer {int team;int zombieClass;uint8_t life;uint8_t ghost;};
+static FallbackPlayer fallback[33]{};
+static bool fallbackActive=false;
+static void* EntGet(int slot){
+    if(fallbackActive)return slot>=1&&slot<=32&&fallback[slot].team?&fallback[slot]:nullptr;
+    return candidateExists?&candidateModel:nullptr;
+}
 template<class T> static bool EntRead(void*,int offset,T* out){
     ++candidateReads;if(!candidateReadable)return false;
     *out=static_cast<T>(offset==g_offModelIndex?candidateModel:offset==g_offEffects?candidateEffects:candidateOwner);return true;
@@ -91,6 +100,12 @@ static void CandidateTests(){
     fixture+=r'''
 static int g_siPresenceTotal=4,g_siPresenceSmokers=2;static bool g_siPresenceHaveSample=true;
 static DWORD g_siPresenceHudSampleAt=10000;static bool g_hudPostMissionQuiet=false;
+static std::atomic_bool g_siPresenceResetPending{false};
+static int g_offTeam=offsetof(FallbackPlayer,team),g_offZombieClass=offsetof(FallbackPlayer,zombieClass);
+static int g_offLifeState=offsetof(FallbackPlayer,life),g_offIsGhost=offsetof(FallbackPlayer,ghost);
+static bool EntReadable(void* entity){return entity!=nullptr;}
+static void* EntNetworkable(int slot){return EntGet(slot);}
+static bool PtrCommitted(const void* address){return address!=nullptr;}
 static bool EngInGame(){return g_paintInGame.load();}static bool EngDrawingLoading(){return g_paintLoading.load();}
 struct PrField {int base;};
 static PrField g_tbPrTeam{0},g_tbPrAlive{1},g_tbPrZc{2},g_tbPrGhost{3},g_tbPrConnected{4};
@@ -98,10 +113,13 @@ static int slots[33][5]{};
 static void TabPrResolveOffsets(){}
 static void* TabPrEntity(){return slots;}
 static bool TabPrRead(void*,PrField field,int slot,int* out){*out=slots[slot][field.base];return true;}
-'''+function(source,"static void SiPresenceHudResetSample() {")
-    sample=function(source,"static void SiPresenceHudSampleImpl() {")
-    # Exercise the production PlayerResource branch, including disconnected slots.
-    fixture+=sample[:sample.index("\t// Fallback: entity slots")]+"}\n"
+'''+function(resource_header,"struct TabPrInfectedRow")+";\n"
+    fixture+=function(source,"void* TabPrFindInfectedResource() {")+"\n"
+    fixture+=function(source,"bool TabPrReadInfected(")+"\n"
+    fixture+=function(si_source,"void SiPresenceHudResetSample() {")+"\n"
+    fixture+=function(si_source,"void SiPresenceHudRequestReset() {")+"\n"
+    fixture+=function(si_source,"void SiPresenceHudPumpReset() {")+"\n"
+    fixture+=function(si_source,"static void SiPresenceHudSampleImpl() {")+"\n"
     fixture+=r'''
 static void NativeModel(const void* data,void*,void* out){*static_cast<int*>(out)=static_cast<const RecvProxyDataPod*>(data)->valueInt;}
 int main(){
@@ -152,6 +170,15 @@ int main(){
     fakeNow+=500;SiPresenceHudSampleImpl();require(g_siPresenceTotal==0&&g_siPresenceHaveSample,"restart stale alive/class fields cannot count disconnected slots");
     slots[6][4]=1;slots[6][2]=1;fakeNow+=500;SiPresenceHudSampleImpl();require(g_siPresenceTotal==1&&g_siPresenceSmokers==1,"reconnected slot resumes counting");
     g_paintLoading=true;g_siPresenceTotal=5;SiPresenceHudSampleImpl();require(!g_siPresenceTotal,"loading clears count residue");
+    require(!g_siPresenceHaveSample,"loading invalidates the presentation sample");
+    g_paintLoading=false;fallbackActive=true;g_tbPrConnected.base=-1;
+    fallback[1]={3,1,0,0};fallback[2]={3,8,0,0};fallback[3]={3,1,0,1};fallback[4]={3,4,1,0};
+    SiPresenceHudSampleImpl();
+    require(g_siPresenceTotal==2&&g_siPresenceSmokers==1&&g_siPresenceHaveSample,"entity fallback excludes ghosts and dead slots");
+    SiPresenceHudRequestReset();require(g_siPresenceHaveSample,"event publication does not touch the Paint snapshot");
+    SiPresenceHudPumpReset();require(!g_siPresenceHaveSample&&!g_siPresenceHudSampleAt,"Paint consumes a pending reset");
+    SiPresenceHudSampleImpl();SiPresenceHudPumpReset();
+    require(g_siPresenceHaveSample,"the same request is consumed only once");
     std::puts("PASS notice lifecycle: single baseline, passive late laser, bounded flood, close, stale disconnected SI and recount");
 }
 '''

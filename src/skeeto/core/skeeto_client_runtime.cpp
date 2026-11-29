@@ -24,6 +24,8 @@
 #include "skeeto_voice_hud.h"
 #include "skeeto_voice_hud_externs.h"
 #include "skeeto_memory_si_settings.h"
+#include "skeeto_si_presence_hud.h"
+#include "skeeto_player_resource.h"
 #include "skeeto_tank_notice_hud.h"
 #include "skeeto_route_progress_hud.h"
 #include "skeeto_director_phase_hud.h"
@@ -507,8 +509,6 @@ static void CheckpointDmgPaintPump();
 static void CheckpointDmgReset();
 static void ElimCkptPaintPump();
 static void ChapStatsCkptPaintPump();
-static void SiPresenceHudSampleImpl();
-static void SiPresenceHudResetSample();
 static bool CkptZombieKillsReady();
 static bool CkptReadIntField(void* e, int off, int* out);
 static bool CkptReadZombieKills(void* e, int out[kCkptZkN]);
@@ -657,7 +657,6 @@ static void MemoryHudWorkerPump();
 static void MemoryDatacachePump();
 static void SkCmd_ClearDatacache(int*);
 static void MemoryHudPaint();
-static void SiPresenceHudPaint();
 static void HudHideTick();
 static void HudHideInvalidate();
 static void HudHideRestore();
@@ -1402,15 +1401,7 @@ static void* g_memoryDataCache = nullptr;
 static bool g_memoryDcFaulted = false;
 // Active SI counters. Only enabled metrics trigger a bounded 1..32 player-slot
 // sample once per second; no general entity-table traversal is used.
-unsigned long g_siPresenceHudFontId = 0;
-int g_siPresenceHudFontTall = 0;
-unsigned long g_siPresenceHudBigFontId = 0;
-int g_siPresenceHudBigFontTall = 0;
-DWORD g_siPresenceHudSampleAt = 0;
-int g_siPresenceTotal = 0;
-int g_siPresenceSmokers = 0;
-bool g_siPresenceHaveSample = false;
-static std::atomic<bool> g_siPresenceResetPending{false};
+
 // Extra HUD: speed / round timer / hidehud bits.
 static bool g_optHudHide = false;
 static bool g_optHudHideTeam = false;
@@ -3428,12 +3419,6 @@ static void CacheOffloadHudInvalidateFont() {
 	g_cacheHudDirty = true;
 }
 
-static void SiPresenceHudInvalidateFont() {
-	g_siPresenceHudFontId = 0;
-	g_siPresenceHudFontTall = 0;
-	g_siPresenceHudBigFontId = 0;
-	g_siPresenceHudBigFontTall = 0;
-}
 
 void ClampKillFeed() {
 	if (g_killFeedAlign < 0) g_killFeedAlign = 0;
@@ -5405,10 +5390,7 @@ static void LoadSettings() {
 	g_memoryHudSampleAt = 0;
 	g_memoryHudHaveSample = false;
 	SiPresenceHudSettingsResetDefaults();
-	g_siPresenceHudSampleAt = 0;
-	g_siPresenceTotal = 0;
-	g_siPresenceSmokers = 0;
-	g_siPresenceHaveSample = false;
+	SiPresenceHudResetSample();
 	g_optHudHide = false;
 	g_optHudHideTeam = false;
 	g_optHudHideWep = false;
@@ -6766,10 +6748,6 @@ static void MemoryHudNudgeScreen(int dx, int dy) {
 		g_memoryHudAlign, dx, dy);
 }
 
-static void SiPresenceHudNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_siPresenceHudAbs, &g_siPresenceHudOffX, &g_siPresenceHudOffY,
-		g_siPresenceHudAlign, dx, dy);
-}
 
 static void* EvVt(void* ev, int idx) { return (*(void***)ev)[idx]; }
 
@@ -13123,7 +13101,7 @@ static void IdleSwapHudOnSwapEvent(const char* evName, int playerUid, int botUid
 }
 
 static void HudPostMissionQuietBegin(const char* why) {
-	g_siPresenceResetPending.store(true, std::memory_order_release);
+	SiPresenceHudRequestReset();
 	g_hudTransitionQuiet.store(true, std::memory_order_relaxed);
 	if (g_hudPostMissionQuiet) return;
 	g_hudPostMissionQuiet = true;
@@ -13143,7 +13121,7 @@ static void HudPostMissionQuietClear(const char* why) {
 
 static void HudMapEnterStableArm(const char* why) {
 	g_localDebugHitboxesApplied = false;
-	g_siPresenceResetPending.store(true, std::memory_order_release);
+	SiPresenceHudRequestReset();
 	if (g_optLaserRoundNotice) LaserRoundPost(1); // LevelInit also covers loads with no loading Paint.
 	if (why && !strcmp(why, "LevelInit"))
 		g_mapRoundStartSeen = false;
@@ -14655,7 +14633,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	LocalNoFallSync();
 	MapHudMissionPump((g_optMapHud || TabBoardEnabled() || g_optChapStats || EscUiWantsMapInfo()) && SkeetoFeaturesOn() && g_paintInGame.load(std::memory_order_relaxed) ? ReadMpGamemode() : nullptr);
 	FastLoadGamePump(); // Main/Paint-only configuration; closed path is O(1).
-	if (g_siPresenceResetPending.exchange(false, std::memory_order_acq_rel)) SiPresenceHudResetSample();
+	SiPresenceHudPumpReset();
 	ThrowNoticeHudPump();
 	MainUiQuickTestLoadoutPump();
 	ViewModelGamePump();
@@ -14798,7 +14776,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		if (customHudVisible && HudWantsDraw(g_optNetGraphHud, kMenuPageNetGraphHud)) NetGraphHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optMemoryHud, kMenuPageMemoryHud)) MemoryHudPaint();
 		if (customHudVisible && CacheOffloadHudWanted()) CacheOffloadHudPaint();
-		if (customHudVisible && HudWantsDraw(g_optSiPresenceTotal || g_optSiPresenceSmoker, kMenuPageSiPresenceHud)) SiPresenceHudPaint();
+		if (customHudVisible && HudWantsDraw(g_optSiPresenceTotal || g_optSiPresenceSmoker, kMenuPageSiPresenceHud)) SiPresenceHudPaint(kMenuPageSiPresenceHud);
 		if (customHudVisible && HudWantsDraw(g_optSpeed, 13)) SpeedPaintHud();
 		if (customHudVisible && HudWantsDraw(g_optTimer, 14)) TimerPaintHud();
 		if (customHudVisible && (HudWantsDraw(g_optFinaleRescueHud, 32) || g_finaleRescueActive)) FinaleRescueHudPaint();
@@ -19656,89 +19634,6 @@ static void CacheOffloadHudPaint() {
 			i == 0 ? RGB(119, 228, 208) : RGB(229, 234, 236), c.values[i]);
 	}
 }
-static void SiPresenceHudSample() {
-	SiPresenceHudSampleImpl();
-}
-
-static COLORREF SiPresenceTotalColor(int count) {
-	if (count <= 0) return RGB(196, 204, 208);
-	if (count <= 3) return RGB(76, 222, 126);
-	// The requested ranges overlap at six; the higher-alert orange tier wins.
-	if (count < 6) return RGB(190, 224, 74);
-	if (count <= 8) return RGB(248, 154, 58);
-	return RGB(190, 112, 238);
-}
-
-static COLORREF SiPresenceSmokerColor(int count) {
-	return count > 0 ? RGB(238, 78, 82) : RGB(196, 204, 208);
-}
-
-static void SiPresenceHudPaint() {
-	const bool preview = HudMenuPage(kMenuPageSiPresenceHud);
-	if (!HudWantsDraw(g_optSiPresenceTotal || g_optSiPresenceSmoker, kMenuPageSiPresenceHud)) return;
-	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
-	if (!g_engine || !EngInGame() || !MenuEnsureSurf()) return;
-	if (g_optSiPresenceTotal || g_optSiPresenceSmoker) SiPresenceHudSample();
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh)) return;
-	const bool showTotal = g_optSiPresenceTotal || preview;
-	const bool showSmoker = g_optSiPresenceSmoker || preview;
-	const int cells = (showTotal ? 1 : 0) + (showSmoker ? 1 : 0);
-	if (cells <= 0) return;
-	const int sc = HudClampScale(g_siPresenceHudScale);
-	const int labelPx = HudScalePx(g_siPresenceHudLayoutFont, sc);
-	const int bigPx = HudScalePx(g_siPresenceHudLayoutFont + 12, sc);
-	const unsigned long labelFont = HudAcquireLayoutFont(labelPx,
-		&g_siPresenceHudFontId, &g_siPresenceHudFontTall, 700);
-	const unsigned long bigFont = HudAcquireLayoutFont(bigPx,
-		&g_siPresenceHudBigFontId, &g_siPresenceHudBigFontTall, 800);
-	if (!labelFont || !bigFont) return;
-	const int pad = HudScalePx(7, sc);
-	const int titleH = labelPx + HudScalePx(5, sc);
-	const int cellW = HudScalePx(92, sc);
-	const int bodyH = bigPx + HudScalePx(12, sc);
-	const int gap = HudScalePx(3, sc);
-	const int panelW = pad * 2 + cells * cellW + (cells - 1) * gap;
-	const int panelH = pad * 2 + titleH + bodyH;
-	int x = 0, y = 0;
-	HudFinalizePos(&g_siPresenceHudAbs, &g_siPresenceHudOffX, &g_siPresenceHudOffY,
-		g_siPresenceHudAlign, sw, sh, panelW, panelH, &x, &y);
-	const COLORREF cyan = RGB(68, 219, 230);
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	// Offset rails and a compact scanner notch intentionally distinguish this
-	// card from the rectangular network/memory readouts.
-	SurfColor(54, 72, 88, 230);
-	SurfFill(x + pad, y + pad + titleH - 1, x + panelW - pad, y + pad + titleH);
-	SurfColor(GetRValue(cyan), GetGValue(cyan), GetBValue(cyan), 230);
-	SurfFill(x, y, x + panelW - HudScalePx(18, sc), y + HudScalePx(2, sc));
-	SurfFill(x + panelW - HudScalePx(13, sc), y, x + panelW, y + HudScalePx(2, sc));
-	HudCornerBrackets(x, y, panelW, panelH, HudScalePx(9, sc), cyan, preview ? 220 : 130);
-	SurfTextAt(labelFont, x + pad, y + pad, RGB(188, 216, 224), L"THREAT SCAN");
-	int cx = x + pad;
-	auto cell = [&](const wchar_t* label, int value, COLORREF color) {
-		const int cy = y + pad + titleH;
-		SurfColor(GetRValue(color), GetGValue(color), GetBValue(color), 34);
-		SurfFill(cx, cy, cx + cellW, cy + bodyH);
-		SurfColor(GetRValue(color), GetGValue(color), GetBValue(color), 210);
-		SurfFill(cx, cy, cx + HudScalePx(2, sc), cy + bodyH);
-		SurfTextAt(labelFont, cx + HudScalePx(7, sc), cy + HudScalePx(4, sc), color, label);
-		wchar_t valueText[16]{};
-		if (g_siPresenceHaveSample || preview)
-			swprintf_s(valueText, 16, L"%d", g_siPresenceHaveSample ? value : (label[0] == L'S' ? 1 : 4));
-		else
-			wcsncpy_s(valueText, 16, L"--", _TRUNCATE);
-		const int valueW = SurfTextWFont(bigFont, valueText);
-		SurfTextAt(bigFont, cx + cellW - HudScalePx(7, sc) - valueW,
-			cy + bodyH - bigPx - HudScalePx(3, sc), color, valueText);
-		cx += cellW + gap;
-	};
-	const int totalForColor = g_siPresenceHaveSample ? g_siPresenceTotal : (preview ? 4 : 0);
-	const int smokerForColor = g_siPresenceHaveSample ? g_siPresenceSmokers : (preview ? 1 : 0);
-	if (showTotal) cell(UiText(UiId::Text_b1024cf3, L"特感"), g_siPresenceTotal, SiPresenceTotalColor(totalForColor));
-	if (showSmoker) cell(L"SMOKER", g_siPresenceSmokers, SiPresenceSmokerColor(smokerForColor));
-}
-
 static void HudMatDropAt(int at) {
 	if (at < 0 || at >= g_hudMatN) return;
 	for (int i = at; i + 1 < g_hudMatN; ++i)
@@ -39618,10 +39513,7 @@ static void MenuProcessKeyImpl(int digit) {
 			return;
 		}
 		if (!g_optSiPresenceTotal && !g_optSiPresenceSmoker) {
-			g_siPresenceHudSampleAt = 0;
-			g_siPresenceTotal = 0;
-			g_siPresenceSmokers = 0;
-			g_siPresenceHaveSample = false;
+			SiPresenceHudResetSample();
 		}
 		ClampSiPresenceHud();
 		SaveSettings();
@@ -41656,73 +41548,6 @@ static bool TabPrRead(void* pr, const TabPrArr& a, int slot, int* out) {
 	return true;
 }
 
-static void* TabPrEntity();
-
-static void SiPresenceHudResetSample() {
-    g_siPresenceHudSampleAt = 0;
-    g_siPresenceHaveSample = false;
-    g_siPresenceTotal = g_siPresenceSmokers = 0;
-}
-static void SiPresenceHudSampleImpl() {
-    // Boundary invalidation precedes the 500ms throttle and any resource reads.
-    // Round-end PlayerResource can still report last-round live infected.
-    if (g_hudPostMissionQuiet || !g_engine || !g_entlist || !EngInGame() || EngDrawingLoading()) {
-        SiPresenceHudResetSample(); return;
-    }
-	const DWORD now = GetTickCount();
-	if (g_siPresenceHudSampleAt && now - g_siPresenceHudSampleAt < 500u) return;
-	g_siPresenceHudSampleAt = now;
-	g_siPresenceHaveSample = false;
-	TabPrResolveOffsets();
-	void* pr = TabPrEntity();
-	int total = 0, smokers = 0;
-	if (pr && g_tbPrTeam.base >= 0 && g_tbPrAlive.base >= 0
-		&& g_tbPrZc.base >= 0 && g_tbPrGhost.base >= 0 && g_tbPrConnected.base >= 0) {
-		for (int i = 1; i <= 32; ++i) {
-			int team = 0, alive = 0, zc = 0, ghost = 0, connected = 0;
-			// Resource entries retain alive/class after a bot disconnects on restart.
-			if (!TabPrRead(pr, g_tbPrConnected, i, &connected) || !connected) continue;
-			if (!TabPrRead(pr, g_tbPrTeam, i, &team)) continue;
-			if (!TabPrRead(pr, g_tbPrAlive, i, &alive)) continue;
-			if (!TabPrRead(pr, g_tbPrZc, i, &zc)) continue;
-			if (!TabPrRead(pr, g_tbPrGhost, i, &ghost)) continue;
-			if (team != 3 || alive == 0 || ghost != 0) continue;
-			if ((zc >= 1 && zc <= 6) || zc == 8) {
-				++total;
-				if (zc == 1) ++smokers;
-			}
-		}
-		g_siPresenceTotal = total;
-		g_siPresenceSmokers = smokers;
-		g_siPresenceHaveSample = true;
-		return;
-	}
-
-	// Fallback: entity slots (PVS-sensitive).
-	if (g_offTeam < 0 || g_offTeam > 0x4000
-		|| g_offZombieClass < 0 || g_offZombieClass > 0x4000
-		|| g_offLifeState < 0 || g_offLifeState > 0x4000
-		|| g_offIsGhost < 0 || g_offIsGhost > 0x4000) return;
-	for (int i = 1; i <= 32; ++i) {
-		void* e = EntGet(i);
-		if (!EntReadable(e) || !EntNetworkable(i)) continue;
-		const int* team = (const int*)((const uint8_t*)e + g_offTeam);
-		const int* zc = (const int*)((const uint8_t*)e + g_offZombieClass);
-		const uint8_t* life = (const uint8_t*)e + g_offLifeState;
-		const uint8_t* ghost = (const uint8_t*)e + g_offIsGhost;
-		if (!PtrCommitted(team) || !PtrCommitted(zc)
-			|| !PtrCommitted(life) || !PtrCommitted(ghost)) continue;
-		if (*team != 3 || *life != 0 || *ghost != 0) continue;
-		if ((*zc >= 1 && *zc <= 6) || *zc == 8) {
-			++total;
-			if (*zc == 1) ++smokers;
-		}
-	}
-	g_siPresenceTotal = total;
-	g_siPresenceSmokers = smokers;
-	g_siPresenceHaveSample = true;
-}
-
 static void* TabPrEntity() {
 	if (g_tbPrIdx > 0) {
 		const char* cn = EntNetClassName(g_tbPrIdx);
@@ -41752,6 +41577,24 @@ static void* TabPrEntity() {
 		g_tbPrRetryAt = now + 3000u;
 	}
 	return nullptr;
+}
+
+void* TabPrFindInfectedResource() {
+	TabPrResolveOffsets();
+	void* pr = TabPrEntity();
+	if (g_tbPrTeam.base < 0 || g_tbPrAlive.base < 0 || g_tbPrZc.base < 0
+		|| g_tbPrGhost.base < 0 || g_tbPrConnected.base < 0) return nullptr;
+	return pr;
+}
+
+bool TabPrReadInfected(void* resource, int slot, TabPrInfectedRow& row) {
+	int connected = 0;
+	// Alive and class can linger after a bot disconnects during restart.
+	return TabPrRead(resource, g_tbPrConnected, slot, &connected) && connected
+		&& TabPrRead(resource, g_tbPrTeam, slot, &row.team)
+		&& TabPrRead(resource, g_tbPrAlive, slot, &row.alive)
+		&& TabPrRead(resource, g_tbPrZc, slot, &row.zombieClass)
+		&& TabPrRead(resource, g_tbPrGhost, slot, &row.ghost);
 }
 
 // ---- Steam avatars -----------------------------------------------------------

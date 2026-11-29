@@ -23,7 +23,7 @@ inline bool PlayerInfoIsBot(const PlayerInfo& pi) {
 extern void* g_engine;
 extern void* g_entlist;
 extern int g_offTeam, g_offHealth, g_offMaxHealth, g_offLifeState, g_offClip1;
-extern int g_offZombieClass, g_offTankLookAtPlayer;
+extern int g_offZombieClass, g_offIsGhost, g_offTankLookAtPlayer;
 extern int g_offUpgradeBitVec, g_offUpgradedAmmo, g_offHasDualWeapons;
 extern int g_offAmmoType, g_offMyWeapons, g_offAmmo, g_offHanging, g_offThirdStrike;
 extern int g_offHealthBuffer, g_offHealthBufferTime, g_offClientIntensity;
