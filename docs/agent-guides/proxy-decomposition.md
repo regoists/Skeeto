@@ -70,7 +70,8 @@
 | `skeeto_tex_xhair.h` | VTF 准星 per-mat 调参类型 |
 | `skeeto_overlay_window.cpp/.h` | **已链接**，持有共享 GDI+ 会话，实现独立 HUD 的原生窗口与位图生命周期 |
 | `skeeto_xhair_window.cpp/.h` | **已链接**，持有原生准星窗口和提交缓存，处理 Win32 消息、位图提交和销毁 |
-| `skeeto_xhair_style.cpp/.h` | **已链接**，持有准星配置、样式预设和材质调参，处理 INI 读写、校验和 GDI 样式绘制；菜单、Surface 路径、引擎恢复与共享 UI 线程调度仍在总线 |
+| `skeeto_xhair_style.cpp/.h` | **已链接**，持有准星配置、样式预设和材质调参，处理 INI 读写、校验和 GDI 样式绘制 |
+| `skeeto_xhair_surface.cpp/.h` | **已链接**，持有静态准星的 Surface 烘焙缓存、纹理 ID 和简化几何路径。总线仍负责显示门控、材质准星、引擎恢复与共享 UI 线程调度 |
 | `skeeto_nativeui_state.cpp` + `skeeto_nativeui_settings.h` | NativeUi 配置/状态跨 TU 单一定义 |
 | `skeeto_idle_flashlight.cpp/.h` + `skeeto_idle_externs.h` | **已链接**闲置手电/视角/人称/武器恢复真 TU |
 | `skeeto_acid_outline.cpp/.h` + `skeeto_acid_externs.h` | **已链接**酸液范围描边真 TU |

@@ -20,6 +20,13 @@ void SurfEnsureHudSubFont();
 void SurfDrawColorInvalidate();
 void SurfFillFlush();
 void SurfWorldNamesFontRefresh();
+struct SurfRgbaTextureFactory {
+	using CreateId = int(__thiscall*)(void*, bool);
+	CreateId create = nullptr;
+	void* surface = nullptr;
+};
+// The caller has already acquired a live Surface on the Paint thread.
+SurfRgbaTextureFactory SurfFindRgbaTextureFactory();
 void __declspec(noinline) SurfSetTextureRGBA(int id, const unsigned char* rgba, int wide, int tall, int hwFilter);
 bool LocalPlayWorldToScreen(const float* world, float* sx, float* sy, int sw, int sh);
 int SurfMenuTrackPx();

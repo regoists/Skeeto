@@ -11,6 +11,7 @@ import re
 import check_ui_text
 
 ROOT = Path(__file__).resolve().parents[1]
+CORE = ROOT / "src/skeeto/core"
 
 HOOK_BOUNDARIES = r'''
 enum class TpsAimState { Off, Waiting, Unsupported, Conflict, FirstPerson, Paused, Active, NoRay, Guarding, Recovering };
@@ -21,6 +22,11 @@ static unsigned g_paintTid=7;
 static void* g_tpsAimMode=(void*)1234;
 static bool g_optClientTpsAim=true;
 static bool g_optClientTpsAimAac=true;
+static bool g_optFreeCam=false,g_freeCamFlying=false;
+static bool FreeCamSceneReady() { assert(false);return false; }
+static void FreeCamEndSession() { assert(false); }
+static void FreeCamApplyCreateMove(void*) { assert(false); }
+static void* TpsAimPrimaryMode() { return (void*)1234; }
 static std::atomic<bool> g_run{true},g_tpsAimResetRequested{false};
 struct TpsAimLastCommand {
     void* pointer=nullptr; TpsAimCommandPrefix raw{}, shaped{}; unsigned long at=0; bool valid=false;
@@ -35,7 +41,7 @@ static std::atomic<unsigned> g_tpsAimInputThread{0},g_tpsAimForeignCalls{0};
 static bool scene=true,loading=false,gameUi=false,third=true,pawn=true,ray=true,policy=true,upstreamResult=true;
 static bool g_hudPostMissionQuiet=false,g_idleViewArmed=false,g_idleViewCapturePending=false;
 static std::atomic<bool> g_hudTransitionQuiet{false},g_mapEnterGameThreadResetPending{false},g_xhairHideScene{false};
-static bool g_optHideAllXhair=false,g_optXhair=false,g_optXhairRing=false,g_optXhairTex=false,g_optXhairThirdPerson=false;
+XhairSettings g_xhairSettings;
 static unsigned thread=7,tick=12,upstreamCalls=0,traceCalls=0,viewCalls=0;
 static float target[3]={100,-20,5},lastView[3]{};
 static unsigned GetCurrentThreadId() { return thread; }
@@ -71,16 +77,17 @@ static int drawHeight=720,style=3,windowSize=64,bakes=0,fallbacks=0,textures=0;
 static bool SkeetoXhairSuppressed() { return false; }
 static bool MenuEnsureSurf() { return true; }
 static bool SurfGetScreenSize(int* w,int* h) { *w=1280;*h=drawHeight;return true; }
-static int XhairWantWin() { return windowSize; }
-static int XhairStyleSig() { return style; }
+int XhairWantWin() { return windowSize; }
+void XhairSetDrawHeight(int h) { g_xhairDrawH=h; }
+int XhairStyleSig() { return style; }
 static bool XhairBakeHudTexture() { ++bakes;return bakeResult; }
 static void SurfColor(int,int,int,int) {}
 static void SurfDrawTexturedUv(int,int,int,int,int,float,float,float,float) { ++textures; }
 static void XhairDrawHudFallback(int,int) { ++fallbacks; }
 static int g_hudXhairIds[5]={-1,-1,-1,-1,-1},allocatedIds=0;
 static bool g_hudXhairLoggedFail=false;
-static void* g_surf=(void*)1;
 static int createId(void*,bool) { return ++allocatedIds; }
+static struct { decltype(&createId) create; void* surface; } factory{createId,(void*)1};
 static void Log(const char*,int) {}
 '''
 
@@ -234,16 +241,16 @@ int main() {
     assert(Hooked_TpsAimCreateMove(g_tpsAimMode,nullptr,0.03f,live));
     assert(traceCalls==traces);
     // The production scene gate must not depend on the old visual hide timer.
-    scene=true;g_xhairHideScene.store(true);g_optHideAllXhair=true;
+    scene=true;g_xhairHideScene.store(true);g_xhairSettings.hideAll=true;
     assert(TpsAimSceneReady());
     g_hudTransitionQuiet.store(true);assert(!TpsAimSceneReady());
     g_hudTransitionQuiet.store(false);g_mapEnterGameThreadResetPending.store(true);
     assert(!TpsAimSceneReady());g_mapEnterGameThreadResetPending.store(false);
     assert(TpsAimSceneReady());
     assert(CrosshairAllOff()); // global visibility hides the reticle only
-    g_optHideAllXhair=false;assert(!CrosshairAllOff()); // TPS alone owns the reticle
+    g_xhairSettings.hideAll=false;assert(!CrosshairAllOff()); // TPS alone owns the reticle
     g_optClientTpsAim=false;assert(CrosshairAllOff());g_optClientTpsAim=true;
-    g_optXhair=true;g_xhairHideScene.store(false);
+    g_xhairSettings.enabled=true;g_xhairHideScene.store(false);
     for (int i=0;i<120;++i) SurfDrawHudXhair();
     assert(bakes==1 && fallbacks==120); // failed GDI bake is not retried every frame
     ++style;SurfDrawHudXhair();assert(bakes==2);
@@ -251,6 +258,8 @@ int main() {
     windowSize=128;bakeResult=true;SurfDrawHudXhair();assert(bakes==4 && textures==1);
     for (int i=0;i<120;++i) SurfDrawHudXhair();
     assert(bakes==4 && textures==121);
+    XhairSurfaceInvalidate();SurfDrawHudXhair();assert(bakes==5 && textures==122);
+    assert(g_xhairDrawH==drawHeight);
     for (int cycle=0;cycle<120;++cycle) for (int pot:{32,64,128,256,512}) {
         assert(SelectHudTexture(pot));
         assert(g_hudXhairId>=1 && g_hudXhairId<=5);
@@ -263,6 +272,7 @@ int main() {
 
 def run():
     proxy = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+    surface = (CORE / "skeeto_xhair_surface.cpp").read_text(encoding="utf-8-sig")
     begin = "// TPS_AIM_GEOMETRY_BEGIN"
     end = "// TPS_AIM_GEOMETRY_END"
     if begin not in proxy or end not in proxy:
@@ -271,22 +281,26 @@ def run():
     aac_header = (ROOT / "src/skeeto/core/skeeto_tps_aim_aac.h").read_text(encoding="utf-8-sig").replace("#pragma once\n", "")
     aac_commit = proxy.split("// TPS_AIM_AAC_COMMIT_BEGIN", 1)[1].split("// TPS_AIM_AAC_COMMIT_END", 1)[0]
     hook = proxy.split("// TPS_AIM_HOOK_BEGIN", 1)[1].split("// TPS_AIM_HOOK_END", 1)[0]
+    primary_mode = proxy[proxy.index("bool TpsAimIsPrimaryMode(void* self) {"):
+                         proxy.index("static bool TpsAimNativeThirdPerson() {")]
     scene_gate = proxy.split("static bool TpsAimSceneReady() {", 1)[1].split("static bool TpsAimCenterPoint", 1)[0]
     scene_gate = "static bool TpsAimSceneReady() {" + scene_gate
     draw = proxy.split("static void SurfDrawHudXhair() {", 1)[1].split("static void XhairSyncEngineHud", 1)[0]
     draw = "static void SurfDrawHudXhair() {" + draw
     xhair_tick = proxy.split("static void XhairTick() {", 1)[1]
-    all_off = re.search(r'if \((g_optHideAllXhair \|\| \([^\n]+\))\) \{', xhair_tick).group(1)
+    all_off = re.search(r'if \((g_xhairSettings\.hideAll \|\| \([^\n]+\))\) \{', xhair_tick).group(1)
     source = "#include <cmath>\n#include <cstring>\n#include <cassert>\n#include <cstdio>\n#include <cstdint>\n#include <cstddef>\n#include <limits>\n#include <initializer_list>\n#include <atomic>\n"
-    source += aac_header + geometry + HOOK_BOUNDARIES + scene_gate + aac_commit + hook + DRAW_BOUNDARIES + draw
-    texture_selection = proxy.split("\tint textureSlot = 0;",1)[1].split("\tSurfSetTextureRGBA(g_hudXhairId",1)[0]
+    source += f'#include "{(CORE / "skeeto_xhair_style.h").as_posix()}"\n'
+    paint = surface[surface.index("void XhairSurfacePaint("):]
+    source += aac_header + geometry + HOOK_BOUNDARIES + primary_mode + scene_gate + aac_commit + hook + DRAW_BOUNDARIES + paint + draw
+    texture_selection = surface.split("\tint textureSlot = 0;",1)[1].split("\tSurfSetTextureRGBA(g_hudXhairId",1)[0]
     source += "static bool SelectHudTexture(int pot) { int textureSlot = 0;" + texture_selection + "return true; }\n"
     source += "static bool CrosshairAllOff() { return " + all_off + "; }\n" + CASES
     # Validate the new UI against real calls, without inheriting unrelated catalog defects.
     catalog = dict(re.findall(r'SKEETO_UI\((TpsAim\w+),\s*('+check_ui_text.WIDE+r')\)',
         (ROOT / "src/skeeto/core/skeeto_ui_en.inc").read_text(encoding="utf-8-sig")))
     calls = '\n'.join(m.group() for m in re.finditer(
-        r'UiText\(UiId::TpsAim\w+,\s*'+check_ui_text.WIDE+r'\)',proxy))
+        r'UiId::TpsAim\w+,\s*'+check_ui_text.WIDE, proxy))
     errors, used = check_ui_text.validate_source(calls,catalog,{})
     assert not errors and set(catalog)==used, (errors,set(catalog)-used)
     vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"

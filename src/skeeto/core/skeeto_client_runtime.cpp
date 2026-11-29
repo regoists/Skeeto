@@ -56,6 +56,8 @@
 #include "skeeto_overlay_window.h"
 #include "skeeto_xhair_window.h"
 #include "skeeto_xhair_style.h"
+#include "skeeto_xhair_surface.h"
+#include "skeeto_surf_helpers.h"
 #ifdef _MSC_VER
 #pragma comment(lib, "gdiplus.lib")
 #pragma comment(lib, "ole32.lib")
@@ -16146,9 +16148,17 @@ void SurfDrawTextured(int x0, int y0, int x1, int y1, int id) {
 	SurfDrawTexturedUv(x0, y0, x1, y1, id, 0.f, 0.f, 1.f, 1.f);
 }
 
+SurfRgbaTextureFactory SurfFindRgbaTextureFactory() {
+	using Create = SurfRgbaTextureFactory::CreateId;
+	auto createId = (Create)VGet(g_surf, kVmtSurfCreateNewTextureID);
+	void* upload = VGet(g_surf, kVmtSurfDrawSetTextureRGBA);
+	if (!createId || !IsExec((void*)createId) || !upload || !IsExec(upload)) return {};
+	return { createId, g_surf };
+}
+
 // hardwareFilter: 0 = point (1:1 GDI+), 1 = bilinear (2x downsample).
 // Restore ESP: L4D2 may pop 4 args even if the Necola header lists 6.
-static void __declspec(noinline) SurfSetTextureRGBA(int id, const unsigned char* rgba, int wide, int tall, int hwFilter) {
+void __declspec(noinline) SurfSetTextureRGBA(int id, const unsigned char* rgba, int wide, int tall, int hwFilter) {
 	void* surf = g_surf;
 	void* fn = (surf && id >= 0 && rgba && wide > 0 && tall > 0)
 		? VGet(surf, kVmtSurfDrawSetTextureRGBA) : nullptr;
@@ -17211,7 +17221,7 @@ static void MenuCommitWidthFromContent() {
 	g_menuFrameDesignW = w;
 }
 
-static int SurfWrapDesign(int designY, COLORREF rgb, const wchar_t* text, int afterPad = 6) {
+int SurfWrapDesign(int designY, COLORREF rgb, const wchar_t* text, int afterPad) {
 	if (!text || !text[0]) return designY;
 	if (g_uiFont >= 24 && afterPad > 4) afterPad = 4;
 	const int x0 = MenuSx(14);
@@ -48484,499 +48494,6 @@ void HudOverlayFrameCommit(bool allowVisible) {
 	HudLayerPostSync();
 }
 
-static int XhairPotSize(int win) {
-	int pot = 32;
-	while (pot < win)
-		pot <<= 1;
-	if (pot > 512)
-		pot = 512;
-	return pot;
-}
-
-static int g_hudXhairId = -1;
-// At most one ID for each supported POT size. Returning to an old size reuses
-// its ID; no unproven texture-delete or resize ABI is needed.
-static int g_hudXhairIds[5] = {-1, -1, -1, -1, -1}; // 32 .. 512
-static int g_hudXhairWin = 0;
-static int g_hudXhairSig = 0;
-static int g_hudXhairDrawH = 0;
-static float g_hudXhairUv = 1.f;
-static bool g_hudXhairOk = false;
-static bool g_hudXhairAttempted = false;
-static bool g_hudXhairLoggedFail = false;
-static int g_hudWhiteId = -1;
-static constexpr int kHudXhairCanvas = 512;
-
-static void XhairDrawHudFallback(int cx, int cy) {
-	const XhairTune& t = XhairT();
-	int a = (t.alpha * 255) / 100;
-	if (a < 16) a = 16;
-	if (a > 255) a = 255;
-	const COLORREF rgb = kXhairColorRgb[(t.color >= 0 && t.color < kXhairColorCount) ? t.color : 2];
-	int length = (int)(XhairScaleF(t.length, 1.f) + 0.5f);
-	int gap = (t.gap <= 0) ? 0 : (int)(XhairScaleF(t.gap, 0.f) + 0.5f);
-	int thick = (int)(XhairScaleF(t.thick, 1.f) + 0.5f);
-	int outline = (t.outline <= 0) ? 0 : (int)(XhairScaleF(t.outline, 1.f) + 0.5f);
-	int dot = (t.dot <= 0) ? 0 : (int)(XhairScaleF(t.dot, 1.f) + 0.5f);
-	if (length < 1) length = 1;
-	if (thick < 1) thick = 1;
-	const int ht = thick / 2;
-	auto arm = [&](int x0, int y0, int x1, int y1) {
-		if (x1 < x0) { int tmp = x0; x0 = x1; x1 = tmp; }
-		if (y1 < y0) { int tmp = y0; y0 = y1; y1 = tmp; }
-		if (x1 <= x0) x1 = x0 + 1;
-		if (y1 <= y0) y1 = y0 + 1;
-		if (outline > 0) {
-			SurfColor(0, 0, 0, a);
-			SurfFill(x0 - outline, y0 - outline, x1 + outline, y1 + outline);
-		}
-		SurfColor(GetRValue(rgb), GetGValue(rgb), GetBValue(rgb), a);
-		SurfFill(x0, y0, x1, y1);
-	};
-	arm(cx + gap, cy - ht, cx + gap + length, cy - ht + thick);
-	arm(cx - gap - length, cy - ht, cx - gap, cy - ht + thick);
-	arm(cx - ht, cy + gap, cx - ht + thick, cy + gap + length);
-	arm(cx - ht, cy - gap - length, cx - ht + thick, cy - gap);
-	if (dot > 0) {
-		if (outline > 0) {
-			SurfColor(0, 0, 0, a);
-			SurfFill(cx - dot / 2 - outline, cy - dot / 2 - outline,
-				cx - dot / 2 + dot + outline, cy - dot / 2 + dot + outline);
-		}
-		SurfColor(GetRValue(rgb), GetGValue(rgb), GetBValue(rgb), a);
-		SurfFill(cx - dot / 2, cy - dot / 2, cx - dot / 2 + dot, cy - dot / 2 + dot);
-	}
-}
-
-static bool __declspec(noinline) XhairBakeHudTexture() {
-	const int win = XhairWantWin();
-	if (win < 32)
-		return false;
-	XhairGdiplusInit();
-	if (!XhairGdiplusReady() || !MenuEnsureSurf())
-		return false;
-
-	using CreateIdFn = int(__thiscall*)(void*, bool);
-	auto createId = (CreateIdFn)VGet(g_surf, kVmtSurfCreateNewTextureID);
-	void* upload = VGet(g_surf, kVmtSurfDrawSetTextureRGBA);
-	if (!createId || !IsExec((void*)createId) || !upload || !IsExec(upload)) {
-		if (!g_hudXhairLoggedFail) {
-			g_hudXhairLoggedFail = true;
-			Log("xhairHUD missing CreateNewTextureID");
-		}
-		return false;
-	}
-
-	// Same logical size as the old overlay window. 2x supersample + bilinear
-	// downsample keeps GDI+ AA on circles/triangles without a Win32 HWND.
-	int ss = 2;
-	int content = win * ss;
-	if (content > kHudXhairCanvas) {
-		ss = 1;
-		content = win;
-		if (content > kHudXhairCanvas)
-			content = kHudXhairCanvas;
-	}
-	const int pot = XhairPotSize(content);
-	static unsigned char s_rgba[512 * 512 * 4];
-	int maxA = 0;
-	{
-	XhairGdiBorrow borrow;
-	if (!borrow.live) return false;
-	Gdiplus::Bitmap bmp(pot, pot, PixelFormat32bppPARGB);
-	if (bmp.GetLastStatus() != Gdiplus::Ok)
-		return false;
-	Gdiplus::Graphics gfx(&bmp);
-	if (gfx.GetLastStatus() != Gdiplus::Ok)
-		return false;
-	gfx.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
-	gfx.SetCompositingQuality(Gdiplus::CompositingQualityHighQuality);
-	gfx.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
-	gfx.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBilinear);
-	gfx.Clear(Gdiplus::Color(0, 0, 0, 0));
-	if (ss != 1)
-		gfx.ScaleTransform((Gdiplus::REAL)ss, (Gdiplus::REAL)ss);
-	XhairDrawAll(gfx, (float)win * 0.5f, (float)win * 0.5f);
-
-	Gdiplus::BitmapData bd{};
-	Gdiplus::Rect lockRc(0, 0, pot, pot);
-	if (bmp.LockBits(&lockRc, Gdiplus::ImageLockModeRead, PixelFormat32bppPARGB, &bd) != Gdiplus::Ok)
-		return false;
-
-	for (int y = 0; y < pot; ++y) {
-		const unsigned char* src = (const unsigned char*)bd.Scan0 + y * bd.Stride;
-		unsigned char* dst = s_rgba + (size_t)y * (size_t)pot * 4u;
-		for (int x = 0; x < pot; ++x) {
-			const unsigned char b = src[x * 4 + 0];
-			const unsigned char g = src[x * 4 + 1];
-			const unsigned char r = src[x * 4 + 2];
-			const unsigned char a = src[x * 4 + 3];
-			if ((int)a > maxA) maxA = (int)a;
-			if (a == 0) {
-				dst[x * 4 + 0] = 0;
-				dst[x * 4 + 1] = 0;
-				dst[x * 4 + 2] = 0;
-				dst[x * 4 + 3] = 0;
-			} else {
-				dst[x * 4 + 0] = (unsigned char)((r * 255) / a);
-				dst[x * 4 + 1] = (unsigned char)((g * 255) / a);
-				dst[x * 4 + 2] = (unsigned char)((b * 255) / a);
-				dst[x * 4 + 3] = a;
-			}
-		}
-	}
-	bmp.UnlockBits(&bd);
-	} // Bitmap/Graphics destruction precedes releasing the shared GDI+ borrow.
-	if (maxA <= 0)
-		return false;
-
-	int textureSlot = 0;
-	for (int size = 32; size < pot; size <<= 1) ++textureSlot;
-	if (textureSlot < 0 || textureSlot >= 5) return false;
-	if (g_hudXhairIds[textureSlot] < 0) {
-		g_hudXhairIds[textureSlot] = createId(g_surf, true);
-	}
-	g_hudXhairId = g_hudXhairIds[textureSlot];
-	if (g_hudXhairId < 0) {
-		if (!g_hudXhairLoggedFail) {
-			g_hudXhairLoggedFail = true;
-			Log("xhairHUD CreateNewTextureID=%d", g_hudXhairId);
-		}
-		return false;
-	}
-	SurfSetTextureRGBA(g_hudXhairId, s_rgba, pot, pot, ss > 1 ? 1 : 0);
-	g_hudXhairWin = win;
-	g_hudXhairUv = (float)content / (float)pot;
-	static bool s_logged = false;
-	if (!s_logged) {
-		s_logged = true;
-		Log("xhairHUD baked id=%d win=%d content=%d pot=%d ss=%d uv=%.3f maxA=%d sh=%d",
-			g_hudXhairId, win, content, pot, ss, g_hudXhairUv, maxA, XhairDrawHeight());
-	}
-	return true;
-}
-
-static bool HudEnsureWhiteTex() {
-	if (g_hudWhiteId >= 0) return true;
-	if (!MenuEnsureSurf()) return false;
-	using CreateIdFn = int(__thiscall*)(void*, bool);
-	auto createId = (CreateIdFn)VGet(g_surf, kVmtSurfCreateNewTextureID);
-	if (!createId || !IsExec((void*)createId)) return false;
-	const int id = createId(g_surf, true);
-	if (id < 0) return false;
-	unsigned char px[16 * 16 * 4];
-	for (int i = 0; i < 16 * 16; ++i) {
-		px[i * 4 + 0] = 255;
-		px[i * 4 + 1] = 255;
-		px[i * 4 + 2] = 255;
-		px[i * 4 + 3] = 255;
-	}
-	SurfSetTextureRGBA(id, px, 16, 16, 0);
-	g_hudWhiteId = id;
-	Log("xhairHUD whiteTex id=%d (elim-style fill)", id);
-	return true;
-}
-
-static void HudCol(COLORREF c, int a) {
-	SurfColor(GetRValue(c), GetGValue(c), GetBValue(c), a);
-}
-
-// Same primitive family as the elim HUD panel (solid quads), but tint a 16x16
-// all-white procedural texture instead of vgui/white — that material's bilinear
-// edge makes 1–2px crosshair arms look muddy while large panels still look fine.
-static void HudBox(int x0, int y0, int x1, int y1) {
-	if (x1 < x0) { int t = x0; x0 = x1; x1 = t; }
-	if (y1 < y0) { int t = y0; y0 = y1; y1 = t; }
-	if (x1 <= x0) x1 = x0 + 1;
-	if (y1 <= y0) y1 = y0 + 1;
-	if (g_hudWhiteId >= 0 && SurfDrawTexturedUv(x0, y0, x1, y1, g_hudWhiteId, 0.f, 0.f, 1.f, 1.f))
-		return;
-	SurfFill(x0, y0, x1, y1);
-}
-
-static void HudStroke(float x1, float y1, float x2, float y2, float thick, COLORREF rgb, int a) {
-	HudCol(rgb, a);
-	int t = (int)(thick + 0.5f);
-	if (t < 1) t = 1;
-	const int ix1 = (int)floorf(x1 + 0.5f);
-	const int iy1 = (int)floorf(y1 + 0.5f);
-	const int ix2 = (int)floorf(x2 + 0.5f);
-	const int iy2 = (int)floorf(y2 + 0.5f);
-	if (iy1 == iy2) {
-		HudBox(ix1, iy1 - t / 2, ix2, iy1 - t / 2 + t);
-		return;
-	}
-	if (ix1 == ix2) {
-		HudBox(ix1 - t / 2, iy1, ix1 - t / 2 + t, iy2);
-		return;
-	}
-	const float fx0 = (float)ix1, fy0 = (float)iy1, fx1 = (float)ix2, fy1 = (float)iy2;
-	float dx = fx1 - fx0, dy = fy1 - fy0;
-	const float len = sqrtf(dx * dx + dy * dy);
-	if (len < 0.5f) {
-		HudBox(ix1 - t / 2, iy1 - t / 2, ix1 - t / 2 + t, iy1 - t / 2 + t);
-		return;
-	}
-	const float hx = -dy / len * (float)t * 0.5f;
-	const float hy = dx / len * (float)t * 0.5f;
-	const float cx[4] = { fx0 + hx, fx0 - hx, fx1 - hx, fx1 + hx };
-	const float cy[4] = { fy0 + hy, fy0 - hy, fy1 - hy, fy1 + hy };
-	float minY = cy[0], maxY = cy[0];
-	for (int i = 1; i < 4; ++i) {
-		if (cy[i] < minY) minY = cy[i];
-		if (cy[i] > maxY) maxY = cy[i];
-	}
-	const int y0s = (int)floorf(minY);
-	const int y1s = (int)ceilf(maxY);
-	for (int y = y0s; y < y1s; ++y) {
-		const float ys = (float)y + 0.5f;
-		float xa = 1e9f, xb = -1e9f;
-		int hits = 0;
-		for (int i = 0; i < 4; ++i) {
-			const int j = (i + 1) & 3;
-			const float ya = cy[i], yb = cy[j];
-			if ((ya <= ys && yb > ys) || (yb <= ys && ya > ys)) {
-				const float u = (ys - ya) / (yb - ya);
-				const float x = cx[i] + u * (cx[j] - cx[i]);
-				if (x < xa) xa = x;
-				if (x > xb) xb = x;
-				++hits;
-			}
-		}
-		if (hits < 2 || xb <= xa) continue;
-		HudBox((int)floorf(xa + 0.5f), y, (int)floorf(xb + 0.5f), y + 1);
-	}
-}
-
-static void HudArm(float cx, float cy, float dirX, float dirY, float length, float thick, float gap,
-	COLORREF rgb, int a, float outline, COLORREF oc) {
-	if (length <= 0.f || thick <= 0.f) return;
-	float x1, y1, x2, y2;
-	if (dirY == 0.f) {
-		y1 = y2 = cy;
-		if (dirX > 0.f) { x1 = cx + gap; x2 = cx + gap + length; }
-		else { x1 = cx - gap; x2 = cx - gap - length; }
-	} else {
-		x1 = x2 = cx;
-		if (dirY > 0.f) { y1 = cy + gap; y2 = cy + gap + length; }
-		else { y1 = cy - gap; y2 = cy - gap - length; }
-	}
-	if (outline > 0.f)
-		HudStroke(x1, y1, x2, y2, thick + outline * 2.f, oc, 255);
-	HudStroke(x1, y1, x2, y2, thick, rgb, a);
-}
-
-static void HudDot(float cx, float cy, float sz, COLORREF rgb, int a, float outline, COLORREF oc) {
-	if (sz <= 0.f) return;
-	int r = (int)(sz * 0.5f + 0.5f);
-	if (r < 1) r = 1;
-	auto disc = [&](int rr, COLORREF c, int aa) {
-		HudCol(c, aa);
-		const int px = (int)floorf(cx + 0.5f);
-		const int py = (int)floorf(cy + 0.5f);
-		for (int y = -rr; y <= rr; ++y) {
-			int w2 = rr * rr - y * y;
-			if (w2 < 0) continue;
-			int w = (int)(sqrtf((float)w2) + 0.5f);
-			HudBox(px - w, py + y, px + w + 1, py + y + 1);
-		}
-	};
-	if (outline > 0.f)
-		disc(r + (int)(outline + 0.5f), oc, 255);
-	disc(r, rgb, a);
-}
-
-static void HudCircle(float cx, float cy, float radius, float thick, COLORREF rgb, int a,
-	float outline, COLORREF oc) {
-	if (radius <= 0.f || thick <= 0.f) return;
-	const int px = (int)floorf(cx + 0.5f);
-	const int py = (int)floorf(cy + 0.5f);
-	auto ring = [&](float r, float th, COLORREF c, int aa) {
-		int ro = (int)floorf(r + th * 0.5f + 0.5f);
-		int ri = (int)floorf(r - th * 0.5f + 0.5f);
-		if (ro < 1) ro = 1;
-		if (ri < 0) ri = 0;
-		HudCol(c, aa);
-		for (int y = -ro; y <= ro; ++y) {
-			const int y2 = y * y;
-			const int xo2 = ro * ro - y2;
-			if (xo2 < 0) continue;
-			const int xo = (int)(sqrtf((float)xo2) + 0.5f);
-			const int xi2 = (ri > 0) ? (ri * ri - y2) : -1;
-			if (xi2 <= 0) {
-				HudBox(px - xo, py + y, px + xo + 1, py + y + 1);
-				continue;
-			}
-			const int xi = (int)(sqrtf((float)xi2) + 0.5f);
-			if (xo <= xi) continue;
-			HudBox(px - xo, py + y, px - xi, py + y + 1);
-			HudBox(px + xi + 1, py + y, px + xo + 1, py + y + 1);
-		}
-	};
-	if (outline > 0.f)
-		ring(radius, thick + outline * 2.f, oc, 255);
-	ring(radius, thick, rgb, a);
-}
-
-static void HudRectStroke(float x, float y, float w, float h, float thick, COLORREF rgb, int a,
-	float outline, COLORREF oc) {
-	const float x2 = x + w, y2 = y + h;
-	if (outline > 0.f) {
-		const float ot = thick + outline * 2.f;
-		HudStroke(x, y, x2, y, ot, oc, 255);
-		HudStroke(x2, y, x2, y2, ot, oc, 255);
-		HudStroke(x2, y2, x, y2, ot, oc, 255);
-		HudStroke(x, y2, x, y, ot, oc, 255);
-	}
-	HudStroke(x, y, x2, y, thick, rgb, a);
-	HudStroke(x2, y, x2, y2, thick, rgb, a);
-	HudStroke(x2, y2, x, y2, thick, rgb, a);
-	HudStroke(x, y2, x, y, thick, rgb, a);
-}
-
-static void XhairDrawHudGeom(int cx, int cy) {
-	const XhairTune& t = XhairT();
-	int a = (t.alpha * 255) / 100;
-	if (a < 16) a = 16;
-	if (a > 255) a = 255;
-	const COLORREF rgb = kXhairColorRgb[(t.color >= 0 && t.color < kXhairColorCount) ? t.color : 2];
-	const COLORREF oc = RGB(0, 0, 0);
-	const float fcx = (float)cx, fcy = (float)cy;
-	auto px = [](int logical, float minv) -> float {
-		float v = XhairScaleF(logical, minv);
-		float r = floorf(v + 0.5f);
-		if (r < minv) r = minv;
-		return r;
-	};
-	const float length = px(t.length, 1.f);
-	const float gap = (t.gap <= 0) ? 0.f : px(t.gap, 0.f);
-	const float thick = px(t.thick, 1.f);
-	const float outline = (t.outline <= 0) ? 0.f : px(t.outline, 1.f);
-	float dot = (t.dot <= 0) ? 0.f : px(t.dot, 1.f);
-	const int style = g_xhairSettings.style;
-	auto cross = [&]() {
-		HudArm(fcx, fcy, 1.f, 0.f, length, thick, gap, rgb, a, outline, oc);
-		HudArm(fcx, fcy, -1.f, 0.f, length, thick, gap, rgb, a, outline, oc);
-		HudArm(fcx, fcy, 0.f, 1.f, length, thick, gap, rgb, a, outline, oc);
-		HudArm(fcx, fcy, 0.f, -1.f, length, thick, gap, rgb, a, outline, oc);
-	};
-	auto tee = [&]() {
-		HudArm(fcx, fcy, 1.f, 0.f, length, thick, gap, rgb, a, outline, oc);
-		HudArm(fcx, fcy, -1.f, 0.f, length, thick, gap, rgb, a, outline, oc);
-		HudArm(fcx, fcy, 0.f, 1.f, length, thick, gap, rgb, a, outline, oc);
-	};
-	auto maybeDot = [&]() {
-		if (dot > 0.f)
-			HudDot(fcx, fcy, dot, rgb, a, outline, oc);
-	};
-	switch (style) {
-	case 0: case 1:
-		cross();
-		maybeDot();
-		break;
-	case 2:
-		if (dot <= 0.f) dot = px(4, 1.f);
-		HudDot(fcx, fcy, dot, rgb, a, outline, oc);
-		break;
-	case 3: case 4:
-		HudCircle(fcx, fcy, length + gap, thick, rgb, a, outline, oc);
-		maybeDot();
-		break;
-	case 5:
-		HudCircle(fcx, fcy, length + gap + thick, thick, rgb, a, outline, oc);
-		cross();
-		maybeDot();
-		break;
-	case 6: case 7:
-		tee();
-		maybeDot();
-		break;
-	case 8: case 9: {
-		const float r = length + gap;
-		HudRectStroke(fcx - r, fcy - r, r * 2.f, r * 2.f, thick, rgb, a, outline, oc);
-		maybeDot();
-		break;
-	}
-	case 10: {
-		const float r = length + gap;
-		if (outline > 0.f) {
-			const float ot = thick + outline * 2.f;
-			HudStroke(fcx, fcy - r, fcx + r, fcy, ot, oc, 255);
-			HudStroke(fcx + r, fcy, fcx, fcy + r, ot, oc, 255);
-			HudStroke(fcx, fcy + r, fcx - r, fcy, ot, oc, 255);
-			HudStroke(fcx - r, fcy, fcx, fcy - r, ot, oc, 255);
-		}
-		HudStroke(fcx, fcy - r, fcx + r, fcy, thick, rgb, a);
-		HudStroke(fcx + r, fcy, fcx, fcy + r, thick, rgb, a);
-		HudStroke(fcx, fcy + r, fcx - r, fcy, thick, rgb, a);
-		HudStroke(fcx - r, fcy, fcx, fcy - r, thick, rgb, a);
-		maybeDot();
-		break;
-	}
-	case 11: {
-		const float r = length + gap;
-		if (outline > 0.f) {
-			const float ot = thick + outline * 2.f;
-			HudStroke(fcx, fcy - r, fcx - r, fcy + r * 0.5f, ot, oc, 255);
-			HudStroke(fcx, fcy - r, fcx + r, fcy + r * 0.5f, ot, oc, 255);
-		}
-		HudStroke(fcx, fcy - r, fcx - r, fcy + r * 0.5f, thick, rgb, a);
-		HudStroke(fcx, fcy - r, fcx + r, fcy + r * 0.5f, thick, rgb, a);
-		maybeDot();
-		break;
-	}
-	case 12: {
-		const float inn = gap;
-		const float arm = length;
-		auto corner = [&](float ix, float iy, float hx, float vy) {
-			HudArm(ix, iy, hx, 0.f, arm, thick, 0.f, rgb, a, outline, oc);
-			HudArm(ix, iy, 0.f, vy, arm, thick, 0.f, rgb, a, outline, oc);
-		};
-		corner(fcx - inn, fcy - inn, -1.f, -1.f);
-		corner(fcx + inn, fcy - inn, 1.f, -1.f);
-		corner(fcx - inn, fcy + inn, -1.f, 1.f);
-		corner(fcx + inn, fcy + inn, 1.f, 1.f);
-		maybeDot();
-		break;
-	}
-	case 13: {
-		const float outer = length + gap;
-		float inner = outer - thick * 3.f - 2.f;
-		if (inner < thick + 1.f) inner = outer * 0.55f;
-		HudCircle(fcx, fcy, outer, thick, rgb, a, outline, oc);
-		HudCircle(fcx, fcy, inner, thick, rgb, a, outline, oc);
-		maybeDot();
-		break;
-	}
-	case 14:
-		HudArm(fcx, fcy, 1.f, 0.f, length, thick, gap, rgb, a, outline, oc);
-		HudArm(fcx, fcy, -1.f, 0.f, length, thick, gap, rgb, a, outline, oc);
-		maybeDot();
-		break;
-	case 15: {
-		const float r = length + gap;
-		const float x1 = fcx, y1 = fcy - r;
-		const float x2 = fcx - r * 0.86f, y2 = fcy + r * 0.5f;
-		const float x3 = fcx + r * 0.86f, y3 = fcy + r * 0.5f;
-		if (outline > 0.f) {
-			const float ot = thick + outline * 2.f;
-			HudStroke(x1, y1, x2, y2, ot, oc, 255);
-			HudStroke(x2, y2, x3, y3, ot, oc, 255);
-			HudStroke(x3, y3, x1, y1, ot, oc, 255);
-		}
-		HudStroke(x1, y1, x2, y2, thick, rgb, a);
-		HudStroke(x2, y2, x3, y3, thick, rgb, a);
-		HudStroke(x3, y3, x1, y1, thick, rgb, a);
-		maybeDot();
-		break;
-	}
-	default:
-		cross();
-		maybeDot();
-		break;
-	}
-}
-
 static void SurfDrawHudXhair() {
 	if (!g_xhairSettings.enabled) return;
 	if (SkeetoXhairSuppressed()) return;
@@ -48987,29 +48504,7 @@ static void SurfDrawHudXhair() {
 	if (!MenuEnsureSurf()) return;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh) || sw < 80 || sh < 80) return;
-	XhairSetDrawHeight(sh);
-	const int win = XhairWantWin();
-	const int sig = XhairStyleSig();
-
-	// A failed bake falls back to cheap geometry until the user changes the
-	// style/size or the resolution changes. Never retry GDI+ allocation per Paint.
-	if (!g_hudXhairAttempted || g_hudXhairSig != sig || g_hudXhairDrawH != sh || g_hudXhairWin != win) {
-		g_hudXhairOk = XhairBakeHudTexture();
-		g_hudXhairAttempted = true;
-		g_hudXhairSig = sig;
-		g_hudXhairDrawH = sh;
-		g_hudXhairWin = win;
-	}
-	if (g_hudXhairOk && g_hudXhairId >= 0 && g_hudXhairWin >= 32) {
-		const int box = g_hudXhairWin;
-		const int x0 = sw / 2 - box / 2;
-		const int y0 = sh / 2 - box / 2;
-		const float uv = (g_hudXhairUv > 0.05f && g_hudXhairUv <= 1.f) ? g_hudXhairUv : 1.f;
-		SurfColor(255, 255, 255, 255);
-		SurfDrawTexturedUv(x0, y0, x0 + box, y0 + box, g_hudXhairId, 0.f, 0.f, uv, uv);
-		return;
-	}
-	XhairDrawHudFallback(sw / 2, sh / 2);
+	XhairSurfacePaint(sw, sh);
 }
 
 static void XhairSyncEngineHud(bool wantRing, bool wantCustom) {
@@ -49599,8 +49094,7 @@ static bool XhairEnsureUiThread() {
 }
 
 static void XhairNotifyChanged() {
-	g_hudXhairOk = false;
-	g_hudXhairAttempted = false;
+	XhairSurfaceInvalidate();
 	g_xhairRedraw.store(true, std::memory_order_relaxed);
 	XhairPostSync();
 }
