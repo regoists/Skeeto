@@ -102,7 +102,7 @@ This table is the single maintained place for file responsibilities and search e
 | Mate alert HUD | `core/skeeto_mate_alert.cpp/.h` + `core/skeeto_mate_alert_externs.h`（菜单留 `client_runtime`；`MatePlace`/`g_matePlace` 在 bus） | `MateAlert*` / `ClampMateAlert` |
 | Voice speaking HUD | `core/skeeto_voice_hud.cpp/.h` + `core/skeeto_voice_hud_externs.h`（设置归模块，菜单留 `client_runtime`） | `VoiceHud*` / `ClampVoiceHud` |
 | Memory / SI presence HUD | `core/skeeto_memory_si_settings.cpp/.h` 持有设置，`core/skeeto_si_presence_hud.cpp/.h` 持有 SI 采样、失效与绘制。内存 HUD 和编号菜单留在 `client_runtime`，SI 通过 `core/skeeto_player_resource.h` 复用 PlayerResource 读取 | `MemoryHudLoadSetting` / `SiPresenceHudLoadSetting` / `MemoryHud*` / `SiPresenceHud*` |
-| Tank / horde spawn notice | `core/skeeto_tank_notice_hud.cpp/.h` + `core/skeeto_tank_notice_hud_externs.h`（菜单留 `client_runtime`） | `TankSpawnNoticePaint` / `HordeNoticeTrigger` |
+| Tank / horde spawn notice | `core/skeeto_tank_notice_hud.cpp/.h`（持有闪现状态、字体和设置，菜单走模块接口） | `TankSpawnNoticePaint` / `HordeNoticeTrigger` |
 | Campaign route progress HUD | `core/skeeto_route_progress_hud.cpp/.h` + `core/skeeto_route_progress_hud_externs.h`（菜单留 `client_runtime`） | `RouteProgressHudPaint` |
 | Director phase HUD | `core/skeeto_director_phase_hud.cpp/.h` + `core/skeeto_director_phase_hud_externs.h`（菜单留 `client_runtime`） | `DirectorPhaseHud*` / `DirectorTempoRead` |
 | Kill streak HUD | `core/skeeto_killstreak_hud.cpp/.h` + `core/skeeto_killstreak_hud_externs.h`（菜单/音效扫描留 `client_runtime`） | `KillStreakHud*` |

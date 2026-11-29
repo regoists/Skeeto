@@ -13,7 +13,7 @@
 | `proxy_physical` | `skeeto_proxy.cpp` 行数 | **5**（DllMain → `ClientRuntimeDllMain`） | 总线入口保持极薄 |
 | `expanded_tu` | proxy + 直接或嵌套的 `skeeto_*.inc` 展开（度量脚本口径） | **5** | 入口薄度的回归指标 |
 | `feature_incs` | 被 proxy 吸入的功能 `.inc` 数 | **0** | 0（生成物除外） |
-| `bus_physical` / `bus_expanded_tu` | `skeeto_client_runtime.cpp` 物理行数 / 按同一口径展开 | **54,683 / 54,932** | 主度量，随完整模块迁出降至 ≤12k 级 |
+| `bus_physical` / `bus_expanded_tu` | `skeeto_client_runtime.cpp` 物理行数 / 按同一口径展开 | **54,623 / 54,872** | 主度量，随完整模块迁出降至 ≤12k 级 |
 | `bridge` | `skeeto_proxy_bridge.h` | 引擎/Surf 各有契约头，桥仍有 `g_optFastLoad*` 等业务声明 | 只留跨 TU 内核符号 |
 
 检查结构进度时，以 `bus_expanded_tu` 为主，并记录每次迁出的状态、入口、清理及设置归属。基线 `1afbe27` 的 proxy 为 71,156 个物理行，核心 DLL 编译源从 12 个增至 50 个。度量脚本展开匹配的 `.inc`。主菜单首页的布局绘制和动作分发仍通过 `skeeto_mainui_home_view.inc` 参与总线编译。`build.bat` 通过 MSBuild 追踪编译和链接输入，核心源清单在 `Skeeto.Core.vcxproj`。
@@ -49,7 +49,7 @@
 | Mature-2 | TAB/KillFeed/TPS/ClientUx 升真 TU | KillFeed、多项 ClientUx、NetGraph 和 Clock 等已独立链接。TAB 的双绑定、显示状态和原生面板切换已独立，行采集、绘制及共享头像仍在总线。SiPresence 已独立，复用总线的 PlayerResource 读取。LaserRound 已独立持有 Recv 接线、限量扫描、HUD 和设置。TPS 仍在总线。 |
 | Mature-3 | menu bundle / MainUi/EscUi；editor.h 去实现 | 两个编辑器均已独立编译。ESC 模块持有布局、草稿和原生面板恢复；主菜单编辑器持有草稿、输入和编辑绘制，已应用的首页布局和动作分发由总线负责。 |
 | Mature-4 | `core/` 按域目录；artwork 出头文件 | **骨架完成，域文件未迁**。`DOMAIN_LAYOUT.md` 记录目标，工作区域目录只有 README 占位。`classic_hud_artwork.cpp` 已从头文件抽出并独立编译。 |
-| Mature-5 | 设置登记表与菜单描述表 | **进行中**。NetGraph、Clock 和 RouteProgress 等已接入设置登记表。TAB 和章节统计的五个设置页共用绘制、输入与目录描述表。无消费者的旧菜单登记表已移除。 |
+| Mature-5 | 设置登记表与菜单描述表 | **进行中**。NetGraph、Clock 和 RouteProgress 等已接入设置登记表。坦克与尸潮提示模块统一持有九个设置键，保留布局键的原始逐行解析规则。TAB 和章节统计的五个设置页共用绘制、输入与目录描述表。无消费者的旧菜单登记表已移除。 |
 | 暂缓强拆 | MenuPaintEngine 与 SaveSettings 整体迁移 | 总线内剩余菜单与设置继续按实际所有权迁移 |
 
 主菜单定向检查使用 `tools/test_mainui_editor.py` 验证独立链接和草稿应用，使用 `tools/test_mainui_preferences.py --preferences-only` 验证快捷键和配置往返。后者的完整模式仍检查背景页命中区，拆分前的背景页在 640×480 下已存在播放进度（929）与显示方式（16）命中区重叠。

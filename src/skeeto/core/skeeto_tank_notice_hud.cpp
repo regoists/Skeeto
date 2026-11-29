@@ -1,7 +1,5 @@
 #include "skeeto_tank_notice_hud.h"
-#include "skeeto_tank_notice_hud_externs.h"
 #include "skeeto_settings_registry.h"
-#include "skeeto_proxy_bridge.h"
 #include "skeeto_engine_helpers.h"
 #include "skeeto_surf_helpers.h"
 #include "skeeto_host.h"
@@ -12,6 +10,22 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+
+static bool g_optTankSpawnNotice = false;    // tank_spawn flash (any map)
+static bool g_optHordeNotice = false;        // create_panic_event flash; no polling
+static DWORD g_tankNoticeFlashUntil = 0;
+static DWORD g_tankNoticeFlashT0 = 0;
+static DWORD g_hordeNoticeFlashUntil = 0;
+static DWORD g_hordeNoticeFlashT0 = 0;
+static int g_tankNoticeHudAlign = 4;
+static bool g_tankNoticeHudAbs = false;
+static int g_tankNoticeHudOffX = 0;
+static int g_tankNoticeHudOffY = 72;
+static int g_tankNoticeHudFont = 22;
+static int g_tankNoticeHudScale = 100;
+static int g_tankNoticeHudLayoutFont = 22;
+static unsigned long g_tankNoticeFontId = 0;
+static int g_tankNoticeFontTall = 0;
 
 void ClampTankNoticeHud() {
 	ClampHud6(&g_tankNoticeHudAlign, &g_tankNoticeHudOffX, &g_tankNoticeHudOffY, &g_tankNoticeHudFont, g_tankNoticeHudAbs);
@@ -26,13 +40,19 @@ void TankNoticeHudInvalidateFont() {
 	g_tankNoticeFontTall = 0;
 }
 
+void TankSpawnNoticeTrigger() {
+	const DWORD now = GetTickCount();
+	g_tankNoticeFlashT0 = now;
+	g_tankNoticeFlashUntil = now + 2200;
+}
+
 void HordeNoticeTrigger() {
 	const DWORD now = GetTickCount();
 	g_hordeNoticeFlashT0 = now;
 	g_hordeNoticeFlashUntil = now + 2200;
 }
 
-void TankNoticeHudEnsureFonts() {
+static void TankNoticeHudEnsureFonts() {
 	ClampTankNoticeHud();
 	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline;
 	const int want = HudFontPx(g_tankNoticeHudFont);
@@ -127,14 +147,89 @@ void TankSpawnNoticePaint() {
 }
 
 
+void TankNoticeHudResetPos() {
+	g_tankNoticeHudAlign = 4;
+	g_tankNoticeHudOffX = 0;
+	g_tankNoticeHudOffY = 72;
+	g_tankNoticeHudAbs = false;
+}
+
+bool TankNoticeTankEnabled() { return g_optTankSpawnNotice; }
+bool TankNoticeHordeEnabled() { return g_optHordeNotice; }
+
+bool TankNoticeFlashActive(DWORD now) {
+	return (g_optTankSpawnNotice && g_tankNoticeFlashUntil && now < g_tankNoticeFlashUntil)
+		|| (g_optHordeNotice && g_hordeNoticeFlashUntil && now < g_hordeNoticeFlashUntil);
+}
+
+void TankNoticeResetFlashes() {
+	g_tankNoticeFlashUntil = g_tankNoticeFlashT0 = 0;
+	g_hordeNoticeFlashUntil = g_hordeNoticeFlashT0 = 0;
+}
+
+void TankNoticeToggleTank() {
+	g_optTankSpawnNotice = !g_optTankSpawnNotice;
+	if (!g_optTankSpawnNotice) g_tankNoticeFlashUntil = g_tankNoticeFlashT0 = 0;
+}
+
+void TankNoticeToggleHorde() {
+	g_optHordeNotice = !g_optHordeNotice;
+	if (!g_optHordeNotice) g_hordeNoticeFlashUntil = g_hordeNoticeFlashT0 = 0;
+}
+
+TankNoticeHudMenuState TankNoticeMenuState() {
+	return {g_tankNoticeHudFont, g_tankNoticeHudScale, g_tankNoticeHudOffX, g_tankNoticeHudOffY};
+}
+
+void TankNoticeSetFont(int font) { g_tankNoticeHudFont = font; }
+void TankNoticeSetScale(int scale) { g_tankNoticeHudScale = scale; }
+
+void TankNoticeResetSettings() {
+	g_optTankSpawnNotice = g_optHordeNotice = false;
+	TankNoticeHudResetPos();
+	g_tankNoticeHudFont = 22;
+	// Keep the current scale across reloads when the key is absent.
+}
+
+bool TankNoticeLoadLayoutSetting(const char* line, bool& hadLayoutFont) {
+	int v = 0;
+	if (sscanf(line, "tanknoticehud_layout_font=%d", &v) == 1) { g_tankNoticeHudLayoutFont = v; hadLayoutFont = true; return true; }
+	if (sscanf(line, "tanknoticehud_abs=%d", &v) == 1) { g_tankNoticeHudAbs = v != 0; return true; }
+	if (sscanf(line, "tanknoticehud_align=%d", &v) == 1) { g_tankNoticeHudAlign = v; return true; }
+	if (sscanf(line, "tanknoticehud_offset_x=%d", &v) == 1) { g_tankNoticeHudOffX = v; return true; }
+	if (sscanf(line, "tanknoticehud_offset_y=%d", &v) == 1) { g_tankNoticeHudOffY = v; return true; }
+	if (sscanf(line, "tanknoticehud_font=%d", &v) == 1) { g_tankNoticeHudFont = v; return true; }
+	if (sscanf(line, "tanknoticehud_scale=%d", &v) == 1) { g_tankNoticeHudScale = v; return true; }
+	return false;
+}
+
+void TankNoticeFinishSettings(bool hadLayoutFont) {
+	g_tankNoticeHudScale = HudClampScale(g_tankNoticeHudScale);
+	if (!hadLayoutFont) g_tankNoticeHudLayoutFont = g_tankNoticeHudFont;
+	HudClampFont(&g_tankNoticeHudLayoutFont);
+}
+
 static void TankNoticeSettingsSave(FILE* f) {
 	if (!f) return;
-	// Layout keys (tanknoticehud_*) stay in bus SaveSettings giant fprintf.
 	fprintf(f,
 		"tank_spawn_notice=%d\n"
-		"horde_notice=%d\n",
+		"horde_notice=%d\n"
+		"tanknoticehud_abs=%d\n"
+		"tanknoticehud_align=%d\n"
+		"tanknoticehud_offset_x=%d\n"
+		"tanknoticehud_offset_y=%d\n"
+		"tanknoticehud_font=%d\n"
+		"tanknoticehud_scale=%d\n"
+		"tanknoticehud_layout_font=%d\n",
 		g_optTankSpawnNotice ? 1 : 0,
-		g_optHordeNotice ? 1 : 0);
+		g_optHordeNotice ? 1 : 0,
+		g_tankNoticeHudAbs ? 1 : 0,
+		g_tankNoticeHudAlign,
+		g_tankNoticeHudOffX,
+		g_tankNoticeHudOffY,
+		g_tankNoticeHudFont,
+		g_tankNoticeHudScale,
+		g_tankNoticeHudLayoutFont);
 }
 static void TankNoticeSettingsLoad(const char* key, const char* value) {
 	if (!key || !value) return;

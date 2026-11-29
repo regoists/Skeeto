@@ -36,6 +36,8 @@ static void Load(const char* path) {
     MemoryHudSettingsResetDefaults();
     SiPresenceHudSettingsResetDefaults();
     VoiceHudResetForSettingsLoad();
+    TankNoticeResetSettings();
+    bool hadTankNoticeHudLayoutFont = false;
     g_parrySoundSelected[0] = 0;
     unsigned memoryHudCurrentKeys = 0;
     char line[2048];
@@ -48,6 +50,8 @@ HUD_DISPATCH
     ClampMemoryHud();
     ClampSiPresenceHud();
     ClampVoiceHud();
+    ClampTankNoticeHud();
+    TankNoticeFinishSettings(hadTankNoticeHudLayoutFont);
 }
 
 static void CheckValues() {
@@ -58,6 +62,9 @@ static void CheckValues() {
     assert(!g_optVoiceHud && g_voiceHudAbs && g_voiceHudOffX == 7680);
     assert(g_voiceHudOffY == 0 && g_voiceHudFont == 10 && g_voiceHudScale == 200);
     assert(!strcmp(g_parrySoundSelected, "skeeto/parry/wood hit.wav"));
+    assert(g_optTankSpawnNotice && !g_optHordeNotice);
+    assert(g_tankNoticeHudAlign == 5 && g_tankNoticeHudOffY == 87);
+    assert(g_tankNoticeHudScale == 200 && g_tankNoticeHudFont == 26 && g_tankNoticeHudLayoutFont == 30);
 }
 
 int main() {
@@ -68,6 +75,15 @@ int main() {
     assert(!g_optMemoryHud && !g_optSiPresenceTotal && !g_optSiPresenceSmoker && !g_optVoiceHud);
     assert(g_memoryHudOffX == 24 && g_siPresenceHudOffY == 86 && g_voiceHudFont == 16);
 
+    assert(!g_optTankSpawnNotice && !g_optHordeNotice);
+    assert(g_tankNoticeHudScale == 100 && g_tankNoticeHudLayoutFont == 22);
+    Write(path, "tanknoticehud_scale=115\ntanknoticehud_font=29\n");
+    Load(path);
+    assert(g_tankNoticeHudScale == 115 && g_tankNoticeHudLayoutFont == 29);
+    Write(path, "");
+    Load(path);
+    assert(g_tankNoticeHudScale == 115 && g_tankNoticeHudLayoutFont == 22);
+
     Write(path,
         "MEMORY_HUD=1\r\nVOICE_HUD=1\nSI_PRESENCE_HUD_SMOKER=1\n"
         "memory_hud=0\nl4n_usage_hud_offset_x=81\nmemory_hud_offset_x=19\n"
@@ -77,6 +93,10 @@ int main() {
         "si_presence_hud_align=7\nsi_presence_hud_offset_x=-500\n"
         "voice_hud=1\nvoice_hud=0\nVOICE_HUD=1\nvoice_hud_abs=1\n"
         "voice_hud_offset_x=9000\nvoice_hud_offset_y=-10\nvoice_hud_scale=205\nvoice_hud_font=1\n"
+        "TANK_SPAWN_NOTICE=1\nhorde_notice=1\nhorde_notice=0\n"
+        "tanknoticehud_align=9\ntanknoticehud_offset_y=87\ntanknoticehud_scale=205\n"
+        "tanknoticehud_font=26\nTANKNOTICEHUD_FONT=40\n"
+        "tanknoticehud_layout_font=28\ntanknoticehud_layout_font=30\ntanknoticehud_layout_font=invalid\n"
         "MEMORY_HUD=1\nscript_parry_sound=skeeto/parry/wood hit.wav");
     Load(path);
     CheckValues();
@@ -89,6 +109,12 @@ int main() {
     assert(saved.find("memory_hud_offset_x=19\n") != std::string::npos);
     assert(saved.find("l4n_usage_hud") == std::string::npos);
     assert(saved.find("voice_hud=0\n") != std::string::npos);
+    for (const char* key : {"tank_spawn_notice=", "horde_notice=", "tanknoticehud_abs=",
+                            "tanknoticehud_align=", "tanknoticehud_offset_x=", "tanknoticehud_offset_y=",
+                            "tanknoticehud_font=", "tanknoticehud_scale=", "tanknoticehud_layout_font="}) {
+        size_t first = saved.find(key);
+        assert(first != std::string::npos && saved.find(key, first + 1) == std::string::npos);
+    }
     Load(path);
     CheckValues();
 
@@ -114,15 +140,23 @@ int main() {
 
 def main():
     bus = (CORE / "skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+    tank = (CORE / "skeeto_tank_notice_hud.cpp").read_text(encoding="utf-8")
     voice = (CORE / "skeeto_voice_hud.cpp").read_text(encoding="utf-8-sig")
     script = (CORE / "skeeto_script_extras.cpp").read_text(encoding="utf-8-sig")
     voice_settings = voice[voice.index("void VoiceHudResetPos()"):]
+    tank_defs = re.findall(r"^static (?:bool|int) g_(?:optTankSpawnNotice|optHordeNotice|tankNoticeHud\w+) = [^\n]+", tank, re.M)
+    tank_functions = ["ClampTankNoticeHud", "TankNoticeHudResetPos", "TankNoticeResetSettings",
+                      "TankNoticeLoadLayoutSetting", "TankNoticeFinishSettings"]
+    tank_settings = "\n".join(block(tank, rf"^(?:void|bool) {name}\([^\n]*\) \{{")
+                               for name in tank_functions)
+    tank_settings += "\n" + tank[tank.index("static void TankNoticeSettingsSave("):]
     voice_defs = re.findall(r"^(?:bool|int) g_\w+ = [^\n]+", voice, re.M)
     script_settings = script[script.index("static void ScriptExtrasSettingsSave("):]
     script_names = sorted(set(re.findall(r"\bg_opt\w+\b", script_settings)))
     script_defs = "".join(f"static bool {name};\n" for name in script_names)
     clamp = "\n".join(block(bus, rf"^(?:void|int) {name}\([^;\n]+\) \{{")
-                      for name in ("ClampHudAbsCoord", "HudClampFont", "HudClampScale"))
+                      for name in ("ClampHudAbsCoord", "HudClampFont", "HudClampScale", "ClampHud6"))
+    clamp = "\n".join(re.findall(r"^static constexpr int kElimFont(?:Min|Max) = [^\n]+", bus, re.M)) + "\n" + clamp
     save_begin = bus.index("\tSkeetoSettingsSaveAll(f);")
     save_end = bus.index('\tLog("settings: saved ', save_begin)
     load = block(bus, r"^static void LoadSettings\(\) \{")
@@ -132,7 +166,8 @@ def main():
     generic = block(bus, r"^static bool LoadSettingsClientUxLine\(")
     generic = generic[generic.index("\n") + 1:generic.index("\n\tint v")]
     assert "SkeetoSettingsLoadDispatch(" in generic
-    calls = "\n".join(f"        {line} continue;" for line in dispatch)
+    tank_load = next(line for line in load.splitlines() if "TankNoticeLoadLayoutSetting(" in line)
+    calls = tank_load + "\n" + "\n".join(f"        {line} continue;" for line in dispatch)
     body = HARNESS.replace("SAVE_TAIL", bus[save_begin:save_end])
     body = body.replace("HUD_DISPATCH", calls + "\n" + generic)
     source = "\n".join((
@@ -142,7 +177,7 @@ def main():
         clamp, "\n".join(voice_defs), "static void VoiceHudClear() {}",
         block(voice, r"^void ClampVoiceHud\("), voice_settings,
         script_defs, "static int g_parryFlashDurationTenths; static char g_parrySoundSelected[96];",
-        script_settings, body,
+        "\n".join(tank_defs), tank_settings, script_settings, body,
     ))
     vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
     vs = Path(subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires",

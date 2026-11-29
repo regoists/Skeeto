@@ -596,7 +596,6 @@ static void ChapStatsScoreHudClear();
 static void KbListSectionTick();
 static void ThrowNoticeHudResetProjectiles();
 void PlayHitSound(const char* relativePath);
-static void TankSpawnNoticeTrigger();
 static void TankSpawnNoticeClear();
 static void TankRockNoticePaint();
 static void TankRockNoticeClear();
@@ -2186,8 +2185,6 @@ int g_optLocalViewRollAngle = 4;      // max roll degrees (0–12)
 int g_optLocalViewRollSpeed = 200;    // sv_rollspeed (strafe threshold; engine default 200)
 static int g_viewRollAdjSel = 0;             // setup page -/+: 0 angle, 1 threshold
 static bool g_optFinaleRescueHud = false;    // finale rescue countdown HUD
-bool g_optTankSpawnNotice = false;    // tank_spawn flash (any map)
-bool g_optHordeNotice = false;        // create_panic_event flash; no polling
 bool g_optThrowNoticeHud = false;     // actual networked projectiles; bounded recv queue
 static bool g_throwNoticeHudAbs = false;
 static int g_throwNoticeHudAlign = 4;
@@ -2430,22 +2427,9 @@ static bool g_finaleRescueVehicleReady = false;
 static DWORD g_finaleRescueVehicleAt = 0;
 static constexpr int kFinaleTankNodeMax = 8;
 static int g_finaleTankNodeCount = 0;
-DWORD g_tankNoticeFlashUntil = 0;
-DWORD g_tankNoticeFlashT0 = 0;
-DWORD g_hordeNoticeFlashUntil = 0;
-DWORD g_hordeNoticeFlashT0 = 0;
 int g_survivorGlowBrightnessPct = 100; // relative to pre-Skeeto cvar; 100=untouched
 int g_survivorGlowBlurPct = 100;       // relative to pre-Skeeto cvar; 100=untouched
 static int g_survivorGlowRenderSel = 0;       // 0=brightness, 1=blur
-int g_tankNoticeHudAlign = 4;
-bool g_tankNoticeHudAbs = false;
-int g_tankNoticeHudOffX = 0;
-int g_tankNoticeHudOffY = 72;
-int g_tankNoticeHudFont = 22;
-int g_tankNoticeHudScale = 100;
-static int g_tankNoticeHudLayoutFont = 22;
-unsigned long g_tankNoticeFontId = 0;
-int g_tankNoticeFontTall = 0;
 static bool g_optTankRockNotice = false; // ability_use ability_throw ticket rail
 static constexpr int kTankRockNoticeMax = 4;
 struct TankRockNoticeSlot {
@@ -2666,8 +2650,7 @@ bool HudAnyCustomPaintWanted() {
 		|| g_optWorldBlackWhite
 		|| (g_optWorldWitchStartle && g_worldWitchStartleAny)) return true;
 	if (g_optFinaleRescueHud && g_finaleRescueActive) return true;
-	if ((g_optTankSpawnNotice && g_tankNoticeFlashUntil && now < g_tankNoticeFlashUntil)
-		|| (g_optHordeNotice && g_hordeNoticeFlashUntil && now < g_hordeNoticeFlashUntil)) return true;
+	if (TankNoticeFlashActive(now)) return true;
 	if (g_optThrowNoticeHud && g_throwNoticeUntil && now < g_throwNoticeUntil) return true;
 	if (g_optWitchStartleHud && g_witchStartleUntil && now < g_witchStartleUntil) return true;
 	if (g_optDirectorPhaseHud && DirectorPhaseHudFlashActive()) return true;
@@ -2942,12 +2925,7 @@ static void FinaleHudResetPos() {
 	g_finaleHudOffY = 34;
 	g_finaleHudAbs = false;
 }
-static void TankNoticeHudResetPos() {
-	g_tankNoticeHudAlign = 4;
-	g_tankNoticeHudOffX = 0;
-	g_tankNoticeHudOffY = 72;
-	g_tankNoticeHudAbs = false;
-}
+
 static void TankRockNoticeHudResetPos() {
 	g_tankRockNoticeHudAlign = 4;
 	g_tankRockNoticeHudOffX = 0;
@@ -4081,7 +4059,7 @@ void SaveSettings() {
 	// memory_hud_* via SkeetoSettingsSaveAll (memory_si_settings)
 	// si_presence_hud_* via SkeetoSettingsSaveAll (memory_si_settings)
 	// voice_hud_* via SkeetoSettingsSaveAll (voice_hud)
-	// tank_spawn_notice/horde_notice via SkeetoSettingsSaveAll (tank_notice_hud); layout keys stay below
+	// Tank/horde and tanknoticehud layout keys via SkeetoSettingsSaveAll (tank_notice_hud)
 	// upgradeammo_hud_* via SkeetoSettingsSaveAll (hud)
 	// bwself_hud_* via SkeetoSettingsSaveAll (hud)
 	// killfeed_* via SkeetoSettingsSaveAll (killfeed)
@@ -4223,12 +4201,7 @@ void SaveSettings() {
 		"finalehud_align=%d\n"
 		"finalehud_offset_x=%d\n"
 		"finalehud_offset_y=%d\n"
-		"finalehud_font=%d\n"
-		"tanknoticehud_abs=%d\n"
-		"tanknoticehud_align=%d\n"
-		"tanknoticehud_offset_x=%d\n"
-		"tanknoticehud_offset_y=%d\n"
-		"tanknoticehud_font=%d\n",
+		"finalehud_font=%d\n",
 		g_elimAbs ? 1 : 0,
 		g_speedAbs ? 1 : 0,
 		g_timerAbs ? 1 : 0,
@@ -4335,12 +4308,7 @@ void SaveSettings() {
 		g_finaleHudAlign,
 		g_finaleHudOffX,
 		g_finaleHudOffY,
-		g_finaleHudFont,
-		g_tankNoticeHudAbs ? 1 : 0,
-		g_tankNoticeHudAlign,
-		g_tankNoticeHudOffX,
-		g_tankNoticeHudOffY,
-		g_tankNoticeHudFont);
+		g_finaleHudFont);
 	// director_phase_hud_* via SkeetoSettingsSaveAll (director_phase_hud)
 	// killstreakhud_* via SkeetoSettingsSaveAll (killstreak_hud)
 	// netgraphhud_* via SkeetoSettingsSaveAll (netgraph_hud)
@@ -4401,12 +4369,11 @@ void SaveSettings() {
 		"shovehud_scale=%d\n"
 		"hazhud_scale=%d\n"
 		"finalehud_scale=%d\n"
-		"tanknoticehud_scale=%d\n"
 		"dirhud_scale=%d\n"
 		"dirhud_font=%d\n",
 		g_elimScale, g_speedScale, g_timerScale, g_ammoHudScale,
 		g_mapHudScale, g_capHudScale, g_revHudScale, g_adrenHudScale, g_shoveHudScale,
-		g_hazHudScale, g_finaleHudScale, g_tankNoticeHudScale,
+		g_hazHudScale, g_finaleHudScale,
 		g_dirHudScale, g_dirHudFont);
 	fprintf(f,
 		"elim_layout_font=%d\n"
@@ -4419,12 +4386,11 @@ void SaveSettings() {
 		"shovehud_layout_font=%d\n"
 		"hazhud_layout_font=%d\n"
 		"finalehud_layout_font=%d\n"
-		"tanknoticehud_layout_font=%d\n"
 		"dirhud_layout_font=%d\n"
 		"ammohud_layout_font=%d\n",
 		g_elimLayoutFont, g_speedLayoutFont, g_timerLayoutFont,
 		g_mapHudLayoutFont, g_capHudLayoutFont, g_revHudLayoutFont, g_adrenHudLayoutFont,
-		g_shoveHudLayoutFont, g_hazHudLayoutFont, g_finaleHudLayoutFont, g_tankNoticeHudLayoutFont,
+		g_shoveHudLayoutFont, g_hazHudLayoutFont, g_finaleHudLayoutFont,
 		g_dirHudLayoutFont, g_ammoHudLayoutFont);
 	fprintf(f,
 		"ammo_arc_overlay=%d\nammo_arc_overlay_ox=%d\nammo_arc_overlay_oy=%d\nammo_arc_overlay_scale=%d\n"
@@ -5776,12 +5742,10 @@ static void LoadSettings() {
 	g_gunFeelGain = 55;
 	g_optScorch = false;
 	g_optFinaleRescueHud = false;
-	g_optTankSpawnNotice = false;
-	g_optHordeNotice = false;
+	TankNoticeResetSettings();
 	g_optTankRockNotice = false;
 	g_tankRockNoticeMs = 2200;
 	FinaleHudResetPos();
-	TankNoticeHudResetPos();
 	TankRockNoticeHudResetPos();
 	g_tankRockNoticeHudFont = 18;
 	g_tankRockNoticeHudScale = 100;
@@ -5795,16 +5759,12 @@ static void LoadSettings() {
 	BossDmgBoardInvalidateFont();
 	IgniteHudInvalidateFont();
 	g_finaleHudFont = 15;
-	g_tankNoticeHudFont = 22;
 	g_finaleRescueActive = false;
 	g_finaleRescueT0 = 0;
 	g_finaleRescueVehicleReady = false;
 	g_finaleRescueVehicleAt = 0;
 	g_finaleTankNodeCount = 0;
-	g_tankNoticeFlashUntil = 0;
-	g_tankNoticeFlashT0 = 0;
-	g_hordeNoticeFlashUntil = 0;
-	g_hordeNoticeFlashT0 = 0;
+	TankNoticeResetFlashes();
 	g_optCustomDirectorHud = false;
 	g_optBackgroundEngine = false;
 	g_optMainMenuUi = false;
@@ -5984,7 +5944,6 @@ static void LoadSettings() {
 		if (sscanf(line, "shovehud_layout_font=%d", &v) == 1) { g_shoveHudLayoutFont = v; hadShoveHudLayoutFont = true; continue; }
 		if (sscanf(line, "hazhud_layout_font=%d", &v) == 1) { g_hazHudLayoutFont = v; hadHazHudLayoutFont = true; continue; }
 		if (sscanf(line, "finalehud_layout_font=%d", &v) == 1) { g_finaleHudLayoutFont = v; hadFinaleHudLayoutFont = true; continue; }
-		if (sscanf(line, "tanknoticehud_layout_font=%d", &v) == 1) { g_tankNoticeHudLayoutFont = v; hadTankNoticeHudLayoutFont = true; continue; }
 		if (sscanf(line, "dirhud_layout_font=%d", &v) == 1) { g_dirHudLayoutFont = v; hadDirHudLayoutFont = true; continue; }
 		if (sscanf(line, "ammohud_layout_font=%d", &v) == 1) { g_ammoHudLayoutFont = v; hadAmmoHudLayoutFont = true; continue; }
 		if (sscanf(line, "revivehud=%d", &v) == 1) { g_optReviveHud = v != 0; continue; }
@@ -6118,12 +6077,7 @@ static void LoadSettings() {
 		if (sscanf(line, "finalehud_offset_y=%d", &v) == 1) { g_finaleHudOffY = v; continue; }
 		if (sscanf(line, "finalehud_font=%d", &v) == 1) { g_finaleHudFont = v; continue; }
 		if (sscanf(line, "finalehud_scale=%d", &v) == 1) { g_finaleHudScale = v; continue; }
-		if (sscanf(line, "tanknoticehud_abs=%d", &v) == 1) { g_tankNoticeHudAbs = v != 0; continue; }
-		if (sscanf(line, "tanknoticehud_align=%d", &v) == 1) { g_tankNoticeHudAlign = v; continue; }
-		if (sscanf(line, "tanknoticehud_offset_x=%d", &v) == 1) { g_tankNoticeHudOffX = v; continue; }
-		if (sscanf(line, "tanknoticehud_offset_y=%d", &v) == 1) { g_tankNoticeHudOffY = v; continue; }
-		if (sscanf(line, "tanknoticehud_font=%d", &v) == 1) { g_tankNoticeHudFont = v; continue; }
-		if (sscanf(line, "tanknoticehud_scale=%d", &v) == 1) { g_tankNoticeHudScale = v; continue; }
+		if (TankNoticeLoadLayoutSetting(line, hadTankNoticeHudLayoutFont)) continue;
 		if (LaserRoundLoadSetting(line)) continue;
 		if (sscanf(line, "debug_log=%d", &v) == 1) { g_optDebugLog = v != 0; continue; }
 		if (strncmp(line, "ui_lang=", 8) == 0) {
@@ -6525,7 +6479,6 @@ static void LoadSettings() {
 	g_shoveHudScale = HudClampScale(g_shoveHudScale);
 	g_hazHudScale = HudClampScale(g_hazHudScale);
 	g_finaleHudScale = HudClampScale(g_finaleHudScale);
-	g_tankNoticeHudScale = HudClampScale(g_tankNoticeHudScale);
 	g_dirHudScale = HudClampScale(g_dirHudScale);
 	HudClampFont(&g_dirHudFont);
 	if (!hadElimLayoutFont) g_elimLayoutFont = g_elimFont;
@@ -6542,7 +6495,7 @@ static void LoadSettings() {
 	if (!hadShoveHudLayoutFont) g_shoveHudLayoutFont = g_shoveHudFont;
 	if (!hadHazHudLayoutFont) g_hazHudLayoutFont = g_hazHudFont;
 	if (!hadFinaleHudLayoutFont) g_finaleHudLayoutFont = g_finaleHudFont;
-	if (!hadTankNoticeHudLayoutFont) g_tankNoticeHudLayoutFont = g_tankNoticeHudFont;
+	TankNoticeFinishSettings(hadTankNoticeHudLayoutFont);
 	if (!hadDirHudLayoutFont) g_dirHudLayoutFont = g_dirHudFont;
 	if (!hadAmmoHudLayoutFont) g_ammoHudLayoutFont = g_ammoHudFont;
 	HudClampFont(&g_elimLayoutFont);
@@ -6559,7 +6512,6 @@ static void LoadSettings() {
 	HudClampFont(&g_shoveHudLayoutFont);
 	HudClampFont(&g_hazHudLayoutFont);
 	HudClampFont(&g_finaleHudLayoutFont);
-	HudClampFont(&g_tankNoticeHudLayoutFont);
 	HudClampFont(&g_dirHudLayoutFont);
 	HudClampFont(&g_ammoHudLayoutFont);
 	g_killStreakHudScale = HudClampScale(g_killStreakHudScale);
@@ -14727,7 +14679,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		if (customHudVisible && HudWantsDraw(g_optSpeed, 13)) SpeedPaintHud();
 		if (customHudVisible && HudWantsDraw(g_optTimer, 14)) TimerPaintHud();
 		if (customHudVisible && (HudWantsDraw(g_optFinaleRescueHud, 32) || g_finaleRescueActive)) FinaleRescueHudPaint();
-		if (customHudVisible && HudWantsDraw(g_optTankSpawnNotice || g_optHordeNotice, kMenuPageTankSpawnNotice))
+		if (customHudVisible && HudWantsDraw(TankNoticeTankEnabled() || TankNoticeHordeEnabled(), kMenuPageTankSpawnNotice))
 			TankSpawnNoticePaint();
 		if (customHudVisible && (HudMenuPage(kMenuPageTankRockNotice)
 			|| HudLayoutPeer(g_optTankRockNotice, kMenuPageTankRockNotice)
@@ -30741,16 +30693,16 @@ static void MenuPaintEngine() {
 				COLORREF rowColor = cText;
 				switch (kTankSpawnNoticeMenuItems[i].action) {
 				case TankSpawnNoticeMenuAction::ToggleTank:
-					swprintf_s(buf, 192, UiText(UiId::Text_bd20609b, L"[1] 显示坦克出现提示 %s"), onoff(g_optTankSpawnNotice));
-					rowColor = col(g_optTankSpawnNotice);
+					swprintf_s(buf, 192, UiText(UiId::Text_bd20609b, L"[1] 显示坦克出现提示 %s"), onoff(TankNoticeTankEnabled()));
+					rowColor = col(TankNoticeTankEnabled());
 					break;
 				case TankSpawnNoticeMenuAction::ToggleHorde:
-					swprintf_s(buf, 192, UiText(UiId::Text_75c000da, L"[2] 显示尸潮出现提示 %s"), onoff(g_optHordeNotice));
-					rowColor = col(g_optHordeNotice);
+					swprintf_s(buf, 192, UiText(UiId::Text_75c000da, L"[2] 显示尸潮出现提示 %s"), onoff(TankNoticeHordeEnabled()));
+					rowColor = col(TankNoticeHordeEnabled());
 					break;
 				case TankSpawnNoticeMenuAction::AdjustScale:
 					swprintf_s(buf, 192, UiText(UiId::Text_164c26c2, L"[3] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
-						g_tankNoticeHudScale, g_tankNoticeHudFont);
+						TankNoticeMenuState().scale, TankNoticeMenuState().font);
 					rowColor = cAdjust;
 					break;
 				case TankSpawnNoticeMenuAction::CycleFont:
@@ -32162,11 +32114,14 @@ static void MenuAdjustCurrentPage(int dir) {
 	}
 	if (g_menuPage == kMenuPageTankSpawnNotice) {
 		if (MenuShiftHeld()) {
-			g_tankNoticeHudFont = ClampAdd(g_tankNoticeHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
+			TankNoticeSetFont(ClampAdd(TankNoticeMenuState().font, dir * kHudFontStep, kHudFontMin, kHudFontMax));
 			TankNoticeHudInvalidateFont();
 			ClampTankNoticeHud();
 			SaveSettings();
-		} else MenuBumpHudScale(&g_tankNoticeHudScale, dir * kHudScaleStep);
+		} else {
+			TankNoticeSetScale(HudClampScale(ClampAdd(TankNoticeMenuState().scale, dir * kHudScaleStep, kHudScaleMin, kHudScaleMax)));
+			SaveSettings();
+		}
 		return;
 	}
 	if (g_menuPage == kMenuPageTankRockNotice) {
@@ -40438,25 +40393,16 @@ static void MenuProcessKeyImpl(int digit) {
 		if (!item) return;
 		switch (item->action) {
 		case TankSpawnNoticeMenuAction::ToggleTank:
-			g_optTankSpawnNotice = !g_optTankSpawnNotice;
-			if (!g_optTankSpawnNotice) {
-				g_tankNoticeFlashUntil = 0;
-				g_tankNoticeFlashT0 = 0;
-			}
+			TankNoticeToggleTank();
 			break;
 		case TankSpawnNoticeMenuAction::ToggleHorde:
-			g_optHordeNotice = !g_optHordeNotice;
-			if (!g_optHordeNotice) {
-				g_hordeNoticeFlashUntil = 0;
-				g_hordeNoticeFlashT0 = 0;
-			}
+			TankNoticeToggleHorde();
 			break;
 		case TankSpawnNoticeMenuAction::AdjustScale:
-			g_tankNoticeHudScale = CycleStep(g_tankNoticeHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			g_tankNoticeHudScale = HudClampScale(g_tankNoticeHudScale);
+			TankNoticeSetScale(HudClampScale(CycleStep(TankNoticeMenuState().scale, kHudScaleMin, kHudScaleMax, kHudScaleStep)));
 			break;
 		case TankSpawnNoticeMenuAction::CycleFont:
-			g_tankNoticeHudFont = CycleStep(g_tankNoticeHudFont, kHudFontMin, kHudFontMax, kHudFontStep);
+			TankNoticeSetFont(CycleStep(TankNoticeMenuState().font, kHudFontMin, kHudFontMax, kHudFontStep));
 			TankNoticeHudInvalidateFont();
 			break;
 		case TankSpawnNoticeMenuAction::ResetPosition:
@@ -40468,9 +40414,10 @@ static void MenuProcessKeyImpl(int digit) {
 		}
 		ClampTankNoticeHud();
 		SaveSettings();
+		const auto tankNotice = TankNoticeMenuState();
 		Log("menu: tankNotice=%d hordeNotice=%d ox=%d oy=%d font=%d",
-			g_optTankSpawnNotice ? 1 : 0, g_optHordeNotice ? 1 : 0,
-			g_tankNoticeHudOffX, g_tankNoticeHudOffY, g_tankNoticeHudFont);
+			TankNoticeTankEnabled() ? 1 : 0, TankNoticeHordeEnabled() ? 1 : 0,
+			tankNotice.offX, tankNotice.offY, tankNotice.font);
 		EngClientCmd("play buttons/button14");
 		return;
 	}
@@ -40822,10 +40769,7 @@ static void FinaleRescueHudClear() {
 }
 
 static void TankSpawnNoticeClear() {
-	g_tankNoticeFlashUntil = 0;
-	g_tankNoticeFlashT0 = 0;
-	g_hordeNoticeFlashUntil = 0;
-	g_hordeNoticeFlashT0 = 0;
+	TankNoticeResetFlashes();
 }
 
 static void TankRockNoticeClear() {
@@ -41109,11 +41053,7 @@ static void TankRockNoticePaint() {
 	}
 }
 
-static void TankSpawnNoticeTrigger() {
-	const DWORD now = GetTickCount();
-	g_tankNoticeFlashT0 = now;
-	g_tankNoticeFlashUntil = now + 2200;
-}
+
 
 static void ThrowNoticeHudClear() {
 	g_throwNoticeUserId = 0;
@@ -53894,7 +53834,7 @@ static void HandleEvent(void* ev) {
 		const int tid = EvInt(ev, "userid", 0);
 		const int tent = tid > 0 ? EngPlayerForUserID(tid) : 0;
 		if (tent > 0) g_ckptTankCachedId = tent;
-		if (g_optTankSpawnNotice)
+		if (TankNoticeTankEnabled())
 			TankSpawnNoticeTrigger();
 		if (g_optFinaleRescueHud)
 			FinaleRescueHudOnTankSpawn();
@@ -53924,7 +53864,7 @@ static void HandleEvent(void* ev) {
 		TankRockNoticeClearUser(EvInt(ev, "userid"));
 	}
 	else if (!strcmp(n, "create_panic_event")) {
-		if (g_optHordeNotice)
+		if (TankNoticeHordeEnabled())
 			HordeNoticeTrigger();
 	}
 	else if (!strcmp(n, "finale_vehicle_ready"))
