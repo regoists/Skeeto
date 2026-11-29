@@ -12924,9 +12924,11 @@ static int g_hvFaultAttempts = 0;
 static bool g_hvFaultBlocked = false;
 static unsigned int g_hvChapterSearches = 0;
 static unsigned int g_hvChapterFaults = 0;
-static unsigned int g_hvChapterVisibleCalls = 0;
-static unsigned int g_hvChapterIdentityDrops = 0;
-static unsigned int g_hvIdentityDropsTotal = 0;
+void HudVguiRequestRepair() {
+	g_hvRepairNeeded = true;
+	g_hvSearchAt = 0; // Preserve the chapter search budget.
+}
+
 static DWORD g_hvIdentityCheckAt = 0;
 static int g_hvIdentityBagCursor = 0;
 static int g_hvIdentityItemCursor[7]{};
@@ -13140,56 +13142,6 @@ static int HudVguiKindClass(const char* cls) {
 	return HudVguiKind(cls);
 }
 
-void HudVguiBagClear(HudVguiBag* b) {
-	if (!b) return;
-	memset(b, 0, sizeof(*b));
-}
-
-static void HudVguiBagDropAt(HudVguiBag* b, int at) {
-	if (!b || at < 0 || at >= b->n) return;
-	for (int i = at; i + 1 < b->n; ++i) {
-		b->pan[i] = b->pan[i + 1];
-		b->identity[i] = b->identity[i + 1];
-		b->x[i] = b->x[i + 1];
-		b->y[i] = b->y[i + 1];
-		b->w[i] = b->w[i + 1];
-		b->h[i] = b->h[i + 1];
-		b->saved[i] = b->saved[i + 1];
-		b->parked[i] = b->parked[i + 1];
-		b->wasVisible[i] = b->wasVisible[i + 1];
-	}
-	--b->n;
-	const int last = b->n;
-	b->pan[last] = 0;
-	b->identity[last] = 0;
-	b->x[last] = b->y[last] = b->w[last] = b->h[last] = 0;
-	b->saved[last] = false;
-	b->parked[last] = false;
-	b->wasVisible[last] = false;
-}
-
-static bool HudVguiBagValidateAt(HudVguiBag* b, int at) {
-	const uint32_t current = HudVguiPanelIdentity(b->pan[at]);
-	if (!g_hvPanelFaulted && current && current == b->identity[at]) return true;
-	HudVguiBagDropAt(b, at);
-	++g_hvChapterIdentityDrops;
-	++g_hvIdentityDropsTotal;
-	g_hvRepairNeeded = true;
-	g_hvSearchAt = 0; // Preserve the chapter search budget.
-	return false;
-}
-
-void HudVguiBagAdd(HudVguiBag* b, unsigned int p) {
-	if (!b || !p || b->n >= kHudVguiBagMax) return;
-	for (int i = 0; i < b->n; ++i)
-		if (b->pan[i] == p) return;
-	const uint32_t identity = HudVguiPanelIdentity(p);
-	if (!identity) return;
-	b->pan[b->n] = p;
-	b->identity[b->n] = identity;
-	++b->n;
-}
-
 // Validate one cached VPANEL at most every 250 ms. Handles are integer aliases;
 // after a map rebuild the same value can silently name a different panel without
 // faulting. A bounded name/class canary prevents us from fighting that panel on
@@ -13210,20 +13162,7 @@ static bool HudVguiValidateOneCachedPanel() {
 		if (at < 0) at = 0;
 		g_hvIdentityItemCursor[bi] = at + 1;
 		g_hvIdentityBagCursor = (bi + 1) % 7;
-		const unsigned int p = b->pan[at];
-		const uint32_t expected = b->identity[at];
-		const uint32_t current = HudVguiPanelIdentity(p);
-		if (g_hvPanelFaulted) { HudVguiBagDropAt(b, at); return false; }
-		if (current && current == expected) return true;
-		HudVguiBagDropAt(b, at);
-		++g_hvChapterIdentityDrops;
-		++g_hvIdentityDropsTotal;
-		g_hvRepairNeeded = true;
-		g_hvSearchAt = 0;
-		// Keep g_hvSearchTries. Resetting it here reopens unbounded chapter retries.
-		Log("hud vgui stale/aliased panel dropped pan=%u expected=%08X current=%08X",
-			p, (unsigned)expected, (unsigned)current);
-		return false;
+		return HudVguiBagCheckCached(b, at);
 	}
 	return true;
 }
@@ -13446,14 +13385,6 @@ static void HudVguiSearch() {
 	}
 }
 
-static bool HudVguiBagKeepOwned(HudVguiBag* b) {
-	for (int i = 0; i < b->n;) {
-		if (!b->saved[i] && !b->parked[i]) HudVguiBagDropAt(b, i);
-		else ++i;
-	}
-	return b->n > 0;
-}
-
 static void HudVguiInvalidate() {
 	// Persistent native panels may survive a map boundary. Keep only our restore
 	// snapshots, validate them before the next write, and never guess a new layout.
@@ -13483,98 +13414,23 @@ static void HudVguiInvalidate() {
 }
 
 static void HudHideInvalidate() {
-	if (g_hvChapterSearches || g_hvChapterFaults || g_hvChapterVisibleCalls
-		|| g_hvChapterIdentityDrops) {
+	const auto bags = HudVguiBagCounters();
+	if (g_hvChapterSearches || g_hvChapterFaults || bags.visibleCalls
+		|| bags.identityDrops) {
 		Log("hud vgui chapter summary searches=%u faults=%u visible-calls=%u stale-drops=%u bags=%d/%d/%d/%d/%d/%d",
-			g_hvChapterSearches, g_hvChapterFaults, g_hvChapterVisibleCalls,
-			g_hvChapterIdentityDrops,
+			g_hvChapterSearches, g_hvChapterFaults, bags.visibleCalls,
+			bags.identityDrops,
 			g_hvTeam.n, g_hvWep.n, g_hvPickup.n, g_hvScript.n,
 			g_hvProgress.n, g_hvTips.n);
 	}
 	g_hvChapterSearches = 0;
 	g_hvChapterFaults = 0;
-	g_hvChapterVisibleCalls = 0;
-	g_hvChapterIdentityDrops = 0;
+	HudVguiResetChapterBagCounters();
 	g_hvFaultRetryAt = 0;
 	g_hvFaultAttempts = 0;
 	g_hvFaultBlocked = false;
 	g_hvPanelFaulted = false;
 	HudVguiInvalidate();
-}
-
-void HudVguiApplyBag(HudVguiBag* b, bool hide) {
-	if (!b) return;
-	for (int i = 0; i < b->n;) {
-		const unsigned int p = b->pan[i];
-		if (!p) { HudVguiBagDropAt(b, i); continue; }
-		if (!hide && !b->parked[i] && !b->saved[i]) { ++i; continue; }
-		int cx = 0, cy = 0;
-		HudVguiGetPos(p, &cx, &cy);
-		if (g_hvPanelFaulted) { HudVguiBagDropAt(b, i); return; }
-		const bool visible = HudVguiIsVisible(p);
-		if (g_hvPanelFaulted) { HudVguiBagDropAt(b, i); return; }
-		if (hide) {
-			// Do not adopt a panel already parked by the game or another mod.
-			if (!b->saved[i] && (cx <= -2000 || cy <= -2000)) { ++i; continue; }
-			const bool move = cx > -2000 || cy > -2000;
-			// The rotating canary is cheap for stable parked panels. Every actual
-			// mutation additionally verifies identity, even between canary ticks.
-			if ((!b->saved[i] || move || visible) && !HudVguiBagValidateAt(b, i)) {
-				if (g_hvPanelFaulted) return;
-				continue;
-			}
-			if (!b->saved[i]) {
-				b->wasVisible[i] = visible;
-				b->saved[i] = true;
-			}
-			if (move) {
-				// Retain the latest native layout rather than the first map's layout.
-				b->x[i] = cx; b->y[i] = cy;
-				HudVguiSetPos(p, -8000, -8000);
-				if (g_hvPanelFaulted) { HudVguiBagDropAt(b, i); return; }
-			}
-			if (visible) {
-				HudVguiSetVisible(p, false);
-				++g_hvChapterVisibleCalls;
-				if (g_hvPanelFaulted) { HudVguiBagDropAt(b, i); return; }
-			}
-			b->parked[i] = true;
-		} else {
-			if (!HudVguiBagValidateAt(b, i)) {
-				if (g_hvPanelFaulted) return;
-				continue;
-			}
-			// Restore only state we still own. A native/mod relayout takes priority;
-			// SetSize was never part of hiding and must not run during restoration.
-			if (b->saved[i] && cx == -8000 && cy == -8000) {
-				HudVguiSetPos(p, b->x[i], b->y[i]);
-				if (g_hvPanelFaulted) { HudVguiBagDropAt(b, i); return; }
-				if (visible != b->wasVisible[i]) {
-					HudVguiSetVisible(p, b->wasVisible[i]);
-					++g_hvChapterVisibleCalls;
-					if (g_hvPanelFaulted) { HudVguiBagDropAt(b, i); return; }
-				}
-			}
-			b->parked[i] = false;
-			b->saved[i] = false;
-		}
-		++i;
-	}
-}
-
-static bool HudVguiBagIdle(const HudVguiBag* b, bool hide) {
-	if (!b) return true;
-	if (!hide) {
-		for (int i = 0; i < b->n; ++i) {
-			if (b->parked[i] || b->saved[i]) return false;
-		}
-		return true;
-	}
-	if (b->n <= 0) return true;
-	for (int i = 0; i < b->n; ++i) {
-		if (b->pan[i] && !b->parked[i]) return false;
-	}
-	return true;
 }
 
 static void HudVguiApplyNow() {
@@ -34922,11 +34778,12 @@ static void SkCmd_DumpRenderState(int*) {
 		g_surfTextureQueryFaults, g_surfTextureCreateFaults,
 		g_hudMatInvalidations, g_texXhairInvalidations);
 	ConEcho(out);
+	const auto bagCounters = HudVguiBagCounters();
 	snprintf(out, sizeof(out),
 		"[Skeeto] vgui bags=%d/%d/%d/%d/%d/%d searches=%u faults=%u visibleWrites=%u staleDrops=%u overlayOwned=%d",
 		g_hvTeam.n, g_hvWep.n, g_hvPickup.n, g_hvScript.n, g_hvProgress.n, g_hvTips.n,
-		g_hvChapterSearches, g_hvChapterFaults, g_hvChapterVisibleCalls,
-		g_hvIdentityDropsTotal, g_overlayClearAt ? 1 : 0);
+		g_hvChapterSearches, g_hvChapterFaults, bagCounters.visibleCalls,
+		bagCounters.totalIdentityDrops, g_overlayClearAt ? 1 : 0);
 	ConEcho(out);
 	snprintf(out, sizeof(out),
 		"[Skeeto] probe frames=%u slow25ms=%u maxTotal=%.3fms maxOrig=%.3fms maxSkeeto=%.3fms remaining=%lums",

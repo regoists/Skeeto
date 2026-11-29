@@ -337,6 +337,16 @@ int main(int argc, char** argv) {
         ok &= Check(!ProductionPanelIdentity(1) && !ProductionPanelIdentity(0), "empty and invalid panels have no identity");
         panelName = "HudAmmo"; g_hvPanelFaulted = true;
         ok &= Check(!ProductionPanelIdentity(1), "a panel fault invalidates identity");
+    } else if (test == 37) {
+        identity = 456;
+        g_hvSearchAt = 77;
+        ok &= Check(!HudVguiBagCheckCached(&b, 0) && b.n == 0, "aliased slot is dropped");
+        ok &= Check(g_hvIdentityDropsTotal == 1 && g_hvRepairNeeded
+            && g_hvSearchAt == 0 && g_hvSearchTries == 3, "alias requests bounded discovery");
+        HudVguiBagAdd(&b, 1);
+        g_hvPanelFaulted = true;
+        ok &= Check(!HudVguiBagCheckCached(&b, 0) && b.n == 0 && g_hvIdentityDropsTotal == 1,
+            "fault drops the entry without reporting an identity mismatch");
     } else return 2;
     return ok ? 0 : 1;
 }
@@ -359,9 +369,13 @@ class P0HudLifecycle(unittest.TestCase):
             extracted += re.search(r'^static [^;\n]+\b' + name + r'[^;\n]*;', source, re.M).group() + '\n'
         extracted += block(source, r'^static int ClientDmgNumFontPx\(\) \{') + '\n'
         extracted += block(source, r'^static int ClientDmgNumCritFontPx\(\) \{') + '\n'
-        for pattern in [r'^static void HudVguiBagDropAt\(', r'^static bool HudVguiBagValidateAt\(', r'^void HudVguiBagAdd\(',
-                        r'^static bool HudVguiBagKeepOwned\(', r'^static void HudVguiHandleFault\(',
-                        r'^void HudVguiApplyBag\(', r'^unsigned long SurfAcquireVguiFont\([^\n]+\) \{',
+        extracted += 'void HudVguiRequestRepair();\n'
+        for pattern in [r'^static void HudVguiBagDropAt\(', r'^static bool HudVguiBagValidateAt\(',
+                        r'^void HudVguiBagAdd\(', r'^bool HudVguiBagKeepOwned\(',
+                        r'^bool HudVguiBagCheckCached\(', r'^void HudVguiApplyBag\(']:
+            extracted += block(panels, pattern) + '\n'
+        for pattern in [r'^void HudVguiRequestRepair\(', r'^static void HudVguiHandleFault\(',
+                        r'^unsigned long SurfAcquireVguiFont\([^\n]+\) \{',
                         r'^static void KillFeedRecordApply\(',
                         r'^static (?:void|bool) SurfDrawingBegin\([^\n]*\) \{', r'^static void SurfDrawingEnd\([^\n]*\) \{',
                         r'^static uint8_t\* SurfDrawingSharedFlag\(',
@@ -449,6 +463,7 @@ class P0HudLifecycle(unittest.TestCase):
     def test_unrecognized_root_getter_is_rejected(self): self.case(34)
     def test_missing_panel_module_is_rejected(self): self.case(35)
     def test_panel_identity_is_case_insensitive_and_fault_aware(self): self.case(36)
+    def test_cached_slot_drop_preserves_the_search_budget(self): self.case(37)
 
 
 if __name__ == '__main__': unittest.main()

@@ -44,6 +44,17 @@ void HudVguiGetPos(unsigned int p, int* x, int* y);
 void HudVguiSetPos(unsigned int p, int x, int y);
 void HudVguiSetSize(unsigned int p, int w, int h);
 void HudVguiGetSize(unsigned int p, int* w, int* h);
+struct HudVguiBagDiagnostics {
+	unsigned int visibleCalls;
+	unsigned int identityDrops;
+	unsigned int totalIdentityDrops;
+};
+
+HudVguiBagDiagnostics HudVguiBagCounters();
+void HudVguiResetChapterBagCounters();
+bool HudVguiBagCheckCached(HudVguiBag* b, int at);
+bool HudVguiBagKeepOwned(HudVguiBag* b);
+bool HudVguiBagIdle(const HudVguiBag* b, bool hide);
 void HudVguiBagClear(HudVguiBag* b);
 void HudVguiBagAdd(HudVguiBag* b, unsigned int p);
 void HudVguiApplyBag(HudVguiBag* b, bool hide);

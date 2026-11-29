@@ -2,8 +2,11 @@
 
 #include "skeeto_host.h"
 
+#include <cstring>
+
 extern void* g_surf;
 void* HudVguiPaintInterface();
+void HudVguiRequestRepair();
 
 void* g_ipanel = nullptr;
 bool g_hvPanelFaulted = false;
@@ -277,4 +280,164 @@ uint32_t HudVguiPanelIdentity(unsigned int p) {
 		g_hvPanelFaulted = true;
 		return 0;
 	}
+}
+
+static unsigned int g_hvChapterVisibleCalls = 0;
+static unsigned int g_hvChapterIdentityDrops = 0;
+static unsigned int g_hvIdentityDropsTotal = 0;
+
+HudVguiBagDiagnostics HudVguiBagCounters() {
+	return {g_hvChapterVisibleCalls, g_hvChapterIdentityDrops, g_hvIdentityDropsTotal};
+}
+
+void HudVguiResetChapterBagCounters() {
+	g_hvChapterVisibleCalls = 0;
+	g_hvChapterIdentityDrops = 0;
+}
+
+void HudVguiBagClear(HudVguiBag* b) {
+	if (!b) return;
+	memset(b, 0, sizeof(*b));
+}
+
+static void HudVguiBagDropAt(HudVguiBag* b, int at) {
+	if (!b || at < 0 || at >= b->n) return;
+	for (int i = at; i + 1 < b->n; ++i) {
+		b->pan[i] = b->pan[i + 1];
+		b->identity[i] = b->identity[i + 1];
+		b->x[i] = b->x[i + 1];
+		b->y[i] = b->y[i + 1];
+		b->w[i] = b->w[i + 1];
+		b->h[i] = b->h[i + 1];
+		b->saved[i] = b->saved[i + 1];
+		b->parked[i] = b->parked[i + 1];
+		b->wasVisible[i] = b->wasVisible[i + 1];
+	}
+	--b->n;
+	const int last = b->n;
+	b->pan[last] = 0;
+	b->identity[last] = 0;
+	b->x[last] = b->y[last] = b->w[last] = b->h[last] = 0;
+	b->saved[last] = false;
+	b->parked[last] = false;
+	b->wasVisible[last] = false;
+}
+
+static bool HudVguiBagValidateAt(HudVguiBag* b, int at) {
+	const uint32_t current = HudVguiPanelIdentity(b->pan[at]);
+	if (!g_hvPanelFaulted && current && current == b->identity[at]) return true;
+	HudVguiBagDropAt(b, at);
+	++g_hvChapterIdentityDrops;
+	++g_hvIdentityDropsTotal;
+	HudVguiRequestRepair();
+	return false;
+}
+
+void HudVguiBagAdd(HudVguiBag* b, unsigned int p) {
+	if (!b || !p || b->n >= kHudVguiBagMax) return;
+	for (int i = 0; i < b->n; ++i)
+		if (b->pan[i] == p) return;
+	const uint32_t identity = HudVguiPanelIdentity(p);
+	if (!identity) return;
+	b->pan[b->n] = p;
+	b->identity[b->n] = identity;
+	++b->n;
+}
+
+bool HudVguiBagCheckCached(HudVguiBag* b, int at) {
+	const unsigned int p = b->pan[at];
+	const uint32_t expected = b->identity[at];
+	const uint32_t current = HudVguiPanelIdentity(p);
+	if (g_hvPanelFaulted) { HudVguiBagDropAt(b, at); return false; }
+	if (current && current == expected) return true;
+	HudVguiBagDropAt(b, at);
+	++g_hvChapterIdentityDrops;
+	++g_hvIdentityDropsTotal;
+	HudVguiRequestRepair();
+	Log("hud vgui stale/aliased panel dropped pan=%u expected=%08X current=%08X",
+		p, (unsigned)expected, (unsigned)current);
+	return false;
+}
+
+bool HudVguiBagKeepOwned(HudVguiBag* b) {
+	for (int i = 0; i < b->n;) {
+		if (!b->saved[i] && !b->parked[i]) HudVguiBagDropAt(b, i);
+		else ++i;
+	}
+	return b->n > 0;
+}
+
+void HudVguiApplyBag(HudVguiBag* b, bool hide) {
+	if (!b) return;
+	for (int i = 0; i < b->n;) {
+		const unsigned int p = b->pan[i];
+		if (!p) { HudVguiBagDropAt(b, i); continue; }
+		if (!hide && !b->parked[i] && !b->saved[i]) { ++i; continue; }
+		int cx = 0, cy = 0;
+		HudVguiGetPos(p, &cx, &cy);
+		if (g_hvPanelFaulted) { HudVguiBagDropAt(b, i); return; }
+		const bool visible = HudVguiIsVisible(p);
+		if (g_hvPanelFaulted) { HudVguiBagDropAt(b, i); return; }
+		if (hide) {
+			// Do not adopt a panel already parked by the game or another mod.
+			if (!b->saved[i] && (cx <= -2000 || cy <= -2000)) { ++i; continue; }
+			const bool move = cx > -2000 || cy > -2000;
+			// The rotating canary is cheap for stable parked panels. Every actual
+			// mutation additionally verifies identity, even between canary ticks.
+			if ((!b->saved[i] || move || visible) && !HudVguiBagValidateAt(b, i)) {
+				if (g_hvPanelFaulted) return;
+				continue;
+			}
+			if (!b->saved[i]) {
+				b->wasVisible[i] = visible;
+				b->saved[i] = true;
+			}
+			if (move) {
+				// Retain the latest native layout rather than the first map's layout.
+				b->x[i] = cx; b->y[i] = cy;
+				HudVguiSetPos(p, -8000, -8000);
+				if (g_hvPanelFaulted) { HudVguiBagDropAt(b, i); return; }
+			}
+			if (visible) {
+				HudVguiSetVisible(p, false);
+				++g_hvChapterVisibleCalls;
+				if (g_hvPanelFaulted) { HudVguiBagDropAt(b, i); return; }
+			}
+			b->parked[i] = true;
+		} else {
+			if (!HudVguiBagValidateAt(b, i)) {
+				if (g_hvPanelFaulted) return;
+				continue;
+			}
+			// Restore only state we still own. A native/mod relayout takes priority;
+			// SetSize was never part of hiding and must not run during restoration.
+			if (b->saved[i] && cx == -8000 && cy == -8000) {
+				HudVguiSetPos(p, b->x[i], b->y[i]);
+				if (g_hvPanelFaulted) { HudVguiBagDropAt(b, i); return; }
+				if (visible != b->wasVisible[i]) {
+					HudVguiSetVisible(p, b->wasVisible[i]);
+					++g_hvChapterVisibleCalls;
+					if (g_hvPanelFaulted) { HudVguiBagDropAt(b, i); return; }
+				}
+			}
+			b->parked[i] = false;
+			b->saved[i] = false;
+		}
+		++i;
+	}
+}
+
+bool HudVguiBagIdle(const HudVguiBag* b, bool hide) {
+	if (!b) return true;
+	if (!hide) {
+		for (int i = 0; i < b->n; ++i) {
+			if (b->parked[i] || b->saved[i]) return false;
+		}
+		return true;
+	}
+	if (b->n <= 0) return true;
+	for (int i = 0; i < b->n; ++i) {
+		if (b->pan[i] && !b->parked[i]) return false;
+	}
+	return true;
 }
