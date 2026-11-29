@@ -1,6 +1,9 @@
 #pragma once
+#include <cstdio>
 
 #include <Windows.h>
+
+inline constexpr int kPsBgN = 6, kPsBgCustom = 5, kPsAccentN = 5, kPsTextN = 4, kPsBorderN = 3;
 
 struct PanelStyle {
 	int bg;          // background preset 0..kPsBgCustom (custom RGB can be set in the console)
@@ -21,6 +24,8 @@ struct PanelStyleColors {
 };
 
 int HudScalePxPanel(int base, int scalePct, bool resScale);
+void PanelStyleSave(FILE* file, const char* prefix, const PanelStyle& style);
+bool PanelStyleLoadLine(const char* line, const char* prefix, PanelStyle* style);
 void PanelStyleResolve(const PanelStyle& style, PanelStyleColors* colors);
 void PanelStyleDrawFrame(const PanelStyleColors& style, int x0, int y0, int x1, int y1, int radius, int headBottom);
 void TbFill(int x0, int y0, int x1, int y1, int r, int g, int b, int a);

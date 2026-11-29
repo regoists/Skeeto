@@ -1,4 +1,5 @@
 #include "skeeto_tab_input.h"
+#include "skeeto_tab_board_state.h"
 #include "skeeto_engine_helpers.h"
 #include "skeeto_host.h"
 

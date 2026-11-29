@@ -127,8 +127,8 @@ This table is the single maintained place for file responsibilities and search e
 | Custom home services and main-menu schemes | `core/skeeto_mainui_hub.h` (Paint pages and scheme apply), `core/skeeto_mainui_config.h` (independent main-menu config capture / validate / save gating), `core/skeeto_mainui_services.h/.cpp` (fixed snapshots/tasks, Win32 files and Shell, UDP), `core/skeeto_mainui_battle_days.h` (fixed 7 calendar-day totals, atomically saved with history.bin and details), `core/skeeto_mainui_report.h` (browser battle report generated on worker only when explicitly viewed; at most 10 detail reports; trends accumulate independently by day; Steam career stats are read once on the click action's Paint thread via CareerArchiveRefresh and copied into the task—worker does not call Steam) | `MainUiHub*` |
 | Spotlight night vision | `core/skeeto_spotlight.cpp`, `core/skeeto_spotlight.h` | `SpotlightVision*` |
 | Independent overlay HUD | `core/skeeto_client_runtime.cpp`, `core/skeeto_hud.cpp` | `HudOverlay*` |
-| Menu / HUD shared style | `core/skeeto_style.cpp`, `core/skeeto_style.h` | `PanelStyle*` |
-| TAB input and display state | `core/skeeto_tab_input.cpp/.h` 管理两组绑定和原生计分板切换；总线持有 TAB 行、击杀计数及与章节统计共用的头像 | `SkCmd_TabDown` / `TabBoardTick` / `TabBoardShowing` |
+| Menu / HUD shared style | `core/skeeto_panel_style.cpp` / `core/skeeto_panel_draw.h` | `PanelStyle*` |
+| TAB input and display state | `core/skeeto_tab_input.cpp/.h` 管理两组绑定和原生计分板切换。 `core/skeeto_tab_board_state.cpp/.h` 持有显示配置和击杀账本，总线负责 TAB 行采集和绘制 | `SkCmd_TabDown` / `TabBoardTick` / `TabBoardShowing` |
 | VGUI panel access | `core/skeeto_vgui_panel.cpp/.h` 持有面板调用、方法缓存、身份读取和停放恢复 | `HudVguiMethod` / `HudVguiPanelIdentity` |
 | 原生 HUD 隐藏 | `core/skeeto_stock_hud.cpp/.h` 持有开关配置、面板搜索预算、停放集合和故障恢复。总线从 Paint、编号菜单和地图生命周期调用 | `HudHideTick` / `HudHideToggle` / `HudHideInvalidate` |
 | TAB / chapter Steam avatars | `core/skeeto_tab_avatar.cpp/.h` 持有共享轮询、缓存和上传，Paint 提供候选账号 | `TabAvatarPrefetch` / `TabAvatarUploadTick` |

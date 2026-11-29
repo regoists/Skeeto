@@ -1,5 +1,6 @@
 #include "skeeto_client_runtime.h"
 #include "skeeto_tab_input.h"
+#include "skeeto_tab_board_state.h"
 #include "skeeto_chapstats_model.h"
 #include "skeeto_chapstats_native.h"
 #include "skeeto_chapstats_panel.h"
@@ -576,7 +577,6 @@ static void ThrowNoticeHudPaint();
 static void ThrowNoticeHudClear();
 bool VictimWasAirborne(int ve, bool jockey);
 static void TabBoardPaint();
-static bool g_tbCkptSubtractBase = false;
 static void TabBoardCountKill(int uid, bool si);
 static void TabBoardOnPlayerDeath(void* ev);
 static void ChapStatsTick();
@@ -2206,90 +2206,12 @@ static void ThrowNoticePatch(bool wanted);
 unsigned long g_voiceHudFontId = 0;
 int g_voiceHudFontTall = 0;
 // Skeeto TAB board (自定义 HUD 第 5 页 [7]，设置页 kMenuPageTabBoard)。默认关。
-static int g_tabBoardScale = 100;
-static bool g_optTabBoardResScale = true; // own res-adaptive (default on); never stacks with master
 // Panel style shared by the TAB board and the chapter stats panel: one struct, one
 // menu page body / digit handler, separate INI keys. Paint only reads the struct and
 // the constant preset tables below. Defaults reproduce the pre-style look exactly.
-static constexpr int kPsBgN = 6, kPsBgCustom = 5, kPsAccentN = 5, kPsTextN = 4, kPsBorderN = 3;
-static constexpr PanelStyle kTabBoardStyleDefault = { 0, 85, 0, 0, 1, true, 12, 15, 21 };
 static constexpr PanelStyle kChapStatsStyleDefault = { 0, 91, 0, 0, 1, true, 12, 15, 21 }; // 91% = old alpha 232
-static PanelStyle g_tbStyle = kTabBoardStyleDefault;
 static PanelStyle g_csStyle = kChapStatsStyleDefault;
-// Presets: body + header band + alternate row, then accent/highlight/text.
-// Keep the panels dark but give each background and stripe a visible hue difference.
-static const unsigned char kPsBgRgb[kPsBgCustom][9] = {
-	{ 12, 16, 24, 25, 33, 47, 36, 48, 66 }, // 石板蓝灰
-	{ 2, 3, 5, 23, 25, 32, 38, 42, 52 },    // 纯黑
-	{ 4, 15, 44, 15, 35, 81, 22, 48, 104 }, // 深蓝
-	{ 23, 7, 45, 47, 18, 76, 58, 26, 94 },  // 深紫
-	{ 4, 26, 19, 14, 48, 37, 19, 63, 46 },  // 墨绿
-};
-static const unsigned char kPsAccentRgb[kPsAccentN][6] = {
-	{ 64, 208, 164, 255, 190, 70 },   // 青绿 + 琥珀
-	{ 80, 168, 255, 255, 210, 90 },   // 天蓝 + 金
-	{ 170, 136, 255, 255, 138, 196 }, // 紫罗兰 + 粉
-	{ 255, 128, 72, 255, 224, 96 },   // 橙红 + 明黄
-	{ 214, 222, 236, 96, 216, 255 },  // 银白 + 青
-};
-static const unsigned char kPsTextRgb[kPsTextN][3] = {
-	{ 236, 240, 246 }, { 255, 255, 255 }, { 248, 236, 214 }, { 196, 202, 214 },
-};
 static int PsClamp(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
-
-// Paint: table lookups on the cached struct only.
-void PanelStyleResolve(const PanelStyle& st, PanelStyleColors* o) {
-	const int bg = PsClamp(st.bg, 0, kPsBgCustom);
-	if (bg == kPsBgCustom) {
-		o->bodyR = PsClamp(st.cr, 0, 255);
-		o->bodyG = PsClamp(st.cg, 0, 255);
-		o->bodyB = PsClamp(st.cb, 0, 255);
-		o->headR = PsClamp(o->bodyR + 10, 0, 255);
-		o->headG = PsClamp(o->bodyG + 12, 0, 255);
-		o->headB = PsClamp(o->bodyB + 15, 0, 255);
-		const int shade = (o->bodyR + o->bodyG + o->bodyB) / 3 < 128 ? 30 : -30;
-		o->rowR = PsClamp(o->bodyR + shade, 0, 255);
-		o->rowG = PsClamp(o->bodyG + shade, 0, 255);
-		o->rowB = PsClamp(o->bodyB + shade, 0, 255);
-	} else {
-		const unsigned char* c = kPsBgRgb[bg];
-		o->bodyR = c[0]; o->bodyG = c[1]; o->bodyB = c[2];
-		o->headR = c[3]; o->headG = c[4]; o->headB = c[5];
-		o->rowR = c[6]; o->rowG = c[7]; o->rowB = c[8];
-	}
-	o->bgA = PsClamp(st.alpha, 60, 100) * 255 / 100;
-	const unsigned char* a = kPsAccentRgb[PsClamp(st.accent, 0, kPsAccentN - 1)];
-	o->accR = a[0]; o->accG = a[1]; o->accB = a[2];
-	o->hiR = a[3]; o->hiG = a[4]; o->hiB = a[5];
-	const unsigned char* t = kPsTextRgb[PsClamp(st.text, 0, kPsTextN - 1)];
-	o->text = RGB(t[0], t[1], t[2]);
-	o->edge = PsClamp(st.border, 0, kPsBorderN - 1);
-	o->edgeA = o->edge == 2 ? o->bgA / 5 : o->bgA / 10;
-	o->zebra = st.zebra;
-}
-
-static void PanelStyleSave(FILE* f, const char* pre, const PanelStyle& st) {
-	fprintf(f, "%sbg=%d\n%sbg_rgb=%d,%d,%d\n%saccent=%d\n%stext=%d\n%sborder=%d\n%szebra=%d\n",
-		pre, st.bg, pre, st.cr, st.cg, st.cb, pre, st.accent, pre, st.text, pre, st.border, pre, st.zebra ? 1 : 0);
-}
-
-// true = the line belongs to this panel's style prefix (consumed even if unknown).
-static bool PanelStyleLoadLine(const char* line, const char* pre, PanelStyle* st) {
-	const size_t n = strlen(pre);
-	if (strncmp(line, pre, n) != 0) return false;
-	const char* k = line + n;
-	int v = 0, r = 0, g = 0, b = 0;
-	if (sscanf(k, "bg_rgb=%d,%d,%d", &r, &g, &b) == 3) {
-		st->cr = PsClamp(r, 0, 255);
-		st->cg = PsClamp(g, 0, 255);
-		st->cb = PsClamp(b, 0, 255);
-	} else if (sscanf(k, "bg=%d", &v) == 1) st->bg = PsClamp(v, 0, kPsBgCustom);
-	else if (sscanf(k, "accent=%d", &v) == 1) st->accent = PsClamp(v, 0, kPsAccentN - 1);
-	else if (sscanf(k, "text=%d", &v) == 1) st->text = PsClamp(v, 0, kPsTextN - 1);
-	else if (sscanf(k, "border=%d", &v) == 1) st->border = PsClamp(v, 0, kPsBorderN - 1);
-	else if (sscanf(k, "zebra=%d", &v) == 1) st->zebra = v != 0;
-	return true;
-}
 
 // Style page [1]..[7]; custom RGB is set by console command, and [7] resets the
 // style while retaining that RGB value.
@@ -2348,8 +2270,6 @@ static const wchar_t* PanelStyleBorderName(int i) {
 	default: return UiText(UiId::PsBorderThin, L"细（默认）");
 	}
 }
-static bool g_tabBoardSiStatus = true; // SI class / HP / state rows (coop AI SI group, versus infected detail)
-static int g_tabBoardMaxRows = 16;    // 8/12/16/24/32
 static int g_tbCmdDone = 0;           // menu [7]/[8]/[9] digit after a verified TAB bind
 static DWORD g_tbCmdDoneUntil = 0;
 static bool g_tbQuietPaint = false; // board drawn during HUD visual quiet: no material icons
@@ -4001,11 +3921,7 @@ void SaveSettings() {
 	fprintf(f, "si_warning_hud_abs=%d\nsi_warning_hud_align=%d\n", g_siWarnAbs ? 1 : 0, g_siWarnAlign);
 	fprintf(f, "si_warning_hud_off_x=%d\nsi_warning_hud_off_y=%d\nsi_warning_hud_scale=%d\n", g_siWarnOffX, g_siWarnOffY, g_siWarnScale);
 	// client_tongue_cut_* via SkeetoSettingsSaveAll (tongue_cut)
-	fprintf(f, "tab_board=%d\ntab_board_scale=%d\ntab_board_res_scale=%d\ntab_board_alpha=%d\ntab_board_double_ms=%d\n",
-		TabBoardEnabled() ? 1 : 0, g_tabBoardScale, g_optTabBoardResScale ? 1 : 0,
-		g_tbStyle.alpha, TabBoardDoubleTapMs());
-	fprintf(f, "tab_board_si_status=%d\ntab_board_max_rows=%d\n", g_tabBoardSiStatus ? 1 : 0, g_tabBoardMaxRows);
-	PanelStyleSave(f, "tab_board_style_", g_tbStyle);
+	TabBoardSaveSettings(f);
 	fprintf(f, "chapter_stats=%d\nchapter_stats_rows=%d\nchapter_stats_scale=%d\nchapter_stats_res_scale=%d\nchapter_stats_view=%d\nchapter_stats_layout=%d\nchapter_stats_page_sec=%d\nchapter_stats_score=%d\nchapter_stats_score_hud=%d\nchapter_stats_special=%d\nchapter_stats_alpha=%d\n",
 		g_optChapStats ? 1 : 0, g_chapStatsMaxRows, g_chapStatsScale, g_optChapStatsResScale ? 1 : 0, g_chapStatsView, g_chapStatsLayout,
 		g_chapStatsPageSec, g_optChapStatsScore ? 1 : 0, g_optChapStatsScoreHud ? 1 : 0,
@@ -4796,16 +4712,7 @@ static bool LoadSettingsClientUxLine(const char* line, bool* hadDirectorHud) {
 	if (sscanf(line, "si_warning_hud_off_x=%d", &v) == 1) { g_siWarnOffX = v; return true; }
 	if (sscanf(line, "si_warning_hud_off_y=%d", &v) == 1) { g_siWarnOffY = v; return true; }
 	if (sscanf(line, "si_warning_hud_scale=%d", &v) == 1) { g_siWarnScale = v; return true; }
-	if (TabBoardLoadInputSetting(line)) return true;
-	if (sscanf(line, "tab_board_scale=%d", &v) == 1) { g_tabBoardScale = HudClampScale(v); return true; }
-	if (sscanf(line, "tab_board_res_scale=%d", &v) == 1) { g_optTabBoardResScale = v != 0; return true; }
-	if (sscanf(line, "tab_board_alpha=%d", &v) == 1) { g_tbStyle.alpha = v < 60 ? 60 : (v > 100 ? 100 : (v / 10) * 10); return true; }
-	if (PanelStyleLoadLine(line, "tab_board_style_", &g_tbStyle)) return true;
-	if (sscanf(line, "tab_board_si_status=%d", &v) == 1) { g_tabBoardSiStatus = v != 0; return true; }
-	if (sscanf(line, "tab_board_max_rows=%d", &v) == 1) {
-		g_tabBoardMaxRows = v <= 8 ? 8 : (v <= 12 ? 12 : (v <= 16 ? 16 : (v <= 24 ? 24 : 32)));
-		return true;
-	}
+	if (TabBoardLoadSetting(line)) return true;
 	if (sscanf(line, "chapter_stats=%d", &v) == 1) { g_optChapStats = v != 0; return true; }
 	if (sscanf(line, "chapter_stats_rows=%d", &v) == 1) {
 		g_chapStatsMaxRows = v <= 4 ? 4 : (v <= 8 ? 8 : (v <= 12 ? 12 : 16));
@@ -5558,12 +5465,7 @@ static void LoadSettings() {
 	g_siWarnAbs = false; g_siWarnAlign = 4;
 	g_siWarnOffX = 0; g_siWarnOffY = 72; g_siWarnScale = 100;
 	g_optClientTongueCutHud = false;
-	TabBoardResetInputDefaults();
-	g_tabBoardScale = 100;
-	g_optTabBoardResScale = true;
-	g_tbStyle = kTabBoardStyleDefault;
-	g_tabBoardSiStatus = true;
-	g_tabBoardMaxRows = 16;
+	TabBoardResetSettings();
 	g_optChapStats = false;
 	g_chapStatsMaxRows = 8;
 	g_chapStatsScale = 100;
@@ -12739,8 +12641,7 @@ static void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const cha
 
 	CrashMark(kBcLevelInit);
 	// round_start is not guaranteed across chapter loads; retire TAB's per-round counters here too.
-	TabBoardKillsClear();
-	g_tbCkptSubtractBase = false;
+	TabBoardResetCheckpointKills(false);
 	// Coalesce all chapter-edge event-manager/recv resets onto the next Paint.
 	// LevelInit is a game-thread hook, but the event manager can still rebuild
 	// later in the transition; the Paint pump is the stable common boundary.
@@ -27113,22 +27014,22 @@ static void MenuPaintEngine() {
 					rowColor = col(TabBoardEnabled());
 					break;
 				case TabBoardMenuAction::AdjustScale:
-					swprintf_s(buf, 192, UiText(row.label, row.chinese), g_tabBoardScale);
+					swprintf_s(buf, 192, UiText(row.label, row.chinese), TabBoardDisplay().scale);
 					rowColor = cAdjust;
 					break;
 				case TabBoardMenuAction::OpenStyle:
 					swprintf_s(buf, 192, UiText(row.label, row.chinese), digit);
 					break;
 				case TabBoardMenuAction::ToggleSiStatus:
-					swprintf_s(buf, 192, UiText(row.label, row.chinese), onoff(g_tabBoardSiStatus));
-					rowColor = col(g_tabBoardSiStatus);
+					swprintf_s(buf, 192, UiText(row.label, row.chinese), onoff(TabBoardDisplay().showSpecialStatus));
+					rowColor = col(TabBoardDisplay().showSpecialStatus);
 					break;
 				case TabBoardMenuAction::CycleMaxRows:
-					swprintf_s(buf, 192, UiText(row.label, row.chinese), g_tabBoardMaxRows);
+					swprintf_s(buf, 192, UiText(row.label, row.chinese), TabBoardDisplay().maxRows);
 					break;
 				case TabBoardMenuAction::ToggleResScale:
-					swprintf_s(buf, 192, UiText(row.label, row.chinese), onoff(g_optTabBoardResScale));
-					rowColor = col(g_optTabBoardResScale);
+					swprintf_s(buf, 192, UiText(row.label, row.chinese), onoff(TabBoardDisplay().resolutionScale));
+					rowColor = col(TabBoardDisplay().resolutionScale);
 					break;
 				case TabBoardMenuAction::RestoreTab:
 				case TabBoardMenuAction::BindTabSkeeto:
@@ -27347,7 +27248,7 @@ static void MenuPaintEngine() {
 			// Shared style page body (TAB board / chapter stats); the panel previews
 			// with the edited style in the screen center while in game.
 			const bool tab = g_menuPage == kMenuPageTabBoardStyle;
-			const PanelStyle& st = tab ? g_tbStyle : g_csStyle;
+			const PanelStyle& st = tab ? TabBoardDisplay().style : g_csStyle;
 			swprintf_s(buf, 192, tab ? UiText(UiId::PanelStyleTitleTab, L"TAB 计分面板 - 面板样式  v%s")
 				: UiText(UiId::PanelStyleTitleChap, L"章节结算面板 - 面板样式  v%s"), SKEETO_VERSION_W);
 			line(10, cTitle, buf);
@@ -31112,7 +31013,7 @@ static void MenuAdjustCurrentPage(int dir) {
 		return;
 	}
 	if (g_menuPage == kMenuPageTongueCutHud) { MenuAdjustTongueCut(dir); return; }
-	if (g_menuPage == kMenuPageTabBoard) { MenuBumpHudScale(&g_tabBoardScale, dir * kHudScaleStep); return; }
+	if (g_menuPage == kMenuPageTabBoard) { MenuBumpHudScale(&TabBoardDisplay().scale, dir * kHudScaleStep); return; }
 	if (g_menuPage == kMenuPageChapStatsSize) { MenuBumpHudScale(&g_chapStatsScale, dir * kHudScaleStep); return; }
 	if (g_menuPage == kMenuPageChapStatsScoreHud) { MenuBumpHudScale(&g_chapStatsScoreHudScale, dir * kHudScaleStep); return; }
 	if (g_menuPage == kMenuPageViewRollSetup) { MenuAdjustViewRoll(dir); return; }
@@ -34012,7 +33913,7 @@ static void SkCmdPanelBgRgb(int* cmd, PanelStyle* style, const char* command) {
 }
 
 static void SkCmd_TabBoardBgRgb(int* cmd) {
-	SkCmdPanelBgRgb(cmd, &g_tbStyle, "skeeto_tab_board_bg_rgb");
+	SkCmdPanelBgRgb(cmd, &TabBoardDisplay().style, "skeeto_tab_board_bg_rgb");
 }
 
 static void SkCmd_ChapterStatsBgRgb(int* cmd) {
@@ -38618,27 +38519,27 @@ static void MenuProcessKeyImpl(int digit) {
 			TabBoardToggle();
 			break;
 		case TabBoardMenuAction::AdjustScale:
-			g_tabBoardScale = CycleStep(g_tabBoardScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			g_tabBoardScale = HudClampScale(g_tabBoardScale);
+			TabBoardDisplay().scale = CycleStep(TabBoardDisplay().scale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
+			TabBoardDisplay().scale = HudClampScale(TabBoardDisplay().scale);
 			break;
 		case TabBoardMenuAction::OpenStyle:
 			g_menuPage = item->targetPage;
 			EngClientCmd("play buttons/button14");
 			return;
 		case TabBoardMenuAction::ToggleSiStatus:
-			g_tabBoardSiStatus = !g_tabBoardSiStatus;
+			TabBoardDisplay().showSpecialStatus = !TabBoardDisplay().showSpecialStatus;
 			break;
 		case TabBoardMenuAction::CycleMaxRows: {
 			static const int kSteps[] = { 8, 12, 16, 24, 32 };
 			int next = kSteps[0];
 			for (int s : kSteps) {
-				if (s > g_tabBoardMaxRows) { next = s; break; }
+				if (s > TabBoardDisplay().maxRows) { next = s; break; }
 			}
-			g_tabBoardMaxRows = next;
+			TabBoardDisplay().maxRows = next;
 			break;
 		}
 		case TabBoardMenuAction::ToggleResScale:
-			g_optTabBoardResScale = !g_optTabBoardResScale;
+			TabBoardDisplay().resolutionScale = !TabBoardDisplay().resolutionScale;
 			break;
 		case TabBoardMenuAction::RestoreTab:
 		case TabBoardMenuAction::BindTabSkeeto:
@@ -38667,8 +38568,8 @@ static void MenuProcessKeyImpl(int digit) {
 		}
 		SaveSettings();
 		Log("menu: tabBoard=%d scale=%d res=%d si=%d rows=%d", TabBoardEnabled() ? 1 : 0,
-			g_tabBoardScale, g_optTabBoardResScale ? 1 : 0,
-			g_tabBoardSiStatus ? 1 : 0, g_tabBoardMaxRows);
+			TabBoardDisplay().scale, TabBoardDisplay().resolutionScale ? 1 : 0,
+			TabBoardDisplay().showSpecialStatus ? 1 : 0, TabBoardDisplay().maxRows);
 		EngClientCmd("play buttons/button14");
 		return;
 	}
@@ -38815,8 +38716,8 @@ static void MenuProcessKeyImpl(int digit) {
 			EngClientCmd("play buttons/button11");
 			return;
 		}
-		PanelStyle* st = tab ? &g_tbStyle : &g_csStyle;
-		if (!PanelStyleMenuDigit(st, tab ? kTabBoardStyleDefault : kChapStatsStyleDefault, digit))
+		PanelStyle* st = tab ? &TabBoardDisplay().style : &g_csStyle;
+		if (!PanelStyleMenuDigit(st, tab ? TabBoardDefaultStyle() : kChapStatsStyleDefault, digit))
 			return;
 		SaveSettings();
 		Log("menu: %s style bg=%d alpha=%d accent=%d text=%d border=%d zebra=%d", tab ? "tabBoard" : "chapStats",
@@ -40084,64 +39985,20 @@ static DWORD g_tbGatherAt = 0;
 static int g_tbGatherGen = 0;
 static int g_tbFitGen = -1;
 // ---- kill counters (event ingest; only while the board option is on) --------
-struct TabKillRec { int userid; int ci; int si; int sk; int ciBase; int siBase; bool ckptArmed; };
-static TabKillRec g_tbKills[64];
-static int g_tbKillN = 0;
-
-void TabBoardKillsClear() { g_tbKillN = 0; }
 void TabBoardRequestGather() { g_tbGatherAt = 0; }
 void TabBoardClearCachedRows() { g_tbRowN = 0; }
 static int TabBoardCreditUid(int uid);
 
-// kind: 0 common, 1 special, 2 survivor (killed by an infected player)
 static void TabBoardCountKindKill(int uid, int kind) {
 	if (!TabBoardEnabled() || uid <= 0) return;
-	uid = TabBoardCreditUid(uid);
-	if (uid <= 0) return;
-	int n = g_tbKillN;
-	if (n < 0 || n > 64) n = 0;
-	int i = 0;
-	for (; i < n; ++i)
-		if (g_tbKills[i].userid == uid) break;
-	if (i == n) {
-		if (n >= 64) return;
-		g_tbKills[n] = TabKillRec{ uid, 0, 0, 0, 0, 0, false };
-		g_tbKillN = n + 1;
-	}
-	if (kind == 1) ++g_tbKills[i].si;
-	else if (kind == 2) ++g_tbKills[i].sk;
-	else ++g_tbKills[i].ci;
+	TabBoardRecordKill(TabBoardCreditUid(uid), kind);
 }
 
 static void TabBoardCountKill(int uid, bool si) { TabBoardCountKindKill(uid, si ? 1 : 0); }
 
 static void TabBoardUncountCiKill(int uid) {
 	if (uid <= 0) return;
-	uid = TabBoardCreditUid(uid);
-	if (uid <= 0) return;
-	int n = g_tbKillN;
-	if (n < 0 || n > 64) n = 0;
-	for (int i = 0; i < n; ++i) {
-		if (g_tbKills[i].userid != uid) continue;
-		if (g_tbKills[i].ci > 0) --g_tbKills[i].ci;
-		return;
-	}
-}
-
-static void TabBoardKillsFor(int uid, int* ci, int* si, int* sk) {
-	*ci = 0;
-	*si = 0;
-	*sk = 0;
-	int n = g_tbKillN;
-	if (n < 0 || n > 64) n = 0;
-	for (int i = 0; i < n; ++i) {
-		if (g_tbKills[i].userid == uid) {
-			*ci = g_tbKills[i].ci;
-			*si = g_tbKills[i].si;
-			*sk = g_tbKills[i].sk;
-			return;
-		}
-	}
+	TabBoardUndoCommonKill(TabBoardCreditUid(uid));
 }
 
 static void TabBoardOnPlayerDeath(void* ev) {
@@ -40439,6 +40296,7 @@ static void TabBoardGather() {
 	int idleHumanUid[32];
 	int nIdleHuman = 0;
 	int nSurv = 0, nInf = 0, infHumans = 0;
+	const auto& display = TabBoardDisplay();
 	auto noteIdleHumanUid = [&](int uid) {
 		if (uid <= 0 || nIdleHuman >= 32) return;
 		for (int j = 0; j < nIdleHuman; ++j)
@@ -40556,7 +40414,7 @@ static void TabBoardGather() {
 			if (r.dead) r.hp = 0;
 			// AI SI: only while spawned and alive (dead/unspawned bot slots take no row);
 			// with SI status off only human infected (versus) are listed.
-			if (bot && (r.dead || !g_tabBoardSiStatus || zc == 0)) continue;
+			if (bot && (r.dead || !display.showSpecialStatus || zc == 0)) continue;
 			TabBoardName(r, pi, nullptr);
 			TabBoardKillsFor(TabBoardCreditUid(pi.userid), &r.ci, &r.si, &r.sk);
 			g_tbTmpInf[nInf++] = r;
@@ -40629,7 +40487,7 @@ static void TabBoardGather() {
 	TabRowSort(g_tbRows, nSurv);
 	TabRowSort(g_tbTmpInf, nInf);
 	// Max rows: survivors first, the local player always kept; cut counts shown per group.
-	const int maxRows = g_tabBoardMaxRows < 8 ? 8 : (g_tabBoardMaxRows > 32 ? 32 : g_tabBoardMaxRows);
+	const int maxRows = display.maxRows < 8 ? 8 : (display.maxRows > 32 ? 32 : display.maxRows);
 	int keepSurv = nSurv < maxRows ? nSurv : maxRows;
 	int keepInf = nInf < maxRows - keepSurv ? nInf : maxRows - keepSurv;
 	if (g_tbLocalInfected && nInf > 0 && keepInf < 1) {
@@ -40653,9 +40511,10 @@ static int g_tbPxTitle = 0, g_tbPxName = 0, g_tbPxSmall = 0;
 static int g_tbFontEpoch = 0;
 
 static void TabBoardEnsureFonts(int sc) {
-	const int pxT = HudScalePxPanel(21, sc, g_optTabBoardResScale);
-	const int pxN = HudScalePxPanel(16, sc, g_optTabBoardResScale);
-	const int pxS = HudScalePxPanel(12, sc, g_optTabBoardResScale);
+	const auto& display = TabBoardDisplay();
+	const int pxT = HudScalePxPanel(21, sc, display.resolutionScale);
+	const int pxN = HudScalePxPanel(16, sc, display.resolutionScale);
+	const int pxS = HudScalePxPanel(12, sc, display.resolutionScale);
 	if (g_tbFontTitle && g_tbFontName && g_tbFontNum && g_tbFontSmall
 		&& g_tbPxTitle == pxT && g_tbPxName == pxN && g_tbPxSmall == pxS
 		&& g_tbFontEpoch == g_sktFontEpoch)
@@ -40916,20 +40775,21 @@ static void TabBoardPaint() {
 	const int moreLines = (g_tbSurvMore > 0 ? 1 : 0) + (g_tbInfMore > 0 ? 1 : 0);
 	const int designH = kTbHead + kTbColH + rows * rowD + (twoGroups ? kTbGroupH : 0)
 		+ moreLines * kTbMoreH + (g_tbSpec[0] ? kTbSpecH : 0) + 8;
-	int sc = HudClampScale(g_tabBoardScale);
+	const auto& display = TabBoardDisplay();
+	int sc = HudClampScale(display.scale);
 	{
 		const int maxW = sw * 94 / 100;
 		const int maxH = sh * 92 / 100;
-		const int wantW = HudScalePxPanel(kTbW, sc, g_optTabBoardResScale);
+		const int wantW = HudScalePxPanel(kTbW, sc, display.resolutionScale);
 		if (wantW > maxW && wantW > 0) sc = sc * maxW / wantW;
-		const int wantH = HudScalePxPanel(designH, sc, g_optTabBoardResScale);
+		const int wantH = HudScalePxPanel(designH, sc, display.resolutionScale);
 		if (wantH > maxH && wantH > 0) sc = sc * maxH / wantH;
 		const int fit = sc;
 		sc = HudClampScale(sc);
 		// HudClampScale rounds to the step; never round up past the fitted size.
 		if (sc > fit && sc - kHudScaleStep >= kHudScaleMin) sc -= kHudScaleStep;
 	}
-	auto U = [&](int n) { return HudScalePxPanel(n, sc, g_optTabBoardResScale); };
+	auto U = [&](int n) { return HudScalePxPanel(n, sc, display.resolutionScale); };
 	TabBoardEnsureFonts(sc);
 	if (!g_tbFontName || !g_tbFontSmall) return;
 
@@ -40941,7 +40801,7 @@ static void TabBoardPaint() {
 	const int x1 = x0 + W;
 	const int y1 = y0 + H;
 	PanelStyleColors ps{};
-	PanelStyleResolve(g_tbStyle, &ps);
+	PanelStyleResolve(display.style, &ps);
 
 	// Accent colors: survivors = style accent (teal by default), infected coral
 	// (team color, not styled), local row = style highlight (amber by default).
@@ -41047,7 +40907,7 @@ static void TabBoardPaint() {
 	const int stPad = U(tier == 2 ? 5 : 7);
 	const int wepH = U(tier == 2 ? 17 : (tier == 1 ? 22 : 26));
 	const int itemS = U(tier == 2 ? 16 : (tier == 1 ? 20 : 24));
-	const bool siDetail = g_tabBoardSiStatus;
+	const bool siDetail = display.showSpecialStatus;
 	int y = y0 + headH;
 
 	auto columnHeader = [&](int team) {
@@ -41368,7 +41228,6 @@ static void TabBoardPaint() {
 // in skeeto_chapstats_score.ini next to skeeto_setting.ini (reload command below).
 // =============================================================================
 static bool EventWeaponIsMelee(void* ev);
-static void TabBoardUncountCiKill(int uid);
 bool VictimWasAirborne(int ve, bool jockey);
 
 static DWORD g_csPageManualAt = 0;
@@ -41873,35 +41732,7 @@ static void ChapStatsCkptPaintPump() {
 					}
 				}
 			}
-			int n = g_tbKillN;
-			if (n < 0 || n > 64) n = 0;
-			int slot = -1;
-			for (int j = 0; j < n; ++j) {
-				if (g_tbKills[j].userid == uid) { slot = j; break; }
-			}
-			if (slot < 0) {
-				if (n >= 64 || (ci <= 0 && si <= 0)) continue;
-				g_tbKills[n] = TabKillRec{ uid, 0, 0, 0, 0, 0, false };
-				slot = n;
-				g_tbKillN = n + 1;
-			}
-			TabKillRec& rec = g_tbKills[slot];
-			if (!rec.ckptArmed) {
-				if (g_tbCkptSubtractBase) {
-					rec.ciBase = ci;
-					rec.siBase = si;
-				} else {
-					rec.ciBase = 0;
-					rec.siBase = 0;
-				}
-				rec.ckptArmed = true;
-			} else if (ci < rec.ciBase || si < rec.siBase) {
-				// Engine dropped leftover totals mid-attempt — rebase independently.
-				if (ci < rec.ciBase) rec.ciBase = ci;
-				if (si < rec.siBase) rec.siBase = si;
-			}
-			rec.ci = ci - rec.ciBase;
-			rec.si = si - rec.siBase;
+			TabBoardSampleCheckpointKills(uid, ci, si);
 		}
 	}
 }
@@ -52155,8 +51986,7 @@ static void HandleEvent(void* ev) {
 		WitchStartleHudClear();
 		VoiceHudClear();
 		KillFeedClear();
-		TabBoardKillsClear();
-		g_tbCkptSubtractBase = true; // first ckpt sample may still hold the previous attempt
+		TabBoardResetCheckpointKills(true); // first ckpt sample may still hold the previous attempt
 		MateAlertClear();
 		DirectorPhaseHudReset();
 		HazHudClearZones();
@@ -52169,8 +51999,7 @@ static void HandleEvent(void* ev) {
 
 	}
 	else if (!strcmp(n, "round_end")) {
-		TabBoardKillsClear();
-		g_tbCkptSubtractBase = false; // keep absolute ckpt values if the board is still painted
+		TabBoardResetCheckpointKills(false); // keep absolute ckpt values if the board is still painted
 		SilentSiClear();
 		TongueCutHudClear();
 		g_overlayBoundaryClearPending.store(true, std::memory_order_release);
@@ -52197,8 +52026,7 @@ static void HandleEvent(void* ev) {
 		HudPostMissionQuietBegin("round_end");
 	}
 	else if (!strcmp(n, "map_transition")) {
-		TabBoardKillsClear();
-		g_tbCkptSubtractBase = false;
+		TabBoardResetCheckpointKills(false);
 		SilentSiClear();
 		TongueCutHudClear();
 		g_overlayBoundaryClearPending.store(true, std::memory_order_release);
@@ -52224,8 +52052,7 @@ static void HandleEvent(void* ev) {
 		HudPostMissionQuietBegin("map_transition");
 	}
 	else if (!strcmp(n, "mission_lost")) {
-		TabBoardKillsClear();
-		g_tbCkptSubtractBase = true; // next attempt's first sample is the leftover base
+		TabBoardResetCheckpointKills(true); // next attempt's first sample is the leftover base
 		SilentSiClear();
 		TongueCutHudClear();
 		g_overlayBoundaryClearPending.store(true, std::memory_order_release);

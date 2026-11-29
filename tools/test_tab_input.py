@@ -1,4 +1,4 @@
-"""Verify TAB key routing against a controlled game scene and clock."""
+"""Verify TAB routing, settings and kill counters against a controlled game scene."""
 
 import os
 from pathlib import Path
@@ -19,7 +19,7 @@ void* g_engine = reinterpret_cast<void*>(1);
 std::atomic_bool g_paintGameUiVisible{false};
 static bool inGame = true, loading = false, hidden = false, features = true;
 static DWORD now = 1000;
-static int gathers = 0, rowClears = 0, killClears = 0;
+static int gathers = 0, rowClears = 0;
 static std::vector<std::string> commands;
 bool EngInGame() { return inGame; }
 bool EngDrawingLoading() { return loading; }
@@ -28,7 +28,7 @@ bool SkeetoFeaturesOn() { return features; }
 void EngClientCmdUnrestricted(const char* command) { commands.emplace_back(command); }
 void TabBoardRequestGather() { ++gathers; }
 void TabBoardClearCachedRows() { ++rowClears; }
-void TabBoardKillsClear() { ++killClears; }
+int HudClampScale(int scale) { return scale; }
 
 #define GetTickCount FixtureTickCount
 static DWORD FixtureTickCount() { return now; }
@@ -40,7 +40,64 @@ static void CheckCommands(std::initializer_list<std::string> expected) {
     commands.clear();
 }
 
+static void CheckKills(int uid, int common, int special, int survivors) {
+    int ci, si, sk;
+    TabBoardKillsFor(uid, &ci, &si, &sk);
+    assert(ci == common && si == special && sk == survivors);
+}
+
+static void CheckSettings() {
+    TabBoardResetSettings();
+    const auto& settings = TabBoardDisplay();
+    assert(settings.scale == 100 && settings.resolutionScale && settings.showSpecialStatus);
+    assert(settings.maxRows == 16 && settings.style.alpha == 85);
+    assert(!TabBoardLoadSetting("TAB_BOARD_SCALE=125"));
+    assert(TabBoardLoadSetting("tab_board_scale=125"));
+    assert(TabBoardLoadSetting("tab_board_res_scale=0"));
+    assert(TabBoardLoadSetting("tab_board_si_status=0"));
+    assert(TabBoardLoadSetting("tab_board_max_rows=20"));
+    assert(!TabBoardLoadSetting("tab_board_max_rows=broken"));
+    assert(TabBoardLoadSetting("tab_board_alpha=94"));
+    assert(TabBoardLoadSetting("tab_board_style_bg_rgb=-3,40,400"));
+    assert(TabBoardLoadSetting("tab_board_style_unknown=1"));
+    FILE* file = tmpfile();
+    assert(file);
+    TabBoardSaveSettings(file);
+    rewind(file);
+    TabBoardResetSettings();
+    char line[256];
+    int count = 0;
+    while (fgets(line, sizeof(line), file)) {
+        assert(TabBoardLoadSetting(line));
+        ++count;
+    }
+    assert(!ferror(file) && fclose(file) == 0 && count == 13);
+    assert(settings.scale == 125 && !settings.resolutionScale && !settings.showSpecialStatus);
+    assert(settings.maxRows == 24 && settings.style.alpha == 90);
+    assert(settings.style.cr == 0 && settings.style.cg == 40 && settings.style.cb == 255);
+}
+
+static void CheckCheckpoint() {
+    TabBoardResetCheckpointKills(true);
+    TabBoardSampleCheckpointKills(10, 20, 10);
+    CheckKills(10, 0, 0, 0);
+    TabBoardSampleCheckpointKills(10, 25, 12);
+    CheckKills(10, 5, 2, 0);
+    TabBoardSampleCheckpointKills(10, 3, 13);
+    TabBoardSampleCheckpointKills(10, 5, 14);
+    CheckKills(10, 2, 4, 0);
+    TabBoardResetCheckpointKills(false);
+    CheckKills(10, 0, 0, 0);
+    TabBoardSampleCheckpointKills(10, 5, 14);
+    CheckKills(10, 5, 14, 0);
+    TabBoardUndoCommonKill(10);
+    TabBoardRecordKill(10, 2);
+    CheckKills(10, 4, 14, 1);
+}
+
 int main() {
+    CheckSettings();
+    CheckCheckpoint();
     TabBoardResetInputDefaults();
     assert(!TabBoardEnabled() && TabBoardDoubleTapMs() == 280);
     SkCmd_TabDown(nullptr);
@@ -122,7 +179,8 @@ int main() {
     SkCmd_TabVanillaDown(nullptr);
     CheckCommands({"+showscores"});
     TabBoardToggle();
-    assert(!TabBoardEnabled() && !TabBoardShowing() && rowClears == 4 && killClears == 1);
+    assert(!TabBoardEnabled() && !TabBoardShowing() && rowClears == 4);
+    CheckKills(10, 0, 0, 0);
     CheckCommands({"-showscores"});
     SkCmd_TabVanillaUp(nullptr);
     CheckCommands({});
@@ -141,12 +199,13 @@ def main():
         (work / "fixture.cpp").write_text(SOURCE, encoding="utf-8")
         (work / "compile.bat").write_text(
             f'@echo off\ncall "{vs / "VC/Auxiliary/Build/vcvarsall.bat"}" x86 >nul\n'
-            f'cl /nologo /EHsc /std:c++17 /utf-8 /I "{CORE}" fixture.cpp /Fe:fixture.exe\n',
+            f'cl /nologo /EHsc /std:c++17 /utf-8 /I "{CORE}" fixture.cpp '
+            f'"{CORE / "skeeto_tab_board_state.cpp"}" "{CORE / "skeeto_panel_style.cpp"}" /Fe:fixture.exe\n',
             encoding="utf-8",
         )
         subprocess.run(["cmd", "/d", "/c", "compile.bat"], cwd=work, check=True)
         subprocess.run([str(work / "fixture.exe")], cwd=work, check=True, timeout=10)
-    print("PASS TAB binding, double-tap, native scoreboard release and scene boundaries")
+    print("PASS TAB bindings, native scoreboard release, settings round trip and checkpoint rebase")
 
 
 if __name__ == "__main__":
