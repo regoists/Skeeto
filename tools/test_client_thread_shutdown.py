@@ -8,6 +8,44 @@ import os, subprocess, tempfile, sys
 
 ROOT = Path(__file__).resolve().parents[1]
 
+OVERLAY_WINDOW = r'''
+#include "skeeto_overlay_window.h"
+#include "skeeto_runtime.h"
+#include <cassert>
+
+std::atomic_bool g_run{true};
+void Log(const char*, ...) {}
+
+int main() {
+    XhairGdiplusInit();
+    assert(XhairGdiplusReady());
+    HudLayerSurface layer;
+    assert(HudLayerEnsureWindow(layer));
+    const HWND hwnd = layer.hwnd;
+    assert(!IsWindowVisible(hwnd));
+    assert(SendMessageW(hwnd, WM_NCHITTEST, 0, 0) == HTTRANSPARENT);
+    assert(SendMessageW(hwnd, WM_MOUSEACTIVATE, 0, 0) == MA_NOACTIVATE);
+    assert(HudLayerEnsureWindow(layer) && layer.hwnd == hwnd);
+    assert(HudLayerEnsureBitmap(layer, 32, 24));
+    const HBITMAP dib = layer.dib;
+    assert(HudLayerEnsureBitmap(layer, 32, 24) && layer.dib == dib);
+    assert(!HudLayerEnsureBitmap(layer, 1025, 24) && layer.dib == dib);
+    assert(HudLayerEnsureBitmap(layer, 25, 32));
+    assert(layer.width == 25 && layer.height == 32 && layer.bits && layer.bitmap);
+    HudLayerReleaseBitmap(layer);
+    assert(IsWindow(hwnd) && !layer.dc && !layer.dib && !layer.bitmap && !layer.bits);
+    HudLayerDestroyWindow(layer);
+    assert(!IsWindow(hwnd) && !layer.hwnd);
+    assert(HudLayerEnsureWindow(layer) && !IsWindowVisible(layer.hwnd));
+    assert(HudLayerEnsureBitmap(layer, 32, 24));
+    HudLayerDestroyWindow(layer);
+    HudLayerDestroyWindow(layer);
+    assert(!layer.hwnd && !layer.dc && !layer.dib && !layer.bitmap && !layer.bits);
+    XhairGdiplusShutdown();
+    assert(!XhairGdiplusReady());
+}
+'''
+
 def function(source, signature):
     at = source.index(signature); start = source.index('{', at); end = start + 1; depth = 1
     while depth:
@@ -17,6 +55,7 @@ def function(source, signature):
 def main():
     source = (ROOT/'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8')
     source += (ROOT / "src/skeeto/core/skeeto_hold_to_fire.cpp").read_text(encoding="utf-8-sig")
+    overlay = ROOT / "src/skeeto/core/skeeto_overlay_window.cpp"
     fixture = r'''
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -78,9 +117,17 @@ static BOOL FakeUnhook(HHOOK){++unhooks;return TRUE;}
         if signature in source: fixture += function(source,signature)+'\n'
     for signature in ('static bool HoldSemiMakeRelease(', 'static bool HoldSemiInjectMouse(', 'static bool HoldSemiInjectReloadKey(', 'void HoldSemiReleaseOwnedInput('):
         fixture += function(source,signature)+'\n'
-    fixture += function(source,'struct XhairGdiBorrow {')+';\n'
-    for signature in ('static void XhairGdiplusInit() {','static void XhairGdiplusShutdown() {'):
-        fixture += function(source,signature)+'\n'
+    if overlay.is_file():
+        overlay_source = overlay.read_text(encoding="utf-8-sig")
+        header = overlay.with_suffix(".h").read_text(encoding="utf-8-sig")
+        fixture += function(header, "struct XhairGdiBorrow {") + ";\n"
+        for signature in ("XhairGdiBorrow::XhairGdiBorrow()", "XhairGdiBorrow::~XhairGdiBorrow()",
+                          "bool XhairGdiplusReady()", "void XhairGdiplusInit()", "void XhairGdiplusShutdown()"):
+            fixture += function(overlay_source, signature) + "\n"
+    else:
+        fixture += function(source,'struct XhairGdiBorrow {')+';\n'
+        for signature in ('static void XhairGdiplusInit() {','static void XhairGdiplusShutdown() {'):
+            fixture += function(source,signature)+'\n'
     for signature in ('static DWORD WINAPI XhairUiThread(', 'static void XhairShutdown() {',
                       'static DWORD WINAPI HoldSemiHookThreadProc(', 'static void HoldSemiEnsureHookThread() {',
                       'void HoldSemiShutdownHookThread() {'):
@@ -178,5 +225,16 @@ int main(int argc,char** argv){
         subprocess.run(['cmd','/c','build.bat'],cwd=folder,check=True)
         for case in sys.argv[1:] or ['owner','event','late','timeout','bake','input-late','input-event','input-race','input-cycle','reload-only','physical-disable']:
             subprocess.run([str(folder/'fixture.exe'),case],check=True,timeout=8)
+        if overlay.is_file() and not sys.argv[1:]:
+            (folder / "overlay.cpp").write_text(OVERLAY_WINDOW, encoding="utf-8")
+            (folder / "build-overlay.bat").write_text(
+                f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
+                f'cl /nologo /MT /EHsc /std:c++17 /utf-8 /I "{overlay.parent}" '
+                f'overlay.cpp "{overlay}" user32.lib gdi32.lib gdiplus.lib /Fe:overlay.exe\n',
+                encoding="utf-8",
+            )
+            subprocess.run(["cmd", "/c", "build-overlay.bat"], cwd=folder, check=True)
+            subprocess.run([str(folder / "overlay.exe")], check=True, timeout=8)
+            print("PASS overlay window and bitmap lifecycle")
 
 if __name__=='__main__':main()

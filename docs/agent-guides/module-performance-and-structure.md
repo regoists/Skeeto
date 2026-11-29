@@ -78,6 +78,7 @@ This table is the single maintained place for file responsibilities and search e
 | VPK map-pack and file-filter experiments | `core/skeeto_vpk_experiments.h`; host wiring in `core/skeeto_fast_load.h`, `core/skeeto_client_runtime.cpp` | `skvpkexp::Controller` |
 | Load-time texture warmup experiment | `core/skeeto_texture_warmup.h`; `TextureWarmup` wrapper in `core/skeeto_fast_load.h`; menu in `core/skeeto_client_runtime.cpp` | `fast_load_less_texture_warmup` |
 | Dispatch, Hook, menu, settings, ConVar, event routing, input, crosshair, Listen, and remaining ClientUx | `core/skeeto_client_runtime.cpp`（薄入口 `core/skeeto_proxy.cpp` → `ClientRuntimeDllMain`）；窄桥 `core/skeeto_proxy_bridge.h`；引擎/绘制契约 `core/skeeto_engine_helpers.h`、`core/skeeto_surf_helpers.h` | `Hooked_EnginePaint` |
+| Overlay HUD window resources | `core/skeeto_overlay_window.cpp/.h` 管理共享 GDI+ 会话和独立 HUD 窗口、位图；仍由现有 UI 线程创建和释放 | `XhairGdiplusInit` / `HudLayerEnsureWindow` / `HudLayerDestroyWindow` |
 | Throwable trajectory and landing preview | `core/skeeto_throw_land.cpp/.h` + `core/skeeto_throw_land_externs.h` | `ClientUxPaintThrowLand` / `ThrowLand*` |
 | Damage-event classification strategy | `core/skeeto_damage_events.h` | `skeeto_damage::*` |
 | Third-person aim correction (Skeetoscript) | `core/skeeto_client_runtime.cpp`、`core/skeeto_tps_aim_aac.h`、`core/skeeto_proxy_bridge.h` | `TpsAim*` |
