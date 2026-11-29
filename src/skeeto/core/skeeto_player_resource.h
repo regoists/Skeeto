@@ -1,5 +1,25 @@
 #pragma once
 
+enum class TabPrField : unsigned {
+	Ping,
+	Alive,
+	Health,
+	MaxHealth,
+	ZombieClass,
+	Ghost,
+	Team,
+	Incapacitated,
+	Connected,
+	Count,
+};
+
+void TabPrResolveOffsets();
+int TabPrHumanSpectatorOffset();
+// The resource is borrowed for the current call and never retained by callers.
+void* TabPrFindResource();
+bool TabPrHasField(TabPrField field);
+bool TabPrRead(void* resource, TabPrField field, int slot, int* out);
+
 struct TabPrInfectedRow {
 	int team;
 	int alive;

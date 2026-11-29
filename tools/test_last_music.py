@@ -34,9 +34,11 @@ def classifier():
 #include <cstring>
 #include "skeeto_memread.h"
 struct Pawn {int team;uint8_t life,incap,hanging;};
-struct TabPrArr{int base;int stride;};static TabPrArr g_tbPrTeam{-1,0},g_tbPrAlive{-1,0},g_tbPrIncap{-1,0};
-static void TabPrResolveOffsets(){}static void* TabPrEntity(){return nullptr;}
-static bool TabPrRead(void*,const TabPrArr&,int,int*){return false;}static bool EntReadable(void*){return true;}
+#include "skeeto_player_resource.h"
+void* TabPrFindResource(){return nullptr;}
+bool TabPrHasField(TabPrField){return false;}
+bool TabPrRead(void*,TabPrField,int,int*){return false;}
+static bool EntReadable(void*){return true;}
 static Pawn players[33]{};static void* raw[33]{};static bool present[33]{};static int local=1;
 static int g_offTeam=0,g_offLifeState=4,g_offIsIncapacitated=5,g_offHanging=6;
 struct PlayerInfo{char name[8];};

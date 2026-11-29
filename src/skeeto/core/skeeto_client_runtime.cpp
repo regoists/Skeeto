@@ -41356,127 +41356,6 @@ static void TabBoardOnPlayerDeath(void* ev) {
 		TabBoardCountKindKill(atk, 2);
 }
 
-// ---- CTerrorPlayerResource (ping / alive / infected class) -------------------
-struct TabPrArr { int base; int stride; };
-static bool g_tbPrOffsDone = false;
-static TabPrArr g_tbPrPing{ -1, 0 }, g_tbPrAlive{ -1, 0 }, g_tbPrHealth{ -1, 0 },
-	g_tbPrMaxHealth{ -1, 0 }, g_tbPrZc{ -1, 0 }, g_tbPrGhost{ -1, 0 },
-	g_tbPrTeam{ -1, 0 }, g_tbPrIncap{ -1, 0 }, g_tbPrConnected{ -1, 0 };
-static int g_tbOffHumanSpecUid = -1;    // SurvivorBot::m_humanSpectatorUserID
-static int g_tbPrIdx = 0;
-static int g_tbPrScanNext = 1;
-static DWORD g_tbPrRetryAt = 0;
-
-static TabPrArr TabPrArray(RecvTable* t, const char* name) {
-	TabPrArr a{ -1, 0 };
-	const int off = FindOffset(t, name);
-	uint8_t* prop = FindRecvProp(t, name);
-	if (off < 0 || !prop) return a;
-	RecvTable* child = *(RecvTable**)(prop + 0x28);
-	if (!child || !child->props || child->nProps < 2) return a;
-	uint8_t* p0 = (uint8_t*)child->props;
-	const int o0 = *(int*)(p0 + 0x2C);
-	const int o1 = *(int*)(p0 + 0x3C + 0x2C);
-	const int st = o1 - o0;
-	if (st != 1 && st != 2 && st != 4) return a;
-	if (off + o0 < 0 || off + o0 > 0x8000) return a;
-	a.base = off + o0;
-	a.stride = st;
-	return a;
-}
-
-static void TabPrResolveOffsets() {
-	if (g_tbPrOffsDone) return;
-	g_tbPrOffsDone = true;
-	void* bc = GetIface("client.dll", "VClient016");
-	if (!bc) return;
-	using Fn = ClientClass*(__thiscall*)(void*);
-	auto fn = (Fn)VGet(bc, 7);
-	if (!fn || !IsExec((void*)fn)) return;
-	for (auto* cc = fn(bc); cc; cc = cc->next) {
-		if (!cc->name || !cc->table) continue;
-		if (!strcmp(cc->name, "CTerrorPlayerResource")) {
-			g_tbPrPing = TabPrArray(cc->table, "m_iPing");
-			g_tbPrAlive = TabPrArray(cc->table, "m_bAlive");
-			g_tbPrConnected = TabPrArray(cc->table, "m_bConnected");
-			g_tbPrHealth = TabPrArray(cc->table, "m_iHealth");
-			g_tbPrMaxHealth = TabPrArray(cc->table, "m_maxHealth");
-			g_tbPrZc = TabPrArray(cc->table, "m_zombieClass");
-			g_tbPrGhost = TabPrArray(cc->table, "m_isGhost");
-			g_tbPrTeam = TabPrArray(cc->table, "m_iTeam");
-			g_tbPrIncap = TabPrArray(cc->table, "m_isIncapacitated");
-		} else if (!strcmp(cc->name, "SurvivorBot")) {
-			const int o = FindOffset(cc->table, "m_humanSpectatorUserID");
-			g_tbOffHumanSpecUid = (o > 0 && o < 0x8000) ? o : -1;
-		}
-	}
-	Log("tabboard: idleUid off=%d", g_tbOffHumanSpecUid);
-	Log("tabboard: PR ping=%d/%d alive=%d/%d hp=%d/%d maxhp=%d/%d zc=%d/%d ghost=%d/%d team=%d/%d incap=%d/%d",
-		g_tbPrPing.base, g_tbPrPing.stride, g_tbPrAlive.base, g_tbPrAlive.stride,
-		g_tbPrHealth.base, g_tbPrHealth.stride, g_tbPrMaxHealth.base, g_tbPrMaxHealth.stride,
-		g_tbPrZc.base, g_tbPrZc.stride, g_tbPrGhost.base, g_tbPrGhost.stride,
-		g_tbPrTeam.base, g_tbPrTeam.stride, g_tbPrIncap.base, g_tbPrIncap.stride);
-}
-
-static bool TabPrRead(void* pr, const TabPrArr& a, int slot, int* out) {
-	if (!pr || a.base < 0 || a.stride <= 0 || slot < 0 || slot > 64) return false;
-	const uint8_t* p = (const uint8_t*)pr + a.base + slot * a.stride;
-	if (!PtrCommitted(p)) return false;
-	if (a.stride == 1) *out = *(const uint8_t*)p;
-	else if (a.stride == 2) *out = *(const int16_t*)p;
-	else *out = *(const int*)p;
-	return true;
-}
-
-static void* TabPrEntity() {
-	if (g_tbPrIdx > 0) {
-		const char* cn = EntNetClassName(g_tbPrIdx);
-		if (cn && !strcmp(cn, "CTerrorPlayerResource")) {
-			void* e = EntGet(g_tbPrIdx);
-			if (e && EntReadable(e)) return e;
-		}
-		g_tbPrIdx = 0;
-		g_tbPrScanNext = 1;
-	}
-	const DWORD now = GetTickCount();
-	if (g_tbPrRetryAt && (LONG)(now - g_tbPrRetryAt) < 0) return nullptr;
-	g_tbPrRetryAt = 0;
-	// Bounded one-time search: the resource entity sits just above the player
-	// slots. Never walks the 0..2047 entity table.
-	for (int budget = 64; budget > 0 && g_tbPrScanNext <= 255; --budget) {
-		const int i = g_tbPrScanNext++;
-		const char* cn = EntNetClassName(i);
-		if (cn && !strcmp(cn, "CTerrorPlayerResource")) {
-			g_tbPrIdx = i;
-			void* e = EntGet(i);
-			return (e && EntReadable(e)) ? e : nullptr;
-		}
-	}
-	if (g_tbPrScanNext > 255) {
-		g_tbPrScanNext = 1;
-		g_tbPrRetryAt = now + 3000u;
-	}
-	return nullptr;
-}
-
-void* TabPrFindInfectedResource() {
-	TabPrResolveOffsets();
-	void* pr = TabPrEntity();
-	if (g_tbPrTeam.base < 0 || g_tbPrAlive.base < 0 || g_tbPrZc.base < 0
-		|| g_tbPrGhost.base < 0 || g_tbPrConnected.base < 0) return nullptr;
-	return pr;
-}
-
-bool TabPrReadInfected(void* resource, int slot, TabPrInfectedRow& row) {
-	int connected = 0;
-	// Alive and class can linger after a bot disconnects during restart.
-	return TabPrRead(resource, g_tbPrConnected, slot, &connected) && connected
-		&& TabPrRead(resource, g_tbPrTeam, slot, &row.team)
-		&& TabPrRead(resource, g_tbPrAlive, slot, &row.alive)
-		&& TabPrRead(resource, g_tbPrZc, slot, &row.zombieClass)
-		&& TabPrRead(resource, g_tbPrGhost, slot, &row.ghost);
-}
-
 // ---- Steam avatars -----------------------------------------------------------
 // Same steam_api.dll flat exports as the custom main-menu friends portraits
 // (proven live on this client). Engine GetSteamAPIContext thiscall kept locking
@@ -41818,13 +41697,14 @@ static int TabReadInt(void* e, int off, int dflt) {
 }
 
 static int TabBoardIdleHumanUid(void* botEnt) {
-	if (!botEnt || g_tbOffHumanSpecUid < 0) return 0;
-	const int hu = TabReadInt(botEnt, g_tbOffHumanSpecUid, 0);
+	const int offset = TabPrHumanSpectatorOffset();
+	if (!botEnt || offset < 0) return 0;
+	const int hu = TabReadInt(botEnt, offset, 0);
 	return hu > 0 ? hu : 0;
 }
 int SkeetoIdleHumanUserIdForBot(int botEnt) {
 	if (botEnt <= 0) return 0;
-	if (!g_tbPrOffsDone) TabPrResolveOffsets();
+	TabPrResolveOffsets();
 	void* e = EntGet(botEnt);
 	if (!e || !EntReadable(e)) return 0;
 	return TabBoardIdleHumanUid(e);
@@ -41832,7 +41712,7 @@ int SkeetoIdleHumanUserIdForBot(int botEnt) {
 
 static int TabBoardCreditUid(int uid) {
 	if (uid <= 0) return uid;
-	if (!g_tbPrOffsDone) TabPrResolveOffsets();
+	TabPrResolveOffsets();
 	const int ent = EngPlayerForUserID(uid);
 	if (ent <= 0) return uid;
 	void* e = EntGet(ent);
@@ -41918,16 +41798,15 @@ static bool LastMusicRoster(int* total,int* alive,int* standing,bool* selfAlive,
  *total=*alive=*standing=0;*selfAlive=*selfStanding=false;
  if(g_offHanging<0||g_offHanging>0x4000)return false;
  const int local=EngLocal();
- TabPrResolveOffsets();
- void* pr=TabPrEntity();
- const bool usePr=pr&&g_tbPrTeam.base>=0&&g_tbPrAlive.base>=0&&g_tbPrIncap.base>=0;
+ void* pr = TabPrFindResource();
+ const bool usePr=pr&&TabPrHasField(TabPrField::Team)&&TabPrHasField(TabPrField::Alive)&&TabPrHasField(TabPrField::Incapacitated);
  if(usePr){
   for(int i=1;i<=32;++i){
    PlayerInfo info{};if(!EngPlayerInfo(i,&info)||!info.name[0])continue;
    int team=0,aliveV=0,incapV=0;
-   if(!TabPrRead(pr,g_tbPrTeam,i,&team)||team!=2)continue;
-   if(!TabPrRead(pr,g_tbPrAlive,i,&aliveV))continue;
-   if(!TabPrRead(pr,g_tbPrIncap,i,&incapV))continue;
+   if(!TabPrRead(pr, TabPrField::Team,i,&team)||team!=2)continue;
+   if(!TabPrRead(pr, TabPrField::Alive,i,&aliveV))continue;
+   if(!TabPrRead(pr, TabPrField::Incapacitated,i,&incapV))continue;
    uint8_t hanging=0;
    void* e=EntGet(i);
    if(e&&EntReadable(e)){if(!LastMusicReadField(e,g_offHanging,&hanging,sizeof(hanging)))hanging=0;}
@@ -42001,8 +41880,7 @@ static void TabBoardGather() {
 	g_tbLocalTeam = 0;
 	g_tbSpec[0] = 0;
 	if (!g_entlist) return;
-	TabPrResolveOffsets();
-	void* pr = TabPrEntity();
+	void* pr = TabPrFindResource();
 	const int local = EngLocal();
 	const bool gearOk = TeamHudFullReady(false);
 	const bool en = g_uiEnglish.load(std::memory_order_relaxed);
@@ -42052,7 +41930,7 @@ static void TabBoardGather() {
 		if (bot) r.acct = 0;
 		if (!bot && pr) {
 			int ping = -1;
-			if (TabPrRead(pr, g_tbPrPing, i, &ping) && ping >= 0 && ping < 2000) r.ping = ping;
+			if (TabPrRead(pr, TabPrField::Ping, i, &ping) && ping >= 0 && ping < 2000) r.ping = ping;
 		}
 		if (team == 2) {
 			if (nSurv >= kTabRowsMax) continue;
@@ -42062,7 +41940,7 @@ static void TabBoardGather() {
 			TeamHudSlot s{};
 			TeamHudFillSlot(s, e, i, (prop >= 0 && prop < kTeamHudCharMax) ? prop : 0, r.local, false);
 			int v = 0;
-			const bool prDead = pr && TabPrRead(pr, g_tbPrAlive, i, &v) && v == 0;
+			const bool prDead = pr && TabPrRead(pr, TabPrField::Alive, i, &v) && v == 0;
 			const bool dead = s.dead || deadObs || prDead;
 			if (gearOk && !dead) TeamHudReadWepsCached(e, i, &s, 250u);
 			r.ch = (prop >= 0 && prop < kTeamHudCharMax) ? prop : -1;
@@ -42095,8 +41973,9 @@ static void TabBoardGather() {
 				r.name[23] = 0;
 			}
 			// Idle human behind this BOT (SurvivorBot::m_humanSpectatorUserID).
-			if (bot && g_tbOffHumanSpecUid >= 0) {
-				const int hu = TabReadInt(e, g_tbOffHumanSpecUid, 0);
+			const int humanSpectatorOffset = TabPrHumanSpectatorOffset();
+			if (bot && humanSpectatorOffset >= 0) {
+				const int hu = TabReadInt(e, humanSpectatorOffset, 0);
 				if (hu > 0) noteIdleHumanUid(hu);
 				const int he = hu > 0 ? EngPlayerForUserID(hu) : 0;
 				PlayerInfo hp{};
@@ -42115,18 +41994,18 @@ static void TabBoardGather() {
 			if (nInf >= kTabRowsMax) continue;
 			int zc = TabReadInt(e, g_offZombieClass, 0);
 			int v = 0;
-			if (pr && TabPrRead(pr, g_tbPrZc, i, &v) && v >= 1 && v <= 8) zc = v;
+			if (pr && TabPrRead(pr, TabPrField::ZombieClass, i, &v) && v >= 1 && v <= 8) zc = v;
 			if (zc < 1 || zc > 8) zc = 0;
 			r.zc = zc;
 			r.ghost = TabReadByte(e, g_offIsGhost, 0) != 0;
-			if (pr && TabPrRead(pr, g_tbPrGhost, i, &v)) r.ghost = v != 0;
+			if (pr && TabPrRead(pr, TabPrField::Ghost, i, &v)) r.ghost = v != 0;
 			r.hp = TabReadInt(e, g_offHealth, 0);
 			r.maxHp = TabReadInt(e, g_offMaxHealth, 0);
-			if (pr && TabPrRead(pr, g_tbPrHealth, i, &v) && v >= 0 && v <= 100000) r.hp = v;
-			if (pr && TabPrRead(pr, g_tbPrMaxHealth, i, &v) && v > 0 && v <= 100000) r.maxHp = v;
+			if (pr && TabPrRead(pr, TabPrField::Health, i, &v) && v >= 0 && v <= 100000) r.hp = v;
+			if (pr && TabPrRead(pr, TabPrField::MaxHealth, i, &v) && v > 0 && v <= 100000) r.maxHp = v;
 			if (r.maxHp <= 0) r.maxHp = r.hp > 0 ? r.hp : 1;
 			bool alive = TabReadByte(e, g_offLifeState, 1) == 0;
-			if (pr && TabPrRead(pr, g_tbPrAlive, i, &v)) alive = v != 0;
+			if (pr && TabPrRead(pr, TabPrField::Alive, i, &v)) alive = v != 0;
 			r.dead = !alive;
 			if (r.dead) r.hp = 0;
 			// AI SI: only while spawned and alive (dead/unspawned bot slots take no row);
@@ -42172,11 +42051,11 @@ static void TabBoardGather() {
 		haveSpecSlot[slot] = true;
 		specEnt[nSpec++] = slot;
 	};
-	if (pr && g_tbPrTeam.base >= 0 && g_tbPrConnected.base >= 0) {
+	if (pr && TabPrHasField(TabPrField::Team) && TabPrHasField(TabPrField::Connected)) {
 		for (int i = 1; i <= 32; ++i) {
 			int connected = 0, team = 0;
-			if (!TabPrRead(pr, g_tbPrConnected, i, &connected) || !connected) continue;
-			if (!TabPrRead(pr, g_tbPrTeam, i, &team) || team != 1) continue;
+			if (!TabPrRead(pr, TabPrField::Connected, i, &connected) || !connected) continue;
+			if (!TabPrRead(pr, TabPrField::Team, i, &team) || team != 1) continue;
 			addSpecSlot(i);
 		}
 	} else {

@@ -12,7 +12,8 @@ def main():
     laser_source=(ROOT/"src/skeeto/core/skeeto_laser_round.cpp").read_text(encoding="utf-8")
     recv_header=(ROOT/"src/skeeto/core/skeeto_recv_proxy.h").as_posix()
     si_source=(ROOT/"src/skeeto/core/skeeto_si_presence_hud.cpp").read_text(encoding="utf-8")
-    resource_header=(ROOT/"src/skeeto/core/skeeto_player_resource.h").read_text(encoding="utf-8")
+    resource_path=(ROOT/"src/skeeto/core/skeeto_player_resource.h").as_posix()
+    resource=(ROOT/"src/skeeto/core/skeeto_player_resource.cpp").read_text(encoding="utf-8")
     globals=source[source.index("struct ThrowNoticeProp {"):source.index("static void ThrowNoticeHudPump();")]
     fixture=r'''#define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -128,6 +129,7 @@ static void CandidateTests(){
     std::puts("PASS laser candidates: exact class/model, hidden, owned, removed and unreadable");
 }
 '''
+    fixture+=f'#include "{resource_path}"\n'
     fixture+=r'''
 static int g_siPresenceTotal=4,g_siPresenceSmokers=2;static bool g_siPresenceHaveSample=true;
 static DWORD g_siPresenceHudSampleAt=10000;static bool g_hudPostMissionQuiet=false;
@@ -138,25 +140,86 @@ static bool EntReadable(void* entity){return entity!=nullptr;}
 static void* EntNetworkable(int slot){return EntGet(slot);}
 static bool PtrCommitted(const void* address){return address!=nullptr;}
 static bool EngInGame(){return g_paintInGame.load();}static bool EngDrawingLoading(){return g_paintLoading.load();}
-struct PrField {int base;};
-static PrField g_tbPrTeam{0},g_tbPrAlive{1},g_tbPrZc{2},g_tbPrGhost{3},g_tbPrConnected{4};
+static bool playerResourceAvailable=true;
 static int slots[33][5]{};
-static void TabPrResolveOffsets(){}
-static void* TabPrEntity(){return slots;}
-static bool TabPrRead(void*,PrField field,int slot,int* out){*out=slots[slot][field.base];return true;}
-'''+function(resource_header,"struct TabPrInfectedRow")+";\n"
-    fixture+=function(source,"void* TabPrFindInfectedResource() {")+"\n"
-    fixture+=function(source,"bool TabPrReadInfected(")+"\n"
+void* TabPrFindResource(){return slots;}
+static int TabPrFixtureColumn(TabPrField field){
+    switch(field){
+    case TabPrField::Team: return 0;
+    case TabPrField::Alive: return 1;
+    case TabPrField::ZombieClass: return 2;
+    case TabPrField::Ghost: return 3;
+    case TabPrField::Connected: return 4;
+    default: return -1;
+    }
+}
+bool TabPrHasField(TabPrField field){return playerResourceAvailable&&TabPrFixtureColumn(field)>=0;}
+bool TabPrRead(void*,TabPrField field,int slot,int* out){*out=slots[slot][TabPrFixtureColumn(field)];return true;}
+'''
+    fixture+=function(resource,"void* TabPrFindInfectedResource() {")+"\n"
+    fixture+=function(resource,"bool TabPrReadInfected(")+"\n"
     fixture+=function(si_source,"void SiPresenceHudResetSample() {")+"\n"
     fixture+=function(si_source,"void SiPresenceHudRequestReset() {")+"\n"
     fixture+=function(si_source,"void SiPresenceHudPumpReset() {")+"\n"
     fixture+=function(si_source,"static void SiPresenceHudSampleImpl() {")+"\n"
+    fields_begin=resource.index("struct TabPrArr")
+    fields_end=resource.index("static int g_tbOffHumanSpecUid",fields_begin)
+    fixture+=resource[fields_begin:fields_end].replace("static bool g_tbPrOffsDone = false;\n", "")
+    fixture+=function(resource,"bool TabPrRead(").replace("bool TabPrRead(","static bool ProductionTabPrRead(")+"\n"
+    cache_begin=resource.index("static int g_tbPrIdx")
+    cache_end=resource.index("static TabPrArr TabPrArray",cache_begin)
+    fixture+=resource[cache_begin:cache_end]
     fixture+=r'''
+static int resourceIndex=0, resourceQueries=0;
+static const char* EntNetClassName(int slot){
+    ++resourceQueries;
+    return slot==resourceIndex?"CTerrorPlayerResource":"CBaseEntity";
+}
+'''
+    fixture+=function(resource,"static void* TabPrEntity() {")+"\n"
+    fixture+=r'''
+static void PlayerResourceReadTests() {
+    alignas(4) uint8_t data[32]{};
+    int value = 0;
+    TabPrLayout(TabPrField::Alive) = {4, 1};
+    data[5] = 255;
+    require(ProductionTabPrRead(data,TabPrField::Alive,1,&value)&&value==255,"byte array read");
+    TabPrLayout(TabPrField::Ping) = {8, 2};
+    *reinterpret_cast<int16_t*>(data+10)=-300;
+    require(ProductionTabPrRead(data,TabPrField::Ping,1,&value)&&value==-300,"signed short array read");
+    TabPrLayout(TabPrField::Health) = {16, 4};
+    *reinterpret_cast<int*>(data+20)=64000;
+    require(ProductionTabPrRead(data,TabPrField::Health,1,&value)&&value==64000,"integer array read");
+    require(!ProductionTabPrRead(data,TabPrField::MaxHealth,1,&value),"unresolved field");
+    require(!ProductionTabPrRead(data,TabPrField::Health,-1,&value)
+        &&!ProductionTabPrRead(data,TabPrField::Health,65,&value),"slot limits");
+    require(!ProductionTabPrRead(nullptr,TabPrField::Health,1,&value),"missing resource");
+}
+static void PlayerResourceCacheTests() {
+    auto queries=resourceQueries;
+    for(int i=0;i<4;++i) {
+        int prior=resourceQueries;
+        require(!TabPrEntity()&&resourceQueries-prior<=64,"resource lookup budget");
+    }
+    require(resourceQueries-queries==255,"one full resource scan");
+    resourceIndex=15;
+    queries=resourceQueries;
+    require(!TabPrEntity()&&resourceQueries==queries,"resource miss cooldown");
+    fakeNow+=3000;
+    require(TabPrEntity()&&resourceQueries==queries+15,"expired cooldown retries");
+    queries=resourceQueries;
+    require(TabPrEntity()&&resourceQueries==queries+1,"cached index revalidated");
+    resourceIndex=20;
+    queries=resourceQueries;
+    require(TabPrEntity()&&resourceQueries==queries+21,"reused cached slot restarts the scan");
+}
 static void NativeModel(const void* data,void*,void* out){*static_cast<int*>(out)=static_cast<const RecvProxyDataPod*>(data)->valueInt;}
 int main(){
     ThrowTests();
     CandidateTests();
     LaserSettingsTests();
+    PlayerResourceReadTests();
+    PlayerResourceCacheTests();
     alignas(void*) uint8_t prop[64]{};auto slot=reinterpret_cast<RecvVarProxyFn*>(prop+0x20);*slot=NativeModel;
     g_laserModelProp=prop;g_laserModelOriginal=NativeModel;
     g_optLaserRoundNotice=true;g_paintInGame=true;
@@ -203,7 +266,7 @@ int main(){
     slots[6][4]=1;slots[6][2]=1;fakeNow+=500;SiPresenceHudSampleImpl();require(g_siPresenceTotal==1&&g_siPresenceSmokers==1,"reconnected slot resumes counting");
     g_paintLoading=true;g_siPresenceTotal=5;SiPresenceHudSampleImpl();require(!g_siPresenceTotal,"loading clears count residue");
     require(!g_siPresenceHaveSample,"loading invalidates the presentation sample");
-    g_paintLoading=false;fallbackActive=true;g_tbPrConnected.base=-1;
+    g_paintLoading=false;fallbackActive=true;playerResourceAvailable=false;
     fallback[1]={3,1,0,0};fallback[2]={3,8,0,0};fallback[3]={3,1,0,1};fallback[4]={3,4,1,0};
     SiPresenceHudSampleImpl();
     require(g_siPresenceTotal==2&&g_siPresenceSmokers==1&&g_siPresenceHaveSample,"entity fallback excludes ghosts and dead slots");
