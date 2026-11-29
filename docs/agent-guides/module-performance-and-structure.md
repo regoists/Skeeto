@@ -137,7 +137,7 @@ This table is the single maintained place for file responsibilities and search e
 | Shared declarations and light infrastructure | `core/skeeto_host.h`, `core/skeeto_runtime.h`, `core/skeeto_filesystem.h`, `core/skeeto_ui_text.h`, `core/skeeto_ui_en.inc` | `UiText` |
 | Steam load entry and coexistence | `src/skeeto/bootstrap/wininet_proxy.cpp`, `core/skeeto_bootstrap_{abi,runtime,common,pe}.h` | `skeeto.dll` |
 | Install and transactional maintenance | `tools/bootstrap/lifecycle/`, `tools/package_bootstrap_migration.py` | `skeeto_lifecycle.ps1` |
-| Build and sync | `src/skeeto/build.bat`, `src/skeeto/bootstrap/build_bootstrap.bat` | `runtime/dll` |
+| Build and sync | `src/skeeto/build.bat`, `src/skeeto/Skeeto.Native.proj` | `runtime/dll` |
 | Hit feedback and workshop asset catalog | `core/skeeto_client_runtime.cpp`, `core/skeeto_style.cpp/.h` | `Feedback*` / `AssembleSiFx` / `DlcCatalogRecovery*` |
 | Map chapter and names | `core/skeeto_hud.cpp`, `core/skeeto_mission.h` | `MapHudMission*` / `MapHudChapterCounts` |
 | Campaign danger outline, laser red-dot, and interactable-item scan | `core/skeeto_client_runtime.cpp` | `CampaignOutline*` / `InteractScan*` |

@@ -1,0 +1,124 @@
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{B44241E4-6ED2-4962-A833-8810A11678C4}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <UseDebugLibraries>false</UseDebugLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <IntDir>$(MSBuildProjectDirectory)\obj\msbuild\core\</IntDir>
+    <OutDir>$(IntDir)</OutDir>
+    <TargetName>skeeto</TargetName>
+    <LinkIncremental>false</LinkIncremental>
+  </PropertyGroup>
+  <Import Project="Skeeto.Native.props" />
+  <PropertyGroup>
+    <GeneratedVersion>$(MSBuildProjectDirectory)\core\skeeto_version.generated.h</GeneratedVersion>
+    <GeneratedMenu>$(MSBuildProjectDirectory)\core\skeeto_menu_catalog.generated.inc</GeneratedMenu>
+    <VersionSource>$(MSBuildProjectDirectory)\..\..\VERSION.txt</VersionSource>
+    <ToolsDir>$(MSBuildProjectDirectory)\..\..\tools</ToolsDir>
+    <EmbeddedHost>$(MSBuildProjectDirectory)\obj\cache_host\skeeto_cache_host.exe</EmbeddedHost>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <OmitFramePointers>false</OmitFramePointers>
+      <DisableSpecificWarnings>4100;4244;4458;4996;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+      <AdditionalIncludeDirectories>plugin_sdk\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <ImportLibrary>$(IntDir)skeeto.lib</ImportLibrary>
+      <AdditionalDependencies>ws2_32.lib;comdlg32.lib;user32.lib;kernel32.lib;gdi32.lib;gdiplus.lib;ole32.lib;shell32.lib;windowscodecs.lib;mfplat.lib;mfreadwrite.lib;mfuuid.lib;propsys.lib;winmm.lib;bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="core\skeeto_proxy.cpp" />
+    <ClCompile Include="core\skeeto_dsp_lock.cpp" />
+    <ClCompile Include="core\skeeto_idle_flashlight.cpp" />
+    <ClCompile Include="core\skeeto_acid_outline.cpp" />
+    <ClCompile Include="core\skeeto_throw_land.cpp" />
+    <ClCompile Include="core\skeeto_tank_predict.cpp" />
+    <ClCompile Include="core\skeeto_no_corpse.cpp" />
+    <ClCompile Include="core\skeeto_screenfade.cpp" />
+    <ClCompile Include="core\skeeto_script_extras.cpp" />
+    <ClCompile Include="core\skeeto_tongue_cut.cpp" />
+    <ClCompile Include="core\skeeto_hold_to_fire.cpp" />
+    <ClCompile Include="core\skeeto_stagger_hud.cpp" />
+    <ClCompile Include="core\skeeto_freecam_fpb.cpp" />
+    <ClCompile Include="core\skeeto_killfeed_mod.cpp" />
+    <ClCompile Include="core\skeeto_mate_alert.cpp" />
+    <ClCompile Include="core\skeeto_voice_hud.cpp" />
+    <ClCompile Include="core\skeeto_tank_notice_hud.cpp" />
+    <ClCompile Include="core\skeeto_memory_si_settings.cpp" />
+    <ClCompile Include="core\skeeto_si_presence_hud.cpp" />
+    <ClCompile Include="core\skeeto_laser_round.cpp" />
+    <ClCompile Include="core\skeeto_route_progress_hud.cpp" />
+    <ClCompile Include="core\skeeto_director_phase_hud.cpp" />
+    <ClCompile Include="core\skeeto_killstreak_hud.cpp" />
+    <ClCompile Include="core\skeeto_netgraph_hud.cpp" />
+    <ClCompile Include="core\skeeto_clock_hud.cpp" />
+    <ClCompile Include="core\skeeto_overlay_window.cpp" />
+    <ClCompile Include="core\skeeto_xhair_window.cpp" />
+    <ClCompile Include="core\skeeto_xhair_style.cpp" />
+    <ClCompile Include="core\skeeto_xhair_surface.cpp" />
+    <ClCompile Include="core\skeeto_tab_input.cpp" />
+    <ClCompile Include="core\skeeto_chapstats_model.cpp" />
+    <ClCompile Include="core\skeeto_chapstats_native.cpp" />
+    <ClCompile Include="core\skeeto_chapstats_panel.cpp" />
+    <ClCompile Include="core\skeeto_escui_editor.cpp" />
+    <ClCompile Include="core\skeeto_mainui_editor.cpp" />
+    <ClCompile Include="core\skeeto_client_runtime.cpp" />
+    <ClCompile Include="core\skeeto_nativeui_state.cpp" />
+    <ClCompile Include="core\skeeto_settings_registry.cpp" />
+    <ClCompile Include="core\skeeto_plugins.cpp" />
+    <ClCompile Include="core\skeeto_cache_offload.cpp" />
+    <ClCompile Include="core\skeeto_style.cpp" />
+    <ClCompile Include="core\skeeto_background.cpp" />
+    <ClCompile Include="core\skeeto_elim_persist.cpp" />
+    <ClCompile Include="core\skeeto_career.cpp" />
+    <ClCompile Include="core\skeeto_workshop.cpp" />
+    <ClCompile Include="core\skeeto_mainui_services.cpp" />
+    <ClCompile Include="core\skeeto_hud.cpp" />
+    <ClCompile Include="core\skeeto_spotlight.cpp" />
+    <ClCompile Include="core\skeeto_navigation.cpp" />
+    <ClCompile Include="core\skeeto_navigation\supply_radar\classic_hud_artwork.cpp" />
+    <Resource Include="$(IntDir)skeeto_resources.res" />
+    <MenuSource Include="core\*.h;core\*.inc;core\skeeto_proxy.cpp;core\skeeto_client_runtime.cpp"
+                Exclude="$(GeneratedVersion);$(GeneratedMenu);core\skeeto_version.generated.h;core\skeeto_menu_catalog.generated.inc" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Target Name="InvalidateGeneratedCoreFiles"
+          BeforeTargets="GenerateCoreVersion;GenerateCoreMenu">
+    <Delete Files="$(IntDir)version.stamp" Condition="!Exists('$(GeneratedVersion)')" />
+    <Delete Files="$(IntDir)menu.stamp" Condition="!Exists('$(GeneratedMenu)')" />
+  </Target>
+  <Target Name="GenerateCoreVersion" BeforeTargets="ClCompile"
+          Inputs="$(VersionSource);$(ToolsDir)\generate_skeeto_version.py"
+          Outputs="$(IntDir)version.stamp">
+    <Exec Command="python &quot;$(ToolsDir)\generate_skeeto_version.py&quot; &quot;$(VersionSource)&quot; &quot;$(GeneratedVersion)&quot;" />
+    <Touch Files="$(IntDir)version.stamp" AlwaysCreate="true" />
+  </Target>
+  <Target Name="GenerateCoreMenu" BeforeTargets="ClCompile"
+          Inputs="@(MenuSource);$(ToolsDir)\generate_menu_discovery.py;$(MSBuildProjectFullPath)"
+          Outputs="$(IntDir)menu.stamp">
+    <Exec Command="python &quot;$(ToolsDir)\generate_menu_discovery.py&quot;" />
+    <Touch Files="$(IntDir)menu.stamp" AlwaysCreate="true" />
+  </Target>
+  <Target Name="EmbedCacheHost" BeforeTargets="ComputeLinkInputsFromProject"
+          Inputs="$(EmbeddedHost);skeeto_resources.rc;$(MSBuildProjectFullPath)"
+          Outputs="$(IntDir)skeeto_resources.res">
+    <Exec Command="rc /nologo /fo &quot;$(IntDir)skeeto_resources.res&quot; &quot;$(MSBuildProjectDirectory)\skeeto_resources.rc&quot;"
+          WorkingDirectory="$(MSBuildProjectDirectory)" />
+  </Target>
+</Project>

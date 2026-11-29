@@ -7,6 +7,12 @@ from pathlib import Path
 import pefile
 
 
+def write_if_changed(path, content, encoding="ascii"):
+    payload = content.replace("\n", "\r\n").encode(encoding)
+    if not path.exists() or path.read_bytes() != payload:
+        path.write_bytes(payload)
+
+
 def generate(system, output):
     image = pefile.PE(str(system))
     if image.FILE_HEADER.Machine != 0x14c:
@@ -41,12 +47,12 @@ def generate(system, output):
         maps.append(f'  {{{json.dumps(name) if name else "nullptr"}, {symbol.ordinal}}},')
         catalog.append({"name": name, "ordinal": symbol.ordinal})
     asm += ["END"]
-    (output / "wininet_thunks.asm").write_text("\n".join(asm) + "\n", encoding="ascii")
-    (output / "wininet.def").write_text("\n".join(defs) + "\n", encoding="ascii")
-    (output / "wininet_exports.inc").write_text(
+    write_if_changed(output / "wininet_thunks.asm", "\n".join(asm) + "\n")
+    write_if_changed(output / "wininet.def", "\n".join(defs) + "\n")
+    write_if_changed(output / "wininet_exports.inc",
         f"constexpr unsigned SKT_PROXY_EXPORT_COUNT = {len(symbols)};\n"
-        "static const SktProxyExport sktProxyExports[] = {\n" + "\n".join(maps) + "\n};\n", encoding="ascii")
-    (output / "wininet_catalog.json").write_text(json.dumps({
+        "static const SktProxyExport sktProxyExports[] = {\n" + "\n".join(maps) + "\n};\n")
+    write_if_changed(output / "wininet_catalog.json", json.dumps({
         "machine": "x86", "sha256": hashlib.sha256(system.read_bytes()).hexdigest(),
         "exports": catalog}, indent=2) + "\n", encoding="utf-8")
     print(f"Generated {len(symbols)} x86 function exports")

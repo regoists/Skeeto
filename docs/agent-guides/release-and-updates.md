@@ -28,6 +28,10 @@ This updates `packages/Skeeto-dev/` only.
 
 When editing in-package docs, read the file in `packages/Skeeto-dev/` and edit it there. Do not regenerate a tutorial from Markdown or templates. New in-package docs start in `packages/Skeeto-dev/`. Binaries come from source and `build.bat`.
 
+本地 `cmd /c src\skeeto\build.bat` 通过 `Skeeto.Native.proj` 构建 MSVC x86 Release。缓存助手先构建，核心 DLL 把该次产物嵌入资源，WinINet 根据系统 x86 DLL 生成导出。完成三个目标后，原入口继续刷新开发包并调用维护事务。
+
+`python tools/test_incremental_build.py` 在临时目录检出当前提交，验证冷构建、无改动重建、单源文件、共享头、缓存助手资源和隔离部署。使用 `--index` 检查已暂存的源码。本机验证耗时为冷构建 40.80 秒、空重建 3.90 秒、单源文件 4.80 秒、共享头 18.91 秒、缓存助手 4.49 秒，均包含开发包同步。
+
 When asked to compress a prepared desktop installer, pass the version explicitly and read only that version's desktop folder. The script compresses a ready package; it does not sync Skills or docs.
 
 Release tools resolve paths from the repository root (`Path(__file__).resolve().parents[1]` in Python). External tools such as ffmpeg use PATH or environment variables. 

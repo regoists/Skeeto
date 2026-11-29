@@ -1,0 +1,140 @@
+"""Verify MSVC x86 build dependencies in an isolated checkout."""
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import time
+import zipfile
+
+import pefile
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = Path("src/skeeto")
+OBJECTS = SOURCE / "obj/msbuild"
+CORE = Path("runtime/dll/skeeto.dll")
+PROXY = Path("runtime/bootstrap/wininet.dll")
+HELPER = SOURCE / "obj/cache_host/skeeto_cache_host.exe"
+RESOURCE = OBJECTS / "core/skeeto_resources.res"
+CORE_LINK = OBJECTS / "core/skeeto.dll"
+PROXY_LINK = OBJECTS / "wininet/wininet.dll"
+
+
+def build(root, game, label):
+    env = os.environ.copy()
+    env["SKEETO_GAME_ROOT"] = str(game)
+    start = time.perf_counter()
+    completed = subprocess.run(
+        ["cmd", "/d", "/c", r"src\skeeto\build.bat"], cwd=root, env=env,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False,
+    )
+    if completed.returncode:
+        raise RuntimeError(completed.stdout.decode(errors="replace"))
+    print(f"{label}: {time.perf_counter() - start:.2f} s", flush=True)
+
+
+def snapshot(root):
+    outputs = (
+        CORE, PROXY, HELPER, RESOURCE, CORE_LINK, PROXY_LINK,
+        SOURCE / "core/skeeto_version.generated.h",
+        SOURCE / "core/skeeto_menu_catalog.generated.inc",
+        OBJECTS / "wininet/generated/wininet.def",
+        OBJECTS / "wininet/generated/wininet_thunks.asm",
+        OBJECTS / "wininet/generated/wininet_exports.inc",
+    )
+    stamp = {path: (root / path).stat().st_mtime_ns for path in outputs}
+    for path in (root / OBJECTS).glob("*/*.obj"):
+        stamp[path.relative_to(root)] = path.stat().st_mtime_ns
+    return stamp
+
+
+def assert_changed(before, after, expected):
+    changed = {path for path in before.keys() | after.keys() if before.get(path) != after.get(path)}
+    assert changed == expected, f"unexpected rebuild scope: changed={sorted(changed)}, expected={sorted(expected)}"
+
+
+def touch_source(root, relative):
+    with (root / SOURCE / relative).open("ab") as source:
+        source.write(b"\n// Incremental build dependency check in a temporary checkout.\n")
+
+
+def verify_images(root):
+    system_wininet = Path(os.environ["WINDIR"]) / "SysWOW64/wininet.dll"
+    with pefile.PE(str(root / CORE)) as core, pefile.PE(str(root / PROXY)) as proxy, \
+            pefile.PE(str(root / HELPER)) as helper, pefile.PE(str(system_wininet)) as native:
+        assert all(image.FILE_HEADER.Machine == 0x14C for image in (core, proxy, helper))
+        assert core.is_dll() and proxy.is_dll() and not helper.is_dll()
+        assert helper.FILE_HEADER.Characteristics & 0x20, "cache helper lost large-address support"
+        native_exports = {(symbol.ordinal, symbol.name) for symbol in native.DIRECTORY_ENTRY_EXPORT.symbols}
+        proxy_exports = {(symbol.ordinal, symbol.name) for symbol in proxy.DIRECTORY_ENTRY_EXPORT.symbols}
+        identity = {entry for entry in proxy_exports if entry[1] == b"SkeetoWininetProxyIdentity"}
+        assert len(identity) == 1, "proxy identity export missing"
+        assert proxy_exports - identity == native_exports, "WinINet forwarding exports differ"
+        rcdata = next(entry for entry in core.DIRECTORY_ENTRY_RESOURCE.entries if entry.id == 10)
+        payload = next(entry for entry in rcdata.directory.entries if str(entry.name) == "SKEETO_CACHE_HOST")
+        data = payload.directory.entries[0].data.struct
+        assert core.get_data(data.OffsetToData, data.Size) == (root / HELPER).read_bytes()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--ref", default="HEAD", help="Commit to copy via git archive.")
+    source.add_argument("--index", action="store_true", help="Copy staged sources for pre-commit checks.")
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix="skeeto-incremental-") as temp:
+        staging = Path(temp)
+        root = staging / "source"
+        root.mkdir()
+        if args.index:
+            subprocess.run(["git", "checkout-index", "--all", f"--prefix={root.as_posix()}/"], cwd=ROOT, check=True)
+        else:
+            archive = staging / "source.zip"
+            subprocess.run(["git", "archive", "--format=zip", f"--output={archive}", args.ref], cwd=ROOT, check=True)
+            with zipfile.ZipFile(archive) as contents:
+                contents.extractall(root)
+
+        no_game = staging / "no-game"
+        build(root, no_game, "Clean checkout")
+        original = snapshot(root)
+        assert len([p for p in original if p.parent == OBJECTS / "core" and p.suffix == ".obj"]) > 1
+        verify_images(root)
+
+        build(root, no_game, "No changes")
+        assert_changed(original, snapshot(root), set())
+
+        touch_source(root, "core/skeeto_clock_hud.cpp")
+        build(root, no_game, "One source")
+        one_source = snapshot(root)
+        assert_changed(original, one_source, {CORE, CORE_LINK, OBJECTS / "core/skeeto_clock_hud.obj"})
+
+        touch_source(root, "core/skeeto_mainui_layout_types.h")
+        build(root, no_game, "Shared header")
+        shared_header = snapshot(root)
+        assert_changed(one_source, shared_header, {
+            CORE, CORE_LINK, OBJECTS / "core/skeeto_mainui_editor.obj", OBJECTS / "core/skeeto_client_runtime.obj",
+        })
+
+        touch_source(root, "cache_host/skeeto_cache_host.cpp")
+        build(root, no_game, "Embedded cache host")
+        changed_helper = snapshot(root)
+        assert_changed(shared_header, changed_helper, {CORE, CORE_LINK, HELPER, RESOURCE, OBJECTS / "cache_host/skeeto_cache_host.obj"})
+        verify_images(root)
+
+        game = staging / "fixture game"
+        (game / "bin").mkdir(parents=True)
+        (game / "left4dead2").mkdir()
+        (game / "left4dead2.exe").touch()
+        (game / "bin/engine.dll").touch()
+        build(root, game, "Isolated deployment")
+        assert_changed(changed_helper, snapshot(root), set())
+        for binary, target in ((CORE, "skeeto.dll"), (PROXY, "bin/wininet.dll")):
+            expected = hashlib.sha256((root / binary).read_bytes()).digest()
+            assert hashlib.sha256((game / target).read_bytes()).digest() == expected
+    print("PASS build dependencies, x86 artifacts, embedded helper, exports and deployment hashes.")
+
+
+if __name__ == "__main__":
+    main()
