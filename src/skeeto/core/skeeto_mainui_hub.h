@@ -47,7 +47,7 @@ static bool MainUiSameServer(const char* a,const char* b){
  if(!a||!b||!a[0]||!b[0])return false;if(!_stricmp(a,b))return true;
  return ListenAddrIsLoopback(a)&&ListenAddrIsLoopback(b);
 }
-static bool MainUiOpenBattleReport(){
+bool MainUiOpenBattleReport(){
   CareerArchiveRefresh();MainUiCareerReport career{};career.stats=g_careerArchive;
   for(int i=0;i<career.stats.topWeaponCount&&i<6;++i)WideCharToMultiByte(CP_UTF8,0,CareerWeaponName(career.stats.topWeapons[i].source),-1,career.weaponNames[i],96,nullptr,nullptr);
   MainUiFillReportIdentity(&career);

@@ -344,7 +344,7 @@ class P0HudLifecycle(unittest.TestCase):
         extracted += block(source, r'^static int ClientDmgNumFontPx\(\) \{') + '\n'
         extracted += block(source, r'^static int ClientDmgNumCritFontPx\(\) \{') + '\n'
         for pattern in [r'^static void HudVguiBagDropAt\(', r'^static bool HudVguiBagValidateAt\(', r'^void HudVguiBagAdd\(',
-                        r'^static bool HudVguiBagKeepOwned\(', r'^static void HudVguiHandleFault\(', r'^static void\* HudVguiMethod\(',
+                        r'^static bool HudVguiBagKeepOwned\(', r'^static void HudVguiHandleFault\(', r'^(?:static )?void\* HudVguiMethod\(',
                         r'^void HudVguiApplyBag\(', r'^unsigned long SurfAcquireVguiFont\([^\n]+\) \{',
                         r'^static void KillFeedRecordApply\(',
                         r'^static (?:void|bool) SurfDrawingBegin\([^\n]*\) \{', r'^static void SurfDrawingEnd\([^\n]*\) \{',

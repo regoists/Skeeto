@@ -38,7 +38,6 @@
 #include "skeeto_acid_externs.h"
 // Former skeeto_proxy.cpp monolith (green packages baseline).
 // Thin skeeto_proxy.cpp only forwards DllMain here.
-// CmdArg / g_surf / ConEcho declared in client_runtime.h for nativeui headers.
 
 // skeeto_proxy.cpp — Steam-loaded Skeeto core; legacy entry remains for released users
 // Loaded by bin/wininet.dll; reuses recognized native Necola; MSVC event ABI.
@@ -110,10 +109,11 @@
 #include "skeeto_fpb_viewcompat.h"
 #include "skeeto_mainui_services.h"
 #include "skeeto_tex_xhair.h"
-#include "skeeto_escui_io.h"
+#include "skeeto_escui_editor.h"
+#include "skeeto_escui_platform.h"
+#include <ShlObj.h>
 #include "skeeto_bootstrap_runtime.h"
 #include "skeeto_bootstrap_common.h"
-#include "skeeto_escui_presets.h"
 #include "skeeto_filesystem.h"
 // Pure viewmodel math/profile storage. Rebuild only on edit/load; Apply does fixed
 // matrix arithmetic, with no allocation, engine call, IO, or per-field probing.
@@ -499,7 +499,6 @@ static std::atomic_bool g_enginePaintFullReady{ false };
 bool g_settingsDirty = false;
 DWORD g_settingsSaveAt = 0;
 static constexpr int kVmtEngineVGuiPaint = 14;
-static constexpr int kPaintUiPanels = (1 << 0);
 static constexpr int kPaintInGamePanels = (1 << 1);
 static void RunDeferredCiTrace();
 static void CheckpointDmgPaintPump();
@@ -555,19 +554,6 @@ static void MainUiHubServerSpawn(void* ev);
 static void MainUiAfterPaint(int mode);
 static void MainUiPrepareLayer();
 static void MainUiPaintUnderlay();
-static void EscUiBeforePaint(int mode);
-static void EscUiExtrasPump();
-static void EscUiExtrasClose();
-static void EscUiSelectOne(int index);
-static bool EscUiWantsMapInfo();
-static const wchar_t* EscUiAccentLabel(int preset);
-static void EscUiAfterPaint(int mode);
-static void EscUiSetEnabled(bool enabled);
-static void EscUiShow(bool native);
-static void EscUiSettingsChanged();
-static void EscUiLayoutChanged();
-static void EscUiRequestEditor();
-static const wchar_t* EscUiStatusText();
 static std::atomic_bool g_mainUiBackgroundOnly{false}; // Temporary display mode; never persisted.
 static bool g_mainUiQuitting=false; // Paint-owned exit presentation.
 static bool g_mainUiBackgroundEsc=false;
@@ -1260,7 +1246,7 @@ static std::atomic_bool g_xhairHideScene{ false }; // set on game thread only
 static DWORD g_xhairHideUntil = 0;
 static bool g_sawGameWindow = false;
 static void MenuShow(bool show);
-static void MenuForceClose();
+void MenuForceClose();
 static bool ListenIsHost();
 static void IdleSwapHudClearQuiet();
 // Idle-flashlight module (client QoL). Defined far below; menu + Paint call in early.
@@ -1275,6 +1261,12 @@ static void MenuSyncWindowPos();
 static void MenuApplyLayeredAlpha();
 static void MenuTick();
 void MenuMarkDirty() { g_menuPaintDirty = true; }
+
+void EscUiScheduleSettingsSave() {
+    g_settingsDirty = true;
+    g_settingsSaveAt = GetTickCount() + 400u;
+    MenuMarkDirty();
+}
 static void MenuReleaseBackbuffer();
 // Design size (logical). Scale fit uses this reference; painted panel height is content-driven.
 static const int kMenuDesignW = 600;
@@ -2539,21 +2531,23 @@ bool g_optCustomDirectorHud = false;  // our 8-player intensity bars (no vanilla
 // Main-menu-only Background Engine. Missing config key stays disabled.
 static bool g_optBackgroundEngine = false;
 static bool g_optMainMenuUi = false;
-static bool g_optEscMenuUi = false;
 static bool g_optSktCvarRemember = true;
 static bool g_optPluginPlatform = false;
 static int g_pluginPlatformCmdOverride = -1; // -skeeto_plugin_platform 0/1 for this launch; -1 absent, -2 invalid
 static void PluginMenuPaintPump(int mode);
 #include "skeeto_nativeui_settings.h"
-static skesc::Layout g_escUiLayout{},g_escUiDraft{},g_escUiIoLayout{};
-static bool g_escUiEditing=false,g_escUiEditRequested=false,g_escUiTextDirty=true,g_escUiDraftAvailable=false;
-static std::atomic_int g_escUiRequest{0}; // Console -> Paint: 1 on, 2 off, 3 native for this opening.
 static bool g_mainUiFixedShortcuts=true;
 static int g_mainUiQuickMode=0,g_mainUiQuickDifficulty=1;
 static bool g_optMainUiRememberServers=false,g_optMainUiServerQuery=false,g_optMainUiBattleArchive=false;
 static SRWLOCK g_mainUiServerLock=SRWLOCK_INIT;
 static MainUiServerRecord g_mainUiCurrentServer{};
-static std::atomic_int g_escUiServerMax{0};
+
+bool MainUiTryReadCurrentServer(MainUiServerRecord& out) {
+    if (!TryAcquireSRWLockShared(&g_mainUiServerLock)) return false;
+    out = g_mainUiCurrentServer;
+    ReleaseSRWLockShared(&g_mainUiServerLock);
+    return true;
+}
 static std::atomic_uint g_mainUiServerGeneration{0};
 static bool g_mainUiConfigDirty=false;static DWORD g_mainUiConfigSaveAt=0;
 static DWORD g_mainUiBattleStart=0;static bool g_mainUiBattleCaptured=false;
@@ -4162,7 +4156,7 @@ void SaveSettings() {
 		g_backgroundId[0] ? g_backgroundId : "@auto",
 		g_backgroundFit,
 		g_backgroundVolume);
-	fprintf(f,"escmenu_ui=%d\nescmenu_cvar_remember=%d\n",g_optEscMenuUi?1:0,g_optSktCvarRemember?1:0);
+	fprintf(f,"escmenu_ui=%d\nescmenu_cvar_remember=%d\n",EscUiEnabled()?1:0,g_optSktCvarRemember?1:0);
 	NativeUiSave(f);
 	fprintf(f,"plugin_platform=%d\n",g_optPluginPlatform?1:0);
 	fprintf(f, "safe_music_enabled=%d\nsafe_music_random=%d\nsafe_music_volume=%d\n"
@@ -5874,7 +5868,7 @@ static void LoadSettings() {
 	g_optCustomDirectorHud = false;
 	g_optBackgroundEngine = false;
 	g_optMainMenuUi = false;
-	g_optEscMenuUi=false;
+	EscUiLoadEnabled(false);
 	g_optSktCvarRemember=true;
 	g_optPluginPlatform=false;
 	NativeUiLoadDefaults();
@@ -6308,7 +6302,7 @@ static void LoadSettings() {
 			if (strpbrk(g_safeMusicSelected, "/\\")) g_safeMusicSelected[0] = 0;
 		}
 		else if (sscanf(line, "background_engine=%d", &v) == 1) g_optBackgroundEngine = v != 0;
-		else if (sscanf(line,"escmenu_ui=%d",&v)==1)g_optEscMenuUi=v!=0;
+		else if (sscanf(line,"escmenu_ui=%d",&v)==1)EscUiLoadEnabled(v!=0);
 		else if (sscanf(line,"escmenu_cvar_remember=%d",&v)==1)g_optSktCvarRemember=v!=0;
 		else if (sscanf(line, "background_random_start=%d", &v) == 1) g_optBackgroundRandomStart = v != 0;
 		else if (sscanf(line, "background_mp4_advance=%d", &v) == 1) {
@@ -7231,7 +7225,7 @@ static void TickPurePolicy(bool connected, bool ingame) {
 			g_mainUiBattlePending = false;
 			LaserRoundPost(2);
 			WorldTankPredictClear();
-			g_escUiServerMax.store(0, std::memory_order_relaxed);
+			EscUiSetServerMax(0);
 			if (TryAcquireSRWLockExclusive(&g_mainUiServerLock)) {
 				g_mainUiCurrentServer = MainUiServerRecord{};
 				ReleaseSRWLockExclusive(&g_mainUiServerLock);
@@ -7498,7 +7492,7 @@ static bool ListenAddrIsStrictLoopback(const char* a) {
 	return false;
 }
 
-static bool ListenAddrIsLoopback(const char* a) {
+bool ListenAddrIsLoopback(const char* a) {
 	if (!a || !a[0]) return false;
 	if (ListenAddrIsStrictLoopback(a))
 		return true;
@@ -7527,7 +7521,7 @@ bool ListenPtrLooksObject(void* inst) {
 	return PtrCommitted(vt);
 }
 
-static const char* ListenChanAddr(void* nc) {
+const char* ListenChanAddr(void* nc) {
 	if (!nc || !ListenPtrLooksObject(nc)) return "";
 	using AddrFn = const char*(__thiscall*)(void*);
 	static const int kAddrSlot[] = { 1, 2, 0 };
@@ -12974,7 +12968,7 @@ static bool g_hideHudPinned = false;
 static bool g_hideHudDidStrip = false;
 static bool g_hideHudLogged = false;
 static void* g_hideHudVar = nullptr;
-static void* g_ipanel = nullptr;
+void* g_ipanel = nullptr;
 static constexpr int kIPanelSetPos = 2;
 static constexpr int kIPanelGetPos = 3;
 static constexpr int kIPanelSetSize = 4;
@@ -13192,7 +13186,7 @@ bool HudVguiReady() {
 	}
 }
 
-static void* HudVguiMethod(int slot) {
+void* HudVguiMethod(int slot) {
 	// Observe the actual slot on every call so other plugins may replace it.
 	// Executable-page validation is only repeated when its address changes.
 	static void* s_methods[40]{};
@@ -13288,7 +13282,7 @@ const char* HudVguiClass(unsigned int p) {
 	}
 }
 
-static int HudVguiChildCount(unsigned int p) {
+int HudVguiChildCount(unsigned int p) {
 	if (!p || !g_ipanel) return 0;
 	using Fn = int(__thiscall*)(void*, unsigned int);
 	auto fn = (Fn)HudVguiMethod(kIPanelGetChildCount);
@@ -13304,7 +13298,7 @@ static int HudVguiChildCount(unsigned int p) {
 	return n;
 }
 
-static unsigned int HudVguiChild(unsigned int p, int i) {
+unsigned int HudVguiChild(unsigned int p, int i) {
 	if (!p || !g_ipanel || i < 0) return 0;
 	using Fn = unsigned int(__thiscall*)(void*, unsigned int, int);
 	auto fn = (Fn)HudVguiMethod(kIPanelGetChild);
@@ -14435,8 +14429,8 @@ struct PaintRenderProbeScope {
 
 // Paint thread only. Defined with SurfFill. Destructor submits any open batch
 // on every return from this hook, including the early in-game-panel return.
-static void SurfFillFlush();
-static void SurfDrawColorInvalidate();
+void SurfFillFlush();
+void SurfDrawColorInvalidate();
 static void SktUiWatchScreen();
 static void SktUiPumpReload();
 static void SktUiReloadNoticePaint();
@@ -15338,7 +15332,7 @@ static uint8_t* SurfDrawingSharedFlag(const uint8_t* start, const uint8_t* finis
 	return found;
 }
 
-static bool SurfEnsureDrawingFns() {
+bool SurfEnsureDrawingFns() {
 	if (g_surfDrawingResolved) return g_surfDrawingResolved > 0;
 	g_surfDrawingResolved = -1;
 	HMODULE mod = GetModuleHandleA("vguimatsurface.dll");
@@ -15470,12 +15464,8 @@ static bool SurfDrawingTouch() {
 	return !g_surfPaintDrawingScope || g_surfPaintDrawingScope->Touch();
 }
 
-struct SurfDrawingLease {
-	bool owned = false;
-	bool ready = false;
-	SurfDrawingLease() { ready = SurfDrawingTouch() && SurfDrawingBegin(&owned); }
-	~SurfDrawingLease() { SurfFillFlush(); SurfDrawingEnd(owned); SurfDrawColorInvalidate(); }
-};
+SurfDrawingLease::SurfDrawingLease() { ready = SurfDrawingTouch() && SurfDrawingBegin(&owned); }
+SurfDrawingLease::~SurfDrawingLease() { SurfFillFlush(); SurfDrawingEnd(owned); SurfDrawColorInvalidate(); }
 
 bool SurfGetScreenSize(int* sw, int* sh) {
 	if (!g_surf || !sw || !sh) return false;
@@ -15559,7 +15549,7 @@ static void SurfFillEmitImmediate(int x0, int y0, int x1, int y1) {
 	s_fn(g_surf, x0, y0, x1, y1);
 }
 
-static void SurfFillFlush() {
+void SurfFillFlush() {
 	const int n = g_surfFillBatchN;
 	if (n <= 0) return;
 	g_surfFillBatchN = 0;
@@ -15569,7 +15559,7 @@ static void SurfFillFlush() {
 			g_surfFillBatch[i].x1, g_surfFillBatch[i].y1);
 }
 
-static void SurfDrawColorInvalidate() {
+void SurfDrawColorInvalidate() {
 	g_surfDrawColorValid = false;
 }
 
@@ -16378,7 +16368,7 @@ static bool BackgroundEnsureBik(const SkeetoBackgroundNativeVideo& native) {
 	return true;
 }
 
-static bool BackgroundConsoleOpen() {
+bool BackgroundConsoleOpen() {
 	if (!g_engine || !IfaceAlive(g_engine)) return false;
 	using ConVisFn = bool(__thiscall*)(void*);
 	auto conVis = (ConVisFn)VGet(g_engine, 11); // IVEngineClient::Con_IsVisible
@@ -16499,6 +16489,12 @@ static bool BackgroundDrawReplacement() {
 	return true;
 }
 
+static void __fastcall Hooked_BackgroundGameUiPaint(void* ecx, void*);
+
+bool BackgroundIsGameUiPaintHook(const void* address) {
+    return address == (void*)&Hooked_BackgroundGameUiPaint;
+}
+
 static void __fastcall Hooked_BackgroundGameUiPaint(void* ecx, void*) {
 	// This is CL4DBasePanel::PaintBackground itself.  Drawing here keeps the
 	// custom frame below all original menu children and avoids a global D3D hook.
@@ -16508,7 +16504,7 @@ static void __fastcall Hooked_BackgroundGameUiPaint(void* ecx, void*) {
 	MainUiPaintUnderlay(); // Still below native children/popups; never poll homepage input here.
 }
 
-static bool BackgroundLocateGameUiPaint(HMODULE mod,void*** outSlot,uintptr_t* outPaint) {
+bool BackgroundLocateGameUiPaint(HMODULE mod,void*** outSlot,uintptr_t* outPaint) {
     static HMODULE cachedModule=nullptr;static DWORD cachedStamp=0,cachedSize=0;
     static void** cachedSlot=nullptr;static uintptr_t cachedPaint=0;
     if(!mod||!outSlot||!outPaint)return false;
@@ -17693,6 +17689,24 @@ unsigned long SurfMakeYahei(int tall, int weight, int flags) {
 // Bumped when SKT fonts are rebuilt. Page-turn tip fonts are function-local and
 // would otherwise keep a dead HFont after a resolution or window-mode change.
 static int g_sktFontEpoch = 1;
+
+bool SurfUiFontsHeld() { return g_sktUiFontsHold; }
+int SurfUiFontEpoch() { return g_sktFontEpoch; }
+
+unsigned long SurfCreateEscMenuFont(int tall, int weight) {
+    return SurfMakeGameFontRaw(tall, weight, kFontFlagAntiAlias | kFontFlagDropShadow);
+}
+
+bool SurfResizeEscMenuFont(unsigned long font, int tall, int weight) {
+    using GlyphFn = bool(__thiscall*)(void*, unsigned long, const char*, int, int, int, int, int, int, int);
+    auto glyph = (GlyphFn)VGet(g_surf, kVmtSurfSetFontGlyphSet);
+    if (!font || !glyph || !IsExec((void*)glyph)) return false;
+    __try {
+        return SurfApplyGlyphFace(g_surf, glyph, font, tall, weight, kFontFlagAntiAlias | kFontFlagDropShadow);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
 static DWORD g_sktUiReloadNoticeUntil = 0;
 
 // 多页菜单的翻页提示统一使用本字体和 RGB(255, 56, 56)，独占底部提示行。
@@ -18087,7 +18101,7 @@ static void SpeedPaintHud() {
 	}
 }
 
-static DWORD RoundElapsedMs() {
+DWORD RoundElapsedMs() {
 	if (g_roundTiming) {
 		DWORD now = GetTickCount();
 		if (now >= g_roundT0) return now - g_roundT0;
@@ -22630,7 +22644,6 @@ static constexpr bool MainUiSetupItemsUnique() {
 static_assert(MainUiSetupItemCount() <= kMenuRootItemsPerPage, "main menu setup page exceeds the numbered row limit");
 static_assert(MainUiSetupItemsUnique(), "duplicate main menu setup action");
 
-enum class EscUiSetupAction { Enabled,Accent,Backdrop,TitleFont,BodyFont,Edit,Show,Native,Remember,Clear };
 struct EscUiSetupItem { UiId label;const wchar_t* chinese;EscUiSetupAction action; };
 static constexpr EscUiSetupItem kEscUiSetupItems[]={
     {UiId::EscUiEnabled,L"[1] 自定义 ESC 菜单 %s",EscUiSetupAction::Enabled},
@@ -25536,6 +25549,7 @@ static void MenuPaintEngine() {
 	    } else if (g_menuPage == kMenuPageEscMenuUi) {
 	        line(10,cTitle,UiText(UiId::EscUiSetupTitle,L"自定义 ESC 菜单 UI"));rule();
 	        const bool inGame=g_paintInGame.load(std::memory_order_relaxed)&&!g_paintLoading.load(std::memory_order_relaxed);
+	        const auto appearance=EscUiSetupAppearance();
 	        const int escPages=MenuPageCountForItems((int)_countof(kEscUiSetupItems));
 	        int y=52;
 	        for(int digit=1;digit<=kMenuItemsPerPage;++digit){
@@ -25543,16 +25557,16 @@ static void MenuPaintEngine() {
 	            if(index<0||index>=(int)_countof(kEscUiSetupItems))break;
 	            const auto& item=kEscUiSetupItems[index];wchar_t text[192]{};COLORREF color=cText;
 	            switch(item.action){
-	            case EscUiSetupAction::Enabled:swprintf_s(text,UiText(item.label,item.chinese),onoff(g_optEscMenuUi));color=col(g_optEscMenuUi);break;
-	            case EscUiSetupAction::Accent:swprintf_s(text,UiText(item.label,item.chinese),EscUiAccentLabel(g_escUiLayout.accent));break;
-	            case EscUiSetupAction::Backdrop:swprintf_s(text,UiText(item.label,item.chinese),g_escUiLayout.backdrop);break;
-	            case EscUiSetupAction::TitleFont:swprintf_s(text,UiText(item.label,item.chinese),g_escUiLayout.titlePx);break;
-	            case EscUiSetupAction::BodyFont:swprintf_s(text,UiText(item.label,item.chinese),g_escUiLayout.bodyPx);break;
+	            case EscUiSetupAction::Enabled:swprintf_s(text,UiText(item.label,item.chinese),onoff(EscUiEnabled()));color=col(EscUiEnabled());break;
+	            case EscUiSetupAction::Accent:swprintf_s(text,UiText(item.label,item.chinese),EscUiAccentLabel(appearance.accent));break;
+	            case EscUiSetupAction::Backdrop:swprintf_s(text,UiText(item.label,item.chinese),appearance.backdrop);break;
+	            case EscUiSetupAction::TitleFont:swprintf_s(text,UiText(item.label,item.chinese),appearance.titlePx);break;
+	            case EscUiSetupAction::BodyFont:swprintf_s(text,UiText(item.label,item.chinese),appearance.bodyPx);break;
 	            case EscUiSetupAction::Remember:swprintf_s(text,UiText(item.label,item.chinese),onoff(g_optSktCvarRemember));color=col(g_optSktCvarRemember);break;
 	            default:wcsncpy_s(text,UiText(item.label,item.chinese),_TRUNCATE);break;
 	            }
 	            const bool layout=item.action==EscUiSetupAction::Edit||item.action==EscUiSetupAction::Show||item.action==EscUiSetupAction::Native;
-	            if(layout&&(!inGame||(item.action!=EscUiSetupAction::Native&&!g_optEscMenuUi)))color=cMuted;
+	            if(layout&&(!inGame||(item.action!=EscUiSetupAction::Native&&!EscUiEnabled())))color=cMuted;
 	            MenuRenumberItem(text,_countof(text),digit);
 	            line(y,color,text);y+=30;
 	            if(item.action==EscUiSetupAction::Remember)
@@ -32002,7 +32016,7 @@ static void MenuPaintEngine() {
 	} // two-pass: measure then draw
 }
 
-static void MenuToggle();
+void MenuToggle();
 static void MenuProcessKey(int digit);
 static void MenuAdjustSfxVol(int delta);
 static void MenuAdjustSoundVolume(int delta);
@@ -32715,7 +32729,7 @@ static void MenuShow(bool show) {
 		Log("menu Win32 overlay on");
 }
 
-static void MenuForceClose() {
+void MenuForceClose() {
 	MenuDiscoveryCancelInput();
 	MenuReturnReset();
 	if (!g_menuVisible && !g_menuParked) {
@@ -32731,7 +32745,7 @@ static void MenuForceClose() {
 	Log("necola-dlc menu force-close (left game / main menu)");
 }
 
-static void MenuToggle() {
+void MenuToggle() {
 	MenuDiscoveryCancelInput();
 	g_menuCmdStamp = GetTickCount();
 	if (g_menuVisible) {
@@ -32939,7 +32953,7 @@ static void SktCvarPrintValue(const char* name, void* var) {
 
 // Paint action edge only. Reuse skt_cvar policy and the same bounded
 // session table; unlike the console command, a dragged value produces no log IO.
-static int SktCvarMenuWrite(const char* name,float value){
+int SktCvarMenuWrite(const char* name,float value){
     void* var=CvarFind(name);if(!var)return 0;
     auto* slot=SktCvarFindSlot(name,false);if(!slot&&g_sktCvarN>=kSktCvarMax)return 0;
     char original[64]{},desired[48]{};
@@ -34458,59 +34472,16 @@ static void MainUiAfterPaint(int mode) {
 // ESC UI: all panel access, visibility writes and native commands stay on Paint.
 // Only a visible GameUI opening discovers panels (192 nodes / 6 levels).
 // Native ownership lives in skeeto_escui_native.h; no Paint file IO/entity work.
-static unsigned int g_escUiHome=0,g_escUiParent=0;
-static uint32_t g_escUiIdentity=0;
-static bool g_escUiOwned=false,g_escUiDraw=false,g_escUiFault=false,g_escUiOpen=false;
-static bool g_escUiMapInfoWanted=false;
-static bool EscUiWantsMapInfo(){return g_optEscMenuUi&&g_escUiDraw&&!g_escUiEditing&&g_escUiMapInfoWanted;}
-static void EscUiRefreshMapWanted(){
-    g_escUiMapInfoWanted=false;
-    for(int i=0;i<g_escUiLayout.count;++i)if(g_escUiLayout.items[i].visible&&g_escUiLayout.items[i].action==skesc::kMapInfo){
-        bool visible=true;for(int at=g_escUiLayout.items[i].parent;at>=0;at=g_escUiLayout.items[at].parent)if(!g_escUiLayout.items[at].visible){visible=false;break;}
-        if(visible){g_escUiMapInfoWanted=true;break;}
-    }
-}
-enum class EscUiRoute { Custom,Native,Suspended };
-static EscUiRoute g_escUiRoute=EscUiRoute::Custom;
-static bool g_escUiSeed=true,g_escUiKeys[8]{};
-static int g_escUiPressed=-1,g_escUiFocus=0,g_escUiWidth=0,g_escUiHeight=0;
-static DWORD g_escUiSearchAt=0;
-static const char* g_escUiGate="disabled";
-enum class EscUiStatus { Ready,ArrangeError,Saving,Saved,ReadError,SaveError,Busy,ProfileSaved,ProfileLoaded,ProfileMissing,BadProfile,TextError,NeedResume,RgbError,Limit,Confirm,ParameterError,LayoutError,PinError,PinDeferred };
-static EscUiStatus g_escUiStatus=EscUiStatus::Ready;
-static wchar_t g_escUiDirectory[SKT_PATH_CAP]{},g_escUiCurrentPath[SKT_PATH_CAP]{};
-static std::atomic_int g_escUiIoJob{0},g_escUiIoResult{0};
-static int g_escUiIoKind=0,g_escUiProfile=1,g_escUiIoProfile=1;
-static bool g_escUiIoBusy=false,g_escUiWritable=true;
-static int g_escUiSelected=0,g_escUiTextIndex=-1,g_escUiTextLanguage=0,g_escUiDrag=-1;
-static MainUiTextRequest g_escUiTextRequest=0;
-static int g_escUiSliderDrag=-1,g_escUiPick=0,g_escUiPickPage=0;
-static int g_escUiFlyout=-1,g_escUiFlyoutPage=0;
-static wchar_t g_escUiCvarFields[4][64]{};
-static int g_escUiDragX=0,g_escUiDragY=0;
-static bool g_escUiResize=false,g_escUiConfirmProfile=false,g_escUiConfirmCurrent=false;
-static unsigned long g_escUiFonts[3]{};static int g_escUiFontPx[3]{},g_escUiFontEpoch=0;
-static bool g_escUiFontTried[3]{},g_escUiFontValid[3]{};
-static void EscUiConfigStartupLoad(const wchar_t* root){
-    g_escUiLayout=skesc::Defaults();
-    if(!SktJoinPath(root,L"left4dead2\\skeeto\\escmenu",g_escUiDirectory)
-        ||!SktJoinPath(g_escUiDirectory,L"current.hud",g_escUiCurrentPath)){
-        g_escUiWritable=false;g_escUiStatus=EscUiStatus::ReadError;return;
-    }
-    skescpreset::Startup(g_escUiDirectory);
-    g_escUiWritable=skescio::Load(g_escUiCurrentPath,g_escUiLayout)>=0;
-    EscUiRefreshMapWanted();
-    if(!g_escUiWritable)g_escUiStatus=EscUiStatus::ReadError;
-}
 static void SktCvarPinPath(wchar_t* out, int cap) {
 	if (!out || cap < 8) return;
 	out[0] = 0;
-	if (!g_escUiDirectory[0]) return;
-	swprintf_s(out, cap, L"%s\\skt_cvar_pins.txt", g_escUiDirectory);
+	const wchar_t* directory = EscUiConfigDirectory();
+	if (!directory[0]) return;
+	swprintf_s(out, cap, L"%s\\skt_cvar_pins.txt", directory);
 }
 
 static void SktCvarEnsureLoaded() {
-	if (g_sktCvarPinsLoaded || !g_optSktCvarRemember || !g_escUiDirectory[0]) return;
+	if (g_sktCvarPinsLoaded || !g_optSktCvarRemember || !EscUiConfigDirectory()[0]) return;
 	g_sktCvarPinsLoaded = true;
 	wchar_t path[SKT_PATH_CAP]{};
 	SktCvarPinPath(path, SKT_PATH_CAP);
@@ -34557,7 +34528,7 @@ static void SktCvarApplyLoaded() {
 }
 
 static void SktCvarFlushPins(bool force) {
-	if (!g_escUiDirectory[0]) return;
+	if (!EscUiConfigDirectory()[0]) return;
 	if (!force) {
 		if (!g_sktCvarSaveAt || (LONG)(GetTickCount() - g_sktCvarSaveAt) < 0) return;
 	} else if (!g_sktCvarSaveAt && !g_sktCvarJobPending.load(std::memory_order_acquire)) {
@@ -34595,7 +34566,7 @@ static void SktCvarClearPins() {
 	g_sktCvarJobPending.store(1, std::memory_order_release);
 }
 
-static void SktCvarWritePinJob() {
+void SktCvarWritePinJob() {
 	if (!g_sktCvarJobPending.exchange(0, std::memory_order_acq_rel)) return;
 	wchar_t path[SKT_PATH_CAP]{};
 	SktCvarPinPath(path, SKT_PATH_CAP);
@@ -34605,7 +34576,7 @@ static void SktCvarWritePinJob() {
 		return;
 	}
 	wchar_t directory[SKT_PATH_CAP]{};
-	wcscpy_s(directory, g_escUiDirectory);
+	wcscpy_s(directory, EscUiConfigDirectory());
 	const int made = SHCreateDirectoryExW(nullptr, directory, nullptr);
 	if (made != ERROR_SUCCESS && made != ERROR_ALREADY_EXISTS && made != ERROR_FILE_EXISTS) {
 		Log("skt_cvar: pin directory unavailable");
@@ -34627,281 +34598,6 @@ static void SktCvarWritePinJob() {
 	}
 }
 
-static void EscUiWorkerPump(){
-    skescpreset::Worker();
-    SktCvarWritePinJob();
-    const int job=g_escUiIoJob.exchange(0,std::memory_order_acquire);if(!job)return;
-    wchar_t path[SKT_PATH_CAP]{};
-    if(job==4){
-        swprintf_s(path,L"%s\\profiles",g_escUiDirectory);
-        const int result=SHCreateDirectoryExW(nullptr,path,nullptr);
-        g_escUiIoResult.store(result==ERROR_SUCCESS||result==ERROR_ALREADY_EXISTS||result==ERROR_FILE_EXISTS?1:3,std::memory_order_release);
-        return;
-    }
-    if(job==1)wcscpy_s(path,g_escUiCurrentPath);
-    else swprintf_s(path,L"%s\\profiles\\slot%d.hud",g_escUiDirectory,g_escUiIoProfile);
-    int result=job==3?skescio::Load(path,g_escUiIoLayout):(skescio::Save(path,g_escUiIoLayout)?1:-1);
-    g_escUiIoResult.store(result==1?1:result==0?2:3,std::memory_order_release);
-}
-static bool EscUiPostIo(int kind){
-    if(g_escUiIoBusy){g_escUiStatus=EscUiStatus::Busy;return false;}
-    g_escUiIoKind=kind;g_escUiIoProfile=g_escUiProfile;
-    if(kind==1||kind==2)g_escUiIoLayout=kind==1?g_escUiLayout:g_escUiDraft;
-    g_escUiIoBusy=true;g_escUiStatus=EscUiStatus::Saving;g_escUiIoJob.store(kind,std::memory_order_release);return true;
-}
-static void EscUiConfigPump(){
-    if(!g_escUiIoBusy)return;
-    const int result=g_escUiIoResult.exchange(0,std::memory_order_acq_rel);if(!result)return;
-    g_escUiIoBusy=false;
-    if(g_escUiIoKind==4){
-        g_escUiStatus=result!=1?EscUiStatus::SaveError:MainUiServicesOpen(1,"left4dead2\\skeeto\\escmenu\\profiles")?EscUiStatus::Ready:EscUiStatus::Busy;
-    }else if(g_escUiIoKind==3){
-        if(g_escUiEditing&&result==1){g_escUiDraft=g_escUiIoLayout;g_escUiSelected=0;EscUiSelectOne(0);g_escUiFlyout=-1;g_escUiFlyoutPage=0;g_escUiTextDirty=true;g_escUiStatus=EscUiStatus::ProfileLoaded;}
-        else if(g_escUiEditing)g_escUiStatus=result==2?EscUiStatus::ProfileMissing:EscUiStatus::BadProfile;
-    }else g_escUiStatus=result==1?(g_escUiIoKind==1?EscUiStatus::Saved:EscUiStatus::ProfileSaved):EscUiStatus::SaveError;
-}
-static void EscUiCancelText(){MainUiServicesCancelText(g_escUiTextRequest);g_escUiTextRequest=0;g_escUiTextIndex=-1;}
-static void EscUiAbortEditor(bool discard=false){
-    EscUiCancelText();g_escUiEditing=g_escUiEditRequested=false;g_escUiDrag=g_escUiSliderDrag=-1;g_escUiPick=0;g_escUiFlyout=-1;g_escUiFlyoutPage=0;
-    g_escUiConfirmProfile=g_escUiConfirmCurrent=false;g_escUiSeed=true;g_escUiTextDirty=true;
-    if(discard)g_escUiDraftAvailable=false;
-}
-static const wchar_t* EscUiStatusText(){
-    switch(g_escUiStatus){
-    case EscUiStatus::Saving:return UiText(UiId::EscIoSaving,L"正在保存或读取方案...");
-    case EscUiStatus::Saved:return UiText(UiId::EscIoSaved,L"当前布局已保存");
-    case EscUiStatus::ReadError:return UiText(UiId::EscIoReadError,L"读取失败，原文件保留；需确认替换。");
-    case EscUiStatus::SaveError:return UiText(UiId::EscIoSaveError,L"保存失败，原文件保留；排除占用后重新应用。");
-    case EscUiStatus::Busy:return UiText(UiId::EscIoBusy,L"文件操作尚未结束，请稍后再试。");
-    case EscUiStatus::ProfileSaved:return UiText(UiId::EscIoProfileSaved,L"方案槽位已保存");
-    case EscUiStatus::ProfileLoaded:return UiText(UiId::EscIoProfileLoaded,L"方案已载入草稿，点击应用生效。");
-    case EscUiStatus::ProfileMissing:return UiText(UiId::EscIoProfileMissing,L"该方案槽位还没有文件。");
-    case EscUiStatus::BadProfile:return UiText(UiId::EscIoBadProfile,L"方案读取失败或内容无效，草稿保持不变。");
-    case EscUiStatus::ArrangeError:return UiText(UiId::EscArrangeError,L"请多选同页元素（等间距至少三项）；空间不足或超出画布时不修改。");
-    case EscUiStatus::LayoutError:return UiText(UiId::EscEdLayoutError,L"父菜单无效、层级成环或元素参数不合法。先移走子项再改变父菜单动作。");
-    case EscUiStatus::PinError:return UiText(UiId::EscEdPinError,L"会话设值未应用：变量不可写、服务器限制或记录表已满。");
-    case EscUiStatus::PinDeferred:return UiText(UiId::EscEdPinDeferred,L"当前服务器限制已生效，设置仅记录在本次会话。");
-    case EscUiStatus::ParameterError:return UiText(UiId::EscEdParameterError,L"参数无效：命令须为非空单行；滑块须填写变量名、范围与正步进；信息组件使用参数窗口列出的选项。");
-    case EscUiStatus::TextError:return UiText(UiId::EscIoTextError,L"文字过长或含有不支持的控制字符。");
-    case EscUiStatus::NeedResume:return UiText(UiId::EscIoNeedResume,L"至少保留一个元素。");
-    case EscUiStatus::RgbError:return UiText(UiId::EscEdRgbError,L"RGB 请输入三个 0 到 255 的整数，以空格分隔。");
-    case EscUiStatus::Limit:return UiText(UiId::EscIoLimit,L"最多支持 128 个元素。");
-    case EscUiStatus::Confirm:return UiText(UiId::EscIoConfirm,L"再次点击确认覆盖；取消编辑可放弃草稿。");
-    default:return UiText(UiId::EscIoReady,L"位置、尺寸、文字和颜色独立保存。");
-    }
-}
-static void EscUiLayoutChanged(){
-    EscUiRefreshMapWanted();g_escUiTextDirty=true;
-    if(g_escUiWritable)EscUiPostIo(1);else g_escUiStatus=EscUiStatus::ReadError;
-    MenuMarkDirty();
-}
-static void EscUiSettingsChanged(){g_settingsDirty=true;g_settingsSaveAt=GetTickCount()+400u;MenuMarkDirty();}
-static void EscUiSetEnabled(bool enabled){
-    g_optEscMenuUi=enabled;
-    if(enabled){g_escUiRoute=EscUiRoute::Custom;g_escUiFault=false;g_escUiSearchAt=0;}
-    else EscUiAbortEditor(true);
-    EscUiSettingsChanged();
-}
-static void EscUiShow(bool native){
-    if(!g_engine||!EngConnected()||!EngInGame()||EngDrawingLoading())return;
-    if(!native&&!g_optEscMenuUi)return;
-    g_escUiRoute=native?EscUiRoute::Native:EscUiRoute::Custom;g_escUiSeed=true;
-    MenuForceClose();EngClientCmdUnrestricted("gameui_activate");
-}
-static void EscUiBeginEditor(){
-    EscUiExtrasClose();
-    if(g_escUiIoBusy){g_escUiStatus=EscUiStatus::Busy;return;}
-    if(!g_escUiDraftAvailable)g_escUiDraft=g_escUiLayout;
-    g_escUiDraftAvailable=true;g_escUiEditing=true;g_escUiEditRequested=false;
-    g_escUiPick=0;
-    g_escUiSelected=std::min(g_escUiSelected,g_escUiDraft.count-1);g_escUiTextDirty=true;g_escUiSeed=true;g_escUiPressed=-1;
-    g_escUiConfirmCurrent=g_escUiConfirmProfile=false;
-    g_escUiFlyout=g_escUiDraft.items[g_escUiSelected].parent;g_escUiFlyoutPage=skesc::PageFor(g_escUiDraft,g_escUiSelected,true);
-}
-static void EscUiRequestEditor(){
-    if(!g_engine||!EngInGame()||EngDrawingLoading()||!g_optEscMenuUi)return;
-    g_escUiEditRequested=true;EscUiShow(false);
-}
-static bool EscUiContext(bool enabled,bool running,bool allowed,bool connected,bool inGame,bool loading) {
-    return enabled && running && allowed && connected && inGame && !loading;
-}
-enum class EscUiAction { Resume,Audio,Video,Keyboard,Skeeto,Exit,Native,Idle,Invite,Boot,Chapter,Stats,Addons,Difficulty,Scenario,Restart,Lobby,AllTalk };
-struct EscUiItem { UiId label;const wchar_t* chinese;EscUiAction action;const char* command; };
-static constexpr EscUiItem kEscUiItems[]={
-    {UiId::EscUiResume,L"继续游戏",EscUiAction::Resume,"ReturnToGame"},
-    {UiId::EscUiAudio,L"音频设置",EscUiAction::Audio,"Audio"},
-    {UiId::EscUiVideo,L"视频设置",EscUiAction::Video,"Video"},
-    {UiId::EscUiKeyboard,L"键盘 / 鼠标",EscUiAction::Keyboard,"KeyboardMouse"},
-    {UiId::EscUiSkeeto,L"Skeeto 设置",EscUiAction::Skeeto,nullptr},
-    {UiId::EscUiExit,L"断开连接",EscUiAction::Exit,"disconnect"},
-    {UiId::EscUiNative,L"本次使用原生 ESC 菜单",EscUiAction::Native,nullptr},
-    {UiId::EscUiIdle,L"闲置",EscUiAction::Idle,"GoIdle"},
-    {UiId::EscUiInvite,L"邀请好友",EscUiAction::Invite,"InviteUI_Steam"},
-    {UiId::EscUiBoot,L"踢出玩家",EscUiAction::Boot,"BootPlayer"},
-    {UiId::EscUiChapter,L"投票更换章节",EscUiAction::Chapter,"ChangeChapter"},
-    {UiId::EscUiStats,L"统计与成就",EscUiAction::Stats,"StatsAndAchievements"},
-    {UiId::EscUiAddons,L"附加内容",EscUiAction::Addons,"Addons"},
-    {UiId::EscUiDifficulty,L"更改难度",EscUiAction::Difficulty,"ChangeDifficulty"},
-    {UiId::EscUiScenario,L"开始新战役",EscUiAction::Scenario,"ChangeScenario"},
-    {UiId::EscUiRestart,L"重新开始战役",EscUiAction::Restart,"RestartScenario"},
-    {UiId::EscUiLobby,L"返回大厅",EscUiAction::Lobby,"ReturnToLobby"},
-    {UiId::EscUiAllTalk,L"更改全局语音",EscUiAction::AllTalk,"ChangeAllTalk"},
-};
-static const EscUiItem& EscUiNativeItem(int action){return kEscUiItems[action<=13?action-1:action-7];}
-static bool EscUiHomeMatches() {
-    return g_escUiHome && !g_hvPanelFaulted
-        && HudVguiPanelIdentity(g_escUiHome)==g_escUiIdentity
-        && HudVguiParent(g_escUiHome)==g_escUiParent && !g_hvPanelFaulted;
-}
-static void EscUiSuspendInput(){
-    g_escUiDraw=false;g_escUiSeed=true;g_escUiPressed=g_escUiDrag=g_escUiSliderDrag=-1;
-}
-#include "skeeto_escui_native.h"
-static void EscUiRestore() {
-    EscUiNativeRelease();
-    g_escUiOwned=false;EscUiSuspendInput();
-}
-static void EscUiFindHome(unsigned int p,int depth,int& budget,unsigned int& found,int& hits) {
-    if(!p||budget<=0||depth>6||g_hvPanelFaulted)return;
-    --budget;if(!HudVguiIsVisible(p))return;
-    if(!_stricmp(HudVguiName(p),"InGameMainMenu")){found=p;++hits;return;}
-    const int count=HudVguiChildCount(p);
-    if(count<0||count>256){budget=0;return;}
-    if(depth==6)return;
-    for(int i=0;i<count&&budget>0&&!g_hvPanelFaulted;++i)
-        EscUiFindHome(HudVguiChild(p,i),depth+1,budget,found,hits);
-}
-static void EscUiBeforePaint(int mode) {
-    EscUiConfigPump();EscUiExtrasPump();
-    const int request=g_escUiRequest.exchange(0,std::memory_order_acq_rel);
-    if(request==1)EscUiSetEnabled(true);
-    else if(request==2)EscUiSetEnabled(false);
-    else if((request>=3&&request<=5)||(request<=-3&&request>=-5)){
-        const int opening=request<0?-request:request;
-        if(g_engine&&g_run.load(std::memory_order_relaxed)&&EngConnected()&&EngInGame()&&!EngDrawingLoading()
-            &&(opening==3||SkeetoFeaturesOn())){
-            if(request>0){
-                if(opening!=3&&!g_optEscMenuUi)EscUiSetEnabled(true);
-                EscUiShow(opening==3);
-            }
-            if(!EngGameUiVisible()){
-                // Negative requests wait for the one queued activation. A new
-                // user request wins; never enqueue activation every Paint.
-                int empty=0;g_escUiRequest.compare_exchange_strong(empty,-opening,std::memory_order_release,std::memory_order_relaxed);
-            }else{
-                if(opening!=4&&g_escUiEditing)EscUiAbortEditor();
-                g_escUiRoute=opening==3?EscUiRoute::Native:EscUiRoute::Custom;
-                if(opening==4)g_escUiEditRequested=true;
-            }
-        }
-    }
-    if(!g_optEscMenuUi&&!g_escUiHome&&!g_escUiHomeTable){g_escUiOpen=false;g_escUiGate="disabled";return;}
-    const bool allowed=g_engine&&EscUiContext(g_optEscMenuUi,g_run.load(std::memory_order_relaxed),SkeetoFeaturesOn(),
-        EngConnected(),EngInGame(),EngDrawingLoading());
-    if(!allowed){
-        EscUiExtrasClose();
-        if(g_escUiEditing||g_escUiEditRequested)EscUiAbortEditor();
-        EscUiRestore();g_escUiHome=g_escUiParent=0;g_escUiIdentity=0;
-        g_escUiOpen=false;g_escUiRoute=EscUiRoute::Custom;g_escUiSearchAt=0;g_escUiGate="disabled-or-outside-game";return;
-    }
-    if(g_escUiRoute!=EscUiRoute::Native&&!g_escUiFault&&!g_hvPanelFaulted&&!g_escUiOwned){
-        if(!HudVguiReady()||!EscUiNativeAcquire()){
-            g_escUiFault=true;EscUiRestore();g_escUiGate="native-bridge-unavailable";return;
-        }
-    }
-    const bool gameUi=EngGameUiVisible();
-    g_escUiDraw=false;
-    if(!gameUi){
-        if(g_escUiOpen){
-            // End the opening once. A console must not leak into the next ESC.
-            if(BackgroundConsoleOpen())EngClientCmdUnrestricted("hideconsole");
-            if(g_escUiEditing||g_escUiEditRequested)EscUiAbortEditor();
-            EscUiExtrasClose();EscUiNativeFlyoutReturn();EscUiSuspendInput();g_escUiOpen=false;g_escUiRoute=EscUiRoute::Custom;g_escUiFlyout=-1;g_escUiFlyoutPage=0;
-        }
-        g_escUiGate="closed";return;
-    }
-    g_escUiOpen=true;
-    if(!(mode&kPaintUiPanels))return;
-    if(g_escUiFault||g_hvPanelFaulted){EscUiRestore();g_escUiGate="panel-or-command-fault";return;}
-    if(g_escUiRoute==EscUiRoute::Native){EscUiRestore();g_escUiGate="explicit-native";return;}
-    if(!MenuEnsureSurf()||!HudVguiReady()||!SurfEnsureDrawingFns()){g_escUiGate="surface-unavailable";return;}
-    if(g_escUiHome&&!EscUiHomeMatches()){
-        g_escUiHome=0;g_escUiBasePanel=nullptr;g_escUiSearchAt=0;
-    }
-    const DWORD now=GetTickCount();
-    if(!g_escUiHome){
-        if(g_escUiSearchAt&&(LONG)(now-g_escUiSearchAt)<0)return;
-        g_escUiSearchAt=now+250u;int budget=192,hits=0;unsigned int found=0;
-        EscUiFindHome(HudVguiEnginePanel(1),0,budget,found,hits);
-        if(hits!=1||!budget||g_hvPanelFaulted){g_escUiGate="home-not-unique-or-budget";return;}
-        g_escUiHome=found;g_escUiParent=HudVguiParent(found);g_escUiIdentity=HudVguiPanelIdentity(found);
-        g_escUiSeed=true;
-    }
-    if(!EscUiNativeBaseReady()||g_escUiNativeFaults.load(std::memory_order_relaxed)){
-        g_escUiFault=true;EscUiRestore();g_escUiGate="native-entry-fault";return;
-    }
-    const bool foreground=g_gameHwnd&&GetForegroundWindow()==g_gameHwnd;
-    const bool console=BackgroundConsoleOpen();
-    const bool steamChord=foreground&&(GetAsyncKeyState(VK_SHIFT)&0x8000)&&(GetAsyncKeyState(VK_TAB)&0x8000);
-    // Steam's overlay can retain focus after Shift+Tab is released. Preserve
-    // the opening's suspended route, without restoring the stock homepage;
-    // closing/reopening ESC or an explicit home/edit request returns ownership.
-    if(steamChord)g_escUiRoute=EscUiRoute::Suspended;
-    if(!foreground||console||g_escUiRoute==EscUiRoute::Suspended||(g_menuVisible&&!g_menuParked)){
-        EscUiSuspendInput();g_escUiGate="interaction-suspended";return;
-    }
-    if(!SurfGetScreenSize(&g_escUiWidth,&g_escUiHeight)||g_escUiWidth<640||g_escUiHeight<360){
-        EscUiSuspendInput();g_escUiGate="screen-size";return;
-    }
-    g_escUiDraw=true;g_escUiGate="ready";
-    if(g_escUiEditRequested)EscUiBeginEditor();
-}
-
-static void EscUiActivate(int action) {
-    if(action==6||action==skesc::kQuit){EscUiSuspendInput();EngClientCmdUnrestricted(action==6?"disconnect":"quit");return;}
-    if(action==7){EscUiRestore();g_escUiRoute=EscUiRoute::Native;return;}
-    if(action==5){EscUiSuspendInput();if(!g_menuVisible)MenuToggle();return;}
-    // Retail x86 InGameMainMenu, distinct from MainMenu: primary slot 96,
-    // ECX=this, one const char* argument, ret 4. Resolve only on an action edge.
-    using GetFn=void*(__thiscall*)(void*,unsigned int,const char*);
-    using CommandFn=void(__thiscall*)(void*,const char*);
-    static uintptr_t expected=0;
-    if(!expected)expected=FindPat("gameui.dll","55 8B EC 81 EC C0 00 00 00 A1 ? ? ? ? 33 C5 89 45 FC 53 56 8B 75 08 57 8B F9");
-    auto get=(GetFn)VGet(g_ipanel,55);
-    if(!expected||!get||!IsExec((void*)get)||!EscUiHomeMatches()){
-        EscUiRestore();g_escUiFault=true;g_escUiGate="native-entry-unavailable";return;
-    }
-    __try{
-        void* panel=get(g_ipanel,g_escUiHome,"GameUI");
-        auto command=panel?(CommandFn)VGet(panel,96):nullptr;
-        if((uintptr_t)command!=expected){EscUiRestore();g_escUiFault=true;g_escUiGate="native-entry-mismatch";return;}
-        EscUiSuspendInput();if(action==skesc::kNativeVote||action==skesc::kNativeOptions){
-            const char* flyout=action==skesc::kNativeVote?"FlmVoteFlyout":"FlmOptionsFlyout";
-            EscUiNativeKeyboard(g_escUiHome,true);
-            command(panel,flyout);
-            if(!EscUiNativeFlyoutTake(flyout)){
-                g_escUiFault=true;EscUiRestore();g_escUiGate="native-flyout-unavailable";
-            }
-        }else command(panel,EscUiNativeItem(action).command);
-    }__except(EXCEPTION_EXECUTE_HANDLER){g_escUiFault=true;EscUiRestore();g_escUiGate="native-command-fault";}
-}
-#include "skeeto_escui_editor.cpp"
-static void SkCmd_EscMenuUi(int* cmd) {
-    const char* arg=CmdArg(cmd,1);
-    if(!_stricmp(arg,"1"))g_escUiRequest.store(1,std::memory_order_release);
-    else if(!_stricmp(arg,"0"))g_escUiRequest.store(2,std::memory_order_release);
-    else if(!_stricmp(arg,"home"))g_escUiRequest.store(5,std::memory_order_release);
-    else if(!_stricmp(arg,"native"))g_escUiRequest.store(3,std::memory_order_release);
-    else if(!_stricmp(arg,"edit"))g_escUiRequest.store(4,std::memory_order_release);
-    else if(!arg[0]||!_stricmp(arg,"status")){
-        char line[256]{};snprintf(line,sizeof(line),"escmenu: enabled=%d home=%u owned=%d draw=%d native=%d fault=%d gate=%s",g_optEscMenuUi?1:0,g_escUiHome,g_escUiOwned?1:0,g_escUiDraw?1:0,g_escUiRoute==EscUiRoute::Native?1:0,g_escUiFault?1:0,g_escUiGate);ConEcho(line);
-        snprintf(line,sizeof(line),"escmenu: home_paints_suppressed=%u native_faults=%u flyout_open=%d",g_escUiHomePaintSuppressed.load(),g_escUiNativeFaults.load(),EscUiNativeFlyoutObject()?1:0);ConEcho(line);
-        snprintf(line,sizeof(line),"escmenu: server_sample_faults=%u preset_file_valid=%d",g_escUiServerFaults,skescpreset::readable?1:0);ConEcho(line);
-    }else ConEcho("Usage: skeeto_escmenu 0|1|home|native|edit|status");
-}
-static void SkCmd_EscMenuNative(int*){g_escUiRequest.store(3,std::memory_order_release);}
-static void SkCmd_EscMenuHome(int*){g_escUiRequest.store(5,std::memory_order_release);}
-static void SkCmd_EscMenuEdit(int*){g_escUiRequest.store(4,std::memory_order_release);}
 static void SkCmd_MainMenuUi(int* cmd) {
 	const char* arg = CmdArg(cmd,1);
 	if (arg && !_stricmp(arg,"status")) {
@@ -36512,26 +36208,14 @@ static void MenuProcessKeyImpl(int digit) {
         const int escIndex=g_menuSub*kMenuItemsPerPage+digit-1;
         if(digit<1||escIndex<0||escIndex>=(int)_countof(kEscUiSetupItems))return;
         const auto action=kEscUiSetupItems[escIndex].action;
-        if(action>=EscUiSetupAction::Accent&&action<=EscUiSetupAction::BodyFont&&(g_escUiIoBusy||!g_escUiWritable)){
-            g_escUiStatus=g_escUiIoBusy?EscUiStatus::Busy:EscUiStatus::ReadError;MenuMarkDirty();return;}
         switch(action){
-        case EscUiSetupAction::Enabled:EscUiSetEnabled(!g_optEscMenuUi);break;
-        case EscUiSetupAction::Accent:g_escUiLayout.accent=(g_escUiLayout.accent+1)%7;EscUiLayoutChanged();break;
-        case EscUiSetupAction::Backdrop:g_escUiLayout.backdrop=(g_escUiLayout.backdrop+5)%105;EscUiLayoutChanged();break;
-        case EscUiSetupAction::TitleFont:case EscUiSetupAction::BodyFont:{
-            bool title=action==EscUiSetupAction::TitleFont;int& px=title?g_escUiLayout.titlePx:g_escUiLayout.bodyPx;
-            px+=title?4:2;if(px>(title?72:42))px=title?24:18;
-            for(int i=0;i<g_escUiLayout.count;++i)skesc::ClampItem(g_escUiLayout,i);
-            EscUiLayoutChanged();break;}
-        case EscUiSetupAction::Edit:EscUiRequestEditor();break;
-        case EscUiSetupAction::Show:EscUiShow(false);break;
-        case EscUiSetupAction::Native:EscUiShow(true);break;
         case EscUiSetupAction::Remember:
             g_optSktCvarRemember=!g_optSktCvarRemember;
             if(g_optSktCvarRemember){g_sktCvarPinsLoaded=false;SktCvarEnsureLoaded();g_sktCvarSaveAt=GetTickCount();}
             SaveSettings();
             break;
         case EscUiSetupAction::Clear:SktCvarClearPins();break;
+        default:EscUiApplySetup(action);break;
         }
         return;
     }
@@ -54291,9 +53975,9 @@ static void OnTongue(void* ev) {
 // Record state or push a bounded queue. No Trace, particles, disk, or engine draw.
 // =============================================================================
 static void MainUiHubServerSpawn(void* ev) {
- g_escUiServerMax.store(std::max(0,std::min(64,EvInt(ev,"maxplayers",0))),std::memory_order_relaxed);
+ EscUiSetServerMax(std::max(0,std::min(64,EvInt(ev,"maxplayers",0))));
  MainUiServerRecord row{};
- if((g_optMainMenuUi||g_optEscMenuUi) && SkeetoFeaturesOn()){
+ if((g_optMainMenuUi||EscUiEnabled()) && SkeetoFeaturesOn()){
  const char* address=EvStr(ev,"address","");const char* name=EvStr(ev,"hostname","");
  if(address&&address[0]){int port=EvInt(ev,"port",27015);if(port<1||port>65535)port=27015;
   if(strchr(address,':'))strncpy_s(row.address,address,_TRUNCATE);else snprintf(row.address,sizeof(row.address),"%s:%d",address,port);

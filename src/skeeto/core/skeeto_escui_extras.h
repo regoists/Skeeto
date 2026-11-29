@@ -10,11 +10,11 @@ static char g_escUiServerAddress[96]{};
 static unsigned g_escUiServerFaults=0;
 static int g_escUiPresetSkipped=0;
 static void EscUiExtraNotice(const wchar_t* text){wcsncpy_s(g_escUiExtraNotice,text,_TRUNCATE);g_escUiExtraNoticeUntil=GetTickCount()+6000u;}
-void EscUiExtrasClose(){
+static void EscUiExtrasClose(){
     g_escUiExtraPanel=0;g_escUiServerAt=0;g_escUiServerAddress[0]=0;
     MainUiServicesCancelText(g_escUiRenameRequest);g_escUiRenameRequest=0;g_escUiRenameSlot=-1;
 }
-void EscUiExtrasPump(){
+static void EscUiExtrasPump(){
     if(skescpreset::busy){int result=skescpreset::result.exchange(0,std::memory_order_acq_rel);
         if(result){skescpreset::busy=false;
             if(result==1&&g_escUiPresetSkipped){wchar_t text[192]{};swprintf_s(text,UiText(UiId::EscPresetSkipped,L"预设已保存；%d 个滑块的变量不可读取，未收入预设"),g_escUiPresetSkipped);EscUiExtraNotice(text);}
@@ -31,8 +31,7 @@ void EscUiExtrasPump(){
 static void EscUiServerSample(){
     DWORD now=GetTickCount();if(g_escUiServerAt&&(DWORD)(now-g_escUiServerAt)<1000u)return;g_escUiServerAt=now;
     MainUiServerRecord server{};
-    if(!TryAcquireSRWLockShared(&g_mainUiServerLock))return;
-    server=g_mainUiCurrentServer;ReleaseSRWLockShared(&g_mainUiServerLock);
+    if(!MainUiTryReadCurrentServer(server))return;
     void* channel=EngNetChanFromClient();
     const char* address=channel?ListenChanAddr(channel):"";
     strncpy_s(g_escUiServerAddress,address&&address[0]?address:server.address,_TRUNCATE);

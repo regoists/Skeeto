@@ -101,7 +101,7 @@ class SurfaceRectClipping(unittest.TestCase):
             if decl:
                 extracted += decl.group().replace('[kSurfFillBatchMax]', '[32]') + '\n'
         functions = block(source, r'^static void SurfFillEmitImmediate\(') + '\n'
-        functions += block(source, r'^static void SurfFillFlush\(\) \{') + '\n'
+        functions += block(source, r'^(?:static )?void SurfFillFlush\(\) \{') + '\n'
         cls.temp = tempfile.TemporaryDirectory(prefix='skeeto-rect-clip-')
         out = Path(cls.temp.name)
         cpp = out / 'test.cpp'

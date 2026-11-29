@@ -22,8 +22,8 @@ def function(source, marker):
 
 
 def main():
-    proxy = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
-    gate = function(proxy, "static bool EscUiContext(")
+    editor = (ROOT / "src/skeeto/core/skeeto_escui_editor.cpp").read_text(encoding="utf-8")
+    gate = function(editor, "static bool EscUiContext(")
     layout = ROOT / "src/skeeto/core/skeeto_escui_layout.h"
     assert layout.exists(), "ESC editable layout model has not been implemented"
     source = '#define NOMINMAX\n#include <Windows.h>\n#include <cassert>\n#include <cstring>\n#include "' + layout.as_posix() + '"\n#include "' + (layout.parent / 'skeeto_escui_io.h').as_posix() + '"\n' + gate + r'''
@@ -97,9 +97,8 @@ int main() {
 }
 '''
     source = source.replace("int main() {", '#include "' + (layout.parent / "skeeto_escui_geometry.h").as_posix() + '"\nint main() {')
-    editor = (layout.parent / "skeeto_escui_editor.cpp").read_text(encoding="utf-8")
     harness = '#include <atomic>\n#include "' + (layout.parent / 'skeeto_ui_text.h').as_posix() + '"\n'
-    harness += function(proxy, "enum class EscUiStatus") + ';\n'
+    harness += function(editor, "enum class EscUiStatus") + ';\n'
     harness += function(editor, "enum class EscUiEditAction") + ';\n'
     harness += r'''
 static skesc::Layout g_escUiLayout{},g_escUiDraft{},g_escUiIoLayout{};
@@ -132,12 +131,12 @@ static void EscUiExtrasClose(){++extrasClosed;}
 '''
     harness += function(editor, "static int EscUiButtonState(") + "\n"
     harness += function(editor, "static void EscUiSelectOne(") + "\n"
-    harness += function(proxy, "static void EscUiRefreshMapWanted(") + "\n"
+    harness += function(editor, "static void EscUiRefreshMapWanted(") + "\n"
     for marker in ["static bool EscUiPostIo(", "static void EscUiConfigPump(",
                    "static void EscUiCancelText(", "static void EscUiAbortEditor(",
                    "static void EscUiLayoutChanged(", "static void EscUiBeginEditor(",
                    "static void EscUiSuspendInput(", "static void EscUiRestore("]:
-        harness += function(proxy, marker) + '\n'
+        harness += function(editor, marker) + '\n'
     harness += function(editor, "static void EscUiRevealSelected(")
     harness += function(editor, "static void EscUiOpenFlyout(")
     for marker in ["static COLORREF EscUiColor(", "static COLORREF EscUiTextColor(", "static COLORREF EscUiItemColor("]:

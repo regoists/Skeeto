@@ -5,6 +5,8 @@
 #endif
 #include <Windows.h>
 
+constexpr int kPaintUiPanels = (1 << 0);
+
 bool MenuEnsureSurf();
 bool SurfGetScreenSize(int* w, int* h);
 void SurfColor(int r, int g, int b, int a);
@@ -42,3 +44,17 @@ int HudScalePx(int base, int scalePct);
 unsigned long HudAcquireLayoutFont(int layoutPx, unsigned long* slot, int* slotPx, int weight);
 void ClampHudAbsCoord(bool abs, int* ox, int* oy, int oxLo, int oxHi);
 void HudFinalizePos(bool* abs, int* ox, int* oy, int align, int sw, int sh, int pw, int ph, int* x, int* y);
+
+
+// Paint-thread drawing lease. It shares the outer Paint drawing scope when present.
+struct SurfDrawingLease {
+    bool owned = false;
+    bool ready = false;
+    SurfDrawingLease();
+    ~SurfDrawingLease();
+};
+bool SurfEnsureDrawingFns();
+bool SurfUiFontsHeld();
+int SurfUiFontEpoch();
+unsigned long SurfCreateEscMenuFont(int tall, int weight);
+bool SurfResizeEscMenuFont(unsigned long font, int tall, int weight);

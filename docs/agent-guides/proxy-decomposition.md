@@ -13,10 +13,10 @@
 | `proxy_physical` | `skeeto_proxy.cpp` 行数 | **5**（DllMain → `ClientRuntimeDllMain`） | 总线入口保持极薄 |
 | `expanded_tu` | proxy + 直接或嵌套的 `skeeto_*.inc` 展开（度量脚本口径） | **5** | 入口薄度的回归指标 |
 | `feature_incs` | 被 proxy 吸入的功能 `.inc` 数 | **0** | 0（生成物除外） |
-| `bus_physical` / `bus_expanded_tu` | `skeeto_client_runtime.cpp` 物理行数 / 按同一口径展开 | **58,785 / 58,785** | 主度量，随完整模块迁出降至 ≤12k 级 |
+| `bus_physical` / `bus_expanded_tu` | `skeeto_client_runtime.cpp` 物理行数 / 按同一口径展开 | **55,084 / 55,084** | 主度量，随完整模块迁出降至 ≤12k 级 |
 | `bridge` | `skeeto_proxy_bridge.h` | 引擎/Surf 各有契约头，桥仍有 `g_optFastLoad*` 等业务声明 | 只留跨 TU 内核符号 |
 
-检查结构进度时，以 `bus_expanded_tu` 为主，并记录每次迁出的状态、入口、清理及设置归属。基线 `1afbe27` 的 proxy 为 71,156 个物理行，`build.bat` 的核心 DLL 编译源从 12 个增至 39 个。度量脚本只展开匹配的 `.inc`，两个同 TU 编辑器 `.cpp` 和头文件仍会参与总线编译，行数只反映该口径下的规模。当前 `build.bat` 每次提交完整源列表给 `cl`，增量编译收益仍待单独测量。
+检查结构进度时，以 `bus_expanded_tu` 为主，并记录每次迁出的状态、入口、清理及设置归属。基线 `1afbe27` 的 proxy 为 71,156 个物理行，`build.bat` 的核心 DLL 编译源从 12 个增至 47 个。度量脚本只展开匹配的 `.inc`，主菜单编辑器 `.cpp` 和头文件仍参与总线编译。当前 `build.bat` 每次提交完整源列表给 `cl`，增量编译收益仍待单独测量。
 
 **Menu+late 三切结论（续）**：锚点可行（约 26k/22k/23k）。NativeUi/`CmdArg`/`g_surf` 出头后仍未绿编。根因升级为**跨切面共享态过密**：菜单表/枚举、`XhairT`、函数指针 typedef、`g_*` 两千级同文件耦合。尝试过（1）按需 `extern` 手术抬升；（2）激进 `selectany` 共享头——均卡在错误类型推断或坏声明，已回 `finish_bak` 绿编。下一步不要再整段三切；应先做**共享态单 TU**（或按功能卫星：状态与实现同迁），再压 bus。`tools/_phase2_*.py` 为一次性失败留档，不作为日常维护脚本。
 
@@ -47,7 +47,7 @@
 | Mature-0 | 物理 vs 展开度量与验收红线 | **完成** |
 | Mature-1 | `killfeed_types` + `vgui_panel` 解耦 | KillFeed 共用类型已拆出；VGUI 面板实现仍由总线编译，`skeeto_vgui_panel.cpp` 未入链 |
 | Mature-2 | TAB/KillFeed/TPS/ClientUx 升真 TU | KillFeed、多项 ClientUx、NetGraph 和 Clock 等已独立链接。TAB 的双绑定、显示状态和原生面板切换已独立，行采集、绘制及共享头像仍在总线。TPS、SiPresence（TabPr）与 LaserRound（Recv）仍在总线。 |
-| Mature-3 | menu bundle / MainUi/EscUi；editor.h 去实现 | 编辑器头文件已收窄，对应 `.cpp` 由 `client_runtime` 各包含一次，仍属同一 TU。菜单和 UI 调度仍在总线。 |
+| Mature-3 | menu bundle / MainUi/EscUi；editor.h 去实现 | ESC 编辑器已独立编译，持有布局、草稿、原生面板接管与恢复。主菜单编辑器仍随总线编译。总线负责菜单入口和 Paint、启动及工作线程的调度。 |
 | Mature-4 | `core/` 按域目录；artwork 出头文件 | **骨架完成，域文件未迁**。`DOMAIN_LAYOUT.md` 记录目标，工作区域目录只有 README 占位。`classic_hud_artwork.cpp` 已从头文件抽出并独立编译。 |
 | Mature-5 | 设置登记表与菜单描述表 | **进行中**。NetGraph、Clock 和 RouteProgress 等已接入设置登记表。TAB 和章节统计的五个设置页共用绘制、输入与目录描述表。无消费者的旧菜单登记表已移除。 |
 | 暂缓强拆 | MenuPaintEngine 与 SaveSettings 整体迁移 | 总线内剩余菜单与设置继续按实际所有权迁移 |
@@ -61,7 +61,7 @@
 | `skeeto_client_runtime.h` | `ClientRuntimeDllMain` 声明 |
 | `skeeto_dsp_lock.cpp/.h` | **已链接**真 TU：听声辨位 DSP 锁定 |
 | `skeeto_mainui_editor.cpp` + 薄 `.h` | 编辑器实现移出头文件（runtime 同 TU include） |
-| `skeeto_escui_editor.cpp` + 薄 `.h` | 同上 |
+| `skeeto_escui_editor.cpp` + 薄 `.h` | **已链接**，持有 ESC 菜单绘制、输入、草稿、原生面板恢复和布局文件任务。会话钉由总线负责。定向验证为 `tools/test_escui.py` |
 | `skeeto_proxy_bridge.h` | 卫星 TU 窄桥（内核符号；业务 opt 不进此头） |
 | `skeeto_engine_helpers.h` / `skeeto_surf_helpers.h` | 引擎读写 / Surf 绘制契约声明（定义仍在 bus） |
 | `skeeto_vgui_panel.h` / `skeeto_killfeed_types.h` | 面板接口与 KillFeed 共用类型；面板实现仍在总线 |

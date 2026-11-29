@@ -137,7 +137,7 @@ static bool EscUiNativeBaseReady(){
         void* base=get(g_ipanel,g_escUiParent,"GameUI");void** slot=nullptr;uintptr_t paint=0;
         if(!base||!BackgroundLocateGameUiPaint(g_escUiNativeModule,&slot,&paint))return false;
         void* actual=VGet(base,127);
-        if(actual!=(void*)paint&&actual!=(void*)&Hooked_BackgroundGameUiPaint)return false;
+        if(actual!=(void*)paint&&!BackgroundIsGameUiPaintHook(actual))return false;
         g_escUiBasePanel=base;
     }__except(EXCEPTION_EXECUTE_HANDLER){g_escUiNativeFaults.fetch_add(1);return false;}
     return true;

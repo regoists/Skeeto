@@ -1,4 +1,6 @@
 #pragma once
+#include "skeeto_bootstrap_common.h"
+#include <atomic>
 #include <cmath>
 // Fixed Windows/x86 document, independent of the ESC layout. Worker-only disk
 // access. Save requests copy one bank; no game pointers cross the task slot.

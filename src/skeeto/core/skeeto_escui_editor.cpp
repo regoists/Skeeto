@@ -1,9 +1,347 @@
-// Implementation formerly in skeeto_escui_editor.h — keep include-once from client_runtime.
+#include "skeeto_escui_editor.h"
+#include "skeeto_escui_platform.h"
+#include "skeeto_escui_io.h"
 #include "skeeto_escui_geometry.h"
+#include "skeeto_escui_presets.h"
+#include "skeeto_bootstrap_common.h"
+#include "skeeto_engine_helpers.h"
+#include "skeeto_fcvar_bits.h"
+#include "skeeto_host.h"
+#include "skeeto_hud.h"
+#include "skeeto_mainui_services.h"
+#include "skeeto_memread.h"
+#include "skeeto_surf_helpers.h"
+#include "skeeto_ui_text.h"
+#include "skeeto_vgui_panel.h"
+#include "skeeto_xhair_style.h"
+
+static bool g_optEscMenuUi = false;
+static skesc::Layout g_escUiLayout{},g_escUiDraft{},g_escUiIoLayout{};
+static bool g_escUiEditing=false,g_escUiEditRequested=false,g_escUiTextDirty=true,g_escUiDraftAvailable=false;
+static std::atomic_int g_escUiRequest{0}; // Console -> Paint: 1 on, 2 off, 3 native for this opening.
+static std::atomic_int g_escUiServerMax{0};
+
+bool EscUiEnabled(){return g_optEscMenuUi;}
+void EscUiLoadEnabled(bool enabled){g_optEscMenuUi=enabled;}
+void EscUiSetServerMax(int maxPlayers){g_escUiServerMax.store(maxPlayers,std::memory_order_relaxed);}
+
+static void EscUiExtrasPump();
+static void EscUiExtrasClose();
+static void EscUiSelectOne(int index);
+static bool EscUiEnsureFonts(const skesc::Layout& l,float scale,float uiScale);
+static void EscUiNavigate(const skesc::Layout& l,bool home);
+
+static unsigned int g_escUiHome=0,g_escUiParent=0;
+static uint32_t g_escUiIdentity=0;
+static bool g_escUiOwned=false,g_escUiDraw=false,g_escUiFault=false,g_escUiOpen=false;
+static bool g_escUiMapInfoWanted=false;
+bool EscUiWantsMapInfo(){return g_optEscMenuUi&&g_escUiDraw&&!g_escUiEditing&&g_escUiMapInfoWanted;}
+static void EscUiRefreshMapWanted(){
+    g_escUiMapInfoWanted=false;
+    for(int i=0;i<g_escUiLayout.count;++i)if(g_escUiLayout.items[i].visible&&g_escUiLayout.items[i].action==skesc::kMapInfo){
+        bool visible=true;for(int at=g_escUiLayout.items[i].parent;at>=0;at=g_escUiLayout.items[at].parent)if(!g_escUiLayout.items[at].visible){visible=false;break;}
+        if(visible){g_escUiMapInfoWanted=true;break;}
+    }
+}
+enum class EscUiRoute { Custom,Native,Suspended };
+static EscUiRoute g_escUiRoute=EscUiRoute::Custom;
+static bool g_escUiSeed=true,g_escUiKeys[8]{};
+static int g_escUiPressed=-1,g_escUiFocus=0,g_escUiWidth=0,g_escUiHeight=0;
+static DWORD g_escUiSearchAt=0;
+static const char* g_escUiGate="disabled";
+enum class EscUiStatus { Ready,ArrangeError,Saving,Saved,ReadError,SaveError,Busy,ProfileSaved,ProfileLoaded,ProfileMissing,BadProfile,TextError,NeedResume,RgbError,Limit,Confirm,ParameterError,LayoutError,PinError,PinDeferred };
+static EscUiStatus g_escUiStatus=EscUiStatus::Ready;
+static wchar_t g_escUiDirectory[SKT_PATH_CAP]{},g_escUiCurrentPath[SKT_PATH_CAP]{};
+static std::atomic_int g_escUiIoJob{0},g_escUiIoResult{0};
+static int g_escUiIoKind=0,g_escUiProfile=1,g_escUiIoProfile=1;
+static bool g_escUiIoBusy=false,g_escUiWritable=true;
+static int g_escUiSelected=0,g_escUiTextIndex=-1,g_escUiTextLanguage=0,g_escUiDrag=-1;
+static MainUiTextRequest g_escUiTextRequest=0;
+static int g_escUiSliderDrag=-1,g_escUiPick=0,g_escUiPickPage=0;
+static int g_escUiFlyout=-1,g_escUiFlyoutPage=0;
+static wchar_t g_escUiCvarFields[4][64]{};
+static int g_escUiDragX=0,g_escUiDragY=0;
+static bool g_escUiResize=false,g_escUiConfirmProfile=false,g_escUiConfirmCurrent=false;
+static unsigned long g_escUiFonts[3]{};static int g_escUiFontPx[3]{},g_escUiFontEpoch=0;
+static bool g_escUiFontTried[3]{},g_escUiFontValid[3]{};
+const wchar_t* EscUiConfigDirectory(){return g_escUiDirectory;}
+EscUiAppearance EscUiSetupAppearance(){
+    return {g_escUiLayout.accent,g_escUiLayout.backdrop,g_escUiLayout.titlePx,g_escUiLayout.bodyPx};
+}
+
+void EscUiConfigStartupLoad(const wchar_t* root){
+    g_escUiLayout=skesc::Defaults();
+    if(!SktJoinPath(root,L"left4dead2\\skeeto\\escmenu",g_escUiDirectory)
+        ||!SktJoinPath(g_escUiDirectory,L"current.hud",g_escUiCurrentPath)){
+        g_escUiWritable=false;g_escUiStatus=EscUiStatus::ReadError;return;
+    }
+    skescpreset::Startup(g_escUiDirectory);
+    g_escUiWritable=skescio::Load(g_escUiCurrentPath,g_escUiLayout)>=0;
+    EscUiRefreshMapWanted();
+    if(!g_escUiWritable)g_escUiStatus=EscUiStatus::ReadError;
+}
+void EscUiWorkerPump(){
+    skescpreset::Worker();
+    SktCvarWritePinJob();
+    const int job=g_escUiIoJob.exchange(0,std::memory_order_acquire);if(!job)return;
+    wchar_t path[SKT_PATH_CAP]{};
+    if(job==4){
+        swprintf_s(path,L"%s\\profiles",g_escUiDirectory);
+        const int result=SHCreateDirectoryExW(nullptr,path,nullptr);
+        g_escUiIoResult.store(result==ERROR_SUCCESS||result==ERROR_ALREADY_EXISTS||result==ERROR_FILE_EXISTS?1:3,std::memory_order_release);
+        return;
+    }
+    if(job==1)wcscpy_s(path,g_escUiCurrentPath);
+    else swprintf_s(path,L"%s\\profiles\\slot%d.hud",g_escUiDirectory,g_escUiIoProfile);
+    int result=job==3?skescio::Load(path,g_escUiIoLayout):(skescio::Save(path,g_escUiIoLayout)?1:-1);
+    g_escUiIoResult.store(result==1?1:result==0?2:3,std::memory_order_release);
+}
+static bool EscUiPostIo(int kind){
+    if(g_escUiIoBusy){g_escUiStatus=EscUiStatus::Busy;return false;}
+    g_escUiIoKind=kind;g_escUiIoProfile=g_escUiProfile;
+    if(kind==1||kind==2)g_escUiIoLayout=kind==1?g_escUiLayout:g_escUiDraft;
+    g_escUiIoBusy=true;g_escUiStatus=EscUiStatus::Saving;g_escUiIoJob.store(kind,std::memory_order_release);return true;
+}
+static void EscUiConfigPump(){
+    if(!g_escUiIoBusy)return;
+    const int result=g_escUiIoResult.exchange(0,std::memory_order_acq_rel);if(!result)return;
+    g_escUiIoBusy=false;
+    if(g_escUiIoKind==4){
+        g_escUiStatus=result!=1?EscUiStatus::SaveError:MainUiServicesOpen(1,"left4dead2\\skeeto\\escmenu\\profiles")?EscUiStatus::Ready:EscUiStatus::Busy;
+    }else if(g_escUiIoKind==3){
+        if(g_escUiEditing&&result==1){g_escUiDraft=g_escUiIoLayout;g_escUiSelected=0;EscUiSelectOne(0);g_escUiFlyout=-1;g_escUiFlyoutPage=0;g_escUiTextDirty=true;g_escUiStatus=EscUiStatus::ProfileLoaded;}
+        else if(g_escUiEditing)g_escUiStatus=result==2?EscUiStatus::ProfileMissing:EscUiStatus::BadProfile;
+    }else g_escUiStatus=result==1?(g_escUiIoKind==1?EscUiStatus::Saved:EscUiStatus::ProfileSaved):EscUiStatus::SaveError;
+}
+static void EscUiCancelText(){MainUiServicesCancelText(g_escUiTextRequest);g_escUiTextRequest=0;g_escUiTextIndex=-1;}
+static void EscUiAbortEditor(bool discard=false){
+    EscUiCancelText();g_escUiEditing=g_escUiEditRequested=false;g_escUiDrag=g_escUiSliderDrag=-1;g_escUiPick=0;g_escUiFlyout=-1;g_escUiFlyoutPage=0;
+    g_escUiConfirmProfile=g_escUiConfirmCurrent=false;g_escUiSeed=true;g_escUiTextDirty=true;
+    if(discard)g_escUiDraftAvailable=false;
+}
+const wchar_t* EscUiStatusText(){
+    switch(g_escUiStatus){
+    case EscUiStatus::Saving:return UiText(UiId::EscIoSaving,L"正在保存或读取方案...");
+    case EscUiStatus::Saved:return UiText(UiId::EscIoSaved,L"当前布局已保存");
+    case EscUiStatus::ReadError:return UiText(UiId::EscIoReadError,L"读取失败，原文件保留；需确认替换。");
+    case EscUiStatus::SaveError:return UiText(UiId::EscIoSaveError,L"保存失败，原文件保留；排除占用后重新应用。");
+    case EscUiStatus::Busy:return UiText(UiId::EscIoBusy,L"文件操作尚未结束，请稍后再试。");
+    case EscUiStatus::ProfileSaved:return UiText(UiId::EscIoProfileSaved,L"方案槽位已保存");
+    case EscUiStatus::ProfileLoaded:return UiText(UiId::EscIoProfileLoaded,L"方案已载入草稿，点击应用生效。");
+    case EscUiStatus::ProfileMissing:return UiText(UiId::EscIoProfileMissing,L"该方案槽位还没有文件。");
+    case EscUiStatus::BadProfile:return UiText(UiId::EscIoBadProfile,L"方案读取失败或内容无效，草稿保持不变。");
+    case EscUiStatus::ArrangeError:return UiText(UiId::EscArrangeError,L"请多选同页元素（等间距至少三项）；空间不足或超出画布时不修改。");
+    case EscUiStatus::LayoutError:return UiText(UiId::EscEdLayoutError,L"父菜单无效、层级成环或元素参数不合法。先移走子项再改变父菜单动作。");
+    case EscUiStatus::PinError:return UiText(UiId::EscEdPinError,L"会话设值未应用：变量不可写、服务器限制或记录表已满。");
+    case EscUiStatus::PinDeferred:return UiText(UiId::EscEdPinDeferred,L"当前服务器限制已生效，设置仅记录在本次会话。");
+    case EscUiStatus::ParameterError:return UiText(UiId::EscEdParameterError,L"参数无效：命令须为非空单行；滑块须填写变量名、范围与正步进；信息组件使用参数窗口列出的选项。");
+    case EscUiStatus::TextError:return UiText(UiId::EscIoTextError,L"文字过长或含有不支持的控制字符。");
+    case EscUiStatus::NeedResume:return UiText(UiId::EscIoNeedResume,L"至少保留一个元素。");
+    case EscUiStatus::RgbError:return UiText(UiId::EscEdRgbError,L"RGB 请输入三个 0 到 255 的整数，以空格分隔。");
+    case EscUiStatus::Limit:return UiText(UiId::EscIoLimit,L"最多支持 128 个元素。");
+    case EscUiStatus::Confirm:return UiText(UiId::EscIoConfirm,L"再次点击确认覆盖；取消编辑可放弃草稿。");
+    default:return UiText(UiId::EscIoReady,L"位置、尺寸、文字和颜色独立保存。");
+    }
+}
+static void EscUiLayoutChanged(){
+    EscUiRefreshMapWanted();g_escUiTextDirty=true;
+    if(g_escUiWritable)EscUiPostIo(1);else g_escUiStatus=EscUiStatus::ReadError;
+    MenuMarkDirty();
+}
+static void EscUiSettingsChanged(){EscUiScheduleSettingsSave();}
+static void EscUiSetEnabled(bool enabled){
+    g_optEscMenuUi=enabled;
+    if(enabled){g_escUiRoute=EscUiRoute::Custom;g_escUiFault=false;g_escUiSearchAt=0;}
+    else EscUiAbortEditor(true);
+    EscUiSettingsChanged();
+}
+static void EscUiShow(bool native){
+    if(!g_engine||!EngConnected()||!EngInGame()||EngDrawingLoading())return;
+    if(!native&&!g_optEscMenuUi)return;
+    g_escUiRoute=native?EscUiRoute::Native:EscUiRoute::Custom;g_escUiSeed=true;
+    MenuForceClose();EngClientCmdUnrestricted("gameui_activate");
+}
+static void EscUiBeginEditor(){
+    EscUiExtrasClose();
+    if(g_escUiIoBusy){g_escUiStatus=EscUiStatus::Busy;return;}
+    if(!g_escUiDraftAvailable)g_escUiDraft=g_escUiLayout;
+    g_escUiDraftAvailable=true;g_escUiEditing=true;g_escUiEditRequested=false;
+    g_escUiPick=0;
+    g_escUiSelected=std::min(g_escUiSelected,g_escUiDraft.count-1);g_escUiTextDirty=true;g_escUiSeed=true;g_escUiPressed=-1;
+    g_escUiConfirmCurrent=g_escUiConfirmProfile=false;
+    g_escUiFlyout=g_escUiDraft.items[g_escUiSelected].parent;g_escUiFlyoutPage=skesc::PageFor(g_escUiDraft,g_escUiSelected,true);
+}
+static void EscUiRequestEditor(){
+    if(!g_engine||!EngInGame()||EngDrawingLoading()||!g_optEscMenuUi)return;
+    g_escUiEditRequested=true;EscUiShow(false);
+}
+static bool EscUiContext(bool enabled,bool running,bool allowed,bool connected,bool inGame,bool loading) {
+    return enabled && running && allowed && connected && inGame && !loading;
+}
+enum class EscUiAction { Resume,Audio,Video,Keyboard,Skeeto,Exit,Native,Idle,Invite,Boot,Chapter,Stats,Addons,Difficulty,Scenario,Restart,Lobby,AllTalk };
+struct EscUiItem { UiId label;const wchar_t* chinese;EscUiAction action;const char* command; };
+static constexpr EscUiItem kEscUiItems[]={
+    {UiId::EscUiResume,L"继续游戏",EscUiAction::Resume,"ReturnToGame"},
+    {UiId::EscUiAudio,L"音频设置",EscUiAction::Audio,"Audio"},
+    {UiId::EscUiVideo,L"视频设置",EscUiAction::Video,"Video"},
+    {UiId::EscUiKeyboard,L"键盘 / 鼠标",EscUiAction::Keyboard,"KeyboardMouse"},
+    {UiId::EscUiSkeeto,L"Skeeto 设置",EscUiAction::Skeeto,nullptr},
+    {UiId::EscUiExit,L"断开连接",EscUiAction::Exit,"disconnect"},
+    {UiId::EscUiNative,L"本次使用原生 ESC 菜单",EscUiAction::Native,nullptr},
+    {UiId::EscUiIdle,L"闲置",EscUiAction::Idle,"GoIdle"},
+    {UiId::EscUiInvite,L"邀请好友",EscUiAction::Invite,"InviteUI_Steam"},
+    {UiId::EscUiBoot,L"踢出玩家",EscUiAction::Boot,"BootPlayer"},
+    {UiId::EscUiChapter,L"投票更换章节",EscUiAction::Chapter,"ChangeChapter"},
+    {UiId::EscUiStats,L"统计与成就",EscUiAction::Stats,"StatsAndAchievements"},
+    {UiId::EscUiAddons,L"附加内容",EscUiAction::Addons,"Addons"},
+    {UiId::EscUiDifficulty,L"更改难度",EscUiAction::Difficulty,"ChangeDifficulty"},
+    {UiId::EscUiScenario,L"开始新战役",EscUiAction::Scenario,"ChangeScenario"},
+    {UiId::EscUiRestart,L"重新开始战役",EscUiAction::Restart,"RestartScenario"},
+    {UiId::EscUiLobby,L"返回大厅",EscUiAction::Lobby,"ReturnToLobby"},
+    {UiId::EscUiAllTalk,L"更改全局语音",EscUiAction::AllTalk,"ChangeAllTalk"},
+};
+static const EscUiItem& EscUiNativeItem(int action){return kEscUiItems[action<=13?action-1:action-7];}
+static bool EscUiHomeMatches() {
+    return g_escUiHome && !g_hvPanelFaulted
+        && HudVguiPanelIdentity(g_escUiHome)==g_escUiIdentity
+        && HudVguiParent(g_escUiHome)==g_escUiParent && !g_hvPanelFaulted;
+}
+static void EscUiSuspendInput(){
+    g_escUiDraw=false;g_escUiSeed=true;g_escUiPressed=g_escUiDrag=g_escUiSliderDrag=-1;
+}
+#include "skeeto_escui_native.h"
+static void EscUiRestore() {
+    EscUiNativeRelease();
+    g_escUiOwned=false;EscUiSuspendInput();
+}
+static void EscUiFindHome(unsigned int p,int depth,int& budget,unsigned int& found,int& hits) {
+    if(!p||budget<=0||depth>6||g_hvPanelFaulted)return;
+    --budget;if(!HudVguiIsVisible(p))return;
+    if(!_stricmp(HudVguiName(p),"InGameMainMenu")){found=p;++hits;return;}
+    const int count=HudVguiChildCount(p);
+    if(count<0||count>256){budget=0;return;}
+    if(depth==6)return;
+    for(int i=0;i<count&&budget>0&&!g_hvPanelFaulted;++i)
+        EscUiFindHome(HudVguiChild(p,i),depth+1,budget,found,hits);
+}
+void EscUiBeforePaint(int mode) {
+    EscUiConfigPump();EscUiExtrasPump();
+    const int request=g_escUiRequest.exchange(0,std::memory_order_acq_rel);
+    if(request==1)EscUiSetEnabled(true);
+    else if(request==2)EscUiSetEnabled(false);
+    else if((request>=3&&request<=5)||(request<=-3&&request>=-5)){
+        const int opening=request<0?-request:request;
+        if(g_engine&&g_run.load(std::memory_order_relaxed)&&EngConnected()&&EngInGame()&&!EngDrawingLoading()
+            &&(opening==3||SkeetoFeaturesOn())){
+            if(request>0){
+                if(opening!=3&&!g_optEscMenuUi)EscUiSetEnabled(true);
+                EscUiShow(opening==3);
+            }
+            if(!EngGameUiVisible()){
+                // Negative requests wait for the one queued activation. A new
+                // user request wins; never enqueue activation every Paint.
+                int empty=0;g_escUiRequest.compare_exchange_strong(empty,-opening,std::memory_order_release,std::memory_order_relaxed);
+            }else{
+                if(opening!=4&&g_escUiEditing)EscUiAbortEditor();
+                g_escUiRoute=opening==3?EscUiRoute::Native:EscUiRoute::Custom;
+                if(opening==4)g_escUiEditRequested=true;
+            }
+        }
+    }
+    if(!g_optEscMenuUi&&!g_escUiHome&&!g_escUiHomeTable){g_escUiOpen=false;g_escUiGate="disabled";return;}
+    const bool allowed=g_engine&&EscUiContext(g_optEscMenuUi,g_run.load(std::memory_order_relaxed),SkeetoFeaturesOn(),
+        EngConnected(),EngInGame(),EngDrawingLoading());
+    if(!allowed){
+        EscUiExtrasClose();
+        if(g_escUiEditing||g_escUiEditRequested)EscUiAbortEditor();
+        EscUiRestore();g_escUiHome=g_escUiParent=0;g_escUiIdentity=0;
+        g_escUiOpen=false;g_escUiRoute=EscUiRoute::Custom;g_escUiSearchAt=0;g_escUiGate="disabled-or-outside-game";return;
+    }
+    if(g_escUiRoute!=EscUiRoute::Native&&!g_escUiFault&&!g_hvPanelFaulted&&!g_escUiOwned){
+        if(!HudVguiReady()||!EscUiNativeAcquire()){
+            g_escUiFault=true;EscUiRestore();g_escUiGate="native-bridge-unavailable";return;
+        }
+    }
+    const bool gameUi=EngGameUiVisible();
+    g_escUiDraw=false;
+    if(!gameUi){
+        if(g_escUiOpen){
+            // End the opening once. A console must not leak into the next ESC.
+            if(BackgroundConsoleOpen())EngClientCmdUnrestricted("hideconsole");
+            if(g_escUiEditing||g_escUiEditRequested)EscUiAbortEditor();
+            EscUiExtrasClose();EscUiNativeFlyoutReturn();EscUiSuspendInput();g_escUiOpen=false;g_escUiRoute=EscUiRoute::Custom;g_escUiFlyout=-1;g_escUiFlyoutPage=0;
+        }
+        g_escUiGate="closed";return;
+    }
+    g_escUiOpen=true;
+    if(!(mode&kPaintUiPanels))return;
+    if(g_escUiFault||g_hvPanelFaulted){EscUiRestore();g_escUiGate="panel-or-command-fault";return;}
+    if(g_escUiRoute==EscUiRoute::Native){EscUiRestore();g_escUiGate="explicit-native";return;}
+    if(!MenuEnsureSurf()||!HudVguiReady()||!SurfEnsureDrawingFns()){g_escUiGate="surface-unavailable";return;}
+    if(g_escUiHome&&!EscUiHomeMatches()){
+        g_escUiHome=0;g_escUiBasePanel=nullptr;g_escUiSearchAt=0;
+    }
+    const DWORD now=GetTickCount();
+    if(!g_escUiHome){
+        if(g_escUiSearchAt&&(LONG)(now-g_escUiSearchAt)<0)return;
+        g_escUiSearchAt=now+250u;int budget=192,hits=0;unsigned int found=0;
+        EscUiFindHome(HudVguiEnginePanel(1),0,budget,found,hits);
+        if(hits!=1||!budget||g_hvPanelFaulted){g_escUiGate="home-not-unique-or-budget";return;}
+        g_escUiHome=found;g_escUiParent=HudVguiParent(found);g_escUiIdentity=HudVguiPanelIdentity(found);
+        g_escUiSeed=true;
+    }
+    if(!EscUiNativeBaseReady()||g_escUiNativeFaults.load(std::memory_order_relaxed)){
+        g_escUiFault=true;EscUiRestore();g_escUiGate="native-entry-fault";return;
+    }
+    const bool foreground=g_gameHwnd&&GetForegroundWindow()==g_gameHwnd;
+    const bool console=BackgroundConsoleOpen();
+    const bool steamChord=foreground&&(GetAsyncKeyState(VK_SHIFT)&0x8000)&&(GetAsyncKeyState(VK_TAB)&0x8000);
+    // Steam's overlay can retain focus after Shift+Tab is released. Preserve
+    // the opening's suspended route, without restoring the stock homepage;
+    // closing/reopening ESC or an explicit home/edit request returns ownership.
+    if(steamChord)g_escUiRoute=EscUiRoute::Suspended;
+    if(!foreground||console||g_escUiRoute==EscUiRoute::Suspended||(g_menuVisible&&!g_menuParked)){
+        EscUiSuspendInput();g_escUiGate="interaction-suspended";return;
+    }
+    if(!SurfGetScreenSize(&g_escUiWidth,&g_escUiHeight)||g_escUiWidth<640||g_escUiHeight<360){
+        EscUiSuspendInput();g_escUiGate="screen-size";return;
+    }
+    g_escUiDraw=true;g_escUiGate="ready";
+    if(g_escUiEditRequested)EscUiBeginEditor();
+}
+
+static void EscUiActivate(int action) {
+    if(action==6||action==skesc::kQuit){EscUiSuspendInput();EngClientCmdUnrestricted(action==6?"disconnect":"quit");return;}
+    if(action==7){EscUiRestore();g_escUiRoute=EscUiRoute::Native;return;}
+    if(action==5){EscUiSuspendInput();if(!g_menuVisible)MenuToggle();return;}
+    // Retail x86 InGameMainMenu, distinct from MainMenu: primary slot 96,
+    // ECX=this, one const char* argument, ret 4. Resolve only on an action edge.
+    using GetFn=void*(__thiscall*)(void*,unsigned int,const char*);
+    using CommandFn=void(__thiscall*)(void*,const char*);
+    static uintptr_t expected=0;
+    if(!expected)expected=FindPat("gameui.dll","55 8B EC 81 EC C0 00 00 00 A1 ? ? ? ? 33 C5 89 45 FC 53 56 8B 75 08 57 8B F9");
+    auto get=(GetFn)VGet(g_ipanel,55);
+    if(!expected||!get||!IsExec((void*)get)||!EscUiHomeMatches()){
+        EscUiRestore();g_escUiFault=true;g_escUiGate="native-entry-unavailable";return;
+    }
+    __try{
+        void* panel=get(g_ipanel,g_escUiHome,"GameUI");
+        auto command=panel?(CommandFn)VGet(panel,96):nullptr;
+        if((uintptr_t)command!=expected){EscUiRestore();g_escUiFault=true;g_escUiGate="native-entry-mismatch";return;}
+        EscUiSuspendInput();if(action==skesc::kNativeVote||action==skesc::kNativeOptions){
+            const char* flyout=action==skesc::kNativeVote?"FlmVoteFlyout":"FlmOptionsFlyout";
+            EscUiNativeKeyboard(g_escUiHome,true);
+            command(panel,flyout);
+            if(!EscUiNativeFlyoutTake(flyout)){
+                g_escUiFault=true;EscUiRestore();g_escUiGate="native-flyout-unavailable";
+            }
+        }else command(panel,EscUiNativeItem(action).command);
+    }__except(EXCEPTION_EXECUTE_HANDLER){g_escUiFault=true;EscUiRestore();g_escUiGate="native-command-fault";}
+}
 static bool g_escUiMulti[skesc::kMaxItems]{},g_escUiSnap=true;
 static int g_escUiGuideX=-1,g_escUiGuideY=-1;
 static void EscUiSelectOne(int index){std::fill(g_escUiMulti,g_escUiMulti+skesc::kMaxItems,false);g_escUiMulti[index]=true;}
-// Included after the ESC lifecycle/native bridge. Paint-owned UI; the existing
+// Paint-owned UI; the existing
 // text service supplies a short-lived IME dialog. No file IO or entity work here.
 // Paint input edges only. Same UI samples and hover debounce as the homepage.
 static void EscUiSound(bool select){
@@ -35,26 +373,21 @@ static const wchar_t* EscUiBackgroundLabel(int color){
     return EscUiColorLabel(color-2);
 }
 static bool EscUiEnsureFonts(const skesc::Layout& l,float scale,float uiScale){
-    if(g_sktUiFontsHold)return false;
+    if(SurfUiFontsHeld())return false;
     const int sizes[]={l.bodyPx,l.titlePx,22};bool ok=true;
     for(int i=0;i<3;++i){int px=std::max(12,std::min(192,(int)(sizes[i]*(i==2?uiScale:scale)+.5f)));px=(px+1)&~1;
-        if(g_escUiFontEpoch!=g_sktFontEpoch||px!=g_escUiFontPx[i]){
+        if(g_escUiFontEpoch!=SurfUiFontEpoch()||px!=g_escUiFontPx[i]){
             if(!g_escUiFontTried[i]){
-                g_escUiFontTried[i]=true;g_escUiFonts[i]=SurfMakeGameFontRaw(px,i==1?700:500,kFontFlagAntiAlias|kFontFlagDropShadow);
+                g_escUiFontTried[i]=true;g_escUiFonts[i]=SurfCreateEscMenuFont(px,i==1?700:500);
                 g_escUiFontValid[i]=g_escUiFonts[i]!=0;
             }else{
-                using GlyphFn=bool(__thiscall*)(void*,unsigned long,const char*,int,int,int,int,int,int,int);
-                auto glyph=(GlyphFn)VGet(g_surf,kVmtSurfSetFontGlyphSet);g_escUiFontValid[i]=false;
-                if(g_escUiFonts[i]&&glyph&&IsExec((void*)glyph)){
-                    __try{g_escUiFontValid[i]=SurfApplyGlyphFace(g_surf,glyph,g_escUiFonts[i],px,i==1?700:500,kFontFlagAntiAlias|kFontFlagDropShadow);}
-                    __except(EXCEPTION_EXECUTE_HANDLER){g_escUiFontValid[i]=false;}
-                }
+                g_escUiFontValid[i]=SurfResizeEscMenuFont(g_escUiFonts[i],px,i==1?700:500);
             }
             g_escUiFontPx[i]=px;g_escUiTextDirty=true;
         }
         ok=ok&&g_escUiFontValid[i];
     }
-    g_escUiFontEpoch=g_sktFontEpoch;return ok;
+    g_escUiFontEpoch=SurfUiFontEpoch();return ok;
 }
 static const wchar_t* EscUiLabel(const skesc::Item& b,wchar_t (&out)[128]){
     const bool en=g_uiEnglish.load(std::memory_order_relaxed);
@@ -104,7 +437,7 @@ static void EscUiText(int index,const skesc::Item& b,int x,int y,int width,COLOR
 static void EscUiUiText(int slot,int x,int y,int width,COLORREF color,const wchar_t* source,int fontIndex=2){
     struct Fit{wchar_t source[192],text[192];int width,px,epoch;unsigned long font;};static Fit cache[112+skesc::kMaxItems]{};
     auto& c=cache[slot];unsigned long font=g_escUiFonts[fontIndex];
-    if(c.width!=width||c.font!=font||c.px!=g_escUiFontPx[fontIndex]||c.epoch!=g_sktFontEpoch||wcscmp(c.source,source)){
+    if(c.width!=width||c.font!=font||c.px!=g_escUiFontPx[fontIndex]||c.epoch!=SurfUiFontEpoch()||wcscmp(c.source,source)){
         wcsncpy_s(c.source,source,_TRUNCATE);wcscpy_s(c.text,c.source);
         if(SurfTextWFont(font,c.text)>width){
             int lo=0,hi=std::min(188,(int)wcslen(c.source));
@@ -112,7 +445,7 @@ static void EscUiUiText(int slot,int x,int y,int width,COLORREF color,const wcha
                 if(SurfTextWFont(font,c.text)<=width)lo=mid;else hi=mid-1;}
             wmemcpy(c.text,c.source,lo);wcscpy_s(c.text+lo,192-lo,L"...");if(SurfTextWFont(font,c.text)>width)c.text[0]=0;
         }
-        c.width=width;c.font=font;c.px=g_escUiFontPx[fontIndex];c.epoch=g_sktFontEpoch;
+        c.width=width;c.font=font;c.px=g_escUiFontPx[fontIndex];c.epoch=SurfUiFontEpoch();
     }
     SurfTextAt(font,x,y,color,c.text);
 }
@@ -698,4 +1031,65 @@ void EscUiAfterPaint(int mode){
     if(!g_escUiEditing&&g_escUiExtraNotice[0]&&(LONG)(g_escUiExtraNoticeUntil-GetTickCount())>0)
         EscUiUiText(93,ox+U(440),oy+U(1024),U(1040),RGB(255,199,86),g_escUiExtraNotice);
     SurfFillFlush();SurfDrawColorInvalidate();
+}
+void SkCmd_EscMenuUi(int* cmd) {
+    const char* arg=CmdArg(cmd,1);
+    if(!_stricmp(arg,"1"))g_escUiRequest.store(1,std::memory_order_release);
+    else if(!_stricmp(arg,"0"))g_escUiRequest.store(2,std::memory_order_release);
+    else if(!_stricmp(arg,"home"))g_escUiRequest.store(5,std::memory_order_release);
+    else if(!_stricmp(arg,"native"))g_escUiRequest.store(3,std::memory_order_release);
+    else if(!_stricmp(arg,"edit"))g_escUiRequest.store(4,std::memory_order_release);
+    else if(!arg[0]||!_stricmp(arg,"status")){
+        char line[256]{};snprintf(line,sizeof(line),"escmenu: enabled=%d home=%u owned=%d draw=%d native=%d fault=%d gate=%s",g_optEscMenuUi?1:0,g_escUiHome,g_escUiOwned?1:0,g_escUiDraw?1:0,g_escUiRoute==EscUiRoute::Native?1:0,g_escUiFault?1:0,g_escUiGate);ConEcho(line);
+        snprintf(line,sizeof(line),"escmenu: home_paints_suppressed=%u native_faults=%u flyout_open=%d",g_escUiHomePaintSuppressed.load(),g_escUiNativeFaults.load(),EscUiNativeFlyoutObject()?1:0);ConEcho(line);
+        snprintf(line,sizeof(line),"escmenu: server_sample_faults=%u preset_file_valid=%d",g_escUiServerFaults,skescpreset::readable?1:0);ConEcho(line);
+    }else ConEcho("Usage: skeeto_escmenu 0|1|home|native|edit|status");
+}
+void SkCmd_EscMenuNative(int*){g_escUiRequest.store(3,std::memory_order_release);}
+void SkCmd_EscMenuHome(int*){g_escUiRequest.store(5,std::memory_order_release);}
+void SkCmd_EscMenuEdit(int*){g_escUiRequest.store(4,std::memory_order_release);}
+
+void EscUiApplySetup(EscUiSetupAction action) {
+    if (action >= EscUiSetupAction::Accent && action <= EscUiSetupAction::BodyFont
+        && (g_escUiIoBusy || !g_escUiWritable)) {
+        g_escUiStatus = g_escUiIoBusy ? EscUiStatus::Busy : EscUiStatus::ReadError;
+        MenuMarkDirty();
+        return;
+    }
+
+    switch (action) {
+    case EscUiSetupAction::Enabled:
+        EscUiSetEnabled(!g_optEscMenuUi);
+        break;
+    case EscUiSetupAction::Accent:
+        g_escUiLayout.accent = (g_escUiLayout.accent + 1) % 7;
+        EscUiLayoutChanged();
+        break;
+    case EscUiSetupAction::Backdrop:
+        g_escUiLayout.backdrop = (g_escUiLayout.backdrop + 5) % 105;
+        EscUiLayoutChanged();
+        break;
+    case EscUiSetupAction::TitleFont:
+    case EscUiSetupAction::BodyFont: {
+        const bool title = action == EscUiSetupAction::TitleFont;
+        int& px = title ? g_escUiLayout.titlePx : g_escUiLayout.bodyPx;
+        px += title ? 4 : 2;
+        if (px > (title ? 72 : 42)) px = title ? 24 : 18;
+        for (int i = 0; i < g_escUiLayout.count; ++i) skesc::ClampItem(g_escUiLayout, i);
+        EscUiLayoutChanged();
+        break;
+    }
+    case EscUiSetupAction::Edit:
+        EscUiRequestEditor();
+        break;
+    case EscUiSetupAction::Show:
+        EscUiShow(false);
+        break;
+    case EscUiSetupAction::Native:
+        EscUiShow(true);
+        break;
+    case EscUiSetupAction::Remember:
+    case EscUiSetupAction::Clear:
+        break; // Handled by the shared ConVar pin menu.
+    }
 }

@@ -81,13 +81,6 @@ int ClientDmgNumCritFontPx();
 int ClientDmgNumFontPx();
 HWND FindGameWindow();
 int ClampAdd(int v, int d, int lo, int hi);
-void EscUiBeforePaint(int mode);
-void EscUiAfterPaint(int mode);
-void EscUiExtrasPump();
-bool EscUiWantsMapInfo();
-const wchar_t* EscUiAccentLabel(int preset);
-const wchar_t* EscUiStatusText();
-constexpr int kPaintUiPanels = (1 << 0);
 void ViewModelRequestSave();
 
 extern bool g_optFastLoad;

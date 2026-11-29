@@ -112,6 +112,7 @@ cl /nologo /LD /MT /O2 /Oy- /EHsc /std:c++17 /utf-8 /W3 /wd4100 /wd4244 /wd4458 
   "%~dp0core\skeeto_chapstats_model.cpp" ^
   "%~dp0core\skeeto_chapstats_native.cpp" ^
   "%~dp0core\skeeto_chapstats_panel.cpp" ^
+  "%~dp0core\skeeto_escui_editor.cpp" ^
   "%~dp0core\skeeto_client_runtime.cpp" ^
   "%~dp0core\skeeto_nativeui_state.cpp" ^
   "%~dp0core\skeeto_settings_registry.cpp" ^
@@ -180,7 +181,7 @@ for %%F in (skeeto_mainui_layout.h skeeto_mainui_editor.h skeeto_mainui_editor.c
 for %%F in (skeeto_plugins.h skeeto_plugins.cpp skeeto_plugins_menu.h) do copy /y "%~dp0core\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
 copy /y "%~dp0plugin_sdk\include\skeeto_plugin_api.h" "%ROOT%packages\Skeeto\source\skeeto_plugin_api.h" >nul
 for %%F in (skeeto_nativeui_config.h skeeto_nativeui_settings.h skeeto_nativeui_runtime.h skeeto_nativeui_menu.h skeeto_nativeui_commands.h) do copy /y "%~dp0core\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
-for %%F in (skeeto_menu_params.h skeeto_escui_layout.h skeeto_escui_io.h skeeto_escui_editor.h skeeto_escui_editor.cpp skeeto_escui_native.h skeeto_escui_extras.h skeeto_escui_presets.h skeeto_escui_geometry.h) do copy /y "%~dp0core\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
+for %%F in (skeeto_menu_params.h skeeto_escui_layout.h skeeto_escui_io.h skeeto_escui_editor.h skeeto_escui_platform.h skeeto_escui_editor.cpp skeeto_escui_native.h skeeto_escui_extras.h skeeto_escui_presets.h skeeto_escui_geometry.h) do copy /y "%~dp0core\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
 for %%F in (skeeto_menu_discovery.h skeeto_menu_discovery_host.h skeeto_menu_discovery_descriptions.h skeeto_menu_catalog.generated.inc) do copy /y "%~dp0core\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
 copy /y "%~dp0core\skeeto_ui_text.h" "%ROOT%packages\Skeeto\source\skeeto_ui_text.h" >nul
 copy /y "%~dp0core\skeeto_tps_aim_aac.h" "%ROOT%packages\Skeeto\source\skeeto_tps_aim_aac.h" >nul
