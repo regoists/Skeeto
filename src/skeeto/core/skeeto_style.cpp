@@ -305,7 +305,7 @@ static bool IsReservedStyleKey(const char* key) {
 	return !_stricmp(key, "id") || !_stricmp(key, "name") || !_stricmp(key, "channel")
 		|| !_stricmp(key, "sort") || !_stricmp(key, "streak") || !_stricmp(key, "note")
 		|| !_stricmp(key, "hit") || !_stricmp(key, "kill") || !_stricmp(key, "headshot")
-		|| !_stricmp(key, "melee") || !_stricmp(key, "streak_default")
+		|| !_stricmp(key, "melee") || !_stricmp(key, "grenade") || !_stricmp(key, "streak_default")
 		|| !_strnicmp(key, "streak_", 7);
 }
 
@@ -371,6 +371,7 @@ static bool ParseStyleJson(const char* json, DlcStyle* st) {
 	grabEvent("kill", &st->kill);
 	grabEvent("headshot", &st->headshot);
 	grabEvent("melee", &st->melee);
+	grabEvent("grenade", &st->grenade);
 
 	for (int i = 1; i <= 10; ++i) {
 		char key[16];
@@ -865,6 +866,8 @@ bool DlcResolve(const char* channel, const char* kindHint, bool headshot, bool m
 		Consider(&best, &st->melee);
 	if (headshot)
 		Consider(&best, &st->headshot);
+	if (kindHint && !_stricmp(kindHint, "grenade"))
+		Consider(&best, &st->grenade);
 
 	if (!best.used) return false;
 	*out = best;

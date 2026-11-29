@@ -68325,7 +68325,8 @@ static void FeedbackCi(const char* kind, bool throttle, bool meleeKill, bool ign
 		FeedbackAdvanceStreak("ci", &g_ciStreak, &g_ciStreakLastKillAt);
 	DlcFx fx{};
 	BloodSplatNoteHit();
-	if (!DlcResolve("ci", isHit ? "hit" : "kill", isHs, meleeKill && !isHit && !isHs,
+	const char* resolveKind = !_stricmp(kind, "grenade") ? "grenade" : (isHit ? "hit" : "kill");
+	if (!DlcResolve("ci", resolveKind, isHs, meleeKill && !isHit && !isHs,
 		isHit ? 0 : g_ciStreak, &fx))
 		return;
 	ApplyDlcFx(&fx, throttle, wx, wy, wz, isHit ? kOverlayClearMsHit : kOverlayClearMs, !isHit);
@@ -68405,6 +68406,14 @@ static void FeedbackAdvanceStreak(const char* channel, int* streak, DWORD* lastK
 	*lastKillAt = now;
 }
 
+// L4D2's existing networked deaths already carry the lethal blast flag:
+// infected_death.blast (CI) and player_death.type (SI, Source DMG_BLAST).
+// Use these on the same kill path so another death event cannot double-credit
+// a streak or play both the normal and explosive feedback for one victim.
+static bool EventKillIsBlast(void* ev) {
+	return EvBool(ev, "blast") || (EvInt(ev, "type", 0) & (1 << 6)) != 0;
+}
+
 static void FeedbackSiKill(void* ev) {
 	if (!g_engine || !EngInGame() || !ev || !SiChannelOn()) return;
 	if (!g_optSound && !g_optIcon) return;
@@ -68413,12 +68422,13 @@ static void FeedbackSiKill(void* ev) {
 
 	bool hs = EvBool(ev, "headshot") || EvInt(ev, "hitgroup", 0) == 1;
 	bool melee = EventWeaponIsMelee(ev);
+	const char* kind = EventKillIsBlast(ev) ? "grenade" : "kill";
 	FeedbackAdvanceStreak("si", &g_siStreak, &g_siStreakLastKillAt);
 
 	DlcFx si{}, ci{};
-	const bool haveSi = (g_optSiVisual || g_optSiSound) && DlcResolve("si", "kill", hs, melee, g_siStreak, &si);
+	const bool haveSi = (g_optSiVisual || g_optSiSound) && DlcResolve("si", kind, hs, melee, g_siStreak, &si);
 	const bool needCi = !g_optSiVisual || !g_optSiSound;
-	const bool haveCi = needCi && CiChannelOn() && DlcResolve("ci", "kill", hs, melee && !hs, 0, &ci);
+	const bool haveCi = needCi && CiChannelOn() && DlcResolve("ci", kind, hs, melee && !hs, 0, &ci);
 	if (!haveSi && !haveCi) {
 		Log("si-kill: no si/ci resolve (si=%s ci=%s)",
 			DlcGetSelected("si")[0] ? DlcGetSelected("si") : "off",
@@ -68519,7 +68529,7 @@ static void OnKillFeedback(void* ev, bool specialInfected) {
 		if (hs)
 			FeedbackCi("headshot", false, false, false, wx, wy, wz);
 		else
-			FeedbackCi("kill", false, melee, false, wx, wy, wz);
+			FeedbackCi(EventKillIsBlast(ev) ? "grenade" : "kill", false, melee, false, wx, wy, wz);
 	}
 }
 

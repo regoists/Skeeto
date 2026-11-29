@@ -14,7 +14,7 @@ from pathlib import Path
 
 
 CHANNELS = {"ci", "si", "ff", "fx"}
-EVENT_KEYS = {"hit", "kill", "headshot", "melee", "streak_default"}
+EVENT_KEYS = {"hit", "kill", "headshot", "melee", "grenade", "streak_default"}
 EVENT_FIELDS = {
     "priority", "overlay", "overlay_sequence", "overlay_step_ms", "overlay_ms",
     "duration", "overlay_duration", "particle", "particles", "sound", "sounds", "world",

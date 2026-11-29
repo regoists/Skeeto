@@ -82,6 +82,10 @@ static unsigned classQueries = 0, siHits = 0, ffHits = 0, bars = 0, damages = 0,
 static unsigned entityQueries = 0;
 static void* EntGet(int idx) { ++entityQueries; return idx > 0 && idx < 65 ? slots[idx] : nullptr; }
 static bool EntReadable(void* p) { return p != nullptr; }
+template<class T> static bool EntRead(void* p, int offset, T* out) {
+    if(!p || offset<0) return false;
+    memcpy(out,(const unsigned char*)p+offset,sizeof(T));return true;
+}
 static bool PtrCommitted(const void* p) { return p != nullptr; }
 static int EntIndexFromHandle(int h) { return h & 0xFFF; }
 static const char* EntNetClassName(int) { ++classQueries; return weaponClass; }
@@ -533,7 +537,7 @@ class FeedbackDispatch(unittest.TestCase):
                             r'^static void PumpGameThreadFeedback\(\) \{']:
                 extracted += block(source, pattern) + '\n'
             for name in ['IsMeleeWeaponName', 'WeaponIsMelee', 'EventWeaponIsMelee',
-                         'FeedbackAdvanceStreak', 'FeedbackSiHit', 'FeedbackSiKill']:
+                         'FeedbackAdvanceStreak', 'FeedbackSiHit', 'EventKillIsBlast', 'FeedbackSiKill']:
                 extracted += block(source, r'^static (?:void|bool) '+name+r'\([^;]+?\) \{') + '\n'
         cls.temp = tempfile.TemporaryDirectory(prefix='skeeto-feedback-')
         out = Path(cls.temp.name); cpp = out / 'test.cpp'

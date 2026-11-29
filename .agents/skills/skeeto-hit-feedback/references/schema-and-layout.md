@@ -25,11 +25,17 @@ When rebuilding the catalog, loose JSON is scanned first, then JSON under `GAME`
 | `channel` | Required: `ci`, `si`, `ff`, or `fx`. One JSON belongs to one channel. |
 | `sort` | Menu sort order; smaller first. |
 | `streak` | `enabled`, `wrap`, `priority`; write only when streak tiers are truly needed. `wrap=0` does not wrap. |
-| `hit`, `kill`, `headshot`, `melee` | Ordinary event blocks. Only non-empty resources form an effective result. **Hit and kill are separate event blocks**—do not treat kill-feed icons or kill-only timing as Hit rules. |
+| `hit`, `kill`, `headshot`, `melee`, `grenade` | Ordinary event blocks. Only non-empty resources form an effective result. **Hit and kill are separate event blocks**—do not treat kill-feed icons or kill-only timing as Hit rules. |
 | `streak_1` … `streak_10`, `streak_default` | Streak tiers. Missed tiers fall back to default, then to `kill`; `headshot` / `melee` override streak effects only when priority is **strictly higher**. |
 | Other top-level event objects | Named events. Mainly for existing `fx` trigger names (such as `skeet`, `crown`); inventing a new name does not invent a trigger. |
 
 Skeeto builds with adjustable catalog capacity default to 64 styles and can switch 64 / 96 / 128 at the end of hit-feedback page 2; returning to the main menu reloads. Older builds still hard-cap at 32; confirm the user's version and menu option first. Count distinct style IDs across all channels; styles over the ceiling may not appear. Assets themselves need no JSON format change. Current preset packs already contain multiple styles—on delivery, check count and ID conflicts against the user's installed combination.
+
+### Explosive kills (`grenade`)
+
+The optional `grenade` block is considered on the existing CI/SI kill path when the server sends `infected_death.blast` or the `DMG_BLAST` bit in `player_death.type`. It covers confirmed blast deaths, including pipe-bomb and grenade-launcher kills; explosive ammunition or other blast sources may also qualify. It does not infer a kill from throw timing or the weapon currently held.
+
+Set its priority above the normal kill/streak block (for example 120) to show it instead. Without effective `grenade` media, the same style keeps its ordinary kill/streak result. It shares the existing counter and CI/SI visual/audio selection; no extra kill is counted or played. Existing CI headshots retain their headshot route. This field requires a core build with explosive-kill support; older cores ignore it. A server that omits the blast fields cannot supply confirmed explosive feedback through this route.
 
 ### Event-block fields
 

@@ -170,7 +170,7 @@ description: 为 Skeeto 制作、修改或排查命中与击杀反馈素材包�
 | `channel` | 必填：`ci`、`si`、`ff`、`fx`。一个 JSON 属于一个通道。 |
 | `sort` | 菜单排序，小值在前。 |
 | `streak` | `enabled`、`wrap`、`priority`；只在确实需要连杀档时写。`wrap=0` 不循环。 |
-| `hit`、`kill`、`headshot`、`melee` | 普通事件块；只有非空资源才形成有效效果。 |
+| `hit`、`kill`、`headshot`、`melee`、`grenade` | 普通事件块；只有非空资源才形成有效效果。 |
 | `streak_1` … `streak_10`、`streak_default` | 连杀档。未命中档位时退到 default，之后退到 `kill`；`headshot`/`melee` 只在优先级**严格更高**时覆盖连杀效果。 |
 | 其他顶层事件对象 | 命名事件。主要供 `fx` 通道的现有触发名（如 `skeet`、`crown`）使用；写一个新名字不会凭空产生触发器。 |
 
@@ -190,6 +190,14 @@ description: 为 Skeeto 制作、修改或排查命中与击杀反馈素材包�
 | `world` | 粒子使用世界坐标时为 `true`，否则为屏幕空间。`fx` 命名事件通过 `FireFX` 派发时主粒子本来就使用受害者世界坐标。 |
 
 上述长度按 UTF-8 **字节**计。命名事件键最多 39 字节、最多 24 个。JSON 中不受支持的键会被跳过，因此“文件可解析”并不代表字段生效。`overlay_pos`、`overlay_scale`、`fade_out_start_ms`、`fade_out_duration_ms` 当前不解析。不要静默依赖它们。
+
+### 可选爆炸击杀 `grenade`
+
+普感用 `infected_death.blast`，特感用 `player_death.type` 的 `DMG_BLAST` 位，沿用现有死亡事件派发。`grenade` 支持与普通事件相同的图像、动画、粒子和声音字段；优先级高于 kill/连杀时覆盖（例如 120），缺少有效资源时继续用同一套的普通击杀反馈。
+
+这是确认的爆炸致死，包含土制炸弹、榴弹，也可能包含爆炸子弹等爆炸来源；不会按投掷时间或当前持有武器猜测。每次只累计一次击杀，仍遵循特感图像/声音的来源设置，普感爆头保持原来的爆头分支。需要支持该字段的新版核心；旧核心忽略此字段。服务器缺少爆炸标记时，不能通过本路径确认爆炸击杀。
+
+Confirmed blast feedback uses existing CI/SI death flags. The optional grenade block competes by priority with normal kill/streak media, with no duplicate kill; other blast sources may qualify too. Existing CI headshots keep their route. Requires explosive-kill support in the core and server-provided blast flags.
 
 ## 四个通道的选择
 

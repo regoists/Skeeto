@@ -47,6 +47,7 @@ struct DlcStyle {
 	DlcFx kill{};
 	DlcFx headshot{};
 	DlcFx melee{};
+	DlcFx grenade{}; // confirmed blast kills; optional priority override
 	DlcFx streak[12]{}; // 1..10 used; [0] unused; [11]=default overflow
 	bool streakSlot[12]{};
 	DlcNamedFx named[kDlcMaxNamed]{};
@@ -109,7 +110,8 @@ const char* DlcChannelNameAt(const char* channel, int index);
 const char* DlcChannelIdAt(const char* channel, int index);
 int DlcIndexOfSelected(const char* channel); // -1 if off/missing
 
-// Resolve feedback for hit/kill path. kindHint: "hit"|"kill".
+// Resolve feedback for hit/kill path. kindHint: "hit"|"kill"|"grenade".
+// "grenade" keeps the normal kill/streak base and considers the grenade block.
 bool DlcResolve(const char* channel, const char* kindHint, bool headshot, bool melee,
 	int streakCount, DlcFx* out);
 
