@@ -18,6 +18,8 @@
 #include "skeeto_killfeed_mod.h"
 #include "skeeto_mate_alert.h"
 #include "skeeto_voice_hud.h"
+#include "skeeto_voice_hud_externs.h"
+#include "skeeto_memory_si_settings.h"
 #include "skeeto_tank_notice_hud.h"
 #include "skeeto_route_progress_hud.h"
 #include "skeeto_director_phase_hud.h"
@@ -1541,22 +1543,12 @@ bool g_netGraphHudVanillaHaveSnap = false;
 int g_netGraphHudVanillaSnap = 0;
 // Independent memory HUD. Paint samples Windows and cached game interfaces at 1 Hz.
 // Old Skeeto l4n_usage_hud INI keys are read only for one-way settings migration.
-bool g_optMemoryHud = false;
 static bool g_optClientAutoClearDatacache = false;
 static DWORD g_memoryClearDcLastAt = 0;
 static bool g_memoryClearDcHaveLast = false;
 static std::atomic_bool g_memoryClearDcPending{false};
 static std::atomic_bool g_memoryClearDcManual{false};
 static bool g_memoryDcClearing = false;
-int g_memoryHudAlign = 0;
-bool g_memoryHudAbs = false;
-int g_memoryHudOffX = 24;
-int g_memoryHudOffY = 168;
-int g_memoryHudFont = 18;
-int g_memoryHudScale = 100;
-int g_memoryHudStyle = 1; // 0 full card, 1 compact rows
-int g_memoryHudInfo = 1; // 0 basic DC/AV/ENTS, 1 detailed information
-int g_memoryHudLayoutFont = 18;
 unsigned long g_memoryHudFontId = 0;
 int g_memoryHudFontTall = 0;
 unsigned long g_memoryHudFontSmId = 0;
@@ -1582,15 +1574,6 @@ static void* g_memoryDataCache = nullptr;
 static bool g_memoryDcFaulted = false;
 // Active SI counters. Only enabled metrics trigger a bounded 1..32 player-slot
 // sample once per second; no general entity-table traversal is used.
-bool g_optSiPresenceTotal = false;
-bool g_optSiPresenceSmoker = false;
-int g_siPresenceHudAlign = 4;
-bool g_siPresenceHudAbs = false;
-int g_siPresenceHudOffX = 0;
-int g_siPresenceHudOffY = 86;
-int g_siPresenceHudFont = 18;
-int g_siPresenceHudScale = 100;
-int g_siPresenceHudLayoutFont = 18;
 unsigned long g_siPresenceHudFontId = 0;
 int g_siPresenceHudFontTall = 0;
 unsigned long g_siPresenceHudBigFontId = 0;
@@ -2418,14 +2401,6 @@ static void ThrowNoticeHudPump();
 struct ClientClass;
 static void ThrowNoticeConfigure(bool wanted);
 static void ThrowNoticePatch(bool wanted);
-bool g_optVoiceHud = false;     // speaking-player chips; CVoiceStatus bits, no ent scan
-bool g_voiceHudAbs = false;
-int g_voiceHudAlign = 4;
-int g_voiceHudOffX = 0;
-int g_voiceHudOffY = 0;
-int g_voiceHudFont = 16;
-int g_voiceHudScale = 100;
-int g_voiceHudLayoutFont = 16;
 unsigned long g_voiceHudFontId = 0;
 int g_voiceHudFontTall = 0;
 // Skeeto TAB board (自定义 HUD 第 5 页 [7]，设置页 kMenuPageTabBoard)。默认关。
@@ -3629,15 +3604,6 @@ static void BackgroundLogBridge(const char* text) {
 	if (text && text[0]) Log("%s", text);
 }
 
-static void ClampMemoryHud() {
-	if (g_memoryHudAlign < 0) g_memoryHudAlign = 0;
-	if (g_memoryHudAlign > 3) g_memoryHudAlign = 3;
-	ClampHudAbsCoord(g_memoryHudAbs, &g_memoryHudOffX, &g_memoryHudOffY, 0, 600);
-	HudClampFont(&g_memoryHudFont);
-	g_memoryHudScale = HudClampScale(g_memoryHudScale);
-	g_memoryHudStyle = g_memoryHudStyle ? 1 : 0;
-}
-
 static void ClampCacheOffloadHud() {
 	if (g_cacheHudAlign < 0) g_cacheHudAlign = 0;
 	if (g_cacheHudAlign > 3) g_cacheHudAlign = 3;
@@ -3650,14 +3616,6 @@ static void CacheOffloadHudInvalidateFont() {
 	g_cacheHudFontId = 0;
 	g_cacheHudFontTall = 0;
 	g_cacheHudDirty = true;
-}
-
-static void ClampSiPresenceHud() {
-	if (g_siPresenceHudAlign < 0) g_siPresenceHudAlign = 0;
-	if (g_siPresenceHudAlign > 5) g_siPresenceHudAlign = 5;
-	ClampHudAbsCoord(g_siPresenceHudAbs, &g_siPresenceHudOffX, &g_siPresenceHudOffY, -400, 600);
-	HudClampFont(&g_siPresenceHudFont);
-	g_siPresenceHudScale = HudClampScale(g_siPresenceHudScale);
 }
 
 static void SiPresenceHudInvalidateFont() {
@@ -5705,37 +5663,6 @@ static bool LoadSettingsClientUxLine(const char* line, bool* hadDirectorHud) {
 	return false;
 }
 
-static bool MemoryHudLoadSetting(const char* line, unsigned* currentKeys) {
-	char key[64]{};
-	int value = 0;
-	if (sscanf(line, "%63[^=]=%d", key, &value) != 2) return false;
-	const bool legacy = !strncmp(key, "l4n_usage_hud", 13);
-	char normalized[64]{};
-	if (legacy) snprintf(normalized, sizeof(normalized), "memory_hud%s", key + 13);
-	else strcpy_s(normalized, key);
-	static const char* keys[] = { "memory_hud", "memory_hud_abs", "memory_hud_align",
-		"memory_hud_offset_x", "memory_hud_offset_y", "memory_hud_font",
-		"memory_hud_scale", "memory_hud_style", "memory_hud_info" };
-	for (unsigned i = 0; i < sizeof(keys) / sizeof(keys[0]); ++i) {
-		if (strcmp(normalized, keys[i]) || (legacy && i == 8)) continue;
-		const unsigned bit = 1u << i;
-		if (legacy && (*currentKeys & bit)) return true;
-		if (!legacy) *currentKeys |= bit;
-		switch (i) {
-		case 0: g_optMemoryHud = value != 0; break;
-		case 1: g_memoryHudAbs = value != 0; break;
-		case 2: g_memoryHudAlign = value; break;
-		case 3: g_memoryHudOffX = value; break;
-		case 4: g_memoryHudOffY = value; break;
-		case 5: g_memoryHudFont = value; break;
-		case 6: g_memoryHudScale = value; break;
-		case 7: g_memoryHudStyle = value != 0; break;
-		case 8: g_memoryHudInfo = value != 0; break;
-		}
-		return true;
-	}
-	return false;
-}
 
 static void LoadSettings() {
 	DlcSetStyleLimit(64);
@@ -5814,8 +5741,6 @@ static void LoadSettings() {
 	g_netGraphHudScale = 100;
 	NetGraphHudClearSample();
 	unsigned memoryHudCurrentKeys = 0;
-	g_optMemoryHud = false;
-	g_memoryHudInfo = 1;
 	g_optClientAutoClearDatacache = false;
 	g_optCrashGuardCacheMb = 0;
 	g_optCrashGuardIndexCount = 0;
@@ -5843,24 +5768,10 @@ static void LoadSettings() {
 	CacheOffloadHudInvalidateFont();
 	g_memoryClearDcPending.store(false, std::memory_order_release);
 	g_memoryClearDcManual.store(false, std::memory_order_release);
-	g_memoryHudAlign = 0;
-	g_memoryHudAbs = false;
-	g_memoryHudOffX = 24;
-	g_memoryHudOffY = 168;
-	g_memoryHudFont = 18;
-	g_memoryHudScale = 100;
-	g_memoryHudStyle = 1;
+	MemoryHudSettingsResetDefaults();
 	g_memoryHudSampleAt = 0;
 	g_memoryHudHaveSample = false;
-	g_optSiPresenceTotal = false;
-	g_optSiPresenceSmoker = false;
-	g_siPresenceHudAlign = 4;
-	g_siPresenceHudAbs = false;
-	g_siPresenceHudOffX = 0;
-	g_siPresenceHudOffY = 86;
-	g_siPresenceHudFont = 18;
-	g_siPresenceHudScale = 100;
-	g_siPresenceHudLayoutFont = 18;
+	SiPresenceHudSettingsResetDefaults();
 	g_siPresenceHudSampleAt = 0;
 	g_siPresenceTotal = 0;
 	g_siPresenceSmokers = 0;
@@ -6003,15 +5914,7 @@ static void LoadSettings() {
 	g_optThrowNoticeHud = false;
 	ThrowNoticeHudClear();
 	ThrowNoticeHudResetProjectiles();
-	g_optVoiceHud = false;
-	VoiceHudClear();
-	g_voiceHudAbs = false;
-	g_voiceHudAlign = 4;
-	g_voiceHudOffX = 0;
-	g_voiceHudOffY = 0;
-	g_voiceHudFont = 16;
-	g_voiceHudScale = 100;
-	g_voiceHudLayoutFont = 16;
+	VoiceHudResetForSettingsLoad();
 	g_optUpgradeAmmoHud = false;
 	UpgradeAmmoHudResetPos();
 	g_upgradeAmmoHudScale = 100;
@@ -6744,21 +6647,8 @@ static void LoadSettings() {
 		else if (sscanf(line, "world_hud_hide_all=%d", &v) == 1) g_optHideAllWorldHud = v != 0;
 		else if (sscanf(line, "hud_pause_sampling=%d", &v) == 1) g_optPauseSampling = v != 0;
 		else if (MemoryHudLoadSetting(line, &memoryHudCurrentKeys)) {}
-		else if (sscanf(line, "si_presence_hud_total=%d", &v) == 1) g_optSiPresenceTotal = v != 0;
-		else if (sscanf(line, "si_presence_hud_smoker=%d", &v) == 1) g_optSiPresenceSmoker = v != 0;
-		else if (sscanf(line, "si_presence_hud_abs=%d", &v) == 1) g_siPresenceHudAbs = v != 0;
-		else if (sscanf(line, "si_presence_hud_align=%d", &v) == 1) g_siPresenceHudAlign = v;
-		else if (sscanf(line, "si_presence_hud_offset_x=%d", &v) == 1) g_siPresenceHudOffX = v;
-		else if (sscanf(line, "si_presence_hud_offset_y=%d", &v) == 1) g_siPresenceHudOffY = v;
-		else if (sscanf(line, "si_presence_hud_font=%d", &v) == 1) g_siPresenceHudFont = v;
-		else if (sscanf(line, "si_presence_hud_scale=%d", &v) == 1) g_siPresenceHudScale = v;
-		else if (sscanf(line, "voice_hud=%d", &v) == 1) g_optVoiceHud = v != 0;
-		else if (sscanf(line, "voice_hud_abs=%d", &v) == 1) g_voiceHudAbs = v != 0;
-		else if (sscanf(line, "voice_hud_align=%d", &v) == 1) g_voiceHudAlign = v;
-		else if (sscanf(line, "voice_hud_offset_x=%d", &v) == 1) g_voiceHudOffX = v;
-		else if (sscanf(line, "voice_hud_offset_y=%d", &v) == 1) g_voiceHudOffY = v;
-		else if (sscanf(line, "voice_hud_font=%d", &v) == 1) g_voiceHudFont = v;
-		else if (sscanf(line, "voice_hud_scale=%d", &v) == 1) g_voiceHudScale = v;
+		else if (SiPresenceHudLoadSetting(line)) {}
+		else if (VoiceHudLoadSetting(line)) {}
 		else if (sscanf(line, "hud_hide=%d", &v) == 1) g_optHudHide = v != 0;
 		else if (sscanf(line, "hud_hide_team=%d", &v) == 1) { g_optHudHideTeam = v != 0; hadHudHideParts = true; }
 		else if (sscanf(line, "hud_hide_wep=%d", &v) == 1) { g_optHudHideWep = v != 0; hadHudHideParts = true; }

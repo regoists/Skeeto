@@ -11,3 +11,6 @@ void VoiceHudClear();
 void VoiceHudNudgeScreen(int dx, int dy);
 void VoiceHudInvalidateFont();
 void VoiceHudResetPos();
+
+void VoiceHudResetForSettingsLoad();
+bool VoiceHudLoadSetting(const char* line);

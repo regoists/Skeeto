@@ -14,6 +14,15 @@
 #include <cstring>
 #include <cstdint>
 
+bool g_optVoiceHud = false;     // speaking-player chips; CVoiceStatus bits, no ent scan
+bool g_voiceHudAbs = false;
+int g_voiceHudAlign = 4;
+int g_voiceHudOffX = 0;
+int g_voiceHudOffY = 0;
+int g_voiceHudFont = 16;
+int g_voiceHudScale = 100;
+int g_voiceHudLayoutFont = 16;
+
 // =============================================================================
 // Voice speaking chips HUD. Menu stays on the bus.
 // =============================================================================
@@ -236,6 +245,45 @@ void VoiceHudResetPos() {
 	g_voiceHudLayoutFont = 16;
 }
 
+void VoiceHudResetForSettingsLoad() {
+	g_optVoiceHud = false;
+	VoiceHudClear();
+	VoiceHudResetPos();
+}
+
+bool VoiceHudLoadSetting(const char* line) {
+	int v = 0;
+	if (sscanf(line, "voice_hud=%d", &v) == 1) {
+		g_optVoiceHud = v != 0;
+		return true;
+	}
+	if (sscanf(line, "voice_hud_abs=%d", &v) == 1) {
+		g_voiceHudAbs = v != 0;
+		return true;
+	}
+	if (sscanf(line, "voice_hud_align=%d", &v) == 1) {
+		g_voiceHudAlign = v;
+		return true;
+	}
+	if (sscanf(line, "voice_hud_offset_x=%d", &v) == 1) {
+		g_voiceHudOffX = v;
+		return true;
+	}
+	if (sscanf(line, "voice_hud_offset_y=%d", &v) == 1) {
+		g_voiceHudOffY = v;
+		return true;
+	}
+	if (sscanf(line, "voice_hud_font=%d", &v) == 1) {
+		g_voiceHudFont = v;
+		return true;
+	}
+	if (sscanf(line, "voice_hud_scale=%d", &v) == 1) {
+		g_voiceHudScale = v;
+		return true;
+	}
+	return false;
+}
+
 static void VoiceHudSettingsSave(FILE* f) {
 	if (!f) return;
 	fprintf(f,
@@ -254,27 +302,9 @@ static void VoiceHudSettingsSave(FILE* f) {
 		g_voiceHudFont,
 		g_voiceHudScale);
 }
-static void VoiceHudSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	int v = 0;
-	if (!_stricmp(key, "voice_hud") && sscanf(value, "%d", &v) == 1)
-		g_optVoiceHud = v != 0;
-	else if (!_stricmp(key, "voice_hud_abs") && sscanf(value, "%d", &v) == 1)
-		g_voiceHudAbs = v != 0;
-	else if (!_stricmp(key, "voice_hud_align") && sscanf(value, "%d", &v) == 1)
-		g_voiceHudAlign = v;
-	else if (!_stricmp(key, "voice_hud_offset_x") && sscanf(value, "%d", &v) == 1)
-		g_voiceHudOffX = v;
-	else if (!_stricmp(key, "voice_hud_offset_y") && sscanf(value, "%d", &v) == 1)
-		g_voiceHudOffY = v;
-	else if (!_stricmp(key, "voice_hud_font") && sscanf(value, "%d", &v) == 1)
-		g_voiceHudFont = v;
-	else if (!_stricmp(key, "voice_hud_scale") && sscanf(value, "%d", &v) == 1)
-		g_voiceHudScale = v;
-}
 struct VoiceHudSettingsReg {
 	VoiceHudSettingsReg() {
-		SkeetoSettingsRegister({ "voice_hud", &VoiceHudSettingsSave, &VoiceHudSettingsLoad });
+		SkeetoSettingsRegister({ "voice_hud", &VoiceHudSettingsSave, nullptr });
 	}
 };
 static VoiceHudSettingsReg g_voiceHudSettingsReg;

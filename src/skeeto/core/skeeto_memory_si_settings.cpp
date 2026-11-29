@@ -1,25 +1,71 @@
+#include "skeeto_memory_si_settings.h"
 #include "skeeto_settings_registry.h"
-#include <Windows.h>
+#include "skeeto_surf_helpers.h"
+#include "skeeto_host.h"
 #include <cstdio>
 #include <cstring>
 
-extern bool g_optMemoryHud;
-extern bool g_memoryHudAbs;
-extern int g_memoryHudAlign;
-extern int g_memoryHudOffX;
-extern int g_memoryHudOffY;
-extern int g_memoryHudFont;
-extern int g_memoryHudScale;
-extern int g_memoryHudStyle;
-extern int g_memoryHudInfo;
-extern bool g_optSiPresenceTotal;
-extern bool g_optSiPresenceSmoker;
-extern bool g_siPresenceHudAbs;
-extern int g_siPresenceHudAlign;
-extern int g_siPresenceHudOffX;
-extern int g_siPresenceHudOffY;
-extern int g_siPresenceHudFont;
-extern int g_siPresenceHudScale;
+bool g_optMemoryHud = false;
+bool g_memoryHudAbs = false;
+int g_memoryHudAlign = 0;
+int g_memoryHudOffX = 24;
+int g_memoryHudOffY = 168;
+int g_memoryHudFont = 18;
+int g_memoryHudScale = 100;
+int g_memoryHudStyle = 1; // 0 full card, 1 compact rows
+int g_memoryHudInfo = 1; // 0 basic DC/AV/ENTS, 1 detailed information
+int g_memoryHudLayoutFont = 18;
+
+bool g_optSiPresenceTotal = false;
+bool g_optSiPresenceSmoker = false;
+bool g_siPresenceHudAbs = false;
+int g_siPresenceHudAlign = 4;
+int g_siPresenceHudOffX = 0;
+int g_siPresenceHudOffY = 86;
+int g_siPresenceHudFont = 18;
+int g_siPresenceHudScale = 100;
+int g_siPresenceHudLayoutFont = 18;
+
+void ClampMemoryHud() {
+	if (g_memoryHudAlign < 0) g_memoryHudAlign = 0;
+	if (g_memoryHudAlign > 3) g_memoryHudAlign = 3;
+	ClampHudAbsCoord(g_memoryHudAbs, &g_memoryHudOffX, &g_memoryHudOffY, 0, 600);
+	HudClampFont(&g_memoryHudFont);
+	g_memoryHudScale = HudClampScale(g_memoryHudScale);
+	g_memoryHudStyle = g_memoryHudStyle ? 1 : 0;
+}
+
+void ClampSiPresenceHud() {
+	if (g_siPresenceHudAlign < 0) g_siPresenceHudAlign = 0;
+	if (g_siPresenceHudAlign > 5) g_siPresenceHudAlign = 5;
+	ClampHudAbsCoord(g_siPresenceHudAbs, &g_siPresenceHudOffX, &g_siPresenceHudOffY, -400, 600);
+	HudClampFont(&g_siPresenceHudFont);
+	g_siPresenceHudScale = HudClampScale(g_siPresenceHudScale);
+}
+
+void MemoryHudSettingsResetDefaults() {
+	g_optMemoryHud = false;
+	g_memoryHudInfo = 1;
+	g_memoryHudAlign = 0;
+	g_memoryHudAbs = false;
+	g_memoryHudOffX = 24;
+	g_memoryHudOffY = 168;
+	g_memoryHudFont = 18;
+	g_memoryHudScale = 100;
+	g_memoryHudStyle = 1;
+}
+
+void SiPresenceHudSettingsResetDefaults() {
+	g_optSiPresenceTotal = false;
+	g_optSiPresenceSmoker = false;
+	g_siPresenceHudAlign = 4;
+	g_siPresenceHudAbs = false;
+	g_siPresenceHudOffX = 0;
+	g_siPresenceHudOffY = 86;
+	g_siPresenceHudFont = 18;
+	g_siPresenceHudScale = 100;
+	g_siPresenceHudLayoutFont = 18;
+}
 
 static void MemoryHudSettingsSave(FILE* f) {
 	if (!f) return;
@@ -43,28 +89,38 @@ static void MemoryHudSettingsSave(FILE* f) {
 		g_memoryHudStyle,
 		g_memoryHudInfo ? 1 : 0);
 }
-static void MemoryHudSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	int v = 0;
-	if (!_stricmp(key, "memory_hud") && sscanf(value, "%d", &v) == 1)
-		g_optMemoryHud = v != 0;
-	else if (!_stricmp(key, "memory_hud_abs") && sscanf(value, "%d", &v) == 1)
-		g_memoryHudAbs = v != 0;
-	else if (!_stricmp(key, "memory_hud_align") && sscanf(value, "%d", &v) == 1)
-		g_memoryHudAlign = v;
-	else if (!_stricmp(key, "memory_hud_offset_x") && sscanf(value, "%d", &v) == 1)
-		g_memoryHudOffX = v;
-	else if (!_stricmp(key, "memory_hud_offset_y") && sscanf(value, "%d", &v) == 1)
-		g_memoryHudOffY = v;
-	else if (!_stricmp(key, "memory_hud_font") && sscanf(value, "%d", &v) == 1)
-		g_memoryHudFont = v;
-	else if (!_stricmp(key, "memory_hud_scale") && sscanf(value, "%d", &v) == 1)
-		g_memoryHudScale = v;
-	else if (!_stricmp(key, "memory_hud_style") && sscanf(value, "%d", &v) == 1)
-		g_memoryHudStyle = v;
-	else if (!_stricmp(key, "memory_hud_info") && sscanf(value, "%d", &v) == 1)
-		g_memoryHudInfo = v != 0;
+bool MemoryHudLoadSetting(const char* line, unsigned* currentKeys) {
+	char key[64]{};
+	int value = 0;
+	if (sscanf(line, "%63[^=]=%d", key, &value) != 2) return false;
+	const bool legacy = !strncmp(key, "l4n_usage_hud", 13);
+	char normalized[64]{};
+	if (legacy) snprintf(normalized, sizeof(normalized), "memory_hud%s", key + 13);
+	else strcpy_s(normalized, key);
+	static const char* keys[] = { "memory_hud", "memory_hud_abs", "memory_hud_align",
+		"memory_hud_offset_x", "memory_hud_offset_y", "memory_hud_font",
+		"memory_hud_scale", "memory_hud_style", "memory_hud_info" };
+	for (unsigned i = 0; i < sizeof(keys) / sizeof(keys[0]); ++i) {
+		if (strcmp(normalized, keys[i]) || (legacy && i == 8)) continue;
+		const unsigned bit = 1u << i;
+		if (legacy && (*currentKeys & bit)) return true;
+		if (!legacy) *currentKeys |= bit;
+		switch (i) {
+		case 0: g_optMemoryHud = value != 0; break;
+		case 1: g_memoryHudAbs = value != 0; break;
+		case 2: g_memoryHudAlign = value; break;
+		case 3: g_memoryHudOffX = value; break;
+		case 4: g_memoryHudOffY = value; break;
+		case 5: g_memoryHudFont = value; break;
+		case 6: g_memoryHudScale = value; break;
+		case 7: g_memoryHudStyle = value != 0; break;
+		case 8: g_memoryHudInfo = value != 0; break;
+		}
+		return true;
+	}
+	return false;
 }
+
 static void SiPresenceSettingsSave(FILE* f) {
 	if (!f) return;
 	fprintf(f,
@@ -85,30 +141,47 @@ static void SiPresenceSettingsSave(FILE* f) {
 		g_siPresenceHudFont,
 		g_siPresenceHudScale);
 }
-static void SiPresenceSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
+bool SiPresenceHudLoadSetting(const char* line) {
 	int v = 0;
-	if (!_stricmp(key, "si_presence_hud_total") && sscanf(value, "%d", &v) == 1)
+	if (sscanf(line, "si_presence_hud_total=%d", &v) == 1) {
 		g_optSiPresenceTotal = v != 0;
-	else if (!_stricmp(key, "si_presence_hud_smoker") && sscanf(value, "%d", &v) == 1)
+		return true;
+	}
+	if (sscanf(line, "si_presence_hud_smoker=%d", &v) == 1) {
 		g_optSiPresenceSmoker = v != 0;
-	else if (!_stricmp(key, "si_presence_hud_abs") && sscanf(value, "%d", &v) == 1)
+		return true;
+	}
+	if (sscanf(line, "si_presence_hud_abs=%d", &v) == 1) {
 		g_siPresenceHudAbs = v != 0;
-	else if (!_stricmp(key, "si_presence_hud_align") && sscanf(value, "%d", &v) == 1)
+		return true;
+	}
+	if (sscanf(line, "si_presence_hud_align=%d", &v) == 1) {
 		g_siPresenceHudAlign = v;
-	else if (!_stricmp(key, "si_presence_hud_offset_x") && sscanf(value, "%d", &v) == 1)
+		return true;
+	}
+	if (sscanf(line, "si_presence_hud_offset_x=%d", &v) == 1) {
 		g_siPresenceHudOffX = v;
-	else if (!_stricmp(key, "si_presence_hud_offset_y") && sscanf(value, "%d", &v) == 1)
+		return true;
+	}
+	if (sscanf(line, "si_presence_hud_offset_y=%d", &v) == 1) {
 		g_siPresenceHudOffY = v;
-	else if (!_stricmp(key, "si_presence_hud_font") && sscanf(value, "%d", &v) == 1)
+		return true;
+	}
+	if (sscanf(line, "si_presence_hud_font=%d", &v) == 1) {
 		g_siPresenceHudFont = v;
-	else if (!_stricmp(key, "si_presence_hud_scale") && sscanf(value, "%d", &v) == 1)
+		return true;
+	}
+	if (sscanf(line, "si_presence_hud_scale=%d", &v) == 1) {
 		g_siPresenceHudScale = v;
+		return true;
+	}
+	return false;
 }
+
 struct MemorySiPresenceSettingsReg {
 	MemorySiPresenceSettingsReg() {
-		SkeetoSettingsRegister({ "memory_hud", &MemoryHudSettingsSave, &MemoryHudSettingsLoad });
-		SkeetoSettingsRegister({ "si_presence_hud", &SiPresenceSettingsSave, &SiPresenceSettingsLoad });
+		SkeetoSettingsRegister({ "memory_hud", &MemoryHudSettingsSave, nullptr });
+		SkeetoSettingsRegister({ "si_presence_hud", &SiPresenceSettingsSave, nullptr });
 	}
 };
 static MemorySiPresenceSettingsReg g_memorySiPresenceSettingsReg;

@@ -1,0 +1,165 @@
+"""Exercise the HUD settings functions and the production atomic-save branch."""
+
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+from test_chapstats_pages import ROOT, block
+
+
+CORE = ROOT / "src/skeeto/core"
+HARNESS = r'''
+static void Log(const char*, ...) {}
+static void Save(FILE* f, const char* pending, const char* path) {
+SAVE_TAIL
+}
+
+static void Write(const char* path, const char* text) {
+    FILE* f = fopen(path, "wb");
+    assert(f && fputs(text, f) >= 0 && fclose(f) == 0);
+}
+
+static std::string Read(const char* path) {
+    FILE* f = fopen(path, "rb");
+    assert(f);
+    std::string text;
+    char part[128];
+    while (const size_t count = fread(part, 1, sizeof(part), f))
+        text.append(part, count);
+    assert(!ferror(f) && fclose(f) == 0);
+    return text;
+}
+
+static void Load(const char* path) {
+    MemoryHudSettingsResetDefaults();
+    SiPresenceHudSettingsResetDefaults();
+    VoiceHudResetForSettingsLoad();
+    g_parrySoundSelected[0] = 0;
+    unsigned memoryHudCurrentKeys = 0;
+    char line[2048];
+    FILE* f = fopen(path, "r");
+    assert(f);
+    while (fgets(line, sizeof(line), f)) {
+HUD_DISPATCH
+    }
+    assert(!ferror(f) && fclose(f) == 0);
+    ClampMemoryHud();
+    ClampSiPresenceHud();
+    ClampVoiceHud();
+}
+
+static void CheckValues() {
+    assert(!g_optMemoryHud && g_memoryHudOffX == 19 && g_memoryHudFont == 72);
+    assert(g_memoryHudStyle == 1 && g_memoryHudInfo == 1 && g_memoryHudScale == 50);
+    assert(g_optSiPresenceTotal && !g_optSiPresenceSmoker && g_siPresenceHudAlign == 5);
+    assert(g_siPresenceHudOffX == -400 && g_siPresenceHudOffY == 86);
+    assert(!g_optVoiceHud && g_voiceHudAbs && g_voiceHudOffX == 7680);
+    assert(g_voiceHudOffY == 0 && g_voiceHudFont == 10 && g_voiceHudScale == 200);
+    assert(!strcmp(g_parrySoundSelected, "skeeto/parry/wood hit.wav"));
+}
+
+int main() {
+    const char* path = "skeeto_setting.ini";
+    const char* pending = "skeeto_setting.ini.tmp";
+    Write(path, "");
+    Load(path);
+    assert(!g_optMemoryHud && !g_optSiPresenceTotal && !g_optSiPresenceSmoker && !g_optVoiceHud);
+    assert(g_memoryHudOffX == 24 && g_siPresenceHudOffY == 86 && g_voiceHudFont == 16);
+
+    Write(path,
+        "MEMORY_HUD=1\r\nVOICE_HUD=1\nSI_PRESENCE_HUD_SMOKER=1\n"
+        "memory_hud=0\nl4n_usage_hud_offset_x=81\nmemory_hud_offset_x=19\n"
+        "l4n_usage_hud_offset_x=57\nl4n_usage_hud_info=0\n"
+        "memory_hud_font=999\nmemory_hud_scale=1\nmemory_hud_style=-7\n"
+        "si_presence_hud_total=0\nsi_presence_hud_total=1\nsi_presence_hud_total=invalid\n"
+        "si_presence_hud_align=7\nsi_presence_hud_offset_x=-500\n"
+        "voice_hud=1\nvoice_hud=0\nVOICE_HUD=1\nvoice_hud_abs=1\n"
+        "voice_hud_offset_x=9000\nvoice_hud_offset_y=-10\nvoice_hud_scale=205\nvoice_hud_font=1\n"
+        "MEMORY_HUD=1\nscript_parry_sound=skeeto/parry/wood hit.wav");
+    Load(path);
+    CheckValues();
+
+    FILE* writer = fopen(pending, "wb");
+    assert(writer);
+    Save(writer, pending, path);
+    assert(GetFileAttributesA(pending) == INVALID_FILE_ATTRIBUTES);
+    const std::string saved = Read(path);
+    assert(saved.find("memory_hud_offset_x=19\n") != std::string::npos);
+    assert(saved.find("l4n_usage_hud") == std::string::npos);
+    assert(saved.find("voice_hud=0\n") != std::string::npos);
+    Load(path);
+    CheckValues();
+
+    // A stream opened read-only reports a genuine CRT write error.
+    Write(pending, "partial");
+    FILE* readOnly = fopen(pending, "rb");
+    assert(readOnly && fputs("fail", readOnly) == EOF && ferror(readOnly));
+    Save(readOnly, pending, path);
+    assert(Read(path) == saved && GetFileAttributesA(pending) == INVALID_FILE_ATTRIBUTES);
+
+    // With no delete sharing, Windows refuses to replace the existing file.
+    HANDLE locked = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, nullptr,
+        OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    assert(locked != INVALID_HANDLE_VALUE);
+    writer = fopen(pending, "wb");
+    assert(writer);
+    Save(writer, pending, path);
+    assert(CloseHandle(locked));
+    assert(Read(path) == saved && GetFileAttributesA(pending) == INVALID_FILE_ATTRIBUTES);
+}
+'''
+
+
+def main():
+    bus = (CORE / "skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+    voice = (CORE / "skeeto_voice_hud.cpp").read_text(encoding="utf-8-sig")
+    script = (CORE / "skeeto_script_extras.cpp").read_text(encoding="utf-8-sig")
+    voice_settings = voice[voice.index("void VoiceHudResetPos()"):]
+    voice_defs = re.findall(r"^(?:bool|int) g_\w+ = [^\n]+", voice, re.M)
+    script_settings = script[script.index("static void ScriptExtrasSettingsSave("):]
+    script_names = sorted(set(re.findall(r"\bg_opt\w+\b", script_settings)))
+    script_defs = "".join(f"static bool {name};\n" for name in script_names)
+    clamp = "\n".join(block(bus, rf"^(?:void|int) {name}\([^;\n]+\) \{{")
+                      for name in ("ClampHudAbsCoord", "HudClampFont", "HudClampScale"))
+    save_begin = bus.index("\tSkeetoSettingsSaveAll(f);")
+    save_end = bus.index('\tLog("settings: saved ', save_begin)
+    load = block(bus, r"^static void LoadSettings\(\) \{")
+    loaders = "MemoryHudLoadSetting|SiPresenceHudLoadSetting|VoiceHudLoadSetting"
+    dispatch = re.findall(rf"^\t\telse (if \((?:{loaders})\([^\n]+\)) \{{\}}$", load, re.M)
+    assert len(dispatch) == 3
+    generic = block(bus, r"^static bool LoadSettingsClientUxLine\(")
+    generic = generic[generic.index("\n") + 1:generic.index("\n\tint v")]
+    assert "SkeetoSettingsLoadDispatch(" in generic
+    calls = "\n".join(f"        {line} continue;" for line in dispatch)
+    body = HARNESS.replace("SAVE_TAIL", bus[save_begin:save_end])
+    body = body.replace("HUD_DISPATCH", calls + "\n" + generic)
+    source = "\n".join((
+        '#include <cassert>\n#include <cstring>\n#include <string>',
+        '#include "skeeto_host.h"\n#include "skeeto_memory_si_settings.h"',
+        '#include "skeeto_settings_registry.h"',
+        clamp, "\n".join(voice_defs), "static void VoiceHudClear() {}",
+        block(voice, r"^void ClampVoiceHud\("), voice_settings,
+        script_defs, "static int g_parryFlashDurationTenths; static char g_parrySoundSelected[96];",
+        script_settings, body,
+    ))
+    vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
+    vs = Path(subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires",
+              "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"], text=True).strip())
+    with tempfile.TemporaryDirectory(prefix="skeeto-hud-settings-") as temp:
+        work = Path(temp)
+        (work / "fixture.cpp").write_text(source, encoding="utf-8")
+        (work / "compile.bat").write_text(
+            f'@echo off\ncall "{vs / "VC/Auxiliary/Build/vcvarsall.bat"}" x86 >nul\n'
+            f'cl /nologo /EHsc /std:c++17 /utf-8 /I "{CORE}" fixture.cpp '
+            f'"{CORE / "skeeto_memory_si_settings.cpp"}" "{CORE / "skeeto_settings_registry.cpp"}"\n',
+            encoding="utf-8",
+        )
+        subprocess.run(["cmd", "/d", "/c", "compile.bat"], cwd=work, check=True)
+        subprocess.run([str(work / "fixture.exe")], cwd=work, check=True)
+    print("HUD settings defaults, baseline key semantics, round trip and atomic save failures passed")
+
+
+if __name__ == "__main__":
+    main()

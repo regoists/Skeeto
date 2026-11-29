@@ -96,7 +96,8 @@ This table is the single maintained place for file responsibilities and search e
 | KillFeed shared types | `core/skeeto_killfeed_types.h` | `KillFeedVicKind` / `KillFeedDrawGlass` |
 | Kill feed HUD | `core/skeeto_killfeed_mod.cpp/.h` + `core/skeeto_killfeed_mod_externs.h`（菜单留 `client_runtime`；`skeeto_killfeed.cpp` 勿入链） | `KillFeed*` |
 | Mate alert HUD | `core/skeeto_mate_alert.cpp/.h` + `core/skeeto_mate_alert_externs.h`（菜单留 `client_runtime`；`MatePlace`/`g_matePlace` 在 bus） | `MateAlert*` / `ClampMateAlert` |
-| Voice speaking HUD | `core/skeeto_voice_hud.cpp/.h` + `core/skeeto_voice_hud_externs.h`（菜单留 `client_runtime`） | `VoiceHud*` / `ClampVoiceHud` |
+| Voice speaking HUD | `core/skeeto_voice_hud.cpp/.h` + `core/skeeto_voice_hud_externs.h`（设置归模块，菜单留 `client_runtime`） | `VoiceHud*` / `ClampVoiceHud` |
+| Memory / SI presence HUD | 设置在 `core/skeeto_memory_si_settings.cpp/.h`，采样、绘制和菜单留 `client_runtime` | `MemoryHudLoadSetting` / `SiPresenceHudLoadSetting` / `MemoryHud*` / `SiPresenceHud*` |
 | Tank / horde spawn notice | `core/skeeto_tank_notice_hud.cpp/.h` + `core/skeeto_tank_notice_hud_externs.h`（菜单留 `client_runtime`） | `TankSpawnNoticePaint` / `HordeNoticeTrigger` |
 | Campaign route progress HUD | `core/skeeto_route_progress_hud.cpp/.h` + `core/skeeto_route_progress_hud_externs.h`（菜单留 `client_runtime`） | `RouteProgressHudPaint` |
 | Director phase HUD | `core/skeeto_director_phase_hud.cpp/.h` + `core/skeeto_director_phase_hud_externs.h`（菜单留 `client_runtime`） | `DirectorPhaseHud*` / `DirectorTempoRead` |

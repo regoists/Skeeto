@@ -82,9 +82,9 @@
 | `skeeto_freecam_fpb.cpp/.h` | **已链接**自由镜头 + FPB；菜单留 bus；与 TPS 共享 ClientMode 指纹（`g_tpsAim*` / `TpsAimResolve`） |
 | `skeeto_killfeed_mod.cpp/.h` + `_externs.h` | **已链接**击杀播报运行体；菜单留 bus；settings 已登记；勿与未入链 `skeeto_killfeed.cpp` 双链 |
 | `skeeto_mate_alert.cpp/.h` + `_externs.h` | **已链接**队友警报（末命/低血/救援）；菜单留 bus；settings 已登记；`MatePlace`/`g_matePlace`/`kMateDefY` 仍在 bus |
-| `skeeto_voice_hud.cpp/.h` + `_externs.h` | **已链接**开麦提示 HUD；菜单留 bus；settings 已登记 |
+| `skeeto_voice_hud.cpp/.h` + `_externs.h` | **已链接**开麦提示 HUD；模块持有配置、解析、校验与保存；菜单留 bus |
 | `skeeto_tank_notice_hud.cpp/.h` + `_externs.h` | **已链接**坦克/尸潮出现提示；菜单留 bus；开关 settings 已登记；布局键仍 bus |
-| `skeeto_memory_si_settings.cpp` | Mature-5：memory / si_presence 键登记（运行体仍在 bus） |
+| `skeeto_memory_si_settings.cpp/.h` | 内存 HUD 和在场特感 HUD 配置，含默认值、区分大小写的解析、校验与保存；采样和绘制仍在 bus |
 | `skeeto_route_progress_hud.cpp/.h` + `_externs.h` | **已链接**战役完成度 HUD；菜单留 bus；settings 已登记 |
 | `skeeto_director_phase_hud.cpp/.h` + `_externs.h` | **已链接**导演阶段提示；菜单留 bus；settings 已登记；`DirectorTempoRead`/`FindPat` |
 | `skeeto_killstreak_hud.cpp/.h` + `_externs.h` | **已链接**连杀 HUD；菜单/音效列表留 bus；`PlayHitSound` 已导出；settings 已登记 |
@@ -124,3 +124,5 @@
 | 结构检查点 `feddd4c` | 通过 | 14/15。菜单导航夹具缺少 `g_soundVolumeAuxSel` |
 
 当前夹具已补齐导航用的变量，原断言继续使用。各版本的启动测试统一使用当前夹具，其中临时配置关闭工坊更新，避免离线测试弹出 Steam 迁移提示。FPB、闲置恢复、弹反、自动连射、NetGraph 和时钟的同配置实机对照待做。
+
+`python tools/test_hud_settings_roundtrip.py` 使用生产解析、校验、登记保存与原子替换分支，覆盖三组 HUD 设置往返、含空格的音效路径和保存失败；`python tools/test_memory_hud.py` 覆盖内存 HUD 的旧键优先级和运行状态边界。
