@@ -13,6 +13,54 @@ OVERLAY_WINDOW = r'''
 #include "skeeto_runtime.h"
 #include <cassert>
 
+#ifdef SKEETO_TEST_XHAIR_WINDOW
+#include "skeeto_xhair_window.h"
+#include <gdiplus.h>
+
+HWND g_gameHwnd = nullptr;
+static int draws = 0;
+static int WindowSize() { return 64; }
+static HWND FindTestWindow() { return g_gameHwnd; }
+static void Draw(Gdiplus::Graphics& graphics, float x, float y) {
+    assert(x == 32.f && y == 32.f);
+    graphics.Clear(Gdiplus::Color(0, 0, 0, 0));
+    ++draws;
+}
+
+static void TestXhairWindow() {
+    g_gameHwnd = CreateWindowExW(0, L"STATIC", L"", WS_POPUP,
+        0, 0, 64, 64, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    assert(g_gameHwnd);
+    XhairEnsureWindow(WindowSize, FindTestWindow);
+    const HWND hwnd = XhairWindowHandle();
+    assert(hwnd && !IsWindowVisible(hwnd) && !GetWindow(hwnd, GW_OWNER));
+    const LONG required = WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_LAYERED;
+    assert((GetWindowLongW(hwnd, GWL_EXSTYLE) & required) == required);
+    assert(SendMessageW(hwnd, WM_NCHITTEST, 0, 0) == HTTRANSPARENT);
+    assert(SendMessageW(hwnd, WM_MOUSEACTIVATE, 0, 0) == MA_NOACTIVATE);
+    SendMessageW(hwnd, WM_LBUTTONDOWN, 0, 0);
+    MSG msg{};
+    assert(!PeekMessageW(&msg, g_gameHwnd, WM_LBUTTONDOWN, WM_LBUTTONDOWN, PM_REMOVE));
+    SendMessageW(hwnd, WM_LBUTTONUP, 0, 0);
+    assert(PeekMessageW(&msg, g_gameHwnd, WM_LBUTTONUP, WM_LBUTTONUP, PM_REMOVE));
+    SendMessageW(hwnd, WM_CLOSE, 0, 0);
+    assert(PeekMessageW(&msg, g_gameHwnd, WM_CLOSE, WM_CLOSE, PM_REMOVE));
+    assert(XhairWindowPresent(64, {0, 0}, 7, true, Draw) && draws == 1);
+    XhairUiHide();
+    assert(!IsWindowVisible(hwnd));
+    XhairUiDestroyWindow("map boundary");
+    assert(!IsWindow(hwnd) && !XhairWindowHandle());
+    XhairEnsureWindow(WindowSize, FindTestWindow);
+    assert(XhairWindowHandle() && !IsWindowVisible(XhairWindowHandle()));
+    XhairWindowFinish();
+    assert(!XhairWindowHandle());
+    XhairWindowSetParked(true);
+    XhairWindowResetAfterJoin();
+    assert(!XhairWindowParked());
+    assert(DestroyWindow(g_gameHwnd));
+}
+#endif
+
 std::atomic_bool g_run{true};
 void Log(const char*, ...) {}
 
@@ -41,6 +89,9 @@ int main() {
     HudLayerDestroyWindow(layer);
     HudLayerDestroyWindow(layer);
     assert(!layer.hwnd && !layer.dc && !layer.dib && !layer.bitmap && !layer.bits);
+#ifdef SKEETO_TEST_XHAIR_WINDOW
+    TestXhairWindow();
+#endif
     XhairGdiplusShutdown();
     assert(!XhairGdiplusReady());
 }
@@ -56,6 +107,7 @@ def main():
     source = (ROOT/'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8')
     source += (ROOT / "src/skeeto/core/skeeto_hold_to_fire.cpp").read_text(encoding="utf-8-sig")
     overlay = ROOT / "src/skeeto/core/skeeto_overlay_window.cpp"
+    xhair = overlay.with_name("skeeto_xhair_window.cpp")
     fixture = r'''
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -128,6 +180,10 @@ static BOOL FakeUnhook(HHOOK){++unhooks;return TRUE;}
         fixture += function(source,'struct XhairGdiBorrow {')+';\n'
         for signature in ('static void XhairGdiplusInit() {','static void XhairGdiplusShutdown() {'):
             fixture += function(source,signature)+'\n'
+    if xhair.is_file():
+        xhair_source = xhair.read_text(encoding="utf-8-sig")
+        for signature in ("void XhairWindowFinish()", "void XhairWindowResetAfterJoin()"):
+            fixture += function(xhair_source, signature) + "\n"
     for signature in ('static DWORD WINAPI XhairUiThread(', 'static void XhairShutdown() {',
                       'static DWORD WINAPI HoldSemiHookThreadProc(', 'static void HoldSemiEnsureHookThread() {',
                       'void HoldSemiShutdownHookThread() {'):
@@ -227,14 +283,18 @@ int main(int argc,char** argv){
             subprocess.run([str(folder/'fixture.exe'),case],check=True,timeout=8)
         if overlay.is_file() and not sys.argv[1:]:
             (folder / "overlay.cpp").write_text(OVERLAY_WINDOW, encoding="utf-8")
+            xhair_flag = "/D SKEETO_TEST_XHAIR_WINDOW " if xhair.is_file() else ""
+            xhair_source = f'"{xhair}" ' if xhair.is_file() else ""
             (folder / "build-overlay.bat").write_text(
                 f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
-                f'cl /nologo /MT /EHsc /std:c++17 /utf-8 /I "{overlay.parent}" '
-                f'overlay.cpp "{overlay}" user32.lib gdi32.lib gdiplus.lib /Fe:overlay.exe\n',
+                f'cl /nologo /MT /EHsc /std:c++17 /utf-8 /I "{overlay.parent}" {xhair_flag}'
+                f'overlay.cpp "{overlay}" {xhair_source}user32.lib gdi32.lib gdiplus.lib /Fe:overlay.exe\n',
                 encoding="utf-8",
             )
             subprocess.run(["cmd", "/c", "build-overlay.bat"], cwd=folder, check=True)
             subprocess.run([str(folder / "overlay.exe")], check=True, timeout=8)
             print("PASS overlay window and bitmap lifecycle")
+            if xhair.is_file():
+                print("PASS crosshair window messages, presentation and lifecycle")
 
 if __name__=='__main__':main()

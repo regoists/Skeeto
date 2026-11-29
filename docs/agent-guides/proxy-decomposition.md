@@ -68,7 +68,8 @@
 | `skeeto_settings_registry.*` / `skeeto_menu_page_registry.*` | Settings/菜单登记表 |
 | `skeeto_panel_style.h` / `skeeto_tab_chap.h` | 样式与 TAB/章节选项 |
 | `skeeto_tex_xhair.h` | VTF 准星 per-mat 调参类型 |
-| `skeeto_overlay_window.cpp/.h` | **已链接**，持有共享 GDI+ 会话，实现独立 HUD 的原生窗口与位图生命周期。准星窗口与共享 UI 线程的调度仍在总线 |
+| `skeeto_overlay_window.cpp/.h` | **已链接**，持有共享 GDI+ 会话，实现独立 HUD 的原生窗口与位图生命周期 |
+| `skeeto_xhair_window.cpp/.h` | **已链接**，持有原生准星窗口和提交缓存，处理 Win32 消息、位图提交和销毁。准星设置、图形、引擎恢复与共享 UI 线程调度仍在总线 |
 | `skeeto_nativeui_state.cpp` + `skeeto_nativeui_settings.h` | NativeUi 配置/状态跨 TU 单一定义 |
 | `skeeto_idle_flashlight.cpp/.h` + `skeeto_idle_externs.h` | **已链接**闲置手电/视角/人称/武器恢复真 TU |
 | `skeeto_acid_outline.cpp/.h` + `skeeto_acid_externs.h` | **已链接**酸液范围描边真 TU |
