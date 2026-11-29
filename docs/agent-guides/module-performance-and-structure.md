@@ -128,6 +128,7 @@ This table is the single maintained place for file responsibilities and search e
 | Spotlight night vision | `core/skeeto_spotlight.cpp`, `core/skeeto_spotlight.h` | `SpotlightVision*` |
 | Independent overlay HUD | `core/skeeto_client_runtime.cpp`, `core/skeeto_hud.cpp` | `HudOverlay*` |
 | Menu / HUD shared style | `core/skeeto_style.cpp`, `core/skeeto_style.h` | `PanelStyle*` |
+| TAB input and display state | `core/skeeto_tab_input.cpp/.h` 管理两组绑定和原生计分板切换；总线持有 TAB 行、击杀计数及与章节统计共用的头像 | `SkCmd_TabDown` / `TabBoardTick` / `TabBoardShowing` |
 | Career archive, workshop entry | `core/skeeto_career.*`, `core/skeeto_workshop.*` | `CareerArchive*` |
 | Memory reads and readability checks | `core/skeeto_memread.h` (`skmem::`, header-only) | `tools/check_memory_probes.py` |
 | Shared declarations and light infrastructure | `core/skeeto_host.h`, `core/skeeto_runtime.h`, `core/skeeto_filesystem.h`, `core/skeeto_ui_text.h`, `core/skeeto_ui_en.inc` | `UiText` |

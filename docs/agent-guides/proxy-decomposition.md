@@ -46,7 +46,7 @@
 | P1 | `script_extras` / `freecam_fpb` 真 TU | 二者已链接。Jockey 音效与采样分支已恢复到基线，FPB 的实机差异待复现 |
 | Mature-0 | 物理 vs 展开度量与验收红线 | **完成** |
 | Mature-1 | `killfeed_types` + `vgui_panel` 解耦 | KillFeed 共用类型已拆出；VGUI 面板实现仍由总线编译，`skeeto_vgui_panel.cpp` 未入链 |
-| Mature-2 | TAB/KillFeed/TPS/ClientUx 升真 TU | 入口已变薄，KillFeed 运行体、多项 ClientUx、NetGraph 和 Clock 等已独立链接，见模块图。TAB/TPS、SiPresence（TabPr）与 LaserRound（Recv）仍在总线。下一块先过结构检查点，再按状态归属评估 Xhair、TAB 或菜单。 |
+| Mature-2 | TAB/KillFeed/TPS/ClientUx 升真 TU | KillFeed、多项 ClientUx、NetGraph 和 Clock 等已独立链接。TAB 的双绑定、显示状态和原生面板切换已独立，行采集、绘制及共享头像仍在总线。TPS、SiPresence（TabPr）与 LaserRound（Recv）仍在总线。 |
 | Mature-3 | menu bundle / MainUi/EscUi；editor.h 去实现 | 编辑器头文件已收窄，对应 `.cpp` 由 `client_runtime` 各包含一次，仍属同一 TU。菜单和 UI 调度仍在总线。 |
 | Mature-4 | `core/` 按域目录；artwork 出头文件 | **骨架完成，域文件未迁**。`DOMAIN_LAYOUT.md` 记录目标，工作区域目录只有 README 占位。`classic_hud_artwork.cpp` 已从头文件抽出并独立编译。 |
 | Mature-5 | Settings/菜单登记表 | **进行中**。两套登记表已入链，NetGraph、Clock、RouteProgress 等已搬入 settings 登记表；Memory/SiPresence 仅迁设置，Tank/尸潮提示的布局键仍由总线保存。`MemoryHudLoadSetting` 保留 l4n 迁移。 |
@@ -66,7 +66,8 @@
 | `skeeto_engine_helpers.h` / `skeeto_surf_helpers.h` | 引擎读写 / Surf 绘制契约声明（定义仍在 bus） |
 | `skeeto_vgui_panel.h` / `skeeto_killfeed_types.h` | 面板接口与 KillFeed 共用类型；面板实现仍在总线 |
 | `skeeto_settings_registry.*` / `skeeto_menu_page_registry.*` | Settings/菜单登记表 |
-| `skeeto_panel_style.h` / `skeeto_tab_chap.h` | 样式与 TAB/章节选项 |
+| `skeeto_style.cpp/.h` | TAB 与章节统计共用的面板样式 |
+| `skeeto_tab_input.cpp/.h` | **已链接**，持有 TAB 开关、双击设置及两组绑定状态，按现有游戏线程路径切换 Skeeto 面板和原生计分板。定向验证为 `tools/test_tab_input.py` |
 | `skeeto_tex_xhair.h` | VTF 准星 per-mat 调参类型 |
 | `skeeto_overlay_window.cpp/.h` | **已链接**，持有共享 GDI+ 会话，实现独立 HUD 的原生窗口与位图生命周期 |
 | `skeeto_xhair_window.cpp/.h` | **已链接**，持有原生准星窗口和提交缓存，处理 Win32 消息、位图提交和销毁 |

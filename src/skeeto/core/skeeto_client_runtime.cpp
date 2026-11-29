@@ -1,4 +1,5 @@
 #include "skeeto_client_runtime.h"
+#include "skeeto_tab_input.h"
 #include "skeeto_idle_externs.h"
 #include "skeeto_idle_flashlight.h"
 #include "skeeto_acid_outline.h"
@@ -589,16 +590,9 @@ static void LaserRoundNoticeTick();
 static void LaserRoundNoticePaint();
 bool VictimWasAirborne(int ve, bool jockey);
 static void TabBoardPaint();
-static void TabBoardTick();
-static void TabBoardOnToggle();
-static void TabBoardKillsClear();
 static bool g_tbCkptSubtractBase = false;
 static void TabBoardCountKill(int uid, bool si);
 static void TabBoardOnPlayerDeath(void* ev);
-static void SkCmd_TabDown(int* cmd);
-static void SkCmd_TabUp(int* cmd);
-static void SkCmd_TabVanillaDown(int* cmd);
-static void SkCmd_TabVanillaUp(int* cmd);
 static void ChapStatsTick();
 static void ChapStatsNativeTick();
 static void ChapStatsNatRelease();
@@ -2245,7 +2239,6 @@ static void ThrowNoticePatch(bool wanted);
 unsigned long g_voiceHudFontId = 0;
 int g_voiceHudFontTall = 0;
 // Skeeto TAB board (自定义 HUD 第 5 页 [7]，设置页 kMenuPageTabBoard)。默认关。
-static bool g_optTabBoard = false;
 static int g_tabBoardScale = 100;
 static bool g_optTabBoardResScale = true; // own res-adaptive (default on); never stacks with master
 // Panel style shared by the TAB board and the chapter stats panel: one struct, one
@@ -2405,13 +2398,11 @@ static const wchar_t* PanelStyleBorderName(int i) {
 	default: return UiText(UiId::PsBorderThin, L"细（默认）");
 	}
 }
-static int g_tabBoardDoubleMs = 280; // double-tap window; INI only (tab_board_double_ms=150..600)
 static bool g_tabBoardSiStatus = true; // SI class / HP / state rows (coop AI SI group, versus infected detail)
 static int g_tabBoardMaxRows = 16;    // 8/12/16/24/32
 static int g_tbCmdDone = 0;           // menu [7]/[8]/[9] digit after a verified TAB bind
 static DWORD g_tbCmdDoneUntil = 0;
 static bool g_tbQuietPaint = false; // board drawn during HUD visual quiet: no material icons
-static bool g_tabBoardShow = false; // Skeeto board currently held open (runtime only)
 // Chapter stats panel (自定义 HUD 第 5 页 [8]，设置页 kMenuPageChapStats)。默认关。
 static bool g_optChapStats = false;
 static int g_chapStatsMaxRows = 8;   // 4/8/12/16
@@ -2718,7 +2709,7 @@ bool HudAnyCustomPaintWanted() {
 	if (g_optThrowNoticeHud) return true;
 	if (g_optVoiceHud) return true;
 	if (g_optKillFeed) return true;
-	if (g_optTabBoard && g_tabBoardShow) return true;
+	if (TabBoardShowing()) return true;
 	if (g_optChapStats || ChapStatsLiveWanted()) return true; // avatar prefetch + held/preview panel
 	if (g_optMateLastLife || g_optMateSave || g_optMateLowHp) return true;
 	const DWORD now = GetTickCount();
@@ -4134,8 +4125,8 @@ void SaveSettings() {
 	fprintf(f, "si_warning_hud_off_x=%d\nsi_warning_hud_off_y=%d\nsi_warning_hud_scale=%d\n", g_siWarnOffX, g_siWarnOffY, g_siWarnScale);
 	// client_tongue_cut_* via SkeetoSettingsSaveAll (tongue_cut)
 	fprintf(f, "tab_board=%d\ntab_board_scale=%d\ntab_board_res_scale=%d\ntab_board_alpha=%d\ntab_board_double_ms=%d\n",
-		g_optTabBoard ? 1 : 0, g_tabBoardScale, g_optTabBoardResScale ? 1 : 0,
-		g_tbStyle.alpha, g_tabBoardDoubleMs);
+		TabBoardEnabled() ? 1 : 0, g_tabBoardScale, g_optTabBoardResScale ? 1 : 0,
+		g_tbStyle.alpha, TabBoardDoubleTapMs());
 	fprintf(f, "tab_board_si_status=%d\ntab_board_max_rows=%d\n", g_tabBoardSiStatus ? 1 : 0, g_tabBoardMaxRows);
 	PanelStyleSave(f, "tab_board_style_", g_tbStyle);
 	fprintf(f, "chapter_stats=%d\nchapter_stats_rows=%d\nchapter_stats_scale=%d\nchapter_stats_res_scale=%d\nchapter_stats_view=%d\nchapter_stats_layout=%d\nchapter_stats_page_sec=%d\nchapter_stats_score=%d\nchapter_stats_score_hud=%d\nchapter_stats_special=%d\nchapter_stats_alpha=%d\n",
@@ -4940,12 +4931,11 @@ static bool LoadSettingsClientUxLine(const char* line, bool* hadDirectorHud) {
 	if (sscanf(line, "si_warning_hud_off_x=%d", &v) == 1) { g_siWarnOffX = v; return true; }
 	if (sscanf(line, "si_warning_hud_off_y=%d", &v) == 1) { g_siWarnOffY = v; return true; }
 	if (sscanf(line, "si_warning_hud_scale=%d", &v) == 1) { g_siWarnScale = v; return true; }
-	if (sscanf(line, "tab_board=%d", &v) == 1) { g_optTabBoard = v != 0; return true; }
+	if (TabBoardLoadInputSetting(line)) return true;
 	if (sscanf(line, "tab_board_scale=%d", &v) == 1) { g_tabBoardScale = HudClampScale(v); return true; }
 	if (sscanf(line, "tab_board_res_scale=%d", &v) == 1) { g_optTabBoardResScale = v != 0; return true; }
 	if (sscanf(line, "tab_board_alpha=%d", &v) == 1) { g_tbStyle.alpha = v < 60 ? 60 : (v > 100 ? 100 : (v / 10) * 10); return true; }
 	if (PanelStyleLoadLine(line, "tab_board_style_", &g_tbStyle)) return true;
-	if (sscanf(line, "tab_board_double_ms=%d", &v) == 1) { g_tabBoardDoubleMs = v < 150 ? 150 : (v > 600 ? 600 : v); return true; }
 	if (sscanf(line, "tab_board_si_status=%d", &v) == 1) { g_tabBoardSiStatus = v != 0; return true; }
 	if (sscanf(line, "tab_board_max_rows=%d", &v) == 1) {
 		g_tabBoardMaxRows = v <= 8 ? 8 : (v <= 12 ? 12 : (v <= 16 ? 16 : (v <= 24 ? 24 : 32)));
@@ -5712,11 +5702,10 @@ static void LoadSettings() {
 	g_siWarnAbs = false; g_siWarnAlign = 4;
 	g_siWarnOffX = 0; g_siWarnOffY = 72; g_siWarnScale = 100;
 	g_optClientTongueCutHud = false;
-	g_optTabBoard = false;
+	TabBoardResetInputDefaults();
 	g_tabBoardScale = 100;
 	g_optTabBoardResScale = true;
 	g_tbStyle = kTabBoardStyleDefault;
-	g_tabBoardDoubleMs = 280;
 	g_tabBoardSiStatus = true;
 	g_tabBoardMaxRows = 16;
 	g_optChapStats = false;
@@ -14686,7 +14675,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	AlarmCarGlowPump(); // SkeetoScript armed alarm-car outlines; closed path is O(1).
 	ClientPerfPump(); // SkeetoScript client perf preset ConVars; throttled pin/restore.
 	LocalNoFallSync();
-	MapHudMissionPump((g_optMapHud || g_optTabBoard || g_optChapStats || EscUiWantsMapInfo()) && SkeetoFeaturesOn() && g_paintInGame.load(std::memory_order_relaxed) ? ReadMpGamemode() : nullptr);
+	MapHudMissionPump((g_optMapHud || TabBoardEnabled() || g_optChapStats || EscUiWantsMapInfo()) && SkeetoFeaturesOn() && g_paintInGame.load(std::memory_order_relaxed) ? ReadMpGamemode() : nullptr);
 	FastLoadGamePump(); // Main/Paint-only configuration; closed path is O(1).
 	if (g_siPresenceResetPending.exchange(false, std::memory_order_acq_rel)) SiPresenceHudResetSample();
 	ThrowNoticeHudPump();
@@ -14809,7 +14798,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		const bool customHudVisible = !HudCustomHidden();
 		const bool worldHudVisible = !g_optHideAllWorldHud && !g_optPauseSampling;
 		const bool scoreHudLayoutPreview = HudMenuPage(kMenuPageChapStatsScoreHud);
-		const bool tabBoardVisible = customHudVisible && ((g_optTabBoard && g_tabBoardShow)
+		const bool tabBoardVisible = customHudVisible && (TabBoardShowing()
 			|| HudMenuPage(kMenuPageTabBoard) || HudMenuPage(kMenuPageTabBoardStyle));
 		// The large chapter/TAB panels otherwise cover smaller HUD previews while
 		// adjusting the score HUD. Put those panels behind their peers only on this
@@ -14940,7 +14929,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		// Text-only and unrelated HUD modules must not inherit material-cache work.
 		// Validate only after this Paint actually requested a cached material.
 		// Chapter stats (held key / settings preview), then the TAB board on top.
-		if (customHudVisible && (g_optChapStats || g_optTabBoard))
+		if (customHudVisible && (g_optChapStats || TabBoardEnabled()))
 			ChapStatsAvatarPrefetch();
 		if (customHudVisible && ChapStatsLiveWanted() && !scoreHudLayoutPreview)
 			ChapStatsPaint(false);
@@ -14953,7 +14942,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		if (g_hudMatTouchedThisPaint)
 			SurfHudMatHealthTick();
 	} else if (g_hudPostMissionQuiet && !gameUiVisible && !HudCustomHidden()
-		&& g_optTabBoard && g_tabBoardShow) {
+		&& TabBoardShowing()) {
 		// Round end / finale / map-enter settle: the moment players want the board.
 		// Text, fills and cached Steam avatars only; no HUD material icons here.
 		// (The chapter stats snapshot already drew in ChapStatsTransitionPaint.)
@@ -28268,7 +28257,7 @@ static void MenuPaintEngine() {
 					break;
 				case CustomHudMenuAction::OpenTabBoard:
 					swprintf_s(buf, 192, UiText(UiId::TabBoardEntryFmt, L"[%d] %s 【进入设置】 %s"), i - start + 1, name,
-						onoff(g_optTabBoard));
+						onoff(TabBoardEnabled()));
 					line(y, cText, buf);
 					break;
 				case CustomHudMenuAction::OpenChapterStats:
@@ -28456,8 +28445,8 @@ static void MenuPaintEngine() {
 				COLORREF rowColor = cText;
 				switch (kTabBoardMenuItems[i].action) {
 				case TabBoardMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(UiId::TabBoardToggle, L"[1] TAB 计分面板 HUD %s"), onoff(g_optTabBoard));
-					rowColor = col(g_optTabBoard);
+					swprintf_s(buf, 192, UiText(UiId::TabBoardToggle, L"[1] TAB 计分面板 HUD %s"), onoff(TabBoardEnabled()));
+					rowColor = col(TabBoardEnabled());
 					break;
 				case TabBoardMenuAction::AdjustScale:
 					swprintf_s(buf, 192, UiText(UiId::TabBoardScaleRow, L"[2] 整体大小 【%d%%】  `-`/`=`"), g_tabBoardScale);
@@ -40290,8 +40279,7 @@ static void MenuProcessKeyImpl(int digit) {
 		if (!item) return;
 		switch (item->action) {
 		case TabBoardMenuAction::Toggle:
-			g_optTabBoard = !g_optTabBoard;
-			TabBoardOnToggle();
+			TabBoardToggle();
 			break;
 		case TabBoardMenuAction::AdjustScale:
 			g_tabBoardScale = CycleStep(g_tabBoardScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
@@ -40343,7 +40331,7 @@ static void MenuProcessKeyImpl(int digit) {
 			return;
 		}
 		SaveSettings();
-		Log("menu: tabBoard=%d scale=%d res=%d si=%d rows=%d", g_optTabBoard ? 1 : 0,
+		Log("menu: tabBoard=%d scale=%d res=%d si=%d rows=%d", TabBoardEnabled() ? 1 : 0,
 			g_tabBoardScale, g_optTabBoardResScale ? 1 : 0,
 			g_tabBoardSiStatus ? 1 : 0, g_tabBoardMaxRows);
 		EngClientCmd("play buttons/button14");
@@ -41786,26 +41774,19 @@ static wchar_t g_tbSpec[200] = {};
 static DWORD g_tbGatherAt = 0;
 static int g_tbGatherGen = 0;
 static int g_tbFitGen = -1;
-// Double-tap timing is per bind command; the two independent keybinds must not cross-trigger.
-static DWORD g_tbLastDownAt[2] = {};
-static bool g_tbHeld = false;
-static DWORD g_tbHeldAt[2] = {};
-static unsigned int g_tbHeldMask = 0;
-static unsigned int g_tbVanillaMask = 0;
-static unsigned int g_tbSkeetoMask = 0;
-static bool g_tbVanillaOn = false;
-
 // ---- kill counters (event ingest; only while the board option is on) --------
 struct TabKillRec { int userid; int ci; int si; int sk; int ciBase; int siBase; bool ckptArmed; };
 static TabKillRec g_tbKills[64];
 static int g_tbKillN = 0;
 
-static void TabBoardKillsClear() { g_tbKillN = 0; }
+void TabBoardKillsClear() { g_tbKillN = 0; }
+void TabBoardRequestGather() { g_tbGatherAt = 0; }
+void TabBoardClearCachedRows() { g_tbRowN = 0; }
 static int TabBoardCreditUid(int uid);
 
 // kind: 0 common, 1 special, 2 survivor (killed by an infected player)
 static void TabBoardCountKindKill(int uid, int kind) {
-	if (!g_optTabBoard || uid <= 0) return;
+	if (!TabBoardEnabled() || uid <= 0) return;
 	uid = TabBoardCreditUid(uid);
 	if (uid <= 0) return;
 	int n = g_tbKillN;
@@ -41855,7 +41836,7 @@ static void TabBoardKillsFor(int uid, int* ci, int* si, int* sk) {
 }
 
 static void TabBoardOnPlayerDeath(void* ev) {
-	if (!g_optTabBoard || !ev) return;
+	if (!TabBoardEnabled() || !ev) return;
 	const int atk = EvInt(ev, "attacker", 0);
 	const int vic = EvInt(ev, "userid", 0);
 	if (atk <= 0 || atk == vic) return;
@@ -42199,7 +42180,7 @@ static int TabAvatarFetchOne(void* fr, void* ut, uint32_t acct, int uni,
 // Collect live human friendsIDs, then Steam-poll a fair subset. Do not refresh
 // lastUse on already-ready rows — that starved late joiners under LRU eviction.
 static void TabAvatarFetch(int maxWork) {
-	if (!(g_optTabBoard || g_optChapStats) || !g_engine || !EngInGame() || EngDrawingLoading()) return;
+	if (!(TabBoardEnabled() || g_optChapStats) || !g_engine || !EngInGame() || EngDrawingLoading()) return;
 	if (maxWork < 1) maxWork = 1;
 	if (!TabSteamBind()) return;
 	void* fr = nullptr;
@@ -42315,121 +42296,6 @@ static int TabAvatarTex(uint32_t acct) {
 	if (!a || a->texPlus1 <= 0) return -1;
 	if (a->state == kTabAvReady || a->state == kTabAvRgba) return a->texPlus1 - 1;
 	return -1;
-}
-
-// ---- commands ----------------------------------------------------------------
-// Board usable right now. Post-mission quiet still counts: the board draws
-// then without material icons. GameUI on
-// top (ESC menu, loading curtain) does not: the key falls back to +showscores.
-static bool TabBoardActive() {
-	return g_optTabBoard && !HudCustomHidden() && SkeetoFeaturesOn()
-		&& g_engine && EngInGame() && !EngDrawingLoading()
-		&& !g_paintGameUiVisible.load(std::memory_order_relaxed);
-}
-
-static void TabBoardSetVanilla(bool on) {
-	if (on == g_tbVanillaOn) return;
-	g_tbVanillaOn = on;
-	EngClientCmdUnrestricted(on ? "+showscores" : "-showscores");
-}
-
-static void TabBoardApplyHeld() {
-	g_tbHeld = g_tbHeldMask != 0;
-	const bool skeeto = TabBoardActive() && ((g_tbSkeetoMask & g_tbHeldMask) != 0);
-	g_tabBoardShow = skeeto;
-	TabBoardSetVanilla(!skeeto && ((g_tbVanillaMask & g_tbHeldMask) != 0));
-}
-
-static void TabBoardDown(bool skeetoFirst, int source) {
-	if (source < 1 || source > 2) return;
-	const unsigned int bit = 1u << (source - 1);
-	const int slot = source - 1;
-	const DWORD now = GetTickCount();
-	// Separate commands can both be present in a user's config; suppress repeats
-	// per source so one held key cannot swallow the other source's press.
-	if (g_tbHeldMask & bit) {
-		if ((now - g_tbHeldAt[slot]) < 600u) {
-			g_tbHeldAt[slot] = now;
-			return;
-		}
-		g_tbHeldMask &= ~bit;
-		g_tbVanillaMask &= ~bit;
-		g_tbSkeetoMask &= ~bit;
-	}
-	if (!TabBoardActive()) {
-		// Transparent fallback: behave exactly like a +showscores binding.
-		g_tbLastDownAt[slot] = 0;
-		g_tbHeldMask |= bit;
-		g_tbVanillaMask |= bit;
-		g_tbSkeetoMask &= ~bit;
-		g_tbHeldAt[slot] = now;
-		TabBoardApplyHeld();
-		return;
-	}
-	const DWORD dblMs = (DWORD)(g_tabBoardDoubleMs < 150 ? 150 : (g_tabBoardDoubleMs > 600 ? 600 : g_tabBoardDoubleMs));
-	const bool dbl = g_tbLastDownAt[slot] && (now - g_tbLastDownAt[slot]) <= dblMs;
-	g_tbLastDownAt[slot] = dbl ? 0 : now;
-	const bool skeeto = dbl ? !skeetoFirst : skeetoFirst;
-	g_tbHeldMask |= bit;
-	g_tbHeldAt[slot] = now;
-	if (skeeto) {
-		g_tbSkeetoMask |= bit;
-		g_tbVanillaMask &= ~bit;
-		g_tbGatherAt = 0;
-	} else {
-		g_tbVanillaMask |= bit;
-		g_tbSkeetoMask &= ~bit;
-	}
-	TabBoardApplyHeld();
-	// No Steam work on key-down: prefetch runs on Paint. Upload happens while drawn.
-}
-
-static void TabBoardUp(int source) {
-	if (source < 1 || source > 2) return;
-	const unsigned int bit = 1u << (source - 1);
-	if (!(g_tbHeldMask & bit)) return;
-	g_tbHeldMask &= ~bit;
-	g_tbVanillaMask &= ~bit;
-	g_tbSkeetoMask &= ~bit;
-	TabBoardApplyHeld();
-}
-
-static void SkCmd_TabDown(int*) { TabBoardDown(true, 1); }
-static void SkCmd_TabUp(int*) { TabBoardUp(1); }
-static void SkCmd_TabVanillaDown(int*) { TabBoardDown(false, 2); }
-static void SkCmd_TabVanillaUp(int*) { TabBoardUp(2); }
-
-static void TabBoardClearHeld() {
-	g_tbHeldMask = 0;
-	g_tbVanillaMask = 0;
-	g_tbSkeetoMask = 0;
-	g_tbHeldAt[0] = g_tbHeldAt[1] = 0;
-	g_tbLastDownAt[0] = g_tbLastDownAt[1] = 0;
-	g_tbHeld = false;
-	g_tabBoardShow = false;
-	TabBoardSetVanilla(false);
-}
-
-static void TabBoardOnToggle() {
-	g_tabBoardShow = false;
-	g_tbGatherAt = 0;
-	g_tbRowN = 0;
-	if (!g_optTabBoard) {
-		TabBoardClearHeld();
-		TabBoardKillsClear();
-	}
-}
-
-// Cheap per-paint guard: drop the Skeeto board when it can no longer be shown.
-static void TabBoardTick() {
-	if (!g_tabBoardShow && !g_tbHeld && !g_tbVanillaOn) return;
-	if (TabBoardActive()) return;
-	g_tabBoardShow = false;
-	g_tbRowN = 0;
-	// Map change / disconnect: drop the held latch so a missed release can't stick.
-	if (!g_engine || !EngInGame() || EngDrawingLoading()) {
-		TabBoardClearHeld();
-	}
 }
 
 // ---- sampling ----------------------------------------------------------------
@@ -43158,7 +43024,7 @@ static void PanelStyleDrawFrame(const PanelStyleColors& ps, int x0, int y0, int 
 
 static void TabBoardPaint() {
 	const bool preview = HudMenuPage(kMenuPageTabBoard) || HudMenuPage(kMenuPageTabBoardStyle);
-	if (!preview && !(g_optTabBoard && g_tabBoardShow)) return;
+	if (!preview && !TabBoardShowing()) return;
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || EngDrawingLoading() || !MenuEnsureSurf()) return;
 	int sw = 0, sh = 0;
@@ -44268,7 +44134,7 @@ static void ChapStatsRequestFreeze() {
 // Special ops and toasts stay on the event path.
 static void ChapStatsCkptPaintPump() {
 	const bool wantChap = g_optChapStats;
-	const bool wantTab = g_optTabBoard;
+	const bool wantTab = TabBoardEnabled();
 	if (!wantChap && !wantTab) return;
 	if (!CkptZombieKillsReady()) return;
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()
@@ -45226,7 +45092,7 @@ static void ChapStatsOnToggle() {
 // together once Steam answers.
 static DWORD g_csAvAt = 0;
 static void ChapStatsAvatarPrefetch() {
-	if (!(g_optTabBoard || g_optChapStats)) return;
+	if (!(TabBoardEnabled() || g_optChapStats)) return;
 	const DWORD now = GetTickCount();
 	if (g_csAvAt && (LONG)(now - g_csAvAt) < (LONG)kTabAvTickMs) return;
 	g_csAvAt = now;
@@ -56101,7 +55967,7 @@ static void HandleEvent(void* ev) {
 	}
 	else if (!strcmp(n, "infected_death")) {
 		OnInfectedDeath(ev);
-		if (g_optTabBoard) {
+		if (TabBoardEnabled()) {
 			const int atk = EvInt(ev, "attacker", 0);
 			if (!CkptZombieKillsReady()) {
 				TabBoardCountKill(atk, false);

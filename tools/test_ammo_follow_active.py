@@ -13,7 +13,9 @@ static bool g_optAmmoHud=true,g_optAmmoHudSecClip=true,g_optAmmoHudClipOnly=fals
 static bool preview=false,layout=false,quiet=false;
 static std::atomic_bool g_run{true};
 static void* g_engine=(void*)1;
-static int g_ammoHudScale=100;static unsigned long g_ammoFontId=1;
+static int g_ammoHudScale=100,g_ammoHudFont=16,g_ammoHudLayoutFont=16;
+static int g_ammoFontTall=16,g_ammoFontSmTall=14;
+static unsigned long g_ammoFontId=1,g_ammoFontSmId=2;
 static int g_offActiveWeapon=0,held=100;
 static int mask=0,primaryReads=0,secondaryReads=0,shownClip=-1,shownReserve=-1,shownSide=-1;
 struct TeamHudSlot{int wep=1,side=2,priWepIdx=100,sideWepIdx=101,clip=-1,ammo=-1,sideClip=-1;};
@@ -24,7 +26,13 @@ static bool HudLayoutPeer(bool opt,int){return layout&&opt&&!preview;}
 static bool IdleSwapHudQuietActive(){return quiet;}
 static bool SkeetoFeaturesOn(){return true;}
 static bool EngInGame(){return true;}static bool EngDrawingLoading(){return false;}
-static bool MenuEnsureSurf(){return true;}static void AmmoHudEnsureFonts(){}
+static bool MenuEnsureSurf(){return true;}
+static void ClampAmmoHud(){}
+static int HudScalePx(int size,int scale){return size*scale/100;}
+static int HudSmLayoutBase(int size){return size-2;}
+static unsigned long HudAcquireLayoutFont(int size,unsigned long* id,int* tall,int){
+ *tall=size;return *id=1;
+}
 static bool SurfGetScreenSize(int* w,int* h){*w=1920;*h=1080;return true;}
 static int EngLocal(){return 1;}static void* EntGet(int){return &held;}
 static bool EntReadable(void*){return true;}static bool PtrCommitted(void*){return true;}
@@ -38,6 +46,7 @@ static void TeamHudReadGunAmmo(void*,int index,int,int* clip,int* reserve){
  else {++secondaryReads;*clip=15;}
 }
 static bool g_optTabBoard=true,g_tabBoardShow=false,g_optChapStats=true,g_csHeld=false;
+static bool TabBoardShowing(){return g_optTabBoard&&g_tabBoardShow;}
 static int page=99;
 enum{ kMenuPageTabBoard=10,kMenuPageTabBoardStyle=11,kMenuPageChapStats=12,kMenuPageChapStatsStyle=13,kMenuPageChapStatsSize=14,kMenuPageChapStatsDisplay=15};
 static bool PanelMenuPage(int p){return page==p;}
