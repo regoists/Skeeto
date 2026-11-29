@@ -108,7 +108,7 @@ This table is the single maintained place for file responsibilities and search e
 | Kill streak HUD | `core/skeeto_killstreak_hud.cpp/.h` + `core/skeeto_killstreak_hud_externs.h`（菜单/音效扫描留 `client_runtime`） | `KillStreakHud*` |
 | 网络状态 HUD | `core/skeeto_netgraph_hud.cpp/.h` + `core/skeeto_netgraph_hud_externs.h`（独立编译，设置已登记，菜单留 `client_runtime`） | `NetGraphHudPaint` / `NetGraphHudClearSample` |
 | 世界时钟 HUD | `core/skeeto_clock_hud.cpp/.h` + `core/skeeto_clock_hud_externs.h`（独立编译，设置已登记，菜单留 `client_runtime`） | `ClockPaintHud` |
-| Settings / menu page registries | `core/skeeto_settings_registry.*`, `core/skeeto_menu_page_registry.*` | `SkeetoSettings*` / `SkeetoMenuPage*` |
+| Module settings registry | `core/skeeto_settings_registry.*` | `SkeetoSettings*` |
 | Supply radar classic artwork data | `core/skeeto_navigation/supply_radar/classic_hud_artwork.cpp` | `classic_hud_artwork::*` |
 | Anti-crash patch integration | `core/skeeto_client_runtime.cpp` | `CrashGuard*` |
 | Cache offload and reclaim | `core/skeeto_cache_offload.cpp/.h`, `core/skeeto_cache_protocol.h`, `cache_host/skeeto_cache_host.cpp` | `skeeto_cache::StartWorker / Pump / RequestReclaim / StopWorker` |

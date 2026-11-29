@@ -93,8 +93,10 @@ class DiscoveryCatalog(unittest.TestCase):
             "NavReload": {(86, 0, 4)},
             "NavWorldEdit": {(86, 0, 7)},
             "RadarHomeChanges": {(0, 2, 4)},
-            # TabBoard OpenStyle uses [%d] + shared style-page paint; catalog keeps ChapStats style root.
-            "PanelStyleEntry": {(83, 0, 0)},
+            "PanelStyleEntry": {(82, 0, 0), (83, 0, 0)},
+            "TabBoardRestoreTab": {(80, 0, 7)},
+            "TabBoardBindTab": {(80, 0, 8)},
+            "TabBoardBindVanillaTab": {(80, 0, 9)},
             "RadarLabel4": {(116, 0, 5)},
             "RadarFilterEntry": {(117, 0, 0)},
             "RadarItem1": {(117, 0, 1)},

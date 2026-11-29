@@ -412,19 +412,19 @@ assert "case kMenuPageWorldNamesColor: return MenuPageCountForItems(SinglePageMe
 assert re.findall(r"ChapStatsMenuAction::(\w+)", chap_stats_items) == [
     "ToggleEnabled", "ToggleScore", "CycleLayout", "OpenScoreHud", "OpenStyle", "OpenSize", "OpenDisplay", "CyclePageDuration",
 ]
-assert "kChapStatsMenuItems[i].action" in PROXY and "SinglePageMenuItemAt(kChapStatsMenuItems, g_menuSub, digit)" in PROXY
+assert "const auto& row = kChapStatsMenuItems[i];" in PROXY and "SinglePageMenuItemAt(kChapStatsMenuItems, g_menuSub, digit)" in PROXY
 assert "case kMenuPageChapStats: return MenuPageCountForItems(SinglePageMenuItemCount(kChapStatsMenuItems));" in PROXY
 assert re.findall(r"ChapStatsSizeMenuAction::(\w+)", chap_stats_size_items) == ["AdjustScale", "ToggleResolutionScale"]
-assert "kChapStatsSizeMenuItems[i].action" in PROXY and "SinglePageMenuItemAt(kChapStatsSizeMenuItems, g_menuSub, digit)" in PROXY
+assert "const auto& row = kChapStatsSizeMenuItems[i];" in PROXY and "SinglePageMenuItemAt(kChapStatsSizeMenuItems, g_menuSub, digit)" in PROXY
 assert "case kMenuPageChapStatsSize: return MenuPageCountForItems(SinglePageMenuItemCount(kChapStatsSizeMenuItems));" in PROXY
 assert re.findall(r"ChapStatsDisplayMenuAction::(\w+)", chap_stats_display_items) == [
     "CycleRows", "CycleView", "ToggleOverview", "ToggleKills", "ToggleDamage",
     "ToggleSpecialInfected", "ToggleTeam", "ToggleSpecial",
 ]
-assert "kChapStatsDisplayMenuItems[i].action" in PROXY and "SinglePageMenuItemAt(kChapStatsDisplayMenuItems, g_menuSub, digit)" in PROXY
+assert "const auto& row = kChapStatsDisplayMenuItems[i];" in PROXY and "SinglePageMenuItemAt(kChapStatsDisplayMenuItems, g_menuSub, digit)" in PROXY
 assert "case kMenuPageChapStatsDisplay: return MenuPageCountForItems(SinglePageMenuItemCount(kChapStatsDisplayMenuItems));" in PROXY
 assert re.findall(r"ChapStatsScoreHudMenuAction::(\w+)", chap_stats_score_items) == ["ToggleEnabled", "AdjustScale", "ResetPosition"]
-assert "kChapStatsScoreHudMenuItems[i].action" in PROXY and "SinglePageMenuItemAt(kChapStatsScoreHudMenuItems, g_menuSub, digit)" in PROXY
+assert "const auto& row = kChapStatsScoreHudMenuItems[i];" in PROXY and "SinglePageMenuItemAt(kChapStatsScoreHudMenuItems, g_menuSub, digit)" in PROXY
 assert "case kMenuPageChapStatsScoreHud: return MenuPageCountForItems(SinglePageMenuItemCount(kChapStatsScoreHudMenuItems));" in PROXY
 
 assert re.findall(r"LocalListenMenuAction::(\w+)", local_listen_items) == [

@@ -49,8 +49,8 @@
 | Mature-2 | TAB/KillFeed/TPS/ClientUx 升真 TU | KillFeed、多项 ClientUx、NetGraph 和 Clock 等已独立链接。TAB 的双绑定、显示状态和原生面板切换已独立，行采集、绘制及共享头像仍在总线。TPS、SiPresence（TabPr）与 LaserRound（Recv）仍在总线。 |
 | Mature-3 | menu bundle / MainUi/EscUi；editor.h 去实现 | 编辑器头文件已收窄，对应 `.cpp` 由 `client_runtime` 各包含一次，仍属同一 TU。菜单和 UI 调度仍在总线。 |
 | Mature-4 | `core/` 按域目录；artwork 出头文件 | **骨架完成，域文件未迁**。`DOMAIN_LAYOUT.md` 记录目标，工作区域目录只有 README 占位。`classic_hud_artwork.cpp` 已从头文件抽出并独立编译。 |
-| Mature-5 | Settings/菜单登记表 | **进行中**。两套登记表已入链，NetGraph、Clock、RouteProgress 等已搬入 settings 登记表；Memory/SiPresence 仅迁设置，Tank/尸潮提示的布局键仍由总线保存。`MemoryHudLoadSetting` 保留 l4n 迁移。 |
-| 暂缓强拆 | MenuPaintEngine 整坨、整份 SaveSettings 直至登记表覆盖全部键 | 登记表骨架已接入；总线内脏 fprintf/sscanf 继续按模块迁入 |
+| Mature-5 | 设置登记表与菜单描述表 | **进行中**。NetGraph、Clock 和 RouteProgress 等已接入设置登记表。TAB 和章节统计的五个设置页共用绘制、输入与目录描述表。无消费者的旧菜单登记表已移除。 |
+| 暂缓强拆 | MenuPaintEngine 与 SaveSettings 整体迁移 | 总线内剩余菜单与设置继续按实际所有权迁移 |
 
 ## 当前文件地图（proxy / bus）
 
@@ -65,7 +65,7 @@
 | `skeeto_proxy_bridge.h` | 卫星 TU 窄桥（内核符号；业务 opt 不进此头） |
 | `skeeto_engine_helpers.h` / `skeeto_surf_helpers.h` | 引擎读写 / Surf 绘制契约声明（定义仍在 bus） |
 | `skeeto_vgui_panel.h` / `skeeto_killfeed_types.h` | 面板接口与 KillFeed 共用类型；面板实现仍在总线 |
-| `skeeto_settings_registry.*` / `skeeto_menu_page_registry.*` | Settings/菜单登记表 |
+| `skeeto_settings_registry.*` | 模块设置登记表 |
 | `skeeto_style.cpp/.h` | TAB 与章节统计共用的面板样式 |
 | `skeeto_tab_input.cpp/.h` | **已链接**，持有 TAB 开关、双击设置及两组绑定状态，按现有游戏线程路径切换 Skeeto 面板和原生计分板。定向验证为 `tools/test_tab_input.py` |
 | `skeeto_chapstats_model.cpp/.h` | **已链接**，持有章节统计记录与结算快照，负责槽位、同名处理、快照合并和计分 |

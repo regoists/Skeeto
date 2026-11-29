@@ -150,7 +150,7 @@ TABLES = {
 CATALOG_EXCLUDE = frozenset({
     "kElimHudMenuItems", "kTeamHealthMenuItems", "kKillFeedMenuItems",
     "kNetGraphHudMenuItems", "kMemoryHudMenuItems", "kAdrenalineHudMenuItems",
-    "kTongueCutHudMenuItems", "kTabBoardMenuItems", "kVoiceHudMenuItems",
+    "kTongueCutHudMenuItems", "kVoiceHudMenuItems",
     "kUpgradeAmmoHudMenuItems", "kBwSelfHudMenuItems", "kMateAlertMenuItems",
     "kWitchStartleHudMenuItems", "kLaserRoundNoticeMenuItems",
     "kTankSpawnNoticeMenuItems", "kTankRockNoticeMenuItems",

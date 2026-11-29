@@ -65,6 +65,10 @@ int main(){
  Select(mirror);assert(g_menuPage==kMenuPageViewModel&&g_menuSub==0&&g_menuPagePrev==g_menuPage);
  assert(actions==0&&wcsstr(MenuDiscoveryHeading(L"title"),L"[2]"));
  MenuProcessKey(0);assert(g_menuPage==kMenuPageSearch&&!wcscmp(g_menuSearch.query,L"viewmodel 镜像"));
+ // The TAB style descriptor is a passive page jump with a normal search return.
+ Select(Find(L"面板样式",kMenuPageTabBoardStyle));
+ assert(g_menuPage==kMenuPageTabBoardStyle&&g_menuSub==0&&actions==0);
+ MenuProcessKey(0);assert(g_menuPage==kMenuPageSearch&&!wcscmp(g_menuSearch.query,L"viewmodel 镜像"));
  // A paged result preserves list position and never calls its settings key.
  g_menuSearch.Search(L"");++g_menuDiscoveryRevision;g_menuSub=3;
  const int savedCount=g_menuSearch.count;const int selected=g_menuSearch.results[3*kMenuDiscoveryPerPage].index;

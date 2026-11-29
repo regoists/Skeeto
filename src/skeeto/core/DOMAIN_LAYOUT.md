@@ -6,7 +6,7 @@ Mature-4 骨架完成，域文件未迁。待迁模块仍平铺在 `src/skeeto/c
 | Dir | Current flat owners |
 | --- | --- |
 | bus/ | `skeeto_proxy.cpp`（DllMain 转发）、`skeeto_client_runtime.*`、窄桥 `skeeto_proxy_bridge.h`、`skeeto_engine_helpers.h`、`skeeto_surf_helpers.h`、host/runtime/memread |
-| menu/ | `skeeto_menu_pages.h`、`skeeto_menu_page_registry.*`；editor：`skeeto_mainui_editor.cpp` + 薄 `.h`、`skeeto_escui_editor.cpp` + 薄 `.h` |
+| menu/ | `skeeto_menu_pages.h`、编号菜单描述表；editor：`skeeto_mainui_editor.cpp` + 薄 `.h`、`skeeto_escui_editor.cpp` + 薄 `.h` |
 | settings/ | `skeeto_settings_registry.*`；`skeeto_memory_si_settings.cpp`（memory/si_presence 键） |
 | clientux/ | **已链真 TU**：`skeeto_dsp_lock.*`、`skeeto_idle_flashlight.*`、`skeeto_acid_outline.*`、`skeeto_throw_land.*`、`skeeto_tank_predict.*`、`skeeto_no_corpse.*`、`skeeto_screenfade.*`、`skeeto_script_extras.*`、`skeeto_tongue_cut.*`、`skeeto_hold_to_fire.*`、`skeeto_stagger_hud.*`、`skeeto_freecam_fpb.*` |
 | killfeed/ | `skeeto_killfeed_types.h`；**已链** `skeeto_killfeed_mod.*`；`skeeto_killfeed.cpp` **未入链**（防双定义） |
