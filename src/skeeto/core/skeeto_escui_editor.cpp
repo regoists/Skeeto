@@ -77,7 +77,7 @@ static int EscUiButtonState(const skesc::Item& b){
     if(b.action!=skesc::kCommand)return -1;
     if(!_stricmp(b.parameter,"skeeto_hud_toggle"))return g_optPauseSampling?(g_optHideAllCustomHud?5:4):g_optHideAllCustomHud?1:0;
     if(!_stricmp(b.parameter,"skeeto_world_hud_toggle"))return g_optPauseSampling?(g_optHideAllWorldHud?5:4):g_optHideAllWorldHud?1:0;
-    if(!_stricmp(b.parameter,"skeeto_xhair_toggle"))return g_optHideAllXhair?1:0;
+    if(!_stricmp(b.parameter,"skeeto_xhair_toggle"))return g_xhairSettings.hideAll?1:0;
     if(!_stricmp(b.parameter,"skeeto_hud_pause"))return g_optPauseSampling?3:2;
     return -1;
 }

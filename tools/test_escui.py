@@ -124,7 +124,8 @@ static bool MainUiServicesOpen(int,const char*){++openedFolders;return true;}
 static void MenuMarkDirty(){}
 static bool g_escUiMulti[skesc::kMaxItems]{};
 static bool g_escUiMapInfoWanted=false;
-static bool g_optPauseSampling=false,g_optHideAllCustomHud=false,g_optHideAllWorldHud=false,g_optHideAllXhair=false;
+static bool g_optPauseSampling=false,g_optHideAllCustomHud=false,g_optHideAllWorldHud=false;
+XhairSettings g_xhairSettings;
 static int extrasClosed=0;
 static void EscUiExtrasClose(){++extrasClosed;}
 
@@ -150,6 +151,10 @@ static void check_editor(){
     assert(EscUiButtonState(toggle)==0);g_optPauseSampling=true;assert(EscUiButtonState(toggle)==4);
     g_optHideAllCustomHud=true;assert(EscUiButtonState(toggle)==5);g_optPauseSampling=false;assert(EscUiButtonState(toggle)==1);
     g_optHideAllCustomHud=false;
+    strcpy_s(toggle.parameter,"skeeto_xhair_toggle");
+    assert(EscUiButtonState(toggle)==0);
+    g_xhairSettings.hideAll=true;assert(EscUiButtonState(toggle)==1);
+    g_xhairSettings.hideAll=false;
     g_escUiLayout=skesc::Defaults();EscUiBeginEditor();g_escUiDraft.items[0].x=500;
     EscUiEditorAction(EscUiEditAction::Cancel);assert(g_escUiLayout.items[0].x==32&&!g_escUiDraftAvailable);
     EscUiBeginEditor();g_escUiDraft.items[0].x=600;EscUiAbortEditor();EscUiBeginEditor();
@@ -190,7 +195,7 @@ static void check_editor(){
 '''
     source = source.replace("int main() {", "void check_editor();\nint main() {\ncheck_editor();")
     harness = harness.replace("static void check_editor(){", "void check_editor(){")
-    source += '\n' + harness
+    source += '\n#include "' + (layout.parent / "skeeto_xhair_style.h").as_posix() + '"\n' + harness
     vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
     vs = subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires",
                                   "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property",

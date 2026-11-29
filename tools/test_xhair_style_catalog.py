@@ -1,16 +1,114 @@
+import os
 import re
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PROXY = ROOT / "src/skeeto/core/skeeto_client_runtime.cpp"
+CORE = ROOT / "src/skeeto/core"
+STYLE = CORE / "skeeto_xhair_style.cpp"
+
+FIXTURE = r'''
+#include <Windows.h>
+#include <gdiplus.h>
+#include "skeeto_xhair_style.h"
+#include <cassert>
+#include <cstring>
+
+HWND g_gameHwnd = nullptr;
+
+static void Load(FILE* f) {
+    XhairResetSettingsDefaults();
+    XhairLoadContext ctx;
+    char line[256];
+    while (fgets(line, sizeof(line), f)) XhairLoadSetting(line, ctx);
+    XhairFinishLoading(ctx);
+    ClampXhair();
+}
+
+static void LoadText(const char* text) {
+    FILE* f = fopen("settings.ini", "w+");
+    assert(f && fputs(text, f) >= 0);
+    rewind(f);
+    Load(f);
+    assert(fclose(f) == 0);
+}
+
+static void CheckSettings() {
+    const auto& s = g_xhairSettings;
+    assert(!s.enabled && s.ringEnabled && s.hideAll && s.hideOnReach && g_optGunDebugSpread);
+    assert(s.ringMode == 2 && s.ringAlpha == 100);
+    assert(s.thirdPersonEnabled && s.thirdPersonStyle == 3 && s.thirdPersonSize == 60);
+    assert(s.textureEnabled && s.textureFullscreen && s.textureSize == 145);
+    assert(!strcmp(s.textureMaterial, "scope/test"));
+    assert(s.style == 19 && XhairT().length == 24 && XhairT().dot == 7);
+    assert(XhairT().size == 50 && XhairT().alpha == 10);
+}
+
+int main() {
+    LoadText("");
+    assert(!g_xhairSettings.enabled && g_xhairSettings.style == 1 && XhairT().dot == 3);
+    LoadText("xhair_length=16\nxhair_dot=11\nxhair_style=2\n"
+             "xhair_tex_mat=vgui/gfx/vgui/crosshair\nxhair_tex_full=1\n");
+    assert(XhairT().length == 16 && XhairT().dot == 4);
+    assert(!g_xhairSettings.textureMaterial[0] && !g_xhairSettings.textureFullscreen);
+
+    LoadText("xhair=1\nxhair=0\nXHAIR=1\nxhair_ring=1\nxhair_ring_mode=1\nxhair_ring_alpha=999\n"
+             "xhair_hide_all=1\nxhair_hide_on_reach=1\nxhair_gun_debug_spread=1\n"
+             "xhair_thirdperson_fix=1\nxhair_tp_style=999\nxhair_tp_size=1\n"
+             "xhair_style=19\nxhair_length=3\nxhair_p20=1,100,8,4,2,0,1,100\n"
+             "xhair_p19=7,12,999,3,2,7,1,1\n"
+             "xhair_tex=1\nxhair_tex_size=180\nxhair_tex_mat=scope/test\n"
+             "xhair_tex_t0=scope/test,145,1\nxhair_tex_t1=scope/test,180,0");
+    CheckSettings();
+    FILE* f = fopen("settings.ini", "w+");
+    assert(f);
+    TexXhairRememberCurrent();
+    XhairSavePrimarySettings(f);
+    XhairSaveDebugSpreadSetting(f);
+    XhairSaveVisibilitySettings(f);
+    XhairSaveStyleSettings(f);
+    rewind(f);
+    Load(f);
+    assert(fclose(f) == 0);
+    CheckSettings();
+    XhairResetCurrentStyle();
+    assert(XhairT().length == 8 && XhairT().dot == 3 && XhairT().alpha == 100);
+
+    Gdiplus::GdiplusStartupInput in;
+    ULONG_PTR token = 0;
+    assert(Gdiplus::GdiplusStartup(&token, &in, nullptr) == Gdiplus::Ok);
+    XhairSetDrawHeight(1080);
+    for (int style = 0; style < kXhairStyleCount; ++style) {
+        g_xhairSettings.style = style;
+        XhairResetCurrentStyle();
+        const int size = XhairWantWin();
+        assert(size >= 32 && size <= 512);
+        Gdiplus::Bitmap bmp(size, size, PixelFormat32bppPARGB);
+        {
+            Gdiplus::Graphics gfx(&bmp);
+            gfx.Clear(Gdiplus::Color(0, 0, 0, 0));
+            XhairDrawAll(gfx, size * .5f, size * .5f);
+            assert(gfx.GetLastStatus() == Gdiplus::Ok);
+        }
+        Gdiplus::Color pixel;
+        bool painted = false;
+        for (int y = 0; y < size && !painted; ++y)
+            for (int x = 0; x < size && !painted; ++x)
+                painted = bmp.GetPixel(x, y, &pixel) == Gdiplus::Ok && pixel.GetAlpha() != 0;
+        assert(painted);
+    }
+    Gdiplus::GdiplusShutdown(token);
+}
+'''
 
 
 class XhairStyleCatalogChecks(unittest.TestCase):
     def test_x_variants_are_appended_with_factory_tunes_and_draw_cases(self):
-        source = PROXY.read_text(encoding="utf-8-sig")
-        count_match = re.search(r"kXhairStyleCount\s*=\s*(\d+)", source)
+        source = STYLE.read_text(encoding="utf-8-sig")
+        count_match = re.search(r"kXhairStyleCount\s*=\s*(\d+)", STYLE.with_suffix(".h").read_text())
         self.assertIsNotNone(count_match)
         count = int(count_match.group(1))
 
@@ -33,7 +131,7 @@ class XhairStyleCatalogChecks(unittest.TestCase):
         self.assertEqual(count, len(tunes))
 
         draw_match = re.search(
-            r"static void XhairDrawAll\(.*?\n\}(?=\n\nstatic int XhairStyleSig)",
+            r"void XhairDrawAll\(.*?\n\}(?=\n\nint XhairStyleSig)",
             source,
             re.S,
         )
@@ -54,6 +152,24 @@ class XhairStyleCatalogChecks(unittest.TestCase):
         self.assertIn("XhairCircleAA", cases[18])
         self.assertIn("XhairCircleAA", cases[19])
         self.assertIn("maybeDot();", cases[19])
+
+    def test_settings_roundtrip_and_factory_render(self):
+        vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
+        vs = Path(subprocess.check_output([
+            str(vswhere), "-latest", "-products", "*", "-requires",
+            "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath",
+        ], text=True).strip())
+        with tempfile.TemporaryDirectory(prefix="skeeto-xhair-style-") as temp:
+            work = Path(temp)
+            (work / "fixture.cpp").write_text(FIXTURE, encoding="utf-8")
+            (work / "compile.bat").write_text(
+                f'@echo off\ncall "{vs / "VC/Auxiliary/Build/vcvarsall.bat"}" x86 >nul\n'
+                f'cl /nologo /EHsc /std:c++17 /utf-8 /I "{CORE}" fixture.cpp "{STYLE}" '
+                'user32.lib gdi32.lib gdiplus.lib\n',
+                encoding="utf-8",
+            )
+            subprocess.run(["cmd", "/d", "/c", "compile.bat"], cwd=work, check=True)
+            subprocess.run([str(work / "fixture.exe")], cwd=work, check=True, timeout=10)
 
 
 if __name__ == "__main__":

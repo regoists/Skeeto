@@ -55,6 +55,7 @@
 #include <gdiplus.h>
 #include "skeeto_overlay_window.h"
 #include "skeeto_xhair_window.h"
+#include "skeeto_xhair_style.h"
 #ifdef _MSC_VER
 #pragma comment(lib, "gdiplus.lib")
 #pragma comment(lib, "ole32.lib")
@@ -449,160 +450,12 @@ static constexpr int kPtWarmCap = 256;
 static char g_ptWarmName[kPtWarmCap][64]{};
 static int g_ptWarmCount = 0;
 
-// Overlay crosshair (Win32 layered window, Crosshair X-style). Default off = vanilla HUD.
-// Each style keeps its own tune; factory defaults below are the Reset target.
-static constexpr int kXhairStyleCount = 20;
-struct XhairTune {
-	int color, size, length, gap, thick, dot, outline, alpha;
-};
-static constexpr UiTextList<kXhairStyleCount> kXhairStyleNames = {{
-		{UiId::Text_c1adb402, L"十字"},
-		{UiId::Text_fabef1d2, L"十字+点"},
-		{UiId::Text_3b27f5aa, L"点"},
-		{UiId::Text_3c9a35e5, L"圆环"},
-		{UiId::Text_02ead771, L"圆环+点"},
-		{UiId::Text_021696c7, L"圆环+十字"},
-		{UiId::Text_42512f45, L"T字"},
-		{UiId::Text_c183ba6c, L"T字+点"},
-		{UiId::Text_4073da1a, L"方框"},
-		{UiId::Text_a85e33af, L"方框+点"},
-		{UiId::Text_f284ad89, L"菱形"},
-		{UiId::Text_a8540134, L"人字"},
-		{UiId::Text_bcf873e9, L"四角"},
-		{UiId::Text_f3685d71, L"双环"},
-		{UiId::Text_ff08f7db, L"横线"},
-		{UiId::Text_8197cb27, L"三角"},
-		{UiId::XhairStyleX, L"X字形"},
-		{UiId::XhairStyleXDot, L"X字形+点"},
-		{UiId::XhairStyleXRing, L"X字形+圆环"},
-		{UiId::XhairStyleXRingDot, L"X字形+圆环+点"}
-	}};
-// color, size%, length, gap, thick, center-dot, outline, alpha
-static const XhairTune kXhairFactory[kXhairStyleCount] = {
-	{ 2, 100, 8, 4, 2, 0, 1, 100 }, // 十字
-	{ 2, 100, 8, 4, 2, 3, 1, 100 }, // 十字+点
-	{ 2, 100, 8, 0, 2, 4, 1, 100 }, // 点
-	{ 2, 100, 7, 0, 2, 0, 1, 100 }, // 圆环
-	{ 2, 100, 7, 0, 2, 3, 1, 100 }, // 圆环+点
-	{ 2, 100, 7, 3, 2, 0, 1, 100 }, // 圆环+十字
-	{ 2, 100, 8, 4, 2, 0, 1, 100 }, // T字
-	{ 2, 100, 8, 4, 2, 3, 1, 100 }, // T字+点
-	{ 2, 100, 6, 2, 2, 0, 1, 100 }, // 方框
-	{ 2, 100, 6, 2, 2, 3, 1, 100 }, // 方框+点
-	{ 2, 100, 7, 0, 2, 0, 1, 100 }, // 菱形
-	{ 2, 100, 8, 2, 2, 0, 1, 100 }, // 人字
-	{ 2, 100, 5, 6, 2, 0, 1, 100 }, // 四角
-	{ 2, 100, 8, 3, 2, 0, 1, 100 }, // 双环
-	{ 2, 100, 10, 4, 2, 0, 1, 100 }, // 横线
-	{ 2, 100, 8, 0, 2, 0, 1, 100 }, // 三角
-	{ 2, 100, 8, 4, 2, 0, 1, 100 }, // X字形
-	{ 2, 100, 8, 4, 2, 3, 1, 100 }, // X字形+点
-	{ 2, 100, 8, 3, 2, 0, 1, 100 }, // X字形+圆环
-	{ 2, 100, 8, 3, 2, 3, 1, 100 }, // X字形+圆环+点
-};
-static XhairTune g_xhairTune[kXhairStyleCount]{};
-static bool g_optXhair = false;
-static bool g_optXhairRing = false; // engine HUD circle (spread); independent of static HUD
-static bool g_optHideAllXhair = false; // master visibility gate; child switches remain unchanged
-static bool g_optXhairHideOnReach = false; // hide all Skeeto xhairs during VM reach/helpinghand
 static bool g_reachAnimSuppress = false;
 static DWORD g_reachAnimHoldUntil = 0;
 static int g_reachLogLeft = 64;
 static bool SkeetoXhairSuppressed();
 static void ReachAnimRefreshSuppress();
 static void ReloadOverlayRefreshXhairSuppress();
-static bool g_optXhairThirdPerson = false; // third-person: replace centered engine ring with traced aim marker
-bool g_optGunDebugSpread = false; // z_gun_debug_spread targets local player index
-static int g_xhairRingColor = 1; // palette index; default green (not vanilla pale-white)
-static int g_xhairRingMode = 2; // engine cl_crosshair_circle_mode: 0=aim+pellets (large) 2=inside lines
-static int g_xhairRingAlpha = 70; // 10-100%; maps to cl_crosshair_circle_alpha (default ~180)
-static bool g_optXhairTex = false; // engine HUD VTF crosshair (saved)
-static bool g_optXhairTexFull = false; // false=center square, true=fullscreen
-static int g_xhairTexSize = 80;    // on-screen pixels when not fullscreen
-static char g_xhairTexMat[80]{};   // DrawSetTextureFile name (no materials/, no ext)
-static TexXhairTune g_texXhairTune[kTexXhairMax]{};
-static int g_texXhairTuneCount = 0;
-
-static bool TexXhairIsVanillaTest(const char* mat) {
-	return mat && _stricmp(mat, "vgui/gfx/vgui/crosshair") == 0;
-}
-static int TexXhairTuneFind(const char* mat) {
-	if (!mat || !mat[0]) return -1;
-	for (int i = 0; i < g_texXhairTuneCount; ++i) {
-		if (_stricmp(g_texXhairTune[i].mat, mat) == 0)
-			return i;
-	}
-	return -1;
-}
-static void TexXhairRememberCurrent() {
-	if (!g_xhairTexMat[0] || TexXhairIsVanillaTest(g_xhairTexMat)) return;
-	int i = TexXhairTuneFind(g_xhairTexMat);
-	if (i < 0) {
-		if (g_texXhairTuneCount >= kTexXhairMax) return;
-		i = g_texXhairTuneCount++;
-		strncpy(g_texXhairTune[i].mat, g_xhairTexMat, 79);
-		g_texXhairTune[i].mat[79] = 0;
-	}
-	g_texXhairTune[i].size = g_xhairTexSize;
-	g_texXhairTune[i].full = g_optXhairTexFull ? 1 : 0;
-}
-static void TexXhairApplyCurrent() {
-	const int i = TexXhairTuneFind(g_xhairTexMat);
-	if (i < 0) return;
-	g_xhairTexSize = g_texXhairTune[i].size;
-	g_optXhairTexFull = g_texXhairTune[i].full != 0;
-}
-static void TexXhairApplyCurrentOrDefault() {
-	if (TexXhairTuneFind(g_xhairTexMat) >= 0) {
-		TexXhairApplyCurrent();
-		return;
-	}
-	g_xhairTexSize = 80;
-	g_optXhairTexFull = false;
-}
-
-static const wchar_t* XhairRingModeName() {
-	if (g_xhairRingMode == 0) return UiText(UiId::Text_76bd9035, L"瞄准误差+散布（偏大）");
-	return UiText(UiId::Text_109694c3, L"严格贴合散布");
-}
-
-static int XhairRingAlphaEngine() {
-	int p = g_xhairRingAlpha;
-	if (p < 10) p = 10;
-	if (p > 100) p = 100;
-	return (p * 255 + 50) / 100;
-}
-static int g_xhairStyle = 1;
-// Third-person aim marker: its own style, colour and size, deliberately independent of the dynamic
-// crosshair (it used to reuse the ring's colour and to require the ring switch to be on). Styles and
-// their proportions follow the static crosshair's vocabulary, and none of them is a circle.
-struct XhairTpTune { int length, gap, thick, dot; };
-static constexpr int kXhairTpStyleCount = 4;
-static constexpr UiTextList<kXhairTpStyleCount> kXhairTpStyleNames = {{
-	{UiId::Text_c1adb402, L"十字"},
-	{UiId::Text_fabef1d2, L"十字+点"},
-	{UiId::Text_3b27f5aa, L"点"},
-	{UiId::Text_bcf873e9, L"四角"}
-}};
-// length, gap, thick, centre dot — same units and the same factory values as the static crosshair,
-// where "dot" is the side length of a small centred square (not a radius).
-static constexpr XhairTpTune kXhairTpFactory[kXhairTpStyleCount] = {
-	{ 8, 4, 2, 0 }, // 十字
-	{ 8, 4, 2, 3 }, // 十字+点
-	{ 0, 0, 2, 4 }, // 点
-	{ 5, 6, 2, 0 }, // 四角
-};
-static int g_xhairTpStyle = 0;
-static int g_xhairTpColor = 2;   // palette index, same table as the other crosshairs
-static int g_xhairTpSize = 100;  // percent, applied on top of the resolution scale
-static const wchar_t* XhairTpStyleName() {
-	const int i = (g_xhairTpStyle >= 0 && g_xhairTpStyle < kXhairTpStyleCount) ? g_xhairTpStyle : 0;
-	return kXhairTpStyleNames[i];
-}
-static const XhairTpTune& XhairTpT() {
-	const int i = (g_xhairTpStyle >= 0 && g_xhairTpStyle < kXhairTpStyleCount) ? g_xhairTpStyle : 0;
-	return kXhairTpFactory[i];
-}
 static int g_xhairHudMode = -1; // -1 = force re-apply engine cvars
 static DWORD g_xhairHudAt = 0;
 static bool g_xhairCvarsApplied = false;
@@ -612,22 +465,6 @@ struct XhairUserCvars {
 	int enabled, alpha, red, green, blue, dynamic, circleMode, circleAlpha;
 };
 static XhairUserCvars g_xhairUserCvars{};
-
-static XhairTune& XhairT() {
-	if (g_xhairStyle < 0) g_xhairStyle = 0;
-	if (g_xhairStyle >= kXhairStyleCount) g_xhairStyle = kXhairStyleCount - 1;
-	return g_xhairTune[g_xhairStyle];
-}
-
-static void XhairLoadFactoryAll() {
-	for (int i = 0; i < kXhairStyleCount; ++i)
-		g_xhairTune[i] = kXhairFactory[i];
-}
-
-static void XhairResetCurrentStyle() {
-	if (g_xhairStyle < 0 || g_xhairStyle >= kXhairStyleCount) g_xhairStyle = 0;
-	g_xhairTune[g_xhairStyle] = kXhairFactory[g_xhairStyle];
-}
 
 using LevelInitPreFn = void(__fastcall*)(void*, void*, const char*);
 using ServerLevelInitFn = bool(__fastcall*)(void*, void*, const char*, const char*, const char*, const char*, bool, bool);
@@ -4042,21 +3879,7 @@ void SaveSettings() {
 		"throw_notice_hud_align=%d\n"
 		"throw_notice_hud_offset_x=%d\n"
 		"throw_notice_hud_offset_y=%d\n"
-		"custom_director_hud=%d\n"
-		"xhair=%d\n"
-		"xhair_ring=%d\n"
-		"xhair_ring_color=%d\n"
-		"xhair_ring_mode=%d\n"
-		"xhair_ring_alpha=%d\n"
-		"xhair_thirdperson_fix=%d\n"
-		"xhair_tp_style=%d\n"
-		"xhair_tp_color=%d\n"
-		"xhair_tp_size=%d\n"
-		"xhair_style=%d\n"
-		"xhair_tex=%d\n"
-		"xhair_tex_full=%d\n"
-		"xhair_tex_size=%d\n"
-		"xhair_tex_mat=%s\n",
+		"custom_director_hud=%d\n",
 		g_optSound ? 1 : 0,
 		g_optDebugLog ? 1 : 0,
 		g_optSfxVol,
@@ -4187,21 +4010,8 @@ void SaveSettings() {
 		g_optThrowNoticeHud ? 1 : 0,
 		g_throwNoticeHudAbs ? 1 : 0, g_throwNoticeHudAlign,
 		g_throwNoticeHudOffX, g_throwNoticeHudOffY,
-		g_optCustomDirectorHud ? 1 : 0,
-		g_optXhair ? 1 : 0,
-		g_optXhairRing ? 1 : 0,
-		g_xhairRingColor,
-		g_xhairRingMode,
-		g_xhairRingAlpha,
-		g_optXhairThirdPerson ? 1 : 0,
-		g_xhairTpStyle,
-		g_xhairTpColor,
-		g_xhairTpSize,
-		g_xhairStyle,
-		g_optXhairTex ? 1 : 0,
-		g_optXhairTexFull ? 1 : 0,
-		g_xhairTexSize,
-		g_xhairTexMat[0] ? g_xhairTexMat : "");
+		g_optCustomDirectorHud ? 1 : 0);
+	XhairSavePrimarySettings(f);
 	fprintf(f, "feedback_streak_window=%d\n", g_feedbackStreakWindowSec);
 	fprintf(f, "feedback_json_limit=%d\n", DlcStyleLimit());
 	fprintf(f, "feedback_workshop_recovery=%d\n", g_optFeedbackWorkshopRecovery ? 1 : 0);
@@ -4355,7 +4165,7 @@ void SaveSettings() {
 		"client_fullbright=%d\n",
 		g_optClientDisableWeather ? 1 : 0,
 		g_optClientFullbright ? 1 : 0);
-	fprintf(f, "xhair_gun_debug_spread=%d\n", g_optGunDebugSpread ? 1 : 0);
+	XhairSaveDebugSpreadSetting(f);
 	// memory_hud_* via SkeetoSettingsSaveAll (memory_si_settings)
 	// si_presence_hud_* via SkeetoSettingsSaveAll (memory_si_settings)
 	// voice_hud_* via SkeetoSettingsSaveAll (voice_hud)
@@ -4652,14 +4462,11 @@ void SaveSettings() {
 	fprintf(f,
 		"hud_resolution_scale=%d\n"
 		"hud_hide_all_custom=%d\n"
-		"world_hud_hide_all=%d\n"
-		"xhair_hide_all=%d\n"
-		"xhair_hide_on_reach=%d\n",
+		"world_hud_hide_all=%d\n",
 		g_optHudResolutionScale ? 1 : 0,
 		g_optHideAllCustomHud ? 1 : 0,
-		g_optHideAllWorldHud ? 1 : 0,
-		g_optHideAllXhair ? 1 : 0,
-		g_optXhairHideOnReach ? 1 : 0);
+		g_optHideAllWorldHud ? 1 : 0);
+	XhairSaveVisibilitySettings(f);
 	fprintf(f, "hud_pause_sampling=%d\n", g_optPauseSampling ? 1 : 0);
 	fprintf(f,
 		"itemhud=%d\n"
@@ -4748,16 +4555,7 @@ void SaveSettings() {
 	fprintf(f, "ignite_hud=%d\nignite_hud_abs=%d\nignite_hud_align=%d\nignite_hud_offset_x=%d\nignite_hud_offset_y=%d\nignite_hud_font=%d\nignite_hud_scale=%d\n",
 		g_optIgniteHud ? 1 : 0, g_igniteHudAbs ? 1 : 0, g_igniteHudAlign,
 		g_igniteHudOffX, g_igniteHudOffY, g_igniteHudFont, g_igniteHudScale);
-	for (int i = 0; i < kXhairStyleCount; ++i) {
-		const XhairTune& t = g_xhairTune[i];
-		fprintf(f, "xhair_p%d=%d,%d,%d,%d,%d,%d,%d,%d\n",
-			i, t.color, t.size, t.length, t.gap, t.thick, t.dot, t.outline, t.alpha);
-	}
-	for (int i = 0; i < g_texXhairTuneCount; ++i) {
-		const TexXhairTune& t = g_texXhairTune[i];
-		if (!t.mat[0] || TexXhairIsVanillaTest(t.mat)) continue;
-		fprintf(f, "xhair_tex_t%d=%s,%d,%d\n", i, t.mat, t.size, t.full ? 1 : 0);
-	}
+	XhairSaveStyleSettings(f);
 	for (int i = 0; i < skeeto_nav::kSettingCount; ++i)
 		fprintf(f, "%s=%d\n", skeeto_nav::Key(i), skeeto_nav::Get(i));
 	for (int i = 0; i < skeeto_nav::kRadarSettingCount; ++i)
@@ -4777,7 +4575,7 @@ void SaveSettings() {
 		g_optFf ? 1 : 0, (ff && ff[0]) ? ff : "off",
 		g_optSound ? 1 : 0, g_optSfxVol, g_optIcon ? 1 : 0, g_optHitMode,
 		g_optSiVisual ? 1 : 0, g_optSiSound ? 1 : 0, g_optKillFx ? 1 : 0,
-		(fx && fx[0]) ? fx : "off", g_optXhair ? 1 : 0, g_optXhairRing ? 1 : 0);
+		(fx && fx[0]) ? fx : "off", g_xhairSettings.enabled ? 1 : 0, g_xhairSettings.ringEnabled ? 1 : 0);
 }
 
 static void PumpDeferredSettings() {
@@ -4839,50 +4637,6 @@ static void ClampLocalViewRollAngle() {
 static void ClampLocalViewRollSpeed() {
 	if (g_optLocalViewRollSpeed < 0) g_optLocalViewRollSpeed = 0;
 	if (g_optLocalViewRollSpeed > 500) g_optLocalViewRollSpeed = 500;
-}
-
-static void ClampXhairTune(XhairTune& t) {
-	if (t.color < 0) t.color = 0;
-	if (t.color >= kXhairColorCount) t.color = kXhairColorCount - 1;
-	if (t.size < 50) t.size = 50;
-	if (t.size > 200) t.size = 200;
-	if (t.length < 2) t.length = 2;
-	if (t.length > 24) t.length = 24;
-	if (t.gap < 0) t.gap = 0;
-	if (t.gap > 16) t.gap = 16;
-	if (t.thick < 1) t.thick = 1;
-	if (t.thick > 8) t.thick = 8;
-	if (t.dot < 0) t.dot = 0;
-	if (t.dot > 12) t.dot = 12;
-	if (t.outline < 0) t.outline = 0;
-	if (t.outline > 4) t.outline = 4;
-	if (t.alpha < 10) t.alpha = 10;
-	if (t.alpha > 100) t.alpha = 100;
-}
-
-static void ClampXhair() {
-	if (g_xhairStyle < 0) g_xhairStyle = 0;
-	if (g_xhairStyle >= kXhairStyleCount) g_xhairStyle = kXhairStyleCount - 1;
-	if (g_xhairRingColor < 0) g_xhairRingColor = 0;
-	if (g_xhairRingColor >= kXhairColorCount) g_xhairRingColor = kXhairColorCount - 1;
-	if (g_xhairRingMode != 0 && g_xhairRingMode != 2)
-		g_xhairRingMode = 2;
-	if (g_xhairRingAlpha < 10) g_xhairRingAlpha = 10;
-	if (g_xhairRingAlpha > 100) g_xhairRingAlpha = 100;
-	if (g_xhairTexSize < kTexXhairSizeMin) g_xhairTexSize = kTexXhairSizeMin;
-	if (g_xhairTexSize > kTexXhairSizeMax) g_xhairTexSize = kTexXhairSizeMax;
-	if (g_xhairTpStyle < 0) g_xhairTpStyle = 0;
-	if (g_xhairTpStyle >= kXhairTpStyleCount) g_xhairTpStyle = kXhairTpStyleCount - 1;
-	if (g_xhairTpColor < 0) g_xhairTpColor = 0;
-	if (g_xhairTpColor >= kXhairColorCount) g_xhairTpColor = kXhairColorCount - 1;
-	if (g_xhairTpSize < 60) g_xhairTpSize = 60;
-	if (g_xhairTpSize > 320) g_xhairTpSize = 320;
-	for (int i = 0; i < g_texXhairTuneCount; ++i) {
-		if (g_texXhairTune[i].size < kTexXhairSizeMin) g_texXhairTune[i].size = kTexXhairSizeMin;
-		if (g_texXhairTune[i].size > kTexXhairSizeMax) g_texXhairTune[i].size = kTexXhairSizeMax;
-	}
-	for (int i = 0; i < kXhairStyleCount; ++i)
-		ClampXhairTune(g_xhairTune[i]);
 }
 
 static int CycleWrap(int v, int lo, int hi) {
@@ -5032,85 +4786,6 @@ static void ClampListenOpts() {
 	ClampLocalViewRollAngle();
 	ClampLocalViewRollSpeed();
 	ClampLocalDirectorHud();
-}
-
-static bool LoadXhairPerTune(const char* line, XhairTune* out, int* outIdx) {
-	int idx = -1;
-	XhairTune pt{};
-	if (sscanf(line, "xhair_p%d=%d,%d,%d,%d,%d,%d,%d,%d",
-		&idx, &pt.color, &pt.size, &pt.length, &pt.gap,
-		&pt.thick, &pt.dot, &pt.outline, &pt.alpha) == 9
-		&& idx >= 0 && idx < kXhairStyleCount) {
-		if (out) *out = pt;
-		if (outIdx) *outIdx = idx;
-		return true;
-	}
-	return false;
-}
-
-struct LoadCtx {
-	XhairTune xhairOldShare;
-	bool hadXhairPer = false;
-	bool hadXhairOldShare = false;
-};
-
-static void LoadSettingsXhairLine(const char* line, int v, LoadCtx& ctx) {
-	if (sscanf(line, "xhair_color=%d", &v) == 1) { ctx.xhairOldShare.color = v; ctx.hadXhairOldShare = true; return; }
-	if (sscanf(line, "xhair_size=%d", &v) == 1) { ctx.xhairOldShare.size = v; ctx.hadXhairOldShare = true; return; }
-	if (sscanf(line, "xhair_length=%d", &v) == 1) { ctx.xhairOldShare.length = v; ctx.hadXhairOldShare = true; return; }
-	if (sscanf(line, "xhair_gap=%d", &v) == 1) { ctx.xhairOldShare.gap = v; ctx.hadXhairOldShare = true; return; }
-	if (sscanf(line, "xhair_thick=%d", &v) == 1) { ctx.xhairOldShare.thick = v; ctx.hadXhairOldShare = true; return; }
-	if (sscanf(line, "xhair_dot=%d", &v) == 1) { ctx.xhairOldShare.dot = v; ctx.hadXhairOldShare = true; return; }
-	if (sscanf(line, "xhair_outline=%d", &v) == 1) { ctx.xhairOldShare.outline = v; ctx.hadXhairOldShare = true; return; }
-	if (sscanf(line, "xhair_alpha=%d", &v) == 1) { ctx.xhairOldShare.alpha = v; ctx.hadXhairOldShare = true; return; }
-	if (strncmp(line, "xhair_p", 7) == 0) {
-		XhairTune pt{};
-		int idx = -1;
-		if (LoadXhairPerTune(line, &pt, &idx) && idx >= 0 && idx < kXhairStyleCount) {
-			g_xhairTune[idx] = pt;
-			ctx.hadXhairPer = true;
-		}
-	}
-}
-
-static void LoadSettingsTexTuneLine(const char* line) {
-	int v = 0, tSize = 0, tFull = 0;
-	char tMat[80]{};
-	if (sscanf(line, "xhair_tex_t%d=%79[^,],%d,%d", &v, tMat, &tSize, &tFull) == 4) {
-		if (tMat[0] && !TexXhairIsVanillaTest(tMat) && g_texXhairTuneCount < kTexXhairMax
-			&& TexXhairTuneFind(tMat) < 0) {
-			TexXhairTune& t = g_texXhairTune[g_texXhairTuneCount++];
-			strncpy(t.mat, tMat, 79);
-			t.mat[79] = 0;
-			t.size = tSize;
-			t.full = tFull ? 1 : 0;
-		}
-	}
-}
-
-static bool LoadSettingsXhairBaseLine(const char* line, int* value, LoadCtx& ctx) {
-	int localValue = 0;
-	int& v = value ? *value : localValue;
-	if (sscanf(line, "xhair=%d", &v) == 1) { g_optXhair = v != 0; return true; }
-	if (sscanf(line, "xhair_hide_all=%d", &v) == 1) { g_optHideAllXhair = v != 0; return true; }
-	if (sscanf(line, "xhair_hide_on_reach=%d", &v) == 1) { g_optXhairHideOnReach = v != 0; return true; }
-	if (sscanf(line, "xhair_ring=%d", &v) == 1) { g_optXhairRing = v != 0; return true; }
-	if (sscanf(line, "xhair_ring_color=%d", &v) == 1) { g_xhairRingColor = v; return true; }
-	if (sscanf(line, "xhair_ring_mode=%d", &v) == 1) { g_xhairRingMode = v; return true; }
-	if (sscanf(line, "xhair_ring_alpha=%d", &v) == 1) { g_xhairRingAlpha = v; return true; }
-	if (sscanf(line, "xhair_thirdperson_fix=%d", &v) == 1) { g_optXhairThirdPerson = v != 0; return true; }
-	if (sscanf(line, "xhair_tp_style=%d", &v) == 1) { g_xhairTpStyle = v; return true; }
-	if (sscanf(line, "xhair_tp_color=%d", &v) == 1) { g_xhairTpColor = v; return true; }
-	if (sscanf(line, "xhair_tp_size=%d", &v) == 1) { g_xhairTpSize = v; return true; }
-	if (sscanf(line, "xhair_gun_debug_spread=%d", &v) == 1) { g_optGunDebugSpread = v != 0; return true; }
-	if (sscanf(line, "xhair_style=%d", &v) == 1) { g_xhairStyle = v; return true; }
-	if (sscanf(line, "xhair_tex=%d", &v) == 1) { g_optXhairTex = v != 0; return true; }
-	if (sscanf(line, "xhair_tex_full=%d", &v) == 1) { g_optXhairTexFull = v != 0; return true; }
-	if (sscanf(line, "xhair_tex_size=%d", &v) == 1) { g_xhairTexSize = v; return true; }
-	if (sscanf(line, "xhair_tex_mat=%79s", g_xhairTexMat) == 1) return true;
-	if (strncmp(line, "xhair_tex_t", 11) == 0) { LoadSettingsTexTuneLine(line); return true; }
-	if (strncmp(line, "xhair_", 6) == 0) { LoadSettingsXhairLine(line, v, ctx); return true; }
-	return false;
 }
 
 static bool LoadSettingsAmmoGfxLine(const char* line, bool* hadAmmoArcOverlayOffX) {
@@ -5694,21 +5369,7 @@ static void LoadSettings() {
 	g_optFf = false;
 	g_optSkeetoParticlePlatform = false;
 	g_skeetoParticleManifestLimit = 32;
-	g_optXhair = false;
-	g_optXhairRing = false;
-	g_optHideAllXhair = false;
-	g_optXhairHideOnReach = false;
-	g_optXhairThirdPerson = false;
-	g_xhairTpStyle = 0;
-	g_xhairTpColor = 2;
-	g_xhairTpSize = 100;
-	g_optGunDebugSpread = false;
-	g_optXhairTex = false;
-	g_optXhairTexFull = false;
-	g_xhairTexSize = 80;
-	g_xhairTexMat[0] = 0;
-	g_texXhairTuneCount = 0;
-	memset(g_texXhairTune, 0, sizeof(g_texXhairTune));
+	XhairResetSettingsDefaults();
 	g_optElim = false;
 	g_elimMode = 0;
 	g_elimAlign = 0;
@@ -6275,11 +5936,6 @@ static void LoadSettings() {
 	DirectorPhaseHudResetPos();
 	DirectorPhaseHudReset();
 	DirHudResetPos();
-	g_xhairRingColor = 1;
-	g_xhairRingMode = 2;
-	g_xhairRingAlpha = 70;
-	g_xhairStyle = 1;
-	XhairLoadFactoryAll();
 	// Styles: no preset pack — empty = off. Never force ci_ow / si_valorant / etc.
 	DlcSetSelected("ci", "off");
 	DlcSetSelected("si", "off");
@@ -6338,8 +5994,7 @@ static void LoadSettings() {
 	bool hadAmmoHudLayoutFont = false;
 	bool hadAmmoArcOverlayOffX = false;
 	bool hadAmmoArcOverlaySide = false;
-	LoadCtx ctx{};
-	ctx.xhairOldShare = kXhairFactory[1];
+	XhairLoadContext xhairLoad;
 	char seenKeys[160][40]{};
 	int seenKeyN = 0;
 	int skippedDup = 0;
@@ -6350,7 +6005,7 @@ static void LoadSettings() {
 			continue;
 		if (sscanf(line,"plugin_platform=%d",&v)==1){g_optPluginPlatform=v!=0;continue;}
 		if (NativeUiLoadLine(line)) continue;
-		if (LoadSettingsXhairBaseLine(line, &v, ctx)) continue;
+		if (XhairLoadSetting(line, xhairLoad)) continue;
 		if (!_strnicmp(line, "supply_radar_", 13)) {
 			for (int i = 0; i < skeeto_nav::kRadarSettingCount; ++i) {
 				const char* key = skeeto_nav::RadarKey(i);
@@ -6895,19 +6550,7 @@ static void LoadSettings() {
 	}
 	if ((!hadCiId || !hadSiId) && (legacyCi >= 0 || legacySi >= 0))
 		MigrateLegacyStyleInts(legacyCi >= 0 ? legacyCi : 1, legacySi >= 0 ? legacySi : 1);
-	if (!ctx.hadXhairPer && ctx.hadXhairOldShare) {
-		for (int i = 0; i < kXhairStyleCount; ++i) {
-			g_xhairTune[i] = ctx.xhairOldShare;
-			g_xhairTune[i].dot = kXhairFactory[i].dot;
-		}
-	}
-	if (TexXhairIsVanillaTest(g_xhairTexMat)) {
-		g_xhairTexMat[0] = 0;
-		g_xhairTexSize = 80;
-		g_optXhairTexFull = false;
-	} else {
-		TexXhairApplyCurrent();
-	}
+	XhairFinishLoading(xhairLoad);
 	ClampSfxVol();
 	ClampXhair();
 	ClampMenuStyle();
@@ -7116,7 +6759,7 @@ static void LoadSettings() {
 		g_optFf ? 1 : 0, g_optSound ? 1 : 0, g_optSfxVol, g_optIcon ? 1 : 0, g_optHitMode,
 		g_optSiVisual ? 1 : 0, g_optSiSound ? 1 : 0, g_optKillFx ? 1 : 0,
 		DlcGetSelected("fx")[0] ? DlcGetSelected("fx") : "off",
-		g_optXhair ? 1 : 0, g_optXhairRing ? 1 : 0);
+		g_xhairSettings.enabled ? 1 : 0, g_xhairSettings.ringEnabled ? 1 : 0);
 }
 
 void* GetIface(const char* mod, const char* name) {
@@ -14760,7 +14403,7 @@ static void ClientUxApplyMapStableCvars() {
 	CfgOvApply(true);
 	// A map may reset the engine circle Cvars. Re-arm only when the ring owns
 	// them; a completely disabled crosshair must have zero chapter-edge writes.
-	if (g_optXhair || g_optXhairRing || g_optXhairTex || g_xhairCvarsApplied)
+	if (g_xhairSettings.enabled || g_xhairSettings.ringEnabled || g_xhairSettings.textureEnabled || g_xhairCvarsApplied)
 		g_xhairHudMode = -1;
 }
 
@@ -15144,7 +14787,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	// Same game-thread Surface path as the menu. Do NOT hook PaintTraverseEx
 	// (that VMT slot crashed on MinGW before the first paint log flushed).
 	const bool gameUiVisible = g_paintGameUiVisible.load(std::memory_order_relaxed);
-	if (!g_hudPostMissionQuiet && !gameUiVisible && !g_optHideAllXhair && !SkeetoXhairSuppressed()) {
+	if (!g_hudPostMissionQuiet && !gameUiVisible && !g_xhairSettings.hideAll && !SkeetoXhairSuppressed()) {
 		SurfDrawTexXhair();
 		SurfDrawTpsAimCenter();
 		SurfDrawThirdPersonAimMarker();
@@ -16328,19 +15971,19 @@ static const char* TexXhairPickCurrent() {
 	if (g_texXhairCount <= 0 && !g_texXhairListScanned)
 		TexXhairRefreshList();
 	if (g_texXhairCount <= 0) return nullptr;
-	int idx = TexXhairIndexOf(g_xhairTexMat);
+	int idx = TexXhairIndexOf(g_xhairSettings.textureMaterial);
 	if (idx < 0) idx = 0;
-	strncpy(g_xhairTexMat, g_texXhairList[idx], sizeof(g_xhairTexMat) - 1);
-	g_xhairTexMat[sizeof(g_xhairTexMat) - 1] = 0;
+	strncpy(g_xhairSettings.textureMaterial, g_texXhairList[idx], sizeof(g_xhairSettings.textureMaterial) - 1);
+	g_xhairSettings.textureMaterial[sizeof(g_xhairSettings.textureMaterial) - 1] = 0;
 	TexXhairApplyCurrent();
-	return g_xhairTexMat;
+	return g_xhairSettings.textureMaterial;
 }
 
 static bool SurfEnsureTexXhair() {
 	if (!MenuEnsureSurf()) return false;
-	const char* mat = g_xhairTexMat[0] ? g_xhairTexMat : TexXhairPickCurrent();
+	const char* mat = g_xhairSettings.textureMaterial[0] ? g_xhairSettings.textureMaterial : TexXhairPickCurrent();
 	if (mat && TexXhairIsVanillaTest(mat)) {
-		g_xhairTexMat[0] = 0;
+		g_xhairSettings.textureMaterial[0] = 0;
 		mat = TexXhairPickCurrent();
 	}
 	if (!mat || !mat[0]) {
@@ -16457,11 +16100,11 @@ static bool SurfEnsureTexXhair() {
 	g_texXhairCreateFailures = 0;
 	strncpy(g_texXhairBound, mat, sizeof(g_texXhairBound) - 1);
 	g_texXhairBound[sizeof(g_texXhairBound) - 1] = 0;
-	if (_stricmp(g_xhairTexMat, mat) != 0) {
-		strncpy(g_xhairTexMat, mat, sizeof(g_xhairTexMat) - 1);
-		g_xhairTexMat[sizeof(g_xhairTexMat) - 1] = 0;
+	if (_stricmp(g_xhairSettings.textureMaterial, mat) != 0) {
+		strncpy(g_xhairSettings.textureMaterial, mat, sizeof(g_xhairSettings.textureMaterial) - 1);
+		g_xhairSettings.textureMaterial[sizeof(g_xhairSettings.textureMaterial) - 1] = 0;
 	}
-	Log("xhairTex id=%d mat=%s vtf=%dx%d draw=%d", id, mat, tw, th, g_xhairTexSize);
+	Log("xhairTex id=%d mat=%s vtf=%dx%d draw=%d", id, mat, tw, th, g_xhairSettings.textureSize);
 	return true;
 }
 
@@ -17204,11 +16847,11 @@ static void BackgroundPaintAfterOriginal() {
 }
 
 static void SurfDrawTexXhair() {
-	if (!g_optXhairTex) return;
+	if (!g_xhairSettings.textureEnabled) return;
 	if (SkeetoXhairSuppressed()) return;
 	// In third person the texture crosshair sits at the screen centre, which is no longer the aim point:
 	// the third-person marker owns that role, so only one aim point is ever on screen.
-	if (g_optXhairThirdPerson && XhairThirdPersonActive()) return;
+	if (g_xhairSettings.thirdPersonEnabled && XhairThirdPersonActive()) return;
 	if (!g_run.load(std::memory_order_relaxed)) return;
 	if (!g_engine || !EngInGame()) return;
 	if (g_xhairHideScene.load(std::memory_order_relaxed)) return;
@@ -17219,12 +16862,12 @@ static void SurfDrawTexXhair() {
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 
-	if (g_optXhairTexFull) {
+	if (g_xhairSettings.textureFullscreen) {
 		SurfColor(255, 255, 255, 255);
 		SurfDrawTextured(0, 0, sw, sh, g_texXhairId);
 		return;
 	}
-	int box = g_xhairTexSize;
+	int box = g_xhairSettings.textureSize;
 	if (box < kTexXhairSizeMin) box = kTexXhairSizeMin;
 	if (box > kTexXhairSizeMax) box = kTexXhairSizeMax;
 	const int cap = (sw < sh) ? sw : sh;
@@ -28144,24 +27787,24 @@ static void MenuPaintEngine() {
 				COLORREF rowColor = cText;
 				switch (kCrosshairHubMenuItems[i].action) {
 				case CrosshairHubMenuAction::ToggleHideAll:
-					swprintf_s(buf, 192, UiText(UiId::Text_58228105, L"[1] 关闭所有 Skeeto 准星 %s"), onoff(g_optHideAllXhair));
-					rowColor = col(g_optHideAllXhair);
+					swprintf_s(buf, 192, UiText(UiId::Text_58228105, L"[1] 关闭所有 Skeeto 准星 %s"), onoff(g_xhairSettings.hideAll));
+					rowColor = col(g_xhairSettings.hideAll);
 					break;
 				case CrosshairHubMenuAction::OpenStatic:
-					swprintf_s(buf, 192, UiText(UiId::Text_0d802337, L"[2] 静态准星 【进入设置】 %s"), onoff(g_optXhair));
+					swprintf_s(buf, 192, UiText(UiId::Text_0d802337, L"[2] 静态准星 【进入设置】 %s"), onoff(g_xhairSettings.enabled));
 					break;
 				case CrosshairHubMenuAction::OpenRing:
-					swprintf_s(buf, 192, UiText(UiId::Text_94fa4530, L"[3] 动态准星 【进入设置】 %s"), onoff(g_optXhairRing));
+					swprintf_s(buf, 192, UiText(UiId::Text_94fa4530, L"[3] 动态准星 【进入设置】 %s"), onoff(g_xhairSettings.ringEnabled));
 					break;
 				case CrosshairHubMenuAction::OpenTexture:
-					swprintf_s(buf, 192, UiText(UiId::Text_c1cf0221, L"[4] 贴图准星 【进入设置】 %s"), onoff(g_optXhairTex));
+					swprintf_s(buf, 192, UiText(UiId::Text_c1cf0221, L"[4] 贴图准星 【进入设置】 %s"), onoff(g_xhairSettings.textureEnabled));
 					break;
 				case CrosshairHubMenuAction::OpenThirdPerson:
-					swprintf_s(buf, 192, UiText(UiId::TextXhairTpRow, L"[5] 第三人称准星 【进入设置】 %s"), onoff(g_optXhairThirdPerson));
+					swprintf_s(buf, 192, UiText(UiId::TextXhairTpRow, L"[5] 第三人称准星 【进入设置】 %s"), onoff(g_xhairSettings.thirdPersonEnabled));
 					break;
 				case CrosshairHubMenuAction::ToggleHideOnReach:
-					swprintf_s(buf, 192, UiText(UiId::XhairHideOnReach, L"[6] 伸手动画时隐藏 Skeeto 准星 %s"), onoff(g_optXhairHideOnReach));
-					rowColor = col(g_optXhairHideOnReach);
+					swprintf_s(buf, 192, UiText(UiId::XhairHideOnReach, L"[6] 伸手动画时隐藏 Skeeto 准星 %s"), onoff(g_xhairSettings.hideOnReach));
+					rowColor = col(g_xhairSettings.hideOnReach);
 					break;
 				default:
 					buf[0] = L'\0';
@@ -28215,11 +27858,11 @@ static void MenuPaintEngine() {
 					COLORREF rowColor = cText;
 					switch (action) {
 					case StaticCrosshairMenuAction::Toggle:
-						swprintf_s(buf, 192, UiText(UiId::Text_aed6a59e, L"[1] 静态准星 %s"), onoff(g_optXhair));
-						rowColor = col(g_optXhair);
+						swprintf_s(buf, 192, UiText(UiId::Text_aed6a59e, L"[1] 静态准星 %s"), onoff(g_xhairSettings.enabled));
+						rowColor = col(g_xhairSettings.enabled);
 						break;
 					case StaticCrosshairMenuAction::CycleStyle:
-						swprintf_s(buf, 192, UiText(UiId::Text_011e1a66, L"[2] 样式 【%s】"), kXhairStyleNames[g_xhairStyle]);
+						swprintf_s(buf, 192, UiText(UiId::Text_011e1a66, L"[2] 样式 【%s】"), XhairStyleName());
 						break;
 					case StaticCrosshairMenuAction::CycleColor:
 						swprintf_s(buf, 192, UiText(UiId::Text_5a9428d1, L"[3] 颜色 【%s】"), kXhairColorNames[xt.color]);
@@ -28288,11 +27931,11 @@ static void MenuPaintEngine() {
 				COLORREF rowColor = cText;
 				switch (kRingCrosshairMenuItems[i].action) {
 				case RingCrosshairMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(UiId::Text_e04e43c1, L"[1] 动态准星 %s"), onoff(g_optXhairRing));
-					rowColor = col(g_optXhairRing);
+					swprintf_s(buf, 192, UiText(UiId::Text_e04e43c1, L"[1] 动态准星 %s"), onoff(g_xhairSettings.ringEnabled));
+					rowColor = col(g_xhairSettings.ringEnabled);
 					break;
 				case RingCrosshairMenuAction::CycleColor: {
-					const int rc = (g_xhairRingColor >= 0 && g_xhairRingColor < kXhairColorCount) ? g_xhairRingColor : 1;
+					const int rc = (g_xhairSettings.ringColor >= 0 && g_xhairSettings.ringColor < kXhairColorCount) ? g_xhairSettings.ringColor : 1;
 					swprintf_s(buf, 192, UiText(UiId::Text_8d76a889, L"[2] 颜色 【%s】"), kXhairColorNames[rc]);
 					rowColor = kXhairColorRgb[rc];
 					break;
@@ -28301,7 +27944,7 @@ static void MenuPaintEngine() {
 					swprintf_s(buf, 192, UiText(UiId::Text_eed6ce6f, L"[3] 范围 【%s】"), XhairRingModeName());
 					break;
 				case RingCrosshairMenuAction::CycleAlpha:
-					swprintf_s(buf, 192, UiText(UiId::Text_5931784e, L"[4] 透明度 【%d%%】"), g_xhairRingAlpha);
+					swprintf_s(buf, 192, UiText(UiId::Text_5931784e, L"[4] 透明度 【%d%%】"), g_xhairSettings.ringAlpha);
 					rowColor = RGB(180, 220, 255);
 					break;
 				case RingCrosshairMenuAction::ToggleGunDebugSpread:
@@ -28351,29 +27994,29 @@ static void MenuPaintEngine() {
 				COLORREF rowColor = cText;
 				switch (kTextureCrosshairMenuItems[i].action) {
 				case TextureCrosshairMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(UiId::Text_ff458f9b, L"[1] 贴图准星 %s"), onoff(g_optXhairTex));
-					rowColor = col(g_optXhairTex);
+					swprintf_s(buf, 192, UiText(UiId::Text_ff458f9b, L"[1] 贴图准星 %s"), onoff(g_xhairSettings.textureEnabled));
+					rowColor = col(g_xhairSettings.textureEnabled);
 					break;
 				case TextureCrosshairMenuAction::CycleMaterial: {
 					wchar_t matW[64]{};
-					const char* m = g_xhairTexMat;
+					const char* m = g_xhairSettings.textureMaterial;
 					const char* slash = strrchr(m, '/');
 					MultiByteToWideChar(CP_UTF8, 0, slash ? slash + 1 : m, -1, matW, 64);
 					if (!m[0]) wcsncpy_s(matW, UiText(UiId::NoSelection, L"(未选)"), _TRUNCATE);
 					swprintf_s(buf, 192, UiText(UiId::Text_77999777, L"[2] 材质 【%s】"), matW);
-					rowColor = g_optXhairTex ? RGB(50, 255, 200) : cMuted;
+					rowColor = g_xhairSettings.textureEnabled ? RGB(50, 255, 200) : cMuted;
 					break;
 				}
 				case TextureCrosshairMenuAction::ToggleFullScreen:
-					swprintf_s(buf, 192, UiText(UiId::Text_90ff8d18, L"[3] 铺满屏幕 %s"), onoff(g_optXhairTexFull));
-					rowColor = g_optXhairTex ? col(g_optXhairTexFull) : cMuted;
+					swprintf_s(buf, 192, UiText(UiId::Text_90ff8d18, L"[3] 铺满屏幕 %s"), onoff(g_xhairSettings.textureFullscreen));
+					rowColor = g_xhairSettings.textureEnabled ? col(g_xhairSettings.textureFullscreen) : cMuted;
 					break;
 				case TextureCrosshairMenuAction::CycleSize:
-					if (g_optXhairTexFull)
+					if (g_xhairSettings.textureFullscreen)
 						swprintf_s(buf, 192, UiText(UiId::Text_f80f9008, L"[4] 大小 【全屏时无效】"));
 					else
-						swprintf_s(buf, 192, UiText(UiId::Text_8e0efa9b, L"[4] 大小 【%d】"), g_xhairTexSize);
-					rowColor = (g_optXhairTex && !g_optXhairTexFull) ? RGB(180, 220, 255) : cMuted;
+						swprintf_s(buf, 192, UiText(UiId::Text_8e0efa9b, L"[4] 大小 【%d】"), g_xhairSettings.textureSize);
+					rowColor = (g_xhairSettings.textureEnabled && !g_xhairSettings.textureFullscreen) ? RGB(180, 220, 255) : cMuted;
 					break;
 				default:
 					buf[0] = L'\0';
@@ -28383,7 +28026,7 @@ static void MenuPaintEngine() {
 				{
 					const TextureCrosshairMenuAction texAction = kTextureCrosshairMenuItems[i].action;
 					const bool texAdjust = texAction == TextureCrosshairMenuAction::CycleMaterial
-						|| (texAction == TextureCrosshairMenuAction::CycleSize && !g_optXhairTexFull);
+						|| (texAction == TextureCrosshairMenuAction::CycleSize && !g_xhairSettings.textureFullscreen);
 					if (texAdjust) {
 						MenuAppendAdjust(buf, 192);
 						if (g_texXhairSel == i) rowColor = cAdjust;
@@ -32088,21 +31731,21 @@ static void MenuPaintEngine() {
 				buf[0] = 0;
 				switch (item.action) {
 				case XhairTpMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(item.id, item.text), onoff(g_optXhairThirdPerson));
-					color = col(g_optXhairThirdPerson);
+					swprintf_s(buf, 192, UiText(item.id, item.text), onoff(g_xhairSettings.thirdPersonEnabled));
+					color = col(g_xhairSettings.thirdPersonEnabled);
 					break;
 				case XhairTpMenuAction::CycleStyle:
 					swprintf_s(buf, 192, UiText(item.id, item.text), XhairTpStyleName());
 					color = cText;
 					break;
 				case XhairTpMenuAction::CycleColor: {
-					const int tc = (g_xhairTpColor >= 0 && g_xhairTpColor < kXhairColorCount) ? g_xhairTpColor : 2;
+					const int tc = (g_xhairSettings.thirdPersonColor >= 0 && g_xhairSettings.thirdPersonColor < kXhairColorCount) ? g_xhairSettings.thirdPersonColor : 2;
 					swprintf_s(buf, 192, UiText(item.id, item.text), kXhairColorNames[tc]);
 					color = kXhairColorRgb[tc];
 					break;
 				}
 				case XhairTpMenuAction::CycleSize:
-					swprintf_s(buf, 192, UiText(item.id, item.text), g_xhairTpSize);
+					swprintf_s(buf, 192, UiText(item.id, item.text), g_xhairSettings.thirdPersonSize);
 					color = RGB(180, 220, 255);
 					break;
 				default:
@@ -36355,11 +35998,11 @@ static void SkCmd_WorldHudToggle(int* cmd) {
 
 static void SkCmd_XhairToggle(int* cmd) {
 	bool value = false;
-	if (!SkCmdToggleOrSet(cmd, g_optHideAllXhair, &value)) {
+	if (!SkCmdToggleOrSet(cmd, g_xhairSettings.hideAll, &value)) {
 		ConEcho("usage: skeeto_xhair_toggle [0|1]");
 		return;
 	}
-	g_optHideAllXhair = value;
+	g_xhairSettings.hideAll = value;
 	g_settingsDirty = true;
 	g_settingsSaveAt = GetTickCount() + 400u;
 	XhairNotifyChanged();
@@ -38652,11 +38295,11 @@ static void MenuProcessKeyImpl(int digit) {
 		if (!item) return;
 		switch (item->action) {
 		case CrosshairHubMenuAction::ToggleHideAll:
-			g_optHideAllXhair = !g_optHideAllXhair;
+			g_xhairSettings.hideAll = !g_xhairSettings.hideAll;
 			SaveSettings();
 			XhairNotifyChanged();
 			XhairTick();
-			Log("menu: hideAllXhair=%d", g_optHideAllXhair ? 1 : 0);
+			Log("menu: hideAllXhair=%d", g_xhairSettings.hideAll ? 1 : 0);
 			EngClientCmd("play buttons/button14");
 			return;
 		case CrosshairHubMenuAction::OpenStatic:
@@ -38676,15 +38319,15 @@ static void MenuProcessKeyImpl(int digit) {
 			EngClientCmd("play buttons/button14");
 			return;
 		case CrosshairHubMenuAction::ToggleHideOnReach:
-			g_optXhairHideOnReach = !g_optXhairHideOnReach;
-			if (!g_optXhairHideOnReach) {
+			g_xhairSettings.hideOnReach = !g_xhairSettings.hideOnReach;
+			if (!g_xhairSettings.hideOnReach) {
 				g_reachAnimSuppress = false;
 				g_reachAnimHoldUntil = 0;
 			} else {
 				g_reachLogLeft = 64;
 			}
 			SaveSettings();
-			Log("menu: xhairHideOnReach=%d", g_optXhairHideOnReach ? 1 : 0);
+			Log("menu: xhairHideOnReach=%d", g_xhairSettings.hideOnReach ? 1 : 0);
 			EngClientCmd("play buttons/button14");
 			return;
 		default:
@@ -38708,13 +38351,13 @@ static void MenuProcessKeyImpl(int digit) {
 		}
 		switch (item->action) {
 		case StaticCrosshairMenuAction::Toggle:
-			g_optXhair = !g_optXhair;
+			g_xhairSettings.enabled = !g_xhairSettings.enabled;
 			g_xhairHudMode = -1;
-			Log("menu: xhair=%d", g_optXhair ? 1 : 0);
+			Log("menu: xhair=%d", g_xhairSettings.enabled ? 1 : 0);
 			break;
 		case StaticCrosshairMenuAction::ResetStyle:
 			XhairResetCurrentStyle();
-			Log("menu: xhair reset style=%d", g_xhairStyle);
+			Log("menu: xhair reset style=%d", g_xhairSettings.style);
 			break;
 		default:
 			return;
@@ -38744,9 +38387,9 @@ static void MenuProcessKeyImpl(int digit) {
 		}
 		switch (item->action) {
 		case RingCrosshairMenuAction::Toggle:
-			g_optXhairRing = !g_optXhairRing;
+			g_xhairSettings.ringEnabled = !g_xhairSettings.ringEnabled;
 			g_xhairHudMode = -1;
-			Log("menu: xhairRing=%d", g_optXhairRing ? 1 : 0);
+			Log("menu: xhairRing=%d", g_xhairSettings.ringEnabled ? 1 : 0);
 			break;
 		case RingCrosshairMenuAction::ToggleGunDebugSpread:
 			g_optGunDebugSpread = !g_optGunDebugSpread;
@@ -38774,8 +38417,8 @@ static void MenuProcessKeyImpl(int digit) {
 		if (!item) return;
 		switch (item->action) {
 		case TextureCrosshairMenuAction::Toggle:
-			g_optXhairTex = !g_optXhairTex;
-			if (g_optXhairTex) {
+			g_xhairSettings.textureEnabled = !g_xhairSettings.textureEnabled;
+			if (g_xhairSettings.textureEnabled) {
 				g_texXhairRecoveryBlockedMat[0] = 0;
 				g_texXhairRecoveryCount = 0;
 				g_texXhairCreateRetryAt = 0;
@@ -38784,8 +38427,8 @@ static void MenuProcessKeyImpl(int digit) {
 				TexXhairPickCurrent();
 			}
 			SaveSettings();
-			Log("menu: xhairTex=%d mat=%s size=%d", g_optXhairTex ? 1 : 0,
-				g_xhairTexMat[0] ? g_xhairTexMat : "-", g_xhairTexSize);
+			Log("menu: xhairTex=%d mat=%s size=%d", g_xhairSettings.textureEnabled ? 1 : 0,
+				g_xhairSettings.textureMaterial[0] ? g_xhairSettings.textureMaterial : "-", g_xhairSettings.textureSize);
 			EngClientCmd("play buttons/button14");
 			return;
 		case TextureCrosshairMenuAction::CycleMaterial:
@@ -38793,9 +38436,9 @@ static void MenuProcessKeyImpl(int digit) {
 			EngClientCmd("play buttons/button14");
 			return;
 		case TextureCrosshairMenuAction::ToggleFullScreen:
-			g_optXhairTexFull = !g_optXhairTexFull;
+			g_xhairSettings.textureFullscreen = !g_xhairSettings.textureFullscreen;
 			SaveSettings();
-			Log("menu: xhairTexFull=%d", g_optXhairTexFull ? 1 : 0);
+			Log("menu: xhairTexFull=%d", g_xhairSettings.textureFullscreen ? 1 : 0);
 			EngClientCmd("play buttons/button14");
 			return;
 		case TextureCrosshairMenuAction::CycleSize:
@@ -41008,9 +40651,9 @@ static void MenuProcessKeyImpl(int digit) {
 		if (!item) return;
 		switch (item->action) {
 		case XhairTpMenuAction::Toggle:
-			g_optXhairThirdPerson = !g_optXhairThirdPerson;
+			g_xhairSettings.thirdPersonEnabled = !g_xhairSettings.thirdPersonEnabled;
 			g_xhairHudMode = -1;
-			Log("menu: xhairThirdPersonFix=%d", g_optXhairThirdPerson ? 1 : 0);
+			Log("menu: xhairThirdPersonFix=%d", g_xhairSettings.thirdPersonEnabled ? 1 : 0);
 			break;
 		case XhairTpMenuAction::CycleStyle:
 		case XhairTpMenuAction::CycleColor:
@@ -48059,9 +47702,9 @@ static void MenuAdjustStaticCrosshair(int dir) {
 	XhairTune& tune = XhairT();
 	switch (kStaticCrosshairMenuItems[sel].action) {
 	case StaticCrosshairMenuAction::CycleStyle: {
-		const int next = CycleWrapDir(g_xhairStyle, 0, kXhairStyleCount - 1, step);
-		if (next == g_xhairStyle) return;
-		g_xhairStyle = next;
+		const int next = CycleWrapDir(g_xhairSettings.style, 0, kXhairStyleCount - 1, step);
+		if (next == g_xhairSettings.style) return;
+		g_xhairSettings.style = next;
 		break;
 	}
 	case StaticCrosshairMenuAction::CycleColor: {
@@ -48128,15 +47771,15 @@ static void MenuAdjustRingCrosshair(int dir) {
 	const int step = dir < 0 ? -1 : 1;
 	switch (kRingCrosshairMenuItems[g_ringXhairSel].action) {
 	case RingCrosshairMenuAction::CycleColor:
-		g_xhairRingColor = CycleWrapDir(g_xhairRingColor, 0, kXhairColorCount - 1, step);
+		g_xhairSettings.ringColor = CycleWrapDir(g_xhairSettings.ringColor, 0, kXhairColorCount - 1, step);
 		break;
 	case RingCrosshairMenuAction::CycleMode:
-		g_xhairRingMode = (g_xhairRingMode == 0) ? 2 : 0;
+		g_xhairSettings.ringMode = (g_xhairSettings.ringMode == 0) ? 2 : 0;
 		break;
 	case RingCrosshairMenuAction::CycleAlpha: {
-		const int next = ClampAdd(g_xhairRingAlpha, step * 10, 10, 100);
-		if (next == g_xhairRingAlpha) return;
-		g_xhairRingAlpha = next;
+		const int next = ClampAdd(g_xhairSettings.ringAlpha, step * 10, 10, 100);
+		if (next == g_xhairSettings.ringAlpha) return;
+		g_xhairSettings.ringAlpha = next;
 		break;
 	}
 	default:
@@ -48162,11 +47805,11 @@ static void MenuAdjustTextureCrosshair(int dir) {
 			EngClientCmd("play buttons/button10");
 			return;
 		}
-		int idx = TexXhairIndexOf(g_xhairTexMat);
+		int idx = TexXhairIndexOf(g_xhairSettings.textureMaterial);
 		if (idx < 0) idx = 0;
 		else idx = (idx + (step < 0 ? g_texXhairCount - 1 : 1)) % g_texXhairCount;
-		strncpy(g_xhairTexMat, g_texXhairList[idx], sizeof(g_xhairTexMat) - 1);
-		g_xhairTexMat[sizeof(g_xhairTexMat) - 1] = 0;
+		strncpy(g_xhairSettings.textureMaterial, g_texXhairList[idx], sizeof(g_xhairSettings.textureMaterial) - 1);
+		g_xhairSettings.textureMaterial[sizeof(g_xhairSettings.textureMaterial) - 1] = 0;
 		g_texXhairBound[0] = 0;
 		g_texXhairRecoveryBlockedMat[0] = 0;
 		g_texXhairRecoveryCount = 0;
@@ -48175,19 +47818,19 @@ static void MenuAdjustTextureCrosshair(int dir) {
 		TexXhairApplyCurrentOrDefault();
 		ClampXhair();
 		SaveSettings();
-		Log("menu: xhairTexMat=%s (%d/%d) size=%d full=%d", g_xhairTexMat, idx + 1, g_texXhairCount,
-			g_xhairTexSize, g_optXhairTexFull ? 1 : 0);
+		Log("menu: xhairTexMat=%s (%d/%d) size=%d full=%d", g_xhairSettings.textureMaterial, idx + 1, g_texXhairCount,
+			g_xhairSettings.textureSize, g_xhairSettings.textureFullscreen ? 1 : 0);
 		EngClientCmd("play buttons/button14");
 		return;
 	}
 	case TextureCrosshairMenuAction::CycleSize: {
-		if (g_optXhairTexFull) return;
-		const int next = ClampAdd(g_xhairTexSize, step * kTexXhairSizeStep, kTexXhairSizeMin, kTexXhairSizeMax);
-		if (next == g_xhairTexSize) return;
-		g_xhairTexSize = next;
+		if (g_xhairSettings.textureFullscreen) return;
+		const int next = ClampAdd(g_xhairSettings.textureSize, step * kTexXhairSizeStep, kTexXhairSizeMin, kTexXhairSizeMax);
+		if (next == g_xhairSettings.textureSize) return;
+		g_xhairSettings.textureSize = next;
 		ClampXhair();
 		SaveSettings();
-		Log("menu: xhairTexSize=%d", g_xhairTexSize);
+		Log("menu: xhairTexSize=%d", g_xhairSettings.textureSize);
 		EngClientCmd("play buttons/button14");
 		return;
 	}
@@ -48202,21 +47845,21 @@ static void MenuAdjustThirdPersonCrosshair(int dir) {
 	const int step = dir < 0 ? -1 : 1;
 	switch (kXhairTpMenuItems[g_tpXhairSel].action) {
 	case XhairTpMenuAction::CycleStyle: {
-		const int next = CycleWrapDir(g_xhairTpStyle, 0, kXhairTpStyleCount - 1, step);
-		if (next == g_xhairTpStyle) return;
-		g_xhairTpStyle = next;
+		const int next = CycleWrapDir(g_xhairSettings.thirdPersonStyle, 0, kXhairTpStyleCount - 1, step);
+		if (next == g_xhairSettings.thirdPersonStyle) return;
+		g_xhairSettings.thirdPersonStyle = next;
 		break;
 	}
 	case XhairTpMenuAction::CycleColor: {
-		const int next = CycleWrapDir(g_xhairTpColor, 0, kXhairColorCount - 1, step);
-		if (next == g_xhairTpColor) return;
-		g_xhairTpColor = next;
+		const int next = CycleWrapDir(g_xhairSettings.thirdPersonColor, 0, kXhairColorCount - 1, step);
+		if (next == g_xhairSettings.thirdPersonColor) return;
+		g_xhairSettings.thirdPersonColor = next;
 		break;
 	}
 	case XhairTpMenuAction::CycleSize: {
-		const int next = ClampAdd(g_xhairTpSize, step * 10, 60, 320);
-		if (next == g_xhairTpSize) return;
-		g_xhairTpSize = next;
+		const int next = ClampAdd(g_xhairSettings.thirdPersonSize, step * 10, 60, 320);
+		if (next == g_xhairSettings.thirdPersonSize) return;
+		g_xhairSettings.thirdPersonSize = next;
 		break;
 	}
 	default:
@@ -48615,7 +48258,6 @@ static void MenuTick() {
 // Xhair — layered Win32 overlay on its own UI thread. HUD bake is unused fallback.
 // XhairTick is not a place to add Paint work. No SetForegroundWindow from workers.
 // =============================================================================
-static int g_xhairDrawH = 0;
 static constexpr UINT WM_XHAIR_SYNC = WM_APP + 21;
 static HANDLE g_xhairUiTh = nullptr;
 static DWORD g_xhairUiTid = 0;
@@ -48842,314 +48484,6 @@ void HudOverlayFrameCommit(bool allowVisible) {
 	HudLayerPostSync();
 }
 
-static float XhairHudMul() {
-	int ch = g_xhairDrawH;
-	if (ch < 80) {
-		RECT crc{};
-		ch = 1080;
-		if (g_gameHwnd && GetClientRect(g_gameHwnd, &crc)) {
-			const int h = crc.bottom - crc.top;
-			if (h >= 80) ch = h;
-		}
-	}
-	return ((float)ch / 1080.f) * ((float)XhairT().size / 100.f);
-}
-
-static float XhairScaleF(int logical, float minv) {
-	float x = (float)logical * XhairHudMul();
-	if (x < minv) x = minv;
-	return x;
-}
-
-static int XhairWantWin() {
-	const XhairTune& t = XhairT();
-	const float length = XhairScaleF(t.length, 1.f);
-	const float gap = (t.gap <= 0) ? 0.f : XhairScaleF(t.gap, 0.f);
-	const float thick = XhairScaleF(t.thick, 1.f);
-	const float outline = (t.outline <= 0) ? 0.f : XhairScaleF(t.outline, 1.f);
-	const float dot = (t.dot <= 0) ? 0.f : XhairScaleF(t.dot, 1.f);
-	// Circle/diamond radius is length+gap+thick; keep padding for AA + outline.
-	float reach = length + gap + thick * 2.f + outline * 2.f + dot + 16.f;
-	if (reach < 28.f) reach = 28.f;
-	int win = (int)ceilf(reach * 2.f + 8.f);
-	if (win > 512) win = 512;
-	if (win < 32) win = 32;
-	return win;
-}
-
-static Gdiplus::Color XhairArgb(COLORREF c, BYTE a) {
-	return Gdiplus::Color(a, GetRValue(c), GetGValue(c), GetBValue(c));
-}
-
-static void XhairStrokeLine(Gdiplus::Graphics& g, float x1, float y1, float x2, float y2,
-	float thick, const Gdiplus::Color& col) {
-	if (thick <= 0.f) return;
-	Gdiplus::Pen pen(col, thick);
-	pen.SetLineCap(Gdiplus::LineCapFlat, Gdiplus::LineCapFlat, Gdiplus::DashCapFlat);
-	pen.SetLineJoin(Gdiplus::LineJoinRound);
-	g.DrawLine(&pen, x1, y1, x2, y2);
-}
-
-static void XhairArmAA(Gdiplus::Graphics& g, float cx, float cy, float dirX, float dirY,
-	float length, float thick, float gap, const Gdiplus::Color& col, float outline,
-	const Gdiplus::Color& oc) {
-	if (length <= 0.f || thick <= 0.f) return;
-	float x1, y1, x2, y2;
-	if (dirY == 0.f) {
-		y1 = y2 = cy;
-		if (dirX > 0.f) { x1 = cx + gap; x2 = cx + gap + length; }
-		else { x1 = cx - gap; x2 = cx - gap - length; }
-	} else {
-		x1 = x2 = cx;
-		if (dirY > 0.f) { y1 = cy + gap; y2 = cy + gap + length; }
-		else { y1 = cy - gap; y2 = cy - gap - length; }
-	}
-	if (outline > 0.f)
-		XhairStrokeLine(g, x1, y1, x2, y2, thick + outline * 2.f, oc);
-	XhairStrokeLine(g, x1, y1, x2, y2, thick, col);
-}
-
-static void XhairDotAA(Gdiplus::Graphics& g, float cx, float cy, float sz,
-	const Gdiplus::Color& col, float outline, const Gdiplus::Color& oc) {
-	if (sz <= 0.f) return;
-	const float x = cx - sz * 0.5f;
-	const float y = cy - sz * 0.5f;
-	if (outline > 0.f) {
-		Gdiplus::SolidBrush ob(oc);
-		g.FillEllipse(&ob, x - outline, y - outline, sz + outline * 2.f, sz + outline * 2.f);
-	}
-	Gdiplus::SolidBrush br(col);
-	g.FillEllipse(&br, x, y, sz, sz);
-}
-
-static void XhairCircleAA(Gdiplus::Graphics& g, float cx, float cy, float radius, float thick,
-	const Gdiplus::Color& col, float outline, const Gdiplus::Color& oc) {
-	if (radius <= 0.f || thick <= 0.f) return;
-	const float x = cx - radius;
-	const float y = cy - radius;
-	const float d = radius * 2.f;
-	if (outline > 0.f) {
-		Gdiplus::Pen op(oc, thick + outline * 2.f);
-		g.DrawEllipse(&op, x, y, d, d);
-	}
-	Gdiplus::Pen pen(col, thick);
-	g.DrawEllipse(&pen, x, y, d, d);
-}
-
-static void XhairRectAA(Gdiplus::Graphics& g, float l, float t, float w, float h, float thick,
-	const Gdiplus::Color& col, float outline, const Gdiplus::Color& oc) {
-	if (thick <= 0.f) return;
-	if (outline > 0.f) {
-		Gdiplus::Pen op(oc, thick + outline * 2.f);
-		g.DrawRectangle(&op, l, t, w, h);
-	}
-	Gdiplus::Pen pen(col, thick);
-	g.DrawRectangle(&pen, l, t, w, h);
-}
-
-static void XhairDrawAll(Gdiplus::Graphics& g, float cx, float cy) {
-	const XhairTune& t = XhairT();
-	int a = (t.alpha * 255) / 100;
-	if (a < 16) a = 16;
-	if (a > 255) a = 255;
-	const COLORREF cr = kXhairColorRgb[(t.color >= 0 && t.color < kXhairColorCount) ? t.color : 2];
-	const Gdiplus::Color col = XhairArgb(cr, (BYTE)a);
-	const Gdiplus::Color oc = XhairArgb(RGB(0, 0, 0), (BYTE)a);
-	const float length = XhairScaleF(t.length, 1.f);
-	const float gap = (t.gap <= 0) ? 0.f : XhairScaleF(t.gap, 0.f);
-	const float thick = XhairScaleF(t.thick, 1.f);
-	const float outline = (t.outline <= 0) ? 0.f : XhairScaleF(t.outline, 1.f);
-	float dot = (t.dot <= 0) ? 0.f : XhairScaleF(t.dot, 1.f);
-	const int style = g_xhairStyle;
-
-	auto cross = [&]() {
-		XhairArmAA(g, cx, cy, 1.f, 0.f, length, thick, gap, col, outline, oc);
-		XhairArmAA(g, cx, cy, -1.f, 0.f, length, thick, gap, col, outline, oc);
-		XhairArmAA(g, cx, cy, 0.f, 1.f, length, thick, gap, col, outline, oc);
-		XhairArmAA(g, cx, cy, 0.f, -1.f, length, thick, gap, col, outline, oc);
-	};
-	auto tee = [&]() {
-		XhairArmAA(g, cx, cy, 1.f, 0.f, length, thick, gap, col, outline, oc);
-		XhairArmAA(g, cx, cy, -1.f, 0.f, length, thick, gap, col, outline, oc);
-		XhairArmAA(g, cx, cy, 0.f, 1.f, length, thick, gap, col, outline, oc);
-	};
-	auto xCross = [&]() {
-		const float diag = 0.70710678f;
-		auto arm = [&](float dx, float dy) {
-			const float x1 = cx + dx * gap * diag;
-			const float y1 = cy + dy * gap * diag;
-			const float x2 = cx + dx * (gap + length) * diag;
-			const float y2 = cy + dy * (gap + length) * diag;
-			if (outline > 0.f)
-				XhairStrokeLine(g, x1, y1, x2, y2, thick + outline * 2.f, oc);
-			XhairStrokeLine(g, x1, y1, x2, y2, thick, col);
-		};
-		arm(-1.f, -1.f);
-		arm(1.f, -1.f);
-		arm(-1.f, 1.f);
-		arm(1.f, 1.f);
-	};
-	auto maybeDot = [&]() {
-		if (dot > 0.f)
-			XhairDotAA(g, cx, cy, dot, col, outline, oc);
-	};
-
-	switch (style) {
-	case 0: // 十字
-		cross();
-		maybeDot();
-		break;
-	case 1: // 十字+点
-		cross();
-		maybeDot();
-		break;
-	case 2: // 点
-		if (dot <= 0.f) dot = XhairScaleF(4, 1.f);
-		XhairDotAA(g, cx, cy, dot, col, outline, oc);
-		break;
-	case 3: // 圆环
-		XhairCircleAA(g, cx, cy, length + gap, thick, col, outline, oc);
-		maybeDot();
-		break;
-	case 4: // 圆环+点
-		XhairCircleAA(g, cx, cy, length + gap, thick, col, outline, oc);
-		maybeDot();
-		break;
-	case 5: // 圆环+十字
-		XhairCircleAA(g, cx, cy, length + gap + thick, thick, col, outline, oc);
-		cross();
-		maybeDot();
-		break;
-	case 6: // T字
-		tee();
-		maybeDot();
-		break;
-	case 7: // T字+点
-		tee();
-		maybeDot();
-		break;
-	case 8: { // 方框
-		const float r = length + gap;
-		XhairRectAA(g, cx - r, cy - r, r * 2.f, r * 2.f, thick, col, outline, oc);
-		maybeDot();
-		break;
-	}
-	case 9: { // 方框+点
-		const float r = length + gap;
-		XhairRectAA(g, cx - r, cy - r, r * 2.f, r * 2.f, thick, col, outline, oc);
-		maybeDot();
-		break;
-	}
-	case 10: { // 菱形
-		const float r = length + gap;
-		if (outline > 0.f) {
-			XhairStrokeLine(g, cx, cy - r, cx + r, cy, thick + outline * 2.f, oc);
-			XhairStrokeLine(g, cx + r, cy, cx, cy + r, thick + outline * 2.f, oc);
-			XhairStrokeLine(g, cx, cy + r, cx - r, cy, thick + outline * 2.f, oc);
-			XhairStrokeLine(g, cx - r, cy, cx, cy - r, thick + outline * 2.f, oc);
-		}
-		XhairStrokeLine(g, cx, cy - r, cx + r, cy, thick, col);
-		XhairStrokeLine(g, cx + r, cy, cx, cy + r, thick, col);
-		XhairStrokeLine(g, cx, cy + r, cx - r, cy, thick, col);
-		XhairStrokeLine(g, cx - r, cy, cx, cy - r, thick, col);
-		maybeDot();
-		break;
-	}
-	case 11: { // 人字
-		const float r = length + gap;
-		if (outline > 0.f) {
-			XhairStrokeLine(g, cx, cy - r, cx - r, cy + r * 0.5f, thick + outline * 2.f, oc);
-			XhairStrokeLine(g, cx, cy - r, cx + r, cy + r * 0.5f, thick + outline * 2.f, oc);
-		}
-		XhairStrokeLine(g, cx, cy - r, cx - r, cy + r * 0.5f, thick, col);
-		XhairStrokeLine(g, cx, cy - r, cx + r, cy + r * 0.5f, thick, col);
-		maybeDot();
-		break;
-	}
-	case 12: { // 四角
-		const float inn = gap;
-		const float arm = length;
-		auto corner = [&](float ix, float iy, float hx, float vy) {
-			XhairArmAA(g, ix, iy, hx, 0.f, arm, thick, 0.f, col, outline, oc);
-			XhairArmAA(g, ix, iy, 0.f, vy, arm, thick, 0.f, col, outline, oc);
-		};
-		corner(cx - inn, cy - inn, -1.f, -1.f);
-		corner(cx + inn, cy - inn, 1.f, -1.f);
-		corner(cx - inn, cy + inn, -1.f, 1.f);
-		corner(cx + inn, cy + inn, 1.f, 1.f);
-		maybeDot();
-		break;
-	}
-	case 13: { // 双环
-		const float outer = length + gap;
-		float inner = outer - thick * 3.f - 2.f;
-		if (inner < thick + 1.f) inner = outer * 0.55f;
-		XhairCircleAA(g, cx, cy, outer, thick, col, outline, oc);
-		XhairCircleAA(g, cx, cy, inner, thick, col, outline, oc);
-		maybeDot();
-		break;
-	}
-	case 14: // 横线
-		XhairArmAA(g, cx, cy, 1.f, 0.f, length, thick, gap, col, outline, oc);
-		XhairArmAA(g, cx, cy, -1.f, 0.f, length, thick, gap, col, outline, oc);
-		maybeDot();
-		break;
-	case 15: { // 三角
-		const float r = length + gap;
-		const float x1 = cx, y1 = cy - r;
-		const float x2 = cx - r * 0.86f, y2 = cy + r * 0.5f;
-		const float x3 = cx + r * 0.86f, y3 = cy + r * 0.5f;
-		if (outline > 0.f) {
-			const float ot = thick + outline * 2.f;
-			XhairStrokeLine(g, x1, y1, x2, y2, ot, oc);
-			XhairStrokeLine(g, x2, y2, x3, y3, ot, oc);
-			XhairStrokeLine(g, x3, y3, x1, y1, ot, oc);
-		}
-		XhairStrokeLine(g, x1, y1, x2, y2, thick, col);
-		XhairStrokeLine(g, x2, y2, x3, y3, thick, col);
-		XhairStrokeLine(g, x3, y3, x1, y1, thick, col);
-		maybeDot();
-		break;
-	}
-	case 16: // X字形
-		xCross();
-		maybeDot();
-		break;
-	case 17: // X字形+点
-		xCross();
-		maybeDot();
-		break;
-	case 18: // X字形+圆环
-		xCross();
-		XhairCircleAA(g, cx, cy, length + gap, thick, col, outline, oc);
-		maybeDot();
-		break;
-	case 19: // X字形+圆环+点
-		xCross();
-		XhairCircleAA(g, cx, cy, length + gap, thick, col, outline, oc);
-		maybeDot();
-		break;
-	default:
-		cross();
-		maybeDot();
-		break;
-	}
-}
-
-static int XhairStyleSig() {
-	const XhairTune& t = XhairT();
-	int s = g_xhairStyle + 1;
-	s = s * 131 + t.color;
-	s = s * 131 + t.size;
-	s = s * 131 + t.length;
-	s = s * 131 + t.gap;
-	s = s * 131 + t.thick;
-	s = s * 131 + t.dot;
-	s = s * 131 + t.outline;
-	s = s * 131 + t.alpha;
-	return s;
-}
-
 static int XhairPotSize(int win) {
 	int pot = 32;
 	while (pot < win)
@@ -49317,7 +48651,7 @@ static bool __declspec(noinline) XhairBakeHudTexture() {
 	if (!s_logged) {
 		s_logged = true;
 		Log("xhairHUD baked id=%d win=%d content=%d pot=%d ss=%d uv=%.3f maxA=%d sh=%d",
-			g_hudXhairId, win, content, pot, ss, g_hudXhairUv, maxA, g_xhairDrawH);
+			g_hudXhairId, win, content, pot, ss, g_hudXhairUv, maxA, XhairDrawHeight());
 	}
 	return true;
 }
@@ -49519,7 +48853,7 @@ static void XhairDrawHudGeom(int cx, int cy) {
 	const float thick = px(t.thick, 1.f);
 	const float outline = (t.outline <= 0) ? 0.f : px(t.outline, 1.f);
 	float dot = (t.dot <= 0) ? 0.f : px(t.dot, 1.f);
-	const int style = g_xhairStyle;
+	const int style = g_xhairSettings.style;
 	auto cross = [&]() {
 		HudArm(fcx, fcy, 1.f, 0.f, length, thick, gap, rgb, a, outline, oc);
 		HudArm(fcx, fcy, -1.f, 0.f, length, thick, gap, rgb, a, outline, oc);
@@ -49644,7 +48978,7 @@ static void XhairDrawHudGeom(int cx, int cy) {
 }
 
 static void SurfDrawHudXhair() {
-	if (!g_optXhair) return;
+	if (!g_xhairSettings.enabled) return;
 	if (SkeetoXhairSuppressed()) return;
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame()) return;
@@ -49653,7 +48987,7 @@ static void SurfDrawHudXhair() {
 	if (!MenuEnsureSurf()) return;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh) || sw < 80 || sh < 80) return;
-	g_xhairDrawH = sh;
+	XhairSetDrawHeight(sh);
 	const int win = XhairWantWin();
 	const int sig = XhairStyleSig();
 
@@ -49687,8 +49021,8 @@ static void XhairSyncEngineHud(bool wantRing, bool wantCustom) {
 	const DWORD now = GetTickCount();
 	const int oldMode = g_xhairHudMode;
 	const int mode = (wantRing ? 1 : 0) | (wantCustom ? 2 : 0)
-		| (g_xhairRingColor << 4) | ((g_xhairRingMode & 3) << 12)
-		| ((g_xhairRingAlpha & 127) << 16);
+		| (g_xhairSettings.ringColor << 4) | ((g_xhairSettings.ringMode & 3) << 12)
+		| ((g_xhairSettings.ringAlpha & 127) << 16);
 	if (mode == oldMode && (!wantCustom || now - g_xhairHudAt < 1500))
 		return;
 	if (!IfaceAlive(g_engine))
@@ -49718,12 +49052,12 @@ static void XhairSyncEngineHud(bool wantRing, bool wantCustom) {
 		CvarSetInt("crosshair", 0);
 		return;
 	}
-	const int ci = (g_xhairRingColor >= 0 && g_xhairRingColor < kXhairColorCount)
-		? g_xhairRingColor : 1;
+	const int ci = (g_xhairSettings.ringColor >= 0 && g_xhairSettings.ringColor < kXhairColorCount)
+		? g_xhairSettings.ringColor : 1;
 	const COLORREF rgb = kXhairColorRgb[ci];
 	CvarSetInt("crosshair", 1);
 	CvarSetInt("cl_crosshair_dynamic", 1);
-	CvarSetInt("cl_crosshair_circle_mode", g_xhairRingMode);
+	CvarSetInt("cl_crosshair_circle_mode", g_xhairSettings.ringMode);
 	CvarSetInt("cl_crosshair_circle_alpha", XhairRingAlphaEngine());
 	CvarSetInt("cl_crosshair_alpha", 0);
 	CvarSetInt("cl_crosshair_red", (int)GetRValue(rgb));
@@ -50121,7 +49455,7 @@ static void HudLayerUiApply() {
 }
 
 static void XhairUiApplyCrosshair() {
-	if (!g_optXhair) {
+	if (!g_xhairSettings.enabled) {
 		XhairUiDestroyWindow("overlay off");
 		return;
 	}
@@ -50580,7 +49914,7 @@ static bool SkeetoXhairSuppressed() {
 
 static void ReachAnimRefreshSuppress() {
 	g_reachAnimSuppress = false;
-	if (!g_optXhairHideOnReach) {
+	if (!g_xhairSettings.hideOnReach) {
 		g_reachAnimHoldUntil = 0;
 		g_reachLastMainSeq = -2;
 		g_reachLastLayerSeq = -2;
@@ -50702,7 +50036,7 @@ static void XhairTick() {
 	ReachAnimRefreshSuppress();
 	const bool reachHidesXhair = SkeetoXhairSuppressed();
 	static bool s_allOffPosted = false;
-	if (g_optHideAllXhair || (!g_optXhair && !g_optXhairRing && !g_optXhairTex && !g_optXhairThirdPerson && !g_optClientTpsAim)) {
+	if (g_xhairSettings.hideAll || (!g_xhairSettings.enabled && !g_xhairSettings.ringEnabled && !g_xhairSettings.textureEnabled && !g_xhairSettings.thirdPersonEnabled && !g_optClientTpsAim)) {
 		g_xhairWantShown.store(false, std::memory_order_relaxed);
 		if (g_xhairUiTid && !s_allOffPosted) {
 			s_allOffPosted = true;
@@ -50752,18 +50086,18 @@ static void XhairTick() {
 	const bool localAlive = g_dbgLifeState.load(std::memory_order_relaxed) == 0
 		&& g_dbgLocalTeam.load(std::memory_order_relaxed) == 2
 		&& g_dbgObsMode.load(std::memory_order_relaxed) == 0;
-	const bool thirdFix = g_optXhairThirdPerson && XhairThirdPersonActive();
+	const bool thirdFix = g_xhairSettings.thirdPersonEnabled && XhairThirdPersonActive();
 	const bool tpsCenter=g_tpsAimCenterVisible.load(std::memory_order_acquire);
-	const bool wantOverlay = feat && g_optXhair && ingame && !hideScene && !loading
+	const bool wantOverlay = feat && g_xhairSettings.enabled && ingame && !hideScene && !loading
 		&& !transitionQuiet && !gameUiVisible && localAlive && !thirdFix
 		&& !reachHidesXhair && !tpsCenter; // TPS uses the same static style on the game Surface.
-	const bool wantRing = feat && g_optXhairRing && ingame && !hideScene && !loading
+	const bool wantRing = feat && g_xhairSettings.ringEnabled && ingame && !hideScene && !loading
 		&& !transitionQuiet && !gameUiVisible && !thirdFix
 		&& !reachHidesXhair;
 	// The dynamic ring owns the stock crosshair continuously. The third-person marker owns it only
 	// while third person is active; first person restores the user's normal crosshair state.
 	const bool wantCustom = feat && ingame && !hideScene && !loading
-		&& !transitionQuiet && !gameUiVisible && (g_optXhairRing || thirdFix || tpsCenter)
+		&& !transitionQuiet && !gameUiVisible && (g_xhairSettings.ringEnabled || thirdFix || tpsCenter)
 		&& !reachHidesXhair;
 
 	HWND fg = GetForegroundWindow();
@@ -50799,7 +50133,7 @@ static void XhairTick() {
 		g_xhairWantShown.store(true, std::memory_order_relaxed);
 	}
 
-	if (g_optXhair || g_xhairUiTid) {
+	if (g_xhairSettings.enabled || g_xhairUiTid) {
 		static bool s_postedWant = false;
 		static bool s_postedPark = false;
 		static bool s_postedOpt = false;
@@ -50814,16 +50148,16 @@ static void XhairTick() {
 		const bool need = force
 			|| wantShown != s_postedWant
 			|| XhairWindowParked() != s_postedPark
-			|| g_optXhair != s_postedOpt
+			|| g_xhairSettings.enabled != s_postedOpt
 			|| moved
-			|| (g_optXhair && !g_xhairUiTid);
+			|| (g_xhairSettings.enabled && !g_xhairUiTid);
 		if (need) {
 			s_postedWant = wantShown;
 			s_postedPark = XhairWindowParked();
-			s_postedOpt = g_optXhair;
+			s_postedOpt = g_xhairSettings.enabled;
 			s_postedWr = wr;
 			s_postedWrOk = wrOk;
-			if (g_optXhair)
+			if (g_xhairSettings.enabled)
 				XhairEnsureUiThread();
 			XhairPostSync();
 		}
@@ -53750,12 +53084,12 @@ static void TpsAimPaintPump() {
 }
 static void SurfDrawTpsAimCenter() {
 	if (!g_tpsAimCenterVisible.load(std::memory_order_acquire) || SkeetoXhairSuppressed()
-		|| g_optXhairThirdPerson || !MenuEnsureSurf()) return;
+		|| g_xhairSettings.thirdPersonEnabled || !MenuEnsureSurf()) return;
 	// Reuse the chosen static style, so the screenshot and game rendering agree.
 	// Without a static/texture selection, native third person has no stock reticle:
 	// provide a small center cross. The global crosshair visibility switch still wins.
-	if (g_optXhair) { SurfDrawHudXhair(); return; }
-	if (g_optXhairTex) return;
+	if (g_xhairSettings.enabled) { SurfDrawHudXhair(); return; }
+	if (g_xhairSettings.textureEnabled) return;
 	int sw=0,sh=0;
 	if (!SurfGetScreenSize(&sw,&sh) || sw<80 || sh<80) return;
 	const int x=sw/2,y=sh/2,arm=sh/180>3?sh/180:3;
@@ -53781,7 +53115,7 @@ static bool XhairThirdPersonActive() {
 // no worker, no engine command; Paint/game thread only.
 static void SurfDrawThirdPersonAimMarker() {
 	if (SkeetoXhairSuppressed()) return;
-	if (!g_optXhairThirdPerson || !XhairThirdPersonActive()) return;
+	if (!g_xhairSettings.thirdPersonEnabled || !XhairThirdPersonActive()) return;
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
 	if (g_xhairHideScene.load(std::memory_order_relaxed)) return;
@@ -53820,13 +53154,13 @@ static void SurfDrawThirdPersonAimMarker() {
 	if (!LocalPlayWorldToScreen(aimWorld, &sx, &sy, sw, sh)) return;
 	const int cx = (int)(sx + 0.5f);
 	const int cy = (int)(sy + 0.5f);
-	const int ci = (g_xhairTpColor >= 0 && g_xhairTpColor < kXhairColorCount)
-		? g_xhairTpColor : 1;
+	const int ci = (g_xhairSettings.thirdPersonColor >= 0 && g_xhairSettings.thirdPersonColor < kXhairColorCount)
+		? g_xhairSettings.thirdPersonColor : 1;
 	const COLORREF rgb = kXhairColorRgb[ci];
 	const int alpha = XhairRingAlphaEngine();
 	// Size is a percentage on top of the resolution scale, so a 1080p player and a 4K player see the
 	// same apparent marker. The old marker was a fixed 10px hairline, which read as too thin in game.
-	int s = g_xhairTpSize;
+	int s = g_xhairSettings.thirdPersonSize;
 	if (s < 60) s = 60;
 	if (s > 320) s = 320;
 	// Resolution-relative base: about 12 px of arm at 1080p, so the marker keeps the same apparent size
@@ -53841,7 +53175,7 @@ static void SurfDrawThirdPersonAimMarker() {
 	const int drawArm = arm < 2 ? 2 : arm;
 	const int t = thick < 1 ? 1 : thick;
 	const int half = t / 2;
-	const int style = (g_xhairTpStyle >= 0 && g_xhairTpStyle < kXhairTpStyleCount) ? g_xhairTpStyle : 0;
+	const int style = (g_xhairSettings.thirdPersonStyle >= 0 && g_xhairSettings.thirdPersonStyle < kXhairTpStyleCount) ? g_xhairSettings.thirdPersonStyle : 0;
 
 	// Thickness is stacked symmetrically around the axis: stacking it to one side (as the first version
 	// did) shifted the whole marker off the aim point and made it look crooked.
