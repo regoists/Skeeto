@@ -37,6 +37,8 @@ static void Load(const char* path) {
     SiPresenceHudSettingsResetDefaults();
     VoiceHudResetForSettingsLoad();
     TankNoticeResetSettings();
+    HudHideResetSettings();
+    bool hadHudHideParts = false;
     bool hadTankNoticeHudLayoutFont = false;
     g_parrySoundSelected[0] = 0;
     unsigned memoryHudCurrentKeys = 0;
@@ -52,9 +54,13 @@ HUD_DISPATCH
     ClampVoiceHud();
     ClampTankNoticeHud();
     TankNoticeFinishSettings(hadTankNoticeHudLayoutFont);
+    HudHideFinishSettings(hadHudHideParts);
 }
 
 static void CheckValues() {
+    const auto& stock = HudHideOptions();
+    assert(stock.master && !stock.team && stock.weapon && !stock.pickup);
+    assert(!stock.progress && !stock.tips && stock.script);
     assert(!g_optMemoryHud && g_memoryHudOffX == 19 && g_memoryHudFont == 72);
     assert(g_memoryHudStyle == 1 && g_memoryHudInfo == 1 && g_memoryHudScale == 50);
     assert(g_optSiPresenceTotal && !g_optSiPresenceSmoker && g_siPresenceHudAlign == 5);
@@ -77,6 +83,13 @@ int main() {
 
     assert(!g_optTankSpawnNotice && !g_optHordeNotice);
     assert(g_tankNoticeHudScale == 100 && g_tankNoticeHudLayoutFont == 22);
+    assert(!HudHideOptions().master && !HudHideOptions().script);
+    Write(path, "hud_hide=1\nhud_hide_script=1\n");
+    Load(path);
+    assert(HudHideOptions().master && HudHideOptions().team && HudHideOptions().weapon);
+    assert(HudHideOptions().pickup && HudHideOptions().script);
+    assert(!HudHideOptions().progress && !HudHideOptions().tips);
+
     Write(path, "tanknoticehud_scale=115\ntanknoticehud_font=29\n");
     Load(path);
     assert(g_tankNoticeHudScale == 115 && g_tankNoticeHudLayoutFont == 29);
@@ -93,6 +106,8 @@ int main() {
         "si_presence_hud_align=7\nsi_presence_hud_offset_x=-500\n"
         "voice_hud=1\nvoice_hud=0\nVOICE_HUD=1\nvoice_hud_abs=1\n"
         "voice_hud_offset_x=9000\nvoice_hud_offset_y=-10\nvoice_hud_scale=205\nvoice_hud_font=1\n"
+        "hud_hide=1\nhud_hide_team=0\nhud_hide_wep=1\nhud_hide_wep=bad\n"
+        "HUD_HIDE_PICKUP=1\nhud_hide_script=1\n"
         "TANK_SPAWN_NOTICE=1\nhorde_notice=1\nhorde_notice=0\n"
         "tanknoticehud_align=9\ntanknoticehud_offset_y=87\ntanknoticehud_scale=205\n"
         "tanknoticehud_font=26\nTANKNOTICEHUD_FONT=40\n"
@@ -109,7 +124,9 @@ int main() {
     assert(saved.find("memory_hud_offset_x=19\n") != std::string::npos);
     assert(saved.find("l4n_usage_hud") == std::string::npos);
     assert(saved.find("voice_hud=0\n") != std::string::npos);
-    for (const char* key : {"tank_spawn_notice=", "horde_notice=", "tanknoticehud_abs=",
+    for (const char* key : {"hud_hide=", "hud_hide_team=", "hud_hide_wep=", "hud_hide_pickup=",
+                            "hud_hide_progress=", "hud_hide_tips=", "hud_hide_script=",
+                            "tank_spawn_notice=", "horde_notice=", "tanknoticehud_abs=",
                             "tanknoticehud_align=", "tanknoticehud_offset_x=", "tanknoticehud_offset_y=",
                             "tanknoticehud_font=", "tanknoticehud_scale=", "tanknoticehud_layout_font="}) {
         size_t first = saved.find(key);
@@ -140,6 +157,11 @@ int main() {
 
 def main():
     bus = (CORE / "skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+    stock = (CORE / "skeeto_stock_hud.cpp").read_text(encoding="utf-8")
+    stock_functions = ["HudHideOptions", "HudHideResetSettings", "HudHideLoadSetting",
+                       "HudHideFinishSettings", "HudHideSaveSettings"]
+    stock_settings = "\n".join(block(stock, rf"^(?:const StockHudOptions&|void|bool) {name}\([^\n]*\) \{{")
+                               for name in stock_functions)
     tank = (CORE / "skeeto_tank_notice_hud.cpp").read_text(encoding="utf-8")
     voice = (CORE / "skeeto_voice_hud.cpp").read_text(encoding="utf-8-sig")
     script = (CORE / "skeeto_script_extras.cpp").read_text(encoding="utf-8-sig")
@@ -161,19 +183,22 @@ def main():
     save_end = bus.index('\tLog("settings: saved ', save_begin)
     load = block(bus, r"^static void LoadSettings\(\) \{")
     loaders = "MemoryHudLoadSetting|SiPresenceHudLoadSetting|VoiceHudLoadSetting"
+    loaders += "|HudHideLoadSetting"
     dispatch = re.findall(rf"^\t\telse (if \((?:{loaders})\([^\n]+\)) \{{\}}$", load, re.M)
-    assert len(dispatch) == 3
+    assert len(dispatch) == 4
     generic = block(bus, r"^static bool LoadSettingsClientUxLine\(")
     generic = generic[generic.index("\n") + 1:generic.index("\n\tint v")]
     assert "SkeetoSettingsLoadDispatch(" in generic
     tank_load = next(line for line in load.splitlines() if "TankNoticeLoadLayoutSetting(" in line)
     calls = tank_load + "\n" + "\n".join(f"        {line} continue;" for line in dispatch)
-    body = HARNESS.replace("SAVE_TAIL", bus[save_begin:save_end])
+    stock_save = next(line for line in bus.splitlines() if line.strip() == "HudHideSaveSettings(f);")
+    body = HARNESS.replace("SAVE_TAIL", stock_save + "\n" + bus[save_begin:save_end])
     body = body.replace("HUD_DISPATCH", calls + "\n" + generic)
     source = "\n".join((
         '#include <cassert>\n#include <cstring>\n#include <string>',
         '#include "skeeto_host.h"\n#include "skeeto_memory_si_settings.h"',
-        '#include "skeeto_settings_registry.h"',
+        '#include "skeeto_settings_registry.h"\n#include "skeeto_stock_hud.h"',
+        "static StockHudOptions g_stockHud{};", stock_settings,
         clamp, "\n".join(voice_defs), "static void VoiceHudClear() {}",
         block(voice, r"^void ClampVoiceHud\("), voice_settings,
         script_defs, "static int g_parryFlashDurationTenths; static char g_parrySoundSelected[96];",

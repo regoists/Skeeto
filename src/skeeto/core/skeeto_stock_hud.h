@@ -1,0 +1,34 @@
+#pragma once
+
+#include "skeeto_vgui_panel.h"
+#include <cstdio>
+
+struct StockHudOptions {
+	bool master;
+	bool team;
+	bool weapon;
+	bool pickup;
+	bool progress;
+	bool tips;
+	bool script;
+};
+
+enum class HudHidePart { Team, Weapon, Pickup, Progress, Tips, Core };
+
+const StockHudOptions& HudHideOptions();
+void HudHideResetSettings();
+bool HudHideLoadSetting(const char* line, bool& hadHudHideParts);
+void HudHideFinishSettings(bool hadHudHideParts);
+void HudHideSaveSettings(FILE* file);
+
+void HudHideToggle(HudHidePart part);
+void HudHideToggleScript();
+void HudHideTick();
+void HudHideInvalidate();
+
+struct StockHudDiagnostics {
+	int team, weapon, pickup, script, progress, tips;
+	unsigned searches, faults;
+	HudVguiBagDiagnostics bags;
+};
+StockHudDiagnostics HudHideDiagnostics();

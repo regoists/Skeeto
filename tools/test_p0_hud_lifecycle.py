@@ -358,6 +358,7 @@ class P0HudLifecycle(unittest.TestCase):
     def setUpClass(cls):
         source = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
         panels = (ROOT / 'src/skeeto/core/skeeto_vgui_panel.cpp').read_text(encoding='utf-8-sig')
+        stock_hud = (ROOT / 'src/skeeto/core/skeeto_stock_hud.cpp').read_text(encoding='utf-8-sig')
         source += (ROOT / 'src/skeeto/core/skeeto_killfeed_mod.cpp').read_text(encoding='utf-8-sig')
         panel_types = (ROOT / 'src/skeeto/core/skeeto_vgui_panel.h').read_text(encoding='utf-8-sig')
         extracted = block(panel_types, r'^struct HudVguiBag \{') + ';\n'
@@ -374,8 +375,9 @@ class P0HudLifecycle(unittest.TestCase):
                         r'^void HudVguiBagAdd\(', r'^bool HudVguiBagKeepOwned\(',
                         r'^bool HudVguiBagCheckCached\(', r'^void HudVguiApplyBag\(']:
             extracted += block(panels, pattern) + '\n'
-        for pattern in [r'^void HudVguiRequestRepair\(', r'^static void HudVguiHandleFault\(',
-                        r'^unsigned long SurfAcquireVguiFont\([^\n]+\) \{',
+        extracted += block(stock_hud, r'^void HudVguiRequestRepair\(') + '\n'
+        extracted += block(stock_hud, r'^static void HudVguiHandleFault\(') + '\n'
+        for pattern in [r'^unsigned long SurfAcquireVguiFont\([^\n]+\) \{',
                         r'^static void KillFeedRecordApply\(',
                         r'^static (?:void|bool) SurfDrawingBegin\([^\n]*\) \{', r'^static void SurfDrawingEnd\([^\n]*\) \{',
                         r'^static uint8_t\* SurfDrawingSharedFlag\(',

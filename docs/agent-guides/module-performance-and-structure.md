@@ -129,7 +129,8 @@ This table is the single maintained place for file responsibilities and search e
 | Independent overlay HUD | `core/skeeto_client_runtime.cpp`, `core/skeeto_hud.cpp` | `HudOverlay*` |
 | Menu / HUD shared style | `core/skeeto_style.cpp`, `core/skeeto_style.h` | `PanelStyle*` |
 | TAB input and display state | `core/skeeto_tab_input.cpp/.h` 管理两组绑定和原生计分板切换；总线持有 TAB 行、击杀计数及与章节统计共用的头像 | `SkCmd_TabDown` / `TabBoardTick` / `TabBoardShowing` |
-| VGUI panel access | `core/skeeto_vgui_panel.cpp/.h` 持有面板调用、方法缓存、身份读取和停放恢复，`client_runtime` 负责原生 HUD 搜索和调度 | `HudVguiMethod` / `HudVguiPanelIdentity` |
+| VGUI panel access | `core/skeeto_vgui_panel.cpp/.h` 持有面板调用、方法缓存、身份读取和停放恢复 | `HudVguiMethod` / `HudVguiPanelIdentity` |
+| 原生 HUD 隐藏 | `core/skeeto_stock_hud.cpp/.h` 持有开关配置、面板搜索预算、停放集合和故障恢复。总线从 Paint、编号菜单和地图生命周期调用 | `HudHideTick` / `HudHideToggle` / `HudHideInvalidate` |
 | TAB / chapter Steam avatars | `core/skeeto_tab_avatar.cpp/.h` 持有共享轮询、缓存和上传，Paint 提供候选账号 | `TabAvatarPrefetch` / `TabAvatarUploadTick` |
 | Chapter statistics records and scoring | `core/skeeto_chapstats_model.cpp/.h` 持有固定容量的实时记录与结算快照，计算合并与分值；事件解析和身份采集仍由总线调度 | `ChapStatsFindLiveRecord` / `ChapStatsFreezeRecords` / `ChapStatsComputeScore` |
 | Custom chapter stats panel | `core/skeeto_chapstats_panel.cpp/.h` 负责页签、行过滤、排序和五种布局绘制；总线负责绘制门控、字体预热和 Steam 头像调度 | `ChapStatsPageCount` / `ChapStatsDrawPanel` |

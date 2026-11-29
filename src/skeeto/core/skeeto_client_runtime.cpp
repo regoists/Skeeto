@@ -30,6 +30,7 @@
 #include "skeeto_player_resource.h"
 #include "skeeto_tab_avatar.h"
 #include "skeeto_vgui_panel.h"
+#include "skeeto_stock_hud.h"
 #include "skeeto_tank_notice_hud.h"
 #include "skeeto_route_progress_hud.h"
 #include "skeeto_director_phase_hud.h"
@@ -651,9 +652,6 @@ static void MemoryHudWorkerPump();
 static void MemoryDatacachePump();
 static void SkCmd_ClearDatacache(int*);
 static void MemoryHudPaint();
-static void HudHideTick();
-static void HudHideInvalidate();
-static void HudHideRestore();
 static void RoundTimerOnStart();
 static void RoundTimerOnEnd();
 static void SurfDrawTexXhair();
@@ -1397,13 +1395,6 @@ static bool g_memoryDcFaulted = false;
 // sample once per second; no general entity-table traversal is used.
 
 // Extra HUD: speed / round timer / hidehud bits.
-static bool g_optHudHide = false;
-static bool g_optHudHideTeam = false;
-static bool g_optHudHideWep = false;
-static bool g_optHudHidePickup = false;
-static bool g_optHudHideProgress = false; // HudProgressBar (heal/revive/use)
-static bool g_optHudHideTips = false;     // hints / announcements / peril / leaving
-static bool g_optHudHideScript = false; // EMS / HudScriptedMode server text (not vanilla panels)
 // Workshop auto-update (ZIP disguised as .vpk under addons/workshop/). Default on.
 bool g_optWorkshopUpdate = true;
 // Steam published file id — only probe addons\workshop\<id>.vpk (no folder scan).
@@ -3692,13 +3683,6 @@ void SaveSettings() {
 		"elim_show=%d\n"
 		"elim_num_style=%d\n"
 		"elim_tank_mode=%d\n"
-		"hud_hide=%d\n"
-		"hud_hide_team=%d\n"
-		"hud_hide_wep=%d\n"
-		"hud_hide_pickup=%d\n"
-		"hud_hide_progress=%d\n"
-		"hud_hide_tips=%d\n"
-		"hud_hide_script=%d\n"
 		"workshop_update=%d\n"
 		"workshop_id=%s\n"
 		"speed=%d\n"
@@ -3824,14 +3808,6 @@ void SaveSettings() {
 		g_elimShow,
 		g_elimNumStyle,
 		g_elimTankMode,
-		(g_optHudHideTeam || g_optHudHideWep || g_optHudHidePickup
-			|| g_optHudHideProgress || g_optHudHideTips) ? 1 : 0,
-		g_optHudHideTeam ? 1 : 0,
-		g_optHudHideWep ? 1 : 0,
-		g_optHudHidePickup ? 1 : 0,
-		g_optHudHideProgress ? 1 : 0,
-		g_optHudHideTips ? 1 : 0,
-		g_optHudHideScript ? 1 : 0,
 		g_optWorkshopUpdate ? 1 : 0,
 		g_workshopId,
 		g_optSpeed ? 1 : 0,
@@ -3918,6 +3894,7 @@ void SaveSettings() {
 		g_throwNoticeHudAbs ? 1 : 0, g_throwNoticeHudAlign,
 		g_throwNoticeHudOffX, g_throwNoticeHudOffY,
 		g_optCustomDirectorHud ? 1 : 0);
+	HudHideSaveSettings(f);
 	XhairSavePrimarySettings(f);
 	fprintf(f, "feedback_streak_window=%d\n", g_feedbackStreakWindowSec);
 	fprintf(f, "feedback_json_limit=%d\n", DlcStyleLimit());
@@ -5316,13 +5293,7 @@ static void LoadSettings() {
 	g_memoryHudHaveSample = false;
 	SiPresenceHudSettingsResetDefaults();
 	SiPresenceHudResetSample();
-	g_optHudHide = false;
-	g_optHudHideTeam = false;
-	g_optHudHideWep = false;
-	g_optHudHidePickup = false;
-	g_optHudHideProgress = false;
-	g_optHudHideTips = false;
-	g_optHudHideScript = false;
+	HudHideResetSettings();
 	g_optWorkshopUpdate = true;
 	strncpy(g_workshopId, kSkeetoWorkshopIdDefault, sizeof(g_workshopId) - 1);
 	g_workshopId[sizeof(g_workshopId) - 1] = 0;
@@ -6161,13 +6132,7 @@ static void LoadSettings() {
 		else if (MemoryHudLoadSetting(line, &memoryHudCurrentKeys)) {}
 		else if (SiPresenceHudLoadSetting(line)) {}
 		else if (VoiceHudLoadSetting(line)) {}
-		else if (sscanf(line, "hud_hide=%d", &v) == 1) g_optHudHide = v != 0;
-		else if (sscanf(line, "hud_hide_team=%d", &v) == 1) { g_optHudHideTeam = v != 0; hadHudHideParts = true; }
-		else if (sscanf(line, "hud_hide_wep=%d", &v) == 1) { g_optHudHideWep = v != 0; hadHudHideParts = true; }
-		else if (sscanf(line, "hud_hide_pickup=%d", &v) == 1) { g_optHudHidePickup = v != 0; hadHudHideParts = true; }
-		else if (sscanf(line, "hud_hide_progress=%d", &v) == 1) { g_optHudHideProgress = v != 0; hadHudHideParts = true; }
-		else if (sscanf(line, "hud_hide_tips=%d", &v) == 1) { g_optHudHideTips = v != 0; hadHudHideParts = true; }
-		else if (sscanf(line, "hud_hide_script=%d", &v) == 1) g_optHudHideScript = v != 0;
+		else if (HudHideLoadSetting(line, hadHudHideParts)) {}
 		else if (sscanf(line, "workshop_update=%d", &v) == 1) g_optWorkshopUpdate = v != 0;
 		else if (sscanf(line,"last_music_enabled=%d",&v)==1) g_optLastMusic=v!=0;
 		else if (sscanf(line,"last_music_notice=%d",&v)==1) g_lastMusicNotice=v!=0;
@@ -6579,13 +6544,7 @@ static void LoadSettings() {
 	ClampBwSelfHud();
 	ClampKillFeed();
 	ClampMateAlert();
-	if (!hadHudHideParts && g_optHudHide) {
-		g_optHudHideTeam = true;
-		g_optHudHideWep = true;
-		g_optHudHidePickup = true;
-	}
-	g_optHudHide = g_optHudHideTeam || g_optHudHideWep || g_optHudHidePickup
-		|| g_optHudHideProgress || g_optHudHideTips;
+	HudHideFinishSettings(hadHudHideParts);
 	if (!g_workshopId[0]) {
 		strncpy(g_workshopId, kSkeetoWorkshopIdDefault, sizeof(g_workshopId) - 1);
 		g_workshopId[sizeof(g_workshopId) - 1] = 0;
@@ -7747,7 +7706,7 @@ bool CvarWriteValue(const char* name, const char* value) {
 	return true;
 }
 
-static bool TeamWorldNamesReady() {
+bool TeamWorldNamesReady() {
 	return TeamWorldNamesWanted() && g_teamWorldNamesFont && g_teamWorldNamesFontPx == g_teamWorldNamesSize && g_surf && g_entlist
 		&& g_engine && EngInGame() && !EngDrawingLoading() && !EngGameUiVisible()
 		&& !g_hudPostMissionQuiet && !IdleSwapHudQuietActive()
@@ -12842,97 +12801,6 @@ static void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const cha
 // and other numbered server menus). Team / weapon / pickup: VGUI named panels only.
 static constexpr int kHideHudMask =
 	(1 << 3);   // HEALTH (legacy; no longer pinned — kept for restore of old sessions)
-static constexpr int kHideHudStrip =
-	(1 << 0) | (1 << 1) | (1 << 3) | (1 << 4) | (1 << 5) | (1 << 6) |
-	(1 << 9) | (1 << 10) | (1 << 11);
-static int g_hideHudSaved = 0;
-static bool g_hideHudPinned = false;
-static bool g_hideHudDidStrip = false;
-static bool g_hideHudLogged = false;
-static void* g_hideHudVar = nullptr;
-static constexpr int kHudVguiKindTargetId = 7;
-static constexpr int kHudVguiKindTeam = 1;
-static constexpr int kHudVguiKindWep = 2;
-static constexpr int kHudVguiKindPickup = 3;
-static constexpr int kHudVguiKindScript = 4;
-static constexpr int kHudVguiKindProgress = 5;
-static constexpr int kHudVguiKindTips = 6;
-static constexpr int kHudVguiSearchMaxTries = 4;
-static constexpr DWORD kHudVguiSearchGapMs = 2000;
-static constexpr int kHudVguiVisitBudget = 384;
-
-static void HudHidePokeCvar(int v) {
-	if (!g_hideHudVar)
-		g_hideHudVar = CvarFind("hidehud");
-	if (!g_hideHudVar) return;
-	char buf[16]{};
-	snprintf(buf, sizeof(buf), "%d", v);
-	CvarWriteValue("hidehud", buf);
-}
-
-static void HudHideStripLocalBits() {
-	if (g_offHideHUD < 0 || g_offHideHUD > 0x4000) return;
-	if (!g_entlist || !g_engine) return;
-	const int local = EngLocal();
-	if (local <= 0) return;
-	void* me = EntGet(local);
-	if (!EntReadable(me)) return;
-	int* p = (int*)((uint8_t*)me + g_offHideHUD);
-	if (!PtrCommitted(p)) return;
-	const int cur = *p;
-	const int next = cur & ~kHideHudStrip;
-	if (next == cur) return;
-	*p = next;
-	if (!g_hideHudLogged)
-		Log("hud hide strip m_iHideHUD %d->%d off=%d", cur, next, g_offHideHUD);
-}
-
-static void HudHideStripOnce() {
-	if (g_hideHudDidStrip) return;
-	HudHideStripLocalBits();
-	g_hideHudDidStrip = true;
-}
-
-static void HudHideRestore() {
-	if (g_hideHudPinned) {
-		HudHidePokeCvar(g_hideHudSaved);
-		g_hideHudPinned = false;
-	}
-}
-
-static void HudHideSyncMaster() {
-	g_optHudHide = g_optHudHideTeam || g_optHudHideWep || g_optHudHidePickup
-		|| g_optHudHideProgress || g_optHudHideTips;
-}
-
-static HudVguiBag g_hvTeam{}, g_hvWep{}, g_hvPickup{}, g_hvScript{};
-static HudVguiBag g_hvProgress{}, g_hvTips{}, g_hvTargetId{};
-HudVguiBag g_hvDmgRecord{};
-int g_killFeedRecordTries = 0;
-DWORD g_killFeedRecordSearchAt = 0;
-bool g_killFeedRecordGaveUp = false;
-static DWORD g_hvSearchAt = 0;
-static int g_hvSearchTries = 0;
-static bool g_hvSearchGaveUpLog = false;
-static bool g_hvLoggedKids = false;
-static bool g_hvLoggedFound = false;
-static bool g_hvUnparkScanned = false;
-static bool g_hvRepairNeeded = false;
-static DWORD g_hvFaultRetryAt = 0;
-static constexpr int kHudVguiFaultMax = 3;
-static int g_hvFaultAttempts = 0;
-static bool g_hvFaultBlocked = false;
-static unsigned int g_hvChapterSearches = 0;
-static unsigned int g_hvChapterFaults = 0;
-void HudVguiRequestRepair() {
-	g_hvRepairNeeded = true;
-	g_hvSearchAt = 0; // Preserve the chapter search budget.
-}
-
-static DWORD g_hvIdentityCheckAt = 0;
-static int g_hvIdentityBagCursor = 0;
-static int g_hvIdentityItemCursor[7]{};
-
 // Remote-server only: defer vgui walks + entity HUD while pawn/observer settle after idle-swap.
 static void IdleSwapHudClearQuiet() {
 	g_idleSwapHudQuietUntil = 0;
@@ -13021,590 +12889,6 @@ bool IdleSwapDeferEntityHud(bool menuPreview) {
 }
 
 // In-game vgui apply (SetVisible hide/show). Must not use g_paintInGame — HudHideTick runs before PaintCacheLocalPawn updates it.
-bool HudVguiApplyContextOk() {
-	if (!HudVguiReady()) return false;
-	if (!g_engine || !EngInGame() || EngDrawingLoading()) return false;
-	return true;
-}
-
-// Heavy vgui tree walk (search/unpark): skip while SKT menu is painting on top.
-static bool HudVguiTraverseContextOk() {
-	if (!HudVguiApplyContextOk()) return false;
-	if (g_menuVisible && !g_menuParked) return false;
-	return true;
-}
-
-// Panel discovery may run while menu is open so toggling hide works immediately.
-bool HudVguiSearchContextOk() {
-	return HudVguiApplyContextOk();
-}
-
-static bool HudVguiSkip(const char* n) {
-	if (!n || !n[0]) return false;
-	if (strstr(n, "GameUI") || strstr(n, "FocusNav") || strstr(n, "SteamOverlay"))
-		return true;
-	if (strstr(n, "Menu") || strstr(n, "menu")) return true;
-	if (strstr(n, "Vote") || strstr(n, "vote")) return true;
-	if (strstr(n, "ScoreBoard") || strstr(n, "scoreboard") || strstr(n, "Scoreboard"))
-		return true;
-	if (strstr(n, "Chat") || strstr(n, "chat")) return true;
-	if (strstr(n, "Admin") || strstr(n, "admin")) return true;
-	return false;
-}
-
-static bool HudVguiIsCrosshair(const char* n) {
-	return n && n[0] && (strstr(n, "Crosshair") || strstr(n, "crosshair"));
-}
-
-static bool HudVguiIsWeaponContainer(const char* n) {
-	return n && n[0] && (!_stricmp(n, "HudWeapon") || !_stricmp(n, "CHudWeapon"));
-}
-
-static bool HudVguiIsStockTeamClass(const char* cls) {
-	if (!cls || _strnicmp(cls, "CHud", 4)) return false;
-	// CHudZombieTeamDisplayPlayer / CHudTeamDisplayPlayer are per-player children,
-	// not stable HUD roots. They are destroyed and recreated during joins, idle
-	// swaps and map transitions, so never retain them for per-Paint SetVisible.
-	if (strstr(cls, "DisplayPlayer")) return false;
-	return strstr(cls, "LocalPlayer") || strstr(cls, "TeamDisplay")
-		|| strstr(cls, "SurvivorTeam") || strstr(cls, "SurvivorStatus")
-		|| strstr(cls, "ZombieTeam");
-}
-
-static bool HudVguiIsStockTeamRoot(const char* n) {
-	if (!n || !n[0]) return false;
-	if (HudVguiIsStockTeamClass(n)) return true;
-	return !_stricmp(n, "HudLocalPlayerDisplay") || !_stricmp(n, "HudTeamDisplay")
-		|| !_stricmp(n, "HudSurvivorTeamStatus") || !_stricmp(n, "HudZombieTeamDisplay");
-}
-
-static bool HudVguiIsStockWepClass(const char* cls) {
-	if (!cls || _strnicmp(cls, "CHud", 4)) return false;
-	return strstr(cls, "WeaponSelection") || strstr(cls, "Ammo");
-}
-
-static int HudVguiKind(const char* n) {
-	if (!n || !n[0]) return 0;
-	if (HudVguiIsCrosshair(n))
-		return 0;
-	if (!_stricmp(n,"TargetID") || !_stricmp(n,"CTargetID")) return kHudVguiKindTargetId;
-	// EMS scripted HUD only — exact names from client.dll (CHudScriptedMode / HudScriptedMode).
-	if (!_stricmp(n, "HudScriptedMode") || !_stricmp(n, "CHudScriptedMode"))
-		return kHudVguiKindScript;
-	if (strstr(n, "TeamDisplay") || strstr(n, "LocalPlayerDisplay")
-		|| strstr(n, "SurvivorTeam") || strstr(n, "SurvivorStatus")
-		|| strstr(n, "Teammate") || strstr(n, "ZombieTeam")
-		|| strstr(n, "HudSurvivor") || strstr(n, "CHudSurvivor")
-		|| !_stricmp(n, "CHudTeamDisplay") || !_stricmp(n, "CHudLocalPlayerDisplay")
-		|| !_stricmp(n, "HudTeamDisplay") || !_stricmp(n, "CHudSurvivorTeamStatus")
-		|| !_stricmp(n, "CHudZombieTeamDisplay") || !_stricmp(n, "HudZombieTeamDisplay"))
-		return kHudVguiKindTeam;
-	if (!_stricmp(n, "HudWeaponSelection") || !_stricmp(n, "CHudWeaponSelection")
-		|| !_stricmp(n, "HudWeapon") || !_stricmp(n, "CHudWeapon")
-		|| !_stricmp(n, "HudAmmo") || !_stricmp(n, "CHudAmmo")
-		|| strstr(n, "WeaponSelection") || strstr(n, "HudWeapon")
-		|| strstr(n, "HudAmmo"))
-		return kHudVguiKindWep;
-	if (!_stricmp(n, "HudProgressBar") || !_stricmp(n, "CHudProgressBar")
-		|| strstr(n, "ProgressBar") || strstr(n, "progressbar"))
-		return kHudVguiKindProgress;
-	if (!_stricmp(n, "HudHintDisplay") || !_stricmp(n, "HudHintKeyDisplay")
-		|| strstr(n, "HintDisplay") || strstr(n, "HintKey")
-		|| !_stricmp(n, "HudAnnouncement") || strstr(n, "Announcement")
-		|| strstr(n, "TeamMateInPeril") || strstr(n, "InPerilNotice")
-		|| !_stricmp(n, "HudLeavingAreaWarning") || strstr(n, "LeavingArea"))
-		return kHudVguiKindTips;
-	if (!_stricmp(n, "CItemPickupPanel") || !_stricmp(n, "ItemPickup")
-		|| !_stricmp(n, "HudItemPickup") || !_stricmp(n, "speedmeter")
-		|| !_stricmp(n, "ramka") || !_stricmp(n, "Arc-ai") || !_stricmp(n, "ARC-AI")
-		|| !_stricmp(n, "arrow") || strstr(n, "ItemPickup")
-		|| !_stricmp(n, "HudFinaleMeter") || !_stricmp(n, "HudTerritory"))
-		return kHudVguiKindPickup;
-	return 0;
-}
-
-static int HudVguiKindClass(const char* cls) {
-	if (!cls || !cls[0]) return 0;
-	if (HudVguiIsCrosshair(cls))
-		return 0;
-	if (!_stricmp(cls, "HudScriptedMode") || !_stricmp(cls, "CHudScriptedMode"))
-		return kHudVguiKindScript;
-	if (HudVguiIsStockTeamClass(cls))
-		return kHudVguiKindTeam;
-	if (HudVguiIsStockWepClass(cls))
-		return kHudVguiKindWep;
-	if (strstr(cls, "ProgressBar"))
-		return kHudVguiKindProgress;
-	if (strstr(cls, "HintDisplay") || strstr(cls, "HintKey")
-		|| strstr(cls, "Announcement") || strstr(cls, "InPeril")
-		|| strstr(cls, "LeavingArea"))
-		return kHudVguiKindTips;
-	return HudVguiKind(cls);
-}
-
-// Validate one cached VPANEL at most every 250 ms. Handles are integer aliases;
-// after a map rebuild the same value can silently name a different panel without
-// faulting. A bounded name/class canary prevents us from fighting that panel on
-// every Paint while keeping the normal per-frame hide path unchanged.
-static bool HudVguiValidateOneCachedPanel() {
-	const DWORD now = GetTickCount();
-	if (g_hvIdentityCheckAt && (LONG)(now - g_hvIdentityCheckAt) < 0)
-		return true;
-	g_hvIdentityCheckAt = now + 250u;
-	HudVguiBag* bags[7] = {
-		&g_hvTeam, &g_hvWep, &g_hvPickup, &g_hvScript, &g_hvProgress, &g_hvTips, &g_hvTargetId
-	};
-	for (int step = 0; step < 7; ++step) {
-		const int bi = (g_hvIdentityBagCursor + step) % 7;
-		HudVguiBag* b = bags[bi];
-		if (!b || b->n <= 0) continue;
-		int at = g_hvIdentityItemCursor[bi] % b->n;
-		if (at < 0) at = 0;
-		g_hvIdentityItemCursor[bi] = at + 1;
-		g_hvIdentityBagCursor = (bi + 1) % 7;
-		return HudVguiBagCheckCached(b, at);
-	}
-	return true;
-}
-
-static void HudVguiConsider(unsigned int p) {
-	if (!p) return;
-	const char* n = HudVguiName(p);
-	const char* cls = HudVguiClass(p);
-	int kind = HudVguiKind(n);
-	if (!kind) kind = HudVguiKindClass(cls);
-	if (!kind) return;
-	// Team HUD can sit under a parent whose name contains "Menu" (false positive).
-	// Skip chat/admin/vote only for weapon/pickup panels.
-	if (kind != kHudVguiKindTeam) {
-		if (HudVguiSkip(n) || HudVguiSkip(cls)) return;
-	}
-	if (kind == kHudVguiKindTargetId) {
-		if (TeamWorldNamesReady()) HudVguiBagAdd(&g_hvTargetId,p);
-		return;
-	}
-	if (kind == kHudVguiKindPickup) {
-		if (!g_optHudHidePickup) return;
-		unsigned int par = HudVguiParent(p);
-		if (par && par != p) {
-			const char* pn = HudVguiName(par);
-			const char* pc = HudVguiClass(par);
-			if (HudVguiKind(pn) == kHudVguiKindPickup || HudVguiKindClass(pc) == kHudVguiKindPickup)
-				p = par;
-		}
-		HudVguiBagAdd(&g_hvPickup, p);
-		return;
-	}
-	if (kind == kHudVguiKindScript) {
-		if (g_optHudHideScript)
-			HudVguiBagAdd(&g_hvScript, p);
-		return;
-	}
-	if (kind == kHudVguiKindProgress) {
-		if (g_optHudHideProgress)
-			HudVguiBagAdd(&g_hvProgress, p);
-		return;
-	}
-	if (kind == kHudVguiKindTips) {
-		if (g_optHudHideTips)
-			HudVguiBagAdd(&g_hvTips, p);
-		return;
-	}
-	if (kind == kHudVguiKindTeam) {
-		// Hide only stable CHud* containers. Player/voice child panels are rebuilt
-		// during joins and idle swaps; caching and touching them every Paint caused
-		// stale VPANEL dispatches while the VGUI tree was being reconstructed.
-		if (g_optHudHideTeam && (HudVguiIsStockTeamRoot(n) || HudVguiIsStockTeamRoot(cls)))
-			HudVguiBagAdd(&g_hvTeam, p);
-		return;
-	}
-	if (kind != kHudVguiKindWep || !g_optHudHideWep) return;
-	if (HudVguiIsCrosshair(n) || HudVguiIsCrosshair(cls))
-		return;
-	// Do not park CHudWeapon: it is the parent of the engine spread ring.
-	if (HudVguiIsWeaponContainer(n) || HudVguiIsWeaponContainer(cls))
-		return;
-	HudVguiBagAdd(&g_hvWep, p);
-}
-
-static void HudVguiWalkDeep(unsigned int root, int depth, int* budget) {
-	if (!root || depth < 0 || !budget || *budget <= 0 || g_hvPanelFaulted) return;
-	const char* n = HudVguiName(root);
-	const char* cls = HudVguiClass(root);
-	if (HudVguiSkip(n) || HudVguiSkip(cls)) return;
-	--*budget;
-	HudVguiConsider(root);
-	if (depth <= 0) return;
-	unsigned int kids[64];
-	const int got = HudVguiFillKids(root, kids, 64);
-	for (int i = 0; i < got && *budget > 0 && !g_hvPanelFaulted; ++i)
-		HudVguiWalkDeep(kids[i], depth - 1, budget);
-}
-
-// Paint thread. Viewport children use 64 slots; other nodes stay 8x64. Stop at kHudVguiVisitBudget.
-void HudVguiVisitViewportLeaves(unsigned int root, void (*fn)(unsigned int)) {
-	if (!root || !fn || g_hvPanelFaulted) return;
-	int budget = kHudVguiVisitBudget;
-	fn(root);
-	--budget;
-	const int n0 = HudVguiChildCount(root);
-	const int lim0 = n0 > 8 ? 8 : n0;
-	for (int i = 0; i < lim0 && budget > 0 && !g_hvPanelFaulted; ++i) {
-		const unsigned int a = HudVguiChild(root, i);
-		if (!a) continue;
-		fn(a);
-		--budget;
-		const char* an = HudVguiName(a);
-		const char* ac = HudVguiClass(a);
-		if (HudVguiSkip(an) || HudVguiSkip(ac))
-			continue;
-		const bool viewport = (an && strstr(an, "Viewport")) || (ac && strstr(ac, "Viewport"));
-		const int n1 = HudVguiChildCount(a);
-		const int cap1 = viewport ? 64 : 8;
-		const int lim1 = n1 > cap1 ? cap1 : n1;
-		for (int j = 0; j < lim1 && budget > 0 && !g_hvPanelFaulted; ++j) {
-			const unsigned int b = HudVguiChild(a, j);
-			if (!b) continue;
-			fn(b);
-			--budget;
-			const char* bn = HudVguiName(b);
-			const char* bc = HudVguiClass(b);
-			if (HudVguiSkip(bn) || HudVguiSkip(bc))
-				continue;
-			const int n2 = HudVguiChildCount(b);
-			const int lim2 = n2 > 64 ? 64 : n2;
-			for (int k = 0; k < lim2 && budget > 0 && !g_hvPanelFaulted; ++k) {
-				const unsigned int c = HudVguiChild(b, k);
-				if (!c) continue;
-				fn(c);
-				--budget;
-			}
-		}
-	}
-}
-
-static void HudVguiLogKids(unsigned int root, const char* tag) {
-	if (!root || g_hvPanelFaulted) return;
-	unsigned int kids[32];
-	const int got = HudVguiFillKids(root, kids, 32);
-	if (g_hvPanelFaulted) return;
-	Log("hud vgui %s=%u children=%d filled=%d name=%s", tag, root, HudVguiChildCount(root), got, HudVguiName(root));
-	if (g_hvPanelFaulted) return;
-	const int lim = got > 24 ? 24 : got;
-	for (int i = 0; i < lim && !g_hvPanelFaulted; ++i)
-		Log("  %s[%d] name=%s class=%s kids=%d", tag, i, HudVguiName(kids[i]), HudVguiClass(kids[i]),
-			HudVguiChildCount(kids[i]));
-}
-
-static void HudVguiSearch() {
-	if (!HudVguiSearchContextOk()) return;
-	++g_hvChapterSearches;
-	const unsigned int client = HudVguiEnginePanel(kPanelClientDll);
-	const unsigned int embedded = HudVguiEmbedded();
-	const unsigned int ingame = HudVguiEnginePanel(4);
-	if (!g_hvLoggedKids) {
-		HudVguiLogKids(client, "client");
-		if (g_hvPanelFaulted) return;
-		if (embedded && embedded != client)
-			HudVguiLogKids(embedded, "embedded");
-		if (g_hvPanelFaulted) return;
-		if (ingame && ingame != client && ingame != embedded)
-			HudVguiLogKids(ingame, "ingame");
-		if (g_hvPanelFaulted) return;
-	}
-	if (client)
-		HudVguiVisitViewportLeaves(client, HudVguiConsider);
-	if (g_hvPanelFaulted) return;
-	if (embedded && embedded != client)
-		HudVguiVisitViewportLeaves(embedded, HudVguiConsider);
-	if (g_hvPanelFaulted) return;
-	if (ingame && ingame != client && ingame != embedded)
-		HudVguiVisitViewportLeaves(ingame, HudVguiConsider);
-	if (g_hvPanelFaulted) return;
-	const bool stillEmpty = (g_optHudHideTeam && g_hvTeam.n <= 0)
-		|| (g_optHudHideWep && g_hvWep.n <= 0)
-		|| (g_optHudHidePickup && g_hvPickup.n <= 0)
-		|| (g_optHudHideScript && g_hvScript.n <= 0)
-		|| (g_optHudHideProgress && g_hvProgress.n <= 0)
-		|| (g_optHudHideTips && g_hvTips.n <= 0)
-		|| (TeamWorldNamesReady() && g_hvTargetId.n <= 0);
-	if (stillEmpty && g_hvSearchTries <= 1 && client) {
-		// Progress/tip panels often sit deeper than stock team/wep roots.
-		const bool needDeep = (g_optHudHideProgress && g_hvProgress.n <= 0)
-			|| (g_optHudHideTips && g_hvTips.n <= 0)
-		|| (TeamWorldNamesReady() && g_hvTargetId.n <= 0);
-		int budget = needDeep ? 220 : 96;
-		HudVguiWalkDeep(client, needDeep ? 5 : 3, &budget);
-		if (needDeep && embedded && embedded != client
-			&& ((g_optHudHideProgress && g_hvProgress.n <= 0)
-				|| (g_optHudHideTips && g_hvTips.n <= 0))) {
-			int budget2 = 120;
-			HudVguiWalkDeep(embedded, 4, &budget2);
-		}
-	}
-	if (!g_hvLoggedKids) {
-		g_hvLoggedKids = true;
-		const int c = HudVguiChildCount(client);
-		const int lim = c > 4 ? 4 : c;
-		for (int i = 0; i < lim; ++i) {
-			const unsigned int ch = HudVguiChild(client, i);
-			if (ch) HudVguiLogKids(ch, "viewport");
-		}
-		if (embedded) {
-			const unsigned int st = HudVguiChild(embedded, 0);
-			if (st) HudVguiLogKids(st, "static");
-		}
-	}
-	if (!g_hvLoggedFound) {
-		g_hvLoggedFound = true;
-		Log("hud vgui found team=%d wep=%d pickup=%d script=%d progress=%d tips=%d",
-			g_hvTeam.n, g_hvWep.n, g_hvPickup.n, g_hvScript.n,
-			g_hvProgress.n, g_hvTips.n);
-		for (int i = 0; i < g_hvTeam.n; ++i)
-			Log("  team pan name=%s class=%s", HudVguiName(g_hvTeam.pan[i]), HudVguiClass(g_hvTeam.pan[i]));
-		for (int i = 0; i < g_hvWep.n; ++i)
-			Log("  wep pan name=%s class=%s", HudVguiName(g_hvWep.pan[i]), HudVguiClass(g_hvWep.pan[i]));
-		for (int i = 0; i < g_hvPickup.n; ++i)
-			Log("  pickup pan name=%s class=%s", HudVguiName(g_hvPickup.pan[i]), HudVguiClass(g_hvPickup.pan[i]));
-		for (int i = 0; i < g_hvScript.n; ++i)
-			Log("  script pan name=%s class=%s", HudVguiName(g_hvScript.pan[i]), HudVguiClass(g_hvScript.pan[i]));
-		for (int i = 0; i < g_hvProgress.n; ++i)
-			Log("  progress pan name=%s class=%s", HudVguiName(g_hvProgress.pan[i]), HudVguiClass(g_hvProgress.pan[i]));
-		for (int i = 0; i < g_hvTips.n; ++i)
-			Log("  tips pan name=%s class=%s", HudVguiName(g_hvTips.pan[i]), HudVguiClass(g_hvTips.pan[i]));
-	} else if (g_hvWep.n > 0) {
-		static int s_wepLoggedN = 0;
-		if (s_wepLoggedN != g_hvWep.n) {
-			s_wepLoggedN = g_hvWep.n;
-			Log("hud vgui found team=%d wep=%d pickup=%d script=%d progress=%d tips=%d",
-				g_hvTeam.n, g_hvWep.n, g_hvPickup.n, g_hvScript.n,
-				g_hvProgress.n, g_hvTips.n);
-			for (int i = 0; i < g_hvWep.n; ++i)
-				Log("  wep pan name=%s class=%s", HudVguiName(g_hvWep.pan[i]), HudVguiClass(g_hvWep.pan[i]));
-		}
-	}
-}
-
-static void HudVguiInvalidate() {
-	// Persistent native panels may survive a map boundary. Keep only our restore
-	// snapshots, validate them before the next write, and never guess a new layout.
-	bool owned = HudVguiBagKeepOwned(&g_hvTeam);
-	owned |= HudVguiBagKeepOwned(&g_hvWep);
-	owned |= HudVguiBagKeepOwned(&g_hvPickup);
-	owned |= HudVguiBagKeepOwned(&g_hvScript);
-	owned |= HudVguiBagKeepOwned(&g_hvProgress);
-	owned |= HudVguiBagKeepOwned(&g_hvTips);
-	owned |= HudVguiBagKeepOwned(&g_hvTargetId);
-	HudVguiBagKeepOwned(&g_hvDmgRecord); // Restored by its own KillFeedRecordTick owner.
-	g_killFeedRecordTries = 0;
-	g_killFeedRecordSearchAt = 0;
-	g_killFeedRecordGaveUp = false;
-	g_hvSearchAt = 0;
-	g_hvSearchTries = 0;
-	g_hvSearchGaveUpLog = false;
-	g_hvLoggedFound = false;
-	g_hvLoggedKids = false;
-	g_hvUnparkScanned = false;
-	g_hvIdentityCheckAt = 0;
-	g_hvIdentityBagCursor = 0;
-	memset(g_hvIdentityItemCursor, 0, sizeof(g_hvIdentityItemCursor));
-	g_hvRepairNeeded = owned || g_optHudHideTeam || g_optHudHideWep
-		|| g_optHudHidePickup || g_optHudHideScript
-		|| g_optHudHideProgress || g_optHudHideTips || TeamWorldNamesReady();
-}
-
-static void HudHideInvalidate() {
-	const auto bags = HudVguiBagCounters();
-	if (g_hvChapterSearches || g_hvChapterFaults || bags.visibleCalls
-		|| bags.identityDrops) {
-		Log("hud vgui chapter summary searches=%u faults=%u visible-calls=%u stale-drops=%u bags=%d/%d/%d/%d/%d/%d",
-			g_hvChapterSearches, g_hvChapterFaults, bags.visibleCalls,
-			bags.identityDrops,
-			g_hvTeam.n, g_hvWep.n, g_hvPickup.n, g_hvScript.n,
-			g_hvProgress.n, g_hvTips.n);
-	}
-	g_hvChapterSearches = 0;
-	g_hvChapterFaults = 0;
-	HudVguiResetChapterBagCounters();
-	g_hvFaultRetryAt = 0;
-	g_hvFaultAttempts = 0;
-	g_hvFaultBlocked = false;
-	g_hvPanelFaulted = false;
-	HudVguiInvalidate();
-}
-
-static void HudVguiApplyNow() {
-	const bool live = g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
-	const bool team = live && g_optHudHideTeam;
-	const bool wep = live && g_optHudHideWep;
-	const bool pickup = live && g_optHudHidePickup;
-	const bool script = live && g_optHudHideScript;
-	const bool progress = live && g_optHudHideProgress;
-	const bool tips = live && g_optHudHideTips;
-	const bool target = TeamWorldNamesReady();
-	if (!team && !wep && !pickup && !script && !progress && !tips && !target
-		&& HudVguiBagIdle(&g_hvTeam, false)
-		&& HudVguiBagIdle(&g_hvWep, false)
-		&& HudVguiBagIdle(&g_hvPickup, false)
-		&& HudVguiBagIdle(&g_hvScript, false)
-		&& HudVguiBagIdle(&g_hvProgress, false)
-		&& HudVguiBagIdle(&g_hvTips, false)
-		&& HudVguiBagIdle(&g_hvTargetId,false))
-		return;
-	HudVguiApplyBag(&g_hvTeam, team);
-	if (g_hvPanelFaulted) return;
-	HudVguiApplyBag(&g_hvWep, wep);
-	if (g_hvPanelFaulted) return;
-	HudVguiApplyBag(&g_hvPickup, pickup);
-	if (g_hvPanelFaulted) return;
-	HudVguiApplyBag(&g_hvScript, script);
-	if (g_hvPanelFaulted) return;
-	HudVguiApplyBag(&g_hvProgress, progress);
-	if (g_hvPanelFaulted) return;
-	HudVguiApplyBag(&g_hvTips,tips);
-	if(g_hvPanelFaulted) return;
-	HudVguiApplyBag(&g_hvTargetId,target);
-}
-
-static void HudVguiUnparkOrphansOnce() {
-	if (g_hvUnparkScanned) return;
-	// ApplyNow has restored the disabled bags using retained ownership snapshots.
-	// Never scan unrelated off-screen panels and force them to (0,0)/visible.
-	g_hvUnparkScanned = true;
-	g_hvRepairNeeded = false;
-}
-
-static void HudVguiHandleFault() {
-	g_hvPanelFaulted = false;
-	++g_hvChapterFaults;
-	++g_hvFaultAttempts;
-	g_hvFaultBlocked = g_hvFaultAttempts >= kHudVguiFaultMax;
-	g_hvFaultRetryAt = g_hvFaultBlocked ? 0 : GetTickCount()
-		+ (g_hvFaultAttempts == 1 ? 2500u : 10000u);
-	// Faulting bag entries are evicted at the call site. Keep other restore
-	// snapshots and the search count; never reopen four scans on every exception.
-	if (g_hvFaultAttempts <= kHudVguiFaultMax)
-		Log("hud vgui fault attempts=%d/%d blocked=%d search-tries=%d",
-			g_hvFaultAttempts, kHudVguiFaultMax, g_hvFaultBlocked ? 1 : 0, g_hvSearchTries);
-}
-
-static void HudHideTick() {
-	const bool live = g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
-	const bool team = live && g_optHudHideTeam;
-	const bool wep = live && g_optHudHideWep;
-	const bool pickup = live && g_optHudHidePickup;
-	const bool script = live && g_optHudHideScript;
-	const bool progress = live && g_optHudHideProgress;
-	const bool tips = live && g_optHudHideTips;
-	const bool target = TeamWorldNamesReady();
-	static bool wasTarget=false;
-	if(target&&!wasTarget) {g_hvSearchAt=0;g_hvSearchTries=0;}
-	wasTarget=target;
-	const bool anyHide = team || wep || pickup || script || progress || tips || target;
-	if (anyHide)
-		g_hvRepairNeeded = true;
-	// Strict never-enabled/fully-clean fast path. Do not use this when any panel,
-	// legacy cvar, fault, or orphan repair still needs restoration.
-	if (!anyHide && !g_hvRepairNeeded && !g_hvPanelFaulted && !g_hideHudPinned
-		&& g_hvTeam.n <= 0 && g_hvWep.n <= 0
-		&& g_hvPickup.n <= 0 && g_hvScript.n <= 0
-		&& g_hvProgress.n <= 0 && g_hvTips.n <= 0 && g_hvTargetId.n <= 0)
-		return;
-	HudHideRestore();
-	if (g_hvPanelFaulted) {
-		HudVguiHandleFault();
-		return;
-	}
-	if (anyHide && g_hvFaultBlocked) return;
-	if (IdleSwapHudQuietActive() || g_hudPostMissionQuiet) {
-		// Panel ownership may be transient here. Preserve the stable root handles,
-		// but do not dispatch through them until the bounded quiet window ends.
-		return;
-	}
-	if (!anyHide) {
-		if (HudVguiApplyContextOk()) {
-			if (!HudVguiValidateOneCachedPanel() || g_hvPanelFaulted)
-				return;
-			HudVguiApplyNow();
-			if (g_hvPanelFaulted)
-				return;
-			if (!g_hvUnparkScanned && HudVguiTraverseContextOk())
-				HudVguiUnparkOrphansOnce();
-			// Once every saved panel and orphan has been restored, discard the
-			// chapter-local handles. This returns the disabled module to its strict
-			// O(1) fast path instead of retaining a permanent Paint-time residue.
-			if (!g_hvRepairNeeded
-				&& HudVguiBagIdle(&g_hvTeam, false)
-				&& HudVguiBagIdle(&g_hvWep, false)
-				&& HudVguiBagIdle(&g_hvPickup, false)
-				&& HudVguiBagIdle(&g_hvScript, false)
-				&& HudVguiBagIdle(&g_hvProgress, false)
-				&& HudVguiBagIdle(&g_hvTips, false)
-				&& HudVguiBagIdle(&g_hvTargetId,false)) {
-				HudVguiInvalidate();
-				g_hvRepairNeeded = false;
-			}
-		}
-		return;
-	}
-	if (g_hvFaultRetryAt) {
-		const DWORD now = GetTickCount();
-		if ((LONG)(now - g_hvFaultRetryAt) < 0)
-			return;
-		g_hvFaultRetryAt = 0;
-	}
-
-	if (team || wep || pickup)
-		HudHideStripOnce();
-
-	if (!HudVguiApplyContextOk())
-		return;
-	if (!HudVguiValidateOneCachedPanel() || g_hvPanelFaulted)
-		return;
-
-	const bool needSearch = (team && g_hvTeam.n <= 0) || (wep && g_hvWep.n <= 0)
-		|| (pickup && g_hvPickup.n <= 0) || (script && g_hvScript.n <= 0)
-		|| (progress && g_hvProgress.n <= 0) || (tips && g_hvTips.n <= 0)
-		|| (target && g_hvTargetId.n <= 0);
-	if (needSearch && g_hvSearchTries < kHudVguiSearchMaxTries) {
-		const DWORD now = GetTickCount();
-		if (!g_hvSearchAt || (LONG)(now - g_hvSearchAt) >= (LONG)kHudVguiSearchGapMs) {
-			g_hvSearchAt = now;
-			++g_hvSearchTries;
-			HudVguiSearch();
-			if (g_hvPanelFaulted)
-				return;
-			const bool stillNeed = (team && g_hvTeam.n <= 0) || (wep && g_hvWep.n <= 0)
-				|| (pickup && g_hvPickup.n <= 0) || (script && g_hvScript.n <= 0)
-				|| (progress && g_hvProgress.n <= 0) || (tips && g_hvTips.n <= 0)
-		|| (target && g_hvTargetId.n <= 0);
-			if (stillNeed && g_hvSearchTries >= kHudVguiSearchMaxTries && !g_hvSearchGaveUpLog) {
-				g_hvSearchGaveUpLog = true;
-				Log("hud vgui search gave up tries=%d team=%d wep=%d pickup=%d script=%d progress=%d tips=%d",
-					g_hvSearchTries, g_hvTeam.n, g_hvWep.n, g_hvPickup.n, g_hvScript.n,
-					g_hvProgress.n, g_hvTips.n);
-			}
-		}
-	}
-	// The stock HUD can make these panels visible again during the same render
-	// cadence. Re-apply on every Paint; throttling this path causes visible
-	// hide/show flicker on high-refresh clients.
-	HudVguiApplyNow();
-	if (g_hvPanelFaulted)
-		return;
-	// A search for one enabled hide kind also discovers the other kinds. Once a
-	// disabled kind has been restored, do not retain or validate its handles.
-	if (!team && HudVguiBagIdle(&g_hvTeam, false)) HudVguiBagClear(&g_hvTeam);
-	if (!wep && HudVguiBagIdle(&g_hvWep, false)) HudVguiBagClear(&g_hvWep);
-	if (!pickup && HudVguiBagIdle(&g_hvPickup, false)) HudVguiBagClear(&g_hvPickup);
-	if (!script && HudVguiBagIdle(&g_hvScript, false)) HudVguiBagClear(&g_hvScript);
-	if (!progress && HudVguiBagIdle(&g_hvProgress, false)) HudVguiBagClear(&g_hvProgress);
-	if (!tips && HudVguiBagIdle(&g_hvTips,false)) HudVguiBagClear(&g_hvTips);
-	if (!target && HudVguiBagIdle(&g_hvTargetId,false)) HudVguiBagClear(&g_hvTargetId);
-	if (!g_hvUnparkScanned && HudVguiTraverseContextOk())
-		HudVguiUnparkOrphansOnce();
-}
-
 static void RoundTimerOnStart() {
 	g_roundT0 = GetTickCount();
 	g_roundTiming = true;
@@ -14068,7 +13352,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	MainUiPrepareLayer(); // After background preparation: both owners share its verified layer.
 	int originalPaintMode = mode;
 	const bool suppressStockTeamDuringIdleSwap = g_run.load(std::memory_order_relaxed)
-		&& SkeetoFeaturesOn() && g_optTeamHud && g_optHudHideTeam
+		&& SkeetoFeaturesOn() && g_optTeamHud && HudHideOptions().team
 		&& IdleSwapHudQuietActive()
 		&& g_engine && EngInGame() && !EngDrawingLoading() && !EngGameUiVisible();
 	if (suppressStockTeamDuringIdleSwap)
@@ -29705,27 +28989,27 @@ static void MenuPaintEngine() {
 				COLORREF rowColor = cText;
 				switch (kHideVanillaHudMenuItems[i].action) {
 				case HideVanillaHudMenuAction::ToggleTeam:
-					swprintf_s(buf, 192, UiText(UiId::Text_d85bfc98, L"[1] 队友框 / 血条 %s"), onoff(g_optHudHideTeam));
-					rowColor = col(g_optHudHideTeam);
+					swprintf_s(buf, 192, UiText(UiId::Text_d85bfc98, L"[1] 队友框 / 血条 %s"), onoff(HudHideOptions().team));
+					rowColor = col(HudHideOptions().team);
 					break;
 				case HideVanillaHudMenuAction::ToggleWep:
-					swprintf_s(buf, 192, UiText(UiId::Text_a00ff4f2, L"[2] 武器图标和弹药 %s"), onoff(g_optHudHideWep));
-					rowColor = col(g_optHudHideWep);
+					swprintf_s(buf, 192, UiText(UiId::Text_a00ff4f2, L"[2] 武器图标和弹药 %s"), onoff(HudHideOptions().weapon));
+					rowColor = col(HudHideOptions().weapon);
 					break;
 				case HideVanillaHudMenuAction::TogglePickup:
-					swprintf_s(buf, 192, UiText(UiId::Text_17b4c466, L"[3] 雷达 / 速度表 / 计时器 %s"), onoff(g_optHudHidePickup));
-					rowColor = col(g_optHudHidePickup);
+					swprintf_s(buf, 192, UiText(UiId::Text_17b4c466, L"[3] 雷达 / 速度表 / 计时器 %s"), onoff(HudHideOptions().pickup));
+					rowColor = col(HudHideOptions().pickup);
 					break;
 				case HideVanillaHudMenuAction::ToggleProgress:
-					swprintf_s(buf, 192, UiText(UiId::Text_8941259e, L"[4] 进度条（治疗/救援/使用） %s"), onoff(g_optHudHideProgress));
-					rowColor = col(g_optHudHideProgress);
+					swprintf_s(buf, 192, UiText(UiId::Text_8941259e, L"[4] 进度条（治疗/救援/使用） %s"), onoff(HudHideOptions().progress));
+					rowColor = col(HudHideOptions().progress);
 					break;
 				case HideVanillaHudMenuAction::ToggleTips:
-					swprintf_s(buf, 192, UiText(UiId::Text_c90536b7, L"[5] 提示条 %s"), onoff(g_optHudHideTips));
-					rowColor = col(g_optHudHideTips);
+					swprintf_s(buf, 192, UiText(UiId::Text_c90536b7, L"[5] 提示条 %s"), onoff(HudHideOptions().tips));
+					rowColor = col(HudHideOptions().tips);
 					break;
 				case HideVanillaHudMenuAction::ToggleAllCore: {
-					const bool allOn = g_optHudHideTeam && g_optHudHideWep && g_optHudHidePickup;
+					const bool allOn = HudHideOptions().team && HudHideOptions().weapon && HudHideOptions().pickup;
 					swprintf_s(buf, 192, UiText(UiId::Text_22ef69e5, L"[6] 全部%s"),
 						allOn ? UiText(UiId::Text_b09cdc0e, L"关闭") : UiText(UiId::Text_08c78382, L"开启"));
 					rowColor = col(allOn);
@@ -29779,8 +29063,8 @@ static void MenuPaintEngine() {
 				COLORREF rowColor = cText;
 				switch (kEmsHudMenuItems[i].action) {
 				case EmsHudMenuAction::ToggleHideScript:
-					swprintf_s(buf, 192, UiText(UiId::Text_d7673bf6, L"[1] 隐藏 EMS 脚本 HUD %s"), onoff(g_optHudHideScript));
-					rowColor = col(g_optHudHideScript);
+					swprintf_s(buf, 192, UiText(UiId::Text_d7673bf6, L"[1] 隐藏 EMS 脚本 HUD %s"), onoff(HudHideOptions().script));
+					rowColor = col(HudHideOptions().script);
 					break;
 				default:
 					buf[0] = L'\0';
@@ -34778,12 +34062,12 @@ static void SkCmd_DumpRenderState(int*) {
 		g_surfTextureQueryFaults, g_surfTextureCreateFaults,
 		g_hudMatInvalidations, g_texXhairInvalidations);
 	ConEcho(out);
-	const auto bagCounters = HudVguiBagCounters();
+	const auto hudHide = HudHideDiagnostics();
 	snprintf(out, sizeof(out),
 		"[Skeeto] vgui bags=%d/%d/%d/%d/%d/%d searches=%u faults=%u visibleWrites=%u staleDrops=%u overlayOwned=%d",
-		g_hvTeam.n, g_hvWep.n, g_hvPickup.n, g_hvScript.n, g_hvProgress.n, g_hvTips.n,
-		g_hvChapterSearches, g_hvChapterFaults, bagCounters.visibleCalls,
-		bagCounters.totalIdentityDrops, g_overlayClearAt ? 1 : 0);
+		hudHide.team, hudHide.weapon, hudHide.pickup, hudHide.script, hudHide.progress, hudHide.tips,
+		hudHide.searches, hudHide.faults, hudHide.bags.visibleCalls,
+		hudHide.bags.totalIdentityDrops, g_overlayClearAt ? 1 : 0);
 	ConEcho(out);
 	snprintf(out, sizeof(out),
 		"[Skeeto] probe frames=%u slow25ms=%u maxTotal=%.3fms maxOrig=%.3fms maxSkeeto=%.3fms remaining=%lums",
@@ -38630,47 +37914,18 @@ static void MenuProcessKeyImpl(int digit) {
 		const HideVanillaHudMenuItem* item = SinglePageMenuItemAt(kHideVanillaHudMenuItems, g_menuSub, digit);
 		if (!item) return;
 		switch (item->action) {
-		case HideVanillaHudMenuAction::ToggleTeam:
-			g_optHudHideTeam = !g_optHudHideTeam;
-			break;
-		case HideVanillaHudMenuAction::ToggleWep:
-			g_optHudHideWep = !g_optHudHideWep;
-			break;
-		case HideVanillaHudMenuAction::TogglePickup:
-			g_optHudHidePickup = !g_optHudHidePickup;
-			break;
-		case HideVanillaHudMenuAction::ToggleProgress:
-			g_optHudHideProgress = !g_optHudHideProgress;
-			break;
-		case HideVanillaHudMenuAction::ToggleTips:
-			g_optHudHideTips = !g_optHudHideTips;
-			break;
-		case HideVanillaHudMenuAction::ToggleAllCore: {
-			const bool allOn = g_optHudHideTeam && g_optHudHideWep && g_optHudHidePickup;
-			const bool next = !allOn;
-			g_optHudHideTeam = next;
-			g_optHudHideWep = next;
-			g_optHudHidePickup = next;
-			break;
+		case HideVanillaHudMenuAction::ToggleTeam: HudHideToggle(HudHidePart::Team); break;
+		case HideVanillaHudMenuAction::ToggleWep: HudHideToggle(HudHidePart::Weapon); break;
+		case HideVanillaHudMenuAction::TogglePickup: HudHideToggle(HudHidePart::Pickup); break;
+		case HideVanillaHudMenuAction::ToggleProgress: HudHideToggle(HudHidePart::Progress); break;
+		case HideVanillaHudMenuAction::ToggleTips: HudHideToggle(HudHidePart::Tips); break;
+		case HideVanillaHudMenuAction::ToggleAllCore: HudHideToggle(HudHidePart::Core); break;
+		default: return;
 		}
-		default:
-			return;
-		}
-		HudHideSyncMaster();
-		g_hvRepairNeeded = true;
-		g_hvUnparkScanned = false;
-		g_hvSearchAt = 0;
-		g_hvSearchTries = 0;
-		g_hvSearchGaveUpLog = false;
-		g_hvFaultAttempts = 0;
-		g_hvFaultBlocked = false;
-		g_hvFaultRetryAt = 0;
-		g_hvPanelFaulted = false;
-		HudVguiApplyNow();
 		SaveSettings();
 		Log("menu: hudHide team=%d wep=%d pickup=%d progress=%d tips=%d",
-			g_optHudHideTeam ? 1 : 0, g_optHudHideWep ? 1 : 0, g_optHudHidePickup ? 1 : 0,
-			g_optHudHideProgress ? 1 : 0, g_optHudHideTips ? 1 : 0);
+			HudHideOptions().team ? 1 : 0, HudHideOptions().weapon ? 1 : 0, HudHideOptions().pickup ? 1 : 0,
+			HudHideOptions().progress ? 1 : 0, HudHideOptions().tips ? 1 : 0);
 		EngClientCmd("play buttons/button14");
 		return;
 	}
@@ -38684,24 +37939,9 @@ static void MenuProcessKeyImpl(int digit) {
 		const EmsHudMenuItem* item = SinglePageMenuItemAt(kEmsHudMenuItems, g_menuSub, digit);
 		if (!item) return;
 		if (item->action != EmsHudMenuAction::ToggleHideScript) return;
-		g_optHudHideScript = !g_optHudHideScript;
-		g_hvFaultAttempts = 0;
-		g_hvFaultBlocked = false;
-		g_hvFaultRetryAt = 0;
-		g_hvPanelFaulted = false;
-		g_hvRepairNeeded = true;
-		g_hvUnparkScanned = false;
-		if (g_optHudHideScript) {
-			g_hvSearchAt = 0;
-			g_hvSearchTries = 0;
-			g_hvSearchGaveUpLog = false;
-		} else {
-			HudVguiApplyBag(&g_hvScript, false);
-			HudVguiBagClear(&g_hvScript);
-		}
-		HudVguiApplyNow();
+		HudHideToggleScript();
 		SaveSettings();
-		Log("menu: hudHideScript=%d", g_optHudHideScript ? 1 : 0);
+		Log("menu: hudHideScript=%d", HudHideOptions().script ? 1 : 0);
 		EngClientCmd("play buttons/button14");
 		return;
 	}
