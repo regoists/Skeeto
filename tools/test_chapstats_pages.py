@@ -199,8 +199,70 @@ int main(int argc, char** argv) {
         if (!recycled) return 2;
         ok &= Check(recycled->userid, 33, "only empty absent slot recycled");
         ok &= Check(live.n, kCsRecMax, "recycling does not grow live ledger");
+    } else if (test == 9) {
+        ChapStatsSet set{};
+        set.n = 2;
+        for (int i = 0; i < set.n; ++i) {
+            set.rec[i] = Record();
+            set.rec[i].userid = i + 1;
+            set.rec[i].present = set.rec[i].survivor = true;
+            set.rec[i].ch = i;
+            wcscpy_s(set.rec[i].display, i ? L"Ellis" : L"Coach");
+        }
+        for (int layout = 0; layout <= 4; ++layout) {
+            auto panel = TestPanel();
+            panel.layout = layout;
+            frameDraws = textDraws = avatarRequests = 0;
+            ok &= Check(ChapStatsDrawPanel(set, panel, 0, 0, 250, false, true, true, false, 1920, 1080),
+                        1, "each live layout draws");
+            ok &= Check(frameDraws > 0 && textDraws > 0 && avatarRequests == 2, 1, "frame, labels and avatars drawn");
+            ok &= Check(lastAllowFonts, 1, "live drawing may build fonts");
+            ok &= Check(ChapStatsDrawPanel(set, panel, 0, 0, 250, true, false, false, true, 1280, 720),
+                        1, "each quiet layout draws");
+            ok &= Check(lastAllowFonts, 0, "loading drawing reuses fonts");
+        }
     } else return 2;
     return ok ? 0 : 1;
+}
+'''
+
+PANEL_BOUNDARIES = r'''
+static int frameDraws, textDraws, avatarRequests;
+static bool lastAllowFonts;
+
+int HudScalePxPanel(int base, int scale, bool) { return (base * scale + 50) / 100; }
+int HudClampScale(int scale) { return scale < 50 ? 50 : scale > 200 ? 200 : scale; }
+void PanelStyleResolve(const PanelStyle&, PanelStyleColors* out) { *out = {}; out->bgA = 230; }
+void PanelStyleDrawFrame(const PanelStyleColors&, int, int, int, int, int, int) { ++frameDraws; }
+void TbFill(int, int, int, int, int, int, int, int) {}
+void TbFillRound(int, int, int, int, int, int, int, int, int, bool, bool) {}
+void TbText(unsigned long, int, int, int, COLORREF, const wchar_t*) { ++textDraws; }
+int TbTextRight(unsigned long, int, int, int, COLORREF, const wchar_t*) { ++textDraws; return 0; }
+void TbTextCenter(unsigned long, int, int, int, COLORREF, const wchar_t*) { ++textDraws; }
+const wchar_t* TabCharTag(int) { return L"CH"; }
+COLORREF TeamHudCharColor(int) { return RGB(10, 20, 30); }
+void SurfColor(int, int, int, int) {}
+void SurfDrawTextured(int, int, int, int, int) {}
+int SurfTextWFont(unsigned long, const wchar_t* text) { return int(wcslen(text)) * 6; }
+
+static bool TestFonts(int, bool allow) { lastAllowFonts = allow; return true; }
+static void TestPlaceLine(bool, int, int, wchar_t* text, int cap) { wcscpy_s(text, cap, L"Test chapter"); }
+static int TestAvatar(uint32_t, int, bool) { ++avatarRequests; return 1; }
+
+static ChapStatsPanelView TestPanel() {
+    static const PanelStyle style{};
+    static const ChapStatsPanelFonts fonts{1, 2, 3, 4, 21, 16, 12};
+    return {style, fonts, g_csScore, ChapStatsPageSettings(), 0, 16, 100, 0, true, 1, 3000, false,
+        TestFonts, TestPlaceLine, TestAvatar};
+}
+
+static int ChapStatsPageCount() { return ChapStatsPageCount(ChapStatsPageSettings()); }
+static int ChapStatsPageKind(int slot) { return ChapStatsPageKind(ChapStatsPageSettings(), slot); }
+static int ChapStatsFillTabLabels(const wchar_t** out, int maxOut) {
+    return ChapStatsFillTabLabels(ChapStatsPageSettings(), out, maxOut);
+}
+static int ChapStatsPageScoreContribution(const ChapStatsRec& r, int pageKind) {
+    return ChapStatsPageScoreContribution(TestPanel(), r, pageKind);
 }
 '''
 
@@ -215,13 +277,15 @@ class ChapterPages(unittest.TestCase):
                   'g_optChapStatsKills = true, g_optChapStatsSi = true, '
                   'g_optChapStatsTeam = true, g_optChapStatsSpecial = false;']
         chunks.append(re.search(r"static constexpr ChapStatsScoreW kCsScoreDefault = \{.*?\};", source, re.S).group())
-        chunks.append("static ChapStatsScoreW g_csScore = kCsScoreDefault; static constexpr int kCsPagesMax = 7;")
-        for name in ["ChapStatsSiKills", "ChapStatsScoreOf",
-                     "ChapStatsScoreTotal", "ChapStatsPageScoreContribution", "ChapStatsPageCount",
-                     "ChapStatsPageKind", "ChapStatsFillTabLabels", "ChapStatsScoreMetric"]:
+        chunks.append("static ChapStatsScoreW g_csScore = kCsScoreDefault;")
+        chunks.append('#include "skeeto_chapstats_panel.cpp"')
+        for name in ["ChapStatsPageSettings", "ChapStatsScoreOf", "ChapStatsScoreTotal"]:
             chunks.append(block(source, rf"^static [^;\n]*\b{name}\([^;]*?\)\s*\{{"))
-        sort = block(source, r"^\tfor \(int i = 1; i < total; \+\+i\) \{ // stable insertion sort")
-        chunks.append("static void Sort(const ChapStatsSet& S, int* idx, int total, int page) {\n" + sort + "\n}")
+        chunks.append(PANEL_BOUNDARIES)
+        panel = (ROOT / "src/skeeto/core/skeeto_chapstats_panel.cpp").read_text(encoding="utf-8-sig")
+        sort = block(panel, r"^\tfor \(int i = 1; i < total; \+\+i\) \{ // stable insertion sort")
+        chunks.append("static void Sort(const ChapStatsSet& S, int* idx, int total, int page) {\n"
+                      "auto panel = TestPanel();\n" + sort + "\n}")
         chunks.append(FIXTURES)
         cls.temp = tempfile.TemporaryDirectory(prefix="skeeto-chapstats-")
         out = Path(cls.temp.name)
@@ -259,6 +323,7 @@ class ChapterPages(unittest.TestCase):
     def test_received_friendly_fire_is_recorded_without_score(self): self.run_case(6)
     def test_damage_score_is_included_on_its_own_page(self): self.run_case(7)
     def test_bounded_ledger_and_snapshot_merge(self): self.run_case(8)
+    def test_all_layouts_draw_with_live_and_loading_fonts(self): self.run_case(9)
 
 
 if __name__ == "__main__":

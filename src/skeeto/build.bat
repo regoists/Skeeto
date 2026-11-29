@@ -111,6 +111,7 @@ cl /nologo /LD /MT /O2 /Oy- /EHsc /std:c++17 /utf-8 /W3 /wd4100 /wd4244 /wd4458 
   "%~dp0core\skeeto_tab_input.cpp" ^
   "%~dp0core\skeeto_chapstats_model.cpp" ^
   "%~dp0core\skeeto_chapstats_native.cpp" ^
+  "%~dp0core\skeeto_chapstats_panel.cpp" ^
   "%~dp0core\skeeto_client_runtime.cpp" ^
   "%~dp0core\skeeto_nativeui_state.cpp" ^
   "%~dp0core\skeeto_menu_page_registry.cpp" ^
