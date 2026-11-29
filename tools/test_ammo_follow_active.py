@@ -80,11 +80,13 @@ class AmmoFollowActive(unittest.TestCase):
   ammo=ammo[:ammo.index('\n\twchar_t clipBuf')].replace('void AmmoHudPaintHud()', 'static void SampleAmmo()')
   ammo+='\n mask=(drawPri?1:0)|(drawSec?2:0);shownClip=clip;shownReserve=ammo;shownSide=secClip;\n}\n'
   chap=block(proxy,r'^static bool ChapStatsLiveWanted\(\) \{').replace('HudMenuPage(', 'PanelMenuPage(')
-  board=block(proxy,r'^static void TabBoardPaint\(\) \{')
-  board=board[:board.index('\n\tif (!g_run')].replace('static void TabBoardPaint()', 'static bool BoardVisible()').replace('HudMenuPage(', 'PanelMenuPage(').replace('return;', 'return false;')+'\nreturn true;\n}\n'
+  tab=(ROOT/'src/skeeto/core/skeeto_tab_board.cpp').read_text(encoding='utf-8-sig')
+  tab_preview=block(proxy,r'^static bool TabBoardPreviewActive\(\) \{').replace('HudMenuPage(', 'PanelMenuPage(')
+  board=block(tab,r'^void TabBoardDraw\(bool preview, bool quiet\) \{')
+  board=board[:board.index('\n\tif (!g_run')].replace('void TabBoardDraw(bool preview, bool quiet) {', 'static bool BoardVisible() {\n\tconst bool preview = TabBoardPreviewActive();').replace('return;', 'return false;')+'\nreturn true;\n}\n'
   with tempfile.TemporaryDirectory(prefix='skeeto-ammo-') as directory:
    out=Path(directory);cpp=out/'test.cpp';exe=out/'test.exe'
-   cpp.write_text(HARNESS+ammo+chap+board+FIXTURE,encoding='utf-8')
+   cpp.write_text(HARNESS+ammo+chap+tab_preview+board+FIXTURE,encoding='utf-8')
    vswhere=Path(os.environ['ProgramFiles(x86)'])/'Microsoft Visual Studio/Installer/vswhere.exe'
    vs=subprocess.check_output([str(vswhere),'-latest','-products','*','-requires','Microsoft.VisualStudio.Component.VC.Tools.x86.x64','-property','installationPath'],text=True).strip()
    bat=out/'compile.bat'

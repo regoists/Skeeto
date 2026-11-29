@@ -106,7 +106,8 @@ def main():
     baseline = subprocess.check_output(["git", "show", f"{BASELINE}:{BASELINE_SOURCE}"], cwd=ROOT).decode("utf-8-sig")
     common = "\n".join(function(current, n) for n in ("PtrCommitted", "CvarParent", "CvarPickValueLayout"))
     # Differences here would need their own equivalence evidence.
-    assert common == "\n".join(function(baseline, n) for n in ("PtrCommitted", "CvarParent", "CvarPickValueLayout"))
+    baseline_common = "\n".join(function(baseline, n) for n in ("PtrCommitted", "CvarParent", "CvarPickValueLayout"))
+    assert common == baseline_common.replace("static void* CvarParent(", "void* CvarParent(")
     fixture = FIXTURE.replace("COMMON", common).replace("BEFORE", "\n".join(function(baseline, n) for n in NAMES))
     fixture = fixture.replace("AFTER", "\n".join(function(current, n) for n in NAMES))
     vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"

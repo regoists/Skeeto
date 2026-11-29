@@ -106,7 +106,6 @@ void AudioMixerPushConVars();
 bool CkptZombieKillsReady();
 void ClampKillFeed();
 int HudScalePxPanel(int base, int scalePct, bool panelResScale);
-const char* ReadMpGamemode();
 bool VictimWasAirborne(int ve, bool jockey);
 float ClampScale(float value);
 void ChapStatsFreezeData(bool refreshPlayers);

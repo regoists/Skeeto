@@ -77,7 +77,9 @@
     <ClCompile Include="core\skeeto_xhair_surface.cpp" />
     <ClCompile Include="core\skeeto_tab_input.cpp" />
     <ClCompile Include="core\skeeto_tab_board_state.cpp" />
+    <ClCompile Include="core\skeeto_tab_board.cpp" />
     <ClCompile Include="core\skeeto_panel_style.cpp" />
+    <ClCompile Include="core\skeeto_panel_draw.cpp" />
     <ClCompile Include="core\skeeto_tab_avatar.cpp" />
     <ClCompile Include="core\skeeto_chapstats_model.cpp" />
     <ClCompile Include="core\skeeto_chapstats_native.cpp" />

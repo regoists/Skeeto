@@ -37,6 +37,7 @@ void RefreshLocalUserId();
 
 void* EntGet(int i);
 bool EntReadable(void* e);
+int HudReadEntityIntOr(void* entity, int offset, int fallback);
 ClientClass* EntClientClass(int i);
 bool EntNetDormant(int index);
 const char* EntNetClassName(int i);
@@ -44,6 +45,7 @@ uint8_t* FindRecvProp(RecvTable* table, const char* propName);
 int FindOffset(RecvTable* table, const char* propName);
 
 void* CvarFind(const char* name);
+const char* ReadMpGamemode();
 void* FindCvarVar(const char* name);
 void* CvarParent(void* var);
 int CvarFlagsOf(void* var);

@@ -13,7 +13,3 @@ void SkCmd_TabDown(int* cmd);
 void SkCmd_TabUp(int* cmd);
 void SkCmd_TabVanillaDown(int* cmd);
 void SkCmd_TabVanillaUp(int* cmd);
-
-// Cache invalidation is implemented by the TAB row sampler.
-void TabBoardRequestGather();
-void TabBoardClearCachedRows();
