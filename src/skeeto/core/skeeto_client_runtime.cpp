@@ -25,6 +25,8 @@
 #include "skeeto_voice_hud_externs.h"
 #include "skeeto_memory_si_settings.h"
 #include "skeeto_si_presence_hud.h"
+#include "skeeto_laser_round.h"
+#include "skeeto_recv_proxy.h"
 #include "skeeto_player_resource.h"
 #include "skeeto_tank_notice_hud.h"
 #include "skeeto_route_progress_hud.h"
@@ -377,7 +379,7 @@ static bool g_healthInit[65]{};
 static int g_hitDetectLogLeft = 80;
 static DWORD g_hitDetectEnableAt = 0;
 static std::atomic_bool g_hitDetectArmed{false};
-using RecvVarProxyFn = void(*)(const void* pData, void* pStruct, void* pOut);
+
 static RecvVarProxyFn g_origHealthProxy = nullptr;
 static int g_healthProxyHooks = 0;
 static FILE* g_log = nullptr;
@@ -568,16 +570,6 @@ static void TimerPaintHud();
 static void FinaleRescueHudPaint();
 static void ThrowNoticeHudPaint();
 static void ThrowNoticeHudClear();
-static void LaserRoundPost(int op);
-static void LaserRoundHudResetPos();
-static void ClampLaserRoundHud();
-static void LaserRoundHudNudgeScreen(int dx, int dy);
-static void LaserRoundPatch(bool wanted);
-static void LaserRoundApplyCommand();
-static void LaserRoundNoticeTick();
-static void LaserRoundNoticePaint();
-static void LaserRoundNoticeTick();
-static void LaserRoundNoticePaint();
 bool VictimWasAirborne(int ve, bool jockey);
 static void TabBoardPaint();
 static bool g_tbCkptSubtractBase = false;
@@ -2476,28 +2468,6 @@ bool g_optDirectorPhaseHud = false;
 bool g_optRouteProgressHud = false;
 int g_routeProgressMode = 0; // 0: threshold notices (default), 1: live percentage
 // Event 只留下最近一次命令。1=查这一章，2=停止并收起提示。Paint 再消费。
-static std::atomic<int> g_laserRoundOp{0};
-static std::atomic<unsigned> g_laserRoundGen{0};
-static unsigned g_laserRoundSeen = 0;
-static int g_laserRoundPhase = 0;
-static int g_laserRoundCursor = 1;
-static DWORD g_laserRoundArmAt = 0;
-static bool g_laserRoundInGame = false;
-static uint8_t* g_laserModelProp = nullptr;
-static ClientClass* g_laserUpgradeClass = nullptr; // Immutable netvar metadata, like throwable classes.
-static RecvVarProxyFn g_laserModelOriginal = nullptr;
-static std::atomic<bool> g_laserModelHooked{false}, g_laserModelWanted{false}, g_laserPendingAny{false};
-static std::atomic<int> g_laserModelKey{-1};
-static std::atomic<unsigned> g_laserPending[64]{}; // 2048 entity bits, no pointers or growing queue.
-
-static DWORD g_laserRoundShowUntil = 0;
-static bool g_optLaserRoundNotice = false;
-static bool g_laserRoundHudAbs = false;
-static int g_laserRoundHudAlign = 4;
-static int g_laserRoundHudOffX = 0;
-static int g_laserRoundHudOffY = 68;
-static int g_laserRoundHudFont = 22;
-static int g_laserRoundHudScale = 100;
 bool g_routeProgressAbs = false;
 int g_routeProgressX = 0, g_routeProgressY = 120;
 int g_dirPhaseHudAlign = 4;
@@ -2656,7 +2626,7 @@ bool HudAnyCustomPaintWanted() {
 	if (g_optCustomDirectorHud || g_optDirectorPhaseHud) return true;
 	if (g_optRouteProgressHud && (g_routeProgressMode == 1
 		? skeeto_nav::ProgressPercent() >= 0 : skeeto_nav::ProgressNotice() != 0)) return true;
-	if (g_optLaserRoundNotice && g_laserRoundShowUntil) return true;
+	if (LaserRoundNoticePending()) return true;
 	if (g_optSupplyScanHud && g_supplyScanHudLive) return true;
 	if (g_optClientLowAmmoSound || g_optClientEmptyMagSound) return true;
 	if (g_optClientSilentSi) return true;
@@ -4005,21 +3975,7 @@ void SaveSettings() {
 	fprintf(f, "wmodel_scale_common=%.3f\n", g_optWModelScaleCommon);
 	fprintf(f, "boss_hit_active_only=%d\n", g_optBossHitActiveOnly ? 1 : 0);
 	// route_progress_* via SkeetoSettingsSaveAll (route_progress_hud)
-	fprintf(f,
-		"laser_round_notice=%d\n"
-		"laser_round_hud_abs=%d\n"
-		"laser_round_hud_align=%d\n"
-		"laser_round_hud_offset_x=%d\n"
-		"laser_round_hud_offset_y=%d\n"
-		"laser_round_hud_font=%d\n"
-		"laser_round_hud_scale=%d\n",
-		g_optLaserRoundNotice ? 1 : 0,
-		g_laserRoundHudAbs ? 1 : 0,
-		g_laserRoundHudAlign,
-		g_laserRoundHudOffX,
-		g_laserRoundHudOffY,
-		g_laserRoundHudFont,
-		g_laserRoundHudScale);
+	LaserRoundSaveSettings(f);
 	// hold_semiauto_* / shotgun_autoreload_* via SkeetoSettingsSaveAll (hold_to_fire)
 	fprintf(f, "client_thirdperson_aim_aac=%d\n", g_optClientTpsAimAac ? 1 : 0);
 	fprintf(f, "client_thirdperson_aim_fix=%d\n", g_optClientTpsAim ? 1 : 0);
@@ -5878,10 +5834,7 @@ static void LoadSettings() {
 	g_optDirectorPhaseHud = false;
 	g_optRouteProgressHud = false;
 	g_routeProgressMode = 0;
-	g_optLaserRoundNotice = false;
-	LaserRoundHudResetPos();
-	g_laserRoundHudFont = 22;
-	g_laserRoundHudScale = 100;
+	LaserRoundResetSettings();
 	g_routeProgressAbs = false; g_routeProgressX = 0; g_routeProgressY = 120;
 	g_dirPhaseHudMode = 1;
 	DirectorPhaseHudResetPos();
@@ -6171,13 +6124,7 @@ static void LoadSettings() {
 		if (sscanf(line, "tanknoticehud_offset_y=%d", &v) == 1) { g_tankNoticeHudOffY = v; continue; }
 		if (sscanf(line, "tanknoticehud_font=%d", &v) == 1) { g_tankNoticeHudFont = v; continue; }
 		if (sscanf(line, "tanknoticehud_scale=%d", &v) == 1) { g_tankNoticeHudScale = v; continue; }
-		if (sscanf(line, "laser_round_notice=%d", &v) == 1) { g_optLaserRoundNotice = v != 0; continue; }
-		if (sscanf(line, "laser_round_hud_abs=%d", &v) == 1) { g_laserRoundHudAbs = v != 0; continue; }
-		if (sscanf(line, "laser_round_hud_align=%d", &v) == 1) { g_laserRoundHudAlign = v; continue; }
-		if (sscanf(line, "laser_round_hud_offset_x=%d", &v) == 1) { g_laserRoundHudOffX = v; continue; }
-		if (sscanf(line, "laser_round_hud_offset_y=%d", &v) == 1) { g_laserRoundHudOffY = v; continue; }
-		if (sscanf(line, "laser_round_hud_font=%d", &v) == 1) { g_laserRoundHudFont = v; continue; }
-		if (sscanf(line, "laser_round_hud_scale=%d", &v) == 1) { g_laserRoundHudScale = v; continue; }
+		if (LaserRoundLoadSetting(line)) continue;
 		if (sscanf(line, "debug_log=%d", &v) == 1) { g_optDebugLog = v != 0; continue; }
 		if (strncmp(line, "ui_lang=", 8) == 0) {
 			char language[16]{};
@@ -7203,7 +7150,7 @@ static void TickPurePolicy(bool connected, bool ingame) {
 			g_lastMusicRoundFailed.store(false, std::memory_order_release);
 			g_campaignMapEpoch.fetch_add(1, std::memory_order_relaxed);
 			g_mainUiBattlePending = false;
-			LaserRoundPost(2);
+			LaserRoundRequestClear();
 			WorldTankPredictClear();
 			EscUiSetServerMax(0);
 			if (TryAcquireSRWLockExclusive(&g_mainUiServerLock)) {
@@ -13122,7 +13069,7 @@ static void HudPostMissionQuietClear(const char* why) {
 static void HudMapEnterStableArm(const char* why) {
 	g_localDebugHitboxesApplied = false;
 	SiPresenceHudRequestReset();
-	if (g_optLaserRoundNotice) LaserRoundPost(1); // LevelInit also covers loads with no loading Paint.
+	if (LaserRoundNoticeEnabled()) LaserRoundRequestArm(); // LevelInit also covers loads with no loading Paint.
 	if (why && !strcmp(why, "LevelInit"))
 		g_mapRoundStartSeen = false;
 	else if (why && !strcmp(why, "round_start"))
@@ -14803,8 +14750,8 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		if (customHudVisible && (HudWantsDraw(g_optWitchStartleHud, kMenuPageWitchStartleHud)
 			|| (g_optWitchStartleHud && g_witchStartleUntil)))
 			WitchStartleHudPaint();
-		if (customHudVisible && HudWantsDraw(g_optLaserRoundNotice, kMenuPageLaserRoundNotice))
-			LaserRoundNoticePaint();
+		if (customHudVisible && HudWantsDraw(LaserRoundNoticeEnabled(), kMenuPageLaserRoundNotice))
+			LaserRoundNoticePaint(kMenuPageLaserRoundNotice);
 		if (customHudVisible && HudWantsDraw(g_optSupplyScanHud, kMenuPageSupplyScanHud))
 			SupplyScanHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optDirectorPhaseHud, kMenuPageDirectorPhaseHud)) DirectorPhaseHudPaint();
@@ -29443,12 +29390,12 @@ static void MenuPaintEngine() {
 				COLORREF rowColor = cText;
 				switch (kLaserRoundNoticeMenuItems[i].action) {
 				case LaserRoundNoticeMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(UiId::LaserRoundNoticeEnabled, L"[1] 显示红点局提示 %s"), onoff(g_optLaserRoundNotice));
-					rowColor = col(g_optLaserRoundNotice);
+					swprintf_s(buf, 192, UiText(UiId::LaserRoundNoticeEnabled, L"[1] 显示红点局提示 %s"), onoff(LaserRoundNoticeEnabled()));
+					rowColor = col(LaserRoundNoticeEnabled());
 					break;
 				case LaserRoundNoticeMenuAction::AdjustScale:
 					swprintf_s(buf, 192, UiText(UiId::LaserRoundNoticeSize, L"[2] 整体 【%d%%】  `-`/`=`；Shift 调字号 【%d】"),
-						g_laserRoundHudScale, g_laserRoundHudFont);
+						LaserRoundMenuState().scale, LaserRoundMenuState().font);
 					rowColor = cAdjust;
 					break;
 				case LaserRoundNoticeMenuAction::ResetPosition:
@@ -32242,10 +32189,14 @@ static void MenuAdjustCurrentPage(int dir) {
 	}
 	if (g_menuPage == kMenuPageLaserRoundNotice) {
 		if (MenuShiftHeld()) {
-			g_laserRoundHudFont = ClampAdd(g_laserRoundHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
+			LaserRoundSetHudFont(ClampAdd(LaserRoundMenuState().font, dir * kHudFontStep, kHudFontMin, kHudFontMax));
 			ClampLaserRoundHud();
 			SaveSettings();
-		} else MenuBumpHudScale(&g_laserRoundHudScale, dir * kHudScaleStep);
+		} else {
+			const int scale = ClampAdd(LaserRoundMenuState().scale, dir * kHudScaleStep, kHudScaleMin, kHudScaleMax);
+			LaserRoundSetHudScale(HudClampScale(scale));
+			SaveSettings();
+		}
 		return;
 	}
 	if (g_menuPage == kMenuPageSupplyScanHud) {
@@ -38600,11 +38551,10 @@ static void MenuProcessKeyImpl(int digit) {
 		if (!item) return;
 		switch (item->action) {
 		case LaserRoundNoticeMenuAction::Toggle:
-			g_optLaserRoundNotice = !g_optLaserRoundNotice;
-			LaserRoundPost(g_optLaserRoundNotice ? 1 : 2);
+			LaserRoundSetEnabled(!LaserRoundNoticeEnabled());
 			break;
 		case LaserRoundNoticeMenuAction::AdjustScale:
-			g_laserRoundHudScale = CycleStep(g_laserRoundHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
+			LaserRoundSetHudScale(CycleStep(LaserRoundMenuState().scale, kHudScaleMin, kHudScaleMax, kHudScaleStep));
 			break;
 		case LaserRoundNoticeMenuAction::ResetPosition:
 			LaserRoundHudResetPos();
@@ -38614,9 +38564,9 @@ static void MenuProcessKeyImpl(int digit) {
 		}
 		ClampLaserRoundHud();
 		SaveSettings();
+		const auto hud = LaserRoundMenuState();
 		Log("menu: laserRoundNotice=%d ox=%d oy=%d font=%d scale=%d",
-			g_optLaserRoundNotice ? 1 : 0, g_laserRoundHudOffX, g_laserRoundHudOffY,
-			g_laserRoundHudFont, g_laserRoundHudScale);
+			LaserRoundNoticeEnabled() ? 1 : 0, hud.offX, hud.offY, hud.font, hud.scale);
 		EngClientCmd("play buttons/button14");
 		return;
 	}
@@ -41171,16 +41121,6 @@ static void ThrowNoticeHudClear() {
 	g_throwNoticeUntil = 0;
 	g_throwNoticeName[0] = 0;
 }
-
-// CRecvProxyData: m_Value.m_Int @+4, m_ObjectID @+24
-struct RecvProxyDataPod {
-	const void* recvProp;
-	int valueInt;
-	int pad0[2];
-	int valueType;
-	int element;
-	int objectId;
-};
 
 // Recv thread: original proxy first, then a bounded nonblocking publication.
 // No engine/entity/interface calls here. Metadata is immutable after netvar setup.
@@ -45127,233 +45067,6 @@ static void FinaleRescueHudOnVehicleReady() {
 // DirectorPhaseHudReset/Sample → skeeto_director_phase_hud.cpp
 
 
-// Model Recv is a data notification, not an entity scan. Native proxy first;
-// only the known laser model publishes an index bit. No Source calls in recv.
-static int LaserRoundModelKey() {
-    // Supported engine VModelInfoClient004 slot2 -> modelprecache FindStringIndex;
-    // x86 engine 8a6d4680...ba86, 101b0440 -> 100906c0, thiscall int(const char*).
-    void* info = GetIface("engine.dll","VModelInfoClient004");
-    if (!info) return -1;
-    using Fn = int(__thiscall*)(void*,const char*);
-    auto fn = reinterpret_cast<Fn>(VGet(info,2));
-    return fn && IsExec(reinterpret_cast<void*>(fn)) ? fn(info,"models/w_models/weapons/w_laser_sights.mdl") : -1;
-}
-
-static bool LaserRoundLiveSight(int index) {
-	ClientClass* cc = EntClientClass(index);
-	if (!cc || cc != g_laserUpgradeClass) return false;
-	void* entity = EntGet(index);
-	if (!entity) return false;
-	short model = 0;
-	int effects = 0;
-	unsigned owner = 0;
-	if (!EntRead(entity, g_offModelIndex, &model)
-		|| !EntRead(entity, g_offEffects, &effects)
-		|| !EntRead(entity, g_offOwnerEntity, &owner))
-		return false;
-	const bool laser = (model & 0xffff) == g_laserModelKey.load(std::memory_order_relaxed);
-	if ((effects & kEfNoDraw) || (owner != 0 && owner != ~0u)) return false;
-	return laser;
-}
-
-
-
-
-
-static void LaserRoundPost(int op) {
-	g_laserRoundOp.store(op, std::memory_order_relaxed);
-	g_laserRoundGen.fetch_add(1, std::memory_order_release);
-}
-
-static void LaserRoundHudResetPos() {
-	g_laserRoundHudAbs = false;
-	g_laserRoundHudAlign = 4;
-	g_laserRoundHudOffX = 0;
-	g_laserRoundHudOffY = 68;
-}
-
-static void ClampLaserRoundHud() {
-	ClampHud6(&g_laserRoundHudAlign, &g_laserRoundHudOffX, &g_laserRoundHudOffY,
-		&g_laserRoundHudFont, g_laserRoundHudAbs);
-	g_laserRoundHudScale = HudClampScale(g_laserRoundHudScale);
-}
-
-static void LaserRoundHudNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_laserRoundHudAbs, &g_laserRoundHudOffX, &g_laserRoundHudOffY,
-		g_laserRoundHudAlign, dx, dy);
-}
-
-static void LaserRoundModelRecv(const void* data, void* entity, void* out) {
-    g_laserModelOriginal(data,entity,out);
-    if (!g_laserModelWanted.load(std::memory_order_acquire)) return;
-    const auto* value = static_cast<const RecvProxyDataPod*>(data);
-    if ((value->valueInt & 0xffff) != g_laserModelKey.load(std::memory_order_relaxed)) return;
-    const int index = value->objectId;
-    if (index <= 0 || index >= 2048) return;
-    g_laserPending[index >> 5].fetch_or(1u << (index & 31),std::memory_order_relaxed);
-    g_laserPendingAny.store(true,std::memory_order_release);
-}
-
-static void LaserRoundPatch(bool wanted) {
-    if (wanted == g_laserModelHooked.load(std::memory_order_relaxed)) return;
-    g_laserModelWanted.store(false,std::memory_order_release);
-    if (!g_laserModelProp || !g_laserModelOriginal) return;
-    auto* slot = reinterpret_cast<PVOID volatile*>(g_laserModelProp + 0x20);
-    void* expected = wanted ? reinterpret_cast<void*>(g_laserModelOriginal) : reinterpret_cast<void*>(&LaserRoundModelRecv);
-    void* replacement = wanted ? reinterpret_cast<void*>(&LaserRoundModelRecv) : reinterpret_cast<void*>(g_laserModelOriginal);
-    if (InterlockedCompareExchangePointer(slot,replacement,expected) == expected) g_laserModelHooked.store(wanted);
-    else {
-        skmem::NoteFault((uintptr_t)_ReturnAddress());
-        g_laserModelHooked.store(false); // A foreign slot is no longer ours to restore.
-    }
-    if (wanted && g_laserModelHooked.load()) g_laserModelWanted.store(true,std::memory_order_release);
-}
-
-static void LaserRoundNoticePaint() {
-	const bool preview = HudMenuPage(kMenuPageLaserRoundNotice)
-		|| HudLayoutPeer(g_optLaserRoundNotice, kMenuPageLaserRoundNotice);
-	const DWORD now = GetTickCount();
-	const bool live = g_optLaserRoundNotice && g_laserRoundShowUntil
-		&& (LONG)(now - g_laserRoundShowUntil) < 0;
-	if (!preview && !live) return;
-	if (!preview && g_optPauseSampling) return;
-	if (!MenuEnsureSurf()) return;
-	ClampLaserRoundHud();
-	const int sc = g_laserRoundHudScale;
-	const int tall = HudScalePx(g_laserRoundHudFont, sc);
-	const unsigned long font = SurfAcquireVguiFont(tall, 700, kFontFlagAntiAlias | kFontFlagDropShadow);
-	if (!font) return;
-	static wchar_t text[64]{};
-	static int textWidth = 0, previousTall = 0, previousScale = 0;
-	static unsigned long previousFont = 0;
-	static bool previousEnglish = false;
-	const bool english = g_uiEnglish.load(std::memory_order_relaxed);
-	if (font != previousFont || tall != previousTall || sc != previousScale || english != previousEnglish) {
-		previousFont = font;
-		previousTall = tall;
-		previousScale = sc;
-		previousEnglish = english;
-		swprintf_s(text, L"%s", UiText(UiId::LaserRoundNoticeText, L"此为红点局，请把握机会"));
-		textWidth = SurfTextWFont(font, text);
-	}
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh) || sw < 8 || sh < 8) return;
-	const int mark = HudScalePx(10, sc);
-	const int padX = HudScalePx(16, sc);
-	const int padY = HudScalePx(9, sc);
-	const int width = textWidth + padX * 2 + mark + HudScalePx(8, sc);
-	const int height = tall + padY * 2;
-	int x = 0, y = 0;
-	HudFinalizePos(&g_laserRoundHudAbs, &g_laserRoundHudOffX, &g_laserRoundHudOffY,
-		g_laserRoundHudAlign, sw, sh, width, height, &x, &y);
-	const COLORREF accent = RGB(232, 64, 72);
-	HudPanelShadow(x, y, width, height);
-	HudGlassBody(x, y, width, height);
-	HudTopAccent(x, y, width, accent, 2);
-	HudCornerBrackets(x, y, width, height, HudScalePx(7, sc), accent, 180);
-	const int mx = x + HudScalePx(10, sc);
-	const int my = y + (height - mark) / 2;
-	SurfColor(232, 64, 72, 230);
-	SurfFill(mx, my + mark / 2 - 1, mx + mark, my + mark / 2 + 1);
-	SurfFill(mx + mark / 2 - 1, my, mx + mark / 2 + 1, my + mark);
-	SurfTextAt(font, x + padX + mark, y + padY, RGB(255, 244, 242), text);
-}
-
-static void LaserRoundApplyCommand() {
-	const unsigned gen = g_laserRoundGen.load(std::memory_order_acquire);
-	if (gen == g_laserRoundSeen) return;
-	const int op = g_laserRoundOp.load(std::memory_order_relaxed);
-	g_laserRoundSeen = gen;
-	LaserRoundPatch(false);
-	for (auto& word : g_laserPending) word.store(0,std::memory_order_relaxed);
-	g_laserPendingAny.store(false,std::memory_order_relaxed);
-	g_laserModelKey.store(-1,std::memory_order_relaxed);
-	g_laserRoundPhase = 0;
-	g_laserRoundCursor = 1;
-	g_laserRoundArmAt = 0;
-	g_laserRoundShowUntil = 0;
-	if (op == 1) {
-        g_laserModelKey.store(LaserRoundModelKey(),std::memory_order_relaxed);
-        if (g_laserModelKey.load() <= 0) return;
-        LaserRoundPatch(true);
-        if (g_laserModelHooked.load()) g_laserRoundPhase = 1; // one baseline sweep, then recv only
-    }
-}
-
-static void LaserRoundNoticeTick() {
-    if (!g_optLaserRoundNotice || !g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) {
-        LaserRoundPatch(false);
-        g_laserRoundInGame = false; g_laserRoundPhase = 0; g_laserRoundShowUntil = 0; return;
-    }
-    if (!g_engine || !g_entlist || !g_paintInGame.load(std::memory_order_relaxed)
-        || g_paintLoading.load(std::memory_order_relaxed)) {
-        LaserRoundPatch(false);
-        g_laserRoundInGame = false; g_laserRoundPhase = 0; g_laserRoundShowUntil = 0; return;
-    }
-    // round_start may precede listener readiness or a late join. First usable
-    // Paint arms the chapter independently; normal round boundaries still reset.
-    if (!g_laserRoundInGame) { g_laserRoundInGame = true; LaserRoundPost(1); }
-	LaserRoundApplyCommand();
-	const DWORD now = GetTickCount();
-	if (g_laserRoundShowUntil) {
-		if ((LONG)(now - g_laserRoundShowUntil) >= 0)
-			g_laserRoundShowUntil = 0;
-		else
-			return;
-	}
-	if (g_optPauseSampling || g_laserRoundPhase == 0) return;
-	if (!g_laserRoundArmAt) g_laserRoundArmAt = now;
-	if ((LONG)(now - g_laserRoundArmAt) < 300) return;
-    // After one complete baseline sweep there is no repeated entity-table walk.
-    // Only network-notified candidate indices are checked, <=32 per Paint.
-    if (g_laserPendingAny.exchange(false,std::memory_order_acq_rel)) {
-        unsigned checked = 0;
-        for (unsigned w = 0; w < 64; ++w) {
-            unsigned bits = g_laserPending[w].exchange(0,std::memory_order_acq_rel);
-            while (bits) {
-                unsigned bit = 0; _BitScanForward(reinterpret_cast<unsigned long*>(&bit),bits);
-                bits &= bits - 1;
-                if (LaserRoundLiveSight(int(w * 32 + bit))) {
-                    g_laserRoundPhase = 0; g_laserRoundShowUntil = now + 10000;
-                    LaserRoundPatch(false); return;
-                }
-                if (++checked == 32) {
-                    if (bits) g_laserPending[w].fetch_or(bits,std::memory_order_relaxed);
-                    g_laserPendingAny.store(true,std::memory_order_release);return;
-                }
-            }
-        }
-    }
-	if (g_laserRoundPhase != 1) return;
-	if (g_offModelIndex < 0 || g_offEffects < 0 || g_offOwnerEntity < 0) return;
-	static LARGE_INTEGER freq{};
-	if (freq.QuadPart <= 0 && !QueryPerformanceFrequency(&freq)) return;
-	if (freq.QuadPart <= 0) return;
-	LARGE_INTEGER begin{};
-	if (!QueryPerformanceCounter(&begin)) return;
-	const LONGLONG budget = freq.QuadPart / 5000;
-	int highest = EntHighestIndex();
-	if (highest > 2047) highest = 2047;
-	int steps = 0;
-	while (g_laserRoundCursor <= highest) {
-		const int index = g_laserRoundCursor++;
-		if (LaserRoundLiveSight(index)) {
-			g_laserRoundPhase = 0;
-			g_laserRoundShowUntil = now + 10000;
-			LaserRoundPatch(false);
-			return;
-		}
-		if (++steps >= 128) return;
-		if ((steps & 7) == 0) {
-			LARGE_INTEGER cur{};
-			if (!QueryPerformanceCounter(&cur) || cur.QuadPart - begin.QuadPart >= budget)
-				return;
-		}
-	}
-	g_laserRoundPhase = 2; // passive network wait; no timer or repeat sweep
-}
-
-
 // RouteProgressHudPaint → skeeto_route_progress_hud.cpp
 
 // DirectorPhaseHudPaint → skeeto_director_phase_hud.cpp
@@ -48971,16 +48684,11 @@ static void ResolveNetvars() {
 	g_origHealthProxy = nullptr;
 	for (auto* cc = ((Fn)VGet(bc, 7))(bc); cc; cc = cc->next) {
 		if (!cc->name || !cc->table) continue;
-		if (!strcmp(cc->name, "CBaseUpgradeItem")) g_laserUpgradeClass = cc;
+		if (!strcmp(cc->name, "CBaseUpgradeItem")) LaserRoundSetUpgradeClass(cc);
 		if (!strcmp(cc->name, "CBaseEntity")) {
-            g_offThrowCollisionGroup = FindOffset(cc->table, "m_CollisionGroup");
-            g_laserModelProp = FindRecvProp(cc->table, "m_nModelIndex");
-            if (g_laserModelProp) {
-                auto original = *reinterpret_cast<RecvVarProxyFn*>(g_laserModelProp + 0x20);
-                if (IsExec(reinterpret_cast<void*>(original))) g_laserModelOriginal = original;
-                else g_laserModelProp = nullptr;
-            }
-        }
+			g_offThrowCollisionGroup = FindOffset(cc->table, "m_CollisionGroup");
+			LaserRoundResolveModelProxy(cc->table);
+		}
         const char* projectileNames[]{"CMolotovProjectile", "CPipeBombProjectile", "CVomitJarProjectile"};
         for (int k = 0; k < 3; ++k) if (!strcmp(cc->name, projectileNames[k])) {
             g_throwNoticeClasses[k] = cc;
@@ -51369,7 +51077,7 @@ static void CampaignOutlinePump() {
 		ClientClass* cc = EntClientClass(index);
 		const bool witch = wantWitch && cc == g_campaignWitchClass;
 		const bool prop = wantProps && cc == g_campaignCarClass;
-		const bool laser = g_optLaserSightOutline && g_laserUpgradeClass && g_campaignLaserModelKey > 0 && cc == g_laserUpgradeClass;
+		const bool laser = g_optLaserSightOutline && g_campaignLaserModelKey > 0 && LaserRoundIsUpgradeClass(cc);
 		if (!witch && !prop && !laser) continue;
 		void* entity = EntGet(index); if (!entity) continue;
 		const int handle = CampaignOutlineHandle(entity); if (!handle) continue;
@@ -53941,7 +53649,7 @@ static void HandleEvent(void* ev) {
 		g_mainUiBattlePending = false;
 	if (n && (!strcmp(n, "mission_lost")
 		|| !strcmp(n, "map_transition") || !strcmp(n, "round_end")))
-		LaserRoundPost(2);
+		LaserRoundRequestClear();
 	if (g_optChapStats) ChapStatsOnEvent(n, ev); // counters only; returns at once when off
 	// A pending old-chapter freeze must precede timing reset on round_start.
 	if(!strcmp(n,"round_start") || !strcmp(n,"game_newmap")) {
@@ -54956,7 +54664,7 @@ BOOL APIENTRY ClientRuntimeDllMain(HMODULE hModule, DWORD reason, LPVOID lpReser
 	} else if (reason == DLL_PROCESS_DETACH) {
 		if (!SktBootstrapOwnsRuntime()) return TRUE;
 		if (!lpReserved) {
-			LaserRoundPatch(false); ThrowNoticePatch(false); CrashGuardRestoreIndexEntry();
+			LaserRoundRestoreProxy(); ThrowNoticePatch(false); CrashGuardRestoreIndexEntry();
 		}
 		// Stop worker before CRT/engine teardown. Do not Wait here (DllMain deadlock risk).
 		g_run = false;

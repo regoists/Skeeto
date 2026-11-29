@@ -30,8 +30,10 @@ extern int g_offHealthBuffer, g_offHealthBufferTime, g_offClientIntensity;
 extern int g_offTongueOwner, g_offPounceAttacker, g_offJockeyAttacker;
 extern int g_offCarryAttacker, g_offPummelAttacker, g_offHangingTongue;
 extern int g_offReviveOwner, g_offProgStart, g_offProgDur, g_offModelIndex;
+extern int g_offEffects, g_offOwnerEntity;
 extern int g_offSurvivorCharacter, g_offObserverMode, g_offIsIncapacitated;
 extern bool g_menuVisible, g_menuParked;
+extern bool g_optPauseSampling;
 extern int g_hudResolutionScalePct;
 extern bool g_hudPostMissionQuiet;
 

@@ -115,7 +115,7 @@ This table is the single maintained place for file responsibilities and search e
 | Teammate and world HUD | `core/skeeto_hud.cpp`, `core/skeeto_hud.h` | `TeamHud*` |
 | Elimination-stat persistence | `core/skeeto_elim_persist.cpp`, `core/skeeto_elim_persist.h` | `ElimPersist*` |
 | Navigation, minimap, routes, chapter distance estimate, and supplies | `core/skeeto_navigation.cpp`, `core/skeeto_navigation.h`, `core/skeeto_navigation/` | `skeeto_nav::Pump` |
-| Laser-round notice | `core/skeeto_client_runtime.cpp` | `LaserRound*` |
+| Laser-round notice | `core/skeeto_laser_round.cpp/.h` 持有设置、Recv 回调、限量扫描和绘制，总线保留初始化与线程调度 | `LaserRound*` |
 | Teammate throwable notice | `core/skeeto_client_runtime.cpp` | `ThrowNoticeRecv/ThrowNoticeHudPump/ThrowNoticeConfigure` |
 | Load optimization (experimental) | `core/skeeto_fast_load.h`, `core/skeeto_staticprop_groups.h`; menu/commands in `core/skeeto_client_runtime.cpp` | `skload::Configure/SetLoading/SplitPath/NextCandidate/Observe/Detach` |
 | Supply radar | `core/skeeto_navigation/supply_radar/`, `core/skeeto_navigation.cpp/.h` | `supplyradar::*` |

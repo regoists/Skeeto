@@ -158,7 +158,6 @@ void CfgOvScanPresets();
 bool& ClientUxBackItemSetting(int item);
 bool DebugLogWanted();
 void ClampTankNoticeHud();
-void ClampLaserRoundHud();
 DWORD WINAPI MainThread(LPVOID);
 bool CacheOffloadHudWanted();
 void ClampClientDmgCritThresholds();

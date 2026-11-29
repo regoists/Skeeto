@@ -9,10 +9,11 @@ def function(source, signature):
     return source[at:end]
 def main():
     source=(ROOT/"src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8")
+    laser_source=(ROOT/"src/skeeto/core/skeeto_laser_round.cpp").read_text(encoding="utf-8")
+    recv_header=(ROOT/"src/skeeto/core/skeeto_recv_proxy.h").as_posix()
     si_source=(ROOT/"src/skeeto/core/skeeto_si_presence_hud.cpp").read_text(encoding="utf-8")
     resource_header=(ROOT/"src/skeeto/core/skeeto_player_resource.h").read_text(encoding="utf-8")
     globals=source[source.index("struct ThrowNoticeProp {"):source.index("static void ThrowNoticeHudPump();")]
-    packet=source[source.index("struct RecvProxyDataPod {"):source.index("// Recv thread: original proxy first")]
     fixture=r'''#define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <atomic>
@@ -20,11 +21,11 @@ def main():
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <intrin.h>
 namespace skmem { static unsigned faults=0; static void NoteFault(uintptr_t) { ++faults; } }
 struct ClientClass {};
-using RecvVarProxyFn=void(*)(const void*,void*,void*);
-'''+globals+packet+function(source,"static void ThrowNoticeRecv(const void* data,")+"\n"+function(source,"static void ThrowNoticePatch(bool wanted) {")+r'''
+'''+f'#include "{recv_header}"\n'+globals+function(source,"static void ThrowNoticeRecv(const void* data,")+"\n"+function(source,"static void ThrowNoticePatch(bool wanted) {")+r'''
 static unsigned nativeCalls=0;
 static void Native(const void* data,void*,void* out){++nativeCalls;int wire=static_cast<const RecvProxyDataPod*>(data)->valueInt;*static_cast<int*>(out)=wire==-1?-1:wire+0x10000;}
 static void Foreign(const void*,void*,void*){}
@@ -52,8 +53,8 @@ int main(){
 }
 '''
     fixture=fixture.replace("int main(){", "static void ThrowTests(){")
-    laser_start=source.index("static std::atomic<int> g_laserRoundOp")
-    laser_globals=source[laser_start:source.index("bool g_routeProgressAbs =", laser_start)]
+    laser_start=laser_source.index("static std::atomic<int> g_laserRoundOp")
+    laser_globals=laser_source[laser_start:laser_source.index("void LaserRoundSetUpgradeClass", laser_start)]
     fixture+=r'''
 static DWORD fakeNow=10000;static unsigned checks=0;static int liveIndex=0;
 static void* g_engine=reinterpret_cast<void*>(1);static void* g_entlist=reinterpret_cast<void*>(1);
@@ -64,7 +65,37 @@ static int EntHighestIndex(){return 256;}
 static bool LaserRoundLiveSight(int index){++checks;return index==liveIndex;}
 #define GetTickCount() fakeNow
 static int LaserRoundModelKey(){return 274;}
-'''+laser_globals+function(source,"static void LaserRoundPost(int op) {")+"\n"+function(source,"static void LaserRoundModelRecv(const void* data,")+"\n"+function(source,"static void LaserRoundPatch(bool wanted) {")+"\n"+function(source,"static void LaserRoundApplyCommand() {")+"\n"+function(source,"static void LaserRoundNoticeTick() {")
+'''+laser_globals+function(laser_source,"static void LaserRoundPost(int op) {")+"\n"+function(laser_source,"static void LaserRoundModelRecv(const void* data,")+"\n"+function(laser_source,"static void LaserRoundPatch(bool wanted) {")+"\n"+function(laser_source,"static void LaserRoundApplyCommand() {")+"\n"+function(laser_source,"void LaserRoundNoticeTick() {")
+    for marker in (
+        "void LaserRoundRequestArm()", "void LaserRoundRequestClear()",
+        "void LaserRoundHudResetPos()", "void LaserRoundResetSettings()",
+        "void LaserRoundSaveSettings(", "bool LaserRoundLoadSetting(",
+    ):
+        fixture+="\n"+function(laser_source,marker)+"\n"
+    fixture+=r'''
+static void LaserSettingsTests() {
+    LaserRoundResetSettings();
+    require(!g_optLaserRoundNotice && g_laserRoundHudAlign==4 && g_laserRoundHudOffY==68,
+        "laser defaults preserve the published off state and top offset");
+    const char* keys[]={
+        "laser_round_notice=1\n", "laser_round_hud_abs=1\n", "laser_round_hud_align=2\n",
+        "laser_round_hud_offset_x=-20\n", "laser_round_hud_offset_y=95\n",
+        "laser_round_hud_font=26\n", "laser_round_hud_scale=110\n"
+    };
+    for (const char* line : keys) require(LaserRoundLoadSetting(line),"each published laser key parses");
+    require(!LaserRoundLoadSetting("LASER_ROUND_NOTICE=0"),"laser casing matches the baseline parser");
+    require(g_laserRoundGen==0,"config load does not post a Paint command");
+    FILE* f=nullptr;
+    require(fopen_s(&f,"laser-round.ini","w+")==0 && f,"temporary laser settings file");
+    LaserRoundSaveSettings(f);
+    rewind(f);
+    char line[96]{};
+    for (const char* key : keys) require(fgets(line,sizeof(line),f)&&!strcmp(line,key),"laser settings round trip");
+    require(!fgets(line,sizeof(line),f),"settings writer emits each published key once");
+    fclose(f);
+    LaserRoundResetSettings();
+}
+'''
     fixture+=r'''
 static ClientClass upgradeClass{},otherClass{};static ClientClass* candidateClass=&upgradeClass;
 static int candidateModel=274,candidateEffects=0;static unsigned candidateOwner=~0u;
@@ -82,7 +113,7 @@ template<class T> static bool EntRead(void*,int offset,T* out){
     ++candidateReads;if(!candidateReadable)return false;
     *out=static_cast<T>(offset==g_offModelIndex?candidateModel:offset==g_offEffects?candidateEffects:candidateOwner);return true;
 }
-'''+function(source,"static bool LaserRoundLiveSight(int index) {").replace("LaserRoundLiveSight(","ProductionLaserRoundLiveSight(")
+'''+function(laser_source,"static bool LaserRoundLiveSight(int index) {").replace("LaserRoundLiveSight(","ProductionLaserRoundLiveSight(")
     fixture+=r'''
 static void CandidateTests(){
     g_laserUpgradeClass=&upgradeClass;g_laserModelKey=274;
@@ -125,6 +156,7 @@ static void NativeModel(const void* data,void*,void* out){*static_cast<int*>(out
 int main(){
     ThrowTests();
     CandidateTests();
+    LaserSettingsTests();
     alignas(void*) uint8_t prop[64]{};auto slot=reinterpret_cast<RecvVarProxyFn*>(prop+0x20);*slot=NativeModel;
     g_laserModelProp=prop;g_laserModelOriginal=NativeModel;
     g_optLaserRoundNotice=true;g_paintInGame=true;
@@ -141,8 +173,8 @@ int main(){
     require(g_laserRoundShowUntil&&g_laserRoundPhase==0&&*slot==NativeModel,"late model notification shows once and restores hook");
     before=checks;fakeNow+=11000;LaserRoundNoticeTick();LaserRoundNoticeTick();
     require(checks==before&&!g_laserRoundShowUntil,"one notice per chapter, no rescanning after success");
-    LaserRoundPost(2);LaserRoundNoticeTick();require(g_laserRoundPhase==0,"round end stops scanning");
-    LaserRoundPost(1);LaserRoundNoticeTick();require(g_laserRoundPhase==1,"new round rearms scanning");
+    LaserRoundRequestClear();LaserRoundNoticeTick();require(g_laserRoundPhase==0,"round end stops scanning");
+    LaserRoundRequestArm();LaserRoundNoticeTick();require(g_laserRoundPhase==1,"new round rearms scanning");
     g_paintLoading=true;LaserRoundNoticeTick();require(!g_laserRoundInGame&&!g_laserRoundPhase,"loading drops old chapter state");
     g_paintLoading=false;LaserRoundNoticeTick();require(g_laserRoundInGame&&g_laserRoundPhase==1,"reconnect rearms without an event");
     liveIndex=0;g_laserRoundPhase=2;fakeNow+=400;
@@ -155,7 +187,7 @@ int main(){
     LaserRoundPatch(true);*slot=Foreign;LaserRoundPatch(false);require(*slot==Foreign&&skmem::faults==faultsBeforeLaser+1,"foreign model proxy is preserved");
     LaserRoundPatch(false);require(skmem::faults==faultsBeforeLaser+1&&!g_laserModelWanted,"lost ownership cannot retry restoration every Paint");
     *slot=NativeModel;g_optLaserRoundNotice=true;g_laserRoundInGame=true;fakeNow=0xfffffff0u;
-    LaserRoundPost(1);LaserRoundNoticeTick();g_laserRoundPhase=2;g_laserRoundArmAt=fakeNow-300u;liveIndex=100;data.objectId=100;
+    LaserRoundRequestArm();LaserRoundNoticeTick();g_laserRoundPhase=2;g_laserRoundArmAt=fakeNow-300u;liveIndex=100;data.objectId=100;
     LaserRoundModelRecv(&data,nullptr,&out);LaserRoundNoticeTick();require(g_laserRoundShowUntil,"notice arms across tick rollover");
     fakeNow+=5000u;LaserRoundNoticeTick();require(g_laserRoundShowUntil,"notice survives rollover before deadline");
     fakeNow+=5001u;LaserRoundNoticeTick();require(!g_laserRoundShowUntil,"notice expires correctly after rollover");
@@ -186,6 +218,6 @@ int main(){
     vs=subprocess.check_output([str(vswhere),"-latest","-products","*","-requires","Microsoft.VisualStudio.Component.VC.Tools.x86.x64","-property","installationPath"],text=True).strip()
     with tempfile.TemporaryDirectory(prefix="skeeto-throw-notice-") as tmp:
         folder=Path(tmp);(folder/"fixture.cpp").write_text(fixture,encoding="utf-8")
-        (folder/"run.bat").write_text('@echo off\ncall "'+vs+'\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /O2 /MT /EHsc /std:c++17 /utf-8 /W3 /WX "'+str(folder/"fixture.cpp")+'" /Fo"'+str(folder/"fixture.obj")+'" /Fe"'+str(folder/"fixture.exe")+'"\nif errorlevel 1 exit /b 1\n"'+str(folder/"fixture.exe")+'"\nexit /b %errorlevel%\n',encoding="utf-8")
-        subprocess.run(["cmd","/c",str(folder/"run.bat")],cwd=ROOT,check=True)
+        (folder/"run.bat").write_text('@echo off\ncall "'+vs+'\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /O2 /MT /EHsc /std:c++17 /utf-8 /W3 /WX /D_CRT_SECURE_NO_WARNINGS "'+str(folder/"fixture.cpp")+'" /Fo"'+str(folder/"fixture.obj")+'" /Fe"'+str(folder/"fixture.exe")+'"\nif errorlevel 1 exit /b 1\n"'+str(folder/"fixture.exe")+'"\nexit /b %errorlevel%\n',encoding="utf-8")
+        subprocess.run(["cmd","/c",str(folder/"run.bat")],cwd=folder,check=True)
 if __name__=="__main__":main()
