@@ -113,7 +113,7 @@ def main():
         (folder / "run.bat").write_text(
             f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul\n'
             f'if errorlevel 1 exit /b 1\n'
-            f'cl /nologo /EHsc /std:c++17 /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /I"{CORE}" fixture.cpp "{editor}" '
+            f'cl /nologo /EHsc /std:c++17 /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /I"{CORE}" fixture.cpp "{editor}" "{CORE / "skeeto_mainui_layout_model.cpp"}" '
             f'/Fe:fixture.exe /link user32.lib\nif errorlevel 1 exit /b 1\nfixture.exe\nexit /b %errorlevel%\n',
             encoding="utf-8",
         )

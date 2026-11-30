@@ -121,6 +121,7 @@ This table is the single maintained place for file responsibilities and search e
 | 快速加载设置 | `core/skeeto_fast_load_settings.cpp/.h` 持有默认值、INI 解析和保存，编号菜单与 Paint 控制器共用设置实例 | `FastLoadLoadSetting` / `FastLoadSaveSettings` |
 | Load optimization (experimental) | `core/skeeto_fast_load.h`, `core/skeeto_staticprop_groups.h`; menu/commands in `core/skeeto_client_runtime.cpp` | `skload::Configure/SetLoading/SplitPath/NextCandidate/Observe/Detach` |
 | Supply radar | `core/skeeto_navigation/supply_radar/`, `core/skeeto_navigation.cpp/.h` | `supplyradar::*` |
+| 主菜单布局规则 | `core/skeeto_mainui_layout_model.cpp` / `core/skeeto_mainui_layout_types.h` 持有首页和编辑器共用的默认布局、尺寸约束与动作参数校验 | `MainUiLayoutDefault` / `MainUiLayoutClamp` / `MainUiLayoutParamValid` |
 | Main-menu background engine and music playback | `core/skeeto_background.cpp/.h` | `SkeetoSafeMusicResourcePump` / `SkeetoLastMusicLifecyclePump` |
 | 安全屋音乐 | `core/skeeto_safe_music.cpp/.h` 持有设置、章节触发和目录预览。总线传入连接与音效 Hook 状态，播放后端位于 `core/skeeto_background.cpp` | `SafeMusicPaintPump` / `SafeMusicReplaceStockSample` |
 | 残局音乐 | `core/skeeto_last_music.cpp/.h` 持有设置、回合状态、限量玩家采样和提示 HUD，复用现有音频后端 | `LastMusicOnEvent` / `LastMusicPaintPump` |

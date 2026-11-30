@@ -214,7 +214,7 @@ int main(int argc,char**){
     with tempfile.TemporaryDirectory(prefix="skeeto-mainui-preferences-") as temp:
         folder = Path(temp)
         (folder / "fixture.cpp").write_text(source, encoding="utf-8")
-        (folder / "run.bat").write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul\nif errorlevel 1 exit /b 1\ncl /nologo /EHsc /std:c++17 /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS fixture.cpp /Fe:fixture.exe /link user32.lib\nif errorlevel 1 exit /b 1\nfixture.exe %*\nexit /b %errorlevel%\n', encoding="utf-8")
+        (folder / "run.bat").write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul\nif errorlevel 1 exit /b 1\ncl /nologo /EHsc /std:c++17 /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS fixture.cpp "{CORE / "skeeto_mainui_layout_model.cpp"}" /Fe:fixture.exe /link user32.lib\nif errorlevel 1 exit /b 1\nfixture.exe %*\nexit /b %errorlevel%\n', encoding="utf-8")
         subprocess.run(["cmd", "/c", "run.bat", *(["preferences-only"] if args.preferences_only else [])], cwd=folder, check=True)
 
 

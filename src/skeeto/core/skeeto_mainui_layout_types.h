@@ -1,6 +1,7 @@
 #pragma once
 
 #include "skeeto_menu_params.h"
+#include <cstddef>
 
 inline constexpr int kMainUiLayoutMax = 512;
 inline constexpr int kMainUiHitMax=kMainUiLayoutMax+64, kMainUiEditorHitBase=2000;
@@ -25,3 +26,17 @@ inline bool MainUiCvarParse(const char* text, MainUiCvarSpec* result) {
 void MainUiLayoutDefault(MainUiLayoutSlot* slots, int* count);
 void MainUiLayoutClamp(MainUiLayoutSlot& slot);
 bool MainUiLayoutParamValid(int action, const char* parameter);
+
+bool MainUiColorValid(int color);
+
+struct MainUiGameSpec {
+	char token[10][96]{};
+	int count = 0;
+};
+bool MainUiGameTokens(const char* text, MainUiGameSpec* out);
+bool MainUiGameSpecValid(int action, const char* parameter);
+bool MainUiLobbySettingsText(const char* parameter, char* body, size_t capacity);
+void MainUiServerConnectParameter(const char* parameter, char* out, int capacity);
+
+extern const char kSkeetoDeveloperUrl[];
+extern const char kSkeetoOpenSourceUrl[];
