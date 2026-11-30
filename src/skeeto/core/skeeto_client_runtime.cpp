@@ -2,6 +2,7 @@
 #include "skeeto_tab_input.h"
 #include "skeeto_tab_board_state.h"
 #include "skeeto_tab_board.h"
+#include "skeeto_last_music.h"
 #include "skeeto_chapstats_model.h"
 #include "skeeto_chapstats_native.h"
 #include "skeeto_chapstats_panel.h"
@@ -260,7 +261,7 @@ uintptr_t FindPat(const char* module, const char* pattern);
 int CountPat(const char* module, const char* pattern, uintptr_t* out, int maxOut);
 static bool BackgroundPtrInModule(const void* p, HMODULE mod);
 
-static std::atomic_bool g_ready{false};
+std::atomic_bool g_ready{false};
 // Worker loop flag — cleared on process/DLL detach so we stop touching engine APIs during quit.
 std::atomic_bool g_run{true};
 // One process-lifetime stop event, created before installing any client hooks.
@@ -640,7 +641,7 @@ static void BackgroundResetHoldBudget();
 static void BackgroundApplyConfig();
 static void BackgroundSyncVolumeFromConVar();
 static void AudioMixerSyncFromConVars();
-static void AudioMixerPushConVars();
+void AudioMixerPushConVars();
 static int ConVarReadIntBounded(void* var, int lo, int hi);
 bool CvarPokeFloatValue(void* var, float v);
 uintptr_t FindPat(const char* module, const char* pattern);
@@ -1142,6 +1143,8 @@ static std::atomic<DWORD> g_menuBracketPendingAt{ 0 };
 bool HudMenuPage(int page) {
 	return g_menuVisible && !g_menuParked && g_menuPage == page;
 }
+
+bool LastMusicMenuActive() { return HudMenuPage(kMenuPageLastMusic); }
 
 // HUD position-preview rules (keep when adding new screen HUDs):
 // 1) Own settings page: always draw with demo rows (HudMenuPage), even if the
@@ -2087,22 +2090,6 @@ static int g_optClientScriptCueVol = 100; // dry fire, low ammo, magazine drop
 static constexpr int kSoundVolumeSliderCount = 17;
 static int g_soundVolumeMenuSel = 0; // category index across the mixer pages
 static int g_soundVolumeAuxSel = -1; // hit / background / safe / last, or none
-static bool g_optLastMusic = false;
-static bool g_lastMusicAutoStop = true;
-static bool g_lastMusicNotice = true, g_lastMusicHudAbs = false;
-static int g_lastMusicHudScale = 100, g_lastMusicHudX = 0, g_lastMusicHudY = 120;
-static int g_lastMusicAdjustSel = 0; // 0 volume, 1 notice size, 2 notice position
-static DWORD g_lastMusicNoticeBorn = 0, g_lastMusicNoticeUntil = 0;
-static unsigned long g_lastMusicHudFont = 0;
-static int g_lastMusicHudFontTall = 0;
-static bool LastMusicNoticeWanted();
-static void LastMusicNoticePaint();
-static void LastMusicAdjustSelected(int direction);
-static int g_lastMusicMode = 2, g_lastMusicVolume = 100, g_lastMusicVolumeStep = 5;
-static std::atomic_bool g_lastMusicEventWanted{false}, g_lastMusicRoundFailed{false}, g_lastMusicReset{false};
-static void LastMusicPaintPump();
-static void LastMusicAdjustVolume(int delta);
-static const wchar_t* LastMusicModeName(int mode);
 static bool g_optSafeMusic = false, g_safeMusicRandom = false;
 static int g_safeMusicVolume = 100, g_safeMusicVolumeStep = 5;
 static char g_safeMusicSelected[256]{};
@@ -3980,7 +3967,7 @@ void SaveSettings() {
 		"safe_music_volume_step=%d\nsafe_music_selected=%s\n",
 		g_optSafeMusic ? 1 : 0, g_safeMusicRandom ? 1 : 0, g_safeMusicVolume,
 		g_safeMusicVolumeStep, g_safeMusicSelected);
-	fprintf(f,"last_music_enabled=%d\nlast_music_mode=%d\nlast_music_volume=%d\nlast_music_volume_step=%d\nlast_music_auto_stop=%d\nlast_music_notice=%d\nlast_music_hud_scale=%d\nlast_music_hud_x=%d\nlast_music_hud_y=%d\nlast_music_hud_abs=%d\n",g_optLastMusic?1:0,g_lastMusicMode,g_lastMusicVolume,g_lastMusicVolumeStep,g_lastMusicAutoStop?1:0,g_lastMusicNotice?1:0,g_lastMusicHudScale,g_lastMusicHudX,g_lastMusicHudY,g_lastMusicHudAbs?1:0);
+	LastMusicSaveSettings(f);
 	fprintf(f,
 		"cfg_override=%d\n"
 		"cfg_override_preset=%s\n"
@@ -4432,7 +4419,7 @@ static int CycleStep(int v, int lo, int hi, int step) {
 	return n;
 }
 
-static int ClampAdd(int v, int d, int lo, int hi) {
+int ClampAdd(int v, int d, int lo, int hi) {
 	v += d;
 	if (v < lo) v = lo;
 	if (v > hi) v = hi;
@@ -5559,7 +5546,7 @@ static void LoadSettings() {
 	g_optClientClankReload = false;
 	g_optClientSoundVolume = false;
 	g_optClientSoundVolStep = 1;
-	g_optLastMusic = false; g_lastMusicAutoStop = true; g_lastMusicNotice = true; g_lastMusicHudScale = 100; g_lastMusicHudX = 0; g_lastMusicHudY = 120; g_lastMusicHudAbs = false; g_lastMusicAdjustSel = 0; g_lastMusicNoticeUntil = 0; g_lastMusicMode = 2; g_lastMusicVolume = 100; g_lastMusicVolumeStep = 5;
+	LastMusicResetSettings();
 	g_optSafeMusic = false;
 	g_safeMusicRandom = false;
 	g_safeMusicVolume = 100;
@@ -6036,16 +6023,7 @@ static void LoadSettings() {
 		else if (VoiceHudLoadSetting(line)) {}
 		else if (HudHideLoadSetting(line, hadHudHideParts)) {}
 		else if (sscanf(line, "workshop_update=%d", &v) == 1) g_optWorkshopUpdate = v != 0;
-		else if (sscanf(line,"last_music_enabled=%d",&v)==1) g_optLastMusic=v!=0;
-		else if (sscanf(line,"last_music_notice=%d",&v)==1) g_lastMusicNotice=v!=0;
-		else if (sscanf(line,"last_music_hud_scale=%d",&v)==1) g_lastMusicHudScale=HudClampScale(v);
-		else if (sscanf(line,"last_music_hud_x=%d",&v)==1) g_lastMusicHudX=ClampAdd(v,0,-4096,7680);
-		else if (sscanf(line,"last_music_hud_y=%d",&v)==1) g_lastMusicHudY=ClampAdd(v,0,-4096,4320);
-		else if (sscanf(line,"last_music_hud_abs=%d",&v)==1) g_lastMusicHudAbs=v!=0;
-		else if (sscanf(line,"last_music_auto_stop=%d",&v)==1) g_lastMusicAutoStop=v!=0;
-		else if (sscanf(line,"last_music_mode=%d",&v)==1) g_lastMusicMode=v>=0&&v<5?v:2;
-		else if (sscanf(line,"last_music_volume=%d",&v)==1) g_lastMusicVolume=v<0?0:v>100?100:v;
-		else if (sscanf(line,"last_music_volume_step=%d",&v)==1) g_lastMusicVolumeStep=v==1||v==5||v==10||v==20?v:5;
+		else if (LastMusicLoadSetting(line)) {}
 		else if (sscanf(line, "safe_music_enabled=%d", &v) == 1) g_optSafeMusic = v != 0;
 		else if (sscanf(line, "safe_music_random=%d", &v) == 1) g_safeMusicRandom = v != 0;
 		else if (sscanf(line, "safe_music_volume=%d", &v) == 1) g_safeMusicVolume = v < 0 ? 0 : v > 100 ? 100 : v;
@@ -6962,8 +6940,7 @@ static void TickPurePolicy(bool connected, bool ingame) {
 			BackgroundResetHoldBudget();
 			// L4D2 无 game_disconnect 事件；退服清理只靠已验证的 !connected 边沿。
 			g_tpsAimResetRequested.store(true, std::memory_order_release);
-			g_lastMusicReset.store(true, std::memory_order_release);
-			g_lastMusicRoundFailed.store(false, std::memory_order_release);
+			LastMusicRequestReset();
 			g_campaignMapEpoch.fetch_add(1, std::memory_order_relaxed);
 			g_mainUiBattlePending = false;
 			LaserRoundRequestClear();
@@ -12094,11 +12071,11 @@ static int* AudioMixerPercentPtr(int index) {
 		return &g_optSfxVol;
 	if (index == kSoundVolumeSliderCount + 2)
 		return &g_safeMusicVolume;
-	if (index == kSoundVolumeSliderCount + 3) return &g_lastMusicVolume;
+	if (index == kSoundVolumeSliderCount + 3) return LastMusicVolumePtr();
 	return nullptr;
 }
 
-static void AudioMixerPushConVars() {
+void AudioMixerPushConVars() {
 	if (g_audioMixerVars[0])
 		CvarPokeFloatValue(g_audioMixerVars[0], g_optClientSoundVolume ? 1.f : 0.f);
 	for (int i = 1; i < kAudioMixerConVarCount; ++i) {
@@ -12628,8 +12605,7 @@ static void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const cha
 
 	// Loading Paint and round_start may both be absent across a chapter load.
 	// Retire the previous trigger edge on the next Paint even in that case.
-	g_lastMusicRoundFailed.store(false, std::memory_order_release);
-	g_lastMusicReset.store(true, std::memory_order_release);
+	LastMusicOnLevelInit();
 
 	if (!g_run.load(std::memory_order_relaxed) || !g_ready.load(std::memory_order_relaxed))
 		return;
@@ -20602,7 +20578,7 @@ static const SoundVolumeAuxMenuItem* SoundVolumeAuxItemForSelection(int selectio
 static int SoundVolumeAuxSelectedStep(int selectionIndex) {
 	const SoundVolumeAuxMenuItem* item = SoundVolumeAuxItemForSelection(selectionIndex);
 	if (item && item->action == SoundVolumeAuxAction::AdjustSafeMusic) return g_safeMusicVolumeStep;
-	if (item && item->action == SoundVolumeAuxAction::AdjustLastMusic) return g_lastMusicVolumeStep;
+	if (item && item->action == SoundVolumeAuxAction::AdjustLastMusic) return LastMusicMenuOptions().volumeStep;
 	return g_optClientSoundVolStep;
 }
 static constexpr int kSoundVolumeMainControlRows = 2;
@@ -23248,10 +23224,6 @@ static const Item* SinglePageMenuItemAt(const Item (&items)[N], int subpage, int
 	return subpage == 0 && digit >= 1 && digit <= SinglePageMenuItemCount(items) ? &items[digit - 1] : nullptr;
 }
 
-enum class LastMusicMenuAction : unsigned char {
-	ToggleEnabled, CycleMode, AdjustVolume, CycleVolumeStep, RescanTrack,
-	ToggleAutoStop, ToggleNotice, SelectNoticeSize, SelectNoticePosition,
-};
 struct LastMusicMenuItem { LastMusicMenuAction action; };
 static constexpr LastMusicMenuItem kLastMusicMenuItems[] = {
 	{LastMusicMenuAction::ToggleEnabled}, {LastMusicMenuAction::CycleMode},
@@ -25238,6 +25210,7 @@ static void MenuPaintEngine() {
 			}
 			footerNav();
 		} else if (g_menuPage == kMenuPageLastMusic) {
+			const auto music = LastMusicMenuOptions();
 			swprintf_s(buf,192,UiText(UiId::LastMusicTitle,L"检测到场上只剩一人自动播放雨爱  v%s"),SKEETO_VERSION_W);line(10,cTitle,buf);rule();
 			int y=48,lh=MenuDesignLineH();
 			for (int i = 0; i < SinglePageMenuItemCount(kLastMusicMenuItems); ++i) {
@@ -25245,37 +25218,37 @@ static void MenuPaintEngine() {
 				COLORREF rowColor = cText;
 				switch (kLastMusicMenuItems[i].action) {
 				case LastMusicMenuAction::ToggleEnabled:
-					swprintf_s(buf, 192, UiText(UiId::LastMusicEnabled, L"[1] 自动播放雨爱 %s"), onoff(g_optLastMusic));
-					rowColor = col(g_optLastMusic);
+					swprintf_s(buf, 192, UiText(UiId::LastMusicEnabled, L"[1] 自动播放雨爱 %s"), onoff(music.enabled));
+					rowColor = col(music.enabled);
 					break;
 				case LastMusicMenuAction::CycleMode:
-					swprintf_s(buf, 192, UiText(UiId::LastMusicMode, L"[2] 触发模式 【%s】"), LastMusicModeName(g_lastMusicMode));
+					swprintf_s(buf, 192, UiText(UiId::LastMusicMode, L"[2] 触发模式 【%s】"), LastMusicModeName(music.mode));
 					break;
 				case LastMusicMenuAction::AdjustVolume:
-					swprintf_s(buf, 192, UiText(UiId::LastMusicVolume, L"[3] 独立音量 【%d%%】 - / + 调节"), g_lastMusicVolume);
+					swprintf_s(buf, 192, UiText(UiId::LastMusicVolume, L"[3] 独立音量 【%d%%】 - / + 调节"), music.volume);
 					rowColor = cAdjust;
 					break;
 				case LastMusicMenuAction::CycleVolumeStep:
-					swprintf_s(buf, 192, UiText(UiId::LastMusicStep, L"[4] 音量步进 【%d%%】（1 / 5 / 10 / 20）"), g_lastMusicVolumeStep);
+					swprintf_s(buf, 192, UiText(UiId::LastMusicStep, L"[4] 音量步进 【%d%%】（1 / 5 / 10 / 20）"), music.volumeStep);
 					break;
 				case LastMusicMenuAction::RescanTrack:
 					wcsncpy_s(buf, _countof(buf), UiText(UiId::LastMusicReload, L"[5] 重新扫描指定音轨"), _TRUNCATE);
 					break;
 				case LastMusicMenuAction::ToggleAutoStop:
-					swprintf_s(buf, 192, UiText(UiId::LastMusicAutoStop, L"[6] 条件不满足时自动停止 %s"), onoff(g_lastMusicAutoStop));
-					rowColor = col(g_lastMusicAutoStop);
+					swprintf_s(buf, 192, UiText(UiId::LastMusicAutoStop, L"[6] 条件不满足时自动停止 %s"), onoff(music.autoStop));
+					rowColor = col(music.autoStop);
 					break;
 				case LastMusicMenuAction::ToggleNotice:
-					swprintf_s(buf, 192, UiText(UiId::LastMusicNoticeRow, L"[7] 会赢吗？ %s（5 秒）"), onoff(g_lastMusicNotice));
-					rowColor = col(g_lastMusicNotice);
+					swprintf_s(buf, 192, UiText(UiId::LastMusicNoticeRow, L"[7] 会赢吗？ %s（5 秒）"), onoff(music.notice));
+					rowColor = col(music.notice);
 					break;
 				case LastMusicMenuAction::SelectNoticeSize:
-					swprintf_s(buf, 192, UiText(UiId::LastMusicNoticeSize, L"[8] 提示大小 【%d%%】 - / + 调节"), g_lastMusicHudScale);
+					swprintf_s(buf, 192, UiText(UiId::LastMusicNoticeSize, L"[8] 提示大小 【%d%%】 - / + 调节"), music.noticeScale);
 					rowColor = cAdjust;
 					break;
 				case LastMusicMenuAction::SelectNoticePosition:
 					wcsncpy_s(buf, _countof(buf), UiText(UiId::LastMusicNoticePos, L"[9] 提示位置：方向键移动，Shift 加速；再按 9 重置"), _TRUNCATE);
-					rowColor = g_lastMusicAdjustSel == 2 ? cAdjust : cText;
+					rowColor = music.adjustSelection == 2 ? cAdjust : cText;
 					break;
 				default:
 					buf[0] = L'\0';
@@ -25633,7 +25606,7 @@ static void MenuPaintEngine() {
 						swprintf_s(buf, 192, UiText(aux->labelId, aux->label), g_safeMusicVolume);
 						break;
 					case SoundVolumeAuxAction::AdjustLastMusic:
-						swprintf_s(buf, 192, UiText(aux->labelId, aux->label), g_lastMusicVolume);
+						swprintf_s(buf, 192, UiText(aux->labelId, aux->label), LastMusicMenuOptions().volume);
 						break;
 					default:
 						buf[0] = L'\0';
@@ -35124,33 +35097,7 @@ static void MenuProcessKeyImpl(int digit) {
 		if (digit == 0) { g_menuPage = kMenuPageSkeetoScript; g_menuSub = 1; return; }
 		const LastMusicMenuItem* item = SinglePageMenuItemAt(kLastMusicMenuItems, g_menuSub, digit);
 		if (!item) return;
-		switch (item->action) {
-		case LastMusicMenuAction::ToggleEnabled: g_optLastMusic = !g_optLastMusic; break;
-		case LastMusicMenuAction::CycleMode: g_lastMusicMode = (g_lastMusicMode + 1) % 5; break;
-		case LastMusicMenuAction::AdjustVolume: g_lastMusicAdjustSel = 0; LastMusicAdjustVolume(0); break;
-		case LastMusicMenuAction::CycleVolumeStep: {
-			const int steps[] = {1, 5, 10, 20};
-			int index = 0;
-			for (int i = 0; i < 4; ++i) if (steps[i] == g_lastMusicVolumeStep) index = i;
-			g_lastMusicVolumeStep = steps[(index + 1) % 4];
-			break;
-		}
-		case LastMusicMenuAction::RescanTrack: SkeetoLastMusicReload(); break;
-		case LastMusicMenuAction::ToggleAutoStop: g_lastMusicAutoStop = !g_lastMusicAutoStop; break;
-		case LastMusicMenuAction::ToggleNotice:
-			g_lastMusicNotice = !g_lastMusicNotice;
-			if (!g_lastMusicNotice) g_lastMusicNoticeUntil = 0;
-			break;
-		case LastMusicMenuAction::SelectNoticeSize: g_lastMusicAdjustSel = 1; break;
-		case LastMusicMenuAction::SelectNoticePosition:
-			if (g_lastMusicAdjustSel == 2) {
-				g_lastMusicHudAbs = false;
-				g_lastMusicHudX = 0;
-				g_lastMusicHudY = 120;
-			}
-			g_lastMusicAdjustSel = 2;
-			break;
-		}
+		LastMusicApplyMenuAction(item->action);
 		SaveSettings();MenuMarkDirty();return;
 	}
 	if (g_menuPage == kMenuPageTpsAim) {
@@ -35346,7 +35293,7 @@ static void MenuProcessKeyImpl(int digit) {
 		if (item->action == SkeetoScriptMenuAction::OpenLastMusic) {
 			g_menuPage = item->targetPage;
 			g_menuSub = 0;
-			g_lastMusicAdjustSel = 0;
+			LastMusicBeginMenu();
 			MenuMarkDirty();
 			return;
 		}
@@ -36039,8 +35986,7 @@ static void MenuProcessKeyImpl(int digit) {
 			return;
 		case SoundVolumeAuxAction::AdjustLastMusic:
 			if (g_soundVolumeAuxSel == item->selectionIndex) {
-				g_lastMusicVolume = 100;
-				LastMusicAdjustVolume(0);
+				LastMusicResetVolume();
 			} else { g_soundVolumeAuxSel = item->selectionIndex; g_soundVolumeMenuSel = -1; }
 			SaveSettings();
 			MenuMarkDirty();
@@ -39991,123 +39937,6 @@ static void ChapStatsAvatarFlush() {
 	TabAvatarUploadTick(2);
 }
 
-static bool LastMusicShouldPlay(int mode,int total,int alive,int standing,bool selfAlive,bool selfStanding,bool failed) {
- if(total<2||alive<0||standing<0||standing>alive||alive>total)return false;
- switch(mode){case 0:return failed||alive==0;case 1:return alive==1;case 2:return standing==1;case 3:return alive==1&&selfAlive;case 4:return standing==1&&selfStanding;default:return false;}
-}
-static const wchar_t* LastMusicModeName(int mode) {
- static const UiTextEntry names[]={{UiId::LastMusicWipe,L"团灭后"},{UiId::LastMusicOneAlive,L"仅一人存活"},{UiId::LastMusicOneStanding,L"仅一人未倒地"},{UiId::LastMusicSelfAlive,L"仅自己存活"},{UiId::LastMusicSelfStanding,L"仅自己未倒地"}};
- const auto& name=names[mode>=0&&mode<5?mode:2];return UiText(name.id,name.chinese);
-}
-static void LastMusicAdjustVolume(int delta) {
- g_lastMusicVolume=ClampAdd(g_lastMusicVolume,delta,0,100);AudioMixerPushConVars();
- g_settingsDirty=true;g_settingsSaveAt=GetTickCount()+400;MenuMarkDirty();
-}
-static void LastMusicAdjustSelected(int direction) {
- if(g_lastMusicAdjustSel==1){g_lastMusicHudScale=HudClampScale(g_lastMusicHudScale+direction*kHudScaleStep);SaveSettings();MenuMarkDirty();}
- else if(g_lastMusicAdjustSel==0)LastMusicAdjustVolume(direction*g_lastMusicVolumeStep);
-}
-static bool LastMusicNoticeWanted() {
- if(!g_optLastMusic||!g_lastMusicNotice||!SkeetoFeaturesOn())return false;
- const bool preview=g_menuVisible&&!g_menuParked&&g_menuPage==kMenuPageLastMusic&&g_lastMusicAdjustSel!=0;
- return preview||(g_lastMusicNoticeUntil&&(LONG)(GetTickCount()-g_lastMusicNoticeUntil)<0);
-}
-static void LastMusicNoticePaint() {
- if(!LastMusicNoticeWanted())return;
- if(!g_run.load(std::memory_order_relaxed)||!g_engine||!g_paintInGame.load(std::memory_order_relaxed)||g_paintLoading.load(std::memory_order_relaxed))return;
- const bool preview=g_menuVisible&&!g_menuParked&&g_menuPage==kMenuPageLastMusic&&g_lastMusicAdjustSel!=0;
- const DWORD now=GetTickCount(),elapsed=now-g_lastMusicNoticeBorn;
- int alpha=255;
- if(!preview){if(elapsed<100)alpha=(int)(elapsed*255/100);else if(elapsed>4550)alpha=(int)((5000-elapsed)*255/450);if(alpha<12)return;}
- if(!MenuEnsureSurf())return;
- static unsigned long measuredFont=0;static const wchar_t* measuredText=nullptr;static int textW=0;
- const int sc=HudClampScale(g_lastMusicHudScale),want=HudFontPx(MulDiv(22,sc,100));
- if(!g_lastMusicHudFont||g_lastMusicHudFontTall!=want){unsigned long font=SurfMakeYahei(want,900,kFontFlagAntiAlias|kFontFlagDropShadow|kFontFlagOutline);if(font){g_lastMusicHudFont=font;g_lastMusicHudFontTall=want;measuredFont=0;}}
- if(!g_lastMusicHudFont)return;
- const wchar_t* text=UiText(UiId::LastMusicNoticeText,L"会赢吗？");
- // Cache measured static text until font or language changes.
- if(measuredFont!=g_lastMusicHudFont||measuredText!=text){textW=SurfTextWFont(g_lastMusicHudFont,text);measuredFont=g_lastMusicHudFont;measuredText=text;}
- const int stripe=HudScalePx(4,sc),padX=HudScalePx(14,sc),padY=HudScalePx(8,sc);
- const int inner=textW<HudScalePx(72,sc)?HudScalePx(72,sc):textW;
- const int panelW=stripe+padX*2+inner,panelH=padY*2+g_lastMusicHudFontTall+2;
- int sw=0,sh=0,x=0,y=0;if(!SurfGetScreenSize(&sw,&sh))return;
- HudFinalizePos(&g_lastMusicHudAbs,&g_lastMusicHudX,&g_lastMusicHudY,4,sw,sh,panelW,panelH,&x,&y);
- const COLORREF accent=RGB(64,144,255);
- HudPanelShadow(x,y,panelW,panelH);
- SurfColor(8,16,32,alpha*105/255);SurfFill(x,y,x+panelW,y+panelH);
- SurfColor(255,255,255,alpha*14/255);SurfFill(x+stripe+1,y+1,x+panelW-1,y+2);
- SurfColor(64,144,255,alpha*235/255);SurfFill(x,y,x+stripe,y+panelH);
- HudCornerBrackets(x,y,panelW,panelH,8,accent,alpha*150/255);
- SurfTextAt(g_lastMusicHudFont,x+stripe+padX+(inner-textW)/2,y+padY,RGB(218,236,255),text);
- if(preview){SurfColor(64,144,255,alpha*130/255);SurfOutline(x,y,x+panelW,y+panelH);}
-}
-
-// Only read the actual NetVar bytes. Heap objects may span several readable
-// VirtualQuery regions; a region boundary is not an entity allocation boundary.
-// Paint-owned, at most two regions for a field of at most four bytes.
-static bool LastMusicReadField(const void* entity,int offset,void* value,size_t bytes) {
- if(!entity||!value||offset<0||offset>0x4000||!bytes||bytes>sizeof(int))return false;
- const uintptr_t base=(uintptr_t)entity;
- if(base>UINTPTR_MAX-(uintptr_t)offset)return false;
- const uintptr_t address=base+(uintptr_t)offset;
- if(address>UINTPTR_MAX-bytes)return false;
- return skmem::Copy(value,(const void*)address,bytes);
-}
-static bool LastMusicRoster(int* total,int* alive,int* standing,bool* selfAlive,bool* selfStanding) {
- *total=*alive=*standing=0;*selfAlive=*selfStanding=false;
- if(g_offHanging<0||g_offHanging>0x4000)return false;
- const int local=EngLocal();
- void* pr = TabPrFindResource();
- const bool usePr=pr&&TabPrHasField(TabPrField::Team)&&TabPrHasField(TabPrField::Alive)&&TabPrHasField(TabPrField::Incapacitated);
- if(usePr){
-  for(int i=1;i<=32;++i){
-   PlayerInfo info{};if(!EngPlayerInfo(i,&info)||!info.name[0])continue;
-   int team=0,aliveV=0,incapV=0;
-   if(!TabPrRead(pr, TabPrField::Team,i,&team)||team!=2)continue;
-   if(!TabPrRead(pr, TabPrField::Alive,i,&aliveV))continue;
-   if(!TabPrRead(pr, TabPrField::Incapacitated,i,&incapV))continue;
-   uint8_t hanging=0;
-   void* e=EntGet(i);
-   if(e&&EntReadable(e)){if(!LastMusicReadField(e,g_offHanging,&hanging,sizeof(hanging)))hanging=0;}
-   ++*total;const bool living=aliveV!=0;const bool up=living&&incapV==0&&hanging==0;
-   if(living)++*alive;if(up)++*standing;if(i==local){*selfAlive=living;*selfStanding=up;}
-  }
-  return true;
- }
- if(g_offTeam<0||g_offTeam>0x4000||g_offLifeState<0||g_offLifeState>0x4000||g_offIsIncapacitated<0||g_offIsIncapacitated>0x4000)return false;
- for(int i=1;i<=32;++i){void* e=EntGet(i);if(!e)continue;PlayerInfo info{};if(!EngPlayerInfo(i,&info)||!info.name[0])continue;
-  int team=0;if(!LastMusicReadField(e,g_offTeam,&team,sizeof(team)))return false;if(team!=2)continue;
-  uint8_t life=0,incap=0,hanging=0;
-  if(!LastMusicReadField(e,g_offLifeState,&life,sizeof(life))||!LastMusicReadField(e,g_offIsIncapacitated,&incap,sizeof(incap))||!LastMusicReadField(e,g_offHanging,&hanging,sizeof(hanging)))return false;
-  ++*total;const bool living=life==0;const bool up=living&&!incap&&!hanging;
-  if(living)++*alive;if(up)++*standing;if(i==local){*selfAlive=living;*selfStanding=up;}
- }
- return true;
-}
-static void LastMusicPaintPump() {
- const bool feature=g_optLastMusic&&SkeetoFeaturesOn();const bool menu=g_menuVisible&&!g_menuParked&&g_menuPage==kMenuPageLastMusic;
- static bool wantedBefore=false,conditionBefore=false;static DWORD sampleAt=0,settleUntil=0;static int stateBefore=-2;static unsigned seenStart=0;
- const bool wanted=feature||menu;if(!wanted&&!wantedBefore){g_lastMusicNoticeUntil=0;return;}
- const DWORD now=GetTickCount();SkeetoLastMusicConfigure(wanted,g_lastMusicVolume);
- if(wanted!=wantedBefore){sampleAt=0;settleUntil=now+500;conditionBefore=false;g_lastMusicRoundFailed=false;wantedBefore=wanted;}
- g_lastMusicEventWanted.store(feature,std::memory_order_release);
- const bool reset=g_lastMusicReset.exchange(false,std::memory_order_acq_rel);
- const bool inGame=feature&&g_ready.load(std::memory_order_acquire)&&g_paintInGame.load(std::memory_order_relaxed)&&!g_paintLoading.load(std::memory_order_relaxed);
- if(reset||!inGame){SkeetoLastMusicSetActive(false);g_lastMusicNoticeUntil=0;conditionBefore=false;sampleAt=0;settleUntil=now+1000;if(!inGame)g_lastMusicRoundFailed=false;}
- const unsigned started=SkeetoLastMusicStartedGeneration();
- if(started!=seenStart){seenStart=started;if(started&&inGame&&!reset&&g_lastMusicNotice){g_lastMusicNoticeBorn=now;g_lastMusicNoticeUntil=now+5000;}}
- if(!g_lastMusicNotice||(g_lastMusicNoticeUntil&&(LONG)(now-g_lastMusicNoticeUntil)>=0))g_lastMusicNoticeUntil=0;
- SkeetoLastMusicResourcePump(!g_paintLoading.load(std::memory_order_relaxed));
- const int state=SkeetoLastMusicState();if(menu&&state!=stateBefore){stateBefore=state;MenuMarkDirty();}
- if(!inGame||(LONG)(now-settleUntil)<0||(sampleAt&&(LONG)(now-sampleAt)<0))return;
- sampleAt=now+1000;int total=0,alive=0,standing=0;bool selfAlive=false,selfStanding=false;
- const bool valid=LastMusicRoster(&total,&alive,&standing,&selfAlive,&selfStanding);
- const bool condition=valid&&LastMusicShouldPlay(g_lastMusicMode,total,alive,standing,selfAlive,selfStanding,g_lastMusicRoundFailed.load(std::memory_order_acquire));
- if(condition&&!conditionBefore)SkeetoLastMusicSetActive(true);
- else if(!condition&&g_lastMusicAutoStop)SkeetoLastMusicSetActive(false);
- conditionBefore=condition;
-}
-
 // =============================================================================
 // Skeeto chapter stats panel (章节结算面板): custom HUD page 5 [8], settings page
 // kMenuPageChapStats. Default off. Off = HandleEvent skips it, nothing is drawn,
@@ -41935,7 +41764,7 @@ static void SktUiDropAllFonts() {
 	SiPresenceHudInvalidateFont();
 	VoiceHudInvalidateFont();
 	FinaleHudInvalidateFont();
-	g_lastMusicHudFont=0;g_lastMusicHudFontTall=0;
+	LastMusicInvalidateFont();
 	TankNoticeHudInvalidateFont();
 	TankRockNoticeHudInvalidateFont();
 	DamageSourceHudInvalidateFont();
@@ -42786,7 +42615,7 @@ static void MenuTickElimNudge() {
 	const bool firegate = g_menuPage == kMenuPageFireGateHud;
 	const bool hazhud = g_menuPage == kMenuPageHazardHud;
 	const bool finale = g_menuPage == kMenuPageFinaleHud;
-	const bool lastnotice = g_menuPage == kMenuPageLastMusic && g_lastMusicAdjustSel==2;
+	const bool lastnotice = g_menuPage == kMenuPageLastMusic && LastMusicMenuOptions().adjustSelection==2;
 	const bool tanknotice = g_menuPage == kMenuPageTankSpawnNotice;
 	const bool dirphase = g_menuPage == kMenuPageDirectorPhaseHud;
 	const bool routeprogress = g_menuPage == kMenuPageRouteProgressHud;
@@ -42860,7 +42689,7 @@ static void MenuTickElimNudge() {
 		else if (hazhud) HazHudNudgeScreen(dx * step, dy * step);
 		else if (finale) FinaleHudNudgeScreen(dx * step, dy * step);
 		else if (tanknotice) TankNoticeHudNudgeScreen(dx * step, dy * step);
-		else if (lastnotice) HudNudgeAbs(&g_lastMusicHudAbs,&g_lastMusicHudX,&g_lastMusicHudY,4,dx * step,dy * step);
+		else if (lastnotice) LastMusicNudgeNotice(dx * step, dy * step);
 		else if (dirphase) DirectorPhaseHudNudgeScreen(dx * step, dy * step);
 		else if (localdirector) LocalDirectorNudgeScreen(dx * step, dy * step);
 		else if (routeprogress) HudNudgeAbs(&g_routeProgressAbs, &g_routeProgressX, &g_routeProgressY, 4, dx * step, dy * step);
@@ -50692,8 +50521,7 @@ static void HandleEvent(void* ev) {
 	if (n && !strcmp(n, "player_hurt_concise") && SkeetoFeaturesOn())
 		EnqueueDamageEvent(ev); // Event thread: bounded field copy; Paint resolves and dispatches consumers.
 
-	if(n&&(!strcmp(n,"round_start")||!strcmp(n,"game_newmap")||!strcmp(n,"map_transition"))){g_lastMusicReset.store(true,std::memory_order_release);g_lastMusicRoundFailed.store(false,std::memory_order_release);}
-	else if(n&&!strcmp(n,"mission_lost")&&g_lastMusicEventWanted.load(std::memory_order_acquire))g_lastMusicRoundFailed.store(true,std::memory_order_release);
+	LastMusicOnEvent(n);
 	if (n && (!strcmp(n, "round_start") || !strcmp(n, "game_newmap")))
 		SafeMusicResetChapter();
 	else if (n && !strcmp(n, "map_transition") && g_safeMusicHookWanted.load(std::memory_order_acquire))

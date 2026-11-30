@@ -30,6 +30,7 @@ static int calls = 0;
 static bool SkeetoSafeMusicQueuePlay() { ++calls; return ready; }
 static constexpr int kAudioMixerConVarCount = 21, kSoundVolumeSliderCount = 17;
 static int g_optSfxVol = 51, g_safeMusicVolume = 77, g_lastMusicVolume = 64, sliders[17]{};
+static int* LastMusicVolumePtr() { return &g_lastMusicVolume; }
 static int* SoundVolumePercentPtr(int i) { return i >= 0 && i < 17 ? &sliders[i] : nullptr; }
 static constexpr int kMenuPageSafeMusic=96, kMenuPageSafeMusicList=97;
 static bool g_menuVisible=false, g_menuParked=false, g_optSafeMusic=false;

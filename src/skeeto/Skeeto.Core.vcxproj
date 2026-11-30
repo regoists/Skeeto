@@ -78,6 +78,7 @@
     <ClCompile Include="core\skeeto_tab_input.cpp" />
     <ClCompile Include="core\skeeto_tab_board_state.cpp" />
     <ClCompile Include="core\skeeto_tab_board.cpp" />
+    <ClCompile Include="core\skeeto_last_music.cpp" />
     <ClCompile Include="core\skeeto_panel_style.cpp" />
     <ClCompile Include="core\skeeto_panel_draw.cpp" />
     <ClCompile Include="core\skeeto_tab_avatar.cpp" />

@@ -129,7 +129,9 @@ static constexpr int kMenuPageTpsAim=107,kMenuPageRouteProgressHud=108;
 static constexpr int kMenuPageBackItems=109;
 static constexpr int kMenuPageViewRollSetup=139,kMenuPageParryFlash=126;
 static constexpr int kMenuPageSupplyScan=140;
-static int g_menuPage=31,g_menuSub=0,g_lastMusicAdjustSel=0,g_viewRollAdjSel=0;
+static constexpr int kMenuPageAlarmCarGlow=147,kMenuPageClientPerf=148,kMenuPageFpb=153;
+static int g_menuPage=31,g_menuSub=0,g_viewRollAdjSel=0;
+static void LastMusicBeginMenu(){}
 static bool g_optClientLowHealthCue=false,g_optClientHealFade=false;
 static bool g_optClientEmptyMagSound=false,g_optClientLowAmmoSound=false;
 static bool g_optClientShellImpact=false,g_optClientClankReload=false;
@@ -182,11 +184,14 @@ int main(){
   if(setting){if(!*setting||saves!=before+1)return 3;}
   else if(g_menuPage!=item.targetPage)return 4;
  }
- g_menuPage=kMenuPageSkeetoScript;g_menuSub=2;
- int before=saves;TestScriptDigit(8);TestScriptDigit(9);
+ g_menuPage=kMenuPageSkeetoScript;
+ g_menuSub=(SkeetoScriptMenuItemCount()-1)/kMenuItemsPerPage;
+ int before=saves;
+ const int filled=SkeetoScriptMenuItemCount()-g_menuSub*kMenuItemsPerPage;
+ for(int digit=filled+1;digit<=kMenuItemsPerPage;++digit)TestScriptDigit(digit);
  if(saves!=before||g_menuPage!=kMenuPageSkeetoScript)return 5;
  TestScriptDigit(0);if(g_menuPage!=0||g_menuSub!=0)return 6;
- puts("Skeetoscript: all 23 actions executed; single-page addon settings, toggles and return verified");
+ printf("Skeetoscript: all %d actions executed; single-page addon settings, toggles and return verified\n",SkeetoScriptMenuItemCount());
  return 0;
 }
 '''

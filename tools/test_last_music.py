@@ -25,7 +25,7 @@ def compile_run(source, folder, media=False):
 
 
 def classifier():
-    cpp = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
+    music = (ROOT / 'src/skeeto/core/skeeto_last_music.cpp').read_text(encoding='utf-8-sig')
     source = r'''
 #include <Windows.h>
 #include <cassert>
@@ -46,8 +46,8 @@ static int EngLocal(){return local;}
 static void* EntGet(int i){return present[i]?(raw[i]?raw[i]:&players[i]):nullptr;}
 static bool EngPlayerInfo(int i,PlayerInfo* info){info->name[0]='x';return present[i];}
 '''
-    source += block(cpp, r'^static bool LastMusicReadField\(')
-    source += block(cpp, r'^static bool LastMusicShouldPlay\(') + block(cpp, r'^static bool LastMusicRoster\(')
+    source += block(music, r'^static bool LastMusicReadField\(')
+    source += block(music, r'^static bool LastMusicShouldPlay\(') + block(music, r'^static bool LastMusicRoster\(')
     source += r'''
 int main(){int cases=0;
  for(int total=0;total<=32;++total)for(int alive=0;alive<=total;++alive)for(int up=0;up<=alive;++up)
@@ -114,6 +114,7 @@ int main(){int cases=0;
 
 def paint_gates():
     cpp = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
+    music = (ROOT / 'src/skeeto/core/skeeto_last_music.cpp').read_text(encoding='utf-8-sig')
     source = r'''
 #include <Windows.h>
 #include <atomic>
@@ -127,6 +128,7 @@ static std::atomic_bool g_ready{true},g_paintInGame{true},g_paintLoading{false},
 static DWORD tick=10000;static int configures=0,pumps=0,rosters=0,starts=0,upCount=1,totalCount=4,aliveCount=3;static bool rosterValid=true,enabled=false,active=false,allow=false;
 static DWORD TestTick(){return tick;}
 #define GetTickCount TestTick
+static bool LastMusicMenuActive(){return g_menuVisible && !g_menuParked && g_menuPage == kMenuPageLastMusic;}
 static bool SkeetoFeaturesOn(){return features;}
 static void SkeetoLastMusicConfigure(bool e,int v){++configures;enabled=e;assert(v==100);}
 static void SkeetoLastMusicSetActive(bool a){active=a;if(a)++starts;else publishedStart=0;}
@@ -136,8 +138,10 @@ static unsigned SkeetoLastMusicStartedGeneration(){return active?publishedStart:
 static void MenuMarkDirty(){}
 static bool LastMusicRoster(int* t,int* a,int* s,bool* sa,bool* ss){++rosters;*t=totalCount;*a=aliveCount;*s=upCount;*sa=aliveCount>0;*ss=upCount>0;return rosterValid;}
 '''
-    pump = cpp[cpp.rindex('static void LastMusicPaintPump() {'):]
-    source += block(cpp, r'^static bool LastMusicShouldPlay\(') + block(cpp[cpp.rindex('static bool LastMusicNoticeWanted() {'):], r'^static bool LastMusicNoticeWanted\(') + block(pump, r'^static void LastMusicPaintPump\(')
+    source += block(music, r'^static bool LastMusicShouldPlay\(')
+    source += block(music, r'^bool LastMusicNoticeWanted\(')
+    source += block(music, r'^void LastMusicPaintPump\(')
+    source += block(music, r'^void LastMusicOnLevelInit\(')
     level = block(cpp, r'^static void __fastcall Hooked_LevelInitPreEntity\(')
     source += r'''
 static std::atomic_bool g_run{true};
@@ -191,6 +195,7 @@ int main(){
 
 def notice_draw():
     cpp = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
+    music = (ROOT / 'src/skeeto/core/skeeto_last_music.cpp').read_text(encoding='utf-8-sig')
     quiet = block(cpp, r'^\tif \(!g_hudPostMissionQuiet && !gameUiVisible && HudAnyCustomPaintWanted\(\)\)')
     assert 'LastMusicNoticePaint()' not in quiet, 'mission_lost quiet must not suppress the Rainie notice'
     assert 'if (!gameUiVisible && !HudCustomHidden() && LastMusicNoticeWanted()) LastMusicNoticePaint();' in cpp
@@ -203,13 +208,17 @@ def notice_draw():
 #include <algorithm>
 static bool g_optLastMusic=true,g_lastMusicNotice=true,g_menuVisible=false,g_menuParked=false,g_lastMusicHudAbs=false,features=true;
 static int kMenuPageLastMusic=104,g_menuPage=104,g_lastMusicAdjustSel=0,g_lastMusicHudScale=100,g_lastMusicHudX=0,g_lastMusicHudY=120,g_lastMusicHudFontTall=0;
+static bool g_lastMusicAutoStop=true;
+static int g_lastMusicMode=2,g_lastMusicVolume=100,g_lastMusicVolumeStep=5;
 static unsigned long g_lastMusicHudFont=0;static DWORD tick=11000,g_lastMusicNoticeBorn=10000,g_lastMusicNoticeUntil=15000;
 static std::atomic_bool g_run{true},g_paintInGame{true},g_paintLoading{false};static void* g_engine=(void*)1;
 static int sw=1920,sh=1080,fontCalls=0,measureCalls=0,fillCalls=0,textCalls=0,blueCalls=0;static bool english=false;
 static DWORD TestTick(){return tick;}
 #define GetTickCount TestTick
+static bool LastMusicMenuActive(){return g_menuVisible && !g_menuParked && g_menuPage == kMenuPageLastMusic;}
 static bool SkeetoFeaturesOn(){return features;}static bool MenuEnsureSurf(){return true;}
 static int HudClampScale(int s){return std::clamp(s,50,200);}static int HudFontPx(int s){return s;}
+static int ClampAdd(int value,int delta,int low,int high){return std::clamp(value+delta,low,high);}
 static int HudScalePx(int px,int sc){return MulDiv(px,sc,100);}
 static constexpr int kFontFlagAntiAlias=1,kFontFlagDropShadow=2,kFontFlagOutline=4;
 static unsigned long SurfMakeYahei(int px,int,int){++fontCalls;return px;}
@@ -225,8 +234,10 @@ static void HudCornerBrackets(int,int,int,int,int,COLORREF c,int){assert(c==RGB(
 static void SurfTextAt(unsigned long,int x,int y,COLORREF,const wchar_t*){assert(x>=0&&y>=0&&x<sw&&y<sh);++textCalls;}
 static void SurfOutline(int,int,int,int){}
 '''
-    source += block(cpp[cpp.rindex('static bool LastMusicNoticeWanted() {'):], r'^static bool LastMusicNoticeWanted\(')
-    source += block(cpp[cpp.rindex('static void LastMusicNoticePaint() {'):], r'^static void LastMusicNoticePaint\(')
+    source += block(music, r'^bool LastMusicNoticeWanted\(')
+    source += block(music, r'^void LastMusicNoticePaint\(')
+    for name in ('LastMusicResetSettings', 'LastMusicLoadSetting', 'LastMusicSaveSettings'):
+        source += block(music, rf'^(?:bool|void) {name}\(')
     source += r'''
 int main(){
  for(int i=0;i<100;++i)LastMusicNoticePaint();assert(fontCalls==1&&measureCalls==1&&fillCalls==300&&textCalls==100&&blueCalls==100);
@@ -238,7 +249,22 @@ int main(){
  g_optLastMusic=false;LastMusicNoticePaint();assert(textCalls==drawn+1);
  g_optLastMusic=true;g_lastMusicNotice=false;LastMusicNoticePaint();assert(textCalls==drawn+1);
  g_lastMusicNotice=true;g_paintLoading=true;LastMusicNoticePaint();assert(textCalls==drawn+1);
- puts("PASS: production notice draw gate, 5s expiry/preview, blue accent, font/text caching, CN/EN layout at 4 resolutions and 50/100/200% (Surface fixture)");
+ LastMusicResetSettings();
+ assert(!g_optLastMusic&&g_lastMusicNotice&&g_lastMusicMode==2&&g_lastMusicVolume==100);
+ assert(LastMusicLoadSetting("last_music_volume=120")&&g_lastMusicVolume==100);
+ assert(LastMusicLoadSetting("last_music_volume=35"));
+ assert(!LastMusicLoadSetting("LAST_MUSIC_VOLUME=4"));
+ assert(!LastMusicLoadSetting("last_music_volume=bad"));
+ assert(LastMusicLoadSetting("last_music_notice=0"));
+ assert(LastMusicLoadSetting("last_music_hud_y=5000"));
+ assert(LastMusicLoadSetting("last_music_volume_step=7"));
+ FILE* ini=tmpfile();assert(ini);LastMusicSaveSettings(ini);rewind(ini);
+ LastMusicResetSettings();
+ char line[256];int keys=0;
+ while(fgets(line,sizeof(line),ini)){assert(LastMusicLoadSetting(line));++keys;}
+ assert(!ferror(ini)&&fclose(ini)==0&&keys==10);
+ assert(!g_lastMusicNotice&&g_lastMusicVolume==35&&g_lastMusicHudY==4320&&g_lastMusicVolumeStep==5);
+ puts("PASS: production notice draw gate, 5s expiry/preview, blue accent, font/text caching, CN/EN layout at 4 resolutions and 50/100/200%, settings round trip");
 }
 '''
     with tempfile.TemporaryDirectory(prefix='skeeto-last-notice-') as temp:
