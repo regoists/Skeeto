@@ -40,6 +40,7 @@ static bool allocFail = false, protectFail = false;
 static void* retained[4096]{}; static int count = 0;
 static void require(bool value, const char* why) { if (!value) { std::fprintf(stderr, "FAIL: %s\n", why); std::exit(1); } }
 static bool SoundVolumesWanted() { return wanted; }
+static bool SafeMusicHookWanted() { return g_safeMusicHookWanted.load(std::memory_order_acquire); }
 static bool PtrCommitted(const void* p) { return p != nullptr; }
 static void Log(const char*, ...) { ++logs; }
 static void Hooked_EngineSoundEmitInternal() {}

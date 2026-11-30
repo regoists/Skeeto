@@ -3,6 +3,7 @@
 #include "skeeto_tab_board_state.h"
 #include "skeeto_tab_board.h"
 #include "skeeto_last_music.h"
+#include "skeeto_safe_music.h"
 #include "skeeto_chapstats_model.h"
 #include "skeeto_chapstats_native.h"
 #include "skeeto_chapstats_panel.h"
@@ -2090,19 +2091,6 @@ static int g_optClientScriptCueVol = 100; // dry fire, low ammo, magazine drop
 static constexpr int kSoundVolumeSliderCount = 17;
 static int g_soundVolumeMenuSel = 0; // category index across the mixer pages
 static int g_soundVolumeAuxSel = -1; // hit / background / safe / last, or none
-static bool g_optSafeMusic = false, g_safeMusicRandom = false;
-static int g_safeMusicVolume = 100, g_safeMusicVolumeStep = 5;
-static char g_safeMusicSelected[256]{};
-static SkeetoSafeMusicCatalog g_safeMusicCatalog{};
-static std::atomic_bool g_safeMusicHookWanted{false}, g_safeMusicChapterClaimed{false};
-static std::atomic_bool g_safeMusicRequestBusy{false};
-static std::atomic_uint g_safeMusicChapterEpoch{1};
-static std::atomic_bool g_safeMusicEventPending{false};
-static bool g_safeMusicPreviewPending = false;
-static bool g_safeMusicConfigDirty = true;
-static void SafeMusicPaintPump();
-static void SafeMusicResetChapter();
-static void SafeMusicAdjustVolume(int delta);
 static constexpr int kAudioMixerConVarCount = 21; // master + 17 categories + hit + safe + last-man music
 static void* g_audioMixerVars[kAudioMixerConVarCount]{};
 static DWORD g_audioMixerSyncAt = 0;
@@ -3963,10 +3951,7 @@ void SaveSettings() {
 	fprintf(f,"escmenu_ui=%d\nescmenu_cvar_remember=%d\n",EscUiEnabled()?1:0,g_optSktCvarRemember?1:0);
 	NativeUiSave(f);
 	fprintf(f,"plugin_platform=%d\n",g_optPluginPlatform?1:0);
-	fprintf(f, "safe_music_enabled=%d\nsafe_music_random=%d\nsafe_music_volume=%d\n"
-		"safe_music_volume_step=%d\nsafe_music_selected=%s\n",
-		g_optSafeMusic ? 1 : 0, g_safeMusicRandom ? 1 : 0, g_safeMusicVolume,
-		g_safeMusicVolumeStep, g_safeMusicSelected);
+	SafeMusicSaveSettings(f);
 	LastMusicSaveSettings(f);
 	fprintf(f,
 		"cfg_override=%d\n"
@@ -5547,11 +5532,7 @@ static void LoadSettings() {
 	g_optClientSoundVolume = false;
 	g_optClientSoundVolStep = 1;
 	LastMusicResetSettings();
-	g_optSafeMusic = false;
-	g_safeMusicRandom = false;
-	g_safeMusicVolume = 100;
-	g_safeMusicVolumeStep = 5;
-	g_safeMusicSelected[0] = 0;
+	SafeMusicResetSettings();
 	g_optClientGunfireVol = 100;
 	g_optClientWeaponHandlingVol = 100;
 	g_optClientMeleeVol = 100;
@@ -6024,16 +6005,7 @@ static void LoadSettings() {
 		else if (HudHideLoadSetting(line, hadHudHideParts)) {}
 		else if (sscanf(line, "workshop_update=%d", &v) == 1) g_optWorkshopUpdate = v != 0;
 		else if (LastMusicLoadSetting(line)) {}
-		else if (sscanf(line, "safe_music_enabled=%d", &v) == 1) g_optSafeMusic = v != 0;
-		else if (sscanf(line, "safe_music_random=%d", &v) == 1) g_safeMusicRandom = v != 0;
-		else if (sscanf(line, "safe_music_volume=%d", &v) == 1) g_safeMusicVolume = v < 0 ? 0 : v > 100 ? 100 : v;
-		else if (sscanf(line, "safe_music_volume_step=%d", &v) == 1)
-			g_safeMusicVolumeStep = (v == 1 || v == 5 || v == 10 || v == 20) ? v : 5;
-		else if (!strncmp(line, "safe_music_selected=", 20)) {
-			strncpy_s(g_safeMusicSelected, line + 20, _TRUNCATE);
-			g_safeMusicSelected[strcspn(g_safeMusicSelected, "\r\n")] = 0;
-			if (strpbrk(g_safeMusicSelected, "/\\")) g_safeMusicSelected[0] = 0;
-		}
+		else if (SafeMusicLoadSetting(line)) {}
 		else if (sscanf(line, "background_engine=%d", &v) == 1) g_optBackgroundEngine = v != 0;
 		else if (sscanf(line,"escmenu_ui=%d",&v)==1)EscUiLoadEnabled(v!=0);
 		else if (sscanf(line,"escmenu_cvar_remember=%d",&v)==1)g_optSktCvarRemember=v!=0;
@@ -6710,87 +6682,6 @@ const char* ReadMpGamemode() {
 	if (!s_var) s_var = FindCvarVar("mp_gamemode");
 	if (!s_var) return nullptr;
 	return ConVarReadKnownGamemode(s_var);
-}
-
-static bool SafeMusicSampleMatches(const char* sample) {
-	if (!sample) return false;
-	int prefix = 0;
-	while (*sample && strchr("@#*^)$!?", *sample) && prefix++ < 16) ++sample;
-	char normalized[128]{};
-	int length = 0;
-	for (; length < (int)sizeof(normalized) - 1 && sample[length]; ++length)
-		normalized[length] = sample[length] == '\\' ? '/' : sample[length];
-	if (sample[length]) return false;
-	return !_stricmp(normalized, "music/safe/themonsterswithout.wav")
-		|| !_stricmp(normalized, "music/safe/themonsterswithout_l4d1.wav");
-}
-
-static bool SafeMusicRequestChapter() {
-	if (!g_safeMusicHookWanted.load(std::memory_order_acquire)) return false;
-	if (g_safeMusicChapterClaimed.load(std::memory_order_acquire)) return true;
-	if (g_safeMusicRequestBusy.exchange(true, std::memory_order_acq_rel)) return false;
-	const unsigned epoch = g_safeMusicChapterEpoch.load(std::memory_order_acquire);
-	const bool queued = SkeetoSafeMusicQueuePlay();
-	const bool success = queued && epoch == g_safeMusicChapterEpoch.load(std::memory_order_acquire)
-		&& g_safeMusicHookWanted.load(std::memory_order_acquire);
-	if (success) g_safeMusicChapterClaimed.store(true, std::memory_order_release);
-	if (epoch != g_safeMusicChapterEpoch.load(std::memory_order_acquire))
-		g_safeMusicChapterClaimed.store(false, std::memory_order_release);
-	g_safeMusicRequestBusy.store(false, std::memory_order_release);
-	return success;
-}
-
-static void SafeMusicResetChapter() {
-	g_safeMusicChapterEpoch.fetch_add(1, std::memory_order_acq_rel);
-	g_safeMusicChapterClaimed.store(false, std::memory_order_release);
-	g_safeMusicEventPending.store(false, std::memory_order_release);
-	SkeetoSafeMusicCancel();
-}
-
-static void SafeMusicPaintPump() {
-	const bool menu = g_menuVisible && !g_menuParked
-		&& (g_menuPage == kMenuPageSafeMusic || g_menuPage == kMenuPageSafeMusicList);
-	const bool feature = g_optSafeMusic && SkeetoFeaturesOn();
-	static bool lastMenu = false, lastFeature = false;
-	// Once disabled configuration is applied, leave the module at a flags-only gate.
-	if (!feature && !menu && !lastMenu && !lastFeature && !g_safeMusicConfigDirty) return;
-	static DWORD modeAt = 0;
-	static bool scavenge = true;
-	const DWORD now = GetTickCount();
-	if (feature && (!modeAt || (LONG)(now - modeAt) >= 0)) {
-		modeAt = now + 1000;
-		const char* mode = ReadMpGamemode();
-		scavenge = !mode || strstr(mode, "scavenge") != nullptr;
-	}
-	const bool hookWanted = feature && !scavenge && g_paintConnected.load(std::memory_order_acquire);
-	const bool wasWanted = g_safeMusicHookWanted.exchange(hookWanted, std::memory_order_acq_rel);
-	if (wasWanted && !hookWanted) SafeMusicResetChapter();
-	static DWORD configureAt = 0;
-	if (g_safeMusicConfigDirty || lastMenu != menu || lastFeature != feature
-		|| !configureAt || (LONG)(now - configureAt) >= 0) {
-		g_safeMusicConfigDirty = false;
-		lastMenu = menu; lastFeature = feature;
-		configureAt = now + 100;
-		SkeetoSafeMusicConfigure(g_gameL4d2Dir, feature || menu, g_safeMusicVolume,
-			g_safeMusicRandom, g_safeMusicSelected);
-	}
-	SkeetoSafeMusicResourcePump(!g_paintLoading.load(std::memory_order_relaxed));
-	if (menu && SkeetoSafeMusicGetCatalog(&g_safeMusicCatalog)) MenuMarkDirty();
-	// Event is only a fallback: do not replace stock music when the existing ABI hook failed.
-	if (g_safeMusicEventPending.exchange(false, std::memory_order_acq_rel)
-		&& g_soundStartHooked.load(std::memory_order_acquire)) SafeMusicRequestChapter();
-	if (g_safeMusicPreviewPending) {
-		if (!menu) g_safeMusicPreviewPending = false;
-		else if (SkeetoSafeMusicQueuePlay()) g_safeMusicPreviewPending = false;
-	}
-}
-
-static void SafeMusicAdjustVolume(int delta) {
-	g_safeMusicVolume = ClampAdd(g_safeMusicVolume, delta, 0, 100);
-	AudioMixerPushConVars();
-	g_settingsDirty = true;
-	g_settingsSaveAt = GetTickCount() + 400;
-	MenuMarkDirty();
 }
 
 // engine.dll GetClientState: A1 [cl] / add eax,8 / ret. Whitelist at body+imm from
@@ -12070,7 +11961,7 @@ static int* AudioMixerPercentPtr(int index) {
 	if (index == kSoundVolumeSliderCount + 1)
 		return &g_optSfxVol;
 	if (index == kSoundVolumeSliderCount + 2)
-		return &g_safeMusicVolume;
+		return SafeMusicVolumePtr();
 	if (index == kSoundVolumeSliderCount + 3) return LastMusicVolumePtr();
 	return nullptr;
 }
@@ -12273,7 +12164,7 @@ bool GunFeelCopyNoted(char* out, int cap, DWORD* atOut) {
 // edi at S_StartSound entry is the channel params. +0x0C is CSfxTable*, +0x28 is volume.
 extern "C" void __cdecl SkeetoScaleSoundStartVolume(void* params) {
 	if (!params) return;
-	if (!SoundVolumesWanted() && !IdleFlashMuteActive() && !g_safeMusicHookWanted.load(std::memory_order_acquire)
+	if (!SoundVolumesWanted() && !IdleFlashMuteActive() && !SafeMusicHookWanted()
 		&& !g_optGunFeel) return;
 	__try {
 		void* sfx = *(void**)((uint8_t*)params + 0x0C);
@@ -12281,8 +12172,7 @@ extern "C" void __cdecl SkeetoScaleSoundStartVolume(void* params) {
 		if (!SfxObjectName(sfx, name, (int)sizeof(name))) return;
 		float* volume = (float*)((uint8_t*)params + 0x28);
 		if (g_optGunFeel) GunFeelNoteGunfire(name);
-		if (g_safeMusicHookWanted.load(std::memory_order_acquire)
-			&& SafeMusicSampleMatches(name) && SafeMusicRequestChapter()) {
+		if (SafeMusicReplaceStockSample(name)) {
 			*volume = 0.f;
 			return;
 		}
@@ -13186,7 +13076,9 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	UiLanguagePump(); // Bounded startup detection; ready state is one bool check.
 	AudioMixerSyncFromConVars(); // Fixed 20-entry table, throttled to 100 ms on the game thread.
 	// Driver-only module must run before the in-game panel early return (chapter loading audio).
-	SafeMusicPaintPump();
+	const bool safeMusicMenu = g_menuVisible && !g_menuParked
+		&& (g_menuPage == kMenuPageSafeMusic || g_menuPage == kMenuPageSafeMusicList);
+	SafeMusicPaintPump(safeMusicMenu, g_gameL4d2Dir, g_paintConnected, g_soundStartHooked);
 	SurfScreenPaintCacheScope screenSizeCacheScope;
 	InstallMenuKeyEatOnce();
 	InstallSoundVolumeInternalHook();
@@ -20577,7 +20469,7 @@ static const SoundVolumeAuxMenuItem* SoundVolumeAuxItemForSelection(int selectio
 }
 static int SoundVolumeAuxSelectedStep(int selectionIndex) {
 	const SoundVolumeAuxMenuItem* item = SoundVolumeAuxItemForSelection(selectionIndex);
-	if (item && item->action == SoundVolumeAuxAction::AdjustSafeMusic) return g_safeMusicVolumeStep;
+	if (item && item->action == SoundVolumeAuxAction::AdjustSafeMusic) return SafeMusicOptions().volumeStep;
 	if (item && item->action == SoundVolumeAuxAction::AdjustLastMusic) return LastMusicMenuOptions().volumeStep;
 	return g_optClientSoundVolStep;
 }
@@ -20691,7 +20583,7 @@ static CareerArchiveSection CareerArchiveSectionAt(int subpage) {
 static int SafeMusicTrackIndexAt(int subpage, int digit) {
 	if (subpage < 0 || digit < 1 || digit > kMenuItemsPerPage) return -1;
 	const int index = subpage * kMenuItemsPerPage + digit - 1;
-	return index >= 0 && index < g_safeMusicCatalog.count ? index : -1;
+	return index >= 0 && index < SafeMusicCatalog().count ? index : -1;
 }
 
 enum class CustomHudMenuAction : unsigned char {
@@ -23235,9 +23127,6 @@ static constexpr LastMusicMenuItem kLastMusicMenuItems[] = {
 static_assert(_countof(kLastMusicMenuItems) == 9 && _countof(kLastMusicMenuItems) <= kMenuItemsPerPage,
 	"last-player music settings must stay within one numbered page");
 
-enum class SafeMusicMenuAction : unsigned char {
-	ToggleEnabled, ToggleRandom, OpenTrackList, AdjustVolume, CycleVolumeStep, RescanTracks, Preview, Stop,
-};
 struct SafeMusicMenuItem { SafeMusicMenuAction action; };
 static constexpr SafeMusicMenuItem kSafeMusicMenuItems[] = {
 	{SafeMusicMenuAction::ToggleEnabled}, {SafeMusicMenuAction::ToggleRandom},
@@ -23342,7 +23231,7 @@ static int MenuPageSubCount(int page) {
 		return MenuPageCountForItems(OverlayHudEditMenuItemCountForPage(page));
 	case kMenuPageHitFeedback: return HitFeedbackMenuPageCount(); // 由命中反馈顺序表推导 9+3
 	case kMenuPageMenuStyle: return MenuStylePageCount(); // 样式与快捷键行数推导 9+3
-	case kMenuPageSafeMusicList: return MenuPageCountForItems(g_safeMusicCatalog.count);
+	case kMenuPageSafeMusicList: return MenuPageCountForItems(SafeMusicCatalog().count);
 	case kMenuPageLastMusic: return MenuPageCountForItems(SinglePageMenuItemCount(kLastMusicMenuItems));
 	case kMenuPageSafeMusic: return MenuPageCountForItems(SinglePageMenuItemCount(kSafeMusicMenuItems));
 	case kMenuPageSiWarningHud: return MenuPageCountForItems(SinglePageMenuItemCount(kSiWarningMenuItems));
@@ -25267,8 +25156,8 @@ static void MenuPaintEngine() {
 			int y = 48;
 			const int lh = MenuDesignLineH();
 			wchar_t selected[256]{};
-			const char* selectedName = g_safeMusicSelected[0] ? g_safeMusicSelected
-				: g_safeMusicCatalog.count ? g_safeMusicCatalog.names[0] : "";
+			const char* selectedName = SafeMusicSelectedTrack()[0] ? SafeMusicSelectedTrack()
+				: SafeMusicCatalog().count ? SafeMusicCatalog().names[0] : "";
 			MultiByteToWideChar(CP_UTF8, 0, selectedName, -1, selected, 256);
 			swprintf_s(buf, 192, UiText(UiId::SafeMusicCurrent, L"当前选中：%.120s"),
 				selected[0] ? selected : UiText(UiId::SafeMusicFirstTrack, L"列表第一首"));
@@ -25279,22 +25168,22 @@ static void MenuPaintEngine() {
 					COLORREF rowColor = cText;
 					switch (kSafeMusicMenuItems[i].action) {
 					case SafeMusicMenuAction::ToggleEnabled:
-						swprintf_s(buf, 192, UiText(UiId::SafeMusicEnabled, L"[1] 自定义结算音乐 %s"), onoff(g_optSafeMusic));
-						rowColor = col(g_optSafeMusic);
+						swprintf_s(buf, 192, UiText(UiId::SafeMusicEnabled, L"[1] 自定义结算音乐 %s"), onoff(SafeMusicOptions().enabled));
+						rowColor = col(SafeMusicOptions().enabled);
 						break;
 					case SafeMusicMenuAction::ToggleRandom:
 						swprintf_s(buf, 192, UiText(UiId::SafeMusicMode, L"[2] 播放模式 【%s】"),
-							g_safeMusicRandom ? UiText(UiId::SafeMusicRandom, L"随机") : UiText(UiId::SafeMusicFixed, L"固定"));
+							SafeMusicOptions().random ? UiText(UiId::SafeMusicRandom, L"随机") : UiText(UiId::SafeMusicFixed, L"固定"));
 						break;
 					case SafeMusicMenuAction::OpenTrackList:
-						swprintf_s(buf, 192, UiText(UiId::SafeMusicListEntry, L"[3] 音乐列表（%d 首）【进入设置】"), g_safeMusicCatalog.count);
+						swprintf_s(buf, 192, UiText(UiId::SafeMusicListEntry, L"[3] 音乐列表（%d 首）【进入设置】"), SafeMusicCatalog().count);
 						break;
 					case SafeMusicMenuAction::AdjustVolume:
-						swprintf_s(buf, 192, UiText(UiId::SafeMusicVolume, L"[4] 独立音量 【%d%%】 - / + 调节"), g_safeMusicVolume);
+						swprintf_s(buf, 192, UiText(UiId::SafeMusicVolume, L"[4] 独立音量 【%d%%】 - / + 调节"), SafeMusicOptions().volume);
 						rowColor = cAdjust;
 						break;
 					case SafeMusicMenuAction::CycleVolumeStep:
-						swprintf_s(buf, 192, UiText(UiId::SafeMusicStep, L"[5] 音量步进 【%d%%】（1 / 5 / 10 / 20）"), g_safeMusicVolumeStep);
+						swprintf_s(buf, 192, UiText(UiId::SafeMusicStep, L"[5] 音量步进 【%d%%】（1 / 5 / 10 / 20）"), SafeMusicOptions().volumeStep);
 						break;
 					case SafeMusicMenuAction::RescanTracks:
 						wcsncpy_s(buf, _countof(buf), UiText(UiId::SafeMusicReload, L"[6] 重新扫描音乐目录"), _TRUNCATE);
@@ -25316,9 +25205,9 @@ static void MenuPaintEngine() {
 					L"读取 sound/skeeto/safe/ 内 WAV、MP3，支持松散文件及已挂载 VPK。支持固定或随机播放；随机模式使用全部列表。关闭功能仍可在本页试听。"), MenuHintGap());
 				y = SurfWrapDesign(y, cHint, UiText(UiId::SafeMusicBehaviorHint,
 					L"独立调节音量，不受游戏音乐音量和分类音量总开关影响。只替换安全屋过关音乐；未准备好时保留原声。"), MenuHintGap());
-				if (g_safeMusicCatalog.failed) line(y, cMuted, UiText(UiId::SafeMusicScanFailed, L"目录不可用；请放入文件后重新扫描。"));
-				else if (!g_safeMusicCatalog.count) line(y, cMuted, UiText(UiId::SafeMusicEmpty, L"没有可播放的音乐。"));
-				else if (g_safeMusicCatalog.truncated) line(y, cHint, UiText(UiId::SafeMusicTruncated, L"列表最多显示 128 首。"));
+				if (SafeMusicCatalog().failed) line(y, cMuted, UiText(UiId::SafeMusicScanFailed, L"目录不可用；请放入文件后重新扫描。"));
+				else if (!SafeMusicCatalog().count) line(y, cMuted, UiText(UiId::SafeMusicEmpty, L"没有可播放的音乐。"));
+				else if (SafeMusicCatalog().truncated) line(y, cHint, UiText(UiId::SafeMusicTruncated, L"列表最多显示 128 首。"));
 			} else {
 				const int pages = MenuPageSubCount(kMenuPageSafeMusicList);
 				if (g_menuSub >= pages) g_menuSub = pages - 1;
@@ -25326,9 +25215,9 @@ static void MenuPaintEngine() {
 					const int index = SafeMusicTrackIndexAt(g_menuSub, row + 1);
 					if (index < 0) break;
 					wchar_t name[256]{};
-					MultiByteToWideChar(CP_UTF8, 0, g_safeMusicCatalog.names[index], -1, name, 256);
+					MultiByteToWideChar(CP_UTF8, 0, SafeMusicCatalog().names[index], -1, name, 256);
 					swprintf_s(buf, 192, UiText(UiId::SafeMusicTrackRow, L"[%d] %.130s %s"), row + 1, name,
-						!strcmp(g_safeMusicCatalog.names[index], selectedName)
+						!strcmp(SafeMusicCatalog().names[index], selectedName)
 							? UiText(UiId::SafeMusicSelectedMark, L"【选中】") : L"");
 					line(y, cText, buf); y += lh;
 				}
@@ -25603,7 +25492,7 @@ static void MenuPaintEngine() {
 						swprintf_s(buf, 192, UiText(aux->labelId, aux->label), g_backgroundVolume);
 						break;
 					case SoundVolumeAuxAction::AdjustSafeMusic:
-						swprintf_s(buf, 192, UiText(aux->labelId, aux->label), g_safeMusicVolume);
+						swprintf_s(buf, 192, UiText(aux->labelId, aux->label), SafeMusicOptions().volume);
 						break;
 					case SoundVolumeAuxAction::AdjustLastMusic:
 						swprintf_s(buf, 192, UiText(aux->labelId, aux->label), LastMusicMenuOptions().volume);
@@ -30604,7 +30493,7 @@ static void MenuAdjustCurrentPage(int dir) {
 		return;
 	}
 	if (g_menuPage == kMenuPageLastMusic) { LastMusicAdjustSelected(dir); return; }
-	if (g_menuPage == kMenuPageSafeMusic) { SafeMusicAdjustVolume(dir * g_safeMusicVolumeStep); return; }
+	if (g_menuPage == kMenuPageSafeMusic) { SafeMusicAdjustVolume(dir * SafeMusicOptions().volumeStep); return; }
 	if (g_menuPage == kMenuPageClientDmgNum) { if (ClientDmgNumCycleSize(dir)) SaveSettings(); return; }
 
 	if (g_menuPage == kMenuPageInteractScan) {
@@ -32391,7 +32280,7 @@ static int* MainUiSliderValue(int action) {
 	if (action==500) return &g_backgroundVolume;
 	if (action>=501 && action<=516) return SoundVolumePercentPtr(action-501);
 	if (action==517) return &g_optSfxVol;
-	if (action==518) return &g_safeMusicVolume;
+	if (action==518) return SafeMusicVolumePtr();
 	if (action==519) return &g_mainUiBackdrop;
 	return nullptr;
 }
@@ -35672,16 +35561,14 @@ static void MenuProcessKeyImpl(int digit) {
 		if (digit == 0) {
 			g_menuPage = g_menuPage == kMenuPageSafeMusicList ? kMenuPageSafeMusic : 9;
 			g_menuSub = 0;
-			g_safeMusicPreviewPending = false;
-			if (!g_optSafeMusic) SkeetoSafeMusicCancel();
+			SafeMusicLeaveMenu();
 			EngClientCmd("play buttons/button11");
 			return;
 		}
 		if (g_menuPage == kMenuPageSafeMusicList) {
 			const int index = SafeMusicTrackIndexAt(g_menuSub, digit);
 			if (index >= 0) {
-				strcpy_s(g_safeMusicSelected, g_safeMusicCatalog.names[index]);
-				g_safeMusicConfigDirty = true;
+				SafeMusicSelectTrack(index);
 				g_menuPage = kMenuPageSafeMusic; g_menuSub = 0;
 				SaveSettings();
 				EngClientCmd("play buttons/button14");
@@ -35691,28 +35578,14 @@ static void MenuProcessKeyImpl(int digit) {
 		const SafeMusicMenuItem* item = SinglePageMenuItemAt(kSafeMusicMenuItems, g_menuSub, digit);
 		if (!item) return;
 		switch (item->action) {
-		case SafeMusicMenuAction::ToggleEnabled:
-			g_optSafeMusic = !g_optSafeMusic;
-			if (!g_optSafeMusic) {
-				g_safeMusicHookWanted.store(false, std::memory_order_release);
-				SafeMusicResetChapter();
-			}
+		case SafeMusicMenuAction::OpenTrackList:
+			g_menuPage = kMenuPageSafeMusicList;
+			g_menuSub = 0;
 			break;
-		case SafeMusicMenuAction::ToggleRandom: g_safeMusicRandom = !g_safeMusicRandom; break;
-		case SafeMusicMenuAction::OpenTrackList: g_menuPage = kMenuPageSafeMusicList; g_menuSub = 0; break;
-		case SafeMusicMenuAction::AdjustVolume: SafeMusicAdjustVolume(0); break;
-		case SafeMusicMenuAction::CycleVolumeStep: {
-			const int steps[] = {1, 5, 10, 20};
-			int index = 0;
-			for (int i = 0; i < 4; ++i) if (steps[i] == g_safeMusicVolumeStep) index = i;
-			g_safeMusicVolumeStep = steps[(index + 1) % 4];
+		default:
 			break;
 		}
-		case SafeMusicMenuAction::RescanTracks: SkeetoSafeMusicReload(); break;
-		case SafeMusicMenuAction::Preview: SkeetoSafeMusicCancel(); g_safeMusicPreviewPending = true; break;
-		case SafeMusicMenuAction::Stop: g_safeMusicPreviewPending = false; SkeetoSafeMusicCancel(); break;
-		}
-		g_safeMusicConfigDirty = true;
+		SafeMusicApplyMenuAction(item->action);
 		SaveSettings();
 		EngClientCmd("play buttons/button14");
 		return;
@@ -35979,7 +35852,7 @@ static void MenuProcessKeyImpl(int digit) {
 			return;
 		case SoundVolumeAuxAction::AdjustSafeMusic:
 			if (g_soundVolumeAuxSel == item->selectionIndex) {
-				g_safeMusicVolume = 100;
+				*SafeMusicVolumePtr() = 100;
 				AudioMixerPushConVars(); SaveSettings();
 			} else { g_soundVolumeAuxSel = item->selectionIndex; g_soundVolumeMenuSel = -1; }
 			EngClientCmd("play buttons/button14");
@@ -45100,7 +44973,7 @@ extern "C" void __declspec(naked) SkeetoHookedSoundStart() {
 
 static void UninstallSoundStartVolumeHook() {
 	if (!g_soundStartHooked.load(std::memory_order_acquire)) return;
-	if (SoundVolumesWanted() || g_optGunFeel || g_safeMusicHookWanted.load(std::memory_order_acquire)) return;
+	if (SoundVolumesWanted() || g_optGunFeel || SafeMusicHookWanted()) return;
 	if (!g_paintTid || GetCurrentThreadId() != g_paintTid) return;
 	if (g_soundStartRetryAt && (LONG)(GetTickCount() - g_soundStartRetryAt) < 0) return;
 	auto* target = g_soundStartTarget;
@@ -45136,7 +45009,7 @@ static void InstallSoundStartVolumeHook() {
 		UninstallSoundStartVolumeHook();
 		return;
 	}
-	if (!(SoundVolumesWanted() || g_optGunFeel || g_safeMusicHookWanted.load(std::memory_order_acquire))) return;
+	if (!(SoundVolumesWanted() || g_optGunFeel || SafeMusicHookWanted())) return;
 	if (g_soundStartRetryAt && (LONG)(GetTickCount() - g_soundStartRetryAt) < 0) return;
 	auto* target = g_soundStartTarget;
 	if (!target) {
@@ -50524,8 +50397,8 @@ static void HandleEvent(void* ev) {
 	LastMusicOnEvent(n);
 	if (n && (!strcmp(n, "round_start") || !strcmp(n, "game_newmap")))
 		SafeMusicResetChapter();
-	else if (n && !strcmp(n, "map_transition") && g_safeMusicHookWanted.load(std::memory_order_acquire))
-		g_safeMusicEventPending.store(true, std::memory_order_release);
+	else if (n && !strcmp(n, "map_transition"))
+		SafeMusicRequestTransition();
 	if (n && !strcmp(n, "game_newmap"))
 		g_campaignMapEpoch.fetch_add(1, std::memory_order_relaxed);
 	if (n && !strcmp(n, "round_start")) g_campaignRoundReset.store(true, std::memory_order_release);

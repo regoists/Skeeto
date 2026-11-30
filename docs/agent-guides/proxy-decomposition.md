@@ -13,10 +13,10 @@
 | `proxy_physical` | `skeeto_proxy.cpp` 行数 | **5**（DllMain → `ClientRuntimeDllMain`） | 总线入口保持极薄 |
 | `expanded_tu` | proxy + 直接或嵌套的 `skeeto_*.inc` 展开（度量脚本口径） | **5** | 入口薄度的回归指标 |
 | `feature_incs` | 被 proxy 吸入的功能 `.inc` 数 | **0** | 0（生成物除外） |
-| `bus_physical` / `bus_expanded_tu` | `skeeto_client_runtime.cpp` 物理行数 / 按同一口径展开 | **51,601 / 51,850** | 主度量，随完整模块迁出降至 ≤12k 级 |
+| `bus_physical` / `bus_expanded_tu` | `skeeto_client_runtime.cpp` 物理行数 / 按同一口径展开 | **51,474 / 51,723** | 主度量，随完整模块迁出降至 ≤12k 级 |
 | `bridge` | `skeeto_proxy_bridge.h` | 引擎/Surf 各有契约头，桥仍有 `g_optFastLoad*` 等业务声明 | 只留跨 TU 内核符号 |
 
-检查结构进度时，以 `bus_expanded_tu` 为主，并记录每次迁出的状态、入口、清理及设置归属。基线 `1afbe27` 的 proxy 为 71,156 个物理行，核心 DLL 编译源从 12 个增至 59 个。度量脚本展开匹配的 `.inc`。主菜单首页的布局绘制和动作分发仍通过 `skeeto_mainui_home_view.inc` 参与总线编译。`build.bat` 通过 MSBuild 追踪编译和链接输入，核心源清单在 `Skeeto.Core.vcxproj`。
+检查结构进度时，以 `bus_expanded_tu` 为主，并记录每次迁出的状态、入口、清理及设置归属。基线 `1afbe27` 的 proxy 为 71,156 个物理行，核心 DLL 编译源从 12 个增至 60 个。度量脚本展开匹配的 `.inc`。主菜单首页的布局绘制和动作分发仍通过 `skeeto_mainui_home_view.inc` 参与总线编译。`build.bat` 通过 MSBuild 追踪编译和链接输入，核心源清单在 `Skeeto.Core.vcxproj`。
 
 **Menu+late 三切结论（续）**：锚点可行（约 26k/22k/23k）。NativeUi/`CmdArg`/`g_surf` 出头后仍未绿编。根因升级为**跨切面共享态过密**：菜单表/枚举、`XhairT`、函数指针 typedef、`g_*` 两千级同文件耦合。尝试过（1）按需 `extern` 手术抬升；（2）激进 `selectany` 共享头——均卡在错误类型推断或坏声明，已回 `finish_bak` 绿编。下一步不要再整段三切；应先做**共享态单 TU**（或按功能卫星：状态与实现同迁），再压 bus。`tools/_phase2_*.py` 为一次性失败留档，不作为日常维护脚本。
 
@@ -72,6 +72,7 @@
 | `skeeto_settings_registry.*` | 模块设置登记表 |
 | `skeeto_panel_style.cpp` / `skeeto_panel_draw.cpp/.h` | TAB 与章节统计共用的样式解析、配色、矩形与文本绘制 |
 | `skeeto_laser_round.cpp/.h` | **已链接**，持有红点局提示扫描、Recv 回调、显示与设置。激光描边复用类别和模型识别 |
+| `skeeto_safe_music.cpp/.h` | **已链接**，持有安全屋音乐的设置、原生音效识别、章节触发和预览 |
 | `skeeto_last_music.cpp/.h` | **已链接**，持有残局音乐配置、回合触发与提示绘制。音频工作线程和资源准备由 `skeeto_background.cpp` 管理 |
 | `skeeto_player_resource.cpp/.h` | **已链接**，持有字段布局、限量实体查找及索引缓存。TAB、SiPresence、残局音乐共用读取边界 |
 | `skeeto_si_presence_hud.cpp/.h` | **已链接**，持有 SiPresence 的采样快照、重置与绘制，通过 `skeeto_player_resource.h` 复用 TAB 的 PlayerResource 读取 |

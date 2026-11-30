@@ -120,6 +120,7 @@ This table is the single maintained place for file responsibilities and search e
 | Load optimization (experimental) | `core/skeeto_fast_load.h`, `core/skeeto_staticprop_groups.h`; menu/commands in `core/skeeto_client_runtime.cpp` | `skload::Configure/SetLoading/SplitPath/NextCandidate/Observe/Detach` |
 | Supply radar | `core/skeeto_navigation/supply_radar/`, `core/skeeto_navigation.cpp/.h` | `supplyradar::*` |
 | Main-menu background engine and music playback | `core/skeeto_background.cpp/.h` | `SkeetoSafeMusicResourcePump` / `SkeetoLastMusicLifecyclePump` |
+| 安全屋音乐 | `core/skeeto_safe_music.cpp/.h` 持有设置、章节触发和目录预览。总线传入连接与音效 Hook 状态，播放后端位于 `core/skeeto_background.cpp` | `SafeMusicPaintPump` / `SafeMusicReplaceStockSample` |
 | 残局音乐 | `core/skeeto_last_music.cpp/.h` 持有设置、回合状态、限量玩家采样和提示 HUD，复用现有音频后端 | `LastMusicOnEvent` / `LastMusicPaintPump` |
 | Skeeto plugin platform (optional) | `core/skeeto_plugins.cpp/.h` (load/ABI/bounded snapshot), `core/skeeto_plugins_menu.h` (independent menu adapter), `plugin_sdk/` (public C headers and HelloMenu sample); proxy wiring only | `skplugins::*` |
 | Native chat box and console style | `core/skeeto_nativeui_config.h` (pure config/bounds), `core/skeeto_nativeui_settings.h` (settings snapshot), `core/skeeto_nativeui_state.cpp`（配置与状态定义，独立编译）, `core/skeeto_nativeui_runtime.h` (native control bind/restore), `core/skeeto_nativeui_menu.h` (shared menu order), `core/skeeto_nativeui_commands.h` (precise settings commands), `core/skeeto_client_runtime.cpp`（运行接线） | `NativeUi*` |
