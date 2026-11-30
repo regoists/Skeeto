@@ -5,6 +5,7 @@
 #include "skeeto_last_music.h"
 #include "skeeto_safe_music.h"
 #include "skeeto_fast_load_settings.h"
+#include "skeeto_load_chat.h"
 #include "skeeto_chapstats_model.h"
 #include "skeeto_chapstats_native.h"
 #include "skeeto_chapstats_panel.h"
@@ -12616,102 +12617,6 @@ static void RoundTimerOnEnd() {
 		g_roundFrozenMs = GetTickCount() - g_roundT0;
 		g_roundTiming = false;
 	}
-}
-
-// Paint thread, once per process. Current client.dll resolves CHudChat by
-// pushing its element name, -1, then the HUD lookup. Printf is cdecl slot 22.
-static void* LoadChatFinder() {
-	static void* found = nullptr;
-	static bool tried = false;
-	if (tried) return found;
-	tried = true;
-	HMODULE module = GetModuleHandleA("client.dll");
-	if (!module) return nullptr;
-	auto dos = (IMAGE_DOS_HEADER*)module;
-	auto nt = (IMAGE_NT_HEADERS*)((uint8_t*)module + dos->e_lfanew);
-	const size_t imageSize = nt->OptionalHeader.SizeOfImage;
-	auto* image = (uint8_t*)module;
-	const size_t codeAt = nt->OptionalHeader.BaseOfCode;
-	const size_t codeSize = nt->OptionalHeader.SizeOfCode;
-	if (codeAt >= imageSize || codeSize > imageSize - codeAt) return nullptr;
-	auto* code = image + codeAt;
-	const char element[] = "CHudChat";
-	for (size_t i = 0; i + 23 <= codeSize; ++i) {
-		if (code[i] != 0x68 || code[i + 5] != 0x6A || code[i + 6] != 0xFF || code[i + 7] != 0xE8) continue;
-		if (code[i + 12] != 0x83 || code[i + 13] != 0xC4 || code[i + 14] != 0x04) continue;
-		if (code[i + 15] != 0x8B || code[i + 16] != 0xC8 || code[i + 17] != 0xE8 || code[i + 22] != 0xC3) continue;
-		const uint8_t* pushed = nullptr;
-		memcpy(&pushed, code + i + 1, 4);
-		char got[sizeof(element)]{};
-		if (!skmem::Copy(got, pushed, sizeof(got)) || memcmp(got, element, sizeof(element))) continue;
-		found = code + i;
-		break;
-	}
-	return found;
-}
-static bool LoadChatObject(void* object, void** outFn) {
-	void* vt = nullptr;
-	if (!object || !skmem::Copy(&vt, object, sizeof(vt)) || !vt) return false;
-	void* col = nullptr;
-	if (!skmem::Copy(&col, static_cast<uint8_t*>(vt) - sizeof(void*), sizeof(col)) || !col) return false;
-	struct Loc { uint32_t sig, offset, cd; void* type; };
-	Loc loc{};
-	if (!skmem::Copy(&loc, col, sizeof(loc)) || loc.sig || loc.offset || !loc.type) return false;
-	char typeName[16]{};
-	if (!skmem::Copy(typeName, static_cast<uint8_t*>(loc.type) + 8, sizeof(typeName))
-		|| memcmp(typeName, ".?AVCHudChat@@", 14)) return false;
-	void* fn = nullptr;
-	if (!skmem::Copy(&fn, static_cast<uint8_t*>(vt) + 22 * sizeof(void*), sizeof(fn)) || !fn || !IsExec(fn)) return false;
-	uint8_t body[8]{};
-	static const uint8_t kPrintfPrefix[]{0x55,0x8B,0xEC,0xB8,0x04,0x10,0x00,0x00};
-	if (!skmem::Copy(body, fn, sizeof(body)) || memcmp(body, kPrintfPrefix, sizeof(body))) return false;
-	*outFn = fn;
-	return true;
-}
-static bool LoadChatSay(DWORD ms) {
-	using FindFn = void*(__cdecl*)();
-	auto find = (FindFn)LoadChatFinder();
-	if (!find || !IsExec((void*)find)) return false;
-	void* chat = nullptr;
-	__try { chat = find(); }
-	__except (EXCEPTION_EXECUTE_HANDLER) { return false; }
-	void* fn = nullptr;
-	if (!chat || !LoadChatObject(chat, &fn)) return false;
-	// Chat draws this byte string as ANSI. A Chinese sentence becomes garbage there,
-	// so both language entries of this one line stay ASCII.
-	wchar_t wide[96];
-	swprintf_s(wide, UiText(UiId::FastLoadChatTimeResult, L"[Skeeto] Finished loading in %.2fs"), ms / 1000.0);
-	char text[96];
-	if (!WideCharToMultiByte(CP_ACP, 0, wide, -1, text, (int)sizeof(text), nullptr, nullptr)) return false;
-	using Fn = void(__cdecl*)(void*, int, const char*, ...);
-	__try { reinterpret_cast<Fn>(fn)(chat, 0, "%s", text); }
-	__except (EXCEPTION_EXECUTE_HANDLER) { return false; }
-	return true;
-}
-// Paint thread. Off: one flag check. After the loading image drops, retry the
-// chat print until it lands, the player is back at the menu, or 8 seconds pass.
-static void LoadChatTimePump(bool loading, bool ingame, bool connected) {
-	static bool armed = false, pending = false;
-	static DWORD start = 0, shownMs = 0, pendingAt = 0;
-	if (!g_fastLoadSettings.chatTime || !g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) {
-		armed = pending = false;
-		return;
-	}
-	if (loading) {
-		if (!armed) { armed = true; start = GetTickCount(); }
-		pending = false;
-		return;
-	}
-	if (armed) {
-		armed = false;
-		pending = true;
-		shownMs = GetTickCount() - start;
-		pendingAt = GetTickCount();
-	}
-	if (!pending) return;
-	if (!connected && !ingame) { pending = false; return; }
-	if ((LONG)(GetTickCount() - pendingAt) > 8000) { pending = false; return; }
-	if (ingame && LoadChatSay(shownMs)) pending = false;
 }
 
 static void PaintCacheLocalPawn() {

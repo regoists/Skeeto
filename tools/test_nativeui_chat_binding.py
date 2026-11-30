@@ -45,8 +45,8 @@ static int finderCalls=0,lookups=0;
 static bool hasChat=true,validChat=true,samePanel=true;
 static unsigned getPanel(void* p){assert(p==chat+0x38);return 11;}
 static void* findChat(){++finderCalls;return hasChat?chat:nullptr;}
-static void* LoadChatFinder(){return (void*)&findChat;}
-static bool LoadChatObject(void* p,void** out){assert(p==chat);*out=nullptr;return validChat;}
+static void* NativeHudChatFinder(){return (void*)&findChat;}
+static bool NativeHudChatPrintf(void* p,void** out){assert(p==chat);*out=nullptr;return validChat;}
 static const uint8_t getter[]={0x8b,0x41,0x48,0xc3};
 static void* VGet(void* p,int slot){assert(p==chat+0x38 && slot==0);return (void*)&getPanel;}
 namespace skmem {static bool Copy(void* d,const void*,size_t n){memcpy(d,getter,n);return true;}}

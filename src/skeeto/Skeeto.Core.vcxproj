@@ -81,6 +81,8 @@
     <ClCompile Include="core\skeeto_last_music.cpp" />
     <ClCompile Include="core\skeeto_safe_music.cpp" />
     <ClCompile Include="core\skeeto_fast_load_settings.cpp" />
+    <ClCompile Include="core\skeeto_native_chat.cpp" />
+    <ClCompile Include="core\skeeto_load_chat.cpp" />
     <ClCompile Include="core\skeeto_panel_style.cpp" />
     <ClCompile Include="core\skeeto_panel_draw.cpp" />
     <ClCompile Include="core\skeeto_tab_avatar.cpp" />

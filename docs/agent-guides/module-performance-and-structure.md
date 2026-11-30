@@ -117,6 +117,7 @@ This table is the single maintained place for file responsibilities and search e
 | Navigation, minimap, routes, chapter distance estimate, and supplies | `core/skeeto_navigation.cpp`, `core/skeeto_navigation.h`, `core/skeeto_navigation/` | `skeeto_nav::Pump` |
 | Laser-round notice | `core/skeeto_laser_round.cpp/.h` 持有设置、Recv 回调、限量扫描和绘制，总线保留初始化与线程调度 | `LaserRound*` |
 | Teammate throwable notice | `core/skeeto_client_runtime.cpp` | `ThrowNoticeRecv/ThrowNoticeHudPump/ThrowNoticeConfigure` |
+| 加载计时与原生聊天 | `core/skeeto_load_chat.cpp/.h` 持有计时状态及输出重试，`core/skeeto_native_chat.cpp/.h` 为计时与聊天外观提供共用的原生聊天入口校验 | `LoadChatTimePump` / `NativeHudChatFinder` |
 | 快速加载设置 | `core/skeeto_fast_load_settings.cpp/.h` 持有默认值、INI 解析和保存，编号菜单与 Paint 控制器共用设置实例 | `FastLoadLoadSetting` / `FastLoadSaveSettings` |
 | Load optimization (experimental) | `core/skeeto_fast_load.h`, `core/skeeto_staticprop_groups.h`; menu/commands in `core/skeeto_client_runtime.cpp` | `skload::Configure/SetLoading/SplitPath/NextCandidate/Observe/Detach` |
 | Supply radar | `core/skeeto_navigation/supply_radar/`, `core/skeeto_navigation.cpp/.h` | `supplyradar::*` |

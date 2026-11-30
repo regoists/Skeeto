@@ -24,6 +24,9 @@ assert "This feature currently has a bug and may trigger an unexpected load afte
 start = source.index('static void MenuProcessKeyImpl(int digit) {')
 end = source.index('\n\tif (g_menuPage == kMenuPageViewModel)', start)
 key = source[start:end] + '\n}'
+chat = (ROOT / "src/skeeto/core/skeeto_load_chat.cpp").read_text(encoding="utf-8")
+chat_pump = chat[chat.index("void LoadChatTimePump("):]
+
 
 native.FIXTURE = r'''
 #define NOMINMAX
@@ -51,6 +54,46 @@ static void require(bool ok,const char* why) {
     if(!ok){std::fprintf(stderr,"FAIL %s\n",why);std::exit(1);}
 }
 ''' + table + key + r'''
+static std::atomic_bool g_run{true};
+static DWORD chatTick=0, chatMs=0;
+static int chatAttempts=0;
+static bool chatReady=false, chatPolicy=true;
+static bool SkeetoFeaturesOn(){return chatPolicy;}
+static bool LoadChatSay(DWORD ms){++chatAttempts;chatMs=ms;return chatReady;}
+#define GetTickCount() chatTick
+''' + chat_pump + r'''
+#undef GetTickCount
+static void CheckChatTiming(){
+    g_fastLoadSettings.chatTime=true;
+    chatTick=100; LoadChatTimePump(true,false,true);
+    chatTick=700; LoadChatTimePump(true,false,true);
+    chatTick=1300; LoadChatTimePump(false,false,true);
+    require(chatAttempts==0,"wait for in-game HUD without changing measured duration");
+    chatTick=1600; LoadChatTimePump(false,true,true);
+    require(chatAttempts==1 && chatMs==1200,"retry carries actual loading duration");
+    chatReady=true; chatTick=1700; LoadChatTimePump(false,true,true);
+    LoadChatTimePump(false,true,true);
+    require(chatAttempts==2 && chatMs==1200,"emit once after successful print");
+
+    chatTick=2000; LoadChatTimePump(true,false,true);
+    chatTick=2100; LoadChatTimePump(false,false,false);
+    chatTick=2200; LoadChatTimePump(false,true,true);
+    require(chatAttempts==2,"disconnect clears pending notice");
+
+    chatTick=3000; LoadChatTimePump(true,false,true);
+    chatPolicy=false; LoadChatTimePump(true,false,true);
+    chatPolicy=true; LoadChatTimePump(false,true,true);
+    require(chatAttempts==2,"policy off clears armed load");
+
+    chatTick=4000; LoadChatTimePump(true,false,true);
+    chatTick=4050; LoadChatTimePump(false,false,true);
+    chatTick=12051; LoadChatTimePump(false,true,true);
+    require(chatAttempts==2,"retry expires after eight seconds");
+
+    chatTick=0xfffffff0u; LoadChatTimePump(true,false,true);
+    chatTick=0x20u; LoadChatTimePump(false,true,true);
+    require(chatAttempts==3 && chatMs==48,"tick rollover retains duration");
+}
 static unsigned mode(){const bool async=g_fastLoadSettings.asyncMesh||g_fastLoadSettings.asyncCollide||g_fastLoadSettings.asyncAnims;
     return skload::ConfiguredMode(g_fastLoadSettings.enabled,g_fastLoadSettings.pathReuse,
     g_fastLoadSettings.vpkSkip,async,g_fastLoadSettings.wait,g_fastLoadSettings.localReady,g_fastLoadSettings.earlyView,g_fastLoadSettings.diag,(g_fastLoadSettings.lessModelData?1u:0u)|(g_fastLoadSettings.lessTouch?2u:0u)|(g_fastLoadSettings.lessPreload?4u:0u)|(g_fastLoadSettings.lessTextureWarmup?8u:0u),(g_fastLoadSettings.mapPacks?1u:0u)|(g_fastLoadSettings.fileFilter?2u:0u));}
@@ -93,7 +136,8 @@ int main(){
         "later combined key cannot override any split setting");
     MenuProcessKeyImpl(0);require(g_menuPage==0 && g_menuSub==2,"parent return remains unchanged");
     g_menuPage=124;g_menuVisible=false;MenuProcessKeyImpl(1);require(!g_fastLoadSettings.enabled && saves==19,"hidden menu ignores numeric input");
-    std::puts("PASS loading menu: main/experimental navigation, controls, master, settings round trip");
+    CheckChatTiming();
+    std::puts("PASS loading menu and chat timing: main/experimental navigation, controls, master, settings round trip");
 }
 '''
 

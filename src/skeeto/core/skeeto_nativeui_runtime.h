@@ -1,5 +1,7 @@
 #pragma once
 
+#include "skeeto_native_chat.h"
+
 // Native VGUI appearance only. No hooks, message interception or replacement UI.
 // All object access happens on EnginePaint. Disabled: one atomic mask check.
 // Enabled: <= 32 cached controls checked at 4 Hz; subtree discovery <=384 panels,
@@ -159,11 +161,11 @@ static void DiscoverChat(Target& s) {
     // Use the existing HUD-element lookup instead of walking unrelated viewport
     // controls until the search budget runs out. CHudChat has two vtables: the
     // HUD base at +0 and the Panel base at +38 (retail RTTI + constructor).
-    using Find=void*(__cdecl*)();auto find=(Find)LoadChatFinder();
+    using Find=void*(__cdecl*)();auto find=(Find)NativeHudChatFinder();
     if(!find)return;
     void* chat=find();void* print=nullptr;
     if(!chat)return;
-    if(!LoadChatObject(chat,&print)){s.abiUnsupported=true;return;}
+    if(!NativeHudChatPrintf(chat,&print)){s.abiUnsupported=true;return;}
     auto panel=(uint8_t*)chat+0x38;
     const unsigned char getter[]={0x8b,0x41,0x48,0xc3};unsigned char code[4]{};
     if(!skmem::Copy(code,VGet(panel,0),4) || memcmp(code,getter,4)){s.abiUnsupported=true;return;}
