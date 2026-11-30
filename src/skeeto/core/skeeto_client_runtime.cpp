@@ -2383,6 +2383,7 @@ static bool g_mainUiBackdropFollow=false;
 static int g_mainUiBackdropRgb=0;
 static int g_mainUiBackdrop = 0; // 0 = text-only; 100 = original panel opacity.
 #include "skeeto_mainui_layout.h"
+#include "skeeto_mainui_sliders.h"
 static int g_mainUiButtonLimit = 256;
 static std::atomic_bool g_mainUiMenuContext{false}; // Published by Paint; worker only reads.
 static std::atomic_bool g_mainUiInputReady{false};
@@ -31546,7 +31547,6 @@ static bool MainUiCaptureInput(){if(g_mainUiKeyCapture<0)return false;
 }
 void MainUiSound(bool select){static DWORD last=0;DWORD now=GetTickCount();if(!select && last && (DWORD)(now-last)<80u)return;last=now;EngClientCmd(select?"play UI/menu_accept.wav":"play UI/menu_focus.wav");}
 
-struct MainUiButton { int x0, y0, x1, y1, action; };
 static MainUiButton g_mainUiButtons[kMainUiHitMax]{};
 static int g_mainUiButtonCount = 0;
 struct MainUiCampaign { const char* map; UiTextEntry name; };
@@ -32136,10 +32136,7 @@ static int* MainUiSliderValue(int action) {
 	if (action==519) return &g_mainUiBackdrop;
 	return nullptr;
 }
-static int g_mainUiPlaybackDragId = -1;
-static double g_mainUiPlaybackFraction = 0;
 static bool MainUiPlaybackSlider(int action);
-static void MainUiPlaybackDrag(int action,int x,bool final);
 static void MainUiPlaybackStep(int action,int direction);
 static int MainUiSliderStep(int action) {
 	if (action == 519) return 5; // panel backdrop opacity, not volume
@@ -32361,10 +32358,10 @@ static void MainUiPollInput() {
 	}
 	if (down[0] && mouse && MainUiActionAllowed(g_mainUiPressed,false) && (MainUiSliderValue(g_mainUiPressed)||MainUiCustomSlider(g_mainUiPressed))) {if(MainUiCustomSlider(g_mainUiPressed))MainUiCustomSliderDrag(g_mainUiPressed,mx,false);else MainUiDragSlider(g_mainUiPressed,mx);}
 	int action=-1;
-	if(down[0]&&mouse&&MainUiActionAllowed(g_mainUiPressed,false)&&MainUiPlaybackSlider(g_mainUiPressed))MainUiPlaybackDrag(g_mainUiPressed,mx,false);
+	if(down[0]&&mouse&&MainUiActionAllowed(g_mainUiPressed,false)&&MainUiPlaybackSlider(g_mainUiPressed))MainUiPlaybackDrag(g_mainUiButtons,g_mainUiButtonCount,g_mainUiPressed,mx,false);
 	if (!down[0] && g_mainUiKeys[0]) {
-        if(mouse&&MainUiActionAllowed(g_mainUiPressed,false)&&MainUiPlaybackSlider(g_mainUiPressed))MainUiPlaybackDrag(g_mainUiPressed,mx,true);
-        g_mainUiPlaybackDragId=-1;
+        if(mouse&&MainUiActionAllowed(g_mainUiPressed,false)&&MainUiPlaybackSlider(g_mainUiPressed))MainUiPlaybackDrag(g_mainUiButtons,g_mainUiButtonCount,g_mainUiPressed,mx,true);
+        MainUiPlaybackCancelDrag();
         if(mouse&&(g_mainUiPressed==584||g_mainUiPressed==585))MainUiDragSlider(g_mainUiPressed,mx,true);
         if(mouse&&MainUiActionAllowed(g_mainUiPressed,false)&&MainUiCustomSlider(g_mainUiPressed))MainUiCustomSliderDrag(g_mainUiPressed,mx,true);
 		if (hit>=0 && hit==g_mainUiPressed && !MainUiSliderValue(hit) && !MainUiCustomSlider(hit) && !MainUiPlaybackSlider(hit)) action=hit;
