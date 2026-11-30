@@ -1,4 +1,12 @@
-#pragma once
+#include "skeeto_nativeui_settings.h"
+
+#include "skeeto_engine_helpers.h"
+#include "skeeto_host.h"
+#include "skeeto_memread.h"
+#include "skeeto_surf_helpers.h"
+#include "skeeto_vgui_panel.h"
+#include <cstring>
+#include <intrin.h>
 
 #include "skeeto_native_chat.h"
 
@@ -193,7 +201,7 @@ static bool Font(Target& s,const Config& c,int sh,bool& changed) {
     const int flags=kFontFlagAntiAlias | (c.v[Shadow]?kFontFlagDropShadow:0) | (c.v[Outline]?kFontFlagOutline:0);
     const int weight=c.v[Bold]?700:400;
     if(s.font && px==s.fontPx && flags==s.fontFlags && weight==s.fontWeight && c.v[FontFace]==s.fontFace)return s.fontReady;
-    if(!g_surf || g_sktUiFontsHold)return false;
+    if(!g_surf || SurfUiFontsHeld())return false;
     using Create=unsigned long(__thiscall*)(void*);
     using Glyph=bool(__thiscall*)(void*,unsigned long,const char*,int,int,int,int,int,int,int);
     auto create=(Create)VGet(g_surf,kVmtSurfCreateFont);auto glyph=(Glyph)VGet(g_surf,kVmtSurfSetFontGlyphSet);
@@ -324,10 +332,10 @@ static void ChatCvars(Target& s,const Config& c,bool enabled,bool changed) {
         }
     }
 }
-static void TickTarget(int target,unsigned wanted,unsigned revision,int sw,int sh,DWORD now) {
+static void TickTarget(int target,unsigned wanted,unsigned revision,int sw,int sh,DWORD now,const std::atomic<DWORD>& mapEntryAt) {
     Target& s=g_targets[target];const Config c=NativeUiConfig(target);
     const bool enabled=(wanted&(1u<<target))!=0;
-    const DWORD epoch=g_levelInitResetRequestedAt.load(std::memory_order_relaxed);
+    const DWORD epoch=mapEntryAt.load(std::memory_order_relaxed);
     const bool changed=revision!=s.revision || sw!=s.sw || sh!=s.sh || enabled!=s.wasEnabled || (!target && epoch!=s.mapEpoch);
     if(!enabled && !s.wasEnabled)return;
     const HMODULE module=GetModuleHandleA(target?"gameui.dll":"client.dll");
@@ -370,7 +378,7 @@ static void TickTarget(int target,unsigned wanted,unsigned revision,int sw,int s
     s.wasEnabled=enabled;s.revision=revision;s.sw=sw;s.sh=sh;
 }
 }
-inline void NativeUiPaintPump(int mode) {
+void NativeUiPaintPump(int mode, const std::atomic<DWORD>& mapEntryAt) {
     using namespace sknativeui_runtime;
     unsigned wanted=g_nativeUiWanted.load(std::memory_order_acquire);
     if(!wanted && !g_targets[0].wasEnabled && !g_targets[1].wasEnabled)return;
@@ -381,7 +389,7 @@ inline void NativeUiPaintPump(int mode) {
     if(!IsExec(VGet(g_ipanel,55)))return;
     int sw=0,sh=0;if(!SurfGetScreenSize(&sw,&sh) || sw<=0 || sh<=0)return;
     for(int target=0;target<2;++target){
-        __try {TickTarget(target,wanted,g_nativeUiRevision[target].load(std::memory_order_acquire),sw,sh,now);}
+        __try {TickTarget(target,wanted,g_nativeUiRevision[target].load(std::memory_order_acquire),sw,sh,now,mapEntryAt);}
         __except(skmem::FaultFilter(GetExceptionCode(),GetExceptionInformation())){
             skmem::NoteFault((uintptr_t)_ReturnAddress());g_nativeUiStatus[target].store(4);
             // Map/UI rebuild can invalidate VPANELs. Drop snapshots, never write

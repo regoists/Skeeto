@@ -12953,7 +12953,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	ChapStatsNativeTick(ChapStatsQuietWanted());
 	// MainUi owns only the disconnected homepage. Closed path is O(1); all
 	// panel discovery / visibility writes stay on this known Paint thread.
-	NativeUiPaintPump(mode);
+	NativeUiPaintPump(mode, g_levelInitResetRequestedAt);
 	PluginMenuPaintPump(mode); // Optional host: one idle atomic check, no background callbacks.
 	MainUiBeforePaint(mode);
 	EscUiBeforePaint(mode); // Independent in-game GameUI consumer; O(1) when disabled.
@@ -13334,7 +13334,7 @@ static void __fastcall Hooked_BackgroundEarlyEnginePaint(void* ecx, void* edx, i
 	const bool backgroundPaint = g_optBackgroundEngine
 		&& g_backgroundCoreInitialized.load(std::memory_order_acquire)
 		&& !g_backgroundShutdownPending.load(std::memory_order_acquire);
-	NativeUiPaintPump(mode);
+	NativeUiPaintPump(mode, g_levelInitResetRequestedAt);
 	const bool homepagePaint=g_optMainMenuUi||g_mainUiBackgroundOnly.load(std::memory_order_relaxed);
 	if(homepagePaint){MainUiBeforePaint(mode);g_mainUiInputReady.store(false,std::memory_order_release);}
 	if (backgroundPaint||homepagePaint)
@@ -13460,8 +13460,6 @@ static constexpr int kVmtSurfDrawSetTextureMaterial = 158;
 static constexpr int kVmtSurfIsTextureIDValid = 32;
 static constexpr int kVmtSurfCreateNewTextureID = 34;
 static constexpr int kVmtSurfGetScreenSize = 35;
-static constexpr int kVmtSurfCreateFont = 63;
-static constexpr int kVmtSurfSetFontGlyphSet = 64;
 static constexpr int kVmtSurfGetTextSize = 72;
 
 int HudSmLayoutBase(int layoutMain) {
@@ -16030,7 +16028,6 @@ static void SurfFontCacheRefresh() {
 }
 
 // Native VGUI appearance has no dependency on self-drawn HUD layout.
-#include "skeeto_nativeui_runtime.h"
 
 static unsigned long SurfMakeGameFont(int tall, int weight, int flags) {
 	return SurfAcquireVguiFont(tall, weight, flags);

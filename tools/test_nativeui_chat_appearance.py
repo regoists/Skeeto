@@ -10,7 +10,7 @@ CORE = ROOT / "src/skeeto/core"
 
 
 def main():
-    runtime = (CORE / "skeeto_nativeui_runtime.h").read_text(encoding="utf-8")
+    runtime = (CORE / "skeeto_nativeui_runtime.cpp").read_text(encoding="utf-8")
     source = r'''
 #include "skeeto_nativeui_config.h"
 #include <cassert>

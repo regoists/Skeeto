@@ -6,6 +6,11 @@
 #include <Windows.h>
 
 constexpr int kPaintUiPanels = (1 << 0);
+constexpr int kVmtSurfCreateFont = 63;
+constexpr int kVmtSurfSetFontGlyphSet = 64;
+
+// Borrowed by native VGUI consumers on the Paint thread.
+extern void* g_surf;
 
 bool MenuEnsureSurf();
 bool SurfGetScreenSize(int* w, int* h);

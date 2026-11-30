@@ -24,7 +24,7 @@ def definition(source, name):
 
 
 def main():
-    runtime = (ROOT / "src/skeeto/core/skeeto_nativeui_runtime.h").read_text(encoding="utf-8")
+    runtime = (ROOT / "src/skeeto/core/skeeto_nativeui_runtime.cpp").read_text(encoding="utf-8")
     actual = "\n".join(definition(runtime, n) for n in ("RootMatch", "Discover", "DiscoverChat"))
     source = r'''
 #include <cassert>

@@ -20,7 +20,7 @@ def function(source, name):
 
 
 def main():
-    runtime = (CORE / "skeeto_nativeui_runtime.h").read_text(encoding="utf-8")
+    runtime = (CORE / "skeeto_nativeui_runtime.cpp").read_text(encoding="utf-8")
     code = r'''
 #include "skeeto_nativeui_config.h"
 #include <cassert>
@@ -35,7 +35,7 @@ struct Target {
 };
 struct Panel {void* object=nullptr; Role role=History; uint32_t lastFont=0;};
 static int allocations=0,glyphChanges=0,layoutChanges=0;
-static void* g_surf=(void*)1;static bool g_sktUiFontsHold=false;
+static void* g_surf=(void*)1;static bool SurfUiFontsHeld(){return false;}
 static constexpr int kFontFlagAntiAlias=16,kFontFlagDropShadow=128,kFontFlagOutline=512;
 static constexpr int kVmtSurfCreateFont=1,kVmtSurfSetFontGlyphSet=2;
 static const char* kFaces[]={"Microsoft YaHei","SimHei","Consolas","Tahoma"};

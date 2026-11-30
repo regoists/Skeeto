@@ -93,6 +93,7 @@
     <ClCompile Include="core\skeeto_mainui_editor.cpp" />
     <ClCompile Include="core\skeeto_client_runtime.cpp" />
     <ClCompile Include="core\skeeto_nativeui_state.cpp" />
+    <ClCompile Include="core\skeeto_nativeui_runtime.cpp" />
     <ClCompile Include="core\skeeto_settings_registry.cpp" />
     <ClCompile Include="core\skeeto_plugins.cpp" />
     <ClCompile Include="core\skeeto_cache_offload.cpp" />

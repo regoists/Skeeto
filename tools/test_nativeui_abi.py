@@ -8,7 +8,7 @@ from test_nativeui_chat_binding import definition
 ROOT = Path(__file__).resolve().parents[1]
 
 def main():
-    runtime = (ROOT / "src/skeeto/core/skeeto_nativeui_runtime.h").read_text(encoding="utf-8")
+    runtime = (ROOT / "src/skeeto/core/skeeto_nativeui_runtime.cpp").read_text(encoding="utf-8")
     actual = definition(runtime, "ColorAbi")
     source = r'''
 #include <cassert>

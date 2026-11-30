@@ -13,10 +13,10 @@
 | `proxy_physical` | `skeeto_proxy.cpp` 行数 | **5**（DllMain → `ClientRuntimeDllMain`） | 总线入口保持极薄 |
 | `expanded_tu` | proxy + 直接或嵌套的 `skeeto_*.inc` 展开（度量脚本口径） | **5** | 入口薄度的回归指标 |
 | `feature_incs` | 被 proxy 吸入的功能 `.inc` 数 | **0** | 0（生成物除外） |
-| `bus_physical` / `bus_expanded_tu` | `skeeto_client_runtime.cpp` 物理行数 / 按同一口径展开 | **51,328 / 51,577** | 主度量，随完整模块迁出降至 ≤12k 级 |
+| `bus_physical` / `bus_expanded_tu` | `skeeto_client_runtime.cpp` 物理行数 / 按同一口径展开 | **51,325 / 51,574** | 主度量，随完整模块迁出降至 ≤12k 级 |
 | `bridge` | `skeeto_proxy_bridge.h` | 引擎与 Surface 各有契约头。已清理无外部消费者的声明及模块头中的重复声明，菜单与部分共享状态仍经桥接 | 只留跨 TU 内核符号 |
 
-检查结构进度时，以 `bus_expanded_tu` 为主，并记录每次迁出的状态、入口、清理及设置归属。基线 `1afbe27` 的 proxy 为 71,156 个物理行，核心 DLL 编译源从 12 个增至 63 个。度量脚本展开匹配的 `.inc`。主菜单首页的布局绘制和动作分发仍通过 `skeeto_mainui_home_view.inc` 参与总线编译。`build.bat` 通过 MSBuild 追踪编译和链接输入，核心源清单在 `Skeeto.Core.vcxproj`。
+检查结构进度时，以 `bus_expanded_tu` 为主，并记录每次迁出的状态、入口、清理及设置归属。基线 `1afbe27` 的 proxy 为 71,156 个物理行，核心 DLL 编译源从 12 个增至 64 个。度量脚本展开匹配的 `.inc`。主菜单首页的布局绘制和动作分发仍通过 `skeeto_mainui_home_view.inc` 参与总线编译。`build.bat` 通过 MSBuild 追踪编译和链接输入，核心源清单在 `Skeeto.Core.vcxproj`。
 
 **Menu+late 三切结论（续）**：锚点可行（约 26k/22k/23k）。NativeUi/`CmdArg`/`g_surf` 出头后仍未绿编。根因升级为**跨切面共享态过密**：菜单表/枚举、`XhairT`、函数指针 typedef、`g_*` 两千级同文件耦合。尝试过（1）按需 `extern` 手术抬升；（2）激进 `selectany` 共享头——均卡在错误类型推断或坏声明，已回 `finish_bak` 绿编。下一步不要再整段三切；应先做**共享态单 TU**（或按功能卫星：状态与实现同迁），再压 bus。`tools/_phase2_*.py` 为一次性失败留档，不作为日常维护脚本。
 
@@ -91,7 +91,8 @@
 | `skeeto_xhair_window.cpp/.h` | **已链接**，持有原生准星窗口和提交缓存，处理 Win32 消息、位图提交和销毁 |
 | `skeeto_xhair_style.cpp/.h` | **已链接**，持有准星配置、样式预设和材质调参，处理 INI 读写、校验和 GDI 样式绘制 |
 | `skeeto_xhair_surface.cpp/.h` | **已链接**，持有静态准星的 Surface 烘焙缓存、纹理 ID 和简化几何路径。总线仍负责显示门控、材质准星、引擎恢复与共享 UI 线程调度 |
-| `skeeto_nativeui_state.cpp` + `skeeto_nativeui_settings.h` | NativeUi 配置/状态跨 TU 单一定义 |
+| `skeeto_nativeui_state.cpp` + `skeeto_nativeui_settings.h` | NativeUi 配置与状态发布 |
+| `skeeto_nativeui_runtime.cpp` | **已链接**，在 Paint 持有原生控件绑定、字体缓存与恢复快照，总线提供地图进入时间戳 |
 | `skeeto_idle_flashlight.cpp/.h` + `skeeto_idle_externs.h` | **已链接**闲置手电/视角/人称/武器恢复真 TU |
 | `skeeto_acid_outline.cpp/.h` + `skeeto_acid_externs.h` | **已链接**酸液范围描边真 TU |
 | `skeeto_throw_land.cpp/.h` + `skeeto_throw_land_externs.h` | **已链接**投掷落点预览真 TU（多段切割） |

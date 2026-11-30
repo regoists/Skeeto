@@ -49,5 +49,5 @@ inline bool NativeUiLoadLine(const char* line) {
 inline void NativeUiLoadDefaults() {
 	for (int t = 0; t < 2; ++t) NativeUiStore(t, sknativeui::Defaults(t));
 }
-// Defined later in skeeto_nativeui_runtime.h (included further down the bus TU).
-void NativeUiPaintPump(int mode);
+// Paint owns native panel and font state. The host owns the map-entry timestamp.
+void NativeUiPaintPump(int mode, const std::atomic<DWORD>& mapEntryAt);
