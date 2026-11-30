@@ -117,6 +117,7 @@ This table is the single maintained place for file responsibilities and search e
 | Navigation, minimap, routes, chapter distance estimate, and supplies | `core/skeeto_navigation.cpp`, `core/skeeto_navigation.h`, `core/skeeto_navigation/` | `skeeto_nav::Pump` |
 | Laser-round notice | `core/skeeto_laser_round.cpp/.h` 持有设置、Recv 回调、限量扫描和绘制，总线保留初始化与线程调度 | `LaserRound*` |
 | Teammate throwable notice | `core/skeeto_client_runtime.cpp` | `ThrowNoticeRecv/ThrowNoticeHudPump/ThrowNoticeConfigure` |
+| 快速加载设置 | `core/skeeto_fast_load_settings.cpp/.h` 持有默认值、INI 解析和保存，编号菜单与 Paint 控制器共用设置实例 | `FastLoadLoadSetting` / `FastLoadSaveSettings` |
 | Load optimization (experimental) | `core/skeeto_fast_load.h`, `core/skeeto_staticprop_groups.h`; menu/commands in `core/skeeto_client_runtime.cpp` | `skload::Configure/SetLoading/SplitPath/NextCandidate/Observe/Detach` |
 | Supply radar | `core/skeeto_navigation/supply_radar/`, `core/skeeto_navigation.cpp/.h` | `supplyradar::*` |
 | Main-menu background engine and music playback | `core/skeeto_background.cpp/.h` | `SkeetoSafeMusicResourcePump` / `SkeetoLastMusicLifecyclePump` |

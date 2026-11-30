@@ -21,11 +21,6 @@ assert "RGB(255, 56, 56)" in draw and "FastLoadLocalTransitionBug" in draw
 english=(ROOT / "src/skeeto/core/skeeto_ui_en.inc").read_text(encoding="utf-8")
 assert 'L"[5] Skip local chapter transition wait (Beta) %s"' in english
 assert "This feature currently has a bug and may trigger an unexpected load after leaving the safe room." in english
-# Include the production fast-load parser through the chat-timer key.
-start = source.index('\tif (sscanf(line, "fast_load_master=')
-end = source.index('g_optFastLoadLessTextureWarmup = v != 0; return true; }', start) + len('g_optFastLoadLessTextureWarmup = v != 0; return true; }')
-settings = source[start:end]
-save = 'fprintf(f, "fast_load_master=' + between('fprintf(f, "fast_load_master=', ';') + ';'
 start = source.index('static void MenuProcessKeyImpl(int digit) {')
 end = source.index('\n\tif (g_menuPage == kMenuPageViewModel)', start)
 key = source[start:end] + '\n}'
@@ -39,10 +34,7 @@ native.FIXTURE = r'''
 #include <cstdlib>
 #include <cstring>
 #include <initializer_list>
-static bool g_optFastLoad=false,g_optFastLoadPathReuse=false,g_optFastLoadVpkSkip=false,
-            g_optFastLoadAsyncMesh=false,g_optFastLoadAsyncCollide=false,g_optFastLoadAsyncAnims=false,g_fastLoadAsyncSplitSeen=false,
-            g_optFastLoadWait=false,g_optFastLoadLocalReady=false,g_optFastLoadEarlyView=false,g_optFastLoadLocalTransition=false,g_optFastLoadDiag=false,g_optFastLoadChatTime=false,
-            g_optFastLoadLessModelData=false,g_optFastLoadLessTouch=false,g_optFastLoadLessPreload=false,g_optFastLoadMapPacks=false,g_optFastLoadFileFilter=false,g_optFastLoadLessTextureWarmup=false;
+#include "skeeto_fast_load_settings.cpp"
 static constexpr int kMenuItemsPerPage=9;
 static constexpr int MenuPageCountForItems(int n){return n>0?(n+8)/9:1;}
 static std::atomic_bool g_fastLoadReport{false},g_fastLoadReset{false};
@@ -58,16 +50,19 @@ static void MenuDiscoveryKey(int){}
 static void require(bool ok,const char* why) {
     if(!ok){std::fprintf(stderr,"FAIL %s\n",why);std::exit(1);}
 }
-''' + table + key + "\nstatic bool Parse(const char* line){int v=0;" + settings + "\nreturn false;}" + "\nstatic void Write(FILE* f){" + save + "}" + r'''
-static unsigned mode(){const bool async=g_optFastLoadAsyncMesh||g_optFastLoadAsyncCollide||g_optFastLoadAsyncAnims;
-    return skload::ConfiguredMode(g_optFastLoad,g_optFastLoadPathReuse,
-    g_optFastLoadVpkSkip,async,g_optFastLoadWait,g_optFastLoadLocalReady,g_optFastLoadEarlyView,g_optFastLoadDiag,(g_optFastLoadLessModelData?1u:0u)|(g_optFastLoadLessTouch?2u:0u)|(g_optFastLoadLessPreload?4u:0u)|(g_optFastLoadLessTextureWarmup?8u:0u),(g_optFastLoadMapPacks?1u:0u)|(g_optFastLoadFileFilter?2u:0u));}
+''' + table + key + r'''
+static unsigned mode(){const bool async=g_fastLoadSettings.asyncMesh||g_fastLoadSettings.asyncCollide||g_fastLoadSettings.asyncAnims;
+    return skload::ConfiguredMode(g_fastLoadSettings.enabled,g_fastLoadSettings.pathReuse,
+    g_fastLoadSettings.vpkSkip,async,g_fastLoadSettings.wait,g_fastLoadSettings.localReady,g_fastLoadSettings.earlyView,g_fastLoadSettings.diag,(g_fastLoadSettings.lessModelData?1u:0u)|(g_fastLoadSettings.lessTouch?2u:0u)|(g_fastLoadSettings.lessPreload?4u:0u)|(g_fastLoadSettings.lessTextureWarmup?8u:0u),(g_fastLoadSettings.mapPacks?1u:0u)|(g_fastLoadSettings.fileFilter?2u:0u));}
 int main(){
-    require(!mode(),"fixture starts with every mechanism off");
+    FastLoadResetSettings();
+    require(!mode() && g_fastLoadSettings.asyncMesh && g_fastLoadSettings.asyncCollide
+        && !g_fastLoadSettings.asyncAnims && g_fastLoadSettings.chatTime, "published defaults");
+    g_fastLoadSettings.asyncMesh = g_fastLoadSettings.asyncCollide = g_fastLoadSettings.chatTime = false;
     for(const char* old:{"fast_load_enabled=1","fast_load_native_async=1","fast_load_diagnostics=1"})
-        require(!Parse(old) && !mode(),"old option keys are neither read nor aliased");
-    bool* page1[]={&g_optFastLoad,&g_optFastLoadPathReuse,&g_optFastLoadVpkSkip,
-        &g_optFastLoadAsyncMesh,&g_optFastLoadAsyncCollide,&g_optFastLoadWait,&g_optFastLoadEarlyView,&g_optFastLoadLocalReady};
+        require(!FastLoadLoadSetting(old) && !mode(),"old option keys are neither read nor aliased");
+    bool* page1[]={&g_fastLoadSettings.enabled,&g_fastLoadSettings.pathReuse,&g_fastLoadSettings.vpkSkip,
+        &g_fastLoadSettings.asyncMesh,&g_fastLoadSettings.asyncCollide,&g_fastLoadSettings.wait,&g_fastLoadSettings.earlyView,&g_fastLoadSettings.localReady};
     const unsigned expected[]={0,9,25,57,57,61,189,253};
     for(int i=0;i<8;++i){MenuProcessKeyImpl(i+1);require(*page1[i] && saves==unsigned(i+1) && mode()==expected[i],"main row toggles its actual runtime setting and saves");}
     require(_countof(kFastLoadMenuItems)==13 && _countof(kFastLoadExperimentItems)==8
@@ -76,24 +71,28 @@ int main(){
     require(FastLoadMenuItemAt(0,9)->action==FastLoadMenuAction::OpenExperiments
         && FastLoadMenuItemAt(1,1)->label==UiId::FastLoadChatTime,"experiment entry immediately precedes timer");
     MenuProcessKeyImpl(9);require(g_menuPage==130 && g_menuSub==0 && saves==8,"white entry opens experiment page without saving");
-    bool* choices[]={&g_optFastLoadAsyncAnims,&g_optFastLoadLessModelData,&g_optFastLoadLessTouch,&g_optFastLoadLessPreload,&g_optFastLoadLocalTransition,&g_optFastLoadMapPacks,&g_optFastLoadFileFilter,&g_optFastLoadLessTextureWarmup};
+    bool* choices[]={&g_fastLoadSettings.asyncAnims,&g_fastLoadSettings.lessModelData,&g_fastLoadSettings.lessTouch,&g_fastLoadSettings.lessPreload,&g_fastLoadSettings.localTransition,&g_fastLoadSettings.mapPacks,&g_fastLoadSettings.fileFilter,&g_fastLoadSettings.lessTextureWarmup};
     for(int i=0;i<8;++i){MenuProcessKeyImpl(i+1);require(*choices[i] && saves==unsigned(9+i),"experimental row toggles and saves independently");}
     MenuProcessKeyImpl(9);require(saves==16,"empty experimental digit does nothing");
     MenuProcessKeyImpl(0);require(g_menuPage==124 && g_menuSub==0,"experiment back returns to its parent entry page");
     g_menuSub=1;MenuProcessKeyImpl(1);MenuProcessKeyImpl(2);MenuProcessKeyImpl(3);MenuProcessKeyImpl(4);
-    require(g_optFastLoadChatTime && g_optFastLoadDiag && g_fastLoadReport && g_fastLoadReset && saves==18,"parent timer/diagnostic/actions retain behavior");
+    require(g_fastLoadSettings.chatTime && g_fastLoadSettings.diag && g_fastLoadReport && g_fastLoadReset && saves==18,"parent timer/diagnostic/actions retain behavior");
     g_menuSub=0;MenuProcessKeyImpl(1);require(mode()==0 && saves==19,"master off suppresses all selected experiments");
-    FILE* f=nullptr;require(tmpfile_s(&f)==0 && f,"serialization fixture file");Write(f);rewind(f);
+    FILE* f=nullptr;require(tmpfile_s(&f)==0 && f,"serialization fixture file");FastLoadSaveSettings(f);rewind(f);
     for(auto* v:page1)*v=false;for(auto* v:choices)*v=false;
-    g_optFastLoadWait=g_optFastLoadEarlyView=g_optFastLoadChatTime=g_optFastLoadLocalReady=g_optFastLoadLocalTransition=g_optFastLoadDiag=false;
-    char row[256];unsigned count=0;while(std::fgets(row,sizeof(row),f)){require(Parse(row),"every emitted key reads back");++count;}std::fclose(f);
-    require(count==18 && !g_optFastLoad && mode()==0,"master and 18 settings round trip");
+    g_fastLoadSettings.wait=g_fastLoadSettings.earlyView=g_fastLoadSettings.chatTime=g_fastLoadSettings.localReady=g_fastLoadSettings.localTransition=g_fastLoadSettings.diag=false;
+    char row[256];unsigned count=0;while(std::fgets(row,sizeof(row),f)){require(FastLoadLoadSetting(row),"every emitted key reads back");++count;}std::fclose(f);
+    require(count==18 && !g_fastLoadSettings.enabled && mode()==0,"master and 18 settings round trip");
     for(unsigned i=1;i<8;++i)require(*page1[i],"main choices retained with master off");
     for(auto* v:choices)require(*v,"experimental choices round trip independently");
-    Parse("fast_load_async=0");require(g_optFastLoadAsyncMesh && g_optFastLoadAsyncCollide && g_optFastLoadAsyncAnims,"split keys retain their published meaning");
-    g_fastLoadAsyncSplitSeen=false;Parse("fast_load_async=0");require(!g_optFastLoadAsyncMesh && !g_optFastLoadAsyncCollide && !g_optFastLoadAsyncAnims,"published combined key remains supported");
+    FastLoadLoadSetting("fast_load_async=0");require(g_fastLoadSettings.asyncMesh && g_fastLoadSettings.asyncCollide && g_fastLoadSettings.asyncAnims,"split keys retain their published meaning");
+    FastLoadResetSettings();FastLoadLoadSetting("fast_load_async=0");require(!g_fastLoadSettings.asyncMesh && !g_fastLoadSettings.asyncCollide && !g_fastLoadSettings.asyncAnims,"published combined key remains supported");
+    require(FastLoadLoadSetting("fast_load_async_anims=1"), "split key can override combined default");
+    require(FastLoadLoadSetting("fast_load_async=1") && !g_fastLoadSettings.asyncMesh
+        && !g_fastLoadSettings.asyncCollide && g_fastLoadSettings.asyncAnims,
+        "later combined key cannot override any split setting");
     MenuProcessKeyImpl(0);require(g_menuPage==0 && g_menuSub==2,"parent return remains unchanged");
-    g_menuPage=124;g_menuVisible=false;MenuProcessKeyImpl(1);require(!g_optFastLoad && saves==19,"hidden menu ignores numeric input");
+    g_menuPage=124;g_menuVisible=false;MenuProcessKeyImpl(1);require(!g_fastLoadSettings.enabled && saves==19,"hidden menu ignores numeric input");
     std::puts("PASS loading menu: main/experimental navigation, controls, master, settings round trip");
 }
 '''

@@ -4,6 +4,7 @@
 #include "skeeto_tab_board.h"
 #include "skeeto_last_music.h"
 #include "skeeto_safe_music.h"
+#include "skeeto_fast_load_settings.h"
 #include "skeeto_chapstats_model.h"
 #include "skeeto_chapstats_native.h"
 #include "skeeto_chapstats_panel.h"
@@ -194,21 +195,9 @@ static bool CmdLineHasFlag(const char* flag);
 static int g_optCrashGuardCacheMb = 0;
 static int g_optCrashGuardIndexCount = 0;
 static bool g_optCacheOffload = false;
-static bool g_optFastLoad = false;
-static bool g_optFastLoadPathReuse = false, g_optFastLoadVpkSkip = false, g_optFastLoadWait = false;
-static bool g_optFastLoadAsyncMesh = true, g_optFastLoadAsyncCollide = true, g_optFastLoadAsyncAnims = false;
-static bool g_fastLoadAsyncSplitSeen = false;
-static bool g_optFastLoadLocalReady = false;
-static bool g_optFastLoadEarlyView = false;
-static bool g_optFastLoadLocalTransition = false;
-static bool g_optFastLoadLessModelData=false,g_optFastLoadLessTouch=false,g_optFastLoadLessPreload=false;
-static bool g_optFastLoadMapPacks=false,g_optFastLoadFileFilter=false;
-static bool g_optFastLoadLessTextureWarmup=false;
 static std::atomic_bool g_fastLoadLocalLevel{false}, g_fastLoadLocalLevelEdge{false};
 static std::atomic_bool g_fastLoadLocalTransitionEnabled{false};
 static std::atomic_bool g_fastLoadLocalTransitionPending{false};
-static bool g_optFastLoadDiag = false;
-static bool g_optFastLoadChatTime = true;
 static std::atomic<int> g_fastLoadCommand{-1}, g_fastLoadDiagCommand{-1};
 static std::atomic_bool g_fastLoadReport{false}, g_fastLoadReset{false};
 static void FastLoadGamePump();
@@ -3881,11 +3870,7 @@ void SaveSettings() {
 	fprintf(f, "crashguard_auto_clear_decals=%d\n", g_optCrashGuardAutoClearDecals ? 1 : 0);
 	fprintf(f, "crashguard_clear_decals_interval=%d\n", g_optCrashGuardClearDecalsInterval);
 	fprintf(f, "cache_offload_enabled=%d\n", g_optCacheOffload ? 1 : 0);
-	fprintf(f, "fast_load_master=%d\nfast_load_repeat_path=%d\nfast_load_vpk_skip=%d\nfast_load_async_mesh=%d\nfast_load_async_collide=%d\nfast_load_async_anims=%d\nfast_load_background_wait=%d\nfast_load_local_start_wait=%d\nfast_load_early_view=%d\nfast_load_local_transition_wait=%d\nfast_load_measure=%d\nfast_load_chat_time=%d\nfast_load_less_model_data=%d\nfast_load_less_touch=%d\nfast_load_less_preload=%d\nfast_load_map_packs=%d\nfast_load_file_filter=%d\nfast_load_less_texture_warmup=%d\n",
-		g_optFastLoad ? 1 : 0, g_optFastLoadPathReuse ? 1 : 0, g_optFastLoadVpkSkip ? 1 : 0,
-		g_optFastLoadAsyncMesh ? 1 : 0, g_optFastLoadAsyncCollide ? 1 : 0, g_optFastLoadAsyncAnims ? 1 : 0,
-		g_optFastLoadWait ? 1 : 0, g_optFastLoadLocalReady ? 1 : 0, g_optFastLoadEarlyView ? 1 : 0, g_optFastLoadLocalTransition ? 1 : 0, g_optFastLoadDiag ? 1 : 0, g_optFastLoadChatTime ? 1 : 0,
-		g_optFastLoadLessModelData?1:0,g_optFastLoadLessTouch?1:0,g_optFastLoadLessPreload?1:0,g_optFastLoadMapPacks?1:0,g_optFastLoadFileFilter?1:0,g_optFastLoadLessTextureWarmup?1:0);
+	FastLoadSaveSettings(f);
 	fprintf(f, "cache_offload_hud=%d\ncache_offload_hud_font=%d\ncache_offload_hud_scale=%d\n",
 		g_optCacheOffloadHud ? 1 : 0, g_cacheHudFont, g_cacheHudScale);
 	fprintf(f, "cache_offload_hud_align=%d\ncache_offload_hud_abs=%d\ncache_offload_hud_x=%d\ncache_offload_hud_y=%d\n",
@@ -4640,31 +4625,7 @@ static bool LoadSettingsClientUxLine(const char* line, bool* hadDirectorHud) {
 	if (sscanf(line, "cache_offload_enabled=%d", &v) == 1) {
 		g_optCacheOffload = v != 0; return true;
 	}
-	if (sscanf(line, "fast_load_master=%d", &v) == 1) { g_optFastLoad = v != 0; return true; }
-	if (sscanf(line, "fast_load_repeat_path=%d", &v) == 1) { g_optFastLoadPathReuse = v != 0; return true; }
-	if (sscanf(line, "fast_load_vpk_skip=%d", &v) == 1) { g_optFastLoadVpkSkip = v != 0; return true; }
-	if (sscanf(line, "fast_load_async=%d", &v) == 1) {
-		if (!g_fastLoadAsyncSplitSeen) {
-			g_optFastLoadAsyncMesh = g_optFastLoadAsyncCollide = v != 0;
-			g_optFastLoadAsyncAnims = false;
-		}
-		return true;
-	}
-	if (sscanf(line, "fast_load_async_mesh=%d", &v) == 1) { g_optFastLoadAsyncMesh = v != 0; g_fastLoadAsyncSplitSeen = true; return true; }
-	if (sscanf(line, "fast_load_async_collide=%d", &v) == 1) { g_optFastLoadAsyncCollide = v != 0; g_fastLoadAsyncSplitSeen = true; return true; }
-	if (sscanf(line, "fast_load_async_anims=%d", &v) == 1) { g_optFastLoadAsyncAnims = v != 0; g_fastLoadAsyncSplitSeen = true; return true; }
-	if (sscanf(line, "fast_load_background_wait=%d", &v) == 1) { g_optFastLoadWait = v != 0; return true; }
-	if (sscanf(line, "fast_load_local_start_wait=%d", &v) == 1) { g_optFastLoadLocalReady = v != 0; return true; }
-	if (sscanf(line, "fast_load_early_view=%d", &v) == 1) { g_optFastLoadEarlyView = v != 0; return true; }
-	if (sscanf(line, "fast_load_local_transition_wait=%d", &v) == 1) { g_optFastLoadLocalTransition = v != 0; return true; }
-	if (sscanf(line, "fast_load_measure=%d", &v) == 1) { g_optFastLoadDiag = v != 0; return true; }
-	if (sscanf(line, "fast_load_chat_time=%d", &v) == 1) { g_optFastLoadChatTime = v != 0; return true; }
-	if (sscanf(line, "fast_load_less_model_data=%d", &v) == 1) { g_optFastLoadLessModelData = v != 0; return true; }
-	if (sscanf(line, "fast_load_less_touch=%d", &v) == 1) { g_optFastLoadLessTouch = v != 0; return true; }
-	if (sscanf(line, "fast_load_less_preload=%d", &v) == 1) { g_optFastLoadLessPreload = v != 0; return true; }
-	if (sscanf(line, "fast_load_map_packs=%d", &v) == 1) { g_optFastLoadMapPacks = v != 0; return true; }
-	if (sscanf(line, "fast_load_file_filter=%d", &v) == 1) { g_optFastLoadFileFilter = v != 0; return true; }
-	if (sscanf(line, "fast_load_less_texture_warmup=%d", &v) == 1) { g_optFastLoadLessTextureWarmup = v != 0; return true; }
+	if (FastLoadLoadSetting(line)) return true;
 	if (sscanf(line, "cache_offload_hud=%d", &v) == 1) { g_optCacheOffloadHud = v != 0; return true; }
 	if (sscanf(line, "cache_offload_hud_font=%d", &v) == 1) { g_cacheHudFont = v; return true; }
 	if (sscanf(line, "cache_offload_hud_scale=%d", &v) == 1) { g_cacheHudScale = v; return true; }
@@ -5148,19 +5109,7 @@ static void LoadSettings() {
 	g_crashGuardClearDecalsLastAt = 0;
 	g_crashGuardClearDecalsImmediate = false;
 	g_optCacheOffload = false;
-	g_optFastLoad = false;
-	g_optFastLoadPathReuse = g_optFastLoadVpkSkip = g_optFastLoadWait = false;
-	g_optFastLoadAsyncMesh = g_optFastLoadAsyncCollide = true;
-	g_optFastLoadAsyncAnims = false;
-	g_fastLoadAsyncSplitSeen = false;
-	g_optFastLoadLocalReady = false;
-	g_optFastLoadEarlyView = false;
-	g_optFastLoadDiag = false;
-	g_optFastLoadChatTime = true;
-	g_optFastLoadLocalTransition = false;
-	g_optFastLoadLessModelData=g_optFastLoadLessTouch=g_optFastLoadLessPreload=false;
-	g_optFastLoadMapPacks=g_optFastLoadFileFilter=false;
-	g_optFastLoadLessTextureWarmup=false;
+	FastLoadResetSettings();
 	g_optCacheOffloadHud = true;
 	g_cacheHudFont = 16; g_cacheHudScale = 100; g_cacheHudAlign = 1;
 	g_cacheHudAbs = false; g_cacheHudOffX = 24; g_cacheHudOffY = 168;
@@ -12744,7 +12693,7 @@ static bool LoadChatSay(DWORD ms) {
 static void LoadChatTimePump(bool loading, bool ingame, bool connected) {
 	static bool armed = false, pending = false;
 	static DWORD start = 0, shownMs = 0, pendingAt = 0;
-	if (!g_optFastLoadChatTime || !g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) {
+	if (!g_fastLoadSettings.chatTime || !g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) {
 		armed = pending = false;
 		return;
 	}
@@ -20919,27 +20868,27 @@ struct FastLoadMenuItem {
 };
 static constexpr FastLoadMenuItem kFastLoadMenuItems[] = {
     {UiId::FastLoadEnabled, L"[1] 总开关 %s", UiId::FastLoadMasterHint,
-     L"总开关开启后，仅已开启的分项生效。模型网格和碰撞异步默认开启，模型动画异步默认关闭。加载计时不依赖总开关，默认开启。", &g_optFastLoad, FastLoadMenuAction::Toggle},
+     L"总开关开启后，仅已开启的分项生效。模型网格和碰撞异步默认开启，模型动画异步默认关闭。加载计时不依赖总开关，默认开启。", &g_fastLoadSettings.enabled, FastLoadMenuAction::Toggle},
     {UiId::FastLoadPaths, L"[2] 重复路径拆分复用 %s", UiId::FastLoadPathsHint,
-     L"加载时反复把资源路径拆成目录、文件名和扩展名。只保存最近一次输入及拆分结果，完全相同时复用；不跳过资源加载，不缓存资源或 VPK 内容。历史单次约 1300 万次处理中，约 1299 万次复用，原生拆分约 1.53 万次。重复越多越可能受益，并非固定提速保证。", &g_optFastLoadPathReuse, FastLoadMenuAction::Toggle},
+     L"加载时反复把资源路径拆成目录、文件名和扩展名。只保存最近一次输入及拆分结果，完全相同时复用；不跳过资源加载，不缓存资源或 VPK 内容。历史单次约 1300 万次处理中，约 1299 万次复用，原生拆分约 1.53 万次。重复越多越可能受益，并非固定提速保证。", &g_fastLoadSettings.pathReuse, FastLoadMenuAction::Toggle},
     {UiId::FastLoadVpk, L"[3] 跳过连续无关 VPK 包 %s", UiId::FastLoadVpkHint,
-     L"目录摘要、命中/未命中判断和连续跳过作为整体启停：排除不可能包含目标的 VPK，一次越过连续无关包；保留原有查找顺序和原生文件确认，不合包、不缓存文件内容。", &g_optFastLoadVpkSkip, FastLoadMenuAction::Toggle},
+     L"目录摘要、命中/未命中判断和连续跳过作为整体启停：排除不可能包含目标的 VPK，一次越过连续无关包；保留原有查找顺序和原生文件确认，不合包、不缓存文件内容。", &g_fastLoadSettings.vpkSkip, FastLoadMenuAction::Toggle},
     {UiId::FastLoadAsyncMesh, L"[4] 模型网格异步加载 %s", UiId::FastLoadAsyncMeshHint,
-     L"加载时异步读取模型网格，结束前等完已提交任务并恢复原来的设置。依赖总开关，默认开启。", &g_optFastLoadAsyncMesh, FastLoadMenuAction::Toggle},
+     L"加载时异步读取模型网格，结束前等完已提交任务并恢复原来的设置。依赖总开关，默认开启。", &g_fastLoadSettings.asyncMesh, FastLoadMenuAction::Toggle},
     {UiId::FastLoadAsyncCollide, L"[5] 碰撞模型异步加载 %s", UiId::FastLoadAsyncCollideHint,
-     L"加载时异步读取碰撞模型，结束前等完已提交任务并恢复原来的设置。依赖总开关，默认开启。", &g_optFastLoadAsyncCollide, FastLoadMenuAction::Toggle},
+     L"加载时异步读取碰撞模型，结束前等完已提交任务并恢复原来的设置。依赖总开关，默认开启。", &g_fastLoadSettings.asyncCollide, FastLoadMenuAction::Toggle},
     {UiId::FastLoadBackground, L"[6] 跳过加载时的失焦等待 %s", UiId::FastLoadBackgroundHint,
-     L"仅在加载且游戏失去焦点时跳过引擎休眠；前台加载通常不受益，加载结束或关闭后恢复原有等待。", &g_optFastLoadWait, FastLoadMenuAction::Toggle},
+     L"仅在加载且游戏失去焦点时跳过引擎休眠；前台加载通常不受益，加载结束或关闭后恢复原有等待。", &g_fastLoadSettings.wait, FastLoadMenuAction::Toggle},
     {UiId::FastLoadEarlyView, L"[7] 提前显示游戏画面 %s", UiId::FastLoadEarlyViewHint,
-     L"客户端原生准备结束后，在服务器仍等人或冻结队伍时先显示场景；不提前解冻、不缩短服务器等待，不代表更早可以操作。等待期间视角可能尚未就位。适用于远端服的客户端机制，服务器插件及特殊模式仍需实测。", &g_optFastLoadEarlyView, FastLoadMenuAction::Toggle},
+     L"客户端原生准备结束后，在服务器仍等人或冻结队伍时先显示场景；不提前解冻、不缩短服务器等待，不代表更早可以操作。等待期间视角可能尚未就位。适用于远端服的客户端机制，服务器插件及特殊模式仍需实测。", &g_fastLoadSettings.earlyView, FastLoadMenuAction::Toggle},
     {UiId::FastLoadLocalReady, L"[8] 取消本地开局固定等待 %s", UiId::FastLoadLocalReadyHint,
-     L"仅自己单人或开房有效，影响全房开局：服务器确认可以开局后，取消额外固定 3 秒倒计时。仍等待队友或原生超时，不跳过资源准备；远端服务器无效。", &g_optFastLoadLocalReady, FastLoadMenuAction::Toggle},
+     L"仅自己单人或开房有效，影响全房开局：服务器确认可以开局后，取消额外固定 3 秒倒计时。仍等待队友或原生超时，不跳过资源准备；远端服务器无效。", &g_fastLoadSettings.localReady, FastLoadMenuAction::Toggle},
     {UiId::FastLoadExperimentsEntry, L"[9] 实验性选项【进入设置】", UiId::FastLoadExperimentsHint,
      L"有效性和可靠性有待进一步证明的实验性功能，点击进入可开启选择并自行测试。", nullptr, FastLoadMenuAction::OpenExperiments},
     {UiId::FastLoadChatTime, L"[1] 加载计时 %s", UiId::FastLoadChatTimeHint,
-     L"从加载画面出现到游戏画面出现，聊天框显示英文 [Skeeto] Finished loading in 和秒数。不依赖总开关，默认开启。提前显示游戏画面开启时，计到画面出现为止。\n此为程序的测量计时，可能不等同于你可感知的实际加载时间。", &g_optFastLoadChatTime, FastLoadMenuAction::Toggle},
+     L"从加载画面出现到游戏画面出现，聊天框显示英文 [Skeeto] Finished loading in 和秒数。不依赖总开关，默认开启。提前显示游戏画面开启时，计到画面出现为止。\n此为程序的测量计时，可能不等同于你可感知的实际加载时间。", &g_fastLoadSettings.chatTime, FastLoadMenuAction::Toggle},
     {UiId::FastLoadDiagnostics, L"[2] 加载诊断 %s", UiId::FastLoadMeasureHint,
-     L"随总开关生效，统计调用次数并抽样计时；比较净收益时关闭，避免混入诊断成本。", &g_optFastLoadDiag, FastLoadMenuAction::Toggle},
+     L"随总开关生效，统计调用次数并抽样计时；比较净收益时关闭，避免混入诊断成本。", &g_fastLoadSettings.diag, FastLoadMenuAction::Toggle},
     {UiId::FastLoadReport, L"[3] 输出统计到控制台", UiId::FastLoadReportHint,
      L"输出当前已收集统计，不开启任何优化。", nullptr, FastLoadMenuAction::Report},
     {UiId::FastLoadReset, L"[4] 清零统计", UiId::FastLoadResetHint,
@@ -20947,21 +20896,21 @@ static constexpr FastLoadMenuItem kFastLoadMenuItems[] = {
 };
 static constexpr FastLoadMenuItem kFastLoadExperimentItems[] = {
     {UiId::FastLoadAsyncAnims, L"[1] 模型动画异步加载 %s", UiId::FastLoadAsyncAnimsHint,
-     L"加载时异步读取模型动画，结束前等完已提交任务并恢复原来的设置。依赖总开关，默认关闭。", &g_optFastLoadAsyncAnims, FastLoadMenuAction::Toggle},
+     L"加载时异步读取模型动画，结束前等完已提交任务并恢复原来的设置。依赖总开关，默认关闭。", &g_fastLoadSettings.asyncAnims, FastLoadMenuAction::Toggle},
     {UiId::FastLoadLessModelData, L"[2] 减少模型强制入缓存 %s", UiId::FastLoadLessModelDataHint,
-     L"仅加载时取消强制把模型数据放入缓存，结束或关闭时还原。", &g_optFastLoadLessModelData, FastLoadMenuAction::Toggle},
+     L"仅加载时取消强制把模型数据放入缓存，结束或关闭时还原。", &g_fastLoadSettings.lessModelData, FastLoadMenuAction::Toggle},
     {UiId::FastLoadLessTouch, L"[3] 减少模型预热 %s", UiId::FastLoadLessTouchHint,
-     L"仅加载时取消主动触碰模型数据，结束或关闭时还原。", &g_optFastLoadLessTouch, FastLoadMenuAction::Toggle},
+     L"仅加载时取消主动触碰模型数据，结束或关闭时还原。", &g_fastLoadSettings.lessTouch, FastLoadMenuAction::Toggle},
     {UiId::FastLoadLessPreload, L"[4] 减少强制预载 %s", UiId::FastLoadLessPreloadHint,
-     L"仅加载时取消客户端强制预载，必需资源仍由引擎决定，结束或关闭时还原。未证明完整净收益；模组或脚本可能改回开启，本功能不会反复强制覆盖。默认关闭。", &g_optFastLoadLessPreload, FastLoadMenuAction::Toggle},
+     L"仅加载时取消客户端强制预载，必需资源仍由引擎决定，结束或关闭时还原。未证明完整净收益；模组或脚本可能改回开启，本功能不会反复强制覆盖。默认关闭。", &g_fastLoadSettings.lessPreload, FastLoadMenuAction::Toggle},
     {UiId::FastLoadLocalTransition, L"[5] 取消本地过关切图等待(Beta) %s", UiId::FastLoadLocalTransitionHint,
-	 L"仅自己单人或开房有效，影响全房：把过关后、开始切图前原生额外等待 8 秒设为 0，仍由引擎正常调度切图。远端服务器需要专门的插件适配，通常无效。\n开启此功能后会造成过关加载背景黑屏，章节统计HUD可以正常显示。", &g_optFastLoadLocalTransition, FastLoadMenuAction::Toggle},
+	 L"仅自己单人或开房有效，影响全房：把过关后、开始切图前原生额外等待 8 秒设为 0，仍由引擎正常调度切图。远端服务器需要专门的插件适配，通常无效。\n开启此功能后会造成过关加载背景黑屏，章节统计HUD可以正常显示。", &g_fastLoadSettings.localTransition, FastLoadMenuAction::Toggle},
     {UiId::FastLoadMapPacks, L"[6] 跳过非当前地图包 %s", UiId::FastLoadMapPacksHint,
-     L"加载时跳过可明确识别的非当前地图/战役 VPK，保留当前战役相关分包及纯材质、模型、音效资源包。不修改或卸载模组；按独立战役互不供资源处理。默认关闭。", &g_optFastLoadMapPacks, FastLoadMenuAction::Toggle},
+     L"加载时跳过可明确识别的非当前地图/战役 VPK，保留当前战役相关分包及纯材质、模型、音效资源包。不修改或卸载模组；按独立战役互不供资源处理。默认关闭。", &g_fastLoadSettings.mapPacks, FastLoadMenuAction::Toggle},
     {UiId::FastLoadFileFilter, L"[7] 更细的文件过滤 %s", UiId::FastLoadFileFilterHint,
-     L"对相邻重复资源路径，复用当前挂载代次中原生已确认的文件查找结果，跳过确定不存在的 VPK；不扫描整包建表，不缓存资源内容或打开结果，保留原生顺序和最终确认。首次查询仍有成本，效果请自行对照。两项 VPK 实验自动使用目录候选机制；默认关闭。", &g_optFastLoadFileFilter, FastLoadMenuAction::Toggle},
+     L"对相邻重复资源路径，复用当前挂载代次中原生已确认的文件查找结果，跳过确定不存在的 VPK；不扫描整包建表，不缓存资源内容或打开结果，保留原生顺序和最终确认。首次查询仍有成本，效果请自行对照。两项 VPK 实验自动使用目录候选机制；默认关闭。", &g_fastLoadSettings.fileFilter, FastLoadMenuAction::Toggle},
     {UiId::FastLoadLessTextureWarmup, L"[8] 减少纹理强制预热 %s", UiId::FastLoadLessTextureWarmupHint,
-     L"仅加载时跳过将托管纹理逐个强制送入显存的预热；纹理读取、创建和正常绘制仍由引擎处理，不改原有变量。可能将部分上传开销推迟到首次看到材质时，进图后可能短暂卡顿。远端可用，效果和可靠性请自行测试；默认关闭。", &g_optFastLoadLessTextureWarmup, FastLoadMenuAction::Toggle},
+     L"仅加载时跳过将托管纹理逐个强制送入显存的预热；纹理读取、创建和正常绘制仍由引擎处理，不改原有变量。可能将部分上传开销推迟到首次看到材质时，进图后可能短暂卡顿。远端可用，效果和可靠性请自行测试；默认关闭。", &g_fastLoadSettings.lessTextureWarmup, FastLoadMenuAction::Toggle},
 };
 static const FastLoadMenuItem* FastLoadMenuItemAt(int sub,int digit,int page=kMenuPageFastLoad) {
     const bool experimental=page==kMenuPageFastLoadExperiments;
@@ -33345,7 +33294,7 @@ static void SkCmd_ViewModelMirror(int* cmd) {
 }
 
 static bool FastLoadAttachFailed() {
-	if (!g_optFastLoad) return false;
+	if (!g_fastLoadSettings.enabled) return false;
 	switch (skload::g_status) {
 	case skload::Status::Unsupported:
 	case skload::Status::Conflict:
@@ -33356,7 +33305,7 @@ static bool FastLoadAttachFailed() {
 	}
 }
 static const wchar_t* FastLoadStatusText() {
-	const auto status=skload::g_status==skload::Status::Off && g_optFastLoad && g_optFastLoadLocalTransition
+	const auto status=skload::g_status==skload::Status::Off && g_fastLoadSettings.enabled && g_fastLoadSettings.localTransition
 		&& g_fastLoadLocalLevel.load(std::memory_order_relaxed)
 		? skload::g_localTransitionWait.status : skload::g_status;
 	switch (status) {
@@ -33469,7 +33418,7 @@ static void FastLoadBeginLocalReady(bool background) {
 }
 static void FastLoadGamePump() {
 	static bool transitionWanted = false;
-	if (!g_optFastLoad
+	if (!g_fastLoadSettings.enabled
 		&& !transitionWanted && !skload::g_localTransitionWait.owned
 		&& !g_fastLoadLocalLevelEdge.load(std::memory_order_acquire)
 		&& !g_fastLoadLocalTransitionPending.load(std::memory_order_acquire)
@@ -33487,19 +33436,19 @@ static void FastLoadGamePump() {
 	const int command = g_fastLoadCommand.exchange(-1, std::memory_order_acq_rel);
 	const int diag = g_fastLoadDiagCommand.exchange(-1, std::memory_order_acq_rel);
 	if(command>=0) {
-		g_optFastLoad=(command&1)!=0;g_optFastLoadPathReuse=(command&2)!=0;
-		g_optFastLoadVpkSkip=(command&4)!=0;
-		g_optFastLoadAsyncMesh=g_optFastLoadAsyncCollide=(command&8)!=0;
-		g_optFastLoadAsyncAnims=(command&256)!=0;
-		g_optFastLoadWait=(command&16)!=0;g_optFastLoadLocalReady=(command&32)!=0;
-		g_optFastLoadEarlyView=(command&64)!=0;skload::g_requestedMode=~0u;
-		g_optFastLoadLocalTransition=(command&128)!=0;
-		g_optFastLoadLessModelData=(command&512)!=0;g_optFastLoadLessTouch=(command&1024)!=0;g_optFastLoadLessPreload=(command&2048)!=0;
-		g_optFastLoadMapPacks=(command&4096)!=0;g_optFastLoadFileFilter=(command&8192)!=0;
-		g_optFastLoadLessTextureWarmup=(command&16384)!=0;
+		g_fastLoadSettings.enabled=(command&1)!=0;g_fastLoadSettings.pathReuse=(command&2)!=0;
+		g_fastLoadSettings.vpkSkip=(command&4)!=0;
+		g_fastLoadSettings.asyncMesh=g_fastLoadSettings.asyncCollide=(command&8)!=0;
+		g_fastLoadSettings.asyncAnims=(command&256)!=0;
+		g_fastLoadSettings.wait=(command&16)!=0;g_fastLoadSettings.localReady=(command&32)!=0;
+		g_fastLoadSettings.earlyView=(command&64)!=0;skload::g_requestedMode=~0u;
+		g_fastLoadSettings.localTransition=(command&128)!=0;
+		g_fastLoadSettings.lessModelData=(command&512)!=0;g_fastLoadSettings.lessTouch=(command&1024)!=0;g_fastLoadSettings.lessPreload=(command&2048)!=0;
+		g_fastLoadSettings.mapPacks=(command&4096)!=0;g_fastLoadSettings.fileFilter=(command&8192)!=0;
+		g_fastLoadSettings.lessTextureWarmup=(command&16384)!=0;
 	}
-	if(diag>=0)g_optFastLoadDiag=diag!=0;
-	const bool wantTransition=SkeetoFeaturesOn() && g_optFastLoad && g_optFastLoadLocalTransition;
+	if(diag>=0)g_fastLoadSettings.diag=diag!=0;
+	const bool wantTransition=SkeetoFeaturesOn() && g_fastLoadSettings.enabled && g_fastLoadSettings.localTransition;
 	const bool levelEdge=g_fastLoadLocalLevelEdge.exchange(false,std::memory_order_acq_rel);
 	const bool transitionPending=g_fastLoadLocalTransitionPending.exchange(false,std::memory_order_acq_rel);
 	if(levelEdge || transitionPending || wantTransition!=transitionWanted) {
@@ -33519,13 +33468,13 @@ static void FastLoadGamePump() {
 			if(transitionPending) local.Begin(module);
 		}
 	}
-	const unsigned vpkWant=SkeetoFeaturesOn()&&g_optFastLoad?((g_optFastLoadMapPacks?1u:0u)|(g_optFastLoadFileFilter?2u:0u)):0u;
+	const unsigned vpkWant=SkeetoFeaturesOn()&&g_fastLoadSettings.enabled?((g_fastLoadSettings.mapPacks?1u:0u)|(g_fastLoadSettings.fileFilter?2u:0u)):0u;
 	skvpkexp::g_controller.Configure(vpkWant);skvpkexp::g_controller.mission=FastLoadVpkMission;
-	const unsigned asyncWant=(g_optFastLoadAsyncMesh?1u:0u)|(g_optFastLoadAsyncCollide?2u:0u)|(g_optFastLoadAsyncAnims?4u:0u);
+	const unsigned asyncWant=(g_fastLoadSettings.asyncMesh?1u:0u)|(g_fastLoadSettings.asyncCollide?2u:0u)|(g_fastLoadSettings.asyncAnims?4u:0u);
 	skload::g_nativeAsyncWant.store(asyncWant,std::memory_order_relaxed);
-	const unsigned mode=SkeetoFeaturesOn()?skload::ConfiguredMode(g_optFastLoad,g_optFastLoadPathReuse,
-		g_optFastLoadVpkSkip||vpkWant!=0,asyncWant!=0,g_optFastLoadWait,g_optFastLoadLocalReady,g_optFastLoadEarlyView,g_optFastLoadDiag,
-		(g_optFastLoadLessModelData?1u:0u)|(g_optFastLoadLessTouch?2u:0u)|(g_optFastLoadLessPreload?4u:0u)|(g_optFastLoadLessTextureWarmup?8u:0u),vpkWant):0u;
+	const unsigned mode=SkeetoFeaturesOn()?skload::ConfiguredMode(g_fastLoadSettings.enabled,g_fastLoadSettings.pathReuse,
+		g_fastLoadSettings.vpkSkip||vpkWant!=0,asyncWant!=0,g_fastLoadSettings.wait,g_fastLoadSettings.localReady,g_fastLoadSettings.earlyView,g_fastLoadSettings.diag,
+		(g_fastLoadSettings.lessModelData?1u:0u)|(g_fastLoadSettings.lessTouch?2u:0u)|(g_fastLoadSettings.lessPreload?4u:0u)|(g_fastLoadSettings.lessTextureWarmup?8u:0u),vpkWant):0u;
 	if(mode&32u)FastLoadBindNativeAsync();
 	skload::g_loadingEdge=FastLoadAsyncEdge;
 	skload::Configure(mode, g_engineVgui);
@@ -33545,11 +33494,11 @@ static void FastLoadGamePump() {
 	snprintf(text,sizeof(text),"[Skeeto Load Texture] active=%d status=%d skipped=%llu failures=%u",texture.installed?1:0,int(texture.status),(unsigned long long)texture.skipped,texture.failures);ConEcho(text);
 	const auto& e=skload::g_loadingExperiments;
 	snprintf(text,sizeof(text),"[Skeeto Load Experiments] data=%d touch=%d preload=%d owned=%d writes=%u restores=%u conflicts=%u failures=%u",
-		g_optFastLoadLessModelData?1:0,g_optFastLoadLessTouch?1:0,g_optFastLoadLessPreload?1:0,e.active?1:0,e.writes,e.restores,e.conflicts,e.failures);ConEcho(text);
+		g_fastLoadSettings.lessModelData?1:0,g_fastLoadSettings.lessTouch?1:0,g_fastLoadSettings.lessPreload?1:0,e.active?1:0,e.writes,e.restores,e.conflicts,e.failures);ConEcho(text);
 	snprintf(text,sizeof(text),"[Skeeto Load Options] master=%d paths=%d vpk=%d mesh=%d collide=%d anim=%d background=%d local_start=%d early_view=%d local_transition=%d diagnostics=%d",
-		g_optFastLoad?1:0,g_optFastLoadPathReuse?1:0,g_optFastLoadVpkSkip?1:0,
-		g_optFastLoadAsyncMesh?1:0,g_optFastLoadAsyncCollide?1:0,g_optFastLoadAsyncAnims?1:0,
-		g_optFastLoadWait?1:0,g_optFastLoadLocalReady?1:0,g_optFastLoadEarlyView?1:0,g_optFastLoadLocalTransition?1:0,g_optFastLoadDiag?1:0);
+		g_fastLoadSettings.enabled?1:0,g_fastLoadSettings.pathReuse?1:0,g_fastLoadSettings.vpkSkip?1:0,
+		g_fastLoadSettings.asyncMesh?1:0,g_fastLoadSettings.asyncCollide?1:0,g_fastLoadSettings.asyncAnims?1:0,
+		g_fastLoadSettings.wait?1:0,g_fastLoadSettings.localReady?1:0,g_fastLoadSettings.earlyView?1:0,g_fastLoadSettings.localTransition?1:0,g_fastLoadSettings.diag?1:0);
 	ConEcho(text);
 	const auto& transition=skload::g_localTransitionWait;
 	snprintf(text,sizeof(text),"[Skeeto Load Transition] active=%d status=%d writes=%u restores=%u failures=%u conflicts=%u local_level=%d",
