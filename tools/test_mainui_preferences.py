@@ -97,6 +97,7 @@ static bool Post(const Job& j,const char* = nullptr,size_t = 0) {
     source += f'#include "{(CORE / "skeeto_ui_text.h").as_posix()}"\n'
     source += f'#include "{(CORE / "skeeto_mainui_services.h").as_posix()}"\n'
     source += f'#include "{(CORE / "skeeto_mainui_layout.h").as_posix()}"\n'
+    source += 'static int g_mainUiButtonLimit=256;\n'
     source += declarations + function(hold_to_fire, "WORD HoldSemiReloadVirtualKey(")
     source += function(proxy, "static int MainUiEngineKeyCode(")
     for marker in ["static void MainUiRefreshBindings(", "static void MainUiShortcutRequest(", "static void MainUiShortcutsPump(", "static bool MainUiBindShortcut("]:
@@ -146,7 +147,7 @@ int main(int argc,char**){
  assert(MainUiServicesOpen(3,nullptr)&&queuedOpen==3);
  assert(!MainUiServicesOpen(5,nullptr)&&!MainUiServicesOpen(-1,nullptr));
  MainUiLayoutReset();assert(!MainUiLayoutHasNavigationHint());
- auto& hint=g_mainUiLayout[g_mainUiLayoutCount++];hint=MainUiLayoutBlank();hint.action=935;
+ auto& hint=g_mainUiAppliedLayout.slots[g_mainUiAppliedLayout.count++];hint=MainUiLayoutBlank();hint.action=935;
  assert(MainUiLayoutHasNavigationHint());hint.visible=0;assert(!MainUiLayoutHasNavigationHint());
  hint.visible=1;hint.opacity=0;assert(!MainUiLayoutHasNavigationHint());
  MainUiLayoutReset();
@@ -174,14 +175,24 @@ int main(int argc,char**){
  assert(MainUiActionGroup(27)==MainUiActionGroup(3));
  assert(MainUiActionGroup(928)==MainUiActionGroup(3)&&MainUiActionGroup(929)==MainUiActionGroup(3));
  // Shareable appearance roundtrip, invalid colors leave the active layout intact.
- MainUiLayoutReset();for(int i=0;i<g_mainUiLayoutCount;++i)assert(g_mainUiLayout[i].action!=935);g_mainUiBackdropRgb=RGB(30,60,90);g_mainUiBackdropFollow=true;g_mainUiBackdrop=35;
- for(int action:{928,929}){assert(MainUiLayoutActionValid(action));for(int i=0;i<g_mainUiLayoutCount;++i)assert(g_mainUiLayout[i].action!=action);}
+ MainUiLayoutReset();for(int i=0;i<g_mainUiAppliedLayout.count;++i)assert(g_mainUiAppliedLayout.slots[i].action!=935);g_mainUiBackdropRgb=RGB(30,60,90);g_mainUiBackdropFollow=true;g_mainUiBackdrop=35;
+ for(int action:{928,929}){assert(MainUiActionKnown(action));for(int i=0;i<g_mainUiAppliedLayout.count;++i)assert(g_mainUiAppliedLayout.slots[i].action!=action);}
  static char body[kMainUiProfileBytes]{};assert(MainUiConfigCapture(body));
  g_mainUiBackdropRgb=0;g_mainUiBackdropFollow=false;assert(MainUiConfigApply(body));
  assert(g_mainUiBackdropRgb==(int)RGB(30,60,90)&&g_mainUiBackdropFollow&&g_mainUiBackdrop==35);
  assert(MainUiBackdropColor(RGB(4,8,12))==RGB(1,2,3));g_mainUiBackdropFollow=false;assert(MainUiBackdropColor(RGB(1,2,3))==RGB(30,60,90));
  assert(MainUiConfigCapture(body));std::string invalid=body;auto pos=invalid.find("backdrop_rgb=");auto end=invalid.find('\n',pos);invalid.replace(pos,end-pos,"backdrop_rgb=16777216");
- int count=g_mainUiLayoutCount;assert(!MainUiConfigApply(invalid.data()));assert(g_mainUiLayoutCount==count&&g_mainUiBackdropRgb==(int)RGB(30,60,90));
+ static char decorProfile[kMainUiProfileBytes];
+ assert(!g_mainUiAppliedLayout.hideDecor);
+ g_mainUiAppliedLayout.hideDecor=true;
+ assert(MainUiConfigCapture(decorProfile));
+ g_mainUiAppliedLayout.hideDecor=false;
+ assert(MainUiConfigApply(decorProfile)&&g_mainUiAppliedLayout.hideDecor);
+ g_mainUiAppliedLayout.hideDecor=false;
+ static char beforeFailure[kMainUiProfileBytes], afterFailure[kMainUiProfileBytes];
+ assert(MainUiConfigCapture(beforeFailure));
+ int count=g_mainUiAppliedLayout.count;assert(!MainUiConfigApply(invalid.data()));assert(g_mainUiAppliedLayout.count==count&&g_mainUiBackdropRgb==(int)RGB(30,60,90));
+ assert(MainUiConfigCapture(afterFailure)&&!strcmp(beforeFailure,afterFailure));
  // Importing someone's scheme must never import their keyboard bindings.
  int key=g_mainUiHomeKey;auto before=bindings;g_mainUiFixedShortcuts=false;assert(MainUiConfigApply(body));assert(g_mainUiHomeKey==key&&bindings==before&&!g_mainUiFixedShortcuts);
  // Local opt-out persists across startup; an older development file missing the key uses fixed defaults.
@@ -214,7 +225,7 @@ int main(int argc,char**){
     with tempfile.TemporaryDirectory(prefix="skeeto-mainui-preferences-") as temp:
         folder = Path(temp)
         (folder / "fixture.cpp").write_text(source, encoding="utf-8")
-        (folder / "run.bat").write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul\nif errorlevel 1 exit /b 1\ncl /nologo /EHsc /std:c++17 /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS fixture.cpp "{CORE / "skeeto_mainui_layout_model.cpp"}" /Fe:fixture.exe /link user32.lib\nif errorlevel 1 exit /b 1\nfixture.exe %*\nexit /b %errorlevel%\n', encoding="utf-8")
+        (folder / "run.bat").write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul\nif errorlevel 1 exit /b 1\ncl /nologo /EHsc /std:c++17 /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS fixture.cpp "{CORE / "skeeto_mainui_layout_model.cpp"}" "{CORE / "skeeto_mainui_layout.cpp"}" /Fe:fixture.exe /link user32.lib\nif errorlevel 1 exit /b 1\nfixture.exe %*\nexit /b %errorlevel%\n', encoding="utf-8")
         subprocess.run(["cmd", "/c", "run.bat", *(["preferences-only"] if args.preferences_only else [])], cwd=folder, check=True)
 
 

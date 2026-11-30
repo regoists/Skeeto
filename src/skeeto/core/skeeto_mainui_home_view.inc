@@ -27,7 +27,7 @@ COLORREF MainUiSlotColor(int preset) {
 	return preset>=0x1000000&&preset<=0x1ffffff?(COLORREF)(preset&0xffffff):preset>=0&&preset<12?colors[preset]:MainUiAccentColor();
 }
 static MainUiLayoutSlot* MainUiLayoutFind(int id) {
-	for(int i=0;i<g_mainUiLayoutCount;++i)if(g_mainUiLayout[i].id==id)return &g_mainUiLayout[i];
+	for(int i=0;i<g_mainUiAppliedLayout.count;++i)if(g_mainUiAppliedLayout.slots[i].id==id)return &g_mainUiAppliedLayout.slots[i];
 	return nullptr;
 }
 static void MainUiHubSelect(int);
@@ -77,11 +77,11 @@ static MainUiSliderCache g_mainUiCvarCache[kMainUiLayoutMax]{};
 static MainUiLayoutSlot* MainUiCustomSliderSlot(int action){
  if(MainUiEditorActive()||g_mainUiPanel!=0)return nullptr;
  if(g_mainUiFlyout==12 && action>=kMainUiCustomItemAction && action<kMainUiCustomItemAction+kMainUiCustomItemMax){int count=0,perPage=MainUiCustomPageSize(),wanted=g_mainUiCustomPage*perPage+action-kMainUiCustomItemAction;
-  for(int i=0;i<g_mainUiLayoutCount;++i){auto& b=g_mainUiLayout[i];if(!b.visible||b.parent!=g_mainUiCustomMenu)continue;if(count++==wanted)return b.action==910?&b:nullptr;}return nullptr;}
+  for(int i=0;i<g_mainUiAppliedLayout.count;++i){auto& b=g_mainUiAppliedLayout.slots[i];if(!b.visible||b.parent!=g_mainUiCustomMenu)continue;if(count++==wanted)return b.action==910?&b:nullptr;}return nullptr;}
  auto* b=MainUiLayoutFind(action);return b&&b->visible&&b->parent<0&&b->action==910?b:nullptr;
 }
 static MainUiSliderCache* MainUiCvarCache(const MainUiLayoutSlot& slot){
- const uintptr_t offset=(uintptr_t)&slot-(uintptr_t)g_mainUiLayout;if(offset>=sizeof(g_mainUiLayout)||offset%sizeof(MainUiLayoutSlot))return nullptr;const int index=(int)(offset/sizeof(MainUiLayoutSlot));if(index>=g_mainUiLayoutCount)return nullptr;
+ const uintptr_t offset=(uintptr_t)&slot-(uintptr_t)g_mainUiAppliedLayout.slots;if(offset>=sizeof(g_mainUiAppliedLayout.slots)||offset%sizeof(MainUiLayoutSlot))return nullptr;const int index=(int)(offset/sizeof(MainUiLayoutSlot));if(index>=g_mainUiAppliedLayout.count)return nullptr;
  auto& cache=g_mainUiCvarCache[index];if(cache.revision!=g_mainUiTextRevision||!cache.initialized){MainUiCvarSpec spec{};bool valid=MainUiCvarParse(slot.parameter,&spec);
   if(!cache.initialized||valid!=cache.valid||strcmp(cache.spec.name,spec.name)||cache.spec.minimum!=spec.minimum||cache.spec.maximum!=spec.maximum||cache.spec.step!=spec.step){unsigned version=cache.version+1;cache=MainUiSliderCache{};cache.version=version;cache.spec=spec;cache.valid=valid;wcscpy_s(cache.number,L"--");}
   cache.revision=g_mainUiTextRevision;cache.initialized=true;
@@ -96,7 +96,7 @@ static bool MainUiPlaybackSlider(int action){
  if(MainUiEditorActive())return false;
  if(g_mainUiPanel==1)return action==929;
  if(g_mainUiPanel!=0)return false;
- if(g_mainUiFlyout==12&&action>=kMainUiCustomItemAction&&action<kMainUiCustomItemAction+kMainUiCustomItemMax){int count=0,wanted=g_mainUiCustomPage*MainUiCustomPageSize()+action-kMainUiCustomItemAction;for(int i=0;i<g_mainUiLayoutCount;++i){const auto& b=g_mainUiLayout[i];if(!b.visible||b.parent!=g_mainUiCustomMenu)continue;if(count++==wanted)return b.action==929;}return false;}
+ if(g_mainUiFlyout==12&&action>=kMainUiCustomItemAction&&action<kMainUiCustomItemAction+kMainUiCustomItemMax){int count=0,wanted=g_mainUiCustomPage*MainUiCustomPageSize()+action-kMainUiCustomItemAction;for(int i=0;i<g_mainUiAppliedLayout.count;++i){const auto& b=g_mainUiAppliedLayout.slots[i];if(!b.visible||b.parent!=g_mainUiCustomMenu)continue;if(count++==wanted)return b.action==929;}return false;}
  auto* b=MainUiLayoutFind(action);return b&&b->visible&&b->parent<0&&b->action==929;
 }
 static void MainUiPlaybackDrag(int action,int x,bool final){
@@ -186,17 +186,17 @@ static void MainUiDrawLayout(bool registration) {
 	auto U=[=](int n){return(int)(n*s+.5f);};int ox=(g_mainUiSw-U(1040))/2,oy=(g_mainUiSh-U(600))/2;
 	int mx=0,my=0,hover=-1;
 	if(!registration&&g_mainUiMouseMode&&!g_mainUiUnderlay.load(std::memory_order_relaxed)&&MainUiMouse(&mx,&my))hover=MainUiHit(mx,my);
-	for(int i=0;i<g_mainUiLayoutCount;++i) {
-		const auto& b=g_mainUiLayout[i];if(!b.visible||b.parent>=0)continue;
+	for(int i=0;i<g_mainUiAppliedLayout.count;++i) {
+		const auto& b=g_mainUiAppliedLayout.slots[i];if(!b.visible||b.parent>=0)continue;
         if(MainUiIsElement(b.action)){if(MainUiElementVisible(b.action)){if(b.action==937)MainUiDrawFriends(b,ox+U(b.x),oy+U(b.y),U(b.w),U(b.h),registration);else if(MainUiIsAccentLine(b.action)){if(!registration)MainUiDrawAccentLine(b,ox+U(b.x),oy+U(b.y),U(b.w),U(b.h));}else if(!registration)MainUiDrawElement(b,ox+U(b.x),oy+U(b.y),U(b.w),U(b.h));}continue;}
 		MainUiDrawSlot(b,ox+U(b.x),oy+U(b.y),U(b.w),U(b.h),registration,hover);
 	}
 }
 static int MainUiCustomChildren(int* indices) {
- int count=0;for(int i=0;i<g_mainUiLayoutCount;++i)if(g_mainUiLayout[i].visible&&g_mainUiLayout[i].parent==g_mainUiCustomMenu)indices[count++]=i;return count;
+ int count=0;for(int i=0;i<g_mainUiAppliedLayout.count;++i)if(g_mainUiAppliedLayout.slots[i].visible&&g_mainUiAppliedLayout.slots[i].parent==g_mainUiCustomMenu)indices[count++]=i;return count;
 }
-static bool MainUiCustomServerList(){if(g_mainUiCustomMenu==217)return true;for(int i=0;i<g_mainUiLayoutCount;++i)if(g_mainUiLayout[i].visible&&g_mainUiLayout[i].parent==g_mainUiCustomMenu&&g_mainUiLayout[i].action==900)return true;return false;}
-static int MainUiCustomPageSize(){if(MainUiCustomServerList())return kMainUiCustomServerPageSize;for(int i=0;i<g_mainUiLayoutCount;++i)if(g_mainUiLayout[i].visible&&g_mainUiLayout[i].parent==g_mainUiCustomMenu&&g_mainUiLayout[i].action==910)return 5;return 9;}
+static bool MainUiCustomServerList(){if(g_mainUiCustomMenu==217)return true;for(int i=0;i<g_mainUiAppliedLayout.count;++i)if(g_mainUiAppliedLayout.slots[i].visible&&g_mainUiAppliedLayout.slots[i].parent==g_mainUiCustomMenu&&g_mainUiAppliedLayout.slots[i].action==900)return true;return false;}
+static int MainUiCustomPageSize(){if(MainUiCustomServerList())return kMainUiCustomServerPageSize;for(int i=0;i<g_mainUiAppliedLayout.count;++i)if(g_mainUiAppliedLayout.slots[i].visible&&g_mainUiAppliedLayout.slots[i].parent==g_mainUiCustomMenu&&g_mainUiAppliedLayout.slots[i].action==910)return 5;return 9;}
 static void MainUiCustomBack() {
  auto* menu=MainUiLayoutFind(g_mainUiCustomMenu);int parent=menu?menu->parent:-1;
  if(parent>=0){g_mainUiCustomMenu=parent;g_mainUiCustomPage=0;g_mainUiFocus=kMainUiCustomItemAction;}
@@ -210,7 +210,7 @@ static bool MainUiCustomDispatch(int action) {
  if(action==319){g_mainUiCustomPage=(g_mainUiCustomPage+1)%((count+perPage-1)/perPage? (count+perPage-1)/perPage:1);g_mainUiFocus=kMainUiCustomItemAction;return true;}
  if(action<kMainUiCustomItemAction||action>=kMainUiCustomItemAction+kMainUiCustomItemMax)return false;
  int at=g_mainUiCustomPage*perPage+action-kMainUiCustomItemAction;if(at>=count)return true;
- int id=g_mainUiLayout[indices[at]].id;if(g_mainUiLayout[indices[at]].action==910)return true;g_mainUiFlyout=-1;
+ int id=g_mainUiAppliedLayout.slots[indices[at]].id;if(g_mainUiAppliedLayout.slots[indices[at]].action==910)return true;g_mainUiFlyout=-1;
  MainUiLayoutDispatch(id);return true;
 }
 static void MainUiDrawCustomFlyout(bool registration) {
@@ -230,7 +230,7 @@ static void MainUiDrawCustomFlyout(bool registration) {
  }
  if(servers){
   const int cols=2,gap=24,colW=(984-gap)/2,listY=140,pitch=33,rowH=31;
-  for(int i=0;i<perPage&&g_mainUiCustomPage*perPage+i<count;++i){const auto& b=g_mainUiLayout[indices[g_mainUiCustomPage*perPage+i]];
+  for(int i=0;i<perPage&&g_mainUiCustomPage*perPage+i<count;++i){const auto& b=g_mainUiAppliedLayout.slots[indices[g_mainUiCustomPage*perPage+i]];
    const int col=i%cols,row=i/cols;
    MainUiDrawSlot(b,x+U(12+col*(colW+gap)),oy+U(listY+row*pitch),U(colW),U(rowH),registration,hover,kMainUiCustomItemAction+i);}
   const int fy=oy+U(510),btnW=234,btnGap=16;int bx=x+U(12);
@@ -240,7 +240,7 @@ static void MainUiDrawCustomFlyout(bool registration) {
   bx+=U(btnW+btnGap);chrome.id=318;MainUiDrawSlot(chrome,bx,fy,U(btnW),U(32),registration,hover,-1,-1,UiText(UiId::MainUiCustomBack,L"返回上级"));
   if(pages>1){bx+=U(btnW+btnGap);chrome.id=319;MainUiDrawSlot(chrome,bx,fy,U(btnW),U(32),registration,hover,-1,-1,UiText(UiId::MainUiCustomNext,L"下一页"));}
  }else{
-  for(int i=0;i<perPage&&g_mainUiCustomPage*perPage+i<count;++i){const auto& b=g_mainUiLayout[indices[g_mainUiCustomPage*perPage+i]];
+  for(int i=0;i<perPage&&g_mainUiCustomPage*perPage+i<count;++i){const auto& b=g_mainUiAppliedLayout.slots[indices[g_mainUiCustomPage*perPage+i]];
    MainUiDrawSlot(b,x+U(18),y+U(53+i*(perPage==5?60:36)),U(b.action==910?(b.w<320?b.w:320):692),U(b.action==910?36:perPage==5?56:32),registration,hover,kMainUiCustomItemAction+i);}
   MainUiLayoutSlot back=MainUiLayoutBlank();back.id=318;back.font=0;
   MainUiDrawSlot(back,x+U(18),oy+U(514),U(316),U(32),registration,hover,-1,-1,UiText(UiId::MainUiCustomBack,L"返回上级"));

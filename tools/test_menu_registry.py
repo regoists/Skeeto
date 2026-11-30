@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PROXY = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8")
-LAYOUT = (ROOT / "src/skeeto/core/skeeto_mainui_layout.h").read_text(encoding="utf-8")
+LAYOUT = (ROOT / "src/skeeto/core/skeeto_mainui_layout.cpp").read_text(encoding="utf-8")
 EDITOR = (ROOT / "src/skeeto/core/skeeto_mainui_editor.cpp").read_text(encoding="utf-8")
 
 
@@ -465,7 +465,7 @@ allowed_ids = (
 )
 assert len(action_ids) == len(set(action_ids)), "duplicate persisted main-menu action id"
 assert set(action_ids) == allowed_ids, "serialized action ids changed; review current.hud compatibility"
-assert "static bool MainUiLayoutActionValid(int action) { return MainUiActionKnown(action); }" in LAYOUT
+assert "good=draft.seen[i]&&MainUiActionKnown(b.action)" in LAYOUT
 assert "for (const auto& item : kMainUiActions) if (item.action == action) return true;" in EDITOR
 assert "static_assert(MainUiActionCatalogUnique()" in EDITOR
 

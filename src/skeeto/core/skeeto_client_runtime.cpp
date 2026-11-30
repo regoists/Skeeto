@@ -2383,6 +2383,7 @@ static bool g_mainUiBackdropFollow=false;
 static int g_mainUiBackdropRgb=0;
 static int g_mainUiBackdrop = 0; // 0 = text-only; 100 = original panel opacity.
 #include "skeeto_mainui_layout.h"
+static int g_mainUiButtonLimit = 256;
 static std::atomic_bool g_mainUiMenuContext{false}; // Published by Paint; worker only reads.
 static std::atomic_bool g_mainUiInputReady{false};
 static bool g_optBackgroundRandomStart = false;
@@ -32267,11 +32268,11 @@ static void MainUiDispatch(int action) {
     case 580:g_mainUiTextAutoScale=!g_mainUiTextAutoScale;MainUiSettingsChanged();break;
     case 581:g_mainUiShowLogo=!g_mainUiShowLogo;MainUiSettingsChanged();break;
     case 582:g_mainUiShowAccentLine=!g_mainUiShowAccentLine;MainUiSettingsChanged();break;
-    case 583:g_mainUiHomeDecor=!g_mainUiHomeDecor;MainUiSettingsChanged();break;
+    case 583:g_mainUiAppliedLayout.hideDecor=!g_mainUiAppliedLayout.hideDecor;MainUiSettingsChanged();break;
     case 537:g_mainUiCareerPage=(g_mainUiCareerPage+4)%5;++g_mainUiTextRevision;break;
     case 538:g_mainUiCareerPage=(g_mainUiCareerPage+1)%5;++g_mainUiTextRevision;break;
     case 539:CareerArchiveRefresh();g_mainUiCareerReadAt=GetTickCount();++g_mainUiTextRevision;break;
-    case 528: {const int next=g_mainUiButtonLimit==256?512:256;if(g_mainUiLayoutCount<=next){g_mainUiButtonLimit=next;MainUiSettingsChanged();}break;}
+    case 528: {const int next=g_mainUiButtonLimit==256?512:256;if(g_mainUiAppliedLayout.count<=next){g_mainUiButtonLimit=next;MainUiSettingsChanged();}break;}
 	case 27: g_mainUiBackgroundOnly.store(true,std::memory_order_relaxed);g_mainUiRequest.store(4,std::memory_order_release);break;
 	case 928: {const auto state=SkeetoBackgroundGetPlayback();if(state.available)SkeetoBackgroundSetPaused(!state.paused);break;}
 	case 929: break;
@@ -32298,7 +32299,7 @@ static bool MainUiActionAllowed(int action,bool keyboard) {
  if(action>=10000&&action<50000)return !MainUiEditorActive()&&MainUiFriendHitAllowed(action);
 	if (MainUiEditorActive()) return MainUiEditorHitAllowed(action);
 	if(action==208)return true;
-	if(action==528&&g_mainUiButtonLimit==512&&g_mainUiLayoutCount>256)return false;
+	if(action==528&&g_mainUiButtonLimit==512&&g_mainUiAppliedLayout.count>256)return false;
 	if(g_mainUiFlyout==12)return (action>=330&&action<352)||action==318||action==319||action==320||action==321||(!keyboard&&action==g_mainUiCustomMenu);
 	if(g_mainUiPanel==0 && g_mainUiFlyout>=0){auto* b=MainUiLayoutFind(action);if(b)action=b->action;}
 	if ((action==15 || action==24) && (!g_optBackgroundEngine
@@ -32453,16 +32454,16 @@ static void MainUiServerPresentation(const MainUiLayoutSlot& b,const wchar_t** n
 
 bool MainUiEditorCopyLayout(MainUiLayoutSlot (&draft)[kMainUiLayoutMax], int& count, bool& decor) {
     if (!g_mainUiInputReady.load(std::memory_order_relaxed)) return false;
-    memcpy(draft, g_mainUiLayout, sizeof(draft));
-    count = g_mainUiLayoutCount;
-    decor = g_mainUiHomeDecor;
+    memcpy(draft, g_mainUiAppliedLayout.slots, sizeof(draft));
+    count = g_mainUiAppliedLayout.count;
+    decor = !g_mainUiAppliedLayout.hideDecor;
     return true;
 }
 
 void MainUiEditorApplyLayout(const MainUiLayoutSlot (&draft)[kMainUiLayoutMax], int count, bool decor, bool resetBackdrop) {
-    memcpy(g_mainUiLayout, draft, sizeof(g_mainUiLayout));
-    g_mainUiLayoutCount = count;
-    g_mainUiHomeDecor = decor;
+    memcpy(g_mainUiAppliedLayout.slots, draft, sizeof(g_mainUiAppliedLayout.slots));
+    g_mainUiAppliedLayout.count = count;
+    g_mainUiAppliedLayout.hideDecor = !decor;
     if (resetBackdrop) g_mainUiBackdrop = 0;
 }
 
@@ -32677,7 +32678,7 @@ static void MainUiDrawHome(bool registerButtons) {
                 button(rx+U(28),oy+U(328),rw-U(56),U(36),532,UiText(g_mainUiShowGameName?UiId::MainUiGameNameOn:UiId::MainUiGameNameOff,g_mainUiShowGameName?L"署名标识：显示":L"署名标识：隐藏"));
                             button(rx+U(28),oy+U(372),rw-U(56),U(36),581,UiText(g_mainUiShowLogo?UiId::MainUiLogoOn:UiId::MainUiLogoOff,g_mainUiShowLogo?L"左上角 Skeeto 标识：显示":L"左上角 Skeeto 标识：隐藏"));
                 button(rx+U(28),oy+U(416),rw-U(56),U(36),582,UiText(g_mainUiShowAccentLine?UiId::MainUiAccentLineOn:UiId::MainUiAccentLineOff,g_mainUiShowAccentLine?L"标识下方色条：显示":L"标识下方色条：隐藏"));
-                button(rx+U(28),oy+U(460),rw-U(56),U(36),583,UiText(g_mainUiHomeDecor?UiId::MainUiEditorDecorOn:UiId::MainUiEditorDecorOff,g_mainUiHomeDecor?L"主菜单欢迎文字：开":L"主菜单欢迎文字：关"));
+                button(rx+U(28),oy+U(460),rw-U(56),U(36),583,UiText(!g_mainUiAppliedLayout.hideDecor?UiId::MainUiEditorDecorOn:UiId::MainUiEditorDecorOff,!g_mainUiAppliedLayout.hideDecor?L"主菜单欢迎文字：开":L"主菜单欢迎文字：关"));
             }else if(g_mainUiSettingsPage==2){
                 const UiTextEntry labels[]={{UiId::MainUiBindNative,L"原版主菜单：%s"},{UiId::MainUiBindHome,L"Skeeto 主菜单：%s"},{UiId::MainUiBindEditor,L"编辑模式：%s"}};
                 const int keys[]={g_mainUiNativeKey,g_mainUiHomeKey,g_mainUiEditKey};static wchar_t keyText[3][96]{};

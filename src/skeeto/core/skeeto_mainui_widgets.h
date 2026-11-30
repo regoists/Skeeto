@@ -14,7 +14,7 @@ static const wchar_t* MainUiElementText(int action) {
  }return L"";
 }
 static bool MainUiElementVisible(int action){
- if(action==930||action==931)return g_mainUiHomeDecor&&g_mainUiFlyout<0;
+ if(action==930||action==931)return !g_mainUiAppliedLayout.hideDecor&&g_mainUiFlyout<0;
  if(action==932)return g_mainUiShowLogo;if(action==933)return g_mainUiShowVersion;
  if(action==934)return g_mainUiShowGameName;if(action==935)return g_mainUiShowHints;
  if(action==936)return g_mainUiNotice!=0;if(action==938)return g_mainUiShowAccentLine;return g_mainUiFlyout<0;
@@ -106,7 +106,7 @@ static int MainUiFriendAvatar(int row){
 
 static int g_mainUiFriendPages[600+kMainUiLayoutMax]{};
 static void MainUiFriendsNext(int id){if(id>=0&&id<600+kMainUiLayoutMax)g_mainUiFriendPages[id]=(g_mainUiFriendPages[id]+1)%16;}
-static bool MainUiFriendHitAllowed(int action){int id=(action-10000)/32,row=(action-10000)%32;if(g_mainUiPanel!=0||g_mainUiFlyout>=0||(row>=g_mainUiFriendCount&&row!=30&&row!=31))return false;for(int i=0;i<g_mainUiLayoutCount;++i){const auto& b=g_mainUiLayout[i];if(b.id==id&&b.action==937&&b.visible&&b.parent<0)return true;}return false;}
+static bool MainUiFriendHitAllowed(int action){int id=(action-10000)/32,row=(action-10000)%32;if(g_mainUiPanel!=0||g_mainUiFlyout>=0||(row>=g_mainUiFriendCount&&row!=30&&row!=31))return false;for(int i=0;i<g_mainUiAppliedLayout.count;++i){const auto& b=g_mainUiAppliedLayout.slots[i];if(b.id==id&&b.action==937&&b.visible&&b.parent<0)return true;}return false;}
 static void MainUiDrawFriends(const MainUiLayoutSlot& b,int x,int y,int w,int h,bool registration){
  if(w<1||h<12)return;
  if(!registration)MainUiFriendsSample();float scale=(g_mainUiSw-48.f)/1040.f;float vertical=(g_mainUiSh-48.f)/600.f;if(vertical<scale)scale=vertical;int fontPx=MainUiElementPixels(b,scale);if(fontPx>h)fontPx=h;if(fontPx<12)fontPx=12;if(fontPx>192)fontPx=192;fontPx=(fontPx+1)&~1;int rowH=fontPx+8,titleH=fontPx+6;if(titleH>h)titleH=h;unsigned long font=registration?0:MainUiElementFont(fontPx);

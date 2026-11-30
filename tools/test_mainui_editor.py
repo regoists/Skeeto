@@ -14,9 +14,11 @@ HOST = r"""
 #include "skeeto_surf_helpers.h"
 #include "skeeto_ui_text.h"
 #include "skeeto_mainui_layout.h"
+#include "skeeto_mainui_services.h"
 
 #include <cassert>
 
+static int g_mainUiButtonLimit=256;
 HWND g_gameHwnd = nullptr;
 static int g_mainUiSw = 1024, g_mainUiSh = 768, g_mainUiFocus = 0;
 static int g_mainUiPanel = 0, g_mainUiFlyout = -1, g_mainUiPressed = -1, g_mainUiBackdrop = 40;
@@ -54,8 +56,8 @@ MainUiTextResult MainUiServicesTakeText(MainUiTextRequest, wchar_t*, int) { retu
 CASES = r"""
 int main() {
     MainUiLayoutReset();
-    const int savedCount = g_mainUiLayoutCount;
-    const int savedWidth = g_mainUiLayout[0].w;
+    const int savedCount = g_mainUiAppliedLayout.count;
+    const int savedWidth = g_mainUiAppliedLayout.slots[0].w;
     assert(savedCount > 0);
 
     MainUiEditorBegin();
@@ -76,15 +78,15 @@ int main() {
     MainUiEditorAction(732);
     assert(!MainUiEditorTextActive());
     MainUiEditorAction(710);
-    assert(g_mainUiLayout[0].w == savedWidth);
+    assert(g_mainUiAppliedLayout.slots[0].w == savedWidth);
     MainUiEditorBack();
-    assert(!MainUiEditorActive() && saves == 0 && g_mainUiLayout[0].w == savedWidth);
+    assert(!MainUiEditorActive() && saves == 0 && g_mainUiAppliedLayout.slots[0].w == savedWidth);
 
     MainUiEditorBegin();
     MainUiEditorAction(710);
     MainUiEditorAction(724);
     assert(!MainUiEditorActive() && saves == 1);
-    assert(g_mainUiLayoutCount == savedCount && g_mainUiLayout[0].w == savedWidth + 10);
+    assert(g_mainUiAppliedLayout.count == savedCount && g_mainUiAppliedLayout.slots[0].w == savedWidth + 10);
     assert(g_mainUiInputSeed && g_mainUiFocus == -1 && g_mainUiPressed == -1);
 
     MainUiEditorBegin();
@@ -92,7 +94,7 @@ int main() {
     assert(g_mainUiBackdrop == 40);
     MainUiEditorAction(724);
     assert(!MainUiEditorActive() && saves == 2 && g_mainUiBackdrop == 0);
-    assert(g_mainUiLayout[0].w == savedWidth);
+    assert(g_mainUiAppliedLayout.slots[0].w == savedWidth);
     puts("PASS: linked editor readiness, hit regions, picker/text input gates, cancel, apply and default layout");
 }
 """
@@ -113,7 +115,7 @@ def main():
         (folder / "run.bat").write_text(
             f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul\n'
             f'if errorlevel 1 exit /b 1\n'
-            f'cl /nologo /EHsc /std:c++17 /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /I"{CORE}" fixture.cpp "{editor}" "{CORE / "skeeto_mainui_layout_model.cpp"}" '
+            f'cl /nologo /EHsc /std:c++17 /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /I"{CORE}" fixture.cpp "{editor}" "{CORE / "skeeto_mainui_layout_model.cpp"}" "{CORE / "skeeto_mainui_layout.cpp"}" '
             f'/Fe:fixture.exe /link user32.lib\nif errorlevel 1 exit /b 1\nfixture.exe\nexit /b %errorlevel%\n',
             encoding="utf-8",
         )

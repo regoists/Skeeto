@@ -40,12 +40,15 @@ int SkeetoBackgroundFitMode(){return 0;}
         source += block(cpp, pattern)
     source += r'''
 struct MainUiLayoutSlot{int id,action,parent,visible;};
-static MainUiLayoutSlot g_mainUiLayout[]={{709,929,-1,1},{710,928,-1,1},{711,929,800,1}};
-static int g_mainUiLayoutCount=3,g_mainUiPanel=0,g_mainUiFlyout=-1,g_mainUiCustomPage=0,g_mainUiCustomMenu=800;
+static struct {
+ MainUiLayoutSlot slots[3]={{709,929,-1,1},{710,928,-1,1},{711,929,800,1}};
+ int count=3;
+} g_mainUiAppliedLayout;
+static int g_mainUiPanel=0,g_mainUiFlyout=-1,g_mainUiCustomPage=0,g_mainUiCustomMenu=800;
 static bool g_mainUiEditing=false;
 static bool MainUiEditorActive(){return g_mainUiEditing;}
 static int MainUiCustomPageSize(){return 9;}
-static MainUiLayoutSlot* MainUiLayoutFind(int id){for(auto& b:g_mainUiLayout)if(b.id==id)return &b;return nullptr;}
+static MainUiLayoutSlot* MainUiLayoutFind(int id){for(auto& b:g_mainUiAppliedLayout.slots)if(b.id==id)return &b;return nullptr;}
 struct Button{int x0,y0,x1,y1,action;};static Button g_mainUiButtons[]={{0,0,240,46,709}};
 static int g_mainUiButtonCount=1,g_mainUiPlaybackDragId=-1;static double g_mainUiPlaybackFraction=0;
 static std::atomic_int g_backgroundPauseRequest{-1};
@@ -100,7 +103,7 @@ int main(){
  MainUiPlaybackStep(709,-1);PlaybackSeekRequest(&target);assert(target==50000000);
  g_mainUiFlyout=12;assert(MainUiPlaybackSlider(kMainUiCustomItemAction));g_mainUiEditing=true;assert(!MainUiPlaybackSlider(kMainUiCustomItemAction));g_mainUiEditing=false;
  g_mainUiPanel=1;assert(MainUiPlaybackSlider(929)&&!MainUiPlaybackSlider(928)&&!MainUiPlaybackSlider(kMainUiCustomItemAction));g_mainUiPanel=2;assert(!MainUiPlaybackSlider(929));g_mainUiPanel=0;
- g_mainUiLayout[2].visible=0;assert(!MainUiPlaybackSlider(kMainUiCustomItemAction));g_mainUiLayout[2].visible=1;g_mainUiFlyout=-1;
+ g_mainUiAppliedLayout.slots[2].visible=0;assert(!MainUiPlaybackSlider(kMainUiCustomItemAction));g_mainUiAppliedLayout.slots[2].visible=1;g_mainUiFlyout=-1;
  g_playbackSeekable=false;const unsigned unavailable=g_seekEpoch;MainUiPlaybackDrag(709,240,true);assert(g_seekEpoch==unavailable);g_playbackSeekable=true;
  // Console callback only publishes bounded intent, without touching playback.
  int command[]={1,0};SkCmd_BackgroundPause(command);assert(g_backgroundPauseRequest==2);
