@@ -14,7 +14,7 @@
 | `expanded_tu` | proxy + 直接或嵌套的 `skeeto_*.inc` 展开（度量脚本口径） | **5** | 入口薄度的回归指标 |
 | `feature_incs` | 被 proxy 吸入的功能 `.inc` 数 | **0** | 0（生成物除外） |
 | `bus_physical` / `bus_expanded_tu` | `skeeto_client_runtime.cpp` 物理行数 / 按同一口径展开 | **51,474 / 51,723** | 主度量，随完整模块迁出降至 ≤12k 级 |
-| `bridge` | `skeeto_proxy_bridge.h` | 引擎/Surf 各有契约头，桥仍有 `g_optFastLoad*` 等业务声明 | 只留跨 TU 内核符号 |
+| `bridge` | `skeeto_proxy_bridge.h` | 引擎与 Surface 各有契约头。已清理无外部消费者的声明及模块头中的重复声明，菜单与部分共享状态仍经桥接 | 只留跨 TU 内核符号 |
 
 检查结构进度时，以 `bus_expanded_tu` 为主，并记录每次迁出的状态、入口、清理及设置归属。基线 `1afbe27` 的 proxy 为 71,156 个物理行，核心 DLL 编译源从 12 个增至 60 个。度量脚本展开匹配的 `.inc`。主菜单首页的布局绘制和动作分发仍通过 `skeeto_mainui_home_view.inc` 参与总线编译。`build.bat` 通过 MSBuild 追踪编译和链接输入，核心源清单在 `Skeeto.Core.vcxproj`。
 

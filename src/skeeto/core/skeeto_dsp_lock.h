@@ -1,6 +1,9 @@
 #pragma once
 #include <Windows.h>
 
+extern bool g_optClientDspLock;
+extern bool g_optClientDspOff;
+
 void DspLockPump();
 void DspLockApplyOff(bool on);
 bool DspLockShowVolume(float* out);

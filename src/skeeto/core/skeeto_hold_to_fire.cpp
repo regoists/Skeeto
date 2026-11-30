@@ -440,13 +440,13 @@ static void HoldSemiAutoReloadTick(bool reloadActive, DWORD now) {
 // flag. That hook needs a thread that pumps messages, which the game's render thread does not do, so
 // it gets its own small thread created on first use. That thread touches no engine API and only ever
 // stores one bool; the feature itself stays entirely on the game/Paint thread.
-std::atomic_bool g_holdSemiPhysDown{false};
+static std::atomic_bool g_holdSemiPhysDown{false};
 std::atomic_bool g_holdSemiHookAlive{false};
-std::atomic_bool g_holdSemiHookRun{false};
-std::atomic_uint g_holdSemiHookEvents{0};
-HANDLE g_holdSemiHookThread = nullptr;
-HHOOK g_holdSemiMouseHook = nullptr;
-std::atomic<DWORD> g_holdSemiHookTid{0};
+static std::atomic_bool g_holdSemiHookRun{false};
+static std::atomic_uint g_holdSemiHookEvents{0};
+static HANDLE g_holdSemiHookThread = nullptr;
+static HHOOK g_holdSemiMouseHook = nullptr;
+static std::atomic<DWORD> g_holdSemiHookTid{0};
 
 static LRESULT CALLBACK HoldSemiMouseProc(int code, WPARAM wp, LPARAM lp) {
 	if (code == HC_ACTION && lp) {
