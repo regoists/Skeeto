@@ -11,7 +11,7 @@ from test_chapstats_pages import ROOT, block
 
 def run():
     cpp = (ROOT / 'src/skeeto/core/skeeto_background.cpp').read_text(encoding='utf-8-sig')
-    home_view = (ROOT / 'src/skeeto/core/skeeto_mainui_home_view.inc').read_text(encoding='utf-8-sig')
+    home_view = (ROOT / 'src/skeeto/core/skeeto_mainui_home_view.cpp').read_text(encoding='utf-8-sig')
     sliders = (ROOT / 'src/skeeto/core/skeeto_mainui_sliders.cpp').read_text(encoding='utf-8-sig')
     proxy = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
     source = r'''
@@ -61,9 +61,13 @@ static void ConEcho(const char*){++echoes;}
 static int CmdArgC(const int* cmd){return cmd[0];}
 static bool SkCmdParseBoundedAt(const int* cmd,int,int lo,int hi,int* out){if(cmd[1]<lo||cmd[1]>hi)return false;*out=cmd[1];return true;}
 '''
-    source += '\n'.join(line for line in home_view.splitlines() if line.startswith('static constexpr int kMainUiCustomItem')) + '\n'
+    host = (ROOT / 'src/skeeto/core/skeeto_mainui_home_view.h').read_text(encoding='utf-8-sig')
+    source += '\n'.join(line for line in host.splitlines() if line.startswith('constexpr int kMainUiCustomItem')) + '\n'
     for name in ['MainUiPlaybackSlider', 'MainUiPlaybackStep']:
-        source += block(home_view, r'^static (?:bool|void) ' + name + r'\(')
+        route = block(home_view, r'^(?:bool|void) ' + name + r'\(')
+        for field in ('panel','flyout','customPage','customMenu'):
+            route = route.replace(f'g_mainUiHomeState.{field}', f'g_mainUi{field[0].upper()}{field[1:]}')
+        source += route
     source += block(sliders, r'^void MainUiPlaybackDrag\(')
     source += block(proxy, r'^static void SkCmd_BackgroundPause\(')
     source += r'''

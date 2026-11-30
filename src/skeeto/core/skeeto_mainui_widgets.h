@@ -1,7 +1,7 @@
 // Main-menu-only text and Steam friends components. Paint owns all state.
 #pragma once
 
-static const wchar_t* MainUiElementText(int action) {
+const wchar_t* MainUiElementText(int action) {
  static wchar_t version[32]{};if(!version[0])swprintf_s(version,L"v%s",SKEETO_VERSION_W);
  switch(action){
  case 930:return UiText(UiId::MainUiWelcome,L"Welcome to Skeeto");
@@ -13,7 +13,7 @@ static const wchar_t* MainUiElementText(int action) {
  case 938:return UiText(UiId::MainUiElementAccentLine,L"标识色条");
  }return L"";
 }
-static bool MainUiElementVisible(int action){
+bool MainUiElementVisible(int action){
  if(action==930||action==931)return !g_mainUiAppliedLayout.hideDecor&&g_mainUiFlyout<0;
  if(action==932)return g_mainUiShowLogo;if(action==933)return g_mainUiShowVersion;
  if(action==934)return g_mainUiShowGameName;if(action==935)return g_mainUiShowHints;
@@ -32,14 +32,14 @@ unsigned long MainUiElementFont(int px){
  }return valid[slot]?fonts[slot]:g_mainUiFonts[2];
 }
 int MainUiElementPixels(const MainUiLayoutSlot& b,float scale){int base=b.font>=1008&&b.font<=1096?b.font-1000:b.font==0?14:b.font==2?30:22;return (int)(base*(g_mainUiTextAutoScale?scale:1.f)+.5f);}
-static void MainUiDrawElement(const MainUiLayoutSlot& b,int x,int y,int w,int h){
+void MainUiDrawElement(const MainUiLayoutSlot& b,int x,int y,int w,int h){
  float scale=(g_mainUiSw-48.f)/1040.f;float v=(g_mainUiSh-48.f)/600.f;if(v<scale)scale=v;
  int px=MainUiElementPixels(b,scale);if(px>h)px=h;unsigned long font=MainUiElementFont(px);
  const wchar_t* text=b.paramText[0]?b.paramText:b.text[0]?b.text:MainUiElementText(b.action);
  if(b.action==936&&!b.paramText[0]&&!b.text[0])text=g_mainUiNotice==5?UiText(UiId::MainUiHubIoError,L"文件读取、写入或打开失败；请检查路径、文件与权限。"):g_mainUiNotice==3?UiText(UiId::MainUiHubBusy,L"任务队列忙；请稍后重试。"):g_mainUiNotice==4?UiText(UiId::MainUiProfileApplied,L"主菜单方案已应用。"):g_mainUiNotice==2?UiText(UiId::MainUiEditorInvalid,L"内容无效或超长；请检查动作参数或主菜单方案格式。"):UiText(UiId::MainUiNativeUnavailable,L"原生入口未通过兼容核验；可从原版主菜单入口操作。");
  MainUiText(font,x,y,MainUiSlotColor(b.color),text,w);
 }
-static void MainUiDrawAccentLine(const MainUiLayoutSlot& b,int x,int y,int w,int h){
+void MainUiDrawAccentLine(const MainUiLayoutSlot& b,int x,int y,int w,int h){
  if(w<1||h<1)return;COLORREF c=MainUiSlotColor(b.color);int alpha=b.opacity<0?255:MulDiv(255,b.opacity,100);if(alpha<=0)return;
  SurfColor(GetRValue(c),GetGValue(c),GetBValue(c),alpha);SurfFill(x,y,x+w,y+h);
 }
@@ -107,7 +107,7 @@ static int MainUiFriendAvatar(int row){
 static int g_mainUiFriendPages[600+kMainUiLayoutMax]{};
 static void MainUiFriendsNext(int id){if(id>=0&&id<600+kMainUiLayoutMax)g_mainUiFriendPages[id]=(g_mainUiFriendPages[id]+1)%16;}
 static bool MainUiFriendHitAllowed(int action){int id=(action-10000)/32,row=(action-10000)%32;if(g_mainUiPanel!=0||g_mainUiFlyout>=0||(row>=g_mainUiFriendCount&&row!=30&&row!=31))return false;for(int i=0;i<g_mainUiAppliedLayout.count;++i){const auto& b=g_mainUiAppliedLayout.slots[i];if(b.id==id&&b.action==937&&b.visible&&b.parent<0)return true;}return false;}
-static void MainUiDrawFriends(const MainUiLayoutSlot& b,int x,int y,int w,int h,bool registration){
+void MainUiDrawFriends(const MainUiLayoutSlot& b,int x,int y,int w,int h,bool registration){
  if(w<1||h<12)return;
  if(!registration)MainUiFriendsSample();float scale=(g_mainUiSw-48.f)/1040.f;float vertical=(g_mainUiSh-48.f)/600.f;if(vertical<scale)scale=vertical;int fontPx=MainUiElementPixels(b,scale);if(fontPx>h)fontPx=h;if(fontPx<12)fontPx=12;if(fontPx>192)fontPx=192;fontPx=(fontPx+1)&~1;int rowH=fontPx+8,titleH=fontPx+6;if(titleH>h)titleH=h;unsigned long font=registration?0:MainUiElementFont(fontPx);
  int rows=(h-titleH)/rowH;if(rows<0)rows=0;if(rows>6)rows=6;if(rows>g_mainUiFriendCount)rows=g_mainUiFriendCount;g_mainUiFriendVisibleRows=rows;int arrowW=fontPx+6;if(arrowW>w)arrowW=w;int pages=rows?(g_mainUiFriendCount+rows-1)/rows:1;if(pages<1)pages=1;int page=g_mainUiFriendPages[b.id]%pages,first=page*rows;

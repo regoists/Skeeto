@@ -10,14 +10,14 @@ class MainUiReleaseRegressionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.proxy = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
-        cls.home_view = (ROOT / 'src/skeeto/core/skeeto_mainui_home_view.inc').read_text(encoding='utf-8-sig')
+        cls.home_view = (ROOT / 'src/skeeto/core/skeeto_mainui_home_view.cpp').read_text(encoding='utf-8-sig')
 
     def test_solo_play_does_not_force_expert_but_other_shortcuts_keep_it(self):
-        mutation = self.proxy.split('static void MainUiPlayCurrentMutation()', 1)[1].split('static bool MainUiCustomSlider', 1)[0]
+        mutation = self.proxy.split('static void MainUiPlayCurrentMutation()', 1)[1].split('struct MainUiNativeVolumeState', 1)[0]
         self.assertIn('MainUiClearExpertPending();', mutation)
         self.assertNotIn('MainUiPushExpertDifficulty()', mutation)
 
-        dispatch = self.proxy.split('static void MainUiDispatch(int action)', 1)[1].split('static int g_mainUiFriendVisibleRows', 1)[0]
+        dispatch = self.proxy.split('void MainUiDispatch(int action) {', 1)[1].split('static int g_mainUiFriendVisibleRows', 1)[0]
         solo = dispatch.split('case 108:', 1)[1].split('case 200:', 1)[0]
         self.assertIn('MainUiClearExpertPending();', solo)
         self.assertNotIn('MainUiPushExpertDifficulty()', solo)
@@ -71,7 +71,7 @@ class MainUiReleaseRegressionTests(unittest.TestCase):
             with self.subTest(map_id=map_id):
                 self.assertIn(f'case {map_id}: return "{map_name}";', map_names)
 
-        dispatch = self.proxy.split('static void MainUiDispatch(int action)', 1)[1].split('static int g_mainUiFriendVisibleRows', 1)[0]
+        dispatch = self.proxy.split('void MainUiDispatch(int action) {', 1)[1].split('static int g_mainUiFriendVisibleRows', 1)[0]
         quick_click = dispatch.split('if (items[index].console) {', 1)[1].split('char command[64]', 1)[0]
         self.assertIn('MainUiQuickTestLoadoutArm(items[index].quickLoadoutMapId);', quick_click)
         self.assertLess(quick_click.index('MainUiQuickTestLoadoutArm'), quick_click.index('EngClientCmdUnrestricted(items[index].command)'))

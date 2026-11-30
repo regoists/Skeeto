@@ -34,7 +34,7 @@ static bool MainUiLobbyNativeBind(MainUiLobbyNativeApi* out){
  }
  if(!api.base)return false;if(out)*out=api;return true;
 }
-static bool MainUiOpenLobbyPreset(const char* parameter){
+bool MainUiOpenLobbyPreset(const char* parameter){
  // No command execution while importing/editing; this is reached by a click edge.
  if(!g_mainUiInputReady.load(std::memory_order_relaxed)||g_mainUiUnderlay||MainUiEditorActive()||g_mainUiConnected||g_mainUiInGame||g_mainUiLoading||!MainUiHomeMatches())return false;
  char settings[768]{};if(!MainUiLobbySettingsText(parameter,settings,sizeof(settings))){g_mainUiNotice=2;return false;}

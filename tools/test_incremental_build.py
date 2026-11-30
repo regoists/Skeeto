@@ -78,11 +78,28 @@ def verify_images(root):
         assert core.get_data(data.OffsetToData, data.Size) == (root / HELPER).read_bytes()
 
 
+def verify_source_mirror(root):
+    # These modules once compiled through headers or includes in the host.
+    for name in (
+        "skeeto_mainui_home_view.cpp", "skeeto_mainui_home_view.h",
+        "skeeto_mainui_layout.cpp", "skeeto_mainui_layout_model.cpp",
+        "skeeto_mainui_sliders.cpp", "skeeto_mainui_sliders.h",
+        "skeeto_mainui_slot_paint.cpp", "skeeto_mainui_slot_paint.h",
+        "skeeto_nativeui_runtime.cpp", "skeeto_native_chat.cpp", "skeeto_native_chat.h",
+    ):
+        source = root / SOURCE / "core" / name
+        if source.exists():
+            mirror = root / "packages/Skeeto/source" / name
+            assert mirror.read_bytes() == source.read_bytes(), f"outdated source mirror: {name}"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--ref", default="HEAD", help="Commit to copy via git archive.")
     source.add_argument("--index", action="store_true", help="Copy staged sources for pre-commit checks.")
+    parser.add_argument("--skip-deploy", action="store_true",
+                        help="Verify build dependencies and artifacts while the game is open.")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="skeeto-incremental-") as temp:
         staging = Path(temp)
@@ -98,6 +115,7 @@ def main():
 
         no_game = staging / "no-game"
         build(root, no_game, "Clean checkout")
+        verify_source_mirror(root)
         original = snapshot(root)
         assert len([p for p in original if p.parent == OBJECTS / "core" and p.suffix == ".obj"]) > 1
         verify_images(root)
@@ -113,9 +131,16 @@ def main():
         touch_source(root, "core/skeeto_mainui_layout_types.h")
         build(root, no_game, "Shared header")
         shared_header = snapshot(root)
-        assert_changed(one_source, shared_header, {
-            CORE, CORE_LINK, OBJECTS / "core/skeeto_mainui_editor.obj", OBJECTS / "core/skeeto_client_runtime.obj",
-        })
+        layout_consumers = {
+            OBJECTS / "core" / f"{name}.obj"
+            for name in (
+                "skeeto_client_runtime", "skeeto_mainui_editor", "skeeto_mainui_home_view",
+                "skeeto_mainui_layout", "skeeto_mainui_layout_model", "skeeto_mainui_sliders",
+                "skeeto_mainui_slot_paint",
+            )
+        }
+        # Isolated older revisions may compile some of these implementations into the host.
+        assert_changed(one_source, shared_header, {CORE, CORE_LINK} | (layout_consumers & original.keys()))
 
         touch_source(root, "cache_host/skeeto_cache_host.cpp")
         build(root, no_game, "Embedded cache host")
@@ -123,17 +148,22 @@ def main():
         assert_changed(shared_header, changed_helper, {CORE, CORE_LINK, HELPER, RESOURCE, OBJECTS / "cache_host/skeeto_cache_host.obj"})
         verify_images(root)
 
-        game = staging / "fixture game"
-        (game / "bin").mkdir(parents=True)
-        (game / "left4dead2").mkdir()
-        (game / "left4dead2.exe").touch()
-        (game / "bin/engine.dll").touch()
-        build(root, game, "Isolated deployment")
-        assert_changed(changed_helper, snapshot(root), set())
-        for binary, target in ((CORE, "skeeto.dll"), (PROXY, "bin/wininet.dll")):
-            expected = hashlib.sha256((root / binary).read_bytes()).digest()
-            assert hashlib.sha256((game / target).read_bytes()).digest() == expected
-    print("PASS build dependencies, x86 artifacts, embedded helper, exports and deployment hashes.")
+        if not args.skip_deploy:
+            game = staging / "fixture game"
+            (game / "bin").mkdir(parents=True)
+            (game / "left4dead2").mkdir()
+            (game / "left4dead2.exe").touch()
+            (game / "bin/engine.dll").touch()
+            build(root, game, "Isolated deployment")
+            assert_changed(changed_helper, snapshot(root), set())
+            for binary, target in ((CORE, "skeeto.dll"), (PROXY, "bin/wininet.dll")):
+                expected = hashlib.sha256((root / binary).read_bytes()).digest()
+                assert hashlib.sha256((game / target).read_bytes()).digest() == expected
+        else:
+            print("SKIP isolated deployment (--skip-deploy)", flush=True)
+    print("PASS build dependencies, x86 artifacts, embedded helper and exports.")
+    if not args.skip_deploy:
+        print("PASS isolated deployment hashes.")
 
 
 if __name__ == "__main__":

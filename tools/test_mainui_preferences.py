@@ -30,7 +30,7 @@ def main():
     args = parser.parse_args()
     proxy = (CORE / "skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
     editor = (CORE / "skeeto_mainui_editor.cpp").read_text(encoding="utf-8-sig")
-    home_view = (CORE / "skeeto_mainui_home_view.inc").read_text(encoding="utf-8")
+    home_view = (CORE / "skeeto_mainui_home_view.cpp").read_text(encoding="utf-8")
     hold_to_fire = (CORE / "skeeto_hold_to_fire.cpp").read_text(encoding="utf-8")
     services = (CORE / "skeeto_mainui_services.cpp").read_text(encoding="utf-8-sig")
     declarations = proxy[proxy.index("static const char* kMainUiShortcutCommands"):proxy.index("static int MainUiEngineKeyCode")]
@@ -119,7 +119,10 @@ static void MainUiDrawAccentLine(const MainUiLayoutSlot&,int,int,int,int){++draw
 struct Region{int x,y,w,h,id;};static std::vector<Region> regions;
 static void MainUiDrawSlot(const MainUiLayoutSlot& b,int x,int y,int w,int h,bool reg,int){if(reg){++registerCalls;regions.push_back({x,y,w,h,b.id});}else ++drawCalls;}
 '''
-    source += function(home_view, "static void MainUiDrawLayout(bool registration)")
+    draw = function(home_view, "void MainUiDrawLayout(bool registration)")
+    for field, fixture in {"flyout": "Flyout", "width": "Sw", "height": "Sh", "mouseMode": "MouseMode", "underlay": "Underlay"}.items():
+        draw = draw.replace(f"g_mainUiHomeState.{field}", f"g_mainUi{fixture}")
+    source += draw
     background = function(proxy, '\t\telse if (g_mainUiPanel==1) {')
     background = background[background.index('{') + 1:background.rfind('}')]
     source += f'#include "{(CORE / "skeeto_background.h").as_posix()}"\n'

@@ -29,7 +29,7 @@ static wchar_t g_mainUiHubRows[kMainUiHubPageMax][192]{},g_mainUiHubDetails[kMai
 static char g_mainUiQueryAddresses[kMainUiQueryMax][96]{};static int g_mainUiQueryAddressCount=-1;static DWORD g_mainUiQueryCollectAt=0;
 static char g_mainUiLastRecordedServer[96]{};
 static void MainUiHubJob(bool ok){g_mainUiNotice=ok?0:3;}
-static void MainUiHubParameterized(int action,const char* parameter){
+void MainUiHubParameterized(int action,const char* parameter){
  if(action>=904&&action<=906){MainUiHubJob(MainUiServicesOpen(action-904,parameter));return;}
  if(action==907){MainUiHubJob(MainUiServicesProfile(2,parameter));return;}
 

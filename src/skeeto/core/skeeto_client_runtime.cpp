@@ -550,7 +550,7 @@ static void MainUiPaintStartup(int mode);
 static void MainUiHubPump();
 static void MainUiConfigStartupLoad();
 static bool MainUiHubDispatch(int action);
-static void MainUiHubParameterized(int action,const char* parameter);
+void MainUiHubParameterized(int action,const char* parameter);
 static void MainUiHubCaptureLive(int result);
 static void MainUiHubServerSpawn(void* ev);
 static void MainUiAfterPaint(int mode);
@@ -2385,6 +2385,7 @@ static int g_mainUiBackdrop = 0; // 0 = text-only; 100 = original panel opacity.
 #include "skeeto_mainui_layout.h"
 #include "skeeto_mainui_sliders.h"
 #include "skeeto_mainui_slot_paint.h"
+#include "skeeto_mainui_home_view.h"
 static int g_mainUiButtonLimit = 256;
 static std::atomic_bool g_mainUiMenuContext{false}; // Published by Paint; worker only reads.
 static std::atomic_bool g_mainUiInputReady{false};
@@ -31490,9 +31491,7 @@ static unsigned g_mainUiTextRevision=0;
 static char g_mainUiLastCommand[64]{};
 static bool g_mainUiResolving=false;
 static int g_mainUiCustomMenu=-1,g_mainUiCustomPage=0;
-static bool MainUiCustomDispatch(int action);static void MainUiCustomBack();
-static bool MainUiLayoutDispatch(int action);static MainUiLayoutSlot* MainUiLayoutFind(int id);
-static void MainUiDispatch(int action);
+void MainUiDispatch(int action);
 static bool g_mainUiMouseMode = true;
 static int g_mainUiMouseX = -1, g_mainUiMouseY = -1;
 static bool g_mainUiHotkeySeed = true, g_mainUiF8 = false, g_mainUiF9 = false;
@@ -31590,7 +31589,7 @@ static void MainUiFriendsStop();
 static int g_mainUiAddonsState=-1; // -1 unknown, 0 complete, 1 loading.
 static DWORD g_mainUiAddonsReadAt=0;
 static void MainUiAddonsStop(){g_mainUiAddonsState=-1;g_mainUiAddonsReadAt=0;}
-static void MainUiRestore() {
+void MainUiRestore() {
  MainUiFriendsStop();
  MainUiAddonsStop();
 	if (!g_mainUiQuitting && g_mainUiOwned && MainUiHomeMatches()) {
@@ -31950,7 +31949,7 @@ static int MainUiFlyoutItems(MainUiFlyItem* items) {
 	for (int i=0;i<n;++i) items[i]=source[i];
 	return n;
 }
-static bool MainUiOpenNative(const char* command) {
+bool MainUiOpenNative(const char* command) {
 	// Click/Enter edge on Paint thread, never a per-frame command or a worker call.
 	// VGUI_Panel009::GetPanel(55) checks the module and returns the primary Panel.
 	// Retail MainMenu::OnCommand is primary-vtable slot 96 (thiscall, ret 4).
@@ -32024,12 +32023,12 @@ static bool MainUiOpenLobby(const char* mode="coop"){
 // Match UI keeps its own difficulty dropdown; z_difficulty before Open is often
 // overwritten when the player confirms. Reapply for a local listen-host start.
 static int g_mainUiExpertPending = 0;
-static void MainUiPushExpertDifficulty() {
+void MainUiPushExpertDifficulty() {
 	EngClientCmdUnrestricted("z_difficulty Impossible");
 	CvarWriteValue("z_difficulty", "Impossible");
 	g_mainUiExpertPending = 2;
 }
-static void MainUiClearExpertPending() {
+void MainUiClearExpertPending() {
 	g_mainUiExpertPending = 0;
 }
 static void MainUiConsumeExpertPending() {
@@ -32111,10 +32110,6 @@ static void MainUiPlayCurrentMutation(){
  char command[64]{};snprintf(command,sizeof(command),"SoloPlay_%s",mode);
 	MainUiClearExpertPending();MainUiOpenNative(command);
 }
-static bool MainUiCustomSlider(int action);
-static void MainUiCustomSliderDrag(int action,int x,bool final);
-static void MainUiCustomSliderSet(int action,float fraction,int direction,bool throttled,bool final);
-static int MainUiCustomPageSize();
 struct MainUiNativeVolumeState {int percent=0,sent=-1;DWORD readAt=0,sendAt=0;bool available=false;};
 static MainUiNativeVolumeState g_mainUiNativeVolumes[2]{};
 static int* MainUiNativeVolumeValue(int action) {
@@ -32136,8 +32131,6 @@ static int* MainUiSliderValue(int action) {
 	if (action==519) return &g_mainUiBackdrop;
 	return nullptr;
 }
-static bool MainUiPlaybackSlider(int action);
-static void MainUiPlaybackStep(int action,int direction);
 static int MainUiSliderStep(int action) {
 	if (action == 519) return 5; // panel backdrop opacity, not volume
 	if (MainUiSliderValue(action)) return g_optClientSoundVolStep; // Main UI volumes default 1%
@@ -32179,7 +32172,7 @@ static void MainUiSelectPanel(int panel) {
 		}
 	}
 }
-static void MainUiDispatch(int action) {
+void MainUiDispatch(int action) {
 	if (!g_mainUiDraw || !g_mainUiInputReady.load(std::memory_order_relaxed)) return;
 	if(MainUiEditorActive()){MainUiEditorAction(action);return;}
  if(action>=10000&&action<50000&&MainUiFriendHitAllowed(action)){int row=(action-10000)%32;if(row==31){MainUiFriendsNext((action-10000)/32);g_mainUiPressed=-1;}else MainUiOpenNative("FriendsMatch_");return;}
@@ -32446,7 +32439,13 @@ void MainUiText(unsigned long font, int x, int y, COLORREF color, const wchar_t*
 	SurfTextAt(font,x,y,color,item.text);
 }
 #include "skeeto_mainui_widgets.h"
-#include "skeeto_mainui_home_view.inc"
+const MainUiHomeState g_mainUiHomeState{
+	g_mainUiFonts, g_mainUiFontPx, g_mainUiButtons, g_mainUiButtonCount,
+	g_mainUiSw, g_mainUiSh, g_mainUiBackdrop, g_mainUiUnderlay, g_mainUiMouseMode,
+	g_mainUiPanel, g_mainUiFocus, g_mainUiPressed, g_mainUiFlyout, g_mainUiFlyAnchor,
+	g_mainUiCustomMenu, g_mainUiCustomPage, g_mainUiInputSeed, g_mainUiNotice,
+	g_mainUiPopupAt, g_mainUiResolving, g_mainUiTextRevision, g_optMainUiServerQuery,
+};
 
 bool MainUiEditorCopyLayout(MainUiLayoutSlot (&draft)[kMainUiLayoutMax], int& count, bool& decor) {
     if (!g_mainUiInputReady.load(std::memory_order_relaxed)) return false;
