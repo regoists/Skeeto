@@ -2384,6 +2384,7 @@ static int g_mainUiBackdropRgb=0;
 static int g_mainUiBackdrop = 0; // 0 = text-only; 100 = original panel opacity.
 #include "skeeto_mainui_layout.h"
 #include "skeeto_mainui_sliders.h"
+#include "skeeto_mainui_slot_paint.h"
 static int g_mainUiButtonLimit = 256;
 static std::atomic_bool g_mainUiMenuContext{false}; // Published by Paint; worker only reads.
 static std::atomic_bool g_mainUiInputReady{false};
@@ -31496,7 +31497,6 @@ static bool g_mainUiMouseMode = true;
 static int g_mainUiMouseX = -1, g_mainUiMouseY = -1;
 static bool g_mainUiHotkeySeed = true, g_mainUiF8 = false, g_mainUiF9 = false;
 void MainUiSettingsChanged();
-static COLORREF MainUiBackdropColor(COLORREF accent);
 COLORREF MainUiSlotColor(int);
 static void MainUiConfigPersistPump();
 // Fixed F3/F4/F5 defaults never mutate engine binds; optional custom binds remain available.
@@ -31859,7 +31859,7 @@ COLORREF MainUiAccentColor() {
 	static const COLORREF colors[] = {RGB(255,199,86),RGB(105,222,235),RGB(137,224,175),RGB(223,164,245),RGB(255,153,125),RGB(238,240,245)};
 	return colors[g_mainUiAccent >= 0 && g_mainUiAccent < 6 ? g_mainUiAccent : 0];
 }
-static COLORREF MainUiBackdropColor(COLORREF accent){return g_mainUiBackdropFollow?RGB(GetRValue(accent)/4,GetGValue(accent)/4,GetBValue(accent)/4):(COLORREF)g_mainUiBackdropRgb;}
+COLORREF MainUiBackdropColor(COLORREF accent){return g_mainUiBackdropFollow?RGB(GetRValue(accent)/4,GetGValue(accent)/4,GetBValue(accent)/4):(COLORREF)g_mainUiBackdropRgb;}
 static void MainUiOpenSettings(int page) {
 	if (!g_menuVisible) MenuToggle();
 	if (!g_menuVisible) return;
@@ -32445,7 +32445,6 @@ void MainUiText(unsigned long font, int x, int y, COLORREF color, const wchar_t*
 	if(drawnWidth)*drawnWidth=item.drawnWidth;
 	SurfTextAt(font,x,y,color,item.text);
 }
-static void MainUiServerPresentation(const MainUiLayoutSlot& b,const wchar_t** name,const wchar_t** details,unsigned* version);
 #include "skeeto_mainui_widgets.h"
 #include "skeeto_mainui_home_view.inc"
 

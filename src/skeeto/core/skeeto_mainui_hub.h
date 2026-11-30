@@ -129,7 +129,7 @@ void MainUiHubPump(){
  }else {g_mainUiQueryAddressCount=-1;g_mainUiQueryCollectAt=0;}
 
 }
-static void MainUiServerPresentation(const MainUiLayoutSlot& b,const wchar_t** name,const wchar_t** details,unsigned* version){
+void MainUiServerPresentation(const MainUiLayoutSlot& b,const wchar_t** name,const wchar_t** details,unsigned* version){
  struct Card{unsigned revision=0,layout=0;bool ready=false,query=false;wchar_t name[192]{},details[192]{};};static Card cards[kMainUiLayoutMax]{};
  uintptr_t offset=(uintptr_t)&b-(uintptr_t)g_mainUiAppliedLayout.slots;int index=offset<sizeof(g_mainUiAppliedLayout.slots)?(int)(offset/sizeof(b)):-1;
  if(index<0){*name=b.text;*details=L"";*version=0;return;}auto& c=cards[index];

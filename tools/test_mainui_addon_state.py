@@ -49,7 +49,7 @@ static void Log(const char*,...){}
 '''
     body = function(proxy, "static int NativeAddonsLoadState()")
     body += function(proxy, "static void MainUiAddonsStop()")
-    body += function(native, "static int MainUiAddonsRead()")
+    body += function(native, "int MainUiAddonsRead()")
     suffix = r'''
 static void MakeModule(){
  fixtureModule=(unsigned char*)VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE);assert(fixtureModule);

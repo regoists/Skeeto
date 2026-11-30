@@ -102,7 +102,7 @@ static bool Post(const Job& j,const char* = nullptr,size_t = 0) {
     source += function(proxy, "static int MainUiEngineKeyCode(")
     for marker in ["static void MainUiRefreshBindings(", "static void MainUiShortcutRequest(", "static void MainUiShortcutsPump(", "static bool MainUiBindShortcut("]:
         source += function(proxy, marker)
-    source += function(proxy, "static COLORREF MainUiBackdropColor(COLORREF accent){")
+    source += function(proxy, "COLORREF MainUiBackdropColor(COLORREF accent){")
     source += actions
     source += 'int MainUiServicesReadCurrent(char*,int){return 0;} bool MainUiServicesSaveCurrent(const char*){return true;} void MainUiServicesMarkCurrentInvalid(){}\n'
     source += f'#include "{(CORE / "skeeto_mainui_config.h").as_posix()}"\n'

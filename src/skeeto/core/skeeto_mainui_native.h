@@ -5,7 +5,7 @@
 // BasePanel queues update_addon_paths/mission_reload before setting that byte.
 // Read the same native flag; hiding MainMenu must not freeze this indicator.
 // Never infer completion from a timer, the VPK directory, or Steam downloads.
-static int MainUiAddonsRead(){
+int MainUiAddonsRead(){
  if(!g_optMainMenuUi||!g_mainUiDraw||!g_mainUiOwned||MainUiEditorActive()||g_mainUiConnected||g_mainUiInGame||g_mainUiLoading){MainUiAddonsStop();return -1;}
  const DWORD now=GetTickCount();if(g_mainUiAddonsReadAt&&(LONG)(now-g_mainUiAddonsReadAt)<0)return g_mainUiAddonsState;
  g_mainUiAddonsReadAt=now+100u;g_mainUiAddonsState=-1;
