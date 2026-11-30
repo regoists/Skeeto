@@ -1,6 +1,8 @@
 """Repeatable offline checks for the Skeeto core and module boundaries."""
 
 import argparse
+import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -12,7 +14,14 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 
+PACKAGE = Path("packages/Skeeto-dev")
+MANIFEST = PACKAGE / "Skeeto/Manifest.json"
+BINARIES = {
+    "core": ("skeeto.dll", Path("runtime/dll/skeeto.dll")),
+    "proxy": ("bin/wininet.dll", Path("runtime/bootstrap/wininet.dll")),
+}
 CHECKS = {
+    "payload": (),
     "memory": ("check_memory_probes.py", "--self-test"),
     "catalog": ("generate_menu_discovery.py", "--check"),
     "menu": ("test_menu_registry.py",),
@@ -31,6 +40,68 @@ CHECKS = {
 }
 
 
+def binary_hashes(manifest_text):
+    entries = json.loads(manifest_text)["files"]
+    hashes = {}
+    for role, (relative, _) in BINARIES.items():
+        matching = [entry for entry in entries if entry["role"] == role]
+        if len(matching) != 1 or matching[0]["relative"].replace("\\", "/") != relative:
+            raise ValueError(f"manifest must contain one {role} entry at {relative}")
+        digest = matching[0]["hash"].lower()
+        if len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
+            raise ValueError(f"invalid SHA-256 for {relative}")
+        hashes[role] = digest
+    return hashes
+
+
+def verify_file(path, expected):
+    actual = hashlib.sha256(path.read_bytes()).hexdigest()
+    if actual != expected:
+        raise ValueError(f"{path}: expected {expected}, got {actual}")
+
+
+def verify_payload(root):
+    try:
+        hashes = binary_hashes((root / MANIFEST).read_text(encoding="utf-8-sig"))
+        for role, (relative, runtime) in BINARIES.items():
+            verify_file(root / runtime, hashes[role])
+            verify_file(root / PACKAGE / relative, hashes[role])
+            print(f"  {relative} SHA-256 {hashes[role]}", flush=True)
+    except (OSError, KeyError, TypeError, ValueError, AttributeError) as error:
+        print(f"FAIL payload: {error}", flush=True)
+        return False
+    print("PASS payload", flush=True)
+    return True
+
+
+def verify_installed(game_root, expected_ref):
+    try:
+        if expected_ref:
+            revision = subprocess.check_output(
+                ["git", "rev-parse", "--verify", "--end-of-options", f"{expected_ref}^{{commit}}"],
+                cwd=ROOT, text=True,
+            ).strip()
+            manifest = subprocess.check_output(
+                ["git", "show", f"{revision}:{MANIFEST.as_posix()}"], cwd=ROOT,
+            ).decode("utf-8-sig")
+        else:
+            manifest = (ROOT / MANIFEST).read_text(encoding="utf-8-sig")
+        hashes = binary_hashes(manifest)
+    except (OSError, KeyError, TypeError, ValueError, AttributeError, subprocess.CalledProcessError) as error:
+        print(f"FAIL installed manifest: {error}", flush=True)
+        return False
+    matched = True
+    for role, (relative, _) in BINARIES.items():
+        try:
+            verify_file(game_root / relative, hashes[role])
+        except (OSError, ValueError) as error:
+            print(f"FAIL installed {relative}: {error}", flush=True)
+            matched = False
+        else:
+            print(f"PASS installed {relative} SHA-256 {hashes[role]}", flush=True)
+    return matched
+
+
 def run_check(label, command, root, env=None):
     result = subprocess.run(
         command, cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -46,6 +117,9 @@ def run_check(label, command, root, env=None):
 def run_tests(root, checks):
     outcomes = {}
     for name in checks:
+        if name == "payload":
+            outcomes[name] = verify_payload(root)
+            continue
         script, *args = CHECKS[name]
         command = [sys.executable, "-X", "utf8", str(root / "tools" / script), *args]
         outcomes[name] = run_check(name, command, root)
@@ -86,17 +160,25 @@ def main():
     parser.add_argument("--list", action="store_true", help="List check names and scripts.")
     parser.add_argument("--check", action="append", choices=CHECKS, help="Select one check. Repeat as needed.")
     parser.add_argument("--ref", action="append", help="Build and check an isolated Git revision. Repeat as needed.")
+    parser.add_argument("--installed-root", type=Path, help="Compare both installed DLLs without modifying them.")
+    parser.add_argument("--installed-ref", help="Expected manifest revision. Defaults to the current candidate manifest.")
     args = parser.parse_args()
+    if args.installed_ref and not args.installed_root:
+        parser.error("--installed-ref requires --installed-root")
+    if args.ref and args.installed_root:
+        parser.error("--ref builds isolated candidates; use --installed-ref for the installed DLLs")
     if args.list:
         for name, command in CHECKS.items():
-            print(f"{name}: {' '.join(command)}")
+            print(f"{name}: {' '.join(command) if command else 'runtime and development package SHA-256'}")
         return 0
 
     checks = list(dict.fromkeys(args.check or CHECKS))
     if args.ref:
         outcomes = [verify_ref(ref, checks) for ref in args.ref]
         return 0 if all(outcomes) else 1
-    return 0 if run_tests(ROOT, checks) else 1
+    offline_ok = run_tests(ROOT, checks)
+    installed_ok = not args.installed_root or verify_installed(args.installed_root, args.installed_ref)
+    return 0 if offline_ok and installed_ok else 1
 
 
 if __name__ == "__main__":
