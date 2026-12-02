@@ -451,7 +451,7 @@ class ChapterPages(unittest.TestCase):
         chunks.append('#include "skeeto_runtime.h"')
         chunks.append('#include "skeeto_chapstats_panel.cpp"')
         for name in ["ChapStatsPageSettings", "ChapStatsScoreOf", "ChapStatsScoreTotal"]:
-            chunks.append(block(source, rf"^static [^;\n]*\b{name}\([^;]*?\)\s*\{{"))
+            chunks.append(block(source, rf"^(?:static )?[^;\n]*\b{name}\([^;]*?\)\s*\{{"))
         chunks.append(PANEL_BOUNDARIES)
         panel = (ROOT / "src/skeeto/core/skeeto_chapstats_panel.cpp").read_text(encoding="utf-8-sig")
         sort = block(panel, r"^\tfor \(int i = 1; i < total; \+\+i\) \{ // stable insertion sort")
