@@ -12,6 +12,7 @@
 #include "skeeto_chapstats_native.h"
 #include "skeeto_chapstats_panel.h"
 #include "skeeto_chapstats_display.h"
+#include "skeeto_chapstats_event_state.h"
 #include "skeeto_idle_externs.h"
 #include "skeeto_idle_flashlight.h"
 #include "skeeto_acid_outline.h"
@@ -591,7 +592,6 @@ static void SkCmd_ChapStatsDown(int* cmd);
 static void SkCmd_ChapStatsUp(int* cmd);
 static void SkCmd_ChapStatsScoreReload(int* cmd);
 static void ChapStatsScoreHudPaint();
-static void ChapStatsScoreHudClear();
 static void KbListSectionTick();
 static void ThrowNoticeHudResetProjectiles();
 void PlayHitSound(const char* relativePath);
@@ -1320,7 +1320,6 @@ static int g_meleeKillUid = 0;
 static int g_meleeKillEnt = 0;
 // Witch death: infected_death miscounts as CI; witch_killed undoes the same attacker.
 static struct { int uid; bool elimCi, elimHsPool, elimHs, tabCi; bool valid; } g_ciKillUndo{};
-static struct { int uid; bool hs, toast; DWORD toastAt; bool valid; bool undoCi; } g_csCiUndo{};
 struct ElimTankDedupSlot { int uid; DWORD at; };
 static ElimTankDedupSlot g_elimTankDedup[4]{}; // overlapping multi-Tank deaths need more than one uid
 static DWORD g_elimTankUnmatchedAt[2][4]{};    // id-less player_death / tank_killed pairing
@@ -38168,7 +38167,7 @@ static void MenuProcessKeyImpl(int digit) {
 			break;
 		case ChapStatsMenuAction::ToggleScore:
 			g_chapStatsSettings.score = !g_chapStatsSettings.score;
-			ChapStatsScoreHudClear();
+			ChapStatsClearScoreToasts();
 			if (g_chapStatsSettings.enabled && g_chapStatsSettings.score) ChapStatsScoreLoad();
 			ChapStatsResetPage();
 			break;
@@ -38245,7 +38244,7 @@ static void MenuProcessKeyImpl(int digit) {
 		}
 		if (clearScorePages) {
 				ChapStatsResetPage();
-				ChapStatsScoreHudClear();
+				ChapStatsClearScoreToasts();
 		}
 		}
 		SaveSettings();
@@ -38268,7 +38267,7 @@ static void MenuProcessKeyImpl(int digit) {
 				return;
 			}
 			g_chapStatsSettings.scoreHud = !g_chapStatsSettings.scoreHud;
-			if (!g_chapStatsSettings.scoreHud) ChapStatsScoreHudClear();
+			if (!g_chapStatsSettings.scoreHud) ChapStatsClearScoreToasts();
 			break;
 		case ChapStatsScoreHudMenuAction::AdjustScale:
 			g_chapStatsSettings.scoreHudScale = CycleStep(g_chapStatsSettings.scoreHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
@@ -39617,18 +39616,9 @@ enum ChapStatsScoreDetail {
 	kCsDetailMelee, kCsDetailSkeet, kCsDetailMeleeSkeet, kCsDetailChargerLevel, kCsDetailCrownMelee,
 	kCsDetailSmoker, kCsDetailHunter, kCsDetailJockey, kCsDetailChargerPummel
 };
-static constexpr int kCsScoreToastMax = 8;
-static constexpr DWORD kCsScoreToastLifeMs = 2800;
-// The event path stores only the scored stat and its cause; Paint formats the label.
-struct ChapStatsScoreToast { int delta, kind, stat, detail; DWORD born; };
-static ChapStatsScoreToast g_csScoreToast[kCsScoreToastMax]{};
-static int g_csScoreToastN = 0;
 static DWORD g_csWarmSnapAt = 0;
 static int g_csWarmLayout = -1, g_csWarmScale = -1, g_csWarmRows = -1;
 static int g_csWarmRes = -1, g_csWarmRawPct = -1, g_csWarmEpoch = -1;
-static int g_csTankDupUid[4] = {};
-static DWORD g_csTankDupAt[4] = {};
-static int g_csTankDupNext = 0;
 static ChapStatsPanelFonts g_csFonts{};
 static int g_csFontEpoch = -1;
 // Score-change HUD has its own scale; keep its cache separate so opening it
@@ -39678,10 +39668,6 @@ static void MainUiHubCaptureLive(int result) {
  if(TryAcquireSRWLockShared(&g_mainUiServerLock)){strcpy_s(row.server,g_mainUiCurrentServer.address);strcpy_s(row.serverName,g_mainUiCurrentServer.name);ReleaseSRWLockShared(&g_mainUiServerLock);}
  if(MainUiServicesBattle(row))g_mainUiBattleCaptured=true;
 }
-static void ChapStatsScoreHudClear() {
-	g_csScoreToastN = 0;
-}
-
 static bool ChapStatsScoreHudCaptureWanted(int uid) {
 	return g_chapStatsSettings.enabled && g_chapStatsSettings.score && g_chapStatsSettings.scoreHud
 		&& !HudCustomHidden() && uid > 0 && uid == g_localUserId;
@@ -39690,24 +39676,12 @@ static bool ChapStatsScoreHudCaptureWanted(int uid) {
 static void ChapStatsScoreHudPush(int uid, int before, int after, int kind, int stat, int detail) {
 	if (before == after || !ChapStatsScoreHudCaptureWanted(uid)) return;
 	const DWORD now = GetTickCount();
-	int w = 0;
-	int count = g_csScoreToastN;
-	if (count < 0) count = 0;
-	if (count > kCsScoreToastMax) count = kCsScoreToastMax;
-	for (int i = 0; i < count; ++i)
-		if ((DWORD)(now - g_csScoreToast[i].born) < kCsScoreToastLifeMs)
-			g_csScoreToast[w++] = g_csScoreToast[i];
-	g_csScoreToastN = w;
-	if (g_csScoreToastN >= kCsScoreToastMax) {
-		memmove(&g_csScoreToast[0], &g_csScoreToast[1], sizeof(g_csScoreToast[0]) * (kCsScoreToastMax - 1));
-		g_csScoreToastN = kCsScoreToastMax - 1;
-	}
-	g_csScoreToast[g_csScoreToastN++] = { after - before, kind, stat, detail, now };
+	ChapStatsAppendScoreToast({ after - before, kind, stat, detail, now });
 }
 
 static void ChapStatsClearAll() {
 	g_mainUiBattlePending = false;
-	ChapStatsScoreHudClear();
+	ChapStatsClearScoreToasts();
 	ChapStatsSetClear(ChapStatsLiveRecords());
 	ChapStatsSnapshotReset();
 	g_csWarmSnapAt = 0;
@@ -39715,8 +39689,7 @@ static void ChapStatsClearAll() {
 	g_csWarmRes = g_csWarmRawPct = g_csWarmEpoch = -1;
 	ChapStatsNativeDisarm();
 	ChapStatsDisplayReset();
-	memset(g_csTankDupUid, 0, sizeof(g_csTankDupUid));
-	g_csTankDupNext = 0;
+	ChapStatsResetTankDedup(true);
 	ChapStatsNatRelease();
 }
 
@@ -39802,15 +39775,7 @@ static void ChapStatsBumpTakenDamage(int uid, int damage) {
 
 // AI Tank deaths may arrive as player_death(Tank) and tank_killed: credit once.
 static bool ChapStatsTankDup(int tankUid) {
-	if (tankUid <= 0) return false;
-	const DWORD now = GetTickCount();
-	for (int i = 0; i < 4; ++i)
-		if (g_csTankDupUid[i] == tankUid && (LONG)(now - g_csTankDupAt[i]) < 5000) return true;
-	const int k = g_csTankDupNext & 3;
-	g_csTankDupUid[k] = tankUid;
-	g_csTankDupAt[k] = now;
-	g_csTankDupNext = k + 1;
-	return false;
+	return tankUid > 0 && ChapStatsTankAlreadyCounted(tankUid, GetTickCount());
 }
 
 // Paint ~2 Hz: absolute checkpoint ledger for base kills / incap / death / revive / FF caused.
@@ -39899,7 +39864,7 @@ static void ChapStatsOnEvent(const char* n, void* ev) {
 	case 'i':
 		if (!strcmp(n, "infected_death")) {
 			// Witch also fires infected_death; undo only needed when ledger is unavailable.
-			g_csCiUndo = {};
+			ChapStatsForgetCommonKill();
 			const int atk = EvInt(ev, "attacker", 0);
 			ChapStatsRec* r = ChapStatsRecFor(atk);
 			if (!r) return;
@@ -39931,7 +39896,7 @@ static void ChapStatsOnEvent(const char* n, void* ev) {
 			// CI miscount. Under checkpoint the kill total is ledger-owned (undoCi=false)
 			// but event HS / toast still need cleanup.
 			if (!ckpt || headshot || toast)
-				g_csCiUndo = { atk, headshot, toast, toastAt, true, !ckpt };
+				ChapStatsRememberCommonKill({ atk, headshot, toast, toastAt, true, !ckpt });
 		}
 		return;
 	case 'p':
@@ -40050,29 +40015,21 @@ static void ChapStatsOnEvent(const char* n, void* ev) {
 	case 'w':
 		if (!strcmp(n, "witch_killed")) {
 			const int who = EvInt(ev, "userid", 0);
-			if (g_csCiUndo.valid && g_csCiUndo.uid == who) {
+			const auto& undo = ChapStatsPendingCommonKill();
+			if (undo.valid && undo.uid == who) {
 				ChapStatsRec* undoRec = ChapStatsRecFor(who);
 				if (undoRec) {
-					if (g_csCiUndo.undoCi && undoRec->st[kCsCi] > 0) --undoRec->st[kCsCi];
-					if (g_csCiUndo.hs) {
-						if (undoRec->st[kCsHs] > 0) --undoRec->st[kCsHs];
-						if (undoRec->hsKill[kCsCi] > 0) --undoRec->hsKill[kCsCi];
-					}
-					if (g_csCiUndo.toast && g_csScoreToastN > 0) {
-						const ChapStatsScoreToast& last = g_csScoreToast[g_csScoreToastN - 1];
-						if (last.stat == kCsCi && last.born == g_csCiUndo.toastAt)
-							--g_csScoreToastN;
-					}
-					Log("chap-ci-undo uid=%d hs=%d toast=%d undoCi=%d", who, g_csCiUndo.hs ? 1 : 0,
-						g_csCiUndo.toast ? 1 : 0, g_csCiUndo.undoCi ? 1 : 0);
+					ChapStatsRevertCommonKill(*undoRec, undo);
+					Log("chap-ci-undo uid=%d hs=%d toast=%d undoCi=%d", who, undo.hs ? 1 : 0,
+						undo.toast ? 1 : 0, undo.undoCi ? 1 : 0);
 				} else {
 					Log("chap-ci-undo miss uid=%d", who);
 				}
-				g_csCiUndo = {};
-			} else if (g_csCiUndo.valid) {
-				Log("chap-ci-undo miss uid=%d slot=%d valid=%d", who, g_csCiUndo.uid,
-					g_csCiUndo.valid ? 1 : 0);
-				g_csCiUndo = {};
+				ChapStatsForgetCommonKill();
+			} else if (undo.valid) {
+				Log("chap-ci-undo miss uid=%d slot=%d valid=%d", who, undo.uid,
+					undo.valid ? 1 : 0);
+				ChapStatsForgetCommonKill();
 			}
 			ChapStatsRec* r = ChapStatsRecFor(who);
 			if (!r) return;
@@ -40108,10 +40065,10 @@ static void ChapStatsOnEvent(const char* n, void* ev) {
 			// Data-only freeze if Paint has not run yet — never WarmFonts / face
 			// bind on the event thread (Surface / material work stays on Paint).
 			if (ChapStatsSnapshotPending()) ChapStatsFreezeData(false);
-			ChapStatsScoreHudClear();
+			ChapStatsClearScoreToasts();
 			ChapStatsSetClear(ChapStatsLiveRecords());
 			ChapStatsSnapshotNextRound();
-			memset(g_csTankDupUid, 0, sizeof(g_csTankDupUid));
+			ChapStatsResetTankDedup(false);
 		}
 		return;
 	case 'd':
@@ -40127,7 +40084,7 @@ static void ChapStatsOnEvent(const char* n, void* ev) {
 		if (!strcmp(n, "map_transition")) ChapStatsSnapshotRequest();
 		else if (!strcmp(n, "mission_lost")) {
 			// Wipe: this attempt is not settled; the restart's round_start clears it.
-			ChapStatsScoreHudClear();
+			ChapStatsClearScoreToasts();
 			ChapStatsSetClear(ChapStatsLiveRecords());
 			ChapStatsSnapshotDiscardAttempt();
 		}
@@ -40314,9 +40271,8 @@ static void ChapStatsFreezeData(bool refreshPlayers) {
 	// Account for the next chapter immediately — do not wait for round_start.
 	// Human userid is stable across maps; bots get new userids — both must wipe.
 	ChapStatsSetClear(ChapStatsLiveRecords());
-	ChapStatsScoreHudClear();
-	memset(g_csTankDupUid, 0, sizeof(g_csTankDupUid));
-	g_csTankDupNext = 0;
+	ChapStatsClearScoreToasts();
+	ChapStatsResetTankDedup(true);
 	ChapStatsNativeRestartSearch();
 	ChapStatsResetPage();
 }
@@ -40721,10 +40677,10 @@ static void ChapStatsScoreHudPaint() {
 	const bool preview = HudMenuPage(kMenuPageChapStatsScoreHud);
 	const bool active = g_chapStatsSettings.scoreHud && g_chapStatsSettings.enabled && g_chapStatsSettings.score;
 	const bool peer = HudLayoutPeer(active, kMenuPageChapStatsScoreHud);
-	if (!active) ChapStatsScoreHudClear();
+	if (!active) ChapStatsClearScoreToasts();
 	if ((!active && !preview) || HudCustomHidden() || !g_run.load(std::memory_order_relaxed)
 		|| !SkeetoFeaturesOn() || !g_engine || !EngInGame() || EngDrawingLoading()) {
-		if (!preview) ChapStatsScoreHudClear();
+		if (!preview) ChapStatsClearScoreToasts();
 		return;
 	}
 	if (g_menuVisible && !g_menuParked && !preview && !peer) return;
@@ -40749,12 +40705,7 @@ static void ChapStatsScoreHudPaint() {
 	x = PsClamp(x, minX, maxX);
 	y = PsClamp(y, minY, maxY);
 	const DWORD now = GetTickCount();
-	int write = 0;
-	for (int i = 0; i < g_csScoreToastN && i < kCsScoreToastMax; ++i) {
-		if ((DWORD)(now - g_csScoreToast[i].born) >= kCsScoreToastLifeMs) continue;
-		g_csScoreToast[write++] = g_csScoreToast[i];
-	}
-	g_csScoreToastN = write;
+	ChapStatsExpireScoreToasts(now);
 	int total = 0;
 	const ChapStatsSet& liveRecords = ChapStatsLiveRecords();
 	const int n = (liveRecords.n >= 0 && liveRecords.n <= kCsRecMax) ? liveRecords.n : 0;
@@ -40773,9 +40724,10 @@ static void ChapStatsScoreHudPaint() {
 	ChapStatsFormatScore(totalText, 32, total);
 	TbTextRight(g_csScoreFontNum, x + panelW - U(14), totalY + totalH / 2, g_csScorePxNum,
 		RGB(255, 207, 105), totalText);
-	const int show = g_csScoreToastN < 4 ? g_csScoreToastN : 4;
+	const int toastCount = ChapStatsScoreToastCount();
+	const int show = toastCount < 4 ? toastCount : 4;
 	for (int row = 0; row < show; ++row) {
-		const ChapStatsScoreToast& toast = g_csScoreToast[g_csScoreToastN - 1 - row];
+		const ChapStatsScoreToast& toast = ChapStatsScoreToastFromNewest(row);
 		const DWORD age = now - toast.born;
 		int fade = 255;
 		if (age < 140) fade = (int)(255u * age / 140u);

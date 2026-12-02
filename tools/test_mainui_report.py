@@ -36,7 +36,7 @@ def main(export_preview=False):
     assert 'b.mates[m].local' in local_match, 'local squad identity must use the captured player identity, not the display name'
     proxy_source = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
     capture_start = proxy_source.rfind('static void MainUiHubCaptureLive(int result)')
-    capture = proxy_source[capture_start:].split('static void ChapStatsScoreHudClear()', 1)[0]
+    capture = proxy_source[capture_start:].split('static bool ChapStatsScoreHudCaptureWanted(', 1)[0]
     assert 'if(g_localUserId<=0)return;' in capture, 'battle capture must skip when the local userid is unknown'
     hub = (ROOT / 'src/skeeto/core/skeeto_mainui_hub.h').read_text(encoding='utf-8-sig')
     timing = hub.split(' // Retire timing once on disable;')[1].split(' if(!show)return;')[0]

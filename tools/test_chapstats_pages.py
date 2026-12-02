@@ -77,7 +77,45 @@ int main(int argc, char** argv) {
     if (argc != 2) return 2;
     const int test = atoi(argv[1]); Reset(); bool ok = true;
     const ChapStatsRec r = Record();
-    if (test == 12) {
+    if (test == 13) {
+        constexpr uint32_t beforeWrap = 0xFFFFFF00u;
+        ChapStatsResetTankDedup(true);
+        ok &= Check(ChapStatsTankAlreadyCounted(1, beforeWrap), 0, "first Tank event counts");
+        ok &= Check(ChapStatsTankAlreadyCounted(2, beforeWrap), 0, "another Tank counts");
+        ok &= Check(ChapStatsTankAlreadyCounted(1, beforeWrap + 4999u), 1, "paired event deduplicated across wrap");
+        ok &= Check(ChapStatsTankAlreadyCounted(1, beforeWrap + 5000u), 0, "dedup deadline");
+        ChapStatsResetTankDedup(false);
+        ok &= Check(ChapStatsTankAlreadyCounted(2, beforeWrap + 1u), 0, "round reset forgets Tank userid");
+
+        ChapStatsClearScoreToasts();
+        for (int i = 1; i <= 9; ++i)
+            ChapStatsAppendScoreToast({i, 0, kCsCi, 0, beforeWrap});
+        ok &= Check(ChapStatsScoreToastCount(), 8, "toast queue bounded");
+        ok &= Check(ChapStatsScoreToastFromNewest(7).delta, 2, "oldest toast evicted");
+        ChapStatsExpireScoreToasts(beforeWrap + kCsScoreToastLifeMs - 1);
+        ok &= Check(ChapStatsScoreToastCount(), 8, "toast present before deadline");
+        ChapStatsExpireScoreToasts(beforeWrap + kCsScoreToastLifeMs);
+        ok &= Check(ChapStatsScoreToastCount(), 0, "toast expiry across wrap");
+
+        ChapStatsRec record{};
+        record.st[kCsCi] = record.st[kCsHs] = record.hsKill[kCsCi] = 1;
+        ChapStatsAppendScoreToast({100, 0, kCsCi, 0, 100});
+        ChapStatsRememberCommonKill({1, true, true, 100, true, false});
+        const auto& undo = ChapStatsPendingCommonKill();
+        ok &= Check(undo.uid == 1 && undo.valid, 1, "paired event finds pending correction");
+        ChapStatsRevertCommonKill(record, undo);
+        ok &= Check(record.st[kCsCi], 1, "checkpoint owns common kill total");
+        ok &= Check(record.st[kCsHs] || record.hsKill[kCsCi], 0, "correction removes headshot counters");
+        ok &= Check(ChapStatsScoreToastCount(), 0, "correction retracts matching last toast");
+
+        ChapStatsAppendScoreToast({100, 0, kCsCi, 0, 101});
+        ChapStatsRememberCommonKill({1, false, true, 100, true, true});
+        ChapStatsRevertCommonKill(record, undo);
+        ok &= Check(record.st[kCsCi], 0, "correction removes event-owned common kill");
+        ok &= Check(ChapStatsScoreToastCount(), 1, "later toast survives correction");
+        ChapStatsForgetCommonKill();
+        ok &= Check(undo.valid, 0, "paired event clears correction");
+    } else if (test == 12) {
         if (!ChapStatsScoreLoad()) return 2;
         ok &= Check(GetFileAttributesA(kScoreFile) != INVALID_FILE_ATTRIBUTES, 1, "missing file writes defaults");
         const auto& weights = ChapStatsScoreWeights();
@@ -409,6 +447,7 @@ class ChapterPages(unittest.TestCase):
                   '#include "skeeto_ui_text.h"', '#include "skeeto_chapstats_model.h"',
                   '#include "skeeto_chapstats_settings.h"', 'ChapStatsSettings g_chapStatsSettings{};']
         chunks.append('#include "skeeto_chapstats_score_config.h"')
+        chunks.append('#include "skeeto_chapstats_event_state.h"')
         chunks.append('#include "skeeto_runtime.h"')
         chunks.append('#include "skeeto_chapstats_panel.cpp"')
         for name in ["ChapStatsPageSettings", "ChapStatsScoreOf", "ChapStatsScoreTotal"]:
@@ -432,7 +471,8 @@ class ChapterPages(unittest.TestCase):
         bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
                        f'cl /nologo /EHsc /std:c++17 /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /I"{core}" '
                        f'test.cpp "{core / "skeeto_chapstats_model.cpp"}" '
-                       f'"{core / "skeeto_chapstats_score_config.cpp"}" /Fe:test.exe\n'
+                       f'"{core / "skeeto_chapstats_score_config.cpp"}" '
+                       f'"{core / "skeeto_chapstats_event_state.cpp"}" /Fe:test.exe\n'
                        'exit /b %errorlevel%\n', encoding="utf-8")
         result = subprocess.run(["cmd", "/c", "compile.bat"], cwd=out,
                                 capture_output=True, text=True, errors="replace")
@@ -461,6 +501,7 @@ class ChapterPages(unittest.TestCase):
     def test_display_hold_refresh_and_manual_page_lifecycle(self): self.run_case(10)
     def test_snapshot_request_wipe_expiration_and_disconnect(self): self.run_case(11)
     def test_score_file_default_reload_upgrade_and_lock(self): self.run_case(12)
+    def test_event_dedup_correction_and_toast_lifecycle(self): self.run_case(13)
 
 
 if __name__ == "__main__":
