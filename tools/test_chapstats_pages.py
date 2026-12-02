@@ -77,7 +77,40 @@ int main(int argc, char** argv) {
     if (argc != 2) return 2;
     const int test = atoi(argv[1]); Reset(); bool ok = true;
     const ChapStatsRec r = Record();
-    if (test == 15) {
+    if (test == 16) {
+        g_chapStatsSettings.layout = 0;
+        ok &= Check(ChapStatsLiveWanted() || ChapStatsQuietWanted() || ChapStatsPaint(false), 0,
+                    "idle panel has no draw work");
+        auto* player = ChapStatsAllocateLiveRecord(1);
+        if (!player) return 2;
+        player->survivor = true;
+        player->st[kCsCi] = 1;
+        chapPreviewPage = kMenuPageChapStatsStyle;
+        ok &= Check(ChapStatsLiveWanted() && ChapStatsPaint(false), 1, "layout preview draws while option is off");
+        ok &= Check(rosterRefreshes == 1 && avatarUploads == 1 && rosterRefreshesAtUpload == 1, 1, "live preview refreshes before upload");
+        ok &= Check(!strcmp(lastMapStem, "live_map"), 1, "live preview uses current map");
+        chapPreviewPage = -1;
+        g_chapStatsSettings.enabled = true;
+        ChapStatsBeginHold();
+        ok &= Check(ChapStatsLiveWanted() && ChapStatsPaint(false), 1, "hold draws live chapter");
+        hudLoading = true;
+        ok &= Check(ChapStatsPaint(false), 0, "live panel skips loading");
+        ChapStatsFreezeRecords();
+        ChapStatsSnapshotMarkFrozen(GetTickCount());
+        ChapStatsSnapshotSetLocation("frozen_map", L"Frozen campaign", L"Frozen chapter");
+        ok &= Check(ChapStatsQuietWanted(), 1, "valid snapshot arms quiet panel");
+        hudInGame = false;
+        const int beforeUpload = avatarUploads, beforeFont = fontBuilds, beforeRefresh = rosterRefreshes;
+        ok &= Check(ChapStatsPaint(true), 1, "connected loading path draws frozen data");
+        ok &= Check(!strcmp(lastMapStem, "frozen_map"), 1, "quiet path uses frozen map");
+        ok &= Check(avatarUploads == beforeUpload && fontBuilds == beforeFont && rosterRefreshes == beforeRefresh,
+                    1, "quiet path skips uploads, font creation and roster refresh");
+        g_chapStatsSettings.view = 2;
+        ok &= Check(ChapStatsPaint(true), 0, "quiet hidden setting suppresses settle");
+        g_chapStatsSettings.view = 0;
+        hudConnected = false;
+        ok &= Check(ChapStatsPaint(true), 0, "quiet panel skips disconnected Paint");
+    } else if (test == 15) {
         ChapStatsResetPanelWarmup();
         ChapStatsWarmAfterFreeze(100);
         ok &= Check(fontBuilds == 0 && faceBinds == 0, 1, "missing snapshot skips warmup");
@@ -469,17 +502,38 @@ COLORREF TeamHudCharColor(int) { return RGB(10, 20, 30); }
 void SurfColor(int, int, int, int) {}
 static int hudFills, hudFontEpoch, fontBuilds;
 static bool scoreHudPeer, scoreHudPreview, hudLoading;
+static bool hudInGame = true, hudConnected = true;
+static int chapPreviewPage = -1, rosterRefreshes, avatarUploads, rosterRefreshesAtUpload;
+static char lastMapStem[64]{};
+char g_elimLastMap[64] = "live_map";
 static int faceBinds;
 void* g_surf = reinterpret_cast<void*>(1);
 void* g_engine = reinterpret_cast<void*>(1);
 std::atomic_bool g_run{true};
 bool g_menuVisible, g_menuParked;
 int g_localUserId = 1;
-bool HudMenuPage(int) { return scoreHudPreview; }
+bool HudMenuPage(int page) {
+    return page == chapPreviewPage || (page == kMenuPageChapStatsScoreHud && scoreHudPreview);
+}
 bool HudLayoutPeer(bool active, int) { return active && scoreHudPeer; }
 bool HudCustomHidden() { return false; }
 bool SkeetoFeaturesOn() { return true; }
-bool EngInGame() { return true; }
+bool EngInGame() { return hudInGame; }
+bool EngConnected() { return hudConnected; }
+int EngLocal() { return 1; }
+bool EngPlayerInfo(int, PlayerInfo*) { return false; }
+void ChapStatsRefreshPlayers() { ++rosterRefreshes; }
+void TabAvatarUploadTick(int) { ++avatarUploads; rosterRefreshesAtUpload = rosterRefreshes; }
+void MapHudCopyDisplayNames(const char*, wchar_t* campaign, int n, wchar_t* chapter, int m) {
+    wcscpy_s(campaign, n, L"Test campaign");
+    wcscpy_s(chapter, m, L"Test chapter");
+}
+void MapHudStem(const char* map, char* stem, int n) {
+    strcpy_s(stem, n, map);
+    strcpy_s(lastMapStem, map);
+}
+void MapHudParse(const char*, int* camp, int* chap) { *camp = 0; *chap = 0; }
+bool MapHudChapterCounts(const char*, int*, int*) { return false; }
 bool EngDrawingLoading() { return hudLoading; }
 int TeamHudBindFace(int ch, bool) { ++faceBinds; return 100 + ch; }
 int TabAvatarTex(uint32_t account) { return account == 99 ? 999 : -1; }
@@ -525,9 +579,15 @@ class ChapterPages(unittest.TestCase):
         chunks.append('#include "skeeto_chapstats_event_state.h"')
         chunks.append('#include "skeeto_chapstats_score_hud.h"')
         chunks.append('#include "skeeto_chapstats_panel_assets.h"')
-        chunks.append('#include "skeeto_runtime.h"')
+        chunks.extend((
+            '#include "skeeto_runtime.h"', '#include "skeeto_host.h"',
+            '#include "skeeto_menu_pages.h"', '#include "skeeto_chapstats_paint.h"',
+            '#include "skeeto_chapstats_display.h"',
+        ))
         chunks.append('#include "skeeto_chapstats_panel.cpp"')
-        for name in ["ChapStatsPageSettings", "ChapStatsScoreOf", "ChapStatsScoreTotal"]:
+        paint = (ROOT / "src/skeeto/core/skeeto_chapstats_paint.cpp").read_text(encoding="utf-8")
+        chunks.append(block(paint, r"^static ChapStatsPageOptions ChapStatsPageSettings\(\) \{"))
+        for name in ["ChapStatsScoreOf", "ChapStatsScoreTotal"]:
             chunks.append(block(source, rf"^(?:static )?[^;\n]*\b{name}\([^;]*?\)\s*\{{"))
         chunks.append(PANEL_BOUNDARIES)
         panel = (ROOT / "src/skeeto/core/skeeto_chapstats_panel.cpp").read_text(encoding="utf-8-sig")
@@ -551,7 +611,8 @@ class ChapterPages(unittest.TestCase):
                        f'"{core / "skeeto_chapstats_score_config.cpp"}" '
                        f'"{core / "skeeto_chapstats_event_state.cpp"}" '
                        f'"{core / "skeeto_chapstats_score_hud.cpp"}" '
-                       f'"{core / "skeeto_chapstats_panel_assets.cpp"}" /Fe:test.exe\n'
+                       f'"{core / "skeeto_chapstats_panel_assets.cpp"}" '
+                       f'"{core / "skeeto_chapstats_paint.cpp"}" /Fe:test.exe\n'
                        'exit /b %errorlevel%\n', encoding="utf-8")
         result = subprocess.run(["cmd", "/c", "compile.bat"], cwd=out,
                                 capture_output=True, text=True, errors="replace")
@@ -583,6 +644,7 @@ class ChapterPages(unittest.TestCase):
     def test_event_dedup_correction_and_toast_lifecycle(self): self.run_case(13)
     def test_score_hud_font_epoch_preview_and_nudge(self): self.run_case(14)
     def test_panel_warmup_and_loading_assets(self): self.run_case(15)
+    def test_chapter_panel_paint_paths(self): self.run_case(16)
 
 
 if __name__ == "__main__":

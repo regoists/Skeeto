@@ -82,7 +82,8 @@ class AmmoFollowActive(unittest.TestCase):
   ammo=block(hud,r'^void AmmoHudPaintHud\(\) \{')
   ammo=ammo[:ammo.index('\n\twchar_t clipBuf')].replace('void AmmoHudPaintHud()', 'static void SampleAmmo()')
   ammo+='\n mask=(drawPri?1:0)|(drawSec?2:0);shownClip=clip;shownReserve=ammo;shownSide=secClip;\n}\n'
-  chap=block(proxy,r'^static bool ChapStatsLiveWanted\(\) \{').replace('HudMenuPage(', 'PanelMenuPage(')
+  chap_paint=(ROOT/'src/skeeto/core/skeeto_chapstats_paint.cpp').read_text(encoding='utf-8')
+  chap=block(chap_paint,r'^bool ChapStatsLiveWanted\(\) \{').replace('HudMenuPage(', 'PanelMenuPage(')
   tab=(ROOT/'src/skeeto/core/skeeto_tab_board.cpp').read_text(encoding='utf-8-sig')
   tab_preview=block(proxy,r'^static bool TabBoardPreviewActive\(\) \{').replace('HudMenuPage(', 'PanelMenuPage(')
   board=block(tab,r'^void TabBoardDraw\(bool preview, bool quiet\) \{')
