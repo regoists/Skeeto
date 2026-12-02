@@ -32,6 +32,7 @@ void EngGetViewAngles(float* pitchYawRoll);
 void EngSetViewAngles(const float* pitchYawRoll);
 bool EngEmitLocalSfxBus(const char* sample, float vol, SfxEmitBus bus, int pitch = 100);
 bool SkeetoFeaturesOn();
+bool IfaceAlive(void* inst);
 bool ListenDetectHost();
 void RefreshLocalUserId();
 
@@ -51,6 +52,7 @@ void* CvarParent(void* var);
 int CvarFlagsOf(void* var);
 void CvarWriteFlags(void* var, int flags);
 bool CvarPokeFloatValue(void* var, float v);
+int CvarGetIntRange(const char* name, int lo, int hi, int fallback);
 void CvarSetInt(const char* name, int value);
 void CvarSetFloatValue(const char* name, float value);
 bool CvarReadPair(void* var, int* nOut, float* fOut);

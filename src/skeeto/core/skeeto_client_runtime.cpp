@@ -85,6 +85,8 @@
 #include "skeeto_overlay_window.h"
 #include "skeeto_xhair_window.h"
 #include "skeeto_xhair_style.h"
+#include "skeeto_xhair_engine.h"
+#include "skeeto_xhair_palette.h"
 #include "skeeto_xhair_surface.h"
 #include "skeeto_surf_helpers.h"
 #ifdef _MSC_VER
@@ -480,16 +482,6 @@ static int g_reachLogLeft = 64;
 static bool SkeetoXhairSuppressed();
 static void ReachAnimRefreshSuppress();
 static void ReloadOverlayRefreshXhairSuppress();
-static int g_xhairHudMode = -1; // -1 = force re-apply engine cvars
-static DWORD g_xhairHudAt = 0;
-static bool g_xhairCvarsApplied = false;
-static bool g_xhairEngineRingActive = false;
-struct XhairUserCvars {
-	bool valid;
-	int enabled, alpha, red, green, blue, dynamic, circleMode, circleAlpha;
-};
-static XhairUserCvars g_xhairUserCvars{};
-
 using LevelInitPreFn = void(__fastcall*)(void*, void*, const char*);
 using ServerLevelInitFn = bool(__fastcall*)(void*, void*, const char*, const char*, const char*, const char*, bool, bool);
 using ServerLevelShutdownFn = void(__fastcall*)(void*, void*);
@@ -6682,21 +6674,6 @@ void UnlockOverlayCommand() {
 	g_overlayCmdUnlocked = a || b;
 }
 
-static void UnlockXhairCircleCvars() {
-	static bool s_done = false;
-	if (s_done || !g_cvar) return;
-	s_done = true;
-	const int clear = kFCvarCheat | kFCvarHidden | kFCvarDevOnly;
-	UnlockConCommand("cl_crosshair_circle_mode", clear, kFCvarClientCmdCanExecute);
-	UnlockConCommand("cl_crosshair_circle_alpha", clear, kFCvarClientCmdCanExecute);
-	UnlockConCommand("cl_crosshair_alpha", 0, kFCvarClientCmdCanExecute);
-	UnlockConCommand("cl_crosshair_red", 0, kFCvarClientCmdCanExecute);
-	UnlockConCommand("cl_crosshair_green", 0, kFCvarClientCmdCanExecute);
-	UnlockConCommand("cl_crosshair_blue", 0, kFCvarClientCmdCanExecute);
-	UnlockConCommand("cl_crosshair_dynamic", 0, kFCvarClientCmdCanExecute);
-	UnlockConCommand("crosshair", 0, kFCvarClientCmdCanExecute);
-}
-
 bool CvarWriteValue(const char* name, const char* value);
 
 
@@ -10480,43 +10457,6 @@ static int ListenReadAirAccel() {
 	return -1;
 }
 
-static void XhairSnapshotUserCvars() {
-	g_xhairUserCvars.enabled = CvarGetIntRange("crosshair", 0, 1, -1);
-	g_xhairUserCvars.alpha = CvarGetIntRange("cl_crosshair_alpha", 0, 255, -1);
-	g_xhairUserCvars.red = CvarGetIntRange("cl_crosshair_red", 0, 255, -1);
-	g_xhairUserCvars.green = CvarGetIntRange("cl_crosshair_green", 0, 255, -1);
-	g_xhairUserCvars.blue = CvarGetIntRange("cl_crosshair_blue", 0, 255, -1);
-	g_xhairUserCvars.dynamic = CvarGetIntRange("cl_crosshair_dynamic", 0, 1, -1);
-	g_xhairUserCvars.circleMode = CvarGetIntRange("cl_crosshair_circle_mode", 0, 2, -1);
-	g_xhairUserCvars.circleAlpha = CvarGetIntRange("cl_crosshair_circle_alpha", 0, 255, -1);
-	g_xhairUserCvars.valid = true;
-	Log("xhair snap user enabled=%d alpha=%d rgb=%d,%d,%d dyn=%d circle=%d/%d",
-		g_xhairUserCvars.enabled, g_xhairUserCvars.alpha,
-		g_xhairUserCvars.red, g_xhairUserCvars.green, g_xhairUserCvars.blue,
-		g_xhairUserCvars.dynamic, g_xhairUserCvars.circleMode, g_xhairUserCvars.circleAlpha);
-}
-
-static void XhairRestoreUserCvars() {
-	if (!g_xhairUserCvars.valid) return;
-	if (g_xhairUserCvars.enabled >= 0)
-		CvarSetInt("crosshair", g_xhairUserCvars.enabled);
-	if (g_xhairUserCvars.circleAlpha >= 0)
-		CvarSetInt("cl_crosshair_circle_alpha", g_xhairUserCvars.circleAlpha);
-	if (g_xhairUserCvars.circleMode >= 0)
-		CvarSetInt("cl_crosshair_circle_mode", g_xhairUserCvars.circleMode);
-	if (g_xhairUserCvars.alpha >= 0)
-		CvarSetInt("cl_crosshair_alpha", g_xhairUserCvars.alpha);
-	if (g_xhairUserCvars.red >= 0)
-		CvarSetInt("cl_crosshair_red", g_xhairUserCvars.red);
-	if (g_xhairUserCvars.green >= 0)
-		CvarSetInt("cl_crosshair_green", g_xhairUserCvars.green);
-	if (g_xhairUserCvars.blue >= 0)
-		CvarSetInt("cl_crosshair_blue", g_xhairUserCvars.blue);
-	if (g_xhairUserCvars.dynamic >= 0)
-		CvarSetInt("cl_crosshair_dynamic", g_xhairUserCvars.dynamic);
-	Log("xhair restore user cvars");
-}
-
 static void ClearHitOverlay(); // defined later
 
 static const char* NormSoundSample(const char* relativePath) {
@@ -12486,8 +12426,8 @@ static void ClientUxApplyMapStableCvars() {
 	CfgOvApply(true);
 	// A map may reset the engine circle Cvars. Re-arm only when the ring owns
 	// them; a completely disabled crosshair must have zero chapter-edge writes.
-	if (g_xhairSettings.enabled || g_xhairSettings.ringEnabled || g_xhairSettings.textureEnabled || g_xhairCvarsApplied)
-		g_xhairHudMode = -1;
+	if (g_xhairSettings.enabled || g_xhairSettings.ringEnabled || g_xhairSettings.textureEnabled || XhairEngineHasOverride())
+		XhairEngineInvalidate();
 }
 
 struct PaintRenderProbeScope {
@@ -36043,7 +35983,7 @@ static void MenuProcessKeyImpl(int digit) {
 		switch (item->action) {
 		case StaticCrosshairMenuAction::Toggle:
 			g_xhairSettings.enabled = !g_xhairSettings.enabled;
-			g_xhairHudMode = -1;
+			XhairEngineInvalidate();
 			Log("menu: xhair=%d", g_xhairSettings.enabled ? 1 : 0);
 			break;
 		case StaticCrosshairMenuAction::ResetStyle:
@@ -36079,7 +36019,7 @@ static void MenuProcessKeyImpl(int digit) {
 		switch (item->action) {
 		case RingCrosshairMenuAction::Toggle:
 			g_xhairSettings.ringEnabled = !g_xhairSettings.ringEnabled;
-			g_xhairHudMode = -1;
+			XhairEngineInvalidate();
 			Log("menu: xhairRing=%d", g_xhairSettings.ringEnabled ? 1 : 0);
 			break;
 		case RingCrosshairMenuAction::ToggleGunDebugSpread:
@@ -38293,7 +38233,7 @@ static void MenuProcessKeyImpl(int digit) {
 		switch (item->action) {
 		case XhairTpMenuAction::Toggle:
 			g_xhairSettings.thirdPersonEnabled = !g_xhairSettings.thirdPersonEnabled;
-			g_xhairHudMode = -1;
+			XhairEngineInvalidate();
 			Log("menu: xhairThirdPersonFix=%d", g_xhairSettings.thirdPersonEnabled ? 1 : 0);
 			break;
 		case XhairTpMenuAction::CycleStyle:
@@ -40424,7 +40364,7 @@ static void MenuAdjustRingCrosshair(int dir) {
 	default:
 		return;
 	}
-	g_xhairHudMode = -1;
+	XhairEngineInvalidate();
 	ClampXhair();
 	SaveSettings();
 	XhairTick();
@@ -41016,54 +40956,8 @@ static void XhairSyncEngineHud(bool wantRing, bool wantCustom) {
 	if (g_paintTid && GetCurrentThreadId() != g_paintTid)
 		return;
 	CrashMark(kBcXhair);
-	const DWORD now = GetTickCount();
-	const int oldMode = g_xhairHudMode;
-	const int mode = (wantRing ? 1 : 0) | (wantCustom ? 2 : 0)
-		| (g_xhairSettings.ringColor << 4) | ((g_xhairSettings.ringMode & 3) << 12)
-		| ((g_xhairSettings.ringAlpha & 127) << 16);
-	if (mode == oldMode && (!wantCustom || now - g_xhairHudAt < 1500))
-		return;
-	if (!IfaceAlive(g_engine))
-		return;
-	g_xhairHudMode = mode;
-	g_xhairHudAt = now;
-
-	if (!wantCustom) {
-		if (g_xhairCvarsApplied) {
-			XhairRestoreUserCvars();
-			g_xhairUserCvars.valid = false;
-			g_xhairCvarsApplied = false;
-		}
-		g_xhairEngineRingActive = false;
-		return;
-	}
-	UnlockXhairCircleCvars();
-	if (!g_xhairCvarsApplied) {
-		XhairSnapshotUserCvars();
-		g_xhairCvarsApplied = true;
-	}
-	if (!wantRing) {
-		// Leaving the engine ring for an external/texture crosshair: restore its
-		// color/dynamic settings once, then hide only the stock crosshair switch.
-		if (g_xhairEngineRingActive) XhairRestoreUserCvars();
-		g_xhairEngineRingActive = false;
-		CvarSetInt("crosshair", 0);
-		return;
-	}
-	const int ci = (g_xhairSettings.ringColor >= 0 && g_xhairSettings.ringColor < kXhairColorCount)
-		? g_xhairSettings.ringColor : 1;
-	const COLORREF rgb = kXhairColorRgb[ci];
-	CvarSetInt("crosshair", 1);
-	CvarSetInt("cl_crosshair_dynamic", 1);
-	CvarSetInt("cl_crosshair_circle_mode", g_xhairSettings.ringMode);
-	CvarSetInt("cl_crosshair_circle_alpha", XhairRingAlphaEngine());
-	CvarSetInt("cl_crosshair_alpha", 0);
-	CvarSetInt("cl_crosshair_red", (int)GetRValue(rgb));
-	CvarSetInt("cl_crosshair_green", (int)GetGValue(rgb));
-	CvarSetInt("cl_crosshair_blue", (int)GetBValue(rgb));
-	g_xhairEngineRingActive = true;
+	XhairEngineSync(g_engine, wantRing, wantCustom);
 }
-
 
 static bool XhairPushLayer(bool force) {
 	if (!XhairWindowHandle() || !XhairGdiplusReady()) return false;
@@ -41684,10 +41578,10 @@ static void XhairTick() {
 		}
 		// Restore once if any Skeeto crosshair previously owned engine Cvars. A
 		// never-enabled, fully disabled crosshair does not touch Cvars here.
-		if (g_xhairCvarsApplied)
+		if (XhairEngineHasOverride())
 			XhairSyncEngineHud(false, false);
 		else
-			g_xhairHudMode = 0;
+			XhairEngineNoteDisabled();
 		return;
 	}
 	s_allOffPosted = false;
@@ -41806,7 +41700,7 @@ static void XhairTick() {
 }
 
 static void XhairShutdown() {
-	g_xhairHudMode = -1;
+	XhairEngineInvalidate();
 	g_xhairWantShown.store(false, std::memory_order_relaxed);
 	g_hudLayerWantShown.store(false, std::memory_order_release);
 	g_xhairUiRun.store(false, std::memory_order_relaxed);
@@ -48956,7 +48850,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 		SktBootstrapMark(SKT_BOOT_FAILED);
 	} else {
 		UnlockOverlayCommand();
-		UnlockXhairCircleCvars();
+		XhairEngineUnlockCvars();
 		RegisterSkeetoBackgroundVolumeConVar();
 		RegisterSkeetoAudioMixerConVars();
 		RegisterSkeetoMenuCommand();

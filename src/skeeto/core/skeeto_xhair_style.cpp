@@ -1,4 +1,5 @@
 #include "skeeto_xhair_style.h"
+#include "skeeto_xhair_palette.h"
 #include "skeeto_host.h"
 #include "skeeto_tex_xhair.h"
 

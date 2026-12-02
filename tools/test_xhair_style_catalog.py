@@ -16,6 +16,10 @@ FIXTURE = r'''
 #include "skeeto_xhair_style.h"
 #include <cassert>
 #include <cstring>
+#include <algorithm>
+#include <string>
+#include <utility>
+#include <vector>
 
 HWND g_gameHwnd = nullptr;
 
@@ -47,6 +51,77 @@ static void CheckSettings() {
     assert(XhairT().size == 50 && XhairT().alpha == 10);
 }
 
+#ifdef SKEETO_TEST_XHAIR_ENGINE
+static DWORD tick = 500;
+#define GetTickCount() tick
+#include "skeeto_xhair_engine.cpp"
+#undef GetTickCount
+
+void* g_cvar = nullptr;
+static bool alive = false;
+static int unlocks = 0;
+static int reads = 0;
+static std::vector<std::pair<std::string, int>> writes;
+bool IfaceAlive(void*) { return alive; }
+bool UnlockConCommand(const char*, int, int) { ++unlocks; return true; }
+void Log(const char*, ...) {}
+int CvarGetIntRange(const char* name, int, int, int fallback) {
+    ++reads;
+    if (!strcmp(name, "cl_crosshair_blue")) return fallback;
+    if (!strcmp(name, "cl_crosshair_alpha")) return 192;
+    if (!strcmp(name, "cl_crosshair_circle_mode")) return 2;
+    if (!strcmp(name, "crosshair")) return 1;
+    return 0;
+}
+void CvarSetInt(const char* name, int value) { writes.emplace_back(name, value); }
+
+static void CheckEngineCvars() {
+    int engine = 0;
+    XhairEngineUnlockCvars();
+    assert(unlocks == 0);
+    g_cvar = &engine;
+    XhairEngineUnlockCvars();
+    assert(unlocks == 8);
+
+    XhairEngineSync(&engine, true, true);
+    assert(writes.empty() && reads == 0 && !XhairEngineHasOverride());
+    alive = true;
+    XhairEngineSync(&engine, true, true);
+    assert(unlocks == 8 && reads == 8 && writes.size() == 8 && XhairEngineHasOverride());
+    assert(writes.front() == std::make_pair(std::string("crosshair"), 1));
+    assert(writes[3] == std::make_pair(std::string("cl_crosshair_circle_alpha"), XhairRingAlphaEngine()));
+
+    writes.clear();
+    tick += 1499;
+    XhairEngineSync(&engine, true, true);
+    assert(writes.empty());
+    ++tick;
+    XhairEngineSync(&engine, true, true);
+    assert(reads == 8 && writes.size() == 8);
+    writes.clear();
+    XhairEngineInvalidate();
+    XhairEngineSync(&engine, true, true);
+    assert(reads == 8 && writes.size() == 8);
+
+    writes.clear();
+    XhairEngineSync(&engine, false, true);
+    assert(reads == 8 && writes.size() == 8 && XhairEngineHasOverride());
+    assert(writes.front() == std::make_pair(std::string("crosshair"), 1));
+    assert(writes[3] == std::make_pair(std::string("cl_crosshair_alpha"), 192));
+    assert(writes.back() == std::make_pair(std::string("crosshair"), 0));
+    assert(std::none_of(writes.begin(), writes.end(), [](const auto& x) { return x.first == "cl_crosshair_blue"; }));
+
+    writes.clear();
+    XhairEngineSync(&engine, false, false);
+    assert(writes.size() == 7 && !XhairEngineHasOverride());
+    assert(writes.front() == std::make_pair(std::string("crosshair"), 1));
+    writes.clear();
+    XhairEngineSync(&engine, false, false);
+    XhairEngineNoteDisabled();
+    assert(writes.empty() && reads == 8);
+}
+#endif
+
 int main() {
     LoadText("");
     assert(!g_xhairSettings.enabled && g_xhairSettings.style == 1 && XhairT().dot == 3);
@@ -77,6 +152,9 @@ int main() {
     XhairResetCurrentStyle();
     assert(XhairT().length == 8 && XhairT().dot == 3 && XhairT().alpha == 100);
 
+#ifdef SKEETO_TEST_XHAIR_ENGINE
+    CheckEngineCvars();
+#endif
     Gdiplus::GdiplusStartupInput in;
     ULONG_PTR token = 0;
     assert(Gdiplus::GdiplusStartup(&token, &in, nullptr) == Gdiplus::Ok);
@@ -162,9 +240,10 @@ class XhairStyleCatalogChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="skeeto-xhair-style-") as temp:
             work = Path(temp)
             (work / "fixture.cpp").write_text(FIXTURE, encoding="utf-8")
+            engine_flag = "/D SKEETO_TEST_XHAIR_ENGINE " if (CORE / "skeeto_xhair_engine.cpp").is_file() else ""
             (work / "compile.bat").write_text(
                 f'@echo off\ncall "{vs / "VC/Auxiliary/Build/vcvarsall.bat"}" x86 >nul\n'
-                f'cl /nologo /EHsc /std:c++17 /utf-8 /I "{CORE}" fixture.cpp "{STYLE}" '
+                f'cl /nologo /EHsc /std:c++17 /utf-8 /I "{CORE}" {engine_flag}fixture.cpp "{STYLE}" '
                 'user32.lib gdi32.lib gdiplus.lib\n',
                 encoding="utf-8",
             )

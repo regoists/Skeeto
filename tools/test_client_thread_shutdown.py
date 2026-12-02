@@ -176,7 +176,8 @@ static std::atomic_bool g_xhairUiRun{true},g_xhairWantShown{true},g_hudLayerWant
 static HANDLE g_xhairUiTh=nullptr,g_xhairUiReady=nullptr,gate=nullptr;
 static DWORD g_xhairUiTid=0;static std::atomic<DWORD> g_xhairUiShutdownWait{WAIT_OBJECT_0};
 static HWND g_xhairHwnd=nullptr;
-static int g_xhairHudMode=1;static bool g_xhairParked=false,g_xhairOsShown=false,g_xhairParkedOffscreen=false;
+static void XhairEngineInvalidate(){}
+static bool g_xhairParked=false,g_xhairOsShown=false,g_xhairParkedOffscreen=false;
 static std::atomic_bool g_gdiplusOk{false};static ULONG_PTR g_gdiplusToken=1;
 static SRWLOCK g_xhairGdiLock=SRWLOCK_INIT;
 static constexpr UINT WM_XHAIR_SYNC=WM_APP+21;

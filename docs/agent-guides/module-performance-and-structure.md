@@ -82,6 +82,7 @@ This table is the single maintained place for file responsibilities and search e
 | Overlay HUD bitmap renderer | `core/skeeto_overlay_render.cpp/.h` 根据快照绘制弹药弧、换弹环和开火提示，并管理 UI 线程字体缓存与渲染差异 | `HudLayerRender` / `HudLayerCalcBounds` |
 | Overlay HUD window presentation | `core/skeeto_overlay_window.cpp/.h` 管理共享 GDI+ 会话、独立 HUD 窗口、位图提交和失败重试，由现有 UI 线程创建和释放 | `XhairGdiplusInit` / `HudLayerPresent` / `HudLayerDestroyPresentation` |
 | Crosshair native window | `core/skeeto_xhair_window.cpp/.h` 管理准星 HWND、转发消息和提交画面；显示策略与引擎恢复由 `client_runtime` 调度 | `XhairEnsureWindow` / `XhairWindowPresent` / `XhairWindowFinish` |
+| Native crosshair Cvar state | `core/skeeto_xhair_engine.cpp/.h` 管理原生准星设置的快照、覆盖和恢复。宿主保留 Paint 线程与引擎就绪检查 | `XhairEngineSync` / `XhairEngineInvalidate` |
 | Crosshair settings and styles | `core/skeeto_xhair_style.cpp/.h` 持有准星配置、材质调参和样式表，实现读写、校验与 GDI 绘制 | `XhairLoadSetting` / `XhairSaveStyleSettings` / `XhairDrawAll` |
 | Static crosshair on Surface | `core/skeeto_xhair_surface.cpp/.h` 持有纹理烘焙缓存和几何回退，由 Paint 调用 | `XhairSurfacePaint` / `XhairSurfaceInvalidate` |
 | Throwable trajectory and landing preview | `core/skeeto_throw_land.cpp/.h` + `core/skeeto_throw_land_externs.h` | `ClientUxPaintThrowLand` / `ThrowLand*` |

@@ -1,4 +1,5 @@
 ﻿#include "skeeto_overlay_frame.h"
+#include "skeeto_xhair_palette.h"
 #include "skeeto_ui_text.h"
 #include "skeeto_hud.h"
 #include "skeeto_settings_registry.h"

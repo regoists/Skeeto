@@ -73,6 +73,7 @@
     <ClCompile Include="core\skeeto_clock_hud.cpp" />
     <ClCompile Include="core\skeeto_overlay_window.cpp" />
     <ClCompile Include="core\skeeto_xhair_window.cpp" />
+    <ClCompile Include="core\skeeto_xhair_engine.cpp" />
     <ClCompile Include="core\skeeto_xhair_style.cpp" />
     <ClCompile Include="core\skeeto_xhair_surface.cpp" />
     <ClCompile Include="core\skeeto_tab_input.cpp" />
