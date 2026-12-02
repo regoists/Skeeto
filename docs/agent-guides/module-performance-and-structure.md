@@ -78,6 +78,7 @@ This table is the single maintained place for file responsibilities and search e
 | VPK map-pack and file-filter experiments | `core/skeeto_vpk_experiments.h`; host wiring in `core/skeeto_fast_load.h`, `core/skeeto_client_runtime.cpp` | `skvpkexp::Controller` |
 | Load-time texture warmup experiment | `core/skeeto_texture_warmup.h`; `TextureWarmup` wrapper in `core/skeeto_fast_load.h`; menu in `core/skeeto_client_runtime.cpp` | `fast_load_less_texture_warmup` |
 | Dispatch, Hook, menu, settings, ConVar, event routing, input, crosshair, Listen, and remaining ClientUx | `core/skeeto_client_runtime.cpp`（薄入口 `core/skeeto_proxy.cpp` → `ClientRuntimeDllMain`）；窄桥 `core/skeeto_proxy_bridge.h`；引擎/绘制契约 `core/skeeto_engine_helpers.h`、`core/skeeto_surf_helpers.h` | `Hooked_EnginePaint` |
+| Overlay HUD frame publication | `core/skeeto_overlay_frame.cpp/.h` 负责 Paint 帧组装、同步通知节流及 UI 线程的快照读写边界 | `HudLayerBeginFrame` / `HudLayerPublishFrame` / `HudLayerReadFrame` |
 | Overlay HUD bitmap renderer | `core/skeeto_overlay_render.cpp/.h` 根据快照绘制弹药弧、换弹环和开火提示，并管理 UI 线程字体缓存与渲染差异 | `HudLayerRender` / `HudLayerCalcBounds` |
 | Overlay HUD window presentation | `core/skeeto_overlay_window.cpp/.h` 管理共享 GDI+ 会话、独立 HUD 窗口、位图提交和失败重试，由现有 UI 线程创建和释放 | `XhairGdiplusInit` / `HudLayerPresent` / `HudLayerDestroyPresentation` |
 | Crosshair native window | `core/skeeto_xhair_window.cpp/.h` 管理准星 HWND、转发消息和提交画面；显示策略与引擎恢复由 `client_runtime` 调度 | `XhairEnsureWindow` / `XhairWindowPresent` / `XhairWindowFinish` |

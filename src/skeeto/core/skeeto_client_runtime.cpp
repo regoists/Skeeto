@@ -123,6 +123,7 @@
 #include "skeeto_settings_file_save.h"
 #include "skeeto_overlay_hud_settings.h"
 #include "skeeto_overlay_render.h"
+#include "skeeto_overlay_frame.h"
 #include "skeeto_plugins.h"
 #include "skeeto_hud.h"
 #include "skeeto_damage_events.h"
@@ -537,6 +538,7 @@ static void XhairTick();
 static void HudLayerTick();
 static bool HudOverlayFrameActive();
 static void HudOverlayFireGatePaint();
+static void HudOverlayFrameCommit(bool allowVisible);
 static void XhairHideNow();
 static void XhairResetWindowOnBoundary();
 static void ResetHealthCache();
@@ -12865,7 +12867,11 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	// UI-only Paint calls can be interleaved with game-panel paints. Keep the
 	// last overlay snapshot on those calls instead of publishing a blank frame.
 	if ((mode & kPaintInGamePanels) == 0) return;
-	if (hudOverlayFrame) HudOverlayFrameBegin();
+	if (hudOverlayFrame) {
+		const bool preview = g_menuVisible && !g_menuParked && OverlayHudEditPage(g_menuPage);
+		HudLayerBeginFrame(preview && g_menuPage == kMenuPageOverlayAmmo,
+			preview && g_menuPage == kMenuPageOverlayReload, preview && g_menuPage == kMenuPageOverlayFireGate);
+	}
 	HudRefreshResolutionScale();
 	if (!g_optPauseSampling) Sample();
 	RefreshLocalUserId();
@@ -40908,49 +40914,16 @@ static std::atomic_bool g_xhairWantShown{ false };
 static std::atomic_bool g_xhairRedraw{ false };
 static std::atomic_bool g_xhairBoundaryReset{ false };
 
-static SRWLOCK g_hudLayerStateLock = SRWLOCK_INIT;
-static HudLayerSnapshot g_hudLayerBuilding{}; // Paint thread only
-static HudLayerSnapshot g_hudLayerPublished{};
 static std::atomic_bool g_hudLayerWantShown{ false };
 static std::atomic_bool g_hudLayerCanDraw{ false };
-static std::atomic_bool g_hudLayerUiActive{ false };
 static volatile LONG g_hudLayerSyncPending = 0;
 static DWORD g_hudLayerRetryAt = 0; // Paint thread only; failed thread start backoff
-static DWORD g_hudLayerLastAnimPostAt = 0; // Paint thread only; cap animated layer updates below 60 Hz
 
 static void HudLayerPostSync();
 static void HudLayerTick();
 static void HudLayerUiApply();
 static void HudLayerUiDestroyAll();
 static bool XhairStartUiThread();
-
-static bool HudLayerSnapshotEqual(const HudLayerSnapshot& a, const HudLayerSnapshot& b) {
-	return a.screenW == b.screenW && a.screenH == b.screenH
-        && a.cursorColor == b.cursorColor && a.reloadColor == b.reloadColor
-		&& a.ammoRoute == b.ammoRoute && a.ammoShow == b.ammoShow && a.ammoPreview == b.ammoPreview
-		&& a.ammoOffX == b.ammoOffX && a.ammoOffY == b.ammoOffY
-		&& a.ammoRadius == b.ammoRadius && a.ammoThick == b.ammoThick
-		&& a.ammoA0 == b.ammoA0 && a.ammoA1 == b.ammoA1 && a.ammoFrac == b.ammoFrac
-		&& a.ammoClip == b.ammoClip && a.ammoMaxClip == b.ammoMaxClip
-		&& a.ammoR == b.ammoR && a.ammoG == b.ammoG && a.ammoB == b.ammoB
-		&& a.reloadRoute == b.reloadRoute && a.reloadShow == b.reloadShow
-		&& a.reloadPreview == b.reloadPreview && a.reloadOffX == b.reloadOffX
-		&& a.reloadOffY == b.reloadOffY && a.reloadRadius == b.reloadRadius
-		&& a.reloadThick == b.reloadThick && a.reloadFrac == b.reloadFrac
-        && a.fireRoute == b.fireRoute && a.fireShow == b.fireShow && a.firePreview == b.firePreview
-        && a.fireOffX == b.fireOffX && a.fireOffY == b.fireOffY && a.fireRadius == b.fireRadius
-        && a.fireSide == b.fireSide && a.fireReloading == b.fireReloading
-        && a.fireReloadEnabled==b.fireReloadEnabled && a.fireShotEnabled==b.fireShotEnabled
-        && a.fireReloadFrac == b.fireReloadFrac && a.fireRemainFrac == b.fireRemainFrac;
-}
-
-static bool HudLayerOnlyReloadProgressChanged(const HudLayerSnapshot& a, const HudLayerSnapshot& b) {
-	if (a.reloadFrac == b.reloadFrac && a.fireReloadFrac == b.fireReloadFrac && a.fireRemainFrac == b.fireRemainFrac) return false;
-	HudLayerSnapshot x = a, y = b;
-	x.reloadFrac = y.reloadFrac = 0.f;
-	x.fireReloadFrac = y.fireReloadFrac = x.fireRemainFrac = y.fireRemainFrac = 0.f;
-	return HudLayerSnapshotEqual(x, y);
-}
 
 bool HudOverlayGetAmmoArcConfig(int* offX, int* offY, int* scalePct, int* side, bool* preview) {
 	const bool showPreview = g_menuVisible && !g_menuParked && g_menuPage == kMenuPageOverlayAmmo;
@@ -40990,68 +40963,12 @@ static void ReloadOverlayRefreshXhairSuppress() {
 static bool HudOverlayFrameActive() {
 	const bool overlayPreview = g_menuVisible && !g_menuParked && OverlayHudEditPage(g_menuPage);
 	return g_overlayHudSettings.ammo.enabled || g_overlayHudSettings.reload.enabled || (g_overlayHudSettings.fire.enabled && (g_overlayHudSettings.fire.showReload || g_overlayHudSettings.fire.showFire)) || overlayPreview
-		|| g_hudLayerUiActive.load(std::memory_order_relaxed);
-}
-
-void HudOverlayFrameBegin() {
-	g_hudLayerBuilding = HudLayerSnapshot{};
-    g_hudLayerBuilding.cursorColor = g_overlayHudSettings.ammo.cursorColor;
-    g_hudLayerBuilding.reloadColor = g_overlayHudSettings.reload.color;
-	const bool overlayPreview = g_menuVisible && !g_menuParked && OverlayHudEditPage(g_menuPage);
-	g_hudLayerBuilding.ammoRoute = g_overlayHudSettings.ammo.enabled || (overlayPreview && g_menuPage == kMenuPageOverlayAmmo);
-	g_hudLayerBuilding.reloadRoute = g_overlayHudSettings.reload.enabled || (overlayPreview && g_menuPage == kMenuPageOverlayReload);
-	g_hudLayerBuilding.fireRoute = (g_overlayHudSettings.fire.enabled && (g_overlayHudSettings.fire.showReload || g_overlayHudSettings.fire.showFire)) || (overlayPreview && g_menuPage == kMenuPageOverlayFireGate);
-}
-
-void HudOverlaySetAmmoArc(int sw, int sh, int offX, int offY, int radius, int thick,
-	float a0, float a1, float frac, int clip, int maxClip,
-	int red, int green, int blue, bool preview) {
-	if (!g_hudLayerBuilding.ammoRoute || sw < 1 || sh < 1 || radius < 4) return;
-	if (radius > 512) radius = 512;
-	if (thick < 1) thick = 1;
-	if (thick > 64) thick = 64;
-	if (frac < 0.f) frac = 0.f;
-	if (frac > 1.f) frac = 1.f;
-	g_hudLayerBuilding.screenW = sw;
-	g_hudLayerBuilding.screenH = sh;
-	g_hudLayerBuilding.ammoShow = true;
-	g_hudLayerBuilding.ammoPreview = preview;
-	g_hudLayerBuilding.ammoOffX = offX;
-	g_hudLayerBuilding.ammoOffY = offY;
-	g_hudLayerBuilding.ammoRadius = radius;
-	g_hudLayerBuilding.ammoThick = thick;
-	g_hudLayerBuilding.ammoA0 = a0;
-	g_hudLayerBuilding.ammoA1 = a1;
-	g_hudLayerBuilding.ammoFrac = frac;
-	g_hudLayerBuilding.ammoClip = g_overlayHudSettings.ammo.showText ? clip : -1;
-	g_hudLayerBuilding.ammoMaxClip = g_overlayHudSettings.ammo.showText ? maxClip : 0;
-	g_hudLayerBuilding.ammoR = red < 0 ? 0 : (red > 255 ? 255 : red);
-	g_hudLayerBuilding.ammoG = green < 0 ? 0 : (green > 255 ? 255 : green);
-	g_hudLayerBuilding.ammoB = blue < 0 ? 0 : (blue > 255 ? 255 : blue);
-}
-
-void HudOverlaySetReloadRing(int sw, int sh, int offX, int offY, int radius, int thick,
-	float frac, bool preview) {
-	if (!g_hudLayerBuilding.reloadRoute || sw < 1 || sh < 1 || radius < 4) return;
-	if (radius > 512) radius = 512;
-	if (thick < 1) thick = 1;
-	if (thick > 64) thick = 64;
-	if (frac < 0.f) frac = 0.f;
-	if (frac > 1.f) frac = 1.f;
-	g_hudLayerBuilding.screenW = sw;
-	g_hudLayerBuilding.screenH = sh;
-	g_hudLayerBuilding.reloadShow = true;
-	g_hudLayerBuilding.reloadPreview = preview;
-	g_hudLayerBuilding.reloadOffX = offX;
-	g_hudLayerBuilding.reloadOffY = offY;
-	g_hudLayerBuilding.reloadRadius = radius;
-	g_hudLayerBuilding.reloadThick = thick;
-	g_hudLayerBuilding.reloadFrac = frac;
+		|| HudLayerUiActive(std::memory_order_relaxed);
 }
 
 static void HudOverlayFireGatePaint() {
     if(!g_overlayHudSettings.fire.showReload && !g_overlayHudSettings.fire.showFire)return;
-    if (!g_hudLayerBuilding.fireRoute || !g_hudLayerWantShown.load(std::memory_order_acquire)
+    if (!HudLayerFireRouted() || !g_hudLayerWantShown.load(std::memory_order_acquire)
         || !g_hudLayerCanDraw.load(std::memory_order_acquire)) return;
     bool reloading = false;
     float frac = 0.f, remain = 0.f;
@@ -41064,41 +40981,14 @@ static void HudOverlayFireGatePaint() {
     if (!show || (!preview && !reloading && remain <= .04f)) return;
     int sw = 0, sh = 0;
     if (!SurfGetScreenSize(&sw, &sh)) return;
-    auto& f = g_hudLayerBuilding;
-    f.screenW = sw; f.screenH = sh;
-    f.fireShow = true; f.firePreview = preview;
-    f.fireOffX = g_overlayHudSettings.fire.offsetX; f.fireOffY = g_overlayHudSettings.fire.offsetY;
-    f.fireRadius = g_overlayHudSettings.fire.size; f.fireSide = g_overlayHudSettings.fire.side;
-    f.fireReloading = reloading;
-    f.fireReloadEnabled=g_overlayHudSettings.fire.showReload;f.fireShotEnabled=g_overlayHudSettings.fire.showFire;
-    f.fireReloadFrac = frac < 0.f ? 0.f : frac > 1.f ? 1.f : frac;
-    f.fireRemainFrac = remain <= .04f ? 0.f : remain >= .85f ? 1.f : remain / .85f;
+    HudLayerSetFireGate(sw, sh, preview, reloading, frac, remain);
 }
 
-void HudOverlayFrameCommit(bool allowVisible) {
-	HudLayerSnapshot next = g_hudLayerBuilding;
-	if (!allowVisible || !g_hudLayerWantShown.load(std::memory_order_acquire)) {
-		next.ammoShow = false;
-		next.reloadShow = false;
-		next.fireShow = false;
-	}
-	if (!next.ammoRoute) next.ammoShow = false;
-	if (!next.reloadRoute) next.reloadShow = false;
-	if (!next.fireRoute) next.fireShow = false;
-	HudLayerSnapshot prev{};
-	AcquireSRWLockExclusive(&g_hudLayerStateLock);
-	prev = g_hudLayerPublished;
-	const bool changed = !HudLayerSnapshotEqual(prev, next);
-	g_hudLayerPublished = next;
-	ReleaseSRWLockExclusive(&g_hudLayerStateLock);
-	g_hudLayerUiActive.store(next.ammoRoute || next.reloadRoute || next.fireRoute, std::memory_order_release);
-	if (!changed) return;
-	const DWORD now = GetTickCount();
-	if (HudLayerOnlyReloadProgressChanged(prev, next)
-		&& g_hudLayerLastAnimPostAt && (DWORD)(now - g_hudLayerLastAnimPostAt) < 17u)
-		return;
-	g_hudLayerLastAnimPostAt = now;
-	if ((next.ammoShow || next.reloadShow || next.fireShow) && !g_xhairUiTid) {
+static void HudOverlayFrameCommit(bool allowVisible) {
+	const auto sync = HudLayerPublishFrame(allowVisible, g_hudLayerWantShown);
+	if (!sync) return;
+	const DWORD now = sync->tick;
+	if (sync->show && !g_xhairUiTid) {
 		if (!g_hudLayerRetryAt || (LONG)(now - g_hudLayerRetryAt) >= 0) {
 			if (!XhairStartUiThread()) g_hudLayerRetryAt = now + 5000u;
 			else g_hudLayerRetryAt = 0;
@@ -41207,16 +41097,13 @@ static void XhairUiDisableIme() {
 
 static void HudLayerUiDestroyAll() {
 	HudLayerDestroyPresentation();
-	g_hudLayerUiActive.store(false, std::memory_order_release);
+	HudLayerMarkUiInactive();
 }
 
 static void HudLayerUiApply() {
 	if (!g_xhairUiRun.load(std::memory_order_relaxed)) return;
-	HudLayerSnapshot frame{};
-	AcquireSRWLockShared(&g_hudLayerStateLock);
-	frame = g_hudLayerPublished;
-	ReleaseSRWLockShared(&g_hudLayerStateLock);
-	if (!frame.ammoRoute && !frame.reloadRoute && !frame.fireRoute) {
+	const HudLayerSnapshot frame = HudLayerReadFrame();
+	if (!frame.HasRoutes()) {
 		HudLayerUiDestroyAll();
 		return;
 	}
@@ -41324,10 +41211,7 @@ static void XhairResetWindowOnBoundary() {
 	// atomics and wake the owner thread; only that thread calls DestroyWindow.
 	g_xhairWantShown.store(false, std::memory_order_release);
 	g_hudLayerWantShown.store(false, std::memory_order_release);
-	AcquireSRWLockExclusive(&g_hudLayerStateLock);
-	g_hudLayerPublished = HudLayerSnapshot{};
-	ReleaseSRWLockExclusive(&g_hudLayerStateLock);
-	g_hudLayerUiActive.store(false, std::memory_order_release);
+	HudLayerClearPublishedFrame();
 	g_xhairBoundaryReset.store(true, std::memory_order_release);
 	g_xhairRedraw.store(true, std::memory_order_release);
 	// Paint can stop during a map transition. Do not leave the old topmost HWND
@@ -41386,7 +41270,7 @@ static void HudLayerTick() {
 	const bool overlayPreview = g_menuVisible && !g_menuParked && OverlayHudEditPage(g_menuPage);
 	const bool candidate = g_overlayHudSettings.ammo.enabled || g_overlayHudSettings.reload.enabled || (g_overlayHudSettings.fire.enabled && (g_overlayHudSettings.fire.showReload || g_overlayHudSettings.fire.showFire)) || overlayPreview;
 	const bool uiThreadWasRunning = g_xhairUiTid != 0;
-	const bool previouslyRouted = g_hudLayerUiActive.load(std::memory_order_acquire);
+	const bool previouslyRouted = HudLayerUiActive(std::memory_order_acquire);
 	bool want = candidate && g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn()
 		&& g_paintInGame.load(std::memory_order_relaxed)
 		&& !g_paintLoading.load(std::memory_order_relaxed)

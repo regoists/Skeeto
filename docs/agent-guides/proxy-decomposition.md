@@ -13,10 +13,10 @@
 | `proxy_physical` | `skeeto_proxy.cpp` 行数 | **5**（DllMain → `ClientRuntimeDllMain`） | 总线入口保持极薄 |
 | `expanded_tu` | proxy + 直接或嵌套的 `skeeto_*.inc` 展开（度量脚本口径） | **5** | 入口薄度的回归指标 |
 | `feature_incs` | 被 proxy 吸入的功能 `.inc` 数 | **0** | 0（生成物除外） |
-| `bus_physical` / `bus_expanded_tu` | `skeeto_client_runtime.cpp` 物理行数 / 按同一口径展开 | **49,371 / 49,371** | 主度量，随完整模块迁出降至 ≤12k 级 |
+| `bus_physical` / `bus_expanded_tu` | `skeeto_client_runtime.cpp` 物理行数 / 按同一口径展开 | **49,255 / 49,255** | 主度量，随完整模块迁出降至 ≤12k 级 |
 | `bridge` | `skeeto_proxy_bridge.h` | 引擎与 Surface 各有契约头。已清理无外部消费者的声明及模块头中的重复声明，菜单与部分共享状态仍经桥接 | 只留跨 TU 内核符号 |
 
-检查结构进度时，以 `bus_expanded_tu` 为主，并记录每次迁出的状态、入口、清理及设置归属。基线 `1afbe27` 的 proxy 为 71,156 个物理行，核心 DLL 编译源从 12 个增至 84 个。度量脚本展开匹配的 `.inc`。主菜单首页绘制和动作分发已独立编译。按该脚本口径，主运行文件的功能 `.inc` 已全部迁出。`build.bat` 通过 MSBuild 追踪编译和链接输入，核心源清单在 `Skeeto.Core.vcxproj`。
+检查结构进度时，以 `bus_expanded_tu` 为主，并记录每次迁出的状态、入口、清理及设置归属。基线 `1afbe27` 的 proxy 为 71,156 个物理行，核心 DLL 编译源从 12 个增至 85 个。度量脚本展开匹配的 `.inc`。主菜单首页绘制和动作分发已独立编译。按该脚本口径，主运行文件的功能 `.inc` 已全部迁出。`build.bat` 通过 MSBuild 追踪编译和链接输入，核心源清单在 `Skeeto.Core.vcxproj`。
 
 **Menu+late 三切结论（续）**：锚点可行（约 26k/22k/23k）。NativeUi/`CmdArg`/`g_surf` 出头后仍未绿编。根因升级为**跨切面共享态过密**：菜单表/枚举、`XhairT`、函数指针 typedef、`g_*` 两千级同文件耦合。尝试过（1）按需 `extern` 手术抬升；（2）激进 `selectany` 共享头——均卡在错误类型推断或坏声明，已回 `finish_bak` 绿编。下一步不要再整段三切；应先做**共享态单 TU**（或按功能卫星：状态与实现同迁），再压 bus。`tools/_phase2_*.py` 为一次性失败留档，不作为日常维护脚本。
 
@@ -76,7 +76,8 @@
 | `skeeto_vgui_panel.h` / `skeeto_killfeed_types.h` | 面板接口与 KillFeed 共用类型。`skeeto_vgui_panel.cpp` 持有 VGUI 访问、停放快照和恢复操作 |
 | `skeeto_stock_hud.cpp/.h` | **已链接**，持有原生 HUD 面板搜索、停放集合、故障恢复与设置。定向验证为 `tools/test_p0_hud_lifecycle.py` 和 `tools/test_hud_settings_roundtrip.py` |
 | `skeeto_settings_registry.*` | 模块设置登记表 |
-| `skeeto_overlay_render.cpp/.h` | **已链接**，负责独立窗口 HUD 的位图绘制、边界、渲染差异和字体缓存。宿主负责快照发布。 |
+| `skeeto_overlay_frame.cpp/.h` | **已链接**，负责独立窗口 HUD 的帧组装、快照交接和动画通知节流。宿主采样引擎状态并唤醒 UI 线程。 |
+| `skeeto_overlay_render.cpp/.h` | **已链接**，负责独立窗口 HUD 的位图绘制、边界、渲染差异和字体缓存。 |
 | `skeeto_panel_style.cpp` / `skeeto_panel_draw.cpp/.h` | TAB 与章节统计共用的样式解析、配色、矩形与文本绘制 |
 | `skeeto_laser_round.cpp/.h` | **已链接**，持有红点局提示扫描、Recv 回调、显示与设置。激光描边复用类别和模型识别 |
 | `skeeto_native_chat.cpp/.h` | **已链接**，定位并校验原生聊天入口，供加载计时和聊天外观共用 |

@@ -287,6 +287,70 @@ int main() {
     print("PASS: three GDI+ bitmap paths, clipping, render comparison and font cleanup")
 
 
+def verify_frame_publication():
+    source = r'''
+#include <Windows.h>
+#include <cassert>
+static DWORD frameTick = 100;
+#define GetTickCount() frameTick
+#include "skeeto_overlay_frame.cpp"
+#undef GetTickCount
+
+OverlayHudSettings g_overlayHudSettings;
+
+int main() {
+    std::atomic_bool wantShown{true};
+    HudLayerBeginFrame(false, false, false);
+    assert(!HudLayerPublishFrame(true, wantShown));
+    assert(!HudLayerReadFrame().HasRoutes());
+
+    auto fill = [](float progress) {
+        HudLayerBeginFrame(true, true, true);
+        HudOverlaySetAmmoArc(640, 480, 0, 0, 48, 6, 0.f, 3.f, .5f, 12, 30, 255, 255, 255, true);
+        HudOverlaySetReloadRing(640, 480, 0, 0, 44, 6, progress, true);
+        assert(HudLayerFireRouted());
+        HudLayerSetFireGate(640, 480, true, true, progress, .1f);
+    };
+
+    fill(.25f);
+    auto sync = HudLayerPublishFrame(true, wantShown);
+    assert(sync && sync->tick == 100 && sync->show);
+    auto frame = HudLayerReadFrame();
+    assert(frame.ammoShow && frame.reloadShow && frame.fireShow && frame.ammoClip == -1);
+    assert(!HudLayerPublishFrame(true, wantShown));
+
+    frameTick = 116;
+    fill(.5f);
+    assert(!HudLayerPublishFrame(true, wantShown));
+    frame = HudLayerReadFrame();
+    assert(frame.reloadFrac == .5f && frame.fireReloadFrac == .5f);
+
+    frameTick = 117;
+    fill(.75f);
+    sync = HudLayerPublishFrame(true, wantShown);
+    assert(sync && sync->tick == 117 && sync->show);
+
+    wantShown = false;
+    sync = HudLayerPublishFrame(true, wantShown);
+    assert(sync && !sync->show && HudLayerUiActive(std::memory_order_acquire));
+    frame = HudLayerReadFrame();
+    assert(frame.HasRoutes() && !frame.ammoShow && !frame.reloadShow && !frame.fireShow);
+
+    wantShown = true;
+    assert(HudLayerPublishFrame(true, wantShown));
+    sync = HudLayerPublishFrame(false, wantShown);
+    assert(sync && !sync->show);
+    HudLayerClearPublishedFrame();
+    assert(!HudLayerReadFrame().HasRoutes() && !HudLayerUiActive(std::memory_order_relaxed));
+}
+'''
+    with tempfile.TemporaryDirectory(prefix="skeeto-overlay-frame-") as directory:
+        compile_run(source, Path(directory))
+    print("PASS: frame routing, notification pacing, visibility and boundary reset")
+
+
 if __name__ == "__main__":
     run()
     verify_bitmap_rendering()
+    if (ROOT / "src/skeeto/core/skeeto_overlay_frame.cpp").is_file():
+        verify_frame_publication()

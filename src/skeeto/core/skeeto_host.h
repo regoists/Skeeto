@@ -132,13 +132,6 @@ void ClampAmmoGfxHud();
 bool ReloadProgressSample(bool* reloading, float* reloadFrac, float* fireRemainOut = nullptr);
 bool HudOverlayGetAmmoArcConfig(int* offX, int* offY, int* scalePct, int* side, bool* preview);
 bool HudOverlayGetReloadRingConfig(int* offX, int* offY, int* radius, bool* preview);
-void HudOverlayFrameBegin();
-void HudOverlaySetAmmoArc(int sw, int sh, int offX, int offY, int radius, int thick,
-	float a0, float a1, float frac, int clip, int maxClip,
-	int red, int green, int blue, bool preview);
-void HudOverlaySetReloadRing(int sw, int sh, int offX, int offY, int radius, int thick,
-	float frac, bool preview);
-void HudOverlayFrameCommit(bool allowVisible);
 void ClampCapHud();
 void ClampReviveHud();
 void ClampWitchStartleHud();
