@@ -95,6 +95,7 @@
     <ClCompile Include="core\skeeto_chapstats_panel_assets.cpp" />
     <ClCompile Include="core\skeeto_chapstats_paint.cpp" />
     <ClCompile Include="core\skeeto_chapstats_lifecycle.cpp" />
+    <ClCompile Include="core\skeeto_chapstats_roster.cpp" />
     <ClCompile Include="core\skeeto_chapstats_display.cpp" />
     <ClCompile Include="core\skeeto_chapstats_event_state.cpp" />
     <ClCompile Include="core\skeeto_chapstats_events.cpp" />

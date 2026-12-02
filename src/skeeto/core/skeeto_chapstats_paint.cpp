@@ -6,6 +6,7 @@
 #include "skeeto_chapstats_panel.h"
 #include "skeeto_chapstats_panel_assets.h"
 #include "skeeto_chapstats_score_config.h"
+#include "skeeto_chapstats_roster.h"
 #include "skeeto_chapstats_settings.h"
 #include "skeeto_hud.h"
 #include "skeeto_killfeed_mod_externs.h"

@@ -2,10 +2,7 @@
 
 struct ChapStatsRec;
 
-// The runtime supplies game-thread identity and checkpoint reads.
-ChapStatsRec* ChapStatsRecFor(int uid);
-bool ChapStatsUidIsSurvivor(int uid);
-bool CkptZombieKillsReady();
+// The runtime owns the resolved checkpoint offsets.
 bool ChapStatsCheckpointHasStat(int stat);
 bool EventWeaponIsMelee(void* event);
 

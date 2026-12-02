@@ -14,6 +14,8 @@ HARNESS = r'''
 #include "skeeto_chapstats_event_state.h"
 #include "skeeto_chapstats_model.h"
 #include "skeeto_chapstats_settings.h"
+#include "skeeto_chapstats_roster.h"
+#include "skeeto_checkpoint_stats.h"
 #include "skeeto_host.h"
 #include "skeeto_hud.h"
 #include "skeeto_killfeed_mod_externs.h"

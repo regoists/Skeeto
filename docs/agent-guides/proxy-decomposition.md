@@ -13,10 +13,10 @@
 | `proxy_physical` | `skeeto_proxy.cpp` 行数 | **5**（DllMain → `ClientRuntimeDllMain`） | 总线入口保持极薄 |
 | `expanded_tu` | proxy + 直接或嵌套的 `skeeto_*.inc` 展开（度量脚本口径） | **5** | 入口薄度的回归指标 |
 | `feature_incs` | 被 proxy 吸入的功能 `.inc` 数 | **0** | 0（生成物除外） |
-| `bus_physical` / `bus_expanded_tu` | `skeeto_client_runtime.cpp` 物理行数 / 按同一口径展开 | **50,054 / 50,054** | 主度量，随完整模块迁出降至 ≤12k 级 |
+| `bus_physical` / `bus_expanded_tu` | `skeeto_client_runtime.cpp` 物理行数 / 按同一口径展开 | **49,898 / 49,898** | 主度量，随完整模块迁出降至 ≤12k 级 |
 | `bridge` | `skeeto_proxy_bridge.h` | 引擎与 Surface 各有契约头。已清理无外部消费者的声明及模块头中的重复声明，菜单与部分共享状态仍经桥接 | 只留跨 TU 内核符号 |
 
-检查结构进度时，以 `bus_expanded_tu` 为主，并记录每次迁出的状态、入口、清理及设置归属。基线 `1afbe27` 的 proxy 为 71,156 个物理行，核心 DLL 编译源从 12 个增至 78 个。度量脚本展开匹配的 `.inc`。主菜单首页绘制和动作分发已独立编译。按该脚本口径，主运行文件的功能 `.inc` 已全部迁出。`build.bat` 通过 MSBuild 追踪编译和链接输入，核心源清单在 `Skeeto.Core.vcxproj`。
+检查结构进度时，以 `bus_expanded_tu` 为主，并记录每次迁出的状态、入口、清理及设置归属。基线 `1afbe27` 的 proxy 为 71,156 个物理行，核心 DLL 编译源从 12 个增至 79 个。度量脚本展开匹配的 `.inc`。主菜单首页绘制和动作分发已独立编译。按该脚本口径，主运行文件的功能 `.inc` 已全部迁出。`build.bat` 通过 MSBuild 追踪编译和链接输入，核心源清单在 `Skeeto.Core.vcxproj`。
 
 **Menu+late 三切结论（续）**：锚点可行（约 26k/22k/23k）。NativeUi/`CmdArg`/`g_surf` 出头后仍未绿编。根因升级为**跨切面共享态过密**：菜单表/枚举、`XhairT`、函数指针 typedef、`g_*` 两千级同文件耦合。尝试过（1）按需 `extern` 手术抬升；（2）激进 `selectany` 共享头——均卡在错误类型推断或坏声明，已回 `finish_bak` 绿编。下一步不要再整段三切；应先做**共享态单 TU**（或按功能卫星：状态与实现同迁），再压 bus。`tools/_phase2_*.py` 为一次性失败留档，不作为日常维护脚本。
 
@@ -97,7 +97,8 @@
 | `skeeto_chapstats_score_hud.cpp/.h` | **已链接**，持有计分提示 HUD 的字体、绘制和位置调整。总线沿用 Paint 顺序与延迟保存。 |
 | `skeeto_chapstats_panel_assets.cpp/.h` | **已链接**，持有结算字体与备用头像缓存，处理预热、Surface 代际变化和加载时复用。 |
 | `skeeto_chapstats_lifecycle.cpp/.h` | **已链接**，负责事件冻结、Paint 补采集、原生面板切换与恢复，宿主保留共享队列、战报和分辨率读取。 |
-| `skeeto_chapstats_paint.cpp/.h` | **已链接**，负责手动查看、菜单预览与结算快照的绘制门控、章节标题及布局参数。总线提供既有名单刷新接口。 |
+| `skeeto_chapstats_roster.cpp/.h` | **已链接**，负责玩家身份、名单刷新和 TAB 共用的检查点采样。宿主提供已解析字段的读取。 |
+| `skeeto_chapstats_paint.cpp/.h` | **已链接**，负责手动查看、菜单预览与结算快照的绘制门控、章节标题及布局参数。名单通过章节采集模块刷新。 |
 | `skeeto_chapstats_panel.cpp/.h` | **已链接**，负责章节页签、行排序和五种自定义布局。绘制入口提供已筛选视图参数及资源访问接口。定向验证为 `tools/test_chapstats_pages.py` |
 | `skeeto_tex_xhair.h` | VTF 准星 per-mat 调参类型 |
 | `skeeto_overlay_window.cpp/.h` | **已链接**，持有共享 GDI+ 会话，实现独立 HUD 的原生窗口与位图生命周期 |
