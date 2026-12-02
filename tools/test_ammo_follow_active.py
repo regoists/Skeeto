@@ -48,6 +48,7 @@ static void TeamHudReadGunAmmo(void*,int index,int,int* clip,int* reserve){
 #include "skeeto_chapstats_settings.h"
 ChapStatsSettings g_chapStatsSettings{true};
 static bool g_optTabBoard=true,g_tabBoardShow=false,g_csHeld=false;
+static bool ChapStatsHeld(){return g_csHeld;}
 static bool TabBoardShowing(){return g_optTabBoard&&g_tabBoardShow;}
 static int page=99;
 enum{ kMenuPageTabBoard=10,kMenuPageTabBoardStyle=11,kMenuPageChapStats=12,kMenuPageChapStatsStyle=13,kMenuPageChapStatsSize=14,kMenuPageChapStatsDisplay=15};

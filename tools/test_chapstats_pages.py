@@ -25,6 +25,23 @@ def block(source, pattern):
     return source[match.start():end]
 
 
+DISPLAY_BOUNDARIES = r"""
+static DWORD displayNow;
+static bool leftDown, rightDown;
+static int keyReads;
+static DWORD DisplayTickCount() { return displayNow; }
+static SHORT DisplayKeyState(int key) {
+    ++keyReads;
+    const bool down = key == VK_LEFT ? leftDown : rightDown;
+    return down ? static_cast<SHORT>(0x8000) : 0;
+}
+#define GetTickCount DisplayTickCount
+#define GetAsyncKeyState DisplayKeyState
+#include "skeeto_chapstats_display.cpp"
+#undef GetTickCount
+#undef GetAsyncKeyState
+"""
+
 FIXTURES = r'''
 static void Reset() {
     g_chapStatsSettings.score = g_chapStatsSettings.overview = g_chapStatsSettings.kills = true;
@@ -48,7 +65,48 @@ int main(int argc, char** argv) {
     if (argc != 2) return 2;
     const int test = atoi(argv[1]); Reset(); bool ok = true;
     const ChapStatsRec r = Record();
-    if (test == 0) {
+    if (test == 10) {
+        displayNow = 100;
+        ChapStatsBeginHold();
+        ok &= Check(ChapStatsHeld(), 1, "press opens hold");
+        ok &= Check(ChapStatsHoldStartedAt(), 100, "hold starts at first press");
+        ok &= Check(ChapStatsTakeRosterRefresh(displayNow), 1, "first Paint refreshes roster");
+        displayNow = 200;
+        ok &= Check(ChapStatsTakeRosterRefresh(displayNow), 0, "next Paint reuses roster");
+        ChapStatsBeginHold();
+        ok &= Check(ChapStatsHoldStartedAt(), 100, "repeat preserves hold start");
+        ok &= Check(ChapStatsTakeRosterRefresh(displayNow), 1, "repeat requests refresh");
+        ok &= Check(ChapStatsTakeRosterRefresh(1199), 0, "roster interval lower boundary");
+        ok &= Check(ChapStatsTakeRosterRefresh(1200), 1, "roster interval upper boundary");
+        ChapStatsEndHold();
+        ok &= Check(ChapStatsHeld(), 0, "release closes hold");
+        ChapStatsBeginHold();
+        ok &= Check(ChapStatsHoldStartedAt(), 200, "new press restarts hold");
+
+        ok &= Check(ChapStatsPageMs(), 4000, "default page dwell");
+        ok &= Check(ChapStatsResolvePage(4100, 3), 1, "automatic rotation");
+        leftDown = rightDown = true;
+        ok &= Check(ChapStatsResolvePage(4100, 0), 0, "empty layout");
+        ok &= Check(keyReads, 2, "empty layout skips key sampling");
+        ok &= Check(ChapStatsResolvePage(4100, 3), 2, "simultaneous edges favor right");
+        ok &= Check(ChapStatsManualPage(), 1, "edge locks manual page");
+        displayNow = 8200;
+        ok &= Check(ChapStatsResolvePage(100, 3), 2, "lock remains at eight seconds");
+        ++displayNow;
+        ok &= Check(ChapStatsResolvePage(100, 3), 0, "manual timeout with held key");
+        ok &= Check(ChapStatsManualPage(), 0, "automatic rotation resumes");
+        leftDown = rightDown = false;
+        ChapStatsResolvePage(100, 3);
+        leftDown = true;
+        ok &= Check(ChapStatsResolvePage(100, 3), 2, "left wraps from first page");
+        ok &= Check(ChapStatsResolvePage(100, 2), 1, "shorter layout clamps manual page");
+        ChapStatsResetPage();
+        ok &= Check(ChapStatsHeld(), 1, "page reset preserves hold");
+        ok &= Check(ChapStatsResolvePage(100, 2), 0, "page reset preserves held-key edge");
+        ChapStatsDisplayReset();
+        ok &= Check(ChapStatsHeld(), 0, "display reset closes hold");
+        ok &= Check(ChapStatsTakeRosterRefresh(250), 1, "display reset releases roster throttle");
+    } else if (test == 0) {
         // 30.5 non-SI kills + 9 SI + 10 team + 2 special; no duplicate SI.
         ok &= Check(ChapStatsScoreTotal(r), 5150, "all enabled total");
         ok &= Check(ChapStatsPageScoreContribution(r, kCsKindKills), 3050, "kills page");
@@ -284,7 +342,7 @@ class ChapterPages(unittest.TestCase):
         sort = block(panel, r"^\tfor \(int i = 1; i < total; \+\+i\) \{ // stable insertion sort")
         chunks.append("static void Sort(const ChapStatsSet& S, int* idx, int total, int page) {\n"
                       "auto panel = TestPanel();\n" + sort + "\n}")
-        chunks.append(FIXTURES)
+        chunks.extend((DISPLAY_BOUNDARIES, FIXTURES))
         cls.temp = tempfile.TemporaryDirectory(prefix="skeeto-chapstats-")
         out = Path(cls.temp.name)
         cpp = out / "test.cpp"; cpp.write_text("\n".join(chunks), encoding="utf-8")
@@ -322,6 +380,7 @@ class ChapterPages(unittest.TestCase):
     def test_damage_score_is_included_on_its_own_page(self): self.run_case(7)
     def test_bounded_ledger_and_snapshot_merge(self): self.run_case(8)
     def test_all_layouts_draw_with_live_and_loading_fonts(self): self.run_case(9)
+    def test_display_hold_refresh_and_manual_page_lifecycle(self): self.run_case(10)
 
 
 if __name__ == "__main__":

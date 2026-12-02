@@ -10,6 +10,7 @@
 #include "skeeto_chapstats_model.h"
 #include "skeeto_chapstats_native.h"
 #include "skeeto_chapstats_panel.h"
+#include "skeeto_chapstats_display.h"
 #include "skeeto_idle_externs.h"
 #include "skeeto_idle_flashlight.h"
 #include "skeeto_acid_outline.h"
@@ -2237,8 +2238,6 @@ static const wchar_t* PanelStyleBorderName(int i) {
 }
 static int g_tbCmdDone = 0;           // menu [7]/[8]/[9] digit after a verified TAB bind
 static DWORD g_tbCmdDoneUntil = 0;
-// Manual page while settle/hold is up: -1 = follow auto rotation (shared with paint).
-static int g_csPageManual = -1;
 // Edit-keys list Skeeto section (菜单样式第 2 页 [3])。特例：默认开（INI 无此键即开）。
 static bool g_optKbListSection = true;
 bool g_optKillFeed = false; // kill list HUD; event ingest only
@@ -38171,7 +38170,7 @@ static void MenuProcessKeyImpl(int digit) {
 			g_chapStatsSettings.score = !g_chapStatsSettings.score;
 			ChapStatsScoreHudClear();
 			if (g_chapStatsSettings.enabled && g_chapStatsSettings.score) ChapStatsScoreLoad();
-			g_csPageManual = -1;
+			ChapStatsResetPage();
 			break;
 		case ChapStatsMenuAction::CycleLayout:
 			g_chapStatsSettings.layout = (g_chapStatsSettings.layout + 1) % 5;
@@ -38245,7 +38244,7 @@ static void MenuProcessKeyImpl(int digit) {
 			case ChapStatsDisplayMenuAction::ToggleSpecial: g_chapStatsSettings.special = !g_chapStatsSettings.special; clearScorePages = true; break;
 		}
 		if (clearScorePages) {
-				g_csPageManual = -1;
+				ChapStatsResetPage();
 				ChapStatsScoreHudClear();
 		}
 		}
@@ -39600,16 +39599,6 @@ static void ChapStatsAvatarFlush() {
 static bool EventWeaponIsMelee(void* ev);
 bool VictimWasAirborne(int ve, bool jockey);
 
-static DWORD g_csPageManualAt = 0;
-static bool g_csPageKeyL = false, g_csPageKeyR = false;
-
-static DWORD ChapStatsPageMs() {
-	int s = g_chapStatsSettings.pageSec;
-	if (s < 3) s = 3;
-	if (s > 8) s = 8;
-	return (DWORD)s * 1000u;
-}
-
 static constexpr int kCsScoreFileVer = 3;
 static constexpr ChapStatsScoreW kCsScoreDefault = {
 	1, 4, 2, 4, 3, 5, 6, 15, 5, 125,
@@ -39820,9 +39809,6 @@ static int g_csWarmLayout = -1, g_csWarmScale = -1, g_csWarmRows = -1;
 static int g_csWarmRes = -1, g_csWarmRawPct = -1, g_csWarmEpoch = -1;
 static bool g_csFreezePending = false;
 static bool g_csFrozenThisRound = false;
-static bool g_csHeld = false;
-static DWORD g_csHeldAt = 0;
-static DWORD g_csRefreshAt = 0;
 static int g_csTankDupUid[4] = {};
 static DWORD g_csTankDupAt[4] = {};
 static int g_csTankDupNext = 0;
@@ -39917,10 +39903,7 @@ static void ChapStatsClearAll() {
 	g_csFreezePending = false;
 	g_csFrozenThisRound = false;
 	ChapStatsNativeDisarm();
-	g_csHeld = false;
-	g_csRefreshAt = 0;
-	g_csPageManual = -1;
-	g_csPageManualAt = 0;
+	ChapStatsDisplayReset();
 	memset(g_csTankDupUid, 0, sizeof(g_csTankDupUid));
 	g_csTankDupNext = 0;
 	ChapStatsNatRelease();
@@ -40536,8 +40519,7 @@ static void ChapStatsFreezeData(bool refreshPlayers) {
 	memset(g_csTankDupUid, 0, sizeof(g_csTankDupUid));
 	g_csTankDupNext = 0;
 	ChapStatsNativeRestartSearch();
-	g_csPageManual = -1;
-	g_csPageManualAt = 0;
+	ChapStatsResetPage();
 }
 
 // Paint / Tick only: fonts + face binds. Never call from FireGameEvent.
@@ -40584,7 +40566,7 @@ static bool ChapStatsQuietWanted() {
 }
 
 static bool ChapStatsLiveWanted() {
-	return (g_chapStatsSettings.enabled && g_csHeld)
+	return (g_chapStatsSettings.enabled && ChapStatsHeld())
 		|| HudMenuPage(kMenuPageChapStats) || HudMenuPage(kMenuPageChapStatsStyle)
 		|| HudMenuPage(kMenuPageChapStatsSize) || HudMenuPage(kMenuPageChapStatsDisplay);
 }
@@ -40594,13 +40576,13 @@ static void ChapStatsTick() {
 	const ChapStatsSet& liveRecords = ChapStatsLiveRecords();
 	if (!g_chapStatsSettings.enabled) {
 		g_mainUiBattlePending = false;
-		if (liveRecords.n || g_csSnapValid || g_csHeld || g_csFreezePending)
+		if (liveRecords.n || g_csSnapValid || ChapStatsHeld() || g_csFreezePending)
 			ChapStatsClearAll();
 		return;
 	}
 	if (!g_engine || !EngConnected()) {
 		g_mainUiBattlePending = false;
-		if (liveRecords.n || g_csSnapValid || g_csHeld || g_csFreezePending)
+		if (liveRecords.n || g_csSnapValid || ChapStatsHeld() || g_csFreezePending)
 			ChapStatsClearAll();
 		return;
 	}
@@ -40657,13 +40639,11 @@ static void ChapStatsTransitionPaint(int mode) {
 
 static void SkCmd_ChapStatsDown(int*) {
 	if (!g_chapStatsSettings.enabled || !g_engine || !EngInGame()) return;
-	if (!g_csHeld) g_csHeldAt = GetTickCount();
-	g_csHeld = true;
-	g_csRefreshAt = 0;
+	ChapStatsBeginHold();
 }
 
 static void SkCmd_ChapStatsUp(int*) {
-	g_csHeld = false;
+	ChapStatsEndHold();
 }
 
 static void SkCmd_ChapStatsScoreReload(int*) {
@@ -40738,37 +40718,6 @@ static int ChapStatsScoreTotal(const ChapStatsRec& r) {
 }
 
 
-static int ChapStatsResolvePage(DWORD elapsed) {
-	const int pages = ChapStatsPageCount(ChapStatsPageSettings());
-	if (pages <= 0) return 0;
-	const int autoPage = (int)((elapsed / ChapStatsPageMs()) % (DWORD)pages);
-	const DWORD now = GetTickCount();
-	auto edge = [](int vk, bool* prev) {
-		const bool down = (GetAsyncKeyState(vk) & 0x8000) != 0;
-		const bool fire = down && !*prev;
-		*prev = down;
-		return fire;
-	};
-	int delta = 0;
-	if (edge(VK_LEFT, &g_csPageKeyL)) delta = -1;
-	if (edge(VK_RIGHT, &g_csPageKeyR)) delta = 1;
-	if (delta) {
-		int cur = g_csPageManual >= 0 ? g_csPageManual : autoPage;
-		cur = (cur + delta + pages) % pages;
-		g_csPageManual = cur;
-		g_csPageManualAt = now;
-	}
-	if (g_csPageManual >= 0) {
-		if (g_csPageManual >= pages) g_csPageManual = pages - 1;
-		if ((LONG)(now - g_csPageManualAt) > 8000) {
-			g_csPageManual = -1;
-			return autoPage;
-		}
-		return g_csPageManual % pages;
-	}
-	return autoPage;
-}
-
 // Vertical survivor cards. Same snapshot data as the table; layout only.
 // Paint thread, only while the chapter panel is actually drawing.
 static void ChapStatsPlaceLine(bool live, int humans, int bots, wchar_t* out, int outCap) {
@@ -40820,7 +40769,7 @@ static bool ChapStatsPaint(bool quiet) {
 	if (ChapStatsPageCount(ChapStatsPageSettings()) == 0) return false;
 	const bool preview = HudMenuPage(kMenuPageChapStats) || HudMenuPage(kMenuPageChapStatsStyle)
 		|| HudMenuPage(kMenuPageChapStatsSize) || HudMenuPage(kMenuPageChapStatsDisplay);
-	const bool live = !quiet && (preview || g_csHeld);
+	const bool live = !quiet && (preview || ChapStatsHeld());
 	if (!quiet && !live) return false;
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return false;
 	if (!g_engine || !MenuEnsureSurf()) return false;
@@ -40836,15 +40785,14 @@ static bool ChapStatsPaint(bool quiet) {
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh) || sw < 320 || sh < 240) return false;
 	const DWORD now = GetTickCount();
-	if (live && (!g_csRefreshAt || (LONG)(now - g_csRefreshAt) >= 1000)) {
-		g_csRefreshAt = now;
+	if (live && ChapStatsTakeRosterRefresh(now)) {
 		ChapStatsRefreshPlayers();
 	}
 	if (!quiet) TabAvatarUploadTick();
 	const ChapStatsSet& S = live ? ChapStatsLiveRecords() : ChapStatsFrozenRecords();
-	const DWORD base = live ? (preview ? 0u : g_csHeldAt) : g_csSnapAt;
+	const DWORD base = live ? (preview ? 0u : ChapStatsHoldStartedAt()) : g_csSnapAt;
 	const DWORD elapsed = now - base;
-	const int page = ChapStatsResolvePage(elapsed);
+	const int page = ChapStatsResolvePage(elapsed, ChapStatsPageCount(ChapStatsPageSettings()));
 
 	int selfUid = 0;
 	if (quiet && g_chapStatsSettings.view == 1) {
@@ -40856,7 +40804,7 @@ static bool ChapStatsPaint(bool quiet) {
 	const ChapStatsPanelView panel{
 		g_chapStatsSettings.style, g_csFonts, g_csScore, ChapStatsPageSettings(),
 		g_chapStatsSettings.layout, g_chapStatsSettings.maxRows, g_chapStatsSettings.scale, g_chapStatsSettings.view,
-		g_chapStatsSettings.resScale, g_localUserId, ChapStatsPageMs(), g_csPageManual >= 0,
+		g_chapStatsSettings.resScale, g_localUserId, ChapStatsPageMs(), ChapStatsManualPage(),
 		ChapStatsEnsureFonts, ChapStatsPlaceLine, ChapStatsAvatarOrFace
 	};
 	return ChapStatsDrawPanel(S, panel, selfUid, page, elapsed, quiet, live, inGame, loading, sw, sh);

@@ -140,6 +140,7 @@ This table is the single maintained place for file responsibilities and search e
 | TAB / chapter Steam avatars | `core/skeeto_tab_avatar.cpp/.h` 持有共享轮询、缓存和上传，Paint 提供候选账号 | `TabAvatarPrefetch` / `TabAvatarUploadTick` |
 | Chapter statistics records and scoring | `core/skeeto_chapstats_model.cpp/.h` 持有固定容量的实时记录与结算快照，计算合并与分值；事件解析和身份采集仍由总线调度 | `ChapStatsFindLiveRecord` / `ChapStatsFreezeRecords` / `ChapStatsComputeScore` |
 | Chapter statistics settings | `core/skeeto_chapstats_settings.cpp/.h` 持有默认值、选项、INI 解析和序列化，复用面板样式解析 | `ChapStatsResetSettings` / `ChapStatsLoadSetting` / `ChapStatsSaveSettings` |
+| Chapter statistics display state | `core/skeeto_chapstats_display.cpp/.h` 持有按键显示、名单刷新节流与手动分页；总线保留引擎门控与刷新调用 | `ChapStatsBeginHold` / `ChapStatsDisplayReset` / `ChapStatsResolvePage` |
 | Custom chapter stats panel | `core/skeeto_chapstats_panel.cpp/.h` 负责页签、行过滤、排序和五种布局绘制；总线负责绘制门控、字体预热和 Steam 头像调度 | `ChapStatsPageCount` / `ChapStatsDrawPanel` |
 | Native chapter transition panel | `core/skeeto_chapstats_native.cpp/.h` 管理原生结算主体的查找、停放、身份校验与恢复；总线提供快照状态并沿用原 Paint 调用位置 | `ChapStatsNativeTick` / `ChapStatsNativeInSettlePhase` / `ChapStatsNatRelease` |
 | Career archive, workshop entry | `core/skeeto_career.*`, `core/skeeto_workshop.*` | `CareerArchive*` |
