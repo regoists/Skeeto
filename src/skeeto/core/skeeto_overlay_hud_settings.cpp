@@ -4,6 +4,29 @@
 
 OverlayHudSettings g_overlayHudSettings;
 
+void AmmoArcOverlaySettings::ResetPlacement() {
+	const AmmoArcOverlaySettings defaults;
+	offsetX = defaults.offsetX;
+	offsetY = defaults.offsetY;
+	scale = defaults.scale;
+	side = defaults.side;
+}
+
+void ReloadRingOverlaySettings::ResetPlacement() {
+	const ReloadRingOverlaySettings defaults;
+	offsetX = defaults.offsetX;
+	offsetY = defaults.offsetY;
+	size = defaults.size;
+}
+
+void FireGateOverlaySettings::ResetPlacement() {
+	const FireGateOverlaySettings defaults;
+	offsetX = defaults.offsetX;
+	offsetY = defaults.offsetY;
+	size = defaults.size;
+	side = defaults.side;
+}
+
 void OverlayHudResetSettings() {
 	g_overlayHudSettings = {};
 }
@@ -44,9 +67,9 @@ bool OverlayHudMigrateAmmoAnchor(const OverlayHudLoadState& pending) {
 	// The new layout adds its 76px side anchor, so remove that anchor once for
 	// released configs that have the old X key but no side key.
 	if (pending.sawAmmoOffsetX && !pending.sawAmmoSide) {
-		g_overlayHudSettings.ammo.offsetX = std::clamp(g_overlayHudSettings.ammo.offsetX, -4096, 4096);
-		g_overlayHudSettings.ammo.offsetX = std::clamp(g_overlayHudSettings.ammo.offsetX - 76, -4096, 4096);
-		g_overlayHudSettings.ammo.side = 3;
+		g_overlayHudSettings.ammo.offsetX = std::clamp(g_overlayHudSettings.ammo.offsetX, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
+		g_overlayHudSettings.ammo.offsetX = std::clamp(g_overlayHudSettings.ammo.offsetX - 76, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
+		g_overlayHudSettings.ammo.side = AmmoArcOverlaySettings{}.side;
 		return true;
 	}
 	return false;
@@ -56,19 +79,19 @@ void OverlayHudClampSettings() {
 	auto& ammo = g_overlayHudSettings.ammo;
 	auto& reload = g_overlayHudSettings.reload;
 	auto& fire = g_overlayHudSettings.fire;
-	ammo.offsetX = std::clamp(ammo.offsetX, -4096, 4096);
-	ammo.offsetY = std::clamp(ammo.offsetY, -4096, 4096);
-	ammo.scale = std::clamp(ammo.scale, 50, 200);
-	ammo.side = std::clamp(ammo.side, 0, 3);
-	reload.offsetX = std::clamp(reload.offsetX, -4096, 4096);
-	reload.offsetY = std::clamp(reload.offsetY, -4096, 4096);
-	reload.size = std::clamp(reload.size, 28, 180);
-	fire.offsetX = std::clamp(fire.offsetX, -4096, 4096);
-	fire.offsetY = std::clamp(fire.offsetY, -4096, 4096);
-	fire.size = std::clamp(fire.size, 28, 180);
-	fire.side = std::clamp(fire.side, 0, 3);
-	ammo.cursorColor = std::clamp(ammo.cursorColor, 0, 5);
-	reload.color = std::clamp(reload.color, 0, 5);
+	ammo.offsetX = std::clamp(ammo.offsetX, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
+	ammo.offsetY = std::clamp(ammo.offsetY, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
+	ammo.scale = std::clamp(ammo.scale, kOverlayHudAmmoSize.minimum, kOverlayHudAmmoSize.maximum);
+	ammo.side = std::clamp(ammo.side, 0, kOverlayHudSideCount - 1);
+	reload.offsetX = std::clamp(reload.offsetX, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
+	reload.offsetY = std::clamp(reload.offsetY, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
+	reload.size = std::clamp(reload.size, kOverlayHudRingSize.minimum, kOverlayHudRingSize.maximum);
+	fire.offsetX = std::clamp(fire.offsetX, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
+	fire.offsetY = std::clamp(fire.offsetY, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
+	fire.size = std::clamp(fire.size, kOverlayHudRingSize.minimum, kOverlayHudRingSize.maximum);
+	fire.side = std::clamp(fire.side, 0, kOverlayHudSideCount - 1);
+	ammo.cursorColor = std::clamp(ammo.cursorColor, 0, kOverlayHudColorCount - 1);
+	reload.color = std::clamp(reload.color, 0, kOverlayHudColorCount - 1);
 }
 
 void OverlayHudSaveSettings(FILE* f) {

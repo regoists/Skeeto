@@ -2,6 +2,16 @@
 
 #include <cstdio>
 
+inline constexpr int kOverlayHudOffsetLimit = 4096;
+inline constexpr int kOverlayHudSideCount = 4;
+inline constexpr int kOverlayHudColorCount = 6;
+
+struct OverlayHudSizeRange {
+	int minimum, maximum, step;
+};
+inline constexpr OverlayHudSizeRange kOverlayHudAmmoSize{50, 200, 10};
+inline constexpr OverlayHudSizeRange kOverlayHudRingSize{28, 180, 4};
+
 struct AmmoArcOverlaySettings {
 	bool enabled = false;
 	int offsetX = 0, offsetY = 0;
@@ -9,6 +19,7 @@ struct AmmoArcOverlaySettings {
 	int side = 3;
 	bool showText = false;
 	int cursorColor = 1;
+	void ResetPlacement();
 };
 
 struct ReloadRingOverlaySettings {
@@ -17,6 +28,7 @@ struct ReloadRingOverlaySettings {
 	int size = 44;
 	bool hideCrosshair = true;
 	int color = 0;
+	void ResetPlacement();
 };
 
 struct FireGateOverlaySettings {
@@ -25,6 +37,7 @@ struct FireGateOverlaySettings {
 	int size = 56;
 	int side = 0;
 	bool showReload = true, showFire = true;
+	void ResetPlacement();
 };
 
 struct OverlayHudSettings {

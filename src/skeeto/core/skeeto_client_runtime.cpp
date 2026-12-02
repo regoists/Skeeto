@@ -913,7 +913,8 @@ static constexpr int kMenuPageViewModel = 121;
 static constexpr int kMenuPageBackItems = 122;
 static COLORREF OverlayHudColor(int index) {
     static constexpr COLORREF colors[] = { RGB(250,252,255), RGB(80,220,255), RGB(255,200,65), RGB(125,245,165), RGB(230,150,255), RGB(255,115,105) };
-    return colors[index >= 0 && index < 6 ? index : 0];
+    static_assert(_countof(colors) == kOverlayHudColorCount);
+    return colors[index >= 0 && index < kOverlayHudColorCount ? index : 0];
 }
 static bool OverlayHudEditPage(int page) {
     return page == kMenuPageOverlayAmmo || page == kMenuPageOverlayReload || page == kMenuPageOverlayFireGate;
@@ -24998,6 +24999,7 @@ static void MenuPaintEngine() {
 	                    const wchar_t* names[] = { UiText(UiId::OverlayColorWhite,L"白色"), UiText(UiId::OverlayColorCyan,L"青色"),
 	                        UiText(UiId::OverlayColorGold,L"金色"), UiText(UiId::OverlayColorGreen,L"绿色"),
 	                        UiText(UiId::OverlayColorPurple,L"紫色"), UiText(UiId::OverlayColorCoral,L"珊瑚红") };
+	                    static_assert(_countof(names) == kOverlayHudColorCount);
 	                    swprintf_s(buf, 192, ammo ? UiText(UiId::OverlayCursorColor,L"[4] 余量光标颜色：%s")
 	                        : UiText(UiId::OverlayProgressColor,L"[4] 换弹进度颜色：%s"), names[color]);
 	                    MenuRenumberItem(buf, _countof(buf), digit);
@@ -30135,10 +30137,13 @@ static void MenuAdjustCurrentPage(int dir) {
 	if (g_menuPage == kMenuPageInteractHud) { MenuBumpHudScale(&g_interactHudScale, dir * kHudScaleStep); return; }
 	if (OverlayHudEditPage(g_menuPage)) {
             if (g_menuPage == kMenuPageOverlayAmmo)
-                g_overlayHudSettings.ammo.scale = ClampAdd(g_overlayHudSettings.ammo.scale, dir * 10, 50, 200);
+                g_overlayHudSettings.ammo.scale = ClampAdd(g_overlayHudSettings.ammo.scale, dir * kOverlayHudAmmoSize.step,
+                    kOverlayHudAmmoSize.minimum, kOverlayHudAmmoSize.maximum);
             else if (g_menuPage == kMenuPageOverlayReload)
-                g_overlayHudSettings.reload.size = ClampAdd(g_overlayHudSettings.reload.size, dir * 4, 28, 180);
-            else g_overlayHudSettings.fire.size = ClampAdd(g_overlayHudSettings.fire.size, dir * 4, 28, 180);
+                g_overlayHudSettings.reload.size = ClampAdd(g_overlayHudSettings.reload.size, dir * kOverlayHudRingSize.step,
+                    kOverlayHudRingSize.minimum, kOverlayHudRingSize.maximum);
+            else g_overlayHudSettings.fire.size = ClampAdd(g_overlayHudSettings.fire.size, dir * kOverlayHudRingSize.step,
+                    kOverlayHudRingSize.minimum, kOverlayHudRingSize.maximum);
             SaveSettings();
 		return;
 	}
@@ -35329,17 +35334,19 @@ static void MenuProcessKeyImpl(int digit) {
             case OverlayHudEditAction::ToggleEnabled:
                 enabled = !enabled;
                 break;
-            case OverlayHudEditAction::AdjustSize:
-                size = size >= (ammo ? 200 : 180) ? (ammo ? 50 : 28) : ClampAdd(size, ammo ? 10 : 4, ammo ? 50 : 28, ammo ? 200 : 180);
+            case OverlayHudEditAction::AdjustSize: {
+                const auto& range = ammo ? kOverlayHudAmmoSize : kOverlayHudRingSize;
+                size = size >= range.maximum ? range.minimum : ClampAdd(size, range.step, range.minimum, range.maximum);
                 break;
+            }
             case OverlayHudEditAction::Reset:
-                if (ammo) { g_overlayHudSettings.ammo.offsetX = 0; g_overlayHudSettings.ammo.offsetY = 0; g_overlayHudSettings.ammo.side = 3; size = 100; }
-                else if (reload) { g_overlayHudSettings.reload.offsetX = g_overlayHudSettings.reload.offsetY = 0; size = 44; }
-                else { g_overlayHudSettings.fire.offsetX = g_overlayHudSettings.fire.offsetY = g_overlayHudSettings.fire.side = 0; size = 56; }
+                if (ammo) g_overlayHudSettings.ammo.ResetPlacement();
+                else if (reload) g_overlayHudSettings.reload.ResetPlacement();
+                else g_overlayHudSettings.fire.ResetPlacement();
                 break;
             case OverlayHudEditAction::CycleColor:
-                if (ammo) g_overlayHudSettings.ammo.cursorColor = (g_overlayHudSettings.ammo.cursorColor + 1) % 6;
-                else g_overlayHudSettings.reload.color = (g_overlayHudSettings.reload.color + 1) % 6;
+                if (ammo) g_overlayHudSettings.ammo.cursorColor = (g_overlayHudSettings.ammo.cursorColor + 1) % kOverlayHudColorCount;
+                else g_overlayHudSettings.reload.color = (g_overlayHudSettings.reload.color + 1) % kOverlayHudColorCount;
                 break;
             case OverlayHudEditAction::ToggleReloadHideXhair:
                 g_overlayHudSettings.reload.hideCrosshair = !g_overlayHudSettings.reload.hideCrosshair;
@@ -35349,11 +35356,11 @@ static void MenuProcessKeyImpl(int digit) {
                 g_overlayHudSettings.ammo.showText = !g_overlayHudSettings.ammo.showText;
                 break;
             case OverlayHudEditAction::CycleAmmoSide:
-                g_overlayHudSettings.ammo.side = (g_overlayHudSettings.ammo.side + 1) % 4;
+                g_overlayHudSettings.ammo.side = (g_overlayHudSettings.ammo.side + 1) % kOverlayHudSideCount;
                 g_overlayHudSettings.ammo.offsetX = g_overlayHudSettings.ammo.offsetY = 0;
                 break;
             case OverlayHudEditAction::CycleFireSide:
-                g_overlayHudSettings.fire.side = (g_overlayHudSettings.fire.side + 1) % 4;
+                g_overlayHudSettings.fire.side = (g_overlayHudSettings.fire.side + 1) % kOverlayHudSideCount;
                 break;
             case OverlayHudEditAction::ToggleFireReload:
                 g_overlayHudSettings.fire.showReload = !g_overlayHudSettings.fire.showReload;
@@ -40791,8 +40798,8 @@ static void MenuTickElimNudge() {
 		else if (overlayhud) {
 			int& x = g_menuPage == kMenuPageOverlayAmmo ? g_overlayHudSettings.ammo.offsetX : g_menuPage == kMenuPageOverlayReload ? g_overlayHudSettings.reload.offsetX : g_overlayHudSettings.fire.offsetX;
 			int& y = g_menuPage == kMenuPageOverlayAmmo ? g_overlayHudSettings.ammo.offsetY : g_menuPage == kMenuPageOverlayReload ? g_overlayHudSettings.reload.offsetY : g_overlayHudSettings.fire.offsetY;
-			x = ClampAdd(x, dx * step, -4096, 4096);
-			y = ClampAdd(y, dy * step, -4096, 4096);
+			x = ClampAdd(x, dx * step, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
+			y = ClampAdd(y, dy * step, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
 			SaveSettings();
 		}
 		else if (adrenhud) AdrenHudNudgeScreen(dx * step, dy * step);
@@ -40969,10 +40976,10 @@ static bool HudLayerOnlyReloadProgressChanged(const HudLayerSnapshot& a, const H
 
 bool HudOverlayGetAmmoArcConfig(int* offX, int* offY, int* scalePct, int* side, bool* preview) {
 	const bool showPreview = g_menuVisible && !g_menuParked && g_menuPage == kMenuPageOverlayAmmo;
-	if (offX) *offX = ClampAdd(g_overlayHudSettings.ammo.offsetX, 0, -4096, 4096);
-	if (offY) *offY = ClampAdd(g_overlayHudSettings.ammo.offsetY, 0, -4096, 4096);
-	if (scalePct) *scalePct = ClampAdd(g_overlayHudSettings.ammo.scale, 0, 50, 200);
-	if (side) *side = ClampAdd(g_overlayHudSettings.ammo.side, 0, 0, 3);
+	if (offX) *offX = ClampAdd(g_overlayHudSettings.ammo.offsetX, 0, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
+	if (offY) *offY = ClampAdd(g_overlayHudSettings.ammo.offsetY, 0, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
+	if (scalePct) *scalePct = ClampAdd(g_overlayHudSettings.ammo.scale, 0, kOverlayHudAmmoSize.minimum, kOverlayHudAmmoSize.maximum);
+	if (side) *side = ClampAdd(g_overlayHudSettings.ammo.side, 0, 0, kOverlayHudSideCount - 1);
 	if (preview) *preview = showPreview;
 	return (g_overlayHudSettings.ammo.enabled || showPreview)
 		&& g_hudLayerWantShown.load(std::memory_order_acquire)
@@ -40981,9 +40988,9 @@ bool HudOverlayGetAmmoArcConfig(int* offX, int* offY, int* scalePct, int* side, 
 
 bool HudOverlayGetReloadRingConfig(int* offX, int* offY, int* radius, bool* preview) {
 	const bool showPreview = g_menuVisible && !g_menuParked && g_menuPage == kMenuPageOverlayReload;
-	if (offX) *offX = ClampAdd(g_overlayHudSettings.reload.offsetX, 0, -4096, 4096);
-	if (offY) *offY = ClampAdd(g_overlayHudSettings.reload.offsetY, 0, -4096, 4096);
-	if (radius) *radius = ClampAdd(g_overlayHudSettings.reload.size, 0, 28, 180);
+	if (offX) *offX = ClampAdd(g_overlayHudSettings.reload.offsetX, 0, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
+	if (offY) *offY = ClampAdd(g_overlayHudSettings.reload.offsetY, 0, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
+	if (radius) *radius = ClampAdd(g_overlayHudSettings.reload.size, 0, kOverlayHudRingSize.minimum, kOverlayHudRingSize.maximum);
 	if (preview) *preview = showPreview;
 	return (g_overlayHudSettings.reload.enabled || showPreview)
 		&& g_hudLayerWantShown.load(std::memory_order_acquire)

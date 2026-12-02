@@ -153,6 +153,26 @@ int main(){
  assert(g_overlayHudSettings.ammo.offsetX==100 && g_overlayHudSettings.ammo.side==1);
  assert(g_overlayHudSettings.reload.enabled && !g_overlayHudSettings.reload.hideCrosshair);
  assert(g_overlayHudSettings.fire.enabled && !g_overlayHudSettings.fire.showReload && g_overlayHudSettings.fire.showFire);
+ // Resetting placement restores only size, offsets and direction.
+ auto& ammo = g_overlayHudSettings.ammo;
+ auto& reload = g_overlayHudSettings.reload;
+ auto& fire = g_overlayHudSettings.fire;
+ ammo.enabled = true;
+ ammo.showText = true;
+ ammo.cursorColor = 5;
+ reload.offsetX = 40;
+ reload.color = 3;
+ fire.side = 2;
+ fire.size = 140;
+ ammo.ResetPlacement();
+ reload.ResetPlacement();
+ fire.ResetPlacement();
+ assert(ammo.offsetX==0 && ammo.offsetY==0 && ammo.scale==100 && ammo.side==3);
+ assert(ammo.enabled && ammo.showText && ammo.cursorColor==5);
+ assert(reload.offsetX==0 && reload.offsetY==0 && reload.size==44);
+ assert(reload.enabled && !reload.hideCrosshair && reload.color==3);
+ assert(fire.offsetX==0 && fire.offsetY==0 && fire.size==56 && fire.side==0);
+ assert(fire.enabled && !fire.showReload && fire.showFire);
  // Explicit settings, including a disabled style, outrank legacy keys in either order.
  for (bool modernFirst : {false, true}) {
     AmmoGfxLoadState load;
