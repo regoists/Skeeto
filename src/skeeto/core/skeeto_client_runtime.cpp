@@ -1650,18 +1650,6 @@ static int g_ammoArcOverlaySide = 3; // down / up / left / right; preserve the o
 bool g_ammoSegAbs = false;  // segment free XY
 int g_ammoSegOffX = 0;
 int g_ammoSegOffY = 0;
-// Load migration temps (old ammo_arc_*/ammo_seg_*/ammo_gfx_mode)
-static int g_ammoGfxMigrateMode = -1;
-static int g_ammoGfxMigratePos = -1;
-static int g_ammoGfxMigrateScale = -1;
-static int g_ammoMigArcOn = -1;
-static int g_ammoMigSegOn = -1;
-static int g_ammoMigArcPos = -1;
-static int g_ammoMigArcScale = -1;
-static int g_ammoMigSegScale = -1;
-static bool g_ammoGfxGotStyle = false;
-static bool g_ammoGfxGotPos = false;
-static bool g_ammoGfxGotScale = false;
 bool g_ammoHudAbs = false;
 int g_ammoHudOffX = 0;
 int g_ammoHudOffY = 0;
@@ -4425,26 +4413,58 @@ static void ClampListenOpts() {
 	ClampLocalDirectorHud();
 }
 
-static bool LoadSettingsAmmoGfxLine(const char* line, bool* hadAmmoArcOverlayOffX) {
+// Values considered only while one settings file is being parsed.
+struct AmmoGfxLoadState {
+	int legacyMode = -1;
+	int arcOn = -1, segmentsOn = -1;
+	int arcPosition = -1, arcScale = -1, segmentsScale = -1;
+	bool explicitStyle = false, explicitPosition = false, explicitScale = false;
+};
+
+static bool LoadSettingsAmmoGfxLine(const char* line, bool& hadAmmoArcOverlayOffX, AmmoGfxLoadState& pending) {
 	int v = 0;
 	if (sscanf(line, "ammo_arc_overlay=%d", &v) == 1) { g_optAmmoArcOverlay = v != 0; return true; }
-	if (sscanf(line, "ammo_arc_overlay_ox=%d", &v) == 1) { g_ammoArcOverlayOffX = v; if (hadAmmoArcOverlayOffX) *hadAmmoArcOverlayOffX = true; return true; }
+	if (sscanf(line, "ammo_arc_overlay_ox=%d", &v) == 1) { g_ammoArcOverlayOffX = v; hadAmmoArcOverlayOffX = true; return true; }
 	if (sscanf(line, "ammo_arc_overlay_oy=%d", &v) == 1) { g_ammoArcOverlayOffY = v; return true; }
 	if (sscanf(line, "ammo_arc_overlay_scale=%d", &v) == 1) { g_ammoArcOverlayScale = v; return true; }
-	if (sscanf(line, "ammo_gfx_style=%d", &v) == 1) { g_ammoGfxStyle = v == 2 ? 0 : v; g_ammoGfxGotStyle = true; return true; }
-	if (sscanf(line, "ammo_gfx_pos=%d", &v) == 1) { g_ammoGfxPos = v; g_ammoGfxGotPos = true; return true; }
-	if (sscanf(line, "ammo_gfx_scale=%d", &v) == 1) { g_ammoGfxScale = v; g_ammoGfxGotScale = true; return true; }
+	if (sscanf(line, "ammo_gfx_style=%d", &v) == 1) { g_ammoGfxStyle = v == 2 ? 0 : v; pending.explicitStyle = true; return true; }
+	if (sscanf(line, "ammo_gfx_pos=%d", &v) == 1) { g_ammoGfxPos = v; pending.explicitPosition = true; return true; }
+	if (sscanf(line, "ammo_gfx_scale=%d", &v) == 1) { g_ammoGfxScale = v; pending.explicitScale = true; return true; }
 	if (sscanf(line, "ammo_seg_ox=%d", &v) == 1) { g_ammoSegOffX = v; g_ammoSegAbs = true; return true; }
 	if (sscanf(line, "ammo_seg_oy=%d", &v) == 1) { g_ammoSegOffY = v; g_ammoSegAbs = true; return true; }
 	if (sscanf(line, "ammo_seg_abs=%d", &v) == 1) { g_ammoSegAbs = v != 0; return true; }
 	// legacy keys -> migrate temps
-	if (sscanf(line, "ammo_arc_on=%d", &v) == 1) { g_ammoMigArcOn = v != 0 ? 1 : 0; return true; }
-	if (sscanf(line, "ammo_arc_pos=%d", &v) == 1) { g_ammoMigArcPos = v; return true; }
-	if (sscanf(line, "ammo_arc_scale=%d", &v) == 1) { g_ammoMigArcScale = v; return true; }
-	if (sscanf(line, "ammo_seg_on=%d", &v) == 1) { g_ammoMigSegOn = v != 0 ? 1 : 0; return true; }
-	if (sscanf(line, "ammo_seg_scale=%d", &v) == 1) { g_ammoMigSegScale = v; return true; }
-	if (sscanf(line, "ammo_gfx_mode=%d", &v) == 1) { g_ammoGfxMigrateMode = v; return true; }
+	if (sscanf(line, "ammo_arc_on=%d", &v) == 1) { pending.arcOn = v != 0 ? 1 : 0; return true; }
+	if (sscanf(line, "ammo_arc_pos=%d", &v) == 1) { pending.arcPosition = v; return true; }
+	if (sscanf(line, "ammo_arc_scale=%d", &v) == 1) { pending.arcScale = v; return true; }
+	if (sscanf(line, "ammo_seg_on=%d", &v) == 1) { pending.segmentsOn = v != 0 ? 1 : 0; return true; }
+	if (sscanf(line, "ammo_seg_scale=%d", &v) == 1) { pending.segmentsScale = v; return true; }
+	if (sscanf(line, "ammo_gfx_mode=%d", &v) == 1) { pending.legacyMode = v; return true; }
 	return false;
+}
+
+static bool ApplyAmmoGfxMigration(const AmmoGfxLoadState& pending) {
+	bool migrated = false;
+	if (!pending.explicitStyle) {
+		if (pending.legacyMode >= 0) {
+			g_ammoGfxStyle = pending.legacyMode == 2 ? 0 : pending.legacyMode; // historical 2 was the retired arc
+			migrated = true;
+		} else if (pending.segmentsOn == 1) {
+			g_ammoGfxStyle = 1;
+			migrated = true;
+		} else if (pending.arcOn == 1) {
+			g_ammoGfxStyle = 0; // retired in-game arc is intentionally disabled
+			migrated = true;
+		}
+	}
+	if (!pending.explicitPosition) {
+		if (pending.arcPosition >= 0) { g_ammoGfxPos = pending.arcPosition; migrated = true; }
+	}
+	if (!pending.explicitScale) {
+		if (g_ammoGfxStyle == 1 && pending.segmentsScale >= 0) { g_ammoGfxScale = pending.segmentsScale; migrated = true; }
+		else if (pending.arcScale >= 0) { g_ammoGfxScale = pending.arcScale; migrated = true; }
+	}
+	return migrated;
 }
 
 static bool LoadSettingsClientUxLine(const char* line, bool* hadDirectorHud) {
@@ -5188,17 +5208,6 @@ static void LoadSettings() {
 	g_ammoSegAbs = false;
 	g_ammoSegOffX = 0;
 	g_ammoSegOffY = 0;
-	g_ammoGfxMigrateMode = -1;
-	g_ammoGfxMigratePos = -1;
-	g_ammoGfxMigrateScale = -1;
-	g_ammoMigArcOn = -1;
-	g_ammoMigSegOn = -1;
-	g_ammoMigArcPos = -1;
-	g_ammoMigArcScale = -1;
-	g_ammoMigSegScale = -1;
-	g_ammoGfxGotStyle = false;
-	g_ammoGfxGotPos = false;
-	g_ammoGfxGotScale = false;
 	g_ammoHudFont = 36;
 	AmmoHudResetPos();
 	g_optLocalTick = 0;
@@ -5504,6 +5513,7 @@ static void LoadSettings() {
 	bool hadTankNoticeHudLayoutFont = false;
 	bool hadDirHudLayoutFont = false;
 	bool hadAmmoHudLayoutFont = false;
+	AmmoGfxLoadState ammoGfxLoad;
 	bool hadAmmoArcOverlayOffX = false;
 	bool hadAmmoArcOverlaySide = false;
 	XhairLoadContext xhairLoad;
@@ -5951,7 +5961,7 @@ static void LoadSettings() {
 		else if (sscanf(line, "ammohud_clip_only=%d", &v) == 1) g_optAmmoHudClipOnly = v != 0;
 		else if (sscanf(line, "ammohud_sec_clip=%d", &v) == 1) g_optAmmoHudSecClip = v != 0;
 		else if (sscanf(line, "ammohud_style=%d", &v) == 1) { /* removed 2026-09-24 */ }
-		else if (LoadSettingsAmmoGfxLine(line, &hadAmmoArcOverlayOffX)) {}
+		else if (LoadSettingsAmmoGfxLine(line, hadAmmoArcOverlayOffX, ammoGfxLoad)) {}
 		else if (sscanf(line, "ammohud_abs=%d", &v) == 1) g_ammoHudAbs = v != 0;
 		else if (sscanf(line, "ammohud_offset_x=%d", &v) == 1) g_ammoHudOffX = v;
 		else if (sscanf(line, "ammohud_offset_y=%d", &v) == 1) g_ammoHudOffY = v;
@@ -6157,31 +6167,7 @@ static void LoadSettings() {
 		ClampHudAbsCoord(true, &g_teamHudX[i], &g_teamHudY[i], 0, 7680);
 	ClampHudAbsCoord(true, &g_selfHudX, &g_selfHudY, 0, 7680);
 	ClampAmmoHud();
-	{
-		bool migrated = false;
-		if (!g_ammoGfxGotStyle) {
-			if (g_ammoGfxMigrateMode >= 0) {
-				g_ammoGfxStyle = g_ammoGfxMigrateMode == 2 ? 0 : g_ammoGfxMigrateMode; // historical 2 was the retired arc
-				migrated = true;
-			} else if (g_ammoMigSegOn == 1) {
-				g_ammoGfxStyle = 1;
-				migrated = true;
-			} else if (g_ammoMigArcOn == 1) {
-				g_ammoGfxStyle = 0; // retired in-game arc is intentionally disabled
-				migrated = true;
-			}
-		}
-		if (!g_ammoGfxGotPos) {
-			if (g_ammoGfxMigratePos >= 0) { g_ammoGfxPos = g_ammoGfxMigratePos; migrated = true; }
-			else if (g_ammoMigArcPos >= 0) { g_ammoGfxPos = g_ammoMigArcPos; migrated = true; }
-		}
-		if (!g_ammoGfxGotScale) {
-			if (g_ammoGfxMigrateScale >= 0) { g_ammoGfxScale = g_ammoGfxMigrateScale; migrated = true; }
-			else if (g_ammoGfxStyle == 1 && g_ammoMigSegScale >= 0) { g_ammoGfxScale = g_ammoMigSegScale; migrated = true; }
-			else if (g_ammoMigArcScale >= 0) { g_ammoGfxScale = g_ammoMigArcScale; migrated = true; }
-		}
-		if (migrated) g_settingsDirty = true;
-	}
+	if (ApplyAmmoGfxMigration(ammoGfxLoad)) g_settingsDirty = true;
 	ClampAmmoGfxHud();
 	g_ammoArcOverlayOffX = ClampAdd(g_ammoArcOverlayOffX, 0, -4096, 4096);
 	g_ammoArcOverlayOffY = ClampAdd(g_ammoArcOverlayOffY, 0, -4096, 4096);

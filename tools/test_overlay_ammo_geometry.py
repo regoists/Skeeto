@@ -94,33 +94,67 @@ int main(){
         subprocess.run(["cmd", "/c", "run.bat"], cwd=folder, check=True)
 
     proxy = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
-    clamp_add = block(proxy, r"^static int ClampAdd\(")
+    clamp_add = block(proxy, r"^(?:static )?int ClampAdd\(")
     migration = block(proxy, r"^\s*if \(hadAmmoArcOverlayOffX && !hadAmmoArcOverlaySide\)")
     migrate_source = r'''
 #include <cassert>
 #include <cstdio>
+#include <initializer_list>
 typedef unsigned long DWORD;
 static DWORD now=42;
 static DWORD GetTickCount(){return now;}
 static int g_ammoArcOverlayOffX=0,g_ammoArcOverlaySide=3;
-static bool hadAmmoArcOverlayOffX=false,hadAmmoArcOverlaySide=false,g_settingsDirty=false;
+static bool g_optAmmoArcOverlay=false,g_ammoSegAbs=false;
+static int g_ammoArcOverlayOffY=0,g_ammoArcOverlayScale=100,g_ammoSegOffX=0,g_ammoSegOffY=0;
+static int g_ammoGfxStyle=0,g_ammoGfxPos=3,g_ammoGfxScale=100;
+static bool g_settingsDirty=false;
 static DWORD g_settingsSaveAt=0;
 '''
-    migrate_source += clamp_add + "\nstatic void MigrateLegacyAmmoArc(){\n" + migration + "\n}\n"
+    migrate_source += clamp_add + "\nstatic void MigrateLegacyAmmoArc(bool hadAmmoArcOverlayOffX, bool hadAmmoArcOverlaySide){\n" + migration + "\n}\n"
+    migrate_source += "\n" + block(proxy, r"^struct AmmoGfxLoadState \{") + ";\n"
+    migrate_source += block(proxy, r"^static bool LoadSettingsAmmoGfxLine\(") + "\n"
+    migrate_source += block(proxy, r"^static bool ApplyAmmoGfxMigration\(") + "\n"
     migrate_source += r'''
 int main(){
+ bool hadAmmoArcOverlayOffX=false, hadAmmoArcOverlaySide=false;
  // Published 1.7.0 stored the complete right-side circle-center offset in X.
  hadAmmoArcOverlayOffX=true;hadAmmoArcOverlaySide=false;g_ammoArcOverlayOffX=76;g_ammoArcOverlaySide=0;
- MigrateLegacyAmmoArc();assert(g_ammoArcOverlayOffX==0&&g_ammoArcOverlaySide==3&&g_settingsDirty&&g_settingsSaveAt==42);
+ MigrateLegacyAmmoArc(hadAmmoArcOverlayOffX, hadAmmoArcOverlaySide);assert(g_ammoArcOverlayOffX==0&&g_ammoArcOverlaySide==3&&g_settingsDirty&&g_settingsSaveAt==42);
  // Preserve custom placement by removing only the new side anchor.
  g_settingsDirty=false;g_settingsSaveAt=0;g_ammoArcOverlayOffX=100;g_ammoArcOverlaySide=0;
- MigrateLegacyAmmoArc();assert(g_ammoArcOverlayOffX==24&&g_ammoArcOverlaySide==3&&g_settingsDirty);
+ MigrateLegacyAmmoArc(hadAmmoArcOverlayOffX, hadAmmoArcOverlaySide);assert(g_ammoArcOverlayOffX==24&&g_ammoArcOverlaySide==3&&g_settingsDirty);
  // A released config with an explicit side key already uses four-way semantics.
  g_settingsDirty=false;g_ammoArcOverlayOffX=100;g_ammoArcOverlaySide=1;hadAmmoArcOverlaySide=true;
- MigrateLegacyAmmoArc();assert(g_ammoArcOverlayOffX==100&&g_ammoArcOverlaySide==1&&!g_settingsDirty);
+ MigrateLegacyAmmoArc(hadAmmoArcOverlayOffX, hadAmmoArcOverlaySide);assert(g_ammoArcOverlayOffX==100&&g_ammoArcOverlaySide==1&&!g_settingsDirty);
  // Missing old X means the new default already recreates the original 76px center gap.
  hadAmmoArcOverlayOffX=false;hadAmmoArcOverlaySide=false;g_ammoArcOverlayOffX=0;g_ammoArcOverlaySide=3;
- MigrateLegacyAmmoArc();assert(g_ammoArcOverlayOffX==0&&g_ammoArcOverlaySide==3&&!g_settingsDirty);
+ MigrateLegacyAmmoArc(hadAmmoArcOverlayOffX, hadAmmoArcOverlaySide);assert(g_ammoArcOverlayOffX==0&&g_ammoArcOverlaySide==3&&!g_settingsDirty);
+ // Explicit settings, including a disabled style, outrank legacy keys in either order.
+ for (bool modernFirst : {false, true}) {
+    AmmoGfxLoadState load;
+    const auto modern = [&] {
+       assert(LoadSettingsAmmoGfxLine("ammo_gfx_style=0", hadAmmoArcOverlayOffX, load));
+       assert(LoadSettingsAmmoGfxLine("ammo_gfx_pos=2", hadAmmoArcOverlayOffX, load));
+       assert(LoadSettingsAmmoGfxLine("ammo_gfx_scale=125", hadAmmoArcOverlayOffX, load));
+    };
+    if (modernFirst) modern();
+    assert(LoadSettingsAmmoGfxLine("ammo_seg_on=1", hadAmmoArcOverlayOffX, load));
+    assert(LoadSettingsAmmoGfxLine("ammo_seg_scale=80", hadAmmoArcOverlayOffX, load));
+    assert(LoadSettingsAmmoGfxLine("ammo_arc_pos=1", hadAmmoArcOverlayOffX, load));
+    if (!modernFirst) modern();
+    assert(!ApplyAmmoGfxMigration(load));
+    assert(g_ammoGfxStyle==0&&g_ammoGfxPos==2&&g_ammoGfxScale==125);
+ }
+ // Another file can select segmented mode and its scale without leftover explicit flags.
+ AmmoGfxLoadState segments;
+ assert(LoadSettingsAmmoGfxLine("ammo_seg_on=1", hadAmmoArcOverlayOffX, segments));
+ assert(LoadSettingsAmmoGfxLine("ammo_seg_scale=80", hadAmmoArcOverlayOffX, segments));
+ assert(LoadSettingsAmmoGfxLine("ammo_arc_scale=90", hadAmmoArcOverlayOffX, segments));
+ assert(ApplyAmmoGfxMigration(segments)&&g_ammoGfxStyle==1&&g_ammoGfxScale==80);
+ // Retired mode takes priority over the old segment flag and remains off.
+ assert(LoadSettingsAmmoGfxLine("ammo_gfx_mode=2", hadAmmoArcOverlayOffX, segments));
+ assert(ApplyAmmoGfxMigration(segments)&&g_ammoGfxStyle==0&&g_ammoGfxScale==90);
+ assert(!ApplyAmmoGfxMigration(AmmoGfxLoadState{}));
  std::puts("PASS: released ammo-arc position migration preserves default/custom centers and skips four-way settings");
 }
 '''
@@ -136,7 +170,7 @@ int main(){
         (folder / "run.bat").write_text(
             f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
             'if errorlevel 1 exit /b 1\n'
-            'cl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX fixture.cpp /Fe:fixture.exe\n'
+            'cl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX /D_CRT_SECURE_NO_WARNINGS fixture.cpp /Fe:fixture.exe\n'
             'if errorlevel 1 exit /b 1\nfixture.exe\nexit /b %errorlevel%\n',
             encoding="utf-8",
         )
