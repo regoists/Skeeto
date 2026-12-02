@@ -43,6 +43,18 @@ static SHORT DisplayKeyState(int key) {
 """
 
 FIXTURES = r'''
+void Log(const char*, ...) {}
+void SkeetoGameRoot(char* out, size_t capacity) {
+    GetCurrentDirectoryA(static_cast<DWORD>(capacity), out);
+}
+static constexpr char kScoreFile[] = "skeeto_chapstats_score.ini";
+static bool LoadScoreFile(const char* text) {
+    FILE* file = fopen(kScoreFile, "w");
+    if (!file) return false;
+    const bool wrote = fputs(text, file) >= 0;
+    return fclose(file) == 0 && wrote && ChapStatsScoreLoad();
+}
+
 static void Reset() {
     g_chapStatsSettings.score = g_chapStatsSettings.overview = g_chapStatsSettings.kills = true;
     g_chapStatsSettings.specialInfected = g_chapStatsSettings.team = g_chapStatsSettings.special = true;
@@ -65,7 +77,36 @@ int main(int argc, char** argv) {
     if (argc != 2) return 2;
     const int test = atoi(argv[1]); Reset(); bool ok = true;
     const ChapStatsRec r = Record();
-    if (test == 11) {
+    if (test == 12) {
+        if (!ChapStatsScoreLoad()) return 2;
+        ok &= Check(GetFileAttributesA(kScoreFile) != INVALID_FILE_ATTRIBUTES, 1, "missing file writes defaults");
+        const auto& weights = ChapStatsScoreWeights();
+        ok &= Check(weights.ci == 1 && weights.hsMul == 125 && weights.ffDmgMul == 50, 1, "default weights loaded");
+        if (!LoadScoreFile("score_ver=3\n  ci=3\nCI=5\nci=7\nci=bad\nhs_mul=999\n"
+                           "tank_dmg_per_100=-3\nff_dmg_mul=0.257\n")) return 2;
+        ok &= Check(weights.ci, 7, "last valid exact-case key wins");
+        ok &= Check(weights.hsMul, 300, "headshot multiplier clamps");
+        ok &= Check(weights.tankDmgPer100, 0, "damage multiplier clamps");
+        ok &= Check(weights.ffDmgMul, 26, "friendly-fire multiplier rounds to hundredths");
+        if (!LoadScoreFile("score_ver=2\nci=100\nff_dmg_mul=0\n")) return 2;
+        ok &= Check(weights.ci == 1 && weights.ffDmgMul == 50, 1, "old file restores defaults");
+        FILE* rewritten = fopen(kScoreFile, "r");
+        if (!rewritten) return 2;
+        char line[256];
+        bool versionUpgraded = false;
+        while (fgets(line, sizeof(line), rewritten))
+            if (!strcmp(line, "score_ver=3\n")) versionUpgraded = true;
+        fclose(rewritten);
+        ok &= Check(versionUpgraded, 1, "old file rewritten at current version");
+        if (!LoadScoreFile("score_ver=3\nci=9\n")) return 2;
+        HANDLE locked = CreateFileA(kScoreFile, GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        if (locked == INVALID_HANDLE_VALUE) return 2;
+        ok &= Check(ChapStatsScoreLoad(), 0, "share violation is reported");
+        ok &= Check(weights.ci, 1, "reload failure leaves default score");
+        CloseHandle(locked);
+        if (!ChapStatsScoreLoad()) return 2;
+        ok &= Check(weights.ci, 9, "locked score file was preserved");
+    } else if (test == 11) {
         ChapStatsSnapshotReset();
         ok &= Check(ChapStatsSnapshot().valid, 0, "initial snapshot invalid");
         ok &= Check(ChapStatsSnapshotPending(), 0, "initial freeze idle");
@@ -213,7 +254,7 @@ int main(int argc, char** argv) {
         special.st[kCsMeleeSi] = 2;
         special.st[kCsMeleeSkeet] = special.st[kCsChargerLevel] = 1;
         ok &= Check(ChapStatsScoreTotal(special), 800, "no melee double bonus");
-        g_csScore.hsMul = 150; g_csScore.ci = 3;
+        if (!LoadScoreFile("score_ver=3\nhs_mul=150\nci=3\n")) return 2;
         ChapStatsRec custom{}; custom.st[kCsCi] = custom.hsKill[kCsCi] = 1;
         ok &= Check(ChapStatsScoreTotal(custom), 450, "custom weights preserved");
         g_chapStatsSettings.kills = false;
@@ -227,9 +268,9 @@ int main(int argc, char** argv) {
         ff.st[kCsFfDamage] = 5;
         ok &= Check(ChapStatsPageScoreContribution(ff, kCsKindTeam), -250, "odd FF damage keeps fractional penalty");
         ok &= Check(ChapStatsScoreTotal(ff), -250, "overview includes FF penalty while team page is enabled");
-        g_csScore.ffDmgMul = 25;
+        if (!LoadScoreFile("score_ver=3\nff_dmg_mul=0.25\n")) return 2;
         ok &= Check(ChapStatsPageScoreContribution(ff, kCsKindTeam), -125, "custom 0.25 mul uses hundredths");
-        g_csScore.ffDmgMul = 50;
+        if (!LoadScoreFile("score_ver=3\nff_dmg_mul=0.5\n")) return 2;
         g_chapStatsSettings.team = false;
         ok &= Check(ChapStatsScoreTotal(ff), 0, "hidden team page leaves FF penalty out of score");
     } else if (test == 6) {
@@ -245,13 +286,13 @@ int main(int argc, char** argv) {
         g_chapStatsSettings.damage = true;
         ChapStatsRec damage{};
         damage.st[kCsTankDmg] = 879; damage.st[kCsWitchDmg] = 250;
-        ok &= Check(ChapStatsDmgScoreCents(damage, g_csScore), 1200, "damage page flooring and weights");
+        ok &= Check(ChapStatsDmgScoreCents(damage, ChapStatsScoreWeights()), 1200, "damage page flooring and weights");
         ok &= Check(ChapStatsPageScoreContribution(damage, kCsKindDmg), 1200, "damage page contribution");
         ok &= Check(ChapStatsScoreTotal(damage), 1200, "damage adds to total");
         ok &= Check(ChapStatsPageCount(), 6, "damage page visibility");
         ok &= Check(ChapStatsPageKind(2), kCsKindDmg, "damage page order");
         damage.st[kCsTankDmg] = -100; damage.st[kCsWitchDmg] = -100;
-        ok &= Check(ChapStatsDmgScoreCents(damage, g_csScore), 0, "negative damage is clamped");
+        ok &= Check(ChapStatsDmgScoreCents(damage, ChapStatsScoreWeights()), 0, "negative damage is clamped");
     } else if (test == 8) {
         auto& live = ChapStatsLiveRecords();
         auto& frozen = ChapStatsFrozenRecords();
@@ -345,7 +386,7 @@ static int TestAvatar(uint32_t, int, bool) { ++avatarRequests; return 1; }
 static ChapStatsPanelView TestPanel() {
     static const PanelStyle style{};
     static const ChapStatsPanelFonts fonts{1, 2, 3, 4, 21, 16, 12};
-    return {style, fonts, g_csScore, ChapStatsPageSettings(), 0, 16, 100, 0, true, 1, 3000, false,
+    return {style, fonts, ChapStatsScoreWeights(), ChapStatsPageSettings(), 0, 16, 100, 0, true, 1, 3000, false,
         TestFonts, TestPlaceLine, TestAvatar};
 }
 
@@ -367,8 +408,8 @@ class ChapterPages(unittest.TestCase):
         chunks = ["#include <windows.h>\n#include <cstdint>\n#include <cstdio>\n#include <cstdlib>\n#include <cwchar>\n#include <cstring>",
                   '#include "skeeto_ui_text.h"', '#include "skeeto_chapstats_model.h"',
                   '#include "skeeto_chapstats_settings.h"', 'ChapStatsSettings g_chapStatsSettings{};']
-        chunks.append(re.search(r"static constexpr ChapStatsScoreW kCsScoreDefault = \{.*?\};", source, re.S).group())
-        chunks.append("static ChapStatsScoreW g_csScore = kCsScoreDefault;")
+        chunks.append('#include "skeeto_chapstats_score_config.h"')
+        chunks.append('#include "skeeto_runtime.h"')
         chunks.append('#include "skeeto_chapstats_panel.cpp"')
         for name in ["ChapStatsPageSettings", "ChapStatsScoreOf", "ChapStatsScoreTotal"]:
             chunks.append(block(source, rf"^static [^;\n]*\b{name}\([^;]*?\)\s*\{{"))
@@ -390,7 +431,8 @@ class ChapterPages(unittest.TestCase):
         core = ROOT / "src/skeeto/core"
         bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
                        f'cl /nologo /EHsc /std:c++17 /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /I"{core}" '
-                       f'test.cpp "{core / "skeeto_chapstats_model.cpp"}" /Fe:test.exe\n'
+                       f'test.cpp "{core / "skeeto_chapstats_model.cpp"}" '
+                       f'"{core / "skeeto_chapstats_score_config.cpp"}" /Fe:test.exe\n'
                        'exit /b %errorlevel%\n', encoding="utf-8")
         result = subprocess.run(["cmd", "/c", "compile.bat"], cwd=out,
                                 capture_output=True, text=True, errors="replace")
@@ -402,7 +444,8 @@ class ChapterPages(unittest.TestCase):
         cls.temp.cleanup()
 
     def run_case(self, case):
-        result = subprocess.run([str(self.exe), str(case)], capture_output=True, text=True)
+        with tempfile.TemporaryDirectory(dir=self.exe.parent) as case_root:
+            result = subprocess.run([str(self.exe), str(case)], cwd=case_root, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_scores_are_owned_by_one_page(self): self.run_case(0)
@@ -417,6 +460,7 @@ class ChapterPages(unittest.TestCase):
     def test_all_layouts_draw_with_live_and_loading_fonts(self): self.run_case(9)
     def test_display_hold_refresh_and_manual_page_lifecycle(self): self.run_case(10)
     def test_snapshot_request_wipe_expiration_and_disconnect(self): self.run_case(11)
+    def test_score_file_default_reload_upgrade_and_lock(self): self.run_case(12)
 
 
 if __name__ == "__main__":

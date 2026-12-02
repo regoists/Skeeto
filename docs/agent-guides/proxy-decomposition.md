@@ -13,10 +13,10 @@
 | `proxy_physical` | `skeeto_proxy.cpp` 行数 | **5**（DllMain → `ClientRuntimeDllMain`） | 总线入口保持极薄 |
 | `expanded_tu` | proxy + 直接或嵌套的 `skeeto_*.inc` 展开（度量脚本口径） | **5** | 入口薄度的回归指标 |
 | `feature_incs` | 被 proxy 吸入的功能 `.inc` 数 | **0** | 0（生成物除外） |
-| `bus_physical` / `bus_expanded_tu` | `skeeto_client_runtime.cpp` 物理行数 / 按同一口径展开 | **51,155 / 51,155** | 主度量，随完整模块迁出降至 ≤12k 级 |
+| `bus_physical` / `bus_expanded_tu` | `skeeto_client_runtime.cpp` 物理行数 / 按同一口径展开 | **50,980 / 50,980** | 主度量，随完整模块迁出降至 ≤12k 级 |
 | `bridge` | `skeeto_proxy_bridge.h` | 引擎与 Surface 各有契约头。已清理无外部消费者的声明及模块头中的重复声明，菜单与部分共享状态仍经桥接 | 只留跨 TU 内核符号 |
 
-检查结构进度时，以 `bus_expanded_tu` 为主，并记录每次迁出的状态、入口、清理及设置归属。基线 `1afbe27` 的 proxy 为 71,156 个物理行，核心 DLL 编译源从 12 个增至 71 个。度量脚本展开匹配的 `.inc`。主菜单首页绘制和动作分发已独立编译。按该脚本口径，主运行文件的功能 `.inc` 已全部迁出。`build.bat` 通过 MSBuild 追踪编译和链接输入，核心源清单在 `Skeeto.Core.vcxproj`。
+检查结构进度时，以 `bus_expanded_tu` 为主，并记录每次迁出的状态、入口、清理及设置归属。基线 `1afbe27` 的 proxy 为 71,156 个物理行，核心 DLL 编译源从 12 个增至 72 个。度量脚本展开匹配的 `.inc`。主菜单首页绘制和动作分发已独立编译。按该脚本口径，主运行文件的功能 `.inc` 已全部迁出。`build.bat` 通过 MSBuild 追踪编译和链接输入，核心源清单在 `Skeeto.Core.vcxproj`。
 
 **Menu+late 三切结论（续）**：锚点可行（约 26k/22k/23k）。NativeUi/`CmdArg`/`g_surf` 出头后仍未绿编。根因升级为**跨切面共享态过密**：菜单表/枚举、`XhairT`、函数指针 typedef、`g_*` 两千级同文件耦合。尝试过（1）按需 `extern` 手术抬升；（2）激进 `selectany` 共享头——均卡在错误类型推断或坏声明，已回 `finish_bak` 绿编。下一步不要再整段三切；应先做**共享态单 TU**（或按功能卫星：状态与实现同迁），再压 bus。`tools/_phase2_*.py` 为一次性失败留档，不作为日常维护脚本。
 
@@ -49,7 +49,7 @@
 | Mature-2 | TAB/KillFeed/TPS/ClientUx 升真 TU | KillFeed、多项 ClientUx、NetGraph 和 Clock 等已独立链接。TAB 的双绑定、显示状态和原生面板切换已独立，TAB 与章节结算的 Steam 头像缓存已独立。TAB 独立持有显示设置、击杀账本、玩家行采样和绘制缓存。总线保留菜单预览、Paint 绘制顺序和事件接线。PlayerResource 字段解析和索引缓存已独立，供 TAB、SiPresence 和残局音乐共用。LaserRound 已独立持有 Recv 接线、限量扫描、HUD 和设置。TPS 仍在总线。 |
 | Mature-3 | menu bundle / MainUi/EscUi；editor.h 去实现 | 两个编辑器均已独立编译。ESC 模块持有布局、草稿和原生面板恢复；主菜单编辑器持有草稿、输入和编辑绘制，首页默认布局、尺寸约束及动作参数校验已独立。已应用布局和方案编解码也已独立。首页绘制和动作分发已独立，宿主保留输入与原生菜单入口。 |
 | Mature-4 | `core/` 按域目录；artwork 出头文件 | **骨架完成，域文件未迁**。`DOMAIN_LAYOUT.md` 记录目标，工作区域目录只有 README 占位。`classic_hud_artwork.cpp` 已从头文件抽出并独立编译。 |
-| Mature-5 | 设置登记表与菜单描述表 | **进行中**。NetGraph、Clock 和 RouteProgress 等已接入设置登记表。坦克与尸潮提示模块统一持有九个设置键，保留布局键的原始逐行解析规则。TAB 和章节统计的五个设置页共用绘制、输入与目录描述表。无消费者的旧菜单登记表已移除。快速加载模块统一持有 18 个保存项和异步旧键的原有加载优先级。章节统计模块持有默认值及 26 个 INI 保存项，保留样式前缀和原有逐行解析。 |
+| Mature-5 | 设置登记表与菜单描述表 | **进行中**。NetGraph、Clock 和 RouteProgress 等已接入设置登记表。坦克与尸潮提示模块统一持有九个设置键，保留布局键的原始逐行解析规则。TAB 和章节统计的五个设置页共用绘制、输入与目录描述表。无消费者的旧菜单登记表已移除。快速加载模块统一持有 18 个保存项和异步旧键的原有加载优先级。章节统计模块持有默认值及 26 个 INI 保存项，保留样式前缀和原有逐行解析。计分权重文件的默认值、读取、重载和旧版本重写已独立。 |
 | 暂缓强拆 | MenuPaintEngine 与 SaveSettings 整体迁移 | 总线内剩余菜单与设置继续按实际所有权迁移 |
 
 主菜单定向检查使用 `tools/test_mainui_editor.py` 验证独立链接和草稿应用，使用 `tools/test_mainui_preferences.py --preferences-only` 验证快捷键和配置往返。后者的完整模式仍检查背景页命中区，拆分前的背景页在 640×480 下已存在播放进度（929）与显示方式（16）命中区重叠。
@@ -88,6 +88,7 @@
 | `skeeto_tab_board_state.cpp/.h` | **已链接**，持有 TAB 显示配置、事件击杀和章节采样账本 |
 | `skeeto_tab_input.cpp/.h` | **已链接**，持有 TAB 开关、双击设置及两组绑定状态，按现有游戏线程路径切换 Skeeto 面板和原生计分板。定向验证为 `tools/test_tab_input.py` |
 | `skeeto_chapstats_settings.cpp/.h` | **已链接**，持有章节统计选项、默认值、INI 解析和序列化 |
+| `skeeto_chapstats_score_config.cpp/.h` | **已链接**，持有计分权重和独立 INI 文件，沿用现有重载入口 |
 | `skeeto_chapstats_model.cpp/.h` | **已链接**，持有章节统计记录与结算快照，负责槽位、同名处理、快照合并、冻结请求、章节标识和计分。总线保留事件接线、Paint 补采集和原生面板释放顺序 |
 | `skeeto_chapstats_native.cpp/.h` | **已链接**，持有原生章节结算主体的发现、停放和恢复状态。定向验证为 `tools/test_chapstats_native.py` |
 | `skeeto_chapstats_display.cpp/.h` | **已链接**，持有按住、名单刷新节流和手动分页状态。总线保留命令门控、快照生命周期与 Paint 顺序。 |
