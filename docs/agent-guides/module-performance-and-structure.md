@@ -79,7 +79,7 @@ This table is the single maintained place for file responsibilities and search e
 | Load-time texture warmup experiment | `core/skeeto_texture_warmup.h`; `TextureWarmup` wrapper in `core/skeeto_fast_load.h`; menu in `core/skeeto_client_runtime.cpp` | `fast_load_less_texture_warmup` |
 | Dispatch, Hook, menu, settings, ConVar, event routing, input, crosshair, Listen, and remaining ClientUx | `core/skeeto_client_runtime.cpp`（薄入口 `core/skeeto_proxy.cpp` → `ClientRuntimeDllMain`）；窄桥 `core/skeeto_proxy_bridge.h`；引擎/绘制契约 `core/skeeto_engine_helpers.h`、`core/skeeto_surf_helpers.h` | `Hooked_EnginePaint` |
 | Overlay HUD bitmap renderer | `core/skeeto_overlay_render.cpp/.h` 根据快照绘制弹药弧、换弹环和开火提示，并管理 UI 线程字体缓存与渲染差异 | `HudLayerRender` / `HudLayerCalcBounds` |
-| Overlay HUD window resources | `core/skeeto_overlay_window.cpp/.h` 管理共享 GDI+ 会话和独立 HUD 窗口、位图；仍由现有 UI 线程创建和释放 | `XhairGdiplusInit` / `HudLayerEnsureWindow` / `HudLayerDestroyWindow` |
+| Overlay HUD window presentation | `core/skeeto_overlay_window.cpp/.h` 管理共享 GDI+ 会话、独立 HUD 窗口、位图提交和失败重试，由现有 UI 线程创建和释放 | `XhairGdiplusInit` / `HudLayerPresent` / `HudLayerDestroyPresentation` |
 | Crosshair native window | `core/skeeto_xhair_window.cpp/.h` 管理准星 HWND、转发消息和提交画面；显示策略与引擎恢复由 `client_runtime` 调度 | `XhairEnsureWindow` / `XhairWindowPresent` / `XhairWindowFinish` |
 | Crosshair settings and styles | `core/skeeto_xhair_style.cpp/.h` 持有准星配置、材质调参和样式表，实现读写、校验与 GDI 绘制 | `XhairLoadSetting` / `XhairSaveStyleSettings` / `XhairDrawAll` |
 | Static crosshair on Surface | `core/skeeto_xhair_surface.cpp/.h` 持有纹理烘焙缓存和几何回退，由 Paint 调用 | `XhairSurfacePaint` / `XhairSurfaceInvalidate` |

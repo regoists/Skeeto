@@ -40917,7 +40917,6 @@ static std::atomic_bool g_hudLayerUiActive{ false };
 static volatile LONG g_hudLayerSyncPending = 0;
 static DWORD g_hudLayerRetryAt = 0; // Paint thread only; failed thread start backoff
 static DWORD g_hudLayerLastAnimPostAt = 0; // Paint thread only; cap animated layer updates below 60 Hz
-static UINT_PTR g_hudLayerRenderRetryTimerId = 0; // UI thread only; SetTimer(NULL, 0, ...) returns the queue timer ID
 
 static void HudLayerPostSync();
 static void HudLayerTick();
@@ -41206,42 +41205,8 @@ static void XhairUiDisableIme() {
 		fn(0);
 }
 
-static HudLayerSurface g_ammoArcLayer{};
-static HudLayerSurface g_reloadRingLayer{};
-static HudLayerSurface g_fireGateLayer{};
-static bool HudLayerPush(HudLayerSurface& layer, HudLayerKind kind, const HudLayerSnapshot& frame,
-	const HudLayerBounds& bounds) {
-	if (!HudLayerEnsureWindow(layer) || !HudLayerEnsureBitmap(layer, bounds.width, bounds.height)) return false;
-	Gdiplus::Graphics gfx(layer.bitmap);
-	if (!HudLayerRender(gfx, kind, frame, bounds)) return false;
-	if (!g_gameHwnd || !IsWindow(g_gameHwnd)) g_gameHwnd = FindGameWindow();
-	if (!g_gameHwnd) return false;
-	POINT origin{ 0, 0 };
-	if (!ClientToScreen(g_gameHwnd, &origin)) return false;
-	POINT dst{ origin.x + bounds.left, origin.y + bounds.top };
-	SIZE size{ bounds.width, bounds.height };
-	POINT src{ 0, 0 };
-	BLENDFUNCTION blend{ AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
-	HDC screen = GetDC(nullptr);
-	if (!screen) return false;
-	const BOOL pushed = UpdateLayeredWindow(layer.hwnd, screen, &dst, &size,
-		layer.dc, &src, 0, &blend, ULW_ALPHA);
-	ReleaseDC(nullptr, screen);
-	if (!pushed) return false;
-	if (!layer.shown || layer.lastX != dst.x || layer.lastY != dst.y) {
-		if (!SetWindowPos(layer.hwnd, HWND_TOPMOST, dst.x, dst.y, bounds.width, bounds.height,
-			SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW)) return false;
-		layer.shown = true;
-	}
-	layer.lastX = dst.x;
-	layer.lastY = dst.y;
-	return true;
-}
-
 static void HudLayerUiDestroyAll() {
-	HudLayerDestroyWindow(g_ammoArcLayer);
-	HudLayerDestroyWindow(g_reloadRingLayer);
-	HudLayerDestroyWindow(g_fireGateLayer);
+	HudLayerDestroyPresentation();
 	g_hudLayerUiActive.store(false, std::memory_order_release);
 }
 
@@ -41255,33 +41220,7 @@ static void HudLayerUiApply() {
 		HudLayerUiDestroyAll();
 		return;
 	}
-	HWND fg = GetForegroundWindow();
-	const bool canShow = g_hudLayerWantShown.load(std::memory_order_acquire)
-		&& g_gameHwnd && fg == g_gameHwnd && g_hudLayerCanDraw.load(std::memory_order_acquire);
-    HudLayerSurface* layers[3] = { &g_ammoArcLayer, &g_reloadRingLayer, &g_fireGateLayer };
-    const bool shown[3] = { frame.ammoRoute && frame.ammoShow, frame.reloadRoute && frame.reloadShow, frame.fireRoute && frame.fireShow };
-    const HudLayerKind kinds[3] = { HudLayerKind::Ammo, HudLayerKind::Reload, HudLayerKind::FireGate };
-    static HudLayerSnapshot lastRendered[3]{}; // UI thread only; no engine data access
-    static POINT lastOrigin[3]{};
-    POINT origin{};
-    const bool haveOrigin = g_gameHwnd && ClientToScreen(g_gameHwnd, &origin);
-    for (int i = 0; i < 3; ++i) {
-        if (!canShow || !shown[i]) { HudLayerHide(*layers[i]); continue; }
-        if (layers[i]->shown && haveOrigin && origin.x == lastOrigin[i].x && origin.y == lastOrigin[i].y
-            && HudLayerRenderEqual(lastRendered[i],frame,kinds[i])) continue;
-        HudLayerBounds bounds{};
-        if (!HudLayerCalcBounds(frame, kinds[i], &bounds)) { HudLayerHide(*layers[i]); continue; }
-        if (!HudLayerPush(*layers[i], kinds[i], frame, bounds)) {
-            g_hudLayerCanDraw.store(false, std::memory_order_release);
-            for (auto* layer : layers) { HudLayerHide(*layer); HudLayerReleaseBitmap(*layer); }
-            // A transient layered-window/GDI failure must not disable these HUDs
-            // until the next DLL load. Retry on this owner thread at a bounded rate.
-            if (XhairGdiplusReady() && !g_hudLayerRenderRetryTimerId)
-                g_hudLayerRenderRetryTimerId = SetTimer(nullptr, 0, 5000, nullptr);
-            return;
-        }
-        lastRendered[i] = frame; lastOrigin[i] = origin;
-    }
+	HudLayerPresent(frame, g_gameHwnd, FindGameWindow, g_hudLayerWantShown, g_hudLayerCanDraw);
 }
 
 static void XhairUiApplyCrosshair() {
@@ -41345,10 +41284,7 @@ static DWORD WINAPI XhairUiThread(void*) {
 	XhairUiApply();
 	MSG msg{};
 	while (ClientUiNextMessage(&msg, g_xhairUiRun)) {
-		if (msg.message == WM_TIMER && !msg.hwnd && g_hudLayerRenderRetryTimerId
-			&& msg.wParam == g_hudLayerRenderRetryTimerId) {
-			KillTimer(nullptr, g_hudLayerRenderRetryTimerId);
-			g_hudLayerRenderRetryTimerId = 0;
+		if (HudLayerConsumeRenderRetry(msg)) {
 			if (XhairGdiplusReady()) {
 				g_hudLayerCanDraw.store(true, std::memory_order_release);
 				XhairUiApply();
@@ -41362,10 +41298,7 @@ static DWORD WINAPI XhairUiThread(void*) {
 		}
 		DispatchMessageW(&msg);
 	}
-	if (g_hudLayerRenderRetryTimerId) {
-		KillTimer(nullptr, g_hudLayerRenderRetryTimerId);
-		g_hudLayerRenderRetryTimerId = 0;
-	}
+	HudLayerCancelRenderRetry();
 	XhairWindowFinish();
 	HudLayerUiDestroyAll();
 	HudLayerReleaseFont();

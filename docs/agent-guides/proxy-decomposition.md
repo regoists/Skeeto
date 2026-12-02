@@ -13,7 +13,7 @@
 | `proxy_physical` | `skeeto_proxy.cpp` 行数 | **5**（DllMain → `ClientRuntimeDllMain`） | 总线入口保持极薄 |
 | `expanded_tu` | proxy + 直接或嵌套的 `skeeto_*.inc` 展开（度量脚本口径） | **5** | 入口薄度的回归指标 |
 | `feature_incs` | 被 proxy 吸入的功能 `.inc` 数 | **0** | 0（生成物除外） |
-| `bus_physical` / `bus_expanded_tu` | `skeeto_client_runtime.cpp` 物理行数 / 按同一口径展开 | **49,438 / 49,438** | 主度量，随完整模块迁出降至 ≤12k 级 |
+| `bus_physical` / `bus_expanded_tu` | `skeeto_client_runtime.cpp` 物理行数 / 按同一口径展开 | **49,371 / 49,371** | 主度量，随完整模块迁出降至 ≤12k 级 |
 | `bridge` | `skeeto_proxy_bridge.h` | 引擎与 Surface 各有契约头。已清理无外部消费者的声明及模块头中的重复声明，菜单与部分共享状态仍经桥接 | 只留跨 TU 内核符号 |
 
 检查结构进度时，以 `bus_expanded_tu` 为主，并记录每次迁出的状态、入口、清理及设置归属。基线 `1afbe27` 的 proxy 为 71,156 个物理行，核心 DLL 编译源从 12 个增至 84 个。度量脚本展开匹配的 `.inc`。主菜单首页绘制和动作分发已独立编译。按该脚本口径，主运行文件的功能 `.inc` 已全部迁出。`build.bat` 通过 MSBuild 追踪编译和链接输入，核心源清单在 `Skeeto.Core.vcxproj`。
@@ -76,7 +76,7 @@
 | `skeeto_vgui_panel.h` / `skeeto_killfeed_types.h` | 面板接口与 KillFeed 共用类型。`skeeto_vgui_panel.cpp` 持有 VGUI 访问、停放快照和恢复操作 |
 | `skeeto_stock_hud.cpp/.h` | **已链接**，持有原生 HUD 面板搜索、停放集合、故障恢复与设置。定向验证为 `tools/test_p0_hud_lifecycle.py` 和 `tools/test_hud_settings_roundtrip.py` |
 | `skeeto_settings_registry.*` | 模块设置登记表 |
-| `skeeto_overlay_render.cpp/.h` | **已链接**，负责独立窗口 HUD 的位图绘制、边界、渲染差异和字体缓存。宿主保留快照发布和窗口提交。 |
+| `skeeto_overlay_render.cpp/.h` | **已链接**，负责独立窗口 HUD 的位图绘制、边界、渲染差异和字体缓存。宿主负责快照发布。 |
 | `skeeto_panel_style.cpp` / `skeeto_panel_draw.cpp/.h` | TAB 与章节统计共用的样式解析、配色、矩形与文本绘制 |
 | `skeeto_laser_round.cpp/.h` | **已链接**，持有红点局提示扫描、Recv 回调、显示与设置。激光描边复用类别和模型识别 |
 | `skeeto_native_chat.cpp/.h` | **已链接**，定位并校验原生聊天入口，供加载计时和聊天外观共用 |
@@ -104,7 +104,7 @@
 | `skeeto_chapstats_paint.cpp/.h` | **已链接**，负责手动查看、菜单预览与结算快照的绘制门控、章节标题及布局参数。名单通过章节采集模块刷新。 |
 | `skeeto_chapstats_panel.cpp/.h` | **已链接**，负责章节页签、行排序和五种自定义布局。绘制入口提供已筛选视图参数及资源访问接口。定向验证为 `tools/test_chapstats_pages.py` |
 | `skeeto_tex_xhair.h` | VTF 准星 per-mat 调参类型 |
-| `skeeto_overlay_window.cpp/.h` | **已链接**，持有共享 GDI+ 会话，实现独立 HUD 的原生窗口与位图生命周期 |
+| `skeeto_overlay_window.cpp/.h` | **已链接**，持有共享 GDI+ 会话，管理独立 HUD 的窗口、位图提交和失败重试 |
 | `skeeto_xhair_window.cpp/.h` | **已链接**，持有原生准星窗口和提交缓存，处理 Win32 消息、位图提交和销毁 |
 | `skeeto_xhair_style.cpp/.h` | **已链接**，持有准星配置、样式预设和材质调参，处理 INI 读写、校验和 GDI 样式绘制 |
 | `skeeto_xhair_surface.cpp/.h` | **已链接**，持有静态准星的 Surface 烘焙缓存、纹理 ID 和简化几何路径。总线仍负责显示门控、材质准星、引擎恢复与共享 UI 线程调度 |

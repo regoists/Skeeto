@@ -9,7 +9,19 @@ import os, subprocess, tempfile, sys
 ROOT = Path(__file__).resolve().parents[1]
 
 OVERLAY_WINDOW = r'''
-#include "skeeto_overlay_window.h"
+#include <Windows.h>
+static HWND testForeground;
+static int layerUpdates;
+static HWND WINAPI TestForegroundWindow() { return testForeground; }
+static BOOL WINAPI RejectLayerUpdate(HWND, HDC, POINT*, SIZE*, HDC, POINT*, COLORREF, BLENDFUNCTION*, DWORD) {
+    ++layerUpdates;
+    return FALSE;
+}
+#define GetForegroundWindow TestForegroundWindow
+#define UpdateLayeredWindow RejectLayerUpdate
+#include "skeeto_overlay_window.cpp"
+#undef GetForegroundWindow
+#undef UpdateLayeredWindow
 #include "skeeto_runtime.h"
 #include <cassert>
 
@@ -92,6 +104,47 @@ int main() {
 #ifdef SKEETO_TEST_XHAIR_WINDOW
     TestXhairWindow();
 #endif
+    HWND game = CreateWindowExW(0, L"STATIC", L"", WS_POPUP,
+        0, 0, 640, 480, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    assert(game);
+    HudLayerSnapshot frame{};
+    frame.screenW = 640;
+    frame.screenH = 480;
+    frame.ammoRoute = frame.ammoShow = true;
+    frame.ammoRadius = 42;
+    frame.ammoThick = 6;
+    frame.ammoA1 = 3.f;
+    frame.ammoFrac = .5f;
+    std::atomic_bool wantShown{true}, canDraw{true};
+    auto findGame = [] { return testForeground; };
+    HudLayerPresent(frame, game, findGame, wantShown, canDraw);
+    assert(canDraw && !layerUpdates && !g_ammoArcLayer.hwnd);
+    testForeground = game;
+    HudLayerPresent(frame, game, findGame, wantShown, canDraw);
+    assert(!canDraw && layerUpdates == 1 && g_ammoArcLayer.hwnd && !g_ammoArcLayer.bitmap);
+    const UINT_PTR firstRetry = g_hudLayerRenderRetryTimerId;
+    assert(firstRetry);
+    HudLayerPresent(frame, game, findGame, wantShown, canDraw);
+    assert(layerUpdates == 1 && g_hudLayerRenderRetryTimerId == firstRetry);
+
+    MSG retry{};
+    retry.message = WM_TIMER;
+    retry.wParam = firstRetry;
+    retry.hwnd = hwnd;
+    assert(!HudLayerConsumeRenderRetry(retry));
+    retry.hwnd = nullptr;
+    ++retry.wParam;
+    assert(!HudLayerConsumeRenderRetry(retry));
+    --retry.wParam;
+    assert(HudLayerConsumeRenderRetry(retry) && !HudLayerConsumeRenderRetry(retry));
+    canDraw = true;
+    HudLayerPresent(frame, game, findGame, wantShown, canDraw);
+    assert(!canDraw && layerUpdates == 2 && g_hudLayerRenderRetryTimerId);
+    HudLayerCancelRenderRetry();
+    assert(!g_hudLayerRenderRetryTimerId);
+    HudLayerDestroyPresentation();
+    assert(!g_ammoArcLayer.hwnd && DestroyWindow(game));
+    HudLayerReleaseFont();
     XhairGdiplusShutdown();
     assert(!XhairGdiplusReady());
 }
@@ -107,6 +160,7 @@ def main():
     source = (ROOT/'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8')
     source += (ROOT / "src/skeeto/core/skeeto_hold_to_fire.cpp").read_text(encoding="utf-8-sig")
     overlay = ROOT / "src/skeeto/core/skeeto_overlay_window.cpp"
+    render = overlay.with_name("skeeto_overlay_render.cpp")
     xhair = overlay.with_name("skeeto_xhair_window.cpp")
     fixture = r'''
 #define WIN32_LEAN_AND_MEAN
@@ -123,13 +177,14 @@ static HANDLE g_xhairUiTh=nullptr,g_xhairUiReady=nullptr,gate=nullptr;
 static DWORD g_xhairUiTid=0;static std::atomic<DWORD> g_xhairUiShutdownWait{WAIT_OBJECT_0};
 static HWND g_xhairHwnd=nullptr;
 static int g_xhairHudMode=1;static bool g_xhairParked=false,g_xhairOsShown=false,g_xhairParkedOffscreen=false;
-static UINT_PTR g_hudLayerRenderRetryTimerId=0;
 static std::atomic_bool g_gdiplusOk{false};static ULONG_PTR g_gdiplusToken=1;
 static SRWLOCK g_xhairGdiLock=SRWLOCK_INIT;
 static constexpr UINT WM_XHAIR_SYNC=WM_APP+21;
 static volatile LONG g_hudLayerSyncPending=0;
 static std::atomic<unsigned> shutdowns{0},wrongOwner{0},installs{0},unhooks{0},releases{0};
 static std::atomic<DWORD> owner{0};
+static bool HudLayerConsumeRenderRetry(const MSG&){return false;}
+static void HudLayerCancelRenderRetry(){if(owner&&GetCurrentThreadId()!=owner)++wrongOwner;}
 static void require(bool yes,const char* why){if(!yes){std::fprintf(stderr,"FAIL %s\n",why);std::exit(1);}}
 static void Log(const char*,...){}
 static void XhairUiDisableIme(){}
@@ -288,12 +343,12 @@ int main(int argc,char** argv){
             (folder / "build-overlay.bat").write_text(
                 f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
                 f'cl /nologo /MT /EHsc /std:c++17 /utf-8 /I "{overlay.parent}" {xhair_flag}'
-                f'overlay.cpp "{overlay}" {xhair_source}user32.lib gdi32.lib gdiplus.lib /Fe:overlay.exe\n',
+                f'overlay.cpp "{render}" {xhair_source}user32.lib gdi32.lib gdiplus.lib /Fe:overlay.exe\n',
                 encoding="utf-8",
             )
             subprocess.run(["cmd", "/c", "build-overlay.bat"], cwd=folder, check=True)
             subprocess.run([str(folder / "overlay.exe")], check=True, timeout=8)
-            print("PASS overlay window and bitmap lifecycle")
+            print("PASS overlay window/bitmap lifecycle and presentation retry")
             if xhair.is_file():
                 print("PASS crosshair window messages, presentation and lifecycle")
 

@@ -1,8 +1,9 @@
 #pragma once
 
 #include <Windows.h>
+#include <atomic>
 
-namespace Gdiplus { class Bitmap; }
+struct HudLayerSnapshot;
 
 void XhairGdiplusInit();
 bool XhairGdiplusReady();
@@ -17,20 +18,9 @@ struct XhairGdiBorrow {
 	XhairGdiBorrow& operator=(const XhairGdiBorrow&) = delete;
 };
 
-// These resources belong to the UI thread. Destroy them before its GDI+ session ends.
-struct HudLayerSurface {
-	HWND hwnd = nullptr;
-	HDC dc = nullptr;
-	HBITMAP dib = nullptr;
-	HGDIOBJ previous = nullptr;
-	BYTE* bits = nullptr;
-	Gdiplus::Bitmap* bitmap = nullptr;
-	int width = 0, height = 0;
-	int lastX = 0x7fffffff, lastY = 0x7fffffff;
-	bool shown = false;
-};
-bool HudLayerEnsureWindow(HudLayerSurface& layer);
-bool HudLayerEnsureBitmap(HudLayerSurface& layer, int width, int height);
-void HudLayerReleaseBitmap(HudLayerSurface& layer);
-void HudLayerHide(HudLayerSurface& layer);
-void HudLayerDestroyWindow(HudLayerSurface& layer);
+// The overlay UI thread owns presentation and its retry timer.
+void HudLayerPresent(const HudLayerSnapshot& frame, HWND& gameWindow, HWND (*findGameWindow)(),
+	const std::atomic_bool& wantShown, std::atomic_bool& canDraw);
+void HudLayerDestroyPresentation();
+void HudLayerCancelRenderRetry();
+bool HudLayerConsumeRenderRetry(const MSG& msg);
