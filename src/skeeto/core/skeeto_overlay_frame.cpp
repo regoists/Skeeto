@@ -43,7 +43,7 @@ void HudLayerBeginFrame(bool previewAmmo, bool previewReload, bool previewFire) 
 	g_hudLayerBuilding.reloadColor = g_overlayHudSettings.reload.color;
 	g_hudLayerBuilding.ammoRoute = g_overlayHudSettings.ammo.enabled || previewAmmo;
 	g_hudLayerBuilding.reloadRoute = g_overlayHudSettings.reload.enabled || previewReload;
-	g_hudLayerBuilding.fireRoute = (g_overlayHudSettings.fire.enabled && (g_overlayHudSettings.fire.showReload || g_overlayHudSettings.fire.showFire)) || previewFire;
+	g_hudLayerBuilding.fireRoute = g_overlayHudSettings.fire.Wanted() || previewFire;
 }
 
 void HudOverlaySetAmmoArc(int sw, int sh, int offX, int offY, int radius, int thick,

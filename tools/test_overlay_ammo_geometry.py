@@ -288,6 +288,8 @@ int main() {
 
 
 def verify_frame_publication():
+    host = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8")
+    retry = block(host, r"^static void HudLayerTryStartUiThread\(DWORD now\) ")
     source = r'''
 #include <Windows.h>
 #include <cassert>
@@ -297,6 +299,12 @@ static DWORD frameTick = 100;
 #undef GetTickCount
 
 OverlayHudSettings g_overlayHudSettings;
+
+static DWORD g_hudLayerRetryAt;
+static int startAttempts;
+static bool startSucceeds;
+static bool XhairStartUiThread() { ++startAttempts; return startSucceeds; }
+''' + retry + r'''
 
 int main() {
     std::atomic_bool wantShown{true};
@@ -342,11 +350,39 @@ int main() {
     assert(sync && !sync->show);
     HudLayerClearPublishedFrame();
     assert(!HudLayerReadFrame().HasRoutes() && !HudLayerUiActive(std::memory_order_relaxed));
+
+    auto& fire = g_overlayHudSettings.fire;
+    fire.enabled = true;
+    for (int channels = 0; channels < 4; ++channels) {
+        fire.showReload = (channels & 1) != 0;
+        fire.showFire = (channels & 2) != 0;
+        assert(fire.HasChannels() == (channels != 0));
+        assert(g_overlayHudSettings.AnyEnabled() == (channels != 0));
+        HudLayerBeginFrame(false, false, false);
+        assert(HudLayerFireRouted() == (channels != 0));
+    }
+    fire.showReload = fire.showFire = false;
+    HudLayerBeginFrame(false, false, true);
+    assert(HudLayerFireRouted() && !fire.HasChannels());
+    g_overlayHudSettings.ammo.enabled = true;
+    assert(g_overlayHudSettings.AnyEnabled());
+    g_overlayHudSettings.ammo.enabled = false;
+    g_overlayHudSettings.reload.enabled = true;
+    assert(g_overlayHudSettings.AnyEnabled());
+
+    HudLayerTryStartUiThread(0xffffff00u);
+    assert(startAttempts == 1 && g_hudLayerRetryAt == 4744u);
+    HudLayerTryStartUiThread(0xfffffff0u);
+    HudLayerTryStartUiThread(4743u);
+    assert(startAttempts == 1);
+    startSucceeds = true;
+    HudLayerTryStartUiThread(4744u);
+    assert(startAttempts == 2 && g_hudLayerRetryAt == 0);
 }
 '''
     with tempfile.TemporaryDirectory(prefix="skeeto-overlay-frame-") as directory:
         compile_run(source, Path(directory))
-    print("PASS: frame routing, notification pacing, visibility and boundary reset")
+    print("PASS: frame routing, visibility, notification pacing and startup retry")
 
 
 if __name__ == "__main__":

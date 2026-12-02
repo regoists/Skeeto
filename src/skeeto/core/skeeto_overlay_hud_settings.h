@@ -37,6 +37,8 @@ struct FireGateOverlaySettings {
 	int size = 56;
 	int side = 0;
 	bool showReload = true, showFire = true;
+	bool HasChannels() const { return showReload || showFire; }
+	bool Wanted() const { return enabled && HasChannels(); }
 	void ResetPlacement();
 };
 
@@ -44,6 +46,7 @@ struct OverlayHudSettings {
 	AmmoArcOverlaySettings ammo;
 	ReloadRingOverlaySettings reload;
 	FireGateOverlaySettings fire;
+	bool AnyEnabled() const { return ammo.enabled || reload.enabled || fire.Wanted(); }
 };
 
 struct OverlayHudLoadState {

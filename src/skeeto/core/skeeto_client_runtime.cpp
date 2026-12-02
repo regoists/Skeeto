@@ -2417,7 +2417,7 @@ bool HudAnyCustomPaintWanted() {
 	if (CacheOffloadHudWanted()) return true;
 	if (skeeto_nav::PresentationActive() || g_optSupplyRadar || g_optElim || g_optClock || g_optSpeed || g_optTimer || g_optMapHud || g_optNetGraphHud || g_optMemoryHud
 		|| g_optSiPresenceTotal || g_optSiPresenceSmoker) return true;
-	if (g_overlayHudSettings.ammo.enabled || g_overlayHudSettings.reload.enabled || (g_overlayHudSettings.fire.enabled && (g_overlayHudSettings.fire.showReload || g_overlayHudSettings.fire.showFire))) return true;
+	if (g_overlayHudSettings.AnyEnabled()) return true;
 	if (NativeWorldNamesWanted() || TeamWorldNamesWanted() || g_optTeamHud || (!g_worldHudRealism && g_optTeamWorldHud)
 		|| g_optWorldFriendlyFire || g_optWorldFriendlyFireDmgNum || g_optCapHud || g_optReviveHud || g_optInteractHud
 		|| g_optTankTargetHud || g_optDamageSourceHud || g_optFriendlyFireHud || g_optAdrenHud || g_optShoveHud
@@ -12868,9 +12868,8 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	// last overlay snapshot on those calls instead of publishing a blank frame.
 	if ((mode & kPaintInGamePanels) == 0) return;
 	if (hudOverlayFrame) {
-		const bool preview = g_menuVisible && !g_menuParked && OverlayHudEditPage(g_menuPage);
-		HudLayerBeginFrame(preview && g_menuPage == kMenuPageOverlayAmmo,
-			preview && g_menuPage == kMenuPageOverlayReload, preview && g_menuPage == kMenuPageOverlayFireGate);
+		HudLayerBeginFrame(HudMenuPage(kMenuPageOverlayAmmo),
+			HudMenuPage(kMenuPageOverlayReload), HudMenuPage(kMenuPageOverlayFireGate));
 	}
 	HudRefreshResolutionScale();
 	if (!g_optPauseSampling) Sample();
@@ -40925,8 +40924,13 @@ static void HudLayerUiApply();
 static void HudLayerUiDestroyAll();
 static bool XhairStartUiThread();
 
+static void HudLayerTryStartUiThread(DWORD now) {
+	if (g_hudLayerRetryAt && static_cast<LONG>(now - g_hudLayerRetryAt) < 0) return;
+	g_hudLayerRetryAt = XhairStartUiThread() ? 0 : now + 5000u;
+}
+
 bool HudOverlayGetAmmoArcConfig(int* offX, int* offY, int* scalePct, int* side, bool* preview) {
-	const bool showPreview = g_menuVisible && !g_menuParked && g_menuPage == kMenuPageOverlayAmmo;
+	const bool showPreview = HudMenuPage(kMenuPageOverlayAmmo);
 	if (offX) *offX = ClampAdd(g_overlayHudSettings.ammo.offsetX, 0, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
 	if (offY) *offY = ClampAdd(g_overlayHudSettings.ammo.offsetY, 0, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
 	if (scalePct) *scalePct = ClampAdd(g_overlayHudSettings.ammo.scale, 0, kOverlayHudAmmoSize.minimum, kOverlayHudAmmoSize.maximum);
@@ -40938,7 +40942,7 @@ bool HudOverlayGetAmmoArcConfig(int* offX, int* offY, int* scalePct, int* side, 
 }
 
 bool HudOverlayGetReloadRingConfig(int* offX, int* offY, int* radius, bool* preview) {
-	const bool showPreview = g_menuVisible && !g_menuParked && g_menuPage == kMenuPageOverlayReload;
+	const bool showPreview = HudMenuPage(kMenuPageOverlayReload);
 	if (offX) *offX = ClampAdd(g_overlayHudSettings.reload.offsetX, 0, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
 	if (offY) *offY = ClampAdd(g_overlayHudSettings.reload.offsetY, 0, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
 	if (radius) *radius = ClampAdd(g_overlayHudSettings.reload.size, 0, kOverlayHudRingSize.minimum, kOverlayHudRingSize.maximum);
@@ -40960,19 +40964,22 @@ static void ReloadOverlayRefreshXhairSuppress() {
     g_reloadOverlaySuppressXhair = reloading;
 }
 
-static bool HudOverlayFrameActive() {
+static bool HudLayerCandidate() {
 	const bool overlayPreview = g_menuVisible && !g_menuParked && OverlayHudEditPage(g_menuPage);
-	return g_overlayHudSettings.ammo.enabled || g_overlayHudSettings.reload.enabled || (g_overlayHudSettings.fire.enabled && (g_overlayHudSettings.fire.showReload || g_overlayHudSettings.fire.showFire)) || overlayPreview
-		|| HudLayerUiActive(std::memory_order_relaxed);
+	return g_overlayHudSettings.AnyEnabled() || overlayPreview;
+}
+
+static bool HudOverlayFrameActive() {
+	return HudLayerCandidate() || HudLayerUiActive(std::memory_order_relaxed);
 }
 
 static void HudOverlayFireGatePaint() {
-    if(!g_overlayHudSettings.fire.showReload && !g_overlayHudSettings.fire.showFire)return;
+    if (!g_overlayHudSettings.fire.HasChannels()) return;
     if (!HudLayerFireRouted() || !g_hudLayerWantShown.load(std::memory_order_acquire)
         || !g_hudLayerCanDraw.load(std::memory_order_acquire)) return;
     bool reloading = false;
     float frac = 0.f, remain = 0.f;
-    const bool preview = g_menuVisible && !g_menuParked && g_menuPage == kMenuPageOverlayFireGate;
+    const bool preview = HudMenuPage(kMenuPageOverlayFireGate);
     if (IdleSwapDeferEntityHud(preview)) return;
     bool show = ReloadProgressSample(&reloading, &frac, &remain);
     reloading=reloading && g_overlayHudSettings.fire.showReload;if(!g_overlayHudSettings.fire.showFire)remain=0.f;
@@ -40988,12 +40995,8 @@ static void HudOverlayFrameCommit(bool allowVisible) {
 	const auto sync = HudLayerPublishFrame(allowVisible, g_hudLayerWantShown);
 	if (!sync) return;
 	const DWORD now = sync->tick;
-	if (sync->show && !g_xhairUiTid) {
-		if (!g_hudLayerRetryAt || (LONG)(now - g_hudLayerRetryAt) >= 0) {
-			if (!XhairStartUiThread()) g_hudLayerRetryAt = now + 5000u;
-			else g_hudLayerRetryAt = 0;
-		}
-	}
+	if (sync->show && !g_xhairUiTid)
+		HudLayerTryStartUiThread(now);
 	HudLayerPostSync();
 }
 
@@ -41267,8 +41270,7 @@ static void XhairKeepHiddenWhileLoading() {
 }
 
 static void HudLayerTick() {
-	const bool overlayPreview = g_menuVisible && !g_menuParked && OverlayHudEditPage(g_menuPage);
-	const bool candidate = g_overlayHudSettings.ammo.enabled || g_overlayHudSettings.reload.enabled || (g_overlayHudSettings.fire.enabled && (g_overlayHudSettings.fire.showReload || g_overlayHudSettings.fire.showFire)) || overlayPreview;
+	const bool candidate = HudLayerCandidate();
 	const bool uiThreadWasRunning = g_xhairUiTid != 0;
 	const bool previouslyRouted = HudLayerUiActive(std::memory_order_acquire);
 	bool want = candidate && g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn()
@@ -41293,13 +41295,8 @@ static void HudLayerTick() {
 			s_haveWr = true;
 		}
 	} else if (!want) s_haveWr = false;
-	if (want && !g_xhairUiTid) {
-		const DWORD now = GetTickCount();
-		if (!g_hudLayerRetryAt || (LONG)(now - g_hudLayerRetryAt) >= 0) {
-			if (!XhairStartUiThread()) g_hudLayerRetryAt = now + 5000u;
-			else g_hudLayerRetryAt = 0;
-		}
-	}
+	if (want && !g_xhairUiTid)
+		HudLayerTryStartUiThread(GetTickCount());
 	// A newly enabled overlay publishes its first complete frame at the end of
 	// this Paint. Do not wake the UI thread early with the previous empty frame.
 	if (((changed && (!want || previouslyRouted)) || moved) && g_xhairUiTid)
