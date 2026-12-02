@@ -77,7 +77,36 @@ int main(int argc, char** argv) {
     if (argc != 2) return 2;
     const int test = atoi(argv[1]); Reset(); bool ok = true;
     const ChapStatsRec r = Record();
-    if (test == 13) {
+    if (test == 14) {
+        g_chapStatsSettings.enabled = true;
+        g_chapStatsSettings.scoreHud = true;
+        ChapStatsScoreHudPaint();
+        ok &= Check(fontBuilds == 2 && textDraws == 2 && hudFills > 0, 1, "active score HUD draws total");
+        ChapStatsScoreHudPaint();
+        ok &= Check(fontBuilds, 2, "same epoch and scale reuse fonts");
+        ++hudFontEpoch;
+        ChapStatsScoreHudPaint();
+        ok &= Check(fontBuilds, 4, "new Surface epoch recreates fonts");
+        g_menuVisible = true;
+        const int before = textDraws;
+        ChapStatsScoreHudPaint();
+        ok &= Check(textDraws, before, "unrelated numbered menu blocks HUD");
+        scoreHudPeer = true;
+        ChapStatsScoreHudPaint();
+        ok &= Check(textDraws, before + 2, "layout peer draws while menu is open");
+        g_chapStatsSettings.scoreHud = false;
+        ChapStatsAppendScoreToast({100, 0, kCsCi, 0, GetTickCount()});
+        ChapStatsScoreHudPaint();
+        ok &= Check(ChapStatsScoreToastCount(), 0, "disabled HUD clears pending score toasts");
+        scoreHudPreview = true;
+        ChapStatsScoreHudPaint();
+        ok &= Check(textDraws, before + 4, "own page previews a disabled HUD");
+        ok &= Check(ChapStatsScoreHudNudgeScreen(0, 0), 0, "zero nudge skips settings update");
+        ok &= Check(ChapStatsScoreHudNudgeScreen(10, -20), 1, "nudge updates serialized position");
+        ok &= Check(g_chapStatsSettings.scoreHudAbs, 1, "nudge switches anchor to absolute");
+        ok &= Check(g_chapStatsSettings.scoreHudOffX == 1354 && g_chapStatsSettings.scoreHudOffY == 314,
+                    1, "first nudge starts at legacy anchor");
+    } else if (test == 13) {
         constexpr uint32_t beforeWrap = 0xFFFFFF00u;
         ChapStatsResetTankDedup(true);
         ok &= Check(ChapStatsTankAlreadyCounted(1, beforeWrap), 0, "first Tank event counts");
@@ -414,6 +443,24 @@ void TbTextCenter(unsigned long, int, int, int, COLORREF, const wchar_t*) { ++te
 const wchar_t* TabCharTag(int) { return L"CH"; }
 COLORREF TeamHudCharColor(int) { return RGB(10, 20, 30); }
 void SurfColor(int, int, int, int) {}
+static int hudFills, hudFontEpoch, fontBuilds;
+static bool scoreHudPeer, scoreHudPreview;
+void* g_engine = reinterpret_cast<void*>(1);
+std::atomic_bool g_run{true};
+bool g_menuVisible, g_menuParked;
+int g_localUserId = 1;
+bool HudMenuPage(int) { return scoreHudPreview; }
+bool HudLayoutPeer(bool active, int) { return active && scoreHudPeer; }
+bool HudCustomHidden() { return false; }
+bool SkeetoFeaturesOn() { return true; }
+bool EngInGame() { return true; }
+bool EngDrawingLoading() { return false; }
+bool MenuEnsureSurf() { return true; }
+bool SurfGetScreenSize(int* w, int* h) { *w = 1920; *h = 1080; return true; }
+int SurfUiFontEpoch() { return hudFontEpoch; }
+unsigned long SurfMakeYahei(int, int, int) { return ++fontBuilds; }
+void SurfFill(int, int, int, int) { ++hudFills; }
+void HudPlaceAbs(int, int, int, int, int ox, int oy, int* x, int* y) { *x = ox; *y = oy; }
 void SurfDrawTextured(int, int, int, int, int) {}
 int SurfTextWFont(unsigned long, const wchar_t* text) { return int(wcslen(text)) * 6; }
 
@@ -448,6 +495,7 @@ class ChapterPages(unittest.TestCase):
                   '#include "skeeto_chapstats_settings.h"', 'ChapStatsSettings g_chapStatsSettings{};']
         chunks.append('#include "skeeto_chapstats_score_config.h"')
         chunks.append('#include "skeeto_chapstats_event_state.h"')
+        chunks.append('#include "skeeto_chapstats_score_hud.h"')
         chunks.append('#include "skeeto_runtime.h"')
         chunks.append('#include "skeeto_chapstats_panel.cpp"')
         for name in ["ChapStatsPageSettings", "ChapStatsScoreOf", "ChapStatsScoreTotal"]:
@@ -472,7 +520,8 @@ class ChapterPages(unittest.TestCase):
                        f'cl /nologo /EHsc /std:c++17 /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /I"{core}" '
                        f'test.cpp "{core / "skeeto_chapstats_model.cpp"}" '
                        f'"{core / "skeeto_chapstats_score_config.cpp"}" '
-                       f'"{core / "skeeto_chapstats_event_state.cpp"}" /Fe:test.exe\n'
+                       f'"{core / "skeeto_chapstats_event_state.cpp"}" '
+                       f'"{core / "skeeto_chapstats_score_hud.cpp"}" /Fe:test.exe\n'
                        'exit /b %errorlevel%\n', encoding="utf-8")
         result = subprocess.run(["cmd", "/c", "compile.bat"], cwd=out,
                                 capture_output=True, text=True, errors="replace")
@@ -502,6 +551,7 @@ class ChapterPages(unittest.TestCase):
     def test_snapshot_request_wipe_expiration_and_disconnect(self): self.run_case(11)
     def test_score_file_default_reload_upgrade_and_lock(self): self.run_case(12)
     def test_event_dedup_correction_and_toast_lifecycle(self): self.run_case(13)
+    def test_score_hud_font_epoch_preview_and_nudge(self): self.run_case(14)
 
 
 if __name__ == "__main__":

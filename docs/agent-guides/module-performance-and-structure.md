@@ -144,6 +144,7 @@ This table is the single maintained place for file responsibilities and search e
 | Chapter statistics event dispatch | `core/skeeto_chapstats_events.cpp/.h` 负责事件分发及计数，按原游戏线程路径调用身份、检查点和快照接口 | `ChapStatsOnEvent` / `ChapStatsBumpDamage` |
 | Chapter statistics event state | `core/skeeto_chapstats_event_state.cpp/.h` 持有事件去重、普通感染者计数纠正及计分提示队列 | `ChapStatsTankAlreadyCounted` / `ChapStatsRevertCommonKill` / `ChapStatsAppendScoreToast` |
 | Chapter statistics display state | `core/skeeto_chapstats_display.cpp/.h` 持有按键显示、名单刷新节流与手动分页；总线保留引擎门控与刷新调用 | `ChapStatsBeginHold` / `ChapStatsDisplayReset` / `ChapStatsResolvePage` |
+| Chapter statistics score HUD | `core/skeeto_chapstats_score_hud.cpp/.h` 管理计分提示字体、绘制及位置调整，复用 Surface 代际与总线的延迟保存 | `ChapStatsScoreHudPaint` / `ChapStatsScoreHudNudgeScreen` |
 | Custom chapter stats panel | `core/skeeto_chapstats_panel.cpp/.h` 负责页签、行过滤、排序和五种布局绘制；总线负责绘制门控、字体预热和 Steam 头像调度 | `ChapStatsPageCount` / `ChapStatsDrawPanel` |
 | Native chapter transition panel | `core/skeeto_chapstats_native.cpp/.h` 管理原生结算主体的查找、停放、身份校验与恢复；总线提供快照状态并沿用原 Paint 调用位置 | `ChapStatsNativeTick` / `ChapStatsNativeInSettlePhase` / `ChapStatsNatRelease` |
 | Career archive, workshop entry | `core/skeeto_career.*`, `core/skeeto_workshop.*` | `CareerArchive*` |
