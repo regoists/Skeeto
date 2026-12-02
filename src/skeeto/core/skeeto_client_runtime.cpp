@@ -32465,25 +32465,30 @@ static void MainUiDrawHome(bool registerButtons) {
 			// Playback is a permanent row of the background page, independent of
 			// serialized homepage layouts. Reuse the editor widget and input path.
 			MainUiLayoutSlot playback=MainUiLayoutBlank();playback.id=playback.action=928;playback.font=0;playback.color=7;
-			MainUiDrawSlot(playback,rx+U(28),oy+U(334),U(136),U(44),registerButtons,hover);
+			MainUiDrawSlot(playback,rx+U(28),oy+U(324),U(136),U(44),registerButtons,hover);
 			playback.id=playback.action=929;
-			MainUiDrawSlot(playback,rx+U(184),oy+U(330),U(516),U(48),registerButtons,hover);
-			text(2,rx+U(28),oy+U(386),muted,UiText(UiId::MainUiFit,L"显示方式"),U(300));
-			button(rx+U(458),oy+U(374),U(242),U(36),16,BackgroundFitNameW(g_backgroundFit));
-			text(2,rx+U(28),oy+U(428),muted,UiText(UiId::MainUiRandomBackground,L"每次启动随机选择"),U(400));
-			button(rx+U(458),oy+U(416),U(242),U(36),17,UiText(g_optBackgroundRandomStart ? UiId::MainUiOn : UiId::MainUiOff,g_optBackgroundRandomStart ? L"已开启" : L"已关闭"));
+			const int progressY = U(320);
+			const int progressHeight = MainUiSlotHeight(playback.action, U(48), g_mainUiFontPx[2]);
+			MainUiDrawSlot(playback, rx+U(184), oy+progressY, U(516), progressHeight, registerButtons, hover);
+			// Reserve the actual slider height, including its pixel-based font minimum.
+			const int fitY = std::max(U(374), progressY + progressHeight + U(6));
+			const int rowShift = fitY - U(374);
+			text(2,rx+U(28),oy+U(386)+rowShift,muted,UiText(UiId::MainUiFit,L"显示方式"),U(300));
+			button(rx+U(458),oy+fitY,U(242),U(36),16,BackgroundFitNameW(g_backgroundFit));
+			text(2,rx+U(28),oy+U(428)+rowShift,muted,UiText(UiId::MainUiRandomBackground,L"每次启动随机选择"),U(400));
+			button(rx+U(458),oy+U(416)+rowShift,U(242),U(36),17,UiText(g_optBackgroundRandomStart ? UiId::MainUiOn : UiId::MainUiOff,g_optBackgroundRandomStart ? L"已开启" : L"已关闭"));
 			{
 				const wchar_t* adv = UiText(UiId::BackgroundMp4AdvanceLoop, L"循环本片");
 				if (g_optBackgroundMp4Advance == SKEETO_BG_MP4_SEQUENTIAL)
 					adv = UiText(UiId::BackgroundMp4AdvanceSeq, L"顺序下一支");
 				else if (g_optBackgroundMp4Advance == SKEETO_BG_MP4_RANDOM)
 					adv = UiText(UiId::BackgroundMp4AdvanceRandom, L"随机下一支");
-				text(2,rx+U(28),oy+U(470),muted,UiText(UiId::MainUiMp4Advance,L"MP4 播完后"),U(300));
-				button(rx+U(458),oy+U(458),U(242),U(36),18,adv);
+				text(2,rx+U(28),oy+U(470)+rowShift,muted,UiText(UiId::MainUiMp4Advance,L"MP4 播完后"),U(300));
+				button(rx+U(458),oy+U(458)+rowShift,U(242),U(36),18,adv);
 			}
-			slider(oy+U(500),500,UiText(UiId::MainUiBackgroundVolume,L"背景音量"));
-			button(rx+U(28),oy+U(528),U(326),U(32),27,UiText(UiId::MainUiBackgroundView,L"欣赏背景（Esc 返回）"));
-			text(2,rx+U(370),oy+U(534),muted,UiText(UiId::MainUiBackgroundVolumeHint,L"MP4 独立音量；静态图片无声音。"),rw-U(398));
+			slider(oy+U(500)+rowShift,500,UiText(UiId::MainUiBackgroundVolume,L"背景音量"));
+			button(rx+U(28),oy+U(528)+rowShift,U(326),U(32),27,UiText(UiId::MainUiBackgroundView,L"欣赏背景（Esc 返回）"));
+			text(2,rx+U(370),oy+U(534)+rowShift,muted,UiText(UiId::MainUiBackgroundVolumeHint,L"MP4 独立音量；静态图片无声音。"),rw-U(398));
 		} else if (g_mainUiPanel==2) {
 			text(2,rx+U(28),oy+U(204),muted,UiText(UiId::MainUiVolumeMaster,L"分类音量总开关"),U(300));
 			button(rx+U(458),oy+U(193),U(242),U(36),19,UiText(g_optClientSoundVolume ? UiId::MainUiOn : UiId::MainUiOff,g_optClientSoundVolume ? L"已开启" : L"已关闭"));

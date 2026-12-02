@@ -106,9 +106,16 @@ void MainUiCustomSliderSet(int action,float fraction,int direction,bool throttle
   MainUiSetCvarSlider(*b, g_mainUiHomeState.textRevision, fraction, direction, throttled, final);
 }
 void MainUiCustomSliderDrag(int action,int x,bool final){for(int i=0;i<g_mainUiHomeState.buttonCount;++i){const auto& b=g_mainUiHomeState.buttons[i];if(b.action!=action)continue;int padding=(b.x1-b.x0)/24;if(padding<4)padding=4;int span=b.x1-b.x0-2*padding;if(span<=0)return;float f=float(x-b.x0-padding)/span;if(f<0)f=0;if(f>1)f=1;MainUiCustomSliderSet(action,f,0,true,final);return;}}
+int MainUiSlotHeight(int action, int height, int bodyFontPx, bool titleOverride) {
+	const int minimum = bodyFontPx + 16;
+	if ((action == 910 || action == 929) && !titleOverride && height < minimum)
+		return minimum;
+	return height;
+}
+
 void MainUiDrawSlot(const MainUiLayoutSlot& b,int x,int y,int w,int h,bool registration,int hoverId,int inputId,int fontOverride,const wchar_t* titleOverride) {
 	const int id=inputId<0?b.id:inputId;
-	if((b.action==910||b.action==929)&&!titleOverride&&h<g_mainUiHomeState.fontPx[2]+16)h=g_mainUiHomeState.fontPx[2]+16;
+	h = MainUiSlotHeight(b.action, h, g_mainUiHomeState.fontPx[2], titleOverride != nullptr);
 	if(registration){if(g_mainUiHomeState.buttonCount<kMainUiHitMax)g_mainUiHomeState.buttons[g_mainUiHomeState.buttonCount++]={x,y,x+w,y+h,id};return;}
 	const MainUiSlotPaintState paint{g_mainUiHomeState.fonts, g_mainUiHomeState.fontPx, g_mainUiHomeState.underlay, g_mainUiHomeState.mouseMode,
 		g_mainUiHomeState.focus, g_mainUiHomeState.pressed, g_mainUiHomeState.backdrop, g_mainUiHomeState.textRevision};

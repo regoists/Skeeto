@@ -37,8 +37,10 @@ def main():
     declarations = shortcuts[shortcuts.index("static const char* kMainUiShortcutCommands"):shortcuts.index("static int MainUiEngineKeyCode")]
     actions = editor[editor.index("struct MainUiActionDef"):editor.index("const wchar_t* MainUiActionTitle")]
     source = r'''
+#define NOMINMAX
 #include <Windows.h>
 #include <atomic>
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -127,12 +129,19 @@ static void MainUiDrawFriends(const MainUiLayoutSlot&,int,int,int,int,bool reg){
 static void MainUiDrawElement(const MainUiLayoutSlot&,int,int,int,int){++drawCalls;}
 static void MainUiDrawAccentLine(const MainUiLayoutSlot&,int,int,int,int){++drawCalls;}
 struct Region{int x,y,w,h,id;};static std::vector<Region> regions;
-static void MainUiDrawSlot(const MainUiLayoutSlot& b,int x,int y,int w,int h,bool reg,int){if(reg){++registerCalls;regions.push_back({x,y,w,h,b.id});}else ++drawCalls;}
+static int g_mainUiFontPx[4]{};
+int MainUiSlotHeight(int action, int height, int bodyFontPx, bool titleOverride = false);
+static void MainUiDrawSlot(const MainUiLayoutSlot& b,int x,int y,int w,int h,bool reg,int) {
+    h = MainUiSlotHeight(b.action, h, g_mainUiFontPx[2]);
+    if (reg) { ++registerCalls; regions.push_back({x,y,w,h,b.id}); }
+    else ++drawCalls;
+}
 '''
     draw = function(home_view, "void MainUiDrawLayout(bool registration)")
     for field, fixture in {"flyout": "Flyout", "width": "Sw", "height": "Sh", "mouseMode": "MouseMode", "underlay": "Underlay"}.items():
         draw = draw.replace(f"g_mainUiHomeState.{field}", f"g_mainUi{fixture}")
     source += draw
+    source += function(home_view, "int MainUiSlotHeight(")
     background = function(proxy, '\t\telse if (g_mainUiPanel==1) {')
     background = background[background.index('{') + 1:background.rfind('}')]
     source += f'#include "{(CORE / "skeeto_background.h").as_posix()}"\n'
@@ -142,8 +151,10 @@ static bool g_optBackgroundEngine=true,g_optBackgroundRandomStart=false;
 static int g_backgroundFit=0;
 static wchar_t g_mainUiBgName[]=L"test.mp4";
 static const wchar_t* BackgroundFitNameW(int){return L"Cover";}
-static void BackgroundPage(bool registerButtons,int sw,int sh){
+static void BackgroundPage(bool registerButtons,int sw,int sh,bool autoScale){
  float scale=(sw-48.f)/1040.f;float v=(sh-48.f)/600.f;if(v<scale)scale=v;
+ const int bodyFontPx = std::clamp(int(14 * (autoScale ? scale : 1.f) + .5f), 12, 192);
+ g_mainUiFontPx[2] = (bodyFontPx + 1) & ~1;
  auto U=[=](int n){return(int)(n*scale+.5f);};int ox=(sw-U(1040))/2,oy=(sh-U(600))/2,rx=ox+U(312),rw=U(728),hover=-1;
  COLORREF white=RGB(244,245,246),muted=RGB(145,155,167);
  auto text=[](int,int,int,COLORREF,const wchar_t*,int){};
@@ -239,7 +250,7 @@ int main(int argc,char**){
  if(argc>1)return 0;
  // Actual background-page branch: one pause/progress row and disjoint hitboxes.
  const int screens[][2]={{640,480},{1024,768},{1920,1080},{2560,1080}};
- for(const auto& screen:screens){regions.clear();BackgroundPage(true,screen[0],screen[1]);bool pause=false,progress=false;
+ for(const auto& screen:screens)for(bool autoScale:{false,true}){regions.clear();BackgroundPage(true,screen[0],screen[1],autoScale);bool pause=false,progress=false;
   for(size_t i=0;i<regions.size();++i){const auto& a=regions[i];assert(a.w>0&&a.h>0&&a.x>=0&&a.y>=0&&a.x+a.w<=screen[0]&&a.y+a.h<=screen[1]);
    if(a.id==928){assert(!pause);pause=true;}if(a.id==929){assert(!progress);progress=true;}
    for(size_t j=i+1;j<regions.size();++j){const auto& b=regions[j];
@@ -248,7 +259,7 @@ int main(int argc,char**){
        return 1;
      }
    }
-  }assert(pause&&progress);regions.clear();BackgroundPage(false,screen[0],screen[1]);assert(regions.empty());
+  }assert(pause&&progress);regions.clear();BackgroundPage(false,screen[0],screen[1],autoScale);assert(regions.empty());
  }
 }
 '''

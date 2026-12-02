@@ -13,7 +13,7 @@
 | `proxy_physical` | `skeeto_proxy.cpp` 行数 | **5**（DllMain → `ClientRuntimeDllMain`） | 总线入口保持极薄 |
 | `expanded_tu` | proxy + 直接或嵌套的 `skeeto_*.inc` 展开（度量脚本口径） | **5** | 入口薄度的回归指标 |
 | `feature_incs` | 被 proxy 吸入的功能 `.inc` 数 | **0** | 0（生成物除外） |
-| `bus_physical` / `bus_expanded_tu` | `skeeto_client_runtime.cpp` 物理行数 / 按同一口径展开 | **49,870 / 49,870** | 主度量，随完整模块迁出降至 ≤12k 级 |
+| `bus_physical` / `bus_expanded_tu` | `skeeto_client_runtime.cpp` 物理行数 / 按同一口径展开 | **49,875 / 49,875** | 主度量，随完整模块迁出降至 ≤12k 级 |
 | `bridge` | `skeeto_proxy_bridge.h` | 引擎与 Surface 各有契约头。已清理无外部消费者的声明及模块头中的重复声明，菜单与部分共享状态仍经桥接 | 只留跨 TU 内核符号 |
 
 检查结构进度时，以 `bus_expanded_tu` 为主，并记录每次迁出的状态、入口、清理及设置归属。基线 `1afbe27` 的 proxy 为 71,156 个物理行，核心 DLL 编译源从 12 个增至 80 个。度量脚本展开匹配的 `.inc`。主菜单首页绘制和动作分发已独立编译。按该脚本口径，主运行文件的功能 `.inc` 已全部迁出。`build.bat` 通过 MSBuild 追踪编译和链接输入，核心源清单在 `Skeeto.Core.vcxproj`。
@@ -52,7 +52,7 @@
 | Mature-5 | 设置登记表与菜单描述表 | **进行中**。NetGraph、Clock 和 RouteProgress 等已接入设置登记表。坦克与尸潮提示模块统一持有九个设置键，保留布局键的原始逐行解析规则。TAB 和章节统计的五个设置页共用绘制、输入与目录描述表。无消费者的旧菜单登记表已移除。快速加载模块统一持有 18 个保存项和异步旧键的原有加载优先级。章节统计模块持有默认值及 26 个 INI 保存项，保留样式前缀和原有逐行解析。计分权重文件的默认值、读取、重载和旧版本重写已独立。 |
 | 暂缓强拆 | MenuPaintEngine 与 SaveSettings 整体迁移 | 总线内剩余菜单与设置继续按实际所有权迁移 |
 
-主菜单定向检查使用 `tools/test_mainui_editor.py` 验证独立链接和草稿应用，使用 `tools/test_mainui_preferences.py --preferences-only` 验证快捷键和配置往返。后者的完整模式仍检查背景页命中区，拆分前的背景页在 640×480 下已存在播放进度（929）与显示方式（16）命中区重叠。
+主菜单定向检查使用 `tools/test_mainui_editor.py` 验证独立链接和草稿应用，使用 `tools/test_mainui_preferences.py` 验证快捷键、配置往返和背景页命中区。背景页按滑块的实际高度安排后续控件，测试覆盖四种分辨率及两种字体缩放模式。
 
 ## 当前文件地图（proxy / bus）
 
