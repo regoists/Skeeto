@@ -77,7 +77,50 @@ int main(int argc, char** argv) {
     if (argc != 2) return 2;
     const int test = atoi(argv[1]); Reset(); bool ok = true;
     const ChapStatsRec r = Record();
-    if (test == 16) {
+    if (test == 17) {
+        g_chapStatsSettings.enabled = true;
+        g_chapStatsSettings.layout = 0;
+        auto* player = ChapStatsAllocateLiveRecord(1);
+        if (!player) return 2;
+        player->survivor = true;
+        battleCapturePending = true;
+        ChapStatsSnapshotRequest();
+        ChapStatsTick();
+        ok &= Check(lifecycleCalls == "damage refresh capture disarm search upload warm warm ", 1,
+                    "Paint drains, refreshes and captures before freezing and warming");
+        ok &= Check(ChapStatsSnapshot().valid && !ChapStatsSnapshotPending()
+                    && ChapStatsFrozenRecords().n == 1 && ChapStatsLiveRecords().n == 0,
+                    1, "Paint commits snapshot and clears live ledger");
+        lifecycleCalls.clear();
+        ChapStatsTransitionPaint(false, true);
+        ok &= Check(lifecycleCalls.empty(), 1, "game-only pass skips settle draw");
+        ChapStatsTransitionPaint(true, false);
+        ok &= Check(lifecycleCalls == "lease flush unlease ", 1, "UI pass paints and flushes within drawing lease");
+        lifecycleCalls.clear();
+        showGameUi = true;
+        ChapStatsTransitionPaint(true, false);
+        ok &= Check(lifecycleCalls.empty(), 1, "open in-game UI suppresses settle draw");
+
+        lifecycleCalls.clear();
+        ChapStatsSnapshotNextRound();
+        ChapStatsSnapshotRequest();
+        ok &= Check(ChapStatsSnapshotPending(), 1, "next round arms cached event freeze");
+        ChapStatsFreezeFromEvent();
+        ok &= Check(lifecycleCalls == "disarm search ", 1, "event freeze uses cached records and skips Paint work");
+        lifecycleCalls.clear();
+        g_hudPostMissionQuiet = false;
+        ChapStatsSnapshotMarkFrozen(GetTickCount() - 1600u);
+        ChapStatsTick();
+        ok &= Check(lifecycleCalls == "warm disarm release-tracked ", 1, "expired snapshot disarms and restores");
+        ok &= Check(!ChapStatsSnapshot().valid && ChapStatsFrozenRecords().n == 0,
+                    1, "expired snapshot clears frozen ledger");
+        lifecycleCalls.clear();
+        ChapStatsBeginHold();
+        hudConnected = false;
+        ChapStatsTick();
+        ok &= Check(lifecycleCalls == "cancel cancel disarm release ", 1, "disconnect restores original panel");
+        ok &= Check(ChapStatsHeld(), 0, "disconnect clears manual hold");
+    } else if (test == 16) {
         g_chapStatsSettings.layout = 0;
         ok &= Check(ChapStatsLiveWanted() || ChapStatsQuietWanted() || ChapStatsPaint(false), 0,
                     "idle panel has no draw work");
@@ -503,6 +546,21 @@ void SurfColor(int, int, int, int) {}
 static int hudFills, hudFontEpoch, fontBuilds;
 static bool scoreHudPeer, scoreHudPreview, hudLoading;
 static bool hudInGame = true, hudConnected = true;
+static bool battleCapturePending, showGameUi;
+static std::string lifecycleCalls;
+bool g_hudPostMissionQuiet = true;
+void ChapStatsCancelBattleCapture() { lifecycleCalls += "cancel "; battleCapturePending = false; }
+void ChapStatsDrainPendingDamage() { lifecycleCalls += "damage "; }
+void ChapStatsWarmPanel() { lifecycleCalls += "warm "; ChapStatsWarmAfterFreeze(100); }
+bool ChapStatsGameUiVisible() { return showGameUi; }
+bool ChapStatsNativeInSettlePhase(bool, bool) { return true; }
+void ChapStatsNativeDisarm() { lifecycleCalls += "disarm "; }
+void ChapStatsNativeRestartSearch() { lifecycleCalls += "search "; }
+void ChapStatsNatRelease() { lifecycleCalls += "release "; }
+void ChapStatsNativeReleaseIfTracked() { lifecycleCalls += "release-tracked "; }
+SurfDrawingLease::SurfDrawingLease() { ready = true; lifecycleCalls += "lease "; }
+SurfDrawingLease::~SurfDrawingLease() { lifecycleCalls += "unlease "; }
+void SurfFillFlush() { lifecycleCalls += "flush "; }
 static int chapPreviewPage = -1, rosterRefreshes, avatarUploads, rosterRefreshesAtUpload;
 static char lastMapStem[64]{};
 char g_elimLastMap[64] = "live_map";
@@ -522,8 +580,18 @@ bool EngInGame() { return hudInGame; }
 bool EngConnected() { return hudConnected; }
 int EngLocal() { return 1; }
 bool EngPlayerInfo(int, PlayerInfo*) { return false; }
-void ChapStatsRefreshPlayers() { ++rosterRefreshes; }
-void TabAvatarUploadTick(int) { ++avatarUploads; rosterRefreshesAtUpload = rosterRefreshes; }
+void ChapStatsRefreshPlayers() { ++rosterRefreshes; lifecycleCalls += "refresh "; }
+void ChapStatsCapturePendingBattle(bool refreshPlayers) {
+    if (!battleCapturePending) return;
+    if (refreshPlayers) ChapStatsRefreshPlayers();
+    lifecycleCalls += "capture ";
+    battleCapturePending = false;
+}
+void TabAvatarUploadTick(int) {
+    ++avatarUploads;
+    rosterRefreshesAtUpload = rosterRefreshes;
+    lifecycleCalls += "upload ";
+}
 void MapHudCopyDisplayNames(const char*, wchar_t* campaign, int n, wchar_t* chapter, int m) {
     wcscpy_s(campaign, n, L"Test campaign");
     wcscpy_s(chapter, m, L"Test chapter");
@@ -582,7 +650,9 @@ class ChapterPages(unittest.TestCase):
         chunks.extend((
             '#include "skeeto_runtime.h"', '#include "skeeto_host.h"',
             '#include "skeeto_menu_pages.h"', '#include "skeeto_chapstats_paint.h"',
-            '#include "skeeto_chapstats_display.h"',
+            '#include "skeeto_chapstats_display.h"', '#include "skeeto_surf_helpers.h"',
+            '#include "skeeto_chapstats_lifecycle.h"', '#include "skeeto_chapstats_events_host.h"',
+            '#include <string>',
         ))
         chunks.append('#include "skeeto_chapstats_panel.cpp"')
         paint = (ROOT / "src/skeeto/core/skeeto_chapstats_paint.cpp").read_text(encoding="utf-8")
@@ -612,7 +682,8 @@ class ChapterPages(unittest.TestCase):
                        f'"{core / "skeeto_chapstats_event_state.cpp"}" '
                        f'"{core / "skeeto_chapstats_score_hud.cpp"}" '
                        f'"{core / "skeeto_chapstats_panel_assets.cpp"}" '
-                       f'"{core / "skeeto_chapstats_paint.cpp"}" /Fe:test.exe\n'
+                       f'"{core / "skeeto_chapstats_paint.cpp"}" '
+                       f'"{core / "skeeto_chapstats_lifecycle.cpp"}" /Fe:test.exe\n'
                        'exit /b %errorlevel%\n', encoding="utf-8")
         result = subprocess.run(["cmd", "/c", "compile.bat"], cwd=out,
                                 capture_output=True, text=True, errors="replace")
@@ -645,6 +716,7 @@ class ChapterPages(unittest.TestCase):
     def test_score_hud_font_epoch_preview_and_nudge(self): self.run_case(14)
     def test_panel_warmup_and_loading_assets(self): self.run_case(15)
     def test_chapter_panel_paint_paths(self): self.run_case(16)
+    def test_chapter_lifecycle_dispatch_order(self): self.run_case(17)
 
 
 if __name__ == "__main__":

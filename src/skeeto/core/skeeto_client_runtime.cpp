@@ -13,6 +13,8 @@
 #include "skeeto_chapstats_panel.h"
 #include "skeeto_chapstats_panel_assets.h"
 #include "skeeto_chapstats_paint.h"
+#include "skeeto_chapstats_lifecycle.h"
+#include "skeeto_chapstats_lifecycle_host.h"
 #include "skeeto_chapstats_display.h"
 #include "skeeto_chapstats_event_state.h"
 #include "skeeto_chapstats_events.h"
@@ -580,11 +582,7 @@ bool VictimWasAirborne(int ve, bool jockey);
 static void TabBoardPaint(bool quiet = false);
 static void TabBoardCountKill(int uid, bool si);
 static void TabBoardOnPlayerDeath(void* ev);
-static void ChapStatsTick();
 static void ChapStatsFreeze();
-static void ChapStatsFreezeData(bool refreshPlayers);
-static void ChapStatsTransitionPaint(int mode);
-static void ChapStatsOnToggle();
 static void ChapStatsAvatarPrefetch();
 static void SkCmd_ChapStatsDown(int* cmd);
 static void SkCmd_ChapStatsUp(int* cmd);
@@ -13012,7 +13010,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	MainUiAfterPaint(mode); // Also handles UI-only Paint with its own Surface context.
 	EscUiAfterPaint(mode);
 	// Chapter stats snapshot: must also draw in UI-only paints of the level change.
-	ChapStatsTransitionPaint(mode);
+	ChapStatsTransitionPaint((mode & kPaintUiPanels) != 0, (mode & kPaintInGamePanels) != 0);
 	// UI-only Paint calls can be interleaved with game-panel paints. Keep the
 	// last overlay snapshot on those calls instead of publishing a blank frame.
 	if ((mode & kPaintInGamePanels) == 0) return;
@@ -39560,11 +39558,6 @@ static void TabBoardPaint(bool quiet) {
 	TabBoardDraw(TabBoardPreviewActive(), quiet);
 }
 
-static void ChapStatsAvatarFlush() {
-	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
-	TabAvatarUploadTick(2);
-}
-
 // =============================================================================
 // Skeeto chapter stats panel (章节结算面板): custom HUD page 5 [8], settings page
 // kMenuPageChapStats. Default off. Off = HandleEvent skips it, nothing is drawn,
@@ -39642,18 +39635,6 @@ static void MainUiHubCaptureLive(int result) {
 bool ChapStatsScoreHudCaptureWanted(int uid) {
 	return g_chapStatsSettings.enabled && g_chapStatsSettings.score && g_chapStatsSettings.scoreHud
 		&& !HudCustomHidden() && uid > 0 && uid == g_localUserId;
-}
-
-static void ChapStatsClearAll() {
-	g_mainUiBattlePending = false;
-	ChapStatsClearScoreToasts();
-	ChapStatsSetClear(ChapStatsLiveRecords());
-	ChapStatsSnapshotReset();
-	ChapStatsResetPanelWarmup();
-	ChapStatsNativeDisarm();
-	ChapStatsDisplayReset();
-	ChapStatsResetTankDedup(true);
-	ChapStatsNatRelease();
 }
 
 static void ChapStatsFillIdentity(ChapStatsRec& r, int ent, const PlayerInfo& pi) {
@@ -39777,10 +39758,6 @@ static void ChapStatsCkptPaintPump() {
 	}
 }
 
-void ChapStatsFreezeFromEvent() {
-	ChapStatsFreezeData(false);
-}
-
 bool ChapStatsCheckpointHasStat(int stat) {
 	if (!CkptZombieKillsReady()) return false;
 	switch (stat) {
@@ -39837,99 +39814,27 @@ void ChapStatsRefreshPlayers() {
 	ChapStatsUniqueNames(s);
 }
 
-static void ChapStatsFreezeData(bool refreshPlayers) {
-	ChapStatsSnapshotConsumeRequest();
-	// Paint owns engine/entity reads. The round_start fallback can only freeze
-	// the already cached player records before clearing the next round's state.
-	if (refreshPlayers) ChapStatsRefreshPlayers();
-	if (g_mainUiBattlePending) {
-		MainUiHubCaptureLive(0);
-		g_mainUiBattlePending = false;
-	}
-	ChapStatsFreezeRecords();
-	ChapStatsSnapshotMarkFrozen(GetTickCount());
-	ChapStatsResetPanelWarmup();
-	ChapStatsNativeDisarm();
-	wchar_t campaign[64], chapter[64];
-	MapHudCopyDisplayNames(g_elimLastMap, campaign, 64, chapter, 64);
-	ChapStatsSnapshotSetLocation(g_elimLastMap, campaign, chapter);
-	// Account for the next chapter immediately — do not wait for round_start.
-	// Human userid is stable across maps; bots get new userids — both must wipe.
-	ChapStatsSetClear(ChapStatsLiveRecords());
-	ChapStatsClearScoreToasts();
-	ChapStatsResetTankDedup(true);
-	ChapStatsNativeRestartSearch();
-	ChapStatsResetPage();
+void ChapStatsCancelBattleCapture() {
+	g_mainUiBattlePending = false;
 }
 
-static void ChapStatsFreeze() {
-	ChapStatsFreezeData(true);
-	ChapStatsAvatarFlush();
+void ChapStatsCapturePendingBattle(bool refreshPlayers) {
+	if (!g_mainUiBattlePending) return;
+	if (refreshPlayers) ChapStatsRefreshPlayers();
+	MainUiHubCaptureLive(0);
+	g_mainUiBattlePending = false;
+}
+
+void ChapStatsDrainPendingDamage() {
+	if (DamageEventQueuePending()) DrainDamageEventQueue(true);
+}
+
+void ChapStatsWarmPanel() {
 	ChapStatsWarmAfterFreeze(g_hudResolutionScaleRawPct);
 }
 
-// Every Paint (before the in-game return). O(1) when off and idle.
-static void ChapStatsTick() {
-	const ChapStatsSet& liveRecords = ChapStatsLiveRecords();
-	if (!g_chapStatsSettings.enabled) {
-		g_mainUiBattlePending = false;
-		if (liveRecords.n || ChapStatsSnapshot().valid || ChapStatsHeld() || ChapStatsSnapshotPending())
-			ChapStatsClearAll();
-		return;
-	}
-	if (!g_engine || !EngConnected()) {
-		g_mainUiBattlePending = false;
-		if (liveRecords.n || ChapStatsSnapshot().valid || ChapStatsHeld() || ChapStatsSnapshotPending())
-			ChapStatsClearAll();
-		return;
-	}
-	// Drain copied PHC damage before the chapter snapshot freezes; no entity reads
-	// happen on the event callback. A pending settle may resolve its final queue
-	// while the old chapter is leaving the in-game state.
-	if (ChapStatsSnapshotPending() && DamageEventQueuePending()) DrainDamageEventQueue(true);
-	// Freeze ASAP (even mid-load / !inGame): map_transition may be followed by
-	// loading before another in-game Paint, and round_start would wipe live data.
-	if (ChapStatsSnapshotPending()) ChapStatsFreeze();
-	// Finale / rescue escapes have no map_transition freeze. Event may already
-	// have captured; Paint retries once if the roster was not ready yet.
-	if (g_mainUiBattlePending) {
-		ChapStatsRefreshPlayers();
-		MainUiHubCaptureLive(0);
-		g_mainUiBattlePending = false;
-	}
-	// Event-thread FreezeData leaves fonts/faces cold — warm while still in-game.
-	if (ChapStatsSnapshot().valid && EngInGame() && !EngDrawingLoading())
-		ChapStatsWarmAfterFreeze(g_hudResolutionScaleRawPct);
-	if (!EngInGame() || EngDrawingLoading()) return;
-	if (ChapStatsSnapshot().valid && !g_hudPostMissionQuiet
-		&& ChapStatsSnapshotExpire(GetTickCount())) {
-		ChapStatsNativeDisarm();
-		ChapStatsSetClear(ChapStatsFrozenRecords());
-		ChapStatsNativeReleaseIfTracked();
-	}
-}
-
-static void ChapStatsTransitionPaint(int mode) {
-	if (!g_chapStatsSettings.enabled) return;
-	const int bits = mode & (kPaintUiPanels | kPaintInGamePanels);
-	if (!bits) return;
-	if (!ChapStatsSnapshot().valid) return;
-	const bool loading = g_engine && EngDrawingLoading();
-	const bool inGame = g_engine && EngInGame();
-	const bool gameUi = g_paintGameUiVisible.load(std::memory_order_relaxed);
-	// Align with stock: paint only after settle is armed, and only while the stock
-	// page would be up (loading / !inGame / transition_stats visible) — not the
-	// door-close head or the post-load quiet tail.
-	const bool nativePhase = ChapStatsNativeInSettlePhase(loading, inGame);
-	const bool quietOk = ChapStatsQuietWanted() && nativePhase;
-	if (quietOk && (bits & kPaintUiPanels) && !(gameUi && inGame && !loading)
-		&& g_chapStatsSettings.view != 2) {
-		SurfDrawingLease drawing;
-		if (drawing.ready) {
-			const bool drew = ChapStatsPaint(true);
-			if (drew) SurfFillFlush();
-		}
-	}
+bool ChapStatsGameUiVisible() {
+	return g_paintGameUiVisible.load(std::memory_order_relaxed);
 }
 
 static void SkCmd_ChapStatsDown(int*) {
@@ -39946,11 +39851,6 @@ static void SkCmd_ChapStatsScoreReload(int*) {
 		ConEcho("chapstats: score weights reloaded from skeeto_chapstats_score.ini");
 	else
 		ConEcho("chapstats: score reload failed (see log)");
-}
-
-static void ChapStatsOnToggle() {
-	ChapStatsClearAll();
-	if (g_chapStatsSettings.enabled && g_chapStatsSettings.score) ChapStatsScoreLoad();
 }
 
 static void ChapStatsAvatarPrefetch() {

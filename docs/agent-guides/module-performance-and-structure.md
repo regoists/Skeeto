@@ -146,7 +146,8 @@ This table is the single maintained place for file responsibilities and search e
 | Chapter statistics display state | `core/skeeto_chapstats_display.cpp/.h` 持有按键显示、名单刷新节流与手动分页；总线保留引擎门控与刷新调用 | `ChapStatsBeginHold` / `ChapStatsDisplayReset` / `ChapStatsResolvePage` |
 | Chapter statistics score HUD | `core/skeeto_chapstats_score_hud.cpp/.h` 管理计分提示字体、绘制及位置调整，复用 Surface 代际与总线的延迟保存 | `ChapStatsScoreHudPaint` / `ChapStatsScoreHudNudgeScreen` |
 | Chapter statistics panel assets | `core/skeeto_chapstats_panel_assets.cpp/.h` 持有结算字体与备用头像缓存，沿用 Paint 预热和加载期间只读复用 | `ChapStatsWarmAfterFreeze` / `ChapStatsAvatarOrFace` |
-| Chapter statistics Paint entry | `core/skeeto_chapstats_paint.cpp/.h` 负责手动查看、预览与结算的绘制门控及章节标题。总线提供名单刷新和原生面板切换 | `ChapStatsPaint` / `ChapStatsLiveWanted` / `ChapStatsQuietWanted` |
+| Chapter statistics lifecycle | `core/skeeto_chapstats_lifecycle.cpp/.h` 调度冻结、快照过期、切换与原生面板恢复。运行时保留共享队列和战报入口 | `ChapStatsTick` / `ChapStatsTransitionPaint` |
+| Chapter statistics Paint entry | `core/skeeto_chapstats_paint.cpp/.h` 负责手动查看、预览与结算的绘制门控及章节标题。总线提供名单采集接口 | `ChapStatsPaint` / `ChapStatsLiveWanted` / `ChapStatsQuietWanted` |
 | Custom chapter stats panel | `core/skeeto_chapstats_panel.cpp/.h` 负责页签、行过滤、排序和五种布局绘制，由章节绘制入口提供布局参数与资源接口 | `ChapStatsPageCount` / `ChapStatsDrawPanel` |
 | Native chapter transition panel | `core/skeeto_chapstats_native.cpp/.h` 管理原生结算主体的查找、停放、身份校验与恢复；总线提供快照状态并沿用原 Paint 调用位置 | `ChapStatsNativeTick` / `ChapStatsNativeInSettlePhase` / `ChapStatsNatRelease` |
 | Career archive, workshop entry | `core/skeeto_career.*`, `core/skeeto_workshop.*` | `CareerArchive*` |
