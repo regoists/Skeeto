@@ -121,6 +121,7 @@
 #include "skeeto_dsp_lock.h"
 #include "skeeto_settings_registry.h"
 #include "skeeto_settings_file_save.h"
+#include "skeeto_overlay_hud_settings.h"
 #include "skeeto_plugins.h"
 #include "skeeto_hud.h"
 #include "skeeto_damage_events.h"
@@ -1519,18 +1520,7 @@ static int g_fireGateHudOffX = 0; // from screen center
 static int g_fireGateHudOffY = 0;
 static int g_fireGateHudSize = 56; // radius px at 1080p-ish; clamped
 static int g_fireGateHudSide = 0; // 0下 1上 2左 3右 — arc opens away from crosshair
-static bool g_optReloadRingOverlay = false;
-static bool g_reloadOverlayHideXhair = true;
 static bool g_reloadOverlaySuppressXhair = false; // Paint thread, refreshed before every crosshair dispatch
-static int g_ammoOverlayCursorColor = 1, g_reloadOverlayColor = 0;
-static bool g_ammoOverlayShowText = false;
-static int g_reloadRingOverlayOffX = 0;
-static int g_reloadRingOverlayOffY = 0;
-static int g_reloadRingOverlaySize = 44;
-static bool g_optFireGateOverlay = false;
-static bool g_fireGateOverlayReload=true,g_fireGateOverlayFire=true;
-static int g_fireGateOverlayOffX = 0, g_fireGateOverlayOffY = 0;
-static int g_fireGateOverlaySize = 56, g_fireGateOverlaySide = 0;
 int g_offNextPrimaryAttack = -1;
 int g_offNextSecondaryAttack = -1;
 int g_offNextAttack = -1; // CBaseCombatCharacter::m_flNextAttack
@@ -1642,11 +1632,6 @@ bool g_optAmmoHudSecClip = false; // show secondary (pistol/magnum/saw) magazine
 int g_ammoGfxStyle = 0;     // 0 off / 1 segments / 3 straight bar; 2 is retired
 int g_ammoGfxPos = 3;       // bar: 0 up / 1 down / 2 left / 3 right; default right
 int g_ammoGfxScale = 100;   // 50-200 shared
-static bool g_optAmmoArcOverlay = false;
-static int g_ammoArcOverlayOffX = 0;
-static int g_ammoArcOverlayOffY = 0;
-static int g_ammoArcOverlayScale = 100;
-static int g_ammoArcOverlaySide = 3; // down / up / left / right; preserve the original right-facing default.
 bool g_ammoSegAbs = false;  // segment free XY
 int g_ammoSegOffX = 0;
 int g_ammoSegOffY = 0;
@@ -2433,7 +2418,7 @@ bool HudAnyCustomPaintWanted() {
 	if (CacheOffloadHudWanted()) return true;
 	if (skeeto_nav::PresentationActive() || g_optSupplyRadar || g_optElim || g_optClock || g_optSpeed || g_optTimer || g_optMapHud || g_optNetGraphHud || g_optMemoryHud
 		|| g_optSiPresenceTotal || g_optSiPresenceSmoker) return true;
-	if (g_optAmmoArcOverlay || g_optReloadRingOverlay || (g_optFireGateOverlay && (g_fireGateOverlayReload || g_fireGateOverlayFire))) return true;
+	if (g_overlayHudSettings.ammo.enabled || g_overlayHudSettings.reload.enabled || (g_overlayHudSettings.fire.enabled && (g_overlayHudSettings.fire.showReload || g_overlayHudSettings.fire.showFire))) return true;
 	if (NativeWorldNamesWanted() || TeamWorldNamesWanted() || g_optTeamHud || (!g_worldHudRealism && g_optTeamWorldHud)
 		|| g_optWorldFriendlyFire || g_optWorldFriendlyFireDmgNum || g_optCapHud || g_optReviveHud || g_optInteractHud
 		|| g_optTankTargetHud || g_optDamageSourceHud || g_optFriendlyFireHud || g_optAdrenHud || g_optShoveHud
@@ -4146,17 +4131,8 @@ void SaveSettings() {
 		g_mapHudLayoutFont, g_capHudLayoutFont, g_revHudLayoutFont, g_adrenHudLayoutFont,
 		g_shoveHudLayoutFont, g_hazHudLayoutFont, g_finaleHudLayoutFont,
 		g_dirHudLayoutFont, g_ammoHudLayoutFont);
-	fprintf(f,
-		"ammo_arc_overlay=%d\nammo_arc_overlay_ox=%d\nammo_arc_overlay_oy=%d\nammo_arc_overlay_scale=%d\n"
-		"reload_ring_overlay=%d\nreload_ring_overlay_ox=%d\nreload_ring_overlay_oy=%d\nreload_ring_overlay_size=%d\n",
-		g_optAmmoArcOverlay ? 1 : 0, g_ammoArcOverlayOffX, g_ammoArcOverlayOffY, g_ammoArcOverlayScale,
-		g_optReloadRingOverlay ? 1 : 0, g_reloadRingOverlayOffX, g_reloadRingOverlayOffY, g_reloadRingOverlaySize);
-	fprintf(f, "ammo_arc_overlay_text=%d\nammo_arc_overlay_side=%d\n", g_ammoOverlayShowText ? 1 : 0, g_ammoArcOverlaySide);
-	fprintf(f, "reload_ring_overlay_hide_xhair=%d\n", g_reloadOverlayHideXhair ? 1 : 0);
-	fprintf(f, "ammo_arc_overlay_cursor_color=%d\nreload_ring_overlay_color=%d\n", g_ammoOverlayCursorColor, g_reloadOverlayColor);
-	fprintf(f, "fire_gate_overlay=%d\nfire_gate_overlay_ox=%d\nfire_gate_overlay_oy=%d\nfire_gate_overlay_size=%d\nfire_gate_overlay_side=%d\n",
-        g_optFireGateOverlay ? 1 : 0, g_fireGateOverlayOffX, g_fireGateOverlayOffY, g_fireGateOverlaySize, g_fireGateOverlaySide);
-	fprintf(f,"firegatehud_reload=%d\nfiregatehud_fire=%d\nfire_gate_overlay_reload=%d\nfire_gate_overlay_fire=%d\n",g_fireGateHudReload,g_fireGateHudFire,g_fireGateOverlayReload,g_fireGateOverlayFire);
+	OverlayHudSaveSettings(f);
+	fprintf(f, "firegatehud_reload=%d\nfiregatehud_fire=%d\n", g_fireGateHudReload, g_fireGateHudFire);
 	fprintf(f, "tank_target_hud=%d\ntank_target_hud_abs=%d\ntank_target_hud_align=%d\ntank_target_hud_offset_x=%d\ntank_target_hud_offset_y=%d\ntank_target_hud_font=%d\ntank_target_hud_scale=%d\n",
 		g_optTankTargetHud ? 1 : 0, g_tankTargetHudAbs ? 1 : 0,
 		g_tankTargetHudAlign, g_tankTargetHudOffX, g_tankTargetHudOffY,
@@ -4421,12 +4397,8 @@ struct AmmoGfxLoadState {
 	bool explicitStyle = false, explicitPosition = false, explicitScale = false;
 };
 
-static bool LoadSettingsAmmoGfxLine(const char* line, bool& hadAmmoArcOverlayOffX, AmmoGfxLoadState& pending) {
+static bool LoadSettingsAmmoGfxLine(const char* line, AmmoGfxLoadState& pending) {
 	int v = 0;
-	if (sscanf(line, "ammo_arc_overlay=%d", &v) == 1) { g_optAmmoArcOverlay = v != 0; return true; }
-	if (sscanf(line, "ammo_arc_overlay_ox=%d", &v) == 1) { g_ammoArcOverlayOffX = v; hadAmmoArcOverlayOffX = true; return true; }
-	if (sscanf(line, "ammo_arc_overlay_oy=%d", &v) == 1) { g_ammoArcOverlayOffY = v; return true; }
-	if (sscanf(line, "ammo_arc_overlay_scale=%d", &v) == 1) { g_ammoArcOverlayScale = v; return true; }
 	if (sscanf(line, "ammo_gfx_style=%d", &v) == 1) { g_ammoGfxStyle = v == 2 ? 0 : v; pending.explicitStyle = true; return true; }
 	if (sscanf(line, "ammo_gfx_pos=%d", &v) == 1) { g_ammoGfxPos = v; pending.explicitPosition = true; return true; }
 	if (sscanf(line, "ammo_gfx_scale=%d", &v) == 1) { g_ammoGfxScale = v; pending.explicitScale = true; return true; }
@@ -5107,17 +5079,7 @@ static void LoadSettings() {
 	FireGateHudResetPos();
 	g_fireGateHudSize = 56;
 	g_fireGateHudSide = 0;
-	g_optReloadRingOverlay = false;
-	g_reloadOverlayHideXhair = true;
-	g_ammoOverlayCursorColor = 1; g_reloadOverlayColor = 0;
-	g_ammoOverlayShowText = false;
-    g_ammoArcOverlaySide = 3;
-	g_optFireGateOverlay = false;g_fireGateOverlayReload=g_fireGateOverlayFire=true;
-	g_fireGateOverlayOffX = g_fireGateOverlayOffY = g_fireGateOverlaySide = 0;
-	g_fireGateOverlaySize = 56;
-	g_reloadRingOverlayOffX = 0;
-	g_reloadRingOverlayOffY = 0;
-	g_reloadRingOverlaySize = 44;
+	OverlayHudResetSettings();
 	g_optHazMolotov = false;
 	g_optHazBileJar = false;
 	g_optHazSpitter = false;
@@ -5201,10 +5163,6 @@ static void LoadSettings() {
 	g_ammoGfxStyle = 0;
 	g_ammoGfxPos = 3;
 	g_ammoGfxScale = 100;
-	g_optAmmoArcOverlay = false;
-	g_ammoArcOverlayOffX = 0;
-	g_ammoArcOverlayOffY = 0;
-	g_ammoArcOverlayScale = 100;
 	g_ammoSegAbs = false;
 	g_ammoSegOffX = 0;
 	g_ammoSegOffY = 0;
@@ -5514,8 +5472,7 @@ static void LoadSettings() {
 	bool hadDirHudLayoutFont = false;
 	bool hadAmmoHudLayoutFont = false;
 	AmmoGfxLoadState ammoGfxLoad;
-	bool hadAmmoArcOverlayOffX = false;
-	bool hadAmmoArcOverlaySide = false;
+	OverlayHudLoadState overlayLoad;
 	XhairLoadContext xhairLoad;
 	char seenKeys[160][40]{};
 	int seenKeyN = 0;
@@ -5696,28 +5653,13 @@ static void LoadSettings() {
 		if (sscanf(line, "shovehud_scale=%d", &v) == 1) { g_shoveHudScale = v; continue; }
 		if(sscanf(line,"firegatehud_reload=%d",&v)==1){g_fireGateHudReload=v!=0;continue;}
         if(sscanf(line,"firegatehud_fire=%d",&v)==1){g_fireGateHudFire=v!=0;continue;}
-        if(sscanf(line,"fire_gate_overlay_reload=%d",&v)==1){g_fireGateOverlayReload=v!=0;continue;}
-        if(sscanf(line,"fire_gate_overlay_fire=%d",&v)==1){g_fireGateOverlayFire=v!=0;continue;}
 		if (sscanf(line, "firegatehud=%d", &v) == 1) { g_optFireGateHud = v != 0; continue; }
 		if (sscanf(line, "firegatehud_abs=%d", &v) == 1) { g_fireGateHudAbs = v != 0; continue; }
 		if (sscanf(line, "firegatehud_offset_x=%d", &v) == 1) { g_fireGateHudOffX = v; continue; }
 		if (sscanf(line, "firegatehud_offset_y=%d", &v) == 1) { g_fireGateHudOffY = v; continue; }
 		if (sscanf(line, "firegatehud_size=%d", &v) == 1) { g_fireGateHudSize = v; continue; }
 		if (sscanf(line, "firegatehud_side=%d", &v) == 1) { g_fireGateHudSide = v; continue; }
-		if (sscanf(line, "ammo_arc_overlay_side=%d", &v) == 1) { g_ammoArcOverlaySide = v; hadAmmoArcOverlaySide = true; continue; }
-		if (sscanf(line, "ammo_arc_overlay_text=%d", &v) == 1) { g_ammoOverlayShowText = v != 0; continue; }
-		if (sscanf(line, "ammo_arc_overlay_cursor_color=%d", &v) == 1) { g_ammoOverlayCursorColor = v; continue; }
-		if (sscanf(line, "reload_ring_overlay_color=%d", &v) == 1) { g_reloadOverlayColor = v; continue; }
-		if (sscanf(line, "fire_gate_overlay=%d", &v) == 1) { g_optFireGateOverlay = v != 0; continue; }
-		if (sscanf(line, "fire_gate_overlay_ox=%d", &v) == 1) { g_fireGateOverlayOffX = v; continue; }
-		if (sscanf(line, "fire_gate_overlay_oy=%d", &v) == 1) { g_fireGateOverlayOffY = v; continue; }
-		if (sscanf(line, "fire_gate_overlay_size=%d", &v) == 1) { g_fireGateOverlaySize = v; continue; }
-		if (sscanf(line, "fire_gate_overlay_side=%d", &v) == 1) { g_fireGateOverlaySide = v; continue; }
-		if (sscanf(line, "reload_ring_overlay_hide_xhair=%d", &v) == 1) { g_reloadOverlayHideXhair = v != 0; continue; }
-		if (sscanf(line, "reload_ring_overlay=%d", &v) == 1) { g_optReloadRingOverlay = v != 0; continue; }
-		if (sscanf(line, "reload_ring_overlay_ox=%d", &v) == 1) { g_reloadRingOverlayOffX = v; continue; }
-		if (sscanf(line, "reload_ring_overlay_oy=%d", &v) == 1) { g_reloadRingOverlayOffY = v; continue; }
-		if (sscanf(line, "reload_ring_overlay_size=%d", &v) == 1) { g_reloadRingOverlaySize = v; continue; }
+		if (OverlayHudLoadSetting(line, overlayLoad)) continue;
 		if (sscanf(line, "firegatehud_orbit=%d", &v) == 1) { continue; } // legacy wrong key — ignore
 		if (sscanf(line, "haz_molotov=%d", &v) == 1) { g_optHazMolotov = v != 0; continue; }
 		if (sscanf(line, "haz_bilejar=%d", &v) == 1) { g_optHazBileJar = v != 0; continue; }
@@ -5961,7 +5903,7 @@ static void LoadSettings() {
 		else if (sscanf(line, "ammohud_clip_only=%d", &v) == 1) g_optAmmoHudClipOnly = v != 0;
 		else if (sscanf(line, "ammohud_sec_clip=%d", &v) == 1) g_optAmmoHudSecClip = v != 0;
 		else if (sscanf(line, "ammohud_style=%d", &v) == 1) { /* removed 2026-09-24 */ }
-		else if (LoadSettingsAmmoGfxLine(line, hadAmmoArcOverlayOffX, ammoGfxLoad)) {}
+		else if (LoadSettingsAmmoGfxLine(line, ammoGfxLoad)) {}
 		else if (sscanf(line, "ammohud_abs=%d", &v) == 1) g_ammoHudAbs = v != 0;
 		else if (sscanf(line, "ammohud_offset_x=%d", &v) == 1) g_ammoHudOffX = v;
 		else if (sscanf(line, "ammohud_offset_y=%d", &v) == 1) g_ammoHudOffY = v;
@@ -6024,13 +5966,7 @@ static void LoadSettings() {
 		else if (strncmp(line, "local_saferoom_melee=", 21) == 0) {}
 	}
 	fclose(f);
-	// Before four-way positioning, X stored the circle's absolute crosshair offset.
-	// The new layout adds its 76px side anchor, so remove that anchor once for
-	// released configs that have the old X key but no side key.
-	if (hadAmmoArcOverlayOffX && !hadAmmoArcOverlaySide) {
-		g_ammoArcOverlayOffX = ClampAdd(g_ammoArcOverlayOffX, 0, -4096, 4096);
-		g_ammoArcOverlayOffX = ClampAdd(g_ammoArcOverlayOffX, -76, -4096, 4096);
-		g_ammoArcOverlaySide = 3;
+	if (OverlayHudMigrateAmmoAnchor(overlayLoad)) {
 		g_settingsDirty = true;
 		g_settingsSaveAt = GetTickCount();
 	}
@@ -6169,19 +6105,7 @@ static void LoadSettings() {
 	ClampAmmoHud();
 	if (ApplyAmmoGfxMigration(ammoGfxLoad)) g_settingsDirty = true;
 	ClampAmmoGfxHud();
-	g_ammoArcOverlayOffX = ClampAdd(g_ammoArcOverlayOffX, 0, -4096, 4096);
-	g_ammoArcOverlayOffY = ClampAdd(g_ammoArcOverlayOffY, 0, -4096, 4096);
-	g_ammoArcOverlayScale = ClampAdd(g_ammoArcOverlayScale, 0, 50, 200);
-    g_ammoArcOverlaySide = ClampAdd(g_ammoArcOverlaySide, 0, 0, 3);
-	g_reloadRingOverlayOffX = ClampAdd(g_reloadRingOverlayOffX, 0, -4096, 4096);
-	g_reloadRingOverlayOffY = ClampAdd(g_reloadRingOverlayOffY, 0, -4096, 4096);
-	g_reloadRingOverlaySize = ClampAdd(g_reloadRingOverlaySize, 0, 28, 180);
-    g_fireGateOverlayOffX = ClampAdd(g_fireGateOverlayOffX, 0, -4096, 4096);
-    g_fireGateOverlayOffY = ClampAdd(g_fireGateOverlayOffY, 0, -4096, 4096);
-    g_fireGateOverlaySize = ClampAdd(g_fireGateOverlaySize, 0, 28, 180);
-    g_fireGateOverlaySide = ClampAdd(g_fireGateOverlaySide, 0, 0, 3);
-    g_ammoOverlayCursorColor = ClampAdd(g_ammoOverlayCursorColor, 0, 0, 5);
-    g_reloadOverlayColor = ClampAdd(g_reloadOverlayColor, 0, 0, 5);
+	OverlayHudClampSettings();
 	ClampUpgradeAmmoHud();
 	ClampBwSelfHud();
 	ClampKillFeed();
@@ -25051,14 +24975,14 @@ static void MenuPaintEngine() {
 	                if (!item) break;
 	                switch (item->action) {
 	                case OverlayHudEditAction::ToggleEnabled: {
-	                    const bool enabled = ammo ? g_optAmmoArcOverlay : reload ? g_optReloadRingOverlay : g_optFireGateOverlay;
+	                    const bool enabled = ammo ? g_overlayHudSettings.ammo.enabled : reload ? g_overlayHudSettings.reload.enabled : g_overlayHudSettings.fire.enabled;
 	                    swprintf_s(buf, 192, UiText(UiId::OverlayHudEnabled, L"[1] 启用 %s"), onoff(enabled));
 	                    MenuRenumberItem(buf, _countof(buf), digit);
 	                    line(y, col(enabled), buf); y += lh;
 	                    break;
 	                }
 	                case OverlayHudEditAction::AdjustSize: {
-	                    const int size = ammo ? g_ammoArcOverlayScale : reload ? g_reloadRingOverlaySize : g_fireGateOverlaySize;
+	                    const int size = ammo ? g_overlayHudSettings.ammo.scale : reload ? g_overlayHudSettings.reload.size : g_overlayHudSettings.fire.size;
 	                    swprintf_s(buf, 192, UiText(UiId::OverlayHudPageSize, L"[2] 大小：%d%s（-/+ 调节）"), size, ammo ? L"%" : L"px");
 	                    MenuRenumberItem(buf, _countof(buf), digit);
 	                    line(y, cAdjust, buf); y += lh;
@@ -25070,7 +24994,7 @@ static void MenuPaintEngine() {
 	                    line(y, cText, buf); y += lh;
 	                    break;
 	                case OverlayHudEditAction::CycleColor: {
-	                    const int color = ammo ? g_ammoOverlayCursorColor : g_reloadOverlayColor;
+	                    const int color = ammo ? g_overlayHudSettings.ammo.cursorColor : g_overlayHudSettings.reload.color;
 	                    const wchar_t* names[] = { UiText(UiId::OverlayColorWhite,L"白色"), UiText(UiId::OverlayColorCyan,L"青色"),
 	                        UiText(UiId::OverlayColorGold,L"金色"), UiText(UiId::OverlayColorGreen,L"绿色"),
 	                        UiText(UiId::OverlayColorPurple,L"紫色"), UiText(UiId::OverlayColorCoral,L"珊瑚红") };
@@ -25083,44 +25007,44 @@ static void MenuPaintEngine() {
 	                }
 	                case OverlayHudEditAction::ToggleReloadHideXhair:
 	                    swprintf_s(buf, 192, UiText(UiId::OverlayReloadHideXhair,
-	                        L"[5] 显示时隐藏 Skeeto 准星 %s"), onoff(g_reloadOverlayHideXhair));
+	                        L"[5] 显示时隐藏 Skeeto 准星 %s"), onoff(g_overlayHudSettings.reload.hideCrosshair));
 	                    MenuRenumberItem(buf, _countof(buf), digit);
-	                    line(y, col(g_reloadOverlayHideXhair), buf); y += lh;
+	                    line(y, col(g_overlayHudSettings.reload.hideCrosshair), buf); y += lh;
 	                    y = SurfWrapDesign(y, cHint, UiText(UiId::OverlayReloadHideHint,
 	                        L"开启此选项后，换弹环显示期间暂时隐藏全部 Skeeto 准星，结束后恢复。"), MenuHintGap());
 	                    break;
 	                case OverlayHudEditAction::ToggleAmmoText:
-	                    swprintf_s(buf, 192, UiText(UiId::OverlayAmmoText,L"[5] 显示弹药数量文字 %s"),onoff(g_ammoOverlayShowText));
+	                    swprintf_s(buf, 192, UiText(UiId::OverlayAmmoText,L"[5] 显示弹药数量文字 %s"),onoff(g_overlayHudSettings.ammo.showText));
 	                    MenuRenumberItem(buf, _countof(buf), digit);
-	                    line(y,col(g_ammoOverlayShowText),buf); y += lh;
+	                    line(y,col(g_overlayHudSettings.ammo.showText),buf); y += lh;
 	                    break;
 	                case OverlayHudEditAction::CycleAmmoSide: {
-	                    const wchar_t* side = g_ammoArcOverlaySide == 1 ? UiText(UiId::Text_f4055f32,L"上")
-	                        : g_ammoArcOverlaySide == 2 ? UiText(UiId::Text_7ed414c4,L"左")
-	                        : g_ammoArcOverlaySide == 3 ? UiText(UiId::Text_631946f8,L"右") : UiText(UiId::Text_ed1e6e73,L"下");
+	                    const wchar_t* side = g_overlayHudSettings.ammo.side == 1 ? UiText(UiId::Text_f4055f32,L"上")
+	                        : g_overlayHudSettings.ammo.side == 2 ? UiText(UiId::Text_7ed414c4,L"左")
+	                        : g_overlayHudSettings.ammo.side == 3 ? UiText(UiId::Text_631946f8,L"右") : UiText(UiId::Text_ed1e6e73,L"下");
 	                    swprintf_s(buf,192,UiText(UiId::OverlayAmmoSide,L"[6] 弧线方位：%s"),side);
 	                    MenuRenumberItem(buf, _countof(buf), digit);
 	                    line(y,cText,buf); y += lh;
 	                    break;
 	                }
 	                case OverlayHudEditAction::CycleFireSide: {
-	                    const wchar_t* side = g_fireGateOverlaySide == 1 ? UiText(UiId::Text_f4055f32, L"上")
-	                        : g_fireGateOverlaySide == 2 ? UiText(UiId::Text_7ed414c4, L"左")
-	                        : g_fireGateOverlaySide == 3 ? UiText(UiId::Text_631946f8, L"右") : UiText(UiId::Text_ed1e6e73, L"下");
+	                    const wchar_t* side = g_overlayHudSettings.fire.side == 1 ? UiText(UiId::Text_f4055f32, L"上")
+	                        : g_overlayHudSettings.fire.side == 2 ? UiText(UiId::Text_7ed414c4, L"左")
+	                        : g_overlayHudSettings.fire.side == 3 ? UiText(UiId::Text_631946f8, L"右") : UiText(UiId::Text_ed1e6e73, L"下");
 	                    swprintf_s(buf,192,UiText(UiId::OverlayHudSide,L"[4] 弧线方位：%s"),side);
 	                    MenuRenumberItem(buf, _countof(buf), digit);
 	                    line(y,cText,buf); y += lh;
 	                    break;
 	                }
 	                case OverlayHudEditAction::ToggleFireReload:
-	                    swprintf_s(buf,192,UiText(UiId::FireGateReloadToggle,L"[5] 换弹进度 %s"),onoff(g_fireGateOverlayReload));
+	                    swprintf_s(buf,192,UiText(UiId::FireGateReloadToggle,L"[5] 换弹进度 %s"),onoff(g_overlayHudSettings.fire.showReload));
 	                    MenuRenumberItem(buf, _countof(buf), digit);
-	                    line(y,col(g_fireGateOverlayReload),buf); y += lh;
+	                    line(y,col(g_overlayHudSettings.fire.showReload),buf); y += lh;
 	                    break;
 	                case OverlayHudEditAction::ToggleFireRecovery:
-	                    swprintf_s(buf,192,UiText(UiId::FireGateFireToggle,L"[6] 开火后摇 %s"),onoff(g_fireGateOverlayFire));
+	                    swprintf_s(buf,192,UiText(UiId::FireGateFireToggle,L"[6] 开火后摇 %s"),onoff(g_overlayHudSettings.fire.showFire));
 	                    MenuRenumberItem(buf, _countof(buf), digit);
-	                    line(y,col(g_fireGateOverlayFire),buf); y += lh;
+	                    line(y,col(g_overlayHudSettings.fire.showFire),buf); y += lh;
 	                    break;
 	                default:
 	                    buf[0] = L'\0';
@@ -30211,10 +30135,10 @@ static void MenuAdjustCurrentPage(int dir) {
 	if (g_menuPage == kMenuPageInteractHud) { MenuBumpHudScale(&g_interactHudScale, dir * kHudScaleStep); return; }
 	if (OverlayHudEditPage(g_menuPage)) {
             if (g_menuPage == kMenuPageOverlayAmmo)
-                g_ammoArcOverlayScale = ClampAdd(g_ammoArcOverlayScale, dir * 10, 50, 200);
+                g_overlayHudSettings.ammo.scale = ClampAdd(g_overlayHudSettings.ammo.scale, dir * 10, 50, 200);
             else if (g_menuPage == kMenuPageOverlayReload)
-                g_reloadRingOverlaySize = ClampAdd(g_reloadRingOverlaySize, dir * 4, 28, 180);
-            else g_fireGateOverlaySize = ClampAdd(g_fireGateOverlaySize, dir * 4, 28, 180);
+                g_overlayHudSettings.reload.size = ClampAdd(g_overlayHudSettings.reload.size, dir * 4, 28, 180);
+            else g_overlayHudSettings.fire.size = ClampAdd(g_overlayHudSettings.fire.size, dir * 4, 28, 180);
             SaveSettings();
 		return;
 	}
@@ -35399,8 +35323,8 @@ static void MenuProcessKeyImpl(int digit) {
             if (!item) return;
             const bool ammo = g_menuPage == kMenuPageOverlayAmmo;
             const bool reload = g_menuPage == kMenuPageOverlayReload;
-            bool& enabled = ammo ? g_optAmmoArcOverlay : reload ? g_optReloadRingOverlay : g_optFireGateOverlay;
-            int& size = ammo ? g_ammoArcOverlayScale : reload ? g_reloadRingOverlaySize : g_fireGateOverlaySize;
+            bool& enabled = ammo ? g_overlayHudSettings.ammo.enabled : reload ? g_overlayHudSettings.reload.enabled : g_overlayHudSettings.fire.enabled;
+            int& size = ammo ? g_overlayHudSettings.ammo.scale : reload ? g_overlayHudSettings.reload.size : g_overlayHudSettings.fire.size;
             switch (item->action) {
             case OverlayHudEditAction::ToggleEnabled:
                 enabled = !enabled;
@@ -35409,33 +35333,33 @@ static void MenuProcessKeyImpl(int digit) {
                 size = size >= (ammo ? 200 : 180) ? (ammo ? 50 : 28) : ClampAdd(size, ammo ? 10 : 4, ammo ? 50 : 28, ammo ? 200 : 180);
                 break;
             case OverlayHudEditAction::Reset:
-                if (ammo) { g_ammoArcOverlayOffX = 0; g_ammoArcOverlayOffY = 0; g_ammoArcOverlaySide = 3; size = 100; }
-                else if (reload) { g_reloadRingOverlayOffX = g_reloadRingOverlayOffY = 0; size = 44; }
-                else { g_fireGateOverlayOffX = g_fireGateOverlayOffY = g_fireGateOverlaySide = 0; size = 56; }
+                if (ammo) { g_overlayHudSettings.ammo.offsetX = 0; g_overlayHudSettings.ammo.offsetY = 0; g_overlayHudSettings.ammo.side = 3; size = 100; }
+                else if (reload) { g_overlayHudSettings.reload.offsetX = g_overlayHudSettings.reload.offsetY = 0; size = 44; }
+                else { g_overlayHudSettings.fire.offsetX = g_overlayHudSettings.fire.offsetY = g_overlayHudSettings.fire.side = 0; size = 56; }
                 break;
             case OverlayHudEditAction::CycleColor:
-                if (ammo) g_ammoOverlayCursorColor = (g_ammoOverlayCursorColor + 1) % 6;
-                else g_reloadOverlayColor = (g_reloadOverlayColor + 1) % 6;
+                if (ammo) g_overlayHudSettings.ammo.cursorColor = (g_overlayHudSettings.ammo.cursorColor + 1) % 6;
+                else g_overlayHudSettings.reload.color = (g_overlayHudSettings.reload.color + 1) % 6;
                 break;
             case OverlayHudEditAction::ToggleReloadHideXhair:
-                g_reloadOverlayHideXhair = !g_reloadOverlayHideXhair;
-                if (!g_reloadOverlayHideXhair) g_reloadOverlaySuppressXhair = false;
+                g_overlayHudSettings.reload.hideCrosshair = !g_overlayHudSettings.reload.hideCrosshair;
+                if (!g_overlayHudSettings.reload.hideCrosshair) g_reloadOverlaySuppressXhair = false;
                 break;
             case OverlayHudEditAction::ToggleAmmoText:
-                g_ammoOverlayShowText = !g_ammoOverlayShowText;
+                g_overlayHudSettings.ammo.showText = !g_overlayHudSettings.ammo.showText;
                 break;
             case OverlayHudEditAction::CycleAmmoSide:
-                g_ammoArcOverlaySide = (g_ammoArcOverlaySide + 1) % 4;
-                g_ammoArcOverlayOffX = g_ammoArcOverlayOffY = 0;
+                g_overlayHudSettings.ammo.side = (g_overlayHudSettings.ammo.side + 1) % 4;
+                g_overlayHudSettings.ammo.offsetX = g_overlayHudSettings.ammo.offsetY = 0;
                 break;
             case OverlayHudEditAction::CycleFireSide:
-                g_fireGateOverlaySide = (g_fireGateOverlaySide + 1) % 4;
+                g_overlayHudSettings.fire.side = (g_overlayHudSettings.fire.side + 1) % 4;
                 break;
             case OverlayHudEditAction::ToggleFireReload:
-                g_fireGateOverlayReload = !g_fireGateOverlayReload;
+                g_overlayHudSettings.fire.showReload = !g_overlayHudSettings.fire.showReload;
                 break;
             case OverlayHudEditAction::ToggleFireRecovery:
-                g_fireGateOverlayFire = !g_fireGateOverlayFire;
+                g_overlayHudSettings.fire.showFire = !g_overlayHudSettings.fire.showFire;
                 break;
             }
             SaveSettings();
@@ -40865,8 +40789,8 @@ static void MenuTickElimNudge() {
 		else if (interacthud) InteractHudNudgeScreen(dx * step, dy * step);
 		else if (ammoseg) { AmmoSegHudNudgeScreen(dx * step, dy * step); ClampAmmoSegHud(); SaveSettings(); }
 		else if (overlayhud) {
-			int& x = g_menuPage == kMenuPageOverlayAmmo ? g_ammoArcOverlayOffX : g_menuPage == kMenuPageOverlayReload ? g_reloadRingOverlayOffX : g_fireGateOverlayOffX;
-			int& y = g_menuPage == kMenuPageOverlayAmmo ? g_ammoArcOverlayOffY : g_menuPage == kMenuPageOverlayReload ? g_reloadRingOverlayOffY : g_fireGateOverlayOffY;
+			int& x = g_menuPage == kMenuPageOverlayAmmo ? g_overlayHudSettings.ammo.offsetX : g_menuPage == kMenuPageOverlayReload ? g_overlayHudSettings.reload.offsetX : g_overlayHudSettings.fire.offsetX;
+			int& y = g_menuPage == kMenuPageOverlayAmmo ? g_overlayHudSettings.ammo.offsetY : g_menuPage == kMenuPageOverlayReload ? g_overlayHudSettings.reload.offsetY : g_overlayHudSettings.fire.offsetY;
 			x = ClampAdd(x, dx * step, -4096, 4096);
 			y = ClampAdd(y, dy * step, -4096, 4096);
 			SaveSettings();
@@ -41045,30 +40969,30 @@ static bool HudLayerOnlyReloadProgressChanged(const HudLayerSnapshot& a, const H
 
 bool HudOverlayGetAmmoArcConfig(int* offX, int* offY, int* scalePct, int* side, bool* preview) {
 	const bool showPreview = g_menuVisible && !g_menuParked && g_menuPage == kMenuPageOverlayAmmo;
-	if (offX) *offX = ClampAdd(g_ammoArcOverlayOffX, 0, -4096, 4096);
-	if (offY) *offY = ClampAdd(g_ammoArcOverlayOffY, 0, -4096, 4096);
-	if (scalePct) *scalePct = ClampAdd(g_ammoArcOverlayScale, 0, 50, 200);
-	if (side) *side = ClampAdd(g_ammoArcOverlaySide, 0, 0, 3);
+	if (offX) *offX = ClampAdd(g_overlayHudSettings.ammo.offsetX, 0, -4096, 4096);
+	if (offY) *offY = ClampAdd(g_overlayHudSettings.ammo.offsetY, 0, -4096, 4096);
+	if (scalePct) *scalePct = ClampAdd(g_overlayHudSettings.ammo.scale, 0, 50, 200);
+	if (side) *side = ClampAdd(g_overlayHudSettings.ammo.side, 0, 0, 3);
 	if (preview) *preview = showPreview;
-	return (g_optAmmoArcOverlay || showPreview)
+	return (g_overlayHudSettings.ammo.enabled || showPreview)
 		&& g_hudLayerWantShown.load(std::memory_order_acquire)
 		&& g_hudLayerCanDraw.load(std::memory_order_acquire);
 }
 
 bool HudOverlayGetReloadRingConfig(int* offX, int* offY, int* radius, bool* preview) {
 	const bool showPreview = g_menuVisible && !g_menuParked && g_menuPage == kMenuPageOverlayReload;
-	if (offX) *offX = ClampAdd(g_reloadRingOverlayOffX, 0, -4096, 4096);
-	if (offY) *offY = ClampAdd(g_reloadRingOverlayOffY, 0, -4096, 4096);
-	if (radius) *radius = ClampAdd(g_reloadRingOverlaySize, 0, 28, 180);
+	if (offX) *offX = ClampAdd(g_overlayHudSettings.reload.offsetX, 0, -4096, 4096);
+	if (offY) *offY = ClampAdd(g_overlayHudSettings.reload.offsetY, 0, -4096, 4096);
+	if (radius) *radius = ClampAdd(g_overlayHudSettings.reload.size, 0, 28, 180);
 	if (preview) *preview = showPreview;
-	return (g_optReloadRingOverlay || showPreview)
+	return (g_overlayHudSettings.reload.enabled || showPreview)
 		&& g_hudLayerWantShown.load(std::memory_order_acquire)
 		&& g_hudLayerCanDraw.load(std::memory_order_acquire);
 }
 
 static void ReloadOverlayRefreshXhairSuppress() {
     g_reloadOverlaySuppressXhair = false;
-    if (!g_optReloadRingOverlay || !g_reloadOverlayHideXhair || HudCustomHidden() || !SkeetoFeaturesOn()
+    if (!g_overlayHudSettings.reload.enabled || !g_overlayHudSettings.reload.hideCrosshair || HudCustomHidden() || !SkeetoFeaturesOn()
         || !g_run.load(std::memory_order_relaxed) || !g_paintInGame.load(std::memory_order_relaxed)
         || g_paintLoading.load(std::memory_order_relaxed) || g_paintGameUiVisible.load(std::memory_order_relaxed)
         || g_hudPostMissionQuiet || !g_hudLayerCanDraw.load(std::memory_order_acquire)
@@ -41080,18 +41004,18 @@ static void ReloadOverlayRefreshXhairSuppress() {
 
 static bool HudOverlayFrameActive() {
 	const bool overlayPreview = g_menuVisible && !g_menuParked && OverlayHudEditPage(g_menuPage);
-	return g_optAmmoArcOverlay || g_optReloadRingOverlay || (g_optFireGateOverlay && (g_fireGateOverlayReload || g_fireGateOverlayFire)) || overlayPreview
+	return g_overlayHudSettings.ammo.enabled || g_overlayHudSettings.reload.enabled || (g_overlayHudSettings.fire.enabled && (g_overlayHudSettings.fire.showReload || g_overlayHudSettings.fire.showFire)) || overlayPreview
 		|| g_hudLayerUiActive.load(std::memory_order_relaxed);
 }
 
 void HudOverlayFrameBegin() {
 	g_hudLayerBuilding = HudLayerSnapshot{};
-    g_hudLayerBuilding.cursorColor = g_ammoOverlayCursorColor;
-    g_hudLayerBuilding.reloadColor = g_reloadOverlayColor;
+    g_hudLayerBuilding.cursorColor = g_overlayHudSettings.ammo.cursorColor;
+    g_hudLayerBuilding.reloadColor = g_overlayHudSettings.reload.color;
 	const bool overlayPreview = g_menuVisible && !g_menuParked && OverlayHudEditPage(g_menuPage);
-	g_hudLayerBuilding.ammoRoute = g_optAmmoArcOverlay || (overlayPreview && g_menuPage == kMenuPageOverlayAmmo);
-	g_hudLayerBuilding.reloadRoute = g_optReloadRingOverlay || (overlayPreview && g_menuPage == kMenuPageOverlayReload);
-	g_hudLayerBuilding.fireRoute = (g_optFireGateOverlay && (g_fireGateOverlayReload || g_fireGateOverlayFire)) || (overlayPreview && g_menuPage == kMenuPageOverlayFireGate);
+	g_hudLayerBuilding.ammoRoute = g_overlayHudSettings.ammo.enabled || (overlayPreview && g_menuPage == kMenuPageOverlayAmmo);
+	g_hudLayerBuilding.reloadRoute = g_overlayHudSettings.reload.enabled || (overlayPreview && g_menuPage == kMenuPageOverlayReload);
+	g_hudLayerBuilding.fireRoute = (g_overlayHudSettings.fire.enabled && (g_overlayHudSettings.fire.showReload || g_overlayHudSettings.fire.showFire)) || (overlayPreview && g_menuPage == kMenuPageOverlayFireGate);
 }
 
 void HudOverlaySetAmmoArc(int sw, int sh, int offX, int offY, int radius, int thick,
@@ -41114,8 +41038,8 @@ void HudOverlaySetAmmoArc(int sw, int sh, int offX, int offY, int radius, int th
 	g_hudLayerBuilding.ammoA0 = a0;
 	g_hudLayerBuilding.ammoA1 = a1;
 	g_hudLayerBuilding.ammoFrac = frac;
-	g_hudLayerBuilding.ammoClip = g_ammoOverlayShowText ? clip : -1;
-	g_hudLayerBuilding.ammoMaxClip = g_ammoOverlayShowText ? maxClip : 0;
+	g_hudLayerBuilding.ammoClip = g_overlayHudSettings.ammo.showText ? clip : -1;
+	g_hudLayerBuilding.ammoMaxClip = g_overlayHudSettings.ammo.showText ? maxClip : 0;
 	g_hudLayerBuilding.ammoR = red < 0 ? 0 : (red > 255 ? 255 : red);
 	g_hudLayerBuilding.ammoG = green < 0 ? 0 : (green > 255 ? 255 : green);
 	g_hudLayerBuilding.ammoB = blue < 0 ? 0 : (blue > 255 ? 255 : blue);
@@ -41141,7 +41065,7 @@ void HudOverlaySetReloadRing(int sw, int sh, int offX, int offY, int radius, int
 }
 
 static void HudOverlayFireGatePaint() {
-    if(!g_fireGateOverlayReload && !g_fireGateOverlayFire)return;
+    if(!g_overlayHudSettings.fire.showReload && !g_overlayHudSettings.fire.showFire)return;
     if (!g_hudLayerBuilding.fireRoute || !g_hudLayerWantShown.load(std::memory_order_acquire)
         || !g_hudLayerCanDraw.load(std::memory_order_acquire)) return;
     bool reloading = false;
@@ -41149,19 +41073,19 @@ static void HudOverlayFireGatePaint() {
     const bool preview = g_menuVisible && !g_menuParked && g_menuPage == kMenuPageOverlayFireGate;
     if (IdleSwapDeferEntityHud(preview)) return;
     bool show = ReloadProgressSample(&reloading, &frac, &remain);
-    reloading=reloading && g_fireGateOverlayReload;if(!g_fireGateOverlayFire)remain=0.f;
+    reloading=reloading && g_overlayHudSettings.fire.showReload;if(!g_overlayHudSettings.fire.showFire)remain=0.f;
     show=show && (reloading || remain>.04f);
-    if (preview && !show) { show = true; reloading = g_fireGateOverlayReload; frac = .62f; remain = g_fireGateOverlayFire ? .35f : 0.f; }
+    if (preview && !show) { show = true; reloading = g_overlayHudSettings.fire.showReload; frac = .62f; remain = g_overlayHudSettings.fire.showFire ? .35f : 0.f; }
     if (!show || (!preview && !reloading && remain <= .04f)) return;
     int sw = 0, sh = 0;
     if (!SurfGetScreenSize(&sw, &sh)) return;
     auto& f = g_hudLayerBuilding;
     f.screenW = sw; f.screenH = sh;
     f.fireShow = true; f.firePreview = preview;
-    f.fireOffX = g_fireGateOverlayOffX; f.fireOffY = g_fireGateOverlayOffY;
-    f.fireRadius = g_fireGateOverlaySize; f.fireSide = g_fireGateOverlaySide;
+    f.fireOffX = g_overlayHudSettings.fire.offsetX; f.fireOffY = g_overlayHudSettings.fire.offsetY;
+    f.fireRadius = g_overlayHudSettings.fire.size; f.fireSide = g_overlayHudSettings.fire.side;
     f.fireReloading = reloading;
-    f.fireReloadEnabled=g_fireGateOverlayReload;f.fireShotEnabled=g_fireGateOverlayFire;
+    f.fireReloadEnabled=g_overlayHudSettings.fire.showReload;f.fireShotEnabled=g_overlayHudSettings.fire.showFire;
     f.fireReloadFrac = frac < 0.f ? 0.f : frac > 1.f ? 1.f : frac;
     f.fireRemainFrac = remain <= .04f ? 0.f : remain >= .85f ? 1.f : remain / .85f;
 }
@@ -41820,7 +41744,7 @@ static void XhairKeepHiddenWhileLoading() {
 
 static void HudLayerTick() {
 	const bool overlayPreview = g_menuVisible && !g_menuParked && OverlayHudEditPage(g_menuPage);
-	const bool candidate = g_optAmmoArcOverlay || g_optReloadRingOverlay || (g_optFireGateOverlay && (g_fireGateOverlayReload || g_fireGateOverlayFire)) || overlayPreview;
+	const bool candidate = g_overlayHudSettings.ammo.enabled || g_overlayHudSettings.reload.enabled || (g_overlayHudSettings.fire.enabled && (g_overlayHudSettings.fire.showReload || g_overlayHudSettings.fire.showFire)) || overlayPreview;
 	const bool uiThreadWasRunning = g_xhairUiTid != 0;
 	const bool previouslyRouted = g_hudLayerUiActive.load(std::memory_order_acquire);
 	bool want = candidate && g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn()

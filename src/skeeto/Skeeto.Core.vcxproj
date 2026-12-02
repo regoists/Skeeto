@@ -106,6 +106,7 @@
     <ClCompile Include="core\skeeto_nativeui_runtime.cpp" />
     <ClCompile Include="core\skeeto_settings_registry.cpp" />
     <ClCompile Include="core\skeeto_settings_file_save.cpp" />
+    <ClCompile Include="core\skeeto_overlay_hud_settings.cpp" />
     <ClCompile Include="core\skeeto_plugins.cpp" />
     <ClCompile Include="core\skeeto_cache_offload.cpp" />
     <ClCompile Include="core\skeeto_style.cpp" />
