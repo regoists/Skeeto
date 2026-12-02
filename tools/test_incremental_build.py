@@ -84,6 +84,7 @@ def verify_source_mirror(root):
         "skeeto_mainui_home_view.cpp", "skeeto_mainui_home_view.h",
         "skeeto_mainui_layout.cpp", "skeeto_mainui_layout_model.cpp",
         "skeeto_mainui_sliders.cpp", "skeeto_mainui_sliders.h",
+        "skeeto_mainui_shortcuts.cpp", "skeeto_mainui_shortcuts.h",
         "skeeto_mainui_slot_paint.cpp", "skeeto_mainui_slot_paint.h",
         "skeeto_nativeui_runtime.cpp", "skeeto_native_chat.cpp", "skeeto_native_chat.h",
     ):

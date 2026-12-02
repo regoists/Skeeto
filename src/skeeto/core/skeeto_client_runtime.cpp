@@ -2326,7 +2326,6 @@ static bool g_optPluginPlatform = false;
 static int g_pluginPlatformCmdOverride = -1; // -skeeto_plugin_platform 0/1 for this launch; -1 absent, -2 invalid
 static void PluginMenuPaintPump(int mode);
 #include "skeeto_nativeui_settings.h"
-static bool g_mainUiFixedShortcuts=true;
 static int g_mainUiQuickMode=0,g_mainUiQuickDifficulty=1;
 static bool g_optMainUiRememberServers=false,g_optMainUiServerQuery=false,g_optMainUiBattleArchive=false;
 static SRWLOCK g_mainUiServerLock=SRWLOCK_INIT;
@@ -2348,6 +2347,7 @@ static int g_mainUiBackdropRgb=0;
 static int g_mainUiBackdrop = 0; // 0 = text-only; 100 = original panel opacity.
 #include "skeeto_mainui_layout.h"
 #include "skeeto_mainui_sliders.h"
+#include "skeeto_mainui_shortcuts.h"
 #include "skeeto_mainui_slot_paint.h"
 #include "skeeto_mainui_home_view.h"
 static int g_mainUiButtonLimit = 256;
@@ -23766,8 +23766,8 @@ static void MenuPaintEngine() {
 					wcsncpy_s(text, _countof(text), UiText(item.labelId, item.fallback), _TRUNCATE);
 					break;
 				case MainUiSetupAction::ToggleFixedShortcuts:
-					swprintf_s(text, _countof(text), UiText(item.labelId, item.fallback), onoff(g_mainUiFixedShortcuts));
-					color = col(g_mainUiFixedShortcuts);
+					swprintf_s(text, _countof(text), UiText(item.labelId, item.fallback), onoff(g_mainUiShortcuts.fixed));
+					color = col(g_mainUiShortcuts.fixed);
 					break;
 				default:
 					text[0] = L'\0';
@@ -31405,48 +31405,20 @@ static void MainUiConfigPersistPump();
 // Fixed F3/F4/F5 defaults never mutate engine binds; optional custom binds remain available.
 static bool g_mainUiShowHints=true,g_mainUiShowVersion=true,g_mainUiShowGameName=true,g_mainUiShowLogo=true,g_mainUiShowAccentLine=true;
 static bool g_mainUiTextAutoScale=true;
-static int g_mainUiNativeKey=0,g_mainUiHomeKey=0,g_mainUiEditKey=0;
-static DWORD g_mainUiBindingsAt=0,g_mainUiShortcutStamp=0;
+static DWORD g_mainUiShortcutStamp=0;
 static bool g_mainUiEditorKeyDown=false;
-static int g_mainUiKeyCapture=-1,g_mainUiSettingsPage=0,g_mainUiCareerPage=0;
+static int g_mainUiSettingsPage=0,g_mainUiCareerPage=0;
 static bool g_mainUiEditorRequested=false;
-static bool g_mainUiCaptureKeys[256]{};
 static void MainUiSetEnabled(bool);
-static const char* kMainUiShortcutCommands[]={"skeeto_mainmenu_native","skeeto_mainmenu_home","skeeto_mainmenu_edit"};
-static const char* kMainUiEngineKeys[]={"","0","1","2","3","4","5","6","7","8","9","A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z","KP_INS","KP_END","KP_DOWNARROW","KP_PGDN","KP_LEFTARROW","KP_5","KP_RIGHTARROW","KP_HOME","KP_UPARROW","KP_PGUP","KP_SLASH","KP_MULTIPLY","KP_MINUS","KP_PLUS","KP_ENTER","KP_DEL","LBRACKET","RBRACKET","SEMICOLON","APOSTROPHE","BACKQUOTE","COMMA","PERIOD","SLASH","BACKSLASH","MINUS","EQUAL","ENTER","SPACE","BACKSPACE","TAB","CAPSLOCK","NUMLOCK","ESCAPE","SCROLLLOCK","INS","DEL","HOME","END","PGUP","PGDN","PAUSE","LSHIFT","RSHIFT","LALT","RALT","LCTRL","RCTRL","LWIN","RWIN","APP","UPARROW","LEFTARROW","DOWNARROW","RIGHTARROW","F1","F2","F3","F4","F5","F6","F7","F8","F9","F10","F11","F12"};
-static int MainUiEngineKeyCode(int vk){for(int code=1;code<(int)_countof(kMainUiEngineKeys);++code)if(HoldSemiReloadVirtualKey(kMainUiEngineKeys[code])==vk)return code;return 0;}
-static void MainUiRefreshBindings(bool force=false){
- DWORD now=GetTickCount();if(!force&&g_mainUiBindingsAt&&(DWORD)(now-g_mainUiBindingsAt)<200u)return;g_mainUiBindingsAt=now;
- int* values[]={&g_mainUiNativeKey,&g_mainUiHomeKey,&g_mainUiEditKey};bool changed=false;
- for(int i=0;i<3;++i){int vk=g_mainUiFixedShortcuts?VK_F3+i:HoldSemiReloadVirtualKey(EngLookupBinding(kMainUiShortcutCommands[i]));if(vk!=*values[i]){*values[i]=vk;changed=true;}}
- if(changed){g_mainUiHotkeySeed=true;g_mainUiInputSeed=true;++g_mainUiTextRevision;}
-}
 static void MainUiShortcutRequest(int which){
- if(!g_engine||!SkeetoFeaturesOn()||EngConnected()||EngInGame()||EngDrawingLoading()||g_mainUiKeyCapture>=0||MainUiEditorTextActive())return;
+ if(!g_engine||!SkeetoFeaturesOn()||EngConnected()||EngInGame()||EngDrawingLoading()||g_mainUiShortcuts.capture>=0||MainUiEditorTextActive())return;
  DWORD now=GetTickCount();if(g_mainUiShortcutStamp&&(DWORD)(now-g_mainUiShortcutStamp)<80u)return;g_mainUiShortcutStamp=now;
  if(which==0)g_mainUiRequest.store(2,std::memory_order_release);
  else {if(!g_optMainMenuUi)MainUiSetEnabled(true);g_mainUiRequest.store(which==2?(MainUiEditorActive()?5:3):1,std::memory_order_release);}
 }
 static void MainUiShortcutsPump(){
  if(!g_ready.load(std::memory_order_relaxed))return;
- MainUiRefreshBindings();
-}
-static bool MainUiBindShortcut(int which,int vk){
- int code=vk?MainUiEngineKeyCode(vk):0;if(vk&&!code)return false;
- const char* old=EngLookupBinding(kMainUiShortcutCommands[which]);char prior[32]{};if(old&&strlen(old)<sizeof(prior))strcpy_s(prior,old);
- // Only clear this command's binding; never clear an unrelated key assignment.
- if(prior[0]){char command[64]{};snprintf(command,sizeof(command),"unbind \"%s\"",prior);EngClientCmdUnrestricted(command);}
- if(code){char command[96]{};snprintf(command,sizeof(command),"bind %s %s",kMainUiEngineKeys[code],kMainUiShortcutCommands[which]);EngClientCmdUnrestricted(command);}
- g_mainUiBindingsAt=0;MainUiSettingsChanged();return true;
-}
-static const wchar_t* MainUiKeyLabel(int key){static wchar_t labels[256][48]{};if(!key)return UiText(UiId::MainUiUnbound,L"未绑定");if(key<0||key>255)return L"--";if(!labels[key][0]){UINT scan=MapVirtualKeyW(key,MAPVK_VK_TO_VSC);LONG code=(LONG)(scan<<16);if(key==VK_INSERT||key==VK_DELETE||key==VK_HOME||key==VK_END||key==VK_PRIOR||key==VK_NEXT||key>=VK_LEFT&&key<=VK_DOWN)code|=1<<24;if(!GetKeyNameTextW(code,labels[key],48))swprintf_s(labels[key],L"VK %d",key);}return labels[key];}
-static void MainUiStartKeyCapture(int which){if(g_mainUiFixedShortcuts)return;g_mainUiKeyCapture=which;g_mainUiInputSeed=false;for(int i=0;i<256;++i)g_mainUiCaptureKeys[i]=(GetAsyncKeyState(i)&0x8000)!=0;g_mainUiPressed=-1;}
-static bool MainUiCaptureInput(){if(g_mainUiKeyCapture<0)return false;
- if(g_mainUiInputSeed){for(int i=0;i<256;++i)g_mainUiCaptureKeys[i]=(GetAsyncKeyState(i)&0x8000)!=0;g_mainUiInputSeed=false;return true;}
- for(int key=VK_BACK;key<256;++key){bool down=(GetAsyncKeyState(key)&0x8000)!=0;bool edge=down&&!g_mainUiCaptureKeys[key];g_mainUiCaptureKeys[key]=down;if(!edge||key==VK_SHIFT||key==VK_CONTROL||key==VK_MENU||key>=VK_LSHIFT&&key<=VK_RMENU)continue;
-  if(key!=VK_ESCAPE){int chosen=key==VK_BACK||key==VK_DELETE?0:key;if(!MainUiBindShortcut(g_mainUiKeyCapture,chosen))continue;++g_mainUiTextRevision;}
-  g_mainUiKeyCapture=-1;g_mainUiInputSeed=g_mainUiHotkeySeed=true;return true;
- }return true;
+ if(MainUiRefreshBindings()){g_mainUiHotkeySeed=true;g_mainUiInputSeed=true;++g_mainUiTextRevision;}
 }
 void MainUiSound(bool select){static DWORD last=0;DWORD now=GetTickCount();if(!select && last && (DWORD)(now-last)<80u)return;last=now;EngClientCmd(select?"play UI/menu_accept.wav":"play UI/menu_focus.wav");}
 
@@ -31501,7 +31473,7 @@ void MainUiRestore() {
 			HudVguiSetVisible(g_mainUiHome, true);
 	}
 	g_mainUiOwned = false;
-	g_mainUiDraw = false;g_mainUiKeyCapture=-1;
+	g_mainUiDraw = false;g_mainUiShortcuts.capture=-1;
 	g_mainUiUnderlay.store(false, std::memory_order_release);
 	g_mainUiInputReady.store(false, std::memory_order_release);
 	if (g_menuVisible && g_mainUiMenuContext.load(std::memory_order_relaxed) && !MenuDiscoveryOwnsFocus(GetForegroundWindow())) g_menuParked = true;
@@ -31659,7 +31631,7 @@ static void MainUiBeforePaint(int mode) {
 		g_mainUiPanel=0; g_mainUiFlyout=-1; g_mainUiPressed=-1; g_mainUiNotice=0;
 		g_mainUiHotkeySeed = true;
 		if (wasContext) { g_mainUiNative = false; g_mainUiFault = false; MenuForceClose(); }
-		g_mainUiEditorRequested=false;g_mainUiKeyCapture=-1;
+		g_mainUiEditorRequested=false;g_mainUiShortcuts.capture=-1;
 		MainUiGate(!g_optMainMenuUi ? "disabled" : !SkeetoFeaturesOn() ? "policy" : !g_engine ? "engine" : g_mainUiLoading ? "loading" : "connected-or-in-game");
 		return;
 	}
@@ -31670,9 +31642,9 @@ static void MainUiBeforePaint(int mode) {
 	const bool foreground = g_gameHwnd && GetForegroundWindow() == g_gameHwnd;
 	if (!foreground) { g_mainUiHotkeySeed=true;g_mainUiInputSeed=true;g_mainUiPressed=-1;MainUiEditorSuspendInput(); }
 	if(foreground)MainUiShortcutsPump();
-	const bool f8 = foreground && g_mainUiKeyCapture<0 && !MainUiEditorTextActive() && g_mainUiNativeKey && (GetAsyncKeyState(g_mainUiNativeKey) & 0x8000) != 0;
-	const bool f9 = foreground && g_mainUiKeyCapture<0 && !MainUiEditorTextActive() && g_mainUiHomeKey && (GetAsyncKeyState(g_mainUiHomeKey) & 0x8000) != 0;
-	const bool editKey=foreground&&g_mainUiKeyCapture<0&&!MainUiEditorTextActive()&&g_mainUiEditKey&&(GetAsyncKeyState(g_mainUiEditKey)&0x8000)!=0;
+	const bool f8 = foreground && g_mainUiShortcuts.capture<0 && !MainUiEditorTextActive() && g_mainUiShortcuts.nativeKey && (GetAsyncKeyState(g_mainUiShortcuts.nativeKey) & 0x8000) != 0;
+	const bool f9 = foreground && g_mainUiShortcuts.capture<0 && !MainUiEditorTextActive() && g_mainUiShortcuts.homeKey && (GetAsyncKeyState(g_mainUiShortcuts.homeKey) & 0x8000) != 0;
+	const bool editKey=foreground&&g_mainUiShortcuts.capture<0&&!MainUiEditorTextActive()&&g_mainUiShortcuts.editorKey&&(GetAsyncKeyState(g_mainUiShortcuts.editorKey)&0x8000)!=0;
 	const bool console = BackgroundConsoleOpen();
     if(g_mainUiBackgroundOnly.load(std::memory_order_relaxed)&&foreground&&!console){
         const bool esc=(GetAsyncKeyState(VK_ESCAPE)&0x8000)!=0;
@@ -32066,7 +32038,7 @@ static void MainUiDragSlider(int action,int x,bool final=false) {
 	}
 }
 static void MainUiSelectPanel(int panel) {
-	g_mainUiPanel=panel;g_mainUiKeyCapture=-1;g_mainUiFlyout=-1;
+	g_mainUiPanel=panel;g_mainUiShortcuts.capture=-1;g_mainUiFlyout=-1;
 	g_mainUiPressed=-1; g_mainUiFocus=panel ? 13 : 100;
 	if (panel==3) {
 		// Same bounded Steam-stat refresh as the existing explicit menu action.
@@ -32151,14 +32123,14 @@ void MainUiDispatch(int action) {
 	case 20: g_mainUiPressed=-1; g_mainUiVolumePage=(g_mainUiVolumePage+2)%3; break;
 	case 21: g_mainUiPressed=-1; g_mainUiVolumePage=(g_mainUiVolumePage+1)%3; break;
 	case 23: g_mainUiAccent=(g_mainUiAccent+1)%6; MainUiSettingsChanged(); break;
-    case 588:g_mainUiFixedShortcuts=!g_mainUiFixedShortcuts;g_mainUiBindingsAt=0;g_mainUiHotkeySeed=true;MainUiSettingsChanged();break;
+    case 588:g_mainUiShortcuts.fixed=!g_mainUiShortcuts.fixed;MainUiInvalidateBindings();g_mainUiHotkeySeed=true;MainUiSettingsChanged();break;
     case 586:g_mainUiBackdropFollow=!g_mainUiBackdropFollow;MainUiSettingsChanged();break;
     case 587:{int at=-1;for(int i=0;i<12;++i)if(g_mainUiBackdropRgb==(int)MainUiSlotColor(i))at=i;g_mainUiBackdropRgb=at==11?0:(int)MainUiSlotColor(at+1);MainUiSettingsChanged();break;}
-	case 540:case 541:case 542:g_mainUiSettingsPage=action-540;g_mainUiKeyCapture=-1;break;
+	case 540:case 541:case 542:g_mainUiSettingsPage=action-540;g_mainUiShortcuts.capture=-1;break;
     case 530:g_mainUiShowHints=!g_mainUiShowHints;MainUiSettingsChanged();break;
     case 531:g_mainUiShowVersion=!g_mainUiShowVersion;MainUiSettingsChanged();break;
     case 532:g_mainUiShowGameName=!g_mainUiShowGameName;MainUiSettingsChanged();break;
-    case 533:case 534:case 535:if(!g_mainUiFixedShortcuts)MainUiStartKeyCapture(action-533);break;
+    case 533:case 534:case 535:if(!g_mainUiShortcuts.fixed)MainUiStartKeyCapture(action-533, g_mainUiInputSeed, g_mainUiPressed);break;
     case 580:g_mainUiTextAutoScale=!g_mainUiTextAutoScale;MainUiSettingsChanged();break;
     case 581:g_mainUiShowLogo=!g_mainUiShowLogo;MainUiSettingsChanged();break;
     case 582:g_mainUiShowAccentLine=!g_mainUiShowAccentLine;MainUiSettingsChanged();break;
@@ -32236,7 +32208,7 @@ bool MainUiMouse(int* mx, int* my) {
 	return *mx >= 0 && *my >= 0 && *mx < g_mainUiSw && *my < g_mainUiSh;
 }
 static void MainUiPollInput() {
-	if(MainUiCaptureInput())return;
+	if(MainUiCaptureInput(g_mainUiInputSeed, g_mainUiHotkeySeed, g_mainUiTextRevision, MainUiSettingsChanged))return;
 	const int keys[] = {VK_LBUTTON,VK_UP,VK_DOWN,VK_TAB,VK_RETURN,VK_ESCAPE,VK_LEFT,VK_RIGHT,0};
 	bool down[9]{};
 	for (int i=0;i<9;++i) down[i]=keys[i] && (GetAsyncKeyState(keys[i])&0x8000)!=0;
@@ -32580,10 +32552,10 @@ static void MainUiDrawHome(bool registerButtons) {
                 button(rx+U(28),oy+U(460),rw-U(56),U(36),583,UiText(!g_mainUiAppliedLayout.hideDecor?UiId::MainUiEditorDecorOn:UiId::MainUiEditorDecorOff,!g_mainUiAppliedLayout.hideDecor?L"主菜单欢迎文字：开":L"主菜单欢迎文字：关"));
             }else if(g_mainUiSettingsPage==2){
                 const UiTextEntry labels[]={{UiId::MainUiBindNative,L"原版主菜单：%s"},{UiId::MainUiBindHome,L"Skeeto 主菜单：%s"},{UiId::MainUiBindEditor,L"编辑模式：%s"}};
-                const int keys[]={g_mainUiNativeKey,g_mainUiHomeKey,g_mainUiEditKey};static wchar_t keyText[3][96]{};
-                button(rx+U(28),oy+U(228),rw-U(56),U(36),588,UiText(g_mainUiFixedShortcuts?UiId::MainUiFixedOn:UiId::MainUiFixedOff,g_mainUiFixedShortcuts?L"固定 F3/F4/F5 快捷键：开":L"固定 F3/F4/F5 快捷键：关"));
+                const int keys[]={g_mainUiShortcuts.nativeKey,g_mainUiShortcuts.homeKey,g_mainUiShortcuts.editorKey};static wchar_t keyText[3][96]{};
+                button(rx+U(28),oy+U(228),rw-U(56),U(36),588,UiText(g_mainUiShortcuts.fixed?UiId::MainUiFixedOn:UiId::MainUiFixedOff,g_mainUiShortcuts.fixed?L"固定 F3/F4/F5 快捷键：开":L"固定 F3/F4/F5 快捷键：关"));
                 for(int i=0;i<3;++i){if(!registerButtons)swprintf_s(keyText[i],UiText(labels[i].id,labels[i].chinese),MainUiKeyLabel(keys[i]));button(rx+U(28),oy+U(278+i*52),rw-U(56),U(44),533+i,keyText[i]);}
-                text(2,rx+U(28),oy+U(462),accent,UiText(g_mainUiKeyCapture>=0?UiId::MainUiBindCapture:UiId::MainUiBindHint,g_mainUiKeyCapture>=0?L"按下要绑定的键；Backspace / Delete 解绑，Esc 取消。":L"固定键开启时不可改绑；关闭后可点击改绑或使用 bind / unbind。"),rw-U(56));
+                text(2,rx+U(28),oy+U(462),accent,UiText(g_mainUiShortcuts.capture>=0?UiId::MainUiBindCapture:UiId::MainUiBindHint,g_mainUiShortcuts.capture>=0?L"按下要绑定的键；Backspace / Delete 解绑，Esc 取消。":L"固定键开启时不可改绑；关闭后可点击改绑或使用 bind / unbind。"),rw-U(56));
             }else{
 			text(2,rx+U(28),oy+U(229),muted,UiText(UiId::MainUiAccentLabel,L"强调色（循环切换）"),rw-U(56));
 			button(rx+U(28),oy+U(254),U(326),U(42),23,UiText(UiId::MainUiChangeAccent,L"切换强调色"));
@@ -34461,8 +34433,8 @@ static void MenuProcessKeyImpl(int digit) {
 				}
 				break;
 			case MainUiSetupAction::ToggleFixedShortcuts:
-				g_mainUiFixedShortcuts = !g_mainUiFixedShortcuts;
-				g_mainUiBindingsAt = 0;
+				g_mainUiShortcuts.fixed = !g_mainUiShortcuts.fixed;
+				MainUiInvalidateBindings();
 				g_mainUiHotkeySeed = true;
 				MainUiSettingsChanged();
 				break;
