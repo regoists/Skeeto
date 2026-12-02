@@ -27,9 +27,9 @@ def block(source, pattern):
 
 FIXTURES = r'''
 static void Reset() {
-    g_optChapStatsScore = g_optChapStatsOverview = g_optChapStatsKills = true;
-    g_optChapStatsSi = g_optChapStatsTeam = g_optChapStatsSpecial = true;
-    g_optChapStatsDmg = false;
+    g_chapStatsSettings.score = g_chapStatsSettings.overview = g_chapStatsSettings.kills = true;
+    g_chapStatsSettings.specialInfected = g_chapStatsSettings.team = g_chapStatsSettings.special = true;
+    g_chapStatsSettings.damage = false;
 }
 static ChapStatsRec Record() {
     ChapStatsRec r{};
@@ -56,23 +56,23 @@ int main(int argc, char** argv) {
         ok &= Check(ChapStatsPageScoreContribution(r, kCsKindTeam), 1000, "team page");
         ok &= Check(ChapStatsPageScoreContribution(r, kCsKindSpec), 200, "special page");
     } else if (test == 1) {
-        g_optChapStatsKills = false;
+        g_chapStatsSettings.kills = false;
         ok &= Check(ChapStatsScoreTotal(r), 2100, "hidden kills");
-        g_optChapStatsKills = true; g_optChapStatsSi = false;
+        g_chapStatsSettings.kills = true; g_chapStatsSettings.specialInfected = false;
         ok &= Check(ChapStatsScoreTotal(r), 4250, "hidden SI");
-        g_optChapStatsSi = true; g_optChapStatsTeam = false;
+        g_chapStatsSettings.specialInfected = true; g_chapStatsSettings.team = false;
         ok &= Check(ChapStatsScoreTotal(r), 4150, "hidden team");
-        g_optChapStatsTeam = true; g_optChapStatsSpecial = false;
+        g_chapStatsSettings.team = true; g_chapStatsSettings.special = false;
         ok &= Check(ChapStatsScoreTotal(r), 4950, "hidden special");
-        g_optChapStatsOverview = false;
+        g_chapStatsSettings.overview = false;
         ok &= Check(ChapStatsScoreTotal(r), 4950, "overview visibility does not disable scoring");
     } else if (test == 2) {
         for (int mask = 0; mask < 32; ++mask) {
-            g_optChapStatsOverview = (mask & 1) != 0;
-            g_optChapStatsKills = (mask & 2) != 0;
-            g_optChapStatsSi = (mask & 4) != 0;
-            g_optChapStatsTeam = (mask & 8) != 0;
-            g_optChapStatsSpecial = (mask & 16) != 0;
+            g_chapStatsSettings.overview = (mask & 1) != 0;
+            g_chapStatsSettings.kills = (mask & 2) != 0;
+            g_chapStatsSettings.specialInfected = (mask & 4) != 0;
+            g_chapStatsSettings.team = (mask & 8) != 0;
+            g_chapStatsSettings.special = (mask & 16) != 0;
             const int pageKinds[] = {kCsKindScore, kCsKindKills, kCsKindSi, kCsKindTeam, kCsKindSpec};
             int expected[5]{}, n = 0;
             for (int k = 0; k < 5; ++k) if (mask & (1 << k)) expected[n++] = pageKinds[k];
@@ -87,7 +87,7 @@ int main(int argc, char** argv) {
             const wchar_t* limited[1] = {nullptr};
             ok &= Check(ChapStatsFillTabLabels(limited, 1), n > 0 ? 1 : 0, "bounded tab write");
         }
-        Reset(); g_optChapStatsScore = false;
+        Reset(); g_chapStatsSettings.score = false;
         ok &= Check(ChapStatsPageCount(), 4, "legacy scoring disabled");
         ok &= Check(ChapStatsPageKind(0), kCsKindKills, "no overview without scoring");
     } else if (test == 3) {
@@ -123,7 +123,7 @@ int main(int argc, char** argv) {
         g_csScore.hsMul = 150; g_csScore.ci = 3;
         ChapStatsRec custom{}; custom.st[kCsCi] = custom.hsKill[kCsCi] = 1;
         ok &= Check(ChapStatsScoreTotal(custom), 450, "custom weights preserved");
-        g_optChapStatsKills = false;
+        g_chapStatsSettings.kills = false;
         ok &= Check(ChapStatsScoreTotal(custom), 0, "disabled custom score");
     } else if (test == 5) {
         ChapStatsRec ff{};
@@ -137,7 +137,7 @@ int main(int argc, char** argv) {
         g_csScore.ffDmgMul = 25;
         ok &= Check(ChapStatsPageScoreContribution(ff, kCsKindTeam), -125, "custom 0.25 mul uses hundredths");
         g_csScore.ffDmgMul = 50;
-        g_optChapStatsTeam = false;
+        g_chapStatsSettings.team = false;
         ok &= Check(ChapStatsScoreTotal(ff), 0, "hidden team page leaves FF penalty out of score");
     } else if (test == 6) {
         ChapStatsRec ff{};
@@ -149,7 +149,7 @@ int main(int argc, char** argv) {
         ok &= Check(ChapStatsScoreTotal(ff), 0,
             "received friendly fire alone must not contribute to score");
     } else if (test == 7) {
-        g_optChapStatsDmg = true;
+        g_chapStatsSettings.damage = true;
         ChapStatsRec damage{};
         damage.st[kCsTankDmg] = 879; damage.st[kCsWitchDmg] = 250;
         ok &= Check(ChapStatsDmgScoreCents(damage, g_csScore), 1200, "damage page flooring and weights");
@@ -273,9 +273,7 @@ class ChapterPages(unittest.TestCase):
         source = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
         chunks = ["#include <windows.h>\n#include <cstdint>\n#include <cstdio>\n#include <cstdlib>\n#include <cwchar>",
                   '#include "skeeto_ui_text.h"', '#include "skeeto_chapstats_model.h"',
-                  'static bool g_optChapStatsDmg = false, g_optChapStatsScore = true, g_optChapStatsOverview = true, '
-                  'g_optChapStatsKills = true, g_optChapStatsSi = true, '
-                  'g_optChapStatsTeam = true, g_optChapStatsSpecial = false;']
+                  '#include "skeeto_chapstats_settings.h"', 'ChapStatsSettings g_chapStatsSettings{};']
         chunks.append(re.search(r"static constexpr ChapStatsScoreW kCsScoreDefault = \{.*?\};", source, re.S).group())
         chunks.append("static ChapStatsScoreW g_csScore = kCsScoreDefault;")
         chunks.append('#include "skeeto_chapstats_panel.cpp"')

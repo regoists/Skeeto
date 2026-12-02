@@ -478,7 +478,7 @@ assert "kNavDisplaySettings[] = {0, 50, 46, 45, 1, 2, 3, 4, 5, 6, 7, 52, -1}" in
 assert "g_menuPage == kMenuPageNavDisplay && g_menuSub == 1 && digit == 4" in PROXY
 assert "g_menuPage == kMenuPageNavRoute && digit == 4" in PROXY
 assert "g_menuPage == kMenuPageNavRoute && digit == 7" in PROXY
-assert 'MapHudMissionPump((g_optMapHud || TabBoardEnabled() || g_optChapStats || EscUiWantsMapInfo())' in PROXY
+assert 'MapHudMissionPump((g_optMapHud || TabBoardEnabled() || g_chapStatsSettings.enabled || EscUiWantsMapInfo())' in PROXY
 
 # Full kMenuPage* audit: uniqueness, complete coverage, and kMenuPageIdNext = max+1.
 _PAGE_ID_RE = re.compile(r"(?:static\s+)?constexpr\s+int\s+(kMenuPage\w+)\s*=\s*(\d+)")

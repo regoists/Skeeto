@@ -45,7 +45,9 @@ static void TeamHudReadGunAmmo(void*,int index,int,int* clip,int* reserve){
  if(index==100){++primaryReads;*clip=30;if(reserve)*reserve=180;}
  else {++secondaryReads;*clip=15;}
 }
-static bool g_optTabBoard=true,g_tabBoardShow=false,g_optChapStats=true,g_csHeld=false;
+#include "skeeto_chapstats_settings.h"
+ChapStatsSettings g_chapStatsSettings{true};
+static bool g_optTabBoard=true,g_tabBoardShow=false,g_csHeld=false;
 static bool TabBoardShowing(){return g_optTabBoard&&g_tabBoardShow;}
 static int page=99;
 enum{ kMenuPageTabBoard=10,kMenuPageTabBoardStyle=11,kMenuPageChapStats=12,kMenuPageChapStatsStyle=13,kMenuPageChapStatsSize=14,kMenuPageChapStatsDisplay=15};
@@ -65,7 +67,7 @@ int main(){
  preview=false;quiet=true;sample(101);if(mask)return 9;
  layout=true;page=99;if(ChapStatsLiveWanted()||BoardVisible())return 10;
  g_csHeld=g_tabBoardShow=true;if(!ChapStatsLiveWanted()||!BoardVisible())return 11;
- g_csHeld=g_tabBoardShow=false;g_optTabBoard=g_optChapStats=false;
+ g_csHeld=g_tabBoardShow=false;g_optTabBoard=g_chapStatsSettings.enabled=false;
  for(int p:{12,13,14,15}){page=p;if(!ChapStatsLiveWanted())return 12;}
  for(int p:{10,11}){page=p;if(!BoardVisible())return 13;}
  return 0;
@@ -90,7 +92,7 @@ class AmmoFollowActive(unittest.TestCase):
    vswhere=Path(os.environ['ProgramFiles(x86)'])/'Microsoft Visual Studio/Installer/vswhere.exe'
    vs=subprocess.check_output([str(vswhere),'-latest','-products','*','-requires','Microsoft.VisualStudio.Component.VC.Tools.x86.x64','-property','installationPath'],text=True).strip()
    bat=out/'compile.bat'
-   bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /EHsc /std:c++17 /utf-8 /Fe"{exe}" /Fo"{out / "test.obj"}" "{cpp}"\nexit /b %errorlevel%\n',encoding='utf-8')
+   bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /EHsc /std:c++17 /utf-8 /I"{ROOT / "src/skeeto/core"}" /Fe"{exe}" /Fo"{out / "test.obj"}" "{cpp}"\nexit /b %errorlevel%\n',encoding='utf-8')
    result=subprocess.run(['cmd','/c',str(bat)],capture_output=True,text=True,errors='replace');self.assertEqual(result.returncode,0,result.stdout+result.stderr)
    result=subprocess.run([str(exe)],capture_output=True,text=True);self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 

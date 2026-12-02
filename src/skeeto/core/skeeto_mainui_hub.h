@@ -115,8 +115,8 @@ void MainUiHubPump(){
   }
  }
  // Retire timing once on disable; re-enabling must not inherit an older map.
- if((!g_optMainMenuUi||!g_optMainUiBattleArchive||!g_optChapStats)&&g_mainUiBattleStart){g_mainUiBattleStart=0;g_mainUiBattleCaptured=false;}
- else if(g_optMainMenuUi&&g_optMainUiBattleArchive&&g_optChapStats&&g_mainUiInGame&&!g_mainUiLoading&&!g_mainUiBattleStart){g_mainUiBattleStart=now;g_mainUiBattleCaptured=false;}
+ if((!g_optMainMenuUi||!g_optMainUiBattleArchive||!g_chapStatsSettings.enabled)&&g_mainUiBattleStart){g_mainUiBattleStart=0;g_mainUiBattleCaptured=false;}
+ else if(g_optMainMenuUi&&g_optMainUiBattleArchive&&g_chapStatsSettings.enabled&&g_mainUiInGame&&!g_mainUiLoading&&!g_mainUiBattleStart){g_mainUiBattleStart=now;g_mainUiBattleCaptured=false;}
  if(!show)return;
  if(!g_mainUiHubReadAt||(LONG)(now-g_mainUiHubReadAt)>=200){g_mainUiHubReadAt=now;unsigned before=g_mainUiHub.revision;if(MainUiServicesCopy(&g_mainUiHub)&&before!=g_mainUiHub.revision){g_mainUiHubRowsRevision=~0u;if(g_mainUiHub.status==2)g_mainUiNotice=2;else if(g_mainUiHub.status==3)g_mainUiNotice=5;else if(g_mainUiHub.status==4)g_mainUiNotice=3;}}
  char* profile=g_mainUiConfigBody;if(MainUiServicesTakeProfile(profile,kMainUiProfileBytes))g_mainUiNotice=MainUiConfigApply(profile)?4:2;

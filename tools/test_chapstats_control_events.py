@@ -7,7 +7,9 @@ import unittest
 from test_chapstats_pages import ROOT, block
 
 HARNESS = r'''
-static bool g_optChapStats=true,toastWanted=true;
+#include "skeeto_chapstats_settings.h"
+ChapStatsSettings g_chapStatsSettings{true};
+static bool toastWanted=true;
 static ChapStatsRec records[33]{};
 struct Event { int userid,victim,rescuer; };
 static int EvInt(void* event,const char* name,int fallback){
@@ -57,10 +59,10 @@ int main(){
  toastWanted=false;e.victim=4;int before=toastCount;
  ControlEvent("charger_pummel_start",&e);
  CHECK(records[4].st[kCsPinned]==1&&toastCount==before);
- g_optChapStats=false;ControlEvent("charger_pummel_start",&e);
+ g_chapStatsSettings.enabled=false;ControlEvent("charger_pummel_start",&e);
  CHECK(records[4].st[kCsPinned]==1);
  // Keep the existing Smoker criterion and penalty detail.
- g_optChapStats=true;toastWanted=true;e.victim=5;
+ g_chapStatsSettings.enabled=true;toastWanted=true;e.victim=5;
  ControlEvent("choke_start",&e);
  CHECK(records[5].st[kCsPinned]==1&&lastDetail==kCsDetailSmoker);
  return 0;
@@ -88,7 +90,7 @@ class ChapterControlEvents(unittest.TestCase):
             vs = subprocess.check_output([str(vswhere), '-latest', '-products', '*', '-requires',
                 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], text=True).strip()
             (folder / 'run.bat').write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
-                'cl /nologo /EHsc /std:c++17 /utf-8 test.cpp /Fe:test.exe\n'
+                f'cl /nologo /EHsc /std:c++17 /utf-8 /I"{ROOT / "src/skeeto/core"}" test.cpp /Fe:test.exe\n'
                 'if errorlevel 1 exit /b 1\ntest.exe\nexit /b %errorlevel%\n', encoding='utf-8')
             result = subprocess.run(['cmd', '/c', str(folder / 'run.bat')], cwd=folder,
                 capture_output=True, text=True, errors='replace')

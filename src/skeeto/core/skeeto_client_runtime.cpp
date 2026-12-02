@@ -5,6 +5,7 @@
 #include "skeeto_last_music.h"
 #include "skeeto_safe_music.h"
 #include "skeeto_fast_load_settings.h"
+#include "skeeto_chapstats_settings.h"
 #include "skeeto_load_chat.h"
 #include "skeeto_chapstats_model.h"
 #include "skeeto_chapstats_native.h"
@@ -2175,8 +2176,6 @@ int g_voiceHudFontTall = 0;
 // Panel style shared by the TAB board and the chapter stats panel: one struct, one
 // menu page body / digit handler, separate INI keys. Paint only reads the struct and
 // the constant preset tables below. Defaults reproduce the pre-style look exactly.
-static constexpr PanelStyle kChapStatsStyleDefault = { 0, 91, 0, 0, 1, true, 12, 15, 21 }; // 91% = old alpha 232
-static PanelStyle g_csStyle = kChapStatsStyleDefault;
 static int PsClamp(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
 // Style page [1]..[7]; custom RGB is set by console command, and [7] resets the
@@ -2238,32 +2237,6 @@ static const wchar_t* PanelStyleBorderName(int i) {
 }
 static int g_tbCmdDone = 0;           // menu [7]/[8]/[9] digit after a verified TAB bind
 static DWORD g_tbCmdDoneUntil = 0;
-// Chapter stats panel (自定义 HUD 第 5 页 [8]，设置页 kMenuPageChapStats)。默认关。
-static bool g_optChapStats = false;
-static int g_chapStatsMaxRows = 8;   // 4/8/12/16
-static int g_chapStatsScale = 100;
-static bool g_optChapStatsResScale = true; // own res-adaptive (default on); never stacks with master
-// Transition settle view: 0=all, 1=self only, 2=hide ours + park stock middle (no numbers).
-static int g_chapStatsView = 0;
-// 0 = original table, 1 = original player cards, 2..4 = new chapter-board styles.
-static int g_chapStatsLayout = 1;
-// Auto theme-page dwell (seconds). Manual ←→ still resumes auto after idle.
-static int g_chapStatsPageSec = 4; // 3/4/5/6/8
-// Scoring system; overview visibility is independent of scoring/toasts.
-static bool g_optChapStatsScore = true;
-static bool g_optChapStatsOverview = true;
-static bool g_optChapStatsKills = true;
-static bool g_optChapStatsDmg = true; // Tank/Witch damage contribution page
-static bool g_optChapStatsSi = true;
-static bool g_optChapStatsTeam = true;
-// Floating score changes + local total; requires both chapter stats and its score system.
-static bool g_optChapStatsScoreHud = false;
-static int g_chapStatsScoreHudScale = 100;
-static bool g_chapStatsScoreHudAbs = false; // false preserves the legacy 70%/31% anchor until first move
-static int g_chapStatsScoreHudOffX = 0;
-static int g_chapStatsScoreHudOffY = 0;
-// Special-ops page + its score bonuses (default off; off = no page, no special score).
-static bool g_optChapStatsSpecial = false;
 // Manual page while settle/hold is up: -1 = follow auto rotation (shared with paint).
 static int g_csPageManual = -1;
 // Edit-keys list Skeeto section (菜单样式第 2 页 [3])。特例：默认开（INI 无此键即开）。
@@ -2516,7 +2489,7 @@ bool HudAnyCustomPaintWanted() {
 	if (g_optVoiceHud) return true;
 	if (g_optKillFeed) return true;
 	if (TabBoardShowing()) return true;
-	if (g_optChapStats || ChapStatsLiveWanted()) return true; // avatar prefetch + held/preview panel
+	if (g_chapStatsSettings.enabled || ChapStatsLiveWanted()) return true; // avatar prefetch + held/preview panel
 	if (g_optMateLastLife || g_optMateSave || g_optMateLowHp) return true;
 	const DWORD now = GetTickCount();
 	if (g_optKillStreakHud && g_killStreakShowUntil > now) return true;
@@ -3887,16 +3860,7 @@ void SaveSettings() {
 	fprintf(f, "si_warning_hud_off_x=%d\nsi_warning_hud_off_y=%d\nsi_warning_hud_scale=%d\n", g_siWarnOffX, g_siWarnOffY, g_siWarnScale);
 	// client_tongue_cut_* via SkeetoSettingsSaveAll (tongue_cut)
 	TabBoardSaveSettings(f);
-	fprintf(f, "chapter_stats=%d\nchapter_stats_rows=%d\nchapter_stats_scale=%d\nchapter_stats_res_scale=%d\nchapter_stats_view=%d\nchapter_stats_layout=%d\nchapter_stats_page_sec=%d\nchapter_stats_score=%d\nchapter_stats_score_hud=%d\nchapter_stats_special=%d\nchapter_stats_alpha=%d\n",
-		g_optChapStats ? 1 : 0, g_chapStatsMaxRows, g_chapStatsScale, g_optChapStatsResScale ? 1 : 0, g_chapStatsView, g_chapStatsLayout,
-		g_chapStatsPageSec, g_optChapStatsScore ? 1 : 0, g_optChapStatsScoreHud ? 1 : 0,
-		g_optChapStatsSpecial ? 1 : 0, g_csStyle.alpha);
-	fprintf(f, "chapter_stats_page_overview=%d\nchapter_stats_page_kills=%d\nchapter_stats_page_dmg=%d\nchapter_stats_page_si=%d\nchapter_stats_page_team=%d\n",
-		g_optChapStatsOverview ? 1 : 0, g_optChapStatsKills ? 1 : 0, g_optChapStatsDmg ? 1 : 0,
-		g_optChapStatsSi ? 1 : 0, g_optChapStatsTeam ? 1 : 0);
-	fprintf(f, "chapter_stats_score_hud_abs=%d\nchapter_stats_score_hud_offset_x=%d\nchapter_stats_score_hud_offset_y=%d\nchapter_stats_score_hud_scale=%d\n",
-		g_chapStatsScoreHudAbs ? 1 : 0, g_chapStatsScoreHudOffX, g_chapStatsScoreHudOffY, g_chapStatsScoreHudScale);
-	PanelStyleSave(f, "chapter_stats_style_", g_csStyle);
+	ChapStatsSaveSettings(f);
 	fprintf(f, "kb_list_section=%d\n", g_optKbListSection ? 1 : 0);
 	// client_dsp_* via SkeetoSettingsSaveAll (dsp_lock module)
 	// staggerhud* via SkeetoSettingsSaveAll (stagger_hud)
@@ -4651,39 +4615,7 @@ static bool LoadSettingsClientUxLine(const char* line, bool* hadDirectorHud) {
 	if (sscanf(line, "si_warning_hud_off_y=%d", &v) == 1) { g_siWarnOffY = v; return true; }
 	if (sscanf(line, "si_warning_hud_scale=%d", &v) == 1) { g_siWarnScale = v; return true; }
 	if (TabBoardLoadSetting(line)) return true;
-	if (sscanf(line, "chapter_stats=%d", &v) == 1) { g_optChapStats = v != 0; return true; }
-	if (sscanf(line, "chapter_stats_rows=%d", &v) == 1) {
-		g_chapStatsMaxRows = v <= 4 ? 4 : (v <= 8 ? 8 : (v <= 12 ? 12 : 16));
-		return true;
-	}
-	if (sscanf(line, "chapter_stats_scale=%d", &v) == 1) { g_chapStatsScale = HudClampScale(v); return true; }
-	if (sscanf(line, "chapter_stats_res_scale=%d", &v) == 1) { g_optChapStatsResScale = v != 0; return true; }
-	if (sscanf(line, "chapter_stats_view=%d", &v) == 1) {
-		g_chapStatsView = (v <= 0) ? 0 : (v >= 2 ? 2 : 1);
-		return true;
-	}
-	if (sscanf(line, "chapter_stats_layout=%d", &v) == 1) {
-		g_chapStatsLayout = (v >= 0 && v <= 4) ? v : 1;
-		return true;
-	}
-	if (sscanf(line, "chapter_stats_page_sec=%d", &v) == 1) {
-		g_chapStatsPageSec = (v <= 3) ? 3 : (v <= 4 ? 4 : (v <= 5 ? 5 : (v <= 6 ? 6 : 8)));
-		return true;
-	}
-	if (sscanf(line, "chapter_stats_score=%d", &v) == 1) { g_optChapStatsScore = v != 0; return true; }
-	if (sscanf(line, "chapter_stats_page_overview=%d", &v) == 1) { g_optChapStatsOverview = v != 0; return true; }
-	if (sscanf(line, "chapter_stats_page_kills=%d", &v) == 1) { g_optChapStatsKills = v != 0; return true; }
-	if (sscanf(line, "chapter_stats_page_dmg=%d", &v) == 1) { g_optChapStatsDmg = v != 0; return true; }
-	if (sscanf(line, "chapter_stats_page_si=%d", &v) == 1) { g_optChapStatsSi = v != 0; return true; }
-	if (sscanf(line, "chapter_stats_page_team=%d", &v) == 1) { g_optChapStatsTeam = v != 0; return true; }
-	if (sscanf(line, "chapter_stats_score_hud=%d", &v) == 1) { g_optChapStatsScoreHud = v != 0; return true; }
-	if (sscanf(line, "chapter_stats_score_hud_abs=%d", &v) == 1) { g_chapStatsScoreHudAbs = v != 0; return true; }
-	if (sscanf(line, "chapter_stats_score_hud_offset_x=%d", &v) == 1) { g_chapStatsScoreHudOffX = v; return true; }
-	if (sscanf(line, "chapter_stats_score_hud_offset_y=%d", &v) == 1) { g_chapStatsScoreHudOffY = v; return true; }
-	if (sscanf(line, "chapter_stats_score_hud_scale=%d", &v) == 1) { g_chapStatsScoreHudScale = HudClampScale(v); return true; }
-	if (sscanf(line, "chapter_stats_special=%d", &v) == 1) { g_optChapStatsSpecial = v != 0; return true; }
-	if (sscanf(line, "chapter_stats_alpha=%d", &v) == 1) { g_csStyle.alpha = v < 60 ? 60 : (v > 100 ? 100 : v); return true; }
-	if (PanelStyleLoadLine(line, "chapter_stats_style_", &g_csStyle)) return true;
+	if (ChapStatsLoadSetting(line)) return true;
 	if (sscanf(line, "kb_list_section=%d", &v) == 1) { g_optKbListSection = v != 0; return true; }
 	// tongue_cut_* via SkeetoSettingsLoadDispatch (tongue_cut module)
 	// client_dsp_* via SkeetoSettingsLoadDispatch (dsp_lock module)
@@ -5392,26 +5324,7 @@ static void LoadSettings() {
 	g_siWarnOffX = 0; g_siWarnOffY = 72; g_siWarnScale = 100;
 	g_optClientTongueCutHud = false;
 	TabBoardResetSettings();
-	g_optChapStats = false;
-	g_chapStatsMaxRows = 8;
-	g_chapStatsScale = 100;
-	g_optChapStatsResScale = true;
-	g_chapStatsView = 0;
-	g_chapStatsLayout = 1;
-	g_chapStatsPageSec = 4;
-	g_optChapStatsScore = true;
-	g_optChapStatsOverview = true;
-	g_optChapStatsKills = true;
-	g_optChapStatsDmg = true;
-	g_optChapStatsSi = true;
-	g_optChapStatsTeam = true;
-	g_optChapStatsScoreHud = false;
-	g_chapStatsScoreHudScale = 100;
-	g_chapStatsScoreHudAbs = false;
-	g_chapStatsScoreHudOffX = 0;
-	g_chapStatsScoreHudOffY = 0;
-	g_optChapStatsSpecial = false;
-	g_csStyle = kChapStatsStyleDefault;
+	ChapStatsResetSettings();
 	g_optKbListSection = true;
 	g_tongueCutStyle = 0;
 	g_tongueCutAbs = false; g_tongueCutAlign = 4;
@@ -5626,7 +5539,7 @@ static void LoadSettings() {
 		g_menuDefaultBindDone = false;
 		g_optForceMenuBind = true;
 		SaveSettings();
-		if (g_optChapStats && g_optChapStatsScore)
+		if (g_chapStatsSettings.enabled && g_chapStatsSettings.score)
 			ChapStatsScoreLoad();
 		return;
 	}
@@ -6369,7 +6282,7 @@ static void LoadSettings() {
 		g_optGunFeel = false;
 	if (migratedLegacySettings || !hadElim || !hadElimShow || skippedDup)
 		SaveSettings();
-	if (g_optChapStats && g_optChapStatsScore)
+	if (g_chapStatsSettings.enabled && g_chapStatsSettings.score)
 		ChapStatsScoreLoad();
 	Log("settings: loaded ci=%s si=%s ff=%d sound=%d sfxVol=%d icon=%d hitMode=%d siVis=%d siSnd=%d killFx=%d fx=%s xhair=%d ring=%d",
 		DlcGetSelected("ci")[0] ? DlcGetSelected("ci") : "off",
@@ -13012,7 +12925,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	AlarmCarGlowPump(); // SkeetoScript armed alarm-car outlines; closed path is O(1).
 	ClientPerfPump(); // SkeetoScript client perf preset ConVars; throttled pin/restore.
 	LocalNoFallSync();
-	MapHudMissionPump((g_optMapHud || TabBoardEnabled() || g_optChapStats || EscUiWantsMapInfo()) && SkeetoFeaturesOn() && g_paintInGame.load(std::memory_order_relaxed) ? ReadMpGamemode() : nullptr);
+	MapHudMissionPump((g_optMapHud || TabBoardEnabled() || g_chapStatsSettings.enabled || EscUiWantsMapInfo()) && SkeetoFeaturesOn() && g_paintInGame.load(std::memory_order_relaxed) ? ReadMpGamemode() : nullptr);
 	FastLoadGamePump(); // Main/Paint-only configuration; closed path is O(1).
 	SiPresenceHudPumpReset();
 	ThrowNoticeHudPump();
@@ -13266,7 +13179,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		// Text-only and unrelated HUD modules must not inherit material-cache work.
 		// Validate only after this Paint actually requested a cached material.
 		// Chapter stats (held key / settings preview), then the TAB board on top.
-		if (customHudVisible && (g_optChapStats || TabBoardEnabled()))
+		if (customHudVisible && (g_chapStatsSettings.enabled || TabBoardEnabled()))
 			ChapStatsAvatarPrefetch();
 		if (customHudVisible && ChapStatsLiveWanted() && !scoreHudLayoutPreview)
 			ChapStatsPaint(false);
@@ -13275,7 +13188,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 			TabBoardPaint();
 		// Keep the score HUD above its peers on the layout page so its moving
 		// preview remains visible even when another HUD uses the same screen area.
-		if (scoreHudLayoutPreview || g_optChapStatsScoreHud) ChapStatsScoreHudPaint();
+		if (scoreHudLayoutPreview || g_chapStatsSettings.scoreHud) ChapStatsScoreHudPaint();
 		if (g_hudMatTouchedThisPaint)
 			SurfHudMatHealthTick();
 	} else if (g_hudPostMissionQuiet && !gameUiVisible && !HudCustomHidden()
@@ -26541,7 +26454,7 @@ static void MenuPaintEngine() {
 					break;
 				case CustomHudMenuAction::OpenChapterStats:
 					swprintf_s(buf, 192, UiText(UiId::TabBoardEntryFmt, L"[%d] %s 【进入设置】 %s"), i - start + 1, name,
-						onoff(g_optChapStats));
+						onoff(g_chapStatsSettings.enabled));
 					line(y, cText, buf);
 					break;
 				case CustomHudMenuAction::OpenSettings:
@@ -26798,16 +26711,16 @@ static void MenuPaintEngine() {
 				COLORREF rowColor = cText;
 				switch (row.action) {
 				case ChapStatsMenuAction::ToggleEnabled:
-					swprintf_s(buf, 192, UiText(row.label, row.chinese), onoff(g_optChapStats));
-					rowColor = col(g_optChapStats);
+					swprintf_s(buf, 192, UiText(row.label, row.chinese), onoff(g_chapStatsSettings.enabled));
+					rowColor = col(g_chapStatsSettings.enabled);
 					break;
 				case ChapStatsMenuAction::ToggleScore:
-					swprintf_s(buf, 192, UiText(row.label, row.chinese), onoff(g_optChapStatsScore));
-					rowColor = col(g_optChapStatsScore);
+					swprintf_s(buf, 192, UiText(row.label, row.chinese), onoff(g_chapStatsSettings.score));
+					rowColor = col(g_chapStatsSettings.score);
 					break;
 				case ChapStatsMenuAction::CycleLayout: {
 					const wchar_t* layLab = UiText(UiId::ChapStatsLayoutCards, L"角色卡");
-					switch (g_chapStatsLayout) {
+					switch (g_chapStatsSettings.layout) {
 					case 0: layLab = UiText(UiId::ChapStatsLayoutTable, L"横表"); break;
 					case 2: layLab = UiText(UiId::ChapStatsLayoutTactical, L"战术简报"); break;
 					case 3: layLab = UiText(UiId::ChapStatsLayoutGrid, L"档案卡阵列"); break;
@@ -26830,7 +26743,7 @@ static void MenuPaintEngine() {
 					wcsncpy_s(buf, _countof(buf), UiText(row.label, row.chinese), _TRUNCATE);
 					break;
 				case ChapStatsMenuAction::CyclePageDuration:
-					swprintf_s(buf, 192, UiText(row.label, row.chinese), g_chapStatsPageSec);
+					swprintf_s(buf, 192, UiText(row.label, row.chinese), g_chapStatsSettings.pageSec);
 					break;
 				}
 				MenuRenumberItem(buf, _countof(buf), digit);
@@ -26848,11 +26761,11 @@ static void MenuPaintEngine() {
 				COLORREF rowColor = cAdjust;
 				switch (row.action) {
 				case ChapStatsSizeMenuAction::AdjustScale:
-					swprintf_s(buf, 192, UiText(row.label, row.chinese), g_chapStatsScale);
+					swprintf_s(buf, 192, UiText(row.label, row.chinese), g_chapStatsSettings.scale);
 					break;
 				case ChapStatsSizeMenuAction::ToggleResolutionScale:
-					swprintf_s(buf, 192, UiText(row.label, row.chinese), onoff(g_optChapStatsResScale));
-					rowColor = col(g_optChapStatsResScale);
+					swprintf_s(buf, 192, UiText(row.label, row.chinese), onoff(g_chapStatsSettings.resScale));
+					rowColor = col(g_chapStatsSettings.resScale);
 					break;
 				default:
 					buf[0] = L'\0';
@@ -26876,35 +26789,35 @@ static void MenuPaintEngine() {
 				COLORREF rowColor = cText;
 				switch (row.action) {
 				case ChapStatsDisplayMenuAction::CycleRows:
-					swprintf_s(buf, 192, UiText(row.label, row.chinese), g_chapStatsMaxRows);
+					swprintf_s(buf, 192, UiText(row.label, row.chinese), g_chapStatsSettings.maxRows);
 					break;
 				case ChapStatsDisplayMenuAction::CycleView: {
-					const wchar_t* viewLab = g_chapStatsView == 1
+					const wchar_t* viewLab = g_chapStatsSettings.view == 1
 						? UiText(UiId::ChapStatsViewSelf, L"仅自己")
-						: (g_chapStatsView == 2 ? UiText(UiId::ChapStatsViewNone, L"不显示")
+						: (g_chapStatsSettings.view == 2 ? UiText(UiId::ChapStatsViewNone, L"不显示")
 							: UiText(UiId::ChapStatsViewAll, L"全部"));
 					swprintf_s(buf, 192, UiText(row.label, row.chinese), viewLab);
 					break;
 				}
 				case ChapStatsDisplayMenuAction::ToggleOverview:
-					setting = &g_optChapStatsOverview;
+					setting = &g_chapStatsSettings.overview;
 					label = UiText(row.label, row.chinese);
-					rowColor = g_optChapStatsScore ? col(*setting) : cMuted;
+					rowColor = g_chapStatsSettings.score ? col(*setting) : cMuted;
 					break;
 				case ChapStatsDisplayMenuAction::ToggleKills:
-					setting = &g_optChapStatsKills;
+					setting = &g_chapStatsSettings.kills;
 					label = UiText(row.label, row.chinese); rowColor = col(*setting); break;
 				case ChapStatsDisplayMenuAction::ToggleDamage:
-					setting = &g_optChapStatsDmg;
+					setting = &g_chapStatsSettings.damage;
 					label = UiText(row.label, row.chinese); rowColor = col(*setting); break;
 				case ChapStatsDisplayMenuAction::ToggleSpecialInfected:
-					setting = &g_optChapStatsSi;
+					setting = &g_chapStatsSettings.specialInfected;
 					label = UiText(row.label, row.chinese); rowColor = col(*setting); break;
 				case ChapStatsDisplayMenuAction::ToggleTeam:
-					setting = &g_optChapStatsTeam;
+					setting = &g_chapStatsSettings.team;
 					label = UiText(row.label, row.chinese); rowColor = col(*setting); break;
 				case ChapStatsDisplayMenuAction::ToggleSpecial:
-					setting = &g_optChapStatsSpecial;
+					setting = &g_chapStatsSettings.special;
 					label = UiText(row.label, row.chinese); rowColor = col(*setting); break;
 				default:
 					buf[0] = L'\0';
@@ -26926,19 +26839,19 @@ static void MenuPaintEngine() {
 			const int lh = MenuDesignLineH();
 			y = SurfWrapDesign(y, cHint,
 				UiText(UiId::ChapStatsScoreHudHint, L"逐次显示加减分原因，包括特感种类和击杀附加分；本章总分使用章节评分规则。"), MenuHintGap());
-			const bool prereq = g_optChapStats && g_optChapStatsScore;
-			const COLORREF toggleColor = prereq ? col(g_optChapStatsScoreHud) : cMuted;
+			const bool prereq = g_chapStatsSettings.enabled && g_chapStatsSettings.score;
+			const COLORREF toggleColor = prereq ? col(g_chapStatsSettings.scoreHud) : cMuted;
 			for (int i = 0; i < SinglePageMenuItemCount(kChapStatsScoreHudMenuItems); ++i) {
 				const int digit = i + 1;
 				const auto& row = kChapStatsScoreHudMenuItems[i];
 				COLORREF rowColor = cText;
 				switch (row.action) {
 				case ChapStatsScoreHudMenuAction::ToggleEnabled:
-					swprintf_s(buf, 192, UiText(row.label, row.chinese), onoff(g_optChapStatsScoreHud));
+					swprintf_s(buf, 192, UiText(row.label, row.chinese), onoff(g_chapStatsSettings.scoreHud));
 					rowColor = toggleColor;
 					break;
 				case ChapStatsScoreHudMenuAction::AdjustScale:
-					swprintf_s(buf, 192, UiText(row.label, row.chinese), g_chapStatsScoreHudScale);
+					swprintf_s(buf, 192, UiText(row.label, row.chinese), g_chapStatsSettings.scoreHudScale);
 					rowColor = cAdjust;
 					break;
 				case ChapStatsScoreHudMenuAction::ResetPosition:
@@ -26963,7 +26876,7 @@ static void MenuPaintEngine() {
 			// Shared style page body (TAB board / chapter stats); the panel previews
 			// with the edited style in the screen center while in game.
 			const bool tab = g_menuPage == kMenuPageTabBoardStyle;
-			const PanelStyle& st = tab ? TabBoardDisplay().style : g_csStyle;
+			const PanelStyle& st = tab ? TabBoardDisplay().style : g_chapStatsSettings.style;
 			swprintf_s(buf, 192, tab ? UiText(UiId::PanelStyleTitleTab, L"TAB 计分面板 - 面板样式  v%s")
 				: UiText(UiId::PanelStyleTitleChap, L"章节结算面板 - 面板样式  v%s"), SKEETO_VERSION_W);
 			line(10, cTitle, buf);
@@ -30729,8 +30642,8 @@ static void MenuAdjustCurrentPage(int dir) {
 	}
 	if (g_menuPage == kMenuPageTongueCutHud) { MenuAdjustTongueCut(dir); return; }
 	if (g_menuPage == kMenuPageTabBoard) { MenuBumpHudScale(&TabBoardDisplay().scale, dir * kHudScaleStep); return; }
-	if (g_menuPage == kMenuPageChapStatsSize) { MenuBumpHudScale(&g_chapStatsScale, dir * kHudScaleStep); return; }
-	if (g_menuPage == kMenuPageChapStatsScoreHud) { MenuBumpHudScale(&g_chapStatsScoreHudScale, dir * kHudScaleStep); return; }
+	if (g_menuPage == kMenuPageChapStatsSize) { MenuBumpHudScale(&g_chapStatsSettings.scale, dir * kHudScaleStep); return; }
+	if (g_menuPage == kMenuPageChapStatsScoreHud) { MenuBumpHudScale(&g_chapStatsSettings.scoreHudScale, dir * kHudScaleStep); return; }
 	if (g_menuPage == kMenuPageViewRollSetup) { MenuAdjustViewRoll(dir); return; }
 	if (g_menuPage == kMenuPageGunFeel) {
 		int gain = g_gunFeelGain + dir * 5;
@@ -33624,7 +33537,7 @@ static void SkCmd_TabBoardBgRgb(int* cmd) {
 }
 
 static void SkCmd_ChapterStatsBgRgb(int* cmd) {
-	SkCmdPanelBgRgb(cmd, &g_csStyle, "skeeto_chapter_stats_bg_rgb");
+	SkCmdPanelBgRgb(cmd, &g_chapStatsSettings.style, "skeeto_chapter_stats_bg_rgb");
 }
 
 static void SkCmd_RenderProbe(int* cmd) {
@@ -38251,17 +38164,17 @@ static void MenuProcessKeyImpl(int digit) {
 		if (!item) return;
 		switch (item->action) {
 		case ChapStatsMenuAction::ToggleEnabled:
-			g_optChapStats = !g_optChapStats;
+			g_chapStatsSettings.enabled = !g_chapStatsSettings.enabled;
 			ChapStatsOnToggle();
 			break;
 		case ChapStatsMenuAction::ToggleScore:
-			g_optChapStatsScore = !g_optChapStatsScore;
+			g_chapStatsSettings.score = !g_chapStatsSettings.score;
 			ChapStatsScoreHudClear();
-			if (g_optChapStats && g_optChapStatsScore) ChapStatsScoreLoad();
+			if (g_chapStatsSettings.enabled && g_chapStatsSettings.score) ChapStatsScoreLoad();
 			g_csPageManual = -1;
 			break;
 		case ChapStatsMenuAction::CycleLayout:
-			g_chapStatsLayout = (g_chapStatsLayout + 1) % 5;
+			g_chapStatsSettings.layout = (g_chapStatsSettings.layout + 1) % 5;
 			ChapStatsInvalidateNameFit();
 			break;
 		case ChapStatsMenuAction::OpenScoreHud:
@@ -38281,17 +38194,17 @@ static void MenuProcessKeyImpl(int digit) {
 			EngClientCmd("play buttons/button14");
 			return;
 		case ChapStatsMenuAction::CyclePageDuration:
-			g_chapStatsPageSec = g_chapStatsPageSec <= 3 ? 4
-				: (g_chapStatsPageSec <= 4 ? 5
-					: (g_chapStatsPageSec <= 5 ? 6
-						: (g_chapStatsPageSec <= 6 ? 8 : 3)));
+			g_chapStatsSettings.pageSec = g_chapStatsSettings.pageSec <= 3 ? 4
+				: (g_chapStatsSettings.pageSec <= 4 ? 5
+					: (g_chapStatsSettings.pageSec <= 5 ? 6
+						: (g_chapStatsSettings.pageSec <= 6 ? 8 : 3)));
 			break;
 		}
 		SaveSettings();
 		Log("menu: chapStats=%d rows=%d scale=%d res=%d view=%d layout=%d pageSec=%d score=%d special=%d",
-			g_optChapStats ? 1 : 0, g_chapStatsMaxRows,
-			g_chapStatsScale, g_optChapStatsResScale ? 1 : 0, g_chapStatsView, g_chapStatsLayout,
-			g_chapStatsPageSec, g_optChapStatsScore ? 1 : 0, g_optChapStatsSpecial ? 1 : 0);
+			g_chapStatsSettings.enabled ? 1 : 0, g_chapStatsSettings.maxRows,
+			g_chapStatsSettings.scale, g_chapStatsSettings.resScale ? 1 : 0, g_chapStatsSettings.view, g_chapStatsSettings.layout,
+			g_chapStatsSettings.pageSec, g_chapStatsSettings.score ? 1 : 0, g_chapStatsSettings.special ? 1 : 0);
 		EngClientCmd("play buttons/button14");
 		return;
 	}
@@ -38307,10 +38220,10 @@ static void MenuProcessKeyImpl(int digit) {
 			if (!item) return;
 			switch (item->action) {
 			case ChapStatsSizeMenuAction::AdjustScale:
-				g_chapStatsScale = HudClampScale(CycleStep(g_chapStatsScale, kHudScaleMin, kHudScaleMax, kHudScaleStep));
+				g_chapStatsSettings.scale = HudClampScale(CycleStep(g_chapStatsSettings.scale, kHudScaleMin, kHudScaleMax, kHudScaleStep));
 				break;
 			case ChapStatsSizeMenuAction::ToggleResolutionScale:
-				g_optChapStatsResScale = !g_optChapStatsResScale;
+				g_chapStatsSettings.resScale = !g_chapStatsSettings.resScale;
 				break;
 			}
 		} else {
@@ -38319,17 +38232,17 @@ static void MenuProcessKeyImpl(int digit) {
 			bool clearScorePages = false;
 			switch (item->action) {
 			case ChapStatsDisplayMenuAction::CycleRows:
-				g_chapStatsMaxRows = g_chapStatsMaxRows >= 16 ? 4 : g_chapStatsMaxRows + 4;
+				g_chapStatsSettings.maxRows = g_chapStatsSettings.maxRows >= 16 ? 4 : g_chapStatsSettings.maxRows + 4;
 				break;
 			case ChapStatsDisplayMenuAction::CycleView:
-				g_chapStatsView = g_chapStatsView >= 2 ? 0 : g_chapStatsView + 1;
+				g_chapStatsSettings.view = g_chapStatsSettings.view >= 2 ? 0 : g_chapStatsSettings.view + 1;
 				break;
-			case ChapStatsDisplayMenuAction::ToggleOverview: g_optChapStatsOverview = !g_optChapStatsOverview; clearScorePages = true; break;
-			case ChapStatsDisplayMenuAction::ToggleKills: g_optChapStatsKills = !g_optChapStatsKills; clearScorePages = true; break;
-			case ChapStatsDisplayMenuAction::ToggleDamage: g_optChapStatsDmg = !g_optChapStatsDmg; clearScorePages = true; break;
-			case ChapStatsDisplayMenuAction::ToggleSpecialInfected: g_optChapStatsSi = !g_optChapStatsSi; clearScorePages = true; break;
-			case ChapStatsDisplayMenuAction::ToggleTeam: g_optChapStatsTeam = !g_optChapStatsTeam; clearScorePages = true; break;
-			case ChapStatsDisplayMenuAction::ToggleSpecial: g_optChapStatsSpecial = !g_optChapStatsSpecial; clearScorePages = true; break;
+			case ChapStatsDisplayMenuAction::ToggleOverview: g_chapStatsSettings.overview = !g_chapStatsSettings.overview; clearScorePages = true; break;
+			case ChapStatsDisplayMenuAction::ToggleKills: g_chapStatsSettings.kills = !g_chapStatsSettings.kills; clearScorePages = true; break;
+			case ChapStatsDisplayMenuAction::ToggleDamage: g_chapStatsSettings.damage = !g_chapStatsSettings.damage; clearScorePages = true; break;
+			case ChapStatsDisplayMenuAction::ToggleSpecialInfected: g_chapStatsSettings.specialInfected = !g_chapStatsSettings.specialInfected; clearScorePages = true; break;
+			case ChapStatsDisplayMenuAction::ToggleTeam: g_chapStatsSettings.team = !g_chapStatsSettings.team; clearScorePages = true; break;
+			case ChapStatsDisplayMenuAction::ToggleSpecial: g_chapStatsSettings.special = !g_chapStatsSettings.special; clearScorePages = true; break;
 		}
 		if (clearScorePages) {
 				g_csPageManual = -1;
@@ -38351,21 +38264,21 @@ static void MenuProcessKeyImpl(int digit) {
 		if (!item) return;
 		switch (item->action) {
 		case ChapStatsScoreHudMenuAction::ToggleEnabled:
-			if (!g_optChapStats || !g_optChapStatsScore) {
+			if (!g_chapStatsSettings.enabled || !g_chapStatsSettings.score) {
 				EngClientCmd("play buttons/button10");
 				return;
 			}
-			g_optChapStatsScoreHud = !g_optChapStatsScoreHud;
-			if (!g_optChapStatsScoreHud) ChapStatsScoreHudClear();
+			g_chapStatsSettings.scoreHud = !g_chapStatsSettings.scoreHud;
+			if (!g_chapStatsSettings.scoreHud) ChapStatsScoreHudClear();
 			break;
 		case ChapStatsScoreHudMenuAction::AdjustScale:
-			g_chapStatsScoreHudScale = CycleStep(g_chapStatsScoreHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			g_chapStatsScoreHudScale = HudClampScale(g_chapStatsScoreHudScale);
+			g_chapStatsSettings.scoreHudScale = CycleStep(g_chapStatsSettings.scoreHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
+			g_chapStatsSettings.scoreHudScale = HudClampScale(g_chapStatsSettings.scoreHudScale);
 			break;
 		case ChapStatsScoreHudMenuAction::ResetPosition:
-			g_chapStatsScoreHudAbs = false;
-			g_chapStatsScoreHudOffX = 0;
-			g_chapStatsScoreHudOffY = 0;
+			g_chapStatsSettings.scoreHudAbs = false;
+			g_chapStatsSettings.scoreHudOffX = 0;
+			g_chapStatsSettings.scoreHudOffY = 0;
 			break;
 		}
 		SaveSettings();
@@ -38380,7 +38293,7 @@ static void MenuProcessKeyImpl(int digit) {
 			EngClientCmd("play buttons/button11");
 			return;
 		}
-		PanelStyle* st = tab ? &TabBoardDisplay().style : &g_csStyle;
+		PanelStyle* st = tab ? &TabBoardDisplay().style : &g_chapStatsSettings.style;
 		if (!PanelStyleMenuDigit(st, tab ? TabBoardDefaultStyle() : kChapStatsStyleDefault, digit))
 			return;
 		SaveSettings();
@@ -39691,7 +39604,7 @@ static DWORD g_csPageManualAt = 0;
 static bool g_csPageKeyL = false, g_csPageKeyR = false;
 
 static DWORD ChapStatsPageMs() {
-	int s = g_chapStatsPageSec;
+	int s = g_chapStatsSettings.pageSec;
 	if (s < 3) s = 3;
 	if (s > 8) s = 8;
 	return (DWORD)s * 1000u;
@@ -39874,12 +39787,12 @@ static bool ChapStatsScoreLoad() {
 }
 
 bool ChapStatsSpecialTrackWanted() {
-	return g_optChapStats && g_optChapStatsSpecial;
+	return g_chapStatsSettings.enabled && g_chapStatsSettings.special;
 }
 
 static ChapStatsPageOptions ChapStatsPageSettings() {
-	return { g_optChapStatsScore, g_optChapStatsOverview,
-		{ g_optChapStatsKills, g_optChapStatsSi, g_optChapStatsDmg, g_optChapStatsTeam, g_optChapStatsSpecial } };
+	return { g_chapStatsSettings.score, g_chapStatsSettings.overview,
+		{ g_chapStatsSettings.kills, g_chapStatsSettings.specialInfected, g_chapStatsSettings.damage, g_chapStatsSettings.team, g_chapStatsSettings.special } };
 }
 
 enum ChapStatsScoreToastKind {
@@ -39928,15 +39841,15 @@ static int ChapStatsScoreTotal(const ChapStatsRec& r);
 // written once per chapter by the worker thread.
 static void MainUiHubCaptureLive(int result) {
  if(result!=0)return;
- if(!g_optMainUiBattleArchive || !g_optMainMenuUi || !g_optChapStats || !SkeetoFeaturesOn() || g_mainUiBattleCaptured)return;
+ if(!g_optMainUiBattleArchive || !g_optMainMenuUi || !g_chapStatsSettings.enabled || !SkeetoFeaturesOn() || g_mainUiBattleCaptured)return;
  if(g_localUserId<=0)return;
  const ChapStatsSet& liveRecords = ChapStatsLiveRecords();
  const ChapStatsRec* own=nullptr;for(int i=0;i<liveRecords.n && i<kCsRecMax;++i)if(liveRecords.rec[i].userid==g_localUserId&&!liveRecords.rec[i].bot){own=&liveRecords.rec[i];break;}
  if(!own)return;ChapStatsRec personal=*own;
  if(own->acct)for(int i=0;i<liveRecords.n&&i<kCsRecMax;++i){const auto& r=liveRecords.rec[i];if(&r==own||r.bot||r.acct!=own->acct)continue;for(int k=0;k<kCsStatN;++k)personal.st[k]+=r.st[k];for(int k=0;k<=kCsWitch;++k)personal.hsKill[k]+=r.hsKill[k];}
  const int localUid=own->userid;own=&personal;MainUiBattleRecord row{};row.result=0;row.seconds=g_mainUiBattleStart?(int)((GetTickCount()-g_mainUiBattleStart)/1000):0;
- row.scoreEnabled=g_optChapStatsScore?1:0;row.score=row.scoreEnabled?ChapStatsScoreTotal(*own):0;
- row.pageMask=(g_optChapStatsKills?1:0)|(g_optChapStatsSi?2:0)|(g_optChapStatsTeam?4:0)|(g_optChapStatsSpecial?8:0)|(g_optChapStatsDmg?16:0);
+ row.scoreEnabled=g_chapStatsSettings.score?1:0;row.score=row.scoreEnabled?ChapStatsScoreTotal(*own):0;
+ row.pageMask=(g_chapStatsSettings.kills?1:0)|(g_chapStatsSettings.specialInfected?2:0)|(g_chapStatsSettings.team?4:0)|(g_chapStatsSettings.special?8:0)|(g_chapStatsSettings.damage?16:0);
 	static_assert(kCsStatN<=32);row.statCount=kCsStatN;
  memcpy(row.stats,own->st,sizeof(own->st));memcpy(row.headshots,own->hsKill,sizeof(own->hsKill));
 	const int weights[]={g_csScore.ci,g_csScore.smoker,g_csScore.boomer,g_csScore.hunter,g_csScore.spitter,g_csScore.jockey,g_csScore.charger,g_csScore.tank,g_csScore.witch,g_csScore.hsMul,g_csScore.pinned,g_csScore.incap,g_csScore.death,g_csScore.revive,g_csScore.defib,g_csScore.heal,g_csScore.rescue,g_csScore.meleeSi,g_csScore.skeet,g_csScore.meleeSkeet,g_csScore.crownMelee,g_csScore.tongueCut,g_csScore.chargerLevel,g_csScore.ffDmgMul,-1,g_csScore.tankDmgPer100,g_csScore.witchDmgPer100};
@@ -39966,7 +39879,7 @@ static void ChapStatsScoreHudClear() {
 }
 
 static bool ChapStatsScoreHudCaptureWanted(int uid) {
-	return g_optChapStats && g_optChapStatsScore && g_optChapStatsScoreHud
+	return g_chapStatsSettings.enabled && g_chapStatsSettings.score && g_chapStatsSettings.scoreHud
 		&& !HudCustomHidden() && uid > 0 && uid == g_localUserId;
 }
 
@@ -40118,7 +40031,7 @@ static void ChapStatsRequestFreeze() {
 // Paint ~2 Hz: absolute checkpoint ledger for base kills / incap / death / revive / FF caused.
 // Special ops and toasts stay on the event path.
 static void ChapStatsCkptPaintPump() {
-	const bool wantChap = g_optChapStats;
+	const bool wantChap = g_chapStatsSettings.enabled;
 	const bool wantTab = TabBoardEnabled();
 	if (!wantChap && !wantTab) return;
 	if (!CkptZombieKillsReady()) return;
@@ -40196,7 +40109,7 @@ static void ChapStatsCkptPaintPump() {
 
 // Event thread = game thread. Records counters only; O(1) string dispatch.
 static void ChapStatsOnEvent(const char* n, void* ev) {
-	if (!g_optChapStats || !n || !ev) return;
+	if (!g_chapStatsSettings.enabled || !n || !ev) return;
 	switch (n[0]) {
 	case 'i':
 		if (!strcmp(n, "infected_death")) {
@@ -40267,7 +40180,7 @@ static void ChapStatsOnEvent(const char* n, void* ev) {
 					++r->st[kCsHs]; // keep event HS even when kill ledger is checkpoint-backed
 					if (stat >= kCsCi && stat <= kCsWitch) ++r->hsKill[stat];
 				}
-				if (g_optChapStatsSpecial && stat >= kCsSmoker && stat <= kCsCharger) {
+				if (g_chapStatsSettings.special && stat >= kCsSmoker && stat <= kCsCharger) {
 					const bool melee = EventWeaponIsMelee(ev);
 					if (melee) { ++r->st[kCsMeleeSi]; killDetail = kCsDetailMelee; }
 					if (stat == kCsHunter || stat == kCsJockey) {
@@ -40322,7 +40235,7 @@ static void ChapStatsOnEvent(const char* n, void* ev) {
 			const int who = EvInt(ev, "userid", 0);
 			const int vic = EvInt(ev, "victim", 0);
 			if (who > 0 && who != vic) ChapStatsBump(who, kCsRescue, kCsDetailSmoker);
-			if (g_optChapStatsSpecial && who > 0 && EvInt(ev, "release_type", 0) == 4)
+			if (g_chapStatsSettings.special && who > 0 && EvInt(ev, "release_type", 0) == 4)
 				ChapStatsBump(who, kCsTongueCut);
 		}
 		return;
@@ -40386,7 +40299,7 @@ static void ChapStatsOnEvent(const char* n, void* ev) {
 			bool crownMelee = false;
 			// witch_killed has no weapon field. EventWeaponIsMelee falls back
 			// to our active weapon, which cannot identify a teammate's weapon.
-			if (g_optChapStatsSpecial && who > 0
+			if (g_chapStatsSettings.special && who > 0
 				&& EngPlayerForUserID(who) == EngLocal() && EventWeaponIsMelee(ev)) {
 				++r->st[kCsCrownMelee];
 				crownMelee = true;
@@ -40492,12 +40405,12 @@ static void ChapStatsRefreshPlayers() {
 static int ChapStatsQuietScale(int sw, int sh, int designW, int designH, int maxWidthPct) {
 	const int bandTop = sh * 60 / 480 + sh / 60;
 	const int bandBot = sh * 415 / 480 - sh / 60;
-	int sc = HudClampScale(g_chapStatsScale);
+	int sc = HudClampScale(g_chapStatsSettings.scale);
 	const int maxW = sw * maxWidthPct / 100;
 	const int maxH = bandBot - bandTop;
-	const int wantW = HudScalePxPanel(designW, sc, g_optChapStatsResScale);
+	const int wantW = HudScalePxPanel(designW, sc, g_chapStatsSettings.resScale);
 	if (wantW > maxW && wantW > 0) sc = sc * maxW / wantW;
-	const int wantH = HudScalePxPanel(designH > 0 ? designH : 280, sc, g_optChapStatsResScale);
+	const int wantH = HudScalePxPanel(designH > 0 ? designH : 280, sc, g_chapStatsSettings.resScale);
 	if (wantH > maxH && maxH > 0 && wantH > 0) sc = sc * maxH / wantH;
 	const int fit = sc;
 	sc = HudClampScale(sc);
@@ -40512,11 +40425,11 @@ static void ChapStatsWarmDesign(int* designW, int* designH, int* maxWidthPct) {
 	if (!designW || !designH || !maxWidthPct) return;
 	const int n = (frozenRecords.n >= 0 && frozenRecords.n <= kCsRecMax) ? frozenRecords.n : 0;
 	const int total = n; // FreezeData snapshots only present survivor rows.
-	const int maxRows = g_chapStatsMaxRows <= 4 ? 4 : (g_chapStatsMaxRows <= 8 ? 8 : (g_chapStatsMaxRows <= 12 ? 12 : 16));
+	const int maxRows = g_chapStatsSettings.maxRows <= 4 ? 4 : (g_chapStatsSettings.maxRows <= 8 ? 8 : (g_chapStatsSettings.maxRows <= 12 ? 12 : 16));
 	const int shown = total < maxRows ? total : maxRows;
 	const int count = shown > 0 ? shown : 1;
 	const int more = total - shown;
-	if (g_chapStatsLayout == 1) {
+	if (g_chapStatsSettings.layout == 1) {
 		const int cardW = count < 4 ? 220 : (count <= 8 ? 180 : 118);
 		const int cardH = 508;
 		*designW = count * cardW + (count > 1 ? (count - 1) * 14 : 0);
@@ -40524,7 +40437,7 @@ static void ChapStatsWarmDesign(int* designW, int* designH, int* maxWidthPct) {
 		*maxWidthPct = 96;
 		return;
 	}
-	if (g_chapStatsLayout == 3) {
+	if (g_chapStatsSettings.layout == 3) {
 		const int cols = count < 4 ? count : 4;
 		const int rows = (count + cols - 1) / cols;
 		const int cardW = count < 4 ? 350 : (count <= 8 ? 320 : 294);
@@ -40536,7 +40449,7 @@ static void ChapStatsWarmDesign(int* designW, int* designH, int* maxWidthPct) {
 	}
 	const int tier = shown < 4 ? 0 : (shown <= 8 ? 1 : 2);
 	const int rowH = tier == 0 ? 48 : (tier == 1 ? 38 : 28);
-	*designW = (g_chapStatsLayout == 2 || g_chapStatsLayout == 4) ? 1240 : 940;
+	*designW = (g_chapStatsSettings.layout == 2 || g_chapStatsSettings.layout == 4) ? 1240 : 940;
 	*designH = 64 + 30 + count * rowH + (more > 0 ? 22 : 0) + 10;
 	*maxWidthPct = 94;
 }
@@ -40635,9 +40548,9 @@ static void ChapStatsWarmAfterFreeze() {
 		for (int i = 0; i < 8; ++i)
 			if (g_csFaceTex[i] < 0) { needFace = true; break; }
 	}
-	const bool configChanged = g_csWarmSnapAt != g_csSnapAt || g_csWarmLayout != g_chapStatsLayout
-		|| g_csWarmScale != g_chapStatsScale || g_csWarmRows != g_chapStatsMaxRows
-		|| g_csWarmRes != (g_optChapStatsResScale ? 1 : 0)
+	const bool configChanged = g_csWarmSnapAt != g_csSnapAt || g_csWarmLayout != g_chapStatsSettings.layout
+		|| g_csWarmScale != g_chapStatsSettings.scale || g_csWarmRows != g_chapStatsSettings.maxRows
+		|| g_csWarmRes != (g_chapStatsSettings.resScale ? 1 : 0)
 		|| g_csWarmRawPct != g_hudResolutionScaleRawPct || g_csWarmEpoch != g_sktFontEpoch;
 	const bool needFont = !g_csFonts.title || !g_csFonts.name || !g_csFonts.number || !g_csFonts.smallId
 		|| g_csFontEpoch != g_sktFontEpoch;
@@ -40646,10 +40559,10 @@ static void ChapStatsWarmAfterFreeze() {
 	if (needFace) ChapStatsPrefetchFaces();
 	if (!fontReady) return;
 	g_csWarmSnapAt = g_csSnapAt;
-	g_csWarmLayout = g_chapStatsLayout;
-	g_csWarmScale = g_chapStatsScale;
-	g_csWarmRows = g_chapStatsMaxRows;
-	g_csWarmRes = g_optChapStatsResScale ? 1 : 0;
+	g_csWarmLayout = g_chapStatsSettings.layout;
+	g_csWarmScale = g_chapStatsSettings.scale;
+	g_csWarmRows = g_chapStatsSettings.maxRows;
+	g_csWarmRes = g_chapStatsSettings.resScale ? 1 : 0;
 	g_csWarmRawPct = g_hudResolutionScaleRawPct;
 	g_csWarmEpoch = g_sktFontEpoch;
 	int faces = 0;
@@ -40666,12 +40579,12 @@ static void ChapStatsFreeze() {
 }
 
 static bool ChapStatsQuietWanted() {
-	return g_optChapStats && g_csSnapValid && !HudCustomHidden()
+	return g_chapStatsSettings.enabled && g_csSnapValid && !HudCustomHidden()
 		&& g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
 }
 
 static bool ChapStatsLiveWanted() {
-	return (g_optChapStats && g_csHeld)
+	return (g_chapStatsSettings.enabled && g_csHeld)
 		|| HudMenuPage(kMenuPageChapStats) || HudMenuPage(kMenuPageChapStatsStyle)
 		|| HudMenuPage(kMenuPageChapStatsSize) || HudMenuPage(kMenuPageChapStatsDisplay);
 }
@@ -40679,7 +40592,7 @@ static bool ChapStatsLiveWanted() {
 // Every Paint (before the in-game return). O(1) when off and idle.
 static void ChapStatsTick() {
 	const ChapStatsSet& liveRecords = ChapStatsLiveRecords();
-	if (!g_optChapStats) {
+	if (!g_chapStatsSettings.enabled) {
 		g_mainUiBattlePending = false;
 		if (liveRecords.n || g_csSnapValid || g_csHeld || g_csFreezePending)
 			ChapStatsClearAll();
@@ -40720,7 +40633,7 @@ static void ChapStatsTick() {
 }
 
 static void ChapStatsTransitionPaint(int mode) {
-	if (!g_optChapStats) return;
+	if (!g_chapStatsSettings.enabled) return;
 	const int bits = mode & (kPaintUiPanels | kPaintInGamePanels);
 	if (!bits) return;
 	if (!g_csSnapValid) return;
@@ -40733,7 +40646,7 @@ static void ChapStatsTransitionPaint(int mode) {
 	const bool nativePhase = ChapStatsNativeInSettlePhase(loading, inGame);
 	const bool quietOk = ChapStatsQuietWanted() && nativePhase;
 	if (quietOk && (bits & kPaintUiPanels) && !(gameUi && inGame && !loading)
-		&& g_chapStatsView != 2) {
+		&& g_chapStatsSettings.view != 2) {
 		SurfDrawingLease drawing;
 		if (drawing.ready) {
 			const bool drew = ChapStatsPaint(true);
@@ -40743,7 +40656,7 @@ static void ChapStatsTransitionPaint(int mode) {
 }
 
 static void SkCmd_ChapStatsDown(int*) {
-	if (!g_optChapStats || !g_engine || !EngInGame()) return;
+	if (!g_chapStatsSettings.enabled || !g_engine || !EngInGame()) return;
 	if (!g_csHeld) g_csHeldAt = GetTickCount();
 	g_csHeld = true;
 	g_csRefreshAt = 0;
@@ -40762,12 +40675,12 @@ static void SkCmd_ChapStatsScoreReload(int*) {
 
 static void ChapStatsOnToggle() {
 	ChapStatsClearAll();
-	if (g_optChapStats && g_optChapStatsScore) ChapStatsScoreLoad();
+	if (g_chapStatsSettings.enabled && g_chapStatsSettings.score) ChapStatsScoreLoad();
 }
 
 static void ChapStatsAvatarPrefetch() {
-	if (!TabAvatarPrefetch(TabBoardEnabled() || g_optChapStats, TabAvatarBoardAccounts)) return;
-	if (g_optChapStats) ChapStatsPrefetchFaces();
+	if (!TabAvatarPrefetch(TabBoardEnabled() || g_chapStatsSettings.enabled, TabAvatarBoardAccounts)) return;
+	if (g_chapStatsSettings.enabled) ChapStatsPrefetchFaces();
 }
 
 // ---- paint -------------------------------------------------------------------
@@ -40775,9 +40688,9 @@ static void ChapStatsAvatarPrefetch() {
 // quiet-band scale wants a slightly different px. Returning false blanked the
 // whole panel for the entire load after a one-step shrink.
 static bool ChapStatsEnsureFonts(int sc, bool allowCreate) {
-	const int pxT = HudScalePxPanel(21, sc, g_optChapStatsResScale);
-	const int pxN = HudScalePxPanel(16, sc, g_optChapStatsResScale);
-	const int pxS = HudScalePxPanel(12, sc, g_optChapStatsResScale);
+	const int pxT = HudScalePxPanel(21, sc, g_chapStatsSettings.resScale);
+	const int pxN = HudScalePxPanel(16, sc, g_chapStatsSettings.resScale);
+	const int pxS = HudScalePxPanel(12, sc, g_chapStatsSettings.resScale);
 	if (g_csFonts.title && g_csFonts.name && g_csFonts.number && g_csFonts.smallId
 		&& g_csFontEpoch == g_sktFontEpoch) {
 		if (g_csFonts.titlePx == pxT && g_csFonts.namePx == pxN && g_csFonts.smallPx == pxS)
@@ -40799,8 +40712,8 @@ static bool ChapStatsEnsureFonts(int sc, bool allowCreate) {
 }
 
 static bool ChapStatsScoreHudEnsureFonts(int sc, bool allowCreate) {
-	const int pxN = HudScalePxPanel(16, sc, g_optChapStatsResScale);
-	const int pxS = HudScalePxPanel(12, sc, g_optChapStatsResScale);
+	const int pxN = HudScalePxPanel(16, sc, g_chapStatsSettings.resScale);
+	const int pxS = HudScalePxPanel(12, sc, g_chapStatsSettings.resScale);
 	if (g_csScoreFontNum && g_csScoreFontSmall && g_csScoreFontEpoch == g_sktFontEpoch) {
 		if (g_csScorePxNum == pxN && g_csScorePxSmall == pxS) return true;
 		if (!allowCreate) return true;
@@ -40817,7 +40730,7 @@ static bool ChapStatsScoreHudEnsureFonts(int sc, bool allowCreate) {
 
 static ChapStatsScoreParts ChapStatsScoreOf(const ChapStatsRec& r) {
 	return ChapStatsComputeScore(r, g_csScore,
-		{ g_optChapStatsKills, g_optChapStatsSi, g_optChapStatsDmg, g_optChapStatsTeam, g_optChapStatsSpecial });
+		{ g_chapStatsSettings.kills, g_chapStatsSettings.specialInfected, g_chapStatsSettings.damage, g_chapStatsSettings.team, g_chapStatsSettings.special });
 }
 
 static int ChapStatsScoreTotal(const ChapStatsRec& r) {
@@ -40919,7 +40832,7 @@ static bool ChapStatsPaint(bool quiet) {
 	if (live && (loading || !inGame)) return false;
 	if (quiet && !inGame && !EngConnected()) return false;
 	// [6] 过图显示 only gates the settle snapshot, not hold-key / menu preview.
-	if (quiet && g_chapStatsView == 2) return false;
+	if (quiet && g_chapStatsSettings.view == 2) return false;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh) || sw < 320 || sh < 240) return false;
 	const DWORD now = GetTickCount();
@@ -40934,16 +40847,16 @@ static bool ChapStatsPaint(bool quiet) {
 	const int page = ChapStatsResolvePage(elapsed);
 
 	int selfUid = 0;
-	if (quiet && g_chapStatsView == 1) {
+	if (quiet && g_chapStatsSettings.view == 1) {
 		const int local = EngLocal();
 		PlayerInfo pi{};
 		if (local > 0 && EngPlayerInfo(local, &pi)) selfUid = pi.userid;
 	}
 
 	const ChapStatsPanelView panel{
-		g_csStyle, g_csFonts, g_csScore, ChapStatsPageSettings(),
-		g_chapStatsLayout, g_chapStatsMaxRows, g_chapStatsScale, g_chapStatsView,
-		g_optChapStatsResScale, g_localUserId, ChapStatsPageMs(), g_csPageManual >= 0,
+		g_chapStatsSettings.style, g_csFonts, g_csScore, ChapStatsPageSettings(),
+		g_chapStatsSettings.layout, g_chapStatsSettings.maxRows, g_chapStatsSettings.scale, g_chapStatsSettings.view,
+		g_chapStatsSettings.resScale, g_localUserId, ChapStatsPageMs(), g_csPageManual >= 0,
 		ChapStatsEnsureFonts, ChapStatsPlaceLine, ChapStatsAvatarOrFace
 	};
 	return ChapStatsDrawPanel(S, panel, selfUid, page, elapsed, quiet, live, inGame, loading, sw, sh);
@@ -41040,27 +40953,27 @@ static void ChapStatsScoreHudNudgeScreen(int dx, int dy) {
 	if (!dx && !dy) return;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh) || sw < 320 || sh < 240) return;
-	const int sc = HudClampScale(g_chapStatsScoreHudScale);
-	const auto U = [&](int v) { return HudScalePxPanel(v, sc, g_optChapStatsResScale); };
+	const int sc = HudClampScale(g_chapStatsSettings.scoreHudScale);
+	const auto U = [&](int v) { return HudScalePxPanel(v, sc, g_chapStatsSettings.resScale); };
 	const int panelW = U(340);
 	const int panelH = U(42) + 4 * (U(34) + U(5));
 	const int minX = U(8), minY = U(8);
 	const int maxX = (sw - U(8) - panelW > minX) ? sw - U(8) - panelW : minX;
 	const int maxY = (sh - U(8) - panelH > minY) ? sh - U(8) - panelH : minY;
-	if (!g_chapStatsScoreHudAbs) {
-		g_chapStatsScoreHudOffX = sw * 70 / 100;
-		g_chapStatsScoreHudOffY = sh * 31 / 100;
-		g_chapStatsScoreHudAbs = true;
+	if (!g_chapStatsSettings.scoreHudAbs) {
+		g_chapStatsSettings.scoreHudOffX = sw * 70 / 100;
+		g_chapStatsSettings.scoreHudOffY = sh * 31 / 100;
+		g_chapStatsSettings.scoreHudAbs = true;
 	}
-	g_chapStatsScoreHudOffX = PsClamp(g_chapStatsScoreHudOffX + dx, minX, maxX);
-	g_chapStatsScoreHudOffY = PsClamp(g_chapStatsScoreHudOffY + dy, minY, maxY);
+	g_chapStatsSettings.scoreHudOffX = PsClamp(g_chapStatsSettings.scoreHudOffX + dx, minX, maxX);
+	g_chapStatsSettings.scoreHudOffY = PsClamp(g_chapStatsSettings.scoreHudOffY + dy, minY, maxY);
 	g_settingsDirty = true;
 	g_settingsSaveAt = GetTickCount() + 400u;
 }
 
 static void ChapStatsScoreHudPaint() {
 	const bool preview = HudMenuPage(kMenuPageChapStatsScoreHud);
-	const bool active = g_optChapStatsScoreHud && g_optChapStats && g_optChapStatsScore;
+	const bool active = g_chapStatsSettings.scoreHud && g_chapStatsSettings.enabled && g_chapStatsSettings.score;
 	const bool peer = HudLayoutPeer(active, kMenuPageChapStatsScoreHud);
 	if (!active) ChapStatsScoreHudClear();
 	if ((!active && !preview) || HudCustomHidden() || !g_run.load(std::memory_order_relaxed)
@@ -41072,14 +40985,14 @@ static void ChapStatsScoreHudPaint() {
 	if (!MenuEnsureSurf()) return;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh) || sw < 320 || sh < 240) return;
-	const int sc = HudClampScale(g_chapStatsScoreHudScale);
+	const int sc = HudClampScale(g_chapStatsSettings.scoreHudScale);
 	if (!ChapStatsScoreHudEnsureFonts(sc, true)) return;
-	const auto U = [&](int v) { return HudScalePxPanel(v, sc, g_optChapStatsResScale); };
+	const auto U = [&](int v) { return HudScalePxPanel(v, sc, g_chapStatsSettings.resScale); };
 	const int panelW = U(340), totalH = U(42), rowH = U(34), gap = U(5);
 	const int stackH = totalH + 4 * (rowH + gap);
 	int x = 0, y = 0;
-	if (g_chapStatsScoreHudAbs) {
-		HudPlaceAbs(sw, sh, panelW, stackH, g_chapStatsScoreHudOffX, g_chapStatsScoreHudOffY, &x, &y);
+	if (g_chapStatsSettings.scoreHudAbs) {
+		HudPlaceAbs(sw, sh, panelW, stackH, g_chapStatsSettings.scoreHudOffX, g_chapStatsSettings.scoreHudOffY, &x, &y);
 	} else {
 		x = sw * 70 / 100;
 		y = sh * 31 / 100;
@@ -45218,7 +45131,7 @@ static std::atomic_bool g_damageEventsPending{false};
 static bool FeedbackFriendlyDamageEventAllowed(int localEnt,int localTeam,int victimEnt,int victimTeam,int attackerEnt,int damage){
  return localTeam==2&&attackerEnt==localEnt&&skeeto_damage::IsFriendlyFireDamage(victimEnt,victimTeam,attackerEnt,localTeam,damage);
 }
-static bool DamageEventQueueWanted(){return g_optFf||g_optWorldFriendlyFire||g_optWorldFriendlyFireDmgNum||g_optDamageSourceHud||g_optFriendlyFireHud||g_optChapStats;}
+static bool DamageEventQueueWanted(){return g_optFf||g_optWorldFriendlyFire||g_optWorldFriendlyFireDmgNum||g_optDamageSourceHud||g_optFriendlyFireHud||g_chapStatsSettings.enabled;}
 static bool DamageEventQueuePending(){return g_damageEventsPending.load(std::memory_order_acquire);}
 static void EnqueueDamageEvent(void* ev, bool siDeath = false){
  if(g_optPauseSampling||(siDeath ? !g_optClientDmgNum : !DamageEventQueueWanted())||!ev)return;DamageEventRecord r{};r.sampledAt=GetTickCount();
@@ -49140,7 +49053,7 @@ static void DrainDamageEventQueue(bool allowChapterSettle) {
 
 		const bool friendlyFire = skeeto_damage::IsFriendlyFireDamage(
 			victimEnt, victimTeam, attackerEnt, attackerTeam, event.damage);
-		if (friendlyFire && g_optChapStats) {
+		if (friendlyFire && g_chapStatsSettings.enabled) {
 			if (attackerUserId > 0) ChapStatsBumpDamage(attackerUserId, event.damage);
 			if (victimInfo.userid > 0) ChapStatsBumpTakenDamage(victimInfo.userid, event.damage);
 		}
@@ -50275,13 +50188,13 @@ static void HandleEvent(void* ev) {
 		--g_evtLogLeft;
 		Log("evt #%ld '%s'", (long)g_fireCalls, n);
 	}
-	if(g_optMainMenuUi && g_optMainUiBattleArchive && g_optChapStats
+	if(g_optMainMenuUi && g_optMainUiBattleArchive && g_chapStatsSettings.enabled
 		&& (!strcmp(n,"map_transition") || !strcmp(n,"finale_win")
 			|| !strcmp(n,"finale_vehicle_leaving")))
 		g_mainUiBattlePending = true;
 	// Rescue/finale escapes often leave the session before the next Paint; capture
 	// on the game thread once so the battle archive still gets the rescue chapter.
-	if(g_mainUiBattlePending && g_optChapStats
+	if(g_mainUiBattlePending && g_chapStatsSettings.enabled
 		&& (!strcmp(n,"finale_win") || !strcmp(n,"finale_vehicle_leaving"))) {
 		ChapStatsRefreshPlayers();
 		MainUiHubCaptureLive(0);
@@ -50292,11 +50205,11 @@ static void HandleEvent(void* ev) {
 	if (n && (!strcmp(n, "mission_lost")
 		|| !strcmp(n, "map_transition") || !strcmp(n, "round_end")))
 		LaserRoundRequestClear();
-	if (g_optChapStats) ChapStatsOnEvent(n, ev); // counters only; returns at once when off
+	if (g_chapStatsSettings.enabled) ChapStatsOnEvent(n, ev); // counters only; returns at once when off
 	// A pending old-chapter freeze must precede timing reset on round_start.
 	if(!strcmp(n,"round_start") || !strcmp(n,"game_newmap")) {
 		g_mainUiBattlePending = false;
-		if(g_optMainMenuUi && g_optMainUiBattleArchive && g_optChapStats) {
+		if(g_optMainMenuUi && g_optMainUiBattleArchive && g_chapStatsSettings.enabled) {
 			g_mainUiBattleStart=GetTickCount();g_mainUiBattleCaptured=false;
 		}
 	}

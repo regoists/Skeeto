@@ -42,7 +42,9 @@ def main(export_preview=False):
     timing = hub.split(' // Retire timing once on disable;')[1].split(' if(!show)return;')[0]
     timing = timing[timing.index('\n'):]
     source = '''
-static bool g_optMainMenuUi=true,g_optMainUiBattleArchive=true,g_optChapStats=true,g_mainUiInGame=true,g_mainUiLoading=false,g_mainUiBattleCaptured=false;
+#include "skeeto_chapstats_settings.h"
+ChapStatsSettings g_chapStatsSettings{true};
+static bool g_optMainMenuUi=true,g_optMainUiBattleArchive=true,g_mainUiInGame=true,g_mainUiLoading=false,g_mainUiBattleCaptured=false;
 static unsigned long g_mainUiBattleStart=0;
 static void Timing(unsigned long now){
 ''' + timing + '}\n' + r'''

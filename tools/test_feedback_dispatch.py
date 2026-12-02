@@ -49,7 +49,9 @@ static DWORD g_paintTid = 0, g_lastHitFeedbackAt = 0;
 static void* g_engine = (void*)1;
 static bool EngInGame() { return true; }
 static bool EngDrawingLoading() { return false; }
-static bool g_optWorldFriendlyFire = false, g_optDamageSourceHud = false, g_optChapStats = false;
+#include "skeeto_chapstats_settings.h"
+ChapStatsSettings g_chapStatsSettings{};
+static bool g_optWorldFriendlyFire = false, g_optDamageSourceHud = false;
 static bool g_optWorldFriendlyFireDmgNum = false, g_optFriendlyFireHud = false;
 static int g_damageSourceHudMode = 0;
 static unsigned ffStatEvents = 0, worldFfEvents = 0, damageSourceEvents = 0;
@@ -417,7 +419,7 @@ static bool ExtraCase(int test) {
         TestEvent e{103,1,10}; EnqueueDamageEvent(&e); DrainDamageEventQueue();
         ok &= Check(bars==1 && ffHits==1 && traceCalls==0 && eyeSamples==1,"direct FF event is independent of SI aim/range attribution");
     } else if(test==46) {
-        g_optChapStats=g_optWorldFriendlyFire=g_optDamageSourceHud=true;
+        g_chapStatsSettings.enabled=g_optWorldFriendlyFire=g_optDamageSourceHud=true;
         TestEvent e{101,3,12}; EnqueueDamageEvent(&e); DrainDamageEventQueue();
         ok &= Check(ffStatEvents==1 && lastFfStatUid==103 && lastFfStatDamage==12
             && worldFfEvents==1 && lastWorldAttacker==3
@@ -438,7 +440,7 @@ static bool ExtraCase(int test) {
         ok &= Check(damageSourceEvents==1 && lastDamageSourceAttacker==2,
             "all-source damage HUD includes infected attackers");
     } else if(test==50) {
-        g_optChapStats=true;g_optWorldFriendlyFireDmgNum=true;g_optFriendlyFireHud=true;
+        g_chapStatsSettings.enabled=true;g_optWorldFriendlyFireDmgNum=true;g_optFriendlyFireHud=true;
         TestEvent e{103,1,15};EnqueueDamageEvent(&e);DrainDamageEventQueue();
         ok &= Check(ffStatEvents==1 && lastFfStatUid==101 && lastFfStatDamage==15
             && ffTakenStatEvents==1 && lastFfTakenUid==103 && lastFfTakenDamage==15,
