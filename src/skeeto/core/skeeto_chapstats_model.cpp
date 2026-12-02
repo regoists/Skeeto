@@ -6,6 +6,9 @@
 
 static ChapStatsSet g_csLive{};
 static ChapStatsSet g_csSnap{};
+static ChapStatsSnapshotInfo g_csSnapshot{};
+static bool g_csFreezePending = false;
+static bool g_csFrozenThisRound = false;
 
 ChapStatsSet& ChapStatsLiveRecords() { return g_csLive; }
 ChapStatsSet& ChapStatsFrozenRecords() { return g_csSnap; }
@@ -14,6 +17,56 @@ void ChapStatsSetClear(ChapStatsSet& s) {
 	s.n = 0;
 }
 
+
+const ChapStatsSnapshotInfo& ChapStatsSnapshot() { return g_csSnapshot; }
+
+void ChapStatsSnapshotReset() {
+	ChapStatsSetClear(g_csSnap);
+	g_csSnapshot = {};
+	ChapStatsSnapshotNextRound();
+}
+
+void ChapStatsSnapshotRequest() {
+	// An expired snapshot permits the next map transition even without round_start.
+	if (g_csFrozenThisRound && (g_csSnapshot.valid || g_csFreezePending)) return;
+	g_csFrozenThisRound = true;
+	g_csFreezePending = true;
+}
+
+bool ChapStatsSnapshotPending() { return g_csFreezePending; }
+
+void ChapStatsSnapshotConsumeRequest() {
+	g_csFreezePending = false;
+}
+
+void ChapStatsSnapshotNextRound() {
+	g_csFrozenThisRound = false;
+	g_csFreezePending = false;
+}
+
+void ChapStatsSnapshotDiscardAttempt() {
+	g_csFreezePending = false;
+	g_csFrozenThisRound = true;
+}
+
+void ChapStatsSnapshotMarkFrozen(uint32_t now) {
+	g_csSnapshot.valid = true;
+	g_csSnapshot.frozenAt = now;
+}
+
+void ChapStatsSnapshotSetLocation(const char* map, const wchar_t* campaign, const wchar_t* chapter) {
+	strncpy_s(g_csSnapshot.map, map, _TRUNCATE);
+	wcsncpy_s(g_csSnapshot.campaign, campaign, _TRUNCATE);
+	wcsncpy_s(g_csSnapshot.chapter, chapter, _TRUNCATE);
+}
+
+bool ChapStatsSnapshotExpire(uint32_t now) {
+	if (!g_csSnapshot.valid || static_cast<int32_t>(now - g_csSnapshot.frozenAt) <= 1500)
+		return false;
+	g_csSnapshot.valid = false;
+	g_csFrozenThisRound = false;
+	return true;
+}
 
 bool ChapStatsRecAny(const ChapStatsRec& r) {
 	for (int i = 0; i < kCsStatN; ++i)

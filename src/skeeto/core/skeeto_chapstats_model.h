@@ -6,7 +6,7 @@ enum {
 	kCsCi = 0, kCsSmoker, kCsBoomer, kCsHunter, kCsSpitter, kCsJockey, kCsCharger,
 	kCsTank, kCsWitch, kCsHs,
 	kCsPinned, kCsIncap, kCsDeath, kCsRevive, kCsDefib, kCsHeal, kCsRescue,
-	// Special ops (counted only while g_optChapStatsSpecial is on)
+	// Special ops (counted only while the special statistics page is enabled)
 	kCsMeleeSi, kCsSkeet, kCsMeleeSkeet, kCsCrownMelee, kCsTongueCut, kCsChargerLevel,
 	kCsFfDamage, kCsFfDamageTaken,
 	kCsTankDmg, kCsWitchDmg,    // checkpoint damage; scored on dmg page
@@ -73,6 +73,24 @@ void ChapStatsUniqueNames(ChapStatsSet& records);
 void ChapStatsInvalidateNameFit();
 void ChapStatsFreezeRecords();
 void ChapStatsAddDamage(ChapStatsRec& record, int stat, int damage);
+
+struct ChapStatsSnapshotInfo {
+	bool valid;
+	uint32_t frozenAt;
+	char map[64];
+	wchar_t campaign[64], chapter[64];
+};
+
+const ChapStatsSnapshotInfo& ChapStatsSnapshot();
+void ChapStatsSnapshotReset();
+void ChapStatsSnapshotRequest();
+bool ChapStatsSnapshotPending();
+void ChapStatsSnapshotConsumeRequest();
+void ChapStatsSnapshotNextRound();
+void ChapStatsSnapshotDiscardAttempt();
+void ChapStatsSnapshotMarkFrozen(uint32_t now);
+void ChapStatsSnapshotSetLocation(const char* map, const wchar_t* campaign, const wchar_t* chapter);
+bool ChapStatsSnapshotExpire(uint32_t now);
 
 int ChapStatsKills(const ChapStatsRec& record);
 int ChapStatsDmgScoreCents(const ChapStatsRec& record, const ChapStatsScoreW& weights);

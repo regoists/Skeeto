@@ -138,7 +138,7 @@ This table is the single maintained place for file responsibilities and search e
 | VGUI panel access | `core/skeeto_vgui_panel.cpp/.h` 持有面板调用、方法缓存、身份读取和停放恢复 | `HudVguiMethod` / `HudVguiPanelIdentity` |
 | 原生 HUD 隐藏 | `core/skeeto_stock_hud.cpp/.h` 持有开关配置、面板搜索预算、停放集合和故障恢复。总线从 Paint、编号菜单和地图生命周期调用 | `HudHideTick` / `HudHideToggle` / `HudHideInvalidate` |
 | TAB / chapter Steam avatars | `core/skeeto_tab_avatar.cpp/.h` 持有共享轮询、缓存和上传，Paint 提供候选账号 | `TabAvatarPrefetch` / `TabAvatarUploadTick` |
-| Chapter statistics records and scoring | `core/skeeto_chapstats_model.cpp/.h` 持有固定容量的实时记录与结算快照，计算合并与分值；事件解析和身份采集仍由总线调度 | `ChapStatsFindLiveRecord` / `ChapStatsFreezeRecords` / `ChapStatsComputeScore` |
+| Chapter statistics records and scoring | `core/skeeto_chapstats_model.cpp/.h` 持有固定容量的实时记录与结算快照，管理冻结请求、快照标识与过期，计算合并与分值；事件解析、身份采集和原生面板释放仍由总线调度 | `ChapStatsFindLiveRecord` / `ChapStatsFreezeRecords` / `ChapStatsComputeScore` |
 | Chapter statistics settings | `core/skeeto_chapstats_settings.cpp/.h` 持有默认值、选项、INI 解析和序列化，复用面板样式解析 | `ChapStatsResetSettings` / `ChapStatsLoadSetting` / `ChapStatsSaveSettings` |
 | Chapter statistics display state | `core/skeeto_chapstats_display.cpp/.h` 持有按键显示、名单刷新节流与手动分页；总线保留引擎门控与刷新调用 | `ChapStatsBeginHold` / `ChapStatsDisplayReset` / `ChapStatsResolvePage` |
 | Custom chapter stats panel | `core/skeeto_chapstats_panel.cpp/.h` 负责页签、行过滤、排序和五种布局绘制；总线负责绘制门控、字体预热和 Steam 头像调度 | `ChapStatsPageCount` / `ChapStatsDrawPanel` |

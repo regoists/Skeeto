@@ -13,7 +13,7 @@
 | `proxy_physical` | `skeeto_proxy.cpp` 行数 | **5**（DllMain → `ClientRuntimeDllMain`） | 总线入口保持极薄 |
 | `expanded_tu` | proxy + 直接或嵌套的 `skeeto_*.inc` 展开（度量脚本口径） | **5** | 入口薄度的回归指标 |
 | `feature_incs` | 被 proxy 吸入的功能 `.inc` 数 | **0** | 0（生成物除外） |
-| `bus_physical` / `bus_expanded_tu` | `skeeto_client_runtime.cpp` 物理行数 / 按同一口径展开 | **51,182 / 51,182** | 主度量，随完整模块迁出降至 ≤12k 级 |
+| `bus_physical` / `bus_expanded_tu` | `skeeto_client_runtime.cpp` 物理行数 / 按同一口径展开 | **51,155 / 51,155** | 主度量，随完整模块迁出降至 ≤12k 级 |
 | `bridge` | `skeeto_proxy_bridge.h` | 引擎与 Surface 各有契约头。已清理无外部消费者的声明及模块头中的重复声明，菜单与部分共享状态仍经桥接 | 只留跨 TU 内核符号 |
 
 检查结构进度时，以 `bus_expanded_tu` 为主，并记录每次迁出的状态、入口、清理及设置归属。基线 `1afbe27` 的 proxy 为 71,156 个物理行，核心 DLL 编译源从 12 个增至 71 个。度量脚本展开匹配的 `.inc`。主菜单首页绘制和动作分发已独立编译。按该脚本口径，主运行文件的功能 `.inc` 已全部迁出。`build.bat` 通过 MSBuild 追踪编译和链接输入，核心源清单在 `Skeeto.Core.vcxproj`。
@@ -88,7 +88,7 @@
 | `skeeto_tab_board_state.cpp/.h` | **已链接**，持有 TAB 显示配置、事件击杀和章节采样账本 |
 | `skeeto_tab_input.cpp/.h` | **已链接**，持有 TAB 开关、双击设置及两组绑定状态，按现有游戏线程路径切换 Skeeto 面板和原生计分板。定向验证为 `tools/test_tab_input.py` |
 | `skeeto_chapstats_settings.cpp/.h` | **已链接**，持有章节统计选项、默认值、INI 解析和序列化 |
-| `skeeto_chapstats_model.cpp/.h` | **已链接**，持有章节统计记录与结算快照，负责槽位、同名处理、快照合并和计分 |
+| `skeeto_chapstats_model.cpp/.h` | **已链接**，持有章节统计记录与结算快照，负责槽位、同名处理、快照合并、冻结请求、章节标识和计分。总线保留事件接线、Paint 补采集和原生面板释放顺序 |
 | `skeeto_chapstats_native.cpp/.h` | **已链接**，持有原生章节结算主体的发现、停放和恢复状态。定向验证为 `tools/test_chapstats_native.py` |
 | `skeeto_chapstats_display.cpp/.h` | **已链接**，持有按住、名单刷新节流和手动分页状态。总线保留命令门控、快照生命周期与 Paint 顺序。 |
 | `skeeto_chapstats_panel.cpp/.h` | **已链接**，负责章节页签、行排序和五种自定义布局。事件采集、字体预热和本地备用头像仍在总线。定向验证为 `tools/test_chapstats_pages.py` |

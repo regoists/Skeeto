@@ -39799,16 +39799,9 @@ static constexpr DWORD kCsScoreToastLifeMs = 2800;
 struct ChapStatsScoreToast { int delta, kind, stat, detail; DWORD born; };
 static ChapStatsScoreToast g_csScoreToast[kCsScoreToastMax]{};
 static int g_csScoreToastN = 0;
-static bool g_csSnapValid = false;
-static DWORD g_csSnapAt = 0;
-static char g_csSnapMap[64] = {};
-static wchar_t g_csSnapCampaign[64] = {};
-static wchar_t g_csSnapChapter[64] = {};
 static DWORD g_csWarmSnapAt = 0;
 static int g_csWarmLayout = -1, g_csWarmScale = -1, g_csWarmRows = -1;
 static int g_csWarmRes = -1, g_csWarmRawPct = -1, g_csWarmEpoch = -1;
-static bool g_csFreezePending = false;
-static bool g_csFrozenThisRound = false;
 static int g_csTankDupUid[4] = {};
 static DWORD g_csTankDupAt[4] = {};
 static int g_csTankDupNext = 0;
@@ -39891,17 +39884,10 @@ static void ChapStatsClearAll() {
 	g_mainUiBattlePending = false;
 	ChapStatsScoreHudClear();
 	ChapStatsSetClear(ChapStatsLiveRecords());
-	ChapStatsSetClear(ChapStatsFrozenRecords());
-	g_csSnapValid = false;
-	g_csSnapAt = 0;
-	g_csSnapMap[0] = 0;
-	g_csSnapCampaign[0] = 0;
-	g_csSnapChapter[0] = 0;
+	ChapStatsSnapshotReset();
 	g_csWarmSnapAt = 0;
 	g_csWarmLayout = g_csWarmScale = g_csWarmRows = -1;
 	g_csWarmRes = g_csWarmRawPct = g_csWarmEpoch = -1;
-	g_csFreezePending = false;
-	g_csFrozenThisRound = false;
 	ChapStatsNativeDisarm();
 	ChapStatsDisplayReset();
 	memset(g_csTankDupUid, 0, sizeof(g_csTankDupUid));
@@ -40000,15 +39986,6 @@ static bool ChapStatsTankDup(int tankUid) {
 	g_csTankDupAt[k] = now;
 	g_csTankDupNext = k + 1;
 	return false;
-}
-
-static void ChapStatsRequestFreeze() {
-	// One freeze per settle. After the snapshot is cleared (next chapter live),
-	// FrozenThisRound must not block the next map_transition — round_start can be
-	// missed across a level change, which previously left only the first map working.
-	if (g_csFrozenThisRound && (g_csSnapValid || g_csFreezePending)) return;
-	g_csFrozenThisRound = true;
-	g_csFreezePending = true;
 }
 
 // Paint ~2 Hz: absolute checkpoint ledger for base kills / incap / death / revive / FF caused.
@@ -40305,11 +40282,10 @@ static void ChapStatsOnEvent(const char* n, void* ev) {
 		} else if (!strcmp(n, "round_start")) {
 			// Data-only freeze if Paint has not run yet — never WarmFonts / face
 			// bind on the event thread (Surface / material work stays on Paint).
-			if (g_csFreezePending) ChapStatsFreezeData(false);
+			if (ChapStatsSnapshotPending()) ChapStatsFreezeData(false);
 			ChapStatsScoreHudClear();
 			ChapStatsSetClear(ChapStatsLiveRecords());
-			g_csFrozenThisRound = false;
-			g_csFreezePending = false;
+			ChapStatsSnapshotNextRound();
 			memset(g_csTankDupUid, 0, sizeof(g_csTankDupUid));
 		}
 		return;
@@ -40323,13 +40299,12 @@ static void ChapStatsOnEvent(const char* n, void* ev) {
 		}
 		return;
 	case 'm':
-		if (!strcmp(n, "map_transition")) ChapStatsRequestFreeze();
+		if (!strcmp(n, "map_transition")) ChapStatsSnapshotRequest();
 		else if (!strcmp(n, "mission_lost")) {
 			// Wipe: this attempt is not settled; the restart's round_start clears it.
 			ChapStatsScoreHudClear();
 			ChapStatsSetClear(ChapStatsLiveRecords());
-			g_csFreezePending = false;
-			g_csFrozenThisRound = true; // nothing to freeze until the next round_start
+			ChapStatsSnapshotDiscardAttempt();
 		}
 		return;
 	default:
@@ -40494,7 +40469,7 @@ static int ChapStatsAvatarOrFace(uint32_t acct, int ch, bool quiet) {
 }
 
 static void ChapStatsFreezeData(bool refreshPlayers) {
-	g_csFreezePending = false;
+	ChapStatsSnapshotConsumeRequest();
 	// Paint owns engine/entity reads. The round_start fallback can only freeze
 	// the already cached player records before clearing the next round's state.
 	if (refreshPlayers) ChapStatsRefreshPlayers();
@@ -40503,15 +40478,14 @@ static void ChapStatsFreezeData(bool refreshPlayers) {
 		g_mainUiBattlePending = false;
 	}
 	ChapStatsFreezeRecords();
-	g_csSnapValid = true;
-	g_csSnapAt = GetTickCount();
+	ChapStatsSnapshotMarkFrozen(GetTickCount());
 	g_csWarmSnapAt = 0;
 	g_csWarmLayout = g_csWarmScale = g_csWarmRows = -1;
 	g_csWarmRes = g_csWarmRawPct = g_csWarmEpoch = -1;
 	ChapStatsNativeDisarm();
-	strncpy(g_csSnapMap, g_elimLastMap, sizeof(g_csSnapMap) - 1);
-	g_csSnapMap[sizeof(g_csSnapMap) - 1] = 0;
-	MapHudCopyDisplayNames(g_elimLastMap, g_csSnapCampaign, 64, g_csSnapChapter, 64);
+	wchar_t campaign[64], chapter[64];
+	MapHudCopyDisplayNames(g_elimLastMap, campaign, 64, chapter, 64);
+	ChapStatsSnapshotSetLocation(g_elimLastMap, campaign, chapter);
 	// Account for the next chapter immediately — do not wait for round_start.
 	// Human userid is stable across maps; bots get new userids — both must wipe.
 	ChapStatsSetClear(ChapStatsLiveRecords());
@@ -40524,13 +40498,13 @@ static void ChapStatsFreezeData(bool refreshPlayers) {
 
 // Paint / Tick only: fonts + face binds. Never call from FireGameEvent.
 static void ChapStatsWarmAfterFreeze() {
-	if (!g_csSnapValid) return;
+	if (!ChapStatsSnapshot().valid) return;
 	bool needFace = (g_csFaceEpoch != g_sktFontEpoch);
 	if (!needFace) {
 		for (int i = 0; i < 8; ++i)
 			if (g_csFaceTex[i] < 0) { needFace = true; break; }
 	}
-	const bool configChanged = g_csWarmSnapAt != g_csSnapAt || g_csWarmLayout != g_chapStatsSettings.layout
+	const bool configChanged = g_csWarmSnapAt != ChapStatsSnapshot().frozenAt || g_csWarmLayout != g_chapStatsSettings.layout
 		|| g_csWarmScale != g_chapStatsSettings.scale || g_csWarmRows != g_chapStatsSettings.maxRows
 		|| g_csWarmRes != (g_chapStatsSettings.resScale ? 1 : 0)
 		|| g_csWarmRawPct != g_hudResolutionScaleRawPct || g_csWarmEpoch != g_sktFontEpoch;
@@ -40540,7 +40514,7 @@ static void ChapStatsWarmAfterFreeze() {
 	const bool fontReady = (needFont || configChanged) ? ChapStatsWarmFonts() : true;
 	if (needFace) ChapStatsPrefetchFaces();
 	if (!fontReady) return;
-	g_csWarmSnapAt = g_csSnapAt;
+	g_csWarmSnapAt = ChapStatsSnapshot().frozenAt;
 	g_csWarmLayout = g_chapStatsSettings.layout;
 	g_csWarmScale = g_chapStatsSettings.scale;
 	g_csWarmRows = g_chapStatsSettings.maxRows;
@@ -40561,7 +40535,7 @@ static void ChapStatsFreeze() {
 }
 
 static bool ChapStatsQuietWanted() {
-	return g_chapStatsSettings.enabled && g_csSnapValid && !HudCustomHidden()
+	return g_chapStatsSettings.enabled && ChapStatsSnapshot().valid && !HudCustomHidden()
 		&& g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
 }
 
@@ -40576,23 +40550,23 @@ static void ChapStatsTick() {
 	const ChapStatsSet& liveRecords = ChapStatsLiveRecords();
 	if (!g_chapStatsSettings.enabled) {
 		g_mainUiBattlePending = false;
-		if (liveRecords.n || g_csSnapValid || ChapStatsHeld() || g_csFreezePending)
+		if (liveRecords.n || ChapStatsSnapshot().valid || ChapStatsHeld() || ChapStatsSnapshotPending())
 			ChapStatsClearAll();
 		return;
 	}
 	if (!g_engine || !EngConnected()) {
 		g_mainUiBattlePending = false;
-		if (liveRecords.n || g_csSnapValid || ChapStatsHeld() || g_csFreezePending)
+		if (liveRecords.n || ChapStatsSnapshot().valid || ChapStatsHeld() || ChapStatsSnapshotPending())
 			ChapStatsClearAll();
 		return;
 	}
 	// Drain copied PHC damage before the chapter snapshot freezes; no entity reads
 	// happen on the event callback. A pending settle may resolve its final queue
 	// while the old chapter is leaving the in-game state.
-	if (g_csFreezePending && DamageEventQueuePending()) DrainDamageEventQueue(true);
+	if (ChapStatsSnapshotPending() && DamageEventQueuePending()) DrainDamageEventQueue(true);
 	// Freeze ASAP (even mid-load / !inGame): map_transition may be followed by
 	// loading before another in-game Paint, and round_start would wipe live data.
-	if (g_csFreezePending) ChapStatsFreeze();
+	if (ChapStatsSnapshotPending()) ChapStatsFreeze();
 	// Finale / rescue escapes have no map_transition freeze. Event may already
 	// have captured; Paint retries once if the roster was not ready yet.
 	if (g_mainUiBattlePending) {
@@ -40601,13 +40575,11 @@ static void ChapStatsTick() {
 		g_mainUiBattlePending = false;
 	}
 	// Event-thread FreezeData leaves fonts/faces cold — warm while still in-game.
-	if (g_csSnapValid && EngInGame() && !EngDrawingLoading())
+	if (ChapStatsSnapshot().valid && EngInGame() && !EngDrawingLoading())
 		ChapStatsWarmAfterFreeze();
 	if (!EngInGame() || EngDrawingLoading()) return;
-	if (g_csSnapValid && !g_hudPostMissionQuiet
-		&& (LONG)(GetTickCount() - g_csSnapAt) > 1500) {
-		g_csSnapValid = false;
-		g_csFrozenThisRound = false; // next chapter's map_transition may freeze again
+	if (ChapStatsSnapshot().valid && !g_hudPostMissionQuiet
+		&& ChapStatsSnapshotExpire(GetTickCount())) {
 		ChapStatsNativeDisarm();
 		ChapStatsSetClear(ChapStatsFrozenRecords());
 		ChapStatsNativeReleaseIfTracked();
@@ -40618,7 +40590,7 @@ static void ChapStatsTransitionPaint(int mode) {
 	if (!g_chapStatsSettings.enabled) return;
 	const int bits = mode & (kPaintUiPanels | kPaintInGamePanels);
 	if (!bits) return;
-	if (!g_csSnapValid) return;
+	if (!ChapStatsSnapshot().valid) return;
 	const bool loading = g_engine && EngDrawingLoading();
 	const bool inGame = g_engine && EngInGame();
 	const bool gameUi = g_paintGameUiVisible.load(std::memory_order_relaxed);
@@ -40721,17 +40693,18 @@ static int ChapStatsScoreTotal(const ChapStatsRec& r) {
 // Vertical survivor cards. Same snapshot data as the table; layout only.
 // Paint thread, only while the chapter panel is actually drawing.
 static void ChapStatsPlaceLine(bool live, int humans, int bots, wchar_t* out, int outCap) {
+	const auto& snapshot = ChapStatsSnapshot();
 	wchar_t campaign[64]{}, level[64]{};
 	if (live)
 		MapHudCopyDisplayNames(g_elimLastMap, campaign, 64, level, 64);
 	else {
-		wcsncpy_s(campaign, g_csSnapCampaign, _TRUNCATE);
-		wcsncpy_s(level, g_csSnapChapter, _TRUNCATE);
+		wcsncpy_s(campaign, snapshot.campaign, _TRUNCATE);
+		wcsncpy_s(level, snapshot.chapter, _TRUNCATE);
 		if (!campaign[0] && !level[0])
-			MapHudCopyDisplayNames(g_csSnapMap, campaign, 64, level, 64);
+			MapHudCopyDisplayNames(snapshot.map, campaign, 64, level, 64);
 	}
 	char stem[64]{};
-	MapHudStem(live ? g_elimLastMap : g_csSnapMap, stem, 64);
+	MapHudStem(live ? g_elimLastMap : snapshot.map, stem, 64);
 	int camp = 0, chap = 0;
 	MapHudParse(stem, &camp, &chap);
 	int total = 0;
@@ -40790,7 +40763,7 @@ static bool ChapStatsPaint(bool quiet) {
 	}
 	if (!quiet) TabAvatarUploadTick();
 	const ChapStatsSet& S = live ? ChapStatsLiveRecords() : ChapStatsFrozenRecords();
-	const DWORD base = live ? (preview ? 0u : ChapStatsHoldStartedAt()) : g_csSnapAt;
+	const DWORD base = live ? (preview ? 0u : ChapStatsHoldStartedAt()) : ChapStatsSnapshot().frozenAt;
 	const DWORD elapsed = now - base;
 	const int page = ChapStatsResolvePage(elapsed, ChapStatsPageCount(ChapStatsPageSettings()));
 

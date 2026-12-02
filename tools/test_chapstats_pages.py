@@ -65,7 +65,42 @@ int main(int argc, char** argv) {
     if (argc != 2) return 2;
     const int test = atoi(argv[1]); Reset(); bool ok = true;
     const ChapStatsRec r = Record();
-    if (test == 10) {
+    if (test == 11) {
+        ChapStatsSnapshotReset();
+        ok &= Check(ChapStatsSnapshot().valid, 0, "initial snapshot invalid");
+        ok &= Check(ChapStatsSnapshotPending(), 0, "initial freeze idle");
+        ChapStatsSnapshotRequest();
+        ok &= Check(ChapStatsSnapshotPending(), 1, "map transition requests freeze");
+        ChapStatsSnapshotConsumeRequest();
+        auto* player = ChapStatsAllocateLiveRecord(1);
+        if (!player) return 2;
+        player->survivor = true;
+        ChapStatsFreezeRecords();
+        constexpr uint32_t frozenAt = 0xFFFFFF00u;
+        ChapStatsSnapshotMarkFrozen(frozenAt);
+        ChapStatsSnapshotSetLocation("c1m1_hotel", L"Dead Center", L"Hotel");
+        const auto& snapshot = ChapStatsSnapshot();
+        ok &= Check(snapshot.valid && snapshot.frozenAt == frozenAt, 1, "snapshot published");
+        ok &= Check(!strcmp(snapshot.map, "c1m1_hotel"), 1, "frozen map retained");
+        ok &= Check(!wcscmp(snapshot.campaign, L"Dead Center") && !wcscmp(snapshot.chapter, L"Hotel"),
+                    1, "frozen display names retained");
+        ChapStatsSnapshotRequest();
+        ok &= Check(ChapStatsSnapshotPending(), 0, "duplicate transition ignored");
+        ChapStatsSnapshotNextRound();
+        ok &= Check(snapshot.valid && ChapStatsFrozenRecords().n == 1, 1, "round start preserves snapshot");
+        ChapStatsSnapshotRequest();
+        ok &= Check(ChapStatsSnapshotPending(), 1, "new round may request freeze");
+        ChapStatsSnapshotDiscardAttempt();
+        ok &= Check(!ChapStatsSnapshotPending() && snapshot.valid, 1, "wipe cancels pending freeze");
+        ok &= Check(ChapStatsSnapshotExpire(frozenAt + 1500u), 0, "quiet deadline across clock wrap");
+        ok &= Check(ChapStatsSnapshotExpire(frozenAt + 1501u), 1, "snapshot expires after deadline");
+        ok &= Check(snapshot.valid, 0, "expired snapshot is hidden");
+        ChapStatsSnapshotRequest();
+        ok &= Check(ChapStatsSnapshotPending(), 1, "expired snapshot permits next transition");
+        ChapStatsSnapshotReset();
+        ok &= Check(snapshot.valid || snapshot.map[0] || snapshot.campaign[0] || snapshot.chapter[0]
+                    || ChapStatsSnapshotPending() || ChapStatsFrozenRecords().n, 0, "disconnect clears snapshot");
+    } else if (test == 10) {
         displayNow = 100;
         ChapStatsBeginHold();
         ok &= Check(ChapStatsHeld(), 1, "press opens hold");
@@ -329,7 +364,7 @@ class ChapterPages(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         source = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
-        chunks = ["#include <windows.h>\n#include <cstdint>\n#include <cstdio>\n#include <cstdlib>\n#include <cwchar>",
+        chunks = ["#include <windows.h>\n#include <cstdint>\n#include <cstdio>\n#include <cstdlib>\n#include <cwchar>\n#include <cstring>",
                   '#include "skeeto_ui_text.h"', '#include "skeeto_chapstats_model.h"',
                   '#include "skeeto_chapstats_settings.h"', 'ChapStatsSettings g_chapStatsSettings{};']
         chunks.append(re.search(r"static constexpr ChapStatsScoreW kCsScoreDefault = \{.*?\};", source, re.S).group())
@@ -381,6 +416,7 @@ class ChapterPages(unittest.TestCase):
     def test_bounded_ledger_and_snapshot_merge(self): self.run_case(8)
     def test_all_layouts_draw_with_live_and_loading_fonts(self): self.run_case(9)
     def test_display_hold_refresh_and_manual_page_lifecycle(self): self.run_case(10)
+    def test_snapshot_request_wipe_expiration_and_disconnect(self): self.run_case(11)
 
 
 if __name__ == "__main__":
