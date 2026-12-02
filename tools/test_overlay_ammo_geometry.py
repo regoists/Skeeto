@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 
 from test_chapstats_pages import ROOT, block
+from test_last_music import compile_run
 
 
 def run():
@@ -221,5 +222,71 @@ int main(){
         subprocess.run(["cmd", "/c", "run.bat"], cwd=folder, check=True)
 
 
+def verify_bitmap_rendering():
+    source = r'''
+#include "skeeto_overlay_render.cpp"
+#include <cassert>
+#pragma comment(lib, "gdiplus.lib")
+
+static void VerifyLayer(HudLayerKind kind, const HudLayerSnapshot& frame) {
+    HudLayerBounds bounds{};
+    assert(HudLayerCalcBounds(frame, kind, &bounds));
+    assert(bounds.width > 0 && bounds.height > 0);
+    Gdiplus::Bitmap bitmap(bounds.width, bounds.height, PixelFormat32bppPARGB);
+    {
+        Gdiplus::Graphics gfx(&bitmap);
+        assert(HudLayerRender(gfx, kind, frame, bounds));
+    }
+    Gdiplus::Color pixel;
+    assert(bitmap.GetPixel(0, 0, &pixel) == Gdiplus::Ok && pixel.GetAlpha() == 0);
+    int opaque = 0;
+    for (int y = 0; y < bounds.height; ++y)
+        for (int x = 0; x < bounds.width; ++x) {
+            assert(bitmap.GetPixel(x, y, &pixel) == Gdiplus::Ok);
+            if (pixel.GetAlpha()) ++opaque;
+        }
+    assert(opaque > 50 && opaque < bounds.width * bounds.height);
+}
+
+int main() {
+    ULONG_PTR token = 0;
+    Gdiplus::GdiplusStartupInput input;
+    assert(Gdiplus::GdiplusStartup(&token, &input, nullptr) == Gdiplus::Ok);
+    HudLayerSnapshot frame{};
+    frame.screenW = 640;
+    frame.screenH = 480;
+    frame.ammoRadius = 42; frame.ammoThick = 6;
+    frame.ammoA0 = 0.f; frame.ammoA1 = 3.f; frame.ammoFrac = .5f;
+    frame.ammoClip = 14; frame.ammoMaxClip = 30;
+    frame.reloadRadius = 44; frame.reloadThick = 6; frame.reloadFrac = .25f;
+    frame.fireRadius = 56; frame.fireReloadEnabled = frame.fireShotEnabled = true;
+    frame.fireReloading = true; frame.fireReloadFrac = .5f; frame.fireRemainFrac = .25f;
+    VerifyLayer(HudLayerKind::Ammo, frame);
+    VerifyLayer(HudLayerKind::Reload, frame);
+    VerifyLayer(HudLayerKind::FireGate, frame);
+
+    HudLayerSnapshot next = frame;
+    next.reloadFrac = .75f;
+    assert(HudLayerRenderEqual(frame, next, HudLayerKind::Ammo));
+    assert(!HudLayerRenderEqual(frame, next, HudLayerKind::Reload));
+    assert(HudLayerRenderEqual(frame, next, HudLayerKind::FireGate));
+    next.ammoOffX = -frame.screenW / 2;
+    HudLayerBounds edge{};
+    assert(HudLayerCalcBounds(next, HudLayerKind::Ammo, &edge));
+    assert(edge.left == 0 && edge.centerX == 0 && edge.width == 54);
+    next.ammoOffX = -frame.screenW;
+    assert(!HudLayerCalcBounds(next, HudLayerKind::Ammo, &edge));
+
+    HudLayerReleaseFont();
+    HudLayerReleaseFont();
+    Gdiplus::GdiplusShutdown(token);
+}
+'''
+    with tempfile.TemporaryDirectory(prefix="skeeto-overlay-render-") as directory:
+        compile_run(source, Path(directory))
+    print("PASS: three GDI+ bitmap paths, clipping, render comparison and font cleanup")
+
+
 if __name__ == "__main__":
     run()
+    verify_bitmap_rendering()
