@@ -77,7 +77,31 @@ int main(int argc, char** argv) {
     if (argc != 2) return 2;
     const int test = atoi(argv[1]); Reset(); bool ok = true;
     const ChapStatsRec r = Record();
-    if (test == 14) {
+    if (test == 15) {
+        ChapStatsResetPanelWarmup();
+        ChapStatsWarmAfterFreeze(100);
+        ok &= Check(fontBuilds == 0 && faceBinds == 0, 1, "missing snapshot skips warmup");
+        ChapStatsSnapshotMarkFrozen(1);
+        ChapStatsWarmAfterFreeze(100);
+        ok &= Check(fontBuilds == 4 && faceBinds == 8, 1, "snapshot warms all fonts and faces");
+        const int warmPx = ChapStatsPanelFontCache().namePx;
+        ChapStatsWarmAfterFreeze(100);
+        ok &= Check(fontBuilds == 4 && faceBinds == 8, 1, "same snapshot reuses warm assets");
+        hudLoading = true;
+        ok &= Check(ChapStatsEnsureFonts(200, false), 1, "loading reuses warmed font with different size");
+        ok &= Check(ChapStatsPanelFontCache().namePx, warmPx, "quiet draw does not recreate font");
+        ok &= Check(ChapStatsAvatarOrFace(99, 2, true), 999, "Steam avatar takes priority");
+        ok &= Check(ChapStatsAvatarOrFace(0, 2, true), 102, "quiet fallback reuses warmed face");
+        ok &= Check(faceBinds, 8, "quiet draws do not bind faces");
+        ++hudFontEpoch;
+        ChapStatsPrefetchFaces();
+        ok &= Check(ChapStatsAvatarOrFace(0, 2, true), -1, "new epoch rejects stale face");
+        ok &= Check(ChapStatsEnsureFonts(200, false), 0, "new epoch rejects stale fonts");
+        ok &= Check(fontBuilds == 4 && faceBinds == 8, 1, "loading skips creation and prefetch");
+        hudLoading = false;
+        ChapStatsWarmAfterFreeze(100);
+        ok &= Check(fontBuilds == 8 && faceBinds == 16, 1, "new epoch warms assets on Paint");
+    } else if (test == 14) {
         g_chapStatsSettings.enabled = true;
         g_chapStatsSettings.scoreHud = true;
         ChapStatsScoreHudPaint();
@@ -444,7 +468,9 @@ const wchar_t* TabCharTag(int) { return L"CH"; }
 COLORREF TeamHudCharColor(int) { return RGB(10, 20, 30); }
 void SurfColor(int, int, int, int) {}
 static int hudFills, hudFontEpoch, fontBuilds;
-static bool scoreHudPeer, scoreHudPreview;
+static bool scoreHudPeer, scoreHudPreview, hudLoading;
+static int faceBinds;
+void* g_surf = reinterpret_cast<void*>(1);
 void* g_engine = reinterpret_cast<void*>(1);
 std::atomic_bool g_run{true};
 bool g_menuVisible, g_menuParked;
@@ -454,7 +480,9 @@ bool HudLayoutPeer(bool active, int) { return active && scoreHudPeer; }
 bool HudCustomHidden() { return false; }
 bool SkeetoFeaturesOn() { return true; }
 bool EngInGame() { return true; }
-bool EngDrawingLoading() { return false; }
+bool EngDrawingLoading() { return hudLoading; }
+int TeamHudBindFace(int ch, bool) { ++faceBinds; return 100 + ch; }
+int TabAvatarTex(uint32_t account) { return account == 99 ? 999 : -1; }
 bool MenuEnsureSurf() { return true; }
 bool SurfGetScreenSize(int* w, int* h) { *w = 1920; *h = 1080; return true; }
 int SurfUiFontEpoch() { return hudFontEpoch; }
@@ -496,6 +524,7 @@ class ChapterPages(unittest.TestCase):
         chunks.append('#include "skeeto_chapstats_score_config.h"')
         chunks.append('#include "skeeto_chapstats_event_state.h"')
         chunks.append('#include "skeeto_chapstats_score_hud.h"')
+        chunks.append('#include "skeeto_chapstats_panel_assets.h"')
         chunks.append('#include "skeeto_runtime.h"')
         chunks.append('#include "skeeto_chapstats_panel.cpp"')
         for name in ["ChapStatsPageSettings", "ChapStatsScoreOf", "ChapStatsScoreTotal"]:
@@ -521,7 +550,8 @@ class ChapterPages(unittest.TestCase):
                        f'test.cpp "{core / "skeeto_chapstats_model.cpp"}" '
                        f'"{core / "skeeto_chapstats_score_config.cpp"}" '
                        f'"{core / "skeeto_chapstats_event_state.cpp"}" '
-                       f'"{core / "skeeto_chapstats_score_hud.cpp"}" /Fe:test.exe\n'
+                       f'"{core / "skeeto_chapstats_score_hud.cpp"}" '
+                       f'"{core / "skeeto_chapstats_panel_assets.cpp"}" /Fe:test.exe\n'
                        'exit /b %errorlevel%\n', encoding="utf-8")
         result = subprocess.run(["cmd", "/c", "compile.bat"], cwd=out,
                                 capture_output=True, text=True, errors="replace")
@@ -552,6 +582,7 @@ class ChapterPages(unittest.TestCase):
     def test_score_file_default_reload_upgrade_and_lock(self): self.run_case(12)
     def test_event_dedup_correction_and_toast_lifecycle(self): self.run_case(13)
     def test_score_hud_font_epoch_preview_and_nudge(self): self.run_case(14)
+    def test_panel_warmup_and_loading_assets(self): self.run_case(15)
 
 
 if __name__ == "__main__":
