@@ -374,16 +374,15 @@ assert re.findall(r"OverlayHudEditAction::(\w+)", overlay_reload_items) == [
 assert re.findall(r"OverlayHudEditAction::(\w+)", overlay_fire_items) == [
     "ToggleEnabled", "AdjustSize", "Reset", "CycleFireSide", "ToggleFireReload", "ToggleFireRecovery"
 ]
-assert PROXY.count("OverlayHudEditMenuItemAt(g_menuPage, digit)") >= 2
 overlay_paint_start = PROXY.index("} else if (g_menuPage == kMenuPageOverlayHud || OverlayHudEditPage(g_menuPage))", PROXY.index("static void MenuPaintEngine()"))
 overlay_paint_end = PROXY.index("} else if (g_menuPage == kMenuPageSoundVolume)", overlay_paint_start)
 overlay_paint = PROXY[overlay_paint_start:overlay_paint_end]
-assert "OverlayHudEditItemsForPage(g_menuPage, itemCount)" in overlay_paint
-assert "OverlayHudEditMenuItemAt(g_menuPage, digit)" in overlay_paint
+assert "digit <= editPage->editCount" in overlay_paint
+assert "OverlayHudEditMenuItemAt(*editPage, digit)" in overlay_paint
 overlay_key_start = PROXY.index("if (g_menuPage == kMenuPageOverlayHud || OverlayHudEditPage(g_menuPage))", PROXY.index("static void MenuProcessKeyImpl(int digit)"))
 overlay_key_end = PROXY.index("if (g_menuPage == kMenuPageSoundVolume)", overlay_key_start)
 overlay_key = PROXY[overlay_key_start:overlay_key_end]
-assert "OverlayHudEditMenuItemAt(g_menuPage, digit)" in overlay_key
+assert "OverlayHudEditMenuItemAt(editPage, digit)" in overlay_key
 for action in re.findall(r"OverlayHudEditAction::(\w+)", overlay_ammo_items + overlay_reload_items + overlay_fire_items):
     assert f"case OverlayHudEditAction::{action}:" in overlay_paint
     assert f"case OverlayHudEditAction::{action}:" in overlay_key

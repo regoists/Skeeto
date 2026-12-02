@@ -289,6 +289,9 @@ int main() {
 
 def verify_frame_publication():
     host = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8")
+    a = host.index("enum class OverlayHudEditAction")
+    b = host.index("enum class LocalListenMenuAction", a)
+    pages = host[a:b]
     retry = block(host, r"^static void HudLayerTryStartUiThread\(DWORD now\) ")
     source = r'''
 #include <Windows.h>
@@ -305,6 +308,11 @@ static int startAttempts;
 static bool startSucceeds;
 static bool XhairStartUiThread() { ++startAttempts; return startSucceeds; }
 ''' + retry + r'''
+
+enum class UiId { OverlayHudAmmoEntry, OverlayHudReloadEntry, OverlayHudFireEntry };
+constexpr int kMenuItemsPerPage = 9;
+constexpr int kMenuPageOverlayAmmo = 99, kMenuPageOverlayReload = 100, kMenuPageOverlayFireGate = 101;
+''' + pages + r'''
 
 int main() {
     std::atomic_bool wantShown{true};
@@ -378,11 +386,29 @@ int main() {
     startSucceeds = true;
     HudLayerTryStartUiThread(4744u);
     assert(startAttempts == 2 && g_hudLayerRetryAt == 0);
+
+    const auto* ammoPage = OverlayHudRootMenuItemAt(0, 1);
+    const auto* reloadPage = OverlayHudRootMenuItemAt(0, 2);
+    const auto* firePage = OverlayHudRootMenuItemAt(0, 3);
+    assert(ammoPage && reloadPage && firePage && !OverlayHudRootMenuItemAt(1, 1));
+    assert(ammoPage->targetPage == kMenuPageOverlayAmmo && reloadPage->targetPage == kMenuPageOverlayReload
+        && firePage->targetPage == kMenuPageOverlayFireGate);
+    assert(OverlayHudRootMenuItemForPage(kMenuPageOverlayReload) == reloadPage && !OverlayHudEditPage(0));
+    assert(ammoPage->placement.range.step == 10 && reloadPage->placement.range.step == 4 && firePage->placement.range.step == 4);
+    assert(OverlayHudEditMenuItemAt(*reloadPage, 5)->action == OverlayHudEditAction::ToggleReloadHideXhair);
+    assert(!OverlayHudEditMenuItemAt(*reloadPage, 6) && !OverlayHudEditMenuItemAt(*ammoPage, 0));
+    assert(OverlayHudEditMenuItemAt(*firePage, 6)->action == OverlayHudEditAction::ToggleFireRecovery);
+    ammoPage->placement.size = 160;
+    reloadPage->placement.offsetX = -24;
+    firePage->placement.offsetY = 32;
+    firePage->placement.enabled = true;
+    assert(g_overlayHudSettings.ammo.scale == 160 && g_overlayHudSettings.reload.offsetX == -24
+        && g_overlayHudSettings.fire.offsetY == 32 && g_overlayHudSettings.fire.enabled);
 }
 '''
     with tempfile.TemporaryDirectory(prefix="skeeto-overlay-frame-") as directory:
         compile_run(source, Path(directory))
-    print("PASS: frame routing, visibility, notification pacing and startup retry")
+    print("PASS: frame routing, visibility, notification pacing, startup retry and menu bindings")
 
 
 if __name__ == "__main__":

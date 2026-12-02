@@ -914,9 +914,7 @@ static constexpr int kMenuPageThrowLand = 119;
 static constexpr int kMenuPageNecolaStartup = 120;
 static constexpr int kMenuPageViewModel = 121;
 static constexpr int kMenuPageBackItems = 122;
-static bool OverlayHudEditPage(int page) {
-    return page == kMenuPageOverlayAmmo || page == kMenuPageOverlayReload || page == kMenuPageOverlayFireGate;
-}
+static bool OverlayHudEditPage(int page);
 // Compile-time audit: every kMenuPage* id must be unique (2026-09-25: AcidOutline=72
 // collided with AmmoGfxHud=72 and the ammo page won both paint and key dispatch).
 // Add new kMenuPage* constants here when you create them.
@@ -22567,28 +22565,6 @@ static float* WModelScaleSelectedValue() {
 	}
 }
 
-enum class OverlayHudRootAction : unsigned char { OpenAmmoArc, OpenReloadRing, OpenFireGate };
-struct OverlayHudRootMenuItem {
-	OverlayHudRootAction action;
-	int targetPage;
-	UiId labelId;
-	const wchar_t* label;
-};
-static constexpr OverlayHudRootMenuItem kOverlayHudRootMenuItems[] = {
-	{OverlayHudRootAction::OpenAmmoArc, kMenuPageOverlayAmmo, UiId::OverlayHudAmmoEntry, L"[1] 弹药弧 【进入设置】"},
-	{OverlayHudRootAction::OpenReloadRing, kMenuPageOverlayReload, UiId::OverlayHudReloadEntry, L"[2] 换弹环 【进入设置】"},
-	{OverlayHudRootAction::OpenFireGate, kMenuPageOverlayFireGate, UiId::OverlayHudFireEntry, L"[3] 换弹 / 开火后摇环 【进入设置】"},
-};
-static constexpr int OverlayHudRootMenuItemCount() {
-	return static_cast<int>(sizeof(kOverlayHudRootMenuItems) / sizeof(kOverlayHudRootMenuItems[0]));
-}
-static_assert(OverlayHudRootMenuItemCount() == 3 && OverlayHudRootMenuItemCount() <= kMenuItemsPerPage,
-	"overlay HUD category menu must stay one page until its renderer gains pagination");
-static const OverlayHudRootMenuItem* OverlayHudRootMenuItemAt(int subpage, int digit) {
-	return subpage == 0 && digit >= 1 && digit <= OverlayHudRootMenuItemCount()
-		? &kOverlayHudRootMenuItems[digit - 1] : nullptr;
-}
-
 enum class OverlayHudEditAction : unsigned char {
 	ToggleReloadHideXhair,
 	ToggleEnabled,
@@ -22628,31 +22604,58 @@ static_assert(OverlayHudEditItemCount(kOverlayAmmoEditItems) == 6
 	&& OverlayHudEditItemCount(kOverlayReloadEditItems) <= kMenuItemsPerPage
 	&& OverlayHudEditItemCount(kOverlayFireEditItems) <= kMenuItemsPerPage,
 	"overlay HUD edit rows must stay within one numbered page");
-static const OverlayHudEditMenuItem* OverlayHudEditItemsForPage(int page, int& count) {
-	count = 0;
-	if (page == kMenuPageOverlayAmmo) {
-		count = OverlayHudEditItemCount(kOverlayAmmoEditItems);
-		return kOverlayAmmoEditItems;
-	}
-	if (page == kMenuPageOverlayReload) {
-		count = OverlayHudEditItemCount(kOverlayReloadEditItems);
-		return kOverlayReloadEditItems;
-	}
-	if (page == kMenuPageOverlayFireGate) {
-		count = OverlayHudEditItemCount(kOverlayFireEditItems);
-		return kOverlayFireEditItems;
-	}
+enum class OverlayHudRootAction : unsigned char { OpenAmmoArc, OpenReloadRing, OpenFireGate };
+struct OverlayHudMenuPlacement {
+	bool& enabled;
+	int& size;
+	int& offsetX;
+	int& offsetY;
+	OverlayHudSizeRange range;
+};
+struct OverlayHudRootMenuItem {
+	OverlayHudRootAction action;
+	int targetPage;
+	UiId labelId;
+	const wchar_t* label;
+	OverlayHudMenuPlacement placement;
+	const OverlayHudEditMenuItem* editItems;
+	int editCount;
+};
+static constexpr OverlayHudRootMenuItem kOverlayHudRootMenuItems[] = {
+	{OverlayHudRootAction::OpenAmmoArc, kMenuPageOverlayAmmo, UiId::OverlayHudAmmoEntry, L"[1] 弹药弧 【进入设置】",
+		{g_overlayHudSettings.ammo.enabled, g_overlayHudSettings.ammo.scale, g_overlayHudSettings.ammo.offsetX, g_overlayHudSettings.ammo.offsetY, kOverlayHudAmmoSize},
+		kOverlayAmmoEditItems, OverlayHudEditItemCount(kOverlayAmmoEditItems)},
+	{OverlayHudRootAction::OpenReloadRing, kMenuPageOverlayReload, UiId::OverlayHudReloadEntry, L"[2] 换弹环 【进入设置】",
+		{g_overlayHudSettings.reload.enabled, g_overlayHudSettings.reload.size, g_overlayHudSettings.reload.offsetX, g_overlayHudSettings.reload.offsetY, kOverlayHudRingSize},
+		kOverlayReloadEditItems, OverlayHudEditItemCount(kOverlayReloadEditItems)},
+	{OverlayHudRootAction::OpenFireGate, kMenuPageOverlayFireGate, UiId::OverlayHudFireEntry, L"[3] 换弹 / 开火后摇环 【进入设置】",
+		{g_overlayHudSettings.fire.enabled, g_overlayHudSettings.fire.size, g_overlayHudSettings.fire.offsetX, g_overlayHudSettings.fire.offsetY, kOverlayHudRingSize},
+		kOverlayFireEditItems, OverlayHudEditItemCount(kOverlayFireEditItems)},
+};
+static constexpr int OverlayHudRootMenuItemCount() {
+	return static_cast<int>(sizeof(kOverlayHudRootMenuItems) / sizeof(kOverlayHudRootMenuItems[0]));
+}
+static_assert(OverlayHudRootMenuItemCount() == 3 && OverlayHudRootMenuItemCount() <= kMenuItemsPerPage,
+	"overlay HUD category menu must stay one page until its renderer gains pagination");
+static const OverlayHudRootMenuItem* OverlayHudRootMenuItemAt(int subpage, int digit) {
+	return subpage == 0 && digit >= 1 && digit <= OverlayHudRootMenuItemCount()
+		? &kOverlayHudRootMenuItems[digit - 1] : nullptr;
+}
+
+static const OverlayHudRootMenuItem* OverlayHudRootMenuItemForPage(int page) {
+	for (const auto& item : kOverlayHudRootMenuItems)
+		if (item.targetPage == page) return &item;
 	return nullptr;
 }
-static int OverlayHudEditMenuItemCountForPage(int page) {
-	int count = 0;
-	OverlayHudEditItemsForPage(page, count);
-	return count;
+static bool OverlayHudEditPage(int page) {
+	return OverlayHudRootMenuItemForPage(page) != nullptr;
 }
-static const OverlayHudEditMenuItem* OverlayHudEditMenuItemAt(int page, int digit) {
-	int count = 0;
-	const OverlayHudEditMenuItem* items = OverlayHudEditItemsForPage(page, count);
-	return items && digit >= 1 && digit <= count ? &items[digit - 1] : nullptr;
+static int OverlayHudEditMenuItemCountForPage(int page) {
+	const auto* item = OverlayHudRootMenuItemForPage(page);
+	return item ? item->editCount : 0;
+}
+static const OverlayHudEditMenuItem* OverlayHudEditMenuItemAt(const OverlayHudRootMenuItem& page, int digit) {
+	return digit >= 1 && digit <= page.editCount ? &page.editItems[digit - 1] : nullptr;
 }
 
 enum class LocalListenMenuAction : unsigned char {
@@ -24949,6 +24952,7 @@ static void MenuPaintEngine() {
 			MenuNoteBottom(g_menuContentBottom + MenuDesignLineH() + 10);
 			footerNav(); pageNav(MenuPageSubCount(g_menuPage));
 		} else if (g_menuPage == kMenuPageOverlayHud || OverlayHudEditPage(g_menuPage)) {
+	        const auto* editPage = OverlayHudRootMenuItemForPage(g_menuPage);
 	        const bool ammo = g_menuPage == kMenuPageOverlayAmmo;
 	        const bool reload = g_menuPage == kMenuPageOverlayReload;
 	        const bool fire = g_menuPage == kMenuPageOverlayFireGate;
@@ -24961,7 +24965,7 @@ static void MenuPaintEngine() {
 	        const int lh = MenuDesignLineH();
 	        y = SurfWrapDesign(y, cHint, UiText(UiId::OverlayHudHint,
 	            L"独立透明窗口绘制，与游戏内 HUD 模块的开关、大小和位置分别设置。"), MenuHintGap());
-	        if (!ammo && !reload && !fire) {
+	        if (!editPage) {
 	            for (int digit = 1; digit <= OverlayHudRootMenuItemCount(); ++digit) {
 	                const OverlayHudRootMenuItem* item = OverlayHudRootMenuItemAt(g_menuSub, digit);
 	                if (!item) break;
@@ -24970,21 +24974,19 @@ static void MenuPaintEngine() {
 	                line(y, cText, buf); y += lh;
 	            }
 	        } else {
-	            int itemCount = 0;
-	            OverlayHudEditItemsForPage(g_menuPage, itemCount);
-	            for (int digit = 1; digit <= itemCount; ++digit) {
-	                const OverlayHudEditMenuItem* item = OverlayHudEditMenuItemAt(g_menuPage, digit);
+	            for (int digit = 1; digit <= editPage->editCount; ++digit) {
+	                const OverlayHudEditMenuItem* item = OverlayHudEditMenuItemAt(*editPage, digit);
 	                if (!item) break;
 	                switch (item->action) {
 	                case OverlayHudEditAction::ToggleEnabled: {
-	                    const bool enabled = ammo ? g_overlayHudSettings.ammo.enabled : reload ? g_overlayHudSettings.reload.enabled : g_overlayHudSettings.fire.enabled;
+	                    const bool enabled = editPage->placement.enabled;
 	                    swprintf_s(buf, 192, UiText(UiId::OverlayHudEnabled, L"[1] 启用 %s"), onoff(enabled));
 	                    MenuRenumberItem(buf, _countof(buf), digit);
 	                    line(y, col(enabled), buf); y += lh;
 	                    break;
 	                }
 	                case OverlayHudEditAction::AdjustSize: {
-	                    const int size = ammo ? g_overlayHudSettings.ammo.scale : reload ? g_overlayHudSettings.reload.size : g_overlayHudSettings.fire.size;
+	                    const int size = editPage->placement.size;
 	                    swprintf_s(buf, 192, UiText(UiId::OverlayHudPageSize, L"[2] 大小：%d%s（-/+ 调节）"), size, ammo ? L"%" : L"px");
 	                    MenuRenumberItem(buf, _countof(buf), digit);
 	                    line(y, cAdjust, buf); y += lh;
@@ -30136,16 +30138,11 @@ static void MenuAdjustCurrentPage(int dir) {
 	if (g_menuPage == kMenuPageXhairThirdPerson) { MenuAdjustThirdPersonCrosshair(dir); return; }
 	if (g_menuPage == kMenuPageMenuStyle) { MenuAdjustUiBgAlpha(dir * kSfxVolStep); return; }
 	if (g_menuPage == kMenuPageInteractHud) { MenuBumpHudScale(&g_interactHudScale, dir * kHudScaleStep); return; }
-	if (OverlayHudEditPage(g_menuPage)) {
-            if (g_menuPage == kMenuPageOverlayAmmo)
-                g_overlayHudSettings.ammo.scale = ClampAdd(g_overlayHudSettings.ammo.scale, dir * kOverlayHudAmmoSize.step,
-                    kOverlayHudAmmoSize.minimum, kOverlayHudAmmoSize.maximum);
-            else if (g_menuPage == kMenuPageOverlayReload)
-                g_overlayHudSettings.reload.size = ClampAdd(g_overlayHudSettings.reload.size, dir * kOverlayHudRingSize.step,
-                    kOverlayHudRingSize.minimum, kOverlayHudRingSize.maximum);
-            else g_overlayHudSettings.fire.size = ClampAdd(g_overlayHudSettings.fire.size, dir * kOverlayHudRingSize.step,
-                    kOverlayHudRingSize.minimum, kOverlayHudRingSize.maximum);
-            SaveSettings();
+	if (const auto* page = OverlayHudRootMenuItemForPage(g_menuPage)) {
+		const auto& placement = page->placement;
+		const auto& range = placement.range;
+		placement.size = ClampAdd(placement.size, dir * range.step, range.minimum, range.maximum);
+		SaveSettings();
 		return;
 	}
 	if (g_menuPage == kMenuPageAmmoGfxHud) { MenuBumpHudScale(&g_ammoGfxScale, dir * 10); ClampAmmoGfxHud(); SaveSettings(); return; }
@@ -35325,19 +35322,20 @@ static void MenuProcessKeyImpl(int digit) {
             g_menuPage = item->targetPage;
             g_menuSub = 0;
         } else {
-            const OverlayHudEditMenuItem* item = OverlayHudEditMenuItemAt(g_menuPage, digit);
+            const auto& editPage = *OverlayHudRootMenuItemForPage(g_menuPage);
+            const OverlayHudEditMenuItem* item = OverlayHudEditMenuItemAt(editPage, digit);
             if (!item) return;
             const bool ammo = g_menuPage == kMenuPageOverlayAmmo;
             const bool reload = g_menuPage == kMenuPageOverlayReload;
-            bool& enabled = ammo ? g_overlayHudSettings.ammo.enabled : reload ? g_overlayHudSettings.reload.enabled : g_overlayHudSettings.fire.enabled;
-            int& size = ammo ? g_overlayHudSettings.ammo.scale : reload ? g_overlayHudSettings.reload.size : g_overlayHudSettings.fire.size;
+            const auto& placement = editPage.placement;
             switch (item->action) {
             case OverlayHudEditAction::ToggleEnabled:
-                enabled = !enabled;
+                placement.enabled = !placement.enabled;
                 break;
             case OverlayHudEditAction::AdjustSize: {
-                const auto& range = ammo ? kOverlayHudAmmoSize : kOverlayHudRingSize;
-                size = size >= range.maximum ? range.minimum : ClampAdd(size, range.step, range.minimum, range.maximum);
+                const auto& range = placement.range;
+                placement.size = placement.size >= range.maximum ? range.minimum
+                    : ClampAdd(placement.size, range.step, range.minimum, range.maximum);
                 break;
             }
             case OverlayHudEditAction::Reset:
@@ -40758,7 +40756,7 @@ static void MenuTickElimNudge() {
 	const bool siwarn = g_menuPage == kMenuPageSiWarningHud;
 	const bool tonguecut = g_menuPage == kMenuPageTongueCutHud;
 	const bool scorehud = g_menuPage == kMenuPageChapStatsScoreHud;
-	const bool overlayhud = OverlayHudEditPage(g_menuPage);
+	const auto* overlayhud = OverlayHudRootMenuItemForPage(g_menuPage);
 	if (!g_menuVisible || g_menuParked || (!elim && !clock && !chatPosition && !speed && !timer && !team && !dirhud && !ammo && !itemhud && !maphud && !caphud && !revhud && !tanktargethud && !damageSourceHud && !friendlyFireHud && !siAggroHud && !witchRageHud && !bossDmgBoardHud && !igniteHud && !witchHpHud && !adrenhud && !shovehud && !firegate && !hazhud && !finale && !tanknotice && !lastnotice && !dirphase && !routeprogress && !killstreak && !netgraphhud && !memoryhud && !cachehud && !sipresencehud && !throwhud && !voicehud && !upgradeammohud && !bwselfhud && !killfeed && !matealert && !witchstartle && !laserround && !supplyhud && !tankrock && !siwarn && !tonguecut && !interacthud && !ammoseg && !scorehud && !overlayhud && !localdirector)) {
 		start = 0;
 		return;
@@ -40797,10 +40795,9 @@ static void MenuTickElimNudge() {
 		else if (interacthud) InteractHudNudgeScreen(dx * step, dy * step);
 		else if (ammoseg) { AmmoSegHudNudgeScreen(dx * step, dy * step); ClampAmmoSegHud(); SaveSettings(); }
 		else if (overlayhud) {
-			int& x = g_menuPage == kMenuPageOverlayAmmo ? g_overlayHudSettings.ammo.offsetX : g_menuPage == kMenuPageOverlayReload ? g_overlayHudSettings.reload.offsetX : g_overlayHudSettings.fire.offsetX;
-			int& y = g_menuPage == kMenuPageOverlayAmmo ? g_overlayHudSettings.ammo.offsetY : g_menuPage == kMenuPageOverlayReload ? g_overlayHudSettings.reload.offsetY : g_overlayHudSettings.fire.offsetY;
-			x = ClampAdd(x, dx * step, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
-			y = ClampAdd(y, dy * step, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
+			const auto& placement = overlayhud->placement;
+			placement.offsetX = ClampAdd(placement.offsetX, dx * step, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
+			placement.offsetY = ClampAdd(placement.offsetY, dy * step, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
 			SaveSettings();
 		}
 		else if (adrenhud) AdrenHudNudgeScreen(dx * step, dy * step);
