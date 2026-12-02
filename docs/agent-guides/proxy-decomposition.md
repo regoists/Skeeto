@@ -16,7 +16,7 @@
 | `bus_physical` / `bus_expanded_tu` | `skeeto_client_runtime.cpp` 物理行数 / 按同一口径展开 | **49,875 / 49,875** | 主度量，随完整模块迁出降至 ≤12k 级 |
 | `bridge` | `skeeto_proxy_bridge.h` | 引擎与 Surface 各有契约头。已清理无外部消费者的声明及模块头中的重复声明，菜单与部分共享状态仍经桥接 | 只留跨 TU 内核符号 |
 
-检查结构进度时，以 `bus_expanded_tu` 为主，并记录每次迁出的状态、入口、清理及设置归属。基线 `1afbe27` 的 proxy 为 71,156 个物理行，核心 DLL 编译源从 12 个增至 80 个。度量脚本展开匹配的 `.inc`。主菜单首页绘制和动作分发已独立编译。按该脚本口径，主运行文件的功能 `.inc` 已全部迁出。`build.bat` 通过 MSBuild 追踪编译和链接输入，核心源清单在 `Skeeto.Core.vcxproj`。
+检查结构进度时，以 `bus_expanded_tu` 为主，并记录每次迁出的状态、入口、清理及设置归属。基线 `1afbe27` 的 proxy 为 71,156 个物理行，核心 DLL 编译源从 12 个增至 81 个。度量脚本展开匹配的 `.inc`。主菜单首页绘制和动作分发已独立编译。按该脚本口径，主运行文件的功能 `.inc` 已全部迁出。`build.bat` 通过 MSBuild 追踪编译和链接输入，核心源清单在 `Skeeto.Core.vcxproj`。
 
 **Menu+late 三切结论（续）**：锚点可行（约 26k/22k/23k）。NativeUi/`CmdArg`/`g_surf` 出头后仍未绿编。根因升级为**跨切面共享态过密**：菜单表/枚举、`XhairT`、函数指针 typedef、`g_*` 两千级同文件耦合。尝试过（1）按需 `extern` 手术抬升；（2）激进 `selectany` 共享头——均卡在错误类型推断或坏声明，已回 `finish_bak` 绿编。下一步不要再整段三切；应先做**共享态单 TU**（或按功能卫星：状态与实现同迁），再压 bus。`tools/_phase2_*.py` 为一次性失败留档，不作为日常维护脚本。
 
@@ -67,6 +67,7 @@
 | `skeeto_mainui_layout.cpp/.h` | **已链接**，持有已应用布局、方案编解码和导入暂存，校验通过后提交布局 |
 | `skeeto_mainui_sliders.cpp/.h` | **已链接**，持有背景回放的拖动预览和 Cvar 滑块缓存、写入节流及滑轨绘制 |
 | `skeeto_mainui_slot_paint.cpp/.h` | **已链接**，绘制首页和子菜单单个按钮，复用滑块绘制并缓存附件状态提示文字宽度 |
+| `skeeto_source_keys.cpp/.h` | **已链接**，集中定义 Source 绑定键名与 Win32 虚拟键的转换，供快捷键和输入模块共用。 |
 | `skeeto_mainui_shortcuts.cpp/.h` | **已链接**，管理固定键、引擎绑定缓存、改绑捕获及按键名称。宿主保留切换请求与输入调度。 |
 | `skeeto_mainui_home_view.cpp/.h` | **已链接**，调度首页布局绘制、命中登记、子菜单导航与动作分发，通过类型化接口使用宿主的 Paint 状态 |
 | `skeeto_escui_editor.cpp` + 薄 `.h` | **已链接**，持有 ESC 菜单绘制、输入、草稿、原生面板恢复和布局文件任务。会话钉由总线负责。定向验证为 `tools/test_escui.py` |

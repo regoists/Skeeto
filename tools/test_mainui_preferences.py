@@ -31,10 +31,9 @@ def main():
     proxy = (CORE / "skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
     editor = (CORE / "skeeto_mainui_editor.cpp").read_text(encoding="utf-8-sig")
     home_view = (CORE / "skeeto_mainui_home_view.cpp").read_text(encoding="utf-8")
-    hold_to_fire = (CORE / "skeeto_hold_to_fire.cpp").read_text(encoding="utf-8")
     services = (CORE / "skeeto_mainui_services.cpp").read_text(encoding="utf-8-sig")
     shortcuts = (CORE / "skeeto_mainui_shortcuts.cpp").read_text(encoding="utf-8")
-    declarations = shortcuts[shortcuts.index("static const char* kMainUiShortcutCommands"):shortcuts.index("static int MainUiEngineKeyCode")]
+    declarations = shortcuts[shortcuts.index("static const char* kMainUiShortcutCommands"):shortcuts.index("bool MainUiRefreshBindings")]
     actions = editor[editor.index("struct MainUiActionDef"):editor.index("const wchar_t* MainUiActionTitle")]
     source = r'''
 #define NOMINMAX
@@ -58,6 +57,7 @@ static void* g_engine=(void*)1;
 static std::atomic_bool g_ready{true};
 static bool g_optMainMenuUi=true,g_optMainUiRememberServers=false,g_optMainUiServerQuery=false,g_optMainUiBattleArchive=false;
 #include "skeeto_mainui_shortcuts.h"
+#include "skeeto_source_keys.h"
 MainUiShortcutState g_mainUiShortcuts;
 static bool g_mainUiBackdropFollow=false,g_mainUiHotkeySeed=false,g_mainUiInputSeed=false,g_mainUiEditing=false;
 static bool g_mainUiShowHints=true,g_mainUiShowVersion=true,g_mainUiShowGameName=true,g_mainUiShowLogo=true,g_mainUiShowAccentLine=true,g_mainUiTextAutoScale=true;
@@ -105,8 +105,7 @@ static bool Post(const Job& j,const char* = nullptr,size_t = 0) {
     source += f'#include "{(CORE / "skeeto_mainui_services.h").as_posix()}"\n'
     source += f'#include "{(CORE / "skeeto_mainui_layout.h").as_posix()}"\n'
     source += 'static int g_mainUiButtonLimit=256;\n'
-    source += declarations + function(hold_to_fire, "WORD HoldSemiReloadVirtualKey(")
-    source += function(shortcuts, "static int MainUiEngineKeyCode(")
+    source += declarations
     source += function(shortcuts, "bool MainUiRefreshBindings(")
     source += function(shortcuts, "static bool MainUiBindShortcut(")
     source += function(shortcuts, "static void MainUiSeedCapturedKeys(")
@@ -175,6 +174,13 @@ int main(int argc,char**){
  assert(MainUiLayoutHasNavigationHint());hint.visible=0;assert(!MainUiLayoutHasNavigationHint());
  hint.visible=1;hint.opacity=0;assert(!MainUiLayoutHasNavigationHint());
  MainUiLayoutReset();
+
+ // Shared mapping preserves legacy aliases and the prior reverse preference.
+ assert(SourceBindingVirtualKey("enter")==VK_RETURN&&SourceBindingVirtualKey("KP_ENTER")==VK_RETURN);
+ assert(!strcmp(SourceBindingKeyName(VK_RETURN),"KP_ENTER"));
+ assert(SourceBindingVirtualKey("CTRL")==VK_CONTROL&&!SourceBindingKeyName(VK_CONTROL));
+ assert(SourceBindingVirtualKey(nullptr)==0&&SourceBindingVirtualKey("NUMLOCK")==0);
+ assert(!SourceBindingKeyName(0)&&!SourceBindingKeyName(VK_NUMLOCK)&&!SourceBindingKeyName(VK_MBUTTON));
 
  // Fixed defaults must never issue bind commands or alter occupied engine keys.
  bindings["F3"]="my_existing_action";auto original=bindings;MainUiShortcutsPump();
@@ -268,7 +274,7 @@ int main(int argc,char**){
     with tempfile.TemporaryDirectory(prefix="skeeto-mainui-preferences-") as temp:
         folder = Path(temp)
         (folder / "fixture.cpp").write_text(source, encoding="utf-8")
-        (folder / "run.bat").write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul\nif errorlevel 1 exit /b 1\ncl /nologo /EHsc /std:c++17 /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /I"{CORE}" fixture.cpp "{CORE / "skeeto_mainui_layout_model.cpp"}" "{CORE / "skeeto_mainui_layout.cpp"}" /Fe:fixture.exe /link user32.lib\nif errorlevel 1 exit /b 1\nfixture.exe %*\nexit /b %errorlevel%\n', encoding="utf-8")
+        (folder / "run.bat").write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul\nif errorlevel 1 exit /b 1\ncl /nologo /EHsc /std:c++17 /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /I"{CORE}" fixture.cpp "{CORE / "skeeto_mainui_layout_model.cpp"}" "{CORE / "skeeto_mainui_layout.cpp"}" "{CORE / "skeeto_source_keys.cpp"}" /Fe:fixture.exe /link user32.lib\nif errorlevel 1 exit /b 1\nfixture.exe %*\nexit /b %errorlevel%\n', encoding="utf-8")
         subprocess.run(["cmd", "/c", "run.bat", *(["preferences-only"] if args.preferences_only else [])], cwd=folder, check=True)
 
 

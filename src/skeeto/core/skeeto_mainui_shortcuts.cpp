@@ -1,7 +1,7 @@
 #include "skeeto_mainui_shortcuts.h"
 
 #include "skeeto_engine_helpers.h"
-#include "skeeto_hold_to_fire.h"
+#include "skeeto_source_keys.h"
 #include "skeeto_ui_text.h"
 
 #include <cstdio>
@@ -19,28 +19,6 @@ void MainUiInvalidateBindings() {
 static const char* kMainUiShortcutCommands[] = {
 	"skeeto_mainmenu_native", "skeeto_mainmenu_home", "skeeto_mainmenu_edit"
 };
-static const char* kMainUiEngineKeys[] = {
-	"", "0", "1", "2", "3", "4", "5", "6",
-	"7", "8", "9", "A", "B", "C", "D", "E",
-	"F", "G", "H", "I", "J", "K", "L", "M",
-	"N", "O", "P", "Q", "R", "S", "T", "U",
-	"V", "W", "X", "Y", "Z", "KP_INS", "KP_END", "KP_DOWNARROW",
-	"KP_PGDN", "KP_LEFTARROW", "KP_5", "KP_RIGHTARROW", "KP_HOME", "KP_UPARROW", "KP_PGUP", "KP_SLASH",
-	"KP_MULTIPLY", "KP_MINUS", "KP_PLUS", "KP_ENTER", "KP_DEL", "LBRACKET", "RBRACKET", "SEMICOLON",
-	"APOSTROPHE", "BACKQUOTE", "COMMA", "PERIOD", "SLASH", "BACKSLASH", "MINUS", "EQUAL",
-	"ENTER", "SPACE", "BACKSPACE", "TAB", "CAPSLOCK", "NUMLOCK", "ESCAPE", "SCROLLLOCK",
-	"INS", "DEL", "HOME", "END", "PGUP", "PGDN", "PAUSE", "LSHIFT",
-	"RSHIFT", "LALT", "RALT", "LCTRL", "RCTRL", "LWIN", "RWIN", "APP",
-	"UPARROW", "LEFTARROW", "DOWNARROW", "RIGHTARROW", "F1", "F2", "F3", "F4",
-	"F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"
-};
-
-static int MainUiEngineKeyCode(int vk) {
-	for (int code = 1; code < static_cast<int>(_countof(kMainUiEngineKeys)); ++code)
-		if (HoldSemiReloadVirtualKey(kMainUiEngineKeys[code]) == vk) return code;
-	return 0;
-}
-
 bool MainUiRefreshBindings() {
 	const DWORD now = GetTickCount();
 	if (g_mainUiBindingsAt && now - g_mainUiBindingsAt < 200u) return false;
@@ -50,7 +28,7 @@ bool MainUiRefreshBindings() {
 	bool changed = false;
 	for (int i = 0; i < 3; ++i) {
 		const int vk = g_mainUiShortcuts.fixed
-			? VK_F3 + i : HoldSemiReloadVirtualKey(EngLookupBinding(kMainUiShortcutCommands[i]));
+			? VK_F3 + i : SourceBindingVirtualKey(EngLookupBinding(kMainUiShortcutCommands[i]));
 		if (vk != *values[i]) {
 			*values[i] = vk;
 			changed = true;
@@ -60,8 +38,8 @@ bool MainUiRefreshBindings() {
 }
 
 static bool MainUiBindShortcut(int which, int vk, void (*settingsChanged)()) {
-	const int code = vk ? MainUiEngineKeyCode(vk) : 0;
-	if (vk && !code) return false;
+	const char* keyName = SourceBindingKeyName(vk);
+	if (vk && !keyName) return false;
 	const char* old = EngLookupBinding(kMainUiShortcutCommands[which]);
 	char prior[32]{};
 	if (old && strlen(old) < sizeof(prior)) strcpy_s(prior, old);
@@ -72,9 +50,9 @@ static bool MainUiBindShortcut(int which, int vk, void (*settingsChanged)()) {
 		snprintf(command, sizeof(command), "unbind \"%s\"", prior);
 		EngClientCmdUnrestricted(command);
 	}
-	if (code) {
+	if (keyName) {
 		char command[96]{};
-		snprintf(command, sizeof(command), "bind %s %s", kMainUiEngineKeys[code], kMainUiShortcutCommands[which]);
+		snprintf(command, sizeof(command), "bind %s %s", keyName, kMainUiShortcutCommands[which]);
 		EngClientCmdUnrestricted(command);
 	}
 	g_mainUiBindingsAt = 0;

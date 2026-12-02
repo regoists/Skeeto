@@ -12,7 +12,6 @@ void HoldSemiRequestStop();
 void HoldSemiReleaseOwnedInput();
 DWORD HoldSemiCycleBaseMs();
 DWORD HoldSemiReleaseMs();
-WORD HoldSemiReloadVirtualKey(const char* key);
 DWORD HoldSemiCycleSpanMs();
 const wchar_t* HoldSemiStatusText();
 unsigned HoldSemiClickCount();

@@ -1,4 +1,5 @@
 #include "skeeto_hold_to_fire.h"
+#include "skeeto_source_keys.h"
 #include "skeeto_hold_to_fire_externs.h"
 #include "skeeto_settings_registry.h"
 #include "skeeto_proxy_bridge.h"
@@ -236,41 +237,6 @@ static bool HoldSemiReloadMouseInput(const char* key, INPUT* out) {
 }
 
 
-WORD HoldSemiReloadVirtualKey(const char* key) {
-	if (!key || !key[0]) return 0;
-	if (!key[1]) {
-		const SHORT mapped = VkKeyScanA(key[0]);
-		return mapped == -1 ? 0 : (WORD)(mapped & 0xff);
-	}
-	struct NamedKey { const char* name; WORD vk; };
-	static const NamedKey kNamed[] = {
-		{"SPACE", VK_SPACE}, {"ENTER", VK_RETURN}, {"TAB", VK_TAB},
-		{"ESCAPE", VK_ESCAPE}, {"BACKSPACE", VK_BACK}, {"CAPSLOCK", VK_CAPITAL},
-		{"SEMICOLON", VK_OEM_1}, {"EQUAL", VK_OEM_PLUS}, {"COMMA", VK_OEM_COMMA},
-		{"MINUS", VK_OEM_MINUS}, {"PERIOD", VK_OEM_PERIOD}, {"SLASH", VK_OEM_2},
-		{"BACKQUOTE", VK_OEM_3}, {"LBRACKET", VK_OEM_4}, {"BACKSLASH", VK_OEM_5},
-		{"RBRACKET", VK_OEM_6}, {"APOSTROPHE", VK_OEM_7},
-		{"SHIFT", VK_SHIFT}, {"LSHIFT", VK_LSHIFT}, {"RSHIFT", VK_RSHIFT},
-		{"CTRL", VK_CONTROL}, {"LCTRL", VK_LCONTROL}, {"RCTRL", VK_RCONTROL},
-		{"ALT", VK_MENU}, {"LALT", VK_LMENU}, {"RALT", VK_RMENU},
-		{"UPARROW", VK_UP}, {"DOWNARROW", VK_DOWN}, {"LEFTARROW", VK_LEFT}, {"RIGHTARROW", VK_RIGHT},
-		{"INS", VK_INSERT}, {"DEL", VK_DELETE}, {"HOME", VK_HOME}, {"END", VK_END},
-		{"PGUP", VK_PRIOR}, {"PGDN", VK_NEXT}, {"PAUSE", VK_PAUSE},
-		{"F1", VK_F1}, {"F2", VK_F2}, {"F3", VK_F3}, {"F4", VK_F4},
-		{"F5", VK_F5}, {"F6", VK_F6}, {"F7", VK_F7}, {"F8", VK_F8},
-		{"F9", VK_F9}, {"F10", VK_F10}, {"F11", VK_F11}, {"F12", VK_F12},
-		{"KP_INS", VK_NUMPAD0}, {"KP_END", VK_NUMPAD1}, {"KP_DOWNARROW", VK_NUMPAD2},
-		{"KP_PGDN", VK_NUMPAD3}, {"KP_LEFTARROW", VK_NUMPAD4}, {"KP_5", VK_NUMPAD5},
-		{"KP_RIGHTARROW", VK_NUMPAD6}, {"KP_HOME", VK_NUMPAD7}, {"KP_UPARROW", VK_NUMPAD8},
-		{"KP_PGUP", VK_NUMPAD9}, {"KP_SLASH", VK_DIVIDE}, {"KP_MULTIPLY", VK_MULTIPLY},
-		{"KP_MINUS", VK_SUBTRACT}, {"KP_PLUS", VK_ADD}, {"KP_ENTER", VK_RETURN},
-		{"KP_DEL", VK_DECIMAL},
-	};
-	for (const auto& item : kNamed)
-		if (!_stricmp(key, item.name)) return item.vk;
-	return 0;
-}
-
 static bool HoldSemiBindingDown(const char* command, WORD fallback) {
 	const char* key = EngLookupBinding(command);
 	WORD vk = 0;
@@ -280,7 +246,7 @@ static bool HoldSemiBindingDown(const char* command, WORD fallback) {
 		else if (!_stricmp(key, "MOUSE3")) vk = VK_MBUTTON;
 		else if (!_stricmp(key, "MOUSE4")) vk = VK_XBUTTON1;
 		else if (!_stricmp(key, "MOUSE5")) vk = VK_XBUTTON2;
-		else vk = HoldSemiReloadVirtualKey(key);
+		else vk = SourceBindingVirtualKey(key);
 	}
 	if (!vk) vk = fallback;
 	return (GetAsyncKeyState(vk) & 0x8000) != 0;
@@ -298,7 +264,7 @@ static bool HoldSemiResolveReloadInput(INPUT* out) {
 	const char* key = EngLookupBinding("+reload");
 	if (!key || !key[0]) return false;
 	if (HoldSemiReloadMouseInput(key, out)) return true;
-	const WORD vk = HoldSemiReloadVirtualKey(key);
+	const WORD vk = SourceBindingVirtualKey(key);
 	if (!vk) return false;
 	out->type = INPUT_KEYBOARD;
 	out->ki.wVk = vk;

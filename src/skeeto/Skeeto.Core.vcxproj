@@ -117,6 +117,7 @@
     <ClCompile Include="core\skeeto_mainui_layout.cpp" />
     <ClCompile Include="core\skeeto_mainui_sliders.cpp" />
     <ClCompile Include="core\skeeto_mainui_shortcuts.cpp" />
+    <ClCompile Include="core\skeeto_source_keys.cpp" />
     <ClCompile Include="core\skeeto_mainui_slot_paint.cpp" />
     <ClCompile Include="core\skeeto_mainui_home_view.cpp" />
     <ClCompile Include="core\skeeto_hud.cpp" />
