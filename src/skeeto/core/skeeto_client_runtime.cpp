@@ -120,6 +120,7 @@
 #include "skeeto_host.h"
 #include "skeeto_dsp_lock.h"
 #include "skeeto_settings_registry.h"
+#include "skeeto_settings_file_save.h"
 #include "skeeto_plugins.h"
 #include "skeeto_hud.h"
 #include "skeeto_damage_events.h"
@@ -3441,57 +3442,9 @@ void SaveSettings() {
 	ClampCacheOffloadHud();
 	char path[MAX_PATH]{};
 	SettingsFilePath(path, sizeof(path));
-	char pending[MAX_PATH]{}, staleBackup[MAX_PATH]{};
-	if (snprintf(pending, sizeof(pending), "%s.tmp", path) >= (int)sizeof(pending)) {
-		Log("settings: path too long for safe save");
-		return;
-	}
-	if (snprintf(staleBackup, sizeof(staleBackup), "%s.before-key-cleanup.bak", path) < (int)sizeof(staleBackup))
-		DeleteFileA(staleBackup);
-	char extra[4096]{};
-	const DWORD originalAttrs = GetFileAttributesA(path);
-	const bool hadFile = originalAttrs != INVALID_FILE_ATTRIBUTES;
-	const DWORD originalError = hadFile ? ERROR_SUCCESS : GetLastError();
-	if ((!hadFile && originalError != ERROR_FILE_NOT_FOUND
-		&& originalError != ERROR_PATH_NOT_FOUND)
-		|| (hadFile && (originalAttrs & FILE_ATTRIBUTE_DIRECTORY))) {
-		Log("settings: cannot inspect original; save cancelled (%s)", path);
-		return;
-	}
-	{
-		FILE* old = fopen(path, "r");
-		if (hadFile && !old) {
-			Log("settings: cannot read original; save cancelled (%s)", path);
-			return;
-		}
-		if (old) {
-			char line[192]{};
-			size_t used = 0;
-			while (fgets(line, sizeof(line), old)) {
-				// Retain user notes; unknown assignments have no effect in this build
-				// and must not be copied into the canonical settings file.
-				const char* p = line;
-				while (*p == ' ' || *p == '\t') ++p;
-				if (*p != '#' && *p != ';' && !(p[0] == '/' && p[1] == '/')) continue;
-				size_t n = strlen(line);
-				if (used + n + 1 >= sizeof(extra)) break;
-				memcpy(extra + used, line, n);
-				used += n;
-				extra[used] = 0;
-			}
-			const bool readFailed = ferror(old) != 0;
-			fclose(old);
-			if (readFailed) {
-				Log("settings: original read failed; save cancelled (%s)", path);
-				return;
-			}
-		}
-	}
-	FILE* f = fopen(pending, "w");
-	if (!f) {
-		Log("settings: save failed (%s)", path);
-		return;
-	}
+	SettingsFileSave save(path);
+	FILE* f = save.Stream();
+	if (!f) return;
 	TexXhairRememberCurrent();
 	fprintf(f, "ui_lang=%s\n", UiSettingName(g_uiLang));
 	const char* ci = DlcGetSelected("ci");
@@ -4251,16 +4204,9 @@ void SaveSettings() {
 		fprintf(f, "%s=%d\n", skeeto_nav::Key(i), skeeto_nav::Get(i));
 	for (int i = 0; i < skeeto_nav::kRadarSettingCount; ++i)
 		fprintf(f, "%s=%d\n", skeeto_nav::RadarKey(i), skeeto_nav::RadarGet(i));
-	if (extra[0])
-		fputs(extra, f);
+	save.WritePreservedNotes();
 	SkeetoSettingsSaveAll(f);
-	const bool writeFailed = ferror(f) != 0;
-	if (fclose(f) != 0 || writeFailed
-		|| !MoveFileExA(pending, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-		DeleteFileA(pending);
-		Log("settings: atomic save failed; original kept (%s)", path);
-		return;
-	}
+	if (!save.Commit()) return;
 	Log("settings: saved ci=%s si=%s ff=%d/%s sound=%d sfxVol=%d icon=%d hitMode=%d siVis=%d siSnd=%d killFx=%d fx=%s xhair=%d ring=%d",
 		(ci && ci[0]) ? ci : "off", (si && si[0]) ? si : "off",
 		g_optFf ? 1 : 0, (ff && ff[0]) ? ff : "off",

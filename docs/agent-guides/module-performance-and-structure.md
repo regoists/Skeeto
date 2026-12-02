@@ -138,6 +138,7 @@ This table is the single maintained place for file responsibilities and search e
 | VGUI panel access | `core/skeeto_vgui_panel.cpp/.h` 持有面板调用、方法缓存、身份读取和停放恢复 | `HudVguiMethod` / `HudVguiPanelIdentity` |
 | 原生 HUD 隐藏 | `core/skeeto_stock_hud.cpp/.h` 持有开关配置、面板搜索预算、停放集合和故障恢复。总线从 Paint、编号菜单和地图生命周期调用 | `HudHideTick` / `HudHideToggle` / `HudHideInvalidate` |
 | TAB / chapter Steam avatars | `core/skeeto_tab_avatar.cpp/.h` 持有共享轮询、缓存和上传，Paint 提供候选账号 | `TabAvatarPrefetch` / `TabAvatarUploadTick` |
+| Settings file transaction | `core/skeeto_settings_file_save.cpp/.h` 负责保留备注、临时文件生命周期和原子替换，序列化由宿主及各设置模块调用 | `SettingsFileSave` |
 | Source binding keys | `core/skeeto_source_keys.cpp/.h` 提供键名到 Win32 虚拟键的转换和改绑用的规范键名 | `SourceBindingVirtualKey` / `SourceBindingKeyName` |
 | Main menu shortcuts | `core/skeeto_mainui_shortcuts.cpp/.h` 持有固定键、引擎绑定缓存和改绑捕获。主菜单宿主继续发出切换请求 | `MainUiRefreshBindings` / `MainUiCaptureInput` |
 | Chapter statistics records and scoring | `core/skeeto_chapstats_model.cpp/.h` 持有固定容量的实时记录与结算快照，管理冻结请求、快照标识与过期，计算合并与分值；宿主负责身份采集和原生面板释放 | `ChapStatsFindLiveRecord` / `ChapStatsFreezeRecords` / `ChapStatsComputeScore` |

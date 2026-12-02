@@ -1,4 +1,4 @@
-"""Exercise the HUD settings functions and the production atomic-save branch."""
+"""Exercise the HUD settings functions and the production save transaction."""
 
 import os
 from pathlib import Path
@@ -11,9 +11,11 @@ from test_chapstats_pages import ROOT, block
 
 CORE = ROOT / "src/skeeto/core"
 HARNESS = r'''
-static void Log(const char*, ...) {}
-static void Save(FILE* f, const char* pending, const char* path) {
+void Log(const char*, ...) {}
+static bool Save(SettingsFileSave& save) {
+    FILE* f = save.Stream();
 SAVE_TAIL
+    return save.Commit();
 }
 
 static void Write(const char* path, const char* text) {
@@ -127,18 +129,21 @@ int main() {
         "chapter_stats_score_hud_abs=1\nchapter_stats_score_hud_offset_x=-35\n"
         "chapter_stats_alpha=200\nchapter_stats_alpha=87\nchapter_stats_style_bg_rgb=280,1,-2\n"
         "chapter_stats_style_zebra=0\n"
-        "MEMORY_HUD=1\nscript_parry_sound=skeeto/parry/wood hit.wav");
+        "# kept note\n ; another note\n // slash note\nremoved_assignment=1\nMEMORY_HUD=1\nscript_parry_sound=skeeto/parry/wood hit.wav");
     Load(path);
     CheckValues();
 
-    FILE* writer = fopen(pending, "wb");
-    assert(writer);
-    Save(writer, pending, path);
+    Write("skeeto_setting.ini.before-key-cleanup.bak", "stale");
+    SettingsFileSave writer(path);
+    assert(writer.Stream() && Save(writer));
     assert(GetFileAttributesA(pending) == INVALID_FILE_ATTRIBUTES);
     const std::string saved = Read(path);
-    assert(saved.find("memory_hud_offset_x=19\n") != std::string::npos);
+    assert(GetFileAttributesA("skeeto_setting.ini.before-key-cleanup.bak") == INVALID_FILE_ATTRIBUTES);
+    assert(saved.find("# kept note\r\n ; another note\r\n // slash note\r\n") != std::string::npos);
+    assert(saved.find("removed_assignment=") == std::string::npos);
+    assert(saved.find("memory_hud_offset_x=19\r\n") != std::string::npos);
     assert(saved.find("l4n_usage_hud") == std::string::npos);
-    assert(saved.find("voice_hud=0\n") != std::string::npos);
+    assert(saved.find("voice_hud=0\r\n") != std::string::npos);
     for (const char* key : {"hud_hide=", "hud_hide_team=", "hud_hide_wep=", "hud_hide_pickup=",
                             "hud_hide_progress=", "hud_hide_tips=", "hud_hide_script=",
                             "tank_spawn_notice=", "horde_notice=", "tanknoticehud_abs=",
@@ -152,20 +157,37 @@ int main() {
     CheckValues();
 
     // A stream opened read-only reports a genuine CRT write error.
-    Write(pending, "partial");
-    FILE* readOnly = fopen(pending, "rb");
-    assert(readOnly && fputs("fail", readOnly) == EOF && ferror(readOnly));
-    Save(readOnly, pending, path);
+    {
+        SettingsFileSave failing(path);
+        FILE* stream = failing.Stream();
+        assert(stream && freopen(pending, "rb", stream) == stream);
+        assert(fputs("fail", stream) == EOF && ferror(stream));
+        assert(!Save(failing));
+    }
     assert(Read(path) == saved && GetFileAttributesA(pending) == INVALID_FILE_ATTRIBUTES);
 
-    // With no delete sharing, Windows refuses to replace the existing file.
     HANDLE locked = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, nullptr,
         OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     assert(locked != INVALID_HANDLE_VALUE);
-    writer = fopen(pending, "wb");
-    assert(writer);
-    Save(writer, pending, path);
+    {
+        SettingsFileSave blocked(path);
+        assert(blocked.Stream() && !Save(blocked));
+    }
     assert(CloseHandle(locked));
+    assert(Read(path) == saved && GetFileAttributesA(pending) == INVALID_FILE_ATTRIBUTES);
+
+    {
+        SettingsFileSave abandoned(path);
+        assert(abandoned.Stream() && fputs("partial", abandoned.Stream()) >= 0);
+    }
+    assert(Read(path) == saved && GetFileAttributesA(pending) == INVALID_FILE_ATTRIBUTES);
+
+    HANDLE unreadable = CreateFileA(path, GENERIC_READ, 0, nullptr, OPEN_EXISTING,
+        FILE_ATTRIBUTE_NORMAL, nullptr);
+    assert(unreadable != INVALID_HANDLE_VALUE);
+    SettingsFileSave cannotRead(path);
+    assert(!cannotRead.Stream());
+    assert(CloseHandle(unreadable));
     assert(Read(path) == saved && GetFileAttributesA(pending) == INVALID_FILE_ATTRIBUTES);
 }
 '''
@@ -195,8 +217,8 @@ def main():
     clamp = "\n".join(block(bus, rf"^(?:void|int) {name}\([^;\n]+\) \{{")
                       for name in ("ClampHudAbsCoord", "HudClampFont", "HudClampScale", "ClampHud6"))
     clamp = "\n".join(re.findall(r"^static constexpr int kElimFont(?:Min|Max) = [^\n]+", bus, re.M)) + "\n" + clamp
-    save_begin = bus.index("\tSkeetoSettingsSaveAll(f);")
-    save_end = bus.index('\tLog("settings: saved ', save_begin)
+    save_begin = bus.index("\tsave.WritePreservedNotes();")
+    save_end = bus.index('\tif (!save.Commit())', save_begin)
     load = block(bus, r"^static void LoadSettings\(\) \{")
     loaders = "MemoryHudLoadSetting|SiPresenceHudLoadSetting|VoiceHudLoadSetting"
     loaders += "|HudHideLoadSetting"
@@ -219,6 +241,7 @@ def main():
         '#include "skeeto_host.h"\n#include "skeeto_memory_si_settings.h"',
         '#include "skeeto_settings_registry.h"\n#include "skeeto_stock_hud.h"',
         '#include "skeeto_chapstats_settings.h"',
+        '#include "skeeto_settings_file_save.h"',
         "static StockHudOptions g_stockHud{};", stock_settings,
         clamp, "\n".join(voice_defs), "static void VoiceHudClear() {}",
         block(voice, r"^void ClampVoiceHud\("), voice_settings,
@@ -235,7 +258,7 @@ def main():
             f'@echo off\ncall "{vs / "VC/Auxiliary/Build/vcvarsall.bat"}" x86 >nul\n'
             f'cl /nologo /EHsc /std:c++17 /utf-8 /I "{CORE}" fixture.cpp '
             f'"{CORE / "skeeto_chapstats_settings.cpp"}" "{CORE / "skeeto_panel_style.cpp"}" '
-            f'"{CORE / "skeeto_memory_si_settings.cpp"}" "{CORE / "skeeto_settings_registry.cpp"}"\n',
+            f'"{CORE / "skeeto_memory_si_settings.cpp"}" "{CORE / "skeeto_settings_registry.cpp"}" "{CORE / "skeeto_settings_file_save.cpp"}"\n',
             encoding="utf-8",
         )
         subprocess.run(["cmd", "/d", "/c", "compile.bat"], cwd=work, check=True)
