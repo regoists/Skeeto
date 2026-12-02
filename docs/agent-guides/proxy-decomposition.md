@@ -165,7 +165,7 @@
 | 正式 2.2.23，`1afbe27` | 通过 | 13/15。菜单导航夹具缺少 `g_soundVolumeAuxSel`，HUD 生命周期夹具缺少两个伤害字体函数 |
 | 结构检查点 `feddd4c` | 通过 | 14/15。菜单导航夹具缺少 `g_soundVolumeAuxSel` |
 
-默认验收包含 `payload`，核对核心与启动 DLL 的运行产物、开发包及清单 SHA-256。`--installed-root` 加上 `--installed-ref 1afbe27` 可核对现有游戏目录是否仍是发布基线。验收候选安装时省略 `--installed-ref`，使用本地开发包清单。
+默认验收包含 `ui-text`，检查本地化表、格式参数和中文文案。历史版本使用各自的文案和检查规则。默认验收也包含 `payload`，核对核心与启动 DLL 的运行产物、开发包及清单 SHA-256。`--installed-root` 加上 `--installed-ref 1afbe27` 可核对现有游戏目录是否仍是发布基线。验收候选安装时省略 `--installed-ref`，使用本地开发包清单。
 
 发布基线 `1afbe27` 和结构检查点 `feddd4c` 均已用 `--check payload --check startup` 重新构建并通过同一组产物与启动检查。重新构建的 SHA-256 用于识别各自的本地产物。日常游戏目录仍以发布提交中的清单为准。
 

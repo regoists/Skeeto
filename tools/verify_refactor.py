@@ -25,6 +25,7 @@ CHECKS = {
     "memory": ("check_memory_probes.py", "--self-test"),
     "catalog": ("generate_menu_discovery.py", "--check"),
     "menu": ("test_menu_registry.py",),
+    "ui-text": ("check_ui_text.py",),
     "menu-discovery": ("test_menu_discovery.py",),
     "menu-navigation": ("test_menu_discovery_navigation.py",),
     "startup": ("test_core_failure_paths.py",),
