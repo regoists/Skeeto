@@ -201,6 +201,7 @@
     <ClCompile Include="core\skeeto_damage_events_queue.cpp" />
     <ClCompile Include="core\skeeto_local_play.cpp" />
     <ClCompile Include="core\skeeto_bot_names.cpp" />
+    <ClCompile Include="core\skeeto_game_events.cpp" />
     <ClCompile Include="core\skeeto_background_settings.cpp" />
     <ClCompile Include="core\skeeto_escmenu_settings.cpp" />
     <ClCompile Include="core\skeeto_workshop_settings.cpp" />
