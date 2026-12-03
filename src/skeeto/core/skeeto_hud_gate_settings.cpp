@@ -1,0 +1,42 @@
+#include "skeeto_hud_gate_settings.h"
+#include "skeeto_settings_registry.h"
+
+#include <cstdio>
+#include <cstring>
+
+bool g_optHudResolutionScale = false;
+
+bool HudCustomHidden() {
+	return g_optHideAllCustomHud || g_optPauseSampling;
+}
+
+void HudGateSettingsLoadBegin() {}
+
+static void HudGateSettingsSave(FILE* f) {
+	if (!f) return;
+	fprintf(f,
+		"hud_resolution_scale=%d\n"
+		"hud_hide_all_custom=%d\n"
+		"hud_pause_sampling=%d\n",
+		g_optHudResolutionScale ? 1 : 0,
+		g_optHideAllCustomHud ? 1 : 0,
+		g_optPauseSampling ? 1 : 0);
+}
+
+static void HudGateSettingsLoad(const char* key, const char* value) {
+	if (!key || !value) return;
+	int v = 0;
+	if (!_stricmp(key, "hud_resolution_scale") && sscanf(value, "%d", &v) == 1)
+		g_optHudResolutionScale = v != 0;
+	else if (!_stricmp(key, "hud_hide_all_custom") && sscanf(value, "%d", &v) == 1)
+		g_optHideAllCustomHud = v != 0;
+	else if (!_stricmp(key, "hud_pause_sampling") && sscanf(value, "%d", &v) == 1)
+		g_optPauseSampling = v != 0;
+}
+
+struct HudGateSettingsReg {
+	HudGateSettingsReg() {
+		SkeetoSettingsRegister({ "hud_gate", &HudGateSettingsSave, &HudGateSettingsLoad });
+	}
+};
+static HudGateSettingsReg g_hudGateSettingsReg;
