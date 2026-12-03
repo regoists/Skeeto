@@ -21,7 +21,7 @@ MSBuild 通过 `AdditionalIncludeDirectories` 暴露 `core`、`core/settings`、
 | `navigation/` | `skeeto_navigation.cpp/.h`、`skeeto_navigation/` 数据 TU（含 `supply_radar/classic_hud_artwork.cpp`） |
 | `bus/` | `skeeto_proxy.cpp`、`skeeto_client_runtime.*`、`skeeto_proxy_bridge.h`、`skeeto_host.h`、`skeeto_engine_helpers.*`、`skeeto_surf_helpers.*`、`skeeto_memread.h`、`skeeto_skcmd_*`、`skeeto_kb_*`、根级 `*_bus_externs.h` 窄桥（`level_init`、`hub_menu`、`survivor_glow` 等） |
 
-## 有意保留在 `core/` 根（Phase H 前）
+## 有意保留在 `core/` 根（Phase H 后仍留在根）
 
 | 类别 | 文件（摘要） |
 | --- | --- |

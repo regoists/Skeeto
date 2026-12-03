@@ -2,12 +2,14 @@
 from pathlib import Path
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 import importlib.util
 import re
 
-ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from skeeto_core_paths import CLIENT_RUNTIME, ROOT, msvc_core_include_args
 FIXTURE = r'''
 #include "skeeto_menu_discovery.h"
 #include <cassert>
@@ -44,7 +46,7 @@ class DiscoveryMatching(unittest.TestCase):
             vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
             vs = subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"], text=True).strip()
             bat = folder / "compile.bat"
-            bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX /I"{ROOT / "src/skeeto/core"}" fixture.cpp /Fe:fixture.exe\nexit /b %errorlevel%\n', encoding="utf-8")
+            bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX {msvc_core_include_args()} fixture.cpp /Fe:fixture.exe\nexit /b %errorlevel%\n', encoding="utf-8")
             result = subprocess.run(["cmd", "/c", str(bat)], cwd=folder, capture_output=True, text=True, errors="replace")
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             result = subprocess.run([str(folder / "fixture.exe")], capture_output=True, text=True)
@@ -98,14 +100,16 @@ class DiscoveryCatalog(unittest.TestCase):
             "TabBoardBindTab": {(80, 0, 8)},
             "TabBoardBindVanillaTab": {(80, 0, 9)},
             "RadarLabel4": {(116, 0, 5)},
-            "RadarFilterEntry": {(117, 0, 0)},
+            "RadarFilterEntry": {(116, 0, 9)},
             "RadarItem1": {(117, 0, 1)},
             "OverlayProgressColor": {(100, 0, 4)},
             "PluginPlatformEntry": {(134, 0, 0)},
         }.items():
             self.assertEqual({(r['page'], r['sub'], r['row']) for r in by_id[ident]}, expected, ident)
-        source = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
-        all_source = source + "\n" + "\n".join(p.read_text(encoding="utf-8-sig") for p in (ROOT / 'src/skeeto/core').glob('*.h'))
+        source = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
+        core = ROOT / "src/skeeto/core"
+        headers = "\n".join(p.read_text(encoding="utf-8-sig") for p in core.rglob("*.h"))
+        all_source = source + "\n" + headers
         pages = {int(v) for v in re.findall(r'constexpr int\s+kMenuPage\w+\s*=\s*(\d+)', all_source)}
         self.assertTrue(all(r['page'] in pages and 0 <= r['row'] <= 9 and 0 <= r['sub'] < 5 for r in rows))
         self.assertFalse(any(r['page'] in (48, 135, 136, 137, 138) for r in rows))
@@ -128,7 +132,7 @@ class DiscoveryCoverage(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("menu_catalog_cov", ROOT / "tools/generate_menu_discovery.py")
         generator = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(generator)
-        source = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+        source = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
         pages = {k: int(v) for k, v in re.findall(r'constexpr int\s+(kMenuPage\w+)\s*=\s*(\d+)', source)}
         found = {}
         for r in generator.build():

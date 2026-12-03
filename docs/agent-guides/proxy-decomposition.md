@@ -63,7 +63,7 @@
 | Mature-5 设置登记表 | 进行中 | 阶段 A wave 1–2：`voice_hud`、`native_ui`、`stock_hud`、`laser_round`、`viewmodel`、`fast_load`、`tab_board`、`chap_stats`、`safe_music`、`last_music`、`cap_hud`、`overlay_hud`、`xhair` 已登记；总线删除对应 fprintf 与特例 load。阶段 B mega 簇与菜单描述表仍待接入 |
 | 行为等价 | 待实机 | 离线构建与夹具通过不代替用户同条件对照 |
 
-量级参考（会变，以脚本实测为准）：基线 `1afbe27` 的 proxy 约 7 万物理行；迁出后核心编译源约增至 90+；`bus_expanded_tu` 仍是主下降指标，`≤12k` 是趋势而非强拆截止日期。
+量级参考（会变，以脚本实测为准）：基线 `1afbe27` 的 proxy 约 7 万物理行；迁出后核心编译源约增至 90+；成熟化 Phase G/H 实测 `bus_expanded_tu=11983`（`2b998487` 域目录齐全；目标 ≤12k 已达成）。离线夹具路径以 `tools/skeeto_core_paths.py` 为准。
 
 过渡态说明：`*_externs.h`、菜单页留 bus、总线里的 Paint/事件挂接，是绿编与可核对调度的过渡，不是终态。终态仍是模块自持 + 宿主薄分发。
 

@@ -5,9 +5,12 @@ import re
 import subprocess
 import tempfile
 import unittest
+import sys
 from test_chapstats_pages import block
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from skeeto_core_paths import CLIENT_RUNTIME, locate
 STUBS = r'''
 #ifndef _countof
 #define _countof(a) (sizeof(a)/sizeof((a)[0]))
@@ -191,7 +194,7 @@ int main(int argc,char**argv) {
 class ViewmodelMenu(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source = (ROOT / "src/skeeto/core/skeeto_viewmodel_runtime.cpp").read_text(encoding="utf-8-sig")
+        source = locate("skeeto_viewmodel_runtime.cpp").read_text(encoding="utf-8-sig")
         chunks = ['#include <cmath>\n#include <cstring>\n#include <cwchar>\n#include <cstdio>\n#include <cstdlib>\n#include <cstdint>\n#include <atomic>\n#include "skeeto_ui_text.h"\n#include "skeeto_viewmodel_runtime.h"\n#include "skeeto_skviewmodel.h"']
         chunks.append(STUBS)
         chunks.append('struct ViewModelBinding g_vmBindings[2]{};')
@@ -204,7 +207,7 @@ class ViewmodelMenu(unittest.TestCase):
             chunks.append(block(source,rf"^(?:static )?(?:const )?[^;\n]*\b{name}\([^;]*?\)\s*\{{"))
         for name in ['ViewModelMenuSyncSubPage']:
             chunks.append(block(source,rf"^(?:static )?[^;\n]*\b{name}\([^;]*?\)\s*\{{"))
-        bus = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+        bus = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
         for name in ['MenuSubSync','MenuSubTurn']:
             chunks.append(block(bus,rf"^(?:static )?[^;\n]*\b{name}\([^;]*?\)\s*\{{"))
         chunks.append(FIXTURES)
@@ -215,7 +218,7 @@ class ViewmodelMenu(unittest.TestCase):
             vswhere=Path(os.environ["ProgramFiles(x86)"])/"Microsoft Visual Studio/Installer/vswhere.exe"
             vs=subprocess.check_output([str(vswhere),"-latest","-products","*","-requires","Microsoft.VisualStudio.Component.VC.Tools.x86.x64","-property","installationPath"],text=True).strip()
             exe=out/"test.exe";bat=out/"compile.bat"
-            registry = ROOT / "src/skeeto/core/skeeto_settings_registry.cpp"
+            registry = locate("skeeto_settings_registry.cpp")
             bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /EHsc /std:c++17 /utf-8 /W4 /I"{ROOT / "src/skeeto/core"}" /Fe"{exe}" "{cpp}" "{registry}"\nexit /b %errorlevel%\n',encoding="utf-8")
             result=subprocess.run(["cmd","/c",str(bat)],capture_output=True,text=True,errors="replace")
             if result.returncode:raise RuntimeError(result.stdout+result.stderr)

@@ -2,10 +2,13 @@
 from pathlib import Path
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from skeeto_core_paths import locate, msvc_core_include_args
 FIXTURES = r'''
 using namespace skviewmodel;
 static bool Near(float a,float b) { return std::fabs(a-b)<0.0001f; }
@@ -80,7 +83,7 @@ int main(int argc,char**argv) {
 class ViewmodelPose(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        core = ROOT / "src/skeeto/core"
+        codec = locate("skeeto_viewmodel_profile_codec.cpp")
         production = '#include "skeeto_skviewmodel.h"\n#include "skeeto_viewmodel_profile_codec.h"\n'
         cls.temp = tempfile.TemporaryDirectory(prefix="skeeto-viewmodel-")
         out = Path(cls.temp.name)
@@ -90,7 +93,12 @@ class ViewmodelPose(unittest.TestCase):
         vs = subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"], text=True).strip()
         cls.exe = out / "test.exe"
         bat = out / "compile.bat"
-        bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /EHsc /std:c++17 /D_CRT_SECURE_NO_WARNINGS /utf-8 /W4 /Fe"{cls.exe}" /I"{core}" "{cpp}" "{core / "skeeto_viewmodel_profile_codec.cpp"}"\nexit /b %errorlevel%\n', encoding="utf-8")
+        bat.write_text(
+            f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
+            f'cl /nologo /EHsc /std:c++17 /D_CRT_SECURE_NO_WARNINGS /utf-8 /W4 /Fe"{cls.exe}" '
+            f'{msvc_core_include_args()} "{cpp}" "{codec}"\nexit /b %errorlevel%\n',
+            encoding="utf-8",
+        )
         result = subprocess.run(["cmd", "/c", str(bat)], cwd=out, capture_output=True, text=True, errors="replace")
         if result.returncode:
             raise RuntimeError(result.stdout + result.stderr)

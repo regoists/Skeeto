@@ -6,11 +6,16 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import sys
+
 from check_ui_text import WIDE, format_args
 
 ROOT = Path(__file__).resolve().parents[1]
-PROXY = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
-NAV_SETTINGS = (ROOT / "src/skeeto/core/skeeto_navigation_settings.cpp").read_text(encoding="utf-8-sig")
+sys.path.insert(0, str(ROOT / "tools"))
+from skeeto_core_paths import CORE, locate, verify_proxy_bundle
+
+PROXY = verify_proxy_bundle()
+NAV_SETTINGS = locate("skeeto_navigation_settings.cpp").read_text(encoding="utf-8-sig")
 ENGLISH = (ROOT / "src/skeeto/core/skeeto_ui_en.inc").read_text(encoding="utf-8-sig")
 
 
@@ -97,8 +102,9 @@ class SupplyRadarIntegration(unittest.TestCase):
                 end += 1
             functions.append(PROXY[start:end])
         constants = "static constexpr int kMenuItemsPerPage = 9;\nstatic constexpr int kMenuRootItemsPerPage = kMenuItemsPerPage;\n"
-        menu_pages = (ROOT / "src/skeeto/core/skeeto_menu_pages.h").read_text(encoding="utf-8-sig")
-        constants += "\n".join(f"[[maybe_unused]] static constexpr int {n} = {v};" for n, v in dict(re.findall(r"constexpr int (kMenuPage\w+) = (\d+);", PROXY + (ROOT / "src/skeeto/core/skeeto_host.h").read_text(encoding="utf-8-sig") + menu_pages)).items())
+        menu_pages = locate("skeeto_menu_pages.h").read_text(encoding="utf-8-sig")
+        host = locate("skeeto_host.h").read_text(encoding="utf-8-sig")
+        constants += "\n".join(f"[[maybe_unused]] static constexpr int {n} = {v};" for n, v in dict(re.findall(r"constexpr int (kMenuPage\w+) = (\d+);", PROXY + host + menu_pages)).items())
 
         def span(start, end):
             first = PROXY.index(start)

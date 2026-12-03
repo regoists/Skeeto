@@ -1,16 +1,18 @@
 """Guard the restored native difficulty flow and Witch rage menu copy."""
 from pathlib import Path
+import sys
 import unittest
 
-
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from skeeto_core_paths import locate, verify_proxy_bundle
 
 
 class MainUiReleaseRegressionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.proxy = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
-        cls.home_view = (ROOT / 'src/skeeto/core/skeeto_mainui_home_view.cpp').read_text(encoding='utf-8-sig')
+        cls.proxy = verify_proxy_bundle()
+        cls.home_view = locate('skeeto_mainui_home_view.cpp').read_text(encoding='utf-8-sig')
 
     def test_solo_play_does_not_force_expert_but_other_shortcuts_keep_it(self):
         mutation = self.proxy.split('static void MainUiPlayCurrentMutation()', 1)[1].split('struct MainUiNativeVolumeState', 1)[0]
@@ -26,7 +28,7 @@ class MainUiReleaseRegressionTests(unittest.TestCase):
         self.assertIn('if(action==915)MainUiClearExpertPending();', execute)
         self.assertIn('else if(action==911||action==912||action==913||action==924)MainUiPushExpertDifficulty();', execute)
 
-        consume = self.proxy.split('static void MainUiConsumeExpertPending()', 1)[1].split('static void MainUiPlayCurrentMutation()', 1)[0]
+        consume = self.proxy.split('void MainUiConsumeExpertPending()', 1)[1].split('void MainUiPlayCurrentMutation()', 1)[0]
         self.assertIn('if (!ListenIsHost())', consume)
         self.assertIn('g_mainUiExpertPending = 0;', consume)
 

@@ -6,8 +6,12 @@ import re
 import subprocess
 import tempfile
 
+import sys
+
 from test_chapstats_pages import ROOT, block
 
+sys.path.insert(0, str(ROOT / "tools"))
+from skeeto_core_paths import CLIENT_RUNTIME, locate, msvc_core_include_args
 
 CORE = ROOT / "src/skeeto/core"
 HARNESS = r'''
@@ -264,17 +268,17 @@ int main() {
 
 
 def main():
-    bus = (CORE / "skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
-    stock = (CORE / "skeeto_stock_hud.cpp").read_text(encoding="utf-8")
+    bus = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
+    stock = locate("skeeto_stock_hud.cpp").read_text(encoding="utf-8")
     stock_settings = "static bool g_hudHideLoadHadParts = false;\n"
     stock_functions = ["HudHideOptions", "HudHideResetSettings", "HudHideSettingsLoadBegin"]
     stock_settings += "\n".join(block(stock, rf"^(?:const StockHudOptions&|void) {name}\([^\n]*\) \{{")
                                 for name in stock_functions)
     stock_tail = stock[stock.index("static void HudHideSettingsLoad("):stock.index("void HudHideToggle")]
     stock_settings += "\n" + stock_tail
-    tank = (CORE / "skeeto_tank_notice_hud.cpp").read_text(encoding="utf-8")
-    voice = (CORE / "skeeto_voice_hud.cpp").read_text(encoding="utf-8-sig")
-    script = (CORE / "skeeto_script_extras.cpp").read_text(encoding="utf-8-sig")
+    tank = locate("skeeto_tank_notice_hud.cpp").read_text(encoding="utf-8")
+    voice = locate("skeeto_voice_hud.cpp").read_text(encoding="utf-8-sig")
+    script = locate("skeeto_script_extras.cpp").read_text(encoding="utf-8-sig")
     voice_settings = voice[voice.index("void VoiceHudResetPos()"):]
     tank_defs = re.findall(
         r"^static (?:bool|int) g_(?:optTankSpawnNotice|optHordeNotice|tankNoticeHud\w+|tankNoticeHadLayoutFont) = [^\n]+",
@@ -336,10 +340,10 @@ def main():
         (work / "fixture.cpp").write_text(source, encoding="utf-8")
         (work / "compile.bat").write_text(
             f'@echo off\ncall "{vs / "VC/Auxiliary/Build/vcvarsall.bat"}" x86 >nul\n'
-            f'cl /nologo /EHsc /std:c++17 /utf-8 /I "{CORE}" fixture.cpp '
-            f'"{CORE / "skeeto_settings_file_read.cpp"}" "{CORE / "skeeto_cap_hud_settings.cpp"}" "{CORE / "skeeto_chapstats_settings.cpp"}" "{CORE / "skeeto_panel_style.cpp"}" '
-            f'"{CORE / "skeeto_memory_si_settings.cpp"}" "{CORE / "skeeto_elim_hud_settings.cpp"}" '
-            f'"{CORE / "skeeto_settings_registry.cpp"}" "{CORE / "skeeto_settings_file_save.cpp"}"\n',
+            f'cl /nologo /EHsc /std:c++17 /utf-8 {msvc_core_include_args()} fixture.cpp '
+            f'"{locate("skeeto_settings_file_read.cpp")}" "{locate("skeeto_cap_hud_settings.cpp")}" "{locate("skeeto_chapstats_settings.cpp")}" "{locate("skeeto_panel_style.cpp")}" '
+            f'"{locate("skeeto_memory_si_settings.cpp")}" "{locate("skeeto_elim_hud_settings.cpp")}" '
+            f'"{locate("skeeto_settings_registry.cpp")}" "{locate("skeeto_settings_file_save.cpp")}"\n',
             encoding="utf-8",
         )
         subprocess.run(["cmd", "/d", "/c", "compile.bat"], cwd=work, check=True)

@@ -1,22 +1,27 @@
 from __future__ import annotations
 
 import re
+import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from skeeto_core_paths import CORE, locate, verify_proxy_bundle
 
 ROOT = Path(__file__).resolve().parents[1]
-CORE = ROOT / "src/skeeto/core"
-PROXY = (CORE / "skeeto_client_runtime.cpp").read_text(encoding="utf-8")
-SURVIVOR_GLOW_MENU = (CORE / "skeeto_survivor_glow_menu.h").read_text(encoding="utf-8")
-SI_WARNING_MENU = (CORE / "skeeto_si_warning_hud_menu.h").read_text(encoding="utf-8")
-WORLD_NAMES_MENU = (CORE / "skeeto_world_names_menu.h").read_text(encoding="utf-8")
-LAYOUT = (ROOT / "src/skeeto/core/skeeto_mainui_layout.cpp").read_text(encoding="utf-8")
-EDITOR = (ROOT / "src/skeeto/core/skeeto_mainui_editor.cpp").read_text(encoding="utf-8")
+PROXY = verify_proxy_bundle(encoding="utf-8")
+SURVIVOR_GLOW_MENU = locate("skeeto_survivor_glow_menu.h").read_text(encoding="utf-8")
+SI_WARNING_MENU = locate("skeeto_si_warning_hud_menu.h").read_text(encoding="utf-8")
+WORLD_NAMES_MENU = locate("skeeto_world_names_menu.h").read_text(encoding="utf-8")
+LAYOUT = locate("skeeto_mainui_layout.cpp").read_text(encoding="utf-8")
+EDITOR = locate("skeeto_mainui_editor.cpp").read_text(encoding="utf-8")
 
 
 def table_body(source: str, marker: str) -> str:
-    assert source.count(marker) == 1, f"expected one table declaration: {marker}"
-    return source.split(marker, 1)[1].split("\n};", 1)[0]
+    pattern = re.escape(marker).replace(re.escape("static constexpr"), r"(?:static\s+|inline\s+)?constexpr")
+    hits = list(re.finditer(pattern, source))
+    assert len(hits) == 1, f"expected one table declaration: {marker} (found {len(hits)})"
+    tail = source[hits[0].end() :]
+    return tail.split("\n};", 1)[0]
 
 
 def initializer_count(body: str) -> int:

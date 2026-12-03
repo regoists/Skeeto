@@ -20,21 +20,41 @@ import os
 import re
 import sys
 
+_TOOLS = os.path.dirname(os.path.abspath(__file__))
+if _TOOLS not in sys.path:
+    sys.path.insert(0, _TOOLS)
+
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 SCAN_DIR = os.path.join(ROOT, "src", "skeeto")
 SKIP_DIRS = {"obj", "build", "out"}
 EXTS = (".cpp", ".h", ".inc", ".hpp", ".c")
 
+try:
+    from skeeto_core_paths import CLIENT_RUNTIME, MEMREAD, locate, rel_core_path
+except ImportError:
+    from pathlib import Path
+
+    _ROOT = Path(__file__).resolve().parents[1]
+
+    def locate(name):
+        return _ROOT / "src/skeeto/core" / name
+
+    CLIENT_RUNTIME = locate("skeeto_client_runtime.cpp")
+    MEMREAD = locate("skeeto_memread.h")
+
+    def rel_core_path(path):
+        return path.relative_to(_ROOT).as_posix()
+
 # 整个文件豁免：封装页查询本身的头文件（Query、FaultFilter 的重挂 guard、冷路径范围检查）。
 FILE_ALLOWED = {
-    "src/skeeto/core/skeeto_memread.h",
+    rel_core_path(MEMREAD),
 }
 
 # (相对路径, 外围函数名) -> (允许的最多调用处数, 理由)
 ALLOWED = {
-    ("src/skeeto/core/skeeto_memory_hud.cpp", "MemoryHudWorkerPump"):
+    (rel_core_path(locate("skeeto_memory_hud.cpp")), "MemoryHudWorkerPump"):
         (1, "内存 HUD 的地址空间空闲区扫描（显式遍历区域，不是探测），默认关闭，只在既有 worker 上运行"),
-    ("src/skeeto/core/skeeto_client_runtime.cpp", "CrashLooksLikeOurs"):
+    (rel_core_path(CLIENT_RUNTIME), "CrashLooksLikeOurs"):
         (1, "崩溃过滤器，仅崩溃时执行一次"),
 }
 

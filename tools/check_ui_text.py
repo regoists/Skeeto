@@ -106,7 +106,7 @@ def check():
         used.update(refs)
     # Subdirectories reference the same catalog. Count every UiId so a token
     # used outside the top-level files is not reported unused.
-    for path in [*core.rglob('*.cpp'), *core.rglob('*.h')]:
+    for path in [*core.rglob('*.cpp'), *core.rglob('*.h'), *core.rglob('*.inl')]:
         used.update(re.findall(r'UiId::(\w+)', path.read_text(encoding='utf-8-sig')))
     for key in catalog.keys() - used:
         errors.append('unused token: '+key)

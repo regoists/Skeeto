@@ -9,9 +9,13 @@ import shutil
 import subprocess
 import tempfile
 
+import sys
+
 from test_chapstats_pages import block
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from skeeto_core_paths import CLIENT_RUNTIME, locate, msvc_core_include_args
 
 WRITES = r'''
 #include <windows.h>
@@ -118,12 +122,8 @@ int wmain(int argc,wchar_t** argv){
 
 
 def main():
-    core = ROOT / "src/skeeto/core"
-    source_path = core / "skeeto_client_runtime.cpp"
-    if not source_path.is_file():
-        source_path = core / "skeeto_proxy.cpp"  # Published baseline before the runtime split.
-    source = source_path.read_text(encoding="utf-8-sig")
-    production = "\n".join(block(source, rf"^(?:static )?[^\n]+ {name}\([^\n]*\) \{{")
+    helpers = locate("skeeto_engine_helpers.cpp").read_text(encoding="utf-8-sig")
+    production = "\n".join(block(helpers, rf"^(?:static )?[^\n]+ {name}\([^\n]*\) \{{")
                            for name in ("CvarPokePair", "ListenPokeFloat", "CvarPokeFloatValue"))
     vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
     vs = Path(subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires",
@@ -135,7 +135,7 @@ def main():
         (folder / "startup.cpp").write_text(STARTUP, encoding="utf-8")
         commands = [f'@echo off\ncall "{vs / "VC/Auxiliary/Build/vcvarsall.bat"}" x86 >nul']
         for output, cpp, shared in (("writes.exe", "writes.cpp", ""), ("native.dll", "native.cpp", "/LD"), ("startup.exe", "startup.cpp", "")):
-            commands.extend([f'cl /nologo /MT /O2 /EHsc /std:c++17 /utf-8 {shared} /I "{ROOT / "src/skeeto/core"}" {cpp} /Fe:{output}', "if errorlevel 1 exit /b 1"])
+            commands.extend([f'cl /nologo /MT /O2 /EHsc /std:c++17 /utf-8 {shared} {msvc_core_include_args()} {cpp} /Fe:{output}', "if errorlevel 1 exit /b 1"])
         (folder / "compile.bat").write_text("\n".join(commands) + "\n", encoding="utf-8")
         subprocess.run(["cmd", "/d", "/c", str(folder / "compile.bat")], cwd=folder, check=True)
         failures = []

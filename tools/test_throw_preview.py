@@ -10,10 +10,13 @@ import re
 import subprocess
 import tempfile
 
+import sys
+
 ROOT = Path(__file__).resolve().parents[1]
-BASELINE_PROXY = "src/skeeto/core/skeeto_proxy.cpp"
-PROXY = "src/skeeto/core/skeeto_client_runtime.cpp"
-THROW_LAND = "src/skeeto/core/skeeto_throw_land.cpp"
+sys.path.insert(0, str(ROOT / "tools"))
+from skeeto_core_paths import CLIENT_RUNTIME, locate
+
+BASELINE_PROXY = "src/skeeto/core/bus/skeeto_proxy.cpp"
 
 
 def function(source: str, name: str) -> str:
@@ -297,10 +300,10 @@ def run() -> None:
     parser.add_argument("--source-ref", help="read an immutable Git revision for a regression red run")
     parser.add_argument("--case", default="all")
     args = parser.parse_args()
-    source = subprocess.check_output(["git", "show", f"{args.source_ref}:{BASELINE_PROXY}"], cwd=ROOT).decode("utf-8") if args.source_ref else (ROOT / PROXY).read_text(encoding="utf-8-sig")
+    source = subprocess.check_output(["git", "show", f"{args.source_ref}:{BASELINE_PROXY}"], cwd=ROOT).decode("utf-8") if args.source_ref else CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
     code = PRELUDE
     if not args.source_ref:
-        source += "\n" + (ROOT / THROW_LAND).read_text(encoding="utf-8-sig")
+        source += "\n" + locate("skeeto_throw_land.cpp").read_text(encoding="utf-8-sig")
     style = re.search(r"^(?:static )?int g_throwLandStyle = [^;]+;", source, re.M)
     if not args.source_ref:
         assert style and style.group().removeprefix("static ") == "int g_throwLandStyle = kThrowStyleBeam;", "initial style must be beam"

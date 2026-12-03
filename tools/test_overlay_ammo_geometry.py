@@ -3,16 +3,20 @@
 This verifies placement and rotation, not the appearance of the game window.
 """
 import os
-from pathlib import Path
+import sys
 import subprocess
 import tempfile
+from pathlib import Path
 
 from test_chapstats_pages import ROOT, block
+
+sys.path.insert(0, str(ROOT / "tools"))
+from skeeto_core_paths import CLIENT_RUNTIME, locate, msvc_core_include_args
 from test_last_music import compile_run
 
 
 def run():
-    hud = (ROOT / "src/skeeto/core/skeeto_hud.cpp").read_text(encoding="utf-8")
+    hud = locate("skeeto_ammo_map_hud_runtime.cpp").read_text(encoding="utf-8")
     source = r'''
 #include <atomic>
 #include <cassert>
@@ -94,7 +98,7 @@ int main(){
         )
         subprocess.run(["cmd", "/c", "run.bat"], cwd=folder, check=True)
 
-    proxy = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+    proxy = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
     migrate_source = r'''
 #include "skeeto_overlay_hud_settings.h"
 #include <cassert>
@@ -215,7 +219,7 @@ int main(){
         (folder / "run.bat").write_text(
             f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
             'if errorlevel 1 exit /b 1\n'
-            f'cl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX /D_CRT_SECURE_NO_WARNINGS /I"{ROOT / "src/skeeto/core"}" fixture.cpp "{ROOT / "src/skeeto/core/skeeto_overlay_hud_settings.cpp"}" /Fe:fixture.exe\n'
+            f'cl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX /D_CRT_SECURE_NO_WARNINGS {msvc_core_include_args()} fixture.cpp "{locate("skeeto_overlay_hud_settings.cpp")}" /Fe:fixture.exe\n'
             'if errorlevel 1 exit /b 1\nfixture.exe\nexit /b %errorlevel%\n',
             encoding="utf-8",
         )
@@ -288,7 +292,7 @@ int main() {
 
 
 def verify_frame_publication():
-    host = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8")
+    host = CLIENT_RUNTIME.read_text(encoding="utf-8")
     a = host.index("enum class OverlayHudEditAction")
     b = host.index("enum class LocalListenMenuAction", a)
     pages = host[a:b]

@@ -4,10 +4,14 @@ import re
 import shutil
 import subprocess
 import tempfile
+import sys
 from test_nativeui_chat_binding import definition
 
 ROOT = Path(__file__).resolve().parents[1]
-HEADER = ROOT / "src/skeeto/core/skeeto_nativeui_config.h"
+sys.path.insert(0, str(ROOT / "tools"))
+from skeeto_core_paths import locate
+
+HEADER = locate("skeeto_nativeui_config.h")
 
 
 def main():

@@ -1,14 +1,17 @@
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CORE = ROOT / "src/skeeto/core"
-STYLE = CORE / "skeeto_xhair_style.cpp"
+sys.path.insert(0, str(ROOT / "tools"))
+from skeeto_core_paths import CORE, locate, msvc_core_include_args
+
+STYLE = locate("skeeto_xhair_style.cpp")
 
 FIXTURE = r'''
 #include <Windows.h>
@@ -240,10 +243,13 @@ class XhairStyleCatalogChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="skeeto-xhair-style-") as temp:
             work = Path(temp)
             (work / "fixture.cpp").write_text(FIXTURE, encoding="utf-8")
-            engine_flag = "/D SKEETO_TEST_XHAIR_ENGINE " if (CORE / "skeeto_xhair_engine.cpp").is_file() else ""
+            xhair_engine = locate("skeeto_xhair_engine.cpp")
+            engine_flag = "/D SKEETO_TEST_XHAIR_ENGINE " if xhair_engine.is_file() else ""
+            settings_stub = locate("skeeto_settings_registry.cpp")
+            extra = f'"{settings_stub}" ' if settings_stub.is_file() else ""
             (work / "compile.bat").write_text(
                 f'@echo off\ncall "{vs / "VC/Auxiliary/Build/vcvarsall.bat"}" x86 >nul\n'
-                f'cl /nologo /EHsc /std:c++17 /utf-8 /I "{CORE}" {engine_flag}fixture.cpp "{STYLE}" '
+                f'cl /nologo /EHsc /std:c++17 /utf-8 {msvc_core_include_args()} {engine_flag}fixture.cpp "{STYLE}" {extra}'
                 'user32.lib gdi32.lib gdiplus.lib\n',
                 encoding="utf-8",
             )

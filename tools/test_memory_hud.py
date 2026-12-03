@@ -7,7 +7,11 @@ import os
 import subprocess
 import tempfile
 import unittest
+import sys
 from test_chapstats_pages import ROOT, block
+
+sys.path.insert(0, str(ROOT / "tools"))
+from skeeto_core_paths import locate
 
 HARNESS = r'''
 #include <windows.h>
@@ -233,10 +237,10 @@ int main(int argc, char** argv) {
 class MemoryHud(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source = (ROOT / 'src/skeeto/core/skeeto_memory_hud.cpp').read_text(encoding='utf-8-sig')
+        source = locate('skeeto_memory_hud.cpp').read_text(encoding='utf-8-sig')
         policy = block(source, r'^static bool MemoryHudPressure\(')
         pump = block(source, r'^void MemoryDatacachePump\(\) \{')
-        settings_source = (ROOT / 'src/skeeto/core/skeeto_memory_si_settings.cpp').read_text(encoding='utf-8')
+        settings_source = locate('skeeto_memory_si_settings.cpp').read_text(encoding='utf-8')
         settings = block(settings_source, r'^bool MemoryHudLoadSetting\(')
         worker = block(source, r'^void MemoryHudWorkerPump\(\) \{')
         lifecycle = block(source, r'^void MemoryHudSetScanWanted\(')

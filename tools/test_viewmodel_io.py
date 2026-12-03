@@ -2,9 +2,12 @@
 from pathlib import Path
 import os
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from skeeto_core_paths import locate, msvc_core_include_args
 
 
 TEST = r'''
@@ -82,7 +85,13 @@ def main():
         source = "#define WIN32_LEAN_AND_MEAN\n#include <Windows.h>\n#include <cmath>\n#include <cstring>\n#include <cstdint>\n#include <cstdlib>\n#include <cstdio>\n#include <cwchar>\n#include <string>\n#include <cassert>\n"
         source += '#include "skeeto_viewmodel_io.cpp"\n' + TEST
         (folder / "fixture.cpp").write_text(source, encoding="utf-8")
-        (folder / "run.bat").write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\nif errorlevel 1 exit /b 1\ncl /nologo /EHsc /std:c++17 /D_CRT_SECURE_NO_WARNINGS /utf-8 /W3 /I"{ROOT / "src/skeeto/core"}" fixture.cpp "{ROOT / "src/skeeto/core/skeeto_viewmodel_profile_codec.cpp"}" /Fe:fixture.exe\nexit /b %errorlevel%\n', encoding="utf-8")
+        codec = locate("skeeto_viewmodel_profile_codec.cpp")
+        (folder / "run.bat").write_text(
+            f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\nif errorlevel 1 exit /b 1\n'
+            f'cl /nologo /EHsc /std:c++17 /D_CRT_SECURE_NO_WARNINGS /utf-8 /W3 {msvc_core_include_args()} '
+            f'fixture.cpp "{codec}" /Fe:fixture.exe\nexit /b %errorlevel%\n',
+            encoding="utf-8",
+        )
         subprocess.run(["cmd", "/c", str(folder / "run.bat")], cwd=folder, check=True)
         subprocess.run([str(folder / "fixture.exe"), str(folder)], check=True)
 

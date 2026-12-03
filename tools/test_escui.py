@@ -1,11 +1,13 @@
 """Exercise the production ESC context gate on MSVC x86; no game process needed."""
+import sys
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from skeeto_core_paths import locate
 import os
 import subprocess
 import tempfile
-
-ROOT = Path(__file__).resolve().parents[1]
-
 
 def function(source, marker):
     assert marker in source, "ESC context gate has not been implemented"
@@ -22,9 +24,9 @@ def function(source, marker):
 
 
 def main():
-    editor = (ROOT / "src/skeeto/core/skeeto_escui_editor.cpp").read_text(encoding="utf-8")
+    editor = locate("skeeto_escui_editor.cpp").read_text(encoding="utf-8")
     gate = function(editor, "static bool EscUiContext(")
-    layout = ROOT / "src/skeeto/core/skeeto_escui_layout.h"
+    layout = locate("skeeto_escui_layout.h")
     assert layout.exists(), "ESC editable layout model has not been implemented"
     source = '#define NOMINMAX\n#include <Windows.h>\n#include <cassert>\n#include <cstring>\n#include "' + layout.as_posix() + '"\n#include "' + (layout.parent / 'skeeto_escui_io.h').as_posix() + '"\n' + gate + r'''
 int main() {

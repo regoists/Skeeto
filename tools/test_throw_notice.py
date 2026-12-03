@@ -1,19 +1,21 @@
 """Exercise production RecvProxy queue and patch ownership in an MSVC x86 fixture."""
 from pathlib import Path
-import os, subprocess, tempfile
+import os, subprocess, sys, tempfile
 ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from skeeto_core_paths import locate
 def function(source, signature):
     at=source.index(signature); start=source.index("{",at); depth=1; end=start+1
     while depth:
         depth += (source[end]=="{")-(source[end]=="}"); end+=1
     return source[at:end]
 def main():
-    source=(ROOT/"src/skeeto/core/skeeto_throw_notice.cpp").read_text(encoding="utf-8")
-    laser_source=(ROOT/"src/skeeto/core/skeeto_laser_round.cpp").read_text(encoding="utf-8")
-    recv_header=(ROOT/"src/skeeto/core/skeeto_recv_proxy.h").as_posix()
-    si_source=(ROOT/"src/skeeto/core/skeeto_si_presence_hud.cpp").read_text(encoding="utf-8")
-    resource_path=(ROOT/"src/skeeto/core/skeeto_player_resource.h").as_posix()
-    resource=(ROOT/"src/skeeto/core/skeeto_player_resource.cpp").read_text(encoding="utf-8")
+    source=locate("skeeto_throw_notice.cpp").read_text(encoding="utf-8")
+    laser_source=locate("skeeto_laser_round.cpp").read_text(encoding="utf-8")
+    recv_header=locate("skeeto_recv_proxy.h").as_posix()
+    si_source=locate("skeeto_si_presence_hud.cpp").read_text(encoding="utf-8")
+    resource_path=locate("skeeto_player_resource.h").as_posix()
+    resource=locate("skeeto_player_resource.cpp").read_text(encoding="utf-8")
     globals=source[source.index("struct ThrowNoticeProp {"):source.index("void ThrowNoticeHudClear()")]
     fixture=r'''#define WIN32_LEAN_AND_MEAN
 #include <windows.h>

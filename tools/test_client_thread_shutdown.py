@@ -7,6 +7,8 @@ from pathlib import Path
 import os, subprocess, tempfile, sys
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from skeeto_core_paths import CLIENT_RUNTIME, locate
 
 OVERLAY_WINDOW = r'''
 #include <Windows.h>
@@ -157,9 +159,16 @@ def function(source, signature):
     return source[at:end]
 
 def main():
-    source = (ROOT/'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8')
-    source += (ROOT / "src/skeeto/core/skeeto_hold_to_fire.cpp").read_text(encoding="utf-8-sig")
-    overlay = ROOT / "src/skeeto/core/skeeto_overlay_window.cpp"
+    source = CLIENT_RUNTIME.read_text(encoding='utf-8')
+    for name in (
+        "skeeto_hold_to_fire.cpp",
+        "skeeto_overlay_ui.cpp",
+        "skeeto_xhair_runtime.cpp",
+    ):
+        path = locate(name)
+        if path.is_file():
+            source += path.read_text(encoding="utf-8-sig")
+    overlay = locate("skeeto_overlay_window.cpp")
     ui = overlay.with_name("skeeto_overlay_ui.cpp")
     render = overlay.with_name("skeeto_overlay_render.cpp")
     xhair = overlay.with_name("skeeto_xhair_window.cpp")
@@ -250,7 +259,7 @@ static BOOL FakeUnhook(HHOOK){++unhooks;return TRUE;}
             fixture += function(xhair_source, signature) + "\n"
     ui_source = ui.read_text(encoding="utf-8-sig")
     fixture += ui_source[ui_source.index("static constexpr UINT WM_OVERLAY_SYNC"):] + "\n"
-    for signature in ('static void XhairShutdown() {',
+    for signature in ('void XhairShutdown() {',
                       'static DWORD WINAPI HoldSemiHookThreadProc(', 'static void HoldSemiEnsureHookThread() {',
                       'void HoldSemiShutdownHookThread() {'):
         fixture += function(source,signature)+'\n'

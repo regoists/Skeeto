@@ -7,8 +7,12 @@ import os
 import re
 import subprocess
 import tempfile
+import sys
 import unittest
 from test_chapstats_pages import ROOT, block
+
+sys.path.insert(0, str(ROOT / "tools"))
+from skeeto_core_paths import CLIENT_RUNTIME, locate
 
 PRELUDE = r'''
 #include <windows.h>
@@ -356,11 +360,13 @@ int main(int argc, char** argv) {
 class P0HudLifecycle(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
-        panels = (ROOT / 'src/skeeto/core/skeeto_vgui_panel.cpp').read_text(encoding='utf-8-sig')
-        stock_hud = (ROOT / 'src/skeeto/core/skeeto_stock_hud.cpp').read_text(encoding='utf-8-sig')
-        source += (ROOT / 'src/skeeto/core/skeeto_killfeed_mod.cpp').read_text(encoding='utf-8-sig')
-        panel_types = (ROOT / 'src/skeeto/core/skeeto_vgui_panel.h').read_text(encoding='utf-8-sig')
+        source = CLIENT_RUNTIME.read_text(encoding='utf-8-sig')
+        source += locate('skeeto_surf_helpers.h').read_text(encoding='utf-8-sig')
+        source += locate('skeeto_surf_helpers.cpp').read_text(encoding='utf-8-sig')
+        panels = locate('skeeto_vgui_panel.cpp').read_text(encoding='utf-8-sig')
+        stock_hud = locate('skeeto_stock_hud.cpp').read_text(encoding='utf-8-sig')
+        source += locate('skeeto_killfeed_mod.cpp').read_text(encoding='utf-8-sig')
+        panel_types = locate('skeeto_vgui_panel.h').read_text(encoding='utf-8-sig')
         extracted = block(panel_types, r'^struct HudVguiBag \{') + ';\n'
         extracted += 'static HudVguiBag g_hvDmgRecord{};\n'
         extracted += block(source, r'^struct SurfPaintDrawingScope \{') + ';\n'
