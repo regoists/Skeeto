@@ -185,6 +185,9 @@
 #include "skeeto_game_events_shared.h"
 #include "skeeto_local_play.h"
 #include "skeeto_bot_names.h"
+#include "skeeto_netvars.h"
+#include "skeeto_haz_hud.h"
+#include "skeeto_xhair_runtime.h"
 #include "skeeto_spotlight.h"
 #include "skeeto_navigation.h"
 #include "skeeto_version.generated.h"
@@ -308,7 +311,7 @@ static bool g_skeetoParticleManifestInstallRefused = false;
 static bool g_skeetoParticleManifestBootEnabled = false;
 static bool g_skeetoParticleManifestInjected = false;
 void* g_engine = nullptr;
-static void* g_events = nullptr;
+void* g_events = nullptr;
 void* g_entlist = nullptr;
 void* g_trace = nullptr; // EngineTraceClient003 — CI gun hit TraceRay
 void* g_engineSound = nullptr; // IEngineSoundClient003
@@ -328,12 +331,12 @@ int g_offCheckpointDamageToWitch = -1; // CTerrorPlayer::m_checkpointDamageToWit
 int g_offWitchRage = -1;               // Witch::m_rage (startle gauge, float)
 int g_offWitchWanderRage = -1;         // Witch::m_wanderRage (float)
 // Checkpoint kill ledger: [0]=CI [1..6]=SI [7]=Witch [8]=Tank (Danyria/community).
-static int g_offCkptZombieKills = -1;         // m_checkpointZombieKills[0]
-static int g_offCkptHeadshots = -1;
-static int g_offCkptIncaps = -1;
-static int g_offCkptDeaths = -1;
-static int g_offCkptReviveOther = -1;
-static int g_offCkptSurvivorDamage = -1;      // FF caused
+int g_offCkptZombieKills = -1;         // m_checkpointZombieKills[0]
+int g_offCkptHeadshots = -1;
+int g_offCkptIncaps = -1;
+int g_offCkptDeaths = -1;
+int g_offCkptReviveOther = -1;
+int g_offCkptSurvivorDamage = -1;      // FF caused
 int g_offNetGestureActivity = -1;    // CTerrorPlayer::m_NetGestureActivity[7]
 int g_offNetGestureStartTime = -1;   // CTerrorPlayer::m_NetGestureStartTime[7]
 int g_offNetGestureSequence = -1;    // CTerrorPlayer::m_NetGestureSequence[7] — punch gestures without AnimOverlay ABI
@@ -372,8 +375,8 @@ int g_skipLogLeft = 40;
 volatile LONG g_fireCalls = 0;
 float g_fxOrigin[3]{};
 float g_fxAngles[3]{0.f, 270.f, 0.f};
-static bool g_listening = false;
-static void* g_listenerManagerAtRegistration = nullptr;
+bool g_listening = false;
+void* g_listenerManagerAtRegistration = nullptr;
 static bool g_mapRoundStartSeen = false;
 // Chapter edges are observed by the Sleep worker through Paint-owned atomics.
 // The worker may only request a refresh; GAMEEVENTSMANAGER and recv-side state
@@ -420,9 +423,7 @@ static int g_ptWarmCount = 0;
 bool g_reachAnimSuppress = false;
 DWORD g_reachAnimHoldUntil = 0;
 int g_reachLogLeft = 64;
-bool SkeetoXhairSuppressed();
-static void ReachAnimRefreshSuppress();
-static void ReloadOverlayRefreshXhairSuppress();
+
 using LevelInitPreFn = void(__fastcall*)(void*, void*, const char*);
 using ServerLevelInitFn = bool(__fastcall*)(void*, void*, const char*, const char*, const char*, const char*, bool, bool);
 using ServerLevelShutdownFn = void(__fastcall*)(void*, void*);
@@ -465,16 +466,13 @@ static void AlarmCarGlowPump();
 static void PumpBoundaryOverlayClear();
 
 void XhairTick();
-static void HudLayerTick();
-static bool HudOverlayFrameActive();
-static void HudOverlayFireGatePaint();
-static void HudOverlayFrameCommit(bool allowVisible);
-void XhairHideNow();
-static void XhairResetWindowOnBoundary();
 
-static void EnsureListeners();
+void XhairHideNow();
+
+
+
 bool LocalEyePos(float* outEye);
-static HWND FindGameWindow();
+HWND FindGameWindow();
 static bool HwndIsGameOwned(HWND w);
 static void HwndClassShort(HWND w, char* out, int cap);
 static bool InputFocusSample(HWND* fg, HWND* focus, HWND* cap);
@@ -526,7 +524,7 @@ static void AdrenHudPaint();
 void AdrenHudOnLocalUsed();
 static void ShoveHudPaint();
 static void FireGateHudPaint();
-static void HazHudPaint();
+
 void HazHudOnThrow(int kind, const float* land, float flightSec);
 void HazHudOnSpitBurst();
 void HazHudOnSpitterDeath(void* ev);
@@ -1087,7 +1085,7 @@ std::atomic<bool> g_paintLoading{ false };
 std::atomic<bool> g_paintGameUiVisible{ false };
 static DWORD g_focusLeftAt = 0;
 std::atomic_bool g_xhairHideScene{ false }; // set on game thread only
-static DWORD g_xhairHideUntil = 0;
+DWORD g_xhairHideUntil = 0;
 static bool g_sawGameWindow = false;
 static void MenuShow(bool show);
 void MenuForceClose();
@@ -1277,16 +1275,6 @@ int g_hazHudOffY = 300;
 int g_hazHudFont = 16;
 int g_hazHudScale = 100;
 int g_hazHudLayoutFont = 16;
-static unsigned long g_hazHudFontId = 0;
-static int g_hazHudFontTall = 0;
-static constexpr int kHazZoneMax = 8;
-// kHazMolotov / kHazBileGround / kHazSpitGround — see skeeto_throw_land.h
-struct HazZoneSlot {
-	int type = 0;
-	float end = 0.f;
-	float start = 0.f;
-};
-static HazZoneSlot g_hazZones[kHazZoneMax]{};
 bool g_optTeamHud = false;
 int g_teamWorldNamesColor = RGB(210, 235, 255);
 int g_teamWorldNamesSize = 14;
@@ -1453,7 +1441,7 @@ bool g_optClientNoCorpseSi = false;   // zero SI/Tank ragdoll cvars; never hide 
 // client_hide_back_* settings → skeeto_clientux_settings.* (menu table in skeeto_platform_menu.h)
 static constexpr int kClientAddonBitsOffset = 0x1880;
 static constexpr int kClientAddonWeaponsOffset = 0x1884;
-static int g_offClientAddonBits = -1, g_offClientAddonWeapons = -1;
+int g_offClientAddonBits = -1, g_offClientAddonWeapons = -1;
 using ClientAddonUpdateFn = void(__thiscall*)(void*);
 static ClientAddonUpdateFn g_origClientAddonUpdate = nullptr;
 static uint8_t* g_clientAddonTarget = nullptr;
@@ -2069,12 +2057,6 @@ void FireGateHudResetPos() {
 	g_fireGateHudAbs = true; // always absolute from center after first place
 }
 
-void HazHudResetPos() {
-	g_hazHudAlign = 3;
-	g_hazHudOffX = 0;
-	g_hazHudOffY = 300;
-	g_hazHudAbs = false;
-}
 void FinaleHudResetPos() {
 	g_finaleHudAlign = 4;
 	g_finaleHudOffX = 0;
@@ -2088,25 +2070,16 @@ void TankRockNoticeHudResetPos() {
 	g_tankRockNoticeHudOffY = 56;
 	g_tankRockNoticeHudAbs = false;
 }
+
 void DirectorPhaseHudResetPos() {
 	g_dirPhaseHudAlign = 4;
 	g_dirPhaseHudOffX = 0;
 	g_dirPhaseHudOffY = 122;
 	g_dirPhaseHudAbs = false;
 }
-void HazHudClearZones() {
-	for (int i = 0; i < kHazZoneMax; ++i)
-		g_hazZones[i] = {};
-}
+
 // KillStreakHudResetPos → skeeto_killstreak_hud.cpp
 // KillStreakHudClear → skeeto_killstreak_hud.cpp
-
-void HazHudClearKind(int kind) {
-	for (int i = 0; i < kHazZoneMax; ++i) {
-		if (g_hazZones[i].type == kind)
-			g_hazZones[i] = {};
-	}
-}
 
 
 
@@ -2229,7 +2202,6 @@ static bool MenuShiftHeld() {
 static bool MenuCtrlHeld() {
 	return (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
 }
-void ClampHazHud() { ClampHud6(&g_hazHudAlign, &g_hazHudOffX, &g_hazHudOffY, &g_hazHudFont, g_hazHudAbs); }
 void ClampFinaleHud() { ClampHud6(&g_finaleHudAlign, &g_finaleHudOffX, &g_finaleHudOffY, &g_finaleHudFont, g_finaleHudAbs); }
 void ClampTankRockNoticeHud() {
 	ClampHud6(&g_tankRockNoticeHudAlign, &g_tankRockNoticeHudOffX, &g_tankRockNoticeHudOffY,
@@ -2712,9 +2684,6 @@ static void FireGateHudNudgeScreen(int dx, int dy) {
 	g_settingsSaveAt = GetTickCount() + 800;
 }
 
-static void HazHudNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_hazHudAbs, &g_hazHudOffX, &g_hazHudOffY, g_hazHudAlign, dx, dy);
-}
 static void FinaleHudNudgeScreen(int dx, int dy) {
 	HudNudgeAbs(&g_finaleHudAbs, &g_finaleHudOffX, &g_finaleHudOffY, g_finaleHudAlign, dx, dy);
 }
@@ -6139,7 +6108,7 @@ static void PumpGameThreadMapEnterReset() {
 		// boundary. Avoid removing and re-adding the whole event set on the same
 		// Paint that releases HUDs; only repair a genuinely missing/stale binding.
 		if (!g_listening || g_listenerManagerAtRegistration != g_events || !g_mapRoundStartSeen)
-			EnsureListeners();
+			GameEventsEnsureListeners();
 		HudPostMissionQuietClear("map-enter-paint");
 		Log("map enter: feedback/listener reset on first ready Paint");
 	}
@@ -6884,7 +6853,7 @@ static bool InstallBackgroundEarlyPaintHook() {
 int g_menuOx = 10;
 int g_menuOy = 10;
 
-static HWND FindGameWindow() {
+HWND FindGameWindow() {
 	HWND w = FindWindowA("Valve001", nullptr);
 	if (w && IsWindow(w))
 		return w;
@@ -9869,301 +9838,6 @@ static void FireGateHudPaint() {
 // Hazard tags HUD — ground molotov / bile jar (throw-timed).
 // Throw path hooks ClientUx only when ground timers enabled.
 // =============================================================================
-bool HazHudThrowNotifyWanted() {
-	return g_optHazMolotov || g_optHazBileJar;
-}
-
-static float HazMolotovLifetimeCvar() {
-	void* var = CvarFind("inferno_flame_lifetime");
-	int n = 0;
-	float f = 15.f;
-	if (var && CvarReadPair(var, &n, &f) && f == f && f >= 3.f && f <= 60.f)
-		return f;
-	return 15.f;
-}
-
-static float HazBileJarLifetimeCvar() {
-	// Ground lure ≈ 20s; no dedicated replicated cvar — use infected-bot duration as hint.
-	int n = CvarGetIntRange("vomitjar_duration_infected_bot", 5, 60, 20);
-	if (n < 5) n = 20;
-	return (float)n;
-}
-
-void HazHudOnThrow(int kind, const float* land, float flightSec) {
-	(void)land;
-	if (!HazHudThrowNotifyWanted()) return;
-	if (kind != kHazMolotov && kind != kHazBileGround) return;
-	if (kind == kHazMolotov && !g_optHazMolotov) return;
-	if (kind == kHazBileGround && !g_optHazBileJar) return;
-	if (flightSec < 0.f) flightSec = 0.f;
-	if (flightSec > 8.f) flightSec = 8.f;
-	const float now = EngClientCurTime();
-	const float life = (kind == kHazMolotov) ? HazMolotovLifetimeCvar() : HazBileJarLifetimeCvar();
-	if (life < 1.f) return;
-	const float start = now + flightSec;
-	// Shift FIFO when full.
-	for (int i = kHazZoneMax - 1; i > 0; --i)
-		g_hazZones[i] = g_hazZones[i - 1];
-	g_hazZones[0].type = kind;
-	g_hazZones[0].start = start;
-	g_hazZones[0].end = start + life;
-}
-
-void HazHudOnSpitBurst() {
-	// spit_burst is emitted when the projectile becomes a ground acid pool.
-	// Keep this event path constant-time: no entity lookup, scan, Trace or pointer retention.
-	if (!g_optHazSpitter) return;
-	static constexpr float kDefaultSpitDuration = 8.f;
-	const float now = EngClientCurTime();
-	if (!(now == now)) return;
-	for (int i = kHazZoneMax - 1; i > 0; --i)
-		g_hazZones[i] = g_hazZones[i - 1];
-	g_hazZones[0].type = kHazSpitGround;
-	g_hazZones[0].start = now;
-	g_hazZones[0].end = now + kDefaultSpitDuration;
-}
-
-void HazHudOnSpitterDeath(void* ev) {
-	if (!g_optHazSpitter || !ev) return;
-	bool spitter = false;
-	const int uid = EvInt(ev, "userid");
-	const int entIndex = uid > 0 ? EngPlayerForUserID(uid) : 0;
-	if (entIndex > 0 && entIndex <= 32 && g_offZombieClass >= 0 && g_offZombieClass <= 0x4000) {
-		void* ent = EntGet(entIndex);
-		if (EntReadable(ent)) {
-			const int* zc = (const int*)((const uint8_t*)ent + g_offZombieClass);
-			spitter = PtrCommitted(zc) && *zc == 4;
-		}
-	}
-	// player_death normally still exposes the victim entity. Keep the event's
-	// stable internal English class name as a fallback for late entity teardown.
-	if (!spitter) {
-		const char* victim = EvStr(ev, "victimname");
-		spitter = victim && !_stricmp(victim, "Spitter");
-	}
-	if (spitter) HazHudOnSpitBurst();
-}
-
-static void HazHudPruneZones(float now) {
-	for (int i = 0; i < kHazZoneMax; ++i) {
-		if (g_hazZones[i].type && g_hazZones[i].end <= now)
-			g_hazZones[i] = {};
-	}
-}
-
-void HazHudInvalidateFont() {
-	g_hazHudFontId = 0;
-	g_hazHudFontTall = 0;
-}
-static void HazHudEnsureFonts() {
-	ClampHazHud();
-	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline;
-	const int want = HudFontPx(g_hazHudFont);
-	if (!g_hazHudFontId || g_hazHudFontTall != want) {
-		unsigned long f = SurfMakeYahei(want, 600, flags);
-		if (f) { g_hazHudFontId = f; g_hazHudFontTall = want; }
-	}
-}
-
-static void HazHudDrawTagIcon(int x, int y, int kind, float frac) {
-	const int s = 18;
-	if (kind == kHazMolotov) {
-		// Ember seal — hex-ish with inner spark.
-		const int cr = 255, cg = 140, cb = 40;
-		SurfColor(20, 10, 4, 200);
-		SurfFill(x, y + 4, x + s, y + s - 2);
-		SurfColor(cr, cg, cb, 220);
-		SurfLine(x + s / 2, y + 2, x + s - 2, y + s / 2);
-		SurfLine(x + s - 2, y + s / 2, x + s / 2, y + s - 2);
-		SurfLine(x + s / 2, y + s - 2, x + 2, y + s / 2);
-		SurfLine(x + 2, y + s / 2, x + s / 2, y + 2);
-		const int fy = y + s - 3 - (int)((s - 6) * frac + 0.5f);
-		SurfColor(255, 220, 120, 240);
-		SurfFill(x + 4, fy, x + s - 4, fy + 2);
-	} else if (kind == kHazBileGround) {
-		const int cr = 120, cg = 230, cb = 70;
-		SurfColor(8, 18, 6, 200);
-		SurfFill(x + 3, y + 2, x + s - 3, y + s - 4);
-		SurfColor(cr, cg, cb, 220);
-		SurfLine(x + 3, y + 2, x + s - 3, y + 2);
-		SurfLine(x + s - 3, y + 2, x + s - 3, y + s - 4);
-		SurfLine(x + s - 3, y + s - 4, x + 3, y + s - 4);
-		SurfLine(x + 3, y + s - 4, x + 3, y + 2);
-		const int fillH = (int)((s - 8) * frac + 0.5f);
-		if (fillH > 0)
-			SurfFill(x + 5, y + s - 5 - fillH, x + s - 5, y + s - 5);
-		SurfColor(cr, cg, cb, 200);
-		SurfFill(x + s / 2 - 1, y + s - 3, x + s / 2 + 2, y + s);
-	} else if (kind == kHazSpitGround) {
-		// Acid vial: angular cyan-green frame with a draining core.
-		const int cr = 78, cg = 238, cb = 190;
-		SurfColor(3, 20, 17, 210);
-		SurfFill(x + 2, y + 3, x + s - 2, y + s - 2);
-		SurfColor(cr, cg, cb, 225);
-		SurfLine(x + 5, y + 1, x + s - 5, y + 1);
-		SurfLine(x + 2, y + 4, x + 5, y + 1);
-		SurfLine(x + s - 5, y + 1, x + s - 2, y + 4);
-		SurfLine(x + 2, y + 4, x + 2, y + s - 3);
-		SurfLine(x + s - 2, y + 4, x + s - 2, y + s - 3);
-		const int fillH = (int)((s - 8) * frac + 0.5f);
-		if (fillH > 0) {
-			SurfColor(cr, cg, cb, 210);
-			SurfFill(x + 5, y + s - 4 - fillH, x + s - 5, y + s - 4);
-		}
-		SurfColor(205, 255, 238, 230);
-		SurfFill(x + s / 2 - 1, y + 5, x + s / 2 + 1, y + 7);
-	}
-}
-
-static void HazHudPaint() {
-	const bool hazOn = g_optHazMolotov || g_optHazBileJar || g_optHazSpitter;
-	const bool preview = HudMenuPage(30);
-	const bool layoutPeer = HudLayoutPeer(hazOn, 30);
-	if (!preview && !HudWantsDraw(hazOn, 30)) return;
-	if (!g_run.load(std::memory_order_relaxed)) return;
-	if (!SkeetoFeaturesOn()) return;
-	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
-	if (!MenuEnsureSurf()) return;
-	HazHudEnsureFonts();
-	if (!g_hazHudFontId) return;
-
-	const float now = EngClientCurTime();
-	HazHudPruneZones(now);
-
-	struct Row { int kind; float rem; float dur; wchar_t label[16]; };
-	Row rows[kHazZoneMax]{};
-	int rowN = 0;
-
-	if (g_optHazMolotov || preview || layoutPeer) {
-		for (int i = 0; i < kHazZoneMax && rowN < kHazZoneMax; ++i) {
-			if (g_hazZones[i].type != kHazMolotov) continue;
-			if (now < g_hazZones[i].start) continue;
-			float rem = g_hazZones[i].end - now;
-			if (rem <= 0.03f) continue;
-			float dur = g_hazZones[i].end - g_hazZones[i].start;
-			if (dur < 0.5f) dur = HazMolotovLifetimeCvar();
-			rows[rowN].kind = kHazMolotov;
-			rows[rowN].rem = rem;
-			rows[rowN].dur = dur;
-			wcsncpy(rows[rowN].label, UiText(UiId::Text_46733245, L"地面燃烧"), 15);
-			++rowN;
-		}
-		if ((preview || layoutPeer) && rowN < kHazZoneMax && !g_hazZones[0].type) {
-			rows[rowN].kind = kHazMolotov;
-			rows[rowN].rem = 9.5f;
-			rows[rowN].dur = 15.f;
-			wcsncpy(rows[rowN].label, UiText(UiId::Text_46733245, L"地面燃烧"), 15);
-			++rowN;
-		}
-	}
-	if (g_optHazBileJar || preview || layoutPeer) {
-		for (int i = 0; i < kHazZoneMax && rowN < kHazZoneMax; ++i) {
-			if (g_hazZones[i].type != kHazBileGround) continue;
-			if (now < g_hazZones[i].start) continue;
-			float rem = g_hazZones[i].end - now;
-			if (rem <= 0.03f) continue;
-			float dur = g_hazZones[i].end - g_hazZones[i].start;
-			if (dur < 0.5f) dur = HazBileJarLifetimeCvar();
-			rows[rowN].kind = kHazBileGround;
-			rows[rowN].rem = rem;
-			rows[rowN].dur = dur;
-			wcsncpy(rows[rowN].label, UiText(UiId::Text_bfc75a75, L"地面胆汁"), 15);
-			++rowN;
-		}
-		if ((preview || layoutPeer) && rowN < kHazZoneMax) {
-			bool have = false;
-			for (int j = 0; j < rowN; ++j)
-				if (rows[j].kind == kHazBileGround) have = true;
-			if (!have) {
-				rows[rowN].kind = kHazBileGround;
-				rows[rowN].rem = 14.f;
-				rows[rowN].dur = 20.f;
-				wcsncpy(rows[rowN].label, UiText(UiId::Text_bfc75a75, L"地面胆汁"), 15);
-				++rowN;
-			}
-		}
-	}
-	if (g_optHazSpitter || preview || layoutPeer) {
-		for (int i = 0; i < kHazZoneMax && rowN < kHazZoneMax; ++i) {
-			if (g_hazZones[i].type != kHazSpitGround) continue;
-			if (now < g_hazZones[i].start) continue;
-			const float rem = g_hazZones[i].end - now;
-			if (rem <= 0.03f) continue;
-			rows[rowN].kind = kHazSpitGround;
-			rows[rowN].rem = rem;
-			rows[rowN].dur = 8.f;
-			wcsncpy(rows[rowN].label, UiText(UiId::Text_95651b7a, L"酸液残留"), 15);
-			++rowN;
-		}
-		if ((preview || layoutPeer) && rowN < kHazZoneMax) {
-			bool have = false;
-			for (int j = 0; j < rowN; ++j)
-				if (rows[j].kind == kHazSpitGround) have = true;
-			if (!have) {
-				rows[rowN].kind = kHazSpitGround;
-				rows[rowN].rem = 5.6f;
-				rows[rowN].dur = 8.f;
-				wcsncpy(rows[rowN].label, UiText(UiId::Text_95651b7a, L"酸液残留"), 15);
-				++rowN;
-			}
-		}
-	}
-	if (!rowN) return;
-
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh)) return;
-
-	const int sc = g_hazHudScale;
-
-	const int rowH = HudScalePx(30, sc);
-	const int padX = HudScalePx(10, sc), padY = HudScalePx(8, sc);
-	const int iconW = 22;
-	const int barW = 88;
-	const int panelW = padX * 2 + iconW + 8 + 72 + 8 + barW;
-	const int panelH = padY * 2 + rowN * rowH + (rowN > 1 ? (rowN - 1) * 4 : 0);
-	int x = 0, y = 0;
-	HudFinalizePos(&g_hazHudAbs, &g_hazHudOffX, &g_hazHudOffY, g_hazHudAlign, sw, sh, panelW, panelH, &x, &y);
-
-	// Ticket rail — colored spine, not glass stripe.
-	SurfColor(6, 10, 14, 170);
-	SurfFill(x + 3, y, x + panelW - 3, y + panelH);
-	int ry = y + padY;
-	for (int r = 0; r < rowN; ++r) {
-		int cr = 200, cg = 200, cb = 200;
-		if (rows[r].kind == kHazMolotov) { cr = 255; cg = 150; cb = 50; }
-		else if (rows[r].kind == kHazBileGround) { cr = 140; cg = 230; cb = 80; }
-		else if (rows[r].kind == kHazSpitGround) { cr = 78; cg = 238; cb = 190; }
-		else { cr = 180; cg = 255; cb = 100; }
-		SurfColor(cr, cg, cb, 200);
-		SurfFill(x, ry, x + 4, ry + rowH - 2);
-		float frac = (rows[r].dur > 0.01f) ? (rows[r].rem / rows[r].dur) : 0.f;
-		if (frac < 0.f) frac = 0.f;
-		if (frac > 1.f) frac = 1.f;
-		HazHudDrawTagIcon(x + padX, ry + 4, rows[r].kind, frac);
-		wchar_t sec[12]{};
-		swprintf_s(sec, 12, L"%.1f", rows[r].rem);
-		SurfTextAt(g_hazHudFontId, x + padX + iconW + 4, ry + 4, RGB(cr, cg, cb), rows[r].label);
-		if (g_hazHudFontTall > 0)
-			SurfTextAt(g_hazHudFontId, x + padX + iconW + 4, ry + 4 + g_hazHudFontTall - 2, RGB(200, 210, 220), sec);
-		const int bx = x + panelW - padX - barW;
-		const int by = ry + rowH / 2;
-		SurfColor(255, 255, 255, 28);
-		SurfFill(bx, by, bx + barW, by + 3);
-		const int fw = (int)(barW * frac + 0.5f);
-		if (fw > 0)
-			SurfFill(bx, by, bx + fw, by + 3);
-		ry += rowH + 4;
-	}
-	if (preview) {
-		SurfColor(200, 220, 255, 120);
-		SurfOutline(x, y, x + panelW, y + panelH);
-	}
-}
-
-
-
-
-
 const wchar_t* DirectorTempoName(int tempo) {
 	switch (tempo) {
 	case 0: return L"BUILD_UP";
@@ -11187,7 +10861,6 @@ static void MenuAdjustSpeedFont(int delta);
 static void MenuAdjustTimerFont(int delta);
 void XhairTick();
 void XhairNotifyChanged();
-static void XhairShutdown();
 
 static DWORD g_menuIgnoreOpenUntil = 0;
 static DWORD g_menuCmdStamp = 0;
@@ -16501,764 +16174,6 @@ static void MenuTick() {
 // Xhair — layered Win32 overlay on its own UI thread. HUD bake is unused fallback.
 // XhairTick is not a place to add Paint work. No SetForegroundWindow from workers.
 // =============================================================================
-static std::atomic_bool g_xhairWantShown{ false };
-static std::atomic_bool g_xhairRedraw{ false };
-static std::atomic_bool g_xhairBoundaryReset{ false };
-
-static std::atomic_bool g_hudLayerWantShown{ false };
-static DWORD g_hudLayerRetryAt = 0; // Paint thread only; failed thread start backoff
-
-static void HudLayerTick();
-static void HudLayerUiApply();
-
-static void HudLayerTryStartUiThread(DWORD now) {
-	if (g_hudLayerRetryAt && static_cast<LONG>(now - g_hudLayerRetryAt) < 0) return;
-	g_hudLayerRetryAt = OverlayUiStart() ? 0 : now + 5000u;
-}
-
-bool HudOverlayGetAmmoArcConfig(int* offX, int* offY, int* scalePct, int* side, bool* preview) {
-	const bool showPreview = HudMenuPage(kMenuPageOverlayAmmo);
-	if (offX) *offX = ClampAdd(g_overlayHudSettings.ammo.offsetX, 0, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
-	if (offY) *offY = ClampAdd(g_overlayHudSettings.ammo.offsetY, 0, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
-	if (scalePct) *scalePct = ClampAdd(g_overlayHudSettings.ammo.scale, 0, kOverlayHudAmmoSize.minimum, kOverlayHudAmmoSize.maximum);
-	if (side) *side = ClampAdd(g_overlayHudSettings.ammo.side, 0, 0, kOverlayHudSideCount - 1);
-	if (preview) *preview = showPreview;
-	return (g_overlayHudSettings.ammo.enabled || showPreview)
-		&& g_hudLayerWantShown.load(std::memory_order_acquire)
-		&& OverlayUiCanDraw();
-}
-
-bool HudOverlayGetReloadRingConfig(int* offX, int* offY, int* radius, bool* preview) {
-	const bool showPreview = HudMenuPage(kMenuPageOverlayReload);
-	if (offX) *offX = ClampAdd(g_overlayHudSettings.reload.offsetX, 0, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
-	if (offY) *offY = ClampAdd(g_overlayHudSettings.reload.offsetY, 0, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
-	if (radius) *radius = ClampAdd(g_overlayHudSettings.reload.size, 0, kOverlayHudRingSize.minimum, kOverlayHudRingSize.maximum);
-	if (preview) *preview = showPreview;
-	return (g_overlayHudSettings.reload.enabled || showPreview)
-		&& g_hudLayerWantShown.load(std::memory_order_acquire)
-		&& OverlayUiCanDraw();
-}
-
-static void ReloadOverlayRefreshXhairSuppress() {
-    g_reloadOverlaySuppressXhair = false;
-    if (!g_overlayHudSettings.reload.enabled || !g_overlayHudSettings.reload.hideCrosshair || HudCustomHidden() || !SkeetoFeaturesOn()
-        || !g_run.load(std::memory_order_relaxed) || !g_paintInGame.load(std::memory_order_relaxed)
-        || g_paintLoading.load(std::memory_order_relaxed) || g_paintGameUiVisible.load(std::memory_order_relaxed)
-        || g_hudPostMissionQuiet || !OverlayUiCanDraw()
-        || IdleSwapDeferEntityHud(false)) return;
-    bool reloading = false; float frac = 0.f;
-    ReloadProgressSample(&reloading, &frac, nullptr);
-    g_reloadOverlaySuppressXhair = reloading;
-}
-
-static bool HudLayerCandidate() {
-	const bool overlayPreview = g_menuVisible && !g_menuParked && OverlayHudEditPage(g_menuPage);
-	return g_overlayHudSettings.AnyEnabled() || overlayPreview;
-}
-
-static bool HudOverlayFrameActive() {
-	return HudLayerCandidate() || HudLayerUiActive(std::memory_order_relaxed);
-}
-
-static void HudOverlayFireGatePaint() {
-    if (!g_overlayHudSettings.fire.HasChannels()) return;
-    if (!HudLayerFireRouted() || !g_hudLayerWantShown.load(std::memory_order_acquire)
-        || !OverlayUiCanDraw()) return;
-    bool reloading = false;
-    float frac = 0.f, remain = 0.f;
-    const bool preview = HudMenuPage(kMenuPageOverlayFireGate);
-    if (IdleSwapDeferEntityHud(preview)) return;
-    bool show = ReloadProgressSample(&reloading, &frac, &remain);
-    reloading=reloading && g_overlayHudSettings.fire.showReload;if(!g_overlayHudSettings.fire.showFire)remain=0.f;
-    show=show && (reloading || remain>.04f);
-    if (preview && !show) { show = true; reloading = g_overlayHudSettings.fire.showReload; frac = .62f; remain = g_overlayHudSettings.fire.showFire ? .35f : 0.f; }
-    if (!show || (!preview && !reloading && remain <= .04f)) return;
-    int sw = 0, sh = 0;
-    if (!SurfGetScreenSize(&sw, &sh)) return;
-    HudLayerSetFireGate(sw, sh, preview, reloading, frac, remain);
-}
-
-static void HudOverlayFrameCommit(bool allowVisible) {
-	const auto sync = HudLayerPublishFrame(allowVisible, g_hudLayerWantShown);
-	if (!sync) return;
-	const DWORD now = sync->tick;
-	if (sync->show && !OverlayUiHasThread())
-		HudLayerTryStartUiThread(now);
-	OverlayUiPostHudSync();
-}
-
-
-static void XhairSyncEngineHud(bool wantRing, bool wantCustom) {
-	if (!g_run.load(std::memory_order_relaxed) || !g_engine)
-		return;
-	if (g_paintTid && GetCurrentThreadId() != g_paintTid)
-		return;
-	CrashMark(kBcXhair);
-	XhairEngineSync(g_engine, wantRing, wantCustom);
-}
-
-static bool XhairPushLayer(bool force) {
-	if (!XhairWindowHandle() || !XhairGdiplusReady()) return false;
-	g_gameHwnd = FindGameWindow();
-	if (!g_gameHwnd) return false;
-	RECT crc{};
-	if (!GetClientRect(g_gameHwnd, &crc)) return false;
-	const int cw = crc.right - crc.left;
-	const int ch = crc.bottom - crc.top;
-	if (cw < 80 || ch < 80) return false;
-
-	const int win = XhairWantWin();
-	int x = (cw - win) / 2;
-	int y = (ch - win) / 2;
-	POINT pt{ x, y };
-	ClientToScreen(g_gameHwnd, &pt);
-	return XhairWindowPresent(win, pt, XhairStyleSig(), force, XhairDrawAll);
-}
-
-static void HudLayerUiApply() {
-	if (!OverlayUiRunning()) return;
-	const HudLayerSnapshot frame = HudLayerReadFrame();
-	if (!frame.HasRoutes()) {
-		OverlayUiDestroyHud();
-		return;
-	}
-	OverlayUiPresentHud(frame, g_gameHwnd, FindGameWindow, g_hudLayerWantShown);
-}
-
-static void XhairUiApplyCrosshair() {
-	if (!g_xhairSettings.enabled) {
-		XhairUiDestroyWindow("overlay off");
-		return;
-	}
-
-	HWND fg = GetForegroundWindow();
-	const HWND xhairWindow = XhairWindowHandle();
-	if (xhairWindow && fg == xhairWindow) {
-		static DWORD s_lastSteal = 0;
-		const DWORD now = GetTickCount();
-		if (now - s_lastSteal > 400) {
-			s_lastSteal = now;
-			Log("xhair stole focus hwnd=%p game=%p — hiding",
-				(void*)xhairWindow, (void*)g_gameHwnd);
-			XhairLogFocus("stole");
-		}
-		// NOACTIVATE normally makes this impossible.  If a driver/window-manager
-		// edge still promotes us, drop the HWND instead of carrying a suspicious
-		// topmost window into the next frame.
-		XhairUiDestroyWindow("unexpected foreground");
-		g_xhairRedraw.store(true, std::memory_order_release);
-		return;
-	}
-
-	const bool want = g_xhairWantShown.load(std::memory_order_relaxed);
-	if (!want) {
-		XhairUiHide();
-		return;
-	}
-	const bool force = g_xhairRedraw.exchange(false, std::memory_order_acq_rel);
-
-	XhairEnsureWindow(XhairWantWin, FindGameWindow);
-	if (!XhairPushLayer(force))
-		return;
-	XhairWindowShow();
-}
-
-void OverlayUiApplyHostState() {
-	if (!g_run.load(std::memory_order_acquire) || !OverlayUiRunning()) return;
-	if (g_xhairBoundaryReset.exchange(false, std::memory_order_acq_rel)) {
-		XhairUiDestroyWindow("map boundary");
-		OverlayUiDestroyHud();
-		g_xhairRedraw.store(true, std::memory_order_release);
-	}
-	XhairUiApplyCrosshair();
-	HudLayerUiApply();
-}
-
-static void XhairResetWindowOnBoundary() {
-	// Boundary callbacks may run outside Paint and the overlay thread.  Publish
-	// atomics and wake the owner thread; only that thread calls DestroyWindow.
-	g_xhairWantShown.store(false, std::memory_order_release);
-	g_hudLayerWantShown.store(false, std::memory_order_release);
-	HudLayerClearPublishedFrame();
-	g_xhairBoundaryReset.store(true, std::memory_order_release);
-	g_xhairRedraw.store(true, std::memory_order_release);
-	// Paint can stop during a map transition. Do not leave the old topmost HWND
-	// alive until the next Paint; XhairTick remains the fallback if posting fails.
-	OverlayUiPostSync();
-}
-
-void XhairNotifyChanged() {
-	XhairSurfaceInvalidate();
-	g_xhairRedraw.store(true, std::memory_order_relaxed);
-	OverlayUiPostSync();
-}
-
-void XhairHideNow() {
-	g_xhairHideScene.store(true, std::memory_order_relaxed);
-	XhairResetWindowOnBoundary();
-	const DWORD until = GetTickCount() + 2800;
-	if (until > g_xhairHideUntil)
-		g_xhairHideUntil = until;
-}
-
-static void XhairKeepHiddenWhileLoading() {
-	g_xhairHideScene.store(true, std::memory_order_relaxed);
-	const DWORD until = GetTickCount() + 500;
-	if (until > g_xhairHideUntil)
-		g_xhairHideUntil = until;
-}
-
-static void HudLayerTick() {
-	const bool candidate = HudLayerCandidate();
-	const bool uiThreadWasRunning = OverlayUiHasThread();
-	const bool previouslyRouted = HudLayerUiActive(std::memory_order_acquire);
-	bool want = candidate && g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn()
-		&& g_paintInGame.load(std::memory_order_relaxed)
-		&& !g_paintLoading.load(std::memory_order_relaxed)
-		&& !g_paintGameUiVisible.load(std::memory_order_relaxed)
-		&& !g_hudPostMissionQuiet && !HudCustomHidden();
-	if (want) {
-		if (!g_gameHwnd || !IsWindow(g_gameHwnd)) g_gameHwnd = FindGameWindow();
-		want = g_gameHwnd && GetForegroundWindow() == g_gameHwnd;
-	}
-	const bool changed = g_hudLayerWantShown.exchange(want, std::memory_order_acq_rel) != want;
-	static RECT s_lastWr{};
-	static bool s_haveWr = false;
-	bool moved = false;
-	if (candidate && want && uiThreadWasRunning && OverlayUiHasThread()) {
-		RECT wr{};
-		if (GetWindowRect(g_gameHwnd, &wr)) {
-			moved = !s_haveWr || wr.left != s_lastWr.left || wr.top != s_lastWr.top
-				|| wr.right != s_lastWr.right || wr.bottom != s_lastWr.bottom;
-			s_lastWr = wr;
-			s_haveWr = true;
-		}
-	} else if (!want) s_haveWr = false;
-	if (want && !OverlayUiHasThread())
-		HudLayerTryStartUiThread(GetTickCount());
-	// A newly enabled overlay publishes its first complete frame at the end of
-	// this Paint. Do not wake the UI thread early with the previous empty frame.
-	if (((changed && (!want || previouslyRouted)) || moved) && OverlayUiHasThread())
-		OverlayUiPostHudSync();
-}
-
-
-// Reach / helping-hand viewmodel anim -> optional Skeeto crosshair suppress (name based).
-// Evidence (skeeto.log 2026-09-25): VM m_nSequence only ever read 0/1/2 (= look_poses /
-// idle_raw / idle); visible reach uses m_nLayerSequence / m_flLayerStartTime.
-// Scope: engine auto reach only (ACT_VM_ITEMPICKUP_* / ACT_VM_HELPINGHAND_*).
-// Necola/L4N active inspect abandoned — InspectInitiative plays via SendViewModelAnim /
-// SendWeaponAnim(FIDGET/custom INSPECT) with no shared flag; studio act/label/ID often stay idle.
-//   C_BaseAnimating::m_pStudioHdr offset = imm32 at GetSequenceActivity+0x18;
-//   CStudioHdr {studiohdr_t* +0, virtualmodel_t* +4}; seqdesc stride 0xD4.
-// Cached per (studiohdr, checksum, seq). Option OFF => no VM read. Paint thread only.
-static bool g_reachResolveTried = false;
-static int g_reachHdrOff = -1;
-static const uint8_t* (__thiscall* g_reachSeqdescFn)(void*, int) = nullptr;
-static int g_offVmLayerSeq = -1;
-static int g_offVmLayerStart = -1;
-static int g_reachLastMainSeq = -2;
-static int g_reachLastLayerSeq = -2;
-static int g_reachLastHit = -1;
-static int g_reachLastLayerKey = 0;
-static DWORD g_reachLayerChangeTick = 0;
-static DWORD g_reachMainChangeTick = 0;
-
-struct ReachSeqInfo {
-	const void* studio;
-	int checksum;
-	int seq;
-	int phase; // 0 none, 1 extend, 2 loop, 3 retract, 4 other reach
-	float dur;
-	char act[48];
-	char label[48];
-};
-static constexpr int kReachCacheCap = 48;
-static ReachSeqInfo g_reachCache[kReachCacheCap];
-static int g_reachCacheN = 0;
-static int g_reachCacheNext = 0;
-
-static void ReachCopyName(char* dst, int cap, const char* src) {
-	if (!dst || cap <= 0) return;
-	dst[0] = 0;
-	if (!src || !PtrCommitted(src)) return;
-	__try {
-		int i = 0;
-		for (; i < cap - 1 && src[i]; ++i) {
-			const char c = src[i];
-			dst[i] = (c >= 32 && c < 127) ? c : '?';
-		}
-		dst[i] = 0;
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		dst[0] = 0;
-	}
-}
-
-static int ReachAnimPhaseFromAct(const char* act) {
-	if (!act || !act[0]) return 0;
-	if (_strnicmp(act, "ACT_VM_ITEMPICKUP", 17) != 0 && _strnicmp(act, "ACT_VM_HELPINGHAND", 18) != 0)
-		return 0;
-	char up[48];
-	int i = 0;
-	for (; i < 47 && act[i]; ++i) up[i] = (act[i] >= 'a' && act[i] <= 'z') ? (char)(act[i] - 32) : act[i];
-	up[i] = 0;
-	if (strstr(up, "_EXTEND")) return 1;
-	if (strstr(up, "_LOOP")) return 2;
-	if (strstr(up, "_RETRACT")) return 3;
-	return 4;
-}
-
-// Label backup for retail/mod seqs that keep a useful name but odd act string.
-static int ReachAnimPhaseFromLabel(const char* label) {
-	if (!label || !label[0]) return 0;
-	char up[48];
-	int i = 0;
-	for (; i < 47 && label[i]; ++i) up[i] = (label[i] >= 'a' && label[i] <= 'z') ? (char)(label[i] - 32) : label[i];
-	up[i] = 0;
-	if (strstr(up, "ITEMPICKUP") || strstr(up, "ITEM_PICKUP") || strstr(up, "ITEM PICKUP")) return 4;
-	if (strstr(up, "HELPINGHAND") || strstr(up, "HELPING_HAND") || strstr(up, "HELPING HAND")) return 4;
-	return 0;
-}
-
-// Engine auto-reach activity IDs (Necola const.h enum order, ACT_RESET=0).
-static int ReachAnimPhaseFromActId(int act) {
-	if (act >= 820 && act <= 939) {
-		const int r = (act - 820) % 6;
-		if (r <= 1) return 1;
-		if (r <= 3) return 2;
-		return 3;
-	}
-	if (act >= 1284 && act <= 1295) {
-		const int r = (act - 1284) % 6;
-		if (r <= 1) return 1;
-		if (r <= 3) return 2;
-		return 3;
-	}
-	return 0;
-}
-
-static int ReachAnimActivityOf(void* animating, int seq) {
-	if (!g_staggerActivityFn || !animating || seq < 0 || seq > 4096) return 0;
-	int activity = 0;
-	__try {
-		activity = g_staggerActivityFn(animating, seq);
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		g_staggerActivityFn = nullptr;
-		return 0;
-	}
-	return activity;
-}
-
-int SktAnimatingStudioHdrOff() {
-	static int off = -2;
-	if (off != -2) return off;
-	off = -1;
-	StaggerHudResolveActivityFn();
-	const uint8_t* f = (const uint8_t*)g_staggerActivityFn;
-	if (f && PtrCommitted(f) && PtrCommitted(f + 0x1E)) {
-		// 83 BE imm32 00 : cmp dword ptr [esi+m_pStudioHdr], 0
-		unsigned char op[7]{};
-		if (skmem::Copy(op, f + 0x18, sizeof(op)) && op[0] == 0x83 && op[1] == 0xBE && op[6] == 0x00) {
-			const int v = *(const int*)(op + 2);
-			if (v >= 0x100 && v <= 0x3000) off = v;
-		}
-	}
-	return off;
-}
-
-static void ReachAnimResolve() {
-	if (g_reachResolveTried) return;
-	g_reachResolveTried = true;
-	g_reachHdrOff = SktAnimatingStudioHdrOff();
-	const uint8_t* f = (const uint8_t*)g_staggerActivityFn;
-	if (f && PtrCommitted(f) && PtrCommitted(f + 0x50)) {
-		if (f[0x4A] == 0xE8) {
-			const uint8_t* gsa = f + 0x4F + *(const int32_t*)(f + 0x4B);
-			static const uint8_t kGsa[] = { 0x55, 0x8B, 0xEC, 0x57, 0x8B, 0x7D, 0x08, 0x85, 0xFF, 0x74 };
-			if (IsExec((void*)gsa) && PtrCommitted(gsa + 0x32) && !memcmp(gsa, kGsa, sizeof(kGsa)) && gsa[0x2D] == 0xE8) {
-				const uint8_t* sd = gsa + 0x32 + *(const int32_t*)(gsa + 0x2E);
-				static const uint8_t kSd[] = { 0x55, 0x8B, 0xEC, 0x8B, 0x45, 0x08, 0x56, 0x8B, 0xF1, 0x85, 0xC0, 0x78 };
-				if (IsExec((void*)sd) && PtrCommitted(sd + 12) && !memcmp(sd, kSd, sizeof(kSd)))
-					g_reachSeqdescFn = (const uint8_t* (__thiscall*)(void*, int))sd;
-			}
-		}
-	}
-	void* bc = GetIface("client.dll", "VClient016");
-	if (bc) {
-		using Fn = ClientClass*(__thiscall*)(void*);
-		auto getCc = (Fn)VGet(bc, 7);
-		if (getCc && IsExec((void*)getCc)) {
-			for (ClientClass* cc = getCc(bc); cc; cc = cc->next) {
-				if (!cc->name || !cc->table) continue;
-				if (strcmp(cc->name, "CTerrorViewModel") != 0 && strcmp(cc->name, "CBaseViewModel") != 0) continue;
-				const int ls = FindOffset(cc->table, "m_nLayerSequence");
-				const int lt = FindOffset(cc->table, "m_flLayerStartTime");
-				if (ls > 0 && ls <= 0x3FF0 && lt > 0 && lt <= 0x3FF0) {
-					g_offVmLayerSeq = ls;
-					g_offVmLayerStart = lt;
-					break;
-				}
-			}
-		}
-	}
-	if (DebugLogWanted())
-		Log("[ReachAnim]: resolve hdrOff=0x%X seqdescFn=%p layerSeqOff=%d layerStartOff=%d",
-			g_reachHdrOff, (void*)g_reachSeqdescFn, g_offVmLayerSeq, g_offVmLayerStart);
-}
-
-static bool ReachAnimFillSeqInfo(void* hdrObj, const uint8_t* studio, void* vmodel, int seq, ReachSeqInfo* info) {
-	__try {
-		const uint8_t* sd = nullptr;
-		if (!vmodel) {
-			const int n = *(const int*)(studio + 0xBC);
-			if (n <= 0 || n > 4096 || seq >= n) return false;
-			sd = studio + *(const int*)(studio + 0xC0) + seq * 0xD4;
-		} else {
-			if (!g_reachSeqdescFn || !PtrCommitted((const uint8_t*)vmodel + 0x18)) return false;
-			const int n = *(const int*)((const uint8_t*)vmodel + 0x14);
-			if (n <= 0 || n > 8192 || seq >= n) return false;
-			sd = g_reachSeqdescFn(hdrObj, seq);
-		}
-		if (!sd || !PtrCommitted(sd) || !PtrCommitted(sd + 0xD4)) return false;
-		const int basep = *(const int*)sd;
-		const uint8_t* group = sd + basep;
-		if (basep >= 0 || !PtrCommitted(group) || !PtrCommitted(group + 0xC4)
-			|| *(const int*)group != 0x54534449) return false;
-		ReachCopyName(info->label, (int)sizeof(info->label), (const char*)(sd + *(const int*)(sd + 4)));
-		ReachCopyName(info->act, (int)sizeof(info->act), (const char*)(sd + *(const int*)(sd + 8)));
-		const int nAnim = *(const int*)(group + 180);
-		const int animIdx = *(const int*)(group + 184);
-		const short* a0p = (const short*)(sd + *(const int*)(sd + 60));
-		if (PtrCommitted(a0p)) {
-			const int a0 = *a0p;
-			if (a0 >= 0 && a0 < nAnim) {
-				const uint8_t* ad = group + animIdx + a0 * 100;
-				if (PtrCommitted(ad) && PtrCommitted(ad + 20)) {
-					const float fps = *(const float*)(ad + 8);
-					const int nf = *(const int*)(ad + 16);
-					if (fps > 0.1f && fps < 1000.f && nf > 1 && nf < 10000)
-						info->dur = (float)(nf - 1) / fps;
-				}
-			}
-		}
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		return false;
-	}
-	info->phase = ReachAnimPhaseFromAct(info->act);
-	if (!info->phase)
-		info->phase = ReachAnimPhaseFromLabel(info->label);
-	return true;
-}
-
-// Copies the classification into *out (cache slots may be recycled by the next lookup).
-static bool ReachAnimSeqInfo(void* vm, int seq, ReachSeqInfo* out) {
-	if (!vm || !out || seq < 0 || seq > 4096 || g_reachHdrOff < 0) return false;
-	void* const* hp = (void* const*)((const uint8_t*)vm + g_reachHdrOff);
-	if (!PtrCommitted(hp)) return false;
-	uint8_t* hdrObj = (uint8_t*)*hp;
-	if (!hdrObj || !PtrCommitted(hdrObj) || !PtrCommitted(hdrObj + 8)) return false;
-	const uint8_t* studio = *(const uint8_t* const*)hdrObj;
-	void* vmodel = *(void* const*)(hdrObj + 4);
-	if (!studio || !PtrCommitted(studio) || !PtrCommitted(studio + 0x158)) return false;
-	if (*(const int*)studio != 0x54534449) return false; // "IDST"
-	const int ver = *(const int*)(studio + 4);
-	if (ver < 44 || ver > 49) return false;
-	const int checksum = *(const int*)(studio + 8);
-	for (int i = 0; i < g_reachCacheN; ++i) {
-		const ReachSeqInfo& c = g_reachCache[i];
-		if (c.studio == studio && c.checksum == checksum && c.seq == seq) {
-			*out = c;
-			return true;
-		}
-	}
-	ReachSeqInfo info{};
-	info.studio = studio;
-	info.checksum = checksum;
-	info.seq = seq;
-	ReachAnimFillSeqInfo(hdrObj, studio, vmodel, seq, &info); // failures cache as phase 0
-	// Auto-reach backup when seqdesc act string is empty/odd.
-	if (!info.phase) {
-		const int actId = ReachAnimActivityOf(vm, seq);
-		info.phase = ReachAnimPhaseFromActId(actId);
-		if (info.phase && !info.act[0] && actId > 0)
-			snprintf(info.act, sizeof(info.act), "id:%d", actId);
-	}
-	const int slot = g_reachCacheN < kReachCacheCap ? g_reachCacheN++ : g_reachCacheNext;
-	if (g_reachCacheN >= kReachCacheCap) g_reachCacheNext = (slot + 1) % kReachCacheCap;
-	g_reachCache[slot] = info;
-	*out = info;
-	return true;
-}
-
-bool SkeetoXhairSuppressed() {
-	return g_reachAnimSuppress || g_reloadOverlaySuppressXhair;
-}
-
-static void ReachAnimRefreshSuppress() {
-	g_reachAnimSuppress = false;
-	if (!g_xhairSettings.hideOnReach) {
-		g_reachAnimHoldUntil = 0;
-		g_reachLastMainSeq = -2;
-		g_reachLastLayerSeq = -2;
-		g_reachLastHit = -1;
-		return;
-	}
-	if (g_paintTid && GetCurrentThreadId() != g_paintTid)
-		return;
-	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn())
-		return;
-	if (!g_engine || !EngInGame())
-		return;
-	const DWORD now = GetTickCount();
-	const bool holding = g_reachAnimHoldUntil != 0 && (LONG)(g_reachAnimHoldUntil - now) > 0;
-
-	ReachAnimResolve();
-	bool hit = false;
-	ReachSeqInfo mi{}, li{};
-	int mainSeq = -1, layerSeq = -1;
-	float layerStart = 0.f, cur = 0.f, el = -1.f;
-	do {
-		if (g_reachHdrOff < 0) break;
-		if (g_offViewModel < 0 || g_offViewModel > 0x4000) break;
-		const int local = EngLocal();
-		if (local <= 0 || local >= 64) break;
-		void* me = EntGet(local);
-		if (!me || !EntReadable(me)) break;
-		if (g_offTeam >= 0 && g_offTeam <= 0x4000) {
-			const int* team = (const int*)((const uint8_t*)me + g_offTeam);
-			if (!PtrCommitted(team) || *team != 2) break;
-		}
-		if (g_offLifeState >= 0 && g_offLifeState <= 0x4000) {
-			const uint8_t* life = (const uint8_t*)me + g_offLifeState;
-			if (!PtrCommitted(life) || *life != 0) break;
-		}
-		if (g_offObserverMode >= 0 && g_offObserverMode <= 0x4000) {
-			const int* obs = (const int*)((const uint8_t*)me + g_offObserverMode);
-			if (PtrCommitted(obs) && *obs != 0) break;
-		}
-		const int* ph = (const int*)((const uint8_t*)me + g_offViewModel);
-		if (!PtrCommitted(ph)) break;
-		const int vmIdx = EntIndexFromHandle(*ph);
-		if (vmIdx <= 0 || vmIdx >= 2048) break;
-		void* vm = EntGet(vmIdx);
-		if (!vm || !EntReadable(vm)) break;
-
-		if (g_offAnimSequence >= 0 && g_offAnimSequence <= 0x3FF0) {
-			const int* p = (const int*)((const uint8_t*)vm + g_offAnimSequence);
-			if (PtrCommitted(p)) mainSeq = *p;
-		}
-		if (g_offVmLayerSeq > 0 && g_offVmLayerStart > 0) {
-			const int* ps = (const int*)((const uint8_t*)vm + g_offVmLayerSeq);
-			const float* pt = (const float*)((const uint8_t*)vm + g_offVmLayerStart);
-			if (PtrCommitted(ps) && PtrCommitted(pt)) {
-				layerSeq = *ps;
-				layerStart = *pt;
-				if (!(layerStart == layerStart)) layerStart = 0.f;
-			}
-		}
-		if (mainSeq >= 0 && ReachAnimSeqInfo(vm, mainSeq, &mi) && mi.phase) {
-			float cycle = 0.f;
-			if (g_offAnimCycle >= 0 && g_offAnimCycle <= 0x3FF0) {
-				const float* pc = (const float*)((const uint8_t*)vm + g_offAnimCycle);
-				if (PtrCommitted(pc)) cycle = *pc;
-			}
-			if (mainSeq != g_reachLastMainSeq) g_reachMainChangeTick = now;
-			const bool loopFresh = (LONG)(now - g_reachMainChangeTick) < 30000; // same 30 s cap as the layer loop
-			if ((mi.phase == 2 && loopFresh) || (cycle == cycle && cycle >= 0.f && cycle < 0.98f)) hit = true;
-		}
-		if (layerSeq >= 0 && ReachAnimSeqInfo(vm, layerSeq, &li) && li.phase) {
-			const int key = layerSeq * 131071 + (int)(layerStart * 20.f);
-			if (key != g_reachLastLayerKey) {
-				g_reachLastLayerKey = key;
-				g_reachLayerChangeTick = now;
-			}
-			cur = EngClientCurTime();
-			if (cur > 0.f && layerStart > 0.f && cur - layerStart > -1.f && cur - layerStart < 120.f)
-				el = cur - layerStart;
-			else
-				el = (float)(now - g_reachLayerChangeTick) / 1000.f;
-			const float dur = li.dur > 0.05f ? li.dur : 1.0f;
-			if (li.phase == 2) {
-				if (el < 30.f) hit = true; // loop layer: held while it stays the layer; 30 s safety cap
-			} else if (el < dur + 0.05f) {
-				hit = true;
-			}
-		}
-	} while (0);
-
-	if (DebugLogWanted() && g_reachLogLeft > 0
-		&& (mainSeq != g_reachLastMainSeq || layerSeq != g_reachLastLayerSeq || (int)hit != g_reachLastHit)) {
-		--g_reachLogLeft;
-		Log("[ReachAnim]: main seq=%d act=%s label=%s ph=%d | layer seq=%d act=%s label=%s ph=%d start=%.2f cur=%.2f el=%.2f dur=%.2f | hit=%d",
-			mainSeq, mi.act[0] ? mi.act : "-", mi.label[0] ? mi.label : "-", mi.phase,
-			layerSeq, li.act[0] ? li.act : "-", li.label[0] ? li.label : "-", li.phase,
-			layerStart, cur, el, li.dur, hit ? 1 : 0);
-	}
-	g_reachLastMainSeq = mainSeq;
-	g_reachLastLayerSeq = layerSeq;
-	g_reachLastHit = hit ? 1 : 0;
-
-	if (hit) {
-		g_reachAnimSuppress = true;
-		g_reachAnimHoldUntil = now + 100;
-	} else if (holding) {
-		g_reachAnimSuppress = true;
-	} else {
-		g_reachAnimHoldUntil = 0;
-	}
-}
-
-void XhairTick() {
-	if (!g_run.load(std::memory_order_relaxed)) return;
-	// fable5/1.4.6: XhairTick may ClientCmd/cvar — Paint thread only after hook is up.
-	if (g_paintTid && GetCurrentThreadId() != g_paintTid)
-		return;
-	if (g_xhairBoundaryReset.load(std::memory_order_acquire))
-		OverlayUiPostSync();
-	ReachAnimRefreshSuppress();
-	const bool reachHidesXhair = SkeetoXhairSuppressed();
-	static bool s_allOffPosted = false;
-	if (g_xhairSettings.hideAll || (!g_xhairSettings.enabled && !g_xhairSettings.ringEnabled && !g_xhairSettings.textureEnabled && !g_xhairSettings.thirdPersonEnabled && !g_optClientTpsAim)) {
-		g_xhairWantShown.store(false, std::memory_order_relaxed);
-		if (OverlayUiHasThread() && !s_allOffPosted) {
-			s_allOffPosted = true;
-			OverlayUiPostSync();
-		}
-		// Restore once if any Skeeto crosshair previously owned engine Cvars. A
-		// never-enabled, fully disabled crosshair does not touch Cvars here.
-		if (XhairEngineHasOverride())
-			XhairSyncEngineHud(false, false);
-		else
-			XhairEngineNoteDisabled();
-		return;
-	}
-	s_allOffPosted = false;
-	if (!g_gameHwnd || !IsWindow(g_gameHwnd))
-		g_gameHwnd = FindGameWindow();
-	static bool s_noWndPosted = false;
-	if (!g_gameHwnd) {
-		g_xhairWantShown.store(false, std::memory_order_relaxed);
-		if (OverlayUiHasThread() && !s_noWndPosted) {
-			s_noWndPosted = true;
-			OverlayUiPostSync();
-		}
-		return;
-	}
-	s_noWndPosted = false;
-	const bool paintOwns = g_paintTid && GetCurrentThreadId() == g_paintTid;
-	const bool loading = paintOwns
-		? g_paintLoading.load(std::memory_order_relaxed)
-		: (g_engine && EngDrawingLoading());
-	const DWORD now = GetTickCount();
-	if (loading) {
-		XhairKeepHiddenWhileLoading();
-	} else if (g_xhairHideUntil && now < g_xhairHideUntil) {
-		g_xhairHideScene.store(true, std::memory_order_relaxed);
-	} else {
-		g_xhairHideUntil = 0;
-		g_xhairHideScene.store(false, std::memory_order_relaxed);
-	}
-	const bool ingame = paintOwns
-		? g_paintInGame.load(std::memory_order_relaxed)
-		: (g_engine && EngInGame());
-	const bool feat = SkeetoFeaturesOn();
-	const bool hideScene = g_xhairHideScene.load(std::memory_order_relaxed);
-	const bool transitionQuiet = g_hudTransitionQuiet.load(std::memory_order_relaxed);
-	const bool gameUiVisible = g_paintGameUiVisible.load(std::memory_order_relaxed);
-	const bool localAlive = g_dbgLifeState.load(std::memory_order_relaxed) == 0
-		&& g_dbgLocalTeam.load(std::memory_order_relaxed) == 2
-		&& g_dbgObsMode.load(std::memory_order_relaxed) == 0;
-	const bool thirdFix = g_xhairSettings.thirdPersonEnabled && XhairThirdPersonActive();
-	const bool tpsCenter=TpsAimCenterOverlayActive();
-	const bool wantOverlay = feat && g_xhairSettings.enabled && ingame && !hideScene && !loading
-		&& !transitionQuiet && !gameUiVisible && localAlive && !thirdFix
-		&& !reachHidesXhair && !tpsCenter; // TPS uses the same static style on the game Surface.
-	const bool wantRing = feat && g_xhairSettings.ringEnabled && ingame && !hideScene && !loading
-		&& !transitionQuiet && !gameUiVisible && !thirdFix
-		&& !reachHidesXhair;
-	// The dynamic ring owns the stock crosshair continuously. The third-person marker owns it only
-	// while third person is active; first person restores the user's normal crosshair state.
-	const bool wantCustom = feat && ingame && !hideScene && !loading
-		&& !transitionQuiet && !gameUiVisible && (g_xhairSettings.ringEnabled || thirdFix || tpsCenter)
-		&& !reachHidesXhair;
-
-	HWND fg = GetForegroundWindow();
-	const HWND xhairWindow = XhairWindowHandle();
-	// Do not SetForegroundWindow(Valve001) from a worker.
-	if (xhairWindow && fg == xhairWindow)
-		g_xhairWantShown.store(false, std::memory_order_relaxed);
-	const bool gameFg = (fg && fg == g_gameHwnd);
-	static DWORD s_otherSince = 0;
-	if (!gameFg && fg != xhairWindow) {
-		if (!s_otherSince) s_otherSince = now;
-	} else {
-		s_otherSince = 0;
-	}
-	const bool lingerOther = s_otherSince && (now - s_otherSince >= 500);
-	const bool wantShown = wantOverlay && !lingerOther && !(xhairWindow && fg == xhairWindow);
-	if (!wantOverlay) {
-		g_xhairWantShown.store(false, std::memory_order_relaxed);
-		XhairWindowSetParked(false);
-	} else if (lingerOther) {
-		g_xhairWantShown.store(false, std::memory_order_relaxed);
-		if (!XhairWindowParked()) {
-			XhairWindowSetParked(true);
-			Log("xhair parked (other app focused)");
-			XhairLogFocus("park");
-		}
-	} else {
-		if (XhairWindowParked()) {
-			XhairWindowSetParked(false);
-			Log("xhair unparked");
-			XhairLogFocus("unpark");
-		}
-		g_xhairWantShown.store(true, std::memory_order_relaxed);
-	}
-
-	if (g_xhairSettings.enabled || OverlayUiHasThread()) {
-		static bool s_postedWant = false;
-		static bool s_postedPark = false;
-		static bool s_postedOpt = false;
-		static RECT s_postedWr{};
-		static bool s_postedWrOk = false;
-		RECT wr{};
-		const bool wrOk = GetWindowRect(g_gameHwnd, &wr) != 0;
-		const bool moved = wrOk && (!s_postedWrOk
-			|| wr.left != s_postedWr.left || wr.top != s_postedWr.top
-			|| wr.right != s_postedWr.right || wr.bottom != s_postedWr.bottom);
-		const bool force = g_xhairRedraw.load(std::memory_order_relaxed);
-		const bool need = force
-			|| wantShown != s_postedWant
-			|| XhairWindowParked() != s_postedPark
-			|| g_xhairSettings.enabled != s_postedOpt
-			|| moved
-			|| (g_xhairSettings.enabled && !OverlayUiHasThread());
-		if (need) {
-			s_postedWant = wantShown;
-			s_postedPark = XhairWindowParked();
-			s_postedOpt = g_xhairSettings.enabled;
-			s_postedWr = wr;
-			s_postedWrOk = wrOk;
-			if (g_xhairSettings.enabled)
-				OverlayUiStartAndWait();
-			OverlayUiPostSync();
-		}
-	}
-	XhairSyncEngineHud(wantRing, wantCustom);
-}
-
-static void XhairShutdown() {
-	XhairEngineInvalidate();
-	g_xhairWantShown.store(false, std::memory_order_relaxed);
-	g_hudLayerWantShown.store(false, std::memory_order_release);
-	OverlayUiShutdown();
-}
-
-
-
-
-
-// Forward decls — defined later
 static bool CiChannelOn();
 bool EntReadable(void* e);
 const char* EntNetClassName(int i);
@@ -17844,298 +16759,6 @@ void FxHpCsEnsure() {
 	InitializeCriticalSection(&g_fxHpCs);
 	g_fxHpCsInit = true;
 }
-
-
-static void ResolveNetvars() {
-	void* bc = GetIface("client.dll", "VClient016");
-	if (!bc) return;
-	using Fn = ClientClass*(__thiscall*)(void*);
-	SiHealthProxyResolveBegin();
-	for (auto* cc = ((Fn)VGet(bc, 7))(bc); cc; cc = cc->next) {
-		if (!cc->name || !cc->table) continue;
-		if (!strcmp(cc->name, "CBaseUpgradeItem")) LaserRoundSetUpgradeClass(cc);
-		if (!strcmp(cc->name, "CBaseEntity")) {
-			g_offThrowCollisionGroup = FindOffset(cc->table, "m_CollisionGroup");
-			LaserRoundResolveModelProxy(cc->table);
-		}
-		ThrowNoticeOnClientClass(cc);
-		if (g_offThrowTime < 0 && (!strcmp(cc->name, "CMolotov")
-			|| !strcmp(cc->name, "CPipeBomb") || !strcmp(cc->name, "CVomitJar"))) {
-			const int offset = FindOffset(cc->table, "m_fThrowTime");
-			if (offset >= 0 && offset <= 0x4000) g_offThrowTime = offset;
-		}
-		if (g_offClip1 < 0) {
-			int c = FindOffset(cc->table, "m_iClip1");
-			if (c >= 0 && c <= 0x1000) g_offClip1 = c;
-		}
-		if (g_offUpgradeBitVec < 0) {
-			int o = FindOffset(cc->table, "m_upgradeBitVec");
-			if (o >= 0 && o <= 0x4000) g_offUpgradeBitVec = o;
-		}
-		if (g_offUpgradedAmmo < 0) {
-			int o = FindOffset(cc->table, "m_nUpgradedPrimaryAmmoLoaded");
-			if (o >= 0 && o <= 0x4000) g_offUpgradedAmmo = o;
-		}
-		if (g_offHasDualWeapons < 0) {
-			int o = FindOffset(cc->table, "m_hasDualWeapons");
-			if (o >= 0 && o <= 0x4000) g_offHasDualWeapons = o;
-		}
-		if (g_offAmmoType < 0) {
-			int c = FindOffset(cc->table, "m_iPrimaryAmmoType");
-			if (c >= 0 && c <= 0x1000) g_offAmmoType = c;
-		}
-		if (!strcmp(cc->name, "CBasePlayer") || !strcmp(cc->name, "CTerrorPlayer")) {
-			if (g_offFlags < 0) g_offFlags = FindOffset(cc->table, "m_fFlags");
-			if (g_offOrigin < 0) g_offOrigin = FindOffset(cc->table, "m_vecOrigin");
-			if (g_offViewOffset < 0) g_offViewOffset = FindOffset(cc->table, "m_vecViewOffset[0]");
-			if (!strcmp(cc->name, "CTerrorPlayer") && g_offZombieClass < 0)
-				g_offZombieClass = FindOffset(cc->table, "m_zombieClass");
-			if (!strcmp(cc->name, "CTerrorPlayer")) {
-				if (g_offTankLookAtPlayer < 0)
-					g_offTankLookAtPlayer = FindOffset(cc->table, "m_lookatPlayer");
-				if (g_offTankEyeAngles < 0) {
-					g_offTankEyeAngles = FindOffset(cc->table, "m_angEyeAngles[0]");
-					if (g_offTankEyeAngles < 0)
-						g_offTankEyeAngles = FindOffset(cc->table, "m_angEyeAngles");
-				}
-				if (g_offTankAngRotation < 0)
-					g_offTankAngRotation = FindOffset(cc->table, "m_angRotation");
-				if (g_offCheckpointDamageToTank < 0)
-					g_offCheckpointDamageToTank = FindOffset(cc->table, "m_checkpointDamageToTank");
-				if (g_offCheckpointDamageToWitch < 0)
-					g_offCheckpointDamageToWitch = FindOffset(cc->table, "m_checkpointDamageToWitch");
-				if (g_offCkptZombieKills < 0) {
-					g_offCkptZombieKills = FindOffset(cc->table, "m_checkpointZombieKills[0]");
-					if (g_offCkptZombieKills < 0)
-						g_offCkptZombieKills = FindOffset(cc->table, "m_checkpointZombieKills");
-				}
-				if (g_offCkptHeadshots < 0)
-					g_offCkptHeadshots = FindOffset(cc->table, "m_checkpointHeadshots");
-				if (g_offCkptIncaps < 0)
-					g_offCkptIncaps = FindOffset(cc->table, "m_checkpointIncaps");
-				if (g_offCkptDeaths < 0)
-					g_offCkptDeaths = FindOffset(cc->table, "m_checkpointDeaths");
-				if (g_offCkptReviveOther < 0)
-					g_offCkptReviveOther = FindOffset(cc->table, "m_checkpointReviveOtherCount");
-				if (g_offCkptSurvivorDamage < 0)
-					g_offCkptSurvivorDamage = FindOffset(cc->table, "m_checkpointSurvivorDamage");
-			}
-			if (!strcmp(cc->name, "CTerrorPlayer") && g_offIsGhost < 0)
-				g_offIsGhost = FindOffset(cc->table, "m_isGhost");
-			if (!strcmp(cc->name, "CTerrorPlayer")) {
-				g_offClientAddonBits = FindOffset(cc->table, "m_iAddonBits");
-				g_offClientAddonWeapons = FindOffset(cc->table, "m_AddonModelWeaponIDs");
-			}
-			if (!strcmp(cc->name, "CTerrorPlayer") && g_offIsAttemptingToPounce < 0)
-				g_offIsAttemptingToPounce = FindOffset(cc->table, "m_isAttemptingToPounce");
-			if (!strcmp(cc->name, "CTerrorPlayer") && g_offCustomAbility < 0)
-				g_offCustomAbility = FindOffset(cc->table, "m_customAbility");
-			if (!strcmp(cc->name, "CTerrorPlayer") && g_offNetGestureActivity < 0) {
-				g_offNetGestureActivity = FindOffset(cc->table, "m_NetGestureActivity");
-			}
-			if (!strcmp(cc->name, "CTerrorPlayer") && g_offNetGestureStartTime < 0) {
-				g_offNetGestureStartTime = FindOffset(cc->table, "m_NetGestureStartTime");
-			}
-			if (!strcmp(cc->name, "CTerrorPlayer") && g_offNetGestureSequence < 0) {
-				g_offNetGestureSequence = FindOffset(cc->table, "m_NetGestureSequence");
-			}
-			if (!strcmp(cc->name, "CTerrorPlayer") && g_offIsIncapacitated < 0)
-				g_offIsIncapacitated = FindOffset(cc->table, "m_isIncapacitated");
-			if (!strcmp(cc->name, "CTerrorPlayer") && g_offActiveWeapon < 0)
-				g_offActiveWeapon = FindOffset(cc->table, "m_hActiveWeapon");
-			if (!strcmp(cc->name,"CTerrorPlayer")) {
-				if (g_offTpsMountedGun<0) g_offTpsMountedGun=FindOffset(cc->table,"m_usingMountedGun");
-				if (g_offTpsMountedWeapon<0) g_offTpsMountedWeapon=FindOffset(cc->table,"m_usingMountedWeapon");
-				if (g_offTpsWaterLevel<0) g_offTpsWaterLevel=FindOffset(cc->table,"m_nWaterLevel");
-			}
-			if (g_offViewModel < 0) {
-				g_offViewModel = FindOffset(cc->table, "m_hViewModel[0]");
-				if (g_offViewModel < 0)
-					g_offViewModel = FindOffset(cc->table, "m_hViewModel");
-			}
-			if (g_offAbsVelocity < 0)
-				g_offAbsVelocity = FindOffset(cc->table, "m_vecVelocity[0]");
-			if (g_offHideHUD < 0)
-				g_offHideHUD = FindOffset(cc->table, "m_iHideHUD");
-			if (g_offSurvivorCharacter < 0)
-				g_offSurvivorCharacter = FindOffset(cc->table, "m_survivorCharacter");
-			if (g_offMaxHealth < 0)
-				g_offMaxHealth = FindOffset(cc->table, "m_iMaxHealth");
-			if (g_offMyWeapons < 0) {
-				g_offMyWeapons = FindOffset(cc->table, "m_hMyWeapons[0]");
-				if (g_offMyWeapons < 0)
-					g_offMyWeapons = FindOffset(cc->table, "m_hMyWeapons");
-			}
-			if (g_offAmmo < 0) {
-				g_offAmmo = FindOffset(cc->table, "m_iAmmo[0]");
-				if (g_offAmmo < 0)
-					g_offAmmo = FindOffset(cc->table, "m_iAmmo");
-			}
-			if (g_offHanging < 0)
-				g_offHanging = FindOffset(cc->table, "m_isHangingFromLedge");
-			if (g_offReviveCount < 0)
-				g_offReviveCount = FindOffset(cc->table, "m_currentReviveCount");
-			if (g_offThirdStrike < 0)
-				g_offThirdStrike = FindOffset(cc->table, "m_bIsOnThirdStrike");
-			if (g_offHoldSemiButtons < 0)
-				g_offHoldSemiButtons = FindOffset(cc->table, "m_nButtons");
-			if (g_offTongueOwner < 0)
-				g_offTongueOwner = FindOffset(cc->table, "m_tongueOwner");
-			if (g_offPounceAttacker < 0)
-				g_offPounceAttacker = FindOffset(cc->table, "m_pounceAttacker");
-			if (g_offJockeyAttacker < 0)
-				g_offJockeyAttacker = FindOffset(cc->table, "m_jockeyAttacker");
-			if (g_offCarryAttacker < 0)
-				g_offCarryAttacker = FindOffset(cc->table, "m_carryAttacker");
-			if (g_offPummelAttacker < 0)
-				g_offPummelAttacker = FindOffset(cc->table, "m_pummelAttacker");
-			if (g_offHangingTongue < 0)
-				g_offHangingTongue = FindOffset(cc->table, "m_isHangingFromTongue");
-			if (g_offReviveOwner < 0)
-				g_offReviveOwner = FindOffset(cc->table, "m_reviveOwner");
-			if (g_offProgStart < 0)
-				g_offProgStart = FindOffset(cc->table, "m_flProgressBarStartTime");
-			if (g_offProgDur < 0)
-				g_offProgDur = FindOffset(cc->table, "m_flProgressBarDuration");
-			if (g_offHealthBuffer < 0)
-				g_offHealthBuffer = FindOffset(cc->table, "m_healthBuffer");
-			if (g_offHealthBufferTime < 0)
-				g_offHealthBufferTime = FindOffset(cc->table, "m_healthBufferTime");
-			if (g_offClientIntensity < 0)
-				g_offClientIntensity = FindOffset(cc->table, "m_clientIntensity");
-			if (!strcmp(cc->name, "CTerrorPlayer") && g_offAdrenalineActive < 0)
-				g_offAdrenalineActive = FindOffset(cc->table, "m_bAdrenalineActive");
-			if (!strcmp(cc->name, "CTerrorPlayer") && g_offShovePenalty < 0)
-				g_offShovePenalty = FindOffset(cc->table, "m_iShovePenalty");
-			if (!strcmp(cc->name, "CTerrorPlayer") && g_offNextShoveTime < 0)
-				g_offNextShoveTime = FindOffset(cc->table, "m_flNextShoveTime");
-			if (g_offNextAttack < 0
-				&& (!strcmp(cc->name, "CTerrorPlayer") || !strcmp(cc->name, "CBaseCombatCharacter")
-					|| !strcmp(cc->name, "CBasePlayer"))) {
-				int o = FindOffset(cc->table, "m_flNextAttack");
-				if (o >= 0 && o <= 0x4000) g_offNextAttack = o;
-			}
-			if (!strcmp(cc->name, "CTerrorPlayer") && g_offStaggerTimer < 0)
-				g_offStaggerTimer = FindOffset(cc->table, "m_staggerTimer");
-			if (!strcmp(cc->name, "CTerrorPlayer") && g_offStaggerStart < 0)
-				g_offStaggerStart = FindOffset(cc->table, "m_staggerStart");
-			if (!strcmp(cc->name, "CTerrorPlayer") && g_offStaggerDist < 0)
-				g_offStaggerDist = FindOffset(cc->table, "m_staggerDist");
-			if (!strcmp(cc->name, "CTerrorPlayer") && g_offAnimSequence < 0)
-				g_offAnimSequence = FindOffset(cc->table, "m_nSequence");
-			if (!strcmp(cc->name, "CTerrorPlayer") && g_offAnimCycle < 0)
-				g_offAnimCycle = FindOffset(cc->table, "m_flCycle");
-			// ONLY hook player HP — never Infected/Witch (shotgun would storm this proxy).
-			SiHealthHookRecvTable(cc->table, cc->name);
-			if (g_offHealth < 0) g_offHealth = FindOffset(cc->table, "m_iHealth");
-			if (g_offLifeState < 0) g_offLifeState = FindOffset(cc->table, "m_lifeState");
-			if (g_offObserverMode < 0) g_offObserverMode = FindOffset(cc->table, "m_iObserverMode");
-		}
-		if (!strcmp(cc->name, "CBaseEntity") || !strcmp(cc->name, "CBasePlayer") || !strcmp(cc->name, "CTerrorPlayer")) {
-			if (g_offTeam < 0) g_offTeam = FindOffset(cc->table, "m_iTeamNum");
-			if (g_offHealth < 0) g_offHealth = FindOffset(cc->table, "m_iHealth");
-			if (g_offLifeState < 0) g_offLifeState = FindOffset(cc->table, "m_lifeState");
-			if (g_offAbsVelocity < 0) g_offAbsVelocity = FindOffset(cc->table, "m_vecVelocity[0]");
-			if (g_offEffects < 0) g_offEffects = FindOffset(cc->table, "m_fEffects");
-			if (g_offRenderMode < 0) g_offRenderMode = FindOffset(cc->table, "m_nRenderMode");
-			if (g_offClrRender < 0) g_offClrRender = FindOffset(cc->table, "m_clrRender");
-			if (g_offOwnerEntity < 0) g_offOwnerEntity = FindOffset(cc->table, "m_hOwnerEntity");
-			if (g_offModelIndex < 0) g_offModelIndex = FindOffset(cc->table, "m_nModelIndex");
-		}
-		if (!strcmp(cc->name, "CTerrorWeapon") || !strcmp(cc->name, "CBaseCombatWeapon")
-			|| !strcmp(cc->name, "CWeaponCSBase") || !strcmp(cc->name, "CPistol")) {
-			if (g_offWeaponOwner < 0) g_offWeaponOwner = FindOffset(cc->table, "m_hOwner");
-			if (g_offClip1 < 0) g_offClip1 = FindOffset(cc->table, "m_iClip1");
-			if (g_offAmmoType < 0) g_offAmmoType = FindOffset(cc->table, "m_iPrimaryAmmoType");
-			if (g_offNextPrimaryAttack < 0) {
-				int o = FindOffset(cc->table, "m_flNextPrimaryAttack");
-				if (o >= 0 && o <= 0x2000) g_offNextPrimaryAttack = o;
-			}
-			if (g_offNextSecondaryAttack < 0) {
-				int o = FindOffset(cc->table, "m_flNextSecondaryAttack");
-				if (o >= 0 && o <= 0x2000) g_offNextSecondaryAttack = o;
-			}
-			if (g_offPlaybackRate < 0) {
-				int o = FindOffset(cc->table, "m_flPlaybackRate");
-				if (o >= 0 && o <= 0x2000) g_offPlaybackRate = o;
-			}
-			if (g_offInReload < 0) {
-				int o = FindOffset(cc->table, "m_bInReload");
-				if (o < 0) o = FindOffset(cc->table, "m_fInReload");
-				if (o >= 0 && o <= 0x2000) g_offInReload = o;
-			}
-		}
-		if (!strcmp(cc->name, "CWeaponSpawn")) {
-			if (g_offWeaponID < 0) g_offWeaponID = FindOffset(cc->table, "m_weaponID");
-		}
-		if (!strcmp(cc->name, "CLunge") && g_offIsLunging < 0)
-			g_offIsLunging = FindOffset(cc->table, "m_isLunging");
-		// 砍舌提示 HUD：CTongue（DT_AbilityTongue）三属性；m_potentialTarget 是表顶层 EHANDLE，不在 local 子表。
-		if (g_offTonguePotentialTarget < 0 && (!strcmp(cc->name, "CTongue")
-			|| (cc->table->name && !strcmp(cc->table->name, "DT_AbilityTongue")))) {
-			g_offTonguePotentialTarget = FindOffset(cc->table, "m_potentialTarget");
-			g_offTongueStateNv = FindOffset(cc->table, "m_tongueState");
-			g_offTongueTipPos = FindOffset(cc->table, "m_tipPosition");
-		}
-		if (!strcmp(cc->name, "CPredictedViewModel") || !strcmp(cc->name, "CBaseViewModel")
-			|| !strcmp(cc->name, "CTerrorViewModel") || !strcmp(cc->name, "CBaseAnimating")) {
-			if (g_offAnimSequence < 0)
-				g_offAnimSequence = FindOffset(cc->table, "m_nSequence");
-			if (g_offAnimCycle < 0)
-				g_offAnimCycle = FindOffset(cc->table, "m_flCycle");
-			if (g_offPlaybackRate < 0) {
-				int o = FindOffset(cc->table, "m_flPlaybackRate");
-				if (o >= 0 && o <= 0x2000) g_offPlaybackRate = o;
-			}
-			if (g_offModelScale < 0) {
-				int o = FindOffset(cc->table, "m_flModelScale");
-				if (o >= 0 && o <= 0x2000) g_offModelScale = o;
-			}
-		}
-		if (!strcmp(cc->name, "Infected") || !strcmp(cc->name, "Witch")) {
-			int hpOff = FindOffset(cc->table, "m_iHealth");
-			int orgOff = FindOffset(cc->table, "m_vecOrigin");
-			int lifeOff = FindOffset(cc->table, "m_lifeState");
-			Log("class %s m_iHealth off=%d m_vecOrigin off=%d m_lifeState off=%d hasProxyProp=%d",
-				cc->name, hpOff, orgOff, lifeOff, FindRecvProp(cc->table, "m_iHealth") ? 1 : 0);
-			if (orgOff >= 0 && orgOff <= 0x4000 && g_offOriginCommon < 0)
-				g_offOriginCommon = orgOff;
-			if (hpOff >= 0 && hpOff <= 0x4000 && g_offHealthCommon < 0)
-				g_offHealthCommon = hpOff;
-			// Always prefer Infected's own lifeState — player offset is wrong on CI and blocked all hits.
-			if (lifeOff >= 0 && lifeOff <= 0x4000)
-				g_offLifeStateCommon = lifeOff;
-			if (!strcmp(cc->name, "Witch")) {
-				if (g_offWitchRage < 0) {
-					const int o = FindOffset(cc->table, "m_rage");
-					if (o >= 0 && o <= 0x4000) g_offWitchRage = o;
-				}
-				if (g_offWitchWanderRage < 0) {
-					const int o = FindOffset(cc->table, "m_wanderRage");
-					if (o >= 0 && o <= 0x4000) g_offWitchWanderRage = o;
-				}
-			}
-		}
-	}
-	Log("throw preview collision-group netvar=%d", g_offThrowCollisionGroup);
-	Log("health proxy hooks total=%d lifeState=%d lifeStateCI=%d hpCommon=%d",
-		SiHealthProxyHookCount(), g_offLifeState, g_offLifeStateCommon, g_offHealthCommon);
-	Log("ckpt-dmg tank=%d witch=%d", g_offCheckpointDamageToTank, g_offCheckpointDamageToWitch);
-	Log("witch netvars rage=%d wander=%d", g_offWitchRage, g_offWitchWanderRage);
-	Log("ckpt-ledger zk=%d hs=%d incap=%d death=%d revive=%d ff=%d",
-		g_offCkptZombieKills, g_offCkptHeadshots, g_offCkptIncaps, g_offCkptDeaths,
-		g_offCkptReviveOther, g_offCkptSurvivorDamage);
-	Log("skeet action netvars customAbility=%d hunterPounce=%d lunge=%d",
-		g_offCustomAbility, g_offIsAttemptingToPounce, g_offIsLunging);
-	Log("teamhud cap tongue=%d pounce=%d jockey=%d carry=%d pummel=%d hangT=%d revive=%d prog=%d/%d adrenActive=%d",
-		g_offTongueOwner, g_offPounceAttacker, g_offJockeyAttacker, g_offCarryAttacker,
-		g_offPummelAttacker, g_offHangingTongue, g_offReviveOwner, g_offProgStart, g_offProgDur,
-		g_offAdrenalineActive);
-	StaggerHudResolveActivityFn();
-	Log("staggerhud netvars timer=%d start=%d dist=%d sequence=%d cycle=%d",
-		g_offStaggerTimer, g_offStaggerStart, g_offStaggerDist, g_offAnimSequence, g_offAnimCycle);
-}
-
 
 
 static constexpr int kAlarmCarCap = 16;
@@ -18948,101 +17571,6 @@ static bool FpbLocalOnLadder() {
 	return ScriptExtrasLocalOnLadder();
 }
 
-// IGameEventListener2 (MSVC vtable[0]=dtor, [1]=FireGameEvent, [2]=GetEventDebugID=42)
-struct SkeetoEventListener {
-	virtual ~SkeetoEventListener() {}
-	virtual void FireGameEvent(void* ev) { GameEventsHandle(ev); }
-	virtual int GetEventDebugID() { return 42; }
-};
-static SkeetoEventListener g_pod;
-
-static bool AddOne(const char* name) {
-	if (!g_events) return false;
-	auto fn = (AddListenerFn)VGet(g_events, 3);
-	if (!fn || !IsExec((void*)fn)) {
-		Log("AddListener fn invalid");
-		return false;
-	}
-	bool ok = fn(g_events, &g_pod, name, false);
-	if (!ok) Log("AddListener('%s') failed", name);
-	return ok;
-}
-
-static void EnsureListeners() {
-	if (!g_events || !g_ready.load()) return;
-	// Map change may reset the manager; remove our pod first so re-register
-	// does not stack duplicate handlers or repeat their FX.
-	auto removeFn = (RemoveListenerFn)VGet(g_events, 5);
-	if (removeFn && IsExec((void*)removeFn))
-		removeFn(g_events, &g_pod);
-	bool spawnEvt = AddOne("player_spawn");
-	bool serverSpawnEvt = AddOne("server_spawn");
-	bool sayEvt = AddOne("player_say");
-	bool a = AddOne("player_death");
-	bool b = AddOne("tongue_pull_stopped");
-	bool e = AddOne("infected_death");
-	bool meleeKillEvt = AddOne("melee_kill");
-	(void)meleeKillEvt;
-	bool f = AddOne("bullet_impact"); // local impact stamp + deferred CI TraceRay
-	bool g = false;
-	bool h = AddOne("witch_spawn");
-	bool i = AddOne("witch_killed");
-	bool j = AddOne("round_start");
-	AddOne("game_newmap");
-	bool k = AddOne("round_end");
-	bool l = AddOne("bot_player_replace");
-	bool m = AddOne("player_bot_replace");
-	bool nReload = AddOne("weapon_reload");
-	bool oEvt = AddOne("map_transition");
-	bool pEvt = AddOne("mission_lost");
-	bool qEvt = AddOne("pills_used");
-	bool rEvt = AddOne("adrenaline_used");
-	bool sEvt = AddOne("finale_start");
-	bool tEvt = AddOne("finale_radio_start");
-	bool uEvt = AddOne("finale_radio_end");
-	bool uFailEvt = AddOne("finale_failed");
-	bool vEvt = AddOne("finale_vehicle_ready");
-	bool wEvt = AddOne("finale_win");
-	bool xEvt = AddOne("finale_vehicle_leaving");
-	bool yEvt = AddOne("tank_spawn");
-	bool hordeEvt = AddOne("create_panic_event");
-	bool zEvt = AddOne("player_shoved");
-	bool rescueA = AddOne("revive_success");
-	bool rescueB = AddOne("pounce_stopped");
-	bool rescueC = AddOne("jockey_ride_end");
-	bool rescueD = AddOne("charger_carry_end");
-	bool rescueE = AddOne("charger_pummel_end");
-	bool levelA = AddOne("charger_charge_start");
-	bool levelB = AddOne("charger_charge_end");
-	bool levelC = AddOne("charger_carry_start");
-	bool defibEvt = AddOne("defibrillator_used");
-	bool bileA = AddOne("player_now_it");
-	bool bileB = AddOne("player_no_longer_it");
-	bool controlA = AddOne("tongue_grab");
-	bool smokerChokeEvt = AddOne("choke_start"); // chapter pin penalty, not initial tongue contact
-	bool controlB = AddOne("lunge_pounce");
-	bool controlC = AddOne("jockey_ride");
-	bool controlD = AddOne("charger_pummel_start");
-	bool witchHarass = AddOne("witch_harasser_set");
-	bool spitEvt = AddOne("spit_burst");
-	bool abilityUse = AddOne("ability_use");
-	bool tankRockKilled = AddOne("tank_rock_killed");
-	bool tankKilled = AddOne("tank_killed");
-	bool tankFrustrated = AddOne("tank_frustrated");
-	const bool igniteEvt = AddOne("zombie_ignited"); // IgniteHud; handler returns at once when off
-	bool healEvt = AddOne("heal_success");         // chapter stats (networked, see modevents.res)
-	bool incapEvt = AddOne("player_incapacitated"); // chapter stats
-	const bool friendlyDamageEvt = AddOne("player_hurt_concise");
-	// zombie_death: verified functional dissolve source.
-	const bool zdEvt = AddOne("zombie_death");
-	// CS2 kill-feed gold rows: may be absent on remote servers; handlers no-op when unused.
-	AddOne("charger_killed");
-	AddOne("hunter_headshot");
-	AddOne("jockey_headshot");
-	g_listening = spawnEvt || serverSpawnEvt || sayEvt || a || b || e || f || g || h || i || j || k || l || m || nReload || oEvt || pEvt || qEvt || rEvt || sEvt || tEvt || uEvt || uFailEvt || vEvt || wEvt || xEvt || yEvt || hordeEvt || zEvt || rescueA || rescueB || rescueC || rescueD || rescueE || levelA || levelB || levelC || defibEvt || bileA || bileB || controlA || controlB || controlC || controlD || witchHarass || spitEvt || abilityUse || tankRockKilled || tankKilled || tankFrustrated || igniteEvt || healEvt || incapEvt || friendlyDamageEvt || zdEvt || smokerChokeEvt;
-	g_listenerManagerAtRegistration = g_listening ? g_events : nullptr;
-}
-
 static bool CmdLineHasFlag(const char* flag) {
 	if (!flag || !flag[0]) return false;
 	const char* cmd = GetCommandLineA();
@@ -19424,7 +17952,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 			Log("WARN: ParticleSystemMgr pointer not found");
 		}
 
-		ResolveNetvars();
+		SkeetoResolveNetvars();
 		WeaponCapacityResolve();
 		Log("m_fFlags=%d m_vecOrigin=%d m_vecOriginCommon=%d m_iTeamNum=%d m_iHealth=%d m_lifeState=%d m_vecViewOffset=%d m_isIncapacitated=%d m_iObserverMode=%d owner=%d wepOwner=%d wepId=%d modelIdx=%d",
 			g_offFlags, g_offOrigin, g_offOriginCommon, g_offTeam, g_offHealth, g_offLifeState, g_offViewOffset,
@@ -19433,7 +17961,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 		g_ready = true;
 		SktBootstrapMark(SKT_BOOT_READY);
 		SktProbe(bootRoot, "core", "ready");
-		EnsureListeners();
+		GameEventsEnsureListeners();
 		EnsureClientLevelHooks();
 		Log("ready listening=%d (worker: no engine APIs after Paint owns thread)", g_listening ? 1 : 0);
 		skplugins::Start(bootRoot,pluginPlatformAtLaunch); // One-shot, off before filesystem work; core is already ready.
@@ -19513,7 +18041,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 					// startup path; there is no concurrent Paint/event-manager mutation.
 					HitFeedbackClearOnMapBoundary();
 					SiHealthResetCombatCache();
-					EnsureListeners();
+					GameEventsEnsureListeners();
 				}
 				g_spawnQuietUntil.store(GetTickCount() + 3000, std::memory_order_relaxed);
 				g_offSurvCharServer = -1;

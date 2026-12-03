@@ -202,6 +202,9 @@
     <ClCompile Include="core\skeeto_local_play.cpp" />
     <ClCompile Include="core\skeeto_bot_names.cpp" />
     <ClCompile Include="core\skeeto_game_events.cpp" />
+    <ClCompile Include="core\skeeto_xhair_runtime.cpp" />
+    <ClCompile Include="core\skeeto_haz_hud.cpp" />
+    <ClCompile Include="core\skeeto_netvars.cpp" />
     <ClCompile Include="core\skeeto_background_settings.cpp" />
     <ClCompile Include="core\skeeto_escmenu_settings.cpp" />
     <ClCompile Include="core\skeeto_workshop_settings.cpp" />

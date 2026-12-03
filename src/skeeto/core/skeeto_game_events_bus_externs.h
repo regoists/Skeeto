@@ -75,3 +75,10 @@ void AdrenHudOnLocalUsed();
 void TankSpawnNoticeClear();
 void ElimOnMissionLost();
 void IdleSwapHudOnSwapEvent(const char* evName, int playerUid, int botUid);
+
+extern void* g_events;
+extern bool g_listening;
+extern void* g_listenerManagerAtRegistration;
+
+using AddListenerFn = bool(__thiscall*)(void*, void*, const char*, bool);
+using RemoveListenerFn = void(__thiscall*)(void*, void*);
