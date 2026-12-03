@@ -1,6 +1,10 @@
 #include "skeeto_host.h"
 #include "skeeto_spotlight.h"
+#include "skeeto_trace_types.h"
+#include "skeeto_engine_helpers.h"
 #include <atomic>
+
+float SpotlightClampedOffset(const float* eye);
 
 // SpotlightVision nest. Paint-thread Tick; dlight pointer dies on map change (Reset).
 // Do not SaveSettings/ClientCmd from Tick. Menu/SkCmd stay in proxy.
@@ -9,7 +13,6 @@ void Log(const char* fmt, ...);
 void SaveSettings();
 extern std::atomic<bool> g_paintInGame;
 extern std::atomic<bool> g_paintLoading;
-float SpotlightClampedOffset(const float* eye);
 
 struct SpotlightColorRGBExp32 { uint8_t r, g, b; int8_t exponent; };
 struct SpotlightDlight {
@@ -251,4 +254,37 @@ void SpotlightVisionTick() {
 	light->outerAngle = 0.f;
 	g_spotlightLightLive = true;
 	SpotlightVisionPauseLog(nullptr);
+}
+
+float SpotlightClampedOffset(const float* eye) {
+	static DWORD s_nextProbeAt = 0;
+	static float s_lastEye[3] = {};
+	static float s_offset = kSpotlightVisionCfg.verticalOffset;
+	static bool s_deepLogged = false;
+	if (!eye) return s_offset;
+	const DWORD now = GetTickCount();
+	float dx = eye[0] - s_lastEye[0]; if (dx < 0.f) dx = -dx;
+	float dy = eye[1] - s_lastEye[1]; if (dy < 0.f) dy = -dy;
+	float dz = eye[2] - s_lastEye[2]; if (dz < 0.f) dz = -dz;
+	const bool moved = dx > 24.f || dy > 24.f || dz > 24.f;
+	if (s_nextProbeAt && !moved && (LONG)(now - s_nextProbeAt) < 0) return s_offset;
+	s_nextProbeAt = now + 250;
+	s_lastEye[0] = eye[0]; s_lastEye[1] = eye[1]; s_lastEye[2] = eye[2];
+	float end[3] = { eye[0], eye[1], eye[2] + kSpotlightVisionCfg.verticalOffset + 16.f };
+	TraceResultPod tr{};
+	if (!EngTraceLineWorld(eye, end, kMaskShot, &tr)) return s_offset;
+	float next = kSpotlightVisionCfg.verticalOffset;
+	if (tr.fraction < 1.f) {
+		next = tr.endpos[2] - 10.f - eye[2];
+		if (next < 12.f) next = 12.f;
+	}
+	const bool deep = next <= 40.f;
+	if (deep != s_deepLogged) {
+		s_deepLogged = deep;
+		if (deep) Log("Spotlight origin clamped under low ceiling (%.0f units above eye)", next);
+		else if (next < kSpotlightVisionCfg.verticalOffset) Log("Spotlight origin back to full height (%.0f units above eye)", next);
+		else Log("Spotlight origin back to full height");
+	}
+	s_offset = next;
+	return s_offset;
 }

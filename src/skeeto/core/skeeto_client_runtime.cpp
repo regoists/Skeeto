@@ -162,6 +162,9 @@
 #include "skeeto_hit_feedback_externs.h"
 #include "skeeto_navigation_settings.h"
 #include "skeeto_hit_feedback_settings.h"
+#include "skeeto_hit_feedback_runtime_externs.h"
+#include "skeeto_hit_feedback.h"
+
 #include "skeeto_menu_page.h"
 #include "skeeto_clock_hud.h"
 #include "skeeto_memory_hud.h"
@@ -282,7 +285,7 @@ enum : int {
 };
 static std::atomic<int> g_crashBc{kBcIdle};
 static void CrashMark(int bc) { g_crashBc.store(bc, std::memory_order_relaxed); }
-static DispatchParticleFn g_dispatch = nullptr;
+DispatchParticleFn g_dispatch = nullptr;
 static PrecacheParticleFn g_precache = nullptr;
 static FindParticleFn g_findParticle = nullptr;
 static void* g_particleMgr = nullptr;
@@ -355,7 +358,7 @@ static int g_lastHealth[65]{};
 static bool g_healthInit[65]{};
 static int g_hitDetectLogLeft = 80;
 static DWORD g_hitDetectEnableAt = 0;
-static std::atomic_bool g_hitDetectArmed{false};
+std::atomic_bool g_hitDetectArmed{false};
 
 static RecvVarProxyFn g_origHealthProxy = nullptr;
 static int g_healthProxyHooks = 0;
@@ -365,8 +368,8 @@ static int g_deathLogLeft = 80;
 static int g_evtLogLeft = 80;
 static int g_skipLogLeft = 40;
 static volatile LONG g_fireCalls = 0;
-static float g_fxOrigin[3]{};
-static float g_fxAngles[3]{0.f, 270.f, 0.f};
+float g_fxOrigin[3]{};
+float g_fxAngles[3]{0.f, 270.f, 0.f};
 static bool g_listening = false;
 static void* g_listenerManagerAtRegistration = nullptr;
 static bool g_mapRoundStartSeen = false;
@@ -384,52 +387,32 @@ std::atomic_bool g_hudTransitionQuiet{false};
 int g_localUserId = -1;
 // Overlay clear delay (ms). Particles use PCF lifetime; r_screenoverlay has none — we clear manually.
 // JSON may override per-event via optional overlay_ms (0 / omitted = these defaults).
-static constexpr DWORD kOverlayClearMs = 240;
-static constexpr DWORD kOverlayClearMsHit = 110; // hit marks feel sticky if too long
-static constexpr DWORD kOverlayClearMsFx = 260;
-static DWORD g_overlayClearAt = 0;
-static char g_overlaySequence[kDlcMaxOverlaySequence][96]{};
-static int g_overlaySequenceCount = 0;
-static int g_overlaySequenceIndex = 0;
-static DWORD g_overlaySequenceStartAt = 0;
-static DWORD g_overlaySequenceStepMs = 0;
+
+ // hit marks feel sticky if too long
+
+
 // Events only request the cleanup; the engine command runs later on Paint.
-static std::atomic_bool g_overlayBoundaryClearPending{false};
-static DWORD g_lastHitFeedbackAt = 0;
+
 // Local survivor checkpoint damage totals (server-attributed). Paint samples deltas.
 static int g_ckptDmgTankLast = -1;
 static int g_ckptDmgWitchLast = -1;
 static bool g_ckptDmgHaveSample = false;
 // Last Witch entity for checkpoint dmg display. Never full-scan the entlist on Paint.
-static int g_ckptWitchCachedId = 0;
-static int g_ckptTankCachedId = 0;
+int g_ckptWitchCachedId = 0;
+int g_ckptTankCachedId = 0;
 static int g_elimCkptZk[kCkptZkN]{};
-static bool g_elimCkptHaveSample = false;
-static int g_feedbackLogLeft = 60;
+bool g_elimCkptHaveSample = false;
+int g_feedbackLogLeft = 60;
 // Common-hit (bullet_impact TraceRay) must not stomp kill/headshot sounds/overlays.
-static DWORD g_suppressCommonHitUntil = 0;
-static bool g_pendingCommonHit = false;
-static DWORD g_pendingCommonHitAt = 0;
 // Stamp from FireGameEvent; MASK_SHOT TraceRay + hit FX run on EngineVGui::Paint
 // (not FireGameEvent, not FSN, not the Sleep worker — all three nested under or
 // raced L4N's datacache walk; see reference/datacache崩溃排查.md).
-static bool g_pendingCiImpactScan = false;
-static float g_ciTracePos[3]{};
-static DWORD g_lastCiTraceAt = 0;
 DWORD g_lastLocalUidRefreshAt = 0;
-static constexpr DWORD kCiTraceMinIntervalMs = 40;
 // HP attribution uses a short melee/chainsaw attack window or a local gun impact.
 // These are client-side estimates: the health netvar contains no attacker ID.
 static std::atomic<DWORD> g_meleeAttackUntil{0};
-static std::atomic<DWORD> g_lastLocalGunImpactAt{0};
-static float g_lastImpactPos[3]{};
-static bool g_haveImpactPos = false;
-static int g_ciStreak = 0;
-static int g_siStreak = 0;
+std::atomic<DWORD> g_lastLocalGunImpactAt{0};
 // g_feedbackStreakWindowSec -> skeeto_hit_feedback_settings.*
-static DWORD g_ciStreakLastKillAt = 0;
-static DWORD g_siStreakLastKillAt = 0;
-static int g_commonHitLogLeft = 40;
 
 // Particle names needed by the currently selected feedback styles. Rebuilt at
 // map load; never preload the entire DIY catalog merely because it was found.
@@ -473,18 +456,17 @@ bool g_settingsDirty = false;
 DWORD g_settingsSaveAt = 0;
 static constexpr int kVmtEngineVGuiPaint = 14;
 static constexpr int kPaintInGamePanels = (1 << 1);
-static void RunDeferredCiTrace();
 static void CheckpointDmgPaintPump();
-static void CheckpointDmgReset();
+void CheckpointDmgReset();
 static void ElimCkptPaintPump();
-static void PumpGameThreadFeedback();
-static void PumpFeedbackOverlaySequence(DWORD now);
-static void DrainFxQueue();
-static void DrainHpDropQueue();
-static void DrainDamageEventQueue(bool allowChapterSettle = false);
-static bool DamageEventQueuePending();
-static void ClearFeedbackQueuesOnMapBoundary();
-static void PauseSamplingEdgePump();
+static void MainUiHubPump();
+static void MainUiConfigStartupLoad();
+static void MainUiConfigPersistPump();
+static void MainUiFriendsStop();
+static void AlarmCarGlowPump();
+void DrainHpDropQueue();
+void DrainDamageEventQueue(bool allowChapterSettle = false);
+bool DamageEventQueuePending();
 static void PumpBoundaryOverlayClear();
 static void Sample();
 void XhairTick();
@@ -496,9 +478,6 @@ static void XhairHideNow();
 static void XhairResetWindowOnBoundary();
 static void ResetHealthCache();
 static void EnsureListeners();
-static void ApplyDlcFx(const DlcFx* fx, bool throttle, float wx, float wy, float wz,
-	DWORD defaultOverlayMs = kOverlayClearMs, bool isKill = false, bool overlayAndSound = true);
-void FireFX(const char* name, float x, float y, float z);
 bool LocalEyePos(float* outEye);
 static HWND FindGameWindow();
 static bool HwndIsGameOwned(HWND w);
@@ -514,8 +493,6 @@ void ClampUpgradeAmmoHud();
 static void MenuPaintEngine();
 static void MainUiBeforePaint(int mode);
 static void MainUiPaintStartup(int mode);
-static void MainUiHubPump();
-static void MainUiConfigStartupLoad();
 static bool MainUiHubDispatch(int action);
 void MainUiHubParameterized(int action,const char* parameter);
 static void MainUiHubCaptureLive(int result);
@@ -534,13 +511,11 @@ bool VictimWasAirborne(int ve, bool jockey);
 static void TabBoardPaint(bool quiet = false);
 static void TabBoardCountKill(int uid, bool si);
 static void TabBoardOnPlayerDeath(void* ev);
-static void ChapStatsFreeze();
 static void ChapStatsAvatarPrefetch();
 static void SkCmd_ChapStatsDown(int* cmd);
 static void SkCmd_ChapStatsUp(int* cmd);
 static void SkCmd_ChapStatsScoreReload(int* cmd);
 static void KbListSectionTick();
-void PlayHitSound(const char* relativePath);
 static void TankSpawnNoticeClear();
 static void TankRockNoticePaint();
 void TankRockNoticeClear();
@@ -590,10 +565,7 @@ void SilentSiClear(bool suppressExisting = false);
 bool SilentSiPrepareSounds();
 void ConEcho(const char* s);
 static void RegisterSkeetoCvarCommands();
-static void AlarmCarGlowPump();
 
-static void BloodSplatNoteHit();
-static void BloodSplatPaint();
 static void WeaponCapacityResolve();
 std::atomic<unsigned> g_campaignMapEpoch{1};
 std::atomic_bool g_campaignRoundReset{false};
@@ -636,8 +608,8 @@ static constexpr int kVmtEngineSoundEmitAtten = 6;
 // No SaveSettings/ClientCmd inside the detour. No slot1–10 ConCommand wrap.
 // =============================================================================
 // g_optSound -> skeeto_menu_shell_settings.*
-static std::atomic<unsigned> g_bloodSplatDue{0};
-static std::atomic<unsigned> g_bloodSplatCooldown{0};
+std::atomic<unsigned> g_bloodSplatDue{0};
+std::atomic<unsigned> g_bloodSplatCooldown{0};
 // Debug log to game-root skeeto.log. Missing ini key = off (old and new users).
 // g_optDebugLog -> skeeto_menu_shell_settings.*
 bool g_debugLogLaunch = false; // -skeeto_debug only affects this process; never saved to ini.
@@ -659,10 +631,10 @@ static bool SkeetoParticlePlatformEffectiveEnabled() {
 		: g_optSkeetoParticlePlatform;
 }
 
-static bool HitModeCiAllowed() { return g_optHitMode == 2; }
-static bool HitModeSiAllowed() { return g_optHitMode != 0; }
+bool HitModeCiAllowed() { return g_optHitMode == 2; }
+bool HitModeSiAllowed() { return g_optHitMode != 0; }
 // Any feature that needs local gun/melee attribution via HP proxy or impact stamp.
-static bool NeedGunHitAttribution() {
+bool NeedGunHitAttribution() {
 	return HitModeSiAllowed() || HitModeCiAllowed() || WorldNoticeAirborneTrackingWanted();
 }
 static bool NeedHealthProxyWork() {
@@ -1174,8 +1146,8 @@ int g_hudResolutionScalePct = 100;
 int g_hudResolutionScaleRawPct = 100; // always refreshed; panels may opt in without master
 static constexpr int kElimFontStep = kHudFontStep;
 // Local melee_kill stamp: cheaper/reliable melee-kill flag for death paths.
-static DWORD g_meleeKillAt = 0;
-static int g_meleeKillUid = 0;
+DWORD g_meleeKillAt = 0;
+int g_meleeKillUid = 0;
 static int g_meleeKillEnt = 0;
 // Witch death: infected_death miscounts as CI; witch_killed undoes the same attacker.
 static struct { int uid; bool elimCi, elimHsPool, elimHs, tabCi; bool valid; } g_ciKillUndo{};
@@ -2822,18 +2794,6 @@ static void ClampKillStreakWindow() {
 	g_killStreakWindowSec = 8;
 }
 
-static void CycleFeedbackStreakWindow() {
-	HitFeedbackClampStreakWindow();
-	for (int i = 0; i < kKillStreakWindowCount; ++i) {
-		if (g_feedbackStreakWindowSec != kKillStreakWindows[i]) continue;
-		g_feedbackStreakWindowSec = kKillStreakWindows[(i + 1) % kKillStreakWindowCount];
-		g_ciStreak = 0;
-		g_siStreak = 0;
-		g_ciStreakLastKillAt = 0;
-		g_siStreakLastKillAt = 0;
-		return;
-	}
-}
 
 // CycleKillStreakWindow → skeeto_killstreak_hud.cpp
 // KillStreakHudNudgeScreen → skeeto_killstreak_hud.cpp
@@ -2908,10 +2868,7 @@ static void LoadSettings() {
 	g_optHitMode = 0; // 缺少 ini 键时关闭，已保存的值仍按文件恢复
 	g_optBossHitActiveOnly = true;
 	g_feedbackStreakWindowSec = 0;
-	g_ciStreak = 0;
-	g_siStreak = 0;
-	g_ciStreakLastKillAt = 0;
-	g_siStreakLastKillAt = 0;
+	HitFeedbackResetStyleStreaks();
 	g_optSiVisual = false;
 	g_optSiSound = false;
 	g_optKillFx = false;
@@ -5429,9 +5386,7 @@ static int ListenReadAirAccel() {
 	return -1;
 }
 
-static void ClearHitOverlay(); // defined later
-
-static const char* NormSoundSample(const char* relativePath) {
+const char* NormSoundSample(const char* relativePath) {
 	if (!relativePath || !relativePath[0]) return "";
 	if (!_strnicmp(relativePath, "sound/", 6))
 		return relativePath + 6;
@@ -7224,7 +7179,7 @@ static void PumpGameThreadMapEnterReset() {
 		g_feedbackCatalogRecoveryRunning = false;
 		g_feedbackCatalogReadAt = 0;
 		g_feedbackCatalogMountState = -1;
-		ClearFeedbackQueuesOnMapBoundary();
+		HitFeedbackClearOnMapBoundary();
 		ResetHealthCache();
 		// Receiving round_start proves that this listener pod survived the map
 		// boundary. Avoid removing and re-adding the whole event set on the same
@@ -7253,7 +7208,7 @@ static void PumpBoundaryOverlayClear() {
 	// Only clear an overlay owned by Skeeto. Never disturb a server/mod overlay
 	// when this module has no active clear deadline.
 	if (g_overlayClearAt)
-		ClearHitOverlay();
+		HitFeedbackClearOverlay();
 }
 
 static void ClientUxApplyMapStableCvars() {
@@ -7559,7 +7514,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	g_paintGameUiVisible.store(gameUiVisibleNow, std::memory_order_relaxed);
 	PumpBoundaryOverlayClear();
 	PumpGameThreadMapEnterReset();
-	PauseSamplingEdgePump();
+	HitFeedbackPauseSamplingEdgePump();
 	// Navigation owns no hook or timer; its closed path is one settings check.
 	skeeto_nav::SetProgressEnabled(g_optRouteProgressHud && SkeetoFeaturesOn());
 	skeeto_nav::SetBugScan(g_optLocalBug && ListenDetectHost() && SkeetoFeaturesOn() && !g_optPauseSampling,
@@ -7773,7 +7728,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		if (ClientUxDelayedSfxPending()) ClientUxPumpDelayedSfx();
 		if (g_optClientLowHealthCue) ClientUxHealthCuePaintTick();
 		if (ScriptExtrasActive()) ScriptExtrasPaint();
-		if (g_optBloodSplat || g_bloodSplatDue.load(std::memory_order_relaxed)) BloodSplatPaint();
+		if (g_optBloodSplat || g_bloodSplatDue.load(std::memory_order_relaxed)) HitFeedbackBloodSplatPaint();
 		if (ClientUxScreenFadePending()) ClientUxPaintScreenFade();
 		if (customHudVisible && HudWantsDraw(g_optCustomDirectorHud, 17)) DirectorHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optLocalDirector, kMenuPageLocalDirector))
@@ -7833,7 +7788,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	// After HUD paint: FSN (and L4N's datacache walk) has already returned this frame.
 	if (!g_hudPostMissionQuiet) {
 		// Paused: the pump itself drops queued work and lets a live overlay expire.
-		PumpGameThreadFeedback();
+		HitFeedbackPaintPump();
 		if (!g_optPauseSampling) {
 			// Own Tank/Witch damage from local checkpoint fields (Paint thread, O(1) closed).
 			CheckpointDmgPaintPump();
@@ -11548,6 +11503,132 @@ static unsigned SupplyScanIconLabel(int kind) {
 	static_assert(sizeof(map) == kSupplyScanKindCount, "supply scan icon map");
 	return kind >= 0 && kind < kSupplyScanKindCount ? map[kind] : 0;
 }
+
+static void SupplyScanHudPaint() {
+	const bool preview = HudMenuPage(kMenuPageSupplyScanHud)
+		|| HudLayoutPeer(g_optSupplyScanHud, kMenuPageSupplyScanHud);
+	const bool live = g_supplyScanHudLive;
+	if (!preview && !live) return;
+	if (!MenuEnsureSurf()) return;
+	ClampSupplyScanHud();
+	constexpr int kSupplyScanHudMaxRows = 12;
+	struct Row { int kind; int count; };
+	Row rows[kSupplyScanHudMaxRows]{};
+	int shown = 0;
+	int hidden = 0;
+	int total = 0;
+	if (live) {
+		for (int kind = 0; kind < kSupplyScanKindCount; ++kind) total += g_supplyScanHudCount[kind];
+		for (int kind = 0; kind < kSupplyScanKindCount && shown < kSupplyScanHudMaxRows; ++kind) {
+			if (!g_supplyScanHudCount[kind]) continue;
+			rows[shown++] = { kind, (int)g_supplyScanHudCount[kind] };
+		}
+		hidden = g_supplyScanHudKinds - shown;
+	} else {
+		rows[0] = { 0, 2 };
+		rows[1] = { 7, 1 };
+		rows[2] = { 2, 4 };
+		shown = 3;
+		total = 7;
+	}
+	if (shown <= 0) return;
+	int sw = 0, sh = 0;
+	if (!SurfGetScreenSize(&sw, &sh) || sw < 640 || sh < 400) return;
+	const int sc = g_supplyScanHudScale;
+	const int tall = HudScalePx(g_supplyScanHudFont, sc);
+	const unsigned long font = SurfAcquireVguiFont(tall, 700, kFontFlagAntiAlias | kFontFlagDropShadow);
+	if (!font) return;
+	wchar_t header[64]{};
+	swprintf_s(header, UiText(UiId::SupplyScanHudHeader, L"本次扫描  %d"), total);
+	struct IconGeom { unsigned label; int w; int h; };
+	IconGeom icons[kSupplyScanHudMaxRows]{};
+	int iconColW = 0;
+	int iconMaxH = 0;
+	for (int i = 0; i < shown; ++i) {
+		icons[i].label = SupplyScanIconLabel(rows[i].kind);
+		if (!icons[i].label
+			|| !skeeto_nav::SupplyIconSize(icons[i].label, sw, sh, (float)sc, &icons[i].w, &icons[i].h)) {
+			icons[i].w = HudScalePx(18, sc);
+			icons[i].h = HudScalePx(12, sc);
+		}
+		if (icons[i].w < 1) icons[i].w = 1;
+		if (icons[i].h < 1) icons[i].h = 1;
+		if (icons[i].w > iconColW) iconColW = icons[i].w;
+		if (icons[i].h > iconMaxH) iconMaxH = icons[i].h;
+	}
+	const int gap = HudScalePx(10, sc);
+	const int rowH = (iconMaxH > tall ? iconMaxH : tall) + HudScalePx(6, sc);
+	int nameW = SurfTextWFont(font, header);
+	wchar_t counts[kSupplyScanHudMaxRows][8]{};
+	for (int i = 0; i < shown; ++i) {
+		const wchar_t* name = UiText(kSupplyScanKinds[rows[i].kind].nameId, kSupplyScanKinds[rows[i].kind].name);
+		const int w = SurfTextWFont(font, name);
+		if (w > nameW) nameW = w;
+		swprintf_s(counts[i], L"%d", rows[i].count);
+		const int cw = SurfTextWFont(font, counts[i]);
+		if (cw + HudScalePx(36, sc) > nameW) nameW = cw + HudScalePx(36, sc);
+	}
+	wchar_t more[32]{};
+	if (hidden > 0) {
+		swprintf_s(more, UiText(UiId::SupplyScanHudMore, L"还有 %d 种"), hidden);
+		const int w = SurfTextWFont(font, more);
+		if (w > nameW) nameW = w;
+	}
+	const int pad = HudScalePx(12, sc);
+	const int textX = pad + iconColW + gap;
+	int panelW = pad + textX + nameW + HudScalePx(28, sc);
+	int panelH = pad * 2 + tall + HudScalePx(8, sc) + rowH * shown + (hidden > 0 ? tall + HudScalePx(4, sc) : 0);
+	if (panelW < 64) panelW = 64;
+	if (panelH < 32) panelH = 32;
+	if (panelW > sw) panelW = sw;
+	if (panelH > sh) panelH = sh;
+	int x = 0, y = 0;
+	HudFinalizePos(&g_supplyScanHudAbs, &g_supplyScanHudOffX, &g_supplyScanHudOffY,
+		g_supplyScanHudAlign, sw, sh, panelW, panelH, &x, &y);
+	const COLORREF accent = RGB(126, 214, 228);
+	HudPanelShadow(x, y, panelW, panelH);
+	HudGlassBody(x, y, panelW, panelH);
+	HudTopAccent(x, y, panelW, accent, 2);
+	HudCornerBrackets(x, y, panelW, panelH, HudScalePx(9, sc), accent, 170);
+	SurfColor(126, 214, 228, 210);
+	SurfFill(x, y + 2, x + HudScalePx(3, sc), y + panelH - 2);
+	SurfTextAt(font, x + pad, y + pad, accent, header);
+	int rowY = y + pad + tall + HudScalePx(6, sc);
+	for (int i = 0; i < shown; ++i) {
+		SurfColor(255, 255, 255, 16);
+		SurfFill(x + pad, rowY, x + panelW - pad, rowY + rowH - HudScalePx(4, sc));
+		rowY += rowH;
+	}
+	SurfFillFlush();
+	SurfDrawColorInvalidate();
+	rowY = y + pad + tall + HudScalePx(6, sc);
+	for (int i = 0; i < shown; ++i) {
+		const int ix = x + pad + (iconColW - icons[i].w) / 2;
+		const int iy = rowY + (rowH - icons[i].h) / 2;
+		if (!icons[i].label
+			|| !skeeto_nav::DrawSupplyIcon(icons[i].label, ix, iy, icons[i].w, icons[i].h)) {
+			SurfColor(126, 214, 228, 80);
+			SurfFill(ix, iy, ix + icons[i].w, iy + icons[i].h);
+		}
+		rowY += rowH;
+	}
+	SurfFillFlush();
+	SurfClearTexture();
+	SurfDrawColorInvalidate();
+	rowY = y + pad + tall + HudScalePx(6, sc);
+	const int nameColX = x + textX;
+	for (int i = 0; i < shown; ++i) {
+		const wchar_t* name = UiText(kSupplyScanKinds[rows[i].kind].nameId, kSupplyScanKinds[rows[i].kind].name);
+		const int textY = rowY + (rowH - tall) / 2;
+		SurfTextAt(font, nameColX, textY, RGB(236, 244, 246), name);
+		const int cw = SurfTextWFont(font, counts[i]);
+		SurfTextAt(font, x + panelW - pad - cw, textY, accent, counts[i]);
+		rowY += rowH;
+	}
+	if (hidden > 0)
+		SurfTextAt(font, x + pad, rowY, RGB(180, 198, 206), more);
+}
+
 int ElimHudMenuPageCount();
 int HitFeedbackMenuPageCount();
 int KillFeedMenuPageCount();
@@ -12985,7 +13066,6 @@ bool g_mainUiHotkeySeed = true;
 static bool g_mainUiF8 = false, g_mainUiF9 = false;
 void MainUiSettingsChanged();
 COLORREF MainUiSlotColor(int);
-static void MainUiConfigPersistPump();
 // Fixed F3/F4/F5 defaults never mutate engine binds; optional custom binds remain available.
 static bool g_mainUiShowHints=true,g_mainUiShowVersion=true,g_mainUiShowGameName=true,g_mainUiShowLogo=true,g_mainUiShowAccentLine=true;
 static bool g_mainUiTextAutoScale=true;
@@ -13044,7 +13124,6 @@ static bool MainUiHomeMatches() {
 		&& HudVguiPanelIdentity(g_mainUiHome) == g_mainUiIdentity
 		&& HudVguiParent(g_mainUiHome) == g_mainUiParent && !g_hvPanelFaulted;
 }
-static void MainUiFriendsStop();
 static int g_mainUiAddonsState=-1; // -1 unknown, 0 complete, 1 loading.
 static DWORD g_mainUiAddonsReadAt=0;
 static void MainUiAddonsStop(){g_mainUiAddonsState=-1;g_mainUiAddonsReadAt=0;}
@@ -18292,38 +18371,11 @@ static void XhairShutdown() {
 	OverlayUiShutdown();
 }
 
-void PlayHitSound(const char* relativePath) {
-	if (!SkeetoFeaturesOn()) return;
-	if (!g_optSound) return;
-	if (g_optSfxVol <= 0) return;
-	if (!relativePath || !relativePath[0]) return;
-
-	const char* sample = NormSoundSample(relativePath);
-	if (!sample[0]) return;
-
-	const float vol = (float)g_optSfxVol / 100.f;
-
-	// EmitSound (SFX bus, ATTN_NONE) ≈ old console "play" loudness + volume knob.
-	// (EmitAmbientSound was ducked/quiet in L4D2 combat.)
-	if (EngEmitLocalSfx(sample, vol))
-		return;
-
-	UnlockOverlayCommand();
-	char cmd[176]{};
-	snprintf(cmd, sizeof(cmd), "playvol %s %.2f", sample, vol);
-	EngClientCmd(cmd);
-}
 
 
 
 
 // Forward decls — defined later
-static void FeedbackAdvanceStreak(const char* channel, int* streak, DWORD* lastKillAt);
-static void FeedbackCi(const char* kind, bool throttle, bool meleeKill, bool ignoreHitModeGate = false,
-	float wx = 0.f, float wy = 0.f, float wz = 0.f);
-static void FeedbackSiHit(float wx = 0.f, float wy = 0.f, float wz = 0.f);
-static void FeedbackFf(int dmg, float wx = 0.f, float wy = 0.f, float wz = 0.f);
-static void ClearHitOverlay();
 static bool CiChannelOn();
 bool EntReadable(void* e);
 const char* EntNetClassName(int i);
@@ -18916,16 +18968,16 @@ struct HpDropJob {
 	uint8_t gun;
 };
 static HpDropJob g_hpDrops[kHpDropMax];
-static int g_hpDropN = 0;
-static std::atomic_bool g_hpDropsPending{false};
-static std::atomic<unsigned> g_feedbackQueueEpoch{0};
+int g_hpDropN = 0;
+std::atomic_bool g_hpDropsPending{false};
+
 // A health reset/heal invalidates older drop work, including common same-address
 // respawns. This is an observed HP generation, not an engine handle serial.
 static std::atomic<unsigned> g_hpEntityGeneration[65]{};
 unsigned SiDamageGeneration(int ent) { return g_hpEntityGeneration[ent].load(std::memory_order_relaxed); }
 unsigned SiDamageEpoch() { return g_feedbackQueueEpoch.load(std::memory_order_relaxed); }
 // Recv only reads the Paint snapshot; no engine calls on the producer path.
-static bool FeedbackLocalSurvivorActive() {
+bool FeedbackLocalSurvivorActive() {
 	return g_paintInGame.load(std::memory_order_relaxed)
 		&& !g_paintLoading.load(std::memory_order_relaxed)
 		&& g_dbgLocalEnt.load(std::memory_order_relaxed) > 0
@@ -18934,9 +18986,9 @@ static bool FeedbackLocalSurvivorActive() {
 		&& g_dbgObsMode.load(std::memory_order_relaxed) == 0;
 }
 // Recv proxy / game events may enqueue; Paint drains. Keep enqueue/drain atomic.
-static CRITICAL_SECTION g_fxHpCs;
+CRITICAL_SECTION g_fxHpCs;
 static bool g_fxHpCsInit = false;
-static void FxHpCsEnsure() {
+void FxHpCsEnsure() {
 	if (g_fxHpCsInit) return;
 	InitializeCriticalSection(&g_fxHpCs);
 	g_fxHpCsInit = true;
@@ -18945,13 +18997,13 @@ static void FxHpCsEnsure() {
 enum { kDamageEventQueueMax = 64 };
 struct DamageEventRecord { DWORD sampledAt; unsigned epoch; int victimUserId; int attackerEntId; int damage; bool siDeath = false; };
 static DamageEventRecord g_damageEvents[kDamageEventQueueMax]{};
-static int g_damageEventCount=0;
-static std::atomic_bool g_damageEventsPending{false};
+int g_damageEventCount = 0;
+std::atomic_bool g_damageEventsPending{false};
 static bool FeedbackFriendlyDamageEventAllowed(int localEnt,int localTeam,int victimEnt,int victimTeam,int attackerEnt,int damage){
  return localTeam==2&&attackerEnt==localEnt&&skeeto_damage::IsFriendlyFireDamage(victimEnt,victimTeam,attackerEnt,localTeam,damage);
 }
 static bool DamageEventQueueWanted(){return g_optFf||g_optWorldFriendlyFire||g_optWorldFriendlyFireDmgNum||g_optDamageSourceHud||g_optFriendlyFireHud||g_chapStatsSettings.enabled;}
-static bool DamageEventQueuePending(){return g_damageEventsPending.load(std::memory_order_acquire);}
+bool DamageEventQueuePending(){return g_damageEventsPending.load(std::memory_order_acquire);}
 static void EnqueueDamageEvent(void* ev, bool siDeath = false){
  if(g_optPauseSampling||(siDeath ? !g_optClientDmgNum : !DamageEventQueueWanted())||!ev)return;DamageEventRecord r{};r.sampledAt=GetTickCount();
  r.victimUserId=EvInt(ev,"userid",0);r.attackerEntId=EvInt(ev,"attackerentid",0);r.damage=EvInt(ev,"dmg_health",0);
@@ -19340,6 +19392,253 @@ static void ResolveNetvars() {
 	StaggerHudResolveActivityFn();
 	Log("staggerhud netvars timer=%d start=%d dist=%d sequence=%d cycle=%d",
 		g_offStaggerTimer, g_offStaggerStart, g_offStaggerDist, g_offAnimSequence, g_offAnimCycle);
+}
+
+
+
+static constexpr int kAlarmCarCap = 16;
+static constexpr int kAlarmCarKind = 8;
+static CampaignOutlineSlot g_alarmCarSlots[kAlarmCarCap];
+static int g_alarmCarGlassHandle[kAlarmCarCap]{}; // paired glass; used when m_bDisabled is absent
+static int g_alarmCarOwned = 0;
+static ClientClass* g_alarmCarDynClass = nullptr;
+static int g_alarmCarDisabledOff = -1;
+static int g_alarmCarMoveParentOff = -1;
+static bool g_alarmCarResolved = false;
+static DWORD g_alarmCarNextAt = 0;
+static int g_alarmCarCursor = 33;
+static unsigned g_alarmCarSeenEpoch = 0;
+
+void AlarmCarGlowClear(bool restore) {
+	for (int i = 0; i < kAlarmCarCap; ++i) {
+		auto& slot = g_alarmCarSlots[i];
+		if (!slot.handle) { g_alarmCarGlassHandle[i] = 0; continue; }
+		if (restore) CampaignOutlineRestore(slot);
+		else { CampaignOutlineForgetSlot(slot); }
+		g_alarmCarGlassHandle[i] = 0;
+	}
+	g_alarmCarOwned = 0;
+}
+
+static bool AlarmCarGlowPathHas(const char* path, const char* needle) {
+	if (!path || !needle || !needle[0]) return false;
+	for (const char* p = path; *p; ++p) {
+		const char* a = p;
+		const char* b = needle;
+		while (*a && *b) {
+			char ca = *a, cb = *b;
+			if (ca >= 'A' && ca <= 'Z') ca = (char)(ca - 'A' + 'a');
+			if (cb >= 'A' && cb <= 'Z') cb = (char)(cb - 'A' + 'a');
+			if (ca != cb) break;
+			++a; ++b;
+		}
+		if (!*b) return true;
+	}
+	return false;
+}
+
+// Valve ships a dedicated glass model for armed prop_car_alarm only:
+// models/props_vehicles/cara_95sedan_glass_alarm.mdl (ordinary cars use *_glass.mdl).
+// After the alarm fires the glass returns to the non-alarm model — same cue the
+// workshop "glow glass" material replace relies on.
+static bool AlarmCarGlowIsAlarmGlass(const char* path) {
+	return AlarmCarGlowPathHas(path, "glass_alarm");
+}
+
+static bool AlarmCarGlowResolve() {
+	if (g_alarmCarResolved) return !g_alarmCarGlowRejected;
+	g_alarmCarResolved = true;
+	if (!CampaignOutlineResolve()) {
+		g_alarmCarGlowRejected = true;
+		return false;
+	}
+	void* client = GetIface("client.dll", "VClient016");
+	if (!client) { g_alarmCarGlowRejected = true; return false; }
+	using GetClasses = ClientClass*(__thiscall*)(void*);
+	auto fn = (GetClasses)VGet(client, 7);
+	if (!fn || !IsExec((void*)fn)) { g_alarmCarGlowRejected = true; return false; }
+	for (auto* cc = fn(client); cc; cc = cc->next) {
+		if (!cc->name || !cc->table) continue;
+		if (!g_alarmCarDynClass && !strcmp(cc->name, "CDynamicProp"))
+			g_alarmCarDynClass = cc;
+		if (!strcmp(cc->name, "CPhysicsProp")) {
+			g_alarmCarDisabledOff = FindOffset(cc->table, "m_bDisabled");
+		}
+		if (!strcmp(cc->name, "CBaseEntity") && g_alarmCarMoveParentOff < 0)
+			g_alarmCarMoveParentOff = FindOffset(cc->table, "moveparent");
+	}
+	g_alarmCarGlowApproxArmed = g_alarmCarDisabledOff < 0;
+	if (!g_alarmCarDynClass || g_alarmCarMoveParentOff < 0 || !CampaignOutlineCarClass()) {
+		g_alarmCarGlowRejected = true;
+		Log("alarm car glow: reject dyn=%p moveparent=%d phys=%p",
+			g_alarmCarDynClass, g_alarmCarMoveParentOff, CampaignOutlineCarClass());
+		return false;
+	}
+	Log("alarm car glow: ready disabledOff=%d approx=%d",
+		g_alarmCarDisabledOff, g_alarmCarGlowApproxArmed ? 1 : 0);
+	return true;
+}
+
+// Stock prop_car_alarm.vmf: OnCarAlarmStart disables glass_alarm and enables the
+// ordinary *_glass sibling. Client RecvTable has no car m_bDisabled; treat as
+// armed only while glass_alarm is still drawable, and clear as soon as the
+// ordinary glass sibling is shown (same cue the workshop glow-glass mod uses).
+static bool AlarmCarGlowGlassDrawable(void* glass) {
+	if (!glass) return false;
+	if (g_offEffects >= 0) {
+		int effects = 0;
+		if (!EntRead(glass, g_offEffects, &effects)) return false;
+		if (effects & kEfNoDraw) return false;
+	}
+	if (g_offRenderMode >= 0) {
+		unsigned char mode = 0;
+		if (EntRead(glass, g_offRenderMode, &mode) && mode == (unsigned char)kRenderNone)
+			return false;
+	}
+	if (g_offClrRender >= 0) {
+		unsigned int rgba = 0;
+		if (EntRead(glass, g_offClrRender, &rgba) && ((rgba >> 24) & 0xff) == 0)
+			return false;
+	}
+	return true;
+}
+
+static bool AlarmCarGlowIsOrdinaryCarGlass(const char* path) {
+	return AlarmCarGlowPathHas(path, "props_vehicles")
+		&& AlarmCarGlowPathHas(path, "glass")
+		&& !AlarmCarGlowIsAlarmGlass(path);
+}
+
+static bool AlarmCarGlowGlassStillArmed(int glassHandle, int carHandle) {
+	if (!glassHandle) return false;
+	void* glass = EntFromHandle(glassHandle);
+	if (!AlarmCarGlowGlassDrawable(glass)) return false;
+	int parentHandle = 0;
+	if (!EntRead(glass, g_alarmCarMoveParentOff, &parentHandle) || parentHandle != carHandle)
+		return false;
+	short model = 0;
+	if (g_offModelIndex < 0 || !EntRead(glass, g_offModelIndex, &model)) return false;
+	return AlarmCarGlowIsAlarmGlass(TeamHudModelNameInner(model & 0xffff, true));
+}
+
+static int AlarmCarGlowOwnedSlotForCar(int carHandle) {
+	if (!carHandle) return -1;
+	for (int i = 0; i < kAlarmCarCap; ++i)
+		if (g_alarmCarSlots[i].handle == carHandle) return i;
+	return -1;
+}
+
+static void AlarmCarGlowDropSlot(int idx) {
+	if (idx < 0 || idx >= kAlarmCarCap || !g_alarmCarSlots[idx].handle) return;
+	CampaignOutlineRestore(g_alarmCarSlots[idx]);
+	g_alarmCarGlassHandle[idx] = 0;
+	if (g_alarmCarOwned > 0) --g_alarmCarOwned;
+}
+
+static void AlarmCarGlowPump() {
+	if (!g_optAlarmCarGlow) {
+		if (g_alarmCarOwned) AlarmCarGlowClear(true);
+		return;
+	}
+	const unsigned epoch = g_campaignMapEpoch.load(std::memory_order_relaxed);
+	if (g_alarmCarSeenEpoch != epoch) {
+		AlarmCarGlowClear(false);
+		g_alarmCarSeenEpoch = epoch;
+		g_alarmCarCursor = 33;
+		g_alarmCarNextAt = 0;
+	}
+	if (!g_engine || !EngInGame()) {
+		if (g_alarmCarOwned) AlarmCarGlowClear(false);
+		return;
+	}
+	const DWORD now = GetTickCount();
+	if (g_alarmCarNextAt && (LONG)(now - g_alarmCarNextAt) < 0) return;
+	g_alarmCarNextAt = now + 200;
+	if (!HandleLookupUsable()) return;
+	void* local = EntGet(EngLocal());
+	int team = 0;
+	uint8_t life = 1;
+	const bool loading = EngDrawingLoading();
+	const bool playing = SkeetoFeaturesOn() && !loading && !g_hudPostMissionQuiet
+		&& !g_optPauseSampling
+		&& EntRead(local, g_offTeam, &team) && team == 2
+		&& EntRead(local, g_offLifeState, &life) && life == 0;
+	if (!playing) {
+		if (g_alarmCarOwned) AlarmCarGlowClear(!loading);
+		return;
+	}
+	if (!AlarmCarGlowResolve()) return;
+	const int color = (int)AcidOutlineColorRgb(g_optAlarmCarGlowColor);
+	const int range = AlarmCarGlowNormRange(g_optAlarmCarGlowRange);
+	g_alarmCarGlowApproxArmed = true; // car m_bDisabled is not on the client RecvTable
+	for (int i = 0; i < kAlarmCarCap; ++i) {
+		auto& slot = g_alarmCarSlots[i];
+		if (!slot.handle) continue;
+		void* entity = EntFromHandle(slot.handle);
+		int current[4]{};
+		bool keep = false;
+		if (entity && EntReadBlock(entity, CampaignOutlineGlowTypeOffset(), current, sizeof(current))) {
+			const bool stillOurs = current[3] == slot.written[3] || current[0] == slot.written[0];
+			const bool released = current[0] == slot.before[0] && current[3] == slot.before[3];
+			if ((stillOurs || released)
+				&& AlarmCarGlowGlassStillArmed(g_alarmCarGlassHandle[i], slot.handle)) {
+				keep = true;
+				if (current[1] != range)
+					EntWrite(entity, CampaignOutlineGlowTypeOffset() + 4, range);
+				if (current[2] != 0)
+					EntWrite(entity, CampaignOutlineGlowTypeOffset() + 8, 0);
+				if (current[3] != color)
+					CampaignOutlineWriteColor(entity, color);
+				if (current[0] != 3)
+					CampaignOutlineInvokeSetGlowType((uint8_t*)entity + CampaignOutlineGlowOffset(), 3);
+				slot.written[0] = 3;
+				slot.written[1] = range;
+				slot.written[2] = 0;
+				slot.written[3] = color;
+			}
+		}
+		if (!keep) AlarmCarGlowDropSlot(i);
+	}
+	const int highest = EntHighestIndex();
+	const int hi = highest < 2047 ? highest : 2047;
+	for (int n = 0; n < 128 && hi >= 33; ++n) {
+		if (g_alarmCarCursor > hi) g_alarmCarCursor = 33;
+		const int index = g_alarmCarCursor++;
+		if (EntClientClass(index) != g_alarmCarDynClass) continue;
+		void* glass = EntGet(index);
+		if (!glass || !AlarmCarGlowGlassDrawable(glass)) continue;
+		short model = 0;
+		if (g_offModelIndex < 0 || !EntRead(glass, g_offModelIndex, &model)) continue;
+		const char* path = TeamHudModelNameInner(model & 0xffff, true);
+		int parentHandle = 0;
+		if (!EntRead(glass, g_alarmCarMoveParentOff, &parentHandle) || !parentHandle) continue;
+		// Official instance enables ordinary glass the moment the alarm starts.
+		if (AlarmCarGlowIsOrdinaryCarGlass(path)) {
+			void* parentCar = EntFromHandle(parentHandle);
+			const int carHandle = parentCar ? CampaignOutlineHandle(parentCar) : 0;
+			const int owned = AlarmCarGlowOwnedSlotForCar(carHandle ? carHandle : parentHandle);
+			if (owned >= 0) AlarmCarGlowDropSlot(owned);
+			continue;
+		}
+		if (!AlarmCarGlowIsAlarmGlass(path)) continue;
+		void* car = EntFromHandle(parentHandle);
+		const int carIdx = EntIndexFromHandle(parentHandle);
+		if (!car || carIdx <= 0 || EntClientClass(carIdx) != CampaignOutlineCarClass()) continue;
+		const int handle = CampaignOutlineHandle(car);
+		if (!handle) continue;
+		const int glassHandle = CampaignOutlineHandle(glass);
+		int freeIdx = -1;
+		bool owned = false;
+		for (int i = 0; i < kAlarmCarCap; ++i) {
+			if (g_alarmCarSlots[i].handle == handle) { owned = true; break; }
+			if (!g_alarmCarSlots[i].handle && freeIdx < 0) freeIdx = i;
+		}
+		if (owned || freeIdx < 0) continue;
+		if (!CampaignOutlineAcquire(g_alarmCarSlots[freeIdx], car, handle, kAlarmCarKind, color, range))
+			continue;
+		g_alarmCarGlassHandle[freeIdx] = glassHandle;
+		++g_alarmCarOwned;
+	}
 }
 
 
@@ -19809,740 +20108,9 @@ static void WModelScaleGamePump() {
 	if (commonActive) g_wmsNeedCommonRestore = true;
 }
 
-bool LocalEyePos(float* outEye) {
-	if (!outEye || !g_entlist) return false;
-	const int local = EngLocal();
-	if (local <= 0) return false;
-	void* me = EntGet(local);
-	float origin[3], view[3]{0.f, 0.f, 62.f};
-	if (!EntReadBlock(me, g_offOrigin, origin, sizeof(origin))) return false;
-	if (g_offViewOffset >= 0 && g_offViewOffset <= 0x4000
-		&& !EntReadBlock(me, g_offViewOffset, view, sizeof(view))) return false;
-	// Publish only a complete sample. A failed field read already records its fault.
-	for (int i = 0; i < 3; ++i) outEye[i] = origin[i] + view[i];
-	return true;
-}
 
 // SpotlightVision nest lives in skeeto_spotlight.cpp
 
-// Gun hit:
-//   SI > m_iHealth proxy (recv thread; still a residual datacache risk — see tracker).
-//   CI > local bullet_impact stamp > EngineVGui::Paint: one MASK_SHOT TraceRay then FX.
-// Do not TraceRay/Dispatch from FireGameEvent, FSN, or the Sleep worker.
-static void QueueHitFeedback() {
-	DWORD now = GetTickCount();
-	if (now < g_suppressCommonHitUntil)
-		return;
-	g_pendingCommonHit = true;
-	g_pendingCommonHitAt = now + 45;
-}
-
-static void FlushPendingCommonHit() {
-	if (!g_pendingCommonHit) return;
-	DWORD now = GetTickCount();
-	if (now < g_pendingCommonHitAt) return;
-	g_pendingCommonHit = false;
-	if (now < g_suppressCommonHitUntil) return;
-	if (!HitModeCiAllowed()) return;
-	if (g_haveImpactPos)
-		FeedbackCi("hit", true, false, false, g_lastImpactPos[0], g_lastImpactPos[1], g_lastImpactPos[2]);
-	else
-		FeedbackCi("hit", true, false);
-}
-
-
-#include "skeeto_trace_types.h"
-
-// Keep the omni-light origin below low ceilings. A dlight origin embedded in a
-// solid is culled as a whole. World-only trace, at most four times per second.
-float SpotlightClampedOffset(const float* eye) {
-	static DWORD s_nextProbeAt = 0;
-	static float s_lastEye[3] = {};
-	static float s_offset = kSpotlightVisionCfg.verticalOffset;
-	static bool s_deepLogged = false;
-	if (!eye) return s_offset;
-	const DWORD now = GetTickCount();
-	float dx = eye[0] - s_lastEye[0]; if (dx < 0.f) dx = -dx;
-	float dy = eye[1] - s_lastEye[1]; if (dy < 0.f) dy = -dy;
-	float dz = eye[2] - s_lastEye[2]; if (dz < 0.f) dz = -dz;
-	const bool moved = dx > 24.f || dy > 24.f || dz > 24.f;
-	if (s_nextProbeAt && !moved && (LONG)(now - s_nextProbeAt) < 0) return s_offset;
-	s_nextProbeAt = now + 250;
-	s_lastEye[0] = eye[0]; s_lastEye[1] = eye[1]; s_lastEye[2] = eye[2];
-	float end[3] = { eye[0], eye[1], eye[2] + kSpotlightVisionCfg.verticalOffset + 16.f };
-	TraceResultPod tr{};
-	if (!EngTraceLineWorld(eye, end, kMaskShot, &tr)) return s_offset;
-	float next = kSpotlightVisionCfg.verticalOffset;
-	if (tr.fraction < 1.f) {
-		next = tr.endpos[2] - 10.f - eye[2];
-		if (next < 12.f) next = 12.f;
-	}
-	const bool deep = next <= 40.f;
-	if (deep != s_deepLogged) {
-		s_deepLogged = deep;
-		if (deep) Log("Spotlight origin clamped under low ceiling (%.0f units above eye)", next);
-		else if (next < kSpotlightVisionCfg.verticalOffset) Log("Spotlight origin back to full height (%.0f units above eye)", next);
-		else Log("Spotlight origin back to full height");
-	}
-	s_offset = next;
-	return s_offset;
-}
-
-static int EntIndexOf(void* ent) {
-	if (!ent || !g_entlist) return -1;
-	// IHandleEntity: [0] dtor [1] SetRefEHandle [2] GetRefEHandle. L4D2 entry mask is 0xFFF.
-	using Fn = const unsigned long*(__thiscall*)(void*);
-	auto fn = (Fn)VGet(ent, 2);
-	if (fn && IsExec((void*)fn)) {
-		const unsigned long* ph = fn(ent);
-		if (ph && PtrCommitted(ph)) {
-			const int idx = (int)(*ph & 0xFFF);
-			if (idx > 0 && idx <= 2048 && EntGet(idx) == ent)
-				return idx;
-		}
-	}
-	for (int i = 1; i <= 64; ++i) {
-		if (EntGet(i) == ent) return i;
-	}
-	return -1;
-}
-
-
-// SkeetoScript armed alarm-car glow. prop_car_alarm shares CPhysicsProp with ordinary
-// physics props; identify via props_vehicles glass child → moveparent. Client RecvTable
-// has no m_bDisabled (server-only Save field); armed ≈ glass still parented and drawable.
-static constexpr int kAlarmCarCap = 16;
-static constexpr int kAlarmCarKind = 8;
-static CampaignOutlineSlot g_alarmCarSlots[kAlarmCarCap];
-static int g_alarmCarGlassHandle[kAlarmCarCap]{}; // paired glass; used when m_bDisabled is absent
-static int g_alarmCarOwned = 0;
-static ClientClass* g_alarmCarDynClass = nullptr;
-static int g_alarmCarDisabledOff = -1;
-static int g_alarmCarMoveParentOff = -1;
-static bool g_alarmCarResolved = false;
-static DWORD g_alarmCarNextAt = 0;
-static int g_alarmCarCursor = 33;
-static unsigned g_alarmCarSeenEpoch = 0;
-
-void AlarmCarGlowClear(bool restore) {
-	for (int i = 0; i < kAlarmCarCap; ++i) {
-		auto& slot = g_alarmCarSlots[i];
-		if (!slot.handle) { g_alarmCarGlassHandle[i] = 0; continue; }
-		if (restore) CampaignOutlineRestore(slot);
-		else { CampaignOutlineForgetSlot(slot); }
-		g_alarmCarGlassHandle[i] = 0;
-	}
-	g_alarmCarOwned = 0;
-}
-
-static bool AlarmCarGlowPathHas(const char* path, const char* needle) {
-	if (!path || !needle || !needle[0]) return false;
-	for (const char* p = path; *p; ++p) {
-		const char* a = p;
-		const char* b = needle;
-		while (*a && *b) {
-			char ca = *a, cb = *b;
-			if (ca >= 'A' && ca <= 'Z') ca = (char)(ca - 'A' + 'a');
-			if (cb >= 'A' && cb <= 'Z') cb = (char)(cb - 'A' + 'a');
-			if (ca != cb) break;
-			++a; ++b;
-		}
-		if (!*b) return true;
-	}
-	return false;
-}
-
-// Valve ships a dedicated glass model for armed prop_car_alarm only:
-// models/props_vehicles/cara_95sedan_glass_alarm.mdl (ordinary cars use *_glass.mdl).
-// After the alarm fires the glass returns to the non-alarm model — same cue the
-// workshop "glow glass" material replace relies on.
-static bool AlarmCarGlowIsAlarmGlass(const char* path) {
-	return AlarmCarGlowPathHas(path, "glass_alarm");
-}
-
-static bool AlarmCarGlowResolve() {
-	if (g_alarmCarResolved) return !g_alarmCarGlowRejected;
-	g_alarmCarResolved = true;
-	if (!CampaignOutlineResolve()) {
-		g_alarmCarGlowRejected = true;
-		return false;
-	}
-	void* client = GetIface("client.dll", "VClient016");
-	if (!client) { g_alarmCarGlowRejected = true; return false; }
-	using GetClasses = ClientClass*(__thiscall*)(void*);
-	auto fn = (GetClasses)VGet(client, 7);
-	if (!fn || !IsExec((void*)fn)) { g_alarmCarGlowRejected = true; return false; }
-	for (auto* cc = fn(client); cc; cc = cc->next) {
-		if (!cc->name || !cc->table) continue;
-		if (!g_alarmCarDynClass && !strcmp(cc->name, "CDynamicProp"))
-			g_alarmCarDynClass = cc;
-		if (!strcmp(cc->name, "CPhysicsProp")) {
-			g_alarmCarDisabledOff = FindOffset(cc->table, "m_bDisabled");
-		}
-		if (!strcmp(cc->name, "CBaseEntity") && g_alarmCarMoveParentOff < 0)
-			g_alarmCarMoveParentOff = FindOffset(cc->table, "moveparent");
-	}
-	g_alarmCarGlowApproxArmed = g_alarmCarDisabledOff < 0;
-	if (!g_alarmCarDynClass || g_alarmCarMoveParentOff < 0 || !CampaignOutlineCarClass()) {
-		g_alarmCarGlowRejected = true;
-		Log("alarm car glow: reject dyn=%p moveparent=%d phys=%p",
-			g_alarmCarDynClass, g_alarmCarMoveParentOff, CampaignOutlineCarClass());
-		return false;
-	}
-	Log("alarm car glow: ready disabledOff=%d approx=%d",
-		g_alarmCarDisabledOff, g_alarmCarGlowApproxArmed ? 1 : 0);
-	return true;
-}
-
-// Stock prop_car_alarm.vmf: OnCarAlarmStart disables glass_alarm and enables the
-// ordinary *_glass sibling. Client RecvTable has no car m_bDisabled; treat as
-// armed only while glass_alarm is still drawable, and clear as soon as the
-// ordinary glass sibling is shown (same cue the workshop glow-glass mod uses).
-static bool AlarmCarGlowGlassDrawable(void* glass) {
-	if (!glass) return false;
-	if (g_offEffects >= 0) {
-		int effects = 0;
-		if (!EntRead(glass, g_offEffects, &effects)) return false;
-		if (effects & kEfNoDraw) return false;
-	}
-	if (g_offRenderMode >= 0) {
-		unsigned char mode = 0;
-		if (EntRead(glass, g_offRenderMode, &mode) && mode == (unsigned char)kRenderNone)
-			return false;
-	}
-	if (g_offClrRender >= 0) {
-		unsigned int rgba = 0;
-		if (EntRead(glass, g_offClrRender, &rgba) && ((rgba >> 24) & 0xff) == 0)
-			return false;
-	}
-	return true;
-}
-
-static bool AlarmCarGlowIsOrdinaryCarGlass(const char* path) {
-	return AlarmCarGlowPathHas(path, "props_vehicles")
-		&& AlarmCarGlowPathHas(path, "glass")
-		&& !AlarmCarGlowIsAlarmGlass(path);
-}
-
-static bool AlarmCarGlowGlassStillArmed(int glassHandle, int carHandle) {
-	if (!glassHandle) return false;
-	void* glass = EntFromHandle(glassHandle);
-	if (!AlarmCarGlowGlassDrawable(glass)) return false;
-	int parentHandle = 0;
-	if (!EntRead(glass, g_alarmCarMoveParentOff, &parentHandle) || parentHandle != carHandle)
-		return false;
-	short model = 0;
-	if (g_offModelIndex < 0 || !EntRead(glass, g_offModelIndex, &model)) return false;
-	return AlarmCarGlowIsAlarmGlass(TeamHudModelNameInner(model & 0xffff, true));
-}
-
-static int AlarmCarGlowOwnedSlotForCar(int carHandle) {
-	if (!carHandle) return -1;
-	for (int i = 0; i < kAlarmCarCap; ++i)
-		if (g_alarmCarSlots[i].handle == carHandle) return i;
-	return -1;
-}
-
-static void AlarmCarGlowDropSlot(int idx) {
-	if (idx < 0 || idx >= kAlarmCarCap || !g_alarmCarSlots[idx].handle) return;
-	CampaignOutlineRestore(g_alarmCarSlots[idx]);
-	g_alarmCarGlassHandle[idx] = 0;
-	if (g_alarmCarOwned > 0) --g_alarmCarOwned;
-}
-
-static void AlarmCarGlowPump() {
-	if (!g_optAlarmCarGlow) {
-		if (g_alarmCarOwned) AlarmCarGlowClear(true);
-		return;
-	}
-	const unsigned epoch = g_campaignMapEpoch.load(std::memory_order_relaxed);
-	if (g_alarmCarSeenEpoch != epoch) {
-		AlarmCarGlowClear(false);
-		g_alarmCarSeenEpoch = epoch;
-		g_alarmCarCursor = 33;
-		g_alarmCarNextAt = 0;
-	}
-	if (!g_engine || !EngInGame()) {
-		if (g_alarmCarOwned) AlarmCarGlowClear(false);
-		return;
-	}
-	const DWORD now = GetTickCount();
-	if (g_alarmCarNextAt && (LONG)(now - g_alarmCarNextAt) < 0) return;
-	g_alarmCarNextAt = now + 200;
-	if (!HandleLookupUsable()) return;
-	void* local = EntGet(EngLocal());
-	int team = 0;
-	uint8_t life = 1;
-	const bool loading = EngDrawingLoading();
-	const bool playing = SkeetoFeaturesOn() && !loading && !g_hudPostMissionQuiet
-		&& !g_optPauseSampling
-		&& EntRead(local, g_offTeam, &team) && team == 2
-		&& EntRead(local, g_offLifeState, &life) && life == 0;
-	if (!playing) {
-		if (g_alarmCarOwned) AlarmCarGlowClear(!loading);
-		return;
-	}
-	if (!AlarmCarGlowResolve()) return;
-	const int color = (int)AcidOutlineColorRgb(g_optAlarmCarGlowColor);
-	const int range = AlarmCarGlowNormRange(g_optAlarmCarGlowRange);
-	g_alarmCarGlowApproxArmed = true; // car m_bDisabled is not on the client RecvTable
-	for (int i = 0; i < kAlarmCarCap; ++i) {
-		auto& slot = g_alarmCarSlots[i];
-		if (!slot.handle) continue;
-		void* entity = EntFromHandle(slot.handle);
-		int current[4]{};
-		bool keep = false;
-		if (entity && EntReadBlock(entity, CampaignOutlineGlowTypeOffset(), current, sizeof(current))) {
-			const bool stillOurs = current[3] == slot.written[3] || current[0] == slot.written[0];
-			const bool released = current[0] == slot.before[0] && current[3] == slot.before[3];
-			if ((stillOurs || released)
-				&& AlarmCarGlowGlassStillArmed(g_alarmCarGlassHandle[i], slot.handle)) {
-				keep = true;
-				if (current[1] != range)
-					EntWrite(entity, CampaignOutlineGlowTypeOffset() + 4, range);
-				if (current[2] != 0)
-					EntWrite(entity, CampaignOutlineGlowTypeOffset() + 8, 0);
-				if (current[3] != color)
-					CampaignOutlineWriteColor(entity, color);
-				if (current[0] != 3)
-					CampaignOutlineInvokeSetGlowType((uint8_t*)entity + CampaignOutlineGlowOffset(), 3);
-				slot.written[0] = 3;
-				slot.written[1] = range;
-				slot.written[2] = 0;
-				slot.written[3] = color;
-			}
-		}
-		if (!keep) AlarmCarGlowDropSlot(i);
-	}
-	const int highest = EntHighestIndex();
-	const int hi = highest < 2047 ? highest : 2047;
-	for (int n = 0; n < 128 && hi >= 33; ++n) {
-		if (g_alarmCarCursor > hi) g_alarmCarCursor = 33;
-		const int index = g_alarmCarCursor++;
-		if (EntClientClass(index) != g_alarmCarDynClass) continue;
-		void* glass = EntGet(index);
-		if (!glass || !AlarmCarGlowGlassDrawable(glass)) continue;
-		short model = 0;
-		if (g_offModelIndex < 0 || !EntRead(glass, g_offModelIndex, &model)) continue;
-		const char* path = TeamHudModelNameInner(model & 0xffff, true);
-		int parentHandle = 0;
-		if (!EntRead(glass, g_alarmCarMoveParentOff, &parentHandle) || !parentHandle) continue;
-		// Official instance enables ordinary glass the moment the alarm starts.
-		if (AlarmCarGlowIsOrdinaryCarGlass(path)) {
-			void* parentCar = EntFromHandle(parentHandle);
-			const int carHandle = parentCar ? CampaignOutlineHandle(parentCar) : 0;
-			const int owned = AlarmCarGlowOwnedSlotForCar(carHandle ? carHandle : parentHandle);
-			if (owned >= 0) AlarmCarGlowDropSlot(owned);
-			continue;
-		}
-		if (!AlarmCarGlowIsAlarmGlass(path)) continue;
-		void* car = EntFromHandle(parentHandle);
-		const int carIdx = EntIndexFromHandle(parentHandle);
-		if (!car || carIdx <= 0 || EntClientClass(carIdx) != CampaignOutlineCarClass()) continue;
-		const int handle = CampaignOutlineHandle(car);
-		if (!handle) continue;
-		const int glassHandle = CampaignOutlineHandle(glass);
-		int freeIdx = -1;
-		bool owned = false;
-		for (int i = 0; i < kAlarmCarCap; ++i) {
-			if (g_alarmCarSlots[i].handle == handle) { owned = true; break; }
-			if (!g_alarmCarSlots[i].handle && freeIdx < 0) freeIdx = i;
-		}
-		if (owned || freeIdx < 0) continue;
-		if (!CampaignOutlineAcquire(g_alarmCarSlots[freeIdx], car, handle, kAlarmCarKind, color, range))
-			continue;
-		g_alarmCarGlassHandle[freeIdx] = glassHandle;
-		++g_alarmCarOwned;
-	}
-}
-
-
-static void SupplyScanHudPaint() {
-	const bool preview = HudMenuPage(kMenuPageSupplyScanHud)
-		|| HudLayoutPeer(g_optSupplyScanHud, kMenuPageSupplyScanHud);
-	const bool live = g_supplyScanHudLive;
-	if (!preview && !live) return;
-	if (!MenuEnsureSurf()) return;
-	ClampSupplyScanHud();
-	constexpr int kSupplyScanHudMaxRows = 12;
-	struct Row { int kind; int count; };
-	Row rows[kSupplyScanHudMaxRows]{};
-	int shown = 0;
-	int hidden = 0;
-	int total = 0;
-	if (live) {
-		for (int kind = 0; kind < kSupplyScanKindCount; ++kind) total += g_supplyScanHudCount[kind];
-		for (int kind = 0; kind < kSupplyScanKindCount && shown < kSupplyScanHudMaxRows; ++kind) {
-			if (!g_supplyScanHudCount[kind]) continue;
-			rows[shown++] = { kind, (int)g_supplyScanHudCount[kind] };
-		}
-		hidden = g_supplyScanHudKinds - shown;
-	} else {
-		rows[0] = { 0, 2 };
-		rows[1] = { 7, 1 };
-		rows[2] = { 2, 4 };
-		shown = 3;
-		total = 7;
-	}
-	if (shown <= 0) return;
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh) || sw < 640 || sh < 400) return;
-	const int sc = g_supplyScanHudScale;
-	const int tall = HudScalePx(g_supplyScanHudFont, sc);
-	const unsigned long font = SurfAcquireVguiFont(tall, 700, kFontFlagAntiAlias | kFontFlagDropShadow);
-	if (!font) return;
-	wchar_t header[64]{};
-	swprintf_s(header, UiText(UiId::SupplyScanHudHeader, L"本次扫描  %d"), total);
-	struct IconGeom { unsigned label; int w; int h; };
-	IconGeom icons[kSupplyScanHudMaxRows]{};
-	int iconColW = 0;
-	int iconMaxH = 0;
-	for (int i = 0; i < shown; ++i) {
-		icons[i].label = SupplyScanIconLabel(rows[i].kind);
-		if (!icons[i].label
-			|| !skeeto_nav::SupplyIconSize(icons[i].label, sw, sh, (float)sc, &icons[i].w, &icons[i].h)) {
-			icons[i].w = HudScalePx(18, sc);
-			icons[i].h = HudScalePx(12, sc);
-		}
-		if (icons[i].w < 1) icons[i].w = 1;
-		if (icons[i].h < 1) icons[i].h = 1;
-		if (icons[i].w > iconColW) iconColW = icons[i].w;
-		if (icons[i].h > iconMaxH) iconMaxH = icons[i].h;
-	}
-	const int gap = HudScalePx(10, sc);
-	const int rowH = (iconMaxH > tall ? iconMaxH : tall) + HudScalePx(6, sc);
-	int nameW = SurfTextWFont(font, header);
-	wchar_t counts[kSupplyScanHudMaxRows][8]{};
-	for (int i = 0; i < shown; ++i) {
-		const wchar_t* name = UiText(kSupplyScanKinds[rows[i].kind].nameId, kSupplyScanKinds[rows[i].kind].name);
-		const int w = SurfTextWFont(font, name);
-		if (w > nameW) nameW = w;
-		swprintf_s(counts[i], L"%d", rows[i].count);
-		const int cw = SurfTextWFont(font, counts[i]);
-		if (cw + HudScalePx(36, sc) > nameW) nameW = cw + HudScalePx(36, sc);
-	}
-	wchar_t more[32]{};
-	if (hidden > 0) {
-		swprintf_s(more, UiText(UiId::SupplyScanHudMore, L"还有 %d 种"), hidden);
-		const int w = SurfTextWFont(font, more);
-		if (w > nameW) nameW = w;
-	}
-	const int pad = HudScalePx(12, sc);
-	const int textX = pad + iconColW + gap;
-	int panelW = pad + textX + nameW + HudScalePx(28, sc);
-	int panelH = pad * 2 + tall + HudScalePx(8, sc) + rowH * shown + (hidden > 0 ? tall + HudScalePx(4, sc) : 0);
-	if (panelW < 64) panelW = 64;
-	if (panelH < 32) panelH = 32;
-	if (panelW > sw) panelW = sw;
-	if (panelH > sh) panelH = sh;
-	int x = 0, y = 0;
-	HudFinalizePos(&g_supplyScanHudAbs, &g_supplyScanHudOffX, &g_supplyScanHudOffY,
-		g_supplyScanHudAlign, sw, sh, panelW, panelH, &x, &y);
-	const COLORREF accent = RGB(126, 214, 228);
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	HudTopAccent(x, y, panelW, accent, 2);
-	HudCornerBrackets(x, y, panelW, panelH, HudScalePx(9, sc), accent, 170);
-	SurfColor(126, 214, 228, 210);
-	SurfFill(x, y + 2, x + HudScalePx(3, sc), y + panelH - 2);
-	SurfTextAt(font, x + pad, y + pad, accent, header);
-	int rowY = y + pad + tall + HudScalePx(6, sc);
-	for (int i = 0; i < shown; ++i) {
-		SurfColor(255, 255, 255, 16);
-		SurfFill(x + pad, rowY, x + panelW - pad, rowY + rowH - HudScalePx(4, sc));
-		rowY += rowH;
-	}
-	SurfFillFlush();
-	SurfDrawColorInvalidate();
-	rowY = y + pad + tall + HudScalePx(6, sc);
-	for (int i = 0; i < shown; ++i) {
-		const int ix = x + pad + (iconColW - icons[i].w) / 2;
-		const int iy = rowY + (rowH - icons[i].h) / 2;
-		if (!icons[i].label
-			|| !skeeto_nav::DrawSupplyIcon(icons[i].label, ix, iy, icons[i].w, icons[i].h)) {
-			SurfColor(126, 214, 228, 80);
-			SurfFill(ix, iy, ix + icons[i].w, iy + icons[i].h);
-		}
-		rowY += rowH;
-	}
-	SurfFillFlush();
-	SurfClearTexture();
-	SurfDrawColorInvalidate();
-	rowY = y + pad + tall + HudScalePx(6, sc);
-	const int nameColX = x + textX;
-	for (int i = 0; i < shown; ++i) {
-		const wchar_t* name = UiText(kSupplyScanKinds[rows[i].kind].nameId, kSupplyScanKinds[rows[i].kind].name);
-		const int textY = rowY + (rowH - tall) / 2;
-		SurfTextAt(font, nameColX, textY, RGB(236, 244, 246), name);
-		const int cw = SurfTextWFont(font, counts[i]);
-		SurfTextAt(font, x + panelW - pad - cw, textY, accent, counts[i]);
-		rowY += rowH;
-	}
-	if (hidden > 0)
-		SurfTextAt(font, x + pad, rowY, RGB(180, 198, 206), more);
-}
-
-static bool TryCiHitTrace(const float* impact) {
-	if (!impact || !g_trace || !g_entlist || !g_engine || !EngInGame())
-		return false;
-	// Dissolve reuses the same MASK_SHOT eye→impact path as CI hit feedback.
-	// Do not require HitModeCi — dissolve must work with hit-feedback off.
-	const bool wantHit = HitModeCiAllowed();
-	const bool wantDiss = DissCiWanted();
-	if (!wantHit && !wantDiss)
-		return false;
-
-	DWORD now = GetTickCount();
-	if (now - g_lastCiTraceAt < kCiTraceMinIntervalMs)
-		return false;
-	g_lastCiTraceAt = now;
-
-	float eye[3]{};
-	if (!LocalEyePos(eye)) return false;
-
-	float dx = impact[0] - eye[0], dy = impact[1] - eye[1], dz = impact[2] - eye[2];
-	float len2 = dx * dx + dy * dy + dz * dz;
-	if (len2 < 1.f) return false;
-	float inv = 2.f / sqrtf(len2);
-	float endx = impact[0] + dx * inv, endy = impact[1] + dy * inv, endz = impact[2] + dz * inv;
-
-	float end[3] = { endx, endy, endz };
-	int local = EngLocal();
-	void* skip = (local > 0) ? EntGet(local) : nullptr;
-	TraceResultPod tr{};
-	if (!EngTraceLine(eye, end, kMaskShot, skip, &tr))
-		return false;
-
-	if (!tr.ent) return false;
-	int idx = EntIndexOf(tr.ent);
-	if (idx <= 0) return false;
-
-	const char* cn = EntNetClassName(idx);
-	if (!IsCommonInfectedClass(cn))
-		return false;
-
-	if (wantDiss)
-		DissCiHurtNote(idx, tr.ent);
-
-	// Witch hit+dmg owned by checkpoint damage when the field resolved.
-	const bool isWitch = IsWitchClass(cn);
-	if (isWitch)
-		g_ckptWitchCachedId = idx;
-	const bool fireHit = wantHit && !(isWitch && g_offCheckpointDamageToWitch >= 0);
-
-	if (fireHit && g_commonHitLogLeft > 0) {
-		--g_commonHitLogLeft;
-		Log("common-hit ent=%d hg=%d (trace)", idx, tr.hitgroup);
-	}
-	return fireHit; // false when dissolve-only / witch-ckpt: caller skips QueueHitFeedback
-}
-
-static void RunDeferredCiTrace() {
-	if (!g_pendingCiImpactScan) return;
-	g_pendingCiImpactScan = false;
-	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn())
-		return;
-	const bool wantHit = g_hitDetectArmed.load() && HitModeCiAllowed();
-	const bool wantDiss = DissCiWanted();
-	if (!wantHit && !wantDiss)
-		return;
-	// Kill feedback suppresses hit FX for 400ms. Dissolve still needs the kill-shot Trace
-	// so a one-pellet headshot can DissCiHurtNote the corpse.
-	const bool suppressed = GetTickCount() < g_suppressCommonHitUntil;
-	if (suppressed && !wantDiss)
-		return;
-	if (!TryCiHitTrace(g_ciTracePos))
-		return;
-	if (wantHit && !suppressed)
-		QueueHitFeedback();
-}
-
-enum { kFxJobMax = 24 };
-struct FxJob {
-	uint8_t kind; // 1 = ApplyDlcFx, 2 = FireFX
-	bool throttle;
-	bool isKill; // FF heavy-hit style is not a kill.
-	unsigned epoch;
-	DWORD overlayMs;
-	float x, y, z;
-	DlcFx fx;
-	char fireName[48];
-};
-// Producer fills one fixed buffer while Paint owns the other. No large stack
-// array or whole-batch memcpy; the existing CS only protects publication.
-static FxJob g_fxJobs[2][kFxJobMax];
-static int g_fxWriteBuffer = 0;
-static int g_fxJobN = 0;
-static std::atomic_bool g_fxJobsPending{false};
-static thread_local bool g_inFxPump = false;
-
-static void ClearFeedbackQueuesOnMapBoundary() {
-	// Jobs contain old-map entity indices/origins. Drop them atomically instead of
-	// letting the first Paint of the new chapter dispatch stale FX or damage work.
-	FxHpCsEnsure();
-	EnterCriticalSection(&g_fxHpCs);
-	g_feedbackQueueEpoch.fetch_add(1, std::memory_order_relaxed);
-	g_lastLocalGunImpactAt = 0;
-	g_fxJobN = 0;
-	g_hpDropN = 0;
-	g_damageEventCount = 0;
-	g_fxJobsPending.store(false, std::memory_order_release);
-	g_hpDropsPending.store(false, std::memory_order_release);
-	g_damageEventsPending.store(false, std::memory_order_release);
-	LeaveCriticalSection(&g_fxHpCs);
-	LocalPlayResetHpLives();
-	g_pendingCiImpactScan = false;
-	g_pendingCommonHit = false;
-	g_pendingCommonHitAt = 0;
-	CheckpointDmgReset();
-	g_ckptWitchCachedId = 0;
-	g_ckptTankCachedId = 0;
-	g_elimCkptHaveSample = false;
-	DamageSourceHudClear();
-	FriendlyFireHudClear();
-	SiAggroHudClear();
-	WitchRageHudClear();
-	WitchHpHudClear();
-	BossDmgBoardClear();
-	IgniteHudClear();
-	if (g_overlayClearAt)
-		g_overlayBoundaryClearPending.store(true, std::memory_order_release);
-}
-
-// Pause toggle edge (Paint thread). Both directions drop queued work so stale hit/damage
-// jobs never replay after the switch. Elimination baseline (g_elimCkptHaveSample) is kept.
-// Drops queued hit/damage feedback and any live screen overlay. Paint thread only.
-static void DiscardFeedbackWork() {
-	FxHpCsEnsure();
-	EnterCriticalSection(&g_fxHpCs);
-	g_feedbackQueueEpoch.fetch_add(1, std::memory_order_relaxed);
-	g_fxJobN = 0;
-	g_hpDropN = 0;
-	g_damageEventCount = 0;
-	g_fxJobsPending.store(false, std::memory_order_release);
-	g_hpDropsPending.store(false, std::memory_order_release);
-	g_damageEventsPending.store(false, std::memory_order_release);
-	LeaveCriticalSection(&g_fxHpCs);
-	g_pendingCiImpactScan = false;
-	g_pendingCommonHit = false;
-	g_pendingCommonHitAt = 0;
-	if (g_overlayClearAt) ClearHitOverlay();
-}
-
-static void PauseSamplingEdgePump() {
-	static bool s_applied = false;
-	if (s_applied == g_optPauseSampling) return;
-	s_applied = g_optPauseSampling;
-	DiscardFeedbackWork();
-	CheckpointDmgReset();
-	DamageSourceHudClear();
-	FriendlyFireHudClear();
-	SiAggroHudClear();
-	WitchRageHudClear();
-	WitchHpHudClear();
-	BossDmgBoardClear();
-	IgniteHudClear();
-	TeamHudResetRuntimeState();
-	Log("hud pause sampling: %s", s_applied ? "paused" : "resumed");
-}
-
-static void EnqueueFxJob(const FxJob& job) {
-	if (g_optPauseSampling) return;
-	FxHpCsEnsure();
-	EnterCriticalSection(&g_fxHpCs);
-	if (job.epoch != g_feedbackQueueEpoch.load(std::memory_order_relaxed) || g_fxJobN >= kFxJobMax) {
-		LeaveCriticalSection(&g_fxHpCs);
-		return;
-	}
-	g_fxJobs[g_fxWriteBuffer][g_fxJobN++] = job;
-	g_fxJobsPending.store(true, std::memory_order_release);
-	LeaveCriticalSection(&g_fxHpCs);
-}
-
-static void DrainFxQueue() {
-	FxHpCsEnsure();
-	EnterCriticalSection(&g_fxHpCs);
-	int n = g_fxJobN;
-	if (n <= 0) {
-		g_fxJobsPending.store(false, std::memory_order_release);
-		LeaveCriticalSection(&g_fxHpCs);
-		return;
-	}
-	if (n > kFxJobMax)
-		n = kFxJobMax;
-	const FxJob* tmp = g_fxJobs[g_fxWriteBuffer];
-	g_fxWriteBuffer ^= 1;
-	g_fxJobN = 0;
-	g_fxJobsPending.store(false, std::memory_order_release);
-	LeaveCriticalSection(&g_fxHpCs);
-	int bestKill = -1;
-	for (int i = 0; i < n; ++i) {
-		if (tmp[i].kind == 1 && tmp[i].isKill
-			&& (bestKill < 0 || tmp[i].fx.priority >= tmp[bestKill].fx.priority))
-			bestKill = i;
-	}
-	for (int i = 0; i < n; ++i) {
-		if (tmp[i].epoch != g_feedbackQueueEpoch.load(std::memory_order_relaxed)) break;
-		if (tmp[i].kind == 1)
-			ApplyDlcFx(&tmp[i].fx, tmp[i].throttle, tmp[i].x, tmp[i].y, tmp[i].z,
-				tmp[i].overlayMs, tmp[i].isKill, !tmp[i].isKill || i == bestKill);
-		else if (tmp[i].kind == 2)
-			FireFX(tmp[i].fireName, tmp[i].x, tmp[i].y, tmp[i].z);
-	}
-}
-
-// Game-thread pump: CI TraceRay + delayed hit FX + overlay clear.
-// Called from EngineVGui::Paint AFTER the original engine Paint.
-// Never call this from the Sleep worker.
-static void PumpGameThreadFeedback() {
-	if (g_inFxPump) return; // Engine commands may reenter; never recycle an active batch.
-	if (!g_run.load(std::memory_order_relaxed))
-		return;
-	if (g_optPauseSampling) {
-		if (g_fxJobsPending.load(std::memory_order_acquire) || g_hpDropsPending.load(std::memory_order_acquire)
-			|| DamageEventQueuePending() || g_pendingCiImpactScan || g_pendingCommonHit || g_overlayClearAt)
-			DiscardFeedbackWork();
-		return;
-	}
-	const bool fxPending = g_fxJobsPending.load(std::memory_order_acquire);
-	const bool hpPending = g_hpDropsPending.load(std::memory_order_acquire);
-	const bool damageEventPending = DamageEventQueuePending();
-	if (!fxPending && !hpPending && !damageEventPending && !g_pendingCiImpactScan && !g_pendingCommonHit
-		&& !g_overlayClearAt)
-		return;
-	CrashMark(kBcHit);
-	static bool s_pumpLogged = false;
-	if (!s_pumpLogged) {
-		s_pumpLogged = true;
-		Log("ci-fx pump on EngineVGui::Paint (not worker/FSN)");
-	}
-	if (!SkeetoFeaturesOn()) {
-		// Global disable must not leave queued work making this pump hot forever.
-		if (fxPending) DrainFxQueue();
-		if (hpPending) DrainHpDropQueue();
-		if (damageEventPending) DrainDamageEventQueue();
-		g_pendingCiImpactScan = false;
-		g_pendingCommonHit = false;
-		g_pendingCommonHitAt = 0;
-		if (g_overlayClearAt) ClearHitOverlay();
-		return;
-	}
-	{
-		struct PumpScope {
-			PumpScope() { g_inFxPump = true; }
-			~PumpScope() { g_inFxPump = false; }
-		} scope;
-		if (fxPending) DrainFxQueue();
-		if (hpPending) DrainHpDropQueue();
-		if (damageEventPending) DrainDamageEventQueue();
-		RunDeferredCiTrace();
-		FlushPendingCommonHit();
-	}
-	DWORD now = GetTickCount();
-	PumpFeedbackOverlaySequence(now);
-	if (g_overlayClearAt && (LONG)(now - g_overlayClearAt) >= 0)
-		ClearHitOverlay();
-}
 
 void AngleVectors(float pitch, float yaw, float* forward) {
 	const float deg = 0.01745329251f;
@@ -20652,7 +20220,7 @@ static void ElimCkptPaintPump() {
 	if (changed) ElimPersistMarkChanged();
 }
 
-static void CheckpointDmgReset() {
+void CheckpointDmgReset() {
 	g_ckptDmgTankLast = -1;
 	g_ckptDmgWitchLast = -1;
 	g_ckptDmgHaveSample = false;
@@ -20896,7 +20464,7 @@ static void CheckpointDmgPaintPump() {
 			if (g_optClientDmgNum)
 				ClientUxDmgOnSi(tankEnt, tankId, delta);
 			if (bossHitAllowed && (HitModeSiAllowed() || HitModeCiAllowed()))
-				FeedbackSiHit(pos[0], pos[1], pos[2] + 40.f);
+				HitFeedbackSiHit(pos[0], pos[1], pos[2] + 40.f);
 			if (g_hitDetectLogLeft > 0) {
 				--g_hitDetectLogLeft;
 				Log("ckpt-tank dmg=%d id=%d total=%d hit_allowed=%d active_only=%d",
@@ -20912,7 +20480,7 @@ static void CheckpointDmgPaintPump() {
 		if (witchId > 0) {
 			ClientUxDmgOnWitchEnt(witchId, pos, delta);
 			if (bossHitAllowed && (HitModeSiAllowed() || HitModeCiAllowed()))
-				FeedbackCi("hit", true, false, true, pos[0], pos[1], pos[2] + 40.f);
+				HitFeedbackCi("hit", true, false, true, pos[0], pos[1], pos[2] + 40.f);
 			if (g_hitDetectLogLeft > 0) {
 				--g_hitDetectLogLeft;
 				Log("ckpt-witch dmg=%d id=%d total=%d hit_allowed=%d active_only=%d",
@@ -20934,7 +20502,7 @@ static void CheckpointDmgPaintPump() {
 			if (havePos) {
 				ClientUxDmgOnWitchEnt(0, posFb, delta);
 				if (bossHitAllowed && (HitModeSiAllowed() || HitModeCiAllowed()))
-					FeedbackCi("hit", true, false, true, posFb[0], posFb[1], posFb[2] + 40.f);
+					HitFeedbackCi("hit", true, false, true, posFb[0], posFb[1], posFb[2] + 40.f);
 			}
 		}
 	}
@@ -20981,7 +20549,7 @@ static void OnSiHealthDecreased(void* ent, int objectId, int oldHp, int newHp, b
 		ClientUxDmgOnSi(ent, objectId, dmgAmt, newHp);
 		if (HitModeSiAllowed()) {
 			const float* o = (const float*)((const uint8_t*)ent + g_offOrigin);
-			FeedbackSiHit(o[0], o[1], o[2] + 40.f);
+			HitFeedbackSiHit(o[0], o[1], o[2] + 40.f);
 		}
 	}
 	if (g_hitDetectLogLeft > 0) {
@@ -20991,7 +20559,7 @@ static void OnSiHealthDecreased(void* ent, int objectId, int oldHp, int newHp, b
 	}
 }
 
-static void DrainHpDropQueue() {
+void DrainHpDropQueue() {
 	HpDropJob tmp[kHpDropMax];
 	HpAimCache aim{};
 	FxHpCsEnsure();
@@ -21040,7 +20608,7 @@ static bool DamageEventReadTeam(int ent, int* team) {
 	return true;
 }
 
-static void DrainDamageEventQueue(bool allowChapterSettle) {
+void DrainDamageEventQueue(bool allowChapterSettle) {
 	if (!allowChapterSettle && g_engine && SkeetoFeaturesOn()
 		&& (!EngInGame() || EngDrawingLoading())) return;
 	DamageEventRecord events[kDamageEventQueueMax]{};
@@ -21104,7 +20672,7 @@ static void DrainDamageEventQueue(bool allowChapterSettle) {
 					wx = origin[0]; wy = origin[1]; wz = origin[2] + 40.f;
 				}
 			}
-			FeedbackFf(event.damage, wx, wy, wz);
+			HitFeedbackFf(event.damage, wx, wy, wz);
 			if (g_hitDetectLogLeft > 0) {
 				--g_hitDetectLogLeft;
 				Log("ff-event attacker=%d victim=%d/%d damage=%d",
@@ -21191,618 +20759,10 @@ static void ResetHealthCache() {
 	g_pendingCommonHit = false;
 	g_pendingCommonHitAt = 0;
 	g_pendingCiImpactScan = false;
-	g_ciStreak = 0;
-	g_siStreak = 0;
-	g_ciStreakLastKillAt = 0;
-	g_siStreakLastKillAt = 0;
+	HitFeedbackResetStyleStreaks();
 	Log("recv-hit arm in 4s (hooks=%d orig=%p)", g_healthProxyHooks, (void*)g_origHealthProxy);
 }
 
-static void FireParticle(const char* effectName, float x, float y, float z, bool worldSpace) {
-	if (!SkeetoFeaturesOn()) return;
-	if (!effectName || !effectName[0]) return;
-	// JSON permits one primary plus up to eight extra particles. At the 70 ms hit
-	// cadence a pathological pack could otherwise submit 100+ systems/s and make
-	// long-lived effects accumulate. Normal one/two-particle presets stay below
-	// this guard; only excess combat dispatches are dropped.
-	static DWORD s_budgetAt = 0;
-	static int s_budgetN = 0;
-	const DWORD now = GetTickCount();
-	if (!s_budgetAt || now - s_budgetAt >= 1000u) {
-		s_budgetAt = now;
-		s_budgetN = 0;
-	}
-	if (s_budgetN >= 32) return;
-	++s_budgetN;
-	if (!g_dispatch || !IsExec((void*)g_dispatch)) {
-		if (g_feedbackLogLeft > 0) {
-			--g_feedbackLogLeft;
-			Log("particle SKIP dispatch=null name=%s", effectName);
-		}
-		return;
-	}
-	// Combat Dispatch: do not PrecacheParticleSystem here (MDL/datacache). Names were
-	// precached at connect/loading.
-	if (worldSpace) {
-		g_fxOrigin[0] = x; g_fxOrigin[1] = y; g_fxOrigin[2] = z;
-		g_fxAngles[0] = 0.f; g_fxAngles[1] = 270.f; g_fxAngles[2] = 0.f;
-	} else {
-		g_fxOrigin[0] = 0.f; g_fxOrigin[1] = 0.f; g_fxOrigin[2] = 0.f;
-		g_fxAngles[0] = 0.f; g_fxAngles[1] = 0.f; g_fxAngles[2] = 0.f;
-	}
-	g_dispatch(effectName, g_fxOrigin, g_fxAngles, 2, 0, 0);
-	if (g_feedbackLogLeft > 0) {
-		--g_feedbackLogLeft;
-		Log("particle '%s' world=%d at %.0f %.0f %.0f", effectName, worldSpace ? 1 : 0, x, y, z);
-	}
-}
-
-static bool StartFeedbackOverlay(const DlcFx* fx, DWORD defaultOverlayMs, DWORD now) {
-	if (!g_optIcon || !fx) return false;
-	if (!fx->overlay[0] && fx->overlaySequenceCount <= 0) return false;
-
-	g_overlaySequenceCount = 0;
-	g_overlaySequenceIndex = 0;
-	g_overlaySequenceStartAt = 0;
-	g_overlaySequenceStepMs = 0;
-
-	const char* first = fx->overlay;
-	DWORD stepMs = 0;
-	if (fx->overlaySequenceCount > 0) {
-		g_overlaySequenceCount = fx->overlaySequenceCount;
-		if (g_overlaySequenceCount > kDlcMaxOverlaySequence)
-			g_overlaySequenceCount = kDlcMaxOverlaySequence;
-		for (int i = 0; i < g_overlaySequenceCount; ++i) {
-			strncpy(g_overlaySequence[i], fx->overlaySequence[i], sizeof(g_overlaySequence[i]) - 1);
-			g_overlaySequence[i][sizeof(g_overlaySequence[i]) - 1] = 0;
-		}
-		first = g_overlaySequence[0];
-		stepMs = fx->overlayStepMs > 0 ? (DWORD)fx->overlayStepMs : 40u;
-		if (stepMs < 16u) stepMs = 16u;
-		if (stepMs > 1000u) stepMs = 1000u;
-		// The overlay owner has a hard five-second lifetime. Keep every accepted
-		// sequence playable within that same bound instead of silently clearing
-		// a long-step sequence before it reaches its final entry.
-		const DWORD maxStepMs = 5000u / (DWORD)g_overlaySequenceCount;
-		if (stepMs > maxStepMs) stepMs = maxStepMs;
-		g_overlaySequenceStartAt = now;
-		g_overlaySequenceStepMs = stepMs;
-	}
-	if (!first || !first[0]) {
-		g_overlaySequenceCount = 0;
-		return false;
-	}
-
-	UnlockOverlayCommand();
-	char cmd[160]{};
-	snprintf(cmd, sizeof(cmd), "r_screenoverlay %s", first);
-	EngClientCmd(cmd);
-
-	DWORD clearMs = (fx->overlayMs > 0) ? (DWORD)fx->overlayMs : defaultOverlayMs;
-	if (g_overlaySequenceCount > 0) {
-		const DWORD sequenceMs = stepMs * (DWORD)g_overlaySequenceCount;
-		if (clearMs < sequenceMs) clearMs = sequenceMs;
-	}
-	if (clearMs < 40u) clearMs = 40u;
-	if (clearMs > 5000u) clearMs = 5000u;
-	g_overlayClearAt = now + clearMs;
-	return true;
-}
-
-static void PumpFeedbackOverlaySequence(DWORD now) {
-	if (g_overlaySequenceCount <= 1 || !g_overlaySequenceStartAt || !g_overlaySequenceStepMs)
-		return;
-	DWORD elapsed = now - g_overlaySequenceStartAt;
-	int target = (int)(elapsed / g_overlaySequenceStepMs);
-	if (target >= g_overlaySequenceCount) target = g_overlaySequenceCount - 1;
-	if (target <= g_overlaySequenceIndex) return;
-	// Low FPS skips directly to the correct frame instead of issuing a burst of
-	// stale commands. At most one engine command is sent per Paint.
-	g_overlaySequenceIndex = target;
-	UnlockOverlayCommand();
-	char cmd[160]{};
-	snprintf(cmd, sizeof(cmd), "r_screenoverlay %s", g_overlaySequence[target]);
-	EngClientCmd(cmd);
-}
-
-static void ApplyDlcFx(const DlcFx* fx, bool throttle, float wx, float wy, float wz,
-	DWORD defaultOverlayMs, bool isKill, bool overlayAndSound) {
-	if (!SkeetoFeaturesOn()) return;
-	if (!fx || !fx->used) return;
-	if (!g_optSound && !g_optIcon) return;
-	if (!g_inFxPump) {
-		FxJob job{};
-		job.kind = 1;
-		job.throttle = throttle;
-		job.isKill = isKill;
-		job.epoch = g_feedbackQueueEpoch.load(std::memory_order_relaxed);
-		job.overlayMs = defaultOverlayMs;
-		job.x = wx; job.y = wy; job.z = wz;
-		job.fx = *fx;
-		EnqueueFxJob(job);
-		return;
-	}
-	DWORD now = GetTickCount();
-	if (throttle && now - g_lastHitFeedbackAt < 70)
-		return;
-	g_lastHitFeedbackAt = now;
-
-	// overlay is always fullscreen (r_screenoverlay). world:true only affects particle
-	// spawn coords — do NOT gate overlay on worldSpace (SI hit can have both).
-	if (overlayAndSound) StartFeedbackOverlay(fx, defaultOverlayMs, now);
-	if (g_optIcon && fx->particle[0])
-		FireParticle(fx->particle, wx, wy, wz, fx->worldSpace);
-	if (g_optIcon) {
-		for (int i = 0; i < fx->particleExtraCount; ++i) {
-			if (fx->particleExtra[i][0])
-				FireParticle(fx->particleExtra[i], wx, wy, wz, fx->worldSpace);
-		}
-	}
-	char snd[96]{};
-	const bool haveSnd = overlayAndSound && g_optSound && DlcPickSound(fx, snd, sizeof(snd));
-	if (haveSnd)
-		PlayHitSound(snd);
-
-	if (g_feedbackLogLeft > 0) {
-		--g_feedbackLogLeft;
-		Log("dlc-fx ov=%s ovSeq=%d pt=%s extras=%d snd=%s sndPool=%d pri=%d world=%d ovMs=%d",
-			fx->overlay, fx->overlaySequenceCount, fx->particle, fx->particleExtraCount,
-			haveSnd ? snd : "-", fx->soundExtraCount, fx->priority,
-			fx->worldSpace ? 1 : 0,
-			fx->overlayMs > 0 ? fx->overlayMs : (int)defaultOverlayMs);
-	}
-}
-
-static void ClearHitOverlay() {
-	UnlockOverlayCommand();
-	EngClientCmd("r_screenoverlay \"\"");
-	g_overlayClearAt = 0;
-	g_overlaySequenceCount = 0;
-	g_overlaySequenceIndex = 0;
-	g_overlaySequenceStartAt = 0;
-	g_overlaySequenceStepMs = 0;
-}
-
-static bool IsMeleeWeaponName(const char* w) {
-	if (!w || !w[0]) return false;
-	if (!_stricmp(w, "melee") || !_stricmp(w, "weapon_melee") || !_stricmp(w, "chainsaw")
-		|| !_stricmp(w, "weapon_chainsaw"))
-		return true;
-	if (strstr(w, "melee") || strstr(w, "Melee")) return true;
-	static const char* kMelee[] = {
-		"katana", "fireaxe", "machete", "crowbar", "cricket_bat", "baseball_bat",
-		"electric_guitar", "frying_pan", "golfclub", "pitchfork", "shovel",
-		"tonfa", "knife", "riotshield", "guitar", "pan", "bat",
-		nullptr
-	};
-	for (int i = 0; kMelee[i]; ++i) {
-		if (!_stricmp(w, kMelee[i]))
-			return true;
-	}
-	return false;
-}
-
-static bool WeaponIsMelee(const char* wpn) {
-	return wpn && wpn[0] && IsMeleeWeaponName(wpn);
-}
-
-// Prefer networked melee_kill stamp; infected_death often lacks a usable weapon string.
-bool EventWeaponIsMelee(void* ev) {
-	const DWORD nowMk = GetTickCount();
-	if (g_meleeKillAt && (nowMk - g_meleeKillAt) < 250u && g_meleeKillUid > 0) {
-		int atk = EvInt(ev, "attacker", 0);
-		if (atk <= 0) atk = EvInt(ev, "userid", 0);
-		if (atk > 0 && atk == g_meleeKillUid)
-			return true;
-	}
-	const char* wpn = EvStr(ev, "weapon");
-	if (WeaponIsMelee(wpn))
-		return true;
-	if (wpn && wpn[0]) {
-		// Named firearm / explosive — trust the event.
-		if (!_stricmp(wpn, "world") || !_stricmp(wpn, "player") || !_stricmp(wpn, "entityflame")
-			|| !_stricmp(wpn, "inferno") || !_stricmp(wpn, "prop_minigun") || !_stricmp(wpn, "prop_mounted_machine_gun"))
-			return false;
-		// Non-empty non-melee string (smg, rifle, ...) > not melee.
-		if (!IsMeleeWeaponName(wpn))
-			return false;
-	}
-	if (g_offActiveWeapon < 0 || g_offActiveWeapon > 0x4000)
-		return false;
-	const int local = EngLocal();
-	if (local <= 0) return false;
-	void* me = EntGet(local);
-	if (!EntReadable(me)) return false;
-	int* ph = (int*)((uint8_t*)me + g_offActiveWeapon);
-	if (!PtrCommitted(ph)) return false;
-	const int idx = EntIndexFromHandle(*ph);
-	if (idx <= 0) return false;
-	const int k = TeamHudWepKind(EntNetClassName(idx));
-	return k == TW_Melee || k == TW_Saw;
-}
-
-bool VictimWasAirborne(int ve, bool jockey) {
-	if (ve <= 0 || ve >= 65) return false;
-	const DWORD now = GetTickCount();
-	const bool recentAttackAirHit = g_localAirHitAt[ve] != 0
-		&& (now - g_localAirHitAt[ve] <= 250u);
-	void* victim = EntGet(ve);
-	if (!EntReadable(victim) || g_offLifeState < 0 || g_offLifeState > 0x4000)
-		return recentAttackAirHit;
-	if (jockey) {
-		// Replicated base sequences are not yet a verified Jockey attack signal.
-		if (g_offFlags < 0 || g_offFlags > 0x4000) return recentAttackAirHit;
-		const int* flags = (const int*)((const uint8_t*)victim + g_offFlags);
-		return (PtrCommitted(flags) && ((*flags & 1) == 0)) || recentAttackAirHit;
-	}
-	const unsigned char* lifeState = (const unsigned char*)victim + g_offLifeState;
-	if (!PtrCommitted(lifeState) || *lifeState != 0)
-		// Hunter death can clear live flags before player_death reaches us; prefer
-		// its ability state or the preceding qualified hurt snapshot.
-		return WorldNoticeReadAttackLeap(victim, 3) || recentAttackAirHit;
-	if (g_offFlags < 0 || g_offFlags > 0x4000)
-		return recentAttackAirHit;
-	const int* flags = (const int*)((const uint8_t*)victim + g_offFlags);
-	if (!PtrCommitted(flags)) return recentAttackAirHit;
-	// A confirmed live ground contact cancels a preceding sample.  While still
-	// airborne, accept the live attack state or the very recent hurt snapshot in
-	// case the death transition already cleared that state before player_death.
-	if ((*flags & 1) != 0) return false;
-	return WorldNoticeReadAttackLeap(victim, 3) || recentAttackAirHit;
-}
-
-void FireFX(const char* name, float x, float y, float z) {
-	if (!SkeetoFeaturesOn()) return;
-	// Special SI kill FX: DIY dual channel.
-	// - particle > always world-space (victim origin)
-	// - overlay > screen overlay only if JSON sets a real overlay path
-	//   (leave empty when material is SpriteCard particle sheet)
-	if (!g_optKillFx) return;
-	if (!name || !name[0]) return;
-	if (!g_inFxPump) {
-		FxJob job{};
-		job.kind = 2;
-		job.epoch = g_feedbackQueueEpoch.load(std::memory_order_relaxed);
-		job.x = x; job.y = y; job.z = z;
-		strncpy(job.fireName, name, sizeof(job.fireName) - 1);
-		EnqueueFxJob(job);
-		return;
-	}
-
-	DlcFx fx{};
-	const char* effect = name;
-	char snd[96]{};
-	bool haveSnd = false;
-	if (DlcResolveNamed("fx", name, &fx)) {
-		if (fx.particle[0])
-			effect = fx.particle;
-		else
-			effect = nullptr; // JSON explicitly disabled particle
-		haveSnd = g_optSound && DlcPickSound(&fx, snd, sizeof(snd));
-	}
-
-	if (effect && effect[0])
-		FireParticle(effect, x, y, z, true);
-	// Optional extras from JSON "particles" (same world origin as primary).
-	for (int i = 0; i < fx.particleExtraCount; ++i) {
-		if (fx.particleExtra[i][0])
-			FireParticle(fx.particleExtra[i], x, y, z, true);
-	}
-
-	StartFeedbackOverlay(&fx, kOverlayClearMsFx, GetTickCount());
-
-	if (haveSnd)
-		PlayHitSound(snd);
-
-	if (g_feedbackLogLeft > 0) {
-		--g_feedbackLogLeft;
-		Log("FireFX name=%s pt=%s ov=%s ovSeq=%d", name, effect ? effect : "",
-			fx.overlay, fx.overlaySequenceCount);
-	}
-}
-
-bool IsLocalAttacker(void* ev) {
-	if (!ev) return false;
-	if (g_localUserId <= 0)
-		RefreshLocalUserId();
-	int local = EngLocal();
-	int atkUid = EvInt(ev, "attacker");
-	int atkEntId = EvInt(ev, "attackerentid");
-
-	if (atkUid > 0 && g_localUserId > 0 && atkUid == g_localUserId)
-		return true;
-	if (local > 0 && atkUid > 0 && EngPlayerForUserID(atkUid) == local)
-		return true;
-	if (local > 0 && atkEntId > 0 && atkEntId == local)
-		return true;
-	return false;
-}
-
-static bool CiChannelOn() {
-	const char* id = DlcGetSelected("ci");
-	return id && id[0] && _stricmp(id, "off") != 0;
-}
-
-static bool SiChannelOn() {
-	const char* id = DlcGetSelected("si");
-	return id && id[0] && _stricmp(id, "off") != 0;
-}
-
-// SI entry points require an enabled SI channel. Sources are explicit, never
-// substituted merely because the chosen event/pack has no corresponding media.
-static void AssembleSiFx(const DlcFx* si, bool haveSi, const DlcFx* ci, bool haveCi, DlcFx* out) {
-	memset(out, 0, sizeof(*out));
-	const DlcFx* visual = g_optSiVisual ? (haveSi ? si : nullptr) : (haveCi ? ci : nullptr);
-	const DlcFx* sound = g_optSiSound ? (haveSi ? si : nullptr) : (haveCi ? ci : nullptr);
-	if (visual) *out = *visual;
-	else if (!sound) return;
-	const bool hasVisual = out->overlay[0] || out->overlaySequenceCount > 0
-		|| out->particle[0] || out->particleExtraCount > 0;
-	if (!hasVisual && sound) out->priority = sound->priority;
-
-	out->sound[0] = 0;
-	out->soundExtraCount = 0;
-	if (sound) {
-		memcpy(out->sound, sound->sound, sizeof(out->sound));
-		memcpy(out->soundExtra, sound->soundExtra, sizeof(out->soundExtra));
-		out->soundExtraCount = sound->soundExtraCount;
-	}
-	out->sound[sizeof(out->sound) - 1] = 0;
-	out->used = hasVisual || out->sound[0] || out->soundExtraCount > 0;
-}
-
-static void BloodSplatNoteHit() {
-	if (!g_optBloodSplat || !g_optSound || !SkeetoFeaturesOn()) return;
-	const DWORD now = GetTickCount();
-	const unsigned due = g_bloodSplatDue.load(std::memory_order_acquire);
-	if (due && (LONG)(due - now) > 0) return;
-	const unsigned cooldown = g_bloodSplatCooldown.load(std::memory_order_acquire);
-	if (cooldown && (LONG)(cooldown - now) > 0) return;
-	g_bloodSplatDue.store(now + 200u + (now & 127u), std::memory_order_release);
-	g_bloodSplatCooldown.store(now + 250u, std::memory_order_release);
-}
-
-static void BloodSplatPaint() {
-	const unsigned due = g_bloodSplatDue.load(std::memory_order_acquire);
-	if (!due) return;
-	const DWORD now = GetTickCount();
-	if ((LONG)(now - due) < 0) return;
-	g_bloodSplatDue.store(0, std::memory_order_release);
-	if (!g_optBloodSplat || !g_optSound || !SkeetoFeaturesOn() || !EngInGame() || EngDrawingLoading())
-		return;
-	static const char* kSplat[] = {
-		"player/survivor/splat/zombie_blood_spray_01.wav",
-		"player/survivor/splat/zombie_blood_spray_02.wav",
-		"player/survivor/splat/zombie_blood_spray_03.wav",
-		"player/survivor/splat/zombie_blood_spray_04.wav",
-		"player/survivor/splat/zombie_blood_spray_05.wav",
-		"player/survivor/splat/zombie_blood_spray_06.wav",
-	};
-	static unsigned s_rng = 0x6C078965u;
-	static int s_last = -1;
-	s_rng = s_rng * 1664525u + 1013904223u;
-	int pick = (int)((s_rng >> 16) % 6);
-	if (pick == s_last) pick = (pick + 1) % 6;
-	s_last = pick;
-	EngEmitLocalSfxBus(kSplat[pick], 0.5f, SfxEmitBus::ClientUx);
-}
-
-static void FeedbackCi(const char* kind, bool throttle, bool meleeKill, bool ignoreHitModeGate,
-	float wx, float wy, float wz) {
-	if (!kind || !kind[0] || !g_engine || !EngInGame()) return;
-	if (!CiChannelOn()) return;
-	if (!g_optSound && !g_optIcon) return;
-
-	const bool isHit = !_stricmp(kind, "hit");
-	if (isHit && !ignoreHitModeGate && !HitModeCiAllowed()) return;
-	// Shotgun pellet storms: skip resolve work when hit FX already played.
-	if (throttle && isHit) {
-		DWORD now = GetTickCount();
-		if (now - g_lastHitFeedbackAt < 70)
-			return;
-	}
-	const bool isHs = !_stricmp(kind, "headshot");
-	if (!isHit)
-		FeedbackAdvanceStreak("ci", &g_ciStreak, &g_ciStreakLastKillAt);
-	DlcFx fx{};
-	BloodSplatNoteHit();
-	if (!DlcResolve("ci", isHit ? "hit" : "kill", isHs, meleeKill && !isHit && !isHs,
-		isHit ? 0 : g_ciStreak, &fx))
-		return;
-	ApplyDlcFx(&fx, throttle, wx, wy, wz, isHit ? kOverlayClearMsHit : kOverlayClearMs, !isHit);
-}
-
-static void FeedbackFf(int dmg, float wx, float wy, float wz) {
-	if (!g_optFf || !g_engine || !EngInGame()) return;
-	if (!g_optSound && !g_optIcon) return;
-	DlcFx fx{};
-	if (!DlcResolve("ff", dmg >= 15 ? "kill" : "hit", false, false, 0, &fx))
-		return;
-	const bool isHit = (dmg < 15);
-	ApplyDlcFx(&fx, true, wx, wy, wz, isHit ? kOverlayClearMsHit : kOverlayClearMs);
-}
-
-static void FeedbackSiHit(float wx, float wy, float wz) {
-	if (!HitModeSiAllowed() || !SiChannelOn()) return;
-	// Coalesce hit feedback before resolving its style.
-	DWORD now = GetTickCount();
-	if (now - g_lastHitFeedbackAt < 70)
-		return;
-	BloodSplatNoteHit();
-
-	DlcFx si{}, ci{};
-	const bool haveSi = (g_optSiVisual || g_optSiSound) && DlcResolve("si", "hit", false, false, 0, &si);
-	const bool needCi = !g_optSiVisual || !g_optSiSound;
-	const bool haveCi = needCi && CiChannelOn() && DlcResolve("ci", "hit", false, false, 0, &ci);
-	if (!haveSi && !haveCi) return;
-
-	DlcFx out{};
-	AssembleSiFx(&si, haveSi, &ci, haveCi, &out);
-	if (!out.used) return;
-	ApplyDlcFx(&out, true, wx, wy, wz, kOverlayClearMsHit);
-	if (g_feedbackLogLeft > 0) {
-		--g_feedbackLogLeft;
-		Log("si-hit siVis=%d siSnd=%d ov=%s pt=%s snd=%s",
-			g_optSiVisual ? 1 : 0, g_optSiSound ? 1 : 0,
-			out.overlay[0] ? out.overlay : "-",
-			out.particle[0] ? out.particle : "-",
-			out.sound[0] ? out.sound : "-");
-	}
-}
-
-static int FeedbackStreakMax(const char* channel) {
-	const DlcStyle* st = DlcFindStyle(DlcGetSelected(channel));
-	if (!st || !st->streakEnabled) return 0;
-	int limit = 10;
-	if (st->streakWrap > 0 && st->streakWrap < limit)
-		limit = st->streakWrap;
-	for (int i = limit; i >= 1; --i)
-		if (st->streakSlot[i]) return i;
-	return 0;
-}
-
-static void FeedbackAdvanceStreak(const char* channel, int* streak, DWORD* lastKillAt) {
-	if (!streak || !lastKillAt) return;
-	if (g_feedbackStreakWindowSec <= 0) {
-		++*streak;
-		*lastKillAt = 0;
-		return;
-	}
-	const int maxStreak = FeedbackStreakMax(channel);
-	if (maxStreak <= 0) {
-		*streak = 0;
-		*lastKillAt = 0;
-		return;
-	}
-	const DWORD now = GetTickCount();
-	const DWORD windowMs = (DWORD)g_feedbackStreakWindowSec * 1000u;
-	const bool inWindow = *lastKillAt && (DWORD)(now - *lastKillAt) < windowMs;
-	if (!inWindow)
-		*streak = 1;
-	else if (*streak < maxStreak)
-		++*streak;
-	else
-		*streak = maxStreak;
-	*lastKillAt = now;
-}
-
-static void FeedbackSiKill(void* ev) {
-	if (!g_engine || !EngInGame() || !ev || !SiChannelOn()) return;
-	if (!g_optSound && !g_optIcon) return;
-	BloodSplatNoteHit();
-	g_suppressCommonHitUntil = GetTickCount() + 400;
-
-	bool hs = EvBool(ev, "headshot") || EvInt(ev, "hitgroup", 0) == 1;
-	bool melee = EventWeaponIsMelee(ev);
-	FeedbackAdvanceStreak("si", &g_siStreak, &g_siStreakLastKillAt);
-
-	DlcFx si{}, ci{};
-	const bool haveSi = (g_optSiVisual || g_optSiSound) && DlcResolve("si", "kill", hs, melee, g_siStreak, &si);
-	const bool needCi = !g_optSiVisual || !g_optSiSound;
-	const bool haveCi = needCi && CiChannelOn() && DlcResolve("ci", "kill", hs, melee && !hs, 0, &ci);
-	if (!haveSi && !haveCi) {
-		Log("si-kill: no si/ci resolve (si=%s ci=%s)",
-			DlcGetSelected("si")[0] ? DlcGetSelected("si") : "off",
-			DlcGetSelected("ci")[0] ? DlcGetSelected("ci") : "off");
-		return;
-	}
-
-	float wx = EvFloat(ev, "victim_x"), wy = EvFloat(ev, "victim_y"), wz = EvFloat(ev, "victim_z");
-	if (wx == 0.f && wy == 0.f && wz == 0.f && g_haveImpactPos) {
-		wx = g_lastImpactPos[0]; wy = g_lastImpactPos[1]; wz = g_lastImpactPos[2];
-	}
-
-	DlcFx out{};
-	AssembleSiFx(&si, haveSi, &ci, haveCi, &out);
-	if (!out.used) return;
-	ApplyDlcFx(&out, false, wx, wy, wz, kOverlayClearMs, true);
-	Log("feedback si kill streak=%d window=%d hs=%d melee=%d siVis=%d siSnd=%d ov=%s pt=%s snd=%s",
-		g_siStreak, g_feedbackStreakWindowSec, hs ? 1 : 0, melee ? 1 : 0,
-		g_optSiVisual ? 1 : 0, g_optSiSound ? 1 : 0,
-		out.overlay[0] ? out.overlay : "-",
-		out.particle[0] ? out.particle : "-",
-		out.sound[0] ? out.sound : "-");
-}
-
-static void OnBulletImpact(void* ev) {
-	const unsigned epoch = g_feedbackQueueEpoch.load(std::memory_order_relaxed);
-	// Local gun impacts: stamp coords. CI TraceRay is deferred to EngineVGui::Paint
-	// (same MASK_SHOT eye→impact as before — not run inside FireGameEvent / FSN).
-	if (g_localUserId <= 0)
-		RefreshLocalUserId();
-	int uid = EvInt(ev, "userid");
-	if (uid <= 0 || g_localUserId <= 0 || uid != g_localUserId)
-		return;
-	if (!NeedGunHitAttribution() && !g_optClientInfectedHp && !g_optClientDmgNum
-		&& !DissCiWanted())
-		return;
-
-	DWORD now = GetTickCount();
-	const float point[3] = { EvFloat(ev, "x"), EvFloat(ev, "y"), EvFloat(ev, "z") };
-	FxHpCsEnsure();
-	EnterCriticalSection(&g_fxHpCs);
-	if (epoch != g_feedbackQueueEpoch.load(std::memory_order_relaxed)) {
-		LeaveCriticalSection(&g_fxHpCs);
-		return;
-	}
-	memcpy(g_lastImpactPos, point, sizeof(point));
-	g_haveImpactPos = true;
-	g_lastLocalGunImpactAt.store(now, std::memory_order_relaxed);
-	LeaveCriticalSection(&g_fxHpCs);
-
-	// One-shot / headshot: arm dissolve Trace even when hit-FX is off or suppressed.
-	// Paint runs Trace before dissolve pump so DissCiHurtNote lands the kill entity.
-	if (DissCiWanted() && !g_pendingCiImpactScan) {
-		g_ciTracePos[0] = g_lastImpactPos[0];
-		g_ciTracePos[1] = g_lastImpactPos[1];
-		g_ciTracePos[2] = g_lastImpactPos[2];
-		g_pendingCiImpactScan = true;
-	}
-
-	if (!HitModeCiAllowed())
-		return;
-	if (!g_hitDetectArmed.load())
-		return;
-	if (now < g_suppressCommonHitUntil)
-		return;
-	if (g_pendingCommonHit)
-		return;
-	// First pellet of a burst keeps the trace origin (shotgun storm).
-	if (g_pendingCiImpactScan)
-		return;
-	g_ciTracePos[0] = g_lastImpactPos[0];
-	g_ciTracePos[1] = g_lastImpactPos[1];
-	g_ciTracePos[2] = g_lastImpactPos[2];
-	g_pendingCiImpactScan = true;
-}
-
-
-static void OnKillFeedback(void* ev, bool specialInfected) {
-	if (!IsLocalAttacker(ev)) return;
-	g_pendingCommonHit = false;
-	g_pendingCommonHitAt = 0;
-	// Keep the last bullet Trace armed for dissolve. One-shot CI kills otherwise lose
-	// the only DissCiHurtNote chance when this clears before Paint runs the Trace.
-	if (!DissCiWanted())
-		g_pendingCiImpactScan = false;
-	g_suppressCommonHitUntil = GetTickCount() + 400;
-	if (specialInfected)
-		FeedbackSiKill(ev);
-	else {
-		if (!CiChannelOn())
-			return;
-		bool hs = EvBool(ev, "headshot");
-		bool melee = EventWeaponIsMelee(ev);
-		float wx = 0.f, wy = 0.f, wz = 0.f;
-		if (g_haveImpactPos) {
-			wx = g_lastImpactPos[0]; wy = g_lastImpactPos[1]; wz = g_lastImpactPos[2];
-		}
-		if (hs)
-			FeedbackCi("headshot", false, false, false, wx, wy, wz);
-		else
-			FeedbackCi("kill", false, melee, false, wx, wy, wz);
-	}
-}
 
 // KillStreakIsSpecialName → skeeto_killstreak_hud.cpp
 
@@ -22026,7 +20986,7 @@ static void OnDeath(void* ev) {
 			g_worldLevelNotice.world[2] -= 18.f;
 	}
 
-	OnKillFeedback(ev, true); // special infected — HUD kill/headshot (ci/si)
+	HitFeedbackOnKill(ev, true); // special infected — HUD kill/headshot (ci/si)
 	if (g_optParry) {
 		bool parryAir = airborne;
 		bool parryLevel = chargerLevel;
@@ -22087,7 +21047,7 @@ static void OnInfectedDeath(void* ev) {
 		if (!ckptElim || g_ciKillUndo.elimHsPool || g_ciKillUndo.elimHs)
 			ElimPersistMarkChanged();
 	}
-	OnKillFeedback(ev, false); // common infected — keep fullscreen kill/headshot overlays
+	HitFeedbackOnKill(ev, false); // common infected — keep fullscreen kill/headshot overlays
 }
 
 static void ElimUndoCiForWitch(int uid) {
@@ -22246,7 +21206,7 @@ static void HandleEvent(void* ev) {
 	}
 	// Pellet bursts use the attribution branch directly after shared bookkeeping.
 	if (!strcmp(n, "bullet_impact")) {
-		OnBulletImpact(ev);
+		HitFeedbackOnBulletImpact(ev);
 		return;
 	}
 	if (!strcmp(n, "player_say")) {
@@ -23095,10 +22055,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 				IdleSwapHudClearQuiet();
 				g_localUserId = -1;
 				MenuForceClose();
-				g_ciStreak = 0;
-				g_siStreak = 0;
-				g_ciStreakLastKillAt = 0;
-				g_siStreakLastKillAt = 0;
+				HitFeedbackResetStyleStreaks();
 				if (!paintOwns)
 					RefreshLocalUserId();
 				if (paintOwns) {
@@ -23116,7 +22073,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 				else {
 					// Before EngineVGui::Paint owns the game thread this is the legacy
 					// startup path; there is no concurrent Paint/event-manager mutation.
-					ClearFeedbackQueuesOnMapBoundary();
+					HitFeedbackClearOnMapBoundary();
 					ResetHealthCache();
 					EnsureListeners();
 				}
@@ -23132,10 +22089,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 			if (!ingame && wasInGame) {
 				g_hitDetectArmed = false;
 				g_hitDetectEnableAt = 0;
-				g_ciStreak = 0;
-				g_siStreak = 0;
-				g_ciStreakLastKillAt = 0;
-				g_siStreakLastKillAt = 0;
+				HitFeedbackResetStyleStreaks();
 				MenuForceClose();
 				XhairHideNow();
 			}
@@ -23179,7 +22133,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 						g_dbgObsMode.load(std::memory_order_relaxed),
 						g_dbgIncap.load(std::memory_order_relaxed),
 						g_localUserId, g_hitDetectArmed.load() ? 1 : 0,
-						g_siStreak,
+						HitFeedbackDiagSiStreak(),
 						DlcGetSelected("ci")[0] ? DlcGetSelected("ci") : "off",
 						DlcGetSelected("si")[0] ? DlcGetSelected("si") : "off",
 						SKEETO_VERSION, SkeetoFeaturesOn() ? 0 : 1,
@@ -23236,7 +22190,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 bool HitFeedbackMenuParticlePlatformEffective() { return SkeetoParticlePlatformEffectiveEnabled(); }
 int HitFeedbackMenuParticlePlatformCmdOverride() { return g_skeetoParticlePlatformCmdOverride; }
 bool HitFeedbackMenuCatalogRecoveryDone() { return g_feedbackCatalogRecoveryDone; }
-void HitFeedbackMenuCycleStreakWindow() { CycleFeedbackStreakWindow(); }
+void HitFeedbackMenuCycleStreakWindow() { HitFeedbackCycleStreakWindow(); }
 void HitFeedbackMenuPrecache(const char* reason) {
 	if (g_engine && EngInGame() && !EngDrawingLoading())
 		PrecacheSelectedParticles(reason);
@@ -23252,12 +22206,7 @@ void HitFeedbackMenuOnIconDisabled() {
 void HitFeedbackMenuOnBloodSplatDisabled() {
 	g_bloodSplatDue.store(0, std::memory_order_release);
 }
-void HitFeedbackMenuResetStyleStreaks() {
-	g_ciStreak = 0;
-	g_siStreak = 0;
-	g_ciStreakLastKillAt = 0;
-	g_siStreakLastKillAt = 0;
-}
+void HitFeedbackMenuResetStyleStreaks() { HitFeedbackResetStyleStreaks(); }
 void HitFeedbackMenuNoteBottom(int designY) { MenuNoteBottom(designY); }
 
 BOOL APIENTRY ClientRuntimeDllMain(HMODULE hModule, DWORD reason, LPVOID lpReserved) {
