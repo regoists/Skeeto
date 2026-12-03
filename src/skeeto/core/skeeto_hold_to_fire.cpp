@@ -1,6 +1,9 @@
 #include "skeeto_hold_to_fire.h"
+#include "skeeto_hold_to_fire_menu.h"
 #include "skeeto_source_keys.h"
 #include "skeeto_hold_to_fire_externs.h"
+#include "skeeto_engine_helpers.h"
+#include "skeeto_menu_pages.h"
 #include "skeeto_settings_registry.h"
 #include "skeeto_proxy_bridge.h"
 #include "skeeto_host.h"
@@ -657,4 +660,35 @@ struct HoldSemiSettingsReg {
 		SkeetoSettingsRegister({ "hold_to_fire", &HoldSemiSettingsSave, &HoldSemiSettingsLoad });
 	}
 };
+
+bool HoldSemiMenuKey(int digit) {
+	if (g_menuPage != kMenuPageHoldSemiSetup) return false;
+	if (digit == 0) {
+		g_menuPage = kMenuPageSkeetoScript;
+		EngClientCmd("play buttons/button11");
+		return true;
+	}
+	if (digit < 1 || digit > HoldSemiMenuCount()) return false;
+	const HoldSemiMenuItem& item = kHoldSemiMenuItems[digit - 1];
+	switch (item.action) {
+	case HoldSemiMenuAction::Toggle:
+		g_optClientHoldSemiFire = !g_optClientHoldSemiFire;
+		break;
+	case HoldSemiMenuAction::CycleRate:
+		g_holdSemiRate = (g_holdSemiRate + 1) % kHoldSemiRateCount;
+		break;
+	case HoldSemiMenuAction::ToggleAac:
+		g_optClientHoldSemiAac = !g_optClientHoldSemiAac;
+		break;
+	default:
+		return false;
+	}
+	SaveSettings();
+	MenuMarkDirty();
+	Log("menu: holdSemi setup on=%d aac=%d rate=%d base=%u",
+		g_optClientHoldSemiFire ? 1 : 0, g_optClientHoldSemiAac ? 1 : 0, g_holdSemiRate,
+		(unsigned)HoldSemiCycleBaseMs());
+	EngClientCmd("play buttons/button14");
+	return true;
+}
 static HoldSemiSettingsReg g_holdSemiSettingsReg;

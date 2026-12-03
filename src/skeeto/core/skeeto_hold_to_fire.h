@@ -13,6 +13,8 @@ void HoldSemiReleaseOwnedInput();
 DWORD HoldSemiCycleBaseMs();
 DWORD HoldSemiReleaseMs();
 DWORD HoldSemiCycleSpanMs();
+
+bool HoldSemiMenuKey(int digit);
 const wchar_t* HoldSemiStatusText();
 unsigned HoldSemiClickCount();
 unsigned HoldSemiClickFailCount();

@@ -5,8 +5,6 @@
 
 #include <cstddef>
 
-constexpr int kMenuPageViewModel = 121;
-
 enum class ViewModelMenuAction {
     Enabled, PosX, PosY, PosZ, Pitch, Yaw, Roll, MoveStep, AngleStep,
     PivotX, PivotY, PivotZ, Scale, Slot, ResetPosition, ResetRotation, ResetAll, Mirror, MirrorModel, Reload
@@ -34,6 +32,7 @@ ViewModelMenuAction ViewModelMenuPageSelection(int sub);
 ViewModelMenuAction ViewModelMenuSelected();
 void ViewModelMenuSetSelection(ViewModelMenuAction action);
 void ViewModelMenuSyncSubPage(int sub);
+
 int ViewModelEditSlot();
 bool ViewModelGlobalMirrorActive();
 

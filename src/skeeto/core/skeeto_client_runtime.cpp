@@ -155,9 +155,17 @@
 #include "skeeto_glow_settings.h"
 #include "skeeto_hud_gate_settings.h"
 #include "skeeto_menu_shell_externs.h"
+// hit_feedback_settings owns persisted style/settings; bus still owns live combat paint hooks via skeeto_hit_feedback_externs.
 #include "skeeto_hit_feedback_externs.h"
 #include "skeeto_navigation_settings.h"
 #include "skeeto_hit_feedback_settings.h"
+#include "skeeto_menu_page.h"
+#include "skeeto_clock_hud.h"
+#include "skeeto_memory_hud.h"
+#include "skeeto_netgraph_hud.h"
+#include "skeeto_hold_to_fire.h"
+#include "skeeto_tps_aim.h"
+#include "skeeto_freecam_fpb.h"
 #include "skeeto_background_externs.h"
 #include "skeeto_escmenu_settings.h"
 #include "skeeto_cfg_override_externs.h"
@@ -838,6 +846,7 @@ static constexpr int kMenuPageSupplyRadarItems = 117;
 static constexpr int kMenuPageSupplyRadarLayout = 118;
 static constexpr int kMenuPageThrowLand = 119;
 static constexpr int kMenuPageNecolaStartup = 120;
+static constexpr int kMenuPageViewModel = 121;
 static constexpr int kMenuPageBackItems = 122;
 static bool OverlayHudEditPage(int page);
 // Compile-time audit: every kMenuPage* id must be unique (2026-09-25: AcidOutline=72
@@ -14798,15 +14807,6 @@ static_assert(kCustomHudMenu[2].action == CustomHudMenuAction::ToggleHideAllCust
 // Numbered page order and keyboard destination share these entries. The text
 // resources retain their existing numeric prefix; MenuRenumberItem replaces it
 // from the current slot so moving an entry does not leave a stale number behind.
-static void MenuRenumberItem(wchar_t* text, size_t capacity, int number) {
-	if (!text || capacity < 8 || text[0] != L'[') return;
-	wchar_t* close = wcschr(text, L']');
-	if (!close || close == text + 1 || close - text > 4 || close[1] != L' ') return;
-	wchar_t label[192]{};
-	wcsncpy_s(label, _countof(label), close + 2, _TRUNCATE);
-	swprintf_s(text, capacity, L"[%d] %s", number, label);
-}
-
 enum class MenuRootAction : unsigned char {
 	OpenSearch,
 	OpenPage,
@@ -15128,20 +15128,6 @@ static const XhairTpMenuItem* XhairTpMenuItemAt(int digit) {
 	return digit >= 1 && digit <= XhairTpMenuCount() ? &kXhairTpMenuItems[digit - 1] : nullptr;
 }
 
-enum class HoldSemiMenuAction : unsigned char { Toggle, CycleRate, ToggleAac };
-struct HoldSemiMenuItem { UiId id; const wchar_t* text; HoldSemiMenuAction action; };
-static constexpr HoldSemiMenuItem kHoldSemiMenuItems[] = {
-	{UiId::TextHoldSemiSetupToggle, L"[1] 半自动武器按住连发 %s", HoldSemiMenuAction::Toggle},
-	{UiId::TextHoldSemiRateSub, L"[2] 合成频率档位 【%d-%d ms】", HoldSemiMenuAction::CycleRate},
-	{UiId::TextHoldSemiAacToggle, L"[3] Anti-Anti-Cheat轻量反作弊对抗 %s", HoldSemiMenuAction::ToggleAac},
-};
-static constexpr int HoldSemiMenuCount() { return (int)_countof(kHoldSemiMenuItems); }
-static_assert(HoldSemiMenuCount() == 3 && HoldSemiMenuCount() <= kMenuItemsPerPage,
-	"hold-semi setup must stay one page");
-static const HoldSemiMenuItem* HoldSemiMenuItemAt(int digit) {
-	return digit >= 1 && digit <= HoldSemiMenuCount() ? &kHoldSemiMenuItems[digit - 1] : nullptr;
-}
-
 enum class DissolveMenuAction : unsigned char { ToggleSi, ToggleCi, CycleType, AdjustMs, ToggleRagClean };
 struct DissolveMenuItem { UiId id; const wchar_t* text; DissolveMenuAction action; };
 static constexpr DissolveMenuItem kDissolveMenuItems[] = {
@@ -15252,53 +15238,6 @@ static const FreeCamMenuItem* FreeCamMenuItemAt(int digit) {
 	return digit >= 1 && digit <= (int)_countof(kFreeCamMenuItems) ? &kFreeCamMenuItems[digit - 1] : nullptr;
 }
 
-enum class FpbMenuAction : unsigned char {
-	Toggle, HideHead, HideArms, TpCompat, HideLadder, OpenDynamic, OpenPos, OpenDiag,
-	DynamicToggle, FollowYaw, FallbackEye, YawTrim, BindModel, EraseModel,
-	Forward, Right, Up, Step, ResetPos
-};
-struct FpbMenuItem { UiId id; const wchar_t* text; FpbMenuAction action; };
-static constexpr FpbMenuItem kFpbMenuItems[] = {
-	{UiId::FpbToggle, L"[1] 更好的第一人称身体 %s", FpbMenuAction::Toggle},
-	{UiId::FpbHideHead, L"[2] 隐藏头部骨骼 %s", FpbMenuAction::HideHead},
-	{UiId::FpbHideArms, L"[3] 隐藏手臂骨骼 %s", FpbMenuAction::HideArms},
-	{UiId::FpbTpCompat, L"[4] 第三人称视角兼容 %s", FpbMenuAction::TpCompat},
-	{UiId::FpbHideLadder, L"[5] 爬梯时隐藏第一人称身体 %s", FpbMenuAction::HideLadder},
-	{UiId::FpbOpenDynamic, L"[6] 动态身体定位 / 校准 【进入设置】", FpbMenuAction::OpenDynamic},
-	{UiId::FpbOpenPos, L"[7] 模型位置 / 前后/左右/高度 【进入设置】", FpbMenuAction::OpenPos},
-	{UiId::FpbOpenDiag, L"[8] 运行状态与诊断 【进入设置】", FpbMenuAction::OpenDiag},
-};
-static constexpr FpbMenuItem kFpbDynamicMenuItems[] = {
-	{UiId::FpbDynamic, L"[1] 动态身体定位 %s", FpbMenuAction::DynamicToggle},
-	{UiId::FpbFollowYaw, L"[2] 胸肩朝向跟随视角 %s", FpbMenuAction::FollowYaw},
-	{UiId::FpbFallbackEye, L"[3] 眼位失效回退高度 【%.1f】  - / +", FpbMenuAction::FallbackEye},
-	{UiId::FpbYawTrim, L"[4] 手动朝向补偿 【%.1f】度  - / +", FpbMenuAction::YawTrim},
-	{UiId::FpbBindModel, L"[5] 绑定当前 XYZ/朝向到本 MOD", FpbMenuAction::BindModel},
-	{UiId::FpbEraseModel, L"[6] 重置当前 MOD 独立校准", FpbMenuAction::EraseModel},
-};
-static constexpr FpbMenuItem kFpbPosMenuItems[] = {
-	{UiId::FpbForward, L"[1] 前后偏移 【%.1f】  - / +", FpbMenuAction::Forward},
-	{UiId::FpbRight, L"[2] 左右偏移 【%.1f】  - / +", FpbMenuAction::Right},
-	{UiId::FpbUp, L"[3] 高度偏移 【%.1f】  - / +", FpbMenuAction::Up},
-	{UiId::FpbStep, L"[4] 调节步长 【%.1f】", FpbMenuAction::Step},
-	{UiId::FpbResetPos, L"[5] 重置模型位置", FpbMenuAction::ResetPos},
-};
-static_assert(_countof(kFpbMenuItems) <= kMenuItemsPerPage, "fpb root settings stay on one page");
-static_assert(_countof(kFpbDynamicMenuItems) <= kMenuItemsPerPage, "fpb dynamic page");
-static_assert(_countof(kFpbPosMenuItems) <= kMenuItemsPerPage, "fpb position page");
-static const FpbMenuItem* FpbMenuItemAt(int page, int digit) {
-	const FpbMenuItem* table = nullptr;
-	int n = 0;
-	if (page == kMenuPageFpb) { table = kFpbMenuItems; n = (int)_countof(kFpbMenuItems); }
-	else if (page == kMenuPageFpbDynamic) { table = kFpbDynamicMenuItems; n = (int)_countof(kFpbDynamicMenuItems); }
-	else if (page == kMenuPageFpbPos) { table = kFpbPosMenuItems; n = (int)_countof(kFpbPosMenuItems); }
-	else return nullptr;
-	return digit >= 1 && digit <= n ? &table[digit - 1] : nullptr;
-}
-static int g_fpbAdjustSel = 0; // 0 forward, 1 right, 2 up
-static int g_fpbDynAdjustSel = 0; // 0 fallback eye, 1 yaw trim
-static wchar_t g_fpbMenuNote[160]{};
-
 enum class ElimHudMenuAction : unsigned char {
 	Toggle, CycleMode, AdjustScale, CycleLang, CyclePreset, OpenLineSettings, ResetCounts, CycleNumStyle, CycleTankMode,
 };
@@ -15334,31 +15273,6 @@ static constexpr KillFeedMenuItem kKillFeedMenuItems[] = {
 };
 static_assert(_countof(kKillFeedMenuItems) == 7 && _countof(kKillFeedMenuItems) <= kMenuItemsPerPage,
 	"kill feed HUD settings must stay within one numbered page");
-
-enum class NetGraphHudMenuAction : unsigned char { Toggle, CycleDetail, AdjustScale, ResetPosition };
-struct NetGraphHudMenuItem { NetGraphHudMenuAction action; };
-static constexpr NetGraphHudMenuItem kNetGraphHudMenuItems[] = {
-	{NetGraphHudMenuAction::Toggle}, {NetGraphHudMenuAction::CycleDetail},
-	{NetGraphHudMenuAction::AdjustScale}, {NetGraphHudMenuAction::ResetPosition},
-};
-static_assert(_countof(kNetGraphHudMenuItems) == 4 && _countof(kNetGraphHudMenuItems) <= kMenuItemsPerPage,
-	"net graph HUD settings must stay within one numbered page");
-static const wchar_t* NetGraphHudDetailLabel() {
-	return g_netGraphHudDetail
-		? UiText(UiId::NetGraphHudDetailFull, L"完整")
-		: UiText(UiId::NetGraphHudDetailCompact, L"简洁");
-}
-
-enum class MemoryHudMenuAction : unsigned char {
-	Toggle, AdjustScale, ResetPosition, CycleStyle, CycleInfo,
-};
-struct MemoryHudMenuItem { MemoryHudMenuAction action; };
-static constexpr MemoryHudMenuItem kMemoryHudMenuItems[] = {
-	{MemoryHudMenuAction::Toggle}, {MemoryHudMenuAction::AdjustScale}, {MemoryHudMenuAction::ResetPosition},
-	{MemoryHudMenuAction::CycleStyle}, {MemoryHudMenuAction::CycleInfo},
-};
-static_assert(_countof(kMemoryHudMenuItems) == 5 && _countof(kMemoryHudMenuItems) <= kMenuItemsPerPage,
-	"memory HUD settings must stay within one numbered page");
 
 enum class AdrenalineHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
 struct AdrenalineHudMenuItem { AdrenalineHudMenuAction action; };
@@ -15580,9 +15494,6 @@ static_assert(_countof(kShoveHudMenuItems) == 3 && _countof(kShoveHudMenuItems) 
 
 enum class PosScaleHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
 struct PosScaleHudMenuItem { PosScaleHudMenuAction action; };
-static constexpr PosScaleHudMenuItem kWorldClockMenuItems[] = {
-	{PosScaleHudMenuAction::Toggle}, {PosScaleHudMenuAction::AdjustScale}, {PosScaleHudMenuAction::ResetPosition},
-};
 static constexpr PosScaleHudMenuItem kSpeedMenuItems[] = {
 	{PosScaleHudMenuAction::Toggle}, {PosScaleHudMenuAction::AdjustScale}, {PosScaleHudMenuAction::ResetPosition},
 };
@@ -15601,7 +15512,7 @@ static constexpr PosScaleHudMenuItem kFinaleHudMenuItems[] = {
 static constexpr PosScaleHudMenuItem kItemHudMenuItems[] = {
 	{PosScaleHudMenuAction::Toggle}, {PosScaleHudMenuAction::AdjustScale}, {PosScaleHudMenuAction::ResetPosition},
 };
-static_assert(_countof(kWorldClockMenuItems) == 3 && _countof(kSpeedMenuItems) == 3
+static_assert(_countof(kSpeedMenuItems) == 3
 	&& _countof(kRoundTimerMenuItems) == 3 && _countof(kMapProgressHudMenuItems) == 3
 	&& _countof(kRescueProgressHudMenuItems) == 3 && _countof(kFinaleHudMenuItems) == 3
 	&& _countof(kItemHudMenuItems) == 3,
@@ -17014,15 +16925,6 @@ static constexpr LocalDirectorMenuItem kLocalDirectorMenuItems[] = {
 static_assert(_countof(kLocalDirectorMenuItems) == 3 && _countof(kLocalDirectorMenuItems) <= kMenuItemsPerPage,
 	"listen director panel stays on one page");
 
-template <typename Item, size_t N>
-static constexpr int SinglePageMenuItemCount(const Item (&)[N]) {
-	return static_cast<int>(N);
-}
-template <typename Item, size_t N>
-static const Item* SinglePageMenuItemAt(const Item (&items)[N], int subpage, int digit) {
-	return subpage == 0 && digit >= 1 && digit <= SinglePageMenuItemCount(items) ? &items[digit - 1] : nullptr;
-}
-
 struct LastMusicMenuItem { LastMusicMenuAction action; };
 static constexpr LastMusicMenuItem kLastMusicMenuItems[] = {
 	{LastMusicMenuAction::ToggleEnabled}, {LastMusicMenuAction::CycleMode},
@@ -17150,8 +17052,8 @@ static int MenuPageSubCount(int page) {
 	case kMenuPageElimHud: return MenuPageCountForItems(SinglePageMenuItemCount(kElimHudMenuItems));
 	case kMenuPageTeamHealth: return MenuPageCountForItems(SinglePageMenuItemCount(kTeamHealthMenuItems));
 	case kMenuPageKillFeed: return MenuPageCountForItems(SinglePageMenuItemCount(kKillFeedMenuItems));
-	case kMenuPageNetGraphHud: return MenuPageCountForItems(SinglePageMenuItemCount(kNetGraphHudMenuItems));
-	case kMenuPageMemoryHud: return MenuPageCountForItems(SinglePageMenuItemCount(kMemoryHudMenuItems));
+	case kMenuPageNetGraphHud: return NetGraphHudMenuPageCount();
+	case kMenuPageMemoryHud: return MemoryHudMenuPageCount();
 	case kMenuPageAdrenalineHud: return MenuPageCountForItems(SinglePageMenuItemCount(kAdrenalineHudMenuItems));
 	case kMenuPageVoiceHud: return MenuPageCountForItems(SinglePageMenuItemCount(kVoiceHudMenuItems));
 	case kMenuPageUpgradeAmmoHud: return MenuPageCountForItems(SinglePageMenuItemCount(kUpgradeAmmoHudMenuItems));
@@ -17207,9 +17109,9 @@ static int MenuPageSubCount(int page) {
 	case kMenuPageAlarmCarGlow: return MenuPageCountForItems(AlarmCarGlowMenuCount());
 	case kMenuPageClientPerf: return MenuPageCountForItems(ClientPerfMenuCount());
 	case kMenuPageFreeCam: return MenuPageCountForItems((int)_countof(kFreeCamMenuItems));
-	case kMenuPageFpb: return MenuPageCountForItems((int)_countof(kFpbMenuItems));
-	case kMenuPageFpbDynamic: return MenuPageCountForItems((int)_countof(kFpbDynamicMenuItems));
-	case kMenuPageFpbPos: return MenuPageCountForItems((int)_countof(kFpbPosMenuItems));
+	case kMenuPageFpb: return FpbMenuPageCount(kMenuPageFpb);
+	case kMenuPageFpbDynamic: return FpbMenuPageCount(kMenuPageFpbDynamic);
+	case kMenuPageFpbPos: return FpbMenuPageCount(kMenuPageFpbPos);
 	default: return 1;   // 其余页都 ≤9（含 FPB 诊断页）
 	}
 }
@@ -17263,6 +17165,16 @@ static void MenuAppendAdjust(wchar_t* buf, int cap) {
 	if (!buf || cap < 8 || !buf[0]) return;
 	wcsncat_s(buf, cap, UiText(UiId::TextXhairAdjustMark, L"  - / + 调节"), _TRUNCATE);
 }
+
+#define SKEETO_CLIENT_RUNTIME_MENU_IDS 1
+#include "skeeto_netgraph_hud_menu.h"
+#include "skeeto_memory_hud_menu.h"
+#include "skeeto_clock_hud_menu.h"
+#include "skeeto_hold_to_fire_menu.h"
+#include "skeeto_tps_aim_menu.h"
+#include "skeeto_viewmodel_menu.h"
+#include "skeeto_fpb_menu.h"
+#undef SKEETO_CLIENT_RUNTIME_MENU_IDS
 
 static void MenuPaintEngine() {
 	MenuDiscoveryPump();
@@ -18476,21 +18388,7 @@ static void MenuPaintEngine() {
 				L"    请酌情使用。违反服务器规则、被反作弊拦截，或游戏更新后出现问题，后果由你自行承担。"), MenuHintGap());
 			footerNav();
 		} else if (g_menuPage == kMenuPageTpsAim) {
-			swprintf_s(buf,192,UiText(UiId::TpsAimTitle,L"第三人称弹道修正  v%s"),SKEETO_VERSION_W);
-			line(10,cTitle,buf); rule(); int y=48;
-			swprintf_s(buf,192,UiText(UiId::TpsAimToggle,L"[1] 第三人称弹道修正 %s"),onoff(g_optClientTpsAim));
-			line(y,col(g_optClientTpsAim),buf); y+=MenuDesignLineH();
-			y=SurfWrapDesign(y,RGB(255,100,100),UiText(UiId::TpsAimWarning,L"    此功能与“静默自瞄”的核心技术手段高度类似，是修正弹道而不是修正准星，可以实现第三人称居中准星。实验性娱乐功能，虽然可选择开启AAC模块，但仍建议优先使用准星设置模块的准星修正功能而不是此弹道修正功能。"),MenuHintGap());
-			swprintf_s(buf,192,UiText(UiId::TpsAimStatus,L"    当前状态：%s"),TpsAimStateText());
-			y=SurfWrapDesign(y,cHint,buf,MenuHintGap());
-			y=SurfWrapDesign(y,cHint,UiText(UiId::TpsAimHint,L"    在原生第三人称肩后视角中，让瞄准方向指向屏幕中心所指的位置；第一人称保持原样。"),MenuHintGap());
-			y=SurfWrapDesign(y,cHint,UiText(UiId::TpsAimScope,L"    所有手持物品统一修正瞄准方向，保留原有散布、后坐力与投射物运动。近处掩体仍会遮挡。"),MenuHintGap());
-			swprintf_s(buf,192,UiText(UiId::TpsAimAacToggle,L"[2] Anti-Anti-Cheat轻量反作弊对抗 %s"),onoff(TpsAimAacEnabled()));
-			line(y,col(TpsAimAacEnabled()),buf); y+=MenuDesignLineH();
-			y=SurfWrapDesign(y,cHint,UiText(UiId::TpsAimAacHint,L"    AAC默认关闭。开启后视差变化平缓过渡，射线失效后短暂暂停。过渡期间瞄准可能偏离中心；不保证所有服务器放行。"),MenuHintGap());
-			y=SurfWrapDesign(y,cHint,UiText(UiId::TpsAimMarkerHint,L"    与「第三人称准星」独立。居中样式沿用静态或贴图准星，未选择时使用小十字；同时开启第三人称准星时，标记显示修正后的射线落点。"),MenuHintGap());
-			y=SurfWrapDesign(y,RGB(255,220,80),UiText(UiId::TpsAimCommandHint,L"    控制台：skeeto_tps_aim 0 关闭 / 1 开启 / status 查看状态；不带参数查看状态。"),MenuHintGap());
-			footerNav();
+			TpsAimMenuPaint(line, rule, footerNav, cTitle, cHint);
 		} else if (g_menuPage == kMenuPageBackItems) {
 			swprintf_s(buf, 192, UiText(UiId::HideBackTitle, L"隐藏角色挂载模型  v%s"), SKEETO_VERSION_W);
 			line(10, cTitle, buf); rule();
@@ -18864,78 +18762,7 @@ static void MenuPaintEngine() {
 			line(y,attachFailed ? RGB(255, 56, 56) : cMuted,buf);
 			footerNav();pageNav(MenuPageSubCount(g_menuPage));
 		} else if (g_menuPage == kMenuPageViewModel) {
-	// Insert as the body of the viewmodel page's MenuPaintEngine branch.
-	swprintf_s(buf, 192, UiText(UiId::ViewModelTitle, L"更强大的持枪视角调节 (%d/%d)"),
-	    g_menuSub + 1, ViewModelMenuPageCount());
-	line(10, cTitle, buf); rule();
-	int y = SurfWrapDesign(48, RGB(255, 220, 80), UiText(UiId::ViewModelCompatibility,
-	    L"与L4N的位置调节不冲突，二者同时使用时，会叠加效果，配置会自动保存在 left4dead2/skeeto/viewmodel/profiles.ini。"), MenuHintGap());
-	const int lh = MenuDesignLineH();
-	line(y, cMuted, UiText(UiId::ViewModelCurrentModel, L"当前编辑模型：")); y += lh;
-	y = SurfWrapDesign(y, cMuted, ViewModelMenuModelName(), MenuHintGap());
-	swprintf_s(buf, 192, UiText(UiId::ViewModelMirrorModeFormat, L"镜像控制方式：%s"),
-	    UiText(g_viewModelSettings.mirrorPerModel ? UiId::ViewModelMirrorModePerModel : UiId::ViewModelMirrorModeGlobal,
-	        g_viewModelSettings.mirrorPerModel ? L"逐模型" : L"全局"));
-	y = SurfWrapDesign(y, cMuted, buf, MenuHintGap());
-	const skviewmodel::Pose* pose = ViewModelMenuPose();
-	const skviewmodel::Pose zeroPose{};
-	const skviewmodel::Pose& visiblePose = pose ? *pose : zeroPose;
-	for (int digit = 1; digit <= 9; ++digit) {
-	    const ViewModelMenuItem* item = ViewModelMenuItemAt(g_menuSub, digit);
-	    if (!item) break;
-	    const wchar_t* label = UiText(item->label, item->fallback);
-	    const bool selected = ViewModelMenuSelected() == item->action;
-	    COLORREF rowColor = cText;
-	    bool numeric = true; float value = 0;
-	    switch (item->action) {
-	    case ViewModelMenuAction::Enabled:
-	        swprintf_s(buf, 192, UiText(UiId::ViewModelToggleFormat, L"[%d] %s %s"), digit, label, onoff(g_viewModelSettings.enabled));
-	        rowColor = col(g_viewModelSettings.enabled); numeric = false; break;
-	    case ViewModelMenuAction::PosX: value = visiblePose.position.x; break;
-	    case ViewModelMenuAction::PosY: value = visiblePose.position.y; break;
-	    case ViewModelMenuAction::PosZ: value = visiblePose.position.z; break;
-	    case ViewModelMenuAction::Pitch: value = visiblePose.rotation.x; break;
-	    case ViewModelMenuAction::Yaw: value = visiblePose.rotation.y; break;
-	    case ViewModelMenuAction::Roll: value = visiblePose.rotation.z; break;
-	    case ViewModelMenuAction::PivotX: value = visiblePose.pivot.x; break;
-	    case ViewModelMenuAction::PivotY: value = visiblePose.pivot.y; break;
-	    case ViewModelMenuAction::PivotZ: value = visiblePose.pivot.z; break;
-	    case ViewModelMenuAction::Scale: value = visiblePose.scale; break;
-	    case ViewModelMenuAction::MoveStep: value = g_viewModelSettings.moveStep; break;
-	    case ViewModelMenuAction::AngleStep: value = g_viewModelSettings.angleStep; break;
-	    case ViewModelMenuAction::Mirror: {
-	        const bool enabled = ViewModelGlobalMirrorActive();
-	        swprintf_s(buf, 192, UiText(UiId::ViewModelToggleFormat, L"[%d] %s %s"), digit, label, onoff(enabled));
-	        rowColor = col(enabled); numeric = false; break;
-	    }
-	    case ViewModelMenuAction::MirrorModel:
-	        swprintf_s(buf, 192, UiText(UiId::ViewModelToggleFormat, L"[%d] %s %s"), digit, label,
-	            pose ? onoff(visiblePose.mirror) : L"--");
-	        rowColor = pose ? col(visiblePose.mirror) : cMuted; numeric = false; break;
-	    case ViewModelMenuAction::Slot:
-	        swprintf_s(buf, 192, UiText(UiId::ViewModelSlotFormat, L"[%d] %s %s"), digit, label,
-	            ViewModelEditSlot() == 0 ? UiText(UiId::ViewModelMainHand, L"手持模型") : UiText(UiId::ViewModelHelpingHand, L"辅助模型"));
-	        numeric = false; break;
-	    default:
-	        swprintf_s(buf, 192, UiText(UiId::ViewModelActionFormat, L"[%d] %s"), digit, label);
-	        numeric = false; break;
-	    }
-	    if (numeric) {
-	        swprintf_s(buf, 192, UiText(UiId::ViewModelAxisFormat, L"[%d] %s%s %.4f  -/+ 调节"),
-	            digit, selected ? L"> " : L"", label, value);
-	        const bool step = item->action == ViewModelMenuAction::MoveStep || item->action == ViewModelMenuAction::AngleStep;
-	        rowColor = !pose && !step ? cMuted : cAdjust;
-	    }
-	    line(y, rowColor, buf); y += lh;
-	}
-	y = SurfWrapDesign(y, cHint, UiText(UiId::ViewModelEditHint,
-	    L"按数字选择调整项，-/+ 调整，按住连续调整；Shift 精细调整。X 左右，Y 前后，Z 上下。模型缩放为整个第一人称手和枪，1.0 为原大小。"), MenuHintGap());
-	y = SurfWrapDesign(y, cHint, UiText(UiId::ViewModelSaveHint,
-	    L"调整实时预览并自动保存，无需手动保存。各模型分别设置，关闭恢复原版或 L4N 的持枪位置。步长选中后再按数字轮换。缩放不改变第三人称或别人看到的样子。"), MenuHintGap());
-	const wchar_t* status = ViewModelStatusText();
-	if (status && status[0]) y = SurfWrapDesign(y, cMuted, status, MenuHintGap());
-	footerNav(); pageNav(ViewModelMenuPageCount());
-
+			ViewModelMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust);
 		} else if (g_menuPage == kMenuPageNecolaStartup) {
 			line(10, cTitle, UiText(UiId::NecolaStartupTitle, L"Necola 启动联动")); rule();
 			int y = 48;
@@ -21183,151 +21010,7 @@ static void MenuPaintEngine() {
 			footerNav();
 		} else if (g_menuPage == kMenuPageFpb || g_menuPage == kMenuPageFpbDynamic
 			|| g_menuPage == kMenuPageFpbPos || g_menuPage == kMenuPageFpbDiag) {
-			const wchar_t* title = UiText(UiId::FpbTitle, L"更好的第一人称身体  v%s");
-			if (g_menuPage == kMenuPageFpbDynamic)
-				title = UiText(UiId::FpbDynTitle, L"第一人称身体 / 动态锚点  v%s");
-			else if (g_menuPage == kMenuPageFpbPos)
-				title = UiText(UiId::FpbPosTitle, L"第一人称身体 / 模型位置  v%s");
-			else if (g_menuPage == kMenuPageFpbDiag)
-				title = UiText(UiId::FpbDiagTitle, L"第一人称身体 / 运行诊断  v%s");
-			swprintf_s(buf, 192, title, SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			y = SurfWrapDesign(y, RGB(255, 220, 80), UiText(UiId::FpbSourceCredit,
-				L"    原功能与源码来自 L4D2-Visual-Effects Lux's Survivor Legs Advanced；Skeeto仅负责整合。"), MenuHintGap());
-			if (g_menuPage == kMenuPageFpb) {
-				y = SurfWrapDesign(y, cHint, UiText(UiId::FpbEntryHint,
-					L"    本机第一人称身体：藏头/手臂，同帧相机动态锚点与 MOD 校准。默认关。"), MenuHintGap());
-			}
-			if (g_menuPage == kMenuPageFpbDynamic) {
-				y = SurfWrapDesign(y, cHint, UiText(UiId::FpbProfilePathHint,
-					L"    按 MOD 的校准保存在 left4dead2/skeeto/fpb/profiles.ini，不写入 skeeto_setting.ini。"), MenuHintGap());
-			}
-			if (g_menuPage == kMenuPageFpbDiag) {
-				wchar_t wstatus[160]{};
-				MultiByteToWideChar(CP_UTF8, 0, g_fpbStatus, -1, wstatus, 160);
-				swprintf_s(buf, 192, L"    %s", wstatus[0] ? wstatus : L"-");
-				y = SurfWrapDesign(y, cHint, buf, MenuHintGap());
-				swprintf_s(buf, 192, UiText(UiId::FpbDiagView,
-					L"    视角：%hs  shoulder=%d  xy=%.0f  eyeZ=%.0f"),
-					skeeto_fpb::viewcompat::Label(g_fpbViewMode), g_fpbShoulderCached,
-					g_fpbViewHoriz, g_fpbViewEyeZ);
-				y = SurfWrapDesign(y, cHint, buf, MenuHintGap());
-				swprintf_s(buf, 192, UiText(UiId::FpbDiagBody,
-					L"    门控=%s  世界锚定=%s  动态=%s  跟随偏航=%s"),
-					onoff(g_fpbGateOpen), onoff(g_fpbWorldBody),
-					onoff(g_fpb.dynamicAnchor), onoff(g_fpb.followCameraYaw));
-				y = SurfWrapDesign(y, cHint, buf, MenuHintGap());
-				wchar_t wmodel[96]{};
-				if (g_fpbStudio.modelName[0]) {
-					const size_t n = std::strlen(g_fpbStudio.modelName);
-					const char* src = g_fpbStudio.modelName;
-					if (n > 54) src += n - 54;
-					MultiByteToWideChar(CP_UTF8, 0, src, -1, wmodel, 96);
-				} else {
-					wcsncpy_s(wmodel, _countof(wmodel),
-						UiText(UiId::FpbDiagNoModel, L"尚未识别本机MOD"), _TRUNCATE);
-				}
-				const bool hasProf = g_fpbStudio.modelName[0]
-					&& skeeto_fpb::FindProfile(g_fpbProfiles, g_fpbStudio.modelName, g_fpbStudio.checksum);
-				swprintf_s(buf, 192, UiText(UiId::FpbDiagModel, L"    本机 MOD：%s"), wmodel);
-				y = SurfWrapDesign(y, cHint, buf, MenuHintGap());
-				y = SurfWrapDesign(y, cHint, hasProf
-					? UiText(UiId::FpbDiagProfYes, L"    本 MOD 校准已保存")
-					: UiText(UiId::FpbDiagProfNo, L"    本 MOD 没有单独校准"), MenuHintGap());
-				y = SurfWrapDesign(y, cHint, UiText(UiId::FpbDiagCompat,
-					L"    模型 MOD 与游戏版本的兼容性取决于实际环境"), MenuHintGap());
-				footerNav();
-			} else {
-			const int itemCount = (g_menuPage == kMenuPageFpb) ? (int)_countof(kFpbMenuItems)
-				: (g_menuPage == kMenuPageFpbDynamic) ? (int)_countof(kFpbDynamicMenuItems)
-				: (int)_countof(kFpbPosMenuItems);
-			for (int digit = 1; digit <= itemCount; ++digit) {
-				const FpbMenuItem* item = FpbMenuItemAt(g_menuPage, digit);
-				if (!item) break;
-				COLORREF color = cText;
-				buf[0] = 0;
-				switch (item->action) {
-				case FpbMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(item->id, item->text), onoff(g_fpb.enabled));
-					color = col(g_fpb.enabled);
-					break;
-				case FpbMenuAction::HideHead:
-					swprintf_s(buf, 192, UiText(item->id, item->text), onoff(g_fpb.hideHead));
-					color = col(g_fpb.hideHead);
-					break;
-				case FpbMenuAction::HideArms:
-					swprintf_s(buf, 192, UiText(item->id, item->text), onoff(g_fpb.hideArms));
-					color = col(g_fpb.hideArms);
-					break;
-				case FpbMenuAction::TpCompat:
-					swprintf_s(buf, 192, UiText(item->id, item->text), onoff(g_fpb.thirdPersonCompat));
-					color = col(g_fpb.thirdPersonCompat);
-					break;
-				case FpbMenuAction::HideLadder:
-					swprintf_s(buf, 192, UiText(item->id, item->text), onoff(g_fpb.hideOnLadder));
-					color = col(g_fpb.hideOnLadder);
-					break;
-				case FpbMenuAction::OpenDynamic:
-				case FpbMenuAction::OpenPos:
-				case FpbMenuAction::OpenDiag:
-					wcsncpy_s(buf, _countof(buf), UiText(item->id, item->text), _TRUNCATE);
-					color = cText;
-					break;
-				case FpbMenuAction::DynamicToggle:
-					swprintf_s(buf, 192, UiText(item->id, item->text), onoff(g_fpb.dynamicAnchor));
-					color = col(g_fpb.dynamicAnchor);
-					break;
-				case FpbMenuAction::FollowYaw:
-					swprintf_s(buf, 192, UiText(item->id, item->text), onoff(g_fpb.followCameraYaw));
-					color = col(g_fpb.followCameraYaw);
-					break;
-				case FpbMenuAction::FallbackEye:
-					swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.fallbackEyeHeight);
-					color = g_fpbDynAdjustSel == 0 ? cAdjust : RGB(180, 220, 255);
-					break;
-				case FpbMenuAction::YawTrim:
-					swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.yawTrim);
-					color = g_fpbDynAdjustSel == 1 ? cAdjust : RGB(180, 220, 255);
-					break;
-				case FpbMenuAction::BindModel:
-				case FpbMenuAction::EraseModel:
-					wcsncpy_s(buf, _countof(buf), UiText(item->id, item->text), _TRUNCATE);
-					color = cText;
-					break;
-				case FpbMenuAction::Forward:
-					swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.forward);
-					color = g_fpbAdjustSel == 0 ? cAdjust : RGB(180, 220, 255);
-					break;
-				case FpbMenuAction::Right:
-					swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.right);
-					color = g_fpbAdjustSel == 1 ? cAdjust : RGB(180, 220, 255);
-					break;
-				case FpbMenuAction::Up:
-					swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.up);
-					color = g_fpbAdjustSel == 2 ? cAdjust : RGB(180, 220, 255);
-					break;
-				case FpbMenuAction::Step:
-					swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.step);
-					color = cText;
-					break;
-				case FpbMenuAction::ResetPos:
-					wcsncpy_s(buf, _countof(buf), UiText(item->id, item->text), _TRUNCATE);
-					color = cText;
-					break;
-				default:
-					color = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, color, buf); y += lh;
-			}
-			if (g_menuPage == kMenuPageFpbDynamic && g_fpbMenuNote[0])
-				y = SurfWrapDesign(y + 4, RGB(255, 220, 80), g_fpbMenuNote, MenuHintGap());
-			footerNav();
-			} // non-diag FPB pages
+			FpbMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
 		} else if (g_menuPage == kMenuPageInteractScan) {
 			line(10, cTitle, UiText(UiId::InteractScanTitle, L"可交互物品扫描"));
 			rule();
@@ -22425,43 +22108,7 @@ static void MenuPaintEngine() {
 			footerNav();
 		}
 		if (g_menuPage == kMenuPageWorldClock) {
-			swprintf_s(buf, 192, UiText(UiId::Text_6d47e392, L"世界时间  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			y = SurfWrapDesign(y, cHint, UiText(UiId::Text_adffff69, L"本机本地时间，不是游戏内时间"), MenuHintGap());
-			for (int i = 0; i < SinglePageMenuItemCount(kWorldClockMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kWorldClockMenuItems[i].action) {
-				case PosScaleHudMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(UiId::Text_38900053, L"[1] 显示世界时间 %s"), onoff(g_optClock));
-					rowColor = col(g_optClock);
-					break;
-				case PosScaleHudMenuAction::AdjustScale:
-					swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
-						g_clockScale, g_clockFont);
-					rowColor = cAdjust;
-					break;
-				case PosScaleHudMenuAction::ResetPosition:
-					wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_f7cd8255, L"[3] 复位位置"), _TRUNCATE);
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh + 4;
-				if (kWorldClockMenuItems[i].action == PosScaleHudMenuAction::Toggle) {
-					y = SurfWrapDesign(y - 4, cHudOff, UiText(UiId::Text_200846ae, L"    关掉后须关闭菜单，该项才会从画面消失"), MenuHintGap());
-					line(y, RGB(180, 220, 255), UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
-					y += lh + 12;
-				}
-			}
-			footerNav();
+			ClockHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cHudOff, cAdjust);
 		}
 		if (g_menuPage == kMenuPageSpeed) {
 			swprintf_s(buf, 192, UiText(UiId::Text_665ff202, L"速度表  v%s"), SKEETO_VERSION_W);
@@ -23450,132 +23097,10 @@ static void MenuPaintEngine() {
 			footerNav();
 		}
 		if (g_menuPage == kMenuPageNetGraphHud) {
-			swprintf_s(buf, 192, UiText(UiId::Text_9085cf99, L"网络参数 HUD  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			y = SurfWrapDesign(y, cHint, UiText(UiId::NetGraphHudHint,
-				L"显示 FPS、Ping、Loss、Choke、Lerp、SV Tick / CL Tick；完整模式另含 IN/OUT、SV（服务器帧率）、VAR（抖动 msec）。"), MenuHintGap());
-			for (int i = 0; i < SinglePageMenuItemCount(kNetGraphHudMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kNetGraphHudMenuItems[i].action) {
-				case NetGraphHudMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(UiId::Text_8fe6b4be, L"[1] 显示网络参数 HUD %s"), onoff(g_optNetGraphHud));
-					rowColor = col(g_optNetGraphHud);
-					break;
-				case NetGraphHudMenuAction::CycleDetail:
-					swprintf_s(buf, 192, UiText(UiId::NetGraphHudDetailToggle, L"[2] 信息显示 【%s】"),
-						NetGraphHudDetailLabel());
-					rowColor = cText;
-					break;
-				case NetGraphHudMenuAction::AdjustScale:
-					swprintf_s(buf, 192, UiText(UiId::Text_21a3e2e2, L"[3] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift+`-`/`=`"),
-						g_netGraphHudScale, g_netGraphHudFont);
-					rowColor = cAdjust;
-					break;
-				case NetGraphHudMenuAction::ResetPosition:
-					wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_7fee52ab, L"[4] 复位位置（左上）"), _TRUNCATE);
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh + (digit == 1 ? 4 : 8);
-				switch (kNetGraphHudMenuItems[i].action) {
-				case NetGraphHudMenuAction::Toggle:
-					y = SurfWrapDesign(y - 4, cMuted, UiText(UiId::Text_333620ea, L"    开启时隐藏原版 net_graph；关闭后恢复开启前的档位"), MenuHintGap());
-					break;
-				case NetGraphHudMenuAction::CycleDetail:
-					y = SurfWrapDesign(y - 4, cMuted, UiText(UiId::NetGraphHudDetailHint,
-						L"    简洁：FPS / Ping / Lerp、SV Tick / CL Tick、Loss / Choke。完整：再加 IN/OUT 流量；SV 为服务器帧率，VAR 为帧时间抖动（msec）。"), MenuHintGap());
-					break;
-				case NetGraphHudMenuAction::AdjustScale:
-					line(y, RGB(180, 220, 255), UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
-					y += lh + 10;
-					break;
-				case NetGraphHudMenuAction::ResetPosition:
-					y = SurfWrapDesign(y, cMuted, UiText(UiId::Text_1f1a80bd, L"    SERVER / CLIENT 对应原版 net_graph 的实际收包与发包频率"), MenuHintGap());
-					break;
-				default:
-					break;
-				}
-			}
-			footerNav();
+			NetGraphHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
 		}
 		if (g_menuPage == kMenuPageMemoryHud) {
-			swprintf_s(buf, 192, UiText(UiId::Text_d31d1047, L"内存显示 HUD  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			y = SurfWrapDesign(y, cHint, UiText(UiId::Text_9c4a19c1, L"每秒读取游戏缓存、Windows 可用虚拟内存和客户端实体数"), MenuHintGap());
-			for (int i = 0; i < SinglePageMenuItemCount(kMemoryHudMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kMemoryHudMenuItems[i].action) {
-				case MemoryHudMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(UiId::Text_25df8613, L"[1] 内存显示 HUD %s"), onoff(g_optMemoryHud));
-					rowColor = col(g_optMemoryHud);
-					break;
-				case MemoryHudMenuAction::AdjustScale:
-					swprintf_s(buf, 192, UiText(UiId::Text_21a3e2e2, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift+`-`/`=`"),
-						g_memoryHudScale, g_memoryHudFont);
-					rowColor = cAdjust;
-					break;
-				case MemoryHudMenuAction::ResetPosition:
-					wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_7fee52ab, L"[3] 复位位置（左上）"), _TRUNCATE);
-					break;
-				case MemoryHudMenuAction::CycleStyle:
-					swprintf_s(buf, 192, UiText(UiId::Text_9cc21175, L"[4] 样式 【%s】"),
-						g_memoryHudStyle ? UiText(UiId::Text_f7b079c5, L"简洁") : UiText(UiId::Text_3e616b8c, L"完整"));
-					break;
-				case MemoryHudMenuAction::CycleInfo:
-					swprintf_s(buf, 192, UiText(UiId::MemoryInfoMode, L"[5] 信息 【%s】"),
-						g_memoryHudInfo ? UiText(UiId::Text_3e616b8c, L"完整") : UiText(UiId::Text_f7b079c5, L"简洁"));
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh + (digit <= 2 ? 6 : 10);
-				switch (kMemoryHudMenuItems[i].action) {
-				case MemoryHudMenuAction::Toggle:
-					y = SurfWrapDesign(y - 6, cMuted, UiText(UiId::Text_ea5d7dd8, L"    直接读取游戏与 Windows 数据，沿用当前字号、位置和样式"), MenuHintGap());
-					break;
-				case MemoryHudMenuAction::AdjustScale:
-					line(y, RGB(180, 220, 255), UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
-					y += lh + 8;
-					break;
-				default:
-					break;
-				}
-			}
-			const int bridge = MemoryHudBridgeState();
-			int statusY = y + 8;
-			if (!g_engine || !EngInGame())
-				statusY = SurfWrapDesign(statusY, RGB(248, 194, 88), UiText(UiId::Text_a6da95fb, L"    状态：进入地图后读取游戏缓存和实体；菜单预览使用示例数据"), MenuHintGap());
-			else if (bridge == 2)
-				statusY = SurfWrapDesign(statusY, RGB(255, 86, 72), UiText(UiId::Text_01433a34, L"    状态：游戏缓存接口不可用；AV 和实体数据仍可独立显示"), MenuHintGap());
-			else if (bridge == 1)
-				statusY = SurfWrapDesign(statusY, RGB(80, 230, 145), UiText(UiId::Text_96d1fdb9, L"    状态：游戏缓存接口已就绪"), MenuHintGap());
-			else
-				statusY = SurfWrapDesign(statusY, cMuted, UiText(UiId::Text_3e5b1316, L"    状态：开启 HUD 或自动清理后读取游戏接口"), MenuHintGap());
-			statusY = SurfWrapDesign(statusY, cMuted, UiText(UiId::Text_897126ba, L"    DC=缓存用量/上限  AV=剩余虚拟地址空间  ENTS=当前客户端实体数"), MenuHintGap());
-			int memoryHintY = SurfWrapDesign(statusY, RGB(248, 194, 88), UiText(UiId::MemoryCacheExplain,
-				L"    锁定：受保护、不可回收的游戏缓存；未锁定：可回收缓存，清理只处理这部分。"), MenuHintGap());
-			memoryHintY = SurfWrapDesign(memoryHintY, RGB(248, 194, 88), UiText(UiId::MemoryProcessExplain,
-				L"    实际占用：进程当前驻留的物理内存；私有提交：进程独占的已提交内存，可位于物理内存或分页文件。"), MenuHintGap());
-			SurfWrapDesign(memoryHintY, RGB(248, 194, 88), UiText(UiId::MemoryLargestExplain,
-				L"    最大连续内存：最大的连续空闲虚拟地址块；过小可能使大块内存分配失败，不等于剩余总量。"), MenuHintGap());
-			footerNav();
+			MemoryHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
 		}
 		if (g_menuPage == kMenuPageSiPresenceHud) {
 			swprintf_s(buf, 192, UiText(UiId::Text_0dfdd98a, L"在场特感数量 HUD  v%s"), SKEETO_VERSION_W);
@@ -24089,49 +23614,7 @@ static void MenuPaintEngine() {
 			footerNav();
 		}
 		if (g_menuPage == kMenuPageHoldSemiSetup) {
-			swprintf_s(buf, 192, UiText(UiId::TextHoldSemiSetupPage, L"按住连发设置  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 60;
-			for (int i = 0; i < HoldSemiMenuCount(); ++i) {
-				const HoldSemiMenuItem& item = kHoldSemiMenuItems[i];
-				COLORREF color = cMuted;
-				buf[0] = 0;
-				switch (item.action) {
-				case HoldSemiMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(item.id, item.text), onoff(g_optClientHoldSemiFire));
-					color = col(g_optClientHoldSemiFire);
-					break;
-				case HoldSemiMenuAction::CycleRate:
-					swprintf_s(buf, 192, UiText(item.id, item.text),
-						(unsigned)HoldSemiCycleBaseMs(),
-						(unsigned)(HoldSemiCycleBaseMs() + HoldSemiCycleSpanMs()));
-					color = cText;
-					break;
-				case HoldSemiMenuAction::ToggleAac:
-					swprintf_s(buf, 192, UiText(item.id, item.text), onoff(g_optClientHoldSemiAac));
-					color = col(g_optClientHoldSemiAac);
-					break;
-				default:
-					break;
-				}
-				line(y, color, buf); y += MenuDesignLineH();
-				if (item.action == HoldSemiMenuAction::Toggle)
-					y = SurfWrapDesign(y, cHint, UiText(UiId::TextHoldSemiSetupHint, L"    只对「按一次打一发」的枪生效；打包、灌油等长按操作与全自动武器完全不受影响。"), MenuHintGap());
-				else if (item.action == HoldSemiMenuAction::CycleRate)
-					y = SurfWrapDesign(y, cHint, UiText(UiId::TextHoldSemiRateHint, L"    按 2 循环切换档位。"), MenuHintGap());
-				else if (item.action == HoldSemiMenuAction::ToggleAac)
-					y = SurfWrapDesign(y, cHint, UiText(UiId::TextHoldSemiAacHint, L"    AAC默认关闭。开启后按下至少保持150ms，松开至少48ms，过快档位受限；上方档位显示实际按下周期，完整点击还需加上松开时间。"), MenuHintGap());
-			}
-			int wy = y + 8;
-			wy = SurfWrapDesign(wy, RGB(255, 100, 100),
-				UiText(UiId::TextHoldSemiWarn1, L"    注意：有的服务器使用自行修改过的 LAC 插件，或更严格的检测方式（例如 xlk、58 等）。"), MenuHintGap());
-			wy = SurfWrapDesign(wy, RGB(255, 100, 100),
-				UiText(UiId::TextHoldSemiWarn2, L"    在上述服务器上不建议使用本功能；确需使用时请选择更安全的触发周期（档位越靠后越保守）。"), MenuHintGap());
-			wy = SurfWrapDesign(wy, RGB(255, 100, 100),
-				UiText(UiId::TextHoldSemiWarn3, L"    所有档位保留随机抖动。AAC仅降低合成点击的频率与短脉冲风险，不保证免检测或免封禁；开启AAC后仍须遵守服务器规则。"), MenuHintGap());
-			wy = SurfWrapDesign(wy, RGB(255, 220, 80), UiText(UiId::HoldSemiCommandHint, L"    控制台：skeeto_hold_semiauto 0 关闭 / 1 开启 / status 查看状态；不带参数查看状态。"), MenuHintGap());
-			footerNav();
+			HoldSemiMenuPaint(line, rule, footerNav, cTitle, cText, cHint);
 		}
 		if (g_menuPage == kMenuPageDissolveSetup) {
 			swprintf_s(buf, 192, UiText(UiId::DissolveSetupTitle, L"尸体粒子消散设置  v%s"), SKEETO_VERSION_W);
@@ -24379,6 +23862,10 @@ static void MenuAdjustCurrentPage(int dir) {
 	if (g_menuPage==kMenuPagePluginPage) {PluginMenuAdjust(dir);return;}
 	if (NativeUiMenuTarget(g_menuPage)>=0) {NativeUiMenuAdjust(NativeUiMenuTarget(g_menuPage),dir);return;}
 	if (g_menuPage == kMenuPageViewModel) { ViewModelMenuAdjust(dir); return; }
+	if (NetGraphHudMenuAdjust(dir)) return;
+	if (MemoryHudMenuAdjust(dir)) return;
+	if (ClockHudMenuAdjust(dir)) return;
+	if (FpbMenuAdjust(dir)) return;
 	if (RadarMenuPage(g_menuPage)) { RadarMenuAdjust(dir); return; }
 	if (g_menuPage == kMenuPageNavigation || g_menuPage == kMenuPageNavDisplay
 		|| g_menuPage == kMenuPageNavRoute || g_menuPage == kMenuPageNavSupplies
@@ -24436,11 +23923,6 @@ static void MenuAdjustCurrentPage(int dir) {
 	if (g_menuPage == kMenuPageElimHud) {
 		if (MenuShiftHeld()) MenuAdjustElimFont(dir * kHudFontStep);
 		else MenuBumpHudScale(&g_elimScale, dir * kHudScaleStep);
-		return;
-	}
-	if (g_menuPage == kMenuPageWorldClock) {
-		if (MenuShiftHeld()) MenuAdjustClockFont(dir * kHudFontStep);
-		else MenuBumpHudScale(&g_clockScale, dir * kHudScaleStep);
 		return;
 	}
 	if (g_menuPage == kMenuPageSpeed) {
@@ -24724,31 +24206,6 @@ static void MenuAdjustCurrentPage(int dir) {
 		} else MenuBumpHudScale(&g_killStreakHudScale, dir * kHudScaleStep);
 		return;
 	}
-	if (g_menuPage == kMenuPageNetGraphHud) {
-		if (MenuShiftHeld()) {
-			g_netGraphHudFont = ClampAdd(g_netGraphHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-			g_netGraphHudLayoutFont = g_netGraphHudFont;
-			NetGraphHudInvalidateFont();
-			SaveSettings();
-		} else MenuBumpHudScale(&g_netGraphHudScale, dir * kHudScaleStep);
-		return;
-	}
-	if (g_menuPage == kMenuPageCacheOffload && g_optCacheOffload) {
-		if (MenuShiftHeld()) {
-			g_cacheHudFont = ClampAdd(g_cacheHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-			CacheOffloadHudInvalidateFont(); SaveSettings();
-		} else MenuBumpHudScale(&g_cacheHudScale, dir * kHudScaleStep);
-		return;
-	}
-	if (g_menuPage == kMenuPageMemoryHud) {
-		if (MenuShiftHeld()) {
-			g_memoryHudFont = ClampAdd(g_memoryHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-			g_memoryHudLayoutFont = g_memoryHudFont;
-			MemoryHudInvalidateFont();
-			SaveSettings();
-		} else MenuBumpHudScale(&g_memoryHudScale, dir * kHudScaleStep);
-		return;
-	}
 	if (g_menuPage == kMenuPageSiPresenceHud) {
 		if (MenuShiftHeld()) {
 			g_siPresenceHudFont = ClampAdd(g_siPresenceHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
@@ -24799,24 +24256,6 @@ static void MenuAdjustCurrentPage(int dir) {
 	}
 	if (g_menuPage == kMenuPageFreeCam) {
 		g_freeCamSpeed = skeeto_freecam::ClampSpeed(g_freeCamSpeed + dir * 50);
-		SaveSettings();
-		return;
-	}
-	if (g_menuPage == kMenuPageFpbPos) {
-		float* slot = g_fpbAdjustSel == 1 ? &g_fpb.right : (g_fpbAdjustSel == 2 ? &g_fpb.up : &g_fpb.forward);
-		*slot = skeeto_fpb::ClampAxis(*slot + dir * g_fpb.step);
-		skeeto_fpb::Normalize(g_fpb);
-		FpbResetTrack();
-		SaveSettings();
-		return;
-	}
-	if (g_menuPage == kMenuPageFpbDynamic) {
-		if (g_fpbDynAdjustSel == 1)
-			g_fpb.yawTrim = skeeto_fpb::ClampRange(g_fpb.yawTrim + dir * 5.f, -40.f, 40.f, 0.f);
-		else
-			g_fpb.fallbackEyeHeight = skeeto_fpb::ClampRange(g_fpb.fallbackEyeHeight + dir * 1.f, -8.f, 24.f, 5.f);
-		skeeto_fpb::Normalize(g_fpb);
-		FpbResetTrack();
 		SaveSettings();
 		return;
 	}
@@ -28336,6 +27775,12 @@ static void MenuProcessKeyImpl(int digit) {
 		return;
 	}
 	if (g_menuPage == kMenuPageViewModel) { ViewModelMenuKey(digit); return; }
+	if (NetGraphHudMenuKey(digit)) return;
+	if (MemoryHudMenuKey(digit)) return;
+	if (ClockHudMenuKey(digit)) return;
+	if (HoldSemiMenuKey(digit)) return;
+	if (TpsAimMenuKey(digit)) return;
+	if (FpbMenuKey(digit)) return;
 	// 翻页用 </>（在 MenuPollPaintKeys 处理），这里只处理数字选项
 
 	if (g_menuPage == kMenuPageRoot) {
@@ -28843,14 +28288,6 @@ static void MenuProcessKeyImpl(int digit) {
 		LastMusicApplyMenuAction(item->action);
 		SaveSettings();MenuMarkDirty();return;
 	}
-	if (g_menuPage == kMenuPageTpsAim) {
-		if (digit==0) { g_menuPage=kMenuPageSkeetoScript; g_menuSub=1; MenuMarkDirty(); return; }
-		if (digit==1) TpsAimToggleEnabled();
-		else if (digit==2) TpsAimToggleAac();
-		else return;
-		SaveSettings(); MenuMarkDirty(); EngClientCmd("play buttons/button14");
-		return;
-	}
 	if (g_menuPage == kMenuPageGunFeel) {
 		if (digit == 0) {
 			g_menuPage = kMenuPageCombatVisual;
@@ -29239,129 +28676,6 @@ static void MenuProcessKeyImpl(int digit) {
 				return;
 			}
 			FreeCamToggleFlying();
-			break;
-		default:
-			return;
-		}
-		SaveSettings();
-		MenuMarkDirty();
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-	if (g_menuPage == kMenuPageFpb || g_menuPage == kMenuPageFpbDynamic
-		|| g_menuPage == kMenuPageFpbPos || g_menuPage == kMenuPageFpbDiag) {
-		if (digit == 0) {
-			if (g_menuPage == kMenuPageFpb) {
-				g_menuPage = kMenuPageSkeetoScript;
-				g_menuSub = 2;
-				g_menuPagePrev = kMenuPageSkeetoScript;
-			} else {
-				g_menuPage = kMenuPageFpb;
-				g_menuSub = 0;
-				g_menuPagePrev = kMenuPageFpb;
-			}
-			g_fpbMenuNote[0] = 0;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		if (g_menuPage == kMenuPageFpbDiag) return;
-		const FpbMenuItem* item = FpbMenuItemAt(g_menuPage, digit);
-		if (!item) return;
-		switch (item->action) {
-		case FpbMenuAction::Toggle:
-			g_fpb.enabled = !g_fpb.enabled;
-			if (!g_fpb.enabled) FpbEndSession();
-			break;
-		case FpbMenuAction::HideHead:
-			g_fpb.hideHead = !g_fpb.hideHead;
-			break;
-		case FpbMenuAction::HideArms:
-			g_fpb.hideArms = !g_fpb.hideArms;
-			break;
-		case FpbMenuAction::TpCompat:
-			g_fpb.thirdPersonCompat = !g_fpb.thirdPersonCompat;
-			g_fpbViewLatch.Reset();
-			break;
-		case FpbMenuAction::HideLadder:
-			g_fpb.hideOnLadder = !g_fpb.hideOnLadder;
-			break;
-		case FpbMenuAction::OpenDynamic:
-			g_menuPage = kMenuPageFpbDynamic;
-			g_menuSub = 0;
-			g_menuPagePrev = kMenuPageFpbDynamic;
-			g_fpbMenuNote[0] = 0;
-			EngClientCmd("play buttons/button14");
-			MenuMarkDirty();
-			return;
-		case FpbMenuAction::OpenPos:
-			g_menuPage = kMenuPageFpbPos;
-			g_menuSub = 0;
-			g_menuPagePrev = kMenuPageFpbPos;
-			EngClientCmd("play buttons/button14");
-			MenuMarkDirty();
-			return;
-		case FpbMenuAction::OpenDiag:
-			g_menuPage = kMenuPageFpbDiag;
-			g_menuSub = 0;
-			g_menuPagePrev = kMenuPageFpbDiag;
-			EngClientCmd("play buttons/button14");
-			MenuMarkDirty();
-			return;
-		case FpbMenuAction::DynamicToggle:
-			g_fpb.dynamicAnchor = !g_fpb.dynamicAnchor;
-			FpbResetTrack();
-			break;
-		case FpbMenuAction::FollowYaw:
-			g_fpb.followCameraYaw = !g_fpb.followCameraYaw;
-			FpbResetTrack();
-			break;
-		case FpbMenuAction::FallbackEye:
-			g_fpbDynAdjustSel = 0;
-			break;
-		case FpbMenuAction::YawTrim:
-			g_fpbDynAdjustSel = 1;
-			break;
-		case FpbMenuAction::BindModel:
-			if (g_fpbStudio.modelName[0]
-				&& skeeto_fpb::StoreForModel(g_fpbProfiles, g_fpb, g_fpbStudio.modelName, g_fpbStudio.checksum)) {
-				FpbSaveProfiles();
-				wcsncpy_s(g_fpbMenuNote, _countof(g_fpbMenuNote),
-					UiText(UiId::FpbBindOk, L"已绑定到本 MOD，并写入 skeeto/fpb/profiles.ini"), _TRUNCATE);
-				FpbResetTrack();
-			} else {
-				wcsncpy_s(g_fpbMenuNote, _countof(g_fpbMenuNote),
-					UiText(UiId::FpbBindFail, L"未识别到本机 MOD，或校准槽已满"), _TRUNCATE);
-			}
-			break;
-		case FpbMenuAction::EraseModel:
-			if (g_fpbStudio.modelName[0]
-				&& skeeto_fpb::EraseForModel(g_fpbProfiles, g_fpbStudio.modelName, g_fpbStudio.checksum)) {
-				FpbSaveProfiles();
-				wcsncpy_s(g_fpbMenuNote, _countof(g_fpbMenuNote),
-					UiText(UiId::FpbEraseOk, L"已从 skeeto/fpb/profiles.ini 清除本 MOD 校准"), _TRUNCATE);
-				FpbResetTrack();
-			} else {
-				wcsncpy_s(g_fpbMenuNote, _countof(g_fpbMenuNote),
-					UiText(UiId::FpbEraseFail, L"本 MOD 没有独立校准"), _TRUNCATE);
-			}
-			break;
-		case FpbMenuAction::Forward:
-			g_fpbAdjustSel = 0;
-			break;
-		case FpbMenuAction::Right:
-			g_fpbAdjustSel = 1;
-			break;
-		case FpbMenuAction::Up:
-			g_fpbAdjustSel = 2;
-			break;
-		case FpbMenuAction::Step:
-			g_fpb.step = (g_fpb.step == 0.5f) ? 1.f : (g_fpb.step == 1.f ? 5.f : 0.5f);
-			skeeto_fpb::Normalize(g_fpb);
-			break;
-		case FpbMenuAction::ResetPos:
-			g_fpb.forward = g_fpb.right = g_fpb.up = 0.f;
-			skeeto_fpb::Normalize(g_fpb);
-			FpbResetTrack();
 			break;
 		default:
 			return;
@@ -31331,36 +30645,6 @@ static void MenuProcessKeyImpl(int digit) {
 		return;
 	}
 
-	if (g_menuPage == kMenuPageWorldClock) {
-		if (digit == 0) {
-			g_menuPage = 11;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const PosScaleHudMenuItem* item = SinglePageMenuItemAt(kWorldClockMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case PosScaleHudMenuAction::Toggle:
-			g_optClock = !g_optClock;
-			break;
-		case PosScaleHudMenuAction::AdjustScale:
-			g_clockScale = CycleStep(g_clockScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			g_clockScale = HudClampScale(g_clockScale);
-			break;
-		case PosScaleHudMenuAction::ResetPosition:
-			ClockResetPos();
-			break;
-		default:
-			return;
-		}
-		ClampClockHud();
-		SaveSettings();
-		Log("menu: clock=%d align=%d ox=%d oy=%d font=%d",
-			g_optClock ? 1 : 0, g_clockAlign, g_clockOffX, g_clockOffY, g_clockFont);
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-
 	if (g_menuPage == kMenuPageSpeed) {
 		if (digit == 0) {
 			g_menuPage = 11;
@@ -31682,92 +30966,6 @@ static void MenuProcessKeyImpl(int digit) {
 		SaveSettings();
 		Log("menu: caphud=%d ox=%d oy=%d font=%d",
 			g_capHudSettings.enabled ? 1 : 0, g_capHudSettings.offsetX, g_capHudSettings.offsetY, g_capHudSettings.font);
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-
-	if (g_menuPage == kMenuPageNetGraphHud) {
-		if (digit == 0) {
-			g_menuPage = 11;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const NetGraphHudMenuItem* item = SinglePageMenuItemAt(kNetGraphHudMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case NetGraphHudMenuAction::Toggle:
-			g_optNetGraphHud = !g_optNetGraphHud;
-			NetGraphHudApplyVanilla(g_optNetGraphHud);
-			if (!g_optNetGraphHud) {
-				NetGraphHudClearSample();
-			}
-			break;
-		case NetGraphHudMenuAction::CycleDetail:
-			g_netGraphHudDetail = g_netGraphHudDetail ? 0 : 1;
-			break;
-		case NetGraphHudMenuAction::AdjustScale:
-			g_netGraphHudScale = CycleStep(g_netGraphHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			g_netGraphHudScale = HudClampScale(g_netGraphHudScale);
-			break;
-		case NetGraphHudMenuAction::ResetPosition:
-			g_netGraphHudAlign = 0;
-			g_netGraphHudAbs = false;
-			g_netGraphHudOffX = 24;
-			g_netGraphHudOffY = 72;
-			break;
-		default:
-			return;
-		}
-		ClampNetGraphHud();
-		SaveSettings();
-		Log("menu: netgraphhud=%d detail=%d ox=%d oy=%d font=%d scale=%d",
-			g_optNetGraphHud ? 1 : 0, g_netGraphHudDetail, g_netGraphHudOffX, g_netGraphHudOffY,
-			g_netGraphHudFont, g_netGraphHudScale);
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-
-	if (g_menuPage == kMenuPageMemoryHud) {
-		if (digit == 0) {
-			g_menuPage = 11;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const MemoryHudMenuItem* item = SinglePageMenuItemAt(kMemoryHudMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case MemoryHudMenuAction::Toggle:
-			g_optMemoryHud = !g_optMemoryHud;
-			MemoryHudBumpSample();
-			if (!g_optMemoryHud && !g_optClientAutoClearDatacache) MemoryHudClearSample();
-			break;
-		case MemoryHudMenuAction::AdjustScale:
-			g_memoryHudScale = CycleStep(g_memoryHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			g_memoryHudScale = HudClampScale(g_memoryHudScale);
-			break;
-		case MemoryHudMenuAction::ResetPosition:
-			g_memoryHudAlign = 0;
-			g_memoryHudAbs = false;
-			g_memoryHudOffX = 24;
-			g_memoryHudOffY = 168;
-			break;
-		case MemoryHudMenuAction::CycleStyle:
-			g_memoryHudStyle = g_memoryHudStyle ? 0 : 1;
-			break;
-		case MemoryHudMenuAction::CycleInfo:
-			g_memoryHudInfo = g_memoryHudInfo ? 0 : 1;
-			MemoryHudBumpSample();
-			if (!g_memoryHudInfo) MemoryHudSetScanWanted(false);
-			break;
-		default:
-			return;
-		}
-		ClampMemoryHud();
-		SaveSettings();
-		Log("menu: memoryHud=%d style=%d ox=%d oy=%d font=%d scale=%d bridge=%d",
-			g_optMemoryHud ? 1 : 0, g_memoryHudStyle, g_memoryHudOffX, g_memoryHudOffY,
-			g_memoryHudFont, g_memoryHudScale,
-			MemoryHudBridgeState());
 		EngClientCmd("play buttons/button14");
 		return;
 	}
@@ -32144,33 +31342,6 @@ static void MenuProcessKeyImpl(int digit) {
 		return;
 	}
 
-	if (g_menuPage == kMenuPageHoldSemiSetup) {
-		if (digit == 0) {
-			g_menuPage = kMenuPageSkeetoScript;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const HoldSemiMenuItem* item = HoldSemiMenuItemAt(digit);
-		if (!item) return;
-		switch (item->action) {
-		case HoldSemiMenuAction::Toggle:
-			g_optClientHoldSemiFire = !g_optClientHoldSemiFire;
-			break;
-		case HoldSemiMenuAction::CycleRate:
-			g_holdSemiRate = (g_holdSemiRate + 1) % kHoldSemiRateCount;
-			break;
-		case HoldSemiMenuAction::ToggleAac:
-			g_optClientHoldSemiAac = !g_optClientHoldSemiAac;
-			break;
-		}
-		SaveSettings();
-		MenuMarkDirty();
-		Log("menu: holdSemi setup on=%d aac=%d rate=%d base=%u",
-			g_optClientHoldSemiFire ? 1 : 0, g_optClientHoldSemiAac ? 1 : 0, g_holdSemiRate,
-			(unsigned)HoldSemiCycleBaseMs());
-		EngClientCmd("play buttons/button14");
-		return;
-	}
 
 
 	if (g_menuPage == kMenuPageTabBoard) {

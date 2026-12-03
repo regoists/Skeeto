@@ -1,5 +1,8 @@
 #include "skeeto_tps_aim.h"
 #include "skeeto_tps_aim_externs.h"
+#include "skeeto_engine_helpers.h"
+#include "skeeto_menu_pages.h"
+#include "skeeto_proxy_bridge.h"
 #include "skeeto_tps_aim_aac.h"
 #include "skeeto_freecam_fpb.h"
 #include "skeeto_proxy_bridge.h"
@@ -772,4 +775,21 @@ void SkCmd_TpsAim(int* cmd) {
         MenuMarkDirty();
     }
     TpsAimRequestReport();
+}
+
+bool TpsAimMenuKey(int digit) {
+	if (g_menuPage != kMenuPageTpsAim) return false;
+	if (digit == 0) {
+		g_menuPage = kMenuPageSkeetoScript;
+		g_menuSub = 1;
+		MenuMarkDirty();
+		return true;
+	}
+	if (digit == 1) TpsAimToggleEnabled();
+	else if (digit == 2) TpsAimToggleAac();
+	else return false;
+	SaveSettings();
+	MenuMarkDirty();
+	EngClientCmd("play buttons/button14");
+	return true;
 }

@@ -1,4 +1,5 @@
 #include "skeeto_viewmodel_runtime.h"
+#include "skeeto_menu_pages.h"
 
 #include "skeeto_proxy_bridge.h"
 #include "skeeto_engine_helpers.h"

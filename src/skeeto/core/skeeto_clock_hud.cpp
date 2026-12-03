@@ -8,6 +8,8 @@
 #include "skeeto_runtime.h"
 #include "skeeto_ui_text.h"
 #include "skeeto_menu_pages.h"
+#include "skeeto_menu_page.h"
+#include "skeeto_clock_hud_menu.h"
 #include <Windows.h>
 #include <atomic>
 #include <cstdio>
@@ -216,3 +218,58 @@ struct ClockSettingsReg {
 	}
 };
 static ClockSettingsReg g_clockSettingsReg;
+
+int ClockHudMenuPageCount() {
+	return MenuPageCountForItems(SinglePageMenuItemCount(kClockHudMenuItems));
+}
+
+static void ClockHudMenuAdjustFont(int delta) {
+	g_clockFont += delta;
+	ClampClockHud();
+	ClockInvalidateFont();
+	SaveSettings();
+	Log("menu: clockFont=%d", g_clockFont);
+	EngClientCmd("play buttons/button14");
+}
+
+bool ClockHudMenuKey(int digit) {
+	if (g_menuPage != kMenuPageWorldClock) return false;
+	if (digit == 0) {
+		g_menuPage = 11;
+		EngClientCmd("play buttons/button11");
+		return true;
+	}
+	const ClockHudMenuItem* item = SinglePageMenuItemAt(kClockHudMenuItems, g_menuSub, digit);
+	if (!item) return false;
+	switch (item->action) {
+	case ClockHudMenuAction::Toggle:
+		g_optClock = !g_optClock;
+		break;
+	case ClockHudMenuAction::AdjustScale:
+		g_clockScale = MenuHudScaleCycle(g_clockScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
+		g_clockScale = HudClampScale(g_clockScale);
+		break;
+	case ClockHudMenuAction::ResetPosition:
+		ClockResetPos();
+		break;
+	default:
+		return false;
+	}
+	ClampClockHud();
+	SaveSettings();
+	Log("menu: clock=%d align=%d ox=%d oy=%d font=%d",
+		g_optClock ? 1 : 0, g_clockAlign, g_clockOffX, g_clockOffY, g_clockFont);
+	EngClientCmd("play buttons/button14");
+	return true;
+}
+
+bool ClockHudMenuAdjust(int dir) {
+	if (g_menuPage != kMenuPageWorldClock) return false;
+	if (MenuFontAdjustHeld()) ClockHudMenuAdjustFont(dir * kHudFontStep);
+	else {
+		g_clockScale = ClampAdd(g_clockScale, dir * kHudScaleStep, kHudScaleMin, kHudScaleMax);
+		g_clockScale = HudClampScale(g_clockScale);
+		SaveSettings();
+	}
+	return true;
+}

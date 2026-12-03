@@ -31,6 +31,8 @@ void TpsAimSetEnabled(bool on);
 void TpsAimSetAac(bool on);
 bool TpsAimToggleEnabled();
 bool TpsAimToggleAac();
+
+bool TpsAimMenuKey(int digit);
 void TpsAimSettingsResetDefaults();
 void TpsAimRequestReset();
 void TpsAimOnPlayerLifecycle(int userid);

@@ -74,6 +74,7 @@
     <ClCompile Include="core\skeeto_director_phase_hud.cpp" />
     <ClCompile Include="core\skeeto_killstreak_hud.cpp" />
     <ClCompile Include="core\skeeto_netgraph_hud.cpp" />
+    <ClCompile Include="core\skeeto_fpb_menu.cpp" />
     <ClCompile Include="core\skeeto_clock_hud.cpp" />
     <ClCompile Include="core\skeeto_overlay_window.cpp" />
     <ClCompile Include="core\skeeto_xhair_window.cpp" />

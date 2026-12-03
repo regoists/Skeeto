@@ -43,3 +43,7 @@ void FpbResetTrack();
 bool FpbLoadProfiles();
 bool FpbSaveProfiles();
 void SkCmd_FreeCam(int* cmd);
+
+int FpbMenuPageCount(int page);
+bool FpbMenuKey(int digit);
+bool FpbMenuAdjust(int dir);

@@ -8,6 +8,8 @@
 #include "skeeto_runtime.h"
 #include "skeeto_ui_text.h"
 #include "skeeto_menu_pages.h"
+#include "skeeto_menu_page.h"
+#include "skeeto_netgraph_hud_menu.h"
 #include "skeeto_no_corpse.h"
 #include <Windows.h>
 #include <atomic>
@@ -322,3 +324,62 @@ struct NetGraphSettingsReg {
 	}
 };
 static NetGraphSettingsReg g_netGraphSettingsReg;
+
+int NetGraphHudMenuPageCount() {
+	return MenuPageCountForItems(SinglePageMenuItemCount(kNetGraphHudMenuItems));
+}
+
+bool NetGraphHudMenuKey(int digit) {
+	if (g_menuPage != kMenuPageNetGraphHud) return false;
+	if (digit == 0) {
+		g_menuPage = 11;
+		EngClientCmd("play buttons/button11");
+		return true;
+	}
+	const NetGraphHudMenuItem* item = SinglePageMenuItemAt(kNetGraphHudMenuItems, g_menuSub, digit);
+	if (!item) return false;
+	switch (item->action) {
+	case NetGraphHudMenuAction::Toggle:
+		g_optNetGraphHud = !g_optNetGraphHud;
+		NetGraphHudApplyVanilla(g_optNetGraphHud);
+		if (!g_optNetGraphHud) NetGraphHudClearSample();
+		break;
+	case NetGraphHudMenuAction::CycleDetail:
+		g_netGraphHudDetail = g_netGraphHudDetail ? 0 : 1;
+		break;
+	case NetGraphHudMenuAction::AdjustScale:
+		g_netGraphHudScale = MenuHudScaleCycle(g_netGraphHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
+		g_netGraphHudScale = HudClampScale(g_netGraphHudScale);
+		break;
+	case NetGraphHudMenuAction::ResetPosition:
+		g_netGraphHudAlign = 0;
+		g_netGraphHudAbs = false;
+		g_netGraphHudOffX = 24;
+		g_netGraphHudOffY = 72;
+		break;
+	default:
+		return false;
+	}
+	ClampNetGraphHud();
+	SaveSettings();
+	Log("menu: netgraphhud=%d detail=%d ox=%d oy=%d font=%d scale=%d",
+		g_optNetGraphHud ? 1 : 0, g_netGraphHudDetail, g_netGraphHudOffX, g_netGraphHudOffY,
+		g_netGraphHudFont, g_netGraphHudScale);
+	EngClientCmd("play buttons/button14");
+	return true;
+}
+
+bool NetGraphHudMenuAdjust(int dir) {
+	if (g_menuPage != kMenuPageNetGraphHud) return false;
+	if (MenuFontAdjustHeld()) {
+		g_netGraphHudFont = ClampAdd(g_netGraphHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
+		g_netGraphHudLayoutFont = g_netGraphHudFont;
+		NetGraphHudInvalidateFont();
+		SaveSettings();
+	} else {
+		g_netGraphHudScale = ClampAdd(g_netGraphHudScale, dir * kHudScaleStep, kHudScaleMin, kHudScaleMax);
+		g_netGraphHudScale = HudClampScale(g_netGraphHudScale);
+		SaveSettings();
+	}
+	return true;
+}

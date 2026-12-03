@@ -111,7 +111,7 @@ TABLES = {
     "kWitchHpHudMenuItems": "kMenuPageWitchHpHud",
     "kInteractHudMenuItems": "kMenuPageInteractHud",
     "kShoveHudMenuItems": "kMenuPageShoveHud",
-    "kWorldClockMenuItems": "kMenuPageWorldClock",
+    "kClockHudMenuItems": "kMenuPageWorldClock",
     "kSpeedMenuItems": "kMenuPageSpeed",
     "kRoundTimerMenuItems": "kMenuPageRoundTimer",
     "kMapProgressHudMenuItems": "kMenuPageMapProgressHud",
@@ -160,7 +160,7 @@ CATALOG_EXCLUDE = frozenset({
     "kFriendlyFireHudMenuItems", "kSiAggroHudMenuItems",
     "kWitchRageHudMenuItems", "kBossDmgBoardHudMenuItems", "kIgniteHudMenuItems",
     "kWitchHpHudMenuItems", "kInteractHudMenuItems", "kShoveHudMenuItems",
-    "kWorldClockMenuItems", "kSpeedMenuItems", "kRoundTimerMenuItems",
+    "kClockHudMenuItems", "kSpeedMenuItems", "kRoundTimerMenuItems",
     "kMapProgressHudMenuItems", "kRescueProgressHudMenuItems",
     "kFinaleHudMenuItems", "kItemHudMenuItems", "kDirectorHudMenuItems",
     "kHideVanillaHudMenuItems", "kExtraAmmoHudMenuItems",
@@ -402,6 +402,10 @@ def flatten_proxy_source():
         path = CORE / extra
         if path.exists():
             chunks.append(expand(path))
+    for menu_header in sorted(CORE.glob("skeeto_*_menu.h")):
+        if menu_header.name == "skeeto_nativeui_menu.h":
+            continue
+        chunks.append(menu_header.read_text(encoding="utf-8-sig"))
     return "\n".join(chunks)
 
 
@@ -456,7 +460,7 @@ def build():
         raw.append({'page': page, 'sub': sub, 'row': row, 'id': ident, 'label_zh':name,'label_en':en,'hint':hint,'action':action,'target':target,'primary':primary})
     declarations = {
         m[2]: m[1]
-        for m in re.finditer(r'(?:static\s+)?(?:constexpr|const)\s+(\w+)\s+(k\w+)\[\]\s*=\s*\{', source)
+        for m in re.finditer(r'(?:static\s+|inline\s+)?(?:constexpr|const)\s+(\w+)\s+(k\w+)\[\]\s*=\s*\{', source)
     }
     unmapped={name for name,kind in declarations.items() if kind.endswith('MenuItem') and name not in TABLES}
     if unmapped:raise ValueError('Register new numbered-menu tables: '+', '.join(sorted(unmapped)))

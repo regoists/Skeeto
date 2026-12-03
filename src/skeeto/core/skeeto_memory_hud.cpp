@@ -2,8 +2,11 @@
 
 #include "skeeto_engine_helpers.h"
 #include "skeeto_host.h"
+#include "skeeto_memory_hud_menu.h"
 #include "skeeto_memory_si_settings.h"
+#include "skeeto_menu_page.h"
 #include "skeeto_menu_pages.h"
+#include "skeeto_proxy_bridge.h"
 #include "skeeto_runtime.h"
 #include "skeeto_surf_helpers.h"
 #include "skeeto_ui_text.h"
@@ -570,4 +573,68 @@ void MemoryHudRequestManualClear() {
 
 void MemoryHudBumpSample() {
 	g_memoryHudSampleAt = 0;
+}
+
+int MemoryHudMenuPageCount() {
+	return MenuPageCountForItems(SinglePageMenuItemCount(kMemoryHudMenuItems));
+}
+
+bool MemoryHudMenuKey(int digit) {
+	if (g_menuPage != kMenuPageMemoryHud) return false;
+	if (digit == 0) {
+		g_menuPage = 11;
+		EngClientCmd("play buttons/button11");
+		return true;
+	}
+	const MemoryHudMenuItem* item = SinglePageMenuItemAt(kMemoryHudMenuItems, g_menuSub, digit);
+	if (!item) return false;
+	switch (item->action) {
+	case MemoryHudMenuAction::Toggle:
+		g_optMemoryHud = !g_optMemoryHud;
+		MemoryHudBumpSample();
+		if (!g_optMemoryHud && !g_optClientAutoClearDatacache) MemoryHudClearSample();
+		break;
+	case MemoryHudMenuAction::AdjustScale:
+		g_memoryHudScale = MenuHudScaleCycle(g_memoryHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
+		g_memoryHudScale = HudClampScale(g_memoryHudScale);
+		break;
+	case MemoryHudMenuAction::ResetPosition:
+		g_memoryHudAlign = 0;
+		g_memoryHudAbs = false;
+		g_memoryHudOffX = 24;
+		g_memoryHudOffY = 168;
+		break;
+	case MemoryHudMenuAction::CycleStyle:
+		g_memoryHudStyle = g_memoryHudStyle ? 0 : 1;
+		break;
+	case MemoryHudMenuAction::CycleInfo:
+		g_memoryHudInfo = g_memoryHudInfo ? 0 : 1;
+		MemoryHudBumpSample();
+		if (!g_memoryHudInfo) MemoryHudSetScanWanted(false);
+		break;
+	default:
+		return false;
+	}
+	ClampMemoryHud();
+	SaveSettings();
+	Log("menu: memoryHud=%d style=%d ox=%d oy=%d font=%d scale=%d bridge=%d",
+		g_optMemoryHud ? 1 : 0, g_memoryHudStyle, g_memoryHudOffX, g_memoryHudOffY,
+		g_memoryHudFont, g_memoryHudScale, MemoryHudBridgeState());
+	EngClientCmd("play buttons/button14");
+	return true;
+}
+
+bool MemoryHudMenuAdjust(int dir) {
+	if (g_menuPage != kMenuPageMemoryHud) return false;
+	if (MenuFontAdjustHeld()) {
+		g_memoryHudFont = ClampAdd(g_memoryHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
+		g_memoryHudLayoutFont = g_memoryHudFont;
+		MemoryHudInvalidateFont();
+		SaveSettings();
+	} else {
+		g_memoryHudScale = ClampAdd(g_memoryHudScale, dir * kHudScaleStep, kHudScaleMin, kHudScaleMax);
+		g_memoryHudScale = HudClampScale(g_memoryHudScale);
+		SaveSettings();
+	}
+	return true;
 }
