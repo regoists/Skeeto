@@ -14932,71 +14932,6 @@ static constexpr EscUiSetupItem kEscUiSetupItems[]={
 };
 static_assert(_countof(kEscUiSetupItems)==10,"ESC settings page count");
 
-enum class CombatVisualMenuAction : unsigned char {
-	OpenCampaignOutline,
-	ToggleNoCorpseSi,
-	ToggleNoCorpseCi,
-	OpenSurvivorGlow,
-	OpenSpotlight,
-	OpenForceCvar,
-	ToggleFirstPersonTracers,
-	OpenSafeMusic,
-	ToggleNativeWorldNames,
-	ToggleLaserOutline,
-	OpenInteractScan,
-	OpenGunFeel,
-	OpenFreeCam,
-};
-struct CombatVisualMenuItem {
-	UiId labelId;
-	const wchar_t* labelFallback;
-	UiId hintId;
-	const wchar_t* hintFallback;
-	UiId warningId;
-	const wchar_t* warningFallback;
-	CombatVisualMenuAction action;
-	int targetPage;
-};
-static constexpr CombatVisualMenuItem kCombatVisualMenuItems[] = {
-	{UiId::CampaignOutlineEntry, L"[1] 战役危险描边 【进入设置】", UiId{}, L"", UiId{}, L"", CombatVisualMenuAction::OpenCampaignOutline, kMenuPageCampaignOutline},
-	{UiId::Text_2e52ac0c, L"[2] 关闭特感布偶/尸体 %s", UiId::Text_64defcc3, L"    特感/Tank 死亡后不产生任何渐隐的布偶效果，杀怪体验更清爽。Skeeto 的此功能不依赖 -lv 启动项。", UiId{}, L"", CombatVisualMenuAction::ToggleNoCorpseSi, -1},
-	{UiId::Text_cf0f9d87, L"[3] 关闭普感布偶/尸体 %s", UiId::Text_66afe91b, L"    普感/Witch 死亡后不产生任何渐隐的布偶效果；用 zombie_death 精确处理，与粒子消散互斥。不依赖 -lv。", UiId{}, L"", CombatVisualMenuAction::ToggleNoCorpseCi, -1},
-	{UiId::Text_bc8f7842, L"[4] 描边颜色与渲染 【进入设置】", UiId::Text_0c2d6649, L"    分别设置八名角色的原版队友描边颜色，并可启用常驻显示", UiId{}, L"", CombatVisualMenuAction::OpenSurvivorGlow, kMenuPageSurvivorGlow},
-	{UiId::Text_12c753c0, L"[5] 聚光灯夜视 【进入设置】 %s", UiId::Text_c6035f8f, L"    在玩家周围生成柔和动态光源，照亮附近黑暗区域", UiId::Text_a495bd8e, L"    现版本采用全向动态光源实现，动态光源的性能不好，只建议高配电脑使用此选项。", CombatVisualMenuAction::OpenSpotlight, kMenuPageSpotlightVision},
-	{UiId::Text_5e4f927c, L"[6] 强制 Cvar 修改 【进入设置】", UiId::Text_cbc7ff8c, L"    仅在子菜单中启用的项目写入对应客户端 Cvar；默认全部关闭。", UiId{}, L"", CombatVisualMenuAction::OpenForceCvar, kMenuPageForceCvar},
-	{UiId::Text_a48a3e64, L"[7] 关闭枪械曳光弹 %s", UiId::Text_ce0ce477, L"    开启此项才关闭原版默认显示的第一人称枪械曳光；关闭选项时恢复原值。", UiId{}, L"", CombatVisualMenuAction::ToggleFirstPersonTracers, -1},
-	{UiId::SafeMusicEntry, L"[8] 安全屋结算音乐 【进入设置】", UiId{}, L"", UiId{}, L"", CombatVisualMenuAction::OpenSafeMusic, kMenuPageSafeMusic},
-	{UiId::NativeWorldNamesRow, L"[9] 原版人物ID常驻 %s", UiId::NativeWorldNamesHint, L"    保留原版样式，忽略遮挡、距离和准星范围；最多 8 名幸存者，写实不可用。自绘人物ID生效时优先显示自绘版本。", UiId{}, L"", CombatVisualMenuAction::ToggleNativeWorldNames, -1},
-	{UiId::LaserSightOutline, L"[1] 激光红点常驻描边 %s", UiId::LaserSightOutlineHint, L"    只描边原版模型的地上激光红点，隔墙可见。已拾取或装上武器的不描。只有存活的本地生还者能看到。默认关闭。可绑定 skeeto_laser_outline。", UiId{}, L"", CombatVisualMenuAction::ToggleLaserOutline, -1},
-	{UiId::InteractScanEntry, L"[2] 可交互物品扫描 【进入设置】", UiId::InteractScanEntryHint, L"    按下绑定键后，短暂描边周围按钮、门、动态模型和部分物理/可破坏道具。可误报。默认关闭。绑定 skeeto_interact_scan。音效与特效跟物资扫描开关一致。", UiId{}, L"", CombatVisualMenuAction::OpenInteractScan, kMenuPageInteractScan},
-	{UiId::ScriptGunFeelEntry, L"[3] 枪声听感增强，即Gunshot Feel 【进入设置】", UiId::ScriptGunFeelEntryHint, L"    保留原版开火声，再叠一层明显变调的额外枪声。冲击更高，低频更沉，短尾会再跟一声，亮瞬态更尖。与「优化听声辨位」互斥。", UiId{}, L"", CombatVisualMenuAction::OpenGunFeel, kMenuPageGunFeel},
-	{UiId::FreeCamEntry, L"[4] 自由镜头，即Free Camera 【进入设置】", UiId::FreeCamHint, L"    镜头与身体脱钩：WASD 飞行，Space 上升，Ctrl/Shift 下降，鼠标转向。实验性纯客户端视角，默认关。键盘/鼠标里绑定 skeeto_freecam。", UiId{}, L"", CombatVisualMenuAction::OpenFreeCam, kMenuPageFreeCam},
-};
-static constexpr int CombatVisualMenuItemCount() {
-	return static_cast<int>(sizeof(kCombatVisualMenuItems) / sizeof(kCombatVisualMenuItems[0]));
-}
-static constexpr bool CombatVisualMenuItemsValid() {
-	for (int i = 0; i < CombatVisualMenuItemCount(); ++i) {
-		const CombatVisualMenuItem& item = kCombatVisualMenuItems[i];
-		if ((item.action == CombatVisualMenuAction::OpenCampaignOutline
-			|| item.action == CombatVisualMenuAction::OpenSurvivorGlow
-			|| item.action == CombatVisualMenuAction::OpenSpotlight
-			|| item.action == CombatVisualMenuAction::OpenForceCvar
-			|| item.action == CombatVisualMenuAction::OpenSafeMusic
-			|| item.action == CombatVisualMenuAction::OpenGunFeel
-			|| item.action == CombatVisualMenuAction::OpenInteractScan
-			|| item.action == CombatVisualMenuAction::OpenFreeCam) != (item.targetPage >= 0)) return false;
-	}
-	return CombatVisualMenuItemCount() == 13
-		&& MenuPageCountForItems(CombatVisualMenuItemCount()) == 2;
-}
-static_assert(CombatVisualMenuItemsValid(), "combat and visual menu order/targets need review");
-static const CombatVisualMenuItem* CombatVisualMenuItemAt(int subpage, int digit) {
-	if (subpage < 0 || digit < 1 || digit > kMenuItemsPerPage) return nullptr;
-	const int index = subpage * kMenuItemsPerPage + digit - 1;
-	return index >= 0 && index < CombatVisualMenuItemCount() ? &kCombatVisualMenuItems[index] : nullptr;
-}
-
 enum class CampaignOutlineMenuAction { Car, Witch, TankBody, CarColor, WitchColor, TankBodyColor, Range };
 struct CampaignOutlineMenuItem { UiId id; const wchar_t* text; CampaignOutlineMenuAction action; };
 static constexpr CampaignOutlineMenuItem kCampaignOutlineMenuItems[] = {
@@ -16579,6 +16514,10 @@ int ThrowNoticeHudMenuPageCount();
 int FireGateHudMenuPageCount();
 void ClampUpgradeAmmoHud();
 
+#define SKEETO_CLIENT_RUNTIME_MENU_IDS 1
+#include "skeeto_combat_visual_menu.h"
+#undef SKEETO_CLIENT_RUNTIME_MENU_IDS
+
 static int MenuPageSubCount(int page) {
 	switch (page) {
 	case kMenuPageSearch: return MenuDiscoveryPageCount(page);
@@ -16591,7 +16530,7 @@ static int MenuPageSubCount(int page) {
 	case kMenuPageNavigation: return MenuPageCountForItems(NavCategoryItemCount());
 	case kMenuPageNavDisplay: return NavMenuPageCount(page);
 	case kMenuPageNavRoute: return MenuPageCountForItems(NavMenuPageRows(page, 0));
-	case kMenuPageCombatVisual: return MenuPageCountForItems(CombatVisualMenuItemCount());
+	case kMenuPageCombatVisual: return CombatVisualMenuPageCount();
 	case kMenuPageSupplyRadar: return RadarMainMenuPageCount();
 	case kMenuPageSupplyRadarItems: return MenuPageCountForItems(RadarMenuItemCount(false));
 	case kMenuPageSupplyRadarLayout: return MenuPageCountForItems(RadarMenuItemCount(true));
@@ -16752,6 +16691,7 @@ static void MenuAppendAdjust(wchar_t* buf, int cap) {
 #include "skeeto_laser_round_menu.h"
 #include "skeeto_client_dmg_num_menu.h"
 #include "skeeto_tongue_cut_menu.h"
+#include "skeeto_combat_visual_menu.h"
 #undef SKEETO_CLIENT_RUNTIME_MENU_IDS
 
 static void MenuPaintEngine() {
@@ -18052,70 +17992,7 @@ static void MenuPaintEngine() {
 			}
 			footerNav();
 		} else if (g_menuPage == kMenuPageCombatVisual) {
-			const int pages = MenuPageSubCount(g_menuPage);
-			wchar_t title[160]{};
-			swprintf_s(title, UiText(UiId::ClientCombatTitle, L"战斗增强与视听优化  v%s"), SKEETO_VERSION_W);
-			if (pages > 1) swprintf_s(buf, L"%s (%d/%d)", title, g_menuSub + 1, pages);
-			else wcscpy_s(buf, title);
-			line(10, cTitle, buf);
-			rule();
-			line(48, cHint, UiText(UiId::Text_caa31066, L"此页选项在联机服务器内也会生效"));
-			int y = 88;
-			const int lh = MenuDesignLineH();
-			for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
-				const CombatVisualMenuItem* item = CombatVisualMenuItemAt(g_menuSub, digit);
-				if (!item) break;
-				wchar_t text[192]{};
-				COLORREF color = cText;
-				switch (item->action) {
-				case CombatVisualMenuAction::ToggleNoCorpseSi:
-					swprintf_s(text, _countof(text), UiText(item->labelId, item->labelFallback), onoff(g_optClientNoCorpseSi));
-					color = col(g_optClientNoCorpseSi);
-					break;
-				case CombatVisualMenuAction::ToggleNoCorpseCi:
-					swprintf_s(text, _countof(text), UiText(item->labelId, item->labelFallback), onoff(g_optClientNoCorpseCi));
-					color = col(g_optClientNoCorpseCi);
-					break;
-				case CombatVisualMenuAction::OpenSpotlight:
-					swprintf_s(text, _countof(text), UiText(item->labelId, item->labelFallback), onoff(g_optSpotlightVision));
-					break;
-				case CombatVisualMenuAction::ToggleFirstPersonTracers:
-					swprintf_s(text, _countof(text), UiText(item->labelId, item->labelFallback), onoff(g_optClientDisableFirstPersonTracers));
-					color = col(g_optClientDisableFirstPersonTracers);
-					break;
-				case CombatVisualMenuAction::ToggleNativeWorldNames:
-					swprintf_s(text, _countof(text), UiText(item->labelId, item->labelFallback), onoff(g_optNativeWorldNames));
-					color = col(g_optNativeWorldNames);
-					break;
-				case CombatVisualMenuAction::ToggleLaserOutline:
-					swprintf_s(text, _countof(text), UiText(item->labelId, item->labelFallback), onoff(g_optLaserSightOutline));
-					color = col(g_optLaserSightOutline);
-					break;
-				case CombatVisualMenuAction::OpenCampaignOutline:
-				case CombatVisualMenuAction::OpenSurvivorGlow:
-				case CombatVisualMenuAction::OpenForceCvar:
-				case CombatVisualMenuAction::OpenSafeMusic:
-				case CombatVisualMenuAction::OpenGunFeel:
-				case CombatVisualMenuAction::OpenInteractScan:
-				case CombatVisualMenuAction::OpenFreeCam:
-					wcsncpy_s(text, _countof(text), UiText(item->labelId, item->labelFallback), _TRUNCATE);
-					break;
-				default:
-					text[0] = L'\0';
-					break;
-				}
-				MenuRenumberItem(text, _countof(text), digit);
-				line(y, color, text);
-				y += lh;
-				if (item->hintFallback[0])
-					y = SurfWrapDesign(y, cHint, UiText(item->hintId, item->hintFallback), MenuHintGap());
-				if (item->warningFallback[0])
-					y = SurfWrapDesign(y, RGB(255, 56, 56), UiText(item->warningId, item->warningFallback), MenuHintGap());
-				if (item->action == CombatVisualMenuAction::ToggleLaserOutline && g_campaignOutlineRejected)
-					y = SurfWrapDesign(y, RGB(255, 56, 56), UiText(UiId::CampaignOutlineUnavailable, L"    当前客户端描边接口核验失败，功能未生效。"), MenuHintGap());
-			}
-			footerNav();
-			pageNav(pages);
+			CombatVisualMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, onoff, col);
 		} else if (g_menuPage == kMenuPageFastLoad || g_menuPage == kMenuPageFastLoadExperiments) {
 			swprintf_s(buf,192,L"%s (%d/%d)",(g_menuPage==kMenuPageFastLoadExperiments?UiText(UiId::FastLoadExperimentsTitle,L"加载实验性选项"):UiText(UiId::FastLoadTitle,L"引擎资源加载提速（Beta）")),g_menuSub+1,MenuPageSubCount(g_menuPage));
 			line(10,cTitle,buf);rule();
@@ -25104,6 +24981,7 @@ static void MenuProcessKeyImpl(int digit) {
 	if (SpeedHudMenuKey(digit)) return;
 	if (RoundTimerHudMenuKey(digit)) return;
 	if (HitFeedbackMenuKey(digit)) return;
+	if (CombatVisualMenuKey(digit)) return;
 	if (MapProgressHudMenuKey(digit)) return;
 	if (ItemHudMenuKey(digit)) return;
 	if (ControlHudMenuKey(digit)) return;
@@ -26100,69 +25978,6 @@ static void MenuProcessKeyImpl(int digit) {
 		EngClientCmd("play buttons/button14");
 		return;
 	}
-	if (g_menuPage == kMenuPageCombatVisual) {
-		if (digit == 0) {
-			g_menuPage = 0;
-			g_menuSub = 1;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const CombatVisualMenuItem* item = CombatVisualMenuItemAt(g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case CombatVisualMenuAction::ToggleNoCorpseSi:
-			g_optClientNoCorpseSi = !g_optClientNoCorpseSi;
-			if (g_optClientNoCorpseSi) g_optClientCorpseDissolve = false;
-			Log("menu: clientNoCorpseSi=%d", g_optClientNoCorpseSi ? 1 : 0);
-			ClientUxApplyNoCorpseCvars(true);
-			if (!g_optClientNoCorpseSi) ClientUxDropNoCorpseKind(true);
-			if (!g_optClientNoCorpseSi && !g_optClientNoCorpseCi) ClientUxReleaseNoCorpseTracks();
-			SaveSettings();
-			EngClientCmd("play buttons/button14");
-			return;
-		case CombatVisualMenuAction::ToggleNoCorpseCi:
-			g_optClientNoCorpseCi = !g_optClientNoCorpseCi;
-			if (g_optClientNoCorpseCi) g_optClientCorpseDissolveCi = false;
-			Log("menu: clientNoCorpseCi=%d", g_optClientNoCorpseCi ? 1 : 0);
-			ClientUxApplyNoCorpseCvars(true);
-			if (!g_optClientNoCorpseCi) ClientUxDropNoCorpseKind(false);
-			if (!g_optClientNoCorpseSi && !g_optClientNoCorpseCi) ClientUxReleaseNoCorpseTracks();
-			SaveSettings();
-			EngClientCmd("play buttons/button14");
-			return;
-		case CombatVisualMenuAction::OpenCampaignOutline:
-		case CombatVisualMenuAction::OpenSurvivorGlow:
-		case CombatVisualMenuAction::OpenSpotlight:
-		case CombatVisualMenuAction::OpenForceCvar:
-		case CombatVisualMenuAction::OpenSafeMusic:
-		case CombatVisualMenuAction::OpenGunFeel:
-		case CombatVisualMenuAction::OpenInteractScan:
-		case CombatVisualMenuAction::OpenFreeCam:
-			g_menuPage = item->targetPage;
-			if (item->action != CombatVisualMenuAction::OpenSpotlight) g_menuSub = 0;
-			EngClientCmd("play buttons/button14");
-			return;
-		case CombatVisualMenuAction::ToggleFirstPersonTracers:
-			g_optClientDisableFirstPersonTracers = !g_optClientDisableFirstPersonTracers;
-			ClientUxApplyForceCvars(true);
-			SaveSettings();
-			Log("menu: client noFirstPersonTracers=%d", g_optClientDisableFirstPersonTracers ? 1 : 0);
-			EngClientCmd("play buttons/button14");
-			return;
-		case CombatVisualMenuAction::ToggleNativeWorldNames:
-			g_optNativeWorldNames = !g_optNativeWorldNames;
-			SaveSettings();
-			EngClientCmd("play buttons/button14");
-			return;
-		case CombatVisualMenuAction::ToggleLaserOutline:
-			g_optLaserSightOutline = !g_optLaserSightOutline;
-			SaveSettings();
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		return;
-	}
-
 	if (g_menuPage == kMenuPageClientConvenience) {
 		if (digit == 0) {
 			g_menuPage = 0;
