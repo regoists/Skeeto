@@ -60,6 +60,7 @@
 #include "skeeto_killstreak_hud_externs.h"
 #include "skeeto_netgraph_hud.h"
 #include "skeeto_clock_hud.h"
+#include "skeeto_elim_hud.h"
 #include "skeeto_killfeed_types.h"
 #include "skeeto_killfeed_mod_externs.h"
 #include "skeeto_no_corpse_externs.h"
@@ -119,6 +120,7 @@
 #include "skeeto_background.h"
 #include "skeeto_runtime.h"
 #include "skeeto_memread.h"
+#include "skeeto_engine_helpers.h"
 #include "skeeto_fast_load.h"
 #include "skeeto_cache_offload.h"
 #include "skeeto_elim_persist.h"
@@ -541,9 +543,6 @@ static bool g_mainUiBackgroundEsc=false;
 static std::atomic_bool g_mainUiUnderlay{false}; // Background lifecycle may read this owner.
 static void MainUiSetEnabled(bool enabled);
 static void MainUiUseNative();
-static void ElimPaintHud();
-static void SpeedPaintHud();
-static void TimerPaintHud();
 static void FinaleRescueHudPaint();
 static void ThrowNoticeHudPaint();
 static void ThrowNoticeHudClear();
@@ -606,8 +605,6 @@ bool DirectorTempoRead(int* outTempo);
 static void ListenDirectorPanelPaint();
 const wchar_t* DirectorTempoName(int tempo);
 COLORREF DirectorTempoColor(int tempo);
-static void RoundTimerOnStart();
-static void RoundTimerOnEnd();
 static void SurfDrawTexXhair();
 void SurfDrawHudXhair();
 static void SurfTextureFaulted(int id, bool immediate = false);
@@ -1484,9 +1481,6 @@ int g_itemHudNade = 0;
 int g_itemHudKit = 0;
 int g_itemHudPills = 0;
 DWORD g_itemHudSampleAt = 0;
-static DWORD g_roundT0 = 0;
-static bool g_roundTiming = false;
-static DWORD g_roundFrozenMs = 0;
 // local_* INI / necola_autoload → skeeto_listen_local_settings.*
 // Listen-host only: post-hook StartMeleeSwing so cooldown follows scripts/melee
 // refire_delay instead of viewmodel sequence length. Default off; remote untouched.
@@ -2115,20 +2109,13 @@ int g_offClrRender = -1;             // m_clrRender (color32)
 unsigned long g_hudFont = 0;
 int g_hudFontTall = 0;
 static int g_hudFontLang = -1;
-static unsigned long g_hudLayoutFont = 0;
-static int g_hudLayoutFontPx = 0;
+unsigned long g_hudLayoutFont = 0;
+int g_hudLayoutFontPx = 0;
 static int g_hudLayoutFontTall = 0;
 // clock fonts → skeeto_clock_hud.cpp
-static unsigned long g_speedFontId = 0;
-static int g_speedFontTall = 0;
-static unsigned long g_timerFontId = 0;
-static int g_timerFontTall = 0;
-static unsigned long g_speedLayoutFontId = 0;
-static int g_speedLayoutFontPx = 0;
-static unsigned long g_timerLayoutFontId = 0;
-static int g_timerLayoutFontPx = 0;
-static unsigned long g_hudLayoutSubFont = 0;
-static int g_hudLayoutSubFontPx = 0;
+// speed/timer fonts → skeeto_elim_hud.cpp
+unsigned long g_hudLayoutSubFont = 0;
+int g_hudLayoutSubFontPx = 0;
 unsigned long g_mapLayoutFontId = 0;
 int g_mapLayoutFontPx = 0;
 unsigned long g_mapLayoutFontSmId = 0;
@@ -2367,18 +2354,6 @@ void ClampAmmoHud() {
 	if (g_ammoHudFont > kElimFontMax) g_ammoHudFont = kElimFontMax;
 }
 
-void ClampAmmoSegHud() {
-	ClampHudAbsCoord(g_ammoSegAbs, &g_ammoSegOffX, &g_ammoSegOffY, 0, 7680);
-}
-void ClampAmmoGfxHud() {
-	if (g_ammoGfxStyle < 0 || g_ammoGfxStyle > 3 || g_ammoGfxStyle == 2) g_ammoGfxStyle = 0;
-	if (g_ammoGfxPos < 0) g_ammoGfxPos = 0;
-	if (g_ammoGfxPos > 3) g_ammoGfxPos = 3;
-	if (g_ammoGfxScale < 50) g_ammoGfxScale = 50;
-	if (g_ammoGfxScale > 200) g_ammoGfxScale = 200;
-	ClampAmmoSegHud();
-}
-
 static void ClampUpgradeAmmoHud() {
 	if (g_upgradeAmmoHudAlign < 0) g_upgradeAmmoHudAlign = 0;
 	if (g_upgradeAmmoHudAlign > 5) g_upgradeAmmoHudAlign = 5;
@@ -2561,8 +2536,6 @@ static void SupplyScanHudNudgeScreen(int dx, int dy) {
 }
 // ClampDirectorPhaseHud → skeeto_director_phase_hud.cpp
 
-static void SpeedInvalidateFont() { g_speedFontId = 0; g_speedFontTall = 0; }
-static void TimerInvalidateFont() { g_timerFontId = 0; g_timerFontTall = 0; }
 static void FinaleHudInvalidateFont() {
 	g_finaleHudFontId = 0;
 	g_finaleHudFontTall = 0;
@@ -2603,23 +2576,6 @@ static void HudNudge6(int align, int* ox, int* oy, int dx, int dy) {
 	*oy = ny;
 	g_settingsDirty = true;
 	g_settingsSaveAt = GetTickCount() + 400;
-}
-
-static bool ElimLineOn(int i) {
-	return i >= 0 && i < kElimLineCount && (g_elimShow & (1 << i)) != 0;
-}
-
-static void ElimSetLine(int i, bool on) {
-	if (i < 0 || i >= kElimLineCount) return;
-	if (on) g_elimShow |= (1 << i);
-	else g_elimShow &= ~(1 << i);
-	g_elimShow &= kElimShowAll;
-}
-
-static const wchar_t* ElimPresetName() {
-	if (g_elimShow == kElimShowAll) return UiText(UiId::Text_3e616b8c, L"完整");
-	if (g_elimShow == kElimShowCompact) return UiText(UiId::Text_2da3cd40, L"精简");
-	return UiText(UiId::Text_c84b66c6, L"自定义");
 }
 
 static void ElimInvalidateFont() {
@@ -6386,10 +6342,7 @@ static void ListenMarkDirty() {
 // =============================================================================
 // Local play extras (listen-host only) — SI HP bar / survivor model swap
 // =============================================================================
-struct RecvTable { void* props; int nProps; void* pad; const char* name; };
-struct ClientClass {
-	void* c0; void* c1; const char* name; RecvTable* table; ClientClass* next; int id;
-};
+// RecvTable / ClientClass → skeeto_engine_helpers.h
 // Matches Necola SDK player_info_t layout (L4D2)
 int FindOffset(RecvTable* table, const char* propName);
 bool EntReadable(void* e);
@@ -8250,12 +8203,9 @@ struct SkRcptFilter {
 
 // EmitSound(CHAN_STATIC family, ATTN_NONE): same SFX bus as gunfire UI, full loudness at 1.0.
 // EmitAmbientSound was much quieter (ambient ducking in L4D2 combat).
-enum class SfxEmitBus : unsigned {
-	KillFeedback = 0, // hit/kill/headshot feedback — keep pool separate from UX SFX
-	ClientUx = 1,     // shell impact, clank, low-ammo click
-};
+// SfxEmitBus → skeeto_engine_helpers.h
 
-bool EngEmitLocalSfxBus(const char* sample, float vol, SfxEmitBus bus, int pitch = 100) {
+bool EngEmitLocalSfxBus(const char* sample, float vol, SfxEmitBus bus, int pitch) {
 	if (!g_emitSoundOk || !g_engineSound || !sample || !sample[0]) return false;
 	using Fn = void(__thiscall*)(void*, void*, int, int, const char*,
 		float, float, int, int,
@@ -8680,7 +8630,7 @@ static void SilentSiIconLine(int x0, int y0, int x1, int y1, int thickness) {
 }
 
 void SilentSiDrawWarningIcon(int zc, bool /*proximity*/, int cx, int cy, int scale, int alpha,
-	COLORREF colorOverride = CLR_INVALID) {
+	COLORREF colorOverride) {
 	if (zc < 1 || zc > 6) return;
 	static const COLORREF kColors[7] = {
 		0, RGB(188, 198, 112), RGB(255, 204, 48), RGB(66, 145, 215),
@@ -10077,19 +10027,6 @@ bool IdleSwapDeferEntityHud(bool menuPreview) {
 }
 
 // In-game vgui apply (SetVisible hide/show). Must not use g_paintInGame — HudHideTick runs before PaintCacheLocalPawn updates it.
-static void RoundTimerOnStart() {
-	g_roundT0 = GetTickCount();
-	g_roundTiming = true;
-	g_roundFrozenMs = 0;
-}
-
-static void RoundTimerOnEnd() {
-	if (g_roundTiming) {
-		g_roundFrozenMs = GetTickCount() - g_roundT0;
-		g_roundTiming = false;
-	}
-}
-
 static void PaintCacheLocalPawn() {
 	const bool connected = g_engine && EngConnected();
 	const bool ingame = g_engine && EngInGame();
@@ -13097,131 +13034,6 @@ static void MenuUpdateScale() {
 	MenuPlacePanelXY();
 }
 
-static const wchar_t* ElimLabel(int which) {
-	static const wchar_t* kEn[] = {
-		L"Special Infected Kills",
-		L"Common Infected Kills",
-		L"SI Melee Kills",
-		L"Skeet Kills",
-		L"Melee Skeets",
-		L"Headshot rate",
-		L"Tank Kills",
-		L"Witch Kills"
-	};
-	static const wchar_t* kZh[] = {
-		L"特感击杀",
-		L"普感击杀",
-		L"特感刀杀",
-		L"空爆数量",
-		L"刀爆数量",
-		L"爆头率",
-		L"Tank 击杀",
-		L"Witch 击杀"
-	};
-	if (which < 0 || which >= kElimLineCount) return L"";
-	return UiHudLanguage(g_elimLang) ? kZh[which] : kEn[which];
-}
-
-static int ElimCountAt(int which) {
-	switch (which) {
-	case 0: return g_elimSi.load(std::memory_order_relaxed);
-	case 1: return g_elimCi.load(std::memory_order_relaxed);
-	case 2: return g_elimSiMelee.load(std::memory_order_relaxed);
-	case 3: return g_elimSkeet.load(std::memory_order_relaxed);
-	case 4: return g_elimMeleeSkeet.load(std::memory_order_relaxed);
-	case 6: return g_elimTank.load(std::memory_order_relaxed);
-	case 7: return g_elimWitch.load(std::memory_order_relaxed);
-	default: return 0;
-	}
-}
-
-// Kill-counter text. Style 0 keeps the historical full digits; 1/2 abbreviate so a
-// persisting counter cannot keep widening the panel as it grows. Thresholds are
-// chosen so every mode stays <= 6 glyphs across the whole int range (max 2147483647).
-static void ElimFormatCount(int v, wchar_t* buf, int cap) {
-	if (!buf || cap < 4) return;
-	if (v < 0) v = 0;
-	if (g_elimNumStyle == 1) {
-		if (v < 10000) { swprintf_s(buf, cap, L"%d", v); return; }
-		if (v < 100000000) {
-			const double w = (double)v / 10000.0;
-			if (w < 100.0) { swprintf_s(buf, cap, L"%.1f万", w); return; }
-			// Stop before %.0f rounds up to "10000万"; that band is 1.00亿.
-			if (w < 9999.5) { swprintf_s(buf, cap, L"%.0f万", w); return; }
-		}
-		swprintf_s(buf, cap, L"%.2f亿", (double)v / 100000000.0);
-		return;
-	}
-	if (g_elimNumStyle == 2) {
-		if (v < 1000) { swprintf_s(buf, cap, L"%d", v); return; }
-		if (v < 1000000) { swprintf_s(buf, cap, L"%.1fK", (double)v / 1000.0); return; }
-		const double m = (double)v / 1000000.0;
-		if (m < 10.0) swprintf_s(buf, cap, L"%.2fM", m);
-		else if (m < 100.0) swprintf_s(buf, cap, L"%.1fM", m);
-		else swprintf_s(buf, cap, L"%.0fM", m);
-		return;
-	}
-	swprintf_s(buf, cap, L"%d", v);
-}
-
-static const wchar_t* ElimNumStyleName() {
-	switch (g_elimNumStyle) {
-	case 1: return UiText(UiId::Text_e4dadb6f, L"万/亿缩写");
-	case 2: return UiText(UiId::Text_e61f7bba, L"K/M 缩写");
-	default: return UiText(UiId::Text_25627ddc, L"完整数字");
-	}
-}
-
-static const wchar_t* ElimTankModeName() {
-	return g_elimTankMode == 1
-		? UiText(UiId::ElimTankModeAll, L"任意 Tank 死亡")
-		: UiText(UiId::ElimTankModeOwn, L"仅自己击杀");
-}
-
-static void ElimFormatLine(int which, wchar_t* buf, int cap) {
-	if (!buf || cap < 8) return;
-	if (which == 5) {
-		const int tot = g_elimHsPool.load(std::memory_order_relaxed);
-		const int hs = g_elimHs.load(std::memory_order_relaxed);
-		if (tot <= 0)
-			swprintf_s(buf, cap, L"%s: --", ElimLabel(5));
-		else
-			swprintf_s(buf, cap, L"%s: %d%%", ElimLabel(5), (hs * 100 + tot / 2) / tot);
-		return;
-	}
-	wchar_t val[16]{};
-	ElimFormatCount(ElimCountAt(which), val, 16);
-	swprintf_s(buf, cap, L"%s: %s", ElimLabel(which), val);
-}
-
-static void ElimFormatValue(int which, wchar_t* buf, int cap) {
-	if (!buf || cap < 4) return;
-	if (which == 5) {
-		const int tot = g_elimHsPool.load(std::memory_order_relaxed);
-		const int hs = g_elimHs.load(std::memory_order_relaxed);
-		if (tot <= 0) {
-			swprintf_s(buf, cap, L"--");
-			return;
-		}
-		swprintf_s(buf, cap, L"%d%%", (hs * 100 + tot / 2) / tot);
-		return;
-	}
-	ElimFormatCount(ElimCountAt(which), buf, cap);
-}
-
-static COLORREF ElimLineColor(int which) {
-	switch (which) {
-	case 0: return RGB(255, 118, 88);
-	case 1: return RGB(255, 214, 96);
-	case 2: return RGB(186, 214, 255);
-	case 3: return RGB(64, 220, 255);
-	case 4: return RGB(130, 255, 168);
-	case 6: return RGB(255, 96, 72);   // tank
-	case 7: return RGB(214, 176, 255); // witch
-	default: return RGB(255, 186, 110);
-	}
-}
-
 void SurfEnsureHudFont() {
 	ClampElimHud();
 	const int want = HudFontPx(g_elimFont);
@@ -13491,21 +13303,7 @@ void SurfEnsureHudSubFont() {
 	if (f) { g_hudSubFont = f; g_hudSubFontTall = want; }
 }
 
-void SurfEnsureSpeedTimerFonts() {
-	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline;
-	const int subFlags = kFontFlagAntiAlias | kFontFlagDropShadow;
-	const int speedWant = HudFontPx(g_speedFont);
-	const int timerWant = HudFontPx(g_timerFont);
-	if (!g_speedFontId || g_speedFontTall != speedWant) {
-		unsigned long f = SurfMakeYahei(speedWant, 800, flags);
-		if (f) { g_speedFontId = f; g_speedFontTall = speedWant; }
-	}
-	if (!g_timerFontId || g_timerFontTall != timerWant) {
-		unsigned long f = SurfMakeYahei(timerWant, 800, flags);
-		if (f) { g_timerFontId = f; g_timerFontTall = timerWant; }
-	}
-	SurfEnsureHudSubFont();
-}
+// SurfEnsureSpeedTimerFonts → skeeto_elim_hud.cpp
 
 static void SurfEnsureDmgFont() {
 	const int want = ClientDmgNumFontPx();
@@ -13640,105 +13438,9 @@ static void HudGlassPanel(int x, int y, int w, int h, int stripe, COLORREF accen
 	}
 }
 
-// =============================================================================
-// Elim HUD — on-screen elimination counters.
-// Paint-only. Persistence is ElimPersist*, not this function.
-// Preview when menu page matches; live draw gated by g_optElim / elimWanted.
-// =============================================================================
-static void ElimPaintHud() {
-	const bool preview = HudMenuPage(5);
-	if (!HudWantsDraw(g_optElim, 5)) return;
-	if (!g_run.load(std::memory_order_relaxed)) return;
-	if (!SkeetoFeaturesOn()) return;
-	if (!g_engine || !EngInGame()) return;
-	if (!MenuEnsureSurf()) return;
-	SurfEnsureHudFont();
-	SurfEnsureSpeedTimerFonts();
-	if (!g_hudFont) return;
-
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh)) return;
-
-	const int sc = g_elimScale;
-	const int layoutPx = HudScalePx(g_elimLayoutFont, sc);
-	const int layoutSubPx = HudScalePx(20, sc);
-	unsigned long layoutFont = HudAcquireLayoutFont(layoutPx, &g_hudLayoutFont, &g_hudLayoutFontPx, 700);
-	unsigned long layoutSub = HudAcquireLayoutFont(layoutSubPx, &g_hudLayoutSubFont, &g_hudLayoutSubFontPx, 650);
-	if (!layoutFont) return;
-
-	int ids[kElimLineCount]{};
-	wchar_t vals[kElimLineCount][16]{};
-	int nLines = 0;
-	int labW = 0;
-	int valW = 0;
-	for (int i = 0; i < kElimLineCount; ++i) {
-		if (!ElimLineOn(i)) continue;
-		ids[nLines] = i;
-		ElimFormatValue(i, vals[nLines], 16);
-		const int lw = SurfTextWFont(layoutFont, ElimLabel(i));
-		const int vw = SurfTextWFont(layoutFont, vals[nLines]);
-		if (lw > labW) labW = lw;
-		if (vw > valW) valW = vw;
-		++nLines;
-	}
-	if (nLines <= 0 && !preview && !HudLayoutPeer(g_optElim, 5)) return;
-
-	const wchar_t* title = UiHudLanguage(g_elimLang) ? L"击杀统计" : L"ELIMS";
-	const wchar_t* tag = UiHudLanguage(g_elimLang) ? L"战斗" : L"COMBAT";
-	const int titleW = SurfTextWFont(layoutFont, title);
-	const int tagW = layoutSub ? SurfTextWFont(layoutSub, tag) : 0;
-	const int lh = layoutPx + HudScalePx(3, sc);
-	const int titleH = lh + HudScalePx(2, sc);
-	const int gap = HudScalePx(14, sc);
-	const int padX = HudScalePx(12, sc);
-	const int padY = HudScalePx(10, sc);
-	int inner = labW + gap + valW;
-	if (titleW + tagW + HudScalePx(12, sc) > inner) inner = titleW + tagW + HudScalePx(12, sc);
-	if (inner < HudScalePx(80, sc)) inner = HudScalePx(80, sc);
-	const int panelW = padX * 2 + inner;
-	const int panelH = padY * 2 + titleH + HudScalePx(6, sc) + (nLines > 0 ? nLines * lh : 0) + HudScalePx(4, sc);
-
-	int x = 0, y = 0;
-	HudFinalizePos(&g_elimAbs, &g_elimOffX, &g_elimOffY, g_elimAlign, sw, sh, panelW, panelH, &x, &y);
-
-	const COLORREF accent = RGB(255, 118, 88);
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	HudTopAccent(x, y, panelW, accent, 3);
-	HudCornerBrackets(x, y, panelW, panelH, HudScalePx(10, sc), accent, preview ? 200 : 120);
-
-	const int tx = x + padX;
-	int ty = y + padY + HudScalePx(4, sc);
-	SurfTextAt(g_hudFont, tx, ty, RGB(255, 236, 214), title);
-	if (g_hudSubFont && tagW > 0)
-		HudTagPill(x + panelW - padX - tagW - HudScalePx(8, sc), ty + 1, g_hudSubFont, tag, RGB(255, 220, 196), RGB(255, 118, 88));
-	ty += titleH + HudScalePx(2, sc);
-	SurfColor(255, 255, 255, 36);
-	SurfFill(tx, ty, x + panelW - padX, ty + 1);
-	ty += HudScalePx(4, sc);
-	for (int i = 0; i < nLines; ++i) {
-		const COLORREF lc = ElimLineColor(ids[i]);
-		SurfColor(GetRValue(lc), GetGValue(lc), GetBValue(lc), 220);
-		SurfFill(tx, ty + HudScalePx(4, sc), tx + HudScalePx(4, sc), ty + lh - HudScalePx(2, sc));
-		SurfTextAt(g_hudFont, tx + HudScalePx(10, sc), ty, RGB(206, 206, 200), ElimLabel(ids[i]));
-		const int vw = SurfTextWFont(g_hudFont, vals[i]);
-		SurfTextAt(g_hudFont, x + panelW - padX - vw, ty, lc, vals[i]);
-		ty += lh;
-	}
-}
+// ElimPaintHud / SpeedPaintHud / TimerPaintHud / RoundElapsedMs → skeeto_elim_hud.cpp
 
 // void ClockPaintHud → skeeto_clock_hud.cpp
-
-static float LocalHorizSpeed() {
-	if (!g_entlist || g_offAbsVelocity < 0 || g_offAbsVelocity > 0x4000) return 0.f;
-	const int local = EngLocal();
-	if (local <= 0) return 0.f;
-	void* me = EntGet(local);
-	if (!EntReadable(me)) return 0.f;
-	float* pv = (float*)((uint8_t*)me + g_offAbsVelocity);
-	if (!PtrCommitted(pv)) return 0.f;
-	return sqrtf(pv[0] * pv[0] + pv[1] * pv[1]);
-}
 
 float NetGraphHudChanFloat(void* nc, int slot, int flow, float lo, float hi) {
 	if (!nc || !ListenPtrLooksObject(nc)) return -1.f;
@@ -13776,183 +13478,6 @@ static void MenuAdjustTongueCut(int dir) {
 		g_tongueCutAdjSel, g_tongueCutOffsetMs, g_tongueCutFlashMs, g_tongueCutScale);
 	EngClientCmd("play buttons/button14");
 }
-
-// NetGraphHudPaint → skeeto_netgraph_hud.cpp
-
-static void SpeedPaintHud() {
-	const bool preview = HudMenuPage(13);
-	if (!HudWantsDraw(g_optSpeed, 13)) return;
-	if (!g_run.load(std::memory_order_relaxed)) return;
-	if (!SkeetoFeaturesOn()) return;
-	if (!g_engine || !EngInGame()) return;
-	if (!MenuEnsureSurf()) return;
-	SurfEnsureSpeedTimerFonts();
-	if (!g_speedFontId) return;
-
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh)) return;
-
-	const int sc = g_speedScale;
-
-	const int spd = (int)(LocalHorizSpeed() + 0.5f);
-	wchar_t num[16]{};
-	swprintf_s(num, 16, L"%d", spd);
-	const wchar_t* lab = UiText(UiId::Text_ba77560c, L"速度");
-	const wchar_t* unit = L" u/s";
-	const int numW = SurfTextWFont(g_speedFontId, num);
-	const int unitW = g_hudSubFont ? SurfTextWFont(g_hudSubFont, unit) : 0;
-	const int labW = g_hudSubFont ? SurfTextWFont(g_hudSubFont, lab) : 32;
-	const int numH = g_speedFontTall > 0 ? g_speedFontTall + 2 : 28;
-	const int labH = g_hudSubFontTall > 0 ? g_hudSubFontTall + 2 : HudScalePx(14, sc);
-
-	const int layoutMainPx = HudScalePx(g_speedLayoutFont, sc);
-	const int layoutSubPx = HudScalePx(20, sc);
-	unsigned long layoutMainFont = HudAcquireLayoutFont(layoutMainPx, &g_speedLayoutFontId, &g_speedLayoutFontPx, 800);
-	unsigned long layoutSubFont = HudAcquireLayoutFont(layoutSubPx, &g_hudLayoutSubFont, &g_hudLayoutSubFontPx, 650);
-	int layoutNumW = layoutMainFont ? SurfTextWFont(layoutMainFont, num) : numW;
-	int layoutUnitW = layoutSubFont ? SurfTextWFont(layoutSubFont, unit) : 0;
-	int layoutLabW = layoutSubFont ? SurfTextWFont(layoutSubFont, lab) : 32;
-	const int layoutNumH = layoutMainPx + 2;
-	const int layoutLabH = layoutSubPx + 2;
-
-	const int padX = HudScalePx(14, sc);
-	const int padY = HudScalePx(10, sc);
-	const int barH = HudScalePx(6, sc);
-	int inner = layoutNumW + layoutUnitW + HudScalePx(4, sc);
-	if (layoutLabW > inner) inner = layoutLabW;
-	if (inner < HudScalePx(96, sc)) inner = HudScalePx(96, sc);
-	const int panelW = padX * 2 + inner;
-	const int panelH = padY * 2 + layoutLabH + layoutNumH + HudScalePx(10, sc) + barH + HudScalePx(4, sc);
-
-	int x = 0, y = 0;
-	HudFinalizePos(&g_speedAbs, &g_speedOffX, &g_speedOffY, g_speedAlign, sw, sh, panelW, panelH, &x, &y);
-	const COLORREF accent = RGB(255, 186, 72);
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	HudTopAccent(x, y, panelW, accent, 2);
-	HudCornerBrackets(x, y, panelW, panelH, HudScalePx(9, sc), accent, preview ? 190 : 110);
-
-	COLORREF numCol = RGB(255, 236, 210);
-	if (spd >= 300) numCol = RGB(255, 96, 88);
-	else if (spd >= 240) numCol = RGB(255, 214, 96);
-	else if (spd >= 180) numCol = RGB(130, 255, 168);
-
-	const int tx = x + padX;
-	int ty = y + padY + 2;
-	if (g_hudSubFont)
-		SurfTextAt(g_hudSubFont, tx, ty, RGB(255, 210, 150), lab);
-	ty += layoutLabH;
-	const int nx = x + panelW - padX - numW - unitW;
-	SurfTextAt(g_speedFontId, nx, ty, numCol, num);
-	if (g_hudSubFont && unitW > 0) {
-		const int uy = ty + (numH - g_hudSubFontTall);
-		SurfTextAt(g_hudSubFont, nx + numW + 2, uy > ty ? uy : ty, RGB(200, 180, 150), unit);
-	}
-	ty += numH + 6;
-	const int barW = inner;
-	const int pct = spd * 100 / 400;
-	HudSegGauge(tx, ty, barW, barH, pct, numCol, 10);
-	if (preview) {
-		SurfColor(255, 186, 72, 170);
-		SurfOutline(x, y, x + panelW, y + panelH);
-	}
-}
-
-DWORD RoundElapsedMs() {
-	if (g_roundTiming) {
-		DWORD now = GetTickCount();
-		if (now >= g_roundT0) return now - g_roundT0;
-		return 0;
-	}
-	return g_roundFrozenMs;
-}
-
-static void TimerPaintHud() {
-	const bool preview = HudMenuPage(14);
-	if (!HudWantsDraw(g_optTimer, 14)) return;
-	if (!g_run.load(std::memory_order_relaxed)) return;
-	if (!SkeetoFeaturesOn()) return;
-	if (!g_engine || !EngInGame()) return;
-	if (!MenuEnsureSurf()) return;
-	SurfEnsureSpeedTimerFonts();
-	if (!g_timerFontId) return;
-
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh)) return;
-
-	const int sc = g_timerScale;
-
-	DWORD ms = RoundElapsedMs();
-	if (preview && ms == 0 && !g_roundTiming)
-		ms = 0;
-	const int totalSec = (int)(ms / 1000);
-	const int h = totalSec / 3600;
-	const int m = (totalSec / 60) % 60;
-	const int s = totalSec % 60;
-	wchar_t num[20]{};
-	if (h > 0)
-		swprintf_s(num, 20, L"%d:%02d:%02d", h, m, s);
-	else
-		swprintf_s(num, 20, L"%02d:%02d", m, s);
-	const wchar_t* lab = UiText(UiId::Text_33bb0588, L"回合时间");
-	const int numW = SurfTextWFont(g_timerFontId, num);
-	const int labW = g_hudSubFont ? SurfTextWFont(g_hudSubFont, lab) : 48;
-	const int numH = g_timerFontTall > 0 ? g_timerFontTall + 2 : 24;
-	const int labH = g_hudSubFontTall > 0 ? g_hudSubFontTall + 2 : 14;
-
-	const int layoutMainPx = HudScalePx(g_timerLayoutFont, sc);
-	const int layoutSubPx = HudScalePx(20, sc);
-	unsigned long layoutMainFont = HudAcquireLayoutFont(layoutMainPx, &g_timerLayoutFontId, &g_timerLayoutFontPx, 800);
-	unsigned long layoutSubFont = HudAcquireLayoutFont(layoutSubPx, &g_hudLayoutSubFont, &g_hudLayoutSubFontPx, 650);
-	int layoutNumW = layoutMainFont ? SurfTextWFont(layoutMainFont, num) : numW;
-	int layoutLabW = layoutSubFont ? SurfTextWFont(layoutSubFont, lab) : 48;
-	const int layoutNumH = layoutMainPx + 2;
-	const int layoutLabH = layoutSubPx + 2;
-
-	const int padX = HudScalePx(14, sc);
-	const int padY = HudScalePx(10, sc);
-	const int barH = 4;
-	int inner = layoutNumW;
-	if (layoutLabW > inner) inner = layoutLabW;
-	if (inner < HudScalePx(104, sc)) inner = HudScalePx(104, sc);
-	const int panelW = padX * 2 + inner;
-	const int panelH = padY * 2 + layoutLabH + layoutNumH + HudScalePx(8, sc) + barH + HudScalePx(2, sc);
-
-	int x = 0, y = 0;
-	HudFinalizePos(&g_timerAbs, &g_timerOffX, &g_timerOffY, g_timerAlign, sw, sh, panelW, panelH, &x, &y);
-	const COLORREF accent = RGB(120, 230, 150);
-	const bool running = g_roundTiming;
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	HudSideAccent(x, y, panelH, accent, 3);
-	HudCornerBrackets(x, y, panelW, panelH, 8, accent, preview ? 180 : 100);
-
-	const int tx = x + padX + 5;
-	int ty = y + padY;
-	if (g_hudSubFont) {
-		const bool blink = running && ((GetTickCount() / 500) & 1);
-		if (running) {
-			SurfColor(120, 230, 150, blink ? 240 : 80);
-			SurfFill(tx - 8, ty + 4, tx - 4, ty + 8);
-		}
-		SurfTextAt(g_hudSubFont, tx, ty, RGB(176, 230, 190), lab);
-	}
-	ty += layoutLabH;
-	const int nx = x + panelW - padX - numW;
-	SurfTextAt(g_timerFontId, nx, ty, RGB(230, 255, 236), num);
-	ty += numH + 4;
-	const int barW = inner;
-	const int pct = (totalSec % 60) * 100 / 59;
-	HudSegGauge(tx, ty, barW, barH, pct, accent, 12);
-	if (preview) {
-		SurfColor(120, 230, 150, 170);
-		SurfOutline(x, y, x + panelW, y + panelH);
-	}
-}
-
-
-
-
 
 // Official chapter counts (c1..c14). Dark Carnival=5, Cold Stream=4, etc.
 
@@ -36798,8 +36323,7 @@ static void SktUiDropAllFonts() {
 	MenuInvalidateFont();
 	ElimInvalidateFont();
 	ClockInvalidateFont();
-	SpeedInvalidateFont();
-	TimerInvalidateFont();
+	ElimHudInvalidateSpeedTimerFonts();
 	NetGraphHudInvalidateFont();
 	MemoryHudInvalidateFont();
 	CacheOffloadHudInvalidateFont();
@@ -36830,8 +36354,7 @@ static void SktUiDropAllFonts() {
 	g_dirPhaseFontId = 0;
 	g_hudLayoutFont = 0;
 	// clock layout fonts cleared in ClockInvalidateFont
-	g_speedLayoutFontId = 0;
-	g_timerLayoutFontId = 0;
+	ElimHudInvalidateLayoutFonts();
 	g_hudLayoutSubFont = 0;
 	g_mapLayoutFontId = 0;
 	g_mapLayoutFontSmId = 0;
@@ -37476,7 +36999,7 @@ static void MenuAdjustSpeedFont(int delta) {
 	if (!g_menuVisible || g_menuPage != kMenuPageSpeed) return;
 	g_speedFont += delta;
 	ClampSpeedHud();
-	SpeedInvalidateFont();
+	ElimHudInvalidateSpeedTimerFonts();
 	SaveSettings();
 	Log("menu: speedFont=%d", g_speedFont);
 	EngClientCmd("play buttons/button14");
@@ -37486,7 +37009,7 @@ static void MenuAdjustTimerFont(int delta) {
 	if (!g_menuVisible || g_menuPage != kMenuPageRoundTimer) return;
 	g_timerFont += delta;
 	ClampTimerHud();
-	TimerInvalidateFont();
+	ElimHudInvalidateSpeedTimerFonts();
 	SaveSettings();
 	Log("menu: timerFont=%d", g_timerFont);
 	EngClientCmd("play buttons/button14");

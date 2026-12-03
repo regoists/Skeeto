@@ -124,9 +124,11 @@
     <ClCompile Include="core\skeeto_style.cpp" />
     <ClCompile Include="core\skeeto_background.cpp" />
     <ClCompile Include="core\skeeto_elim_persist.cpp" />
+    <ClCompile Include="core\skeeto_elim_hud.cpp" />
     <ClCompile Include="core\skeeto_elim_hud_settings.cpp" />
     <ClCompile Include="core\skeeto_team_world_hud_settings.cpp" />
     <ClCompile Include="core\skeeto_ammo_map_hud_settings.cpp" />
+    <ClCompile Include="core\skeeto_ammo_map_hud_runtime.cpp" />
     <ClCompile Include="core\skeeto_clientux_settings.cpp" />
     <ClCompile Include="core\skeeto_scan_outline_settings.cpp" />
     <ClCompile Include="core\skeeto_listen_local_settings.cpp" />
