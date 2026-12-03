@@ -205,6 +205,9 @@
     <ClCompile Include="core\skeeto_xhair_runtime.cpp" />
     <ClCompile Include="core\skeeto_haz_hud.cpp" />
     <ClCompile Include="core\skeeto_fire_gate_hud.cpp" />
+    <ClCompile Include="core\skeeto_adren_shove_hud.cpp" />
+    <ClCompile Include="core\skeeto_cache_offload_hud.cpp" />
+    <ClCompile Include="core\skeeto_memprobe_runtime.cpp" />
     <ClCompile Include="core\skeeto_reload_progress.cpp" />
     <ClCompile Include="core\skeeto_crash_guard_runtime.cpp" />
     <ClCompile Include="core\skeeto_sound_volume_runtime.cpp" />

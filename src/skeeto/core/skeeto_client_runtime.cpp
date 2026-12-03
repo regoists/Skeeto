@@ -142,6 +142,9 @@
 #include "skeeto_sound_volume_runtime.h"
 #include "skeeto_crash_guard_runtime.h"
 #include "skeeto_reload_progress.h"
+#include "skeeto_memprobe_runtime.h"
+#include "skeeto_cache_offload_hud.h"
+#include "skeeto_adren_shove_hud.h"
 #include "skeeto_survivor_glow_bus.h"
 #include "skeeto_clientux_scan.h"
 #include "skeeto_career.h"
@@ -248,13 +251,11 @@ int g_cacheHudFont = 16, g_cacheHudScale = 100, g_cacheHudAlign = 1;
 bool g_cacheHudAbs = false;
 bool g_cacheHudDirty = true;
 int g_cacheHudOffX = 24, g_cacheHudOffY = 168;
-static unsigned long g_cacheHudFontId = 0;
-static int g_cacheHudFontTall = 0;
-static bool CacheOffloadHudWanted();
-static void CacheOffloadHudPaint();
+
+
 std::atomic_bool g_cacheOffloadReportRequested{false};
-static void MemProbeGamePump();
-static void SkCmd_MemProbe(int*);
+
+
 // g_uiLang -> skeeto_menu_shell_settings.*
 static void UiLanguagePump();
 void MenuShellLanguagePublish();
@@ -521,7 +522,7 @@ void FinaleRescueHudStart(const char* eventName);
 
 void SurvivorGlowConfigChanged();
 
-static void AdrenHudPaint();
+
 void AdrenHudOnLocalUsed();
 
 
@@ -1011,10 +1012,6 @@ bool HudLayoutPeer(bool opt, int page) {
 	return HudLayoutSubPage() && opt && !HudMenuPage(page);
 }
 
-static bool CacheOffloadHudWanted() {
-	return g_optCacheOffload && HudWantsDraw(g_optCacheOffloadHud, kMenuPageCacheOffload);
-}
-
 bool SkeetoFeaturesOn();
 bool IdleSwapHudQuietActive();
 
@@ -1216,10 +1213,6 @@ int g_adrenHudOffY = 140;
 int g_adrenHudFont = 28;
 int g_adrenHudScale = 100;
 int g_adrenHudLayoutFont = 28;
-static unsigned long g_adrenHudFontId = 0;
-static int g_adrenHudFontTall = 0;
-static unsigned long g_adrenHudFontSmId = 0;
-static int g_adrenHudFontSmTall = 0;
 int g_offAdrenalineActive = -1;
 // Shove fatigue / cooldown HUD — punch dial (not glass / not adren ampule).
 bool g_optShoveHud = false;
@@ -1230,8 +1223,6 @@ int g_shoveHudOffY = 220;
 int g_shoveHudFont = 18;
 int g_shoveHudScale = 100;
 int g_shoveHudLayoutFont = 18;
-static unsigned long g_shoveHudFontId = 0;
-static int g_shoveHudFontTall = 0;
 int g_offShovePenalty = -1;
 int g_offNextShoveTime = -1;
 // Reload / next-fire radial near crosshair — twin arc gate.
@@ -1426,10 +1417,10 @@ using ClientAddonUpdateFn = void(__thiscall*)(void*);
 static ClientAddonUpdateFn g_origClientAddonUpdate = nullptr;
 static uint8_t* g_clientAddonTarget = nullptr;
 static uint8_t g_clientAddonPatch[6]{};
-static bool g_clientAddonHooked = false;
+bool g_clientAddonHooked = false;
 bool g_clientAddonFailed = false;
-static uint32_t g_clientAddonCalls = 0, g_clientAddonFiltered = 0;
-static std::atomic_uint32_t g_clientAddonWrongThread{0};
+uint32_t g_clientAddonCalls = 0, g_clientAddonFiltered = 0;
+std::atomic_uint32_t g_clientAddonWrongThread{0};
 bool g_optClientNoCorpseCi = false;   // zombie_death exact CI/Witch hide + maxcount cvars
 bool g_optClientCorpseDissolve = false;   // SI/Tank particle dissolve (remote OK)
 bool g_optClientCorpseDissolveCi = false; // Common + Witch particle dissolve (remote OK)
@@ -1927,10 +1918,6 @@ unsigned long g_mapLayoutFontId = 0;
 int g_mapLayoutFontPx = 0;
 unsigned long g_mapLayoutFontSmId = 0;
 int g_mapLayoutFontSmPx = 0;
-static unsigned long g_adrenLayoutFontId = 0;
-static int g_adrenLayoutFontPx = 0;
-static unsigned long g_adrenLayoutFontSmId = 0;
-static int g_adrenLayoutFontSmPx = 0;
 char g_mapHudLayoutStem[80]{};
 wchar_t g_mapHudLayoutLine1[80]{};
 wchar_t g_mapHudLayoutLine2[80]{};
@@ -2333,11 +2320,6 @@ void ClampCacheOffloadHud() {
 	g_cacheHudScale = HudClampScale(g_cacheHudScale);
 }
 
-static void CacheOffloadHudInvalidateFont() {
-	g_cacheHudFontId = 0;
-	g_cacheHudFontTall = 0;
-	g_cacheHudDirty = true;
-}
 
 
 void ClampKillFeed() {
@@ -4766,7 +4748,7 @@ void WorldNamesStockPaintTick() {
 static void SktUiWatchScreen();
 static void SktUiPumpReload();
 static void SktUiReloadNoticePaint();
-static void ShoveHudPaint();
+
 
 struct SurfFillBatchScope {
 	~SurfFillBatchScope() { SurfFillFlush(); }
@@ -6416,208 +6398,10 @@ unsigned long g_teamWorldFont = 0;
 
 // =============================================================================
 
-// skeeto_memprobe: page-query and guarded-read fault counters since the previous
-// report. Sites are Skeeto RVAs; map them with skeeto.pdb of the same build.
-static std::atomic_bool g_memProbeRequested{false};
-static uint32_t g_memProbeFrames = 0;
-static void MemProbeReport() {
-	const DWORD now = GetTickCount();
-	const DWORD started = skmem::g_windowStart.load(std::memory_order_relaxed);
-	const double secs = started ? (double)(now - started) / 1000.0 : 0.0;
-	const uint32_t queries = skmem::g_queries.load(std::memory_order_relaxed);
-	const uint32_t faults = skmem::g_faults.load(std::memory_order_relaxed);
-	LARGE_INTEGER freq{};
-	QueryPerformanceFrequency(&freq);
-	const double tickUs = freq.QuadPart > 0 ? 1e6 / (double)freq.QuadPart : 0.0;
-	char line[256];
-	sprintf_s(line, "[memprobe] window %.1fs, %u paint frames, VirtualQuery %u (%.1f/frame), exec-cache hits %u, guarded faults %u, guard rearm %u, slot overflow %u",
-		secs, g_memProbeFrames, queries, g_memProbeFrames ? (double)queries / g_memProbeFrames : 0.0,
-		skmem::g_execCacheHits.exchange(0, std::memory_order_relaxed),
-		faults, skmem::g_guardRearmed.load(std::memory_order_relaxed),
-		skmem::g_slotOverflow.load(std::memory_order_relaxed));
-	ConEcho(line);
-	Log("%s", line);
-	if (!started) ConEcho("[memprobe] first call opens the window; run it again after playing a while.");
-	sprintf_s(line, "[back items] enabled=%d hook=%d failed=%d calls=%u filtered=%u wrong-thread=%u (process totals)",
-		g_optClientHideBackItems ? 1 : 0, g_clientAddonHooked ? 1 : 0, g_clientAddonFailed ? 1 : 0,
-		g_clientAddonCalls, g_clientAddonFiltered, g_clientAddonWrongThread.load(std::memory_order_relaxed));
-	ConEcho(line);
-	constexpr int kTop = 24;
-    ViewModelFormatProcessStats(line, sizeof(line));
-    ConEcho(line);
-    ViewModelFormatMirrorStats(line, sizeof(line));
-    ConEcho(line);
-    ViewModelFormatScaleStats(line, sizeof(line));
-    ConEcho(line);
-	int top[kTop];
-	uint64_t topCost[kTop];
-	int topCount = 0;
-	for (int i = 0; i < skmem::kProbeSlots; ++i) {
-		const skmem::ProbeSlot& s = skmem::g_slots[i];
-		if (!s.site.load(std::memory_order_relaxed)) continue;
-		const uint32_t q = s.queries.load(std::memory_order_relaxed);
-		const uint32_t f = s.faults.load(std::memory_order_relaxed);
-		if (!q && !f) continue;
-		const uint64_t cost = s.ticks.load(std::memory_order_relaxed) + (uint64_t)f * 1000000u;
-		int at = topCount < kTop ? topCount++ : kTop;
-		if (at == kTop) {
-			if (cost <= topCost[kTop - 1]) continue;
-			at = kTop - 1;
-		}
-		while (at > 0 && topCost[at - 1] < cost) {
-			top[at] = top[at - 1];
-			topCost[at] = topCost[at - 1];
-			--at;
-		}
-		top[at] = i;
-		topCost[at] = cost;
-	}
-	const uintptr_t base = (uintptr_t)g_self;
-	for (int k = 0; k < topCount; ++k) {
-		const skmem::ProbeSlot& s = skmem::g_slots[top[k]];
-		const uintptr_t site = s.site.load(std::memory_order_relaxed);
-		const uint32_t q = s.queries.load(std::memory_order_relaxed);
-		const double totalUs = (double)s.ticks.load(std::memory_order_relaxed) * tickUs;
-		sprintf_s(line, "[memprobe]  site %s%08X  queries %u  total %.0fus  avg %.2fus  faults %u",
-			site >= base && site - base < 0x01000000u ? "skeeto+" : "abs ", (unsigned)(site >= base && site - base < 0x01000000u ? site - base : site),
-			q, totalUs, q ? totalUs / q : 0.0, s.faults.load(std::memory_order_relaxed));
-		ConEcho(line);
-		Log("%s", line);
-	}
-	skmem::ResetCounters();
-	g_memProbeFrames = 0;
-}
-static void MemProbeGamePump() {
-	++g_memProbeFrames;
-	if (g_memProbeRequested.exchange(false, std::memory_order_acq_rel)) MemProbeReport();
-}
-static void SkCmd_MemProbe(int*) {
-	g_memProbeRequested.store(true, std::memory_order_release);
-}
 
 
 // Layout/text and AV are sampled only while this HUD is visible, at most 1 Hz.
 // Paint uses cached extents; no VA-region scan, engine cache enumeration or I/O.
-struct CacheOffloadHudLayout {
-	bool valid = false, english = false, demo = false;
-	DWORD at = 0;
-	int sw = 0, sh = 0, requestedPx = 0, scale = 0;
-	int px = 0, pad = 0, rowH = 0, titleH = 0, width = 0, height = 0, tagWidth = 0;
-	unsigned long font = 0;
-	const wchar_t* title = nullptr;
-	const wchar_t* tag = nullptr;
-	const wchar_t* labels[7]{};
-	wchar_t values[7][112]{};
-	int valueWidths[7]{};
-	COLORREF accent = RGB(103, 212, 193);
-};
-static const wchar_t* CacheOffloadHudState(const skeeto_cache::Snapshot& s, bool demo) {
-	if (demo) return UiText(UiId::CacheHudDemo, L"示例");
-	if (!g_cacheOffloadLaunch) return UiText(UiId::CacheHudRestart, L"待重启");
-	if (s.reclaiming) return UiText(UiId::CacheHudReclaiming, L"回收中");
-	switch (s.status) {
-	case skeeto_cache::Status::Ready: return UiText(UiId::CacheHudRunning, L"运行中");
-	case skeeto_cache::Status::Starting: return UiText(UiId::CacheHudWaiting, L"等待接口");
-	case skeeto_cache::Status::Unsupported: return UiText(UiId::CacheHudUnsupported, L"版本不符");
-	case skeeto_cache::Status::Conflict: return UiText(UiId::CacheHudConflict, L"接口改动");
-	case skeeto_cache::Status::HostFailed: return UiText(UiId::CacheHudHostFailed, L"宿主离线");
-	default: return UiText(UiId::CacheHudUnavailable, L"未就绪");
-	}
-}
-static void CacheOffloadHudRefresh(CacheOffloadHudLayout& c, int sw, int sh, bool demo, DWORD now) {
-	c.valid = false; g_cacheHudDirty = false; c.at = now; c.sw = sw; c.sh = sh; c.demo = demo;
-	c.english = g_uiEnglish.load(std::memory_order_relaxed);
-	c.scale = HudClampScale(g_cacheHudScale);
-	c.requestedPx = HudScalePx(g_cacheHudFont, c.scale);
-	c.title = UiText(UiId::CacheOffloadTitle, L"缓存搬运");
-	const auto s = skeeto_cache::ReadSnapshot();
-	c.tag = CacheOffloadHudState(s, demo);
-	c.accent = demo || s.status == skeeto_cache::Status::Ready ? RGB(103, 212, 193) : RGB(245, 183, 79);
-	c.labels[0] = UiText(UiId::CacheHudCurrent, L"当前外置");
-	c.labels[1] = UiText(UiId::CacheHudPeakMoved, L"峰值 / 累计");
-	c.labels[2] = UiText(UiId::CacheHudKinds, L"模型 / 动画 / 声音");
-	c.labels[3] = UiText(UiId::CacheHudSourceLocked, L"源缓存 / 锁定采样");
-	c.labels[4] = UiText(UiId::CacheHudCounts, L"取回 / 失败 / 保留");
-	c.labels[5] = UiText(UiId::CacheHudAvReclaimed, L"AV剩余 / VA释放累计");
-	c.labels[6] = UiText(UiId::CacheHudTiming, L"维护均 / 峰 / 取回峰");
-	const double mb = 1048576.0;
-	swprintf_s(c.values[0], UiText(UiId::CacheHudCurrentValue, L"%.2f MB / %u项"),
-		demo ? 24.25 : (s.meshBytes + s.animationBytes + s.audioBytes) / mb, demo ? 68u : s.coldItems);
-	swprintf_s(c.values[1], L"%.2f / %.2f MB", demo ? 32.50 : s.peakColdBytes / mb, demo ? 45.25 : s.movedBytes / mb);
-	swprintf_s(c.values[2], L"%.2f / %.2f / %.2f MB", demo ? 12.50 : s.meshBytes / mb,
-		demo ? 8.25 : s.animationBytes / mb, demo ? 3.50 : s.audioBytes / mb);
-	const uint64_t resident = uint64_t(s.residentBytes[0]) + s.residentBytes[1] + s.residentBytes[2];
-	const uint64_t locked = uint64_t(s.lockedBytes[0]) + s.lockedBytes[1] + s.lockedBytes[2];
-	if (demo || (s.boundMask && s.inventoryReady)) swprintf_s(c.values[3], L"%.1f / %.1f MB", demo ? 192.0 : resident / mb, demo ? 96.0 : locked / mb);
-	else if(s.boundMask)swprintf_s(c.values[3], L"%.1f / -- MB",resident/mb);
-	else wcscpy_s(c.values[3], L"-- / -- MB");
-	swprintf_s(c.values[4], L"%u / %u / %u", demo ? 20u : s.restores, demo ? 0u : s.failures, demo ? 12u : s.unsafeItems);
-	MEMORYSTATUSEX memory{}; memory.dwLength = sizeof(memory);
-	const bool haveAv = !demo && GlobalMemoryStatusEx(&memory) != FALSE;
-	if (demo || haveAv) swprintf_s(c.values[5], L"%.0f / %.2f MB", demo ? 960.0 : memory.ullAvailVirtual / mb, demo ? 24.0 : s.moveReleasedVaBytes / mb);
-	else swprintf_s(c.values[5], L"-- / %.2f MB", s.moveReleasedVaBytes / mb);
-	if (demo || s.timing) swprintf_s(c.values[6], L"%.3f / %.3f / %.3f ms", demo ? 0.015 : s.maintenanceAvgMs,
-		demo ? 0.120 : s.maintenancePeakMs, demo ? 0.180 : s.restorePeakMs);
-	else wcscpy_s(c.values[6], L"-- / -- / -- ms");
-	// Measure with the actual Surface font. A bounded fallback keeps large font
-	// settings on screen without recreating fonts on every Paint.
-	c.px = c.requestedPx;
-	for (int attempt = 0; attempt < 3; ++attempt) {
-		c.font = HudAcquireLayoutFont(c.px, &g_cacheHudFontId, &g_cacheHudFontTall, 700);
-		if (!c.font) return;
-		c.pad = HudScalePx(8, c.scale);
-		c.rowH = (g_cacheHudFontTall > c.px ? g_cacheHudFontTall : c.px) + HudScalePx(4, c.scale);
-		c.titleH = c.rowH + HudScalePx(6, c.scale);
-		int labelW = 0, valueW = SurfTextWFont(c.font, L"1024.00 / 8192.00 MB");
-		for (int i = 0; i < 7; ++i) {
-			const int lw = SurfTextWFont(c.font, c.labels[i]);
-			c.valueWidths[i] = SurfTextWFont(c.font, c.values[i]);
-			if (lw > labelW) labelW = lw;
-			if (c.valueWidths[i] > valueW) valueW = c.valueWidths[i];
-		}
-		c.tagWidth = SurfTextWFont(c.font, c.tag);
-		c.width = labelW + valueW + c.pad * 3;
-		const int titleWidth = SurfTextWFont(c.font, c.title) + c.tagWidth + c.pad * 4;
-		if (titleWidth > c.width) c.width = titleWidth;
-		c.height = c.pad * 2 + c.titleH + c.rowH * 7;
-		const int maxW = sw > 32 ? sw - 32 : sw, maxH = sh > 32 ? sh - 32 : sh;
-		if (c.width <= maxW && c.height <= maxH) { c.valid = true; break; }
-		if (c.px <= 10) break;
-		const float ratioW = float(maxW) / c.width, ratioH = float(maxH) / c.height;
-		int next = int(c.px * (ratioW < ratioH ? ratioW : ratioH) * 0.94f);
-		if (next >= c.px) next = c.px - 1;
-		c.px = next < 10 ? 10 : next;
-	}
-	g_cacheHudDirty = false;
-}
-static void CacheOffloadHudPaint() {
-	if (!CacheOffloadHudWanted() || !g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
-	if (!g_engine || !EngInGame() || EngDrawingLoading() || !MenuEnsureSurf()) return;
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh) || sw <= 0 || sh <= 0) return;
-	const bool demo = HudMenuPage(kMenuPageCacheOffload) || HudLayoutPeer(g_optCacheOffloadHud, kMenuPageCacheOffload);
-	const DWORD now = GetTickCount();
-	static CacheOffloadHudLayout c;
-	if (g_cacheHudDirty || !c.at || c.sw != sw || c.sh != sh || c.demo != demo
-		|| c.english != g_uiEnglish.load(std::memory_order_relaxed)
-		|| c.scale != HudClampScale(g_cacheHudScale) || c.requestedPx != HudScalePx(g_cacheHudFont, c.scale)
-		|| now - c.at >= 1000u) CacheOffloadHudRefresh(c, sw, sh, demo, now);
-	if (!c.valid) return;
-	int x = 0, y = 0;
-	HudFinalizePos(&g_cacheHudAbs, &g_cacheHudOffX, &g_cacheHudOffY, g_cacheHudAlign,
-		sw, sh, c.width, c.height, &x, &y);
-	HudPanelShadow(x, y, c.width, c.height);
-	HudGlassBody(x, y, c.width, c.height);
-	HudSideAccent(x, y, c.height, c.accent, HudScalePx(3, c.scale));
-	SurfTextAt(c.font, x + c.pad, y + c.pad, RGB(184, 222, 232), c.title);
-	SurfTextAt(c.font, x + c.width - c.pad - c.tagWidth, y + c.pad, c.accent, c.tag);
-	for (int i = 0; i < 7; ++i) {
-		const int ty = y + c.pad + c.titleH + c.rowH * i;
-		SurfTextAt(c.font, x + c.pad, ty, RGB(180, 196, 201), c.labels[i]);
-		SurfTextAt(c.font, x + c.width - c.pad - c.valueWidths[i], ty,
-			i == 0 ? RGB(119, 228, 208) : RGB(229, 234, 236), c.values[i]);
-	}
-}
 
 
 // Mod VTFs often pack "big icon + small icon" side-by-side. Drawing UV 0–1 = ghost duplicate.
@@ -6722,486 +6506,6 @@ static void FinaleHudEnsureFonts() {
 
 
 
-static float AdrenDurationCvar() {
-	void* var = CvarFind("adrenaline_duration");
-	if (!var) return 15.f;
-	void* parent = CvarParent(var);
-	if (!parent || !PtrCommitted(parent)) return 15.f;
-	uint8_t* p = (uint8_t*)parent;
-	if (!PtrCommitted(p + 0x2C)) return 15.f;
-	const float f = *(float*)(p + 0x2C);
-	if (f >= 1.f && f <= 120.f) return f;
-	return 15.f;
-}
-
-void AdrenHudInvalidateFont() {
-	g_adrenHudFontId = 0;
-	g_adrenHudFontTall = 0;
-	g_adrenHudFontSmId = 0;
-	g_adrenHudFontSmTall = 0;
-}
-
-static void AdrenHudEnsureFonts() {
-	ClampAdrenHud();
-	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline;
-	int sm = g_adrenHudFont * 11 / 20;
-	if (sm < 14) sm = 14;
-	const int mainWant = HudFontPx(g_adrenHudFont), smWant = HudFontPx(sm);
-	if (!g_adrenHudFontId || g_adrenHudFontTall != mainWant) {
-		unsigned long f = SurfMakeYahei(mainWant, 800, flags);
-		if (f) { g_adrenHudFontId = f; g_adrenHudFontTall = mainWant; }
-	}
-	if (!g_adrenHudFontSmId || g_adrenHudFontSmTall != smWant) {
-		unsigned long f = SurfMakeYahei(smWant, 650, flags);
-		if (f) { g_adrenHudFontSmId = f; g_adrenHudFontSmTall = smWant; }
-	}
-}
-
-// Local estimate — stock L4D2 does not replicate an adrenaline CountdownTimer.
-static bool g_adrenWas = false;
-static bool g_adrenRefresh = false; // set on local adrenaline_used (re-inject while active)
-static float g_adrenEndLocal = 0.f;
-static float g_adrenDurLocal = 15.f;
-
-// Event thread / HandleEvent only. Paint consumes via AdrenHudSample.
-void AdrenHudOnLocalUsed() {
-	g_adrenRefresh = true;
-}
-
-// Local player only — no entity-table scan.
-// Stock L4D2 only replicates m_bAdrenalineActive (no CountdownTimer recvprop).
-// Duration is always local: adrenaline_duration cvar + adrenaline_used refresh.
-static bool AdrenHudSample(float* remainOut, float* durOut) {
-	if (!remainOut || !durOut) return false;
-	*remainOut = 0.f;
-	*durOut = AdrenDurationCvar();
-	if (!g_entlist || g_offAdrenalineActive < 0 || g_offAdrenalineActive > 0x4000)
-		return false;
-	const int local = EngLocal();
-	if (local <= 0) return false;
-	void* me = EntGet(local);
-	if (!EntReadable(me)) return false;
-	const uint8_t* base = (const uint8_t*)me;
-	if (!PtrCommitted((void*)(base + g_offAdrenalineActive))) return false;
-	const bool active = (*(const unsigned char*)(base + g_offAdrenalineActive) != 0);
-	const float now = EngClientCurTime();
-
-	if (active) {
-		float rem = 0.f;
-		float dur = AdrenDurationCvar();
-		if (!g_adrenWas || g_adrenRefresh) {
-			// Fresh inject, or re-inject while still active (bool stays true).
-			g_adrenDurLocal = dur;
-			g_adrenEndLocal = now + dur;
-			g_adrenRefresh = false;
-			rem = dur;
-		} else {
-			rem = g_adrenEndLocal - now;
-			dur = g_adrenDurLocal;
-		}
-		g_adrenWas = true;
-		if (rem < 0.f) rem = 0.f;
-		if (dur < 0.5f) dur = AdrenDurationCvar();
-		*remainOut = rem;
-		*durOut = dur;
-		return rem > 0.02f;
-	}
-	g_adrenWas = false;
-	g_adrenRefresh = false;
-	g_adrenEndLocal = 0.f;
-	return false;
-}
-
-static void AdrenHudPaint() {
-	const bool preview = HudMenuPage(27);
-	if (IdleSwapDeferEntityHud(preview)) return;
-	if (!HudWantsDraw(g_optAdrenHud, 27)) return;
-	if (!g_run.load(std::memory_order_relaxed)) return;
-	if (!SkeetoFeaturesOn()) return;
-	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
-	if (!MenuEnsureSurf()) return;
-	AdrenHudEnsureFonts();
-	if (!g_adrenHudFontId) return;
-
-	float remain = 0.f, dur = 15.f;
-	bool on = AdrenHudSample(&remain, &dur);
-	if ((preview || HudLayoutPeer(g_optAdrenHud, 27)) && !on) {
-		on = true;
-		remain = 9.4f;
-		dur = 15.f;
-	}
-	if (!on) return;
-
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh)) return;
-
-	const int sc = g_adrenHudScale;
-
-	float frac = (dur > 0.01f) ? (remain / dur) : 0.f;
-	if (frac < 0.f) frac = 0.f;
-	if (frac > 1.f) frac = 1.f;
-	const bool urgent = remain < 4.f;
-	const DWORD tick = GetTickCount();
-	const float pulse = 0.55f + 0.45f * (0.5f + 0.5f * sinf((float)tick * 0.011f));
-
-	const int padX = HudScalePx(10, sc);
-	const int padY = HudScalePx(8, sc);
-	const int ampW = 18;
-	const int ampH = 52;
-	const int layoutMainPx = HudScalePx(g_adrenHudLayoutFont, sc);
-	const int layoutSmPx = HudScalePx(HudSmLayoutBase(g_adrenHudLayoutFont), sc);
-	unsigned long layoutMainFont = HudAcquireLayoutFont(layoutMainPx, &g_adrenLayoutFontId, &g_adrenLayoutFontPx, 800);
-	unsigned long layoutSmFont = HudAcquireLayoutFont(layoutSmPx, &g_adrenLayoutFontSmId, &g_adrenLayoutFontSmPx, 650);
-	const int h1 = layoutMainPx + 2;
-	const int h2 = layoutSmPx + 2;
-	const int ecgH = 14;
-	const int gap = 12;
-	wchar_t timeBuf[24]{};
-	if (remain >= 10.f)
-		swprintf_s(timeBuf, 24, L"%.0f", remain);
-	else
-		swprintf_s(timeBuf, 24, L"%.1f", remain);
-	const int timeW = layoutMainFont ? SurfTextWFont(layoutMainFont, timeBuf) : 0;
-	const int labW = layoutSmFont ? SurfTextWFont(layoutSmFont, UiText(UiId::Text_d8df1ca7, L"肾上腺素")) : 64;
-	const int rightW = (timeW > labW ? timeW : labW) + 8;
-	const int panelW = padX * 2 + ampW + gap + rightW;
-	const int panelH = padY * 2 + (ampH > (h2 + 4 + h1 + 4 + ecgH) ? ampH : (h2 + 4 + h1 + 4 + ecgH));
-
-	int x = 0, y = 0;
-	HudFinalizePos(&g_adrenHudAbs, &g_adrenHudOffX, &g_adrenHudOffY, g_adrenHudAlign, sw, sh, panelW, panelH, &x, &y);
-
-	const int ar = urgent ? 255 : 255;
-	const int ag = urgent ? (int)(72 + 40 * pulse) : 196;
-	const int ab = urgent ? (int)(140 + 40 * pulse) : 64;
-	const int aGlow = (int)(70 + 50 * pulse);
-
-	// Soft dark plate — not HudGlassPanel / left-stripe family.
-	SurfColor(6, 10, 16, 150);
-	SurfFill(x, y, x + panelW, y + panelH);
-	SurfColor(ar, ag, ab, aGlow);
-	SurfOutline(x, y, x + panelW, y + panelH);
-	SurfColor(ar, ag, ab, 28);
-	SurfFill(x + 1, y + 1, x + panelW - 1, y + 3);
-
-	// Ampoule body (vertical serum).
-	const int ax0 = x + padX;
-	const int ay0 = y + (panelH - ampH) / 2;
-	const int ax1 = ax0 + ampW;
-	const int ay1 = ay0 + ampH;
-	SurfColor(255, 255, 255, 28);
-	SurfFill(ax0 + 2, ay0, ax1 - 2, ay0 + 4); // cap
-	SurfColor(ar, ag, ab, 200);
-	SurfOutline(ax0, ay0 + 4, ax1, ay1);
-	SurfColor(12, 18, 26, 210);
-	SurfFill(ax0 + 2, ay0 + 6, ax1 - 2, ay1 - 2);
-	const int liquidH = (int)((ampH - 12) * frac + 0.5f);
-	if (liquidH > 0) {
-		const int ly1 = ay1 - 2;
-		const int ly0 = ly1 - liquidH;
-		SurfColor(urgent ? 255 : 64, urgent ? 90 : 220, urgent ? 160 : 255, 210);
-		SurfFill(ax0 + 3, ly0, ax1 - 3, ly1);
-		SurfColor(255, 255, 255, 70);
-		SurfFill(ax0 + 4, ly0, ax0 + 7, ly1); // highlight
-	}
-	// Needle tip
-	SurfColor(ar, ag, ab, 220);
-	SurfLine(ax0 + ampW / 2, ay1, ax0 + ampW / 2, ay1 + 4);
-
-	const int tx = ax1 + gap;
-	int ty = y + padY;
-	if (g_adrenHudFontSmId)
-		SurfTextAt(g_adrenHudFontSmId, tx, ty, RGB(ar, ag, ab), UiText(UiId::Text_d8df1ca7, L"肾上腺素"));
-	ty += h2 + 2;
-	SurfTextAt(g_adrenHudFontId, tx, ty, RGB(255, 244, 220), timeBuf);
-	if (g_adrenHudFontSmId) {
-		const int secW = SurfTextWFont(g_adrenHudFontSmId, UiText(UiId::Text_73d18cc8, L"秒"));
-		SurfTextAt(g_adrenHudFontSmId, tx + timeW + 4, ty + (h1 - h2) / 2, RGB(200, 210, 220), UiText(UiId::Text_73d18cc8, L"秒"));
-		(void)secW;
-	}
-	ty += h1 + 2;
-
-	// ECG trace — short polyline under the clock.
-	const int ecgW = rightW;
-	const int ey = ty + ecgH / 2;
-	const int ex0 = tx;
-	const int phase = (int)(tick / 28) % (ecgW > 8 ? ecgW : 8);
-	SurfColor(ar, ag, ab, 90);
-	SurfFill(ex0, ey, ex0 + ecgW, ey + 1);
-	SurfColor(ar, ag, ab, 230);
-	int px = ex0;
-	int py = ey;
-	for (int i = 0; i < ecgW; i += 3) {
-		const int t = (i + phase) % 36;
-		int ny = ey;
-		if (t == 10) ny = ey - 7;
-		else if (t == 13) ny = ey + 5;
-		else if (t == 16) ny = ey - 2;
-		else if (t == 18) ny = ey;
-		const int nx = ex0 + i;
-		SurfLine(px, py, nx, ny);
-		px = nx;
-		py = ny;
-	}
-
-	if (preview) {
-		SurfColor(ar, ag, ab, 160);
-		SurfOutline(x - 1, y - 1, x + panelW + 1, y + panelH + 1);
-	}
-}
-
-// Cheap arc (≤32 segments). Local HUD only — no entity scans.
-
-// Shove fatigue ConVars split into coop vs versus families. Known modes win over
-// any sticky helper flag; realism uses the vs pair (community-verified).
-static bool ShoveUseVsPenaltyCvars() {
-	const char* mode = ReadMpGamemode();
-	if (mode && mode[0]) {
-		if (!_stricmp(mode, "coop") || !_stricmp(mode, "survival")
-			|| !_stricmp(mode, "holdout"))
-			return false;
-		if (!_stricmp(mode, "versus") || !_stricmp(mode, "scavenge")
-			|| !_stricmp(mode, "realism"))
-			return true;
-	}
-	// Mutations / unknown mode: engine flag when readable.
-	return ConVarReadIntBounded(CvarFind("playercontrolledzombies"), 0, 1) == 1;
-}
-
-static int ShoveMaxPenaltyCvar() {
-	static int s_cached = 8;
-	static DWORD s_at = 0;
-	static bool s_vs = false;
-	const DWORD now = GetTickCount();
-	const bool vs = ShoveUseVsPenaltyCvars();
-	if (s_at && (now - s_at) < 500u && s_vs == vs) return s_cached;
-	const char* primary = vs ? "z_gun_swing_vs_max_penalty" : "z_gun_swing_coop_max_penalty";
-	const int def = vs ? 6 : 8;
-	// Diamond row stays bounded; servers may raise the ConVar far above paint budget.
-	// Do not fall across coop/vs families — a failed coop read must not become vs 6.
-	const int n = CvarGetIntRange(primary, 2, 16, def);
-	s_cached = n;
-	s_vs = vs;
-	s_at = now;
-	return s_cached;
-}
-
-static float ShoveIntervalCvar() {
-	void* var = CvarFind("z_gun_swing_interval");
-	int n = 0;
-	float f = 0.7f;
-	if (var && CvarReadPair(var, &n, &f) && f == f && f > 0.15f && f < 4.f)
-		return f;
-	return 0.7f;
-}
-
-void ShoveHudInvalidateFont() {
-	g_shoveHudFontId = 0;
-	g_shoveHudFontTall = 0;
-}
-static void ShoveHudEnsureFonts() {
-	ClampShoveHud();
-	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline;
-	const int want = HudFontPx(g_shoveHudFont);
-	if (!g_shoveHudFontId || g_shoveHudFontTall != want) {
-		unsigned long f = SurfMakeYahei(want, 700, flags);
-		if (f) { g_shoveHudFontId = f; g_shoveHudFontTall = want; }
-	}
-}
-
-// Local player only.
-// m_iShovePenalty often stays sticky on the client until the next shove, even
-// though the game already lets you shove again after idle / fatigue CD ends.
-// Mirror that with a light local decay while next-shove CD is clear; once we
-// decay, ignore sticky high raw until the next shove pulse.
-static bool ShoveHudSample(int* penOut, int* maxOut, float* cdOut) {
-	if (!penOut || !maxOut || !cdOut) return false;
-	*penOut = 0;
-	*maxOut = ShoveMaxPenaltyCvar();
-	*cdOut = 0.f;
-	if (!g_entlist || g_offShovePenalty < 0 || g_offShovePenalty > 0x4000) return false;
-	const int local = EngLocal();
-	if (local <= 0) return false;
-	void* me = EntGet(local);
-	if (!EntReadable(me)) return false;
-	const uint8_t* base = (const uint8_t*)me;
-	if (!PtrCommitted((void*)(base + g_offShovePenalty))) return false;
-
-	int raw = *(const int*)(base + g_offShovePenalty);
-	if (raw < 0 || raw > 16)
-		raw = (int)(*(const unsigned char*)(base + g_offShovePenalty));
-	if (raw < 0) raw = 0;
-	if (raw > *maxOut) raw = *maxOut;
-
-	float nextTs = 0.f;
-	const float now = EngClientCurTime();
-	if (g_offNextShoveTime >= 0 && g_offNextShoveTime <= 0x4000
-		&& PtrCommitted((void*)(base + g_offNextShoveTime))) {
-		nextTs = *(const float*)(base + g_offNextShoveTime);
-		if (nextTs > now && nextTs - now < 8.f)
-			*cdOut = nextTs - now;
-	}
-
-	static int s_disp = 0;
-	static float s_lastNext = 0.f;
-	static float s_idle = 0.f;
-	static float s_lastNow = 0.f;
-	static int s_lastLocal = 0;
-	static bool s_ignoreSticky = false;
-	if (local != s_lastLocal) {
-		s_lastLocal = local;
-		s_disp = raw;
-		s_lastNext = nextTs;
-		s_idle = 0.f;
-		s_lastNow = now;
-		s_ignoreSticky = false;
-	}
-
-	const bool shovePulse = (nextTs > s_lastNext + 0.05f);
-	s_lastNext = nextTs;
-	if (shovePulse) {
-		s_disp = raw;
-		s_ignoreSticky = false;
-		s_idle = 0.f;
-	} else if (!s_ignoreSticky) {
-		if (raw != s_disp) s_disp = raw;
-	} else if (raw < s_disp) {
-		s_disp = raw;
-		if (raw <= 0) s_ignoreSticky = false;
-	}
-
-	const float dt = (s_lastNow > 0.f && now >= s_lastNow) ? (now - s_lastNow) : 0.f;
-	s_lastNow = now;
-	if (dt > 0.f && dt < 0.5f) {
-		if (*cdOut > 0.02f) {
-			s_idle = 0.f;
-		} else if (s_disp > 0) {
-			if (s_disp >= *maxOut) {
-				// Fatigue lockout finished — clear HUD without waiting for another shove.
-				s_disp = 0;
-				s_ignoreSticky = true;
-				s_idle = 0.f;
-			} else {
-				s_idle += dt;
-				const float step = ShoveIntervalCvar();
-				while (s_idle >= step && s_disp > 0) {
-					s_idle -= step;
-					--s_disp;
-					s_ignoreSticky = true;
-				}
-			}
-		}
-	}
-
-	*penOut = s_disp;
-	return s_disp > 0 || *cdOut > 0.02f;
-}
-
-static void ShoveHudPaint() {
-	const bool preview = HudMenuPage(28);
-	if (IdleSwapDeferEntityHud(preview)) return;
-	if (!HudWantsDraw(g_optShoveHud, 28)) return;
-	if (!g_run.load(std::memory_order_relaxed)) return;
-	if (!SkeetoFeaturesOn()) return;
-	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
-	if (!MenuEnsureSurf()) return;
-	ShoveHudEnsureFonts();
-	if (!g_shoveHudFontId) return;
-
-	int pen = 0, maxP = 6;
-	float cd = 0.f;
-	bool on = ShoveHudSample(&pen, &maxP, &cd);
-	if ((preview || HudLayoutPeer(g_optShoveHud, 28)) && !on) {
-		on = true;
-		pen = 3;
-		maxP = 6;
-		cd = 0.55f;
-	}
-	if (!on) return;
-	if (maxP < 2) maxP = 6;
-	if (pen > maxP) pen = maxP;
-	const int left = maxP - pen; // shoves until full fatigue
-
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh)) return;
-
-	const int sc = g_shoveHudScale;
-
-	const int slot = HudScalePx(14, sc);
-	const int gap = HudScalePx(4, sc);
-	const int rowW = maxP * slot + (maxP - 1) * gap;
-	const int h1 = HudScalePx(g_shoveHudLayoutFont, sc) + 2;
-	const int padX = HudScalePx(10, sc), padY = HudScalePx(8, sc);
-	const int panelW = padX * 2 + (rowW > 120 ? rowW : 120);
-	const int panelH = padY * 2 + h1 + 6 + slot + 10 + 6;
-	int x = 0, y = 0;
-	HudFinalizePos(&g_shoveHudAbs, &g_shoveHudOffX, &g_shoveHudOffY, g_shoveHudAlign, sw, sh, panelW, panelH, &x, &y);
-
-	const bool fat = (pen >= maxP);
-	const int cr = fat ? 255 : 120;
-	const int cg = fat ? 90 : 190;
-	const int cb = fat ? 70 : 220;
-
-	// Punch-dial plate — diagonal cut corners, not glass stripe.
-	SurfColor(8, 12, 20, 155);
-	SurfFill(x + 4, y, x + panelW - 4, y + panelH);
-	SurfColor(cr, cg, cb, 200);
-	SurfLine(x + 4, y, x + panelW - 4, y);
-	SurfLine(x + panelW - 4, y, x + panelW, y + 4);
-	SurfLine(x + panelW, y + 4, x + panelW, y + panelH - 4);
-	SurfLine(x + panelW, y + panelH - 4, x + panelW - 4, y + panelH);
-	SurfLine(x + panelW - 4, y + panelH, x + 4, y + panelH);
-	SurfLine(x + 4, y + panelH, x, y + panelH - 4);
-	SurfLine(x, y + panelH - 4, x, y + 4);
-	SurfLine(x, y + 4, x + 4, y);
-
-	wchar_t title[40]{};
-	if (fat)
-		wcsncpy(title, UiText(UiId::Text_90346e5e, L"推击疲劳"), 39);
-	else
-		swprintf_s(title, 40, UiText(UiId::Text_b0719d80, L"还可推 %d"), left);
-	SurfTextAt(g_shoveHudFontId, x + padX, y + padY, RGB(cr, cg, cb), title);
-
-	const int sx0 = x + (panelW - rowW) / 2;
-	const int sy0 = y + padY + h1 + 6;
-	for (int i = 0; i < maxP; ++i) {
-		const int sx = sx0 + i * (slot + gap);
-		const bool filled = (i < pen);
-		// Diamond tick
-		const int mx = sx + slot / 2;
-		const int my = sy0 + slot / 2;
-		const int d = slot / 2 - 1;
-		if (filled) {
-			SurfColor(cr, cg, cb, 220);
-			SurfFill(mx - 1, my - d, mx + 2, my + d);
-			SurfFill(mx - d, my - 1, mx + d, my + 2);
-		} else {
-			SurfColor(80, 100, 130, 120);
-			SurfLine(mx, my - d, mx + d, my);
-			SurfLine(mx + d, my, mx, my + d);
-			SurfLine(mx, my + d, mx - d, my);
-			SurfLine(mx - d, my, mx, my - d);
-		}
-	}
-
-	// Cooldown wick under diamonds
-	const int barY = sy0 + slot + 4;
-	const int barW = rowW;
-	SurfColor(255, 255, 255, 24);
-	SurfFill(sx0, barY, sx0 + barW, barY + 4);
-	if (cd > 0.02f) {
-		float frac = cd / 1.2f;
-		if (frac > 1.f) frac = 1.f;
-		const int fw = (int)(barW * frac + 0.5f);
-		SurfColor(200, 220, 255, 210);
-		if (fw > 0)
-			SurfFill(sx0, barY, sx0 + fw, barY + 4);
-	}
-
-	if (preview) {
-		SurfColor(cr, cg, cb, 150);
-		SurfOutline(x, y, x + panelW, y + panelH);
-	}
-}
 
 
 // Hazard tags HUD — ground molotov / bile jar (throw-timed).
@@ -12375,8 +11679,7 @@ static void SktUiDropAllFonts() {
 	g_hudLayoutSubFont = 0;
 	g_mapLayoutFontId = 0;
 	g_mapLayoutFontSmId = 0;
-	g_adrenLayoutFontId = 0;
-	g_adrenLayoutFontSmId = 0;
+	AdrenHudInvalidateLayoutFonts();
 	g_hudSubFont = 0;
 	StaggerHudInvalidateFont();
 	g_teamFont = 0;
