@@ -43,6 +43,7 @@ static bool AmmoGfxHudMenuKeyImpl(int digit) {
 		break;
 	default:
 		return false;
+		break;
 	}
 	ClampAmmoGfxHud();
 	SaveSettings();
@@ -74,6 +75,7 @@ static bool UpgradeAmmoHudMenuKeyImpl(int digit) {
 		break;
 	default:
 		return false;
+		break;
 	}
 	ClampUpgradeAmmoHud();
 	SaveSettings();
@@ -84,12 +86,83 @@ static bool UpgradeAmmoHudMenuKeyImpl(int digit) {
 	return true;
 }
 
+
+// WAVE4_CPP
+int ExtraAmmoHudMenuPageCount() {
+	return MenuPageCountForItems(SinglePageMenuItemCount(kExtraAmmoHudMenuItems));
+}
+
+static bool ExtraAmmoHudMenuKeyImpl(int digit) {
+	if (g_menuPage != kMenuPageExtraAmmoHud) return false;
+		if (digit == 0) {
+			g_menuPage = 11;
+			EngClientCmd("play buttons/button11");
+			return true;
+		}
+		const ExtraAmmoHudMenuItem* item = SinglePageMenuItemAt(kExtraAmmoHudMenuItems, g_menuSub, digit);
+		if (!item) return false;
+		switch (item->action) {
+		case ExtraAmmoHudMenuAction::Toggle:
+			g_optAmmoHud = !g_optAmmoHud;
+			break;
+		case ExtraAmmoHudMenuAction::ToggleClipOnly:
+			g_optAmmoHudClipOnly = !g_optAmmoHudClipOnly;
+			break;
+		case ExtraAmmoHudMenuAction::ToggleSecClip:
+			g_optAmmoHudSecClip = !g_optAmmoHudSecClip;
+			break;
+		case ExtraAmmoHudMenuAction::AdjustScale:
+			g_ammoHudScale = MenuCycleStep(g_ammoHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
+			g_ammoHudScale = HudClampScale(g_ammoHudScale);
+			break;
+		case ExtraAmmoHudMenuAction::ResetPosition:
+			AmmoHudResetPos();
+			break;
+		default:
+			return true;
+		}
+		ClampAmmoHud();
+		SaveSettings();
+		Log("menu: ammohud=%d clip_only=%d sec_clip=%d ox=%d oy=%d font=%d",
+			g_optAmmoHud ? 1 : 0, g_optAmmoHudClipOnly ? 1 : 0, g_optAmmoHudSecClip ? 1 : 0,
+			g_ammoHudOffX, g_ammoHudOffY, g_ammoHudFont);
+		EngClientCmd("play buttons/button14");
+		return true;
+	
+	return false;
+}
+
 bool AmmoHudMenuKey(int digit) {
+	if (ExtraAmmoHudMenuKeyImpl(digit)) return true;
 	if (AmmoGfxHudMenuKeyImpl(digit)) return true;
 	return UpgradeAmmoHudMenuKeyImpl(digit);
 }
 
+static void MenuBumpHudScaleLocal(int* scale, int delta) {
+	if (!scale) return;
+	*scale = ClampAdd(*scale, delta, kHudScaleMin, kHudScaleMax);
+	*scale = HudClampScale(*scale);
+	SaveSettings();
+}
+
+static bool ExtraAmmoHudMenuAdjustImpl(int dir) {
+	if (g_menuPage != kMenuPageExtraAmmoHud) return false;
+
+		if (MenuFontAdjustHeld()) {
+			g_ammoHudFont = ClampAdd(g_ammoHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
+			g_ammoHudLayoutFont = g_ammoHudFont;
+			AmmoHudInvalidateFont();
+			ClampAmmoHud();
+			SaveSettings();
+		} else {
+			MenuBumpHudScaleLocal(&g_ammoHudScale, dir * kHudScaleStep);
+			AmmoHudInvalidateFont();
+		}
+		return true;
+}
+
 bool AmmoHudMenuAdjust(int dir) {
+	if (ExtraAmmoHudMenuAdjustImpl(dir)) return true;
 	if (g_menuPage == kMenuPageAmmoGfxHud) {
 		g_ammoGfxScale = ClampAdd(g_ammoGfxScale, dir * 10, 50, 200);
 		ClampAmmoGfxHud();
@@ -104,3 +177,4 @@ bool AmmoHudMenuAdjust(int dir) {
 	}
 	return false;
 }
+

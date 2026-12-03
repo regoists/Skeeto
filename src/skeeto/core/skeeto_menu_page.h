@@ -46,3 +46,15 @@ inline int MenuHudScaleCycle(int v, int lo, int hi, int step) {
 	if (n > hi) n = lo;
 	return n;
 }
+
+inline int MenuCycleWrap(int v, int lo, int hi) {
+	int n = v + 1;
+	if (n > hi) n = lo;
+	return n;
+}
+
+inline int MenuCycleStep(int v, int lo, int hi, int step) {
+	int n = v + step;
+	if (n > hi) n = lo;
+	return n;
+}

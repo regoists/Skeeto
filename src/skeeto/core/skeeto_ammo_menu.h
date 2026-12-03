@@ -146,3 +146,83 @@ void UpgradeAmmoHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitl
 
 bool AmmoHudMenuKey(int digit);
 bool AmmoHudMenuAdjust(int dir);
+
+// WAVE4
+enum class ExtraAmmoHudMenuAction : unsigned char {
+	Toggle, ToggleClipOnly, ToggleSecClip, AdjustScale, ResetPosition,
+};
+struct ExtraAmmoHudMenuItem { ExtraAmmoHudMenuAction action; };
+inline constexpr ExtraAmmoHudMenuItem kExtraAmmoHudMenuItems[] = {
+	{ExtraAmmoHudMenuAction::Toggle}, {ExtraAmmoHudMenuAction::ToggleClipOnly},
+	{ExtraAmmoHudMenuAction::ToggleSecClip}, {ExtraAmmoHudMenuAction::AdjustScale},
+	{ExtraAmmoHudMenuAction::ResetPosition},
+};
+static_assert(_countof(kExtraAmmoHudMenuItems) == 5 && _countof(kExtraAmmoHudMenuItems) <= kMenuItemsPerPage,
+	"extra ammo HUD settings must stay within one numbered page");
+
+int ExtraAmmoHudMenuPageCount();
+
+template <class Line, class Rule, class Footer>
+void ExtraAmmoHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF cText,
+	COLORREF cHint, COLORREF cMuted, COLORREF cHudOff, COLORREF cAdjust) {
+	if (g_menuPage != kMenuPageExtraAmmoHud) return;
+	wchar_t buf[192]{};
+		swprintf_s(buf, 192, UiText(UiId::Text_f6a1e46d, L"额外的主武器子弹数HUD  v%s"), SKEETO_VERSION_W);
+		line(10, cTitle, buf);
+		rule();
+		int y = 48;
+		const int lh = MenuDesignLineH();
+		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_8a9973fd, L"实战盯屏幕边缘看弹药成本高，把弹匣/备弹数字摆到准星旁"), MenuHintGap());
+		for (int i = 0; i < SinglePageMenuItemCount(kExtraAmmoHudMenuItems); ++i) {
+			const int digit = i + 1;
+			COLORREF rowColor = cText;
+			switch (kExtraAmmoHudMenuItems[i].action) {
+			case ExtraAmmoHudMenuAction::Toggle:
+				swprintf_s(buf, 192, UiText(UiId::Text_cbbaeb33, L"[1] 显示额外弹药 HUD %s"), MenuOnOff(g_optAmmoHud));
+				rowColor = MenuToggleRgb(g_optAmmoHud);
+				break;
+			case ExtraAmmoHudMenuAction::ToggleClipOnly:
+				swprintf_s(buf, 192, UiText(UiId::Text_cf4ec8a1, L"[2] 只显示当前弹匣 %s"), MenuOnOff(g_optAmmoHudClipOnly));
+				rowColor = MenuToggleRgb(g_optAmmoHudClipOnly);
+				break;
+			case ExtraAmmoHudMenuAction::ToggleSecClip:
+				swprintf_s(buf, 192, UiText(UiId::Text_860392cc, L"[3] 显示副武器弹匣 %s"), MenuOnOff(g_optAmmoHudSecClip));
+				rowColor = MenuToggleRgb(g_optAmmoHudSecClip);
+				break;
+			case ExtraAmmoHudMenuAction::AdjustScale:
+				swprintf_s(buf, 192, UiText(UiId::Text_026b97c8, L"[4] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
+					g_ammoHudScale, g_ammoHudFont);
+				rowColor = cAdjust;
+				break;
+			case ExtraAmmoHudMenuAction::ResetPosition:
+				wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_ea6053db, L"[5] 复位位置（准星右下方）"), _TRUNCATE);
+				break;
+			default:
+				buf[0] = L'\0';
+				rowColor = cMuted;
+				break;
+			}
+			MenuRenumberItem(buf, _countof(buf), digit);
+			line(y, rowColor, buf);
+			y += lh + 4;
+			switch (kExtraAmmoHudMenuItems[i].action) {
+			case ExtraAmmoHudMenuAction::Toggle:
+				y = SurfWrapDesign(y - 4, cHudOff, UiText(UiId::Text_200846ae, L"    关掉后须关闭菜单，该项才会从画面消失"), MenuHintGap());
+				y = SurfWrapDesign(y, cMuted, UiText(UiId::Text_e55d709e, L"    仅显示手持枪械的弹药，原血条数字保留"), MenuHintGap());
+				line(y, RGB(180, 220, 255), UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
+				y += lh + 12;
+				break;
+			case ExtraAmmoHudMenuAction::ToggleClipOnly:
+				y = SurfWrapDesign(y - 4, cMuted, UiText(UiId::Text_7dc4cd49, L"    开：准星旁只画弹匣；关：弹匣 + 后备弹药。原版弹药数字不受影响"), MenuHintGap());
+				break;
+			case ExtraAmmoHudMenuAction::ToggleSecClip:
+				y = SurfWrapDesign(y - 4, cMuted, UiText(UiId::Text_49fb3a6e, L"    仅手持副枪时显示，可独立于主枪弹药开关使用"), MenuHintGap());
+				break;
+			default:
+				break;
+			}
+		}
+		footer();
+	
+}
+

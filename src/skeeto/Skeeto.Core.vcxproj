@@ -137,6 +137,8 @@
     <ClCompile Include="core\skeeto_ammo_menu.cpp" />
     <ClCompile Include="core\skeeto_killfeed_menu.cpp" />
     <ClCompile Include="core\skeeto_mate_menu.cpp" />
+    <ClCompile Include="core\skeeto_voice_menu.cpp" />
+    <ClCompile Include="core\skeeto_team_hud_menu.cpp" />
     <ClCompile Include="core\skeeto_hit_feedback_menu.cpp" />
     <ClCompile Include="core\skeeto_team_world_hud_settings.cpp" />
     <ClCompile Include="core\skeeto_ammo_map_hud_settings.cpp" />

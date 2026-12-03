@@ -1,4 +1,5 @@
 #include "skeeto_satellite_menu.h"
+#include "skeeto_throw_land.h"
 #include "skeeto_engine_helpers.h"
 #include "skeeto_host.h"
 #include "skeeto_runtime.h"
@@ -57,6 +58,7 @@ bool ControlHudMenuKey(int digit) {
 		break;
 	default:
 		return false;
+		break;
 	}
 	ClampCapHud();
 	SaveSettings();
@@ -88,6 +90,7 @@ bool RescueProgressHudMenuKey(int digit) {
 		break;
 	default:
 		return false;
+		break;
 	}
 	ClampReviveHud();
 	SaveSettings();
@@ -119,6 +122,7 @@ bool InteractHudMenuKey(int digit) {
 		break;
 	default:
 		return false;
+		break;
 	}
 	ClampInteractHud();
 	SaveSettings();
@@ -129,7 +133,186 @@ bool InteractHudMenuKey(int digit) {
 	return true;
 }
 
+
+// WAVE4_CPP
+int AdrenalineHudMenuPageCount() {
+	return MenuPageCountForItems(SinglePageMenuItemCount(kAdrenalineHudMenuItems));
+}
+
+int ShoveHudMenuPageCount() {
+	return MenuPageCountForItems(SinglePageMenuItemCount(kShoveHudMenuItems));
+}
+
+int HazardHudMenuPageCount() {
+	return MenuPageCountForItems(SinglePageMenuItemCount(kHazardHudMenuItems));
+}
+
+static bool AdrenalineHudMenuKeyImpl(int digit) {
+	if (g_menuPage != kMenuPageAdrenalineHud) return false;
+		if (digit == 0) {
+			g_menuPage = 11;
+			EngClientCmd("play buttons/button11");
+			return true;
+		}
+		const AdrenalineHudMenuItem* item = SinglePageMenuItemAt(kAdrenalineHudMenuItems, g_menuSub, digit);
+		if (!item) return false;
+		switch (item->action) {
+		case AdrenalineHudMenuAction::Toggle:
+			g_optAdrenHud = !g_optAdrenHud;
+			break;
+		case AdrenalineHudMenuAction::AdjustScale:
+			g_adrenHudScale = MenuCycleStep(g_adrenHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
+			g_adrenHudScale = HudClampScale(g_adrenHudScale);
+			break;
+		case AdrenalineHudMenuAction::ResetPosition:
+			AdrenHudResetPos();
+			Log("menu: adrenhud pos reset");
+			break;
+		default:
+			return true;
+		}
+		ClampAdrenHud();
+		SaveSettings();
+		Log("menu: adrenhud=%d ox=%d oy=%d font=%d",
+			g_optAdrenHud ? 1 : 0, g_adrenHudOffX, g_adrenHudOffY, g_adrenHudFont);
+		EngClientCmd("play buttons/button14");
+		return true;
+	
+	return false;
+}
+
+static bool ShoveHudMenuKeyImpl(int digit) {
+	if (g_menuPage != kMenuPageShoveHud) return false;
+		if (digit == 0) {
+			g_menuPage = 11;
+			EngClientCmd("play buttons/button11");
+			return true;
+		}
+		const ShoveHudMenuItem* item = SinglePageMenuItemAt(kShoveHudMenuItems, g_menuSub, digit);
+		if (!item) return false;
+		switch (item->action) {
+		case ShoveHudMenuAction::Toggle:
+			g_optShoveHud = !g_optShoveHud;
+			break;
+		case ShoveHudMenuAction::AdjustScale:
+			g_shoveHudScale = MenuCycleStep(g_shoveHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
+			g_shoveHudScale = HudClampScale(g_shoveHudScale);
+			break;
+		case ShoveHudMenuAction::ResetPosition:
+			ShoveHudResetPos();
+			Log("menu: shovehud pos reset");
+			break;
+		default:
+			return true;
+		}
+		ClampShoveHud();
+		SaveSettings();
+		Log("menu: shovehud=%d ox=%d oy=%d font=%d",
+			g_optShoveHud ? 1 : 0, g_shoveHudOffX, g_shoveHudOffY, g_shoveHudFont);
+		EngClientCmd("play buttons/button14");
+		return true;
+	
+	return false;
+}
+
+static bool HazardHudMenuKeyImpl(int digit) {
+	if (g_menuPage != kMenuPageHazardHud) return false;
+		if (digit == 0) {
+			g_menuPage = 11;
+			EngClientCmd("play buttons/button11");
+			return true;
+		}
+		const HazardHudMenuItem* item = SinglePageMenuItemAt(kHazardHudMenuItems, g_menuSub, digit);
+		if (!item) return false;
+		switch (item->action) {
+		case HazardHudMenuAction::ToggleMolotov:
+			g_optHazMolotov = !g_optHazMolotov;
+			if (!g_optHazMolotov) HazHudClearKind(kHazMolotov);
+			break;
+		case HazardHudMenuAction::ToggleBile:
+			g_optHazBileJar = !g_optHazBileJar;
+			if (!g_optHazBileJar) HazHudClearKind(kHazBileGround);
+			break;
+		case HazardHudMenuAction::ToggleSpitter:
+			g_optHazSpitter = !g_optHazSpitter;
+			if (!g_optHazSpitter) HazHudClearKind(kHazSpitGround);
+			break;
+		case HazardHudMenuAction::AdjustScale:
+			g_hazHudScale = MenuCycleStep(g_hazHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
+			g_hazHudScale = HudClampScale(g_hazHudScale);
+			break;
+		case HazardHudMenuAction::ResetPosition:
+			HazHudResetPos();
+			break;
+		default:
+			return true;
+		}
+		ClampHazHud();
+		SaveSettings();
+		Log("menu: haz mol=%d bile=%d spit=%d ox=%d oy=%d font=%d",
+			g_optHazMolotov ? 1 : 0, g_optHazBileJar ? 1 : 0, g_optHazSpitter ? 1 : 0,
+			g_hazHudOffX, g_hazHudOffY, g_hazHudFont);
+		EngClientCmd("play buttons/button14");
+		return true;
+	
+	return false;
+}
+
+bool AdrenalineHudMenuKey(int digit) { return AdrenalineHudMenuKeyImpl(digit); }
+
+bool ShoveHudMenuKey(int digit) { return ShoveHudMenuKeyImpl(digit); }
+
+bool HazardHudMenuKey(int digit) { return HazardHudMenuKeyImpl(digit); }
+
+static void MenuBumpHudScaleLocal(int* scale, int delta) {
+	if (!scale) return;
+	*scale = ClampAdd(*scale, delta, kHudScaleMin, kHudScaleMax);
+	*scale = HudClampScale(*scale);
+	SaveSettings();
+}
+
+static bool AdrenalineHudMenuAdjustImpl(int dir) {
+	if (g_menuPage != kMenuPageAdrenalineHud) return false;
+
+		if (MenuFontAdjustHeld()) {
+			g_adrenHudFont = ClampAdd(g_adrenHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
+			AdrenHudInvalidateFont();
+			ClampAdrenHud();
+			SaveSettings();
+		} else MenuBumpHudScaleLocal(&g_adrenHudScale, dir * kHudScaleStep);
+		return true;
+}
+
+static bool ShoveHudMenuAdjustImpl(int dir) {
+	if (g_menuPage != kMenuPageShoveHud) return false;
+
+		if (MenuFontAdjustHeld()) {
+			g_shoveHudFont = ClampAdd(g_shoveHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
+			ShoveHudInvalidateFont();
+			ClampShoveHud();
+			SaveSettings();
+		} else MenuBumpHudScaleLocal(&g_shoveHudScale, dir * kHudScaleStep);
+		return true;
+}
+
+static bool HazardHudMenuAdjustImpl(int dir) {
+	if (g_menuPage != kMenuPageHazardHud) return false;
+
+		if (MenuFontAdjustHeld()) {
+			g_hazHudFont = ClampAdd(g_hazHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
+			HazHudInvalidateFont();
+			ClampHazHud();
+			SaveSettings();
+		} else MenuBumpHudScaleLocal(&g_hazHudScale, dir * kHudScaleStep);
+		return true;
+}
+
+
+
 bool SatelliteHudMenuAdjust(int dir) {
+	if (AdrenalineHudMenuAdjustImpl(dir)) return true;
+	if (ShoveHudMenuAdjustImpl(dir)) return true;
+	if (HazardHudMenuAdjustImpl(dir)) return true;
 	if (g_menuPage == kMenuPageControlHud) {
 		if (MenuFontAdjustHeld()) {
 			g_capHudSettings.font = ClampAdd(g_capHudSettings.font, dir * kHudFontStep, kHudFontMin, kHudFontMax);
@@ -164,3 +347,4 @@ bool SatelliteHudMenuAdjust(int dir) {
 	}
 	return false;
 }
+

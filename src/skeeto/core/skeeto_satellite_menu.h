@@ -1,6 +1,7 @@
 #pragma once
 #include "skeeto_cap_hud_settings.h"
 #include "skeeto_hud.h"
+#include "skeeto_satellite_hud_externs.h"
 #include "skeeto_menu_page.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
 #include "skeeto_menu_pages.h"
@@ -201,3 +202,193 @@ bool ControlHudMenuKey(int digit);
 bool RescueProgressHudMenuKey(int digit);
 bool InteractHudMenuKey(int digit);
 bool SatelliteHudMenuAdjust(int dir);
+
+// WAVE4
+enum class AdrenalineHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
+struct AdrenalineHudMenuItem { AdrenalineHudMenuAction action; };
+inline constexpr AdrenalineHudMenuItem kAdrenalineHudMenuItems[] = {
+	{AdrenalineHudMenuAction::Toggle}, {AdrenalineHudMenuAction::AdjustScale}, {AdrenalineHudMenuAction::ResetPosition},
+};
+static_assert(_countof(kAdrenalineHudMenuItems) == 3 && _countof(kAdrenalineHudMenuItems) <= kMenuItemsPerPage,
+	"adrenaline HUD settings must stay within one numbered page");
+
+enum class ShoveHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
+struct ShoveHudMenuItem { ShoveHudMenuAction action; };
+inline constexpr ShoveHudMenuItem kShoveHudMenuItems[] = {
+	{ShoveHudMenuAction::Toggle}, {ShoveHudMenuAction::AdjustScale}, {ShoveHudMenuAction::ResetPosition},
+};
+static_assert(_countof(kShoveHudMenuItems) == 3 && _countof(kShoveHudMenuItems) <= kMenuItemsPerPage,
+	"shove HUD settings must stay within one numbered page");
+
+enum class HazardHudMenuAction : unsigned char {
+	ToggleMolotov, ToggleBile, ToggleSpitter, AdjustScale, ResetPosition,
+};
+struct HazardHudMenuItem { HazardHudMenuAction action; };
+inline constexpr HazardHudMenuItem kHazardHudMenuItems[] = {
+	{HazardHudMenuAction::ToggleMolotov}, {HazardHudMenuAction::ToggleBile}, {HazardHudMenuAction::ToggleSpitter},
+	{HazardHudMenuAction::AdjustScale}, {HazardHudMenuAction::ResetPosition},
+};
+static_assert(_countof(kHazardHudMenuItems) == 5 && _countof(kHazardHudMenuItems) <= kMenuItemsPerPage,
+	"hazard HUD settings must stay within one numbered page");
+
+int AdrenalineHudMenuPageCount();
+int ShoveHudMenuPageCount();
+int HazardHudMenuPageCount();
+bool AdrenalineHudMenuKey(int digit);
+bool ShoveHudMenuKey(int digit);
+bool HazardHudMenuKey(int digit);
+bool SatelliteHudMenuAdjust(int dir);
+
+template <class Line, class Rule, class Footer>
+void AdrenalineHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF cText,
+	COLORREF cHint, COLORREF cMuted, COLORREF cHudOff, COLORREF cAdjust) {
+	if (g_menuPage != kMenuPageAdrenalineHud) return;
+	wchar_t buf[192]{};
+		swprintf_s(buf, 192, UiText(UiId::Text_23f114dd, L"肾上腺素持续  v%s"), SKEETO_VERSION_W);
+		line(10, cTitle, buf);
+		rule();
+		int y = 48;
+		const int lh = MenuDesignLineH();
+		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_f8a671d1, L"效果生效时才显示。安瓿液面跟剩余时间走"), MenuHintGap());
+		for (int i = 0; i < SinglePageMenuItemCount(kAdrenalineHudMenuItems); ++i) {
+			const int digit = i + 1;
+			COLORREF rowColor = cText;
+			switch (kAdrenalineHudMenuItems[i].action) {
+			case AdrenalineHudMenuAction::Toggle:
+				swprintf_s(buf, 192, UiText(UiId::Text_60820404, L"[1] 显示肾上腺素 HUD %s"), MenuOnOff(g_optAdrenHud));
+				rowColor = MenuToggleRgb(g_optAdrenHud);
+				break;
+			case AdrenalineHudMenuAction::AdjustScale:
+				swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
+					g_adrenHudScale, g_adrenHudFont);
+				rowColor = cAdjust;
+				break;
+			case AdrenalineHudMenuAction::ResetPosition:
+				wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_f7cd8255, L"[3] 复位位置"), _TRUNCATE);
+				break;
+			default:
+				buf[0] = L'\0';
+				rowColor = cMuted;
+				break;
+			}
+			MenuRenumberItem(buf, _countof(buf), digit);
+			line(y, rowColor, buf);
+			y += lh + 4;
+			switch (kAdrenalineHudMenuItems[i].action) {
+			case AdrenalineHudMenuAction::Toggle:
+				y = SurfWrapDesign(y - 4, cHudOff, UiText(UiId::Text_200846ae, L"    关掉后须关闭菜单，该项才会从画面消失"), MenuHintGap());
+				line(y, RGB(180, 220, 255), UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
+				y += lh + 12;
+				break;
+			default:
+				break;
+			}
+		}
+		footer();
+	
+}
+
+template <class Line, class Rule, class Footer>
+void ShoveHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF cText,
+	COLORREF cHint, COLORREF cMuted, COLORREF cHudOff, COLORREF cAdjust) {
+	if (g_menuPage != kMenuPageShoveHud) return;
+	wchar_t buf[192]{};
+		swprintf_s(buf, 192, UiText(UiId::Text_234be0da, L"推击冷却 / 疲劳  v%s"), SKEETO_VERSION_W);
+		line(10, cTitle, buf);
+		rule();
+		int y = 48;
+		const int lh = MenuDesignLineH();
+		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_3729920e, L"有惩罚或冷却时才显示。钻石格=疲劳进度，灯芯=下次可推"), MenuHintGap());
+		for (int i = 0; i < SinglePageMenuItemCount(kShoveHudMenuItems); ++i) {
+			const int digit = i + 1;
+			COLORREF rowColor = cText;
+			switch (kShoveHudMenuItems[i].action) {
+			case ShoveHudMenuAction::Toggle:
+				swprintf_s(buf, 192, UiText(UiId::Text_156ccf36, L"[1] 显示推击 HUD %s"), MenuOnOff(g_optShoveHud));
+				rowColor = MenuToggleRgb(g_optShoveHud);
+				break;
+			case ShoveHudMenuAction::AdjustScale:
+				swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
+					g_shoveHudScale, g_shoveHudFont);
+				rowColor = cAdjust;
+				break;
+			case ShoveHudMenuAction::ResetPosition:
+				wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_f7cd8255, L"[3] 复位位置"), _TRUNCATE);
+				break;
+			default:
+				buf[0] = L'\0';
+				rowColor = cMuted;
+				break;
+			}
+			MenuRenumberItem(buf, _countof(buf), digit);
+			line(y, rowColor, buf);
+			y += lh + 4;
+			switch (kShoveHudMenuItems[i].action) {
+			case ShoveHudMenuAction::Toggle:
+				y = SurfWrapDesign(y - 4, cHudOff, UiText(UiId::Text_200846ae, L"    关掉后须关闭菜单，该项才会从画面消失"), MenuHintGap());
+				line(y, RGB(180, 220, 255), UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
+				y += lh + 12;
+				break;
+			default:
+				break;
+			}
+		}
+		footer();
+	
+}
+
+template <class Line, class Rule, class Footer>
+void HazardHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF cText,
+	COLORREF cHint, COLORREF cMuted, COLORREF cHudOff, COLORREF cAdjust) {
+	if (g_menuPage != kMenuPageHazardHud) return;
+	wchar_t buf[192]{};
+		swprintf_s(buf, 192, UiText(UiId::Text_c1b19094, L"地面危险持续时间  v%s"), SKEETO_VERSION_W);
+		line(10, cTitle, buf);
+		rule();
+		int y = 48;
+		const int lh = MenuDesignLineH();
+		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_0ce9617f, L"现场凭证条：地面危险生成后开始倒计时"), MenuHintGap());
+		y = SurfWrapDesign(y, RGB(255, 220, 80), UiText(UiId::Text_567ea77b, L"    燃烧瓶和胆汁瓶须同时开启「投掷物落点预览」；酸液直接监听落地事件"), MenuHintGap());
+		for (int i = 0; i < SinglePageMenuItemCount(kHazardHudMenuItems); ++i) {
+			const int digit = i + 1;
+			COLORREF rowColor = cText;
+			switch (kHazardHudMenuItems[i].action) {
+			case HazardHudMenuAction::ToggleMolotov:
+				swprintf_s(buf, 192, UiText(UiId::Text_f84ea730, L"[1] 燃烧瓶地面倒计时 %s"), MenuOnOff(g_optHazMolotov));
+				rowColor = MenuToggleRgb(g_optHazMolotov);
+				break;
+			case HazardHudMenuAction::ToggleBile:
+				swprintf_s(buf, 192, UiText(UiId::Text_5c2a7d50, L"[2] 胆汁瓶地面倒计时 %s"), MenuOnOff(g_optHazBileJar));
+				rowColor = MenuToggleRgb(g_optHazBileJar);
+				break;
+			case HazardHudMenuAction::ToggleSpitter:
+				swprintf_s(buf, 192, UiText(UiId::Text_fada26cd, L"[3] Spitter 酸液倒计时 %s"), MenuOnOff(g_optHazSpitter));
+				rowColor = MenuToggleRgb(g_optHazSpitter);
+				break;
+			case HazardHudMenuAction::AdjustScale:
+				swprintf_s(buf, 192, UiText(UiId::Text_026b97c8, L"[4] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
+					g_hazHudScale, g_hazHudFont);
+				rowColor = cAdjust;
+				break;
+			case HazardHudMenuAction::ResetPosition:
+				wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_a45cebb1, L"[5] 复位位置"), _TRUNCATE);
+				break;
+			default:
+				buf[0] = L'\0';
+				rowColor = cMuted;
+				break;
+			}
+			MenuRenumberItem(buf, _countof(buf), digit);
+			line(y, rowColor, buf);
+			y += lh + 4;
+			if (kHazardHudMenuItems[i].action == HazardHudMenuAction::ToggleSpitter) {
+				y = SurfWrapDesign(y - 4, cMuted, UiText(UiId::Text_43628aae, L"    喷吐落地与 Spitter 死亡时生成的酸液都会计时"), MenuHintGap());
+				y = SurfWrapDesign(y, cHudOff, UiText(UiId::Text_200846ae, L"    关掉后须关闭菜单，该项才会从画面消失"), MenuHintGap());
+				line(y, RGB(180, 220, 255), UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
+				y += lh + 12;
+			}
+		}
+		footer();
+	
+}
+

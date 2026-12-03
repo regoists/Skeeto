@@ -5,6 +5,7 @@
 #include <Windows.h>
 
 void ClampDirectorPhaseHud();
+void DirectorPhaseHudResetPos();
 void DirectorPhaseHudNudgeScreen(int dx, int dy);
 void DirectorPhaseHudPaint();
 void DirectorPhaseHudReset();

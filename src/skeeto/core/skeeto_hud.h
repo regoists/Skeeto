@@ -199,6 +199,8 @@ void TeamHudResetPos();
 void AmmoHudResetPos();
 void UpgradeAmmoHudResetPos();
 void BwSelfHudResetPos();
+void ClampBwSelfHud();
+void DirHudResetPos();
 void ItemHudResetPos();
 void AmmoHudInvalidateFont();
 void WitchStartleHudInvalidateFont();

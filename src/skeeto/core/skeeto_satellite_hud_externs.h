@@ -44,3 +44,13 @@ extern int g_finaleHudScale;
 extern int g_finaleHudLayoutFont;
 
 void ClampInteractHud();
+void AdrenHudResetPos();
+void ShoveHudResetPos();
+void HazHudResetPos();
+void ClampAdrenHud();
+void ClampShoveHud();
+void ClampHazHud();
+void AdrenHudInvalidateFont();
+void ShoveHudInvalidateFont();
+void HazHudInvalidateFont();
+void HazHudClearKind(int kind);
