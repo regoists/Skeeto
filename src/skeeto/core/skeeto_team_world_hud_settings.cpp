@@ -1,0 +1,161 @@
+#include "skeeto_team_world_hud_settings.h"
+#include "skeeto_hud.h"
+#include "skeeto_host.h"
+#include "skeeto_proxy_bridge.h"
+#include "skeeto_settings_registry.h"
+
+extern bool g_optTeamWorldNames;
+
+#include <cstdio>
+#include <cstring>
+
+static bool TeamWorldHudKeyOwned(const char* key) {
+	if (!key || !key[0]) return false;
+	if (!_strnicmp(key, "teamhud", 7)) return true;
+	if (!_strnicmp(key, "team_world_", 11)) return true;
+	if (!_strnicmp(key, "world_", 6)) {
+		if (!_stricmp(key, "world_hud_hide_all")) return true;
+		if (!_stricmp(key, "world_witch_hp")) return true;
+		static const char* kWorldNoticeKeys[] = {
+			"world_ff_notice", "world_witch_notice", "world_tank_notice", "world_rescue_notice",
+			"world_melee_skeet_notice", "world_level_notice", "world_skeet_notice",
+			"world_tongue_cut_notice", "world_melee_crown_notice", "world_crown_notice",
+			"world_action_progress", "world_bile_mark", "world_tank_slayer_notice",
+			"world_witch_startle", "world_black_white",
+		};
+		for (const char* owned : kWorldNoticeKeys) {
+			if (!_stricmp(key, owned)) return true;
+		}
+	}
+	return false;
+}
+
+void TeamWorldHudSettingsLoadBegin() {}
+
+bool TeamWorldHudLoadSetting(const char* line) {
+	if (!line) return false;
+	int v = 0;
+	if (sscanf(line, "teamhud=%d", &v) == 1) { g_optTeamHud = v != 0; return true; }
+	if (sscanf(line, "team_world_names_size=%d", &v) == 1) {
+		g_teamWorldNamesSize = (v >= 12 && v <= 22) ? ((v + 1) & ~1) : 14;
+		return true;
+	}
+	if (sscanf(line, "team_world_names_color=%d", &v) == 1) {
+		g_teamWorldNamesColor = (v >= 0 && v <= 0xFFFFFF) ? v : RGB(210, 235, 255);
+		return true;
+	}
+	if (sscanf(line, "team_world_names=%d", &v) == 1) { g_optTeamWorldNames = v != 0; return true; }
+	if (sscanf(line, "team_world_hud=%d", &v) == 1) { g_optTeamWorldHud = v != 0; return true; }
+	if (sscanf(line, "world_ff_notice=%d", &v) == 1) { g_optWorldFriendlyFire = v != 0; return true; }
+	if (sscanf(line, "world_witch_notice=%d", &v) == 1) { g_optWorldWitchKill = v != 0; return true; }
+	if (sscanf(line, "world_tank_notice=%d", &v) == 1) { g_optWorldTankKill = v != 0; return true; }
+	if (sscanf(line, "world_rescue_notice=%d", &v) == 1) { g_optWorldRescue = v != 0; return true; }
+	if (sscanf(line, "world_melee_skeet_notice=%d", &v) == 1) { g_optWorldMeleeSkeet = v != 0; return true; }
+	if (sscanf(line, "world_level_notice=%d", &v) == 1) { g_optWorldLevel = v != 0; return true; }
+	if (sscanf(line, "world_skeet_notice=%d", &v) == 1) { g_optWorldSkeet = v != 0; return true; }
+	if (sscanf(line, "world_tongue_cut_notice=%d", &v) == 1) { g_optWorldTongueCut = v != 0; return true; }
+	if (sscanf(line, "world_melee_crown_notice=%d", &v) == 1) { g_optWorldMeleeCrown = v != 0; return true; }
+	if (sscanf(line, "world_crown_notice=%d", &v) == 1) { g_optWorldCrown = v != 0; return true; }
+	if (sscanf(line, "world_action_progress=%d", &v) == 1) { g_optWorldActionProgress = v != 0; return true; }
+	if (sscanf(line, "world_black_white=%d", &v) == 1) { g_optWorldBlackWhite = v != 0; return true; }
+	if (sscanf(line, "world_witch_hp=%d", &v) == 1) return true; // removed 2026-09-16
+	if (sscanf(line, "world_bile_mark=%d", &v) == 1) { g_optWorldBileMark = v != 0; return true; }
+	if (sscanf(line, "world_tank_slayer_notice=%d", &v) == 1) { g_optWorldTankSlayer = v != 0; return true; }
+	if (sscanf(line, "world_witch_startle=%d", &v) == 1) { g_optWorldWitchStartle = v != 0; return true; }
+	if (sscanf(line, "world_hud_hide_all=%d", &v) == 1) { g_optHideAllWorldHud = v != 0; return true; }
+	if (sscanf(line, "teamhud_font=%d", &v) == 1) { g_teamHudFont = v; return true; }
+	if (sscanf(line, "teamhud_sel=%d", &v) == 1) { g_teamHudSel = v; return true; }
+	if (sscanf(line, "teamhud_style=%d", &v) == 1) { g_teamHudStyle = v; return true; }
+	if (sscanf(line, "teamhud_scale=%d", &v) == 1) { g_teamHudScale = v; return true; }
+	if (sscanf(line, "teamhud_show=%d", &v) == 1) { g_teamHudShow = v; return true; }
+	if (sscanf(line, "teamhud_max_others=%d", &v) == 1) { g_teamHudMaxOthers = v; return true; }
+	if (sscanf(line, "teamhud_x=%d,%d,%d,%d,%d,%d,%d,%d",
+		&g_teamHudX[0], &g_teamHudX[1], &g_teamHudX[2], &g_teamHudX[3],
+		&g_teamHudX[4], &g_teamHudX[5], &g_teamHudX[6], &g_teamHudX[7]) == 8)
+		return true;
+	if (sscanf(line, "teamhud_y=%d,%d,%d,%d,%d,%d,%d,%d",
+		&g_teamHudY[0], &g_teamHudY[1], &g_teamHudY[2], &g_teamHudY[3],
+		&g_teamHudY[4], &g_teamHudY[5], &g_teamHudY[6], &g_teamHudY[7]) == 8)
+		return true;
+	return false;
+}
+
+static void TeamWorldHudSettingsSave(FILE* f) {
+	if (!f) return;
+	fprintf(f,
+		"teamhud=%d\n"
+		"team_world_names_size=%d\n"
+		"team_world_names_color=%d\n"
+		"team_world_names=%d\n"
+		"team_world_hud=%d\n"
+		"world_ff_notice=%d\n"
+		"world_witch_notice=%d\n"
+		"world_tank_notice=%d\n"
+		"world_rescue_notice=%d\n"
+		"world_melee_skeet_notice=%d\n"
+		"world_level_notice=%d\n"
+		"world_skeet_notice=%d\n"
+		"world_tongue_cut_notice=%d\n"
+		"world_melee_crown_notice=%d\n"
+		"world_crown_notice=%d\n"
+		"world_action_progress=%d\n"
+		"world_bile_mark=%d\n"
+		"world_tank_slayer_notice=%d\n"
+		"world_witch_startle=%d\n"
+		"world_black_white=%d\n"
+		"teamhud_font=%d\n"
+		"teamhud_sel=%d\n"
+		"teamhud_style=%d\n"
+		"teamhud_scale=%d\n"
+		"teamhud_show=%d\n"
+		"teamhud_max_others=%d\n"
+		"teamhud_x=%d,%d,%d,%d,%d,%d,%d,%d\n"
+		"teamhud_y=%d,%d,%d,%d,%d,%d,%d,%d\n"
+		"world_hud_hide_all=%d\n",
+		g_optTeamHud ? 1 : 0,
+		g_teamWorldNamesSize,
+		g_teamWorldNamesColor,
+		g_optTeamWorldNames ? 1 : 0,
+		g_optTeamWorldHud ? 1 : 0,
+		g_optWorldFriendlyFire ? 1 : 0,
+		g_optWorldWitchKill ? 1 : 0,
+		g_optWorldTankKill ? 1 : 0,
+		g_optWorldRescue ? 1 : 0,
+		g_optWorldMeleeSkeet ? 1 : 0,
+		g_optWorldLevel ? 1 : 0,
+		g_optWorldSkeet ? 1 : 0,
+		g_optWorldTongueCut ? 1 : 0,
+		g_optWorldMeleeCrown ? 1 : 0,
+		g_optWorldCrown ? 1 : 0,
+		g_optWorldActionProgress ? 1 : 0,
+		g_optWorldBileMark ? 1 : 0,
+		g_optWorldTankSlayer ? 1 : 0,
+		g_optWorldWitchStartle ? 1 : 0,
+		g_optWorldBlackWhite ? 1 : 0,
+		g_teamHudFont,
+		g_teamHudSel,
+		g_teamHudStyle,
+		g_teamHudScale,
+		g_teamHudShow,
+		g_teamHudMaxOthers,
+		g_teamHudX[0], g_teamHudX[1], g_teamHudX[2], g_teamHudX[3],
+		g_teamHudX[4], g_teamHudX[5], g_teamHudX[6], g_teamHudX[7],
+		g_teamHudY[0], g_teamHudY[1], g_teamHudY[2], g_teamHudY[3],
+		g_teamHudY[4], g_teamHudY[5], g_teamHudY[6], g_teamHudY[7],
+		g_optHideAllWorldHud ? 1 : 0);
+}
+
+static void TeamWorldHudSettingsLoad(const char* key, const char* value) {
+	if (!TeamWorldHudKeyOwned(key) || !value) return;
+	char line[256];
+	const int n = snprintf(line, sizeof(line), "%s=%s", key, value);
+	if (n <= 0 || n >= (int)sizeof(line)) return;
+	TeamWorldHudLoadSetting(line);
+}
+
+struct TeamWorldHudSettingsReg {
+	TeamWorldHudSettingsReg() {
+		SkeetoSettingsRegister({ "team_world_hud", &TeamWorldHudSettingsSave, &TeamWorldHudSettingsLoad });
+	}
+};
+static TeamWorldHudSettingsReg g_teamWorldHudSettingsReg;

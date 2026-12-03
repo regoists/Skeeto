@@ -139,6 +139,8 @@
 #include "skeeto_plugins.h"
 #include "skeeto_hud.h"
 #include "skeeto_cap_hud_settings.h"
+#include "skeeto_team_world_hud_settings.h"
+#include "skeeto_ammo_map_hud_settings.h"
 #include "skeeto_damage_events.h"
 #include "skeeto_spotlight.h"
 #include "skeeto_navigation.h"
@@ -3326,113 +3328,19 @@ void SaveSettings() {
 		g_cfgOverridePreset[0] ? g_cfgOverridePreset : "",
 		g_optCfgOverrideRestore ? 1 : 0);
 	fprintf(f, "native_world_names=%d\n", g_optNativeWorldNames ? 1 : 0);
+	// teamhud* / team_world_* / world_* notices via SkeetoSettingsSaveAll (team_world_hud)
+	// ammohud* / ammo_gfx_* / maphud* via SkeetoSettingsSaveAll (ammo_map_hud)
 	fprintf(f,
-		"teamhud=%d\n"
-		"team_world_names_size=%d\n"
-		"team_world_names_color=%d\n"
-		"team_world_names=%d\n"
-		"team_world_hud=%d\n"
-		"world_ff_notice=%d\n"
-		"world_witch_notice=%d\n"
-		"world_tank_notice=%d\n"
-		"world_rescue_notice=%d\n"
-		"world_melee_skeet_notice=%d\n"
-		"world_level_notice=%d\n"
-		"world_skeet_notice=%d\n"
-		"world_tongue_cut_notice=%d\n"
-		"world_melee_crown_notice=%d\n"
-		"world_crown_notice=%d\n"
-		"world_action_progress=%d\n"
-		"world_bile_mark=%d\n"
-		"world_tank_slayer_notice=%d\n"
-		"world_witch_startle=%d\n"
-		"world_black_white=%d\n"
-		"teamhud_font=%d\n"
-		"teamhud_sel=%d\n"
-		"teamhud_style=%d\n"
-		"teamhud_scale=%d\n"
-		"teamhud_show=%d\n"
-		"teamhud_max_others=%d\n"
-		"teamhud_x=%d,%d,%d,%d,%d,%d,%d,%d\n"
-		"teamhud_y=%d,%d,%d,%d,%d,%d,%d,%d\n"
 		"selfhud_x=%d\n"
 		"selfhud_y=%d\n"
 		"dirhud_abs=%d\n"
 		"dirhud_x=%d\n"
-		"dirhud_y=%d\n"
-		"ammohud=%d\n"
-		"ammohud_clip_only=%d\n"
-		"ammohud_sec_clip=%d\n"
-		"ammohud_abs=%d\n"
-		"ammo_gfx_style=%d\n"
-		"ammo_gfx_pos=%d\n"
-		"ammo_gfx_scale=%d\n"
-		"ammo_seg_ox=%d\n"
-		"ammo_seg_oy=%d\n"
-		"ammo_seg_abs=%d\n"
-		"ammohud_offset_x=%d\n"
-		"ammohud_offset_y=%d\n"
-		"ammohud_font=%d\n"
-		"maphud=%d\n"
-		"maphud_abs=%d\n"
-		"maphud_align=%d\n"
-		"maphud_offset_x=%d\n"
-		"maphud_offset_y=%d\n"
-		"maphud_font=%d\n",
-		g_optTeamHud ? 1 : 0,
-		g_teamWorldNamesSize,
-		g_teamWorldNamesColor,
-		g_optTeamWorldNames ? 1 : 0,
-		g_optTeamWorldHud ? 1 : 0,
-		g_optWorldFriendlyFire ? 1 : 0,
-		g_optWorldWitchKill ? 1 : 0,
-		g_optWorldTankKill ? 1 : 0,
-		g_optWorldRescue ? 1 : 0,
-		g_optWorldMeleeSkeet ? 1 : 0,
-		g_optWorldLevel ? 1 : 0,
-		g_optWorldSkeet ? 1 : 0,
-		g_optWorldTongueCut ? 1 : 0,
-		g_optWorldMeleeCrown ? 1 : 0,
-		g_optWorldCrown ? 1 : 0,
-		g_optWorldActionProgress ? 1 : 0,
-		g_optWorldBileMark ? 1 : 0,
-		g_optWorldTankSlayer ? 1 : 0,
-		g_optWorldWitchStartle ? 1 : 0,
-		g_optWorldBlackWhite ? 1 : 0,
-		g_teamHudFont,
-		g_teamHudSel,
-		g_teamHudStyle,
-		g_teamHudScale,
-		g_teamHudShow,
-		g_teamHudMaxOthers,
-		g_teamHudX[0], g_teamHudX[1], g_teamHudX[2], g_teamHudX[3],
-		g_teamHudX[4], g_teamHudX[5], g_teamHudX[6], g_teamHudX[7],
-		g_teamHudY[0], g_teamHudY[1], g_teamHudY[2], g_teamHudY[3],
-		g_teamHudY[4], g_teamHudY[5], g_teamHudY[6], g_teamHudY[7],
+		"dirhud_y=%d\n",
 		g_selfHudX,
 		g_selfHudY,
 		g_dirHudAbs ? 1 : 0,
 		g_dirHudX,
-		g_dirHudY,
-		g_optAmmoHud ? 1 : 0,
-		g_optAmmoHudClipOnly ? 1 : 0,
-		g_optAmmoHudSecClip ? 1 : 0,
-		g_ammoHudAbs ? 1 : 0,
-		g_ammoGfxStyle,
-		g_ammoGfxPos,
-		g_ammoGfxScale,
-		g_ammoSegOffX,
-		g_ammoSegOffY,
-		g_ammoSegAbs ? 1 : 0,
-		g_ammoHudOffX,
-		g_ammoHudOffY,
-		g_ammoHudFont,
-		g_optMapHud ? 1 : 0,
-		g_mapHudAbs ? 1 : 0,
-		g_mapHudAlign,
-		g_mapHudOffX,
-		g_mapHudOffY,
-		g_mapHudFont);
+		g_dirHudY);
 	// caphud_* via SkeetoSettingsSaveAll (cap_hud)
 	fprintf(f,
 		"revivehud=%d\n"
@@ -3553,11 +3461,9 @@ void SaveSettings() {
 		g_glowStateColor[kGlowSurvivorCritical]);
 	fprintf(f,
 		"hud_resolution_scale=%d\n"
-		"hud_hide_all_custom=%d\n"
-		"world_hud_hide_all=%d\n",
+		"hud_hide_all_custom=%d\n",
 		g_optHudResolutionScale ? 1 : 0,
-		g_optHideAllCustomHud ? 1 : 0,
-		g_optHideAllWorldHud ? 1 : 0);
+		g_optHideAllCustomHud ? 1 : 0);
 	// xhair_hide_* via SkeetoSettingsSaveAll (xhair)
 	fprintf(f, "hud_pause_sampling=%d\n", g_optPauseSampling ? 1 : 0);
 	fprintf(f,
@@ -3570,11 +3476,6 @@ void SaveSettings() {
 		g_optItemHud ? 1 : 0, g_itemHudAbs ? 1 : 0, g_itemHudAlign,
 		g_itemHudOffX, g_itemHudOffY, g_itemHudScale);
 	fprintf(f,
-		"ammohud_scale=%d\n"
-		"maphud_scale=%d\n",
-		g_ammoHudScale,
-		g_mapHudScale);
-	fprintf(f,
 		"revivehud_scale=%d\n"
 		"adrenhud_scale=%d\n"
 		"shovehud_scale=%d\n"
@@ -3586,19 +3487,15 @@ void SaveSettings() {
 		g_hazHudScale, g_finaleHudScale,
 		g_dirHudScale, g_dirHudFont);
 	fprintf(f,
-		"maphud_layout_font=%d\n",
-		g_mapHudLayoutFont);
-	fprintf(f,
 		"revivehud_layout_font=%d\n"
 		"adrenhud_layout_font=%d\n"
 		"shovehud_layout_font=%d\n"
 		"hazhud_layout_font=%d\n"
 		"finalehud_layout_font=%d\n"
-		"dirhud_layout_font=%d\n"
-		"ammohud_layout_font=%d\n",
+		"dirhud_layout_font=%d\n",
 		g_revHudLayoutFont, g_adrenHudLayoutFont,
 		g_shoveHudLayoutFont, g_hazHudLayoutFont, g_finaleHudLayoutFont,
-		g_dirHudLayoutFont, g_ammoHudLayoutFont);
+		g_dirHudLayoutFont);
 	// overlay_hud_* via SkeetoSettingsSaveAll (overlay_hud)
 	fprintf(f, "firegatehud_reload=%d\nfiregatehud_fire=%d\n", g_fireGateHudReload, g_fireGateHudFire);
 	fprintf(f, "tank_target_hud=%d\ntank_target_hud_abs=%d\ntank_target_hud_align=%d\ntank_target_hud_offset_x=%d\ntank_target_hud_offset_y=%d\ntank_target_hud_font=%d\ntank_target_hud_scale=%d\n",
@@ -3799,56 +3696,6 @@ static void DirHudNudgeScreen(int dx, int dy) {
 	HudNudgeAbs(&g_dirHudAbs, &g_dirHudX, &g_dirHudY, 4, dx, dy);
 }
 
-
-// Values considered only while one settings file is being parsed.
-struct AmmoGfxLoadState {
-	int legacyMode = -1;
-	int arcOn = -1, segmentsOn = -1;
-	int arcPosition = -1, arcScale = -1, segmentsScale = -1;
-	bool explicitStyle = false, explicitPosition = false, explicitScale = false;
-};
-
-static bool LoadSettingsAmmoGfxLine(const char* line, AmmoGfxLoadState& pending) {
-	int v = 0;
-	if (sscanf(line, "ammo_gfx_style=%d", &v) == 1) { g_ammoGfxStyle = v == 2 ? 0 : v; pending.explicitStyle = true; return true; }
-	if (sscanf(line, "ammo_gfx_pos=%d", &v) == 1) { g_ammoGfxPos = v; pending.explicitPosition = true; return true; }
-	if (sscanf(line, "ammo_gfx_scale=%d", &v) == 1) { g_ammoGfxScale = v; pending.explicitScale = true; return true; }
-	if (sscanf(line, "ammo_seg_ox=%d", &v) == 1) { g_ammoSegOffX = v; g_ammoSegAbs = true; return true; }
-	if (sscanf(line, "ammo_seg_oy=%d", &v) == 1) { g_ammoSegOffY = v; g_ammoSegAbs = true; return true; }
-	if (sscanf(line, "ammo_seg_abs=%d", &v) == 1) { g_ammoSegAbs = v != 0; return true; }
-	// legacy keys -> migrate temps
-	if (sscanf(line, "ammo_arc_on=%d", &v) == 1) { pending.arcOn = v != 0 ? 1 : 0; return true; }
-	if (sscanf(line, "ammo_arc_pos=%d", &v) == 1) { pending.arcPosition = v; return true; }
-	if (sscanf(line, "ammo_arc_scale=%d", &v) == 1) { pending.arcScale = v; return true; }
-	if (sscanf(line, "ammo_seg_on=%d", &v) == 1) { pending.segmentsOn = v != 0 ? 1 : 0; return true; }
-	if (sscanf(line, "ammo_seg_scale=%d", &v) == 1) { pending.segmentsScale = v; return true; }
-	if (sscanf(line, "ammo_gfx_mode=%d", &v) == 1) { pending.legacyMode = v; return true; }
-	return false;
-}
-
-static bool ApplyAmmoGfxMigration(const AmmoGfxLoadState& pending) {
-	bool migrated = false;
-	if (!pending.explicitStyle) {
-		if (pending.legacyMode >= 0) {
-			g_ammoGfxStyle = pending.legacyMode == 2 ? 0 : pending.legacyMode; // historical 2 was the retired arc
-			migrated = true;
-		} else if (pending.segmentsOn == 1) {
-			g_ammoGfxStyle = 1;
-			migrated = true;
-		} else if (pending.arcOn == 1) {
-			g_ammoGfxStyle = 0; // retired in-game arc is intentionally disabled
-			migrated = true;
-		}
-	}
-	if (!pending.explicitPosition) {
-		if (pending.arcPosition >= 0) { g_ammoGfxPos = pending.arcPosition; migrated = true; }
-	}
-	if (!pending.explicitScale) {
-		if (g_ammoGfxStyle == 1 && pending.segmentsScale >= 0) { g_ammoGfxScale = pending.segmentsScale; migrated = true; }
-		else if (pending.arcScale >= 0) { g_ammoGfxScale = pending.arcScale; migrated = true; }
-	}
-	return migrated;
-}
 
 static bool LoadSettingsClientUxLine(const char* line, bool* hadDirectorHud) {
 	int v = 0;
@@ -4605,18 +4452,17 @@ static void LoadSettings() {
 	g_killFeedIconModeLoaded = false;
 	HudHideSettingsLoadBegin();
 	ElimHudSettingsLoadBegin();
+	TeamWorldHudSettingsLoadBegin();
 	bool hadDirectorHud = false;
 	g_clockHudSawLayoutFont = false;
-	bool hadMapHudLayoutFont = false;
 	bool hadRevHudLayoutFont = false;
 	bool hadAdrenHudLayoutFont = false;
 	bool hadShoveHudLayoutFont = false;
 	bool hadHazHudLayoutFont = false;
 	bool hadFinaleHudLayoutFont = false;
 	bool hadDirHudLayoutFont = false;
-	bool hadAmmoHudLayoutFont = false;
-	AmmoGfxLoadState ammoGfxLoad;
 	OverlayHudSettingsLoadBegin();
+	AmmoMapHudSettingsLoadBegin();
 	CapHudSettingsLoadBegin();
 	XhairSettingsLoadBegin();
 	while (char* line = settings.Next()) {
@@ -4665,14 +4511,13 @@ static void LoadSettings() {
 		// caphud_* via SkeetoSettingsLoadDispatch
 		// elim_/speed_/timer_ layout_font via SkeetoSettingsLoadDispatch (elim_speed_timer_hud)
 		// clock_layout_font via SkeetoSettingsLoadDispatch (clock_hud)
-		if (sscanf(line, "maphud_layout_font=%d", &v) == 1) { g_mapHudLayoutFont = v; hadMapHudLayoutFont = true; continue; }
+		// maphud_layout_font / ammohud_layout_font via SkeetoSettingsLoadDispatch (ammo_map_hud)
 		if (sscanf(line, "revivehud_layout_font=%d", &v) == 1) { g_revHudLayoutFont = v; hadRevHudLayoutFont = true; continue; }
 		if (sscanf(line, "adrenhud_layout_font=%d", &v) == 1) { g_adrenHudLayoutFont = v; hadAdrenHudLayoutFont = true; continue; }
 		if (sscanf(line, "shovehud_layout_font=%d", &v) == 1) { g_shoveHudLayoutFont = v; hadShoveHudLayoutFont = true; continue; }
 		if (sscanf(line, "hazhud_layout_font=%d", &v) == 1) { g_hazHudLayoutFont = v; hadHazHudLayoutFont = true; continue; }
 		if (sscanf(line, "finalehud_layout_font=%d", &v) == 1) { g_finaleHudLayoutFont = v; hadFinaleHudLayoutFont = true; continue; }
 		if (sscanf(line, "dirhud_layout_font=%d", &v) == 1) { g_dirHudLayoutFont = v; hadDirHudLayoutFont = true; continue; }
-		if (sscanf(line, "ammohud_layout_font=%d", &v) == 1) { g_ammoHudLayoutFont = v; hadAmmoHudLayoutFont = true; continue; }
 		if (sscanf(line, "revivehud=%d", &v) == 1) { g_optReviveHud = v != 0; continue; }
 		if (sscanf(line, "interacthud=%d", &v) == 1) { g_optInteractHud = v != 0; continue; }
 		if (sscanf(line, "interacthud_abs=%d", &v) == 1) { g_optInteractHudAbs = v != 0; continue; }
@@ -4852,7 +4697,7 @@ static void LoadSettings() {
 		// clock_* / netgraphhud_* via SkeetoSettingsLoadDispatch
 		if (sscanf(line, "hud_resolution_scale=%d", &v) == 1) g_optHudResolutionScale = v != 0;
 		else if (sscanf(line, "hud_hide_all_custom=%d", &v) == 1) g_optHideAllCustomHud = v != 0;
-		else if (sscanf(line, "world_hud_hide_all=%d", &v) == 1) g_optHideAllWorldHud = v != 0;
+		// world_hud_hide_all via SkeetoSettingsLoadDispatch (team_world_hud)
 		else if (sscanf(line, "hud_pause_sampling=%d", &v) == 1) g_optPauseSampling = v != 0;
 		// memory_hud_* / si_presence_hud_* / voice_hud_* / hud_hide_* via SkeetoSettingsLoadDispatch
 		else if (sscanf(line, "workshop_update=%d", &v) == 1) g_optWorkshopUpdate = v != 0;
@@ -4916,36 +4761,9 @@ static void LoadSettings() {
 			strncpy(g_workshopId, cleaned, sizeof(g_workshopId) - 1);
 		}
 		// speed_* / timer_* via SkeetoSettingsLoadDispatch (elim_speed_timer_hud)
-		if (sscanf(line, "maphud=%d", &v) == 1) g_optMapHud = v != 0;
-		else if (sscanf(line, "maphud_abs=%d", &v) == 1) g_mapHudAbs = v != 0;
-		else if (sscanf(line, "maphud_align=%d", &v) == 1) g_mapHudAlign = v;
-		else if (sscanf(line, "maphud_offset_x=%d", &v) == 1) g_mapHudOffX = v;
-		else if (sscanf(line, "maphud_offset_y=%d", &v) == 1) g_mapHudOffY = v;
-		else if (sscanf(line, "maphud_font=%d", &v) == 1) g_mapHudFont = v;
-		else if (sscanf(line, "maphud_scale=%d", &v) == 1) g_mapHudScale = v;
-		else if (sscanf(line, "teamhud=%d", &v) == 1) g_optTeamHud = v != 0;
-		else if (sscanf(line, "team_world_names_size=%d", &v) == 1) g_teamWorldNamesSize = (v >= 12 && v <= 22) ? ((v+1)&~1) : 14;
-		else if (sscanf(line, "team_world_names_color=%d", &v) == 1)
-			g_teamWorldNamesColor = (v >= 0 && v <= 0xFFFFFF) ? v : RGB(210, 235, 255);
-		else if (sscanf(line, "native_world_names=%d", &v) == 1) g_optNativeWorldNames = v != 0;
-		else if (sscanf(line, "team_world_names=%d", &v) == 1) g_optTeamWorldNames = v != 0;
-		else if (sscanf(line, "team_world_hud=%d", &v) == 1) g_optTeamWorldHud = v != 0;
-		else if (sscanf(line, "world_ff_notice=%d", &v) == 1) g_optWorldFriendlyFire = v != 0;
-		else if (sscanf(line, "world_witch_notice=%d", &v) == 1) g_optWorldWitchKill = v != 0;
-		else if (sscanf(line, "world_tank_notice=%d", &v) == 1) g_optWorldTankKill = v != 0;
-		else if (sscanf(line, "world_rescue_notice=%d", &v) == 1) g_optWorldRescue = v != 0;
-		else if (sscanf(line, "world_melee_skeet_notice=%d", &v) == 1) g_optWorldMeleeSkeet = v != 0;
-		else if (sscanf(line, "world_level_notice=%d", &v) == 1) g_optWorldLevel = v != 0;
-		else if (sscanf(line, "world_skeet_notice=%d", &v) == 1) g_optWorldSkeet = v != 0;
-		else if (sscanf(line, "world_tongue_cut_notice=%d", &v) == 1) g_optWorldTongueCut = v != 0;
-		else if (sscanf(line, "world_melee_crown_notice=%d", &v) == 1) g_optWorldMeleeCrown = v != 0;
-		else if (sscanf(line, "world_crown_notice=%d", &v) == 1) g_optWorldCrown = v != 0;
-		else if (sscanf(line, "world_action_progress=%d", &v) == 1) g_optWorldActionProgress = v != 0;
-	else if (sscanf(line, "world_black_white=%d", &v) == 1) g_optWorldBlackWhite = v != 0;
-		else if (sscanf(line, "world_witch_hp=%d", &v) == 1) { } // removed 2026-09-16
-		else if (sscanf(line, "world_bile_mark=%d", &v) == 1) g_optWorldBileMark = v != 0;
-		else if (sscanf(line, "world_tank_slayer_notice=%d", &v) == 1) g_optWorldTankSlayer = v != 0;
-		else if (sscanf(line, "world_witch_startle=%d", &v) == 1) g_optWorldWitchStartle = v != 0;
+		// teamhud* / team_world_* / world_* notices via SkeetoSettingsLoadDispatch (team_world_hud)
+		// ammohud* / ammo_gfx_* / maphud* via SkeetoSettingsLoadDispatch (ammo_map_hud)
+		if (sscanf(line, "native_world_names=%d", &v) == 1) g_optNativeWorldNames = v != 0;
 		else if (sscanf(line, "survivor_glow_nick=%d", &v) == 1) g_survivorGlowColor[0] = (v >= -1 && v <= 0xFFFFFF) ? v : -1;
 		else if (sscanf(line, "survivor_glow_rochelle=%d", &v) == 1) g_survivorGlowColor[1] = (v >= -1 && v <= 0xFFFFFF) ? v : -1;
 		else if (sscanf(line, "survivor_glow_coach=%d", &v) == 1) g_survivorGlowColor[2] = (v >= -1 && v <= 0xFFFFFF) ? v : -1;
@@ -4962,18 +4780,6 @@ static void LoadSettings() {
 		else if (sscanf(line, "glow_survivor_vomit=%d", &v) == 1) g_glowStateColor[kGlowSurvivorVomit] = (v >= -1 && v <= 0xFFFFFF) ? v : -1;
 		else if (sscanf(line, "glow_item_far=%d", &v) == 1) g_glowStateColor[kGlowItemFar] = (v >= -1 && v <= 0xFFFFFF) ? v : -1;
 		else if (sscanf(line, "glow_survivor_critical=%d", &v) == 1) g_glowStateColor[kGlowSurvivorCritical] = (v >= -1 && v <= 0xFFFFFF) ? v : -1;
-		else if (sscanf(line, "teamhud_font=%d", &v) == 1) g_teamHudFont = v;
-		else if (sscanf(line, "teamhud_sel=%d", &v) == 1) g_teamHudSel = v;
-		else if (sscanf(line, "teamhud_style=%d", &v) == 1) g_teamHudStyle = v;
-		else if (sscanf(line, "teamhud_scale=%d", &v) == 1) g_teamHudScale = v;
-		else if (sscanf(line, "teamhud_show=%d", &v) == 1) g_teamHudShow = v;
-		else if (sscanf(line, "teamhud_max_others=%d", &v) == 1) g_teamHudMaxOthers = v;
-		else if (sscanf(line, "teamhud_x=%d,%d,%d,%d,%d,%d,%d,%d",
-			&g_teamHudX[0], &g_teamHudX[1], &g_teamHudX[2], &g_teamHudX[3],
-			&g_teamHudX[4], &g_teamHudX[5], &g_teamHudX[6], &g_teamHudX[7]) == 8) {}
-		else if (sscanf(line, "teamhud_y=%d,%d,%d,%d,%d,%d,%d,%d",
-			&g_teamHudY[0], &g_teamHudY[1], &g_teamHudY[2], &g_teamHudY[3],
-			&g_teamHudY[4], &g_teamHudY[5], &g_teamHudY[6], &g_teamHudY[7]) == 8) {}
 		else if (sscanf(line, "selfhud_x=%d", &v) == 1) g_selfHudX = v;
 		else if (sscanf(line, "selfhud_y=%d", &v) == 1) g_selfHudY = v;
 		else if (sscanf(line, "dirhud_abs=%d", &v) == 1) g_dirHudAbs = v != 0;
@@ -4981,16 +4787,6 @@ static void LoadSettings() {
 		else if (sscanf(line, "dirhud_y=%d", &v) == 1) g_dirHudY = v;
 		else if (sscanf(line, "dirhud_scale=%d", &v) == 1) g_dirHudScale = v;
 		else if (sscanf(line, "dirhud_font=%d", &v) == 1) g_dirHudFont = v;
-		else if (sscanf(line, "ammohud=%d", &v) == 1) g_optAmmoHud = v != 0;
-		else if (sscanf(line, "ammohud_clip_only=%d", &v) == 1) g_optAmmoHudClipOnly = v != 0;
-		else if (sscanf(line, "ammohud_sec_clip=%d", &v) == 1) g_optAmmoHudSecClip = v != 0;
-		else if (sscanf(line, "ammohud_style=%d", &v) == 1) { /* removed 2026-09-24 */ }
-		else if (LoadSettingsAmmoGfxLine(line, ammoGfxLoad)) {}
-		else if (sscanf(line, "ammohud_abs=%d", &v) == 1) g_ammoHudAbs = v != 0;
-		else if (sscanf(line, "ammohud_offset_x=%d", &v) == 1) g_ammoHudOffX = v;
-		else if (sscanf(line, "ammohud_offset_y=%d", &v) == 1) g_ammoHudOffY = v;
-		else if (sscanf(line, "ammohud_font=%d", &v) == 1) g_ammoHudFont = v;
-		else if (sscanf(line, "ammohud_scale=%d", &v) == 1) g_ammoHudScale = v;
 		else if (sscanf(line, "itemhud=%d", &v) == 1) g_optItemHud = v != 0;
 		else if (sscanf(line, "itemhud_abs=%d", &v) == 1) g_itemHudAbs = v != 0;
 		else if (sscanf(line, "itemhud_align=%d", &v) == 1) g_itemHudAlign = v;
@@ -5004,6 +4800,10 @@ static void LoadSettings() {
 	}
 	settings.Close();
 	if (OverlayHudSettingsLoadEnd()) {
+		g_settingsDirty = true;
+		g_settingsSaveAt = GetTickCount();
+	}
+	if (AmmoMapHudSettingsLoadEnd()) {
 		g_settingsDirty = true;
 		g_settingsSaveAt = GetTickCount();
 	}
@@ -5074,7 +4874,6 @@ static void LoadSettings() {
 	g_netGraphHudLayoutFont = g_netGraphHudFont;
 	g_memoryHudLayoutFont = g_memoryHudFont;
 	g_siPresenceHudLayoutFont = g_siPresenceHudFont;
-	if (!hadMapHudLayoutFont) g_mapHudLayoutFont = g_mapHudFont;
 	if (!hadRevHudLayoutFont) g_revHudLayoutFont = g_revHudFont;
 	if (!hadAdrenHudLayoutFont) g_adrenHudLayoutFont = g_adrenHudFont;
 	if (!hadShoveHudLayoutFont) g_shoveHudLayoutFont = g_shoveHudFont;
@@ -5082,19 +4881,16 @@ static void LoadSettings() {
 	if (!hadFinaleHudLayoutFont) g_finaleHudLayoutFont = g_finaleHudFont;
 	TankNoticeSettingsLoadEnd();
 	if (!hadDirHudLayoutFont) g_dirHudLayoutFont = g_dirHudFont;
-	if (!hadAmmoHudLayoutFont) g_ammoHudLayoutFont = g_ammoHudFont;
 	HudClampFont(&g_clockLayoutFont);
 	HudClampFont(&g_netGraphHudLayoutFont);
 	HudClampFont(&g_memoryHudLayoutFont);
 	HudClampFont(&g_siPresenceHudLayoutFont);
-	HudClampFont(&g_mapHudLayoutFont);
 	HudClampFont(&g_revHudLayoutFont);
 	HudClampFont(&g_adrenHudLayoutFont);
 	HudClampFont(&g_shoveHudLayoutFont);
 	HudClampFont(&g_hazHudLayoutFont);
 	HudClampFont(&g_finaleHudLayoutFont);
 	HudClampFont(&g_dirHudLayoutFont);
-	HudClampFont(&g_ammoHudLayoutFont);
 	g_killStreakHudScale = HudClampScale(g_killStreakHudScale);
 	HudClampFont(&g_killStreakHudFontTitle);
 	HudClampFont(&g_killStreakHudFontCount);
@@ -5114,7 +4910,6 @@ static void LoadSettings() {
 		ClampHudAbsCoord(true, &g_teamHudX[i], &g_teamHudY[i], 0, 7680);
 	ClampHudAbsCoord(true, &g_selfHudX, &g_selfHudY, 0, 7680);
 	ClampAmmoHud();
-	if (ApplyAmmoGfxMigration(ammoGfxLoad)) g_settingsDirty = true;
 	ClampAmmoGfxHud();
 	OverlayHudClampSettings();
 	ClampUpgradeAmmoHud();
