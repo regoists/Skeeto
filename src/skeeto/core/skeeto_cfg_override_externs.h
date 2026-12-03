@@ -17,3 +17,4 @@ bool CfgOvMenuLoadCurrent();
 void CfgOvMenuApply(bool chapterEdge);
 bool CfgOvMenuCycle(int delta, bool applyNow);
 void CfgOvMenuRestoreTouched();
+bool CfgOvMenuSetById(const char* id, bool applyNow);

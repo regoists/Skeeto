@@ -216,6 +216,12 @@
     <ClCompile Include="core\skeeto_skcmd_client.cpp" />
     <ClCompile Include="core\skeeto_skcmd_chapstats.cpp" />
     <ClCompile Include="core\skeeto_kb_list_section.cpp" />
+    <ClCompile Include="core\skeeto_cfg_override_impl.cpp" />
+    <ClCompile Include="core\skeeto_skt_cvar.cpp" />
+    <ClCompile Include="core\skeeto_fastload_game_pump.cpp" />
+    <ClCompile Include="core\skeeto_skcmd_mainmenu.cpp" />
+    <ClCompile Include="core\skeeto_skcmd_hold_viewmodel.cpp" />
+    <ClCompile Include="core\skeeto_nativeui_commands.cpp" />
     <ClCompile Include="core\skeeto_cache_offload_hud.cpp" />
     <ClCompile Include="core\skeeto_memprobe_runtime.cpp" />
     <ClCompile Include="core\skeeto_reload_progress.cpp" />

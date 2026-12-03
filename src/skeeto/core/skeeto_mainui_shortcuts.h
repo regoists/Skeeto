@@ -10,6 +10,7 @@ struct MainUiShortcutState {
 
 extern MainUiShortcutState g_mainUiShortcuts;
 
+void MainUiShortcutRequest(int which);
 bool MainUiRefreshBindings();
 void MainUiInvalidateBindings();
 const wchar_t* MainUiKeyLabel(int key);

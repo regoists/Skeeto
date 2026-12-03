@@ -149,6 +149,9 @@
 #include "skeeto_skcmd_helpers.h"
 #include "skeeto_skcmd_decls.h"
 #include "skeeto_kb_list_section.h"
+#include "skeeto_cfg_override_impl.h"
+#include "skeeto_skt_cvar.h"
+#include "skeeto_fastload_game_pump.h"
 #include "skeeto_survivor_glow_bus.h"
 #include "skeeto_clientux_scan.h"
 #include "skeeto_career.h"
@@ -230,23 +233,19 @@
 #include "skeeto_viewmodel_settings.h"
 #include "skeeto_viewmodel_io.h"
 #include "skeeto_viewmodel_runtime.h"
-static bool g_uiAutoEnglish = false;
-static bool g_uiLanguageReady = false;
+bool g_uiAutoEnglish = false;
+bool g_uiLanguageReady = false;
 bool CmdLineHasFlag(const char* flag);
 int g_optCrashGuardCacheMb = 0;
 int g_optCrashGuardIndexCount = 0;
 bool g_optCacheOffload = false;
 std::atomic_bool g_fastLoadLocalLevel{false};
-static std::atomic_bool g_fastLoadLocalLevelEdge{false};
+std::atomic_bool g_fastLoadLocalLevelEdge{false};
 std::atomic_bool g_fastLoadLocalTransitionEnabled{false};
 std::atomic_bool g_fastLoadLocalTransitionPending{false};
 std::atomic<int> g_fastLoadCommand{-1}, g_fastLoadDiagCommand{-1};
 std::atomic_bool g_fastLoadReport{false}, g_fastLoadReset{false};
 static void WModelScaleGamePump();
-void FastLoadGamePump();
-static void FastLoadBeginLocalReady(bool background);
-static const wchar_t* FastLoadStatusText();
-static bool FastLoadAttachFailed();
 bool g_cacheOffloadLaunch = false;
 // Independent screen HUD; user-requested default ON, gated by the master option.
 // This HUD never starts a host or installs cache hooks.
@@ -261,7 +260,6 @@ std::atomic_bool g_cacheOffloadReportRequested{false};
 
 
 // g_uiLang -> skeeto_menu_shell_settings.*
-static void UiLanguagePump();
 void MenuShellLanguagePublish();
 
 using CreateInterfaceFn = void* (*)(const char*, int*);
@@ -499,10 +497,10 @@ static void MainUiHubServerSpawn(void* ev);
 static void MainUiAfterPaint(int mode);
 static void MainUiPrepareLayer();
 static void MainUiPaintUnderlay();
-static std::atomic_bool g_mainUiBackgroundOnly{false}; // Temporary display mode; never persisted.
+std::atomic_bool g_mainUiBackgroundOnly{false}; // Temporary display mode; never persisted.
 static bool g_mainUiQuitting=false; // Paint-owned exit presentation.
 static bool g_mainUiBackgroundEsc=false;
-static std::atomic_bool g_mainUiUnderlay{false}; // Background lifecycle may read this owner.
+std::atomic_bool g_mainUiUnderlay{false}; // Background lifecycle may read this owner.
 void MainUiSetEnabled(bool enabled);
 void MainUiUseNative();
 bool VictimWasAirborne(int ve, bool jockey);
@@ -1712,8 +1710,8 @@ DWORD g_mainUiBattleStart=0;bool g_mainUiBattleCaptured=false;
 bool g_mainUiBattlePending=false; // successful exit: capture after Paint refreshes presence
 int g_mainUiAccent = 0;
 static bool g_mainUiBackdropFollow=false;
-static int g_mainUiBackdropRgb=0;
-static int g_mainUiBackdrop = 0; // 0 = text-only; 100 = original panel opacity.
+int g_mainUiBackdropRgb=0;
+int g_mainUiBackdrop = 0; // 0 = text-only; 100 = original panel opacity.
 #include "skeeto_mainui_layout.h"
 #include "skeeto_mainui_sliders.h"
 #include "skeeto_mainui_shortcuts.h"
@@ -1729,37 +1727,6 @@ std::atomic_bool g_backgroundShutdownPending{false};
 std::atomic_int g_backgroundPauseRequest{-1}; // console -> Paint: 0 resume, 1 pause, 2 toggle
 static bool g_backgroundScanAttempted = false;
 // Config Override: loose cfg/skeeto_*.cfg + vanilla exec each chapter. Default off.
-enum {
-	kCfgOvMaxPresets = 16,
-	kCfgOvMaxLines = 64,
-	kCfgOvLineMax = 240,
-	kCfgOvIdMax = 48,
-	kCfgOvMaxFileBytes = 64u * 1024u,
-	kCfgOvMaxTracked = 96
-};
-// cfg_override persisted keys -> skeeto_cfg_override_settings.*
-static_assert(kCfgOvIdMax == kCfgOverridePresetMax, "cfg preset id cap mismatch");
-char g_cfgOvPresets[kCfgOvMaxPresets][kCfgOvIdMax]{};
-int g_cfgOvPresetCount = 0;
-int g_cfgOvPresetIdx = -1;
-char g_cfgOvLines[kCfgOvMaxLines][kCfgOvLineMax]{};
-int g_cfgOvLineCount = 0;
-// g_cfgOvNeedScan / g_cfgOvLoaded -> skeeto_cfg_override_settings.*
-static bool g_cfgOvApplying = false;
-static int g_cfgOvApplyLogLeft = 8;
-struct CfgOvTouch {
-	char name[64];
-	char baseline[48];
-};
-static CfgOvTouch g_cfgOvTouched[kCfgOvMaxTracked]{};
-int g_cfgOvTouchedCount = 0;
-static void CfgOvScanPresets();
-static bool CfgOvLoadCurrent();
-static void CfgOvApply(bool chapterEdge);
-static void CfgOvSelectPreset(const char* id);
-static bool CfgOvCycle(int delta, bool applyNow);
-static bool CfgOvSetById(const char* id, bool applyNow);
-static void CfgOvRestoreTouched();
 
 bool SurvivorGlowWanted() {
 	if (g_optSurvivorGlowAlways) return true;
@@ -3363,7 +3330,7 @@ const char* EvStr(void* ev, const char* k, const char* def) {
 // Remote mod-ban: Left4DHooks l4d2_addons_eclipse is FCVAR_NOTIFY only — the client
 // never has that ConVar. Engine copies SVC_ServerInfo+0x5D into server_spawn.vanilla.
 // sv_pure whitelist is a second lock. Recheck on event / connect / LevelInit / map-enter.
-static std::atomic_bool g_pureSuppress{ false };
+std::atomic_bool g_pureSuppress{ false };
 std::atomic<int> g_eclipseVanilla{ -1 }; // -1 unknown, 0 addons on, 1 vanilla
 std::atomic_bool g_policyDirty{ false };
 static uint8_t** s_pureClientState = nullptr;
@@ -3537,11 +3504,6 @@ bool SkeetoFeaturesOn() {
 	return !g_pureSuppress.load(std::memory_order_relaxed);
 }
 
-static void SktCvarSuspendLive();
-static void SktCvarResumeLive();
-static void SktCvarReapplyOnMapEnter();
-static void SktCvarApplyLoaded();
-static void SktCvarFlushPins(bool force);
 void SktCvarEnsureLoaded();
 void SktCvarClearPins();
 
@@ -3660,7 +3622,6 @@ bool CvarWriteValue(const char* name, const char* value);
 // leaves GetFloat() stuck at the default (commons T-pose at high tick).
 
 
-static bool SktCvarSetFromString(void* var,const char* name,const char* value);
 
 // Shared write path for skt_cvar / most force-cvar pins.
 // Cheat numeric ConVars: poke memory only. EngClientCmd races with flag restore —
@@ -3680,470 +3641,7 @@ bool TeamWorldNamesReady() {
 		&& g_teamHudGatherPaintAt && GetTickCount() - g_teamHudGatherPaintAt <= 300u;
 }
 
-static constexpr int kSktCvarMax = 64;
-struct SktCvarSlot {
-	char name[80];
-	char original[64];
-	char desired[192];
-	bool haveOriginal;
-};
-static SktCvarSlot g_sktCvarSlots[kSktCvarMax]{};
-static int g_sktCvarN = 0;
-static bool g_sktCvarSuspended = false;
-static bool g_sktCvarLoading = false;
-bool g_sktCvarPinsLoaded = false;
-DWORD g_sktCvarSaveAt = 0;
-struct SktCvarPinJob { int n = 0; char name[kSktCvarMax][80]{}; char desired[kSktCvarMax][192]{}; };
-static SktCvarPinJob g_sktCvarJob{};
-static std::atomic_int g_sktCvarJobPending{0};
 
-static SktCvarSlot* SktCvarFindSlot(const char* name, bool add) {
-	if (!name || !name[0]) return nullptr;
-	for (int i = 0; i < g_sktCvarN; ++i) {
-		if (!_stricmp(g_sktCvarSlots[i].name, name))
-			return &g_sktCvarSlots[i];
-	}
-	if (!add || g_sktCvarN >= kSktCvarMax) return nullptr;
-	SktCvarSlot& s = g_sktCvarSlots[g_sktCvarN++];
-	memset(&s, 0, sizeof(s));
-	strncpy(s.name, name, sizeof(s.name) - 1);
-	return &s;
-}
-
-static void SktCvarRemember(const char* name, const char* original, const char* desired) {
-	SktCvarSlot* s = SktCvarFindSlot(name, true);
-	if (!s) {
-		Log("skt_cvar: track table full (%s)", name ? name : "?");
-		return;
-	}
-	if (!s->haveOriginal && original) {
-		strncpy(s->original, original, sizeof(s->original) - 1);
-		s->haveOriginal = true;
-	}
-	if (desired)
-		strncpy(s->desired, desired, sizeof(s->desired) - 1);
-	if (!g_sktCvarLoading && g_optSktCvarRemember)
-		g_sktCvarSaveAt = GetTickCount() + 400u;
-}
-
-// Table stays process-lifetime. Only the live ConVar is restored while addon-ban
-// policy is on; leaving the server writes desired values back.
-static void SktCvarSuspendLive() {
-	if (g_sktCvarSuspended) return;
-	g_sktCvarSuspended = true;
-	int n = 0;
-	for (int i = 0; i < g_sktCvarN; ++i) {
-		SktCvarSlot& s = g_sktCvarSlots[i];
-		if (!s.haveOriginal || !s.name[0]) continue;
-		if(SktCvarSetFromString(nullptr,s.name,s.original))++n;
-	}
-	if (n)
-		Log("skt_cvar: suspended %d poke(s) for mod-ban policy", n);
-}
-
-static void SktCvarResumeLive() {
-	if (!g_sktCvarSuspended) return;
-	g_sktCvarSuspended = false;
-	int n = 0;
-	for (int i = 0; i < g_sktCvarN; ++i) {
-		SktCvarSlot& s = g_sktCvarSlots[i];
-		if (!s.desired[0] || !s.name[0]) continue;
-		if(SktCvarSetFromString(nullptr,s.name,s.desired))++n;
-	}
-	if (n)
-		Log("skt_cvar: resumed %d poke(s)", n);
-}
-
-// The engine can reset client ConVars during map loading. Reapply values
-// recorded by skt_cvar once on the first ready Paint, never from the worker
-// or a per-frame path. Server policy remains the authority while suspended.
-static void SktCvarReapplyOnMapEnter() {
-	SktCvarApplyLoaded();
-}
-
-static bool CfgOvSafeIdChar(char c) {
-	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
-		|| (c >= '0' && c <= '9') || c == '_' || c == '-';
-}
-
-static bool CfgOvLooksLikeCfgName(const char* leaf) {
-	if (!leaf || _strnicmp(leaf, "skeeto_", 7) != 0) return false;
-	const size_t len = strlen(leaf);
-	if (len <= 11 || len >= (size_t)kCfgOvIdMax + 4) return false;
-	if (_stricmp(leaf + len - 4, ".cfg") != 0) return false;
-	for (size_t i = 0; i + 4 < len; ++i) {
-		if (!CfgOvSafeIdChar(leaf[i])) return false;
-	}
-	return true;
-}
-
-static void CfgOvAddPresetLeaf(const char* leaf) {
-	if (g_cfgOvPresetCount >= kCfgOvMaxPresets) return;
-	if (!CfgOvLooksLikeCfgName(leaf)) return;
-	char id[kCfgOvIdMax]{};
-	const size_t stemLen = strlen(leaf) - 4;
-	if (stemLen == 0 || stemLen >= sizeof(id)) return;
-	memcpy(id, leaf, stemLen);
-	id[stemLen] = 0;
-	for (int i = 0; i < g_cfgOvPresetCount; ++i) {
-		if (!_stricmp(g_cfgOvPresets[i], id)) return;
-	}
-	strncpy(g_cfgOvPresets[g_cfgOvPresetCount], id, sizeof(g_cfgOvPresets[0]) - 1);
-	g_cfgOvPresets[g_cfgOvPresetCount][sizeof(g_cfgOvPresets[0]) - 1] = 0;
-	++g_cfgOvPresetCount;
-}
-
-static int CfgOvPresetIndexOf(const char* id) {
-	if (!id || !id[0]) return -1;
-	for (int i = 0; i < g_cfgOvPresetCount; ++i) {
-		if (!_stricmp(g_cfgOvPresets[i], id)) return i;
-	}
-	return -1;
-}
-
-static void CfgOvSelectPreset(const char* id) {
-	g_cfgOvLoaded = false;
-	g_cfgOvLineCount = 0;
-	if (!id || !id[0]) {
-		g_cfgOverridePreset[0] = 0;
-		g_cfgOvPresetIdx = -1;
-		return;
-	}
-	strncpy(g_cfgOverridePreset, id, sizeof(g_cfgOverridePreset) - 1);
-	g_cfgOverridePreset[sizeof(g_cfgOverridePreset) - 1] = 0;
-	g_cfgOvPresetIdx = CfgOvPresetIndexOf(g_cfgOverridePreset);
-}
-
-static bool CfgOvDiskPath(char* out, size_t outN, const char* stem) {
-	if (!out || outN < 8 || !stem || !stem[0] || !g_gameL4d2Dir[0]) return false;
-	const int n = snprintf(out, outN, "%s\\cfg\\%s.cfg", g_gameL4d2Dir, stem);
-	return n > 0 && (size_t)n < outN;
-}
-
-// Loose cfg/skeeto_*.cfg only — same path Host_Exec_f uses (exec <stem>).
-static void CfgOvScanPresets() {
-	g_cfgOvPresetCount = 0;
-	g_cfgOvPresetIdx = -1;
-	g_cfgOvNeedScan = false;
-	if (g_gameL4d2Dir[0]) {
-		char pat[MAX_PATH]{};
-		snprintf(pat, sizeof(pat), "%s\\cfg\\skeeto_*.cfg", g_gameL4d2Dir);
-		WIN32_FIND_DATAA fd{};
-		HANDLE h = FindFirstFileA(pat, &fd);
-		if (h != INVALID_HANDLE_VALUE) {
-			do {
-				if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
-				CfgOvAddPresetLeaf(fd.cFileName);
-			} while (FindNextFileA(h, &fd) && g_cfgOvPresetCount < kCfgOvMaxPresets);
-			FindClose(h);
-		}
-	}
-	for (int i = 0; i + 1 < g_cfgOvPresetCount; ++i) {
-		for (int j = i + 1; j < g_cfgOvPresetCount; ++j) {
-			if (_stricmp(g_cfgOvPresets[j], g_cfgOvPresets[i]) < 0) {
-				char tmp[kCfgOvIdMax]{};
-				strncpy(tmp, g_cfgOvPresets[i], sizeof(tmp) - 1);
-				strncpy(g_cfgOvPresets[i], g_cfgOvPresets[j], sizeof(g_cfgOvPresets[i]) - 1);
-				strncpy(g_cfgOvPresets[j], tmp, sizeof(g_cfgOvPresets[j]) - 1);
-			}
-		}
-	}
-	int idx = CfgOvPresetIndexOf(g_cfgOverridePreset);
-	if (idx < 0 && g_cfgOvPresetCount > 0)
-		CfgOvSelectPreset(g_cfgOvPresets[0]);
-	else if (idx >= 0)
-		g_cfgOvPresetIdx = idx;
-	else {
-		g_cfgOverridePreset[0] = 0;
-		g_cfgOvPresetIdx = -1;
-	}
-	g_cfgOvLoaded = false;
-	g_cfgOvLineCount = 0;
-	Log("cfg_override: scanned %d preset(s), current=%s",
-		g_cfgOvPresetCount, g_cfgOverridePreset[0] ? g_cfgOverridePreset : "(none)");
-}
-
-// Menu preview only — raw file lines, no format filtering.
-// On any open/read failure still mark loaded so the menu Paint path does not
-// fopen every frame; Scan/SelectPreset clear g_cfgOvLoaded to retry.
-static bool CfgOvLoadCurrent() {
-	g_cfgOvLineCount = 0;
-	g_cfgOvLoaded = false;
-	if (!g_cfgOverridePreset[0]) return false;
-	char path[MAX_PATH]{};
-	if (!CfgOvDiskPath(path, sizeof(path), g_cfgOverridePreset)) return false;
-	FILE* f = fopen(path, "rb");
-	if (!f) {
-		g_cfgOvLoaded = true;
-		Log("cfg_override: read failed %s", path);
-		return false;
-	}
-	char* text = (char*)malloc(kCfgOvMaxFileBytes + 1);
-	if (!text) {
-		fclose(f);
-		g_cfgOvLoaded = true;
-		return false;
-	}
-	const size_t rd = fread(text, 1, kCfgOvMaxFileBytes, f);
-	fclose(f);
-	text[rd] = 0;
-	char* body = text;
-	int size = (int)rd;
-	if (size >= 3 && (unsigned char)body[0] == 0xEF
-		&& (unsigned char)body[1] == 0xBB && (unsigned char)body[2] == 0xBF) {
-		body += 3;
-		size -= 3;
-	}
-	int cursor = 0;
-	while (cursor < size && g_cfgOvLineCount < kCfgOvMaxLines) {
-		int lineStart = cursor;
-		while (cursor < size && body[cursor] != '\n' && body[cursor] != '\r') ++cursor;
-		const int lineLen = cursor - lineStart;
-		if (cursor < size && body[cursor] == '\r') ++cursor;
-		if (cursor < size && body[cursor] == '\n') ++cursor;
-		if (lineLen <= 0) continue;
-		const int copy = lineLen < (kCfgOvLineMax - 1) ? lineLen : (kCfgOvLineMax - 1);
-		memcpy(g_cfgOvLines[g_cfgOvLineCount], body + lineStart, (size_t)copy);
-		g_cfgOvLines[g_cfgOvLineCount][copy] = 0;
-		++g_cfgOvLineCount;
-	}
-	free(text);
-	g_cfgOvLoaded = true;
-	Log("cfg_override: preview %s lines=%d", g_cfgOverridePreset, g_cfgOvLineCount);
-	return true;
-}
-
-static void CfgOvUnlockExec() {
-	static bool s_done = false;
-	if (s_done || !g_cvar) return;
-	// ClientCmd (vtable 7) ignores commands without FCVAR_CLIENTCMD_CAN_EXECUTE.
-	// Console typing bypasses that filter — that is why manual `exec` worked.
-	s_done = UnlockConCommand("exec", 0, kFCvarClientCmdCanExecute);
-}
-
-// ClientCmd("exec x") still filters each line inside the cfg the same way.
-// autoexec / console typing do not. Unlock every first token so official cfg
-// lines (l4n_cvar, aliases, plain cvars, ...) match console behavior.
-static void CfgOvUnlockCommandsInFile(const char* path) {
-	FILE* f = fopen(path, "rb");
-	if (!f) return;
-	char* text = (char*)malloc(kCfgOvMaxFileBytes + 1);
-	if (!text) {
-		fclose(f);
-		return;
-	}
-	const size_t rd = fread(text, 1, kCfgOvMaxFileBytes, f);
-	fclose(f);
-	text[rd] = 0;
-	char* body = text;
-	int size = (int)rd;
-	if (size >= 3 && (unsigned char)body[0] == 0xEF
-		&& (unsigned char)body[1] == 0xBB && (unsigned char)body[2] == 0xBF) {
-		body += 3;
-		size -= 3;
-	}
-	int cursor = 0;
-	while (cursor < size) {
-		int lineStart = cursor;
-		while (cursor < size && body[cursor] != '\n' && body[cursor] != '\r') ++cursor;
-		const int lineLen = cursor - lineStart;
-		if (cursor < size && body[cursor] == '\r') ++cursor;
-		if (cursor < size && body[cursor] == '\n') ++cursor;
-		if (lineLen <= 0 || lineLen >= 240) continue;
-		char line[256]{};
-		memcpy(line, body + lineStart, (size_t)lineLen);
-		line[lineLen] = 0;
-		char* p = line;
-		while (*p == ' ' || *p == '\t') ++p;
-		if (!*p || *p == '#' || (*p == '/' && p[1] == '/')) continue;
-		char name[64]{};
-		int ni = 0;
-		while (*p && *p != ' ' && *p != '\t' && ni < (int)sizeof(name) - 1)
-			name[ni++] = *p++;
-		name[ni] = 0;
-		if (name[0])
-			UnlockConCommand(name, 0, kFCvarClientCmdCanExecute);
-	}
-	free(text);
-}
-
-static void CfgOvFormatBaseline(void* var, char* out, int outN) {
-	if (!out || outN <= 0) return;
-	out[0] = 0;
-	int n = 0;
-	float f = 0.f;
-	if (CvarReadPair(var, &n, &f)) {
-		if (f == f && fabsf(f - (float)n) < 0.0001f)
-			snprintf(out, outN, "%d", n);
-		else
-			snprintf(out, outN, "%g", (double)f);
-	}
-}
-
-static void CfgOvRestoreTouched() {
-	for (int i = 0; i < g_cfgOvTouchedCount; ++i)
-		CvarWriteValue(g_cfgOvTouched[i].name, g_cfgOvTouched[i].baseline);
-	if (g_cfgOvTouchedCount > 0) {
-		if (g_cfgOvApplyLogLeft > 0) {
-			--g_cfgOvApplyLogLeft;
-			Log("cfg_override: restored %d touched cvar(s)", g_cfgOvTouchedCount);
-		}
-	}
-	g_cfgOvTouchedCount = 0;
-}
-
-// Track ConVar writes inside a cfg so chapter-edge can undo leftovers the
-// engine did not reset (same-chapter switching stays additive on purpose).
-static bool CfgOvExtractCvarName(char* line, char* nameOut, size_t nameN) {
-	if (!line || !nameOut || nameN < 2) return false;
-	while (*line == ' ' || *line == '\t') ++line;
-	if (!*line || *line == '#' || (*line == '/' && line[1] == '/')) return false;
-	char* tok0 = line;
-	char* sp = line;
-	while (*sp && *sp != ' ' && *sp != '\t') ++sp;
-	const bool hasMore = (*sp != 0);
-	if (hasMore) *sp++ = 0;
-	while (*sp == ' ' || *sp == '\t') ++sp;
-	const char* name = tok0;
-	if (!_stricmp(tok0, "skt_cvar") || !_stricmp(tok0, "skeeto_cvar")) {
-		if (!*sp) return false;
-		name = sp;
-		char* end = sp;
-		while (*end && *end != ' ' && *end != '\t') ++end;
-		*end = 0;
-	} else if (!hasMore) {
-		return false;
-	}
-	if (!name[0] || strlen(name) >= nameN) return false;
-	if (!CvarFind(name)) return false;
-	strncpy(nameOut, name, nameN - 1);
-	nameOut[nameN - 1] = 0;
-	return true;
-}
-
-static void CfgOvNoteTouchesFromFile(const char* path) {
-	FILE* f = fopen(path, "rb");
-	if (!f) return;
-	char* text = (char*)malloc(kCfgOvMaxFileBytes + 1);
-	if (!text) {
-		fclose(f);
-		return;
-	}
-	const size_t rd = fread(text, 1, kCfgOvMaxFileBytes, f);
-	fclose(f);
-	text[rd] = 0;
-	char* body = text;
-	int size = (int)rd;
-	if (size >= 3 && (unsigned char)body[0] == 0xEF
-		&& (unsigned char)body[1] == 0xBB && (unsigned char)body[2] == 0xBF) {
-		body += 3;
-		size -= 3;
-	}
-	int cursor = 0;
-	while (cursor < size && g_cfgOvTouchedCount < kCfgOvMaxTracked) {
-		int lineStart = cursor;
-		while (cursor < size && body[cursor] != '\n' && body[cursor] != '\r') ++cursor;
-		const int lineLen = cursor - lineStart;
-		if (cursor < size && body[cursor] == '\r') ++cursor;
-		if (cursor < size && body[cursor] == '\n') ++cursor;
-		if (lineLen <= 0 || lineLen >= 240) continue;
-		char line[256]{};
-		memcpy(line, body + lineStart, (size_t)lineLen);
-		line[lineLen] = 0;
-		char name[64]{};
-		if (!CfgOvExtractCvarName(line, name, sizeof(name))) continue;
-		bool exists = false;
-		for (int i = 0; i < g_cfgOvTouchedCount; ++i) {
-			if (!_stricmp(g_cfgOvTouched[i].name, name)) {
-				exists = true;
-				break;
-			}
-		}
-		if (exists) continue;
-		void* var = CvarFind(name);
-		if (!var) continue;
-		CfgOvTouch& t = g_cfgOvTouched[g_cfgOvTouchedCount];
-		strncpy(t.name, name, sizeof(t.name) - 1);
-		t.name[sizeof(t.name) - 1] = 0;
-		CfgOvFormatBaseline(var, t.baseline, (int)sizeof(t.baseline));
-		if (!t.baseline[0]) strncpy(t.baseline, "0", sizeof(t.baseline) - 1);
-		++g_cfgOvTouchedCount;
-	}
-	free(text);
-}
-
-static void CfgOvApply(bool chapterEdge) {
-	if (!g_optCfgOverride || !SkeetoFeaturesOn()) return;
-	if (g_cfgOvApplying) return;
-	if (g_cfgOvNeedScan) CfgOvScanPresets();
-	if (!g_cfgOverridePreset[0]) return;
-	char path[MAX_PATH]{};
-	if (!CfgOvDiskPath(path, sizeof(path), g_cfgOverridePreset)) return;
-	if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) {
-		if (g_cfgOvApplyLogLeft > 0) {
-			--g_cfgOvApplyLogLeft;
-			Log("cfg_override: missing %s", path);
-		}
-		return;
-	}
-	// Optional: undo ConVars written by earlier presets this session before
-	// chapter exec. Default off — cvars that naturally survive chapters stay.
-	if (chapterEdge && g_optCfgOverrideRestore)
-		CfgOvRestoreTouched();
-	if (g_optCfgOverrideRestore)
-		CfgOvNoteTouchesFromFile(path);
-	CfgOvUnlockExec();
-	CfgOvUnlockCommandsInFile(path);
-	char cmd[96]{};
-	snprintf(cmd, sizeof(cmd), "exec %s", g_cfgOverridePreset);
-	g_cfgOvApplying = true;
-	EngClientCmd(cmd);
-	g_cfgOvApplying = false;
-	if (g_cfgOvApplyLogLeft > 0) {
-		--g_cfgOvApplyLogLeft;
-		Log("cfg_override: %s chapter=%d restore=%d touched=%d",
-			cmd, chapterEdge ? 1 : 0, g_optCfgOverrideRestore ? 1 : 0, g_cfgOvTouchedCount);
-	}
-}
-
-static bool CfgOvCycle(int delta, bool applyNow) {
-	if (g_cfgOvNeedScan) CfgOvScanPresets();
-	if (g_cfgOvPresetCount <= 0) return false;
-	int idx = g_cfgOvPresetIdx;
-	if (idx < 0) idx = 0;
-	else {
-		idx += (delta >= 0) ? 1 : -1;
-		if (idx < 0) idx = g_cfgOvPresetCount - 1;
-		if (idx >= g_cfgOvPresetCount) idx = 0;
-	}
-	CfgOvSelectPreset(g_cfgOvPresets[idx]);
-	CfgOvLoadCurrent();
-	if (applyNow) {
-		g_optCfgOverride = true;
-		CfgOvApply(false);
-	}
-	return true;
-}
-
-static bool CfgOvSetById(const char* id, bool applyNow) {
-	if (!id || !id[0]) return false;
-	if (g_cfgOvNeedScan) CfgOvScanPresets();
-	char stem[kCfgOvIdMax]{};
-	strncpy(stem, id, sizeof(stem) - 1);
-	stem[sizeof(stem) - 1] = 0;
-	size_t n = strlen(stem);
-	if (n > 4 && !_stricmp(stem + n - 4, ".cfg"))
-		stem[n - 4] = 0;
-	int idx = CfgOvPresetIndexOf(stem);
-	if (idx < 0) return false;
-	CfgOvSelectPreset(g_cfgOvPresets[idx]);
-	CfgOvLoadCurrent();
-	if (applyNow) {
-		g_optCfgOverride = true;
-		CfgOvApply(false);
-	}
-	return true;
-}
 
 void MainUiConsumeExpertPending();
 void MainUiQuickTestLoadoutLevelInit(const char* mapName);
@@ -5479,7 +4977,7 @@ int g_texXhairCreateFailures = 0;
 // Source filesystem/decode live in skeeto_background.cpp. This bridge is the
 // only code touching VGUI/Surface and therefore stays on EngineVGui::Paint.
 // -----------------------------------------------------------------------------
-static bool g_backgroundWasMenuActive = false;
+bool g_backgroundWasMenuActive = false;
 static int g_backgroundTextureId = -1;
 static int g_backgroundTextureW = 0;
 static int g_backgroundTextureH = 0;
@@ -5488,7 +4986,7 @@ using BackgroundGameUiPaintFn = void(__thiscall*)(void*);
 static BackgroundGameUiPaintFn g_backgroundOrigGameUiPaint = nullptr;
 static void** g_backgroundGameUiPaintSlot = nullptr;
 static HMODULE g_backgroundGameUiModule = nullptr;
-static bool g_backgroundGameUiHooked = false;
+bool g_backgroundGameUiHooked = false;
 static DWORD g_backgroundGameUiRetryAt = 0;
 static bool g_backgroundReplaceArmed = false;
 static bool g_backgroundReplacedThisPaint = false;
@@ -7525,188 +7023,6 @@ static void* RegisterEngineCommand(const char* name, void* cb, const char* help)
 	return mem;
 }
 
-static void SktCvarConPrint(const char* line) {
-	if (!line || !line[0]) return;
-	char safe[280]{};
-	int o = 0;
-	for (const char* p = line; *p && o < 268; ++p) {
-		const char c = *p;
-		safe[o++] = (c == '"' || c == ';' || c == '\n' || c == '\r') ? ' ' : c;
-	}
-	ConEcho(safe);
-}
-
-static bool SktCvarNameOk(const char* s) {
-	if (!s || !s[0]) return false;
-	int n = 0;
-	for (; s[n]; ++n) {
-		if (n >= 128) return false;
-		const unsigned char c = (unsigned char)s[n];
-		if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
-			|| (c >= '0' && c <= '9') || c == '_'))
-			return false;
-	}
-	return n >= 1;
-}
-
-static const char* SktCvarReadCString(void* var) {
-	void* parent = CvarParent(var);
-	if (!parent) return nullptr;
-	const char* str = *(const char**)((uint8_t*)parent + 0x24);
-	const int slen = *(int*)((uint8_t*)parent + 0x28);
-	if (!str || !PtrCommitted(str) || slen < 0 || slen > 1024) return nullptr;
-	return str;
-}
-
-void MenuShellLanguagePublish() {
-	const bool english = g_uiLang == 2 || (g_uiLang == 0 && g_uiAutoEnglish);
-	if (g_uiEnglish.exchange(english, std::memory_order_relaxed) != english) {
-		g_mapHudLayoutStem[0] = 0;
-		g_botNameMenuStatus[0] = 0;
-		MenuMarkDirty();
-	}
-}
-
-static bool UiReadGameLanguage(char (&language)[32]) {
-	// Paint thread only. Use the existing ConVar layout; never retain engine strings.
-	__try {
-		const char* value = SktCvarReadCString(CvarFind("cl_language"));
-		if (!value || !value[0]) return false;
-		for (size_t i = 0; i < sizeof(language); ++i) {
-			language[i] = value[i];
-			if (!language[i]) return true;
-		}
-	} __except (EXCEPTION_EXECUTE_HANDLER) {}
-	language[0] = 0;
-	return false;
-}
-
-static void UiLanguagePump() {
-	if (g_uiLanguageReady || !g_run.load(std::memory_order_relaxed)) return;
-	static DWORD nextAttempt = 0;
-	static unsigned attempts = 0;
-	const DWORD now = GetTickCount();
-	if (nextAttempt && (LONG)(now - nextAttempt) < 0) return;
-	nextAttempt = now + 500;
-	char language[32]{};
-	const bool found = g_cvar && UiReadGameLanguage(language);
-	if (found || ++attempts >= 20) {
-		g_uiAutoEnglish = found && UiResolveEnglish(0, language);
-		g_uiLanguageReady = true;
-		MenuShellLanguagePublish();
-	}
-}
-
-// Numeric fields are source of truth. m_pszString may stay stale when the buffer is
-// shorter than the new digits (fog_end 99999 still showing "1").
-static void SktCvarFormatValue(void* var, char* out, int outN) {
-	if (!out || outN <= 0) return;
-	out[0] = 0;
-	int n = 0;
-	float f = 0.f;
-	if (CvarReadPair(var, &n, &f)) {
-		if (f == f && fabsf(f - (float)n) < 0.0001f)
-			snprintf(out, outN, "%d", n);
-		else
-			snprintf(out, outN, "%g", (double)f);
-		return;
-	}
-	const char* str = SktCvarReadCString(var);
-	snprintf(out, outN, "%s", (str && str[0]) ? str : "?");
-}
-
-// L4N/skt_cvar write path lives in CvarWriteValue.
-static bool SktCvarSetFromString(void* var, const char* name, const char* value) {
-    (void)var;
-    if(!_stricmp(name,"r_flashlightbrightness")){
-        char* end=nullptr;float number=strtof(value,&end);
-        if(end==value||*end||!_finite(number)||!CvarFind(name))return false;
-        IdleFlashlightBrightWrite(number);return true;
-    }
-    return CvarWriteValue(name,value);
-}
-
-static void SktCvarPrintValue(const char* name, void* var) {
-	char cur[64]{};
-	SktCvarFormatValue(var, cur, (int)sizeof(cur));
-	char line[280]{};
-	snprintf(line, sizeof(line), "%s: %s", name, cur);
-	SktCvarConPrint(line);
-}
-
-// Paint action edge only. Reuse skt_cvar policy and the same bounded
-// session table; unlike the console command, a dragged value produces no log IO.
-int SktCvarMenuWrite(const char* name,float value){
-    void* var=CvarFind(name);if(!var)return 0;
-    auto* slot=SktCvarFindSlot(name,false);if(!slot&&g_sktCvarN>=kSktCvarMax)return 0;
-    char original[64]{},desired[48]{};
-    if(!slot)SktCvarFormatValue(var,original,(int)sizeof(original));
-    snprintf(desired,sizeof(desired),"%.9g",double(value));
-    if(g_pureSuppress.load(std::memory_order_relaxed)){
-        SktCvarRemember(name,slot?nullptr:original,desired);return 2;
-    }
-    if(!SktCvarSetFromString(var,name,desired))return 0;
-    SktCvarRemember(name,slot?nullptr:original,desired);return 1;
-}
-
-static void SkCmd_Cvar(int* cmd) {
-	if (CmdArgC(cmd) < 2) {
-		SktCvarConPrint("[Skeeto] skt_cvar <name> [value]");
-		return;
-	}
-	const char* name = CmdArg(cmd, 1);
-	if (!SktCvarNameOk(name)) {
-		SktCvarConPrint("[Skeeto] skt_cvar: bad ConVar name");
-		return;
-	}
-	void* var = CvarFind(name);
-	if (!var) {
-		char line[280]{};
-		snprintf(line, sizeof(line), "[Skeeto] skt_cvar: ConVar not found: %s", name);
-		SktCvarConPrint(line);
-		return;
-	}
-	if (CmdArgC(cmd) < 3) {
-		SktCvarPrintValue(name, var);
-		return;
-	}
-	char value[192]{};
-	int o = 0;
-	for (int i = 2; i < CmdArgC(cmd); ++i) {
-		const char* a = CmdArg(cmd, i);
-		if (!a || !a[0]) continue;
-		if (o && o < (int)sizeof(value) - 1)
-			value[o++] = ' ';
-		for (const char* p = a; *p && o < (int)sizeof(value) - 1; ++p)
-			value[o++] = *p;
-	}
-	value[o] = 0;
-	if (!value[0]) {
-		SktCvarPrintValue(name, var);
-		return;
-	}
-	char oldVal[64]{};
-	SktCvarFormatValue(var, oldVal, (int)sizeof(oldVal));
-	if (g_pureSuppress.load(std::memory_order_relaxed)) {
-		SktCvarRemember(name, oldVal, value);
-		char line[280]{};
-		snprintf(line, sizeof(line), "%s: recorded %s (inactive on addon-ban server)", name, value);
-		SktCvarConPrint(line);
-		Log("skt_cvar %s: recorded %s (policy lock)", name, value);
-		return;
-	}
-	if (!SktCvarSetFromString(var, name, value)) {
-		SktCvarConPrint("skt_cvar: set failed");
-		return;
-	}
-	SktCvarRemember(name, oldVal, value);
-	char newVal[64]{};
-	SktCvarFormatValue(var, newVal, (int)sizeof(newVal));
-	char line[280]{};
-	snprintf(line, sizeof(line), "%s: %s -> %s", name, oldVal, newVal);
-	SktCvarConPrint(line);
-	Log("skt_cvar %s: %s -> %s", name, oldVal, newVal);
-}
 
 // autoexec.cfg can run before the normal Skeeto bootstrap reaches its final
 // interface setup. Register only the lightweight cvar commands as soon as the
@@ -7737,21 +7053,34 @@ bool CfgOvMenuSetById(const char* id, bool applyNow) { return CfgOvSetById(id, a
 // MainUi — opt-in disconnected homepage, on the existing game/Paint thread.
 // No new hook/window/worker. Discovery is capped and throttled; input is an
 // explicit user-edge path, like MenuPollPaintKeys, never a repeating action.
-static unsigned int g_mainUiHome = 0, g_mainUiParent = 0;
+unsigned int g_mainUiHome = 0;
+static unsigned int g_mainUiParent = 0;
 static uint32_t g_mainUiIdentity = 0;
-static bool g_mainUiOwned = false, g_mainUiDraw = false, g_mainUiNative = false;
-static bool g_mainUiFault = false, g_mainUiModal = false;
+bool g_mainUiOwned = false;
+static bool g_mainUiDraw = false;
+bool g_mainUiNative = false;
+bool g_mainUiFault = false;
+bool g_mainUiModal = false;
 static DWORD g_mainUiSearchAt = 0, g_mainUiPopupAt = 0;
-static char g_mainUiModalName[64]{}, g_mainUiModalClass[64]{};
-static bool g_mainUiModalKeyboard = false, g_mainUiModalMouse = false;
-static int g_mainUiModalChildren = 0;
-static int g_mainUiPopupTotal = 0, g_mainUiPopupChecked = 0;
-static const char* g_mainUiGate = "not-painted";
-static const char* g_mainUiLastGate = "not-painted";
-static unsigned g_mainUiPaintCount = 0, g_mainUiHideCount = 0, g_mainUiDrawCount = 0;
-static int g_mainUiPaintMode = 0, g_mainUiSearchVisited = 0, g_mainUiSearchHits = 0;
-static bool g_mainUiConnected = false, g_mainUiInGame = false, g_mainUiLoading = false;
-static unsigned int g_mainUiSearchRoot = 0;
+char g_mainUiModalName[64]{};
+char g_mainUiModalClass[64]{};
+bool g_mainUiModalKeyboard = false;
+bool g_mainUiModalMouse = false;
+int g_mainUiModalChildren = 0;
+int g_mainUiPopupTotal = 0;
+int g_mainUiPopupChecked = 0;
+const char* g_mainUiGate = "not-painted";
+const char* g_mainUiLastGate = "not-painted";
+unsigned g_mainUiPaintCount = 0;
+unsigned g_mainUiHideCount = 0;
+unsigned g_mainUiDrawCount = 0;
+int g_mainUiPaintMode = 0;
+int g_mainUiSearchVisited = 0;
+int g_mainUiSearchHits = 0;
+bool g_mainUiConnected = false;
+bool g_mainUiInGame = false;
+bool g_mainUiLoading = false;
+unsigned int g_mainUiSearchRoot = 0;
 static void MainUiGate(const char* reason) {
 	g_mainUiGate = reason;
 	// Console/focus transitions must not erase the actual last display blocker.
@@ -7763,12 +7092,14 @@ static int g_mainUiFontPx[4]{}, g_mainUiFontEpoch = 0;
 static int g_mainUiSw = 0, g_mainUiSh = 0, g_mainUiFocus = 0;
 static int g_mainUiPressed = -1;
 static bool g_mainUiInputSeed = true, g_mainUiKeys[9]{};
-static int g_mainUiPanel=0, g_mainUiFlyout=-1, g_mainUiFlyAnchor=100, g_mainUiVolumePage=0;
-static int g_mainUiNotice=0;
+int g_mainUiPanel = 0;
+int g_mainUiFlyout = -1;
+static int g_mainUiFlyAnchor=100, g_mainUiVolumePage=0;
+int g_mainUiNotice=0;
 static DWORD g_mainUiCareerReadAt=0, g_mainUiBgReadAt=0;
 static wchar_t g_mainUiBgName[112]{};
 static unsigned g_mainUiTextRevision=0;
-static char g_mainUiLastCommand[64]{};
+char g_mainUiLastCommand[64]{};
 static bool g_mainUiResolving=false;
 static int g_mainUiCustomMenu=-1,g_mainUiCustomPage=0;
 void MainUiDispatch(int action);
@@ -7785,7 +7116,7 @@ static DWORD g_mainUiShortcutStamp=0;
 static bool g_mainUiEditorKeyDown=false;
 static int g_mainUiSettingsPage=0,g_mainUiCareerPage=0;
 static bool g_mainUiEditorRequested=false;
-static void MainUiShortcutRequest(int which){
+void MainUiShortcutRequest(int which){
  if(!g_engine||!SkeetoFeaturesOn()||EngConnected()||EngInGame()||EngDrawingLoading()||g_mainUiShortcuts.capture>=0||MainUiEditorTextActive())return;
  DWORD now=GetTickCount();if(g_mainUiShortcutStamp&&(DWORD)(now-g_mainUiShortcutStamp)<80u)return;g_mainUiShortcutStamp=now;
  if(which==0)g_mainUiRequest.store(2,std::memory_order_release);
@@ -7836,7 +7167,7 @@ static bool MainUiHomeMatches() {
 		&& HudVguiPanelIdentity(g_mainUiHome) == g_mainUiIdentity
 		&& HudVguiParent(g_mainUiHome) == g_mainUiParent && !g_hvPanelFaulted;
 }
-static int g_mainUiAddonsState=-1; // -1 unknown, 0 complete, 1 loading.
+int g_mainUiAddonsState=-1; // -1 unknown, 0 complete, 1 loading.
 static DWORD g_mainUiAddonsReadAt=0;
 static void MainUiAddonsStop(){g_mainUiAddonsState=-1;g_mainUiAddonsReadAt=0;}
 void MainUiRestore() {
@@ -9039,186 +8370,9 @@ static void MainUiAfterPaint(int mode) {
 // ESC UI: all panel access, visibility writes and native commands stay on Paint.
 // Only a visible GameUI opening discovers panels (192 nodes / 6 levels).
 // Native ownership lives in skeeto_escui_native.h; no Paint file IO/entity work.
-static void SktCvarPinPath(wchar_t* out, int cap) {
-	if (!out || cap < 8) return;
-	out[0] = 0;
-	const wchar_t* directory = EscUiConfigDirectory();
-	if (!directory[0]) return;
-	swprintf_s(out, cap, L"%s\\skt_cvar_pins.txt", directory);
-}
-
-void SktCvarEnsureLoaded() {
-	if (g_sktCvarPinsLoaded || !g_optSktCvarRemember || !EscUiConfigDirectory()[0]) return;
-	g_sktCvarPinsLoaded = true;
-	wchar_t path[SKT_PATH_CAP]{};
-	SktCvarPinPath(path, SKT_PATH_CAP);
-	if (!path[0]) return;
-	FILE* f = _wfopen(path, L"rb");
-	if (!f) return;
-	g_sktCvarLoading = true;
-	char line[320]{};
-	while (fgets(line, (int)sizeof(line), f)) {
-		char* eq = strchr(line, '=');
-		if (!eq || eq == line) continue;
-		*eq = 0;
-		char* val = eq + 1;
-		val[strcspn(val, "\r\n")] = 0;
-		if (!SktCvarNameOk(line) || strlen(line) >= 80 || strlen(val) >= 192 || !val[0]) continue;
-		SktCvarRemember(line, nullptr, val);
-	}
-	fclose(f);
-	g_sktCvarLoading = false;
-	g_sktCvarSaveAt = 0;
-}
-
-static void SktCvarApplyLoaded() {
-	SktCvarEnsureLoaded();
-	if (g_sktCvarSuspended || !SkeetoFeaturesOn()) return;
-	for (int i = 0; i < g_sktCvarN; ++i) {
-		SktCvarSlot& s = g_sktCvarSlots[i];
-		if (!s.name[0] || !s.desired[0]) continue;
-		void* var = CvarFind(s.name);
-		if (!var) {
-			Log("skt_cvar: remembered pin skipped, ConVar missing (%s)", s.name);
-			continue;
-		}
-		if (!s.haveOriginal) {
-			char original[64]{};
-			SktCvarFormatValue(var, original, (int)sizeof(original));
-			if (original[0]) {
-				strncpy(s.original, original, sizeof(s.original) - 1);
-				s.haveOriginal = true;
-			}
-		}
-		SktCvarSetFromString(var, s.name, s.desired);
-	}
-}
-
-static void SktCvarFlushPins(bool force) {
-	if (!EscUiConfigDirectory()[0]) return;
-	if (!force) {
-		if (!g_sktCvarSaveAt || (LONG)(GetTickCount() - g_sktCvarSaveAt) < 0) return;
-	} else if (!g_sktCvarSaveAt && !g_sktCvarJobPending.load(std::memory_order_acquire)) {
-		return;
-	}
-	if (g_sktCvarJobPending.load(std::memory_order_acquire)) return;
-	g_sktCvarSaveAt = 0;
-	if (!g_optSktCvarRemember) return;
-	SktCvarPinJob job{};
-	job.n = 0;
-	for (int i = 0; i < g_sktCvarN && job.n < kSktCvarMax; ++i) {
-		const SktCvarSlot& s = g_sktCvarSlots[i];
-		if (!s.name[0] || !s.desired[0] || !SktCvarNameOk(s.name)) continue;
-		strncpy(job.name[job.n], s.name, 79);
-		strncpy(job.desired[job.n], s.desired, 191);
-		++job.n;
-	}
-	g_sktCvarJob = job;
-	g_sktCvarJobPending.store(1, std::memory_order_release);
-}
-
-void SktCvarClearPins() {
-	for (int i = 0; i < g_sktCvarN; ++i) {
-		SktCvarSlot& s = g_sktCvarSlots[i];
-		if (s.haveOriginal && s.name[0])
-			SktCvarSetFromString(nullptr, s.name, s.original);
-	}
-	g_sktCvarN = 0;
-	memset(g_sktCvarSlots, 0, sizeof(g_sktCvarSlots));
-	g_sktCvarSaveAt = 0;
-	g_sktCvarPinsLoaded = true;
-	if (g_sktCvarJobPending.load(std::memory_order_acquire)) return;
-	g_sktCvarJob = {};
-	g_sktCvarJob.n = -1;
-	g_sktCvarJobPending.store(1, std::memory_order_release);
-}
-
-void SktCvarWritePinJob() {
-	if (!g_sktCvarJobPending.exchange(0, std::memory_order_acq_rel)) return;
-	wchar_t path[SKT_PATH_CAP]{};
-	SktCvarPinPath(path, SKT_PATH_CAP);
-	if (!path[0]) return;
-	if (g_sktCvarJob.n < 0) {
-		DeleteFileW(path);
-		return;
-	}
-	wchar_t directory[SKT_PATH_CAP]{};
-	wcscpy_s(directory, EscUiConfigDirectory());
-	const int made = SHCreateDirectoryExW(nullptr, directory, nullptr);
-	if (made != ERROR_SUCCESS && made != ERROR_ALREADY_EXISTS && made != ERROR_FILE_EXISTS) {
-		Log("skt_cvar: pin directory unavailable");
-		return;
-	}
-	wchar_t temporary[SKT_PATH_CAP + 8]{};
-	swprintf_s(temporary, L"%s.tmp", path);
-	FILE* f = _wfopen(temporary, L"wb");
-	if (!f) {
-		Log("skt_cvar: pin file not written");
-		return;
-	}
-	for (int i = 0; i < g_sktCvarJob.n; ++i)
-		fprintf(f, "%s=%s\n", g_sktCvarJob.name[i], g_sktCvarJob.desired[i]);
-	fclose(f);
-	if (!MoveFileExW(temporary, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-		DeleteFileW(temporary);
-		Log("skt_cvar: pin file not replaced");
-	}
-}
-
-static void SkCmd_MainMenuUi(int* cmd) {
-	const char* arg = CmdArg(cmd,1);
-	if (arg && !_stricmp(arg,"status")) {
-		char line[384]{};
-		snprintf(line,sizeof(line),"mainmenu: enabled=%d context=%d homepage=%u owned=%d native=%d modal=%d fault=%d popup=%s",
-			g_optMainMenuUi ? 1 : 0,g_mainUiMenuContext.load() ? 1 : 0,g_mainUiHome,g_mainUiOwned ? 1 : 0,
-			g_mainUiNative ? 1 : 0,g_mainUiModal ? 1 : 0,g_mainUiFault ? 1 : 0,g_mainUiModalName);
-		ConEcho(line);
-		snprintf(line,sizeof(line),"mainmenu: gate=%s last=%s paints=%u mode=%d connected=%d ingame=%d loading=%d root=%u visited=%d hits=%d popups=%d checked=%d",
-			g_mainUiGate,g_mainUiLastGate,g_mainUiPaintCount,g_mainUiPaintMode,g_mainUiConnected?1:0,g_mainUiInGame?1:0,g_mainUiLoading?1:0,
-			g_mainUiSearchRoot,g_mainUiSearchVisited,g_mainUiSearchHits,g_mainUiPopupTotal,g_mainUiPopupChecked);
-		ConEcho(line);
-		snprintf(line,sizeof(line),"mainmenu: popupclass=%s keyboard=%d mouse=%d children=%d bg-enabled=%d bg-active=%d hides=%u draws=%u",
-			g_mainUiModalClass,g_mainUiModalKeyboard?1:0,g_mainUiModalMouse?1:0,g_mainUiModalChildren,
-			g_optBackgroundEngine?1:0,g_backgroundWasMenuActive?1:0,g_mainUiHideCount,g_mainUiDrawCount);
-		ConEcho(line);
-		snprintf(line,sizeof(line),"mainmenu: panel=%d flyout=%d native-command=%s notice=%d underlay=%d layer-hook=%d backdrop=%d",g_mainUiPanel,g_mainUiFlyout,g_mainUiLastCommand,g_mainUiNotice,g_mainUiUnderlay?1:0,g_backgroundGameUiHooked?1:0,g_mainUiBackdrop);
-		ConEcho(line);
-		snprintf(line,sizeof(line),"mainmenu: addon-load=%s (native GameUI completion state; sampled only beside a visible Addons button)",g_mainUiAddonsState<0?"unknown":g_mainUiAddonsState?"loading":"complete");
-		ConEcho(line); return;
-	}
-	if(arg && !_stricmp(arg,"edit")){MainUiSetEnabled(true);g_mainUiRequest.store(3,std::memory_order_release);ConEcho("Close console to edit the homepage.");return;}
-	if (arg && !_stricmp(arg,"native")) { MainUiUseNative(); return; }
-	if (arg && (!_stricmp(arg,"1") || !_stricmp(arg,"home"))) MainUiSetEnabled(true);
-	else if (arg && !_stricmp(arg,"0")) MainUiSetEnabled(false);
-	else if (CmdArgC(cmd)<=1) MainUiSetEnabled(!g_optMainMenuUi);
-	else { ConEcho("Usage: skeeto_mainmenu [0|1|home|native|edit|status]"); return; }
-	ConEcho(g_optMainMenuUi ? "Skeeto homepage enabled. Close console to show it. Shortcuts: Homepage settings." : "Skeeto homepage disabled; stock UI restored on next Paint.");
-}
-
-static void SkCmd_MainMenuNative(int*){MainUiShortcutRequest(0);}
-static void SkCmd_MainMenuHome(int*){MainUiShortcutRequest(1);}
-static void SkCmd_MainMenuEdit(int*){MainUiShortcutRequest(2);}
-static void SkCmd_MainMenuBgRgb(int* cmd){
- if(CmdArgC(cmd)==2&&!_stricmp(CmdArg(cmd,1),"reset")){g_mainUiBackdropRgb=0;MainUiSettingsChanged();return;}
- int rgb[3]{};bool ok=CmdArgC(cmd)==4;
- for(int i=0;i<3&&ok;++i){const char* arg=CmdArg(cmd,i+1);char* end=nullptr;long v=strtol(arg,&end,10);if(end==arg||*end||v<0||v>255)ok=false;else rgb[i]=(int)v;}
- if(!ok){ConEcho("Usage: skeeto_mainmenu_bg_rgb R G B (0-255) | reset");return;}
- g_mainUiBackdropRgb=(int)RGB(rgb[0],rgb[1],rgb[2]);MainUiSettingsChanged();
-}
-static void SkCmd_MainMenuBackground(int* cmd){
- const char* arg=CmdArg(cmd,1);if(CmdArgC(cmd)>1&&strcmp(arg,"0")&&strcmp(arg,"1")){ConEcho("Usage: skeeto_mainmenu_background [0|1]; Esc restores menus");return;}
- if(CmdArgC(cmd)>1&&!strcmp(arg,"0")){g_mainUiBackgroundOnly.store(false,std::memory_order_relaxed);g_mainUiRequest.store(1,std::memory_order_release);return;}
- g_mainUiBackgroundOnly.store(true,std::memory_order_relaxed);g_mainUiRequest.store(4,std::memory_order_release);
- ConEcho("Background view requested. Close console; Esc restores menus.");
-}
 
 
-bool WorldNamesParseInt(const char* text,int lo,int hi,int* out) {
- if(!text||!*text||!out) return false;
- char* end=nullptr;const long value=strtol(text,&end,10);
- if(!end||*end||value<lo||value>hi) return false;
- *out=(int)value;return true;
-}
+
 #include "skeeto_nativeui_commands.h"
 
 
@@ -9328,241 +8482,6 @@ static void RegisterSkeetoAudioMixerConVars() {
 	}
 }
 
-static bool FastLoadAsyncRead(const char* name,int* n,float* f) {
-	void* var=CvarFind(name);
-	return var && CvarReadPair(var,n,f);
-}
-static bool FastLoadAsyncWrite(const char* name,int n,float f) {
-	// The retail loaders poll numeric fields directly. One write per switch that
-	// was off, at each load edge. No callback/string edits and no writes during play.
-	void* var=CvarFind(name);
-	if(!var || !CvarPokePair(var,n,f))return false;
-	int actualInt=0;float actualFloat=0;
-	return CvarReadPair(var,&actualInt,&actualFloat) && actualInt==n && actualFloat==f;
-}
-// Both helpers run only at loading metadata edges on the admitted owner thread.
-static void FastLoadVpkTarget() {
-	using Fn=const char*(__thiscall*)(void*);
-	auto* module=(uint8_t*)GetModuleHandleA("engine.dll");
-	void* fn=g_engine?VGet(g_engine,52):nullptr;
-	// Retail VEngineClient013 slot52 returns clientstate+0xe0 once state>=2.
-	uint8_t expected[]={0x80,0x3d,0,0,0,0,0,0x74,0x06,0xb8,0,0,0,0,0xc3,0xe8,0xcc,0x3a,0x02,0,0x83,0x78,0x68,0x02,0x7d,0x06,0xb8,0,0,0,0,0xc3,0xe8,0xbb,0x3a,0x02,0,0x05,0xe0,0,0,0,0xc3};
-	if(!module||fn!=module+0x5f1c0){++skvpkexp::g_controller.stats.failures;return;}
-	uintptr_t p=uintptr_t(module+0x645680);memcpy(expected+2,&p,4);
-	p=uintptr_t(module+0x35a658);memcpy(expected+10,&p,4);
-	p=uintptr_t(module+0x3504a0);memcpy(expected+27,&p,4);uint8_t actual[sizeof(expected)]{};
-	if(!skmem::Copy(actual,fn,sizeof(actual))||memcmp(actual,expected,sizeof(actual))){++skvpkexp::g_controller.stats.failures;return;}
-	skvpkexp::g_controller.SetMap(((Fn)fn)(g_engine));
-}
-static int FastLoadVpkMission(const char* name,const char* map,skvpkexp::MapSet& campaign) {
-	if(strchr(name,'/')||strchr(name,'\\')||strstr(name,".."))return -1;
-	char path[100]{};snprintf(path,sizeof(path),"missions/%s.txt",name);void* data=nullptr;int size=0;
-	// GAME reads recurse into the existing splitter. Preserve its outer one-key
-	// cache only for these <=128 cold metadata reads, never on ordinary queries.
-	const auto saved=skload::g_pathCache;
-	const bool read=DlcReadGameBinaryLimited(nullptr,path,&data,&size,65536);
-	skload::g_pathCache=saved;
-	if(!read)return -1;
-	const int result=skvpkexp::MissionContains((const char*)data,size,map,campaign);free(data);return result;
-}
-static void FastLoadAsyncEdge(bool loading) {
-	if(loading) {
-		// Drop the previous map here. Do not SetMap from VEngineClient slot 52:
-		// that path can still return the last chapter while the loading image is
-		// already up, and "skip other map packs" would classify this load against
-		// the old campaign. The current map is set by LevelInitPreEntity or
-		// ObserveBsp once the new chapter is actually known.
-		if(skvpkexp::g_controller.enabled) skvpkexp::g_controller.BeginLoad();
-		if(EngDrawingLoading()) {
-			skload::g_nativePreload.Begin();
-			const unsigned experiments=(skload::g_mode.load(std::memory_order_relaxed)>>8)&7u;
-			if(experiments) {
-				auto& lease=skload::g_loadingExperiments;
-				lease.read=FastLoadAsyncRead;lease.write=FastLoadAsyncWrite;lease.Begin(experiments);
-			}
-		}
-	} else {
-		const bool asyncDone=skload::g_nativePreload.Complete();
-		const bool experimentsDone=skload::g_loadingExperiments.Complete();
-		if(!asyncDone || !experimentsDone)skload::g_status=skload::Status::PatchFailed;
-	}
-}
-static void FastLoadBindNativeAsync() {
-	static bool checked=false;
-	if(checked)return;
-	checked=true;
-	auto* module=reinterpret_cast<uint8_t*>(GetModuleHandleW(L"datacache.dll"));
-	void* object=GetIface("datacache.dll","MDLCache004");
-	uintptr_t table=0;
-	if(!module || !object || !skmem::Copy(&table,object,4) || table!=uintptr_t(module+0x2ad14))return;
-	// Retail x86 SHA256 520aa669...25a4b9: MDLCache004 slot 29,
-	// void __thiscall FinishPendingLoads(void*), RVA f3a0; REA ev_1b86b4f3.
-	uint8_t wanted[]{0x55,0x8b,0xec,0x51,0x53,0x8b,0xd9,0xff,0x15,0x0c,0xa1,0x02,0x10,0x84,0xc0,0x74};
-	const uintptr_t relocated=uintptr_t(module+0x2a10c);
-	memcpy(wanted+9,&relocated,4);
-	uint8_t actual[sizeof(wanted)]{};uintptr_t target=0;
-	if(!skmem::Copy(&target,reinterpret_cast<void*>(table+29*4),4) || target!=uintptr_t(module+0xf3a0)
-		|| !skmem::Copy(actual,module+0xf3a0,sizeof(actual)) || memcmp(actual,wanted,sizeof(actual)))return;
-	HMODULE engine=GetModuleHandleA("engine.dll"),client=GetModuleHandleA("client.dll");MODULEINFO engineInfo{},clientInfo{};
-	if(!engine || !client || !GetModuleInformation(GetCurrentProcess(),engine,&engineInfo,sizeof(engineInfo))
-		|| !GetModuleInformation(GetCurrentProcess(),client,&clientInfo,sizeof(clientInfo))
-		|| !skload::g_staticPropGroups.Bind(static_cast<uint8_t*>(engineInfo.lpBaseOfDll),engineInfo.SizeOfImage,
-			static_cast<uint8_t*>(clientInfo.lpBaseOfDll),clientInfo.SizeOfImage))return;
-	auto& native=skload::g_nativePreload;
-	native.object=object;native.read=FastLoadAsyncRead;native.write=FastLoadAsyncWrite;
-	native.finish=reinterpret_cast<decltype(native.finish)>(module+0xf3a0);
-}
-static void FastLoadBeginLocalReady(bool background) {
-	if (!g_run.load(std::memory_order_relaxed)) return;
-	if (GetCurrentThreadId()!=skload::g_ownerThread.load(std::memory_order_relaxed)) {
-		if (!background && (skload::g_mode.load(std::memory_order_relaxed)&64u))
-			skload::g_localReadyForeignThread.fetch_add(1,std::memory_order_relaxed);
-		return;
-	}
-	if (skload::g_localReadyEndPending.exchange(false,std::memory_order_acq_rel)) skload::EndLocalReadyDelay();
-	if (background || !(skload::g_mode.load(std::memory_order_relaxed)&64u)) return;
-	MODULEINFO info{};
-	HMODULE module=GetModuleHandleA("server.dll");
-	if (!module || !GetModuleInformation(GetCurrentProcess(),module,&info,sizeof(info))) {
-		++skload::g_localReadyDelay.failures;skload::g_localReadyDelay.status=skload::Status::Unsupported;return;
-	}
-	skload::g_localReadyDelay.Begin(static_cast<uint8_t*>(info.lpBaseOfDll),info.SizeOfImage);
-}
-void FastLoadGamePump() {
-	static bool transitionWanted = false;
-	if (!g_fastLoadSettings.enabled
-		&& !transitionWanted && !skload::g_localTransitionWait.owned
-		&& !g_fastLoadLocalLevelEdge.load(std::memory_order_acquire)
-		&& !g_fastLoadLocalTransitionPending.load(std::memory_order_acquire)
-		&& !skload::g_installed && !skload::g_pathInstalled && !skload::g_waitSuppressed && !skload::g_finishedInstalled && !skload::g_readInstalled
-		&& g_fastLoadCommand.load(std::memory_order_acquire) < 0
-		&& g_fastLoadDiagCommand.load(std::memory_order_acquire) < 0
-		&& !g_fastLoadReport.load(std::memory_order_acquire) && !g_fastLoadReset.load(std::memory_order_acquire)) return;
-	// Native redraw synchronously invokes Paint. Leave all requests queued until
-	// outside that call, before changing options or the cached configure edge.
-	if(skload::g_inside)return;
-	// A foreign shutdown requests one owner-thread close. Connection/host flags
-	// can be false during early loading and are not shutdown evidence.
-	if(skload::g_localReadyEndPending.load(std::memory_order_relaxed)
-		&& skload::g_localReadyEndPending.exchange(false,std::memory_order_acq_rel)) skload::EndLocalReadyDelay();
-	const int command = g_fastLoadCommand.exchange(-1, std::memory_order_acq_rel);
-	const int diag = g_fastLoadDiagCommand.exchange(-1, std::memory_order_acq_rel);
-	if(command>=0) {
-		g_fastLoadSettings.enabled=(command&1)!=0;g_fastLoadSettings.pathReuse=(command&2)!=0;
-		g_fastLoadSettings.vpkSkip=(command&4)!=0;
-		g_fastLoadSettings.asyncMesh=g_fastLoadSettings.asyncCollide=(command&8)!=0;
-		g_fastLoadSettings.asyncAnims=(command&256)!=0;
-		g_fastLoadSettings.wait=(command&16)!=0;g_fastLoadSettings.localReady=(command&32)!=0;
-		g_fastLoadSettings.earlyView=(command&64)!=0;skload::g_requestedMode=~0u;
-		g_fastLoadSettings.localTransition=(command&128)!=0;
-		g_fastLoadSettings.lessModelData=(command&512)!=0;g_fastLoadSettings.lessTouch=(command&1024)!=0;g_fastLoadSettings.lessPreload=(command&2048)!=0;
-		g_fastLoadSettings.mapPacks=(command&4096)!=0;g_fastLoadSettings.fileFilter=(command&8192)!=0;
-		g_fastLoadSettings.lessTextureWarmup=(command&16384)!=0;
-	}
-	if(diag>=0)g_fastLoadSettings.diag=diag!=0;
-	const bool wantTransition=SkeetoFeaturesOn() && g_fastLoadSettings.enabled && g_fastLoadSettings.localTransition;
-	const bool levelEdge=g_fastLoadLocalLevelEdge.exchange(false,std::memory_order_acq_rel);
-	const bool transitionPending=g_fastLoadLocalTransitionPending.exchange(false,std::memory_order_acq_rel);
-	if(levelEdge || transitionPending || wantTransition!=transitionWanted) {
-		if(wantTransition!=transitionWanted) {
-			transitionWanted=wantTransition;
-			g_fastLoadLocalTransitionEnabled.store(wantTransition,std::memory_order_release);
-		}
-		auto& local=skload::g_localTransitionWait;
-		void* module=GetModuleHandleA("server.dll");
-		local.read=FastLoadAsyncRead;local.write=FastLoadAsyncWrite;
-		const bool localLevel=g_fastLoadLocalLevel.load(std::memory_order_relaxed);
-		if(!wantTransition || !localLevel) local.End(module);
-		else {
-			// A foreign shutdown can be followed by the next LevelInit before
-			// Paint sees the false level edge; close the previous lease here.
-			if(levelEdge && local.owned) local.End(module);
-			if(transitionPending) local.Begin(module);
-		}
-	}
-	const unsigned vpkWant=SkeetoFeaturesOn()&&g_fastLoadSettings.enabled?((g_fastLoadSettings.mapPacks?1u:0u)|(g_fastLoadSettings.fileFilter?2u:0u)):0u;
-	skvpkexp::g_controller.Configure(vpkWant);skvpkexp::g_controller.mission=FastLoadVpkMission;
-	const unsigned asyncWant=(g_fastLoadSettings.asyncMesh?1u:0u)|(g_fastLoadSettings.asyncCollide?2u:0u)|(g_fastLoadSettings.asyncAnims?4u:0u);
-	skload::g_nativeAsyncWant.store(asyncWant,std::memory_order_relaxed);
-	const unsigned mode=SkeetoFeaturesOn()?skload::ConfiguredMode(g_fastLoadSettings.enabled,g_fastLoadSettings.pathReuse,
-		g_fastLoadSettings.vpkSkip||vpkWant!=0,asyncWant!=0,g_fastLoadSettings.wait,g_fastLoadSettings.localReady,g_fastLoadSettings.earlyView,g_fastLoadSettings.diag,
-		(g_fastLoadSettings.lessModelData?1u:0u)|(g_fastLoadSettings.lessTouch?2u:0u)|(g_fastLoadSettings.lessPreload?4u:0u)|(g_fastLoadSettings.lessTextureWarmup?8u:0u),vpkWant):0u;
-	if(mode&32u)FastLoadBindNativeAsync();
-	skload::g_loadingEdge=FastLoadAsyncEdge;
-	skload::Configure(mode, g_engineVgui);
-	if (g_fastLoadReset.exchange(false, std::memory_order_acq_rel)) skload::ClearStats();
-	if (mode) skload::Observe(g_paintLoading.load(std::memory_order_relaxed),
-		g_paintInGame.load(std::memory_order_relaxed), GetTickCount());
-	if (!g_fastLoadReport.exchange(false, std::memory_order_acq_rel)) return;
-	const auto& s = skload::g_stats;
-	char text[384]{};
-	const auto& x=skvpkexp::g_controller;const auto& xs=x.stats;
-	snprintf(text,sizeof(text),"[Skeeto VPK Experiments] wanted=%u active=%u map=%s builds=%llu names=%llu map_skipped=%llu file_queries=%llu file_rejected=%llu mission_reads=%llu unknown=%llu failures=%llu",
-		x.requested,x.enabled,x.map,(unsigned long long)xs.builds,(unsigned long long)xs.names,(unsigned long long)xs.mapSkipped,
-		(unsigned long long)xs.fileQueries,(unsigned long long)xs.fileRejected,(unsigned long long)xs.missionReads,(unsigned long long)xs.unknown,(unsigned long long)xs.failures);ConEcho(text);
-	snprintf(text,sizeof(text),"[Skeeto VPK File] native_checks=%llu memo_hits=%llu",
-		(unsigned long long)xs.fileChecks,(unsigned long long)xs.fileHits);ConEcho(text);
-	const auto& texture=sktexturewarm::g_controller;
-	snprintf(text,sizeof(text),"[Skeeto Load Texture] active=%d status=%d skipped=%llu failures=%u",texture.installed?1:0,int(texture.status),(unsigned long long)texture.skipped,texture.failures);ConEcho(text);
-	const auto& e=skload::g_loadingExperiments;
-	snprintf(text,sizeof(text),"[Skeeto Load Experiments] data=%d touch=%d preload=%d owned=%d writes=%u restores=%u conflicts=%u failures=%u",
-		g_fastLoadSettings.lessModelData?1:0,g_fastLoadSettings.lessTouch?1:0,g_fastLoadSettings.lessPreload?1:0,e.active?1:0,e.writes,e.restores,e.conflicts,e.failures);ConEcho(text);
-	snprintf(text,sizeof(text),"[Skeeto Load Options] master=%d paths=%d vpk=%d mesh=%d collide=%d anim=%d background=%d local_start=%d early_view=%d local_transition=%d diagnostics=%d",
-		g_fastLoadSettings.enabled?1:0,g_fastLoadSettings.pathReuse?1:0,g_fastLoadSettings.vpkSkip?1:0,
-		g_fastLoadSettings.asyncMesh?1:0,g_fastLoadSettings.asyncCollide?1:0,g_fastLoadSettings.asyncAnims?1:0,
-		g_fastLoadSettings.wait?1:0,g_fastLoadSettings.localReady?1:0,g_fastLoadSettings.earlyView?1:0,g_fastLoadSettings.localTransition?1:0,g_fastLoadSettings.diag?1:0);
-	ConEcho(text);
-	const auto& transition=skload::g_localTransitionWait;
-	snprintf(text,sizeof(text),"[Skeeto Load Transition] active=%d status=%d writes=%u restores=%u failures=%u conflicts=%u local_level=%d",
-		transition.owned?1:0,int(transition.status),transition.writes,transition.restores,transition.failures,transition.conflicts,
-		g_fastLoadLocalLevel.load(std::memory_order_relaxed)?1:0);
-	ConEcho(text);
-	snprintf(text, sizeof(text), "[Skeeto Load] requested=%u active=%u status=%d calls=%llu drawn=%llu redraw_ms=%.3f",
-		mode, skload::g_mode.load(std::memory_order_relaxed), int(skload::g_status),
-		(unsigned long long)s.calls, (unsigned long long)s.drawn, skload::DrawMilliseconds());
-	ConEcho(text);
-	snprintf(text, sizeof(text), "[Skeeto Load] progress_to_ingame_paint_ms=%u complete=%d reentries=%u (proxy interval; not full local load or server wait)",
-		s.progressToPaintMs, s.completed ? 1 : 0, s.reentries);
-	ConEcho(text);
-	snprintf(text, sizeof(text), "[Skeeto Load Paths] calls=%llu repeated=%llu hits=%llu bypass=%llu native_calls=%llu samples=%llu sampled_native_ms=%.3f path_status=%d path_active=%d wait_status=%d wait_active=%d wait_edges=%u finish_status=%d finish_calls=%u finish_thread=%lu owner_thread=%lu",
-		(unsigned long long)s.pathCalls, (unsigned long long)s.pathCandidates, (unsigned long long)s.pathHits,
-		(unsigned long long)s.pathBypasses, (unsigned long long)s.pathNativeCalls, (unsigned long long)s.pathSamples,
-		skload::PathMilliseconds(), int(skload::g_pathStatus),
-		skload::g_pathInstalled ? 1 : 0, int(skload::g_waitStatus), skload::g_waitSuppressed ? 1 : 0, s.waitEdges,
-		int(skload::g_finishedStatus), s.finishedCalls, skload::g_finishedThread.load(std::memory_order_relaxed), skload::g_ownerThread.load(std::memory_order_relaxed));
-	ConEcho(text);
-	snprintf(text, sizeof(text), "[Skeeto Load IO] vpk_reads=%llu bytes=%llu small_le_4k=%llu failures=%llu samples=%llu sampled_read_ms=%.3f read_status=%d read_active=%d (main-thread API reads; includes OS cache)",
-		(unsigned long long)s.readCalls, (unsigned long long)s.readBytes, (unsigned long long)s.readSmall,
-		(unsigned long long)s.readFailures, (unsigned long long)s.readSamples, skload::ReadMilliseconds(),
-		int(skload::g_readStatus), skload::g_readInstalled ? 1 : 0);
-	ConEcho(text);
-	snprintf(text, sizeof(text), "[Skeeto Load Index] active=%d status=%d queries=%llu rejected=%llu builds=%llu nodes=%llu build_ms=%.3f bypass=%llu verified=%llu mismatches=%llu mutations=%u mutation_thread=%lu",
-		skload::g_pathInstalled && skload::g_pathUsesCandidate ? 1 : 0,int(skload::g_candidateStatus),
-		(unsigned long long)s.indexQueries,(unsigned long long)s.indexRejected,(unsigned long long)s.indexBuilds,
-		(unsigned long long)s.indexNodes,skload::g_frequency.QuadPart ? 1000.0 * double(s.indexTicks) / double(skload::g_frequency.QuadPart) : 0.0,
-		(unsigned long long)s.indexBypasses,(unsigned long long)s.indexVerified,(unsigned long long)s.indexMismatches,
-		skload::g_candidateMutations.load(),skload::g_candidateMutationThread.load());
-	ConEcho(text);
-	snprintf(text, sizeof(text), "[Skeeto Load Loops] lists=%llu rejected_calls=%llu avoided_calls=%llu",
-		(unsigned long long)s.candidateLists,(unsigned long long)s.loopRejected,(unsigned long long)s.loopSkipped);
-	ConEcho(text);
-	snprintf(text,sizeof(text),"[Skeeto Load Async] bound=%d active=%d begins=%llu writes=%llu restores=%llu failures=%llu conflicts=%llu finish_ms=%.3f group_failures=%u",
-		skload::g_nativePreload.object?1:0,skload::g_nativePreload.active?1:0,
-		(unsigned long long)s.asyncBegins,(unsigned long long)s.asyncWrites,(unsigned long long)s.asyncRestores,
-		(unsigned long long)s.asyncFailures,(unsigned long long)s.asyncConflicts,
-		skload::g_frequency.QuadPart ? 1000.0*double(s.asyncFinishTicks)/double(skload::g_frequency.QuadPart):0.0,
-		skload::g_staticPropGroups.failures);
-	ConEcho(text);
-	const auto& local=skload::g_localReadyDelay;
-	snprintf(text,sizeof(text),"[Skeeto Load Local] active=%d status=%d begins=%u restores=%u failures=%u conflicts=%u begin_thread=%lu end_thread=%lu foreign_thread=%u",
-		local.owned?1:0,int(local.status),local.begins,local.restores,local.failures,local.conflicts,
-		local.beginThread,local.endThread,skload::g_localReadyForeignThread.load(std::memory_order_relaxed));
-	ConEcho(text);
-	const auto& view=skload::g_earlyGameView;
-	snprintf(text,sizeof(text),"[Skeeto Load View] active=%d status=%d writes=%u restores=%u failures=%u conflicts=%u",
-		view.owned?1:0,int(view.status),view.writes,view.restores,view.failures,view.conflicts);
-	ConEcho(text);
-}
 
 
 
@@ -9578,36 +8497,6 @@ void FastLoadGamePump() {
 
 
 
-static void SkCmd_BotName(int* cmd, int role, const char* commandName) {
-	if (role < 0 || role >= kBotNameCount || !commandName) return;
-	if (CmdArgC(cmd) != 2) {
-		char usage[192]{};
-		snprintf(usage, sizeof(usage), "usage: %s \"name\"  |  %s reset",
-			commandName, commandName);
-		ConEcho(usage);
-		return;
-	}
-	const char* value = CmdArg(cmd, 1);
-	if (!_stricmp(value, "reset")) {
-		BotNameResetValue(role);
-		SaveSettings();
-		MenuMarkDirty();
-		ConEcho("[Skeeto] BOT name reset; game/mod localization will be used.");
-		Log("bot names: console reset role=%s", kBotNameDefs[role].setting);
-		return;
-	}
-	if (!BotNameAssignUtf8Value(role, value)) {
-		ConEcho("[Skeeto] Invalid BOT name: use valid UTF-8 text, 1-23 characters, no line breaks.");
-		return;
-	}
-	SaveSettings();
-	MenuMarkDirty();
-	ConEcho(g_optClientBotNames
-		? "[Skeeto] BOT name saved and active."
-		: "[Skeeto] BOT name saved; enable with skeeto_bot_names 1.");
-	Log("bot names: console applied role=%s enabled=%d", kBotNameDefs[role].setting,
-		g_optClientBotNames ? 1 : 0);
-}
 
 
 
@@ -9659,23 +8548,6 @@ bool LocalBugTeleport() {
 
 
 
-static void SkCmd_HoldSemi(int* cmd) {
-	const char* arg=CmdArg(cmd,1);
-	if (CmdArgC(cmd)>2 || (arg[0] && strcmp(arg,"0") && strcmp(arg,"1") && _stricmp(arg,"status"))) {
-		ConEcho("[Skeeto] skeeto_hold_semiauto 0|1|status"); return;
-	}
-	if (!strcmp(arg,"0") || !strcmp(arg,"1")) {
-		g_optClientHoldSemiFire=arg[0]=='1';
-		g_settingsDirty=true; g_settingsSaveAt=GetTickCount()+400u; MenuMarkDirty();
-	}
-	char line[256];
-	snprintf(line,sizeof(line),"[Skeeto hold semi] enabled=%d aac=%d rate_step=%d press_ms=%u-%u release_ms=%u pulses=%u failures=%u",
-		g_optClientHoldSemiFire?1:0,g_optClientHoldSemiAac?1:0,g_holdSemiRate+1,
-		(unsigned)HoldSemiCycleBaseMs(),(unsigned)(HoldSemiCycleBaseMs()+HoldSemiCycleSpanMs()),
-		(unsigned)HoldSemiReleaseMs(),HoldSemiClickCount(),HoldSemiClickFailCount());
-	ConEcho(line);
-}
-static void SkCmd_ViewModelMirror(int* cmd) { ViewModelConsoleMirror(cmd); }
 
 static void RegisterSkeetoMenuCommand() {
 	if (g_skeetoMenuCmd) return;
