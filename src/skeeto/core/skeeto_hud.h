@@ -136,8 +136,6 @@ extern int g_mapHudFontTall, g_mapHudFontSmTall;
 extern char g_mapHudLayoutStem[80];
 extern int g_mapHudLayoutScale, g_mapHudLayoutFontBase, g_mapHudLayoutFont;
 
-extern int g_capHudAlign, g_capHudOffX, g_capHudOffY, g_capHudFont, g_capHudScale;
-extern bool g_capHudAbs;
 extern int g_revHudAlign, g_revHudOffX, g_revHudOffY, g_revHudFont, g_revHudScale;
 extern bool g_revHudAbs;
 extern int g_tankTargetHudAlign, g_tankTargetHudOffX, g_tankTargetHudOffY;
@@ -159,7 +157,7 @@ extern int g_ammoFontTall, g_ammoFontSmTall;
 extern int g_itemHudAlign, g_itemHudOffX, g_itemHudOffY, g_itemHudScale;
 extern bool g_itemHudAbs;
 
-extern bool g_optTeamHud, g_optTeamWorldHud, g_optReviveHud, g_optCapHud, g_optTankTargetHud;
+extern bool g_optTeamHud, g_optTeamWorldHud, g_optReviveHud, g_optTankTargetHud;
 extern bool g_optDamageSourceHud;
 extern bool g_optFriendlyFireHud;
 extern int g_damageSourceHudMode;
@@ -190,7 +188,6 @@ bool TeamWorldNamesWanted();
 bool NativeWorldNamesWanted();
 bool TeamHudEntityPaintWanted();
 void MapHudResetPos();
-void CapHudResetPos();
 void ReviveHudResetPos();
 void TankTargetHudResetPos();
 void TankTargetHudClamp();
@@ -389,12 +386,6 @@ void WitchStartleOnEvent(void* ev);
 
 // hud-nest extras
 extern int g_ammoHudLayoutFont;
-extern int g_capHudColor[4];
-extern unsigned long g_capHudFontId;
-extern unsigned long g_capHudFontSmId;
-extern int g_capHudFontSmTall;
-extern int g_capHudFontTall;
-extern int g_capHudLayoutFont;
 extern DWORD g_chargerChargeUntil[65];
 extern unsigned long g_dirFont;
 extern int g_dirFontPx;

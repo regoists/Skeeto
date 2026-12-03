@@ -103,6 +103,7 @@
     <ClCompile Include="core\skeeto_escui_editor.cpp" />
     <ClCompile Include="core\skeeto_mainui_editor.cpp" />
     <ClCompile Include="core\skeeto_client_runtime.cpp" />
+    <ClCompile Include="core\skeeto_cap_hud_settings.cpp" />
     <ClCompile Include="core\skeeto_nativeui_state.cpp" />
     <ClCompile Include="core\skeeto_nativeui_runtime.cpp" />
     <ClCompile Include="core\skeeto_settings_registry.cpp" />

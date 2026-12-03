@@ -41,6 +41,8 @@ static void Load(const char* path) {
     TankNoticeResetSettings();
     HudHideResetSettings();
 CHAP_RESET
+    CapHudResetSettingsForLoad();
+    bool hadCapHudLayoutFont = false;
     bool hadHudHideParts = false;
     bool hadTankNoticeHudLayoutFont = false;
     g_parrySoundSelected[0] = 0;
@@ -58,9 +60,14 @@ HUD_DISPATCH
     ClampTankNoticeHud();
     TankNoticeFinishSettings(hadTankNoticeHudLayoutFont);
     HudHideFinishSettings(hadHudHideParts);
+    CapHudFinishSettings(hadCapHudLayoutFont);
 }
 
 static void CheckValues() {
+    const auto& cap = g_capHudSettings;
+    assert(!cap.enabled && !cap.absolute && cap.align == 4 && cap.offsetX == -25 && cap.offsetY == 90);
+    assert(cap.font == 32 && cap.scale == 125 && cap.layoutFont == 18);
+    assert(cap.colors[0] == 5 && cap.colors[1] == 0 && cap.colors[2] == 10 && cap.colors[3] == 0);
     const auto& chapter = g_chapStatsSettings;
     assert(!chapter.enabled && !chapter.resScale && chapter.maxRows == 12);
     assert(chapter.scale == 50 && chapter.layout == 1 && chapter.pageSec == 8);
@@ -90,6 +97,13 @@ int main() {
     assert(!g_optMemoryHud && !g_optSiPresenceTotal && !g_optSiPresenceSmoker && !g_optVoiceHud);
     assert(g_memoryHudOffX == 24 && g_siPresenceHudOffY == 86 && g_voiceHudFont == 16);
 
+    assert(!g_capHudSettings.enabled && g_capHudSettings.offsetY == 72 && g_capHudSettings.layoutFont == 20);
+    Write(path, "CAPHUD=1\ncaphud_font=29\n");
+    Load(path);
+    assert(!g_capHudSettings.enabled && g_capHudSettings.layoutFont == 29);
+
+    Write(path, "");
+    Load(path);
     assert(!g_optTankSpawnNotice && !g_optHordeNotice);
     assert(g_tankNoticeHudScale == 100 && g_tankNoticeHudLayoutFont == 22);
     assert(!HudHideOptions().master && !HudHideOptions().script);
@@ -108,7 +122,9 @@ int main() {
     Load(path);
     assert(g_tankNoticeHudScale == 115 && g_tankNoticeHudLayoutFont == 22);
 
-    Write(path,
+    Write(path, "caphud=0\ncaphud_align=4\ncaphud_offset_x=-25\ncaphud_offset_y=90\n"
+        "caphud_font=32\ncaphud_scale=125\ncaphud_layout_font=18\ncaphud_color_hunter=5\n"
+        "caphud_color_jockey=-1\ncaphud_color_smoker=10\ncaphud_color_charger=999\n"
         "MEMORY_HUD=1\r\nVOICE_HUD=1\nSI_PRESENCE_HUD_SMOKER=1\n"
         "memory_hud=0\nl4n_usage_hud_offset_x=81\nmemory_hud_offset_x=19\n"
         "l4n_usage_hud_offset_x=57\nl4n_usage_hud_info=0\n"
@@ -149,7 +165,7 @@ int main() {
                             "tank_spawn_notice=", "horde_notice=", "tanknoticehud_abs=",
                             "tanknoticehud_align=", "tanknoticehud_offset_x=", "tanknoticehud_offset_y=",
                             "tanknoticehud_font=", "tanknoticehud_scale=", "tanknoticehud_layout_font=",
-                            "chapter_stats=", "chapter_stats_alpha=", "chapter_stats_style_bg_rgb="}) {
+                            "caphud_font=", "caphud_scale=", "caphud_layout_font=", "chapter_stats=", "chapter_stats_alpha=", "chapter_stats_style_bg_rgb="}) {
         size_t first = saved.find(key);
         assert(first != std::string::npos && saved.find(key, first + 1) == std::string::npos);
     }
@@ -233,15 +249,18 @@ def main():
     tank_load = next(line for line in load.splitlines() if "TankNoticeLoadLayoutSetting(" in line)
     calls = tank_load + "\n" + "\n".join(f"        {line} continue;" for line in dispatch)
     stock_save = next(line for line in bus.splitlines() if line.strip() == "HudHideSaveSettings(f);")
-    body = HARNESS.replace("SAVE_TAIL", stock_save + "\n" + chapter_save + "\n" + bus[save_begin:save_end])
-    body = body.replace("HUD_DISPATCH", calls + "\n" + generic + "\n" + chapter_load.replace("return true;", "continue;"))
+    cap_load = next(line for line in load.splitlines() if "CapHudLoadSetting(" in line)
+    cap_saves = "\n".join(line for line in bus.splitlines() if re.match(r"^\s*CapHudSave\w+\(f\);$", line))
+    assert len(cap_saves.splitlines()) == 3
+    body = HARNESS.replace("SAVE_TAIL", cap_saves + "\n" + stock_save + "\n" + chapter_save + "\n" + bus[save_begin:save_end])
+    body = body.replace("HUD_DISPATCH", cap_load + "\n" + calls + "\n" + generic + "\n" + chapter_load.replace("return true;", "continue;"))
     body = body.replace("CHAP_RESET", chapter_reset)
     source = "\n".join((
         '#include <cassert>\n#include <cstring>\n#include <string>',
         '#include "skeeto_host.h"\n#include "skeeto_memory_si_settings.h"',
         '#include "skeeto_settings_registry.h"\n#include "skeeto_stock_hud.h"',
         '#include "skeeto_chapstats_settings.h"',
-        '#include "skeeto_settings_file_save.h"',
+        '#include "skeeto_settings_file_save.h"\n#include "skeeto_cap_hud_settings.h"',
         "static StockHudOptions g_stockHud{};", stock_settings,
         clamp, "\n".join(voice_defs), "static void VoiceHudClear() {}",
         block(voice, r"^void ClampVoiceHud\("), voice_settings,
@@ -257,7 +276,7 @@ def main():
         (work / "compile.bat").write_text(
             f'@echo off\ncall "{vs / "VC/Auxiliary/Build/vcvarsall.bat"}" x86 >nul\n'
             f'cl /nologo /EHsc /std:c++17 /utf-8 /I "{CORE}" fixture.cpp '
-            f'"{CORE / "skeeto_chapstats_settings.cpp"}" "{CORE / "skeeto_panel_style.cpp"}" '
+            f'"{CORE / "skeeto_cap_hud_settings.cpp"}" "{CORE / "skeeto_chapstats_settings.cpp"}" "{CORE / "skeeto_panel_style.cpp"}" '
             f'"{CORE / "skeeto_memory_si_settings.cpp"}" "{CORE / "skeeto_settings_registry.cpp"}" "{CORE / "skeeto_settings_file_save.cpp"}"\n',
             encoding="utf-8",
         )

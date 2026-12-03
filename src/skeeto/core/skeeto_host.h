@@ -132,7 +132,6 @@ void ClampAmmoGfxHud();
 bool ReloadProgressSample(bool* reloading, float* reloadFrac, float* fireRemainOut = nullptr);
 bool HudOverlayGetAmmoArcConfig(int* offX, int* offY, int* scalePct, int* side, bool* preview);
 bool HudOverlayGetReloadRingConfig(int* offX, int* offY, int* radius, bool* preview);
-void ClampCapHud();
 void ClampReviveHud();
 void ClampWitchStartleHud();
 COLORREF DirectorTempoColor(int tempo);

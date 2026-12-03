@@ -2,6 +2,7 @@
 #include "skeeto_xhair_palette.h"
 #include "skeeto_ui_text.h"
 #include "skeeto_hud.h"
+#include "skeeto_cap_hud_settings.h"
 #include "skeeto_settings_registry.h"
 #include "skeeto_memread.h"
 #include "skeeto_elim_persist.h"
@@ -244,7 +245,7 @@ bool TeamHudEntityPaintWanted() {
 		|| (!g_worldHudRealism && SurvivorGlowWanted())
 		|| g_optMateLastLife || g_optMateLowHp
 		|| HudWantsDraw(g_optWorldActionProgress, kMenuPageWorldHud)
-		|| HudWantsDraw(g_optCapHud, 23)
+		|| HudWantsDraw(g_capHudSettings.enabled, 23)
 		|| HudWantsDraw(g_optReviveHud, 24) || HudWantsDraw(g_optCustomDirectorHud, 17);
 }
 
@@ -253,13 +254,6 @@ void MapHudResetPos() {
 	g_mapHudOffX = 0;
 	g_mapHudOffY = 8;
 	g_mapHudAbs = false;
-}
-
-void CapHudResetPos() {
-	g_capHudAlign = 4;
-	g_capHudOffX = 0;
-	g_capHudOffY = 72;
-	g_capHudAbs = false;
 }
 
 void ReviveHudResetPos() {
@@ -418,7 +412,7 @@ void MapHudNudgeScreen(int dx, int dy) {
 }
 
 void CapHudNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_capHudAbs, &g_capHudOffX, &g_capHudOffY, g_capHudAlign, dx, dy);
+	HudNudgeAbs(&g_capHudSettings.absolute, &g_capHudSettings.offsetX, &g_capHudSettings.offsetY, g_capHudSettings.align, dx, dy);
 }
 
 void ReviveHudNudgeScreen(int dx, int dy) {
@@ -2220,14 +2214,14 @@ int CapHudColorSlot(int cap) {
 COLORREF CapHudColor(int cap) {
 	const int slot = CapHudColorSlot(cap);
 	if (slot < 0) return TeamHudCapColor(cap);
-	const int choice = g_capHudColor[slot];
+	const int choice = g_capHudSettings.colors[slot];
 	if (choice <= 0 || choice > kXhairColorCount) return TeamHudCapColor(cap);
 	return kXhairColorRgb[choice - 1];
 }
 
 const wchar_t* CapHudColorName(int slot) {
 	if (slot < 0 || slot >= 4) return UiText(UiId::Text_bd99cc81, L"默认");
-	const int choice = g_capHudColor[slot];
+	const int choice = g_capHudSettings.colors[slot];
 	if (choice <= 0 || choice > kXhairColorCount) return UiText(UiId::Text_51154652, L"特感默认");
 	return kXhairColorNames[choice - 1];
 }
@@ -2985,7 +2979,7 @@ void TeamHudGather() {
 		|| (!g_worldHudRealism && HudWantsDraw(g_optWorldBlackWhite, kMenuPageWorldHud))
 		|| g_optMateLastLife || g_optMateLowHp
 		|| HudWantsDraw(g_optWorldActionProgress, kMenuPageWorldHud)
-		|| HudWantsDraw(g_optCapHud, 23) || HudWantsDraw(g_optReviveHud, 24)
+		|| HudWantsDraw(g_capHudSettings.enabled, 23) || HudWantsDraw(g_optReviveHud, 24)
 		|| HudWantsDraw(g_optCustomDirectorHud, 17);
 	const bool fastHud = entityHud;
 	const bool preciseProgress = HudWantsDraw(g_optWorldActionProgress, kMenuPageWorldHud)
@@ -5146,6 +5140,10 @@ const wchar_t* TeamHudCapVerb(int cap, bool hanging) {
 	default: return UiText(UiId::Text_50a638e0, L"被特感控制");
 	}
 }
+static unsigned long g_capHudFontId = 0;
+static int g_capHudFontTall = 0;
+static unsigned long g_capHudFontSmId = 0;
+static int g_capHudFontSmTall = 0;
 
 void CapHudInvalidateFont() {
 	g_capHudFontId = 0;
@@ -5164,9 +5162,9 @@ void ReviveHudInvalidateFont() {
 void CapHudEnsureFonts() {
 	ClampCapHud();
 	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline;
-	int sm = g_capHudFont * 3 / 4;
+	int sm = g_capHudSettings.font * 3 / 4;
 	if (sm < 15) sm = 15;
-	const int mainWant = HudFontPx(g_capHudFont), smWant = HudFontPx(sm);
+	const int mainWant = HudFontPx(g_capHudSettings.font), smWant = HudFontPx(sm);
 	if (!g_capHudFontId || g_capHudFontTall != mainWant) {
 		unsigned long f = SurfMakeYahei(mainWant, 800, flags);
 		if (f) { g_capHudFontId = f; g_capHudFontTall = mainWant; }
@@ -5196,7 +5194,7 @@ void ReviveHudEnsureFonts() {
 void CapHudPaint() {
 	const bool preview = HudMenuPage(23);
 	if (IdleSwapDeferEntityHud(preview)) return;
-	if (!HudWantsDraw(g_optCapHud, 23)) return;
+	if (!HudWantsDraw(g_capHudSettings.enabled, 23)) return;
 	if (!g_run.load(std::memory_order_relaxed)) return;
 	if (!SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
@@ -5207,7 +5205,7 @@ void CapHudPaint() {
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 
-	const int sc = g_capHudScale;
+	const int sc = g_capHudSettings.scale;
 
 	struct Row { const TeamHudSlot* s; };
 	Row rows[kTeamHudMax + 1]{};
@@ -5219,15 +5217,15 @@ void CapHudPaint() {
 	pushRow(g_teamHudLocal);
 	for (int i = 0; i < kTeamHudMax; ++i)
 		pushRow(g_teamHudSlots[i]);
-	const bool fake = (preview || HudLayoutPeer(g_optCapHud, 23)) && n == 0;
+	const bool fake = (preview || HudLayoutPeer(g_capHudSettings.enabled, 23)) && n == 0;
 	const int shown = fake ? 4 : n;
 	if (shown <= 0) return;
 
 	const int padX = HudScalePx(12, sc);
 	const int padY = HudScalePx(8, sc);
 	const int icon = HudScalePx(36, sc);
-	const int h1 = HudScalePx(g_capHudLayoutFont, sc) + 2;
-	const int h2 = HudScalePx(HudSmLayoutBase(g_capHudLayoutFont), sc) + 2;
+	const int h1 = HudScalePx(g_capHudSettings.layoutFont, sc) + 2;
+	const int h2 = HudScalePx(HudSmLayoutBase(g_capHudSettings.layoutFont), sc) + 2;
 	const int rowH = (icon > h1 + h2 + HudScalePx(4, sc)) ? icon : (h1 + h2 + HudScalePx(4, sc));
 	const int innerW = HudScalePx(360, sc);
 	const int panelW = padX * 2 + innerW;
@@ -5235,7 +5233,7 @@ void CapHudPaint() {
 	const int panelH = shown * rowBoxH + (shown - 1) * HudScalePx(8, sc);
 
 	int x = 0, y = 0;
-	HudFinalizePos(&g_capHudAbs, &g_capHudOffX, &g_capHudOffY, g_capHudAlign, sw, sh, panelW, panelH, &x, &y);
+	HudFinalizePos(&g_capHudSettings.absolute, &g_capHudSettings.offsetX, &g_capHudSettings.offsetY, g_capHudSettings.align, sw, sh, panelW, panelH, &x, &y);
 	const int tx = x + padX;
 	int ty = y + padY;
 

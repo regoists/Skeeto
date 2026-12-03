@@ -142,6 +142,7 @@ This table is the single maintained place for file responsibilities and search e
 | VGUI panel access | `core/skeeto_vgui_panel.cpp/.h` 持有面板调用、方法缓存、身份读取和停放恢复 | `HudVguiMethod` / `HudVguiPanelIdentity` |
 | 原生 HUD 隐藏 | `core/skeeto_stock_hud.cpp/.h` 持有开关配置、面板搜索预算、停放集合和故障恢复。总线从 Paint、编号菜单和地图生命周期调用 | `HudHideTick` / `HudHideToggle` / `HudHideInvalidate` |
 | TAB / chapter Steam avatars | `core/skeeto_tab_avatar.cpp/.h` 持有共享轮询、缓存和上传，Paint 提供候选账号 | `TabAvatarPrefetch` / `TabAvatarUploadTick` |
+| Capture HUD settings | `core/skeeto_cap_hud_settings.cpp/.h` 管理被控 HUD 的默认值、配置、位置和字号回退。字体缓存由 `skeeto_hud.cpp` 持有 | `CapHudLoadSetting` / `CapHudFinishSettings` |
 | Overlay HUD settings | `core/skeeto_overlay_hud_settings.cpp/.h` 统一持有弹药弧、换弹环和开火提示的设置、启用条件、范围及旧锚点迁移 | `OverlayHudSettings::AnyEnabled` / `OverlayHudLoadSetting` / `OverlayHudSaveSettings` |
 | Settings file transaction | `core/skeeto_settings_file_save.cpp/.h` 负责保留备注、临时文件生命周期和原子替换，序列化由宿主及各设置模块调用 | `SettingsFileSave` |
 | Source binding keys | `core/skeeto_source_keys.cpp/.h` 提供键名到 Win32 虚拟键的转换和改绑用的规范键名 | `SourceBindingVirtualKey` / `SourceBindingKeyName` |

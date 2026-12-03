@@ -129,6 +129,7 @@
 #include "skeeto_overlay_frame.h"
 #include "skeeto_plugins.h"
 #include "skeeto_hud.h"
+#include "skeeto_cap_hud_settings.h"
 #include "skeeto_damage_events.h"
 #include "skeeto_spotlight.h"
 #include "skeeto_navigation.h"
@@ -1430,21 +1431,6 @@ unsigned long g_mapHudFontId = 0;
 int g_mapHudFontTall = 0;
 unsigned long g_mapHudFontSmId = 0;
 int g_mapHudFontSmTall = 0;
-bool g_optCapHud = false;
-int g_capHudAlign = 4;
-bool g_capHudAbs = false;
-int g_capHudOffX = 0;
-int g_capHudOffY = 72;
-int g_capHudFont = 20;
-int g_capHudScale = 100;
-int g_capHudLayoutFont = 20;
-// Hunter, Jockey, Smoker, Charger. 0 keeps the established per-infected color;
-// 1..kXhairColorCount select the shared named UI palette.
-int g_capHudColor[4]{};
-unsigned long g_capHudFontId = 0;
-int g_capHudFontTall = 0;
-unsigned long g_capHudFontSmId = 0;
-int g_capHudFontSmTall = 0;
 bool g_optReviveHud = false;
 bool g_optInteractHud = false;   // screen HUD: local player's own interaction progress
 bool g_optTankTargetHud = false; // client-side Tank m_lookatPlayer target HUD
@@ -2409,7 +2395,7 @@ bool HudAnyCustomPaintWanted() {
 		|| g_optSiPresenceTotal || g_optSiPresenceSmoker) return true;
 	if (g_overlayHudSettings.AnyEnabled()) return true;
 	if (NativeWorldNamesWanted() || TeamWorldNamesWanted() || g_optTeamHud || (!g_worldHudRealism && g_optTeamWorldHud)
-		|| g_optWorldFriendlyFire || g_optWorldFriendlyFireDmgNum || g_optCapHud || g_optReviveHud || g_optInteractHud
+		|| g_optWorldFriendlyFire || g_optWorldFriendlyFireDmgNum || g_capHudSettings.enabled || g_optReviveHud || g_optInteractHud
 		|| g_optTankTargetHud || g_optDamageSourceHud || g_optFriendlyFireHud || g_optAdrenHud || g_optShoveHud
 		|| g_optSiAggroHud || g_optWitchRageHud || g_optWitchHpHud || g_optBossDmgBoardHud || g_optIgniteHud
 		|| (g_optFireGateHud && (g_fireGateHudReload || g_fireGateHudFire)) || g_optHazMolotov || g_optHazBileJar || g_optHazSpitter) return true;
@@ -2882,7 +2868,6 @@ void ClampHud6(int* align, int* ox, int* oy, int* font, bool abs) {
 static void ClampSpeedHud() { ClampHud6(&g_speedAlign, &g_speedOffX, &g_speedOffY, &g_speedFont, g_speedAbs); }
 static void ClampTimerHud() { ClampHud6(&g_timerAlign, &g_timerOffX, &g_timerOffY, &g_timerFont, g_timerAbs); }
 void ClampMapHud() { ClampHud6(&g_mapHudAlign, &g_mapHudOffX, &g_mapHudOffY, &g_mapHudFont, g_mapHudAbs); }
-void ClampCapHud() { ClampHud6(&g_capHudAlign, &g_capHudOffX, &g_capHudOffY, &g_capHudFont, g_capHudAbs); }
 void ClampReviveHud() { ClampHud6(&g_revHudAlign, &g_revHudOffX, &g_revHudOffY, &g_revHudFont, g_revHudAbs); }
 static void ClampInteractHud() {
 	ClampHud6(&g_optInteractHudAlign, &g_interactHudOffX, &g_interactHudOffY, &g_interactHudFont,
@@ -3876,60 +3861,7 @@ void SaveSettings() {
 		"maphud_align=%d\n"
 		"maphud_offset_x=%d\n"
 		"maphud_offset_y=%d\n"
-		"maphud_font=%d\n"
-		"caphud=%d\n"
-		"caphud_abs=%d\n"
-		"caphud_align=%d\n"
-		"caphud_offset_x=%d\n"
-		"caphud_offset_y=%d\n"
-		"caphud_font=%d\n"
-		"caphud_color_hunter=%d\n"
-		"caphud_color_jockey=%d\n"
-		"caphud_color_smoker=%d\n"
-		"caphud_color_charger=%d\n"
-		"revivehud=%d\n"
-		"interacthud=%d\n"
-		"interacthud_abs=%d\n"
-		"interacthud_align=%d\n"
-		"interacthud_ox=%d\n"
-		"interacthud_oy=%d\n"
-		"interacthud_scale=%d\n"
-		"revivehud_abs=%d\n"
-		"revivehud_align=%d\n"
-		"revivehud_offset_x=%d\n"
-		"revivehud_offset_y=%d\n"
-		"revivehud_font=%d\n"
-		"adrenhud=%d\n"
-		"adrenhud_abs=%d\n"
-		"adrenhud_align=%d\n"
-		"adrenhud_offset_x=%d\n"
-		"adrenhud_offset_y=%d\n"
-		"adrenhud_font=%d\n"
-		"shovehud=%d\n"
-		"shovehud_abs=%d\n"
-		"shovehud_align=%d\n"
-		"shovehud_offset_x=%d\n"
-		"shovehud_offset_y=%d\n"
-		"shovehud_font=%d\n"
-		"firegatehud=%d\n"
-		"firegatehud_abs=%d\n"
-		"firegatehud_offset_x=%d\n"
-		"firegatehud_offset_y=%d\n"
-		"firegatehud_size=%d\n"
-		"firegatehud_side=%d\n"
-		"haz_molotov=%d\n"
-		"haz_bilejar=%d\n"
-		"haz_spitter=%d\n"
-		"hazhud_abs=%d\n"
-		"hazhud_align=%d\n"
-		"hazhud_offset_x=%d\n"
-		"hazhud_offset_y=%d\n"
-		"hazhud_font=%d\n"
-		"finalehud_abs=%d\n"
-		"finalehud_align=%d\n"
-		"finalehud_offset_x=%d\n"
-		"finalehud_offset_y=%d\n"
-		"finalehud_font=%d\n",
+		"maphud_font=%d\n",
 		g_elimAbs ? 1 : 0,
 		g_speedAbs ? 1 : 0,
 		g_timerAbs ? 1 : 0,
@@ -3986,14 +3918,52 @@ void SaveSettings() {
 		g_mapHudAlign,
 		g_mapHudOffX,
 		g_mapHudOffY,
-		g_mapHudFont,
-		g_optCapHud ? 1 : 0,
-		g_capHudAbs ? 1 : 0,
-		g_capHudAlign,
-		g_capHudOffX,
-		g_capHudOffY,
-		g_capHudFont,
-		g_capHudColor[0], g_capHudColor[1], g_capHudColor[2], g_capHudColor[3],
+		g_mapHudFont);
+	CapHudSaveSettings(f);
+	fprintf(f,
+		"revivehud=%d\n"
+		"interacthud=%d\n"
+		"interacthud_abs=%d\n"
+		"interacthud_align=%d\n"
+		"interacthud_ox=%d\n"
+		"interacthud_oy=%d\n"
+		"interacthud_scale=%d\n"
+		"revivehud_abs=%d\n"
+		"revivehud_align=%d\n"
+		"revivehud_offset_x=%d\n"
+		"revivehud_offset_y=%d\n"
+		"revivehud_font=%d\n"
+		"adrenhud=%d\n"
+		"adrenhud_abs=%d\n"
+		"adrenhud_align=%d\n"
+		"adrenhud_offset_x=%d\n"
+		"adrenhud_offset_y=%d\n"
+		"adrenhud_font=%d\n"
+		"shovehud=%d\n"
+		"shovehud_abs=%d\n"
+		"shovehud_align=%d\n"
+		"shovehud_offset_x=%d\n"
+		"shovehud_offset_y=%d\n"
+		"shovehud_font=%d\n"
+		"firegatehud=%d\n"
+		"firegatehud_abs=%d\n"
+		"firegatehud_offset_x=%d\n"
+		"firegatehud_offset_y=%d\n"
+		"firegatehud_size=%d\n"
+		"firegatehud_side=%d\n"
+		"haz_molotov=%d\n"
+		"haz_bilejar=%d\n"
+		"haz_spitter=%d\n"
+		"hazhud_abs=%d\n"
+		"hazhud_align=%d\n"
+		"hazhud_offset_x=%d\n"
+		"hazhud_offset_y=%d\n"
+		"hazhud_font=%d\n"
+		"finalehud_abs=%d\n"
+		"finalehud_align=%d\n"
+		"finalehud_offset_x=%d\n"
+		"finalehud_offset_y=%d\n"
+		"finalehud_font=%d\n",
 		g_optReviveHud ? 1 : 0,
 		g_optInteractHud ? 1 : 0,
 		g_optInteractHudAbs ? 1 : 0,
@@ -4090,8 +4060,11 @@ void SaveSettings() {
 		"speed_scale=%d\n"
 		"timer_scale=%d\n"
 		"ammohud_scale=%d\n"
-		"maphud_scale=%d\n"
-		"caphud_scale=%d\n"
+		"maphud_scale=%d\n",
+		g_elimScale, g_speedScale, g_timerScale, g_ammoHudScale,
+		g_mapHudScale);
+	CapHudSaveScale(f);
+	fprintf(f,
 		"revivehud_scale=%d\n"
 		"adrenhud_scale=%d\n"
 		"shovehud_scale=%d\n"
@@ -4099,16 +4072,18 @@ void SaveSettings() {
 		"finalehud_scale=%d\n"
 		"dirhud_scale=%d\n"
 		"dirhud_font=%d\n",
-		g_elimScale, g_speedScale, g_timerScale, g_ammoHudScale,
-		g_mapHudScale, g_capHudScale, g_revHudScale, g_adrenHudScale, g_shoveHudScale,
+		g_revHudScale, g_adrenHudScale, g_shoveHudScale,
 		g_hazHudScale, g_finaleHudScale,
 		g_dirHudScale, g_dirHudFont);
 	fprintf(f,
 		"elim_layout_font=%d\n"
 		"speed_layout_font=%d\n"
 		"timer_layout_font=%d\n"
-		"maphud_layout_font=%d\n"
-		"caphud_layout_font=%d\n"
+		"maphud_layout_font=%d\n",
+		g_elimLayoutFont, g_speedLayoutFont, g_timerLayoutFont,
+		g_mapHudLayoutFont);
+	CapHudSaveLayoutFont(f);
+	fprintf(f,
 		"revivehud_layout_font=%d\n"
 		"adrenhud_layout_font=%d\n"
 		"shovehud_layout_font=%d\n"
@@ -4116,8 +4091,7 @@ void SaveSettings() {
 		"finalehud_layout_font=%d\n"
 		"dirhud_layout_font=%d\n"
 		"ammohud_layout_font=%d\n",
-		g_elimLayoutFont, g_speedLayoutFont, g_timerLayoutFont,
-		g_mapHudLayoutFont, g_capHudLayoutFont, g_revHudLayoutFont, g_adrenHudLayoutFont,
+		g_revHudLayoutFont, g_adrenHudLayoutFont,
 		g_shoveHudLayoutFont, g_hazHudLayoutFont, g_finaleHudLayoutFont,
 		g_dirHudLayoutFont, g_ammoHudLayoutFont);
 	OverlayHudSaveSettings(f);
@@ -5004,10 +4978,7 @@ static void LoadSettings() {
 	g_mapHudOffX = 0;
 	g_mapHudOffY = 8;
 	g_mapHudFont = 22;
-	g_optCapHud = false;
-	CapHudResetPos();
-	g_capHudFont = 20;
-	for (int i = 0; i < 4; ++i) g_capHudColor[i] = 0;
+	CapHudResetSettingsForLoad();
 	g_optReviveHud = false;
 	g_optInteractHud = false;
 	g_optTankTargetHud = false;
@@ -5526,23 +5497,12 @@ static void LoadSettings() {
 		if (sscanf(line, "feedback_workshop_recovery=%d", &v) == 1) { g_optFeedbackWorkshopRecovery = v != 0; continue; }
 		if (sscanf(line, "feedback_streak_window=%d", &v) == 1) { g_feedbackStreakWindowSec = v; continue; }
 		if (sscanf(line, "si_streak_window=%d", &v) == 1) { g_feedbackStreakWindowSec = v; continue; }
-		if (sscanf(line, "caphud=%d", &v) == 1) { g_optCapHud = v != 0; continue; }
-		if (sscanf(line, "caphud_abs=%d", &v) == 1) { g_capHudAbs = v != 0; continue; }
-		if (sscanf(line, "caphud_align=%d", &v) == 1) { g_capHudAlign = v; continue; }
-		if (sscanf(line, "caphud_offset_x=%d", &v) == 1) { g_capHudOffX = v; continue; }
-		if (sscanf(line, "caphud_offset_y=%d", &v) == 1) { g_capHudOffY = v; continue; }
-		if (sscanf(line, "caphud_font=%d", &v) == 1) { g_capHudFont = v; continue; }
-		if (sscanf(line, "caphud_scale=%d", &v) == 1) { g_capHudScale = v; continue; }
-		if (sscanf(line, "caphud_color_hunter=%d", &v) == 1) { g_capHudColor[0] = v; continue; }
-		if (sscanf(line, "caphud_color_jockey=%d", &v) == 1) { g_capHudColor[1] = v; continue; }
-		if (sscanf(line, "caphud_color_smoker=%d", &v) == 1) { g_capHudColor[2] = v; continue; }
-		if (sscanf(line, "caphud_color_charger=%d", &v) == 1) { g_capHudColor[3] = v; continue; }
+		if (CapHudLoadSetting(line, hadCapHudLayoutFont)) continue;
 		if (sscanf(line, "elim_layout_font=%d", &v) == 1) { g_elimLayoutFont = v; hadElimLayoutFont = true; continue; }
 		// clock_layout_font via SkeetoSettingsLoadDispatch (clock_hud)
 		if (sscanf(line, "speed_layout_font=%d", &v) == 1) { g_speedLayoutFont = v; hadSpeedLayoutFont = true; continue; }
 		if (sscanf(line, "timer_layout_font=%d", &v) == 1) { g_timerLayoutFont = v; hadTimerLayoutFont = true; continue; }
 		if (sscanf(line, "maphud_layout_font=%d", &v) == 1) { g_mapHudLayoutFont = v; hadMapHudLayoutFont = true; continue; }
-		if (sscanf(line, "caphud_layout_font=%d", &v) == 1) { g_capHudLayoutFont = v; hadCapHudLayoutFont = true; continue; }
 		if (sscanf(line, "revivehud_layout_font=%d", &v) == 1) { g_revHudLayoutFont = v; hadRevHudLayoutFont = true; continue; }
 		if (sscanf(line, "adrenhud_layout_font=%d", &v) == 1) { g_adrenHudLayoutFont = v; hadAdrenHudLayoutFont = true; continue; }
 		if (sscanf(line, "shovehud_layout_font=%d", &v) == 1) { g_shoveHudLayoutFont = v; hadShoveHudLayoutFont = true; continue; }
@@ -5991,10 +5951,7 @@ static void LoadSettings() {
 	ClampSpeedHud();
 	ClampTimerHud();
 	ClampMapHud();
-	ClampCapHud();
-	for (int i = 0; i < 4; ++i) {
-		if (g_capHudColor[i] < 0 || g_capHudColor[i] > kXhairColorCount) g_capHudColor[i] = 0;
-	}
+	CapHudFinishSettings(hadCapHudLayoutFont);
 	ClampReviveHud();
 	TankTargetHudClamp();
 	DamageSourceHudClamp();
@@ -6032,7 +5989,6 @@ static void LoadSettings() {
 	if (g_itemHudAlign > 5) g_itemHudAlign = 5;
 	ClampHudAbsCoord(g_itemHudAbs, &g_itemHudOffX, &g_itemHudOffY, -400, 600);
 	g_mapHudScale = HudClampScale(g_mapHudScale);
-	g_capHudScale = HudClampScale(g_capHudScale);
 	g_revHudScale = HudClampScale(g_revHudScale);
 	g_adrenHudScale = HudClampScale(g_adrenHudScale);
 	g_shoveHudScale = HudClampScale(g_shoveHudScale);
@@ -6048,7 +6004,6 @@ static void LoadSettings() {
 	if (!hadSpeedLayoutFont) g_speedLayoutFont = g_speedFont;
 	if (!hadTimerLayoutFont) g_timerLayoutFont = g_timerFont;
 	if (!hadMapHudLayoutFont) g_mapHudLayoutFont = g_mapHudFont;
-	if (!hadCapHudLayoutFont) g_capHudLayoutFont = g_capHudFont;
 	if (!hadRevHudLayoutFont) g_revHudLayoutFont = g_revHudFont;
 	if (!hadAdrenHudLayoutFont) g_adrenHudLayoutFont = g_adrenHudFont;
 	if (!hadShoveHudLayoutFont) g_shoveHudLayoutFont = g_shoveHudFont;
@@ -6065,7 +6020,6 @@ static void LoadSettings() {
 	HudClampFont(&g_speedLayoutFont);
 	HudClampFont(&g_timerLayoutFont);
 	HudClampFont(&g_mapHudLayoutFont);
-	HudClampFont(&g_capHudLayoutFont);
 	HudClampFont(&g_revHudLayoutFont);
 	HudClampFont(&g_adrenHudLayoutFont);
 	HudClampFont(&g_shoveHudLayoutFont);
@@ -12898,7 +12852,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 			&& (HudWantsDraw(g_optTeamWorldHud, kMenuPageWorldHud) || TeamWorldNamesWanted()))
 			TeamWorldHudPaint();
 		if (worldHudVisible) WorldNoticePaint();
-		if (customHudVisible && HudWantsDraw(g_optCapHud, 23)) CapHudPaint();
+		if (customHudVisible && HudWantsDraw(g_capHudSettings.enabled, 23)) CapHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optReviveHud, 24)) ReviveHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optTankTargetHud, kMenuPageTankTargetHud)) TankTargetHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optDamageSourceHud, kMenuPageDamageSourceHud)) DamageSourceHudPaint();
@@ -28590,12 +28544,12 @@ static void MenuPaintEngine() {
 				COLORREF rowColor = cText;
 				switch (kControlHudMenuItems[i].action) {
 				case ControlHudMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(UiId::Text_afae46e6, L"[1] 显示被控 HUD %s"), onoff(g_optCapHud));
-					rowColor = col(g_optCapHud);
+					swprintf_s(buf, 192, UiText(UiId::Text_afae46e6, L"[1] 显示被控 HUD %s"), onoff(g_capHudSettings.enabled));
+					rowColor = col(g_capHudSettings.enabled);
 					break;
 				case ControlHudMenuAction::AdjustScale:
 					swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
-						g_capHudScale, g_capHudFont);
+						g_capHudSettings.scale, g_capHudSettings.font);
 					rowColor = cAdjust;
 					break;
 				case ControlHudMenuAction::ResetPosition:
@@ -30139,11 +30093,11 @@ static void MenuAdjustCurrentPage(int dir) {
 	}
 	if (g_menuPage == kMenuPageControlHud) {
 		if (MenuShiftHeld()) {
-			g_capHudFont = ClampAdd(g_capHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
+			g_capHudSettings.font = ClampAdd(g_capHudSettings.font, dir * kHudFontStep, kHudFontMin, kHudFontMax);
 			CapHudInvalidateFont();
 			ClampCapHud();
 			SaveSettings();
-		} else MenuBumpHudScale(&g_capHudScale, dir * kHudScaleStep);
+		} else MenuBumpHudScale(&g_capHudSettings.scale, dir * kHudScaleStep);
 		return;
 	}
 	if (g_menuPage == kMenuPageRescueProgressHud) {
@@ -37331,26 +37285,26 @@ static void MenuProcessKeyImpl(int digit) {
 		if (!item) return;
 		switch (item->action) {
 		case ControlHudMenuAction::Toggle:
-			g_optCapHud = !g_optCapHud;
+			g_capHudSettings.enabled = !g_capHudSettings.enabled;
 			break;
 		case ControlHudMenuAction::AdjustScale:
-			g_capHudScale = CycleStep(g_capHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			g_capHudScale = HudClampScale(g_capHudScale);
+			g_capHudSettings.scale = CycleStep(g_capHudSettings.scale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
+			g_capHudSettings.scale = HudClampScale(g_capHudSettings.scale);
 			break;
 		case ControlHudMenuAction::ResetPosition:
 			CapHudResetPos();
 			break;
 		case ControlHudMenuAction::CycleCapHunter:
-			g_capHudColor[0] = CycleWrap(g_capHudColor[0], 0, kXhairColorCount);
+			g_capHudSettings.colors[0] = CycleWrap(g_capHudSettings.colors[0], 0, kXhairColorCount);
 			break;
 		case ControlHudMenuAction::CycleCapJockey:
-			g_capHudColor[1] = CycleWrap(g_capHudColor[1], 0, kXhairColorCount);
+			g_capHudSettings.colors[1] = CycleWrap(g_capHudSettings.colors[1], 0, kXhairColorCount);
 			break;
 		case ControlHudMenuAction::CycleCapSmoker:
-			g_capHudColor[2] = CycleWrap(g_capHudColor[2], 0, kXhairColorCount);
+			g_capHudSettings.colors[2] = CycleWrap(g_capHudSettings.colors[2], 0, kXhairColorCount);
 			break;
 		case ControlHudMenuAction::CycleCapCharger:
-			g_capHudColor[3] = CycleWrap(g_capHudColor[3], 0, kXhairColorCount);
+			g_capHudSettings.colors[3] = CycleWrap(g_capHudSettings.colors[3], 0, kXhairColorCount);
 			break;
 		default:
 			return;
@@ -37358,7 +37312,7 @@ static void MenuProcessKeyImpl(int digit) {
 		ClampCapHud();
 		SaveSettings();
 		Log("menu: caphud=%d ox=%d oy=%d font=%d",
-			g_optCapHud ? 1 : 0, g_capHudOffX, g_capHudOffY, g_capHudFont);
+			g_capHudSettings.enabled ? 1 : 0, g_capHudSettings.offsetX, g_capHudSettings.offsetY, g_capHudSettings.font);
 		EngClientCmd("play buttons/button14");
 		return;
 	}
