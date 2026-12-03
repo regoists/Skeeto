@@ -175,4 +175,4 @@
 
 当前夹具已补齐导航用的变量，原断言继续使用。各版本的启动测试统一使用当前夹具，其中临时配置关闭工坊更新，避免离线测试弹出 Steam 迁移提示。FPB、闲置恢复、弹反、自动连射、NetGraph 和时钟的同配置实机对照待做。
 
-`python tools/test_hud_settings_roundtrip.py` 使用生产解析、校验、登记保存与原子替换分支，覆盖三组 HUD 设置往返、含空格的音效路径和保存失败；`python tools/test_memory_hud.py` 覆盖内存 HUD 的旧键优先级和运行状态边界。
+当前工作树默认执行 `hud-settings`、`memory-hud`、`overlay-hud` 和 `crosshair`。它们分别覆盖真实设置读写和保存失败、内存 HUD 旧键优先级与生命周期、独立窗口 HUD 的帧与菜单绑定、准星的样式与 Cvar 恢复。

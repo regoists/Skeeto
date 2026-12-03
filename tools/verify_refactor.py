@@ -40,6 +40,16 @@ CHECKS = {
     "radar-menu": ("test_supply_radar_integration.py",),
 }
 
+# Keep the default comparison matrix usable on revisions predating the newer
+# fixtures. Any check can still be explicitly selected with --check.
+REFERENCE_CHECKS = tuple(CHECKS)
+CHECKS.update({
+    "hud-settings": ("test_hud_settings_roundtrip.py",),
+    "memory-hud": ("test_memory_hud.py",),
+    "overlay-hud": ("test_overlay_ammo_geometry.py",),
+    "crosshair": ("test_xhair_style_catalog.py",),
+})
+
 
 def binary_hashes(manifest_text):
     entries = json.loads(manifest_text)["files"]
@@ -170,10 +180,13 @@ def main():
         parser.error("--ref builds isolated candidates; use --installed-ref for the installed DLLs")
     if args.list:
         for name, command in CHECKS.items():
-            print(f"{name}: {' '.join(command) if command else 'runtime and development package SHA-256'}")
+            detail = " ".join(command) if command else "runtime and development package SHA-256"
+            defaults = "current and --ref" if name in REFERENCE_CHECKS else "current only"
+            print(f"{name}: {detail} [default: {defaults}]")
         return 0
 
-    checks = list(dict.fromkeys(args.check or CHECKS))
+    default_checks = REFERENCE_CHECKS if args.ref else CHECKS
+    checks = list(dict.fromkeys(args.check or default_checks))
     if args.ref:
         outcomes = [verify_ref(ref, checks) for ref in args.ref]
         return 0 if all(outcomes) else 1
