@@ -12,7 +12,17 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "src/skeeto/core"
 MENU = CORE / "menu"
+HUD = CORE / "hud"
 OUTPUT = MENU / "skeeto_menu_catalog.generated.inc"
+
+
+def resolve_core_asset(name: str) -> Path:
+    """Locate a flat core artifact after Phase G domain subdirs."""
+    for base in (CORE, MENU, HUD):
+        path = base / name
+        if path.exists():
+            return path
+    return CORE / name
 LITERAL = r'L"(?:\\.|[^"\\])*"(?:\s*L"(?:\\.|[^"\\])*")*'
 UI = re.compile(r'UiText\(UiId::(\w+),\s*(' + LITERAL + r')')
 LEX = re.compile(r'//[^\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
@@ -373,7 +383,7 @@ def flatten_proxy_source():
         last = 0
         for match in inc_re.finditer(text):
             parts.append(text[last:match.start()])
-            inc = CORE / match.group(1)
+            inc = resolve_core_asset(match.group(1))
             if inc.exists():
                 parts.append(f"\n/* begin {match.group(1)} */\n")
                 parts.append(expand(inc))
@@ -404,11 +414,19 @@ def flatten_proxy_source():
         path = CORE / extra
         if path.exists():
             chunks.append(expand(path))
-    for menu_header in sorted(CORE.glob("skeeto_*_menu.h")):
+    menu_headers = sorted(
+        {p.name: p for p in list(CORE.glob("skeeto_*_menu.h")) + list(MENU.glob("skeeto_*_menu.h"))}.values(),
+        key=lambda p: p.name,
+    )
+    for menu_header in menu_headers:
         if menu_header.name == "skeeto_nativeui_menu.h":
             continue
         chunks.append(menu_header.read_text(encoding="utf-8-sig"))
-    for menu_cpp in sorted(CORE.glob("skeeto_*_menu.cpp")):
+    menu_cpps = sorted(
+        {p.name: p for p in list(CORE.glob("skeeto_*_menu.cpp")) + list(MENU.glob("skeeto_*_menu.cpp"))}.values(),
+        key=lambda p: p.name,
+    )
+    for menu_cpp in menu_cpps:
         chunks.append(menu_cpp.read_text(encoding="utf-8-sig"))
     return "\n".join(chunks)
 
@@ -432,7 +450,7 @@ def build():
         "skeeto_fastload_menu.h",
         "skeeto_nativeui_game_menu.h",
     ):
-        path = CORE / aux
+        path = resolve_core_asset(aux)
         if path.exists():
             paint += "\n" + path.read_text(encoding="utf-8-sig")
     key = body(source, r'^(?:static\s+)?void MenuProcessKeyImpl\(int digit\)\s*\{')
@@ -442,7 +460,7 @@ def build():
         "skeeto_fastload_menu.cpp",
         "skeeto_nativeui_game_menu.cpp",
     ):
-        path = CORE / aux
+        path = resolve_core_asset(aux)
         if path.exists():
             key += "\n" + path.read_text(encoding="utf-8-sig")
     branches = page_branches(paint, constants)
