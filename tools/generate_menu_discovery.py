@@ -11,7 +11,8 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "src/skeeto/core"
-OUTPUT = CORE / "skeeto_menu_catalog.generated.inc"
+MENU = CORE / "menu"
+OUTPUT = MENU / "skeeto_menu_catalog.generated.inc"
 LITERAL = r'L"(?:\\.|[^"\\])*"(?:\s*L"(?:\\.|[^"\\])*")*'
 UI = re.compile(r'UiText\(UiId::(\w+),\s*(' + LITERAL + r')')
 LEX = re.compile(r'//[^\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
@@ -398,7 +399,7 @@ def flatten_proxy_source():
         "skeeto_bus_types.h",
         "skeeto_bus_link.h",
         "skeeto_shared_data.h",
-        "skeeto_menu_shell_pages.h",
+        "menu/skeeto_menu_shell_pages.h",
     ):
         path = CORE / extra
         if path.exists():
@@ -415,7 +416,8 @@ def flatten_proxy_source():
 def build():
     source = flatten_proxy_source()
     english = {m[1]: wide(m[2]) for m in re.finditer(r'SKEETO_UI\((\w+),\s*(' + LITERAL + r')\)', (CORE / 'skeeto_ui_en.inc').read_text(encoding='utf-8-sig'))}
-    constant_source = source + '\n' + '\n'.join(p.read_text(encoding='utf-8-sig') for p in sorted(CORE.glob('*.h')))
+    constant_headers = sorted(CORE.glob('*.h')) + sorted(MENU.glob('*.h'))
+    constant_source = source + '\n' + '\n'.join(p.read_text(encoding='utf-8-sig') for p in constant_headers)
     constants = {m[1]: int(m[2]) for m in re.finditer(r'(?:static\s+)?constexpr int\s+(kMenuPage\w+)\s*=\s*(\d+)', constant_source)
                  if not m[1].startswith('kMenuPageId')}
     def number(value):
@@ -638,7 +640,7 @@ def build():
             old=paths[parent];group=root_groups.get(target,old[2])
             paths[target]=(old[0]+[zh],old[1]+[en],group);pending.append(target)
     summaries={}
-    for index,values in enumerate(array_rows((CORE/'skeeto_menu_discovery_descriptions.h').read_text(encoding='utf-8-sig'),'kMenuDiscoverySummaries')):
+    for index,values in enumerate(array_rows((MENU/'skeeto_menu_discovery_descriptions.h').read_text(encoding='utf-8-sig'),'kMenuDiscoverySummaries')):
         match=re.search(r'UiId::(\w+),\s*('+LITERAL+r')',values[1])
         summaries[number(values[0])]=(match[1],wide(match[2]),index)
     result=[];seen=set()

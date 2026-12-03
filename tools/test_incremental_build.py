@@ -39,7 +39,7 @@ def snapshot(root):
     outputs = (
         CORE, PROXY, HELPER, RESOURCE, CORE_LINK, PROXY_LINK,
         SOURCE / "core/skeeto_version.generated.h",
-        SOURCE / "core/skeeto_menu_catalog.generated.inc",
+        SOURCE / "core/menu/skeeto_menu_catalog.generated.inc",
         OBJECTS / "wininet/generated/wininet.def",
         OBJECTS / "wininet/generated/wininet_thunks.asm",
         OBJECTS / "wininet/generated/wininet_exports.inc",
