@@ -49,6 +49,7 @@
 #include "skeeto_idle_flashlight.h"
 #include "skeeto_laser_round.h"
 #include "skeeto_notice_hud_externs.h"
+#include "skeeto_finale_rescue_hud.h"
 #include "skeeto_mainui_services.h"
 #include "skeeto_menu_shell_externs.h"
 #include "skeeto_elim_hud.h"
