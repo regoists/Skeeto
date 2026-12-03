@@ -132,6 +132,8 @@
     <ClCompile Include="core\skeeto_clientux_settings.cpp" />
     <ClCompile Include="core\skeeto_scan_outline_settings.cpp" />
     <ClCompile Include="core\skeeto_listen_local_settings.cpp" />
+    <ClCompile Include="core\skeeto_listen_local.cpp" />
+    <ClCompile Include="core\skeeto_clientux_scan.cpp" />
     <ClCompile Include="core\skeeto_satellite_hud_settings.cpp" />
     <ClCompile Include="core\skeeto_notice_hud_settings.cpp" />
     <ClCompile Include="core\skeeto_perf_guard_settings.cpp" />

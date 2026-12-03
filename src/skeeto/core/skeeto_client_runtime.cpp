@@ -128,6 +128,9 @@
 #include "skeeto_clientux_settings.h"
 #include "skeeto_scan_outline_settings.h"
 #include "skeeto_listen_local_settings.h"
+#include "skeeto_listen_local.h"
+#include "skeeto_listen_local_externs.h"
+#include "skeeto_clientux_scan.h"
 #include "skeeto_career.h"
 #include "skeeto_workshop.h"
 #include "skeeto_host.h"
@@ -473,7 +476,7 @@ static ServerLevelShutdownFn g_origServerLevelShutdown = nullptr;
 static void* g_hookServerLevelInit = nullptr;
 static void* g_hookServerLevelShutdown = nullptr;
 static bool g_serverLevelHookLogged = false;
-static void EnsureServerGameHooks();
+void EnsureServerGameHooks();
 static EnginePaintFn g_origEnginePaint = nullptr;
 static void* g_hookEnginePaint = nullptr;
 static bool g_enginePaintHookLogged = false;
@@ -584,11 +587,7 @@ static void HudPostMissionQuietBegin(const char* why);
 static void HudPostMissionQuietClear(const char* why);
 static void HudMapEnterStableArm(const char* why);
 static void SupplyScanHudPaint();
-static void LocalNoFallSync();
-static void LocalNoFallUnhook();
-static void LocalMeleeScriptTimingSync();
-static void LocalMeleeScriptTimingUnhook();
-static void LocalMeleeScriptTimingPump();
+
 static void BackgroundPaintBeforeOriginal(int mode);
 static void BackgroundPaintAfterOriginal();
 static void BackgroundRestoreOriginal();
@@ -621,16 +620,13 @@ static void SilentSiClear(bool suppressExisting = false);
 static bool SilentSiPrepareSounds();
 void ConEcho(const char* s);
 static void RegisterSkeetoCvarCommands();
-static void CampaignOutlinePump();
-static void InteractScanPump();
-static void SupplyScanPump();
 static void AlarmCarGlowPump();
-static void AlarmCarGlowClear(bool restore);
+
 static void BloodSplatNoteHit();
 static void BloodSplatPaint();
 static void WeaponCapacityResolve();
-static std::atomic<unsigned> g_campaignMapEpoch{1};
-static std::atomic_bool g_campaignRoundReset{false};
+std::atomic<unsigned> g_campaignMapEpoch{1};
+std::atomic_bool g_campaignRoundReset{false};
 static void ClientUxApplyMapStableCvars();
 static void HudRefreshResolutionScale();
 static void MenuAdjustViewRoll(int delta);
@@ -1156,7 +1152,7 @@ static constexpr int kHudMatCreateBudgetPerPaint = 2;
 static constexpr int kHudMatCreateLifeMax = 64; // faces+sheets+few icon_* only; was unbounded
 static constexpr unsigned int kHudMatSoftInvalidationLifeMax = 8;
 std::atomic<bool> g_paintInGame{ false };
-static std::atomic<bool> g_paintConnected{ false };
+std::atomic<bool> g_paintConnected{ false };
 std::atomic<bool> g_paintLoading{ false };
 std::atomic<bool> g_paintGameUiVisible{ false };
 static DWORD g_focusLeftAt = 0;
@@ -1165,14 +1161,15 @@ static DWORD g_xhairHideUntil = 0;
 static bool g_sawGameWindow = false;
 static void MenuShow(bool show);
 void MenuForceClose();
-static bool ListenIsHost();
+static bool ListenIsHost() {
+	return g_listenHost.load(std::memory_order_relaxed);
+}
+
 static void IdleSwapHudClearQuiet();
 // Idle-flashlight module (client QoL). Defined far below; menu + Paint call in early.
 static void SilentSiWarningHudPaint();
 void SurfEnsureHudSubFont();
 static void* EngNetChan();
-static bool ListenChanIsLoopback(void* nc);
-static char* FindModCString(const char* module, const char* needle);
 static void MenuEnsureWindow();
 static void MenuDestroyWindow();
 static void MenuSyncWindowPos();
@@ -1486,39 +1483,6 @@ DWORD g_itemHudSampleAt = 0;
 // refire_delay instead of viewmodel sequence length. Default off; remote untouched.
 // Dedicated-like: keep normal playback rate; allow the next swing to interrupt mid-anim.
 // local_melee_script_timing / local_pausable → skeeto_listen_local_settings.*
-static std::atomic_bool g_localMeleeMapEdge{false};
-static std::atomic_bool g_localMeleeHookActive{false};
-static bool g_localMeleeWanted = false;
-static int g_localMeleeTries = 0;
-static DWORD g_localMeleeNext = 0;
-static HMODULE g_localMeleeServerMod = nullptr;
-static uint8_t* g_localMeleeSwingFn = nullptr;
-static uint8_t* g_localMeleeSwingTramp = nullptr;
-static uint8_t g_localMeleeSwingOrig[8]{};
-static void* g_localMeleeGetInfo = nullptr; // CTerrorMeleeWeapon::GetMeleeWeaponInfo
-static constexpr int kLocalMeleeSwingPatchBytes = 7; // 55 8B EC 53 56 8B F1
-// Verified on this retail x86 server.dll (SHA-256 a93ec916...): StartMeleeSwing
-// writes NextPrimary at +0x13f0 from sequence duration;
-// MeleeWeaponInfo::refire_delay is parsed to +4.
-static constexpr int kServerMeleeNextPrimary = 0x13F0;
-static constexpr int kServerAnimPlaybackRate = 0x454;
-// CBaseAnimating::m_flModelScale on server; SendProp imm next to playback rate 0x454.
-static constexpr int kServerModelScale = 0x450;
-static constexpr int kServerViewOffset = 0x80; // m_vecViewOffset[0] SendProp imm
-static constexpr int kMeleeInfoRefireDelay = 4;
-static std::atomic_bool g_localNoFallMapEdge{false};
-static std::atomic_bool g_localNoFallHookActive{false};
-static bool g_localNoFallWanted = false;
-static int g_localNoFallTries = 0;
-static DWORD g_localNoFallNext = 0;
-// Same path as SourceMod SDKHooks OnTakeDamage. SM gamedata windows=72; this
-// server.dll TakeDamage calls [vtable+0x120]. Spawn=24 already matches SM.
-static constexpr int kServerOnTakeDamageVmt = 72;
-static constexpr int kTakeDamageTypeOff = 0x48; // CTakeDamageInfo::m_bitsDamageType (L4D2)
-static constexpr int kDmgFall = 32;
-using ServerOnTakeDamageFn = int(__fastcall*)(void* self, void* edx, void* info);
-static ServerOnTakeDamageFn g_origServerOnTakeDamage = nullptr;
-static void** g_localNoFallVt = nullptr;
 static int g_localDirectorFontId = 0;
 static int g_localDirectorFontTall = 0;
 // local_director_* / local_debug_* → skeeto_listen_local_settings.*
@@ -1609,10 +1573,7 @@ DWORD g_dissRagCleanNextAt = 0;
 int g_optClientDissolveType = 2;        // 0 Normal / 1 Electrical / 2 Electrical Light / 3 Core
 int g_optClientDissolveMs = 550;        // effect lifetime + timing scale basis
 // campaign_*_outline* / interact_scan_* / client_alarm_car_glow_* → skeeto_scan_outline_settings.*
-static bool g_interactScanArm = false;
-static bool g_interactScanRelease = false;
 static int g_interactScanSel = 0;
-static bool g_campaignOutlineRejected = false;
 static bool g_alarmCarGlowRejected = false;       // glow native / resolve failed
 static bool g_alarmCarGlowApproxArmed = false;    // client RecvTable lacks m_bDisabled; glass proxy
 bool g_optClientPerf[kClientPerfGroupCount] = {}; // SkeetoScript Client Perf Presets; all default off
@@ -1719,14 +1680,8 @@ bool g_optParryWitch = false;
 bool g_optParrySkeet = true;
 bool g_optParryMeleeSkeet = true;
 // supply_scan_* settings → skeeto_scan_outline_settings.*
-static bool g_supplyScanHudLive = false;
-static int g_supplyScanHudKinds = 0;
-static uint16_t g_supplyScanHudCount[kSupplyScanKindCount]{};
-static uint8_t g_supplyScanHudSeen[256]{};
 static int g_supplyScanFilterCat = -1;
 static int g_supplyScanSel = 1;
-static bool g_supplyScanRelease = false;
-static bool g_supplyScanArm = false;
 char g_parrySoundSelected[96]{}; // empty = random; sound-relative skeeto/parry/name
 static bool g_parrySoundScanned = false;
 bool g_optIncapRoll = false;
@@ -2674,7 +2629,7 @@ static void MenuStyleReset() {
 	g_uiOutline = 1;
 	MenuInvalidateFont();
 }
-static char g_gameL4d2Dir[MAX_PATH]{}; // .../Left 4 Dead 2/left4dead2
+char g_gameL4d2Dir[MAX_PATH]{}; // .../Left 4 Dead 2/left4dead2
 // First-run: issue bind [ "skeeto_menu" once (existing ini never overwritten).
 static bool g_needDefaultMenuBind = false;
 // g_menuDefaultBindDone -> skeeto_menu_shell_settings.*
@@ -3410,12 +3365,7 @@ static void LoadSettings() {
 	g_optLocalNoFall = false;
 	g_optLocalMeleeScriptTiming = false;
 	g_optLocalPausable = false;
-	g_localMeleeWanted = false;
-	g_localMeleeTries = 0;
-	LocalMeleeScriptTimingUnhook();
-	g_localNoFallWanted = false;
-	g_localNoFallTries = 0;
-	LocalNoFallUnhook();
+	ListenLocalSettingsResetHooks();
 	g_localDirectorFont = 18;
 	g_localDirectorScale = 100;
 	g_localDirectorFontId = 0;
@@ -4114,6 +4064,23 @@ const char* ReadMpGamemode() {
 }
 
 // engine.dll GetClientState: A1 [cl] / add eax,8 / ret. Whitelist at body+imm from
+static char* FindModCString(const char* module, const char* needle) {
+	HMODULE h = GetModuleHandleA(module);
+	if (!h || !needle || !needle[0]) return nullptr;
+	auto dos = (PIMAGE_DOS_HEADER)h;
+	auto nt = (PIMAGE_NT_HEADERS)((uint8_t*)h + dos->e_lfanew);
+	auto base = (uint8_t*)h;
+	const size_t size = (size_t)nt->OptionalHeader.SizeOfImage;
+	const size_t nlen = strlen(needle);
+	if (nlen == 0 || nlen >= size) return nullptr;
+	for (size_t i = 0; i + nlen < size; ++i) {
+		if (base[i] != (uint8_t)needle[0]) continue;
+		if (memcmp(base + i, needle, nlen) == 0)
+			return (char*)(base + i);
+	}
+	return nullptr;
+}
+
 // the "The server is using sv_pure = 0 (no whitelist)" printer. Not FindVar.
 static void ResolveEngineSvPure() {
 	if (s_pureResolved) return;
@@ -4432,240 +4399,6 @@ int CvarGetIntRange(const char* name, int lo, int hi, int fallback) {
 }
 
 // =============================================================================
-// Local listen-host experience (tick / nextbot / lerp / idle unlock).
-// Hard gate: THIS process is running the game server (ServerGameDLL LevelInit /
-// GameFrame, or gpGlobals tickcount advancing). Loopback is a fallback for solo
-// `map`. Do not use "any dotted IP / ping>12ms" — lobby local (Steam relay / LAN)
-// looks like a remote server but is still our listen host.
-// server.dll leftover on a remote client is not enough. Official / someone else's
-// server: never write, restore anything we already wrote.
-// =============================================================================
-static CRITICAL_SECTION g_listenCs;
-static bool g_listenCsInit = false;
-static std::atomic_bool g_listenHost{false};
-static std::atomic_bool g_listenMapHost{false};
-static std::atomic_bool g_listenServerSimLive{false};
-static std::atomic<int> g_listenSimPrevTick{-1};
-static std::atomic<DWORD> g_listenSimPrevAt{0};
-static bool g_listenMutated = false;
-static bool g_listenDirty = false;
-static constexpr int kEngineNetChanInfoSlot = 74;
-static float* g_hostTickInterval = nullptr;
-static float g_hostTickSaved = 0.f;
-static bool g_hostTickSavedOk = false;
-static int g_listenAppliedTick = 30;
-static int g_aaCmdApplied = -1;
-// Last EngineVGui::Paint interval (ms). Used to skip heavy Trace work after hitch.
-std::atomic<DWORD> g_paintLastDtMs{ 0 };
-std::atomic<DWORD> g_spawnQuietUntil{ 0 };
-
-struct ListenCvarSnap {
-	const char* name;
-	bool saved;
-	bool wrote;
-	bool hasMaxOk;
-	int flags;
-	int n;
-	float f;
-	unsigned char hasMax;
-};
-static ListenCvarSnap g_listenSnaps[] = {
-	{ "sv_minrate", false, false, false, 0, 0, 0.f, 0 },
-	{ "sv_maxrate", false, false, false, 0, 0, 0.f, 0 },
-	{ "sv_mincmdrate", false, false, false, 0, 0, 0.f, 0 },
-	{ "sv_maxcmdrate", false, false, false, 0, 0, 0.f, 0 },
-	{ "sv_minupdaterate", false, false, false, 0, 0, 0.f, 0 },
-	{ "sv_maxupdaterate", false, false, false, 0, 0, 0.f, 0 },
-	{ "net_splitpacket_maxrate", false, false, false, 0, 0, 0.f, 0 },
-	{ "net_splitrate", false, false, false, 0, 0, 0.f, 0 },
-	{ "sv_client_min_interp_ratio", false, false, false, 0, 0, 0.f, 0 },
-	{ "sv_client_max_interp_ratio", false, false, false, 0, 0, 0.f, 0 },
-	{ "nb_update_frequency", false, false, false, 0, 0, 0.f, 0 },
-	{ "nb_update_framelimit", false, false, false, 0, 0, 0.f, 0 },
-	{ "cl_interp", false, false, false, 0, 0, 0.f, 0 },
-	{ "cl_interp_ratio", false, false, false, 0, 0, 0.f, 0 },
-	{ "cl_updaterate", false, false, false, 0, 0, 0.f, 0 },
-	{ "cl_cmdrate", false, false, false, 0, 0, 0.f, 0 },
-	{ "rate", false, false, false, 0, 0, 0.f, 0 },
-	{ "fps_max", false, false, false, 0, 0, 0.f, 0 },
-	// Solo idle: without these the game refuses / immediately cancels when you are the only human.
-	{ "sb_all_bot_game", false, false, false, 0, 0, 0.f, 0 },
-	{ "allow_all_bot_survivor_team", false, false, false, 0, 0, 0.f, 0 },
-	{ "precache_all_survivors", false, false, false, 0, 0, 0.f, 0 },
-	{ "sv_airaccelerate", false, false, false, 0, 0, 0.f, 0 },
-	{ "sv_airaccelerate_raycast", false, false, false, 0, 0, 0.f, 0 },
-	{ "sv_pausable", false, false, false, 0, 0, 0.f, 0 },
-};
-static constexpr int kListenSnapCount = (int)(sizeof(g_listenSnaps) / sizeof(g_listenSnaps[0]));
-
-static void ListenCsEnsure() {
-	if (g_listenCsInit) return;
-	InitializeCriticalSection(&g_listenCs);
-	g_listenCsInit = true;
-}
-
-static bool ListenAddrIsStrictLoopback(const char* a) {
-	if (!a || !a[0]) return false;
-	if (_strnicmp(a, "loopback", 8) == 0) {
-		const char c = a[8];
-		return c == 0 || c == ':' || c == ' ' || c == '\t';
-	}
-	if (_strnicmp(a, "localhost", 9) == 0) {
-		const char c = a[9];
-		return c == 0 || c == ':' || c == ' ' || c == '\t';
-	}
-	return false;
-}
-
-bool ListenAddrIsLoopback(const char* a) {
-	if (!a || !a[0]) return false;
-	if (ListenAddrIsStrictLoopback(a))
-		return true;
-	if (!strncmp(a, "127.", 4))
-		return true;
-	if (_strnicmp(a, "::1", 3) == 0)
-		return true;
-	return false;
-}
-
-static bool ListenAddrLooksRemote(const char* a) {
-	if (!a || !a[0]) return false;
-	if (ListenAddrIsLoopback(a)) return false;
-	if (!strncmp(a, "0.0.0.0", 7)) return false;
-	bool dot = false, digit = false;
-	for (const char* p = a; *p && *p != ':'; ++p) {
-		if (*p == '.') dot = true;
-		if (*p >= '0' && *p <= '9') digit = true;
-	}
-	return dot && digit;
-}
-
-bool ListenPtrLooksObject(void* inst) {
-	if (!PtrCommitted(inst)) return false;
-	void** vt = *(void***)inst;
-	return PtrCommitted(vt);
-}
-
-const char* ListenChanAddr(void* nc) {
-	if (!nc || !ListenPtrLooksObject(nc)) return "";
-	using AddrFn = const char*(__thiscall*)(void*);
-	static const int kAddrSlot[] = { 1, 2, 0 };
-	for (int i = 0; i < 3; ++i) {
-		auto fn = (AddrFn)VGet(nc, kAddrSlot[i]);
-		if (!fn || !IsExec((void*)fn)) continue;
-		const char* a = fn(nc);
-		// Demo playback / teardown can return a non-null junk pointer (observed 0x1c).
-		// PtrCommitted before any dereference — !a[0] first AV'd on playdemo.
-		if (!a || !PtrCommitted(a) || !a[0]) continue;
-		if (ListenAddrIsLoopback(a) || ListenAddrLooksRemote(a) || strchr(a, ':'))
-			return a;
-	}
-	return "";
-}
-
-static bool ListenChanCallIsLoopback(void* nc) {
-	if (!nc || !ListenPtrLooksObject(nc)) return false;
-	using Fn = bool(__thiscall*)(void*);
-	auto fn = (Fn)VGet(nc, 6);
-	if (!fn || !IsExec((void*)fn)) return false;
-	return fn(nc);
-}
-
-static float ListenChanLatency(void* nc) {
-	if (!nc || !ListenPtrLooksObject(nc)) return -1.f;
-	using Fn = float(__thiscall*)(void*, int);
-	static const int kSlot[] = { 10, 9, 11 };
-	for (int i = 0; i < 3; ++i) {
-		auto fn = (Fn)VGet(nc, kSlot[i]);
-		if (!fn || !IsExec((void*)fn)) continue;
-		const float v = fn(nc, 0);
-		if (v >= 0.f && v < 2.f)
-			return v;
-	}
-	return -1.f;
-}
-
-static bool ListenChanIsLoopback(void* nc) {
-	if (!nc) return false;
-	if (ListenAddrIsStrictLoopback(ListenChanAddr(nc)))
-		return true;
-	return ListenChanCallIsLoopback(nc) && !ListenAddrLooksRemote(ListenChanAddr(nc));
-}
-
-static bool ListenServerDllLoaded() {
-	if (GetModuleHandleA("server.dll"))
-		return true;
-	if (!g_gameL4d2Dir[0])
-		return false;
-	char path[MAX_PATH]{};
-	snprintf(path, sizeof(path), "%s\\bin\\server.dll", g_gameL4d2Dir);
-	HMODULE h = nullptr;
-	if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, path, &h) && h)
-		return true;
-	return false;
-}
-
-void* EngNetChanFromClient() {
-	if (!g_engine || !IfaceAlive(g_engine) || !EngConnected()) return nullptr;
-	// Verified VEngineClient013 slot 74 returns the client's channel. Demos can
-	// legitimately have none; adjacent slots have unrelated, incompatible ABIs.
-	using Fn = void*(__thiscall*)(void*);
-	auto fn = (Fn)VGet(g_engine, kEngineNetChanInfoSlot);
-	if (!fn || !IsExec((void*)fn)) return nullptr;
-	void* nc = fn(g_engine);
-	return nc && ListenPtrLooksObject(nc) ? nc : nullptr;
-}
-
-static void* EngNetChan() {
-	return EngNetChanFromClient();
-}
-
-static void ListenNoteServerSim();
-
-bool ListenDetectHost() {
-	if (!g_run.load(std::memory_order_relaxed))
-		return false;
-	if (!g_engine || !IfaceAlive(g_engine) || !EngConnected())
-		return false;
-	ListenNoteServerSim();
-	// This process is simulating the listen/dedicated server (lobby local included).
-	if (g_listenMapHost.load(std::memory_order_relaxed)
-		|| g_listenServerSimLive.load(std::memory_order_relaxed))
-		return true;
-	// Solo `map` / loopback before gpGlobals has ticked.
-	void* nc = EngNetChan();
-	if (!nc)
-		return false;
-	const char* addr = ListenChanAddr(nc);
-	if (ListenAddrIsLoopback(addr))
-		return true;
-	if (ListenChanCallIsLoopback(nc) && !ListenAddrLooksRemote(addr))
-		return true;
-	return false;
-}
-
-static void ListenLogDetect(const char* why) {
-	static DWORD s_last = 0;
-	const DWORD now = GetTickCount();
-	if (now - s_last < 2000 && why && why[0] != '!')
-		return;
-	s_last = now;
-	void* nc = EngNetChan();
-	const char* addr = ListenChanAddr(nc);
-	Log("listen: %s host=%d server=%d mapHost=%d sim=%d connected=%d ingame=%d nc=%p addr='%s' loop=%d lat=%.3f idx=%d",
-		why ? why : "?",
-		ListenDetectHost() ? 1 : 0,
-		ListenServerDllLoaded() ? 1 : 0,
-		g_listenMapHost.load(std::memory_order_relaxed) ? 1 : 0,
-		g_listenServerSimLive.load(std::memory_order_relaxed) ? 1 : 0,
-		EngConnected() ? 1 : 0,
-		EngInGame() ? 1 : 0,
-		nc,
-		addr && addr[0] ? addr : "-",
-		ListenChanIsLoopback(nc) ? 1 : 0,
-		ListenChanLatency(nc),
-		kEngineNetChanInfoSlot);
-}
 
 void* CvarParent(void* var) {
 	if (!var) return nullptr;
@@ -4723,7 +4456,7 @@ bool CvarReadPair(void* var, int* nOut, float* fOut) {
 	return true;
 }
 
-static bool CvarPokePair(void* var, int n, float f) {
+bool CvarPokePair(void* var, int n, float f) {
 	void* parent = CvarParent(var);
 	if (!parent) return false;
 	static const int kNOff[] = { 0x30, 0x2C };
@@ -4752,50 +4485,6 @@ static bool CvarPokePair(void* var, int n, float f) {
 		return false;
 	}
 	return true;
-}
-
-static ListenCvarSnap* ListenSnapFind(const char* name) {
-	for (int i = 0; i < kListenSnapCount; ++i) {
-		if (_stricmp(g_listenSnaps[i].name, name) == 0)
-			return &g_listenSnaps[i];
-	}
-	return nullptr;
-}
-
-static void ListenSnapCapture(ListenCvarSnap* s) {
-	if (!s || s->saved) return;
-	void* var = CvarFind(s->name);
-	if (!var) return;
-	s->flags = CvarFlagsOf(var);
-	if (!CvarReadPair(var, &s->n, &s->f))
-		return;
-	void* parent = CvarParent(var);
-	if (parent && PtrCommitted((uint8_t*)parent + 0x3C)) {
-		unsigned char b = *((uint8_t*)parent + 0x3C);
-		if (b <= 1) {
-			s->hasMax = b;
-			s->hasMaxOk = true;
-		}
-	}
-	s->saved = true;
-}
-
-static bool ListenCvarWriteInt(const char* name, int v) {
-	ListenCvarSnap* s = ListenSnapFind(name);
-	if (s) ListenSnapCapture(s);
-	void* var = CvarFind(name);
-	if (!var) return false;
-	if (s && s->hasMaxOk) {
-		void* parent = CvarParent(var);
-		if (parent && PtrCommitted((uint8_t*)parent + 0x3C))
-			*((uint8_t*)parent + 0x3C) = 0;
-	}
-	char buf[48]{};
-	snprintf(buf, sizeof(buf), "%d", v);
-	const bool ok = CvarWriteValue(name, buf);
-	if (s) s->wrote = true;
-	g_listenMutated = true;
-	return ok;
 }
 
 static bool ListenPokeFloat(float* slot, float want) {
@@ -5363,981 +5052,9 @@ static bool CfgOvSetById(const char* id, bool applyNow) {
 	return true;
 }
 
-static bool ListenCvarWriteFloat(const char* name, float v) {
-	ListenCvarSnap* s = ListenSnapFind(name);
-	if (s) ListenSnapCapture(s);
-	void* var = CvarFind(name);
-	if (!var) return false;
-	if (s && s->hasMaxOk) {
-		void* parent = CvarParent(var);
-		if (parent && PtrCommitted((uint8_t*)parent + 0x3C))
-			*((uint8_t*)parent + 0x3C) = 0;
-	}
-	char buf[48]{};
-	snprintf(buf, sizeof(buf), "%g", (double)v);
-	const bool ok = CvarWriteValue(name, buf);
-	if (s) s->wrote = true;
-	g_listenMutated = true;
-	void* parent = CvarParent(var);
-	if (parent && PtrCommitted(parent)) {
-		uint8_t* p = (uint8_t*)parent;
-		Log("listen: cvar %s write=%.4f fValue=+2C=%.4f n=+30=%d ok=%d",
-			name, v, *(float*)(p + 0x2C), *(int*)(p + 0x30), ok ? 1 : 0);
-	}
-	return ok;
-}
-
-static float* ListenResolveHostTick() {
-	if (g_hostTickInterval && PtrCommitted(g_hostTickInterval)) {
-		const float v = *g_hostTickInterval;
-		if (v >= 0.007f && v <= 0.05f)
-			return g_hostTickInterval;
-		g_hostTickInterval = nullptr;
-	}
-	void* es = GetIface("engine.dll", "VEngineServer021");
-	if (!es) es = GetIface("engine.dll", "VEngineServer022");
-	if (!es || !IfaceAlive(es))
-		return nullptr;
-	void* fn = VGet(es, 0x50);
-	if (!fn || !IsExec(fn))
-		return nullptr;
-	uint8_t* p = (uint8_t*)fn;
-	uintptr_t obj = 0;
-	if (p[6] == 0xA1)
-		obj = *(uintptr_t*)(p + 7);
-	else
-		obj = *(uintptr_t*)(p + 7);
-	if (!obj || !PtrCommitted((void*)obj))
-		return nullptr;
-	float* interval = (float*)(obj + 8);
-	if (!PtrCommitted(interval))
-		return nullptr;
-	const float v = *interval;
-	if (!(v >= 0.007f && v <= 0.05f))
-		return nullptr;
-	g_hostTickInterval = interval;
-	Log("listen: host interval ptr=%p value=%.6f (tick~%.0f)",
-		(void*)interval, v, (v > 0.f) ? (1.f / v) : 0.f);
-	return interval;
-}
-
-static uint8_t* ListenGlobalsBase() {
-	static uint8_t* s_g = nullptr;
-	static DWORD s_at = 0;
-	const DWORD now = GetTickCount();
-	if (s_g && PtrCommitted(s_g + 0x1C) && now - s_at < 250)
-		return s_g;
-	s_at = now;
-	s_g = nullptr;
-	void* pim = GetIface("server.dll", "PlayerInfoManager002");
-	if (!pim || !IfaceAlive(pim))
-		return nullptr;
-	using Fn = void*(__thiscall*)(void*);
-	auto fn = (Fn)VGet(pim, 1);
-	if (!fn || !IsExec((void*)fn))
-		return nullptr;
-	uint8_t* g = (uint8_t*)fn(pim);
-	if (!g || !PtrCommitted(g + 0x1C))
-		return nullptr;
-	s_g = g;
-	return s_g;
-}
-
-// CGlobalVarsBase: tickcount at +24, interval_per_tick at +0x1C.
-// Advancing tickcount means THIS process is running the server sim (listen host).
-static void ListenNoteServerSim() {
-	if (!EngConnected()) {
-		g_listenServerSimLive.store(false, std::memory_order_relaxed);
-		g_listenSimPrevTick.store(-1, std::memory_order_relaxed);
-		return;
-	}
-	uint8_t* g = ListenGlobalsBase();
-	if (!g || !PtrCommitted(g + 24)) {
-		g_listenServerSimLive.store(false, std::memory_order_relaxed);
-		return;
-	}
-	const int tick = *(int*)(g + 24);
-	const int prev = g_listenSimPrevTick.load(std::memory_order_relaxed);
-	const DWORD now = GetTickCount();
-	if (prev >= 0 && tick != prev)
-		g_listenServerSimLive.store(true, std::memory_order_relaxed);
-	else {
-		const DWORD at = g_listenSimPrevAt.load(std::memory_order_relaxed);
-		if (now - at > 1500)
-			g_listenServerSimLive.store(false, std::memory_order_relaxed);
-	}
-	if (tick != prev) {
-		g_listenSimPrevTick.store(tick, std::memory_order_relaxed);
-		g_listenSimPrevAt.store(now, std::memory_order_relaxed);
-	}
-}
-
-static float* ListenResolveGlobalsInterval() {
-	void* pim = GetIface("server.dll", "PlayerInfoManager002");
-	if (!pim || !IfaceAlive(pim))
-		return nullptr;
-	using Fn = void*(__thiscall*)(void*);
-	auto fn = (Fn)VGet(pim, 1);
-	if (!fn || !IsExec((void*)fn))
-		return nullptr;
-	uint8_t* g = (uint8_t*)fn(pim);
-	if (!g || !PtrCommitted(g + 0x1C))
-		return nullptr;
-	float* slot = (float*)(g + 0x1C);
-	const float v = *slot;
-	if (v != 0.f && !(v >= 0.007f && v <= 0.05f))
-		return nullptr;
-	return slot;
-}
-
-static bool ListenWriteHostTick(int tick, bool alsoGlobals) {
-	if (tick < 30) tick = 30;
-	if (tick > 128) tick = 128;
-	float* slot = ListenResolveHostTick();
-	if (!slot) return false;
-	const float want = 1.f / (float)tick;
-	const float cur = *slot;
-	const float d = (cur > want) ? (cur - want) : (want - cur);
-	const bool same = (d <= 0.00005f);
-	if (!same) {
-		if (!g_hostTickSavedOk) {
-			g_hostTickSaved = cur;
-			g_hostTickSavedOk = true;
-		}
-		ListenPokeFloat(slot, want);
-	}
-	if (alsoGlobals) {
-		float* gi = ListenResolveGlobalsInterval();
-		if (gi) {
-			const float gv = *gi;
-			const float gd = (gv > want) ? (gv - want) : (want - gv);
-			if (gd > 0.00005f) {
-				ListenPokeFloat(gi, want);
-				Log("listen: gpGlobals interval -> %.6f", want);
-			}
-		}
-	}
-	g_listenMutated = true;
-	g_listenAppliedTick = tick;
-	if (!same)
-		Log("listen: host interval -> %.6f (tick %d) globals=%d", want, tick, alsoGlobals ? 1 : 0);
-	return true;
-}
-
-static void ListenApplyRates(int tick) {
-	if (tick < 30) tick = 30;
-	ListenCvarWriteInt("sv_minrate", tick * 1000);
-	ListenCvarWriteInt("sv_maxrate", tick * 1000);
-	ListenCvarWriteInt("sv_mincmdrate", tick);
-	ListenCvarWriteInt("sv_maxcmdrate", tick);
-	ListenCvarWriteInt("sv_minupdaterate", tick);
-	ListenCvarWriteInt("sv_maxupdaterate", tick);
-	ListenCvarWriteInt("net_splitpacket_maxrate", (tick / 2) * 1000);
-	ListenCvarWriteInt("net_splitrate", 2);
-	ListenCvarWriteInt("cl_updaterate", tick);
-	ListenCvarWriteInt("cl_cmdrate", tick);
-	ListenCvarWriteInt("rate", tick * 1000);
-	int fps = ConVarReadIntBounded(CvarFind("fps_max"), 0, 1000);
-	if (fps > 0 && fps < tick)
-		ListenCvarWriteInt("fps_max", 0);
-}
-
-static bool ListenNbWantedFreq(float* out) {
-	if (!out) return false;
-	if (g_optLocalNb == 1) {
-		*out = 0.066f;
-		return true;
-	}
-	if (g_optLocalNb == 2) {
-		*out = 0.024f;
-		return true;
-	}
-	if (g_optLocalNb == 3) {
-		*out = 0.1f; // engine default
-		return true;
-	}
-	return false; // 0 = 不改：不写 nb_*，避免和本地插件抢
-}
-
-static void ListenApplyNb() {
-	float freq = 0.f;
-	if (!ListenNbWantedFreq(&freq))
-		return;
-	ListenCvarWriteFloat("nb_update_frequency", freq);
-	// ShouldUpdate: framelimit==0 skips the flagged path (Charger/Hunter never start
-	// abilities). 15/30ms is the engine default but on listen+high tick commons burn
-	// that budget first, so SI slide forever and never Think. Large positive = flagged
-	// bots actually run. Frequency still controls how often they are scheduled.
-	ListenCvarWriteFloat("nb_update_framelimit", 100.f);
-}
-
-static void ListenRestoreNamed(const char* const* names) {
-	if (!names) return;
-	for (int i = 0; names[i]; ++i) {
-		ListenCvarSnap* s = ListenSnapFind(names[i]);
-		if (!s || !s->saved || !s->wrote) continue;
-		void* var = CvarFind(s->name);
-		if (var) {
-			CvarPokePair(var, s->n, s->f);
-			if (s->hasMaxOk) {
-				void* parent = CvarParent(var);
-				if (parent && PtrCommitted((uint8_t*)parent + 0x3C))
-					*((uint8_t*)parent + 0x3C) = s->hasMax;
-			}
-			CvarWriteFlags(var, s->flags);
-		}
-		s->wrote = false;
-	}
-}
-
-static void ListenApplyAllow0Lerp() {
-	ListenCvarWriteInt("sv_client_min_interp_ratio", -1);
-	ListenCvarWriteInt("sv_client_max_interp_ratio", 1);
-}
-
-static void ListenApplyPausable() {
-	if (g_optLocalPausable) {
-		ListenCvarWriteInt("sv_pausable", 1);
-		return;
-	}
-	ListenCvarSnap* s = ListenSnapFind("sv_pausable");
-	if (s && s->wrote)
-		EngClientCmdUnrestricted("unpause");
-	static const char* kPause[] = { "sv_pausable", nullptr };
-	ListenRestoreNamed(kPause);
-}
-
-static void ListenApplyLerp() {
-	if (g_optLocalLerp < 0) return;
-	ListenCvarWriteFloat("cl_interp", (float)g_optLocalLerp / 1000.f);
-	ListenCvarWriteFloat("cl_interp_ratio", 0.f);
-}
-
-static void ListenApplyIdleBotAllow() {
-	// Same requirement as solo-idle guides / most SM servers: keep running with only bots.
-	const bool a = ListenCvarWriteInt("sb_all_bot_game", 1);
-	const bool b = ListenCvarWriteInt("allow_all_bot_survivor_team", 1);
-	Log("listen: idle bot allow sb_all_bot_game=%d allow_team=%d", a ? 1 : 0, b ? 1 : 0);
-}
-
-static void ListenApplyAirAccel() {
-	// Never touch this during server LevelInit / loading — a bad IConVar
-	// SetValue call crashed server.dll+F28DF on the loading screen.
-	// Only the game thread (EngineVGui::Paint). Worker-thread ClientCmd
-	// can drop KEY_UP and leave +forward latched.
-	if (!g_paintTid || GetCurrentThreadId() != g_paintTid)
-		return;
-	int want = 10;
-	if (g_optLocalAa == 100 || g_optLocalAa == 400 || g_optLocalAa == 1000)
-		want = g_optLocalAa;
-	if (g_aaCmdApplied == want)
-		return;
-	ListenCvarSnap* snap = ListenSnapFind("sv_airaccelerate");
-	if (want == 10 && (!snap || !snap->wrote)) {
-		g_aaCmdApplied = 10;
-		return;
-	}
-	if (g_paintInGame.load(std::memory_order_relaxed)) {
-		// cached this Paint — skip extra EngInGame
-	} else if (!g_engine || !EngInGame() || EngDrawingLoading()) {
-		return;
-	}
-	if (want == 10) {
-		static const char* kAir[] = { "sv_airaccelerate", nullptr };
-		ListenRestoreNamed(kAir);
-		if (snap) snap->saved = false;
-		g_aaCmdApplied = 10;
-		return;
-	}
-	ListenSnapCapture(snap);
-	if (!snap || !snap->saved) return;
-	CvarSetInt("sv_airaccelerate", want);
-	snap->wrote = true;
-	g_aaCmdApplied = want;
-	if (want != 10)
-		g_listenMutated = true;
-	Log("listen: sv_airaccelerate %d", want);
-}
-
-static void ListenRestoreAirAccel(const char* why) {
-	static const char* kAir[] = { "sv_airaccelerate", nullptr };
-	ListenRestoreNamed(kAir);
-	g_aaCmdApplied = -1;
-	(void)why;
-}
-
-// Solo AFK (all-bot) often spams chat with director flow errors — mute the string in-process.
-static char* g_flowSpamStr = nullptr;
-static char g_flowSpamOrig = 0;
-static bool g_flowSpamMuted = false;
-
-static char* FindModCString(const char* module, const char* needle) {
-	HMODULE h = GetModuleHandleA(module);
-	if (!h || !needle || !needle[0]) return nullptr;
-	auto dos = (PIMAGE_DOS_HEADER)h;
-	auto nt = (PIMAGE_NT_HEADERS)((uint8_t*)h + dos->e_lfanew);
-	auto base = (uint8_t*)h;
-	const size_t size = (size_t)nt->OptionalHeader.SizeOfImage;
-	const size_t nlen = strlen(needle);
-	if (nlen == 0 || nlen >= size) return nullptr;
-	for (size_t i = 0; i + nlen < size; ++i) {
-		if (base[i] != (uint8_t)needle[0]) continue;
-		if (memcmp(base + i, needle, nlen) == 0)
-			return (char*)(base + i);
-	}
-	return nullptr;
-}
-
-static void ListenMuteDirectorFlowSpam(bool mute) {
-	if (mute == g_flowSpamMuted) return;
-	if (mute) {
-		if (!g_flowSpamStr) {
-			g_flowSpamStr = FindModCString("server.dll", "ERROR: FLOW IS BROKEN");
-			if (!g_flowSpamStr)
-				g_flowSpamStr = FindModCString("server.dll", "FLOW IS BROKEN");
-		}
-		if (!g_flowSpamStr || !g_flowSpamStr[0]) {
-			Log("listen: flow-spam string not found (ok if unused)");
-			return;
-		}
-		DWORD old = 0;
-		if (!VirtualProtect(g_flowSpamStr, 1, PAGE_READWRITE, &old)) return;
-		g_flowSpamOrig = g_flowSpamStr[0];
-		g_flowSpamStr[0] = '\0';
-		VirtualProtect(g_flowSpamStr, 1, old, &old);
-		g_flowSpamMuted = true;
-		Log("listen: muted director flow-spam chat");
-	} else {
-		if (g_flowSpamStr && g_flowSpamMuted && g_flowSpamOrig) {
-			DWORD old = 0;
-			if (VirtualProtect(g_flowSpamStr, 1, PAGE_READWRITE, &old)) {
-				g_flowSpamStr[0] = g_flowSpamOrig;
-				VirtualProtect(g_flowSpamStr, 1, old, &old);
-			}
-		}
-		g_flowSpamMuted = false;
-		g_flowSpamOrig = 0;
-		Log("listen: restored director flow-spam string");
-	}
-}
-
-// go_afk_unlock + direct GoAwayFromKeyboard (left4dhooks-style).
-// Vanilla command only sets a timer; PreThink later calls GoAway — flaky alone.
-// JMP Input_GoAwayFromKeyboard -> call GoAwayFromKeyboard(this) so bind works every time.
-enum {
-	kAfkPreComp = 0, // PreThink +309: jcc -> 6xNOP (versus)
-	kAfkPreHuman,    // PreThink +428: cmp imm 1->0 (auto-idle when alone)
-	kAfkPreHumanJle, // PreThink +429: jle -> NOP
-	kAfkSlotCount
-};
-struct AfkSlot {
-	uint8_t* p;
-	uint8_t orig[8];
-	uint8_t patch[8];
-	int n;
-	bool applied;
-	bool mismatch;
-};
-static AfkSlot g_afkSlot[kAfkSlotCount]{};
-static HMODULE g_afkServerMod = nullptr;
-static bool g_afkResolved = false;
-static bool g_afkResolveFail = false;
-static bool g_afkLoggedFail = false;
-static uint8_t* g_afkInputFn = nullptr;
-static uint8_t* g_afkGoAwayFn = nullptr;
-static uint8_t* g_afkStub = nullptr;
-static uint8_t g_afkInputOrig[5]{};
-static bool g_afkInputDetoured = false;
-
-bool AfkWrite(uint8_t* p, const uint8_t* src, int n) {
-	if (!p || n <= 0 || n > 8 || !PtrCommitted(p)) return false;
-	DWORD old = 0, tmp = 0;
-	if (!VirtualProtect(p, (SIZE_T)n, PAGE_EXECUTE_READWRITE, &old))
-		return false;
-	memcpy(p, src, (size_t)n);
-	VirtualProtect(p, (SIZE_T)n, old, &tmp);
-	FlushInstructionCache(GetCurrentProcess(), p, (SIZE_T)n);
-	return true;
-}
-
-static bool AfkMemEq(const uint8_t* p, const uint8_t* b, int n) {
-	return p && b && n > 0 && memcmp(p, b, (size_t)n) == 0;
-}
-
-static void AfkRemoveInputDetour() {
-	if (!g_afkInputDetoured) return;
-	if (g_afkInputFn && PtrCommitted(g_afkInputFn)
-		&& GetModuleHandleA("server.dll") == g_afkServerMod)
-		AfkWrite(g_afkInputFn, g_afkInputOrig, 5);
-	g_afkInputDetoured = false;
-	Log("listen: afk Input detour removed");
-}
-
-static void AfkForgetSlots() {
-	AfkRemoveInputDetour();
-	for (int i = 0; i < kAfkSlotCount; ++i) {
-		AfkSlot& s = g_afkSlot[i];
-		s.p = nullptr;
-		s.n = 0;
-		s.applied = false;
-		s.mismatch = false;
-		memset(s.orig, 0, sizeof(s.orig));
-		memset(s.patch, 0, sizeof(s.patch));
-	}
-	g_afkResolved = false;
-	g_afkInputFn = nullptr;
-	g_afkGoAwayFn = nullptr;
-}
-
-static bool AfkFillSlot(AfkSlot& s, uint8_t* p, const uint8_t* patch, int n, const uint8_t* expect, int expectN) {
-	s.p = nullptr;
-	s.n = 0;
-	s.mismatch = false;
-	if (!p || !PtrCommitted(p) || n <= 0 || n > 8) return false;
-	if (expect && expectN > 0 && !AfkMemEq(p, expect, expectN)) {
-		s.mismatch = true;
-		return false;
-	}
-	s.p = p;
-	s.n = n;
-	memcpy(s.patch, patch, (size_t)n);
-	memcpy(s.orig, p, (size_t)n);
-	return true;
-}
-
-static bool AfkEnsureStub() {
-	if (g_afkStub) return true;
-	g_afkStub = (uint8_t*)VirtualAlloc(nullptr, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-	if (!g_afkStub) {
-		Log("listen: afk stub VirtualAlloc failed");
-		return false;
-	}
-	return true;
-}
-
-static bool AfkInstallInputDetour() {
-	if (!g_afkInputFn || !g_afkGoAwayFn || !AfkEnsureStub())
-		return false;
-	int32_t callRel = (int32_t)(g_afkGoAwayFn - (g_afkStub + 5));
-	g_afkStub[0] = 0xE8;
-	memcpy(g_afkStub + 1, &callRel, 4);
-	g_afkStub[5] = 0xC3;
-	FlushInstructionCache(GetCurrentProcess(), g_afkStub, 6);
-
-	uint8_t jmp[5] = { 0xE9, 0, 0, 0, 0 };
-	int32_t jmpRel = (int32_t)(g_afkStub - (g_afkInputFn + 5));
-	memcpy(jmp + 1, &jmpRel, 4);
-	if (g_afkInputDetoured) {
-		if (!AfkMemEq(g_afkInputFn, jmp, 5))
-			AfkWrite(g_afkInputFn, jmp, 5);
-		return true;
-	}
-	memcpy(g_afkInputOrig, g_afkInputFn, 5);
-	if (g_afkInputFn[0] != 0x57 || g_afkInputFn[1] != 0x8B || g_afkInputFn[3] != 0xE8) {
-		Log("listen: afk Input head %02X %02X %02X %02X (want 57 8B ?? E8) — skip detour input=%p",
-			g_afkInputFn[0], g_afkInputFn[1], g_afkInputFn[2], g_afkInputFn[3],
-			(void*)g_afkInputFn);
-		return false;
-	}
-	if (!AfkWrite(g_afkInputFn, jmp, 5))
-		return false;
-	g_afkInputDetoured = true;
-	g_listenMutated = true;
-	Log("listen: afk Input -> GoAway detour ok input=%p goaway=%p stub=%p",
-		(void*)g_afkInputFn, (void*)g_afkGoAwayFn, (void*)g_afkStub);
-	return true;
-}
-
-static bool ListenAfkResolve() {
-	HMODULE mod = GetModuleHandleA("server.dll");
-	if (!mod) {
-		AfkForgetSlots();
-		g_afkServerMod = nullptr;
-		g_afkResolveFail = false;
-		return false;
-	}
-	if (mod == g_afkServerMod && g_afkResolved)
-		return true;
-	if (mod == g_afkServerMod && g_afkResolveFail)
-		return false;
-
-	AfkForgetSlots();
-	g_afkServerMod = mod;
-	g_afkResolveFail = false;
-
-	uintptr_t preHits[8]{};
-	const int preN = CountPat("server.dll",
-		"55 8B ? 83 ? ? A1 ? ? ? ? 33 ? 89 ? ? 56 57 8B ? E8 ? ? ? ? 8B ? E8",
-		preHits, 8);
-	const char* inpPat = "57 8B ? E8 ? ? ? ? 84 ? 75 ? 56 6A";
-	uintptr_t inpHits[8]{};
-	const int inpN = CountPat("server.dll", inpPat, inpHits, 8);
-	uintptr_t goHits[8]{};
-	const int goN = CountPat("server.dll",
-		"55 8B EC 83 EC 08 53 56 57 8B F1 8B 06 8B 90 C8 08 00 00",
-		goHits, 8);
-	const uintptr_t pre = (preN == 1) ? preHits[0] : 0;
-	const uintptr_t inp = (inpN == 1) ? inpHits[0] : 0;
-	const uintptr_t go = (goN == 1) ? goHits[0] : 0;
-	if (inpN != 1) {
-		Log("listen: afk Input sig hits=%d (need 1) — skip Input detour", inpN);
-		for (int i = 0; i < inpN && i < 8; ++i)
-			Log("  input hit[%d]=%p", i, (void*)inpHits[i]);
-	}
-	if (preN != 1) {
-		Log("listen: afk PreThink sig hits=%d (need 1)", preN);
-		for (int i = 0; i < preN && i < 8; ++i)
-			Log("  pre hit[%d]=%p", i, (void*)preHits[i]);
-	}
-	if (goN != 1) {
-		Log("listen: afk GoAway sig hits=%d (need 1)", goN);
-		for (int i = 0; i < goN && i < 8; ++i)
-			Log("  go hit[%d]=%p", i, (void*)goHits[i]);
-	}
-	if (!pre || !go) {
-		g_afkResolveFail = true;
-		if (!g_afkLoggedFail) {
-			g_afkLoggedFail = true;
-			Log("listen: afk sig miss pre=%p input=%p goaway=%p (preN=%d goN=%d)",
-				(void*)pre, (void*)inp, (void*)go, preN, goN);
-		}
-		return false;
-	}
-
-	uint8_t* preP = (uint8_t*)pre;
-	g_afkInputFn = inp ? (uint8_t*)inp : nullptr;
-	g_afkGoAwayFn = (uint8_t*)go;
-	const uint8_t nop6[6] = { 0x90, 0x90, 0x90, 0x90, 0x90, 0x90 };
-	const uint8_t nop2[2] = { 0x90, 0x90 };
-	const uint8_t expectJcc[1] = { 0x0F };
-	const uint8_t human0[1] = { 0x00 };
-	const uint8_t expect1[1] = { 0x01 };
-	const uint8_t expectJle[1] = { 0x7E };
-
-	bool ok = true;
-	ok = AfkFillSlot(g_afkSlot[kAfkPreComp], preP + 309, nop6, 6, expectJcc, 1) && ok;
-	ok = AfkFillSlot(g_afkSlot[kAfkPreHuman], preP + 428, human0, 1, expect1, 1) && ok;
-	ok = AfkFillSlot(g_afkSlot[kAfkPreHumanJle], preP + 429, nop2, 2, expectJle, 1) && ok;
-
-	if (!ok) {
-		g_afkResolveFail = true;
-		if (!g_afkLoggedFail) {
-			g_afkLoggedFail = true;
-			Log("listen: afk PreThink offset mismatch pre+309=%02X pre+428=%02X pre+429=%02X",
-				preP[309], preP[428], preP[429]);
-		}
-		AfkForgetSlots();
-		return false;
-	}
-
-	g_afkResolved = true;
-	Log("listen: afk resolved PreThink=%p Input=%p GoAway=%p", (void*)pre, (void*)inp, (void*)go);
-	return true;
-}
-
-static bool AfkSlotWanted(int id) {
-	return g_optLocalIdleSolo
-		&& (id == kAfkPreComp || id == kAfkPreHuman || id == kAfkPreHumanJle);
-}
-
-static void ListenAfkRestoreUnlocked(const char* why) {
-	AfkRemoveInputDetour();
-	bool any = false;
-	for (int i = 0; i < kAfkSlotCount; ++i) {
-		AfkSlot& s = g_afkSlot[i];
-		if (!s.applied) continue;
-		if (s.p && PtrCommitted(s.p) && GetModuleHandleA("server.dll") == g_afkServerMod)
-			AfkWrite(s.p, s.orig, s.n);
-		s.applied = false;
-		any = true;
-	}
-	if (any)
-		Log("listen: afk restored (%s)", why ? why : "?");
-}
-
-static void ListenAfkRestore(const char* why) {
-	ListenCsEnsure();
-	EnterCriticalSection(&g_listenCs);
-	ListenAfkRestoreUnlocked(why);
-	LeaveCriticalSection(&g_listenCs);
-}
-
-static void ListenAfkSyncUnlocked() {
-	const bool wantAny = g_optLocalIdleSolo || g_optLocalIdleNoDelay;
-	if (!wantAny) {
-		ListenAfkRestoreUnlocked("opts-off");
-		return;
-	}
-	if (!ListenAfkResolve())
-		return;
-
-	int wrote = 0, restored = 0;
-	for (int i = 0; i < kAfkSlotCount; ++i) {
-		AfkSlot& s = g_afkSlot[i];
-		const bool want = AfkSlotWanted(i);
-		if (want) {
-			if (s.applied && s.p && AfkMemEq(s.p, s.patch, s.n))
-				continue;
-			if (!s.p || !AfkWrite(s.p, s.patch, s.n)) continue;
-			s.applied = true;
-			g_listenMutated = true;
-			++wrote;
-		} else if (s.applied) {
-			if (s.p && PtrCommitted(s.p))
-				AfkWrite(s.p, s.orig, s.n);
-			s.applied = false;
-			++restored;
-		}
-	}
-
-	bool detourOk = true;
-	if (g_optLocalIdleNoDelay)
-		detourOk = AfkInstallInputDetour();
-	else
-		AfkRemoveInputDetour();
-	Log("listen: afk sync solo=%d nodelay=%d wrote=%d restored=%d detour=%d input0=%02X",
-		g_optLocalIdleSolo ? 1 : 0, g_optLocalIdleNoDelay ? 1 : 0, wrote, restored, detourOk ? 1 : 0,
-		g_afkInputFn ? g_afkInputFn[0] : 0xFF);
-}
-
-static void ListenAfkSync() {
-	ListenCsEnsure();
-	EnterCriticalSection(&g_listenCs);
-	ListenAfkSyncUnlocked();
-	LeaveCriticalSection(&g_listenCs);
-}
-
-static void ListenAfkSyncUnlocked();
-static void LocalPlaySync(const char* why);
-static void LocalPlayRestore(const char* why);
-static void LocalPlayPaint();
-bool EntNetDormant(int index);
-static void LocalPlayOnRoundBoundary(bool start);
-static void LocalPlayOnWitchSpawn(void* ev);
-static void LocalPlayOnWitchKilled(void* ev);
-bool IsWitchClass(const char* name);
-static void LocalPlayClearHpTrack();
-static bool LocalPlayOptsWanted();
-static void LocalPlayPrecacheAllSurvivors(const char* why);
-static void LocalPlayNotifySiHp(void* ent, int objectId, int newHp, int userid);
-bool IsLocalAttacker(void* ev);
-
-static void ListenRestoreSnaps() {
-	for (int i = 0; i < kListenSnapCount; ++i) {
-		ListenCvarSnap& s = g_listenSnaps[i];
-		if (!s.saved || !s.wrote) {
-			s.saved = false;
-			s.wrote = false;
-			s.hasMaxOk = false;
-			continue;
-		}
-		void* var = CvarFind(s.name);
-		if (var) {
-			CvarPokePair(var, s.n, s.f);
-			if (s.hasMaxOk) {
-				void* parent = CvarParent(var);
-				if (parent && PtrCommitted((uint8_t*)parent + 0x3C))
-					*((uint8_t*)parent + 0x3C) = s.hasMax;
-			}
-			CvarWriteFlags(var, s.flags);
-		}
-		s.saved = false;
-		s.wrote = false;
-		s.hasMaxOk = false;
-	}
-}
-
-static void ListenRestoreHostTick() {
-	if (!g_hostTickSavedOk) return;
-	// Never poke interval while a map is running — that launches the player.
-	if (EngInGame()) return;
-	const float want = (g_hostTickSavedOk && g_hostTickSaved >= 0.007f && g_hostTickSaved <= 0.05f)
-		? g_hostTickSaved : (1.f / 30.f);
-	if (!g_hostTickInterval || !PtrCommitted(g_hostTickInterval)) return;
-	ListenPokeFloat(g_hostTickInterval, want);
-	g_listenAppliedTick = (int)(1.f / want + 0.5f);
-	g_hostTickSavedOk = false;
-}
-
-static void ListenRestore(const char* why) {
-	if (!g_listenMutated) return;
-	ListenCsEnsure();
-	EnterCriticalSection(&g_listenCs);
-	if (!g_listenMutated) {
-		LeaveCriticalSection(&g_listenCs);
-		return;
-	}
-	ListenAfkRestoreUnlocked(why);
-	LocalPlayRestore(why);
-	ListenMuteDirectorFlowSpam(false);
-	ListenRestoreAirAccel(why);
-	ListenRestoreSnaps();
-	ListenRestoreHostTick();
-	g_listenMutated = false;
-	g_listenDirty = false;
-	LeaveCriticalSection(&g_listenCs);
-	Log("listen: restored (%s)", why ? why : "?");
-}
-
-static bool ListenOptsWanted() {
-	return g_optLocalTick != 0 || g_optLocalNb != 0 || g_optLocalAllow0Lerp || g_optLocalLerp >= 0
-		|| g_optLocalIdleSolo || g_optLocalIdleNoDelay
-		|| g_optLocalAa != 10
-		|| g_optLocalCharChange
-		|| g_optLocalPausable;
-}
-
-static bool ListenWhyWritesTick(const char* why) {
-	if (why && strcmp(why, "menu") == 0)
-		return !EngInGame();
-	if (why && (strcmp(why, "levelinit") == 0 || strcmp(why, "preentity") == 0
-		|| strcmp(why, "server-levelinit") == 0))
-		return true;
-	return !EngInGame();
-}
-
-static bool ListenWriteTickNow(int tick, const char* why) {
-	(void)why;
-	return ListenWriteHostTick(tick, true);
-}
-
-static void ListenApply(const char* why) {
-	if (!ListenDetectHost())
-		return;
-	ListenCsEnsure();
-	EnterCriticalSection(&g_listenCs);
-	if (!ListenDetectHost()) {
-		LeaveCriticalSection(&g_listenCs);
-		return;
-	}
-	if (!ListenOptsWanted() && !g_listenMutated) {
-		g_listenDirty = false;
-		LeaveCriticalSection(&g_listenCs);
-		return;
-	}
-	if (g_optLocalTick != 0) {
-		if (ListenWhyWritesTick(why)) {
-			if (!ListenWriteTickNow(g_optLocalTick, why))
-				Log("listen: tick unlock unavailable (cvars only) want=%d", g_optLocalTick);
-			ListenApplyRates(g_optLocalTick);
-		} else if (g_listenAppliedTick != g_optLocalTick) {
-			Log("listen: tick %d queued until map change (now ~%d)", g_optLocalTick, g_listenAppliedTick);
-		} else {
-			ListenApplyRates(g_optLocalTick);
-		}
-	} else if (g_listenAppliedTick > 0 && g_hostTickSavedOk) {
-		// 不改：若本会话曾写过 tick，恢复快照；从未动过则完全不碰
-		if (!ListenWhyWritesTick(why)) {
-			Log("listen: tick leave queued until map change (now ~%d)", g_listenAppliedTick);
-		} else {
-			ListenRestoreHostTick();
-			static const char* kRate[] = {
-				"sv_minrate", "sv_maxrate", "sv_mincmdrate", "sv_maxcmdrate",
-				"sv_minupdaterate", "sv_maxupdaterate", "net_splitpacket_maxrate",
-				"net_splitrate", "cl_updaterate", "cl_cmdrate", "rate", "fps_max",
-				nullptr
-			};
-			for (int i = 0; kRate[i]; ++i) {
-				ListenCvarSnap* s = ListenSnapFind(kRate[i]);
-				if (!s || !s->saved || !s->wrote) continue;
-				void* var = CvarFind(s->name);
-				if (var) {
-					CvarPokePair(var, s->n, s->f);
-					if (s->hasMaxOk) {
-						void* parent = CvarParent(var);
-						if (parent && PtrCommitted((uint8_t*)parent + 0x3C))
-							*((uint8_t*)parent + 0x3C) = s->hasMax;
-					}
-					CvarWriteFlags(var, s->flags);
-				}
-				s->wrote = false;
-			}
-		}
-	}
-	float nbFreq = 0.f;
-	if (ListenNbWantedFreq(&nbFreq))
-		ListenApplyNb();
-	else {
-		static const char* kNb[] = { "nb_update_frequency", "nb_update_framelimit", nullptr };
-		ListenRestoreNamed(kNb);
-	}
-	if (g_optLocalAllow0Lerp)
-		ListenApplyAllow0Lerp();
-	else {
-		static const char* kAllow[] = {
-			"sv_client_min_interp_ratio", "sv_client_max_interp_ratio", nullptr
-		};
-		ListenRestoreNamed(kAllow);
-	}
-	if (g_optLocalLerp >= 0)
-		ListenApplyLerp();
-	else {
-		static const char* kLerp[] = { "cl_interp", "cl_interp_ratio", nullptr };
-		ListenRestoreNamed(kLerp);
-	}
-	if (g_optLocalIdleSolo)
-		ListenApplyIdleBotAllow();
-	else {
-		static const char* kIdleBot[] = { "sb_all_bot_game", "allow_all_bot_survivor_team", nullptr };
-		ListenRestoreNamed(kIdleBot);
-	}
-	ListenApplyPausable();
-	ListenApplyAirAccel();
-	ListenMuteDirectorFlowSpam(g_optLocalIdleSolo);
-	ListenAfkSyncUnlocked();
-	g_listenDirty = false;
-	LeaveCriticalSection(&g_listenCs);
-	LocalPlaySync(why);
-	Log("listen: apply (%s) host=1 tick=%d nb=%d freq=%.4f allow0=%d lerp=%d idle=%d/%d aa=%d pause=%d mutated=%d",
-		why ? why : "?", g_optLocalTick, g_optLocalNb, nbFreq,
-		g_optLocalAllow0Lerp ? 1 : 0, g_optLocalLerp,
-		g_optLocalIdleSolo ? 1 : 0, g_optLocalIdleNoDelay ? 1 : 0, g_optLocalAa,
-		g_optLocalPausable ? 1 : 0, g_listenMutated ? 1 : 0);
-}
-
-// IServerGameDLL::LevelInit runs only in THIS process when it is hosting.
-// Do not wait for loopback netchan — that is too late, NextBots already spawned.
-static void ListenApplyServerBoot(const char* why) {
-	ListenCsEnsure();
-	EnterCriticalSection(&g_listenCs);
-	if (g_optLocalTick != 0) {
-		if (!ListenWriteHostTick(g_optLocalTick, true))
-			Log("listen: tick unlock unavailable (cvars only) want=%d", g_optLocalTick);
-		ListenApplyRates(g_optLocalTick);
-	}
-	float nbFreq = 0.f;
-	if (ListenNbWantedFreq(&nbFreq))
-		ListenApplyNb();
-	if (g_optLocalAllow0Lerp)
-		ListenApplyAllow0Lerp();
-	if (g_optLocalLerp >= 0)
-		ListenApplyLerp();
-	if (g_optLocalIdleSolo)
-		ListenApplyIdleBotAllow();
-	if (g_optLocalPausable)
-		ListenCvarWriteInt("sv_pausable", 1);
-	ListenAfkSyncUnlocked();
-	ListenMuteDirectorFlowSpam(g_optLocalIdleSolo);
-	g_listenDirty = false;
-	LeaveCriticalSection(&g_listenCs);
-	LocalPlaySync(why);
-	Log("listen: apply (%s) boot tick=%d nb=%d freq=%.4f allow0=%d lerp=%d idle=%d/%d aa=%d pause=%d",
-		why ? why : "?", g_optLocalTick, g_optLocalNb, nbFreq,
-		g_optLocalAllow0Lerp ? 1 : 0, g_optLocalLerp,
-		g_optLocalIdleSolo ? 1 : 0, g_optLocalIdleNoDelay ? 1 : 0, g_optLocalAa,
-		g_optLocalPausable ? 1 : 0);
-}
-
-static void ListenPump() {
-	if (!g_run.load(std::memory_order_relaxed))
-		return;
-	// Worker must not call engine APIs once Paint owns the game thread.
-	if (g_paintTid && GetCurrentThreadId() != g_paintTid)
-		return;
-	const DWORD now = GetTickCount();
-	static DWORD s_listenAt = 0;
-	const bool due = g_listenDirty || !s_listenAt || (now - s_listenAt >= 100);
-	if (!due) {
-		if (g_listenHost.load(std::memory_order_relaxed))
-			ListenApplyAirAccel();
-		return;
-	}
-	s_listenAt = now;
-	// server.dll gone: drop AFK/listen binary patches (module memory invalid). Do not
-	// return early — lobby still needs ListenWriteHostTick / remote restore paths.
-	// Module presence changes are sampled with the rest of ListenPump at 10 Hz;
-	// there is no reason to take the loader path on every rendered frame.
-	if (!GetModuleHandleA("server.dll")) {
-		if (g_afkResolved || g_afkInputDetoured || g_listenMutated) {
-			ListenAfkRestore("no-server");
-			ListenCsEnsure();
-			EnterCriticalSection(&g_listenCs);
-			AfkForgetSlots();
-			g_afkServerMod = nullptr;
-			g_afkResolveFail = false;
-			LeaveCriticalSection(&g_listenCs);
-			LocalPlayRestore("no-server");
-			ListenRestore("no-server");
-		}
-		g_listenMapHost.store(false, std::memory_order_relaxed);
-		g_listenServerSimLive.store(false, std::memory_order_relaxed);
-	}
-	EnsureServerGameHooks();
-	const bool connected = (g_paintTid && GetCurrentThreadId() == g_paintTid)
-		? g_paintConnected.load(std::memory_order_relaxed)
-		: (g_engine && EngConnected());
-	if (!connected) {
-		g_listenMapHost.store(false, std::memory_order_relaxed);
-		g_listenServerSimLive.store(false, std::memory_order_relaxed);
-		g_listenSimPrevTick.store(-1, std::memory_order_relaxed);
-	}
-	ListenNoteServerSim();
-	const bool host = ListenDetectHost();
-	const bool was = g_listenHost.exchange(host, std::memory_order_relaxed);
-	if (!host) {
-		if (connected) {
-			if (was || g_listenMutated) {
-				ListenAfkRestore(was ? "left-listen" : "remote");
-				LocalPlayRestore(was ? "left-listen" : "remote");
-				ListenMuteDirectorFlowSpam(false);
-				if (g_listenMutated)
-					ListenRestore(was ? "left-listen" : "not-listen");
-			}
-			// A running map may have deferred the tick restore. Keep its snapshot
-			// until the existing !EngInGame safe window; never force it in-game.
-			if (g_hostTickSavedOk && !EngInGame()) {
-				ListenCsEnsure();
-				EnterCriticalSection(&g_listenCs);
-				ListenRestoreHostTick();
-				LeaveCriticalSection(&g_listenCs);
-			}
-		} else {
-			// Lobby / map load: netchan may briefly look non-host — keep AFK patches.
-			if (!(g_optLocalIdleSolo || g_optLocalIdleNoDelay))
-				ListenAfkRestore("opts-off-lobby");
-			ListenCsEnsure();
-			EnterCriticalSection(&g_listenCs);
-			if (g_optLocalTick != 0)
-				ListenWriteHostTick(g_optLocalTick, false);
-			else if (g_hostTickSavedOk)
-				ListenRestoreHostTick();
-			LeaveCriticalSection(&g_listenCs);
-		}
-		return;
-	}
-	if (!was)
-		g_listenDirty = true;
-	if (!was)
-		ListenLogDetect("!entered");
-	if (g_listenDirty || (ListenOptsWanted() && !g_listenMutated))
-		ListenApply(was ? "pump" : "entered-listen");
-	if (g_paintInGame.load(std::memory_order_relaxed))
-		ListenApplyAirAccel();
-}
-
 static void MainUiConsumeExpertPending();
 static void MainUiQuickTestLoadoutLevelInit(const char* mapName);
 static void MainUiQuickTestLoadoutPump();
-static void ListenOnLevelInit() {
-	if (!ListenDetectHost()) {
-		ListenRestore("levelinit-remote");
-		return;
-	}
-	g_listenHost.store(true, std::memory_order_relaxed);
-	g_listenDirty = true;
-	g_aaCmdApplied = -1;
-	ListenApply("levelinit");
-	// Map-load is the reliable window for L4D1 survivor models on L4D2 campaigns.
-	// Only when character-change is enabled — otherwise skips (avoids FPS cost).
-	if (g_optLocalCharChange)
-		LocalPlayPrecacheAllSurvivors("levelinit");
-}
-
-static void ListenMarkDirty() {
-	g_listenDirty = true;
-	if (ListenDetectHost())
-		ListenApply("menu");
-}
 
 // =============================================================================
 // Local play extras (listen-host only) — SI HP bar / survivor model swap
@@ -6654,366 +5371,6 @@ static void* LocalPlayEngineServer() {
 	return (es && IfaceAlive(es)) ? es : nullptr;
 }
 
-static int __fastcall Hooked_ServerOnTakeDamage(void* self, void* edx, void* info) {
-	// Server game thread. Keep this path tiny: flag + one int read, then original.
-	if (g_localNoFallHookActive.load(std::memory_order_relaxed) && info) {
-		int bits = 0;
-		if (skmem::Copy(&bits, (const uint8_t*)info + kTakeDamageTypeOff, sizeof(bits))
-			&& (bits & kDmgFall))
-			return 1; // Same as SDKHooks Plugin_Handled: do not apply fall damage.
-	}
-	if (g_origServerOnTakeDamage)
-		return g_origServerOnTakeDamage(self, edx, info);
-	return 0;
-}
-
-static void LocalNoFallUnhook() {
-	g_localNoFallHookActive.store(false, std::memory_order_relaxed);
-	if (!g_localNoFallVt || !g_origServerOnTakeDamage) return;
-	if (PtrCommitted(&g_localNoFallVt[kServerOnTakeDamageVmt])
-		&& g_localNoFallVt[kServerOnTakeDamageVmt] == (void*)&Hooked_ServerOnTakeDamage)
-		VtProtectWrite(&g_localNoFallVt[kServerOnTakeDamageVmt], (void*)g_origServerOnTakeDamage, nullptr);
-	g_localNoFallVt = nullptr;
-	g_origServerOnTakeDamage = nullptr;
-	g_localNoFallWanted = false;
-}
-
-static bool LocalNoFallHookInstall() {
-	const int idx = g_engine ? EngLocal() : 0;
-	void* ent = LocalPlayServerPlayer(idx);
-	if (!ent) return false;
-	void** vt = *(void***)ent;
-	if (!vt || !PtrCommitted(&vt[kServerOnTakeDamageVmt]) || !PtrCommitted(&vt[kSpawnVmt]))
-		return false;
-	if (!IsExec(vt[kSpawnVmt])) return false;
-	void* slot = vt[kServerOnTakeDamageVmt];
-	if (slot == (void*)&Hooked_ServerOnTakeDamage) {
-		g_localNoFallVt = vt;
-		return g_origServerOnTakeDamage != nullptr;
-	}
-	if (!slot || !IsExec(slot)) return false;
-	if (g_localNoFallVt && g_localNoFallVt != vt)
-		LocalNoFallUnhook();
-	void* prev = nullptr;
-	if (!VtProtectWrite(&vt[kServerOnTakeDamageVmt], (void*)&Hooked_ServerOnTakeDamage, &prev))
-		return false;
-	if (!prev || !IsExec(prev) || prev == (void*)&Hooked_ServerOnTakeDamage) {
-		VtProtectWrite(&vt[kServerOnTakeDamageVmt], prev ? prev : slot, nullptr);
-		return false;
-	}
-	g_origServerOnTakeDamage = (ServerOnTakeDamageFn)prev;
-	g_localNoFallVt = vt;
-	return true;
-}
-
-static void LocalNoFallSync() {
-	static bool s_seenOpt = false;
-	if (s_seenOpt != g_optLocalNoFall) {
-		s_seenOpt = g_optLocalNoFall;
-		g_localNoFallTries = 0;
-		g_localNoFallNext = 0;
-	}
-	if (g_localNoFallMapEdge.exchange(false, std::memory_order_relaxed)) {
-		LocalNoFallUnhook();
-		g_localNoFallTries = 0;
-		g_localNoFallNext = 0;
-	}
-	if (!g_optLocalNoFall) {
-		if (g_localNoFallWanted || g_localNoFallVt) LocalNoFallUnhook();
-		return;
-	}
-	if (g_localNoFallHookActive.load(std::memory_order_relaxed) && g_localNoFallVt
-		&& PtrCommitted(&g_localNoFallVt[kServerOnTakeDamageVmt])
-		&& g_localNoFallVt[kServerOnTakeDamageVmt] == (void*)&Hooked_ServerOnTakeDamage)
-		return;
-	if (g_localNoFallTries >= 8) return;
-	const DWORD now = GetTickCount();
-	if (g_localNoFallNext && (LONG)(now - g_localNoFallNext) < 0) return;
-	const bool host = ListenDetectHost() && g_engine && EngInGame() && !EngDrawingLoading()
-		&& GetModuleHandleA("server.dll");
-	if (!host) {
-		if (g_localNoFallVt || g_localNoFallWanted) LocalNoFallUnhook();
-		else g_localNoFallHookActive.store(false, std::memory_order_relaxed);
-		return;
-	}
-	++g_localNoFallTries;
-	g_localNoFallNext = now + 500;
-	if (!LocalNoFallHookInstall()) return;
-	g_localNoFallWanted = true;
-	g_localNoFallHookActive.store(true, std::memory_order_relaxed);
-	g_localNoFallTries = 8;
-	Log("localNoFall: hooked server OnTakeDamage (SDKHooks path)");
-}
-
-// Any server edict index on the listen host. Player path keeps its stricter checks.
-static void* LocalPlayServerEntity(int idx) {
-	if (idx < 1 || idx > 2047) return nullptr;
-	uint8_t* g = (uint8_t*)LocalPlayGetGlobals();
-	if (!g || !PtrCommitted(g + kGlobalsPEdictsOff + 4)) return nullptr;
-	uint8_t* arr = *(uint8_t**)(g + kGlobalsPEdictsOff);
-	if (!arr || !PtrCommitted(arr)) return nullptr;
-	void* ed = arr + idx * kEdictStride;
-	if (!PtrCommitted(ed)) return nullptr;
-	return LocalPlayEdictToEntity(ed);
-}
-
-static float LocalMeleeServerCurTime() {
-	uint8_t* g = (uint8_t*)LocalPlayGetGlobals();
-	if (g && PtrCommitted(g + 0x0C)) {
-		const float t = *(const float*)(g + 0x0C);
-		if (t == t && t > 0.f && t < 1.0e8f)
-			return t;
-	}
-	return EngClientCurTime();
-}
-
-static float LocalMeleeStockRefire(const char* stem) {
-	if (!stem || !stem[0]) return -1.f;
-	struct Row { const char* name; float delay; };
-	static const Row kRows[] = {
-		{"baseball_bat", 0.75f}, {"cricket_bat", 0.80f}, {"crowbar", 0.80f},
-		{"electric_guitar", 1.00f}, {"fireaxe", 1.00f}, {"frying_pan", 0.75f},
-		{"golfclub", 0.75f}, {"katana", 0.80f}, {"knife", 0.80f},
-		{"machete", 0.80f}, {"pitchfork", 0.88f}, {"shovel", 1.00f},
-		{"tonfa", 0.75f}, {"riotshield", 0.80f},
-		{"guitar", 1.00f}, {"pan", 0.75f}, {"bat", 0.75f},
-	};
-	for (const Row& row : kRows) {
-		if (!_stricmp(stem, row.name))
-			return row.delay;
-	}
-	return -1.f;
-}
-
-// Server networked float write with the same change-mark path StartMeleeSwing uses.
-static void LocalMeleeServerWriteFloat(void* ent, int off, float value) {
-	if (!ent || off < 0 || off > 0x4000 || !(value == value)) return;
-	uint8_t* e = (uint8_t*)ent;
-	if (!PtrCommitted(e + off + 4)) return;
-	if (e[0x64]) {
-		e[0x68] |= 1;
-	} else {
-		void** pEdict = (void**)(e + kEntEdictOff);
-		if (PtrCommitted(pEdict) && *pEdict && PtrCommitted(*pEdict))
-			*(uint32_t*)*pEdict |= 0x101u;
-	}
-	*(float*)(e + off) = value;
-}
-
-static int LocalMeleeServerEntIndex(void* ent) {
-	void* ed = LocalPlayEntityToEdict(ent);
-	if (!ed) return 0;
-	uint8_t* g = (uint8_t*)LocalPlayGetGlobals();
-	if (!g || !PtrCommitted(g + kGlobalsPEdictsOff + 4)) return 0;
-	uint8_t* arr = *(uint8_t**)(g + kGlobalsPEdictsOff);
-	if (!arr || !PtrCommitted(arr)) return 0;
-	const ptrdiff_t d = (uint8_t*)ed - arr;
-	if (d < 0 || (d % kEdictStride) != 0) return 0;
-	const int idx = (int)(d / kEdictStride);
-	return (idx >= 1 && idx <= 2047) ? idx : 0;
-}
-
-static float LocalMeleeDelayFromWeapon(void* serverWep, int wepIdx) {
-	if (g_localMeleeGetInfo && serverWep) {
-		using Fn = void*(__thiscall*)(void*);
-		void* info = nullptr;
-		__try {
-			info = ((Fn)g_localMeleeGetInfo)(serverWep);
-		} __except (EXCEPTION_EXECUTE_HANDLER) {
-			info = nullptr;
-		}
-		if (info && PtrCommitted((uint8_t*)info + kMeleeInfoRefireDelay + 4)) {
-			const float d = *(const float*)((const uint8_t*)info + kMeleeInfoRefireDelay);
-			if (d == d && d >= 0.15f && d <= 3.f)
-				return d;
-		}
-	}
-	char stem[32]{};
-	if (wepIdx > 0)
-		TeamHudFillMeleeStem(wepIdx, stem, (int)sizeof(stem));
-	const float stock = LocalMeleeStockRefire(stem[0] ? stem : "knife");
-	return stock > 0.f ? stock : 0.80f;
-}
-
-static void LocalMeleeMirrorClient(int wepIdx, float now, float delay) {
-	void* clientWep = wepIdx > 0 ? EntGet(wepIdx) : nullptr;
-	if (clientWep && EntReadable(clientWep)) {
-		if (g_offNextPrimaryAttack >= 0 && g_offNextPrimaryAttack <= 0x4000)
-			EntWrite(clientWep, g_offNextPrimaryAttack, now + delay);
-		// Keep prediction at normal anim speed; next swing interrupts mid-sequence.
-		if (g_offPlaybackRate >= 0 && g_offPlaybackRate <= 0x4000)
-			EntWrite(clientWep, g_offPlaybackRate, 1.f);
-	}
-	const int local = EngLocal();
-	if (local > 0 && g_offNextAttack >= 0 && g_offNextAttack <= 0x4000) {
-		void* clientPl = EntGet(local);
-		if (clientPl && EntReadable(clientPl))
-			EntWrite(clientPl, g_offNextAttack, now + delay);
-	}
-}
-
-// After StartMeleeSwing: replace sequence-length NextPrimary with script refire_delay.
-// Do not speed playback — dedicated servers allow the next swing to interrupt mid-anim.
-static void LocalMeleeFixAfterSwing(void* serverWep, bool primary) {
-	if (!g_localMeleeHookActive.load(std::memory_order_relaxed) || !primary || !serverWep)
-		return;
-	if (!PtrCommitted((uint8_t*)serverWep + kServerMeleeNextPrimary + 4))
-		return;
-	const float now = LocalMeleeServerCurTime();
-	if (!(now == now) || now <= 0.f) return;
-	const float next = *(const float*)((const uint8_t*)serverWep + kServerMeleeNextPrimary);
-	if (!(next == next)) return;
-	const float rem = next - now;
-	const int wepIdx = LocalMeleeServerEntIndex(serverWep);
-	const float delay = LocalMeleeDelayFromWeapon(serverWep, wepIdx);
-	if (!(delay > 0.05f) || rem <= delay + 0.02f)
-		return;
-	LocalMeleeServerWriteFloat(serverWep, kServerMeleeNextPrimary, now + delay);
-	// Undo any prior rate scaling and keep dedicated-like interrupt timing.
-	LocalMeleeServerWriteFloat(serverWep, kServerAnimPlaybackRate, 1.f);
-	LocalMeleeMirrorClient(wepIdx, now, delay);
-}
-
-using LocalMeleeSwingFn = int(__fastcall*)(void* self, void* edx, void* player, bool primary);
-static int __fastcall Hooked_LocalMeleeStartSwing(void* self, void* edx, void* player, bool primary) {
-	auto* tramp = (LocalMeleeSwingFn)g_localMeleeSwingTramp;
-	const int r = tramp ? tramp(self, edx, player, primary) : 0;
-	LocalMeleeFixAfterSwing(self, primary);
-	return r;
-}
-
-static void LocalMeleeScriptTimingUnhook() {
-	g_localMeleeHookActive.store(false, std::memory_order_relaxed);
-	if (g_localMeleeSwingFn && g_localMeleeServerMod
-		&& GetModuleHandleA("server.dll") == g_localMeleeServerMod
-		&& PtrCommitted(g_localMeleeSwingFn))
-		AfkWrite(g_localMeleeSwingFn, g_localMeleeSwingOrig, kLocalMeleeSwingPatchBytes);
-	g_localMeleeSwingFn = nullptr;
-	g_localMeleeGetInfo = nullptr;
-	g_localMeleeWanted = false;
-	// Keep trampoline memory for process life; server.dll reload reuses or reallocates.
-}
-
-static bool LocalMeleeScriptTimingResolve() {
-	HMODULE mod = GetModuleHandleA("server.dll");
-	if (!mod) return false;
-	if (mod == g_localMeleeServerMod && g_localMeleeSwingFn && g_localMeleeGetInfo
-		&& IsExec(g_localMeleeSwingFn) && IsExec(g_localMeleeGetInfo))
-		return true;
-	g_localMeleeServerMod = mod;
-	g_localMeleeSwingFn = nullptr;
-	g_localMeleeGetInfo = nullptr;
-	// left4dhooks / WeaponHandling windows signature (wildcarded head).
-	const uintptr_t swing = FindPat("server.dll",
-		"55 8B EC 53 56 8B F1 8B 86 ?? ?? ?? ?? 50 B9 ?? ?? ?? ?? E8 ?? ?? ?? ?? 8B");
-	if (!swing || !IsExec((void*)swing)) {
-		Log("localMelee: StartMeleeSwing pattern miss");
-		return false;
-	}
-	const uint8_t* p = (const uint8_t*)swing;
-	// Expect NextPrimary write site uses +0x13F0 on this build.
-	bool sawNext = false;
-	for (int i = 0; i < 0x320; ++i) {
-		if (p[i] == 0xF3 && p[i + 1] == 0x0F && p[i + 2] == 0x11 && p[i + 3] == 0x86) {
-			const int off = *(const int*)(p + i + 4);
-			if (off == kServerMeleeNextPrimary) { sawNext = true; break; }
-		}
-	}
-	if (!sawNext) {
-		Log("localMelee: StartMeleeSwing NextPrimary +0x%X not found — refuse hook",
-			kServerMeleeNextPrimary);
-		return false;
-	}
-	const uintptr_t info = FindPat("server.dll", "0F B7 81 68 14 00 00 50 E8");
-	if (!info || !IsExec((void*)info)) {
-		Log("localMelee: GetMeleeWeaponInfo pattern miss");
-		return false;
-	}
-	g_localMeleeSwingFn = (uint8_t*)swing;
-	g_localMeleeGetInfo = (void*)info;
-	return true;
-}
-
-static bool LocalMeleeScriptTimingHookInstall() {
-	if (!LocalMeleeScriptTimingResolve() || !g_localMeleeSwingFn)
-		return false;
-	if (g_localMeleeSwingFn[0] != 0x55 || g_localMeleeSwingFn[1] != 0x8B || g_localMeleeSwingFn[2] != 0xEC
-		|| g_localMeleeSwingFn[3] != 0x53 || g_localMeleeSwingFn[4] != 0x56
-		|| g_localMeleeSwingFn[5] != 0x8B || g_localMeleeSwingFn[6] != 0xF1) {
-		Log("localMelee: StartMeleeSwing head mismatch");
-		return false;
-	}
-	if (!g_localMeleeSwingTramp) {
-		auto* tramp = (uint8_t*)VirtualAlloc(nullptr, 32, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-		if (!tramp) return false;
-		memcpy(tramp, g_localMeleeSwingFn, kLocalMeleeSwingPatchBytes);
-		tramp[kLocalMeleeSwingPatchBytes] = 0xE9;
-		const intptr_t back = (intptr_t)(g_localMeleeSwingFn + kLocalMeleeSwingPatchBytes)
-			- (intptr_t)(tramp + kLocalMeleeSwingPatchBytes + 5);
-		const int32_t back32 = (int32_t)back;
-		if ((intptr_t)back32 != back) {
-			VirtualFree(tramp, 0, MEM_RELEASE);
-			return false;
-		}
-		memcpy(tramp + kLocalMeleeSwingPatchBytes + 1, &back32, 4);
-		FlushInstructionCache(GetCurrentProcess(), tramp, kLocalMeleeSwingPatchBytes + 5);
-		g_localMeleeSwingTramp = tramp;
-	}
-	memcpy(g_localMeleeSwingOrig, g_localMeleeSwingFn, kLocalMeleeSwingPatchBytes);
-	uint8_t patch[kLocalMeleeSwingPatchBytes]{0xE9};
-	const intptr_t rel = (intptr_t)&Hooked_LocalMeleeStartSwing - (intptr_t)(g_localMeleeSwingFn + 5);
-	const int32_t rel32 = (int32_t)rel;
-	if ((intptr_t)rel32 != rel) return false;
-	memcpy(patch + 1, &rel32, 4);
-	patch[5] = 0x90;
-	patch[6] = 0x90;
-	if (!AfkWrite(g_localMeleeSwingFn, patch, kLocalMeleeSwingPatchBytes))
-		return false;
-	return true;
-}
-
-static void LocalMeleeScriptTimingSync() {
-	static bool s_seenOpt = false;
-	if (s_seenOpt != g_optLocalMeleeScriptTiming) {
-		s_seenOpt = g_optLocalMeleeScriptTiming;
-		g_localMeleeTries = 0;
-		g_localMeleeNext = 0;
-	}
-	if (g_localMeleeMapEdge.exchange(false, std::memory_order_relaxed)) {
-		LocalMeleeScriptTimingUnhook();
-		g_localMeleeTries = 0;
-		g_localMeleeNext = 0;
-	}
-	if (!g_optLocalMeleeScriptTiming) {
-		if (g_localMeleeWanted || g_localMeleeSwingFn) LocalMeleeScriptTimingUnhook();
-		return;
-	}
-	if (g_localMeleeHookActive.load(std::memory_order_relaxed) && g_localMeleeSwingFn
-		&& g_localMeleeSwingFn[0] == 0xE9)
-		return;
-	if (g_localMeleeTries >= 8) return;
-	const DWORD now = GetTickCount();
-	if (g_localMeleeNext && (LONG)(now - g_localMeleeNext) < 0) return;
-	const bool host = ListenDetectHost() && g_engine && EngInGame() && !EngDrawingLoading()
-		&& GetModuleHandleA("server.dll");
-	if (!host) {
-		if (g_localMeleeSwingFn || g_localMeleeWanted) LocalMeleeScriptTimingUnhook();
-		else g_localMeleeHookActive.store(false, std::memory_order_relaxed);
-		return;
-	}
-	++g_localMeleeTries;
-	g_localMeleeNext = now + 500;
-	if (!LocalMeleeScriptTimingHookInstall()) return;
-	g_localMeleeWanted = true;
-	g_localMeleeHookActive.store(true, std::memory_order_relaxed);
-	g_localMeleeTries = 8;
-	Log("localMelee: hooked StartMeleeSwing (script refire_delay)");
-}
-
-// Paint: install/remove the listen-host StartMeleeSwing hook; closed path is O(1).
-static void LocalMeleeScriptTimingPump() {
-	LocalMeleeScriptTimingSync();
-}
 
 static bool LocalPlayIsModelPrecached(const char* model) {
 	if (!model || !model[0]) return false;
@@ -7038,7 +5395,7 @@ static bool LocalPlayPrecacheModel(const char* model) {
 	return idx > 0 || LocalPlayIsModelPrecached(model);
 }
 
-static void LocalPlayPrecacheAllSurvivors(const char* why) {
+void LocalPlayPrecacheAllSurvivors(const char* why) {
 	if (!g_optLocalCharChange) return;
 	static const char* kModels[] = {
 		"models/survivors/survivor_gambler.mdl",
@@ -7061,7 +5418,7 @@ static void LocalPlayPrecacheAllSurvivors(const char* why) {
 	if (now - s_lastTry < 500 && why && strcmp(why, "force") != 0)
 		return;
 	s_lastTry = now;
-	ListenCvarWriteInt("precache_all_survivors", 1);
+	ListenLocalCvarWriteInt("precache_all_survivors", 1);
 	int ok = 0, did = 0;
 	for (int i = 0; i < 8; ++i) {
 		if (LocalPlayIsModelPrecached(kModels[i])) { ++ok; continue; }
@@ -7266,6 +5623,8 @@ static void LocalPlayOnCharBotSwap(void* ev, bool playerTookBot) {
 		Log("localplay: bot_player_replace -> reapply char prop=%d", g_charWantProp);
 	}
 }
+
+static void LocalPlayClearHpTrack();
 
 static void LocalPlayResetHpLives() {
 	memset(g_hpMax, 0, sizeof(g_hpMax));
@@ -8108,7 +6467,7 @@ static void ClientUxPaintDmgNums() {
 	}
 }
 
-static void LocalPlayRestore(const char* why) {
+void LocalPlayRestore(const char* why) {
 	g_offSurvCharServer = -1;
 	g_charCommandPending.store(-1, std::memory_order_release);
 	// HP bar is client UX now — do not clear it when leaving listen-host localplay.
@@ -8118,7 +6477,7 @@ static void LocalPlayRestore(const char* why) {
 		Log("localplay: restored (%s)", why);
 }
 
-static void LocalPlaySync(const char* why) {
+void LocalPlaySync(const char* why) {
 	if (!ListenDetectHost()) {
 		LocalPlayRestore(why ? why : "not-host");
 		return;
@@ -8132,18 +6491,6 @@ static void LocalPlaySync(const char* why) {
 		why ? why : "?", g_optLocalCharChange ? 1 : 0);
 }
 
-static bool ListenIsHost() {
-	return g_listenHost.load(std::memory_order_relaxed);
-}
-
-static int ListenEngineTickGuess() {
-	if (g_hostTickInterval && PtrCommitted(g_hostTickInterval)) {
-		const float v = *g_hostTickInterval;
-		if (v >= 0.007f && v <= 0.05f)
-			return (int)(1.f / v + 0.5f);
-	}
-	return 30;
-}
 
 static int ListenCycleTick(int cur) {
 	if (cur == 0) return 30;
@@ -9775,13 +8122,9 @@ static bool __fastcall Hooked_ServerLevelInit(void* ecx, void* edx,
 	const char* map, const char* ents, const char* oldLevel, const char* landmark,
 	bool loadGame, bool background) {
 	g_fastLoadLocalTransitionPending.store(false, std::memory_order_release);
-	g_listenMapHost.store(true, std::memory_order_relaxed);
-	g_localNoFallMapEdge.store(true, std::memory_order_relaxed);
-	g_localMeleeMapEdge.store(true, std::memory_order_relaxed);
 	FastLoadBeginLocalReady(background);
 	Log("listen: ServerGameDLL LevelInit map=%s (this process is host)", map ? map : "?");
-	if (g_run.load(std::memory_order_relaxed) && ListenOptsWanted())
-		ListenApplyServerBoot("server-levelinit");
+	ListenLocalNotifyServerLevelInit();
 	const bool loaded = !g_origServerLevelInit || g_origServerLevelInit(ecx, edx, map, ents, oldLevel, landmark, loadGame, background);
 	if (!loaded) skload::EndLocalReadyDelay();
 	g_fastLoadLocalLevel.store(loaded && !background, std::memory_order_relaxed);
@@ -9802,25 +8145,15 @@ static void __fastcall Hooked_ServerLevelShutdown(void* ecx, void* edx) {
 	if (g_run.load(std::memory_order_relaxed) && GetCurrentThreadId()==skload::g_ownerThread.load(std::memory_order_relaxed)
 		&& skload::g_localTransitionWait.owned)
 		skload::g_localTransitionWait.End(GetModuleHandleA("server.dll"));
-	if (g_run.load(std::memory_order_relaxed)) {
-		ListenCsEnsure();
-		EnterCriticalSection(&g_listenCs);
-		if (g_optLocalTick != 0)
-			ListenWriteHostTick(g_optLocalTick, false);
-		LeaveCriticalSection(&g_listenCs);
-	}
+	if (g_run.load(std::memory_order_relaxed))
+		ListenLocalNotifyServerLevelShutdown();
 	if (g_origServerLevelShutdown)
 		g_origServerLevelShutdown(ecx, edx);
 	if (g_run.load(std::memory_order_relaxed)) skload::EndLocalReadyDelay();
-	g_listenMapHost.store(false, std::memory_order_relaxed);
-	g_localNoFallMapEdge.store(true, std::memory_order_relaxed);
-	g_localMeleeMapEdge.store(true, std::memory_order_relaxed);
-	g_listenServerSimLive.store(false, std::memory_order_relaxed);
-	g_listenSimPrevTick.store(-1, std::memory_order_relaxed);
-	g_listenHost.store(false, std::memory_order_relaxed);
+
 }
 
-static void EnsureServerGameHooks() {
+void EnsureServerGameHooks() {
 	if (!g_run.load(std::memory_order_relaxed)) return;
 	if (!GetModuleHandleA("server.dll")) return;
 	if (!g_hookServerLevelInit)
@@ -10394,7 +8727,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	SurfFillFlush();
 	SurfDrawColorInvalidate();
 	if (g_run.load(std::memory_order_relaxed)) {
-		LocalMeleeScriptTimingPump(); // Listen-host melee script cooldown; closed path is O(1).
+		ListenLocalMeleeScriptTimingPump(); // Listen-host melee script cooldown; closed path is O(1).
 	}
 	renderProbe.OrigBegin();
 	if (g_origEnginePaint)
@@ -10415,7 +8748,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	SupplyScanPump(); // Same thread. Off and idle are O(1); outlines share the campaign owner.
 	AlarmCarGlowPump(); // SkeetoScript armed alarm-car outlines; closed path is O(1).
 	ClientPerfPump(); // SkeetoScript client perf preset ConVars; throttled pin/restore.
-	LocalNoFallSync();
+	ListenLocalNoFallSync();
 	MapHudMissionPump((g_optMapHud || TabBoardEnabled() || g_chapStatsSettings.enabled || EscUiWantsMapInfo()) && SkeetoFeaturesOn() && g_paintInGame.load(std::memory_order_relaxed) ? ReadMpGamemode() : nullptr);
 	FastLoadGamePump(); // Main/Paint-only configuration; closed path is O(1).
 	SiPresenceHudPumpReset();
@@ -13576,7 +11909,7 @@ static void HandleLookupProve() {
 }
 
 // True when the serial-checked slot may be used on this call.
-static bool HandleLookupUsable() {
+bool HandleLookupUsable() {
 	if (!HandleLookupOnPaintThread()) return false;
 	if (g_handleLookupList != g_entlist) {
 		g_handleLookupList = g_entlist;
@@ -18491,17 +16824,8 @@ static const SupplyScanMenuItem* SupplyScanMenuItemAt(int subpage, int digit) {
 	return index >= 0 && index < SupplyScanMenuCount() ? &kSupplyScanMenuItems[index] : nullptr;
 }
 
-struct SupplyScanKindDef {
-	int weaponId;
-	const char* cls;
-	const char* cls2;
-	uint8_t group;
-	uint8_t cat;
-	UiId nameId;
-	const wchar_t* name;
-	const char* stem = nullptr;
-};
-static const SupplyScanKindDef kSupplyScanKinds[] = {
+#include "skeeto_clientux_scan_kinds.h"
+const SupplyScanKindDef kSupplyScanKinds[kSupplyScanKindCount] = {
 	{12, "CFirstAidKit", nullptr, 0, 0, UiId::RadarItem1, L"医疗包"},
 	{24, "CItemDefibrillator", nullptr, 0, 0, UiId::RadarItem2, L"电击器"},
 	{15, "CPainPills", nullptr, 0, 0, UiId::RadarItem3, L"止痛药"},
@@ -21919,7 +20243,7 @@ static void MenuPaintEngine() {
 						else if (g_optLocalTick == 128) tickName = L"128";
 						swprintf_s(buf, 192, UiText(UiId::LocalListenTickRow,L"[%d] Tick 【%s】"), digit, tickName);
 						line(y, host ? cText : cMuted, buf); y += lh;
-						const int eng = ListenEngineTickGuess();
+						const int eng = ListenLocalEngineTickGuess();
 						if (g_optLocalTick == 0)
 							y = SurfWrapDesign(y, host ? cHint : cMuted,
 								UiText(UiId::Text_2baeb012, L"    不改:完全不碰 tick/速率,可与本地插件共存.档位 不改/30/60/100/128"), MenuHintGap());
@@ -30214,9 +28538,9 @@ static void LocalPlaySetCharChangeEnabled(bool enabled, const char* why) {
 		return;
 	}
 	static const char* kPrecache[] = { "precache_all_survivors", nullptr };
-	ListenRestoreNamed(kPrecache);
-	ListenCvarSnap* precache = ListenSnapFind("precache_all_survivors");
-	if (precache) precache->saved = false;
+	static const char* kPrecacheOff[] = { "precache_all_survivors", nullptr };
+	ListenLocalRestoreNamed(kPrecacheOff);
+	ListenLocalSnapForget("precache_all_survivors");
 	g_charCommandPending.store(-1, std::memory_order_release);
 	g_charWantProp = -1;
 	g_charWantModel[0] = 0;
@@ -32270,15 +30594,12 @@ static void MenuProcessKeyImpl(int digit) {
 			return;
 		case LocalListenMenuAction::ToggleNoFall:
 			g_optLocalNoFall = !g_optLocalNoFall;
-			g_localNoFallTries = 0;
-			g_localNoFallNext = 0;
+			ListenLocalOnNoFallMenuToggle();
 			Log("menu: localNoFall=%d", g_optLocalNoFall ? 1 : 0);
 			break;
 		case LocalListenMenuAction::ToggleMeleeScriptTiming:
 			g_optLocalMeleeScriptTiming = !g_optLocalMeleeScriptTiming;
-			g_localMeleeTries = 0;
-			g_localMeleeNext = 0;
-			if (!g_optLocalMeleeScriptTiming) LocalMeleeScriptTimingUnhook();
+			ListenLocalOnMeleeScriptMenuToggle(g_optLocalMeleeScriptTiming);
 			Log("menu: localMeleeScriptTiming=%d", g_optLocalMeleeScriptTiming ? 1 : 0);
 			break;
 		case LocalListenMenuAction::TogglePausable:
@@ -39975,406 +38296,6 @@ static int EntIndexOf(void* ent) {
 	return -1;
 }
 
-// Campaign outline ownership begin
-// Game/Paint only. No retained entity pointer: restore resolves the complete
-// handle (including serial). Each field is restored only while still ours.
-using CampaignSetGlowTypeFn = void(__thiscall*)(void*, int);
-static CampaignSetGlowTypeFn g_campaignSetGlowType = nullptr;
-static RecvVarProxyFn g_campaignGlowColorProxy = nullptr;
-static int g_campaignGlowOffset = -1, g_campaignGlowTypeOffset = -1;
-static int g_campaignOwnedCount = 0;
-struct CampaignOutlineSlot {
-	int handle = 0, kind = 0;
-	int before[4]{}, written[4]{}; // type, range, rangeMin, color
-};
-
-static void CampaignOutlineWriteColor(void* entity, int color) {
-	// Native RecvProxy also refreshes CGlowProperty's normalized RGB cache.
-	// Writing only m_glowColorOverride leaves that cache black/stale.
-	RecvProxyDataPod value{}; value.valueInt = color;
-	g_campaignGlowColorProxy(&value, (uint8_t*)entity + g_campaignGlowOffset,
-		(uint8_t*)entity + g_campaignGlowTypeOffset + 12);
-}
-
-static void CampaignOutlineRestore(CampaignOutlineSlot& slot) {
-	if (!slot.handle) return;
-	void* entity = EntFromHandle(slot.handle);
-	int current[4]{};
-	if (entity && EntReadBlock(entity, g_campaignGlowTypeOffset, current, sizeof(current))) {
-		for (int i = 1; i < 3; ++i)
-			if (current[i] == slot.written[i]) EntWrite(entity, g_campaignGlowTypeOffset + i * 4, slot.before[i]);
-		if (current[3] == slot.written[3]) CampaignOutlineWriteColor(entity, slot.before[3]);
-		if (current[0] == slot.written[0])
-			g_campaignSetGlowType((uint8_t*)entity + g_campaignGlowOffset, slot.before[0]);
-	}
-	slot = {}; --g_campaignOwnedCount;
-}
-
-static bool CampaignOutlineAcquire(CampaignOutlineSlot& slot, void* entity,
-	int handle, int kind, int color, int range) {
-	int before[4]{};
-	if (!EntReadBlock(entity, g_campaignGlowTypeOffset, before, sizeof(before)) || before[0] != 0)
-		return false; // Do not replace a server/another plugin's existing glow.
-	slot = {}; slot.handle = handle; slot.kind = kind; ++g_campaignOwnedCount;
-	memcpy(slot.before, before, sizeof(before));
-	slot.written[0] = 3; slot.written[1] = range; slot.written[2] = 0; slot.written[3] = color;
-	for (int i = 1; i < 3; ++i) {
-		if (!EntWrite(entity, g_campaignGlowTypeOffset + i * 4, slot.written[i])) {
-			CampaignOutlineRestore(slot); return false;
-		}
-	}
-	CampaignOutlineWriteColor(entity, color);
-	g_campaignSetGlowType((uint8_t*)entity + g_campaignGlowOffset, slot.written[0]);
-	return true;
-}
-// Campaign outline ownership end
-
-static constexpr int kCampaignCarCap = 24, kCampaignWitchCap = 8, kCampaignTankCap = 8;
-static constexpr int kCampaignLaserCap = 8;
-static constexpr int kCampaignBossOutlineRange = 32767; // Tank/Witch/laser: no client distance gate; glow field still needs a map-scale range
-static int g_campaignLaserModelKey = -1;
-static CampaignOutlineSlot g_campaignCars[kCampaignCarCap], g_campaignWitches[kCampaignWitchCap], g_campaignTanks[kCampaignTankCap];
-static CampaignOutlineSlot g_campaignLasers[kCampaignLaserCap];
-static constexpr int kSupplyScanGlowRange = 8192;
-struct SupplyScanSlot { CampaignOutlineSlot glow; DWORD offAt = 0; float dist2 = 0.f; uint8_t group = 0; };
-static SupplyScanSlot g_supplyScanSlots[kSupplyScanSlotMax];
-static int g_supplyScanOwned = 0;
-static DWORD g_supplyScanPulseAt = 0, g_supplyScanReadyAt = 0, g_supplyScanNextAt = 0;
-static int g_supplyScanCursor = 33;
-static bool g_supplyScanCovering = false;
-static int g_supplyScanCoverLeft = 0;
-static unsigned g_supplyScanClassEpoch = 0;
-static ClientClass* g_supplyScanCc[40]{};
-static uint8_t g_supplyScanCcGroup[40]{};
-static int g_supplyScanCcWeaponOwnerOff[40]{}; // per-class m_hOwner, -1 if absent
-static int g_supplyScanCcN = 0;
-static int g_supplyScanSpawnWeaponOff = -1;
-static ClientClass* g_campaignCarClass = nullptr;
-static ClientClass* g_campaignWitchClass = nullptr;
-static int g_campaignOriginOffset = -1;
-static int g_campaignTankGlowOffset = -1;
-static int g_campaignWitchRagdollOffset = -1;
-static bool g_campaignOutlineResolved = false;
-static DWORD g_campaignNextAt = 0;
-static unsigned g_campaignSeenEpoch = 0;
-static int g_campaignDiscoverCursor = 33;
-
-static constexpr int kInteractScanCap = 96;
-static constexpr int kInteractScanKind = 7;
-static DWORD g_interactScanPulseAt = 0, g_interactScanReadyAt = 0, g_interactScanNextAt = 0;
-static int g_interactScanCursor = 33;
-static bool g_interactScanCovering = false;
-static int g_interactScanCoverLeft = 0;
-static int g_interactScanOwned = 0;
-static unsigned g_interactScanClassEpoch = 0;
-static ClientClass* g_interactScanCc[16]{};
-static int g_interactScanCcN = 0;
-struct InteractScanSlot { CampaignOutlineSlot glow; DWORD offAt = 0; float dist2 = 0.f; };
-static InteractScanSlot g_interactScanSlots[kInteractScanCap];
-
-static int CampaignOutlineHandle(void* entity) {
-	using GetRef = const unsigned long*(__thiscall*)(void*);
-	auto fn = (GetRef)VGet(entity, 2);
-	int handle = 0;
-	if (!fn || !IsExec((void*)fn) || !skmem::Copy(&handle, fn(entity), sizeof(handle))) return 0;
-	return handle != -1 && EntFromHandle(handle) == entity ? handle : 0;
-}
-
-static void SupplyScanDropSlot(SupplyScanSlot& slot, bool restore) {
-	if (!slot.glow.handle) return;
-	if (restore) CampaignOutlineRestore(slot.glow);
-	else { slot.glow = {}; --g_campaignOwnedCount; }
-	slot.offAt = 0;
-	slot.dist2 = 0.f;
-	slot.group = 0;
-	if (g_supplyScanOwned > 0) --g_supplyScanOwned;
-}
-
-static void SupplyScanClear(bool restore) {
-	for (auto& slot : g_supplyScanSlots) SupplyScanDropSlot(slot, restore);
-	g_supplyScanPulseAt = 0;
-	g_supplyScanArm = false;
-	g_supplyScanRelease = false;
-	g_supplyScanOwned = 0;
-	g_supplyScanCovering = false;
-	g_supplyScanCoverLeft = 0;
-}
-
-static void InteractScanClear(bool restore);
-
-static void CampaignOutlineClearGroups(bool restore) {
-	for (auto& slot : g_campaignCars) { if (restore) CampaignOutlineRestore(slot); else slot = {}; }
-	for (auto& slot : g_campaignWitches) { if (restore) CampaignOutlineRestore(slot); else slot = {}; }
-	for (auto& slot : g_campaignTanks) { if (restore) CampaignOutlineRestore(slot); else slot = {}; }
-	for (auto& slot : g_campaignLasers) { if (restore) CampaignOutlineRestore(slot); else slot = {}; }
-}
-
-static void CampaignOutlineClear(bool restore) {
-	CampaignOutlineClearGroups(restore);
-	SupplyScanClear(restore);
-	InteractScanClear(restore);
-	AlarmCarGlowClear(restore);
-	g_campaignOwnedCount = 0;
-}
-
-static bool CampaignOutlineResolve() {
-	if (g_campaignOutlineResolved) return !g_campaignOutlineRejected;
-	g_campaignOutlineResolved = true;
-	void* client = GetIface("client.dll", "VClient016");
-	if (!client) { g_campaignOutlineRejected = true; return false; }
-	using GetClasses = ClientClass*(__thiscall*)(void*);
-	for (auto* cc = ((GetClasses)VGet(client, 7))(client); cc; cc = cc->next) {
-		if (!cc->name || !cc->table) continue;
-		if (!strcmp(cc->name, "CPhysicsProp")) {
-			g_campaignCarClass = cc;
-			g_campaignTankGlowOffset = FindOffset(cc->table, "m_hasTankGlow");
-		}
-		if (!strcmp(cc->name, "Witch")) {
-			g_campaignWitchClass = cc;
-			g_campaignWitchRagdollOffset = FindOffset(cc->table, "m_bClientSideRagdoll");
-		}
-		if (!strcmp(cc->name, "CBaseEntity")) {
-			g_campaignOriginOffset = FindOffset(cc->table, "m_vecOrigin");
-			g_campaignGlowOffset = FindOffset(cc->table, "m_Glow");
-			g_campaignGlowTypeOffset = FindOffset(cc->table, "m_iGlowType");
-			const bool layout = g_campaignGlowTypeOffset == g_campaignGlowOffset + 4
-				&& FindOffset(cc->table, "m_nGlowRange") == g_campaignGlowTypeOffset + 4
-				&& FindOffset(cc->table, "m_nGlowRangeMin") == g_campaignGlowTypeOffset + 8
-				&& FindOffset(cc->table, "m_glowColorOverride") == g_campaignGlowTypeOffset + 12;
-			if (!layout) g_campaignOutlineRejected = true;
-		}
-	}
-	// Verified current x86 client.dll SHA256 c0a8e1e88f7312db11bcfd4b0ec574d224a34b2d9a615d6088b28335eeb4af1f:
-	// 10109a20 SetGlowType registers/removes CGlowProperty; 101094d0 type 2
-	// uses native LOS (100150d0 -> 10012d30), type 3 unconditionally enables.
-	// 101098a0 color RecvProxy writes +10 and refreshes +18/+1c/+20 RGB;
-	// validate its exact native body instead of calling a foreign proxy chain.
-	uintptr_t hits[2]{};
-	if (CountPat("client.dll", "55 8B EC 8B 45 08 8B 48 04 8B 45 0C 8B 55 10 F3 0F 10 05 ?? ?? ?? ?? 89 0A 0F B6 48 10", hits, 2) == 1)
-		g_campaignGlowColorProxy = (RecvVarProxyFn)hits[0];
-	if (CountPat("client.dll", "55 8B EC 53 8B 5D 08 56 57 8B F9 39 5F 04 8D 77 04 74 0D 8B 46 FC 8B 10 8D 4E FC 56 FF D2", hits, 2) == 1)
-		g_campaignSetGlowType = (CampaignSetGlowTypeFn)hits[0];
-	g_campaignOutlineRejected = g_campaignOutlineRejected || !g_campaignSetGlowType || !g_campaignGlowColorProxy
-		|| g_campaignOriginOffset < 0 || g_campaignGlowOffset < 0 || !g_campaignCarClass || !g_campaignWitchClass
-		|| g_campaignTankGlowOffset < 0 || g_campaignWitchRagdollOffset < 0;
-	Log("campaign outline: native=%p glow=%d type=%d ready=%d",
-		g_campaignSetGlowType, g_campaignGlowOffset, g_campaignGlowTypeOffset,
-		!g_campaignOutlineRejected);
-	return !g_campaignOutlineRejected;
-}
-
-static bool CampaignOutlineWitchAlive(void* entity) {
-	uint8_t ragdoll = 0;
-	return EntRead(entity, g_campaignWitchRagdollOffset, &ragdoll) && !ragdoll;
-}
-
-static bool CampaignOutlineTankProp(void* entity) {
-	// Same client flag vanilla uses to outline props a Tank can punch.
-	// Model names are not the rule: ordinary cars and non-vehicle props qualify.
-	uint8_t glow = 0;
-	return EntRead(entity, g_campaignTankGlowOffset, &glow) && glow != 0;
-}
-
-static bool CampaignOutlineLaserSight(void* entity) {
-	// World pickup only: stock model, still drawable, not held. Mounted sights are another entity.
-	if (g_campaignLaserModelKey <= 0) return false;
-	short model = 0;
-	int effects = 0;
-	unsigned owner = 0;
-	if (!EntRead(entity, g_offModelIndex, &model)
-		|| !EntRead(entity, g_offEffects, &effects)
-		|| !EntRead(entity, g_offOwnerEntity, &owner))
-		return false;
-	if ((effects & kEfNoDraw) || (owner != 0 && owner != ~0u)) return false;
-	return (model & 0xffff) == g_campaignLaserModelKey;
-}
-
-static void InteractScanDropSlot(InteractScanSlot& slot, bool restore) {
-	if (!slot.glow.handle) return;
-	if (restore) CampaignOutlineRestore(slot.glow);
-	else { slot.glow = {}; --g_campaignOwnedCount; }
-	slot.offAt = 0;
-	slot.dist2 = 0.f;
-	if (g_interactScanOwned > 0) --g_interactScanOwned;
-}
-
-static void InteractScanClear(bool restore) {
-	for (auto& slot : g_interactScanSlots) InteractScanDropSlot(slot, restore);
-	g_interactScanPulseAt = 0;
-	g_interactScanArm = false;
-	g_interactScanRelease = false;
-	g_interactScanOwned = 0;
-	g_interactScanCovering = false;
-	g_interactScanCoverLeft = 0;
-}
-
-static void InteractScanBindClasses() {
-	const unsigned epoch = g_campaignMapEpoch.load(std::memory_order_relaxed);
-	if (g_interactScanClassEpoch == epoch) return;
-	g_interactScanClassEpoch = epoch;
-	g_interactScanCcN = 0;
-	void* client = GetIface("client.dll", "VClient016");
-	if (!client) return;
-	using GetClasses = ClientClass*(__thiscall*)(void*);
-	auto fn = (GetClasses)VGet(client, 7);
-	if (!fn || !IsExec((void*)fn)) return;
-	static const char* kNames[] = {
-		"CBaseButton", "CScriptBaseButton", "CButtonTimed",
-		"CBaseDoor", "CPropDoorRotating", "CPropDoorRotatingCheckpoint",
-		"CDynamicProp", "CPhysicsProp", "CBreakableProp",
-	};
-	for (auto* cc = fn(client); cc && g_interactScanCcN < (int)_countof(g_interactScanCc); cc = cc->next) {
-		if (!cc->name) continue;
-		for (const char* name : kNames) {
-			if (!strcmp(cc->name, name)) {
-				g_interactScanCc[g_interactScanCcN++] = cc;
-				break;
-			}
-		}
-	}
-}
-
-static bool InteractScanIsClass(ClientClass* cc) {
-	for (int i = 0; i < g_interactScanCcN; ++i)
-		if (g_interactScanCc[i] == cc) return true;
-	return false;
-}
-
-static void SupplyScanDrawGrid(void* local, DWORD now, DWORD pulseAt, int radius);
-
-static void InteractScanPump() {
-	// Paint only. Closed/idle are O(1). Pulse reuses CampaignOutline glow ownership.
-	// Sound/FX share Supply Scan toggles and the same scan.wav / sweep drawer.
-	if (!g_optInteractScan) {
-		if (g_interactScanOwned) InteractScanClear(true);
-		else { g_interactScanPulseAt = 0; g_interactScanArm = false; g_interactScanRelease = false; }
-		return;
-	}
-	if (!g_interactScanRelease && !g_interactScanArm && !g_interactScanPulseAt && !g_interactScanOwned)
-		return;
-	if (g_interactScanRelease) { InteractScanClear(true); return; }
-	if (!g_engine || !EngInGame() || EngDrawingLoading() || !SkeetoFeaturesOn()) {
-		if (g_interactScanOwned) InteractScanClear(false);
-		else g_interactScanPulseAt = 0;
-		return;
-	}
-	void* local = EntGet(EngLocal());
-	int team = 0; uint8_t life = 1;
-	if (!EntRead(local, g_offTeam, &team) || team != 2
-		|| !EntRead(local, g_offLifeState, &life) || life != 0) {
-		if (g_interactScanOwned) InteractScanClear(true);
-		else { g_interactScanPulseAt = 0; g_interactScanArm = false; }
-		return;
-	}
-	const DWORD now = GetTickCount();
-	if (g_interactScanArm) {
-		g_interactScanArm = false;
-		if (!g_interactScanReadyAt || (LONG)(now - g_interactScanReadyAt) >= 0) {
-			if (g_interactScanOwned || g_interactScanPulseAt)
-				InteractScanClear(true);
-			g_interactScanPulseAt = now;
-			g_interactScanReadyAt = now + 750;
-			g_interactScanCursor = 33;
-			g_interactScanCovering = false;
-			g_interactScanCoverLeft = 0;
-			if (g_optSupplyScanSound)
-				EngEmitLocalSfxBus("skeeto/scan/scan.wav", 1.f, SfxEmitBus::ClientUx);
-		}
-	}
-	if (g_optSupplyScanFx && g_interactScanPulseAt)
-		SupplyScanDrawGrid(local, now, g_interactScanPulseAt, g_interactScanRadius);
-	if (!g_interactScanPulseAt && !g_interactScanOwned) return;
-	if (g_interactScanNextAt && (LONG)(now - g_interactScanNextAt) < 0) return;
-	g_interactScanNextAt = now + 50;
-	if (!CampaignOutlineResolve()) return;
-	const int color = (int)AcidOutlineColorRgb(g_interactScanColor);
-	const int radius = g_interactScanRadius;
-	const float radius2 = (float)radius * (float)radius;
-	const DWORD holdMs = (DWORD)g_interactScanHoldSec * 1000u;
-	for (auto& slot : g_interactScanSlots) {
-		if (!slot.glow.handle) continue;
-		void* entity = EntFromHandle(slot.glow.handle);
-		int current[4]{};
-		if (!entity || (LONG)(now - slot.offAt) >= 0
-			|| !EntReadBlock(entity, g_campaignGlowTypeOffset, current, sizeof(current))) {
-			InteractScanDropSlot(slot, true);
-			continue;
-		}
-		const bool stillOurs = current[3] == slot.glow.written[3] || current[0] == slot.glow.written[0];
-		const bool released = current[0] == slot.glow.before[0] && current[3] == slot.glow.before[3];
-		if (!stillOurs && !released) { InteractScanDropSlot(slot, true); continue; }
-		if (current[1] != radius)
-			EntWrite(entity, g_campaignGlowTypeOffset + 4, radius);
-		if (current[2] != 0)
-			EntWrite(entity, g_campaignGlowTypeOffset + 8, 0);
-		if (current[3] != color)
-			CampaignOutlineWriteColor(entity, color);
-		if (current[0] != 3 && g_campaignSetGlowType)
-			g_campaignSetGlowType((uint8_t*)entity + g_campaignGlowOffset, 3);
-		slot.glow.written[0] = 3;
-		slot.glow.written[1] = radius;
-		slot.glow.written[2] = 0;
-		slot.glow.written[3] = color;
-	}
-	bool discovering = g_interactScanPulseAt
-		&& (LONG)(now - (g_interactScanPulseAt + holdMs)) < 0
-		&& !(g_interactScanCovering && g_interactScanCoverLeft <= 0);
-	if (discovering && HandleLookupUsable()) {
-		InteractScanBindClasses();
-		float eye[3]{};
-		const bool haveEye = (g_campaignOriginOffset >= 0
-			&& EntReadBlock(local, g_campaignOriginOffset, eye, sizeof(eye)))
-			|| LocalEyePos(eye);
-		if (haveEye && g_interactScanCcN > 0) {
-			const int highest = EntHighestIndex();
-			const int hi = highest < 2047 ? highest : 2047;
-			if (!g_interactScanCovering) {
-				g_interactScanCovering = true;
-				g_interactScanCoverLeft = hi >= 33 ? hi - 32 : 0;
-			}
-			for (int n = 0; n < 160 && hi >= 33 && g_interactScanCoverLeft > 0; ++n) {
-				if (g_interactScanCursor > hi) g_interactScanCursor = 33;
-				const int index = g_interactScanCursor++;
-				--g_interactScanCoverLeft;
-				ClientClass* cc = EntClientClass(index);
-				if (!InteractScanIsClass(cc)) continue;
-				void* entity = EntGet(index);
-				if (!entity) continue;
-				float origin[3]{};
-				if (g_campaignOriginOffset < 0
-					|| !EntReadBlock(entity, g_campaignOriginOffset, origin, sizeof(origin)))
-					continue;
-				float dist2 = 0.f;
-				for (int a = 0; a < 3; ++a) { float d = origin[a] - eye[a]; dist2 += d * d; }
-				if (dist2 > radius2) continue;
-				const int handle = CampaignOutlineHandle(entity);
-				if (!handle) continue;
-				InteractScanSlot* free = nullptr;
-				InteractScanSlot* farthest = nullptr;
-				for (auto& slot : g_interactScanSlots) {
-					if (slot.glow.handle == handle) { free = nullptr; farthest = nullptr; break; }
-					if (!slot.glow.handle) { if (!free) free = &slot; continue; }
-					if (!farthest || slot.dist2 > farthest->dist2) farthest = &slot;
-				}
-				if (!free && farthest && dist2 < farthest->dist2) {
-					InteractScanDropSlot(*farthest, true);
-					free = farthest;
-				}
-				if (!free) continue;
-				if (!CampaignOutlineAcquire(free->glow, entity, handle, kInteractScanKind, color, radius))
-					continue;
-				free->offAt = g_interactScanPulseAt + holdMs;
-				free->dist2 = dist2;
-				++g_interactScanOwned;
-			}
-		}
-	}
-	if (g_interactScanPulseAt && !discovering && !g_interactScanOwned) {
-		constexpr DWORD kInteractScanFxLife = 1400 + 420 + 420;
-		if ((LONG)(now - g_interactScanPulseAt) >= (LONG)kInteractScanFxLife)
-			g_interactScanPulseAt = 0;
-	}
-}
 
 // SkeetoScript armed alarm-car glow. prop_car_alarm shares CPhysicsProp with ordinary
 // physics props; identify via props_vehicles glass child → moveparent. Client RecvTable
@@ -40392,12 +38313,12 @@ static DWORD g_alarmCarNextAt = 0;
 static int g_alarmCarCursor = 33;
 static unsigned g_alarmCarSeenEpoch = 0;
 
-static void AlarmCarGlowClear(bool restore) {
+void AlarmCarGlowClear(bool restore) {
 	for (int i = 0; i < kAlarmCarCap; ++i) {
 		auto& slot = g_alarmCarSlots[i];
 		if (!slot.handle) { g_alarmCarGlassHandle[i] = 0; continue; }
 		if (restore) CampaignOutlineRestore(slot);
-		else { slot = {}; if (g_campaignOwnedCount > 0) --g_campaignOwnedCount; }
+		else { CampaignOutlineForgetSlot(slot); }
 		g_alarmCarGlassHandle[i] = 0;
 	}
 	g_alarmCarOwned = 0;
@@ -40451,10 +38372,10 @@ static bool AlarmCarGlowResolve() {
 			g_alarmCarMoveParentOff = FindOffset(cc->table, "moveparent");
 	}
 	g_alarmCarGlowApproxArmed = g_alarmCarDisabledOff < 0;
-	if (!g_alarmCarDynClass || g_alarmCarMoveParentOff < 0 || !g_campaignCarClass) {
+	if (!g_alarmCarDynClass || g_alarmCarMoveParentOff < 0 || !CampaignOutlineCarClass()) {
 		g_alarmCarGlowRejected = true;
 		Log("alarm car glow: reject dyn=%p moveparent=%d phys=%p",
-			g_alarmCarDynClass, g_alarmCarMoveParentOff, g_campaignCarClass);
+			g_alarmCarDynClass, g_alarmCarMoveParentOff, CampaignOutlineCarClass());
 		return false;
 	}
 	Log("alarm car glow: ready disabledOff=%d approx=%d",
@@ -40560,20 +38481,20 @@ static void AlarmCarGlowPump() {
 		void* entity = EntFromHandle(slot.handle);
 		int current[4]{};
 		bool keep = false;
-		if (entity && EntReadBlock(entity, g_campaignGlowTypeOffset, current, sizeof(current))) {
+		if (entity && EntReadBlock(entity, CampaignOutlineGlowTypeOffset(), current, sizeof(current))) {
 			const bool stillOurs = current[3] == slot.written[3] || current[0] == slot.written[0];
 			const bool released = current[0] == slot.before[0] && current[3] == slot.before[3];
 			if ((stillOurs || released)
 				&& AlarmCarGlowGlassStillArmed(g_alarmCarGlassHandle[i], slot.handle)) {
 				keep = true;
 				if (current[1] != range)
-					EntWrite(entity, g_campaignGlowTypeOffset + 4, range);
+					EntWrite(entity, CampaignOutlineGlowTypeOffset() + 4, range);
 				if (current[2] != 0)
-					EntWrite(entity, g_campaignGlowTypeOffset + 8, 0);
+					EntWrite(entity, CampaignOutlineGlowTypeOffset() + 8, 0);
 				if (current[3] != color)
 					CampaignOutlineWriteColor(entity, color);
-				if (current[0] != 3 && g_campaignSetGlowType)
-					g_campaignSetGlowType((uint8_t*)entity + g_campaignGlowOffset, 3);
+				if (current[0] != 3)
+					CampaignOutlineInvokeSetGlowType((uint8_t*)entity + CampaignOutlineGlowOffset(), 3);
 				slot.written[0] = 3;
 				slot.written[1] = range;
 				slot.written[2] = 0;
@@ -40606,7 +38527,7 @@ static void AlarmCarGlowPump() {
 		if (!AlarmCarGlowIsAlarmGlass(path)) continue;
 		void* car = EntFromHandle(parentHandle);
 		const int carIdx = EntIndexFromHandle(parentHandle);
-		if (!car || carIdx <= 0 || EntClientClass(carIdx) != g_campaignCarClass) continue;
+		if (!car || carIdx <= 0 || EntClientClass(carIdx) != CampaignOutlineCarClass()) continue;
 		const int handle = CampaignOutlineHandle(car);
 		if (!handle) continue;
 		const int glassHandle = CampaignOutlineHandle(glass);
@@ -40624,616 +38545,6 @@ static void AlarmCarGlowPump() {
 	}
 }
 
-static void CampaignOutlinePump() {
-	// Driver-only, Paint thread: off path is O(1). At 5 Hz: <=32 roster slots
-	// when Tank props or Tank bodies are enabled, <=48 owned campaign targets and
-	// 128 discovery indices; no worker/hook/new entity. Laser sights share this pump.
-	if (!g_optCampaignTankPropOutline && !g_optCampaignWitchOutline && !g_optCampaignTankBodyOutline
-		&& !g_optLaserSightOutline && !g_campaignOwnedCount) {
-		return;
-	}
-	const unsigned epoch = g_campaignMapEpoch.load(std::memory_order_relaxed);
-	if (g_campaignSeenEpoch != epoch) {
-		CampaignOutlineClear(false); // Old map: never restore into a new map, even if handles repeat.
-		g_campaignSeenEpoch = epoch; g_campaignDiscoverCursor = 33; g_campaignNextAt = 0;
-		g_campaignLaserModelKey = -1; // Precache string index is per map.
-	}
-	if (!g_engine || !EngInGame()) { if (g_campaignOwnedCount) CampaignOutlineClear(false); return; }
-	const DWORD now = GetTickCount();
-	if (g_campaignNextAt && (LONG)(now - g_campaignNextAt) < 0) return;
-	g_campaignNextAt = now + 200;
-	if (!HandleLookupUsable()) return; // No index-only fallback for ownership/restoration.
-	if (g_campaignRoundReset.exchange(false, std::memory_order_acq_rel)) {
-		CampaignOutlineClear(true);
-		g_campaignDiscoverCursor = 33; g_campaignNextAt = 0;
-	}
-	const char* mode = ReadMpGamemode();
-	void* local = EntGet(EngLocal()); int team = 0; uint8_t life = 1;
-	const bool loading = EngDrawingLoading();
-	const bool playing = SkeetoFeaturesOn() && !loading && !g_hudPostMissionQuiet
-		&& !g_optPauseSampling
-		&& EntRead(local, g_offTeam, &team) && team == 2 && EntRead(local, g_offLifeState, &life) && life == 0;
-	// Hide-all world HUD releases campaign outlines only. Supply/interact scans keep their slots.
-	const bool survivor = playing && !g_optHideAllWorldHud;
-	if (!playing) {
-		// Loading/teardown: drop ownership without SetGlowType writes. Restoring into
-		// entities the client is destroying races the glow manager (client.dll+0x109541).
-		if (g_campaignOwnedCount) CampaignOutlineClear(!loading);
-		return;
-	}
-	if (!survivor) { CampaignOutlineClearGroups(true); return; }
-	const bool campaign = mode && (!_stricmp(mode, "coop") || !_stricmp(mode, "realism"));
-	if (!CampaignOutlineResolve()) return;
-	if (g_optLaserSightOutline && g_campaignLaserModelKey <= 0)
-		g_campaignLaserModelKey = LaserRoundModelKey(); // Paint, at most once per 200 ms until precache answers.
-	float localOrigin[3]{};
-	if (!EntReadBlock(local, g_campaignOriginOffset, localOrigin, sizeof(localOrigin))) return;
-	auto within = [&](void* entity, int range) {
-		float origin[3]{};
-		if (!EntReadBlock(entity, g_campaignOriginOffset, origin, sizeof(origin))) return false;
-		float d = 0.f; for (int i = 0; i < 3; ++i) { float v = origin[i] - localOrigin[i]; d += v * v; }
-		return d <= (float)range * (float)range;
-	};
-	auto acquire = [&](auto& slots, void* entity, int handle, int kind, int color, int range) {
-		CampaignOutlineSlot* free = nullptr;
-		for (auto& slot : slots) { if (slot.handle == handle) return; if (!slot.handle && !free) free = &slot; }
-		if (free) CampaignOutlineAcquire(*free, entity, handle, kind, color, range);
-	};
-	uint32_t tankSlots = 0;
-	bool tankPresent = false;
-	const int tankBodyColor = (int)AcidOutlineColorRgb(g_campaignTankBodyColor);
-	if (campaign && (g_optCampaignTankPropOutline || g_optCampaignTankBodyOutline)) for (int i = 1; i <= 32; ++i) {
-		void* entity = EntGet(i); int zombie = 0, hp = 0, teamNum = 0; uint8_t alive = 1, ghost = 1, incap = 1;
-		if (EntRead(entity, g_offZombieClass, &zombie) && zombie == 8
-			&& EntRead(entity, g_offTeam, &teamNum) && teamNum == 3
-			&& EntRead(entity, g_offHealth, &hp) && hp > 0
-			&& EntRead(entity, g_offLifeState, &alive) && alive == 0
-			&& EntRead(entity, g_offIsGhost, &ghost) && !ghost
-			&& EntRead(entity, g_offIsIncapacitated, &incap) && !incap) {
-			tankPresent = true;
-			tankSlots |= uint32_t(1) << (i - 1);
-			if (g_optCampaignTankBodyOutline) {
-				const int handle = CampaignOutlineHandle(entity);
-				if (handle) acquire(g_campaignTanks, entity, handle, 3, tankBodyColor, kCampaignBossOutlineRange);
-			}
-		}
-	}
-	auto refresh = [&](auto& slots, bool wanted, int color) {
-		for (auto& slot : slots) {
-			if (!slot.handle) continue;
-			void* entity = EntFromHandle(slot.handle);
-			if (!entity) { slot = {}; --g_campaignOwnedCount; continue; }
-			const int slotRange = (slot.kind == 2 || slot.kind == 3 || slot.kind == 4) ? kCampaignBossOutlineRange
-				: g_campaignOutlineRange;
-			int current[4]{};
-			const bool inRange = (slot.kind == 2 || slot.kind == 3 || slot.kind == 4) || within(entity, slotRange);
-			if (!wanted || !inRange || !EntReadBlock(entity, g_campaignGlowTypeOffset, current, sizeof(current))
-				|| memcmp(current, slot.written, sizeof(current)) != 0
-				|| current[1] != slotRange || current[3] != color
-				|| (slot.kind == 1 && !CampaignOutlineTankProp(entity))
-				|| (slot.kind == 2 && !CampaignOutlineWitchAlive(entity))
-				|| (slot.kind == 4 && !CampaignOutlineLaserSight(entity))
-				|| (slot.kind == 3 && !(tankSlots & (uint32_t(1) << ((slot.handle & 0xFFF) - 1)))))
-				CampaignOutlineRestore(slot);
-		}
-	};
-	const int propColor = (int)AcidOutlineColorRgb(g_campaignTankPropColor);
-	const int witchColor = (int)AcidOutlineColorRgb(g_campaignWitchColor);
-	const int laserColor = (int)AcidOutlineColorRgb(5);
-	const bool wantProps = campaign && g_optCampaignTankPropOutline && tankPresent;
-	const bool wantWitch = campaign && g_optCampaignWitchOutline;
-	refresh(g_campaignCars, wantProps, propColor);
-	refresh(g_campaignWitches, wantWitch, witchColor);
-	refresh(g_campaignTanks, campaign && g_optCampaignTankBodyOutline, tankBodyColor);
-	refresh(g_campaignLasers, g_optLaserSightOutline, laserColor);
-	if (!wantProps && !wantWitch && !g_optLaserSightOutline) return;
-	const int highest = EntHighestIndex();
-	const int hi = highest < 2047 ? highest : 2047;
-	for (int n = 0; n < 128 && hi >= 33; ++n) {
-		if (g_campaignDiscoverCursor > hi) g_campaignDiscoverCursor = 33;
-		const int index = g_campaignDiscoverCursor++;
-		ClientClass* cc = EntClientClass(index);
-		const bool witch = wantWitch && cc == g_campaignWitchClass;
-		const bool prop = wantProps && cc == g_campaignCarClass;
-		const bool laser = g_optLaserSightOutline && g_campaignLaserModelKey > 0 && LaserRoundIsUpgradeClass(cc);
-		if (!witch && !prop && !laser) continue;
-		void* entity = EntGet(index); if (!entity) continue;
-		const int handle = CampaignOutlineHandle(entity); if (!handle) continue;
-		if (laser) {
-			if (!CampaignOutlineLaserSight(entity)) continue;
-			acquire(g_campaignLasers, entity, handle, 4, laserColor, kCampaignBossOutlineRange);
-		} else if (witch) {
-			if (!CampaignOutlineWitchAlive(entity)) continue;
-			acquire(g_campaignWitches, entity, handle, 2, witchColor, kCampaignBossOutlineRange);
-		} else {
-			if (!within(entity, g_campaignOutlineRange) || !CampaignOutlineTankProp(entity)) continue;
-			acquire(g_campaignCars, entity, handle, 1, propColor, g_campaignOutlineRange);
-		}
-	}
-}
-
-static int SupplyScanKindByClass(const char* name) {
-	if (!name) return -1;
-	if (!strcmp(name, "CWeaponSpawn")) return 255;
-	for (int i = 0; i < kSupplyScanKindCount; ++i) {
-		if (kSupplyScanKinds[i].cls && !strcmp(name, kSupplyScanKinds[i].cls)) return i;
-		if (kSupplyScanKinds[i].cls2 && !strcmp(name, kSupplyScanKinds[i].cls2)) return i;
-	}
-	return -1;
-}
-
-static int SupplyScanKindByWeaponId(int id) {
-	if (id == 54) id = 22;
-	for (int i = 0; i < kSupplyScanKindCount; ++i)
-		if (kSupplyScanKinds[i].weaponId && kSupplyScanKinds[i].weaponId == id) return i;
-	return -1;
-}
-
-static bool SupplyScanHasToken(const char* base, const char* stem) {
-	const size_t n = strlen(stem);
-	for (const char* p = base; *p; ++p)
-		if (_strnicmp(p, stem, n) == 0) return true;
-	return false;
-}
-
-static bool SupplyScanStemIn(const char* base, const char* stem) {
-	if (!base || !stem || !stem[0]) return false;
-	if (SupplyScanHasToken(base, stem)) return true;
-	if (!_stricmp(stem, "golfclub")) return SupplyScanHasToken(base, "golf_club");
-	if (!_stricmp(stem, "riotshield")) return SupplyScanHasToken(base, "riot_shield");
-	if (!_stricmp(stem, "baseball_bat")) return SupplyScanHasToken(base, "w_bat");
-	return false;
-}
-
-static int SupplyScanMeleeKind(void* ent) {
-	if (!ent || g_offModelIndex < 0 || g_offModelIndex > 0x4000) return -1;
-	int modelIndex = 0;
-	if (!EntRead(ent, g_offModelIndex, &modelIndex) || modelIndex <= 0) return -1;
-	const char* path = TeamHudModelNameInner(modelIndex, true);
-	if (!path || !path[0]) return -1;
-	int best = -1;
-	size_t bestLen = 0;
-	for (int i = 0; i < kSupplyScanKindCount; ++i) {
-		const char* stem = kSupplyScanKinds[i].stem;
-		if (!stem || !SupplyScanStemIn(path, stem)) continue;
-		const size_t n = strlen(stem);
-		if (n > bestLen) { best = i; bestLen = n; }
-	}
-	return best;
-}
-
-static bool SupplyScanKindEnabled(int kind) {
-	if ((unsigned)kind >= (unsigned)kSupplyScanKindCount) return false;
-	const unsigned cat = kSupplyScanKinds[kind].cat;
-	if (cat > 4 || (g_supplyScanCatGate & (1u << cat)) == 0) return false;
-	return (g_supplyScanFilter & (1ull << kind)) != 0;
-}
-
-static void SupplyScanBindClasses() {
-	const unsigned epoch = g_campaignMapEpoch.load(std::memory_order_relaxed);
-	if (g_supplyScanClassEpoch == epoch) return;
-	g_supplyScanClassEpoch = epoch;
-	g_supplyScanCcN = 0;
-	g_supplyScanSpawnWeaponOff = -1;
-	void* client = GetIface("client.dll", "VClient016");
-	if (!client) return;
-	using GetClasses = ClientClass*(__thiscall*)(void*);
-	auto fn = (GetClasses)VGet(client, 7);
-	if (!fn || !IsExec((void*)fn)) return;
-	for (auto* cc = fn(client); cc && g_supplyScanCcN < (int)_countof(g_supplyScanCc); cc = cc->next) {
-		const int kind = SupplyScanKindByClass(cc->name);
-		if (kind < 0) continue;
-		g_supplyScanCc[g_supplyScanCcN] = cc;
-		g_supplyScanCcGroup[g_supplyScanCcN] = (uint8_t)kind;
-		g_supplyScanCcWeaponOwnerOff[g_supplyScanCcN] =
-			(cc->table) ? FindOffset(cc->table, "m_hOwner") : -1;
-		++g_supplyScanCcN;
-		if (kind == 255 && cc->table)
-			g_supplyScanSpawnWeaponOff = FindOffset(cc->table, "m_weaponID");
-		if (g_offModelIndex < 0 && cc->table)
-			g_offModelIndex = FindOffset(cc->table, "m_nModelIndex");
-	}
-}
-
-static int SupplyScanGroupOf(ClientClass* cc) {
-	for (int i = 0; i < g_supplyScanCcN; ++i)
-		if (g_supplyScanCc[i] == cc) return g_supplyScanCcGroup[i];
-	return -1;
-}
-
-static int SupplyScanWeaponOwnerOff(ClientClass* cc) {
-	for (int i = 0; i < g_supplyScanCcN; ++i)
-		if (g_supplyScanCc[i] == cc) return g_supplyScanCcWeaponOwnerOff[i];
-	return -1;
-}
-
-bool EntNetDormant(int index) {
-	// IClientNetworkable::IsDormant is slot 7 on the supported L4D2 client ABI.
-	void* net = EntNetworkable(index);
-	if (!net) return true;
-	using Fn = bool(__thiscall*)(void*);
-	auto fn = (Fn)VGet(net, 7);
-	if (!fn || !IsExec((void*)fn)) return false;
-	__try {
-		return fn(net);
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		return true;
-	}
-}
-
-static bool SupplyScanWorldItem(void* entity, int index, int weaponOwnerOff) {
-	// Match navigation item availability: no owner, no NODRAW, real model.
-	// Depleted CWeaponSpawn often keeps its origin with model 0; outlining that
-	// is the "air glow where the pickup used to be" bug after a later scan.
-	int effects = 0;
-	unsigned owner = 0;
-	short model = 0;
-	if (!entity || g_offEffects < 0 || g_offOwnerEntity < 0 || g_offModelIndex < 0)
-		return false;
-	if (index > 0 && EntNetDormant(index)) return false;
-	if (!EntRead(entity, g_offEffects, &effects)
-		|| !EntRead(entity, g_offOwnerEntity, &owner)
-		|| !EntRead(entity, g_offModelIndex, &model))
-		return false;
-	if ((effects & kEfNoDraw) || (owner != 0 && owner != ~0u)) return false;
-	if (model == 0 || model == -1) return false;
-	if (weaponOwnerOff >= 0) {
-		unsigned weaponOwner = 0;
-		if (!EntRead(entity, weaponOwnerOff, &weaponOwner)) return false;
-		if (weaponOwner != 0 && weaponOwner != ~0u) return false;
-	}
-	return true;
-}
-
-static bool SupplyScanProject(const float* world, float* outSx, float* outSy, int sw, int sh);
-
-static void SupplyScanDrawRing(const float* center, float radius, int segs, int sw, int sh) {
-	if (radius < 12.f) return;
-	const int n = segs < 48 ? segs : 48;
-	float sx[49], sy[49];
-	bool ok[49];
-	const float step = 6.2831853f / (float)n;
-	for (int i = 0; i <= n; ++i) {
-		const float t = (float)(i % n) * step;
-		float p[3] = { center[0] + cosf(t) * radius, center[1] + sinf(t) * radius, center[2] };
-		ok[i] = SupplyScanProject(p, &sx[i], &sy[i], sw, sh);
-	}
-	for (int i = 0; i < n; ++i) {
-		if (!ok[i] || !ok[i + 1]) continue;
-		SurfLine((int)sx[i], (int)sy[i], (int)sx[i + 1], (int)sy[i + 1]);
-	}
-}
-
-static bool SupplyScanProject(const float* world, float* outSx, float* outSy, int sw, int sh) {
-	using MatFn = const float*(__thiscall*)(void*);
-	static MatFn s_getM = nullptr;
-	if (!g_engine || !world || !outSx || !outSy) return false;
-	if (!s_getM) {
-		s_getM = (MatFn)VGet(g_engine, kEngWorldToScreenMatrix);
-		if (!s_getM || !IsExec((void*)s_getM)) { s_getM = nullptr; return false; }
-	}
-	const float* m = s_getM(g_engine);
-	if (!m) return false;
-	const float x = world[0], y = world[1], z = world[2];
-	const float w = m[12] * x + m[13] * y + m[14] * z + m[15];
-	if (w < 0.001f) return false;
-	const float inv = 1.f / w;
-	const float nx = (m[0] * x + m[1] * y + m[2] * z + m[3]) * inv;
-	const float ny = (m[4] * x + m[5] * y + m[6] * z + m[7]) * inv;
-	*outSx = (sw * 0.5f) + (0.5f * nx * sw);
-	*outSy = (sh * 0.5f) - (0.5f * ny * sh);
-	return *outSx > -2000.f && *outSx < sw + 2000.f && *outSy > -2000.f && *outSy < sh + 2000.f;
-}
-
-static void SupplyScanDrawTicks(const float* center, float radius, int sw, int sh) {
-	constexpr int kTicks = 8;
-	const float step = 6.2831853f / (float)kTicks;
-	for (int i = 0; i < kTicks; ++i) {
-		const float t = (float)i * step;
-		const float c = cosf(t), s = sinf(t);
-		float bottom[3] = { center[0] + c * radius, center[1] + s * radius, center[2] };
-		float top[3] = { bottom[0], bottom[1], bottom[2] + 48.f };
-		float bx, by, tx, ty;
-		if (!SupplyScanProject(bottom, &bx, &by, sw, sh) || !SupplyScanProject(top, &tx, &ty, sw, sh))
-			continue;
-		SurfLine((int)bx, (int)by, (int)tx, (int)ty);
-	}
-}
-
-static bool SupplyScanSpokeTip(const float* center, float angle, float radius, int sw, int sh,
-	float* x1, float* y1) {
-	const float c = cosf(angle), s = sinf(angle);
-	float tip[3] = { center[0] + c * radius, center[1] + s * radius, center[2] };
-	return SupplyScanProject(tip, x1, y1, sw, sh);
-}
-
-static bool SupplyScanFootHub(const float* feet, float* sx, float* sy, int sw, int sh) {
-	if (SupplyScanProject(feet, sx, sy, sw, sh)) return true;
-	float ang[3]{};
-	EngGetViewAngles(ang);
-	const float yaw = ang[1] * 0.0174532925f;
-	const float fx = cosf(yaw), fy = sinf(yaw);
-	for (int step = 1; step <= 16; ++step) {
-		const float d = (float)step * 8.f;
-		float p[3] = { feet[0] + fx * d, feet[1] + fy * d, feet[2] };
-		if (SupplyScanProject(p, sx, sy, sw, sh)) return true;
-	}
-	return false;
-}
-
-static void SupplyScanDrawGrid(void* local, DWORD now, DWORD pulseAt, int radius) {
-	// Visual only. Spokes leave the center; rings stay after the front passes.
-	// Shared by Supply Scan and Interactable Item Scan; pulseAt/radius are per caller.
-	if (!pulseAt || radius < 12) return;
-	const DWORD travel = 1400, hold = 420, fade = 420;
-	const DWORD life = travel + hold + fade;
-	const DWORD elapsed = now - pulseAt;
-	if (elapsed > life) return;
-	float reveal = 1.f;
-	int alpha = 200;
-	if (elapsed < travel)
-		reveal = (float)elapsed / (float)travel;
-	else if (elapsed > travel + hold)
-		alpha = (int)(200 * (fade - (elapsed - travel - hold)) / fade);
-	if (alpha < 8) return;
-	float origin[3]{};
-	if (g_offOrigin < 0 || !EntReadBlock(local, g_offOrigin, origin, sizeof(origin))) {
-		if (!LocalEyePos(origin)) return;
-		float view[3]{ 0.f, 0.f, 62.f };
-		if (g_offViewOffset >= 0 && g_offViewOffset <= 0x4000)
-			EntReadBlock(local, g_offViewOffset, view, sizeof(view));
-		origin[2] -= view[2];
-	}
-	float center[3] = { origin[0], origin[1], origin[2] };
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh) || sw < 80 || sh < 80) return;
-	const float full = (float)radius;
-	const float front = full * reveal;
-	float hubX = 0.f, hubY = 0.f;
-	const bool hub = SupplyScanFootHub(center, &hubX, &hubY, sw, sh);
-	// Bound DrawLine traffic: each SurfLine is an immediate surface call. Dense
-	// rings plus a second arm while outlines are still live is what frozen the game.
-	if (front >= 16.f && hub) {
-		constexpr int kSpokes = 16;
-		const float step = 6.2831853f / (float)kSpokes;
-		for (int i = 0; i < kSpokes; ++i) {
-			const bool major = (i % 4) == 0;
-			const int spokeA = major ? (alpha * 4) / 5 : alpha / 3;
-			if (spokeA < 8) continue;
-			float x1 = 0.f, y1 = 0.f;
-			if (!SupplyScanSpokeTip(center, (float)i * step, front, sw, sh, &x1, &y1)) continue;
-			SurfColor(major ? 168 : 72, major ? 236 : 178, major ? 246 : 208, spokeA);
-			SurfLine((int)hubX, (int)hubY, (int)x1, (int)y1);
-		}
-	}
-	float rings[8]{};
-	int ringN = 0;
-	static const float kNear[] = { 80.f, 190.f, 380.f, 700.f };
-	for (float radius : kNear) {
-		if (radius >= full - 32.f) break;
-		rings[ringN++] = radius;
-	}
-	const float outer[] = { full * 0.65f, full };
-	for (float radius : outer) {
-		if (ringN && radius < rings[ringN - 1] + 48.f) continue;
-		if (ringN < 8) rings[ringN++] = radius;
-	}
-	bool frontDrawn = false;
-	for (int i = 0; i < ringN; ++i) {
-		const float ringR = rings[i];
-		if (ringR > front + 12.f) break;
-		if (fabsf(ringR - front) <= 24.f) {
-			SurfColor(226, 255, 255, alpha);
-			SupplyScanDrawRing(center, ringR, 24, sw, sh);
-			SupplyScanDrawTicks(center, ringR, sw, sh);
-			frontDrawn = true;
-		} else {
-			const bool major = (i % 2) == 1;
-			const int ringA = major ? alpha / 2 : alpha / 3;
-			if (ringA < 8) continue;
-			SurfColor(major ? 110 : 64, major ? 210 : 168, major ? 230 : 198, ringA);
-			SupplyScanDrawRing(center, ringR, major ? 24 : 20, sw, sh);
-		}
-	}
-	if (!frontDrawn && front >= 12.f) {
-		SurfColor(226, 255, 255, alpha);
-		SupplyScanDrawRing(center, front, 24, sw, sh);
-		SupplyScanDrawTicks(center, front, sw, sh);
-	}
-}
-
-static void SupplyScanHudPublish() {
-	g_supplyScanHudLive = g_optSupplyScanHud && g_supplyScanPulseAt != 0 && g_supplyScanHudKinds > 0;
-}
-
-static void SupplyScanPump() {
-	// Paint thread only. Closed and idle (option on, no pulse) return before any entity work.
-	if (!g_optSupplyScan) {
-		g_supplyScanHudKinds = 0;
-		if (g_supplyScanOwned) SupplyScanClear(true);
-		else { g_supplyScanPulseAt = 0; g_supplyScanArm = false; g_supplyScanRelease = false; }
-		SupplyScanHudPublish();
-		return;
-	}
-	// Idle: no key, no sweep, no outlines. Do not read the pawn or walk entities.
-	if (!g_supplyScanRelease && !g_supplyScanArm && !g_supplyScanPulseAt && !g_supplyScanOwned) {
-		SupplyScanHudPublish();
-		return;
-	}
-	if (g_supplyScanRelease) { SupplyScanClear(true); g_supplyScanHudKinds = 0; SupplyScanHudPublish(); return; }
-	if (!g_engine || !EngInGame() || EngDrawingLoading() || !SkeetoFeaturesOn()) {
-		if (g_supplyScanOwned) SupplyScanClear(false);
-		else g_supplyScanPulseAt = 0;
-		g_supplyScanHudKinds = 0;
-		SupplyScanHudPublish();
-		return;
-	}
-	void* local = EntGet(EngLocal());
-	int team = 0; uint8_t life = 1;
-	if (!EntRead(local, g_offTeam, &team) || team != 2
-		|| !EntRead(local, g_offLifeState, &life) || life != 0) {
-		if (g_supplyScanOwned) SupplyScanClear(true);
-		else { g_supplyScanPulseAt = 0; g_supplyScanArm = false; }
-		g_supplyScanHudKinds = 0;
-		SupplyScanHudPublish();
-		return;
-	}
-	const DWORD now = GetTickCount();
-	if (g_supplyScanArm) {
-		g_supplyScanArm = false;
-		// Cooldown only. A live pulse is cleared and restored first so mash starts
-		// one clean scan instead of stacking outline work or being ignored.
-		if (!g_supplyScanReadyAt || (LONG)(now - g_supplyScanReadyAt) >= 0) {
-			if (g_supplyScanOwned || g_supplyScanPulseAt)
-				SupplyScanClear(true);
-			g_supplyScanPulseAt = now;
-			g_supplyScanReadyAt = now + 750;
-			g_supplyScanCursor = 33;
-			g_supplyScanCovering = false;
-			g_supplyScanCoverLeft = 0;
-			memset(g_supplyScanHudSeen, 0, sizeof g_supplyScanHudSeen);
-			memset(g_supplyScanHudCount, 0, sizeof g_supplyScanHudCount);
-			g_supplyScanHudKinds = 0;
-			if (g_optSupplyScanSound)
-				EngEmitLocalSfxBus("skeeto/scan/scan.wav", 1.f, SfxEmitBus::ClientUx);
-		}
-	}
-	if (g_optSupplyScanFx && g_supplyScanPulseAt)
-		SupplyScanDrawGrid(local, now, g_supplyScanPulseAt, g_supplyScanRadius);
-	if (!g_supplyScanPulseAt && !g_supplyScanOwned) { SupplyScanHudPublish(); return; }
-	if (g_supplyScanNextAt && (LONG)(now - g_supplyScanNextAt) < 0) { SupplyScanHudPublish(); return; }
-	g_supplyScanNextAt = now + 50;
-	const int slotLimit = g_supplyScanSlotLimit < kSupplyScanSlotMin ? kSupplyScanSlotMin
-		: g_supplyScanSlotLimit > kSupplyScanSlotMax ? kSupplyScanSlotMax : g_supplyScanSlotLimit;
-	while (g_supplyScanOwned > slotLimit) {
-		SupplyScanSlot* farthest = nullptr;
-		for (auto& slot : g_supplyScanSlots) {
-			if (!slot.glow.handle) continue;
-			if (!farthest || slot.dist2 > farthest->dist2) farthest = &slot;
-		}
-		if (!farthest) break;
-		SupplyScanDropSlot(*farthest, true);
-	}
-
-	for (auto& slot : g_supplyScanSlots) {
-		if (!slot.glow.handle) continue;
-		void* entity = EntFromHandle(slot.glow.handle);
-		const int index = slot.glow.handle & 0xFFF;
-		const int group = slot.group < 4 ? slot.group : 0;
-		const int color = (int)AcidOutlineColorRgb(g_supplyScanColor[group]);
-		int current[4]{};
-		if (!entity || (LONG)(now - slot.offAt) >= 0
-			|| !SupplyScanWorldItem(entity, index, SupplyScanWeaponOwnerOff(EntClientClass(index)))
-			|| !EntReadBlock(entity, g_campaignGlowTypeOffset, current, sizeof(current))) {
-			SupplyScanDropSlot(slot, true);
-			continue;
-		}
-		// Type 3 is the same through-wall glow as laser sights. A networked update
-		// can clear type and color together; that slot is still ours until offAt.
-		const bool stillOurs = current[3] == slot.glow.written[3] || current[0] == slot.glow.written[0];
-		const bool released = current[0] == slot.glow.before[0] && current[3] == slot.glow.before[3];
-		if (!stillOurs && !released) { SupplyScanDropSlot(slot, true); continue; }
-		if (current[1] != kSupplyScanGlowRange)
-			EntWrite(entity, g_campaignGlowTypeOffset + 4, kSupplyScanGlowRange);
-		if (current[2] != 0)
-			EntWrite(entity, g_campaignGlowTypeOffset + 8, 0);
-		if (current[3] != color)
-			CampaignOutlineWriteColor(entity, color);
-		if (current[0] != 3 && g_campaignSetGlowType)
-			g_campaignSetGlowType((uint8_t*)entity + g_campaignGlowOffset, 3);
-		slot.glow.written[0] = 3;
-		slot.glow.written[1] = kSupplyScanGlowRange;
-		slot.glow.written[2] = 0;
-		slot.glow.written[3] = color;
-	}
-	const int radius = g_supplyScanRadius;
-	const float radius2 = (float)radius * (float)radius;
-	const DWORD holdMs = (DWORD)g_supplyScanHoldSec * 1000u;
-	bool discovering = g_supplyScanPulseAt
-		&& (LONG)(now - (g_supplyScanPulseAt + holdMs)) < 0
-		&& !(g_supplyScanCovering && g_supplyScanCoverLeft <= 0);
-	if (discovering && HandleLookupUsable() && CampaignOutlineResolve()) {
-		SupplyScanBindClasses();
-		float eye[3]{};
-		const bool haveEye = (g_campaignOriginOffset >= 0
-			&& EntReadBlock(local, g_campaignOriginOffset, eye, sizeof(eye)))
-			|| LocalEyePos(eye);
-		if (haveEye) {
-			const int highest = EntHighestIndex();
-			const int hi = highest < 2047 ? highest : 2047;
-			if (!g_supplyScanCovering) {
-				g_supplyScanCovering = true;
-				g_supplyScanCoverLeft = hi >= 33 ? hi - 32 : 0;
-			}
-			for (int n = 0; n < 160 && hi >= 33 && g_supplyScanCoverLeft > 0; ++n) {
-				if (g_supplyScanCursor > hi) g_supplyScanCursor = 33;
-				const int index = g_supplyScanCursor++;
-				--g_supplyScanCoverLeft;
-				ClientClass* cc = EntClientClass(index);
-				int kind = SupplyScanGroupOf(cc);
-				if (kind < 0) continue;
-				void* entity = EntGet(index);
-				if (!entity) continue;
-				if (kind == 255) {
-					int id = 0;
-					if (g_supplyScanSpawnWeaponOff < 0 || !EntRead(entity, g_supplyScanSpawnWeaponOff, &id)) continue;
-					kind = SupplyScanKindByWeaponId(id);
-				}
-				if (kind >= 0 && kSupplyScanKinds[kind].stem)
-					kind = SupplyScanMeleeKind(entity);
-				if (!SupplyScanKindEnabled(kind)) continue;
-				const int group = kSupplyScanKinds[kind].group;
-				if (!SupplyScanWorldItem(entity, index, SupplyScanWeaponOwnerOff(cc))) continue;
-				float origin[3]{};
-				if (g_campaignOriginOffset < 0 || !EntReadBlock(entity, g_campaignOriginOffset, origin, sizeof(origin)))
-					continue;
-				float dist2 = 0.f;
-				for (int a = 0; a < 3; ++a) { float d = origin[a] - eye[a]; dist2 += d * d; }
-				if (dist2 > radius2) continue;
-				if (g_optSupplyScanHud && index >= 0 && index < 2048 && kind >= 0 && kind < kSupplyScanKindCount) {
-					const unsigned byte = (unsigned)index >> 3;
-					const unsigned bit = 1u << (index & 7);
-					if (!(g_supplyScanHudSeen[byte] & bit)) {
-						g_supplyScanHudSeen[byte] |= (uint8_t)bit;
-						if (g_supplyScanHudCount[kind] < 999) {
-							if (!g_supplyScanHudCount[kind]) ++g_supplyScanHudKinds;
-							++g_supplyScanHudCount[kind];
-						}
-					}
-				}
-				const int handle = CampaignOutlineHandle(entity);
-				if (!handle) continue;
-				bool already = false;
-				SupplyScanSlot* freeSlot = nullptr;
-				SupplyScanSlot* farthest = nullptr;
-				for (auto& slot : g_supplyScanSlots) {
-					if (slot.glow.handle == handle) { already = true; break; }
-					if (!slot.glow.handle) { if (!freeSlot) freeSlot = &slot; continue; }
-					if (!farthest || slot.dist2 > farthest->dist2) farthest = &slot;
-				}
-				if (already) continue;
-				if (g_supplyScanOwned >= slotLimit) {
-					if (!(farthest && dist2 + 4096.f < farthest->dist2)) continue;
-					SupplyScanDropSlot(*farthest, true);
-					freeSlot = farthest;
-				}
-				if (!freeSlot) continue;
-				const int color = (int)AcidOutlineColorRgb(g_supplyScanColor[group]);
-				if (!CampaignOutlineAcquire(freeSlot->glow, entity, handle, 5, color, kSupplyScanGlowRange)) continue;
-				freeSlot->offAt = now + holdMs;
-				freeSlot->dist2 = dist2;
-				freeSlot->group = (uint8_t)group;
-				++g_supplyScanOwned;
-			}
-		}
-	}
-	if (g_supplyScanPulseAt && !discovering && !g_supplyScanOwned) {
-		constexpr DWORD kSupplyScanFxLife = 1400 + 420 + 420;
-		if ((LONG)(now - g_supplyScanPulseAt) >= (LONG)kSupplyScanFxLife)
-			g_supplyScanPulseAt = 0;
-	}
-	SupplyScanHudPublish();
-}
 
 static void SupplyScanHudPaint() {
 	const bool preview = HudMenuPage(kMenuPageSupplyScanHud)
@@ -44059,7 +41370,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 		RegisterSkeetoBackgroundVolumeConVar();
 		RegisterSkeetoAudioMixerConVars();
 		RegisterSkeetoMenuCommand();
-		ListenCsEnsure();
+		ListenLocalCsEnsure();
 		FxHpCsEnsure();
 		Log("menu: Win32 overlay (GDI); [ key or: bind <key> skeeto_menu");
 
