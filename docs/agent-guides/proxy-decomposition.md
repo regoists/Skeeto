@@ -16,7 +16,7 @@
 | `bus_physical` / `bus_expanded_tu` | `skeeto_client_runtime.cpp` 物理行数 / 按同一口径展开 | **48,925 / 48,925** | 主度量，随完整模块迁出降至 ≤12k 级 |
 | `bridge` | `skeeto_proxy_bridge.h` | 引擎与 Surface 各有契约头。已清理无外部消费者的声明及模块头中的重复声明，菜单与部分共享状态仍经桥接 | 只留跨 TU 内核符号 |
 
-检查结构进度时，以 `bus_expanded_tu` 为主，并记录每次迁出的状态、入口、清理及设置归属。基线 `1afbe27` 的 proxy 为 71,156 个物理行，核心 DLL 编译源从 12 个增至 91 个。度量脚本展开匹配的 `.inc`。主菜单首页绘制和动作分发已独立编译。按该脚本口径，主运行文件的功能 `.inc` 已全部迁出。`build.bat` 通过 MSBuild 追踪编译和链接输入，核心源清单在 `Skeeto.Core.vcxproj`。
+检查结构进度时，以 `bus_expanded_tu` 为主，并记录每次迁出的状态、入口、清理及设置归属。基线 `1afbe27` 的 proxy 为 71,156 个物理行，核心 DLL 编译源从 12 个增至 92 个。度量脚本展开匹配的 `.inc`。主菜单首页绘制和动作分发已独立编译。按该脚本口径，主运行文件的功能 `.inc` 已全部迁出。`build.bat` 通过 MSBuild 追踪编译和链接输入，核心源清单在 `Skeeto.Core.vcxproj`。
 
 **Menu+late 三切结论（续）**：锚点可行（约 26k/22k/23k）。NativeUi/`CmdArg`/`g_surf` 出头后仍未绿编。根因升级为**跨切面共享态过密**：菜单表/枚举、`XhairT`、函数指针 typedef、`g_*` 两千级同文件耦合。尝试过（1）按需 `extern` 手术抬升；（2）激进 `selectany` 共享头——均卡在错误类型推断或坏声明，已回 `finish_bak` 绿编。下一步不要再整段三切；应先做**共享态单 TU**（或按功能卫星：状态与实现同迁），再压 bus。`tools/_phase2_*.py` 为一次性失败留档，不作为日常维护脚本。
 
@@ -175,4 +175,4 @@
 
 当前夹具已补齐导航用的变量，原断言继续使用。各版本的启动测试统一使用当前夹具，其中临时配置关闭工坊更新，避免离线测试弹出 Steam 迁移提示。FPB、闲置恢复、弹反、自动连射、NetGraph 和时钟的同配置实机对照待做。
 
-当前工作树默认执行 `hud-settings`、`memory-hud`、`overlay-hud` 和 `crosshair`。它们分别覆盖真实设置读写和保存失败、内存 HUD 旧键优先级与生命周期、独立窗口 HUD 的帧与菜单绑定、准星的样式与 Cvar 恢复。另有 `viewmodel-io` 验证后台工作线程、配置快照、Unicode 路径和原子替换。
+当前工作树默认执行 `hud-settings`、`memory-hud`、`overlay-hud` 和 `crosshair`。它们分别覆盖真实设置读写和保存失败、内存 HUD 旧键优先级与生命周期、独立窗口 HUD 的帧与菜单绑定、准星的样式与 Cvar 恢复。`viewmodel-io` 验证后台工作线程、配置快照、Unicode 路径和原子替换。`viewmodel-profile` 验证独立配置编解码与姿态数学。

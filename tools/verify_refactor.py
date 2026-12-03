@@ -49,6 +49,7 @@ CHECKS.update({
     "overlay-hud": ("test_overlay_ammo_geometry.py",),
     "crosshair": ("test_xhair_style_catalog.py",),
     "viewmodel-io": ("test_viewmodel_io.py",),
+    "viewmodel-profile": ("test_viewmodel_pose.py",),
 })
 
 

@@ -2,11 +2,12 @@
 
 #include "skeeto_bootstrap_common.h"
 #include "skeeto_skviewmodel.h"
+#include "skeeto_viewmodel_profile_codec.h"
 
 #include <atomic>
 
 namespace skviewmodelio {
-static constexpr DWORD kFileLimit = 256u * 1024u;
+static constexpr DWORD kFileLimit = static_cast<DWORD>(skviewmodel::kProfileFileLimit);
 static char g_fileBuffer[kFileLimit + 1];
 static ViewModelIoResult Load(const wchar_t* path, skviewmodel::Store* out) {
     HANDLE file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);

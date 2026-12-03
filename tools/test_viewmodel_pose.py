@@ -4,7 +4,6 @@ import os
 import subprocess
 import tempfile
 import unittest
-from test_chapstats_pages import block
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = r'''
@@ -81,8 +80,8 @@ int main(int argc,char**argv) {
 class ViewmodelPose(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source = (ROOT / "src/skeeto/core/skeeto_skviewmodel.h").read_text(encoding="utf-8-sig")
-        production = block(source, r"^namespace skviewmodel\s*\{")
+        core = ROOT / "src/skeeto/core"
+        production = '#include "skeeto_skviewmodel.h"\n#include "skeeto_viewmodel_profile_codec.h"\n'
         cls.temp = tempfile.TemporaryDirectory(prefix="skeeto-viewmodel-")
         out = Path(cls.temp.name)
         cpp = out / "test.cpp"
@@ -91,8 +90,8 @@ class ViewmodelPose(unittest.TestCase):
         vs = subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"], text=True).strip()
         cls.exe = out / "test.exe"
         bat = out / "compile.bat"
-        bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /EHsc /std:c++17 /utf-8 /W4 /Fe"{cls.exe}" /Fo"{out / "test.obj"}" "{cpp}"\nexit /b %errorlevel%\n', encoding="utf-8")
-        result = subprocess.run(["cmd", "/c", str(bat)], capture_output=True, text=True, errors="replace")
+        bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /EHsc /std:c++17 /D_CRT_SECURE_NO_WARNINGS /utf-8 /W4 /Fe"{cls.exe}" /I"{core}" "{cpp}" "{core / "skeeto_viewmodel_profile_codec.cpp"}"\nexit /b %errorlevel%\n', encoding="utf-8")
+        result = subprocess.run(["cmd", "/c", str(bat)], cwd=out, capture_output=True, text=True, errors="replace")
         if result.returncode:
             raise RuntimeError(result.stdout + result.stderr)
 

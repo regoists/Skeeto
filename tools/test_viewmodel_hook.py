@@ -22,7 +22,6 @@ def function(text, signature):
 
 
 PRELUDE = r'''
-#define _CRT_SECURE_NO_WARNINGS
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
 #include <atomic>
@@ -183,7 +182,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="skeeto-viewmodel-hook-") as tmp:
         folder = Path(tmp)
         (folder / "fixture.cpp").write_text(source, encoding="utf-8")
-        (folder / "run.bat").write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\nif errorlevel 1 exit /b 1\ncl /nologo /EHsc /std:c++17 /utf-8 /W3 /I"{ROOT / "src/skeeto/core"}" fixture.cpp /Fe:fixture.exe\nexit /b %errorlevel%\n', encoding="utf-8")
+        (folder / "run.bat").write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\nif errorlevel 1 exit /b 1\ncl /nologo /EHsc /std:c++17 /D_CRT_SECURE_NO_WARNINGS /utf-8 /W3 /I"{ROOT / "src/skeeto/core"}" fixture.cpp "{ROOT / "src/skeeto/core/skeeto_viewmodel_profile_codec.cpp"}" /Fe:fixture.exe\nexit /b %errorlevel%\n', encoding="utf-8")
         subprocess.run(["cmd", "/c", str(folder / "run.bat")], cwd=folder, check=True)
         subprocess.run([str(folder / "fixture.exe")], check=True)
 

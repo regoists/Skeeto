@@ -7,29 +7,6 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def implementation(name, fragment):
-    marker = f"namespace {name} {{"
-    for path in (ROOT / "src/skeeto/core/skeeto_skviewmodel.h",):
-        if not path.exists():
-            continue
-        text = path.read_text(encoding="utf-8-sig")
-        start = text.find(marker)
-        if start < 0:
-            continue
-        # Match braces while skipping literals and comments.
-        import re
-        tokens = re.finditer(r'//[^\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|[{}]', text[start:])
-        depth = 0
-        for token in tokens:
-            if token.group() == "{":
-                depth += 1
-            elif token.group() == "}":
-                depth -= 1
-                if depth == 0:
-                    return text[start:start + token.end()]
-    raise RuntimeError(f"Missing {name} implementation")
-
-
 TEST = r'''
 static skviewmodel::Store store{}, loaded{};
 static void Raw(const wchar_t* path,const char* bytes,DWORD count) {
@@ -102,10 +79,10 @@ def main():
         raise RuntimeError("MSVC x86 toolset missing")
     with tempfile.TemporaryDirectory(prefix="skeeto-viewmodel-io-") as tmp:
         folder = Path(tmp)
-        source = "#define _CRT_SECURE_NO_WARNINGS\n#define WIN32_LEAN_AND_MEAN\n#include <Windows.h>\n#include <cmath>\n#include <cstring>\n#include <cstdint>\n#include <cstdlib>\n#include <cstdio>\n#include <cwchar>\n#include <string>\n#include <cassert>\n"
+        source = "#define WIN32_LEAN_AND_MEAN\n#include <Windows.h>\n#include <cmath>\n#include <cstring>\n#include <cstdint>\n#include <cstdlib>\n#include <cstdio>\n#include <cwchar>\n#include <string>\n#include <cassert>\n"
         source += '#include "skeeto_viewmodel_io.cpp"\n' + TEST
         (folder / "fixture.cpp").write_text(source, encoding="utf-8")
-        (folder / "run.bat").write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\nif errorlevel 1 exit /b 1\ncl /nologo /EHsc /std:c++17 /utf-8 /W3 /I"{ROOT / "src/skeeto/core"}" fixture.cpp /Fe:fixture.exe\nexit /b %errorlevel%\n', encoding="utf-8")
+        (folder / "run.bat").write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\nif errorlevel 1 exit /b 1\ncl /nologo /EHsc /std:c++17 /D_CRT_SECURE_NO_WARNINGS /utf-8 /W3 /I"{ROOT / "src/skeeto/core"}" fixture.cpp "{ROOT / "src/skeeto/core/skeeto_viewmodel_profile_codec.cpp"}" /Fe:fixture.exe\nexit /b %errorlevel%\n', encoding="utf-8")
         subprocess.run(["cmd", "/c", str(folder / "run.bat")], cwd=folder, check=True)
         subprocess.run([str(folder / "fixture.exe"), str(folder)], check=True)
 
