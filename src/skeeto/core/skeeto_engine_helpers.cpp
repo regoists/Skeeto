@@ -480,6 +480,15 @@ float EngClientCurTime() {
 	}
 	return EngLastTimeStamp();
 }
+
+void AngleVectors(float pitch, float yaw, float* forward) {
+	const float deg = 0.01745329251f;
+	float p = pitch * deg, y = yaw * deg;
+	float cp = cosf(p), sp = sinf(p), cy = cosf(y), sy = sinf(y);
+	forward[0] = cp * cy;
+	forward[1] = cp * sy;
+	forward[2] = -sp;
+}
 bool LocalPlayWorldToScreen(const float* world, float* outSx, float* outSy, int sw, int sh) {
 	if (!g_engine || !world || !outSx || !outSy || sw < 8 || sh < 8) return false;
 	using MatFn = const float*(__thiscall*)(void*);
