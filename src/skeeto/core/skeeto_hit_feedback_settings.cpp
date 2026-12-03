@@ -15,6 +15,7 @@ bool g_optFf = false;
 bool g_optSkeetoParticlePlatform = false;
 int g_skeetoParticleManifestLimit = 32;
 int g_feedbackStreakWindowSec = 0;
+bool g_optBloodSplat = false;
 
 static bool s_hadHitMode = false;
 static bool s_hadCiId = false;
@@ -50,6 +51,7 @@ void HitFeedbackSettingsLoadBegin() {
 	s_legacyCi = -1;
 	s_legacySi = -1;
 	s_migratedLegacyPtDisp = false;
+	g_optBloodSplat = false;
 }
 
 void HitFeedbackSettingsLoadEnd() {
@@ -77,7 +79,8 @@ static bool HitFeedbackKeyOwned(const char* key) {
 		|| !_stricmp(key, "si_sound")
 		|| !_stricmp(key, "kill_fx")
 		|| !_stricmp(key, "pt_disp_warm")
-		|| !_stricmp(key, "si_streak_window");
+		|| !_stricmp(key, "si_streak_window")
+		|| !_stricmp(key, "blood_splat");
 }
 
 static void HitFeedbackSettingsSave(FILE* f) {
@@ -112,6 +115,7 @@ static void HitFeedbackSettingsSave(FILE* f) {
 	fprintf(f, "feedback_streak_window=%d\n", g_feedbackStreakWindowSec);
 	fprintf(f, "feedback_json_limit=%d\n", DlcStyleLimit());
 	fprintf(f, "feedback_workshop_recovery=%d\n", g_optFeedbackWorkshopRecovery ? 1 : 0);
+	fprintf(f, "blood_splat=%d\n", g_optBloodSplat ? 1 : 0);
 }
 
 static void HitFeedbackSettingsLoad(const char* key, const char* value) {
@@ -161,6 +165,8 @@ static void HitFeedbackSettingsLoad(const char* key, const char* value) {
 		g_skeetoParticleManifestLimit = SkeetoParticleManifestLimitNormalize(v);
 	} else if (!_stricmp(key, "pt_disp_warm") && sscanf(value, "%d", &v) == 1) {
 		s_migratedLegacyPtDisp = true;
+	} else if (!_stricmp(key, "blood_splat") && sscanf(value, "%d", &v) == 1) {
+		g_optBloodSplat = v != 0;
 	}
 }
 

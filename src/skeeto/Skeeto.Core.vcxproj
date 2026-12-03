@@ -155,6 +155,7 @@
     <ClCompile Include="core\skeeto_hud.cpp" />
     <ClCompile Include="core\skeeto_spotlight.cpp" />
     <ClCompile Include="core\skeeto_navigation.cpp" />
+    <ClCompile Include="core\skeeto_navigation_settings.cpp" />
     <ClCompile Include="core\skeeto_navigation\supply_radar\classic_hud_artwork.cpp" />
     <Resource Include="$(IntDir)skeeto_resources.res" />
     <MenuSource Include="core\*.h;core\*.inc;core\skeeto_proxy.cpp;core\skeeto_client_runtime.cpp"

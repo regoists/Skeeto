@@ -149,6 +149,7 @@
 #include "skeeto_hud_gate_settings.h"
 #include "skeeto_menu_shell_externs.h"
 #include "skeeto_hit_feedback_externs.h"
+#include "skeeto_navigation_settings.h"
 #include "skeeto_hit_feedback_settings.h"
 #include "skeeto_background_externs.h"
 #include "skeeto_escmenu_settings.h"
@@ -674,7 +675,6 @@ static constexpr int kVmtEngineSoundEmitAtten = 6;
 // No SaveSettings/ClientCmd inside the detour. No slot1–10 ConCommand wrap.
 // =============================================================================
 // g_optSound -> skeeto_menu_shell_settings.*
-static bool g_optBloodSplat = false;
 static std::atomic<unsigned> g_bloodSplatDue{0};
 static std::atomic<unsigned> g_bloodSplatCooldown{0};
 // Debug log to game-root skeeto.log. Missing ini key = off (old and new users).
@@ -3006,8 +3006,7 @@ void SaveSettings() {
 	// client_perf_* / crashguard_* / cache_offload_* / client_auto_clear_datacache via SkeetoSettingsSaveAll (perf_guard)
 	// script_parry_* / ladder / jockey / gun_reverb via SkeetoSettingsSaveAll (script_extras)
 	// script_incap_roll / script_scorch via SkeetoSettingsSaveAll (no_corpse)
-	// gun_feel* via SkeetoSettingsSaveAll (screenfade)
-	fprintf(f, "blood_splat=%d\n", g_optBloodSplat ? 1 : 0);
+	// gun_feel* via SkeetoSettingsSaveAll (screenfade); blood_splat via hit_feedback
 	// client_hide_back_* via SkeetoSettingsSaveAll (client_ux)
 	// client_throw_land* via SkeetoSettingsSaveAll (throw_land)
 	// viewmodel_* via SkeetoSettingsSaveAll (viewmodel)
@@ -3047,10 +3046,7 @@ void SaveSettings() {
 	// xhair_hide_* via SkeetoSettingsSaveAll (xhair)
 	// overlay_hud_* via SkeetoSettingsSaveAll (overlay_hud)
 	// xhair_p* / xhair_tex_t* via SkeetoSettingsSaveAll (xhair)
-	for (int i = 0; i < skeeto_nav::kSettingCount; ++i)
-		fprintf(f, "%s=%d\n", skeeto_nav::Key(i), skeeto_nav::Get(i));
-	for (int i = 0; i < skeeto_nav::kRadarSettingCount; ++i)
-		fprintf(f, "%s=%d\n", skeeto_nav::RadarKey(i), skeeto_nav::RadarGet(i));
+	// skeeto_nav_* / supply_radar_* via SkeetoSettingsSaveAll (navigation)
 	save.WritePreservedNotes();
 	SkeetoSettingsSaveAll(f);
 	if (!save.Commit()) return;
@@ -3197,47 +3193,15 @@ static void DirHudNudgeScreen(int dx, int dy) {
 
 static bool LoadSettingsClientUxLine(const char* line) {
 	int v = 0;
-	// client_silent_si* / wmodel_scale* / client_hide_back_* via SkeetoSettingsLoadDispatch (client_ux)
-	// viewmodel_* via SkeetoSettingsLoadDispatch (viewmodel)
 	if (sscanf(line, "client_idle_view_restore_late=%d", &v) == 1)
-		return true; // removed 2026-09-17; drop old ini line
-	// client_idle_* / hold_to_fire via SkeetoSettingsLoadDispatch
-	// client_freecam* / script_fpb* via SkeetoSettingsLoadDispatch (freecam_fpb)
-	// script_fpb_* floats / legacy profile keys via SkeetoSettingsLoadDispatch (freecam_fpb)
+		return true;
 	if (!std::strncmp(line, "script_fpb_profile_", 18) || !std::strncmp(line, "script_fpb_profile_count=", 25))
 		return true;
-	// crashguard_* / cache_offload_* / client_auto_clear_datacache via SkeetoSettingsLoadDispatch (perf_guard)
-	// fast_load_* via SkeetoSettingsLoadDispatch (fast_load)
-	// client_si_spawn_hud / si_warning_hud_* via SkeetoSettingsLoadDispatch (notice_hud)
-	// tab_board_* / chapter_stats_* via SkeetoSettingsLoadDispatch
-	// kb_list_section -> SkeetoSettingsLoadDispatch (menu_shell)
-	// tongue_cut_* via SkeetoSettingsLoadDispatch (tongue_cut module)
-	// client_dsp_* via SkeetoSettingsLoadDispatch (dsp_lock module)
-	// client_bot_* / client_infected_hp* / client_dmg_* / client_force_* / client_spotlight_* /
-	// client_disable_* / client_fullbright / client_no_* via SkeetoSettingsLoadDispatch (client_visual)
-	// client_throw_land* via SkeetoSettingsLoadDispatch (throw_land)
-	// necola_autoload / local_* via SkeetoSettingsLoadDispatch (listen_local)
-	// client_no_corpse* / corpse_dissolve* via SkeetoSettingsLoadDispatch (no_corpse)
-	// campaign_*_outline* / interact_scan_* / supply_scan_* / client_alarm_car_glow_* / laser_sight_outline via SkeetoSettingsLoadDispatch (scan_outline)
-	// client_perf_* via SkeetoSettingsLoadDispatch (perf_guard)
-	// script_parry_* / ladder / jockey / gun_reverb via SkeetoSettingsLoadDispatch (script_extras)
-	// script_incap_roll / script_scorch via SkeetoSettingsLoadDispatch (no_corpse)
-	// gun_feel* via SkeetoSettingsLoadDispatch (screenfade)
-	if (sscanf(line, "blood_splat=%d", &v) == 1) { g_optBloodSplat = v != 0; return true; }
-	// client_acid_outline* via SkeetoSettingsLoadDispatch (acid_outline)
 	if (_strnicmp(line, "client_dissolve_mat=", 20) == 0)
-		return true; // removed 2026-09-24; drop old ini line
+		return true;
 	if (strncmp(line, "client_loot_beam=", 17) == 0) return true;
-	// client_flashlight_brightness_q via SkeetoSettingsLoadDispatch (client_ux)
-	// client_heal_fade / low_ammo / shell via SkeetoSettingsLoadDispatch (screenfade)
-	// client_view_roll legacy alias via SkeetoSettingsLoadDispatch (listen_local)
-	// client_*_volume via SkeetoSettingsLoadDispatch (client_ux)
-	// client_ci_volume / client_si_volume legacy drops via SkeetoSettingsLoadDispatch (client_ux)
-	// finale_rescue_hud / tank_rock_* / throw_notice_hud_* via SkeetoSettingsLoadDispatch (notice_hud)
-	// killfeed_* via SkeetoSettingsLoadDispatch (killfeed)
-	// killfeed_icon_* via SkeetoSettingsLoadDispatch (killfeed)
-	if (sscanf(line, "client_tank_death_arc=%d", &v) == 1) return true; // removed
-	if (sscanf(line, "client_dissolve_fx=%d", &v) == 1) return true; // removed
+	if (sscanf(line, "client_tank_death_arc=%d", &v) == 1) return true;
+	if (sscanf(line, "client_dissolve_fx=%d", &v) == 1) return true;
 	if (sscanf(line, "client_laser_hint=%d", &v) == 1) return true;
 	return false;
 }
@@ -3251,7 +3215,6 @@ static void LoadSettings() {
 	g_uiLang = 0;
 	// Switches: first-run / missing-key baseline only (never rewrite over a loaded ini key).
 	g_optSound = false;
-	g_optBloodSplat = false;
 	g_bloodSplatDue.store(0, std::memory_order_relaxed);
 	g_bloodSplatCooldown.store(0, std::memory_order_relaxed);
 	g_optDebugLog = false;
@@ -3780,38 +3743,16 @@ static void LoadSettings() {
 			__sk_key[__sk_n] = 0;
 			SkeetoSettingsLoadDispatch(__sk_key, __sk_eq + 1);
 		}
-		int v = 0;
-		// menu_shell / hit_feedback / workshop / background / escmenu / cfg_override via SkeetoSettingsLoadDispatch
+		// menu_shell / hit_feedback / navigation / workshop / background / escmenu / cfg_override via SkeetoSettingsLoadDispatch
 		// xhair_* via SkeetoSettingsLoadDispatch (loaded before duplicate skip)
-		if (!_strnicmp(line, "supply_radar_", 13)) {
-			for (int i = 0; i < skeeto_nav::kRadarSettingCount; ++i) {
-				const char* key = skeeto_nav::RadarKey(i);
-				const size_t len = strlen(key);
-				if (!_strnicmp(line, key, len) && line[len] == '=' && sscanf(line + len + 1, "%d", &v) == 1) {
-					skeeto_nav::RadarSet(i, v);
-					if (i == 0) g_optSupplyRadar = skeeto_nav::RadarEnabled();
-					break;
-				}
-			}
-			continue;
-		}
-		if (!_strnicmp(line, "skeeto_nav_", 11)) {
-			for (int i = 0; i < skeeto_nav::kSettingCount; ++i) {
-				const char* key = skeeto_nav::Key(i);
-				const size_t len = strlen(key);
-				if (!_strnicmp(line, key, len) && line[len] == '=' && sscanf(line + len + 1, "%d", &v) == 1) {
-					skeeto_nav::Set(i, v);
-					break;
-				}
-			}
-			continue;
-		}
+		// supply_radar_* / skeeto_nav_* via SkeetoSettingsLoadDispatch (navigation)
 		if (settings.IsDuplicate()) continue;
+		int v = 0;
 		// staggerhud* / world_tank_predict* / feedback_* / menu_* / workshop_* / background_* / escmenu_* / cfg_override_* via SkeetoSettingsLoadDispatch
 		// speed_* / timer_* via SkeetoSettingsLoadDispatch (elim_speed_timer_hud)
 		// teamhud* / team_world_* / native_world_names / selfhud_* / dirhud_* / world_* notices via SkeetoSettingsLoadDispatch (team_world_hud)
 		// ammohud* / ammo_gfx_* / maphud* via SkeetoSettingsLoadDispatch (ammo_map_hud)
-		else if (sscanf(line, "crash_dialog=%d", &v) == 1) {}
+		if (sscanf(line, "crash_dialog=%d", &v) == 1) {}
 		// survivor_glow_* / glow_* via SkeetoSettingsLoadDispatch (glow)
 		// local_* / necola_autoload via SkeetoSettingsLoadDispatch (listen_local)
 		else if (LoadSettingsClientUxLine(line)) {}
@@ -3826,6 +3767,7 @@ static void LoadSettings() {
 		g_settingsSaveAt = GetTickCount();
 	}
 	HitFeedbackSettingsLoadEnd();
+	NavigationSettingsLoadEnd();
 	if (HitFeedbackConsumeLegacyPtDispMigration())
 		migratedLegacySettings = true;
 	XhairSettingsLoadEnd();

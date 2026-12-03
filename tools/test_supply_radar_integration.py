@@ -10,6 +10,7 @@ from check_ui_text import WIDE, format_args
 
 ROOT = Path(__file__).resolve().parents[1]
 PROXY = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+NAV_SETTINGS = (ROOT / "src/skeeto/core/skeeto_navigation_settings.cpp").read_text(encoding="utf-8-sig")
 ENGLISH = (ROOT / "src/skeeto/core/skeeto_ui_en.inc").read_text(encoding="utf-8-sig")
 
 
@@ -25,9 +26,10 @@ class SupplyRadarIntegration(unittest.TestCase):
         self.assertIn("skeeto_nav::RadarResetDefaults();", PROXY)
 
     def test_all_settings_save_and_load(self):
-        self.assertRegex(PROXY, r"for \(int i = 0; i < skeeto_nav::kRadarSettingCount; \+\+i\)\s*fprintf\(f,.*RadarKey\(i\).*RadarGet\(i\)")
-        self.assertIn('"supply_radar_", 13', PROXY)
-        self.assertIn("skeeto_nav::RadarSet(i, v);", PROXY)
+        self.assertRegex(NAV_SETTINGS, r"for \(int i = 0; i < skeeto_nav::kRadarSettingCount; \+\+i\)\s*fprintf\(f,.*RadarKey\(i\).*RadarGet\(i\)")
+        self.assertIn('"supply_radar_", 13', NAV_SETTINGS)
+        self.assertIn("skeeto_nav::RadarSet(i, v);", NAV_SETTINGS)
+        self.assertNotIn('"supply_radar_", 13', PROXY)
 
     def test_independent_wanted(self):
         self.assertIn("skeeto_nav::PresentationActive() || g_optSupplyRadar ||", PROXY)
@@ -95,7 +97,8 @@ class SupplyRadarIntegration(unittest.TestCase):
                 end += 1
             functions.append(PROXY[start:end])
         constants = "static constexpr int kMenuItemsPerPage = 9;\nstatic constexpr int kMenuRootItemsPerPage = kMenuItemsPerPage;\n"
-        constants += "\n".join(f"[[maybe_unused]] static constexpr int {n} = {v};" for n, v in dict(re.findall(r"constexpr int (kMenuPage\w+) = (\d+);", PROXY + (ROOT / "src/skeeto/core/skeeto_host.h").read_text(encoding="utf-8-sig"))).items())
+        menu_pages = (ROOT / "src/skeeto/core/skeeto_menu_pages.h").read_text(encoding="utf-8-sig")
+        constants += "\n".join(f"[[maybe_unused]] static constexpr int {n} = {v};" for n, v in dict(re.findall(r"constexpr int (kMenuPage\w+) = (\d+);", PROXY + (ROOT / "src/skeeto/core/skeeto_host.h").read_text(encoding="utf-8-sig") + menu_pages)).items())
 
         def span(start, end):
             first = PROXY.index(start)
@@ -129,14 +132,22 @@ void SkeetoOpenRootDoc(const char*,const wchar_t*) {++docsOpened;}
 ''' + table_decls + r'''
 void HomeInput(int digit) {
 ''' + root_input + "\n}\n"
-        save = re.search(r"for \(int i = 0; i < skeeto_nav::kRadarSettingCount; \+\+i\)\s*fprintf\(f,[^;]+;", PROXY).group()
-        load_start = PROXY.index('if (!_strnicmp(line, "supply_radar_", 13))')
-        opening = PROXY.index("{", load_start)
+        save = re.search(r"for \(int i = 0; i < skeeto_nav::kRadarSettingCount; \+\+i\)\s*fprintf\(f,[^;]+;", NAV_SETTINGS).group()
+        load_start = NAV_SETTINGS.index("static void NavigationSettingsLoad(const char* key, const char* value)")
+        opening = NAV_SETTINGS.index("{", load_start)
         depth, end = 1, opening + 1
         while depth:
-            depth += (PROXY[end] == "{") - (PROXY[end] == "}")
+            depth += (NAV_SETTINGS[end] == "{") - (NAV_SETTINGS[end] == "}")
             end += 1
-        persistence = "\nvoid SaveRadar(FILE* f) {" + save + "}\nvoid LoadRadar(FILE* f) {char line[128]; while(fgets(line,sizeof(line),f)) {int v=0;" + PROXY[load_start:end] + "}}\n"
+        load_body = NAV_SETTINGS[opening + 1:end - 1]
+        persistence = (
+            "\nvoid SaveRadar(FILE* f) {" + save + "}\n"
+            "void LoadRadarKey(const char* key,const char* value) {" + load_body + "}\n"
+            "void LoadRadar(FILE* f) {char line[256]; while(fgets(line,sizeof(line),f)) {"
+            "char* eq=strchr(line,'='); if(!eq) continue; *eq=0; char* value=eq+1;"
+            "char* endp=value+strlen(value); while(endp>value&&(endp[-1]=='\\n'||endp[-1]=='\\r')) *--endp=0;"
+            "LoadRadarKey(line,value);}}\n"
+        )
         stub = r'''
 #include <cassert>
 #include <atomic>
@@ -158,6 +169,8 @@ int RadarGet(int index) { return index>=0&&index<kRadarSettingCount ? settings[i
 void RadarSet(int index,int value) { settings[index]=value; }
 bool RadarEnabled() {return settings[0]!=0;}
 const char* RadarKey(int index) {static char key[64]; std::snprintf(key,sizeof(key),"supply_radar_test_%d",index);return key;}
+const char* Key(int) {return nullptr;}
+void Set(int,int) {}
 }
 '''
         main = r'''
