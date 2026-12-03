@@ -9,9 +9,11 @@ from test_chapstats_pages import ROOT, block
 
 
 def run():
-    proxy = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8")
-    settings = proxy[proxy.index("static int g_optClientDmgCritThresh ="):
-                     proxy.index("static bool g_optClientDirectorHud =")]
+    proxy = (ROOT / "src/skeeto/core/skeeto_client_dmg_num.cpp").read_text(encoding="utf-8")
+    bus = (ROOT / "src/skeeto/core/skeeto_client_visual_settings.cpp").read_text(encoding="utf-8")
+    header = (ROOT / "src/skeeto/core/skeeto_client_visual_settings.h").read_text(encoding="utf-8")
+    constants = header[header.index("constexpr int kDmgNumSizeN"):header.index("int ClientDmgNumFontPx()")]
+    settings = constants + bus[bus.index("const int kDmgNumSizeVals"):bus.index("static bool g_clientVisualDirectorHudLoaded")]
     source = r'''
 #include <Windows.h>
 #include <atomic>
@@ -44,6 +46,7 @@ static void SurfEnsureDmgFont(){}
 static void SurfEnsureHudFont(){}
 static void SurfEnsureDmgCritFont(){++criticalFontRequests;}
 static void SurfEnsureFriendlyFireDmgFont(){++friendlyFireFontRequests;}
+static void ClientDmgNumOnSizeChanged(){}
 static void* EntGet(int){return nullptr;}
 static bool IsExec(void*){return true;}
 static bool LocalPlayWorldToScreen(const float* p,float* x,float* y,int,int){
@@ -72,11 +75,21 @@ static void* VGet(void*,int slot){
  return nullptr;
 }
 '''
-    source += settings + block(proxy, r"^static void ClientUxPaintDmgNums\(\) \{")
-    source += '\nstatic bool ParseThresholdLine(const char* line){int v=0;\n'
-    for key in ("client_dmg_crit_thresh", "client_dmg_crit_thresh2"):
-        source += block(proxy, re.escape(f'if (sscanf(line, "{key}=%d", &v) == 1)'))
-    source += '\nreturn false;}\n'
+    source += settings + block(proxy, r"^void ClientUxPaintDmgNums\(\) \{")
+    source += r'''
+static bool ParseThresholdLine(const char* line){
+ int v=0;
+ if(sscanf(line,"client_dmg_crit_thresh=%d",&v)==1){
+  if(v<0)v=0;if(v>=kDmgCritThreshN)v=kDmgCritThreshN-1;
+  g_optClientDmgCritThresh=v;return true;
+ }
+ if(sscanf(line,"client_dmg_crit_thresh2=%d",&v)==1){
+  if(v<0)v=0;if(v>=kDmgCritThresh2N)v=kDmgCritThresh2N-1;
+  g_optClientDmgCritThresh2=v;return true;
+ }
+ return false;
+}
+'''
     source += r'''
 static void Check(int damage,const wchar_t* text,int tier){
  draws.clear();criticalFontRequests=0;g_dmgN=1;g_optClientDmgNum=true;
@@ -91,7 +104,7 @@ static void Check(int damage,const wchar_t* text,int tier){
  if(tier==0)assert(core.r==80&&core.g==200&&core.b==240);
 }
 int main(){
- ClampClientDmgCritThresholds();assert(ClientDmgCritThreshValue()==100&&ClientDmgCritThresh2Value()==200);
+ ClientVisualSettingsClampDmgCrit();assert(ClientDmgCritThreshValue()==100&&ClientDmgCritThresh2Value()==200);
  Check(99,L"99",0);Check(100,L"100!",1);Check(200,L"200!",1);
  Check(201,L"201!!!",2);Check(9999,L"9999!!!",2);
  g_optClientDmgCritThresh=0;Check(9999,L"9999",0);
@@ -108,7 +121,7 @@ int main(){
   const int rawSecond=secondValues[b<0?0:b>6?6:b];
   const int second=rawSecond<first?first:rawSecond;
   assert(ClientDmgCritThresh2Value()==second);
-  ClampClientDmgCritThresholds();
+  ClientVisualSettingsClampDmgCrit();
   assert(ClientDmgCritThreshValue()==first&&ClientDmgCritThresh2Value()==second);
   assert(secondValues[g_optClientDmgCritThresh2]==second);
   for(int damage:damageValues){
@@ -121,7 +134,7 @@ int main(){
   g_optClientDmgCritThresh=3;g_optClientDmgCritThresh2=2;
   assert(ParseThresholdLine(reverse?"client_dmg_crit_thresh2=0":"client_dmg_crit_thresh=5"));
   assert(ParseThresholdLine(reverse?"client_dmg_crit_thresh=5":"client_dmg_crit_thresh2=0"));
-  ClampClientDmgCritThresholds();assert(g_optClientDmgCritThresh2==2);
+  ClientVisualSettingsClampDmgCrit();assert(g_optClientDmgCritThresh2==2);
   Check(199,L"199",0);Check(200,L"200!",1);Check(201,L"201!!!",2);
  }
  assert(ParseThresholdLine("client_dmg_crit_thresh2=-1"));assert(g_optClientDmgCritThresh2==0);

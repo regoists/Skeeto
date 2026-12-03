@@ -8,13 +8,13 @@ def function(source, signature):
         depth += (source[end]=="{")-(source[end]=="}"); end+=1
     return source[at:end]
 def main():
-    source=(ROOT/"src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8")
+    source=(ROOT/"src/skeeto/core/skeeto_throw_notice.cpp").read_text(encoding="utf-8")
     laser_source=(ROOT/"src/skeeto/core/skeeto_laser_round.cpp").read_text(encoding="utf-8")
     recv_header=(ROOT/"src/skeeto/core/skeeto_recv_proxy.h").as_posix()
     si_source=(ROOT/"src/skeeto/core/skeeto_si_presence_hud.cpp").read_text(encoding="utf-8")
     resource_path=(ROOT/"src/skeeto/core/skeeto_player_resource.h").as_posix()
     resource=(ROOT/"src/skeeto/core/skeeto_player_resource.cpp").read_text(encoding="utf-8")
-    globals=source[source.index("struct ThrowNoticeProp {"):source.index("static void ThrowNoticeHudPump();")]
+    globals=source[source.index("struct ThrowNoticeProp {"):source.index("void ThrowNoticeHudClear()")]
     fixture=r'''#define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <atomic>
@@ -26,7 +26,7 @@ def main():
 #include <intrin.h>
 namespace skmem { static unsigned faults=0; static void NoteFault(uintptr_t) { ++faults; } }
 struct ClientClass {};
-'''+f'#include "{recv_header}"\n'+globals+function(source,"static void ThrowNoticeRecv(const void* data,")+"\n"+function(source,"static void ThrowNoticePatch(bool wanted) {")+r'''
+'''+f'#include "{recv_header}"\n'+globals+function(source,"static void ThrowNoticeRecv(const void* data,")+"\n"+function(source,"static void ThrowNoticePatch(bool wanted)")+r'''
 static unsigned nativeCalls=0;
 static void Native(const void* data,void*,void* out){++nativeCalls;int wire=static_cast<const RecvProxyDataPod*>(data)->valueInt;*static_cast<int*>(out)=wire==-1?-1:wire+0x10000;}
 static void Foreign(const void*,void*,void*){}

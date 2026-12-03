@@ -38,6 +38,8 @@
 #include "skeeto_tps_aim.h"
 #include "skeeto_stagger_hud.h"
 #include "skeeto_stagger_hud_externs.h"
+#include "skeeto_throw_notice.h"
+#include "skeeto_client_dmg_num.h"
 #include "skeeto_freecam_fpb.h"
 #include "skeeto_killfeed_mod.h"
 #include "skeeto_mate_alert.h"
@@ -547,8 +549,6 @@ static std::atomic_bool g_mainUiUnderlay{false}; // Background lifecycle may rea
 static void MainUiSetEnabled(bool enabled);
 static void MainUiUseNative();
 static void FinaleRescueHudPaint();
-static void ThrowNoticeHudPaint();
-static void ThrowNoticeHudClear();
 bool VictimWasAirborne(int ve, bool jockey);
 static void TabBoardPaint(bool quiet = false);
 static void TabBoardCountKill(int uid, bool si);
@@ -559,7 +559,6 @@ static void SkCmd_ChapStatsDown(int* cmd);
 static void SkCmd_ChapStatsUp(int* cmd);
 static void SkCmd_ChapStatsScoreReload(int* cmd);
 static void KbListSectionTick();
-static void ThrowNoticeHudResetProjectiles();
 void PlayHitSound(const char* relativePath);
 static void TankSpawnNoticeClear();
 static void TankRockNoticePaint();
@@ -607,12 +606,6 @@ COLORREF DirectorTempoColor(int tempo);
 static void SurfDrawTexXhair();
 void SurfDrawHudXhair();
 static void SurfTextureFaulted(int id, bool immediate = false);
-static void ClientUxPaintDmgNums();
-static void SurfEnsureFriendlyFireDmgFont();
-static void ClientUxDmgReset();
-static void ClientUxDmgOnSi(void* ent, int objectId, int dmg, int remainingHp = -1);
-static unsigned SiDamageGeneration(int ent);
-unsigned SiDamageEpoch();
 static void ClientUxBackItemsPump();
 static void SilentSiTick();
 static void SilentSiOnPlayerSpawn(void* ev);
@@ -1700,25 +1693,6 @@ bool g_throwNoticeHudAbs = false;
 int g_throwNoticeHudAlign = 4;
 int g_throwNoticeHudOffX = 0;
 int g_throwNoticeHudOffY = 108;
-static int g_throwNoticeUserId = 0;
-static int g_throwNoticeKind = 0;
-static DWORD g_throwNoticeUntil = 0;
-static wchar_t g_throwNoticeName[24]{};
-struct ThrowNoticeProp { uint8_t* prop = nullptr; RecvVarProxyFn original = nullptr; };
-static ThrowNoticeProp g_throwNoticeProps[3]{};
-static unsigned g_throwNoticePropCount = 0;
-static void* g_throwNoticeClasses[3]{};
-struct ThrowNoticeJob { void* entity; int index, thrower; DWORD at; };
-static ThrowNoticeJob g_throwNoticeQueue[32]{};
-static unsigned g_throwNoticeQueued = 0;
-static SRWLOCK g_throwNoticeLock = SRWLOCK_INIT;
-static std::atomic<bool> g_throwNoticeWanted{false};
-static std::atomic<bool> g_throwNoticeHooksOn{false};
-static unsigned long g_throwNoticeSeen[2048]{};
-static void ThrowNoticeHudPump();
-struct ClientClass;
-static void ThrowNoticeConfigure(bool wanted);
-static void ThrowNoticePatch(bool wanted);
 unsigned long g_voiceHudFontId = 0;
 int g_voiceHudFontTall = 0;
 // Skeeto TAB board (自定义 HUD 第 5 页 [7]，设置页 kMenuPageTabBoard)。默认关。
@@ -2038,7 +2012,7 @@ bool HudAnyCustomPaintWanted() {
 		|| (g_optWorldWitchStartle && g_worldWitchStartleAny)) return true;
 	if (g_optFinaleRescueHud && g_finaleRescueActive) return true;
 	if (TankNoticeFlashActive(now)) return true;
-	if (g_optThrowNoticeHud && g_throwNoticeUntil && now < g_throwNoticeUntil) return true;
+	if (ThrowNoticeHudFlashActive(now)) return true;
 	if (g_optWitchStartleHud && g_witchStartleUntil && now < g_witchStartleUntil) return true;
 	if (g_optDirectorPhaseHud && DirectorPhaseHudFlashActive()) return true;
 	if (g_optTankRockNotice) {
@@ -2090,20 +2064,6 @@ int g_mapHudLayoutScale = -1;
 int g_mapHudLayoutFontBase = -1;
 unsigned long g_hudSubFont = 0;
 int g_hudSubFontTall = 0;
-static unsigned long g_dmgFont = 0;
-static int g_dmgFontTall = 0;
-static unsigned long g_dmgCritFont = 0;
-static int g_dmgCritFontTall = 0;
-static unsigned long g_dmgFriendlyFireFont = 0;
-static int g_dmgFriendlyFireFontTall = 0;
-static void ClientDmgNumInvalidateFonts() {
-	g_dmgFont = 0; g_dmgFontTall = 0;
-	g_dmgCritFont = 0; g_dmgCritFontTall = 0;
-	g_dmgFriendlyFireFont = 0; g_dmgFriendlyFireFontTall = 0;
-}
-void ClientDmgNumOnSizeChanged() {
-	ClientDmgNumInvalidateFonts();
-}
 static unsigned long g_menuFont = 0;
 static int g_menuFontTall = 0;
 static int g_menuFontFlags = -1;
@@ -2537,12 +2497,7 @@ static void ElimInvalidateFont() {
 	g_hudFont = 0;
 	g_hudFontTall = 0;
 	g_hudFontLang = -1;
-	g_dmgFont = 0;
-	g_dmgFontTall = 0;
-	g_dmgCritFont = 0;
-	g_dmgCritFontTall = 0;
-	g_dmgFriendlyFireFont = 0;
-	g_dmgFriendlyFireFontTall = 0;
+	ClientDmgNumInvalidateFonts();
 }
 
 static void ElimResetCounts() {
@@ -3086,9 +3041,6 @@ static void FinaleHudNudgeScreen(int dx, int dy) {
 static void TankRockNoticeHudNudgeScreen(int dx, int dy) {
 	HudNudgeAbs(&g_tankRockNoticeHudAbs, &g_tankRockNoticeHudOffX, &g_tankRockNoticeHudOffY,
 		g_tankRockNoticeHudAlign, dx, dy);
-}
-static void ThrowNoticeHudNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_throwNoticeHudAbs, &g_throwNoticeHudOffX, &g_throwNoticeHudOffY, g_throwNoticeHudAlign, dx, dy);
 }
 // DirectorPhaseHudNudgeScreen → skeeto_director_phase_hud.cpp
 static void LocalDirectorNudgeScreen(int dx, int dy) {
@@ -5071,8 +5023,6 @@ void SurfLine(int x0, int y0, int x1, int y1);
 void SurfOutline(int x0, int y0, int x1, int y1);
 unsigned long SurfAcquireVguiFont(int tall, int weight, int flags);
 static void SurfClearTexture();
-static void SurfEnsureDmgFont();
-static void SurfEnsureDmgCritFont();
 int SurfTextWFont(unsigned long font, const wchar_t* text);
 bool MenuEnsureSurf();
 static bool MenuGdiNow() {
@@ -5117,14 +5067,14 @@ static float g_witchFxPos[8][3]{};
 static bool g_witchFxPosValid[8]{};
 static int g_witchCur = 0;
 
-static int g_hpTrackEnt = 0;
+int g_hpTrackEnt = 0;
 static int g_hpTrackUid = 0; // player_death userid match (index alone is unreliable on death)
 static void* g_hpTrackEntity = nullptr;
 static unsigned g_hpTrackSpawn = 0;
 static int g_hpTrackNow = 0;
 static int g_hpTrackMax = 1;
 static int g_hpTrackZc = 0;
-static DWORD g_hpTrackUntil = 0;
+DWORD g_hpTrackUntil = 0;
 static wchar_t g_hpTrackName[32]{};
 // Short SI attribution window opened by a fresh HP-drop aim check.
 static int g_hpLocalSiEnt = 0;
@@ -6058,414 +6008,7 @@ void StaggerHudResolveActivityFn() {
 // World HUD: Tank attack prediction (punch timer / facing / look-at).
 // Surface + W2S only. No AnimOverlay ABI. Punch gestures use proven m_NetGesture* Recv.
 // No Present/D3D, no rock-notice coupling.
-static constexpr int kDmgMax = 24; // 20 SI/Tank slots plus 4 isolated teammate-FF slots
-static constexpr int kDmgSiMax = 20;
-static constexpr int kDmgFriendlyFireMax = 4;
-static constexpr DWORD kDmgLifeMs = 860;
-static constexpr DWORD kDmgMergeMs = 50;
-struct DmgNumSlot {
-	int ent;
-	int dmg;
-	float x, y, z;
-	float lift;
-	float ang; // screen-space angle around the silhouette
-	DWORD born;
-	unsigned char pal;
-	bool friendlyFire;
-    bool terminalSiDamage;
-    unsigned siGeneration;
-};
-static DmgNumSlot g_dmg[kDmgMax]{};
-static int g_dmgN = 0;
-static int g_dmgPalLast = -1;
-// Paint owns fixed per-slot death receipts. Epoch + HP generation prevent
-// late death/drop ordering from correcting another map or a reused slot.
-// This is necessary because a lethal network HP value can remain 1, while
-// an alive SI can also have 1HP. Reuse the existing bounded damage-event queue.
-struct SiDamageDeath { unsigned epoch = 0, generation = 0; bool valid = false, received = false, applied = false; };
-static SiDamageDeath g_siDamageDeath[65]{};
-static SiDamageDeath& ClientUxDmgDeathFor(int ent, unsigned generation) {
-    SiDamageDeath& death = g_siDamageDeath[ent];
-    const unsigned epoch = SiDamageEpoch();
-    if (!death.valid || death.epoch != epoch || death.generation != generation)
-        death = SiDamageDeath{epoch, generation, true, false, false};
-    return death;
-}
-static void ClientUxDmgConfirmDeath(int ent) {
-    const unsigned generation = SiDamageGeneration(ent);
-    SiDamageDeath& death = ClientUxDmgDeathFor(ent, generation);
-    death.received = true;
-    if (death.applied) return;
-    const DWORD now = GetTickCount();
-    int latest = -1; DWORD age = kDmgLifeMs;
-    for (int i=0; i<g_dmgN; ++i) {
-        const auto& slot = g_dmg[i];
-        const DWORD slotAge = now - slot.born;
-        if (!slot.friendlyFire && slot.ent == ent && slot.siGeneration == generation
-            && slot.terminalSiDamage && slotAge < age) { latest = i; age = slotAge; }
-    }
-    if (latest >= 0) { if (g_dmg[latest].dmg < 9999) ++g_dmg[latest].dmg; death.applied = true; }
-}
-
-
-// Bright HUD colors only — picked once at spawn, paint just reads RGB.
-static const unsigned char kDmgPal[][3] = {
-	{255, 64, 64},
-	{255, 220, 48},
-	{255, 150, 40},
-	{90, 255, 100},
-	{50, 230, 255},
-	{255, 90, 200},
-	{200, 110, 255},
-	{255, 255, 255},
-	{40, 255, 190},
-	{255, 90, 130},
-};
-static constexpr int kDmgPalN = (int)(sizeof(kDmgPal) / sizeof(kDmgPal[0]));
-
-static void ClientUxDmgReset() {
-	g_dmgN = 0;
-	memset(g_dmg, 0, sizeof(g_dmg));
-}
-
-static void ClientUxDmgClearKind(bool friendlyFire) {
-	int w = 0;
-	for (int i = 0; i < g_dmgN; ++i)
-		if (g_dmg[i].friendlyFire != friendlyFire) g_dmg[w++] = g_dmg[i];
-	for (int i = w; i < g_dmgN; ++i) g_dmg[i] = {};
-	g_dmgN = w;
-}
-
-static bool ClientUxDmgIsSiOrTank(void* e) {
-	if (!e) return false;
-	if (g_offTeam >= 0 && g_offTeam <= 0x4000) {
-		if (*(int*)((uint8_t*)e + g_offTeam) != 3)
-			return false;
-	}
-	if (g_offZombieClass >= 0 && g_offZombieClass <= 0x4000) {
-		const int zc = *(int*)((uint8_t*)e + g_offZombieClass);
-		if (zc == 7) return false; // witch
-		if (zc < 1 || zc > 8) return false;
-	}
-	return true;
-}
-
-static float ClientUxDmgPickAng(int ent, int siCount) {
-	const DWORD now = GetTickCount();
-	const unsigned h = now * 1664525u + (unsigned)ent * 1013904223u + (unsigned)siCount * 747796405u;
-	float ang = (float)(h & 1023) * (6.2831853f / 1024.f);
-	// Screen y grows downward. 3pi/2 is straight up into the HP bar — skip that cone.
-	const float up = 4.712389f;
-	float d = ang - up;
-	while (d > 3.1415927f) d -= 6.2831853f;
-	while (d < -3.1415927f) d += 6.2831853f;
-	if (d > -0.72f && d < 0.72f)
-		ang = up + (d >= 0.f ? 0.72f : -0.72f);
-	return ang;
-}
-
-static void ClientUxDmgPush(int ent, int dmg, const float* pos, float lift, bool friendlyFire = false,
-    bool terminalSiDamage = false, unsigned siGeneration = 0) {
-	if ((friendlyFire ? !g_optWorldFriendlyFireDmgNum : !g_optClientDmgNum)
-		|| dmg < 1 || dmg > 9999 || !pos) return;
-	const DWORD now = GetTickCount();
-	for (int i = 0; i < g_dmgN; ++i) {
-		if (g_dmg[i].ent == ent && g_dmg[i].friendlyFire == friendlyFire
-			&& (friendlyFire || g_dmg[i].siGeneration == siGeneration)
-			&& now - g_dmg[i].born < kDmgMergeMs) {
-			g_dmg[i].dmg += dmg;
-            g_dmg[i].terminalSiDamage = g_dmg[i].terminalSiDamage || terminalSiDamage;
-			if (g_dmg[i].dmg > 9999) g_dmg[i].dmg = 9999;
-			g_dmg[i].x = pos[0];
-			g_dmg[i].y = pos[1];
-			g_dmg[i].z = pos[2];
-			g_dmg[i].lift = lift;
-			return;
-		}
-	}
-	int categoryCount = 0, oldestSameCategory = -1;
-	DWORD oldestAge = 0;
-	int siCount = 0;
-	for (int i = 0; i < g_dmgN; ++i) {
-		if (!g_dmg[i].friendlyFire) ++siCount;
-		if (g_dmg[i].friendlyFire != friendlyFire) continue;
-		++categoryCount;
-		const DWORD age = now - g_dmg[i].born;
-		if (oldestSameCategory < 0 || age > oldestAge) {
-			oldestSameCategory = i;
-			oldestAge = age;
-		}
-	}
-	const int categoryLimit = friendlyFire ? kDmgFriendlyFireMax : kDmgSiMax;
-	if (categoryCount >= categoryLimit && oldestSameCategory >= 0) {
-		memmove(g_dmg + oldestSameCategory, g_dmg + oldestSameCategory + 1,
-			(size_t)(g_dmgN - oldestSameCategory - 1) * sizeof(DmgNumSlot));
-		--g_dmgN;
-		if (!friendlyFire) --siCount;
-	}
-	if (g_dmgN >= kDmgMax) {
-		return; // the per-category limits should keep the shared queue below this cap
-	}
-	g_dmg[g_dmgN].ent = ent;
-	g_dmg[g_dmgN].dmg = dmg;
-	g_dmg[g_dmgN].x = pos[0];
-	g_dmg[g_dmgN].y = pos[1];
-	g_dmg[g_dmgN].z = pos[2];
-	g_dmg[g_dmgN].lift = lift;
-	g_dmg[g_dmgN].ang = friendlyFire ? 4.712389f : ClientUxDmgPickAng(ent, siCount);
-	g_dmg[g_dmgN].born = now;
-	g_dmg[g_dmgN].friendlyFire = friendlyFire;
-    g_dmg[g_dmgN].terminalSiDamage = terminalSiDamage;
-    g_dmg[g_dmgN].siGeneration = siGeneration;
-	int pick = 0;
-	if (!friendlyFire) {
-		pick = (int)((now * 1664525u + (DWORD)ent * 17u + (DWORD)siCount * 31u) % (unsigned)kDmgPalN);
-		if (pick == g_dmgPalLast)
-			pick = (pick + 1 + (int)(now & 3)) % kDmgPalN;
-		g_dmgPalLast = pick;
-	}
-	g_dmg[g_dmgN].pal = (unsigned char)pick;
-	++g_dmgN;
-}
-
-static bool ClientUxDmgReadHead(int ent, void* known, float* out, float* liftOut) {
-	if (!out || ent <= 0) return false;
-	void* e = known ? known : EntGet(ent);
-	if (!e || g_offOrigin < 0 || g_offOrigin > 0x4000) return false;
-	float* o = (float*)((uint8_t*)e + g_offOrigin);
-	out[0] = o[0]; out[1] = o[1]; out[2] = o[2];
-	int zc = 0;
-	if (g_offZombieClass >= 0 && g_offZombieClass <= 0x4000)
-		zc = *(int*)((uint8_t*)e + g_offZombieClass);
-	float lift = LocalPlayHeadLift(zc);
-	if (g_offViewOffset >= 0 && g_offViewOffset <= 0x4000) {
-		float* vo = (float*)((uint8_t*)e + g_offViewOffset);
-		if (vo[2] > 20.f && vo[2] < 120.f)
-			lift = vo[2] + 2.f;
-	}
-	if (liftOut) *liftOut = lift;
-	return true;
-}
-
-static void ClientUxDmgOnSi(void* ent, int objectId, int dmg, int remainingHp) {
-	if (!g_optClientDmgNum || dmg < 1) return;
-	if (ent && !ClientUxDmgIsSiOrTank(ent)) return;
-	float p[3]{};
-	float lift = 0.f;
-	if (!ClientUxDmgReadHead(objectId, ent, p, &lift)) return;
-    const unsigned generation = SiDamageGeneration(objectId);
-    const bool terminal = remainingHp >= 0 && remainingHp <= 1;
-    if (terminal) {
-        SiDamageDeath& death = ClientUxDmgDeathFor(objectId, generation);
-        if (!death.applied && (remainingHp == 0 || death.received)) {
-            if (dmg < 9999) ++dmg;
-            death.applied = true;
-        }
-    }
-    ClientUxDmgPush(objectId, dmg, p, lift, false, terminal, generation);
-}
-
-static void ClientUxDmgOnFriendlyFire(int victimEnt, int dmg) {
-	if (!g_optWorldFriendlyFireDmgNum || dmg < 1) return;
-	float p[3]{};
-	float lift = 0.f;
-	if (!ClientUxDmgReadHead(victimEnt, nullptr, p, &lift)) return;
-	ClientUxDmgPush(victimEnt, dmg, p, lift, true);
-}
-
-static void ClientUxPaintDmgNums() {
-	if (!g_optClientDmgNum && !g_optWorldFriendlyFireDmgNum) {
-		if (g_dmgN) ClientUxDmgReset();
-		return;
-	}
-	if (g_menuVisible && !g_menuParked) return;
-	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
-	if (!g_engine || !EngInGame()) return;
-	if (!MenuEnsureSurf()) return;
-	if (g_dmgN <= 0) return;
-	SurfEnsureDmgFont();
-	if (!g_dmgFont) {
-		SurfEnsureHudFont();
-		if (!g_hudFont) return;
-	}
-
-	int sw = 0, sh = 0;
-	using SzFn = void(__thiscall*)(void*, int*, int*);
-	static SzFn s_getSz = nullptr;
-	if (!s_getSz) {
-		s_getSz = (SzFn)VGet(g_surf, 35);
-		if (!s_getSz || !IsExec((void*)s_getSz)) {
-			s_getSz = nullptr;
-			return;
-		}
-	}
-	s_getSz(g_surf, &sw, &sh);
-	if (sw < 80 || sh < 80) return;
-
-	const DWORD now = GetTickCount();
-	int w = 0;
-	for (int i = 0; i < g_dmgN; ++i) {
-		if ((g_dmg[i].friendlyFire ? !g_optWorldFriendlyFireDmgNum : !g_optClientDmgNum)
-			|| now - g_dmg[i].born >= kDmgLifeMs) continue;
-		if (g_dmg[i].ent > 0 && g_offOrigin >= 0 && g_offOrigin <= 0x4000) {
-			void* e = EntGet(g_dmg[i].ent);
-			if (e) {
-				float* o = (float*)((uint8_t*)e + g_offOrigin);
-				g_dmg[i].x = o[0];
-				g_dmg[i].y = o[1];
-				g_dmg[i].z = o[2];
-			}
-		}
-		g_dmg[w++] = g_dmg[i];
-	}
-	g_dmgN = w;
-	if (g_dmgN <= 0) return;
-	bool hasFriendlyFire = false;
-	for (int i = 0; i < g_dmgN; ++i) hasFriendlyFire = hasFriendlyFire || g_dmg[i].friendlyFire;
-	if (hasFriendlyFire) {
-		SurfEnsureFriendlyFireDmgFont();
-	}
-
-	const unsigned long font = g_dmgFont ? g_dmgFont : g_hudFont;
-	using FontFn = void(__thiscall*)(void*, unsigned long);
-	using ColFn = void(__thiscall*)(void*, int, int, int, int);
-	using PosFn = void(__thiscall*)(void*, int, int);
-	using PrintFn = void(__thiscall*)(void*, const wchar_t*, int, int);
-	auto setFont = (FontFn)VGet(g_surf, 17);
-	auto setCol = (ColFn)VGet(g_surf, 19);
-	auto setPos = (PosFn)VGet(g_surf, 20);
-	auto print = (PrintFn)VGet(g_surf, 22);
-	if (!setFont || !setCol || !setPos || !print) return;
-	setFont(g_surf, font);
-
-	for (int i = 0; i < g_dmgN; ++i) {
-		const bool friendlyFire = g_dmg[i].friendlyFire;
-		if (friendlyFire && !g_dmgFriendlyFireFont) continue;
-		const float t = (float)(now - g_dmg[i].born) / (float)kDmgLifeMs;
-		int a = 255;
-		if (t > 0.55f) {
-			a = (int)(255.f * (1.f - (t - 0.55f) / 0.45f));
-			if (a < 0) a = 0;
-		}
-		if (a < 18) continue;
-
-		float feet[3] = { g_dmg[i].x, g_dmg[i].y, g_dmg[i].z };
-		float head[3] = { g_dmg[i].x, g_dmg[i].y, g_dmg[i].z + g_dmg[i].lift };
-		float fsx = 0.f, fsy = 0.f, hsx = 0.f, hsy = 0.f;
-		const bool gotF = LocalPlayWorldToScreen(feet, &fsx, &fsy, sw, sh);
-		const bool gotH = LocalPlayWorldToScreen(head, &hsx, &hsy, sw, sh);
-		if (!gotF && !gotH) continue;
-		if (!gotF) { fsx = hsx; fsy = hsy + 36.f; }
-		if (!gotH) { hsx = fsx; hsy = fsy - 36.f; }
-
-		const float cx = (fsx + hsx) * 0.5f;
-		const float cy = (fsy + hsy) * 0.5f;
-		float bh = fsy - hsy;
-		if (bh < 28.f) bh = 28.f;
-		float bw = bh * 0.42f;
-		if (bw < 22.f) bw = 22.f;
-		const int critTier = friendlyFire ? 0 : ClientDmgCritTier(g_dmg[i].dmg);
-		const bool isCrit = critTier > 0;
-		if (isCrit)
-			SurfEnsureDmgCritFont();
-		const skeeto_damage::FriendlyFireDamageTier ffTier = friendlyFire
-			? skeeto_damage::FriendlyFireDamageTierFor(g_dmg[i].dmg)
-			: skeeto_damage::kFriendlyFireDamageNone;
-
-		const float ang = g_dmg[i].ang;
-		const float rx = bw * 0.5f + 20.f;
-		const float ry = bh * 0.5f + 14.f;
-		const float floatY = isCrit ? (-18.f * t) : (-10.f * t);
-		float sx = friendlyFire ? hsx : cx + cosf(ang) * rx;
-		float sy = friendlyFire ? hsy - 30.f - 20.f * t : cy + sinf(ang) * ry + floatY;
-		if (isCrit) {
-			const DWORD age = now - g_dmg[i].born;
-			if (age < 120u) {
-				const float punch = 1.f - (float)age / 120.f;
-				sy -= 6.f * punch;
-			}
-		}
-
-		wchar_t txt[16]{};
-		if (friendlyFire && ffTier == skeeto_damage::kFriendlyFireDamageHeavy)
-			swprintf_s(txt, 16, L"-%d!!!", g_dmg[i].dmg);
-		else if (friendlyFire)
-			swprintf_s(txt, 16, L"-%d!", g_dmg[i].dmg);
-		else if (critTier == 2)
-			swprintf_s(txt, 16, L"%d!!!", g_dmg[i].dmg);
-		else if (isCrit)
-			swprintf_s(txt, 16, L"%d!", g_dmg[i].dmg);
-		else
-			swprintf_s(txt, 16, L"%d", g_dmg[i].dmg);
-		const int len = (int)wcslen(txt);
-		const unsigned long useFont = friendlyFire && g_dmgFriendlyFireFont
-			? g_dmgFriendlyFireFont : ((isCrit && g_dmgCritFont) ? g_dmgCritFont : font);
-		const int th = friendlyFire
-			? (g_dmgFriendlyFireFontTall > 0 ? g_dmgFriendlyFireFontTall
-				: skeeto_damage::FriendlyFireDamageFontPx(g_dmgFontTall > 0 ? g_dmgFontTall : 24))
-			: (isCrit
-			? (g_dmgCritFontTall > 0 ? g_dmgCritFontTall : ClientDmgNumCritFontPx())
-			: (g_dmgFontTall > 0 ? g_dmgFontTall : ClientDmgNumFontPx()));
-		const int tw = len * (th * 3 / 5);
-		int tx = (int)(sx + 0.5f) - tw / 2;
-		int ty = (int)(sy + 0.5f);
-
-		if (g_optClientInfectedHp && g_hpTrackEnt == g_dmg[i].ent
-			&& g_hpTrackUntil && now <= g_hpTrackUntil) {
-			const int barW = 78;
-			const int barH = 7;
-			const int barX0 = (int)(hsx - barW * 0.5f);
-			const int barY0 = (int)(hsy - 14.f);
-			const int labH = (g_hudFontTall > 0 ? g_hudFontTall : 12) + 4;
-			const int avoidL = barX0 - 6;
-			const int avoidR = barX0 + barW + 6;
-			const int avoidT = barY0 - labH - 4;
-			const int avoidB = barY0 + barH + 4;
-			if (tx + tw > avoidL && tx < avoidR && ty + th > avoidT && ty < avoidB) {
-				if (cx < hsx)
-					tx = avoidL - tw - 2;
-				else
-					tx = avoidR + 2;
-			}
-		}
-
-		setFont(g_surf, useFont);
-		if (friendlyFire) {
-			const bool heavy = ffTier == skeeto_damage::kFriendlyFireDamageHeavy;
-			setCol(g_surf, 0, 0, 0, a);
-			setPos(g_surf, tx + 2, ty + 2);
-			print(g_surf, txt, len, 0);
-			setCol(g_surf, 255, heavy ? 64 : 220, heavy ? 64 : 48, a);
-			setPos(g_surf, tx, ty);
-			print(g_surf, txt, len, 0);
-		} else if (isCrit) {
-			// Both tiers share the existing 140% font and outline; tier 2 has a red core.
-			setCol(g_surf, 255, 120, 120, a);
-			setPos(g_surf, tx + 1, ty);
-			print(g_surf, txt, len, 0);
-			setPos(g_surf, tx - 1, ty);
-			print(g_surf, txt, len, 0);
-			setPos(g_surf, tx, ty + 1);
-			print(g_surf, txt, len, 0);
-			setPos(g_surf, tx, ty - 1);
-			print(g_surf, txt, len, 0);
-			setCol(g_surf, 255, critTier == 2 ? 64 : 220, critTier == 2 ? 64 : 48, a);
-			setPos(g_surf, tx, ty);
-			print(g_surf, txt, len, 0);
-		} else {
-			const int pi = (g_dmg[i].pal < (unsigned char)kDmgPalN) ? (int)g_dmg[i].pal : 0;
-			const int fr = kDmgPal[pi][0];
-			const int fg = kDmgPal[pi][1];
-			const int fb = kDmgPal[pi][2];
-			setCol(g_surf, 0, 0, 0, a);
-			setPos(g_surf, tx + 1, ty + 1);
-			print(g_surf, txt, len, 0);
-			setCol(g_surf, fr, fg, fb, a);
-			setPos(g_surf, tx, ty);
-			print(g_surf, txt, len, 0);
-		}
-	}
-}
+// Client/world damage numbers → skeeto_client_dmg_num.cpp
 
 void LocalPlayRestore(const char* why) {
 	g_offSurvCharServer = -1;
@@ -9002,7 +8545,8 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		if (worldHudVisible && (g_optStaggerHud || StaggerHudHasTarget())) StaggerHudPaint();
 		if (worldHudVisible && g_optWorldTankPredict) WorldTankPredictPaint();
 		else if (g_wtpSlotCount > 0) WorldTankPredictClear();
-		if (worldHudVisible && (g_optClientDmgNum || g_optWorldFriendlyFireDmgNum || g_dmgN > 0)) ClientUxPaintDmgNums();
+		if (worldHudVisible && (g_optClientDmgNum || g_optWorldFriendlyFireDmgNum || ClientDmgNumHasActiveSlots()))
+			ClientUxPaintDmgNums();
 		// Text-only and unrelated HUD modules must not inherit material-cache work.
 		// Validate only after this Paint actually requested a cached material.
 		// Chapter stats (held key / settings preview), then the TAB board on top.
@@ -11401,7 +10945,7 @@ static bool SurfApplyGlyphFace(void* surf,
 	return false;
 }
 
-static unsigned long SurfMakeGameFontRaw(int tall, int weight, int flags) {
+unsigned long SurfMakeGameFontRaw(int tall, int weight, int flags) {
 	if (!g_surf) return 0;
 	using CreateFn = unsigned long(__thiscall*)(void*);
 	using GlyphFn = bool(__thiscall*)(void*, unsigned long, const char*, int, int, int, int, int, int, int);
@@ -11637,50 +11181,7 @@ void SurfEnsureHudSubFont() {
 }
 
 // SurfEnsureSpeedTimerFonts → skeeto_elim_hud.cpp
-
-static void SurfEnsureDmgFont() {
-	const int want = ClientDmgNumFontPx();
-	if (g_dmgFont && g_dmgFontTall == want) return;
-	if (!g_surf || g_sktUiFontsHold) return;
-	static int s_attemptEpoch = 0;
-	static int s_attemptSize = 0;
-	if (!g_dmgFont && s_attemptEpoch == g_sktFontEpoch && s_attemptSize == want) return;
-	s_attemptEpoch = g_sktFontEpoch;
-	s_attemptSize = want;
-	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline;
-	const unsigned long created = SurfMakeGameFontRaw(want, 800, flags);
-	if (created) { g_dmgFont = created; g_dmgFontTall = want; }
-}
-
-static void SurfEnsureDmgCritFont() {
-	const int want = ClientDmgNumCritFontPx();
-	if (g_dmgCritFont && g_dmgCritFontTall == want) return;
-	if (!g_surf || g_sktUiFontsHold) return;
-	static int s_attemptEpoch = 0;
-	static int s_attemptSize = 0;
-	if (!g_dmgCritFont && s_attemptEpoch == g_sktFontEpoch && s_attemptSize == want) return;
-	s_attemptEpoch = g_sktFontEpoch;
-	s_attemptSize = want;
-	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline;
-	const unsigned long created = SurfMakeGameFontRaw(want, 800, flags);
-	if (created) { g_dmgCritFont = created; g_dmgCritFontTall = want; }
-}
-
-static void SurfEnsureFriendlyFireDmgFont() {
-	const int basePx = g_dmgFontTall > 0 ? g_dmgFontTall : ClientDmgNumFontPx();
-	const int fontPx = skeeto_damage::FriendlyFireDamageFontPx(basePx);
-	if (fontPx <= 0) return;
-	if (g_dmgFriendlyFireFont && g_dmgFriendlyFireFontTall == fontPx) return;
-	if (!g_surf || g_sktUiFontsHold) return;
-	static int s_attemptEpoch = 0;
-	static int s_attemptSize = 0;
-	if (!g_dmgFriendlyFireFont && s_attemptEpoch == g_sktFontEpoch && s_attemptSize == fontPx) return;
-	s_attemptEpoch = g_sktFontEpoch;
-	s_attemptSize = fontPx;
-	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline;
-	const unsigned long created = SurfMakeGameFontRaw(fontPx, 800, flags);
-	if (created) { g_dmgFriendlyFireFont = created; g_dmgFriendlyFireFontTall = fontPx; }
-}
+// SurfEnsureDmg* → skeeto_client_dmg_num.cpp
 
 void HudPanelShadow(int x, int y, int w, int h) {
 	SurfColor(0, 0, 0, 52);
@@ -33945,150 +33446,6 @@ static void TankRockNoticePaint() {
 
 
 
-static void ThrowNoticeHudClear() {
-	g_throwNoticeUserId = 0;
-	g_throwNoticeKind = 0;
-	g_throwNoticeUntil = 0;
-	g_throwNoticeName[0] = 0;
-}
-
-// Recv thread: original proxy first, then a bounded nonblocking publication.
-// No engine/entity/interface calls here. Metadata is immutable after netvar setup.
-static void ThrowNoticeRecv(const void* data, void* entity, void* out) {
-    const auto* value = static_cast<const RecvProxyDataPod*>(data);
-    unsigned i = 0;
-    for (; i < g_throwNoticePropCount; ++i) if (g_throwNoticeProps[i].prop == value->recvProp) break;
-    if (i == g_throwNoticePropCount) { skmem::NoteFault((uintptr_t)_ReturnAddress()); return; }
-    g_throwNoticeProps[i].original(data, entity, out);
-    if (!g_throwNoticeWanted.load(std::memory_order_acquire)) return;
-    // The native EHandle proxy decodes the wire representation into pOut.
-    // Publish that decoded handle, preserving the native serial bits.
-    int thrower = 0; memcpy(&thrower, out, sizeof(thrower));
-    const int player = thrower & 0xfff;
-    if (player < 1 || player > 32 || value->objectId <= 0 || value->objectId >= 2048) return;
-    if (!TryAcquireSRWLockExclusive(&g_throwNoticeLock)) return;
-    if (!g_throwNoticeWanted.load(std::memory_order_acquire)) { ReleaseSRWLockExclusive(&g_throwNoticeLock); return; }
-    if (g_throwNoticeQueued < _countof(g_throwNoticeQueue))
-        g_throwNoticeQueue[g_throwNoticeQueued++] = {entity, value->objectId, thrower, GetTickCount()};
-    ReleaseSRWLockExclusive(&g_throwNoticeLock);
-}
-static void ThrowNoticePatch(bool wanted) {
-    if (g_throwNoticeHooksOn.load(std::memory_order_relaxed) == wanted) return;
-    g_throwNoticeWanted.store(false, std::memory_order_release);
-    for (unsigned i = 0; i < g_throwNoticePropCount; ++i) {
-        auto& prop = g_throwNoticeProps[i];
-        auto* slot = reinterpret_cast<PVOID volatile*>(prop.prop + 0x20);
-        void* expected = wanted ? reinterpret_cast<void*>(prop.original) : reinterpret_cast<void*>(&ThrowNoticeRecv);
-        void* replacement = wanted ? reinterpret_cast<void*>(&ThrowNoticeRecv) : reinterpret_cast<void*>(prop.original);
-        if (InterlockedCompareExchangePointer(slot, replacement, expected) != expected) skmem::NoteFault((uintptr_t)_ReturnAddress());
-    }
-    g_throwNoticeHooksOn = wanted;
-}
-static void ThrowNoticeConfigure(bool wanted) {
-    if (wanted == g_throwNoticeHooksOn.load(std::memory_order_relaxed)) return;
-    ThrowNoticePatch(wanted);
-    AcquireSRWLockExclusive(&g_throwNoticeLock);
-    g_throwNoticeQueued = 0;
-    ReleaseSRWLockExclusive(&g_throwNoticeLock);
-    memset(g_throwNoticeSeen, 0, sizeof(g_throwNoticeSeen));
-    ThrowNoticeHudClear();
-    g_throwNoticeWanted.store(wanted, std::memory_order_release);
-}
-static void ThrowNoticeHudResetProjectiles() {
-    // Reset only on map/round/disable boundaries; no inventory tracking remains.
-    AcquireSRWLockExclusive(&g_throwNoticeLock);
-    g_throwNoticeQueued = 0;
-    ReleaseSRWLockExclusive(&g_throwNoticeLock);
-    memset(g_throwNoticeSeen, 0, sizeof(g_throwNoticeSeen));
-}
-static void ThrowNoticeHudPump() {
-    const bool wanted = g_optThrowNoticeHud && SkeetoFeaturesOn() && g_run.load(std::memory_order_relaxed)
-        && g_paintInGame.load(std::memory_order_relaxed) && !g_paintLoading.load(std::memory_order_relaxed)
-        && !g_hudPostMissionQuiet;
-    ThrowNoticeConfigure(wanted);
-    if (!wanted) return;
-    ThrowNoticeJob jobs[32]; unsigned count = 0;
-    if (!TryAcquireSRWLockExclusive(&g_throwNoticeLock)) return; // Never wait on recv from Paint.
-    count = g_throwNoticeQueued;
-    memcpy(jobs, g_throwNoticeQueue, count * sizeof(jobs[0])); g_throwNoticeQueued = 0;
-    ReleaseSRWLockExclusive(&g_throwNoticeLock);
-    const DWORD now = GetTickCount();
-    for (unsigned i = 0; i < count; ++i) {
-        const auto& job = jobs[i];
-        if (now - job.at > 1000u) continue;
-        void* current = EntGet(job.index);
-        if (current != job.entity) continue;
-        void* cc = EntClientClass(job.index); int kind = 0;
-        if (!cc) continue;
-        for (int k = 0; k < 3; ++k) if (cc == g_throwNoticeClasses[k]) { kind = k + 1; break; }
-        if (!kind) continue;
-        using RefFn = const unsigned long*(__thiscall*)(void*);
-        auto ref = reinterpret_cast<RefFn>(VGet(job.entity, 2));
-        unsigned long handle = 0;
-        if (!ref || !IsExec(reinterpret_cast<void*>(ref)) || !skmem::Copy(&handle, ref(job.entity), sizeof(handle))
-            || !handle || handle == ~0ul || (handle & 0xfff) != unsigned(job.index)) continue;
-        if (g_throwNoticeSeen[job.index] == handle) continue;
-        void* player = EntFromHandle(job.thrower); const int playerIndex = job.thrower & 0xfff;
-        int team = 0; PlayerInfo info{};
-        if (!player || playerIndex == EngLocal() || !EntRead(player, g_offTeam, &team) || team != 2
-            || !EngPlayerInfo(playerIndex, &info) || info.userid <= 0) continue;
-        g_throwNoticeSeen[job.index] = handle;
-        g_throwNoticeUserId = info.userid; g_throwNoticeKind = kind; g_throwNoticeUntil = now + 5000u;
-        int chars = MultiByteToWideChar(CP_UTF8, 0, info.name, -1, g_throwNoticeName, _countof(g_throwNoticeName));
-        if (!chars) { MultiByteToWideChar(CP_UTF8, 0, info.name, 23, g_throwNoticeName, 23); g_throwNoticeName[23] = 0; }
-    }
-}
-
-static void ThrowNoticeHudPaint() {
-	const bool own = g_menuVisible && !g_menuParked && g_menuPage == kMenuPageThrowNoticeHud;
-	const bool peer = HudLayoutPeer(g_optThrowNoticeHud, kMenuPageThrowNoticeHud);
-	if (!g_optThrowNoticeHud && !own) return;
-	const DWORD now = GetTickCount();
-	const bool live = g_optThrowNoticeHud && now < g_throwNoticeUntil;
-	if (!own && !live) {
-		ThrowNoticeHudClear();
-		if (!peer) return;
-	}
-	const bool preview = own || !live;
-	if (!g_engine || !EngInGame() || EngDrawingLoading() || !MenuEnsureSurf()) return;
-	static unsigned long font = 0;
-	static int fontTall = 0;
-	const int want = HudFontPx(20);
-	if (!font || fontTall != want) {
-		font = SurfMakeYahei(want, 700, kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline);
-		fontTall = want;
-	}
-	if (!font) return;
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh) || sw < 160 || sh < 120) return;
-	const int drawKind = preview ? 1 : g_throwNoticeKind;
-	const wchar_t* item = drawKind == 1 ? UiText(UiId::Text_d5d47924, L"燃烧瓶") : (drawKind == 2 ? UiText(UiId::Text_d4044787, L"土质炸弹") : UiText(UiId::Text_90970a77, L"胆汁瓶"));
-	wchar_t text[96]{};
-	if (preview || g_throwNoticeName[0])
-		swprintf_s(text, 96, UiText(UiId::Text_d5993eeb, L"%s 投掷了 %s"), preview ? UiText(UiId::Text_5778ab6e, L"队友") : g_throwNoticeName, item);
-	else
-		swprintf_s(text, 96, UiText(UiId::Text_88a4f288, L"玩家 #%d 投掷了 %s"), g_throwNoticeUserId, item);
-	const int padX = HudScalePx(18, 100), padY = HudScalePx(10, 100);
-	const int tw = SurfTextWFont(font, text);
-	const int panelW = tw + padX * 2 + HudScalePx(8, 100);
-	const int panelH = fontTall + padY * 2;
-	int x = 0, y = 0;
-	HudFinalizePos(&g_throwNoticeHudAbs, &g_throwNoticeHudOffX, &g_throwNoticeHudOffY,
-		g_throwNoticeHudAlign, sw, sh, panelW, panelH, &x, &y);
-	const int alpha = preview ? 255 : ((now + 450u >= g_throwNoticeUntil) ? (int)((g_throwNoticeUntil - now) * 255u / 450u) : 255);
-	const int a = alpha < 0 ? 0 : (alpha > 255 ? 255 : alpha);
-	const int ar = drawKind == 1 ? 255 : (drawKind == 2 ? 100 : 180);
-	const int ag = drawKind == 1 ? 150 : (drawKind == 2 ? 190 : 130);
-	const int ab = drawKind == 1 ? 70 : (drawKind == 2 ? 255 : 255);
-	SurfColor(12, 16, 24, a * 96 / 255);
-	SurfFill(x, y, x + panelW, y + panelH);
-	SurfColor(ar, ag, ab, a);
-	SurfFill(x, y, x + HudScalePx(5, 100), y + panelH);
-	SurfColor(255, 255, 255, a);
-	SurfTextAt(font, x + padX + HudScalePx(5, 100), y + padY,
-		RGB(235, 245, 255), text);
-}
-
 // VoiceHud runtime → skeeto_voice_hud.cpp
 
 // KillFeed runtime → skeeto_killfeed_mod.cpp
@@ -34637,10 +33994,7 @@ static void SktUiDropAllFonts() {
 	g_menuFont = 0;
 	g_menuFontTall = 0;
 	g_hudFont = 0;
-	g_dmgFont = 0;
-	g_dmgCritFont = 0;
-	g_dmgFriendlyFireFont = 0;
-	g_dmgFriendlyFireFontTall = 0;
+	ClientDmgNumInvalidateFonts();
 	MenuInvalidateFont();
 	ElimInvalidateFont();
 	ClockInvalidateFont();
@@ -37188,7 +36542,7 @@ static std::atomic<unsigned> g_feedbackQueueEpoch{0};
 // A health reset/heal invalidates older drop work, including common same-address
 // respawns. This is an observed HP generation, not an engine handle serial.
 static std::atomic<unsigned> g_hpEntityGeneration[65]{};
-static unsigned SiDamageGeneration(int ent) { return g_hpEntityGeneration[ent].load(std::memory_order_relaxed); }
+unsigned SiDamageGeneration(int ent) { return g_hpEntityGeneration[ent].load(std::memory_order_relaxed); }
 unsigned SiDamageEpoch() { return g_feedbackQueueEpoch.load(std::memory_order_relaxed); }
 // Recv only reads the Paint snapshot; no engine calls on the producer path.
 static bool FeedbackLocalSurvivorActive() {
@@ -37330,17 +36684,7 @@ static void ResolveNetvars() {
 			g_offThrowCollisionGroup = FindOffset(cc->table, "m_CollisionGroup");
 			LaserRoundResolveModelProxy(cc->table);
 		}
-        const char* projectileNames[]{"CMolotovProjectile", "CPipeBombProjectile", "CVomitJarProjectile"};
-        for (int k = 0; k < 3; ++k) if (!strcmp(cc->name, projectileNames[k])) {
-            g_throwNoticeClasses[k] = cc;
-            auto* prop = FindRecvProp(cc->table, "m_hThrower");
-            if (!prop) continue;
-            unsigned n = 0; for (; n < g_throwNoticePropCount; ++n) if (g_throwNoticeProps[n].prop == prop) break;
-            if (n == g_throwNoticePropCount && n < 3) {
-                auto original = *reinterpret_cast<RecvVarProxyFn*>(prop + 0x20);
-                if (IsExec(reinterpret_cast<void*>(original))) g_throwNoticeProps[g_throwNoticePropCount++] = {prop, original};
-            }
-        }
+		ThrowNoticeOnClientClass(cc);
 		if (g_offThrowTime < 0 && (!strcmp(cc->name, "CMolotov")
 			|| !strcmp(cc->name, "CPipeBomb") || !strcmp(cc->name, "CVomitJar"))) {
 			const int offset = FindOffset(cc->table, "m_fThrowTime");
@@ -39226,11 +38570,6 @@ static int CheckpointFindWitchTarget(void** outEnt, float* outPos) {
 	if (outEnt) *outEnt = bestE;
 	if (outPos) { outPos[0] = bestPos[0]; outPos[1] = bestPos[1]; outPos[2] = bestPos[2]; }
 	return bestId;
-}
-
-static void ClientUxDmgOnWitchEnt(int entIdx, const float* pos, int dmg) {
-	if (!g_optClientDmgNum || dmg < 1 || !pos) return;
-	ClientUxDmgPush(entIdx, dmg, pos, 56.f);
 }
 
 // Paint / game thread. O(1) when options off; two int reads on local survivor when on.
@@ -41640,7 +40979,7 @@ BOOL APIENTRY ClientRuntimeDllMain(HMODULE hModule, DWORD reason, LPVOID lpReser
 	} else if (reason == DLL_PROCESS_DETACH) {
 		if (!SktBootstrapOwnsRuntime()) return TRUE;
 		if (!lpReserved) {
-			LaserRoundRestoreProxy(); ThrowNoticePatch(false); CrashGuardRestoreIndexEntry();
+			LaserRoundRestoreProxy(); ThrowNoticeRestoreProxy(); CrashGuardRestoreIndexEntry();
 		}
 		// Stop worker before CRT/engine teardown. Do not Wait here (DllMain deadlock risk).
 		g_run = false;

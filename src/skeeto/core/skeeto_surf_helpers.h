@@ -42,6 +42,7 @@ int SurfWrapDesign(int designY, COLORREF rgb, const wchar_t* text, int afterPad 
 void SurfEnsureDmgCritFont();
 void SurfEnsureDmgFont();
 void SurfEnsureFriendlyFireDmgFont();
+unsigned long SurfMakeGameFontRaw(int tall, int weight, int flags);
 
 // HUD layout (defs in client_runtime).
 int HudClampScale(int s);
