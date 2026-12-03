@@ -17,3 +17,4 @@ extern int g_hudLayoutSubFontPx;
 
 bool SkeetoFeaturesOn();
 void SurfEnsureHudSubFont();
+void ElimHudMarkFontDirty();

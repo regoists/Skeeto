@@ -141,3 +141,18 @@ void ElimPersistDeactivate() {
 		g_elimPersistSavePending.store(true, std::memory_order_release);
 }
 
+void ElimResetCounts() {
+	g_elimSi.store(0, std::memory_order_relaxed);
+	g_elimCi.store(0, std::memory_order_relaxed);
+	g_elimSiMelee.store(0, std::memory_order_relaxed);
+	g_elimSkeet.store(0, std::memory_order_relaxed);
+	g_elimMeleeSkeet.store(0, std::memory_order_relaxed);
+	g_elimHs.store(0, std::memory_order_relaxed);
+	g_elimHsPool.store(0, std::memory_order_relaxed);
+	g_elimTank.store(0, std::memory_order_relaxed);
+	g_elimWitch.store(0, std::memory_order_relaxed);
+	ElimTankDedupClear();
+	if (g_elimPersistActive.load(std::memory_order_relaxed))
+		g_elimPersistDirty.store(true, std::memory_order_release);
+}
+

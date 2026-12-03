@@ -21,3 +21,5 @@ void ElimPersistLoad();
 void ElimPersistSaveWorker();
 void ElimPersistMarkChanged();
 void ElimPersistDeactivate();
+void ElimResetCounts();
+void ElimTankDedupClear();

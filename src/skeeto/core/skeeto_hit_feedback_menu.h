@@ -1,0 +1,95 @@
+#pragma once
+#include "skeeto_hit_feedback_externs.h"
+#include "skeeto_hit_feedback_settings.h"
+#include "skeeto_clientux_settings.h"
+#include "skeeto_menu_page.h"
+#if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
+#include "skeeto_menu_pages.h"
+#endif
+#include "skeeto_proxy_bridge.h"
+#include "skeeto_style.h"
+#include "skeeto_surf_helpers.h"
+#include "skeeto_ui_text.h"
+#include "skeeto_version.generated.h"
+#include "skeeto_host.h"
+#include "skeeto_menu_shell_externs.h"
+#include <Windows.h>
+
+enum class HitFeedbackMenuAction : unsigned char {
+	ToggleParticlePlatform,
+	ToggleSound,
+	ToggleIcon,
+	CycleHitMode,
+	CycleStreakWindow,
+	CycleCommonStyle,
+	CycleSpecialStyle,
+	ToggleSpecialVisual,
+	ToggleSpecialSound,
+	ToggleSpecialKill,
+	ToggleFriendlyFire,
+	CycleJsonLimit,
+	CycleParticleManifestLimit,
+	CycleBossHitTrigger,
+	ToggleBloodSplat,
+	ToggleWorkshopRecovery,
+};
+struct HitFeedbackMenuItem {
+	UiId labelId;
+	const wchar_t* label;
+	UiId alternateLabelId;
+	const wchar_t* alternateLabel;
+	HitFeedbackMenuAction action;
+	bool hasAlternateLabel;
+};
+inline constexpr HitFeedbackMenuItem kHitFeedbackMenuItems[] = {
+	{UiId::Text_952b51df, L"[1] Skeeto粒子平台 %s", UiId::Text_f1a46dad, L"[1] Skeeto粒子平台 本次%s  默认%s", HitFeedbackMenuAction::ToggleParticlePlatform, true},
+	{UiId::Text_883bd372, L"[2] 总音效开关 %s", UiId{}, L"", HitFeedbackMenuAction::ToggleSound, false},
+	{UiId::Text_17738d49, L"[3] 总画面开关 %s", UiId{}, L"", HitFeedbackMenuAction::ToggleIcon, false},
+	{UiId::Text_5e274d23, L"[4] 连杀规则 【%d秒窗口，最高档保持】", UiId::Text_2354993e, L"[4] 连杀规则 【默认循环】", HitFeedbackMenuAction::CycleStreakWindow, true},
+	{UiId::Text_b392dd20, L"[5] 普感素材包 【%s】", UiId{}, L"", HitFeedbackMenuAction::CycleCommonStyle, false},
+	{UiId::Text_1f0cd1ec, L"[6] 特感素材包 【%s】", UiId{}, L"", HitFeedbackMenuAction::CycleSpecialStyle, false},
+	{UiId::Text_dcafede6, L"[7] 特感画面 %s", UiId{}, L"", HitFeedbackMenuAction::ToggleSpecialVisual, false},
+	{UiId::Text_d55e1d44, L"[8] 特感音效 %s", UiId{}, L"", HitFeedbackMenuAction::ToggleSpecialSound, false},
+	{UiId::Text_f471ee0e, L"[9] 特殊击杀反馈 %s", UiId{}, L"", HitFeedbackMenuAction::ToggleSpecialKill, false},
+	{UiId::Text_40ba58f1, L"[1] 击中反馈(hit)单独开关 %s", UiId{}, L"", HitFeedbackMenuAction::CycleHitMode, false},
+	{UiId::BossHitTrigger, L"[2] Tank/Witch Hit 触发 【%s】", UiId{}, L"", HitFeedbackMenuAction::CycleBossHitTrigger, false},
+	{UiId::BloodSplat, L"[3] 命中触发血肉音效 %s", UiId{}, L"", HitFeedbackMenuAction::ToggleBloodSplat, false},
+	{UiId::FeedbackJsonLimit, L"[4] JSON 数量上限 【%d 套】", UiId{}, L"", HitFeedbackMenuAction::CycleJsonLimit, false},
+	{UiId::ParticleManifestLimit, L"[5] 粒子清单上限 【%d 个】", UiId{}, L"", HitFeedbackMenuAction::CycleParticleManifestLimit, false},
+	{UiId::Text_bb642853, L"[6] 友伤反馈 %s", UiId{}, L"", HitFeedbackMenuAction::ToggleFriendlyFire, false},
+	{UiId::FeedbackWorkshopRecovery, L"[7] 工坊素材延迟加载补救 %s", UiId{}, L"", HitFeedbackMenuAction::ToggleWorkshopRecovery, false},
+};
+constexpr int HitFeedbackMenuItemCount() {
+	return static_cast<int>(sizeof(kHitFeedbackMenuItems) / sizeof(kHitFeedbackMenuItems[0]));
+}
+int HitFeedbackMenuPageCount();
+constexpr bool HitFeedbackMenuItemsValid() {
+	for (int i = 0; i < HitFeedbackMenuItemCount(); ++i) {
+		const HitFeedbackMenuItem& item = kHitFeedbackMenuItems[i];
+		if (item.hasAlternateLabel != (item.alternateLabelId != UiId{})) return false;
+	}
+	return HitFeedbackMenuItemCount() == 16
+		&& (HitFeedbackMenuItemCount() + kMenuItemsPerPage - 1) / kMenuItemsPerPage == 2
+		&& kHitFeedbackMenuItems[0].action == HitFeedbackMenuAction::ToggleParticlePlatform
+		&& kHitFeedbackMenuItems[15].action == HitFeedbackMenuAction::ToggleWorkshopRecovery;
+}
+static_assert(HitFeedbackMenuItemsValid(), "hit feedback menu order or pagination needs review");
+
+inline const HitFeedbackMenuItem* HitFeedbackMenuItemAt(int subpage, int digit) {
+	if (subpage < 0 || digit < 1 || digit > kMenuItemsPerPage) return nullptr;
+	const int index = subpage * kMenuItemsPerPage + digit - 1;
+	return index >= 0 && index < HitFeedbackMenuItemCount() ? &kHitFeedbackMenuItems[index] : nullptr;
+}
+inline const wchar_t* HitFeedbackMenuLabel(int subpage, int digit, bool alternate = false) {
+	const HitFeedbackMenuItem* item = HitFeedbackMenuItemAt(subpage, digit);
+	if (!item) return L"";
+	if (alternate && item->hasAlternateLabel)
+		return UiText(item->alternateLabelId, item->alternateLabel);
+	return UiText(item->labelId, item->label);
+}
+
+bool HitFeedbackMenuKey(int digit);
+void HitFeedbackMenuAdjustSfxVol(int delta);
+
+// Paint body is large; see skeeto_hit_feedback_menu_paint.inl included below.
+#include "skeeto_hit_feedback_menu_paint.inl"

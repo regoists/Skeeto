@@ -14,3 +14,15 @@ void HitFeedbackSettingsLoadBegin();
 void HitFeedbackSettingsLoadEnd();
 void HitFeedbackClampStreakWindow();
 bool HitFeedbackConsumeLegacyPtDispMigration();
+
+bool HitFeedbackMenuParticlePlatformEffective();
+int HitFeedbackMenuParticlePlatformCmdOverride();
+bool HitFeedbackMenuCatalogRecoveryDone();
+void HitFeedbackMenuCycleStreakWindow();
+void HitFeedbackMenuPrecache(const char* reason);
+void HitFeedbackMenuOnKillFxEnabled();
+void HitFeedbackMenuOnIconDisabled();
+void HitFeedbackMenuOnBloodSplatDisabled();
+void HitFeedbackMenuNoteBottom(int designY);
+void HitFeedbackMenuResetStyleStreaks();
+extern int g_menuContentBottom;
