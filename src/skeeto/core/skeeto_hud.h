@@ -328,6 +328,10 @@ const wchar_t* TeamHudCharName(int ch);
 void TeamWorldHudPaint();
 void WorldNoticeClear();
 void WorldNoticeSetFriendlyFire(int attackerEnt);
+bool WorldNoticeSurvivorEnt(int ent);
+int WorldNoticeEventPlayer(void* ev, const char* key, const char* fallbackKey = nullptr);
+bool WorldNoticeEventIsLocal(void* ev, const char* key, const char* fallbackKey = nullptr);
+void WorldNoticeControlTick();
 enum WorldPinKind : int {
 	kWorldPinNone = 0,
 	kWorldPinTongue = 1,
@@ -358,6 +362,15 @@ void WorldNoticeOnWitchKilled(void* ev);
 void WorldNoticeOnTankKilled(void* ev);
 void WorldNoticeOnTankSlayer(void* ev);
 void WorldNoticePaint();
+void WorldNoticeDrawBlackWhite(int cx, int cy, int alpha, int scalePct);
+void WorldNoticeThickLine(int x0, int y0, int x1, int y1, int thick,
+	int r, int g, int b, int alpha);
+int TeamHudReadHandleIdx(void* e, int off);
+void TeamHudFillChamfer(int x, int y, int w, int h, int cut);
+const wchar_t* TeamHudCapVerb(int cap, bool hanging);
+void TeamHudEnsureFonts();
+void TeamHudPaintFaceAt(const TeamHudSlot& s, int layoutSlot, int fx, int fy, int face, bool empty);
+float TeamHudReadProgressFrac(void* e, float* remainOut = nullptr);
 void TeamHudPaintHud();
 void CapHudInvalidateFont();
 void ReviveHudInvalidateFont();
