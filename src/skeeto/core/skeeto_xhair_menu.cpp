@@ -1,13 +1,10 @@
 #include "skeeto_xhair_menu.h"
 #include "skeeto_engine_helpers.h"
+#include "skeeto_tex_xhair_externs.h"
 #include "skeeto_xhair_engine.h"
 
 extern void XhairNotifyChanged();
 extern void XhairTick();
-extern void TexXhairRefreshList();
-extern int TexXhairIndexOf(const char* mat);
-extern char g_texXhairList[kTexXhairMax][80];
-extern int g_texXhairCount;
 extern bool g_optGunDebugSpread;
 extern char g_texXhairRecoveryBlockedMat[80];
 extern int g_texXhairRecoveryCount;
@@ -22,7 +19,6 @@ int g_tpXhairSel = 1;
 extern bool g_reachAnimSuppress;
 extern DWORD g_reachAnimHoldUntil;
 extern int g_reachLogLeft;
-extern const char* TexXhairPickCurrent();
 extern char g_texXhairBound[80];
 static constexpr int kSfxVolStep = 10;
 

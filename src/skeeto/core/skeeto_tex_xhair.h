@@ -7,3 +7,5 @@ struct TexXhairTune {
 	int size;
 	int full;
 };
+
+// List / refresh API: defs in skeeto_surf_helpers.cpp — skeeto_tex_xhair_externs.h

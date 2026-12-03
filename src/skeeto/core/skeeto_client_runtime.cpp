@@ -189,6 +189,7 @@
 #include "skeeto_mainui_editor.h"
 #include "skeeto_mainui_editor_host.h"
 #include "skeeto_tex_xhair.h"
+#include "skeeto_tex_xhair_externs.h"
 #include "skeeto_escui_editor.h"
 #include "skeeto_escui_platform.h"
 #include <ShlObj.h>
@@ -4430,7 +4431,6 @@ static void MainUiQuickTestLoadoutPump();
 // =============================================================================
 // RecvTable / ClientClass → skeeto_engine_helpers.h
 // Matches Necola SDK player_info_t layout (L4D2)
-int FindOffset(RecvTable* table, const char* propName);
 bool EntReadable(void* e);
 bool MenuEnsureSurf();
 bool MenuGdiNow() {
@@ -8176,8 +8176,7 @@ const char* ParrySoundSample() {
 }
 
 // Engine HUD texture crosshair. Does not touch itempickup.res / r_screenoverlay.
-char g_texXhairList[kTexXhairMax][80];
-int g_texXhairCount = 0;
+// Material list + refresh: skeeto_surf_helpers.cpp (skeeto_tex_xhair_externs.h).
 int g_texXhairId = -1;
 char g_texXhairBound[80]{};
 int g_texXhairW = 0;
@@ -8188,123 +8187,6 @@ int g_texXhairRecoveryCount = 0;
 char g_texXhairRecoveryBlockedMat[80]{};
 DWORD g_texXhairCreateRetryAt = 0;
 int g_texXhairCreateFailures = 0;
-static constexpr int kTexXhairRecoveryMax = 4;
-static constexpr int kTexXhairCreateFailureMax = 6;
-
-
-static void TexXhairAdd(const char* mat) {
-	if (!mat || !mat[0] || TexXhairIsVanillaTest(mat)) return;
-	if (g_texXhairCount >= kTexXhairMax) {
-		static bool s_cap = false;
-		if (!s_cap) {
-			s_cap = true;
-			Log("xhairTex list capped at %d", kTexXhairMax);
-		}
-		return;
-	}
-	for (int i = 0; i < g_texXhairCount; ++i) {
-		if (_stricmp(g_texXhairList[i], mat) == 0)
-			return;
-	}
-	strncpy(g_texXhairList[g_texXhairCount], mat, 79);
-	g_texXhairList[g_texXhairCount][79] = 0;
-	++g_texXhairCount;
-}
-
-static void TexXhairAddVmtFile(const char* filename, void*) {
-	if (!filename || !filename[0]) return;
-	const size_t n = strlen(filename);
-	if (n < 5 || _stricmp(filename + n - 4, ".vmt") != 0) return;
-	char stem[64]{};
-	const size_t stemLen = n - 4;
-	if (stemLen >= sizeof(stem)) return;
-	memcpy(stem, filename, stemLen);
-	stem[stemLen] = 0;
-	char mat[80]{};
-	snprintf(mat, sizeof(mat), "skeeto/xhair/%s", stem);
-	TexXhairAdd(mat);
-}
-
-// Empty list / missing VMT must not FindFirst the GAME path on every Paint.
-// Menu refresh clears the latch. A failed material retries at this interval.
-static bool g_texXhairListScanned = false;
-DWORD g_texXhairMissingUntil = 0;
-char g_texXhairMissingMat[80]{};
-
-static bool TexXhairMissingLatched(const char* mat) {
-	if (!mat || !mat[0] || !g_texXhairMissingMat[0] || !g_texXhairMissingUntil)
-		return false;
-	if (_stricmp(g_texXhairMissingMat, mat)) return false;
-	return (LONG)(GetTickCount() - g_texXhairMissingUntil) < 0;
-}
-
-static void TexXhairRememberMissing(const char* mat) {
-	const bool same = mat && g_texXhairMissingMat[0] && !_stricmp(g_texXhairMissingMat, mat);
-	if (!same && mat && mat[0]) {
-		strncpy(g_texXhairMissingMat, mat, sizeof(g_texXhairMissingMat) - 1);
-		g_texXhairMissingMat[sizeof(g_texXhairMissingMat) - 1] = 0;
-		Log("xhairTex no GAME vmt for %s", g_texXhairMissingMat);
-	}
-	g_texXhairMissingUntil = GetTickCount() + 30000u;
-}
-
-void TexXhairRefreshList() {
-	g_texXhairListScanned = true;
-	g_texXhairMissingUntil = 0;
-	g_texXhairMissingMat[0] = 0;
-	g_texXhairCount = 0;
-	if (g_gameL4d2Dir[0]) {
-		char pat[MAX_PATH]{};
-		snprintf(pat, sizeof(pat), "%s\\materials\\skeeto\\xhair\\*.vmt", g_gameL4d2Dir);
-		WIN32_FIND_DATAA fd{};
-		HANDLE h = FindFirstFileA(pat, &fd);
-		if (h != INVALID_HANDLE_VALUE) {
-			do {
-				if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
-				TexXhairAddVmtFile(fd.cFileName, nullptr);
-			} while (FindNextFileA(h, &fd));
-			FindClose(h);
-		}
-	}
-	// Addon VPK is invisible to Win32; list via engine GAME (menu key / first pick only).
-	DlcForEachGameGlob("materials/skeeto/xhair/*.vmt", &TexXhairAddVmtFile, nullptr);
-	static const char* kWorkshop[] = {
-		"vgui/crosshair",
-		"vgui/hud/crosshair",
-	};
-	for (const char* m : kWorkshop) {
-		char vmt[96]{};
-		snprintf(vmt, sizeof(vmt), "materials/%s.vmt", m);
-		if (DlcGameFileExists(vmt))
-			TexXhairAdd(m);
-	}
-	Log("xhairTex list n=%d", g_texXhairCount);
-}
-
-int TexXhairIndexOf(const char* mat) {
-	if (!mat || !mat[0]) return -1;
-	for (int i = 0; i < g_texXhairCount; ++i) {
-		if (_stricmp(g_texXhairList[i], mat) == 0)
-			return i;
-	}
-	return -1;
-}
-
-const char* TexXhairPickCurrent() {
-	// RefreshList is menu-driven. Paint may scan once; an empty result stays empty.
-	if (g_texXhairCount <= 0 && !g_texXhairListScanned)
-		TexXhairRefreshList();
-	if (g_texXhairCount <= 0) return nullptr;
-	int idx = TexXhairIndexOf(g_xhairSettings.textureMaterial);
-	if (idx < 0) idx = 0;
-	strncpy(g_xhairSettings.textureMaterial, g_texXhairList[idx], sizeof(g_xhairSettings.textureMaterial) - 1);
-	g_xhairSettings.textureMaterial[sizeof(g_xhairSettings.textureMaterial) - 1] = 0;
-	TexXhairApplyCurrent();
-	return g_xhairSettings.textureMaterial;
-}
-
-
-
 // -----------------------------------------------------------------------------
 // Skeeto Background Engine render bridge
 // Source filesystem/decode live in skeeto_background.cpp. This bridge is the
@@ -16317,7 +16199,6 @@ static DWORD g_sktUiVideoSoftAt = 0;
 static bool CmdLineHasFlag(const char* flag);
 
 // =============================================================================
-uint8_t* FindRecvProp(RecvTable* table, const char* propName);
 
 int HudReadEntityIntOr(void* e, int off, int dflt) {
 	if (!e || off < 0 || off > 0x4000) return dflt;
@@ -19009,40 +18890,6 @@ static void InstallSkeetoParticleManifestHook() {
 	Log("particle platform: %s hook installed manifest=%p parser=%p",
 		g_skeetoParticleManifestChainTarget ? "Necola chain" : "standalone",
 		(void*)target, (void*)fileHits[0]);
-}
-
-int FindOffset(RecvTable* table, const char* propName) {
-	if (!table || !table->props) return -1;
-	auto* props = (uint8_t*)table->props;
-	for (int i = 0; i < table->nProps; ++i) {
-		uint8_t* prop = props + i * 0x3C;
-		const char* vn = *(const char**)prop;
-		RecvTable* child = *(RecvTable**)(prop + 0x28);
-		int off = *(int*)(prop + 0x2C);
-		if (vn && !strcmp(vn, propName)) return off;
-		if (child) {
-			int c = FindOffset(child, propName);
-			if (c >= 0) return off + c;
-		}
-	}
-	return -1;
-}
-
-// RecvProp layout (MSVC, size 0x3C): m_pVarName@0, m_pDataTable@0x28, m_Offset@0x2C, m_ProxyFn@0x20
-uint8_t* FindRecvProp(RecvTable* table, const char* propName) {
-	if (!table || !table->props) return nullptr;
-	auto* props = (uint8_t*)table->props;
-	for (int i = 0; i < table->nProps; ++i) {
-		uint8_t* prop = props + i * 0x3C;
-		const char* vn = *(const char**)prop;
-		RecvTable* child = *(RecvTable**)(prop + 0x28);
-		if (vn && !strcmp(vn, propName)) return prop;
-		if (child) {
-			uint8_t* c = FindRecvProp(child, propName);
-			if (c) return c;
-		}
-	}
-	return nullptr;
 }
 
 // Paint-local view snapshot, lazily sampled once for a detached HP batch.

@@ -1524,12 +1524,14 @@ extern XhairSettings g_xhairSettings;
 extern char g_gameL4d2Dir[];
 extern DWORD g_texXhairCreateRetryAt;
 extern int g_texXhairCreateFailures;
-extern DWORD g_texXhairMissingUntil;
-extern char g_texXhairMissingMat[80];
 
 bool SkeetoXhairSuppressed();
 
-const char* TexXhairPickCurrent();
+char g_texXhairList[kTexXhairMax][80]{};
+int g_texXhairCount = 0;
+static bool g_texXhairListScanned = false;
+DWORD g_texXhairMissingUntil = 0;
+char g_texXhairMissingMat[80]{};
 
 static constexpr int kTexXhairCreateFailureMax = 6;
 
@@ -1548,6 +1550,92 @@ static void TexXhairRememberMissing(const char* mat) {
 		Log("xhairTex no GAME vmt for %s", g_texXhairMissingMat);
 	}
 	g_texXhairMissingUntil = GetTickCount() + 30000u;
+}
+
+static void TexXhairAdd(const char* mat) {
+	if (!mat || !mat[0] || TexXhairIsVanillaTest(mat)) return;
+	if (g_texXhairCount >= kTexXhairMax) {
+		static bool s_cap = false;
+		if (!s_cap) {
+			s_cap = true;
+			Log("xhairTex list capped at %d", kTexXhairMax);
+		}
+		return;
+	}
+	for (int i = 0; i < g_texXhairCount; ++i) {
+		if (_stricmp(g_texXhairList[i], mat) == 0)
+			return;
+	}
+	strncpy(g_texXhairList[g_texXhairCount], mat, 79);
+	g_texXhairList[g_texXhairCount][79] = 0;
+	++g_texXhairCount;
+}
+
+static void TexXhairAddVmtFile(const char* filename, void*) {
+	if (!filename || !filename[0]) return;
+	const size_t n = strlen(filename);
+	if (n < 5 || _stricmp(filename + n - 4, ".vmt") != 0) return;
+	char stem[64]{};
+	const size_t stemLen = n - 4;
+	if (stemLen >= sizeof(stem)) return;
+	memcpy(stem, filename, stemLen);
+	stem[stemLen] = 0;
+	char mat[80]{};
+	snprintf(mat, sizeof(mat), "skeeto/xhair/%s", stem);
+	TexXhairAdd(mat);
+}
+
+void TexXhairRefreshList() {
+	g_texXhairListScanned = true;
+	g_texXhairMissingUntil = 0;
+	g_texXhairMissingMat[0] = 0;
+	g_texXhairCount = 0;
+	if (g_gameL4d2Dir[0]) {
+		char pat[MAX_PATH]{};
+		snprintf(pat, sizeof(pat), "%s\\materials\\skeeto\\xhair\\*.vmt", g_gameL4d2Dir);
+		WIN32_FIND_DATAA fd{};
+		HANDLE h = FindFirstFileA(pat, &fd);
+		if (h != INVALID_HANDLE_VALUE) {
+			do {
+				if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+				TexXhairAddVmtFile(fd.cFileName, nullptr);
+			} while (FindNextFileA(h, &fd));
+			FindClose(h);
+		}
+	}
+	DlcForEachGameGlob("materials/skeeto/xhair/*.vmt", &TexXhairAddVmtFile, nullptr);
+	static const char* kWorkshop[] = {
+		"vgui/crosshair",
+		"vgui/hud/crosshair",
+	};
+	for (const char* m : kWorkshop) {
+		char vmt[96]{};
+		snprintf(vmt, sizeof(vmt), "materials/%s.vmt", m);
+		if (DlcGameFileExists(vmt))
+			TexXhairAdd(m);
+	}
+	Log("xhairTex list n=%d", g_texXhairCount);
+}
+
+int TexXhairIndexOf(const char* mat) {
+	if (!mat || !mat[0]) return -1;
+	for (int i = 0; i < g_texXhairCount; ++i) {
+		if (_stricmp(g_texXhairList[i], mat) == 0)
+			return i;
+	}
+	return -1;
+}
+
+const char* TexXhairPickCurrent() {
+	if (g_texXhairCount <= 0 && !g_texXhairListScanned)
+		TexXhairRefreshList();
+	if (g_texXhairCount <= 0) return nullptr;
+	int idx = TexXhairIndexOf(g_xhairSettings.textureMaterial);
+	if (idx < 0) idx = 0;
+	strncpy(g_xhairSettings.textureMaterial, g_texXhairList[idx], sizeof(g_xhairSettings.textureMaterial) - 1);
+	g_xhairSettings.textureMaterial[sizeof(g_xhairSettings.textureMaterial) - 1] = 0;
+	TexXhairApplyCurrent();
+	return g_xhairSettings.textureMaterial;
 }
 
 void SurfColorSwatch(int x, int y, int w, int h, COLORREF fill) {
