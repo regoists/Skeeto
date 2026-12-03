@@ -251,37 +251,39 @@ void VoiceHudResetForSettingsLoad() {
 	VoiceHudResetPos();
 }
 
-bool VoiceHudLoadSetting(const char* line) {
+static void VoiceHudSettingsLoad(const char* key, const char* value) {
+	if (!key || !value) return;
 	int v = 0;
-	if (sscanf(line, "voice_hud=%d", &v) == 1) {
+	if (!strcmp(key, "voice_hud") && sscanf(value, "%d", &v) == 1)
 		g_optVoiceHud = v != 0;
-		return true;
-	}
-	if (sscanf(line, "voice_hud_abs=%d", &v) == 1) {
+	else if (!strcmp(key, "voice_hud_abs") && sscanf(value, "%d", &v) == 1)
 		g_voiceHudAbs = v != 0;
-		return true;
-	}
-	if (sscanf(line, "voice_hud_align=%d", &v) == 1) {
+	else if (!strcmp(key, "voice_hud_align") && sscanf(value, "%d", &v) == 1)
 		g_voiceHudAlign = v;
-		return true;
-	}
-	if (sscanf(line, "voice_hud_offset_x=%d", &v) == 1) {
+	else if (!strcmp(key, "voice_hud_offset_x") && sscanf(value, "%d", &v) == 1)
 		g_voiceHudOffX = v;
-		return true;
-	}
-	if (sscanf(line, "voice_hud_offset_y=%d", &v) == 1) {
+	else if (!strcmp(key, "voice_hud_offset_y") && sscanf(value, "%d", &v) == 1)
 		g_voiceHudOffY = v;
-		return true;
-	}
-	if (sscanf(line, "voice_hud_font=%d", &v) == 1) {
+	else if (!strcmp(key, "voice_hud_font") && sscanf(value, "%d", &v) == 1)
 		g_voiceHudFont = v;
-		return true;
-	}
-	if (sscanf(line, "voice_hud_scale=%d", &v) == 1) {
+	else if (!strcmp(key, "voice_hud_scale") && sscanf(value, "%d", &v) == 1)
 		g_voiceHudScale = v;
-		return true;
-	}
-	return false;
+}
+
+bool VoiceHudLoadSetting(const char* line) {
+	const char* eq = strchr(line, '=');
+	if (!eq || eq <= line) return false;
+	char key[64];
+	const size_t n = (size_t)(eq - line);
+	if (n >= sizeof(key)) return false;
+	memcpy(key, line, n);
+	key[n] = 0;
+	if (strcmp(key, "voice_hud") && strcmp(key, "voice_hud_abs") && strcmp(key, "voice_hud_align")
+		&& strcmp(key, "voice_hud_offset_x") && strcmp(key, "voice_hud_offset_y")
+		&& strcmp(key, "voice_hud_font") && strcmp(key, "voice_hud_scale"))
+		return false;
+	VoiceHudSettingsLoad(key, eq + 1);
+	return true;
 }
 
 static void VoiceHudSettingsSave(FILE* f) {
@@ -304,7 +306,7 @@ static void VoiceHudSettingsSave(FILE* f) {
 }
 struct VoiceHudSettingsReg {
 	VoiceHudSettingsReg() {
-		SkeetoSettingsRegister({ "voice_hud", &VoiceHudSettingsSave, nullptr });
+		SkeetoSettingsRegister({ "voice_hud", &VoiceHudSettingsSave, &VoiceHudSettingsLoad });
 	}
 };
 static VoiceHudSettingsReg g_voiceHudSettingsReg;

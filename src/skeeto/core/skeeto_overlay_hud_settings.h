@@ -57,6 +57,8 @@ struct OverlayHudLoadState {
 extern OverlayHudSettings g_overlayHudSettings;
 
 void OverlayHudResetSettings();
+void OverlayHudSettingsLoadBegin();
+bool OverlayHudSettingsLoadEnd();
 bool OverlayHudLoadSetting(const char* line, OverlayHudLoadState& pending);
 bool OverlayHudMigrateAmmoAnchor(const OverlayHudLoadState& pending);
 void OverlayHudClampSettings();

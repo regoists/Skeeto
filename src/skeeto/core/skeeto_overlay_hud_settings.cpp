@@ -1,8 +1,12 @@
 #include "skeeto_overlay_hud_settings.h"
 
+#include "skeeto_settings_registry.h"
+
 #include <algorithm>
+#include <cstdio>
 
 OverlayHudSettings g_overlayHudSettings;
+static OverlayHudLoadState g_overlayHudLoadPending{};
 
 void AmmoArcOverlaySettings::ResetPlacement() {
 	const AmmoArcOverlaySettings defaults;
@@ -29,6 +33,10 @@ void FireGateOverlaySettings::ResetPlacement() {
 
 void OverlayHudResetSettings() {
 	g_overlayHudSettings = {};
+}
+
+void OverlayHudSettingsLoadBegin() {
+	g_overlayHudLoadPending = {};
 }
 
 bool OverlayHudLoadSetting(const char* line, OverlayHudLoadState& pending) {
@@ -111,3 +119,25 @@ void OverlayHudSaveSettings(FILE* f) {
 	fprintf(f, "fire_gate_overlay_reload=%d\nfire_gate_overlay_fire=%d\n",
 		fire.showReload, fire.showFire);
 }
+
+static void OverlayHudSettingsLoad(const char* key, const char* value) {
+	if (!key || !key[0] || !value) return;
+	if (strncmp(key, "ammo_arc_overlay", 16) != 0 && strncmp(key, "reload_ring_overlay", 19) != 0
+		&& strncmp(key, "fire_gate_overlay", 17) != 0)
+		return;
+	char line[192];
+	const int n = snprintf(line, sizeof(line), "%s=%s", key, value);
+	if (n <= 0 || n >= (int)sizeof(line)) return;
+	OverlayHudLoadSetting(line, g_overlayHudLoadPending);
+}
+
+bool OverlayHudSettingsLoadEnd() {
+	return OverlayHudMigrateAmmoAnchor(g_overlayHudLoadPending);
+}
+
+struct OverlayHudSettingsReg {
+	OverlayHudSettingsReg() {
+		SkeetoSettingsRegister({ "overlay_hud", &OverlayHudSaveSettings, &OverlayHudSettingsLoad });
+	}
+};
+static OverlayHudSettingsReg g_overlayHudSettingsReg;

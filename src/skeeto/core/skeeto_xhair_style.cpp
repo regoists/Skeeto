@@ -1,9 +1,11 @@
 #include "skeeto_xhair_style.h"
 #include "skeeto_xhair_palette.h"
 #include "skeeto_host.h"
+#include "skeeto_settings_registry.h"
 #include "skeeto_tex_xhair.h"
 
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <gdiplus.h>
 
@@ -679,3 +681,36 @@ int XhairStyleSig() {
 	s = s * 131 + t.alpha;
 	return s;
 }
+
+static XhairLoadContext g_xhairSettingsLoadCtx;
+
+void XhairSettingsLoadBegin() {
+	g_xhairSettingsLoadCtx = XhairLoadContext();
+}
+
+void XhairSettingsLoadEnd() {
+	XhairFinishLoading(g_xhairSettingsLoadCtx);
+}
+
+static void XhairSettingsSave(FILE* f) {
+	XhairSavePrimarySettings(f);
+	XhairSaveDebugSpreadSetting(f);
+	XhairSaveVisibilitySettings(f);
+	XhairSaveStyleSettings(f);
+}
+
+static void XhairSettingsLoad(const char* key, const char* value) {
+	if (!key || !key[0] || !value) return;
+	if (strncmp(key, "xhair", 5) != 0) return;
+	char line[512];
+	const int n = snprintf(line, sizeof(line), "%s=%s", key, value);
+	if (n <= 0 || n >= (int)sizeof(line)) return;
+	XhairLoadSetting(line, g_xhairSettingsLoadCtx);
+}
+
+struct XhairSettingsReg {
+	XhairSettingsReg() {
+		SkeetoSettingsRegister({ "xhair", &XhairSettingsSave, &XhairSettingsLoad });
+	}
+};
+static XhairSettingsReg g_xhairSettingsReg;

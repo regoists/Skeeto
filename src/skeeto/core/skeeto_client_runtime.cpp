@@ -3514,8 +3514,7 @@ void SaveSettings() {
 		g_throwNoticeHudAbs ? 1 : 0, g_throwNoticeHudAlign,
 		g_throwNoticeHudOffX, g_throwNoticeHudOffY,
 		g_optCustomDirectorHud ? 1 : 0);
-	HudHideSaveSettings(f);
-	XhairSavePrimarySettings(f);
+	// hud_hide_* / xhair_* via SkeetoSettingsSaveAll
 	fprintf(f, "feedback_streak_window=%d\n", g_feedbackStreakWindowSec);
 	fprintf(f, "feedback_json_limit=%d\n", DlcStyleLimit());
 	fprintf(f, "feedback_workshop_recovery=%d\n", g_optFeedbackWorkshopRecovery ? 1 : 0);
@@ -3553,7 +3552,7 @@ void SaveSettings() {
 	fprintf(f, "wmodel_scale_common=%.3f\n", g_optWModelScaleCommon);
 	fprintf(f, "boss_hit_active_only=%d\n", g_optBossHitActiveOnly ? 1 : 0);
 	// route_progress_* via SkeetoSettingsSaveAll (route_progress_hud)
-	LaserRoundSaveSettings(f);
+	// laser_round_* via SkeetoSettingsSaveAll (laser_round)
 	// hold_semiauto_* / shotgun_autoreload_* via SkeetoSettingsSaveAll (hold_to_fire)
 	// client_freecam* / script_fpb* via SkeetoSettingsSaveAll (freecam_fpb)
 	// client_corpse_dissolve* / no_corpse via SkeetoSettingsSaveAll (no_corpse)
@@ -3596,14 +3595,14 @@ void SaveSettings() {
 	// client_throw_land* via SkeetoSettingsSaveAll (throw_land)
 	for (int i = 1; i < ClientBackItemMenuItemCount(); ++i)
 		fprintf(f, "%s=%d\n", kClientBackItemMenuItems[i].key, ClientUxBackItemSetting(i) ? 1 : 0);
-	ViewModelSaveSettings(f);
+	// viewmodel_* via SkeetoSettingsSaveAll (viewmodel)
 	fprintf(f, "client_auto_clear_datacache=%d\n", g_optClientAutoClearDatacache ? 1 : 0);
 	fprintf(f, "crashguard_datacache_mb=%d\n", g_optCrashGuardCacheMb);
 	fprintf(f, "crashguard_index_buffer_size=%d\n", g_optCrashGuardIndexCount);
 	fprintf(f, "crashguard_auto_clear_decals=%d\n", g_optCrashGuardAutoClearDecals ? 1 : 0);
 	fprintf(f, "crashguard_clear_decals_interval=%d\n", g_optCrashGuardClearDecalsInterval);
 	fprintf(f, "cache_offload_enabled=%d\n", g_optCacheOffload ? 1 : 0);
-	FastLoadSaveSettings(f);
+	// fast_load_* via SkeetoSettingsSaveAll (fast_load)
 	fprintf(f, "cache_offload_hud=%d\ncache_offload_hud_font=%d\ncache_offload_hud_scale=%d\n",
 		g_optCacheOffloadHud ? 1 : 0, g_cacheHudFont, g_cacheHudScale);
 	fprintf(f, "cache_offload_hud_align=%d\ncache_offload_hud_abs=%d\ncache_offload_hud_x=%d\ncache_offload_hud_y=%d\n",
@@ -3613,9 +3612,7 @@ void SaveSettings() {
 	fprintf(f, "si_warning_hud_style=%d\n", g_siWarnStyle);
 	fprintf(f, "si_warning_hud_abs=%d\nsi_warning_hud_align=%d\n", g_siWarnAbs ? 1 : 0, g_siWarnAlign);
 	fprintf(f, "si_warning_hud_off_x=%d\nsi_warning_hud_off_y=%d\nsi_warning_hud_scale=%d\n", g_siWarnOffX, g_siWarnOffY, g_siWarnScale);
-	// client_tongue_cut_* via SkeetoSettingsSaveAll (tongue_cut)
-	TabBoardSaveSettings(f);
-	ChapStatsSaveSettings(f);
+	// client_tongue_cut_* / tab_board_* / chapter_stats_* via SkeetoSettingsSaveAll
 	fprintf(f, "kb_list_section=%d\n", g_optKbListSection ? 1 : 0);
 	// client_dsp_* via SkeetoSettingsSaveAll (dsp_lock module)
 	// staggerhud* via SkeetoSettingsSaveAll (stagger_hud)
@@ -3635,7 +3632,7 @@ void SaveSettings() {
 		"client_fullbright=%d\n",
 		g_optClientDisableWeather ? 1 : 0,
 		g_optClientFullbright ? 1 : 0);
-	XhairSaveDebugSpreadSetting(f);
+	// xhair_gun_debug_spread via SkeetoSettingsSaveAll (xhair)
 	// memory_hud_* via SkeetoSettingsSaveAll (memory_si_settings)
 	// si_presence_hud_* via SkeetoSettingsSaveAll (memory_si_settings)
 	// voice_hud_* via SkeetoSettingsSaveAll (voice_hud)
@@ -3658,10 +3655,9 @@ void SaveSettings() {
 		g_backgroundFit,
 		g_backgroundVolume);
 	fprintf(f,"escmenu_ui=%d\nescmenu_cvar_remember=%d\n",EscUiEnabled()?1:0,g_optSktCvarRemember?1:0);
-	NativeUiSave(f);
+	// chat_ui_* / console_ui_* via SkeetoSettingsSaveAll (native_ui)
 	fprintf(f,"plugin_platform=%d\n",g_optPluginPlatform?1:0);
-	SafeMusicSaveSettings(f);
-	LastMusicSaveSettings(f);
+	// safe_music_* / last_music_* via SkeetoSettingsSaveAll
 	fprintf(f,
 		"cfg_override=%d\n"
 		"cfg_override_preset=%s\n"
@@ -3783,7 +3779,7 @@ void SaveSettings() {
 		g_mapHudOffX,
 		g_mapHudOffY,
 		g_mapHudFont);
-	CapHudSaveSettings(f);
+	// caphud_* via SkeetoSettingsSaveAll (cap_hud)
 	fprintf(f,
 		"revivehud=%d\n"
 		"interacthud=%d\n"
@@ -3908,7 +3904,7 @@ void SaveSettings() {
 		g_optHudResolutionScale ? 1 : 0,
 		g_optHideAllCustomHud ? 1 : 0,
 		g_optHideAllWorldHud ? 1 : 0);
-	XhairSaveVisibilitySettings(f);
+	// xhair_hide_* via SkeetoSettingsSaveAll (xhair)
 	fprintf(f, "hud_pause_sampling=%d\n", g_optPauseSampling ? 1 : 0);
 	fprintf(f,
 		"itemhud=%d\n"
@@ -3927,7 +3923,6 @@ void SaveSettings() {
 		"maphud_scale=%d\n",
 		g_elimScale, g_speedScale, g_timerScale, g_ammoHudScale,
 		g_mapHudScale);
-	CapHudSaveScale(f);
 	fprintf(f,
 		"revivehud_scale=%d\n"
 		"adrenhud_scale=%d\n"
@@ -3946,7 +3941,6 @@ void SaveSettings() {
 		"maphud_layout_font=%d\n",
 		g_elimLayoutFont, g_speedLayoutFont, g_timerLayoutFont,
 		g_mapHudLayoutFont);
-	CapHudSaveLayoutFont(f);
 	fprintf(f,
 		"revivehud_layout_font=%d\n"
 		"adrenhud_layout_font=%d\n"
@@ -3958,7 +3952,7 @@ void SaveSettings() {
 		g_revHudLayoutFont, g_adrenHudLayoutFont,
 		g_shoveHudLayoutFont, g_hazHudLayoutFont, g_finaleHudLayoutFont,
 		g_dirHudLayoutFont, g_ammoHudLayoutFont);
-	OverlayHudSaveSettings(f);
+	// overlay_hud_* via SkeetoSettingsSaveAll (overlay_hud)
 	fprintf(f, "firegatehud_reload=%d\nfiregatehud_fire=%d\n", g_fireGateHudReload, g_fireGateHudFire);
 	fprintf(f, "tank_target_hud=%d\ntank_target_hud_abs=%d\ntank_target_hud_align=%d\ntank_target_hud_offset_x=%d\ntank_target_hud_offset_y=%d\ntank_target_hud_font=%d\ntank_target_hud_scale=%d\n",
 		g_optTankTargetHud ? 1 : 0, g_tankTargetHudAbs ? 1 : 0,
@@ -3990,7 +3984,7 @@ void SaveSettings() {
 	fprintf(f, "ignite_hud=%d\nignite_hud_abs=%d\nignite_hud_align=%d\nignite_hud_offset_x=%d\nignite_hud_offset_y=%d\nignite_hud_font=%d\nignite_hud_scale=%d\n",
 		g_optIgniteHud ? 1 : 0, g_igniteHudAbs ? 1 : 0, g_igniteHudAlign,
 		g_igniteHudOffX, g_igniteHudOffY, g_igniteHudFont, g_igniteHudScale);
-	XhairSaveStyleSettings(f);
+	// xhair_p* / xhair_tex_t* via SkeetoSettingsSaveAll (xhair)
 	for (int i = 0; i < skeeto_nav::kSettingCount; ++i)
 		fprintf(f, "%s=%d\n", skeeto_nav::Key(i), skeeto_nav::Get(i));
 	for (int i = 0; i < skeeto_nav::kRadarSettingCount; ++i)
@@ -4267,15 +4261,6 @@ static bool ApplyAmmoGfxMigration(const AmmoGfxLoadState& pending) {
 }
 
 static bool LoadSettingsClientUxLine(const char* line, bool* hadDirectorHud) {
-	const char* __sk_eq = strchr(line, '=');
-	if (__sk_eq && __sk_eq > line) {
-		char __sk_key[128];
-		size_t __sk_n = (size_t)(__sk_eq - line);
-		if (__sk_n >= sizeof(__sk_key)) __sk_n = sizeof(__sk_key) - 1;
-		memcpy(__sk_key, line, __sk_n); __sk_key[__sk_n] = 0;
-		SkeetoSettingsLoadDispatch(__sk_key, __sk_eq + 1);
-	}
-
 	int v = 0;
 	if (sscanf(line, "client_silent_si_proximity=%d", &v) == 1) {
 		g_optClientSilentSiProximity = v != 0;
@@ -4310,7 +4295,7 @@ static bool LoadSettingsClientUxLine(const char* line, bool* hadDirectorHud) {
 	}
 	if (sscanf(line, "client_hide_back_items=%d", &v) == 1) { g_optClientHideBackItems = v != 0; return true; }
 	if (ClientUxLoadBackItemCategory(line)) return true;
-	if (ViewModelLoadSetting(line)) return true;
+	// viewmodel_* via SkeetoSettingsLoadDispatch (viewmodel)
 	if (sscanf(line, "client_idle_view_restore_late=%d", &v) == 1)
 		return true; // removed 2026-09-17; drop old ini line
 	// client_idle_* / hold_to_fire via SkeetoSettingsLoadDispatch
@@ -4335,7 +4320,7 @@ static bool LoadSettingsClientUxLine(const char* line, bool* hadDirectorHud) {
 	if (sscanf(line, "cache_offload_enabled=%d", &v) == 1) {
 		g_optCacheOffload = v != 0; return true;
 	}
-	if (FastLoadLoadSetting(line)) return true;
+	// fast_load_* via SkeetoSettingsLoadDispatch (fast_load)
 	if (sscanf(line, "cache_offload_hud=%d", &v) == 1) { g_optCacheOffloadHud = v != 0; return true; }
 	if (sscanf(line, "cache_offload_hud_font=%d", &v) == 1) { g_cacheHudFont = v; return true; }
 	if (sscanf(line, "cache_offload_hud_scale=%d", &v) == 1) { g_cacheHudScale = v; return true; }
@@ -4355,8 +4340,7 @@ static bool LoadSettingsClientUxLine(const char* line, bool* hadDirectorHud) {
 	if (sscanf(line, "si_warning_hud_off_x=%d", &v) == 1) { g_siWarnOffX = v; return true; }
 	if (sscanf(line, "si_warning_hud_off_y=%d", &v) == 1) { g_siWarnOffY = v; return true; }
 	if (sscanf(line, "si_warning_hud_scale=%d", &v) == 1) { g_siWarnScale = v; return true; }
-	if (TabBoardLoadSetting(line)) return true;
-	if (ChapStatsLoadSetting(line)) return true;
+	// tab_board_* / chapter_stats_* via SkeetoSettingsLoadDispatch
 	if (sscanf(line, "kb_list_section=%d", &v) == 1) { g_optKbListSection = v != 0; return true; }
 	// tongue_cut_* via SkeetoSettingsLoadDispatch (tongue_cut module)
 	// client_dsp_* via SkeetoSettingsLoadDispatch (dsp_lock module)
@@ -5256,14 +5240,13 @@ static void LoadSettings() {
 	g_killFeedIconModeLoaded = false;
 	bool hadElim = false;
 	bool hadElimShow = false;
-	bool hadHudHideParts = false;
+	HudHideSettingsLoadBegin();
 	bool hadDirectorHud = false;
 	bool hadElimLayoutFont = false;
 	g_clockHudSawLayoutFont = false;
 	bool hadSpeedLayoutFont = false;
 	bool hadTimerLayoutFont = false;
 	bool hadMapHudLayoutFont = false;
-	bool hadCapHudLayoutFont = false;
 	bool hadRevHudLayoutFont = false;
 	bool hadAdrenHudLayoutFont = false;
 	bool hadShoveHudLayoutFont = false;
@@ -5272,14 +5255,23 @@ static void LoadSettings() {
 	bool hadDirHudLayoutFont = false;
 	bool hadAmmoHudLayoutFont = false;
 	AmmoGfxLoadState ammoGfxLoad;
-	OverlayHudLoadState overlayLoad;
-	XhairLoadContext xhairLoad;
+	OverlayHudSettingsLoadBegin();
+	CapHudSettingsLoadBegin();
+	XhairSettingsLoadBegin();
 	while (char* line = settings.Next()) {
+		const char* __sk_eq = strchr(line, '=');
+		if (__sk_eq && __sk_eq > line) {
+			char __sk_key[128];
+			size_t __sk_n = (size_t)(__sk_eq - line);
+			if (__sk_n >= sizeof(__sk_key)) __sk_n = sizeof(__sk_key) - 1;
+			memcpy(__sk_key, line, __sk_n);
+			__sk_key[__sk_n] = 0;
+			SkeetoSettingsLoadDispatch(__sk_key, __sk_eq + 1);
+		}
 		int v = 0;
 		char id[64]{};
 		if (sscanf(line,"plugin_platform=%d",&v)==1){g_optPluginPlatform=v!=0;continue;}
-		if (NativeUiLoadLine(line)) continue;
-		if (XhairLoadSetting(line, xhairLoad)) continue;
+		// xhair_* via SkeetoSettingsLoadDispatch (loaded before duplicate skip)
 		if (!_strnicmp(line, "supply_radar_", 13)) {
 			for (int i = 0; i < skeeto_nav::kRadarSettingCount; ++i) {
 				const char* key = skeeto_nav::RadarKey(i);
@@ -5309,7 +5301,7 @@ static void LoadSettings() {
 		if (sscanf(line, "feedback_workshop_recovery=%d", &v) == 1) { g_optFeedbackWorkshopRecovery = v != 0; continue; }
 		if (sscanf(line, "feedback_streak_window=%d", &v) == 1) { g_feedbackStreakWindowSec = v; continue; }
 		if (sscanf(line, "si_streak_window=%d", &v) == 1) { g_feedbackStreakWindowSec = v; continue; }
-		if (CapHudLoadSetting(line, hadCapHudLayoutFont)) continue;
+		// caphud_* via SkeetoSettingsLoadDispatch
 		if (sscanf(line, "elim_layout_font=%d", &v) == 1) { g_elimLayoutFont = v; hadElimLayoutFont = true; continue; }
 		// clock_layout_font via SkeetoSettingsLoadDispatch (clock_hud)
 		if (sscanf(line, "speed_layout_font=%d", &v) == 1) { g_speedLayoutFont = v; hadSpeedLayoutFont = true; continue; }
@@ -5420,7 +5412,7 @@ static void LoadSettings() {
 		if (sscanf(line, "firegatehud_offset_y=%d", &v) == 1) { g_fireGateHudOffY = v; continue; }
 		if (sscanf(line, "firegatehud_size=%d", &v) == 1) { g_fireGateHudSize = v; continue; }
 		if (sscanf(line, "firegatehud_side=%d", &v) == 1) { g_fireGateHudSide = v; continue; }
-		if (OverlayHudLoadSetting(line, overlayLoad)) continue;
+		// overlay_hud_* via SkeetoSettingsLoadDispatch
 		if (sscanf(line, "firegatehud_orbit=%d", &v) == 1) { continue; } // legacy wrong key — ignore
 		if (sscanf(line, "haz_molotov=%d", &v) == 1) { g_optHazMolotov = v != 0; continue; }
 		if (sscanf(line, "haz_bilejar=%d", &v) == 1) { g_optHazBileJar = v != 0; continue; }
@@ -5438,7 +5430,7 @@ static void LoadSettings() {
 		if (sscanf(line, "finalehud_offset_y=%d", &v) == 1) { g_finaleHudOffY = v; continue; }
 		if (sscanf(line, "finalehud_font=%d", &v) == 1) { g_finaleHudFont = v; continue; }
 		if (sscanf(line, "finalehud_scale=%d", &v) == 1) { g_finaleHudScale = v; continue; }
-		if (LaserRoundLoadSetting(line)) continue;
+		// laser_round_* via SkeetoSettingsLoadDispatch
 		if (sscanf(line, "debug_log=%d", &v) == 1) { g_optDebugLog = v != 0; continue; }
 		if (strncmp(line, "ui_lang=", 8) == 0) {
 			char language[16]{};
@@ -5515,12 +5507,9 @@ static void LoadSettings() {
 		else if (sscanf(line, "hud_hide_all_custom=%d", &v) == 1) g_optHideAllCustomHud = v != 0;
 		else if (sscanf(line, "world_hud_hide_all=%d", &v) == 1) g_optHideAllWorldHud = v != 0;
 		else if (sscanf(line, "hud_pause_sampling=%d", &v) == 1) g_optPauseSampling = v != 0;
-		// memory_hud_* / si_presence_hud_* via SkeetoSettingsLoadDispatch
-		else if (VoiceHudLoadSetting(line)) {}
-		else if (HudHideLoadSetting(line, hadHudHideParts)) {}
+		// memory_hud_* / si_presence_hud_* / voice_hud_* / hud_hide_* via SkeetoSettingsLoadDispatch
 		else if (sscanf(line, "workshop_update=%d", &v) == 1) g_optWorkshopUpdate = v != 0;
-		else if (LastMusicLoadSetting(line)) {}
-		else if (SafeMusicLoadSetting(line)) {}
+		// safe_music_* / last_music_* via SkeetoSettingsLoadDispatch
 		else if (sscanf(line, "background_engine=%d", &v) == 1) g_optBackgroundEngine = v != 0;
 		else if (sscanf(line,"escmenu_ui=%d",&v)==1)EscUiLoadEnabled(v!=0);
 		else if (sscanf(line,"escmenu_cvar_remember=%d",&v)==1)g_optSktCvarRemember=v!=0;
@@ -5725,13 +5714,13 @@ static void LoadSettings() {
 		else if (strncmp(line, "local_saferoom_melee=", 21) == 0) {}
 	}
 	settings.Close();
-	if (OverlayHudMigrateAmmoAnchor(overlayLoad)) {
+	if (OverlayHudSettingsLoadEnd()) {
 		g_settingsDirty = true;
 		g_settingsSaveAt = GetTickCount();
 	}
 	if ((!hadCiId || !hadSiId) && (legacyCi >= 0 || legacySi >= 0))
 		MigrateLegacyStyleInts(legacyCi >= 0 ? legacyCi : 1, legacySi >= 0 ? legacySi : 1);
-	XhairFinishLoading(xhairLoad);
+	XhairSettingsLoadEnd();
 	ClampSfxVol();
 	ClampXhair();
 	ClampMenuStyle();
@@ -5761,7 +5750,7 @@ static void LoadSettings() {
 	ClampSpeedHud();
 	ClampTimerHud();
 	ClampMapHud();
-	CapHudFinishSettings(hadCapHudLayoutFont);
+	CapHudSettingsLoadEnd();
 	ClampReviveHud();
 	TankTargetHudClamp();
 	DamageSourceHudClamp();
@@ -5863,7 +5852,7 @@ static void LoadSettings() {
 	ClampBwSelfHud();
 	ClampKillFeed();
 	ClampMateAlert();
-	HudHideFinishSettings(hadHudHideParts);
+	HudHideFinishSettings();
 	if (!g_workshopId[0]) {
 		strncpy(g_workshopId, kSkeetoWorkshopIdDefault, sizeof(g_workshopId) - 1);
 		g_workshopId[sizeof(g_workshopId) - 1] = 0;

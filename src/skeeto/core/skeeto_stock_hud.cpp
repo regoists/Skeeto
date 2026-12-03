@@ -2,13 +2,16 @@
 
 #include "skeeto_engine_helpers.h"
 #include "skeeto_host.h"
+#include "skeeto_settings_registry.h"
 
+#include <cstdio>
 #include <cstring>
 
 extern int g_offHideHUD;
 bool TeamWorldNamesReady();
 
 static StockHudOptions g_stockHud{};
+static bool g_hudHideLoadHadParts = false;
 
 static constexpr int kHideHudStrip =
 	(1 << 0) | (1 << 1) | (1 << 3) | (1 << 4) | (1 << 5) | (1 << 6) |
@@ -697,19 +700,54 @@ void HudHideResetSettings() {
 	g_stockHud.script = false;
 }
 
-bool HudHideLoadSetting(const char* line, bool& hadHudHideParts) {
-	int v = 0;
-	if (sscanf(line, "hud_hide=%d", &v) == 1) { g_stockHud.master = v != 0; return true; }
-	if (sscanf(line, "hud_hide_team=%d", &v) == 1) { g_stockHud.team = v != 0; hadHudHideParts = true; return true; }
-	if (sscanf(line, "hud_hide_wep=%d", &v) == 1) { g_stockHud.weapon = v != 0; hadHudHideParts = true; return true; }
-	if (sscanf(line, "hud_hide_pickup=%d", &v) == 1) { g_stockHud.pickup = v != 0; hadHudHideParts = true; return true; }
-	if (sscanf(line, "hud_hide_progress=%d", &v) == 1) { g_stockHud.progress = v != 0; hadHudHideParts = true; return true; }
-	if (sscanf(line, "hud_hide_tips=%d", &v) == 1) { g_stockHud.tips = v != 0; hadHudHideParts = true; return true; }
-	if (sscanf(line, "hud_hide_script=%d", &v) == 1) { g_stockHud.script = v != 0; return true; }
-	return false;
+void HudHideSettingsLoadBegin() {
+	g_hudHideLoadHadParts = false;
 }
 
-void HudHideFinishSettings(bool hadHudHideParts) {
+static void HudHideSettingsLoad(const char* key, const char* value) {
+	if (!key || !value) return;
+	int v = 0;
+	if (!strcmp(key, "hud_hide") && sscanf(value, "%d", &v) == 1)
+		g_stockHud.master = v != 0;
+	else if (!strcmp(key, "hud_hide_team") && sscanf(value, "%d", &v) == 1) {
+		g_stockHud.team = v != 0;
+		g_hudHideLoadHadParts = true;
+	} else if (!strcmp(key, "hud_hide_wep") && sscanf(value, "%d", &v) == 1) {
+		g_stockHud.weapon = v != 0;
+		g_hudHideLoadHadParts = true;
+	} else if (!strcmp(key, "hud_hide_pickup") && sscanf(value, "%d", &v) == 1) {
+		g_stockHud.pickup = v != 0;
+		g_hudHideLoadHadParts = true;
+	} else if (!strcmp(key, "hud_hide_progress") && sscanf(value, "%d", &v) == 1) {
+		g_stockHud.progress = v != 0;
+		g_hudHideLoadHadParts = true;
+	} else if (!strcmp(key, "hud_hide_tips") && sscanf(value, "%d", &v) == 1) {
+		g_stockHud.tips = v != 0;
+		g_hudHideLoadHadParts = true;
+	} else if (!strcmp(key, "hud_hide_script") && sscanf(value, "%d", &v) == 1)
+		g_stockHud.script = v != 0;
+}
+
+bool HudHideLoadSetting(const char* line, bool& hadHudHideParts) {
+	const char* eq = strchr(line, '=');
+	if (!eq || eq <= line) return false;
+	char key[64];
+	const size_t n = (size_t)(eq - line);
+	if (n >= sizeof(key)) return false;
+	memcpy(key, line, n);
+	key[n] = 0;
+	if (strcmp(key, "hud_hide") && strcmp(key, "hud_hide_team") && strcmp(key, "hud_hide_wep")
+		&& strcmp(key, "hud_hide_pickup") && strcmp(key, "hud_hide_progress")
+		&& strcmp(key, "hud_hide_tips") && strcmp(key, "hud_hide_script"))
+		return false;
+	HudHideSettingsLoad(key, eq + 1);
+	if (g_hudHideLoadHadParts)
+		hadHudHideParts = true;
+	return true;
+}
+
+void HudHideFinishSettings() {
+	const bool hadHudHideParts = g_hudHideLoadHadParts;
 	if (!hadHudHideParts && g_stockHud.master) {
 		g_stockHud.team = true;
 		g_stockHud.weapon = true;
@@ -737,6 +775,13 @@ void HudHideSaveSettings(FILE* f) {
 		g_stockHud.tips ? 1 : 0,
 		g_stockHud.script ? 1 : 0);
 }
+
+struct StockHudSettingsReg {
+	StockHudSettingsReg() {
+		SkeetoSettingsRegister({ "stock_hud", &HudHideSaveSettings, &HudHideSettingsLoad });
+	}
+};
+static StockHudSettingsReg g_stockHudSettingsReg;
 
 void HudHideToggle(HudHidePart part) {
 	switch (part) {

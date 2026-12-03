@@ -163,8 +163,9 @@ int main() {
         exe = Path(directory) / "config.exe"
         source = source.replace("    using namespace sknativeui;", "    using namespace sknativeui;\n" + coverage)
         cpp.write_text(source, encoding="utf-8")
+        registry = HEADER.parent / "skeeto_settings_registry.cpp"
         subprocess.run([compiler, "-std=c++17", "-I", str(HEADER.parent), str(cpp),
-                        str(HEADER.parent / "skeeto_nativeui_state.cpp"), "-o", str(exe)], check=True)
+                        str(HEADER.parent / "skeeto_nativeui_state.cpp"), str(registry), "-o", str(exe)], check=True)
         subprocess.run([str(exe)], check=True)
     print("native UI config: defaults, isolation, validation, round trip, bounds and alpha passed")
 

@@ -1,6 +1,10 @@
 #include "skeeto_viewmodel_settings.h"
 
+#include "skeeto_settings_registry.h"
+
 #include <cmath>
+#include <cstdio>
+#include <cstring>
 #include <iterator>
 
 ViewModelSettings g_viewModelSettings;
@@ -30,6 +34,24 @@ void ViewModelSettings::CycleStep(bool angle) {
 	value = choices[next == count ? 0 : next];
 }
 
+static void ViewModelSettingsLoad(const char* key, const char* value) {
+	if (!key || !value) return;
+	auto& s = g_viewModelSettings;
+	int v = 0;
+	float step = 0.f;
+	if (!strcmp(key, "viewmodel_enabled") && sscanf(value, "%d", &v) == 1)
+		s.enabled = v != 0;
+	else if (!strcmp(key, "viewmodel_mirror") && sscanf(value, "%d", &v) == 1)
+		s.mirrorEnabled = v != 0;
+	else if (!strcmp(key, "viewmodel_mirror_per_model") && sscanf(value, "%d", &v) == 1)
+		s.mirrorPerModel = v != 0;
+	else if (!strcmp(key, "viewmodel_move_step") && sscanf(value, "%f", &step) == 1) {
+		if (std::isfinite(step)) s.moveStep = ClampViewModelStep(step, false);
+	} else if (!strcmp(key, "viewmodel_angle_step") && sscanf(value, "%f", &step) == 1) {
+		if (std::isfinite(step)) s.angleStep = ClampViewModelStep(step, true);
+	}
+}
+
 bool ViewModelLoadSetting(const char* line) {
 	auto& s = g_viewModelSettings;
 	int v = 0;
@@ -52,3 +74,10 @@ void ViewModelSaveSettings(FILE* f) {
 	fprintf(f, "viewmodel_enabled=%d\nviewmodel_move_step=%.6g\nviewmodel_angle_step=%.6g\n", g_viewModelSettings.enabled ? 1 : 0, g_viewModelSettings.moveStep, g_viewModelSettings.angleStep);
 	fprintf(f, "viewmodel_mirror=%d\nviewmodel_mirror_per_model=%d\n", g_viewModelSettings.mirrorEnabled ? 1 : 0, g_viewModelSettings.mirrorPerModel ? 1 : 0);
 }
+
+struct ViewModelSettingsReg {
+	ViewModelSettingsReg() {
+		SkeetoSettingsRegister({ "viewmodel", &ViewModelSaveSettings, &ViewModelSettingsLoad });
+	}
+};
+static ViewModelSettingsReg g_viewModelSettingsReg;

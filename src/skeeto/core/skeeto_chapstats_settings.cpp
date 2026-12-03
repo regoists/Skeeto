@@ -1,5 +1,8 @@
 #include "skeeto_surf_helpers.h"
 #include "skeeto_chapstats_settings.h"
+#include "skeeto_settings_registry.h"
+
+#include <cstdio>
 
 ChapStatsSettings g_chapStatsSettings;
 
@@ -57,3 +60,19 @@ void ChapStatsSaveSettings(FILE* f) {
 		g_chapStatsSettings.scoreHudAbs ? 1 : 0, g_chapStatsSettings.scoreHudOffX, g_chapStatsSettings.scoreHudOffY, g_chapStatsSettings.scoreHudScale);
 	PanelStyleSave(f, "chapter_stats_style_", g_chapStatsSettings.style);
 }
+
+static void ChapStatsSettingsLoad(const char* key, const char* value) {
+	if (!key || !key[0] || !value) return;
+	if (strncmp(key, "chapter_stats", 13) != 0) return;
+	char line[384];
+	const int n = snprintf(line, sizeof(line), "%s=%s", key, value);
+	if (n <= 0 || n >= (int)sizeof(line)) return;
+	ChapStatsLoadSetting(line);
+}
+
+struct ChapStatsSettingsReg {
+	ChapStatsSettingsReg() {
+		SkeetoSettingsRegister({ "chap_stats", &ChapStatsSaveSettings, &ChapStatsSettingsLoad });
+	}
+};
+static ChapStatsSettingsReg g_chapStatsSettingsReg;

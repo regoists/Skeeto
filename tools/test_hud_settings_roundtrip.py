@@ -40,10 +40,10 @@ static void Load(const char* path) {
     VoiceHudResetForSettingsLoad();
     TankNoticeResetSettings();
     HudHideResetSettings();
+    HudHideSettingsLoadBegin();
 CHAP_RESET
     CapHudResetSettingsForLoad();
-    bool hadCapHudLayoutFont = false;
-    bool hadHudHideParts = false;
+    CapHudSettingsLoadBegin();
     g_parrySoundSelected[0] = 0;
     unsigned memoryHudCurrentKeys = 0;
     SettingsFileRead settings;
@@ -70,8 +70,8 @@ HUD_DISPATCH
     ClampVoiceHud();
     ClampTankNoticeHud();
     TankNoticeSettingsLoadEnd();
-    HudHideFinishSettings(hadHudHideParts);
-    CapHudFinishSettings(hadCapHudLayoutFont);
+    HudHideFinishSettings();
+    CapHudSettingsLoadEnd();
 }
 
 static void CheckReader() {
@@ -266,10 +266,12 @@ int main() {
 def main():
     bus = (CORE / "skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
     stock = (CORE / "skeeto_stock_hud.cpp").read_text(encoding="utf-8")
-    stock_functions = ["HudHideOptions", "HudHideResetSettings", "HudHideLoadSetting",
-                       "HudHideFinishSettings", "HudHideSaveSettings"]
-    stock_settings = "\n".join(block(stock, rf"^(?:const StockHudOptions&|void|bool) {name}\([^\n]*\) \{{")
-                               for name in stock_functions)
+    stock_settings = "static bool g_hudHideLoadHadParts = false;\n"
+    stock_functions = ["HudHideOptions", "HudHideResetSettings", "HudHideSettingsLoadBegin"]
+    stock_settings += "\n".join(block(stock, rf"^(?:const StockHudOptions&|void) {name}\([^\n]*\) \{{")
+                                for name in stock_functions)
+    stock_tail = stock[stock.index("static void HudHideSettingsLoad("):stock.index("void HudHideToggle")]
+    stock_settings += "\n" + stock_tail
     tank = (CORE / "skeeto_tank_notice_hud.cpp").read_text(encoding="utf-8")
     voice = (CORE / "skeeto_voice_hud.cpp").read_text(encoding="utf-8-sig")
     script = (CORE / "skeeto_script_extras.cpp").read_text(encoding="utf-8-sig")
@@ -292,24 +294,24 @@ def main():
     save_begin = bus.index("\tsave.WritePreservedNotes();")
     save_end = bus.index('\tif (!save.Commit())', save_begin)
     load = block(bus, r"^static void LoadSettings\(\) \{")
-    loaders = "VoiceHudLoadSetting|HudHideLoadSetting"
-    dispatch = re.findall(rf"^\t\telse (if \((?:{loaders})\([^\n]+\)) \{{\}}$", load, re.M)
-    assert len(dispatch) == 2
+    assert "VoiceHudLoadSetting(" not in load and "HudHideLoadSetting(" not in load
+    assert "SkeetoSettingsLoadDispatch(" in load
     generic = block(bus, r"^static bool LoadSettingsClientUxLine\(")
-    chapter_load = next(line for line in generic.splitlines() if "ChapStatsLoadSetting(" in line)
     chapter_reset = next(line for line in load.splitlines() if "ChapStatsResetSettings(" in line)
-    chapter_save = next(line for line in bus.splitlines() if line.strip() == "ChapStatsSaveSettings(f);")
     generic = generic[generic.index("\n") + 1:generic.index("\n\tint v")]
-    assert "SkeetoSettingsLoadDispatch(" in generic
+    assert "ChapStatsLoadSetting(" not in generic
     assert not any("TankNoticeLoadLayoutSetting(" in line for line in load.splitlines())
+    assert not any("CapHudLoadSetting(" in line for line in load.splitlines())
+    assert not any("TabBoardLoadSetting(" in line for line in load.splitlines())
     tank_line = "        { bool __tnLayout = false; if (TankNoticeLoadLayoutSetting(line, __tnLayout)) continue; }\n"
-    calls = tank_line + "\n".join(f"        {line} continue;" for line in dispatch)
-    stock_save = next(line for line in bus.splitlines() if line.strip() == "HudHideSaveSettings(f);")
-    cap_load = next(line for line in load.splitlines() if "CapHudLoadSetting(" in line)
-    cap_saves = "\n".join(line for line in bus.splitlines() if re.match(r"^\s*CapHudSave\w+\(f\);$", line))
-    assert len(cap_saves.splitlines()) == 3
-    body = HARNESS.replace("SAVE_TAIL", cap_saves + "\n" + stock_save + "\n" + chapter_save + "\n" + bus[save_begin:save_end])
-    body = body.replace("HUD_DISPATCH", cap_load + "\n" + calls + "\n" + generic + "\n" + chapter_load.replace("return true;", "continue;"))
+    calls = tank_line
+    stock_save = ""
+    assert "HudHideSaveSettings(f);" not in bus
+    assert "ChapStatsSaveSettings(f);" not in bus
+    assert not re.search(r"^\s*CapHudSave\w+\(f\);", bus, re.M)
+    assert "SkeetoSettingsSaveAll(f)" in bus[save_begin:save_end]
+    body = HARNESS.replace("SAVE_TAIL", stock_save + "\n" + bus[save_begin:save_end])
+    body = body.replace("HUD_DISPATCH", calls + "\n" + generic)
     body = body.replace("CHAP_RESET", chapter_reset)
     source = "\n".join((
         '#include <cassert>\n#include <cstring>\n#include <string>',

@@ -19,6 +19,8 @@ extern CapHudSettings g_capHudSettings;
 
 void CapHudResetPos();
 void CapHudResetSettingsForLoad();
+void CapHudSettingsLoadBegin();
+void CapHudSettingsLoadEnd();
 void ClampCapHud();
 bool CapHudLoadSetting(const char* line, bool& hadLayoutFont);
 void CapHudFinishSettings(bool hadLayoutFont);

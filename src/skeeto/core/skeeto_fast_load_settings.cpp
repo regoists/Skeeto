@@ -1,5 +1,9 @@
 #include "skeeto_fast_load_settings.h"
 
+#include "skeeto_settings_registry.h"
+
+#include <cstring>
+
 FastLoadSettings g_fastLoadSettings;
 static bool g_fastLoadAsyncSplitSeen = false;
 
@@ -8,34 +12,67 @@ void FastLoadResetSettings() {
 	g_fastLoadAsyncSplitSeen = false;
 }
 
-bool FastLoadLoadSetting(const char* line) {
+static void FastLoadSettingsLoad(const char* key, const char* value) {
+	if (!key || !value) return;
 	int v = 0;
-	if (sscanf(line, "fast_load_master=%d", &v) == 1) { g_fastLoadSettings.enabled = v != 0; return true; }
-	if (sscanf(line, "fast_load_repeat_path=%d", &v) == 1) { g_fastLoadSettings.pathReuse = v != 0; return true; }
-	if (sscanf(line, "fast_load_vpk_skip=%d", &v) == 1) { g_fastLoadSettings.vpkSkip = v != 0; return true; }
-	if (sscanf(line, "fast_load_async=%d", &v) == 1) {
+	if (!strcmp(key, "fast_load_master") && sscanf(value, "%d", &v) == 1)
+		g_fastLoadSettings.enabled = v != 0;
+	else if (!_stricmp(key, "fast_load_repeat_path") && sscanf(value, "%d", &v) == 1)
+		g_fastLoadSettings.pathReuse = v != 0;
+	else if (!_stricmp(key, "fast_load_vpk_skip") && sscanf(value, "%d", &v) == 1)
+		g_fastLoadSettings.vpkSkip = v != 0;
+	else if (!_stricmp(key, "fast_load_async") && sscanf(value, "%d", &v) == 1) {
 		if (!g_fastLoadAsyncSplitSeen) {
 			g_fastLoadSettings.asyncMesh = g_fastLoadSettings.asyncCollide = v != 0;
 			g_fastLoadSettings.asyncAnims = false;
 		}
-		return true;
-	}
-	if (sscanf(line, "fast_load_async_mesh=%d", &v) == 1) { g_fastLoadSettings.asyncMesh = v != 0; g_fastLoadAsyncSplitSeen = true; return true; }
-	if (sscanf(line, "fast_load_async_collide=%d", &v) == 1) { g_fastLoadSettings.asyncCollide = v != 0; g_fastLoadAsyncSplitSeen = true; return true; }
-	if (sscanf(line, "fast_load_async_anims=%d", &v) == 1) { g_fastLoadSettings.asyncAnims = v != 0; g_fastLoadAsyncSplitSeen = true; return true; }
-	if (sscanf(line, "fast_load_background_wait=%d", &v) == 1) { g_fastLoadSettings.wait = v != 0; return true; }
-	if (sscanf(line, "fast_load_local_start_wait=%d", &v) == 1) { g_fastLoadSettings.localReady = v != 0; return true; }
-	if (sscanf(line, "fast_load_early_view=%d", &v) == 1) { g_fastLoadSettings.earlyView = v != 0; return true; }
-	if (sscanf(line, "fast_load_local_transition_wait=%d", &v) == 1) { g_fastLoadSettings.localTransition = v != 0; return true; }
-	if (sscanf(line, "fast_load_measure=%d", &v) == 1) { g_fastLoadSettings.diag = v != 0; return true; }
-	if (sscanf(line, "fast_load_chat_time=%d", &v) == 1) { g_fastLoadSettings.chatTime = v != 0; return true; }
-	if (sscanf(line, "fast_load_less_model_data=%d", &v) == 1) { g_fastLoadSettings.lessModelData = v != 0; return true; }
-	if (sscanf(line, "fast_load_less_touch=%d", &v) == 1) { g_fastLoadSettings.lessTouch = v != 0; return true; }
-	if (sscanf(line, "fast_load_less_preload=%d", &v) == 1) { g_fastLoadSettings.lessPreload = v != 0; return true; }
-	if (sscanf(line, "fast_load_map_packs=%d", &v) == 1) { g_fastLoadSettings.mapPacks = v != 0; return true; }
-	if (sscanf(line, "fast_load_file_filter=%d", &v) == 1) { g_fastLoadSettings.fileFilter = v != 0; return true; }
-	if (sscanf(line, "fast_load_less_texture_warmup=%d", &v) == 1) { g_fastLoadSettings.lessTextureWarmup = v != 0; return true; }
-	return false;
+	} else if (!_stricmp(key, "fast_load_async_mesh") && sscanf(value, "%d", &v) == 1) {
+		g_fastLoadSettings.asyncMesh = v != 0;
+		g_fastLoadAsyncSplitSeen = true;
+	} else if (!_stricmp(key, "fast_load_async_collide") && sscanf(value, "%d", &v) == 1) {
+		g_fastLoadSettings.asyncCollide = v != 0;
+		g_fastLoadAsyncSplitSeen = true;
+	} else if (!_stricmp(key, "fast_load_async_anims") && sscanf(value, "%d", &v) == 1) {
+		g_fastLoadSettings.asyncAnims = v != 0;
+		g_fastLoadAsyncSplitSeen = true;
+	} else if (!_stricmp(key, "fast_load_background_wait") && sscanf(value, "%d", &v) == 1)
+		g_fastLoadSettings.wait = v != 0;
+	else if (!_stricmp(key, "fast_load_local_start_wait") && sscanf(value, "%d", &v) == 1)
+		g_fastLoadSettings.localReady = v != 0;
+	else if (!_stricmp(key, "fast_load_early_view") && sscanf(value, "%d", &v) == 1)
+		g_fastLoadSettings.earlyView = v != 0;
+	else if (!_stricmp(key, "fast_load_local_transition_wait") && sscanf(value, "%d", &v) == 1)
+		g_fastLoadSettings.localTransition = v != 0;
+	else if (!_stricmp(key, "fast_load_measure") && sscanf(value, "%d", &v) == 1)
+		g_fastLoadSettings.diag = v != 0;
+	else if (!_stricmp(key, "fast_load_chat_time") && sscanf(value, "%d", &v) == 1)
+		g_fastLoadSettings.chatTime = v != 0;
+	else if (!_stricmp(key, "fast_load_less_model_data") && sscanf(value, "%d", &v) == 1)
+		g_fastLoadSettings.lessModelData = v != 0;
+	else if (!_stricmp(key, "fast_load_less_touch") && sscanf(value, "%d", &v) == 1)
+		g_fastLoadSettings.lessTouch = v != 0;
+	else if (!_stricmp(key, "fast_load_less_preload") && sscanf(value, "%d", &v) == 1)
+		g_fastLoadSettings.lessPreload = v != 0;
+	else if (!_stricmp(key, "fast_load_map_packs") && sscanf(value, "%d", &v) == 1)
+		g_fastLoadSettings.mapPacks = v != 0;
+	else if (!_stricmp(key, "fast_load_file_filter") && sscanf(value, "%d", &v) == 1)
+		g_fastLoadSettings.fileFilter = v != 0;
+	else if (!_stricmp(key, "fast_load_less_texture_warmup") && sscanf(value, "%d", &v) == 1)
+		g_fastLoadSettings.lessTextureWarmup = v != 0;
+}
+
+bool FastLoadLoadSetting(const char* line) {
+	const char* eq = strchr(line, '=');
+	if (!eq || eq <= line) return false;
+	char key[48];
+	const size_t n = (size_t)(eq - line);
+	if (n >= sizeof(key)) return false;
+	memcpy(key, line, n);
+	key[n] = 0;
+	if (_strnicmp(key, "fast_load_", 10))
+		return false;
+	FastLoadSettingsLoad(key, eq + 1);
+	return true;
 }
 
 void FastLoadSaveSettings(FILE* f) {
@@ -45,3 +82,10 @@ void FastLoadSaveSettings(FILE* f) {
 		g_fastLoadSettings.wait ? 1 : 0, g_fastLoadSettings.localReady ? 1 : 0, g_fastLoadSettings.earlyView ? 1 : 0, g_fastLoadSettings.localTransition ? 1 : 0, g_fastLoadSettings.diag ? 1 : 0, g_fastLoadSettings.chatTime ? 1 : 0,
 		g_fastLoadSettings.lessModelData?1:0,g_fastLoadSettings.lessTouch?1:0,g_fastLoadSettings.lessPreload?1:0,g_fastLoadSettings.mapPacks?1:0,g_fastLoadSettings.fileFilter?1:0,g_fastLoadSettings.lessTextureWarmup?1:0);
 }
+
+struct FastLoadSettingsReg {
+	FastLoadSettingsReg() {
+		SkeetoSettingsRegister({ "fast_load", &FastLoadSaveSettings, &FastLoadSettingsLoad });
+	}
+};
+static FastLoadSettingsReg g_fastLoadSettingsReg;

@@ -2,7 +2,9 @@
 
 #include "skeeto_background.h"
 #include "skeeto_proxy_bridge.h"
+#include "skeeto_settings_registry.h"
 
+#include <cstdio>
 #include <cstring>
 
 static bool g_optSafeMusic = false, g_safeMusicRandom = false;
@@ -92,6 +94,22 @@ void SafeMusicSaveSettings(FILE* f) {
 		g_optSafeMusic ? 1 : 0, g_safeMusicRandom ? 1 : 0, g_safeMusicVolume,
 		g_safeMusicVolumeStep, g_safeMusicSelected);
 }
+
+static void SafeMusicSettingsLoad(const char* key, const char* value) {
+	if (!key || !key[0] || !value) return;
+	if (strncmp(key, "safe_music_", 11) != 0) return;
+	char line[512];
+	const int n = snprintf(line, sizeof(line), "%s=%s", key, value);
+	if (n <= 0 || n >= (int)sizeof(line)) return;
+	SafeMusicLoadSetting(line);
+}
+
+struct SafeMusicSettingsReg {
+	SafeMusicSettingsReg() {
+		SkeetoSettingsRegister({ "safe_music", &SafeMusicSaveSettings, &SafeMusicSettingsLoad });
+	}
+};
+static SafeMusicSettingsReg g_safeMusicSettingsReg;
 
 static bool SafeMusicSampleMatches(const char* sample) {
 	if (!sample) return false;

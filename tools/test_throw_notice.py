@@ -70,7 +70,8 @@ static int LaserRoundModelKey(){return 274;}
     for marker in (
         "void LaserRoundRequestArm()", "void LaserRoundRequestClear()",
         "void LaserRoundHudResetPos()", "void LaserRoundResetSettings()",
-        "void LaserRoundSaveSettings(", "bool LaserRoundLoadSetting(",
+        "void LaserRoundSaveSettings(", "static void LaserRoundSettingsLoad(",
+        "bool LaserRoundLoadSetting(",
     ):
         fixture+="\n"+function(laser_source,marker)+"\n"
     fixture+=r'''

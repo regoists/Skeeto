@@ -1,8 +1,12 @@
 #include "skeeto_cap_hud_settings.h"
 #include "skeeto_host.h"
+#include "skeeto_settings_registry.h"
 #include "skeeto_xhair_palette.h"
 
+#include <cstdio>
+
 CapHudSettings g_capHudSettings;
+static bool g_capHudLoadHadLayoutFont = false;
 
 void CapHudResetPos() {
 	const CapHudSettings defaults;
@@ -20,6 +24,10 @@ void CapHudResetSettingsForLoad() {
 	s.enabled = defaults.enabled;
 	s.font = defaults.font;
 	for (int& color : s.colors) color = 0;
+}
+
+void CapHudSettingsLoadBegin() {
+	g_capHudLoadHadLayoutFont = false;
 }
 
 void ClampCapHud() {
@@ -87,3 +95,29 @@ void CapHudSaveLayoutFont(FILE* f) {
 		"caphud_layout_font=%d\n",
 		g_capHudSettings.layoutFont);
 }
+
+static void CapHudSettingsSave(FILE* f) {
+	CapHudSaveSettings(f);
+	CapHudSaveScale(f);
+	CapHudSaveLayoutFont(f);
+}
+
+static void CapHudSettingsLoad(const char* key, const char* value) {
+	if (!key || !key[0] || !value) return;
+	if (strncmp(key, "caphud", 6) != 0) return;
+	char line[128];
+	const int n = snprintf(line, sizeof(line), "%s=%s", key, value);
+	if (n <= 0 || n >= (int)sizeof(line)) return;
+	if (CapHudLoadSetting(line, g_capHudLoadHadLayoutFont)) {}
+}
+
+void CapHudSettingsLoadEnd() {
+	CapHudFinishSettings(g_capHudLoadHadLayoutFont);
+}
+
+struct CapHudSettingsReg {
+	CapHudSettingsReg() {
+		SkeetoSettingsRegister({ "cap_hud", &CapHudSettingsSave, &CapHudSettingsLoad });
+	}
+};
+static CapHudSettingsReg g_capHudSettingsReg;

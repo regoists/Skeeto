@@ -1,7 +1,10 @@
 #include "skeeto_tab_board_state.h"
 
 #include "skeeto_host.h"
+#include "skeeto_settings_registry.h"
 #include "skeeto_tab_input.h"
+
+#include <cstdio>
 
 static constexpr TabBoardDisplaySettings kDisplayDefaults{
 	100, true, true, 16, {0, 85, 0, 0, 1, true, 12, 15, 21}
@@ -39,6 +42,22 @@ void TabBoardSaveSettings(FILE* f) {
 	fprintf(f, "tab_board_si_status=%d\ntab_board_max_rows=%d\n", g_display.showSpecialStatus ? 1 : 0, g_display.maxRows);
 	PanelStyleSave(f, "tab_board_style_", g_display.style);
 }
+
+static void TabBoardSettingsLoad(const char* key, const char* value) {
+	if (!key || !key[0] || !value) return;
+	if (strncmp(key, "tab_board", 9) != 0) return;
+	char line[384];
+	const int n = snprintf(line, sizeof(line), "%s=%s", key, value);
+	if (n <= 0 || n >= (int)sizeof(line)) return;
+	TabBoardLoadSetting(line);
+}
+
+struct TabBoardSettingsReg {
+	TabBoardSettingsReg() {
+		SkeetoSettingsRegister({ "tab_board", &TabBoardSaveSettings, &TabBoardSettingsLoad });
+	}
+};
+static TabBoardSettingsReg g_tabBoardSettingsReg;
 
 struct TabKillRec { int userid; int ci; int si; int sk; int ciBase; int siBase; bool ckptArmed; };
 static TabKillRec g_tbKills[64];

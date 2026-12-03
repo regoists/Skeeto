@@ -1,12 +1,14 @@
 #include "skeeto_laser_round.h"
 
 #include "skeeto_engine_helpers.h"
+#include "skeeto_settings_registry.h"
 #include "skeeto_host.h"
 #include "skeeto_memread.h"
 #include "skeeto_recv_proxy.h"
 #include "skeeto_render_effects.h"
 #include "skeeto_surf_helpers.h"
 
+#include <cstring>
 #include <intrin.h>
 
 static std::atomic<int> g_laserRoundOp{0};
@@ -90,17 +92,48 @@ void LaserRoundSaveSettings(FILE* f) {
 		g_laserRoundHudScale);
 }
 
-bool LaserRoundLoadSetting(const char* line) {
+static void LaserRoundSettingsLoad(const char* key, const char* value) {
+	if (!key || !value) return;
 	int v = 0;
-	if (sscanf(line, "laser_round_notice=%d", &v) == 1) { g_optLaserRoundNotice = v != 0; return true; }
-	if (sscanf(line, "laser_round_hud_abs=%d", &v) == 1) { g_laserRoundHudAbs = v != 0; return true; }
-	if (sscanf(line, "laser_round_hud_align=%d", &v) == 1) { g_laserRoundHudAlign = v; return true; }
-	if (sscanf(line, "laser_round_hud_offset_x=%d", &v) == 1) { g_laserRoundHudOffX = v; return true; }
-	if (sscanf(line, "laser_round_hud_offset_y=%d", &v) == 1) { g_laserRoundHudOffY = v; return true; }
-	if (sscanf(line, "laser_round_hud_font=%d", &v) == 1) { g_laserRoundHudFont = v; return true; }
-	if (sscanf(line, "laser_round_hud_scale=%d", &v) == 1) { g_laserRoundHudScale = v; return true; }
-	return false;
+	if (!strcmp(key, "laser_round_notice") && sscanf(value, "%d", &v) == 1)
+		g_optLaserRoundNotice = v != 0;
+	else if (!strcmp(key, "laser_round_hud_abs") && sscanf(value, "%d", &v) == 1)
+		g_laserRoundHudAbs = v != 0;
+	else if (!strcmp(key, "laser_round_hud_align") && sscanf(value, "%d", &v) == 1)
+		g_laserRoundHudAlign = v;
+	else if (!strcmp(key, "laser_round_hud_offset_x") && sscanf(value, "%d", &v) == 1)
+		g_laserRoundHudOffX = v;
+	else if (!strcmp(key, "laser_round_hud_offset_y") && sscanf(value, "%d", &v) == 1)
+		g_laserRoundHudOffY = v;
+	else if (!strcmp(key, "laser_round_hud_font") && sscanf(value, "%d", &v) == 1)
+		g_laserRoundHudFont = v;
+	else if (!strcmp(key, "laser_round_hud_scale") && sscanf(value, "%d", &v) == 1)
+		g_laserRoundHudScale = v;
 }
+
+bool LaserRoundLoadSetting(const char* line) {
+	const char* eq = strchr(line, '=');
+	if (!eq || eq <= line) return false;
+	char key[64];
+	const size_t n = (size_t)(eq - line);
+	if (n >= sizeof(key)) return false;
+	memcpy(key, line, n);
+	key[n] = 0;
+	if (strcmp(key, "laser_round_notice") && strcmp(key, "laser_round_hud_abs")
+		&& strcmp(key, "laser_round_hud_align") && strcmp(key, "laser_round_hud_offset_x")
+		&& strcmp(key, "laser_round_hud_offset_y") && strcmp(key, "laser_round_hud_font")
+		&& strcmp(key, "laser_round_hud_scale"))
+		return false;
+	LaserRoundSettingsLoad(key, eq + 1);
+	return true;
+}
+
+struct LaserRoundSettingsReg {
+	LaserRoundSettingsReg() {
+		SkeetoSettingsRegister({ "laser_round", &LaserRoundSaveSettings, &LaserRoundSettingsLoad });
+	}
+};
+static LaserRoundSettingsReg g_laserRoundSettingsReg;
 
 // Model Recv calls the native proxy first and publishes only a candidate index.
 // Paint owns the chapter scan, title cache, and hook installation/restoration.

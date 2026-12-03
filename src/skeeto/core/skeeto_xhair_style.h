@@ -39,6 +39,8 @@ struct XhairLoadContext {
 };
 
 void XhairResetSettingsDefaults();
+void XhairSettingsLoadBegin();
+void XhairSettingsLoadEnd();
 bool XhairLoadSetting(const char* line, XhairLoadContext& ctx);
 void XhairFinishLoading(const XhairLoadContext& ctx);
 void ClampXhair();

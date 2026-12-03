@@ -174,14 +174,14 @@ This table is the single maintained place for file responsibilities and search e
 | Campaign danger outline, laser red-dot, and interactable-item scan | `core/skeeto_client_runtime.cpp` | `CampaignOutline*` / `InteractScan*` |
 | SkeetoScript extras (parry / ladder / jockey leap / gun reverb) | `core/skeeto_script_extras.cpp/.h` + `core/skeeto_script_extras_externs.h`（**已链真 TU**）；总线只挂接事件/菜单 | `ScriptExtras*` / `SkeetoOnLocalShotReverb` |
 | Attachment hide / supply scan (still bus) | `core/skeeto_client_runtime.cpp` | `ClientUxBackItems*` / `SupplyScan*` |
-| proxy decomposition plan | `docs/agent-guides/proxy-decomposition.md` | satellite TUs via narrow bridge + `*_externs.h` |
+| proxy / bus migration mechanics | `docs/agent-guides/proxy-decomposition.md`（迁出原则/禁止/暂缓；文件职责仍以本表为准） | satellite TUs via narrow bridge + `*_externs.h` |
 | Damage numbers, friendly-fire HUD, and chapter stats | `core/skeeto_client_runtime.cpp`, `core/skeeto_hud.cpp` | `ClientUxPaintDmgNums` / `DrainDamageEventQueue` |
 | Jockey skeet | `core/skeeto_client_runtime.cpp` | `VictimWasAirborne` |
 | Weapon magazine capacity | `core/skeeto_client_runtime.cpp` | `WeaponClipCapacity` / `WepClipCapResolve` |
 
 ## Code layering
 
-- Use the module map above as the sole file-responsibility index. New features first reuse the nearest complete module boundary; only split a new module when state, cache, callers, and lifecycle can move together and there is real independent maintenance value.
+- Use the module map above as the sole file-responsibility index. Migration how-to, bans, and deferred cuts live in `proxy-decomposition.md`; do not duplicate long ownership inventories there. New features first reuse the nearest complete module boundary; only split a new module when state, cache, callers, and lifecycle can move together and there is real independent maintenance value.
 - `skeeto_client_runtime.cpp` owns shared dispatch and user wiring; `skeeto_proxy.cpp` stays a thin DllMain forwarder. Menu, settings, and event routing must not be split into fragments that are hard to cross-check merely because the bus is large. 新迁出的业务 `g_opt*` 声明放在模块 `*_externs.h`，桥中现存的业务声明随模块归属逐步收窄。
 - `skeeto_hud.cpp` keeps the TeamHudSlot nest intact; do not move menu pages, ini, crosshair, Listen, or Spotlight into it.
 - `skeeto_host.h` 提供共享内核声明，实现位于 `skeeto_client_runtime.cpp`。Do not pile new modules, HUD, crosshair tables, debug variables, or engine interfaces into it.

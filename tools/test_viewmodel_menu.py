@@ -215,7 +215,8 @@ class ViewmodelMenu(unittest.TestCase):
             vswhere=Path(os.environ["ProgramFiles(x86)"])/"Microsoft Visual Studio/Installer/vswhere.exe"
             vs=subprocess.check_output([str(vswhere),"-latest","-products","*","-requires","Microsoft.VisualStudio.Component.VC.Tools.x86.x64","-property","installationPath"],text=True).strip()
             exe=out/"test.exe";bat=out/"compile.bat"
-            bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /EHsc /std:c++17 /utf-8 /W4 /I"{ROOT / "src/skeeto/core"}" /Fe"{exe}" /Fo"{out / "test.obj"}" "{cpp}"\nexit /b %errorlevel%\n',encoding="utf-8")
+            registry = ROOT / "src/skeeto/core/skeeto_settings_registry.cpp"
+            bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /EHsc /std:c++17 /utf-8 /W4 /I"{ROOT / "src/skeeto/core"}" /Fe"{exe}" "{cpp}" "{registry}"\nexit /b %errorlevel%\n',encoding="utf-8")
             result=subprocess.run(["cmd","/c",str(bat)],capture_output=True,text=True,errors="replace")
             if result.returncode:raise RuntimeError(result.stdout+result.stderr)
             cls.exe=exe

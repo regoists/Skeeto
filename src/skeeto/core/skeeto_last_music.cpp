@@ -5,7 +5,9 @@
 #include "skeeto_memread.h"
 #include "skeeto_player_resource.h"
 #include "skeeto_proxy_bridge.h"
+#include "skeeto_settings_registry.h"
 
+#include <cstdio>
 #include <cstring>
 
 bool LastMusicMenuActive();
@@ -115,6 +117,22 @@ void LastMusicSaveSettings(FILE* f) {
 	        g_lastMusicAutoStop ? 1 : 0, g_lastMusicNotice ? 1 : 0, g_lastMusicHudScale, g_lastMusicHudX,
 	        g_lastMusicHudY, g_lastMusicHudAbs ? 1 : 0);
 }
+
+static void LastMusicSettingsLoad(const char* key, const char* value) {
+	if (!key || !key[0] || !value) return;
+	if (strncmp(key, "last_music_", 11) != 0) return;
+	char line[256];
+	const int n = snprintf(line, sizeof(line), "%s=%s", key, value);
+	if (n <= 0 || n >= (int)sizeof(line)) return;
+	LastMusicLoadSetting(line);
+}
+
+struct LastMusicSettingsReg {
+	LastMusicSettingsReg() {
+		SkeetoSettingsRegister({ "last_music", &LastMusicSaveSettings, &LastMusicSettingsLoad });
+	}
+};
+static LastMusicSettingsReg g_lastMusicSettingsReg;
 
 void LastMusicApplyMenuAction(LastMusicMenuAction action) {
 	switch (action) {
