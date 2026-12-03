@@ -167,6 +167,7 @@ def main():
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <atomic>
+#include <mutex>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -323,7 +324,9 @@ int main(int argc,char** argv){
    require(!OverlayUiStart()&&!OverlayUiHasThread(),"stopped client rejects new UI owner");
    g_overlayUiReady=CreateEventW(nullptr,TRUE,FALSE,nullptr);
    g_overlayUiRun=true;
-   g_overlayUiThread=CreateThread(nullptr,0,OverlayUiThread,nullptr,0,&g_overlayUiTid);
+   DWORD tid=0;
+   g_overlayUiThread=CreateThread(nullptr,0,OverlayUiThread,g_overlayUiReady,0,&tid);
+   g_overlayUiTid.store(tid,std::memory_order_release);
   }else{
    require(OverlayUiStartAndWait()&&OverlayUiHasThread(),"production startup creates UI owner");
   }
@@ -350,7 +353,10 @@ int main(int argc,char** argv){
    require(!OverlayUiHasThread()&&!OverlayUiCanDraw(),"normal shutdown resets owner readiness");
   }else if(!std::strcmp(mode,"timeout")){
    Sleep(20);XhairShutdown();require(shutdowns==0&&g_overlayUiThread==thread,"timeout keeps live thread resources owned");
+   require(!OverlayUiStart()&&g_overlayUiThread==thread,"start cannot replace an owner after a join timeout");
    SetEvent(gate);require(WaitForSingleObject(thread,1000)==WAIT_OBJECT_0,"blocked owner finishes after release");
+   OverlayUiShutdown();
+   require(!OverlayUiHasThread()&&!g_overlayUiThread,"later join reaps the original owner");
   }else XhairShutdown();
   require(WaitForSingleObject(thread,1000)==WAIT_OBJECT_0||g_overlayUiThread==nullptr,"UI exits");
   require(shutdowns==unsigned(!std::strcmp(mode,"late")?0:1)&&wrongOwner==0&&g_xhairHwnd==nullptr,"windows/fonts/GDI released safely exactly once");
