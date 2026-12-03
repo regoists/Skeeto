@@ -122,6 +122,7 @@
 #include "skeeto_fast_load.h"
 #include "skeeto_cache_offload.h"
 #include "skeeto_elim_persist.h"
+#include "skeeto_elim_hud_settings.h"
 #include "skeeto_career.h"
 #include "skeeto_workshop.h"
 #include "skeeto_host.h"
@@ -1211,17 +1212,8 @@ static int g_uiText = 0;
 static int g_uiTitle = 0;
 static int g_uiFont = 20;       // 14–28
 static int g_uiOutline = 1;
-// Kill-count HUD (net_graph-like). Local eliminations, with an optional all-Tank-deaths counter.
-bool g_optElim = false;
-static int g_elimMode = 0;      // 0=chapter reset, keep wipe; 1=session; 2=chapter+wipe reset; 3=disk persist
+// Kill-count HUD runtime (settings → skeeto_elim_hud_settings.*; persist → skeeto_elim_persist.*).
 char g_elimLastMap[64] = {};
-static int g_elimAlign = 0;     // legacy anchor; ignored once g_elimAbs
-static bool g_elimAbs = false;  // offX/offY are top-left screen pixels
-static int g_elimOffX = 16;
-static int g_elimOffY = 16;
-static int g_elimFont = 22;     // px; independent of elim_scale layout
-static int g_elimScale = 100;   // panel/layout scale % (50–200)
-static int g_elimLayoutFont = 22; // frozen panel sizing reference; not changed by font +/-
 static bool g_optHudResolutionScale = false;
 bool g_optHideAllCustomHud = false; // master visibility gate; vanilla HUD hiding stays independent
 bool g_optHideAllWorldHud = false;  // master visibility gate; child switches remain unchanged
@@ -1231,13 +1223,7 @@ bool g_optPauseSampling = false;
 bool HudCustomHidden() { return g_optHideAllCustomHud || g_optPauseSampling; }
 int g_hudResolutionScalePct = 100;
 static int g_hudResolutionScaleRawPct = 100; // always refreshed; panels may opt in without master
-static constexpr int kElimFontMin = kHudFontMin;
-static constexpr int kElimFontMax = kHudFontMax;
 static constexpr int kElimFontStep = kHudFontStep;
-static constexpr int kElimLineCount = 8;
-static constexpr int kElimShowAll = 255;    // all 8 lines (bit5 = headshot rate, 6/7 tank/witch)
-static constexpr int kElimShowCompact = 3;  // SI + CI
-static constexpr int kElimShowLegacyFull = 31; // old 5-line "full" (pre headshot)
 // Local melee_kill stamp: cheaper/reliable melee-kill flag for death paths.
 static DWORD g_meleeKillAt = 0;
 static int g_meleeKillUid = 0;
@@ -1247,12 +1233,6 @@ static struct { int uid; bool elimCi, elimHsPool, elimHs, tabCi; bool valid; } g
 struct ElimTankDedupSlot { int uid; DWORD at; };
 static ElimTankDedupSlot g_elimTankDedup[4]{}; // overlapping multi-Tank deaths need more than one uid
 static DWORD g_elimTankUnmatchedAt[2][4]{};    // id-less player_death / tank_killed pairing
-static int g_elimLang = 2;      // 0=English, 1=Chinese, 2=follow UI; preserve saved 0/1.
-
-static int g_elimCompact = 0;   // 0 = full preset, 1 = compact preset
-static int g_elimShow = kElimShowAll; // bit0 SI, bit1 CI, bit2 melee, bit3 skeet, bit4 melee skeet
-static int g_elimNumStyle = 0;   // 0 = full digits (default), 1 = 万/亿, 2 = K/M
-static int g_elimTankMode = 0;   // 0 = local kills only, 1 = every Tank death
 // World-clock HUD (local wall clock). Independent of elim HUD.
 bool g_optClock = false;
 int g_clockAlign = 1;    // legacy; ignored once g_clockAbs
@@ -1285,27 +1265,11 @@ bool g_optClientAutoClearDatacache = false;
 // Active SI counters. Only enabled metrics trigger a bounded 1..32 player-slot
 // sample once per second; no general entity-table traversal is used.
 
-// Extra HUD: speed / round timer / hidehud bits.
+// Extra HUD: speed / round timer settings → skeeto_elim_hud_settings.*.
 // Workshop auto-update (ZIP disguised as .vpk under addons/workshop/). Default on.
 bool g_optWorkshopUpdate = true;
 // Steam published file id — only probe addons\workshop\<id>.vpk (no folder scan).
 char g_workshopId[24] = "3787239937";
-static bool g_optSpeed = false;
-static int g_speedAlign = 5;
-static bool g_speedAbs = false;
-static int g_speedOffX = 0;
-static int g_speedOffY = 48;
-static int g_speedFont = 36;
-static int g_speedScale = 100;
-static int g_speedLayoutFont = 36;
-static bool g_optTimer = false;
-static int g_timerAlign = 4;
-static bool g_timerAbs = false;
-static int g_timerOffX = 0;
-static int g_timerOffY = 10;
-static int g_timerFont = 28;
-static int g_timerScale = 100;
-static int g_timerLayoutFont = 28;
 bool g_optMapHud = false;
 bool g_optSupplyRadar = false;
 int g_mapHudAlign = 4;
@@ -2518,23 +2482,7 @@ void ClampHudAbsCoord(bool abs, int* ox, int* oy, int oxLo, int oxHi) {
 	if (*oy > 600) *oy = 600;
 }
 
-static void ClampElimHud() {
-	if (g_elimMode < 0) g_elimMode = 0;
-	if (g_elimMode > 3) g_elimMode = 3;
-	if (g_elimAlign < 0) g_elimAlign = 0;
-	if (g_elimAlign > 3) g_elimAlign = 3;
-	ClampHudAbsCoord(g_elimAbs, &g_elimOffX, &g_elimOffY, 0, 600);
-	if (g_elimFont < kElimFontMin) g_elimFont = kElimFontMin;
-	if (g_elimFont > kElimFontMax) g_elimFont = kElimFontMax;
-	g_elimLang = UiNormalizeHudLanguage(g_elimLang);
-	g_elimShow &= kElimShowAll;
-	if (g_elimShow == kElimShowCompact) g_elimCompact = 1;
-	else if (g_elimShow == kElimShowAll) g_elimCompact = 0;
-	if (g_elimNumStyle < 0) g_elimNumStyle = 0;
-	if (g_elimNumStyle > 2) g_elimNumStyle = 2;
-	if (g_elimTankMode < 0) g_elimTankMode = 0;
-	if (g_elimTankMode > 1) g_elimTankMode = 1;
-}
+// ClampElimHud / ClampSpeedHud / ClampTimerHud → skeeto_elim_hud_settings.cpp
 
 // void ClampClockHud → skeeto_clock_hud.cpp
 
@@ -2738,8 +2686,6 @@ void ClampHud6(int* align, int* ox, int* oy, int* font, bool abs) {
 	if (*font > kElimFontMax) *font = kElimFontMax;
 }
 
-static void ClampSpeedHud() { ClampHud6(&g_speedAlign, &g_speedOffX, &g_speedOffY, &g_speedFont, g_speedAbs); }
-static void ClampTimerHud() { ClampHud6(&g_timerAlign, &g_timerOffX, &g_timerOffY, &g_timerFont, g_timerAbs); }
 void ClampMapHud() { ClampHud6(&g_mapHudAlign, &g_mapHudOffX, &g_mapHudOffY, &g_mapHudFont, g_mapHudAbs); }
 void ClampReviveHud() { ClampHud6(&g_revHudAlign, &g_revHudOffX, &g_revHudOffY, &g_revHudFont, g_revHudAbs); }
 static void ClampInteractHud() {
@@ -2890,11 +2836,6 @@ static void ElimSetLine(int i, bool on) {
 	if (on) g_elimShow |= (1 << i);
 	else g_elimShow &= ~(1 << i);
 	g_elimShow &= kElimShowAll;
-}
-
-static void ElimApplyPreset(bool compact) {
-	g_elimCompact = compact ? 1 : 0;
-	g_elimShow = g_elimCompact ? kElimShowCompact : kElimShowAll;
 }
 
 static const wchar_t* ElimPresetName() {
@@ -3292,29 +3233,9 @@ void SaveSettings() {
 		"menu_title=%d\n"
 		"menu_font=%d\n"
 		"menu_outline=%d\n"
-		"elim=%d\n"
-		"elim_mode=%d\n"
-		"elim_align=%d\n"
-		"elim_offset_x=%d\n"
-		"elim_offset_y=%d\n"
-		"elim_font=%d\n"
-		"elim_lang=%d\n"
-		"elim_compact=%d\n"
-		"elim_show=%d\n"
-		"elim_num_style=%d\n"
-		"elim_tank_mode=%d\n"
+		// elim_* / speed_* / timer_* via SkeetoSettingsSaveAll (elim_speed_timer_hud)
 		"workshop_update=%d\n"
 		"workshop_id=%s\n"
-		"speed=%d\n"
-		"speed_align=%d\n"
-		"speed_offset_x=%d\n"
-		"speed_offset_y=%d\n"
-		"speed_font=%d\n"
-		"timer=%d\n"
-		"timer_align=%d\n"
-		"timer_offset_x=%d\n"
-		"timer_offset_y=%d\n"
-		"timer_font=%d\n"
 		"local_tick=%d\n"
 		"local_nb=%d\n"
 		"local_allow0lerp=%d\n"
@@ -3417,29 +3338,8 @@ void SaveSettings() {
 		g_uiTitle,
 		g_uiFont,
 		g_uiOutline ? 1 : 0,
-		g_optElim ? 1 : 0,
-		g_elimMode,
-		g_elimAlign,
-		g_elimOffX,
-		g_elimOffY,
-		g_elimFont,
-		g_elimLang,
-		g_elimCompact,
-		g_elimShow,
-		g_elimNumStyle,
-		g_elimTankMode,
 		g_optWorkshopUpdate ? 1 : 0,
 		g_workshopId,
-		g_optSpeed ? 1 : 0,
-		g_speedAlign,
-		g_speedOffX,
-		g_speedOffY,
-		g_speedFont,
-		g_optTimer ? 1 : 0,
-		g_timerAlign,
-		g_timerOffX,
-		g_timerOffY,
-		g_timerFont,
 		g_optLocalTick,
 		g_optLocalNb,
 		g_optLocalAllow0Lerp ? 1 : 0,
@@ -3667,9 +3567,6 @@ void SaveSettings() {
 		g_optCfgOverrideRestore ? 1 : 0);
 	fprintf(f, "native_world_names=%d\n", g_optNativeWorldNames ? 1 : 0);
 	fprintf(f,
-		"elim_abs=%d\n"
-		"speed_abs=%d\n"
-		"timer_abs=%d\n"
 		"teamhud=%d\n"
 		"team_world_names_size=%d\n"
 		"team_world_names_color=%d\n"
@@ -3722,9 +3619,6 @@ void SaveSettings() {
 		"maphud_offset_x=%d\n"
 		"maphud_offset_y=%d\n"
 		"maphud_font=%d\n",
-		g_elimAbs ? 1 : 0,
-		g_speedAbs ? 1 : 0,
-		g_timerAbs ? 1 : 0,
 		g_optTeamHud ? 1 : 0,
 		g_teamWorldNamesSize,
 		g_teamWorldNamesColor,
@@ -3916,12 +3810,9 @@ void SaveSettings() {
 		g_optItemHud ? 1 : 0, g_itemHudAbs ? 1 : 0, g_itemHudAlign,
 		g_itemHudOffX, g_itemHudOffY, g_itemHudScale);
 	fprintf(f,
-		"elim_scale=%d\n"
-		"speed_scale=%d\n"
-		"timer_scale=%d\n"
 		"ammohud_scale=%d\n"
 		"maphud_scale=%d\n",
-		g_elimScale, g_speedScale, g_timerScale, g_ammoHudScale,
+		g_ammoHudScale,
 		g_mapHudScale);
 	fprintf(f,
 		"revivehud_scale=%d\n"
@@ -3935,11 +3826,7 @@ void SaveSettings() {
 		g_hazHudScale, g_finaleHudScale,
 		g_dirHudScale, g_dirHudFont);
 	fprintf(f,
-		"elim_layout_font=%d\n"
-		"speed_layout_font=%d\n"
-		"timer_layout_font=%d\n"
 		"maphud_layout_font=%d\n",
-		g_elimLayoutFont, g_speedLayoutFont, g_timerLayoutFont,
 		g_mapHudLayoutFont);
 	fprintf(f,
 		"revivehud_layout_font=%d\n"
@@ -4729,18 +4616,7 @@ static void LoadSettings() {
 	g_optSkeetoParticlePlatform = false;
 	g_skeetoParticleManifestLimit = 32;
 	XhairResetSettingsDefaults();
-	g_optElim = false;
-	g_elimMode = 0;
-	g_elimAlign = 0;
-	g_elimAbs = false;
-	g_elimOffX = 16;
-	g_elimOffY = 16;
-	g_elimFont = 22;
-	g_elimLang = 2;
-	g_elimCompact = 0;
-	g_elimShow = kElimShowAll;
-	g_elimNumStyle = 0;
-	g_elimTankMode = 0;
+	ElimHudSettingsResetDefaults();
 	g_optHudResolutionScale = false;
 	g_optHideAllCustomHud = false;
 	g_optHideAllWorldHud = false;
@@ -4783,18 +4659,6 @@ static void LoadSettings() {
 	g_optWorkshopUpdate = true;
 	strncpy(g_workshopId, kSkeetoWorkshopIdDefault, sizeof(g_workshopId) - 1);
 	g_workshopId[sizeof(g_workshopId) - 1] = 0;
-	g_optSpeed = false;
-	g_speedAlign = 5;
-	g_speedAbs = false;
-	g_speedOffX = 0;
-	g_speedOffY = 48;
-	g_speedFont = 36;
-	g_optTimer = false;
-	g_timerAlign = 4;
-	g_timerAbs = false;
-	g_timerOffX = 0;
-	g_timerOffY = 10;
-	g_timerFont = 28;
 	g_optKillStreakHud = false;
 	g_killStreakWindowSec = 8;
 	g_optKillStreakSound = false;
@@ -5238,14 +5102,10 @@ static void LoadSettings() {
 	bool hadHitMode = false;
 	NoCorpseSettingsLoadBegin();
 	g_killFeedIconModeLoaded = false;
-	bool hadElim = false;
-	bool hadElimShow = false;
 	HudHideSettingsLoadBegin();
+	ElimHudSettingsLoadBegin();
 	bool hadDirectorHud = false;
-	bool hadElimLayoutFont = false;
 	g_clockHudSawLayoutFont = false;
-	bool hadSpeedLayoutFont = false;
-	bool hadTimerLayoutFont = false;
 	bool hadMapHudLayoutFont = false;
 	bool hadRevHudLayoutFont = false;
 	bool hadAdrenHudLayoutFont = false;
@@ -5302,10 +5162,8 @@ static void LoadSettings() {
 		if (sscanf(line, "feedback_streak_window=%d", &v) == 1) { g_feedbackStreakWindowSec = v; continue; }
 		if (sscanf(line, "si_streak_window=%d", &v) == 1) { g_feedbackStreakWindowSec = v; continue; }
 		// caphud_* via SkeetoSettingsLoadDispatch
-		if (sscanf(line, "elim_layout_font=%d", &v) == 1) { g_elimLayoutFont = v; hadElimLayoutFont = true; continue; }
+		// elim_/speed_/timer_ layout_font via SkeetoSettingsLoadDispatch (elim_speed_timer_hud)
 		// clock_layout_font via SkeetoSettingsLoadDispatch (clock_hud)
-		if (sscanf(line, "speed_layout_font=%d", &v) == 1) { g_speedLayoutFont = v; hadSpeedLayoutFont = true; continue; }
-		if (sscanf(line, "timer_layout_font=%d", &v) == 1) { g_timerLayoutFont = v; hadTimerLayoutFont = true; continue; }
 		if (sscanf(line, "maphud_layout_font=%d", &v) == 1) { g_mapHudLayoutFont = v; hadMapHudLayoutFont = true; continue; }
 		if (sscanf(line, "revivehud_layout_font=%d", &v) == 1) { g_revHudLayoutFont = v; hadRevHudLayoutFont = true; continue; }
 		if (sscanf(line, "adrenhud_layout_font=%d", &v) == 1) { g_adrenHudLayoutFont = v; hadAdrenHudLayoutFont = true; continue; }
@@ -5489,19 +5347,7 @@ static void LoadSettings() {
 		else if (sscanf(line, "menu_title=%d", &v) == 1) g_uiTitle = v;
 		else if (sscanf(line, "menu_font=%d", &v) == 1) g_uiFont = v;
 		else if (sscanf(line, "menu_outline=%d", &v) == 1) g_uiOutline = v != 0;
-		else if (sscanf(line, "elim=%d", &v) == 1) { g_optElim = v != 0; hadElim = true; }
-		else if (sscanf(line, "elim_mode=%d", &v) == 1) { g_elimMode = v; hadElim = true; }
-		else if (sscanf(line, "elim_align=%d", &v) == 1) { g_elimAlign = v; hadElim = true; }
-		else if (sscanf(line, "elim_abs=%d", &v) == 1) g_elimAbs = v != 0;
-		else if (sscanf(line, "elim_offset_x=%d", &v) == 1) { g_elimOffX = v; hadElim = true; }
-		else if (sscanf(line, "elim_offset_y=%d", &v) == 1) { g_elimOffY = v; hadElim = true; }
-		else if (sscanf(line, "elim_font=%d", &v) == 1) { g_elimFont = v; hadElim = true; }
-		else if (sscanf(line, "elim_scale=%d", &v) == 1) g_elimScale = v;
-		else if (sscanf(line, "elim_lang=%d", &v) == 1) { g_elimLang = v; hadElim = true; }
-		else if (sscanf(line, "elim_compact=%d", &v) == 1) { g_elimCompact = v; hadElim = true; }
-		else if (sscanf(line, "elim_show=%d", &v) == 1) { g_elimShow = v; hadElim = true; hadElimShow = true; }
-		else if (sscanf(line, "elim_num_style=%d", &v) == 1) g_elimNumStyle = v;
-		else if (sscanf(line, "elim_tank_mode=%d", &v) == 1) g_elimTankMode = v;
+		// elim_* via SkeetoSettingsLoadDispatch (elim_speed_timer_hud)
 		// clock_* / netgraphhud_* via SkeetoSettingsLoadDispatch
 		if (sscanf(line, "hud_resolution_scale=%d", &v) == 1) g_optHudResolutionScale = v != 0;
 		else if (sscanf(line, "hud_hide_all_custom=%d", &v) == 1) g_optHideAllCustomHud = v != 0;
@@ -5568,20 +5414,7 @@ static void LoadSettings() {
 			cleaned[j] = 0;
 			strncpy(g_workshopId, cleaned, sizeof(g_workshopId) - 1);
 		}
-		else if (sscanf(line, "speed=%d", &v) == 1) g_optSpeed = v != 0;
-		else if (sscanf(line, "speed_align=%d", &v) == 1) g_speedAlign = v;
-		else if (sscanf(line, "speed_abs=%d", &v) == 1) g_speedAbs = v != 0;
-		else if (sscanf(line, "speed_offset_x=%d", &v) == 1) g_speedOffX = v;
-		else if (sscanf(line, "speed_offset_y=%d", &v) == 1) g_speedOffY = v;
-		else if (sscanf(line, "speed_font=%d", &v) == 1) g_speedFont = v;
-		else if (sscanf(line, "speed_scale=%d", &v) == 1) g_speedScale = v;
-		else if (sscanf(line, "timer=%d", &v) == 1) g_optTimer = v != 0;
-		else if (sscanf(line, "timer_align=%d", &v) == 1) g_timerAlign = v;
-		else if (sscanf(line, "timer_abs=%d", &v) == 1) g_timerAbs = v != 0;
-		else if (sscanf(line, "timer_offset_x=%d", &v) == 1) g_timerOffX = v;
-		else if (sscanf(line, "timer_offset_y=%d", &v) == 1) g_timerOffY = v;
-		else if (sscanf(line, "timer_font=%d", &v) == 1) g_timerFont = v;
-		else if (sscanf(line, "timer_scale=%d", &v) == 1) g_timerScale = v;
+		// speed_* / timer_* via SkeetoSettingsLoadDispatch (elim_speed_timer_hud)
 		if (sscanf(line, "maphud=%d", &v) == 1) g_optMapHud = v != 0;
 		else if (sscanf(line, "maphud_abs=%d", &v) == 1) g_mapHudAbs = v != 0;
 		else if (sscanf(line, "maphud_align=%d", &v) == 1) g_mapHudAlign = v;
@@ -5729,16 +5562,7 @@ static void LoadSettings() {
 	ClampFeedbackStreakWindow();
 	ClampLaserRoundHud();
 	ClampSupplyScanHud();
-	if (!hadElimShow) {
-		ElimApplyPreset(g_elimCompact != 0);
-		if (g_elimFont == 28) g_elimFont = 22;
-	} else if (g_elimShow == kElimShowLegacyFull) {
-		// 5-line "full" (pre headshot) is not a reachable custom mask from the 8-line
-		// toggle page, so it can still mean an old preset. 63 cannot: it is also
-		// "everything except tank/witch", and rewriting it to 255 undoes that choice.
-		g_elimShow = kElimShowAll;
-	}
-	ClampElimHud();
+	ElimHudSettingsLoadEnd();
 	ClampClockHud();
 	ClampNetGraphHud();
 	ClampSiWarningHud();
@@ -5747,8 +5571,6 @@ static void LoadSettings() {
 	ClampCacheOffloadHud();
 	ClampSiPresenceHud();
 	ClampVoiceHud();
-	ClampSpeedHud();
-	ClampTimerHud();
 	ClampMapHud();
 	CapHudSettingsLoadEnd();
 	ClampReviveHud();
@@ -5775,13 +5597,10 @@ static void LoadSettings() {
 	if (g_survivorGlowBrightnessPct > 200) g_survivorGlowBrightnessPct = 200;
 	if (g_survivorGlowBlurPct < 50) g_survivorGlowBlurPct = 50;
 	if (g_survivorGlowBlurPct > 200) g_survivorGlowBlurPct = 200;
-	g_elimScale = HudClampScale(g_elimScale);
 	g_clockScale = HudClampScale(g_clockScale);
 	g_netGraphHudScale = HudClampScale(g_netGraphHudScale);
 	g_memoryHudScale = HudClampScale(g_memoryHudScale);
 	g_siPresenceHudScale = HudClampScale(g_siPresenceHudScale);
-	g_speedScale = HudClampScale(g_speedScale);
-	g_timerScale = HudClampScale(g_timerScale);
 	g_ammoHudScale = HudClampScale(g_ammoHudScale);
 	g_itemHudScale = HudClampScale(g_itemHudScale);
 	if (g_itemHudAlign < 0) g_itemHudAlign = 0;
@@ -5795,13 +5614,10 @@ static void LoadSettings() {
 	g_finaleHudScale = HudClampScale(g_finaleHudScale);
 	g_dirHudScale = HudClampScale(g_dirHudScale);
 	HudClampFont(&g_dirHudFont);
-	if (!hadElimLayoutFont) g_elimLayoutFont = g_elimFont;
 	if (!g_clockHudSawLayoutFont) g_clockLayoutFont = g_clockFont;
 	g_netGraphHudLayoutFont = g_netGraphHudFont;
 	g_memoryHudLayoutFont = g_memoryHudFont;
 	g_siPresenceHudLayoutFont = g_siPresenceHudFont;
-	if (!hadSpeedLayoutFont) g_speedLayoutFont = g_speedFont;
-	if (!hadTimerLayoutFont) g_timerLayoutFont = g_timerFont;
 	if (!hadMapHudLayoutFont) g_mapHudLayoutFont = g_mapHudFont;
 	if (!hadRevHudLayoutFont) g_revHudLayoutFont = g_revHudFont;
 	if (!hadAdrenHudLayoutFont) g_adrenHudLayoutFont = g_adrenHudFont;
@@ -5811,13 +5627,10 @@ static void LoadSettings() {
 	TankNoticeSettingsLoadEnd();
 	if (!hadDirHudLayoutFont) g_dirHudLayoutFont = g_dirHudFont;
 	if (!hadAmmoHudLayoutFont) g_ammoHudLayoutFont = g_ammoHudFont;
-	HudClampFont(&g_elimLayoutFont);
 	HudClampFont(&g_clockLayoutFont);
 	HudClampFont(&g_netGraphHudLayoutFont);
 	HudClampFont(&g_memoryHudLayoutFont);
 	HudClampFont(&g_siPresenceHudLayoutFont);
-	HudClampFont(&g_speedLayoutFont);
-	HudClampFont(&g_timerLayoutFont);
 	HudClampFont(&g_mapHudLayoutFont);
 	HudClampFont(&g_revHudLayoutFont);
 	HudClampFont(&g_adrenHudLayoutFont);
@@ -5869,7 +5682,7 @@ static void LoadSettings() {
 		g_optClientNoCorpseCi = false;
 	if (g_optClientDspLock && g_optGunFeel)
 		g_optGunFeel = false;
-	if (migratedLegacySettings || !hadElim || !hadElimShow || settings.SkippedDuplicates())
+	if (migratedLegacySettings || ElimHudSettingsNeedsSaveRewrite() || settings.SkippedDuplicates())
 		SaveSettings();
 	if (g_chapStatsSettings.enabled && g_chapStatsSettings.score)
 		ChapStatsScoreLoad();
@@ -15471,8 +15284,6 @@ void SurfEnsureHudSubFont() {
 }
 
 void SurfEnsureSpeedTimerFonts() {
-	ClampSpeedHud();
-	ClampTimerHud();
 	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline;
 	const int subFlags = kFontFlagAntiAlias | kFontFlagDropShadow;
 	const int speedWant = HudFontPx(g_speedFont);

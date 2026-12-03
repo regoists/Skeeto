@@ -120,6 +120,7 @@ This table is the single maintained place for file responsibilities and search e
 | Cache offload and reclaim | `core/skeeto_cache_offload.cpp/.h`, `core/skeeto_cache_protocol.h`, `cache_host/skeeto_cache_host.cpp` | `skeeto_cache::StartWorker / Pump / RequestReclaim / StopWorker` |
 | Teammate and world HUD | `core/skeeto_hud.cpp`, `core/skeeto_hud.h` | `TeamHud*` |
 | Elimination-stat persistence | `core/skeeto_elim_persist.cpp`, `core/skeeto_elim_persist.h` | `ElimPersist*` |
+| Elim / speed / timer HUD settings | `core/skeeto_elim_hud_settings.cpp/.h`（`elim_speed_timer_hud` 已登记；Paint/菜单留 `client_runtime`） | `ElimHudSettings*` / `ClampElimHud` |
 | Navigation, minimap, routes, chapter distance estimate, and supplies | `core/skeeto_navigation.cpp`, `core/skeeto_navigation.h`, `core/skeeto_navigation/` | `skeeto_nav::Pump` |
 | Laser-round notice | `core/skeeto_laser_round.cpp/.h` 持有设置、Recv 回调、限量扫描和绘制，总线保留初始化与线程调度 | `LaserRound*` |
 | Teammate throwable notice | `core/skeeto_client_runtime.cpp` | `ThrowNoticeRecv/ThrowNoticeHudPump/ThrowNoticeConfigure` |

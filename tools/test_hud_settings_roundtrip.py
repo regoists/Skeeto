@@ -290,7 +290,6 @@ def main():
     script_defs = "".join(f"static bool {name};\n" for name in script_names)
     clamp = "\n".join(block(bus, rf"^(?:void|int) {name}\([^;\n]+\) \{{")
                       for name in ("ClampHudAbsCoord", "HudClampFont", "HudClampScale", "ClampHud6"))
-    clamp = "\n".join(re.findall(r"^static constexpr int kElimFont(?:Min|Max) = [^\n]+", bus, re.M)) + "\n" + clamp
     save_begin = bus.index("\tsave.WritePreservedNotes();")
     save_end = bus.index('\tif (!save.Commit())', save_begin)
     load = block(bus, r"^static void LoadSettings\(\) \{")
@@ -310,6 +309,8 @@ def main():
     assert "ChapStatsSaveSettings(f);" not in bus
     assert not re.search(r"^\s*CapHudSave\w+\(f\);", bus, re.M)
     assert "SkeetoSettingsSaveAll(f)" in bus[save_begin:save_end]
+    assert '"elim_mode=%d\\n"' not in bus[save_begin:save_end]
+    assert '"speed=%d\\n"' not in bus[save_begin:save_end]
     body = HARNESS.replace("SAVE_TAIL", stock_save + "\n" + bus[save_begin:save_end])
     body = body.replace("HUD_DISPATCH", calls + "\n" + generic)
     body = body.replace("CHAP_RESET", chapter_reset)
@@ -318,7 +319,7 @@ def main():
         '#include "skeeto_host.h"\n#include "skeeto_memory_si_settings.h"',
         '#include "skeeto_settings_registry.h"\n#include "skeeto_stock_hud.h"',
         '#include "skeeto_chapstats_settings.h"',
-        '#include "skeeto_settings_file_save.h"\n#include "skeeto_cap_hud_settings.h"\n#include "skeeto_settings_file_read.h"',
+        '#include "skeeto_settings_file_save.h"\n#include "skeeto_cap_hud_settings.h"\n#include "skeeto_settings_file_read.h"\n#include "skeeto_elim_hud_settings.h"',
         "static StockHudOptions g_stockHud{};", stock_settings,
         clamp, "\n".join(voice_defs), "static void VoiceHudClear() {}",
         block(voice, r"^void ClampVoiceHud\("), voice_settings,
@@ -335,7 +336,8 @@ def main():
             f'@echo off\ncall "{vs / "VC/Auxiliary/Build/vcvarsall.bat"}" x86 >nul\n'
             f'cl /nologo /EHsc /std:c++17 /utf-8 /I "{CORE}" fixture.cpp '
             f'"{CORE / "skeeto_settings_file_read.cpp"}" "{CORE / "skeeto_cap_hud_settings.cpp"}" "{CORE / "skeeto_chapstats_settings.cpp"}" "{CORE / "skeeto_panel_style.cpp"}" '
-            f'"{CORE / "skeeto_memory_si_settings.cpp"}" "{CORE / "skeeto_settings_registry.cpp"}" "{CORE / "skeeto_settings_file_save.cpp"}"\n',
+            f'"{CORE / "skeeto_memory_si_settings.cpp"}" "{CORE / "skeeto_elim_hud_settings.cpp"}" '
+            f'"{CORE / "skeeto_settings_registry.cpp"}" "{CORE / "skeeto_settings_file_save.cpp"}"\n',
             encoding="utf-8",
         )
         subprocess.run(["cmd", "/d", "/c", "compile.bat"], cwd=work, check=True)
