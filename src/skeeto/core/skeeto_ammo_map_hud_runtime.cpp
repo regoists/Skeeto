@@ -1,4 +1,4 @@
-#include "skeeto_ammo_map_hud_runtime.h"
+﻿#include "skeeto_ammo_map_hud_runtime.h"
 
 #include "skeeto_hud.h"
 #include "skeeto_surf_helpers.h"
@@ -7,6 +7,35 @@
 #include <cstdio>
 
 // Ammo / ammo-gfx / upgrade-ammo HUD paint. Settings + clamp live here; bus calls paint entry points only.
+
+
+// Position / font helpers (hud.cpp split).
+void AmmoHudResetPos() {
+	g_ammoHudAbs = false;
+	g_ammoHudOffX = 0;
+	g_ammoHudOffY = 0;
+}
+
+void UpgradeAmmoHudResetPos() {
+	g_upgradeAmmoHudAbs = false;
+	g_upgradeAmmoHudAlign = 4;
+	g_upgradeAmmoHudOffX = 0;
+	g_upgradeAmmoHudOffY = 0;
+}
+void AmmoHudInvalidateFont() {
+	g_ammoFontId = 0;
+	g_ammoFontTall = 0;
+	g_ammoFontSmId = 0;
+	g_ammoFontSmTall = 0;
+}
+void AmmoHudNudgeScreen(int dx, int dy) {
+	HudNudgeAbs(&g_ammoHudAbs, &g_ammoHudOffX, &g_ammoHudOffY, 0, dx, dy);
+}
+
+void UpgradeAmmoHudNudgeScreen(int dx, int dy) {
+	HudNudgeAbs(&g_upgradeAmmoHudAbs, &g_upgradeAmmoHudOffX, &g_upgradeAmmoHudOffY,
+		g_upgradeAmmoHudAlign, dx, dy);
+}
 
 static COLORREF AmmoHudClipColor(int clip, int maxClip, COLORREF healthy = RGB(72, 210, 88)) {
 	if (clip < 0) return healthy;

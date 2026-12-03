@@ -19,6 +19,8 @@ static bool TeamWorldHudKeyOwned(const char* key) {
 	if (!_strnicmp(key, "team_world_", 11)) return true;
 	if (!_strnicmp(key, "selfhud_", 8)) return true;
 	if (!_strnicmp(key, "dirhud_", 7)) return true;
+	if (!_strnicmp(key, "witch_startle_hud", 17)) return true;
+	if (!_strnicmp(key, "bwself_hud", 10)) return true;
 	if (!_stricmp(key, "dirhud_abs")) return true;
 	if (!_stricmp(key, "native_world_names")) return true;
 	if (!_strnicmp(key, "world_", 6)) {
@@ -104,6 +106,19 @@ bool TeamWorldHudLoadSetting(const char* line) {
 		g_teamWorldHadDirLayoutFont = true;
 		return true;
 	}
+	if (sscanf(line, "witch_startle_hud=%d", &v) == 1) { g_optWitchStartleHud = v != 0; return true; }
+	if (sscanf(line, "witch_startle_hud_abs=%d", &v) == 1) { g_witchStartleHudAbs = v != 0; return true; }
+	if (sscanf(line, "witch_startle_hud_align=%d", &v) == 1) { g_witchStartleHudAlign = v; return true; }
+	if (sscanf(line, "witch_startle_hud_offset_x=%d", &v) == 1) { g_witchStartleHudOffX = v; return true; }
+	if (sscanf(line, "witch_startle_hud_offset_y=%d", &v) == 1) { g_witchStartleHudOffY = v; return true; }
+	if (sscanf(line, "witch_startle_hud_font=%d", &v) == 1) { g_witchStartleHudFont = v; return true; }
+	if (sscanf(line, "witch_startle_hud_scale=%d", &v) == 1) { g_witchStartleHudScale = v; return true; }
+	if (sscanf(line, "bwself_hud=%d", &v) == 1) { g_optBwSelfHud = v != 0; return true; }
+	if (sscanf(line, "bwself_hud_abs=%d", &v) == 1) { g_bwSelfHudAbs = v != 0; return true; }
+	if (sscanf(line, "bwself_hud_align=%d", &v) == 1) { g_bwSelfHudAlign = v; return true; }
+	if (sscanf(line, "bwself_hud_offset_x=%d", &v) == 1) { g_bwSelfHudOffX = v; return true; }
+	if (sscanf(line, "bwself_hud_offset_y=%d", &v) == 1) { g_bwSelfHudOffY = v; return true; }
+	if (sscanf(line, "bwself_hud_scale=%d", &v) == 1) { g_bwSelfHudScale = v; return true; }
 	return false;
 }
 
@@ -189,6 +204,33 @@ static void TeamWorldHudSettingsSave(FILE* f) {
 		g_dirHudScale,
 		g_dirHudFont,
 		g_dirHudLayoutFont);
+	fprintf(f,
+		"witch_startle_hud=%d\n"
+		"witch_startle_hud_abs=%d\n"
+		"witch_startle_hud_align=%d\n"
+		"witch_startle_hud_offset_x=%d\n"
+		"witch_startle_hud_offset_y=%d\n"
+		"witch_startle_hud_font=%d\n"
+		"witch_startle_hud_scale=%d\n"
+		"bwself_hud=%d\n"
+		"bwself_hud_abs=%d\n"
+		"bwself_hud_align=%d\n"
+		"bwself_hud_offset_x=%d\n"
+		"bwself_hud_offset_y=%d\n"
+		"bwself_hud_scale=%d\n",
+		g_optWitchStartleHud ? 1 : 0,
+		g_witchStartleHudAbs ? 1 : 0,
+		g_witchStartleHudAlign,
+		g_witchStartleHudOffX,
+		g_witchStartleHudOffY,
+		g_witchStartleHudFont,
+		g_witchStartleHudScale,
+		g_optBwSelfHud ? 1 : 0,
+		g_bwSelfHudAbs ? 1 : 0,
+		g_bwSelfHudAlign,
+		g_bwSelfHudOffX,
+		g_bwSelfHudOffY,
+		g_bwSelfHudScale);
 }
 
 static void TeamWorldHudSettingsLoad(const char* key, const char* value) {

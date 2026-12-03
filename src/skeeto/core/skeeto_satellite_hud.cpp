@@ -1,4 +1,4 @@
-#include "skeeto_overlay_frame.h"
+﻿#include "skeeto_overlay_frame.h"
 #include "skeeto_ui_text.h"
 #include "skeeto_hud.h"
 #include "skeeto_cap_hud_settings.h"
@@ -612,6 +612,32 @@ void InteractHudPaint() {
 	SurfColor(92, 238, 255, 225);
 	SurfLine(bx - HudScalePx(7, sc), barY + h / 2, bx - HudScalePx(2, sc), barY + h / 2);
 	SurfLine(bx + w + HudScalePx(2, sc), barY + h / 2, bx + w + HudScalePx(7, sc), barY + h / 2);
+}
+
+
+void ReviveHudResetPos() {
+	g_revHudAlign = 4;
+	g_revHudOffX = 0;
+	g_revHudOffY = 168;
+	g_revHudAbs = false;
+}
+
+void ReviveHudNudgeScreen(int dx, int dy) {
+	HudNudgeAbs(&g_revHudAbs, &g_revHudOffX, &g_revHudOffY, g_revHudAlign, dx, dy);
+}
+
+void CapHudNudgeScreen(int dx, int dy) {
+	HudNudgeAbs(&g_capHudSettings.absolute, &g_capHudSettings.offsetX, &g_capHudSettings.offsetY, g_capHudSettings.align, dx, dy);
+}
+
+void TankTargetHudNudgeScreen(int dx, int dy) {
+	HudNudgeAbs(&g_tankTargetHudAbs, &g_tankTargetHudOffX, &g_tankTargetHudOffY,
+		g_tankTargetHudAlign, dx, dy);
+}
+
+void InteractHudNudgeScreen(int dx, int dy) {
+	HudNudgeAbs(&g_optInteractHudAbs, &g_interactHudOffX, &g_interactHudOffY,
+		g_optInteractHudAlign, dx, dy);
 }
 
 void ReviveHudPaint() {

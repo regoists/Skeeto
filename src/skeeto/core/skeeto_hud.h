@@ -301,6 +301,7 @@ int TeamHudWepKind(const char* cn);
 // player_death / witch_killed "weapon" string (usually lowercase). TW_None if not a gun/melee icon.
 int TeamHudWepKindFromDeathWeapon(const char* weapon);
 void TeamHudDrawIcon(int x, int y, int w, int h, int kind, const char* meleeStem);
+void TeamHudDrawIconEx(int x, int y, int w, int h, int kind, const char* meleeStem, int pistolClipHint, bool vanillaOnly);
 // Letterbox path used by teammate primary + killfeed game icons (not Fill/crop).
 void TeamHudDrawWepIconLetterbox(int x, int y, int w, int h, int kind, const char* meleeStem);
 void TeamHudSetIconAlpha(int a); // 0..255; blit uses this until reset (default 255)
@@ -474,8 +475,7 @@ constexpr int kTeamCapJockey = 3;
 constexpr int kTeamCapNone = 0;
 constexpr int kTeamCapSmoker = 1;
 
-// Skeeto TAB board (proxy) reuses TeamHud / MapHud readers. No default arguments
-// here: the skeeto_hud.cpp prototypes keep theirs.
+// Skeeto TAB board (proxy) reuses TeamHud / MapHud readers. No default arguments here.
 int TeamHudResolveProp(int entIdx, void* e, int rawProp);
 // Returns a canonical portrait index; only unresolved raw slots use cast fallback.
 // playerInfo must describe e at this sampling point (no engine queries or retained pointer).

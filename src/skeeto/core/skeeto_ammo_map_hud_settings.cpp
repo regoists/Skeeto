@@ -71,6 +71,7 @@ static bool AmmoMapHudKeyOwned(const char* key) {
 	if (!_strnicmp(key, "ammo_seg_", 9)) return true;
 	if (!_strnicmp(key, "ammo_arc_", 9)) return true;
 	if (!_strnicmp(key, "maphud", 6)) return true;
+	if (!_strnicmp(key, "upgradeammo_hud", 15)) return true;
 	return false;
 }
 
@@ -102,6 +103,12 @@ bool AmmoMapHudLoadSetting(const char* line) {
 	if (sscanf(line, "ammohud_offset_y=%d", &v) == 1) { g_ammoHudOffY = v; return true; }
 	if (sscanf(line, "ammohud_font=%d", &v) == 1) { g_ammoHudFont = v; return true; }
 	if (sscanf(line, "ammohud_scale=%d", &v) == 1) { g_ammoHudScale = v; return true; }
+	if (sscanf(line, "upgradeammo_hud=%d", &v) == 1) { g_optUpgradeAmmoHud = v != 0; return true; }
+	if (sscanf(line, "upgradeammo_hud_abs=%d", &v) == 1) { g_upgradeAmmoHudAbs = v != 0; return true; }
+	if (sscanf(line, "upgradeammo_hud_align=%d", &v) == 1) { g_upgradeAmmoHudAlign = v; return true; }
+	if (sscanf(line, "upgradeammo_hud_offset_x=%d", &v) == 1) { g_upgradeAmmoHudOffX = v; return true; }
+	if (sscanf(line, "upgradeammo_hud_offset_y=%d", &v) == 1) { g_upgradeAmmoHudOffY = v; return true; }
+	if (sscanf(line, "upgradeammo_hud_scale=%d", &v) == 1) { g_upgradeAmmoHudScale = v; return true; }
 	return false;
 }
 
@@ -162,6 +169,19 @@ static void AmmoMapHudSettingsSave(FILE* f) {
 		g_mapHudScale,
 		g_mapHudLayoutFont,
 		g_ammoHudLayoutFont);
+	fprintf(f,
+		"upgradeammo_hud=%d\n"
+		"upgradeammo_hud_abs=%d\n"
+		"upgradeammo_hud_align=%d\n"
+		"upgradeammo_hud_offset_x=%d\n"
+		"upgradeammo_hud_offset_y=%d\n"
+		"upgradeammo_hud_scale=%d\n",
+		g_optUpgradeAmmoHud ? 1 : 0,
+		g_upgradeAmmoHudAbs ? 1 : 0,
+		g_upgradeAmmoHudAlign,
+		g_upgradeAmmoHudOffX,
+		g_upgradeAmmoHudOffY,
+		g_upgradeAmmoHudScale);
 }
 
 static void AmmoMapHudSettingsLoad(const char* key, const char* value) {

@@ -159,6 +159,9 @@
     <ClCompile Include="core\skeeto_mainui_slot_paint.cpp" />
     <ClCompile Include="core\skeeto_mainui_home_view.cpp" />
     <ClCompile Include="core\skeeto_hud.cpp" />
+    <ClCompile Include="core\skeeto_team_hud.cpp" />
+    <ClCompile Include="core\skeeto_map_hud.cpp" />
+    <ClCompile Include="core\skeeto_hud_nest_paint.cpp" />
     <ClCompile Include="core\skeeto_world_notice.cpp" />
     <ClCompile Include="core\skeeto_satellite_hud.cpp" />
     <ClCompile Include="core\skeeto_satellite_hud_entity.cpp" />
