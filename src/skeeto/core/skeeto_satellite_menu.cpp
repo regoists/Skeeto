@@ -309,10 +309,67 @@ static bool HazardHudMenuAdjustImpl(int dir) {
 
 
 
+
+// WAVE5_CPP
+int FireGateHudMenuPageCount() {
+	return MenuPageCountForItems(SinglePageMenuItemCount(kFireGateHudMenuItems));
+}
+
+static bool FireGateHudMenuKeyImpl(int digit) {
+	if (g_menuPage != kMenuPageFireGateHud) return false;
+	if (digit == 0) {
+		g_menuPage = 11;
+		EngClientCmd("play buttons/button11");
+		return true;
+	}
+	const FireGateHudMenuItem* item = SinglePageMenuItemAt(kFireGateHudMenuItems, g_menuSub, digit);
+	if (!item) return false;
+	switch (item->action) {
+	case FireGateHudMenuAction::Toggle:
+		g_optFireGateHud = !g_optFireGateHud;
+		break;
+	case FireGateHudMenuAction::CycleSize:
+		g_fireGateHudSize = MenuCycleStep(g_fireGateHudSize, 36, 180, 4);
+		break;
+	case FireGateHudMenuAction::ResetPosition:
+		FireGateHudResetPos();
+		break;
+	case FireGateHudMenuAction::CycleSide:
+		g_fireGateHudSide = (g_fireGateHudSide + 1) % 4;
+		break;
+	case FireGateHudMenuAction::ToggleReload:
+		g_fireGateHudReload = !g_fireGateHudReload;
+		break;
+	case FireGateHudMenuAction::ToggleFire:
+		g_fireGateHudFire = !g_fireGateHudFire;
+		break;
+	default:
+		return false;
+	}
+	ClampFireGateHud();
+	SaveSettings();
+	Log("menu: firegatehud=%d ox=%d oy=%d size=%d side=%d",
+		g_optFireGateHud ? 1 : 0, g_fireGateHudOffX, g_fireGateHudOffY, g_fireGateHudSize,
+		g_fireGateHudSide);
+	EngClientCmd("play buttons/button14");
+	return true;
+}
+
+static bool FireGateHudMenuAdjustImpl(int dir) {
+	if (g_menuPage != kMenuPageFireGateHud) return false;
+	g_fireGateHudSize = ClampAdd(g_fireGateHudSize, dir * 4, 36, 180);
+	ClampFireGateHud();
+	SaveSettings();
+	return true;
+}
+
+bool FireGateHudMenuKey(int digit) { return FireGateHudMenuKeyImpl(digit); }
+
 bool SatelliteHudMenuAdjust(int dir) {
 	if (AdrenalineHudMenuAdjustImpl(dir)) return true;
 	if (ShoveHudMenuAdjustImpl(dir)) return true;
 	if (HazardHudMenuAdjustImpl(dir)) return true;
+	if (FireGateHudMenuAdjustImpl(dir)) return true;
 	if (g_menuPage == kMenuPageControlHud) {
 		if (MenuFontAdjustHeld()) {
 			g_capHudSettings.font = ClampAdd(g_capHudSettings.font, dir * kHudFontStep, kHudFontMin, kHudFontMax);
@@ -347,4 +404,3 @@ bool SatelliteHudMenuAdjust(int dir) {
 	}
 	return false;
 }
-

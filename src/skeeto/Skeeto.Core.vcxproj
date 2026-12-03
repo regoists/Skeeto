@@ -56,6 +56,10 @@
     <ClCompile Include="core\skeeto_hold_to_fire.cpp" />
     <ClCompile Include="core\skeeto_stagger_hud.cpp" />
     <ClCompile Include="core\skeeto_throw_notice.cpp" />
+    <ClCompile Include="core\skeeto_throw_notice_menu.cpp" />
+    <ClCompile Include="core\skeeto_laser_round_menu.cpp" />
+    <ClCompile Include="core\skeeto_client_dmg_num_menu.cpp" />
+    <ClCompile Include="core\skeeto_tongue_cut_menu.cpp" />
     <ClCompile Include="core\skeeto_client_dmg_num.cpp" />
     <ClCompile Include="core\skeeto_freecam_fpb.cpp" />
     <ClCompile Include="core\skeeto_tps_aim.cpp" />

@@ -392,3 +392,84 @@ void HazardHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, CO
 	
 }
 
+// WAVE5
+
+inline const wchar_t* FireGateHudSideLabel() {
+	switch (g_fireGateHudSide) {
+	case 1: return UiText(UiId::Text_f4055f32, L"上");
+	case 2: return UiText(UiId::Text_7ed414c4, L"左");
+	case 3: return UiText(UiId::Text_631946f8, L"右");
+	default: return UiText(UiId::Text_ed1e6e73, L"下");
+	}
+}
+
+enum class FireGateHudMenuAction : unsigned char {
+	Toggle, CycleSize, ResetPosition, CycleSide, ToggleReload, ToggleFire,
+};
+struct FireGateHudMenuItem { FireGateHudMenuAction action; };
+inline constexpr FireGateHudMenuItem kFireGateHudMenuItems[] = {
+	{FireGateHudMenuAction::Toggle}, {FireGateHudMenuAction::CycleSize}, {FireGateHudMenuAction::ResetPosition},
+	{FireGateHudMenuAction::CycleSide}, {FireGateHudMenuAction::ToggleReload}, {FireGateHudMenuAction::ToggleFire},
+};
+static_assert(_countof(kFireGateHudMenuItems) == 6 && _countof(kFireGateHudMenuItems) <= kMenuItemsPerPage,
+	"fire gate HUD settings must stay within one numbered page");
+
+int FireGateHudMenuPageCount();
+bool FireGateHudMenuKey(int digit);
+
+template <class Line, class Rule, class Footer>
+void FireGateHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF cText,
+	COLORREF cHint, COLORREF cMuted, COLORREF cHudOff, COLORREF cAdjust) {
+	if (g_menuPage != kMenuPageFireGateHud) return;
+	wchar_t buf[192]{};
+		swprintf_s(buf, 192, UiText(UiId::Text_015d6812, L"换弹 / 开火后摇环  v%s"), SKEETO_VERSION_W);
+		line(10, cTitle, buf);
+		rule();
+		int y = 48;
+		const int lh = MenuDesignLineH();
+		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_8983866a, L"换弹或较长开火间隔时出现在准星旁。紫环=换弹，青环=下次开火"), MenuHintGap());
+		for (int i = 0; i < SinglePageMenuItemCount(kFireGateHudMenuItems); ++i) {
+			const int digit = i + 1;
+			COLORREF rowColor = cText;
+			switch (kFireGateHudMenuItems[i].action) {
+			case FireGateHudMenuAction::Toggle:
+				swprintf_s(buf, 192, UiText(UiId::Text_e740f374, L"[1] 显示后摇环 %s"), MenuOnOff(g_optFireGateHud));
+				rowColor = MenuToggleRgb(g_optFireGateHud);
+				break;
+			case FireGateHudMenuAction::CycleSize:
+				swprintf_s(buf, 192, UiText(UiId::Text_aad393ab, L"[2] 半径 【%d】  也可按 - / = 调节"), g_fireGateHudSize);
+				rowColor = cAdjust;
+				break;
+			case FireGateHudMenuAction::ResetPosition:
+				wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_f7cd8255, L"[3] 复位位置"), _TRUNCATE);
+				break;
+			case FireGateHudMenuAction::CycleSide:
+				swprintf_s(buf, 192, UiText(UiId::Text_2283d23c, L"[4] 环位置 【%s】  下→上→左→右"), FireGateHudSideLabel());
+				rowColor = RGB(180, 220, 255);
+				break;
+			case FireGateHudMenuAction::ToggleReload:
+				swprintf_s(buf, 192, UiText(UiId::FireGateReloadToggle, L"[5] 换弹进度 %s"), MenuOnOff(g_fireGateHudReload));
+				rowColor = MenuToggleRgb(g_fireGateHudReload);
+				break;
+			case FireGateHudMenuAction::ToggleFire:
+				swprintf_s(buf, 192, UiText(UiId::FireGateFireToggle, L"[6] 开火后摇 %s"), MenuOnOff(g_fireGateHudFire));
+				rowColor = MenuToggleRgb(g_fireGateHudFire);
+				break;
+			default:
+				buf[0] = L'\0';
+				rowColor = cMuted;
+				break;
+			}
+			MenuRenumberItem(buf, _countof(buf), digit);
+			line(y, rowColor, buf);
+			y += lh + 4;
+			if (kFireGateHudMenuItems[i].action == FireGateHudMenuAction::Toggle) {
+				y = SurfWrapDesign(y - 4, cHudOff, UiText(UiId::Text_200846ae, L"    关掉后须关闭菜单，该项才会从画面消失"), MenuHintGap());
+				line(y, RGB(180, 220, 255), UiText(UiId::Text_16ad7ace, L"    方向键挪环心相对准星的偏移（按住连移，Shift 大步）"));
+				y += lh + 12;
+			}
+		}
+		footer();
+	
+}
+
