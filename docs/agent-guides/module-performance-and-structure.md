@@ -74,6 +74,7 @@ This table is the single maintained place for file responsibilities and search e
 | --- | --- | --- |
 | Numbered menu search | `core/skeeto_menu_discovery.h` (bounded match), `core/skeeto_menu_discovery_host.h` (navigation, text request, and current-page paint), `core/skeeto_menu_discovery_descriptions.h` (purpose metadata when existing description is missing), `core/skeeto_menu_catalog.generated.inc` (compile catalog); generator entry `tools/generate_menu_discovery.py` | `MenuDiscovery*`; compute on confirmed query; Paint only draws current-page cache; return context reuses `MenuReturnFrame` |
 | First-person left/right mirror toggle | `core/skeeto_client_runtime.cpp` | `ViewModelMirror*` |
+| Viewmodel settings | `core/skeeto_viewmodel_settings.cpp/.h` 管理全局开关、镜像模式及步长读写和菜单调节 | `ViewModelLoadSetting` / `ViewModelSettings::AdjustStep` |
 | Viewmodel position, angles, pivot, and scale | `core/skeeto_client_runtime.cpp` | `skviewmodel::*` / `ViewModelScale*` |
 | VPK map-pack and file-filter experiments | `core/skeeto_vpk_experiments.h`; host wiring in `core/skeeto_fast_load.h`, `core/skeeto_client_runtime.cpp` | `skvpkexp::Controller` |
 | Load-time texture warmup experiment | `core/skeeto_texture_warmup.h`; `TextureWarmup` wrapper in `core/skeeto_fast_load.h`; menu in `core/skeeto_client_runtime.cpp` | `fast_load_less_texture_warmup` |

@@ -40,6 +40,11 @@ enum class UiId { VmStatusInitial,VmStatusLoading,VmStatusReady,VmStatusLoadErro
 '''
 
 STUBS = r'''
+static int engine;
+static void* g_engine=&engine;
+static bool EngConnected(){return true;}
+static bool EngInGame(){return true;}
+static bool EngDrawingLoading(){return false;}
 static DWORD g_paintTid;
 static std::atomic<bool> g_run{true},g_paintInGame{false};
 static std::atomic<int> g_dbgLocalEnt{1};
@@ -95,7 +100,7 @@ static void Run(void* player=&playerStorage){
     Hooked_ViewModelCalc(entity,nullptr,player,origin,angles);
 }
 static void Reset(){
-    g_paintTid=GetCurrentThreadId();g_vmEnabled=true;g_run=true;feature=true;g_vmReady=true;g_vmHookFailed=false;
+    g_paintTid=GetCurrentThreadId();g_viewModelSettings.enabled=true;g_run=true;feature=true;g_vmReady=true;g_vmHookFailed=false;
     g_vmLocal=&playerStorage;g_vmStore={};g_vmStore.Ensure("models/weapons/v_test.mdl",123);
     g_vmStore.records[0].pose.position={1,2,3};g_vmStore.records[0].pose.Rebuild();
     g_vmBindings[0]={};g_vmBindings[0].entity=entity;g_vmBindings[0].modelIndex=7;
@@ -110,7 +115,7 @@ int main(){
     Reset();Run();auto o=Origin();assert(origCalls==1&&originWrites==1&&angleWrites==0&&o.x==12&&o.y==19&&o.z==33);
     for(int i=0;i<100;++i)Run();o=Origin();assert(o.x==12&&o.y==19&&o.z==33&&origCalls==101);
     puts("PASS upstream first, additive result and no accumulation");
-    Reset();g_vmEnabled=false;Run();assert(origCalls==1&&originWrites==0&&reads==0);
+    Reset();g_viewModelSettings.enabled=false;Run();assert(origCalls==1&&originWrites==0&&reads==0);
     Reset();g_paintTid=GetCurrentThreadId()+1;Run();assert(origCalls==1&&originWrites==0&&reads==0);
     Reset();Run(other);assert(origCalls==1&&originWrites==0&&reads==0);
     Reset();g_run=false;Run();assert(originWrites==0);Reset();feature=false;Run();assert(originWrites==0);
@@ -130,7 +135,7 @@ int main(){
     g_vmHooked=true;slot=(void*)&SetOrigin;slotWrites=0;ViewModelRemove();assert(slot==(void*)&SetOrigin&&!g_vmHooked&&slotWrites==0);
     g_vmHooked=true;slot=(void*)&Hooked_ViewModelCalc;slotWriteOk=false;g_vmHookFailed=false;ViewModelRemove();assert(g_vmHooked&&g_vmHookFailed&&slot==(void*)&Hooked_ViewModelCalc);
     puts("PASS remove restores only owned slot and reports restore failure");
-    Reset();g_vmHooked=false;g_vmIoBusy=false;g_vmDirty=false;g_vmReady=false;g_vmEnabled=true;g_vmJob=0;g_vmResult=0;
+    Reset();g_vmHooked=false;g_vmIoBusy=false;g_vmDirty=false;g_vmReady=false;g_viewModelSettings.enabled=true;g_vmJob=0;g_vmResult=0;
     ViewModelGamePump();assert(g_vmIoBusy&&g_vmJob==1&&g_vmStatus==UiId::VmStatusLoading);
     g_vmIoStore={};g_vmIoStore.Ensure("models/weapons/v_loaded.mdl",55);g_vmResult=1;g_vmJob=0;
     ViewModelGamePump();assert(g_vmReady&&g_vmWritable&&!g_vmIoBusy&&g_vmStore.records[0].checksum==55);
@@ -141,11 +146,11 @@ int main(){
     ViewModelRequestSave();assert(g_vmIoBusy&&!g_vmDirty&&!g_vmSaveFailed);
     g_vmResult=4;ViewModelGamePump();assert(!g_vmSaveFailed&&g_vmStatus==UiId::VmStatusSaved);
     puts("PASS load/save transport ownership, error preservation and no retry loop");
-    g_vmMirrorPerModel=true;g_vmMirrorEnabled=false;g_vmEnabled=false;
-    ViewModelMirrorSetGlobal(2);assert(!g_vmMirrorPerModel&&g_vmMirrorEnabled&&g_vmEnabled);
-    ViewModelMirrorSetGlobal(2);assert(!g_vmMirrorPerModel&&!g_vmMirrorEnabled);
-    ViewModelMirrorSetGlobal(1);assert(!g_vmMirrorPerModel&&g_vmMirrorEnabled);
-    ViewModelMirrorSetGlobal(0);assert(!g_vmMirrorPerModel&&!g_vmMirrorEnabled);
+    g_viewModelSettings.mirrorPerModel=true;g_viewModelSettings.mirrorEnabled=false;g_viewModelSettings.enabled=false;
+    ViewModelMirrorSetGlobal(2);assert(!g_viewModelSettings.mirrorPerModel&&g_viewModelSettings.mirrorEnabled&&g_viewModelSettings.enabled);
+    ViewModelMirrorSetGlobal(2);assert(!g_viewModelSettings.mirrorPerModel&&!g_viewModelSettings.mirrorEnabled);
+    ViewModelMirrorSetGlobal(1);assert(!g_viewModelSettings.mirrorPerModel&&g_viewModelSettings.mirrorEnabled);
+    ViewModelMirrorSetGlobal(0);assert(!g_viewModelSettings.mirrorPerModel&&!g_viewModelSettings.mirrorEnabled);
     puts("PASS global command selects global mode; toggle uses effective mode state");
     // An edit while the worker owns the first snapshot remains dirty and is
     // queued as a second snapshot only at its own deadline (also across wrap).
@@ -167,9 +172,11 @@ int main(){
 def main():
     text = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
     source = PRELUDE + implementation("skviewmodel", "tools/local/analysis/viewmodel/pose_core.inc")
-    begin = text.index("static bool g_vmEnabled =")
+    begin = text.index("static bool g_vmMirrorActive =")
     end = text.index("static void ViewModelGamePump();", begin)
-    source += text[begin:end] + STUBS
+    math = (ROOT / "src/skeeto/core/skeeto_skviewmodel.h").read_text(encoding="utf-8-sig")
+    source += function(math, "struct ViewModelBinding {") + ";\n"
+    source += '\n#include "skeeto_viewmodel_settings.cpp"\n' + text[begin:end] + STUBS
     for signature in ("static void ViewModelRequestSave() {", "static void __fastcall Hooked_ViewModelCalc(", "static void ViewModelRemove() {", "static bool ViewModelGlobalMirrorActive() {", "static void ViewModelMirrorSetGlobal(", "static void ViewModelGamePump() {"):
         source += function(text, signature)
     source += TEST
@@ -180,7 +187,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="skeeto-viewmodel-hook-") as tmp:
         folder = Path(tmp)
         (folder / "fixture.cpp").write_text(source, encoding="utf-8")
-        (folder / "run.bat").write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\nif errorlevel 1 exit /b 1\ncl /nologo /EHsc /std:c++17 /utf-8 /W3 fixture.cpp /Fe:fixture.exe\nexit /b %errorlevel%\n', encoding="utf-8")
+        (folder / "run.bat").write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\nif errorlevel 1 exit /b 1\ncl /nologo /EHsc /std:c++17 /utf-8 /W3 /I"{ROOT / "src/skeeto/core"}" fixture.cpp /Fe:fixture.exe\nexit /b %errorlevel%\n', encoding="utf-8")
         subprocess.run(["cmd", "/c", str(folder / "run.bat")], cwd=folder, check=True)
         subprocess.run([str(folder / "fixture.exe")], check=True)
 

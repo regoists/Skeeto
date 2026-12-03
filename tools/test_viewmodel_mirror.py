@@ -6,6 +6,7 @@ import tempfile
 from test_chapstats_pages import block
 ROOT=Path(__file__).resolve().parents[1]
 STUBS=r'''
+#define _CRT_SECURE_NO_WARNINGS
 #include <atomic>
 #include <cassert>
 #include <cstdint>
@@ -14,16 +15,23 @@ STUBS=r'''
 #include <cmath>
 #include <initializer_list>
 namespace skviewmodel { struct Vec {float x,y,z;}; struct Mat {float m[3][3];}; struct Pose {float scale=1.f;bool mirror;}; struct Record {Pose pose;}; struct Store {int count;Record records[4];}; static Mat AngleMatrix(Vec); static float ClampScale(float v){return v;} }
-static bool g_vmMirrorEnabled=true,g_vmMirrorPerModel=false,g_vmMirrorActive=false,g_vmMirrorFailed=false,g_vmMirrorConflict=false;
+#include "skeeto_viewmodel_settings.cpp"
+static bool g_vmMirrorActive=false,g_vmMirrorFailed=false,g_vmMirrorConflict=false;
 static uint32_t g_vmMirrorChanges=0,g_vmMirrorRestores=0;
 static std::atomic<int>g_vmMirrorCommand{-1};
 static skviewmodel::Store g_vmStore{};
-static bool g_vmReady=true,g_vmEnabled=true,g_vmScaleUseBones=false,g_vmScaleRewriteLogged=false;
+static bool g_vmReady=true,g_vmScaleUseBones=false,g_vmScaleRewriteLogged=false;
 static float g_vmScaleLastWrite[2]={1.f,1.f};
 static uint32_t g_vmScaleFieldWrites=0,g_vmScaleRewrites=0,g_vmScaleBoneBuilds=0;
 static int g_offModelScale=-1;
 static std::atomic_bool g_run{true};
 static bool SkeetoFeaturesOn(){return true;}
+static int engine;
+static void* g_engine=&engine;
+static bool EngConnected(){return true;}
+static bool EngInGame(){return true;}
+static bool EngDrawingLoading(){return false;}
+
 static unsigned char vm[2][0xc00],weapon[2][0xa00],info[3][0x900],fallback[0x900];
 static void* currentInfo[2]={info[0],info[1]};
 struct Binding {void*entity;int profile;};static Binding g_vmBindings[2]={{vm[0],0},{vm[1],1}};
@@ -48,7 +56,7 @@ static void* __cdecl Getter(int h){return h>=1&&h<=2?currentInfo[h-1]:fallback;}
 static bool ViewModelMirrorResolve(){assert(false);return false;}
 static bool Cull(unsigned char*p){return p[0x859]==0;}
 static void Reset(){
- g_vmMirrorEnabled=true;g_vmMirrorPerModel=false;g_vmMirrorActive=g_vmMirrorFailed=g_vmMirrorConflict=false;writeOk=true;g_vmStore={};g_vmReady=true;
+ g_viewModelSettings.enabled=true;g_viewModelSettings.mirrorEnabled=true;g_viewModelSettings.mirrorPerModel=false;g_vmMirrorActive=g_vmMirrorFailed=g_vmMirrorConflict=false;writeOk=true;g_vmStore={};g_vmReady=true;
  g_vmMirrorChanges=g_vmMirrorRestores=0;g_vmMirrorOwners[0]={};g_vmMirrorOwners[1]={};
  g_vmMirrorInfo=&Getter;g_vmMirrorDefaultInfo=fallback;currentInfo[0]=info[0];currentInfo[1]=info[1];
  info[0][0x859]=1;info[1][0x859]=0;info[2][0x859]=1;
@@ -77,7 +85,7 @@ static void TestBuild(){
  puts("PASS production build hook restores upstream handedness, reflects all bones once per rebuild and disables cleanly");
 }
 static void TestSharedOwnerConflict(){
- Reset();upstreamBuilds=0;g_vmMirrorBuilds=g_vmMirrorMatrices=0;g_vmMirrorPerModel=true;g_vmMirrorEnabled=false;g_vmStore.count=2;
+ Reset();upstreamBuilds=0;g_vmMirrorBuilds=g_vmMirrorMatrices=0;g_viewModelSettings.mirrorPerModel=true;g_viewModelSettings.mirrorEnabled=false;g_vmStore.count=2;
  g_vmStore.records[0].pose.mirror=true;g_vmStore.records[1].pose.mirror=false;
  int sharedWeapon=10;uint16_t sharedScript=1;
  memcpy(vm[0]+0xbc0,&sharedWeapon,4);memcpy(vm[1]+0xbc0,&sharedWeapon,4);
@@ -133,7 +141,7 @@ int main(){TestCompleteSkeleton();TestBuild();TestSharedOwnerConflict();
  puts("PASS native culling handedness ownership; original left/right restore");
  Reset();uint16_t one=1;memcpy(weapon[1]+0x9da,&one,2);ViewModelMirrorPump(true);assert(g_vmMirrorChanges==1);
  puts("PASS duplicate owners never double-flip");
- Reset();g_vmMirrorPerModel=true;g_vmMirrorEnabled=false;g_vmStore.count=2;g_vmStore.records[0].pose.mirror=true;
+ Reset();g_viewModelSettings.mirrorPerModel=true;g_viewModelSettings.mirrorEnabled=false;g_vmStore.count=2;g_vmStore.records[0].pose.mirror=true;
  ViewModelMirrorPump(true);assert(g_vmMirrorActive&&g_vmMirrorChanges==1&&info[0][0x859]==0&&info[1][0x859]==0);
  assert(ViewModelMirrorSlotEnabled(0)&&!ViewModelMirrorSlotEnabled(1));
  g_vmStore.records[0].pose.mirror=false;g_vmStore.records[1].pose.mirror=true;ViewModelMirrorPump(true);
@@ -159,7 +167,8 @@ int main(){TestCompleteSkeleton();TestBuild();TestSharedOwnerConflict();
 def main():
     s=(ROOT/'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
     begin=s.index('using ViewModelInfoFn =');end=s.index('using ViewModelBuildFn =',begin)
-    chunks=[STUBS,'namespace skviewmodel { '+block(s,r'^static Mat AngleMatrix\(Vec a\)\s*\{')+' }',s[begin:end],s[end:s.index('// One camera plane',end)],'static bool ViewModelMirrorResolve(); static bool ViewModelMirrorInstallBuild(){return true;} static void ViewModelMirrorRemoveBuild(){}']
+    math=(ROOT/'src/skeeto/core/skeeto_skviewmodel.h').read_text(encoding='utf-8-sig')
+    chunks=[STUBS,'namespace skviewmodel { '+block(math,r'^static Mat AngleMatrix\(Vec a\)\s*\{')+' }',s[begin:end],s[end:s.index('// One camera plane',end)],'static bool ViewModelMirrorResolve(); static bool ViewModelMirrorInstallBuild(){return true;} static void ViewModelMirrorRemoveBuild(){}']
     for name in ['ViewModelMirrorBones','ViewModelScaleBones','ViewModelScaleFieldPump','Hooked_ViewModelBuild','ViewModelMirrorRestore','ViewModelMirrorPump','SkCmd_ViewModelMirror']:
         chunks.append(block(s,rf'^static [^;\n]*\b{name}\([^;]*?\)\s*\{{'))
     chunks.append(TEST)
@@ -167,7 +176,7 @@ def main():
     vs=subprocess.check_output([str(vswhere),'-latest','-products','*','-requires','Microsoft.VisualStudio.Component.VC.Tools.x86.x64','-property','installationPath'],text=True).strip()
     with tempfile.TemporaryDirectory(prefix='skeeto-native-mirror-') as temp:
         out=Path(temp);(out/'fixture.cpp').write_text('\n'.join(chunks),encoding='utf-8')
-        (out/'run.bat').write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /EHsc /O2 /std:c++17 /utf-8 /W3 fixture.cpp /Fe:fixture.exe\nexit /b %errorlevel%\n',encoding='utf-8')
+        (out/'run.bat').write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /EHsc /O2 /std:c++17 /utf-8 /W3 /I"{ROOT / "src/skeeto/core"}" fixture.cpp /Fe:fixture.exe\nexit /b %errorlevel%\n',encoding='utf-8')
         subprocess.run(['cmd','/c',str(out/'run.bat')],cwd=out,check=True)
         subprocess.run([str(out/'fixture.exe')],check=True)
 if __name__=='__main__':main()

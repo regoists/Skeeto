@@ -20,9 +20,9 @@ static DWORD GetTickCount(){return testNow;}
 static short GetAsyncKeyState(int){return fine ? (short)0x8000 : 0;}
 static void MenuMarkDirty(){++marks;}
 static void EngClientCmd(const char*){++sounds;}
-static bool g_vmMirrorEnabled=false,g_vmMirrorPerModel=false,g_vmEnabled=false,g_vmReady=true,g_vmWritable=true,g_vmIoBusy=false,g_vmDirty=false,g_vmSaveFailed=false,g_settingsDirty=false,g_vmHooked=false;
+static bool g_vmReady=true,g_vmWritable=true,g_vmIoBusy=false,g_vmDirty=false,g_vmSaveFailed=false,g_settingsDirty=false,g_vmHooked=false;
 static DWORD g_vmSaveAt=0,g_settingsSaveAt=0;
-static float g_vmMoveStep=.1f,g_vmAngleStep=1;
+#include "skeeto_viewmodel_settings.cpp"
 static int g_vmEditSlot=0,g_menuSub=0,g_menuPage=123;
 static constexpr int kMenuPageViewModel=123;
 static int g_menuPagePrev=-1,g_navMenuSel=0,g_radarMenuSel=0;
@@ -43,11 +43,36 @@ static void Setup(){
  std::strcpy(g_vmBindings[0].model,"models/a.mdl");std::strcpy(g_vmBindings[1].model,"models/a.mdl");
  g_vmBindings[0].checksum=1;g_vmBindings[1].checksum=2;
  g_vmBindings[0].profile=g_vmBindings[1].profile=-1;
- g_vmReady=g_vmWritable=true;g_vmDirty=g_vmIoBusy=g_vmSaveFailed=g_vmEnabled=g_vmMirrorEnabled=g_vmMirrorPerModel=g_settingsDirty=g_vmHooked=fine=false;
- g_vmEditSlot=g_menuSub=0;g_menuPage=123;g_vmMoveStep=.1f;g_vmAngleStep=1;g_vmSelected=ViewModelMenuAction::PosX;
+ g_vmReady=g_vmWritable=true;g_vmDirty=g_vmIoBusy=g_vmSaveFailed=g_viewModelSettings.enabled=g_viewModelSettings.mirrorEnabled=g_viewModelSettings.mirrorPerModel=g_settingsDirty=g_vmHooked=fine=false;
+ g_vmEditSlot=g_menuSub=0;g_menuPage=123;g_viewModelSettings.moveStep=.1f;g_viewModelSettings.angleStep=1;g_vmSelected=ViewModelMenuAction::PosX;
  g_vmJob=0;marks=sounds=0;g_vmStatus=UiId::VmStatusInitial;
 }
+static bool CheckSettings() {
+ g_viewModelSettings={};
+ if(g_viewModelSettings.enabled||g_viewModelSettings.mirrorEnabled||g_viewModelSettings.mirrorPerModel)return false;
+ if(!Near(g_viewModelSettings.moveStep,.1f)||!Near(g_viewModelSettings.angleStep,1.f))return false;
+ if(ViewModelLoadSetting("VIEWMODEL_ENABLED=1")||ViewModelLoadSetting("viewmodel_move_step=bad"))return false;
+ if(!ViewModelLoadSetting("viewmodel_enabled=1")||!ViewModelLoadSetting("viewmodel_mirror=0")||
+    !ViewModelLoadSetting("viewmodel_mirror_per_model=1")||!ViewModelLoadSetting("viewmodel_move_step=90")||
+    !ViewModelLoadSetting("viewmodel_angle_step=-2")||!ViewModelLoadSetting("viewmodel_move_step=nan"))return false;
+ FILE* file=tmpfile();
+ if(!file)return false;
+ ViewModelSaveSettings(file);
+ rewind(file);
+ g_viewModelSettings={};
+ char line[128];
+ int count=0;
+ while(fgets(line,sizeof(line),file)){
+  if(!ViewModelLoadSetting(line)){fclose(file);return false;}
+  ++count;
+ }
+ fclose(file);
+ return count==5&&g_viewModelSettings.enabled&&!g_viewModelSettings.mirrorEnabled&&g_viewModelSettings.mirrorPerModel
+     &&Near(g_viewModelSettings.moveStep,5.f)&&Near(g_viewModelSettings.angleStep,.01f);
+}
+
 int main(int argc,char**argv) {
+ if(argc==2&&atoi(argv[1])==14)return CheckSettings()?0:150;
  if(argc!=2)return 90;const int test=atoi(argv[1]);Setup();
  if(test==0){
  const ViewModelMenuAction expected[]={ViewModelMenuAction::Enabled,ViewModelMenuAction::Mirror,ViewModelMenuAction::MirrorModel,ViewModelMenuAction::PosX,ViewModelMenuAction::PosY,ViewModelMenuAction::PosZ,ViewModelMenuAction::Pitch,ViewModelMenuAction::Yaw,ViewModelMenuAction::Roll,ViewModelMenuAction::MoveStep,ViewModelMenuAction::AngleStep,ViewModelMenuAction::PivotX,ViewModelMenuAction::PivotY,ViewModelMenuAction::PivotZ,ViewModelMenuAction::Scale,ViewModelMenuAction::Slot,ViewModelMenuAction::ResetPosition,ViewModelMenuAction::ResetRotation,ViewModelMenuAction::ResetAll,ViewModelMenuAction::Reload};
@@ -69,11 +94,11 @@ int main(int argc,char**argv) {
  const int digits[]={4,5,6,7,8,9};
  for(int digit:digits){g_menuSub=0;g_vmSelected=ViewModelMenuAction::Enabled;ViewModelMenuKey(digit);if(g_vmSelected!=ViewModelMenuItemAt(0,digit)->action)return 10;}
  for(int digit=1;digit<=3;++digit){g_menuSub=1;ViewModelMenuKey(digit);if(g_vmSelected!=ViewModelMenuItemAt(1,digit)->action)return 11;}
- g_menuSub=0;ViewModelMenuKey(1);if(!g_vmEnabled||!g_settingsDirty)return 12;
- ViewModelMenuKey(1);if(g_vmEnabled)return 13;
+ g_menuSub=0;ViewModelMenuKey(1);if(!g_viewModelSettings.enabled||!g_settingsDirty)return 12;
+ ViewModelMenuKey(1);if(g_viewModelSettings.enabled)return 13;
  // Page 0 [9] really selects roll, editing while disabled still persists a profile.
  ViewModelMenuKey(9);ViewModelMenuAdjust(1);
- if(!Near(ViewModelMenuPose()->rotation.z,1)||!g_vmDirty||g_vmHooked||g_vmEnabled)return 14;
+ if(!Near(ViewModelMenuPose()->rotation.z,1)||!g_vmDirty||g_vmHooked||g_viewModelSettings.enabled)return 14;
  if(sounds!=12)return 15;
  } else if(test==2){
  auto*p=ViewModelEditablePose();p->position={1,2,3};p->rotation={4,5,6};p->pivot={7,8,9};p->scale=1.5f;p->Rebuild();g_menuSub=1;
@@ -100,17 +125,17 @@ int main(int argc,char**argv) {
  if(!g_vmReady||g_vmStatus!=UiId::VmStatusBusy)return 43;
  g_vmDirty=false;g_vmIoBusy=true;ViewModelMenuKey(2);if(!g_vmReady)return 44;
  } else if(test==5){
- g_menuSub=1;ViewModelMenuKey(1);if(!Near(g_vmMoveStep,.1f))return 50;
- ViewModelMenuKey(1);if(!Near(g_vmMoveStep,.5f))return 51;
- g_vmMoveStep=5;ViewModelMenuKey(1);if(!Near(g_vmMoveStep,.001f))return 52;
- fine=true;ViewModelMenuAdjust(1);if(!Near(g_vmMoveStep,.002f))return 53;
- ViewModelMenuAdjust(-10000);if(!Near(g_vmMoveStep,.001f))return 54;
- g_vmSelected=ViewModelMenuAction::AngleStep;g_vmAngleStep=15;ViewModelMenuKey(2);if(!Near(g_vmAngleStep,.01f))return 55;
- ViewModelMenuAdjust(1);if(!Near(g_vmAngleStep,.02f))return 56;
- ViewModelMenuAdjust(100000);if(!Near(g_vmAngleStep,15))return 57;
- g_vmSelected=ViewModelMenuAction::Roll;g_vmAngleStep=1;auto*p=ViewModelEditablePose();p->rotation.z=179.95f;ViewModelMenuAdjust(1);if(!Near(p->rotation.z,180))return 58;
+ g_menuSub=1;ViewModelMenuKey(1);if(!Near(g_viewModelSettings.moveStep,.1f))return 50;
+ ViewModelMenuKey(1);if(!Near(g_viewModelSettings.moveStep,.5f))return 51;
+ g_viewModelSettings.moveStep=5;ViewModelMenuKey(1);if(!Near(g_viewModelSettings.moveStep,.001f))return 52;
+ fine=true;ViewModelMenuAdjust(1);if(!Near(g_viewModelSettings.moveStep,.002f))return 53;
+ ViewModelMenuAdjust(-10000);if(!Near(g_viewModelSettings.moveStep,.001f))return 54;
+ g_vmSelected=ViewModelMenuAction::AngleStep;g_viewModelSettings.angleStep=15;ViewModelMenuKey(2);if(!Near(g_viewModelSettings.angleStep,.01f))return 55;
+ ViewModelMenuAdjust(1);if(!Near(g_viewModelSettings.angleStep,.02f))return 56;
+ ViewModelMenuAdjust(100000);if(!Near(g_viewModelSettings.angleStep,15))return 57;
+ g_vmSelected=ViewModelMenuAction::Roll;g_viewModelSettings.angleStep=1;auto*p=ViewModelEditablePose();p->rotation.z=179.95f;ViewModelMenuAdjust(1);if(!Near(p->rotation.z,180))return 58;
  p->rotation.z=-179.95f;ViewModelMenuAdjust(-1);if(!Near(p->rotation.z,-180))return 59;
- g_vmSelected=ViewModelMenuAction::PivotY;p->pivot.y=99.99f;g_vmMoveStep=1;ViewModelMenuAdjust(1);if(!Near(p->pivot.y,100))return 60;
+ g_vmSelected=ViewModelMenuAction::PivotY;p->pivot.y=99.99f;g_viewModelSettings.moveStep=1;ViewModelMenuAdjust(1);if(!Near(p->pivot.y,100))return 60;
  } else if(test==6){
  ViewModelMenuKey(4);ViewModelMenuAdjust(1);ViewModelMenuKey(0);
  if(g_menuPage||g_menuSub||!g_vmIoBusy||g_vmDirty||g_vmJob.load()!=2)return 61;
@@ -130,27 +155,27 @@ int main(int argc,char**argv) {
  ViewModelRequestSave();testNow=1600;ViewModelMenuAdjust(1);if(g_vmSaveAt!=2350||!g_vmDirty)return 82;
  } else if(test==9){
  g_menuSub=0;ViewModelMenuKey(2);
- if(!g_vmMirrorEnabled||g_vmMirrorPerModel||!g_vmEnabled||!g_settingsDirty)return 90;
- ViewModelMenuKey(2);if(g_vmMirrorEnabled||g_vmMirrorPerModel)return 91;
+ if(!g_viewModelSettings.mirrorEnabled||g_viewModelSettings.mirrorPerModel||!g_viewModelSettings.enabled||!g_settingsDirty)return 90;
+ ViewModelMenuKey(2);if(g_viewModelSettings.mirrorEnabled||g_viewModelSettings.mirrorPerModel)return 91;
  } else if(test==10){
  g_menuSub=0;ViewModelMenuKey(3);auto* pose=ViewModelMenuPose();
- if(!g_vmMirrorPerModel||!pose||!pose->mirror||!g_vmEnabled||!g_vmDirty||!g_settingsDirty)return 100;
- const bool global=g_vmMirrorEnabled;ViewModelMenuKey(3);
- if(!g_vmMirrorPerModel||pose->mirror||g_vmMirrorEnabled!=global)return 101;
- ViewModelMenuKey(2);if(g_vmMirrorPerModel||!g_vmMirrorEnabled)return 102;
+ if(!g_viewModelSettings.mirrorPerModel||!pose||!pose->mirror||!g_viewModelSettings.enabled||!g_vmDirty||!g_settingsDirty)return 100;
+ const bool global=g_viewModelSettings.mirrorEnabled;ViewModelMenuKey(3);
+ if(!g_viewModelSettings.mirrorPerModel||pose->mirror||g_viewModelSettings.mirrorEnabled!=global)return 101;
+ ViewModelMenuKey(2);if(g_viewModelSettings.mirrorPerModel||!g_viewModelSettings.mirrorEnabled)return 102;
  } else if(test==11){
  g_vmReady=false;g_menuSub=0;ViewModelMenuKey(3);
- if(g_vmMirrorPerModel||g_vmDirty||g_settingsDirty)return 110;
+ if(g_viewModelSettings.mirrorPerModel||g_vmDirty||g_settingsDirty)return 110;
  g_vmReady=true;g_menuSub=2;ViewModelMenuKey(2);
- if(g_vmReady||g_vmMirrorPerModel)return 111;
+ if(g_vmReady||g_viewModelSettings.mirrorPerModel)return 111;
  g_vmSelected=ViewModelMenuAction::Reload;MenuSubTurn(-1);
  if(g_menuSub!=1||g_vmSelected!=ViewModelMenuAction::PivotX)return 112;
  } else if(test==12){
- g_vmMirrorEnabled=true;g_vmMirrorPerModel=false;
+ g_viewModelSettings.mirrorEnabled=true;g_viewModelSettings.mirrorPerModel=false;
  if(!ViewModelGlobalMirrorActive())return 120;
- g_vmMirrorPerModel=true;
+ g_viewModelSettings.mirrorPerModel=true;
  if(ViewModelGlobalMirrorActive())return 121;
- g_vmMirrorEnabled=false;g_vmMirrorPerModel=false;
+ g_viewModelSettings.mirrorEnabled=false;g_viewModelSettings.mirrorPerModel=false;
  if(ViewModelGlobalMirrorActive())return 122;
  } else if(test==13){
  std::strcpy(g_vmBindings[0].model,"models/v_models/v_smg_ncl1.mdl");
@@ -214,5 +239,6 @@ class ViewmodelMenu(unittest.TestCase):
     def test_mirror_modes_require_loaded_current_profile_and_menu_page_selects_action(self):self.run_case(11)
     def test_global_mirror_status_ignores_remembered_value_in_per_model_mode(self):self.run_case(12)
     def test_generated_names_share_current_model_edit(self):self.run_case(13)
+    def test_ini_settings_defaults_clamps_and_roundtrip(self):self.run_case(14)
 
 if __name__ == "__main__":unittest.main()
