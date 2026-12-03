@@ -33,6 +33,14 @@ int EngLocal();
 void EngGetViewAngles(float* pitchYawRoll);
 void EngSetViewAngles(const float* pitchYawRoll);
 bool EngEmitLocalSfxBus(const char* sample, float vol, SfxEmitBus bus, int pitch = 100);
+bool EngEmitLocalSfx(const char* sample, float vol);
+int EngEmitLocalSpatialVoice(int entIndex, const char* sample, const float origin[3]);
+uintptr_t FindPat(const char* module, const char* pattern);
+bool EngTraceLineWorld(const float* start, const float* end, unsigned mask, struct TraceResultPod* out);
+bool EngTraceLineSkip2(const float* start, const float* end, unsigned mask,
+	void* skip0, void* skip1, struct TraceResultPod* out);
+bool SkeetoNavTraceLine(const float* from, const float* to, unsigned mask, void* skip, void* out,
+	unsigned outBytes);
 bool SkeetoFeaturesOn();
 bool IfaceAlive(void* inst);
 bool ListenDetectHost();

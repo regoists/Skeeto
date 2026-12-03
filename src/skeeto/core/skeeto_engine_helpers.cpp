@@ -17,8 +17,6 @@ extern int g_localUserId;
 extern DWORD g_lastLocalUidRefreshAt;
 static constexpr int kEngWorldToScreenMatrix = 37;
 
-uintptr_t FindPat(const char* module, const char* pattern);
-
 using ClientCmdFn = void(__thiscall*)(void*, const char*);
 using FindCmdBaseFn = void*(__thiscall*)(void*, const char*);
 using RemoveFlagsFn = void(__thiscall*)(void*, int);
@@ -559,7 +557,7 @@ bool EngEmitLocalSfxBus(const char* sample, float vol, SfxEmitBus bus, int pitch
 	return true;
 }
 
-static bool EngEmitLocalSfx(const char* sample, float vol) {
+bool EngEmitLocalSfx(const char* sample, float vol) {
 	return EngEmitLocalSfxBus(sample, vol, SfxEmitBus::KillFeedback);
 }
 float NetGraphHudChanFloat(void* nc, int slot, int flow, float lo, float hi) {
@@ -651,5 +649,149 @@ bool EngTraceLine(const float* start, const float* end, unsigned mask, void* ski
 	alignas(16) unsigned char raw[512]{};
 	fn(g_trace, &ray, mask, &filter, raw);
 	memcpy(out, raw, sizeof(*out));
+	return true;
+}
+
+// Phase F wave 3 (spatial voice emit, trace skip/world, pattern scan).
+static constexpr int kVmtEngineSoundEmitAtten = 6;
+
+using EngineSoundEmitFn = void(__thiscall*)(void*, void*, int, int, const char*,
+	float, float, int, int, const float*, const float*, void*, bool, float, int);
+
+extern bool g_silentSiSoundsPrepared;
+
+int EngEmitLocalSpatialVoice(int entIndex, const char* sample, const float origin[3]) {
+	if (!g_silentSiSoundsPrepared || !g_engineSound || !IfaceAlive(g_engineSound)
+		|| !sample || !sample[0] || !origin) return -1;
+	auto fn = (EngineSoundEmitFn)VGet(g_engineSound, kVmtEngineSoundEmitAtten);
+	if (!fn || !IsExec((void*)fn)) return -1;
+	SkRcptFilter filter;
+	fn(g_engineSound, &filter,
+		entIndex,
+		6,     // CHAN_STATIC: dedicated channel; CHAN_AUTO can be replaced by entity voice
+		sample,
+		1.0f,
+		0.8f,  // ATTN_NORM: spatial and distance-attenuated, never map-wide
+		0,
+		100,
+		origin, nullptr, nullptr,
+		true,
+		0.0f,
+		-1);
+	using GetGuidFn = int(__thiscall*)(void*);
+	auto getGuid = (GetGuidFn)VGet(g_engineSound, 14);
+	return getGuid && IsExec((void*)getGuid) ? getGuid(g_engineSound) : -1;
+}
+uintptr_t FindPat(const char* module, const char* pattern) {
+	HMODULE h = GetModuleHandleA(module);
+	if (!h) return 0;
+	auto dos = (PIMAGE_DOS_HEADER)h;
+	auto nt = (PIMAGE_NT_HEADERS)((uint8_t*)h + dos->e_lfanew);
+	auto base = (uintptr_t)h + nt->OptionalHeader.BaseOfCode;
+	auto size = nt->OptionalHeader.SizeOfCode;
+
+	uint8_t bytes[128]; bool wild[128]; int n = 0;
+	for (const char* p = pattern; *p && n < 128; ) {
+		while (*p == ' ') ++p;
+		if (!*p) break;
+		if (*p == '?') { bytes[n] = 0; wild[n] = true; p += (p[1] == '?' ? 2 : 1); }
+		else { unsigned v = 0; sscanf(p, "%02x", &v); bytes[n] = (uint8_t)v; wild[n] = false; p += 2; }
+		++n;
+	}
+	for (size_t i = 0; i + (size_t)n <= size; ++i) {
+		bool ok = true;
+		for (int j = 0; j < n; ++j)
+			if (!wild[j] && *(uint8_t*)(base + i + j) != bytes[j]) { ok = false; break; }
+		if (ok) return base + i;
+	}
+	return 0;
+}
+
+// Same client director object + tempo field that CHudIntensityGraph uses for
+// BUILD_UP / SUSTAIN_PEAK / PEAK_FADE / RELAX. Pattern-scan once; never guess from intensity.
+// g_dirTempoSlot → skeeto_director_phase_hud.cpp
+// DirectorTempoRead → skeeto_director_phase_hud.cpp
+
+int CountPat(const char* module, const char* pattern, uintptr_t* out, int maxOut) {
+	HMODULE h = GetModuleHandleA(module);
+	if (!h) return 0;
+	auto dos = (PIMAGE_DOS_HEADER)h;
+	auto nt = (PIMAGE_NT_HEADERS)((uint8_t*)h + dos->e_lfanew);
+	auto base = (uintptr_t)h + nt->OptionalHeader.BaseOfCode;
+	auto size = nt->OptionalHeader.SizeOfCode;
+	uint8_t bytes[128]; bool wild[128]; int n = 0;
+	for (const char* p = pattern; *p && n < 128; ) {
+		while (*p == ' ') ++p;
+		if (!*p) break;
+		if (*p == '?') { bytes[n] = 0; wild[n] = true; p += (p[1] == '?' ? 2 : 1); }
+		else { unsigned v = 0; sscanf(p, "%02x", &v); bytes[n] = (uint8_t)v; wild[n] = false; p += 2; }
+		++n;
+	}
+	int hits = 0;
+	for (size_t i = 0; i + (size_t)n <= size; ++i) {
+		bool ok = true;
+		for (int j = 0; j < n; ++j)
+			if (!wild[j] && *(uint8_t*)(base + i + j) != bytes[j]) { ok = false; break; }
+		if (!ok) continue;
+		if (hits < maxOut) out[hits] = base + i;
+		++hits;
+	}
+	return hits;
+}
+bool EngTraceLineSkip2(const float* start, const float* end, unsigned mask,
+	void* skip0, void* skip1, TraceResultPod* out) {
+	if (!g_trace || !start || !end || !out) return false;
+	TraceRayPod ray{};
+	ray.delta.x = end[0] - start[0];
+	ray.delta.y = end[1] - start[1];
+	ray.delta.z = end[2] - start[2];
+	ray.delta.w = 0.f;
+	ray.startOffset.x = ray.startOffset.y = ray.startOffset.z = ray.startOffset.w = 0.f;
+	ray.extents.x = ray.extents.y = ray.extents.z = ray.extents.w = 0.f;
+	ray.isSwept = (ray.delta.x || ray.delta.y || ray.delta.z);
+	ray.isRay = true;
+	ray.worldAxisTransform = nullptr;
+	ray.start.x = start[0]; ray.start.y = start[1]; ray.start.z = start[2]; ray.start.w = 0.f;
+	TraceFilterSkip2 filter{};
+	filter.skip0 = skip0;
+	filter.skip1 = skip1;
+	using TraceFn = void(__thiscall*)(void*, const TraceRayPod*, unsigned int, TraceFilterSkip2*, void*);
+	auto fn = (TraceFn)VGet(g_trace, 5);
+	if (!fn || !IsExec((void*)fn)) return false;
+	alignas(16) unsigned char raw[512]{};
+	fn(g_trace, &ray, mask, &filter, raw);
+	memcpy(out, raw, sizeof(*out));
+	return true;
+}
+
+bool EngTraceLineWorld(const float* start, const float* end, unsigned mask, TraceResultPod* out) {
+	if (!g_trace || !start || !end || !out) return false;
+	TraceRayPod ray{};
+	ray.delta.x = end[0] - start[0];
+	ray.delta.y = end[1] - start[1];
+	ray.delta.z = end[2] - start[2];
+	ray.delta.w = 0.f;
+	ray.startOffset.x = ray.startOffset.y = ray.startOffset.z = ray.startOffset.w = 0.f;
+	ray.extents.x = ray.extents.y = ray.extents.z = ray.extents.w = 0.f;
+	ray.isSwept = (ray.delta.x || ray.delta.y || ray.delta.z);
+	ray.isRay = true;
+	ray.worldAxisTransform = nullptr;
+	ray.start.x = start[0]; ray.start.y = start[1]; ray.start.z = start[2]; ray.start.w = 0.f;
+	TraceFilterWorldOnly filter{};
+	using TraceFn = void(__thiscall*)(void*, const TraceRayPod*, unsigned int, TraceFilterWorldOnly*, void*);
+	auto fn = (TraceFn)VGet(g_trace, 5);
+	if (!fn || !IsExec((void*)fn)) return false;
+	alignas(16) unsigned char raw[512]{};
+	fn(g_trace, &ray, mask, &filter, raw);
+	memcpy(out, raw, sizeof(*out));
+	return true;
+}
+
+bool SkeetoNavTraceLine(const float* from, const float* to, unsigned mask, void* skip, void* out,
+	unsigned outBytes) {
+	if (!out || outBytes != sizeof(TraceResultPod)) return false;
+	TraceResultPod result{};
+	if (!EngTraceLine(from, to, mask, skip, &result)) return false;
+	memcpy(out, &result, sizeof(result));
 	return true;
 }

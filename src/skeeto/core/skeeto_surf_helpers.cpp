@@ -62,7 +62,7 @@ constexpr int kHudMatCreateLifeMax = 128;
 constexpr int kHudMatSoftInvalidationLifeMax = 64;
 
 bool DlcGameFileExists(const char* vmtPath);
-void HudMatRebuildHot();
+
 static void SurfHudMatQuerySize(int texId, int* tw, int* th);
 static bool SurfDrawingTouch();
 static int SurfNormalizeVguiFontTall(int tall);
@@ -1505,4 +1505,358 @@ void SurfDrawArc(int cx, int cy, int r, float a0, float a1, int segs, int rr, in
 		px = nx;
 		py = ny;
 	}
+}
+
+// Phase F wave 3 (Surf tex xhair, HudMat ops, menu wrap, color swatch).
+#include "skeeto_menu_layout.h"
+#include "skeeto_tex_xhair.h"
+#include "skeeto_xhair_style.h"
+#include "skeeto_xhair_surface.h"
+#include "skeeto_tps_aim.h"
+#include "skeeto_style.h"
+#include <atomic>
+
+extern std::atomic_bool g_run;
+extern void* g_engine;
+extern bool g_hudPostMissionQuiet;
+extern std::atomic_bool g_xhairHideScene;
+extern XhairSettings g_xhairSettings;
+extern char g_gameL4d2Dir[];
+extern DWORD g_texXhairCreateRetryAt;
+extern int g_texXhairCreateFailures;
+extern DWORD g_texXhairMissingUntil;
+extern char g_texXhairMissingMat[80];
+
+bool SkeetoXhairSuppressed();
+
+const char* TexXhairPickCurrent();
+
+static constexpr int kTexXhairCreateFailureMax = 6;
+
+static bool TexXhairMissingLatched(const char* mat) {
+	if (!mat || !mat[0] || !g_texXhairMissingMat[0] || !g_texXhairMissingUntil)
+		return false;
+	if (_stricmp(g_texXhairMissingMat, mat)) return false;
+	return (LONG)(GetTickCount() - g_texXhairMissingUntil) < 0;
+}
+
+static void TexXhairRememberMissing(const char* mat) {
+	const bool same = mat && g_texXhairMissingMat[0] && !_stricmp(g_texXhairMissingMat, mat);
+	if (!same && mat && mat[0]) {
+		strncpy(g_texXhairMissingMat, mat, sizeof(g_texXhairMissingMat) - 1);
+		g_texXhairMissingMat[sizeof(g_texXhairMissingMat) - 1] = 0;
+		Log("xhairTex no GAME vmt for %s", g_texXhairMissingMat);
+	}
+	g_texXhairMissingUntil = GetTickCount() + 30000u;
+}
+
+void SurfColorSwatch(int x, int y, int w, int h, COLORREF fill) {
+	if (w < 4 || h < 4) return;
+	SurfColor(220, 220, 220, 255);
+	SurfFill(x - 1, y - 1, x + w + 1, y + h + 1);
+	SurfColor(GetRValue(fill), GetGValue(fill), GetBValue(fill), 255);
+	SurfFill(x, y, x + w, y + h);
+}
+static bool SurfEnsureTexXhair() {
+	if (!MenuEnsureSurf()) return false;
+	const char* mat = g_xhairSettings.textureMaterial[0] ? g_xhairSettings.textureMaterial : TexXhairPickCurrent();
+	if (mat && TexXhairIsVanillaTest(mat)) {
+		g_xhairSettings.textureMaterial[0] = 0;
+		mat = TexXhairPickCurrent();
+	}
+	if (!mat || !mat[0]) {
+		mat = TexXhairPickCurrent();
+		if (!mat) return false;
+	}
+	if (g_texXhairBound[0] && _stricmp(g_texXhairBound, mat))
+		g_texXhairRecoveryCount = 0;
+	if (g_texXhairRecoveryBlockedMat[0]) {
+		if (!_stricmp(g_texXhairRecoveryBlockedMat, mat))
+			return false;
+		g_texXhairRecoveryBlockedMat[0] = 0;
+		g_texXhairRecoveryCount = 0;
+	}
+	if (g_texXhairId >= 0 && _stricmp(g_texXhairBound, mat) == 0) {
+		const DWORD now = GetTickCount();
+		if (g_texXhairProbeAt && (LONG)(now - g_texXhairProbeAt) < 0)
+			return true;
+		g_texXhairProbeAt = now + 1000u;
+		int tw = 0, th = 0;
+		const bool healthy = SurfTryTextureSize(g_texXhairId, &tw, &th)
+			&& (g_texXhairW <= 0 || g_texXhairH <= 0
+				|| (tw == g_texXhairW && th == g_texXhairH));
+		if (healthy) {
+			g_texXhairProbeMisses = 0;
+			if (g_texXhairW <= 0 || g_texXhairH <= 0) {
+				g_texXhairW = tw;
+				g_texXhairH = th;
+			}
+			return true;
+		}
+		if (++g_texXhairProbeMisses < 2)
+			return true;
+		if (g_texXhairRecoveryCount >= kTexXhairRecoveryMax) {
+			// Repeated query-only failures are not sufficient reason to leak texture
+			// IDs forever. Keep drawing the last ID and disable this soft canary;
+			// an actual draw exception still takes the fail-closed path below.
+			g_texXhairW = g_texXhairH = 0;
+			g_texXhairProbeMisses = 0;
+			g_texXhairProbeAt = 0;
+			return true;
+		}
+		SurfTextureFaulted(g_texXhairId);
+	}
+	const DWORD createNow = GetTickCount();
+	if (g_texXhairCreateRetryAt && (LONG)(createNow - g_texXhairCreateRetryAt) < 0)
+		return false;
+	if (TexXhairMissingLatched(mat))
+		return false;
+
+	using CreateIdFn = int(__thiscall*)(void*, bool);
+	using SetFileFn = void(__thiscall*)(void*, int, const char*, int, bool);
+	using GetSizeFn = void(__thiscall*)(void*, int, int*, int*);
+	auto createId = (CreateIdFn)VGet(g_surf, kVmtSurfCreateNewTextureID);
+	auto setFile = (SetFileFn)VGet(g_surf, kVmtSurfDrawSetTextureFile);
+	auto getSize = (GetSizeFn)VGet(g_surf, kVmtSurfDrawGetTextureSize);
+	if (!createId || !setFile || !IsExec((void*)createId) || !IsExec((void*)setFile)) {
+		Log("xhairTex missing CreateNewTextureID/DrawSetTextureFile");
+		return false;
+	}
+
+	char vmt[96]{};
+	snprintf(vmt, sizeof(vmt), "materials/%s.vmt", mat);
+	if (!DlcGameFileExists(vmt)) {
+		const char* picked = TexXhairPickCurrent();
+		if (picked && _stricmp(picked, mat)) {
+			mat = picked;
+			if (TexXhairMissingLatched(mat))
+				return false;
+			snprintf(vmt, sizeof(vmt), "materials/%s.vmt", mat);
+			if (!DlcGameFileExists(vmt)) {
+				TexXhairRememberMissing(mat);
+				return false;
+			}
+		} else {
+			TexXhairRememberMissing(mat);
+			return false;
+		}
+	}
+
+	int id = -1;
+	__try {
+		id = createId(g_surf, false);
+		if (id >= 0)
+			setFile(g_surf, id, mat, 0, false);
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		++g_surfTextureCreateFaults;
+		id = -1;
+	}
+	if (id < 0) {
+		++g_texXhairCreateFailures;
+		if (g_texXhairCreateFailures >= kTexXhairCreateFailureMax) {
+			strncpy(g_texXhairRecoveryBlockedMat, mat,
+				sizeof(g_texXhairRecoveryBlockedMat) - 1);
+			g_texXhairRecoveryBlockedMat[sizeof(g_texXhairRecoveryBlockedMat) - 1] = 0;
+		}
+		const DWORD retryGap = g_texXhairCreateFailures <= 1 ? 1000u
+			: (g_texXhairCreateFailures <= 3 ? 5000u : 30000u);
+		g_texXhairCreateRetryAt = createNow + retryGap;
+		Log("xhairTex CreateNewTextureID=%d", id);
+		return false;
+	}
+
+	int tw = 0, th = 0;
+	if (getSize && IsExec((void*)getSize))
+		SurfTryTextureSize(id, &tw, &th);
+
+	g_texXhairId = id;
+	g_texXhairW = tw;
+	g_texXhairH = th;
+	g_texXhairProbeMisses = 0;
+	g_texXhairProbeAt = GetTickCount() + 1000u;
+	g_texXhairCreateRetryAt = 0;
+	g_texXhairCreateFailures = 0;
+	strncpy(g_texXhairBound, mat, sizeof(g_texXhairBound) - 1);
+	g_texXhairBound[sizeof(g_texXhairBound) - 1] = 0;
+	if (_stricmp(g_xhairSettings.textureMaterial, mat) != 0) {
+		strncpy(g_xhairSettings.textureMaterial, mat, sizeof(g_xhairSettings.textureMaterial) - 1);
+		g_xhairSettings.textureMaterial[sizeof(g_xhairSettings.textureMaterial) - 1] = 0;
+	}
+	Log("xhairTex id=%d mat=%s vtf=%dx%d draw=%d", id, mat, tw, th, g_xhairSettings.textureSize);
+	return true;
+}
+int SurfWrapDesign(int designY, COLORREF rgb, const wchar_t* text, int afterPad) {
+	if (!text || !text[0]) return designY;
+	if (g_uiFont >= 24 && afterPad > 4) afterPad = 4;
+	const int x0 = MenuSx(14);
+	const int rightPad = g_uiOutline ? 26 : 22;
+	int maxW = MenuSx(MenuFrameDesignW() - rightPad) - x0;
+	if (maxW < 80) maxW = 80;
+	int indentN = 0;
+	while (text[indentN] == L' ' && indentN < 8)
+		++indentN;
+	int y = MenuSy(designY);
+	const int lineH = (g_menuFontTall > 0 ? g_menuFontTall : 18) + 4;
+	const int track = SurfMenuTrackPx();
+	int spaceW = SurfGlyphAdvance(g_menuFont, L' ');
+	if (spaceW < 1) spaceW = 8;
+	const int indentW = indentN * spaceW;
+	wchar_t line[256]{};
+	int n = 0;
+	int curW = 0;
+	auto emit = [&]() {
+		if (n <= 0) return;
+		line[n] = 0;
+		if (g_menuLayoutDry)
+			MenuNoteTextDesign(14, line);
+		else
+			SurfText(x0, y, rgb, line);
+		y += lineH;
+		n = 0;
+		curW = 0;
+	};
+	auto startCont = [&]() {
+		n = 0;
+		curW = 0;
+		if (indentN <= 0) return;
+		for (int i = 0; i < indentN && i < 250; ++i)
+			line[n++] = L' ';
+		curW = indentW;
+	};
+	for (const wchar_t* p = text; *p; ++p) {
+		if (n >= 250) {
+			emit();
+			startCont();
+		}
+		const int glyph = SurfGlyphAdvance(g_menuFont, *p);
+		const int extra = (n > 0) ? track : 0;
+		if (n > indentN && curW + extra + glyph > maxW) {
+			emit();
+			startCont();
+		}
+		const int extra2 = (n > 0) ? track : 0;
+		line[n++] = *p;
+		curW += extra2 + glyph;
+	}
+	emit();
+	if (afterPad < 0) afterPad = 0;
+	const int outY = (int)((y - g_menuOy) / (g_menuScale > 0.01f ? g_menuScale : 1.f) + 0.5f) + afterPad;
+	MenuNoteBottom(outY);
+	return outY;
+}
+void HudMatRebuildHot() {
+	memset(g_hudMatNameHot, 0, sizeof(g_hudMatNameHot));
+	memset(g_hudMatIdHot, 0, sizeof(g_hudMatIdHot));
+	for (int i = 0; i < g_hudMatN; ++i) HudMatIndexOne(i);
+}
+void HudMatOnLevelInit() {
+	// Renew soft-invalidation budget each map. Stale IDs after materialsystem rebuild
+	// must re-DrawSetTextureFile; never keep a known-suspect handle for Paint.
+	g_hudMatInvalidations = 0;
+	int w = 0;
+	for (int r = 0; r < g_hudMatN; ++r) {
+		HudMatCache& e = g_hudMat[r];
+		if (e.id < 0) {
+			if (!e.retry) continue; // permanent miss — drop
+		} else {
+			e.rebind = true;
+			e.tw = 0;
+			e.th = 0;
+			e.probeMisses = 0;
+		}
+		if (w != r) g_hudMat[w] = e;
+		++w;
+	}
+	g_hudMatN = w;
+	HudMatRebuildHot();
+}
+
+
+
+void SurfHudMatHealthTick() {
+	if (!g_surf || g_hudMatN <= 0) return;
+	const DWORD now = GetTickCount();
+	if (g_hudMatHealthAt && (LONG)(now - g_hudMatHealthAt) < 0)
+		return;
+	g_hudMatHealthAt = now + 250u;
+	for (int checked = 0; checked < g_hudMatN; ++checked) {
+		if (g_hudMatHealthCursor >= g_hudMatN)
+			g_hudMatHealthCursor = 0;
+		const int at = g_hudMatHealthCursor++;
+		HudMatCache& c = g_hudMat[at];
+		if (c.id < 0 || c.tw <= 0 || c.th <= 0 || c.probeMisses == 0xFFu) continue;
+		int tw = 0, th = 0;
+		if (SurfTryTextureSize(c.id, &tw, &th) && tw == c.tw && th == c.th) {
+			c.probeMisses = 0;
+			return;
+		}
+		if (++c.probeMisses < 2)
+			return;
+		if (g_hudMatCreateTotal >= kHudMatCreateLifeMax
+			|| g_hudMatInvalidations >= kHudMatSoftInvalidationLifeMax) {
+			// Fail closed: never keep a known-suspect id for Paint. Crashpad may kill
+			// on first-chance AV before SurfDrawTexturedUv's __try can retire it.
+			const int staleId = c.id;
+			char staleName[72]{};
+			strncpy(staleName, c.name, sizeof(staleName) - 1);
+			c.id = -1;
+			c.tw = 0;
+			c.th = 0;
+			c.probeMisses = 0xFFu;
+			c.retry = false;
+			c.rebind = false;
+			HudMatRebuildHot();
+			Log("hud texture retired id=%d mat=%s (soft-cap)", staleId, staleName);
+			return;
+		}
+		const int staleId = c.id;
+		char staleName[72]{};
+		strncpy(staleName, c.name, sizeof(staleName) - 1);
+		HudMatInvalidateAt(at, true);
+		Log("hud texture soft-invalidated id=%d mat=%s", staleId, staleName);
+		return;
+	}
+}
+void SurfDrawTexXhair() {
+	if (!g_xhairSettings.textureEnabled) return;
+	if (SkeetoXhairSuppressed()) return;
+	// In third person the texture crosshair sits at the screen centre, which is no longer the aim point:
+	// the third-person marker owns that role, so only one aim point is ever on screen.
+	if (g_xhairSettings.thirdPersonEnabled && XhairThirdPersonActive()) return;
+	if (!g_run.load(std::memory_order_relaxed)) return;
+	if (!g_engine || !EngInGame()) return;
+	if (g_xhairHideScene.load(std::memory_order_relaxed)) return;
+	if (EngDrawingLoading()) return;
+	if (!MenuEnsureSurf()) return;
+	if (!SurfEnsureTexXhair()) return;
+
+	int sw = 0, sh = 0;
+	if (!SurfGetScreenSize(&sw, &sh)) return;
+
+	if (g_xhairSettings.textureFullscreen) {
+		SurfColor(255, 255, 255, 255);
+		SurfDrawTextured(0, 0, sw, sh, g_texXhairId);
+		return;
+	}
+	int box = g_xhairSettings.textureSize;
+	if (box < kTexXhairSizeMin) box = kTexXhairSizeMin;
+	if (box > kTexXhairSizeMax) box = kTexXhairSizeMax;
+	const int cap = (sw < sh) ? sw : sh;
+	if (box > cap) box = cap;
+	const int x0 = sw / 2 - box / 2;
+	const int y0 = sh / 2 - box / 2;
+	SurfColor(255, 255, 255, 255);
+	SurfDrawTextured(x0, y0, x0 + box, y0 + box, g_texXhairId);
+}
+void SurfDrawHudXhair() {
+	if (!g_xhairSettings.enabled) return;
+	if (SkeetoXhairSuppressed()) return;
+	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
+	if (!g_engine || !EngInGame()) return;
+	if (g_xhairHideScene.load(std::memory_order_relaxed)) return;
+	if (EngDrawingLoading()) return;
+	if (!MenuEnsureSurf()) return;
+	int sw = 0, sh = 0;
+	if (!SurfGetScreenSize(&sw, &sh) || sw < 80 || sh < 80) return;
+	XhairSurfacePaint(sw, sh);
 }

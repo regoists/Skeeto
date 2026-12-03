@@ -59,6 +59,9 @@ bool LocalPlayWorldToScreen(const float* world, float* sx, float* sy, int sw, in
 int SurfMenuTrackPx();
 int SurfGlyphAdvance(unsigned long font, wchar_t ch);
 int SurfWrapDesign(int designY, COLORREF rgb, const wchar_t* text, int afterPad = 6);
+void SurfColorSwatch(int x, int y, int w, int h, COLORREF fill);
+void SurfDrawTexXhair();
+void SurfHudMatHealthTick();
 void SurfEnsureDmgCritFont();
 void SurfEnsureDmgFont();
 void SurfEnsureFriendlyFireDmgFont();

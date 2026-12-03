@@ -4,6 +4,7 @@
 // Feature options: each module's *_externs.h — do not pile business g_opt* here.
 #include "skeeto_engine_helpers.h"
 #include "skeeto_surf_helpers.h"
+#include "skeeto_menu_layout.h"
 
 extern bool g_menuVisible;
 extern bool g_menuParked;

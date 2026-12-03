@@ -138,6 +138,7 @@
 #include "skeeto_career.h"
 #include "skeeto_workshop.h"
 #include "skeeto_host.h"
+#include "skeeto_menu_layout.h"
 #include "skeeto_dsp_lock.h"
 #include "skeeto_settings_registry.h"
 #include "skeeto_settings_file_read.h"
@@ -260,7 +261,6 @@ using GetFlagsFn = int(__thiscall*)(void*);
 
 #include "skeeto_fcvar_bits.h"
 
-// moved F2: uintptr_t FindPat(const char* module, const char* pattern);
 int CountPat(const char* module, const char* pattern, uintptr_t* out, int maxOut);
 static bool BackgroundPtrInModule(const void* p, HMODULE mod);
 
@@ -561,7 +561,7 @@ static void HazHudOnSpitBurst();
 static void HazHudOnSpitterDeath(void* ev);
 bool HazHudThrowNotifyWanted();
 static void HazHudClearZones();
-static void SurfHudMatHealthTick();
+
 static void HudPostMissionQuietBegin(const char* why);
 static void HudPostMissionQuietClear(const char* why);
 static void HudMapEnterStableArm(const char* why);
@@ -578,13 +578,10 @@ static void AudioMixerSyncFromConVars();
 void AudioMixerPushConVars();
 int ConVarReadIntBounded(void* var, int lo, int hi);
 bool CvarPokeFloatValue(void* var, float v);
-// moved F2: uintptr_t FindPat(const char* module, const char* pattern);
 bool DirectorTempoRead(int* outTempo);
 static void ListenDirectorPanelPaint();
 const wchar_t* DirectorTempoName(int tempo);
 COLORREF DirectorTempoColor(int tempo);
-static void SurfDrawTexXhair();
-void SurfDrawHudXhair();
 static void ClientUxBackItemsPump();
 static void SilentSiTick();
 static void SilentSiOnPlayerSpawn(void* ev);
@@ -1151,19 +1148,17 @@ void EscUiScheduleSettingsSave() {
 }
 static void MenuReleaseBackbuffer();
 // Design size (logical). Scale fit uses this reference; painted panel height is content-driven.
-static const int kMenuDesignW = 600;
 static const int kMenuDesignH = 720; // scale reference only (not always the drawn height)
-static const int kMenuMargin = 12;
 static int g_menuW = kMenuDesignW;
 static int g_menuH = kMenuDesignH;
 float g_menuScale = 1.f;
-static int g_menuFrameDesignH = kMenuDesignH; // this frame's panel height in design units
-static int g_menuFrameDesignW = kMenuDesignW; // this frame's panel width in design units
-static int g_menuClientCw = 0;
-static int g_menuClientCh = 0;
-static bool g_menuLayoutDry = false;
+int g_menuFrameDesignH = kMenuDesignH; // this frame's panel height in design units
+int g_menuFrameDesignW = kMenuDesignW; // this frame's panel width in design units
+int g_menuClientCw = 0;
+int g_menuClientCh = 0;
+bool g_menuLayoutDry = false;
 int g_menuContentBottom = 0;
-static int g_menuContentRight = 0;
+int g_menuContentRight = 0;
 static constexpr int kSfxVolStep = 10;
 
 // In-game menu layout / style -> skeeto_menu_shell_settings.*
@@ -4437,26 +4432,16 @@ static void MainUiQuickTestLoadoutPump();
 // Matches Necola SDK player_info_t layout (L4D2)
 int FindOffset(RecvTable* table, const char* propName);
 bool EntReadable(void* e);
-// moved F2: void SurfEnsureHudFont();
-// moved F2: void SurfTextAt(unsigned long font, int x, int y, COLORREF rgb, const wchar_t* text);
-// moved F2: void SurfColor(int r, int g, int b, int a);
-// moved F2: void SurfFill(int x0, int y0, int x1, int y1);
-// moved F2: void SurfLine(int x0, int y0, int x1, int y1);
-// moved F2: void SurfOutline(int x0, int y0, int x1, int y1);
-// moved F2: unsigned long SurfAcquireVguiFont(int tall, int weight, int flags);
-// moved F2: int SurfTextWFont(unsigned long font, const wchar_t* text);
 bool MenuEnsureSurf();
 bool MenuGdiNow() {
 	return g_menuPaintDc && GetCurrentThreadId() == g_menuPaintTid;
 }
-// moved F2: bool SurfGetScreenSize(int* sw, int* sh);
 void* EntGet(int i);
 int EntHighestIndex();
 void* EntNetworkable(int i);
 const char* EntNetClassName(int i);
 bool ClientUxIsPlayerPawnClass(const char* name);
 void RefreshLocalUserId();
-// moved F2: bool EngPlayerInfo(int ent, PlayerInfo* out);
 bool VtProtectWrite(void** slot, void* neu, void** prevOut);
 
 static constexpr int kSpawnVmt = 24;        // CBaseEntity::Spawn
@@ -5488,7 +5473,7 @@ static DWORD g_silentSiScanAt = 0;
 static DWORD g_silentSiPrepareRetryAt = 0;
 static DWORD g_silentSiTestAt = 0;
 static bool g_silentSiSuppressExistingOnce = false;
-static bool g_silentSiSoundsPrepared = false;
+bool g_silentSiSoundsPrepared = false;
 static int g_silentSiSoundsPreparedMode = -1; // which source the precache above belongs to
 
 static const char* const kSilentSiClassSound[7] = {
@@ -5581,28 +5566,6 @@ struct SkRcptFilter {
 	}
 };
 
-static int EngEmitLocalSpatialVoice(int entIndex, const char* sample, const float origin[3]) {
-	if (!g_silentSiSoundsPrepared || !g_engineSound || !IfaceAlive(g_engineSound)
-		|| !sample || !sample[0] || !origin) return -1;
-	auto fn = (EngineSoundEmitFn)VGet(g_engineSound, kVmtEngineSoundEmitAtten);
-	if (!fn || !IsExec((void*)fn)) return -1;
-	SkRcptFilter filter;
-	fn(g_engineSound, &filter,
-		entIndex,
-		6,     // CHAN_STATIC: dedicated channel; CHAN_AUTO can be replaced by entity voice
-		sample,
-		1.0f,
-		0.8f,  // ATTN_NORM: spatial and distance-attenuated, never map-wide
-		0,
-		100,
-		origin, nullptr, nullptr,
-		true,
-		0.0f,
-		-1);
-	using GetGuidFn = int(__thiscall*)(void*);
-	auto getGuid = (GetGuidFn)VGet(g_engineSound, 14);
-	return getGuid && IsExec((void*)getGuid) ? getGuid(g_engineSound) : -1;
-}
 
 void SilentSiClear(bool suppressExisting) {
 	memset(g_silentSiSlots, 0, sizeof(g_silentSiSlots));
@@ -7374,8 +7337,6 @@ struct PaintRenderProbeScope {
 
 // Paint thread only. Defined with SurfFill. Destructor submits any open batch
 // on every return from this hook, including the early in-game-panel return.
-// moved F2: // moved F2: void SurfFillFlush();
-// moved F2: void SurfDrawColorInvalidate();
 static void SktUiWatchScreen();
 static void SktUiPumpReload();
 static void SktUiReloadNoticePaint();
@@ -8013,8 +7974,8 @@ static bool InstallBackgroundEarlyPaintHook() {
 }
 
 
-static int g_menuOx = 10;
-static int g_menuOy = 10;
+int g_menuOx = 10;
+int g_menuOy = 10;
 
 static HWND FindGameWindow() {
 	HWND w = FindWindowA("Valve001", nullptr);
@@ -8124,13 +8085,6 @@ static void InputFocusTick() {
 
 
 
-static void SurfColorSwatch(int x, int y, int w, int h, COLORREF fill) {
-	if (w < 4 || h < 4) return;
-	SurfColor(220, 220, 220, 255);
-	SurfFill(x - 1, y - 1, x + w + 1, y + h + 1);
-	SurfColor(GetRValue(fill), GetGValue(fill), GetBValue(fill), 255);
-	SurfFill(x, y, x + w, y + h);
-}
 
 // Parry cues. Loose files plus mounted GAME/VPK. Scan on the menu key and, for
 // random mode, once before the first play. Not on every parry.
@@ -8274,8 +8228,8 @@ static void TexXhairAddVmtFile(const char* filename, void*) {
 // Empty list / missing VMT must not FindFirst the GAME path on every Paint.
 // Menu refresh clears the latch. A failed material retries at this interval.
 static bool g_texXhairListScanned = false;
-static DWORD g_texXhairMissingUntil = 0;
-static char g_texXhairMissingMat[80]{};
+DWORD g_texXhairMissingUntil = 0;
+char g_texXhairMissingMat[80]{};
 
 static bool TexXhairMissingLatched(const char* mat) {
 	if (!mat || !mat[0] || !g_texXhairMissingMat[0] || !g_texXhairMissingUntil)
@@ -8349,134 +8303,6 @@ const char* TexXhairPickCurrent() {
 	return g_xhairSettings.textureMaterial;
 }
 
-static bool SurfEnsureTexXhair() {
-	if (!MenuEnsureSurf()) return false;
-	const char* mat = g_xhairSettings.textureMaterial[0] ? g_xhairSettings.textureMaterial : TexXhairPickCurrent();
-	if (mat && TexXhairIsVanillaTest(mat)) {
-		g_xhairSettings.textureMaterial[0] = 0;
-		mat = TexXhairPickCurrent();
-	}
-	if (!mat || !mat[0]) {
-		mat = TexXhairPickCurrent();
-		if (!mat) return false;
-	}
-	if (g_texXhairBound[0] && _stricmp(g_texXhairBound, mat))
-		g_texXhairRecoveryCount = 0;
-	if (g_texXhairRecoveryBlockedMat[0]) {
-		if (!_stricmp(g_texXhairRecoveryBlockedMat, mat))
-			return false;
-		g_texXhairRecoveryBlockedMat[0] = 0;
-		g_texXhairRecoveryCount = 0;
-	}
-	if (g_texXhairId >= 0 && _stricmp(g_texXhairBound, mat) == 0) {
-		const DWORD now = GetTickCount();
-		if (g_texXhairProbeAt && (LONG)(now - g_texXhairProbeAt) < 0)
-			return true;
-		g_texXhairProbeAt = now + 1000u;
-		int tw = 0, th = 0;
-		const bool healthy = SurfTryTextureSize(g_texXhairId, &tw, &th)
-			&& (g_texXhairW <= 0 || g_texXhairH <= 0
-				|| (tw == g_texXhairW && th == g_texXhairH));
-		if (healthy) {
-			g_texXhairProbeMisses = 0;
-			if (g_texXhairW <= 0 || g_texXhairH <= 0) {
-				g_texXhairW = tw;
-				g_texXhairH = th;
-			}
-			return true;
-		}
-		if (++g_texXhairProbeMisses < 2)
-			return true;
-		if (g_texXhairRecoveryCount >= kTexXhairRecoveryMax) {
-			// Repeated query-only failures are not sufficient reason to leak texture
-			// IDs forever. Keep drawing the last ID and disable this soft canary;
-			// an actual draw exception still takes the fail-closed path below.
-			g_texXhairW = g_texXhairH = 0;
-			g_texXhairProbeMisses = 0;
-			g_texXhairProbeAt = 0;
-			return true;
-		}
-		SurfTextureFaulted(g_texXhairId);
-	}
-	const DWORD createNow = GetTickCount();
-	if (g_texXhairCreateRetryAt && (LONG)(createNow - g_texXhairCreateRetryAt) < 0)
-		return false;
-	if (TexXhairMissingLatched(mat))
-		return false;
-
-	using CreateIdFn = int(__thiscall*)(void*, bool);
-	using SetFileFn = void(__thiscall*)(void*, int, const char*, int, bool);
-	using GetSizeFn = void(__thiscall*)(void*, int, int*, int*);
-	auto createId = (CreateIdFn)VGet(g_surf, kVmtSurfCreateNewTextureID);
-	auto setFile = (SetFileFn)VGet(g_surf, kVmtSurfDrawSetTextureFile);
-	auto getSize = (GetSizeFn)VGet(g_surf, kVmtSurfDrawGetTextureSize);
-	if (!createId || !setFile || !IsExec((void*)createId) || !IsExec((void*)setFile)) {
-		Log("xhairTex missing CreateNewTextureID/DrawSetTextureFile");
-		return false;
-	}
-
-	char vmt[96]{};
-	snprintf(vmt, sizeof(vmt), "materials/%s.vmt", mat);
-	if (!DlcGameFileExists(vmt)) {
-		const char* picked = TexXhairPickCurrent();
-		if (picked && _stricmp(picked, mat)) {
-			mat = picked;
-			if (TexXhairMissingLatched(mat))
-				return false;
-			snprintf(vmt, sizeof(vmt), "materials/%s.vmt", mat);
-			if (!DlcGameFileExists(vmt)) {
-				TexXhairRememberMissing(mat);
-				return false;
-			}
-		} else {
-			TexXhairRememberMissing(mat);
-			return false;
-		}
-	}
-
-	int id = -1;
-	__try {
-		id = createId(g_surf, false);
-		if (id >= 0)
-			setFile(g_surf, id, mat, 0, false);
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		++g_surfTextureCreateFaults;
-		id = -1;
-	}
-	if (id < 0) {
-		++g_texXhairCreateFailures;
-		if (g_texXhairCreateFailures >= kTexXhairCreateFailureMax) {
-			strncpy(g_texXhairRecoveryBlockedMat, mat,
-				sizeof(g_texXhairRecoveryBlockedMat) - 1);
-			g_texXhairRecoveryBlockedMat[sizeof(g_texXhairRecoveryBlockedMat) - 1] = 0;
-		}
-		const DWORD retryGap = g_texXhairCreateFailures <= 1 ? 1000u
-			: (g_texXhairCreateFailures <= 3 ? 5000u : 30000u);
-		g_texXhairCreateRetryAt = createNow + retryGap;
-		Log("xhairTex CreateNewTextureID=%d", id);
-		return false;
-	}
-
-	int tw = 0, th = 0;
-	if (getSize && IsExec((void*)getSize))
-		SurfTryTextureSize(id, &tw, &th);
-
-	g_texXhairId = id;
-	g_texXhairW = tw;
-	g_texXhairH = th;
-	g_texXhairProbeMisses = 0;
-	g_texXhairProbeAt = GetTickCount() + 1000u;
-	g_texXhairCreateRetryAt = 0;
-	g_texXhairCreateFailures = 0;
-	strncpy(g_texXhairBound, mat, sizeof(g_texXhairBound) - 1);
-	g_texXhairBound[sizeof(g_texXhairBound) - 1] = 0;
-	if (_stricmp(g_xhairSettings.textureMaterial, mat) != 0) {
-		strncpy(g_xhairSettings.textureMaterial, mat, sizeof(g_xhairSettings.textureMaterial) - 1);
-		g_xhairSettings.textureMaterial[sizeof(g_xhairSettings.textureMaterial) - 1] = 0;
-	}
-	Log("xhairTex id=%d mat=%s vtf=%dx%d draw=%d", id, mat, tw, th, g_xhairSettings.textureSize);
-	return true;
-}
 
 
 // -----------------------------------------------------------------------------
@@ -9132,160 +8958,8 @@ static void BackgroundPaintAfterOriginal() {
 	}
 }
 
-static void SurfDrawTexXhair() {
-	if (!g_xhairSettings.textureEnabled) return;
-	if (SkeetoXhairSuppressed()) return;
-	// In third person the texture crosshair sits at the screen centre, which is no longer the aim point:
-	// the third-person marker owns that role, so only one aim point is ever on screen.
-	if (g_xhairSettings.thirdPersonEnabled && XhairThirdPersonActive()) return;
-	if (!g_run.load(std::memory_order_relaxed)) return;
-	if (!g_engine || !EngInGame()) return;
-	if (g_xhairHideScene.load(std::memory_order_relaxed)) return;
-	if (EngDrawingLoading()) return;
-	if (!MenuEnsureSurf()) return;
-	if (!SurfEnsureTexXhair()) return;
-
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh)) return;
-
-	if (g_xhairSettings.textureFullscreen) {
-		SurfColor(255, 255, 255, 255);
-		SurfDrawTextured(0, 0, sw, sh, g_texXhairId);
-		return;
-	}
-	int box = g_xhairSettings.textureSize;
-	if (box < kTexXhairSizeMin) box = kTexXhairSizeMin;
-	if (box > kTexXhairSizeMax) box = kTexXhairSizeMax;
-	const int cap = (sw < sh) ? sw : sh;
-	if (box > cap) box = cap;
-	const int x0 = sw / 2 - box / 2;
-	const int y0 = sh / 2 - box / 2;
-	SurfColor(255, 255, 255, 255);
-	SurfDrawTextured(x0, y0, x0 + box, y0 + box, g_texXhairId);
-}
 
 
-static int MenuSx(int x) { return g_menuOx + (int)(x * g_menuScale + 0.5f); }
-static int MenuSy(int y) { return g_menuOy + (int)(y * g_menuScale + 0.5f); }
-
-// Design-space row height that tracks menu font size.
-static int MenuDesignLineH() {
-	const float s = g_menuScale > 0.01f ? g_menuScale : 1.f;
-	const int px = g_menuFontTall > 0 ? g_menuFontTall : g_uiFont;
-	int h = (int)(px / s + 0.5f) + 4;
-	if (h < 18) h = 18;
-	if (h > 42) h = 42;
-	return h;
-}
-static int MenuHintGap() {
-	return (g_uiFont >= 24) ? 4 : 8;
-}
-static int MenuBlockGap() {
-	return (g_uiFont >= 24) ? 8 : 14;
-}
-static int MenuFooterReserve() {
-	// Extra pad so last line / footer never sits on the outline.
-	return MenuDesignLineH() + 24;
-}
-void MenuNoteBottom(int designY) {
-	if (designY > g_menuContentBottom)
-		g_menuContentBottom = designY;
-}
-
-static int MenuFrameDesignW() {
-	return g_menuFrameDesignW > 0 ? g_menuFrameDesignW : kMenuDesignW;
-}
-
-static int MenuTextDesignW(const wchar_t* text) {
-	if (!text || !text[0]) return 0;
-	const float s = g_menuScale > 0.01f ? g_menuScale : 1.f;
-	return (int)(SurfTextW(text) / s + 0.5f);
-}
-
-static void MenuNoteTextDesign(int designX, const wchar_t* text) {
-	if (!text || !text[0]) return;
-	const int r = designX + MenuTextDesignW(text);
-	if (r > g_menuContentRight)
-		g_menuContentRight = r;
-}
-
-static void MenuCommitWidthFromContent() {
-	const int rightPad = g_uiOutline ? 26 : 22;
-	int w = g_menuContentRight + rightPad;
-	if (g_menuContentRight < 80)
-		w = kMenuDesignW;
-	if (w < kMenuDesignW)
-		w = kMenuDesignW;
-	int maxW = kMenuDesignW;
-	if (g_menuClientCw > 40 && g_menuScale > 0.01f) {
-		maxW = (int)((g_menuClientCw - 2 * kMenuMargin) / g_menuScale);
-		if (maxW < kMenuDesignW)
-			maxW = kMenuDesignW;
-	}
-	if (w > maxW)
-		w = maxW;
-	g_menuFrameDesignW = w;
-}
-
-int SurfWrapDesign(int designY, COLORREF rgb, const wchar_t* text, int afterPad) {
-	if (!text || !text[0]) return designY;
-	if (g_uiFont >= 24 && afterPad > 4) afterPad = 4;
-	const int x0 = MenuSx(14);
-	const int rightPad = g_uiOutline ? 26 : 22;
-	int maxW = MenuSx(MenuFrameDesignW() - rightPad) - x0;
-	if (maxW < 80) maxW = 80;
-	int indentN = 0;
-	while (text[indentN] == L' ' && indentN < 8)
-		++indentN;
-	int y = MenuSy(designY);
-	const int lineH = (g_menuFontTall > 0 ? g_menuFontTall : 18) + 4;
-	const int track = SurfMenuTrackPx();
-	int spaceW = SurfGlyphAdvance(g_menuFont, L' ');
-	if (spaceW < 1) spaceW = 8;
-	const int indentW = indentN * spaceW;
-	wchar_t line[256]{};
-	int n = 0;
-	int curW = 0;
-	auto emit = [&]() {
-		if (n <= 0) return;
-		line[n] = 0;
-		if (g_menuLayoutDry)
-			MenuNoteTextDesign(14, line);
-		else
-			SurfText(x0, y, rgb, line);
-		y += lineH;
-		n = 0;
-		curW = 0;
-	};
-	auto startCont = [&]() {
-		n = 0;
-		curW = 0;
-		if (indentN <= 0) return;
-		for (int i = 0; i < indentN && i < 250; ++i)
-			line[n++] = L' ';
-		curW = indentW;
-	};
-	for (const wchar_t* p = text; *p; ++p) {
-		if (n >= 250) {
-			emit();
-			startCont();
-		}
-		const int glyph = SurfGlyphAdvance(g_menuFont, *p);
-		const int extra = (n > 0) ? track : 0;
-		if (n > indentN && curW + extra + glyph > maxW) {
-			emit();
-			startCont();
-		}
-		const int extra2 = (n > 0) ? track : 0;
-		line[n++] = *p;
-		curW += extra2 + glyph;
-	}
-	emit();
-	if (afterPad < 0) afterPad = 0;
-	const int outY = (int)((y - g_menuOy) / (g_menuScale > 0.01f ? g_menuScale : 1.f) + 0.5f) + afterPad;
-	MenuNoteBottom(outY);
-	return outY;
-}
 
 static void MenuPlacePanelXY() {
 	if (g_menuClientCw < 80 || g_menuClientCh < 80) {
@@ -9692,8 +9366,6 @@ int WepClipCapResolve(int wepIdx, int /*clip*/) {
 
 
 
-// moved F2: int SurfHudMat(const char* mat);
-// moved F2: bool SurfHudMatSize(int id, int* tw, int* th);
 
 // Prefer standalone vgui/hud/icon_* (weapon mods replace these).
 // If a material's $basetexture is the full iconsheet (512²), crop with mod_textures UV
@@ -9736,18 +9408,6 @@ static unsigned HudMatNameHash(const char* s) {
 	return h;
 }
 
-static void HudMatIndexOne(int i) {
-	if (i < 0 || i >= g_hudMatN) return;
-	g_hudMatNameHot[HudMatNameHash(g_hudMat[i].name) & (kHudMatMax - 1)] = i + 1;
-	if (g_hudMat[i].id >= 0)
-		g_hudMatIdHot[(unsigned)g_hudMat[i].id & (kHudMatMax - 1)] = i + 1;
-}
-
-void HudMatRebuildHot() {
-	memset(g_hudMatNameHot, 0, sizeof(g_hudMatNameHot));
-	memset(g_hudMatIdHot, 0, sizeof(g_hudMatIdHot));
-	for (int i = 0; i < g_hudMatN; ++i) HudMatIndexOne(i);
-}
 
 // Crashguard: verified x86 startup patches, immutable launch choices, explicit diagnostics.
 // Binary constants stay valid without this DLL. The temporary index-init detour removes
@@ -10468,100 +10128,7 @@ static void CacheOffloadHudPaint() {
 			i == 0 ? RGB(119, 228, 208) : RGB(229, 234, 236), c.values[i]);
 	}
 }
-static void HudMatDropAt(int at) {
-	if (at < 0 || at >= g_hudMatN) return;
-	for (int i = at; i + 1 < g_hudMatN; ++i)
-		g_hudMat[i] = g_hudMat[i + 1];
-	--g_hudMatN;
-	if (g_hudMatN >= 0)
-		g_hudMat[g_hudMatN] = {};
-	if (g_hudMatHealthCursor > g_hudMatN)
-		g_hudMatHealthCursor = 0;
-	HudMatRebuildHot();
-}
 
-static void HudMatInvalidateAt(int at, bool allowRetry = true) {
-	if (at < 0 || at >= g_hudMatN || g_hudMat[at].id < 0) return;
-	g_hudMat[at].id = -1;
-	g_hudMat[at].tw = 0;
-	g_hudMat[at].th = 0;
-	g_hudMat[at].probeMisses = 0;
-	g_hudMat[at].rebind = false;
-	g_hudMat[at].retry = allowRetry
-		&& g_hudMatCreateTotal < kHudMatCreateLifeMax
-		&& g_hudMatInvalidations < kHudMatSoftInvalidationLifeMax;
-	++g_hudMatInvalidations;
-	HudMatRebuildHot();
-}
-
-void HudMatOnLevelInit() {
-	// Renew soft-invalidation budget each map. Stale IDs after materialsystem rebuild
-	// must re-DrawSetTextureFile; never keep a known-suspect handle for Paint.
-	g_hudMatInvalidations = 0;
-	int w = 0;
-	for (int r = 0; r < g_hudMatN; ++r) {
-		HudMatCache& e = g_hudMat[r];
-		if (e.id < 0) {
-			if (!e.retry) continue; // permanent miss — drop
-		} else {
-			e.rebind = true;
-			e.tw = 0;
-			e.th = 0;
-			e.probeMisses = 0;
-		}
-		if (w != r) g_hudMat[w] = e;
-		++w;
-	}
-	g_hudMatN = w;
-	HudMatRebuildHot();
-}
-
-
-
-static void SurfHudMatHealthTick() {
-	if (!g_surf || g_hudMatN <= 0) return;
-	const DWORD now = GetTickCount();
-	if (g_hudMatHealthAt && (LONG)(now - g_hudMatHealthAt) < 0)
-		return;
-	g_hudMatHealthAt = now + 250u;
-	for (int checked = 0; checked < g_hudMatN; ++checked) {
-		if (g_hudMatHealthCursor >= g_hudMatN)
-			g_hudMatHealthCursor = 0;
-		const int at = g_hudMatHealthCursor++;
-		HudMatCache& c = g_hudMat[at];
-		if (c.id < 0 || c.tw <= 0 || c.th <= 0 || c.probeMisses == 0xFFu) continue;
-		int tw = 0, th = 0;
-		if (SurfTryTextureSize(c.id, &tw, &th) && tw == c.tw && th == c.th) {
-			c.probeMisses = 0;
-			return;
-		}
-		if (++c.probeMisses < 2)
-			return;
-		if (g_hudMatCreateTotal >= kHudMatCreateLifeMax
-			|| g_hudMatInvalidations >= kHudMatSoftInvalidationLifeMax) {
-			// Fail closed: never keep a known-suspect id for Paint. Crashpad may kill
-			// on first-chance AV before SurfDrawTexturedUv's __try can retire it.
-			const int staleId = c.id;
-			char staleName[72]{};
-			strncpy(staleName, c.name, sizeof(staleName) - 1);
-			c.id = -1;
-			c.tw = 0;
-			c.th = 0;
-			c.probeMisses = 0xFFu;
-			c.retry = false;
-			c.rebind = false;
-			HudMatRebuildHot();
-			Log("hud texture retired id=%d mat=%s (soft-cap)", staleId, staleName);
-			return;
-		}
-		const int staleId = c.id;
-		char staleName[72]{};
-		strncpy(staleName, c.name, sizeof(staleName) - 1);
-		HudMatInvalidateAt(at);
-		Log("hud texture soft-invalidated id=%d mat=%s", staleId, staleName);
-		return;
-	}
-}
 
 // Mod VTFs often pack "big icon + small icon" side-by-side. Drawing UV 0–1 = ghost duplicate.
 // Return UV width (s1) to use from the left; 1.f = full texture.
@@ -18177,18 +17744,6 @@ static void HudOverlayFrameCommit(bool allowVisible) {
 	OverlayUiPostHudSync();
 }
 
-void SurfDrawHudXhair() {
-	if (!g_xhairSettings.enabled) return;
-	if (SkeetoXhairSuppressed()) return;
-	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
-	if (!g_engine || !EngInGame()) return;
-	if (g_xhairHideScene.load(std::memory_order_relaxed)) return;
-	if (EngDrawingLoading()) return;
-	if (!MenuEnsureSurf()) return;
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh) || sw < 80 || sh < 80) return;
-	XhairSurfacePaint(sw, sh);
-}
 
 static void XhairSyncEngineHud(bool wantRing, bool wantCustom) {
 	if (!g_run.load(std::memory_order_relaxed) || !g_engine)
@@ -18855,9 +18410,6 @@ static void XhairShutdown() {
 	g_hudLayerWantShown.store(false, std::memory_order_release);
 	OverlayUiShutdown();
 }
-static bool EngEmitLocalSfx(const char* sample, float vol) {
-	return EngEmitLocalSfxBus(sample, vol, SfxEmitBus::KillFeedback);
-}
 
 void PlayHitSound(const char* relativePath) {
 	if (!SkeetoFeaturesOn()) return;
@@ -18885,7 +18437,6 @@ void PlayHitSound(const char* relativePath) {
 
 
 // Forward decls — defined later
-// moved F2: uintptr_t FindPat(const char* module, const char* pattern);
 static void FeedbackAdvanceStreak(const char* channel, int* streak, DWORD* lastKillAt);
 static void FeedbackCi(const char* kind, bool throttle, bool meleeKill, bool ignoreHitModeGate = false,
 	float wx = 0.f, float wy = 0.f, float wz = 0.f);
@@ -18900,62 +18451,6 @@ bool LocalEyePos(float* outEye);
 void AngleVectors(float pitch, float yaw, float* forward);
 
 
-uintptr_t FindPat(const char* module, const char* pattern) {
-	HMODULE h = GetModuleHandleA(module);
-	if (!h) return 0;
-	auto dos = (PIMAGE_DOS_HEADER)h;
-	auto nt = (PIMAGE_NT_HEADERS)((uint8_t*)h + dos->e_lfanew);
-	auto base = (uintptr_t)h + nt->OptionalHeader.BaseOfCode;
-	auto size = nt->OptionalHeader.SizeOfCode;
-
-	uint8_t bytes[128]; bool wild[128]; int n = 0;
-	for (const char* p = pattern; *p && n < 128; ) {
-		while (*p == ' ') ++p;
-		if (!*p) break;
-		if (*p == '?') { bytes[n] = 0; wild[n] = true; p += (p[1] == '?' ? 2 : 1); }
-		else { unsigned v = 0; sscanf(p, "%02x", &v); bytes[n] = (uint8_t)v; wild[n] = false; p += 2; }
-		++n;
-	}
-	for (size_t i = 0; i + (size_t)n <= size; ++i) {
-		bool ok = true;
-		for (int j = 0; j < n; ++j)
-			if (!wild[j] && *(uint8_t*)(base + i + j) != bytes[j]) { ok = false; break; }
-		if (ok) return base + i;
-	}
-	return 0;
-}
-
-// Same client director object + tempo field that CHudIntensityGraph uses for
-// BUILD_UP / SUSTAIN_PEAK / PEAK_FADE / RELAX. Pattern-scan once; never guess from intensity.
-// g_dirTempoSlot → skeeto_director_phase_hud.cpp
-// DirectorTempoRead → skeeto_director_phase_hud.cpp
-
-int CountPat(const char* module, const char* pattern, uintptr_t* out, int maxOut) {
-	HMODULE h = GetModuleHandleA(module);
-	if (!h) return 0;
-	auto dos = (PIMAGE_DOS_HEADER)h;
-	auto nt = (PIMAGE_NT_HEADERS)((uint8_t*)h + dos->e_lfanew);
-	auto base = (uintptr_t)h + nt->OptionalHeader.BaseOfCode;
-	auto size = nt->OptionalHeader.SizeOfCode;
-	uint8_t bytes[128]; bool wild[128]; int n = 0;
-	for (const char* p = pattern; *p && n < 128; ) {
-		while (*p == ' ') ++p;
-		if (!*p) break;
-		if (*p == '?') { bytes[n] = 0; wild[n] = true; p += (p[1] == '?' ? 2 : 1); }
-		else { unsigned v = 0; sscanf(p, "%02x", &v); bytes[n] = (uint8_t)v; wild[n] = false; p += 2; }
-		++n;
-	}
-	int hits = 0;
-	for (size_t i = 0; i + (size_t)n <= size; ++i) {
-		bool ok = true;
-		for (int j = 0; j < n; ++j)
-			if (!wild[j] && *(uint8_t*)(base + i + j) != bytes[j]) { ok = false; break; }
-		if (!ok) continue;
-		if (hits < maxOut) out[hits] = base + i;
-		++hits;
-	}
-	return hits;
-}
 
 // Retail x86 client.dll C0A8E1E8...EEB4AF1F:
 // UpdateAddonModels RVA 0x2266D0 (__thiscall, no stack arguments), called from
@@ -20510,83 +20005,6 @@ static void FlushPendingCommonHit() {
 
 
 #include "skeeto_trace_types.h"
-
-struct TraceFilterSkip2 {
-	virtual bool ShouldHitEntity(void* ent, int) {
-		return ent && ent != skip0 && ent != skip1;
-	}
-	virtual int GetTraceType() const {
-		return 0;
-	}
-	void* skip0;
-	void* skip1;
-};
-
-struct TraceFilterWorldOnly {
-	virtual bool ShouldHitEntity(void*, int) {
-		return false;
-	}
-	virtual int GetTraceType() const {
-		return 1; // TRACE_WORLD_ONLY
-	}
-};
-
-bool SkeetoNavTraceLine(const float* from,const float* to,unsigned mask,void* skip,void* out,unsigned outBytes) {
-	if (!out || outBytes != sizeof(TraceResultPod)) return false;
-	TraceResultPod result{};
-	if (!EngTraceLine(from, to, mask, skip, &result)) return false;
-	memcpy(out, &result, sizeof(result));
-	return true;
-}
-
-static bool EngTraceLineSkip2(const float* start, const float* end, unsigned mask,
-	void* skip0, void* skip1, TraceResultPod* out) {
-	if (!g_trace || !start || !end || !out) return false;
-	TraceRayPod ray{};
-	ray.delta.x = end[0] - start[0];
-	ray.delta.y = end[1] - start[1];
-	ray.delta.z = end[2] - start[2];
-	ray.delta.w = 0.f;
-	ray.startOffset.x = ray.startOffset.y = ray.startOffset.z = ray.startOffset.w = 0.f;
-	ray.extents.x = ray.extents.y = ray.extents.z = ray.extents.w = 0.f;
-	ray.isSwept = (ray.delta.x || ray.delta.y || ray.delta.z);
-	ray.isRay = true;
-	ray.worldAxisTransform = nullptr;
-	ray.start.x = start[0]; ray.start.y = start[1]; ray.start.z = start[2]; ray.start.w = 0.f;
-	TraceFilterSkip2 filter{};
-	filter.skip0 = skip0;
-	filter.skip1 = skip1;
-	using TraceFn = void(__thiscall*)(void*, const TraceRayPod*, unsigned int, TraceFilterSkip2*, void*);
-	auto fn = (TraceFn)VGet(g_trace, 5);
-	if (!fn || !IsExec((void*)fn)) return false;
-	alignas(16) unsigned char raw[512]{};
-	fn(g_trace, &ray, mask, &filter, raw);
-	memcpy(out, raw, sizeof(*out));
-	return true;
-}
-
-static bool EngTraceLineWorld(const float* start, const float* end, unsigned mask, TraceResultPod* out) {
-	if (!g_trace || !start || !end || !out) return false;
-	TraceRayPod ray{};
-	ray.delta.x = end[0] - start[0];
-	ray.delta.y = end[1] - start[1];
-	ray.delta.z = end[2] - start[2];
-	ray.delta.w = 0.f;
-	ray.startOffset.x = ray.startOffset.y = ray.startOffset.z = ray.startOffset.w = 0.f;
-	ray.extents.x = ray.extents.y = ray.extents.z = ray.extents.w = 0.f;
-	ray.isSwept = (ray.delta.x || ray.delta.y || ray.delta.z);
-	ray.isRay = true;
-	ray.worldAxisTransform = nullptr;
-	ray.start.x = start[0]; ray.start.y = start[1]; ray.start.z = start[2]; ray.start.w = 0.f;
-	TraceFilterWorldOnly filter{};
-	using TraceFn = void(__thiscall*)(void*, const TraceRayPod*, unsigned int, TraceFilterWorldOnly*, void*);
-	auto fn = (TraceFn)VGet(g_trace, 5);
-	if (!fn || !IsExec((void*)fn)) return false;
-	alignas(16) unsigned char raw[512]{};
-	fn(g_trace, &ray, mask, &filter, raw);
-	memcpy(out, raw, sizeof(*out));
-	return true;
-}
 
 // Keep the omni-light origin below low ceilings. A dlight origin embedded in a
 // solid is culled as a whole. World-only trace, at most four times per second.

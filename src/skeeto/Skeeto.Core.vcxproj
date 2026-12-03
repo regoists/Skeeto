@@ -114,6 +114,7 @@
     <ClCompile Include="core\skeeto_client_runtime.cpp" />
     <ClCompile Include="core\skeeto_engine_helpers.cpp" />
     <ClCompile Include="core\skeeto_surf_helpers.cpp" />
+    <ClCompile Include="core\skeeto_menu_layout.cpp" />
     <ClCompile Include="core\skeeto_viewmodel_io.cpp" />
     <ClCompile Include="core\skeeto_viewmodel_profile_codec.cpp" />
     <ClCompile Include="core\skeeto_viewmodel_settings.cpp" />
