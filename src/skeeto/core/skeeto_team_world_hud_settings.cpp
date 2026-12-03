@@ -5,14 +5,22 @@
 #include "skeeto_settings_registry.h"
 
 extern bool g_optTeamWorldNames;
+extern bool g_optNativeWorldNames;
+extern int g_dirHudLayoutFont;
 
 #include <cstdio>
 #include <cstring>
+
+static bool g_teamWorldHadDirLayoutFont = false;
 
 static bool TeamWorldHudKeyOwned(const char* key) {
 	if (!key || !key[0]) return false;
 	if (!_strnicmp(key, "teamhud", 7)) return true;
 	if (!_strnicmp(key, "team_world_", 11)) return true;
+	if (!_strnicmp(key, "selfhud_", 8)) return true;
+	if (!_strnicmp(key, "dirhud_", 7)) return true;
+	if (!_stricmp(key, "dirhud_abs")) return true;
+	if (!_stricmp(key, "native_world_names")) return true;
 	if (!_strnicmp(key, "world_", 6)) {
 		if (!_stricmp(key, "world_hud_hide_all")) return true;
 		if (!_stricmp(key, "world_witch_hp")) return true;
@@ -30,7 +38,13 @@ static bool TeamWorldHudKeyOwned(const char* key) {
 	return false;
 }
 
-void TeamWorldHudSettingsLoadBegin() {}
+void TeamWorldHudSettingsLoadBegin() {
+	g_teamWorldHadDirLayoutFont = false;
+}
+
+void TeamWorldHudSettingsLoadEnd() {
+	if (!g_teamWorldHadDirLayoutFont) g_dirHudLayoutFont = g_dirHudFont;
+}
 
 bool TeamWorldHudLoadSetting(const char* line) {
 	if (!line) return false;
@@ -77,6 +91,19 @@ bool TeamWorldHudLoadSetting(const char* line) {
 		&g_teamHudY[0], &g_teamHudY[1], &g_teamHudY[2], &g_teamHudY[3],
 		&g_teamHudY[4], &g_teamHudY[5], &g_teamHudY[6], &g_teamHudY[7]) == 8)
 		return true;
+	if (sscanf(line, "native_world_names=%d", &v) == 1) { g_optNativeWorldNames = v != 0; return true; }
+	if (sscanf(line, "selfhud_x=%d", &v) == 1) { g_selfHudX = v; return true; }
+	if (sscanf(line, "selfhud_y=%d", &v) == 1) { g_selfHudY = v; return true; }
+	if (sscanf(line, "dirhud_abs=%d", &v) == 1) { g_dirHudAbs = v != 0; return true; }
+	if (sscanf(line, "dirhud_x=%d", &v) == 1) { g_dirHudX = v; return true; }
+	if (sscanf(line, "dirhud_y=%d", &v) == 1) { g_dirHudY = v; return true; }
+	if (sscanf(line, "dirhud_scale=%d", &v) == 1) { g_dirHudScale = v; return true; }
+	if (sscanf(line, "dirhud_font=%d", &v) == 1) { g_dirHudFont = v; return true; }
+	if (sscanf(line, "dirhud_layout_font=%d", &v) == 1) {
+		g_dirHudLayoutFont = v;
+		g_teamWorldHadDirLayoutFont = true;
+		return true;
+	}
 	return false;
 }
 
@@ -143,6 +170,25 @@ static void TeamWorldHudSettingsSave(FILE* f) {
 		g_teamHudY[0], g_teamHudY[1], g_teamHudY[2], g_teamHudY[3],
 		g_teamHudY[4], g_teamHudY[5], g_teamHudY[6], g_teamHudY[7],
 		g_optHideAllWorldHud ? 1 : 0);
+	fprintf(f,
+		"native_world_names=%d\n"
+		"selfhud_x=%d\n"
+		"selfhud_y=%d\n"
+		"dirhud_abs=%d\n"
+		"dirhud_x=%d\n"
+		"dirhud_y=%d\n"
+		"dirhud_scale=%d\n"
+		"dirhud_font=%d\n"
+		"dirhud_layout_font=%d\n",
+		g_optNativeWorldNames ? 1 : 0,
+		g_selfHudX,
+		g_selfHudY,
+		g_dirHudAbs ? 1 : 0,
+		g_dirHudX,
+		g_dirHudY,
+		g_dirHudScale,
+		g_dirHudFont,
+		g_dirHudLayoutFont);
 }
 
 static void TeamWorldHudSettingsLoad(const char* key, const char* value) {

@@ -394,6 +394,8 @@ extern int g_dirHudFont;
 extern int g_dirHudScale;
 extern int g_dirHudX;
 extern int g_dirHudY;
+extern int g_dirHudLayoutFont;
+extern bool g_optNativeWorldNames;
 extern int g_itemHudKit;
 extern int g_itemHudNade;
 extern int g_itemHudPills;

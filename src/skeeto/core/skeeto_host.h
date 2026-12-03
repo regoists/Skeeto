@@ -133,6 +133,7 @@ bool ReloadProgressSample(bool* reloading, float* reloadFrac, float* fireRemainO
 bool HudOverlayGetAmmoArcConfig(int* offX, int* offY, int* scalePct, int* side, bool* preview);
 bool HudOverlayGetReloadRingConfig(int* offX, int* offY, int* radius, bool* preview);
 void ClampReviveHud();
+void ClampInteractHud();
 void ClampWitchStartleHud();
 COLORREF DirectorTempoColor(int tempo);
 const wchar_t* DirectorTempoName(int tempo);
