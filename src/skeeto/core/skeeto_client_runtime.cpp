@@ -180,6 +180,10 @@
 #include "skeeto_satellite_hud_externs.h"
 #include "skeeto_notice_hud_externs.h"
 #include "skeeto_damage_events.h"
+#include "skeeto_damage_events_queue.h"
+#include "skeeto_game_events.h"
+#include "skeeto_local_play.h"
+#include "skeeto_bot_names.h"
 #include "skeeto_spotlight.h"
 #include "skeeto_navigation.h"
 #include "skeeto_version.generated.h"
@@ -457,8 +461,6 @@ static void MainUiConfigPersistPump();
 static void MainUiFriendsStop();
 static void AlarmCarGlowPump();
 
-void DrainDamageEventQueue(bool allowChapterSettle = false);
-bool DamageEventQueuePending();
 static void PumpBoundaryOverlayClear();
 
 void XhairTick();
@@ -511,22 +513,22 @@ static void KbListSectionTick();
 static void TankSpawnNoticeClear();
 static void TankRockNoticePaint();
 void TankRockNoticeClear();
-static void TankRockNoticeClearUser(int userId);
+void TankRockNoticeClearUser(int userId);
 static bool TankRockNoticeAnyLive();
-static void TankRockNoticeOnAbilityUse(void* ev);
+void TankRockNoticeOnAbilityUse(void* ev);
 void FinaleRescueHudClear();
-static void FinaleRescueHudStart(const char* eventName);
+void FinaleRescueHudStart(const char* eventName);
 static void SurvivorGlowTick(bool force = false);
 void SurvivorGlowConfigChanged();
 static bool SurvivorGlowUnhook();
 static void AdrenHudPaint();
-static void AdrenHudOnLocalUsed();
+void AdrenHudOnLocalUsed();
 static void ShoveHudPaint();
 static void FireGateHudPaint();
 static void HazHudPaint();
 void HazHudOnThrow(int kind, const float* land, float flightSec);
 static void HazHudOnSpitBurst();
-static void HazHudOnSpitterDeath(void* ev);
+void HazHudOnSpitterDeath(void* ev);
 bool HazHudThrowNotifyWanted();
 static void HazHudClearZones();
 
@@ -552,7 +554,7 @@ const wchar_t* DirectorTempoName(int tempo);
 COLORREF DirectorTempoColor(int tempo);
 static void ClientUxBackItemsPump();
 static void SilentSiTick();
-static void SilentSiOnPlayerSpawn(void* ev);
+void SilentSiOnPlayerSpawn(void* ev);
 void SilentSiClear(bool suppressExisting = false);
 bool SilentSiPrepareSounds();
 void ConEcho(const char* s);
@@ -568,8 +570,6 @@ static void MenuOnVk(DWORD vk);
 static void MenuProcessKey(int digit);
 static void MenuPollPaintKeys();
 static void InstallMenuKeyEatOnce();
-static void BotNameRuntimePump();
-static void BotNameRuntimeStop();
 static void InstallGunfireVolumeHook();
 static void InstallSoundVolumeInternalHook();
 static void InstallSoundStartVolumeHook();
@@ -960,7 +960,7 @@ static constexpr int kMenuReturnStackCapacity = 16;
 static MenuReturnFrame g_menuReturnStack[kMenuReturnStackCapacity]{};
 static int g_menuReturnDepth = 0;
 static std::atomic_bool g_menuReturnResetPending{ false };
-static void MenuReturnReset() {
+void MenuReturnReset() {
 	if (g_paintTid && GetCurrentThreadId() != g_paintTid) {
 		g_menuReturnResetPending.store(true, std::memory_order_release);
 		return;
@@ -1430,13 +1430,6 @@ const BotNameDef kBotNameDefs[kBotNameCount] = {
 bool g_optClientBotNames = false;
 wchar_t g_clientBotNames[kBotNameCount][kBotNameMaxUnits + 1]{};
 char g_clientBotNamesUtf8[kBotNameCount][96]{};
-static std::atomic_uint32_t g_botNameLocalizeHitMask{0};
-static uint32_t g_botNameReportedHitMask = 0;
-static void** g_botNameLocalizeVtable = nullptr;
-using BotNameLocalizeFindFn = wchar_t*(__thiscall*)(void*, const char*);
-static BotNameLocalizeFindFn g_origBotNameLocalizeFind = nullptr;
-static DWORD g_botNameHookRetryAt = 0;
-static bool g_botNameRuntimeActive = false;
 int g_botNameMenuRole = 0;
 wchar_t g_botNameMenuStatus[128]{};
 bool g_optClientThrowLand = false;    // throwable landing marker
@@ -2523,94 +2516,6 @@ static void SettingsFilePath(char* out, size_t n) {
 	snprintf(out, n, "%s\\skeeto_setting.ini", dir[0] ? dir : ".");
 }
 
-static bool BotNameCopySanitized(const wchar_t* src, wchar_t* out, int outN, bool allowEmpty) {
-	if (!src || !out || outN <= 1) return false;
-	out[0] = 0;
-	size_t n = wcslen(src);
-	while (n > 0 && (src[n - 1] == L' ' || src[n - 1] == 0x3000)) --n;
-	size_t first = 0;
-	while (first < n && (src[first] == L' ' || src[first] == 0x3000)) ++first;
-	n -= first;
-	if (!n) return allowEmpty;
-	if (n > kBotNameMaxUnits || n >= (size_t)outN) return false;
-	for (size_t i = 0; i < n; ++i) {
-		const wchar_t ch = src[first + i];
-		if (ch < 0x20 || ch == 0x7F) return false;
-	}
-	// Never accept a truncated or unpaired UTF-16 surrogate.
-	for (size_t i = 0; i < n; ++i) {
-		const wchar_t ch = src[first + i];
-		if (ch >= 0xD800 && ch <= 0xDBFF) {
-			if (i + 1 >= n || src[first + i + 1] < 0xDC00 || src[first + i + 1] > 0xDFFF)
-				return false;
-			++i;
-		} else if (ch >= 0xDC00 && ch <= 0xDFFF) return false;
-	}
-	wmemcpy(out, src + first, n);
-	out[n] = 0;
-	return true;
-}
-
-static bool BotNameRefreshUtf8(int role) {
-	if (role < 0 || role >= kBotNameCount) return false;
-	g_clientBotNamesUtf8[role][0] = 0;
-	if (!g_clientBotNames[role][0]) return true;
-	// 23 UTF-16 units require at most 92 UTF-8 bytes plus NUL. Conversion is
-	// completed before publishing the value to any HUD/localization read path.
-	return WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS,
-		g_clientBotNames[role], -1, g_clientBotNamesUtf8[role],
-		(int)sizeof(g_clientBotNamesUtf8[role]), nullptr, nullptr) > 0;
-}
-
-static bool BotNameAssignWideValue(int role, const wchar_t* value) {
-	if (role < 0 || role >= kBotNameCount || !value) return false;
-	wchar_t clean[kBotNameMaxUnits + 1]{};
-	if (!BotNameCopySanitized(value, clean, kBotNameMaxUnits + 1, false)) return false;
-	char utf8[96]{};
-	if (WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, clean, -1,
-		utf8, (int)sizeof(utf8), nullptr, nullptr) <= 0) return false;
-	wcscpy_s(g_clientBotNames[role], kBotNameMaxUnits + 1, clean);
-	strcpy_s(g_clientBotNamesUtf8[role], sizeof(g_clientBotNamesUtf8[role]), utf8);
-	return true;
-}
-
-static bool BotNameAssignUtf8Value(int role, const char* value) {
-	if (role < 0 || role >= kBotNameCount || !value || !value[0]) return false;
-	wchar_t wide[64]{};
-	if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value, -1,
-		wide, (int)(sizeof(wide) / sizeof(wide[0]))) <= 0) return false;
-	return BotNameAssignWideValue(role, wide);
-}
-
-void BotNameResetValue(int role) {
-	if (role < 0 || role >= kBotNameCount) return;
-	g_clientBotNames[role][0] = 0;
-	g_clientBotNamesUtf8[role][0] = 0;
-}
-
-void BotNameLoadUtf8Value(int role, const char* value) {
-	if (role < 0 || role >= kBotNameCount || !value) return;
-	char utf8[128]{};
-	size_t n = strcspn(value, "\r\n");
-	if (n >= sizeof(utf8)) return;
-	memcpy(utf8, value, n);
-	utf8[n] = 0;
-	if (!utf8[0]) {
-		BotNameResetValue(role);
-		return;
-	}
-	BotNameAssignUtf8Value(role, utf8);
-}
-
-void BotNameToUtf8(int role, char* out, int outN) {
-	if (!out || outN <= 0) return;
-	out[0] = 0;
-	if (role < 0 || role >= kBotNameCount || !g_clientBotNames[role][0]) return;
-	if (WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, g_clientBotNames[role], -1,
-		out, outN, nullptr, nullptr) <= 0)
-		out[0] = 0;
-}
-
 static void ResolveGameDir() {
 	g_gameL4d2Dir[0] = 0;
 	char mod[MAX_PATH]{};
@@ -3138,8 +3043,7 @@ static void LoadSettings() {
 	g_optClientDspOff = false;
 	memset(g_clientBotNames, 0, sizeof(g_clientBotNames));
 	memset(g_clientBotNamesUtf8, 0, sizeof(g_clientBotNamesUtf8));
-	g_botNameLocalizeHitMask.store(0, std::memory_order_relaxed);
-	g_botNameReportedHitMask = 0;
+	BotNameResetLocalizationCaches();
 	g_optClientThrowLand = false;
 	g_throwLandOnAttack = true;
 	g_throwLandStyle = kThrowStyleBeam;
@@ -4393,599 +4297,14 @@ bool ClientUxIsPlayerPawnClass(const char* name);
 void RefreshLocalUserId();
 bool VtProtectWrite(void** slot, void* neu, void** prevOut);
 
-static constexpr int kSpawnVmt = 24;        // CBaseEntity::Spawn
-static constexpr int kSetModelVmt = 27;
 
+
+extern int g_witchId[8];
 int g_offMaxHealth = -1;
 int g_offSurvivorCharacter = -1;
-int g_offSurvCharServer = -1;
-static constexpr int kGlobalsPEdictsOff = 0x58;
-static constexpr int kEdictStride = 0x10;
-static constexpr int kEntEdictOff = 0x28;
-static constexpr int kEngPrecacheModel = 5;
-static constexpr int kEngIsModelPrecached = 9;
-static constexpr int kEngServerCommand = 37;
-static constexpr int kEngServerExecute = 38;
-static constexpr int kEngWorldToScreenMatrix = 37;
-
-int g_witchId[8]{};
-static float g_witchFxPos[8][3]{};
-static bool g_witchFxPosValid[8]{};
-static int g_witchCur = 0;
-
 wchar_t g_hpTipLine[160]{};
 DWORD g_hpTipUntil = 0;
 // Remember last menu pick so idle→takeover can re-apply (engine restores old character).
-static int g_charWantProp = -1;
-static char g_charWantModel[96]{};
-static wchar_t g_charWantName[24]{};
-static DWORD g_charReapplyAt = 0;
-static DWORD g_charReapplyAt2 = 0;
-static std::atomic_int g_charCommandPending{ -1 }; // -1=none, 0..7=character, 8=open picker
-
-struct LocalPlayCharPick {
-	int prop;
-	const char* setting;
-	const char* model;
-	const wchar_t* name;
-};
-
-static const LocalPlayCharPick kLocalPlayChars[] = {
-	{ 0, "nick",     "models/survivors/survivor_gambler.mdl",   L"Nick" },
-	{ 1, "rochelle", "models/survivors/survivor_producer.mdl",  L"Rochelle" },
-	{ 2, "coach",    "models/survivors/survivor_coach.mdl",     L"Coach" },
-	{ 3, "ellis",    "models/survivors/survivor_mechanic.mdl",  L"Ellis" },
-	{ 4, "bill",     "models/survivors/survivor_namvet.mdl",    L"Bill" },
-	{ 5, "zoey",     "models/survivors/survivor_teenangst.mdl", L"Zoey" },
-	{ 6, "francis",  "models/survivors/survivor_biker.mdl",     L"Francis" },
-	{ 7, "louis",    "models/survivors/survivor_manager.mdl",   L"Louis" },
-};
-
-static bool LocalPlayOptsWanted() {
-	return g_optLocalCharChange;
-}
-
-static void LocalPlayHpShow(const wchar_t* text);
-
-static void LocalPlayResolveClientProps() {
-	if (g_offMaxHealth >= 0 && g_offSurvivorCharacter >= 0)
-		return;
-	void* bc = GetIface("client.dll", "VClient016");
-	if (!bc) return;
-	using Fn = ClientClass*(__thiscall*)(void*);
-	auto getCc = (Fn)VGet(bc, 7);
-	if (!getCc || !IsExec((void*)getCc)) return;
-	for (auto* cc = getCc(bc); cc; cc = cc->next) {
-		if (!cc->name || !cc->table) continue;
-		if (!strcmp(cc->name, "CTerrorPlayer")) {
-			if (g_offMaxHealth < 0) g_offMaxHealth = FindOffset(cc->table, "m_iMaxHealth");
-			if (g_offSurvivorCharacter < 0)
-				g_offSurvivorCharacter = FindOffset(cc->table, "m_survivorCharacter");
-		}
-	}
-	static bool s_logged = false;
-	if (!s_logged) {
-		s_logged = true;
-		Log("localplay: props maxhp=%d zclass=%d hp=%d survChar=%d",
-			g_offMaxHealth, g_offZombieClass, g_offHealth, g_offSurvivorCharacter);
-	}
-}
-
-static bool BotNameHasCustomValue() {
-	if (!g_optClientBotNames) return false;
-	for (int i = 0; i < kBotNameCount; ++i)
-		if (g_clientBotNamesUtf8[i][0]) return true;
-	return false;
-}
-
-// L4D2 client.dll maps survivor characters to these localization tokens, then
-// calls VGUI_Localize005::Find through vtable slot 2 for stock teammate panels.
-// Intercepting the read is safer than mutating vgui2's owned localization table.
-static constexpr int kBotNameLocalizeFindVmt = 2;
-
-static int BotNameRoleFromLocalizeToken(const char* token) {
-	if (!token || !token[0]) return -1;
-	if (token[0] == '#') ++token;
-	for (int i = 0; i < kBotNameCount; ++i)
-		if (!_stricmp(token, kBotNameDefs[i].localizeToken)) return i;
-	return -1;
-}
-
-static wchar_t* __fastcall Hooked_BotNameLocalizeFind(void* ecx, void*, const char* token) {
-	wchar_t* original = g_origBotNameLocalizeFind
-		? g_origBotNameLocalizeFind(ecx, token) : nullptr;
-	if (!g_botNameRuntimeActive || !g_optClientBotNames) return original;
-	const int role = BotNameRoleFromLocalizeToken(token);
-	if (role < 0 || !g_clientBotNames[role][0]) return original;
-	// client.dll itself only takes this localization-token branch for survivor
-	// BOT names. Human teammate panels take the network player-name branch.
-	g_botNameLocalizeHitMask.fetch_or(1u << role, std::memory_order_relaxed);
-	return g_clientBotNames[role];
-}
-
-static bool BotNameEnsureLocalizeHook() {
-	if (g_botNameLocalizeVtable && g_origBotNameLocalizeFind
-		&& PtrCommitted(g_botNameLocalizeVtable))
-		return true; // installed, or another compatible module chained after us
-	const DWORD now = GetTickCount();
-	if (g_botNameHookRetryAt && (LONG)(now - g_botNameHookRetryAt) < 0)
-		return false;
-	g_botNameHookRetryAt = now + 1000u;
-	void* localize = GetIface("vgui2.dll", "VGUI_Localize005");
-	if (!localize || !IfaceAlive(localize)) return false;
-	void** vt = *(void***)localize;
-	if (!vt || !PtrCommitted(&vt[kBotNameLocalizeFindVmt])) return false;
-	if (g_botNameLocalizeVtable || g_origBotNameLocalizeFind) return false;
-	void* original = vt[kBotNameLocalizeFindVmt];
-	if (!original || !IsExec(original) || original == (void*)&Hooked_BotNameLocalizeFind)
-		return false;
-	void* previous = nullptr;
-	if (!VtProtectWrite(&vt[kBotNameLocalizeFindVmt],
-		(void*)&Hooked_BotNameLocalizeFind, &previous)) return false;
-	if (!previous || !IsExec(previous) || previous == (void*)&Hooked_BotNameLocalizeFind) {
-		VtProtectWrite(&vt[kBotNameLocalizeFindVmt], original, nullptr);
-		return false;
-	}
-	g_botNameLocalizeVtable = vt;
-	g_origBotNameLocalizeFind = (BotNameLocalizeFindFn)previous;
-	g_botNameHookRetryAt = 0;
-	Log("bot names: VGUI_Localize005::Find hook installed orig=%p slot=%d",
-		previous, kBotNameLocalizeFindVmt);
-	return true;
-}
-
-static void BotNameRuntimeStop() {
-	g_botNameLocalizeHitMask.store(0, std::memory_order_relaxed);
-	g_botNameReportedHitMask = 0;
-	g_botNameHookRetryAt = 0;
-	bool restored = false;
-	if (g_botNameLocalizeVtable && g_origBotNameLocalizeFind) {
-		void** slot = &g_botNameLocalizeVtable[kBotNameLocalizeFindVmt];
-		if (PtrCommitted(slot) && *slot == (void*)&Hooked_BotNameLocalizeFind)
-			restored = VtProtectWrite(slot, (void*)g_origBotNameLocalizeFind, nullptr);
-	}
-	// If another platform chained after us, its original still points at our
-	// transparent callback. Keep the trampoline valid instead of breaking it.
-	if (restored || !g_botNameLocalizeVtable || !PtrCommitted(g_botNameLocalizeVtable)) {
-		g_botNameLocalizeVtable = nullptr;
-		g_origBotNameLocalizeFind = nullptr;
-	}
-	Log("bot names: runtime stopped restored=%d chained=%d", restored ? 1 : 0,
-		g_origBotNameLocalizeFind ? 1 : 0);
-}
-
-static void BotNameRuntimePump() {
-	const bool wanted = BotNameHasCustomValue();
-	if (!wanted) {
-		if (g_botNameRuntimeActive) {
-			g_botNameRuntimeActive = false;
-			BotNameRuntimeStop();
-		}
-		return;
-	}
-	if (!g_botNameRuntimeActive) g_botNameRuntimeActive = true;
-	if (!BotNameEnsureLocalizeHook()) return;
-	const uint32_t hits = g_botNameLocalizeHitMask.load(std::memory_order_relaxed);
-	if (hits != g_botNameReportedHitMask) {
-		g_botNameReportedHitMask = hits;
-		Log("bot names: stock localization replacement hit mask=0x%02X", hits);
-	}
-}
-
-static void* LocalPlayGetGlobals() {
-	void* pim = GetIface("server.dll", "PlayerInfoManager002");
-	if (!pim || !IfaceAlive(pim)) return nullptr;
-	using Fn = void*(__thiscall*)(void*);
-	auto fn = (Fn)VGet(pim, 1);
-	if (!fn || !IsExec((void*)fn)) return nullptr;
-	return fn(pim);
-}
-
-static void* LocalPlayServerGameEnts() {
-	void* sge = GetIface("server.dll", "ServerGameEnts001");
-	return (sge && IfaceAlive(sge)) ? sge : nullptr;
-}
-
-static void* LocalPlayEdictToEntity(void* edict) {
-	if (!edict || !PtrCommitted(edict)) return nullptr;
-	void* sge = LocalPlayServerGameEnts();
-	if (!sge) return nullptr;
-	using Fn = void*(__thiscall*)(void*, void*);
-	auto fn = (Fn)VGet(sge, 4); // EdictToBaseEntity
-	if (!fn || !IsExec((void*)fn)) return nullptr;
-	void* ent = fn(sge, edict);
-	return (ent && PtrCommitted(ent)) ? ent : nullptr;
-}
-
-static void* LocalPlayEntityToEdict(void* ent) {
-	if (!ent || !PtrCommitted(ent)) return nullptr;
-	void* sge = LocalPlayServerGameEnts();
-	if (!sge) return nullptr;
-	using Fn = void*(__thiscall*)(void*, void*);
-	auto fn = (Fn)VGet(sge, 3); // BaseEntityToEdict
-	if (!fn || !IsExec((void*)fn)) return nullptr;
-	void* ed = fn(sge, ent);
-	return (ed && PtrCommitted(ed)) ? ed : nullptr;
-}
-
-// Listen-host server player only. Never guess stride/offset — that corrupted Charger AI.
-static void* LocalPlayServerPlayer(int idx) {
-	if (idx < 1 || idx > 64) return nullptr;
-	uint8_t* g = (uint8_t*)LocalPlayGetGlobals();
-	if (!g || !PtrCommitted(g + kGlobalsPEdictsOff + 4)) return nullptr;
-	uint8_t* arr = *(uint8_t**)(g + kGlobalsPEdictsOff);
-	if (!arr || !PtrCommitted(arr)) {
-		static bool once = false;
-		if (!once) { once = true; Log("localplay: pEdicts null @+0x%X", kGlobalsPEdictsOff); }
-		return nullptr;
-	}
-	void* ed = arr + idx * kEdictStride;
-	if (!PtrCommitted(ed)) return nullptr;
-	void* ent = LocalPlayEdictToEntity(ed);
-	if (!ent) return nullptr;
-	// Cross-check: entity's edict pointer and BaseEntityToEdict must match.
-	void* edFromEnt = nullptr;
-	if (PtrCommitted((uint8_t*)ent + kEntEdictOff))
-		edFromEnt = *(void**)((uint8_t*)ent + kEntEdictOff);
-	void* edRound = LocalPlayEntityToEdict(ent);
-	if (edFromEnt != ed && edRound != ed) {
-		static int s_bad = 0;
-		if (s_bad++ < 5)
-			Log("localplay: server player reject idx=%d ed=%p ent=%p fromEnt=%p round=%p",
-				idx, ed, ent, edFromEnt, edRound);
-		return nullptr;
-	}
-	void** vt = *(void***)ent;
-	if (!vt || !IsExec(vt[kSpawnVmt]) || !IsExec(vt[kSetModelVmt]))
-		return nullptr;
-	static bool s_ok = false;
-	if (!s_ok) {
-		s_ok = true;
-		Log("localplay: server player ok idx=%d ent=%p pEdicts=%p stride=%d",
-			idx, ent, (void*)arr, kEdictStride);
-	}
-	return ent;
-}
-
-static void* LocalPlayEngineServer() {
-	void* es = GetIface("engine.dll", "VEngineServer022");
-	if (!es) es = GetIface("engine.dll", "VEngineServer021");
-	return (es && IfaceAlive(es)) ? es : nullptr;
-}
-
-
-static bool LocalPlayIsModelPrecached(const char* model) {
-	if (!model || !model[0]) return false;
-	void* es = LocalPlayEngineServer();
-	if (!es) return false;
-	using Fn = bool(__thiscall*)(void*, const char*);
-	auto fn = (Fn)VGet(es, kEngIsModelPrecached);
-	if (!fn || !IsExec((void*)fn)) return false;
-	return fn(es, model);
-}
-
-static bool LocalPlayPrecacheModel(const char* model) {
-	if (!model || !model[0]) return false;
-	void* es = LocalPlayEngineServer();
-	if (!es) return false;
-	if (LocalPlayIsModelPrecached(model)) return true;
-	using Fn = int(__thiscall*)(void*, const char*, bool);
-	auto fn = (Fn)VGet(es, kEngPrecacheModel);
-	if (!fn || !IsExec((void*)fn)) return false;
-	const int idx = fn(es, model, false);
-	Log("localplay: PrecacheModel '%s' -> %d", model, idx);
-	return idx > 0 || LocalPlayIsModelPrecached(model);
-}
-
-void LocalPlayPrecacheAllSurvivors(const char* why) {
-	if (!g_optLocalCharChange) return;
-	static const char* kModels[] = {
-		"models/survivors/survivor_gambler.mdl",
-		"models/survivors/survivor_producer.mdl",
-		"models/survivors/survivor_coach.mdl",
-		"models/survivors/survivor_mechanic.mdl",
-		"models/survivors/survivor_namvet.mdl",
-		"models/survivors/survivor_teenangst.mdl",
-		"models/survivors/survivor_biker.mdl",
-		"models/survivors/survivor_manager.mdl",
-	};
-	static bool s_doneThisMap = false;
-	static DWORD s_lastTry = 0;
-	const DWORD now = GetTickCount();
-	// Once per map is enough; IsModelPrecached still costs if we spam every Listen pump.
-	if (s_doneThisMap && why && strcmp(why, "force") != 0 && strcmp(why, "char-menu") != 0)
-		return;
-	if (why && strcmp(why, "levelinit") == 0)
-		s_doneThisMap = false;
-	if (now - s_lastTry < 500 && why && strcmp(why, "force") != 0)
-		return;
-	s_lastTry = now;
-	ListenLocalCvarWriteInt("precache_all_survivors", 1);
-	int ok = 0, did = 0;
-	for (int i = 0; i < 8; ++i) {
-		if (LocalPlayIsModelPrecached(kModels[i])) { ++ok; continue; }
-		if (LocalPlayPrecacheModel(kModels[i])) { ++ok; ++did; }
-	}
-	if (ok >= 8) s_doneThisMap = true;
-	Log("localplay: survivor precache (%s) ok=%d/8 newly=%d", why ? why : "?", ok, did);
-}
-
-static void LocalPlayRememberChar(int prop, const char* model, const wchar_t* name) {
-	g_charWantProp = prop;
-	g_charWantModel[0] = 0;
-	g_charWantName[0] = 0;
-	if (model && model[0])
-		strncpy_s(g_charWantModel, model, _TRUNCATE);
-	if (name && name[0])
-		wcsncpy_s(g_charWantName, name, _TRUNCATE);
-}
-
-static void LocalPlayScheduleCharReapply() {
-	const DWORD now = GetTickCount();
-	g_charReapplyAt = now + 80;
-	g_charReapplyAt2 = now + 450;
-}
-
-// Apply to a survivor player index (local human or the idle bot that replaced them).
-static bool LocalPlayChangeSurvivorAt(int idx, int prop, const char* model, const wchar_t* name, bool tip) {
-	if (!ListenDetectHost()) return false;
-	if (!g_optLocalCharChange) {
-		if (tip) LocalPlayHpShow(UiText(UiId::Text_2823cc4e, L"换人物未开启（本地服页先打开开关）"));
-		return false;
-	}
-	LocalPlayResolveClientProps();
-	if (idx < 1) {
-		Log("localplay: change survivor bad idx");
-		return false;
-	}
-	void* ce = EntGet(idx);
-	if (!EntReadable(ce) || g_offTeam < 0 || *(int*)((uint8_t*)ce + g_offTeam) != 2) {
-		Log("localplay: change survivor needs survivor team idx=%d", idx);
-		if (tip) LocalPlayHpShow(UiText(UiId::Text_eacb30f9, L"换人物失败：需要生还者"));
-		return false;
-	}
-	// Windows: Zoey prop index crashes — use Rochelle prop with Zoey model (plugin default).
-	int useProp = prop;
-	if (prop == 5) useProp = 1; // ZOEY -> ROCHELLE prop
-
-	void* se = LocalPlayServerPlayer(idx);
-	if (!se) {
-		Log("localplay: change survivor no server ent idx=%d", idx);
-		if (tip) LocalPlayHpShow(UiText(UiId::Text_f934ffe3, L"换人物失败：找不到服务器实体"));
-		return false;
-	}
-
-	// Client RecvProp offset works on CLIENT entity only (arms/icon prediction).
-	if (g_offSurvivorCharacter >= 0 && g_offSurvivorCharacter <= 0x4000) {
-		int* cslot = (int*)((uint8_t*)ce + g_offSurvivorCharacter);
-		if (PtrCommitted(cslot)) {
-			const int clientCur = *cslot;
-			*cslot = useProp;
-			// Find matching field on SERVER entity (same value 0–7).
-			if (g_offSurvCharServer < 0 && clientCur >= 0 && clientCur <= 7) {
-				int best = -1, bestDist = 0x7fffffff;
-				for (int off = 0x800; off < 0x4800; off += 4) {
-					int* p = (int*)((uint8_t*)se + off);
-					if (!PtrCommitted(p)) continue;
-					if (*p != clientCur) continue;
-					int d = off - g_offSurvivorCharacter;
-					if (d < 0) d = -d;
-					if (d < bestDist) { bestDist = d; best = off; }
-				}
-				if (best >= 0) {
-					g_offSurvCharServer = best;
-					Log("localplay: server survChar off=%d (clientRecv=%d cur=%d)",
-						best, g_offSurvivorCharacter, clientCur);
-				} else {
-					Log("localplay: server survChar scan miss clientCur=%d", clientCur);
-				}
-			}
-		}
-	}
-	if (g_offSurvCharServer >= 0) {
-		int* sslot = (int*)((uint8_t*)se + g_offSurvCharServer);
-		if (PtrCommitted(sslot))
-			*sslot = useProp;
-	}
-
-	if (model && model[0]) {
-		if (!LocalPlayPrecacheModel(model)) {
-			Log("localplay: model not precached '%s'", model);
-			if (tip) LocalPlayHpShow(UiText(UiId::Text_9a80a557, L"换人物失败：模型未预缓存（关功能重进图后再开）"));
-			return false;
-		}
-		using SetModelFn = void(__thiscall*)(void*, const char*);
-		auto sm = (SetModelFn)VGet(se, kSetModelVmt);
-		if (sm && IsExec((void*)sm))
-			sm(se, model);
-		else {
-			Log("localplay: SetModel missing vmt=%d", kSetModelVmt);
-			if (tip) LocalPlayHpShow(UiText(UiId::Text_93ccfd7d, L"换人物失败：SetModel不可用"));
-			return false;
-		}
-	}
-	Log("localplay: survivor idx=%d -> prop=%d/%d model=%s se=%p soff=%d",
-		idx, prop, useProp, model ? model : "?", se, g_offSurvCharServer);
-	if (tip && name && name[0]) {
-		wchar_t tipBuf[96]{};
-		swprintf_s(tipBuf, 96, UiText(UiId::Text_3f0ac02e, L"已切换人物：%s"), name);
-		LocalPlayHpShow(tipBuf);
-	}
-	return true;
-}
-
-static void LocalPlayChangeSurvivor(int prop, const char* model, const wchar_t* name) {
-	LocalPlayRememberChar(prop, model, name);
-	LocalPlayChangeSurvivorAt(EngLocal(), prop, model, name, true);
-}
-
-static int LocalPlayCharacterFromToken(const char* token) {
-	if (!token || !token[0]) return -1;
-	for (int i = 0; i < (int)(sizeof(kLocalPlayChars) / sizeof(kLocalPlayChars[0])); ++i) {
-		if (!_stricmp(token, kLocalPlayChars[i].setting)) return i;
-	}
-	if (!_stricmp(token, "n")) return 0;
-	if (!_stricmp(token, "r")) return 1;
-	if (!_stricmp(token, "c")) return 2;
-	if (!_stricmp(token, "e")) return 3;
-	if (!_stricmp(token, "b")) return 4;
-	if (!_stricmp(token, "z")) return 5;
-	if (!_stricmp(token, "f")) return 6;
-	if (!_stricmp(token, "l")) return 7;
-	return -1;
-}
-
-static void LocalPlayQueueCharacter(int character) {
-	if (!g_optLocalCharChange || character < 0 || character > 8) return;
-	g_charCommandPending.store(character, std::memory_order_release);
-}
-
-static void LocalPlayOnPlayerSay(void* ev) {
-	if (!ev || !g_optLocalCharChange) return;
-	const int userId = EvInt(ev, "userid", 0);
-	if (userId <= 0 || g_localUserId <= 0 || userId != g_localUserId) return;
-	const char* text = EvStr(ev, "text", "");
-	if (!text || text[0] != '!') return;
-	if (!_stricmp(text, "!csm")) {
-		LocalPlayQueueCharacter(8);
-		return;
-	}
-	if (text[1] && !text[2])
-		LocalPlayQueueCharacter(LocalPlayCharacterFromToken(text + 1));
-}
-
-static void LocalPlayPumpCharacterCommand() {
-	const int character = g_charCommandPending.exchange(-1, std::memory_order_acq_rel);
-	if (character < 0) return;
-	if (!g_optLocalCharChange || !ListenDetectHost() || !EngInGame()) return;
-	if (character == 8) {
-		MenuReturnReset();
-		g_menuVisible = true;
-		g_menuPage = kMenuPageLocalCharacterHub;
-		g_menuSub = 0;
-		MenuMarkDirty();
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-	if (character >= (int)(sizeof(kLocalPlayChars) / sizeof(kLocalPlayChars[0]))) return;
-	const LocalPlayCharPick& pick = kLocalPlayChars[character];
-	LocalPlayChangeSurvivor(pick.prop, pick.model, pick.name);
-}
-
-static void LocalPlayTickCharPersist() {
-	if (!g_optLocalCharChange || g_charWantProp < 0 || !g_charWantModel[0]) return;
-	if (!g_listenHost.load(std::memory_order_relaxed) || !EngInGame()) return;
-	const DWORD now = GetTickCount();
-	auto fire = [&](DWORD* slot) {
-		if (!*slot || now < *slot) return;
-		*slot = 0;
-		const int local = EngLocal();
-		if (local < 1) return;
-		void* ce = EntGet(local);
-		// Don't touch while idle/spectating — avoids hitching go_afk / takeover.
-		if (!EntReadable(ce) || g_offTeam < 0 || *(int*)((uint8_t*)ce + g_offTeam) != 2)
-			return;
-		LocalPlayChangeSurvivorAt(local, g_charWantProp, g_charWantModel, nullptr, false);
-	};
-	fire(&g_charReapplyAt);
-	fire(&g_charReapplyAt2);
-}
-
-static void LocalPlayOnCharBotSwap(void* ev, bool playerTookBot) {
-	if (!ev || !g_optLocalCharChange || g_charWantProp < 0 || !g_charWantModel[0]) return;
-	if (!g_listenHost.load(std::memory_order_relaxed)) return;
-	RefreshLocalUserId();
-	const int playerUid = EvInt(ev, "player");
-	if (g_localUserId > 0 && playerUid > 0 && playerUid != g_localUserId)
-		return;
-	// Idle (player_bot_replace): do NOT SetModel here — that hitch made go_afk feel sluggish.
-	// Takeover (bot_player_replace): engine restores stock character — re-apply after settle.
-	if (playerTookBot) {
-		LocalPlayScheduleCharReapply();
-		Log("localplay: bot_player_replace -> reapply char prop=%d", g_charWantProp);
-	}
-}
-
-static void LocalPlayOnRoundBoundary(bool start) {
-	if (start) {
-		LocalPlayResetHpLives();
-		memset(g_witchId, 0, sizeof(g_witchId));
-		memset(g_witchFxPosValid, 0, sizeof(g_witchFxPosValid));
-		g_witchCur = 0;
-	}
-	StaggerHudClear();
-	WorldTankPredictClear();
-}
-
-static void LocalPlayHpShow(const wchar_t* text) {
-	if (!text || !text[0]) return;
-	wcsncpy(g_hpTipLine, text, 159);
-	g_hpTipLine[159] = 0;
-	g_hpTipUntil = GetTickCount() + 2200;
-}
-
-
-
-
-
-
-static bool WitchFxCacheOrigin(int slot, int id) {
-	if (slot < 0 || slot >= 8 || id <= 0 || g_offOriginCommon < 0 || g_offOriginCommon > 0x4000)
-		return false;
-	void* e = EntGet(id);
-	if (!EntReadable(e)) return false;
-	float* o = (float*)((uint8_t*)e + g_offOriginCommon);
-	if (!PtrCommitted(o) || !(o[0] == o[0]) || !(o[1] == o[1]) || !(o[2] == o[2])) return false;
-	g_witchFxPos[slot][0] = o[0];
-	g_witchFxPos[slot][1] = o[1];
-	g_witchFxPos[slot][2] = o[2] + 40.f;
-	g_witchFxPosValid[slot] = true;
-	return true;
-}
-
-static int LocalPlayEnsureWitchSlot(int id) {
-	if (id <= 0) return -1;
-	for (int i = 0; i < 8; ++i) {
-		if (g_witchId[i] == id)
-			return i;
-	}
-	int slot = -1;
-	for (int i = 0; i < 8; ++i) {
-		if (g_witchId[i] <= 0) {
-			slot = i;
-			break;
-		}
-	}
-	if (slot < 0) {
-		slot = g_witchCur;
-		g_witchCur = (g_witchCur + 1) % 8;
-	}
-	g_witchId[slot] = id;
-	g_witchFxPosValid[slot] = false;
-	WitchFxCacheOrigin(slot, id);
-	return slot;
-}
-
-static void LocalPlayOnWitchSpawn(void* ev) {
-	if (!g_optKillFx || !ev) return;
-	int id = EvInt(ev, "witchid");
-	if (id <= 0) id = EvInt(ev, "entityid");
-	if (id <= 0) return;
-	LocalPlayEnsureWitchSlot(id);
-}
-
-
-static void LocalPlayOnWitchKilled(void* ev) {
-	if (!ev) return;
-	const int id = EvInt(ev, "witchid");
-	for (int i = 0; i < 8; ++i) {
-		if (g_witchId[i] == id) {
-			g_witchId[i] = 0;
-			g_witchFxPosValid[i] = false;
-		}
-	}
-}
-
 
 using StaggerActivityFn = int(__thiscall*)(void*, int);
 StaggerActivityFn g_staggerActivityFn = nullptr;
@@ -5008,31 +4327,6 @@ void StaggerHudResolveActivityFn() {
 // Surface + W2S only. No AnimOverlay ABI. Punch gestures use proven m_NetGesture* Recv.
 // No Present/D3D, no rock-notice coupling.
 // Client/world damage numbers → skeeto_client_dmg_num.cpp
-
-void LocalPlayRestore(const char* why) {
-	g_offSurvCharServer = -1;
-	g_charCommandPending.store(-1, std::memory_order_release);
-	// HP bar is client UX now — do not clear it when leaving listen-host localplay.
-	g_hpTipUntil = 0;
-	g_hpTipLine[0] = 0;
-	if (why && why[0])
-		Log("localplay: restored (%s)", why);
-}
-
-void LocalPlaySync(const char* why) {
-	if (!ListenDetectHost()) {
-		LocalPlayRestore(why ? why : "not-host");
-		return;
-	}
-	if (!LocalPlayOptsWanted()) {
-		LocalPlayRestore("opts-off");
-		return;
-	}
-	LocalPlayResolveClientProps();
-	Log("localplay: sync (%s) char=%d",
-		why ? why : "?", g_optLocalCharChange ? 1 : 0);
-}
-
 
 static int ListenReadAirAccel() {
 	void* var = CvarFind("sv_airaccelerate");
@@ -5190,7 +4484,7 @@ void SilentSiClear(bool suppressExisting) {
 	g_silentSiSuppressExistingOnce = suppressExisting;
 }
 
-static void SilentSiOnPlayerSpawn(void* ev) {
+void SilentSiOnPlayerSpawn(void* ev) {
 	if (!ev || !g_optClientSilentSi || !SkeetoFeaturesOn()) return;
 	const int userId = EvInt(ev, "userid", 0);
 	if (userId <= 0) return;
@@ -7114,10 +6408,8 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 
 	if (g_run.load(std::memory_order_relaxed))
 		BotNameRuntimePump();
-	else if (g_botNameRuntimeActive) {
-		g_botNameRuntimeActive = false;
+	else
 		BotNameRuntimeStop();
-	}
 	// Main-menu background pass is absent from the disabled hot path. The original
 	// BIK-only panel is only hooked while the feature is actually enabled.
 	const bool backgroundPaint = g_optBackgroundEngine
@@ -9231,17 +8523,12 @@ static const wchar_t* CrashGuardStateName(int state) {
 
 static void CrashGuardFormatState(int state, bool protectionWarning, wchar_t* output, size_t capacity);
 static bool LocalBugTeleport();
-static void LocalPlaySetCharChangeEnabled(bool enabled, const char* why);
 static const wchar_t* CacheOffloadStateName(skeeto_cache::Status status);
 void CrashGuardMenuFormatState(int state, bool protectionWarning, wchar_t* output, size_t capacity) {
 	CrashGuardFormatState(state, protectionWarning, output, capacity);
 }
 bool LocalListenMenuTeleportBug() { return LocalBugTeleport(); }
-void LocalListenMenuPickCharacter(int digit) {
-	if (digit < 1 || digit > 8) return;
-	const LocalPlayCharPick& c = kLocalPlayChars[digit - 1];
-	LocalPlayChangeSurvivor(c.prop, c.model, c.name);
-}
+void LocalListenMenuPickCharacter(int digit) { LocalPlayMenuPickCharacter(digit); }
 void LocalListenMenuSetCharChange(bool enabled) { LocalPlaySetCharChangeEnabled(enabled, "char-menu"); }
 const char* ParrySoundMenuDisplayName() { return ParrySoundDisplayName(); }
 const wchar_t* CacheOffloadMenuStateName(skeeto_cache::Status status) { return CacheOffloadStateName(status); }
@@ -9993,7 +9280,7 @@ static float g_adrenEndLocal = 0.f;
 static float g_adrenDurLocal = 15.f;
 
 // Event thread / HandleEvent only. Paint consumes via AdrenHudSample.
-static void AdrenHudOnLocalUsed() {
+void AdrenHudOnLocalUsed() {
 	g_adrenRefresh = true;
 }
 
@@ -10635,7 +9922,7 @@ static void HazHudOnSpitBurst() {
 	g_hazZones[0].end = now + kDefaultSpitDuration;
 }
 
-static void HazHudOnSpitterDeath(void* ev) {
+void HazHudOnSpitterDeath(void* ev) {
 	if (!g_optHazSpitter || !ev) return;
 	bool spitter = false;
 	const int uid = EvInt(ev, "userid");
@@ -15183,25 +14470,6 @@ static void SkCmd_XhairToggle(int* cmd) {
 	ConEcho(value ? "[Skeeto] Crosshairs: HIDDEN" : "[Skeeto] Crosshairs: SHOWN");
 }
 
-static void LocalPlaySetCharChangeEnabled(bool enabled, const char* why) {
-	g_optLocalCharChange = enabled;
-	if (enabled) {
-		if (EngInGame() && ListenDetectHost())
-			LocalPlayPrecacheAllSurvivors(why ? why : "char-enable");
-		return;
-	}
-	static const char* kPrecache[] = { "precache_all_survivors", nullptr };
-	static const char* kPrecacheOff[] = { "precache_all_survivors", nullptr };
-	ListenLocalRestoreNamed(kPrecacheOff);
-	ListenLocalSnapForget("precache_all_survivors");
-	g_charCommandPending.store(-1, std::memory_order_release);
-	g_charWantProp = -1;
-	g_charWantModel[0] = 0;
-	g_charWantName[0] = 0;
-	g_charReapplyAt = 0;
-	g_charReapplyAt2 = 0;
-}
-
 static void SkCmd_CharacterChangeToggle(int* cmd) {
 	bool value = false;
 	if (!SkCmdToggleOrSet(cmd, g_optLocalCharChange, &value)) {
@@ -15420,51 +14688,6 @@ static void EnsureDefaultMenuBind() {
 	Log("menu: first-run bind [ \"skeeto_menu\"");
 }
 
-bool BotNameApplyClipboard(int role) {
-	if (role < 0 || role >= kBotNameCount) return false;
-	g_botNameMenuStatus[0] = 0;
-	if (!IsClipboardFormatAvailable(CF_UNICODETEXT)) {
-		wcscpy_s(g_botNameMenuStatus, 128, UiText(UiId::Text_65749871, L"应用失败：剪贴板里没有 Unicode 文本。"));
-		return false;
-	}
-	if (!OpenClipboard(g_gameHwnd && IsWindow(g_gameHwnd) ? g_gameHwnd : nullptr)) {
-		wcscpy_s(g_botNameMenuStatus, 128, UiText(UiId::Text_b8a3b333, L"应用失败：剪贴板正被其它程序占用，请稍后重试。"));
-		return false;
-	}
-	bool ok = false;
-	HANDLE data = GetClipboardData(CF_UNICODETEXT);
-	if (data) {
-		const SIZE_T bytes = GlobalSize(data);
-		const wchar_t* src = (const wchar_t*)GlobalLock(data);
-		if (src && bytes >= sizeof(wchar_t)) {
-			const size_t maxUnits = bytes / sizeof(wchar_t);
-			size_t n = 0;
-			while (n < maxUnits && src[n]) ++n;
-			if (n < maxUnits && n < 64) {
-				wchar_t temp[64]{};
-				wmemcpy(temp, src, n);
-				temp[n] = 0;
-				ok = BotNameAssignWideValue(role, temp);
-			}
-		}
-		if (src) GlobalUnlock(data);
-	}
-	CloseClipboard();
-	if (!ok) {
-		wcscpy_s(g_botNameMenuStatus, 128,
-			UiText(UiId::Text_05083e40, L"应用失败：名字不能为空或换行，且不能超过 23 个字符。"));
-		return false;
-	}
-	SaveSettings();
-	if (g_optClientBotNames)
-		swprintf_s(g_botNameMenuStatus, 128, UiText(UiId::Text_e4cd9534, L"已保存并启用：%s"), g_clientBotNames[role]);
-	else
-		swprintf_s(g_botNameMenuStatus, 128, UiText(UiId::Text_7756922c, L"已保存：%s。总开关关闭，当前不会替换。"), g_clientBotNames[role]);
-	Log("bot names: clipboard applied role=%s enabled=%d", kBotNameDefs[role].setting,
-		g_optClientBotNames ? 1 : 0);
-	return true;
-}
-
 static void MenuProcessKeyImpl(int digit) {
 	if (!g_menuVisible) return;
 	MenuSubSync();
@@ -15634,7 +14857,7 @@ void NoticeHudClampTankRockNoticeMs() {
 	ClampTankRockNoticeHud();
 }
 
-static void TankRockNoticeClearUser(int userId) {
+void TankRockNoticeClearUser(int userId) {
 	if (userId <= 0) return;
 	for (int i = 0; i < kTankRockNoticeMax; ++i) {
 		if (g_tankRockNotice[i].userId == userId)
@@ -15781,7 +15004,7 @@ static void TankRockNoticeArmUser(int userId) {
 	TankRockNoticeFill(g_tankRockNotice[oldest], userId, now, until);
 }
 
-static void TankRockNoticeOnAbilityUse(void* ev) {
+void TankRockNoticeOnAbilityUse(void* ev) {
 	if (!g_optTankRockNotice || !ev) return;
 	const char* ability = EvStr(ev, "ability");
 	if (!ability || strcmp(ability, "ability_throw") != 0) return;
@@ -15789,7 +15012,7 @@ static void TankRockNoticeOnAbilityUse(void* ev) {
 }
 
 
-static void TankRockNoticeOnRockKilled() {
+void TankRockNoticeOnRockKilled() {
 	if (!g_optTankRockNotice) return;
 	if (TankRockNoticeLiveCount() == 1)
 		TankRockNoticeClear();
@@ -16660,7 +15883,7 @@ static void SktUiWatchScreen() {
 
 // TankSpawn/Horde notice → skeeto_tank_notice_hud.cpp
 
-static void FinaleRescueHudStart(const char* eventName) {
+void FinaleRescueHudStart(const char* eventName) {
 	if (!g_optFinaleRescueHud || !SkeetoFeaturesOn()) return;
 	if (g_finaleRescueActive) return;
 	g_finaleRescueActive = true;
@@ -16671,7 +15894,7 @@ static void FinaleRescueHudStart(const char* eventName) {
 	Log("finale rescue HUD start event=%s", eventName ? eventName : "?");
 }
 
-static void FinaleRescueHudOnTankSpawn() {
+void FinaleRescueHudOnTankSpawn() {
 	if (!g_finaleRescueActive || g_finaleRescueVehicleReady) return;
 	const DWORD now = GetTickCount();
 	if (g_finaleTankNodeCount < kFinaleTankNodeMax)
@@ -16680,7 +15903,7 @@ static void FinaleRescueHudOnTankSpawn() {
 		(unsigned long)((now >= g_finaleRescueT0) ? (now - g_finaleRescueT0) / 1000 : 0));
 }
 
-static void FinaleRescueHudOnVehicleReady() {
+void FinaleRescueHudOnVehicleReady() {
 	if (!g_finaleRescueActive) return;
 	g_finaleRescueVehicleReady = true;
 	g_finaleRescueVehicleAt = GetTickCount();
@@ -18621,26 +17844,6 @@ void FxHpCsEnsure() {
 	g_fxHpCsInit = true;
 }
 
-enum { kDamageEventQueueMax = 64 };
-struct DamageEventRecord { DWORD sampledAt; unsigned epoch; int victimUserId; int attackerEntId; int damage; bool siDeath = false; };
-static DamageEventRecord g_damageEvents[kDamageEventQueueMax]{};
-int g_damageEventCount = 0;
-std::atomic_bool g_damageEventsPending{false};
-static bool FeedbackFriendlyDamageEventAllowed(int localEnt,int localTeam,int victimEnt,int victimTeam,int attackerEnt,int damage){
- return localTeam==2&&attackerEnt==localEnt&&skeeto_damage::IsFriendlyFireDamage(victimEnt,victimTeam,attackerEnt,localTeam,damage);
-}
-static bool DamageEventQueueWanted(){return g_optFf||g_optWorldFriendlyFire||g_optWorldFriendlyFireDmgNum||g_optDamageSourceHud||g_optFriendlyFireHud||g_chapStatsSettings.enabled;}
-bool DamageEventQueuePending(){return g_damageEventsPending.load(std::memory_order_acquire);}
-static void EnqueueDamageEvent(void* ev, bool siDeath = false){
- if(g_optPauseSampling||(siDeath ? !g_optClientDmgNum : !DamageEventQueueWanted())||!ev)return;DamageEventRecord r{};r.sampledAt=GetTickCount();
- r.victimUserId=EvInt(ev,"userid",0);r.attackerEntId=EvInt(ev,"attackerentid",0);r.damage=EvInt(ev,"dmg_health",0);
- r.siDeath=siDeath;
- if(r.victimUserId<=0||(!siDeath&&(r.attackerEntId<0||r.attackerEntId>=2048||r.damage<=0)))return;
- FxHpCsEnsure();EnterCriticalSection(&g_fxHpCs);
- if(g_damageEventCount<kDamageEventQueueMax){r.epoch=g_feedbackQueueEpoch.load(std::memory_order_relaxed);g_damageEvents[g_damageEventCount++]=r;g_damageEventsPending.store(true,std::memory_order_release);}
- LeaveCriticalSection(&g_fxHpCs);
-}
-
 
 static void ResolveNetvars() {
 	void* bc = GetIface("client.dll", "VClient016");
@@ -19732,101 +18935,6 @@ static void ElimCkptPaintPump() {
 
 
 
-static bool DamageEventReadTeam(int ent, int* team) {
-	if (!team || ent <= 0 || ent > 64 || g_offTeam < 0 || g_offTeam > 0x4000) return false;
-	void* player = EntGet(ent);
-	if (!EntReadable(player)) return false;
-	int* field = (int*)((uint8_t*)player + g_offTeam);
-	if (!PtrCommitted(field)) return false;
-	*team = *field;
-	return true;
-}
-
-void DrainDamageEventQueue(bool allowChapterSettle) {
-	if (!allowChapterSettle && g_engine && SkeetoFeaturesOn()
-		&& (!EngInGame() || EngDrawingLoading())) return;
-	DamageEventRecord events[kDamageEventQueueMax]{};
-	FxHpCsEnsure();
-	EnterCriticalSection(&g_fxHpCs);
-	int count = g_damageEventCount;
-	if (count > kDamageEventQueueMax) count = kDamageEventQueueMax;
-	if (count > 0)
-		memcpy(events, g_damageEvents, sizeof(DamageEventRecord) * (size_t)count);
-	g_damageEventCount = 0;
-	g_damageEventsPending.store(false, std::memory_order_release);
-	LeaveCriticalSection(&g_fxHpCs);
-	if (count <= 0 || !g_engine || !SkeetoFeaturesOn()) return;
-
-	const DWORD now = GetTickCount();
-	const int localEnt = EngLocal();
-	int localTeam = -1;
-	DamageEventReadTeam(localEnt, &localTeam);
-	for (int i = 0; i < count; ++i) {
-		const DamageEventRecord& event = events[i];
-		if (event.epoch != g_feedbackQueueEpoch.load(std::memory_order_relaxed)) continue;
-		if ((DWORD)(now - event.sampledAt) > 5000u) continue;
-		const int victimEnt = EngPlayerForUserID(event.victimUserId);
-		if (victimEnt <= 0 || victimEnt > 64) continue;
-		PlayerInfo victimInfo{};
-		if (!EngPlayerInfo(victimEnt, &victimInfo) || victimInfo.userid != event.victimUserId) continue;
-		int victimTeam = -1;
-        if (event.siDeath) {
-            if (g_optClientDmgNum) ClientUxDmgConfirmDeath(victimEnt);
-            continue;
-        }
-		DamageEventReadTeam(victimEnt, &victimTeam);
-
-		const int attackerEnt = event.attackerEntId;
-		int attackerTeam = -1, attackerUserId = 0;
-		PlayerInfo attackerInfo{};
-		if (attackerEnt > 0 && attackerEnt <= 64
-			&& EngPlayerInfo(attackerEnt, &attackerInfo) && attackerInfo.userid > 0) {
-			attackerUserId = attackerInfo.userid;
-			DamageEventReadTeam(attackerEnt, &attackerTeam);
-		}
-
-		const bool friendlyFire = skeeto_damage::IsFriendlyFireDamage(
-			victimEnt, victimTeam, attackerEnt, attackerTeam, event.damage);
-		if (friendlyFire && g_chapStatsSettings.enabled) {
-			if (attackerUserId > 0) ChapStatsBumpDamage(attackerUserId, event.damage);
-			if (victimInfo.userid > 0) ChapStatsBumpTakenDamage(victimInfo.userid, event.damage);
-		}
-		if (friendlyFire && g_optWorldFriendlyFire && victimEnt == localEnt)
-			WorldNoticeSetFriendlyFire(attackerEnt);
-		if (friendlyFire && g_optFf && attackerEnt == localEnt
-			&& FeedbackLocalSurvivorActive()
-			&& FeedbackFriendlyDamageEventAllowed(localEnt, localTeam, victimEnt,
-				victimTeam, attackerEnt, event.damage)) {
-			float wx = 0.f, wy = 0.f, wz = 0.f;
-			void* victim = EntGet(victimEnt);
-			if (EntReadable(victim) && g_offOrigin >= 0 && g_offOrigin <= 0x4000
-				&& PtrCommitted((uint8_t*)victim + g_offOrigin)) {
-				const float* origin = (const float*)((uint8_t*)victim + g_offOrigin);
-				if (std::isfinite(origin[0]) && std::isfinite(origin[1]) && std::isfinite(origin[2])) {
-					wx = origin[0]; wy = origin[1]; wz = origin[2] + 40.f;
-				}
-			}
-			HitFeedbackFf(event.damage, wx, wy, wz);
-			if (g_hitDetectLogLeft > 0) {
-				--g_hitDetectLogLeft;
-				Log("ff-event attacker=%d victim=%d/%d damage=%d",
-					localEnt, event.victimUserId, victimEnt, event.damage);
-			}
-		}
-		if (g_optDamageSourceHud && skeeto_damage::DamageSourceHudAccepts(
-			g_damageSourceHudMode, localEnt, localTeam, victimEnt, victimTeam,
-			attackerEnt, attackerTeam, event.damage))
-			DamageSourceHudOnEvent(attackerEnt, event.damage);
-		if (skeeto_damage::IsLocalFriendlyFireDamage(localEnt, victimEnt, victimTeam,
-			attackerEnt, attackerTeam, event.damage) && FeedbackLocalSurvivorActive()) {
-			if (g_optWorldFriendlyFireDmgNum) ClientUxDmgOnFriendlyFire(victimEnt, event.damage);
-			if (g_optFriendlyFireHud) FriendlyFireHudOnEvent(victimEnt, event.damage);
-		}
-	}
-}
-
-
-
 // KillStreakIsSpecialName → skeeto_killstreak_hud.cpp
 
 // KillStreakHudOnSpecialDeath → skeeto_killstreak_hud.cpp
@@ -20273,7 +19381,7 @@ static void HandleEvent(void* ev) {
 		return;
 	}
 	if (!strcmp(n, "player_say")) {
-		LocalPlayOnPlayerSay(ev);
+		GameEventsLocalPlayOnPlayerSay(ev);
 	}
 	else if (!strcmp(n, "player_spawn")) {
 		SilentSiOnPlayerSpawn(ev);
@@ -20348,7 +19456,7 @@ static void HandleEvent(void* ev) {
 	else if (!strcmp(n, "charger_charge_end"))
 		WorldNoticeOnChargerCharge(ev, false);
 	else if (!strcmp(n, "witch_spawn")) {
-		LocalPlayOnWitchSpawn(ev);
+		GameEventsLocalPlayOnWitchSpawn(ev);
 		int wid = EvInt(ev, "witchid");
 		if (wid <= 0) wid = EvInt(ev, "entityid");
 		if (wid > 0) g_ckptWitchCachedId = wid;
@@ -20370,7 +19478,7 @@ static void HandleEvent(void* ev) {
 		ScriptExtrasOnWitch(localWitch);
 		OnWitchKillFx(ev);
 		WorldNoticeOnWitchKilled(ev);
-		LocalPlayOnWitchKilled(ev);
+		GameEventsLocalPlayOnWitchKilled(ev);
 		WitchHpHudNoteKilled();
 		KillFeedOnWitchKilled(ev);
 		BossDmgBoardOnWitchKilled(); // atomic stamp; Paint reads checkpoint totals
@@ -20386,7 +19494,7 @@ static void HandleEvent(void* ev) {
 		KillStreakHudClear();
 		ClientUxClearScreenFade();
 		ClientUxClearDelayedSfx();
-		LocalPlayOnRoundBoundary(true);
+		GameEventsLocalPlayOnRoundBoundary(true);
 		ClientUxDmgReset();
 		ClientUxResetHealthCueArms();
 		if (g_optClientNoCorpseSi || g_optClientNoCorpseCi)
@@ -20424,7 +19532,7 @@ static void HandleEvent(void* ev) {
 		KillFeedClear();
 		MateAlertClear();
 		KillStreakHudClear();
-		LocalPlayOnRoundBoundary(false);
+		GameEventsLocalPlayOnRoundBoundary(false);
 		XhairHideNow();
 		RoundTimerOnEnd();
 		FinaleRescueHudClear();
@@ -20541,7 +19649,7 @@ static void HandleEvent(void* ev) {
 	else if (!strcmp(n, "bot_player_replace") || !strcmp(n, "player_bot_replace")) {
 		const int playerUid = EvInt(ev, "player");
 		const int botUid = EvInt(ev, "bot");
-		LocalPlayOnCharBotSwap(ev, n[0] == 'b');
+		GameEventsLocalPlayOnCharBotSwap(ev, n[0] == 'b');
 		TeamHudOnBotSwap(n, playerUid, botUid);
 		IdleSwapHudOnSwapEvent(n, playerUid, botUid);
 		IdleFlashlightOnSwap(n, playerUid, botUid);

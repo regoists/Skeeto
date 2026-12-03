@@ -6,7 +6,7 @@
 #include <Windows.h>
 #include <atomic>
 
-// Bus-owned state still shared with hit-feedback runtime (until SI HP extraction).
+// Bus-owned state still shared with hit-feedback / SI-health runtime.
 
 extern std::atomic<DWORD> g_meleeAttackUntil;
 extern std::atomic<DWORD> g_lastLocalGunImpactAt;
