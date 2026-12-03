@@ -33,6 +33,7 @@
 #include "skeeto_script_extras.h"
 #include "skeeto_tongue_cut.h"
 #include "skeeto_tongue_cut_externs.h"
+#include "skeeto_sound_volume_defs.h"
 #include "skeeto_hold_to_fire.h"
 #include "skeeto_hold_to_fire_externs.h"
 #include "skeeto_tps_aim.h"
@@ -556,8 +557,8 @@ static std::atomic_bool g_mainUiBackgroundOnly{false}; // Temporary display mode
 static bool g_mainUiQuitting=false; // Paint-owned exit presentation.
 static bool g_mainUiBackgroundEsc=false;
 static std::atomic_bool g_mainUiUnderlay{false}; // Background lifecycle may read this owner.
-static void MainUiSetEnabled(bool enabled);
-static void MainUiUseNative();
+void MainUiSetEnabled(bool enabled);
+void MainUiUseNative();
 static void FinaleRescueHudPaint();
 bool VictimWasAirborne(int ve, bool jockey);
 static void TabBoardPaint(bool quiet = false);
@@ -602,7 +603,7 @@ static void BackgroundPaintAfterOriginal();
 static void BackgroundRestoreOriginal();
 static void BackgroundClearHoldPlaceholder();
 static void BackgroundResetHoldBudget();
-static void BackgroundApplyConfig();
+void BackgroundApplyConfig();
 static void BackgroundSyncVolumeFromConVar();
 static void AudioMixerSyncFromConVars();
 void AudioMixerPushConVars();
@@ -675,7 +676,7 @@ static std::atomic<unsigned> g_bloodSplatDue{0};
 static std::atomic<unsigned> g_bloodSplatCooldown{0};
 // Debug log to game-root skeeto.log. Missing ini key = off (old and new users).
 // g_optDebugLog -> skeeto_menu_shell_settings.*
-static bool g_debugLogLaunch = false; // -skeeto_debug only affects this process; never saved to ini.
+bool g_debugLogLaunch = false; // -skeeto_debug only affects this process; never saved to ini.
 bool DebugLogWanted() { return g_optDebugLog || g_debugLogLaunch; }
 // Independent feedback SFX volume (0–100). Multiplies EmitAmbientSound only —
 // does NOT touch engine volume / snd_musicvolume.
@@ -1654,7 +1655,6 @@ bool g_optClientEmptyMagSound = false;// dry-fire cue when mag empty / last roun
 bool g_optClientShellImpact = false;  // shell casing impact (Shell Impact Sounds)
 bool g_optClientClankReload = false;  // mag drop on reload (Clank!)
 // client_*_volume matrix → skeeto_clientux_settings.*
-static constexpr int kSoundVolumeSliderCount = 17;
 int g_soundVolumeMenuSel = 0; // category index across the mixer pages
 int g_soundVolumeAuxSel = -1; // hit / background / safe / last, or none
 static constexpr int kAudioMixerConVarCount = 21; // master + 17 categories + hit + safe + last-man music
@@ -1694,7 +1694,7 @@ int g_gunFeelPreset = 0;
 int g_gunFeelGain = 55;
 bool g_optScorch = false;
 // local_view_roll_* → skeeto_listen_local_settings.*
-static int g_viewRollAdjSel = 0;             // setup page -/+: 0 angle, 1 threshold
+int g_viewRollAdjSel = 0;             // setup page -/+: 0 angle, 1 threshold
 bool g_optFinaleRescueHud = false;    // finale rescue countdown HUD
 bool g_optThrowNoticeHud = false;     // actual networked projectiles; bounded recv queue
 bool g_throwNoticeHudAbs = false;
@@ -1848,7 +1848,7 @@ static int g_finaleHudFontSmTall = 0;
 bool g_optCustomDirectorHud = false;  // our 8-player intensity bars (no vanilla cvar)
 // Main-menu-only Background Engine. Missing config key stays disabled.
 // g_optBackgroundEngine -> skeeto_background_settings.*
-static bool g_optMainMenuUi = false;
+bool g_optMainMenuUi = false;
 // g_optSktCvarRemember -> skeeto_escmenu_settings.*
 // g_optPluginPlatform -> skeeto_menu_shell_settings.*
 static int g_pluginPlatformCmdOverride = -1; // -skeeto_plugin_platform 0/1 for this launch; -1 absent, -2 invalid
@@ -1869,7 +1869,7 @@ static std::atomic_uint g_mainUiServerGeneration{0};
 static bool g_mainUiConfigDirty=false;static DWORD g_mainUiConfigSaveAt=0;
 static DWORD g_mainUiBattleStart=0;static bool g_mainUiBattleCaptured=false;
 static bool g_mainUiBattlePending=false; // successful exit: capture after Paint refreshes presence
-static int g_mainUiAccent = 0;
+int g_mainUiAccent = 0;
 static bool g_mainUiBackdropFollow=false;
 static int g_mainUiBackdropRgb=0;
 static int g_mainUiBackdrop = 0; // 0 = text-only; 100 = original panel opacity.
@@ -1879,12 +1879,12 @@ static int g_mainUiBackdrop = 0; // 0 = text-only; 100 = original panel opacity.
 #include "skeeto_mainui_slot_paint.h"
 #include "skeeto_mainui_home_view.h"
 static int g_mainUiButtonLimit = 256;
-static std::atomic_bool g_mainUiMenuContext{false}; // Published by Paint; worker only reads.
+std::atomic_bool g_mainUiMenuContext{false}; // Published by Paint; worker only reads.
 static std::atomic_bool g_mainUiInputReady{false};
 // background_* persisted keys -> skeeto_background_settings.*
-static void* g_backgroundVolumeVar = nullptr;
-static std::atomic_bool g_backgroundCoreInitialized{false};
-static std::atomic_bool g_backgroundShutdownPending{false};
+void* g_backgroundVolumeVar = nullptr;
+std::atomic_bool g_backgroundCoreInitialized{false};
+std::atomic_bool g_backgroundShutdownPending{false};
 static std::atomic_int g_backgroundPauseRequest{-1}; // console -> Paint: 0 resume, 1 pause, 2 toggle
 static bool g_backgroundScanAttempted = false;
 // Config Override: loose cfg/skeeto_*.cfg + vanilla exec each chapter. Default off.
@@ -2601,7 +2601,7 @@ static void BackgroundUseAssets() {
 	}
 }
 
-static void BackgroundApplyConfig() {
+void BackgroundApplyConfig() {
 	BackgroundSyncVolumeFromConVar();
 	if (!BackgroundCoreWanted()) {
 		if (g_backgroundCoreInitialized.load(std::memory_order_acquire)) {
@@ -2647,14 +2647,14 @@ static void BackgroundLifecyclePump() {
 	}
 }
 
-static void LogClose() {
+void LogClose() {
 	if (!g_log) return;
 	fflush(g_log);
 	fclose(g_log);
 	g_log = nullptr;
 }
 
-static void LogOpenIfEnabled() {
+void LogOpenIfEnabled() {
 	if (!DebugLogWanted()) {
 		LogClose();
 		return;
@@ -2870,7 +2870,7 @@ static void PumpDeferredSettings() {
 	SaveSettings();
 }
 
-static void CycleSoundVolStep(int dir) {
+void CycleSoundVolStep(int dir) {
 	static const int kSteps[4] = { 1, 5, 10, 20 };
 	int idx = 2;
 	for (int i = 0; i < 4; ++i) {
@@ -4063,8 +4063,8 @@ static void SktCvarResumeLive();
 static void SktCvarReapplyOnMapEnter();
 static void SktCvarApplyLoaded();
 static void SktCvarFlushPins(bool force);
-static void SktCvarEnsureLoaded();
-static void SktCvarClearPins();
+void SktCvarEnsureLoaded();
+void SktCvarClearPins();
 
 static void PurePolicyApply(bool lock, int eclipse, int pureMode, const char* mode, const char* trigger) {
 	const bool was = g_pureSuppress.exchange(lock);
@@ -4489,8 +4489,8 @@ static SktCvarSlot g_sktCvarSlots[kSktCvarMax]{};
 static int g_sktCvarN = 0;
 static bool g_sktCvarSuspended = false;
 static bool g_sktCvarLoading = false;
-static bool g_sktCvarPinsLoaded = false;
-static DWORD g_sktCvarSaveAt = 0;
+bool g_sktCvarPinsLoaded = false;
+DWORD g_sktCvarSaveAt = 0;
 struct SktCvarPinJob { int n = 0; char name[kSktCvarMax][80]{}; char desired[kSktCvarMax][192]{}; };
 static SktCvarPinJob g_sktCvarJob{};
 static std::atomic_int g_sktCvarJobPending{0};
@@ -7132,7 +7132,7 @@ static_assert(ClassifySoundVolumeSample("weapons/spent_mags/handguns/generic_mag
 static_assert(ClassifySoundVolumeSample("custom/server/alert.wav") == SoundVolumeGroup::None,
 	"unknown custom sounds must remain unchanged");
 
-static int* SoundVolumePercentPtr(int menuSelection) {
+int* SoundVolumePercentPtr(int menuSelection) {
 	switch (menuSelection) {
 	case 0: return &g_optClientGunfireVol;
 	case 1: return &g_optClientWeaponHandlingVol;
@@ -9258,7 +9258,7 @@ static void ParrySoundScanGlob(const char* pattern) {
 	FindClose(h);
 }
 
-static void ParrySoundRefreshList() {
+void ParrySoundRefreshList() {
 	g_parrySoundCount = 0;
 	g_parrySoundScanned = true;
 	ParrySoundScanGlob("sound\\skeeto\\parry\\*.wav");
@@ -14109,300 +14109,6 @@ COLORREF DirectorTempoColor(int tempo) {
 //   on the entry row (localized equivalents in English).
 // - Multi-page row order and page count should come from the same descriptor or setting range.
 // - UI strings: skeeto_ui_text.h / skeeto_ui_en.inc (CN default + EN fallback).
-static const UiTextEntry kRadarUiLabels[] = {
-	{UiId::RadarLabel0, L"物资雷达"}, {UiId::RadarLabel1, L"探测范围（米）"},
-	{UiId::RadarLabel2, L"显示数量"}, {UiId::RadarLabel3, L"整体大小（%）"},
-	{UiId::RadarLabel4, L"图标透明度（%）"}, {UiId::RadarLabel5, L"显示方向箭头"},
-	{UiId::RadarLabel6, L"显示高度差"}, {UiId::RadarLabel7, L"旁观时显示"},
-	{UiId::RadarLabel8, L"兼容特殊地图物资"}, {UiId::RadarLabel9, L"数字字体（0原版 1爱心 2猫耳）"},
-	{UiId::RadarLabel10, L"武器行数上限"}, {UiId::RadarLabel11, L"武器列数"},
-	{UiId::RadarLabel12, L"医疗分类"}, {UiId::RadarLabel13, L"投掷分类"},
-	{UiId::RadarLabel14, L"武器分类"}
-};
-static_assert(sizeof(kRadarUiLabels) / sizeof(kRadarUiLabels[0]) == skeeto_nav::kRadarItemBase, "radar label table");
-static int g_radarMenuSel = 0;
-static std::atomic_int g_radarEditRequest{-1};
-static bool RadarMenuPage(int page) {
-	return page == kMenuPageSupplyRadar || page == kMenuPageSupplyRadarItems
-		|| page == kMenuPageSupplyRadarLayout;
-}
-static bool RadarMenuItemEnabled(unsigned label) {
-	if (label < 1 || label >= (unsigned)skeeto_nav::kRadarLabelCount
-		|| !skeeto_nav::RadarItemSupported(label) || !skeeto_nav::RadarGet(skeeto_nav::kRadarItemBase + (int)label)) return false;
-	// Medical / throwable / weapon labels also need their category switch; ammo, laser, gas can,
-	// fireworks and the end safehouse are switched individually.
-	const int category = label <= 4 ? 12 : label <= 7 ? 13 : label >= 11 && label <= 31 ? 14 : -1;
-	return category < 0 || skeeto_nav::RadarGet(category) != 0;
-}
-static int RadarMenuItemCount(bool enabledOnly) {
-	if (!enabledOnly) return skeeto_nav::kRadarLabelCount - 1; // Labels 1..Count-1; unsupported entries remain visibly disabled.
-	int count = 0;
-	for (unsigned label = 1; label < (unsigned)skeeto_nav::kRadarLabelCount; ++label) if (RadarMenuItemEnabled(label)) ++count;
-	return count;
-}
-static int RadarMenuItemLabel(int sub, int row, bool enabledOnly) {
-	if (row < 0 || row >= kMenuItemsPerPage) return -1;
-	int slot = sub * kMenuItemsPerPage + row;
-	for (unsigned label = 1; label < (unsigned)skeeto_nav::kRadarLabelCount; ++label) {
-		if (enabledOnly && !RadarMenuItemEnabled(label)) continue;
-		if (slot-- == 0) return (int)label;
-	}
-	return -1;
-}
-
-enum class RadarMenuAction : unsigned char {
-	None,
-	OpenItemFilter,
-	OpenLayout,
-	ResetLayout,
-	ResetAll,
-	PrintStatus,
-};
-struct RadarMainMenuItem {
-	int settingIndex;
-	RadarMenuAction action;
-};
-static constexpr RadarMainMenuItem kRadarMainMenuItems[] = {
-	{0, RadarMenuAction::None}, {1, RadarMenuAction::None}, {2, RadarMenuAction::None},
-	{3, RadarMenuAction::None}, {4, RadarMenuAction::None}, {5, RadarMenuAction::None},
-	{6, RadarMenuAction::None}, {7, RadarMenuAction::None}, {-1, RadarMenuAction::OpenItemFilter},
-	{8, RadarMenuAction::None}, {9, RadarMenuAction::None}, {10, RadarMenuAction::None},
-	{11, RadarMenuAction::None}, {12, RadarMenuAction::None}, {13, RadarMenuAction::None},
-	{14, RadarMenuAction::None}, {-1, RadarMenuAction::OpenLayout}, {-1, RadarMenuAction::ResetLayout},
-	{-1, RadarMenuAction::ResetAll}, {-1, RadarMenuAction::PrintStatus},
-};
-static constexpr int RadarMainMenuItemCount() {
-	return static_cast<int>(sizeof(kRadarMainMenuItems) / sizeof(kRadarMainMenuItems[0]));
-}
-static constexpr int RadarMainMenuPageCount() {
-	return MenuPageCountForItems(RadarMainMenuItemCount());
-}
-static constexpr bool RadarMainMenuItemsValid() {
-	if (RadarMainMenuItemCount() != 20
-		|| RadarMainMenuPageCount() != 3
-		|| kRadarMainMenuItems[8].action != RadarMenuAction::OpenItemFilter
-		|| kRadarMainMenuItems[8].settingIndex != -1
-		|| kRadarMainMenuItems[16].action != RadarMenuAction::OpenLayout
-		|| kRadarMainMenuItems[16].settingIndex != -1
-		|| kRadarMainMenuItems[17].action != RadarMenuAction::ResetLayout
-		|| kRadarMainMenuItems[17].settingIndex != -1
-		|| kRadarMainMenuItems[18].action != RadarMenuAction::ResetAll
-		|| kRadarMainMenuItems[18].settingIndex != -1
-		|| kRadarMainMenuItems[19].action != RadarMenuAction::PrintStatus
-		|| kRadarMainMenuItems[19].settingIndex != -1) return false;
-	for (int i = 0; i < 8; ++i)
-		if (kRadarMainMenuItems[i].settingIndex != i || kRadarMainMenuItems[i].action != RadarMenuAction::None) return false;
-	for (int i = 0; i < 7; ++i)
-		if (kRadarMainMenuItems[i + 9].settingIndex != i + 8 || kRadarMainMenuItems[i + 9].action != RadarMenuAction::None) return false;
-	return true;
-}
-static_assert(RadarMainMenuItemsValid(), "radar main menu order and actions must stay aligned");
-static const RadarMainMenuItem* RadarMainMenuItemAt(int subpage, int row) {
-	if (subpage < 0 || row < 0 || row >= kMenuItemsPerPage) return nullptr;
-	const int index = subpage * kMenuItemsPerPage + row;
-	return index < RadarMainMenuItemCount() ? &kRadarMainMenuItems[index] : nullptr;
-}
-static int RadarMainMenuPageRows(int subpage) {
-	if (subpage < 0 || subpage >= RadarMainMenuPageCount()) return 0;
-	const int remaining = RadarMainMenuItemCount() - subpage * kMenuItemsPerPage;
-	return remaining < kMenuItemsPerPage ? remaining : kMenuItemsPerPage;
-}
-static int RadarMenuSettingIndex(int page, int sub, int row) {
-	if (row < 0 || row >= kMenuItemsPerPage) return -1;
-	if (page == kMenuPageSupplyRadar) {
-		const RadarMainMenuItem* item = RadarMainMenuItemAt(sub, row);
-		return item ? item->settingIndex : -1;
-	}
-	if (page == kMenuPageSupplyRadarItems) {
-		const int label = RadarMenuItemLabel(sub, row, false);
-		return label > 0 && skeeto_nav::RadarItemSupported((unsigned)label) ? skeeto_nav::kRadarItemBase + label : -1;
-	}
-	return -1;
-}
-static void RadarMenuChanged() {
-	g_optSupplyRadar = skeeto_nav::RadarEnabled();
-	if (!g_optSupplyRadar) g_radarEditRequest.store(-1, std::memory_order_release);
-	g_settingsDirty = true;
-	g_settingsSaveAt = GetTickCount() + 400u;
-	MenuMarkDirty();
-}
-static void RadarMenuAdjust(int direction) {
-	bool selected = false;
-	for (int row = 0; row < kMenuItemsPerPage; ++row)
-		if (RadarMenuSettingIndex(g_menuPage, g_menuSub, row) == g_radarMenuSel) selected = true;
-	if (!selected || g_radarMenuSel < 0) return;
-	const int index = g_radarMenuSel, value = skeeto_nav::RadarGet(index);
-	const int step = index == 1 || index == 3 || index == 4 ? 5 : 1;
-	const int maximum = skeeto_nav::RadarMaximum(index);
-	skeeto_nav::RadarSet(index, maximum == 1 ? !value
-		: index == 9 ? (value + direction + maximum + 1) % (maximum + 1) // digit font cycles
-		: ClampAdd(value, direction * step, skeeto_nav::RadarMinimum(index), maximum));
-	RadarMenuChanged();
-}
-static void RadarConsoleStatus() {
-	wchar_t text[320]{};
-	swprintf_s(text, 320, UiText(UiId::RadarConsoleStatus,L"[Skeeto] 物资雷达: %s; 范围=%d米; 状态=%s"),
-		g_optSupplyRadar ? UiText(UiId::RadarConsoleOn,L"开启") : UiText(UiId::RadarConsoleOff,L"关闭"),
-		skeeto_nav::RadarGet(1), skeeto_nav::RadarStatus());
-	char utf8[1280]{};
-	if (WideCharToMultiByte(CP_UTF8, 0, text, -1, utf8, sizeof(utf8), nullptr, nullptr)) ConEcho(utf8);
-	// Cost and counter line (work/draw time, uploads, scan hit/miss) for P0-style verification.
-	if (g_optSupplyRadar) {
-		char stats[400]{};
-		if (skeeto_nav::RadarStats(stats, sizeof(stats))) ConEcho(stats);
-	}
-}
-static void RadarMenuBeginEdit(unsigned label) {
-	if (!g_optSupplyRadar || !RadarMenuItemEnabled(label)) return;
-	MenuForceClose();
-	// The current Paint sampled menu-visible state. Begin after the next Pump.
-	g_radarEditRequest.store((int)label, std::memory_order_release);
-}
-
-struct SoundVolumeMenuItem {
-	int settingIndex;
-	UiId labelId;
-	const wchar_t* label;
-	UiId hintId;
-	const wchar_t* hint;
-};
-enum class SoundVolumeAuxAction : unsigned char {
-	OpenDspLock,
-	AdjustHitFeedback,
-	AdjustBackground,
-	AdjustSafeMusic,
-	AdjustLastMusic,
-};
-struct SoundVolumeAuxMenuItem {
-	SoundVolumeAuxAction action;
-	int selectionIndex;
-	UiId labelId;
-	const wchar_t* label;
-	UiId hintId;
-	const wchar_t* hint;
-};
-static constexpr SoundVolumeAuxMenuItem kSoundVolumeAuxMenuItems[] = {
-	{SoundVolumeAuxAction::OpenDspLock, -1, UiId::SoundVolumeDspEntry, L"[1] 优化听声辨位 【进入设置】 %s", UiId::SoundVolumeDspEntryHint, L"    关闭空间混响与回声等环境音效果，让脚步和特感的声音更容易分辨。"},
-	{SoundVolumeAuxAction::AdjustHitFeedback, 0, UiId::SoundVolumeHitSfx, L"[2] 命中反馈音量 【%d%%】", UiId::SoundVolumeHitSfxHint, L"    与命中反馈页同一项，用 - / + 调节。只影响命中反馈音效，不走分类音量总开关。"},
-	{SoundVolumeAuxAction::AdjustBackground, 1, UiId::SoundVolumeBackground, L"[3] MP4背景音量 【%d%%】", UiId::SoundVolumeBackgroundHint, L"    与背景引擎使用同一设置和 ConVar；这里只调节数值，不会启动解码器或加载背景资源。"},
-	{SoundVolumeAuxAction::AdjustSafeMusic, 2, UiId::SafeMusicMixerVolume, L"[4] 安全屋音乐音量 【%d%%】 - / + 调节", UiId::SafeMusicMixerHint, L"独立音量与安全屋音乐页一致，使用该页的步进（默认 5%）。仅调节数值，不启用音乐。"},
-	{SoundVolumeAuxAction::AdjustLastMusic, 3, UiId::LastMusicMixerVolume, L"[5] 雨爱音乐音量 【%d%%】 - / + 调节", UiId::LastMusicMixerHint, L"与雨爱设置页共用音量和步进（默认 5%），调节不会启用播放。"},
-};
-static constexpr int SoundVolumeAuxMenuItemCount() {
-	return static_cast<int>(sizeof(kSoundVolumeAuxMenuItems) / sizeof(kSoundVolumeAuxMenuItems[0]));
-}
-static constexpr bool SoundVolumeAuxMenuItemsValid() {
-	if (SoundVolumeAuxMenuItemCount() != 5
-		|| kSoundVolumeAuxMenuItems[0].action != SoundVolumeAuxAction::OpenDspLock
-		|| kSoundVolumeAuxMenuItems[1].action != SoundVolumeAuxAction::AdjustHitFeedback
-		|| kSoundVolumeAuxMenuItems[2].action != SoundVolumeAuxAction::AdjustBackground
-		|| kSoundVolumeAuxMenuItems[3].action != SoundVolumeAuxAction::AdjustSafeMusic
-		|| kSoundVolumeAuxMenuItems[4].action != SoundVolumeAuxAction::AdjustLastMusic
-		|| kSoundVolumeAuxMenuItems[0].selectionIndex != -1
-		|| kSoundVolumeAuxMenuItems[1].selectionIndex != 0
-		|| kSoundVolumeAuxMenuItems[2].selectionIndex != 1
-		|| kSoundVolumeAuxMenuItems[3].selectionIndex != 2
-		|| kSoundVolumeAuxMenuItems[4].selectionIndex != 3) return false;
-	return true;
-}
-static_assert(SoundVolumeAuxMenuItemsValid(), "sound auxiliary row order and selection mapping must stay aligned");
-static const SoundVolumeAuxMenuItem* SoundVolumeAuxMenuItemAt(int row) {
-	return row >= 0 && row < SoundVolumeAuxMenuItemCount() ? &kSoundVolumeAuxMenuItems[row] : nullptr;
-}
-static const SoundVolumeAuxMenuItem* SoundVolumeAuxItemForSelection(int selectionIndex) {
-	for (int row = 0; row < SoundVolumeAuxMenuItemCount(); ++row) {
-		const SoundVolumeAuxMenuItem* item = SoundVolumeAuxMenuItemAt(row);
-		if (item && item->selectionIndex == selectionIndex) return item;
-	}
-	return nullptr;
-}
-static int SoundVolumeAuxSelectedStep(int selectionIndex) {
-	const SoundVolumeAuxMenuItem* item = SoundVolumeAuxItemForSelection(selectionIndex);
-	if (item && item->action == SoundVolumeAuxAction::AdjustSafeMusic) return SafeMusicOptions().volumeStep;
-	if (item && item->action == SoundVolumeAuxAction::AdjustLastMusic) return LastMusicMenuOptions().volumeStep;
-	return g_optClientSoundVolStep;
-}
-static constexpr int kSoundVolumeMainControlRows = 2;
-static constexpr int kSoundVolumeFirstPageCount = kMenuItemsPerPage - kSoundVolumeMainControlRows;
-static constexpr SoundVolumeMenuItem kSoundVolumeMenuItems[] = {
-	{0, UiId::SoundVolumeGunfire, L"[3] 枪械开火声 【%d%%】", UiId::SoundVolumeGunfireHint, L"    各枪开火、榴弹炮发射、固定机枪。不含爆炸。"},
-	{1, UiId::SoundVolumeHandling, L"[4] 武器操作声 【%d%%】", UiId::SoundVolumeHandlingHint, L"    换弹、拉栓、空仓、切枪。不含开火。"},
-	{2, UiId::SoundVolumeMelee, L"[5] 近战声 【%d%%】", UiId::SoundVolumeMeleeHint, L"    刀、斧、球棒等挥砍和命中，以及推击命中。不含电锯。"},
-	{3, UiId::SoundVolumeChainsaw, L"[6] 电锯 【%d%%】", UiId::SoundVolumeChainsawHint, L"    电锯启动、运转和命中。"},
-	{4, UiId::SoundVolumeFootstep, L"[7] 脚步声 【%d%%】", UiId::SoundVolumeFootstepHint, L"    玩家脚步。不含语音和感染者。"},
-	{5, UiId::SoundVolumeSurvivor, L"[8] 生还者语音 【%d%%】", UiId::SoundVolumeSurvivorHint, L"    生还者对白。不含挥砍和脚步。"},
-	{6, UiId::SoundVolumeSpecial, L"[9] 特感 【%d%%】", UiId::SoundVolumeSpecialHint, L"    Hunter、Smoker、Boomer、Charger、Jockey、Spitter。不含 Tank / Witch。"},
-	{7, UiId::SoundVolumeCommon, L"[1] 普通感染者 【%d%%】", UiId::SoundVolumeCommonHint, L"    普通感染者的叫声和动作。不含特感、Tank、Witch。"},
-	{8, UiId::SoundVolumeTank, L"[2] Tank 【%d%%】", UiId::SoundVolumeTankHint, L"    Tank 的吼叫和攻击；Tank 脚步由脚步声音量控制。"},
-	{9, UiId::SoundVolumeWitch, L"[3] Witch 【%d%%】", UiId::SoundVolumeWitchHint, L"    Witch 的哭声、惊吓和攻击。"},
-	{10, UiId::SoundVolumeExplosion, L"[4] 爆炸 【%d%%】", UiId::SoundVolumeExplosionHint, L"    榴弹/土制爆炸、气罐等爆破。不含开火。"},
-	{11, UiId::SoundVolumeThrowable, L"[5] 投掷物 【%d%%】", UiId::SoundVolumeThrowableHint, L"    火瓶、土制、胆汁的投掷、引信和燃烧。"},
-	{12, UiId::SoundVolumeAmbient, L"[6] 环境与场景 【%d%%】", UiId::SoundVolumeAmbientHint, L"    环境、门、物理碰撞等场景声。不含音乐。"},
-	{13, UiId::SoundVolumeUi, L"[7] UI / 菜单 【%d%%】", UiId::SoundVolumeUiHint, L"    菜单和界面按钮音。也会影响 Skeeto 自己的提示音。"},
-	{14, UiId::SoundVolumeVehicle, L"[8] 载具 / 救援 【%d%%】", UiId::SoundVolumeVehicleHint, L"    直升机、飞机螺旋桨、船等载具与救援相关声。不含音乐轨。"},
-	{15, UiId::SoundVolumeItem, L"[9] 物品拾取与使用 【%d%%】", UiId::SoundVolumeItemHint, L"    药、针、弹药盒等拾取与使用。手电点击仍可由闲置手电单独静音。"},
-	{16, UiId::SoundVolumeScriptCue, L"[1] 弹药提示音 【%d%%】", UiId::SoundVolumeScriptCueHint, L"    空仓射击、低弹药点击、换弹弹匣落地共用。不含开火、抛壳和命中反馈。"},
-};
-static constexpr int SoundVolumeMenuItemCount() {
-	return static_cast<int>(sizeof(kSoundVolumeMenuItems) / sizeof(kSoundVolumeMenuItems[0]));
-}
-static constexpr int SoundVolumeContentCount() {
-	return SoundVolumeMenuItemCount() + SoundVolumeAuxMenuItemCount();
-}
-static constexpr int SoundVolumeMenuPageCount() {
-	const int rest = SoundVolumeContentCount() - kSoundVolumeFirstPageCount;
-	return 1 + (rest > 0 ? (rest + kMenuItemsPerPage - 1) / kMenuItemsPerPage : 0);
-}
-static constexpr int SoundVolumeContentIndex(int subpage, int row) {
-	if (subpage < 0 || row < 0 || row >= kMenuItemsPerPage || subpage >= SoundVolumeMenuPageCount())
-		return -1;
-	const int index = subpage == 0
-		? (row < kSoundVolumeMainControlRows ? -1 : row - kSoundVolumeMainControlRows)
-		: kSoundVolumeFirstPageCount + (subpage - 1) * kMenuItemsPerPage + row;
-	return index >= 0 && index < SoundVolumeContentCount() ? index : -1;
-}
-static constexpr bool SoundVolumeMenuItemsValid() {
-	if (SoundVolumeMenuItemCount() != kSoundVolumeSliderCount) return false;
-	if (kSoundVolumeMainControlRows + kSoundVolumeFirstPageCount != kMenuItemsPerPage) return false;
-	for (int i = 0; i < SoundVolumeMenuItemCount(); ++i)
-		if (kSoundVolumeMenuItems[i].settingIndex != i) return false;
-	const int pages = SoundVolumeMenuPageCount();
-	if (pages < 1) return false;
-	for (int page = 0; page < pages - 1; ++page) {
-		const int firstRow = page == 0 ? kSoundVolumeMainControlRows : 0;
-		for (int row = firstRow; row < kMenuItemsPerPage; ++row)
-			if (SoundVolumeContentIndex(page, row) < 0) return false;
-	}
-	bool lastHasRow = false;
-	for (int row = 0; row < kMenuItemsPerPage; ++row)
-		if (SoundVolumeContentIndex(pages - 1, row) >= 0) lastHasRow = true;
-	return lastHasRow;
-}
-static_assert(SoundVolumeMenuItemsValid(), "sound volume menu setting order needs review");
-static const SoundVolumeMenuItem* SoundVolumeMenuItemAt(int subpage, int row) {
-	const int index = SoundVolumeContentIndex(subpage, row);
-	return index >= 0 && index < SoundVolumeMenuItemCount() ? &kSoundVolumeMenuItems[index] : nullptr;
-}
-static const SoundVolumeAuxMenuItem* SoundVolumeAuxMenuItemAt(int subpage, int row) {
-	const int index = SoundVolumeContentIndex(subpage, row) - SoundVolumeMenuItemCount();
-	return index >= 0 && index < SoundVolumeAuxMenuItemCount() ? &kSoundVolumeAuxMenuItems[index] : nullptr;
-}
-static bool SoundVolumeSelectionVisible(int subpage, int settingIndex) {
-	for (int row = 0; row < kMenuItemsPerPage; ++row) {
-		const SoundVolumeMenuItem* item = SoundVolumeMenuItemAt(subpage, row);
-		if (item && item->settingIndex == settingIndex) return true;
-	}
-	return false;
-}
-static bool SoundVolumeAuxSelectionVisible(int subpage, int selectionIndex) {
-	if (selectionIndex < 0) return false;
-	for (int row = 0; row < kMenuItemsPerPage; ++row) {
-		const SoundVolumeAuxMenuItem* item = SoundVolumeAuxMenuItemAt(subpage, row);
-		if (item && item->selectionIndex == selectionIndex) return true;
-	}
-	return false;
-}
-
 enum class CareerArchiveSection : unsigned char {
 	Overview,
 	Team,
@@ -14437,52 +14143,6 @@ static int SafeMusicTrackIndexAt(int subpage, int digit) {
 
 #include "skeeto_nativeui_menu.h"
 #include "skeeto_plugins_menu.h"
-
-enum class MainUiSetupAction : unsigned char {
-	ToggleEnabled,
-	CycleAccent,
-	ShowHome,
-	UseNative,
-	ToggleFixedShortcuts,
-};
-struct MainUiSetupItem {
-	UiId labelId;
-	const wchar_t* fallback;
-	MainUiSetupAction action;
-};
-static constexpr MainUiSetupItem kMainUiSetupItems[] = {
-	{UiId::MainUiEnabled, L"[1] 自定义主菜单 %s", MainUiSetupAction::ToggleEnabled},
-	{UiId::MainUiAccentSetup, L"[2] 强调色 [%d / 6]", MainUiSetupAction::CycleAccent},
-	{UiId::MainUiShowHome, L"[3] 返回自定义主菜单（仅游戏主菜单）", MainUiSetupAction::ShowHome},
-	{UiId::MainUiNativeSession, L"[4] 本次暂用原版主菜单", MainUiSetupAction::UseNative},
-	{UiId::MainUiFixedSetup, L"[5] 固定 F3/F4/F5 快捷键 %s", MainUiSetupAction::ToggleFixedShortcuts},
-};
-static constexpr int MainUiSetupItemCount() {
-	return static_cast<int>(sizeof(kMainUiSetupItems) / sizeof(kMainUiSetupItems[0]));
-}
-static constexpr bool MainUiSetupItemsUnique() {
-	for (int i = 0; i < MainUiSetupItemCount(); ++i)
-		for (int j = i + 1; j < MainUiSetupItemCount(); ++j)
-			if (kMainUiSetupItems[i].action == kMainUiSetupItems[j].action) return false;
-	return true;
-}
-static_assert(MainUiSetupItemCount() <= kMenuItemsPerPage, "main menu setup page exceeds the numbered row limit");
-static_assert(MainUiSetupItemsUnique(), "duplicate main menu setup action");
-
-struct EscUiSetupItem { UiId label;const wchar_t* chinese;EscUiSetupAction action; };
-static constexpr EscUiSetupItem kEscUiSetupItems[]={
-    {UiId::EscUiEnabled,L"[1] 自定义 ESC 菜单 %s",EscUiSetupAction::Enabled},
-    {UiId::EscUiAccent,L"[2] 悬停边框颜色：%s",EscUiSetupAction::Accent},
-    {UiId::EscUiBackdrop,L"[3] 背景压暗 [%d%%]",EscUiSetupAction::Backdrop},
-    {UiId::EscUiTitleFont,L"[4] 标题字号 [%d]",EscUiSetupAction::TitleFont},
-    {UiId::EscUiBodyFont,L"[5] 按钮字号 [%d]",EscUiSetupAction::BodyFont},
-    {UiId::EscUiEdit,L"[6] 编辑 ESC 布局",EscUiSetupAction::Edit},
-    {UiId::EscUiShow,L"[7] 返回自定义 ESC 菜单",EscUiSetupAction::Show},
-    {UiId::EscUiUseNative,L"[8] 本次使用原生 ESC 菜单",EscUiSetupAction::Native},
-    {UiId::EscUiCvarRemember,L"[9] 会话钉跨启动记忆 %s",EscUiSetupAction::Remember},
-    {UiId::EscUiCvarClear,L"[1] 清除已记忆的会话钉",EscUiSetupAction::Clear},
-};
-static_assert(_countof(kEscUiSetupItems)==10,"ESC settings page count");
 
 enum class CampaignOutlineMenuAction { Car, Witch, TankBody, CarColor, WitchColor, TankBodyColor, Range };
 struct CampaignOutlineMenuItem { UiId id; const wchar_t* text; CampaignOutlineMenuAction action; };
@@ -14709,15 +14369,6 @@ static constexpr EmsHudMenuItem kEmsHudMenuItems[] = { {EmsHudMenuAction::Toggle
 static_assert(_countof(kEmsHudMenuItems) == 1 && _countof(kEmsHudMenuItems) <= kMenuItemsPerPage,
 	"EMS HUD hide settings must stay within one numbered page");
 
-enum class HelpDebugMenuAction : unsigned char { ToggleDebugLog, OpenDisclaimer, OpenDeveloperUrl, OpenOpenSourceUrl };
-struct HelpDebugMenuItem { HelpDebugMenuAction action; };
-static constexpr HelpDebugMenuItem kHelpDebugMenuItems[] = {
-	{HelpDebugMenuAction::ToggleDebugLog}, {HelpDebugMenuAction::OpenDisclaimer},
-	{HelpDebugMenuAction::OpenDeveloperUrl}, {HelpDebugMenuAction::OpenOpenSourceUrl},
-};
-static_assert(_countof(kHelpDebugMenuItems) == 4 && _countof(kHelpDebugMenuItems) <= kMenuItemsPerPage,
-	"help/debug settings must stay within one numbered page");
-
 enum class LocalCharacterHubMenuAction : unsigned char { ToggleCharChange, OpenPick };
 struct LocalCharacterHubMenuItem { LocalCharacterHubMenuAction action; };
 static constexpr LocalCharacterHubMenuItem kLocalCharacterHubMenuItems[] = {
@@ -14725,19 +14376,6 @@ static constexpr LocalCharacterHubMenuItem kLocalCharacterHubMenuItems[] = {
 };
 static_assert(_countof(kLocalCharacterHubMenuItems) == 2 && _countof(kLocalCharacterHubMenuItems) <= kMenuItemsPerPage,
 	"local character hub settings must stay within one numbered page");
-
-enum class BackgroundEngineMenuAction : unsigned char {
-	ToggleEnabled, CycleBackground, CycleFit, AdjustVolume, ToggleRandomStart, CycleMp4Advance, ReloadList,
-};
-struct BackgroundEngineMenuItem { BackgroundEngineMenuAction action; };
-static constexpr BackgroundEngineMenuItem kBackgroundEngineMenuItems[] = {
-	{BackgroundEngineMenuAction::ToggleEnabled}, {BackgroundEngineMenuAction::CycleBackground},
-	{BackgroundEngineMenuAction::CycleFit}, {BackgroundEngineMenuAction::AdjustVolume},
-	{BackgroundEngineMenuAction::ToggleRandomStart}, {BackgroundEngineMenuAction::CycleMp4Advance},
-	{BackgroundEngineMenuAction::ReloadList},
-};
-static_assert(_countof(kBackgroundEngineMenuItems) == 7 && _countof(kBackgroundEngineMenuItems) <= kMenuItemsPerPage,
-	"background engine settings must stay within one numbered page");
 
 enum class CfgOverrideMenuAction : unsigned char {
 	ToggleEnabled, CyclePreset, RescanPresets, ApplyNow, ToggleRestore,
@@ -15000,130 +14638,6 @@ static const wchar_t* ThrowLandStyleHint() {
 	case kThrowStyleTunnel: return UiText(UiId::ThrowLandTunnelHint, L"    绿色截面环与边轨组成全息通道，中心线指示实际弹道。");
 	default: return UiText(UiId::ThrowLandClassicHint, L"    保留原来的细线与落点标记，画面最简洁。");
 	}
-}
-
-enum class SkeetoScriptMenuAction : unsigned char {
-	ToggleLowHealthCue,
-	ToggleHealFade,
-	ToggleEmptyMagSound,
-	ToggleLowAmmoSound,
-	ToggleShellImpact,
-	ToggleClankReload,
-	OpenHoldSemi,
-	OpenShotgunReload,
-	OpenViewRoll,
-	OpenDissolve,
-	OpenAcidOutline,
-	OpenTongueCut,
-	OpenLastMusic,
-	OpenTpsAim,
-	OpenCampaignCompletion,
-	OpenBackItems,
-	ToggleIncapRoll,
-	ToggleLadderStep,
-	ToggleJockeyLeap,
-	ToggleScorch,
-	ToggleGunReverb,
-	OpenParry,
-	OpenSupplyScan,
-	OpenAlarmCarGlow,
-	OpenClientPerf,
-	OpenFpb,
-};
-struct SkeetoScriptMenuItem {
-	UiId labelId;
-	const wchar_t* label;
-	SkeetoScriptMenuAction action;
-	int targetPage;
-};
-static constexpr SkeetoScriptMenuItem kSkeetoScriptMenuItems[] = {
-	{UiId::Text_cff3a6c6, L"[1] 低血量红屏提示，即Low Health Visual Cue %s", SkeetoScriptMenuAction::ToggleLowHealthCue, -1},
-	{UiId::Text_7f0aa63f, L"[2] 吃药绿屏提示，即Healing Green Fade Effect %s", SkeetoScriptMenuAction::ToggleHealFade, -1},
-	{UiId::Text_e900b7d0, L"[3] 空仓射击提示音，即Empty Magazine Sound Cue %s", SkeetoScriptMenuAction::ToggleEmptyMagSound, -1},
-	{UiId::Text_cc74dbf1, L"[4] 低弹药射击提示音，即Low Ammo Sound Cue %s", SkeetoScriptMenuAction::ToggleLowAmmoSound, -1},
-	{UiId::Text_a6c06d8b, L"[5] 弹壳落地音效，即Shell Impact Sounds %s", SkeetoScriptMenuAction::ToggleShellImpact, -1},
-	{UiId::Text_d5a4a145, L"[6] 换弹弹匣落地音，即Clank! %s", SkeetoScriptMenuAction::ToggleClankReload, -1},
-	{UiId::TextHoldSemiFire, L"[7] 半自动武器按住连发，即Automatic Guns 【进入设置】 %s", SkeetoScriptMenuAction::OpenHoldSemi, kMenuPageHoldSemiSetup},
-	{UiId::TextShotgunReload, L"[8] 霰弹枪自动换弹，即Shotgun Auto Reload 【进入设置】 %s", SkeetoScriptMenuAction::OpenShotgunReload, kMenuPageShotgunReload},
-	{UiId::Text_efbf530a, L"[9] 视角倾斜，即Black Mesa View Tilt 【进入设置】 %s", SkeetoScriptMenuAction::OpenViewRoll, kMenuPageViewRollSetup},
-	{UiId::DissolveEntry, L"[1] 感染者尸体粒子消散，即Dissolve Infected 【进入设置】 %s", SkeetoScriptMenuAction::OpenDissolve, kMenuPageDissolveSetup},
-	{UiId::AcidOutlineEntry, L"[2] 口水酸液范围估算轮廓，即Spitter Acid Range Outline 【进入设置】 %s", SkeetoScriptMenuAction::OpenAcidOutline, kMenuPageAcidOutlineSetup},
-	{UiId::TongueCutEntry, L"[3] 砍舌提示 HUD，即Tongue Cut Trainer 【进入设置】 %s", SkeetoScriptMenuAction::OpenTongueCut, kMenuPageTongueCutHud},
-	{UiId::LastMusicEntry, L"[4] 检测到场上只剩一人自动播放雨爱 【进入设置】", SkeetoScriptMenuAction::OpenLastMusic, kMenuPageLastMusic},
-	{UiId::TpsAimEntry, L"[5] 第三人称弹道修正，即Third Person Aim Fix 【进入设置】", SkeetoScriptMenuAction::OpenTpsAim, kMenuPageTpsAim},
-	{UiId::ProgressMenuName, L"[6] 战役完成度显示，即Campaign Completion Display 【进入设置】", SkeetoScriptMenuAction::OpenCampaignCompletion, kMenuPageRouteProgressHud},
-	{UiId::HideBackItems, L"[7] 隐藏角色挂载模型，即Hide items on the back 【进入设置】", SkeetoScriptMenuAction::OpenBackItems, kMenuPageBackItems},
-	{UiId::ScriptIncapRoll, L"[8] 倒地视角倾斜，即Accurate View Roll on Incap %s", SkeetoScriptMenuAction::ToggleIncapRoll, -1},
-	{UiId::ScriptLadderStep, L"[9] 第一人称爬梯脚步，即First Person Ladder Steps %s", SkeetoScriptMenuAction::ToggleLadderStep, -1},
-	{UiId::ScriptJockeyLeap, L"[1] Jockey 起跳提示音，即Jockey Leap Audio Cue %s", SkeetoScriptMenuAction::ToggleJockeyLeap, -1},
-	{UiId::ScorchDecals, L"[2] 燃烧瓶地面焦痕，即Molotov Scorch Marks %s", SkeetoScriptMenuAction::ToggleScorch, -1},
-	{UiId::ScriptGunReverb, L"[3] 枪声房间混响，即Dynamic Gun Reverb %s", SkeetoScriptMenuAction::ToggleGunReverb, -1},
-	{UiId::ScriptParryEntry, L"[4] 弹反短闪，即PARRY 【进入设置】", SkeetoScriptMenuAction::OpenParry, kMenuPageParryFlash},
-	{UiId::SupplyScanEntry, L"[5] 物资扫描，即Survivor Sense 【进入设置】", SkeetoScriptMenuAction::OpenSupplyScan, kMenuPageSupplyScan},
-	{UiId::AlarmCarGlowEntry, L"[6] 警报车武装描边，即Alarm Car Glow 【进入设置】", SkeetoScriptMenuAction::OpenAlarmCarGlow, kMenuPageAlarmCarGlow},
-	{UiId::ClientPerfEntry, L"[7] 客户端性能预设，即Client Perf Presets 【进入设置】", SkeetoScriptMenuAction::OpenClientPerf, kMenuPageClientPerf},
-	{UiId::FpbEntry, L"[8] 更好的第一人称身体，即Lux's Survivor Legs script(Advanced) 【进入设置】", SkeetoScriptMenuAction::OpenFpb, kMenuPageFpb},
-};
-static constexpr int SkeetoScriptMenuItemCount() {
-	return static_cast<int>(sizeof(kSkeetoScriptMenuItems) / sizeof(kSkeetoScriptMenuItems[0]));
-}
-static constexpr int SkeetoScriptMenuPageCount() {
-	return (SkeetoScriptMenuItemCount() + kMenuItemsPerPage - 1) / kMenuItemsPerPage;
-}
-static constexpr bool SkeetoScriptMenuItemsValid() {
-	for (int i = 0; i < SkeetoScriptMenuItemCount(); ++i) {
-		const SkeetoScriptMenuItem& item = kSkeetoScriptMenuItems[i];
-		const bool opensPage = item.action == SkeetoScriptMenuAction::OpenHoldSemi
-			|| item.action == SkeetoScriptMenuAction::OpenShotgunReload
-			|| item.action == SkeetoScriptMenuAction::OpenViewRoll
-			|| item.action == SkeetoScriptMenuAction::OpenDissolve
-			|| item.action == SkeetoScriptMenuAction::OpenAcidOutline
-			|| item.action == SkeetoScriptMenuAction::OpenTongueCut
-			|| item.action == SkeetoScriptMenuAction::OpenLastMusic
-			|| item.action == SkeetoScriptMenuAction::OpenTpsAim
-			|| item.action == SkeetoScriptMenuAction::OpenCampaignCompletion
-			|| item.action == SkeetoScriptMenuAction::OpenBackItems
-			|| item.action == SkeetoScriptMenuAction::OpenParry
-			|| item.action == SkeetoScriptMenuAction::OpenSupplyScan
-			|| item.action == SkeetoScriptMenuAction::OpenAlarmCarGlow
-			|| item.action == SkeetoScriptMenuAction::OpenClientPerf
-			|| item.action == SkeetoScriptMenuAction::OpenFpb;
-		if (opensPage != (item.targetPage >= 0)) return false;
-	}
-	return SkeetoScriptMenuItemCount() == 26 && SkeetoScriptMenuPageCount() == 3
-		&& kSkeetoScriptMenuItems[0].action == SkeetoScriptMenuAction::ToggleLowHealthCue
-		&& kSkeetoScriptMenuItems[1].action == SkeetoScriptMenuAction::ToggleHealFade
-		&& kSkeetoScriptMenuItems[2].action == SkeetoScriptMenuAction::ToggleEmptyMagSound
-		&& kSkeetoScriptMenuItems[3].action == SkeetoScriptMenuAction::ToggleLowAmmoSound
-		&& kSkeetoScriptMenuItems[4].action == SkeetoScriptMenuAction::ToggleShellImpact
-		&& kSkeetoScriptMenuItems[5].action == SkeetoScriptMenuAction::ToggleClankReload
-		&& kSkeetoScriptMenuItems[6].action == SkeetoScriptMenuAction::OpenHoldSemi
-		&& kSkeetoScriptMenuItems[7].action == SkeetoScriptMenuAction::OpenShotgunReload
-		&& kSkeetoScriptMenuItems[8].action == SkeetoScriptMenuAction::OpenViewRoll
-		&& kSkeetoScriptMenuItems[9].action == SkeetoScriptMenuAction::OpenDissolve
-		&& kSkeetoScriptMenuItems[10].action == SkeetoScriptMenuAction::OpenAcidOutline
-		&& kSkeetoScriptMenuItems[11].action == SkeetoScriptMenuAction::OpenTongueCut
-		&& kSkeetoScriptMenuItems[12].action == SkeetoScriptMenuAction::OpenLastMusic
-		&& kSkeetoScriptMenuItems[13].action == SkeetoScriptMenuAction::OpenTpsAim
-		&& kSkeetoScriptMenuItems[14].action == SkeetoScriptMenuAction::OpenCampaignCompletion
-		&& kSkeetoScriptMenuItems[15].action == SkeetoScriptMenuAction::OpenBackItems
-		&& kSkeetoScriptMenuItems[16].action == SkeetoScriptMenuAction::ToggleIncapRoll
-		&& kSkeetoScriptMenuItems[17].action == SkeetoScriptMenuAction::ToggleLadderStep
-		&& kSkeetoScriptMenuItems[21].action == SkeetoScriptMenuAction::OpenParry
-		&& kSkeetoScriptMenuItems[22].action == SkeetoScriptMenuAction::OpenSupplyScan
-		&& kSkeetoScriptMenuItems[23].action == SkeetoScriptMenuAction::OpenAlarmCarGlow
-		&& kSkeetoScriptMenuItems[24].action == SkeetoScriptMenuAction::OpenClientPerf
-		&& kSkeetoScriptMenuItems[25].action == SkeetoScriptMenuAction::OpenFpb;
-}
-static_assert(SkeetoScriptMenuItemsValid(), "SkeetoScript menu order, targets, or pagination need review");
-static const SkeetoScriptMenuItem* SkeetoScriptMenuItemAt(int subpage, int digit) {
-	if (subpage < 0 || digit < 1 || digit > kMenuItemsPerPage) return nullptr;
-	const int index = subpage * kMenuItemsPerPage + digit - 1;
-	return index >= 0 && index < SkeetoScriptMenuItemCount() ? &kSkeetoScriptMenuItems[index] : nullptr;
-}
-static const wchar_t* SkeetoScriptMenuLabel(int subpage, int digit) {
-	const SkeetoScriptMenuItem* item = SkeetoScriptMenuItemAt(subpage, digit);
-	return item ? UiText(item->labelId, item->label) : L"";
 }
 
 enum class SupplyScanMenuAction : unsigned char {
@@ -15926,6 +15440,13 @@ void ClampUpgradeAmmoHud();
 #include "skeeto_fastload_menu.h"
 #include "skeeto_navigation_menu.h"
 #include "skeeto_nativeui_game_menu.h"
+#include "skeeto_ui_main_menu.h"
+#include "skeeto_ui_esc_menu.h"
+#include "skeeto_supply_radar_menu.h"
+#include "skeeto_background_menu.h"
+#include "skeeto_help_debug_menu.h"
+#include "skeeto_skeeto_script_menu.h"
+#include "skeeto_sound_volume_menu.h"
 #undef SKEETO_CLIENT_RUNTIME_MENU_IDS
 
 static int MenuPageSubCount(int page) {
@@ -16405,247 +15926,17 @@ static void MenuPaintEngine() {
 	    } else if (g_menuPage==kMenuPageChatUiPosition) {
 			NativeUiPagesMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, col, cAdjust);
 	    } else if (g_menuPage == kMenuPageEscMenuUi) {
-	        line(10,cTitle,UiText(UiId::EscUiSetupTitle,L"自定义 ESC 菜单 UI"));rule();
-	        const bool inGame=g_paintInGame.load(std::memory_order_relaxed)&&!g_paintLoading.load(std::memory_order_relaxed);
-	        const auto appearance=EscUiSetupAppearance();
-	        const int escPages=MenuPageCountForItems((int)_countof(kEscUiSetupItems));
-	        int y=52;
-	        for(int digit=1;digit<=kMenuItemsPerPage;++digit){
-	            const int index=g_menuSub*kMenuItemsPerPage+digit-1;
-	            if(index<0||index>=(int)_countof(kEscUiSetupItems))break;
-	            const auto& item=kEscUiSetupItems[index];wchar_t text[192]{};COLORREF color=cText;
-	            switch(item.action){
-	            case EscUiSetupAction::Enabled:swprintf_s(text,UiText(item.label,item.chinese),onoff(EscUiEnabled()));color=col(EscUiEnabled());break;
-	            case EscUiSetupAction::Accent:swprintf_s(text,UiText(item.label,item.chinese),EscUiAccentLabel(appearance.accent));break;
-	            case EscUiSetupAction::Backdrop:swprintf_s(text,UiText(item.label,item.chinese),appearance.backdrop);break;
-	            case EscUiSetupAction::TitleFont:swprintf_s(text,UiText(item.label,item.chinese),appearance.titlePx);break;
-	            case EscUiSetupAction::BodyFont:swprintf_s(text,UiText(item.label,item.chinese),appearance.bodyPx);break;
-	            case EscUiSetupAction::Remember:swprintf_s(text,UiText(item.label,item.chinese),onoff(g_optSktCvarRemember));color=col(g_optSktCvarRemember);break;
-	            default:wcsncpy_s(text,UiText(item.label,item.chinese),_TRUNCATE);break;
-	            }
-	            const bool layout=item.action==EscUiSetupAction::Edit||item.action==EscUiSetupAction::Show||item.action==EscUiSetupAction::Native;
-	            if(layout&&(!inGame||(item.action!=EscUiSetupAction::Native&&!EscUiEnabled())))color=cMuted;
-	            MenuRenumberItem(text,_countof(text),digit);
-	            line(y,color,text);y+=30;
-	            if(item.action==EscUiSetupAction::Remember)
-	                y=SurfWrapDesign(y,cHint,UiText(UiId::EscUiCvarRememberHint,L"    会话滑块和 skt_cvar 退出游戏再进仍按上次的值钉回。进禁 MOD 服仍会暂停。预设是另外保存的命名快照。"),MenuHintGap());
-	        }
-	        line(y+8,cHint,UiText(UiId::EscUiSetupHint,L"游戏内按 ESC 打开；进入地图后可编辑布局。原生设置和确认窗口保留。"));
-	        line(y+40,cHint,EscUiStatusText());
-	        pageNav(escPages);
-	        footerNav();
+			EscUiSetupMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, onoff, col);
 		} else if (g_menuPage == kMenuPageMainMenuUi) {
-			swprintf_s(buf, 192, UiText(UiId::MainUiSetupTitle, L"自定义主菜单 UI  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf); rule();
-			for (int i = 0; i < MainUiSetupItemCount(); ++i) {
-				const MainUiSetupItem& item = kMainUiSetupItems[i];
-				wchar_t text[192]{};
-				COLORREF color = cText;
-				switch (item.action) {
-				case MainUiSetupAction::ToggleEnabled:
-					swprintf_s(text, _countof(text), UiText(item.labelId, item.fallback), onoff(g_optMainMenuUi));
-					color = col(g_optMainMenuUi);
-					break;
-				case MainUiSetupAction::CycleAccent:
-					swprintf_s(text, _countof(text), UiText(item.labelId, item.fallback), g_mainUiAccent + 1);
-					break;
-				case MainUiSetupAction::ShowHome:
-				case MainUiSetupAction::UseNative:
-					wcsncpy_s(text, _countof(text), UiText(item.labelId, item.fallback), _TRUNCATE);
-					break;
-				case MainUiSetupAction::ToggleFixedShortcuts:
-					swprintf_s(text, _countof(text), UiText(item.labelId, item.fallback), onoff(g_mainUiShortcuts.fixed));
-					color = col(g_mainUiShortcuts.fixed);
-					break;
-				default:
-					text[0] = L'\0';
-					break;
-				}
-				MenuRenumberItem(text, _countof(text), i + 1);
-				line(52 + i * 30, color, text);
-			}
-			line(242, cHint, UiText(UiId::MainUiSetupHint, L"鼠标点击、方向键 / Tab 与 Enter；主菜单设置中可绑定或解绑快捷键。快速创建大厅使用原生战役选图。"));
-			line(282, cHint, UiText(UiId::MainUiOverlayHint, L"原生弹窗与控制台优先。Shift+Tab 暂停自绘，关闭 Steam 界面后用自定义快捷键或 skeeto_mainmenu home 返回。"));
-			footerNav();
+			MainUiSetupMenuPaint(line, rule, footerNav, cTitle, cText, cHint, onoff, col);
 		} else if (RadarMenuPage(g_menuPage)) {
-			const int rh = MenuDesignLineH() + 6;
-			const int pages = MenuPageSubCount(g_menuPage);
-			const wchar_t* title = g_menuPage == kMenuPageSupplyRadarItems ? UiText(UiId::RadarItemsTitle,L"物资雷达 - 单品筛选")
-				: g_menuPage == kMenuPageSupplyRadarLayout ? UiText(UiId::RadarLayoutTitle,L"物资雷达 - 位置调节")
-				: UiText(UiId::RadarTitle,L"物资雷达");
-			swprintf_s(buf, 192, L"%s (%d/%d)", title, g_menuSub + 1, pages);
-			line(10, cTitle, buf); rule();
-			int rowsY = 52;
-			if (g_menuPage == kMenuPageSupplyRadar && g_menuSub == 0)
-				rowsY = SurfWrapDesign(rowsY, RGB(255,220,80), UiText(UiId::RadarCredit,
-					L"源代码提供by Ragdoll，Skeeto仅负责整合与优化。"), MenuHintGap()) + 8;
-			{
-				for (int row = 0; row < kMenuItemsPerPage; ++row) {
-					const int y = rowsY + row * rh;
-					const RadarMainMenuItem* mainItem = g_menuPage == kMenuPageSupplyRadar
-						? RadarMainMenuItemAt(g_menuSub, row) : nullptr;
-					if (g_menuPage == kMenuPageSupplyRadar && !mainItem) break;
-					const int index = mainItem ? mainItem->settingIndex : RadarMenuSettingIndex(g_menuPage, g_menuSub, row);
-					if (index >= 0) {
-						const wchar_t* name = index < skeeto_nav::kRadarItemBase ? UiText(kRadarUiLabels[index].id, kRadarUiLabels[index].chinese)
-							: skeeto_nav::RadarItemName((unsigned)(index - skeeto_nav::kRadarItemBase));
-						const int value = skeeto_nav::RadarGet(index);
-						const bool toggle = skeeto_nav::RadarMaximum(index) == 1;
-						if (toggle) swprintf_s(buf, 192, L"[%d] %s %s", row + 1, name, onoff(value != 0));
-						else swprintf_s(buf, 192, UiText(UiId::RadarAdjustRow,L"[%d] %s [%d]  - / + 调节"), row + 1, name, value);
-						line(y, toggle ? col(value != 0) : cAdjust, buf);
-					} else if (g_menuPage == kMenuPageSupplyRadarItems || g_menuPage == kMenuPageSupplyRadarLayout) {
-						const int label = RadarMenuItemLabel(g_menuSub, row, g_menuPage == kMenuPageSupplyRadarLayout);
-						if (label < 0) break;
-						swprintf_s(buf, 192, g_menuPage == kMenuPageSupplyRadarLayout
-							? UiText(UiId::RadarLayoutRow,L"[%d] %s 【进入设置】")
-							: UiText(UiId::RadarUnsupportedRow,L"[%d] %s [不支持]"), row + 1, skeeto_nav::RadarItemName((unsigned)label));
-						line(y, g_menuPage == kMenuPageSupplyRadarLayout && g_optSupplyRadar ? cText : cMuted, buf);
-					} else if (mainItem) {
-						const wchar_t* label = UiText(UiId::RadarFilterEntry, L"[9] 物品筛选 【进入设置】");
-						COLORREF labelColor = cText;
-						switch (mainItem->action) {
-						case RadarMenuAction::OpenItemFilter:
-							break;
-						case RadarMenuAction::OpenLayout:
-							label = UiText(UiId::RadarLayoutEntry, L"[8] 逐物品位置调节 【进入设置】");
-							labelColor = g_optSupplyRadar ? cText : cMuted;
-							break;
-						case RadarMenuAction::ResetLayout:
-							label = UiText(UiId::RadarResetLayout, L"[9] 恢复默认布局");
-							break;
-						case RadarMenuAction::ResetAll:
-							label = UiText(UiId::RadarResetSettings, L"[1] 恢复全部默认设置（关闭雷达）");
-							break;
-						case RadarMenuAction::PrintStatus:
-							label = UiText(UiId::RadarStatusAction, L"[2] 输出状态到控制台");
-							break;
-					case RadarMenuAction::None:
-							break;
-						default:
-							label = L"";
-							labelColor = cMuted;
-							break;
-						}
-					wcsncpy_s(buf, _countof(buf), label, _TRUNCATE);
-					MenuRenumberItem(buf, _countof(buf), row + 1);
-					line(y, labelColor, buf);
-					}
-				}
-				const int rowCount = g_menuPage == kMenuPageSupplyRadar
-					? RadarMainMenuPageRows(g_menuSub) : kMenuItemsPerPage;
-				int y = rowsY + rowCount * rh + 10;
-				swprintf_s(buf, 192, L"%s: %s", UiText(UiId::NavStatus,L"状态"), skeeto_nav::RadarStatus());
-				line(y, cHint, buf);
-				if (g_menuPage == kMenuPageSupplyRadarLayout && !RadarMenuItemCount(true))
-					line(y + rh, cMuted, UiText(UiId::RadarLayoutEmpty,L"没有开启的物品，请先打开分类与单品筛选。"));
-				else SurfWrapDesign(y + rh, cMuted, UiText(UiId::RadarPageHint,L"数字键选择；数值用 - / + 调节；左右键翻页。雷达独立开关，受 Skeeto HUD 隐藏控制。"), MenuHintGap());
-			}
-			pageNav(pages);
-			footerNav();
+			SupplyRadarMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 		} else if (g_menuPage == kMenuPageNavigation || g_menuPage == kMenuPageNavDisplay
 			|| g_menuPage == kMenuPageNavRoute || g_menuPage == kMenuPageNavSupplies
 			|| g_menuPage == kMenuPageNavWeapons) {
 			NavigationMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 		} else if (g_menuPage == kMenuPageBackgroundEngine) {
-			swprintf_s(buf, 192, UiText(UiId::BackgroundPageTitle, L"主菜单背景引擎  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 52;
-			const int lh = MenuDesignLineH() + 5;
-			y = SurfWrapDesign(y, RGB(255, 205, 55),
-				UiText(UiId::BackgroundUsageHint,
-					L"用法：将 PNG、JPG/JPEG、H.264 编码 MP4 或 BIK 放入 left4dead2/skeeto/backgrounds/；启用引擎后播放。新增文件按 [7] 重新扫描。MP4 播完可选循环本片、顺序下一支或随机下一支；图片与 BIK 不变。MP4 不建议用 4K：解码压力大、转换效率低，可能导致播放速度异常。"),
-				MenuHintGap());
-			y += 4;
-			for (int i = 0; i < SinglePageMenuItemCount(kBackgroundEngineMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kBackgroundEngineMenuItems[i].action) {
-				case BackgroundEngineMenuAction::ToggleEnabled:
-					swprintf_s(buf, 192, UiText(UiId::Text_61961eac, L"[1] 主菜单背景引擎 %s"), onoff(g_optBackgroundEngine));
-					rowColor = col(g_optBackgroundEngine);
-					break;
-				case BackgroundEngineMenuAction::CycleBackground: {
-					wchar_t bgName[112]{};
-					BackgroundCurrentNameW(bgName, 112);
-					swprintf_s(buf, 192, UiText(UiId::Text_8ebecea8, L"[2] 当前背景：%s"), bgName);
-					break;
-				}
-				case BackgroundEngineMenuAction::CycleFit:
-					swprintf_s(buf, 192, UiText(UiId::Text_6864bee3, L"[3] 显示方式：%s"), BackgroundFitNameW(g_backgroundFit));
-					break;
-				case BackgroundEngineMenuAction::AdjustVolume:
-					swprintf_s(buf, 192, UiText(UiId::Text_be5385d7, L"[4] MP4音量：%d%%"), g_backgroundVolume);
-					break;
-				case BackgroundEngineMenuAction::ToggleRandomStart:
-					swprintf_s(buf, 192, UiText(UiId::Text_f3ea1048, L"[5] 每次启动随机选择：%s"), onoff(g_optBackgroundRandomStart));
-					rowColor = col(g_optBackgroundRandomStart);
-					break;
-				case BackgroundEngineMenuAction::CycleMp4Advance: {
-					const wchar_t* adv = UiText(UiId::BackgroundMp4AdvanceLoop, L"循环本片");
-					if (g_optBackgroundMp4Advance == SKEETO_BG_MP4_SEQUENTIAL)
-						adv = UiText(UiId::BackgroundMp4AdvanceSeq, L"顺序下一支");
-					else if (g_optBackgroundMp4Advance == SKEETO_BG_MP4_RANDOM)
-						adv = UiText(UiId::BackgroundMp4AdvanceRandom, L"随机下一支");
-					swprintf_s(buf, 192, UiText(UiId::BackgroundMp4Advance, L"[6] MP4 播完后：%s"), adv);
-					break;
-				}
-				case BackgroundEngineMenuAction::ReloadList:
-					wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_8e769f9d, L"[7] 重新扫描背景资源"), _TRUNCATE);
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh;
-			}
-			y += 4;
-			if (!g_optBackgroundEngine)
-				y = SurfWrapDesign(y, RGB(255, 205, 55),
-					UiText(UiId::Text_b0a12810, L"主菜单背景关闭时不会初始化、扫描资源或创建解码线程。"), MenuHintGap());
-			if (g_optBackgroundEngine) {
-				const wchar_t* backend = UiText(UiId::Text_f43ef3de, L"当前渲染后端：等待首个视频帧");
-				COLORREF backendColor = RGB(255, 205, 55);
-				if (!g_backgroundWasMenuActive && g_backgroundLastBackend == 1) {
-					backend = UiText(UiId::Text_ad097a84, L"进入地图后已暂停（上次主菜单：Source Surface）");
-					backendColor = cMuted;
-				} else if (!g_backgroundWasMenuActive && g_backgroundLastBackend == 3) {
-					backend = UiText(UiId::Text_6fe4b24d, L"进入地图后已暂停（上次主菜单：游戏原生BIK）");
-					backendColor = cMuted;
-				} else if (g_backgroundUsingBik || g_backgroundLastBackend == 3) {
-					backend = UiText(UiId::Text_6cd37d39, L"当前渲染后端：游戏原生BIK视频材质");
-					backendColor = RGB(80, 230, 145);
-				} else if (g_backgroundLastBackend == 1) {
-					backend = UiText(UiId::Text_45070a49, L"当前渲染后端：Source Surface");
-				}
-				y = SurfWrapDesign(y, backendColor, backend, MenuHintGap());
-				const int fps10 = SkeetoBackgroundPresentedFps10();
-				const int speed = SkeetoBackgroundPlaybackRatePercent();
-				if (SkeetoBackgroundCurrentType() == SKEETO_BG_VIDEO_MP4
-					&& (fps10 > 0 || speed > 0)) {
-					swprintf_s(buf, 192, g_backgroundWasMenuActive
-						? UiText(UiId::Text_be263f08, L"当前画面更新：%d.%d FPS  播放速度：%d%%  缓冲：%d/%d")
-						: UiText(UiId::Text_99a073a7, L"上次主菜单：%d.%d FPS  播放速度：%d%%  缓冲：%d/%d"),
-						fps10 / 10, fps10 % 10, speed, SkeetoBackgroundQueueDepth(),
-						SkeetoBackgroundQueueCapacity());
-					y = SurfWrapDesign(y, speed >= 95 && speed <= 105
-						? RGB(80, 230, 145) : RGB(255, 205, 55), buf, MenuHintGap());
-					swprintf_s(buf, 192, UiText(UiId::Text_a0e1521b, L"最近一秒最低缓冲：%d帧  缓冲耗尽：%d次"),
-						SkeetoBackgroundQueueMinimum(), SkeetoBackgroundQueueUnderruns());
-					y = SurfWrapDesign(y, SkeetoBackgroundQueueUnderruns() == 0
-						? cMuted : RGB(255, 205, 55), buf, MenuHintGap());
-				}
-			}
-			y = SurfWrapDesign(y, cMuted,
-				UiText(UiId::Text_b4839be7, L"MP4按时间戳后台解码并播放音轨；BIK交给游戏原生播放器。进入地图后画面与声音全部暂停。"), MenuHintGap());
-			if (SkeetoBackgroundLoadFailed())
-				y = SurfWrapDesign(y, RGB(255, 72, 72),
-					UiText(UiId::Text_8fca4a0c, L"当前背景加载失败，已自动保留原版主菜单背景。"), MenuHintGap());
-			footerNav();
+			BackgroundEngineMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col);
 		} else if (g_menuPage == kMenuPageCareerArchive) {
 			const int subN = MenuPageSubCount(kMenuPageCareerArchive);
 			const CareerArchiveSection section = CareerArchiveSectionAt(g_menuSub);
@@ -16871,43 +16162,7 @@ static void MenuPaintEngine() {
 			}
 			footerNav();
 		} else if (g_menuPage == kMenuPageHelpDebug) {
-			swprintf_s(buf, 192, UiText(UiId::Text_69680df0, L"帮助与调试  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			for (int i = 0; i < SinglePageMenuItemCount(kHelpDebugMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kHelpDebugMenuItems[i].action) {
-				case HelpDebugMenuAction::ToggleDebugLog:
-					swprintf_s(buf, 192, UiText(UiId::Text_305b68ab, L"[1] 输出 debug 日志 skeeto.log %s"), onoff(DebugLogWanted()));
-					rowColor = g_debugLogLaunch ? cMuted : col(g_optDebugLog);
-					break;
-				case HelpDebugMenuAction::OpenDisclaimer:
-					wcsncpy_s(buf, _countof(buf), UiText(UiId::DisclaimerEntry, L"[2] 免责说明 【进入说明】"), _TRUNCATE);
-					break;
-				case HelpDebugMenuAction::OpenDeveloperUrl:
-					wcsncpy_s(buf, _countof(buf), UiText(UiId::SkeetoDeveloperEntry, L"[3] Skeeto开发者"), _TRUNCATE);
-					break;
-				case HelpDebugMenuAction::OpenOpenSourceUrl:
-					wcsncpy_s(buf, _countof(buf), UiText(UiId::SkeetoOpenSourceEntry, L"[4] skeeto开源仓库"), _TRUNCATE);
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh;
-				if (kHelpDebugMenuItems[i].action == HelpDebugMenuAction::ToggleDebugLog) {
-					y = SurfWrapDesign(y, cMuted, g_debugLogLaunch
-						? UiText(UiId::DebugLogLaunchHint, L"    -skeeto_debug 已在本次启动强制开启日志；移除启动项并重启后可在此切换。")
-						: UiText(UiId::Text_da823711, L"    默认关闭。关闭时不创建、不写入该文件，对游戏无影响"), MenuHintGap());
-				}
-			}
-			footerNav();
+			HelpDebugMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col);
 		} else if (g_menuPage == kMenuPageDisclaimer) {
 			swprintf_s(buf, 192, UiText(UiId::DisclaimerTitle, L"免责说明  v%s"), SKEETO_VERSION_W);
 			line(10, cTitle, buf);
@@ -17025,186 +16280,7 @@ static void MenuPaintEngine() {
 					L"    sound\\skeeto\\parry\\ 里还没有 WAV 或 MP3。"), MenuHintGap());
 			footerNav(); pageNav(pages);
 		} else if (g_menuPage == kMenuPageSkeetoScript) {
-			const int subN = MenuPageSubCount(kMenuPageSkeetoScript);
-			swprintf_s(buf, 192, UiText(UiId::ScriptPageTitle, L"Vscript功能客户端化(Skeetoscript) (%d/%d)  v%s"),
-				g_menuSub + 1, subN, SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			if (g_menuSub == 1) {
-				swprintf_s(buf, 192, SkeetoScriptMenuLabel(1, 1), onoff(DissAnyWanted()));
-				MenuRenumberItem(buf, _countof(buf), 1);
-				line(y, cText, buf);
-				y += lh;
-				y = SurfWrapDesign(y, cHint,
-					UiText(UiId::DissolveHintClient, L"    纯客户端效果，联机服务器内也会生效。可分别开关特感/Tank 与普感/Witch。"), MenuHintGap());
-				swprintf_s(buf, 192, SkeetoScriptMenuLabel(1, 2), onoff(g_optClientAcidOutline));
-				MenuRenumberItem(buf, _countof(buf), 2);
-				line(y, cText, buf);
-				y += lh;
-				y = SurfWrapDesign(y, cHint,
-					UiText(UiId::AcidOutlineHint, L"    纯客户端：按 insect_swarm 火焰节点估算地面范围（不改伤害）。与「酸液残留」倒计时独立。"), MenuHintGap());
-				if (ClientUxDissolveBackendFailed())
-					y = SurfWrapDesign(y, cMuted,
-						UiText(UiId::DissolveHintBackend, L"    当前游戏版本没能打开客户端溶解接口。开关会保留，但不会生成效果。"), MenuHintGap());
-				swprintf_s(buf, 192, SkeetoScriptMenuLabel(1, 3), onoff(g_optClientTongueCutHud));
-				MenuRenumberItem(buf, _countof(buf), 3);
-				line(y, cText, buf);
-				y += lh;
-				y = SurfWrapDesign(y, cHint,
-					UiText(UiId::TongueCutHint, L"    Smoker 舌头锁定自己时提示时机：手持小刀/砍刀/消防斧/武士刀/撬棍提示「砍！」，其它武器提示「躲！」。"), MenuHintGap());
-				wcsncpy_s(buf, _countof(buf), SkeetoScriptMenuLabel(1, 4), _TRUNCATE);
-				MenuRenumberItem(buf, _countof(buf), 4);
-				line(y, cText, buf); y += lh;
-				wcsncpy_s(buf, _countof(buf), SkeetoScriptMenuLabel(1, 5), _TRUNCATE);
-				MenuRenumberItem(buf, _countof(buf), 5);
-				line(y, cText, buf); y += lh;
-				wcsncpy_s(buf, _countof(buf), SkeetoScriptMenuLabel(1, 6), _TRUNCATE);
-				MenuRenumberItem(buf, _countof(buf), 6);
-				line(y, cText, buf); y += lh;
-				y = SurfWrapDesign(y, cHint, UiText(UiId::ProgressMenuDesc,
-					L"    按参考路线估算个人路程；25 / 50 / 75 / 90% 各提示一次，显示 5 秒并播放原版提示音。"), MenuHintGap());
-				wcsncpy_s(buf, _countof(buf), SkeetoScriptMenuLabel(1, 7), _TRUNCATE);
-				MenuRenumberItem(buf, _countof(buf), 7);
-				line(y, cText, buf); y += lh;
-				swprintf_s(buf, 192, SkeetoScriptMenuLabel(1, 8), onoff(g_optIncapRoll));
-				MenuRenumberItem(buf, _countof(buf), 8);
-				line(y, col(g_optIncapRoll), buf); y += lh;
-				y = SurfWrapDesign(y, cHint, UiText(UiId::ScriptIncapRollHint,
-					L"    修正玩家倒地时不正确的摄像机视角以符合实际情况。"), MenuHintGap());
-				swprintf_s(buf, 192, SkeetoScriptMenuLabel(1, 9), onoff(g_optLadderStep));
-				MenuRenumberItem(buf, _countof(buf), 9);
-				line(y, col(g_optLadderStep), buf); y += lh;
-			} else if (g_menuSub > 1) {
-				for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
-					const SkeetoScriptMenuItem* item = SkeetoScriptMenuItemAt(g_menuSub, digit);
-					if (!item) break;
-					bool enabled = false;
-					const wchar_t* hint = UiText(UiId::ScriptParryEntryHint, L"");
-					if (item->action == SkeetoScriptMenuAction::ToggleJockeyLeap) {
-						enabled = g_optJockeyLeap;
-						hint = UiText(UiId::ScriptJockeyLeapHint, L"    Jockey 起跳时播放提示音。");
-					} else if (item->action == SkeetoScriptMenuAction::ToggleScorch) {
-						enabled = g_optScorch;
-						hint = UiText(UiId::ScorchDecalsHint, L"    开启后被燃烧瓶灼烧后的地面会显示烧焦的痕迹。");
-					} else if (item->action == SkeetoScriptMenuAction::ToggleGunReverb) {
-						enabled = g_optGunReverb;
-						hint = UiText(UiId::ScriptGunReverbHint, L"    按所在空间播放枪声混响。音效为 sound\\skeeto\\reverb\\room1.wav 到 room4.wav，支持松散文件和已挂载 VPK。与「关闭空间混响」互斥。");
-					} else if (item->action == SkeetoScriptMenuAction::OpenParry) {
-						hint = UiText(UiId::ScriptParryEntryHint, L"    弹反、打碎石头或指定击杀成功时短闪白屏（白光可关闭并调节时长）并播放提示音。音效放在 sound\\skeeto\\parry\\。自己开的本地服还会短暂停慢游戏速度。");
-					} else if (item->action == SkeetoScriptMenuAction::OpenSupplyScan) {
-						hint = UiText(UiId::SupplyScanEntryHint, L"    按下绑定按键后，半径内的可拾取物资立刻按种类穿墙描边，持续到设定的时间。扫描波只是向外扩开的提示，不决定哪些物资会亮。控制台绑定：bind <按键> skeeto_supply_scan。");
-					} else if (item->action == SkeetoScriptMenuAction::OpenAlarmCarGlow) {
-						hint = UiText(UiId::AlarmCarGlowEntryHint, L"    只提示仍可触发的警报车；不改触发距离。默认关。");
-					} else if (item->action == SkeetoScriptMenuAction::OpenClientPerf) {
-						hint = UiText(UiId::ClientPerfEntryHint, L"    按组写入 ConVar；关闭还原本组。不含加载提速已管的 mod_load_*。收益因机而异，默认关。");
-					} else if (item->action == SkeetoScriptMenuAction::OpenFpb) {
-						hint = UiText(UiId::FpbEntryHint, L"    第一人称显示本机身体；可藏头/手臂并调节位置。仅本机渲染，默认关。");
-					}
-					const bool opens = item->action == SkeetoScriptMenuAction::OpenParry
-						|| item->action == SkeetoScriptMenuAction::OpenSupplyScan
-						|| item->action == SkeetoScriptMenuAction::OpenAlarmCarGlow
-						|| item->action == SkeetoScriptMenuAction::OpenClientPerf
-						|| item->action == SkeetoScriptMenuAction::OpenFpb;
-					if (opens)
-						wcsncpy_s(buf, _countof(buf), UiText(item->labelId, item->label), _TRUNCATE);
-					else
-						swprintf_s(buf, 192, UiText(item->labelId, item->label), onoff(enabled));
-					MenuRenumberItem(buf, _countof(buf), digit);
-					line(y, opens ? cText : col(enabled), buf);
-					y += lh;
-					y = SurfWrapDesign(y, cHint, hint, MenuHintGap());
-				}
-			} else {
-			y = SurfWrapDesign(y, cHint,
-				UiText(UiId::Text_96e9439f, L"此页将一些依赖nut脚本（Vscript）的功能转化为服务器内可用的客户端功能（Skeetoscript），改善视听与操作体验。"), MenuHintGap());
-			y = SurfWrapDesign(y, cHint,
-				UiText(UiId::Text_2171be0a, L"因为无法照搬原有逻辑，skt从结果反推客户端实现，效果上可能无法完全还原。"), MenuHintGap());
-			y = SurfWrapDesign(y, cHint, UiText(UiId::Text_4517a787, L"此页选项在联机服务器内也会生效。"), MenuHintGap());
-			y += 4;
-			swprintf_s(buf, 192, SkeetoScriptMenuLabel(0, 1), onoff(g_optClientLowHealthCue));
-			MenuRenumberItem(buf, _countof(buf), 1);
-			line(y, col(g_optClientLowHealthCue), buf);
-			y += lh;
-			y = SurfWrapDesign(y, cHint,
-				UiText(UiId::Text_88e5060f, L"    站立时血量首次降到 39% 闪一次；倒地后余量 ≤72 也会闪（仅倒地，回血后可再触发）"), MenuHintGap());
-			swprintf_s(buf, 192, SkeetoScriptMenuLabel(0, 2), onoff(g_optClientHealFade));
-			MenuRenumberItem(buf, _countof(buf), 2);
-			line(y, col(g_optClientHealFade), buf);
-			y += lh;
-			y = SurfWrapDesign(y, cHint,
-				UiText(UiId::Text_1039ff3e, L"    吃止痛药 / 打肾上腺素时闪一次绿屏"), MenuHintGap());
-			swprintf_s(buf, 192, SkeetoScriptMenuLabel(0, 3), onoff(g_optClientEmptyMagSound));
-			MenuRenumberItem(buf, _countof(buf), 3);
-			line(y, col(g_optClientEmptyMagSound), buf);
-			y += lh;
-			y = SurfWrapDesign(y, cHint,
-				UiText(UiId::Text_74c4147f, L"    弹匣打空或空仓扣扳机时播放 dryfire 音效（需 sound/emsc/* 素材）"), MenuHintGap());
-			swprintf_s(buf, 192, SkeetoScriptMenuLabel(0, 4), onoff(g_optClientLowAmmoSound));
-			MenuRenumberItem(buf, _countof(buf), 4);
-			line(y, col(g_optClientLowAmmoSound), buf);
-			y += lh;
-			y = SurfWrapDesign(y, cHint,
-				UiText(UiId::Text_ee6756d8, L"    主武器弹匣余量低于 20% 时，每次射击播放机械点击声（需 sound/lasc/click 素材）"), MenuHintGap());
-			swprintf_s(buf, 192, SkeetoScriptMenuLabel(0, 5), onoff(g_optClientShellImpact));
-			MenuRenumberItem(buf, _countof(buf), 5);
-			line(y, col(g_optClientShellImpact), buf);
-			y += lh;
-			y = SurfWrapDesign(y, cHint,
-				UiText(UiId::Text_46a57202, L"    射击后延迟播放弹壳落地声（需 sound/sis/* 素材；对应工坊 Shell Impact Sounds）"), MenuHintGap());
-			swprintf_s(buf, 192, SkeetoScriptMenuLabel(0, 6), onoff(g_optClientClankReload));
-			MenuRenumberItem(buf, _countof(buf), 6);
-			line(y, col(g_optClientClankReload), buf);
-			y += lh;
-			y = SurfWrapDesign(y, cHint,
-				UiText(UiId::Text_cdf4601a, L"    换弹时按武器类型延迟播放弹匣落地声（需 weapons/spent_mags/* 素材；对应工坊 Clank!）"), MenuHintGap());
-			swprintf_s(buf, 192, SkeetoScriptMenuLabel(0, 7),
-				onoff(g_optClientHoldSemiFire));
-			MenuRenumberItem(buf, _countof(buf), 7);
-			line(y, cText, buf);
-			y += lh;
-			swprintf_s(buf, 192, SkeetoScriptMenuLabel(0, 8),
-				onoff(g_optShotgunReloadPump || g_optShotgunReloadAuto));
-			MenuRenumberItem(buf, _countof(buf), 8);
-			line(y, cText, buf);
-			y += lh;
-			if (g_optClientHoldSemiFire) {
-				// Live stage for this row, read in game without a log.
-				swprintf_s(buf, 192, UiText(UiId::TextHoldSemiStatus, L"    当前状态：%s"), HoldSemiStatusText());
-				y = SurfWrapDesign(y, cHint, buf, MenuHintGap());
-			}
-			swprintf_s(buf, 192, SkeetoScriptMenuLabel(0, 9), onoff(g_optLocalViewRoll));
-			MenuRenumberItem(buf, _countof(buf), 9);
-			line(y, cText, buf);
-			y += lh;
-			y = SurfWrapDesign(y, cHint,
-				UiText(UiId::Text_9d21937e, L"    左右移动时视角轻微倾斜（sv_rollangle / sv_rollspeed；对应工坊 Black Mesa View Tilt）"), MenuHintGap());
-			y = SurfWrapDesign(y, cHint,
-				UiText(UiId::Text_04349a9b, L"    客户端视觉效果；本地服和联机服务器均可用，换图后会自动重设"), MenuHintGap());
-			y = SurfWrapDesign(y, cHint,
-				UiText(UiId::DissolvePageNext, L"    下一页：感染者尸体粒子消散。"), MenuHintGap());
-			}
-			MenuNoteBottom(g_menuContentBottom + MenuDesignLineH() + 10);
-			if (!g_menuLayoutDry && subN > 1) {
-				const wchar_t* tip = g_menuSub == 0
-					? UiText(UiId::Text_b825dd88, L"→ 下一页（→键）")
-					: (g_menuSub + 1 < subN
-						? UiText(UiId::ScriptPageBoth, L"← 上一页 / → 下一页")
-						: UiText(UiId::Text_465c2dbc, L"← 上一页（←键）"));
-				static unsigned long s_sktScriptPageTipFont = 0;
-				static int s_sktScriptPageTipFontEpoch = 0;
-				const unsigned long useFont = MenuOutlineTipFont(&s_sktScriptPageTipFont, &s_sktScriptPageTipFontEpoch);
-				const int tipY = MenuSy(g_menuFrameDesignH - MenuFooterReserve() - MenuDesignLineH());
-				const int tipX = MenuSx(14);
-				const int tipMaxR = MenuSx(MenuFrameDesignW() - 14);
-				int drawX = tipX;
-				const int tipW = SurfTextWFont(useFont, tip);
-				if (drawX + tipW > tipMaxR) drawX = tipMaxR - tipW;
-				if (drawX < tipX) drawX = tipX;
-				SurfTextAt(useFont, drawX, tipY, RGB(255, 56, 56), tip);
-			}
-			footerNav();
+			SkeetoScriptHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 		} else if (g_menuPage == kMenuPageCombatVisual) {
 			CombatVisualMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, onoff, col);
 		} else if (g_menuPage == kMenuPageFastLoad || g_menuPage == kMenuPageFastLoadExperiments) {
@@ -17630,95 +16706,7 @@ static void MenuPaintEngine() {
 	        MenuNoteBottom(g_menuContentBottom + MenuDesignLineH() + 10);
 	        footerNav();
 		} else if (g_menuPage == kMenuPageSoundVolume) {
-			const int subN = MenuPageSubCount(kMenuPageSoundVolume);
-			swprintf_s(buf, 192, UiText(UiId::SoundVolumeTitle, L"更强大的音量调节系统 (%d/%d)  v%s"),
-				g_menuSub + 1, subN, SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			y = SurfWrapDesign(y, RGB(255, 220, 80),
-				UiText(UiId::SoundVolumeEngineCapNote, L"由于引擎限制暂无法做到100%以上的调节。但是可以通过拉高游戏音量并降低其他不想要的音量来达到提高某一项音量凸出感的效果。"), MenuHintGap());
-			if (g_menuSub == 0) {
-				swprintf_s(buf, 192, UiText(UiId::SoundVolumeMaster, L"[1] 分类音量调节（总开关） %s"), onoff(g_optClientSoundVolume));
-				line(y, col(g_optClientSoundVolume), buf);
-				y += lh;
-				y = SurfWrapDesign(y, cHint,
-					UiText(UiId::SoundVolumeMasterHint, L"    只控制各页的分类音量。关闭后这些声音保持原样。不影响听声辨位、命中反馈、背景和音乐。"), MenuHintGap());
-				swprintf_s(buf, 192, UiText(UiId::SoundVolumeStep, L"[2] 音量调节步进 【%d%%】"), g_optClientSoundVolStep);
-				line(y, cText, buf);
-				y += lh;
-				y = SurfWrapDesign(y, cHint,
-					UiText(UiId::SoundVolumeStepHint, L"    按数字切换：1% / 5% / 10% / 20%，默认 1%。分类音量、主菜单 UI 音量与本模块内命中反馈音量共用。"), MenuHintGap());
-			}
-			bool sawSlider = false;
-			for (int row = g_menuSub == 0 ? kSoundVolumeMainControlRows : 0; row < kMenuItemsPerPage; ++row) {
-				const SoundVolumeMenuItem* item = SoundVolumeMenuItemAt(g_menuSub, row);
-				const SoundVolumeAuxMenuItem* aux = SoundVolumeAuxMenuItemAt(g_menuSub, row);
-				if (!item && !aux) break;
-				if (item) {
-					sawSlider = true;
-					int* value = SoundVolumePercentPtr(item->settingIndex);
-					swprintf_s(buf, 192, UiText(item->labelId, item->label), value ? *value : 100);
-					MenuRenumberItem(buf, _countof(buf), row + 1);
-					line(y, item->settingIndex == g_soundVolumeMenuSel ? cAdjust : cText, buf);
-				} else {
-					switch (aux->action) {
-					case SoundVolumeAuxAction::OpenDspLock:
-						swprintf_s(buf, 192, UiText(aux->labelId, aux->label), onoff(g_optClientDspLock));
-						break;
-					case SoundVolumeAuxAction::AdjustHitFeedback:
-						swprintf_s(buf, 192, UiText(aux->labelId, aux->label), g_optSfxVol);
-						break;
-					case SoundVolumeAuxAction::AdjustBackground:
-						swprintf_s(buf, 192, UiText(aux->labelId, aux->label), g_backgroundVolume);
-						break;
-					case SoundVolumeAuxAction::AdjustSafeMusic:
-						swprintf_s(buf, 192, UiText(aux->labelId, aux->label), SafeMusicOptions().volume);
-						break;
-					case SoundVolumeAuxAction::AdjustLastMusic:
-						swprintf_s(buf, 192, UiText(aux->labelId, aux->label), LastMusicMenuOptions().volume);
-						break;
-					default:
-						buf[0] = L'\0';
-						break;
-					}
-					MenuRenumberItem(buf, _countof(buf), row + 1);
-					line(y, aux->selectionIndex >= 0 && aux->selectionIndex == g_soundVolumeAuxSel ? cAdjust : cText, buf);
-				}
-				y += lh;
-				y = SurfWrapDesign(y, cHint, UiText(item ? item->hintId : aux->hintId, item ? item->hint : aux->hint), MenuHintGap());
-			}
-			if (sawSlider) {
-				y = SurfWrapDesign(y, cAdjust,
-					UiText(UiId::SoundVolumeHint, L"数字选中后用 - / + 调节，0% 到 100%，再按该数字回到 100%。需先打开分类音量总开关。"), MenuHintGap());
-			}
-			if (g_menuSub == 0) {
-				y = SurfWrapDesign(y, cHint,
-					UiText(UiId::SoundVolumeHubHint, L"→ 继续后面的音量项。听声辨位、命中反馈、背景和音乐跟在分类音量后面。"), MenuHintGap());
-				y = SurfWrapDesign(y, cHint,
-					UiText(UiId::SoundVolumeModHint, L"同一路径替换过的工坊音效会一起变；改到别的目录则不会。"), MenuHintGap());
-			}
-			MenuNoteBottom(g_menuContentBottom + MenuDesignLineH() + 10);
-			if (!g_menuLayoutDry) {
-				const wchar_t* tip = (g_menuSub <= 0)
-					? UiText(UiId::Text_b825dd88, L"→ 下一页（→键）")
-					: (g_menuSub >= subN - 1
-						? UiText(UiId::Text_465c2dbc, L"← 上一页（←键）")
-						: UiText(UiId::Text_240b755c, L"←/→ 翻页（方向键）"));
-				static unsigned long s_soundVolTipFont = 0;
-				static int s_soundVolTipFontEpoch = 0;
-				const unsigned long useFont = MenuOutlineTipFont(&s_soundVolTipFont, &s_soundVolTipFontEpoch);
-				const int tipY = MenuSy(g_menuFrameDesignH - MenuFooterReserve() - MenuDesignLineH());
-				const int tipX = MenuSx(14);
-				const int tipMaxR = MenuSx(MenuFrameDesignW() - 14);
-				int drawX = tipX;
-				const int tipW = SurfTextWFont(useFont, tip);
-				if (drawX + tipW > tipMaxR) drawX = tipMaxR - tipW;
-				if (drawX < tipX) drawX = tipX;
-				SurfTextAt(useFont, drawX, tipY, RGB(255, 56, 56), tip);
-			}
-			footerNav();
+			SoundVolumeMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 		} else if (g_menuPage == kMenuPageSilentSi) {
 			swprintf_s(buf, 192, UiText(UiId::Text_41862396, L"无声特感补声设置  v%s"), SKEETO_VERSION_W);
 			line(10, cTitle, buf);
@@ -19997,8 +18985,8 @@ static void MenuPaintEngine() {
 void MenuToggle();
 static void MenuProcessKey(int digit);
 static void MenuAdjustSfxVol(int delta);
-static void MenuAdjustSoundVolume(int delta);
-static void MenuAdjustAudioMixerAux(int delta);
+void MenuAdjustSoundVolume(int delta);
+void MenuAdjustAudioMixerAux(int delta);
 static void MenuAdjustFlashlightBrightness(int delta);
 static void MenuAdjustSupplyScan(int dir);
 static void MenuAdjustUiBgAlpha(int delta);
@@ -20038,7 +19026,7 @@ static void MenuAdjustCurrentPage(int dir) {
 	if (MemoryHudMenuAdjust(dir)) return;
 	if (ClockHudMenuAdjust(dir)) return;
 	if (FpbMenuAdjust(dir)) return;
-	if (RadarMenuPage(g_menuPage)) { RadarMenuAdjust(dir); return; }
+	if (RadarMenuAdjust(dir)) return;
 	if (g_menuPage == kMenuPageNavigation || g_menuPage == kMenuPageNavDisplay
 		|| g_menuPage == kMenuPageNavRoute || g_menuPage == kMenuPageNavSupplies
 		|| g_menuPage == kMenuPageNavWeapons) { NavMenuAdjust(dir); return; }
@@ -20051,13 +19039,7 @@ static void MenuAdjustCurrentPage(int dir) {
 		return;
 	}
 	if (g_menuPage == kMenuPageForceCvar && g_menuSub == 0) { MenuAdjustFlashlightBrightness(dir); return; }
-	if (g_menuPage == kMenuPageSoundVolume) {
-		if (SoundVolumeSelectionVisible(g_menuSub, g_soundVolumeMenuSel))
-			MenuAdjustSoundVolume(dir * g_optClientSoundVolStep);
-		else if (SoundVolumeAuxSelectionVisible(g_menuSub, g_soundVolumeAuxSel))
-			MenuAdjustAudioMixerAux(dir * SoundVolumeAuxSelectedStep(g_soundVolumeAuxSel));
-		return;
-	}
+	if (SoundVolumeMenuAdjust(dir)) return;
 	if (g_menuPage == kMenuPageLastMusic) { LastMusicAdjustSelected(dir); return; }
 	if (g_menuPage == kMenuPageSafeMusic) { SafeMusicAdjustVolume(dir * SafeMusicOptions().volumeStep); return; }
 
@@ -20868,7 +19850,7 @@ static void MainUiGate(const char* reason) {
 	// Console/focus transitions must not erase the actual last display blocker.
 	if (strcmp(reason,"console") && strcmp(reason,"focus")) g_mainUiLastGate = reason;
 }
-static std::atomic_int g_mainUiRequest{0}; // 1 resume, 2 original; applied only by Paint.
+std::atomic_int g_mainUiRequest{0}; // 1 resume, 2 original; applied only by Paint.
 static unsigned long g_mainUiFonts[4]{};
 static int g_mainUiFontPx[4]{}, g_mainUiFontEpoch = 0;
 static int g_mainUiSw = 0, g_mainUiSh = 0, g_mainUiFocus = 0;
@@ -20885,7 +19867,8 @@ static int g_mainUiCustomMenu=-1,g_mainUiCustomPage=0;
 void MainUiDispatch(int action);
 static bool g_mainUiMouseMode = true;
 static int g_mainUiMouseX = -1, g_mainUiMouseY = -1;
-static bool g_mainUiHotkeySeed = true, g_mainUiF8 = false, g_mainUiF9 = false;
+bool g_mainUiHotkeySeed = true;
+static bool g_mainUiF8 = false, g_mainUiF9 = false;
 void MainUiSettingsChanged();
 COLORREF MainUiSlotColor(int);
 static void MainUiConfigPersistPump();
@@ -20896,7 +19879,6 @@ static DWORD g_mainUiShortcutStamp=0;
 static bool g_mainUiEditorKeyDown=false;
 static int g_mainUiSettingsPage=0,g_mainUiCareerPage=0;
 static bool g_mainUiEditorRequested=false;
-static void MainUiSetEnabled(bool);
 static void MainUiShortcutRequest(int which){
  if(!g_engine||!SkeetoFeaturesOn()||EngConnected()||EngInGame()||EngDrawingLoading()||g_mainUiShortcuts.capture>=0||MainUiEditorTextActive())return;
  DWORD now=GetTickCount();if(g_mainUiShortcutStamp&&(DWORD)(now-g_mainUiShortcutStamp)<80u)return;g_mainUiShortcutStamp=now;
@@ -20935,12 +19917,12 @@ void MainUiSettingsChanged() {
  g_mainUiConfigDirty=true;g_mainUiConfigSaveAt=GetTickCount()+400u;
 }
 static void MainUiSharedSettingsChanged(){g_settingsDirty=true;g_settingsSaveAt=GetTickCount()+400u;}
-static void MainUiSetEnabled(bool enabled) {
+void MainUiSetEnabled(bool enabled) {
 	g_optMainMenuUi = enabled;
 	g_mainUiRequest.store(enabled ? 1 : 2, std::memory_order_release);
 	MainUiSettingsChanged();
 }
-static void MainUiUseNative() {
+void MainUiUseNative() {
 	g_mainUiRequest.store(2, std::memory_order_release);
 }
 static bool MainUiHomeMatches() {
@@ -22160,7 +21142,7 @@ static void SktCvarPinPath(wchar_t* out, int cap) {
 	swprintf_s(out, cap, L"%s\\skt_cvar_pins.txt", directory);
 }
 
-static void SktCvarEnsureLoaded() {
+void SktCvarEnsureLoaded() {
 	if (g_sktCvarPinsLoaded || !g_optSktCvarRemember || !EscUiConfigDirectory()[0]) return;
 	g_sktCvarPinsLoaded = true;
 	wchar_t path[SKT_PATH_CAP]{};
@@ -22230,7 +21212,7 @@ static void SktCvarFlushPins(bool force) {
 	g_sktCvarJobPending.store(1, std::memory_order_release);
 }
 
-static void SktCvarClearPins() {
+void SktCvarClearPins() {
 	for (int i = 0; i < g_sktCvarN; ++i) {
 		SktCvarSlot& s = g_sktCvarSlots[i];
 		if (s.haveOriginal && s.name[0])
@@ -23652,6 +22634,13 @@ static void MenuProcessKeyImpl(int digit) {
 	if (CombatVisualMenuKey(digit)) return;
 	if (NavigationMenuKey(digit)) return;
 	if (GameUiHubMenuKey(digit)) return;
+	if (EscUiSetupMenuKey(digit)) return;
+	if (MainUiSetupMenuKey(digit)) return;
+	if (SupplyRadarMenuKey(digit)) return;
+	if (BackgroundEngineMenuKey(digit)) return;
+	if (SkeetoScriptHubMenuKey(digit)) return;
+	if (SoundVolumeMenuKey(digit)) return;
+	if (HelpDebugMenuKey(digit)) return;
 	if (NativeUiPagesMenuKey(digit)) return;
 	if (MenuShellRootKey(digit)) return;
 	if (XhairMenuKey(digit)) return;
@@ -23809,278 +22798,6 @@ static void MenuProcessKeyImpl(int digit) {
 		MenuMarkDirty();EngClientCmd("play buttons/button14");return;
 	}
     if(g_menuPage==kMenuPagePluginPlatform || g_menuPage==kMenuPagePluginPage){PluginMenuStep(digit);return;}
-	if(g_menuPage==kMenuPageEscMenuUi){
-        if(digit==0){g_menuPage=kMenuPageGameUi;g_menuSub=0;return;}
-        const int escIndex=g_menuSub*kMenuItemsPerPage+digit-1;
-        if(digit<1||escIndex<0||escIndex>=(int)_countof(kEscUiSetupItems))return;
-        const auto action=kEscUiSetupItems[escIndex].action;
-        switch(action){
-        case EscUiSetupAction::Remember:
-            g_optSktCvarRemember=!g_optSktCvarRemember;
-            if(g_optSktCvarRemember){g_sktCvarPinsLoaded=false;SktCvarEnsureLoaded();g_sktCvarSaveAt=GetTickCount();}
-            SaveSettings();
-            break;
-        case EscUiSetupAction::Clear:SktCvarClearPins();break;
-        default:EscUiApplySetup(action);break;
-        }
-        return;
-    }
-	if (g_menuPage == kMenuPageMainMenuUi) {
-		if (digit == 0) { g_menuPage = kMenuPageGameUi; g_menuSub = 0; }
-		else if (digit >= 1 && digit <= MainUiSetupItemCount()) {
-			const MainUiSetupItem& item = kMainUiSetupItems[digit - 1];
-			switch (item.action) {
-			case MainUiSetupAction::ToggleEnabled:
-				MainUiSetEnabled(!g_optMainMenuUi);
-				break;
-			case MainUiSetupAction::CycleAccent:
-				g_mainUiAccent = (g_mainUiAccent + 1) % 6;
-				MainUiSettingsChanged();
-				break;
-			case MainUiSetupAction::ShowHome:
-				if (g_mainUiMenuContext.load(std::memory_order_acquire)) {
-					g_mainUiRequest.store(1, std::memory_order_release);
-					MenuForceClose();
-				}
-				break;
-			case MainUiSetupAction::UseNative:
-				if (g_mainUiMenuContext.load(std::memory_order_acquire)) {
-					MainUiUseNative();
-					MenuForceClose();
-				}
-				break;
-			case MainUiSetupAction::ToggleFixedShortcuts:
-				g_mainUiShortcuts.fixed = !g_mainUiShortcuts.fixed;
-				MainUiInvalidateBindings();
-				g_mainUiHotkeySeed = true;
-				MainUiSettingsChanged();
-				break;
-			}
-		}
-		return;
-	}
-
-	if (RadarMenuPage(g_menuPage)) {
-		if (digit == 0) {
-			if (g_menuPage == kMenuPageSupplyRadar) {
-				g_menuPage = 0; g_menuSub = 1; g_menuPagePrev = 0;
-			} else {
-				const bool fromItems = g_menuPage == kMenuPageSupplyRadarItems;
-				g_menuPage = kMenuPageSupplyRadar; g_menuSub = fromItems ? 0 : 1;
-				g_menuPagePrev = kMenuPageSupplyRadar;
-			}
-			g_radarMenuSel = RadarMenuSettingIndex(g_menuPage, g_menuSub, 0);
-			EngClientCmd("play buttons/button11"); return;
-		}
-		if (g_menuPage == kMenuPageSupplyRadar) {
-			const RadarMainMenuItem* item = RadarMainMenuItemAt(g_menuSub, digit - 1);
-			if (!item) { EngClientCmd("play buttons/button14"); return; }
-			g_radarMenuSel = item->settingIndex;
-			if (item->settingIndex >= 0) {
-				if (skeeto_nav::RadarMaximum(item->settingIndex) == 1) RadarMenuAdjust(+1);
-			} else {
-				switch (item->action) {
-				case RadarMenuAction::OpenItemFilter:
-					g_menuPage = kMenuPageSupplyRadarItems;
-					g_menuSub = 0;
-					break;
-				case RadarMenuAction::OpenLayout:
-					if (g_optSupplyRadar) {
-						g_menuPage = kMenuPageSupplyRadarLayout;
-						g_menuSub = 0;
-					}
-					break;
-				case RadarMenuAction::ResetLayout:
-					for (int i = skeeto_nav::kRadarLayoutBase; i < skeeto_nav::kRadarSettingCount; ++i)
-						skeeto_nav::RadarSet(i, (i - skeeto_nav::kRadarLayoutBase) % 4 == 3 ? 100 : 0);
-					RadarMenuChanged();
-					break;
-				case RadarMenuAction::ResetAll:
-					skeeto_nav::RadarResetDefaults();
-					RadarMenuChanged();
-					break;
-				case RadarMenuAction::PrintStatus:
-					RadarConsoleStatus();
-					break;
-				case RadarMenuAction::None:
-					break;
-				}
-			}
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		const int index = RadarMenuSettingIndex(g_menuPage, g_menuSub, digit - 1);
-		g_radarMenuSel = index;
-		if (index >= 0 && skeeto_nav::RadarMaximum(index) == 1) RadarMenuAdjust(+1);
-		else if (index < 0 && g_menuPage == kMenuPageSupplyRadarLayout) {
-			const int label = RadarMenuItemLabel(g_menuSub, digit - 1, true);
-			if (label > 0) RadarMenuBeginEdit((unsigned)label);
-		}
-		EngClientCmd("play buttons/button14"); return;
-	}
-	if (g_menuPage == kMenuPageCareerArchive) {
-		if (digit == 0) {
-			g_menuPage = 0;
-			g_menuSub = 1; // Career Archive is on home page 2
-			g_menuPagePrev = 0; // keep MenuSubSync from resetting the subpage
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		if (digit == 1) {
-			CareerArchiveRefresh();
-			MenuMarkDirty();
-			EngClientCmd("play buttons/button14");
-		}
-		return;
-	}
-
-	if (g_menuPage == kMenuPageCfgOverride) {
-		if (digit == 0) {
-			g_menuPage = kMenuPageClientConvenience;
-			g_menuSub = 0;
-			g_menuPagePrev = kMenuPageClientConvenience;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const CfgOverrideMenuItem* item = SinglePageMenuItemAt(kCfgOverrideMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case CfgOverrideMenuAction::ToggleEnabled:
-			g_optCfgOverride = !g_optCfgOverride;
-			if (g_optCfgOverride) {
-				if (g_cfgOvNeedScan) CfgOvScanPresets();
-				CfgOvLoadCurrent();
-				CfgOvApply(false);
-			} else if (g_optCfgOverrideRestore) {
-				CfgOvRestoreTouched();
-			} else {
-				g_cfgOvTouchedCount = 0;
-			}
-			break;
-		case CfgOverrideMenuAction::CyclePreset:
-			if (!CfgOvCycle(1, true)) {
-				EngClientCmd("play buttons/button10");
-				return;
-			}
-			break;
-		case CfgOverrideMenuAction::RescanPresets:
-			g_cfgOvNeedScan = true;
-			CfgOvScanPresets();
-			CfgOvLoadCurrent();
-			break;
-		case CfgOverrideMenuAction::ApplyNow:
-			if (!g_cfgOverridePreset[0]) {
-				EngClientCmd("play buttons/button10");
-				return;
-			}
-			g_optCfgOverride = true;
-			if (!g_cfgOvLoaded) CfgOvLoadCurrent();
-			CfgOvApply(false);
-			break;
-		case CfgOverrideMenuAction::ToggleRestore:
-			g_optCfgOverrideRestore = !g_optCfgOverrideRestore;
-			if (!g_optCfgOverrideRestore)
-				g_cfgOvTouchedCount = 0;
-			break;
-		default:
-			return;
-		}
-		SaveSettings();
-		MenuMarkDirty();
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-
-	if (g_menuPage == kMenuPageBackgroundEngine) {
-		if (digit == 0) {
-			g_menuPage = 0;
-			g_menuSub = 0;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const BackgroundEngineMenuItem* item = SinglePageMenuItemAt(kBackgroundEngineMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case BackgroundEngineMenuAction::ToggleEnabled:
-			g_optBackgroundEngine = !g_optBackgroundEngine;
-			BackgroundApplyConfig();
-			if (g_optBackgroundEngine
-				&& g_backgroundCoreInitialized.load(std::memory_order_acquire)
-				&& !g_backgroundShutdownPending.load(std::memory_order_acquire)
-				&& SkeetoBackgroundCount() <= 0)
-				SkeetoBackgroundScan();
-			break;
-		case BackgroundEngineMenuAction::CycleBackground:
-			if (!g_optBackgroundEngine
-				|| !g_backgroundCoreInitialized.load(std::memory_order_acquire)
-				|| g_backgroundShutdownPending.load(std::memory_order_acquire)) {
-				EngClientCmd("play buttons/button10");
-				return;
-			}
-			if (!SkeetoBackgroundNext()) {
-				EngClientCmd("play buttons/button10");
-				return;
-			}
-			{
-				const char* current = SkeetoBackgroundCurrentId();
-				strncpy(g_backgroundId, current ? current : "", sizeof(g_backgroundId) - 1);
-				g_backgroundId[sizeof(g_backgroundId) - 1] = 0;
-			}
-			break;
-		case BackgroundEngineMenuAction::CycleFit:
-			g_backgroundFit = CycleWrap(g_backgroundFit, -1, SKEETO_BG_STRETCH);
-			SkeetoBackgroundSetFit(g_backgroundFit);
-			break;
-		case BackgroundEngineMenuAction::AdjustVolume:
-			g_backgroundVolume = CycleStep(g_backgroundVolume, 0, 100, 10);
-			SkeetoBackgroundSetVolume(g_backgroundVolume);
-			if (g_backgroundVolumeVar)
-				CvarPokeFloatValue(g_backgroundVolumeVar, (float)g_backgroundVolume);
-			break;
-		case BackgroundEngineMenuAction::ToggleRandomStart:
-			g_optBackgroundRandomStart = !g_optBackgroundRandomStart;
-			if (g_backgroundCoreInitialized.load(std::memory_order_acquire))
-				SkeetoBackgroundSetRandomStart(g_optBackgroundRandomStart);
-			{
-				const char* current = SkeetoBackgroundCurrentId();
-				strncpy(g_backgroundId, current ? current : "", sizeof(g_backgroundId) - 1);
-				g_backgroundId[sizeof(g_backgroundId) - 1] = 0;
-			}
-			break;
-		case BackgroundEngineMenuAction::CycleMp4Advance:
-			g_optBackgroundMp4Advance = CycleWrap(g_optBackgroundMp4Advance,
-				SKEETO_BG_MP4_LOOP, SKEETO_BG_MP4_RANDOM);
-			if (g_backgroundCoreInitialized.load(std::memory_order_acquire))
-				SkeetoBackgroundSetMp4Advance(g_optBackgroundMp4Advance);
-			break;
-		case BackgroundEngineMenuAction::ReloadList:
-			if (!g_optBackgroundEngine
-				|| !g_backgroundCoreInitialized.load(std::memory_order_acquire)
-				|| g_backgroundShutdownPending.load(std::memory_order_acquire)) {
-				EngClientCmd("play buttons/button10");
-				return;
-			}
-			SkeetoBackgroundReload();
-			{
-				const char* current = SkeetoBackgroundCurrentId();
-				strncpy(g_backgroundId, current ? current : "", sizeof(g_backgroundId) - 1);
-				g_backgroundId[sizeof(g_backgroundId) - 1] = 0;
-			}
-			break;
-		default:
-			return;
-		}
-		SaveSettings();
-		Log("background: enabled=%d random=%d mp4_advance=%d id=%s fit=%d volume=%d count=%d",
-			g_optBackgroundEngine ? 1 : 0,
-			g_optBackgroundRandomStart ? 1 : 0,
-			g_optBackgroundMp4Advance,
-			g_backgroundId[0] ? g_backgroundId : "-",
-			g_backgroundFit, g_backgroundVolume,
-			SkeetoBackgroundCount());
-		EngClientCmd("play buttons/button14");
-		return;
-	}
 	if (g_menuPage == kMenuPageLastMusic) {
 		if (digit == 0) { g_menuPage = kMenuPageSkeetoScript; g_menuSub = 1; return; }
 		const LastMusicMenuItem* item = SinglePageMenuItemAt(kLastMusicMenuItems, g_menuSub, digit);
@@ -24251,180 +22968,6 @@ static void MenuProcessKeyImpl(int digit) {
 		}
 		SaveSettings();
 		EngClientCmd("play buttons/button14");
-		return;
-	}
-	if (g_menuPage == kMenuPageSkeetoScript) {
-		if (digit == 0) {
-			g_menuPage = 0;
-			g_menuSub = 0;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const SkeetoScriptMenuItem* item = SkeetoScriptMenuItemAt(g_menuSub, digit);
-		if (!item) return;
-		if (item->action == SkeetoScriptMenuAction::OpenDissolve
-			|| item->action == SkeetoScriptMenuAction::OpenAcidOutline
-			|| item->action == SkeetoScriptMenuAction::OpenTongueCut) {
-			g_menuPage = item->targetPage;
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		if (item->action == SkeetoScriptMenuAction::OpenLastMusic) {
-			g_menuPage = item->targetPage;
-			g_menuSub = 0;
-			LastMusicBeginMenu();
-			MenuMarkDirty();
-			return;
-		}
-		if (item->action == SkeetoScriptMenuAction::OpenTpsAim) {
-			g_menuPage = item->targetPage;
-			g_menuSub = 0;
-			MenuMarkDirty();
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		if (item->action == SkeetoScriptMenuAction::OpenCampaignCompletion) {
-			g_menuPage = item->targetPage; g_menuSub = 0;
-			MenuMarkDirty(); EngClientCmd("play buttons/button14"); return;
-		}
-		if (item->action == SkeetoScriptMenuAction::ToggleLowHealthCue) {
-			g_optClientLowHealthCue = !g_optClientLowHealthCue;
-			if (!g_optClientLowHealthCue) {
-				ClientUxClearScreenFadeKind(1);
-				ClientUxResetHealthCueArms();
-			}
-			Log("menu: clientLowHealthCue=%d", g_optClientLowHealthCue ? 1 : 0);
-			SaveSettings();
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		if (item->action == SkeetoScriptMenuAction::ToggleHealFade) {
-			g_optClientHealFade = !g_optClientHealFade;
-			if (!g_optClientHealFade)
-				ClientUxClearScreenFadeKind(2);
-			Log("menu: clientHealFade=%d", g_optClientHealFade ? 1 : 0);
-			SaveSettings();
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		if (item->action == SkeetoScriptMenuAction::ToggleEmptyMagSound) {
-			g_optClientEmptyMagSound = !g_optClientEmptyMagSound;
-			Log("menu: clientEmptyMagSound=%d", g_optClientEmptyMagSound ? 1 : 0);
-			SaveSettings();
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		if (item->action == SkeetoScriptMenuAction::ToggleLowAmmoSound) {
-			g_optClientLowAmmoSound = !g_optClientLowAmmoSound;
-			Log("menu: clientLowAmmoSound=%d", g_optClientLowAmmoSound ? 1 : 0);
-			SaveSettings();
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		if (item->action == SkeetoScriptMenuAction::ToggleShellImpact) {
-			g_optClientShellImpact = !g_optClientShellImpact;
-			if (!g_optClientShellImpact) ClientUxClearDelayedSfxKind(1);
-			Log("menu: clientShellImpact=%d", g_optClientShellImpact ? 1 : 0);
-			SaveSettings();
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		if (item->action == SkeetoScriptMenuAction::ToggleClankReload) {
-			g_optClientClankReload = !g_optClientClankReload;
-			if (!g_optClientClankReload) ClientUxClearDelayedSfxKind(2);
-			Log("menu: clientClankReload=%d", g_optClientClankReload ? 1 : 0);
-			SaveSettings();
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		if (item->action == SkeetoScriptMenuAction::OpenHoldSemi) {
-			g_menuPage = item->targetPage;
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		if (item->action == SkeetoScriptMenuAction::OpenShotgunReload) {
-			g_menuPage = item->targetPage;
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		if (item->action == SkeetoScriptMenuAction::OpenViewRoll) {
-			g_menuPage = item->targetPage;
-			g_menuSub = 0;
-			g_viewRollAdjSel = 0;
-			MenuMarkDirty();
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		if (item->action == SkeetoScriptMenuAction::OpenBackItems) {
-			g_menuPage = item->targetPage; g_menuSub = 0;
-			MenuMarkDirty();
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		if (item->action == SkeetoScriptMenuAction::ToggleIncapRoll) {
-			g_optIncapRoll = !g_optIncapRoll;
-			ClientUxApplyForceCvars(true);
-			SaveSettings();
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		if (item->action == SkeetoScriptMenuAction::ToggleLadderStep) {
-			g_optLadderStep = !g_optLadderStep;
-			SaveSettings();
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		if (item->action == SkeetoScriptMenuAction::ToggleJockeyLeap) {
-			g_optJockeyLeap = !g_optJockeyLeap;
-			SaveSettings();
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		if (item->action == SkeetoScriptMenuAction::ToggleScorch) {
-			g_optScorch = !g_optScorch;
-			ClientUxApplyForceCvars(true);
-			SaveSettings();
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		if (item->action == SkeetoScriptMenuAction::ToggleGunReverb) {
-			g_optGunReverb = !g_optGunReverb;
-			if (g_optGunReverb) g_optClientDspLock = false;
-			SaveSettings();
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		if (item->action == SkeetoScriptMenuAction::OpenParry) {
-			ParrySoundRefreshList();
-			g_menuPage = item->targetPage;
-			g_menuSub = 0;
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		if (item->action == SkeetoScriptMenuAction::OpenSupplyScan) {
-			g_menuPage = item->targetPage;
-			g_menuSub = 0;
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		if (item->action == SkeetoScriptMenuAction::OpenAlarmCarGlow) {
-			g_menuPage = item->targetPage;
-			g_menuSub = 0;
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		if (item->action == SkeetoScriptMenuAction::OpenClientPerf) {
-			g_menuPage = item->targetPage;
-			g_menuSub = 0;
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		if (item->action == SkeetoScriptMenuAction::OpenFpb) {
-			g_menuPage = item->targetPage;
-			g_menuSub = 0;
-			EngClientCmd("play buttons/button14");
-			return;
-		}
 		return;
 	}
 	if (g_menuPage == kMenuPageClientPerf) {
@@ -24691,90 +23234,6 @@ static void MenuProcessKeyImpl(int digit) {
         return;
     }
 
-	if (g_menuPage == kMenuPageSoundVolume) {
-		if (digit == 0) {
-			g_menuPage = 0;
-			g_menuSub = 1;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		if (g_menuSub == 0 && digit == 1) {
-			g_optClientSoundVolume = !g_optClientSoundVolume;
-			AudioMixerPushConVars();
-			Log("menu: clientSoundVolume=%d", g_optClientSoundVolume ? 1 : 0);
-			SaveSettings();
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		if (g_menuSub == 0 && digit == 2) {
-			CycleSoundVolStep(+1);
-			SaveSettings();
-			Log("menu: clientSoundVolStep=%d", g_optClientSoundVolStep);
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		if (digit >= 1 && digit <= kMenuItemsPerPage) {
-			const SoundVolumeMenuItem* slider = SoundVolumeMenuItemAt(g_menuSub, digit - 1);
-			if (slider) {
-				const int selected = slider->settingIndex;
-				if (selected == g_soundVolumeMenuSel) {
-					int* value = SoundVolumePercentPtr(selected);
-					if (value) *value = 100;
-					ClientUxSettingsClampVolumes();
-					AudioMixerPushConVars();
-					SaveSettings();
-				} else {
-					g_soundVolumeMenuSel = selected;
-					g_soundVolumeAuxSel = -1;
-				}
-				EngClientCmd("play buttons/button14");
-				return;
-			}
-		}
-		const SoundVolumeAuxMenuItem* item = SoundVolumeAuxMenuItemAt(g_menuSub, digit - 1);
-		if (!item) return;
-		switch (item->action) {
-		case SoundVolumeAuxAction::OpenDspLock:
-			g_menuPage = kMenuPageDspLock;
-			g_menuSub = 0;
-			EngClientCmd("play buttons/button14");
-			return;
-		case SoundVolumeAuxAction::AdjustHitFeedback:
-			if (g_soundVolumeAuxSel == item->selectionIndex) {
-				g_optSfxVol = 100;
-				AudioMixerPushConVars();
-				SaveSettings();
-			} else { g_soundVolumeAuxSel = item->selectionIndex; g_soundVolumeMenuSel = -1; }
-			EngClientCmd("play buttons/button14");
-			return;
-		case SoundVolumeAuxAction::AdjustBackground:
-			if (g_soundVolumeAuxSel == item->selectionIndex) {
-				g_backgroundVolume = 100;
-				SkeetoBackgroundSetVolume(g_backgroundVolume);
-				if (g_backgroundVolumeVar)
-					CvarPokeFloatValue(g_backgroundVolumeVar, (float)g_backgroundVolume);
-				SaveSettings();
-			} else { g_soundVolumeAuxSel = item->selectionIndex; g_soundVolumeMenuSel = -1; }
-			EngClientCmd("play buttons/button14");
-			return;
-		case SoundVolumeAuxAction::AdjustSafeMusic:
-			if (g_soundVolumeAuxSel == item->selectionIndex) {
-				*SafeMusicVolumePtr() = 100;
-				AudioMixerPushConVars(); SaveSettings();
-			} else { g_soundVolumeAuxSel = item->selectionIndex; g_soundVolumeMenuSel = -1; }
-			EngClientCmd("play buttons/button14");
-			return;
-		case SoundVolumeAuxAction::AdjustLastMusic:
-			if (g_soundVolumeAuxSel == item->selectionIndex) {
-				LastMusicResetVolume();
-			} else { g_soundVolumeAuxSel = item->selectionIndex; g_soundVolumeMenuSel = -1; }
-			SaveSettings();
-			MenuMarkDirty();
-			return;
-		}
-		return;
-	}
-
 	if (g_menuPage == kMenuPageSilentSi) {
 		if (digit == 0) {
 			g_menuPage = kMenuPageClientConvenience;
@@ -24997,47 +23456,6 @@ static void MenuProcessKeyImpl(int digit) {
 			g_optClientDisableColorCorrectionEntities ? 1 : 0);
 		EngClientCmd("play buttons/button14");
 		return;
-	}
-
-	if (g_menuPage == kMenuPageHelpDebug) {
-		if (digit == 0) {
-			g_menuPage = 0;
-			g_menuSub = 2;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const HelpDebugMenuItem* item = SinglePageMenuItemAt(kHelpDebugMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case HelpDebugMenuAction::ToggleDebugLog:
-			if (g_debugLogLaunch) {
-				EngClientCmd("play buttons/button10");
-				return;
-			}
-			g_optDebugLog = !g_optDebugLog;
-			if (g_optDebugLog) {
-				LogOpenIfEnabled();
-				Log("menu: debugLog=1");
-			} else {
-				Log("menu: debugLog=0");
-				LogClose();
-			}
-			SaveSettings();
-			EngClientCmd("play buttons/button14");
-			return;
-		case HelpDebugMenuAction::OpenDisclaimer:
-			g_menuPage = kMenuPageDisclaimer;
-			EngClientCmd("play buttons/button14");
-			return;
-		case HelpDebugMenuAction::OpenDeveloperUrl:
-			MainUiServicesOpen(0, kSkeetoDeveloperUrl);
-			return;
-		case HelpDebugMenuAction::OpenOpenSourceUrl:
-			MainUiServicesOpen(0, kSkeetoOpenSourceUrl);
-			return;
-		default:
-			return;
-		}
 	}
 
 	if (g_menuPage == kMenuPageDisclaimer) {
@@ -27508,7 +25926,7 @@ static void FinaleRescueHudPaint() {
 	}
 }
 
-static void MenuAdjustSoundVolume(int delta) {
+void MenuAdjustSoundVolume(int delta) {
 	if (!g_menuVisible || g_menuPage != kMenuPageSoundVolume) return;
 	if (!SoundVolumeSelectionVisible(g_menuSub, g_soundVolumeMenuSel)) return;
 	int* value = SoundVolumePercentPtr(g_soundVolumeMenuSel);
@@ -27521,7 +25939,7 @@ static void MenuAdjustSoundVolume(int delta) {
 	EngClientCmd("play buttons/button14");
 }
 
-static void MenuAdjustAudioMixerAux(int delta) {
+void MenuAdjustAudioMixerAux(int delta) {
 	if (!g_menuVisible || g_menuPage != kMenuPageSoundVolume) return;
 	if (!SoundVolumeAuxSelectionVisible(g_menuSub, g_soundVolumeAuxSel)) return;
 	const SoundVolumeAuxMenuItem* item = SoundVolumeAuxItemForSelection(g_soundVolumeAuxSel);

@@ -41,7 +41,7 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"显示方向箭头", L"Show direction arrow", kMenuDiscoverySummaries[10].text.chinese, L"Show nearby supplies on screen, filter categories and adjust the layout.", L"物资雷达", L"Supply radar", L"", {116, 0, 6}, false, false}, // RadarLabel5
     {L"显示高度差", L"Show height difference", kMenuDiscoverySummaries[10].text.chinese, L"Show nearby supplies on screen, filter categories and adjust the layout.", L"物资雷达", L"Supply radar", L"", {116, 0, 7}, false, false}, // RadarLabel6
     {L"旁观时显示", L"Show while spectating", kMenuDiscoverySummaries[10].text.chinese, L"Show nearby supplies on screen, filter categories and adjust the layout.", L"物资雷达", L"Supply radar", L"", {116, 0, 8}, false, false}, // RadarLabel7
-    {L"物品筛选", L"Item filters [Settings]", L"物资雷达", L"Supply radar", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 0, 0}, false, false}, // RadarFilterEntry
+    {L"物品筛选", L"Item filters [Settings]", kMenuDiscoverySummaries[10].text.chinese, L"Show nearby supplies on screen, filter categories and adjust the layout.", L"物资雷达", L"Supply radar", L"", {116, 0, 9}, false, false}, // RadarFilterEntry
     {L"兼容特殊地图物资", L"Special map supply compatibility", kMenuDiscoverySummaries[10].text.chinese, L"Show nearby supplies on screen, filter categories and adjust the layout.", L"物资雷达", L"Supply radar", L"", {116, 1, 1}, false, false}, // RadarLabel8
     {L"数字字体（0原版 1爱心 2猫耳）", L"Digit font (0 classic, 1 heart, 2 cat)", kMenuDiscoverySummaries[10].text.chinese, L"Show nearby supplies on screen, filter categories and adjust the layout.", L"物资雷达", L"Supply radar", L"", {116, 1, 2}, false, false}, // RadarLabel9
     {L"武器行数上限", L"Weapon row limit", kMenuDiscoverySummaries[10].text.chinese, L"Show nearby supplies on screen, filter categories and adjust the layout.", L"物资雷达", L"Supply radar", L"", {116, 1, 3}, false, false}, // RadarLabel10
@@ -49,7 +49,7 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"医疗分类", L"Medical category", kMenuDiscoverySummaries[10].text.chinese, L"Show nearby supplies on screen, filter categories and adjust the layout.", L"物资雷达", L"Supply radar", L"", {116, 1, 5}, false, false}, // RadarLabel12
     {L"投掷分类", L"Throwable category", kMenuDiscoverySummaries[10].text.chinese, L"Show nearby supplies on screen, filter categories and adjust the layout.", L"物资雷达", L"Supply radar", L"", {116, 1, 6}, false, false}, // RadarLabel13
     {L"武器分类", L"Weapon category", kMenuDiscoverySummaries[10].text.chinese, L"Show nearby supplies on screen, filter categories and adjust the layout.", L"物资雷达", L"Supply radar", L"", {116, 1, 7}, false, false}, // RadarLabel14
-    {L"逐物品位置调节", L"Edit each item layout [Settings]", L"物资雷达", L"Supply radar", L"物资雷达 > 逐物品位置调节", L"Supply radar > Edit each item layout [Settings]", L"", {118, 0, 0}, false, false}, // RadarLayoutEntry
+    {L"逐物品位置调节", L"Edit each item layout [Settings]", kMenuDiscoverySummaries[10].text.chinese, L"Show nearby supplies on screen, filter categories and adjust the layout.", L"物资雷达", L"Supply radar", L"", {116, 1, 8}, false, false}, // RadarLayoutEntry
     {L"恢复默认布局", L"Restore default layouts", kMenuDiscoverySummaries[10].text.chinese, L"Show nearby supplies on screen, filter categories and adjust the layout.", L"物资雷达", L"Supply radar", L"", {116, 1, 9}, false, false}, // RadarResetLayout
     {L"恢复全部默认设置（关闭雷达）", L"Restore all defaults (turns radar off)", kMenuDiscoverySummaries[10].text.chinese, L"Show nearby supplies on screen, filter categories and adjust the layout.", L"物资雷达", L"Supply radar", L"radar 找东西", {116, 2, 1}, false, false}, // RadarResetSettings
     {L"枪械开火声", L"Gunfire", L"各枪开火、榴弹炮发射、固定机枪。不含爆炸。", L"Firearm shots, grenade-launcher fire and mounted guns. Not explosions.", L"更强大的音量调节系统", L"Audio volume mixer", L"", {70, 0, 3}, false, false}, // SoundVolumeGunfire
@@ -69,7 +69,7 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"载具 / 救援", L"Vehicles / rescue", L"直升机、飞机螺旋桨、船等载具与救援相关声。不含音乐轨。", L"Helicopters, propellers, boats and other rescue vehicles. Not music tracks.", L"更强大的音量调节系统", L"Audio volume mixer", L"", {70, 1, 8}, false, false}, // SoundVolumeVehicle
     {L"物品拾取与使用", L"Items", L"药、针、弹药盒等拾取与使用。手电点击仍可由闲置手电单独静音。", L"Pills, shots, ammo boxes and similar pickups or uses. Flashlight clicks can still be muted by idle flashlight.", L"更强大的音量调节系统", L"Audio volume mixer", L"", {70, 1, 9}, false, false}, // SoundVolumeItem
     {L"弹药提示音", L"Ammo cues", L"空仓射击、低弹药点击、换弹弹匣落地共用。不含开火、抛壳和命中反馈。", L"Shared by dry fire, low ammo and magazine drops. Not shots, shell impacts or hit feedback.", L"更强大的音量调节系统", L"Audio volume mixer", L"", {70, 2, 1}, false, false}, // SoundVolumeScriptCue
-    {L"优化听声辨位", L"Clearer hearing [settings]", L"关闭空间混响与回声等环境音效果，让脚步和特感的声音更容易分辨。", L"Turns off spatial reverb and echo so footsteps and specials are easier to place.", L"更强大的音量调节系统 > 优化听声辨位", L"Audio volume mixer > Clearer hearing [settings]", L"", {57, 0, 0}, false, false}, // SoundVolumeDspEntry
+    {L"优化听声辨位", L"Clearer hearing [settings]", L"关闭空间混响与回声等环境音效果，让脚步和特感的声音更容易分辨。", L"Turns off spatial reverb and echo so footsteps and specials are easier to place.", L"更强大的音量调节系统", L"Audio volume mixer", L"", {70, 2, 2}, false, false}, // SoundVolumeDspEntry
     {L"命中反馈音量", L"Hit-feedback volume", L"与命中反馈页同一项，用", L"Same control as the hit-feedback page. Use", L"更强大的音量调节系统", L"Audio volume mixer", L"hitmarker hit feedback", {70, 2, 3}, false, false}, // SoundVolumeHitSfx
     {L"MP4背景音量", L"MP4 background volume", L"与背景引擎使用同一设置和 ConVar；这里只调节数值，不会启动解码器或加载背景资源。", L"Same control and ConVar as Background Engine. Use", L"更强大的音量调节系统", L"Audio volume mixer", L"", {70, 2, 4}, false, false}, // SoundVolumeBackground
     {L"安全屋音乐音量", L"Safe-room music volume", L"独立音量与安全屋音乐页一致，使用该页的步进（默认 5%）。仅调节数值，不启用音乐。", L"Shares its independent volume with the safe-room music page and uses that page's step (5% by default). Changes volume without enabling music.", L"更强大的音量调节系统", L"Audio volume mixer", L"", {70, 2, 5}, false, false}, // SafeMusicMixerVolume
@@ -641,43 +641,43 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"编辑小地图位置", L"Edit minimap position", L"小地图显示与布局", L"Minimap display and layout [Settings]", L"小地图导航与物资提示 > 小地图显示与布局", L"Minimap, routes and supplies > Minimap display and layout [Settings]", L"", {85, 1, 4}, false, false}, // NavEdit
     {L"重新读取 NAV", L"Reload NAV", L"路线导航与安全屋", L"Route guidance and safehouse [Settings]", L"小地图导航与物资提示 > 路线导航与安全屋", L"Minimap, routes and supplies > Route guidance and safehouse [Settings]", L"", {86, 0, 4}, false, false}, // NavReload
     {L"调整路线提示 HUD 位置", L"Adjust route HUD position", L"路线导航与安全屋", L"Route guidance and safehouse [Settings]", L"小地图导航与物资提示 > 路线导航与安全屋", L"Minimap, routes and supplies > Route guidance and safehouse [Settings]", L"", {86, 0, 7}, false, false}, // NavWorldEdit
-    {L"医疗包", L"First aid kit", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 0, 1}, false, false}, // RadarItem1
-    {L"电击器", L"Defibrillator", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 0, 2}, false, false}, // RadarItem2
-    {L"止痛药", L"Pain pills", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 0, 3}, false, false}, // RadarItem3
-    {L"肾上腺素", L"Adrenaline", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 0, 4}, false, false}, // RadarItem4
-    {L"燃烧瓶", L"Molotov", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 0, 5}, false, false}, // RadarItem5
-    {L"土制炸弹", L"Pipe bomb", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 0, 6}, false, false}, // RadarItem6
-    {L"胆汁", L"Bile jar", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 0, 7}, false, false}, // RadarItem7
-    {L"弹药堆", L"Ammo pile", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 0, 8}, false, false}, // RadarItem8
-    {L"镭射", L"Laser sight", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 0, 9}, false, false}, // RadarItem9
-    {L"未知武器", L"Unknown weapon", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 1, 1}, false, false}, // RadarItem10
-    {L"AK47", L"AK-47", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 1, 2}, false, false}, // RadarItem11
-    {L"M16", L"M16", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 1, 3}, false, false}, // RadarItem12
-    {L"军用狙击枪", L"Military sniper", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 1, 4}, false, false}, // RadarItem13
-    {L"猎枪", L"Hunting rifle", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 1, 5}, false, false}, // RadarItem14
-    {L"消音冲锋枪", L"MAC-10", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 1, 6}, false, false}, // RadarItem15
-    {L"UZI", L"UZI", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 1, 7}, false, false}, // RadarItem16
-    {L"AWP", L"AWP", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 1, 8}, false, false}, // RadarItem17
-    {L"Scout", L"Scout", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 1, 9}, false, false}, // RadarItem18
-    {L"SCAR", L"SCAR", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 2, 1}, false, false}, // RadarItem19
-    {L"榴弹发射器", L"Grenade launcher", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 2, 2}, false, false}, // RadarItem20
-    {L"M60", L"M60", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 2, 3}, false, false}, // RadarItem21
-    {L"手枪", L"Pistol", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 2, 4}, false, false}, // RadarItem22
-    {L"沙鹰", L"Magnum", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 2, 5}, false, false}, // RadarItem23
-    {L"木喷", L"Pump shotgun", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 2, 6}, false, false}, // RadarItem24
-    {L"铁喷", L"Chrome shotgun", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 2, 7}, false, false}, // RadarItem25
-    {L"连喷", L"Auto shotgun", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 2, 8}, false, false}, // RadarItem26
-    {L"SPAS", L"SPAS", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 2, 9}, false, false}, // RadarItem27
-    {L"MP5", L"MP5", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 3, 1}, false, false}, // RadarItem28
-    {L"SG552", L"SG552", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 3, 2}, false, false}, // RadarItem29
-    {L"近战", L"Melee", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 3, 3}, false, false}, // RadarItem30
-    {L"电锯", L"Chainsaw", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 3, 4}, false, false}, // RadarItem31
-    {L"油桶", L"Gas can", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 3, 5}, false, false}, // RadarItem32
-    {L"烟花盒", L"Fireworks crate", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 3, 6}, false, false}, // RadarItem33
-    {L"终点安全屋", L"End safehouse", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 3, 7}, false, false}, // RadarItem34
-    {L"可乐", L"Cola", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 3, 8}, false, false}, // RadarItem35
-    {L"侏儒", L"Gnome", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 3, 9}, false, false}, // RadarItem36
-    {L"高爆弹", L"Explosive ammo", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 4, 1}, false, false}, // RadarItem37
-    {L"燃烧弹", L"Incendiary ammo", L"物品筛选", L"Item filters [Settings]", L"物资雷达 > 物品筛选", L"Supply radar > Item filters [Settings]", L"", {117, 4, 2}, false, false}, // RadarItem38
+    {L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 0, 1}, false, false}, // RadarItem1
+    {L"电击器", L"Defibrillator", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 0, 2}, false, false}, // RadarItem2
+    {L"止痛药", L"Pain pills", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 0, 3}, false, false}, // RadarItem3
+    {L"肾上腺素", L"Adrenaline", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 0, 4}, false, false}, // RadarItem4
+    {L"燃烧瓶", L"Molotov", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 0, 5}, false, false}, // RadarItem5
+    {L"土制炸弹", L"Pipe bomb", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 0, 6}, false, false}, // RadarItem6
+    {L"胆汁", L"Bile jar", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 0, 7}, false, false}, // RadarItem7
+    {L"弹药堆", L"Ammo pile", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 0, 8}, false, false}, // RadarItem8
+    {L"镭射", L"Laser sight", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 0, 9}, false, false}, // RadarItem9
+    {L"未知武器", L"Unknown weapon", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 1, 1}, false, false}, // RadarItem10
+    {L"AK47", L"AK-47", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 1, 2}, false, false}, // RadarItem11
+    {L"M16", L"M16", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 1, 3}, false, false}, // RadarItem12
+    {L"军用狙击枪", L"Military sniper", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 1, 4}, false, false}, // RadarItem13
+    {L"猎枪", L"Hunting rifle", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 1, 5}, false, false}, // RadarItem14
+    {L"消音冲锋枪", L"MAC-10", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 1, 6}, false, false}, // RadarItem15
+    {L"UZI", L"UZI", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 1, 7}, false, false}, // RadarItem16
+    {L"AWP", L"AWP", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 1, 8}, false, false}, // RadarItem17
+    {L"Scout", L"Scout", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 1, 9}, false, false}, // RadarItem18
+    {L"SCAR", L"SCAR", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 2, 1}, false, false}, // RadarItem19
+    {L"榴弹发射器", L"Grenade launcher", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 2, 2}, false, false}, // RadarItem20
+    {L"M60", L"M60", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 2, 3}, false, false}, // RadarItem21
+    {L"手枪", L"Pistol", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 2, 4}, false, false}, // RadarItem22
+    {L"沙鹰", L"Magnum", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 2, 5}, false, false}, // RadarItem23
+    {L"木喷", L"Pump shotgun", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 2, 6}, false, false}, // RadarItem24
+    {L"铁喷", L"Chrome shotgun", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 2, 7}, false, false}, // RadarItem25
+    {L"连喷", L"Auto shotgun", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 2, 8}, false, false}, // RadarItem26
+    {L"SPAS", L"SPAS", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 2, 9}, false, false}, // RadarItem27
+    {L"MP5", L"MP5", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 3, 1}, false, false}, // RadarItem28
+    {L"SG552", L"SG552", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 3, 2}, false, false}, // RadarItem29
+    {L"近战", L"Melee", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 3, 3}, false, false}, // RadarItem30
+    {L"电锯", L"Chainsaw", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 3, 4}, false, false}, // RadarItem31
+    {L"油桶", L"Gas can", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 3, 5}, false, false}, // RadarItem32
+    {L"烟花盒", L"Fireworks crate", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 3, 6}, false, false}, // RadarItem33
+    {L"终点安全屋", L"End safehouse", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 3, 7}, false, false}, // RadarItem34
+    {L"可乐", L"Cola", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 3, 8}, false, false}, // RadarItem35
+    {L"侏儒", L"Gnome", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 3, 9}, false, false}, // RadarItem36
+    {L"高爆弹", L"Explosive ammo", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 4, 1}, false, false}, // RadarItem37
+    {L"燃烧弹", L"Incendiary ammo", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 4, 2}, false, false}, // RadarItem38
     {L"复位聊天框位置", L"Reset chat position", L"复位聊天框位置", L"Reset chat position", L"Skeeto", L"Skeeto", L"", {133, 0, 1}, false, false}, // NativeUiPositionReset
 };

@@ -165,6 +165,13 @@
     <ClCompile Include="core\skeeto_custom_hud_hub_menu.cpp" />
     <ClCompile Include="core\skeeto_fastload_menu.cpp" />
     <ClCompile Include="core\skeeto_navigation_menu.cpp" />
+    <ClCompile Include="core\skeeto_ui_main_menu.cpp" />
+    <ClCompile Include="core\skeeto_ui_esc_menu.cpp" />
+    <ClCompile Include="core\skeeto_supply_radar_menu.cpp" />
+    <ClCompile Include="core\skeeto_background_menu.cpp" />
+    <ClCompile Include="core\skeeto_help_debug_menu.cpp" />
+    <ClCompile Include="core\skeeto_skeeto_script_menu.cpp" />
+    <ClCompile Include="core\skeeto_sound_volume_menu.cpp" />
     <ClCompile Include="core\skeeto_hit_feedback_settings.cpp" />
     <ClCompile Include="core\skeeto_background_settings.cpp" />
     <ClCompile Include="core\skeeto_escmenu_settings.cpp" />
