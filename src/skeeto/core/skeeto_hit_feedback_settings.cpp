@@ -1,0 +1,172 @@
+#include "skeeto_hit_feedback_settings.h"
+#include "skeeto_hit_feedback_externs.h"
+#include "skeeto_host.h"
+#include "skeeto_settings_registry.h"
+#include "skeeto_style.h"
+
+#include <cstdio>
+#include <cstring>
+
+int g_optHitMode = 0;
+bool g_optSiVisual = false;
+bool g_optSiSound = false;
+bool g_optFeedbackWorkshopRecovery = false;
+bool g_optFf = false;
+bool g_optSkeetoParticlePlatform = false;
+int g_skeetoParticleManifestLimit = 32;
+int g_feedbackStreakWindowSec = 0;
+
+static bool s_hadHitMode = false;
+static bool s_hadCiId = false;
+static bool s_hadSiId = false;
+static int s_legacyCi = -1;
+static int s_legacySi = -1;
+static bool s_migratedLegacyPtDisp = false;
+
+static int SkeetoParticleManifestLimitNormalize(int v) {
+	return v == 16 || v == 48 ? v : 32;
+}
+
+static const int kKillStreakWindows[] = { 3, 5, 8, 10, 20, 30, 60, 0 };
+static constexpr int kKillStreakWindowCount = sizeof(kKillStreakWindows) / sizeof(kKillStreakWindows[0]);
+
+void HitFeedbackClampStreakWindow() {
+	for (int i = 0; i < kKillStreakWindowCount; ++i)
+		if (g_feedbackStreakWindowSec == kKillStreakWindows[i]) return;
+	g_feedbackStreakWindowSec = 0;
+}
+
+static void MigrateLegacyStyleInts(int ciStyle, int siStyle) {
+	static const char* kCi[] = { "off", "ci_ow", "ci_apex", "ci_cf", "ci_cod", "ci_l4d2" };
+	if (ciStyle >= 0 && ciStyle <= 5)
+		DlcSetSelected("ci", kCi[ciStyle]);
+	DlcSetSelected("si", siStyle == 0 ? "si_cf" : "si_valorant");
+}
+
+void HitFeedbackSettingsLoadBegin() {
+	s_hadHitMode = false;
+	s_hadCiId = false;
+	s_hadSiId = false;
+	s_legacyCi = -1;
+	s_legacySi = -1;
+	s_migratedLegacyPtDisp = false;
+}
+
+void HitFeedbackSettingsLoadEnd() {
+	if ((!s_hadCiId || !s_hadSiId) && (s_legacyCi >= 0 || s_legacySi >= 0))
+		MigrateLegacyStyleInts(s_legacyCi >= 0 ? s_legacyCi : 1, s_legacySi >= 0 ? s_legacySi : 1);
+}
+
+bool HitFeedbackConsumeLegacyPtDispMigration() {
+	const bool migrated = s_migratedLegacyPtDisp;
+	s_migratedLegacyPtDisp = false;
+	return migrated;
+}
+
+static bool HitFeedbackKeyOwned(const char* key) {
+	if (!key || !key[0]) return false;
+	if (!_strnicmp(key, "ci_style", 8)) return true;
+	if (!_strnicmp(key, "si_style", 8)) return true;
+	if (!_strnicmp(key, "ff_", 3)) return true;
+	if (!_strnicmp(key, "fx_", 3)) return true;
+	if (!_strnicmp(key, "feedback_", 9)) return true;
+	if (!_strnicmp(key, "skeeto_particle_", 16)) return true;
+	return !_stricmp(key, "hit_mode")
+		|| !_stricmp(key, "hit_feedback")
+		|| !_stricmp(key, "si_dedicated")
+		|| !_stricmp(key, "si_sound")
+		|| !_stricmp(key, "kill_fx")
+		|| !_stricmp(key, "pt_disp_warm")
+		|| !_stricmp(key, "si_streak_window");
+}
+
+static void HitFeedbackSettingsSave(FILE* f) {
+	if (!f) return;
+	const char* ci = DlcGetSelected("ci");
+	const char* si = DlcGetSelected("si");
+	const char* ff = DlcGetSelected("ff");
+	const char* fx = DlcGetSelected("fx");
+	fprintf(f,
+		"hit_mode=%d\n"
+		"ci_style_id=%s\n"
+		"si_dedicated=%d\n"
+		"si_sound=%d\n"
+		"si_style_id=%s\n"
+		"ff_feedback=%d\n"
+		"ff_style_id=%s\n"
+		"kill_fx=%d\n"
+		"skeeto_particle_platform=%d\n"
+		"skeeto_particle_manifest_limit=%d\n"
+		"fx_style_id=%s\n",
+		g_optHitMode,
+		(ci && ci[0]) ? ci : "off",
+		g_optSiVisual ? 1 : 0,
+		g_optSiSound ? 1 : 0,
+		(si && si[0]) ? si : "off",
+		g_optFf ? 1 : 0,
+		(ff && ff[0]) ? ff : "off",
+		g_optKillFx ? 1 : 0,
+		g_optSkeetoParticlePlatform ? 1 : 0,
+		g_skeetoParticleManifestLimit,
+		(fx && fx[0]) ? fx : "off");
+	fprintf(f, "feedback_streak_window=%d\n", g_feedbackStreakWindowSec);
+	fprintf(f, "feedback_json_limit=%d\n", DlcStyleLimit());
+	fprintf(f, "feedback_workshop_recovery=%d\n", g_optFeedbackWorkshopRecovery ? 1 : 0);
+}
+
+static void HitFeedbackSettingsLoad(const char* key, const char* value) {
+	if (!HitFeedbackKeyOwned(key) || !value) return;
+	int v = 0;
+	char id[64]{};
+	if (!_stricmp(key, "feedback_json_limit") && sscanf(value, "%d", &v) == 1) {
+		DlcSetStyleLimit(v);
+	} else if (!_stricmp(key, "feedback_workshop_recovery") && sscanf(value, "%d", &v) == 1) {
+		g_optFeedbackWorkshopRecovery = v != 0;
+	} else if (!_stricmp(key, "feedback_streak_window") && sscanf(value, "%d", &v) == 1) {
+		g_feedbackStreakWindowSec = v;
+	} else if (!_stricmp(key, "si_streak_window") && sscanf(value, "%d", &v) == 1) {
+		g_feedbackStreakWindowSec = v;
+	} else if (!_stricmp(key, "hit_mode") && sscanf(value, "%d", &v) == 1) {
+		if (v < 0) v = 0;
+		if (v > 2) v = 2;
+		g_optHitMode = v;
+		s_hadHitMode = true;
+	} else if (!s_hadHitMode && !_stricmp(key, "hit_feedback") && sscanf(value, "%d", &v) == 1) {
+		g_optHitMode = (v != 0) ? 2 : 0;
+	} else if (!_stricmp(key, "ci_style_id") && sscanf(value, "%63s", id) == 1) {
+		DlcSetSelected("ci", id);
+		s_hadCiId = true;
+	} else if (!_stricmp(key, "si_style_id") && sscanf(value, "%63s", id) == 1) {
+		DlcSetSelected("si", id);
+		s_hadSiId = true;
+	} else if (!_stricmp(key, "ff_style_id") && sscanf(value, "%63s", id) == 1) {
+		DlcSetSelected("ff", id);
+	} else if (!_stricmp(key, "fx_style_id") && sscanf(value, "%63s", id) == 1) {
+		DlcSetSelected("fx", id);
+	} else if (!_stricmp(key, "ci_style") && sscanf(value, "%d", &v) == 1) {
+		s_legacyCi = v;
+	} else if (!_stricmp(key, "si_dedicated") && sscanf(value, "%d", &v) == 1) {
+		g_optSiVisual = v != 0;
+	} else if (!_stricmp(key, "si_sound") && sscanf(value, "%d", &v) == 1) {
+		g_optSiSound = v != 0;
+	} else if (!_stricmp(key, "si_style") && sscanf(value, "%d", &v) == 1) {
+		s_legacySi = (v == 0) ? 0 : 1;
+	} else if (!_stricmp(key, "ff_feedback") && sscanf(value, "%d", &v) == 1) {
+		g_optFf = v != 0;
+	} else if (!_stricmp(key, "kill_fx") && sscanf(value, "%d", &v) == 1) {
+		g_optKillFx = v != 0;
+	} else if (!_stricmp(key, "skeeto_particle_platform") && sscanf(value, "%d", &v) == 1) {
+		g_optSkeetoParticlePlatform = v != 0;
+	} else if (!_stricmp(key, "skeeto_particle_manifest_limit") && sscanf(value, "%d", &v) == 1) {
+		g_skeetoParticleManifestLimit = SkeetoParticleManifestLimitNormalize(v);
+	} else if (!_stricmp(key, "pt_disp_warm") && sscanf(value, "%d", &v) == 1) {
+		s_migratedLegacyPtDisp = true;
+	}
+}
+
+struct HitFeedbackSettingsReg {
+	HitFeedbackSettingsReg() {
+		SkeetoSettingsRegister({ "hit_feedback", &HitFeedbackSettingsSave, &HitFeedbackSettingsLoad });
+	}
+};
+static HitFeedbackSettingsReg g_hitFeedbackSettingsReg;
