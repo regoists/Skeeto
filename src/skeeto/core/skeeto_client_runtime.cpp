@@ -538,6 +538,7 @@ static void EnsureClientLevelHooks();
 static bool InstallBackgroundEarlyPaintHook();
 static void InstallSkeetoParticleManifestHook();
 static bool BackgroundCoreWanted();
+void ClampUpgradeAmmoHud();
 static void MenuPaintEngine();
 static void MainUiBeforePaint(int mode);
 static void MainUiPaintStartup(int mode);
@@ -574,7 +575,7 @@ static void TankRockNoticeClear();
 static void TankRockNoticeClearUser(int userId);
 static bool TankRockNoticeAnyLive();
 static void TankRockNoticeOnAbilityUse(void* ev);
-static void FinaleRescueHudClear();
+void FinaleRescueHudClear();
 static void FinaleRescueHudStart(const char* eventName);
 static void SurvivorGlowTick(bool force = false);
 static void SurvivorGlowConfigChanged();
@@ -2225,7 +2226,7 @@ static void HazHudResetPos() {
 	g_hazHudOffY = 300;
 	g_hazHudAbs = false;
 }
-static void FinaleHudResetPos() {
+void FinaleHudResetPos() {
 	g_finaleHudAlign = 4;
 	g_finaleHudOffX = 0;
 	g_finaleHudOffY = 34;
@@ -2276,13 +2277,6 @@ void ClampAmmoHud() {
 	ClampHudAbsCoord(g_ammoHudAbs, &g_ammoHudOffX, &g_ammoHudOffY, 0, 7680);
 	if (g_ammoHudFont < kElimFontMin) g_ammoHudFont = kElimFontMin;
 	if (g_ammoHudFont > kElimFontMax) g_ammoHudFont = kElimFontMax;
-}
-
-static void ClampUpgradeAmmoHud() {
-	if (g_upgradeAmmoHudAlign < 0) g_upgradeAmmoHudAlign = 0;
-	if (g_upgradeAmmoHudAlign > 5) g_upgradeAmmoHudAlign = 5;
-	ClampHudAbsCoord(g_upgradeAmmoHudAbs, &g_upgradeAmmoHudOffX, &g_upgradeAmmoHudOffY, -400, 600);
-	g_upgradeAmmoHudScale = HudClampScale(g_upgradeAmmoHudScale);
 }
 
 static void ClampBwSelfHud() {
@@ -2426,7 +2420,7 @@ static bool MenuCtrlHeld() {
 	return (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
 }
 static void ClampHazHud() { ClampHud6(&g_hazHudAlign, &g_hazHudOffX, &g_hazHudOffY, &g_hazHudFont, g_hazHudAbs); }
-static void ClampFinaleHud() { ClampHud6(&g_finaleHudAlign, &g_finaleHudOffX, &g_finaleHudOffY, &g_finaleHudFont, g_finaleHudAbs); }
+void ClampFinaleHud() { ClampHud6(&g_finaleHudAlign, &g_finaleHudOffX, &g_finaleHudOffY, &g_finaleHudFont, g_finaleHudAbs); }
 static void ClampTankRockNoticeHud() {
 	ClampHud6(&g_tankRockNoticeHudAlign, &g_tankRockNoticeHudOffX, &g_tankRockNoticeHudOffY,
 		&g_tankRockNoticeHudFont, g_tankRockNoticeHudAbs);
@@ -2460,7 +2454,7 @@ static void SupplyScanHudNudgeScreen(int dx, int dy) {
 }
 // ClampDirectorPhaseHud → skeeto_director_phase_hud.cpp
 
-static void FinaleHudInvalidateFont() {
+void FinaleHudInvalidateFont() {
 	g_finaleHudFontId = 0;
 	g_finaleHudFontTall = 0;
 	g_finaleHudFontSmId = 0;
@@ -15220,18 +15214,6 @@ static constexpr TeamHealthMenuItem kTeamHealthMenuItems[] = {
 static_assert(_countof(kTeamHealthMenuItems) == 8 && _countof(kTeamHealthMenuItems) <= kMenuItemsPerPage,
 	"team health HUD settings must stay within one numbered page");
 
-enum class KillFeedMenuAction : unsigned char {
-	Toggle, AdjustScale, ResetPosition, CycleSiLang, CycleSide, CycleStyle, CycleIconStyle,
-};
-struct KillFeedMenuItem { KillFeedMenuAction action; };
-static constexpr KillFeedMenuItem kKillFeedMenuItems[] = {
-	{KillFeedMenuAction::Toggle}, {KillFeedMenuAction::AdjustScale}, {KillFeedMenuAction::ResetPosition},
-	{KillFeedMenuAction::CycleSiLang}, {KillFeedMenuAction::CycleSide}, {KillFeedMenuAction::CycleStyle},
-	{KillFeedMenuAction::CycleIconStyle},
-};
-static_assert(_countof(kKillFeedMenuItems) == 7 && _countof(kKillFeedMenuItems) <= kMenuItemsPerPage,
-	"kill feed HUD settings must stay within one numbered page");
-
 enum class AdrenalineHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
 struct AdrenalineHudMenuItem { AdrenalineHudMenuAction action; };
 static constexpr AdrenalineHudMenuItem kAdrenalineHudMenuItems[] = {
@@ -15248,15 +15230,6 @@ static constexpr VoiceHudMenuItem kVoiceHudMenuItems[] = {
 static_assert(_countof(kVoiceHudMenuItems) == 3 && _countof(kVoiceHudMenuItems) <= kMenuItemsPerPage,
 	"voice HUD settings must stay within one numbered page");
 
-enum class UpgradeAmmoHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
-struct UpgradeAmmoHudMenuItem { UpgradeAmmoHudMenuAction action; };
-static constexpr UpgradeAmmoHudMenuItem kUpgradeAmmoHudMenuItems[] = {
-	{UpgradeAmmoHudMenuAction::Toggle}, {UpgradeAmmoHudMenuAction::AdjustScale},
-	{UpgradeAmmoHudMenuAction::ResetPosition},
-};
-static_assert(_countof(kUpgradeAmmoHudMenuItems) == 3 && _countof(kUpgradeAmmoHudMenuItems) <= kMenuItemsPerPage,
-	"upgrade ammo HUD settings must stay within one numbered page");
-
 enum class BwSelfHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
 struct BwSelfHudMenuItem { BwSelfHudMenuAction action; };
 static constexpr BwSelfHudMenuItem kBwSelfHudMenuItems[] = {
@@ -15264,14 +15237,6 @@ static constexpr BwSelfHudMenuItem kBwSelfHudMenuItems[] = {
 };
 static_assert(_countof(kBwSelfHudMenuItems) == 3 && _countof(kBwSelfHudMenuItems) <= kMenuItemsPerPage,
 	"bw self HUD settings must stay within one numbered page");
-
-enum class MateAlertMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
-struct MateAlertMenuItem { MateAlertMenuAction action; };
-static constexpr MateAlertMenuItem kMateAlertMenuItems[] = {
-	{MateAlertMenuAction::Toggle}, {MateAlertMenuAction::AdjustScale}, {MateAlertMenuAction::ResetPosition},
-};
-static_assert(_countof(kMateAlertMenuItems) == 3 && _countof(kMateAlertMenuItems) <= kMenuItemsPerPage,
-	"mate alert HUD settings must stay within one numbered page");
 
 enum class WitchStartleHudMenuAction : unsigned char { Toggle, AdjustScale, CycleFont, ResetPosition };
 struct WitchStartleHudMenuItem { WitchStartleHudMenuAction action; };
@@ -15434,14 +15399,6 @@ static constexpr WitchHpHudMenuItem kWitchHpHudMenuItems[] = {
 static_assert(_countof(kWitchHpHudMenuItems) == 3 && _countof(kWitchHpHudMenuItems) <= kMenuItemsPerPage,
 	"witch HP HUD settings must stay within one numbered page");
 
-enum class InteractHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
-struct InteractHudMenuItem { InteractHudMenuAction action; };
-static constexpr InteractHudMenuItem kInteractHudMenuItems[] = {
-	{InteractHudMenuAction::Toggle}, {InteractHudMenuAction::AdjustScale}, {InteractHudMenuAction::ResetPosition},
-};
-static_assert(_countof(kInteractHudMenuItems) == 3 && _countof(kInteractHudMenuItems) <= kMenuItemsPerPage,
-	"interact HUD settings must stay within one numbered page");
-
 enum class ShoveHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
 struct ShoveHudMenuItem { ShoveHudMenuAction action; };
 static constexpr ShoveHudMenuItem kShoveHudMenuItems[] = {
@@ -15449,28 +15406,6 @@ static constexpr ShoveHudMenuItem kShoveHudMenuItems[] = {
 };
 static_assert(_countof(kShoveHudMenuItems) == 3 && _countof(kShoveHudMenuItems) <= kMenuItemsPerPage,
 	"shove HUD settings must stay within one numbered page");
-
-#ifndef SKEETO_POS_SCALE_HUD_MENU_ITEM_DEFINED
-#define SKEETO_POS_SCALE_HUD_MENU_ITEM_DEFINED
-enum class PosScaleHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
-struct PosScaleHudMenuItem { PosScaleHudMenuAction action; };
-#endif
-static constexpr PosScaleHudMenuItem kMapProgressHudMenuItems[] = {
-	{PosScaleHudMenuAction::Toggle}, {PosScaleHudMenuAction::AdjustScale}, {PosScaleHudMenuAction::ResetPosition},
-};
-static constexpr PosScaleHudMenuItem kRescueProgressHudMenuItems[] = {
-	{PosScaleHudMenuAction::Toggle}, {PosScaleHudMenuAction::AdjustScale}, {PosScaleHudMenuAction::ResetPosition},
-};
-static constexpr PosScaleHudMenuItem kFinaleHudMenuItems[] = {
-	{PosScaleHudMenuAction::Toggle}, {PosScaleHudMenuAction::AdjustScale}, {PosScaleHudMenuAction::ResetPosition},
-};
-static constexpr PosScaleHudMenuItem kItemHudMenuItems[] = {
-	{PosScaleHudMenuAction::Toggle}, {PosScaleHudMenuAction::AdjustScale}, {PosScaleHudMenuAction::ResetPosition},
-};
-static_assert(_countof(kMapProgressHudMenuItems) == 3
-	&& _countof(kRescueProgressHudMenuItems) == 3 && _countof(kFinaleHudMenuItems) == 3
-	&& _countof(kItemHudMenuItems) == 3,
-	"pos/scale HUD pages must stay within one numbered page");
 
 enum class DirectorHudMenuAction : unsigned char { Toggle, ResetPosition };
 struct DirectorHudMenuItem { DirectorHudMenuAction action; };
@@ -15503,18 +15438,6 @@ static constexpr ExtraAmmoHudMenuItem kExtraAmmoHudMenuItems[] = {
 };
 static_assert(_countof(kExtraAmmoHudMenuItems) == 5 && _countof(kExtraAmmoHudMenuItems) <= kMenuItemsPerPage,
 	"extra ammo HUD settings must stay within one numbered page");
-
-enum class ControlHudMenuAction : unsigned char {
-	Toggle, AdjustScale, ResetPosition, CycleCapHunter, CycleCapJockey, CycleCapSmoker, CycleCapCharger,
-};
-struct ControlHudMenuItem { ControlHudMenuAction action; };
-static constexpr ControlHudMenuItem kControlHudMenuItems[] = {
-	{ControlHudMenuAction::Toggle}, {ControlHudMenuAction::AdjustScale}, {ControlHudMenuAction::ResetPosition},
-	{ControlHudMenuAction::CycleCapHunter}, {ControlHudMenuAction::CycleCapJockey},
-	{ControlHudMenuAction::CycleCapSmoker}, {ControlHudMenuAction::CycleCapCharger},
-};
-static_assert(_countof(kControlHudMenuItems) == 7 && _countof(kControlHudMenuItems) <= kMenuItemsPerPage,
-	"control HUD settings must stay within one numbered page");
 
 enum class FireGateHudMenuAction : unsigned char {
 	Toggle, CycleSize, ResetPosition, CycleSide, ToggleReload, ToggleFire,
@@ -15728,14 +15651,6 @@ static constexpr WorldTankPredictMenuItem kWorldTankPredictMenuItems[] = {
 static_assert(_countof(kWorldTankPredictMenuItems) == 5
 	&& _countof(kWorldTankPredictMenuItems) <= kMenuItemsPerPage,
 	"Tank attack prediction settings must stay within one numbered page");
-
-enum class AmmoGfxHudMenuAction : unsigned char { CycleStyle, AdjustScale, PosOrReset };
-struct AmmoGfxHudMenuItem { AmmoGfxHudMenuAction action; };
-static constexpr AmmoGfxHudMenuItem kAmmoGfxHudMenuItems[] = {
-	{AmmoGfxHudMenuAction::CycleStyle}, {AmmoGfxHudMenuAction::AdjustScale}, {AmmoGfxHudMenuAction::PosOrReset},
-};
-static_assert(_countof(kAmmoGfxHudMenuItems) == 3 && _countof(kAmmoGfxHudMenuItems) <= kMenuItemsPerPage,
-	"ammo gfx HUD settings must stay within one numbered page");
 
 enum class ThrowNoticeHudMenuAction : unsigned char { Toggle };
 struct ThrowNoticeHudMenuItem { ThrowNoticeHudMenuAction action; };
@@ -16888,6 +16803,11 @@ static_assert(_countof(kChapStatsScoreHudMenuItems) == 3 && _countof(kChapStatsS
 
 int ElimHudMenuPageCount();
 int HitFeedbackMenuPageCount();
+int KillFeedMenuPageCount();
+int UpgradeAmmoHudMenuPageCount();
+int MateAlertMenuPageCount();
+int InteractHudMenuPageCount();
+void ClampUpgradeAmmoHud();
 
 static int MenuPageSubCount(int page) {
 	switch (page) {
@@ -16921,15 +16841,15 @@ static int MenuPageSubCount(int page) {
 	case kMenuPageChapStatsScoreHud: return MenuPageCountForItems(SinglePageMenuItemCount(kChapStatsScoreHudMenuItems));
 	case kMenuPageElimHud: return ElimHudMenuPageCount();
 	case kMenuPageTeamHealth: return MenuPageCountForItems(SinglePageMenuItemCount(kTeamHealthMenuItems));
-	case kMenuPageKillFeed: return MenuPageCountForItems(SinglePageMenuItemCount(kKillFeedMenuItems));
+	case kMenuPageKillFeed: return KillFeedMenuPageCount();
 	case kMenuPageNetGraphHud: return NetGraphHudMenuPageCount();
 	case kMenuPageMemoryHud: return MemoryHudMenuPageCount();
 	case kMenuPageAdrenalineHud: return MenuPageCountForItems(SinglePageMenuItemCount(kAdrenalineHudMenuItems));
 	case kMenuPageVoiceHud: return MenuPageCountForItems(SinglePageMenuItemCount(kVoiceHudMenuItems));
-	case kMenuPageUpgradeAmmoHud: return MenuPageCountForItems(SinglePageMenuItemCount(kUpgradeAmmoHudMenuItems));
+	case kMenuPageUpgradeAmmoHud: return UpgradeAmmoHudMenuPageCount();
 	case kMenuPageBwSelfHud: return MenuPageCountForItems(SinglePageMenuItemCount(kBwSelfHudMenuItems));
 	case kMenuPageMateLast: case kMenuPageMateLow: case kMenuPageMateSave:
-		return MenuPageCountForItems(SinglePageMenuItemCount(kMateAlertMenuItems));
+		return MateAlertMenuPageCount();
 	case kMenuPageWitchStartleHud: return MenuPageCountForItems(SinglePageMenuItemCount(kWitchStartleHudMenuItems));
 	case kMenuPageLaserRoundNotice: return MenuPageCountForItems(SinglePageMenuItemCount(kLaserRoundNoticeMenuItems));
 	case kMenuPageTankSpawnNotice: return MenuPageCountForItems(SinglePageMenuItemCount(kTankSpawnNoticeMenuItems));
@@ -16946,7 +16866,7 @@ static int MenuPageSubCount(int page) {
 	case kMenuPageBossDmgBoardHud: return MenuPageCountForItems(SinglePageMenuItemCount(kBossDmgBoardHudMenuItems));
 	case kMenuPageIgniteHud: return MenuPageCountForItems(SinglePageMenuItemCount(kIgniteHudMenuItems));
 	case kMenuPageWitchHpHud: return MenuPageCountForItems(SinglePageMenuItemCount(kWitchHpHudMenuItems));
-	case kMenuPageInteractHud: return MenuPageCountForItems(SinglePageMenuItemCount(kInteractHudMenuItems));
+	case kMenuPageInteractHud: return InteractHudMenuPageCount();
 	case kMenuPageShoveHud: return MenuPageCountForItems(SinglePageMenuItemCount(kShoveHudMenuItems));
 	case kMenuPageTongueCutHud: return MenuPageCountForItems(SinglePageMenuItemCount(kTongueCutHudMenuItems));
 	case kMenuPageTabBoard: return MenuPageCountForItems(SinglePageMenuItemCount(kTabBoardMenuItems));
@@ -17046,6 +16966,13 @@ static void MenuAppendAdjust(wchar_t* buf, int cap) {
 #include "skeeto_fpb_menu.h"
 #include "skeeto_hit_feedback_menu.h"
 #include "skeeto_elim_menu.h"
+#include "skeeto_map_hud_menu.h"
+#include "skeeto_hud_nest_menu.h"
+#include "skeeto_satellite_menu.h"
+#include "skeeto_world_notice_menu.h"
+#include "skeeto_ammo_menu.h"
+#include "skeeto_killfeed_menu.h"
+#include "skeeto_mate_menu.h"
 #undef SKEETO_CLIENT_RUNTIME_MENU_IDS
 
 static void MenuPaintEngine() {
@@ -20897,43 +20824,6 @@ static void MenuPaintEngine() {
 			}
 			footerNav();
 		}
-		if (g_menuPage == kMenuPageUpgradeAmmoHud) {
-			swprintf_s(buf, 192, UiText(UiId::Text_4cf125a1, L"高爆弹 / 燃烧弹 / 激光 HUD  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf); rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			y = SurfWrapDesign(y, cHint,
-				UiText(UiId::Text_c4a7ca12, L"主武器带高爆弹、燃烧弹或激光瞄准器时显示图标。特殊弹药打完消失，激光会一直留着。无底框、无文字。"), MenuHintGap());
-			for (int i = 0; i < SinglePageMenuItemCount(kUpgradeAmmoHudMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kUpgradeAmmoHudMenuItems[i].action) {
-				case UpgradeAmmoHudMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(UiId::Text_65bd37b1, L"[1] 显示高爆弹 / 燃烧弹 / 激光 HUD %s"), onoff(g_optUpgradeAmmoHud));
-					rowColor = col(g_optUpgradeAmmoHud);
-					break;
-				case UpgradeAmmoHudMenuAction::AdjustScale:
-					swprintf_s(buf, 192, UiText(UiId::Text_be32b066, L"[2] 整体 【%d%%】  `-`/`=`"), g_upgradeAmmoHudScale);
-					rowColor = cAdjust;
-					break;
-				case UpgradeAmmoHudMenuAction::ResetPosition:
-					wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_93260568, L"[3] 复位位置（准星左下方）"), _TRUNCATE);
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh + 4;
-				if (kUpgradeAmmoHudMenuItems[i].action == UpgradeAmmoHudMenuAction::AdjustScale) {
-					line(y, RGB(180, 220, 255), UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
-					y += lh + 4;
-				}
-			}
-			footerNav();
-		}
 		if (g_menuPage == kMenuPageBwSelfHud) {
 			swprintf_s(buf, 192, UiText(UiId::BwSelfHudPage, L"自己二倒黑白提示  v%s"), SKEETO_VERSION_W);
 			line(10, cTitle, buf); rule();
@@ -20965,126 +20855,6 @@ static void MenuPaintEngine() {
 				line(y, rowColor, buf);
 				y += lh + 4;
 				if (kBwSelfHudMenuItems[i].action == BwSelfHudMenuAction::AdjustScale) {
-					line(y, RGB(180, 220, 255), UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
-					y += lh + 4;
-				}
-			}
-			footerNav();
-		}
-		if (g_menuPage == kMenuPageKillFeed) {
-			swprintf_s(buf, 192, UiText(UiId::Text_685bc58c, L"击杀列表 HUD  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf); rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			y = SurfWrapDesign(y, cHint,
-				UiText(UiId::Text_b762874f, L"最多同时 5 条，默认右对齐。只记玩家、特感、女巫，不刷普通感染者。开启后关掉原版红色击杀记录，关掉后还原。"), MenuHintGap());
-			for (int i = 0; i < SinglePageMenuItemCount(kKillFeedMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kKillFeedMenuItems[i].action) {
-				case KillFeedMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(UiId::Text_4d19730f, L"[1] 显示击杀列表 HUD %s"), onoff(g_optKillFeed));
-					rowColor = col(g_optKillFeed);
-					break;
-				case KillFeedMenuAction::AdjustScale:
-					swprintf_s(buf, 192, UiText(UiId::Text_be32b066, L"[2] 整体 【%d%%】  `-`/`=`"), g_killFeedScale);
-					rowColor = cAdjust;
-					break;
-				case KillFeedMenuAction::ResetPosition:
-					wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_de5c0f2e, L"[3] 复位位置（右上）"), _TRUNCATE);
-					break;
-				case KillFeedMenuAction::CycleSiLang:
-					swprintf_s(buf, 192, UiText(UiId::Text_12d5572b, L"[4] 特感 / 导演标签语言 【%s】"),
-						g_killFeedSiLang == 2 ? UiText(UiId::LanguageFollow, L"跟随界面") :
-						(g_killFeedSiLang == 1 ? UiText(UiId::LanguageChinese, L"中文") : UiText(UiId::LanguageEnglish, L"英文")));
-					rowColor = RGB(180, 220, 255);
-					break;
-				case KillFeedMenuAction::CycleSide:
-					swprintf_s(buf, 192, UiText(UiId::Text_c1ea765b, L"[5] 对齐 【%s】"),
-						g_killFeedSide ? UiText(UiId::Text_67756783, L"左对齐") : UiText(UiId::Text_c6c73a06, L"右对齐"));
-					rowColor = RGB(180, 220, 255);
-					break;
-				case KillFeedMenuAction::CycleStyle:
-					swprintf_s(buf, 192, UiText(UiId::KillFeedStyle, L"[6] 外观样式 【%s】"),
-						g_optKillFeedStyle == 1 ? UiText(UiId::KillFeedStyleCs2, L"CS2")
-							: UiText(UiId::KillFeedStyleClassic, L"经典"));
-					rowColor = RGB(180, 220, 255);
-					break;
-				case KillFeedMenuAction::CycleIconStyle:
-					swprintf_s(buf, 192, UiText(UiId::KillFeedIconStyle, L"[7] 武器图标样式 【%s】"),
-						g_killFeedIconStyle == 2 ? UiText(UiId::KillFeedIconStyleGameMirror, L"游戏模组（镜像）")
-							: (g_killFeedIconStyle == 1 ? UiText(UiId::KillFeedIconStyleGame, L"游戏/模组")
-								: UiText(UiId::KillFeedIconStyleNew, L"清晰剪影")));
-					if (g_optKillFeedStyle == 1) rowColor = cMuted;
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh + 4;
-				if (kKillFeedMenuItems[i].action == KillFeedMenuAction::AdjustScale) {
-					line(y, RGB(180, 220, 255), UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
-					y += lh + 4;
-				} else if (kKillFeedMenuItems[i].action == KillFeedMenuAction::CycleStyle) {
-					y = SurfWrapDesign(y, cHint, UiText(UiId::KillFeedStyleHint,
-						L"    经典保留玻璃短条；CS2 用切角漫画底、atlas 武器朝右、连杀与金色特殊击杀（事件可达时）。"), MenuHintGap());
-					line(y, RGB(255, 205, 55), UiText(UiId::KillFeedStyleAssetHint,
-						L"    CS2风格击杀列表需要更新预设素材包。"));
-					y += lh + 4;
-				} else if (kKillFeedMenuItems[i].action == KillFeedMenuAction::CycleIconStyle) {
-					y = SurfWrapDesign(y, cHint,
-						g_optKillFeedStyle == 1
-							? UiText(UiId::KillFeedIconStyleCs2Hint, L"    CS2 样式使用参考 atlas，经典图标三档无效。")
-							: UiText(UiId::KillFeedIconStyleHint,
-								L"    按 [7] 循环：清晰剪影 → 游戏/模组 → 游戏模组（镜像）。游戏/模组与队友血条主武器同一套贴图路径（含工坊覆盖），镜像版把枪口翻向右侧；推击/火焰等无贴图时回退剪影。"),
-						MenuHintGap());
-				}
-			}
-			footerNav();
-		}
-		if (g_menuPage == kMenuPageMateLast || g_menuPage == kMenuPageMateLow || g_menuPage == kMenuPageMateSave) {
-			const bool last = g_menuPage == kMenuPageMateLast;
-			const bool low = g_menuPage == kMenuPageMateLow;
-			const int kind = last ? 0 : (low ? 1 : 2);
-			const bool on = last ? g_optMateLastLife : (low ? g_optMateLowHp : g_optMateSave);
-			const int sc = g_matePlace[kind].scale;
-			const wchar_t* title = last ? UiText(UiId::Text_c150da48, L"队友黑白状态提示HUD") : (low ? UiText(UiId::Text_6a1dc3d0, L"队友低血量提示HUD") : UiText(UiId::Text_506eec02, L"关键保护提示HUD"));
-			const wchar_t* hint = last
-				? UiText(UiId::Text_c16ff500, L"队友进入黑白后显示约 5 秒，不是常驻。多名队友同时触发时往下排。")
-				: (low ? UiText(UiId::Text_a2995727, L"血量持续在 39 及以下约 10 秒才提示，刚掉血不弹。倒地和自己不提示。")
-					: UiText(UiId::Text_ea164045, L"队友救起自己或解除自己被控时显示约 5 秒。"));
-			swprintf_s(buf, 192, L"%s  v%s", title, SKEETO_VERSION_W);
-			line(10, cTitle, buf); rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			y = SurfWrapDesign(y, cHint, hint, MenuHintGap());
-			for (int i = 0; i < SinglePageMenuItemCount(kMateAlertMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kMateAlertMenuItems[i].action) {
-				case MateAlertMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(UiId::Text_f9625b9e, L"[1] 显示%s %s"), title, onoff(on));
-					rowColor = col(on);
-					break;
-				case MateAlertMenuAction::AdjustScale:
-					swprintf_s(buf, 192, UiText(UiId::Text_be32b066, L"[2] 整体 【%d%%】  `-`/`=`"), sc);
-					rowColor = cAdjust;
-					break;
-				case MateAlertMenuAction::ResetPosition:
-					wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_f7cd8255, L"[3] 复位位置"), _TRUNCATE);
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh + 4;
-				if (kMateAlertMenuItems[i].action == MateAlertMenuAction::AdjustScale) {
 					line(y, RGB(180, 220, 255), UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
 					y += lh + 4;
 				}
@@ -21298,71 +21068,6 @@ static void MenuPaintEngine() {
 				}
 			}
 			y = SurfWrapDesign(y, cMuted, UiText(UiId::DmgCritThreshOrderHint, L"    第二档不低于第一档；第一档选关时，两档均关闭"), MenuHintGap());
-			footerNav();
-		}
-		if (g_menuPage == kMenuPageAmmoGfxHud) {
-			swprintf_s(buf, 192, L"%s  v%s", UiText(UiId::AmmoGfxHudName, L"图形化弹药显示 HUD"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			y = SurfWrapDesign(y, cHint, UiText(UiId::AmmoGfxHudHint, L"分段格 / 直线条；与额外弹药数字 HUD 互不影响"), MenuHintGap());
-			for (int i = 0; i < SinglePageMenuItemCount(kAmmoGfxHudMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kAmmoGfxHudMenuItems[i].action) {
-				case AmmoGfxHudMenuAction::CycleStyle: {
-					const wchar_t* styleName = UiText(UiId::AmmoGfxModeOff, L"关");
-					if (g_ammoGfxStyle == 1) styleName = UiText(UiId::AmmoGfxModeSeg, L"分段格");
-					else if (g_ammoGfxStyle == 3) styleName = UiText(UiId::AmmoGfxModeBar, L"直线条");
-					swprintf_s(buf, 192, UiText(UiId::AmmoGfxModeRow, L"[1] 样式 [%s]"), styleName);
-					rowColor = col(g_ammoGfxStyle != 0);
-					break;
-				}
-				case AmmoGfxHudMenuAction::AdjustScale:
-					swprintf_s(buf, 192, UiText(UiId::AmmoGfxScaleRow, L"[2] 大小 [%d%%]  `-`/`=`"), g_ammoGfxScale);
-					rowColor = cAdjust;
-					break;
-				case AmmoGfxHudMenuAction::PosOrReset:
-					if (g_ammoGfxStyle == 1) {
-						wcsncpy_s(buf, _countof(buf), UiText(UiId::AmmoGfxSegResetPos, L"[3] 复位位置"), _TRUNCATE);
-					} else if (g_ammoGfxStyle == 3) {
-						const wchar_t* posName = UiText(UiId::AmmoGfxPosRight, L"右");
-						if (g_ammoGfxPos == 0) posName = UiText(UiId::AmmoGfxPosUp, L"上");
-						else if (g_ammoGfxPos == 1) posName = UiText(UiId::AmmoGfxPosDown, L"下");
-						else if (g_ammoGfxPos == 2) posName = UiText(UiId::AmmoGfxPosLeft, L"左");
-						swprintf_s(buf, 192, UiText(UiId::AmmoGfxPosRow, L"[3] 方位 [%s]"), posName);
-					} else {
-						wcsncpy_s(buf, _countof(buf), UiText(UiId::AmmoGfxNeedStyle, L"[3] 先选择分段格或直线条"), _TRUNCATE);
-						rowColor = cMuted;
-					}
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh + 4;
-				switch (kAmmoGfxHudMenuItems[i].action) {
-				case AmmoGfxHudMenuAction::CycleStyle:
-					y = SurfWrapDesign(y - 4, cMuted, UiText(UiId::AmmoGfxModeHint, L"    直线条：实心槽+填充+光标；分段格：白/黄/红阶跃"), MenuHintGap());
-					break;
-				case AmmoGfxHudMenuAction::PosOrReset:
-					if (g_ammoGfxStyle == 1) {
-						line(y, RGB(180, 220, 255), UiText(UiId::AmmoGfxSegMoveHint, L"    方向键自由挪位置（按住 Shift 大步）"));
-						y += lh + 12;
-					} else if (g_ammoGfxStyle == 3) {
-						y = SurfWrapDesign(y - 4, cMuted, UiText(UiId::AmmoGfxPosHint, L"    默认准星右侧；右侧从上到下减少"), MenuHintGap());
-					} else {
-						y = SurfWrapDesign(y - 4, cMuted, UiText(UiId::AmmoGfxNeedStyle, L"    先选择分段格或直线条；关闭时不绘制"), MenuHintGap());
-					}
-					break;
-				default:
-					break;
-				}
-			}
 			footerNav();
 		}
 		if (g_menuPage == kMenuPageStaggerHud) {
@@ -21712,6 +21417,16 @@ static void MenuPaintEngine() {
 		if (g_menuPage == kMenuPageRoundTimer) {
 			RoundTimerHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
 		}
+		MapProgressHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+		ItemHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+		ControlHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+		RescueProgressHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+		InteractHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+		FinaleHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+		AmmoGfxHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
+		UpgradeAmmoHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cAdjust);
+		KillFeedMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
+		MateAlertHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cAdjust);
 		if (g_menuPage == kMenuPageTeamHealth) {
 			swprintf_s(buf, 192, UiText(UiId::Text_3bd8812d, L"队友血条  v%s"), SKEETO_VERSION_W);
 			line(10, cTitle, buf);
@@ -22015,142 +21730,6 @@ static void MenuPaintEngine() {
 			}
 			footerNav();
 		}
-		if (g_menuPage == kMenuPageItemHud) {
-			swprintf_s(buf, 192, UiText(UiId::Text_9df75a0a, L"额外的药包投掷物 HUD  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			y = SurfWrapDesign(y, cHint, UiText(UiId::Text_f4b82c72, L"竖排显示自己的3/4/5号槽位，方便摆到准星附近观察"), MenuHintGap());
-			for (int i = 0; i < SinglePageMenuItemCount(kItemHudMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kItemHudMenuItems[i].action) {
-				case PosScaleHudMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(UiId::Text_e3f21fd6, L"[1] 显示道具 HUD %s"), onoff(g_optItemHud));
-					rowColor = col(g_optItemHud);
-					break;
-				case PosScaleHudMenuAction::AdjustScale:
-					swprintf_s(buf, 192, UiText(UiId::Text_de54c72e, L"[2] 整体大小 【%d%%】  `-`/`=`"), g_itemHudScale);
-					rowColor = cAdjust;
-					break;
-				case PosScaleHudMenuAction::ResetPosition:
-					wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_6b2896d5, L"[3] 复位位置（准星右侧）"), _TRUNCATE);
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh + 4;
-				if (kItemHudMenuItems[i].action == PosScaleHudMenuAction::Toggle) {
-					y = SurfWrapDesign(y - 4, cHudOff, UiText(UiId::Text_200846ae, L"    关掉后须关闭菜单，该项才会从画面消失"), MenuHintGap());
-					y = SurfWrapDesign(y, cMuted, UiText(UiId::Text_0fdbe35f, L"    从上到下：投掷物、医疗包/电击器、止痛药/肾上腺素"), MenuHintGap());
-					line(y, RGB(180, 220, 255), UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
-					y += lh + 12;
-				}
-			}
-			footerNav();
-		}
-		if (g_menuPage == kMenuPageMapProgressHud) {
-			swprintf_s(buf, 192, UiText(UiId::Text_720e5a20, L"关卡名 / 章节进度  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			y = SurfWrapDesign(y, cHint, UiText(UiId::Text_902b3db1, L"只读当前地图名，不扫实体、不读任务文件"), MenuHintGap());
-			for (int i = 0; i < SinglePageMenuItemCount(kMapProgressHudMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kMapProgressHudMenuItems[i].action) {
-				case PosScaleHudMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(UiId::Text_1aa7c28f, L"[1] 显示关卡名 HUD %s"), onoff(g_optMapHud));
-					rowColor = col(g_optMapHud);
-					break;
-				case PosScaleHudMenuAction::AdjustScale:
-					swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
-						g_mapHudScale, g_mapHudFont);
-					rowColor = cAdjust;
-					break;
-				case PosScaleHudMenuAction::ResetPosition:
-					wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_f7cd8255, L"[3] 复位位置"), _TRUNCATE);
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh + 4;
-				if (kMapProgressHudMenuItems[i].action == PosScaleHudMenuAction::Toggle) {
-					y = SurfWrapDesign(y - 4, cHudOff, UiText(UiId::Text_200846ae, L"    关掉后须关闭菜单，该项才会从画面消失"), MenuHintGap());
-					y = SurfWrapDesign(y, cMuted, UiText(UiId::Text_e0b0fd6f, L"    官图：战役中文名 + 第几/共几关 + 地图代码"), MenuHintGap());
-					y = SurfWrapDesign(y, cMuted, UiText(UiId::Text_caf17fe4, L"    上方战役名，下方章节名；名称缺失时回退原显示"), MenuHintGap());
-					line(y, RGB(180, 220, 255), UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
-					y += lh + 12;
-				}
-			}
-			footerNav();
-		}
-		if (g_menuPage == kMenuPageControlHud) {
-			swprintf_s(buf, 192, UiText(UiId::Text_7df5a6ec, L"被控信息  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			y = SurfWrapDesign(y, cHint, UiText(UiId::Text_64ef1a27, L"有人被特感控住才显示。例：Ellis（2）被 Hunter 扑倒"), MenuHintGap());
-			static const wchar_t* kCapMenuNames[4] = { L"Hunter", L"Jockey", L"Smoker", L"Charger" };
-			for (int i = 0; i < SinglePageMenuItemCount(kControlHudMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kControlHudMenuItems[i].action) {
-				case ControlHudMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(UiId::Text_afae46e6, L"[1] 显示被控 HUD %s"), onoff(g_capHudSettings.enabled));
-					rowColor = col(g_capHudSettings.enabled);
-					break;
-				case ControlHudMenuAction::AdjustScale:
-					swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
-						g_capHudSettings.scale, g_capHudSettings.font);
-					rowColor = cAdjust;
-					break;
-				case ControlHudMenuAction::ResetPosition:
-					wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_f7cd8255, L"[3] 复位位置"), _TRUNCATE);
-					break;
-				case ControlHudMenuAction::CycleCapHunter:
-					swprintf_s(buf, 192, UiText(UiId::Text_8429ffc1, L"[%d] %s 背景 【%s】"), digit, kCapMenuNames[0], CapHudColorName(0));
-					rowColor = CapHudColor(kTeamCapHunter);
-					break;
-				case ControlHudMenuAction::CycleCapJockey:
-					swprintf_s(buf, 192, UiText(UiId::Text_8429ffc1, L"[%d] %s 背景 【%s】"), digit, kCapMenuNames[1], CapHudColorName(1));
-					rowColor = CapHudColor(kTeamCapJockey);
-					break;
-				case ControlHudMenuAction::CycleCapSmoker:
-					swprintf_s(buf, 192, UiText(UiId::Text_8429ffc1, L"[%d] %s 背景 【%s】"), digit, kCapMenuNames[2], CapHudColorName(2));
-					rowColor = CapHudColor(kTeamCapSmoker);
-					break;
-				case ControlHudMenuAction::CycleCapCharger:
-					swprintf_s(buf, 192, UiText(UiId::Text_8429ffc1, L"[%d] %s 背景 【%s】"), digit, kCapMenuNames[3], CapHudColorName(3));
-					rowColor = CapHudColor(kTeamCapCharger);
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh + 4;
-				if (kControlHudMenuItems[i].action == ControlHudMenuAction::Toggle) {
-					y = SurfWrapDesign(y - 4, cHudOff, UiText(UiId::Text_200846ae, L"    关掉后须关闭菜单，该项才会从画面消失"), MenuHintGap());
-					line(y, RGB(180, 220, 255), UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
-					y += lh + 12;
-				}
-			}
-			footerNav();
-		}
 		if (g_menuPage == kMenuPageAdrenalineHud) {
 			swprintf_s(buf, 192, UiText(UiId::Text_23f114dd, L"肾上腺素持续  v%s"), SKEETO_VERSION_W);
 			line(10, cTitle, buf);
@@ -22330,45 +21909,6 @@ static void MenuPaintEngine() {
 				if (kHazardHudMenuItems[i].action == HazardHudMenuAction::ToggleSpitter) {
 					y = SurfWrapDesign(y - 4, cMuted, UiText(UiId::Text_43628aae, L"    喷吐落地与 Spitter 死亡时生成的酸液都会计时"), MenuHintGap());
 					y = SurfWrapDesign(y, cHudOff, UiText(UiId::Text_200846ae, L"    关掉后须关闭菜单，该项才会从画面消失"), MenuHintGap());
-					line(y, RGB(180, 220, 255), UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
-					y += lh + 12;
-				}
-			}
-			footerNav();
-		}
-		if (g_menuPage == kMenuPageFinaleHud) {
-			swprintf_s(buf, 192, UiText(UiId::Text_ad2a7118, L"终局救援阶段 HUD  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			y = SurfWrapDesign(y, cHint, UiText(UiId::Text_f66a5bc2, L"终局阶段计时与已发生的坦克事件，平时不显示；不预测下一波"), MenuHintGap());
-			for (int i = 0; i < SinglePageMenuItemCount(kFinaleHudMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kFinaleHudMenuItems[i].action) {
-				case PosScaleHudMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(UiId::Text_9a5fc7f1, L"[1] 显示终局救援阶段 HUD %s"), onoff(g_optFinaleRescueHud));
-					rowColor = col(g_optFinaleRescueHud);
-					break;
-				case PosScaleHudMenuAction::AdjustScale:
-					swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
-						g_finaleHudScale, g_finaleHudFont);
-					rowColor = cAdjust;
-					break;
-				case PosScaleHudMenuAction::ResetPosition:
-					wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_92ad7249, L"[3] 复位位置（上中）"), _TRUNCATE);
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh + 4;
-				if (kFinaleHudMenuItems[i].action == PosScaleHudMenuAction::Toggle) {
-					y = SurfWrapDesign(y - 4, cHudOff, UiText(UiId::Text_071c202e, L"    关闭后须关闭菜单，该项才会从画面消失"), MenuHintGap());
 					line(y, RGB(180, 220, 255), UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
 					y += lh + 12;
 				}
@@ -22998,87 +22538,6 @@ static void MenuPaintEngine() {
 			}
 			footerNav();
 		}
-		if (g_menuPage == kMenuPageRescueProgressHud) {
-			swprintf_s(buf, 192, UiText(UiId::Text_97dfa3cf, L"倒地救援  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			y = SurfWrapDesign(y, cHint, UiText(UiId::Text_b9874f05, L"有人倒地正在被救才显示，和队友血条里那条互不影响"), MenuHintGap());
-			for (int i = 0; i < SinglePageMenuItemCount(kRescueProgressHudMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kRescueProgressHudMenuItems[i].action) {
-				case PosScaleHudMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(UiId::Text_9aae33fe, L"[1] 显示救援 HUD %s"), onoff(g_optReviveHud));
-					rowColor = col(g_optReviveHud);
-					break;
-				case PosScaleHudMenuAction::AdjustScale:
-					swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
-						g_revHudScale, g_revHudFont);
-					rowColor = cAdjust;
-					break;
-				case PosScaleHudMenuAction::ResetPosition:
-					wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_f7cd8255, L"[3] 复位位置"), _TRUNCATE);
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh + 4;
-				if (kRescueProgressHudMenuItems[i].action == PosScaleHudMenuAction::Toggle) {
-					y = SurfWrapDesign(y - 4, cHudOff, UiText(UiId::Text_200846ae, L"    关掉后须关闭菜单，该项才会从画面消失"), MenuHintGap());
-					line(y, RGB(180, 220, 255), UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
-					y += lh + 12;
-				}
-			}
-			footerNav();
-		}
-		if (g_menuPage == kMenuPageInteractHud) {
-			swprintf_s(buf, 192, UiText(UiId::TextInteractHudPage, L"互动进度  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			y = SurfWrapDesign(y, cHint, UiText(UiId::TextInteractHudHint, L"    自己正在救人、治疗、灌油等互动时显示进度条与剩余秒数；未在互动时不显示"), MenuHintGap());
-			for (int i = 0; i < SinglePageMenuItemCount(kInteractHudMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kInteractHudMenuItems[i].action) {
-				case InteractHudMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(UiId::TextInteractHud, L"[1] 显示互动进度 HUD %s"), onoff(g_optInteractHud));
-					rowColor = col(g_optInteractHud);
-					break;
-				case InteractHudMenuAction::AdjustScale:
-					swprintf_s(buf, 192, UiText(UiId::TextInteractHudScale, L"[2] 整体大小 【%d%%】  `-`/`=`"), g_interactHudScale);
-					rowColor = cAdjust;
-					break;
-				case InteractHudMenuAction::ResetPosition:
-					wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_f7cd8255, L"[3] 复位位置"), _TRUNCATE);
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh + 4;
-				switch (kInteractHudMenuItems[i].action) {
-				case InteractHudMenuAction::Toggle:
-					y = SurfWrapDesign(y - 4, cHudOff, UiText(UiId::Text_200846ae, L"    关掉后须关闭菜单，该项才会从画面消失"), MenuHintGap());
-					line(y, RGB(180, 220, 255), UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
-					y += lh + 12;
-					break;
-				default:
-					break;
-				}
-			}
-			footerNav();
-		}
 		if (g_menuPage == kMenuPageShotgunReload) {
 			swprintf_s(buf, 192, UiText(UiId::TextShotgunReloadPage, L"霰弹枪自动换弹  v%s"), SKEETO_VERSION_W);
 			line(10, cTitle, buf);
@@ -23435,7 +22894,6 @@ static void MenuAdjustCurrentPage(int dir) {
 	if (g_menuPage == kMenuPageTextureCrosshair) { MenuAdjustTextureCrosshair(dir); return; }
 	if (g_menuPage == kMenuPageXhairThirdPerson) { MenuAdjustThirdPersonCrosshair(dir); return; }
 	if (g_menuPage == kMenuPageMenuStyle) { MenuAdjustUiBgAlpha(dir * kSfxVolStep); return; }
-	if (g_menuPage == kMenuPageInteractHud) { MenuBumpHudScale(&g_interactHudScale, dir * kHudScaleStep); return; }
 	if (const auto* page = OverlayHudRootMenuItemForPage(g_menuPage)) {
 		const auto& placement = page->placement;
 		const auto& range = placement.range;
@@ -23443,10 +22901,16 @@ static void MenuAdjustCurrentPage(int dir) {
 		SaveSettings();
 		return;
 	}
-	if (g_menuPage == kMenuPageAmmoGfxHud) { MenuBumpHudScale(&g_ammoGfxScale, dir * 10); ClampAmmoGfxHud(); SaveSettings(); return; }
 	if (ElimHudMenuAdjust(dir)) return;
 	if (SpeedHudMenuAdjust(dir)) return;
 	if (RoundTimerHudMenuAdjust(dir)) return;
+	if (MapProgressHudMenuAdjust(dir)) return;
+	if (ItemHudMenuAdjust(dir)) return;
+	if (SatelliteHudMenuAdjust(dir)) return;
+	if (FinaleHudMenuAdjust(dir)) return;
+	if (AmmoHudMenuAdjust(dir)) return;
+	if (KillFeedHudMenuAdjust(dir)) return;
+	if (MateAlertHudMenuAdjust(dir)) return;
 	if (g_menuPage == kMenuPageTeamHealth) {
 		if (MenuShiftHeld()) {
 			g_teamHudFont = ClampAdd(g_teamHudFont, dir * kHudFontStep, kTeamHudFontMin, kTeamHudFontMax);
@@ -23466,34 +22930,6 @@ static void MenuAdjustCurrentPage(int dir) {
 			MenuBumpHudScale(&g_ammoHudScale, dir * kHudScaleStep);
 			AmmoHudInvalidateFont();
 		}
-		return;
-	}
-	if (g_menuPage == kMenuPageItemHud) { MenuBumpHudScale(&g_itemHudScale, dir * kHudScaleStep); return; }
-	if (g_menuPage == kMenuPageMapProgressHud) {
-		if (MenuShiftHeld()) {
-			g_mapHudFont = ClampAdd(g_mapHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-			MapHudInvalidateFont();
-			ClampMapHud();
-			SaveSettings();
-		} else MenuBumpHudScale(&g_mapHudScale, dir * kHudScaleStep);
-		return;
-	}
-	if (g_menuPage == kMenuPageControlHud) {
-		if (MenuShiftHeld()) {
-			g_capHudSettings.font = ClampAdd(g_capHudSettings.font, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-			CapHudInvalidateFont();
-			ClampCapHud();
-			SaveSettings();
-		} else MenuBumpHudScale(&g_capHudSettings.scale, dir * kHudScaleStep);
-		return;
-	}
-	if (g_menuPage == kMenuPageRescueProgressHud) {
-		if (MenuShiftHeld()) {
-			g_revHudFont = ClampAdd(g_revHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-			ReviveHudInvalidateFont();
-			ClampReviveHud();
-			SaveSettings();
-		} else MenuBumpHudScale(&g_revHudScale, dir * kHudScaleStep);
 		return;
 	}
 	if (g_menuPage == kMenuPageTankTargetHud) {
@@ -23618,15 +23054,6 @@ static void MenuAdjustCurrentPage(int dir) {
 		} else MenuBumpHudScale(&g_hazHudScale, dir * kHudScaleStep);
 		return;
 	}
-	if (g_menuPage == kMenuPageFinaleHud) {
-		if (MenuShiftHeld()) {
-			g_finaleHudFont = ClampAdd(g_finaleHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-			FinaleHudInvalidateFont();
-			ClampFinaleHud();
-			SaveSettings();
-		} else MenuBumpHudScale(&g_finaleHudScale, dir * kHudScaleStep);
-		return;
-	}
 	if (g_menuPage == kMenuPageTankSpawnNotice) {
 		if (MenuShiftHeld()) {
 			TankNoticeSetFont(ClampAdd(TankNoticeMenuState().font, dir * kHudFontStep, kHudFontMin, kHudFontMax));
@@ -23738,14 +23165,7 @@ static void MenuAdjustCurrentPage(int dir) {
 		} else MenuBumpHudScale(&g_voiceHudScale, dir * kHudScaleStep);
 		return;
 	}
-	if (g_menuPage == kMenuPageUpgradeAmmoHud) { MenuBumpHudScale(&g_upgradeAmmoHudScale, dir * kHudScaleStep); return; }
 	if (g_menuPage == kMenuPageBwSelfHud) { MenuBumpHudScale(&g_bwSelfHudScale, dir * kHudScaleStep); return; }
-	if (g_menuPage == kMenuPageKillFeed) { MenuBumpHudScale(&g_killFeedScale, dir * kHudScaleStep); return; }
-	if (g_menuPage == kMenuPageMateLast || g_menuPage == kMenuPageMateLow || g_menuPage == kMenuPageMateSave) {
-		const int kind = g_menuPage == kMenuPageMateLast ? 0 : (g_menuPage == kMenuPageMateLow ? 1 : 2);
-		MenuBumpHudScale(&g_matePlace[kind].scale, dir * kHudScaleStep);
-		return;
-	}
 	if (g_menuPage == kMenuPageTongueCutHud) { MenuAdjustTongueCut(dir); return; }
 	if (g_menuPage == kMenuPageTabBoard) { MenuBumpHudScale(&TabBoardDisplay().scale, dir * kHudScaleStep); return; }
 	if (g_menuPage == kMenuPageChapStatsSize) { MenuBumpHudScale(&g_chapStatsSettings.scale, dir * kHudScaleStep); return; }
@@ -27298,6 +26718,15 @@ static void MenuProcessKeyImpl(int digit) {
 	if (SpeedHudMenuKey(digit)) return;
 	if (RoundTimerHudMenuKey(digit)) return;
 	if (HitFeedbackMenuKey(digit)) return;
+	if (MapProgressHudMenuKey(digit)) return;
+	if (ItemHudMenuKey(digit)) return;
+	if (ControlHudMenuKey(digit)) return;
+	if (RescueProgressHudMenuKey(digit)) return;
+	if (InteractHudMenuKey(digit)) return;
+	if (FinaleHudMenuKey(digit)) return;
+	if (AmmoHudMenuKey(digit)) return;
+	if (KillFeedHudMenuKey(digit)) return;
+	if (MateAlertHudMenuKey(digit)) return;
 	// 翻页用 </>（在 MenuPollPaintKeys 处理），这里只处理数字选项
 
 	if (g_menuPage == kMenuPageRoot) {
@@ -29392,38 +28821,6 @@ static void MenuProcessKeyImpl(int digit) {
 		return;
 	}
 
-	if (g_menuPage == kMenuPageAmmoGfxHud) {
-		if (digit == 0) {
-			g_menuPage = 11;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const AmmoGfxHudMenuItem* item = SinglePageMenuItemAt(kAmmoGfxHudMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case AmmoGfxHudMenuAction::CycleStyle:
-			g_ammoGfxStyle = g_ammoGfxStyle == 0 ? 1 : (g_ammoGfxStyle == 1 ? 3 : 0);
-			break;
-		case AmmoGfxHudMenuAction::AdjustScale:
-			g_ammoGfxScale = CycleStep(g_ammoGfxScale, 50, 200, 10);
-			break;
-		case AmmoGfxHudMenuAction::PosOrReset:
-			if (g_ammoGfxStyle == 1) {
-				AmmoSegHudResetPos();
-			} else if (g_ammoGfxStyle == 3) {
-				g_ammoGfxPos = (g_ammoGfxPos + 1) % 4;
-			} else return;
-			break;
-		default:
-			return;
-		}
-		ClampAmmoGfxHud();
-		SaveSettings();
-		Log("menu: ammoGfx style=%d pos=%d scale=%d ox=%d oy=%d",
-			g_ammoGfxStyle, g_ammoGfxPos, g_ammoGfxScale, g_ammoSegOffX, g_ammoSegOffY);
-		EngClientCmd("play buttons/button14");
-		return;
-	}
 
 	if (g_menuPage == kMenuPageInfectedHp) {
 		if (digit == 0) {
@@ -29493,32 +28890,6 @@ static void MenuProcessKeyImpl(int digit) {
 		EngClientCmd("play buttons/button14");
 		return;
 	}
-	if (g_menuPage == kMenuPageUpgradeAmmoHud) {
-		if (digit == 0) { g_menuPage = 11; EngClientCmd("play buttons/button11"); return; }
-		const UpgradeAmmoHudMenuItem* item = SinglePageMenuItemAt(kUpgradeAmmoHudMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case UpgradeAmmoHudMenuAction::Toggle:
-			g_optUpgradeAmmoHud = !g_optUpgradeAmmoHud;
-			break;
-		case UpgradeAmmoHudMenuAction::AdjustScale:
-			g_upgradeAmmoHudScale = CycleStep(g_upgradeAmmoHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			g_upgradeAmmoHudScale = HudClampScale(g_upgradeAmmoHudScale);
-			break;
-		case UpgradeAmmoHudMenuAction::ResetPosition:
-			UpgradeAmmoHudResetPos();
-			break;
-		default:
-			return;
-		}
-		ClampUpgradeAmmoHud();
-		SaveSettings();
-		Log("menu: upgradeAmmoHud=%d ox=%d oy=%d scale=%d",
-			g_optUpgradeAmmoHud ? 1 : 0, g_upgradeAmmoHudOffX, g_upgradeAmmoHudOffY,
-			g_upgradeAmmoHudScale);
-		EngClientCmd("play buttons/button14");
-		return;
-	}
 	if (g_menuPage == kMenuPageBwSelfHud) {
 		if (digit == 0) { g_menuPage = 11; EngClientCmd("play buttons/button11"); return; }
 		const BwSelfHudMenuItem* item = SinglePageMenuItemAt(kBwSelfHudMenuItems, g_menuSub, digit);
@@ -29545,80 +28916,7 @@ static void MenuProcessKeyImpl(int digit) {
 		EngClientCmd("play buttons/button14");
 		return;
 	}
-	if (g_menuPage == kMenuPageKillFeed) {
-		if (digit == 0) { g_menuPage = 11; EngClientCmd("play buttons/button11"); return; }
-		const KillFeedMenuItem* item = SinglePageMenuItemAt(kKillFeedMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case KillFeedMenuAction::Toggle:
-			g_optKillFeed = !g_optKillFeed;
-			if (!g_optKillFeed) KillFeedClear();
-			g_killFeedRecordGaveUp = false;
-			g_killFeedRecordTries = 0;
-			g_killFeedRecordSearchAt = 0;
-			break;
-		case KillFeedMenuAction::AdjustScale:
-			g_killFeedScale = CycleStep(g_killFeedScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			g_killFeedScale = HudClampScale(g_killFeedScale);
-			break;
-		case KillFeedMenuAction::ResetPosition:
-			KillFeedResetPos();
-			break;
-		case KillFeedMenuAction::CycleSiLang:
-			g_killFeedSiLang = (g_killFeedSiLang + 1) % 3;
-			break;
-		case KillFeedMenuAction::CycleSide:
-			g_killFeedSide = g_killFeedSide ? 0 : 1;
-			break;
-		case KillFeedMenuAction::CycleStyle:
-			g_optKillFeedStyle = g_optKillFeedStyle ? 0 : 1;
-			KillFeedClear();
-			break;
-		case KillFeedMenuAction::CycleIconStyle:
-			if (g_optKillFeedStyle == 1) return;
-			g_killFeedIconStyle = (g_killFeedIconStyle + 1) % 3;
-			break;
-		default:
-			return;
-		}
-		ClampKillFeed();
-		SaveSettings();
-		Log("menu: killFeed=%d style=%d lang=%d side=%d iconStyle=%d ox=%d oy=%d scale=%d",
-			g_optKillFeed ? 1 : 0, g_optKillFeedStyle, g_killFeedSiLang, g_killFeedSide, g_killFeedIconStyle,
-			g_killFeedOffX, g_killFeedOffY, g_killFeedScale);
-		EngClientCmd("play buttons/button14");
-		return;
-	}
 
-	if (g_menuPage == kMenuPageMateLast || g_menuPage == kMenuPageMateLow || g_menuPage == kMenuPageMateSave) {
-		const int kind = g_menuPage == kMenuPageMateLast ? 0 : (g_menuPage == kMenuPageMateLow ? 1 : 2);
-		bool* opt = kind == 0 ? &g_optMateLastLife : (kind == 1 ? &g_optMateLowHp : &g_optMateSave);
-		if (digit == 0) { g_menuPage = 11; EngClientCmd("play buttons/button11"); return; }
-		const MateAlertMenuItem* item = SinglePageMenuItemAt(kMateAlertMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case MateAlertMenuAction::Toggle:
-			*opt = !*opt;
-			if (!*opt) MateAlertDropKind(kind);
-			if (kind == 2 && !*opt && !g_optWorldRescue) WorldNoticeClearPinTrack();
-			break;
-		case MateAlertMenuAction::AdjustScale:
-			g_matePlace[kind].scale = CycleStep(g_matePlace[kind].scale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			g_matePlace[kind].scale = HudClampScale(g_matePlace[kind].scale);
-			break;
-		case MateAlertMenuAction::ResetPosition:
-			MateAlertResetKind(kind);
-			break;
-		default:
-			return;
-		}
-		ClampMateAlert();
-		SaveSettings();
-		Log("menu: mate kind=%d on=%d ox=%d oy=%d scale=%d",
-			kind, *opt ? 1 : 0, g_matePlace[kind].ox, g_matePlace[kind].oy, g_matePlace[kind].scale);
-		EngClientCmd("play buttons/button14");
-		return;
-	}
 
 	if (g_menuPage == kMenuPageSiWarningHud) {
 		if (digit == 0) { g_menuPage = 11; g_menuSub = 3; g_menuPagePrev = 11; EngClientCmd("play buttons/button11"); return; }
@@ -30237,111 +29535,8 @@ static void MenuProcessKeyImpl(int digit) {
 		return;
 	}
 
-	if (g_menuPage == kMenuPageItemHud) {
-		if (digit == 0) {
-			g_menuPage = 11;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const PosScaleHudMenuItem* item = SinglePageMenuItemAt(kItemHudMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case PosScaleHudMenuAction::Toggle:
-			g_optItemHud = !g_optItemHud;
-			if (!g_optItemHud) {
-				g_itemHudNade = g_itemHudKit = g_itemHudPills = TW_None;
-				g_itemHudSampleAt = 0;
-			}
-			break;
-		case PosScaleHudMenuAction::AdjustScale:
-			g_itemHudScale = CycleStep(g_itemHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			g_itemHudScale = HudClampScale(g_itemHudScale);
-			break;
-		case PosScaleHudMenuAction::ResetPosition:
-			ItemHudResetPos();
-			break;
-		default:
-			return;
-		}
-		SaveSettings();
-		Log("menu: itemhud=%d scale=%d ox=%d oy=%d", g_optItemHud ? 1 : 0,
-			g_itemHudScale, g_itemHudOffX, g_itemHudOffY);
-		EngClientCmd("play buttons/button14");
-		return;
-	}
 
-	if (g_menuPage == kMenuPageMapProgressHud) {
-		if (digit == 0) {
-			g_menuPage = 11;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const PosScaleHudMenuItem* item = SinglePageMenuItemAt(kMapProgressHudMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case PosScaleHudMenuAction::Toggle:
-			g_optMapHud = !g_optMapHud;
-			break;
-		case PosScaleHudMenuAction::AdjustScale:
-			g_mapHudScale = CycleStep(g_mapHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			g_mapHudScale = HudClampScale(g_mapHudScale);
-			MapHudInvalidateFont();
-			break;
-		case PosScaleHudMenuAction::ResetPosition:
-			MapHudResetPos();
-			break;
-		default:
-			return;
-		}
-		ClampMapHud();
-		SaveSettings();
-		Log("menu: maphud=%d align=%d ox=%d oy=%d font=%d",
-			g_optMapHud ? 1 : 0, g_mapHudAlign, g_mapHudOffX, g_mapHudOffY, g_mapHudFont);
-		EngClientCmd("play buttons/button14");
-		return;
-	}
 
-	if (g_menuPage == kMenuPageControlHud) {
-		if (digit == 0) {
-			g_menuPage = 11;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const ControlHudMenuItem* item = SinglePageMenuItemAt(kControlHudMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case ControlHudMenuAction::Toggle:
-			g_capHudSettings.enabled = !g_capHudSettings.enabled;
-			break;
-		case ControlHudMenuAction::AdjustScale:
-			g_capHudSettings.scale = CycleStep(g_capHudSettings.scale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			g_capHudSettings.scale = HudClampScale(g_capHudSettings.scale);
-			break;
-		case ControlHudMenuAction::ResetPosition:
-			CapHudResetPos();
-			break;
-		case ControlHudMenuAction::CycleCapHunter:
-			g_capHudSettings.colors[0] = CycleWrap(g_capHudSettings.colors[0], 0, kXhairColorCount);
-			break;
-		case ControlHudMenuAction::CycleCapJockey:
-			g_capHudSettings.colors[1] = CycleWrap(g_capHudSettings.colors[1], 0, kXhairColorCount);
-			break;
-		case ControlHudMenuAction::CycleCapSmoker:
-			g_capHudSettings.colors[2] = CycleWrap(g_capHudSettings.colors[2], 0, kXhairColorCount);
-			break;
-		case ControlHudMenuAction::CycleCapCharger:
-			g_capHudSettings.colors[3] = CycleWrap(g_capHudSettings.colors[3], 0, kXhairColorCount);
-			break;
-		default:
-			return;
-		}
-		ClampCapHud();
-		SaveSettings();
-		Log("menu: caphud=%d ox=%d oy=%d font=%d",
-			g_capHudSettings.enabled ? 1 : 0, g_capHudSettings.offsetX, g_capHudSettings.offsetY, g_capHudSettings.font);
-		EngClientCmd("play buttons/button14");
-		return;
-	}
 
 	if (g_menuPage == kMenuPageSiPresenceHud) {
 		if (digit == 0) {
@@ -30625,66 +29820,7 @@ static void MenuProcessKeyImpl(int digit) {
 		return;
 	}
 
-	if (g_menuPage == kMenuPageRescueProgressHud) {
-		if (digit == 0) {
-			g_menuPage = 11;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const PosScaleHudMenuItem* item = SinglePageMenuItemAt(kRescueProgressHudMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case PosScaleHudMenuAction::Toggle:
-			g_optReviveHud = !g_optReviveHud;
-			break;
-		case PosScaleHudMenuAction::AdjustScale:
-			g_revHudScale = CycleStep(g_revHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			g_revHudScale = HudClampScale(g_revHudScale);
-			break;
-		case PosScaleHudMenuAction::ResetPosition:
-			ReviveHudResetPos();
-			break;
-		default:
-			return;
-		}
-		ClampReviveHud();
-		SaveSettings();
-		Log("menu: revivehud=%d ox=%d oy=%d font=%d",
-			g_optReviveHud ? 1 : 0, g_revHudOffX, g_revHudOffY, g_revHudFont);
-		EngClientCmd("play buttons/button14");
-		return;
-	}
 
-	if (g_menuPage == kMenuPageInteractHud) {
-		if (digit == 0) {
-			g_menuPage = 11;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const InteractHudMenuItem* item = SinglePageMenuItemAt(kInteractHudMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case InteractHudMenuAction::Toggle:
-			g_optInteractHud = !g_optInteractHud;
-			break;
-		case InteractHudMenuAction::AdjustScale:
-			g_interactHudScale = CycleStep(g_interactHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			g_interactHudScale = HudClampScale(g_interactHudScale);
-			break;
-		case InteractHudMenuAction::ResetPosition:
-			InteractHudResetPos();
-			break;
-		default:
-			return;
-		}
-		ClampInteractHud();
-		SaveSettings();
-		Log("menu: interacthud=%d ox=%d oy=%d font=%d scale=%d",
-			g_optInteractHud ? 1 : 0, g_interactHudOffX, g_interactHudOffY,
-			g_interactHudFont, g_interactHudScale);
-		EngClientCmd("play buttons/button14");
-		return;
-	}
 
 	if (g_menuPage == kMenuPageViewRollSetup) {
 		if (digit == 0) {
@@ -31279,36 +30415,6 @@ static void MenuProcessKeyImpl(int digit) {
 		return;
 	}
 
-	if (g_menuPage == kMenuPageFinaleHud) {
-		if (digit == 0) {
-			g_menuPage = 11;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const PosScaleHudMenuItem* item = SinglePageMenuItemAt(kFinaleHudMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case PosScaleHudMenuAction::Toggle:
-			g_optFinaleRescueHud = !g_optFinaleRescueHud;
-			if (!g_optFinaleRescueHud) FinaleRescueHudClear();
-			break;
-		case PosScaleHudMenuAction::AdjustScale:
-			g_finaleHudScale = CycleStep(g_finaleHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			g_finaleHudScale = HudClampScale(g_finaleHudScale);
-			break;
-		case PosScaleHudMenuAction::ResetPosition:
-			FinaleHudResetPos();
-			break;
-		default:
-			return;
-		}
-		ClampFinaleHud();
-		SaveSettings();
-		Log("menu: finaleHud=%d ox=%d oy=%d font=%d",
-			g_optFinaleRescueHud ? 1 : 0, g_finaleHudOffX, g_finaleHudOffY, g_finaleHudFont);
-		EngClientCmd("play buttons/button14");
-		return;
-	}
 
 	if (g_menuPage == kMenuPageTankSpawnNotice) {
 		if (digit == 0) {
@@ -31574,7 +30680,7 @@ static void MenuAdjustSfxVol(int delta) { HitFeedbackMenuAdjustSfxVol(delta); }
 
 // Finale HUD is deliberately event-driven: no entity scan, no cvar writes,
 // and no persistent per-frame state work beyond timestamps and Surface drawing.
-static void FinaleRescueHudClear() {
+void FinaleRescueHudClear() {
 	g_finaleRescueActive = false;
 	g_finaleRescueT0 = 0;
 	g_finaleRescueVehicleReady = false;
