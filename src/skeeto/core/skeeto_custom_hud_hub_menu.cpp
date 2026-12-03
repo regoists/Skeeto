@@ -1,0 +1,53 @@
+#include "skeeto_custom_hud_hub_menu.h"
+#include "skeeto_engine_helpers.h"
+#include "skeeto_host.h"
+
+bool CustomHudHubMenuKey(int digit) {
+	if (g_menuPage != kMenuPageCustomHudHub) return false;
+	if (digit == 0) {
+		g_menuPage = 0;
+		EngClientCmd("play buttons/button11");
+		return true;
+	}
+	if (digit < 1 || digit > kCustomHudMenuItemsPerPage) return false;
+	const int displayIndex = g_menuSub * kCustomHudMenuItemsPerPage + (digit - 1);
+	if (displayIndex < 0 || displayIndex >= CustomHudMenuItemCount()) return false;
+	const CustomHudMenuItem& item = kCustomHudMenu[displayIndex];
+	switch (item.action) {
+	case CustomHudMenuAction::ReloadUi:
+		g_sktUiReloadRequest = true;
+		EngClientCmd("play buttons/button14");
+		return true;
+	case CustomHudMenuAction::ReloadVideoMode:
+		g_sktUiVideoRequest = true;
+		EngClientCmd("play buttons/button14");
+		return true;
+	case CustomHudMenuAction::ToggleHideAllCustomHud:
+		g_optHideAllCustomHud = !g_optHideAllCustomHud;
+		SaveSettings();
+		Log("menu: hideAllCustomHud=%d", g_optHideAllCustomHud ? 1 : 0);
+		EngClientCmd("play buttons/button14");
+		return true;
+	case CustomHudMenuAction::TogglePauseSampling:
+		g_optPauseSampling = !g_optPauseSampling;
+		SaveSettings();
+		Log("menu: pauseSampling=%d", g_optPauseSampling ? 1 : 0);
+		EngClientCmd("play buttons/button14");
+		return true;
+	case CustomHudMenuAction::ToggleHudResolutionScale:
+		g_optHudResolutionScale = !g_optHudResolutionScale;
+		HudRefreshResolutionScale();
+		SaveSettings();
+		Log("menu: hudResolutionScale=%d pct=%d", g_optHudResolutionScale ? 1 : 0, g_hudResolutionScalePct);
+		EngClientCmd("play buttons/button14");
+		return true;
+	case CustomHudMenuAction::OpenSettings:
+	case CustomHudMenuAction::OpenTabBoard:
+	case CustomHudMenuAction::OpenChapterStats:
+		g_menuPage = item.targetPage;
+		EngClientCmd("play buttons/button14");
+		return true;
+	default:
+		return false;
+	}
+}

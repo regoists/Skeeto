@@ -422,7 +422,25 @@ def build():
         if re.fullmatch(r'-?\d+', value): return int(value)
         raise ValueError('Nonconstant menu page: ' + value)
     paint = body(source, r'^(?:static\s+)?void MenuPaintEngine\(\)\s*\{')
+    for aux in (
+        "skeeto_navigation_menu.h",
+        "skeeto_custom_hud_hub_menu.h",
+        "skeeto_fastload_menu.h",
+        "skeeto_nativeui_game_menu.h",
+    ):
+        path = CORE / aux
+        if path.exists():
+            paint += "\n" + path.read_text(encoding="utf-8-sig")
     key = body(source, r'^(?:static\s+)?void MenuProcessKeyImpl\(int digit\)\s*\{')
+    for aux in (
+        "skeeto_navigation_menu.cpp",
+        "skeeto_custom_hud_hub_menu.cpp",
+        "skeeto_fastload_menu.cpp",
+        "skeeto_nativeui_game_menu.cpp",
+    ):
+        path = CORE / aux
+        if path.exists():
+            key += "\n" + path.read_text(encoding="utf-8-sig")
     branches = page_branches(paint, constants)
     key_branches = page_branches(key, constants)
     def numbered_target(page, sub, digit):

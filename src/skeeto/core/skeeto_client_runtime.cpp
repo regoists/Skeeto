@@ -204,11 +204,12 @@ static bool CmdLineHasFlag(const char* flag);
 int g_optCrashGuardCacheMb = 0;
 int g_optCrashGuardIndexCount = 0;
 bool g_optCacheOffload = false;
-static std::atomic_bool g_fastLoadLocalLevel{false}, g_fastLoadLocalLevelEdge{false};
+std::atomic_bool g_fastLoadLocalLevel{false};
+static std::atomic_bool g_fastLoadLocalLevelEdge{false};
 static std::atomic_bool g_fastLoadLocalTransitionEnabled{false};
 static std::atomic_bool g_fastLoadLocalTransitionPending{false};
 static std::atomic<int> g_fastLoadCommand{-1}, g_fastLoadDiagCommand{-1};
-static std::atomic_bool g_fastLoadReport{false}, g_fastLoadReset{false};
+std::atomic_bool g_fastLoadReport{false}, g_fastLoadReset{false};
 static void WModelScaleGamePump();
 static void FastLoadGamePump();
 static void FastLoadBeginLocalReady(bool background);
@@ -630,7 +631,7 @@ static void WeaponCapacityResolve();
 std::atomic<unsigned> g_campaignMapEpoch{1};
 std::atomic_bool g_campaignRoundReset{false};
 static void ClientUxApplyMapStableCvars();
-static void HudRefreshResolutionScale();
+void HudRefreshResolutionScale();
 static void MenuAdjustViewRoll(int delta);
 static void MenuAdjustDissolveMs(int delta);
 static void MenuAdjustLocalDebugFootsteps(int delta);
@@ -8113,8 +8114,8 @@ struct SkeetoPaintActiveScope {
 struct SktUiReloadNoticeScope {
 	~SktUiReloadNoticeScope() { SktUiReloadNoticePaint(); }
 };
-static bool g_sktUiReloadRequest = false;
-static bool g_sktUiVideoRequest = false;
+bool g_sktUiReloadRequest = false;
+bool g_sktUiVideoRequest = false;
 
 // =============================================================================
 // Hooked_EnginePaint — engine HUD draw hot path.
@@ -9075,7 +9076,7 @@ bool SurfGetScreenSize(int* sw, int* sh) {
 // Raw height-based pct (always refreshed). Master switch copies it into
 // g_hudResolutionScalePct; TAB / chapter panels may use the raw value via their
 // own opt so they stay readable on 1440p/4K when the master switch is off.
-static void HudRefreshResolutionScale() {
+void HudRefreshResolutionScale() {
 	int raw = 100;
 	int sw = 0, sh = 0;
 	if (SurfGetScreenSize(&sw, &sh)) {
@@ -10660,7 +10661,7 @@ static int MenuFooterReserve() {
 	// Extra pad so last line / footer never sits on the outline.
 	return MenuDesignLineH() + 24;
 }
-static void MenuNoteBottom(int designY) {
+void MenuNoteBottom(int designY) {
 	if (designY > g_menuContentBottom)
 		g_menuContentBottom = designY;
 }
@@ -11093,12 +11094,12 @@ bool SurfResizeEscMenuFont(unsigned long font, int tall, int weight) {
         return false;
     }
 }
-static DWORD g_sktUiReloadNoticeUntil = 0;
+DWORD g_sktUiReloadNoticeUntil = 0;
 
 // 多页菜单的翻页提示统一使用本字体和 RGB(255, 56, 56)，独占底部提示行。
 // 新模块同时预留测量高度；不能仅在灰色操作说明里写“左右键翻页”。
 // MenuPaintEngine 的 pageNav 可复用这一绘制约定。
-static unsigned long MenuOutlineTipFont(unsigned long* slot, int* epoch) {
+unsigned long MenuOutlineTipFont(unsigned long* slot, int* epoch) {
 	if (!slot || !epoch) return g_menuFont;
 	if (*epoch != g_sktFontEpoch) {
 		*slot = 0;
@@ -14108,196 +14109,6 @@ COLORREF DirectorTempoColor(int tempo) {
 //   on the entry row (localized equivalents in English).
 // - Multi-page row order and page count should come from the same descriptor or setting range.
 // - UI strings: skeeto_ui_text.h / skeeto_ui_en.inc (CN default + EN fallback).
-static const UiTextEntry kNavUiLabels[] = {
-	{UiId::NavLabel0, L"小地图显示"},
-	{UiId::NavLabel1, L"小地图尺寸"},
-	{UiId::NavLabel2, L"小地图半径（码）"},
-	{UiId::NavLabel3, L"朝向跟随"},
-	{UiId::NavLabel4, L"队友位置"},
-	{UiId::NavLabel5, L"水平位置"},
-	{UiId::NavLabel6, L"垂直位置"},
-	{UiId::NavLabel7, L"不透明度"},
-	{UiId::NavLabel8, L"路线导航"},
-	{UiId::NavLabel9, L"安全屋候选"},
-	{UiId::NavLabel10, L"物资显示"},
-	{UiId::NavLabel11, L"物资显示半径（码）"},
-	{UiId::NavLabel12, L"弹药堆"},
-	{UiId::NavLabel13, L"胆汁瓶"},
-	{UiId::NavLabel14, L"燃烧瓶"},
-	{UiId::NavLabel15, L"止痛药"},
-	{UiId::NavLabel16, L"急救包"},
-	{UiId::NavLabel17, L"土制炸弹"},
-	{UiId::NavLabel18, L"肾上腺素"},
-	{UiId::NavLabel19, L"电击器"},
-	{UiId::NavLabel20, L"激光升级"},
-	{UiId::NavLabel21, L"全部武器物资"},
-	{UiId::NavLabel22, L"未知武器"},
-	{UiId::NavLabel23, L"AK 步枪"},
-	{UiId::NavLabel24, L"M4 步枪"},
-	{UiId::NavLabel25, L"军用狙击枪"},
-	{UiId::NavLabel26, L"猎枪"},
-	{UiId::NavLabel27, L"MAC 冲锋枪"},
-	{UiId::NavLabel28, L"UZI 冲锋枪"},
-	{UiId::NavLabel29, L"AWP 狙击枪"},
-	{UiId::NavLabel30, L"Scout 狙击枪"},
-	{UiId::NavLabel31, L"SCAR 步枪"},
-	{UiId::NavLabel32, L"榴弹发射器"},
-	{UiId::NavLabel33, L"M60 机枪"},
-	{UiId::NavLabel34, L"手枪"},
-	{UiId::NavLabel35, L"马格南手枪"},
-	{UiId::NavLabel36, L"泵动霰弹枪"},
-	{UiId::NavLabel37, L"铬合金霰弹枪"},
-	{UiId::NavLabel38, L"自动霰弹枪"},
-	{UiId::NavLabel39, L"SPAS 霰弹枪"},
-	{UiId::NavLabel40, L"MP5 冲锋枪"},
-	{UiId::NavLabel41, L"SG552 步枪"},
-	{UiId::NavLabel42, L"近战武器"},
-	{UiId::NavLabel43, L"电锯"},
-	{UiId::NavLabel44, L"世界路线提示"},
-	{UiId::NavLabel45, L"小地图与路线刷新率（FPS）"},
-	{UiId::NavLabel46, L"小地图样式"},
-	{UiId::NavLabel47, L"路线箭头颜色"},
-	{UiId::NavLabel48, L"路线 HUD 横向位置"},
-	{UiId::NavLabel49, L"路线 HUD 纵向位置"},
-	{UiId::NavLabel50, L"小地图形状"},
-	{UiId::NavLabel51, L"路线导航 HUD"},
-	{UiId::NavLabel52, L"物资标记样式"},
-};
-static_assert(sizeof(kNavUiLabels)/sizeof(kNavUiLabels[0]) == skeeto_nav::kSettingCount, "navigation menu labels");
-struct NavCategoryItem {
-	UiId labelId;
-	const wchar_t* fallback;
-	int targetPage;
-};
-static constexpr NavCategoryItem kNavCategoryItems[] = {
-	{UiId::NavDisplayRoot, L"[1] 小地图显示与布局 【进入设置】", kMenuPageNavDisplay},
-	{UiId::NavRouteRoot, L"[2] 路线导航与安全屋 【进入设置】", kMenuPageNavRoute},
-	{UiId::NavSuppliesRoot, L"[3] 物资类别筛选 【进入设置】", kMenuPageNavSupplies},
-	{UiId::NavWeaponsRoot, L"[4] 具体枪械筛选 【进入设置】", kMenuPageNavWeapons},
-};
-static constexpr int NavCategoryItemCount() {
-	return static_cast<int>(sizeof(kNavCategoryItems) / sizeof(kNavCategoryItems[0]));
-}
-static constexpr bool NavCategoryItemsUnique() {
-	for (int i = 0; i < NavCategoryItemCount(); ++i)
-		for (int j = i + 1; j < NavCategoryItemCount(); ++j)
-			if (kNavCategoryItems[i].targetPage == kNavCategoryItems[j].targetPage) return false;
-	return true;
-}
-static_assert(NavCategoryItemCount() == 4, "navigation root item count changed; review key mapping");
-static_assert(NavCategoryItemsUnique(), "duplicate navigation root target page");
-static constexpr int kNavDisplaySettings[] = {0, 50, 46, 45, 1, 2, 3, 4, 5, 6, 7, 52, -1};
-static constexpr int kNavDisplayItemCount = (int)_countof(kNavDisplaySettings);
-static constexpr int kNavRefreshSetting = 45;
-static constexpr int kNavStyleSetting = 46;
-static constexpr int kNavShapeSetting = 50;
-static constexpr int kNavArrowColorSetting = 47;
-static constexpr int kNavWorldHudSetting = 51;
-static constexpr int kNavItemStyleSetting = 52;
-static int g_navMenuSel = 0;
-static const wchar_t* NavArrowColorName(int value) {
-	static const UiTextEntry names[] = {
-		{UiId::NavArrowColor0, L"青绿"}, {UiId::NavArrowColor1, L"绿色"}, {UiId::NavArrowColor2, L"黄色"},
-		{UiId::NavArrowColor3, L"橙色"}, {UiId::NavArrowColor4, L"蓝色"}, {UiId::NavArrowColor5, L"紫色"},
-		{UiId::NavArrowColor6, L"白色"},
-	};
-	value = value < 0 || value >= 7 ? 0 : value;
-	return UiText(names[value].id, names[value].chinese);
-}
-static constexpr int kNavSuppliesFirstSetting = 10;
-static constexpr int kNavSuppliesEndSetting = 22;
-static constexpr int kNavWeaponsFirstSetting = 22;
-static constexpr int kNavWeaponsEndSetting = 44;
-static constexpr int NavMenuPageCount(int page) {
-	if (page == kMenuPageNavDisplay) return MenuPageCountForItems(kNavDisplayItemCount);
-	if (page == kMenuPageNavSupplies)
-		return MenuPageCountForItems(kNavSuppliesEndSetting - kNavSuppliesFirstSetting);
-	if (page == kMenuPageNavWeapons)
-		return MenuPageCountForItems(kNavWeaponsEndSetting - kNavWeaponsFirstSetting);
-	return 1;
-}
-static_assert(MenuPageCountForItems(kNavSuppliesEndSetting - kNavSuppliesFirstSetting) == 2,
-	"navigation supply setting range should span two pages");
-static_assert(MenuPageCountForItems(kNavWeaponsEndSetting - kNavWeaponsFirstSetting) == 3,
-	"navigation weapon setting range should span three pages");
-static int NavMenuSettingIndexForRow(int page, int sub, int row) {
-	if (row < 0 || row >= kMenuItemsPerPage) return -1;
-	switch (page) {
-	case kMenuPageNavDisplay: {
-		const int item = sub * kMenuItemsPerPage + row;
-		return item >= 0 && item < kNavDisplayItemCount ? kNavDisplaySettings[item] : -1;
-	}
-	case kMenuPageNavRoute:
-		if (row == 0) return 8;
-		if (row == 1) return 9;
-		if (row == 2) return 44;
-		if (row == 4) return kNavArrowColorSetting;
-		if (row == 5) return kNavWorldHudSetting;
-		return -1;
-	case kMenuPageNavSupplies: {
-		const int index = kNavSuppliesFirstSetting + sub * kMenuItemsPerPage + row;
-		return index < kNavSuppliesEndSetting ? index : -1;
-	}
-	case kMenuPageNavWeapons: {
-		const int index = kNavWeaponsFirstSetting + sub * kMenuItemsPerPage + row;
-		return index < kNavWeaponsEndSetting ? index : -1;
-	}
-	default: return -1;
-	}
-}
-static int NavMenuPageRows(int page, int sub) {
-	if (page == kMenuPageNavDisplay) { const int remaining = kNavDisplayItemCount - sub * kMenuItemsPerPage; return remaining > 0 ? (remaining < kMenuItemsPerPage ? remaining : kMenuItemsPerPage) : 0; }
-	if (page == kMenuPageNavRoute) return 7;
-	const int pageCount = NavMenuPageCount(page);
-	if (sub < 0 || sub >= pageCount) return 0;
-	const int first = page == kMenuPageNavSupplies ? kNavSuppliesFirstSetting
-		: page == kMenuPageNavWeapons ? kNavWeaponsFirstSetting : -1;
-	const int end = page == kMenuPageNavSupplies ? kNavSuppliesEndSetting
-		: page == kMenuPageNavWeapons ? kNavWeaponsEndSetting : -1;
-	if (first >= 0) {
-		const int remaining = end - (first + sub * kMenuItemsPerPage);
-		return remaining < kMenuItemsPerPage ? remaining : kMenuItemsPerPage;
-	}
-	return 0;
-}
-static int NavMenuPageFirstSetting(int page, int sub) {
-	if (page == kMenuPageNavDisplay) return 0;
-	if (page == kMenuPageNavRoute) return 8;
-	if (page == kMenuPageNavSupplies) return kNavSuppliesFirstSetting + sub * kMenuItemsPerPage;
-	if (page == kMenuPageNavWeapons) return kNavWeaponsFirstSetting + sub * kMenuItemsPerPage;
-	return -1;
-}
-static bool NavMenuHasSettingSelection() {
-	// Action rows use -1; never treat that sentinel as a settings index.
-	if (g_navMenuSel < 0 || g_navMenuSel >= skeeto_nav::kSettingCount) return false;
-	for (int row = 0; row < NavMenuPageRows(g_menuPage, g_menuSub); ++row)
-		if (NavMenuSettingIndexForRow(g_menuPage, g_menuSub, row) == g_navMenuSel) return true;
-	return false;
-}
-static int NavMenuStep(int index) {
-	switch (index) {
-	case 1: return 20; case 2: return 100; case 5: case 6: return 250;
-	case 7: return 10; case 11: return 100; case kNavRefreshSetting: return 5; default: return 1;
-	}
-}
-static void NavMenuAdjust(int direction) {
-	if (!NavMenuHasSettingSelection()) return;
-	const int index = g_navMenuSel;
-	if (index < 0 || index >= skeeto_nav::kSettingCount) return;
-	int value = skeeto_nav::Get(index);
-	if (skeeto_nav::Maximum(index) == 1)
-		value = value ? 0 : 1;
-	else if (index == 9)
-		value = (value + direction + (int)skeeto_nav::GoalCount() + 1) % ((int)skeeto_nav::GoalCount() + 1);
-	else if (index == kNavArrowColorSetting)
-		value = (value + direction + 7) % 7;
-	else
-		value = ClampAdd(value, direction * NavMenuStep(index), skeeto_nav::Minimum(index), skeeto_nav::Maximum(index));
-	skeeto_nav::Set(index, value);
-	g_settingsDirty = true;
-	g_settingsSaveAt = GetTickCount() + 400u;
-	MenuMarkDirty();
-}
 static const UiTextEntry kRadarUiLabels[] = {
 	{UiId::RadarLabel0, L"物资雷达"}, {UiId::RadarLabel1, L"探测范围（米）"},
 	{UiId::RadarLabel2, L"显示数量"}, {UiId::RadarLabel3, L"整体大小（%）"},
@@ -14624,169 +14435,6 @@ static int SafeMusicTrackIndexAt(int subpage, int digit) {
 	return index >= 0 && index < SafeMusicCatalog().count ? index : -1;
 }
 
-enum class CustomHudMenuAction : unsigned char {
-	ReloadUi,
-	ReloadVideoMode,
-	ToggleHideAllCustomHud,
-	TogglePauseSampling,
-	ToggleHudResolutionScale,
-	OpenSettings,
-	OpenTabBoard,
-	OpenChapterStats,
-};
-struct CustomHudMenuItem {
-	UiId nameId;
-	const wchar_t* name;
-	UiId descId;
-	const wchar_t* desc;
-	CustomHudMenuAction action;
-	int targetPage;
-	bool showTeamHudIdleCrashWarning;
-};
-static constexpr int kCustomHudMenuItemsPerPage = kMenuItemsPerPage;
-// 自定义 HUD 的名称、说明、动作与目标共用这一顺序表。
-static constexpr CustomHudMenuItem kCustomHudMenu[] = {
-	{UiId::SktUiReloadName, L"重载所有 SKT UI", UiId::SktUiReloadDesc, L"    重建 Skeeto 字体和界面贴图缓存，游戏内更改显示模式后字体消失时使用。控制台：skeeto_ui_reload", CustomHudMenuAction::ReloadUi, -1, false},
-	{UiId::SktUiVideomodeReloadName, L"重置显示模式并恢复 SKT UI", UiId::SktUiVideomodeReloadDesc, L"    游戏会卡死一段时间然后恢复，可以触发资源重载。控制台：skeeto_ui_videomode_reload", CustomHudMenuAction::ReloadVideoMode, -1, false},
-	{UiId::Text_11db39f1, L"关闭所有 Skeeto 自定义 HUD", UiId::Text_dd7fbe6f, L"    临时隐藏SKT的所有自定义HUD，不改变各 HUD 的开关状态，不影响隐藏原版 HUD；控制台指令：skeeto_hud_toggle", CustomHudMenuAction::ToggleHideAllCustomHud, -1, false},
-	{UiId::PauseSamplingName, L"暂停全部 HUD 与数据采集", UiId::PauseSamplingDesc, L"    自定义 HUD、世界 HUD、统计与命中反馈全部暂停，菜单与准星保留。", CustomHudMenuAction::TogglePauseSampling, -1, false},
-	{UiId::Text_aff809a6, L"HUD 分辨率自适应", UiId::Text_78af987e, L"    全局选项：以 1080p 为 100%，按屏幕高度统一缩放所有屏幕 HUD；保留各 HUD 自己的大小设置", CustomHudMenuAction::ToggleHudResolutionScale, -1, false},
-	{UiId::Text_ed2b25df, L"隐藏原版 HUD", UiId::Text_1cf2ae72, L"    按块藏原版：队友框、武器弹药、雷达/速度/计时", CustomHudMenuAction::OpenSettings, 16, false},
-	{UiId::Text_8a088766, L"隐藏 EMS 脚本 HUD", UiId::Text_e1c5a0b1, L"    藏改版服 EMS 白字（HudScriptedMode）；不含聊天/投票/原版/SKT", CustomHudMenuAction::OpenSettings, 26, false},
-	{UiId::Text_2cdb9a5f, L"队友血条", UiId::Text_76ad9ed6, L"    自己+最多8名队友，也可只显示自己。栏位按玩家槽摆放，头像仍跟本局角色。", CustomHudMenuAction::OpenSettings, 15, true},
-	{UiId::Text_7a00fd89, L"额外的主武器子弹数HUD", UiId::Text_6f3cb134, L"    血条里的弹药还在。这是一套无底框的弹匣/备弹数字，方便挪到准星旁，省得盯屏幕边缘。", CustomHudMenuAction::OpenSettings, 21, false},
-	{UiId::Text_1cea098d, L"额外的药包投掷物 HUD", UiId::Text_79fa01c3, L"    竖排显示自己的投掷物、医疗包/电击器、止痛药/肾上腺素，方便挪到准星附近", CustomHudMenuAction::OpenSettings, kMenuPageItemHud, false},
-	{UiId::Text_4c1705c9, L"被控信息", UiId::Text_3343b3ca, L"    例：Ellis（2）被 Hunter 扑倒，并显示攻击者", CustomHudMenuAction::OpenSettings, 23, false},
-	{UiId::Text_8048d5e0, L"倒地救援", UiId::Text_fee7e889, L"    独立进度条，显示谁在救、救到百分之几", CustomHudMenuAction::OpenSettings, 24, false},
-	{UiId::Text_6710b403, L"击杀统计 HUD", UiId::Text_62af49d9, L"    本地击杀计数，可调位置和显示项", CustomHudMenuAction::OpenSettings, 5, false},
-	{UiId::Text_db47d48d, L"导演压力 HUD", UiId::Text_b917fe6b, L"    压力柱按玩家槽；阶段名与原版导演 HUD 相同（BUILD_UP / SUSTAIN_PEAK / PEAK_FADE / RELAX）", CustomHudMenuAction::OpenSettings, 17, false},
-	{UiId::Text_9f478cd3, L"换弹 / 开火后摇环", UiId::Text_58bd6aaf, L"    紫=换弹进度（闲置换弹也能检测） 青=开火后摇/切枪前摇（喷推/狙推也能检测）。只读取当前武器。", CustomHudMenuAction::OpenSettings, 29, false},
-	{UiId::Text_120fd9e5, L"推击冷却 / 疲劳", UiId::Text_57732c5b, L"    推击惩罚钻石格 + 冷却灯芯；还可推几下到疲劳", CustomHudMenuAction::OpenSettings, 28, false},
-	{UiId::Text_7caa2a18, L"肾上腺素持续", UiId::Text_99e44812, L"    打了肾上腺素才出现：安瓿液面 + 剩余秒数", CustomHudMenuAction::OpenSettings, 27, false},
-	{UiId::Text_89a367f4, L"地面危险持续时间", UiId::Text_794d7096, L"    燃烧瓶、胆汁瓶与 Spitter 酸液的地面剩余时间凭证条", CustomHudMenuAction::OpenSettings, 30, false},
-	{UiId::Text_1f530bec, L"关卡名 / 章节进度", UiId::Text_b5dc54f2, L"    上方战役名与关卡进度，下方章节名；名称缺失时回退原显示", CustomHudMenuAction::OpenSettings, 22, false},
-	{UiId::Text_97ba5d63, L"局内计时器", UiId::Text_8936f5bc, L"    从回合开始计时，可调位置", CustomHudMenuAction::OpenSettings, 14, false},
-	{UiId::Text_f169afc8, L"世界时间", UiId::Text_1528cbc8, L"    显示本机当前时间，可调位置", CustomHudMenuAction::OpenSettings, 12, false},
-	{UiId::Text_a62f70b1, L"速度表", UiId::Text_f9087b76, L"    本地水平速度，可调位置", CustomHudMenuAction::OpenSettings, 13, false},
-	{UiId::Text_9b0e6e51, L"终局救援阶段 HUD", UiId::Text_d3135d70, L"    仅在终局事件开始后显示；记录每个 Tank 节点，并在救援车辆到达事件时结束阶段", CustomHudMenuAction::OpenSettings, 32, false},
-	{UiId::Text_cc5a1b0a, L"坦克 / 尸潮出现提示", UiId::Text_b3a5e68e, L"    坦克或 Director/Panic 尸潮事件出现时弹出约 2 秒，可单独开关并共用位置", CustomHudMenuAction::OpenSettings, 33, false},
-	{UiId::Text_bbaf86d0, L"特感连杀 HUD", UiId::Text_d143b572, L"    默认 8 秒内连续击杀特感；第 3 杀起弹出约 2 秒并显示当前连杀数", CustomHudMenuAction::OpenSettings, 36, false},
-	{UiId::Text_cd5441a1, L"网络参数 HUD", UiId::NetGraphHudHint,
-		L"    显示 FPS、Ping、Loss、Choke、Lerp、SV Tick / CL Tick；完整模式另含 IN/OUT、SV（服务器帧率）、VAR（抖动 msec）。",
-		CustomHudMenuAction::OpenSettings, kMenuPageNetGraphHud, false},
-	{UiId::Text_b7484dd9, L"内存显示 HUD", UiId::Text_21274482, L"    显示游戏缓存用量、剩余虚拟地址空间和当前客户端实体数", CustomHudMenuAction::OpenSettings, kMenuPageMemoryHud, false},
-	{UiId::Text_2c861b8b, L"简洁版导演 HUD", UiId::Text_19647cf2, L"    阶段名与原版导演 HUD 相同；转阶段弹出或常驻，可在子页切换", CustomHudMenuAction::OpenSettings, kMenuPageDirectorPhaseHud, false},
-	{UiId::Text_8bcd254b, L"队友投掷物提示 HUD", UiId::Text_29b98d07, L"    确认队友的实际投射物及投掷者后显示约 5 秒；传递道具不触发，不依赖 weapon_fire，不扫描实体", CustomHudMenuAction::OpenSettings, kMenuPageThrowNoticeHud, false},
-	{UiId::Text_40a4abe2, L"在场特感数量 HUD", UiId::Text_cf296a7e, L"    分别显示当前已生成且存活的特感总数与 Smoker 数量；每 0.5 秒检查一次玩家槽位", CustomHudMenuAction::OpenSettings, kMenuPageSiPresenceHud, false},
-	{UiId::Text_7f020204, L"惊扰女巫提示 HUD", UiId::Text_2409db0a, L"    监听 witch_harasser_set，显示玩家名或人机角色名约 4.5 秒；不用 userid，不扫描实体", CustomHudMenuAction::OpenSettings, kMenuPageWitchStartleHud, false},
-	{UiId::Text_2e869c8b, L"Tank 举石预警 HUD", UiId::Text_3282f26d, L"    举石起手就闪，并标出 E砖 / 右键砖 / R砖；砸中或打碎提前灭；默认关", CustomHudMenuAction::OpenSettings, kMenuPageTankRockNotice, false},
-	{UiId::Text_fd83caec, L"特感预警 HUD", UiId::Text_650fc20b, L"    六种特感扁平图标的出生/近身提示；依赖“大幅降低无声特感发生的概率”，可单独调整位置与大小。", CustomHudMenuAction::OpenSettings, kMenuPageSiWarningHud, false},
-	{UiId::Text_da7bd7d8, L"开麦提示 HUD", UiId::Text_53e3626c, L"    有人按麦时在准星附近显示喇叭和真人玩家 ID，无底框；自己按麦也会显示。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageVoiceHud, false},
-	{UiId::Text_469fd89c, L"高爆弹 / 燃烧弹 / 激光 HUD", UiId::Text_70f12f4b, L"    主武器带高爆弹、燃烧弹或激光瞄准器时显示对应图标；特殊弹药打完即消失，激光会一直留着。无底框、无文字。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageUpgradeAmmoHud, false},
-	{UiId::Text_d627b7c0, L"击杀列表 HUD", UiId::Text_f929c287, L"    右上角击杀列表：只显示玩家、特感和女巫，不含普通感染者。开启后会关掉原版红色击杀记录。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageKillFeed, false},
-	{UiId::Text_c150da48, L"队友黑白状态提示HUD", UiId::Text_21743745, L"    队友进入黑白时，屏幕左侧提示约 5 秒。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageMateLast, false},
-	{UiId::Text_6a1dc3d0, L"队友低血量提示HUD", UiId::Text_257675b8, L"    队友血量持续在 39 及以下约 10 秒后提示约 5 秒。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageMateLow, false},
-	{UiId::Text_506eec02, L"关键保护提示HUD", UiId::Text_7b551eb1, L"    队友救起自己或解除自己被控时提示约 5 秒。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageMateSave, false},
-	{UiId::TextInteractHudName, L"互动进度 HUD", UiId::TextInteractHudDesc, L"    自己正在救人、治疗、灌油等互动时，显示互动进度与剩余秒数；可调位置、大小与字号。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageInteractHud, false},
-	{UiId::AmmoGfxEntryName, L"图形化弹药显示 HUD", UiId::AmmoGfxEntryDesc, L"    分段格 / 直线条；与额外弹药数字 HUD 独立。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageAmmoGfxHud, false},
-	{UiId::BwSelfHudEntryName, L"自己二倒黑白提示 HUD", UiId::BwSelfHudEntryDesc, L"    自己处于二倒黑白时，屏幕常驻裂心心电图标记（与世界 HUD 队友标记同款），恢复后消失。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageBwSelfHud, false},
-	{UiId::TabBoardEntryName, L"TAB 计分面板 HUD", UiId::TabBoardEntryDesc, L"    按住 TAB 显示计分面板（最多 32 人，可设）：血量/虚血、倒地/挂边/黑白/被控、主副武器与物品、普感/特感击杀、延迟与头像；对抗分生还者/感染者两组，战役可列出特感。可设单击/双击切换原版计分板。默认关。", CustomHudMenuAction::OpenTabBoard, kMenuPageTabBoard, false},
-	{UiId::ChapStatsEntryName, L"章节结算面板 HUD", UiId::ChapStatsEntryDesc, L"    普通章节过关时冻结本章统计，在过图画面显示：评分总览（可关）、普感 / 特感击杀、爆头、团队贡献，以及可选的特殊操作页；分屏轮播并标出每项最佳。也可按住按键随时查看本章累计。默认关。", CustomHudMenuAction::OpenChapterStats, kMenuPageChapStats, false},
-	{UiId::TankTargetHudEntryName, L"Tank 当前仇恨目标 HUD", UiId::TankTargetHudEntryDesc, L"    显示 Tank 当前仇恨目标；目标是自己时用红色提醒。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageTankTargetHud, false},
-	{UiId::DamageSourceHudEntryName, L"伤害来源 HUD", UiId::DamageSourceHudEntryDesc, L"    自己受伤时显示来源和伤害量；默认只显示队友造成的伤害，也可切换为全部来源。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageDamageSourceHud, false},
-	{UiId::FriendlyFireHudEntryName, L"黑枪伤害提示 HUD", UiId::FriendlyFireHudEntryDesc, L"    自己打中队友时显示受伤者和伤害量；短时间内重复命中会合并。可调整位置和大小。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageFriendlyFireHud, false},
-	{UiId::SiAggroHudEntryName, L"特感仇恨显示", UiId::SiAggroHudEntryDesc, L"    列出当前仇恨指向自己的特感（Smoker、Hunter 等，不含 Tank）；有特感仇恨自己时以红色提示。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageSiAggroHud, false},
-	{UiId::WitchRageHudEntryName, L"坐妹惊扰度 HUD", UiId::WitchRageHudEntryDesc, L"    显示坐妹惊扰度，可选再显示一条游荡怒气细条；数值无变化约 2 秒后隐藏。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageWitchRageHud, false},
-	{UiId::BossDmgBoardEntryName, L"Boss 伤害排行 HUD", UiId::BossDmgBoardEntryDesc, L"    Tank 或 Witch 死亡后，显示 10 秒内各生还者对该次战斗的伤害排行（前 8 名）。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageBossDmgBoardHud, false},
-	{UiId::IgniteHudEntryName, L"Boss 点燃提示 HUD", UiId::IgniteHudEntryDesc, L"    Witch 或 Tank 被点燃时，短暂提示是谁点的火。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageIgniteHud, false},
-	{UiId::WitchHpHudEntryName, L"Witch 血量 HUD", UiId::WitchHpHudEntryDesc, L"    Witch 受伤时在屏幕显示估算血条（读生还者对 Witch 的检查点伤害累计，客户端无 Witch m_iHealth）；无变化约 2 秒后隐藏。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageWitchHpHud, false},
-	{UiId::LaserRoundNoticeName, L"红点局提示", UiId::LaserRoundNoticeDesc, L"    本章节首次确认可拾取的激光瞄准器时提示 10 秒，可延后提示。只检查客户端已同步的实体，不读地图物资表，也不开物资雷达。可调位置与大小。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageLaserRoundNotice, false},
-};
-static constexpr int CustomHudMenuItemCount() {
-	return static_cast<int>(sizeof(kCustomHudMenu) / sizeof(kCustomHudMenu[0]));
-}
-static constexpr int CustomHudMenuPageCount() {
-	return (CustomHudMenuItemCount() + kMenuItemsPerPage - 1) / kMenuItemsPerPage;
-}
-static_assert(kCustomHudMenu[2].action == CustomHudMenuAction::ToggleHideAllCustomHud
-	&& kCustomHudMenu[3].action == CustomHudMenuAction::TogglePauseSampling
-	&& kCustomHudMenu[4].action == CustomHudMenuAction::ToggleHudResolutionScale,
-	"custom HUD controls must keep hide, pause, and scaling in the approved order");
-
-// Numbered page order and keyboard destination share these entries. The text
-// resources retain their existing numeric prefix; MenuRenumberItem replaces it
-// from the current slot so moving an entry does not leave a stale number behind.
-enum class FastLoadMenuAction { Toggle, Report, Reset, OpenExperiments };
-struct FastLoadMenuItem {
-    UiId label; const wchar_t* chinese;
-    UiId hint; const wchar_t* chineseHint;
-    bool* value; FastLoadMenuAction action;
-};
-static constexpr FastLoadMenuItem kFastLoadMenuItems[] = {
-    {UiId::FastLoadEnabled, L"[1] 总开关 %s", UiId::FastLoadMasterHint,
-     L"总开关开启后，仅已开启的分项生效。模型网格和碰撞异步默认开启，模型动画异步默认关闭。加载计时不依赖总开关，默认开启。", &g_fastLoadSettings.enabled, FastLoadMenuAction::Toggle},
-    {UiId::FastLoadPaths, L"[2] 重复路径拆分复用 %s", UiId::FastLoadPathsHint,
-     L"加载时反复把资源路径拆成目录、文件名和扩展名。只保存最近一次输入及拆分结果，完全相同时复用；不跳过资源加载，不缓存资源或 VPK 内容。历史单次约 1300 万次处理中，约 1299 万次复用，原生拆分约 1.53 万次。重复越多越可能受益，并非固定提速保证。", &g_fastLoadSettings.pathReuse, FastLoadMenuAction::Toggle},
-    {UiId::FastLoadVpk, L"[3] 跳过连续无关 VPK 包 %s", UiId::FastLoadVpkHint,
-     L"目录摘要、命中/未命中判断和连续跳过作为整体启停：排除不可能包含目标的 VPK，一次越过连续无关包；保留原有查找顺序和原生文件确认，不合包、不缓存文件内容。", &g_fastLoadSettings.vpkSkip, FastLoadMenuAction::Toggle},
-    {UiId::FastLoadAsyncMesh, L"[4] 模型网格异步加载 %s", UiId::FastLoadAsyncMeshHint,
-     L"加载时异步读取模型网格，结束前等完已提交任务并恢复原来的设置。依赖总开关，默认开启。", &g_fastLoadSettings.asyncMesh, FastLoadMenuAction::Toggle},
-    {UiId::FastLoadAsyncCollide, L"[5] 碰撞模型异步加载 %s", UiId::FastLoadAsyncCollideHint,
-     L"加载时异步读取碰撞模型，结束前等完已提交任务并恢复原来的设置。依赖总开关，默认开启。", &g_fastLoadSettings.asyncCollide, FastLoadMenuAction::Toggle},
-    {UiId::FastLoadBackground, L"[6] 跳过加载时的失焦等待 %s", UiId::FastLoadBackgroundHint,
-     L"仅在加载且游戏失去焦点时跳过引擎休眠；前台加载通常不受益，加载结束或关闭后恢复原有等待。", &g_fastLoadSettings.wait, FastLoadMenuAction::Toggle},
-    {UiId::FastLoadEarlyView, L"[7] 提前显示游戏画面 %s", UiId::FastLoadEarlyViewHint,
-     L"客户端原生准备结束后，在服务器仍等人或冻结队伍时先显示场景；不提前解冻、不缩短服务器等待，不代表更早可以操作。等待期间视角可能尚未就位。适用于远端服的客户端机制，服务器插件及特殊模式仍需实测。", &g_fastLoadSettings.earlyView, FastLoadMenuAction::Toggle},
-    {UiId::FastLoadLocalReady, L"[8] 取消本地开局固定等待 %s", UiId::FastLoadLocalReadyHint,
-     L"仅自己单人或开房有效，影响全房开局：服务器确认可以开局后，取消额外固定 3 秒倒计时。仍等待队友或原生超时，不跳过资源准备；远端服务器无效。", &g_fastLoadSettings.localReady, FastLoadMenuAction::Toggle},
-    {UiId::FastLoadExperimentsEntry, L"[9] 实验性选项【进入设置】", UiId::FastLoadExperimentsHint,
-     L"有效性和可靠性有待进一步证明的实验性功能，点击进入可开启选择并自行测试。", nullptr, FastLoadMenuAction::OpenExperiments},
-    {UiId::FastLoadChatTime, L"[1] 加载计时 %s", UiId::FastLoadChatTimeHint,
-     L"从加载画面出现到游戏画面出现，聊天框显示英文 [Skeeto] Finished loading in 和秒数。不依赖总开关，默认开启。提前显示游戏画面开启时，计到画面出现为止。\n此为程序的测量计时，可能不等同于你可感知的实际加载时间。", &g_fastLoadSettings.chatTime, FastLoadMenuAction::Toggle},
-    {UiId::FastLoadDiagnostics, L"[2] 加载诊断 %s", UiId::FastLoadMeasureHint,
-     L"随总开关生效，统计调用次数并抽样计时；比较净收益时关闭，避免混入诊断成本。", &g_fastLoadSettings.diag, FastLoadMenuAction::Toggle},
-    {UiId::FastLoadReport, L"[3] 输出统计到控制台", UiId::FastLoadReportHint,
-     L"输出当前已收集统计，不开启任何优化。", nullptr, FastLoadMenuAction::Report},
-    {UiId::FastLoadReset, L"[4] 清零统计", UiId::FastLoadResetHint,
-     L"只清零本模块统计，不改变机制开关。", nullptr, FastLoadMenuAction::Reset},
-};
-static constexpr FastLoadMenuItem kFastLoadExperimentItems[] = {
-    {UiId::FastLoadAsyncAnims, L"[1] 模型动画异步加载 %s", UiId::FastLoadAsyncAnimsHint,
-     L"加载时异步读取模型动画，结束前等完已提交任务并恢复原来的设置。依赖总开关，默认关闭。", &g_fastLoadSettings.asyncAnims, FastLoadMenuAction::Toggle},
-    {UiId::FastLoadLessModelData, L"[2] 减少模型强制入缓存 %s", UiId::FastLoadLessModelDataHint,
-     L"仅加载时取消强制把模型数据放入缓存，结束或关闭时还原。", &g_fastLoadSettings.lessModelData, FastLoadMenuAction::Toggle},
-    {UiId::FastLoadLessTouch, L"[3] 减少模型预热 %s", UiId::FastLoadLessTouchHint,
-     L"仅加载时取消主动触碰模型数据，结束或关闭时还原。", &g_fastLoadSettings.lessTouch, FastLoadMenuAction::Toggle},
-    {UiId::FastLoadLessPreload, L"[4] 减少强制预载 %s", UiId::FastLoadLessPreloadHint,
-     L"仅加载时取消客户端强制预载，必需资源仍由引擎决定，结束或关闭时还原。未证明完整净收益；模组或脚本可能改回开启，本功能不会反复强制覆盖。默认关闭。", &g_fastLoadSettings.lessPreload, FastLoadMenuAction::Toggle},
-    {UiId::FastLoadLocalTransition, L"[5] 取消本地过关切图等待(Beta) %s", UiId::FastLoadLocalTransitionHint,
-	 L"仅自己单人或开房有效，影响全房：把过关后、开始切图前原生额外等待 8 秒设为 0，仍由引擎正常调度切图。远端服务器需要专门的插件适配，通常无效。\n开启此功能后会造成过关加载背景黑屏，章节统计HUD可以正常显示。", &g_fastLoadSettings.localTransition, FastLoadMenuAction::Toggle},
-    {UiId::FastLoadMapPacks, L"[6] 跳过非当前地图包 %s", UiId::FastLoadMapPacksHint,
-     L"加载时跳过可明确识别的非当前地图/战役 VPK，保留当前战役相关分包及纯材质、模型、音效资源包。不修改或卸载模组；按独立战役互不供资源处理。默认关闭。", &g_fastLoadSettings.mapPacks, FastLoadMenuAction::Toggle},
-    {UiId::FastLoadFileFilter, L"[7] 更细的文件过滤 %s", UiId::FastLoadFileFilterHint,
-     L"对相邻重复资源路径，复用当前挂载代次中原生已确认的文件查找结果，跳过确定不存在的 VPK；不扫描整包建表，不缓存资源内容或打开结果，保留原生顺序和最终确认。首次查询仍有成本，效果请自行对照。两项 VPK 实验自动使用目录候选机制；默认关闭。", &g_fastLoadSettings.fileFilter, FastLoadMenuAction::Toggle},
-    {UiId::FastLoadLessTextureWarmup, L"[8] 减少纹理强制预热 %s", UiId::FastLoadLessTextureWarmupHint,
-     L"仅加载时跳过将托管纹理逐个强制送入显存的预热；纹理读取、创建和正常绘制仍由引擎处理，不改原有变量。可能将部分上传开销推迟到首次看到材质时，进图后可能短暂卡顿。远端可用，效果和可靠性请自行测试；默认关闭。", &g_fastLoadSettings.lessTextureWarmup, FastLoadMenuAction::Toggle},
-};
-static const FastLoadMenuItem* FastLoadMenuItemAt(int sub,int digit,int page=kMenuPageFastLoad) {
-    const bool experimental=page==kMenuPageFastLoadExperiments;
-    const auto* items=experimental?kFastLoadExperimentItems:kFastLoadMenuItems;
-    const unsigned count=experimental?_countof(kFastLoadExperimentItems):_countof(kFastLoadMenuItems);
-    if(unsigned(sub)>=unsigned(MenuPageCountForItems(count)) || unsigned(digit-1)>=kMenuItemsPerPage)return nullptr;
-    const unsigned index=unsigned(sub*kMenuItemsPerPage+digit-1);
-    return index<count ? &items[index] : nullptr;
-}
-
-
-
-struct GameUiMenuItem{UiId label;const wchar_t* chinese;int page;};
-static constexpr GameUiMenuItem kGameUiMenuItems[]={
-    {UiId::GameUiMainEntry,L"[1] 自定义主菜单UI 【进入设置】",kMenuPageMainMenuUi},
-    {UiId::GameUiEscEntry,L"[2] 自定义ESC菜单UI 【进入设置】",kMenuPageEscMenuUi},
-    {UiId::GameUiChatEntry,L"[3] 自定义聊天框 【进入设置】",kMenuPageChatUi},
-    {UiId::GameUiConsoleEntry,L"[4] 自定义控制台面板 【进入设置】",kMenuPageConsoleUi},
-};
-static_assert(_countof(kGameUiMenuItems)<=kMenuItemsPerPage,"game UI hub exceeds one page");
 #include "skeeto_nativeui_menu.h"
 #include "skeeto_plugins_menu.h"
 
@@ -16273,14 +15921,20 @@ void ClampUpgradeAmmoHud();
 #include "skeeto_xhair_menu.h"
 #undef SKEETO_CLIENT_RUNTIME_MENU_IDS
 
+#define SKEETO_CLIENT_RUNTIME_MENU_IDS 1
+#include "skeeto_custom_hud_hub_menu.h"
+#include "skeeto_fastload_menu.h"
+#include "skeeto_navigation_menu.h"
+#include "skeeto_nativeui_game_menu.h"
+#undef SKEETO_CLIENT_RUNTIME_MENU_IDS
+
 static int MenuPageSubCount(int page) {
 	switch (page) {
 	case kMenuPageSearch: return MenuDiscoveryPageCount(page);
 	case kMenuPagePluginPlatform: case kMenuPagePluginPage:return PluginMenuPageCount(page);
 	case kMenuPageChatUi: case kMenuPageConsoleUi: return MenuPageCountForItems(NativeUiMenuCount(NativeUiMenuTarget(page)));
 	case kMenuPageViewModel: return ViewModelMenuPageCount();
-	case kMenuPageFastLoad: return MenuPageCountForItems(_countof(kFastLoadMenuItems));
-	case kMenuPageFastLoadExperiments: return MenuPageCountForItems(_countof(kFastLoadExperimentItems));
+	case kMenuPageFastLoad: case kMenuPageFastLoadExperiments: return FastLoadMenuPageCount(page);
 	case kMenuPageRoot: return MenuShellRootPageCount();
 	case kMenuPageNavigation: return MenuPageCountForItems(NavCategoryItemCount());
 	case kMenuPageNavDisplay: return NavMenuPageCount(page);
@@ -16745,46 +16399,11 @@ static void MenuPaintEngine() {
 			line(y,g_optCacheOffload?cText:cMuted,UiText(UiId::CacheHudReset,L"[6] 复位 HUD 位置（右上）"));
 			footerNav();
 		} else if (g_menuPage == kMenuPageGameUi) {
-	        line(10,cTitle,UiText(UiId::GameUiTitle,L"自定义游戏UI"));rule();
-	        for(int i=0;i<(int)_countof(kGameUiMenuItems);++i){const auto& item=kGameUiMenuItems[i];line(52+i*30,cText,UiText(item.label,item.chinese));}
-	        footerNav();
+			GameUiHubMenuPaint(line, rule, footerNav, cTitle, cText);
 	    } else if(g_menuPage==kMenuPagePluginPlatform || g_menuPage==kMenuPagePluginPage){
 	        PluginMenuPaint(line,rule,footerNav,pageNav,cTitle,cText,cHint,cMuted,cAdjust);
 	    } else if (g_menuPage==kMenuPageChatUiPosition) {
-	        const auto c=NativeUiConfig(0);
-	        line(10,cTitle,UiText(UiId::NativeUiPositionTitle,L"聊天框位置"));rule();
-	        swprintf_s(buf,L"X %d%%   Y %d%%",c.v[sknativeui::X],c.v[sknativeui::Y]);line(52,cText,buf);
-	        line(92,cHint,UiText(UiId::NativeUiPositionHint,L"方向键移动，Shift 大步；移动后启用布局覆盖。蓝框为目标位置。"));
-	        line(142,cText,UiText(UiId::NativeUiPositionReset,L"[1] 复位聊天框位置"));
-	        int screenW=0,screenH=0;
-	        if(SurfGetScreenSize(&screenW,&screenH)){
-	            const auto r=sknativeui::Bounds(c,screenW,screenH);
-	            SurfColor(153,204,255,220);SurfOutline(r.x,r.y,r.x+r.w,r.y+r.h);
-	        }
-	        footerNav();
-	    } else if (NativeUiMenuTarget(g_menuPage)>=0) {
-	        const int target=NativeUiMenuTarget(g_menuPage);const auto c=NativeUiConfig(target);
-	        line(10,cTitle,target?UiText(UiId::NativeUiConsoleTitle,L"自定义控制台面板"):UiText(UiId::NativeUiChatTitle,L"自定义聊天框"));rule();
-	        const int count=NativeUiMenuCount(target);
-	        for(int row=0;row<kMenuItemsPerPage;++row){
-	            const int index=g_menuSub*kMenuItemsPerPage+row;const auto* item=NativeUiMenuItemAt(target,index);if(!item)break;
-	            wchar_t value[96]{},text[240]{};NativeUiMenuValue(c,item->field,value);
-	            const bool selected=index==g_nativeUiMenuSelection[target];
-	            const bool numeric=item->field!=sknativeui::Count && !sknativeui::Toggle(item->field)
-	                && !sknativeui::Color(item->field) && item->field!=sknativeui::FontFace && item->field!=sknativeui::X;
-	            swprintf_s(text,L"[%d] %s%s  %s%s",row+1,selected?L"> ":L"",UiText(item->label,item->chinese),value,numeric?L"  - / +":L"");
-	            COLORREF color=cText;
-	            if(item->field!=sknativeui::Count && sknativeui::Toggle(item->field))color=col(c.v[item->field]!=0);
-	            else if(item->field!=sknativeui::Count && sknativeui::Color(item->field)){
-	                const int rgb=c.v[item->field];color=RGB(rgb>>16,(rgb>>8)&255,rgb&255);
-	            }
-	            else if(numeric)color=cAdjust;
-	            line(52+row*30,color,text);
-	        }
-	        line(338,cHint,UiText(UiId::NativeUiMenuHint,L"数字键选中数值项，-/+ 微调；开关直接切换，颜色和字体点击切换。"));
-	        line(371,cHint,target?UiText(UiId::NativeUiConsoleRgbHint,L"精确 RGB：skeeto_console_ui color text 153 204 255（详见教程）")
-	            :UiText(UiId::NativeUiChatRgbHint,L"精确 RGB：skeeto_chat_ui color text 153 204 255（详见教程）"));
-	        line(404,cHint,NativeUiStatusText(target));pageNav(MenuPageCountForItems(count));footerNav();
+			NativeUiPagesMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, col, cAdjust);
 	    } else if (g_menuPage == kMenuPageEscMenuUi) {
 	        line(10,cTitle,UiText(UiId::EscUiSetupTitle,L"自定义 ESC 菜单 UI"));rule();
 	        const bool inGame=g_paintInGame.load(std::memory_order_relaxed)&&!g_paintLoading.load(std::memory_order_relaxed);
@@ -16927,98 +16546,7 @@ static void MenuPaintEngine() {
 		} else if (g_menuPage == kMenuPageNavigation || g_menuPage == kMenuPageNavDisplay
 			|| g_menuPage == kMenuPageNavRoute || g_menuPage == kMenuPageNavSupplies
 			|| g_menuPage == kMenuPageNavWeapons) {
-			const int rh = MenuDesignLineH() + 6;
-			const bool categoryRoot = g_menuPage == kMenuPageNavigation;
-			const int subN = MenuPageSubCount(g_menuPage);
-			const int rows = categoryRoot ? 5 : NavMenuPageRows(g_menuPage, g_menuSub);
-			const wchar_t* pageTitle = UiText(UiId::NavTitle, L"小地图导航与物资提示");
-			if (g_menuPage == kMenuPageNavDisplay) pageTitle = UiText(UiId::NavDisplayTitle, L"小地图显示与布局");
-			else if (g_menuPage == kMenuPageNavRoute) pageTitle = UiText(UiId::NavRouteTitle, L"路线导航与安全屋");
-			else if (g_menuPage == kMenuPageNavSupplies) {
-				swprintf_s(buf, 192, UiText(UiId::NavSuppliesTitle, L"物资筛选（%d/%d）"), g_menuSub + 1, subN);
-				pageTitle = buf;
-			} else if (g_menuPage == kMenuPageNavWeapons) {
-				swprintf_s(buf, 192, UiText(UiId::NavWeaponsTitle, L"具体枪械筛选（%d/%d）"), g_menuSub + 1, subN);
-				pageTitle = buf;
-			}
-			line(10, cTitle, pageTitle);
-			rule();
-			if (categoryRoot) {
-				line(52, RGB(255, 220, 80), UiText(UiId::NavSourceCredit,
-					L"源代码提供者：Ragdoll，已获得授权。Skeeto仅负责整合与一些优化。"));
-				for (int i = 0; i < NavCategoryItemCount(); ++i) {
-					const NavCategoryItem& item = kNavCategoryItems[i];
-					wchar_t text[192]{};
-					wcsncpy_s(text, _countof(text), UiText(item.labelId, item.fallback), _TRUNCATE);
-					MenuRenumberItem(text, _countof(text), i + 1);
-					line(52 + (i + 1) * rh, cText, text);
-				}
-			} else {
-				for (int row = 0; row < rows; ++row) {
-					const int index = NavMenuSettingIndexForRow(g_menuPage, g_menuSub, row);
-					if (index >= 0) {
-						const int value = skeeto_nav::Get(index);
-						const wchar_t* name = UiText(kNavUiLabels[index].id, kNavUiLabels[index].chinese);
-						if (index == kNavArrowColorSetting)
-							swprintf_s(buf, 192, UiText(UiId::NavArrowColorRow,
-								L"[%d] %s [%s]  - / + 调节"), row + 1, name, NavArrowColorName(value));
-						else if (index == kNavShapeSetting)
-							swprintf_s(buf, 192, L"[%d] %s [%s]", row + 1, name,
-								UiText(value ? UiId::NavMapShapeSquare : UiId::NavMapShapeDisc,
-									value ? L"方形" : L"圆盘"));
-						else if (index == kNavStyleSetting)
-							swprintf_s(buf, 192, L"[%d] %s [%s]", row + 1, name,
-								UiText(value ? UiId::NavMapStyleTactical : UiId::NavMapStyleClassic,
-									value ? L"战术夜视" : L"经典"));
-						else if (index == kNavItemStyleSetting)
-							swprintf_s(buf, 192, L"[%d] %s [%s]", row + 1, name,
-								UiText(value ? UiId::NavItemStyleText : UiId::NavItemStyleIcon,
-									value ? L"文字" : L"图标"));
-						else if (skeeto_nav::Maximum(index) == 1)
-							swprintf_s(buf, 192, L"[%d] %s %s", row + 1, name, onoff(value != 0));
-						else if (index == 9 && value == 0)
-							swprintf_s(buf, 192, UiText(UiId::NavAdjustAutoRow, L"[%d] %s [%s]  - / + 调节"), row + 1, name, UiText(UiId::LanguageAuto, L"自动"));
-						else if (index == kNavRefreshSetting)
-							swprintf_s(buf, 192, UiText(UiId::NavRefreshRow,
-								L"[%d] %s [%d]  - / + 调节"), row + 1, name, value);
-						else
-							swprintf_s(buf, 192, UiText(UiId::NavRefreshRow, L"[%d] %s [%d]  - / + 调节"), row + 1, name, value);
-						line(52 + row * rh, (skeeto_nav::Maximum(index) != 1 || index == kNavArrowColorSetting) ? cAdjust
-							: (index == kNavShapeSetting || index == kNavStyleSetting || index == kNavItemStyleSetting) ? cText : col(value != 0), buf);
-					} else if (g_menuPage == kMenuPageNavDisplay && g_menuSub == 1 && row == 3) {
-						line(52 + row * rh, skeeto_nav::Enabled() ? cText : cMuted,
-							UiText(UiId::NavEdit, L"[4] 编辑小地图位置"));
-					} else if (g_menuPage == kMenuPageNavRoute && row == 3) {
-						line(52 + row * rh, skeeto_nav::Active() ? cText : cMuted,
-							UiText(UiId::NavReload, L"[4] 重新读取 NAV"));
-					} else if (g_menuPage == kMenuPageNavRoute && row == 6) {
-						line(52 + row * rh, skeeto_nav::Get(8) && skeeto_nav::Get(44) && skeeto_nav::Get(kNavWorldHudSetting) ? cText : cMuted,
-							UiText(UiId::NavWorldEdit, L"[7] 调整路线提示 HUD 位置"));
-					}
-				}
-			}
-			const int statusY = 52 + rows * rh + 10;
-			swprintf_s(buf, 192, L"%s: %s", UiText(UiId::NavStatus, L"状态"), skeeto_nav::Status());
-			line(statusY, cHint, buf);
-			if (categoryRoot) {
-				SurfWrapDesign(statusY + rh, cMuted,
-					UiText(UiId::NavRootHint, L"小地图开关：skeeto_nav [0|1]。单独显示世界路线时，同时开启“路线导航”和“世界路线提示”即可；切换安全屋：skeeto_nav_goal（无参数循环，auto 恢复自动）"));
-			} else if (NavMenuHasSettingSelection()) {
-				const wchar_t* selected = UiText(kNavUiLabels[g_navMenuSel].id, kNavUiLabels[g_navMenuSel].chinese);
-				if (subN > 1)
-					swprintf_s(buf, 192, UiText(UiId::NavAdjustPageHint, L"[-/+] 调整：%s    ←/→ 切换子页"), selected);
-				else if (g_menuPage == kMenuPageNavDisplay)
-					swprintf_s(buf, 192, UiText(UiId::NavDisplayHint, L"[-/+] 调整：%s    下一页编辑小地图位置"), selected);
-				else
-					swprintf_s(buf, 192, UiText(UiId::NavAdjustHint, L"[-/+] 调整：%s"), selected);
-				line(statusY + rh, cMuted, buf);
-			} else {
-				line(statusY + rh, cMuted, UiText(UiId::NavPageHint, L"选择一项进入或执行操作"));
-			}
-			if (g_menuPage == kMenuPageNavDisplay)
-				line(statusY + 2 * rh, cHint, UiText(UiId::NavRefreshHint,
-					L"默认 10 FPS，最高 120；控制小地图与世界路线提示的刷新，数值越高处理开销越大。"));
-			footerNav(); pageNav(subN);
+			NavigationMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 		} else if (g_menuPage == kMenuPageBackgroundEngine) {
 			swprintf_s(buf, 192, UiText(UiId::BackgroundPageTitle, L"主菜单背景引擎  v%s"), SKEETO_VERSION_W);
 			line(10, cTitle, buf);
@@ -17680,33 +17208,7 @@ static void MenuPaintEngine() {
 		} else if (g_menuPage == kMenuPageCombatVisual) {
 			CombatVisualMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, onoff, col);
 		} else if (g_menuPage == kMenuPageFastLoad || g_menuPage == kMenuPageFastLoadExperiments) {
-			swprintf_s(buf,192,L"%s (%d/%d)",(g_menuPage==kMenuPageFastLoadExperiments?UiText(UiId::FastLoadExperimentsTitle,L"加载实验性选项"):UiText(UiId::FastLoadTitle,L"引擎资源加载提速（Beta）")),g_menuSub+1,MenuPageSubCount(g_menuPage));
-			line(10,cTitle,buf);rule();
-			int y=48;
-			const bool attachFailed = FastLoadAttachFailed();
-			if (attachFailed) {
-				swprintf_s(buf,192,UiText(UiId::FastLoadAttachFailed, L"接入失败，已打开的加载优化没有生效：%s"), FastLoadStatusText());
-				y = SurfWrapDesign(y, RGB(255, 56, 56), buf, MenuHintGap());
-			}
-			for(int digit=1;digit<=kMenuItemsPerPage;++digit) {
-				const auto* row=FastLoadMenuItemAt(g_menuSub,digit,g_menuPage);if(!row)break;
-				const auto& item=*row;
-				if(item.action==FastLoadMenuAction::Toggle) {
-					swprintf_s(buf,192,UiText(item.label,item.chinese),onoff(*item.value));
-					const bool transitionLive = item.label == UiId::FastLoadLocalTransition
-						&& (skload::g_localTransitionWait.owned || skload::g_localTransitionWait.status == skload::Status::Ready);
-					const bool showFailed = attachFailed && *item.value && item.label != UiId::FastLoadChatTime && !transitionLive;
-					line(y, showFailed ? RGB(255, 56, 56) : col(*item.value), buf);
-				} else line(y,cText,UiText(item.label,item.chinese));
-				y+=MenuDesignLineH();
-				y=SurfWrapDesign(y,RGB(255,220,80),UiText(item.hint,item.chineseHint),MenuHintGap());
-				if(item.label==UiId::FastLoadLocalTransition)
-					y=SurfWrapDesign(y,RGB(255, 56, 56),UiText(UiId::FastLoadLocalTransitionBug,
-						L"此功能目前有bug，可能会造成出安全屋后异常触发加载。"),MenuHintGap());
-			}
-			swprintf_s(buf,192,UiText(UiId::FastLoadStatus,L"当前状态：%s"),FastLoadStatusText());
-			line(y,attachFailed ? RGB(255, 56, 56) : cMuted,buf);
-			footerNav();pageNav(MenuPageSubCount(g_menuPage));
+			FastLoadMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, onoff, col);
 		} else if (g_menuPage == kMenuPageViewModel) {
 			ViewModelMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust);
 		} else if (g_menuPage == kMenuPageNecolaStartup) {
@@ -18894,103 +18396,7 @@ static void MenuPaintEngine() {
 		} else if (g_menuPage == kMenuPageElimLines) {
 			ElimHudLinesMenuPaint(line, rule, footerNav, cTitle, cText, cHint);
 		} else if (g_menuPage == kMenuPageCustomHudHub) {
-			const int subN = MenuPageSubCount(11);
-			swprintf_s(buf, 192, UiText(UiId::Text_11a743ec, L"自定义 HUD (%d/%d)  v%s"), g_menuSub + 1, subN, SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			y = SurfWrapDesign(y, cHint,
-				UiText(UiId::Text_5fcdbe1a, L"此页内容并非屏幕叠加层，是在游戏HUD层绘制的，相比于原版HUD，会有更多的自由性和信息"), 10);
-			y = SurfWrapDesign(y, cHudOff, UiText(UiId::Text_5e73194c, L"在子页关掉某项后，须关闭菜单该项才会从画面消失"), 10);
-
-			const int kCount = CustomHudMenuItemCount();
-			const int perSub = kCustomHudMenuItemsPerPage;
-			const int start = g_menuSub * perSub;
-			const int end = (start + perSub < kCount) ? (start + perSub) : kCount;
-			for (int i = start; i < end; ++i) {
-				const CustomHudMenuItem& item = kCustomHudMenu[i];
-				const wchar_t* name = UiText(item.nameId, item.name);
-				const wchar_t* desc = UiText(item.descId, item.desc);
-				switch (item.action) {
-				case CustomHudMenuAction::ReloadUi: {
-					const bool reloaded = g_sktUiReloadNoticeUntil
-						&& (LONG)(GetTickCount() - g_sktUiReloadNoticeUntil) < 0;
-					if (reloaded)
-						swprintf_s(buf, 192, UiText(UiId::SktUiReloadRow, L"[%d] %s  【已重载】"), i - start + 1, name);
-					else
-						swprintf_s(buf, 192, L"[%d] %s", i - start + 1, name);
-					line(y, reloaded ? RGB(120, 220, 140) : cText, buf);
-					break;
-				}
-				case CustomHudMenuAction::ReloadVideoMode:
-					swprintf_s(buf, 192, L"[%d] %s", i - start + 1, name);
-					line(y, cText, buf);
-					break;
-				case CustomHudMenuAction::ToggleHideAllCustomHud:
-					swprintf_s(buf, 192, L"[%d] %s %s", i - start + 1, name, onoff(g_optHideAllCustomHud));
-					line(y, col(g_optHideAllCustomHud), buf);
-					break;
-				case CustomHudMenuAction::TogglePauseSampling:
-					swprintf_s(buf, 192, L"[%d] %s %s", i - start + 1, name, onoff(g_optPauseSampling));
-					line(y, col(g_optPauseSampling), buf);
-					break;
-				case CustomHudMenuAction::ToggleHudResolutionScale:
-					swprintf_s(buf, 192, L"[%d] %s %s 【%d%%】", i - start + 1, name,
-						onoff(g_optHudResolutionScale), g_optHudResolutionScale ? g_hudResolutionScalePct : 100);
-					line(y, col(g_optHudResolutionScale), buf);
-					break;
-				case CustomHudMenuAction::OpenTabBoard:
-					swprintf_s(buf, 192, UiText(UiId::TabBoardEntryFmt, L"[%d] %s 【进入设置】 %s"), i - start + 1, name,
-						onoff(TabBoardEnabled()));
-					line(y, cText, buf);
-					break;
-				case CustomHudMenuAction::OpenChapterStats:
-					swprintf_s(buf, 192, UiText(UiId::TabBoardEntryFmt, L"[%d] %s 【进入设置】 %s"), i - start + 1, name,
-						onoff(g_chapStatsSettings.enabled));
-					line(y, cText, buf);
-					break;
-				case CustomHudMenuAction::OpenSettings:
-					swprintf_s(buf, 192, UiText(UiId::MenuEnterSettingsFmt, L"[%d] %s 【进入设置】"), i - start + 1, name);
-					line(y, cText, buf);
-					break;
-				default:
-					buf[0] = L'\0';
-					break;
-				}
-				y += MenuDesignLineH();
-				y = SurfWrapDesign(y, cMuted, desc, MenuHintGap());
-				if (item.showTeamHudIdleCrashWarning)
-					y = SurfWrapDesign(y, RGB(255, 205, 72),
-						UiText(UiId::TeamHudIdleCrashWarning,
-							L"    部分服务器上，此 HUD 可能导致闲置接管时游戏频繁闪退。遇到此情况，请关闭此 HUD 并启用游戏原有的队友血条。"), MenuHintGap());
-			}
-			// 醒目翻页提示：大红略大字。字体只创建一次，禁止每帧 SurfEnsureFont（会刷爆 CreateFont > CUtlRBTree overflow）。
-			if (subN > 1) {
-				MenuNoteBottom(g_menuContentBottom + MenuDesignLineH() + 10);
-				if (!g_menuLayoutDry) {
-					wchar_t tip[96]{};
-					if (g_menuSub <= 0)
-						wcsncpy(tip, UiText(UiId::Text_b825dd88, L"→ 下一页（→键）"), 95);
-					else if (g_menuSub >= subN - 1)
-						wcsncpy(tip, UiText(UiId::Text_465c2dbc, L"← 上一页（←键）"), 95);
-					else
-						wcsncpy(tip, UiText(UiId::Text_bf89c110, L"← 上一页（←键）   → 下一页（→键）"), 95);
-					tip[95] = 0;
-					static unsigned long s_tipFont = 0;
-					static int s_tipFontEpoch = 0;
-					const unsigned long useFont = MenuOutlineTipFont(&s_tipFont, &s_tipFontEpoch);
-					const int tipY = MenuSy(g_menuFrameDesignH - MenuFooterReserve() - MenuDesignLineH());
-					const int tipX = MenuSx(14);
-					const int tipMaxR = MenuSx(MenuFrameDesignW() - 14);
-					int tipW = SurfTextWFont(useFont, tip);
-					int drawX = tipX;
-					if (drawX + tipW > tipMaxR)
-						drawX = tipMaxR - tipW;
-					if (drawX < tipX) drawX = tipX;
-					SurfTextAt(useFont, drawX, tipY, RGB(255, 56, 56), tip);
-				}
-			}
-			footerNav();
+			CustomHudHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, onoff, col);
 		} else if (g_menuPage == kMenuPageSiWarningHud) {
 			swprintf_s(buf, 192, UiText(UiId::Text_5d3e771d, L"特感预警 HUD  v%s"), SKEETO_VERSION_W); line(10, cTitle, buf); rule();
 			line(48, cHint, UiText(UiId::Text_f06d5041, L"必须先开启“大幅降低无声特感发生的概率”；本 HUD 才会工作。可调整整体位置和大小。"));
@@ -23143,29 +22549,6 @@ static void RegisterSkeetoAudioMixerConVars() {
 	}
 }
 
-static bool FastLoadAttachFailed() {
-	if (!g_fastLoadSettings.enabled) return false;
-	switch (skload::g_status) {
-	case skload::Status::Unsupported:
-	case skload::Status::Conflict:
-	case skload::Status::PatchFailed:
-		return true;
-	default:
-		return false;
-	}
-}
-static const wchar_t* FastLoadStatusText() {
-	const auto status=skload::g_status==skload::Status::Off && g_fastLoadSettings.enabled && g_fastLoadSettings.localTransition
-		&& g_fastLoadLocalLevel.load(std::memory_order_relaxed)
-		? skload::g_localTransitionWait.status : skload::g_status;
-	switch (status) {
-	case skload::Status::Ready: return UiText(UiId::FastLoadReady, L"已接入，详细统计见控制台");
-	case skload::Status::Unsupported: return UiText(UiId::FastLoadUnsupported, L"游戏调用点不匹配，未接入");
-	case skload::Status::Conflict: return UiText(UiId::FastLoadConflict, L"调用点被其他模块改动，已停用");
-	case skload::Status::PatchFailed: return UiText(UiId::FastLoadFailed, L"调用点修改失败，已停用");
-	default: return UiText(UiId::FastLoadOff, L"未启用");
-	}
-}
 static bool FastLoadAsyncRead(const char* name,int* n,float* f) {
 	void* var=CvarFind(name);
 	return var && CvarReadPair(var,n,f);
@@ -24252,24 +23635,8 @@ static void MenuProcessKeyImpl(int digit) {
 	if (!g_menuVisible) return;
 	MenuSubSync();
 	if (MenuDiscoveryPage(g_menuPage)) { MenuDiscoveryKey(digit); return; }
-	if (g_menuPage == kMenuPageFastLoad || g_menuPage == kMenuPageFastLoadExperiments) {
-		if (digit == 0) {
-			if(g_menuPage==kMenuPageFastLoadExperiments) {g_menuPage=kMenuPageFastLoad;g_menuSub=0;}
-			else {g_menuPage=0;g_menuSub=2;}
-			return;
-		}
-		const auto* item=FastLoadMenuItemAt(g_menuSub,digit,g_menuPage);
-		if(!item)return;
-		switch(item->action) {
-		case FastLoadMenuAction::Toggle: *item->value=!*item->value;SaveSettings();break;
-		case FastLoadMenuAction::Report: g_fastLoadReport.store(true,std::memory_order_release);break;
-		case FastLoadMenuAction::Reset: g_fastLoadReset.store(true,std::memory_order_release);break;
-		case FastLoadMenuAction::OpenExperiments: g_menuPage=kMenuPageFastLoadExperiments;g_menuSub=0;break;
-		default:return;
-		}
-		EngClientCmd("play buttons/button14");
-		return;
-	}
+	if (FastLoadMenuKey(digit)) return;
+	if (CustomHudHubMenuKey(digit)) return;
 	if (g_menuPage == kMenuPageViewModel) { ViewModelMenuKey(digit); return; }
 	if (NetGraphHudMenuKey(digit)) return;
 	if (MemoryHudMenuKey(digit)) return;
@@ -24283,6 +23650,9 @@ static void MenuProcessKeyImpl(int digit) {
 	if (RoundTimerHudMenuKey(digit)) return;
 	if (HitFeedbackMenuKey(digit)) return;
 	if (CombatVisualMenuKey(digit)) return;
+	if (NavigationMenuKey(digit)) return;
+	if (GameUiHubMenuKey(digit)) return;
+	if (NativeUiPagesMenuKey(digit)) return;
 	if (MenuShellRootKey(digit)) return;
 	if (XhairMenuKey(digit)) return;
 	if (MenuShellStyleKey(digit)) return;
@@ -24438,23 +23808,7 @@ static void MenuProcessKeyImpl(int digit) {
 		}
 		MenuMarkDirty();EngClientCmd("play buttons/button14");return;
 	}
-    if(g_menuPage==kMenuPageGameUi){
-        if(digit==0)g_menuPage=0;
-        else if(digit>=1&&digit<=(int)_countof(kGameUiMenuItems))g_menuPage=kGameUiMenuItems[digit-1].page;
-        else return;
-        g_menuSub=0;MenuMarkDirty();return;
-    }
     if(g_menuPage==kMenuPagePluginPlatform || g_menuPage==kMenuPagePluginPage){PluginMenuStep(digit);return;}
-    if(g_menuPage==kMenuPageChatUiPosition){
-        if(digit==0){g_menuPage=g_menuPagePrev=kMenuPageChatUi;g_menuSub=g_nativeUiMenuSelection[0]/kMenuItemsPerPage;MenuMarkDirty();}
-        else if(digit==1)NativeUiMenuResetPosition();
-        return;
-    }
-    if(NativeUiMenuTarget(g_menuPage)>=0){
-        if(digit==0){g_menuPage=kMenuPageGameUi;g_menuSub=0;return;}
-        if(digit>=1 && digit<=kMenuItemsPerPage)NativeUiMenuStep(NativeUiMenuTarget(g_menuPage),g_menuSub*kMenuItemsPerPage+digit-1,1,true);
-        return;
-    }
 	if(g_menuPage==kMenuPageEscMenuUi){
         if(digit==0){g_menuPage=kMenuPageGameUi;g_menuSub=0;return;}
         const int escIndex=g_menuSub*kMenuItemsPerPage+digit-1;
@@ -24564,47 +23918,6 @@ static void MenuProcessKeyImpl(int digit) {
 		}
 		EngClientCmd("play buttons/button14"); return;
 	}
-	if (g_menuPage == kMenuPageNavigation || g_menuPage == kMenuPageNavDisplay
-		|| g_menuPage == kMenuPageNavRoute || g_menuPage == kMenuPageNavSupplies
-		|| g_menuPage == kMenuPageNavWeapons) {
-		const bool categoryRoot = g_menuPage == kMenuPageNavigation;
-		if (digit == 0) {
-			g_menuPage = categoryRoot ? 0 : kMenuPageNavigation;
-			g_menuSub = 0;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		if (categoryRoot) {
-			if (digit >= 1 && digit <= NavCategoryItemCount()) {
-				g_menuPage = kNavCategoryItems[digit - 1].targetPage;
-				g_menuSub = 0;
-				EngClientCmd("play buttons/button14");
-			}
-			return;
-		}
-		const int row = digit - 1;
-		const int index = NavMenuSettingIndexForRow(g_menuPage, g_menuSub, row);
-		if (index >= 0) {
-			g_navMenuSel = index;
-			if (skeeto_nav::Maximum(index) == 1) NavMenuAdjust(+1);
-			EngClientCmd("play buttons/button14");
-		} else if (g_menuPage == kMenuPageNavDisplay && g_menuSub == 1 && digit == 4 && skeeto_nav::Enabled()) {
-			g_navMenuSel = -1;
-			MenuToggle();
-			skeeto_nav::BeginEdit();
-		} else if (g_menuPage == kMenuPageNavRoute && digit == 4 && skeeto_nav::Active()) {
-			g_navMenuSel = -1;
-			skeeto_nav::Reload();
-			EngClientCmd("play buttons/button14");
-		} else if (g_menuPage == kMenuPageNavRoute && digit == 7
-			&& skeeto_nav::Get(8) && skeeto_nav::Get(44) && skeeto_nav::Get(kNavWorldHudSetting)) {
-			g_navMenuSel = -1;
-			MenuToggle();
-			skeeto_nav::BeginWorldHudEdit();
-		}
-		return;
-	}
-
 	if (g_menuPage == kMenuPageCareerArchive) {
 		if (digit == 0) {
 			g_menuPage = 0;
@@ -25976,60 +25289,6 @@ static void MenuProcessKeyImpl(int digit) {
 		g_menuPage = kMenuPageHelpDebug;
 		return;
 	}
-
-	if (g_menuPage == kMenuPageCustomHudHub) {
-		if (digit == 0) {
-			g_menuPage = 0;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		// 每子页最多 9 项；总闸门只抑制绘制，不改动任何子项。
-		if (digit < 1 || digit > kCustomHudMenuItemsPerPage) return;
-		const int displayIndex = g_menuSub * kCustomHudMenuItemsPerPage + (digit - 1);
-		if (displayIndex < 0 || displayIndex >= CustomHudMenuItemCount()) return;
-		const CustomHudMenuItem& item = kCustomHudMenu[displayIndex];
-		switch (item.action) {
-		case CustomHudMenuAction::ReloadUi:
-			g_sktUiReloadRequest = true;
-			EngClientCmd("play buttons/button14");
-			break;
-		case CustomHudMenuAction::ReloadVideoMode:
-			g_sktUiVideoRequest = true;
-			EngClientCmd("play buttons/button14");
-			break;
-		case CustomHudMenuAction::ToggleHideAllCustomHud:
-			g_optHideAllCustomHud = !g_optHideAllCustomHud;
-			SaveSettings();
-			Log("menu: hideAllCustomHud=%d", g_optHideAllCustomHud ? 1 : 0);
-			EngClientCmd("play buttons/button14");
-			break;
-		case CustomHudMenuAction::TogglePauseSampling:
-			g_optPauseSampling = !g_optPauseSampling;
-			SaveSettings();
-			Log("menu: pauseSampling=%d", g_optPauseSampling ? 1 : 0);
-			EngClientCmd("play buttons/button14");
-			break;
-		case CustomHudMenuAction::ToggleHudResolutionScale:
-			g_optHudResolutionScale = !g_optHudResolutionScale;
-			HudRefreshResolutionScale();
-			SaveSettings();
-			Log("menu: hudResolutionScale=%d pct=%d", g_optHudResolutionScale ? 1 : 0,
-				g_hudResolutionScalePct);
-			EngClientCmd("play buttons/button14");
-			break;
-		case CustomHudMenuAction::OpenSettings:
-		case CustomHudMenuAction::OpenTabBoard:
-		case CustomHudMenuAction::OpenChapterStats:
-			g_menuPage = item.targetPage;
-			EngClientCmd("play buttons/button14");
-			break;
-		}
-		return;
-	}
-
-
-	
-
 
 	if (g_menuPage == kMenuPageInfectedHp) {
 		if (digit == 0) {

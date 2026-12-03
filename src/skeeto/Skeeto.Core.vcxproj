@@ -162,6 +162,9 @@
     <ClCompile Include="core\skeeto_combat_visual_menu.cpp" />
     <ClCompile Include="core\skeeto_menu_shell_pages.cpp" />
     <ClCompile Include="core\skeeto_xhair_menu.cpp" />
+    <ClCompile Include="core\skeeto_custom_hud_hub_menu.cpp" />
+    <ClCompile Include="core\skeeto_fastload_menu.cpp" />
+    <ClCompile Include="core\skeeto_navigation_menu.cpp" />
     <ClCompile Include="core\skeeto_hit_feedback_settings.cpp" />
     <ClCompile Include="core\skeeto_background_settings.cpp" />
     <ClCompile Include="core\skeeto_escmenu_settings.cpp" />
