@@ -1,0 +1,210 @@
+#include "skeeto_listen_director.h"
+#include "skeeto_listen_director_bus_externs.h"
+#include "skeeto_hud.h"
+#include "skeeto_host.h"
+#include "skeeto_surf_helpers.h"
+#include "skeeto_ui_text.h"
+#include "skeeto_engine_helpers.h"
+#include <cstdio>
+#include <cstring>
+
+int g_localDirectorFontId = 0;
+int g_localDirectorFontTall = 0;
+
+void LocalDirectorNudgeScreen(int dx, int dy) {
+	HudNudgeAbs(&g_localDirectorAbs, &g_localDirectorOffX, &g_localDirectorOffY,
+		g_localDirectorAlign, dx, dy);
+}
+
+const wchar_t* DirectorTempoName(int tempo) {
+	switch (tempo) {
+	case 0: return L"BUILD_UP";
+	case 1: return L"SUSTAIN_PEAK";
+	case 2: return L"PEAK_FADE";
+	case 3: return L"RELAX";
+	default: return L"";
+	}
+}
+
+struct ListenDirectorInfo {
+	int tempo = 0;
+	bool haveRemain = false;
+	int remainSec = 0;
+	bool haveLock = false;
+	bool locked = false;
+	bool haveFlow = false;
+	int flow = 0;
+};
+
+static bool ListenFloatOk(float v, float lo, float hi) {
+	return v == v && v >= lo && v <= hi;
+}
+
+// Listen-host server.dll only. Client tempo at director+0x10EC is a different object.
+// This server.dll (x86, SHA-256 a93ec916a8f26fbea85688c321d2ba8dd346d435fab09a0b926dd950c2e1ea12):
+// CDirector+0x194 is the 0..3 tempo, +0x1A0 is the phase-timer timestamp.
+// RELAX stores the lead flow at +0x1A4 and leaves for BUILD_UP once that lead passes
+// +0x1A4 + RelaxMaxFlowTravel. +0x24C is the lead's current flow, not the map length.
+static bool ListenDirectorSample(ListenDirectorInfo* out) {
+	static bool tried = false;
+	static void** dirSlot = nullptr;
+	static void** globalsSlot = nullptr;
+	if (!tried) {
+		tried = true;
+		const uintptr_t music = FindPat("server.dll",
+			"55 8B EC 83 EC ?? 56 57 8B F9 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 84 C0 0F");
+		if (music && PtrCommitted((void*)(music + 16))) {
+			const uintptr_t slot = *(uint32_t*)(music + 12);
+			if (slot && PtrCommitted((void*)slot)) dirSlot = (void**)slot;
+		}
+		const uintptr_t nowFn = FindPat("server.dll", "A1 ?? ?? ?? ?? D9 40 0C C3");
+		if (nowFn && PtrCommitted((void*)(nowFn + 5))) {
+			const uintptr_t slot = *(uint32_t*)(nowFn + 1);
+			if (slot && PtrCommitted((void*)slot)) globalsSlot = (void**)slot;
+		}
+		Log("listen director: dir=%p time=%p", dirSlot, globalsSlot);
+	}
+	if (!out || !dirSlot || !PtrCommitted(dirSlot)) return false;
+	void* dir = *dirSlot;
+	if (!dir || !PtrCommitted(dir)) return false;
+	auto* base = (uint8_t*)dir;
+	if (!PtrCommitted(base + 0x194)) return false;
+	const int tempo = *(int*)(base + 0x194);
+	if (tempo < 0 || tempo > 3) return false;
+	*out = {};
+	out->tempo = tempo;
+	if (globalsSlot && PtrCommitted(globalsSlot) && PtrCommitted(base + 0x1A0)) {
+		void* globals = *globalsSlot;
+		if (globals && PtrCommitted((uint8_t*)globals + 0xC)) {
+			const float now = *(float*)((uint8_t*)globals + 0xC);
+			const float stamp = *(float*)(base + 0x1A0);
+			const float left = stamp - now;
+			if (ListenFloatOk(now, 0.f, 1000000.f) && ListenFloatOk(stamp, 0.f, 1000000.f)
+				&& left > 0.f && left <= 600.f) {
+				out->haveRemain = true;
+				out->remainSec = (int)(left + 0.5f);
+			}
+		}
+	}
+	void* mode = nullptr;
+	void* flag = nullptr;
+	void* pace = nullptr;
+	if (PtrCommitted(base + 0x648)) {
+		mode = *(void**)(base + 0x638);
+		flag = *(void**)(base + 0x640);
+		pace = *(void**)(base + 0x644);
+	}
+	if (mode && flag && pace && PtrCommitted(mode) && PtrCommitted((uint8_t*)mode + 0x111)
+		&& PtrCommitted(flag) && PtrCommitted((uint8_t*)pace + 8)) {
+		const char* gameMode = ReadMpGamemode();
+		out->haveLock = true;
+		out->locked = (gameMode && !_stricmp(gameMode, "versus"))
+			|| *(int*)mode != 5
+			|| *(uint8_t*)flag != 0
+			|| *(uint8_t*)((uint8_t*)mode + 0x111) != 0
+			|| *(uint8_t*)((uint8_t*)pace + 8) != 0;
+	}
+	if (out->tempo == 3 && PtrCommitted(base + 0x1A4) && PtrCommitted(base + 0x24C)) {
+		const float anchor = *(float*)(base + 0x1A4);
+		const float lead = *(float*)(base + 0x24C);
+		int limitN = 0;
+		float limit = 0.f;
+		static void* travel = nullptr;
+		if (!travel) travel = FindCvarVar("director_relax_max_flow_travel");
+		if (travel && CvarReadPair(travel, &limitN, &limit)
+			&& ListenFloatOk(anchor, 0.f, 1000000.f) && ListenFloatOk(lead, 0.f, 1000000.f)
+			&& ListenFloatOk(limit, 0.f, 100000.f)) {
+			float left = anchor + limit - lead;
+			if (left < 0.f) left = 0.f;
+			out->haveFlow = true;
+			out->flow = (int)(left + 0.5f);
+		}
+	}
+	return true;
+}
+
+void ListenDirectorPanelPaint() {
+	const bool preview = HudMenuPage(kMenuPageLocalDirector);
+	const bool peer = HudLayoutPeer(g_optLocalDirector, kMenuPageLocalDirector);
+	if (!preview && !ListenDetectHost()) return;
+	if (peer && !ListenDetectHost()) return;
+	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
+	if (!g_engine || !EngInGame() || EngDrawingLoading() || HudCustomHidden()) return;
+	if (!MenuEnsureSurf()) return;
+	ListenDirectorInfo info{};
+	const bool live = ListenDetectHost() && ListenDirectorSample(&info);
+	const wchar_t* livePhase = live ? DirectorTempoName(info.tempo) : L"";
+	if ((!livePhase || !livePhase[0]) && !preview && !peer) return;
+	wchar_t rows[4][96]{};
+	int rowN = 0;
+	int accentTempo = 0;
+	if (livePhase && livePhase[0]) {
+		accentTempo = info.tempo;
+		swprintf_s(rows[rowN++], UiText(UiId::LocalDirectorPhase, L"阶段  %s"), livePhase);
+		if (info.tempo == 3 && info.haveRemain && (!info.haveFlow || info.flow > 0))
+			swprintf_s(rows[rowN++], UiText(UiId::LocalDirectorCountdown, L"倒计时  %d 秒"), info.remainSec);
+		if (info.haveLock)
+			swprintf_s(rows[rowN++], UiText(UiId::LocalDirectorLock, L"锁定  %s"),
+				info.locked ? UiText(UiId::LocalDirectorLockOn, L"是") : UiText(UiId::LocalDirectorLockOff, L"否"));
+		if (info.haveFlow)
+			swprintf_s(rows[rowN++], UiText(UiId::LocalDirectorFlow, L"路程  %d 码"), info.flow);
+	} else {
+		swprintf_s(rows[rowN++], UiText(UiId::LocalDirectorPhase, L"阶段  %s"), L"BUILD_UP");
+		swprintf_s(rows[rowN++], UiText(UiId::LocalDirectorCountdown, L"倒计时  %d 秒"), 12);
+		swprintf_s(rows[rowN++], UiText(UiId::LocalDirectorLock, L"锁定  %s"), UiText(UiId::LocalDirectorLockOff, L"否"));
+		swprintf_s(rows[rowN++], UiText(UiId::LocalDirectorFlow, L"路程  %d 码"), 3000);
+	}
+	ClampLocalDirectorHud();
+	const int want = HudFontPx(g_localDirectorFont);
+	if (!g_localDirectorFontId || g_localDirectorFontTall != want) {
+		g_localDirectorFontId = SurfMakeYahei(want, 700, kFontFlagAntiAlias | kFontFlagDropShadow);
+		g_localDirectorFontTall = want;
+	}
+	if (!g_localDirectorFontId) return;
+	int sw = 0, sh = 0;
+	if (!SurfGetScreenSize(&sw, &sh) || sw < 640 || sh < 400) return;
+	int textW = 0;
+	for (int i = 0; i < rowN; ++i) {
+		const int w = SurfTextWFont(g_localDirectorFontId, rows[i]);
+		if (w > textW) textW = w;
+	}
+	const int sc = g_localDirectorScale;
+	const int lineH = g_localDirectorFontTall + HudScalePx(4, sc);
+	const int pad = HudScalePx(10, sc);
+	const int bar = HudScalePx(3, sc);
+	const int panelW = textW + pad * 2 + bar + HudScalePx(6, sc);
+	const int panelH = lineH * rowN + pad * 2;
+	int x = 0, y = 0;
+	HudFinalizePos(&g_localDirectorAbs, &g_localDirectorOffX, &g_localDirectorOffY,
+		g_localDirectorAlign, sw, sh, panelW, panelH, &x, &y);
+	const COLORREF accent = DirectorTempoColor(accentTempo);
+	HudPanelShadow(x, y, panelW, panelH);
+	HudGlassBody(x, y, panelW, panelH);
+	HudTopAccent(x, y, panelW, accent, 2);
+	HudCornerBrackets(x, y, panelW, panelH, HudScalePx(8, sc), accent, 150);
+	SurfColor(GetRValue(accent), GetGValue(accent), GetBValue(accent), 200);
+	SurfFill(x, y + 2, x + bar, y + panelH - 2);
+	for (int i = 0; i < rowN; ++i) {
+		const int rowY = y + pad + lineH * i;
+		if (i > 0) {
+			SurfColor(255, 255, 255, 22);
+			SurfFill(x + pad + bar, rowY - HudScalePx(2, sc), x + panelW - pad, rowY - HudScalePx(1, sc));
+		}
+		SurfTextAt(g_localDirectorFontId, x + pad + bar + HudScalePx(4, sc), rowY,
+			i == 0 ? accent : RGB(236, 242, 246), rows[i]);
+	}
+}
+
+COLORREF DirectorTempoColor(int tempo) {
+	switch (tempo) {
+	case 0: return RGB(242, 76, 92);    // BUILD_UP
+	case 1: return RGB(255, 178, 58);   // SUSTAIN_PEAK
+	case 2: return RGB(80, 164, 236);    // PEAK_FADE
+	case 3: return RGB(72, 214, 132);    // RELAX
+	default: return RGB(72, 214, 132);
+	}
+}
+
+
+
+void LocalListenMenuResetDirectorFontId() { g_localDirectorFontId = 0; }

@@ -95,7 +95,7 @@ void SkeetoOnLocalShotReverb();
 struct TraceResultPod;
 bool EngTraceLine(const float* start, const float* end, unsigned mask, void* skip, TraceResultPod* out);
 
-// Shared by SilentSi warning + TongueCut (defs in client_runtime).
+// Shared by SilentSi warning + TongueCut (defs in skeeto_silent_si.cpp).
 bool SilentSiPlayerSpanReadable(void* entity);
 void SilentSiDrawWarningIcon(int zc, bool proximity, int cx, int cy, int scale, int alpha,
 	COLORREF colorOverride = CLR_INVALID);

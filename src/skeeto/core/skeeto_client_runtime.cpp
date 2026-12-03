@@ -134,6 +134,10 @@
 #include "skeeto_listen_local_settings.h"
 #include "skeeto_listen_local.h"
 #include "skeeto_listen_local_externs.h"
+#include "skeeto_listen_director.h"
+#include "skeeto_silent_si.h"
+#include "skeeto_supply_scan_hud.h"
+#include "skeeto_fire_gate_hud.h"
 #include "skeeto_clientux_scan.h"
 #include "skeeto_career.h"
 #include "skeeto_workshop.h"
@@ -523,7 +527,7 @@ static bool SurvivorGlowUnhook();
 static void AdrenHudPaint();
 void AdrenHudOnLocalUsed();
 static void ShoveHudPaint();
-static void FireGateHudPaint();
+
 
 void HazHudOnThrow(int kind, const float* land, float flightSec);
 void HazHudOnSpitBurst();
@@ -534,7 +538,7 @@ void HazHudClearZones();
 void HudPostMissionQuietBegin(const char* why);
 static void HudPostMissionQuietClear(const char* why);
 void HudMapEnterStableArm(const char* why);
-static void SupplyScanHudPaint();
+
 
 static void BackgroundPaintBeforeOriginal(int mode);
 static void BackgroundPaintAfterOriginal();
@@ -548,14 +552,14 @@ void AudioMixerPushConVars();
 int ConVarReadIntBounded(void* var, int lo, int hi);
 bool CvarPokeFloatValue(void* var, float v);
 bool DirectorTempoRead(int* outTempo);
-static void ListenDirectorPanelPaint();
-const wchar_t* DirectorTempoName(int tempo);
-COLORREF DirectorTempoColor(int tempo);
+
+
+
 static void ClientUxBackItemsPump();
-static void SilentSiTick();
-void SilentSiOnPlayerSpawn(void* ev);
-void SilentSiClear(bool suppressExisting = false);
-bool SilentSiPrepareSounds();
+
+
+
+
 void ConEcho(const char* s);
 static void RegisterSkeetoCvarCommands();
 
@@ -1095,7 +1099,7 @@ static bool ListenIsHost() {
 
 static void IdleSwapHudClearQuiet();
 // Idle-flashlight module (client QoL). Defined far below; menu + Paint call in early.
-static void SilentSiWarningHudPaint();
+
 void SurfEnsureHudSubFont();
 static void* EngNetChan();
 static void MenuEnsureWindow();
@@ -1398,8 +1402,6 @@ DWORD g_itemHudSampleAt = 0;
 // refire_delay instead of viewmodel sequence length. Default off; remote untouched.
 // Dedicated-like: keep normal playback rate; allow the next swing to interrupt mid-anim.
 // local_melee_script_timing / local_pausable → skeeto_listen_local_settings.*
-static int g_localDirectorFontId = 0;
-static int g_localDirectorFontTall = 0;
 // local_director_* / local_debug_* → skeeto_listen_local_settings.*
 bool g_localDebugHitboxesApplied = false;
 // Client UX (works on listen + remote; pure client draw).
@@ -2020,7 +2022,6 @@ void MenuShellInvalidateFont() {
 
 int HudClampScale(int s);
 void HudClampFont(int* font);
-static void ClampSiWarningHud();
 // ClampNetGraphHud → skeeto_netgraph_hud.cpp
 
 // NetGraphHudInvalidateFont → skeeto_netgraph_hud.cpp
@@ -2218,21 +2219,6 @@ void ClampWitchStartleHud() {
 	ClampHud6(&g_witchStartleHudAlign, &g_witchStartleHudOffX, &g_witchStartleHudOffY,
 		&g_witchStartleHudFont, g_witchStartleHudAbs);
 	g_witchStartleHudScale = HudClampScale(g_witchStartleHudScale);
-}
-void SupplyScanHudResetPos() {
-	g_supplyScanHudAbs = false;
-	g_supplyScanHudAlign = 1;
-	g_supplyScanHudOffX = 28;
-	g_supplyScanHudOffY = 88;
-}
-void ClampSupplyScanHud() {
-	ClampHud6(&g_supplyScanHudAlign, &g_supplyScanHudOffX, &g_supplyScanHudOffY,
-		&g_supplyScanHudFont, g_supplyScanHudAbs);
-	g_supplyScanHudScale = HudClampScale(g_supplyScanHudScale);
-}
-static void SupplyScanHudNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_supplyScanHudAbs, &g_supplyScanHudOffX, &g_supplyScanHudOffY,
-		g_supplyScanHudAlign, dx, dy);
 }
 // ClampDirectorPhaseHud → skeeto_director_phase_hud.cpp
 
@@ -2692,10 +2678,6 @@ static void TankRockNoticeHudNudgeScreen(int dx, int dy) {
 		g_tankRockNoticeHudAlign, dx, dy);
 }
 // DirectorPhaseHudNudgeScreen → skeeto_director_phase_hud.cpp
-static void LocalDirectorNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_localDirectorAbs, &g_localDirectorOffX, &g_localDirectorOffY,
-		g_localDirectorAlign, dx, dy);
-}
 
 
 static void DirHudNudgeScreen(int dx, int dy) {
@@ -2966,7 +2948,7 @@ static void LoadSettings() {
 	ListenLocalSettingsResetHooks();
 	g_localDirectorFont = 18;
 	g_localDirectorScale = 100;
-	g_localDirectorFontId = 0;
+	LocalListenMenuResetDirectorFontId();
 	LocalDirectorResetPos();
 	g_optLocalDebugNoise = false;
 	g_optLocalDebugSpawnAreas = false;
@@ -4317,510 +4299,6 @@ const char* NormSoundSample(const char* relativePath) {
 }
 
 
-// Local-only fallback for the long-standing silent-SI edge case. Event callbacks
-// only enqueue userids; this bounded player-slot sampler and engine sound call run
-// on the established Paint/game thread.
-static constexpr DWORD kSilentSiScanMs = 100u;
-static constexpr DWORD kSilentSiCooldownMs = 4000u;
-static constexpr DWORD kSilentSiPendingMs = 1500u;
-static constexpr float kSilentSiTriggerDistSq = 300.f * 300.f;
-static constexpr float kSilentSiRearmDistSq = 400.f * 400.f;
-static constexpr int kSilentSiPendingCap = 8;
-
-struct SilentSiSlot {
-	void* entity = nullptr; // identity tag only; never dereferenced after sampling
-	int zombieClass = 0;
-	bool wasEligible = false;
-	bool spawnPending = false;
-	bool spawnDone = false;
-	bool proximityArmed = true;
-	DWORD lastEmitAt = 0;
-	DWORD hudUntil = 0;
-	bool hudProximity = false;
-};
-
-struct SilentSiPendingSpawn {
-	int userId = 0;
-	DWORD queuedAt = 0;
-};
-
-static SilentSiSlot g_silentSiSlots[33]{};
-static SilentSiPendingSpawn g_silentSiPending[kSilentSiPendingCap]{};
-static int g_silentSiPendingCount = 0;
-static DWORD g_silentSiScanAt = 0;
-static DWORD g_silentSiPrepareRetryAt = 0;
-static DWORD g_silentSiTestAt = 0;
-static bool g_silentSiSuppressExistingOnce = false;
-bool g_silentSiSoundsPrepared = false;
-static int g_silentSiSoundsPreparedMode = -1; // which source the precache above belongs to
-
-static const char* const kSilentSiClassSound[7] = {
-	nullptr,
-	"player/smoker/voice/alert/smoker_alert_01.wav",
-	"player/boomer/voice/alert/male_boomer_alert_04.wav",
-	"player/hunter/voice/alert/hunter_alert_01.wav",
-	"player/spitter/voice/alert/spitter_alert_01.wav",
-	"player/jockey/voice/alert/jockey_02.wav",
-	"player/charger/voice/alert/charger_alert_01.wav",
-};
-static const char* const kSilentSiFemaleBoomerSound =
-	"player/boomer/voice/alert/female_boomer_alert_04.wav";
-// Source option 1: vanilla spawn music. The "s" variants are the alternate stingers; the
-// first file of each pair is the one used here (mono 44.1 kHz, same format as the alerts).
-static const char* const kSilentSiMusicSound[7] = {
-	nullptr,
-	"music/bacteria/smokerbacteria.wav",
-	"music/bacteria/boomerbacteria.wav",
-	"music/bacteria/hunterbacteria.wav",
-	"music/bacteria/spitterbacteria.wav",
-	"music/bacteria/jockeybacteria.wav",
-	"music/bacteria/chargerbacteria.wav",
-};
-
-static const char* SilentSiClassName(int zombieClass) {
-	switch (zombieClass) {
-	case 1: return "smoker";
-	case 2: return "boomer";
-	case 3: return "hunter";
-	case 4: return "spitter";
-	case 5: return "jockey";
-	case 6: return "charger";
-	default: return "unknown";
-	}
-}
-
-static const char* SilentSiPickSound(int zombieClass, void* entity) {
-	if (zombieClass < 1 || zombieClass > 6) return nullptr;
-	if (g_optClientSilentSiSource == 1)
-		return kSilentSiMusicSound[zombieClass];
-	if (zombieClass == 2 && entity && g_offModelIndex >= 0 && g_offModelIndex <= 0x4000) {
-		const int modelIndex = *(const int*)((const uint8_t*)entity + g_offModelIndex);
-		const char* model = TeamHudModelNameInner(modelIndex, true);
-		if (model && (strstr(model, "boomette") || strstr(model, "female_boomer")))
-			return kSilentSiFemaleBoomerSound;
-	}
-	return kSilentSiClassSound[zombieClass];
-}
-
-bool SilentSiPrepareSounds() {
-	if (g_silentSiSoundsPrepared && g_silentSiSoundsPreparedMode == g_optClientSilentSiSource)
-		return true;
-	if (!g_engineSound || !IfaceAlive(g_engineSound)) return false;
-	using IsPrecachedFn = bool(__thiscall*)(void*, const char*);
-	using PrecacheFn = bool(__thiscall*)(void*, const char*, bool, bool);
-	auto isPrecached = (IsPrecachedFn)VGet(g_engineSound, 1);
-	auto precache = (PrecacheFn)VGet(g_engineSound, 0);
-	if (!isPrecached || !precache || !IsExec((void*)isPrecached) || !IsExec((void*)precache)) return false;
-	bool ok = true;
-	auto want = [&](const char* sample) {
-		if (!sample || !sample[0]) return false;
-		if (isPrecached(g_engineSound, sample)) return true;
-		if (precache(g_engineSound, sample, false, false)) return true;
-		ok = false;
-		return false;
-	};
-	if (g_optClientSilentSiSource == 1) {
-		for (int i = 1; i <= 6; ++i) {
-			if (!want(kSilentSiMusicSound[i])) want(kSilentSiClassSound[i]);
-		}
-	} else {
-		for (int i = 1; i <= 6; ++i) want(kSilentSiClassSound[i]);
-		want(kSilentSiFemaleBoomerSound);
-	}
-	if (!ok) return false;
-	g_silentSiSoundsPreparedMode = g_optClientSilentSiSource;
-	g_silentSiSoundsPrepared = true;
-	return true;
-}
-
-struct SkRcptFilter {
-	virtual ~SkRcptFilter() {}
-	virtual bool IsReliable() { return false; }
-	virtual bool IsInitMessage() { return false; }
-	virtual int GetRecipientCount() { return 1; }
-	virtual int GetRecipientIndex(int) {
-		const int local = g_engine ? EngLocal() : 1;
-		return local > 0 ? local : 1;
-	}
-};
-
-
-void SilentSiClear(bool suppressExisting) {
-	memset(g_silentSiSlots, 0, sizeof(g_silentSiSlots));
-	memset(g_silentSiPending, 0, sizeof(g_silentSiPending));
-	g_silentSiPendingCount = 0;
-	g_silentSiScanAt = 0;
-	g_silentSiTestAt = 0;
-	g_silentSiSuppressExistingOnce = suppressExisting;
-}
-
-void SilentSiOnPlayerSpawn(void* ev) {
-	if (!ev || !g_optClientSilentSi || !SkeetoFeaturesOn()) return;
-	const int userId = EvInt(ev, "userid", 0);
-	if (userId <= 0) return;
-	const DWORD now = GetTickCount();
-	for (int i = 0; i < g_silentSiPendingCount; ++i) {
-		if (g_silentSiPending[i].userId == userId) {
-			g_silentSiPending[i].queuedAt = now;
-			return;
-		}
-	}
-	if (g_silentSiPendingCount >= kSilentSiPendingCap) {
-		memmove(&g_silentSiPending[0], &g_silentSiPending[1],
-			sizeof(g_silentSiPending[0]) * (kSilentSiPendingCap - 1));
-		g_silentSiPendingCount = kSilentSiPendingCap - 1;
-	}
-	g_silentSiPending[g_silentSiPendingCount++] = { userId, now };
-}
-
-static void SilentSiRemovePending(int index) {
-	if (index < 0 || index >= g_silentSiPendingCount) return;
-	if (index + 1 < g_silentSiPendingCount) {
-		memmove(&g_silentSiPending[index], &g_silentSiPending[index + 1],
-			sizeof(g_silentSiPending[0]) * (g_silentSiPendingCount - index - 1));
-	}
-	--g_silentSiPendingCount;
-}
-
-static void SilentSiResolvePending(DWORD now) {
-	int attempts = 0;
-	for (int i = 0; i < g_silentSiPendingCount && attempts < 2;) {
-		++attempts;
-		const int entIndex = EngPlayerForUserID(g_silentSiPending[i].userId);
-		if (entIndex > 0 && entIndex <= 32) {
-			g_silentSiSlots[entIndex] = {};
-			g_silentSiSlots[entIndex].spawnPending = true;
-			g_silentSiSlots[entIndex].proximityArmed = true;
-			SilentSiRemovePending(i);
-			continue;
-		}
-		if ((DWORD)(now - g_silentSiPending[i].queuedAt) >= kSilentSiPendingMs) {
-			SilentSiRemovePending(i);
-			continue;
-		}
-		++i;
-	}
-}
-
-bool SilentSiPlayerSpanReadable(void* entity) {
-	if (!entity) return false;
-	size_t need = (size_t)g_offOrigin + sizeof(float) * 3;
-	auto include = [&](int offset, size_t bytes) {
-		if (offset < 0) return;
-		const size_t end = (size_t)offset + bytes;
-		if (end > need) need = end;
-	};
-	include(g_offTeam, sizeof(int));
-	include(g_offLifeState, sizeof(uint8_t));
-	include(g_offZombieClass, sizeof(int));
-	include(g_offIsGhost, sizeof(uint8_t));
-	if (g_offModelIndex >= 0 && g_offModelIndex <= 0x4000)
-		include(g_offModelIndex, sizeof(int));
-	if (g_offObserverMode >= 0 && g_offObserverMode <= 0x4000)
-		include(g_offObserverMode, sizeof(int));
-	return skmem::SpanProbeAt(entity, need, (uintptr_t)_ReturnAddress());
-}
-
-static bool SilentSiLocalOrigin(float out[3]) {
-	if (!out || !g_engine || !g_entlist || !EngInGame()) return false;
-	if (g_offTeam < 0 || g_offTeam > 0x4000
-		|| g_offLifeState < 0 || g_offLifeState > 0x4000
-		|| g_offOrigin < 0 || g_offOrigin > 0x4000) return false;
-	const int local = EngLocal();
-	if (local <= 0 || local > 32) return false;
-	void* me = EntGet(local);
-	if (!SilentSiPlayerSpanReadable(me)) return false;
-	const int* team = (const int*)((const uint8_t*)me + g_offTeam);
-	const uint8_t* life = (const uint8_t*)me + g_offLifeState;
-	const float* origin = (const float*)((const uint8_t*)me + g_offOrigin);
-	if (*team != 2 || *life != 0) return false;
-	if (g_offObserverMode >= 0 && g_offObserverMode <= 0x4000) {
-		const int* observer = (const int*)((const uint8_t*)me + g_offObserverMode);
-		if (*observer != 0) return false;
-	}
-	out[0] = origin[0]; out[1] = origin[1]; out[2] = origin[2];
-	return true;
-}
-
-static void SilentSiTick() {
-	if (!g_optClientSilentSi || !SkeetoFeaturesOn()) return;
-	const DWORD now = GetTickCount();
-	// LevelInit can run before IEngineSound is ready. Retry preparation from the
-	// game-thread tick so an enabled source does not remain permanently
-	// silent after that one early failure.
-	if (!g_silentSiSoundsPrepared && (!g_silentSiPrepareRetryAt
-		|| (LONG)(now - g_silentSiPrepareRetryAt) >= 0)) {
-		g_silentSiPrepareRetryAt = now + 1000u;
-		(void)SilentSiPrepareSounds();
-	}
-	if (g_silentSiScanAt && (DWORD)(now - g_silentSiScanAt) < kSilentSiScanMs) return;
-	g_silentSiScanAt = now;
-	if (!g_engineSound || !g_entlist || !g_engine) return;
-	if (g_offTeam < 0 || g_offTeam > 0x4000
-		|| g_offLifeState < 0 || g_offLifeState > 0x4000
-		|| g_offZombieClass < 0 || g_offZombieClass > 0x4000
-		|| g_offIsGhost < 0 || g_offIsGhost > 0x4000
-		|| g_offOrigin < 0 || g_offOrigin > 0x4000) return;
-	float localOrigin[3]{};
-	if (!SilentSiLocalOrigin(localOrigin)) return;
-	if (g_silentSiTestAt && (LONG)(now - g_silentSiTestAt) >= 0) {
-		g_silentSiTestAt = 0;
-		// Check tone for the smoker class, using whichever source is selected.
-		const char* probe = SilentSiPickSound(1, nullptr);
-		const int guid = EngEmitLocalSpatialVoice(EngLocal(), probe, localOrigin);
-		Log("silent-si: toggle test smoker=%s guid=%d ok=%d",
-			probe ? probe : "?", guid, guid >= 0 ? 1 : 0);
-	}
-	SilentSiResolvePending(now);
-
-	const bool suppressExisting = g_silentSiSuppressExistingOnce;
-	bool attemptedThisScan = false;
-	for (int i = 1; i <= 32; ++i) {
-		void* e = EntGet(i);
-		if (!SilentSiPlayerSpanReadable(e)) {
-			g_silentSiSlots[i] = {};
-			continue;
-		}
-		const int* team = (const int*)((const uint8_t*)e + g_offTeam);
-		const uint8_t* life = (const uint8_t*)e + g_offLifeState;
-		const int* zombieClass = (const int*)((const uint8_t*)e + g_offZombieClass);
-		const uint8_t* ghost = (const uint8_t*)e + g_offIsGhost;
-		const float* origin = (const float*)((const uint8_t*)e + g_offOrigin);
-		const int zc = *zombieClass;
-		const bool eligible = *team == 3 && *life == 0 && *ghost == 0 && zc >= 1 && zc <= 6;
-		SilentSiSlot& slot = g_silentSiSlots[i];
-		if (slot.entity != e || slot.zombieClass != zc) {
-			slot = {};
-			slot.entity = e;
-			slot.zombieClass = zc;
-			slot.proximityArmed = true;
-			if (eligible) slot.spawnPending = true;
-		} else if (eligible && !slot.wasEligible) {
-			slot.spawnPending = true;
-			slot.spawnDone = false;
-			slot.proximityArmed = true;
-		}
-		slot.wasEligible = eligible;
-		if (!eligible) continue;
-
-		float distSq = -1.f;
-		if (g_optClientSilentSiProximity || g_optClientSiProximityHud) {
-			const float dx = origin[0] - localOrigin[0];
-			const float dy = origin[1] - localOrigin[1];
-			const float dz = origin[2] - localOrigin[2];
-			 distSq = dx * dx + dy * dy + dz * dz;
-		}
-		if (g_optClientSiProximityHud && distSq >= 0.f) {
-			if (distSq <= kSilentSiTriggerDistSq) {
-				slot.hudUntil = now + 220u;
-				slot.hudProximity = true;
-			} else if (slot.hudProximity && distSq >= kSilentSiRearmDistSq) {
-				slot.hudUntil = 0;
-				slot.hudProximity = false;
-			}
-		}
-		if (suppressExisting) {
-			slot.spawnPending = false;
-			slot.spawnDone = true;
-			slot.proximityArmed = !g_optClientSilentSiProximity
-				|| distSq > kSilentSiTriggerDistSq;
-			continue;
-		}
-
-		if (g_optClientSilentSiProximity && !slot.proximityArmed
-			&& distSq >= kSilentSiRearmDistSq)
-			slot.proximityArmed = true;
-		if (attemptedThisScan) continue;
-
-		bool shouldEmit = false;
-		const char* reason = nullptr;
-		if (slot.spawnPending && !slot.spawnDone) {
-			shouldEmit = true;
-			reason = "spawn";
-			slot.spawnPending = false;
-			slot.spawnDone = true;
-		} else if (g_optClientSilentSiProximity && slot.proximityArmed
-			&& distSq <= kSilentSiTriggerDistSq
-			&& (!slot.lastEmitAt || (DWORD)(now - slot.lastEmitAt) >= kSilentSiCooldownMs)) {
-			shouldEmit = true;
-			reason = "proximity";
-		}
-		if (!shouldEmit) continue;
-
-		attemptedThisScan = true;
-		const char* sample = SilentSiPickSound(zc, e);
-		const int guid = EngEmitLocalSpatialVoice(i, sample, origin);
-		const bool emitted = guid >= 0;
-		if ((strcmp(reason, "spawn") == 0 && g_optClientSiSpawnHud)
-			|| (strcmp(reason, "proximity") == 0 && g_optClientSiProximityHud)) {
-			slot.hudUntil = now + (strcmp(reason, "spawn") == 0 ? 2600u : 1800u);
-			slot.hudProximity = strcmp(reason, "proximity") == 0;
-		}
-		if (!strcmp(reason, "proximity")
-			|| (g_optClientSilentSiProximity && distSq <= kSilentSiTriggerDistSq))
-			slot.lastEmitAt = now;
-		if (g_optClientSilentSiProximity && distSq <= kSilentSiTriggerDistSq)
-			slot.proximityArmed = false;
-		Log("silent-si: %s %s ent=%d distance2=%.0f sample=%s guid=%d ok=%d",
-			reason, SilentSiClassName(zc), i, distSq, sample ? sample : "-", guid, emitted ? 1 : 0);
-	}
-	g_silentSiSuppressExistingOnce = false;
-}
-
-static void SilentSiIconLine(int x0, int y0, int x1, int y1, int thickness) {
-	if (thickness < 1) thickness = 1;
-	for (int i = 0; i < thickness; ++i)
-		SurfLine(x0, y0 + i, x1, y1 + i);
-}
-
-void SilentSiDrawWarningIcon(int zc, bool /*proximity*/, int cx, int cy, int scale, int alpha,
-	COLORREF colorOverride) {
-	if (zc < 1 || zc > 6) return;
-	static const COLORREF kColors[7] = {
-		0, RGB(188, 198, 112), RGB(255, 204, 48), RGB(66, 145, 215),
-		RGB(132, 225, 34), RGB(224, 42, 145), RGB(242, 58, 42)
-	};
-	const int iconPx = HudScalePx(44, scale);
-	const int t = iconPx >= 88 ? 4 : (iconPx >= 66 ? 3 : (iconPx >= 44 ? 2 : 1));
-	const auto p = [iconPx](int v) { return (v * iconPx) / 44; };
-	const auto fill = [&](int l, int top, int r, int bottom) {
-		SurfFill(cx + p(l), cy + p(top), cx + p(r), cy + p(bottom));
-	};
-	const auto line = [&](int x0, int y0, int x1, int y1) {
-		SilentSiIconLine(cx + p(x0), cy + p(y0), cx + p(x1), cy + p(y1), t);
-	};
-	const COLORREF iconColor = colorOverride != CLR_INVALID ? colorOverride : kColors[zc];
-	SurfColor(GetRValue(iconColor), GetGValue(iconColor), GetBValue(iconColor), alpha);
-	switch (zc) {
-	case 1: // Smoker: a curled tongue / smoke trail.
-		line(-15, -12, -6, -15); line(-6, -15, 5, -12); line(5, -12, 10, -6);
-		line(10, -6, 9, 2); line(9, 2, 3, 8); line(3, 8, -7, 9);
-		line(-7, 9, -13, 5); line(-13, 5, -10, 1); line(-10, 1, -3, 1);
-		line(-3, 1, -5, 6); line(-5, 6, -1, 12);
-		fill(-12, 13, -7, 16); fill(-10, 11, -6, 14);
-		break;
-	case 2: // Boomer: a compact acid splat with droplets.
-		fill(-9, -6, 9, 6); fill(-6, -10, 6, 10); fill(-4, 6, 4, 12);
-		fill(-14, -10, -11, -6); fill(11, -12, 14, -8); fill(14, 5, 17, 9);
-		fill(-17, 5, -14, 9); fill(-2, -16, 2, -12); fill(6, 12, 9, 16);
-		break;
-	case 3: // Hunter: three separated claw slashes.
-		line(-15, 12, -6, -13); line(-7, 15, 2, -14); line(1, 15, 11, -11);
-		line(-12, 13, -4, -10); line(-4, 15, 5, -11); line(4, 15, 14, -8);
-		break;
-	case 4: // Spitter: falling droplets over an acid splash.
-		fill(-2, -17, 2, -8); fill(-1, -6, 2, -2); fill(8, -12, 12, -5);
-		fill(-13, 7, 13, 12); fill(-9, 3, 9, 14); fill(-15, 9, -10, 13);
-		fill(10, 8, 16, 12); fill(-4, 13, 5, 16); fill(3, -1, 7, 3);
-		break;
-	case 5: // Jockey: a compact spiral with crown spikes.
-		line(-13, -8, -5, -13); line(-5, -13, 7, -11); line(7, -11, 13, -4);
-		line(13, -4, 10, 5); line(10, 5, 2, 10); line(2, 10, -7, 8);
-		line(-7, 8, -10, 2); line(-10, 2, -5, -2); line(-5, -2, 3, -3);
-		line(3, -3, 6, 1); line(6, 1, 2, 5); line(2, 5, -2, 4);
-		line(-11, -15, -7, -21); line(-2, -14, 0, -22); line(6, -13, 11, -19);
-		break;
-	case 6: // Charger: forward arrow / impact mark.
-		fill(-17, -3, 4, 3); fill(-13, -7, -4, 7);
-		line(2, -13, 16, 0); line(16, 0, 2, 13); line(2, 13, 6, 4);
-		line(2, -13, 6, -4); line(-18, -10, -11, -7); line(-18, 10, -11, 7);
-		break;
-	default:
-		break;
-	}
-}
-
-static void SilentSiDrawWarningBadge(int zc, bool proximity, int x, int y, int scale, int /*alpha*/) {
-	if (g_siWarnStyle) {
-		static const wchar_t* kNames[7] = { L"", L"SMOKER", L"BOOMER", L"HUNTER", L"SPITTER", L"JOCKEY", L"CHARGER" };
-		static const COLORREF kColors[7] = {
-			0, RGB(188, 198, 112), RGB(255, 204, 48), RGB(66, 145, 215),
-			RGB(132, 225, 34), RGB(224, 42, 145), RGB(242, 58, 42)
-		};
-		const int centerX = x + HudScalePx(42, scale);
-		SilentSiDrawWarningIcon(zc, proximity, centerX, y + HudScalePx(22, scale), scale, 255);
-		if (g_siWarnIconFont) {
-			wchar_t name[32]{};
-			swprintf_s(name, 32, proximity ? L">>>%s<<<" : L"%s", kNames[zc]);
-			const int nameW = SurfTextWFont(g_siWarnIconFont, name);
-			SurfTextAt(g_siWarnIconFont, centerX - nameW / 2, y + HudScalePx(47, scale), kColors[zc], name);
-		}
-		return;
-	}
-	if (zc < 1 || zc > 6 || !g_hudFont) return;
-	static const wchar_t* kNames[7] = { L"", L"SMOKER", L"BOOMER", L"HUNTER", L"SPITTER", L"JOCKEY", L"CHARGER" };
-	static const COLORREF kColors[7] = { 0, RGB(235, 76, 76), RGB(185, 210, 80), RGB(92, 151, 255), RGB(90, 230, 90), RGB(255, 157, 62), RGB(170, 145, 190) };
-	wchar_t label[24]{};
-	swprintf_s(label, 24, proximity ? L">>>%s<<<" : L"%s", kNames[zc]);
-	unsigned long font = HudAcquireLayoutFont(HudScalePx(22, scale), &g_hudLayoutFont, &g_hudLayoutFontPx, 800);
-	if (!font) font = g_hudFont;
-	SurfTextAt(font, x, y, kColors[zc], label);
-}
-static void ClampSiWarningHud() {
-	if (g_siWarnStyle < 0) g_siWarnStyle = 0;
-	if (g_siWarnStyle > 1) g_siWarnStyle = 1;
-	if (g_siWarnAlign < 0) g_siWarnAlign = 0;
-	if (g_siWarnAlign > 5) g_siWarnAlign = 5;
-	ClampHudAbsCoord(g_siWarnAbs, &g_siWarnOffX, &g_siWarnOffY,
-		(g_siWarnAlign == 4 || g_siWarnAlign == 5) ? -400 : 0,
-		(g_siWarnAlign == 4 || g_siWarnAlign == 5) ? 400 : 600);
-	g_siWarnScale = HudClampScale(g_siWarnScale);
-}
-
-static void SilentSiWarningHudPaint() {
-	const bool preview = HudMenuPage(kMenuPageSiWarningHud);
-	if ((!g_optClientSilentSi && !preview) || (!g_optClientSiSpawnHud && !g_optClientSiProximityHud && !preview)) return;
-	if (!MenuEnsureSurf()) return;
-	SurfEnsureHudFont();
-	const DWORD now = GetTickCount();
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh)) return;
-	const int sc = HudClampScale(g_siWarnScale);
-	unsigned long font = 0;
-	if (!g_siWarnStyle) {
-		if (!g_hudFont) return;
-		font = HudAcquireLayoutFont(HudScalePx(22, sc), &g_hudLayoutFont, &g_hudLayoutFontPx, 800);
-		if (!font) font = g_hudFont;
-	} else {
-		g_siWarnIconFont = HudAcquireLayoutFont(HudScalePx(14, sc),
-			&g_siWarnIconFont, &g_siWarnIconFontPx, 800);
-		if (!g_siWarnIconFont) return;
-	}
-	static const wchar_t* kNames[7] = { L"", L"SMOKER", L"BOOMER", L"HUNTER", L"SPITTER", L"JOCKEY", L"CHARGER" };
-	int panelW = HudScalePx(84, sc);
-	int panelH = HudScalePx(66, sc);
-	if (!g_siWarnStyle) {
-		panelW = 0;
-		for (int zc = 1; zc <= 6; ++zc) {
-			const int normalW = SurfTextWFont(font, kNames[zc]);
-			wchar_t nearName[24]{};
-			swprintf_s(nearName, 24, L">>>%s<<<", kNames[zc]);
-			const int nearW = SurfTextWFont(font, nearName);
-			if (normalW > panelW) panelW = normalW;
-			if (nearW > panelW) panelW = nearW;
-		}
-		panelW += HudScalePx(8, sc);
-		panelH = HudScalePx(30, sc);
-	}
-	int x = 0, y = 0;
-	ClampSiWarningHud();
-	HudFinalizePos(&g_siWarnAbs, &g_siWarnOffX, &g_siWarnOffY, g_siWarnAlign, sw, sh, panelW, panelH, &x, &y);
-	int count = 0;
-	for (int i = 1; i <= 32 && count < 6; ++i) {
-		SilentSiSlot& slot = g_silentSiSlots[i];
-		if (!slot.hudUntil || (LONG)(now - slot.hudUntil) >= 0) { slot.hudUntil = 0; continue; }
-		if (slot.hudProximity ? !g_optClientSiProximityHud : !g_optClientSiSpawnHud) continue;
-		if (slot.zombieClass < 1 || slot.zombieClass > 6) continue;
-		SilentSiDrawWarningBadge(slot.zombieClass, slot.hudProximity, x, y, sc, 255);
-		count = 1;
-		break;
-	}
-	if (count > 0) return;
-	if (!preview && !HudLayoutPeer(g_optClientSilentSi && (g_optClientSiSpawnHud || g_optClientSiProximityHud), kMenuPageSiWarningHud))
-		return;
-	const bool isNear = g_optClientSiProximityHud && !g_optClientSiSpawnHud;
-	SilentSiDrawWarningBadge(1, isNear, x, y, sc, 190);
-}
 static void PtWarmEnqueue(const char* name, bool /*worldSpace*/) {
 	if (!name || !name[0] || g_ptWarmCount >= kPtWarmCap) return;
 	for (int i = 0; i < g_ptWarmCount; ++i) {
@@ -9746,288 +9224,9 @@ static bool FireGateHudSample(bool* reloadOut, float* fireRemainOut, float* relo
 	return ReloadProgressSample(reloadOut, reloadFracOut, fireRemainOut);
 }
 
-static float FireGateHudArcBiasRad() {
-	// Bottom arc: 0.15π..0.85π (bulge down). Rotate for top/left/right.
-	const float pi = 3.14159265f;
-	switch (g_fireGateHudSide) {
-	case 1: return pi;           // top — bulge up
-	case 2: return pi * 0.5f;    // left
-	case 3: return -pi * 0.5f;   // right
-	default: return 0.f;         // bottom (default)
-	}
-}
-
-
-
-static void FireGateHudPaint() {
-	if(!g_fireGateHudReload && !g_fireGateHudFire)return;
-	const bool preview = HudMenuPage(29);
-	if (IdleSwapDeferEntityHud(preview)) return;
-	if (!HudWantsDraw(g_optFireGateHud, 29)) return;
-	if (!g_run.load(std::memory_order_relaxed)) return;
-	if (!SkeetoFeaturesOn()) return;
-	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
-	if (!MenuEnsureSurf()) return;
-
-	bool reloading = false;
-	float fireRem = 0.f, reloadFrac = 0.f;
-	bool on = FireGateHudSample(&reloading, &fireRem, &reloadFrac);
-	reloading = reloading && g_fireGateHudReload; if(!g_fireGateHudFire)fireRem=0.f;
-	on=on && (reloading || fireRem>.04f);
-	if ((preview || HudLayoutPeer(g_optFireGateHud, 29)) && !on) {
-		on = true;
-		reloading = g_fireGateHudReload;
-		reloadFrac = 0.62f;
-		fireRem = g_fireGateHudFire ? 0.35f : 0.f;
-	}
-	if (!on) return;
-
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh)) return;
-	ClampFireGateHud();
-
-	// Centered radial — nudge offsets from screen center (not glass panel).
-	if (!g_fireGateHudAbs) {
-		g_fireGateHudOffX = 0;
-		g_fireGateHudOffY = 0;
-		g_fireGateHudAbs = true;
-		g_settingsDirty = true;
-		g_settingsSaveAt = GetTickCount() + 800;
-	}
-	const int cx = sw / 2 + g_fireGateHudOffX;
-	const int cy = sh / 2 + g_fireGateHudOffY;
-	const int R = g_fireGateHudSize;
-	const float pi = 3.14159265f;
-	const float bias = FireGateHudArcBiasRad();
-	const float aStart = pi * 0.15f + bias;
-	const float aEnd = pi * 0.85f + bias;
-
-	// Track (idle rail)
-	if(g_fireGateHudReload)SurfDrawArc(cx, cy, R, aStart, aEnd, 24, 40, 50, 70, 90);
-	if(g_fireGateHudFire)SurfDrawArc(cx, cy, R - 6, aStart, aEnd, 20, 30, 40, 55, 70);
-
-	// This is the only in-game reload arc; the separate reload-ring overlay has its own switch.
-	if (reloading) {
-		const float aFill = aStart + (aEnd - aStart) * reloadFrac;
-		SurfDrawArc(cx, cy, R, aStart, aFill, 28, 180, 90, 255, 230);
-		SurfDrawArc(cx, cy, R - 1, aStart, aFill, 28, 220, 160, 255, 120);
-		// Tick marks at ends
-		const int tx0 = cx + (int)(cosf(aStart) * (R + 4));
-		const int ty0 = cy + (int)(sinf(aStart) * (R + 4));
-		const int tx1 = cx + (int)(cosf(aFill) * (R + 4));
-		const int ty1 = cy + (int)(sinf(aFill) * (R + 4));
-		SurfColor(200, 140, 255, 255);
-		SurfFill(tx0 - 1, ty0 - 1, tx0 + 2, ty0 + 2);
-		SurfFill(tx1 - 1, ty1 - 1, tx1 + 2, ty1 + 2);
-	}
-
-	if (fireRem > 0.04f) {
-		float f = fireRem / 0.85f;
-		if (f > 1.f) f = 1.f;
-		const float aFill = aStart + (aEnd - aStart) * (1.f - f);
-		SurfDrawArc(cx, cy, R - 7, aFill, aEnd, 22, 80, 230, 180, 220);
-	}
-
-	if (preview) {
-		SurfColor(180, 120, 255, 140);
-		SurfOutline(cx - R - 8, cy - 8, cx + R + 8, cy + R + 8);
-	}
-}
-
-// =============================================================================
 // Hazard tags HUD — ground molotov / bile jar (throw-timed).
 // Throw path hooks ClientUx only when ground timers enabled.
 // =============================================================================
-const wchar_t* DirectorTempoName(int tempo) {
-	switch (tempo) {
-	case 0: return L"BUILD_UP";
-	case 1: return L"SUSTAIN_PEAK";
-	case 2: return L"PEAK_FADE";
-	case 3: return L"RELAX";
-	default: return L"";
-	}
-}
-
-struct ListenDirectorInfo {
-	int tempo = 0;
-	bool haveRemain = false;
-	int remainSec = 0;
-	bool haveLock = false;
-	bool locked = false;
-	bool haveFlow = false;
-	int flow = 0;
-};
-
-static bool ListenFloatOk(float v, float lo, float hi) {
-	return v == v && v >= lo && v <= hi;
-}
-
-// Listen-host server.dll only. Client tempo at director+0x10EC is a different object.
-// This server.dll (x86, SHA-256 a93ec916a8f26fbea85688c321d2ba8dd346d435fab09a0b926dd950c2e1ea12):
-// CDirector+0x194 is the 0..3 tempo, +0x1A0 is the phase-timer timestamp.
-// RELAX stores the lead flow at +0x1A4 and leaves for BUILD_UP once that lead passes
-// +0x1A4 + RelaxMaxFlowTravel. +0x24C is the lead's current flow, not the map length.
-static bool ListenDirectorSample(ListenDirectorInfo* out) {
-	static bool tried = false;
-	static void** dirSlot = nullptr;
-	static void** globalsSlot = nullptr;
-	if (!tried) {
-		tried = true;
-		const uintptr_t music = FindPat("server.dll",
-			"55 8B EC 83 EC ?? 56 57 8B F9 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 84 C0 0F");
-		if (music && PtrCommitted((void*)(music + 16))) {
-			const uintptr_t slot = *(uint32_t*)(music + 12);
-			if (slot && PtrCommitted((void*)slot)) dirSlot = (void**)slot;
-		}
-		const uintptr_t nowFn = FindPat("server.dll", "A1 ?? ?? ?? ?? D9 40 0C C3");
-		if (nowFn && PtrCommitted((void*)(nowFn + 5))) {
-			const uintptr_t slot = *(uint32_t*)(nowFn + 1);
-			if (slot && PtrCommitted((void*)slot)) globalsSlot = (void**)slot;
-		}
-		Log("listen director: dir=%p time=%p", dirSlot, globalsSlot);
-	}
-	if (!out || !dirSlot || !PtrCommitted(dirSlot)) return false;
-	void* dir = *dirSlot;
-	if (!dir || !PtrCommitted(dir)) return false;
-	auto* base = (uint8_t*)dir;
-	if (!PtrCommitted(base + 0x194)) return false;
-	const int tempo = *(int*)(base + 0x194);
-	if (tempo < 0 || tempo > 3) return false;
-	*out = {};
-	out->tempo = tempo;
-	if (globalsSlot && PtrCommitted(globalsSlot) && PtrCommitted(base + 0x1A0)) {
-		void* globals = *globalsSlot;
-		if (globals && PtrCommitted((uint8_t*)globals + 0xC)) {
-			const float now = *(float*)((uint8_t*)globals + 0xC);
-			const float stamp = *(float*)(base + 0x1A0);
-			const float left = stamp - now;
-			if (ListenFloatOk(now, 0.f, 1000000.f) && ListenFloatOk(stamp, 0.f, 1000000.f)
-				&& left > 0.f && left <= 600.f) {
-				out->haveRemain = true;
-				out->remainSec = (int)(left + 0.5f);
-			}
-		}
-	}
-	void* mode = nullptr;
-	void* flag = nullptr;
-	void* pace = nullptr;
-	if (PtrCommitted(base + 0x648)) {
-		mode = *(void**)(base + 0x638);
-		flag = *(void**)(base + 0x640);
-		pace = *(void**)(base + 0x644);
-	}
-	if (mode && flag && pace && PtrCommitted(mode) && PtrCommitted((uint8_t*)mode + 0x111)
-		&& PtrCommitted(flag) && PtrCommitted((uint8_t*)pace + 8)) {
-		const char* gameMode = ReadMpGamemode();
-		out->haveLock = true;
-		out->locked = (gameMode && !_stricmp(gameMode, "versus"))
-			|| *(int*)mode != 5
-			|| *(uint8_t*)flag != 0
-			|| *(uint8_t*)((uint8_t*)mode + 0x111) != 0
-			|| *(uint8_t*)((uint8_t*)pace + 8) != 0;
-	}
-	if (out->tempo == 3 && PtrCommitted(base + 0x1A4) && PtrCommitted(base + 0x24C)) {
-		const float anchor = *(float*)(base + 0x1A4);
-		const float lead = *(float*)(base + 0x24C);
-		int limitN = 0;
-		float limit = 0.f;
-		static void* travel = nullptr;
-		if (!travel) travel = FindCvarVar("director_relax_max_flow_travel");
-		if (travel && CvarReadPair(travel, &limitN, &limit)
-			&& ListenFloatOk(anchor, 0.f, 1000000.f) && ListenFloatOk(lead, 0.f, 1000000.f)
-			&& ListenFloatOk(limit, 0.f, 100000.f)) {
-			float left = anchor + limit - lead;
-			if (left < 0.f) left = 0.f;
-			out->haveFlow = true;
-			out->flow = (int)(left + 0.5f);
-		}
-	}
-	return true;
-}
-
-static void ListenDirectorPanelPaint() {
-	const bool preview = HudMenuPage(kMenuPageLocalDirector);
-	const bool peer = HudLayoutPeer(g_optLocalDirector, kMenuPageLocalDirector);
-	if (!preview && !ListenDetectHost()) return;
-	if (peer && !ListenDetectHost()) return;
-	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
-	if (!g_engine || !EngInGame() || EngDrawingLoading() || HudCustomHidden()) return;
-	if (!MenuEnsureSurf()) return;
-	ListenDirectorInfo info{};
-	const bool live = ListenDetectHost() && ListenDirectorSample(&info);
-	const wchar_t* livePhase = live ? DirectorTempoName(info.tempo) : L"";
-	if ((!livePhase || !livePhase[0]) && !preview && !peer) return;
-	wchar_t rows[4][96]{};
-	int rowN = 0;
-	int accentTempo = 0;
-	if (livePhase && livePhase[0]) {
-		accentTempo = info.tempo;
-		swprintf_s(rows[rowN++], UiText(UiId::LocalDirectorPhase, L"阶段  %s"), livePhase);
-		if (info.tempo == 3 && info.haveRemain && (!info.haveFlow || info.flow > 0))
-			swprintf_s(rows[rowN++], UiText(UiId::LocalDirectorCountdown, L"倒计时  %d 秒"), info.remainSec);
-		if (info.haveLock)
-			swprintf_s(rows[rowN++], UiText(UiId::LocalDirectorLock, L"锁定  %s"),
-				info.locked ? UiText(UiId::LocalDirectorLockOn, L"是") : UiText(UiId::LocalDirectorLockOff, L"否"));
-		if (info.haveFlow)
-			swprintf_s(rows[rowN++], UiText(UiId::LocalDirectorFlow, L"路程  %d 码"), info.flow);
-	} else {
-		swprintf_s(rows[rowN++], UiText(UiId::LocalDirectorPhase, L"阶段  %s"), L"BUILD_UP");
-		swprintf_s(rows[rowN++], UiText(UiId::LocalDirectorCountdown, L"倒计时  %d 秒"), 12);
-		swprintf_s(rows[rowN++], UiText(UiId::LocalDirectorLock, L"锁定  %s"), UiText(UiId::LocalDirectorLockOff, L"否"));
-		swprintf_s(rows[rowN++], UiText(UiId::LocalDirectorFlow, L"路程  %d 码"), 3000);
-	}
-	ClampLocalDirectorHud();
-	const int want = HudFontPx(g_localDirectorFont);
-	if (!g_localDirectorFontId || g_localDirectorFontTall != want) {
-		g_localDirectorFontId = SurfMakeYahei(want, 700, kFontFlagAntiAlias | kFontFlagDropShadow);
-		g_localDirectorFontTall = want;
-	}
-	if (!g_localDirectorFontId) return;
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh) || sw < 640 || sh < 400) return;
-	int textW = 0;
-	for (int i = 0; i < rowN; ++i) {
-		const int w = SurfTextWFont(g_localDirectorFontId, rows[i]);
-		if (w > textW) textW = w;
-	}
-	const int sc = g_localDirectorScale;
-	const int lineH = g_localDirectorFontTall + HudScalePx(4, sc);
-	const int pad = HudScalePx(10, sc);
-	const int bar = HudScalePx(3, sc);
-	const int panelW = textW + pad * 2 + bar + HudScalePx(6, sc);
-	const int panelH = lineH * rowN + pad * 2;
-	int x = 0, y = 0;
-	HudFinalizePos(&g_localDirectorAbs, &g_localDirectorOffX, &g_localDirectorOffY,
-		g_localDirectorAlign, sw, sh, panelW, panelH, &x, &y);
-	const COLORREF accent = DirectorTempoColor(accentTempo);
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	HudTopAccent(x, y, panelW, accent, 2);
-	HudCornerBrackets(x, y, panelW, panelH, HudScalePx(8, sc), accent, 150);
-	SurfColor(GetRValue(accent), GetGValue(accent), GetBValue(accent), 200);
-	SurfFill(x, y + 2, x + bar, y + panelH - 2);
-	for (int i = 0; i < rowN; ++i) {
-		const int rowY = y + pad + lineH * i;
-		if (i > 0) {
-			SurfColor(255, 255, 255, 22);
-			SurfFill(x + pad + bar, rowY - HudScalePx(2, sc), x + panelW - pad, rowY - HudScalePx(1, sc));
-		}
-		SurfTextAt(g_localDirectorFontId, x + pad + bar + HudScalePx(4, sc), rowY,
-			i == 0 ? accent : RGB(236, 242, 246), rows[i]);
-	}
-}
-
-COLORREF DirectorTempoColor(int tempo) {
-	switch (tempo) {
-	case 0: return RGB(242, 76, 92);    // BUILD_UP
-	case 1: return RGB(255, 178, 58);   // SUSTAIN_PEAK
-	case 2: return RGB(80, 164, 236);    // PEAK_FADE
-	case 3: return RGB(72, 214, 132);    // RELAX
-	default: return RGB(72, 214, 132);
-	}
-}
-
-
 // Menu layout contract (also docs/agent-guides/menu-and-settings.md):
 // - Max 9 numbered options per subpage, starting at [1].
 // - Paginate only when total > 9. Earlier subpages MUST be full (9) before a
@@ -10063,193 +9262,6 @@ static const wchar_t* ThrowLandStyleHint() {
 }
 
 #include "skeeto_clientux_scan_kinds.h"
-const SupplyScanKindDef kSupplyScanKinds[kSupplyScanKindCount] = {
-	{12, "CFirstAidKit", nullptr, 0, 0, UiId::RadarItem1, L"医疗包"},
-	{24, "CItemDefibrillator", nullptr, 0, 0, UiId::RadarItem2, L"电击器"},
-	{15, "CPainPills", nullptr, 0, 0, UiId::RadarItem3, L"止痛药"},
-	{23, "CItem_Adrenaline", nullptr, 0, 0, UiId::RadarItem4, L"肾上腺素"},
-	{13, "CMolotov", nullptr, 2, 1, UiId::RadarItem5, L"燃烧瓶"},
-	{14, "CPipeBomb", nullptr, 2, 1, UiId::RadarItem6, L"土制炸弹"},
-	{25, "CItem_VomitJar", nullptr, 2, 1, UiId::RadarItem7, L"胆汁"},
-	{26, "CRifle_AK47", nullptr, 3, 2, UiId::RadarItem11, L"AK47"},
-	{5, "CAssaultRifle", nullptr, 3, 2, UiId::RadarItem12, L"M16"},
-	{10, "CSniper_Military", nullptr, 3, 2, UiId::RadarItem13, L"军用狙击枪"},
-	{6, "CSniperRifle", nullptr, 3, 2, UiId::RadarItem14, L"猎枪"},
-	{7, "CSMG_Silenced", nullptr, 3, 2, UiId::RadarItem15, L"消音冲锋枪"},
-	{2, "CSubMachinegun", nullptr, 3, 2, UiId::RadarItem16, L"UZI"},
-	{35, "CSniper_AWP", nullptr, 3, 2, UiId::RadarItem17, L"AWP"},
-	{36, "CSniper_Scout", nullptr, 3, 2, UiId::RadarItem18, L"Scout"},
-	{9, "CRifle_Desert", nullptr, 3, 2, UiId::RadarItem19, L"SCAR"},
-	{21, "CGrenadeLauncher", nullptr, 3, 2, UiId::RadarItem20, L"榴弹发射器"},
-	{37, "CRifle_M60", nullptr, 3, 2, UiId::RadarItem21, L"M60"},
-	{1, "CPistol", nullptr, 3, 2, UiId::RadarItem22, L"手枪"},
-	{32, "CMagnumPistol", nullptr, 3, 2, UiId::RadarItem23, L"沙鹰"},
-	{3, "CPumpShotgun", nullptr, 3, 2, UiId::RadarItem24, L"木喷"},
-	{8, "CShotgun_Chrome", nullptr, 3, 2, UiId::RadarItem25, L"铁喷"},
-	{4, "CAutoShotgun", nullptr, 3, 2, UiId::RadarItem26, L"连喷"},
-	{11, "CShotgun_SPAS", nullptr, 3, 2, UiId::RadarItem27, L"SPAS"},
-	{33, "CSMG_MP5", nullptr, 3, 2, UiId::RadarItem28, L"MP5"},
-	{34, "CRifle_SG552", nullptr, 3, 2, UiId::RadarItem29, L"SG552"},
-	{19, "CTerrorMeleeWeapon", nullptr, 3, 3, UiId::Text_fafa9a64, L"武士刀", "katana"},
-	{0, nullptr, nullptr, 3, 3, UiId::Text_66adca8d, L"斧头", "fireaxe"},
-	{0, nullptr, nullptr, 3, 3, UiId::Text_13f55e5f, L"砍刀", "machete"},
-	{0, nullptr, nullptr, 3, 3, UiId::Text_93928d5b, L"撬棍", "crowbar"},
-	{0, nullptr, nullptr, 3, 3, UiId::Text_f6a21fa3, L"板球拍", "cricket_bat"},
-	{0, nullptr, nullptr, 3, 3, UiId::Text_447c643c, L"棒球棍", "baseball_bat"},
-	{0, nullptr, nullptr, 3, 3, UiId::Text_f7996760, L"吉他", "electric_guitar"},
-	{0, nullptr, nullptr, 3, 3, UiId::Text_ccef4908, L"平底锅", "frying_pan"},
-	{0, nullptr, nullptr, 3, 3, UiId::Text_f6bd8e60, L"球杆", "golfclub"},
-	{0, nullptr, nullptr, 3, 3, UiId::Text_f354c80f, L"叉子", "pitchfork"},
-	{0, nullptr, nullptr, 3, 3, UiId::Text_9611e90c, L"铲子", "shovel"},
-	{0, nullptr, nullptr, 3, 3, UiId::Text_7c315bdf, L"警棍", "tonfa"},
-	{0, nullptr, nullptr, 3, 3, UiId::Text_fd7c1e8d, L"小刀", "knife"},
-	{0, nullptr, nullptr, 3, 3, UiId::Text_9cb786d7, L"盾牌", "riotshield"},
-	{20, "CChainsaw", nullptr, 3, 3, UiId::RadarItem31, L"电锯"},
-	{22, "CWeaponAmmoSpawn", "CItemAmmoPack", 1, 4, UiId::RadarItem8, L"弹药堆"},
-	{28, "CColaBottles", nullptr, 1, 4, UiId::RadarItem35, L"可乐"},
-	{27, "CGnome", nullptr, 1, 4, UiId::RadarItem36, L"侏儒"},
-	{31, "CItemUpgradePackExplosive", nullptr, 1, 4, UiId::RadarItem37, L"高爆弹"},
-	{30, "CItemUpgradePackIncendiary", nullptr, 1, 4, UiId::RadarItem38, L"燃烧弹"},
-	// Laser sights are not discoverable by the world-item scan path; do not keep a
-	// filter row that can never light up.
-};
-static_assert((int)_countof(kSupplyScanKinds) == kSupplyScanKindCount, "supply scan kind table");
-static unsigned SupplyScanIconLabel(int kind) {
-	static const uint8_t map[kSupplyScanKindCount] = {
-		1, 2, 3, 4, 5, 6, 7,
-		11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
-		31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31, 31,
-		32, 8, 35, 36, 37, 38
-	};
-	static_assert(sizeof(map) == kSupplyScanKindCount, "supply scan icon map");
-	return kind >= 0 && kind < kSupplyScanKindCount ? map[kind] : 0;
-}
-
-static void SupplyScanHudPaint() {
-	const bool preview = HudMenuPage(kMenuPageSupplyScanHud)
-		|| HudLayoutPeer(g_optSupplyScanHud, kMenuPageSupplyScanHud);
-	const bool live = g_supplyScanHudLive;
-	if (!preview && !live) return;
-	if (!MenuEnsureSurf()) return;
-	ClampSupplyScanHud();
-	constexpr int kSupplyScanHudMaxRows = 12;
-	struct Row { int kind; int count; };
-	Row rows[kSupplyScanHudMaxRows]{};
-	int shown = 0;
-	int hidden = 0;
-	int total = 0;
-	if (live) {
-		for (int kind = 0; kind < kSupplyScanKindCount; ++kind) total += g_supplyScanHudCount[kind];
-		for (int kind = 0; kind < kSupplyScanKindCount && shown < kSupplyScanHudMaxRows; ++kind) {
-			if (!g_supplyScanHudCount[kind]) continue;
-			rows[shown++] = { kind, (int)g_supplyScanHudCount[kind] };
-		}
-		hidden = g_supplyScanHudKinds - shown;
-	} else {
-		rows[0] = { 0, 2 };
-		rows[1] = { 7, 1 };
-		rows[2] = { 2, 4 };
-		shown = 3;
-		total = 7;
-	}
-	if (shown <= 0) return;
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh) || sw < 640 || sh < 400) return;
-	const int sc = g_supplyScanHudScale;
-	const int tall = HudScalePx(g_supplyScanHudFont, sc);
-	const unsigned long font = SurfAcquireVguiFont(tall, 700, kFontFlagAntiAlias | kFontFlagDropShadow);
-	if (!font) return;
-	wchar_t header[64]{};
-	swprintf_s(header, UiText(UiId::SupplyScanHudHeader, L"本次扫描  %d"), total);
-	struct IconGeom { unsigned label; int w; int h; };
-	IconGeom icons[kSupplyScanHudMaxRows]{};
-	int iconColW = 0;
-	int iconMaxH = 0;
-	for (int i = 0; i < shown; ++i) {
-		icons[i].label = SupplyScanIconLabel(rows[i].kind);
-		if (!icons[i].label
-			|| !skeeto_nav::SupplyIconSize(icons[i].label, sw, sh, (float)sc, &icons[i].w, &icons[i].h)) {
-			icons[i].w = HudScalePx(18, sc);
-			icons[i].h = HudScalePx(12, sc);
-		}
-		if (icons[i].w < 1) icons[i].w = 1;
-		if (icons[i].h < 1) icons[i].h = 1;
-		if (icons[i].w > iconColW) iconColW = icons[i].w;
-		if (icons[i].h > iconMaxH) iconMaxH = icons[i].h;
-	}
-	const int gap = HudScalePx(10, sc);
-	const int rowH = (iconMaxH > tall ? iconMaxH : tall) + HudScalePx(6, sc);
-	int nameW = SurfTextWFont(font, header);
-	wchar_t counts[kSupplyScanHudMaxRows][8]{};
-	for (int i = 0; i < shown; ++i) {
-		const wchar_t* name = UiText(kSupplyScanKinds[rows[i].kind].nameId, kSupplyScanKinds[rows[i].kind].name);
-		const int w = SurfTextWFont(font, name);
-		if (w > nameW) nameW = w;
-		swprintf_s(counts[i], L"%d", rows[i].count);
-		const int cw = SurfTextWFont(font, counts[i]);
-		if (cw + HudScalePx(36, sc) > nameW) nameW = cw + HudScalePx(36, sc);
-	}
-	wchar_t more[32]{};
-	if (hidden > 0) {
-		swprintf_s(more, UiText(UiId::SupplyScanHudMore, L"还有 %d 种"), hidden);
-		const int w = SurfTextWFont(font, more);
-		if (w > nameW) nameW = w;
-	}
-	const int pad = HudScalePx(12, sc);
-	const int textX = pad + iconColW + gap;
-	int panelW = pad + textX + nameW + HudScalePx(28, sc);
-	int panelH = pad * 2 + tall + HudScalePx(8, sc) + rowH * shown + (hidden > 0 ? tall + HudScalePx(4, sc) : 0);
-	if (panelW < 64) panelW = 64;
-	if (panelH < 32) panelH = 32;
-	if (panelW > sw) panelW = sw;
-	if (panelH > sh) panelH = sh;
-	int x = 0, y = 0;
-	HudFinalizePos(&g_supplyScanHudAbs, &g_supplyScanHudOffX, &g_supplyScanHudOffY,
-		g_supplyScanHudAlign, sw, sh, panelW, panelH, &x, &y);
-	const COLORREF accent = RGB(126, 214, 228);
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	HudTopAccent(x, y, panelW, accent, 2);
-	HudCornerBrackets(x, y, panelW, panelH, HudScalePx(9, sc), accent, 170);
-	SurfColor(126, 214, 228, 210);
-	SurfFill(x, y + 2, x + HudScalePx(3, sc), y + panelH - 2);
-	SurfTextAt(font, x + pad, y + pad, accent, header);
-	int rowY = y + pad + tall + HudScalePx(6, sc);
-	for (int i = 0; i < shown; ++i) {
-		SurfColor(255, 255, 255, 16);
-		SurfFill(x + pad, rowY, x + panelW - pad, rowY + rowH - HudScalePx(4, sc));
-		rowY += rowH;
-	}
-	SurfFillFlush();
-	SurfDrawColorInvalidate();
-	rowY = y + pad + tall + HudScalePx(6, sc);
-	for (int i = 0; i < shown; ++i) {
-		const int ix = x + pad + (iconColW - icons[i].w) / 2;
-		const int iy = rowY + (rowH - icons[i].h) / 2;
-		if (!icons[i].label
-			|| !skeeto_nav::DrawSupplyIcon(icons[i].label, ix, iy, icons[i].w, icons[i].h)) {
-			SurfColor(126, 214, 228, 80);
-			SurfFill(ix, iy, ix + icons[i].w, iy + icons[i].h);
-		}
-		rowY += rowH;
-	}
-	SurfFillFlush();
-	SurfClearTexture();
-	SurfDrawColorInvalidate();
-	rowY = y + pad + tall + HudScalePx(6, sc);
-	const int nameColX = x + textX;
-	for (int i = 0; i < shown; ++i) {
-		const wchar_t* name = UiText(kSupplyScanKinds[rows[i].kind].nameId, kSupplyScanKinds[rows[i].kind].name);
-		const int textY = rowY + (rowH - tall) / 2;
-		SurfTextAt(font, nameColX, textY, RGB(236, 244, 246), name);
-		const int cw = SurfTextWFont(font, counts[i]);
-		SurfTextAt(font, x + panelW - pad - cw, textY, accent, counts[i]);
-		rowY += rowH;
-	}
-	if (hidden > 0)
-		SurfTextAt(font, x + pad, rowY, RGB(180, 198, 206), more);
-}
-
 int ElimHudMenuPageCount();
 int HitFeedbackMenuPageCount();
 int KillFeedMenuPageCount();
@@ -10879,18 +9891,7 @@ void MenuBumpHudScaleBridge(int* scale, int delta) {
 bool MenuShiftHeldBridge() { return MenuShiftHeld(); }
 bool MenuCtrlHeldBridge() { return MenuCtrlHeld(); }
 int CycleWrapBridge(int v, int lo, int hi) { return CycleWrap(v, lo, hi); }
-void LocalListenMenuResetDirectorFontId() { g_localDirectorFontId = 0; }
 
-void SilentSiMenuInvalidatePrepared() { g_silentSiSoundsPreparedMode = -1; }
-void SilentSiMenuArmProximitySlots() {
-	for (int i = 1; i <= 32; ++i) {
-		g_silentSiSlots[i].proximityArmed = true;
-		g_silentSiSlots[i].lastEmitAt = 0;
-	}
-}
-void SilentSiMenuScheduleTestIfInGame() {
-	if (EngInGame()) g_silentSiTestAt = GetTickCount() + 450u;
-}
 int ThrowLandCycleRefreshHz(int currentHz) {
 	int next = 0;
 	for (const int rate : kThrowRefreshRates) {

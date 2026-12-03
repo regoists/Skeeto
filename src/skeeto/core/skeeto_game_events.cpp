@@ -54,6 +54,7 @@
 #include "skeeto_elim_hud.h"
 #include "skeeto_elim_persist.h"
 #include "skeeto_checkpoint_stats.h"
+#include "skeeto_silent_si.h"
 #include "skeeto_listen_local_settings.h"
 #include "skeeto_navigation.h"
 #include "skeeto_no_corpse.h"
