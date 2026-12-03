@@ -398,6 +398,7 @@ def flatten_proxy_source():
         "skeeto_bus_types.h",
         "skeeto_bus_link.h",
         "skeeto_shared_data.h",
+        "skeeto_menu_shell_pages.h",
     ):
         path = CORE / extra
         if path.exists():

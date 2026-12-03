@@ -239,7 +239,7 @@ static void CrashGuardRestoreIndexEntry();
 static void SkCmd_CrashGuardStatus(int*);
 // g_uiLang -> skeeto_menu_shell_settings.*
 static void UiLanguagePump();
-static void UiLanguagePublish();
+void MenuShellLanguagePublish();
 
 using CreateInterfaceFn = void* (*)(const char*, int*);
 using DispatchParticleFn = void(__cdecl*)(const char*, float*, float*, int, int, int);
@@ -465,9 +465,9 @@ static constexpr int kPtWarmCap = 256;
 static char g_ptWarmName[kPtWarmCap][64]{};
 static int g_ptWarmCount = 0;
 
-static bool g_reachAnimSuppress = false;
-static DWORD g_reachAnimHoldUntil = 0;
-static int g_reachLogLeft = 64;
+bool g_reachAnimSuppress = false;
+DWORD g_reachAnimHoldUntil = 0;
+int g_reachLogLeft = 64;
 bool SkeetoXhairSuppressed();
 static void ReachAnimRefreshSuppress();
 static void ReloadOverlayRefreshXhairSuppress();
@@ -515,7 +515,7 @@ static void ClearFeedbackQueuesOnMapBoundary();
 static void PauseSamplingEdgePump();
 static void PumpBoundaryOverlayClear();
 static void Sample();
-static void XhairTick();
+void XhairTick();
 static void HudLayerTick();
 static bool HudOverlayFrameActive();
 static void HudOverlayFireGatePaint();
@@ -1018,9 +1018,6 @@ static_assert(kMenuPageIdNext == MenuPageIdAuditMax() + 1, "kMenuPageIdNext must
 
 int g_menuSub = 0;          // 当前页的子页索引（>9 项的页才用；每页序号从 1 起）
 static int g_staticXhairSel = 1;   // 静态准星 -/+ 当前项（描述表下标）
-static int g_ringXhairSel = 1;
-static int g_texXhairSel = 1;
-static int g_tpXhairSel = 1;
 static int g_menuDiscoveryAnchor = -1;
 struct MenuReturnFrame {
 	int parentPage;
@@ -1176,7 +1173,7 @@ static void* EngNetChan();
 static void MenuEnsureWindow();
 static void MenuDestroyWindow();
 static void MenuSyncWindowPos();
-static void MenuApplyLayeredAlpha();
+void MenuShellApplyLayeredAlpha();
 static void MenuTick();
 void MenuMarkDirty() { g_menuPaintDirty = true; }
 
@@ -1192,7 +1189,7 @@ static const int kMenuDesignH = 720; // scale reference only (not always the dra
 static const int kMenuMargin = 12;
 static int g_menuW = kMenuDesignW;
 static int g_menuH = kMenuDesignH;
-static float g_menuScale = 1.f;
+float g_menuScale = 1.f;
 static int g_menuFrameDesignH = kMenuDesignH; // this frame's panel height in design units
 static int g_menuFrameDesignW = kMenuDesignW; // this frame's panel width in design units
 static int g_menuClientCw = 0;
@@ -1657,8 +1654,8 @@ bool g_optClientShellImpact = false;  // shell casing impact (Shell Impact Sound
 bool g_optClientClankReload = false;  // mag drop on reload (Clank!)
 // client_*_volume matrix → skeeto_clientux_settings.*
 static constexpr int kSoundVolumeSliderCount = 17;
-static int g_soundVolumeMenuSel = 0; // category index across the mixer pages
-static int g_soundVolumeAuxSel = -1; // hit / background / safe / last, or none
+int g_soundVolumeMenuSel = 0; // category index across the mixer pages
+int g_soundVolumeAuxSel = -1; // hit / background / safe / last, or none
 static constexpr int kAudioMixerConVarCount = 21; // master + 17 categories + hit + safe + last-man music
 static void* g_audioMixerVars[kAudioMixerConVarCount]{};
 static DWORD g_audioMixerSyncAt = 0;
@@ -2075,48 +2072,16 @@ int g_mapHudLayoutFontBase = -1;
 unsigned long g_hudSubFont = 0;
 int g_hudSubFontTall = 0;
 static unsigned long g_menuFont = 0;
-static int g_menuFontTall = 0;
+int g_menuFontTall = 0;
 static int g_menuFontFlags = -1;
-static constexpr UiTextList<3> kUiAlignXNames = {{
-		{UiId::Text_2e96fb4d, L"靠左"},
-		{UiId::Text_c06d0d93, L"居中"},
-		{UiId::Text_335ba971, L"靠右"}
-	}};
-static constexpr UiTextList<3> kUiAlignYNames = {{
-		{UiId::Text_a447b0bb, L"靠上"},
-		{UiId::Text_c06d0d93, L"居中"},
-		{UiId::Text_bd5c81fa, L"靠下"}
-	}};
-static constexpr UiTextList<kUiBgCount> kUiBgNames = {{
-		{UiId::Text_b51ef7b8, L"深灰"},
-		{UiId::Text_359bc4a7, L"纯黑"},
-		{UiId::Text_d2f5ca1f, L"深蓝"},
-		{UiId::Text_1479f777, L"墨绿"},
-		{UiId::Text_dc4f0e81, L"酒红"},
-		{UiId::Text_ac7748f5, L"浅灰"}
-	}};
 static const COLORREF kUiBgRgb[kUiBgCount] = {
 	RGB(32, 32, 36), RGB(0, 0, 0), RGB(18, 38, 88),
 	RGB(14, 56, 28), RGB(80, 20, 28), RGB(86, 86, 94)
 };
-static constexpr UiTextList<kUiTextCount> kUiTextNames = {{
-		{UiId::Text_ac7748f5, L"浅灰"},
-		{UiId::Text_d7bc4ab4, L"纯白"},
-		{UiId::Text_da569ec1, L"暖白"},
-		{UiId::Text_fe2623f2, L"浅青"},
-		{UiId::Text_de7eac77, L"浅黄"}
-	}};
 static const COLORREF kUiTextRgb[kUiTextCount] = {
 	RGB(220, 220, 220), RGB(255, 255, 255), RGB(255, 236, 210),
 	RGB(180, 230, 255), RGB(255, 230, 140)
 };
-static constexpr UiTextList<kUiTitleCount> kUiTitleNames = {{
-		{UiId::Text_f4e44b7a, L"金黄"},
-		{UiId::Text_d7bc4ab4, L"纯白"},
-		{UiId::Text_1935d3fa, L"橙色"},
-		{UiId::Text_0746d7b9, L"青色"},
-		{UiId::Text_a76ba54a, L"跟随文字"}
-	}};
 static const COLORREF kUiTitleRgb[kUiTitleCount] = {
 	RGB(255, 220, 100), RGB(255, 255, 255), RGB(255, 160, 60),
 	RGB(80, 220, 255), RGB(220, 220, 220)
@@ -2151,7 +2116,7 @@ static COLORREF UiMutedRgb() { return ScaleRgb(UiTextRgb(), 52); }
 static COLORREF UiSectionRgb() { return ScaleRgb(UiTitleRgb(), 82); }
 static COLORREF UiAccentRgb() { return UiTitleRgb(); }
 
-static void MenuInvalidateFont() {
+void MenuShellInvalidateFont() {
 	g_menuFont = 0;
 	g_menuFontTall = 0;
 	g_menuFontFlags = -1;
@@ -2555,11 +2520,11 @@ static void MenuStyleReset() {
 	g_uiTitle = 0;
 	g_uiFont = 20;
 	g_uiOutline = 1;
-	MenuInvalidateFont();
+	MenuShellInvalidateFont();
 }
 char g_gameL4d2Dir[MAX_PATH]{}; // .../Left 4 Dead 2/left4dead2
 // First-run: issue bind [ "skeeto_menu" once (existing ini never overwritten).
-static bool g_needDefaultMenuBind = false;
+bool g_needDefaultMenuBind = false;
 // g_menuDefaultBindDone -> skeeto_menu_shell_settings.*
 
 void Log(const char* fmt, ...) {
@@ -9343,18 +9308,18 @@ const char* ParrySoundSample() {
 }
 
 // Engine HUD texture crosshair. Does not touch itempickup.res / r_screenoverlay.
-static char g_texXhairList[kTexXhairMax][80];
-static int g_texXhairCount = 0;
+char g_texXhairList[kTexXhairMax][80];
+int g_texXhairCount = 0;
 static int g_texXhairId = -1;
-static char g_texXhairBound[80]{};
+char g_texXhairBound[80]{};
 static int g_texXhairW = 0;
 static int g_texXhairH = 0;
 static int g_texXhairProbeMisses = 0;
 static DWORD g_texXhairProbeAt = 0;
-static int g_texXhairRecoveryCount = 0;
-static char g_texXhairRecoveryBlockedMat[80]{};
-static DWORD g_texXhairCreateRetryAt = 0;
-static int g_texXhairCreateFailures = 0;
+int g_texXhairRecoveryCount = 0;
+char g_texXhairRecoveryBlockedMat[80]{};
+DWORD g_texXhairCreateRetryAt = 0;
+int g_texXhairCreateFailures = 0;
 static constexpr int kTexXhairRecoveryMax = 4;
 static constexpr int kTexXhairCreateFailureMax = 6;
 
@@ -9434,7 +9399,7 @@ static void TexXhairRememberMissing(const char* mat) {
 	g_texXhairMissingUntil = GetTickCount() + 30000u;
 }
 
-static void TexXhairRefreshList() {
+void TexXhairRefreshList() {
 	g_texXhairListScanned = true;
 	g_texXhairMissingUntil = 0;
 	g_texXhairMissingMat[0] = 0;
@@ -9467,7 +9432,7 @@ static void TexXhairRefreshList() {
 	Log("xhairTex list n=%d", g_texXhairCount);
 }
 
-static int TexXhairIndexOf(const char* mat) {
+int TexXhairIndexOf(const char* mat) {
 	if (!mat || !mat[0]) return -1;
 	for (int i = 0; i < g_texXhairCount; ++i) {
 		if (_stricmp(g_texXhairList[i], mat) == 0)
@@ -9476,7 +9441,7 @@ static int TexXhairIndexOf(const char* mat) {
 	return -1;
 }
 
-static const char* TexXhairPickCurrent() {
+const char* TexXhairPickCurrent() {
 	// RefreshList is menu-driven. Paint may scan once; an empty result stays empty.
 	if (g_texXhairCount <= 0 && !g_texXhairListScanned)
 		TexXhairRefreshList();
@@ -14751,21 +14716,6 @@ static_assert(kCustomHudMenu[2].action == CustomHudMenuAction::ToggleHideAllCust
 // Numbered page order and keyboard destination share these entries. The text
 // resources retain their existing numeric prefix; MenuRenumberItem replaces it
 // from the current slot so moving an entry does not leave a stale number behind.
-enum class MenuRootAction : unsigned char {
-	OpenSearch,
-	OpenPage,
-	OpenSoundMixer,
-	OpenCareerArchive,
-	OpenChangelog,
-};
-struct MenuRootItem {
-	UiId labelId;
-	const wchar_t* fallback;
-	MenuRootAction action;
-	int targetPage;
-	bool resetSubpage;
-};
-static constexpr int kMenuRootItemsPerPage = kMenuItemsPerPage;
 enum class FastLoadMenuAction { Toggle, Report, Reset, OpenExperiments };
 struct FastLoadMenuItem {
     UiId label; const wchar_t* chinese;
@@ -14827,53 +14777,7 @@ static const FastLoadMenuItem* FastLoadMenuItemAt(int sub,int digit,int page=kMe
     return index<count ? &items[index] : nullptr;
 }
 
-static constexpr MenuRootItem kMenuRootItems[] = {
-	{UiId::FindRootSearch,L"[1] 搜索功能",MenuRootAction::OpenSearch,kMenuPageSearch,true},
-	{UiId::Text_bbdb9fb3, L"[1] 命中反馈", MenuRootAction::OpenPage, kMenuPageHitFeedback, false},
-	{UiId::Text_9882479e, L"[2] 准星设置", MenuRootAction::OpenPage, kMenuPageCrosshairHub, false},
-	{UiId::Text_03a08d5f, L"[3] 自定义 HUD", MenuRootAction::OpenPage, kMenuPageCustomHudHub, false},
-	{UiId::OverlayHudEntry, L"[4] 叠加层 HUD", MenuRootAction::OpenPage, kMenuPageOverlayHud, true},
-	{UiId::Text_7f185ee6, L"[5] 世界 HUD", MenuRootAction::OpenPage, kMenuPageWorldHud, false},
-	{UiId::GameUiRootEntry,L"[6] 自定义游戏UI",MenuRootAction::OpenPage,kMenuPageGameUi,true},
-	{UiId::MainScriptEntry, L"[7] Vscript功能客户端化(Skeetoscript)", MenuRootAction::OpenPage, kMenuPageSkeetoScript, false},
-	{UiId::FastLoadEntry, L"[8] 引擎资源加载提速（Beta）", MenuRootAction::OpenPage, kMenuPageFastLoad, true},
-	{UiId::MainBackgroundEntry, L"[9] 主菜单背景引擎", MenuRootAction::OpenPage, kMenuPageBackgroundEngine, false},
-	{UiId::NavRoot, L"[9] 小地图导航与物资提示", MenuRootAction::OpenPage, kMenuPageNavigation, false},
-	{UiId::RadarRootEntry, L"[1] 物资雷达", MenuRootAction::OpenPage, kMenuPageSupplyRadar, true},
-	{UiId::ViewModelRootEntry, L"[3] 更强大的持枪视角调节", MenuRootAction::OpenPage, kMenuPageViewModel, true},
-	{UiId::RadarHomeAudio, L"[2] 更强大的音量调节系统", MenuRootAction::OpenSoundMixer, kMenuPageSoundVolume, true},
-	{UiId::RadarHomeClient, L"[3] 战斗增强与视听优化", MenuRootAction::OpenPage, kMenuPageCombatVisual, false},
-	{UiId::RadarHomeConvenience, L"[4] 缺陷修复与功能便利", MenuRootAction::OpenPage, kMenuPageClientConvenience, false},
-	{UiId::RadarHomeCrash, L"[5] 防闪退功能集成", MenuRootAction::OpenPage, kMenuPageCrashGuard, true},
-	{UiId::NecolaStartupEntry, L"[6] Necola 启动联动", MenuRootAction::OpenPage, kMenuPageNecolaStartup, true},
-	{UiId::RadarHomeLocal, L"[6] 本地服体验优化", MenuRootAction::OpenPage, kMenuPageLocalListen, false},
-	{UiId::RadarHomeCareer, L"[7] L4D2生涯档案", MenuRootAction::OpenCareerArchive, kMenuPageCareerArchive, false},
-	{UiId::RadarHomeStyle, L"[8] 菜单样式", MenuRootAction::OpenPage, kMenuPageMenuStyle, false},
-	{UiId::RadarHomeChanges, L"[9] 打开 Skeeto 更新日志", MenuRootAction::OpenChangelog, -1, false},
-	{UiId::RadarHomeHelp, L"[1] 帮助与调试", MenuRootAction::OpenPage, kMenuPageHelpDebug, true},
-	{UiId::PluginPlatformEntry,L"[5] Skeeto插件平台",MenuRootAction::OpenPage,kMenuPagePluginPlatform,true},
-};
-static constexpr int MenuRootItemCount() {
-	return static_cast<int>(sizeof(kMenuRootItems) / sizeof(kMenuRootItems[0]));
-}
-static constexpr int MenuRootPageCount() {
-	return (MenuRootItemCount() + kMenuRootItemsPerPage - 1) / kMenuRootItemsPerPage;
-}
-static constexpr bool MenuRootItemsValid() {
-	for (int i = 0; i < MenuRootItemCount(); ++i) {
-		const MenuRootItem& item = kMenuRootItems[i];
-		if ((item.action == MenuRootAction::OpenChangelog) != (item.targetPage < 0)) return false;
-	}
-	return MenuRootItemCount() > 0 && MenuRootPageCount() <= 3;
-}
-static const MenuRootItem* MenuRootItemAt(int subpage, int digit) {
-	if (subpage < 0 || digit < 1 || digit > kMenuRootItemsPerPage) return nullptr;
-	const int index = subpage * kMenuRootItemsPerPage + digit - 1;
-	return index >= 0 && index < MenuRootItemCount() ? &kMenuRootItems[index] : nullptr;
-}
-static_assert(MenuRootItemCount() == 24, "root menu item count changed; review pagination and key mapping");
-static_assert(MenuRootPageCount() == 3, "root menu pagination changed; review visible slots");
-static_assert(MenuRootItemsValid(), "root menu item has an invalid navigation target");
+
 
 struct GameUiMenuItem{UiId label;const wchar_t* chinese;int page;};
 static constexpr GameUiMenuItem kGameUiMenuItems[]={
@@ -14914,7 +14818,7 @@ static constexpr bool MainUiSetupItemsUnique() {
 			if (kMainUiSetupItems[i].action == kMainUiSetupItems[j].action) return false;
 	return true;
 }
-static_assert(MainUiSetupItemCount() <= kMenuRootItemsPerPage, "main menu setup page exceeds the numbered row limit");
+static_assert(MainUiSetupItemCount() <= kMenuItemsPerPage, "main menu setup page exceeds the numbered row limit");
 static_assert(MainUiSetupItemsUnique(), "duplicate main menu setup action");
 
 struct EscUiSetupItem { UiId label;const wchar_t* chinese;EscUiSetupAction action; };
@@ -14990,21 +14894,6 @@ static_assert(ShotgunReloadMenuCount() == 2 && ShotgunReloadMenuCount() <= kMenu
 	"shotgun reload setup must stay one page");
 static const ShotgunReloadMenuItem* ShotgunReloadMenuItemAt(int digit) {
 	return digit >= 1 && digit <= ShotgunReloadMenuCount() ? &kShotgunReloadMenuItems[digit - 1] : nullptr;
-}
-
-enum class XhairTpMenuAction : unsigned char { Toggle, CycleStyle, CycleColor, CycleSize };
-struct XhairTpMenuItem { UiId id; const wchar_t* text; XhairTpMenuAction action; };
-static constexpr XhairTpMenuItem kXhairTpMenuItems[] = {
-	{UiId::TextXhairTpToggle, L"[1] 第三人称准星 %s", XhairTpMenuAction::Toggle},
-	{UiId::TextXhairTpStyleSub, L"[2] 样式 【%s】", XhairTpMenuAction::CycleStyle},
-	{UiId::TextXhairTpColorSub, L"[3] 颜色 【%s】", XhairTpMenuAction::CycleColor},
-	{UiId::TextXhairTpSizeSub, L"[4] 大小 【%d%%】", XhairTpMenuAction::CycleSize},
-};
-static constexpr int XhairTpMenuCount() { return (int)_countof(kXhairTpMenuItems); }
-static_assert(XhairTpMenuCount() == 4 && XhairTpMenuCount() <= kMenuItemsPerPage,
-	"third-person crosshair setup must stay one page");
-static const XhairTpMenuItem* XhairTpMenuItemAt(int digit) {
-	return digit >= 1 && digit <= XhairTpMenuCount() ? &kXhairTpMenuItems[digit - 1] : nullptr;
 }
 
 enum class DissolveMenuAction : unsigned char { ToggleSi, ToggleCi, CycleType, AdjustMs, ToggleRagClean };
@@ -15172,18 +15061,6 @@ static constexpr EmsHudMenuItem kEmsHudMenuItems[] = { {EmsHudMenuAction::Toggle
 static_assert(_countof(kEmsHudMenuItems) == 1 && _countof(kEmsHudMenuItems) <= kMenuItemsPerPage,
 	"EMS HUD hide settings must stay within one numbered page");
 
-enum class CrosshairHubMenuAction : unsigned char {
-	ToggleHideAll, OpenStatic, OpenRing, OpenTexture, OpenThirdPerson, ToggleHideOnReach,
-};
-struct CrosshairHubMenuItem { CrosshairHubMenuAction action; };
-static constexpr CrosshairHubMenuItem kCrosshairHubMenuItems[] = {
-	{CrosshairHubMenuAction::ToggleHideAll}, {CrosshairHubMenuAction::OpenStatic},
-	{CrosshairHubMenuAction::OpenRing}, {CrosshairHubMenuAction::OpenTexture},
-	{CrosshairHubMenuAction::OpenThirdPerson}, {CrosshairHubMenuAction::ToggleHideOnReach},
-};
-static_assert(_countof(kCrosshairHubMenuItems) == 6 && _countof(kCrosshairHubMenuItems) <= kMenuItemsPerPage,
-	"crosshair hub settings must stay within one numbered page");
-
 enum class HelpDebugMenuAction : unsigned char { ToggleDebugLog, OpenDisclaimer, OpenDeveloperUrl, OpenOpenSourceUrl };
 struct HelpDebugMenuItem { HelpDebugMenuAction action; };
 static constexpr HelpDebugMenuItem kHelpDebugMenuItems[] = {
@@ -15200,65 +15077,6 @@ static constexpr LocalCharacterHubMenuItem kLocalCharacterHubMenuItems[] = {
 };
 static_assert(_countof(kLocalCharacterHubMenuItems) == 2 && _countof(kLocalCharacterHubMenuItems) <= kMenuItemsPerPage,
 	"local character hub settings must stay within one numbered page");
-
-enum class StaticCrosshairMenuAction : unsigned char {
-	Toggle, CycleStyle, CycleColor, CycleSize, CycleLength, CycleGap, CycleThick, CycleDot, CycleOutline,
-	ResetStyle, AdjustAlpha,
-};
-struct StaticCrosshairMenuItem { StaticCrosshairMenuAction action; };
-static constexpr StaticCrosshairMenuItem kStaticCrosshairMenuItems[] = {
-	{StaticCrosshairMenuAction::Toggle}, {StaticCrosshairMenuAction::CycleStyle},
-	{StaticCrosshairMenuAction::CycleColor}, {StaticCrosshairMenuAction::CycleSize},
-	{StaticCrosshairMenuAction::CycleLength}, {StaticCrosshairMenuAction::CycleGap},
-	{StaticCrosshairMenuAction::CycleThick}, {StaticCrosshairMenuAction::CycleDot},
-	{StaticCrosshairMenuAction::CycleOutline},
-	{StaticCrosshairMenuAction::AdjustAlpha}, {StaticCrosshairMenuAction::ResetStyle},
-};
-static_assert(_countof(kStaticCrosshairMenuItems) == 11, "static crosshair is a full page plus opacity and reset");
-static_assert(kStaticCrosshairMenuItems[9].action == StaticCrosshairMenuAction::AdjustAlpha
-	&& kStaticCrosshairMenuItems[10].action == StaticCrosshairMenuAction::ResetStyle,
-	"static crosshair page 2 is opacity then reset");
-static constexpr bool StaticCrosshairAdjustable(StaticCrosshairMenuAction action) {
-	return action != StaticCrosshairMenuAction::Toggle && action != StaticCrosshairMenuAction::ResetStyle;
-}
-static const StaticCrosshairMenuItem* StaticCrosshairMenuItemAt(int subpage, int digit) {
-	const int index = subpage * kMenuItemsPerPage + digit - 1;
-	if (digit < 1 || index < 0 || index >= (int)_countof(kStaticCrosshairMenuItems)) return nullptr;
-	return &kStaticCrosshairMenuItems[index];
-}
-static int StaticCrosshairActiveSel() {
-	const int total = (int)_countof(kStaticCrosshairMenuItems);
-	const int begin = g_menuSub * kMenuItemsPerPage;
-	int end = begin + kMenuItemsPerPage;
-	if (end > total) end = total;
-	if (g_staticXhairSel >= begin && g_staticXhairSel < end
-		&& StaticCrosshairAdjustable(kStaticCrosshairMenuItems[g_staticXhairSel].action))
-		return g_staticXhairSel;
-	for (int i = begin; i < end; ++i)
-		if (StaticCrosshairAdjustable(kStaticCrosshairMenuItems[i].action)) return i;
-	return -1;
-}
-
-enum class RingCrosshairMenuAction : unsigned char {
-	Toggle, CycleColor, CycleMode, CycleAlpha, ToggleGunDebugSpread,
-};
-struct RingCrosshairMenuItem { RingCrosshairMenuAction action; };
-static constexpr RingCrosshairMenuItem kRingCrosshairMenuItems[] = {
-	{RingCrosshairMenuAction::Toggle}, {RingCrosshairMenuAction::CycleColor},
-	{RingCrosshairMenuAction::CycleMode}, {RingCrosshairMenuAction::CycleAlpha},
-	{RingCrosshairMenuAction::ToggleGunDebugSpread},
-};
-static_assert(_countof(kRingCrosshairMenuItems) == 5 && _countof(kRingCrosshairMenuItems) <= kMenuItemsPerPage,
-	"ring crosshair settings must stay within one numbered page");
-
-enum class TextureCrosshairMenuAction : unsigned char { Toggle, CycleMaterial, ToggleFullScreen, CycleSize };
-struct TextureCrosshairMenuItem { TextureCrosshairMenuAction action; };
-static constexpr TextureCrosshairMenuItem kTextureCrosshairMenuItems[] = {
-	{TextureCrosshairMenuAction::Toggle}, {TextureCrosshairMenuAction::CycleMaterial},
-	{TextureCrosshairMenuAction::ToggleFullScreen}, {TextureCrosshairMenuAction::CycleSize},
-};
-static_assert(_countof(kTextureCrosshairMenuItems) == 4 && _countof(kTextureCrosshairMenuItems) <= kMenuItemsPerPage,
-	"texture crosshair settings must stay within one numbered page");
 
 enum class BackgroundEngineMenuAction : unsigned char {
 	ToggleEnabled, CycleBackground, CycleFit, AdjustVolume, ToggleRandomStart, CycleMp4Advance, ReloadList,
@@ -15862,71 +15680,6 @@ static bool* ParryFlashMenuValue(ParryFlashMenuAction action) {
 	return nullptr;
 }
 
-enum class MenuStyleAction : unsigned char {
-	SetLanguage,
-	CycleSize,
-	CycleAlignX,
-	CycleAlignY,
-	CycleBackgroundAlpha,
-	CycleBackground,
-	CycleTextColor,
-	CycleTitleColor,
-	CycleFont,
-	ToggleForceBind,
-	ToggleOutline,
-	ToggleKbListSection,
-};
-struct MenuStyleItem {
-	UiId labelId;
-	const wchar_t* label;
-	MenuStyleAction action;
-};
-static constexpr MenuStyleItem kMenuStyleItems[] = {
-	{UiId::LanguageMenuLabel, L"[1] 语言【%s】", MenuStyleAction::SetLanguage},
-	{UiId::Text_545dbefe, L"[2] 整体大小 【%d%%】", MenuStyleAction::CycleSize},
-	{UiId::Text_c41e4dcc, L"[3] 左右位置 【%s】", MenuStyleAction::CycleAlignX},
-	{UiId::Text_69a9d1c1, L"[4] 上下位置 【%s】", MenuStyleAction::CycleAlignY},
-	{UiId::Text_4664d620, L"[5] 背景透明度 【%d%%】  也可按 - / = 调节", MenuStyleAction::CycleBackgroundAlpha},
-	{UiId::Text_0cd679d5, L"[6] 背景颜色 【%s】", MenuStyleAction::CycleBackground},
-	{UiId::Text_02c5ec29, L"[7] 文字颜色 【%s】", MenuStyleAction::CycleTextColor},
-	{UiId::Text_5d6bc90f, L"[8] 标题颜色 【%s】", MenuStyleAction::CycleTitleColor},
-	{UiId::Text_4777ba0b, L"[9] 字号 【%d】", MenuStyleAction::CycleFont},
-	{UiId::Text_8fc84c54, L"[1] 强制绑定 Skeeto 菜单到 [ %s", MenuStyleAction::ToggleForceBind},
-	{UiId::Text_a7bced81, L"[2] 文字描边 %s", MenuStyleAction::ToggleOutline},
-	{UiId::KbListSectionToggle, L"[3] 编辑按键列表加入 Skeeto 分区 %s", MenuStyleAction::ToggleKbListSection},
-};
-static constexpr int MenuStyleItemCount() {
-	return static_cast<int>(sizeof(kMenuStyleItems) / sizeof(kMenuStyleItems[0]));
-}
-static constexpr int MenuStylePageCount() {
-	return (MenuStyleItemCount() + kMenuItemsPerPage - 1) / kMenuItemsPerPage;
-}
-static constexpr bool MenuStyleMenuItemsValid() {
-	return MenuStyleItemCount() == 12 && MenuStylePageCount() == 2
-		&& kMenuStyleItems[0].action == MenuStyleAction::SetLanguage
-		&& kMenuStyleItems[1].action == MenuStyleAction::CycleSize
-		&& kMenuStyleItems[2].action == MenuStyleAction::CycleAlignX
-		&& kMenuStyleItems[3].action == MenuStyleAction::CycleAlignY
-		&& kMenuStyleItems[4].action == MenuStyleAction::CycleBackgroundAlpha
-		&& kMenuStyleItems[5].action == MenuStyleAction::CycleBackground
-		&& kMenuStyleItems[6].action == MenuStyleAction::CycleTextColor
-		&& kMenuStyleItems[7].action == MenuStyleAction::CycleTitleColor
-		&& kMenuStyleItems[8].action == MenuStyleAction::CycleFont
-		&& kMenuStyleItems[9].action == MenuStyleAction::ToggleForceBind
-		&& kMenuStyleItems[10].action == MenuStyleAction::ToggleOutline
-		&& kMenuStyleItems[11].action == MenuStyleAction::ToggleKbListSection;
-}
-static_assert(MenuStyleMenuItemsValid(), "menu style row order or pagination needs review");
-static const MenuStyleItem* MenuStyleItemAt(int subpage, int digit) {
-	if (subpage < 0 || digit < 1 || digit > kMenuItemsPerPage) return nullptr;
-	const int index = subpage * kMenuItemsPerPage + digit - 1;
-	return index >= 0 && index < MenuStyleItemCount() ? &kMenuStyleItems[index] : nullptr;
-}
-static const wchar_t* MenuStyleMenuLabel(int subpage, int digit) {
-	const MenuStyleItem* item = MenuStyleItemAt(subpage, digit);
-	return item ? UiText(item->labelId, item->label) : L"";
-}
-
 enum class LocalDebugMenuAction : unsigned char {
 	ToggleNoise,
 	ToggleSpawnAreas,
@@ -16516,6 +16269,8 @@ void ClampUpgradeAmmoHud();
 
 #define SKEETO_CLIENT_RUNTIME_MENU_IDS 1
 #include "skeeto_combat_visual_menu.h"
+#include "skeeto_menu_shell_pages.h"
+#include "skeeto_xhair_menu.h"
 #undef SKEETO_CLIENT_RUNTIME_MENU_IDS
 
 static int MenuPageSubCount(int page) {
@@ -16526,7 +16281,7 @@ static int MenuPageSubCount(int page) {
 	case kMenuPageViewModel: return ViewModelMenuPageCount();
 	case kMenuPageFastLoad: return MenuPageCountForItems(_countof(kFastLoadMenuItems));
 	case kMenuPageFastLoadExperiments: return MenuPageCountForItems(_countof(kFastLoadExperimentItems));
-	case kMenuPageRoot: return MenuRootPageCount(); // 根菜单项数与分页、数字键共用 kMenuRootItems
+	case kMenuPageRoot: return MenuShellRootPageCount();
 	case kMenuPageNavigation: return MenuPageCountForItems(NavCategoryItemCount());
 	case kMenuPageNavDisplay: return NavMenuPageCount(page);
 	case kMenuPageNavRoute: return MenuPageCountForItems(NavMenuPageRows(page, 0));
@@ -16538,7 +16293,7 @@ static int MenuPageSubCount(int page) {
 	case kMenuPageOverlayAmmo: case kMenuPageOverlayReload: case kMenuPageOverlayFireGate:
 		return MenuPageCountForItems(OverlayHudEditMenuItemCountForPage(page));
 	case kMenuPageHitFeedback: return HitFeedbackMenuPageCount(); // 由命中反馈顺序表推导 9+3
-	case kMenuPageMenuStyle: return MenuStylePageCount(); // 样式与快捷键行数推导 9+3
+	case kMenuPageMenuStyle: return MenuShellStylePageCount();
 	case kMenuPageSafeMusicList: return MenuPageCountForItems(SafeMusicCatalog().count);
 	case kMenuPageLastMusic: return MenuPageCountForItems(SinglePageMenuItemCount(kLastMusicMenuItems));
 	case kMenuPageSafeMusic: return MenuPageCountForItems(SinglePageMenuItemCount(kSafeMusicMenuItems));
@@ -16640,6 +16395,11 @@ static void MenuSubTurn(int delta) {
 }
 
 #include "skeeto_menu_discovery_host.h"
+#include "skeeto_menu_shell_pages.h"
+
+bool MenuShellDiscoveryRequest(bool newSearch) {
+	return MenuDiscoveryRequest(newSearch);
+}
 
 static const wchar_t* BackgroundFitNameW(int fit) {
 	switch (fit) {
@@ -16661,11 +16421,6 @@ static void BackgroundCurrentNameW(wchar_t* out, int cap) {
 	int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, name, -1, out, cap);
 	if (n <= 0) MultiByteToWideChar(CP_ACP, 0, name, -1, out, cap);
 	out[cap - 1] = 0;
-}
-
-static void MenuAppendAdjust(wchar_t* buf, int cap) {
-	if (!buf || cap < 8 || !buf[0]) return;
-	wcsncat_s(buf, cap, UiText(UiId::TextXhairAdjustMark, L"  - / + 调节"), _TRUNCATE);
 }
 
 #define SKEETO_CLIENT_RUNTIME_MENU_IDS 1
@@ -16847,76 +16602,7 @@ static void MenuPaintEngine() {
 		if (MenuDiscoveryPage(g_menuPage)) {
 			MenuDiscoveryPaint(line,rule,footerNav,pageNav,cTitle,cText,cHint,cAccent);
 		} else if (g_menuPage == kMenuPageRoot) {
-			const int subN = MenuPageSubCount(0);
-			auto homeFooter = [&]() {
-				if (g_menuLayoutDry) {
-					MenuNoteTextDesign(14, UiText(UiId::Text_402e6a02, L"[0] 关闭"));
-					return;
-				}
-				const int fy = g_menuFrameDesignH - MenuFooterReserve() + 6;
-				const wchar_t* ft = (g_menuSub == 0)
-					? UiText(UiId::Text_0485820e, L"[0] 关闭    [/Esc 关闭")
-					: UiText(UiId::Text_7ddb0a2b, L"[0] 返回    [/Esc 关闭");
-				SurfText(MenuSx(14), MenuSy(fy), cAccent, ft);
-			};
-			const int rh = MenuDesignLineH() + 6;
-			if (g_menuSub == 0) {
-				swprintf_s(buf, 192, L"Skeeto  v%s", SKEETO_VERSION_W);
-				line(10, cTitle, buf);
-				rule();
-				for (int row = 0; row < kMenuRootItemsPerPage; ++row) {
-					const MenuRootItem* item = MenuRootItemAt(g_menuSub, row + 1);
-					if (!item) break;
-					wchar_t text[192]{};
-					wcsncpy_s(text, _countof(text), UiText(item->labelId, item->fallback), _TRUNCATE);
-					MenuRenumberItem(text, _countof(text), row + 1);
-					const int y = 52 + row * rh;
-					if (item->targetPage == kMenuPageCustomHudHub && g_optPauseSampling) {
-						swprintf_s(buf, 192, L"%s %s", text, UiText(UiId::HudPausedSuffix, L"（已暂停）"));
-						line(y, RGB(255, 205, 72), buf);
-					} else {
-						line(y, cText, text);
-					}
-				}
-			} else {
-				swprintf_s(buf, 192, L"Skeeto (%d/%d)  v%s", g_menuSub + 1, subN, SKEETO_VERSION_W);
-				line(10, cTitle, buf);
-				rule();
-				const int first = g_menuSub * kMenuRootItemsPerPage;
-				for (int row = 0; row < kMenuRootItemsPerPage && first + row < MenuRootItemCount(); ++row) {
-					const MenuRootItem& item = kMenuRootItems[first + row];
-					wchar_t text[192]{};
-					wcsncpy_s(text, _countof(text), UiText(item.labelId, item.fallback), _TRUNCATE);
-					MenuRenumberItem(text, _countof(text), row + 1);
-					line(52 + row * rh, cText, text);
-				}
-			}
-			if (subN > 1) {
-				MenuNoteBottom(g_menuContentBottom + MenuDesignLineH() + 10);
-				if (!g_menuLayoutDry) {
-					wchar_t tip[96]{};
-					if (g_menuSub <= 0)
-						wcsncpy(tip, UiText(UiId::Text_b825dd88, L"→ 下一页（→键）"), 95);
-					else if (g_menuSub + 1 < subN)
-						wcsncpy(tip, UiText(UiId::CrashGuardHomeNav, L"← 上一页    → 下一页"), 95);
-					else
-						wcsncpy(tip, UiText(UiId::Text_465c2dbc, L"← 上一页（←键）"), 95);
-					tip[95] = 0;
-					static unsigned long s_homeTipFont = 0;
-					static int s_homeTipFontEpoch = 0;
-					const unsigned long useFont = MenuOutlineTipFont(&s_homeTipFont, &s_homeTipFontEpoch);
-					const int tipY = MenuSy(g_menuFrameDesignH - MenuFooterReserve() - MenuDesignLineH());
-					const int tipX = MenuSx(14);
-					const int tipMaxR = MenuSx(MenuFrameDesignW() - 14);
-					int tipW = SurfTextWFont(useFont, tip);
-					int drawX = tipX;
-					if (drawX + tipW > tipMaxR)
-						drawX = tipMaxR - tipW;
-					if (drawX < tipX) drawX = tipX;
-					SurfTextAt(useFont, drawX, tipY, RGB(255, 56, 56), tip);
-				}
-			}
-			homeFooter();
+			MenuShellRootPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cAccent);
 		} else if (g_menuPage == kMenuPageCrashGuard) {
 			line(10, cTitle, UiText(UiId::CrashGuardTitle, L"防闪退功能集成")); rule();
 			int y = 52;
@@ -19194,354 +18880,15 @@ static void MenuPaintEngine() {
 			}
 			footerNav();
 		} else if (g_menuPage == kMenuPageCrosshairHub) {
-			swprintf_s(buf, 192, UiText(UiId::Text_2c98cb14, L"切换准星  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			for (int i = 0; i < SinglePageMenuItemCount(kCrosshairHubMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kCrosshairHubMenuItems[i].action) {
-				case CrosshairHubMenuAction::ToggleHideAll:
-					swprintf_s(buf, 192, UiText(UiId::Text_58228105, L"[1] 关闭所有 Skeeto 准星 %s"), onoff(g_xhairSettings.hideAll));
-					rowColor = col(g_xhairSettings.hideAll);
-					break;
-				case CrosshairHubMenuAction::OpenStatic:
-					swprintf_s(buf, 192, UiText(UiId::Text_0d802337, L"[2] 静态准星 【进入设置】 %s"), onoff(g_xhairSettings.enabled));
-					break;
-				case CrosshairHubMenuAction::OpenRing:
-					swprintf_s(buf, 192, UiText(UiId::Text_94fa4530, L"[3] 动态准星 【进入设置】 %s"), onoff(g_xhairSettings.ringEnabled));
-					break;
-				case CrosshairHubMenuAction::OpenTexture:
-					swprintf_s(buf, 192, UiText(UiId::Text_c1cf0221, L"[4] 贴图准星 【进入设置】 %s"), onoff(g_xhairSettings.textureEnabled));
-					break;
-				case CrosshairHubMenuAction::OpenThirdPerson:
-					swprintf_s(buf, 192, UiText(UiId::TextXhairTpRow, L"[5] 第三人称准星 【进入设置】 %s"), onoff(g_xhairSettings.thirdPersonEnabled));
-					break;
-				case CrosshairHubMenuAction::ToggleHideOnReach:
-					swprintf_s(buf, 192, UiText(UiId::XhairHideOnReach, L"[6] 伸手动画时隐藏 Skeeto 准星 %s"), onoff(g_xhairSettings.hideOnReach));
-					rowColor = col(g_xhairSettings.hideOnReach);
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh;
-				switch (kCrosshairHubMenuItems[i].action) {
-				case CrosshairHubMenuAction::ToggleHideAll:
-					line(y, RGB(255, 205, 72), UiText(UiId::Text_35c8efd7, L"    不改变三类准星的开关状态；控制台指令：skeeto_xhair_toggle"));
-					y += lh;
-					break;
-				case CrosshairHubMenuAction::OpenStatic:
-					line(y, cMuted, UiText(UiId::Text_bd47adde, L"    外置叠加层瞄准准星"));
-					y += lh;
-					break;
-				case CrosshairHubMenuAction::OpenRing:
-					line(y, cMuted, UiText(UiId::Text_ce05d245, L"    引擎散布圈"));
-					y += lh;
-					break;
-				case CrosshairHubMenuAction::OpenTexture:
-					line(y, cMuted, UiText(UiId::Text_dcd1eede, L"    VTF贴图，兼容工坊 / DIY"));
-					y += lh;
-					break;
-				case CrosshairHubMenuAction::OpenThirdPerson:
-					y = SurfWrapDesign(y, cHint, UiText(UiId::TextXhairTpHint, L"    按 5 进入子页：开关、样式、颜色、大小；与上面的动态准星互相独立"), MenuHintGap());
-					break;
-				case CrosshairHubMenuAction::ToggleHideOnReach:
-					y = SurfWrapDesign(y, cHint, UiText(UiId::XhairHideOnReachHint, L"    仅支持引擎自动触发的伸手（捡物、扶起倒地队友）。不支持 Necola/L4N/模组主动检视。结束后约 100ms 恢复。默认关。"), MenuHintGap());
-					break;
-				default:
-					break;
-				}
-			}
-			footerNav();
+			XhairHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col);
 		} else if (g_menuPage == kMenuPageStaticCrosshair) {
-			swprintf_s(buf, 192, UiText(UiId::Text_ac7558ba, L"静态准星 (%d/%d)  v%s"),
-				g_menuSub + 1, MenuPageSubCount(kMenuPageStaticCrosshair), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			const XhairTune& xt = XhairT();
-			const int active = StaticCrosshairActiveSel();
-			if (g_menuSub == 0) {
-				for (int i = 0; i < kMenuItemsPerPage; ++i) {
-					const int digit = i + 1;
-					const StaticCrosshairMenuAction action = kStaticCrosshairMenuItems[i].action;
-					COLORREF rowColor = cText;
-					switch (action) {
-					case StaticCrosshairMenuAction::Toggle:
-						swprintf_s(buf, 192, UiText(UiId::Text_aed6a59e, L"[1] 静态准星 %s"), onoff(g_xhairSettings.enabled));
-						rowColor = col(g_xhairSettings.enabled);
-						break;
-					case StaticCrosshairMenuAction::CycleStyle:
-						swprintf_s(buf, 192, UiText(UiId::Text_011e1a66, L"[2] 样式 【%s】"), XhairStyleName());
-						break;
-					case StaticCrosshairMenuAction::CycleColor:
-						swprintf_s(buf, 192, UiText(UiId::Text_5a9428d1, L"[3] 颜色 【%s】"), kXhairColorNames[xt.color]);
-						rowColor = kXhairColorRgb[xt.color];
-						break;
-					case StaticCrosshairMenuAction::CycleSize:
-						swprintf_s(buf, 192, UiText(UiId::Text_5b90cefa, L"[4] 整体大小 【%d%%】"), xt.size);
-						rowColor = RGB(180, 220, 255);
-						break;
-					case StaticCrosshairMenuAction::CycleLength:
-						swprintf_s(buf, 192, UiText(UiId::Text_c99fa85b, L"[5] 长度 【%d】"), xt.length);
-						break;
-					case StaticCrosshairMenuAction::CycleGap:
-						swprintf_s(buf, 192, UiText(UiId::Text_b46e7957, L"[6] 间隙 【%d】"), xt.gap);
-						break;
-					case StaticCrosshairMenuAction::CycleThick:
-						swprintf_s(buf, 192, UiText(UiId::Text_0d357998, L"[7] 粗细 【%d】"), xt.thick);
-						break;
-					case StaticCrosshairMenuAction::CycleDot:
-						swprintf_s(buf, 192, UiText(UiId::Text_f653934a, L"[8] 中心点 【%s%d】"),
-							xt.dot <= 0 ? UiText(UiId::Text_e9ec4fe7, L"关 ") : L"", xt.dot);
-						break;
-					case StaticCrosshairMenuAction::CycleOutline:
-						swprintf_s(buf, 192, UiText(UiId::Text_bd3375ef, L"[9] 描边 【%s%d】"),
-							xt.outline <= 0 ? UiText(UiId::Text_e9ec4fe7, L"关 ") : L"", xt.outline);
-						break;
-					default:
-						buf[0] = L'\0';
-						rowColor = cMuted;
-						break;
-					}
-					if (StaticCrosshairAdjustable(action)) {
-						MenuAppendAdjust(buf, 192);
-						if (i == active && action != StaticCrosshairMenuAction::CycleColor) rowColor = cAdjust;
-					}
-					MenuRenumberItem(buf, _countof(buf), digit);
-					linePicked(y, rowColor, buf, action == StaticCrosshairMenuAction::CycleColor && i == active);
-					y += lh + 2;
-					if (action == StaticCrosshairMenuAction::Toggle) {
-						y = SurfWrapDesign(y, cHint, UiText(UiId::Text_f04d3d3e, L"    外置叠加层绘制，用来瞄准，可与其他模块同时开"), MenuHintGap());
-						y = SurfWrapDesign(y, RGB(255, 80, 80),
-							UiText(UiId::Text_fcaa5e5d, L"    全屏模式可能不会生效，建议采用无边框窗口游玩"), MenuHintGap());
-					} else if (action == StaticCrosshairMenuAction::CycleSize) {
-						y = SurfWrapDesign(y, cHint, UiText(UiId::Text_7b43ffd4, L"    会根据游戏分辨率自适应大小"), MenuHintGap());
-					}
-				}
-			} else if (g_menuSub == 1) {
-				swprintf_s(buf, 192, UiText(UiId::Text_7ebc9656, L"[1] 透明度 【%d%%】"), xt.alpha);
-				MenuAppendAdjust(buf, 192);
-				MenuRenumberItem(buf, _countof(buf), 1);
-				line(y, active == kMenuItemsPerPage ? cAdjust : RGB(180, 220, 255), buf);
-				y += lh + 2;
-				wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_5e98c394, L"[2] 重置静态准星参数（仅当前样式）"), _TRUNCATE);
-				MenuRenumberItem(buf, _countof(buf), 2);
-				line(y, cText, buf);
-			}
-			footerNav();
+			XhairStaticMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col, linePicked);
 		} else if (g_menuPage == kMenuPageRingCrosshair) {
-			swprintf_s(buf, 192, UiText(UiId::Text_d83f10f4, L"动态准星  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			for (int i = 0; i < SinglePageMenuItemCount(kRingCrosshairMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kRingCrosshairMenuItems[i].action) {
-				case RingCrosshairMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(UiId::Text_e04e43c1, L"[1] 动态准星 %s"), onoff(g_xhairSettings.ringEnabled));
-					rowColor = col(g_xhairSettings.ringEnabled);
-					break;
-				case RingCrosshairMenuAction::CycleColor: {
-					const int rc = (g_xhairSettings.ringColor >= 0 && g_xhairSettings.ringColor < kXhairColorCount) ? g_xhairSettings.ringColor : 1;
-					swprintf_s(buf, 192, UiText(UiId::Text_8d76a889, L"[2] 颜色 【%s】"), kXhairColorNames[rc]);
-					rowColor = kXhairColorRgb[rc];
-					break;
-				}
-				case RingCrosshairMenuAction::CycleMode:
-					swprintf_s(buf, 192, UiText(UiId::Text_eed6ce6f, L"[3] 范围 【%s】"), XhairRingModeName());
-					break;
-				case RingCrosshairMenuAction::CycleAlpha:
-					swprintf_s(buf, 192, UiText(UiId::Text_5931784e, L"[4] 透明度 【%d%%】"), g_xhairSettings.ringAlpha);
-					rowColor = RGB(180, 220, 255);
-					break;
-				case RingCrosshairMenuAction::ToggleGunDebugSpread:
-					swprintf_s(buf, 192, UiText(UiId::Text_6bcb8876, L"[5] 枪械散布调试 %s"), onoff(g_optGunDebugSpread));
-					rowColor = col(g_optGunDebugSpread);
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				{
-					const RingCrosshairMenuAction ringAction = kRingCrosshairMenuItems[i].action;
-					if (ringAction == RingCrosshairMenuAction::CycleColor
-						|| ringAction == RingCrosshairMenuAction::CycleMode
-						|| ringAction == RingCrosshairMenuAction::CycleAlpha) {
-						MenuAppendAdjust(buf, 192);
-						if (g_ringXhairSel == i && ringAction != RingCrosshairMenuAction::CycleColor) rowColor = cAdjust;
-					}
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				linePicked(y, rowColor, buf, kRingCrosshairMenuItems[i].action == RingCrosshairMenuAction::CycleColor && g_ringXhairSel == i);
-				y += lh + 4;
-				switch (kRingCrosshairMenuItems[i].action) {
-				case RingCrosshairMenuAction::Toggle:
-					y = SurfWrapDesign(y - 4, cHint, UiText(UiId::Text_21329731, L"    内置引擎层，用来判断散布"), MenuHintGap());
-					y = SurfWrapDesign(y, cHint, UiText(UiId::Text_e866349b, L"    建议把原版十字线透明度调到 0（控制台 cl_crosshair_alpha 0）"), MenuHintGap());
-					break;
-				case RingCrosshairMenuAction::ToggleGunDebugSpread:
-					y = SurfWrapDesign(y - 4, cHint, UiText(UiId::Text_813fbba1, L"    开枪后在控制台观察 spread / avg / max 输出"), MenuHintGap());
-					y = SurfWrapDesign(y, cHint, UiText(UiId::Text_4dc365f8, L"    用于临时测试枪械实际散布，关闭后恢复原值"), MenuHintGap());
-					break;
-				default:
-					break;
-				}
-			}
-			footerNav();
+			XhairRingMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col, linePicked);
 		} else if (g_menuPage == kMenuPageTextureCrosshair) {
-			swprintf_s(buf, 192, UiText(UiId::Text_0ab934ba, L"贴图准星  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			y = SurfWrapDesign(y, cHint, UiText(UiId::Text_266fd4b0, L"    与工坊现有所有准星mod都兼容，也可自行DIY新增"), MenuHintGap());
-			for (int i = 0; i < SinglePageMenuItemCount(kTextureCrosshairMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kTextureCrosshairMenuItems[i].action) {
-				case TextureCrosshairMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(UiId::Text_ff458f9b, L"[1] 贴图准星 %s"), onoff(g_xhairSettings.textureEnabled));
-					rowColor = col(g_xhairSettings.textureEnabled);
-					break;
-				case TextureCrosshairMenuAction::CycleMaterial: {
-					wchar_t matW[64]{};
-					const char* m = g_xhairSettings.textureMaterial;
-					const char* slash = strrchr(m, '/');
-					MultiByteToWideChar(CP_UTF8, 0, slash ? slash + 1 : m, -1, matW, 64);
-					if (!m[0]) wcsncpy_s(matW, UiText(UiId::NoSelection, L"(未选)"), _TRUNCATE);
-					swprintf_s(buf, 192, UiText(UiId::Text_77999777, L"[2] 材质 【%s】"), matW);
-					rowColor = g_xhairSettings.textureEnabled ? RGB(50, 255, 200) : cMuted;
-					break;
-				}
-				case TextureCrosshairMenuAction::ToggleFullScreen:
-					swprintf_s(buf, 192, UiText(UiId::Text_90ff8d18, L"[3] 铺满屏幕 %s"), onoff(g_xhairSettings.textureFullscreen));
-					rowColor = g_xhairSettings.textureEnabled ? col(g_xhairSettings.textureFullscreen) : cMuted;
-					break;
-				case TextureCrosshairMenuAction::CycleSize:
-					if (g_xhairSettings.textureFullscreen)
-						swprintf_s(buf, 192, UiText(UiId::Text_f80f9008, L"[4] 大小 【全屏时无效】"));
-					else
-						swprintf_s(buf, 192, UiText(UiId::Text_8e0efa9b, L"[4] 大小 【%d】"), g_xhairSettings.textureSize);
-					rowColor = (g_xhairSettings.textureEnabled && !g_xhairSettings.textureFullscreen) ? RGB(180, 220, 255) : cMuted;
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				{
-					const TextureCrosshairMenuAction texAction = kTextureCrosshairMenuItems[i].action;
-					const bool texAdjust = texAction == TextureCrosshairMenuAction::CycleMaterial
-						|| (texAction == TextureCrosshairMenuAction::CycleSize && !g_xhairSettings.textureFullscreen);
-					if (texAdjust) {
-						MenuAppendAdjust(buf, 192);
-						if (g_texXhairSel == i) rowColor = cAdjust;
-					}
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh + 4;
-			}
-			y = SurfWrapDesign(y, cMuted,
-				UiText(UiId::Text_eda9d43f, L"    不依赖HUD的res文件，只需要把vmt/vtf放到 materials/skeeto/xhair/（松散或 VPK 均可）。同时开静态准星时，静态会画在贴图上面。"), MenuHintGap());
-			footerNav();
+			XhairTextureMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 		} else if (g_menuPage == kMenuPageMenuStyle) {
-			swprintf_s(buf, 192, UiText(UiId::Text_e519913f, L"菜单样式 (%d/%d)  v%s"), g_menuSub + 1,
-				MenuPageSubCount(4), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			if (g_menuSub == 1) {
-				swprintf_s(buf, 192, MenuStyleMenuLabel(1, 1), onoff(g_optForceMenuBind));
-				MenuRenumberItem(buf, _countof(buf), 1);
-				line(72, col(g_optForceMenuBind), buf);
-				line(104, cHint, UiText(UiId::Text_90cb0481, L"    开启时首次启动会自动执行 bind [ skeeto_menu；关闭后不再占用 [ 键。仍可使用 skeeto_menu 指令或自行 bind。"));
-				swprintf_s(buf, 192, MenuStyleMenuLabel(1, 2), onoff(g_uiOutline != 0));
-				MenuRenumberItem(buf, _countof(buf), 2);
-				line(136, col(g_uiOutline != 0), buf);
-				swprintf_s(buf, 192, MenuStyleMenuLabel(1, 3),
-					onoff(g_optKbListSection));
-				MenuRenumberItem(buf, _countof(buf), 3);
-				line(168, col(g_optKbListSection), buf);
-				line(188, RGB(255, 86, 72), UiText(UiId::KbListSectionConflict, L"    与语音表单 MOD 的 kb_act.lst 冲突时，追加项可能不可见。"));
-				SurfWrapDesign(218, cHint, UiText(UiId::KbListSectionHint,
-					L"    在「选项 > 键盘/鼠标 > 编辑按键」列表里加入 Skeeto 常用指令（小地图导航、TAB 面板、聚光灯夜视仪、隐藏 HUD 等），排在 L4N 分区之后、原版条目之前，不改原版文件。重新打开选项窗口后生效；关闭即移除。"), MenuHintGap());
-			} else {
-				swprintf_s(buf, 192, MenuStyleMenuLabel(0, 1),
-					g_uiLang == 1 ? UiText(UiId::LanguageChinese, L"中文") :
-					(g_uiLang == 2 ? UiText(UiId::LanguageEnglish, L"英文") : UiText(UiId::LanguageAuto, L"自动")));
-				MenuRenumberItem(buf, _countof(buf), 1);
-				line(48, cText, buf);
-				line(68, cSection, UiText(UiId::Text_45346acf, L"—— 布局 ——"));
-				swprintf_s(buf, 192, MenuStyleMenuLabel(0, 2), g_uiSizePct);
-				MenuRenumberItem(buf, _countof(buf), 2);
-				line(92, RGB(180, 220, 255), buf);
-				line(112, cHint, UiText(UiId::Text_c435498d, L"    在分辨率自适应之后再缩放"));
-				swprintf_s(buf, 192, MenuStyleMenuLabel(0, 3), kUiAlignXNames[g_uiAlignX]);
-				MenuRenumberItem(buf, _countof(buf), 3);
-				line(136, cText, buf);
-				swprintf_s(buf, 192, MenuStyleMenuLabel(0, 4), kUiAlignYNames[g_uiAlignY]);
-				MenuRenumberItem(buf, _countof(buf), 4);
-				line(156, cText, buf);
-				line(188, cSection, UiText(UiId::Text_ea3973b9, L"—— 样式 ——"));
-				swprintf_s(buf, 192, MenuStyleMenuLabel(0, 5), g_uiBgAlpha);
-				MenuRenumberItem(buf, _countof(buf), 5);
-				line(212, cAdjust, buf);
-				swprintf_s(buf, 192, MenuStyleMenuLabel(0, 6), kUiBgNames[g_uiBg]);
-				MenuRenumberItem(buf, _countof(buf), 6);
-				line(232, cText, buf);
-				{
-					const int tw = SurfTextW(buf);
-					const int fh = g_menuFontTall > 0 ? g_menuFontTall : 18;
-					const int box = (int)(28 * g_menuScale + 0.5f);
-					const int boxH = fh > 8 ? fh - 4 : fh;
-					if (!g_menuLayoutDry) {
-						SurfColorSwatch(
-							MenuSx(14) + tw + (int)(10 * g_menuScale + 0.5f),
-							MenuSy(232) + 2,
-							box, boxH, UiBgRgb());
-					}
-				}
-				swprintf_s(buf, 192, MenuStyleMenuLabel(0, 7), kUiTextNames[g_uiText]);
-				MenuRenumberItem(buf, _countof(buf), 7);
-				line(252, cText, buf);
-				swprintf_s(buf, 192, MenuStyleMenuLabel(0, 8), kUiTitleNames[g_uiTitle]);
-				MenuRenumberItem(buf, _countof(buf), 8);
-				line(272, cTitle, buf);
-				swprintf_s(buf, 192, MenuStyleMenuLabel(0, 9), g_uiFont);
-				MenuRenumberItem(buf, _countof(buf), 9);
-				line(292, cText, buf);
-			}
-			// 与自定义 HUD 分页保持一致：只在绘制阶段创建一次大红提示字体。
-			if (MenuPageSubCount(4) > 1) {
-				MenuNoteBottom(g_menuContentBottom + MenuDesignLineH() + 10);
-				if (!g_menuLayoutDry) {
-					const wchar_t* tip = (g_menuSub <= 0)
-						? UiText(UiId::Text_b825dd88, L"→ 下一页（→键）") : UiText(UiId::Text_465c2dbc, L"← 上一页（←键）");
-					static unsigned long s_styleTipFont = 0;
-					static int s_styleTipFontEpoch = 0;
-					const unsigned long useFont = MenuOutlineTipFont(&s_styleTipFont, &s_styleTipFontEpoch);
-					const int tipY = MenuSy(g_menuFrameDesignH - MenuFooterReserve() - MenuDesignLineH());
-					const int tipX = MenuSx(14);
-					const int tipMaxR = MenuSx(MenuFrameDesignW() - 14);
-					const int tipW = SurfTextWFont(useFont, tip);
-					int drawX = tipX;
-					if (drawX + tipW > tipMaxR) drawX = tipMaxR - tipW;
-					if (drawX < tipX) drawX = tipX;
-					SurfTextAt(useFont, drawX, tipY, RGB(255, 56, 56), tip);
-				}
-			}
-			footerNav();
+			MenuShellStylePaint(line, rule, footerNav, cTitle, cText, cHint, cSection, cAdjust, onoff, col);
 		} else if (g_menuPage == kMenuPageElimHud) {
 			ElimHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
 		} else if (g_menuPage == kMenuPageElimLines) {
@@ -21034,46 +20381,7 @@ static void MenuPaintEngine() {
 			footerNav();
 		}
 		if (g_menuPage == kMenuPageXhairThirdPerson) {
-			swprintf_s(buf, 192, UiText(UiId::TextXhairTpPage, L"第三人称准星  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			y = SurfWrapDesign(y, cHint, UiText(UiId::TextXhairTpPageHint, L"    第三人称改用轻量射线静态瞄点，第一人称仍显示散布圈；与动态准星互相独立"), MenuHintGap());
-			for (int i = 0; i < XhairTpMenuCount(); ++i) {
-				const XhairTpMenuItem& item = kXhairTpMenuItems[i];
-				COLORREF color = cMuted;
-				buf[0] = 0;
-				switch (item.action) {
-				case XhairTpMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(item.id, item.text), onoff(g_xhairSettings.thirdPersonEnabled));
-					color = col(g_xhairSettings.thirdPersonEnabled);
-					break;
-				case XhairTpMenuAction::CycleStyle:
-					swprintf_s(buf, 192, UiText(item.id, item.text), XhairTpStyleName());
-					color = cText;
-					break;
-				case XhairTpMenuAction::CycleColor: {
-					const int tc = (g_xhairSettings.thirdPersonColor >= 0 && g_xhairSettings.thirdPersonColor < kXhairColorCount) ? g_xhairSettings.thirdPersonColor : 2;
-					swprintf_s(buf, 192, UiText(item.id, item.text), kXhairColorNames[tc]);
-					color = kXhairColorRgb[tc];
-					break;
-				}
-				case XhairTpMenuAction::CycleSize:
-					swprintf_s(buf, 192, UiText(item.id, item.text), g_xhairSettings.thirdPersonSize);
-					color = RGB(180, 220, 255);
-					break;
-				default:
-					break;
-				}
-				if (item.action != XhairTpMenuAction::Toggle) {
-					MenuAppendAdjust(buf, 192);
-					if (g_tpXhairSel == i && item.action != XhairTpMenuAction::CycleColor) color = cAdjust;
-				}
-				linePicked(y, color, buf, item.action == XhairTpMenuAction::CycleColor && g_tpXhairSel == i);
-				y += MenuDesignLineH();
-			}
-			y = SurfWrapDesign(y, cHint, UiText(UiId::TextXhairTpStyleHint, L"    样式与比例参照静态准星：十字 / 十字+点 / 点 / 四角"), MenuHintGap());
-			footerNav();
+			XhairTpMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col, linePicked);
 		}
 		if (g_menuPage == kMenuPageHoldSemiSetup) {
 			HoldSemiMenuPaint(line, rule, footerNav, cTitle, cText, cHint);
@@ -21287,18 +20595,14 @@ static void MenuAdjustSoundVolume(int delta);
 static void MenuAdjustAudioMixerAux(int delta);
 static void MenuAdjustFlashlightBrightness(int delta);
 static void MenuAdjustSupplyScan(int dir);
-static void MenuAdjustStaticCrosshair(int dir);
-static void MenuAdjustRingCrosshair(int dir);
-static void MenuAdjustTextureCrosshair(int dir);
-static void MenuAdjustThirdPersonCrosshair(int dir);
 static void MenuAdjustUiBgAlpha(int delta);
 static void MenuAdjustElimOffset(int delta);
 static void MenuAdjustElimFont(int delta);
 static void MenuAdjustClockFont(int delta);
 static void MenuAdjustSpeedFont(int delta);
 static void MenuAdjustTimerFont(int delta);
-static void XhairTick();
-static void XhairNotifyChanged();
+void XhairTick();
+void XhairNotifyChanged();
 static void XhairShutdown();
 
 static DWORD g_menuIgnoreOpenUntil = 0;
@@ -21367,11 +20671,8 @@ static void MenuAdjustCurrentPage(int dir) {
 		return;
 	}
 	if (g_menuPage == kMenuPageSupplyScan) { MenuAdjustSupplyScan(dir); return; }
-	if (g_menuPage == kMenuPageStaticCrosshair) { MenuAdjustStaticCrosshair(dir); return; }
-	if (g_menuPage == kMenuPageRingCrosshair) { MenuAdjustRingCrosshair(dir); return; }
-	if (g_menuPage == kMenuPageTextureCrosshair) { MenuAdjustTextureCrosshair(dir); return; }
-	if (g_menuPage == kMenuPageXhairThirdPerson) { MenuAdjustThirdPersonCrosshair(dir); return; }
-	if (g_menuPage == kMenuPageMenuStyle) { MenuAdjustUiBgAlpha(dir * kSfxVolStep); return; }
+	if (XhairMenuAdjust(dir)) return;
+	if (g_menuPage == kMenuPageMenuStyle) { MenuShellStyleAdjustAlpha(dir * kSfxVolStep); return; }
 	if (const auto* page = OverlayHudRootMenuItemForPage(g_menuPage)) {
 		const auto& placement = page->placement;
 		const auto& range = placement.range;
@@ -21580,7 +20881,7 @@ static LRESULT CALLBACK MenuWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 	}
 }
 
-static void MenuApplyLayeredAlpha() {
+void MenuShellApplyLayeredAlpha() {
 	if (!g_menuHwnd) return;
 	int a = UiBgA();
 	if (a < 140) a = 140;
@@ -21639,7 +20940,7 @@ static void MenuEnsureWindow() {
 	}
 	g_menuWndTid = GetCurrentThreadId();
 	g_menuLastPx = INT_MIN;
-	MenuApplyLayeredAlpha();
+	MenuShellApplyLayeredAlpha();
 	ShowWindow(g_menuHwnd, SW_HIDE);
 	Log("menu Win32 window hwnd=%p game=%p scale=%.2f %dx%d tid=%lu",
 		(void*)g_menuHwnd, (void*)g_gameHwnd, g_menuScale, g_menuW, g_menuH,
@@ -21833,7 +21134,7 @@ static const char* SktCvarReadCString(void* var) {
 	return str;
 }
 
-static void UiLanguagePublish() {
+void MenuShellLanguagePublish() {
 	const bool english = g_uiLang == 2 || (g_uiLang == 0 && g_uiAutoEnglish);
 	if (g_uiEnglish.exchange(english, std::memory_order_relaxed) != english) {
 		g_mapHudLayoutStem[0] = 0;
@@ -21868,7 +21169,7 @@ static void UiLanguagePump() {
 	if (found || ++attempts >= 20) {
 		g_uiAutoEnglish = found && UiResolveEnglish(0, language);
 		g_uiLanguageReady = true;
-		UiLanguagePublish();
+		MenuShellLanguagePublish();
 	}
 }
 
@@ -24982,6 +24283,9 @@ static void MenuProcessKeyImpl(int digit) {
 	if (RoundTimerHudMenuKey(digit)) return;
 	if (HitFeedbackMenuKey(digit)) return;
 	if (CombatVisualMenuKey(digit)) return;
+	if (MenuShellRootKey(digit)) return;
+	if (XhairMenuKey(digit)) return;
+	if (MenuShellStyleKey(digit)) return;
 	if (MapProgressHudMenuKey(digit)) return;
 	if (ItemHudMenuKey(digit)) return;
 	if (ControlHudMenuKey(digit)) return;
@@ -25003,44 +24307,6 @@ static void MenuProcessKeyImpl(int digit) {
 	if (LaserRoundNoticeMenuKey(digit)) return;
 	if (ThrowNoticeHudMenuKey(digit)) return;
 	// 翻页用 </>（在 MenuPollPaintKeys 处理），这里只处理数字选项
-
-	if (g_menuPage == kMenuPageRoot) {
-		if (digit == 0) {
-			if (g_menuSub > 0) {
-				g_menuSub = 0;
-				EngClientCmd("play buttons/button11");
-				return;
-			}
-			MenuToggle();
-			return;
-		}
-		const MenuRootItem* item = MenuRootItemAt(g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case MenuRootAction::OpenSearch:
-			if (MenuDiscoveryRequest(true)) EngClientCmd("play buttons/button14"); return;
-		case MenuRootAction::OpenPage:
-			g_menuPage = item->targetPage;
-			if (item->resetSubpage) g_menuSub = 0;
-			break;
-		case MenuRootAction::OpenSoundMixer:
-			g_menuPage = item->targetPage;
-			g_menuSub = 0;
-			g_soundVolumeMenuSel = 0;
-			g_soundVolumeAuxSel = -1;
-			break;
-		case MenuRootAction::OpenCareerArchive:
-			g_menuPage = item->targetPage;
-			CareerArchiveRefresh();
-			break;
-		case MenuRootAction::OpenChangelog:
-			SkeetoOpenRootDoc(u8"Skeeto_更新日志.txt",
-				UiText(UiId::Text_57decb82, L"找不到 Skeeto 更新日志。\n请重新运行安装程序，或将 Skeeto_更新日志.txt 放到游戏根目录。"));
-			break;
-		}
-		EngClientCmd("play buttons/button14");
-		return;
-	}
 
 	if (g_menuPage == kMenuPageCrashGuard) {
 		if (digit == 0) { g_menuPage = 0; g_menuSub = 1; g_menuPagePrev = 0; return; }
@@ -26711,246 +25977,6 @@ static void MenuProcessKeyImpl(int digit) {
 		return;
 	}
 
-	if (g_menuPage == kMenuPageCrosshairHub) {
-		if (digit == 0) {
-			g_menuPage = 0;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const CrosshairHubMenuItem* item = SinglePageMenuItemAt(kCrosshairHubMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case CrosshairHubMenuAction::ToggleHideAll:
-			g_xhairSettings.hideAll = !g_xhairSettings.hideAll;
-			SaveSettings();
-			XhairNotifyChanged();
-			XhairTick();
-			Log("menu: hideAllXhair=%d", g_xhairSettings.hideAll ? 1 : 0);
-			EngClientCmd("play buttons/button14");
-			return;
-		case CrosshairHubMenuAction::OpenStatic:
-			g_menuPage = kMenuPageStaticCrosshair;
-			EngClientCmd("play buttons/button14");
-			return;
-		case CrosshairHubMenuAction::OpenRing:
-			g_menuPage = kMenuPageRingCrosshair;
-			EngClientCmd("play buttons/button14");
-			return;
-		case CrosshairHubMenuAction::OpenTexture:
-			g_menuPage = kMenuPageTextureCrosshair;
-			EngClientCmd("play buttons/button14");
-			return;
-		case CrosshairHubMenuAction::OpenThirdPerson:
-			g_menuPage = kMenuPageXhairThirdPerson;
-			EngClientCmd("play buttons/button14");
-			return;
-		case CrosshairHubMenuAction::ToggleHideOnReach:
-			g_xhairSettings.hideOnReach = !g_xhairSettings.hideOnReach;
-			if (!g_xhairSettings.hideOnReach) {
-				g_reachAnimSuppress = false;
-				g_reachAnimHoldUntil = 0;
-			} else {
-				g_reachLogLeft = 64;
-			}
-			SaveSettings();
-			Log("menu: xhairHideOnReach=%d", g_xhairSettings.hideOnReach ? 1 : 0);
-			EngClientCmd("play buttons/button14");
-			return;
-		default:
-			return;
-		}
-	}
-
-	if (g_menuPage == kMenuPageStaticCrosshair) {
-		if (digit == 0) {
-			g_menuPage = kMenuPageCrosshairHub;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const int staticIndex = g_menuSub * kMenuItemsPerPage + digit - 1;
-		const StaticCrosshairMenuItem* item = StaticCrosshairMenuItemAt(g_menuSub, digit);
-		if (!item) return;
-		if (StaticCrosshairAdjustable(item->action)) {
-			g_staticXhairSel = staticIndex;
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		switch (item->action) {
-		case StaticCrosshairMenuAction::Toggle:
-			g_xhairSettings.enabled = !g_xhairSettings.enabled;
-			XhairEngineInvalidate();
-			Log("menu: xhair=%d", g_xhairSettings.enabled ? 1 : 0);
-			break;
-		case StaticCrosshairMenuAction::ResetStyle:
-			XhairResetCurrentStyle();
-			Log("menu: xhair reset style=%d", g_xhairSettings.style);
-			break;
-		default:
-			return;
-		}
-		ClampXhair();
-		SaveSettings();
-		XhairNotifyChanged();
-		XhairTick();
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-
-	if (g_menuPage == kMenuPageRingCrosshair) {
-		if (digit == 0) {
-			g_menuPage = kMenuPageCrosshairHub;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const RingCrosshairMenuItem* item = SinglePageMenuItemAt(kRingCrosshairMenuItems, g_menuSub, digit);
-		if (!item) return;
-		if (item->action == RingCrosshairMenuAction::CycleColor
-			|| item->action == RingCrosshairMenuAction::CycleMode
-			|| item->action == RingCrosshairMenuAction::CycleAlpha) {
-			g_ringXhairSel = digit - 1;
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		switch (item->action) {
-		case RingCrosshairMenuAction::Toggle:
-			g_xhairSettings.ringEnabled = !g_xhairSettings.ringEnabled;
-			XhairEngineInvalidate();
-			Log("menu: xhairRing=%d", g_xhairSettings.ringEnabled ? 1 : 0);
-			break;
-		case RingCrosshairMenuAction::ToggleGunDebugSpread:
-			g_optGunDebugSpread = !g_optGunDebugSpread;
-			ClientUxApplyForceCvars(true);
-			Log("menu: gunDebugSpread=%d local=%d",
-				g_optGunDebugSpread ? 1 : 0, EngLocal());
-			break;
-		default:
-			return;
-		}
-		ClampXhair();
-		SaveSettings();
-		XhairTick();
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-
-	if (g_menuPage == kMenuPageTextureCrosshair) {
-		if (digit == 0) {
-			g_menuPage = kMenuPageCrosshairHub;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const TextureCrosshairMenuItem* item = SinglePageMenuItemAt(kTextureCrosshairMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case TextureCrosshairMenuAction::Toggle:
-			g_xhairSettings.textureEnabled = !g_xhairSettings.textureEnabled;
-			if (g_xhairSettings.textureEnabled) {
-				g_texXhairRecoveryBlockedMat[0] = 0;
-				g_texXhairRecoveryCount = 0;
-				g_texXhairCreateRetryAt = 0;
-				g_texXhairCreateFailures = 0;
-				TexXhairRefreshList();
-				TexXhairPickCurrent();
-			}
-			SaveSettings();
-			Log("menu: xhairTex=%d mat=%s size=%d", g_xhairSettings.textureEnabled ? 1 : 0,
-				g_xhairSettings.textureMaterial[0] ? g_xhairSettings.textureMaterial : "-", g_xhairSettings.textureSize);
-			EngClientCmd("play buttons/button14");
-			return;
-		case TextureCrosshairMenuAction::CycleMaterial:
-			g_texXhairSel = digit - 1;
-			EngClientCmd("play buttons/button14");
-			return;
-		case TextureCrosshairMenuAction::ToggleFullScreen:
-			g_xhairSettings.textureFullscreen = !g_xhairSettings.textureFullscreen;
-			SaveSettings();
-			Log("menu: xhairTexFull=%d", g_xhairSettings.textureFullscreen ? 1 : 0);
-			EngClientCmd("play buttons/button14");
-			return;
-		case TextureCrosshairMenuAction::CycleSize:
-			g_texXhairSel = digit - 1;
-			EngClientCmd("play buttons/button14");
-			return;
-		default:
-			return;
-		}
-	}
-
-	if (g_menuPage == kMenuPageMenuStyle) {
-		if (digit == 0) {
-			g_menuPage = 0;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const MenuStyleItem* item = MenuStyleItemAt(g_menuSub, digit);
-		if (!item) return;
-		if (g_menuSub == 1) {
-			if (item->action == MenuStyleAction::ToggleForceBind) {
-				g_optForceMenuBind = !g_optForceMenuBind;
-				if (g_optForceMenuBind) {
-					g_needDefaultMenuBind = true;
-					g_menuDefaultBindDone = false;
-				} else {
-					g_needDefaultMenuBind = false;
-					g_menuDefaultBindDone = true;
-				}
-				SaveSettings();
-				Log("menu: forceMenuBind=%d", g_optForceMenuBind ? 1 : 0);
-				EngClientCmd("play buttons/button14");
-				return;
-			}
-			if (item->action == MenuStyleAction::ToggleOutline) {
-				g_uiOutline = g_uiOutline ? 0 : 1;
-				MenuInvalidateFont();
-				SaveSettings();
-				Log("menu: uiOutline=%d", g_uiOutline);
-				EngClientCmd("play buttons/button14");
-				return;
-			}
-			if (item->action == MenuStyleAction::ToggleKbListSection) {
-				g_optKbListSection = !g_optKbListSection;
-				SaveSettings();
-				Log("menu: kbListSection=%d", g_optKbListSection ? 1 : 0);
-				EngClientCmd("play buttons/button14");
-				return;
-			}
-			return;
-		}
-		if (item->action == MenuStyleAction::SetLanguage) {
-			g_uiLang = (g_uiLang + 1) % 3;
-			UiLanguagePublish();
-			SaveSettings();
-			EngClientCmd("play buttons/button14");
-			return;
-		} else if (item->action == MenuStyleAction::CycleSize) {
-			g_uiSizePct = CycleStep(g_uiSizePct, 50, 100, 10);
-		} else if (item->action == MenuStyleAction::CycleAlignX) {
-			g_uiAlignX = CycleWrap(g_uiAlignX, 0, 2);
-		} else if (item->action == MenuStyleAction::CycleAlignY) {
-			g_uiAlignY = CycleWrap(g_uiAlignY, 0, 2);
-		} else if (item->action == MenuStyleAction::CycleBackgroundAlpha) {
-			g_uiBgAlpha = CycleStep(g_uiBgAlpha, 30, 100, 10);
-		} else if (item->action == MenuStyleAction::CycleBackground) {
-			g_uiBg = CycleWrap(g_uiBg, 0, kUiBgCount - 1);
-		} else if (item->action == MenuStyleAction::CycleTextColor) {
-			g_uiText = CycleWrap(g_uiText, 0, kUiTextCount - 1);
-		} else if (item->action == MenuStyleAction::CycleTitleColor) {
-			g_uiTitle = CycleWrap(g_uiTitle, 0, kUiTitleCount - 1);
-		} else if (item->action == MenuStyleAction::CycleFont) {
-			g_uiFont = CycleStep(g_uiFont, 14, 28, 2);
-			MenuInvalidateFont();
-		} else {
-			return;
-		}
-		MenuShellClampStyle();
-		SaveSettings();
-		Log("menu: ui size=%d ax=%d ay=%d a=%d bg=%d text=%d title=%d font=%d ol=%d",
-			g_uiSizePct, g_uiAlignX, g_uiAlignY, g_uiBgAlpha, g_uiBg, g_uiText, g_uiTitle,
-			g_uiFont, g_uiOutline);
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-
 	if (g_menuPage == kMenuPageCustomHudHub) {
 		if (digit == 0) {
 			g_menuPage = 0;
@@ -27857,32 +26883,6 @@ static void MenuProcessKeyImpl(int digit) {
 		return;
 	}
 
-	if (g_menuPage == kMenuPageXhairThirdPerson) {
-		if (digit == 0) {
-			g_menuPage = kMenuPageCrosshairHub;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const XhairTpMenuItem* item = XhairTpMenuItemAt(digit);
-		if (!item) return;
-		switch (item->action) {
-		case XhairTpMenuAction::Toggle:
-			g_xhairSettings.thirdPersonEnabled = !g_xhairSettings.thirdPersonEnabled;
-			XhairEngineInvalidate();
-			Log("menu: xhairThirdPersonFix=%d", g_xhairSettings.thirdPersonEnabled ? 1 : 0);
-			break;
-		case XhairTpMenuAction::CycleStyle:
-		case XhairTpMenuAction::CycleColor:
-		case XhairTpMenuAction::CycleSize:
-			g_tpXhairSel = digit - 1;
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		SaveSettings();
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-
 	if (g_menuPage == kMenuPageShotgunReload) {
 		if (digit == 0) {
 			g_menuPage = kMenuPageSkeetoScript;
@@ -28032,9 +27032,8 @@ static void MenuProcessKey(int digit) {
 	if (childPage == parentPage) return;
 	if (digit == 0) {
 		if (g_menuReturnDepth == 0 && childPage == kMenuPageRoot) {
-			for (int i=0;i<MenuRootItemCount();++i) if (kMenuRootItems[i].targetPage==parentPage) {
-				g_menuSub=i/kMenuRootItemsPerPage;g_menuPagePrev=kMenuPageRoot;break;
-			}
+			const int sub = MenuShellRootSubForTargetPage(parentPage);
+			if (sub >= 0) { g_menuSub = sub; g_menuPagePrev = kMenuPageRoot; }
 		}
 		if (g_menuReturnDepth > 0) {
 			const MenuReturnFrame frame = g_menuReturnStack[g_menuReturnDepth - 1];
@@ -28919,7 +27918,7 @@ static void SktUiDropAllFonts() {
 	g_menuFontTall = 0;
 	g_hudFont = 0;
 	ClientDmgNumInvalidateFonts();
-	MenuInvalidateFont();
+	MenuShellInvalidateFont();
 	ElimInvalidateFont();
 	ClockInvalidateFont();
 	ElimHudInvalidateSpeedTimerFonts();
@@ -29379,189 +28378,13 @@ static void MenuAdjustSupplyScan(int dir) {
 	EngClientCmd("play buttons/button14");
 }
 
-static void MenuAdjustStaticCrosshair(int dir) {
-	if (!g_menuVisible || g_menuPage != kMenuPageStaticCrosshair) return;
-	const int sel = StaticCrosshairActiveSel();
-	if (sel < 0) return;
-	const int step = dir < 0 ? -1 : 1;
-	XhairTune& tune = XhairT();
-	switch (kStaticCrosshairMenuItems[sel].action) {
-	case StaticCrosshairMenuAction::CycleStyle: {
-		const int next = CycleWrapDir(g_xhairSettings.style, 0, kXhairStyleCount - 1, step);
-		if (next == g_xhairSettings.style) return;
-		g_xhairSettings.style = next;
-		break;
-	}
-	case StaticCrosshairMenuAction::CycleColor: {
-		const int next = CycleWrapDir(tune.color, 0, kXhairColorCount - 1, step);
-		if (next == tune.color) return;
-		tune.color = next;
-		break;
-	}
-	case StaticCrosshairMenuAction::CycleSize: {
-		const int next = ClampAdd(tune.size, step * 10, 50, 200);
-		if (next == tune.size) return;
-		tune.size = next;
-		break;
-	}
-	case StaticCrosshairMenuAction::CycleLength: {
-		const int next = ClampAdd(tune.length, step, 2, 24);
-		if (next == tune.length) return;
-		tune.length = next;
-		break;
-	}
-	case StaticCrosshairMenuAction::CycleGap: {
-		const int next = ClampAdd(tune.gap, step, 0, 16);
-		if (next == tune.gap) return;
-		tune.gap = next;
-		break;
-	}
-	case StaticCrosshairMenuAction::CycleThick: {
-		const int next = ClampAdd(tune.thick, step, 1, 8);
-		if (next == tune.thick) return;
-		tune.thick = next;
-		break;
-	}
-	case StaticCrosshairMenuAction::CycleDot: {
-		const int next = ClampAdd(tune.dot, step, 0, 12);
-		if (next == tune.dot) return;
-		tune.dot = next;
-		break;
-	}
-	case StaticCrosshairMenuAction::CycleOutline: {
-		const int next = ClampAdd(tune.outline, step, 0, 4);
-		if (next == tune.outline) return;
-		tune.outline = next;
-		break;
-	}
-	case StaticCrosshairMenuAction::AdjustAlpha: {
-		const int next = ClampAdd(tune.alpha, step * kSfxVolStep, 10, 100);
-		if (next == tune.alpha) return;
-		tune.alpha = next;
-		break;
-	}
-	default:
-		return;
-	}
-	ClampXhair();
-	SaveSettings();
-	XhairNotifyChanged();
-	XhairTick();
-	EngClientCmd("play buttons/button14");
-}
-
-static void MenuAdjustRingCrosshair(int dir) {
-	if (!g_menuVisible || g_menuPage != kMenuPageRingCrosshair) return;
-	if (g_ringXhairSel < 0 || g_ringXhairSel >= (int)_countof(kRingCrosshairMenuItems)) return;
-	const int step = dir < 0 ? -1 : 1;
-	switch (kRingCrosshairMenuItems[g_ringXhairSel].action) {
-	case RingCrosshairMenuAction::CycleColor:
-		g_xhairSettings.ringColor = CycleWrapDir(g_xhairSettings.ringColor, 0, kXhairColorCount - 1, step);
-		break;
-	case RingCrosshairMenuAction::CycleMode:
-		g_xhairSettings.ringMode = (g_xhairSettings.ringMode == 0) ? 2 : 0;
-		break;
-	case RingCrosshairMenuAction::CycleAlpha: {
-		const int next = ClampAdd(g_xhairSettings.ringAlpha, step * 10, 10, 100);
-		if (next == g_xhairSettings.ringAlpha) return;
-		g_xhairSettings.ringAlpha = next;
-		break;
-	}
-	default:
-		return;
-	}
-	XhairEngineInvalidate();
-	ClampXhair();
-	SaveSettings();
-	XhairTick();
-	EngClientCmd("play buttons/button14");
-}
-
-static void MenuAdjustTextureCrosshair(int dir) {
-	if (!g_menuVisible || g_menuPage != kMenuPageTextureCrosshair) return;
-	if (g_texXhairSel < 0 || g_texXhairSel >= (int)_countof(kTextureCrosshairMenuItems)) return;
-	const int step = dir < 0 ? -1 : 1;
-	switch (kTextureCrosshairMenuItems[g_texXhairSel].action) {
-	case TextureCrosshairMenuAction::CycleMaterial: {
-		TexXhairRememberCurrent();
-		TexXhairRefreshList();
-		if (g_texXhairCount <= 0) {
-			Log("menu: xhairTex no materials (drop vmt into materials/skeeto/xhair/)");
-			EngClientCmd("play buttons/button10");
-			return;
-		}
-		int idx = TexXhairIndexOf(g_xhairSettings.textureMaterial);
-		if (idx < 0) idx = 0;
-		else idx = (idx + (step < 0 ? g_texXhairCount - 1 : 1)) % g_texXhairCount;
-		strncpy(g_xhairSettings.textureMaterial, g_texXhairList[idx], sizeof(g_xhairSettings.textureMaterial) - 1);
-		g_xhairSettings.textureMaterial[sizeof(g_xhairSettings.textureMaterial) - 1] = 0;
-		g_texXhairBound[0] = 0;
-		g_texXhairRecoveryBlockedMat[0] = 0;
-		g_texXhairRecoveryCount = 0;
-		g_texXhairCreateRetryAt = 0;
-		g_texXhairCreateFailures = 0;
-		TexXhairApplyCurrentOrDefault();
-		ClampXhair();
-		SaveSettings();
-		Log("menu: xhairTexMat=%s (%d/%d) size=%d full=%d", g_xhairSettings.textureMaterial, idx + 1, g_texXhairCount,
-			g_xhairSettings.textureSize, g_xhairSettings.textureFullscreen ? 1 : 0);
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-	case TextureCrosshairMenuAction::CycleSize: {
-		if (g_xhairSettings.textureFullscreen) return;
-		const int next = ClampAdd(g_xhairSettings.textureSize, step * kTexXhairSizeStep, kTexXhairSizeMin, kTexXhairSizeMax);
-		if (next == g_xhairSettings.textureSize) return;
-		g_xhairSettings.textureSize = next;
-		ClampXhair();
-		SaveSettings();
-		Log("menu: xhairTexSize=%d", g_xhairSettings.textureSize);
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-	default:
-		return;
-	}
-}
-
-static void MenuAdjustThirdPersonCrosshair(int dir) {
-	if (!g_menuVisible || g_menuPage != kMenuPageXhairThirdPerson) return;
-	if (g_tpXhairSel < 0 || g_tpXhairSel >= XhairTpMenuCount()) return;
-	const int step = dir < 0 ? -1 : 1;
-	switch (kXhairTpMenuItems[g_tpXhairSel].action) {
-	case XhairTpMenuAction::CycleStyle: {
-		const int next = CycleWrapDir(g_xhairSettings.thirdPersonStyle, 0, kXhairTpStyleCount - 1, step);
-		if (next == g_xhairSettings.thirdPersonStyle) return;
-		g_xhairSettings.thirdPersonStyle = next;
-		break;
-	}
-	case XhairTpMenuAction::CycleColor: {
-		const int next = CycleWrapDir(g_xhairSettings.thirdPersonColor, 0, kXhairColorCount - 1, step);
-		if (next == g_xhairSettings.thirdPersonColor) return;
-		g_xhairSettings.thirdPersonColor = next;
-		break;
-	}
-	case XhairTpMenuAction::CycleSize: {
-		const int next = ClampAdd(g_xhairSettings.thirdPersonSize, step * 10, 60, 320);
-		if (next == g_xhairSettings.thirdPersonSize) return;
-		g_xhairSettings.thirdPersonSize = next;
-		break;
-	}
-	default:
-		return;
-	}
-	ClampXhair();
-	SaveSettings();
-	EngClientCmd("play buttons/button14");
-}
-
 static void MenuAdjustUiBgAlpha(int delta) {
 	if (!g_menuVisible || g_menuPage != kMenuPageMenuStyle) return;
 	g_uiBgAlpha += delta;
 	MenuShellClampStyle();
 	SaveSettings();
 	Log("menu: uiBgAlpha=%d", g_uiBgAlpha);
-	MenuApplyLayeredAlpha();
+	MenuShellApplyLayeredAlpha();
 	EngClientCmd("play buttons/button14");
 }
 
@@ -30145,7 +28968,7 @@ static void XhairResetWindowOnBoundary() {
 	OverlayUiPostSync();
 }
 
-static void XhairNotifyChanged() {
+void XhairNotifyChanged() {
 	XhairSurfaceInvalidate();
 	g_xhairRedraw.store(true, std::memory_order_relaxed);
 	OverlayUiPostSync();
@@ -30566,7 +29389,7 @@ static void ReachAnimRefreshSuppress() {
 	}
 }
 
-static void XhairTick() {
+void XhairTick() {
 	if (!g_run.load(std::memory_order_relaxed)) return;
 	// fable5/1.4.6: XhairTick may ClientCmd/cvar — Paint thread only after hook is up.
 	if (g_paintTid && GetCurrentThreadId() != g_paintTid)
@@ -35336,7 +34159,7 @@ static void UiLanguageInit() {
 		}
 		LocalFree(argv);
 	}
-	UiLanguagePublish();
+	MenuShellLanguagePublish();
 }
 
 static int CmdLineOverride01(const wchar_t* flag) {
