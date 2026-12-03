@@ -179,6 +179,9 @@
     <ClCompile Include="core\skeeto_client_convenience_menu.cpp" />
     <ClCompile Include="core\skeeto_tab_board_menu.cpp" />
     <ClCompile Include="core\skeeto_client_feature_menu.cpp" />
+    <ClCompile Include="core\skeeto_si_warning_hud_menu.cpp" />
+    <ClCompile Include="core\skeeto_world_names_menu.cpp" />
+    <ClCompile Include="core\skeeto_survivor_glow_menu.cpp" />
     <ClCompile Include="core\skeeto_interact_scan_menu.cpp" />
     <ClCompile Include="core\skeeto_crash_guard_menu.cpp" />
     <ClCompile Include="core\skeeto_local_listen_menu.cpp" />

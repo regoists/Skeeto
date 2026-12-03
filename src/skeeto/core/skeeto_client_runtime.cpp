@@ -581,7 +581,7 @@ static void TankRockNoticeOnAbilityUse(void* ev);
 void FinaleRescueHudClear();
 static void FinaleRescueHudStart(const char* eventName);
 static void SurvivorGlowTick(bool force = false);
-static void SurvivorGlowConfigChanged();
+void SurvivorGlowConfigChanged();
 static bool SurvivorGlowUnhook();
 static void AdrenHudPaint();
 static void AdrenHudOnLocalUsed();
@@ -1388,11 +1388,11 @@ bool g_optWorldBlackWhite = false;  // teammate black-and-white badge above thei
 bool g_worldHudRealism = false;
 // Per-character survivor outline color. -1 means server/game default (no override).
 // Character order matches Team HUD: Nick, Rochelle, Coach, Ellis, Bill, Zoey, Francis, Louis.
-static int g_survivorGlowSel = 0;
+int g_survivorGlowSel = 0;
 #include "skeeto_client_perf_types.h"
 // -1 means the game/other mods retain ownership of the corresponding RGB Cvars.
 int g_glowStateColor[kGlowStateCvarCount] = { -1, -1, -1, -1, -1 };
-static int g_glowStateSel = 0;
+int g_glowStateSel = 0;
 static DWORD g_survivorGlowNextAt = 0;
 static constexpr int kSurvivorGetGlowColorVmt = 239; // MSVC SDK: vtable byte offset 0x3BC
 using SurvivorGetGlowColorFn = void(__thiscall*)(void*, float*, float*, float*, float*);
@@ -1533,93 +1533,6 @@ bool g_optWorldTankPredictRange = true;
 bool g_optWorldTankPredictTarget = true;
 bool g_optClientNoCorpseSi = false;   // zero SI/Tank ragdoll cvars; never hide pawn slots
 // client_hide_back_* settings → skeeto_clientux_settings.*
-enum class SiWarningMenuAction : unsigned char { ToggleSpawn, ToggleProximity, CycleStyle, AdjustSize, ResetPosition };
-struct SiWarningMenuItem { SiWarningMenuAction action; };
-static constexpr SiWarningMenuItem kSiWarningMenuItems[] = {
-	{SiWarningMenuAction::ToggleSpawn}, {SiWarningMenuAction::ToggleProximity},
-	{SiWarningMenuAction::CycleStyle}, {SiWarningMenuAction::AdjustSize},
-	{SiWarningMenuAction::ResetPosition},
-};
-static_assert(_countof(kSiWarningMenuItems) == 5 && _countof(kSiWarningMenuItems) <= kMenuItemsPerPage,
-	"special infected warning menu must stay within one numbered page");
-
-enum class WorldNamesMenuAction : unsigned char { ToggleVisible, CycleColor, AdjustSize, ResetStyle };
-struct WorldNamesMenuItem { WorldNamesMenuAction action; };
-static constexpr WorldNamesMenuItem kWorldNamesMenuItems[] = {
-	{WorldNamesMenuAction::ToggleVisible}, {WorldNamesMenuAction::CycleColor},
-	{WorldNamesMenuAction::AdjustSize}, {WorldNamesMenuAction::ResetStyle},
-};
-static_assert(_countof(kWorldNamesMenuItems) == 4 && _countof(kWorldNamesMenuItems) <= kMenuItemsPerPage,
-	"world names style menu must stay within one numbered page");
-
-enum class SurvivorGlowMenuAction : unsigned char {
-	SelectSurvivor,
-	ToggleAlways,
-	SelectBrightness,
-	SelectBlur,
-	ResetRenderValues,
-	SelectStateColor,
-	ResetStateColors,
-};
-struct SurvivorGlowMenuItem {
-	UiId labelId;
-	const wchar_t* label;
-	SurvivorGlowMenuAction action;
-	int valueIndex;
-};
-static constexpr SurvivorGlowMenuItem kSurvivorGlowMenuItems[] = {
-	{UiId::Text_13a3f87f, L"Nick 尼克", SurvivorGlowMenuAction::SelectSurvivor, 0},
-	{UiId::Text_fb8ee8a6, L"Rochelle 罗谢尔", SurvivorGlowMenuAction::SelectSurvivor, 1},
-	{UiId::Text_2db167d6, L"Coach 教练", SurvivorGlowMenuAction::SelectSurvivor, 2},
-	{UiId::Text_979c5712, L"Ellis 艾利斯", SurvivorGlowMenuAction::SelectSurvivor, 3},
-	{UiId::Text_5ee06449, L"Bill 比尔", SurvivorGlowMenuAction::SelectSurvivor, 4},
-	{UiId::Text_efe5ac5b, L"Zoey 佐伊", SurvivorGlowMenuAction::SelectSurvivor, 5},
-	{UiId::Text_960267f2, L"Francis 弗朗西斯", SurvivorGlowMenuAction::SelectSurvivor, 6},
-	{UiId::Text_1c33624d, L"Louis 路易斯", SurvivorGlowMenuAction::SelectSurvivor, 7},
-	{UiId::Text_a44ae3aa, L"[9] 常驻显示队友描边 %s", SurvivorGlowMenuAction::ToggleAlways, -1},
-	{UiId::Text_0dbfc110, L"[1] %s描边亮度 【%d%%】", SurvivorGlowMenuAction::SelectBrightness, 0},
-	{UiId::Text_097ea996, L"[2] %s描边柔化范围 【%d%%】", SurvivorGlowMenuAction::SelectBlur, 1},
-	{UiId::Text_9ff5f540, L"[3] 两项恢复 100% 原值", SurvivorGlowMenuAction::ResetRenderValues, -1},
-	{UiId::Text_7a6f89c0, L"被胆汁影响的感染者", SurvivorGlowMenuAction::SelectStateColor, 0},
-	{UiId::Text_4adf48f8, L"近处物品", SurvivorGlowMenuAction::SelectStateColor, 1},
-	{UiId::Text_192eeff5, L"被胆汁影响的生还者", SurvivorGlowMenuAction::SelectStateColor, 2},
-	{UiId::Text_814b05ff, L"远处物品", SurvivorGlowMenuAction::SelectStateColor, 3},
-	{UiId::Text_0548bbb1, L"危急生命状态生还者", SurvivorGlowMenuAction::SelectStateColor, 4},
-	{UiId::Text_524074ac, L"[9] 五项颜色全部恢复启用前原值", SurvivorGlowMenuAction::ResetStateColors, -1},
-};
-static constexpr int SurvivorGlowMenuItemCount() {
-	return static_cast<int>(sizeof(kSurvivorGlowMenuItems) / sizeof(kSurvivorGlowMenuItems[0]));
-}
-static constexpr int SurvivorGlowMenuPageCount() {
-	return (SurvivorGlowMenuItemCount() + kMenuItemsPerPage - 1) / kMenuItemsPerPage;
-}
-static constexpr bool SurvivorGlowMenuItemsValid() {
-	if (SurvivorGlowMenuItemCount() != 18 || SurvivorGlowMenuPageCount() != 2
-		|| kSurvivorGlowMenuItems[8].action != SurvivorGlowMenuAction::ToggleAlways
-		|| kSurvivorGlowMenuItems[9].action != SurvivorGlowMenuAction::SelectBrightness
-		|| kSurvivorGlowMenuItems[9].valueIndex != 0
-		|| kSurvivorGlowMenuItems[10].action != SurvivorGlowMenuAction::SelectBlur
-		|| kSurvivorGlowMenuItems[10].valueIndex != 1
-		|| kSurvivorGlowMenuItems[11].action != SurvivorGlowMenuAction::ResetRenderValues
-		|| kSurvivorGlowMenuItems[17].action != SurvivorGlowMenuAction::ResetStateColors) return false;
-	for (int i = 0; i < 8; ++i)
-		if (kSurvivorGlowMenuItems[i].action != SurvivorGlowMenuAction::SelectSurvivor
-			|| kSurvivorGlowMenuItems[i].valueIndex != i) return false;
-	for (int i = 0; i < kGlowStateCvarCount; ++i)
-		if (kSurvivorGlowMenuItems[i + 12].action != SurvivorGlowMenuAction::SelectStateColor
-			|| kSurvivorGlowMenuItems[i + 12].valueIndex != i) return false;
-	return true;
-}
-static_assert(SurvivorGlowMenuItemsValid(), "survivor glow menu order or pagination needs review");
-static const SurvivorGlowMenuItem* SurvivorGlowMenuItemAt(int subpage, int digit) {
-	if (subpage < 0 || digit < 1 || digit > kMenuItemsPerPage) return nullptr;
-	const int index = subpage * kMenuItemsPerPage + digit - 1;
-	return index >= 0 && index < SurvivorGlowMenuItemCount() ? &kSurvivorGlowMenuItems[index] : nullptr;
-}
-static bool SurvivorGlowMenuCharacterPage(int subpage) {
-	const SurvivorGlowMenuItem* first = SurvivorGlowMenuItemAt(subpage, 1);
-	return first && first->action == SurvivorGlowMenuAction::SelectSurvivor;
-}
 struct ClientBackItemMenuItem {
 	const char* key;
 	UiId labelId;
@@ -1891,7 +1804,7 @@ static DWORD g_finaleRescueVehicleAt = 0;
 static constexpr int kFinaleTankNodeMax = 8;
 static int g_finaleTankNodeCount = 0;
 // survivor_glow_* / glow_* → skeeto_glow_settings.*
-static int g_survivorGlowRenderSel = 0;       // 0=brightness, 1=blur
+int g_survivorGlowRenderSel = 0;       // 0=brightness, 1=blur
 bool g_optTankRockNotice = false; // ability_use ability_throw ticket rail
 static constexpr int kTankRockNoticeMax = 4;
 struct TankRockNoticeSlot {
@@ -6510,11 +6423,6 @@ static void SilentSiTick() {
 	g_silentSiSuppressExistingOnce = false;
 }
 
-static const wchar_t* SilentSiWarningStyleName() {
-	return g_siWarnStyle ? UiText(UiId::SiWarningStyleIcon, L"透明图标")
-		: UiText(UiId::SiWarningStyleText, L"文字");
-}
-
 static void SilentSiIconLine(int x0, int y0, int x1, int y1, int thickness) {
 	if (thickness < 1) thickness = 1;
 	for (int i = 0; i < thickness; ++i)
@@ -6613,13 +6521,6 @@ static void ClampSiWarningHud() {
 		(g_siWarnAlign == 4 || g_siWarnAlign == 5) ? -400 : 0,
 		(g_siWarnAlign == 4 || g_siWarnAlign == 5) ? 400 : 600);
 	g_siWarnScale = HudClampScale(g_siWarnScale);
-}
-
-static void SiWarningHudResetPos() {
-	g_siWarnAbs = false;
-	g_siWarnAlign = 4;
-	g_siWarnOffX = 0;
-	g_siWarnOffY = 72;
 }
 
 static void SilentSiWarningHudPaint() {
@@ -12699,133 +12600,6 @@ TeamHudGearCache g_teamHudGearCache[33]{};
 
 
 
-static const int kSurvivorGlowPreset[kTeamHudCharMax] = {
-	RGB(185, 230, 255), // Nick      #B9E6FF
-	RGB(180,  92, 255), // Rochelle  #B45CFF
-	RGB(255, 201,  40), // Coach     #FFC928
-	RGB( 36, 224, 163), // Ellis     #24E0A3
-	RGB(111, 175,  69), // Bill      #6FAF45
-	RGB(240,  79, 100), // Zoey      #F04F64
-	RGB(255, 122,  34), // Francis   #FF7A22
-	RGB( 57, 169, 255), // Louis     #39A9FF
-};
-static const int kSurvivorGlowPalette[] = {
-	RGB(255,  64,  72), RGB(255, 128,  32), RGB(255, 214,  48),
-	RGB( 72, 220, 112), RGB( 48, 220, 220), RGB( 72, 144, 255),
-	RGB(176,  88, 255), RGB(255,  88, 176), RGB(245, 245, 245)
-};
-static constexpr UiTextList<9> kSurvivorGlowPaletteNames = {{
-		{UiId::Text_b8698a18, L"红"},
-		{UiId::Text_22071f6c, L"橙"},
-		{UiId::Text_9aaa1438, L"黄"},
-		{UiId::Text_46c78c33, L"绿"},
-		{UiId::Text_baf29bbd, L"青"},
-		{UiId::Text_8f48cd1d, L"蓝"},
-		{UiId::Text_63351c5b, L"紫"},
-		{UiId::Text_c00a26c9, L"粉"},
-		{UiId::Text_4f387c3f, L"白"}
-	}};
-static constexpr int kSurvivorGlowPaletteCount =
-	(int)(sizeof(kSurvivorGlowPalette) / sizeof(kSurvivorGlowPalette[0]));
-
-static void TeamWorldNamesAdjustSize(int delta) {
- g_teamWorldNamesSize = ClampAdd(g_teamWorldNamesSize, delta < 0 ? -2 : 2, 12, 22);
- SaveSettings();
-}
-
-static int GlowStateMenuIndex(int kind) {
-	if (kind < 0 || kind >= kGlowStateCvarCount) return 0;
-	const int color = g_glowStateColor[kind];
-	if (color < 0) return 0;
-	for (int i = 0; i < kSurvivorGlowPaletteCount; ++i)
-		if (color == kSurvivorGlowPalette[i]) return i + 1;
-	return -1;
-}
-
-static void GlowStateDescribeW(int kind, wchar_t* out, size_t cap) {
-	if (!out || cap == 0) return;
-	out[0] = 0;
-	if (kind < 0 || kind >= kGlowStateCvarCount) return;
-	const int color = g_glowStateColor[kind];
-	const int idx = GlowStateMenuIndex(kind);
-	if (idx == 0) {
-		wcsncpy(out, UiText(UiId::Text_a90d2811, L"启用前原值"), cap - 1);
-		out[cap - 1] = 0;
-		return;
-	}
-	const int r = color & 0xFF, g = (color >> 8) & 0xFF, b = (color >> 16) & 0xFF;
-	if (idx > 0)
-		swprintf_s(out, cap, L"%s #%02X%02X%02X", kSurvivorGlowPaletteNames[idx - 1], r, g, b);
-	else
-		swprintf_s(out, cap, UiText(UiId::Text_8d6db2d8, L"自定义 #%02X%02X%02X"), r, g, b);
-}
-
-static void GlowStateCycleSelected(int delta) {
-	if (g_glowStateSel < 0 || g_glowStateSel >= kGlowStateCvarCount) g_glowStateSel = 0;
-	const int count = kSurvivorGlowPaletteCount + 1; // game original + shared colors
-	int idx = GlowStateMenuIndex(g_glowStateSel);
-	if (idx < 0) idx = 1;
-	idx = (idx + (delta < 0 ? -1 : 1) + count) % count;
-	g_glowStateColor[g_glowStateSel] = idx == 0 ? -1 : kSurvivorGlowPalette[idx - 1];
-	ClientUxApplyForceCvars(true);
-	SaveSettings();
-	EngClientCmd("play buttons/button14");
-}
-
-static int SurvivorGlowMenuIndex(int character) {
-	if (character < 0 || character >= kTeamHudCharMax) return 0;
-	const int color = g_survivorGlowColor[character];
-	if (color < 0) return 0;
-	if (color == kSurvivorGlowPreset[character]) return 1;
-	for (int i = 0; i < kSurvivorGlowPaletteCount; ++i)
-		if (color == kSurvivorGlowPalette[i]) return i + 2;
-	return -1; // exact console-command custom color
-}
-
-static void SurvivorGlowDescribeW(int character, wchar_t* out, size_t cap) {
-	if (!out || cap == 0) return;
-	out[0] = 0;
-	if (character < 0 || character >= kTeamHudCharMax) return;
-	const int color = g_survivorGlowColor[character];
-	const int idx = SurvivorGlowMenuIndex(character);
-	if (idx == 0) {
-		wcsncpy(out, UiText(UiId::Text_69c11909, L"服务器默认"), cap - 1);
-		out[cap - 1] = 0;
-		return;
-	}
-	const int r = color & 0xFF, g = (color >> 8) & 0xFF, b = (color >> 16) & 0xFF;
-	if (idx == 1)
-		swprintf_s(out, cap, UiText(UiId::Text_ee61609c, L"SKT预设 #%02X%02X%02X"), r, g, b);
-	else if (idx >= 2)
-		swprintf_s(out, cap, L"%s #%02X%02X%02X", kSurvivorGlowPaletteNames[idx - 2], r, g, b);
-	else
-		swprintf_s(out, cap, UiText(UiId::Text_8d6db2d8, L"自定义 #%02X%02X%02X"), r, g, b);
-}
-
-static void SurvivorGlowCycleSelected(int delta) {
-	if (g_survivorGlowSel < 0 || g_survivorGlowSel >= kTeamHudCharMax) g_survivorGlowSel = 0;
-	const int count = kSurvivorGlowPaletteCount + 2; // server default + SKT preset + shared colors
-	int idx = SurvivorGlowMenuIndex(g_survivorGlowSel);
-	if (idx < 0) idx = 1; // custom RGB joins the cycle next to the character preset
-	idx = (idx + (delta < 0 ? -1 : 1) + count) % count;
-	if (idx == 0) g_survivorGlowColor[g_survivorGlowSel] = -1;
-	else if (idx == 1) g_survivorGlowColor[g_survivorGlowSel] = kSurvivorGlowPreset[g_survivorGlowSel];
-	else g_survivorGlowColor[g_survivorGlowSel] = kSurvivorGlowPalette[idx - 2];
-	SurvivorGlowConfigChanged();
-	SaveSettings();
-}
-
-static void SurvivorGlowAdjustRender(int delta) {
-	int* value = g_survivorGlowRenderSel == 1
-		? &g_survivorGlowBlurPct : &g_survivorGlowBrightnessPct;
-	*value = ClampAdd(*value, delta < 0 ? -10 : 10, 50, 200);
-	ClientUxApplyForceCvars(true);
-	SaveSettings();
-	Log("survivor glow render: brightness=%d blur=%d selected=%d",
-		g_survivorGlowBrightnessPct, g_survivorGlowBlurPct, g_survivorGlowRenderSel);
-	EngClientCmd("play buttons/button14");
-}
-
 static void __fastcall Hooked_SurvivorGetGlowColor(void* ecx, void*,
 	float* r, float* g, float* b, float* a) {
 	if (g_origSurvivorGetGlowColor)
@@ -12888,7 +12662,7 @@ static bool SurvivorGlowEnsureHook(void* e) {
 	return true;
 }
 
-static void SurvivorGlowConfigChanged() {
+void SurvivorGlowConfigChanged() {
 	g_survivorGlowNextAt = 0;
 	if (!SurvivorGlowWanted()) SurvivorGlowUnhook();
 	// Renderer Cvars are owned only while Skeeto is actively providing survivor
@@ -14528,6 +14302,10 @@ void ClampUpgradeAmmoHud();
 #include "skeeto_crash_guard_menu.h"
 #include "skeeto_interact_scan_menu.h"
 #include "skeeto_client_feature_menu.h"
+#include "skeeto_si_warning_hud_menu.h"
+#include "skeeto_world_names_menu.h"
+#include "skeeto_survivor_glow_menu.h"
+#include "skeeto_survivor_glow_palette.h"
 #include "skeeto_tab_board_menu.h"
 #include "skeeto_overlay_hud_menu.h"
 #include "skeeto_plugins_menu.h"
@@ -15122,42 +14900,7 @@ static void MenuPaintEngine() {
 		} else if (g_menuPage == kMenuPageCustomHudHub) {
 			CustomHudHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, onoff, col);
 		} else if (g_menuPage == kMenuPageSiWarningHud) {
-			swprintf_s(buf, 192, UiText(UiId::Text_5d3e771d, L"特感预警 HUD  v%s"), SKEETO_VERSION_W); line(10, cTitle, buf); rule();
-			line(48, cHint, UiText(UiId::Text_f06d5041, L"必须先开启“大幅降低无声特感发生的概率”；本 HUD 才会工作。可调整整体位置和大小。"));
-			for (int i = 0; i < SinglePageMenuItemCount(kSiWarningMenuItems); ++i) {
-				const int digit = i + 1;
-				const SiWarningMenuAction action = kSiWarningMenuItems[i].action;
-				const int y = action == SiWarningMenuAction::ResetPosition ? 242 : 82 + i * 32;
-				COLORREF rowColor = cText;
-				switch (action) {
-				case SiWarningMenuAction::ToggleSpawn:
-					swprintf_s(buf, 192, UiText(UiId::Text_488f3fb2, L"[1] 特感出生提示 HUD %s"), onoff(g_optClientSiSpawnHud));
-					rowColor = col(g_optClientSiSpawnHud);
-					break;
-				case SiWarningMenuAction::ToggleProximity:
-					swprintf_s(buf, 192, UiText(UiId::Text_70c4b307, L"[2] 特感近身提示 HUD %s"), onoff(g_optClientSiProximityHud));
-					rowColor = col(g_optClientSiProximityHud);
-					break;
-				case SiWarningMenuAction::CycleStyle:
-					swprintf_s(buf, 192, UiText(UiId::SiWarningStyleLabel, L"[3] 样式 【%s】"), SilentSiWarningStyleName());
-					break;
-				case SiWarningMenuAction::AdjustSize:
-					swprintf_s(buf, 192, UiText(UiId::Text_4b2413bb, L"[4] 整体大小 【%d%%】  `-`/`=`"), g_siWarnScale);
-					rowColor = cAdjust;
-					break;
-				case SiWarningMenuAction::ResetPosition:
-					wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_96a4811a, L"[5] 复位位置（上中）"), _TRUNCATE);
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-			}
-			line(210, RGB(180, 220, 255), UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
-			footerNav();
+			SiWarningHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 		} else if (g_menuPage == kMenuPageTabBoard) {
 			TabBoardHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 		} else if (g_menuPage == kMenuPageChapStats) {
@@ -15695,44 +15438,7 @@ static void MenuPaintEngine() {
 			footerNav();
 		}
 		if (g_menuPage == kMenuPageWorldNamesColor) {
-			line(10,cTitle,UiText(UiId::WorldNamesSettings,L"人物ID样式")); rule();
-			int y = 80;
-			const int rowStep = MenuDesignLineH() + MenuHintGap();
-			for (int i = 0; i < SinglePageMenuItemCount(kWorldNamesMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kWorldNamesMenuItems[i].action) {
-				case WorldNamesMenuAction::ToggleVisible:
-					swprintf_s(buf, 192, L"[1] %s %s", UiText(UiId::TeamWorldNames, L"无条件显示人物ID"), onoff(g_optTeamWorldNames));
-					rowColor = col(g_optTeamWorldNames);
-					break;
-				case WorldNamesMenuAction::CycleColor: {
-					const wchar_t* colorName = UiText(UiId::WorldNamesCustomColor, L"自定义");
-					if (g_teamWorldNamesColor == RGB(210, 235, 255)) colorName = UiText(UiId::WorldNamesDefaultColor, L"默认淡蓝白");
-					else for (int color = 0; color < kSurvivorGlowPaletteCount; ++color)
-						if (g_teamWorldNamesColor == kSurvivorGlowPalette[color]) { colorName = kSurvivorGlowPaletteNames[color]; break; }
-					swprintf_s(buf, 192, UiText(UiId::WorldNamesCycleRow, L"[2] 文字颜色 【%s】"), colorName);
-					rowColor = (COLORREF)g_teamWorldNamesColor;
-					break;
-				}
-				case WorldNamesMenuAction::AdjustSize:
-					swprintf_s(buf, 192, UiText(UiId::WorldNamesSizeRow, L"[%d] 文字大小 【%d】  - / + 调节"), 3, g_teamWorldNamesSize);
-					rowColor = cAdjust;
-					break;
-				case WorldNamesMenuAction::ResetStyle:
-					wcsncpy_s(buf, _countof(buf), UiText(UiId::WorldNamesStyleReset, L"[4] 恢复默认颜色与大小"), _TRUNCATE);
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += rowStep;
-			}
-			SurfWrapDesign(y,cMuted,UiText(UiId::WorldNamesCommandHint,L"精确调色：skeeto_world_names_color R G B；字号：skeeto_world_names_size 12..22"),MenuHintGap());
-			footerNav();
+			WorldNamesMenuPaint(line, rule, footerNav, cTitle, cText, cMuted, cAdjust, onoff, col);
 		}
 		if (g_menuPage == kMenuPageSpotlightVision) {
 			line(10, cTitle, UiText(UiId::Text_cd705db6, L"聚光灯夜视"));
@@ -15813,87 +15519,7 @@ static void MenuPaintEngine() {
 			footerNav();
 		}
 		if (g_menuPage == kMenuPageSurvivorGlow) {
-			swprintf_s(buf, 192, UiText(UiId::Text_825c906a, L"描边设置 (%d/2)"), g_menuSub + 1);
-			line(10, cTitle, buf);
-			rule();
-			int y = 82;
-			if (SurvivorGlowMenuCharacterPage(g_menuSub)) {
-				line(48, cAdjust, UiText(UiId::Text_b2d70d11, L"按数字选择角色，再用 - / + 实时切换；服务器默认表示完全不覆盖。"));
-				for (int i = 0; i < kTeamHudCharMax; ++i) {
-					const SurvivorGlowMenuItem& item = kSurvivorGlowMenuItems[i];
-					wchar_t value[80]{};
-					SurvivorGlowDescribeW(item.valueIndex, value, 80);
-					swprintf_s(buf, 192, L"[%d] %s%s 【%s】", i + 1,
-						item.valueIndex == g_survivorGlowSel ? L"> " : L"",
-						UiText(item.labelId, item.label), value);
-					const int color = g_survivorGlowColor[item.valueIndex];
-					const COLORREF row = color >= 0 ? RGB(color & 0xFF, (color >> 8) & 0xFF, (color >> 16) & 0xFF) : cMuted;
-					line(y, row, buf); y += MenuDesignLineH() + MenuHintGap();
-				}
-				y += 2;
-				const SurvivorGlowMenuItem* toggleItem = SurvivorGlowMenuItemAt(0, 9);
-				swprintf_s(buf, 192, UiText(toggleItem->labelId, toggleItem->label), onoff(g_optSurvivorGlowAlways));
-				MenuRenumberItem(buf, _countof(buf), 9);
-				line(y, col(g_optSurvivorGlowAlways), buf); y += MenuDesignLineH() + MenuHintGap();
-				y = SurfWrapDesign(y, cMuted,
-					UiText(UiId::Text_4fa0bd38, L"复用原版描边，只固定队友描边透明度；不创建模型轮廓、不写实体。"), MenuHintGap());
-				y = SurfWrapDesign(y, RGB(255, 205, 55),
-					UiText(UiId::Text_0cc27bc1, L"考虑游戏平衡，写实模式下会限制此功能。"), MenuHintGap());
-				y = SurfWrapDesign(y, cMuted,
-					UiText(UiId::Text_74feaabf, L"控制台精确调色示例：skeeto_glow_bill 111 175 69；输入 default 恢复服务器默认。"),
-					MenuHintGap());
-			} else {
-				line(48, cAdjust, UiText(UiId::Text_a101ed16, L"按数字选择项目，再用 - / + 调节；原值表示完全不接管该项。"));
-				const SurvivorGlowMenuItem* brightnessItem = SurvivorGlowMenuItemAt(1, 1);
-				swprintf_s(buf, 192, UiText(brightnessItem->labelId, brightnessItem->label),
-					g_survivorGlowRenderSel == brightnessItem->valueIndex ? L"> " : L"", g_survivorGlowBrightnessPct);
-				MenuRenumberItem(buf, _countof(buf), 1);
-				line(y, cText, buf); y += MenuDesignLineH() + MenuHintGap();
-				const SurvivorGlowMenuItem* blurItem = SurvivorGlowMenuItemAt(1, 2);
-				swprintf_s(buf, 192, UiText(blurItem->labelId, blurItem->label),
-					g_survivorGlowRenderSel == blurItem->valueIndex ? L"> " : L"", g_survivorGlowBlurPct);
-				MenuRenumberItem(buf, _countof(buf), 2);
-				line(y, cText, buf); y += MenuDesignLineH() + MenuHintGap();
-				const SurvivorGlowMenuItem* resetRenderItem = SurvivorGlowMenuItemAt(1, 3);
-				wcsncpy_s(buf, _countof(buf), UiText(resetRenderItem->labelId, resetRenderItem->label), _TRUNCATE);
-				MenuRenumberItem(buf, _countof(buf), 3);
-				line(y, cText, buf); y += MenuDesignLineH() + MenuHintGap();
-				for (int i = 0; i < kGlowStateCvarCount; ++i) {
-					const SurvivorGlowMenuItem& item = *SurvivorGlowMenuItemAt(1, i + 4);
-					wchar_t value[72]{};
-					GlowStateDescribeW(item.valueIndex, value, 72);
-					swprintf_s(buf, 192, L"[%d] %s%s 【%s】", i + 4,
-						g_survivorGlowRenderSel == item.valueIndex + 2 ? L"> " : L"",
-						UiText(item.labelId, item.label), value);
-					MenuRenumberItem(buf, _countof(buf), i + 4);
-					const int color = g_glowStateColor[item.valueIndex];
-					const COLORREF row = color >= 0
-						? RGB(color & 0xFF, (color >> 8) & 0xFF, (color >> 16) & 0xFF) : cMuted;
-					line(y, row, buf);
-					y += MenuDesignLineH() + MenuHintGap();
-				}
-				const SurvivorGlowMenuItem* resetColorsItem = SurvivorGlowMenuItemAt(1, 9);
-				wcsncpy_s(buf, _countof(buf), UiText(resetColorsItem->labelId, resetColorsItem->label), _TRUNCATE);
-				MenuRenumberItem(buf, _countof(buf), 9);
-				line(y + 2, cText, buf);
-				y = SurfWrapDesign(y + MenuDesignLineH() + 8, cMuted,
-					UiText(UiId::Text_2c679ba6, L"直接使用原版颜色 CVar；不改描边距离、透视规则或实体状态。"), MenuHintGap());
-				y = SurfWrapDesign(y, cMuted,
-					UiText(UiId::Text_27c0c340, L"各项独立于常态角色描边；关闭接管后立即恢复启用前的数值。"), MenuHintGap());
-			}
-			MenuNoteBottom(g_menuContentBottom + MenuDesignLineH() + 10);
-			if (!g_menuLayoutDry) {
-				const int pageCount = SurvivorGlowMenuPageCount();
-				const wchar_t* tip = g_menuSub <= 0 ? UiText(UiId::Text_b825dd88, L"→ 下一页（→键）")
-					: g_menuSub >= pageCount - 1 ? UiText(UiId::Text_465c2dbc, L"← 上一页（←键）")
-					: UiText(UiId::Text_240b755c, L"←/→ 翻页（方向键）");
-				static unsigned long s_glowPageTipFont = 0;
-				static int s_glowPageTipFontEpoch = 0;
-				const unsigned long useFont = MenuOutlineTipFont(&s_glowPageTipFont, &s_glowPageTipFontEpoch);
-				const int tipY = MenuSy(g_menuFrameDesignH - MenuFooterReserve() - MenuDesignLineH());
-				SurfTextAt(useFont, MenuSx(14), tipY, RGB(255, 56, 56), tip);
-			}
-			footerNav();
+			SurvivorGlowMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 		}
 		if (g_menuPage == kMenuPageWorldClock) {
 			ClockHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cHudOff, cAdjust);
@@ -16430,14 +16056,9 @@ static void MenuAdjustCurrentPage(int dir) {
 	if (g_menuPage == kMenuPageNavigation || g_menuPage == kMenuPageNavDisplay
 		|| g_menuPage == kMenuPageNavRoute || g_menuPage == kMenuPageNavSupplies
 		|| g_menuPage == kMenuPageNavWeapons) { NavMenuAdjust(dir); return; }
-	if (g_menuPage == kMenuPageWorldNamesColor) { TeamWorldNamesAdjustSize(dir); return; }
+	if (WorldNamesMenuAdjust(dir)) return;
 	if (g_menuPage == kMenuPageSpotlightVision) { SpotlightVisionAdjustSelected(dir); return; }
-	if (g_menuPage == kMenuPageSurvivorGlow) {
-		if (SurvivorGlowMenuCharacterPage(g_menuSub)) SurvivorGlowCycleSelected(dir);
-		else if (g_survivorGlowRenderSel <= 1) SurvivorGlowAdjustRender(dir);
-		else GlowStateCycleSelected(dir);
-		return;
-	}
+	if (SurvivorGlowMenuAdjust(dir)) return;
 	if (ForceCvarMenuAdjust(dir)) return;
 	if (SoundVolumeMenuAdjust(dir)) return;
 	if (g_menuPage == kMenuPageLastMusic) { LastMusicMenuAdjust(dir); return; }
@@ -16490,7 +16111,7 @@ static void MenuAdjustCurrentPage(int dir) {
 		return;
 	}
 	
-	if (g_menuPage == kMenuPageSiWarningHud) { MenuBumpHudScale(&g_siWarnScale, dir * kHudScaleStep); return; }
+	if (SiWarningHudMenuAdjust(dir)) return;
 	if (TabBoardHubMenuAdjust(dir)) return;
 	if (g_menuPage == kMenuPageViewRollSetup) { MenuAdjustViewRoll(dir); return; }
 	if (g_menuPage == kMenuPageGunFeel) {
@@ -20023,6 +19644,9 @@ static void MenuProcessKeyImpl(int digit) {
 	if (ForceCvarMenuKey(digit)) return;
 	if (WModelScaleMenuKey(digit)) return;
 	if (ClientFeatureHubMenuKey(digit)) return;
+	if (SiWarningHudMenuKey(digit)) return;
+	if (WorldNamesMenuKey(digit)) return;
+	if (SurvivorGlowMenuKey(digit)) return;
 	if (TabBoardHubMenuKey(digit)) return;
 	if (DisclaimerMenuKey(digit)) return;
 	if (CareerArchiveMenuKey(digit)) return;
@@ -20083,41 +19707,6 @@ static void MenuProcessKeyImpl(int digit) {
 		EngClientCmd("play buttons/button14");
 		return;
 	}
-	if (g_menuPage == kMenuPageParryFlash) {
-		if (digit == 0) {
-			g_menuPage = kMenuPageSkeetoScript;
-			g_menuSub = 2;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const ParryFlashMenuItem* item = ParryFlashMenuItemAt(g_menuSub, digit);
-		if (!item) return;
-		if (item->action == ParryFlashMenuAction::CycleSound) {
-			ParrySoundCycle();
-			SaveSettings();
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		if (item->action == ParryFlashMenuAction::CycleFlashDuration) {
-			g_parryFlashDurationTenths = g_parryFlashDurationTenths == 6 ? 1 : g_parryFlashDurationTenths + 1;
-			SaveSettings();
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		bool* value = ParryFlashMenuValue(item->action);
-		if (!value) return;
-		*value = !*value;
-		if (item->action == ParryFlashMenuAction::ToggleMaster && !g_optParry) {
-			ScriptExtrasClearParry();
-			ClientUxClearScreenFadeKind(3);
-		}
-		if (item->action == ParryFlashMenuAction::ToggleWhiteFlash && !g_optParryWhiteFlash)
-			ClientUxClearScreenFadeKind(3);
-		SaveSettings();
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-
 	if (g_menuPage == kMenuPageSupplyScan) {
 		if (digit == 0) {
 			g_menuPage = kMenuPageSkeetoScript;
@@ -20291,66 +19880,6 @@ static void MenuProcessKeyImpl(int digit) {
 		SaveSettings(); EngClientCmd("play buttons/button14"); return;
 	}
 
-	if (g_menuPage == kMenuPageBotNames) {
-		if (digit == 0) {
-			g_menuPage = kMenuPageClientConvenience;
-			g_menuSub = 0;
-			g_menuPagePrev = kMenuPageClientConvenience;
-			g_botNameMenuStatus[0] = 0;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const BotNamesMenuItem* item = SinglePageMenuItemAt(kBotNamesMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case BotNamesMenuAction::Toggle:
-			g_optClientBotNames = !g_optClientBotNames;
-			SaveSettings();
-			Log("menu: clientBotNames=%d", g_optClientBotNames ? 1 : 0);
-			EngClientCmd("play buttons/button14");
-			return;
-		case BotNamesMenuAction::OpenEditRole0:
-		case BotNamesMenuAction::OpenEditRole1:
-		case BotNamesMenuAction::OpenEditRole2:
-		case BotNamesMenuAction::OpenEditRole3:
-		case BotNamesMenuAction::OpenEditRole4:
-		case BotNamesMenuAction::OpenEditRole5:
-		case BotNamesMenuAction::OpenEditRole6:
-		case BotNamesMenuAction::OpenEditRole7:
-			g_botNameMenuRole = (int)item->action - (int)BotNamesMenuAction::OpenEditRole0;
-			g_botNameMenuStatus[0] = 0;
-			g_menuPage = kMenuPageBotNameEdit;
-			EngClientCmd("play buttons/button14");
-			return;
-		default:
-			return;
-		}
-	}
-
-	if (g_menuPage == kMenuPageBotNameEdit) {
-		if (digit == 0) {
-			g_menuPage = kMenuPageBotNames;
-			g_botNameMenuStatus[0] = 0;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		if (digit == 1) {
-			EngClientCmd(BotNameApplyClipboard(g_botNameMenuRole)
-				? "play buttons/button14" : "play buttons/button10");
-			return;
-		}
-		if (digit == 2) {
-			if (g_botNameMenuRole < 0 || g_botNameMenuRole >= kBotNameCount) return;
-			BotNameResetValue(g_botNameMenuRole);
-			SaveSettings();
-			wcscpy_s(g_botNameMenuStatus, 128, UiText(UiId::Text_8b985de7, L"已恢复：该角色现在跟随原版或其它 Mod 的名字。"));
-			Log("bot names: reset role=%s", kBotNameDefs[g_botNameMenuRole].setting);
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		return;
-	}
-
 	if (g_menuPage == kMenuPageDspLock) {
 		if (digit == 0) {
 			g_menuPage = kMenuPageSoundVolume;
@@ -20455,27 +19984,6 @@ static void MenuProcessKeyImpl(int digit) {
 	
 
 
-	if (g_menuPage == kMenuPageSiWarningHud) {
-		if (digit == 0) { g_menuPage = 11; g_menuSub = 3; g_menuPagePrev = 11; EngClientCmd("play buttons/button11"); return; }
-		const SiWarningMenuItem* item = SinglePageMenuItemAt(kSiWarningMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case SiWarningMenuAction::ToggleSpawn: g_optClientSiSpawnHud = !g_optClientSiSpawnHud; break;
-		case SiWarningMenuAction::ToggleProximity: g_optClientSiProximityHud = !g_optClientSiProximityHud; break;
-		case SiWarningMenuAction::CycleStyle: g_siWarnStyle = g_siWarnStyle ? 0 : 1; break;
-		case SiWarningMenuAction::AdjustSize:
-			g_siWarnScale = CycleStep(g_siWarnScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			g_siWarnScale = HudClampScale(g_siWarnScale);
-			break;
-		case SiWarningMenuAction::ResetPosition: SiWarningHudResetPos(); break;
-		}
-		SaveSettings(); EngClientCmd("play buttons/button14"); return;
-	}
-
-	
-
-	
-
 	if (g_menuPage == kMenuPageSupplyScanHud) {
 		if (digit == 0) {
 			g_menuPage = kMenuPageSupplyScan;
@@ -20505,35 +20013,6 @@ static void MenuProcessKeyImpl(int digit) {
 		return;
 	}
 
-	if(g_menuPage==kMenuPageWorldNamesColor) {
-		if(digit==0) {g_menuPage=kMenuPageWorldHud;g_menuSub=2;}
-		else {
-			const WorldNamesMenuItem* item = SinglePageMenuItemAt(kWorldNamesMenuItems, g_menuSub, digit);
-			if (!item) return;
-			switch (item->action) {
-			case WorldNamesMenuAction::ToggleVisible:
-				g_optTeamWorldNames = !g_optTeamWorldNames;
-				SaveSettings();
-				break;
-			case WorldNamesMenuAction::CycleColor: {
-				int next = 0;
-				if (g_teamWorldNamesColor == RGB(210, 235, 255)) next = 1;
-				else for (int i = 0; i < kSurvivorGlowPaletteCount; ++i)
-					if (g_teamWorldNamesColor == kSurvivorGlowPalette[i]) { next = (i + 2) % (kSurvivorGlowPaletteCount + 1); break; }
-				g_teamWorldNamesColor = next == 0 ? RGB(210, 235, 255) : kSurvivorGlowPalette[next - 1];
-				SaveSettings();
-				break;
-			}
-			case WorldNamesMenuAction::AdjustSize: TeamWorldNamesAdjustSize(1); break;
-			case WorldNamesMenuAction::ResetStyle:
-				g_teamWorldNamesColor = RGB(210, 235, 255);
-				g_teamWorldNamesSize = 14;
-				SaveSettings();
-				break;
-			}
-		}
-		EngClientCmd("play buttons/button14");return;
-	}
 	if (g_menuPage == kMenuPageNecolaStartup) {
 		if (digit == 0) { g_menuPage = kMenuPageRoot; g_menuSub = 1; g_menuPagePrev = kMenuPageRoot; return; }
 		const NecolaStartupMenuItem* item = SinglePageMenuItemAt(kNecolaStartupMenuItems, g_menuSub, digit);
@@ -20541,42 +20020,6 @@ static void MenuProcessKeyImpl(int digit) {
 		switch (item->action) {
 		case NecolaStartupMenuAction::ToggleAutoload:
 			g_optNecolaAutoload = !g_optNecolaAutoload;
-			break;
-		default: return;
-		}
-		SaveSettings();
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-	if (g_menuPage == kMenuPageThrowLand) {
-		if (digit == 0) {
-			g_menuPage = kMenuPageWorldHud;
-			MenuSubSync(); // establish the parent before restoring its entry subpage
-			g_menuSub = ThrowLandParentSubpage();
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const ThrowLandMenuItem* item = SinglePageMenuItemAt(kThrowLandMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case ThrowLandMenuAction::ToggleEnabled:
-			g_optClientThrowLand = !g_optClientThrowLand;
-			if (!g_optClientThrowLand) g_throwLandReset.store(true, std::memory_order_relaxed);
-			break;
-		case ThrowLandMenuAction::CycleStyle:
-			g_throwLandStyle = (g_throwLandStyle + 1) % kThrowStyleCount;
-			break;
-		case ThrowLandMenuAction::CycleRefreshRate: {
-			int next = 0;
-			for (const int rate : kThrowRefreshRates) {
-				if (rate > g_throwLandHz) { next = rate; break; }
-			}
-			g_throwLandHz = next;
-			break;
-		}
-		case ThrowLandMenuAction::CycleShowMode:
-			g_throwLandOnAttack = !g_throwLandOnAttack;
-			g_throwLandReset.store(true, std::memory_order_relaxed);
 			break;
 		default: return;
 		}
@@ -20807,54 +20250,6 @@ static void MenuProcessKeyImpl(int digit) {
 		EngClientCmd("play buttons/button14");
 		return;
 	}
-
-	if (g_menuPage == kMenuPageSurvivorGlow) {
-		if (digit == 0) {
-			g_menuPage = 9;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const SurvivorGlowMenuItem* item = SurvivorGlowMenuItemAt(g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case SurvivorGlowMenuAction::SelectSurvivor:
-			g_survivorGlowSel = item->valueIndex;
-			EngClientCmd("play buttons/button14");
-			break;
-		case SurvivorGlowMenuAction::ToggleAlways:
-			g_optSurvivorGlowAlways = !g_optSurvivorGlowAlways;
-			SurvivorGlowConfigChanged();
-			SaveSettings();
-			EngClientCmd("play buttons/button14");
-			break;
-		case SurvivorGlowMenuAction::SelectBrightness:
-		case SurvivorGlowMenuAction::SelectBlur:
-			g_survivorGlowRenderSel = item->valueIndex;
-			EngClientCmd("play buttons/button14");
-			break;
-		case SurvivorGlowMenuAction::ResetRenderValues:
-			g_survivorGlowBrightnessPct = 100;
-			g_survivorGlowBlurPct = 100;
-			ClientUxApplyForceCvars(true);
-			SaveSettings();
-			EngClientCmd("play buttons/button14");
-			break;
-		case SurvivorGlowMenuAction::SelectStateColor:
-			g_glowStateSel = item->valueIndex;
-			g_survivorGlowRenderSel = item->valueIndex + 2;
-			EngClientCmd("play buttons/button14");
-			break;
-		case SurvivorGlowMenuAction::ResetStateColors:
-			for (int i = 0; i < kGlowStateCvarCount; ++i) g_glowStateColor[i] = -1;
-			ClientUxApplyForceCvars(true);
-			SaveSettings();
-			EngClientCmd("play buttons/button14");
-			break;
-		}
-		return;
-	}
-
-	
 
 	if (g_menuPage == kMenuPageHideVanillaHud) {
 		if (digit == 0) {

@@ -5,7 +5,11 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PROXY = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8")
+CORE = ROOT / "src/skeeto/core"
+PROXY = (CORE / "skeeto_client_runtime.cpp").read_text(encoding="utf-8")
+SURVIVOR_GLOW_MENU = (CORE / "skeeto_survivor_glow_menu.h").read_text(encoding="utf-8")
+SI_WARNING_MENU = (CORE / "skeeto_si_warning_hud_menu.h").read_text(encoding="utf-8")
+WORLD_NAMES_MENU = (CORE / "skeeto_world_names_menu.h").read_text(encoding="utf-8")
 LAYOUT = (ROOT / "src/skeeto/core/skeeto_mainui_layout.cpp").read_text(encoding="utf-8")
 EDITOR = (ROOT / "src/skeeto/core/skeeto_mainui_editor.cpp").read_text(encoding="utf-8")
 
@@ -49,7 +53,7 @@ hit_feedback_items = table_body(PROXY, "static constexpr HitFeedbackMenuItem kHi
 script_items = table_body(PROXY, "static constexpr SkeetoScriptMenuItem kSkeetoScriptMenuItems[] = {")
 style_items = table_body(PROXY, "static constexpr MenuStyleItem kMenuStyleItems[] = {")
 local_debug_items = table_body(PROXY, "static constexpr LocalDebugMenuItem kLocalDebugMenuItems[] = {")
-survivor_glow_items = table_body(PROXY, "static constexpr SurvivorGlowMenuItem kSurvivorGlowMenuItems[] = {")
+survivor_glow_items = table_body(SURVIVOR_GLOW_MENU, "inline constexpr SurvivorGlowMenuItem kSurvivorGlowMenuItems[] = {")
 radar_main_items = table_body(PROXY, "static constexpr RadarMainMenuItem kRadarMainMenuItems[] = {")
 sound_aux_items = table_body(PROXY, "static constexpr SoundVolumeAuxMenuItem kSoundVolumeAuxMenuItems[] = {")
 career_sections = table_body(PROXY, "static constexpr CareerArchiveSection kCareerArchiveSections[] = {")
@@ -60,8 +64,8 @@ overlay_root_items = table_body(PROXY, "static constexpr OverlayHudRootMenuItem 
 local_listen_items = table_body(PROXY, "static constexpr LocalListenMenuItem kLocalListenMenuItems[] = {")
 last_music_items = table_body(PROXY, "static constexpr LastMusicMenuItem kLastMusicMenuItems[] = {")
 safe_music_items = table_body(PROXY, "static constexpr SafeMusicMenuItem kSafeMusicMenuItems[] = {")
-si_warning_items = table_body(PROXY, "static constexpr SiWarningMenuItem kSiWarningMenuItems[] = {")
-world_names_items = table_body(PROXY, "static constexpr WorldNamesMenuItem kWorldNamesMenuItems[] = {")
+si_warning_items = table_body(SI_WARNING_MENU, "inline constexpr SiWarningMenuItem kSiWarningMenuItems[] = {")
+world_names_items = table_body(WORLD_NAMES_MENU, "inline constexpr WorldNamesMenuItem kWorldNamesMenuItems[] = {")
 chap_stats_items = table_body(PROXY, "static constexpr ChapStatsMenuItem kChapStatsMenuItems[] = {")
 chap_stats_size_items = table_body(PROXY, "static constexpr ChapStatsSizeMenuItem kChapStatsSizeMenuItems[] = {")
 chap_stats_display_items = table_body(PROXY, "static constexpr ChapStatsDisplayMenuItem kChapStatsDisplayMenuItems[] = {")
@@ -180,7 +184,7 @@ for validator, table, action_type, expected_actions in format_sensitive_tables:
             f"{table}[{index}] must remain {action} to match its formatter arguments"
         )
 
-survivor_valid = function_body(PROXY, "static constexpr bool SurvivorGlowMenuItemsValid()")
+survivor_valid = function_body(SURVIVOR_GLOW_MENU, "inline constexpr bool SurvivorGlowMenuItemsValid()")
 assert "kSurvivorGlowMenuItems[9].action != SurvivorGlowMenuAction::SelectBrightness" in survivor_valid
 assert "kSurvivorGlowMenuItems[9].valueIndex != 0" in survivor_valid
 assert "kSurvivorGlowMenuItems[10].action != SurvivorGlowMenuAction::SelectBlur" in survivor_valid
@@ -262,15 +266,11 @@ assert "LocalDebugMenuItemAt(g_menuSub, row)" in PROXY
 assert "LocalDebugMenuItemAt(g_menuSub, digit)" in PROXY
 
 assert initializer_count(survivor_glow_items) == 18
-assert "SurvivorGlowMenuPageCount()" in PROXY
-assert "SurvivorGlowMenuItemAt(g_menuSub, digit)" in PROXY
-assert "SurvivorGlowMenuCharacterPage(g_menuSub)" in PROXY, "paint, adjustment, and page hints must use the survivor page descriptor"
-paint_start = PROXY.index("static void MenuPaintEngine()")
-# Pages B uses sibling ifs (not else-if) after the Pages A ladder.
-survivor_paint_start = PROXY.index("if (g_menuPage == kMenuPageSurvivorGlow)", paint_start)
-survivor_paint_end = PROXY.index("if (g_menuPage == kMenuPageWorldClock)", survivor_paint_start)
-survivor_paint = PROXY[survivor_paint_start:survivor_paint_end]
-assert "const int pageCount = SurvivorGlowMenuPageCount();" in survivor_paint
+assert "SurvivorGlowMenuPageCount()" in SURVIVOR_GLOW_MENU
+assert "SurvivorGlowMenuItemAt(g_menuSub, digit)" in SURVIVOR_GLOW_MENU
+assert "SurvivorGlowMenuCharacterPage(g_menuSub)" in SURVIVOR_GLOW_MENU, "paint, adjustment, and page hints must use the survivor page descriptor"
+assert "SurvivorGlowMenuPaint(" in PROXY
+assert "const int pageCount = SurvivorGlowMenuPageCount();" in SURVIVOR_GLOW_MENU
 local_debug_paint_start = PROXY.index("} else if (g_menuPage == kMenuPageLocalDebugCvars)", paint_start)
 local_debug_paint_end = PROXY.index("} else if (g_menuPage == kMenuPageLocalCharacterHub)", local_debug_paint_start)
 local_debug_paint = PROXY[local_debug_paint_start:local_debug_paint_end]
@@ -401,12 +401,14 @@ assert "case kMenuPageSafeMusic: return MenuPageCountForItems(SinglePageMenuItem
 assert re.findall(r"SiWarningMenuAction::(\w+)", si_warning_items) == [
     "ToggleSpawn", "ToggleProximity", "CycleStyle", "AdjustSize", "ResetPosition",
 ]
-assert "kSiWarningMenuItems[i].action" in PROXY and "SinglePageMenuItemAt(kSiWarningMenuItems, g_menuSub, digit)" in PROXY
+assert "kSiWarningMenuItems[i].action" in SI_WARNING_MENU
+assert "SiWarningHudMenuPaint(" in PROXY and "SiWarningHudMenuKey(" in PROXY
 assert "case kMenuPageSiWarningHud: return MenuPageCountForItems(SinglePageMenuItemCount(kSiWarningMenuItems));" in PROXY
 assert re.findall(r"WorldNamesMenuAction::(\w+)", world_names_items) == [
     "ToggleVisible", "CycleColor", "AdjustSize", "ResetStyle",
 ]
-assert "kWorldNamesMenuItems[i].action" in PROXY and "SinglePageMenuItemAt(kWorldNamesMenuItems, g_menuSub, digit)" in PROXY
+assert "kWorldNamesMenuItems[i].action" in WORLD_NAMES_MENU
+assert "WorldNamesMenuPaint(" in PROXY and "WorldNamesMenuKey(" in PROXY
 assert "case kMenuPageWorldNamesColor: return MenuPageCountForItems(SinglePageMenuItemCount(kWorldNamesMenuItems));" in PROXY
 assert re.findall(r"ChapStatsMenuAction::(\w+)", chap_stats_items) == [
     "ToggleEnabled", "ToggleScore", "CycleLayout", "OpenScoreHud", "OpenStyle", "OpenSize", "OpenDisplay", "CyclePageDuration",
