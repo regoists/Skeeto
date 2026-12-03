@@ -13,10 +13,10 @@
 | `proxy_physical` | `skeeto_proxy.cpp` 行数 | **5**（DllMain → `ClientRuntimeDllMain`） | 总线入口保持极薄 |
 | `expanded_tu` | proxy + 直接或嵌套的 `skeeto_*.inc` 展开（度量脚本口径） | **5** | 入口薄度的回归指标 |
 | `feature_incs` | 被 proxy 吸入的功能 `.inc` 数 | **0** | 0（生成物除外） |
-| `bus_physical` / `bus_expanded_tu` | `skeeto_client_runtime.cpp` 物理行数 / 按同一口径展开 | **49,143 / 49,143** | 主度量，随完整模块迁出降至 ≤12k 级 |
+| `bus_physical` / `bus_expanded_tu` | `skeeto_client_runtime.cpp` 物理行数 / 按同一口径展开 | **49,028 / 49,028** | 主度量，随完整模块迁出降至 ≤12k 级 |
 | `bridge` | `skeeto_proxy_bridge.h` | 引擎与 Surface 各有契约头。已清理无外部消费者的声明及模块头中的重复声明，菜单与部分共享状态仍经桥接 | 只留跨 TU 内核符号 |
 
-检查结构进度时，以 `bus_expanded_tu` 为主，并记录每次迁出的状态、入口、清理及设置归属。基线 `1afbe27` 的 proxy 为 71,156 个物理行，核心 DLL 编译源从 12 个增至 86 个。度量脚本展开匹配的 `.inc`。主菜单首页绘制和动作分发已独立编译。按该脚本口径，主运行文件的功能 `.inc` 已全部迁出。`build.bat` 通过 MSBuild 追踪编译和链接输入，核心源清单在 `Skeeto.Core.vcxproj`。
+检查结构进度时，以 `bus_expanded_tu` 为主，并记录每次迁出的状态、入口、清理及设置归属。基线 `1afbe27` 的 proxy 为 71,156 个物理行，核心 DLL 编译源从 12 个增至 87 个。度量脚本展开匹配的 `.inc`。主菜单首页绘制和动作分发已独立编译。按该脚本口径，主运行文件的功能 `.inc` 已全部迁出。`build.bat` 通过 MSBuild 追踪编译和链接输入，核心源清单在 `Skeeto.Core.vcxproj`。
 
 **Menu+late 三切结论（续）**：锚点可行（约 26k/22k/23k）。NativeUi/`CmdArg`/`g_surf` 出头后仍未绿编。根因升级为**跨切面共享态过密**：菜单表/枚举、`XhairT`、函数指针 typedef、`g_*` 两千级同文件耦合。尝试过（1）按需 `extern` 手术抬升；（2）激进 `selectany` 共享头——均卡在错误类型推断或坏声明，已回 `finish_bak` 绿编。下一步不要再整段三切；应先做**共享态单 TU**（或按功能卫星：状态与实现同迁），再压 bus。`tools/_phase2_*.py` 为一次性失败留档，不作为日常维护脚本。
 
@@ -107,6 +107,7 @@
 | `skeeto_tex_xhair.h` | VTF 准星 per-mat 调参类型 |
 | `skeeto_overlay_window.cpp/.h` | **已链接**，持有共享 GDI+ 会话，管理独立 HUD 的窗口、位图提交和失败重试 |
 | `skeeto_xhair_window.cpp/.h` | **已链接**，持有原生准星窗口和提交缓存，处理 Win32 消息、位图提交和销毁 |
+| `skeeto_overlay_ui.cpp/.h` | **已链接**，管理准星与独立窗口 HUD 共用的 UI 线程、同步消息与退出。宿主提供显示决策和游戏窗口。 |
 | `skeeto_xhair_engine.cpp/.h` | **已链接**，管理原生准星 Cvar 的初始读取、临时覆盖、重新应用与恢复。宿主保留 Paint 线程检查和生命周期接线。 |
 | `skeeto_xhair_style.cpp/.h` | **已链接**，持有准星配置、样式预设和材质调参，处理 INI 读写、校验和 GDI 样式绘制 |
 | `skeeto_xhair_surface.cpp/.h` | **已链接**，持有静态准星的 Surface 烘焙缓存、纹理 ID 和简化几何路径。总线仍负责显示门控、材质准星、引擎恢复与共享 UI 线程调度 |

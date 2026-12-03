@@ -110,6 +110,7 @@
     <ClCompile Include="core\skeeto_overlay_frame.cpp" />
     <ClCompile Include="core\skeeto_overlay_hud_settings.cpp" />
     <ClCompile Include="core\skeeto_overlay_render.cpp" />
+    <ClCompile Include="core\skeeto_overlay_ui.cpp" />
     <ClCompile Include="core\skeeto_plugins.cpp" />
     <ClCompile Include="core\skeeto_cache_offload.cpp" />
     <ClCompile Include="core\skeeto_style.cpp" />

@@ -160,6 +160,7 @@ def main():
     source = (ROOT/'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8')
     source += (ROOT / "src/skeeto/core/skeeto_hold_to_fire.cpp").read_text(encoding="utf-8-sig")
     overlay = ROOT / "src/skeeto/core/skeeto_overlay_window.cpp"
+    ui = overlay.with_name("skeeto_overlay_ui.cpp")
     render = overlay.with_name("skeeto_overlay_render.cpp")
     xhair = overlay.with_name("skeeto_xhair_window.cpp")
     fixture = r'''
@@ -172,31 +173,37 @@ def main():
 static std::atomic_bool g_run{true};
 static HANDLE g_clientUiStopEvent=nullptr;
 static std::atomic<unsigned> g_clientUiWaitFaults{0};
-static std::atomic_bool g_xhairUiRun{true},g_xhairWantShown{true},g_hudLayerWantShown{true},g_hudLayerCanDraw{false};
-static HANDLE g_xhairUiTh=nullptr,g_xhairUiReady=nullptr,gate=nullptr;
-static DWORD g_xhairUiTid=0;static std::atomic<DWORD> g_xhairUiShutdownWait{WAIT_OBJECT_0};
+static std::atomic_bool g_xhairWantShown{true},g_hudLayerWantShown{true};
+static HANDLE gate=nullptr,applied=nullptr;
+static std::atomic<unsigned> applies{0};
+bool OverlayUiRunning();
 static HWND g_xhairHwnd=nullptr;
 static void XhairEngineInvalidate(){}
 static bool g_xhairParked=false,g_xhairOsShown=false,g_xhairParkedOffscreen=false;
 static std::atomic_bool g_gdiplusOk{false};static ULONG_PTR g_gdiplusToken=1;
 static SRWLOCK g_xhairGdiLock=SRWLOCK_INIT;
-static constexpr UINT WM_XHAIR_SYNC=WM_APP+21;
-static volatile LONG g_hudLayerSyncPending=0;
 static std::atomic<unsigned> shutdowns{0},wrongOwner{0},installs{0},unhooks{0},releases{0};
 static std::atomic<DWORD> owner{0};
 static bool HudLayerConsumeRenderRetry(const MSG&){return false;}
 static void HudLayerCancelRenderRetry(){if(owner&&GetCurrentThreadId()!=owner)++wrongOwner;}
 static void require(bool yes,const char* why){if(!yes){std::fprintf(stderr,"FAIL %s\n",why);std::exit(1);}}
 static void Log(const char*,...){}
-static void XhairUiDisableIme(){}
 namespace Gdiplus {
  static constexpr int Ok=0;struct GdiplusStartupInput {};
  static int GdiplusStartup(ULONG_PTR*,GdiplusStartupInput*,void*){owner=GetCurrentThreadId();return Ok;}
  static void GdiplusShutdown(ULONG_PTR){++shutdowns;if(GetCurrentThreadId()!=owner)++wrongOwner;}
 }
-static void XhairUiApply(){if(!g_run||!g_xhairUiRun)return;g_xhairHwnd=CreateWindowExW(0,L"STATIC",L"",WS_POPUP,0,0,8,8,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);if(gate)WaitForSingleObject(gate,INFINITE);}
+static void OverlayUiApplyHostState(){
+ if(!g_run||!OverlayUiRunning())return;
+ if(!g_xhairHwnd)g_xhairHwnd=CreateWindowExW(0,L"STATIC",L"",WS_POPUP,0,0,8,8,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
+ if(++applies>1&&applied)SetEvent(applied);
+ if(gate)WaitForSingleObject(gate,INFINITE);
+}
 static void XhairUiDestroyWindow(const char*){if(GetCurrentThreadId()!=owner)++wrongOwner;DestroyWindow(g_xhairHwnd);g_xhairHwnd=nullptr;}
-static void HudLayerUiDestroyAll(){if(owner&&GetCurrentThreadId()!=owner)++wrongOwner;}
+static void HudLayerDestroyPresentation(){if(owner&&GetCurrentThreadId()!=owner)++wrongOwner;}
+static void HudLayerMarkUiInactive(){}
+struct HudLayerSnapshot;
+static void HudLayerPresent(const HudLayerSnapshot&, HWND&, HWND (*)(), const std::atomic_bool&, std::atomic_bool&){}
 static void HudLayerReleaseFont(){if(owner&&GetCurrentThreadId()!=owner)++wrongOwner;}
 static std::atomic_bool g_holdSemiHookRun{false},g_holdSemiHookAlive{false},g_holdSemiPhysDown{false};
 static std::atomic<unsigned> g_holdSemiHookEvents{0};
@@ -240,7 +247,9 @@ static BOOL FakeUnhook(HHOOK){++unhooks;return TRUE;}
         xhair_source = xhair.read_text(encoding="utf-8-sig")
         for signature in ("void XhairWindowFinish()", "void XhairWindowResetAfterJoin()"):
             fixture += function(xhair_source, signature) + "\n"
-    for signature in ('static DWORD WINAPI XhairUiThread(', 'static void XhairShutdown() {',
+    ui_source = ui.read_text(encoding="utf-8-sig")
+    fixture += ui_source[ui_source.index("static constexpr UINT WM_OVERLAY_SYNC"):] + "\n"
+    for signature in ('static void XhairShutdown() {',
                       'static DWORD WINAPI HoldSemiHookThreadProc(', 'static void HoldSemiEnsureHookThread() {',
                       'void HoldSemiShutdownHookThread() {'):
         fixture += function(source,signature)+'\n'
@@ -304,26 +313,46 @@ int main(int argc,char** argv){
    require(!HoldSemiInjectMouse(true)&&!HoldSemiInjectReloadKey(true),"no synthetic press after shutdown");
   }
  }else{
-  g_xhairUiReady=CreateEventW(nullptr,TRUE,FALSE,nullptr);
   if(!std::strcmp(mode,"timeout"))gate=CreateEventW(nullptr,TRUE,FALSE,nullptr);
-  if(!std::strcmp(mode,"late")){g_run=false;SetEvent(g_clientUiStopEvent);}
-  g_xhairUiTh=CreateThread(nullptr,0,XhairUiThread,nullptr,0,&g_xhairUiTid);HANDLE thread=g_xhairUiTh;
-  require(WaitForSingleObject(g_xhairUiReady,1000)==WAIT_OBJECT_0,"UI ready");
+  if(!std::strcmp(mode,"sync")){
+   gate=CreateEventW(nullptr,TRUE,FALSE,nullptr);
+   applied=CreateEventW(nullptr,FALSE,FALSE,nullptr);
+  }
+  if(!std::strcmp(mode,"late")){
+   g_run=false;SetEvent(g_clientUiStopEvent);
+   require(!OverlayUiStart()&&!OverlayUiHasThread(),"stopped client rejects new UI owner");
+   g_overlayUiReady=CreateEventW(nullptr,TRUE,FALSE,nullptr);
+   g_overlayUiRun=true;
+   g_overlayUiThread=CreateThread(nullptr,0,OverlayUiThread,nullptr,0,&g_overlayUiTid);
+  }else{
+   require(OverlayUiStartAndWait()&&OverlayUiHasThread(),"production startup creates UI owner");
+  }
+  HANDLE thread=g_overlayUiThread;
+  require(thread&&WaitForSingleObject(g_overlayUiReady,1000)==WAIT_OBJECT_0,"UI ready");
   HANDLE borrower=nullptr;
   if(!std::strcmp(mode,"bake")){
    inputEntered=CreateEventW(nullptr,TRUE,FALSE,nullptr);inputGate=CreateEventW(nullptr,TRUE,FALSE,nullptr);
    borrower=CreateThread(nullptr,0,[](void*)->DWORD{XhairGdiBorrow borrow;require(borrow.live,"live HUD bake borrows session");SetEvent(inputEntered);WaitForSingleObject(inputGate,INFINITE);return 0;},nullptr,0,nullptr);
    require(WaitForSingleObject(inputEntered,1000)==WAIT_OBJECT_0,"HUD bake is in flight");
    g_run=false;SetEvent(g_clientUiStopEvent);XhairShutdown();
-   require(shutdowns==0&&g_xhairUiTh==thread,"GDI waits for outstanding bake without freeing its resources");
+   require(shutdowns==0&&g_overlayUiThread==thread,"GDI waits for outstanding bake without freeing its resources");
    SetEvent(inputGate);WaitForSingleObject(borrower,1000);require(WaitForSingleObject(thread,1000)==WAIT_OBJECT_0,"owner completes after bake releases");
   }else if(!std::strcmp(mode,"event")||!std::strcmp(mode,"late")){
    g_run=false;SetEvent(g_clientUiStopEvent);require(WaitForSingleObject(thread,1000)==WAIT_OBJECT_0,"UI stop wakes idle GetMessage without Paint");
+  }else if(!std::strcmp(mode,"sync")){
+   for(int i=0;i<10;++i)OverlayUiPostHudSync();
+   require(g_hudLayerSyncPending==1,"one HUD message waits for the owner");
+   SetEvent(gate);
+   require(WaitForSingleObject(applied,1000)==WAIT_OBJECT_0&&applies==2,"pending HUD updates are coalesced");
+   OverlayUiPostSync();
+   require(WaitForSingleObject(applied,1000)==WAIT_OBJECT_0&&applies==3,"explicit crosshair update wakes the same owner");
+   XhairShutdown();
+   require(!OverlayUiHasThread()&&!OverlayUiCanDraw(),"normal shutdown resets owner readiness");
   }else if(!std::strcmp(mode,"timeout")){
-   Sleep(20);XhairShutdown();require(shutdowns==0&&g_xhairUiTh==thread,"timeout keeps live thread resources owned");
+   Sleep(20);XhairShutdown();require(shutdowns==0&&g_overlayUiThread==thread,"timeout keeps live thread resources owned");
    SetEvent(gate);require(WaitForSingleObject(thread,1000)==WAIT_OBJECT_0,"blocked owner finishes after release");
   }else XhairShutdown();
-  require(WaitForSingleObject(thread,1000)==WAIT_OBJECT_0||g_xhairUiTh==nullptr,"UI exits");
+  require(WaitForSingleObject(thread,1000)==WAIT_OBJECT_0||g_overlayUiThread==nullptr,"UI exits");
   require(shutdowns==unsigned(!std::strcmp(mode,"late")?0:1)&&wrongOwner==0&&g_xhairHwnd==nullptr,"windows/fonts/GDI released safely exactly once");
  }
  std::printf("PASS %s\n",mode);return 0;
@@ -335,7 +364,7 @@ int main(int argc,char** argv){
         folder=Path(tmp);(folder/'fixture.cpp').write_text(fixture,encoding='utf-8')
         (folder/'build.bat').write_text('@echo off\ncall "'+vs+'\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /O2 /MT /EHsc /std:c++17 /utf-8 /W3 fixture.cpp user32.lib /Fe:fixture.exe\n',encoding='utf-8')
         subprocess.run(['cmd','/c','build.bat'],cwd=folder,check=True)
-        for case in sys.argv[1:] or ['owner','event','late','timeout','bake','input-late','input-event','input-race','input-cycle','reload-only','physical-disable']:
+        for case in sys.argv[1:] or ['owner','event','late','timeout','bake','sync','input-late','input-event','input-race','input-cycle','reload-only','physical-disable']:
             subprocess.run([str(folder/'fixture.exe'),case],check=True,timeout=8)
         if overlay.is_file() and not sys.argv[1:]:
             (folder / "overlay.cpp").write_text(OVERLAY_WINDOW, encoding="utf-8")

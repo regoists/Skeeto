@@ -83,6 +83,7 @@
 #include <objidl.h>
 #include <gdiplus.h>
 #include "skeeto_overlay_window.h"
+#include "skeeto_overlay_ui.h"
 #include "skeeto_xhair_window.h"
 #include "skeeto_xhair_style.h"
 #include "skeeto_xhair_engine.h"
@@ -278,7 +279,6 @@ std::atomic_bool g_run{true};
 // Only UI/input threads wait on it; no engine calls, polling or per-frame work.
 HANDLE g_clientUiStopEvent = nullptr;
 std::atomic<unsigned> g_clientUiWaitFaults{0};
-static std::atomic<DWORD> g_xhairUiShutdownWait{WAIT_OBJECT_0};
 bool ClientUiNextMessage(MSG* msg, const std::atomic_bool& running) {
 	while (g_run.load(std::memory_order_acquire) && running.load(std::memory_order_acquire)) {
 		if (PeekMessageW(msg, nullptr, 0, 0, PM_REMOVE)) return msg->message != WM_QUIT;
@@ -33376,7 +33376,7 @@ static void SkCmd_DumpRenderState(int*) {
 		g_throwLandOnAttack ? 1 : 0, g_offThrowTime, g_handleLookupState);
 	ConEcho(out);
 	snprintf(out, sizeof(out), "[Skeeto] client threads: waitFaults=%u overlayShutdownWait=%lu inputAlive=%d",
-		g_clientUiWaitFaults.load(), g_xhairUiShutdownWait.load(), g_holdSemiHookAlive.load() ? 1 : 0);
+		g_clientUiWaitFaults.load(), OverlayUiLastShutdownWait(), g_holdSemiHookAlive.load() ? 1 : 0);
 	ConEcho(out);
 }
 
@@ -40841,29 +40841,19 @@ static void MenuTick() {
 // Xhair — layered Win32 overlay on its own UI thread. HUD bake is unused fallback.
 // XhairTick is not a place to add Paint work. No SetForegroundWindow from workers.
 // =============================================================================
-static constexpr UINT WM_XHAIR_SYNC = WM_APP + 21;
-static HANDLE g_xhairUiTh = nullptr;
-static DWORD g_xhairUiTid = 0;
-static HANDLE g_xhairUiReady = nullptr;
-static std::atomic_bool g_xhairUiRun{ false };
 static std::atomic_bool g_xhairWantShown{ false };
 static std::atomic_bool g_xhairRedraw{ false };
 static std::atomic_bool g_xhairBoundaryReset{ false };
 
 static std::atomic_bool g_hudLayerWantShown{ false };
-static std::atomic_bool g_hudLayerCanDraw{ false };
-static volatile LONG g_hudLayerSyncPending = 0;
 static DWORD g_hudLayerRetryAt = 0; // Paint thread only; failed thread start backoff
 
-static void HudLayerPostSync();
 static void HudLayerTick();
 static void HudLayerUiApply();
-static void HudLayerUiDestroyAll();
-static bool XhairStartUiThread();
 
 static void HudLayerTryStartUiThread(DWORD now) {
 	if (g_hudLayerRetryAt && static_cast<LONG>(now - g_hudLayerRetryAt) < 0) return;
-	g_hudLayerRetryAt = XhairStartUiThread() ? 0 : now + 5000u;
+	g_hudLayerRetryAt = OverlayUiStart() ? 0 : now + 5000u;
 }
 
 bool HudOverlayGetAmmoArcConfig(int* offX, int* offY, int* scalePct, int* side, bool* preview) {
@@ -40875,7 +40865,7 @@ bool HudOverlayGetAmmoArcConfig(int* offX, int* offY, int* scalePct, int* side, 
 	if (preview) *preview = showPreview;
 	return (g_overlayHudSettings.ammo.enabled || showPreview)
 		&& g_hudLayerWantShown.load(std::memory_order_acquire)
-		&& g_hudLayerCanDraw.load(std::memory_order_acquire);
+		&& OverlayUiCanDraw();
 }
 
 bool HudOverlayGetReloadRingConfig(int* offX, int* offY, int* radius, bool* preview) {
@@ -40886,7 +40876,7 @@ bool HudOverlayGetReloadRingConfig(int* offX, int* offY, int* radius, bool* prev
 	if (preview) *preview = showPreview;
 	return (g_overlayHudSettings.reload.enabled || showPreview)
 		&& g_hudLayerWantShown.load(std::memory_order_acquire)
-		&& g_hudLayerCanDraw.load(std::memory_order_acquire);
+		&& OverlayUiCanDraw();
 }
 
 static void ReloadOverlayRefreshXhairSuppress() {
@@ -40894,7 +40884,7 @@ static void ReloadOverlayRefreshXhairSuppress() {
     if (!g_overlayHudSettings.reload.enabled || !g_overlayHudSettings.reload.hideCrosshair || HudCustomHidden() || !SkeetoFeaturesOn()
         || !g_run.load(std::memory_order_relaxed) || !g_paintInGame.load(std::memory_order_relaxed)
         || g_paintLoading.load(std::memory_order_relaxed) || g_paintGameUiVisible.load(std::memory_order_relaxed)
-        || g_hudPostMissionQuiet || !g_hudLayerCanDraw.load(std::memory_order_acquire)
+        || g_hudPostMissionQuiet || !OverlayUiCanDraw()
         || IdleSwapDeferEntityHud(false)) return;
     bool reloading = false; float frac = 0.f;
     ReloadProgressSample(&reloading, &frac, nullptr);
@@ -40913,7 +40903,7 @@ static bool HudOverlayFrameActive() {
 static void HudOverlayFireGatePaint() {
     if (!g_overlayHudSettings.fire.HasChannels()) return;
     if (!HudLayerFireRouted() || !g_hudLayerWantShown.load(std::memory_order_acquire)
-        || !g_hudLayerCanDraw.load(std::memory_order_acquire)) return;
+        || !OverlayUiCanDraw()) return;
     bool reloading = false;
     float frac = 0.f, remain = 0.f;
     const bool preview = HudMenuPage(kMenuPageOverlayFireGate);
@@ -40932,9 +40922,9 @@ static void HudOverlayFrameCommit(bool allowVisible) {
 	const auto sync = HudLayerPublishFrame(allowVisible, g_hudLayerWantShown);
 	if (!sync) return;
 	const DWORD now = sync->tick;
-	if (sync->show && !g_xhairUiTid)
+	if (sync->show && !OverlayUiHasThread())
 		HudLayerTryStartUiThread(now);
-	HudLayerPostSync();
+	OverlayUiPostHudSync();
 }
 
 static void SurfDrawHudXhair() {
@@ -40977,31 +40967,14 @@ static bool XhairPushLayer(bool force) {
 	return XhairWindowPresent(win, pt, XhairStyleSig(), force, XhairDrawAll);
 }
 
-static void XhairUiDisableIme() {
-	HMODULE imm = GetModuleHandleW(L"imm32.dll");
-	if (!imm)
-		imm = LoadLibraryW(L"imm32.dll");
-	if (!imm)
-		return;
-	using Fn = BOOL(WINAPI*)(DWORD);
-	auto fn = (Fn)GetProcAddress(imm, "ImmDisableIME");
-	if (fn)
-		fn(0);
-}
-
-static void HudLayerUiDestroyAll() {
-	HudLayerDestroyPresentation();
-	HudLayerMarkUiInactive();
-}
-
 static void HudLayerUiApply() {
-	if (!g_xhairUiRun.load(std::memory_order_relaxed)) return;
+	if (!OverlayUiRunning()) return;
 	const HudLayerSnapshot frame = HudLayerReadFrame();
 	if (!frame.HasRoutes()) {
-		HudLayerUiDestroyAll();
+		OverlayUiDestroyHud();
 		return;
 	}
-	HudLayerPresent(frame, g_gameHwnd, FindGameWindow, g_hudLayerWantShown, g_hudLayerCanDraw);
+	OverlayUiPresentHud(frame, g_gameHwnd, FindGameWindow, g_hudLayerWantShown);
 }
 
 static void XhairUiApplyCrosshair() {
@@ -41042,62 +41015,15 @@ static void XhairUiApplyCrosshair() {
 	XhairWindowShow();
 }
 
-static void XhairUiApply() {
-	if (!g_run.load(std::memory_order_acquire) || !g_xhairUiRun.load(std::memory_order_relaxed)) return;
+void OverlayUiApplyHostState() {
+	if (!g_run.load(std::memory_order_acquire) || !OverlayUiRunning()) return;
 	if (g_xhairBoundaryReset.exchange(false, std::memory_order_acq_rel)) {
 		XhairUiDestroyWindow("map boundary");
-		HudLayerUiDestroyAll();
+		OverlayUiDestroyHud();
 		g_xhairRedraw.store(true, std::memory_order_release);
 	}
 	XhairUiApplyCrosshair();
 	HudLayerUiApply();
-}
-
-static DWORD WINAPI XhairUiThread(void*) {
-	MSG boot{};
-	PeekMessageW(&boot, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
-	XhairUiDisableIme();
-	XhairGdiplusInit();
-	g_hudLayerCanDraw.store(XhairGdiplusReady(), std::memory_order_release);
-	if (g_xhairUiReady)
-		SetEvent(g_xhairUiReady);
-	Log("xhair ui thread start tid=%lu", GetCurrentThreadId());
-	XhairUiApply();
-	MSG msg{};
-	while (ClientUiNextMessage(&msg, g_xhairUiRun)) {
-		if (HudLayerConsumeRenderRetry(msg)) {
-			if (XhairGdiplusReady()) {
-				g_hudLayerCanDraw.store(true, std::memory_order_release);
-				XhairUiApply();
-			}
-			continue;
-		}
-		if (msg.message == WM_XHAIR_SYNC) {
-			InterlockedExchange(&g_hudLayerSyncPending, 0);
-			XhairUiApply();
-			continue;
-		}
-		DispatchMessageW(&msg);
-	}
-	HudLayerCancelRenderRetry();
-	XhairWindowFinish();
-	HudLayerUiDestroyAll();
-	HudLayerReleaseFont();
-	g_hudLayerCanDraw.store(false, std::memory_order_release);
-	XhairGdiplusShutdown();
-	Log("xhair ui thread exit");
-	return 0;
-}
-
-static void XhairPostSync() {
-	if (g_xhairUiTid)
-		PostThreadMessageW(g_xhairUiTid, WM_XHAIR_SYNC, 0, 0);
-}
-
-static void HudLayerPostSync() {
-	if (!g_xhairUiTid || InterlockedCompareExchange(&g_hudLayerSyncPending, 1, 0) != 0) return;
-	if (!PostThreadMessageW(g_xhairUiTid, WM_XHAIR_SYNC, 0, 0))
-		InterlockedExchange(&g_hudLayerSyncPending, 0);
 }
 
 static void XhairResetWindowOnBoundary() {
@@ -41110,39 +41036,13 @@ static void XhairResetWindowOnBoundary() {
 	g_xhairRedraw.store(true, std::memory_order_release);
 	// Paint can stop during a map transition. Do not leave the old topmost HWND
 	// alive until the next Paint; XhairTick remains the fallback if posting fails.
-	XhairPostSync();
-}
-
-static bool XhairStartUiThread() {
-	if (!g_run.load(std::memory_order_acquire) || !g_clientUiStopEvent) return false;
-	if (g_xhairUiTh && g_xhairUiRun.load(std::memory_order_relaxed))
-		return true;
-	g_xhairUiRun.store(true, std::memory_order_relaxed);
-	if (!g_xhairUiReady)
-		g_xhairUiReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-	if (g_xhairUiReady)
-		ResetEvent(g_xhairUiReady);
-	g_xhairUiTh = CreateThread(nullptr, 0, XhairUiThread, nullptr, 0, &g_xhairUiTid);
-	if (!g_xhairUiTh) {
-		g_xhairUiRun.store(false, std::memory_order_relaxed);
-		g_xhairUiTid = 0;
-		Log("xhair ERROR: ui thread create failed err=%lu", GetLastError());
-		return false;
-	}
-	return true;
-}
-
-static bool XhairEnsureUiThread() {
-	if (!XhairStartUiThread()) return false;
-	if (g_xhairUiReady)
-		WaitForSingleObject(g_xhairUiReady, 2000);
-	return true;
+	OverlayUiPostSync();
 }
 
 static void XhairNotifyChanged() {
 	XhairSurfaceInvalidate();
 	g_xhairRedraw.store(true, std::memory_order_relaxed);
-	XhairPostSync();
+	OverlayUiPostSync();
 }
 
 static void XhairHideNow() {
@@ -41162,7 +41062,7 @@ static void XhairKeepHiddenWhileLoading() {
 
 static void HudLayerTick() {
 	const bool candidate = HudLayerCandidate();
-	const bool uiThreadWasRunning = g_xhairUiTid != 0;
+	const bool uiThreadWasRunning = OverlayUiHasThread();
 	const bool previouslyRouted = HudLayerUiActive(std::memory_order_acquire);
 	bool want = candidate && g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn()
 		&& g_paintInGame.load(std::memory_order_relaxed)
@@ -41177,7 +41077,7 @@ static void HudLayerTick() {
 	static RECT s_lastWr{};
 	static bool s_haveWr = false;
 	bool moved = false;
-	if (candidate && want && uiThreadWasRunning && g_xhairUiTid) {
+	if (candidate && want && uiThreadWasRunning && OverlayUiHasThread()) {
 		RECT wr{};
 		if (GetWindowRect(g_gameHwnd, &wr)) {
 			moved = !s_haveWr || wr.left != s_lastWr.left || wr.top != s_lastWr.top
@@ -41186,12 +41086,12 @@ static void HudLayerTick() {
 			s_haveWr = true;
 		}
 	} else if (!want) s_haveWr = false;
-	if (want && !g_xhairUiTid)
+	if (want && !OverlayUiHasThread())
 		HudLayerTryStartUiThread(GetTickCount());
 	// A newly enabled overlay publishes its first complete frame at the end of
 	// this Paint. Do not wake the UI thread early with the previous empty frame.
-	if (((changed && (!want || previouslyRouted)) || moved) && g_xhairUiTid)
-		HudLayerPostSync();
+	if (((changed && (!want || previouslyRouted)) || moved) && OverlayUiHasThread())
+		OverlayUiPostHudSync();
 }
 
 
@@ -41566,15 +41466,15 @@ static void XhairTick() {
 	if (g_paintTid && GetCurrentThreadId() != g_paintTid)
 		return;
 	if (g_xhairBoundaryReset.load(std::memory_order_acquire))
-		XhairPostSync();
+		OverlayUiPostSync();
 	ReachAnimRefreshSuppress();
 	const bool reachHidesXhair = SkeetoXhairSuppressed();
 	static bool s_allOffPosted = false;
 	if (g_xhairSettings.hideAll || (!g_xhairSettings.enabled && !g_xhairSettings.ringEnabled && !g_xhairSettings.textureEnabled && !g_xhairSettings.thirdPersonEnabled && !g_optClientTpsAim)) {
 		g_xhairWantShown.store(false, std::memory_order_relaxed);
-		if (g_xhairUiTid && !s_allOffPosted) {
+		if (OverlayUiHasThread() && !s_allOffPosted) {
 			s_allOffPosted = true;
-			XhairPostSync();
+			OverlayUiPostSync();
 		}
 		// Restore once if any Skeeto crosshair previously owned engine Cvars. A
 		// never-enabled, fully disabled crosshair does not touch Cvars here.
@@ -41590,9 +41490,9 @@ static void XhairTick() {
 	static bool s_noWndPosted = false;
 	if (!g_gameHwnd) {
 		g_xhairWantShown.store(false, std::memory_order_relaxed);
-		if (g_xhairUiTid && !s_noWndPosted) {
+		if (OverlayUiHasThread() && !s_noWndPosted) {
 			s_noWndPosted = true;
-			XhairPostSync();
+			OverlayUiPostSync();
 		}
 		return;
 	}
@@ -41667,7 +41567,7 @@ static void XhairTick() {
 		g_xhairWantShown.store(true, std::memory_order_relaxed);
 	}
 
-	if (g_xhairSettings.enabled || g_xhairUiTid) {
+	if (g_xhairSettings.enabled || OverlayUiHasThread()) {
 		static bool s_postedWant = false;
 		static bool s_postedPark = false;
 		static bool s_postedOpt = false;
@@ -41684,7 +41584,7 @@ static void XhairTick() {
 			|| XhairWindowParked() != s_postedPark
 			|| g_xhairSettings.enabled != s_postedOpt
 			|| moved
-			|| (g_xhairSettings.enabled && !g_xhairUiTid);
+			|| (g_xhairSettings.enabled && !OverlayUiHasThread());
 		if (need) {
 			s_postedWant = wantShown;
 			s_postedPark = XhairWindowParked();
@@ -41692,8 +41592,8 @@ static void XhairTick() {
 			s_postedWr = wr;
 			s_postedWrOk = wrOk;
 			if (g_xhairSettings.enabled)
-				XhairEnsureUiThread();
-			XhairPostSync();
+				OverlayUiStartAndWait();
+			OverlayUiPostSync();
 		}
 	}
 	XhairSyncEngineHud(wantRing, wantCustom);
@@ -41703,22 +41603,7 @@ static void XhairShutdown() {
 	XhairEngineInvalidate();
 	g_xhairWantShown.store(false, std::memory_order_relaxed);
 	g_hudLayerWantShown.store(false, std::memory_order_release);
-	g_xhairUiRun.store(false, std::memory_order_relaxed);
-	if (g_xhairUiTid)
-		PostThreadMessageW(g_xhairUiTid, WM_QUIT, 0, 0);
-	if (g_xhairUiTh) {
-		g_xhairUiShutdownWait = WaitForSingleObject(g_xhairUiTh, 1000);
-		if (g_xhairUiShutdownWait != WAIT_OBJECT_0) {
-			Log("xhair shutdown: UI owner not finished wait=%lu", g_xhairUiShutdownWait.load());
-			return; // The owner still owns its HWND/fonts/GDI+, including on timeout.
-		}
-		CloseHandle(g_xhairUiTh);
-		g_xhairUiTh = nullptr;
-	}
-	g_xhairUiTid = 0;
-	XhairWindowResetAfterJoin();
-	XhairGdiplusShutdown(); // Also covers Surface-only crosshairs with no UI thread.
-	// Windows and drawing resources were released by XhairUiThread itself.
+	OverlayUiShutdown();
 }
 void PlayHitSound(const char* relativePath) {
 	if (!SkeetoFeaturesOn()) return;

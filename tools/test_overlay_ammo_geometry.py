@@ -306,7 +306,7 @@ OverlayHudSettings g_overlayHudSettings;
 static DWORD g_hudLayerRetryAt;
 static int startAttempts;
 static bool startSucceeds;
-static bool XhairStartUiThread() { ++startAttempts; return startSucceeds; }
+static bool OverlayUiStart() { ++startAttempts; return startSucceeds; }
 ''' + retry + r'''
 
 enum class UiId { OverlayHudAmmoEntry, OverlayHudReloadEntry, OverlayHudFireEntry };
