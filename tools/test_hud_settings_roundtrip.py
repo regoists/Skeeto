@@ -311,6 +311,8 @@ def main():
     assert "SkeetoSettingsSaveAll(f)" in bus[save_begin:save_end]
     assert '"elim_mode=%d\\n"' not in bus[save_begin:save_end]
     assert '"speed=%d\\n"' not in bus[save_begin:save_end]
+    assert '"client_gunfire_volume=%d\\n"' not in bus[save_begin:save_end]
+    assert 'fprintf(f, "client_silent_si=%d\\n"' not in bus[save_begin:save_end]
     body = HARNESS.replace("SAVE_TAIL", stock_save + "\n" + bus[save_begin:save_end])
     body = body.replace("HUD_DISPATCH", calls + "\n" + generic)
     body = body.replace("CHAP_RESET", chapter_reset)

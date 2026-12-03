@@ -76,6 +76,7 @@ This table is the single maintained place for file responsibilities and search e
 | Viewmodel profile codec | `core/skeeto_viewmodel_profile_codec.cpp/.h` 负责视角模型配置文档的解析、校验和序列化。姿态与模型标识定义在 `skeeto_skviewmodel.h` | `skviewmodel::Parse` / `skviewmodel::Format` |
 | Viewmodel profile IO | `core/skeeto_viewmodel_io.cpp/.h` 管理配置路径、后台文件访问和快照交接，宿主更新编辑状态 | `ViewModelIoQueueSave` / `ViewModelIoTakeResult` |
 | Viewmodel settings | `core/skeeto_viewmodel_settings.cpp/.h` 管理全局开关、镜像模式及步长读写和菜单调节 | `ViewModelLoadSetting` / `ViewModelSettings::AdjustStep` |
+| ClientUx sound / silent-SI / wmodel / hide-back / flashlight-q / boss-hit settings | `core/skeeto_clientux_settings.cpp/.h`（`client_ux` 已登记；运行时与菜单仍留 `client_runtime`） | `ClientUxSettingsClampVolumes` / `SkeetoSettingsLoadDispatch` |
 | Viewmodel runtime (hooks, store, mirror/scale pumps, menu adjust) | `core/skeeto_viewmodel_runtime.cpp/.h`；总线保留菜单页绘制与输入转发 | `ViewModelGamePump` / `ViewModelMenuKey` / `ViewModelMirror*` |
 | VPK map-pack and file-filter experiments | `core/skeeto_vpk_experiments.h`; host wiring in `core/skeeto_fast_load.h`, `core/skeeto_client_runtime.cpp` | `skvpkexp::Controller` |
 | Load-time texture warmup experiment | `core/skeeto_texture_warmup.h`; `TextureWarmup` wrapper in `core/skeeto_fast_load.h`; menu in `core/skeeto_client_runtime.cpp` | `fast_load_less_texture_warmup` |
@@ -174,7 +175,7 @@ This table is the single maintained place for file responsibilities and search e
 | Map chapter and names | `core/skeeto_hud.cpp`, `core/skeeto_mission.h` | `MapHudMission*` / `MapHudChapterCounts` |
 | Campaign danger outline, laser red-dot, and interactable-item scan | `core/skeeto_client_runtime.cpp` | `CampaignOutline*` / `InteractScan*` |
 | SkeetoScript extras (parry / ladder / jockey leap / gun reverb) | `core/skeeto_script_extras.cpp/.h` + `core/skeeto_script_extras_externs.h`（**已链真 TU**）；总线只挂接事件/菜单 | `ScriptExtras*` / `SkeetoOnLocalShotReverb` |
-| Attachment hide / supply scan (still bus) | `core/skeeto_client_runtime.cpp` | `ClientUxBackItems*` / `SupplyScan*` |
+| Attachment hide runtime / supply scan | `core/skeeto_client_runtime.cpp`（hide-back INI → `skeeto_clientux_settings.*`） | `ClientUxBackItems*` / `SupplyScan*` |
 | proxy / bus migration mechanics | `docs/agent-guides/proxy-decomposition.md`（迁出原则/禁止/暂缓；文件职责仍以本表为准） | satellite TUs via narrow bridge + `*_externs.h` |
 | Damage numbers, friendly-fire HUD, and chapter stats | `core/skeeto_client_runtime.cpp`, `core/skeeto_hud.cpp` | `ClientUxPaintDmgNums` / `DrainDamageEventQueue` |
 | Jockey skeet | `core/skeeto_client_runtime.cpp` | `VictimWasAirborne` |

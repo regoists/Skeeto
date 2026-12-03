@@ -123,6 +123,7 @@
 #include "skeeto_cache_offload.h"
 #include "skeeto_elim_persist.h"
 #include "skeeto_elim_hud_settings.h"
+#include "skeeto_clientux_settings.h"
 #include "skeeto_career.h"
 #include "skeeto_workshop.h"
 #include "skeeto_host.h"
@@ -666,7 +667,7 @@ int g_optSfxVol = 100;
 static bool g_optIcon = false;
 // Hit mode: 0=全部关闭（默认） 1=仅特感Hit 2=特感+普感
 static int g_optHitMode = 0;
-static bool g_optBossHitActiveOnly = true; // Tank/Witch: require recent local gun/melee activity
+// g_optBossHitActiveOnly → skeeto_clientux_settings.*
 // 特感包开启后，画面/音效是否使用 [6] 选中的特感包；另一档为显式使用普感素材。二者独立。
 static bool g_optSiVisual = false;
 static bool g_optSiSound = false;
@@ -1621,11 +1622,7 @@ bool g_optWorldTankPredictFacing = true;
 bool g_optWorldTankPredictRange = true;
 bool g_optWorldTankPredictTarget = true;
 bool g_optClientNoCorpseSi = false;   // zero SI/Tank ragdoll cvars; never hide pawn slots
-static bool g_optClientHideBackItems = false; // survivor stowed-item master; default off
-enum class ClientBackItemCategory : unsigned char {
-	Medicine, Medical, Throwables, Tongue, Count
-};
-static bool g_optClientBackItemHidden[(int)ClientBackItemCategory::Count]{};
+// client_hide_back_* settings → skeeto_clientux_settings.*
 struct ClientBackItemMenuItem {
 	const char* key;
 	UiId labelId;
@@ -1646,19 +1643,6 @@ static_assert(ClientBackItemMenuItemCount() == (int)ClientBackItemCategory::Coun
 	&& ClientBackItemMenuItemCount() <= kMenuItemsPerPage, "back-item settings must fit one page");
 static bool& ClientUxBackItemSetting(int item) {
 	return item == 0 ? g_optClientHideBackItems : g_optClientBackItemHidden[item - 1];
-}
-static bool ClientUxLoadBackItemCategory(const char* line) {
-	// Cold ini parsing; fixed category keys, no aliases for unpublished settings.
-	for (int i = 1; i < ClientBackItemMenuItemCount(); ++i) {
-		const char* key = kClientBackItemMenuItems[i].key;
-		const size_t length = strlen(key);
-		int value;
-		if (!strncmp(line, key, length) && line[length] == '=' && sscanf(line + length + 1, "%d", &value) == 1) {
-			ClientUxBackItemSetting(i) = value != 0;
-			return true;
-		}
-	}
-	return false;
 }
 static constexpr int kClientAddonBitsOffset = 0x1880;
 static constexpr int kClientAddonWeaponsOffset = 0x1884;
@@ -1782,15 +1766,11 @@ static bool g_crashGuardClearDecalsImmediate = false;
 bool g_optClientDisableColorCorrection = false; // pin mat_colorcorrection 0
 bool g_optClientDisableColorCorrectionEntities = false; // pin map CC entities off
 bool g_optClientDisableFirstPersonTracers = false; // pin r_drawtracers_firstperson 0
-static bool g_optClientSilentSi = false; // local-only SI spawn/proximity voice fallback
-static bool g_optClientSilentSiProximity = true; // preserve the pre-split behavior when upgrading
-static int g_optClientSilentSiSource = 0;        // 0 vanilla alert, 1 spawn music
+// client_silent_si* → skeeto_clientux_settings.*
 bool g_optClientIdleFlashlight = false; // remember own flashlight state, undo the idle bot's change
 bool g_optClientIdleViewRestore = false; // restore view after idle takeover
 bool g_optClientIdlePersonRestore = false; // restore native first/third-person camera
-static bool g_optWModelScale = false; // world-model scale for SI / commons only
-static float g_optWModelScaleSi = 1.f;
-static float g_optWModelScaleCommon = 1.f;
+// wmodel_scale* → skeeto_clientux_settings.*
 static int g_wmsMenuSel = 0; // 0 master, 1 si, 2 common
 bool g_optClientIdleWepRestore = false; // restore weapon slot after idle takeover
 bool g_optClientHoldSemiFire = false; // hold primary attack to keep a semi-auto firing
@@ -1847,26 +1827,7 @@ bool g_optClientHealFade = false;     // green screen fade on pills / adrenaline
 bool g_optClientEmptyMagSound = false;// dry-fire cue when mag empty / last round
 bool g_optClientShellImpact = false;  // shell casing impact (Shell Impact Sounds)
 bool g_optClientClankReload = false;  // mag drop on reload (Clank!)
-static bool g_optClientSoundVolume = false; // master gate; off installs no category-volume hook
-static int g_optClientSoundVolStep = 1; // 1/5/10/20; Main UI + mixer -/+ for categories + mixer hit sfx
-static constexpr int kSoundVolumeMax = 100;  // Engine mix tops out at full scale; >100% cannot get louder.
-static int g_optClientGunfireVol = 100;
-static int g_optClientWeaponHandlingVol = 100;
-static int g_optClientMeleeVol = 100;
-static int g_optClientChainsawVol = 100;
-static int g_optClientFootstepVol = 100;
-static int g_optClientSurvivorVoiceVol = 100;
-static int g_optClientSpecialInfectedVol = 100;
-static int g_optClientCommonInfectedVol = 100;
-static int g_optClientTankVol = 100;
-static int g_optClientWitchVol = 100;
-static int g_optClientExplosionVol = 100;
-static int g_optClientThrowableVol = 100;
-static int g_optClientAmbientVol = 100;
-static int g_optClientUiVol = 100;
-static int g_optClientVehicleVol = 100;
-static int g_optClientItemVol = 100;
-static int g_optClientScriptCueVol = 100; // dry fire, low ammo, magazine drop
+// client_*_volume matrix → skeeto_clientux_settings.*
 static constexpr int kSoundVolumeSliderCount = 17;
 static int g_soundVolumeMenuSel = 0; // category index across the mixer pages
 static int g_soundVolumeAuxSel = -1; // hit / background / safe / last, or none
@@ -3274,25 +3235,6 @@ void SaveSettings() {
 		"client_no_model_decals=%d\n"
 		"client_disable_colorcorrection=%d\n"
 		"client_disable_colorcorrection_entities=%d\n"
-		"client_sound_volume=%d\n"
-		"client_sound_volume_step=%d\n"
-		"client_gunfire_volume=%d\n"
-		"client_weapon_handling_volume=%d\n"
-		"client_melee_volume=%d\n"
-		"client_chainsaw_volume=%d\n"
-		"client_footstep_volume=%d\n"
-		"client_survivor_voice_volume=%d\n"
-		"client_special_infected_volume=%d\n"
-		"client_common_infected_volume=%d\n"
-		"client_tank_volume=%d\n"
-		"client_witch_volume=%d\n"
-		"client_explosion_volume=%d\n"
-		"client_throwable_volume=%d\n"
-		"client_ambient_volume=%d\n"
-		"client_ui_volume=%d\n"
-		"client_vehicle_volume=%d\n"
-		"client_item_volume=%d\n"
-		"client_script_cue_volume=%d\n"
 		"client_spotlight_vision=%d\n"
 		"client_spotlight_brightness=%d\n"
 		"client_spotlight_radius=%d\n"
@@ -3378,25 +3320,6 @@ void SaveSettings() {
 		g_optClientNoModelDecals ? 1 : 0,
 		g_optClientDisableColorCorrection ? 1 : 0,
 		g_optClientDisableColorCorrectionEntities ? 1 : 0,
-		g_optClientSoundVolume ? 1 : 0,
-		g_optClientSoundVolStep,
-		g_optClientGunfireVol,
-		g_optClientWeaponHandlingVol,
-		g_optClientMeleeVol,
-		g_optClientChainsawVol,
-		g_optClientFootstepVol,
-		g_optClientSurvivorVoiceVol,
-		g_optClientSpecialInfectedVol,
-		g_optClientCommonInfectedVol,
-		g_optClientTankVol,
-		g_optClientWitchVol,
-		g_optClientExplosionVol,
-		g_optClientThrowableVol,
-		g_optClientAmbientVol,
-		g_optClientUiVol,
-		g_optClientVehicleVol,
-		g_optClientItemVol,
-		g_optClientScriptCueVol,
 		g_optSpotlightVision ? 1 : 0,
 		g_spotlightBrightnessPct,
 		g_spotlightRadius,
@@ -3418,7 +3341,7 @@ void SaveSettings() {
 	fprintf(f, "feedback_streak_window=%d\n", g_feedbackStreakWindowSec);
 	fprintf(f, "feedback_json_limit=%d\n", DlcStyleLimit());
 	fprintf(f, "feedback_workshop_recovery=%d\n", g_optFeedbackWorkshopRecovery ? 1 : 0);
-	fprintf(f, "client_flashlight_brightness_q=%d\n", g_clientFlashlightBrightnessQ);
+	// client_flashlight_brightness_q / client_ux cluster via SkeetoSettingsSaveAll (client_ux)
 	fprintf(f,
 		"local_debug_noise=%d\n"
 		"local_debug_spawn_areas=%d\n"
@@ -3443,14 +3366,8 @@ void SaveSettings() {
 		g_optLocalDebugTankRock ? 1 : 0,
 		g_optLocalDebugVomit ? 1 : 0);
 	fprintf(f, "client_bot_names=%d\n", g_optClientBotNames ? 1 : 0);
-	fprintf(f, "client_silent_si=%d\n", g_optClientSilentSi ? 1 : 0);
-	fprintf(f, "client_silent_si_proximity=%d\n", g_optClientSilentSiProximity ? 1 : 0);
-	fprintf(f, "client_silent_si_source=%d\n", g_optClientSilentSiSource);
+	// client_silent_si* / wmodel_scale* / boss_hit_active_only via SkeetoSettingsSaveAll (client_ux)
 	// client_idle_* via SkeetoSettingsSaveAll (idle_flashlight)
-	fprintf(f, "wmodel_scale=%d\n", g_optWModelScale ? 1 : 0);
-	fprintf(f, "wmodel_scale_si=%.3f\n", g_optWModelScaleSi);
-	fprintf(f, "wmodel_scale_common=%.3f\n", g_optWModelScaleCommon);
-	fprintf(f, "boss_hit_active_only=%d\n", g_optBossHitActiveOnly ? 1 : 0);
 	// route_progress_* via SkeetoSettingsSaveAll (route_progress_hud)
 	// laser_round_* via SkeetoSettingsSaveAll (laser_round)
 	// hold_semiauto_* / shotgun_autoreload_* via SkeetoSettingsSaveAll (hold_to_fire)
@@ -3491,10 +3408,8 @@ void SaveSettings() {
 	// script_incap_roll / script_scorch via SkeetoSettingsSaveAll (no_corpse)
 	// gun_feel* via SkeetoSettingsSaveAll (screenfade)
 	fprintf(f, "blood_splat=%d\n", g_optBloodSplat ? 1 : 0);
-	fprintf(f, "client_hide_back_items=%d\n", g_optClientHideBackItems ? 1 : 0);
+	// client_hide_back_* via SkeetoSettingsSaveAll (client_ux)
 	// client_throw_land* via SkeetoSettingsSaveAll (throw_land)
-	for (int i = 1; i < ClientBackItemMenuItemCount(); ++i)
-		fprintf(f, "%s=%d\n", kClientBackItemMenuItems[i].key, ClientUxBackItemSetting(i) ? 1 : 0);
 	// viewmodel_* via SkeetoSettingsSaveAll (viewmodel)
 	fprintf(f, "client_auto_clear_datacache=%d\n", g_optClientAutoClearDatacache ? 1 : 0);
 	fprintf(f, "crashguard_datacache_mb=%d\n", g_optCrashGuardCacheMb);
@@ -3907,27 +3822,6 @@ static void ClampSfxVol() {
 	if (g_optSfxVol > 100) g_optSfxVol = 100;
 }
 
-static void ClampSoundVolumes() {
-	int* values[] = {
-		&g_optClientGunfireVol, &g_optClientWeaponHandlingVol,
-		&g_optClientMeleeVol, &g_optClientChainsawVol, &g_optClientFootstepVol,
-		&g_optClientSurvivorVoiceVol, &g_optClientSpecialInfectedVol,
-		&g_optClientCommonInfectedVol, &g_optClientTankVol, &g_optClientWitchVol,
-		&g_optClientExplosionVol, &g_optClientThrowableVol, &g_optClientAmbientVol,
-		&g_optClientUiVol, &g_optClientVehicleVol, &g_optClientItemVol,
-		&g_optClientScriptCueVol,
-	};
-	for (int* value : values) {
-		if (*value < 0) *value = 0;
-		if (*value > kSoundVolumeMax) *value = kSoundVolumeMax;
-	}
-}
-
-static void ClampSoundVolStep() {
-	if (g_optClientSoundVolStep != 1 && g_optClientSoundVolStep != 5
-		&& g_optClientSoundVolStep != 10 && g_optClientSoundVolStep != 20)
-		g_optClientSoundVolStep = 1;
-}
 
 static void CycleSoundVolStep(int dir) {
 	static const int kSteps[4] = { 1, 5, 10, 20 };
@@ -4149,39 +4043,7 @@ static bool ApplyAmmoGfxMigration(const AmmoGfxLoadState& pending) {
 
 static bool LoadSettingsClientUxLine(const char* line, bool* hadDirectorHud) {
 	int v = 0;
-	if (sscanf(line, "client_silent_si_proximity=%d", &v) == 1) {
-		g_optClientSilentSiProximity = v != 0;
-		return true;
-	}
-	if (sscanf(line, "client_silent_si_source=%d", &v) == 1) {
-		g_optClientSilentSiSource = v == 1 ? 1 : 0;
-		return true;
-	}
-	if (sscanf(line, "client_silent_si=%d", &v) == 1) {
-		g_optClientSilentSi = v != 0;
-		return true;
-	}
-	if (sscanf(line, "wmodel_scale=%d", &v) == 1) { g_optWModelScale = v != 0; return true; }
-	{
-		float wms = 0.f;
-		if (sscanf(line, "wmodel_scale_si=%f", &wms) == 1) {
-			if (!(wms == wms)) wms = 1.f;
-			if (wms < 0.10f) wms = 0.10f;
-			if (wms > 5.00f) wms = 5.00f;
-			g_optWModelScaleSi = wms; return true;
-		}
-		if (sscanf(line, "wmodel_scale_common=%f", &wms) == 1) {
-			if (!(wms == wms)) wms = 1.f;
-			if (wms < 0.10f) wms = 0.10f;
-			if (wms > 5.00f) wms = 5.00f;
-			g_optWModelScaleCommon = wms; return true;
-		}
-		// Dropped keys: survivor scale and listen-host collision (no longer supported).
-		if (sscanf(line, "wmodel_scale_survivor=%f", &wms) == 1) return true;
-		if (sscanf(line, "wmodel_scale_collision=%d", &v) == 1) return true;
-	}
-	if (sscanf(line, "client_hide_back_items=%d", &v) == 1) { g_optClientHideBackItems = v != 0; return true; }
-	if (ClientUxLoadBackItemCategory(line)) return true;
+	// client_silent_si* / wmodel_scale* / client_hide_back_* via SkeetoSettingsLoadDispatch (client_ux)
 	// viewmodel_* via SkeetoSettingsLoadDispatch (viewmodel)
 	if (sscanf(line, "client_idle_view_restore_late=%d", &v) == 1)
 		return true; // removed 2026-09-17; drop old ini line
@@ -4386,12 +4248,7 @@ static bool LoadSettingsClientUxLine(const char* line, bool* hadDirectorHud) {
 		g_optClientForceFlashlight = v != 0;
 		return true;
 	}
-	if (sscanf(line, "client_flashlight_brightness_q=%d", &v) == 1) {
-		g_clientFlashlightBrightnessQ = v;
-		if (g_clientFlashlightBrightnessQ < 0) g_clientFlashlightBrightnessQ = 0;
-		if (g_clientFlashlightBrightnessQ > 12) g_clientFlashlightBrightnessQ = 12;
-		return true;
-	}
+	// client_flashlight_brightness_q via SkeetoSettingsLoadDispatch (client_ux)
 	if (sscanf(line, "client_disable_weather=%d", &v) == 1) {
 		g_optClientDisableWeather = v != 0;
 		return true;
@@ -4422,100 +4279,7 @@ static bool LoadSettingsClientUxLine(const char* line, bool* hadDirectorHud) {
 		g_optLocalViewRoll = v != 0;
 		return true;
 	}
-	if (sscanf(line, "client_sound_volume=%d", &v) == 1) {
-		g_optClientSoundVolume = v != 0;
-		return true;
-	}
-	if (sscanf(line, "client_sound_volume_step=%d", &v) == 1) {
-		g_optClientSoundVolStep = v;
-		ClampSoundVolStep();
-		return true;
-	}
-	if (sscanf(line, "client_gunfire_volume=%d", &v) == 1) {
-		g_optClientGunfireVol = v;
-		ClampSoundVolumes();
-		return true;
-	}
-	if (sscanf(line, "client_weapon_handling_volume=%d", &v) == 1) {
-		g_optClientWeaponHandlingVol = v;
-		ClampSoundVolumes();
-		return true;
-	}
-	if (sscanf(line, "client_melee_volume=%d", &v) == 1) {
-		g_optClientMeleeVol = v;
-		ClampSoundVolumes();
-		return true;
-	}
-	if (sscanf(line, "client_chainsaw_volume=%d", &v) == 1) {
-		g_optClientChainsawVol = v;
-		ClampSoundVolumes();
-		return true;
-	}
-	if (sscanf(line, "client_survivor_voice_volume=%d", &v) == 1) {
-		g_optClientSurvivorVoiceVol = v;
-		ClampSoundVolumes();
-		return true;
-	}
-	if (sscanf(line, "client_special_infected_volume=%d", &v) == 1) {
-		g_optClientSpecialInfectedVol = v;
-		ClampSoundVolumes();
-		return true;
-	}
-	if (sscanf(line, "client_common_infected_volume=%d", &v) == 1) {
-		g_optClientCommonInfectedVol = v;
-		ClampSoundVolumes();
-		return true;
-	}
-	if (sscanf(line, "client_tank_volume=%d", &v) == 1) {
-		g_optClientTankVol = v;
-		ClampSoundVolumes();
-		return true;
-	}
-	if (sscanf(line, "client_witch_volume=%d", &v) == 1) {
-		g_optClientWitchVol = v;
-		ClampSoundVolumes();
-		return true;
-	}
-	if (sscanf(line, "client_explosion_volume=%d", &v) == 1) {
-		g_optClientExplosionVol = v;
-		ClampSoundVolumes();
-		return true;
-	}
-	if (sscanf(line, "client_throwable_volume=%d", &v) == 1) {
-		g_optClientThrowableVol = v;
-		ClampSoundVolumes();
-		return true;
-	}
-	if (sscanf(line, "client_ambient_volume=%d", &v) == 1) {
-		g_optClientAmbientVol = v;
-		ClampSoundVolumes();
-		return true;
-	}
-	if (sscanf(line, "client_ui_volume=%d", &v) == 1) {
-		g_optClientUiVol = v;
-		ClampSoundVolumes();
-		return true;
-	}
-	if (sscanf(line, "client_vehicle_volume=%d", &v) == 1) {
-		g_optClientVehicleVol = v;
-		ClampSoundVolumes();
-		return true;
-	}
-	if (sscanf(line, "client_item_volume=%d", &v) == 1) {
-		g_optClientItemVol = v;
-		ClampSoundVolumes();
-		return true;
-	}
-	if (sscanf(line, "client_script_cue_volume=%d", &v) == 1) {
-		g_optClientScriptCueVol = v;
-		ClampSoundVolumes();
-		return true;
-	}
-	if (sscanf(line, "client_footstep_volume=%d", &v) == 1) {
-		g_optClientFootstepVol = v;
-		ClampSoundVolumes();
-		return true;
-	}
+	// client_*_volume via SkeetoSettingsLoadDispatch (client_ux)
 	if (sscanf(line, "client_spotlight_vision=%d", &v) == 1) {
 		g_optSpotlightVision = v != 0;
 		return true;
@@ -4541,8 +4305,7 @@ static bool LoadSettingsClientUxLine(const char* line, bool* hadDirectorHud) {
 			return true;
 		}
 	}
-	if (sscanf(line, "client_ci_volume=%d", &v) == 1) return true;
-	if (sscanf(line, "client_si_volume=%d", &v) == 1) return true;
+	// client_ci_volume / client_si_volume legacy drops via SkeetoSettingsLoadDispatch (client_ux)
 	if (sscanf(line, "client_finale_rescue_hud=%d", &v) == 1) {
 		g_optFinaleRescueHud = v != 0;
 		return true;
@@ -5322,7 +5085,7 @@ static void LoadSettings() {
 		else if (sscanf(line, "ci_style=%d", &v) == 1) legacyCi = v;
 		else if (sscanf(line, "si_dedicated=%d", &v) == 1) g_optSiVisual = v != 0;
 		else if (sscanf(line, "si_sound=%d", &v) == 1) g_optSiSound = v != 0;
-		else if (sscanf(line, "boss_hit_active_only=%d", &v) == 1) g_optBossHitActiveOnly = v != 0;
+		// boss_hit_active_only via SkeetoSettingsLoadDispatch (client_ux)
 		else if (sscanf(line, "si_style=%d", &v) == 1) legacySi = (v == 0) ? 0 : 1;
 		else if (sscanf(line, "ff_feedback=%d", &v) == 1) g_optFf = v != 0;
 		else if (sscanf(line, "kill_fx=%d", &v) == 1) g_optKillFx = v != 0;
@@ -34111,7 +33874,7 @@ static void MenuProcessKeyImpl(int digit) {
 				if (selected == g_soundVolumeMenuSel) {
 					int* value = SoundVolumePercentPtr(selected);
 					if (value) *value = 100;
-					ClampSoundVolumes();
+					ClientUxSettingsClampVolumes();
 					AudioMixerPushConVars();
 					SaveSettings();
 				} else {
@@ -38918,7 +38681,7 @@ static void MenuAdjustSoundVolume(int delta) {
 	int* value = SoundVolumePercentPtr(g_soundVolumeMenuSel);
 	if (!value) return;
 	*value += delta;
-	ClampSoundVolumes();
+	ClientUxSettingsClampVolumes();
 	AudioMixerPushConVars();
 	SaveSettings();
 	Log("menu: classifiedSoundVolume selection=%d value=%d", g_soundVolumeMenuSel, *value);
