@@ -144,6 +144,7 @@ This table is the single maintained place for file responsibilities and search e
 | TAB / chapter Steam avatars | `core/skeeto_tab_avatar.cpp/.h` 持有共享轮询、缓存和上传，Paint 提供候选账号 | `TabAvatarPrefetch` / `TabAvatarUploadTick` |
 | Capture HUD settings | `core/skeeto_cap_hud_settings.cpp/.h` 管理被控 HUD 的默认值、配置、位置和字号回退。字体缓存由 `skeeto_hud.cpp` 持有 | `CapHudLoadSetting` / `CapHudFinishSettings` |
 | Overlay HUD settings | `core/skeeto_overlay_hud_settings.cpp/.h` 统一持有弹药弧、换弹环和开火提示的设置、启用条件、范围及旧锚点迁移 | `OverlayHudSettings::AnyEnabled` / `OverlayHudLoadSetting` / `OverlayHudSaveSettings` |
+| Settings file reader | `core/skeeto_settings_file_read.cpp/.h` 管理输入流、原有的固定长度读取及重复键检测，宿主决定解析顺序 | `SettingsFileRead` |
 | Settings file transaction | `core/skeeto_settings_file_save.cpp/.h` 负责保留备注、临时文件生命周期和原子替换，序列化由宿主及各设置模块调用 | `SettingsFileSave` |
 | Source binding keys | `core/skeeto_source_keys.cpp/.h` 提供键名到 Win32 虚拟键的转换和改绑用的规范键名 | `SourceBindingVirtualKey` / `SourceBindingKeyName` |
 | Main menu shortcuts | `core/skeeto_mainui_shortcuts.cpp/.h` 持有固定键、引擎绑定缓存和改绑捕获。主菜单宿主继续发出切换请求 | `MainUiRefreshBindings` / `MainUiCaptureInput` |

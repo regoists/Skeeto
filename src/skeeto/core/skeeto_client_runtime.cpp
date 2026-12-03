@@ -123,6 +123,7 @@
 #include "skeeto_host.h"
 #include "skeeto_dsp_lock.h"
 #include "skeeto_settings_registry.h"
+#include "skeeto_settings_file_read.h"
 #include "skeeto_settings_file_save.h"
 #include "skeeto_overlay_hud_settings.h"
 #include "skeeto_overlay_render.h"
@@ -5383,21 +5384,20 @@ static void LoadSettings() {
 
 	char path[MAX_PATH]{};
 	SettingsFilePath(path, sizeof(path));
-	FILE* f = fopen(path, "r");
+	SettingsFileRead settings;
 	bool migratedLegacySettings = false;
 	// Migrate legacy Necola DLC / HSTM settings filename once.
-	if (!f) {
+	if (!settings.Open(path)) {
 		char dir[MAX_PATH]{};
 		SkeetoGameRoot(dir, sizeof(dir));
 		char legacy[MAX_PATH]{};
 		snprintf(legacy, sizeof(legacy), "%s\\hstm_killfeed_settings.ini", dir[0] ? dir : ".");
-		f = fopen(legacy, "r");
-		if (f) {
+		if (settings.Open(legacy)) {
 			migratedLegacySettings = true;
 			Log("settings: migrating from %s", legacy);
 		}
 	}
-	if (!f) {
+	if (!settings.IsOpen()) {
 		Log("settings: no file, styles off -> %s", path);
 		g_needDefaultMenuBind = true;
 		g_menuDefaultBindDone = false;
@@ -5407,7 +5407,6 @@ static void LoadSettings() {
 			ChapStatsScoreLoad();
 		return;
 	}
-	char line[192]{};
 	int legacyCi = -1, legacySi = -1;
 	bool hadCiId = false, hadSiId = false;
 	bool hadHitMode = false;
@@ -5434,14 +5433,9 @@ static void LoadSettings() {
 	AmmoGfxLoadState ammoGfxLoad;
 	OverlayHudLoadState overlayLoad;
 	XhairLoadContext xhairLoad;
-	char seenKeys[160][40]{};
-	int seenKeyN = 0;
-	int skippedDup = 0;
-	while (fgets(line, sizeof(line), f)) {
+	while (char* line = settings.Next()) {
 		int v = 0;
 		char id[64]{};
-		if (line[0] == '#' || line[0] == ';' || line[0] == '\n' || line[0] == '\r')
-			continue;
 		if (sscanf(line,"plugin_platform=%d",&v)==1){g_optPluginPlatform=v!=0;continue;}
 		if (NativeUiLoadLine(line)) continue;
 		if (XhairLoadSetting(line, xhairLoad)) continue;
@@ -5468,30 +5462,7 @@ static void LoadSettings() {
 			}
 			continue;
 		}
-		{
-			const char* eq = strchr(line, '=');
-			if (eq) {
-				int kn = (int)(eq - line);
-				if (kn > 0) {
-					if (kn >= 39) kn = 39;
-					char key[40]{};
-					memcpy(key, line, (size_t)kn);
-					bool dup = false;
-					for (int i = 0; i < seenKeyN; ++i) {
-						if (!_stricmp(seenKeys[i], key)) {
-							dup = true;
-							break;
-						}
-					}
-					if (dup) {
-						++skippedDup;
-						continue;
-					}
-					if (seenKeyN < 160)
-						memcpy(seenKeys[seenKeyN++], key, 40);
-				}
-			}
-		}
+		if (settings.IsDuplicate()) continue;
 		// staggerhud* / world_tank_predict* via SkeetoSettingsLoadDispatch
 		if (sscanf(line, "feedback_json_limit=%d", &v) == 1) { DlcSetStyleLimit(v); continue; }
 		if (sscanf(line, "feedback_workshop_recovery=%d", &v) == 1) { g_optFeedbackWorkshopRecovery = v != 0; continue; }
@@ -5914,7 +5885,7 @@ static void LoadSettings() {
 		else if (strncmp(line, "local_melee_unlock=", 19) == 0) {}
 		else if (strncmp(line, "local_saferoom_melee=", 21) == 0) {}
 	}
-	fclose(f);
+	settings.Close();
 	if (OverlayHudMigrateAmmoAnchor(overlayLoad)) {
 		g_settingsDirty = true;
 		g_settingsSaveAt = GetTickCount();
@@ -6070,7 +6041,7 @@ static void LoadSettings() {
 		g_optClientNoCorpseCi = false;
 	if (g_optClientDspLock && g_optGunFeel)
 		g_optGunFeel = false;
-	if (migratedLegacySettings || !hadElim || !hadElimShow || skippedDup)
+	if (migratedLegacySettings || !hadElim || !hadElimShow || settings.SkippedDuplicates())
 		SaveSettings();
 	if (g_chapStatsSettings.enabled && g_chapStatsSettings.score)
 		ChapStatsScoreLoad();

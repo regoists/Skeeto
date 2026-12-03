@@ -47,13 +47,13 @@ CHAP_RESET
     bool hadTankNoticeHudLayoutFont = false;
     g_parrySoundSelected[0] = 0;
     unsigned memoryHudCurrentKeys = 0;
-    char line[2048];
-    FILE* f = fopen(path, "r");
-    assert(f);
-    while (fgets(line, sizeof(line), f)) {
+    SettingsFileRead settings;
+    assert(settings.Open(path));
+    while (char* line = settings.Next()) {
+        // Exercise module parsers directly, including repeated calls for the same key.
 HUD_DISPATCH
     }
-    assert(!ferror(f) && fclose(f) == 0);
+    settings.Close();
     ClampMemoryHud();
     ClampSiPresenceHud();
     ClampVoiceHud();
@@ -61,6 +61,48 @@ HUD_DISPATCH
     TankNoticeFinishSettings(hadTankNoticeHudLayoutFont);
     HudHideFinishSettings(hadHudHideParts);
     CapHudFinishSettings(hadCapHudLayoutFont);
+}
+
+static void CheckReader() {
+    const char* path = "reader settings.ini";
+    SettingsFileRead settings;
+    assert(!settings.Open("missing reader settings.ini"));
+    Write(path, "# notes\r\n; notes\r\n\r\nKey=1\r\nkEy=0\r\n=empty\r\nraw");
+    assert(settings.Open(path));
+    assert(!strcmp(settings.Next(), "Key=1\n") && !settings.IsDuplicate());
+    assert(!strcmp(settings.Next(), "kEy=0\n") && settings.IsDuplicate());
+    assert(!strcmp(settings.Next(), "=empty\n") && !settings.IsDuplicate());
+    assert(!strcmp(settings.Next(), "raw") && !settings.IsDuplicate());
+    assert(!settings.Next() && settings.SkippedDuplicates());
+    settings.Close();
+
+    const std::string keyPrefix(39, 'a');
+    std::string content = keyPrefix + "1=1\n" + keyPrefix + "2=0\n";
+    for (int i = 1; i < 160; ++i) content += "k" + std::to_string(i) + "=1\n";
+    content += "overflow=1\nOVERFLOW=0\nK159=0\n";
+    content += std::string(195, 'b');
+    Write(path, content.c_str());
+    assert(settings.Open(path) && !settings.SkippedDuplicates());
+    assert(settings.Next() && !settings.IsDuplicate());
+    assert(settings.Next() && settings.IsDuplicate());
+    for (int i = 1; i < 160; ++i) assert(settings.Next() && !settings.IsDuplicate());
+    assert(settings.Next() && !settings.IsDuplicate());
+    assert(settings.Next() && !settings.IsDuplicate());
+    assert(settings.Next() && settings.IsDuplicate());
+    assert(strlen(settings.Next()) == 191 && strlen(settings.Next()) == 4);
+    assert(!settings.Next());
+    settings.Close();
+
+    Write(path, "caphud=0\ncaphud=1\ncaphud_font=29\n");
+    assert(settings.Open(path));
+    CapHudResetSettingsForLoad();
+    bool hadLayoutFont = false;
+    while (char* line = settings.Next()) {
+        if (!settings.IsDuplicate()) assert(CapHudLoadSetting(line, hadLayoutFont));
+    }
+    CapHudFinishSettings(hadLayoutFont);
+    assert(settings.SkippedDuplicates() && !g_capHudSettings.enabled);
+    assert(g_capHudSettings.layoutFont == 29);
 }
 
 static void CheckValues() {
@@ -90,6 +132,7 @@ static void CheckValues() {
 }
 
 int main() {
+    CheckReader();
     const char* path = "skeeto_setting.ini";
     const char* pending = "skeeto_setting.ini.tmp";
     Write(path, "");
@@ -98,7 +141,7 @@ int main() {
     assert(g_memoryHudOffX == 24 && g_siPresenceHudOffY == 86 && g_voiceHudFont == 16);
 
     assert(!g_capHudSettings.enabled && g_capHudSettings.offsetY == 72 && g_capHudSettings.layoutFont == 20);
-    Write(path, "CAPHUD=1\ncaphud_font=29\n");
+    Write(path, "caphud=0\nCAPHUD=1\ncaphud_font=29\n");
     Load(path);
     assert(!g_capHudSettings.enabled && g_capHudSettings.layoutFont == 29);
 
@@ -260,7 +303,7 @@ def main():
         '#include "skeeto_host.h"\n#include "skeeto_memory_si_settings.h"',
         '#include "skeeto_settings_registry.h"\n#include "skeeto_stock_hud.h"',
         '#include "skeeto_chapstats_settings.h"',
-        '#include "skeeto_settings_file_save.h"\n#include "skeeto_cap_hud_settings.h"',
+        '#include "skeeto_settings_file_save.h"\n#include "skeeto_cap_hud_settings.h"\n#include "skeeto_settings_file_read.h"',
         "static StockHudOptions g_stockHud{};", stock_settings,
         clamp, "\n".join(voice_defs), "static void VoiceHudClear() {}",
         block(voice, r"^void ClampVoiceHud\("), voice_settings,
@@ -276,7 +319,7 @@ def main():
         (work / "compile.bat").write_text(
             f'@echo off\ncall "{vs / "VC/Auxiliary/Build/vcvarsall.bat"}" x86 >nul\n'
             f'cl /nologo /EHsc /std:c++17 /utf-8 /I "{CORE}" fixture.cpp '
-            f'"{CORE / "skeeto_cap_hud_settings.cpp"}" "{CORE / "skeeto_chapstats_settings.cpp"}" "{CORE / "skeeto_panel_style.cpp"}" '
+            f'"{CORE / "skeeto_settings_file_read.cpp"}" "{CORE / "skeeto_cap_hud_settings.cpp"}" "{CORE / "skeeto_chapstats_settings.cpp"}" "{CORE / "skeeto_panel_style.cpp"}" '
             f'"{CORE / "skeeto_memory_si_settings.cpp"}" "{CORE / "skeeto_settings_registry.cpp"}" "{CORE / "skeeto_settings_file_save.cpp"}"\n',
             encoding="utf-8",
         )
