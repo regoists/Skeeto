@@ -146,6 +146,9 @@
 #include "skeeto_cache_offload_hud.h"
 #include "skeeto_adren_shove_hud.h"
 #include "skeeto_finale_rescue_hud.h"
+#include "skeeto_skcmd_helpers.h"
+#include "skeeto_skcmd_decls.h"
+#include "skeeto_kb_list_section.h"
 #include "skeeto_survivor_glow_bus.h"
 #include "skeeto_clientux_scan.h"
 #include "skeeto_career.h"
@@ -237,10 +240,10 @@ std::atomic_bool g_fastLoadLocalLevel{false};
 static std::atomic_bool g_fastLoadLocalLevelEdge{false};
 std::atomic_bool g_fastLoadLocalTransitionEnabled{false};
 std::atomic_bool g_fastLoadLocalTransitionPending{false};
-static std::atomic<int> g_fastLoadCommand{-1}, g_fastLoadDiagCommand{-1};
+std::atomic<int> g_fastLoadCommand{-1}, g_fastLoadDiagCommand{-1};
 std::atomic_bool g_fastLoadReport{false}, g_fastLoadReset{false};
 static void WModelScaleGamePump();
-static void FastLoadGamePump();
+void FastLoadGamePump();
 static void FastLoadBeginLocalReady(bool background);
 static const wchar_t* FastLoadStatusText();
 static bool FastLoadAttachFailed();
@@ -388,7 +391,7 @@ std::atomic_bool g_mapEnterGameThreadResetPending{false};
 static std::atomic<DWORD> g_levelInitResetRequestedAt{0};
 // LevelInit/round_start arm one game-thread cleanup. Engine loading state,
 // rather than an arbitrary elapsed time, decides when it can run.
-static std::atomic_bool g_mapEnterCvarReapplyPending{false};
+std::atomic_bool g_mapEnterCvarReapplyPending{false};
 // Mirrors the post-mission transition state for readers outside Paint. No
 // elapsed-time HUD gate: LevelInit/round_start clears it immediately.
 std::atomic_bool g_hudTransitionQuiet{false};
@@ -507,10 +510,6 @@ static void TabBoardPaint(bool quiet = false);
 void TabBoardCountKill(int uid, bool si);
 void TabBoardOnPlayerDeath(void* ev);
 static void ChapStatsAvatarPrefetch();
-static void SkCmd_ChapStatsDown(int* cmd);
-static void SkCmd_ChapStatsUp(int* cmd);
-static void SkCmd_ChapStatsScoreReload(int* cmd);
-static void KbListSectionTick();
 void TankSpawnNoticeClear();
 static void TankRockNoticePaint();
 void TankRockNoticeClear();
@@ -1049,11 +1048,11 @@ unsigned int g_surfTextureCreateFaults = 0;
 int g_hudMatInvalidations = 0;
 unsigned int g_texXhairInvalidations = 0;
 std::atomic<DWORD> g_renderProbeUntil{0};
-static unsigned int g_renderProbeFrames = 0;
-static unsigned int g_renderProbeSlowFrames = 0;
-static unsigned long long g_renderProbeMaxTotalUs = 0;
-static unsigned long long g_renderProbeMaxOrigUs = 0;
-static unsigned long long g_renderProbeMaxSkeetoUs = 0;
+unsigned int g_renderProbeFrames = 0;
+unsigned int g_renderProbeSlowFrames = 0;
+unsigned long long g_renderProbeMaxTotalUs = 0;
+unsigned long long g_renderProbeMaxOrigUs = 0;
+unsigned long long g_renderProbeMaxSkeetoUs = 0;
 LONGLONG g_renderProbeQpcFreq = 0;
 static constexpr int kHudMatCreateBudgetPerPaint = 2;
 static constexpr int kHudMatCreateLifeMax = 64; // faces+sheets+few icon_* only; was unbounded
@@ -1727,7 +1726,7 @@ static std::atomic_bool g_mainUiInputReady{false};
 void* g_backgroundVolumeVar = nullptr;
 std::atomic_bool g_backgroundCoreInitialized{false};
 std::atomic_bool g_backgroundShutdownPending{false};
-static std::atomic_int g_backgroundPauseRequest{-1}; // console -> Paint: 0 resume, 1 pause, 2 toggle
+std::atomic_int g_backgroundPauseRequest{-1}; // console -> Paint: 0 resume, 1 pause, 2 toggle
 static bool g_backgroundScanAttempted = false;
 // Config Override: loose cfg/skeeto_*.cfg + vanilla exec each chapter. Default off.
 enum {
@@ -1740,9 +1739,9 @@ enum {
 };
 // cfg_override persisted keys -> skeeto_cfg_override_settings.*
 static_assert(kCfgOvIdMax == kCfgOverridePresetMax, "cfg preset id cap mismatch");
-static char g_cfgOvPresets[kCfgOvMaxPresets][kCfgOvIdMax]{};
+char g_cfgOvPresets[kCfgOvMaxPresets][kCfgOvIdMax]{};
 int g_cfgOvPresetCount = 0;
-static int g_cfgOvPresetIdx = -1;
+int g_cfgOvPresetIdx = -1;
 char g_cfgOvLines[kCfgOvMaxLines][kCfgOvLineMax]{};
 int g_cfgOvLineCount = 0;
 // g_cfgOvNeedScan / g_cfgOvLoaded -> skeeto_cfg_override_settings.*
@@ -1753,7 +1752,7 @@ struct CfgOvTouch {
 	char baseline[48];
 };
 static CfgOvTouch g_cfgOvTouched[kCfgOvMaxTracked]{};
-static int g_cfgOvTouchedCount = 0;
+int g_cfgOvTouchedCount = 0;
 static void CfgOvScanPresets();
 static bool CfgOvLoadCurrent();
 static void CfgOvApply(bool chapterEdge);
@@ -7101,8 +7100,8 @@ static void MenuAdjustTimerFont(int delta);
 void XhairTick();
 void XhairNotifyChanged();
 
-static DWORD g_menuIgnoreOpenUntil = 0;
-static DWORD g_menuCmdStamp = 0;
+DWORD g_menuIgnoreOpenUntil = 0;
+DWORD g_menuCmdStamp = 0;
 
 static void MenuBumpHudScale(int* scale, int delta) {
 	if (!scale) return;
@@ -7728,147 +7727,12 @@ bool CfgOvMenuLoadCurrent() { return CfgOvLoadCurrent(); }
 void CfgOvMenuApply(bool chapterEdge) { CfgOvApply(chapterEdge); }
 bool CfgOvMenuCycle(int delta, bool applyNow) { return CfgOvCycle(delta, applyNow); }
 void CfgOvMenuRestoreTouched() { CfgOvRestoreTouched(); }
-static void SkCmd_CfgStatus() {
-	char line[280]{};
-	snprintf(line, sizeof(line),
-		"[Skeeto] Config Override: %s  preset=%s  files=%d  restore=%s",
-		g_optCfgOverride ? "ON" : "OFF",
-		g_cfgOverridePreset[0] ? g_cfgOverridePreset : "(none)",
-		g_cfgOvPresetCount,
-		g_optCfgOverrideRestore ? "ON" : "OFF");
-	ConEcho(line);
-}
+bool CfgOvMenuSetById(const char* id, bool applyNow) { return CfgOvSetById(id, applyNow); }
 
-static void SkCmd_Cfg(int* cmd) {
-	if (g_cfgOvNeedScan) CfgOvScanPresets();
-	const int argc = CmdArgC(cmd);
-	if (argc < 2) {
-		SkCmd_CfgStatus();
-		ConEcho("[Skeeto] skt_cfg on|off|list|next|prev|apply|reload|set <name>");
-		ConEcho("[Skeeto] bind helpers: skt_cfg_next / skt_cfg_prev / skt_cfg_apply");
-		return;
-	}
-	const char* a = CmdArg(cmd, 1);
-	if (!_stricmp(a, "on") || !_stricmp(a, "1")) {
-		g_optCfgOverride = true;
-		CfgOvLoadCurrent();
-		CfgOvApply(false);
-		SaveSettings();
-		SkCmd_CfgStatus();
-		return;
-	}
-	if (!_stricmp(a, "off") || !_stricmp(a, "0")) {
-		g_optCfgOverride = false;
-		if (g_optCfgOverrideRestore)
-			CfgOvRestoreTouched();
-		else
-			g_cfgOvTouchedCount = 0;
-		SaveSettings();
-		SkCmd_CfgStatus();
-		return;
-	}
-	if (!_stricmp(a, "list")) {
-		if (g_cfgOvPresetCount <= 0) {
-			ConEcho("[Skeeto] no left4dead2/cfg/skeeto_*.cfg found");
-			return;
-		}
-		for (int i = 0; i < g_cfgOvPresetCount; ++i) {
-			char line[160]{};
-			snprintf(line, sizeof(line), "  %s%s",
-				g_cfgOvPresets[i],
-				(i == g_cfgOvPresetIdx) ? "  <--" : "");
-			ConEcho(line);
-		}
-		return;
-	}
-	if (!_stricmp(a, "next")) {
-		if (!CfgOvCycle(1, true)) {
-			ConEcho("[Skeeto] skt_cfg next: no presets");
-			return;
-		}
-		SaveSettings();
-		SkCmd_CfgStatus();
-		return;
-	}
-	if (!_stricmp(a, "prev")) {
-		if (!CfgOvCycle(-1, true)) {
-			ConEcho("[Skeeto] skt_cfg prev: no presets");
-			return;
-		}
-		SaveSettings();
-		SkCmd_CfgStatus();
-		return;
-	}
-	if (!_stricmp(a, "apply") || !_stricmp(a, "exec")) {
-		if (!g_cfgOverridePreset[0]) {
-			ConEcho("[Skeeto] skt_cfg apply: no preset");
-			return;
-		}
-		g_optCfgOverride = true;
-		CfgOvApply(false);
-		SaveSettings();
-		SkCmd_CfgStatus();
-		return;
-	}
-	if (!_stricmp(a, "reload")) {
-		g_cfgOvNeedScan = true;
-		CfgOvScanPresets();
-		CfgOvLoadCurrent();
-		if (g_optCfgOverride) CfgOvApply(false);
-		SaveSettings();
-		SkCmd_CfgStatus();
-		return;
-	}
-	if (!_stricmp(a, "set") && argc >= 3) {
-		if (!CfgOvSetById(CmdArg(cmd, 2), true)) {
-			ConEcho("[Skeeto] skt_cfg set: preset not found");
-			return;
-		}
-		SaveSettings();
-		SkCmd_CfgStatus();
-		return;
-	}
-	ConEcho("[Skeeto] skt_cfg on|off|list|next|prev|apply|reload|set <name>");
-}
 
-static void SkCmd_CfgNext(int*) {
-	if (!CfgOvCycle(1, true)) {
-		ConEcho("[Skeeto] skt_cfg_next: no presets");
-		return;
-	}
-	SaveSettings();
-	SkCmd_CfgStatus();
-}
 
-static void SkCmd_CfgPrev(int*) {
-	if (!CfgOvCycle(-1, true)) {
-		ConEcho("[Skeeto] skt_cfg_prev: no presets");
-		return;
-	}
-	SaveSettings();
-	SkCmd_CfgStatus();
-}
 
-static void SkCmd_CfgApply(int*) {
-	if (g_cfgOvNeedScan) CfgOvScanPresets();
-	if (!g_cfgOverridePreset[0]) {
-		ConEcho("[Skeeto] skt_cfg_apply: no preset");
-		return;
-	}
-	g_optCfgOverride = true;
-	CfgOvApply(false);
-	SaveSettings();
-	SkCmd_CfgStatus();
-}
 
-static void SkCmd_SkeetoMenu(int*) {
-	// A real command callback wins over the deferred bracket fallback, avoiding
-	// a second toggle on the following Paint.
-	g_menuBracketPendingAt.store(0, std::memory_order_release);
-	if (GetTickCount() < g_menuIgnoreOpenUntil) return;
-	g_menuCmdStamp = GetTickCount();
-	MenuToggle();
-}
 
 // MainUi — opt-in disconnected homepage, on the existing game/Paint thread.
 // No new hook/window/worker. Discovery is capped and throttled; input is an
@@ -9348,57 +9212,6 @@ static void SkCmd_MainMenuBackground(int* cmd){
  ConEcho("Background view requested. Close console; Esc restores menus.");
 }
 
-static bool SurvivorGlowParseHex(const char* s, int* out) {
-	if (!s || !out) return false;
-	if (*s == '#') ++s;
-	else if (s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) s += 2;
-	if (strlen(s) != 6) return false;
-	for (int i = 0; i < 6; ++i) if (!isxdigit((unsigned char)s[i])) return false;
-	const unsigned rgb = strtoul(s, nullptr, 16);
-	*out = RGB((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
-	return true;
-}
-
-static void SkCmd_SurvivorGlow(int* cmd, int character, const char* commandName) {
-	if (character < 0 || character >= kTeamHudCharMax) return;
-	bool changed = false;
-	if (CmdArgC(cmd) >= 2) {
-		const char* a = CmdArg(cmd, 1);
-		int color = -1;
-		if (!_stricmp(a, "default") || !_stricmp(a, "server") || !_stricmp(a, "off") || !strcmp(a, "-1")) {
-			color = -1;
-			changed = true;
-		} else if (!_stricmp(a, "preset") || !_stricmp(a, "skt")) {
-			color = kSurvivorGlowPreset[character];
-			changed = true;
-		} else if (CmdArgC(cmd) >= 4) {
-			const int r = atoi(CmdArg(cmd, 1));
-			const int g = atoi(CmdArg(cmd, 2));
-			const int b = atoi(CmdArg(cmd, 3));
-			if (r >= 0 && r <= 255 && g >= 0 && g <= 255 && b >= 0 && b <= 255) {
-				color = RGB(r, g, b);
-				changed = true;
-			}
-		} else if (SurvivorGlowParseHex(a, &color)) {
-			changed = true;
-		}
-		if (changed) {
-			g_survivorGlowColor[character] = color;
-			SurvivorGlowConfigChanged();
-			SaveSettings();
-		}
-	}
-	const int color = g_survivorGlowColor[character];
-	char b[192]{};
-	if (color < 0)
-		snprintf(b, sizeof(b), "%s default  (RGB: %s R G B | preset | default)", commandName, commandName);
-	else
-		snprintf(b, sizeof(b), "%s %d %d %d  (#%02X%02X%02X)", commandName,
-			color & 0xFF, (color >> 8) & 0xFF, (color >> 16) & 0xFF,
-			color & 0xFF, (color >> 8) & 0xFF, (color >> 16) & 0xFF);
-	ConEcho(b);
-}
-
 
 bool WorldNamesParseInt(const char* text,int lo,int hi,int* out) {
  if(!text||!*text||!out) return false;
@@ -9407,66 +9220,9 @@ bool WorldNamesParseInt(const char* text,int lo,int hi,int* out) {
  *out=(int)value;return true;
 }
 #include "skeeto_nativeui_commands.h"
-static void SkCmd_Plugins(int* cmd) {
-    const int argc=CmdArgC(cmd);const char* action=CmdArg(cmd,1);
-    if(argc==2 && !_stricmp(action,"status")){
-        const auto c=skplugins::Stats();char text[320]{};
-        snprintf(text,sizeof(text),"[Skeeto plugins] next_start=%d started=%d loading=%d count=%u limit=%d loads=%u init=%u builds=%u actions=%u pending=%d",
-            g_optPluginPlatform?1:0,skplugins::Started()?1:0,skplugins::Loading()?1:0,skplugins::Count(),skplugins::Limited()?1:0,
-            c.loads,c.inits,c.builds,c.actions,skplugins::Pending()?1:0);ConEcho(text);
-        for(unsigned i=0;i<skplugins::Count();++i){const auto* p=skplugins::At(i);
-            snprintf(text,sizeof(text),"[Skeeto plugins] slot=%u id=%s state=%u error=%u menu=%d",i+1,p->id,(unsigned)p->state,p->error,p->hasMenu?1:0);ConEcho(text);}
-        return;
-    }
-    if(argc==2 && (!_stricmp(action,"on") || !_stricmp(action,"off"))){
-        g_optPluginPlatform=!_stricmp(action,"on");g_settingsDirty=true;g_settingsSaveAt=GetTickCount()+400;MenuMarkDirty();
-        ConEcho("[Skeeto plugins] Startup setting changed; takes effect after a full game restart.");return;
-    }
-    if(argc==2 && !_stricmp(action,"refresh")){PluginMenuRefresh();return;}
-    if(argc==1 || (argc==2 && !_stricmp(action,"open"))){
-        if(!g_menuVisible)MenuToggle();
-        if(g_menuVisible){MenuReturnReset();g_menuPage=kMenuPagePluginPlatform;g_menuSub=0;MenuMarkDirty();}
-        return;
-    }
-    ConEcho("skeeto_plugins: open | status | on | off | refresh (on/off apply next process)");
-}
 
-static void SkCmd_WorldNamesColor(int* cmd) {
- const int argc=CmdArgC(cmd);
- if(argc==2&&!_stricmp(CmdArg(cmd,1),"default")) g_teamWorldNamesColor=RGB(210,235,255);
- else if(argc==4) {
-  int r=0,g=0,b=0;
-  if(!WorldNamesParseInt(CmdArg(cmd,1),0,255,&r)||!WorldNamesParseInt(CmdArg(cmd,2),0,255,&g)||!WorldNamesParseInt(CmdArg(cmd,3),0,255,&b)) {ConEcho("[Skeeto] Usage: skeeto_world_names_color R G B (0..255) | default");return;}
-  g_teamWorldNamesColor=RGB(r,g,b);
- } else if(argc!=1) {ConEcho("[Skeeto] Usage: skeeto_world_names_color R G B | default");return;}
- if(argc!=1) SaveSettings();
- char out[128]{};snprintf(out,sizeof(out),"skeeto_world_names_color %d %d %d",GetRValue(g_teamWorldNamesColor),GetGValue(g_teamWorldNamesColor),GetBValue(g_teamWorldNamesColor));ConEcho(out);
-}
-static void SkCmd_WorldNamesSize(int* cmd) {
- if(CmdArgC(cmd)==2) {
-  int value=0;
-  if(!_stricmp(CmdArg(cmd,1),"default")) value=14;
-  else if(!WorldNamesParseInt(CmdArg(cmd,1),12,22,&value)) {ConEcho("[Skeeto] Usage: skeeto_world_names_size 12..22 | default");return;}
-  g_teamWorldNamesSize=(value+1)&~1;SaveSettings();
- } else if(CmdArgC(cmd)!=1) {ConEcho("[Skeeto] Usage: skeeto_world_names_size 12..22 | default");return;}
- char out[96]{};snprintf(out,sizeof(out),"skeeto_world_names_size %d",g_teamWorldNamesSize);ConEcho(out);
-}
 
-static void SkCmd_GlowNick(int* c)     { SkCmd_SurvivorGlow(c, 0, "skeeto_glow_nick"); }
-static void SkCmd_GlowRochelle(int* c) { SkCmd_SurvivorGlow(c, 1, "skeeto_glow_rochelle"); }
-static void SkCmd_GlowCoach(int* c)    { SkCmd_SurvivorGlow(c, 2, "skeeto_glow_coach"); }
-static void SkCmd_GlowEllis(int* c)    { SkCmd_SurvivorGlow(c, 3, "skeeto_glow_ellis"); }
-static void SkCmd_GlowBill(int* c)     { SkCmd_SurvivorGlow(c, 4, "skeeto_glow_bill"); }
-static void SkCmd_GlowZoey(int* c)     { SkCmd_SurvivorGlow(c, 5, "skeeto_glow_zoey"); }
-static void SkCmd_GlowFrancis(int* c)  { SkCmd_SurvivorGlow(c, 6, "skeeto_glow_francis"); }
-static void SkCmd_GlowLouis(int* c)    { SkCmd_SurvivorGlow(c, 7, "skeeto_glow_louis"); }
 
-static void SkCmd_Spotlight(int*) {
-	SpotlightVisionSetEnabled(!g_optSpotlightVision, true);
-	ConEcho(g_optSpotlightVision
-		? "[Skeeto] Spotlight Vision: ON"
-		: "[Skeeto] Spotlight Vision: OFF");
-}
 
 static void* RegisterSkeetoIntConVar(const char* name, const char* help,
 	int initial, int defaultValue, int lo, int hi) {
@@ -9672,7 +9428,7 @@ static void FastLoadBeginLocalReady(bool background) {
 	}
 	skload::g_localReadyDelay.Begin(static_cast<uint8_t*>(info.lpBaseOfDll),info.SizeOfImage);
 }
-static void FastLoadGamePump() {
+void FastLoadGamePump() {
 	static bool transitionWanted = false;
 	if (!g_fastLoadSettings.enabled
 		&& !transitionWanted && !skload::g_localTransitionWait.owned
@@ -9807,275 +9563,20 @@ static void FastLoadGamePump() {
 		view.owned?1:0,int(view.status),view.writes,view.restores,view.failures,view.conflicts);
 	ConEcho(text);
 }
-static bool SkCmdParseBoundedAt(const int* cmd, int index, int lo, int hi, int* out);
-static void SkCmd_FastLoad(int* cmd) {
-	int mask=0;
-	if(CmdArgC(cmd)!=2 || !SkCmdParseBoundedAt(cmd,1,0,32767,&mask)) {
-		ConEcho("usage: skeeto_fast_load mask (1=master, 2=paths, 4=VPK, 8=mesh and collision async, 16=background, 32=local start wait, 64=early game view, 128=local transition wait, 256=animation async, 512=reduce forced model caching, 1024=reduce model warm-up, 2048=reduce forced preloading, 4096=skip other map packs, 8192=file filter, 16384=reduce forced texture warm-up; combine; session only)");return;
-	}
-	g_fastLoadCommand.store(mask, std::memory_order_release);
-	// Main-menu/minimized Paint can stop. Apply on the established Paint thread
-	// when the engine invokes the command there; other callers only queue it.
-	if (GetCurrentThreadId() == skload::g_ownerThread && !skload::g_inside) FastLoadGamePump();
-}
-static void SkCmd_LoadProbe(int* cmd) {
-	const char* arg = CmdArgC(cmd) == 2 ? CmdArg(cmd, 1) : "status";
-	if (CmdArgC(cmd) > 2) { ConEcho("usage: skeeto_load_probe [0|1|reset|status]"); return; }
-	if (!strcmp(arg, "0") || !strcmp(arg, "1")) g_fastLoadDiagCommand.store(arg[0] == '1' ? 1 : 0, std::memory_order_release);
-	else if (!strcmp(arg, "reset")) g_fastLoadReset.store(true, std::memory_order_release);
-	else if (!strcmp(arg, "status")) g_fastLoadReport.store(true, std::memory_order_release);
-	else ConEcho("usage: skeeto_load_probe [0|1|reset|status]");
-	if (GetCurrentThreadId() == skload::g_ownerThread && !skload::g_inside) FastLoadGamePump();
-}
 
-static void SkCmd_BackgroundPause(int* cmd) {
-	int value=2;
-	if(CmdArgC(cmd)>2||(CmdArgC(cmd)>1&&!SkCmdParseBoundedAt(cmd,1,0,1,&value))){ConEcho("[Skeeto] Usage: skeeto_background_pause [0|1] (no argument: toggle)");return;}
-	g_backgroundPauseRequest.store(value,std::memory_order_release);
-}
 
-static void SkCmd_BackgroundToggle(int*) {
-	g_optBackgroundEngine = !g_optBackgroundEngine;
-	BackgroundApplyConfig();
-	if (g_optBackgroundEngine
-		&& g_backgroundCoreInitialized.load(std::memory_order_acquire)
-		&& !g_backgroundShutdownPending.load(std::memory_order_acquire)
-		&& SkeetoBackgroundCount() <= 0)
-		SkeetoBackgroundScan();
-	SaveSettings();
-	ConEcho(g_optBackgroundEngine
-		? "[Skeeto] Background Engine: ON"
-		: "[Skeeto] Background Engine: OFF");
-}
 
-static void SkCmd_BackgroundReload(int*) {
-	if (!g_optBackgroundEngine
-		|| !g_backgroundCoreInitialized.load(std::memory_order_acquire)
-		|| g_backgroundShutdownPending.load(std::memory_order_acquire)) {
-		ConEcho("[Skeeto] Background Engine is OFF. Enable it before scanning.");
-		return;
-	}
-	const bool ok = SkeetoBackgroundReload();
-	const char* current = SkeetoBackgroundCurrentId();
-	strncpy(g_backgroundId, current ? current : "", sizeof(g_backgroundId) - 1);
-	g_backgroundId[sizeof(g_backgroundId) - 1] = 0;
-	SaveSettings();
-	char out[128]{};
-	snprintf(out, sizeof(out), "[Skeeto] Background scan: %d asset(s)%s",
-		SkeetoBackgroundCount(), ok ? "" : " (none)");
-	ConEcho(out);
-}
 
-static void SkCmd_BackgroundNext(int*) {
-	if (!g_optBackgroundEngine
-		|| !g_backgroundCoreInitialized.load(std::memory_order_acquire)
-		|| g_backgroundShutdownPending.load(std::memory_order_acquire)) {
-		ConEcho("[Skeeto] Background Engine is OFF. Enable it before selecting assets.");
-		return;
-	}
-	if (!SkeetoBackgroundNext()) {
-		ConEcho("[Skeeto] No background assets found. Use skeeto_background_reload after installing one.");
-		return;
-	}
-	const char* current = SkeetoBackgroundCurrentId();
-	strncpy(g_backgroundId, current ? current : "", sizeof(g_backgroundId) - 1);
-	g_backgroundId[sizeof(g_backgroundId) - 1] = 0;
-	SaveSettings();
-	char out[192]{};
-	snprintf(out, sizeof(out), "[Skeeto] Background: %s", SkeetoBackgroundCurrentName());
-	ConEcho(out);
-}
 
-static bool SkCmdParseBoundedAt(const int* cmd, int index, int lo, int hi, int* out) {
-	if (!out || CmdArgC(cmd) <= index) return false;
-	const char* s = CmdArg(cmd, index);
-	if (!s || !s[0]) return false;
-	char* end = nullptr;
-	const long v = strtol(s, &end, 10);
-	if (!end || *end != 0 || v < lo || v > hi) return false;
-	*out = (int)v;
-	return true;
-}
 
-static void SkCmd_SpotlightBrightness(int* cmd) {
-	if (CmdArgC(cmd) >= 2) {
-		int v = 0;
-		if (!SkCmdParseBoundedAt(cmd, 1, kSpotlightBrightnessMin, kSpotlightBrightnessMax, &v)) {
-			ConEcho("usage: skeeto_spotlight_brightness 20-200");
-			return;
-		}
-		g_spotlightBrightnessPct = v;
-		SaveSettings();
-	}
-	char b[96]{};
-	snprintf(b, sizeof(b), "[Skeeto] Spotlight brightness: %d%%", g_spotlightBrightnessPct);
-	ConEcho(b);
-}
 
-static void SkCmd_SpotlightRadius(int* cmd) {
-	if (CmdArgC(cmd) >= 2) {
-		int v = 0;
-		if (!SkCmdParseBoundedAt(cmd, 1, kSpotlightRadiusMin, kSpotlightRadiusMax, &v)) {
-			ConEcho("usage: skeeto_spotlight_radius 250-1200");
-			return;
-		}
-		g_spotlightRadius = v;
-		SaveSettings();
-	}
-	char b[96]{};
-	snprintf(b, sizeof(b), "[Skeeto] Spotlight radius: %d", g_spotlightRadius);
-	ConEcho(b);
-}
 
-static void SkCmd_SpotlightColor(int* cmd) {
-	if (CmdArgC(cmd) >= 2) {
-		int r = 0, g = 0, b = 0;
-		if (CmdArgC(cmd) != 4
-			|| !SkCmdParseBoundedAt(cmd, 1, 0, 255, &r)
-			|| !SkCmdParseBoundedAt(cmd, 2, 0, 255, &g)
-			|| !SkCmdParseBoundedAt(cmd, 3, 0, 255, &b)) {
-			ConEcho("usage: skeeto_spotlight_color R G B  (0-255)");
-			return;
-		}
-		g_spotlightColorR = r;
-		g_spotlightColorG = g;
-		g_spotlightColorB = b;
-		SaveSettings();
-	}
-	char out[112]{};
-	snprintf(out, sizeof(out), "[Skeeto] Spotlight color: %d %d %d",
-		g_spotlightColorR, g_spotlightColorG, g_spotlightColorB);
-	ConEcho(out);
-}
 
-static void SkCmdPanelBgRgb(int* cmd, PanelStyle* style, const char* command) {
-	if (!style || !command) return;
-	if (CmdArgC(cmd) == 1) {
-		char out[128]{};
-		snprintf(out, sizeof(out), "[Skeeto] %s: %d %d %d", command, style->cr, style->cg, style->cb);
-		ConEcho(out);
-		return;
-	}
-	int r = 0, g = 0, b = 0;
-	if (CmdArgC(cmd) != 4
-		|| !SkCmdParseBoundedAt(cmd, 1, 0, 255, &r)
-		|| !SkCmdParseBoundedAt(cmd, 2, 0, 255, &g)
-		|| !SkCmdParseBoundedAt(cmd, 3, 0, 255, &b)) {
-		char usage[128]{};
-		snprintf(usage, sizeof(usage), "usage: %s R G B  (0-255)", command);
-		ConEcho(usage);
-		return;
-	}
-	style->cr = r;
-	style->cg = g;
-	style->cb = b;
-	style->bg = kPsBgCustom;
-	SaveSettings();
-	MenuMarkDirty();
-	char out[128]{};
-	snprintf(out, sizeof(out), "[Skeeto] %s: %d %d %d", command, r, g, b);
-	ConEcho(out);
-}
 
-static void SkCmd_TabBoardBgRgb(int* cmd) {
-	SkCmdPanelBgRgb(cmd, &TabBoardDisplay().style, "skeeto_tab_board_bg_rgb");
-}
 
-static void SkCmd_ChapterStatsBgRgb(int* cmd) {
-	SkCmdPanelBgRgb(cmd, &g_chapStatsSettings.style, "skeeto_chapter_stats_bg_rgb");
-}
 
-static void SkCmd_RenderProbe(int* cmd) {
-	if (CmdArgC(cmd) >= 2 && !_stricmp(CmdArg(cmd, 1), "off")) {
-		g_renderProbeUntil.store(0, std::memory_order_relaxed);
-		ConEcho("[Skeeto] Render probe: OFF");
-		return;
-	}
-	LARGE_INTEGER freq{};
-	if (!QueryPerformanceFrequency(&freq) || freq.QuadPart <= 0) {
-		g_renderProbeUntil.store(0, std::memory_order_relaxed);
-		ConEcho("[Skeeto] Render probe unavailable: QPC frequency query failed");
-		return;
-	}
-	g_renderProbeQpcFreq = freq.QuadPart;
-	g_renderProbeFrames = 0;
-	g_renderProbeSlowFrames = 0;
-	g_renderProbeMaxTotalUs = 0;
-	g_renderProbeMaxOrigUs = 0;
-	g_renderProbeMaxSkeetoUs = 0;
-	g_throwPredictDiag.probeMaxUs.store(0, std::memory_order_relaxed);
-	g_renderProbeUntil.store(GetTickCount() + 10000u, std::memory_order_relaxed);
-	ConEcho("[Skeeto] Render probe: sampling 10 seconds; run skeeto_dump_render_state afterwards");
-}
 
-static void SkCmd_DumpRenderState(int*) {
-	char out[300]{};
-	const DWORD now = GetTickCount();
-	const DWORD until = g_renderProbeUntil.load(std::memory_order_relaxed);
-	const DWORD remain = (until && (LONG)(until - now) > 0) ? (until - now) : 0;
-	snprintf(out, sizeof(out),
-		"[Skeeto] map ingame=%d loading=%d quiet=%d resetPending=%d cvarPending=%d paintDt=%lums",
-		g_paintInGame.load(std::memory_order_relaxed) ? 1 : 0,
-		g_paintLoading.load(std::memory_order_relaxed) ? 1 : 0,
-		g_hudPostMissionQuiet ? 1 : 0,
-		g_mapEnterGameThreadResetPending.load(std::memory_order_relaxed) ? 1 : 0,
-		g_mapEnterCvarReapplyPending.load(std::memory_order_relaxed) ? 1 : 0,
-		(unsigned long)g_paintLastDtMs.load(std::memory_order_relaxed));
-	ConEcho(out);
-	snprintf(out, sizeof(out),
-		"[Skeeto] textures cache=%d creates=%d drawFaults=%u queryFaults=%u createFaults=%u invalid=%u xhairInvalid=%u",
-		g_hudMatN, g_hudMatCreateTotal, g_surfTextureDrawFaults,
-		g_surfTextureQueryFaults, g_surfTextureCreateFaults,
-		g_hudMatInvalidations, g_texXhairInvalidations);
-	ConEcho(out);
-	const auto hudHide = HudHideDiagnostics();
-	snprintf(out, sizeof(out),
-		"[Skeeto] vgui bags=%d/%d/%d/%d/%d/%d searches=%u faults=%u visibleWrites=%u staleDrops=%u overlayOwned=%d",
-		hudHide.team, hudHide.weapon, hudHide.pickup, hudHide.script, hudHide.progress, hudHide.tips,
-		hudHide.searches, hudHide.faults, hudHide.bags.visibleCalls,
-		hudHide.bags.totalIdentityDrops, g_overlayClearAt ? 1 : 0);
-	ConEcho(out);
-	snprintf(out, sizeof(out),
-		"[Skeeto] probe frames=%u slow25ms=%u maxTotal=%.3fms maxOrig=%.3fms maxSkeeto=%.3fms remaining=%lums",
-		g_renderProbeFrames, g_renderProbeSlowFrames,
-		(double)g_renderProbeMaxTotalUs / 1000.0,
-		(double)g_renderProbeMaxOrigUs / 1000.0,
-		(double)g_renderProbeMaxSkeetoUs / 1000.0,
-		(unsigned long)remain);
-	ConEcho(out);
-	snprintf(out, sizeof(out),
-		"[Skeeto] throw preview simulations=%u tracesLast=%u tracesMax=%u candidatesLast=%u limited=%u probeMax=%.3fms onAttack=%d throwTimeOffset=%d handleLookup=%d",
-		g_throwPredictDiag.simulations.load(std::memory_order_relaxed),
-		g_throwPredictDiag.lastTraces.load(std::memory_order_relaxed),
-		g_throwPredictDiag.maxTraces.load(std::memory_order_relaxed),
-		g_throwPredictDiag.lastCandidates.load(std::memory_order_relaxed),
-		g_throwPredictDiag.limited.load(std::memory_order_relaxed),
-		(double)g_throwPredictDiag.probeMaxUs.load(std::memory_order_relaxed) / 1000.0,
-		g_throwLandOnAttack ? 1 : 0, g_offThrowTime, g_handleLookupState);
-	ConEcho(out);
-	snprintf(out, sizeof(out), "[Skeeto] client threads: waitFaults=%u overlayShutdownWait=%lu inputAlive=%d",
-		g_clientUiWaitFaults.load(), OverlayUiLastShutdownWait(), g_holdSemiHookAlive.load() ? 1 : 0);
-	ConEcho(out);
-}
 
-static void SkCmd_BotNamesToggle(int* cmd) {
-	if (CmdArgC(cmd) >= 2) {
-		const char* value = CmdArg(cmd, 1);
-		if (!strcmp(value, "1") || !_stricmp(value, "on"))
-			g_optClientBotNames = true;
-		else if (!strcmp(value, "0") || !_stricmp(value, "off"))
-			g_optClientBotNames = false;
-		else {
-			ConEcho("usage: skeeto_bot_names 1|0");
-			return;
-		}
-		SaveSettings();
-		MenuMarkDirty();
-	}
-	ConEcho(g_optClientBotNames
-		? "[Skeeto] Custom BOT names: ON"
-		: "[Skeeto] Custom BOT names: OFF");
-}
 
 static void SkCmd_BotName(int* cmd, int role, const char* commandName) {
 	if (role < 0 || role >= kBotNameCount || !commandName) return;
@@ -10108,154 +9609,15 @@ static void SkCmd_BotName(int* cmd, int role, const char* commandName) {
 		g_optClientBotNames ? 1 : 0);
 }
 
-static void SkCmd_BotNameNick(int* c)     { SkCmd_BotName(c, 0, "skeeto_bot_name_nick"); }
-static void SkCmd_BotNameRochelle(int* c) { SkCmd_BotName(c, 1, "skeeto_bot_name_rochelle"); }
-static void SkCmd_BotNameCoach(int* c)    { SkCmd_BotName(c, 2, "skeeto_bot_name_coach"); }
-static void SkCmd_BotNameEllis(int* c)    { SkCmd_BotName(c, 3, "skeeto_bot_name_ellis"); }
-static void SkCmd_BotNameBill(int* c)     { SkCmd_BotName(c, 4, "skeeto_bot_name_bill"); }
-static void SkCmd_BotNameZoey(int* c)     { SkCmd_BotName(c, 5, "skeeto_bot_name_zoey"); }
-static void SkCmd_BotNameFrancis(int* c)  { SkCmd_BotName(c, 6, "skeeto_bot_name_francis"); }
-static void SkCmd_BotNameLouis(int* c)    { SkCmd_BotName(c, 7, "skeeto_bot_name_louis"); }
 
-static bool SkCmdToggleOrSet(int* cmd, bool current, bool* value) {
-	if (!value) return false;
-	if (CmdArgC(cmd) < 2) {
-		*value = !current;
-		return true;
-	}
-	const char* arg = CmdArg(cmd, 1);
-	if (!strcmp(arg, "1") || !_stricmp(arg, "on")) {
-		*value = true;
-		return true;
-	}
-	if (!strcmp(arg, "0") || !_stricmp(arg, "off")) {
-		*value = false;
-		return true;
-	}
-	return false;
-}
 
-static void SkCmd_HudToggle(int* cmd) {
-	bool value = false;
-	if (!SkCmdToggleOrSet(cmd, g_optHideAllCustomHud, &value)) {
-		ConEcho("usage: skeeto_hud_toggle [0|1]");
-		return;
-	}
-	g_optHideAllCustomHud = value;
-	g_settingsDirty = true;
-	g_settingsSaveAt = GetTickCount() + 400u;
-	MenuMarkDirty();
-	ConEcho(value ? "[Skeeto] Custom HUD: HIDDEN" : "[Skeeto] Custom HUD: SHOWN");
-}
 
-static void SkCmd_HudPause(int* cmd) {
-    bool value=false;if(!SkCmdToggleOrSet(cmd,g_optPauseSampling,&value)){ConEcho("usage: skeeto_hud_pause [0|1]");return;}
-    g_optPauseSampling=value;g_settingsDirty=true;g_settingsSaveAt=GetTickCount()+400u;MenuMarkDirty();
-}
-static void SkCmd_Navigation(int* cmd) {
-	bool enabled = false;
-	if (!SkCmdToggleOrSet(cmd, skeeto_nav::Enabled(), &enabled)) {
-		ConEcho("usage: skeeto_nav [0|1]");
-		return;
-	}
-	skeeto_nav::Set(0, enabled ? 1 : 0);
-	g_settingsDirty = true;
-	g_settingsSaveAt = GetTickCount() + 400u;
-	MenuMarkDirty();
-	ConEcho(enabled ? "[Skeeto] Minimap: ON" : "[Skeeto] Minimap: OFF");
-}
 
-static void SkCmd_SupplyRadar(int* cmd) {
-	if (CmdArgC(cmd) == 2 && !_stricmp(CmdArg(cmd, 1), "status")) { RadarConsoleStatus(); return; }
-	bool enabled = false;
-	if (!SkCmdToggleOrSet(cmd, g_optSupplyRadar, &enabled)) {
-		ConEcho("usage: skeeto_supply_radar [0|1|status]"); return;
-	}
-	skeeto_nav::RadarSet(0, enabled ? 1 : 0);
-	RadarMenuChanged(); RadarConsoleStatus();
-}
-static void SkCmd_SupplyRadarEdit(int* cmd) {
-	if (CmdArgC(cmd) != 2) { ConEcho("usage: skeeto_supply_radar_edit <label 1..34>"); return; }
-	const char* argument = CmdArg(cmd, 1);
-	char* tail = nullptr;
-	const long label = strtol(argument, &tail, 10);
-	if (!argument[0] || !tail || *tail || label < 1 || label >= skeeto_nav::kRadarLabelCount
-		|| !g_optSupplyRadar || !RadarMenuItemEnabled((unsigned)label)) {
-		ConEcho("Supply radar edit requires the radar, category and a supported item to be enabled"); return;
-	}
-	g_radarEditRequest.store((int)label, std::memory_order_release);
-	ConEcho("Close the console to edit the supply radar layout; changes apply and save instantly, Enter/Esc exits");
-}
-static void SkCmd_NavigationReload(int*) {
-	if (!skeeto_nav::Active()) {
-		ConEcho("[Skeeto] Minimap and world-route guidance are disabled");
-		return;
-	}
-	skeeto_nav::Reload();
-	ConEcho("[Skeeto] Navigation NAV reload requested");
-}
 
-static bool SkCmdParseNavigationGoal(const char* token, int* value) {
-	if (!token || !token[0] || !value) return false;
-	if (!_stricmp(token, "auto") || !strcmp(token, "0")) {
-		*value = 0;
-		return true;
-	}
-	int parsed = 0;
-	for (const char* p = token; *p; ++p) {
-		if (*p < '0' || *p > '9') return false;
-		parsed = parsed * 10 + (*p - '0');
-		if (parsed > 16) return false;
-	}
-	if (parsed < 1) return false;
-	*value = parsed;
-	return true;
-}
 
-static void SkCmd_NavigationGoal(int* cmd) {
-	const unsigned count = skeeto_nav::GoalCount();
-	const int argc = CmdArgC(cmd);
-	int value = 0;
-	if (argc == 1) {
-		if (!count) {
-			ConEcho("[Skeeto] No safehouse candidates are loaded");
-			return;
-		}
-		const int current = skeeto_nav::Get(9);
-		value = current >= (int)count ? 0 : current + 1;
-	} else if (argc != 2 || !SkCmdParseNavigationGoal(CmdArg(cmd, 1), &value)) {
-		ConEcho("usage: skeeto_nav_goal [auto|1..N] (no argument cycles candidates)");
-		return;
-	}
-	if (value > 0 && (unsigned)value > count) {
-		ConEcho("[Skeeto] Candidate is not available on this map");
-		return;
-	}
-	skeeto_nav::Set(9, value);
-	g_settingsDirty = true;
-	g_settingsSaveAt = GetTickCount() + 400u;
-	MenuMarkDirty();
-	if (value == 0)
-		ConEcho("[Skeeto] Safehouse selection: Auto");
-	else {
-		char status[96]{};
-		snprintf(status, sizeof(status), "[Skeeto] Safehouse candidate: %d/%u", value, count);
-		ConEcho(status);
-	}
-}
 
-static void SkCmd_UiReload(int*) {
-	g_sktUiReloadRequest = true;
-}
 
-static void SkCmd_UiVideomodeReload(int*) {
-	g_sktUiVideoRequest = true;
-}
 
-static void SkCmd_SupplyScan(int*) {
-	if (!g_optSupplyScan) return;
-	g_supplyScanArm = true;
-}
 
 bool LocalBugTeleport() {
 	if (!ListenDetectHost() || !g_optLocalBug) return false;
@@ -10290,123 +9652,12 @@ bool LocalBugTeleport() {
 	return true;
 }
 
-static void SkCmd_BugTeleport(int*) {
-	if (!ListenDetectHost()) {
-		ConEcho("[Skeeto] skeeto_bug_teleport only works on your own listen server.");
-		return;
-	}
-	if (!g_optLocalBug) {
-		ConEcho("[Skeeto] Turn on invincible bug spots first.");
-		return;
-	}
-	if (!LocalBugTeleport())
-		ConEcho("[Skeeto] No invincible bug spot yet.");
-}
 
-static void SkCmd_AcidOutlineToggle(int* cmd) {
-	if (CmdArgC(cmd) > 2) {
-		ConEcho("usage: skeeto_acid_outline_toggle [0|1]");
-		return;
-	}
-	bool value = false;
-	if (!SkCmdToggleOrSet(cmd, g_optClientAcidOutline, &value)) {
-		ConEcho("usage: skeeto_acid_outline_toggle [0|1]");
-		return;
-	}
-	if (value != g_optClientAcidOutline) {
-		g_optClientAcidOutline = value;
-		ClientUxAcidOutlineClear();
-		g_settingsDirty = true;
-		g_settingsSaveAt = GetTickCount() + 400u;
-		MenuMarkDirty();
-	}
-	ConEcho(value
-		? "[Skeeto] Acid outline estimate: ON"
-		: "[Skeeto] Acid outline estimate: OFF");
-}
 
-static void SkCmd_CampaignOutlineToggle(int* cmd, bool* option, const char* name) {
-	bool value = false;
-	if (CmdArgC(cmd) > 2 || !SkCmdToggleOrSet(cmd, *option, &value)) {
-		char text[128]{}; snprintf(text, sizeof(text), "usage: %s [0|1]", name); ConEcho(text); return;
-	}
-	*option = value;
-	g_settingsDirty = true; g_settingsSaveAt = GetTickCount() + 400u;
-	MenuMarkDirty();
-	char text[128]{}; snprintf(text, sizeof(text), "[Skeeto] %s: %s", name, value ? "ON" : "OFF"); ConEcho(text);
-}
-static void SkCmd_TankPropOutline(int* cmd) { SkCmd_CampaignOutlineToggle(cmd, &g_optCampaignTankPropOutline, "skeeto_tank_prop_outline"); }
-static void SkCmd_TankBodyOutline(int* cmd) { SkCmd_CampaignOutlineToggle(cmd, &g_optCampaignTankBodyOutline, "skeeto_tank_outline"); }
-static void SkCmd_WitchOutline(int* cmd) { SkCmd_CampaignOutlineToggle(cmd, &g_optCampaignWitchOutline, "skeeto_witch_outline"); }
-static void SkCmd_LaserOutline(int* cmd) { SkCmd_CampaignOutlineToggle(cmd, &g_optLaserSightOutline, "skeeto_laser_outline"); }
-static void SkCmd_InteractScan(int*) {
-	if (!g_optInteractScan) return;
-	g_interactScanArm = true;
-}
 
-static void SkCmd_WorldHudToggle(int* cmd) {
-	bool value = false;
-	if (!SkCmdToggleOrSet(cmd, g_optHideAllWorldHud, &value)) {
-		ConEcho("usage: skeeto_world_hud_toggle [0|1]");
-		return;
-	}
-	g_optHideAllWorldHud = value;
-	g_settingsDirty = true;
-	g_settingsSaveAt = GetTickCount() + 400u;
-	MenuMarkDirty();
-	ConEcho(value ? "[Skeeto] World HUD: HIDDEN" : "[Skeeto] World HUD: SHOWN");
-}
 
-static void SkCmd_XhairToggle(int* cmd) {
-	bool value = false;
-	if (!SkCmdToggleOrSet(cmd, g_xhairSettings.hideAll, &value)) {
-		ConEcho("usage: skeeto_xhair_toggle [0|1]");
-		return;
-	}
-	g_xhairSettings.hideAll = value;
-	g_settingsDirty = true;
-	g_settingsSaveAt = GetTickCount() + 400u;
-	XhairNotifyChanged();
-	XhairTick();
-	MenuMarkDirty();
-	ConEcho(value ? "[Skeeto] Crosshairs: HIDDEN" : "[Skeeto] Crosshairs: SHOWN");
-}
 
-static void SkCmd_CharacterChangeToggle(int* cmd) {
-	bool value = false;
-	if (!SkCmdToggleOrSet(cmd, g_optLocalCharChange, &value)) {
-		ConEcho("usage: skeeto_character_change [0|1]");
-		return;
-	}
-	LocalPlaySetCharChangeEnabled(value, "char-console");
-	g_settingsDirty = true;
-	g_settingsSaveAt = GetTickCount() + 400u;
-	MenuMarkDirty();
-	ConEcho(value
-		? "[Skeeto] Local character change: ON"
-		: "[Skeeto] Local character change: OFF");
-}
 
-static void SkCmd_Character(int* cmd) {
-	if (!g_optLocalCharChange) {
-		ConEcho("[Skeeto] Character change is OFF. Enable skeeto_character_change first.");
-		return;
-	}
-	if (!ListenDetectHost() || !EngInGame()) {
-		ConEcho("[Skeeto] Character change is only available in a local listen server.");
-		return;
-	}
-	if (CmdArgC(cmd) != 2) {
-		ConEcho("usage: skeeto_character <nick|rochelle|coach|ellis|bill|zoey|francis|louis>");
-		return;
-	}
-	const int character = LocalPlayCharacterFromToken(CmdArg(cmd, 1));
-	if (character < 0) {
-		ConEcho("[Skeeto] Unknown character. Names and one-letter aliases n/r/c/e/b/z/f/l are supported.");
-		return;
-	}
-	LocalPlayQueueCharacter(character);
-}
 
 static void SkCmd_HoldSemi(int* cmd) {
 	const char* arg=CmdArg(cmd,1);
@@ -11215,21 +10466,8 @@ bool ChapStatsGameUiVisible() {
 	return g_paintGameUiVisible.load(std::memory_order_relaxed);
 }
 
-static void SkCmd_ChapStatsDown(int*) {
-	if (!g_chapStatsSettings.enabled || !g_engine || !EngInGame()) return;
-	ChapStatsBeginHold();
-}
 
-static void SkCmd_ChapStatsUp(int*) {
-	ChapStatsEndHold();
-}
 
-static void SkCmd_ChapStatsScoreReload(int*) {
-	if (ChapStatsScoreLoad())
-		ConEcho("chapstats: score weights reloaded from skeeto_chapstats_score.ini");
-	else
-		ConEcho("chapstats: score reload failed (see log)");
-}
 
 static void ChapStatsAvatarPrefetch() {
 	if (!TabAvatarPrefetch(TabBoardEnabled() || g_chapStatsSettings.enabled, TabAvatarBoardAccounts)) return;
@@ -11247,225 +10485,6 @@ int ChapStatsScoreTotal(const ChapStatsRec& r) {
 
 
 // =============================================================================
-// Edit-keys list Skeeto section (menu style page 2 [3]). Default ON (special case).
-// A generated scripts/kb_act.lst (Skeeto section + the current list) in
-// <game root>\skeeto_kbact sits at the head of the GAME search path (runtime only,
-// no hook). Left 4 Neko's ReadFile detour still prepends its own section, so the
-// final order is L4N > Skeeto > stock.
-// Threads: engine filesystem calls (read original, add/remove/check search path)
-// stay on the game thread and only run on state edges; the worker thread does the
-// Win32 file write/delete only (KbActFile*), so Paint never touches the disk.
-// =============================================================================
-static bool g_kbSecApplied = false;   // our path mounted with a written file
-static bool g_kbSecFileReady = false; // mount retries never rewrite a ready file
-static bool g_kbSecWaiting = false;   // worker write in flight
-static bool g_kbSecGaveUp = false;
-static bool g_kbSecCleanPosted = false;
-static constexpr int kKbListSectionRev = 2; // bump when Skeeto kb_act rows change
-static int g_kbSecSig = -1;
-static int g_kbSecFails = 0;
-static int g_kbSecReaddLog = 4;
-static DWORD g_kbSecNextAt = 0;
-static std::atomic<int> g_kbSecReq{ 0 };    // game thread -> worker: 1 write, 2 delete
-static std::atomic<int> g_kbSecResult{ 0 }; // worker -> game thread: 1 ok, -1 failed
-static char g_kbSecJobDir[MAX_PATH];
-static char g_kbSecJobData[65536];
-static int g_kbSecJobLen = 0;
-
-static void KbListSectionDir(char* out, size_t n) {
-	SkeetoGameRoot(out, n);
-	if (!out[0]) return;
-	const size_t len = strlen(out);
-	if (len + 16 >= n) {
-		out[0] = 0;
-		return;
-	}
-	strcat(out, "\\skeeto_kbact");
-}
-
-// Worker thread (existing MainThread loop): Win32 file IO only, no engine/VGUI.
-static void KbListSectionWorkerPump() {
-	const int req = g_kbSecReq.load(std::memory_order_acquire);
-	if (req == 1) {
-		const int r = KbActFileSync(g_kbSecJobDir, g_kbSecJobData, g_kbSecJobLen);
-		g_kbSecResult.store(r > 0 ? 1 : -1, std::memory_order_relaxed);
-		if (r == 1) Log("kb list: file written (%d bytes)", g_kbSecJobLen);
-		g_kbSecReq.store(0, std::memory_order_release);
-	} else if (req == 2) {
-		if (KbActFileExists(g_kbSecJobDir)) {
-			KbActFileDelete(g_kbSecJobDir);
-			Log("kb list: Skeeto section files removed");
-		}
-		g_kbSecResult.store(1, std::memory_order_relaxed);
-		g_kbSecReq.store(0, std::memory_order_release);
-	}
-}
-
-static void KbListSectionBuild(char* out, int cap) {
-	struct Item { const char* cmd; UiId id; const wchar_t* zh; };
-	const Item items[] = {
-		{ "skeeto_menu", UiId::KbSecMenu, L"打开 / 关闭 Skeeto 菜单" },
-		{ "skeeto_nav", UiId::KbSecNav, L"小地图导航与物资显示 开 / 关" },
-		{ "skeeto_nav_goal", UiId::KbSecNavGoal, L"切换导航安全屋候选；控制台可输入 auto 或编号" },
-		{ "+skeeto_tab", UiId::KbSecTabSkeeto,
-			L"TAB 单击显示 Skeeto 面板；双击显示原版计分板" },
-		{ "+skeeto_tab_vanilla", UiId::KbSecTabVanilla,
-			L"TAB 单击显示原版计分板；双击显示 Skeeto 面板" },
-		{ "+skeeto_chapterstats", UiId::KbSecChapStats, L"按住查看本章统计（章节结算面板）" },
-		{ "skeeto_spotlight", UiId::KbSecSpotlight, L"聚光灯夜视仪 开 / 关" },
-		{ "skeeto_hud_toggle", UiId::KbSecHud, L"隐藏 / 显示 Skeeto 自定义 HUD" },
-		{ "skeeto_world_hud_toggle", UiId::KbSecWorldHud, L"隐藏 / 显示 Skeeto 世界 HUD" },
-		{ "skeeto_xhair_toggle", UiId::KbSecXhair, L"隐藏 / 显示 Skeeto 准星" },
-		{ "skeeto_viewmodel_mirror", UiId::KbSecViewModelMirror, L"全局镜像反转 开 / 关" },
-		{ "skeeto_acid_outline_toggle", UiId::KbSecAcid, L"口水范围轮廓 开 / 关" },
-		{ "skeeto_supply_scan", UiId::KbSecSupplyScan, L"物资扫描，即Survivor Sense" },
-		{ "skeeto_interact_scan", UiId::KbSecInteractScan, L"可交互物品扫描" },
-		{ "skeeto_freecam", UiId::KbSecFreeCam, L"自由镜头切换飞行" },
-		{ "skeeto_bug_teleport", UiId::KbSecBugTeleport, L"传送到最近无敌Bug点（仅本地服）" },
-		{ "skt_cfg_next", UiId::KbSecCfgNext, L"下一个 Config Override 预设" },
-		{ "skt_cfg_prev", UiId::KbSecCfgPrev, L"上一个 Config Override 预设" },
-		{ "skeeto_background_toggle", UiId::KbSecBgToggle, L"主菜单背景引擎 开 / 关" },
-		{ "skeeto_background_next", UiId::KbSecBgNext, L"切换下一个主菜单背景" },
-		{ "skeeto_background_pause", UiId::KbSecBgPause, L"暂停 / 继续 MP4 主菜单背景" },
-		{ "skeeto_ui_reload", UiId::KbSecUiReload, L"重载 Skeeto UI（字体 / 贴图）" },
-		{ "skeeto_clear_datacache", UiId::KbSecClearCache, L"清理未锁定的 datacache 缓存" },
-	};
-	int o = snprintf(out, cap,
-		"\"blank\"\t\t\"==========================\"\r\n"
-		"\"blank\"\t\t\"Skeeto\"\r\n"
-		"\"blank\"\t\t\"==========================\"\r\n");
-	for (const Item& it : items) {
-		if (o <= 0 || o >= cap - 8) break;
-		char label[192]{};
-		if (WideCharToMultiByte(CP_UTF8, 0, UiText(it.id, it.zh), -1, label, (int)sizeof(label), nullptr, nullptr) <= 0)
-			strcpy(label, it.cmd);
-		for (char* p = label; *p; ++p)
-			if (*p == '"' || *p == '\r' || *p == '\n') *p = ' ';
-		const int n = snprintf(out + o, (size_t)(cap - o), "\"%s\"\t\t\"%s\"\r\n", it.cmd, label);
-		if (n <= 0 || n >= cap - o) break;
-		o += n;
-	}
-}
-
-static void KbListSectionTick() {
-	const DWORD now = GetTickCount();
-	if (!g_optKbListSection) {
-		if (!g_kbSecApplied && !g_kbSecWaiting && g_kbSecCleanPosted) return;
-		if (g_kbSecReq.load(std::memory_order_acquire) != 0) return; // job in flight
-		char dir[MAX_PATH]{};
-		KbListSectionDir(dir, sizeof(dir));
-		if (dir[0] && g_kbSecApplied) FsKbActRemovePath(dir);
-		g_kbSecApplied = false;
-		g_kbSecFileReady = false;
-		g_kbSecWaiting = false;
-		g_kbSecSig = -1;
-		g_kbSecFails = 0;
-		g_kbSecGaveUp = false;
-		g_kbSecNextAt = 0;
-		if (dir[0]) {
-			strcpy_s(g_kbSecJobDir, dir);
-			g_kbSecReq.store(2, std::memory_order_release); // worker deletes if present
-		}
-		g_kbSecCleanPosted = true;
-		return;
-	}
-	g_kbSecCleanPosted = false;
-	if (g_kbSecGaveUp) return;
-	if (g_kbSecWaiting) {
-		if (g_kbSecReq.load(std::memory_order_acquire) != 0) return;
-		g_kbSecWaiting = false;
-		if (g_kbSecResult.load(std::memory_order_relaxed) != 1) {
-			if (++g_kbSecFails >= 30) {
-				g_kbSecGaveUp = true;
-				Log("kb list: Skeeto section give up (write failed %d)", g_kbSecFails);
-			}
-			g_kbSecNextAt = now + 2000u;
-			return;
-		}
-		g_kbSecFileReady = true;
-		g_kbSecApplied = false;
-		g_kbSecFails = 0;
-		g_kbSecNextAt = 0;
-	}
-	if (g_kbSecNextAt && (LONG)(now - g_kbSecNextAt) < 0) return;
-	if (g_paintLoading.load(std::memory_order_relaxed)) {
-		g_kbSecNextAt = now + 1000u;
-		return;
-	}
-	g_kbSecNextAt = now + 5000u;
-	char dir[MAX_PATH]{};
-	KbListSectionDir(dir, sizeof(dir));
-	if (!dir[0]) {
-		g_kbSecGaveUp = true;
-		return;
-	}
-	const int sig = (g_uiEnglish.load(std::memory_order_relaxed) ? 1 : 0) | (kKbListSectionRev << 1);
-	if (!g_kbSecFileReady || sig != g_kbSecSig) {
-		if (g_kbSecReq.load(std::memory_order_acquire) != 0) {
-			g_kbSecNextAt = now + 500u;
-			return;
-		}
-		// State edge (startup / enable / language): read the current list
-		// through the engine filesystem (our path removed first), compose, post write.
-		char* orig = nullptr;
-		int origLen = 0;
-		const int r = FsKbActReadOriginal(dir, &orig, &origLen);
-		g_kbSecApplied = false;
-		g_kbSecFileReady = false;
-		if (r < 0 || (r == 0 && ++g_kbSecFails >= 30)) {
-			g_kbSecGaveUp = true;
-			Log("kb list: Skeeto section give up r=%d fails=%d", r, g_kbSecFails);
-			return;
-		}
-		if (r == 0) {
-			g_kbSecNextAt = now + 2000u;
-			return;
-		}
-		const unsigned char* ub = (const unsigned char*)orig;
-		const bool bom = origLen >= 3 && ub[0] == 0xEF && ub[1] == 0xBB && ub[2] == 0xBF;
-		int o = 0;
-		const int cap = (int)sizeof(g_kbSecJobData);
-		if (bom) {
-			memcpy(g_kbSecJobData, ub, 3);
-			o = 3;
-		}
-		KbListSectionBuild(g_kbSecJobData + o, cap - o);
-		o += (int)strlen(g_kbSecJobData + o);
-		const char* body = bom ? orig + 3 : orig;
-		const int bodyLen = bom ? origLen - 3 : origLen;
-		const bool fits = o + bodyLen <= cap;
-		if (fits) {
-			memcpy(g_kbSecJobData + o, body, (size_t)bodyLen);
-			o += bodyLen;
-		}
-		free(orig);
-		if (!fits) {
-			g_kbSecGaveUp = true;
-			Log("kb list: list too large (%d), give up", o + bodyLen);
-			return;
-		}
-		strcpy_s(g_kbSecJobDir, dir);
-		g_kbSecJobLen = o;
-		g_kbSecSig = sig;
-		g_kbSecResult.store(0, std::memory_order_relaxed);
-		g_kbSecReq.store(1, std::memory_order_release);
-		g_kbSecWaiting = true;
-		return;
-	}
-	if (!g_kbSecApplied) {
-		FsKbActAddPath(dir);
-		g_kbSecApplied = FsKbActVerify(g_kbSecJobData, g_kbSecJobLen);
-		if (!g_kbSecApplied) {
-			FsKbActRemovePath(dir);
-			g_kbSecGaveUp = true;
-			return;
-		}
-		g_kbSecFails = 0;
-		Log("kb list: Skeeto section mounted sig=%d", g_kbSecSig);
-	}
-	// Do not fight later addon mounts or repeatedly rebuild another mod's list.
-
-}
 
 static void SktUiRebindHudMats() {
 	if (!g_surf || g_hudMatN <= 0) return;

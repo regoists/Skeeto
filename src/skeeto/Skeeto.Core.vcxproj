@@ -207,6 +207,15 @@
     <ClCompile Include="core\skeeto_fire_gate_hud.cpp" />
     <ClCompile Include="core\skeeto_adren_shove_hud.cpp" />
     <ClCompile Include="core\skeeto_finale_rescue_hud.cpp" />
+    <ClCompile Include="core\skeeto_skcmd_cfg.cpp" />
+    <ClCompile Include="core\skeeto_skcmd_menu.cpp" />
+    <ClCompile Include="core\skeeto_skcmd_visual.cpp" />
+    <ClCompile Include="core\skeeto_skcmd_background.cpp" />
+    <ClCompile Include="core\skeeto_skcmd_diag.cpp" />
+    <ClCompile Include="core\skeeto_skcmd_nav.cpp" />
+    <ClCompile Include="core\skeeto_skcmd_client.cpp" />
+    <ClCompile Include="core\skeeto_skcmd_chapstats.cpp" />
+    <ClCompile Include="core\skeeto_kb_list_section.cpp" />
     <ClCompile Include="core\skeeto_cache_offload_hud.cpp" />
     <ClCompile Include="core\skeeto_memprobe_runtime.cpp" />
     <ClCompile Include="core\skeeto_reload_progress.cpp" />
