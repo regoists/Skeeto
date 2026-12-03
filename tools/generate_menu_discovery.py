@@ -18,8 +18,27 @@ VIEW = CORE / "view"
 KILLFEED = CORE / "killfeed"
 TAB = CORE / "tab"
 NATIVEUI = CORE / "nativeui"
+UI_MAIN = CORE / "ui_main"
+UI_ESC = CORE / "ui_esc"
+NAVIGATION = CORE / "navigation"
+BUS = CORE / "bus"
+SETTINGS = CORE / "settings"
 OUTPUT = MENU / "skeeto_menu_catalog.generated.inc"
-_CORE_SEARCH_BASES = (CORE, MENU, HUD, CLIENTUX, VIEW, KILLFEED, TAB, NATIVEUI)
+_CORE_SEARCH_BASES = (
+    CORE,
+    SETTINGS,
+    MENU,
+    HUD,
+    CLIENTUX,
+    VIEW,
+    KILLFEED,
+    TAB,
+    NATIVEUI,
+    UI_MAIN,
+    UI_ESC,
+    NAVIGATION,
+    BUS,
+)
 
 
 def resolve_core_asset(name: str) -> Path:
@@ -404,7 +423,7 @@ def flatten_proxy_source():
         parts.append(text[last:])
         return "".join(parts)
 
-    chunks = [expand(CORE / "skeeto_proxy.cpp")]
+    chunks = [expand(BUS / "skeeto_proxy.cpp")]
     for extra in (
         "skeeto_client_runtime.h",
         "skeeto_client_runtime.cpp",
@@ -427,7 +446,7 @@ def flatten_proxy_source():
     menu_headers = sorted(
         {
             p.name: p
-            for base in (CORE, MENU, NATIVEUI)
+            for base in (CORE, MENU, NATIVEUI, UI_MAIN, UI_ESC)
             for p in base.glob("skeeto_*_menu.h")
         }.values(),
         key=lambda p: p.name,
@@ -439,7 +458,7 @@ def flatten_proxy_source():
     menu_cpps = sorted(
         {
             p.name: p
-            for base in (CORE, MENU, NATIVEUI)
+            for base in (CORE, MENU, NATIVEUI, UI_MAIN, UI_ESC)
             for p in base.glob("skeeto_*_menu.cpp")
         }.values(),
         key=lambda p: p.name,
@@ -452,7 +471,9 @@ def flatten_proxy_source():
 def build():
     source = flatten_proxy_source()
     english = {m[1]: wide(m[2]) for m in re.finditer(r'SKEETO_UI\((\w+),\s*(' + LITERAL + r')\)', (CORE / 'skeeto_ui_en.inc').read_text(encoding='utf-8-sig'))}
-    constant_headers = sorted(CORE.glob('*.h')) + sorted(MENU.glob('*.h'))
+    constant_headers = sorted(
+        p for base in _CORE_SEARCH_BASES for p in base.glob("*.h")
+    )
     constant_source = source + '\n' + '\n'.join(p.read_text(encoding='utf-8-sig') for p in constant_headers)
     constants = {m[1]: int(m[2]) for m in re.finditer(r'(?:static\s+)?constexpr int\s+(kMenuPage\w+)\s*=\s*(\d+)', constant_source)
                  if not m[1].startswith('kMenuPageId')}
@@ -635,7 +656,9 @@ def build():
         digit=int(re.match(r'\[(\d+)\]',wide(match[2]))[1])
         if not re.search(r'row\s*==\s*'+str(digit-1)+r'\b',condition):raise ValueError('Navigation action key/guard mismatch: '+ident)
         add(page,sub,digit,ident,wide(match[2]),primary=True)
-    radar_source=(CORE/'skeeto_navigation/supply_radar/runtime.h').read_text(encoding='utf-8-sig')
+    radar_source = (NAVIGATION / "skeeto_navigation/supply_radar/runtime.h").read_text(
+        encoding="utf-8-sig"
+    )
     # The real UiTextList is ordered by item label.
     radar_names=re.findall(r'\{UiId::(RadarItem\w+),\s*('+LITERAL+r')\}',body(radar_source,r'^static const WCHAR\* ItemName[^\n]*\{'))
     if len(radar_names)!=39:raise ValueError('Radar item labels changed; review filter adapter')

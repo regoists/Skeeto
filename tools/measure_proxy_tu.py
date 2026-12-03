@@ -39,8 +39,8 @@ def expand_file(path: Path) -> tuple[int, set[str]]:
 
 
 def main() -> None:
-    proxy = CORE / "skeeto_proxy.cpp"
-    bus = CORE / "skeeto_client_runtime.cpp"
+    proxy = CORE / "bus" / "skeeto_proxy.cpp"
+    bus = CORE / "bus" / "skeeto_client_runtime.cpp"
     proxy_text = proxy.read_text(encoding="utf-8") if proxy.exists() else ""
     bus_text = bus.read_text(encoding="utf-8") if bus.exists() else ""
     proxy_exp, proxy_incs = expand_file(proxy)
