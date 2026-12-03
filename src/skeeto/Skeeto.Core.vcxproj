@@ -112,6 +112,8 @@
     <ClCompile Include="core\skeeto_escui_editor.cpp" />
     <ClCompile Include="core\skeeto_mainui_editor.cpp" />
     <ClCompile Include="core\skeeto_client_runtime.cpp" />
+    <ClCompile Include="core\skeeto_engine_helpers.cpp" />
+    <ClCompile Include="core\skeeto_surf_helpers.cpp" />
     <ClCompile Include="core\skeeto_viewmodel_io.cpp" />
     <ClCompile Include="core\skeeto_viewmodel_profile_codec.cpp" />
     <ClCompile Include="core\skeeto_viewmodel_settings.cpp" />

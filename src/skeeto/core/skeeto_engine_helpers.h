@@ -1,5 +1,5 @@
 #pragma once
-// Narrow cross-TU engine / cvar / entity helpers (defs live in client_runtime).
+// Narrow cross-TU engine / cvar / entity helpers (defs in skeeto_engine_helpers.cpp).
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -45,6 +45,7 @@ const char* EntNetClassName(int i);
 uint8_t* FindRecvProp(RecvTable* table, const char* propName);
 int FindOffset(RecvTable* table, const char* propName);
 
+int ConVarReadIntBounded(void* var, int lo, int hi);
 void* CvarFind(const char* name);
 const char* ReadMpGamemode();
 void* FindCvarVar(const char* name);

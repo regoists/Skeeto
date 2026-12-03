@@ -335,7 +335,6 @@ void* g_trace = nullptr; // EngineTraceClient003 — CI gun hit TraceRay
 static void* g_engineSound = nullptr; // IEngineSoundClient003
 void* g_cvar = nullptr;
 void* g_surf = nullptr; // IMatSystemSurface — menu / HUD / HP gauge
-static bool g_overlayCmdUnlocked = false;
 DWORD g_localAirHitAt[65]{}; // local hit while Hunter/Jockey was airborne in its attack state
 int g_offFlags = -1;
 int g_offIsAttemptingToPounce = -1; // CTerrorPlayer::m_isAttemptingToPounce
@@ -2104,20 +2103,6 @@ void MenuShellInvalidateFont() {
 	g_menuFontFlags = -1;
 }
 
-void ClampHudAbsCoord(bool abs, int* ox, int* oy, int oxLo, int oxHi) {
-	if (!ox || !oy) return;
-	if (abs) {
-		if (*ox < 0) *ox = 0;
-		if (*oy < 0) *oy = 0;
-		if (*ox > 7680) *ox = 7680;
-		if (*oy > 4320) *oy = 4320;
-		return;
-	}
-	if (*ox < oxLo) *ox = oxLo;
-	if (*ox > oxHi) *ox = oxHi;
-	if (*oy < 0) *oy = 0;
-	if (*oy > 600) *oy = 600;
-}
 
 // ClampElimHud / ClampSpeedHud / ClampTimerHud → skeeto_elim_hud_settings.cpp
 
@@ -2131,11 +2116,6 @@ static void ClampSiWarningHud();
 // NetGraphHudInvalidateFont → skeeto_netgraph_hud.cpp
 
 // void ClockInvalidateFont → skeeto_clock_hud.cpp
-
-static void HudPlacePanel(int sw, int sh, int pw, int ph, int align, int ox, int oy, int* x, int* y);
-bool SurfGetScreenSize(int* sw, int* sh);
-
-// void ClockResetPos → skeeto_clock_hud.cpp
 
 static void SpeedResetPos() {
 	g_speedAlign = 5;
@@ -2234,31 +2214,6 @@ void ClampBwSelfHud() {
 }
 
 
-void HudPlaceAbs(int sw, int sh, int pw, int ph, int ox, int oy, int* x, int* y) {
-	int px = ox, py = oy;
-	if (px < 0) px = 0;
-	if (py < 0) py = 0;
-	if (pw > 0 && px + pw > sw) px = sw - pw;
-	if (ph > 0 && py + ph > sh) py = sh - ph;
-	if (px < 0) px = 0;
-	if (py < 0) py = 0;
-	*x = px;
-	*y = py;
-}
-
-void HudFinalizePos(bool* abs, int* ox, int* oy, int align, int sw, int sh, int pw, int ph, int* x, int* y) {
-	if (!abs || !ox || !oy || !x || !y) return;
-	if (!*abs) {
-		HudPlacePanel(sw, sh, pw, ph, align, *ox, *oy, x, y);
-		*ox = *x;
-		*oy = *y;
-		*abs = true;
-		g_settingsDirty = true;
-		g_settingsSaveAt = GetTickCount() + 800;
-		return;
-	}
-	HudPlaceAbs(sw, sh, pw, ph, *ox, *oy, x, y);
-}
 
 void HudNudgeAbs(bool* abs, int* ox, int* oy, int align, int dx, int dy) {
 	if (!dx && !dy) return;
@@ -2322,20 +2277,6 @@ void ClampFireGateHud() {
 }
 
 
-int HudClampScale(int s) {
-	if (s < kHudScaleMin) s = kHudScaleMin;
-	if (s > kHudScaleMax) s = kHudScaleMax;
-	s = ((s + kHudScaleStep / 2) / kHudScaleStep) * kHudScaleStep;
-	if (s < kHudScaleMin) s = kHudScaleMin;
-	return s;
-}
-
-int HudScalePx(int base, int scalePct) {
-	const int s = HudClampScale(scalePct);
-	const int autoPct = g_hudResolutionScalePct;
-	int n = (base * s * autoPct + 5000) / 10000;
-	return n < 1 ? 1 : n;
-}
 
 int HudFontPx(int base) {
 	const int autoPct = g_hudResolutionScalePct;
@@ -3699,14 +3640,7 @@ __declspec(noinline) bool PtrCommitted(const void* p) {
 	return skmem::ProbeAt(p, (uintptr_t)_ReturnAddress());
 }
 
-__declspec(noinline) bool IfaceAlive(void* inst) {
-	const uintptr_t site = (uintptr_t)_ReturnAddress();
-	void** vt = nullptr;
-	if (!skmem::CopyAt(&vt, inst, sizeof(vt), site)) return false;
-	void* fn0 = nullptr;
-	if (!skmem::CopyAt(&fn0, vt, sizeof(fn0), site)) return false;
-	return skmem::ExecutableAt(fn0, site);
-}
+
 
 
 
@@ -3733,20 +3667,6 @@ const char* EvStr(void* ev, const char* k, const char* def) {
 	return ((Fn)EvVt(ev, 9))(ev, k, def);
 }
 
-int EngLocal() {
-	if (!g_engine) return 0;
-	using Fn = int(__thiscall*)(void*);
-	static Fn s_fn = nullptr;
-	if (!s_fn) {
-		if (!IfaceAlive(g_engine)) return 0;
-		s_fn = (Fn)VGet(g_engine, 12);
-		if (!s_fn || !IsExec((void*)s_fn)) {
-			s_fn = nullptr;
-			return 0;
-		}
-	}
-	return s_fn(g_engine);
-}
 
 bool EngGameUiVisible() {
 	if (!g_engineVgui) return false;
@@ -3762,20 +3682,7 @@ bool EngGameUiVisible() {
 	}
 	return s_fn(g_engineVgui);
 }
-float EngLastTimeStamp() {
-	if (!g_engine) return 0.f;
-	using Fn = float(__thiscall*)(void*);
-	static Fn s_fn = nullptr;
-	if (!s_fn) {
-		if (!IfaceAlive(g_engine)) return 0.f;
-		s_fn = (Fn)VGet(g_engine, 15); // GetLastTimeStamp
-		if (!s_fn || !IsExec((void*)s_fn)) {
-			s_fn = nullptr;
-			return 0.f;
-		}
-	}
-	return s_fn(g_engine);
-}
+
 
 // Client gpGlobals->curtime — needed for temp-HP decay (m_healthBufferTime).
 float EngClientCurTime() {
@@ -3797,52 +3704,10 @@ float EngClientCurTime() {
 	}
 	return EngLastTimeStamp();
 }
-int EngPlayerForUserID(int id) {
-	using Fn = int(__thiscall*)(void*, int);
-	return ((Fn)VGet(g_engine, 9))(g_engine, id);
-}
-bool EngInGame() {
-	if (!g_engine) return false;
-	using Fn = bool(__thiscall*)(void*);
-	static Fn s_fn = nullptr;
-	if (!s_fn) {
-		if (!IfaceAlive(g_engine)) return false;
-		s_fn = (Fn)VGet(g_engine, 26);
-		if (!s_fn || !IsExec((void*)s_fn)) {
-			s_fn = nullptr;
-			return false;
-		}
-	}
-	return s_fn(g_engine);
-}
-bool EngDrawingLoading() {
-	if (!g_engine) return false;
-	using Fn = bool(__thiscall*)(void*);
-	static Fn s_fn = nullptr;
-	if (!s_fn) {
-		if (!IfaceAlive(g_engine)) return false;
-		s_fn = (Fn)VGet(g_engine, 28); // IsDrawingLoadingImage
-		if (!s_fn || !IsExec((void*)s_fn)) {
-			s_fn = nullptr;
-			return false;
-		}
-	}
-	return s_fn(g_engine);
-}
-bool EngConnected() {
-	if (!g_engine) return false;
-	using Fn = bool(__thiscall*)(void*);
-	static Fn s_fn = nullptr;
-	if (!s_fn) {
-		if (!IfaceAlive(g_engine)) return false;
-		s_fn = (Fn)VGet(g_engine, 27);
-		if (!s_fn || !IsExec((void*)s_fn)) {
-			s_fn = nullptr;
-			return false;
-		}
-	}
-	return s_fn(g_engine);
-}
+
+
+
+
 
 // Remote mod-ban: Left4DHooks l4d2_addons_eclipse is FCVAR_NOTIFY only — the client
 // never has that ConVar. Engine copies SVC_ServerInfo+0x5D into server_spawn.vanilla.
@@ -3855,21 +3720,6 @@ static uint32_t s_pureWlOff = 0;
 static bool s_pureResolved = false;
 static bool s_pureResolveOk = false;
 
-int ConVarReadIntBounded(void* var, int lo, int hi) {
-	if (!var) return lo - 1;
-	// L4D2 ConVar: ConCommandBase (flags @ 0x14) + IConVar vptr, then m_pParent / m_Value.m_nValue.
-	static const int kParentOff[] = { 0x1C, 0x18 };
-	static const int kValueOff[] = { 0x30, 0x2C };
-	for (int i = 0; i < 2; ++i) {
-		void* parent = *(void**)((uint8_t*)var + kParentOff[i]);
-		if (!parent) parent = var;
-		// Callers poll this every Paint or every 100 ms: a guarded read, never a page query.
-		int v = 0;
-		if (!skmem::Copy(&v, (uint8_t*)parent + kValueOff[i], sizeof(v))) continue;
-		if (v >= lo && v <= hi) return v;
-	}
-	return lo - 1;
-}
 
 static bool IsKnownMpGamemodeCstr(const char* s) {
 	if (!s) return false;
@@ -4125,284 +3975,39 @@ static void TickPurePolicy(bool connected, bool ingame) {
 	}
 }
 
-void EngGetViewAngles(float* pitchYawRoll) {
-	if (!g_engine || !pitchYawRoll) return;
-	using Fn = void(__thiscall*)(void*, float*);
-	static Fn s_fn = nullptr;
-	if (!s_fn) {
-		s_fn = (Fn)VGet(g_engine, 19);
-		if (!s_fn || !IsExec((void*)s_fn)) {
-			s_fn = nullptr;
-			return;
-		}
-	}
-	s_fn(g_engine, pitchYawRoll);
-}
-void EngSetViewAngles(const float* pitchYawRoll) {
-	if (!g_engine || !pitchYawRoll) return;
-	using Fn = void(__thiscall*)(void*, const float*);
-	static Fn s_fn = nullptr;
-	if (!s_fn) {
-		s_fn = (Fn)VGet(g_engine, 20);
-		if (!s_fn || !IsExec((void*)s_fn)) { s_fn = nullptr; return; }
-	}
-	s_fn(g_engine, pitchYawRoll);
-}
+
 // Use ClientCmd (idx 7) only for general cmds. ClientCmd_Unrestricted bypasses
 // FCVAR_CLIENTCMD_CAN_EXECUTE. L4D2 VEngineClient013 index is 107 (not 105).
-void EngClientCmd(const char* cmd) {
-	if (!g_run.load(std::memory_order_relaxed)) return;
-	if (!g_engine || !IfaceAlive(g_engine) || !cmd || !cmd[0]) return;
-	auto fn = (ClientCmdFn)VGet(g_engine, 7);
-	if (fn && IsExec((void*)fn))
-		fn(g_engine, cmd);
-}
 
-void EngClientCmdUnrestricted(const char* cmd) {
-	if (!g_run.load(std::memory_order_relaxed)) return;
-	if (!g_engine || !IfaceAlive(g_engine) || !cmd || !cmd[0]) return;
-	static int s_idx = 107;
-	auto fn = (ClientCmdFn)VGet(g_engine, s_idx);
-	if ((!fn || !IsExec((void*)fn)) && s_idx == 107) {
-		static const int kAlt[] = { 105, 106, 108, 104 };
-		for (int i = 0; i < 4; ++i) {
-			auto altFn = (ClientCmdFn)VGet(g_engine, kAlt[i]);
-			if (altFn && IsExec((void*)altFn)) {
-				s_idx = kAlt[i];
-				fn = altFn;
-				Log("engine: ClientCmd_Unrestricted idx=%d", s_idx);
-				break;
-			}
-		}
-	}
-	if (fn && IsExec((void*)fn))
-		fn(g_engine, cmd);
-}
 
-const char* EngLookupBinding(const char* binding) {
-	if (!g_run.load(std::memory_order_relaxed)) return nullptr;
-	if (!g_engine || !IfaceAlive(g_engine) || !binding || !binding[0]) return nullptr;
-	using Fn = const char*(__thiscall*)(void*, const char*);
-	auto fn = (Fn)VGet(g_engine, 22); // IVEngineClient::Key_LookupBinding
-	return (fn && IsExec((void*)fn)) ? fn(g_engine, binding) : nullptr;
-}
+
 
 // Same trick as the working SourceMod hit-feedback plugin:
 // clear FCVAR_CHEAT on r_screenoverlay, and allow ClientCmd to run it.
-bool UnlockConCommand(const char* name, int clearFlags, int setFlags) {
-	if (!g_cvar || !name || !name[0]) return false;
-	auto findFn = (FindCmdBaseFn)VGet(g_cvar, 10);
-	if (!findFn || !IsExec((void*)findFn)) {
-		Log("UnlockCmd(%s): FindCommandBase invalid", name);
-		return false;
-	}
-	void* cmd = findFn(g_cvar, name);
-	if (!cmd) {
-		Log("UnlockCmd(%s): not found", name);
-		return false;
-	}
-	auto getFlags = (GetFlagsFn)VGet(cmd, 5);
-	auto removeFlags = (RemoveFlagsFn)VGet(cmd, 4);
-	auto addFlags = (AddFlagsFn)VGet(cmd, 3);
-	int before = (getFlags && IsExec((void*)getFlags)) ? getFlags(cmd) : -1;
-	if (before >= 0 && !(before & clearFlags) && (!setFlags || (before & setFlags)))
-		return true;
-	if (clearFlags && removeFlags && IsExec((void*)removeFlags))
-		removeFlags(cmd, clearFlags);
-	if (setFlags && addFlags && IsExec((void*)addFlags))
-		addFlags(cmd, setFlags);
-	// Fallback direct flag poke if virtuals look wrong
-	if (before >= 0 && getFlags && IsExec((void*)getFlags)) {
-		int mid = getFlags(cmd);
-		if (clearFlags && (mid & clearFlags)) {
-			int* pFlags = (int*)((uint8_t*)cmd + 0x14);
-			*pFlags &= ~clearFlags;
-		}
-		if (setFlags && !(getFlags(cmd) & setFlags)) {
-			int* pFlags = (int*)((uint8_t*)cmd + 0x14);
-			*pFlags |= setFlags;
-		}
-	}
-	int after = (getFlags && IsExec((void*)getFlags)) ? getFlags(cmd) : -1;
-	Log("UnlockCmd(%s): flags 0x%X -> 0x%X", name, before, after);
-	return true;
-}
 
-void UnlockOverlayCommand() {
-	if (g_overlayCmdUnlocked || !g_cvar) return;
-	bool a = UnlockConCommand("r_screenoverlay", kFCvarCheat, kFCvarClientCmdCanExecute);
-	bool b = UnlockConCommand("play", kFCvarCheat, kFCvarClientCmdCanExecute);
-	UnlockConCommand("playvol", kFCvarCheat, kFCvarClientCmdCanExecute);
-	g_overlayCmdUnlocked = a || b;
-}
+
 
 bool CvarWriteValue(const char* name, const char* value);
 
 
-void CvarSetInt(const char* name, int value) {
-	if (!name || !name[0]) return;
-	char buf[48]{};
-	snprintf(buf, sizeof(buf), "%d", value);
-	CvarWriteValue(name, buf);
-}
 
-void CvarSetFloatValue(const char* name, float value) {
-	if (!name || !name[0]) return;
-	char buf[48]{};
-	snprintf(buf, sizeof(buf), "%g", (double)value);
-	CvarWriteValue(name, buf);
-}
 
-void* CvarFind(const char* name) {
-	if (!g_cvar || !name || !name[0]) return nullptr;
-	using FindVarFn = void*(__thiscall*)(void*, const char*);
-	auto fn = (FindVarFn)VGet(g_cvar, 12);
-	if (!fn || !IsExec((void*)fn)) return nullptr;
-	return fn(g_cvar, name);
-}
-
-int CvarGetIntRange(const char* name, int lo, int hi, int fallback) {
-	int v = ConVarReadIntBounded(CvarFind(name), lo, hi);
-	if (v < lo || v > hi) return fallback;
-	return v;
-}
 
 // =============================================================================
 
-void* CvarParent(void* var) {
-	if (!var) return nullptr;
-	static const int kParentOff[] = { 0x1C, 0x18 };
-	for (int i = 0; i < 2; ++i) {
-		void* parent = *(void**)((uint8_t*)var + kParentOff[i]);
-		if (parent && PtrCommitted(parent))
-			return parent;
-	}
-	return var;
-}
 
-int CvarFlagsOf(void* var) {
-	if (!var || !PtrCommitted(var)) return 0;
-	if (IfaceAlive(var)) {
-		auto getFlags = (GetFlagsFn)VGet(var, 5);
-		if (getFlags && IsExec((void*)getFlags))
-			return getFlags(var);
-	}
-	return *(int*)((uint8_t*)var + 0x14);
-}
 
-void CvarWriteFlags(void* var, int flags) {
-	if (var && PtrCommitted(var))
-		*(int*)((uint8_t*)var + 0x14) = flags;
-	void* parent = CvarParent(var);
-	if (parent && parent != var && PtrCommitted(parent))
-		*(int*)((uint8_t*)parent + 0x14) = flags;
-}
 
-static int CvarPickValueLayout(void* parent) {
-	if (!parent) return 0;
-	static const int kNOff[] = { 0x30, 0x2C };
-	static const int kFOff[] = { 0x2C, 0x28 };
-	for (int i = 0; i < 2; ++i) {
-		if (!PtrCommitted((uint8_t*)parent + kNOff[i]) || !PtrCommitted((uint8_t*)parent + kFOff[i]))
-			continue;
-		const float f = *(float*)((uint8_t*)parent + kFOff[i]);
-		if (f == f && f > -1.0e8f && f < 1.0e8f)
-			return i;
-	}
-	return 0;
-}
 
-bool CvarReadPair(void* var, int* nOut, float* fOut) {
-	void* parent = CvarParent(var);
-	if (!parent) return false;
-	static const int kNOff[] = { 0x30, 0x2C };
-	static const int kFOff[] = { 0x2C, 0x28 };
-	const int i = CvarPickValueLayout(parent);
-	if (!PtrCommitted((uint8_t*)parent + kNOff[i]) || !PtrCommitted((uint8_t*)parent + kFOff[i]))
-		return false;
-	if (nOut) *nOut = *(int*)((uint8_t*)parent + kNOff[i]);
-	if (fOut) *fOut = *(float*)((uint8_t*)parent + kFOff[i]);
-	return true;
-}
 
-bool CvarPokePair(void* var, int n, float f) {
-	void* parent = CvarParent(var);
-	if (!parent) return false;
-	static const int kNOff[] = { 0x30, 0x2C };
-	static const int kFOff[] = { 0x2C, 0x28 };
-	const int i = CvarPickValueLayout(parent);
-	uint8_t* pn = (uint8_t*)parent + kNOff[i];
-	uint8_t* pf = (uint8_t*)parent + kFOff[i];
-	if (!PtrCommitted(pn) || !PtrCommitted(pf))
-		return false;
-	DWORD old = 0;
-	if (VirtualProtect(pn, 4, PAGE_READWRITE, &old)) {
-		*(int*)pn = n;
-		DWORD tmp = 0;
-		VirtualProtect(pn, 4, old, &tmp);
-	} else {
-		skmem::NoteFault((uintptr_t)_ReturnAddress());
-		return false;
-	}
-	old = 0;
-	if (VirtualProtect(pf, 4, PAGE_READWRITE, &old)) {
-		*(float*)pf = f;
-		DWORD tmp = 0;
-		VirtualProtect(pf, 4, old, &tmp);
-	} else {
-		skmem::NoteFault((uintptr_t)_ReturnAddress());
-		return false;
-	}
-	return true;
-}
 
-static bool ListenPokeFloat(float* slot, float want) {
-	if (!slot || !PtrCommitted(slot)) return false;
-	DWORD old = 0;
-	if (VirtualProtect(slot, 4, PAGE_READWRITE, &old)) {
-		*slot = want;
-		DWORD tmp = 0;
-		VirtualProtect(slot, 4, old, &tmp);
-	} else {
-		skmem::NoteFault((uintptr_t)_ReturnAddress());
-		return false;
-	}
-	return true;
-}
+
+
 
 // L4D2 ConVar (Necola CvarsB.h): m_fValue +0x2C, m_nValue +0x30.
 // Do not scan nearby slots: 0.1f's bits look like a pointer, so a heuristic skip
 // leaves GetFloat() stuck at the default (commons T-pose at high tick).
-bool CvarPokeFloatValue(void* var, float v) {
-	void* parent = CvarParent(var);
-	if (!parent || !PtrCommitted(parent)) return false;
-	uint8_t* p = (uint8_t*)parent;
-	if (!PtrCommitted(p + 0x30)) return false;
-	if (!ListenPokeFloat((float*)(p + 0x2C), v)) return false;
-	// GetFloat reads +0x2C. Do not smash m_nValue to 0 for 0.066 — only write n for whole numbers.
-	if (v == (float)(int)v && PtrCommitted(p + 0x30)) {
-		const int ni = (int)v;
-		DWORD old = 0;
-		if (VirtualProtect(p + 0x30, 4, PAGE_READWRITE, &old)) {
-			*(int*)(p + 0x30) = ni;
-			DWORD tmp = 0;
-			VirtualProtect(p + 0x30, 4, old, &tmp);
-		} else {
-			skmem::NoteFault((uintptr_t)_ReturnAddress());
-			return false;
-		}
-	}
-	const int slen = *(int*)(p + 0x28);
-	char* str = *(char**)(p + 0x24);
-	if (slen >= 4 && slen <= 64 && str && PtrCommitted(str)) {
-		char tmp[32]{};
-		snprintf(tmp, sizeof(tmp), "%g", v);
-		const size_t n = strlen(tmp);
-		if (n + 1 <= (size_t)slen)
-			memcpy(str, tmp, n + 1);
-	}
-	return true;
-}
+
 
 static bool SktCvarSetFromString(void* var,const char* name,const char* value);
 
@@ -4414,39 +4019,7 @@ static bool SktCvarSetFromString(void* var,const char* name,const char* value);
 // the engine clears on chapter change).
 // NOT for r_flashlightbrightness: that needs the renderer command callback —
 // see IdleFlashlightBrightWrite / floatCommandPin.
-bool CvarWriteValue(const char* name, const char* value) {
-	if (!name || !name[0] || !value) return false;
-	void* var = CvarFind(name);
-	if (!var) return false;
-	const int flagsBefore = CvarFlagsOf(var);
-	const int clear = kFCvarCheat | kFCvarDevOnly | kFCvarHidden;
-	const bool wasBlocked = (flagsBefore & clear) != 0;
-	UnlockConCommand(name, clear, kFCvarClientCmdCanExecute);
 
-	char* end = nullptr;
-	const float want = strtof(value, &end);
-	const bool numeric = end && end != value && *end == '\0' && want == want;
-
-	if (numeric) {
-		CvarPokeFloatValue(var, want);
-		if (!wasBlocked) {
-			char cmd[288]{};
-			snprintf(cmd, sizeof(cmd), "%s %s", name, value);
-			EngClientCmd(cmd);
-			int n = 0;
-			float f = 0.f;
-			if (!CvarReadPair(var, &n, &f) || fabsf(f - want) > 0.001f)
-				CvarPokeFloatValue(var, want);
-		}
-	} else {
-		char cmd[288]{};
-		snprintf(cmd, sizeof(cmd), "%s %s", name, value);
-		EngClientCmd(cmd);
-	}
-
-	CvarWriteFlags(var, flagsBefore);
-	return true;
-}
 
 bool TeamWorldNamesReady() {
 	return TeamWorldNamesWanted() && g_teamWorldNamesFont && g_teamWorldNamesFontPx == g_teamWorldNamesSize && g_surf && g_entlist
@@ -8757,11 +8330,6 @@ static void InputFocusTick() {
 		fgc, foc, capc, (unsigned long)leftMs);
 }
 
-bool MenuEnsureSurf() {
-	if (g_surf) return true;
-	g_surf = GetIface("vguimatsurface.dll", "VGUI_Surface031");
-	return g_surf && IfaceAlive(g_surf);
-}
 
 // CMatSystemSurface::StartDrawing / FinishDrawing are non-virtual. During
 // V_RenderVGuiOnly (loading image) EngineVGui::Paint closes the surface context
@@ -14547,21 +14115,13 @@ static void MenuPaintEngine() {
 		EmsHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cHudOff, onoff, col);
 		FpbMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
 		InteractScanMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		// Pages B: ViewRoll + ThrowNotice through AcidOutline as sibling ifs (not else-if).
-		// Same brace depth as Pages A keeps discovery scanners and avoids MSVC C1061.
+		// Pages B: sibling if-bundles only; per-page guards live in *MenuPaint bodies.
+		// Phase E exit = shared shell + module-forward dispatch (ladders need not be one-liners).
 		// HitFeedback stays outside both ladders (see paint start).
-		if (g_menuPage == kMenuPageSurvivorGlow) {
-			SurvivorGlowMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		}
-		if (g_menuPage == kMenuPageWorldClock) {
-			ClockHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cHudOff, cAdjust);
-		}
-		if (g_menuPage == kMenuPageSpeed) {
-			SpeedHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		}
-		if (g_menuPage == kMenuPageRoundTimer) {
-			RoundTimerHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		}
+		SurvivorGlowMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+		ClockHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cHudOff, cAdjust);
+		SpeedHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+		RoundTimerHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
 		MapProgressHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
 		ItemHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
 		ControlHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
@@ -14596,25 +14156,9 @@ static void MenuPaintEngine() {
 		TongueCutHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
 		FireGateHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
 		ClientDmgNumMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		if (g_menuPage == kMenuPageNetGraphHud) {
-			NetGraphHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
-		}
-
-		
-		
-		
-		
-		
-		
-		
-		
-		
-		if (g_menuPage == kMenuPageXhairThirdPerson) {
-			XhairTpMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col, linePicked);
-		}
-		if (g_menuPage == kMenuPageHoldSemiSetup) {
-			HoldSemiMenuPaint(line, rule, footerNav, cTitle, cText, cHint);
-		}
+		NetGraphHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
+		XhairTpMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col, linePicked);
+		HoldSemiMenuPaint(line, rule, footerNav, cTitle, cText, cHint);
 		WModelScaleMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 	};
 	// Each paint region is its own callable so MSVC C1061 nesting resets per region.
@@ -20814,18 +20358,9 @@ void PlayHitSound(const char* relativePath) {
 	snprintf(cmd, sizeof(cmd), "playvol %s %.2f", sample, vol);
 	EngClientCmd(cmd);
 }
-void* EntGet(int i) {
-	using Fn = void*(__thiscall*)(void*, int);
-	return ((Fn)VGet(g_entlist, 3))(g_entlist, i);
-}
-void* EntNetworkable(int i) {
-	using Fn = void*(__thiscall*)(void*, int);
-	return ((Fn)VGet(g_entlist, 0))(g_entlist, i);
-}
-int EntHighestIndex() {
-	using Fn = int(__thiscall*)(void*);
-	return ((Fn)VGet(g_entlist, 6))(g_entlist);
-}
+
+
+
 
 // Forward decls — defined later
 uintptr_t FindPat(const char* module, const char* pattern);

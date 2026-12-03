@@ -1,5 +1,5 @@
 #pragma once
-// Narrow cross-TU Surface / screen helpers (defs live in client_runtime).
+// Narrow cross-TU Surface / screen helpers (defs in skeeto_surf_helpers.cpp + client_runtime).
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -49,6 +49,7 @@ int HudClampScale(int s);
 int HudScalePx(int base, int scalePct);
 unsigned long HudAcquireLayoutFont(int layoutPx, unsigned long* slot, int* slotPx, int weight);
 void ClampHudAbsCoord(bool abs, int* ox, int* oy, int oxLo, int oxHi);
+void HudPlacePanel(int sw, int sh, int pw, int ph, int align, int ox, int oy, int* x, int* y);
 void HudFinalizePos(bool* abs, int* ox, int* oy, int align, int sw, int sh, int pw, int ph, int* x, int* y);
 
 
