@@ -4,7 +4,6 @@ import os
 import re
 import subprocess
 import tempfile
-from test_viewmodel_io import implementation
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -34,7 +33,6 @@ PRELUDE = r'''
 #include <cstring>
 #include <cwchar>
 #include <cassert>
-constexpr unsigned SKT_PATH_CAP=1024;
 enum class UiId { VmStatusInitial,VmStatusLoading,VmStatusReady,VmStatusLoadError,
     VmStatusSaveError,VmStatusSaved,VmStatusSaving,VmStatusHookError,VmStatusEdited };
 '''
@@ -135,16 +133,16 @@ int main(){
     g_vmHooked=true;slot=(void*)&SetOrigin;slotWrites=0;ViewModelRemove();assert(slot==(void*)&SetOrigin&&!g_vmHooked&&slotWrites==0);
     g_vmHooked=true;slot=(void*)&Hooked_ViewModelCalc;slotWriteOk=false;g_vmHookFailed=false;ViewModelRemove();assert(g_vmHooked&&g_vmHookFailed&&slot==(void*)&Hooked_ViewModelCalc);
     puts("PASS remove restores only owned slot and reports restore failure");
-    Reset();g_vmHooked=false;g_vmIoBusy=false;g_vmDirty=false;g_vmReady=false;g_viewModelSettings.enabled=true;g_vmJob=0;g_vmResult=0;
-    ViewModelGamePump();assert(g_vmIoBusy&&g_vmJob==1&&g_vmStatus==UiId::VmStatusLoading);
-    g_vmIoStore={};g_vmIoStore.Ensure("models/weapons/v_loaded.mdl",55);g_vmResult=1;g_vmJob=0;
+    Reset();g_vmHooked=false;g_vmIoBusy=false;g_vmDirty=false;g_vmReady=false;g_viewModelSettings.enabled=true;g_vmIoJob=ViewModelIoJob::None;g_vmIoResult=ViewModelIoResult::None;
+    ViewModelGamePump();assert(g_vmIoBusy&&g_vmIoJob==ViewModelIoJob::Load&&g_vmStatus==UiId::VmStatusLoading);
+    g_vmIoStore={};g_vmIoStore.Ensure("models/weapons/v_loaded.mdl",55);g_vmIoResult=ViewModelIoResult::Loaded;g_vmIoJob=ViewModelIoJob::None;
     ViewModelGamePump();assert(g_vmReady&&g_vmWritable&&!g_vmIoBusy&&g_vmStore.records[0].checksum==55);
-    g_vmResult=3;g_vmIoBusy=true;ViewModelGamePump();assert(g_vmReady&&!g_vmWritable&&g_vmStore.records[0].checksum==55);
-    g_vmWritable=true;g_vmDirty=true;ViewModelRequestSave();assert(g_vmIoBusy&&!g_vmDirty&&g_vmJob==2&&g_vmIoStore.records[0].checksum==55);
-    g_vmResult=5;ViewModelGamePump();assert(!g_vmIoBusy&&g_vmSaveFailed&&g_vmDirty&&g_vmStatus==UiId::VmStatusSaveError);
+    g_vmIoResult=ViewModelIoResult::LoadFailed;g_vmIoBusy=true;ViewModelGamePump();assert(g_vmReady&&!g_vmWritable&&g_vmStore.records[0].checksum==55);
+    g_vmWritable=true;g_vmDirty=true;ViewModelRequestSave();assert(g_vmIoBusy&&!g_vmDirty&&g_vmIoJob==ViewModelIoJob::Save&&g_vmIoStore.records[0].checksum==55);
+    g_vmIoResult=ViewModelIoResult::SaveFailed;ViewModelGamePump();assert(!g_vmIoBusy&&g_vmSaveFailed&&g_vmDirty&&g_vmStatus==UiId::VmStatusSaveError);
     ViewModelGamePump();assert(!g_vmIoBusy); // failed save is not silently retried every Paint
     ViewModelRequestSave();assert(g_vmIoBusy&&!g_vmDirty&&!g_vmSaveFailed);
-    g_vmResult=4;ViewModelGamePump();assert(!g_vmSaveFailed&&g_vmStatus==UiId::VmStatusSaved);
+    g_vmIoResult=ViewModelIoResult::Saved;ViewModelGamePump();assert(!g_vmSaveFailed&&g_vmStatus==UiId::VmStatusSaved);
     puts("PASS load/save transport ownership, error preservation and no retry loop");
     g_viewModelSettings.mirrorPerModel=true;g_viewModelSettings.mirrorEnabled=false;g_viewModelSettings.enabled=false;
     ViewModelMirrorSetGlobal(2);assert(!g_viewModelSettings.mirrorPerModel&&g_viewModelSettings.mirrorEnabled&&g_viewModelSettings.enabled);
@@ -156,10 +154,10 @@ int main(){
     // queued as a second snapshot only at its own deadline (also across wrap).
     g_vmDirty=true;g_vmSaveAt=2000;g_vmStore.records[0].pose.position.x=1;
     ViewModelRequestSave();g_vmStore.records[0].pose.position.x=2;g_vmDirty=true;
-    g_vmResult=4;ViewModelGamePump();
+    g_vmIoResult=ViewModelIoResult::Saved;ViewModelGamePump();
     assert(g_vmDirty&&!g_vmIoBusy&&g_vmStatus==UiId::VmStatusEdited&&g_vmIoStore.records[0].pose.position.x==1);
     fakeNow=2000;ViewModelGamePump();assert(g_vmIoBusy&&!g_vmDirty&&g_vmIoStore.records[0].pose.position.x==2);
-    g_vmResult=4;ViewModelGamePump();
+    g_vmIoResult=ViewModelIoResult::Saved;ViewModelGamePump();
     fakeNow=0xffffff00u;g_vmSaveAt=0x100u;g_vmDirty=true;
     ViewModelGamePump();assert(!g_vmIoBusy&&g_vmDirty);
     fakeNow=0x100u;ViewModelGamePump();assert(g_vmIoBusy&&!g_vmDirty);
@@ -171,12 +169,10 @@ int main(){
 
 def main():
     text = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
-    source = PRELUDE + implementation("skviewmodel", "tools/local/analysis/viewmodel/pose_core.inc")
+    source = PRELUDE + '#include "skeeto_viewmodel_io.cpp"\n#include "skeeto_viewmodel_settings.cpp"\n'
     begin = text.index("static bool g_vmMirrorActive =")
     end = text.index("static void ViewModelGamePump();", begin)
-    math = (ROOT / "src/skeeto/core/skeeto_skviewmodel.h").read_text(encoding="utf-8-sig")
-    source += function(math, "struct ViewModelBinding {") + ";\n"
-    source += '\n#include "skeeto_viewmodel_settings.cpp"\n' + text[begin:end] + STUBS
+    source += text[begin:end] + STUBS
     for signature in ("static void ViewModelRequestSave() {", "static void __fastcall Hooked_ViewModelCalc(", "static void ViewModelRemove() {", "static bool ViewModelGlobalMirrorActive() {", "static void ViewModelMirrorSetGlobal(", "static void ViewModelGamePump() {"):
         source += function(text, signature)
     source += TEST

@@ -33,6 +33,7 @@ static void Log(const char*,...){}
 static UiId g_vmStatus=UiId::VmStatusInitial;
 static skviewmodel::Store g_vmStore{},g_vmIoStore{};
 static std::atomic<int> g_vmJob{0};
+static void ViewModelIoQueueSave(const skviewmodel::Store& store){g_vmIoStore=store;g_vmJob=2;}
 static uint32_t g_vmSaveRequests=0;
 '''
 FIXTURES = r'''

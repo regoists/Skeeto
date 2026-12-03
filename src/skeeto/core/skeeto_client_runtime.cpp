@@ -156,6 +156,7 @@
 // matrix arithmetic, with no allocation, engine call, IO, or per-field probing.
 #include "skeeto_skviewmodel.h"
 #include "skeeto_viewmodel_settings.h"
+#include "skeeto_viewmodel_io.h"
 // Main/Paint owns profiles and bindings. The existing worker owns the IO buffer
 // between request(release) and result(acquire); no engine API runs on that worker.
 static bool g_vmMirrorActive = false, g_vmMirrorFailed = false, g_vmMirrorConflict = false;
@@ -165,9 +166,7 @@ static std::atomic<int> g_vmMirrorCommand{-1}; // Published by console; consumed
 static bool g_vmScaleUseBones = false, g_vmScaleRewriteLogged = false;
 static float g_vmScaleLastWrite[2] = {1.f, 1.f};
 static uint32_t g_vmScaleFieldWrites = 0, g_vmScaleRewrites = 0, g_vmScaleBoneBuilds = 0;
-static skviewmodel::Store g_vmStore{}, g_vmIoStore{};
-static wchar_t g_vmPath[SKT_PATH_CAP]{};
-static std::atomic<int> g_vmJob{0}, g_vmResult{0};
+static skviewmodel::Store g_vmStore{};
 static bool g_vmIoBusy = false, g_vmReady = false, g_vmWritable = true;
 static bool g_vmDirty = false, g_vmSaveFailed = false;
 static DWORD g_vmSaveAt = 0;
@@ -192,23 +191,12 @@ static void ViewModelMenuKey(int digit);
 static const skviewmodel::Pose* ViewModelMenuPose();
 static const wchar_t* ViewModelMenuModelName();
 static const wchar_t* ViewModelStatusText();
-static void ViewModelWorkerPump() {
-    const int job = g_vmJob.exchange(0, std::memory_order_acquire);
-    if (!job) return;
-    int result = 0;
-    if (job == 1) {
-        result = g_vmPath[0] ? skviewmodelio::Load(g_vmPath, &g_vmIoStore) : 3;
-        if (result == 2) g_vmIoStore = {};
-    } else result = g_vmPath[0] && skviewmodelio::Save(g_vmPath, g_vmIoStore) ? 4 : 5;
-    g_vmResult.store(result, std::memory_order_release);
-}
 static void ViewModelRequestSave() {
     if (!g_vmReady || !g_vmWritable || g_vmIoBusy || !g_vmDirty) return;
-    g_vmIoStore = g_vmStore;
     g_vmDirty = false; g_vmSaveFailed = false; g_vmIoBusy = true;
     g_vmStatus = UiId::VmStatusSaving;
     ++g_vmSaveRequests;
-    g_vmJob.store(2, std::memory_order_release);
+    ViewModelIoQueueSave(g_vmStore);
 }
 
 static bool g_uiAutoEnglish = false;
@@ -42173,25 +42161,25 @@ static void ViewModelGamePump() {
     const bool menu = g_menuVisible && !g_menuParked && g_menuPage == kMenuPageViewModel;
     const bool pendingSave = g_vmDirty && g_vmWritable && !g_vmSaveFailed;
     if (!g_viewModelSettings.enabled && !menu && !g_vmIoBusy && !pendingSave && (!g_vmHooked || g_vmHookFailed) && !g_vmMirrorActive) return;
-    const int result = g_vmResult.exchange(0, std::memory_order_acquire);
-    if (result) {
+    const auto result = ViewModelIoTakeResult(g_vmStore);
+    if (result != ViewModelIoResult::None) {
         g_vmIoBusy = false;
-        if (result <= 3) {
-            if (result != 3) g_vmStore = g_vmIoStore;
-            g_vmReady = true; g_vmWritable = result != 3;
-            g_vmStatus = result == 3 ? UiId::VmStatusLoadError : UiId::VmStatusReady;
+        if (result == ViewModelIoResult::Loaded || result == ViewModelIoResult::Missing
+            || result == ViewModelIoResult::LoadFailed) {
+            g_vmReady = true; g_vmWritable = result != ViewModelIoResult::LoadFailed;
+            g_vmStatus = result == ViewModelIoResult::LoadFailed ? UiId::VmStatusLoadError : UiId::VmStatusReady;
             for (auto& b : g_vmBindings) b.entity = nullptr;
         } else {
-            g_vmSaveFailed = result == 5;
+            g_vmSaveFailed = result == ViewModelIoResult::SaveFailed;
             if (g_vmSaveFailed) g_vmDirty = true;
-            g_vmStatus = result == 5 ? UiId::VmStatusSaveError : g_vmDirty ? UiId::VmStatusEdited : UiId::VmStatusSaved;
+            g_vmStatus = result == ViewModelIoResult::SaveFailed ? UiId::VmStatusSaveError : g_vmDirty ? UiId::VmStatusEdited : UiId::VmStatusSaved;
         }
         MenuMarkDirty();
     }
     if (!g_vmReady && !g_vmIoBusy) {
         g_vmIoBusy = true; g_vmStatus = UiId::VmStatusLoading;
         ++g_vmLoadRequests;
-        g_vmJob.store(1, std::memory_order_release);
+        ViewModelIoQueueLoad();
     }
     if (g_vmDirty && !g_vmSaveFailed && (int32_t)(GetTickCount() - g_vmSaveAt) >= 0)
         ViewModelRequestSave();
@@ -48507,7 +48495,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 	wchar_t bootRoot[SKT_PATH_CAP]{};
 	if (!SktModuleRoot(g_self, false, bootRoot)) { g_run = false; SktBootstrapMark(SKT_BOOT_FAILED); return 0; }
 	SktProbe(bootRoot, "core", "worker-start");
-	SktJoinPath(bootRoot, L"left4dead2\\skeeto\\viewmodel\\profiles.ini", g_vmPath);
+	ViewModelIoSetRoot(bootRoot);
 	SktJoinPath(bootRoot, L"left4dead2\\skeeto\\fpb\\profiles.ini", g_fpbPath);
 	EscUiConfigStartupLoad(bootRoot); // Win32-only, before ready; missing document creates no directory.
 	ResolveGameDir();
