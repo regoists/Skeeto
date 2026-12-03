@@ -1532,28 +1532,7 @@ bool g_optWorldTankPredictFacing = true;
 bool g_optWorldTankPredictRange = true;
 bool g_optWorldTankPredictTarget = true;
 bool g_optClientNoCorpseSi = false;   // zero SI/Tank ragdoll cvars; never hide pawn slots
-// client_hide_back_* settings → skeeto_clientux_settings.*
-struct ClientBackItemMenuItem {
-	const char* key;
-	UiId labelId;
-	const wchar_t* label;
-};
-// Row zero is the master; remaining rows follow ClientBackItemCategory.
-static constexpr ClientBackItemMenuItem kClientBackItemMenuItems[] = {
-	{"client_hide_back_items", UiId::HideBackMaster, L"[1] 隐藏背部物品总开关 %s"},
-	{"client_hide_back_medicine", UiId::HideBackMedicine, L"[2] 隐藏药品（药丸 / 针） %s"},
-	{"client_hide_back_medical", UiId::HideBackMedical, L"[3] 隐藏医疗包 / 电击器 %s"},
-	{"client_hide_back_throwables", UiId::HideBackThrowables, L"[4] 隐藏投掷物 %s"},
-	{"client_hide_back_tongue", UiId::HideBackTongue, L"[5] 隐藏 Smoker 舌头挂件 %s"},
-};
-static constexpr int ClientBackItemMenuItemCount() {
-	return (int)(sizeof(kClientBackItemMenuItems) / sizeof(kClientBackItemMenuItems[0]));
-}
-static_assert(ClientBackItemMenuItemCount() == (int)ClientBackItemCategory::Count + 1
-	&& ClientBackItemMenuItemCount() <= kMenuItemsPerPage, "back-item settings must fit one page");
-static bool& ClientUxBackItemSetting(int item) {
-	return item == 0 ? g_optClientHideBackItems : g_optClientBackItemHidden[item - 1];
-}
+// client_hide_back_* settings → skeeto_clientux_settings.* (menu table in skeeto_platform_menu.h)
 static constexpr int kClientAddonBitsOffset = 0x1880;
 static constexpr int kClientAddonWeaponsOffset = 0x1884;
 static int g_offClientAddonBits = -1, g_offClientAddonWeapons = -1;
@@ -1561,7 +1540,8 @@ using ClientAddonUpdateFn = void(__thiscall*)(void*);
 static ClientAddonUpdateFn g_origClientAddonUpdate = nullptr;
 static uint8_t* g_clientAddonTarget = nullptr;
 static uint8_t g_clientAddonPatch[6]{};
-static bool g_clientAddonHooked = false, g_clientAddonFailed = false;
+static bool g_clientAddonHooked = false;
+bool g_clientAddonFailed = false;
 static uint32_t g_clientAddonCalls = 0, g_clientAddonFiltered = 0;
 static std::atomic_uint32_t g_clientAddonWrongThread{0};
 bool g_optClientNoCorpseCi = false;   // zombie_death exact CI/Witch hide + maxcount cvars
@@ -1681,8 +1661,6 @@ bool g_optParryWitch = false;
 bool g_optParrySkeet = true;
 bool g_optParryMeleeSkeet = true;
 // supply_scan_* settings → skeeto_scan_outline_settings.*
-static int g_supplyScanFilterCat = -1;
-static int g_supplyScanSel = 1;
 char g_parrySoundSelected[96]{}; // empty = random; sound-relative skeeto/parry/name
 static bool g_parrySoundScanned = false;
 bool g_optIncapRoll = false;
@@ -2409,13 +2387,13 @@ void ClampWitchStartleHud() {
 		&g_witchStartleHudFont, g_witchStartleHudAbs);
 	g_witchStartleHudScale = HudClampScale(g_witchStartleHudScale);
 }
-static void SupplyScanHudResetPos() {
+void SupplyScanHudResetPos() {
 	g_supplyScanHudAbs = false;
 	g_supplyScanHudAlign = 1;
 	g_supplyScanHudOffX = 28;
 	g_supplyScanHudOffY = 88;
 }
-static void ClampSupplyScanHud() {
+void ClampSupplyScanHud() {
 	ClampHud6(&g_supplyScanHudAlign, &g_supplyScanHudOffX, &g_supplyScanHudOffY,
 		&g_supplyScanHudFont, g_supplyScanHudAbs);
 	g_supplyScanHudScale = HudClampScale(g_supplyScanHudScale);
@@ -14091,11 +14069,6 @@ static constexpr int WorldTankPredictParentSubpage() {
 	return -1;
 }
 static_assert(WorldTankPredictParentSubpage() >= 0, "Tank attack prediction needs a world HUD entry");
-enum class NecolaStartupMenuAction : unsigned char { ToggleAutoload };
-struct NecolaStartupMenuItem { NecolaStartupMenuAction action; };
-static constexpr NecolaStartupMenuItem kNecolaStartupMenuItems[] = {
-	{NecolaStartupMenuAction::ToggleAutoload},
-};
 static const wchar_t* ThrowLandStyleName() {
 	switch (g_throwLandStyle) {
 	case kThrowStyleBeam: return UiText(UiId::ThrowLandStyleBeam, L"光束");
@@ -14111,43 +14084,6 @@ static const wchar_t* ThrowLandStyleHint() {
 	case kThrowStyleTunnel: return UiText(UiId::ThrowLandTunnelHint, L"    绿色截面环与边轨组成全息通道，中心线指示实际弹道。");
 	default: return UiText(UiId::ThrowLandClassicHint, L"    保留原来的细线与落点标记，画面最简洁。");
 	}
-}
-
-enum class SupplyScanMenuAction : unsigned char {
-	Toggle, AdjustRadius, AdjustHold, ColorHealth, ColorAmmo, ColorThrow, ColorWeapon, ToggleSound, ToggleFx,
-	AdjustLimit, OpenFilter, OpenHud,
-};
-struct SupplyScanMenuItem { UiId id; const wchar_t* text; SupplyScanMenuAction action; };
-static constexpr SupplyScanMenuItem kSupplyScanMenuItems[] = {
-	{UiId::SupplyScanToggle, L"[1] 物资扫描 %s", SupplyScanMenuAction::Toggle},
-	{UiId::SupplyScanRadius, L"[2] 扫描半径 【%d】  - / + 调节", SupplyScanMenuAction::AdjustRadius},
-	{UiId::SupplyScanHold, L"[3] 描边持续 【%d 秒】  - / + 调节", SupplyScanMenuAction::AdjustHold},
-	{UiId::SupplyScanColorHealth, L"[4] 治疗物资 【%s】  - / + 调节", SupplyScanMenuAction::ColorHealth},
-	{UiId::SupplyScanColorAmmo, L"[5] 弹药与升级 【%s】  - / + 调节", SupplyScanMenuAction::ColorAmmo},
-	{UiId::SupplyScanColorThrow, L"[6] 投掷物 【%s】  - / + 调节", SupplyScanMenuAction::ColorThrow},
-	{UiId::SupplyScanColorWeapon, L"[7] 武器 【%s】  - / + 调节", SupplyScanMenuAction::ColorWeapon},
-	{UiId::SupplyScanSound, L"[8] 扫描音效 %s", SupplyScanMenuAction::ToggleSound},
-	{UiId::SupplyScanFx, L"[9] 扫描特效 %s", SupplyScanMenuAction::ToggleFx},
-	{UiId::SupplyScanLimit, L"[1] 最多保留 【%d】  - / + 调节", SupplyScanMenuAction::AdjustLimit},
-	{UiId::SupplyScanFilterEntry, L"[2] 物资过滤 【进入设置】", SupplyScanMenuAction::OpenFilter},
-	{UiId::SupplyScanHudEntry, L"[3] 扫描结果 HUD 【进入设置】", SupplyScanMenuAction::OpenHud},
-};
-static constexpr int SupplyScanMenuCount() { return (int)_countof(kSupplyScanMenuItems); }
-static constexpr int SupplyScanMenuPageCount() {
-	return (SupplyScanMenuCount() + kMenuItemsPerPage - 1) / kMenuItemsPerPage;
-}
-static_assert(SupplyScanMenuCount() == 12 && SupplyScanMenuPageCount() == 2,
-	"supply scan settings fill page 1 before page 2");
-static constexpr bool SupplyScanAdjustable(SupplyScanMenuAction action) {
-	return action == SupplyScanMenuAction::AdjustRadius || action == SupplyScanMenuAction::AdjustHold
-		|| action == SupplyScanMenuAction::AdjustLimit
-		|| action == SupplyScanMenuAction::ColorHealth || action == SupplyScanMenuAction::ColorAmmo
-		|| action == SupplyScanMenuAction::ColorThrow || action == SupplyScanMenuAction::ColorWeapon;
-}
-static const SupplyScanMenuItem* SupplyScanMenuItemAt(int subpage, int digit) {
-	if (subpage < 0 || digit < 1 || digit > kMenuItemsPerPage) return nullptr;
-	const int index = subpage * kMenuItemsPerPage + digit - 1;
-	return index >= 0 && index < SupplyScanMenuCount() ? &kSupplyScanMenuItems[index] : nullptr;
 }
 
 #include "skeeto_clientux_scan_kinds.h"
@@ -14212,35 +14148,6 @@ static unsigned SupplyScanIconLabel(int kind) {
 	static_assert(sizeof(map) == kSupplyScanKindCount, "supply scan icon map");
 	return kind >= 0 && kind < kSupplyScanKindCount ? map[kind] : 0;
 }
-struct SupplyScanFilterCatItem { UiId id; const wchar_t* text; int cat; };
-static const SupplyScanFilterCatItem kSupplyScanFilterCatItems[] = {
-	{UiId::SupplyScanFilterMedical, L"[1] 医疗道具 【进入设置】", 0},
-	{UiId::SupplyScanFilterThrow, L"[2] 投掷物 【进入设置】", 1},
-	{UiId::SupplyScanFilterGun, L"[3] 枪械 【进入设置】", 2},
-	{UiId::SupplyScanFilterMelee, L"[4] 近战 【进入设置】", 3},
-	{UiId::SupplyScanFilterAmmo, L"[5] 弹药与升级 【进入设置】", 4},
-};
-static int SupplyScanCatKindCount(int cat) {
-	int count = 0;
-	for (const auto& kind : kSupplyScanKinds)
-		if (kind.cat == cat) ++count;
-	return count;
-}
-static const SupplyScanKindDef* SupplyScanFilterKindAt(int cat, int itemIndex) {
-	int seen = 0;
-	for (const auto& kind : kSupplyScanKinds) {
-		if (kind.cat != cat) continue;
-		if (seen == itemIndex) return &kind;
-		++seen;
-	}
-	return nullptr;
-}
-static int SupplyScanFilterPageCount() {
-	if (g_supplyScanFilterCat < 0 || g_supplyScanFilterCat > 4) return 1;
-	const int rows = 1 + SupplyScanCatKindCount(g_supplyScanFilterCat);
-	return (rows + kMenuItemsPerPage - 1) / kMenuItemsPerPage;
-}
-
 int ElimHudMenuPageCount();
 int HitFeedbackMenuPageCount();
 int KillFeedMenuPageCount();
@@ -14301,6 +14208,11 @@ void ClampUpgradeAmmoHud();
 #include "skeeto_local_listen_menu.h"
 #include "skeeto_crash_guard_menu.h"
 #include "skeeto_interact_scan_menu.h"
+#include "skeeto_supply_scan_menu.h"
+#include "skeeto_audio_client_menu.h"
+#include "skeeto_visual_client_menu.h"
+#include "skeeto_stock_hud_menu.h"
+#include "skeeto_platform_menu.h"
 #include "skeeto_client_feature_menu.h"
 #include "skeeto_si_warning_hud_menu.h"
 #include "skeeto_world_names_menu.h"
@@ -14675,61 +14587,9 @@ static void MenuPaintEngine() {
 		} else if (g_menuPage == kMenuPageTpsAim) {
 			TpsAimMenuPaint(line, rule, footerNav, cTitle, cHint);
 		} else if (g_menuPage == kMenuPageBackItems) {
-			swprintf_s(buf, 192, UiText(UiId::HideBackTitle, L"隐藏角色挂载模型  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf); rule();
-			int y = SurfWrapDesign(48, cHint, UiText(UiId::HideBackItemsHint,
-				L"总开关关闭时保留原版显示。分类项开启表示隐藏该类挂载模型；手持和地面模型仍保留。"), MenuHintGap());
-			y += 4;
-			const int lh = MenuDesignLineH();
-			for (int i = 0; i < ClientBackItemMenuItemCount(); ++i) {
-				const auto& item = kClientBackItemMenuItems[i];
-				swprintf_s(buf, 192, UiText(item.labelId, item.label), onoff(ClientUxBackItemSetting(i)));
-				MenuRenumberItem(buf, _countof(buf), i + 1);
-				line(y, col(ClientUxBackItemSetting(i)), buf); y += lh;
-			}
-			y = SurfWrapDesign(y, cHint, UiText(UiId::HideBackTongueHint,
-				L"Smoker拉人之后缠在生还身上的舌头模型"), MenuHintGap());
-			if (g_clientAddonFailed)
-				y = SurfWrapDesign(y, cMuted, UiText(UiId::HideBackItemsUnavailable,
-					L"    挂载模型接口不可用，当前保持原版显示。"), MenuHintGap());
-			footerNav();
+			BackItemsMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col);
 		} else if (g_menuPage == kMenuPageGunFeel) {
-			swprintf_s(buf, 192, UiText(UiId::ScriptGunFeelTitle, L"枪声听感增强  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			static const UiTextEntry kPresets[] = {
-				{UiId::ScriptGunFeelPunch, L"冲击"}, {UiId::ScriptGunFeelLow, L"低频"},
-				{UiId::ScriptGunFeelTail, L"短尾"}, {UiId::ScriptGunFeelBright, L"亮瞬态"},
-			};
-			const int preset = g_gunFeelPreset >= 0 && g_gunFeelPreset <= 3 ? g_gunFeelPreset : 0;
-			y = SurfWrapDesign(y, cHint, UiText(UiId::ScriptGunFeelHint,
-				L"    保留原版开火声，再叠一层明显变调的额外枪声。冲击更高，低频更沉，短尾会再跟一声，亮瞬态更尖。四种处理对所有枪相同。与「优化听声辨位」互斥，可与枪声房间混响同时开。默认关闭。"), MenuHintGap());
-			for (int i = 0; i < SinglePageMenuItemCount(kGunFeelMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kGunFeelMenuItems[i].action) {
-				case GunFeelMenuAction::ToggleEnabled:
-					swprintf_s(buf, 192, UiText(UiId::ScriptGunFeelMaster, L"[1] 枪声听感增强 %s"), onoff(g_optGunFeel));
-					rowColor = col(g_optGunFeel);
-					break;
-				case GunFeelMenuAction::CyclePreset:
-					swprintf_s(buf, 192, UiText(UiId::ScriptGunFeelPreset, L"[2] 处理方法 【%s】"),
-						UiText(kPresets[preset].id, kPresets[preset].chinese));
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh;
-			}
-			swprintf_s(buf, 192, UiText(UiId::ScriptGunFeelGain, L"叠层强度 【%d%%】 - / + 调节"), g_gunFeelGain);
-			line(y, cAdjust, buf);
-			footerNav();
+			GunFeelMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 		} else if (g_menuPage == kMenuPageParryFlash) {
 			ClientFeatureHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cSection, cAdjust, onoff, col);
 		} else if (g_menuPage == kMenuPageSkeetoScript) {
@@ -14741,33 +14601,7 @@ static void MenuPaintEngine() {
 		} else if (g_menuPage == kMenuPageViewModel) {
 			ViewModelMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust);
 		} else if (g_menuPage == kMenuPageNecolaStartup) {
-			line(10, cTitle, UiText(UiId::NecolaStartupTitle, L"Necola 启动联动")); rule();
-			int y = 48;
-			for (int i = 0; i < SinglePageMenuItemCount(kNecolaStartupMenuItems); ++i) {
-				switch (kNecolaStartupMenuItems[i].action) {
-				case NecolaStartupMenuAction::ToggleAutoload:
-					swprintf_s(buf, _countof(buf), UiText(UiId::NecolaStartupToggle, L"[1] 启动时自动加载 Necola %s"), onoff(g_optNecolaAutoload));
-					line(y, col(g_optNecolaAutoload), buf);
-					break;
-				default:
-					buf[0] = L'\0';
-					break;
-				}
-				y += MenuDesignLineH();
-			}
-			y += MenuHintGap();
-			const COLORREF yellow = RGB(255, 220, 80);
-			y = SurfWrapDesign(y, yellow, UiText(UiId::NecolaStartupPurpose,
-				L"默认开启。已安装原生 Necola 时，Skeeto 可在正常启动游戏时带着它一起加载，让 Necola 平台从 Steam 等方式启动时也能正常生效，无需专门在 kpatch.ini 中配置启动项，也无需另用 Necola 启动器。"), MenuHintGap());
-			y = SurfWrapDesign(y, yellow, UiText(UiId::NecolaStartupRequirement,
-				L"Skeeto 不自带 Necola。只识别游戏根目录中的原生 Necola 核心；已被其他方式加载时直接复用，不再主动加载另一份。Necola 仍使用自己的配置与菜单。"), MenuHintGap());
-			y = SurfWrapDesign(y, yellow, UiText(UiId::NecolaStartupRestart,
-				L"修改在下次启动游戏时生效。关闭只阻止 Skeeto 主动加载，不会卸载已运行的 Necola，也不阻止其他启动器加载它。"), MenuHintGap());
-			y = SurfWrapDesign(y, yellow, UiText(UiId::NecolaStartupLaunch,
-				L"启动项 -skeeto_necola 0/1 只覆盖本次启动，不修改这里保存的开关。"), MenuHintGap());
-			y = SurfWrapDesign(y, yellow, UiText(UiId::NecolaStartupOrigin,
-				L"考虑到 Skeeto 与 Necola 的渊源，特意保留这项联动，主要是为了给 Necola 用户带来便利。"), MenuHintGap());
-			footerNav();
+			NecolaStartupMenuPaint(line, rule, footerNav, cTitle, onoff, col);
 		} else if (g_menuPage == kMenuPageThrowLand) {
 			ClientFeatureHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cSection, cAdjust, onoff, col);
 		} else if (g_menuPage == kMenuPageLastMusic) {
@@ -14787,90 +14621,9 @@ static void MenuPaintEngine() {
 		} else if (g_menuPage == kMenuPageForceCvar) {
 			ForceCvarMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cAdjust, onoff, col);
 		} else if (g_menuPage == kMenuPageDspLock) {
-			swprintf_s(buf, 192, UiText(UiId::Text_f4ca14f3, L"优化听声辨位  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			y = SurfWrapDesign(y, cHint, UiText(UiId::Text_30e4c247, L"关闭空间混响与回声等环境音效果；关闭选项后恢复启用前的值。"), MenuHintGap());
-			y += 4;
-			for (int i = 0; i < SinglePageMenuItemCount(kDspLockMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kDspLockMenuItems[i].action) {
-				case DspLockMenuAction::ToggleLock:
-					swprintf_s(buf, 192, UiText(UiId::Text_3c038245, L"[1] 关闭空间混响与回声环境音 %s"), onoff(g_optClientDspLock));
-					rowColor = col(g_optClientDspLock);
-					break;
-				case DspLockMenuAction::ToggleOff:
-					swprintf_s(buf, 192, UiText(UiId::Text_b93f7f8f, L"[2] 一并关闭整体音效处理 %s"), onoff(g_optClientDspOff));
-					rowColor = g_optClientDspLock ? col(g_optClientDspOff) : cMuted;
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh;
-				if (kDspLockMenuItems[i].action == DspLockMenuAction::ToggleLock) {
-					y = SurfWrapDesign(y, cHint,
-						UiText(UiId::Text_807e1111, L"    对应原版 dsp_volume 0。原版在切换环境（例如从室内走到室外）时会把它改回去，本选项会立即改回并保持关闭。"), MenuHintGap());
-					float dbgVal = 0.f;
-					if (g_optClientDspLock && DspLockShowVolume(&dbgVal)) {
-						swprintf_s(buf, 192, UiText(UiId::Text_fbf07a08, L"    当前 dsp_volume=%.3f%s"), (double)dbgVal,
-							dbgVal < 0.0005f ? L"" : UiText(UiId::Text_b6f11fd9, L"（未生效）"));
-						line(y, dbgVal < 0.0005f ? col(true) : RGB(255, 80, 80), buf);
-						y += lh;
-					}
-				} else if (kDspLockMenuItems[i].action == DspLockMenuAction::ToggleOff) {
-					y = SurfWrapDesign(y, cHint,
-						UiText(UiId::Text_12a07633, L"    对应原版 dsp_off 1：在上一项的基础上把整体音效处理也一起关掉，效果更彻底；需先开启 [1]。"), MenuHintGap());
-					float dbgVal = 0.f;
-					if (g_optClientDspLock && g_optClientDspOff && DspLockShowOff(&dbgVal)) {
-						swprintf_s(buf, 192, UiText(UiId::Text_7571b721, L"    当前 dsp_off=%.3f%s"), (double)dbgVal,
-							dbgVal > 0.5f ? L"" : UiText(UiId::Text_b6f11fd9, L"（未生效）"));
-						line(y, dbgVal > 0.5f ? col(true) : RGB(255, 80, 80), buf);
-						y += lh;
-					}
-				}
-			}
-			footerNav();
+			DspLockMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col);
 		} else if (g_menuPage == kMenuPageColorCorrection) {
-			swprintf_s(buf, 192, UiText(UiId::Text_15768c46, L"强制移除地图狗屎滤镜  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			y = SurfWrapDesign(y, cHint, UiText(UiId::Text_f1a7ad42, L"以下项目可分别启用，关闭后恢复启用前的设置。过关时会重新应用。"), MenuHintGap());
-			y += 4;
-			for (int i = 0; i < SinglePageMenuItemCount(kColorCorrectionMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kColorCorrectionMenuItems[i].action) {
-				case ColorCorrectionMenuAction::ToggleAll:
-					swprintf_s(buf, 192, UiText(UiId::Text_4300f822, L"[1] 禁用所有色彩校正 %s"), onoff(g_optClientDisableColorCorrection));
-					rowColor = col(g_optClientDisableColorCorrection);
-					break;
-				case ColorCorrectionMenuAction::ToggleEntities:
-					swprintf_s(buf, 192, UiText(UiId::Text_784cf076, L"[2] 仅禁用地图内的色彩校正实体 %s"), onoff(g_optClientDisableColorCorrectionEntities));
-					rowColor = col(g_optClientDisableColorCorrectionEntities);
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh;
-				if (kColorCorrectionMenuItems[i].action == ColorCorrectionMenuAction::ToggleAll)
-					y = SurfWrapDesign(y, cHint, UiText(UiId::Text_a9b7c73d, L"    同时移除地图偏色滤镜、地图实体色彩校正、二倒黑白等。"), MenuHintGap());
-				else if (kColorCorrectionMenuItems[i].action == ColorCorrectionMenuAction::ToggleEntities)
-					y = SurfWrapDesign(y, cHint, UiText(UiId::Text_9582d285, L"    例如：地图内不同区域或者不同剧情阶段的滤镜控制，针对具体的地图内实体。"), MenuHintGap());
-			}
-			footerNav();
+			ColorCorrectionMenuPaint(line, rule, footerNav, cTitle, cText, cHint, onoff, col);
 		} else if (g_menuPage == kMenuPageLocalListen) {
 			LocalListenHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 		} else if (g_menuPage == kMenuPageLocalBug) {
@@ -14917,6 +14670,12 @@ static void MenuPaintEngine() {
 
 	};
 	auto menuPaintPagesB = [&]() {
+		SupplyScanMenuPaintBundle(line, linePicked, rule, footerNav, pageNav,
+			cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+		ClientPerfMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col);
+		SpotlightVisionMenuPaint(line, rule, footerNav, cTitle, cText, cMuted, onoff, col);
+		HideVanillaHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col);
+		EmsHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cHudOff, onoff, col);
 		if (g_menuPage == kMenuPageAlarmCarGlow) {
 			swprintf_s(buf, 192, UiText(UiId::AlarmCarGlowTitle, L"警报车武装描边  v%s"), SKEETO_VERSION_W);
 			line(10, cTitle, buf);
@@ -14968,44 +14727,6 @@ static void MenuPaintEngine() {
 				y = SurfWrapDesign(y, RGB(255, 205, 55), UiText(UiId::AlarmCarGlowApproxHint,
 					L"    客户端无 m_bDisabled；只认 glass_alarm 车窗，触发后原版会 Disable 它并 Enable 普通玻璃，描边随之清除。"), MenuHintGap());
 			footerNav();
-		} else if (g_menuPage == kMenuPageClientPerf) {
-			swprintf_s(buf, 192, UiText(UiId::ClientPerfTitle, L"客户端性能预设  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			y = SurfWrapDesign(y, cHint, UiText(UiId::ClientPerfHint,
-				L"    按组写入 ConVar；关闭还原本组。不含加载提速已管的 mod_load_*。收益因机而异，默认关。"), MenuHintGap());
-			const bool host = ListenDetectHost();
-			for (int digit = 1; digit <= ClientPerfMenuCount(); ++digit) {
-				const ClientPerfMenuItem* item = ClientPerfMenuItemAt(digit);
-				if (!item) break;
-				const int group = ClientPerfGroupFromAction(item->action);
-				const bool locked = item->action == ClientPerfMenuAction::ToggleListenNet && !host;
-				const bool on = g_optClientPerf[group];
-				swprintf_s(buf, 192, UiText(item->id, item->text), onoff(on));
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, locked ? cMuted : col(on), buf); y += lh;
-				if (item->action == ClientPerfMenuAction::ToggleParticles)
-					y = SurfWrapDesign(y, cHint, UiText(UiId::ClientPerfParticlesHint,
-						L"    粒子回退倍率与 mat_reduceparticles。"), MenuHintGap());
-				else if (item->action == ClientPerfMenuAction::ToggleBones)
-					y = SurfWrapDesign(y, cHint, UiText(UiId::ClientPerfBonesHint,
-						L"    物理 tick、骨骼混合与 SIMD 相关项。"), MenuHintGap());
-				else if (item->action == ClientPerfMenuAction::ToggleRender)
-					y = SurfWrapDesign(y, cHint, UiText(UiId::ClientPerfRenderHint,
-						L"    阴影 / 雾 / 帧缓冲复制等渲染项。"), MenuHintGap());
-				else if (item->action == ClientPerfMenuAction::ToggleSound)
-					y = SurfWrapDesign(y, cHint, UiText(UiId::ClientPerfSoundHint,
-						L"    声音异步与 dsp_slow_cpu（可能损听感）。"), MenuHintGap());
-				else if (item->action == ClientPerfMenuAction::ToggleListenNet)
-					y = SurfWrapDesign(y, locked ? cMuted : cHint, locked
-						? UiText(UiId::ClientPerfListenNetLocked, L"    仅听服主机可用；当前非主机已锁定。")
-						: UiText(UiId::ClientPerfListenNetHint,
-							L"    听服 pure/consistency 与 cl_interp_npcs；不改 tick/nb/lerp 主路径。「允许 0 lerp」优先占用 min_interp_ratio。"),
-						MenuHintGap());
-			}
-			footerNav();
 		} else if (g_menuPage == kMenuPageFreeCam) {
 			swprintf_s(buf, 192, UiText(UiId::FreeCamTitle, L"自由镜头  v%s"), SKEETO_VERSION_W);
 			line(10, cTitle, buf);
@@ -15053,135 +14774,6 @@ static void MenuPaintEngine() {
 			FpbMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
 		} else if (g_menuPage == kMenuPageInteractScan) {
 			InteractScanMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageSupplyScan) {
-			const int pages = SupplyScanMenuPageCount();
-			swprintf_s(buf, 192, UiText(UiId::SupplyScanTitle, L"物资扫描，即Survivor Sense (%d/%d)"),
-				g_menuSub + 1, pages);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
-				const SupplyScanMenuItem* item = SupplyScanMenuItemAt(g_menuSub, digit);
-				if (!item) break;
-				const int index = g_menuSub * kMenuItemsPerPage + digit - 1;
-				COLORREF color = cText;
-				buf[0] = 0;
-				switch (item->action) {
-				case SupplyScanMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(item->id, item->text), onoff(g_optSupplyScan));
-					color = col(g_optSupplyScan);
-					break;
-				case SupplyScanMenuAction::AdjustRadius:
-					swprintf_s(buf, 192, UiText(item->id, item->text), g_supplyScanRadius);
-					color = g_supplyScanSel == index ? cAdjust : RGB(180, 220, 255);
-					break;
-				case SupplyScanMenuAction::AdjustHold:
-					swprintf_s(buf, 192, UiText(item->id, item->text), g_supplyScanHoldSec);
-					color = g_supplyScanSel == index ? cAdjust : RGB(180, 220, 255);
-					break;
-				case SupplyScanMenuAction::AdjustLimit:
-					swprintf_s(buf, 192, UiText(item->id, item->text), g_supplyScanSlotLimit);
-					color = g_supplyScanSel == index ? cAdjust : RGB(180, 220, 255);
-					break;
-				case SupplyScanMenuAction::ColorHealth:
-				case SupplyScanMenuAction::ColorAmmo:
-				case SupplyScanMenuAction::ColorThrow:
-				case SupplyScanMenuAction::ColorWeapon: {
-					const int which = (int)item->action - (int)SupplyScanMenuAction::ColorHealth;
-					swprintf_s(buf, 192, UiText(item->id, item->text), AcidOutlineColorName(g_supplyScanColor[which]));
-					color = AcidOutlineColorRgb(g_supplyScanColor[which]);
-					break;
-				}
-				case SupplyScanMenuAction::ToggleSound:
-					swprintf_s(buf, 192, UiText(item->id, item->text), onoff(g_optSupplyScanSound));
-					color = col(g_optSupplyScanSound);
-					break;
-				case SupplyScanMenuAction::ToggleFx:
-					swprintf_s(buf, 192, UiText(item->id, item->text), onoff(g_optSupplyScanFx));
-					color = col(g_optSupplyScanFx);
-					break;
-				case SupplyScanMenuAction::OpenFilter:
-				case SupplyScanMenuAction::OpenHud:
-					wcsncpy_s(buf, _countof(buf), UiText(item->id, item->text), _TRUNCATE);
-					color = cText;
-					break;
-				default:
-					buf[0] = 0;
-					color = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				linePicked(y, color, buf, g_supplyScanSel == index
-					&& item->action >= SupplyScanMenuAction::ColorHealth
-					&& item->action <= SupplyScanMenuAction::ColorWeapon);
-				y += lh;
-				if (item->action == SupplyScanMenuAction::Toggle)
-					y = SurfWrapDesign(y, cHint, UiText(UiId::SupplyScanToggleHint,
-						L"    开启后，按下绑定按键才会扫描。控制台绑定：bind <按键> skeeto_supply_scan。"), MenuHintGap());
-				else if (item->action == SupplyScanMenuAction::AdjustRadius)
-					y = SurfWrapDesign(y, cHint, UiText(UiId::SupplyScanRadiusHint,
-						L"    扫描波最远到达的距离。默认 1600，可调 400-3200。"), MenuHintGap());
-				else if (item->action == SupplyScanMenuAction::AdjustHold)
-					y = SurfWrapDesign(y, cHint, UiText(UiId::SupplyScanHoldHint,
-						L"    物资描边保留多久。默认 5 秒，可调 1-15 秒。墙后的物资一样会亮。"), MenuHintGap());
-				else if (item->action == SupplyScanMenuAction::AdjustLimit)
-					y = SurfWrapDesign(y, cHint, UiText(UiId::SupplyScanLimitHint,
-						L"    一次扫描最多同时描边多少件物资。默认 192，可调 32-512。更近的会优先留下。"), MenuHintGap());
-				else if (item->action == SupplyScanMenuAction::OpenFilter)
-					y = SurfWrapDesign(y, cHint, UiText(UiId::SupplyScanFilterEntryHint,
-						L"    默认扫描全部物资。本类全部是这一类自己的总开关，和下面每一项分开。关掉其中一项不会动总开关。"), MenuHintGap());
-				else if (item->action == SupplyScanMenuAction::OpenHud)
-					y = SurfWrapDesign(y, cHint, UiText(UiId::SupplyScanHudEntryHint,
-						L"    这一次扫描到的物资和数量。图标和物资雷达是同一套。默认开启。"), MenuHintGap());
-				else if (item->action == SupplyScanMenuAction::ToggleSound)
-					y = SurfWrapDesign(y, cHint, UiText(UiId::SupplyScanSoundHint,
-						L"    扫描时播放 sound\\skeeto\\scan\\scan.wav。支持松散文件和已挂载 VPK。"), MenuHintGap());
-			}
-			footerNav();
-			pageNav(pages);
-		}
-		if (g_menuPage == kMenuPageSupplyScanFilter) {
-			line(10, cTitle, UiText(UiId::SupplyScanFilterTitle, L"物资过滤"));
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			if (g_supplyScanFilterCat < 0) {
-				y = SurfWrapDesign(y, cHint, UiText(UiId::SupplyScanFilterHint,
-					L"    默认全部扫描。进入某一类后，可以关掉这一类，或只关掉其中几种。"), MenuHintGap());
-				for (int i = 0; i < (int)_countof(kSupplyScanFilterCatItems); ++i) {
-					const SupplyScanFilterCatItem& item = kSupplyScanFilterCatItems[i];
-					wcsncpy_s(buf, _countof(buf), UiText(item.id, item.text), _TRUNCATE);
-					MenuRenumberItem(buf, _countof(buf), i + 1);
-					line(y, cText, buf);
-					y += lh;
-				}
-			} else {
-				const int cat = g_supplyScanFilterCat;
-				const int rows = 1 + SupplyScanCatKindCount(cat);
-				for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
-					const int row = g_menuSub * kMenuItemsPerPage + digit - 1;
-					if (row >= rows) break;
-					if (row == 0) {
-						const bool gate = (g_supplyScanCatGate & (1u << cat)) != 0;
-						swprintf_s(buf, 192, UiText(UiId::SupplyScanFilterAll, L"[1] 本类全部 %s"), onoff(gate));
-						MenuRenumberItem(buf, _countof(buf), digit);
-						line(y, col(gate), buf);
-					} else {
-						const SupplyScanKindDef* def = SupplyScanFilterKindAt(cat, row - 1);
-						if (!def) break;
-						const int kind = (int)(def - kSupplyScanKinds);
-						const bool on = (g_supplyScanFilter & (1ull << kind)) != 0;
-						swprintf_s(buf, 192, UiText(UiId::SupplyScanFilterRow, L"[1] %s %s"),
-							UiText(def->nameId, def->name), onoff(on));
-						MenuRenumberItem(buf, _countof(buf), digit);
-						line(y, col(on), buf);
-					}
-					y += lh;
-				}
-			}
-			footerNav();
-			pageNav(SupplyScanFilterPageCount());
 		}
 		// Pages B: ViewRoll + ThrowNotice through AcidOutline as sibling ifs (not else-if).
 		// Same brace depth as Pages A keeps discovery scanners and avoids MSVC C1061.
@@ -15226,45 +14818,6 @@ static void MenuPaintEngine() {
 			}
 			y = SurfWrapDesign(y, cHint,
 				UiText(UiId::ViewRollSetupFocusHint, L"    按 2 / 3 选中调节项，再用 - / +。"), MenuHintGap());
-			footerNav();
-		}
-		
-		
-		
-		
-		
-		if (g_menuPage == kMenuPageSupplyScanHud) {
-			swprintf_s(buf, 192, UiText(UiId::SupplyScanHudTitle, L"扫描结果  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf); rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			y = SurfWrapDesign(y, cHint, UiText(UiId::SupplyScanHudToggleHint,
-				L"    显示这一次扫描到的物资和数量。方向键挪位置，Shift 大步。"), MenuHintGap());
-			for (int i = 0; i < SinglePageMenuItemCount(kSupplyScanHudMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kSupplyScanHudMenuItems[i].action) {
-				case SupplyScanHudMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(UiId::SupplyScanHudToggle, L"[1] 扫描结果 %s"), onoff(g_optSupplyScanHud));
-					rowColor = col(g_optSupplyScanHud);
-					break;
-				case SupplyScanHudMenuAction::AdjustScale:
-					swprintf_s(buf, 192, UiText(UiId::SupplyScanHudSize, L"[2] 整体 【%d%%】  `-`/`=`；Shift 调字号 【%d】"),
-						g_supplyScanHudScale, g_supplyScanHudFont);
-					rowColor = cAdjust;
-					break;
-				case SupplyScanHudMenuAction::ResetPosition:
-					wcsncpy_s(buf, _countof(buf), UiText(UiId::SupplyScanHudReset, L"[3] 复位位置（右侧）"), _TRUNCATE);
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh + 4;
-			}
 			footerNav();
 		}
 		if (g_menuPage == kMenuPageInfectedHp) {
@@ -15437,87 +14990,6 @@ static void MenuPaintEngine() {
 			}
 			footerNav();
 		}
-		if (g_menuPage == kMenuPageWorldNamesColor) {
-			WorldNamesMenuPaint(line, rule, footerNav, cTitle, cText, cMuted, cAdjust, onoff, col);
-		}
-		if (g_menuPage == kMenuPageSpotlightVision) {
-			line(10, cTitle, UiText(UiId::Text_cd705db6, L"聚光灯夜视"));
-			rule();
-			int y = 48;
-			y = SurfWrapDesign(y, RGB(255, 56, 56),
-				UiText(UiId::Text_37077535, L"现版本采用全向动态光源实现，动态光源的性能不好，只建议高配电脑使用此选项。"), MenuHintGap());
-			y = SurfWrapDesign(y, cAdjust, UiText(UiId::Text_fa7a650b, L"选择参数后用 - / + 实时调节；所有数值均有安全上下限。"), MenuHintGap());
-			y += 4;
-			const int lh = MenuDesignLineH();
-			for (int i = 0; i < SinglePageMenuItemCount(kSpotlightVisionMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kSpotlightVisionMenuItems[i].action) {
-				case SpotlightVisionMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(UiId::Text_9d962b16, L"[1] 聚光灯夜视 %s"), onoff(g_optSpotlightVision));
-					rowColor = col(g_optSpotlightVision);
-					break;
-				case SpotlightVisionMenuAction::SelectBrightness:
-					swprintf_s(buf, 192, UiText(UiId::Text_89e8fe9b, L"[2] %s亮度 【%d%%】"),
-						g_spotlightMenuSel == 0 ? L"▶ " : L"", g_spotlightBrightnessPct);
-					rowColor = RGB(255, 230, 150);
-					break;
-				case SpotlightVisionMenuAction::SelectRadius:
-					swprintf_s(buf, 192, UiText(UiId::Text_7df2f610, L"[3] %s光圈范围 【%d units】"),
-						g_spotlightMenuSel == 1 ? L"▶ " : L"", g_spotlightRadius);
-					rowColor = RGB(180, 220, 255);
-					break;
-				case SpotlightVisionMenuAction::SelectColorR:
-					swprintf_s(buf, 192, UiText(UiId::Text_9ffd8f3d, L"[4] %s红色 R 【%d】"),
-						g_spotlightMenuSel == 2 ? L"▶ " : L"", g_spotlightColorR);
-					rowColor = RGB(255, 100, 100);
-					break;
-				case SpotlightVisionMenuAction::SelectColorG:
-					swprintf_s(buf, 192, UiText(UiId::Text_b3e4bae4, L"[5] %s绿色 G 【%d】"),
-						g_spotlightMenuSel == 3 ? L"▶ " : L"", g_spotlightColorG);
-					rowColor = RGB(100, 255, 140);
-					break;
-				case SpotlightVisionMenuAction::SelectColorB:
-					swprintf_s(buf, 192, UiText(UiId::Text_1a05a889, L"[6] %s蓝色 B 【%d】"),
-						g_spotlightMenuSel == 4 ? L"▶ " : L"", g_spotlightColorB);
-					rowColor = RGB(110, 170, 255);
-					break;
-				case SpotlightVisionMenuAction::PresetNatural:
-					wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_6a7d6f80, L"[7] 自然白预设"), _TRUNCATE);
-					rowColor = RGB(235, 240, 230);
-					break;
-				case SpotlightVisionMenuAction::PresetWarm:
-					wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_4372f4b3, L"[8] 暖白预设"), _TRUNCATE);
-					rowColor = RGB(255, 218, 170);
-					break;
-				case SpotlightVisionMenuAction::PresetCool:
-					wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_1ed0f986, L"[9] 冷白预设"), _TRUNCATE);
-					rowColor = RGB(190, 225, 255);
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh + MenuHintGap();
-			}
-			y += 4;
-			y = SurfWrapDesign(y, cMuted,
-				UiText(UiId::Text_f3f26485, L"指令：skeeto_spotlight_brightness 20~200；skeeto_spotlight_radius 250~1200"),
-				MenuHintGap());
-			y = SurfWrapDesign(y, cMuted,
-				UiText(UiId::Text_60bed6fb, L"精确调色：skeeto_spotlight_color R G B（例如 235 240 230）"),
-				MenuHintGap());
-			y = SurfWrapDesign(y, RGB(255, 205, 55),
-				UiText(UiId::Text_013c78ba, L"控制台 bind xxx skeeto_spotlight 可以把此功能绑定到自定义按键。"),
-				MenuHintGap());
-			SurfWrapDesign(y, RGB(255, 205, 55),
-				UiText(UiId::Text_1d0457d9, L"全向光照会增加渲染负担；当前优化为只照亮世界，不再逐个动态照亮角色模型。"),
-				MenuHintGap());
-			footerNav();
-		}
 		if (g_menuPage == kMenuPageSurvivorGlow) {
 			SurvivorGlowMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 		}
@@ -15564,122 +15036,6 @@ static void MenuPaintEngine() {
 		TongueCutHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
 		FireGateHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
 		ClientDmgNumMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		LaserRoundNoticeMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		ThrowNoticeHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		
-		if (g_menuPage == kMenuPageHideVanillaHud) {
-			swprintf_s(buf, 192, UiText(UiId::Text_a80afaac, L"隐藏原版 HUD  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			y = SurfWrapDesign(y, cHint, UiText(UiId::Text_bc725cc0, L"按块藏，互不影响。关某一项只把那一块还原"), MenuHintGap());
-			y = SurfWrapDesign(y, cMuted, UiText(UiId::Text_cb8bb06b, L"不会藏插件数字菜单（Admin Menu / 投票等）"), MenuHintGap());
-			y = SurfWrapDesign(y, cMuted,
-				UiText(UiId::Text_66542e2f, L"    纯原版 HUD 也能藏；若仍看得见，进图后关菜单等几秒再试"), MenuHintGap());
-			const int lh = MenuDesignLineH();
-			for (int i = 0; i < SinglePageMenuItemCount(kHideVanillaHudMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kHideVanillaHudMenuItems[i].action) {
-				case HideVanillaHudMenuAction::ToggleTeam:
-					swprintf_s(buf, 192, UiText(UiId::Text_d85bfc98, L"[1] 队友框 / 血条 %s"), onoff(HudHideOptions().team));
-					rowColor = col(HudHideOptions().team);
-					break;
-				case HideVanillaHudMenuAction::ToggleWep:
-					swprintf_s(buf, 192, UiText(UiId::Text_a00ff4f2, L"[2] 武器图标和弹药 %s"), onoff(HudHideOptions().weapon));
-					rowColor = col(HudHideOptions().weapon);
-					break;
-				case HideVanillaHudMenuAction::TogglePickup:
-					swprintf_s(buf, 192, UiText(UiId::Text_17b4c466, L"[3] 雷达 / 速度表 / 计时器 %s"), onoff(HudHideOptions().pickup));
-					rowColor = col(HudHideOptions().pickup);
-					break;
-				case HideVanillaHudMenuAction::ToggleProgress:
-					swprintf_s(buf, 192, UiText(UiId::Text_8941259e, L"[4] 进度条（治疗/救援/使用） %s"), onoff(HudHideOptions().progress));
-					rowColor = col(HudHideOptions().progress);
-					break;
-				case HideVanillaHudMenuAction::ToggleTips:
-					swprintf_s(buf, 192, UiText(UiId::Text_c90536b7, L"[5] 提示条 %s"), onoff(HudHideOptions().tips));
-					rowColor = col(HudHideOptions().tips);
-					break;
-				case HideVanillaHudMenuAction::ToggleAllCore: {
-					const bool allOn = HudHideOptions().team && HudHideOptions().weapon && HudHideOptions().pickup;
-					swprintf_s(buf, 192, UiText(UiId::Text_22ef69e5, L"[6] 全部%s"),
-						allOn ? UiText(UiId::Text_b09cdc0e, L"关闭") : UiText(UiId::Text_08c78382, L"开启"));
-					rowColor = col(allOn);
-					break;
-				}
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh;
-				switch (kHideVanillaHudMenuItems[i].action) {
-				case HideVanillaHudMenuAction::ToggleTeam:
-					y = SurfWrapDesign(y, cMuted, UiText(UiId::Text_3d0700bc, L"    原版左下角自己和队友的血条框"), MenuHintGap());
-					break;
-				case HideVanillaHudMenuAction::ToggleWep:
-					y = SurfWrapDesign(y, cMuted, UiText(UiId::Text_2cf9f641, L"    只藏画面，数字键切枪 / 用道具不受影响"), MenuHintGap());
-					break;
-				case HideVanillaHudMenuAction::TogglePickup:
-					y = SurfWrapDesign(y, cMuted, UiText(UiId::Text_4f6358ab, L"    藏 itempickup 里那一套（拾取提示会一起藏）"), MenuHintGap());
-					break;
-				case HideVanillaHudMenuAction::ToggleProgress:
-					y = SurfWrapDesign(y, cMuted, UiText(UiId::Text_9b135a4f, L"    原版屏幕下方进度条；默认关，不跟 SKT 倒地救援联动"), MenuHintGap());
-					break;
-				case HideVanillaHudMenuAction::ToggleTips:
-					y = SurfWrapDesign(y, cMuted,
-						UiText(UiId::Text_ddaf15e1, L"    仅藏操作键位提示/公告/队友危险/离开区域；不含游戏提示（惊扰女巫等），那种请在游戏设置关"),
-						MenuHintGap());
-					break;
-				case HideVanillaHudMenuAction::ToggleAllCore:
-					y = SurfWrapDesign(y, cMuted, UiText(UiId::Text_484284f8, L"    只切换前三项；进度条/提示条请单独开"), MenuHintGap());
-					break;
-				default:
-					break;
-				}
-			}
-			footerNav();
-		}
-		if (g_menuPage == kMenuPageEmsHud) {
-			swprintf_s(buf, 192, UiText(UiId::Text_4208449e, L"隐藏 EMS 脚本 HUD  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			y = SurfWrapDesign(y, cHint, UiText(UiId::Text_da71bd51, L"改版服用 EMS 脚本 HUD 强制画的白字（HudScriptedMode）"), MenuHintGap());
-			y = SurfWrapDesign(y, cMuted, UiText(UiId::Text_02a480fa, L"不含：聊天、投票、Admin 菜单、原版血条/武器、SKT 自绘 HUD"), MenuHintGap());
-			for (int i = 0; i < SinglePageMenuItemCount(kEmsHudMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kEmsHudMenuItems[i].action) {
-				case EmsHudMenuAction::ToggleHideScript:
-					swprintf_s(buf, 192, UiText(UiId::Text_d7673bf6, L"[1] 隐藏 EMS 脚本 HUD %s"), onoff(HudHideOptions().script));
-					rowColor = col(HudHideOptions().script);
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh + 4;
-				if (kEmsHudMenuItems[i].action == EmsHudMenuAction::ToggleHideScript)
-					y = SurfWrapDesign(y - 4, cHudOff, UiText(UiId::Text_200846ae, L"    关掉后须关闭菜单，该项才会从画面消失"), MenuHintGap());
-			}
-			footerNav();
-		}
-		
-		
-		
-		
-		
-		
-		
-		
 		if (g_menuPage == kMenuPageRouteProgressHud) {
 			swprintf_s(buf, 192, UiText(UiId::ProgressMenuTitle, L"战役完成度显示  v%s"), SKEETO_VERSION_W);
 			line(10, cTitle, buf); rule();
@@ -15993,7 +15349,6 @@ static void MenuAdjustSfxVol(int delta);
 void MenuAdjustSoundVolume(int delta);
 void MenuAdjustAudioMixerAux(int delta);
 static void MenuAdjustFlashlightBrightness(int delta);
-static void MenuAdjustSupplyScan(int dir);
 static void MenuAdjustUiBgAlpha(int delta);
 static void MenuAdjustElimOffset(int delta);
 static void MenuAdjustElimFont(int delta);
@@ -16065,7 +15420,7 @@ static void MenuAdjustCurrentPage(int dir) {
 	if (SafeMusicMenuAdjust(dir)) return;
 
 	if (InteractScanMenuAdjust(dir)) return;
-	if (g_menuPage == kMenuPageSupplyScan) { MenuAdjustSupplyScan(dir); return; }
+	if (SupplyScanMenuAdjust(dir)) return;
 	if (XhairMenuAdjust(dir)) return;
 	if (g_menuPage == kMenuPageMenuStyle) { MenuShellStyleAdjustAlpha(dir * kSfxVolStep); return; }
 	if (OverlayHudHubMenuAdjust(dir)) return;
@@ -16085,15 +15440,6 @@ static void MenuAdjustCurrentPage(int dir) {
 	if (TongueCutHudMenuAdjust(dir)) return;
 	if (ClientDmgNumMenuAdjust(dir)) return;
 	if (LaserRoundNoticeMenuAdjust(dir)) return;
-	if (g_menuPage == kMenuPageSupplyScanHud) {
-		if (MenuShiftHeld()) {
-			g_supplyScanHudFont = ClampAdd(g_supplyScanHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-			ClampSupplyScanHud();
-			SaveSettings();
-		} else MenuBumpHudScale(&g_supplyScanHudScale, dir * kHudScaleStep);
-		return;
-	}
-	
 	if (LocalListenHubMenuAdjust(dir)) return;
 
 	if (g_menuPage == kMenuPageKillStreakHud) {
@@ -16114,14 +15460,7 @@ static void MenuAdjustCurrentPage(int dir) {
 	if (SiWarningHudMenuAdjust(dir)) return;
 	if (TabBoardHubMenuAdjust(dir)) return;
 	if (g_menuPage == kMenuPageViewRollSetup) { MenuAdjustViewRoll(dir); return; }
-	if (g_menuPage == kMenuPageGunFeel) {
-		int gain = g_gunFeelGain + dir * 5;
-		if (dir < 0 && gain < 0) gain = 0;
-		if (dir > 0 && gain > 100) gain = 100;
-		g_gunFeelGain = gain;
-		SaveSettings();
-		return;
-	}
+	if (AudioClientMenuAdjust(dir)) return;
 	if (g_menuPage == kMenuPageParryFlash) return;
 	if (g_menuPage == kMenuPageAcidOutlineSetup) { MenuCycleAcidOutlineRadius(dir); return; }
 	if (g_menuPage == kMenuPageAlarmCarGlow) {
@@ -19680,131 +19019,12 @@ static void MenuProcessKeyImpl(int digit) {
 	if (ClientDmgNumMenuKey(digit)) return;
 	if (LaserRoundNoticeMenuKey(digit)) return;
 	if (ThrowNoticeHudMenuKey(digit)) return;
+	if (SupplyScanMenuKey(digit)) return;
+	if (AudioClientMenuKey(digit)) return;
+	if (VisualClientMenuKey(digit)) return;
+	if (StockHudMenuKey(digit)) return;
+	if (PlatformMenuKey(digit)) return;
 	// 翻页用 </>（在 MenuPollPaintKeys 处理），这里只处理数字选项
-
-	if (g_menuPage == kMenuPageGunFeel) {
-		if (digit == 0) {
-			g_menuPage = kMenuPageCombatVisual;
-			g_menuSub = 1;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const GunFeelMenuItem* item = SinglePageMenuItemAt(kGunFeelMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case GunFeelMenuAction::ToggleEnabled:
-			g_optGunFeel = !g_optGunFeel;
-			if (g_optGunFeel) g_optClientDspLock = false;
-			else GunFeelStop();
-			break;
-		case GunFeelMenuAction::CyclePreset:
-			g_gunFeelPreset = (g_gunFeelPreset + 1) & 3;
-			break;
-		default:
-			return;
-		}
-		SaveSettings();
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-	if (g_menuPage == kMenuPageSupplyScan) {
-		if (digit == 0) {
-			g_menuPage = kMenuPageSkeetoScript;
-			g_menuSub = 2;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const SupplyScanMenuItem* item = SupplyScanMenuItemAt(g_menuSub, digit);
-		if (!item) return;
-		if (SupplyScanAdjustable(item->action)) {
-			g_supplyScanSel = g_menuSub * kMenuItemsPerPage + digit - 1;
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		switch (item->action) {
-		case SupplyScanMenuAction::Toggle:
-			g_optSupplyScan = !g_optSupplyScan;
-			if (!g_optSupplyScan) g_supplyScanRelease = true;
-			break;
-		case SupplyScanMenuAction::ToggleSound:
-			g_optSupplyScanSound = !g_optSupplyScanSound;
-			break;
-		case SupplyScanMenuAction::ToggleFx:
-			g_optSupplyScanFx = !g_optSupplyScanFx;
-			break;
-		case SupplyScanMenuAction::OpenFilter:
-			g_supplyScanFilterCat = -1;
-			g_menuPage = kMenuPageSupplyScanFilter;
-			g_menuSub = 0;
-			EngClientCmd("play buttons/button14");
-			return;
-		case SupplyScanMenuAction::OpenHud:
-			g_menuPage = kMenuPageSupplyScanHud;
-			g_menuSub = 0;
-			EngClientCmd("play buttons/button14");
-			return;
-		default:
-			return;
-		}
-		SaveSettings();
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-	if (g_menuPage == kMenuPageSupplyScanFilter) {
-		if (digit == 0) {
-			if (g_supplyScanFilterCat >= 0) {
-				g_supplyScanFilterCat = -1;
-				g_menuSub = 0;
-			} else {
-				g_menuPage = kMenuPageSupplyScan;
-				g_menuSub = 1;
-			}
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		if (g_supplyScanFilterCat < 0) {
-			if (digit < 1 || digit > (int)_countof(kSupplyScanFilterCatItems)) return;
-			g_supplyScanFilterCat = kSupplyScanFilterCatItems[digit - 1].cat;
-			g_menuSub = 0;
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		const int rows = 1 + SupplyScanCatKindCount(g_supplyScanFilterCat);
-		const int row = g_menuSub * kMenuItemsPerPage + digit - 1;
-		if (row < 0 || row >= rows) return;
-		if (row == 0)
-			g_supplyScanCatGate ^= 1u << g_supplyScanFilterCat;
-		else {
-			const SupplyScanKindDef* def = SupplyScanFilterKindAt(g_supplyScanFilterCat, row - 1);
-			if (!def) return;
-			g_supplyScanFilter ^= 1ull << (int)(def - kSupplyScanKinds);
-		}
-		SaveSettings();
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-	if (g_menuPage == kMenuPageClientPerf) {
-		if (digit == 0) {
-			g_menuPage = kMenuPageSkeetoScript;
-			g_menuSub = 2;
-			g_menuPagePrev = kMenuPageSkeetoScript;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const ClientPerfMenuItem* item = ClientPerfMenuItemAt(digit);
-		if (!item) return;
-		const int group = ClientPerfGroupFromAction(item->action);
-		if (item->action == ClientPerfMenuAction::ToggleListenNet && !ListenDetectHost()) {
-			EngClientCmd("play buttons/button10");
-			return;
-		}
-		g_optClientPerf[group] = !g_optClientPerf[group];
-		g_clientPerfDirty = true;
-		ClientPerfPump();
-		SaveSettings();
-		EngClientCmd("play buttons/button14");
-		return;
-	}
 	if (g_menuPage == kMenuPageFreeCam) {
 		if (digit == 0) {
 			g_menuPage = kMenuPageCombatVisual;
@@ -19867,92 +19087,6 @@ static void MenuProcessKeyImpl(int digit) {
 		EngClientCmd("play buttons/button14");
 		return;
 	}
-	if (g_menuPage == kMenuPageBackItems) {
-		if (digit == 0) {
-			g_menuPage = kMenuPageSkeetoScript; g_menuSub = 1;
-			EngClientCmd("play buttons/button11"); return;
-		}
-		if (digit < 1 || digit > kMenuItemsPerPage) return;
-		const int item = digit - 1;
-		if (item < 0 || item >= ClientBackItemMenuItemCount()) return;
-		bool& setting = ClientUxBackItemSetting(item);
-		setting = !setting;
-		SaveSettings(); EngClientCmd("play buttons/button14"); return;
-	}
-
-	if (g_menuPage == kMenuPageDspLock) {
-		if (digit == 0) {
-			g_menuPage = kMenuPageSoundVolume;
-			g_menuSub = 0;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const DspLockMenuItem* item = SinglePageMenuItemAt(kDspLockMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case DspLockMenuAction::ToggleLock:
-			g_optClientDspLock = !g_optClientDspLock;
-			if (g_optClientDspLock) {
-				g_optGunReverb = false;
-				if (g_optGunFeel) GunFeelStop();
-				g_optGunFeel = false;
-			}
-			Log("menu: clientDspLock=%d", g_optClientDspLock ? 1 : 0);
-			break;
-		case DspLockMenuAction::ToggleOff:
-			g_optClientDspOff = !g_optClientDspOff;
-			if (g_optClientDspLock)
-				DspLockApplyOff(g_optClientDspOff);
-			Log("menu: clientDspOff=%d", g_optClientDspOff ? 1 : 0);
-			break;
-		default:
-			return;
-		}
-		SaveSettings();
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-
-	if (g_menuPage == kMenuPageColorCorrection) {
-		if (digit == 0) {
-			g_menuPage = kMenuPageForceCvar;
-			g_menuSub = 0;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const ColorCorrectionMenuItem* item = SinglePageMenuItemAt(kColorCorrectionMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case ColorCorrectionMenuAction::ToggleAll:
-			g_optClientDisableColorCorrection = !g_optClientDisableColorCorrection;
-			break;
-		case ColorCorrectionMenuAction::ToggleEntities:
-			g_optClientDisableColorCorrectionEntities = !g_optClientDisableColorCorrectionEntities;
-			break;
-		default:
-			return;
-		}
-		ClientUxApplyForceCvars(true);
-		SaveSettings();
-		Log("menu: colorCorrection all=%d entities=%d",
-			g_optClientDisableColorCorrection ? 1 : 0,
-			g_optClientDisableColorCorrectionEntities ? 1 : 0);
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-
-	if (g_menuPage == kMenuPageDisclaimer) {
-		if (digit == 0) {
-			g_menuPage = kMenuPageHelpDebug;
-			EngClientCmd("play buttons/button11");
-		}
-		return;
-	}
-
-	if (g_menuPage == kMenuPageLegacyRedirect) {
-		g_menuPage = kMenuPageHelpDebug;
-		return;
-	}
 
 	if (g_menuPage == kMenuPageInfectedHp) {
 		if (digit == 0) {
@@ -19975,168 +19109,6 @@ static void MenuProcessKeyImpl(int digit) {
 			return;
 		}
 		SaveSettings();
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-
-	
-	
-	
-
-
-	if (g_menuPage == kMenuPageSupplyScanHud) {
-		if (digit == 0) {
-			g_menuPage = kMenuPageSupplyScan;
-			g_menuSub = 1;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const SupplyScanHudMenuItem* item = SinglePageMenuItemAt(kSupplyScanHudMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case SupplyScanHudMenuAction::Toggle:
-			g_optSupplyScanHud = !g_optSupplyScanHud;
-			if (!g_optSupplyScanHud) g_supplyScanHudLive = false;
-			break;
-		case SupplyScanHudMenuAction::AdjustScale:
-			g_supplyScanHudScale = CycleStep(g_supplyScanHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			break;
-		case SupplyScanHudMenuAction::ResetPosition:
-			SupplyScanHudResetPos();
-			break;
-		default:
-			return;
-		}
-		ClampSupplyScanHud();
-		SaveSettings();
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-
-	if (g_menuPage == kMenuPageNecolaStartup) {
-		if (digit == 0) { g_menuPage = kMenuPageRoot; g_menuSub = 1; g_menuPagePrev = kMenuPageRoot; return; }
-		const NecolaStartupMenuItem* item = SinglePageMenuItemAt(kNecolaStartupMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case NecolaStartupMenuAction::ToggleAutoload:
-			g_optNecolaAutoload = !g_optNecolaAutoload;
-			break;
-		default: return;
-		}
-		SaveSettings();
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-	if (g_menuPage == kMenuPageWorldHud) {
-		if (digit == 0) {
-			g_menuPage = 0;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const WorldHudMenuItem* item = WorldHudMenuItemAt(g_menuSub, digit);
-		if (!item) return;
-		if (item->targetPage >= 0) {
-			g_menuPage = item->targetPage;
-			g_menuSub = 0;
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		if (item->action == WorldHudMenuAction::ToggleHideAll) {
-			g_optHideAllWorldHud = !g_optHideAllWorldHud;
-			SaveSettings();
-			Log("menu: hideAllWorldHud=%d", g_optHideAllWorldHud ? 1 : 0);
-			EngClientCmd("play buttons/button14");
-			return;
-		}
-		switch (item->action) {
-		case WorldHudMenuAction::ToggleTeamHud:
-			g_optTeamWorldHud = !g_optTeamWorldHud;
-			break;
-		case WorldHudMenuAction::ToggleWitchKill:
-			g_optWorldWitchKill = !g_optWorldWitchKill;
-			if (!g_optWorldWitchKill) g_worldWitchNotice = {};
-			break;
-		case WorldHudMenuAction::ToggleTankKill:
-			g_optWorldTankKill = !g_optWorldTankKill;
-			if (!g_optWorldTankKill) g_worldTankNotice = {};
-			break;
-		case WorldHudMenuAction::ToggleRescue:
-			g_optWorldRescue = !g_optWorldRescue;
-			if (!g_optWorldRescue) g_worldRescueNotice = {};
-			if (!g_optWorldRescue && !g_optMateSave) WorldNoticeClearPinTrack();
-			break;
-		case WorldHudMenuAction::ToggleMeleeSkeet:
-			g_optWorldMeleeSkeet = !g_optWorldMeleeSkeet;
-			if (!g_optWorldMeleeSkeet) g_worldMeleeSkeetNotice = {};
-			break;
-		case WorldHudMenuAction::ToggleLevel:
-			g_optWorldLevel = !g_optWorldLevel;
-			if (!g_optWorldLevel) g_worldLevelNotice = {};
-			break;
-		case WorldHudMenuAction::ToggleSkeet:
-			g_optWorldSkeet = !g_optWorldSkeet;
-			if (!g_optWorldSkeet) g_worldSkeetNotice = {};
-			break;
-		case WorldHudMenuAction::ToggleTongueCut:
-			g_optWorldTongueCut = !g_optWorldTongueCut;
-			if (!g_optWorldTongueCut) g_worldTongueCutNotice = {};
-			break;
-		case WorldHudMenuAction::ToggleMeleeCrown:
-			g_optWorldMeleeCrown = !g_optWorldMeleeCrown;
-			if (!g_optWorldMeleeCrown && g_worldCrownKind == 1) { g_worldCrownNotice = {}; g_worldCrownKind = 0; }
-			break;
-		case WorldHudMenuAction::ToggleCrown:
-			g_optWorldCrown = !g_optWorldCrown;
-			if (!g_optWorldCrown && g_worldCrownKind != 1) { g_worldCrownNotice = {}; g_worldCrownKind = 0; }
-			break;
-		case WorldHudMenuAction::ToggleActionProgress:
-			g_optWorldActionProgress = !g_optWorldActionProgress;
-			break;
-		case WorldHudMenuAction::ToggleBileMark:
-			g_optWorldBileMark = !g_optWorldBileMark;
-			if (!g_optWorldBileMark) { memset(g_worldBileNotices, 0, sizeof(g_worldBileNotices)); g_worldBileAnyActive = false; }
-			break;
-		case WorldHudMenuAction::ToggleTankSlayer:
-			g_optWorldTankSlayer = !g_optWorldTankSlayer;
-			if (!g_optWorldTankSlayer) g_worldTankSlayerNotice = {};
-			break;
-		case WorldHudMenuAction::ToggleWitchStartle:
-			g_optWorldWitchStartle = !g_optWorldWitchStartle;
-			if (!g_optWorldWitchStartle) {
-				memset(g_worldWitchStartleNotice, 0, sizeof(g_worldWitchStartleNotice));
-				g_worldWitchStartleAny = false;
-			}
-			break;
-		case WorldHudMenuAction::ToggleBlackWhite:
-			g_optWorldBlackWhite = !g_optWorldBlackWhite;
-			// The badge is state-driven from the per-teammate gather; nothing to clear.
-			break;
-		case WorldHudMenuAction::ToggleFriendlyFire:
-			g_optWorldFriendlyFire = !g_optWorldFriendlyFire;
-			if (!g_optWorldFriendlyFire) g_worldFfNotice = {};
-			break;
-		case WorldHudMenuAction::ToggleFriendlyFireDamage:
-			g_optWorldFriendlyFireDmgNum = !g_optWorldFriendlyFireDmgNum;
-			if (!g_optWorldFriendlyFireDmgNum) ClientUxDmgClearKind(true);
-			break;
-		case WorldHudMenuAction::ToggleHideAll:
-		case WorldHudMenuAction::OpenPage:
-			return;
-		}
-		WorldNoticeClearUnusedTrackers();
-		SaveSettings();
-		Log("menu: worldHud hp=%d compact=%d dmg=%d ffDmg=%d team=%d stagger=%d witch=%d tank=%d rescue=%d meleeSkeet=%d level=%d skeet=%d tongue=%d meleeCrown=%d crown=%d action=%d bile=%d tankSlayer=%d startle=%d blackWhite=%d",
-			g_optClientInfectedHp ? 1 : 0, g_optClientInfectedHpCompact ? 1 : 0, g_optClientDmgNum ? 1 : 0,
-			g_optWorldFriendlyFireDmgNum ? 1 : 0,
-			g_optTeamWorldHud ? 1 : 0, g_optStaggerHud ? 1 : 0,
-			g_optWorldWitchKill ? 1 : 0,
-			g_optWorldTankKill ? 1 : 0, g_optWorldRescue ? 1 : 0,
-			g_optWorldMeleeSkeet ? 1 : 0, g_optWorldLevel ? 1 : 0,
-			g_optWorldSkeet ? 1 : 0, g_optWorldTongueCut ? 1 : 0,
-			g_optWorldMeleeCrown ? 1 : 0, g_optWorldCrown ? 1 : 0,
-			g_optWorldActionProgress ? 1 : 0, g_optWorldBileMark ? 1 : 0,
-			g_optWorldTankSlayer ? 1 : 0, g_optWorldWitchStartle ? 1 : 0,
-			g_optWorldBlackWhite ? 1 : 0);
 		EngClientCmd("play buttons/button14");
 		return;
 	}
@@ -20207,117 +19179,6 @@ static void MenuProcessKeyImpl(int digit) {
 		EngClientCmd("play buttons/button14");
 		return;
 	}
-
-	if (g_menuPage == kMenuPageSpotlightVision) {
-		if (digit == 0) {
-			g_menuPage = 9;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const SpotlightVisionMenuItem* item = SinglePageMenuItemAt(kSpotlightVisionMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case SpotlightVisionMenuAction::Toggle:
-			SpotlightVisionSetEnabled(!g_optSpotlightVision, true);
-			break;
-		case SpotlightVisionMenuAction::SelectBrightness:
-			g_spotlightMenuSel = 0;
-			break;
-		case SpotlightVisionMenuAction::SelectRadius:
-			g_spotlightMenuSel = 1;
-			break;
-		case SpotlightVisionMenuAction::SelectColorR:
-			g_spotlightMenuSel = 2;
-			break;
-		case SpotlightVisionMenuAction::SelectColorG:
-			g_spotlightMenuSel = 3;
-			break;
-		case SpotlightVisionMenuAction::SelectColorB:
-			g_spotlightMenuSel = 4;
-			break;
-		case SpotlightVisionMenuAction::PresetNatural:
-			SpotlightVisionSetPreset(0);
-			break;
-		case SpotlightVisionMenuAction::PresetWarm:
-			SpotlightVisionSetPreset(1);
-			break;
-		case SpotlightVisionMenuAction::PresetCool:
-			SpotlightVisionSetPreset(2);
-			break;
-		default:
-			return;
-		}
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-
-	if (g_menuPage == kMenuPageHideVanillaHud) {
-		if (digit == 0) {
-			g_menuPage = 11;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const HideVanillaHudMenuItem* item = SinglePageMenuItemAt(kHideVanillaHudMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case HideVanillaHudMenuAction::ToggleTeam: HudHideToggle(HudHidePart::Team); break;
-		case HideVanillaHudMenuAction::ToggleWep: HudHideToggle(HudHidePart::Weapon); break;
-		case HideVanillaHudMenuAction::TogglePickup: HudHideToggle(HudHidePart::Pickup); break;
-		case HideVanillaHudMenuAction::ToggleProgress: HudHideToggle(HudHidePart::Progress); break;
-		case HideVanillaHudMenuAction::ToggleTips: HudHideToggle(HudHidePart::Tips); break;
-		case HideVanillaHudMenuAction::ToggleAllCore: HudHideToggle(HudHidePart::Core); break;
-		default: return;
-		}
-		SaveSettings();
-		Log("menu: hudHide team=%d wep=%d pickup=%d progress=%d tips=%d",
-			HudHideOptions().team ? 1 : 0, HudHideOptions().weapon ? 1 : 0, HudHideOptions().pickup ? 1 : 0,
-			HudHideOptions().progress ? 1 : 0, HudHideOptions().tips ? 1 : 0);
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-
-	if (g_menuPage == kMenuPageEmsHud) {
-		if (digit == 0) {
-			g_menuPage = 11;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const EmsHudMenuItem* item = SinglePageMenuItemAt(kEmsHudMenuItems, g_menuSub, digit);
-		if (!item) return;
-		if (item->action != EmsHudMenuAction::ToggleHideScript) return;
-		HudHideToggleScript();
-		SaveSettings();
-		Log("menu: hudHideScript=%d", HudHideOptions().script ? 1 : 0);
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-
-	
-
-	
-
-
-
-
-	
-
-	
-
-	
-
-	
-
-	
-
-	
-
-	
-
-	
-
-	
-
-
 
 	if (g_menuPage == kMenuPageViewRollSetup) {
 		if (digit == 0) {
@@ -21904,46 +20765,6 @@ static void MenuAdjustLocalDebugFootsteps(int delta) {
 	else level = 1 + ((level - 1 + (delta < 0 ? 2 : 1)) % 3);
 	g_optLocalDebugFootsteps = level;
 	ClientUxApplyForceCvars(true);
-	SaveSettings();
-	EngClientCmd("play buttons/button14");
-}
-
-static void MenuAdjustSupplyScan(int dir) {
-	if (!g_menuVisible || g_menuPage != kMenuPageSupplyScan) return;
-	if (g_supplyScanSel < 0 || g_supplyScanSel >= SupplyScanMenuCount()) return;
-	const int step = dir < 0 ? -1 : 1;
-	switch (kSupplyScanMenuItems[g_supplyScanSel].action) {
-	case SupplyScanMenuAction::AdjustRadius: {
-		const int next = ClampAdd(g_supplyScanRadius, step * 200, 400, 3200);
-		if (next == g_supplyScanRadius) return;
-		g_supplyScanRadius = next;
-		break;
-	}
-	case SupplyScanMenuAction::AdjustHold: {
-		const int next = ClampAdd(g_supplyScanHoldSec, step, 1, 15);
-		if (next == g_supplyScanHoldSec) return;
-		g_supplyScanHoldSec = next;
-		break;
-	}
-	case SupplyScanMenuAction::AdjustLimit: {
-		const int next = ClampAdd(g_supplyScanSlotLimit, step * 32, kSupplyScanSlotMin, kSupplyScanSlotMax);
-		if (next == g_supplyScanSlotLimit) return;
-		g_supplyScanSlotLimit = next;
-		break;
-	}
-	case SupplyScanMenuAction::ColorHealth:
-	case SupplyScanMenuAction::ColorAmmo:
-	case SupplyScanMenuAction::ColorThrow:
-	case SupplyScanMenuAction::ColorWeapon: {
-		const int which = (int)kSupplyScanMenuItems[g_supplyScanSel].action - (int)SupplyScanMenuAction::ColorHealth;
-		const int next = CycleWrapDir(g_supplyScanColor[which], 0, kAcidOutlineColorCount - 1, step);
-		if (next == g_supplyScanColor[which]) return;
-		g_supplyScanColor[which] = next;
-		break;
-	}
-	default:
-		return;
-	}
 	SaveSettings();
 	EngClientCmd("play buttons/button14");
 }

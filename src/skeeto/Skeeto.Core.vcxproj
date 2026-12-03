@@ -183,6 +183,11 @@
     <ClCompile Include="core\skeeto_world_names_menu.cpp" />
     <ClCompile Include="core\skeeto_survivor_glow_menu.cpp" />
     <ClCompile Include="core\skeeto_interact_scan_menu.cpp" />
+    <ClCompile Include="core\skeeto_audio_client_menu.cpp" />
+    <ClCompile Include="core\skeeto_visual_client_menu.cpp" />
+    <ClCompile Include="core\skeeto_stock_hud_menu.cpp" />
+    <ClCompile Include="core\skeeto_platform_menu.cpp" />
+    <ClCompile Include="core\skeeto_supply_scan_menu.cpp" />
     <ClCompile Include="core\skeeto_crash_guard_menu.cpp" />
     <ClCompile Include="core\skeeto_local_listen_menu.cpp" />
     <ClCompile Include="core\skeeto_overlay_hud_menu.cpp" />

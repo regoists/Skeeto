@@ -1,0 +1,77 @@
+#include "skeeto_audio_client_menu.h"
+#include "skeeto_clientux_settings.h"
+#include "skeeto_screenfade_externs.h"
+#include "skeeto_proxy_bridge.h"
+
+bool AudioClientMenuAdjust(int direction) {
+	if (g_menuPage == kMenuPageGunFeel) {
+		int gain = g_gunFeelGain + direction * 5;
+		if (direction < 0 && gain < 0) gain = 0;
+		if (direction > 0 && gain > 100) gain = 100;
+		g_gunFeelGain = gain;
+		SaveSettings();
+		return true;
+	}
+	return false;
+}
+
+bool AudioClientMenuKey(int digit) {
+	if (g_menuPage == kMenuPageGunFeel) {
+		if (digit == 0) {
+			g_menuPage = kMenuPageCombatVisual;
+			g_menuSub = 1;
+			EngClientCmd("play buttons/button11");
+			return true;
+		}
+		const GunFeelMenuItem* item = SinglePageMenuItemAt(kGunFeelMenuItems, g_menuSub, digit);
+		if (!item) return true;
+		switch (item->action) {
+		case GunFeelMenuAction::ToggleEnabled:
+			g_optGunFeel = !g_optGunFeel;
+			if (g_optGunFeel) g_optClientDspLock = false;
+			else GunFeelStop();
+			break;
+		case GunFeelMenuAction::CyclePreset:
+			g_gunFeelPreset = (g_gunFeelPreset + 1) & 3;
+			break;
+		default:
+			return true;
+		}
+		SaveSettings();
+		EngClientCmd("play buttons/button14");
+		return true;
+	}
+	if (g_menuPage == kMenuPageDspLock) {
+		if (digit == 0) {
+			g_menuPage = kMenuPageSoundVolume;
+			g_menuSub = 0;
+			EngClientCmd("play buttons/button11");
+			return true;
+		}
+		const DspLockMenuItem* item = SinglePageMenuItemAt(kDspLockMenuItems, g_menuSub, digit);
+		if (!item) return true;
+		switch (item->action) {
+		case DspLockMenuAction::ToggleLock:
+			g_optClientDspLock = !g_optClientDspLock;
+			if (g_optClientDspLock) {
+				g_optGunReverb = false;
+				if (g_optGunFeel) GunFeelStop();
+				g_optGunFeel = false;
+			}
+			Log("menu: clientDspLock=%d", g_optClientDspLock ? 1 : 0);
+			break;
+		case DspLockMenuAction::ToggleOff:
+			g_optClientDspOff = !g_optClientDspOff;
+			if (g_optClientDspLock)
+				DspLockApplyOff(g_optClientDspOff);
+			Log("menu: clientDspOff=%d", g_optClientDspOff ? 1 : 0);
+			break;
+		default:
+			return true;
+		}
+		SaveSettings();
+		EngClientCmd("play buttons/button14");
+		return true;
+	}
+	return false;
+}
