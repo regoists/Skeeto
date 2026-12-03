@@ -1,6 +1,9 @@
 #include "skeeto_combat_visual_menu.h"
 #include "skeeto_engine_helpers.h"
 #include "skeeto_no_corpse.h"
+#include "skeeto_freecam.h"
+#include "skeeto_freecam_fpb.h"
+#include "skeeto_interact_scan_menu.h"
 
 bool CombatVisualMenuKey(int digit) {
 	if (g_menuPage != kMenuPageCombatVisual) return false;
@@ -66,3 +69,48 @@ bool CombatVisualMenuKey(int digit) {
 		return false;
 	}
 }
+
+bool FreeCamMenuAdjust(int direction) {
+	if (g_menuPage != kMenuPageFreeCam) return false;
+	g_freeCamSpeed = skeeto_freecam::ClampSpeed(g_freeCamSpeed + direction * 50);
+	SaveSettings();
+	return true;
+}
+
+bool FreeCamMenuKey(int digit) {
+	if (g_menuPage != kMenuPageFreeCam) return false;
+	if (digit == 0) {
+		g_menuPage = kMenuPageCombatVisual;
+		g_menuSub = 1;
+		g_menuPagePrev = kMenuPageCombatVisual;
+		EngClientCmd("play buttons/button11");
+		return true;
+	}
+	const FreeCamMenuItem* item = FreeCamMenuItemAt(digit);
+	if (!item) return true;
+	switch (item->action) {
+	case FreeCamMenuAction::Toggle:
+		g_optFreeCam = !g_optFreeCam;
+		if (!g_optFreeCam) FreeCamSetFlying(false);
+		break;
+	case FreeCamMenuAction::HideVm:
+		g_optFreeCamHideVm = !g_optFreeCamHideVm;
+		break;
+	case FreeCamMenuAction::Speed:
+		break;
+	case FreeCamMenuAction::Flip:
+		if (!g_optFreeCam) {
+			EngClientCmd("play buttons/button10");
+			return true;
+		}
+		FreeCamToggleFlying();
+		break;
+	default:
+		return true;
+	}
+	SaveSettings();
+	MenuMarkDirty();
+	EngClientCmd("play buttons/button14");
+	return true;
+}
+

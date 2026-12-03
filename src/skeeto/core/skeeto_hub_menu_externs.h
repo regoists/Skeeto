@@ -14,6 +14,9 @@ extern bool g_optDebugLog;
 
 void ParrySoundRefreshList();
 extern int g_viewRollAdjSel;
+void MenuAdjustViewRoll(int delta);
+void MenuAdjustDissolveMs(int delta);
+inline constexpr int kDissMsStep = 50;
 
 void MemoryHudRequestManualClear();
 void MemoryHudCancelAutoClearPending();

@@ -20,3 +20,4 @@ void SilentSiMenuInvalidatePrepared();
 void SilentSiMenuArmProximitySlots();
 void SilentSiMenuScheduleTestIfInGame();
 int ThrowLandCycleRefreshHz(int currentHz);
+void LocalPlayResetHpLives();

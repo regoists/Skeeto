@@ -9,6 +9,8 @@
 #endif
 #include <Windows.h>
 
+#include "skeeto_route_progress_hud_externs.h"
+
 static const UiTextEntry kNavUiLabels[] = {
 	{UiId::NavLabel0, L"小地图显示"},
 	{UiId::NavLabel1, L"小地图尺寸"},
@@ -290,3 +292,53 @@ if (g_menuPage == kMenuPageNavDisplay)
 footerNav(); pageNav(subN);
 
 }
+
+template <class Line, class Rule, class Footer, class OnOff, class Col>
+void RouteProgressHudMenuPaint(Line line, Rule rule, Footer footerNav,
+	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust, OnOff onoff, Col col) {
+	if (!(g_menuPage == kMenuPageRouteProgressHud)) return;
+	wchar_t buf[192]{};
+
+swprintf_s(buf, 192, UiText(UiId::ProgressMenuTitle, L"战役完成度显示  v%s"), SKEETO_VERSION_W);
+line(10, cTitle, buf); rule();
+int y = 48;
+const int lh = MenuDesignLineH();
+for (int i = 0; i < SinglePageMenuItemCount(kRouteProgressHudMenuItems); ++i) {
+	const int digit = i + 1;
+	COLORREF rowColor = cText;
+	switch (kRouteProgressHudMenuItems[i].action) {
+	case RouteProgressHudMenuAction::Toggle:
+		swprintf_s(buf, 192, UiText(UiId::ProgressMenuToggle, L"[1] 战役完成度显示 %s"), onoff(g_optRouteProgressHud));
+		rowColor = col(g_optRouteProgressHud);
+		break;
+	case RouteProgressHudMenuAction::ResetPosition:
+		wcsncpy_s(buf, _countof(buf), UiText(UiId::ProgressResetPosition, L"[2] 复位位置"), _TRUNCATE);
+		break;
+	case RouteProgressHudMenuAction::Diagnostic:
+		wcsncpy_s(buf, _countof(buf), UiText(UiId::ProgressDiagnostic, L"[3] 输出进度诊断到控制台"), _TRUNCATE);
+		break;
+	case RouteProgressHudMenuAction::CycleMode:
+		swprintf_s(buf, 192, UiText(UiId::ProgressDisplayMode, L"[4] 显示模式 [%s]"),
+			g_routeProgressMode == 1 ? UiText(UiId::ProgressModeLive, L"实时常驻") : UiText(UiId::ProgressModeThreshold, L"阶段提示"));
+		break;
+	default:
+		buf[0] = L'\0';
+		rowColor = cMuted;
+		break;
+	}
+	MenuRenumberItem(buf, _countof(buf), digit);
+	line(y, rowColor, buf);
+	y += lh;
+	if (kRouteProgressHudMenuItems[i].action == RouteProgressHudMenuAction::Toggle) {
+		y = SurfWrapDesign(y, cHint, UiText(UiId::ProgressMenuHint,
+			L"    25 / 50 / 75 / 90% 每轮各提示一次，显示 5 秒并播放原版提示音。按参考路线估算个人路程；中途开启从当时的位置起算，终章抵达目标区即算完成路程。"), MenuHintGap());
+		line(y, cHint, UiText(UiId::ProgressMoveHint, L"    方向键调整位置，Shift 大步；当前显示 50% 演示提示。"));
+		y += lh;
+	}
+}
+line(y, cMuted, skeeto_nav::ProgressStatus());
+footerNav();
+}
+
+bool RouteProgressHudMenuKey(int digit);
+

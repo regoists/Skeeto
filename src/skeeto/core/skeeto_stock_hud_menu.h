@@ -120,3 +120,75 @@ void EmsHudMenuPaint(Line line, Rule rule, Footer footerNav,
 	}
 	footerNav();
 }
+
+template <class Line, class Rule, class Footer, class OnOff, class Col>
+void KillStreakHudMenuPaint(Line line, Rule rule, Footer footerNav,
+	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust, OnOff onoff, Col col) {
+	if (!(g_menuPage == kMenuPageKillStreakHud)) return;
+	wchar_t buf[192]{};
+
+swprintf_s(buf, 192, UiText(UiId::Text_7f599218, L"特感连杀 HUD  v%s"), SKEETO_VERSION_W);
+line(10, cTitle, buf);
+rule();
+int y = 48;
+const int lh = MenuDesignLineH();
+y = SurfWrapDesign(y, cHint, UiText(UiId::Text_50dac82e, L"两次特感击杀在设定窗口内视为连杀，第 3 杀起显示约 2 秒"), MenuHintGap());
+for (int i = 0; i < SinglePageMenuItemCount(kKillStreakHudMenuItems); ++i) {
+	const int digit = i + 1;
+	COLORREF rowColor = cText;
+	switch (kKillStreakHudMenuItems[i].action) {
+	case KillStreakHudMenuAction::Toggle:
+		swprintf_s(buf, 192, UiText(UiId::Text_7401dcb2, L"[1] 显示特感连杀 HUD %s"), onoff(g_optKillStreakHud));
+		rowColor = col(g_optKillStreakHud);
+		break;
+	case KillStreakHudMenuAction::CycleWindow:
+		if (g_killStreakWindowSec > 0)
+			swprintf_s(buf, 192, UiText(UiId::Text_daec7718, L"[2] 连杀判定时间 【%d 秒】"), g_killStreakWindowSec);
+		else
+			wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_2e314c4b, L"[2] 连杀判定时间 【无】"), _TRUNCATE);
+		rowColor = RGB(180, 220, 255);
+		break;
+	case KillStreakHudMenuAction::ToggleSound:
+		swprintf_s(buf, 192, UiText(UiId::Text_f11ffb66, L"[3] 同步播放连杀音效 %s"), onoff(g_optKillStreakSound));
+		rowColor = col(g_optKillStreakSound);
+		break;
+	case KillStreakHudMenuAction::CycleSoundFile: {
+		wchar_t soundW[128]{};
+		MultiByteToWideChar(CP_UTF8, 0, KillStreakSoundDisplayName(), -1, soundW, 128);
+		if (!soundW[0]) wcsncpy_s(soundW, UiText(UiId::NoSelection, L"未选择"), _TRUNCATE);
+		swprintf_s(buf, 192, UiText(UiId::Text_19937804, L"[4] 连杀音效 【%s】"), soundW[0] ? soundW : UiText(UiId::Text_3d33b46e, L"未选择"));
+		rowColor = g_killStreakSound[0] ? cText : cMuted;
+		break;
+	}
+	case KillStreakHudMenuAction::AdjustScale:
+		swprintf_s(buf, 192, UiText(UiId::Text_0b10195e, L"[5] 整体 【%d%%】  `-`/`=`"), g_killStreakHudScale);
+		rowColor = cAdjust;
+		break;
+	case KillStreakHudMenuAction::ResetPosition:
+		wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_95cf7b20, L"[6] 复位位置（上中）"), _TRUNCATE);
+		break;
+	default:
+		buf[0] = L'\0';
+		rowColor = cMuted;
+		break;
+	}
+	MenuRenumberItem(buf, _countof(buf), digit);
+	line(y, rowColor, buf);
+	y += lh + (digit <= 2 ? 8 : 12);
+	if (kKillStreakHudMenuItems[i].action == KillStreakHudMenuAction::AdjustScale) {
+		swprintf_s(buf, 192, UiText(UiId::Text_48b5fe2e, L"    标题字号 【%d】 Shift/Ctrl+`-`/`=`  数字字号 【%d】 Ctrl+`-`/`=`"),
+			g_killStreakHudFontTitle, g_killStreakHudFontCount);
+		line(y, cAdjust, buf);
+		y += lh + 8;
+	} else if (kKillStreakHudMenuItems[i].action == KillStreakHudMenuAction::ResetPosition) {
+		line(y, RGB(180, 220, 255), UiText(UiId::Text_f52ce0f2, L"    方向键挪位置；音效目录 sound\\skeeto\\streak\\*.mp3"));
+		y += lh + 8;
+		y = SurfWrapDesign(y, cMuted, UiText(UiId::Text_66b1aad3, L"    「无」表示不按时间中断连杀；HUD 与音效均默认关闭"), MenuHintGap());
+	}
+}
+footerNav();
+}
+
+bool KillStreakHudMenuKey(int digit);
+bool KillStreakHudMenuAdjust(int dir);
+

@@ -634,8 +634,6 @@ std::atomic<unsigned> g_campaignMapEpoch{1};
 std::atomic_bool g_campaignRoundReset{false};
 static void ClientUxApplyMapStableCvars();
 void HudRefreshResolutionScale();
-static void MenuAdjustViewRoll(int delta);
-static void MenuAdjustDissolveMs(int delta);
 static void MenuAdjustLocalDebugFootsteps(int delta);
 static void MenuOnVk(DWORD vk);
 static void MenuProcessKey(int digit);
@@ -1565,7 +1563,6 @@ int g_optClientAcidOutlineRadius = 75;     // UNVERIFIED; cycle 60/75/90/105
 int g_optClientAcidOutlineWidth = 3;       // outline stroke px 1..4 (default 3)
 int g_optClientAcidOutlineColor = 0;       // 0 green (original)
 #include "skeeto_render_effects.h"
-static constexpr int kDissMsStep = 50;
 // DissCiHurtNote — skeeto_no_corpse.h
 // client_infected_hp / client_dmg_* / client_force_* / client_disable_* → skeeto_client_visual_settings.*
 int g_clientFlashlightBrightnessQ = 1; // 0..12 quarter steps; applied only with force flashlight
@@ -2933,14 +2930,7 @@ static void CycleFeedbackStreakWindow() {
 	}
 }
 
-static void CycleKillStreakWindow() {
-	ClampKillStreakWindow();
-	for (int i = 0; i < kKillStreakWindowCount; ++i) {
-		if (g_killStreakWindowSec != kKillStreakWindows[i]) continue;
-		g_killStreakWindowSec = kKillStreakWindows[(i + 1) % kKillStreakWindowCount];
-		return;
-	}
-}
+// CycleKillStreakWindow → skeeto_killstreak_hud.cpp
 // KillStreakHudNudgeScreen → skeeto_killstreak_hud.cpp
 
 static void AdrenHudNudgeScreen(int dx, int dy) {
@@ -5503,7 +5493,7 @@ static void LocalPlayOnCharBotSwap(void* ev, bool playerTookBot) {
 
 static void LocalPlayClearHpTrack();
 
-static void LocalPlayResetHpLives() {
+void LocalPlayResetHpLives() {
 	memset(g_hpMax, 0, sizeof(g_hpMax));
 	memset(g_hpEntity, 0, sizeof(g_hpEntity));
 	memset(g_hpSeenSpawn, 0, sizeof(g_hpSeenSpawn));
@@ -13943,132 +13933,6 @@ COLORREF DirectorTempoColor(int tempo) {
 // - UI strings: skeeto_ui_text.h / skeeto_ui_en.inc (CN default + EN fallback).
 #include "skeeto_nativeui_menu.h"
 
-enum class CampaignOutlineMenuAction { Car, Witch, TankBody, CarColor, WitchColor, TankBodyColor, Range };
-struct CampaignOutlineMenuItem { UiId id; const wchar_t* text; CampaignOutlineMenuAction action; };
-static constexpr CampaignOutlineMenuItem kCampaignOutlineMenuItems[] = {
-	{UiId::CampaignOutlineCar, L"[1] Tank 可交互铁描边 %s", CampaignOutlineMenuAction::Car},
-	{UiId::CampaignOutlineWitch, L"[2] Witch 常驻描边 %s", CampaignOutlineMenuAction::Witch},
-	{UiId::CampaignOutlineTankBody, L"[3] Tank 本体常驻描边 %s", CampaignOutlineMenuAction::TankBody},
-	{UiId::CampaignOutlineCarColor, L"[4] 可交互铁颜色 【%s】", CampaignOutlineMenuAction::CarColor},
-	{UiId::CampaignOutlineWitchColor, L"[5] Witch 颜色 【%s】", CampaignOutlineMenuAction::WitchColor},
-	{UiId::CampaignOutlineTankBodyColor, L"[6] Tank 本体颜色 【%s】", CampaignOutlineMenuAction::TankBodyColor},
-	{UiId::CampaignOutlineRange, L"[7] 显示距离 【%d 游戏单位】", CampaignOutlineMenuAction::Range},
-};
-static constexpr int CampaignOutlineMenuCount() { return (int)_countof(kCampaignOutlineMenuItems); }
-static_assert(CampaignOutlineMenuCount() <= kMenuItemsPerPage, "campaign outline menu exceeds page");
-
-enum class WorldHudMenuAction : unsigned char {
-	ToggleHideAll,
-	OpenPage,
-	ToggleTeamHud,
-	ToggleWitchKill,
-	ToggleTankKill,
-	ToggleRescue,
-	ToggleMeleeSkeet,
-	ToggleLevel,
-	ToggleSkeet,
-	ToggleTongueCut,
-	ToggleMeleeCrown,
-	ToggleCrown,
-	ToggleActionProgress,
-	ToggleBileMark,
-	ToggleTankSlayer,
-	ToggleWitchStartle,
-	ToggleBlackWhite,
-	ToggleFriendlyFire,
-	ToggleFriendlyFireDamage,
-};
-struct WorldHudMenuItem {
-	UiId nameId;
-	const wchar_t* name;
-	UiId descId;
-	const wchar_t* desc;
-	WorldHudMenuAction action;
-	int targetPage;
-};
-static constexpr WorldHudMenuItem kWorldHudMenu[] = {
-	{UiId::Text_4d197a17, L"关闭所有 Skeeto 世界 HUD", UiId::Text_49a6b371, L"    不改变各世界 HUD 的开关状态；控制台指令：skeeto_world_hud_toggle", WorldHudMenuAction::ToggleHideAll, -1},
-	{UiId::Text_be3a68e7, L"特感血条", UiId::Text_0652ed96, L"    受到自己伤害后显示，死亡立即消失", WorldHudMenuAction::OpenPage, kMenuPageInfectedHp},
-	{UiId::Text_691e55bd, L"伤害数字", UiId::Text_1ebb416d, L"    只对特感/Tank，在模型外侧显示", WorldHudMenuAction::OpenPage, kMenuPageClientDmgNum},
-	{UiId::Text_708a91b2, L"队友头顶血条", UiId::Text_6dbf7f91, L"    常驻显示远端队友当前可用血量，不显示最大值；写实模式禁用", WorldHudMenuAction::ToggleTeamHud, -1},
-	{UiId::Text_b3384f73, L"特感硬直 / 踉跄提示", UiId::Text_fae72e36, L"    进入子菜单，可选择黄色竖条或倒三角沙漏倒计时", WorldHudMenuAction::OpenPage, kMenuPageStaggerHud},
-	{UiId::Text_97dbf93d, L"Witch 击杀提示", UiId::Text_2bac349b, L"    Witch 死亡后，在本次伤害贡献最高的队友头顶显示约 5 秒金色奖杯（不画在自己头上）", WorldHudMenuAction::ToggleWitchKill, -1},
-	{UiId::Text_11de06e3, L"Tank 击杀提示", UiId::Text_ded4bbd3, L"    Tank 死亡后，在本次伤害贡献最高的队友头顶显示约 5 秒金色奖杯（不画在自己头上）", WorldHudMenuAction::ToggleTankKill, -1},
-	{UiId::Text_538a25d3, L"关键保护 / 解控", UiId::Text_be4836aa, L"    队友救起自己或解除自己被控时，在施救者头顶显示约 2 秒盾牌十字", WorldHudMenuAction::ToggleRescue, -1},
-	{UiId::Text_664cfd96, L"刀爆空中 Hunter / Jockey", UiId::Text_911c7619, L"    复用 Melee Skeet 判定，在死亡位置显示约 2 秒冰蓝刀徽", WorldHudMenuAction::ToggleMeleeSkeet, -1},
-	{UiId::Text_6290192b, L"刀杀冲锋 Charger（Level）", UiId::Text_fa517d34, L"    复用特殊击杀 Level 判定，在死亡位置显示约 2 秒橙色刀箭", WorldHudMenuAction::ToggleLevel, -1},
-	{UiId::Text_c35c7800, L"枪空爆 Hunter / Jockey（Skeet）", UiId::Text_dc1d5738, L"    普通/爆头 Skeet 均计入，在死亡位置显示约 2 秒红色爆点", WorldHudMenuAction::ToggleSkeet, -1},
-	{UiId::Text_45ba8f75, L"砍断 Smoker 舌头", UiId::Text_7b4b0f7f, L"    自己近战切断舌头时，在 Smoker 头顶显示约 2 秒绿色断舌徽", WorldHudMenuAction::ToggleTongueCut, -1},
-	{UiId::Text_89906160, L"近战击杀 Witch（Melee Crown）", UiId::Text_bbbfa274, L"    自己近战击杀 Witch 时，在死亡位置显示约 2 秒冰蓝王冠", WorldHudMenuAction::ToggleMeleeCrown, -1},
-	{UiId::Text_e995489f, L"枪杀 Witch（Crown / Perfect）", UiId::Text_bdf01aec, L"    自己非近战击杀 Witch；一枪秒杀会显示独立 Perfect 样式", WorldHudMenuAction::ToggleCrown, -1},
-	{UiId::Text_d3c0f75f, L"队友互动进度条", UiId::Text_df8ac56d, L"    医疗包、救援及通用长按 E 期间，在操作者头顶显示精确进度", WorldHudMenuAction::ToggleActionProgress, -1},
-	{UiId::Text_c3c9f09e, L"队友胆汁感染标记", UiId::Text_01330eae, L"    队友被 Boomer 胆汁命中后显示，感染解除时立即消失", WorldHudMenuAction::ToggleBileMark, -1},
-	{UiId::Text_502222e0, L"击杀 Tank（Tank Slayer）", UiId::Text_7f5c6152, L"    自己击杀 Tank 后，在死亡位置显示约 2.6 秒重装猎杀徽章", WorldHudMenuAction::ToggleTankSlayer, -1},
-	{UiId::Text_b7ee4fe2, L"队友惊扰女巫警示图标", UiId::Text_c96e2a1e, L"    队友首次惊扰女巫时，在其头顶显示约 5 秒三角爪痕警示；自己惊扰不显示", WorldHudMenuAction::ToggleWitchStartle, -1},
-	{UiId::Text_20ebe881, L"队友黑白状态提示", UiId::Text_74f7643d, L"    队友进入黑白状态（二倒被救起）时，在其血条旁常驻显示裂心心电图标记，恢复后消失", WorldHudMenuAction::ToggleBlackWhite, -1},
-	{UiId::TeamWorldNames, L"无条件显示人物ID", UiId::TeamWorldNamesDesc, L"    常驻显示其他幸存者名字，忽略遮挡、距离和准星范围；写实模式禁用", WorldHudMenuAction::OpenPage, kMenuPageWorldNamesColor},
-	{UiId::WorldFriendlyFireOption, L"队友黑枪警示", UiId::WorldFriendlyFireOptionDesc, L"    队友黑枪打中自己时，在攻击者头顶显示原有红色警示图标约 2 秒。", WorldHudMenuAction::ToggleFriendlyFire, -1},
-	{UiId::WorldFriendlyFireDamageNum, L"队友黑枪伤害数字", UiId::WorldFriendlyFireDamageNumDesc, L"    自己误伤队友时，在队友头顶显示放大的黄色/红色伤害数字；15 点及以上为重度。默认关。", WorldHudMenuAction::ToggleFriendlyFireDamage, -1},
-	{UiId::ThrowLandEntry, L"投掷物落点预览", UiId::Text_62a83e9f, L"    预览燃烧瓶/土制炸弹/胆汁的轨迹与落点；默认按住左键时显示", WorldHudMenuAction::OpenPage, kMenuPageThrowLand},
-	{UiId::TankPredictEntry, L"Tank 行为预测", UiId::TankPredictEntryDesc, L"    跟随 Tank 画出拳计时、朝向、攻击范围和看向目标；估算值，不是命中判定", WorldHudMenuAction::OpenPage, kMenuPageWorldTankPredict},
-};
-static constexpr int WorldHudMenuItemCount() {
-	return static_cast<int>(sizeof(kWorldHudMenu) / sizeof(kWorldHudMenu[0]));
-}
-static constexpr int WorldHudMenuPageCount() {
-	return (WorldHudMenuItemCount() + kMenuItemsPerPage - 1) / kMenuItemsPerPage;
-}
-static constexpr bool WorldHudMenuItemsValid() {
-	for (int i = 0; i < WorldHudMenuItemCount(); ++i) {
-		const WorldHudMenuItem& item = kWorldHudMenu[i];
-		if ((item.action == WorldHudMenuAction::OpenPage) != (item.targetPage >= 0)) return false;
-	}
-	return WorldHudMenuItemCount() == 24 && WorldHudMenuPageCount() == 3;
-}
-static_assert(WorldHudMenuItemsValid(), "world HUD menu order, targets, or pagination need review");
-static const WorldHudMenuItem* WorldHudMenuItemAt(int subpage, int digit) {
-	if (subpage < 0 || digit < 1 || digit > kMenuItemsPerPage) return nullptr;
-	const int index = subpage * kMenuItemsPerPage + digit - 1;
-	return index >= 0 && index < WorldHudMenuItemCount() ? &kWorldHudMenu[index] : nullptr;
-}
-static bool WorldHudMenuItemEnabled(WorldHudMenuAction action) {
-	switch (action) {
-	case WorldHudMenuAction::ToggleHideAll: return g_optHideAllWorldHud;
-	case WorldHudMenuAction::ToggleTeamHud: return g_optTeamWorldHud;
-	case WorldHudMenuAction::ToggleWitchKill: return g_optWorldWitchKill;
-	case WorldHudMenuAction::ToggleTankKill: return g_optWorldTankKill;
-	case WorldHudMenuAction::ToggleRescue: return g_optWorldRescue;
-	case WorldHudMenuAction::ToggleMeleeSkeet: return g_optWorldMeleeSkeet;
-	case WorldHudMenuAction::ToggleLevel: return g_optWorldLevel;
-	case WorldHudMenuAction::ToggleSkeet: return g_optWorldSkeet;
-	case WorldHudMenuAction::ToggleTongueCut: return g_optWorldTongueCut;
-	case WorldHudMenuAction::ToggleMeleeCrown: return g_optWorldMeleeCrown;
-	case WorldHudMenuAction::ToggleCrown: return g_optWorldCrown;
-	case WorldHudMenuAction::ToggleActionProgress: return g_optWorldActionProgress;
-	case WorldHudMenuAction::ToggleBileMark: return g_optWorldBileMark;
-	case WorldHudMenuAction::ToggleTankSlayer: return g_optWorldTankSlayer;
-	case WorldHudMenuAction::ToggleWitchStartle: return g_optWorldWitchStartle;
-	case WorldHudMenuAction::ToggleBlackWhite: return g_optWorldBlackWhite;
-	case WorldHudMenuAction::ToggleFriendlyFire: return g_optWorldFriendlyFire;
-	case WorldHudMenuAction::ToggleFriendlyFireDamage: return g_optWorldFriendlyFireDmgNum;
-	case WorldHudMenuAction::OpenPage: return false;
-	}
-	return false;
-}
-
-static constexpr int ThrowLandParentSubpage() {
-	for (int i = 0; i < WorldHudMenuItemCount(); ++i)
-		if (kWorldHudMenu[i].targetPage == kMenuPageThrowLand) return i / kMenuItemsPerPage;
-	return -1;
-}
-static_assert(ThrowLandParentSubpage() >= 0, "throw preview needs a world HUD entry");
-int ThrowLandParentSubpageForMenu() { return ThrowLandParentSubpage(); }
-static constexpr int WorldTankPredictParentSubpage() {
-	for (int i = 0; i < WorldHudMenuItemCount(); ++i)
-		if (kWorldHudMenu[i].targetPage == kMenuPageWorldTankPredict) return i / kMenuItemsPerPage;
-	return -1;
-}
-static_assert(WorldTankPredictParentSubpage() >= 0, "Tank attack prediction needs a world HUD entry");
 static const wchar_t* ThrowLandStyleName() {
 	switch (g_throwLandStyle) {
 	case kThrowStyleBeam: return UiText(UiId::ThrowLandStyleBeam, L"光束");
@@ -14673,323 +14537,19 @@ static void MenuPaintEngine() {
 		SupplyScanMenuPaintBundle(line, linePicked, rule, footerNav, pageNav,
 			cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 		ClientPerfMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col);
+		ClientUxScanMenuPaintBundle(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+		FreeCamMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+		WorldHudPagesMenuPaintBundle(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+		RouteProgressHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+		KillStreakHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 		SpotlightVisionMenuPaint(line, rule, footerNav, cTitle, cText, cMuted, onoff, col);
 		HideVanillaHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col);
 		EmsHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cHudOff, onoff, col);
-		if (g_menuPage == kMenuPageAlarmCarGlow) {
-			swprintf_s(buf, 192, UiText(UiId::AlarmCarGlowTitle, L"警报车武装描边  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			y = SurfWrapDesign(y, cHint, UiText(UiId::AlarmCarGlowHint,
-				L"    只提示仍可触发的警报车；不改触发距离。默认关。"), MenuHintGap());
-			for (int digit = 1; digit <= AlarmCarGlowMenuCount(); ++digit) {
-				const AlarmCarGlowMenuItem* item = AlarmCarGlowMenuItemAt(digit);
-				if (!item) break;
-				COLORREF color = cText;
-				buf[0] = 0;
-				switch (item->action) {
-				case AlarmCarGlowMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(item->id, item->text), onoff(g_optAlarmCarGlow));
-					color = col(g_optAlarmCarGlow);
-					break;
-				case AlarmCarGlowMenuAction::CycleRange:
-					swprintf_s(buf, 192, UiText(item->id, item->text),
-						AlarmCarGlowNormRange(g_optAlarmCarGlowRange));
-					color = cText;
-					break;
-				case AlarmCarGlowMenuAction::CycleColor:
-					swprintf_s(buf, 192, UiText(item->id, item->text),
-						AcidOutlineColorName(g_optAlarmCarGlowColor));
-					color = AcidOutlineColorRgb(g_optAlarmCarGlowColor);
-					break;
-				default:
-					color = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, color, buf); y += lh;
-				if (item->action == AlarmCarGlowMenuAction::Toggle)
-					y = SurfWrapDesign(y, cHint, UiText(UiId::AlarmCarGlowToggleHint,
-						L"    开启后描边仍可报警的 prop_car_alarm；失效或关功能后清掉。"), MenuHintGap());
-				else if (item->action == AlarmCarGlowMenuAction::CycleRange)
-					y = SurfWrapDesign(y, cHint, UiText(UiId::AlarmCarGlowRangeHint,
-						L"    按 2 或 -/+ 切换 Glow 距离（1000/1500/2000/2500/3000，默认 2000）。"), MenuHintGap());
-				else if (item->action == AlarmCarGlowMenuAction::CycleColor)
-					y = SurfWrapDesign(y, cHint, UiText(UiId::AlarmCarGlowColorHint,
-						L"    按 3 循环调色板；默认橙色。"), MenuHintGap());
-			}
-			if (g_alarmCarGlowRejected)
-				y = SurfWrapDesign(y, RGB(255, 56, 56), UiText(UiId::AlarmCarGlowUnavailable,
-					L"    当前客户端描边接口核验失败，功能未生效。"), MenuHintGap());
-			else if (g_alarmCarGlowApproxArmed)
-				y = SurfWrapDesign(y, RGB(255, 205, 55), UiText(UiId::AlarmCarGlowApproxHint,
-					L"    客户端无 m_bDisabled；只认 glass_alarm 车窗，触发后原版会 Disable 它并 Enable 普通玻璃，描边随之清除。"), MenuHintGap());
-			footerNav();
-		} else if (g_menuPage == kMenuPageFreeCam) {
-			swprintf_s(buf, 192, UiText(UiId::FreeCamTitle, L"自由镜头  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			y = SurfWrapDesign(y, cHint, UiText(UiId::FreeCamHint,
-				L"    镜头与身体脱钩：WASD 飞行，Space 上升，Ctrl/Shift 下降，鼠标转向。实验性纯客户端视角，默认关。"), MenuHintGap());
-			y = SurfWrapDesign(y, cHint, UiText(UiId::FreeCamBindHint,
-				L"    在「选项 > 键盘/鼠标」的 Skeeto 分区绑定 skeeto_freecam 切换飞行。"), MenuHintGap());
-			for (int digit = 1; digit <= (int)_countof(kFreeCamMenuItems); ++digit) {
-				const FreeCamMenuItem* item = FreeCamMenuItemAt(digit);
-				if (!item) break;
-				COLORREF color = cText;
-				buf[0] = 0;
-				switch (item->action) {
-				case FreeCamMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(item->id, item->text), onoff(g_optFreeCam));
-					color = col(g_optFreeCam);
-					break;
-				case FreeCamMenuAction::HideVm:
-					swprintf_s(buf, 192, UiText(item->id, item->text), onoff(g_optFreeCamHideVm));
-					color = col(g_optFreeCamHideVm);
-					break;
-				case FreeCamMenuAction::Speed:
-					swprintf_s(buf, 192, UiText(item->id, item->text), skeeto_freecam::ClampSpeed(g_freeCamSpeed));
-					color = cAdjust;
-					break;
-				case FreeCamMenuAction::Flip:
-					wcsncpy_s(buf, _countof(buf), UiText(item->id, item->text), _TRUNCATE);
-					color = g_optFreeCam ? cText : cMuted;
-					break;
-				default:
-					color = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, color, buf); y += lh;
-			}
-			swprintf_s(buf, 192, UiText(UiId::FreeCamStatus, L"    当前状态：%s"), FreeCamStateText());
-			y = SurfWrapDesign(y, cHint, buf, MenuHintGap());
-			footerNav();
-		} else if (g_menuPage == kMenuPageFpb || g_menuPage == kMenuPageFpbDynamic
-			|| g_menuPage == kMenuPageFpbPos || g_menuPage == kMenuPageFpbDiag) {
-			FpbMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
-		} else if (g_menuPage == kMenuPageInteractScan) {
-			InteractScanMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		}
+		FpbMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
+		InteractScanMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 		// Pages B: ViewRoll + ThrowNotice through AcidOutline as sibling ifs (not else-if).
 		// Same brace depth as Pages A keeps discovery scanners and avoids MSVC C1061.
 		// HitFeedback stays outside both ladders (see paint start).
-		if (g_menuPage == kMenuPageViewRollSetup) {
-			swprintf_s(buf, 192, UiText(UiId::ViewRollSetupTitle, L"视角倾斜设置  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 52;
-			const int lh = MenuDesignLineH();
-			y = SurfWrapDesign(y, cHint,
-				UiText(UiId::Text_9d21937e, L"    左右移动时视角轻微倾斜（sv_rollangle / sv_rollspeed；对应工坊 Black Mesa View Tilt）"), MenuHintGap());
-			for (int i = 0; i < ViewRollMenuCount(); ++i) {
-				const ViewRollMenuItem& item = kViewRollMenuItems[i];
-				COLORREF color = cMuted;
-				buf[0] = 0;
-				switch (item.action) {
-				case ViewRollMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(item.id, item.text), onoff(g_optLocalViewRoll));
-					color = col(g_optLocalViewRoll);
-					break;
-				case ViewRollMenuAction::SelectAngle:
-					swprintf_s(buf, 192, UiText(item.id, item.text),
-						g_viewRollAdjSel == 0 ? L"> " : L"", g_optLocalViewRollAngle);
-					color = cAdjust;
-					break;
-				case ViewRollMenuAction::SelectSpeed:
-					swprintf_s(buf, 192, UiText(item.id, item.text),
-						g_viewRollAdjSel == 1 ? L"> " : L"", g_optLocalViewRollSpeed);
-					color = cAdjust;
-					break;
-				default:
-					break;
-				}
-				line(y, color, buf); y += lh;
-				if (item.action == ViewRollMenuAction::SelectAngle)
-					y = SurfWrapDesign(y, cHint,
-						UiText(UiId::ViewRollAngleHint, L"    侧移时视角最大倾斜角度。默认 4 度，可调 0–12。选中后按 - / + 调节。"), MenuHintGap());
-				else if (item.action == ViewRollMenuAction::SelectSpeed)
-					y = SurfWrapDesign(y, cHint,
-						UiText(UiId::ViewRollSpeedHint, L"    引擎用侧向移动速度决定何时满倾斜：数值越小越容易歪满，越大普通走位越稳。不是动画快慢。默认 200。选中后按 - / + 调节。"), MenuHintGap());
-			}
-			y = SurfWrapDesign(y, cHint,
-				UiText(UiId::ViewRollSetupFocusHint, L"    按 2 / 3 选中调节项，再用 - / +。"), MenuHintGap());
-			footerNav();
-		}
-		if (g_menuPage == kMenuPageInfectedHp) {
-			swprintf_s(buf, 192, UiText(UiId::Text_dc574edb, L"特感血条  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			y = SurfWrapDesign(y, cHint, UiText(UiId::Text_ff5c57cc, L"受到自己伤害后显示，死亡立即消失"), MenuHintGap());
-			for (int i = 0; i < SinglePageMenuItemCount(kInfectedHpMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kInfectedHpMenuItems[i].action) {
-				case InfectedHpMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(UiId::Text_7d584006, L"[1] 显示特感血条 %s"), onoff(g_optClientInfectedHp));
-					rowColor = col(g_optClientInfectedHp);
-					break;
-				case InfectedHpMenuAction::ToggleCompact:
-					swprintf_s(buf, 192, UiText(UiId::Text_a7ea8762, L"[2] 简洁模式 %s"), onoff(g_optClientInfectedHpCompact));
-					rowColor = col(g_optClientInfectedHpCompact);
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh + 4;
-				if (kInfectedHpMenuItems[i].action == InfectedHpMenuAction::ToggleCompact)
-					y = SurfWrapDesign(y - 4, cMuted, UiText(UiId::Text_2fed61ea, L"    开启后只显示血条，不显示名字和血量数字"), MenuHintGap());
-			}
-			footerNav();
-		}
-		
-		if (g_menuPage == kMenuPageStaggerHud) {
-			swprintf_s(buf, 192, UiText(UiId::Text_731ef2af, L"特感硬直 / 踉跄提示  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			y = SurfWrapDesign(y, cHint, UiText(UiId::Text_aa843d42, L"跟踪自己刚推击或命中的一个特感，按实际踉跄动画显示在模型侧边。"), MenuHintGap());
-			for (int i = 0; i < SinglePageMenuItemCount(kStaggerHudMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kStaggerHudMenuItems[i].action) {
-				case StaggerHudMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(UiId::Text_83cd1191, L"[1] 显示踉跄提示 %s"), onoff(g_optStaggerHud));
-					rowColor = col(g_optStaggerHud);
-					break;
-				case StaggerHudMenuAction::CycleStyle: {
-					const wchar_t* styleName = g_staggerHudStyle == 0 ? UiText(UiId::Text_f4446c93, L"黄色竖向进度条")
-						: UiText(UiId::Text_6d3f2498, L"倒三角沙漏倒计时");
-					swprintf_s(buf, 192, UiText(UiId::Text_14f381a3, L"[2] 显示样式 【%s】"), styleName);
-					rowColor = RGB(180, 220, 255);
-					break;
-				}
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh + 4;
-				if (kStaggerHudMenuItems[i].action == StaggerHudMenuAction::CycleStyle) {
-					y = SurfWrapDesign(y - 4, cMuted, g_staggerHudStyle == 0
-						? UiText(UiId::Text_2a598591, L"    黄色余量从顶部向下收缩，避免遮挡特感模型和血条。")
-						: UiText(UiId::Text_975aa751, L"    倒三角沙漏随剩余时间减少填充，中央显示整数秒；最后 1 秒变红。"), MenuHintGap());
-				}
-			}
-			footerNav();
-		}
-		if (g_menuPage == kMenuPageWorldTankPredict) {
-			swprintf_s(buf, 192, UiText(UiId::TankPredictTitle, L"Tank 行为预测  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			y = SurfWrapDesign(y, cHint, UiText(UiId::TankPredictPageHint,
-				L"跟随 Tank 的世界空间提示。出拳计时是估算，不是命中或安全窗口。Mod 可能误判。"), MenuHintGap());
-			for (int i = 0; i < SinglePageMenuItemCount(kWorldTankPredictMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kWorldTankPredictMenuItems[i].action) {
-				case WorldTankPredictMenuAction::ToggleMaster:
-					swprintf_s(buf, 192, UiText(UiId::TankPredictMaster, L"[1] Tank 行为预测 %s"), onoff(g_optWorldTankPredict));
-					rowColor = col(g_optWorldTankPredict);
-					break;
-				case WorldTankPredictMenuAction::ToggleTimer:
-					swprintf_s(buf, 192, UiText(UiId::TankPredictTimer, L"[2] 出拳计时 %s"), onoff(g_optWorldTankPredictTimer));
-					rowColor = col(g_optWorldTankPredictTimer);
-					break;
-				case WorldTankPredictMenuAction::ToggleFacing:
-					swprintf_s(buf, 192, UiText(UiId::TankPredictFacing, L"[3] 朝向箭头 %s"), onoff(g_optWorldTankPredictFacing));
-					rowColor = col(g_optWorldTankPredictFacing);
-					break;
-				case WorldTankPredictMenuAction::ToggleRange:
-					swprintf_s(buf, 192, UiText(UiId::TankPredictRange, L"[4] 攻击范围 %s"), onoff(g_optWorldTankPredictRange));
-					rowColor = col(g_optWorldTankPredictRange);
-					break;
-				case WorldTankPredictMenuAction::ToggleTarget:
-					swprintf_s(buf, 192, UiText(UiId::TankPredictTarget, L"[5] 目标连线 %s"), onoff(g_optWorldTankPredictTarget));
-					rowColor = col(g_optWorldTankPredictTarget);
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh + 4;
-				if (kWorldTankPredictMenuItems[i].action == WorldTankPredictMenuAction::ToggleMaster) {
-					y = SurfWrapDesign(y - 4, cMuted, UiText(UiId::TankPredictMasterHint,
-						L"    打开后由下面四项控制显示。出拳计时按预备时间与出拳间隔之和估算，不是命中或安全窗口；Mod 可能误判；投石时停出拳计时，举石预警屏幕条仍独立；朝向箭头是出拳朝向，不是假仇恨；目标连线使用现有看向目标，与屏幕仇恨面板互补。"), MenuHintGap());
-				}
-			}
-			footerNav();
-		}
-		if (g_menuPage == kMenuPageWorldHud) {
-			const int subN = MenuPageSubCount(kMenuPageWorldHud);
-			swprintf_s(buf, 192, UiText(UiId::Text_4426d51a, L"世界HUD (%d/%d)  v%s"), g_menuSub + 1, subN, SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			line(48, cHint, UiText(UiId::Text_f2ee01ed, L"人物提示、伤害数字与投掷物轨迹，各功能独立开关。"));
-			int y = 80;
-			const int lh = MenuDesignLineH();
-			for (int row = 0; row < kMenuItemsPerPage; ++row) {
-				const WorldHudMenuItem* item = WorldHudMenuItemAt(g_menuSub, row + 1);
-				if (!item) break;
-				const bool drill = item->targetPage >= 0;
-				const wchar_t* name = UiText(item->nameId, item->name);
-				const wchar_t* desc = UiText(item->descId, item->desc);
-				if (drill) {
-					swprintf_s(buf, 192, UiText(UiId::MenuEnterSettingsFmt, L"[%d] %s 【进入设置】"), row + 1, name);
-					line(y, cText, buf); y += lh;
-					if (item->action == WorldHudMenuAction::OpenPage && item->targetPage == kMenuPageClientDmgNum)
-						desc = UiText(UiId::ClientDmgNumEnter, L"    进入设置开/关、数字大小与暴击阈值");
-					y = SurfWrapDesign(y, cMuted, desc, MenuHintGap());
-				} else {
-					const bool enabled = WorldHudMenuItemEnabled(item->action);
-					swprintf_s(buf, 192, L"[%d] %s %s", row + 1, name, onoff(enabled));
-					line(y, col(enabled), buf); y += lh;
-					y = SurfWrapDesign(y, item->action == WorldHudMenuAction::ToggleHideAll
-						? RGB(255, 205, 72) : cMuted, desc, MenuHintGap());
-				}
-			}
-			if (subN > 1) {
-				MenuNoteBottom(g_menuContentBottom + MenuDesignLineH() + 10);
-				if (!g_menuLayoutDry) {
-					wchar_t tip[96]{};
-					if (g_menuSub <= 0)
-						wcsncpy(tip, UiText(UiId::Text_b825dd88, L"→ 下一页（→键）"), 95);
-					else
-						wcsncpy(tip, UiText(UiId::Text_465c2dbc, L"← 上一页（←键）"), 95);
-					tip[95] = 0;
-					static unsigned long s_worldPageTipFont = 0;
-					static int s_worldPageTipFontEpoch = 0;
-					const unsigned long useFont = MenuOutlineTipFont(&s_worldPageTipFont, &s_worldPageTipFontEpoch);
-					const int tipY = MenuSy(g_menuFrameDesignH - MenuFooterReserve() - MenuDesignLineH());
-					const int tipX = MenuSx(14);
-					const int tipMaxR = MenuSx(MenuFrameDesignW() - 14);
-					int tipW = SurfTextWFont(useFont, tip);
-					int drawX = tipX;
-					if (drawX + tipW > tipMaxR) drawX = tipMaxR - tipW;
-					if (drawX < tipX) drawX = tipX;
-					SurfTextAt(useFont, drawX, tipY, RGB(255, 56, 56), tip);
-				}
-			}
-			footerNav();
-		}
 		if (g_menuPage == kMenuPageSurvivorGlow) {
 			SurvivorGlowMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 		}
@@ -15036,110 +14596,6 @@ static void MenuPaintEngine() {
 		TongueCutHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
 		FireGateHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
 		ClientDmgNumMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		if (g_menuPage == kMenuPageRouteProgressHud) {
-			swprintf_s(buf, 192, UiText(UiId::ProgressMenuTitle, L"战役完成度显示  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf); rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			for (int i = 0; i < SinglePageMenuItemCount(kRouteProgressHudMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kRouteProgressHudMenuItems[i].action) {
-				case RouteProgressHudMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(UiId::ProgressMenuToggle, L"[1] 战役完成度显示 %s"), onoff(g_optRouteProgressHud));
-					rowColor = col(g_optRouteProgressHud);
-					break;
-				case RouteProgressHudMenuAction::ResetPosition:
-					wcsncpy_s(buf, _countof(buf), UiText(UiId::ProgressResetPosition, L"[2] 复位位置"), _TRUNCATE);
-					break;
-				case RouteProgressHudMenuAction::Diagnostic:
-					wcsncpy_s(buf, _countof(buf), UiText(UiId::ProgressDiagnostic, L"[3] 输出进度诊断到控制台"), _TRUNCATE);
-					break;
-				case RouteProgressHudMenuAction::CycleMode:
-					swprintf_s(buf, 192, UiText(UiId::ProgressDisplayMode, L"[4] 显示模式 [%s]"),
-						g_routeProgressMode == 1 ? UiText(UiId::ProgressModeLive, L"实时常驻") : UiText(UiId::ProgressModeThreshold, L"阶段提示"));
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh;
-				if (kRouteProgressHudMenuItems[i].action == RouteProgressHudMenuAction::Toggle) {
-					y = SurfWrapDesign(y, cHint, UiText(UiId::ProgressMenuHint,
-						L"    25 / 50 / 75 / 90% 每轮各提示一次，显示 5 秒并播放原版提示音。按参考路线估算个人路程；中途开启从当时的位置起算，终章抵达目标区即算完成路程。"), MenuHintGap());
-					line(y, cHint, UiText(UiId::ProgressMoveHint, L"    方向键调整位置，Shift 大步；当前显示 50% 演示提示。"));
-					y += lh;
-				}
-			}
-			line(y, cMuted, skeeto_nav::ProgressStatus());
-			footerNav();
-		}
-		
-		if (g_menuPage == kMenuPageKillStreakHud) {
-			swprintf_s(buf, 192, UiText(UiId::Text_7f599218, L"特感连杀 HUD  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			const int lh = MenuDesignLineH();
-			y = SurfWrapDesign(y, cHint, UiText(UiId::Text_50dac82e, L"两次特感击杀在设定窗口内视为连杀，第 3 杀起显示约 2 秒"), MenuHintGap());
-			for (int i = 0; i < SinglePageMenuItemCount(kKillStreakHudMenuItems); ++i) {
-				const int digit = i + 1;
-				COLORREF rowColor = cText;
-				switch (kKillStreakHudMenuItems[i].action) {
-				case KillStreakHudMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(UiId::Text_7401dcb2, L"[1] 显示特感连杀 HUD %s"), onoff(g_optKillStreakHud));
-					rowColor = col(g_optKillStreakHud);
-					break;
-				case KillStreakHudMenuAction::CycleWindow:
-					if (g_killStreakWindowSec > 0)
-						swprintf_s(buf, 192, UiText(UiId::Text_daec7718, L"[2] 连杀判定时间 【%d 秒】"), g_killStreakWindowSec);
-					else
-						wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_2e314c4b, L"[2] 连杀判定时间 【无】"), _TRUNCATE);
-					rowColor = RGB(180, 220, 255);
-					break;
-				case KillStreakHudMenuAction::ToggleSound:
-					swprintf_s(buf, 192, UiText(UiId::Text_f11ffb66, L"[3] 同步播放连杀音效 %s"), onoff(g_optKillStreakSound));
-					rowColor = col(g_optKillStreakSound);
-					break;
-				case KillStreakHudMenuAction::CycleSoundFile: {
-					wchar_t soundW[128]{};
-					MultiByteToWideChar(CP_UTF8, 0, KillStreakSoundDisplayName(), -1, soundW, 128);
-					if (!soundW[0]) wcsncpy_s(soundW, UiText(UiId::NoSelection, L"未选择"), _TRUNCATE);
-					swprintf_s(buf, 192, UiText(UiId::Text_19937804, L"[4] 连杀音效 【%s】"), soundW[0] ? soundW : UiText(UiId::Text_3d33b46e, L"未选择"));
-					rowColor = g_killStreakSound[0] ? cText : cMuted;
-					break;
-				}
-				case KillStreakHudMenuAction::AdjustScale:
-					swprintf_s(buf, 192, UiText(UiId::Text_0b10195e, L"[5] 整体 【%d%%】  `-`/`=`"), g_killStreakHudScale);
-					rowColor = cAdjust;
-					break;
-				case KillStreakHudMenuAction::ResetPosition:
-					wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_95cf7b20, L"[6] 复位位置（上中）"), _TRUNCATE);
-					break;
-				default:
-					buf[0] = L'\0';
-					rowColor = cMuted;
-					break;
-				}
-				MenuRenumberItem(buf, _countof(buf), digit);
-				line(y, rowColor, buf);
-				y += lh + (digit <= 2 ? 8 : 12);
-				if (kKillStreakHudMenuItems[i].action == KillStreakHudMenuAction::AdjustScale) {
-					swprintf_s(buf, 192, UiText(UiId::Text_48b5fe2e, L"    标题字号 【%d】 Shift/Ctrl+`-`/`=`  数字字号 【%d】 Ctrl+`-`/`=`"),
-						g_killStreakHudFontTitle, g_killStreakHudFontCount);
-					line(y, cAdjust, buf);
-					y += lh + 8;
-				} else if (kKillStreakHudMenuItems[i].action == KillStreakHudMenuAction::ResetPosition) {
-					line(y, RGB(180, 220, 255), UiText(UiId::Text_f52ce0f2, L"    方向键挪位置；音效目录 sound\\skeeto\\streak\\*.mp3"));
-					y += lh + 8;
-					y = SurfWrapDesign(y, cMuted, UiText(UiId::Text_66b1aad3, L"    「无」表示不按时间中断连杀；HUD 与音效均默认关闭"), MenuHintGap());
-				}
-			}
-			footerNav();
-		}
 		if (g_menuPage == kMenuPageNetGraphHud) {
 			NetGraphHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
 		}
@@ -15153,179 +14609,13 @@ static void MenuPaintEngine() {
 		
 		
 		
-		if (g_menuPage == kMenuPageShotgunReload) {
-			swprintf_s(buf, 192, UiText(UiId::TextShotgunReloadPage, L"霰弹枪自动换弹  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 48;
-			y = SurfWrapDesign(y, cHint, UiText(UiId::TextShotgunReloadHint, L"    手持霰弹枪时按 200-300ms 随机间隔合成换弹键边沿；弹匣满时按键被忽略，无副作用"), MenuHintGap());
-			for (int i = 0; i < ShotgunReloadMenuCount(); ++i) {
-				const ShotgunReloadMenuItem& item = kShotgunReloadMenuItems[i];
-				const bool on = item.action == ShotgunReloadMenuAction::TogglePump
-					? g_optShotgunReloadPump : g_optShotgunReloadAuto;
-				swprintf_s(buf, 192, UiText(item.id, item.text), onoff(on));
-				line(y, col(on), buf); y += MenuDesignLineH();
-				line(y, cHint, UiText(item.hintId, item.hint)); y += MenuDesignLineH();
-			}
-			footerNav();
-		}
 		if (g_menuPage == kMenuPageXhairThirdPerson) {
 			XhairTpMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col, linePicked);
 		}
 		if (g_menuPage == kMenuPageHoldSemiSetup) {
 			HoldSemiMenuPaint(line, rule, footerNav, cTitle, cText, cHint);
 		}
-		if (g_menuPage == kMenuPageDissolveSetup) {
-			swprintf_s(buf, 192, UiText(UiId::DissolveSetupTitle, L"尸体粒子消散设置  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 52;
-			const int lh = MenuDesignLineH();
-			for (int i = 0; i < DissolveMenuCount(); ++i) {
-				const DissolveMenuItem& item = kDissolveMenuItems[i];
-				COLORREF color = cMuted;
-				buf[0] = 0;
-				switch (item.action) {
-				case DissolveMenuAction::ToggleSi:
-					swprintf_s(buf, 192, UiText(item.id, item.text), onoff(g_optClientCorpseDissolve));
-					color = col(g_optClientCorpseDissolve);
-					break;
-				case DissolveMenuAction::ToggleCi:
-					swprintf_s(buf, 192, UiText(item.id, item.text), onoff(g_optClientCorpseDissolveCi));
-					color = col(g_optClientCorpseDissolveCi);
-					break;
-				case DissolveMenuAction::CycleType: {
-					const wchar_t* typeName = UiText(UiId::DissolveTypeElectricalLight, L"电气(轻)");
-					switch (g_optClientDissolveType) {
-					case 0: typeName = UiText(UiId::DissolveTypeNormal, L"普通"); break;
-					case 1: typeName = UiText(UiId::DissolveTypeElectrical, L"电气"); break;
-					case 3: typeName = UiText(UiId::DissolveTypeCore, L"核心"); break;
-					default: break;
-					}
-					swprintf_s(buf, 192, UiText(item.id, item.text), typeName);
-					color = cText;
-					break;
-				}
-				case DissolveMenuAction::AdjustMs:
-					swprintf_s(buf, 192, UiText(item.id, item.text), g_optClientDissolveMs);
-					color = cAdjust;
-					break;
-				case DissolveMenuAction::ToggleRagClean:
-					swprintf_s(buf, 192, UiText(item.id, item.text), onoff(g_optClientDissolveRagClean));
-					color = col(g_optClientDissolveRagClean);
-					break;
-				default:
-					break;
-				}
-				line(y, color, buf); y += lh;
-				if (item.action == DissolveMenuAction::CycleType) {
-					y = SurfWrapDesign(y, cHint,
-						UiText(UiId::DissolveSetupHintType, L"    引擎内置类型。电气 / 电气(轻) 会刷火花粒子；普通偏淡出；核心较少见。按 3 循环。"), MenuHintGap());
-					y = SurfWrapDesign(y, cHint,
-						UiText(UiId::DissolveSetupHintTracer, L"    消散火花与曳光弹共用 effects/spark：换曳光弹 Mod 就会换消散粒子样式。"), MenuHintGap());
-					y = SurfWrapDesign(y, RGB(255, 205, 55),
-						UiText(UiId::DissolveHintMats, L"    出现紫白/紫黑格子说明缺消散材质，请更新 Skeeto 预设素材包。"), MenuHintGap());
-				} else if (item.action == DissolveMenuAction::AdjustMs) {
-					y = SurfWrapDesign(y, cHint,
-						UiText(UiId::DissolveSetupHintMs, L"    同时缩放淡出与火花寿命。默认 550 ms。按 - / + 调节。"), MenuHintGap());
-				} else if (item.action == DissolveMenuAction::ToggleRagClean) {
-					y = SurfWrapDesign(y, cHint,
-						UiText(UiId::DissolveSetupHintRagClean, L"    定期执行 cl_destroy_ragdolls，去掉原版布偶渐隐。可单独开启，不要求先开粒子消散；与消散同时开也不冲突。"), MenuHintGap());
-				}
-			}
-			y = SurfWrapDesign(y, cHint,
-				UiText(UiId::DissolveSetupHintCi, L"    普感靠命中 Trace / 死亡坐标匹配（客户端血量/lifeState 不可靠）。Witch 与普感共用开关。"), MenuHintGap());
-			y = SurfWrapDesign(y, RGB(255, 205, 55),
-				UiText(UiId::DissolveHintMutex, L"    尸体粒子消散功能与「战斗增强与视听优化」里的清除普感/特感布偶选项互斥。"), MenuHintGap());
-			if (ClientUxDissolveBackendFailed())
-				y = SurfWrapDesign(y, cMuted,
-					UiText(UiId::DissolveHintBackend, L"    当前游戏版本没能打开客户端溶解接口。开关会保留，但不会生成效果。"), MenuHintGap());
-			y = SurfWrapDesign(y, RGB(255, 205, 55),
-				UiText(UiId::DissolveHintServerClear, L"    想使用此功能请勿开启服务器内常见的“死亡清除尸体”功能，二者互斥。"), MenuHintGap());
-			footerNav();
-		}
-		if (g_menuPage == kMenuPageCampaignOutline) {
-			line(10, cTitle, UiText(UiId::CampaignOutlineTitle, L"战役危险描边")); rule();
-			int y = 52; const int lh = MenuDesignLineH();
-			for (const auto& item : kCampaignOutlineMenuItems) {
-				const wchar_t* value = L""; COLORREF color = cText;
-				switch (item.action) {
-				case CampaignOutlineMenuAction::Car: value = onoff(g_optCampaignTankPropOutline); color = col(g_optCampaignTankPropOutline); break;
-				case CampaignOutlineMenuAction::Witch: value = onoff(g_optCampaignWitchOutline); color = col(g_optCampaignWitchOutline); break;
-				case CampaignOutlineMenuAction::TankBody: value = onoff(g_optCampaignTankBodyOutline); color = col(g_optCampaignTankBodyOutline); break;
-				case CampaignOutlineMenuAction::TankBodyColor: value = AcidOutlineColorName(g_campaignTankBodyColor); break;
-				case CampaignOutlineMenuAction::CarColor: value = AcidOutlineColorName(g_campaignTankPropColor); break;
-				case CampaignOutlineMenuAction::WitchColor: value = AcidOutlineColorName(g_campaignWitchColor); break;
-				case CampaignOutlineMenuAction::Range: break;
-				}
-				if (item.action == CampaignOutlineMenuAction::Range) swprintf_s(buf, 192, UiText(item.id, item.text), g_campaignOutlineRange);
-				else swprintf_s(buf, 192, UiText(item.id, item.text), value);
-				line(y, color, buf); y += lh;
-			}
-			y = SurfWrapDesign(y, cHint, UiText(UiId::CampaignOutlineHint,
-				L"    合作战役与写实模式中存活的本地生还者可用。场上有存活 Tank 时，描边 Tank 可以打的铁，包括警报车、普通车和其他非车模型；没有 Tank 则不显示。Tank 与 Witch 存活时持续描边，惊扰不影响 Witch。Tank 与 Witch 描边不受距离限制；显示距离只作用于可交互铁。预警不受建筑遮挡影响。已有服务器描边保持原样。"), MenuHintGap());
-			y = SurfWrapDesign(y, cHint, UiText(UiId::CampaignOutlineBindHint,
-				L"    可绑定切换：skeeto_tank_prop_outline / skeeto_witch_outline / skeeto_tank_outline；带 0 或 1 参数可直接关闭或开启。"), MenuHintGap());
-			if (g_campaignOutlineRejected) SurfWrapDesign(y, RGB(255,90,90), UiText(UiId::CampaignOutlineUnavailable, L"    当前客户端描边接口核验失败，功能未生效。"), MenuHintGap());
-			footerNav();
-		}
-		if (g_menuPage == kMenuPageWModelScale) {
-			WModelScaleMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageAcidOutlineSetup) {
-			swprintf_s(buf, 192, UiText(UiId::AcidOutlineSetupTitle, L"口水酸液范围估算轮廓设置  v%s"), SKEETO_VERSION_W);
-			line(10, cTitle, buf);
-			rule();
-			int y = 52;
-			const int lh = MenuDesignLineH();
-			for (int i = 0; i < AcidOutlineMenuCount(); ++i) {
-				const AcidOutlineMenuItem& item = kAcidOutlineMenuItems[i];
-				COLORREF color = cMuted;
-				buf[0] = 0;
-				switch (item.action) {
-				case AcidOutlineMenuAction::Toggle:
-					swprintf_s(buf, 192, UiText(item.id, item.text), onoff(g_optClientAcidOutline));
-					color = col(g_optClientAcidOutline);
-					break;
-				case AcidOutlineMenuAction::CycleRadius:
-					swprintf_s(buf, 192, UiText(item.id, item.text),
-						AcidOutlineNormRadius(g_optClientAcidOutlineRadius));
-					color = cText;
-					break;
-				case AcidOutlineMenuAction::CycleWidth:
-					swprintf_s(buf, 192, UiText(item.id, item.text), g_optClientAcidOutlineWidth);
-					color = cText;
-					break;
-				case AcidOutlineMenuAction::CycleColor:
-					swprintf_s(buf, 192, UiText(item.id, item.text),
-						AcidOutlineColorName(g_optClientAcidOutlineColor));
-					color = AcidOutlineColorRgb(g_optClientAcidOutlineColor);
-					break;
-				default:
-					break;
-				}
-				line(y, color, buf); y += lh;
-				if (item.action == AcidOutlineMenuAction::Toggle) {
-					y = SurfWrapDesign(y, cHint,
-						UiText(UiId::AcidOutlineHint, L"    纯客户端：按 insect_swarm 火焰节点估算地面范围（不改伤害）。与「酸液残留」倒计时独立。"), MenuHintGap());
-				} else if (item.action == AcidOutlineMenuAction::CycleRadius) {
-					y = SurfWrapDesign(y, cHint,
-						UiText(UiId::AcidOutlineRadiusHint, L"    按 2 或 -/+ 切换（60/75/90/105，默认 75；待校准）。"), MenuHintGap());
-				} else if (item.action == AcidOutlineMenuAction::CycleWidth) {
-					y = SurfWrapDesign(y, cHint,
-						UiText(UiId::AcidOutlineWidthHint, L"    按 3 切换（1/2/3/4，默认 3）。"), MenuHintGap());
-				} else if (item.action == AcidOutlineMenuAction::CycleColor) {
-					y = SurfWrapDesign(y, cHint,
-						UiText(UiId::AcidOutlineColorHint, L"    按 4 切换颜色。"), MenuHintGap());
-				}
-			}
-			y = SurfWrapDesign(y, RGB(255, 205, 55),
-				UiText(UiId::AcidOutlinePluginWarning,
-					L"    注意：服务器若安装了“修复口水范围与伤害”的插件，Skeeto 显示范围通常会偏大。此类插件通常只缩小服务器的伤害判定，不修改同步的酸液节点；客户端无法获知缩小比例，因此不建议在这类服务器开启。"), MenuHintGap());
-			y = SurfWrapDesign(y, cHint,
-				UiText(UiId::AcidOutlineBindHint,
-					L"    可绑定切换：bind <按键> skeeto_acid_outline_toggle。命令支持 0|1 参数；不带参数时切换开关。"), MenuHintGap());
-			footerNav();
-		}
+		WModelScaleMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 	};
 	// Each paint region is its own callable so MSVC C1061 nesting resets per region.
 	// Add new pages to Pages B (sibling ifs) or a new callable — do not lengthen Pages A.
@@ -15374,6 +14664,7 @@ void MenuBumpHudScaleBridge(int* scale, int delta) {
 }
 
 bool MenuShiftHeldBridge() { return MenuShiftHeld(); }
+bool MenuCtrlHeldBridge() { return MenuCtrlHeld(); }
 int CycleWrapBridge(int v, int lo, int hi) { return CycleWrap(v, lo, hi); }
 void LocalListenMenuResetDirectorFontId() { g_localDirectorFontId = 0; }
 
@@ -15442,38 +14733,13 @@ static void MenuAdjustCurrentPage(int dir) {
 	if (LaserRoundNoticeMenuAdjust(dir)) return;
 	if (LocalListenHubMenuAdjust(dir)) return;
 
-	if (g_menuPage == kMenuPageKillStreakHud) {
-		if (MenuCtrlHeld()) {
-			g_killStreakHudFontCount = ClampAdd(g_killStreakHudFontCount, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-			g_killStreakCountFont = 0;
-			HudClampFont(&g_killStreakHudFontCount);
-			SaveSettings();
-		} else if (MenuShiftHeld()) {
-			g_killStreakHudFontTitle = ClampAdd(g_killStreakHudFontTitle, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-			g_killStreakTitleFont = 0;
-			HudClampFont(&g_killStreakHudFontTitle);
-			SaveSettings();
-		} else MenuBumpHudScale(&g_killStreakHudScale, dir * kHudScaleStep);
-		return;
-	}
-	
+	if (KillStreakHudMenuAdjust(dir)) return;
 	if (SiWarningHudMenuAdjust(dir)) return;
 	if (TabBoardHubMenuAdjust(dir)) return;
-	if (g_menuPage == kMenuPageViewRollSetup) { MenuAdjustViewRoll(dir); return; }
+	if (ClientUxScanMenuAdjust(dir)) return;
 	if (AudioClientMenuAdjust(dir)) return;
 	if (g_menuPage == kMenuPageParryFlash) return;
-	if (g_menuPage == kMenuPageAcidOutlineSetup) { MenuCycleAcidOutlineRadius(dir); return; }
-	if (g_menuPage == kMenuPageAlarmCarGlow) {
-		MenuCycleAlarmCarGlowRange(dir);
-		SaveSettings();
-		return;
-	}
-	if (g_menuPage == kMenuPageFreeCam) {
-		g_freeCamSpeed = skeeto_freecam::ClampSpeed(g_freeCamSpeed + dir * 50);
-		SaveSettings();
-		return;
-	}
-	if (g_menuPage == kMenuPageDissolveSetup) { MenuAdjustDissolveMs(dir * kDissMsStep); return; }
+	if (FreeCamMenuAdjust(dir)) return;
 	if (LocalListenHubMenuAdjust(dir)) return;
 	MenuAdjustSfxVol(dir * kSfxVolStep);
 }
@@ -19023,411 +18289,13 @@ static void MenuProcessKeyImpl(int digit) {
 	if (AudioClientMenuKey(digit)) return;
 	if (VisualClientMenuKey(digit)) return;
 	if (StockHudMenuKey(digit)) return;
+	if (ClientUxScanMenuKey(digit)) return;
+	if (FreeCamMenuKey(digit)) return;
+	if (WorldHudPagesMenuKey(digit)) return;
+	if (RouteProgressHudMenuKey(digit)) return;
+	if (KillStreakHudMenuKey(digit)) return;
 	if (PlatformMenuKey(digit)) return;
 	// 翻页用 </>（在 MenuPollPaintKeys 处理），这里只处理数字选项
-	if (g_menuPage == kMenuPageFreeCam) {
-		if (digit == 0) {
-			g_menuPage = kMenuPageCombatVisual;
-			g_menuSub = 1;
-			g_menuPagePrev = kMenuPageCombatVisual;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const FreeCamMenuItem* item = FreeCamMenuItemAt(digit);
-		if (!item) return;
-		switch (item->action) {
-		case FreeCamMenuAction::Toggle:
-			g_optFreeCam = !g_optFreeCam;
-			if (!g_optFreeCam) FreeCamSetFlying(false);
-			break;
-		case FreeCamMenuAction::HideVm:
-			g_optFreeCamHideVm = !g_optFreeCamHideVm;
-			break;
-		case FreeCamMenuAction::Speed:
-			// 选中调节项；数值只由 -/+ 改，避免与 MenuAdjustCurrentPage 叠一次。
-			break;
-		case FreeCamMenuAction::Flip:
-			if (!g_optFreeCam) {
-				EngClientCmd("play buttons/button10");
-				return;
-			}
-			FreeCamToggleFlying();
-			break;
-		default:
-			return;
-		}
-		SaveSettings();
-		MenuMarkDirty();
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-	if (g_menuPage == kMenuPageAlarmCarGlow) {
-		if (digit == 0) {
-			g_menuPage = kMenuPageSkeetoScript;
-			g_menuSub = 2;
-			g_menuPagePrev = kMenuPageSkeetoScript;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const AlarmCarGlowMenuItem* item = AlarmCarGlowMenuItemAt(digit);
-		if (!item) return;
-		switch (item->action) {
-		case AlarmCarGlowMenuAction::Toggle:
-			g_optAlarmCarGlow = !g_optAlarmCarGlow;
-			if (!g_optAlarmCarGlow) AlarmCarGlowClear(true);
-			break;
-		case AlarmCarGlowMenuAction::CycleRange:
-			MenuCycleAlarmCarGlowRange(+1);
-			break;
-		case AlarmCarGlowMenuAction::CycleColor:
-			MenuCycleAlarmCarGlowColor();
-			break;
-		}
-		SaveSettings();
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-
-	if (g_menuPage == kMenuPageInfectedHp) {
-		if (digit == 0) {
-			g_menuPage = kMenuPageWorldHud;
-			g_menuSub = 0;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const InfectedHpMenuItem* item = SinglePageMenuItemAt(kInfectedHpMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case InfectedHpMenuAction::Toggle:
-			g_optClientInfectedHp = !g_optClientInfectedHp;
-			if (!g_optClientInfectedHp) LocalPlayResetHpLives();
-			break;
-		case InfectedHpMenuAction::ToggleCompact:
-			g_optClientInfectedHpCompact = !g_optClientInfectedHpCompact;
-			break;
-		default:
-			return;
-		}
-		SaveSettings();
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-
-	if (g_menuPage == kMenuPageStaggerHud) {
-		if (digit == 0) {
-			g_menuPage = kMenuPageWorldHud;
-			g_menuSub = 0;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const StaggerHudMenuItem* item = SinglePageMenuItemAt(kStaggerHudMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case StaggerHudMenuAction::Toggle:
-			g_optStaggerHud = !g_optStaggerHud;
-			if (!g_optStaggerHud) StaggerHudClear();
-			break;
-		case StaggerHudMenuAction::CycleStyle:
-			g_staggerHudStyle = (g_staggerHudStyle + 1) % 2;
-			break;
-		default:
-			return;
-		}
-		SaveSettings();
-		Log("menu: staggerHud=%d style=%d",
-			g_optStaggerHud ? 1 : 0, g_staggerHudStyle);
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-
-	if (g_menuPage == kMenuPageWorldTankPredict) {
-		if (digit == 0) {
-			g_menuPage = kMenuPageWorldHud;
-			g_menuSub = WorldTankPredictParentSubpage();
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const WorldTankPredictMenuItem* item = SinglePageMenuItemAt(kWorldTankPredictMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case WorldTankPredictMenuAction::ToggleMaster:
-			g_optWorldTankPredict = !g_optWorldTankPredict;
-			break;
-		case WorldTankPredictMenuAction::ToggleTimer:
-			g_optWorldTankPredictTimer = !g_optWorldTankPredictTimer;
-			break;
-		case WorldTankPredictMenuAction::ToggleFacing:
-			g_optWorldTankPredictFacing = !g_optWorldTankPredictFacing;
-			break;
-		case WorldTankPredictMenuAction::ToggleRange:
-			g_optWorldTankPredictRange = !g_optWorldTankPredictRange;
-			break;
-		case WorldTankPredictMenuAction::ToggleTarget:
-			g_optWorldTankPredictTarget = !g_optWorldTankPredictTarget;
-			break;
-		default:
-			return;
-		}
-		if (!WorldTankPredictWanted()) WorldTankPredictClear();
-		SaveSettings();
-		Log("menu: worldTankPredict=%d timer=%d facing=%d range=%d target=%d",
-			g_optWorldTankPredict ? 1 : 0,
-			g_optWorldTankPredictTimer ? 1 : 0,
-			g_optWorldTankPredictFacing ? 1 : 0,
-			g_optWorldTankPredictRange ? 1 : 0,
-			g_optWorldTankPredictTarget ? 1 : 0);
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-
-	if (g_menuPage == kMenuPageViewRollSetup) {
-		if (digit == 0) {
-			g_menuPage = kMenuPageSkeetoScript;
-			g_menuSub = 0;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const ViewRollMenuItem* item = ViewRollMenuItemAt(digit);
-		if (!item) return;
-		switch (item->action) {
-		case ViewRollMenuAction::Toggle:
-			g_optLocalViewRoll = !g_optLocalViewRoll;
-			ClientUxApplyViewRoll(true);
-			SaveSettings();
-			Log("menu: clientViewRoll=%d angle=%d speed=%d",
-				g_optLocalViewRoll ? 1 : 0, g_optLocalViewRollAngle, g_optLocalViewRollSpeed);
-			break;
-		case ViewRollMenuAction::SelectAngle:
-			g_viewRollAdjSel = 0;
-			break;
-		case ViewRollMenuAction::SelectSpeed:
-			g_viewRollAdjSel = 1;
-			break;
-		}
-		MenuMarkDirty();
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-
-
-
-	if (g_menuPage == kMenuPageCampaignOutline) {
-		if (digit == 0) { g_menuPage = kMenuPageCombatVisual; g_menuSub = 0; EngClientCmd("play buttons/button11"); return; }
-		if (digit < 1 || digit > CampaignOutlineMenuCount()) return;
-		switch (kCampaignOutlineMenuItems[digit - 1].action) {
-		case CampaignOutlineMenuAction::Car: g_optCampaignTankPropOutline = !g_optCampaignTankPropOutline; break;
-		case CampaignOutlineMenuAction::Witch: g_optCampaignWitchOutline = !g_optCampaignWitchOutline; break;
-		case CampaignOutlineMenuAction::TankBody: g_optCampaignTankBodyOutline = !g_optCampaignTankBodyOutline; break;
-		case CampaignOutlineMenuAction::TankBodyColor: g_campaignTankBodyColor = (g_campaignTankBodyColor + 1) % kAcidOutlineColorCount; break;
-		case CampaignOutlineMenuAction::CarColor: g_campaignTankPropColor = (g_campaignTankPropColor + 1) % kAcidOutlineColorCount; break;
-		case CampaignOutlineMenuAction::WitchColor: g_campaignWitchColor = (g_campaignWitchColor + 1) % kAcidOutlineColorCount; break;
-		case CampaignOutlineMenuAction::Range: g_campaignOutlineRange = g_campaignOutlineRange == 600 ? 1000 : g_campaignOutlineRange == 1000 ? 1500 : g_campaignOutlineRange == 1500 ? 2000 : 600; break;
-		}
-		SaveSettings(); EngClientCmd("play buttons/button14"); return;
-	}
-
-	if (g_menuPage == kMenuPageAcidOutlineSetup) {
-		if (digit == 0) {
-			g_menuPage = kMenuPageSkeetoScript;
-			g_menuSub = 1;
-			g_menuPagePrev = kMenuPageSkeetoScript;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const AcidOutlineMenuItem* item = AcidOutlineMenuItemAt(digit);
-		if (!item) return;
-		switch (item->action) {
-		case AcidOutlineMenuAction::Toggle:
-			g_optClientAcidOutline = !g_optClientAcidOutline;
-			if (!g_optClientAcidOutline) ClientUxAcidOutlineClear();
-			Log("menu: clientAcidOutline=%d", g_optClientAcidOutline ? 1 : 0);
-			SaveSettings();
-			EngClientCmd("play buttons/button14");
-			return;
-		case AcidOutlineMenuAction::CycleRadius:
-			MenuCycleAcidOutlineRadius(+1);
-			return;
-		case AcidOutlineMenuAction::CycleWidth:
-			MenuCycleAcidOutlineWidth();
-			return;
-		case AcidOutlineMenuAction::CycleColor:
-			MenuCycleAcidOutlineColor();
-			return;
-		}
-		return;
-	}
-
-	if (g_menuPage == kMenuPageDissolveSetup) {
-		if (digit == 0) {
-			g_menuPage = kMenuPageSkeetoScript;
-			g_menuSub = 1;
-			g_menuPagePrev = kMenuPageSkeetoScript;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const DissolveMenuItem* item = DissolveMenuItemAt(digit);
-		if (!item) return;
-		switch (item->action) {
-		case DissolveMenuAction::ToggleSi:
-			g_optClientCorpseDissolve = !g_optClientCorpseDissolve;
-			if (g_optClientCorpseDissolve && g_optClientNoCorpseSi) {
-				g_optClientNoCorpseSi = false;
-				ClientUxApplyNoCorpseCvars(true);
-				ClientUxDropNoCorpseKind(true);
-				if (!g_optClientNoCorpseCi)
-					ClientUxReleaseNoCorpseTracks();
-			}
-			Log("menu: clientCorpseDissolveSi=%d", g_optClientCorpseDissolve ? 1 : 0);
-			break;
-		case DissolveMenuAction::ToggleCi:
-			g_optClientCorpseDissolveCi = !g_optClientCorpseDissolveCi;
-			if (g_optClientCorpseDissolveCi && g_optClientNoCorpseCi) {
-				g_optClientNoCorpseCi = false;
-				ClientUxApplyNoCorpseCvars(true);
-				ClientUxDropNoCorpseKind(false);
-				if (!g_optClientNoCorpseSi)
-					ClientUxReleaseNoCorpseTracks();
-			}
-			Log("menu: clientCorpseDissolveCi=%d", g_optClientCorpseDissolveCi ? 1 : 0);
-			break;
-		case DissolveMenuAction::CycleType:
-			g_optClientDissolveType = (g_optClientDissolveType + 1) % 4;
-			Log("menu: clientDissolveType=%d", g_optClientDissolveType);
-			break;
-		case DissolveMenuAction::AdjustMs:
-			return;
-		case DissolveMenuAction::ToggleRagClean:
-			g_optClientDissolveRagClean = !g_optClientDissolveRagClean;
-			if (!g_optClientDissolveRagClean)
-				g_dissRagCleanNextAt = 0;
-			Log("menu: clientDissolveRagClean=%d", g_optClientDissolveRagClean ? 1 : 0);
-			break;
-		}
-		SaveSettings();
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-
-	if (g_menuPage == kMenuPageShotgunReload) {
-		if (digit == 0) {
-			g_menuPage = kMenuPageSkeetoScript;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const ShotgunReloadMenuItem* item = ShotgunReloadMenuItemAt(digit);
-		if (!item) return;
-		switch (item->action) {
-		case ShotgunReloadMenuAction::TogglePump:
-			g_optShotgunReloadPump = !g_optShotgunReloadPump;
-			break;
-		case ShotgunReloadMenuAction::ToggleAuto:
-			g_optShotgunReloadAuto = !g_optShotgunReloadAuto;
-			break;
-		}
-		SaveSettings();
-		Log("menu: shotgunReload pump=%d auto=%d",
-			g_optShotgunReloadPump ? 1 : 0, g_optShotgunReloadAuto ? 1 : 0);
-		EngClientCmd("play buttons/button14");
-		return;
-	}
-
-	
-
-	
-
-	
-
-	
-
-
-	
-
-	
-
-	if (g_menuPage == kMenuPageRouteProgressHud) {
-		if (digit == 0) { g_menuPage = kMenuPageSkeetoScript; g_menuSub = 1; MenuMarkDirty(); EngClientCmd("play buttons/button11"); return; }
-		const RouteProgressHudMenuItem* item = SinglePageMenuItemAt(kRouteProgressHudMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case RouteProgressHudMenuAction::Toggle:
-			g_optRouteProgressHud = !g_optRouteProgressHud;
-			skeeto_nav::SetProgressEnabled(g_optRouteProgressHud && SkeetoFeaturesOn());
-			break;
-		case RouteProgressHudMenuAction::ResetPosition:
-			g_routeProgressAbs = false; g_routeProgressX = 0; g_routeProgressY = 120;
-			break;
-		case RouteProgressHudMenuAction::Diagnostic: {
-			char diagnostic[512]{};
-			skeeto_nav::ProgressStats(diagnostic, sizeof diagnostic);
-			ConEcho(diagnostic);
-			break;
-		}
-		case RouteProgressHudMenuAction::CycleMode:
-			g_routeProgressMode = g_routeProgressMode == 1 ? 0 : 1;
-			break;
-		default:
-			return;
-		}
-		SaveSettings(); EngClientCmd("play buttons/button14"); return;
-	}
-
-	
-
-	if (g_menuPage == kMenuPageKillStreakHud) {
-		if (digit == 0) {
-			g_menuPage = 11;
-			EngClientCmd("play buttons/button11");
-			return;
-		}
-		const KillStreakHudMenuItem* item = SinglePageMenuItemAt(kKillStreakHudMenuItems, g_menuSub, digit);
-		if (!item) return;
-		switch (item->action) {
-		case KillStreakHudMenuAction::Toggle:
-			g_optKillStreakHud = !g_optKillStreakHud;
-			if (!g_optKillStreakHud) KillStreakHudClear();
-			break;
-		case KillStreakHudMenuAction::CycleWindow:
-			CycleKillStreakWindow();
-			KillStreakHudClear();
-			break;
-		case KillStreakHudMenuAction::ToggleSound:
-			if (!g_optKillStreakSound) {
-				if (!KillStreakSoundPick(false)) {
-					Log("menu: no streak mp3 in sound/skeeto/streak");
-					EngClientCmd("play buttons/button10");
-					return;
-				}
-				g_optKillStreakSound = true;
-			} else {
-				g_optKillStreakSound = false;
-			}
-			break;
-		case KillStreakHudMenuAction::CycleSoundFile:
-			if (!KillStreakSoundPick(true)) {
-				Log("menu: no streak mp3 in sound/skeeto/streak");
-				EngClientCmd("play buttons/button10");
-				return;
-			}
-			if (g_optKillStreakSound) PlayHitSound(g_killStreakSound);
-			break;
-		case KillStreakHudMenuAction::ResetPosition:
-			KillStreakHudResetPos();
-			Log("menu: kill streak hud pos reset");
-			break;
-		case KillStreakHudMenuAction::AdjustScale:
-			g_killStreakHudScale = CycleStep(g_killStreakHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			g_killStreakHudScale = HudClampScale(g_killStreakHudScale);
-			break;
-		default:
-			return;
-		}
-		SaveSettings();
-		Log("menu: killStreakHud=%d window=%d sound=%d file=%s ox=%d oy=%d",
-			g_optKillStreakHud ? 1 : 0, g_killStreakWindowSec, g_optKillStreakSound ? 1 : 0,
-			g_killStreakSound, g_killStreakHudOffX, g_killStreakHudOffY);
-		EngClientCmd("play buttons/button14");
-		return;
-	}
 }
 static void MenuProcessKey(int digit) {
 	MenuReturnApplyPending();
@@ -20730,7 +19598,7 @@ static void MenuAdjustFlashlightBrightness(int delta) {
 	EngClientCmd("play buttons/button14");
 }
 
-static void MenuAdjustViewRoll(int delta) {
+void MenuAdjustViewRoll(int delta) {
 	if (!g_menuVisible || g_menuPage != kMenuPageViewRollSetup) return;
 	if (g_viewRollAdjSel == 1) {
 		g_optLocalViewRollSpeed += delta * 10;
@@ -20746,7 +19614,7 @@ static void MenuAdjustViewRoll(int delta) {
 	EngClientCmd("play buttons/button14");
 }
 
-static void MenuAdjustDissolveMs(int delta) {
+void MenuAdjustDissolveMs(int delta) {
 	if (!g_menuVisible || g_menuPage != kMenuPageDissolveSetup) return;
 	int v = g_optClientDissolveMs + delta;
 	if (v < kDissMsMin) v = kDissMsMin;

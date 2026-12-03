@@ -14,6 +14,12 @@
 #include "skeeto_hub_menu_externs.h"
 #include "skeeto_client_feature_menu_externs.h"
 #include "skeeto_script_extras_externs.h"
+#include "skeeto_hud.h"
+#include "skeeto_client_visual_settings.h"
+#include "skeeto_client_dmg_num_externs.h"
+#include "skeeto_stagger_hud_externs.h"
+#include "skeeto_local_listen_menu.h"
+#include "skeeto_tank_predict_externs.h"
 enum class SilentSiMenuAction : unsigned char { Toggle, ToggleProximity, CycleSource };
 struct SilentSiMenuItem { SilentSiMenuAction action; };
 inline constexpr SilentSiMenuItem kSilentSiMenuItems[] = {
@@ -32,6 +38,118 @@ inline const wchar_t* SilentSiSourceHint() {
 		: UiText(UiId::Text_6f8bd946, L"    原版特感的 alert 提示音。按 [3] 切换来源。");
 }
 
+enum class WorldHudMenuAction : unsigned char {
+	ToggleHideAll,
+	OpenPage,
+	ToggleTeamHud,
+	ToggleWitchKill,
+	ToggleTankKill,
+	ToggleRescue,
+	ToggleMeleeSkeet,
+	ToggleLevel,
+	ToggleSkeet,
+	ToggleTongueCut,
+	ToggleMeleeCrown,
+	ToggleCrown,
+	ToggleActionProgress,
+	ToggleBileMark,
+	ToggleTankSlayer,
+	ToggleWitchStartle,
+	ToggleBlackWhite,
+	ToggleFriendlyFire,
+	ToggleFriendlyFireDamage,
+};
+struct WorldHudMenuItem {
+	UiId nameId;
+	const wchar_t* name;
+	UiId descId;
+	const wchar_t* desc;
+	WorldHudMenuAction action;
+	int targetPage;
+};
+inline constexpr WorldHudMenuItem kWorldHudMenu[] = {
+	{UiId::Text_4d197a17, L"关闭所有 Skeeto 世界 HUD", UiId::Text_49a6b371, L"    不改变各世界 HUD 的开关状态；控制台指令：skeeto_world_hud_toggle", WorldHudMenuAction::ToggleHideAll, -1},
+	{UiId::Text_be3a68e7, L"特感血条", UiId::Text_0652ed96, L"    受到自己伤害后显示，死亡立即消失", WorldHudMenuAction::OpenPage, kMenuPageInfectedHp},
+	{UiId::Text_691e55bd, L"伤害数字", UiId::Text_1ebb416d, L"    只对特感/Tank，在模型外侧显示", WorldHudMenuAction::OpenPage, kMenuPageClientDmgNum},
+	{UiId::Text_708a91b2, L"队友头顶血条", UiId::Text_6dbf7f91, L"    常驻显示远端队友当前可用血量，不显示最大值；写实模式禁用", WorldHudMenuAction::ToggleTeamHud, -1},
+	{UiId::Text_b3384f73, L"特感硬直 / 踉跄提示", UiId::Text_fae72e36, L"    进入子菜单，可选择黄色竖条或倒三角沙漏倒计时", WorldHudMenuAction::OpenPage, kMenuPageStaggerHud},
+	{UiId::Text_97dbf93d, L"Witch 击杀提示", UiId::Text_2bac349b, L"    Witch 死亡后，在本次伤害贡献最高的队友头顶显示约 5 秒金色奖杯（不画在自己头上）", WorldHudMenuAction::ToggleWitchKill, -1},
+	{UiId::Text_11de06e3, L"Tank 击杀提示", UiId::Text_ded4bbd3, L"    Tank 死亡后，在本次伤害贡献最高的队友头顶显示约 5 秒金色奖杯（不画在自己头上）", WorldHudMenuAction::ToggleTankKill, -1},
+	{UiId::Text_538a25d3, L"关键保护 / 解控", UiId::Text_be4836aa, L"    队友救起自己或解除自己被控时，在施救者头顶显示约 2 秒盾牌十字", WorldHudMenuAction::ToggleRescue, -1},
+	{UiId::Text_664cfd96, L"刀爆空中 Hunter / Jockey", UiId::Text_911c7619, L"    复用 Melee Skeet 判定，在死亡位置显示约 2 秒冰蓝刀徽", WorldHudMenuAction::ToggleMeleeSkeet, -1},
+	{UiId::Text_6290192b, L"刀杀冲锋 Charger（Level）", UiId::Text_fa517d34, L"    复用特殊击杀 Level 判定，在死亡位置显示约 2 秒橙色刀箭", WorldHudMenuAction::ToggleLevel, -1},
+	{UiId::Text_c35c7800, L"枪空爆 Hunter / Jockey（Skeet）", UiId::Text_dc1d5738, L"    普通/爆头 Skeet 均计入，在死亡位置显示约 2 秒红色爆点", WorldHudMenuAction::ToggleSkeet, -1},
+	{UiId::Text_45ba8f75, L"砍断 Smoker 舌头", UiId::Text_7b4b0f7f, L"    自己近战切断舌头时，在 Smoker 头顶显示约 2 秒绿色断舌徽", WorldHudMenuAction::ToggleTongueCut, -1},
+	{UiId::Text_89906160, L"近战击杀 Witch（Melee Crown）", UiId::Text_bbbfa274, L"    自己近战击杀 Witch 时，在死亡位置显示约 2 秒冰蓝王冠", WorldHudMenuAction::ToggleMeleeCrown, -1},
+	{UiId::Text_e995489f, L"枪杀 Witch（Crown / Perfect）", UiId::Text_bdf01aec, L"    自己非近战击杀 Witch；一枪秒杀会显示独立 Perfect 样式", WorldHudMenuAction::ToggleCrown, -1},
+	{UiId::Text_d3c0f75f, L"队友互动进度条", UiId::Text_df8ac56d, L"    医疗包、救援及通用长按 E 期间，在操作者头顶显示精确进度", WorldHudMenuAction::ToggleActionProgress, -1},
+	{UiId::Text_c3c9f09e, L"队友胆汁感染标记", UiId::Text_01330eae, L"    队友被 Boomer 胆汁命中后显示，感染解除时立即消失", WorldHudMenuAction::ToggleBileMark, -1},
+	{UiId::Text_502222e0, L"击杀 Tank（Tank Slayer）", UiId::Text_7f5c6152, L"    自己击杀 Tank 后，在死亡位置显示约 2.6 秒重装猎杀徽章", WorldHudMenuAction::ToggleTankSlayer, -1},
+	{UiId::Text_b7ee4fe2, L"队友惊扰女巫警示图标", UiId::Text_c96e2a1e, L"    队友首次惊扰女巫时，在其头顶显示约 5 秒三角爪痕警示；自己惊扰不显示", WorldHudMenuAction::ToggleWitchStartle, -1},
+	{UiId::Text_20ebe881, L"队友黑白状态提示", UiId::Text_74f7643d, L"    队友进入黑白状态（二倒被救起）时，在其血条旁常驻显示裂心心电图标记，恢复后消失", WorldHudMenuAction::ToggleBlackWhite, -1},
+	{UiId::TeamWorldNames, L"无条件显示人物ID", UiId::TeamWorldNamesDesc, L"    常驻显示其他幸存者名字，忽略遮挡、距离和准星范围；写实模式禁用", WorldHudMenuAction::OpenPage, kMenuPageWorldNamesColor},
+	{UiId::WorldFriendlyFireOption, L"队友黑枪警示", UiId::WorldFriendlyFireOptionDesc, L"    队友黑枪打中自己时，在攻击者头顶显示原有红色警示图标约 2 秒。", WorldHudMenuAction::ToggleFriendlyFire, -1},
+	{UiId::WorldFriendlyFireDamageNum, L"队友黑枪伤害数字", UiId::WorldFriendlyFireDamageNumDesc, L"    自己误伤队友时，在队友头顶显示放大的黄色/红色伤害数字；15 点及以上为重度。默认关。", WorldHudMenuAction::ToggleFriendlyFireDamage, -1},
+	{UiId::ThrowLandEntry, L"投掷物落点预览", UiId::Text_62a83e9f, L"    预览燃烧瓶/土制炸弹/胆汁的轨迹与落点；默认按住左键时显示", WorldHudMenuAction::OpenPage, kMenuPageThrowLand},
+	{UiId::TankPredictEntry, L"Tank 行为预测", UiId::TankPredictEntryDesc, L"    跟随 Tank 画出拳计时、朝向、攻击范围和看向目标；估算值，不是命中判定", WorldHudMenuAction::OpenPage, kMenuPageWorldTankPredict},
+};
+inline constexpr int WorldHudMenuItemCount() {
+	return static_cast<int>(sizeof(kWorldHudMenu) / sizeof(kWorldHudMenu[0]));
+}
+inline constexpr int WorldHudMenuPageCount() {
+	return (WorldHudMenuItemCount() + kMenuItemsPerPage - 1) / kMenuItemsPerPage;
+}
+inline constexpr bool WorldHudMenuItemsValid() {
+	for (int i = 0; i < WorldHudMenuItemCount(); ++i) {
+		const WorldHudMenuItem& item = kWorldHudMenu[i];
+		if ((item.action == WorldHudMenuAction::OpenPage) != (item.targetPage >= 0)) return false;
+	}
+	return WorldHudMenuItemCount() == 24 && WorldHudMenuPageCount() == 3;
+}
+static_assert(WorldHudMenuItemsValid(), "world HUD menu order, targets, or pagination need review");
+inline const WorldHudMenuItem* WorldHudMenuItemAt(int subpage, int digit) {
+	if (subpage < 0 || digit < 1 || digit > kMenuItemsPerPage) return nullptr;
+	const int index = subpage * kMenuItemsPerPage + digit - 1;
+	return index >= 0 && index < WorldHudMenuItemCount() ? &kWorldHudMenu[index] : nullptr;
+}
+inline bool WorldHudMenuItemEnabled(WorldHudMenuAction action) {
+	switch (action) {
+	case WorldHudMenuAction::ToggleHideAll: return g_optHideAllWorldHud;
+	case WorldHudMenuAction::ToggleTeamHud: return g_optTeamWorldHud;
+	case WorldHudMenuAction::ToggleWitchKill: return g_optWorldWitchKill;
+	case WorldHudMenuAction::ToggleTankKill: return g_optWorldTankKill;
+	case WorldHudMenuAction::ToggleRescue: return g_optWorldRescue;
+	case WorldHudMenuAction::ToggleMeleeSkeet: return g_optWorldMeleeSkeet;
+	case WorldHudMenuAction::ToggleLevel: return g_optWorldLevel;
+	case WorldHudMenuAction::ToggleSkeet: return g_optWorldSkeet;
+	case WorldHudMenuAction::ToggleTongueCut: return g_optWorldTongueCut;
+	case WorldHudMenuAction::ToggleMeleeCrown: return g_optWorldMeleeCrown;
+	case WorldHudMenuAction::ToggleCrown: return g_optWorldCrown;
+	case WorldHudMenuAction::ToggleActionProgress: return g_optWorldActionProgress;
+	case WorldHudMenuAction::ToggleBileMark: return g_optWorldBileMark;
+	case WorldHudMenuAction::ToggleTankSlayer: return g_optWorldTankSlayer;
+	case WorldHudMenuAction::ToggleWitchStartle: return g_optWorldWitchStartle;
+	case WorldHudMenuAction::ToggleBlackWhite: return g_optWorldBlackWhite;
+	case WorldHudMenuAction::ToggleFriendlyFire: return g_optWorldFriendlyFire;
+	case WorldHudMenuAction::ToggleFriendlyFireDamage: return g_optWorldFriendlyFireDmgNum;
+	case WorldHudMenuAction::OpenPage: return false;
+	}
+	return false;
+}
+
+inline constexpr int ThrowLandParentSubpage() {
+	for (int i = 0; i < WorldHudMenuItemCount(); ++i)
+		if (kWorldHudMenu[i].targetPage == kMenuPageThrowLand) return i / kMenuItemsPerPage;
+	return -1;
+}
+static_assert(ThrowLandParentSubpage() >= 0, "throw preview needs a world HUD entry");
+inline int ThrowLandParentSubpageForMenu() { return ThrowLandParentSubpage(); }
+inline constexpr int WorldTankPredictParentSubpage() {
+	for (int i = 0; i < WorldHudMenuItemCount(); ++i)
+		if (kWorldHudMenu[i].targetPage == kMenuPageWorldTankPredict) return i / kMenuItemsPerPage;
+	return -1;
+}
+static_assert(WorldTankPredictParentSubpage() >= 0, "Tank attack prediction needs a world HUD entry");
 enum class StaggerHudMenuAction : unsigned char { Toggle, CycleStyle };
 struct StaggerHudMenuItem { StaggerHudMenuAction action; };
 inline constexpr StaggerHudMenuItem kStaggerHudMenuItems[] = {
@@ -398,3 +516,207 @@ footerNav();
 
 	}
 }
+
+template <class Line, class Rule, class Footer, class OnOff, class Col>
+void WorldHudHubMenuPaint(Line line, Rule rule, Footer footerNav,
+	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust, OnOff onoff, Col col) {
+	if (!(g_menuPage == kMenuPageWorldHud)) return;
+	wchar_t buf[192]{};
+
+const int subN = MenuPageSubCount(kMenuPageWorldHud);
+swprintf_s(buf, 192, UiText(UiId::Text_4426d51a, L"世界HUD (%d/%d)  v%s"), g_menuSub + 1, subN, SKEETO_VERSION_W);
+line(10, cTitle, buf);
+rule();
+line(48, cHint, UiText(UiId::Text_f2ee01ed, L"人物提示、伤害数字与投掷物轨迹，各功能独立开关。"));
+int y = 80;
+const int lh = MenuDesignLineH();
+for (int row = 0; row < kMenuItemsPerPage; ++row) {
+	const WorldHudMenuItem* item = WorldHudMenuItemAt(g_menuSub, row + 1);
+	if (!item) break;
+	const bool drill = item->targetPage >= 0;
+	const wchar_t* name = UiText(item->nameId, item->name);
+	const wchar_t* desc = UiText(item->descId, item->desc);
+	if (drill) {
+		swprintf_s(buf, 192, UiText(UiId::MenuEnterSettingsFmt, L"[%d] %s 【进入设置】"), row + 1, name);
+		line(y, cText, buf); y += lh;
+		if (item->action == WorldHudMenuAction::OpenPage && item->targetPage == kMenuPageClientDmgNum)
+			desc = UiText(UiId::ClientDmgNumEnter, L"    进入设置开/关、数字大小与暴击阈值");
+		y = SurfWrapDesign(y, cMuted, desc, MenuHintGap());
+	} else {
+		const bool enabled = WorldHudMenuItemEnabled(item->action);
+		swprintf_s(buf, 192, L"[%d] %s %s", row + 1, name, onoff(enabled));
+		line(y, col(enabled), buf); y += lh;
+		y = SurfWrapDesign(y, item->action == WorldHudMenuAction::ToggleHideAll
+			? RGB(255, 205, 72) : cMuted, desc, MenuHintGap());
+	}
+}
+if (subN > 1) {
+	MenuNoteBottom(g_menuContentBottom + MenuDesignLineH() + 10);
+	if (!g_menuLayoutDry) {
+		wchar_t tip[96]{};
+		if (g_menuSub <= 0)
+			wcsncpy(tip, UiText(UiId::Text_b825dd88, L"→ 下一页（→键）"), 95);
+		else
+			wcsncpy(tip, UiText(UiId::Text_465c2dbc, L"← 上一页（←键）"), 95);
+		tip[95] = 0;
+		static unsigned long s_worldPageTipFont = 0;
+		static int s_worldPageTipFontEpoch = 0;
+		const unsigned long useFont = MenuOutlineTipFont(&s_worldPageTipFont, &s_worldPageTipFontEpoch);
+		const int tipY = MenuSy(g_menuFrameDesignH - MenuFooterReserve() - MenuDesignLineH());
+		const int tipX = MenuSx(14);
+		const int tipMaxR = MenuSx(MenuFrameDesignW() - 14);
+		int tipW = SurfTextWFont(useFont, tip);
+		int drawX = tipX;
+		if (drawX + tipW > tipMaxR) drawX = tipMaxR - tipW;
+		if (drawX < tipX) drawX = tipX;
+		SurfTextAt(useFont, drawX, tipY, RGB(255, 56, 56), tip);
+	}
+}
+footerNav();
+}
+
+template <class Line, class Rule, class Footer, class OnOff, class Col>
+void InfectedHpMenuPaint(Line line, Rule rule, Footer footerNav,
+	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust, OnOff onoff, Col col) {
+	if (!(g_menuPage == kMenuPageInfectedHp)) return;
+	wchar_t buf[192]{};
+
+swprintf_s(buf, 192, UiText(UiId::Text_dc574edb, L"特感血条  v%s"), SKEETO_VERSION_W);
+line(10, cTitle, buf);
+rule();
+int y = 48;
+const int lh = MenuDesignLineH();
+y = SurfWrapDesign(y, cHint, UiText(UiId::Text_ff5c57cc, L"受到自己伤害后显示，死亡立即消失"), MenuHintGap());
+for (int i = 0; i < SinglePageMenuItemCount(kInfectedHpMenuItems); ++i) {
+	const int digit = i + 1;
+	COLORREF rowColor = cText;
+	switch (kInfectedHpMenuItems[i].action) {
+	case InfectedHpMenuAction::Toggle:
+		swprintf_s(buf, 192, UiText(UiId::Text_7d584006, L"[1] 显示特感血条 %s"), onoff(g_optClientInfectedHp));
+		rowColor = col(g_optClientInfectedHp);
+		break;
+	case InfectedHpMenuAction::ToggleCompact:
+		swprintf_s(buf, 192, UiText(UiId::Text_a7ea8762, L"[2] 简洁模式 %s"), onoff(g_optClientInfectedHpCompact));
+		rowColor = col(g_optClientInfectedHpCompact);
+		break;
+	default:
+		buf[0] = L'\0';
+		rowColor = cMuted;
+		break;
+	}
+	MenuRenumberItem(buf, _countof(buf), digit);
+	line(y, rowColor, buf);
+	y += lh + 4;
+	if (kInfectedHpMenuItems[i].action == InfectedHpMenuAction::ToggleCompact)
+		y = SurfWrapDesign(y - 4, cMuted, UiText(UiId::Text_2fed61ea, L"    开启后只显示血条，不显示名字和血量数字"), MenuHintGap());
+}
+footerNav();
+}
+
+template <class Line, class Rule, class Footer, class OnOff, class Col>
+void StaggerHudMenuPaint(Line line, Rule rule, Footer footerNav,
+	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust, OnOff onoff, Col col) {
+	if (!(g_menuPage == kMenuPageStaggerHud)) return;
+	wchar_t buf[192]{};
+
+swprintf_s(buf, 192, UiText(UiId::Text_731ef2af, L"特感硬直 / 踉跄提示  v%s"), SKEETO_VERSION_W);
+line(10, cTitle, buf);
+rule();
+int y = 48;
+const int lh = MenuDesignLineH();
+y = SurfWrapDesign(y, cHint, UiText(UiId::Text_aa843d42, L"跟踪自己刚推击或命中的一个特感，按实际踉跄动画显示在模型侧边。"), MenuHintGap());
+for (int i = 0; i < SinglePageMenuItemCount(kStaggerHudMenuItems); ++i) {
+	const int digit = i + 1;
+	COLORREF rowColor = cText;
+	switch (kStaggerHudMenuItems[i].action) {
+	case StaggerHudMenuAction::Toggle:
+		swprintf_s(buf, 192, UiText(UiId::Text_83cd1191, L"[1] 显示踉跄提示 %s"), onoff(g_optStaggerHud));
+		rowColor = col(g_optStaggerHud);
+		break;
+	case StaggerHudMenuAction::CycleStyle: {
+		const wchar_t* styleName = g_staggerHudStyle == 0 ? UiText(UiId::Text_f4446c93, L"黄色竖向进度条")
+			: UiText(UiId::Text_6d3f2498, L"倒三角沙漏倒计时");
+		swprintf_s(buf, 192, UiText(UiId::Text_14f381a3, L"[2] 显示样式 【%s】"), styleName);
+		rowColor = RGB(180, 220, 255);
+		break;
+	}
+	default:
+		buf[0] = L'\0';
+		rowColor = cMuted;
+		break;
+	}
+	MenuRenumberItem(buf, _countof(buf), digit);
+	line(y, rowColor, buf);
+	y += lh + 4;
+	if (kStaggerHudMenuItems[i].action == StaggerHudMenuAction::CycleStyle) {
+		y = SurfWrapDesign(y - 4, cMuted, g_staggerHudStyle == 0
+			? UiText(UiId::Text_2a598591, L"    黄色余量从顶部向下收缩，避免遮挡特感模型和血条。")
+			: UiText(UiId::Text_975aa751, L"    倒三角沙漏随剩余时间减少填充，中央显示整数秒；最后 1 秒变红。"), MenuHintGap());
+	}
+}
+footerNav();
+}
+
+template <class Line, class Rule, class Footer, class OnOff, class Col>
+void WorldTankPredictMenuPaint(Line line, Rule rule, Footer footerNav,
+	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust, OnOff onoff, Col col) {
+	if (!(g_menuPage == kMenuPageWorldTankPredict)) return;
+	wchar_t buf[192]{};
+
+swprintf_s(buf, 192, UiText(UiId::TankPredictTitle, L"Tank 行为预测  v%s"), SKEETO_VERSION_W);
+line(10, cTitle, buf);
+rule();
+int y = 48;
+const int lh = MenuDesignLineH();
+y = SurfWrapDesign(y, cHint, UiText(UiId::TankPredictPageHint,
+	L"跟随 Tank 的世界空间提示。出拳计时是估算，不是命中或安全窗口。Mod 可能误判。"), MenuHintGap());
+for (int i = 0; i < SinglePageMenuItemCount(kWorldTankPredictMenuItems); ++i) {
+	const int digit = i + 1;
+	COLORREF rowColor = cText;
+	switch (kWorldTankPredictMenuItems[i].action) {
+	case WorldTankPredictMenuAction::ToggleMaster:
+		swprintf_s(buf, 192, UiText(UiId::TankPredictMaster, L"[1] Tank 行为预测 %s"), onoff(g_optWorldTankPredict));
+		rowColor = col(g_optWorldTankPredict);
+		break;
+	case WorldTankPredictMenuAction::ToggleTimer:
+		swprintf_s(buf, 192, UiText(UiId::TankPredictTimer, L"[2] 出拳计时 %s"), onoff(g_optWorldTankPredictTimer));
+		rowColor = col(g_optWorldTankPredictTimer);
+		break;
+	case WorldTankPredictMenuAction::ToggleFacing:
+		swprintf_s(buf, 192, UiText(UiId::TankPredictFacing, L"[3] 朝向箭头 %s"), onoff(g_optWorldTankPredictFacing));
+		rowColor = col(g_optWorldTankPredictFacing);
+		break;
+	case WorldTankPredictMenuAction::ToggleRange:
+		swprintf_s(buf, 192, UiText(UiId::TankPredictRange, L"[4] 攻击范围 %s"), onoff(g_optWorldTankPredictRange));
+		rowColor = col(g_optWorldTankPredictRange);
+		break;
+	case WorldTankPredictMenuAction::ToggleTarget:
+		swprintf_s(buf, 192, UiText(UiId::TankPredictTarget, L"[5] 目标连线 %s"), onoff(g_optWorldTankPredictTarget));
+		rowColor = col(g_optWorldTankPredictTarget);
+		break;
+	default:
+		buf[0] = L'\0';
+		rowColor = cMuted;
+		break;
+	}
+	MenuRenumberItem(buf, _countof(buf), digit);
+	line(y, rowColor, buf);
+	y += lh + 4;
+	if (kWorldTankPredictMenuItems[i].action == WorldTankPredictMenuAction::ToggleMaster) {
+		y = SurfWrapDesign(y - 4, cMuted, UiText(UiId::TankPredictMasterHint,
+			L"    打开后由下面四项控制显示。出拳计时按预备时间与出拳间隔之和估算，不是命中或安全窗口；Mod 可能误判；投石时停出拳计时，举石预警屏幕条仍独立；朝向箭头是出拳朝向，不是假仇恨；目标连线使用现有看向目标，与屏幕仇恨面板互补。"), MenuHintGap());
+	}
+}
+footerNav();
+}
+
+template <class Line, class Rule, class Footer, class OnOff, class Col>
+void WorldHudPagesMenuPaintBundle(Line line, Rule rule, Footer footerNav,
+	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust, OnOff onoff, Col col) {
+	WorldHudHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+	InfectedHpMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+	StaggerHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+	WorldTankPredictMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+}
+bool WorldHudPagesMenuKey(int digit);
+

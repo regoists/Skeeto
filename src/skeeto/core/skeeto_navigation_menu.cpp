@@ -1,6 +1,8 @@
 #include "skeeto_navigation_menu.h"
 #include "skeeto_engine_helpers.h"
 #include "skeeto_host.h"
+#include "skeeto_interact_scan_menu.h"
+#include "skeeto_route_progress_hud_externs.h"
 
 int g_navMenuSel = 0;
 
@@ -72,3 +74,42 @@ bool NavigationMenuKey(int digit) {
 	}
 	return false;
 }
+
+bool RouteProgressHudMenuKey(int digit) {
+	if (g_menuPage != kMenuPageRouteProgressHud) return false;
+	if (digit == 0) {
+		g_menuPage = kMenuPageSkeetoScript;
+		g_menuSub = 1;
+		MenuMarkDirty();
+		EngClientCmd("play buttons/button11");
+		return true;
+	}
+	const RouteProgressHudMenuItem* item = SinglePageMenuItemAt(kRouteProgressHudMenuItems, g_menuSub, digit);
+	if (!item) return true;
+	switch (item->action) {
+	case RouteProgressHudMenuAction::Toggle:
+		g_optRouteProgressHud = !g_optRouteProgressHud;
+		skeeto_nav::SetProgressEnabled(g_optRouteProgressHud && SkeetoFeaturesOn());
+		break;
+	case RouteProgressHudMenuAction::ResetPosition:
+		g_routeProgressAbs = false;
+		g_routeProgressX = 0;
+		g_routeProgressY = 120;
+		break;
+	case RouteProgressHudMenuAction::Diagnostic: {
+		char diagnostic[512]{};
+		skeeto_nav::ProgressStats(diagnostic, sizeof diagnostic);
+		ConEcho(diagnostic);
+		break;
+	}
+	case RouteProgressHudMenuAction::CycleMode:
+		g_routeProgressMode = g_routeProgressMode == 1 ? 0 : 1;
+		break;
+	default:
+		return true;
+	}
+	SaveSettings();
+	EngClientCmd("play buttons/button14");
+	return true;
+}
+

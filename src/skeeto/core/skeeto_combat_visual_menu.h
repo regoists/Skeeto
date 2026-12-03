@@ -140,3 +140,56 @@ void CombatVisualMenuPaint(Line line, Rule rule, Footer footerNav, PageNav pageN
 	footerNav();
 	pageNav(pages);
 }
+
+template <class Line, class Rule, class Footer, class OnOff, class Col>
+void FreeCamMenuPaint(Line line, Rule rule, Footer footerNav,
+	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust, OnOff onoff, Col col) {
+	if (!(g_menuPage == kMenuPageFreeCam)) return;
+	wchar_t buf[192]{};
+
+swprintf_s(buf, 192, UiText(UiId::FreeCamTitle, L"自由镜头  v%s"), SKEETO_VERSION_W);
+line(10, cTitle, buf);
+rule();
+int y = 48;
+const int lh = MenuDesignLineH();
+y = SurfWrapDesign(y, cHint, UiText(UiId::FreeCamHint,
+	L"    镜头与身体脱钩：WASD 飞行，Space 上升，Ctrl/Shift 下降，鼠标转向。实验性纯客户端视角，默认关。"), MenuHintGap());
+y = SurfWrapDesign(y, cHint, UiText(UiId::FreeCamBindHint,
+	L"    在「选项 > 键盘/鼠标」的 Skeeto 分区绑定 skeeto_freecam 切换飞行。"), MenuHintGap());
+for (int digit = 1; digit <= (int)_countof(kFreeCamMenuItems); ++digit) {
+	const FreeCamMenuItem* item = FreeCamMenuItemAt(digit);
+	if (!item) break;
+	COLORREF color = cText;
+	buf[0] = 0;
+	switch (item->action) {
+	case FreeCamMenuAction::Toggle:
+		swprintf_s(buf, 192, UiText(item->id, item->text), onoff(g_optFreeCam));
+		color = col(g_optFreeCam);
+		break;
+	case FreeCamMenuAction::HideVm:
+		swprintf_s(buf, 192, UiText(item->id, item->text), onoff(g_optFreeCamHideVm));
+		color = col(g_optFreeCamHideVm);
+		break;
+	case FreeCamMenuAction::Speed:
+		swprintf_s(buf, 192, UiText(item->id, item->text), skeeto_freecam::ClampSpeed(g_freeCamSpeed));
+		color = cAdjust;
+		break;
+	case FreeCamMenuAction::Flip:
+		wcsncpy_s(buf, _countof(buf), UiText(item->id, item->text), _TRUNCATE);
+		color = g_optFreeCam ? cText : cMuted;
+		break;
+	default:
+		color = cMuted;
+		break;
+	}
+	MenuRenumberItem(buf, _countof(buf), digit);
+	line(y, color, buf); y += lh;
+}
+swprintf_s(buf, 192, UiText(UiId::FreeCamStatus, L"    当前状态：%s"), FreeCamStateText());
+y = SurfWrapDesign(y, cHint, buf, MenuHintGap());
+footerNav();
+}
+
+bool FreeCamMenuKey(int digit);
+bool FreeCamMenuAdjust(int direction);
+
