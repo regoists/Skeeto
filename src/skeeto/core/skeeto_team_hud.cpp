@@ -7,6 +7,7 @@
 #include "skeeto_elim_persist.h"
 #include "skeeto_style.h"
 #include "skeeto_mission.h"
+#include "skeeto_netvars_bus_externs.h"
 #include <cstring>
 #include <cstdio>
 #include <cmath>
@@ -2955,5 +2956,464 @@ const wchar_t* TeamHudCapVerb(int cap, bool hanging) {
 	case kTeamCapCharger: return UiText(UiId::Text_c50ace51, L"被 Charger 带走");
 	case kTeamCapChargerPummel: return UiText(UiId::Text_484aed0e, L"被 Charger 殴打");
 	default: return UiText(UiId::Text_50a638e0, L"被特感控制");
+	}
+}
+
+// wave11 team bus leftovers
+#include "skeeto_memread.h"
+#include "skeeto_engine_helpers.h"
+#include "skeeto_glow_settings.h"
+#include "skeeto_survivor_glow_bus.h"
+#include "skeeto_team_world_hud_settings.h"
+#include "skeeto_netvars.h"
+#include "skeeto_no_corpse.h"
+
+// TeamHud — teammate cards / gather / name cache.
+// Game-thread gather. Paint reads slots. Closed: TeamHudEntityPaintWanted + total gate.
+// PlayerInfo cache is gather-local; never persist across map/entity lifetimes.
+// =============================================================================
+
+
+TeamHudSlot g_teamHudSlots[kTeamHudMax]{};
+TeamHudSlot g_teamHudLocal{};
+
+
+TeamHudNameCacheEntry g_teamHudNameCache[16]{};
+int g_teamHudNameCacheN = 0;
+
+// TeamHudGather already queries PlayerInfo while qualifying each survivor.
+// Reuse that snapshot for UID/name fill in the same gather pass instead of
+// calling the engine interface again for the same entity.  This cache is
+// game-thread owned, valid only for the current gather, and never persists
+// across map/entity lifetimes.
+PlayerInfo g_teamHudPlayerInfoCache[33]{};
+bool g_teamHudPlayerInfoValid[33]{};
+
+
+
+
+
+
+
+// L4D2: NUM_ENT_ENTRY_BITS=12 > mask 0xFFF, but only idx < MAX_EDICTS(2048) are networkable.
+// A handle is index | serial << 12. The index alone can name a different entity after
+// the slot is reused, so once IClientEntityList slot 4 (GetClientEntityFromHandle, one
+// by-value handle argument) is proven against a live handle, lookups also check the
+// serial. Until proven, or if it cannot be proven, the index-only behavior is kept.
+// Proof and serial lookup run only on the game/Paint thread; every other thread keeps the
+// index-only lookup and never touches this state. Unproven (0) retries every 250 ms;
+// rejected (-1) is final until g_entlist changes.
+int g_handleLookupState = 0; // 0 not yet proven, 1 proven, -1 rejected
+static DWORD g_handleLookupTryAt = 0;
+static void* g_handleLookupList = nullptr;
+static bool HandleLookupOnPaintThread() { return g_paintTid && GetCurrentThreadId() == g_paintTid; }
+
+static void* EntFromHandleSlot(int h) {
+	using Fn = void*(__thiscall*)(void*, int);
+	return ((Fn)VGet(g_entlist, 4))(g_entlist, h);
+}
+
+// Game/Paint thread only. Needs a live local player for a real handle with a serial.
+static void HandleLookupProve() {
+	if (!g_entlist || !g_engine) return;
+	const DWORD now = GetTickCount();
+	if (g_handleLookupTryAt && now - g_handleLookupTryAt < 250u) return;
+	g_handleLookupTryAt = now;
+	if (!IfaceAlive(g_entlist) || !EngInGame() || EngDrawingLoading()) return;
+	const int local = EngLocal();
+	if (local <= 0 || local >= 2048) return;
+	void* e = EntGet(local);
+	if (!e || !EntReadable(e)) return;
+	using GetRef = const unsigned long*(__thiscall*)(void*);
+	auto getRef = (GetRef)VGet(e, 2); // IHandleEntity::GetRefEHandle
+	if (!getRef || !IsExec((void*)getRef)) return;
+	const unsigned long* ph = getRef(e);
+	int h = 0;
+	if (!ph || !EntRead(ph, 0, &h)) return;
+	if (h == 0 || h == -1 || (h & 0xFFF) != local || ((unsigned)h >> 12) == 0) return;
+	void* slot = VGet(g_entlist, 4);
+	if (!slot || !IsExec(slot)) { g_handleLookupState = -1; return; }
+	const bool ok = EntFromHandleSlot(h) == e
+		&& EntFromHandleSlot(h ^ 0x1000) == nullptr
+		&& EntFromHandleSlot(-1) == nullptr;
+	g_handleLookupState = ok ? 1 : -1;
+	Log("handle lookup: IClientEntityList slot 4 %s (local=%d handle=0x%X)",
+		ok ? "verified, serial check on" : "rejected, index-only kept", local, (unsigned)h);
+}
+
+// True when the serial-checked slot may be used on this call.
+bool HandleLookupUsable() {
+	if (!HandleLookupOnPaintThread()) return false;
+	if (g_handleLookupList != g_entlist) {
+		g_handleLookupList = g_entlist;
+		g_handleLookupState = 0;
+		g_handleLookupTryAt = 0;
+	}
+	if (g_handleLookupState == 0) HandleLookupProve();
+	return g_handleLookupState == 1;
+}
+
+void* EntFromHandle(int h) {
+	if (h == 0 || h == -1) return nullptr;
+	const int idx = h & 0xFFF;
+	if (idx <= 0 || idx >= 2048) return nullptr;
+	if (HandleLookupUsable()) return EntFromHandleSlot(h);
+	return EntGet(idx);
+}
+
+int EntIndexFromHandle(int h) {
+	if (h == 0 || h == -1) return 0;
+	const int idx = h & 0xFFF;
+	if (idx <= 0 || idx >= 2048) return 0;
+	if (HandleLookupUsable() && !EntFromHandleSlot(h)) return 0;
+	return idx;
+}
+
+
+
+
+
+
+
+
+
+bool WeaponEntIsHuntRifle(int wepIdx);
+
+
+
+using WeaponInfoFn = void*(__cdecl*)(unsigned short);
+static WeaponInfoFn g_weaponInfoFn = nullptr;
+
+void WeaponCapacityResolve() {
+	// Cold startup only. Current x86 client c0a8e1e...af1f: the native
+	// GetWeaponData entry may be detoured by other plugins. Its sibling getter
+	// still proves handle +9da and calls the same cdecl FileWeaponInfo lookup.
+	// Parse confirms clip_size at +160; never guess a GetMaxClip1 vtable slot.
+	uintptr_t getter[2]{}, parser[2]{};
+	const int g = CountPat("client.dll", "0F B7 81 DA 09 00 00 50 E8 ?? ?? ?? ?? 83 C4 04 05 A6 00 00 00 C2 04 00", getter, 2);
+	const int p = CountPat("client.dll", "68 ?? ?? ?? ?? 8B CF E8 ?? ?? ?? ?? 6A FF 68 ?? ?? ?? ?? 8B CF 89 86 60 01 00 00 E8 ?? ?? ?? ?? 89 86 64 01 00 00", parser, 2);
+	const char* key = nullptr; char text[16]{}; int relative = 0;
+	if (g == 1 && p == 1 && skmem::Copy(&key, (void*)(parser[0] + 1), sizeof(key))
+		&& skmem::CopyCStr(text, sizeof(text), key) && !strcmp(text, "clip_size")
+		&& skmem::Copy(&relative, (void*)(getter[0] + 9), sizeof(relative))) {
+		const uintptr_t lookup = getter[0] + 13 + relative;
+		const unsigned char expected[] = {0x55,0x8b,0xec,0x66,0x8b,0x45,0x08};
+		unsigned char body[sizeof(expected)]{};
+		if (skmem::Copy(body, (void*)lookup, sizeof(body)) && !memcmp(body, expected, sizeof(body)))
+			g_weaponInfoFn = (WeaponInfoFn)lookup;
+	}
+	Log("weapon capacity: native script lookup=%p; missing/invalid data uses vanilla fallback", (void*)g_weaponInfoFn);
+}
+
+// Weapon clip capacity sampling begin
+static bool WeaponHasDualPistols(void* weapon) {
+	uint8_t dual = 0;
+	return g_offHasDualWeapons >= 0 && EntRead(weapon, g_offHasDualWeapons, &dual) && dual != 0;
+}
+
+int WeaponClipCapacity(void* weapon, int kind) {
+	// Paint/CreateMove game thread, O(1): native table lookup + bounded reads.
+	// No IO, allocation, scan or per-entity cache; UI workers only see snapshots.
+	int capacity = 0;
+	// Existing ListenPump publishes host status independently of local options.
+	// Remote servers do not replicate script clip_size: preserve vanilla limits.
+	if (g_weaponInfoFn && g_listenHost.load(std::memory_order_relaxed)) {
+		void* info = nullptr; unsigned short handle = 0xffff;
+		if (!EntRead(weapon, 0x9da, &handle)) return TeamHudGunMaxClipKind(kind);
+		__try { info = g_weaponInfoFn(handle); }
+		__except (EXCEPTION_EXECUTE_HANDLER) {
+			g_weaponInfoFn = nullptr;
+			Log("weapon capacity: native lookup fault; disabled, using vanilla fallback");
+		}
+		if (!EntRead(info, 0x160, &capacity) || capacity < 1 || capacity > 65535) capacity = 0;
+	}
+	if (!capacity) capacity = TeamHudGunMaxClipKind(kind);
+	if (kind == TW_Pistol && WeaponHasDualPistols(weapon)) capacity *= 2;
+	return capacity;
+}
+// Weapon clip capacity sampling end
+
+bool WeaponEntHasDualPistols(int index) {
+	if (index <= 0 || index >= 2048) return false;
+	return WeaponHasDualPistols(EntGet(index));
+}
+
+int WepClipCapResolve(int wepIdx, int /*clip*/) {
+	if (wepIdx <= 0 || wepIdx >= 2048) return 0;
+	void* weapon = EntGet(wepIdx);
+	if (!EntReadable(weapon)) return 0;
+	const int kind = TeamHudWepKindCorrected(wepIdx, EntNetClassName(wepIdx));
+	return WeaponClipCapacity(weapon, kind);
+}
+
+
+
+
+// Prefer standalone vgui/hud/icon_* (weapon mods replace these).
+// If a material's $basetexture is the full iconsheet (512²), crop with mod_textures UV
+// — drawing UV 0–1 on a sheet is what caused the big+small "ghost" icons.
+
+
+
+
+
+
+// Contain-fit one icon into the cell. Never crop UV. Never use this on a full iconsheet.
+
+// Fit sprite tile into cell (contain). UV always vs vanilla 512 sheet grid — never trust GetTextureSize.
+
+
+
+
+
+
+// Never wipe+recreate when full: that leaked CreateNewTextureID calls in Paint and
+// matched "teamhud on > multiplayer play a while > crash" (solo sees fewer unique mats).
+HudMatCache g_hudMat[kHudMatMax]{};
+int g_hudMatN = 0;
+DWORD g_hudMatHealthAt = 0;
+int g_hudMatHealthCursor = 0;
+// SurfHudMat/SurfHudMatSize are called many times per rendered TeamHud frame.
+// A plain linear lookup therefore became progressively more expensive as new
+// weapon/mod materials accumulated across chapters. These direct-mapped hints
+// keep the common path O(1); collisions safely fall back to the bounded table.
+int g_hudMatNameHot[kHudMatMax]{}; // cache index + 1
+int g_hudMatIdHot[kHudMatMax]{};   // cache index + 1
+
+static unsigned HudMatNameHash(const char* s) {
+	unsigned h = 2166136261u;
+	for (; s && *s; ++s) {
+		unsigned char c = (unsigned char)*s;
+		if (c >= 'A' && c <= 'Z') c = (unsigned char)(c - 'A' + 'a');
+		h = (h ^ c) * 16777619u;
+	}
+	return h;
+}
+
+
+// Crashguard: verified x86 startup patches, immutable launch choices, explicit diagnostics.
+// Binary constants stay valid without this DLL. The temporary index-init detour removes
+// itself on its first native call; never resize a live GPU buffer or patch from Event/recv.
+int g_teamHudSetCached = 0; // 0 unknown, 1 L4D1 vanilla, 2 L4D2
+char g_teamHudSetMap[64]{};
+bool g_teamHudSetLogged = false;
+bool g_teamHudNameVoted = false;
+ModelNameCacheEntry g_modelNameCache[32]{};
+int g_modelNameCacheN = 0;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+const char* WeaponEntModelNameDirect(int wepIdx) {
+	if (wepIdx <= 0 || wepIdx >= 2048 || g_offModelIndex < 0 || g_offModelIndex > 0x4000) return nullptr;
+	void* wep = EntGet(wepIdx);
+	if (!EntReadable(wep)) return nullptr;
+	int* pm = (int*)((uint8_t*)wep + g_offModelIndex);
+	if (!PtrCommitted(pm) || *pm <= 0) return nullptr;
+	return TeamHudModelNameInner(*pm, true);
+}
+
+bool ModelPathIsHuntRifle(const char* model) {
+	if (!model || !model[0]) return false;
+	return TeamHudCnIHas(model, "huntingrifle")
+		|| TeamHudCnIHas(model, "hunting_rifle")
+		|| TeamHudCnIHas(model, "sniper_hunting")
+		|| TeamHudCnIHas(model, "mini14")
+		|| TeamHudCnIHas(model, "w_sniper_mini");
+}
+
+static bool LocalViewModelIsHuntRifle(void* me) {
+	if (!me || !EntReadable(me) || g_offViewModel < 0 || g_offViewModel > 0x4000) return false;
+	int* ph = (int*)((uint8_t*)me + g_offViewModel);
+	if (!PtrCommitted(ph)) return false;
+	const int idx = EntIndexFromHandle(*ph);
+	if (idx <= 0 || idx >= 2048) return false;
+	return ModelPathIsHuntRifle(WeaponEntModelNameDirect(idx));
+}
+
+bool WeaponEntIsHuntRifle(int wepIdx) {
+	if (wepIdx <= 0 || wepIdx >= 2048) return false;
+	if (TeamHudLocalIsSpectating()) return false;
+	const char* cn = EntNetClassName(wepIdx);
+	if (TeamHudIsHuntRifle(cn)) return true;
+	if (ModelPathIsHuntRifle(WeaponEntModelNameDirect(wepIdx))) return true;
+	const int local = EngLocal();
+	if (local <= 0) return false;
+	void* me = EntGet(local);
+	if (!EntReadable(me) || g_offActiveWeapon < 0 || g_offActiveWeapon > 0x4000) return false;
+	int* ph = (int*)((uint8_t*)me + g_offActiveWeapon);
+	if (!PtrCommitted(ph)) return false;
+	const int h = *ph;
+	const int active = EntIndexFromHandle(h);
+	if (active != wepIdx) return false;
+	return LocalViewModelIsHuntRifle(me);
+}
+
+
+
+
+
+
+DWORD g_teamHudGatherPaintAt = 0;
+
+TeamHudGearCache g_teamHudGearCache[33]{};
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+static void __fastcall Hooked_SurvivorGetGlowColor(void* ecx, void*,
+	float* r, float* g, float* b, float* a) {
+	if (g_origSurvivorGetGlowColor)
+		g_origSurvivorGetGlowColor(ecx, r, g, b, a);
+	if (!ecx || !r || !g || !b || !a || g_worldHudRealism || !SkeetoFeaturesOn()) return;
+	for (int i = 0; i < kTeamHudMax; ++i) {
+		if (g_survivorGlowHookEnt[i] != ecx) continue;
+		const int color = g_survivorGlowHookColor[i];
+		if (color >= 0) {
+			*r = (float)(color & 0xFF) / 255.f;
+			*g = (float)((color >> 8) & 0xFF) / 255.f;
+			*b = (float)((color >> 16) & 0xFF) / 255.f;
+		}
+		// The stock function keeps each survivor glow registered and expresses its
+		// LOS/distance/state fade through alpha. Reusing this existing callback is
+		// constant work and avoids entity writes or rebuilding CGlowProperty.
+		if (g_optSurvivorGlowAlways)
+			*a = 1.f;
+		return;
+	}
+}
+
+bool SurvivorGlowUnhook() {
+	memset(g_survivorGlowHookEnt, 0, sizeof(g_survivorGlowHookEnt));
+	memset(g_survivorGlowHookColor, 0, sizeof(g_survivorGlowHookColor));
+	bool restored = false;
+	if (g_survivorGlowVtable && g_origSurvivorGetGlowColor) {
+		void** slot = &g_survivorGlowVtable[kSurvivorGetGlowColorVmt];
+		if (PtrCommitted(slot) && *slot == (void*)&Hooked_SurvivorGetGlowColor)
+			restored = VtProtectWrite(slot, (void*)g_origSurvivorGetGlowColor, nullptr);
+	}
+	// If another module chained after us, keep the trampoline alive; our empty
+	// cache makes the callback a transparent pass-through until that chain leaves.
+	if (restored || !g_survivorGlowVtable || !PtrCommitted(g_survivorGlowVtable)) {
+		g_survivorGlowVtable = nullptr;
+		g_origSurvivorGetGlowColor = nullptr;
+		return true;
+	}
+	return false;
+}
+
+bool SurvivorGlowEnsureHook(void* e) {
+	if (!e || !EntReadable(e)) return false;
+	void** vt = *(void***)e;
+	if (!vt || !PtrCommitted(&vt[kSurvivorGetGlowColorVmt])) return false;
+	if (g_survivorGlowVtable == vt && g_origSurvivorGetGlowColor) return true;
+	if (!SurvivorGlowUnhook()) return false;
+	void* original = vt[kSurvivorGetGlowColorVmt];
+	if (!original || !IsExec(original)) return false;
+	void* prev = nullptr;
+	if (!VtProtectWrite(&vt[kSurvivorGetGlowColorVmt], (void*)&Hooked_SurvivorGetGlowColor, &prev))
+		return false;
+	if (!prev || !IsExec(prev) || prev == (void*)&Hooked_SurvivorGetGlowColor) {
+		VtProtectWrite(&vt[kSurvivorGetGlowColorVmt], original, nullptr);
+		return false;
+	}
+	g_survivorGlowVtable = vt;
+	g_origSurvivorGetGlowColor = (SurvivorGetGlowColorFn)prev;
+	Log("survivor glow color hook installed vt=%p orig=%p slot=%d", vt, prev, kSurvivorGetGlowColorVmt);
+	return true;
+}
+
+void SurvivorGlowConfigChanged() {
+	g_survivorGlowNextAt = 0;
+	if (!SurvivorGlowWanted()) SurvivorGlowUnhook();
+	// Renderer Cvars are owned only while Skeeto is actively providing survivor
+	// glow behavior. Dropping the last custom color/always-on option restores the
+	// exact values captured before Skeeto touched them.
+	ClientUxApplyForceCvars(true);
+}
+
+void SurvivorGlowTick(bool force) {
+	static bool hookFailLogged = false;
+	// Other custom HUDs can enter the shared Paint block while survivor glow is
+	// untouched. With no requested colors and no installed hook, there is no
+	// state to clear or restore.
+	const bool wanted = SurvivorGlowWanted();
+	if (!wanted && !g_survivorGlowVtable && !g_origSurvivorGetGlowColor)
+		return;
+	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()
+		|| !g_engine || !EngInGame() || EngDrawingLoading() || g_worldHudRealism
+		|| !wanted) {
+		SurvivorGlowUnhook();
+		return;
+	}
+	const DWORD now = GetTickCount();
+	if (!force && g_survivorGlowNextAt && (LONG)(now - g_survivorGlowNextAt) < 0) return;
+	g_survivorGlowNextAt = now + 250;
+	void* first = nullptr;
+	for (int i = 0; i < kTeamHudMax; ++i) {
+		const TeamHudSlot& s = g_teamHudSlots[i];
+		if (!s.present || s.isLocal || s.dead || s.ent <= 0 || s.ent > 32
+			|| s.character < 0 || s.character >= kTeamHudCharMax) continue;
+		if (g_survivorGlowColor[s.character] < 0 && !g_optSurvivorGlowAlways) continue;
+		void* e = EntGet(s.ent);
+		if (!e || !EntReadable(e)) continue;
+		first = e;
+		break;
+	}
+	if (!first) {
+		SurvivorGlowUnhook();
+		hookFailLogged = false;
+		return;
+	}
+	if (!SurvivorGlowEnsureHook(first)) {
+		memset(g_survivorGlowHookEnt, 0, sizeof(g_survivorGlowHookEnt));
+		if (!hookFailLogged) {
+			hookFailLogged = true;
+			Log("WARN: survivor glow color hook install failed");
+		}
+		return;
+	}
+	hookFailLogged = false;
+	memset(g_survivorGlowHookEnt, 0, sizeof(g_survivorGlowHookEnt));
+	memset(g_survivorGlowHookColor, 0, sizeof(g_survivorGlowHookColor));
+	int out = 0;
+	for (int i = 0; i < kTeamHudMax && out < kTeamHudMax; ++i) {
+		const TeamHudSlot& s = g_teamHudSlots[i];
+		if (!s.present || s.isLocal || s.dead || s.ent <= 0 || s.ent > 32
+			|| s.character < 0 || s.character >= kTeamHudCharMax) continue;
+		const int color = g_survivorGlowColor[s.character];
+		if (color < 0 && !g_optSurvivorGlowAlways) continue;
+		void* e = EntGet(s.ent);
+		if (!e || !EntReadable(e)) continue;
+		g_survivorGlowHookEnt[out] = e;
+		g_survivorGlowHookColor[out] = color;
+		++out;
 	}
 }

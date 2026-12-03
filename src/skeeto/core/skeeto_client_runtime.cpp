@@ -138,6 +138,11 @@
 #include "skeeto_silent_si.h"
 #include "skeeto_supply_scan_hud.h"
 #include "skeeto_fire_gate_hud.h"
+#include "skeeto_catalog_precache.h"
+#include "skeeto_sound_volume_runtime.h"
+#include "skeeto_crash_guard_runtime.h"
+#include "skeeto_reload_progress.h"
+#include "skeeto_survivor_glow_bus.h"
 #include "skeeto_clientux_scan.h"
 #include "skeeto_career.h"
 #include "skeeto_workshop.h"
@@ -220,7 +225,7 @@
 #include "skeeto_viewmodel_runtime.h"
 static bool g_uiAutoEnglish = false;
 static bool g_uiLanguageReady = false;
-static bool CmdLineHasFlag(const char* flag);
+bool CmdLineHasFlag(const char* flag);
 int g_optCrashGuardCacheMb = 0;
 int g_optCrashGuardIndexCount = 0;
 bool g_optCacheOffload = false;
@@ -235,7 +240,7 @@ static void FastLoadGamePump();
 static void FastLoadBeginLocalReady(bool background);
 static const wchar_t* FastLoadStatusText();
 static bool FastLoadAttachFailed();
-static bool g_cacheOffloadLaunch = false;
+bool g_cacheOffloadLaunch = false;
 // Independent screen HUD; user-requested default ON, gated by the master option.
 // This HUD never starts a host or installs cache hooks.
 bool g_optCacheOffloadHud = true;
@@ -248,16 +253,8 @@ static int g_cacheHudFontTall = 0;
 static bool CacheOffloadHudWanted();
 static void CacheOffloadHudPaint();
 std::atomic_bool g_cacheOffloadReportRequested{false};
-static void CacheOffloadGamePump();
-static void SkCmd_CacheStatus(int*);
-static void SkCmd_CacheReclaim(int*);
-static int CrashGuardNormalize(int value, bool cache);
-static void CrashGuardBootstrap();
-static void CrashGuardGamePump();
 static void MemProbeGamePump();
 static void SkCmd_MemProbe(int*);
-static void CrashGuardRestoreIndexEntry();
-static void SkCmd_CrashGuardStatus(int*);
 // g_uiLang -> skeeto_menu_shell_settings.*
 static void UiLanguagePump();
 void MenuShellLanguagePublish();
@@ -279,7 +276,7 @@ using GetFlagsFn = int(__thiscall*)(void*);
 #include "skeeto_fcvar_bits.h"
 
 int CountPat(const char* module, const char* pattern, uintptr_t* out, int maxOut);
-static bool BackgroundPtrInModule(const void* p, HMODULE mod);
+bool BackgroundPtrInModule(const void* p, HMODULE mod);
 
 std::atomic_bool g_ready{false};
 // Worker loop flag — cleared on process/DLL detach so we stop touching engine APIs during quit.
@@ -299,9 +296,9 @@ enum : int {
 static std::atomic<int> g_crashBc{kBcIdle};
 void CrashMark(int bc) { g_crashBc.store(bc, std::memory_order_relaxed); }
 DispatchParticleFn g_dispatch = nullptr;
-static PrecacheParticleFn g_precache = nullptr;
-static FindParticleFn g_findParticle = nullptr;
-static void* g_particleMgr = nullptr;
+PrecacheParticleFn g_precache = nullptr;
+FindParticleFn g_findParticle = nullptr;
+void* g_particleMgr = nullptr;
 // Optional extension of the engine particle manifest. The detour is
 // deliberately absent unless it was enabled before process startup.
 static ParticleManifestFn g_origSkeetoParticleManifest = nullptr;
@@ -421,8 +418,8 @@ std::atomic<DWORD> g_lastLocalGunImpactAt{0};
 // Particle names needed by the currently selected feedback styles. Rebuilt at
 // map load; never preload the entire DIY catalog merely because it was found.
 static constexpr int kPtWarmCap = 256;
-static char g_ptWarmName[kPtWarmCap][64]{};
-static int g_ptWarmCount = 0;
+char g_ptWarmName[kPtWarmCap][64]{};
+int g_ptWarmCount = 0;
 
 bool g_reachAnimSuppress = false;
 DWORD g_reachAnimHoldUntil = 0;
@@ -432,17 +429,17 @@ using LevelInitPreFn = void(__fastcall*)(void*, void*, const char*);
 using ServerLevelInitFn = bool(__fastcall*)(void*, void*, const char*, const char*, const char*, const char*, bool, bool);
 using ServerLevelShutdownFn = void(__fastcall*)(void*, void*);
 using EnginePaintFn = void(__fastcall*)(void*, void*, int);
-static void* g_baseClient = nullptr;
+void* g_baseClient = nullptr;
 void* g_engineVgui = nullptr;
 void* HudVguiPaintInterface() { return g_engineVgui; }
-static LevelInitPreFn g_origLevelInitPre = nullptr;
+LevelInitPreFn g_origLevelInitPre = nullptr;
 static void* g_hookLevelInitPre = nullptr;
 static bool g_levelInitHookLogged = false;
-static ServerLevelInitFn g_origServerLevelInit = nullptr;
-static ServerLevelShutdownFn g_origServerLevelShutdown = nullptr;
-static void* g_hookServerLevelInit = nullptr;
-static void* g_hookServerLevelShutdown = nullptr;
-static bool g_serverLevelHookLogged = false;
+ServerLevelInitFn g_origServerLevelInit = nullptr;
+ServerLevelShutdownFn g_origServerLevelShutdown = nullptr;
+void* g_hookServerLevelInit = nullptr;
+void* g_hookServerLevelShutdown = nullptr;
+bool g_serverLevelHookLogged = false;
 void EnsureServerGameHooks();
 static EnginePaintFn g_origEnginePaint = nullptr;
 static void* g_hookEnginePaint = nullptr;
@@ -521,12 +518,12 @@ static bool TankRockNoticeAnyLive();
 void TankRockNoticeOnAbilityUse(void* ev);
 void FinaleRescueHudClear();
 void FinaleRescueHudStart(const char* eventName);
-static void SurvivorGlowTick(bool force = false);
+
 void SurvivorGlowConfigChanged();
-static bool SurvivorGlowUnhook();
+
 static void AdrenHudPaint();
 void AdrenHudOnLocalUsed();
-static void ShoveHudPaint();
+
 
 
 void HazHudOnThrow(int kind, const float* land, float flightSec);
@@ -546,8 +543,8 @@ static void BackgroundRestoreOriginal();
 static void BackgroundClearHoldPlaceholder();
 static void BackgroundResetHoldBudget();
 void BackgroundApplyConfig();
-static void BackgroundSyncVolumeFromConVar();
-static void AudioMixerSyncFromConVars();
+void BackgroundSyncVolumeFromConVar();
+
 void AudioMixerPushConVars();
 int ConVarReadIntBounded(void* var, int lo, int hi);
 bool CvarPokeFloatValue(void* var, float v);
@@ -563,7 +560,7 @@ static void ClientUxBackItemsPump();
 void ConEcho(const char* s);
 static void RegisterSkeetoCvarCommands();
 
-static void WeaponCapacityResolve();
+void WeaponCapacityResolve();
 std::atomic<unsigned> g_campaignMapEpoch{1};
 std::atomic_bool g_campaignRoundReset{false};
 static void ClientUxApplyMapStableCvars();
@@ -572,29 +569,12 @@ static void MenuAdjustLocalDebugFootsteps(int delta);
 static void MenuOnVk(DWORD vk);
 static void MenuProcessKey(int digit);
 static void MenuPollPaintKeys();
-static void InstallMenuKeyEatOnce();
-static void InstallGunfireVolumeHook();
-static void InstallSoundVolumeInternalHook();
-static void InstallSoundStartVolumeHook();
+
+
+
+
 bool g_emitSoundOk = true; // IEngineSound::EmitSound (atten) usable
 int g_emitSoundIdx = 5;    // first EmitSound overload (L4D2 hl2sdk)
-using EngineSoundEmitFn = void(__thiscall*)(void*, void*, int, int, const char*,
-	float, float, int, int, const float*, const float*, void*, bool, float, int);
-static EngineSoundEmitFn g_origEngineSoundEmitLevel = nullptr;
-static EngineSoundEmitFn g_origEngineSoundEmitAtten = nullptr;
-static bool g_engineSoundHooked = false;
-static EngineSoundEmitFn g_origEngineSoundEmitInternal = nullptr;
-static std::atomic_bool g_engineSoundInternalHooked{false};
-static bool g_soundVolumeInternalFailed = false;
-static DWORD g_soundVolumeInternalRetryAt = 0;
-static uint8_t* g_soundVolumeInternalTarget = nullptr;
-static std::atomic_bool g_soundStartHooked{false};
-static bool g_soundStartFailed = false;
-static DWORD g_soundStartRetryAt = 0;
-static uint8_t* g_soundStartTarget = nullptr;
-static uint8_t* g_soundStartTrampoline = nullptr;
-static constexpr int kVmtEngineSoundEmitLevel = 5;
-static constexpr int kVmtEngineSoundEmitAtten = 6;
 
 // =============================================================================
 // Menu: IEngineVGui::Paint + ISurface (engine HUD draw). No Win32 menu HWND.
@@ -987,7 +967,7 @@ bool g_menuParked = false;
 // normal engine command path handles that binding; this timestamp is only a
 // deferred fallback for builds where IN_KeyEvent reports the binding but the
 // command callback is skipped by another input hook.
-static std::atomic<DWORD> g_menuBracketPendingAt{ 0 };
+std::atomic<DWORD> g_menuBracketPendingAt{ 0 };
 
 bool HudMenuPage(int page) {
 	return g_menuVisible && !g_menuParked && g_menuPage == page;
@@ -1310,13 +1290,11 @@ int g_survivorGlowSel = 0;
 // -1 means the game/other mods retain ownership of the corresponding RGB Cvars.
 int g_glowStateColor[kGlowStateCvarCount] = { -1, -1, -1, -1, -1 };
 int g_glowStateSel = 0;
-static DWORD g_survivorGlowNextAt = 0;
-static constexpr int kSurvivorGetGlowColorVmt = 239; // MSVC SDK: vtable byte offset 0x3BC
-using SurvivorGetGlowColorFn = void(__thiscall*)(void*, float*, float*, float*, float*);
-static SurvivorGetGlowColorFn g_origSurvivorGetGlowColor = nullptr;
-static void** g_survivorGlowVtable = nullptr;
-static void* g_survivorGlowHookEnt[kTeamHudMax]{};
-static int g_survivorGlowHookColor[kTeamHudMax]{};
+DWORD g_survivorGlowNextAt = 0;
+SurvivorGetGlowColorFn g_origSurvivorGetGlowColor = nullptr;
+void** g_survivorGlowVtable = nullptr;
+void* g_survivorGlowHookEnt[kTeamHudMax]{};
+int g_survivorGlowHookColor[kTeamHudMax]{};
 DWORD g_chargerChargeUntil[65]{}; // event-driven Level window; no entity polling
 int g_teamHudFont = 22;
 int g_teamHudSel = kTeamHudSelSelf; // 默认先挪自己的固定血条
@@ -1544,9 +1522,9 @@ bool g_optClientClankReload = false;  // mag drop on reload (Clank!)
 // client_*_volume matrix → skeeto_clientux_settings.*
 int g_soundVolumeMenuSel = 0; // category index across the mixer pages
 int g_soundVolumeAuxSel = -1; // hit / background / safe / last, or none
-static constexpr int kAudioMixerConVarCount = 21; // master + 17 categories + hit + safe + last-man music
-static void* g_audioMixerVars[kAudioMixerConVarCount]{};
-static DWORD g_audioMixerSyncAt = 0;
+constexpr int kAudioMixerConVarCount = 21; // master + 17 categories + hit + safe + last-man music
+void* g_audioMixerVars[kAudioMixerConVarCount]{};
+DWORD g_audioMixerSyncAt = 0;
 bool g_optSpotlightVision = false;    // client-only keyed omni dlight
 int g_spotlightBrightnessPct = 115;   // 20–200%; default brighter than v1
 int g_spotlightRadius = 350;           // Source units, 250–1200; GPU cost scales sharply with lit area
@@ -2420,7 +2398,7 @@ void BackgroundApplyConfig() {
 	BackgroundUseAssets();
 }
 
-static void BackgroundSyncVolumeFromConVar() {
+void BackgroundSyncVolumeFromConVar() {
 	if (!g_backgroundVolumeVar) return;
 	int volume = ConVarReadIntBounded(g_backgroundVolumeVar, 0, 100);
 	if (volume < 0 || volume > 100 || volume == g_backgroundVolume) return;
@@ -3644,7 +3622,7 @@ static void PurePolicyApply(bool lock, int eclipse, int pureMode, const char* mo
 	}
 }
 
-static void PurePolicyRecheck(const char* trigger) {
+void PurePolicyRecheck(const char* trigger) {
 	const char* mode = ReadMpGamemode();
 	g_worldHudRealism = mode && _stricmp(mode, "realism") == 0;
 	const bool listen = ListenIsHost();
@@ -4227,8 +4205,8 @@ static bool CfgOvSetById(const char* id, bool applyNow) {
 	return true;
 }
 
-static void MainUiConsumeExpertPending();
-static void MainUiQuickTestLoadoutLevelInit(const char* mapName);
+void MainUiConsumeExpertPending();
+void MainUiQuickTestLoadoutLevelInit(const char* mapName);
 static void MainUiQuickTestLoadoutPump();
 
 // =============================================================================
@@ -4280,279 +4258,6 @@ void StaggerHudResolveActivityFn() {
 // No Present/D3D, no rock-notice coupling.
 // Client/world damage numbers → skeeto_client_dmg_num.cpp
 
-static int ListenReadAirAccel() {
-	void* var = CvarFind("sv_airaccelerate");
-	if (!var) return -1;
-	int n = 0;
-	float f = 0.f;
-	if (!CvarReadPair(var, &n, &f)) return -1;
-	if (f > 0.5f && f < 100000.f) return (int)(f + 0.5f);
-	if (n > 0 && n < 100000) return n;
-	return -1;
-}
-
-const char* NormSoundSample(const char* relativePath) {
-	if (!relativePath || !relativePath[0]) return "";
-	if (!_strnicmp(relativePath, "sound/", 6))
-		return relativePath + 6;
-	return relativePath;
-}
-
-
-static void PtWarmEnqueue(const char* name, bool /*worldSpace*/) {
-	if (!name || !name[0] || g_ptWarmCount >= kPtWarmCap) return;
-	for (int i = 0; i < g_ptWarmCount; ++i) {
-		if (!_stricmp(g_ptWarmName[i], name))
-			return;
-	}
-	strncpy(g_ptWarmName[g_ptWarmCount], name, sizeof(g_ptWarmName[0]) - 1);
-	g_ptWarmName[g_ptWarmCount][sizeof(g_ptWarmName[0]) - 1] = 0;
-	++g_ptWarmCount;
-}
-
-static void PtWarmEnqueueFx(const DlcFx* fx) {
-	if (!fx || !fx->used) return;
-	if (fx->particle[0])
-		PtWarmEnqueue(fx->particle, fx->worldSpace);
-	for (int i = 0; i < fx->particleExtraCount; ++i) {
-		if (fx->particleExtra[i][0])
-			PtWarmEnqueue(fx->particleExtra[i], fx->worldSpace);
-	}
-}
-
-static void PtWarmEnqueueStyle(const DlcStyle* st) {
-	if (!st) return;
-	PtWarmEnqueueFx(&st->hit);
-	PtWarmEnqueueFx(&st->kill);
-	PtWarmEnqueueFx(&st->headshot);
-	PtWarmEnqueueFx(&st->melee);
-	for (int i = 1; i <= 11; ++i) {
-		if (st->streakSlot[i])
-			PtWarmEnqueueFx(&st->streak[i]);
-	}
-	for (int i = 0; i < st->namedCount; ++i)
-		PtWarmEnqueueFx(&st->named[i].fx);
-}
-
-static void PtWarmBuildSelected() {
-	g_ptWarmCount = 0;
-	static const char* kChannels[] = { "ci", "si", "ff", "fx" };
-	for (int i = 0; i < 4; ++i) {
-		const char* id = DlcGetSelected(kChannels[i]);
-		if (id && id[0] && _stricmp(id, "off"))
-			PtWarmEnqueueStyle(DlcFindStyle(id));
-	}
-
-	// These are the built-in fallbacks used by FireFX when the selected fx style
-	// does not override a named event. Only the enabled feature can emit them.
-	if (g_optKillFx) {
-		static const char* kKillFx[] = {
-			"skeet", "melee_skeet", "headshot_skeet",
-			"crown", "perfect_crown", "melee_crown",
-			"crit_text", "level", "tongue_cut",
-			nullptr
-		};
-		for (int i = 0; kKillFx[i]; ++i)
-			PtWarmEnqueue(kKillFx[i], true);
-	}
-}
-
-// Current selections > PrecacheParticleSystem. Call only on the game thread.
-// Preloading every discovered DIY style on every chapter was unnecessary map-edge
-// resource work and could populate the engine with assets the user never selected.
-static void PrecacheSelectedParticles(const char* reason) {
-	if (!g_precache || !IsExec((void*)g_precache)) {
-		Log("particle precache skip: PrecacheParticleSystem unavailable");
-		return;
-	}
-
-	PtWarmBuildSelected();
-
-	int done = 0;
-	int known = 0;
-	for (int i = 0; i < g_ptWarmCount; ++i) {
-		const char* name = g_ptWarmName[i];
-		if (!name[0]) continue;
-		// FindParticleSystem != usable this map. Necola still calls
-		// PrecacheParticleSystemOffset after a successful find; skipping it
-		// made combat Dispatch a no-op (queued=N precached=0 already-in-mgr=N).
-		if (g_findParticle && g_particleMgr && IsExec((void*)g_findParticle)
-			&& g_findParticle(g_particleMgr, name))
-			++known;
-		g_precache(name);
-		++done;
-	}
-	Log("particle precache (selected): reason=%s queued=%d precached=%d already-in-mgr=%d styles=%d",
-		reason ? reason : "?", g_ptWarmCount, done, known, DlcGetCatalog()->count);
-}
-
-// Shared with the main-menu Addons indicator. Game/Paint thread only; callers
-// own their cadence. Signature binding is process/module-once, then three small
-// guarded reads with no page queries, enumeration, allocation or engine calls.
-// Retail gameui.dll SHA256 321ec9b5... / timestamp 6A440E8A / x86:
-// BasePanel queues update_addon_paths/mission_reload before setting +0x2D0.
-// It may defer that work while connected; never force addon remounts in a map.
-static int NativeAddonsLoadState() {
-	static HMODULE checked = nullptr;
-	static void** baseSlot = nullptr;
-	static uintptr_t moduleEnd = 0;
-	const HMODULE module = GetModuleHandleA("gameui.dll");
-	if (!module) return -1;
-	__try {
-		if (module != checked) {
-			checked = module;
-			baseSlot = nullptr;
-			auto dos = (PIMAGE_DOS_HEADER)module;
-			auto nt = (PIMAGE_NT_HEADERS)((unsigned char*)module + dos->e_lfanew);
-			if (nt->FileHeader.Machine != IMAGE_FILE_MACHINE_I386) return -1;
-			moduleEnd = (uintptr_t)module + nt->OptionalHeader.SizeOfImage;
-			uintptr_t hits[2]{};
-			const char* pattern = "E8 ? ? ? ? 80 B8 D0 02 00 00 00 8B 8E F0 02 00 00 8B 11 8B 92 84 00 00 00 0F 94 C0 0F B6 C0 50 FF D2";
-			if (CountPat("gameui.dll", pattern, hits, 2) != 1) {
-				Log("addon completion state unavailable: unsupported GameUI signature");
-				return -1;
-			}
-			int relative = 0;
-			memcpy(&relative, (void*)(hits[0] + 1), 4);
-			const uintptr_t getter = hits[0] + 5 + relative;
-			if (!BackgroundPtrInModule((void*)getter, module)
-				|| !BackgroundPtrInModule((void*)(getter + 5), module) || !IsExec((void*)getter)
-				|| *(unsigned char*)getter != 0xA1 || *(unsigned char*)(getter + 5) != 0xC3) return -1;
-			uintptr_t slot = 0;
-			memcpy(&slot, (void*)(getter + 1), 4);
-			if (!BackgroundPtrInModule((void*)slot, module)
-				|| !BackgroundPtrInModule((void*)(slot + 3), module)) return -1;
-			baseSlot = (void**)slot;
-		}
-		void* base = nullptr;
-		void* vtable = nullptr;
-		unsigned char complete = 0;
-		if (!baseSlot || !skmem::Copy(&base, baseSlot, sizeof(base)) || !base) return -1;
-		if (!skmem::Copy(&vtable, base, sizeof(vtable))
-			|| (uintptr_t)vtable < (uintptr_t)module || (uintptr_t)vtable >= moduleEnd) return -1;
-		if (!skmem::Copy(&complete, (const unsigned char*)base + 0x2D0, sizeof(complete)) || complete > 1) return -1;
-		return complete ? 0 : 1;
-	} __except (skmem::FaultFilter(GetExceptionCode(), GetExceptionInformation())) {
-		skmem::NoteFault((uintptr_t)_ReturnAddress());
-		baseSlot = nullptr;
-		return -1;
-	}
-}
-
-static bool g_feedbackCatalogRecoveryDone = false;
-static bool g_feedbackCatalogRecoveryRunning = false;
-static DWORD g_feedbackCatalogReadAt = 0;
-static int g_feedbackCatalogMountState = -1;
-
-static void FeedbackCatalogPump() {
-	const bool menu = g_engine && !g_paintConnected.load(std::memory_order_relaxed)
-		&& !g_paintInGame.load(std::memory_order_relaxed) && !g_paintLoading.load(std::memory_order_relaxed);
-	const bool ingameReady = g_paintInGame.load(std::memory_order_relaxed)
-		&& !g_paintLoading.load(std::memory_order_relaxed)
-		&& !g_mapEnterGameThreadResetPending.load(std::memory_order_acquire);
-
-	if (!SkeetoFeaturesOn()) {
-		if (g_feedbackCatalogRecoveryRunning) DlcCatalogRecoveryCancel();
-		g_feedbackCatalogRecoveryRunning = false;
-		g_feedbackCatalogRecoveryDone = false;
-		g_feedbackCatalogReadAt = 0;
-		g_feedbackCatalogMountState = -1;
-		// Features off: menu may still list loose or already-mounted styles.
-		if (menu && (!DlcEngineGlobTried() || DlcGetCatalog()->count <= 0 || DlcStyleLimitPending())) {
-			if (DlcEnsureCatalog(g_gameL4d2Dir, true))
-				Log("catalog ready (Paint) styles=%d GAME=%d ms=%d", DlcGetCatalog()->count,
-					DlcLastEngineJsonCount(), DlcLastReloadMs());
-		} else if (!DlcEngineGlobTried() || DlcGetCatalog()->count <= 0) {
-			DlcEnsureCatalog(g_gameL4d2Dir, false);
-		}
-		return;
-	}
-
-	DlcEnsureCatalog(g_gameL4d2Dir, false);
-	if (g_paintLoading.load(std::memory_order_relaxed)
-		|| g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)
-		|| (!menu && !ingameReady)
-		|| (!menu && DlcStyleLimitPending())) {
-		if (g_feedbackCatalogRecoveryRunning) DlcCatalogRecoveryCancel();
-		g_feedbackCatalogRecoveryRunning = false;
-		g_feedbackCatalogReadAt = 0;
-		g_feedbackCatalogMountState = -1;
-		return;
-	}
-
-	const DWORD now = GetTickCount();
-	const bool sample = !g_feedbackCatalogReadAt || (LONG)(now - g_feedbackCatalogReadAt) >= 0;
-	if (sample) {
-		g_feedbackCatalogReadAt = now + 500u;
-		DlcNoteGameSearchPath();
-		if (g_optFeedbackWorkshopRecovery) {
-			const int previous = g_feedbackCatalogMountState;
-			g_feedbackCatalogMountState = NativeAddonsLoadState();
-			// Extra workshop pass only. Local addons do not wait on IconAddons.
-			// Completion queues update_addon_paths; wait one spaced sample so
-			// this Paint cannot enumerate the pre-command search path.
-			if (previous != 0 && g_feedbackCatalogMountState == 0) {
-				if (g_feedbackCatalogRecoveryRunning) {
-					DlcCatalogRecoveryCancel();
-					g_feedbackCatalogRecoveryRunning = false;
-				}
-				DlcAllowEngineGlobAgain();
-				return;
-			}
-		}
-	}
-
-	if (menu && !g_feedbackCatalogRecoveryRunning
-		&& (!DlcEngineGlobTried() || DlcStyleLimitPending())) {
-		if (DlcEnsureCatalog(g_gameL4d2Dir, true))
-			Log("catalog ready (Paint) styles=%d GAME=%d ms=%d", DlcGetCatalog()->count,
-				DlcLastEngineJsonCount(), DlcLastReloadMs());
-	}
-
-	const bool need = !DlcEngineGlobTried() || (menu && DlcStyleLimitPending());
-	if (!need && !g_feedbackCatalogRecoveryRunning) {
-		if (sample && DlcSelectedStyleMissing())
-			DlcOpenSelectedStyleFiles();
-		g_feedbackCatalogRecoveryDone = true;
-		return;
-	}
-
-	if (!g_feedbackCatalogRecoveryRunning) {
-		if (!sample) return;
-		if (!DlcEngineCatalogReady()) return;
-		if (!DlcCatalogRecoveryBegin()) {
-			const int opened = DlcOpenSelectedStyleFiles();
-			if (opened > 0 || DlcEngineGlobTried())
-				g_feedbackCatalogRecoveryDone = true;
-			if (opened > 0 && g_paintInGame.load(std::memory_order_relaxed))
-				PrecacheSelectedParticles("catalog-game-open");
-			Log("catalog GAME enumeration unavailable; open=%d styles=%d; selections retained",
-				opened, DlcGetCatalog()->count);
-			return;
-		}
-		g_feedbackCatalogRecoveryDone = false;
-		g_feedbackCatalogRecoveryRunning = true;
-		// Separate first enumeration and first JSON read into different Paints.
-		return;
-	}
-	const int result = DlcCatalogRecoveryPump();
-	if (result != 0) {
-		g_feedbackCatalogRecoveryRunning = false;
-		const int opened = (result == 1) ? DlcOpenSelectedStyleFiles() : 0;
-		if (result == 1 && DlcGetCatalog()->count <= 0 && !DlcEngineGlobTried()) {
-			g_feedbackCatalogReadAt = GetTickCount() + 500u;
-			Log("catalog GAME recovery empty; retry after addon paths settle");
-		} else {
-			g_feedbackCatalogRecoveryDone = true;
-			if (result == 1 && g_paintInGame.load(std::memory_order_relaxed)
-				&& (DlcLastEngineJsonCount() > 0 || opened > 0))
-				PrecacheSelectedParticles("catalog-game-recovery");
-			Log("catalog GAME recovery result=%d styles=%d GAME=%d open=%d cpuMs=%d; selections retained",
-				result, DlcGetCatalog()->count, DlcLastEngineJsonCount(), opened, DlcLastReloadMs());
-		}
-	}
-}
-
 bool VtProtectWrite(void** slot, void* neu, void** prevOut) {
 	if (!slot) return false;
 	DWORD old = 0;
@@ -4565,728 +4270,12 @@ bool VtProtectWrite(void** slot, void* neu, void** prevOut) {
 	return true;
 }
 
-static bool SoundSampleContains(const char* sample, const char* needle) {
-	if (!sample || !needle || !needle[0]) return false;
-	for (const char* p = sample; *p; ++p) {
-		const char* a = p;
-		const char* b = needle;
-		while (*a && *b && tolower((unsigned char)*a) == tolower((unsigned char)*b)) {
-			++a;
-			++b;
-		}
-		if (!*b) return true;
-	}
-	return false;
-}
-
-enum class SoundVolumeGroup : unsigned char {
-	None,
-	Gunfire,
-	WeaponHandling,
-	Melee,
-	Chainsaw,
-	Footsteps,
-	SurvivorVoice,
-	SpecialInfected,
-	CommonInfected,
-	Tank,
-	Witch,
-	Explosions,
-	Throwables,
-	Ambient,
-	Ui,
-	Vehicles,
-	Items,
-	ScriptCue,
-};
-
-static constexpr char SoundPathLower(char c) {
-	return c >= 'A' && c <= 'Z' ? (char)(c + ('a' - 'A')) : (c == '\\' ? '/' : c);
-}
-
-static constexpr bool SoundPathStartsWith(const char* sample, const char* prefix) {
-	if (!sample || !prefix) return false;
-	while (*prefix) {
-		if (!*sample || SoundPathLower(*sample) != SoundPathLower(*prefix)) return false;
-		++sample;
-		++prefix;
-	}
-	return true;
-}
-
-static constexpr bool SoundPathContains(const char* sample, const char* needle) {
-	if (!sample || !needle || !*needle) return false;
-	for (const char* p = sample; *p; ++p) {
-		const char* a = p;
-		const char* b = needle;
-		while (*a && *b && SoundPathLower(*a) == SoundPathLower(*b)) {
-			++a;
-			++b;
-		}
-		if (!*b) return true;
-	}
-	return false;
-}
-
-static constexpr bool SoundSourceControlPrefix(char c) {
-	return c == '*' || c == '#' || c == '!' || c == '@' || c == '>' || c == '<'
-		|| c == '^' || c == ')' || c == '}' || c == '$' || c == '?' || c == ' ' || c == '\t';
-}
-
-static constexpr const char* NormalizeSoundSample(const char* sample) {
-	if (!sample) return "";
-	while (*sample && SoundSourceControlPrefix(*sample)) ++sample;
-	return SoundPathStartsWith(sample, "sound/") ? sample + 6 : sample;
-}
-
-static constexpr bool IsKnownMeleeWeaponPath(const char* sample) {
-	return SoundPathStartsWith(sample, "weapons/melee/")
-		|| SoundPathStartsWith(sample, "weapons/axe/")
-		|| SoundPathStartsWith(sample, "weapons/bat/")
-		|| SoundPathStartsWith(sample, "weapons/baseball_bat/")
-		|| SoundPathStartsWith(sample, "weapons/cricket_bat/")
-		|| SoundPathStartsWith(sample, "weapons/cricketbat/")
-		|| SoundPathStartsWith(sample, "weapons/crowbar/")
-		|| SoundPathStartsWith(sample, "weapons/electric_guitar/")
-		|| SoundPathStartsWith(sample, "weapons/fireaxe/")
-		|| SoundPathStartsWith(sample, "weapons/frying_pan/")
-		|| SoundPathStartsWith(sample, "weapons/golf_club/")
-		|| SoundPathStartsWith(sample, "weapons/guitar/")
-		|| SoundPathStartsWith(sample, "weapons/katana/")
-		|| SoundPathStartsWith(sample, "weapons/knife/")
-		|| SoundPathStartsWith(sample, "weapons/machete/")
-		|| SoundPathStartsWith(sample, "weapons/pan/")
-		|| SoundPathStartsWith(sample, "weapons/pitchfork/")
-		|| SoundPathStartsWith(sample, "weapons/shovel/")
-		|| SoundPathStartsWith(sample, "weapons/tonfa/");
-}
-
-static constexpr bool IsThrowableWeaponPath(const char* sample) {
-	return SoundPathStartsWith(sample, "weapons/molotov/")
-		|| SoundPathStartsWith(sample, "weapons/pipe_bomb/")
-		|| SoundPathStartsWith(sample, "weapons/pipebomb/")
-		|| SoundPathStartsWith(sample, "weapons/vomitjar/")
-		|| SoundPathStartsWith(sample, "weapons/bile_jar/")
-		|| SoundPathStartsWith(sample, "weapons/bilejar/");
-}
-
-static constexpr bool IsExplosionPath(const char* sample) {
-	if (SoundPathStartsWith(sample, "weapons/explode/")
-		|| SoundPathStartsWith(sample, "ambient/explosions/"))
-		return true;
-	if (SoundPathContains(sample, "explod") || SoundPathContains(sample, "/blast"))
-		return true;
-	return false;
-}
-
-static constexpr bool IsVehiclePath(const char* sample) {
-	if (SoundPathStartsWith(sample, "vehicles/")
-		|| SoundPathStartsWith(sample, "npc/vehicles/"))
-		return true;
-	// Parish finale uses a C130; its loops often say propeller/c130, not helicopter.
-	return SoundPathContains(sample, "helicopter")
-		|| SoundPathContains(sample, "chopper")
-		|| SoundPathContains(sample, "c130")
-		|| SoundPathContains(sample, "propeller")
-		|| SoundPathContains(sample, "airplane")
-		|| SoundPathContains(sample, "aircraft")
-		|| SoundPathContains(sample, "rotor")
-		|| SoundPathContains(sample, "/boat")
-		|| SoundPathContains(sample, "ferry");
-}
-
-static constexpr bool IsSpecialInfectedPath(const char* sample) {
-	return SoundPathStartsWith(sample, "player/hunter/")
-		|| SoundPathStartsWith(sample, "player/smoker/")
-		|| SoundPathStartsWith(sample, "player/boomer/")
-		|| SoundPathStartsWith(sample, "player/charger/")
-		|| SoundPathStartsWith(sample, "player/jockey/")
-		|| SoundPathStartsWith(sample, "player/spitter/")
-		|| SoundPathStartsWith(sample, "player/pz/");
-}
-
-static constexpr SoundVolumeGroup ClassifySoundVolumeSample(const char* rawSample) {
-	const char* sample = NormalizeSoundSample(rawSample);
-	if (SoundPathStartsWith(sample, "emsc/")
-		|| SoundPathStartsWith(sample, "lasc/")
-		|| SoundPathStartsWith(sample, "weapons/spent_mags/"))
-		return SoundVolumeGroup::ScriptCue;
-	if (SoundPathStartsWith(sample, "player/footsteps/"))
-		return SoundVolumeGroup::Footsteps;
-	if (SoundPathStartsWith(sample, "player/survivor/voice/"))
-		return SoundVolumeGroup::SurvivorVoice;
-	// swing = whoosh / miss; hit = shove + melee flesh/world impact (vanilla shove lives here).
-	if (SoundPathStartsWith(sample, "player/survivor/swing/")
-		|| SoundPathStartsWith(sample, "player/survivor/hit/"))
-		return SoundVolumeGroup::Melee;
-	if (SoundPathStartsWith(sample, "weapons/chainsaw/"))
-		return SoundVolumeGroup::Chainsaw;
-	if (IsKnownMeleeWeaponPath(sample))
-		return SoundVolumeGroup::Melee;
-	if (IsThrowableWeaponPath(sample))
-		return SoundVolumeGroup::Throwables;
-	if (SoundPathStartsWith(sample, "weapons/")
-		&& (SoundPathContains(sample, "/gunfire/")
-			|| (SoundPathContains(sample, "/grenadefire/")
-				&& SoundPathContains(sample, "/grenade_launcher_fire"))
-			|| SoundPathContains(sample, "/50cal_shoot")
-			|| SoundPathContains(sample, "/minigun_shoot")))
-		return SoundVolumeGroup::Gunfire;
-	if (SoundPathStartsWith(sample, "weapons/")
-		&& (SoundPathContains(sample, "/gunother/")
-			|| SoundPathContains(sample, "/grenadeother/")
-			|| SoundPathContains(sample, "/clipempty_")))
-		return SoundVolumeGroup::WeaponHandling;
-	if (IsExplosionPath(sample))
-		return SoundVolumeGroup::Explosions;
-	if (SoundPathStartsWith(sample, "player/tank/")
-		|| SoundPathStartsWith(sample, "npc/tank/"))
-		return SoundVolumeGroup::Tank;
-	if (SoundPathStartsWith(sample, "npc/witch/"))
-		return SoundVolumeGroup::Witch;
-	if (IsSpecialInfectedPath(sample))
-		return SoundVolumeGroup::SpecialInfected;
-	if (SoundPathStartsWith(sample, "npc/infected/"))
-		return SoundVolumeGroup::CommonInfected;
-	if (IsVehiclePath(sample))
-		return SoundVolumeGroup::Vehicles;
-	if (SoundPathStartsWith(sample, "player/items/")
-		|| SoundPathStartsWith(sample, "items/"))
-		return SoundVolumeGroup::Items;
-	if (SoundPathStartsWith(sample, "ui/")
-		|| SoundPathStartsWith(sample, "buttons/"))
-		return SoundVolumeGroup::Ui;
-	if (SoundPathStartsWith(sample, "ambient/")
-		|| SoundPathStartsWith(sample, "doors/")
-		|| SoundPathStartsWith(sample, "physics/"))
-		return SoundVolumeGroup::Ambient;
-	return SoundVolumeGroup::None;
-}
-
-static_assert(ClassifySoundVolumeSample("weapons/rifle/gunfire/rifle_fire_1.wav") == SoundVolumeGroup::Gunfire,
-	"rifle fire must use the gunfire slider");
-static_assert(ClassifySoundVolumeSample("weapons/grenade_launcher/grenadefire/grenade_launcher_fire_1.wav") == SoundVolumeGroup::Gunfire,
-	"grenade launcher firing must use the gunfire slider");
-static_assert(ClassifySoundVolumeSample("weapons/grenade_launcher/grenadefire/grenade_launcher_explode_2.wav") == SoundVolumeGroup::Explosions,
-	"grenade explosions must use the explosion slider");
-static_assert(ClassifySoundVolumeSample("weapons/smg/gunother/smg_clipout_1.wav") == SoundVolumeGroup::WeaponHandling,
-	"reload and handling samples must use the handling slider");
-static_assert(ClassifySoundVolumeSample("weapons/melee/katana/katana_swing_miss1.wav") == SoundVolumeGroup::Melee,
-	"melee samples must use the melee slider");
-static_assert(ClassifySoundVolumeSample("weapons/chainsaw/chainsaw_start_1.wav") == SoundVolumeGroup::Chainsaw,
-	"chainsaw must use its own slider");
-static_assert(ClassifySoundVolumeSample("weapons/cricketbat/melee_cricket_bat_01.wav") == SoundVolumeGroup::Melee,
-	"the shipped cricket-bat directory must use the melee slider");
-static_assert(ClassifySoundVolumeSample("player/survivor/swing/Swish_WeaponSwing_Swipe6.wav") == SoundVolumeGroup::Melee,
-	"shared survivor melee swings must use the melee slider");
-static_assert(ClassifySoundVolumeSample("player/survivor/hit/rifle_swing_hit_infected1.wav") == SoundVolumeGroup::Melee,
-	"vanilla shove / survivor hit samples must use the melee slider");
-static_assert(ClassifySoundVolumeSample(")player/hunter/voice/attack/hunter_attackmix_01.wav") == SoundVolumeGroup::SpecialInfected,
-	"special-infected paths must use the special slider");
-static_assert(ClassifySoundVolumeSample("npc/witch/voice/attack/female_distantscream1.wav") == SoundVolumeGroup::Witch,
-	"witch paths must use the witch slider");
-static_assert(ClassifySoundVolumeSample("player/tank/voice/pain/tank_pain_01.wav") == SoundVolumeGroup::Tank,
-	"tank paths must use the tank slider");
-static_assert(ClassifySoundVolumeSample("npc/infected/action/rage/female/rage_68.wav") == SoundVolumeGroup::CommonInfected,
-	"common-infected paths must use the common slider");
-static_assert(ClassifySoundVolumeSample("player/survivor/voice/producer/thanks01.wav") == SoundVolumeGroup::SurvivorVoice,
-	"survivor speech must use the voice slider");
-static_assert(ClassifySoundVolumeSample("player/footsteps/concrete1.wav") == SoundVolumeGroup::Footsteps,
-	"footsteps must use the movement slider");
-static_assert(ClassifySoundVolumeSample("weapons/molotov/fire_loop_1.wav") == SoundVolumeGroup::Throwables,
-	"molotov samples must use the throwable slider");
-static_assert(ClassifySoundVolumeSample("weapons/pipe_bomb/beep.wav") == SoundVolumeGroup::Throwables,
-	"pipe bomb samples must use the throwable slider");
-static_assert(ClassifySoundVolumeSample("ambient/atmosphere/town_ambience.wav") == SoundVolumeGroup::Ambient,
-	"ambient samples must use the ambient slider");
-static_assert(ClassifySoundVolumeSample("ui/menu_click01.wav") == SoundVolumeGroup::Ui,
-	"ui samples must use the ui slider");
-static_assert(ClassifySoundVolumeSample("buttons/button14.wav") == SoundVolumeGroup::Ui,
-	"button samples must use the ui slider");
-static_assert(ClassifySoundVolumeSample("vehicles/helicopter_start.wav") == SoundVolumeGroup::Vehicles,
-	"vehicle samples must use the vehicle slider");
-static_assert(ClassifySoundVolumeSample("ambient/machines/c130_propeller_loop.wav") == SoundVolumeGroup::Vehicles,
-	"parish C130-style propeller loops must use the vehicle slider");
-static_assert(ClassifySoundVolumeSample("player/items/pain_pills/pills_deploy_1.wav") == SoundVolumeGroup::Items,
-	"item samples must use the item slider");
-static_assert(ClassifySoundVolumeSample("emsc/dryfire_rifle.mp3") == SoundVolumeGroup::ScriptCue,
-	"dry-fire cues must use the ammo cue slider");
-static_assert(ClassifySoundVolumeSample("lasc/click.mp3") == SoundVolumeGroup::ScriptCue,
-	"low-ammo clicks must use the ammo cue slider");
-static_assert(ClassifySoundVolumeSample("weapons/spent_mags/handguns/generic_mag1.wav") == SoundVolumeGroup::ScriptCue,
-	"magazine drops must use the ammo cue slider");
-static_assert(ClassifySoundVolumeSample("custom/server/alert.wav") == SoundVolumeGroup::None,
-	"unknown custom sounds must remain unchanged");
-
-int* SoundVolumePercentPtr(int menuSelection) {
-	switch (menuSelection) {
-	case 0: return &g_optClientGunfireVol;
-	case 1: return &g_optClientWeaponHandlingVol;
-	case 2: return &g_optClientMeleeVol;
-	case 3: return &g_optClientChainsawVol;
-	case 4: return &g_optClientFootstepVol;
-	case 5: return &g_optClientSurvivorVoiceVol;
-	case 6: return &g_optClientSpecialInfectedVol;
-	case 7: return &g_optClientCommonInfectedVol;
-	case 8: return &g_optClientTankVol;
-	case 9: return &g_optClientWitchVol;
-	case 10: return &g_optClientExplosionVol;
-	case 11: return &g_optClientThrowableVol;
-	case 12: return &g_optClientAmbientVol;
-	case 13: return &g_optClientUiVol;
-	case 14: return &g_optClientVehicleVol;
-	case 15: return &g_optClientItemVol;
-	case 16: return &g_optClientScriptCueVol;
-	default: return nullptr;
-	}
-}
-
-static int* AudioMixerPercentPtr(int index) {
-	if (index >= 1 && index <= kSoundVolumeSliderCount)
-		return SoundVolumePercentPtr(index - 1);
-	if (index == kSoundVolumeSliderCount + 1)
-		return &g_optSfxVol;
-	if (index == kSoundVolumeSliderCount + 2)
-		return SafeMusicVolumePtr();
-	if (index == kSoundVolumeSliderCount + 3) return LastMusicVolumePtr();
-	return nullptr;
-}
-
-void AudioMixerPushConVars() {
-	if (g_audioMixerVars[0])
-		CvarPokeFloatValue(g_audioMixerVars[0], g_optClientSoundVolume ? 1.f : 0.f);
-	for (int i = 1; i < kAudioMixerConVarCount; ++i) {
-		int* value = AudioMixerPercentPtr(i);
-		if (value && g_audioMixerVars[i])
-			CvarPokeFloatValue(g_audioMixerVars[i], (float)*value);
-	}
-}
-
-static void AudioMixerSyncFromConVars() {
-	const DWORD now = GetTickCount();
-	if (g_audioMixerSyncAt && (LONG)(now - g_audioMixerSyncAt) < 0) return;
-	g_audioMixerSyncAt = now + 100;
-	BackgroundSyncVolumeFromConVar();
-	bool changed = false;
-	if (g_audioMixerVars[0]) {
-		const int enabled = ConVarReadIntBounded(g_audioMixerVars[0], 0, 1);
-		if (enabled >= 0 && (enabled != 0) != g_optClientSoundVolume) {
-			g_optClientSoundVolume = enabled != 0;
-			changed = true;
-		}
-	}
-	for (int i = 1; i < kAudioMixerConVarCount; ++i) {
-		int* value = AudioMixerPercentPtr(i);
-		if (!value || !g_audioMixerVars[i]) continue;
-		const int volume = ConVarReadIntBounded(g_audioMixerVars[i], 0, 100);
-		if (volume >= 0 && volume != *value) {
-			*value = volume;
-			changed = true;
-		}
-	}
-	if (changed) {
-		g_settingsDirty = true;
-		g_settingsSaveAt = now + 800;
-	}
-}
-
-static bool SoundVolumesWanted() {
-	// Master off, or every slider at 100%, is the no-hook state.
-	if (!g_optClientSoundVolume) return false;
-	for (int i = 0; i < kSoundVolumeSliderCount; ++i) {
-		const int* value = SoundVolumePercentPtr(i);
-		if (value && *value != 100) return true;
-	}
-	return false;
-}
-
-static int SoundVolumePercent(SoundVolumeGroup group) {
-	switch (group) {
-	case SoundVolumeGroup::Gunfire: return g_optClientGunfireVol;
-	case SoundVolumeGroup::WeaponHandling: return g_optClientWeaponHandlingVol;
-	case SoundVolumeGroup::Melee: return g_optClientMeleeVol;
-	case SoundVolumeGroup::Chainsaw: return g_optClientChainsawVol;
-	case SoundVolumeGroup::Footsteps: return g_optClientFootstepVol;
-	case SoundVolumeGroup::SurvivorVoice: return g_optClientSurvivorVoiceVol;
-	case SoundVolumeGroup::SpecialInfected: return g_optClientSpecialInfectedVol;
-	case SoundVolumeGroup::CommonInfected: return g_optClientCommonInfectedVol;
-	case SoundVolumeGroup::Tank: return g_optClientTankVol;
-	case SoundVolumeGroup::Witch: return g_optClientWitchVol;
-	case SoundVolumeGroup::Explosions: return g_optClientExplosionVol;
-	case SoundVolumeGroup::Throwables: return g_optClientThrowableVol;
-	case SoundVolumeGroup::Ambient: return g_optClientAmbientVol;
-	case SoundVolumeGroup::Ui: return g_optClientUiVol;
-	case SoundVolumeGroup::Vehicles: return g_optClientVehicleVol;
-	case SoundVolumeGroup::Items: return g_optClientItemVol;
-	case SoundVolumeGroup::ScriptCue: return g_optClientScriptCueVol;
-	default: return 100;
-	}
-}
-
-static float ScaleClassifiedSoundVolume(const char* sample, float volume) {
-	// All sliders at 100% are the disabled state. The common sound path then
-	// avoids touching the sample string entirely.
-	if (!SoundVolumesWanted()) return volume;
-	const int pct = SoundVolumePercent(ClassifySoundVolumeSample(sample));
-	if (pct == 100) return volume;
-	float out = volume * ((float)pct / 100.f);
-	if (out < 0.f) out = 0.f;
-	if (out > 1.f) out = 1.f;
-	return out;
-}
-
-// Same IEngineSound EmitSound chain as gunfire volume. Idle-flashlight mute
-// scales that click to 0 on this path; gunfire keeps its own sample filter.
-static bool IdleFlashMuteActive() {
-	if (g_idleFlashMuteUntil && (LONG)(GetTickCount() - g_idleFlashMuteUntil) < 0)
-		return true;
-	// Engine can play the click while applying possession, before bot_player_replace.
-	return g_optClientIdleFlashlight && IdleFlashlightStateLive();
-}
-
-static bool IsFlashlightSample(const char* sample) {
-	// update/ overrides Off to items/flashlight2.wav; base pak used flashlight1.wav.
-	// Script names are Player.FlashlightOn/Off. One substring covers all of them.
-	return SoundSampleContains(sample, "flashlight");
-}
-
-static float ScaleEmitSoundVolume(int channel, const char* sample, float volume) {
-	(void)channel;
-	if (IdleFlashMuteActive() && IsFlashlightSample(sample))
-		return 0.f;
-	// Client EmitSound continues into the shared start. Scaling in both places
-	// would apply the slider twice. The start hook owns category volume once it
-	// is installed; this path remains the fallback when that signature misses.
-	if (g_soundStartHooked.load(std::memory_order_acquire))
-		return volume;
-	return ScaleClassifiedSoundVolume(sample, volume);
-}
-
-// CSfxTable::GetName is thiscall and returns with ret 8. A normal __thiscall
-// pointer would pop those 8 bytes twice. Prologue check is cmp [ecx+4], 0xFFFF.
-extern "C" void __declspec(naked) SkeetoCallSfxGetName(void* self, void* fn, char* buf, int len) {
-	__asm {
-		push ebp
-		mov ebp, esp
-		mov ecx, dword ptr [ebp + 8]
-		mov eax, dword ptr [ebp + 12]
-		push dword ptr [ebp + 20]
-		push dword ptr [ebp + 16]
-		call eax
-		pop ebp
-		ret
-	}
-}
-
-static bool SfxObjectName(void* sfx, char* buf, int cap) {
-	if (!sfx || !buf || cap < 2) return false;
-	buf[0] = 0;
-	__try {
-		void** vt = *(void***)sfx;
-		auto* code = (const uint8_t*)vt[0];
-		if (code[0] != 0x55 || code[1] != 0x8B || code[2] != 0xEC
-			|| code[3] != 0x81 || code[4] != 0x79 || code[5] != 0x04
-			|| code[6] != 0xFF || code[7] != 0xFF || code[8] != 0x00 || code[9] != 0x00)
-			return false;
-		SkeetoCallSfxGetName(sfx, (void*)code, buf, cap);
-		buf[cap - 1] = 0;
-		return buf[0] != 0;
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		buf[0] = 0;
-		return false;
-	}
-}
-
-// Latest gunfire path seen by S_StartSound. The hook only publishes the name.
-// Paint emits the layer. Seqlock avoids a torn path.
-static char g_gunFeelNoted[160]{};
-static std::atomic<unsigned> g_gunFeelNoteSeq{0};
-static std::atomic<DWORD> g_gunFeelNoteAt{0};
-char g_gunFeelTail[160]{};
-DWORD g_gunFeelTailAt = 0;
-int g_gunFeelTailPitch = 100;
-float g_gunFeelTailVol = 0.f;
-DWORD g_gunFeelWaitUntil = 0;
-DWORD g_gunFeelWaitSince = 0;
-
-void GunFeelStop() {
-	g_gunFeelWaitUntil = 0;
-	g_gunFeelTailAt = 0;
-	g_gunFeelTail[0] = 0;
-}
-
-static void GunFeelNoteGunfire(const char* name) {
-	if (!g_optGunFeel || !name || !name[0]) return;
-	const char* clean = NormalizeSoundSample(name);
-	if (!clean[0] || !_strnicmp(clean, "skeeto/", 7)) return;
-	if (ClassifySoundVolumeSample(clean) != SoundVolumeGroup::Gunfire) return;
-	const unsigned seq = g_gunFeelNoteSeq.load(std::memory_order_relaxed);
-	g_gunFeelNoteSeq.store(seq + 1, std::memory_order_release);
-	strncpy(g_gunFeelNoted, clean, sizeof(g_gunFeelNoted) - 1);
-	g_gunFeelNoted[sizeof(g_gunFeelNoted) - 1] = 0;
-	g_gunFeelNoteAt.store(GetTickCount(), std::memory_order_relaxed);
-	g_gunFeelNoteSeq.store(seq + 2, std::memory_order_release);
-}
-
-bool GunFeelCopyNoted(char* out, int cap, DWORD* atOut) {
-	if (!out || cap < 2) return false;
-	out[0] = 0;
-	if (atOut) *atOut = 0;
-	for (int attempt = 0; attempt < 2; ++attempt) {
-		const unsigned a = g_gunFeelNoteSeq.load(std::memory_order_acquire);
-		if (a & 1u) continue;
-		const DWORD at = g_gunFeelNoteAt.load(std::memory_order_relaxed);
-		strncpy(out, g_gunFeelNoted, cap - 1);
-		out[cap - 1] = 0;
-		const unsigned b = g_gunFeelNoteSeq.load(std::memory_order_acquire);
-		if (a == b && out[0] && at) {
-			if (atOut) *atOut = at;
-			return true;
-		}
-	}
-	return false;
-}
-
-// edi at S_StartSound entry is the channel params. +0x0C is CSfxTable*, +0x28 is volume.
-extern "C" void __cdecl SkeetoScaleSoundStartVolume(void* params) {
-	if (!params) return;
-	if (!SoundVolumesWanted() && !IdleFlashMuteActive() && !SafeMusicHookWanted()
-		&& !g_optGunFeel) return;
-	__try {
-		void* sfx = *(void**)((uint8_t*)params + 0x0C);
-		char name[0x104];
-		if (!SfxObjectName(sfx, name, (int)sizeof(name))) return;
-		float* volume = (float*)((uint8_t*)params + 0x28);
-		if (g_optGunFeel) GunFeelNoteGunfire(name);
-		if (SafeMusicReplaceStockSample(name)) {
-			*volume = 0.f;
-			return;
-		}
-		if (IdleFlashMuteActive() && IsFlashlightSample(name)) {
-			*volume = 0.f;
-			return;
-		}
-		if (SoundVolumesWanted())
-			*volume = ScaleClassifiedSoundVolume(name, *volume);
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-	}
-}
-
-static void __fastcall Hooked_EngineSoundEmitLevel(void* ecx, void* edx, void* filter,
-	int entIndex, int channel, const char* sample, float volume, float soundLevel,
-	int flags, int pitch, const float* origin, const float* direction,
-	void* origins, bool updatePositions, float soundTime, int speakerEntity) {
-	(void)edx;
-	const bool internal = g_engineSoundInternalHooked.load(std::memory_order_acquire);
-	const float vol = internal ? volume : ScaleEmitSoundVolume(channel, sample, volume);
-	if (vol <= 0.f && IdleFlashMuteActive() && IsFlashlightSample(sample))
-		return;
-	if (g_origEngineSoundEmitLevel && (void*)g_origEngineSoundEmitLevel != (void*)&Hooked_EngineSoundEmitLevel) {
-		g_origEngineSoundEmitLevel(ecx, filter, entIndex, channel, sample,
-			vol, soundLevel, flags, pitch,
-			origin, direction, origins, updatePositions, soundTime, speakerEntity);
-	}
-}
-
-static void __fastcall Hooked_EngineSoundEmitAtten(void* ecx, void* edx, void* filter,
-	int entIndex, int channel, const char* sample, float volume, float attenuation,
-	int flags, int pitch, const float* origin, const float* direction,
-	void* origins, bool updatePositions, float soundTime, int speakerEntity) {
-	(void)edx;
-	const bool internal = g_engineSoundInternalHooked.load(std::memory_order_acquire);
-	const float vol = internal ? volume : ScaleEmitSoundVolume(channel, sample, volume);
-	if (vol <= 0.f && IdleFlashMuteActive() && IsFlashlightSample(sample))
-		return;
-	if (g_origEngineSoundEmitAtten && (void*)g_origEngineSoundEmitAtten != (void*)&Hooked_EngineSoundEmitAtten) {
-		g_origEngineSoundEmitAtten(ecx, filter, entIndex, channel, sample,
-			vol, attenuation, flags, pitch,
-			origin, direction, origins, updatePositions, soundTime, speakerEntity);
-	}
-}
-
-static void __fastcall Hooked_EngineSoundEmitInternal(void* ecx, void* edx, void* filter,
-	int entIndex, int channel, const char* sample, float volume, float soundLevel,
-	int flags, int pitch, const float* origin, const float* direction,
-	void* origins, bool updatePositions, float soundTime, int speakerEntity) {
-	(void)edx;
-	const float vol = ScaleEmitSoundVolume(channel, sample, volume);
-	if (vol <= 0.f && IdleFlashMuteActive() && IsFlashlightSample(sample))
-		return;
-	EngineSoundEmitFn original = g_origEngineSoundEmitInternal;
-	if (original && (void*)original != (void*)&Hooked_EngineSoundEmitInternal) {
-		original(ecx, filter, entIndex, channel, sample,
-			vol, soundLevel, flags, pitch,
-			origin, direction, origins, updatePositions, soundTime, speakerEntity);
-	}
-}
-
-static void UninstallGunfireVolumeHook() {
-	if (!g_engineSoundHooked || SoundVolumesWanted() || g_optClientIdleFlashlight)
-		return;
-	if (!g_engineSound || !g_paintTid || GetCurrentThreadId() != g_paintTid)
-		return;
-	void** vt = *(void***)g_engineSound;
-	if (!vt) return;
-	// Only restore slots that still point at us. Another hook installed later stays.
-	if (vt[kVmtEngineSoundEmitLevel] == (void*)&Hooked_EngineSoundEmitLevel
-		&& g_origEngineSoundEmitLevel)
-		VtProtectWrite(&vt[kVmtEngineSoundEmitLevel], (void*)g_origEngineSoundEmitLevel, nullptr);
-	if (vt[kVmtEngineSoundEmitAtten] == (void*)&Hooked_EngineSoundEmitAtten
-		&& g_origEngineSoundEmitAtten)
-		VtProtectWrite(&vt[kVmtEngineSoundEmitAtten], (void*)g_origEngineSoundEmitAtten, nullptr);
-	g_engineSoundHooked = false;
-}
-
-static void InstallGunfireVolumeHook() {
-	// This VMT hook is the conservative fallback for engine builds where the
-	// validated EmitSoundInternal signature is unavailable.
-	if (g_engineSoundInternalHooked.load(std::memory_order_acquire)) return;
-	UninstallGunfireVolumeHook();
-	if (!g_engineSoundHooked && !SoundVolumesWanted() && !g_optClientIdleFlashlight)
-		return;
-	if (g_engineSoundHooked)
-		return;
-	// Hook installation is not frame-critical. If the interface/vtable is not
-	// ready yet, retry at a bounded cadence instead of repeating interface and
-	// executable-page validation (and potentially logging) on every Paint.
-	static DWORD s_retryAt = 0;
-	const DWORD now = GetTickCount();
-	if (s_retryAt && (LONG)(now - s_retryAt) < 0)
-		return;
-	auto retryLater = [&]() { s_retryAt = now + 1000u; };
-	if (!g_engineSound || !g_paintTid || GetCurrentThreadId() != g_paintTid) {
-		retryLater();
-		return;
-	}
-	void** vt = *(void***)g_engineSound;
-	if (!vt) {
-		retryLater();
-		return;
-	}
-	void* levelPrev = nullptr;
-	void* attenPrev = nullptr;
-	if (vt[kVmtEngineSoundEmitLevel] == (void*)&Hooked_EngineSoundEmitLevel) {
-		g_engineSoundHooked = true;
-		s_retryAt = 0;
-		return;
-	}
-	if (!IsExec(vt[kVmtEngineSoundEmitLevel]) || !IsExec(vt[kVmtEngineSoundEmitAtten])) {
-		Log("gunfire volume hook skipped: invalid EmitSound vtable level=%p atten=%p",
-			vt[kVmtEngineSoundEmitLevel], vt[kVmtEngineSoundEmitAtten]);
-		retryLater();
-		return;
-	}
-	if (!VtProtectWrite(&vt[kVmtEngineSoundEmitLevel], (void*)&Hooked_EngineSoundEmitLevel, &levelPrev)) {
-		retryLater();
-		return;
-	}
-	if (!VtProtectWrite(&vt[kVmtEngineSoundEmitAtten], (void*)&Hooked_EngineSoundEmitAtten, &attenPrev)) {
-		VtProtectWrite(&vt[kVmtEngineSoundEmitLevel], levelPrev, nullptr);
-		retryLater();
-		return;
-	}
-	if (!levelPrev || !attenPrev || levelPrev == (void*)&Hooked_EngineSoundEmitLevel
-		|| attenPrev == (void*)&Hooked_EngineSoundEmitAtten) {
-		Log("gunfire volume hook skipped: invalid original level=%p atten=%p", levelPrev, attenPrev);
-		VtProtectWrite(&vt[kVmtEngineSoundEmitLevel], levelPrev, nullptr);
-		VtProtectWrite(&vt[kVmtEngineSoundEmitAtten], attenPrev, nullptr);
-		retryLater();
-		return;
-	}
-	g_origEngineSoundEmitLevel = (EngineSoundEmitFn)levelPrev;
-	g_origEngineSoundEmitAtten = (EngineSoundEmitFn)attenPrev;
-	g_engineSoundHooked = true;
-	s_retryAt = 0;
-	Log("engine sound fallback hook installed: EmitSound VMT[%d,%d] volumeMix=%d idleFlashMute=%d",
-		kVmtEngineSoundEmitLevel, kVmtEngineSoundEmitAtten, SoundVolumesWanted() ? 1 : 0,
-		g_optClientIdleFlashlight ? 1 : 0);
-}
-
-// Necola eats 0–9 in IN_KeyEvent only while its menu is visible, then always
-// calls Original. Same rule: chain VMT[19] once from Paint, never heal, never
-// SaveSettings / ClientCmd inside the detour. Menu UI still uses Paint
-// GetAsyncKeyState (physical keys > rebound slot binds stay correct).
-using InKeyEventFn = int(__fastcall*)(void*, void*, int, int, const char*);
-static InKeyEventFn g_origInKeyEvent = nullptr;
-static void* g_hookInKeyEvent = nullptr;
-static bool g_inKeyEventHooked = false;
-static constexpr int kVmtInKeyEvent = 19;
-
-static bool MenuEatsButtonCode(int keynum) {
-	// Source ButtonCode_t (inputsystem): only menu-relevant keys. Never WASD.
-	if(g_menuPage==kMenuPagePluginPage && keynum==28)return true; // R refresh owns this key only on the plugin page.
-	if (keynum >= 1 && keynum <= 10) return true;   // KEY_0 .. KEY_9
-	if (keynum >= 37 && keynum <= 46) return true;  // KEY_PAD_0 .. KEY_PAD_9
-	if (keynum == 49 || keynum == 50) return true;  // pad minus / plus
-	if (keynum == 62 || keynum == 63) return true;  // KEY_MINUS / KEY_EQUAL
-	if (keynum == 70) return true;                  // KEY_ESCAPE
-	if (keynum == 53 && g_optForceMenuBind) return true; // KEY_LBRACKET `[`
-	if (keynum >= 88 && keynum <= 91) return true;  // arrows (page / HUD nudge)
-	return false;
-}
-
-static int __fastcall Hooked_InKeyEvent(void* ecx, void* edx, int eventcode, int keynum,
-	const char* pszCurrentBinding) {
-	(void)eventcode;
-	if (!g_optForceMenuBind && keynum == 53 && pszCurrentBinding
-		&& _stricmp(pszCurrentBinding, "skeeto_menu") == 0)
-		g_menuBracketPendingAt.store(GetTickCount(), std::memory_order_release);
-	if (g_menuVisible && !g_menuParked && MenuEatsButtonCode(keynum))
-		return 0;
-	if (skeeto_nav::Editing() && ((keynum >= 88 && keynum <= 91)
-		|| (!skeeto_nav::WorldHudEditing() && (keynum == 12 || keynum == 29))))
-		return 0;
-	if (skeeto_nav::RadarEditing() && ((keynum >= 88 && keynum <= 91)
-		|| keynum == 49 || keynum == 50 || keynum == 62 || keynum == 63 || keynum == 64 || keynum == 70 || keynum == 67
-		|| keynum == 28)) // arrows, size, Enter/Esc/Tab, R; no settings IO in the hook.
-		return 0;
-	if (g_origInKeyEvent && (void*)g_origInKeyEvent != g_hookInKeyEvent)
-		return g_origInKeyEvent(ecx, edx, eventcode, keynum, pszCurrentBinding);
-	// No valid orig: do not return 0 (that eats every key). Pass through.
-	return 1;
-}
-
-static void InstallMenuKeyEatOnce() {
-	if (g_inKeyEventHooked) return;
-	if (!g_paintTid || GetCurrentThreadId() != g_paintTid) return;
-	// A rejected vtable write retries at 1 Hz. Interface-not-ready still returns
-	// immediately so the first available client object is hooked on that Paint.
-	static DWORD retryAt = 0;
-	if (retryAt && (LONG)(GetTickCount() - retryAt) < 0) return;
-	void* bc = g_baseClient ? g_baseClient : GetIface("client.dll", "VClient016");
-	if (!bc) return;
-	g_baseClient = bc;
-	void** vt = *(void***)bc;
-	if (!vt) return;
-	if (!g_hookInKeyEvent)
-		g_hookInKeyEvent = (void*)&Hooked_InKeyEvent;
-	if (vt[kVmtInKeyEvent] == g_hookInKeyEvent) {
-		g_inKeyEventHooked = true;
-		return;
-	}
-	void* prev = nullptr;
-	if (!VtProtectWrite(&vt[kVmtInKeyEvent], g_hookInKeyEvent, &prev)) {
-		if (!retryAt) Log("IN_KeyEvent hook deferred: vtable protection failed");
-		retryAt = GetTickCount() + 1000u;
-		return;
-	}
-	retryAt = 0;
-	if (!prev || prev == g_hookInKeyEvent || !IsExec(prev)) {
-		g_origInKeyEvent = nullptr;
-		g_inKeyEventHooked = true;
-		Log("IN_KeyEvent skip orig=%p — unhandled keys return 1", prev);
-		return;
-	}
-	g_origInKeyEvent = (InKeyEventFn)prev;
-	g_inKeyEventHooked = true;
-	Log("IN_KeyEvent chained once orig=%p", prev);
-}
-
+// wave11 revert: level init + paint boundary back on bus
 // Do NOT hook LevelShutdown (exit dialog). Catalog is loaded once on the game thread
 // (Paint / first Ensure). LevelInit only registers particle *names* via
 // PrecacheParticleSystem (same as Necola) — FindParticleSystem is not enough.
 // Overlay / VTF: no warmup; r_screenoverlay at combat time is enough.
-static bool __fastcall Hooked_ServerLevelInit(void* ecx, void* edx,
+bool __fastcall Hooked_ServerLevelInit(void* ecx, void* edx,
 	const char* map, const char* ents, const char* oldLevel, const char* landmark,
 	bool loadGame, bool background) {
 	g_fastLoadLocalTransitionPending.store(false, std::memory_order_release);
@@ -5300,7 +4289,7 @@ static bool __fastcall Hooked_ServerLevelInit(void* ecx, void* edx,
 	return loaded;
 }
 
-static void __fastcall Hooked_ServerLevelShutdown(void* ecx, void* edx) {
+void __fastcall Hooked_ServerLevelShutdown(void* ecx, void* edx) {
 	g_fastLoadLocalLevel.store(false, std::memory_order_relaxed);
 	g_fastLoadLocalLevelEdge.store(true, std::memory_order_release);
 	g_fastLoadLocalTransitionPending.store(false, std::memory_order_release);
@@ -5353,7 +4342,7 @@ void EnsureServerGameHooks() {
 	}
 }
 
-static void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const char* mapName) {
+void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const char* mapName) {
 	if((skvpkexp::g_controller.enabled&1u) && GetCurrentThreadId()==skload::g_ownerThread.load(std::memory_order_relaxed))
 		skvpkexp::g_controller.SetMap(mapName);
 	g_campaignMapEpoch.fetch_add(1, std::memory_order_relaxed);
@@ -5434,6 +4423,7 @@ static void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const cha
 	g_xhairHideScene.store(true, std::memory_order_relaxed);
 }
 
+
 // Hide stock HUD in pieces. Never set WEAPONSELECTION / NEEDSUIT / PLAYERDEAD /
 // INVEHICLE / HIDEHUD_ALL — those make slot1–5 stop working.
 // Never poke HIDEHUD_MISCSTATUS — that also hides CHudMenu (SourceMod Admin Menu
@@ -5441,7 +4431,7 @@ static void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const cha
 static constexpr int kHideHudMask =
 	(1 << 3);   // HEALTH (legacy; no longer pinned — kept for restore of old sessions)
 // Remote-server only: defer vgui walks + entity HUD while pawn/observer settle after idle-swap.
-static void IdleSwapHudClearQuiet() {
+void IdleSwapHudClearQuiet() {
 	g_idleSwapHudQuietUntil = 0;
 }
 
@@ -5459,7 +4449,7 @@ bool IdleSwapHudQuietActive() {
 	return true;
 }
 
-static void IdleSwapHudBeginQuiet(const char* why, DWORD ms) {
+void IdleSwapHudBeginQuiet(const char* why, DWORD ms) {
 	if (!why || !ms || ListenIsHost()) return;
 	const DWORD now = GetTickCount();
 	const bool alreadyQuiet = g_idleSwapHudQuietUntil
@@ -5495,7 +4485,7 @@ void HudPostMissionQuietBegin(const char* why) {
 	Log("hud post-mission quiet on [%s]", why ? why : "?");
 }
 
-static void HudPostMissionQuietClear(const char* why) {
+void HudPostMissionQuietClear(const char* why) {
 	g_hudTransitionQuiet.store(false, std::memory_order_relaxed);
 	if (!g_hudPostMissionQuiet) return;
 	g_hudPostMissionQuiet = false;
@@ -5528,7 +4518,7 @@ bool IdleSwapDeferEntityHud(bool menuPreview) {
 }
 
 // In-game vgui apply (SetVisible hide/show). Must not use g_paintInGame — HudHideTick runs before PaintCacheLocalPawn updates it.
-static void PaintCacheLocalPawn() {
+void PaintCacheLocalPawn() {
 	const bool connected = g_engine && EngConnected();
 	const bool ingame = g_engine && EngInGame();
 	const bool loading = EngDrawingLoading();
@@ -5563,7 +4553,7 @@ static void PaintCacheLocalPawn() {
 	g_dbgIncap.store(incap, std::memory_order_relaxed);
 }
 
-static void PumpGameThreadMapEnterReset() {
+void PumpGameThreadMapEnterReset() {
 	const bool resetPending = g_mapEnterGameThreadResetPending.load(std::memory_order_acquire);
 	const bool cvarPending = g_mapEnterCvarReapplyPending.load(std::memory_order_acquire);
 	if (!resetPending && !cvarPending)
@@ -5596,7 +4586,7 @@ static void PumpGameThreadMapEnterReset() {
 	SktCvarFlushPins(false);
 }
 
-static void PumpBoundaryOverlayClear() {
+void PumpBoundaryOverlayClear() {
 	if (!g_overlayBoundaryClearPending.load(std::memory_order_acquire))
 		return;
 	// LevelInit/round_start may request this while the renderer is rebuilding.
@@ -5612,7 +4602,7 @@ static void PumpBoundaryOverlayClear() {
 		HitFeedbackClearOverlay();
 }
 
-static void ClientUxApplyMapStableCvars() {
+void ClientUxApplyMapStableCvars() {
 	if (!g_mapEnterCvarReapplyPending.load(std::memory_order_acquire))
 		return;
 	// Without early view, IsDrawingLoadingImage stays up until this freeze
@@ -5691,11 +4681,6 @@ struct PaintRenderProbeScope {
 	}
 };
 
-// Paint thread only. Defined with SurfFill. Destructor submits any open batch
-// on every return from this hook, including the early in-game-panel return.
-static void SktUiWatchScreen();
-static void SktUiPumpReload();
-static void SktUiReloadNoticePaint();
 // CPlayerLabel draws stock overhead IDs independently of CTargetID. Never park
 // its transient player labels: intercept only the validated class Paint slot.
 using WorldNamesStockPaintFn = void(__thiscall*)(void*);
@@ -5725,7 +4710,7 @@ static void __fastcall Hooked_WorldNamesStockPaint(void* self, void*) {
 		&& g_run.load(std::memory_order_relaxed)) { WorldNamesStockDrawTeam(self); return; }
 	if (g_worldNamesStockPaint) g_worldNamesStockPaint(self);
 }
-static void WorldNamesStockPaintTick() {
+void WorldNamesStockPaintTick() {
 	g_worldNamesStockSuppress = false;
 	g_worldNamesStockForce = false;
 	const bool wanted = TeamWorldNamesWanted() || NativeWorldNamesWanted();
@@ -5774,6 +4759,14 @@ static void WorldNamesStockPaintTick() {
 		&& !g_hudPostMissionQuiet && !IdleSwapHudQuietActive()
 		&& g_teamHudGatherPaintAt && GetTickCount() - g_teamHudGatherPaintAt <= 300u;
 }
+
+
+
+
+static void SktUiWatchScreen();
+static void SktUiPumpReload();
+static void SktUiReloadNoticePaint();
+static void ShoveHudPaint();
 
 struct SurfFillBatchScope {
 	~SurfFillBatchScope() { SurfFillFlush(); }
@@ -6489,7 +5482,7 @@ void ParrySoundRefreshList() {
 	Log("parry sound list n=%d", g_parrySoundCount);
 }
 
-static const char* ParrySoundDisplayName() {
+const char* ParrySoundDisplayName() {
 	const char* p = strrchr(g_parrySoundSelected, '/');
 	return (p && p[1]) ? p + 1 : g_parrySoundSelected;
 }
@@ -6609,7 +5602,7 @@ static bool BackgroundModuleSpan(HMODULE mod, uintptr_t* begin, uintptr_t* end) 
 	return *end > *begin;
 }
 
-static bool BackgroundPtrInModule(const void* p, HMODULE mod) {
+bool BackgroundPtrInModule(const void* p, HMODULE mod) {
 	uintptr_t begin = 0, end = 0;
 	return p && BackgroundModuleSpan(mod, &begin, &end)
 		&& (uintptr_t)p >= begin && (uintptr_t)p < end;
@@ -7422,740 +6415,6 @@ static constexpr int kDirHudFontPx = 24;
 unsigned long g_teamWorldFont = 0;
 
 // =============================================================================
-// TeamHud — teammate cards / gather / name cache.
-// Game-thread gather. Paint reads slots. Closed: TeamHudEntityPaintWanted + total gate.
-// PlayerInfo cache is gather-local; never persist across map/entity lifetimes.
-// =============================================================================
-
-
-TeamHudSlot g_teamHudSlots[kTeamHudMax]{};
-TeamHudSlot g_teamHudLocal{};
-
-
-TeamHudNameCacheEntry g_teamHudNameCache[16]{};
-int g_teamHudNameCacheN = 0;
-
-// TeamHudGather already queries PlayerInfo while qualifying each survivor.
-// Reuse that snapshot for UID/name fill in the same gather pass instead of
-// calling the engine interface again for the same entity.  This cache is
-// game-thread owned, valid only for the current gather, and never persists
-// across map/entity lifetimes.
-PlayerInfo g_teamHudPlayerInfoCache[33]{};
-bool g_teamHudPlayerInfoValid[33]{};
-
-
-
-
-
-
-
-// L4D2: NUM_ENT_ENTRY_BITS=12 > mask 0xFFF, but only idx < MAX_EDICTS(2048) are networkable.
-// A handle is index | serial << 12. The index alone can name a different entity after
-// the slot is reused, so once IClientEntityList slot 4 (GetClientEntityFromHandle, one
-// by-value handle argument) is proven against a live handle, lookups also check the
-// serial. Until proven, or if it cannot be proven, the index-only behavior is kept.
-// Proof and serial lookup run only on the game/Paint thread; every other thread keeps the
-// index-only lookup and never touches this state. Unproven (0) retries every 250 ms;
-// rejected (-1) is final until g_entlist changes.
-int g_handleLookupState = 0; // 0 not yet proven, 1 proven, -1 rejected
-static DWORD g_handleLookupTryAt = 0;
-static void* g_handleLookupList = nullptr;
-static bool HandleLookupOnPaintThread() { return g_paintTid && GetCurrentThreadId() == g_paintTid; }
-
-static void* EntFromHandleSlot(int h) {
-	using Fn = void*(__thiscall*)(void*, int);
-	return ((Fn)VGet(g_entlist, 4))(g_entlist, h);
-}
-
-// Game/Paint thread only. Needs a live local player for a real handle with a serial.
-static void HandleLookupProve() {
-	if (!g_entlist || !g_engine) return;
-	const DWORD now = GetTickCount();
-	if (g_handleLookupTryAt && now - g_handleLookupTryAt < 250u) return;
-	g_handleLookupTryAt = now;
-	if (!IfaceAlive(g_entlist) || !EngInGame() || EngDrawingLoading()) return;
-	const int local = EngLocal();
-	if (local <= 0 || local >= 2048) return;
-	void* e = EntGet(local);
-	if (!e || !EntReadable(e)) return;
-	using GetRef = const unsigned long*(__thiscall*)(void*);
-	auto getRef = (GetRef)VGet(e, 2); // IHandleEntity::GetRefEHandle
-	if (!getRef || !IsExec((void*)getRef)) return;
-	const unsigned long* ph = getRef(e);
-	int h = 0;
-	if (!ph || !EntRead(ph, 0, &h)) return;
-	if (h == 0 || h == -1 || (h & 0xFFF) != local || ((unsigned)h >> 12) == 0) return;
-	void* slot = VGet(g_entlist, 4);
-	if (!slot || !IsExec(slot)) { g_handleLookupState = -1; return; }
-	const bool ok = EntFromHandleSlot(h) == e
-		&& EntFromHandleSlot(h ^ 0x1000) == nullptr
-		&& EntFromHandleSlot(-1) == nullptr;
-	g_handleLookupState = ok ? 1 : -1;
-	Log("handle lookup: IClientEntityList slot 4 %s (local=%d handle=0x%X)",
-		ok ? "verified, serial check on" : "rejected, index-only kept", local, (unsigned)h);
-}
-
-// True when the serial-checked slot may be used on this call.
-bool HandleLookupUsable() {
-	if (!HandleLookupOnPaintThread()) return false;
-	if (g_handleLookupList != g_entlist) {
-		g_handleLookupList = g_entlist;
-		g_handleLookupState = 0;
-		g_handleLookupTryAt = 0;
-	}
-	if (g_handleLookupState == 0) HandleLookupProve();
-	return g_handleLookupState == 1;
-}
-
-void* EntFromHandle(int h) {
-	if (h == 0 || h == -1) return nullptr;
-	const int idx = h & 0xFFF;
-	if (idx <= 0 || idx >= 2048) return nullptr;
-	if (HandleLookupUsable()) return EntFromHandleSlot(h);
-	return EntGet(idx);
-}
-
-int EntIndexFromHandle(int h) {
-	if (h == 0 || h == -1) return 0;
-	const int idx = h & 0xFFF;
-	if (idx <= 0 || idx >= 2048) return 0;
-	if (HandleLookupUsable() && !EntFromHandleSlot(h)) return 0;
-	return idx;
-}
-
-
-
-
-
-
-
-
-
-bool WeaponEntIsHuntRifle(int wepIdx);
-
-
-
-using WeaponInfoFn = void*(__cdecl*)(unsigned short);
-static WeaponInfoFn g_weaponInfoFn = nullptr;
-
-static void WeaponCapacityResolve() {
-	// Cold startup only. Current x86 client c0a8e1e...af1f: the native
-	// GetWeaponData entry may be detoured by other plugins. Its sibling getter
-	// still proves handle +9da and calls the same cdecl FileWeaponInfo lookup.
-	// Parse confirms clip_size at +160; never guess a GetMaxClip1 vtable slot.
-	uintptr_t getter[2]{}, parser[2]{};
-	const int g = CountPat("client.dll", "0F B7 81 DA 09 00 00 50 E8 ?? ?? ?? ?? 83 C4 04 05 A6 00 00 00 C2 04 00", getter, 2);
-	const int p = CountPat("client.dll", "68 ?? ?? ?? ?? 8B CF E8 ?? ?? ?? ?? 6A FF 68 ?? ?? ?? ?? 8B CF 89 86 60 01 00 00 E8 ?? ?? ?? ?? 89 86 64 01 00 00", parser, 2);
-	const char* key = nullptr; char text[16]{}; int relative = 0;
-	if (g == 1 && p == 1 && skmem::Copy(&key, (void*)(parser[0] + 1), sizeof(key))
-		&& skmem::CopyCStr(text, sizeof(text), key) && !strcmp(text, "clip_size")
-		&& skmem::Copy(&relative, (void*)(getter[0] + 9), sizeof(relative))) {
-		const uintptr_t lookup = getter[0] + 13 + relative;
-		const unsigned char expected[] = {0x55,0x8b,0xec,0x66,0x8b,0x45,0x08};
-		unsigned char body[sizeof(expected)]{};
-		if (skmem::Copy(body, (void*)lookup, sizeof(body)) && !memcmp(body, expected, sizeof(body)))
-			g_weaponInfoFn = (WeaponInfoFn)lookup;
-	}
-	Log("weapon capacity: native script lookup=%p; missing/invalid data uses vanilla fallback", (void*)g_weaponInfoFn);
-}
-
-// Weapon clip capacity sampling begin
-static bool WeaponHasDualPistols(void* weapon) {
-	uint8_t dual = 0;
-	return g_offHasDualWeapons >= 0 && EntRead(weapon, g_offHasDualWeapons, &dual) && dual != 0;
-}
-
-int WeaponClipCapacity(void* weapon, int kind) {
-	// Paint/CreateMove game thread, O(1): native table lookup + bounded reads.
-	// No IO, allocation, scan or per-entity cache; UI workers only see snapshots.
-	int capacity = 0;
-	// Existing ListenPump publishes host status independently of local options.
-	// Remote servers do not replicate script clip_size: preserve vanilla limits.
-	if (g_weaponInfoFn && g_listenHost.load(std::memory_order_relaxed)) {
-		void* info = nullptr; unsigned short handle = 0xffff;
-		if (!EntRead(weapon, 0x9da, &handle)) return TeamHudGunMaxClipKind(kind);
-		__try { info = g_weaponInfoFn(handle); }
-		__except (EXCEPTION_EXECUTE_HANDLER) {
-			g_weaponInfoFn = nullptr;
-			Log("weapon capacity: native lookup fault; disabled, using vanilla fallback");
-		}
-		if (!EntRead(info, 0x160, &capacity) || capacity < 1 || capacity > 65535) capacity = 0;
-	}
-	if (!capacity) capacity = TeamHudGunMaxClipKind(kind);
-	if (kind == TW_Pistol && WeaponHasDualPistols(weapon)) capacity *= 2;
-	return capacity;
-}
-// Weapon clip capacity sampling end
-
-bool WeaponEntHasDualPistols(int index) {
-	if (index <= 0 || index >= 2048) return false;
-	return WeaponHasDualPistols(EntGet(index));
-}
-
-int WepClipCapResolve(int wepIdx, int /*clip*/) {
-	if (wepIdx <= 0 || wepIdx >= 2048) return 0;
-	void* weapon = EntGet(wepIdx);
-	if (!EntReadable(weapon)) return 0;
-	const int kind = TeamHudWepKindCorrected(wepIdx, EntNetClassName(wepIdx));
-	return WeaponClipCapacity(weapon, kind);
-}
-
-
-
-
-// Prefer standalone vgui/hud/icon_* (weapon mods replace these).
-// If a material's $basetexture is the full iconsheet (512²), crop with mod_textures UV
-// — drawing UV 0–1 on a sheet is what caused the big+small "ghost" icons.
-
-
-
-
-
-
-// Contain-fit one icon into the cell. Never crop UV. Never use this on a full iconsheet.
-
-// Fit sprite tile into cell (contain). UV always vs vanilla 512 sheet grid — never trust GetTextureSize.
-
-
-
-
-
-
-// Never wipe+recreate when full: that leaked CreateNewTextureID calls in Paint and
-// matched "teamhud on > multiplayer play a while > crash" (solo sees fewer unique mats).
-HudMatCache g_hudMat[kHudMatMax]{};
-int g_hudMatN = 0;
-DWORD g_hudMatHealthAt = 0;
-int g_hudMatHealthCursor = 0;
-// SurfHudMat/SurfHudMatSize are called many times per rendered TeamHud frame.
-// A plain linear lookup therefore became progressively more expensive as new
-// weapon/mod materials accumulated across chapters. These direct-mapped hints
-// keep the common path O(1); collisions safely fall back to the bounded table.
-int g_hudMatNameHot[kHudMatMax]{}; // cache index + 1
-int g_hudMatIdHot[kHudMatMax]{};   // cache index + 1
-
-static unsigned HudMatNameHash(const char* s) {
-	unsigned h = 2166136261u;
-	for (; s && *s; ++s) {
-		unsigned char c = (unsigned char)*s;
-		if (c >= 'A' && c <= 'Z') c = (unsigned char)(c - 'A' + 'a');
-		h = (h ^ c) * 16777619u;
-	}
-	return h;
-}
-
-
-// Crashguard: verified x86 startup patches, immutable launch choices, explicit diagnostics.
-// Binary constants stay valid without this DLL. The temporary index-init detour removes
-// itself on its first native call; never resize a live GPU buffer or patch from Event/recv.
-struct CrashGuardPatch {
-	void* address;
-	unsigned char before[8], after[8];
-	size_t length;
-	DWORD protection;
-	bool writable;
-};
-struct CrashGuardCommitResult { bool committed; bool protectionWarning; };
-static bool CrashGuardReadable(const void* address, size_t length) {
-	if (!address || !length) return false;
-	MEMORY_BASIC_INFORMATION info{};
-	if (!skmem::Query(address, &info, (uintptr_t)_ReturnAddress()) || info.State != MEM_COMMIT
-		|| (info.Protect & (PAGE_NOACCESS | PAGE_GUARD))) return false;
-	const uintptr_t start = reinterpret_cast<uintptr_t>(address);
-	const uintptr_t region = reinterpret_cast<uintptr_t>(info.BaseAddress);
-	return start >= region && start - region <= info.RegionSize
-		&& length <= info.RegionSize - (start - region);
-}
-static void CrashGuardChange(CrashGuardPatch& change, void* address, unsigned before, unsigned after, size_t length) {
-	change = {};
-	change.address = address;
-	change.length = length <= sizeof(unsigned) ? length : 0;
-	memcpy(change.before, &before, change.length);
-	memcpy(change.after, &after, change.length);
-}
-static CrashGuardCommitResult CrashGuardCommit(CrashGuardPatch* changes, int count) {
-	if (!changes || count < 1 || count > 12) return {};
-	bool ok = false;
-	bool protectionsRestored = true;
-	int written = 0;
-	__try {
-		for (int i = 0; i < count; ++i) {
-			auto& c = changes[i];
-			c.writable = false;
-			if (!c.length || c.length > sizeof(c.before) || !CrashGuardReadable(c.address, c.length)
-				|| memcmp(c.address, c.before, c.length)) return {};
-		}
-		bool protectedAll = true;
-		for (int i = 0; i < count; ++i) {
-			auto& c = changes[i];
-			if (!memcmp(c.before, c.after, c.length)) continue;
-			if (!VirtualProtect(c.address, c.length, PAGE_EXECUTE_READWRITE, &c.protection)) {
-				protectedAll = false; break;
-			}
-			c.writable = true;
-		}
-		if (protectedAll) {
-			for (int i = 0; i < count; ++i)
-				if (memcmp(changes[i].address, changes[i].before, changes[i].length)) protectedAll = false;
-		}
-		if (protectedAll) {
-			for (int i = 0; i < count; ++i) {
-				if (changes[i].writable) memcpy(changes[i].address, changes[i].after, changes[i].length);
-				written = i + 1;
-			}
-			ok = true;
-		}
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		for (int i = written - 1; i >= 0; --i) {
-			auto& c = changes[i];
-			if (c.writable && CrashGuardReadable(c.address, c.length)
-				&& !memcmp(c.address, c.after, c.length)) memcpy(c.address, c.before, c.length);
-		}
-	}
-	// Reverse order also restores the original protection when several changes share a page.
-	SYSTEM_INFO systemInfo{};
-	GetSystemInfo(&systemInfo);
-	const uintptr_t pageSize = systemInfo.dwPageSize ? systemInfo.dwPageSize : 4096u;
-	const uintptr_t pageMask = ~(pageSize - 1u);
-	for (int i = count - 1; i >= 0; --i) {
-		auto& c = changes[i];
-		if (!c.writable) continue;
-		const uintptr_t page = reinterpret_cast<uintptr_t>(c.address) & pageMask;
-		bool hasEarlierChangeOnPage = false;
-		for (int j = 0; j < i; ++j) {
-			if (changes[j].writable && (reinterpret_cast<uintptr_t>(changes[j].address) & pageMask) == page) {
-				hasEarlierChangeOnPage = true;
-				break;
-			}
-		}
-		if (hasEarlierChangeOnPage) { c.writable = false; continue; }
-		FlushInstructionCache(GetCurrentProcess(), c.address, c.length);
-		DWORD unused = 0;
-		if (!VirtualProtect(c.address, c.length, c.protection, &unused)
-			&& !VirtualProtect(c.address, c.length, c.protection, &unused)) protectionsRestored = false;
-		for (int j = 0; j < count; ++j)
-			if ((reinterpret_cast<uintptr_t>(changes[j].address) & pageMask) == page) changes[j].writable = false;
-	}
-	return {ok, !protectionsRestored};
-}
-static int CrashGuardNormalize(int value, bool cache) {
-	if (cache) return value == 512 || value == 1024 || value == 2048 ? value : 0;
-	return value == 32768 || value == 65535 || value == 131072 ? value : 0;
-}
-enum CrashGuardState {
-	kCrashGuardNoChange, kCrashGuardPending, kCrashGuardArmed, kCrashGuardApplied,
-	kCrashGuardUnsupported, kCrashGuardConflict, kCrashGuardLate, kCrashGuardFailed
-};
-std::atomic<int> g_crashGuardCacheState{kCrashGuardNoChange}, g_crashGuardIndexState{kCrashGuardNoChange};
-std::atomic_bool g_crashGuardCacheProtectionWarning{false}, g_crashGuardIndexProtectionWarning{false};
-static int g_crashGuardLaunchCacheMb = 0, g_crashGuardLaunchIndexCount = 0;
-static DWORD g_crashGuardStartedAt = 0, g_crashGuardCacheTryAt = 0;
-static std::atomic_bool g_crashGuardStatusRequested{false};
-static HMODULE g_crashGuardShader = nullptr;
-using CrashGuardIndexInitFn = void(__thiscall*)(void*);
-static CrashGuardIndexInitFn g_crashGuardIndexInit = nullptr;
-static CrashGuardPatch g_crashGuardIndexEntry{};
-static std::atomic_bool g_crashGuardIndexEntryOwned{false};
-static bool CrashGuardModule(HMODULE module, DWORD timestamp, DWORD imageSize) {
-	if (!CrashGuardReadable(module, sizeof(IMAGE_DOS_HEADER))) return false;
-	__try {
-		const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(module);
-		if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew < 0 || dos->e_lfanew > 4096) return false;
-		const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(reinterpret_cast<const unsigned char*>(module) + dos->e_lfanew);
-		return CrashGuardReadable(nt, sizeof(*nt)) && nt->Signature == IMAGE_NT_SIGNATURE
-			&& nt->FileHeader.Machine == IMAGE_FILE_MACHINE_I386
-			&& nt->OptionalHeader.Magic == IMAGE_NT_OPTIONAL_HDR32_MAGIC
-			&& nt->FileHeader.TimeDateStamp == timestamp && nt->OptionalHeader.SizeOfImage == imageSize;
-	} __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
-}
-static int CrashGuardShaderDelta(HMODULE module) {
-	if (CrashGuardModule(module, 0x6A440E0A, 0xFF000)) return 0;
-	if (CrashGuardModule(module, 0x6A440DF3, 0xFF000)) return -32;
-	return 1; // Unsupported; never treat a failed check as the DX9 offsets.
-}
-static bool CrashGuardBytes(const void* address, const unsigned char* bytes, size_t length) {
-	return CrashGuardReadable(address, length) && memcmp(address, bytes, length) == 0;
-}
-static bool CrashGuardIndexLayout(HMODULE module, int delta) {
-	if (delta == 1) return false;
-	auto* base = reinterpret_cast<unsigned char*>(module);
-	static const unsigned char ctor[] = {0x53,0x56,0x8B,0xF1,0x57,0x8D,0x4E,0x04,0xC7,0x06};
-	static const unsigned char call[] = {0x0F,0xB6,0xC0,0x50,0x68};
-	static const unsigned char count[] = {0xC7,0x86,0xC8,0x03,0,0};
-	static const unsigned char bytes[] = {0xC7,0x86,0xCC,0x03,0,0};
-	return CrashGuardBytes(base + 0xD9F0 + delta, ctor, sizeof(ctor))
-		&& CrashGuardBytes(base + 0xCCD1 + delta, call, sizeof(call))
-		&& CrashGuardBytes(base + 0xDB24 + delta, count, sizeof(count))
-		&& CrashGuardBytes(base + 0xDB1A + delta, bytes, sizeof(bytes))
-		&& base[0x8D70 + delta] == 0xB8 && base[0x8D75 + delta] == 0xC3
-		&& *reinterpret_cast<uintptr_t*>(base + 0xCE488) == *reinterpret_cast<uintptr_t*>(base + 0xD9FA + delta);
-}
-static void CrashGuardRestoreIndexEntry() {
-	if (!g_crashGuardIndexEntryOwned.load(std::memory_order_acquire)) return;
-	CrashGuardPatch restore = g_crashGuardIndexEntry;
-	memcpy(restore.before, g_crashGuardIndexEntry.after, restore.length);
-	memcpy(restore.after, g_crashGuardIndexEntry.before, restore.length);
-	const auto result = CrashGuardCommit(&restore, 1);
-	if (result.protectionWarning) g_crashGuardIndexProtectionWarning.store(true, std::memory_order_release);
-	if (result.committed) g_crashGuardIndexEntryOwned.store(false, std::memory_order_release);
-}
-static void __fastcall CrashGuardIndexInitHook(void* object, void*) {
-	// Runs in the game's native renderer initialization, before original Init allocates buffers.
-	// CAS handles device-reset/reentrant calls even if restoring the prologue is refused.
-	int armed = kCrashGuardArmed;
-	if (g_crashGuardIndexState.compare_exchange_strong(armed, kCrashGuardPending, std::memory_order_acq_rel)) {
-		int state = kCrashGuardConflict;
-		__try {
-			auto* base = reinterpret_cast<unsigned char*>(g_crashGuardShader);
-			const int d = CrashGuardShaderDelta(g_crashGuardShader);
-			if (CrashGuardIndexLayout(g_crashGuardShader, d) && object == base + 0xCE488) {
-				auto* mesh = static_cast<unsigned char*>(object);
-				if (*reinterpret_cast<void**>(mesh + 0x1EC) || *reinterpret_cast<void**>(mesh + 0x3C0)
-					|| *reinterpret_cast<void**>(mesh + 0x3C4)) state = kCrashGuardLate;
-				else {
-					const unsigned count = (static_cast<unsigned>(g_crashGuardLaunchIndexCount) + 1u) & ~1u;
-					CrashGuardPatch changes[6]{};
-					CrashGuardChange(changes[0], base + 0x8D71 + d, 32768, count, 4);
-					CrashGuardChange(changes[1], base + 0xCCD6 + d, 32768, count, 4);
-					CrashGuardChange(changes[2], base + 0xDB2A + d, 32768, count, 4);
-					CrashGuardChange(changes[3], base + 0xDB20 + d, 65536, count * 2u, 4);
-					// The embedded object was already constructed by the DLL's CRT; no GPU/CPU buffer exists yet.
-					CrashGuardChange(changes[4], mesh + 0x3C8, 32768, count, 4);
-					CrashGuardChange(changes[5], mesh + 0x3CC, 65536, count * 2u, 4);
-					const auto result = CrashGuardCommit(changes, 6);
-					if (result.protectionWarning) g_crashGuardIndexProtectionWarning.store(true, std::memory_order_release);
-					state = result.committed ? kCrashGuardApplied : kCrashGuardFailed;
-				}
-			}
-		} __except (EXCEPTION_EXECUTE_HANDLER) { state = kCrashGuardFailed; }
-		g_crashGuardIndexState.store(state, std::memory_order_release);
-	}
-	CrashGuardRestoreIndexEntry();
-	if (g_crashGuardIndexInit) g_crashGuardIndexInit(object);
-}
-static void CrashGuardBootstrap() {
-	g_crashGuardLaunchCacheMb = g_optCrashGuardCacheMb;
-	g_crashGuardLaunchIndexCount = g_optCrashGuardIndexCount;
-	g_crashGuardStartedAt = GetTickCount();
-	if (g_crashGuardLaunchCacheMb) g_crashGuardCacheState.store(kCrashGuardPending, std::memory_order_release);
-	if (!g_crashGuardLaunchIndexCount) return; // No loading, scanning, patching or Hook at "No change".
-	g_crashGuardIndexState.store(kCrashGuardUnsupported, std::memory_order_release);
-	const char* name = CmdLineHasFlag("-vulkan") ? "shaderapivk.dll" : "shaderapidx9.dll";
-	g_crashGuardShader = GetModuleHandleA(name);
-	// Never load a renderer on this worker: CShaderDeviceBase's CRT constructor records
-	// the loading thread as device owner. Preloading here makes native main-thread events
-	// requeue indefinitely (confirmed in the two 2026-10-07 startup OOM dumps).
-	// Wait only for the game's normal loader. No Source interfaces, extra thread or IO.
-	const DWORD waitStarted = GetTickCount();
-	while (!g_crashGuardShader && g_run.load(std::memory_order_relaxed)
-		&& GetTickCount() - waitStarted < 15000u) {
-		Sleep(1);
-		g_crashGuardShader = GetModuleHandleA(name);
-	}
-	Log("crashguard: native backend=%s module=%p wait=%lu ms worker=%lu requested=%d",
-		name, g_crashGuardShader, GetTickCount() - waitStarted, GetCurrentThreadId(), g_crashGuardLaunchIndexCount);
-	const int d = CrashGuardShaderDelta(g_crashGuardShader);
-	if (d == 1) return;
-	g_crashGuardIndexState.store(kCrashGuardConflict, std::memory_order_release);
-	__try {
-		auto* base = reinterpret_cast<unsigned char*>(g_crashGuardShader);
-		auto* mesh = base + 0xCE488;
-		// GetModuleHandle may see the image before its CRT has constructed CMeshMgr.
-		// A zero vtable is still loading, not evidence of another platform's patch.
-		// Wait for the original constructor; never patch a half-constructed instance.
-		while (!*reinterpret_cast<volatile uintptr_t*>(mesh) && g_run.load(std::memory_order_relaxed)
-			&& GetTickCount() - waitStarted < 15000u) Sleep(1);
-		if (!CrashGuardIndexLayout(g_crashGuardShader, d)) {
-			Log("crashguard: index layout refused live-vtable=%p ctor-vtable=%p wait=%lu ms",
-				*reinterpret_cast<void**>(mesh), *reinterpret_cast<void**>(base + 0xD9FA + d), GetTickCount() - waitStarted);
-			return;
-		}
-		if (*reinterpret_cast<void**>(mesh + 0x1EC) || *reinterpret_cast<void**>(mesh + 0x3C0)
-			|| *reinterpret_cast<void**>(mesh + 0x3C4)) {
-			g_crashGuardIndexState.store(kCrashGuardLate, std::memory_order_release); return;
-		}
-		static const unsigned char prologue[] = {0x56,0x8B,0xF1,0x57,0x6A,0x24};
-		auto* entry = base + 0xCC90 + d;
-		if (!CrashGuardBytes(entry, prologue, sizeof(prologue))) {
-			Log("crashguard: index Init entry differs from original; skip"); return;
-		}
-		auto* trampoline = static_cast<unsigned char*>(VirtualAlloc(nullptr, 11, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
-		if (!trampoline) { g_crashGuardIndexState.store(kCrashGuardFailed, std::memory_order_release); return; }
-		memcpy(trampoline, prologue, 6);
-		trampoline[6] = 0xE9;
-		const uintptr_t returnJump = reinterpret_cast<uintptr_t>(entry + 6) - reinterpret_cast<uintptr_t>(trampoline + 11);
-		memcpy(trampoline + 7, &returnJump, 4);
-		DWORD previous = 0;
-		if (!VirtualProtect(trampoline, 11, PAGE_EXECUTE_READ, &previous)) {
-			VirtualFree(trampoline, 0, MEM_RELEASE);
-			g_crashGuardIndexState.store(kCrashGuardFailed, std::memory_order_release); return;
-		}
-		FlushInstructionCache(GetCurrentProcess(), trampoline, 11);
-		g_crashGuardIndexInit = reinterpret_cast<CrashGuardIndexInitFn>(trampoline);
-		g_crashGuardIndexEntry = {};
-		g_crashGuardIndexEntry.address = entry;
-		g_crashGuardIndexEntry.length = 6;
-		memcpy(g_crashGuardIndexEntry.before, prologue, 6);
-		g_crashGuardIndexEntry.after[0] = 0xE9;
-		const uintptr_t detourJump = reinterpret_cast<uintptr_t>(&CrashGuardIndexInitHook) - reinterpret_cast<uintptr_t>(entry + 5);
-		memcpy(g_crashGuardIndexEntry.after + 1, &detourJump, 4);
-		g_crashGuardIndexEntry.after[5] = 0x90;
-		g_crashGuardIndexEntryOwned.store(true, std::memory_order_release);
-		g_crashGuardIndexState.store(kCrashGuardArmed, std::memory_order_release);
-		CrashGuardPatch install = g_crashGuardIndexEntry; // Keep the published entry bytes immutable for the native caller.
-		const auto installResult = CrashGuardCommit(&install, 1);
-		if (installResult.protectionWarning) g_crashGuardIndexProtectionWarning.store(true, std::memory_order_release);
-		if (!installResult.committed) {
-			// A protection-restore failure may still have installed our bytes; retain the valid trampoline.
-			CrashGuardRestoreIndexEntry();
-			g_crashGuardIndexState.store(kCrashGuardFailed, std::memory_order_release);
-		}
-	} __except (EXCEPTION_EXECUTE_HANDLER) { g_crashGuardIndexState.store(kCrashGuardFailed, std::memory_order_release); }
-	Log("crashguard: index startup state=%d", g_crashGuardIndexState.load(std::memory_order_acquire));
-}
-static int CrashGuardApplyCache() {
-	if (!g_cvar) return kCrashGuardPending;
-	const HMODULE module = GetModuleHandleA("datacache.dll");
-	if (!module) return kCrashGuardPending;
-	if (!CrashGuardModule(module, 0x6A440DAD, 0x49000)) return kCrashGuardUnsupported;
-	unsigned used = 0, limit = 0;
-	if (!MemoryHudReadDc(&used, &limit)) return kCrashGuardPending;
-	__try {
-		auto* base = reinterpret_cast<unsigned char*>(module);
-		void* root = CvarParent(CvarFind("datacachesize"));
-		static const unsigned char arithmetic[] = {0x99,0x81,0xE2,0xFF,0xFF,0x0F,0,0x03,0xC2,0xC1,0xF8,0x14};
-		static const unsigned char setter[] = {0x55,0x8B,0xEC,0x56,0x57,0x8B,0x7D,0x08,0x8D,0x71,0x08};
-		static const unsigned char callback[] = {0x55,0x8B,0xEC,0x83,0xEC,0x08,0x8B,0x45,0x08,0x50,0x8D,0x4D,0xF8};
-		if (root != base + 0x3D858 || !CrashGuardReadable(root, 0x48)
-			|| *reinterpret_cast<void**>(base + 0x3D89C) != base + 0x18E0
-			|| !CrashGuardBytes(base + 0x1402, arithmetic, sizeof(arithmetic))
-			|| !CrashGuardBytes(base + 0x1924, arithmetic, sizeof(arithmetic))
-			|| !CrashGuardBytes(base + 0x13E0, setter, sizeof(setter))
-			|| !CrashGuardBytes(base + 0x18E0, callback, sizeof(callback))) return kCrashGuardConflict;
-		void* cache = GetIface("datacache.dll", "VDataCache003");
-		if (!IfaceAlive(cache) || VGet(cache, 5) != base + 0x13E0) return kCrashGuardConflict;
-		CrashGuardPatch changes[4]{};
-		const float wanted = static_cast<float>(g_crashGuardLaunchCacheMb);
-		unsigned newMax = 0; memcpy(&newMax, &wanted, 4);
-		CrashGuardChange(changes[0], base + 0x2A7FC, 0x44000000u, newMax, 4); // 512.0f
-		CrashGuardChange(changes[1], base + 0x3D898, 0x44000000u, newMax, 4); // ConVar maximum
-		const unsigned shift = g_crashGuardLaunchCacheMb == 2048 ? 0xE8u : 0xF8u;
-		// Preserve native rounding and -1 sentinel; use logical SHR for unsigned 2GiB budgets.
-		CrashGuardChange(changes[2], base + 0x140C, 0xF8, shift, 1);
-		CrashGuardChange(changes[3], base + 0x192E, 0xF8, shift, 1);
-		const auto result = CrashGuardCommit(changes, 4);
-		if (result.protectionWarning) g_crashGuardCacheProtectionWarning.store(true, std::memory_order_release);
-		if (!result.committed) return kCrashGuardFailed;
-		const unsigned bytes = static_cast<unsigned>(g_crashGuardLaunchCacheMb) << 20;
-		int signedBytes = 0; memcpy(&signedBytes, &bytes, sizeof(bytes));
-		using SetSizeFn = void(__thiscall*)(void*, int);
-		reinterpret_cast<SetSizeFn>(base + 0x13E0)(cache, signedBytes);
-		// Native SetSize also updates the ConVar string/value via its own callback, once.
-		return MemoryHudReadDc(&used, &limit) && limit == bytes
-			&& *reinterpret_cast<int*>(base + 0x3D888) == g_crashGuardLaunchCacheMb
-			? kCrashGuardApplied : kCrashGuardFailed;
-	} __except (EXCEPTION_EXECUTE_HANDLER) { return kCrashGuardFailed; }
-}
-static const wchar_t* CrashGuardStateName(int state) {
-	switch (state) {
-	case kCrashGuardNoChange: return UiText(UiId::CrashGuardNoChange, L"不改");
-	case kCrashGuardPending: return UiText(UiId::CrashGuardPending, L"等待启动应用");
-	case kCrashGuardArmed: return UiText(UiId::CrashGuardArmed, L"等待原生初始化");
-	case kCrashGuardApplied: return UiText(UiId::CrashGuardApplied, L"已应用");
-	case kCrashGuardUnsupported: return UiText(UiId::CrashGuardUnsupported, L"游戏 DLL 版本不匹配，未修改");
-	case kCrashGuardConflict: return UiText(UiId::CrashGuardConflict, L"原始状态不匹配，已跳过");
-	case kCrashGuardLate: return UiText(UiId::CrashGuardLate, L"缓冲区已初始化，已跳过");
-	default: return UiText(UiId::CrashGuardFailed, L"应用或核验失败");
-	}
-}
-
-static void CrashGuardFormatState(int state, bool protectionWarning, wchar_t* output, size_t capacity);
-static bool LocalBugTeleport();
-static const wchar_t* CacheOffloadStateName(skeeto_cache::Status status);
-void CrashGuardMenuFormatState(int state, bool protectionWarning, wchar_t* output, size_t capacity) {
-	CrashGuardFormatState(state, protectionWarning, output, capacity);
-}
-bool LocalListenMenuTeleportBug() { return LocalBugTeleport(); }
-void LocalListenMenuPickCharacter(int digit) { LocalPlayMenuPickCharacter(digit); }
-void LocalListenMenuSetCharChange(bool enabled) { LocalPlaySetCharChangeEnabled(enabled, "char-menu"); }
-const char* ParrySoundMenuDisplayName() { return ParrySoundDisplayName(); }
-const wchar_t* CacheOffloadMenuStateName(skeeto_cache::Status status) { return CacheOffloadStateName(status); }
-static void CrashGuardFormatState(int state, bool protectionWarning, wchar_t* output, size_t capacity) {
-	const wchar_t* name = CrashGuardStateName(state);
-	if (protectionWarning)
-		swprintf_s(output, capacity, UiText(UiId::CrashGuardProtectionWarningFormat,
-			L"%s（恢复内存页原权限失败，请检查并重启游戏）"), name);
-	else wcscpy_s(output, capacity, name);
-}
-static void CrashGuardEcho(const wchar_t* text) {
-	char utf8[1536]{};
-	if (WideCharToMultiByte(CP_UTF8, 0, text, -1, utf8, sizeof(utf8), nullptr, nullptr)) ConEcho(utf8);
-}
-static const wchar_t* CacheOffloadStateName(skeeto_cache::Status status) {
-	switch(status) {
-	case skeeto_cache::Status::Off: return UiText(UiId::CacheOffloadOff,L"未启用");
-	case skeeto_cache::Status::Starting: return UiText(UiId::CacheOffloadStarting,L"等待缓存接口");
-	case skeeto_cache::Status::Ready: return UiText(UiId::CacheOffloadReady,L"已启用");
-	case skeeto_cache::Status::Unsupported: return UiText(UiId::CacheOffloadUnsupported,L"游戏 DLL 版本不匹配，未启用");
-	case skeeto_cache::Status::Conflict: return UiText(UiId::CacheOffloadConflict,L"检测到缓存接口改动，已停止搬运");
-	case skeeto_cache::Status::HostFailed: return UiText(UiId::CacheOffloadHostFailed,L"辅助进程不可用，已停止搬运");
-	default: return UiText(UiId::CacheOffloadFailed,L"初始化失败，未启用");
-	}
-}
-static void CacheOffloadReport() {
-	const auto s=skeeto_cache::ReadSnapshot();
-	wchar_t text[384]{};
-	swprintf_s(text,UiText(UiId::CacheOffloadReportLaunch,L"缓存搬运: 保存=%d, 本次启动=%d, 状态=%s"),
-		g_optCacheOffload?1:0,g_cacheOffloadLaunch?1:0,CacheOffloadStateName(s.status));
-	CrashGuardEcho(text);
-	swprintf_s(text,UiText(UiId::CacheOffloadReportBytes,L"当前外置=%u 项 / %.2f MB; 模型=%.2f MB, 动画=%.2f MB, 声音=%.2f MB"),
-		s.coldItems,(s.meshBytes+s.animationBytes+s.audioBytes)/1048576.0,s.meshBytes/1048576.0,s.animationBytes/1048576.0,s.audioBytes/1048576.0);
-	CrashGuardEcho(text);
-	swprintf_s(text,UiText(UiId::CacheOffloadReportHost,L"辅助进程 PID=%u, 实际映射=%.1f MB, 正在搬运=%u 项 / %.1f MB"),s.hostPid,s.hostBytes/1048576.0,s.pendingItems,s.pendingBytes/1048576.0);
-	CrashGuardEcho(text);
-	swprintf_s(text,UiText(UiId::CacheOffloadReportCounts,L"取回=%u 次, 失败=%u 次, 保护不足保留=%u 项, 累计回收=%.2f MB"),s.restores,s.failures,s.unsafeItems,s.reclaimedBytes/1048576.0);
-	CrashGuardEcho(text);
-	swprintf_s(text,UiText(UiId::CacheOffloadReportHistory,L"本次启动: 累计搬出=%.2f MB / %u 次, 外置峰值=%.2f MB"),s.movedBytes/1048576.0,s.moves,s.peakColdBytes/1048576.0);
-	CrashGuardEcho(text);
-	const wchar_t* names[3]{UiText(UiId::CacheOffloadModel,L"模型"),UiText(UiId::CacheOffloadAnimation,L"动画"),UiText(UiId::CacheOffloadSound,L"声音")};
-	for(int i=0;i<3;++i){
-		swprintf_s(text,UiText(UiId::CacheOffloadReportSource,L"%s: 接入=%d, 源缓存=%.2f MB, 锁定采样=%.2f MB / %u 项, 跟踪=%u 项, 保护不足保留=%u 项"),
-			names[i],(s.boundMask&(1u<<i))?1:0,s.residentBytes[i]/1048576.0,s.lockedBytes[i]/1048576.0,s.lockedItems[i],s.trackedItems[i],s.unsafePerKind[i]);
-		CrashGuardEcho(text);
-		swprintf_s(text,UiText(UiId::CacheOffloadReportRetained,L"%s: 近期访问=%.2f MB, 保护不足保留=%.2f MB, 旧动画池=%.2f MB; 原生锁定累计字段=%u 字节 / %u 项"),
-			names[i],s.idleBytes[i]/1048576.0,s.unsafeBytes[i]/1048576.0,s.slabBytes[i]/1048576.0,s.rawLockedBytes[i],s.rawLockedItems[i]);
-		CrashGuardEcho(text);
-	}
-	swprintf_s(text,UiText(UiId::CacheOffloadReportAudio,L"声音 DLL 核验=%d, 声音接入=%d, 动画可释放页分配=%d; 当前闲置门槛=%u 秒，仅允许释放已核验的模型自身缓存锁"),
-		s.audioVerified?1:0,(s.boundMask&(1u<<2))?1:0,s.independentAnimations?1:0,s.idleMs/1000u);
-	CrashGuardEcho(text);
-	CrashGuardEcho(UiText(UiId::CacheOffloadReportSchedule,L"搬运调度: 最多 16 项在途，每次维护总复制 512 KB、预算 0.5 ms（单次系统操作可能超出）；进图前 30 秒按闲置 3 秒挑选，之后恢复 10 秒。进图加速、在途搬运和主动回收逐 Paint 推进，其余巡检最多 20 Hz；辅助进程按事件唤醒。"));
-	swprintf_s(text,UiText(UiId::CacheOffloadReportAudioHistory,L"声音 WaveData: 外置峰值=%.2f MB, 累计搬出=%.2f MB, 累计取回=%.2f MB, 状态查询=%u 次（外置时=%u 次）；只统计本分区，不代表全部声音内存。"),s.audioPeakBytes/1048576.0,s.audioMovedBytes/1048576.0,s.audioRestoredBytes/1048576.0,s.audioMetadataChecks,s.audioColdMetadataChecks);
-	CrashGuardEcho(text);
-	swprintf_s(text,UiText(UiId::CacheOffloadReportVa,L"独立缓冲占用 VA=%.2f MB, 搬出累计实际释放 VA=%.2f MB, 分配/释放失败=%u; 累计释放可重复，不是 AV 净增量，也不包含原生堆释放。"),
-		s.bufferVaBytes/1048576.0,s.moveReleasedVaBytes/1048576.0,s.bufferFailures);
-	CrashGuardEcho(text);
-	swprintf_s(text,UiText(UiId::CacheOffloadReportMeshPin,L"模型自身缓存锁释放=%u 次, 帧结束提交=%u 次, 帧结束提交峰值=%.3f ms; 其他锁和裸指针仍保留。"),
-		s.meshPinReleases,s.meshDeferredCommits,s.meshCommitPeakMs);
-	CrashGuardEcho(text);
-	swprintf_s(text,UiText(UiId::CacheOffloadReportInventory,L"锁定采样有效=%d, 巡检周期=%u ms（跨帧，不是 CPU 耗时）；逐条采样，非同时快照。保护不足含裸指针和接入前未知条目；保留原因可以重叠。"),s.inventoryReady?1:0,s.inventoryCycleMs);
-	CrashGuardEcho(text);
-	if(s.timing){
-		swprintf_s(text,UiText(UiId::CacheOffloadReportTiming,L"HUD 计时: 最近窗口维护均值/峰值=%.3f/%.3f ms, 本次启动观测取回峰值=%.3f ms"),s.maintenanceAvgMs,s.maintenancePeakMs,s.restorePeakMs);
-		CrashGuardEcho(text);
-	}
-	CrashGuardEcho(UiText(UiId::CacheOffloadTimingHint,L"维护计时只含本模块 Paint 工作；取回计时含映射、分配和复制，不含完整帧或其他 Hook/宿主开销。HUD 关闭或隐藏时停止计时。"));
-	CrashGuardEcho(UiText(UiId::CacheOffloadMeasureHint,L"当前外置是此刻未取回的数据；VA释放累计只统计搬出时实际归还的独立页，允许重复，不等于 AV 净节省。回收是主动丢弃外置项，另行计数。其他锁、裸指针、旧动画池和不支持的资源仍留在游戏。"));
-}
-static void CacheOffloadGamePump() {
-	if(!g_run.load(std::memory_order_relaxed)||!g_ready.load(std::memory_order_acquire))return;
-	if(g_cacheOffloadLaunch){
-		const bool playing=EngInGame(),loading=EngDrawingLoading();
-		skeeto_cache::SetTimingEnabled(g_optCacheOffload && g_optCacheOffloadHud && SkeetoFeaturesOn()
-			&& !HudCustomHidden() && !g_hudPostMissionQuiet && playing && !loading
-			&& !g_paintGameUiVisible.load(std::memory_order_relaxed));
-		skeeto_cache::Pump(playing,loading);
-	}
-	if(g_cacheOffloadReportRequested.exchange(false,std::memory_order_acq_rel))CacheOffloadReport();
-}
-static void SkCmd_CacheStatus(int*) { g_cacheOffloadReportRequested.store(true,std::memory_order_release); }
-static void SkCmd_CacheReclaim(int*) { if(g_cacheOffloadLaunch)skeeto_cache::RequestReclaim(); }
-static void CrashGuardReport() {
-	wchar_t line[384]{};
-	wchar_t cacheState[160]{}, indexState[160]{};
-	CrashGuardFormatState(g_crashGuardCacheState.load(std::memory_order_acquire),
-		g_crashGuardCacheProtectionWarning.load(std::memory_order_acquire), cacheState, _countof(cacheState));
-	CrashGuardFormatState(g_crashGuardIndexState.load(std::memory_order_acquire),
-		g_crashGuardIndexProtectionWarning.load(std::memory_order_acquire), indexState, _countof(indexState));
-	swprintf_s(line, UiText(UiId::CrashGuardReportCache, L"Datacache: 保存=%d MB, 本次启动=%d MB, 状态=%s (0=不改)"),
-		g_optCrashGuardCacheMb, g_crashGuardLaunchCacheMb, cacheState);
-	CrashGuardEcho(line);
-	unsigned used = 0, limit = 0;
-	if (MemoryHudReadDc(&used, &limit)) {
-		swprintf_s(line, UiText(UiId::CrashGuardReportCacheLive, L"Datacache 实际用量=%.1f MB, 实际上限=%.1f MB"), used / 1048576.0, limit / 1048576.0);
-		CrashGuardEcho(line);
-	} else CrashGuardEcho(UiText(UiId::CrashGuardCacheUnavailable, L"Datacache: 当前接口不可用，无法核验实际上限。"));
-	swprintf_s(line, UiText(UiId::CrashGuardReportIndex, L"index_buffer_size: 保存=%d, 本次启动=%d, 状态=%s (0=不改)"),
-		g_optCrashGuardIndexCount, g_crashGuardLaunchIndexCount, indexState);
-	CrashGuardEcho(line);
-	const char* name = CmdLineHasFlag("-vulkan") ? "shaderapivk.dll" : "shaderapidx9.dll";
-	const HMODULE module = GetModuleHandleA(name); // Diagnostic is read-only; never load a backend.
-	const int d = CrashGuardShaderDelta(module);
-	if (d == 1) {
-		CrashGuardEcho(UiText(UiId::CrashGuardIndexUnavailable, L"索引缓冲: 当前模块缺失或版本不匹配，无法核验。")); return;
-	}
-	__try {
-		auto* base = reinterpret_cast<unsigned char*>(module);
-		if (!CrashGuardIndexLayout(module, d)) {
-			CrashGuardEcho(UiText(UiId::CrashGuardIndexUnavailable, L"索引缓冲: 当前模块缺失或版本不匹配，无法核验。")); return;
-		}
-		auto* buffer = *reinterpret_cast<unsigned char**>(base + 0xCE488 + 0x1EC);
-		unsigned live = 0;
-		if (buffer && CrashGuardReadable(buffer, 0x24)) live = *reinterpret_cast<unsigned*>(buffer + 4);
-		const unsigned embedded = *reinterpret_cast<unsigned*>(base + 0xCE488 + 0x3C8);
-		const unsigned maximum = *reinterpret_cast<unsigned*>(base + 0x8D71 + d);
-		swprintf_s(line, UiText(UiId::CrashGuardReportIndexLive, L"索引缓冲实际容量=%u, 内置缓冲容量=%u, 渲染查询上限=%u (0=尚未创建)"), live, embedded, maximum);
-		CrashGuardEcho(line);
-		if (g_crashGuardLaunchIndexCount) {
-			const unsigned expected = (static_cast<unsigned>(g_crashGuardLaunchIndexCount) + 1u) & ~1u;
-			if (!live) CrashGuardEcho(UiText(UiId::CrashGuardIndexVerifyPending, L"索引容量核验: 运行时缓冲尚未创建，暂不能确认。"));
-			else if (live == expected && embedded == expected && maximum == expected)
-				CrashGuardEcho(UiText(UiId::CrashGuardIndexVerifyPass, L"索引容量核验: 三处运行时容量均与本次启动档位一致。"));
-			else CrashGuardEcho(UiText(UiId::CrashGuardIndexVerifyMismatch, L"索引容量核验: 运行时容量与本次启动档位不一致，请检查上述状态。"));
-		}
-		CrashGuardEcho(UiText(UiId::CrashGuardReportIndexExplain, L"65535 档按引擎偶数对齐为 65536；上述容量来自运行时对象，不是 ini 数字，也不代表所有闪退已解决。"));
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		CrashGuardEcho(UiText(UiId::CrashGuardIndexUnavailable, L"索引缓冲: 当前模块缺失或版本不匹配，无法核验。"));
-	}
-}
-static void CrashGuardClearDecalsPump() {
-	if (!g_optCrashGuardAutoClearDecals || !g_run.load(std::memory_order_relaxed)
-		|| !SkeetoFeaturesOn() || !g_engine || !EngInGame() || EngDrawingLoading()) {
-		if (!g_optCrashGuardAutoClearDecals) g_crashGuardClearDecalsImmediate = false;
-		return;
-	}
-	const DWORD now = GetTickCount();
-	const DWORD intervalMs = (DWORD)g_optCrashGuardClearDecalsInterval * 1000u;
-	const bool due = g_crashGuardClearDecalsImmediate
-		|| !g_crashGuardClearDecalsLastAt
-		|| now - g_crashGuardClearDecalsLastAt >= intervalMs;
-	if (!due) return;
-	g_crashGuardClearDecalsImmediate = false;
-	g_crashGuardClearDecalsLastAt = now;
-	UnlockConCommand("r_cleardecals", 0, kFCvarClientCmdCanExecute);
-	EngClientCmdUnrestricted("r_cleardecals");
-	static DWORD s_loggedAt = 0;
-	if (!s_loggedAt || now - s_loggedAt > 60000u) {
-		s_loggedAt = now;
-		Log("crashguard: r_cleardecals interval=%ds", g_optCrashGuardClearDecalsInterval);
-	}
-}
-
-static void CrashGuardGamePump() {
-	if (!g_run.load(std::memory_order_relaxed) || !g_ready.load(std::memory_order_acquire)) return;
-	// A full Paint proves renderer initialization has passed. If its one-shot hook never
-	// ran, disarm now instead of applying a surprise patch during a later device reset.
-	int armed = kCrashGuardArmed;
-	if (g_crashGuardIndexState.compare_exchange_strong(armed, kCrashGuardLate, std::memory_order_acq_rel))
-		CrashGuardRestoreIndexEntry();
-	const bool report = g_crashGuardStatusRequested.exchange(false, std::memory_order_acq_rel);
-	if (g_crashGuardCacheState.load(std::memory_order_acquire) == kCrashGuardPending) {
-		const DWORD now = GetTickCount();
-		if (now - g_crashGuardStartedAt > 60000u) g_crashGuardCacheState.store(kCrashGuardFailed, std::memory_order_release);
-		else if ((!g_crashGuardCacheTryAt || now - g_crashGuardCacheTryAt >= 250u) && !EngDrawingLoading()) {
-			g_crashGuardCacheTryAt = now;
-			// Reject late injection during a map; budget reductions may evict resources.
-			g_crashGuardCacheState.store(EngInGame() ? kCrashGuardLate : CrashGuardApplyCache(), std::memory_order_release);
-		}
-	}
-	if (report) CrashGuardReport();
-	CrashGuardClearDecalsPump();
-}
-
-static void SkCmd_CrashGuardStatus(int*) {
-	// Console callback only publishes; validated interface reads run on the known Paint thread.
-	g_crashGuardStatusRequested.store(true, std::memory_order_release);
-}
 
 // skeeto_memprobe: page-query and guarded-read fault counters since the previous
 // report. Sites are Skeeto RVAs; map them with skeeto.pdb of the same build.
@@ -8375,229 +6634,6 @@ static void CacheOffloadHudPaint() {
 
 // Character HUD slots: 0 Nick / 1 Rochelle / 2 Coach / 3 Ellis / 4 Bill / 5 Zoey / 6 Francis / 7 Louis.
 // Layout positions use player order (ent index), not character — faces still use m_survivorCharacter.
-int g_teamHudSetCached = 0; // 0 unknown, 1 L4D1 vanilla, 2 L4D2
-char g_teamHudSetMap[64]{};
-bool g_teamHudSetLogged = false;
-bool g_teamHudNameVoted = false;
-ModelNameCacheEntry g_modelNameCache[32]{};
-int g_modelNameCacheN = 0;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-const char* WeaponEntModelNameDirect(int wepIdx) {
-	if (wepIdx <= 0 || wepIdx >= 2048 || g_offModelIndex < 0 || g_offModelIndex > 0x4000) return nullptr;
-	void* wep = EntGet(wepIdx);
-	if (!EntReadable(wep)) return nullptr;
-	int* pm = (int*)((uint8_t*)wep + g_offModelIndex);
-	if (!PtrCommitted(pm) || *pm <= 0) return nullptr;
-	return TeamHudModelNameInner(*pm, true);
-}
-
-bool ModelPathIsHuntRifle(const char* model) {
-	if (!model || !model[0]) return false;
-	return TeamHudCnIHas(model, "huntingrifle")
-		|| TeamHudCnIHas(model, "hunting_rifle")
-		|| TeamHudCnIHas(model, "sniper_hunting")
-		|| TeamHudCnIHas(model, "mini14")
-		|| TeamHudCnIHas(model, "w_sniper_mini");
-}
-
-static bool LocalViewModelIsHuntRifle(void* me) {
-	if (!me || !EntReadable(me) || g_offViewModel < 0 || g_offViewModel > 0x4000) return false;
-	int* ph = (int*)((uint8_t*)me + g_offViewModel);
-	if (!PtrCommitted(ph)) return false;
-	const int idx = EntIndexFromHandle(*ph);
-	if (idx <= 0 || idx >= 2048) return false;
-	return ModelPathIsHuntRifle(WeaponEntModelNameDirect(idx));
-}
-
-bool WeaponEntIsHuntRifle(int wepIdx) {
-	if (wepIdx <= 0 || wepIdx >= 2048) return false;
-	if (TeamHudLocalIsSpectating()) return false;
-	const char* cn = EntNetClassName(wepIdx);
-	if (TeamHudIsHuntRifle(cn)) return true;
-	if (ModelPathIsHuntRifle(WeaponEntModelNameDirect(wepIdx))) return true;
-	const int local = EngLocal();
-	if (local <= 0) return false;
-	void* me = EntGet(local);
-	if (!EntReadable(me) || g_offActiveWeapon < 0 || g_offActiveWeapon > 0x4000) return false;
-	int* ph = (int*)((uint8_t*)me + g_offActiveWeapon);
-	if (!PtrCommitted(ph)) return false;
-	const int h = *ph;
-	const int active = EntIndexFromHandle(h);
-	if (active != wepIdx) return false;
-	return LocalViewModelIsHuntRifle(me);
-}
-
-
-
-
-
-
-DWORD g_teamHudGatherPaintAt = 0;
-
-TeamHudGearCache g_teamHudGearCache[33]{};
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-static void __fastcall Hooked_SurvivorGetGlowColor(void* ecx, void*,
-	float* r, float* g, float* b, float* a) {
-	if (g_origSurvivorGetGlowColor)
-		g_origSurvivorGetGlowColor(ecx, r, g, b, a);
-	if (!ecx || !r || !g || !b || !a || g_worldHudRealism || !SkeetoFeaturesOn()) return;
-	for (int i = 0; i < kTeamHudMax; ++i) {
-		if (g_survivorGlowHookEnt[i] != ecx) continue;
-		const int color = g_survivorGlowHookColor[i];
-		if (color >= 0) {
-			*r = (float)(color & 0xFF) / 255.f;
-			*g = (float)((color >> 8) & 0xFF) / 255.f;
-			*b = (float)((color >> 16) & 0xFF) / 255.f;
-		}
-		// The stock function keeps each survivor glow registered and expresses its
-		// LOS/distance/state fade through alpha. Reusing this existing callback is
-		// constant work and avoids entity writes or rebuilding CGlowProperty.
-		if (g_optSurvivorGlowAlways)
-			*a = 1.f;
-		return;
-	}
-}
-
-static bool SurvivorGlowUnhook() {
-	memset(g_survivorGlowHookEnt, 0, sizeof(g_survivorGlowHookEnt));
-	memset(g_survivorGlowHookColor, 0, sizeof(g_survivorGlowHookColor));
-	bool restored = false;
-	if (g_survivorGlowVtable && g_origSurvivorGetGlowColor) {
-		void** slot = &g_survivorGlowVtable[kSurvivorGetGlowColorVmt];
-		if (PtrCommitted(slot) && *slot == (void*)&Hooked_SurvivorGetGlowColor)
-			restored = VtProtectWrite(slot, (void*)g_origSurvivorGetGlowColor, nullptr);
-	}
-	// If another module chained after us, keep the trampoline alive; our empty
-	// cache makes the callback a transparent pass-through until that chain leaves.
-	if (restored || !g_survivorGlowVtable || !PtrCommitted(g_survivorGlowVtable)) {
-		g_survivorGlowVtable = nullptr;
-		g_origSurvivorGetGlowColor = nullptr;
-		return true;
-	}
-	return false;
-}
-
-static bool SurvivorGlowEnsureHook(void* e) {
-	if (!e || !EntReadable(e)) return false;
-	void** vt = *(void***)e;
-	if (!vt || !PtrCommitted(&vt[kSurvivorGetGlowColorVmt])) return false;
-	if (g_survivorGlowVtable == vt && g_origSurvivorGetGlowColor) return true;
-	if (!SurvivorGlowUnhook()) return false;
-	void* original = vt[kSurvivorGetGlowColorVmt];
-	if (!original || !IsExec(original)) return false;
-	void* prev = nullptr;
-	if (!VtProtectWrite(&vt[kSurvivorGetGlowColorVmt], (void*)&Hooked_SurvivorGetGlowColor, &prev))
-		return false;
-	if (!prev || !IsExec(prev) || prev == (void*)&Hooked_SurvivorGetGlowColor) {
-		VtProtectWrite(&vt[kSurvivorGetGlowColorVmt], original, nullptr);
-		return false;
-	}
-	g_survivorGlowVtable = vt;
-	g_origSurvivorGetGlowColor = (SurvivorGetGlowColorFn)prev;
-	Log("survivor glow color hook installed vt=%p orig=%p slot=%d", vt, prev, kSurvivorGetGlowColorVmt);
-	return true;
-}
-
-void SurvivorGlowConfigChanged() {
-	g_survivorGlowNextAt = 0;
-	if (!SurvivorGlowWanted()) SurvivorGlowUnhook();
-	// Renderer Cvars are owned only while Skeeto is actively providing survivor
-	// glow behavior. Dropping the last custom color/always-on option restores the
-	// exact values captured before Skeeto touched them.
-	ClientUxApplyForceCvars(true);
-}
-
-static void SurvivorGlowTick(bool force) {
-	static bool hookFailLogged = false;
-	// Other custom HUDs can enter the shared Paint block while survivor glow is
-	// untouched. With no requested colors and no installed hook, there is no
-	// state to clear or restore.
-	const bool wanted = SurvivorGlowWanted();
-	if (!wanted && !g_survivorGlowVtable && !g_origSurvivorGetGlowColor)
-		return;
-	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()
-		|| !g_engine || !EngInGame() || EngDrawingLoading() || g_worldHudRealism
-		|| !wanted) {
-		SurvivorGlowUnhook();
-		return;
-	}
-	const DWORD now = GetTickCount();
-	if (!force && g_survivorGlowNextAt && (LONG)(now - g_survivorGlowNextAt) < 0) return;
-	g_survivorGlowNextAt = now + 250;
-	void* first = nullptr;
-	for (int i = 0; i < kTeamHudMax; ++i) {
-		const TeamHudSlot& s = g_teamHudSlots[i];
-		if (!s.present || s.isLocal || s.dead || s.ent <= 0 || s.ent > 32
-			|| s.character < 0 || s.character >= kTeamHudCharMax) continue;
-		if (g_survivorGlowColor[s.character] < 0 && !g_optSurvivorGlowAlways) continue;
-		void* e = EntGet(s.ent);
-		if (!e || !EntReadable(e)) continue;
-		first = e;
-		break;
-	}
-	if (!first) {
-		SurvivorGlowUnhook();
-		hookFailLogged = false;
-		return;
-	}
-	if (!SurvivorGlowEnsureHook(first)) {
-		memset(g_survivorGlowHookEnt, 0, sizeof(g_survivorGlowHookEnt));
-		if (!hookFailLogged) {
-			hookFailLogged = true;
-			Log("WARN: survivor glow color hook install failed");
-		}
-		return;
-	}
-	hookFailLogged = false;
-	memset(g_survivorGlowHookEnt, 0, sizeof(g_survivorGlowHookEnt));
-	memset(g_survivorGlowHookColor, 0, sizeof(g_survivorGlowHookColor));
-	int out = 0;
-	for (int i = 0; i < kTeamHudMax && out < kTeamHudMax; ++i) {
-		const TeamHudSlot& s = g_teamHudSlots[i];
-		if (!s.present || s.isLocal || s.dead || s.ent <= 0 || s.ent > 32
-			|| s.character < 0 || s.character >= kTeamHudCharMax) continue;
-		const int color = g_survivorGlowColor[s.character];
-		if (color < 0 && !g_optSurvivorGlowAlways) continue;
-		void* e = EntGet(s.ent);
-		if (!e || !EntReadable(e)) continue;
-		g_survivorGlowHookEnt[out] = e;
-		g_survivorGlowHookColor[out] = color;
-		++out;
-	}
-}
 
 
 
@@ -9167,62 +7203,6 @@ static void ShoveHudPaint() {
 	}
 }
 
-static void* LocalActiveWeaponEnt() {
-	if (g_offActiveWeapon < 0 || g_offActiveWeapon > 0x4000) return nullptr;
-	const int local = EngLocal();
-	if (local <= 0) return nullptr;
-	void* me = EntGet(local);
-	if (!EntReadable(me)) return nullptr;
-	const int h = *(int*)((uint8_t*)me + g_offActiveWeapon);
-	if (h == -1 || h == 0) return nullptr;
-	const int idx = EntIndexFromHandle(h);
-	if (idx <= 0) return nullptr;
-	void* wep = EntGet(idx);
-	return EntReadable(wep) ? wep : nullptr;
-}
-
-bool ReloadProgressSample(bool* reloadOut, float* reloadFracOut, float* fireRemainOut) {
-	if (!reloadOut || !reloadFracOut) return false;
-	*reloadOut = false;
-	*reloadFracOut = 0.f;
-	if (fireRemainOut) *fireRemainOut = 0.f;
-	if (g_offNextPrimaryAttack < 0 || g_offNextPrimaryAttack > 0x4000) return false;
-	void* wep = LocalActiveWeaponEnt();
-	if (!wep) return false;
-	uint8_t* b = (uint8_t*)wep;
-	if (!PtrCommitted(b + g_offNextPrimaryAttack)) return false;
-	const float next = *(float*)(b + g_offNextPrimaryAttack);
-	const float now = EngClientCurTime();
-	float rem = next - now;
-	if (rem < 0.f) rem = 0.f;
-	if (rem > 5.f) rem = 5.f;
-	if (fireRemainOut) *fireRemainOut = rem;
-
-	bool reloading = false;
-	if (g_offInReload >= 0 && g_offInReload <= 0x4000 && PtrCommitted(b + g_offInReload))
-		reloading = (*(unsigned char*)(b + g_offInReload) != 0);
-	*reloadOut = reloading;
-
-	static bool s_wasReload = false;
-	static float s_reloadPeak = 0.f;
-	if (reloading) {
-		if (!s_wasReload || rem > s_reloadPeak)
-			s_reloadPeak = rem > 0.05f ? rem : 0.05f;
-		s_wasReload = true;
-		*reloadFracOut = 1.f - (rem / s_reloadPeak);
-		if (*reloadFracOut < 0.f) *reloadFracOut = 0.f;
-		if (*reloadFracOut > 1.f) *reloadFracOut = 1.f;
-	} else {
-		s_wasReload = false;
-		s_reloadPeak = 0.f;
-	}
-	// Skip tiny auto-fire gaps so spray doesn't keep the ring lit every frame.
-	return reloading || rem > 0.18f;
-}
-
-static bool FireGateHudSample(bool* reloadOut, float* fireRemainOut, float* reloadFracOut) {
-	return ReloadProgressSample(reloadOut, reloadFracOut, fireRemainOut);
-}
 
 // Hazard tags HUD — ground molotov / bile jar (throw-timed).
 // Throw path hooks ClientUx only when ground timers enabled.
@@ -11190,7 +9170,7 @@ void MainUiPushExpertDifficulty() {
 void MainUiClearExpertPending() {
 	g_mainUiExpertPending = 0;
 }
-static void MainUiConsumeExpertPending() {
+void MainUiConsumeExpertPending() {
 	if (g_mainUiExpertPending <= 0) return;
 	if (!ListenIsHost()) {
 		g_mainUiExpertPending = 0;
@@ -11226,7 +9206,7 @@ static void MainUiQuickTestLoadoutArm(int mapId) {
 	g_mainUiQuickTestLoadoutArmedAt.store(GetTickCount(), std::memory_order_relaxed);
 	g_mainUiQuickTestLoadoutState.store(mapId, std::memory_order_release);
 }
-static void MainUiQuickTestLoadoutLevelInit(const char* mapName) {
+void MainUiQuickTestLoadoutLevelInit(const char* mapName) {
 	int state = g_mainUiQuickTestLoadoutState.load(std::memory_order_acquire);
 	if (!state) return;
 	const int mapId = state < 0 ? -state : state;
@@ -13030,7 +11010,7 @@ static void SkCmd_SupplyScan(int*) {
 	g_supplyScanArm = true;
 }
 
-static bool LocalBugTeleport() {
+bool LocalBugTeleport() {
 	if (!ListenDetectHost() || !g_optLocalBug) return false;
 	float x = 0.f, y = 0.f, z = 0.f;
 	if (!skeeto_nav::BugNearestPoint(&x, &y, &z)) return false;
@@ -13832,7 +11812,7 @@ static int g_sktUiVideoWindowed = 1;
 static DWORD g_sktUiVideoAt = 0;
 static int g_sktUiVideoSoftLeft = 0;
 static DWORD g_sktUiVideoSoftAt = 0;
-static bool CmdLineHasFlag(const char* flag);
+bool CmdLineHasFlag(const char* flag);
 
 // =============================================================================
 
@@ -15318,225 +13298,6 @@ static void ClientUxBackItemsPump() {
 	g_clientAddonHooked = wanted;
 }
 
-static void UninstallSoundVolumeInternalHook() {
-	if (!g_engineSoundInternalHooked.load(std::memory_order_acquire)) return;
-	if (SoundVolumesWanted() || g_optClientIdleFlashlight) return;
-	if (!g_paintTid || GetCurrentThreadId() != g_paintTid) return;
-	if (g_soundVolumeInternalRetryAt && (LONG)(GetTickCount() - g_soundVolumeInternalRetryAt) < 0) return;
-	auto* target = g_soundVolumeInternalTarget;
-	auto* tramp = (uint8_t*)g_origEngineSoundEmitInternal;
-	uint8_t patch[9]{0xE9};
-	const int32_t rel = (int32_t)((intptr_t)&Hooked_EngineSoundEmitInternal - (intptr_t)(target + 5));
-	memcpy(patch + 1, &rel, sizeof(rel)); memset(patch + 5, 0x90, 4);
-	if (memcmp(target, patch, sizeof(patch))) {
-		g_soundVolumeInternalFailed = true;
-		Log("sound volume internal hook lost entry ownership; foreign patch preserved");
-		return;
-	}
-	DWORD old = 0, tmp = 0;
-	if (!VirtualProtect(target, 9, PAGE_EXECUTE_READWRITE, &old)) {
-		if (!g_soundVolumeInternalRetryAt) Log("sound volume internal hook restore deferred: target protection failed");
-		g_soundVolumeInternalRetryAt = GetTickCount() + 1000u;
-		return;
-	}
-	memcpy(target, tramp, 9);
-	FlushInstructionCache(GetCurrentProcess(), target, 9);
-	VirtualProtect(target, 9, old, &tmp);
-	// Keep this single process-lifetime trampoline for in-flight calls and re-enable.
-	g_engineSoundInternalHooked.store(false, std::memory_order_release);
-	g_soundVolumeInternalRetryAt = 0;
-}
-
-static void InstallSoundVolumeInternalHook() {
-	// Paint owns install/restore. Resolve once; retain one trampoline per target.
-	// Successful toggles do not scan or allocate. Transient failures retry at 1 Hz.
-	if (g_soundVolumeInternalFailed) return;
-	if (!g_paintTid || GetCurrentThreadId() != g_paintTid) return;
-	if (g_engineSoundInternalHooked.load(std::memory_order_acquire)) {
-		UninstallSoundVolumeInternalHook();
-		return;
-	}
-	if (!(SoundVolumesWanted() || g_optClientIdleFlashlight)) return;
-	if (g_soundVolumeInternalRetryAt && (LONG)(GetTickCount() - g_soundVolumeInternalRetryAt) < 0) return;
-	auto* target = g_soundVolumeInternalTarget;
-	if (!target) {
-		uintptr_t hits[2]{};
-		const int count = CountPat("engine.dll", "55 8B EC 81 EC ? ? ? ? 6A 00", hits, 2);
-		if (count != 1 || !hits[0]) {
-			g_soundVolumeInternalFailed = true;
-			Log("sound volume internal hook unavailable: signature matches=%d", count);
-			return;
-		}
-		target = g_soundVolumeInternalTarget = (uint8_t*)hits[0];
-	}
-	static constexpr int kPatchBytes = 9;
-	auto* tramp = (uint8_t*)g_origEngineSoundEmitInternal;
-	if (!PtrCommitted(target) || target[0] != 0x55 || target[1] != 0x8B
-		|| target[2] != 0xEC || target[3] != 0x81 || target[4] != 0xEC
-		|| target[9] != 0x6A || target[10] != 0x00
-		|| (tramp && memcmp(target, tramp, kPatchBytes))) {
-		g_soundVolumeInternalFailed = true;
-		Log("sound volume internal hook unavailable: original entry changed at %p", target);
-		return;
-	}
-	const intptr_t hookRel = (intptr_t)&Hooked_EngineSoundEmitInternal - (intptr_t)(target + 5);
-	const int32_t hookRel32 = (int32_t)hookRel;
-	if (!tramp) {
-		tramp = (uint8_t*)VirtualAlloc(nullptr, 32, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-		if (!tramp) {
-			if (!g_soundVolumeInternalRetryAt) Log("sound volume internal hook deferred: trampoline allocation failed");
-			g_soundVolumeInternalRetryAt = GetTickCount() + 1000u;
-			return;
-		}
-		memcpy(tramp, target, kPatchBytes);
-		tramp[kPatchBytes] = 0xE9;
-		const intptr_t backRel = (intptr_t)(target + kPatchBytes) - (intptr_t)(tramp + kPatchBytes + 5);
-		const int32_t backRel32 = (int32_t)backRel;
-		if ((intptr_t)backRel32 != backRel || (intptr_t)hookRel32 != hookRel) {
-			VirtualFree(tramp, 0, MEM_RELEASE);
-			g_soundVolumeInternalFailed = true;
-			Log("sound volume internal hook unavailable: detour out of range");
-			return;
-		}
-		memcpy(tramp + kPatchBytes + 1, &backRel32, sizeof(backRel32));
-		FlushInstructionCache(GetCurrentProcess(), tramp, kPatchBytes + 5);
-		g_origEngineSoundEmitInternal = (EngineSoundEmitFn)tramp;
-	}
-	uint8_t patch[kPatchBytes]{0xE9};
-	memcpy(patch + 1, &hookRel32, sizeof(hookRel32));
-	memset(patch + 5, 0x90, kPatchBytes - 5);
-	DWORD old = 0, tmp = 0;
-	if (!VirtualProtect(target, kPatchBytes, PAGE_EXECUTE_READWRITE, &old)) {
-		if (!g_soundVolumeInternalRetryAt) Log("sound volume internal hook deferred: target protection failed");
-		g_soundVolumeInternalRetryAt = GetTickCount() + 1000u;
-		return;
-	}
-	// Publish before the jump; the VMT fallback must not scale the same call twice.
-	g_engineSoundInternalHooked.store(true, std::memory_order_release);
-	memcpy(target, patch, sizeof(patch));
-	FlushInstructionCache(GetCurrentProcess(), target, sizeof(patch));
-	VirtualProtect(target, kPatchBytes, old, &tmp);
-	g_soundVolumeInternalRetryAt = 0;
-	Log("sound volume internal hook installed: engine=%p trampoline=%p", target, tramp);
-}
-
-// Server voices, infected, witch, tank and chainsaw loops never enter EmitSound.
-// They do enter this function, which already has the sample name's CSfxTable in edi.
-// Client EmitSound also arrives here, so that hook must not scale again.
-extern "C" void __declspec(naked) SkeetoHookedSoundStart() {
-	__asm {
-		pushad
-		push edi
-		call SkeetoScaleSoundStartVolume
-		add esp, 4
-		popad
-		mov eax, dword ptr [g_soundStartTrampoline]
-		jmp eax
-	}
-}
-
-static void UninstallSoundStartVolumeHook() {
-	if (!g_soundStartHooked.load(std::memory_order_acquire)) return;
-	if (SoundVolumesWanted() || g_optGunFeel || SafeMusicHookWanted()) return;
-	if (!g_paintTid || GetCurrentThreadId() != g_paintTid) return;
-	if (g_soundStartRetryAt && (LONG)(GetTickCount() - g_soundStartRetryAt) < 0) return;
-	auto* target = g_soundStartTarget;
-	auto* tramp = (uint8_t*)g_soundStartTrampoline;
-	uint8_t patch[9]{0xE9};
-	const int32_t rel = (int32_t)((intptr_t)&SkeetoHookedSoundStart - (intptr_t)(target + 5));
-	memcpy(patch + 1, &rel, sizeof(rel)); memset(patch + 5, 0x90, 4);
-	if (memcmp(target, patch, sizeof(patch))) {
-		g_soundStartFailed = true;
-		Log("sound start volume hook lost entry ownership; foreign patch preserved");
-		return;
-	}
-	DWORD old = 0, tmp = 0;
-	if (!VirtualProtect(target, 9, PAGE_EXECUTE_READWRITE, &old)) {
-		if (!g_soundStartRetryAt) Log("sound start volume hook restore deferred: target protection failed");
-		g_soundStartRetryAt = GetTickCount() + 1000u;
-		return;
-	}
-	memcpy(target, tramp, 9);
-	FlushInstructionCache(GetCurrentProcess(), target, 9);
-	VirtualProtect(target, 9, old, &tmp);
-	// Keep this single process-lifetime trampoline for in-flight calls and re-enable.
-	g_soundStartHooked.store(false, std::memory_order_release);
-	g_soundStartRetryAt = 0;
-}
-
-static void InstallSoundStartVolumeHook() {
-	// Paint owns install/restore. Resolve once; retain one trampoline per target.
-	// Successful toggles do not scan or allocate. Transient failures retry at 1 Hz.
-	if (g_soundStartFailed) return;
-	if (!g_paintTid || GetCurrentThreadId() != g_paintTid) return;
-	if (g_soundStartHooked.load(std::memory_order_acquire)) {
-		UninstallSoundStartVolumeHook();
-		return;
-	}
-	if (!(SoundVolumesWanted() || g_optGunFeel || SafeMusicHookWanted())) return;
-	if (g_soundStartRetryAt && (LONG)(GetTickCount() - g_soundStartRetryAt) < 0) return;
-	auto* target = g_soundStartTarget;
-	if (!target) {
-		uintptr_t hits[2]{};
-		const int count = CountPat("engine.dll", "55 8B EC 81 EC 10 03 00 00 A1 ? ? ? ? 33 C5 89 45 FC 8B 0D ? ? ? ? 85 C9 0F 84 ? ? ? ? 8B 01 8B 50 04 FF D2 84 C0 0F 84 ? ? ? ? 8B 4F 44", hits, 2);
-		if (count != 1 || !hits[0]) {
-			g_soundStartFailed = true;
-			Log("sound start volume hook unavailable: signature matches=%d", count);
-			return;
-		}
-		target = g_soundStartTarget = (uint8_t*)hits[0];
-	}
-	static constexpr int kPatchBytes = 9;
-	auto* tramp = (uint8_t*)g_soundStartTrampoline;
-	if (!PtrCommitted(target) || target[0] != 0x55 || target[1] != 0x8B
-		|| target[2] != 0xEC || target[3] != 0x81 || target[4] != 0xEC
-		|| target[5] != 0x10 || target[6] != 0x03 || target[7] != 0x00 || target[8] != 0x00
-		|| target[0x30] != 0x8B || target[0x31] != 0x4F || target[0x32] != 0x44
-		|| (tramp && memcmp(target, tramp, kPatchBytes))) {
-		g_soundStartFailed = true;
-		Log("sound start volume hook unavailable: original entry changed at %p", target);
-		return;
-	}
-	const intptr_t hookRel = (intptr_t)&SkeetoHookedSoundStart - (intptr_t)(target + 5);
-	const int32_t hookRel32 = (int32_t)hookRel;
-	if (!tramp) {
-		tramp = (uint8_t*)VirtualAlloc(nullptr, 32, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-		if (!tramp) {
-			if (!g_soundStartRetryAt) Log("sound start volume hook deferred: trampoline allocation failed");
-			g_soundStartRetryAt = GetTickCount() + 1000u;
-			return;
-		}
-		memcpy(tramp, target, kPatchBytes);
-		tramp[kPatchBytes] = 0xE9;
-		const intptr_t backRel = (intptr_t)(target + kPatchBytes) - (intptr_t)(tramp + kPatchBytes + 5);
-		const int32_t backRel32 = (int32_t)backRel;
-		if ((intptr_t)backRel32 != backRel || (intptr_t)hookRel32 != hookRel) {
-			VirtualFree(tramp, 0, MEM_RELEASE);
-			g_soundStartFailed = true;
-			Log("sound start volume hook unavailable: detour out of range");
-			return;
-		}
-		memcpy(tramp + kPatchBytes + 1, &backRel32, sizeof(backRel32));
-		FlushInstructionCache(GetCurrentProcess(), tramp, kPatchBytes + 5);
-		g_soundStartTrampoline = tramp;
-	}
-	uint8_t patch[kPatchBytes]{0xE9};
-	memcpy(patch + 1, &hookRel32, sizeof(hookRel32));
-	memset(patch + 5, 0x90, kPatchBytes - 5);
-	DWORD old = 0, tmp = 0;
-	if (!VirtualProtect(target, kPatchBytes, PAGE_EXECUTE_READWRITE, &old)) {
-		if (!g_soundStartRetryAt) Log("sound start volume hook deferred: target protection failed");
-		g_soundStartRetryAt = GetTickCount() + 1000u;
-		return;
-	}
-	// Publish before the jump; the VMT fallback must not scale the same call twice.
-	g_soundStartHooked.store(true, std::memory_order_release);
-	memcpy(target, patch, sizeof(patch));
-	FlushInstructionCache(GetCurrentProcess(), target, sizeof(patch));
-	VirtualProtect(target, kPatchBytes, old, &tmp);
-	g_soundStartRetryAt = 0;
-	Log("sound start volume hook installed: engine=%p trampoline=%p", target, tramp);
-}
 
 // Skeeto particle manifest extension. Let the engine build its normal manifest
 // first, then ask its own internal parser to append one Skeeto-owned manifest to
@@ -16572,7 +14333,7 @@ static bool FpbLocalOnLadder() {
 	return ScriptExtrasLocalOnLadder();
 }
 
-static bool CmdLineHasFlag(const char* flag) {
+bool CmdLineHasFlag(const char* flag) {
 	if (!flag || !flag[0]) return false;
 	const char* cmd = GetCommandLineA();
 	if (!cmd || !cmd[0]) return false;

@@ -205,6 +205,10 @@
     <ClCompile Include="core\skeeto_xhair_runtime.cpp" />
     <ClCompile Include="core\skeeto_haz_hud.cpp" />
     <ClCompile Include="core\skeeto_fire_gate_hud.cpp" />
+    <ClCompile Include="core\skeeto_reload_progress.cpp" />
+    <ClCompile Include="core\skeeto_crash_guard_runtime.cpp" />
+    <ClCompile Include="core\skeeto_sound_volume_runtime.cpp" />
+    <ClCompile Include="core\skeeto_catalog_precache.cpp" />
     <ClCompile Include="core\skeeto_supply_scan_hud.cpp" />
     <ClCompile Include="core\skeeto_clientux_scan_kinds.cpp" />
     <ClCompile Include="core\skeeto_silent_si.cpp" />

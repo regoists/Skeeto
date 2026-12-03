@@ -71,6 +71,8 @@ bool EntReadable(void* e);
 void* EntNetworkable(int i);
 int EntIndexFromHandle(int h);
 void* EntFromHandle(int h);
+bool HandleLookupUsable();
+bool VtProtectWrite(void** slot, void* neu, void** prevOut);
 int EntHighestIndex();
 const char* EntNetClassName(int i);
 int EngLocal();
