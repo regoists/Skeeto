@@ -3,6 +3,7 @@
 #include <Windows.h>
 #include <atomic>
 #include "skeeto_client_perf_types.h"
+#include "skeeto_listen_local_settings.h"
 
 extern bool g_optClientNoCorpseSi;
 extern bool g_optClientNoCorpseCi;
@@ -30,21 +31,6 @@ extern bool g_optClientDisableColorCorrectionEntities;
 extern bool g_optGunDebugSpread;
 extern bool g_optIncapRoll;
 extern bool g_optScorch;
-extern bool g_optLocalViewRoll;
-extern int g_optLocalViewRollAngle;
-extern int g_optLocalViewRollSpeed;
-extern bool g_optLocalAllow0Lerp;
-extern bool g_optLocalDebugHitboxes;
-extern bool g_optLocalDebugSpawnAreas;
-extern bool g_optLocalDebugExplosiveRadius;
-extern bool g_optLocalDebugShowSwings;
-extern bool g_optLocalDebugTongue;
-extern bool g_optLocalDebugNoise;
-extern bool g_optLocalDebugInferno;
-extern bool g_optLocalDebugVomit;
-extern bool g_optLocalDebugTankRock;
-extern bool g_optLocalDebugChainsaw;
-extern int g_optLocalDebugFootsteps;
 extern bool g_localDebugHitboxesApplied;
 extern bool g_clientPerfDirty;
 extern int g_clientFlashlightBrightnessQ;

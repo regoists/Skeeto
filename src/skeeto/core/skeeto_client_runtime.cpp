@@ -124,6 +124,7 @@
 #include "skeeto_elim_persist.h"
 #include "skeeto_elim_hud_settings.h"
 #include "skeeto_clientux_settings.h"
+#include "skeeto_listen_local_settings.h"
 #include "skeeto_career.h"
 #include "skeeto_workshop.h"
 #include "skeeto_host.h"
@@ -1126,7 +1127,7 @@ static int g_menuGdiR = 255, g_menuGdiG = 255, g_menuGdiB = 255;
 static const wchar_t* kMenuClass = L"SkeetoMenuWnd";
 static bool g_dbgNecolaOrig = false;
 static HMODULE g_necolaRuntime = nullptr;
-static bool g_optNecolaAutoload = true; // saved startup policy; never unload native Necola
+// g_optNecolaAutoload → skeeto_listen_local_settings.*
 static int g_necolaCmdOverride = -1; // -skeeto_necola 0/1 for this launch; -1 absent, -2 invalid
 std::atomic<int> g_dbgLocalEnt{ 0 };
 std::atomic<int> g_dbgLifeState{ -1 };
@@ -1498,27 +1499,11 @@ DWORD g_itemHudSampleAt = 0;
 static DWORD g_roundT0 = 0;
 static bool g_roundTiming = false;
 static DWORD g_roundFrozenMs = 0;
-// Local listen-host only. 30 / 0 / -1 = vanilla (do not touch the engine).
-static int g_optLocalTick = 0;    // 0=不改, 30/60/100/128=强制
-static int g_optLocalNb = 0;      // 0=不改, 1=0.066, 2=0.024, 3=0.1
-bool g_optLocalAllow0Lerp = false;
-static int g_optLocalLerp = -1;   // -1=leave, else milliseconds
-static bool g_optLocalIdleSolo = false;    // go_afk_unlock: idle with 1 human
-static bool g_optLocalIdleNoDelay = false; // go_afk_unlock: command works every press
-static int g_optLocalAa = 10;              // sv_airaccelerate: 10=vanilla, 100/400/1000
-// Listen-host play extras (isolated toggles; never touch remote sessions).
-static bool g_optLocalCharChange = false;    // survivor model swap (off = no precache / no FPS cost)
-static bool g_optLocalBug = false;
-static bool g_optLocalBugBox = true;
-static bool g_optLocalDirector = false;
-static bool g_optLocalNoFall = false;
+// local_* INI / necola_autoload → skeeto_listen_local_settings.*
 // Listen-host only: post-hook StartMeleeSwing so cooldown follows scripts/melee
 // refire_delay instead of viewmodel sequence length. Default off; remote untouched.
 // Dedicated-like: keep normal playback rate; allow the next swing to interrupt mid-anim.
-static bool g_optLocalMeleeScriptTiming = false;
-// Listen-host only: write sv_pausable 1 so ESC freezes the whole listen session
-// (map / lobby / local multiplayer). Default off; remote untouched.
-static bool g_optLocalPausable = false;
+// local_melee_script_timing / local_pausable → skeeto_listen_local_settings.*
 static std::atomic_bool g_localMeleeMapEdge{false};
 static std::atomic_bool g_localMeleeHookActive{false};
 static bool g_localMeleeWanted = false;
@@ -1552,25 +1537,9 @@ static constexpr int kDmgFall = 32;
 using ServerOnTakeDamageFn = int(__fastcall*)(void* self, void* edx, void* info);
 static ServerOnTakeDamageFn g_origServerOnTakeDamage = nullptr;
 static void** g_localNoFallVt = nullptr;
-static bool g_localDirectorAbs = false;
-static int g_localDirectorAlign = 1;
-static int g_localDirectorOffX = 18;
-static int g_localDirectorOffY = 72;
-static int g_localDirectorFont = 18;
-static int g_localDirectorScale = 100;
 static int g_localDirectorFontId = 0;
 static int g_localDirectorFontTall = 0;
-bool g_optLocalDebugNoise = false;
-bool g_optLocalDebugSpawnAreas = false;
-bool g_optLocalDebugHitboxes = false;
-int g_optLocalDebugFootsteps = 0; // 0=off, 1..3=engine debug levels
-bool g_optLocalDebugInferno = false;
-bool g_optLocalDebugChainsaw = false;
-bool g_optLocalDebugShowSwings = false;
-bool g_optLocalDebugExplosiveRadius = false;
-bool g_optLocalDebugTongue = false;
-bool g_optLocalDebugTankRock = false;
-bool g_optLocalDebugVomit = false;
+// local_director_* / local_debug_* → skeeto_listen_local_settings.*
 bool g_localDebugHitboxesApplied = false;
 // Client UX (works on listen + remote; pure client draw).
 // Client-only survivor BOT display names. Empty entries follow the effective
@@ -1841,7 +1810,7 @@ int g_spotlightColorR = 235;
 int g_spotlightColorG = 240;
 int g_spotlightColorB = 230;
 int g_spotlightMenuSel = 0;            // 0=brightness 1=radius 2/3/4=RGB
-bool g_optLocalViewRoll = false;      // Black Mesa View Tilt (sv_rollangle + sv_rollspeed)
+// g_optLocalViewRoll → skeeto_listen_local_settings.*
 bool g_optParry = false;
 bool g_optParryWhiteFlash = true;
 int g_parryFlashDurationTenths = 2;
@@ -1891,8 +1860,7 @@ bool g_optGunFeel = false;
 int g_gunFeelPreset = 0;
 int g_gunFeelGain = 55;
 bool g_optScorch = false;
-int g_optLocalViewRollAngle = 4;      // max roll degrees (0–12)
-int g_optLocalViewRollSpeed = 200;    // sv_rollspeed (strafe threshold; engine default 200)
+// local_view_roll_* → skeeto_listen_local_settings.*
 static int g_viewRollAdjSel = 0;             // setup page -/+: 0 angle, 1 threshold
 static bool g_optFinaleRescueHud = false;    // finale rescue countdown HUD
 bool g_optThrowNoticeHud = false;     // actual networked projectiles; bounded recv queue
@@ -3197,30 +3165,7 @@ void SaveSettings() {
 		// elim_* / speed_* / timer_* via SkeetoSettingsSaveAll (elim_speed_timer_hud)
 		"workshop_update=%d\n"
 		"workshop_id=%s\n"
-		"local_tick=%d\n"
-		"local_nb=%d\n"
-		"local_allow0lerp=%d\n"
-		"local_lerp=%d\n"
-		"local_idle_solo=%d\n"
-		"local_idle_nodelay=%d\n"
-		"local_aa=%d\n"
-		"local_char_change=%d\n"
-		"local_bug=%d\n"
-		"local_bug_box=%d\n"
-		"local_director=%d\n"
-		"local_nofall=%d\n"
-		"local_melee_script_timing=%d\n"
-		"local_pausable=%d\n"
-		"local_director_abs=%d\n"
-		"local_director_align=%d\n"
-		"local_director_offset_x=%d\n"
-		"local_director_offset_y=%d\n"
-		"local_director_font=%d\n"
-		"local_director_scale=%d\n"
-		"local_view_roll=%d\n"
-		"local_view_roll_angle=%d\n"
-		"local_view_roll_speed=%d\n"
-		"necola_autoload=%d\n"
+		// local_* / necola_autoload via SkeetoSettingsSaveAll (listen_local)
 		"client_infected_hp=%d\n"
 		"client_infected_hp_compact=%d\n"
 		"client_dmg_num=%d\n"
@@ -3282,30 +3227,6 @@ void SaveSettings() {
 		g_uiOutline ? 1 : 0,
 		g_optWorkshopUpdate ? 1 : 0,
 		g_workshopId,
-		g_optLocalTick,
-		g_optLocalNb,
-		g_optLocalAllow0Lerp ? 1 : 0,
-		g_optLocalLerp,
-		g_optLocalIdleSolo ? 1 : 0,
-		g_optLocalIdleNoDelay ? 1 : 0,
-		g_optLocalAa,
-		g_optLocalCharChange ? 1 : 0,
-		g_optLocalBug ? 1 : 0,
-		g_optLocalBugBox ? 1 : 0,
-		g_optLocalDirector ? 1 : 0,
-		g_optLocalNoFall ? 1 : 0,
-		g_optLocalMeleeScriptTiming ? 1 : 0,
-		g_optLocalPausable ? 1 : 0,
-		g_localDirectorAbs ? 1 : 0,
-		g_localDirectorAlign,
-		g_localDirectorOffX,
-		g_localDirectorOffY,
-		g_localDirectorFont,
-		g_localDirectorScale,
-		g_optLocalViewRoll ? 1 : 0,
-		g_optLocalViewRollAngle,
-		g_optLocalViewRollSpeed,
-		g_optNecolaAutoload ? 1 : 0,
 		g_optClientInfectedHp ? 1 : 0,
 		g_optClientInfectedHpCompact ? 1 : 0,
 		g_optClientDmgNum ? 1 : 0,
@@ -3342,29 +3263,7 @@ void SaveSettings() {
 	fprintf(f, "feedback_json_limit=%d\n", DlcStyleLimit());
 	fprintf(f, "feedback_workshop_recovery=%d\n", g_optFeedbackWorkshopRecovery ? 1 : 0);
 	// client_flashlight_brightness_q / client_ux cluster via SkeetoSettingsSaveAll (client_ux)
-	fprintf(f,
-		"local_debug_noise=%d\n"
-		"local_debug_spawn_areas=%d\n"
-		"local_debug_hitboxes=%d\n"
-		"local_debug_footsteps=%d\n"
-		"local_debug_inferno=%d\n"
-		"local_debug_chainsaw=%d\n"
-		"local_debug_show_swings=%d\n"
-		"local_debug_explosive_radius=%d\n"
-		"local_debug_tongue=%d\n"
-		"local_debug_tank_rock=%d\n"
-		"local_debug_vomit=%d\n",
-		g_optLocalDebugNoise ? 1 : 0,
-		g_optLocalDebugSpawnAreas ? 1 : 0,
-		g_optLocalDebugHitboxes ? 1 : 0,
-		g_optLocalDebugFootsteps,
-		g_optLocalDebugInferno ? 1 : 0,
-		g_optLocalDebugChainsaw ? 1 : 0,
-		g_optLocalDebugShowSwings ? 1 : 0,
-		g_optLocalDebugExplosiveRadius ? 1 : 0,
-		g_optLocalDebugTongue ? 1 : 0,
-		g_optLocalDebugTankRock ? 1 : 0,
-		g_optLocalDebugVomit ? 1 : 0);
+	// local_debug_* via SkeetoSettingsSaveAll (listen_local)
 	fprintf(f, "client_bot_names=%d\n", g_optClientBotNames ? 1 : 0);
 	// client_silent_si* / wmodel_scale* / boss_hit_active_only via SkeetoSettingsSaveAll (client_ux)
 	// client_idle_* via SkeetoSettingsSaveAll (idle_flashlight)
@@ -3833,15 +3732,6 @@ static void CycleSoundVolStep(int dir) {
 	g_optClientSoundVolStep = kSteps[idx];
 }
 
-static void ClampLocalViewRollAngle() {
-	if (g_optLocalViewRollAngle < 0) g_optLocalViewRollAngle = 0;
-	if (g_optLocalViewRollAngle > 12) g_optLocalViewRollAngle = 12;
-}
-static void ClampLocalViewRollSpeed() {
-	if (g_optLocalViewRollSpeed < 0) g_optLocalViewRollSpeed = 0;
-	if (g_optLocalViewRollSpeed > 500) g_optLocalViewRollSpeed = 500;
-}
-
 static int CycleWrap(int v, int lo, int hi) {
 	int n = v + 1;
 	if (n > hi) n = lo;
@@ -3953,17 +3843,6 @@ static void ThrowNoticeHudNudgeScreen(int dx, int dy) {
 	HudNudgeAbs(&g_throwNoticeHudAbs, &g_throwNoticeHudOffX, &g_throwNoticeHudOffY, g_throwNoticeHudAlign, dx, dy);
 }
 // DirectorPhaseHudNudgeScreen → skeeto_director_phase_hud.cpp
-static void LocalDirectorResetPos() {
-	g_localDirectorAbs = false;
-	g_localDirectorAlign = 1;
-	g_localDirectorOffX = 18;
-	g_localDirectorOffY = 72;
-}
-static void ClampLocalDirectorHud() {
-	ClampHud6(&g_localDirectorAlign, &g_localDirectorOffX, &g_localDirectorOffY,
-		&g_localDirectorFont, g_localDirectorAbs);
-	g_localDirectorScale = HudClampScale(g_localDirectorScale);
-}
 static void LocalDirectorNudgeScreen(int dx, int dy) {
 	HudNudgeAbs(&g_localDirectorAbs, &g_localDirectorOffX, &g_localDirectorOffY,
 		g_localDirectorAlign, dx, dy);
@@ -3974,22 +3853,6 @@ static void DirHudNudgeScreen(int dx, int dy) {
 	HudNudgeAbs(&g_dirHudAbs, &g_dirHudX, &g_dirHudY, 4, dx, dy);
 }
 
-
-static void ClampListenOpts() {
-	if (g_optLocalTick != 0 && g_optLocalTick != 30 && g_optLocalTick != 60
-		&& g_optLocalTick != 100 && g_optLocalTick != 128)
-		g_optLocalTick = 0;
-	if (g_optLocalNb < 0) g_optLocalNb = 0;
-	if (g_optLocalNb > 3) g_optLocalNb = 3;
-	if (g_optLocalLerp != -1 && g_optLocalLerp != 0 && g_optLocalLerp != 24
-		&& g_optLocalLerp != 40 && g_optLocalLerp != 60 && g_optLocalLerp != 100)
-		g_optLocalLerp = -1;
-	if (g_optLocalAa != 10 && g_optLocalAa != 100 && g_optLocalAa != 400 && g_optLocalAa != 1000)
-		g_optLocalAa = 10;
-	ClampLocalViewRollAngle();
-	ClampLocalViewRollSpeed();
-	ClampLocalDirectorHud();
-}
 
 // Values considered only while one settings file is being parsed.
 struct AmmoGfxLoadState {
@@ -4107,10 +3970,7 @@ static bool LoadSettingsClientUxLine(const char* line, bool* hadDirectorHud) {
 		}
 	}
 	// client_throw_land* via SkeetoSettingsLoadDispatch (throw_land)
-	if (sscanf(line, "necola_autoload=%d", &v) == 1) {
-		g_optNecolaAutoload = v != 0;
-		return true;
-	}
+	// necola_autoload / local_* via SkeetoSettingsLoadDispatch (listen_local)
 	if (sscanf(line, "client_infected_hp=%d", &v) == 1) {
 		g_optClientInfectedHp = v != 0;
 		return true;
@@ -4275,10 +4135,7 @@ static bool LoadSettingsClientUxLine(const char* line, bool* hadDirectorHud) {
 		return true;
 	}
 	// client_heal_fade / low_ammo / shell via SkeetoSettingsLoadDispatch (screenfade)
-	if (sscanf(line, "client_view_roll=%d", &v) == 1) {
-		g_optLocalViewRoll = v != 0;
-		return true;
-	}
+	// client_view_roll legacy alias via SkeetoSettingsLoadDispatch (listen_local)
 	// client_*_volume via SkeetoSettingsLoadDispatch (client_ux)
 	if (sscanf(line, "client_spotlight_vision=%d", &v) == 1) {
 		g_optSpotlightVision = v != 0;
@@ -5260,54 +5117,9 @@ static void LoadSettings() {
 		else if (sscanf(line, "itemhud_offset_y=%d", &v) == 1) g_itemHudOffY = v;
 		else if (sscanf(line, "itemhud_scale=%d", &v) == 1) g_itemHudScale = v;
 		else if (sscanf(line, "crash_dialog=%d", &v) == 1) {}
-		else if (sscanf(line, "local_tick=%d", &v) == 1) g_optLocalTick = v;
-		else if (sscanf(line, "local_nb=%d", &v) == 1) g_optLocalNb = v;
-		else if (sscanf(line, "local_allow0lerp=%d", &v) == 1) g_optLocalAllow0Lerp = v != 0;
-		else if (sscanf(line, "local_lerp=%d", &v) == 1) g_optLocalLerp = v;
-		else if (sscanf(line, "local_idle_solo=%d", &v) == 1) g_optLocalIdleSolo = v != 0;
-		else if (sscanf(line, "local_idle_nodelay=%d", &v) == 1) g_optLocalIdleNoDelay = v != 0;
-		else if (sscanf(line, "local_aa=%d", &v) == 1) g_optLocalAa = v;
-		else if (sscanf(line, "local_char_change=%d", &v) == 1) g_optLocalCharChange = v != 0;
-		else if (sscanf(line, "local_bug=%d", &v) == 1) g_optLocalBug = v != 0;
-		else if (sscanf(line, "local_bug_box=%d", &v) == 1) g_optLocalBugBox = v != 0;
-		else if (sscanf(line, "local_director=%d", &v) == 1) g_optLocalDirector = v != 0;
-		else if (sscanf(line, "local_nofall=%d", &v) == 1) g_optLocalNoFall = v != 0;
-		else if (sscanf(line, "local_melee_script_timing=%d", &v) == 1) g_optLocalMeleeScriptTiming = v != 0;
-		else if (sscanf(line, "local_pausable=%d", &v) == 1) g_optLocalPausable = v != 0;
-		else if (sscanf(line, "local_director_abs=%d", &v) == 1) g_localDirectorAbs = v != 0;
-		else if (sscanf(line, "local_director_align=%d", &v) == 1) g_localDirectorAlign = v;
-		else if (sscanf(line, "local_director_offset_x=%d", &v) == 1) g_localDirectorOffX = v;
-		else if (sscanf(line, "local_director_offset_y=%d", &v) == 1) g_localDirectorOffY = v;
-		else if (sscanf(line, "local_director_font=%d", &v) == 1) g_localDirectorFont = v;
-		else if (sscanf(line, "local_director_scale=%d", &v) == 1) g_localDirectorScale = v;
-		else if (sscanf(line, "local_debug_noise=%d", &v) == 1) g_optLocalDebugNoise = v != 0;
-		else if (sscanf(line, "local_debug_spawn_areas=%d", &v) == 1) g_optLocalDebugSpawnAreas = v != 0;
-		else if (sscanf(line, "local_debug_hitboxes=%d", &v) == 1) g_optLocalDebugHitboxes = v != 0;
-		else if (sscanf(line, "local_debug_footsteps=%d", &v) == 1) {
-			g_optLocalDebugFootsteps = v < 0 ? 0 : (v > 3 ? 3 : v);
-		}
-		else if (sscanf(line, "local_debug_inferno=%d", &v) == 1) g_optLocalDebugInferno = v != 0;
-		else if (sscanf(line, "local_debug_chainsaw=%d", &v) == 1) g_optLocalDebugChainsaw = v != 0;
-		else if (sscanf(line, "local_debug_show_swings=%d", &v) == 1) g_optLocalDebugShowSwings = v != 0;
-		else if (sscanf(line, "local_debug_explosive_radius=%d", &v) == 1) g_optLocalDebugExplosiveRadius = v != 0;
-		else if (sscanf(line, "local_debug_tongue=%d", &v) == 1) g_optLocalDebugTongue = v != 0;
-		else if (sscanf(line, "local_debug_tank_rock=%d", &v) == 1) g_optLocalDebugTankRock = v != 0;
-		else if (sscanf(line, "local_debug_vomit=%d", &v) == 1) g_optLocalDebugVomit = v != 0;
-		else if (sscanf(line, "local_view_roll=%d", &v) == 1) g_optLocalViewRoll = v != 0;
-		else if (sscanf(line, "local_view_roll_angle=%d", &v) == 1) {
-			g_optLocalViewRollAngle = v;
-			ClampLocalViewRollAngle();
-		}
-		else if (sscanf(line, "local_view_roll_speed=%d", &v) == 1) {
-			g_optLocalViewRollSpeed = v;
-			ClampLocalViewRollSpeed();
-		}
-		else if (strncmp(line, "local_kill_heal=", 16) == 0) {}
+		// local_* / necola_autoload via SkeetoSettingsLoadDispatch (listen_local)
 		else if (LoadSettingsClientUxLine(line, &hadDirectorHud)) {}
 		else if (sscanf(line, "custom_director_hud=%d", &v) == 1) g_optCustomDirectorHud = v != 0;
-		else if (strncmp(line, "local_ai_dmg=", 13) == 0) {}
-		else if (strncmp(line, "local_melee_unlock=", 19) == 0) {}
-		else if (strncmp(line, "local_saferoom_melee=", 21) == 0) {}
 	}
 	settings.Close();
 	if (OverlayHudSettingsLoadEnd()) {
