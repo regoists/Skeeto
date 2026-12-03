@@ -6,6 +6,7 @@
 #include <Windows.h>
 #include <cstdint>
 #include <atomic>
+#include "skeeto_host.h"
 
 struct RecvTable { void* props; int nProps; void* pad; const char* name; };
 struct ClientClass { void* c0; void* c1; const char* name; RecvTable* table; ClientClass* next; int id; };
@@ -21,6 +22,7 @@ extern void* g_cvar;
 extern void* g_trace;
 extern void* g_entlist;
 extern int g_localUserId;
+extern DWORD g_lastLocalUidRefreshAt;
 
 void Log(const char* fmt, ...);
 void ConEcho(const char* s);
@@ -35,6 +37,9 @@ bool SkeetoFeaturesOn();
 bool IfaceAlive(void* inst);
 bool ListenDetectHost();
 void RefreshLocalUserId();
+bool EngGameUiVisible();
+float EngClientCurTime();
+bool EngPlayerInfo(int ent, PlayerInfo* out);
 
 void* EntGet(int i);
 bool EntReadable(void* e);
@@ -78,7 +83,7 @@ extern StaggerActivityFn g_staggerActivityFn;
 void StaggerHudResolveActivityFn();
 void SkeetoOnLocalShotReverb();
 
-// Trace line (def in client_runtime); POD ABI in skeeto_trace_types.h.
+// Trace line; POD ABI in skeeto_trace_types.h.
 struct TraceResultPod;
 bool EngTraceLine(const float* start, const float* end, unsigned mask, void* skip, TraceResultPod* out);
 

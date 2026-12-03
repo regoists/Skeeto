@@ -136,9 +136,9 @@ def main():
         layout_consumers = {
             OBJECTS / "core" / f"{name}.obj"
             for name in (
-                "skeeto_client_runtime", "skeeto_mainui_editor", "skeeto_mainui_home_view",
-                "skeeto_mainui_layout", "skeeto_mainui_layout_model", "skeeto_mainui_sliders",
-                "skeeto_mainui_slot_paint",
+                "skeeto_client_runtime", "skeeto_help_debug_menu", "skeeto_mainui_editor",
+                "skeeto_mainui_home_view", "skeeto_mainui_layout", "skeeto_mainui_layout_model",
+                "skeeto_mainui_sliders", "skeeto_mainui_slot_paint", "skeeto_ui_main_menu",
             )
         }
         # Isolated older revisions may compile some of these implementations into the host.

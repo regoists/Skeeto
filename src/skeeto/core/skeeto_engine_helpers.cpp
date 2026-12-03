@@ -1,12 +1,23 @@
-// Platform engine / cvar helpers (Phase F wave 1). Decls in skeeto_engine_helpers.h.
+// Platform engine / cvar helpers (Phase F wave 1 + 2). Decls in skeeto_engine_helpers.h.
 #include "skeeto_engine_helpers.h"
 #include "skeeto_fcvar_bits.h"
 #include "skeeto_host.h"
 #include "skeeto_memread.h"
 #include "skeeto_runtime.h"
+#include "skeeto_trace_types.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+
+extern void* g_engineVgui;
+extern void* g_engineSound;
+extern bool g_emitSoundOk;
+extern int g_emitSoundIdx;
+extern int g_localUserId;
+extern DWORD g_lastLocalUidRefreshAt;
+static constexpr int kEngWorldToScreenMatrix = 37;
+
+uintptr_t FindPat(const char* module, const char* pattern);
 
 using ClientCmdFn = void(__thiscall*)(void*, const char*);
 using FindCmdBaseFn = void*(__thiscall*)(void*, const char*);
@@ -423,4 +434,222 @@ void* EntNetworkable(int i) {
 int EntHighestIndex() {
 	using Fn = int(__thiscall*)(void*);
 	return ((Fn)VGet(g_entlist, 6))(g_entlist);
+}
+
+
+bool ClientUiNextMessage(MSG* msg, const std::atomic_bool& running) {
+	while (g_run.load(std::memory_order_acquire) && running.load(std::memory_order_acquire)) {
+		if (PeekMessageW(msg, nullptr, 0, 0, PM_REMOVE)) return msg->message != WM_QUIT;
+		const DWORD wait = MsgWaitForMultipleObjects(1, &g_clientUiStopEvent, FALSE, INFINITE, QS_ALLINPUT);
+		if (wait == WAIT_OBJECT_0) return false;
+		if (wait != WAIT_OBJECT_0 + 1) { ++g_clientUiWaitFaults; return false; }
+	}
+	return false;
+}
+bool EngGameUiVisible() {
+	if (!g_engineVgui) return false;
+	using Fn = bool(__thiscall*)(void*);
+	static Fn s_fn = nullptr;
+	if (!s_fn) {
+		if (!IfaceAlive(g_engineVgui)) return false;
+		s_fn = (Fn)VGet(g_engineVgui, 2); // IEngineVGui::IsGameUIVisible
+		if (!s_fn || !IsExec((void*)s_fn)) {
+			s_fn = nullptr;
+			return false;
+		}
+	}
+	return s_fn(g_engineVgui);
+}
+
+
+// Client gpGlobals->curtime — needed for temp-HP decay (m_healthBufferTime).
+float EngClientCurTime() {
+	static float* s_cur = nullptr;
+	static bool s_tried = false;
+	if (!s_tried) {
+		s_tried = true;
+		const uintptr_t hit = FindPat("client.dll", "A1 ?? ?? ?? ?? D9 40 0C 51 D9 1C 24 57");
+		if (hit) {
+			void** pp = *(void***)(hit + 1);
+			if (pp && PtrCommitted(pp) && *pp && PtrCommitted((uint8_t*)*pp + 0x0C))
+				s_cur = (float*)((uint8_t*)*pp + 0x0C);
+		}
+	}
+	if (s_cur && PtrCommitted(s_cur)) {
+		const float t = *s_cur;
+		if (t == t && t > 0.f && t < 1.0e8f)
+			return t;
+	}
+	return EngLastTimeStamp();
+}
+bool LocalPlayWorldToScreen(const float* world, float* outSx, float* outSy, int sw, int sh) {
+	if (!g_engine || !world || !outSx || !outSy || sw < 8 || sh < 8) return false;
+	using MatFn = const float*(__thiscall*)(void*);
+	static MatFn s_getM = nullptr;
+	if (!s_getM) {
+		s_getM = (MatFn)VGet(g_engine, kEngWorldToScreenMatrix);
+		if (!s_getM || !IsExec((void*)s_getM)) {
+			s_getM = nullptr;
+			return false;
+		}
+	}
+	const float* m = s_getM(g_engine);
+	if (!m) return false;
+	const float x = world[0], y = world[1], z = world[2];
+	const float w = m[12] * x + m[13] * y + m[14] * z + m[15];
+	if (w < 0.001f) return false;
+	const float inv = 1.f / w;
+	const float nx = (m[0] * x + m[1] * y + m[2] * z + m[3]) * inv;
+	const float ny = (m[4] * x + m[5] * y + m[6] * z + m[7]) * inv;
+	*outSx = (sw * 0.5f) + (0.5f * nx * sw) + 0.5f;
+	*outSy = (sh * 0.5f) - (0.5f * ny * sh) + 0.5f;
+	return *outSx > -80.f && *outSx < sw + 80.f && *outSy > -80.f && *outSy < sh + 80.f;
+}
+// IRecipientFilter (MSVC vtable[0]=dtor) — local player only.
+struct SkRcptFilter {
+	virtual ~SkRcptFilter() {}
+	virtual bool IsReliable() { return false; }
+	virtual bool IsInitMessage() { return false; }
+	virtual int GetRecipientCount() { return 1; }
+	virtual int GetRecipientIndex(int) {
+		const int local = g_engine ? EngLocal() : 1;
+		return local > 0 ? local : 1;
+	}
+};
+
+// EmitSound(CHAN_STATIC family, ATTN_NONE): same SFX bus as gunfire UI, full loudness at 1.0.
+// EmitAmbientSound was much quieter (ambient ducking in L4D2 combat).
+// SfxEmitBus → skeeto_engine_helpers.h
+
+bool EngEmitLocalSfxBus(const char* sample, float vol, SfxEmitBus bus, int pitch) {
+	if (!g_emitSoundOk || !g_engineSound || !sample || !sample[0]) return false;
+	using Fn = void(__thiscall*)(void*, void*, int, int, const char*,
+		float, float, int, int,
+		const float*, const float*, void*, bool, float, int);
+	auto fn = (Fn)VGet(g_engineSound, g_emitSoundIdx);
+	if (!fn || !IsExec((void*)fn)) {
+		g_emitSoundOk = false;
+		return false;
+	}
+	if (vol < 0.f) vol = 0.f;
+	if (vol > 1.f) vol = 1.f;
+	if (pitch < 1) pitch = 1;
+	if (pitch > 255) pitch = 255;
+
+	SkRcptFilter filter;
+	// Separate rotating pools so delayed shell/clank SFX cannot stomp kill feedback.
+	static unsigned s_rotKill = 0;
+	static unsigned s_rotUx = 0;
+	const int base = (bus == SfxEmitBus::KillFeedback) ? 136 : 144;
+	const unsigned rot = (bus == SfxEmitBus::KillFeedback) ? s_rotKill++ : s_rotUx++;
+	const int chan = base + (int)(rot & 7); // 8 slots per bus
+
+	fn(g_engineSound, &filter,
+		-1,   // SOUND_FROM_LOCAL_PLAYER
+		chan,
+		sample,
+		vol,
+		0.0f, // ATTN_NONE
+		0,
+		pitch,
+		nullptr, nullptr, nullptr,
+		true,
+		0.0f,
+		-1);
+	return true;
+}
+
+static bool EngEmitLocalSfx(const char* sample, float vol) {
+	return EngEmitLocalSfxBus(sample, vol, SfxEmitBus::KillFeedback);
+}
+float NetGraphHudChanFloat(void* nc, int slot, int flow, float lo, float hi) {
+	if (!nc || !ListenPtrLooksObject(nc)) return -1.f;
+	using Fn = float(__thiscall*)(void*, int);
+	auto fn = (Fn)VGet(nc, slot);
+	if (!fn || !IsExec((void*)fn)) return -1.f;
+	const float v = fn(nc, flow);
+	return (v == v && v >= lo && v <= hi) ? v : -1.f;
+}
+bool EngPlayerInfo(int ent, PlayerInfo* out) {
+	if (!out || !g_engine || ent <= 0 || ent > 64) return false;
+	if (!IfaceAlive(g_engine)) return false;
+	using Fn = bool(__thiscall*)(void*, int, PlayerInfo*);
+	auto fn = (Fn)VGet(g_engine, 8);
+	if (!fn || !IsExec((void*)fn)) return false;
+	return fn(g_engine, ent, out);
+}
+
+void RefreshLocalUserId() {
+	DWORD now = GetTickCount();
+	// EngPlayerInfo is expensive — shotgun fires 8–10 bullet_impact/hurt per shot.
+	if (g_localUserId > 0 && g_lastLocalUidRefreshAt && now - g_lastLocalUidRefreshAt < 1000)
+		return;
+	g_lastLocalUidRefreshAt = now;
+	int local = EngLocal();
+	if (local <= 0) return;
+	PlayerInfo pi{};
+	if (EngPlayerInfo(local, &pi) && pi.userid > 0) {
+		if (pi.userid != g_localUserId) {
+			Log("localUserId %d -> %d (ent=%d name=%.32s)", g_localUserId, pi.userid, local, pi.name);
+			g_localUserId = pi.userid;
+		}
+	}
+}
+// Source CONTENTS_* + TraceRay/TraceResult POD — see skeeto_trace_types.h
+#include "skeeto_trace_types.h"
+
+struct TraceFilterSkip {
+	virtual bool ShouldHitEntity(void* ent, int) {
+		return ent != skip;
+	}
+	virtual int GetTraceType() const {
+		return 0; // TRACE_EVERYTHING
+	}
+	void* skip;
+};
+
+struct TraceFilterSkip2 {
+	virtual bool ShouldHitEntity(void* ent, int) {
+		return ent && ent != skip0 && ent != skip1;
+	}
+	virtual int GetTraceType() const {
+		return 0;
+	}
+	void* skip0;
+	void* skip1;
+};
+
+// Brush-only traces used by spotlight and other world-geometry consumers.
+struct TraceFilterWorldOnly {
+	virtual bool ShouldHitEntity(void*, int) {
+		return false;
+	}
+	virtual int GetTraceType() const {
+		return 1; // TRACE_WORLD_ONLY
+	}
+};
+
+bool EngTraceLine(const float* start, const float* end, unsigned mask, void* skip, TraceResultPod* out) {
+	if (!g_trace || !start || !end || !out) return false;
+	TraceRayPod ray{};
+	ray.delta.x = end[0] - start[0];
+	ray.delta.y = end[1] - start[1];
+	ray.delta.z = end[2] - start[2];
+	ray.delta.w = 0.f;
+	ray.startOffset.x = ray.startOffset.y = ray.startOffset.z = ray.startOffset.w = 0.f;
+	ray.extents.x = ray.extents.y = ray.extents.z = ray.extents.w = 0.f;
+	ray.isSwept = (ray.delta.x || ray.delta.y || ray.delta.z);
+	ray.isRay = true;
+	ray.worldAxisTransform = nullptr;
+	ray.start.x = start[0]; ray.start.y = start[1]; ray.start.z = start[2]; ray.start.w = 0.f;
+	TraceFilterSkip filter{};
+	filter.skip = skip;
+	using TraceFn = void(__thiscall*)(void*, const TraceRayPod*, unsigned int, TraceFilterSkip*, void*);
+	auto fn = (TraceFn)VGet(g_trace, 5);
+	if (!fn || !IsExec((void*)fn)) return false;
+	// Oversized out-buffer: undersized CGameTrace poisons the engine on listen hosts.
+	alignas(16) unsigned char raw[512]{};
+	fn(g_trace, &ray, mask, &filter, raw);
+	memcpy(out, raw, sizeof(*out));
+	return true;
 }
