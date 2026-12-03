@@ -271,7 +271,7 @@ int main() {
 '''
 
 def run():
-    proxy = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+    proxy = (CORE / "skeeto_tps_aim.cpp").read_text(encoding="utf-8-sig")
     surface = (CORE / "skeeto_xhair_surface.cpp").read_text(encoding="utf-8-sig")
     begin = "// TPS_AIM_GEOMETRY_BEGIN"
     end = "// TPS_AIM_GEOMETRY_END"
@@ -285,9 +285,10 @@ def run():
                          proxy.index("static bool TpsAimNativeThirdPerson() {")]
     scene_gate = proxy.split("static bool TpsAimSceneReady() {", 1)[1].split("static bool TpsAimCenterPoint", 1)[0]
     scene_gate = "static bool TpsAimSceneReady() {" + scene_gate
-    draw = proxy.split("static void SurfDrawHudXhair() {", 1)[1].split("static void XhairSyncEngineHud", 1)[0]
+    bus = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+    draw = bus.split("void SurfDrawHudXhair() {", 1)[1].split("static void XhairSyncEngineHud", 1)[0]
     draw = "static void SurfDrawHudXhair() {" + draw
-    xhair_tick = proxy.split("static void XhairTick() {", 1)[1]
+    xhair_tick = bus.split("static void XhairTick() {", 1)[1]
     all_off = re.search(r'if \((g_xhairSettings\.hideAll \|\| \([^\n]+\))\) \{', xhair_tick).group(1)
     source = "#include <cmath>\n#include <cstring>\n#include <cassert>\n#include <cstdio>\n#include <cstdint>\n#include <cstddef>\n#include <limits>\n#include <initializer_list>\n#include <atomic>\n"
     source += f'#include "{(CORE / "skeeto_xhair_style.h").as_posix()}"\n'
@@ -299,8 +300,9 @@ def run():
     # Validate the new UI against real calls, without inheriting unrelated catalog defects.
     catalog = dict(re.findall(r'SKEETO_UI\((TpsAim\w+),\s*('+check_ui_text.WIDE+r')\)',
         (ROOT / "src/skeeto/core/skeeto_ui_en.inc").read_text(encoding="utf-8-sig")))
+    ui_src = bus + '\n' + proxy
     calls = '\n'.join(m.group() for m in re.finditer(
-        r'UiId::TpsAim\w+,\s*'+check_ui_text.WIDE, proxy))
+        r'UiId::TpsAim\w+,\s*'+check_ui_text.WIDE, ui_src))
     errors, used = check_ui_text.validate_source(calls,catalog,{})
     assert not errors and set(catalog)==used, (errors,set(catalog)-used)
     vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"

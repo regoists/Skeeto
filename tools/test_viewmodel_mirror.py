@@ -158,19 +158,19 @@ int main(){TestCompleteSkeleton();TestBuild();TestSharedOwnerConflict();
  Reset();ViewModelMirrorPump(true);info[0][0x859]=1;ViewModelMirrorPump(false);assert(info[0][0x859]==1);
  Reset();writeOk=false;ViewModelMirrorPump(true);assert(g_vmMirrorFailed&&!g_vmMirrorActive&&info[0][0x859]==1&&info[1][0x859]==0);
  puts("PASS unexpected changes and failed writes preserve native data");
- for(const char*a:{"0","1","toggle"}){argument=a;g_vmMirrorCommand=-1;SkCmd_ViewModelMirror(nullptr);assert(g_vmMirrorCommand==(a[0]=='0'?0:a[0]=='1'?1:2));}
- argument=nullptr;SkCmd_ViewModelMirror(nullptr);assert(g_vmMirrorCommand==2);
- argument="bad";g_vmMirrorCommand=-1;SkCmd_ViewModelMirror(nullptr);assert(g_vmMirrorCommand==-1&&errors==1);
+ for(const char*a:{"0","1","toggle"}){argument=a;g_vmMirrorCommand=-1;ViewModelConsoleMirror(nullptr);assert(g_vmMirrorCommand==(a[0]=='0'?0:a[0]=='1'?1:2));}
+ argument=nullptr;ViewModelConsoleMirror(nullptr);assert(g_vmMirrorCommand==2);
+ argument="bad";g_vmMirrorCommand=-1;ViewModelConsoleMirror(nullptr);assert(g_vmMirrorCommand==-1&&errors==1);
  puts("PASS console 0/1/toggle publishes requests and rejects invalid input");return 0;
 }
 '''
 def main():
-    s=(ROOT/'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
+    s=(ROOT/'src/skeeto/core/skeeto_viewmodel_runtime.cpp').read_text(encoding='utf-8-sig')
     begin=s.index('using ViewModelInfoFn =');end=s.index('using ViewModelBuildFn =',begin)
     math=(ROOT/'src/skeeto/core/skeeto_skviewmodel.h').read_text(encoding='utf-8-sig')
     chunks=[STUBS,'namespace skviewmodel { '+block(math,r'^static Mat AngleMatrix\(Vec a\)\s*\{')+' }',s[begin:end],s[end:s.index('// One camera plane',end)],'static bool ViewModelMirrorResolve(); static bool ViewModelMirrorInstallBuild(){return true;} static void ViewModelMirrorRemoveBuild(){}']
-    for name in ['ViewModelMirrorBones','ViewModelScaleBones','ViewModelScaleFieldPump','Hooked_ViewModelBuild','ViewModelMirrorRestore','ViewModelMirrorPump','SkCmd_ViewModelMirror']:
-        chunks.append(block(s,rf'^static [^;\n]*\b{name}\([^;]*?\)\s*\{{'))
+    for name in ['ViewModelMirrorBones','ViewModelScaleBones','ViewModelScaleFieldPump','Hooked_ViewModelBuild','ViewModelMirrorRestore','ViewModelMirrorPump','ViewModelConsoleMirror']:
+        chunks.append(block(s,rf'^(?:static )?[^;\n]*\b{name}\([^;]*?\)\s*\{{'))
     chunks.append(TEST)
     vswhere=Path(os.environ['ProgramFiles(x86)'])/'Microsoft Visual Studio/Installer/vswhere.exe'
     vs=subprocess.check_output([str(vswhere),'-latest','-products','*','-requires','Microsoft.VisualStudio.Component.VC.Tools.x86.x64','-property','installationPath'],text=True).strip()

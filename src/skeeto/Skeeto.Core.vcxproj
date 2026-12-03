@@ -56,11 +56,13 @@
     <ClCompile Include="core\skeeto_hold_to_fire.cpp" />
     <ClCompile Include="core\skeeto_stagger_hud.cpp" />
     <ClCompile Include="core\skeeto_freecam_fpb.cpp" />
+    <ClCompile Include="core\skeeto_tps_aim.cpp" />
     <ClCompile Include="core\skeeto_killfeed_mod.cpp" />
     <ClCompile Include="core\skeeto_mate_alert.cpp" />
     <ClCompile Include="core\skeeto_voice_hud.cpp" />
     <ClCompile Include="core\skeeto_tank_notice_hud.cpp" />
     <ClCompile Include="core\skeeto_memory_si_settings.cpp" />
+    <ClCompile Include="core\skeeto_memory_hud.cpp" />
     <ClCompile Include="core\skeeto_si_presence_hud.cpp" />
     <ClCompile Include="core\skeeto_player_resource.cpp" />
     <ClCompile Include="core\skeeto_vgui_panel.cpp" />
@@ -106,6 +108,7 @@
     <ClCompile Include="core\skeeto_viewmodel_io.cpp" />
     <ClCompile Include="core\skeeto_viewmodel_profile_codec.cpp" />
     <ClCompile Include="core\skeeto_viewmodel_settings.cpp" />
+    <ClCompile Include="core\skeeto_viewmodel_runtime.cpp" />
     <ClCompile Include="core\skeeto_cap_hud_settings.cpp" />
     <ClCompile Include="core\skeeto_nativeui_state.cpp" />
     <ClCompile Include="core\skeeto_nativeui_runtime.cpp" />

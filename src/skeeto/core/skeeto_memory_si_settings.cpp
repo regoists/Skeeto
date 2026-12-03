@@ -43,6 +43,8 @@ void ClampSiPresenceHud() {
 	g_siPresenceHudScale = HudClampScale(g_siPresenceHudScale);
 }
 
+static unsigned g_memoryHudLoadKeys = 0;
+
 void MemoryHudSettingsResetDefaults() {
 	g_optMemoryHud = false;
 	g_memoryHudInfo = 1;
@@ -53,6 +55,7 @@ void MemoryHudSettingsResetDefaults() {
 	g_memoryHudFont = 18;
 	g_memoryHudScale = 100;
 	g_memoryHudStyle = 1;
+	g_memoryHudLoadKeys = 0;
 }
 
 void SiPresenceHudSettingsResetDefaults() {
@@ -121,6 +124,13 @@ bool MemoryHudLoadSetting(const char* line, unsigned* currentKeys) {
 	return false;
 }
 
+static void MemoryHudSettingsLoad(const char* key, const char* value) {
+	if (!key || !value) return;
+	char line[128];
+	snprintf(line, sizeof(line), "%s=%s", key, value);
+	MemoryHudLoadSetting(line, &g_memoryHudLoadKeys);
+}
+
 static void SiPresenceSettingsSave(FILE* f) {
 	if (!f) return;
 	fprintf(f,
@@ -178,10 +188,17 @@ bool SiPresenceHudLoadSetting(const char* line) {
 	return false;
 }
 
+static void SiPresenceSettingsLoad(const char* key, const char* value) {
+	if (!key || !value) return;
+	char line[160];
+	snprintf(line, sizeof(line), "%s=%s", key, value);
+	SiPresenceHudLoadSetting(line);
+}
+
 struct MemorySiPresenceSettingsReg {
 	MemorySiPresenceSettingsReg() {
-		SkeetoSettingsRegister({ "memory_hud", &MemoryHudSettingsSave, nullptr });
-		SkeetoSettingsRegister({ "si_presence_hud", &SiPresenceSettingsSave, nullptr });
+		SkeetoSettingsRegister({ "memory_hud", &MemoryHudSettingsSave, &MemoryHudSettingsLoad });
+		SkeetoSettingsRegister({ "si_presence_hud", &SiPresenceSettingsSave, &SiPresenceSettingsLoad });
 	}
 };
 static MemorySiPresenceSettingsReg g_memorySiPresenceSettingsReg;

@@ -104,7 +104,7 @@ static void MenuDiscoveryJump(int index) {
 	g_menuSub = target.sub;
 	g_navMenuSel = NavMenuPageFirstSetting(target.page, target.sub);
 	g_radarMenuSel = RadarMenuSettingIndex(target.page, target.sub, 0);
-	if (target.page == kMenuPageViewModel) g_vmSelected = ViewModelMenuPageSelection(target.sub);
+	if (target.page == kMenuPageViewModel) ViewModelMenuSyncSubPage(target.sub);
 	if (target.page == kMenuPageSoundVolume) g_soundVolumeMenuSel = 0;
 	if (target.page == kMenuPageCareerArchive) CareerArchiveRefresh();
 	g_menuDiscoveryAnchor = index;

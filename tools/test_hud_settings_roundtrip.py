@@ -44,12 +44,23 @@ CHAP_RESET
     CapHudResetSettingsForLoad();
     bool hadCapHudLayoutFont = false;
     bool hadHudHideParts = false;
-    bool hadTankNoticeHudLayoutFont = false;
     g_parrySoundSelected[0] = 0;
     unsigned memoryHudCurrentKeys = 0;
     SettingsFileRead settings;
     assert(settings.Open(path));
     while (char* line = settings.Next()) {
+        if (settings.IsDuplicate()) continue;
+        {
+            const char* __load_eq = strchr(line, '=');
+            if (__load_eq && __load_eq > line) {
+                char __load_key[128];
+                size_t __load_n = (size_t)(__load_eq - line);
+                if (__load_n >= sizeof(__load_key)) __load_n = sizeof(__load_key) - 1;
+                memcpy(__load_key, line, __load_n);
+                __load_key[__load_n] = 0;
+                SkeetoSettingsLoadDispatch(__load_key, __load_eq + 1);
+            }
+        }
         // Exercise module parsers directly, including repeated calls for the same key.
 HUD_DISPATCH
     }
@@ -58,7 +69,7 @@ HUD_DISPATCH
     ClampSiPresenceHud();
     ClampVoiceHud();
     ClampTankNoticeHud();
-    TankNoticeFinishSettings(hadTankNoticeHudLayoutFont);
+    TankNoticeSettingsLoadEnd();
     HudHideFinishSettings(hadHudHideParts);
     CapHudFinishSettings(hadCapHudLayoutFont);
 }
@@ -111,24 +122,24 @@ static void CheckValues() {
     assert(cap.font == 32 && cap.scale == 125 && cap.layoutFont == 18);
     assert(cap.colors[0] == 5 && cap.colors[1] == 0 && cap.colors[2] == 10 && cap.colors[3] == 0);
     const auto& chapter = g_chapStatsSettings;
-    assert(!chapter.enabled && !chapter.resScale && chapter.maxRows == 12);
+    assert(chapter.enabled && !chapter.resScale && chapter.maxRows == 12);
     assert(chapter.scale == 50 && chapter.layout == 1 && chapter.pageSec == 8);
     assert(!chapter.damage && chapter.scoreHudAbs && chapter.scoreHudOffX == -35);
-    assert(chapter.style.alpha == 87 && chapter.style.cr == 255);
+    assert(chapter.style.alpha == 100 && chapter.style.cr == 255);
     assert(chapter.style.cg == 1 && chapter.style.cb == 0 && !chapter.style.zebra);
     const auto& stock = HudHideOptions();
     assert(stock.master && !stock.team && stock.weapon && !stock.pickup);
     assert(!stock.progress && !stock.tips && stock.script);
     assert(!g_optMemoryHud && g_memoryHudOffX == 19 && g_memoryHudFont == 72);
     assert(g_memoryHudStyle == 1 && g_memoryHudInfo == 1 && g_memoryHudScale == 50);
-    assert(g_optSiPresenceTotal && !g_optSiPresenceSmoker && g_siPresenceHudAlign == 5);
+    assert(!g_optSiPresenceTotal && !g_optSiPresenceSmoker && g_siPresenceHudAlign == 5);
     assert(g_siPresenceHudOffX == -400 && g_siPresenceHudOffY == 86);
     assert(!g_optVoiceHud && g_voiceHudAbs && g_voiceHudOffX == 7680);
     assert(g_voiceHudOffY == 0 && g_voiceHudFont == 10 && g_voiceHudScale == 200);
     assert(!strcmp(g_parrySoundSelected, "skeeto/parry/wood hit.wav"));
-    assert(g_optTankSpawnNotice && !g_optHordeNotice);
+    assert(g_optTankSpawnNotice && g_optHordeNotice);
     assert(g_tankNoticeHudAlign == 5 && g_tankNoticeHudOffY == 87);
-    assert(g_tankNoticeHudScale == 200 && g_tankNoticeHudFont == 26 && g_tankNoticeHudLayoutFont == 30);
+    assert(g_tankNoticeHudScale == 200 && g_tankNoticeHudFont == 26 && g_tankNoticeHudLayoutFont == 28);
 }
 
 int main() {
@@ -263,9 +274,11 @@ def main():
     voice = (CORE / "skeeto_voice_hud.cpp").read_text(encoding="utf-8-sig")
     script = (CORE / "skeeto_script_extras.cpp").read_text(encoding="utf-8-sig")
     voice_settings = voice[voice.index("void VoiceHudResetPos()"):]
-    tank_defs = re.findall(r"^static (?:bool|int) g_(?:optTankSpawnNotice|optHordeNotice|tankNoticeHud\w+) = [^\n]+", tank, re.M)
+    tank_defs = re.findall(
+        r"^static (?:bool|int) g_(?:optTankSpawnNotice|optHordeNotice|tankNoticeHud\w+|tankNoticeHadLayoutFont) = [^\n]+",
+        tank, re.M)
     tank_functions = ["ClampTankNoticeHud", "TankNoticeHudResetPos", "TankNoticeResetSettings",
-                      "TankNoticeLoadLayoutSetting", "TankNoticeFinishSettings"]
+                      "TankNoticeLoadLayoutSetting", "TankNoticeFinishSettings", "TankNoticeSettingsLoadEnd"]
     tank_settings = "\n".join(block(tank, rf"^(?:void|bool) {name}\([^\n]*\) \{{")
                                for name in tank_functions)
     tank_settings += "\n" + tank[tank.index("static void TankNoticeSettingsSave("):]
@@ -279,18 +292,18 @@ def main():
     save_begin = bus.index("\tsave.WritePreservedNotes();")
     save_end = bus.index('\tif (!save.Commit())', save_begin)
     load = block(bus, r"^static void LoadSettings\(\) \{")
-    loaders = "MemoryHudLoadSetting|SiPresenceHudLoadSetting|VoiceHudLoadSetting"
-    loaders += "|HudHideLoadSetting"
+    loaders = "VoiceHudLoadSetting|HudHideLoadSetting"
     dispatch = re.findall(rf"^\t\telse (if \((?:{loaders})\([^\n]+\)) \{{\}}$", load, re.M)
-    assert len(dispatch) == 4
+    assert len(dispatch) == 2
     generic = block(bus, r"^static bool LoadSettingsClientUxLine\(")
     chapter_load = next(line for line in generic.splitlines() if "ChapStatsLoadSetting(" in line)
     chapter_reset = next(line for line in load.splitlines() if "ChapStatsResetSettings(" in line)
     chapter_save = next(line for line in bus.splitlines() if line.strip() == "ChapStatsSaveSettings(f);")
     generic = generic[generic.index("\n") + 1:generic.index("\n\tint v")]
     assert "SkeetoSettingsLoadDispatch(" in generic
-    tank_load = next(line for line in load.splitlines() if "TankNoticeLoadLayoutSetting(" in line)
-    calls = tank_load + "\n" + "\n".join(f"        {line} continue;" for line in dispatch)
+    assert not any("TankNoticeLoadLayoutSetting(" in line for line in load.splitlines())
+    tank_line = "        { bool __tnLayout = false; if (TankNoticeLoadLayoutSetting(line, __tnLayout)) continue; }\n"
+    calls = tank_line + "\n".join(f"        {line} continue;" for line in dispatch)
     stock_save = next(line for line in bus.splitlines() if line.strip() == "HudHideSaveSettings(f);")
     cap_load = next(line for line in load.splitlines() if "CapHudLoadSetting(" in line)
     cap_saves = "\n".join(line for line in bus.splitlines() if re.match(r"^\s*CapHudSave\w+\(f\);$", line))

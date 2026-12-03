@@ -233,13 +233,13 @@ int main(int argc, char** argv) {
 class MemoryHud(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
+        source = (ROOT / 'src/skeeto/core/skeeto_memory_hud.cpp').read_text(encoding='utf-8-sig')
         policy = block(source, r'^static bool MemoryHudPressure\(')
-        pump = block(source, r'^static void MemoryDatacachePump\(\) \{')
+        pump = block(source, r'^void MemoryDatacachePump\(\) \{')
         settings_source = (ROOT / 'src/skeeto/core/skeeto_memory_si_settings.cpp').read_text(encoding='utf-8')
         settings = block(settings_source, r'^bool MemoryHudLoadSetting\(')
-        worker = block(source, r'^static void MemoryHudWorkerPump\(\) \{')
-        lifecycle = block(source, r'^static void MemoryHudSetScanWanted\(')
+        worker = block(source, r'^void MemoryHudWorkerPump\(\) \{')
+        lifecycle = block(source, r'^void MemoryHudSetScanWanted\(')
         lifecycle += block(source, r'^static bool MemoryHudHaveFreeSnapshot\(')
         import re
         row_struct = block(source, r'^struct MemoryHudRow \{') + ';'

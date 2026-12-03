@@ -73,11 +73,10 @@ This table is the single maintained place for file responsibilities and search e
 | Responsibility | Source location (relative to `src/skeeto/`) | Search entry / on-demand record |
 | --- | --- | --- |
 | Numbered menu search | `core/skeeto_menu_discovery.h` (bounded match), `core/skeeto_menu_discovery_host.h` (navigation, text request, and current-page paint), `core/skeeto_menu_discovery_descriptions.h` (purpose metadata when existing description is missing), `core/skeeto_menu_catalog.generated.inc` (compile catalog); generator entry `tools/generate_menu_discovery.py` | `MenuDiscovery*`; compute on confirmed query; Paint only draws current-page cache; return context reuses `MenuReturnFrame` |
-| First-person left/right mirror toggle | `core/skeeto_client_runtime.cpp` | `ViewModelMirror*` |
 | Viewmodel profile codec | `core/skeeto_viewmodel_profile_codec.cpp/.h` 负责视角模型配置文档的解析、校验和序列化。姿态与模型标识定义在 `skeeto_skviewmodel.h` | `skviewmodel::Parse` / `skviewmodel::Format` |
 | Viewmodel profile IO | `core/skeeto_viewmodel_io.cpp/.h` 管理配置路径、后台文件访问和快照交接，宿主更新编辑状态 | `ViewModelIoQueueSave` / `ViewModelIoTakeResult` |
 | Viewmodel settings | `core/skeeto_viewmodel_settings.cpp/.h` 管理全局开关、镜像模式及步长读写和菜单调节 | `ViewModelLoadSetting` / `ViewModelSettings::AdjustStep` |
-| Viewmodel position, angles, pivot, and scale | `core/skeeto_client_runtime.cpp` | `skviewmodel::*` / `ViewModelScale*` |
+| Viewmodel runtime (hooks, store, mirror/scale pumps, menu adjust) | `core/skeeto_viewmodel_runtime.cpp/.h`；总线保留菜单页绘制与输入转发 | `ViewModelGamePump` / `ViewModelMenuKey` / `ViewModelMirror*` |
 | VPK map-pack and file-filter experiments | `core/skeeto_vpk_experiments.h`; host wiring in `core/skeeto_fast_load.h`, `core/skeeto_client_runtime.cpp` | `skvpkexp::Controller` |
 | Load-time texture warmup experiment | `core/skeeto_texture_warmup.h`; `TextureWarmup` wrapper in `core/skeeto_fast_load.h`; menu in `core/skeeto_client_runtime.cpp` | `fast_load_less_texture_warmup` |
 | Dispatch, Hook, menu, settings, ConVar, event routing, input, crosshair, Listen, and remaining ClientUx | `core/skeeto_client_runtime.cpp`（薄入口 `core/skeeto_proxy.cpp` → `ClientRuntimeDllMain`）；窄桥 `core/skeeto_proxy_bridge.h`；引擎/绘制契约 `core/skeeto_engine_helpers.h`、`core/skeeto_surf_helpers.h` | `Hooked_EnginePaint` |
@@ -91,7 +90,7 @@ This table is the single maintained place for file responsibilities and search e
 | Static crosshair on Surface | `core/skeeto_xhair_surface.cpp/.h` 持有纹理烘焙缓存和几何回退，由 Paint 调用 | `XhairSurfacePaint` / `XhairSurfaceInvalidate` |
 | Throwable trajectory and landing preview | `core/skeeto_throw_land.cpp/.h` + `core/skeeto_throw_land_externs.h` | `ClientUxPaintThrowLand` / `ThrowLand*` |
 | Damage-event classification strategy | `core/skeeto_damage_events.h` | `skeeto_damage::*` |
-| Third-person aim correction (Skeetoscript) | `core/skeeto_client_runtime.cpp`、`core/skeeto_tps_aim_aac.h`、`core/skeeto_proxy_bridge.h` | `TpsAim*` |
+| Third-person aim correction (Skeetoscript) | `core/skeeto_tps_aim.cpp/.h` + `core/skeeto_tps_aim_externs.h`、`core/skeeto_tps_aim_aac.h` | `TpsAim*` / `SurfDrawTpsAimCenter` |
 | Free camera (Combat / Visual) | `core/skeeto_freecam_fpb.cpp/.h`（**已链**）、`core/skeeto_freecam.h`；菜单留 `client_runtime` | `FreeCam*` |
 | First-person body / Lux Advanced (SkeetoScript) | `core/skeeto_freecam_fpb.cpp/.h`（**已链**）、`core/skeeto_fpb.h`、`core/skeeto_fpb_dynamic.h`、`core/skeeto_fpb_viewcompat.h`、`core/skeeto_local_draw_gate.h` (DrawModel gate + Studio[25]; dynamic anchor; viewcompat latch; FreeCam world-anchored body; per-MOD profiles; never TerrorPlayer Build / 0x6c0) | `Fpb*` |
 | Hold-to-fire for semi-autos (Skeetoscript) | `core/skeeto_hold_to_fire.cpp/.h` + `core/skeeto_hold_to_fire_externs.h` | `ClientUxHoldSemiPump` / `HoldSemi*` |
@@ -106,13 +105,13 @@ This table is the single maintained place for file responsibilities and search e
 | Stock HUD panel hide / IPanel | `core/skeeto_client_runtime.cpp`（运行体）、`core/skeeto_vgui_panel.h`（面板接口） | `HudHide*` / `HudVgui*` |
 | KillFeed shared types | `core/skeeto_killfeed_types.h` | `KillFeedVicKind` / `KillFeedDrawGlass` |
 | Kill feed HUD | `core/skeeto_killfeed_mod.cpp/.h` + `core/skeeto_killfeed_mod_externs.h`（菜单留 `client_runtime`；`skeeto_killfeed.cpp` 勿入链） | `KillFeed*` |
-| Mate alert HUD | `core/skeeto_mate_alert.cpp/.h` + `core/skeeto_mate_alert_externs.h`（菜单留 `client_runtime`；`MatePlace`/`g_matePlace` 在 bus） | `MateAlert*` / `ClampMateAlert` |
+| Mate alert HUD | `core/skeeto_mate_alert.cpp/.h` + `core/skeeto_mate_alert_externs.h`（菜单留 `client_runtime`；`MatePlace`/`g_matePlace`/`g_optMate*` 在模块） | `MateAlert*` / `ClampMateAlert` |
 | Voice speaking HUD | `core/skeeto_voice_hud.cpp/.h` + `core/skeeto_voice_hud_externs.h`（设置归模块，菜单留 `client_runtime`） | `VoiceHud*` / `ClampVoiceHud` |
-| Memory / SI presence HUD | `core/skeeto_memory_si_settings.cpp/.h` 持有设置，`core/skeeto_si_presence_hud.cpp/.h` 持有 SI 采样、失效与绘制。内存 HUD 和编号菜单留在 `client_runtime`，SI 通过 `core/skeeto_player_resource.cpp/.h` 复用独立的 PlayerResource 读取 | `MemoryHudLoadSetting` / `SiPresenceHudLoadSetting` / `MemoryHud*` / `SiPresenceHud*` |
-| Tank / horde spawn notice | `core/skeeto_tank_notice_hud.cpp/.h`（持有闪现状态、字体和设置，菜单走模块接口） | `TankSpawnNoticePaint` / `HordeNoticeTrigger` |
+| Memory / SI presence HUD | `core/skeeto_memory_si_settings.cpp/.h` 持有设置（`memory_hud`/`si_presence_hud` 均已登记加载），`core/skeeto_memory_hud.cpp/.h` 持有内存 HUD 采样、worker、绘制与 datacache 泵；`core/skeeto_si_presence_hud.cpp/.h` 持有 SI 采样、失效与绘制。编号菜单留在 `client_runtime`；SI 通过 `core/skeeto_player_resource.cpp/.h` 复用独立的 PlayerResource 读取 | `MemoryHud*` / `SiPresenceHud*` |
+| Tank / horde spawn notice | `core/skeeto_tank_notice_hud.cpp/.h`（持有闪现状态、字体和全部 `tanknoticehud_*` 设置加载，菜单走模块接口） | `TankSpawnNoticePaint` / `HordeNoticeTrigger` |
 | Campaign route progress HUD | `core/skeeto_route_progress_hud.cpp/.h` + `core/skeeto_route_progress_hud_externs.h`（菜单留 `client_runtime`） | `RouteProgressHudPaint` |
 | Director phase HUD | `core/skeeto_director_phase_hud.cpp/.h` + `core/skeeto_director_phase_hud_externs.h`（菜单留 `client_runtime`） | `DirectorPhaseHud*` / `DirectorTempoRead` |
-| Kill streak HUD | `core/skeeto_killstreak_hud.cpp/.h` + `core/skeeto_killstreak_hud_externs.h`（菜单/音效扫描留 `client_runtime`） | `KillStreakHud*` |
+| Kill streak HUD | `core/skeeto_killstreak_hud.cpp/.h` + `core/skeeto_killstreak_hud_externs.h`（菜单留 `client_runtime`；运行时状态与连杀音效枚举在模块） | `KillStreakHud*` / `KillStreakSound*` |
 | 网络状态 HUD | `core/skeeto_netgraph_hud.cpp/.h` + `core/skeeto_netgraph_hud_externs.h`（独立编译，设置已登记，菜单留 `client_runtime`） | `NetGraphHudPaint` / `NetGraphHudClearSample` |
 | 世界时钟 HUD | `core/skeeto_clock_hud.cpp/.h` + `core/skeeto_clock_hud_externs.h`（独立编译，设置已登记，菜单留 `client_runtime`） | `ClockPaintHud` |
 | Module settings registry | `core/skeeto_settings_registry.*` | `SkeetoSettings*` |

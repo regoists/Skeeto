@@ -8,6 +8,7 @@
 #include "skeeto_ui_text.h"
 #include "skeeto_script_extras.h"
 #include "skeeto_settings_registry.h"
+#include "skeeto_tps_aim.h"
 
 #include <Windows.h>
 #include <atomic>
@@ -18,16 +19,8 @@
 
 using CreateInterfaceFn = void* (*)(const char*, int*);
 
-// Shared ClientMode fingerprint / resolve owned by client_runtime (TPS aim).
-extern bool g_optClientTpsAim;
-extern void* g_tpsAimMode;
-extern uint8_t* g_tpsAimClient;
-extern bool g_tpsAimResolved;
-extern bool g_tpsAimRejected;
 extern HWND g_gameHwnd;
 extern std::atomic<int> g_dbgLocalEnt;
-bool TpsAimResolve();
-bool TpsAimIsPrimaryMode(void* self);
 bool EngGameUiVisible();
 bool AfkWrite(uint8_t* p, const uint8_t* src, int n);
 const char* CmdArg(const int* cmd, int i);

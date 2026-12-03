@@ -9,12 +9,12 @@
     {
       "relative": "skeeto.dll",
       "role": "core",
-      "hash": "31b8d66d945b38ddcf54af08c06f8f2477af1c45771c1360af3e9255cc444dd8"
+      "hash": "88ceac7ae3d3cb718f523f800f3547b2f09b4132009a98cef5f0fc8a57baa978"
     },
     {
       "relative": "bin\\wininet.dll",
       "role": "proxy",
-      "hash": "6cd760106861fd14aa235f1765fe727f7f0ef94b93b1708fb4a04f15419b0257"
+      "hash": "d0a026d02d3f098e84a63a3f0d6584334f4926053dc67c85fd4bbd0ad194b4b6"
     },
     {
       "relative": "VERSION.txt",

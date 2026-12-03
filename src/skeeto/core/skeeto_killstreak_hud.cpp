@@ -4,6 +4,7 @@
 #include "skeeto_proxy_bridge.h"
 #include "skeeto_engine_helpers.h"
 #include "skeeto_surf_helpers.h"
+#include "skeeto_style.h"
 #include "skeeto_host.h"
 #include "skeeto_runtime.h"
 #include "skeeto_ui_text.h"
@@ -12,6 +13,28 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+
+bool g_optKillStreakHud = false;
+int g_killStreakWindowSec = 8;
+bool g_optKillStreakSound = false;
+char g_killStreakSound[128]{};
+int g_killStreakHudAlign = 4;
+bool g_killStreakHudAbs = false;
+int g_killStreakHudOffX = 0;
+int g_killStreakHudOffY = 210;
+int g_killStreakCount = 0;
+DWORD g_killStreakLastKillAt = 0;
+DWORD g_killStreakShowBorn = 0;
+DWORD g_killStreakShowUntil = 0;
+DWORD g_killStreakSoundPlayAt = 0;
+char g_killStreakPendingSound[128]{};
+unsigned long g_killStreakTitleFont = 0;
+unsigned long g_killStreakCountFont = 0;
+int g_killStreakHudScale = 100;
+int g_killStreakHudFontTitle = 16;
+int g_killStreakHudFontCount = 34;
+int g_killStreakHudFontTitleTall = 0;
+int g_killStreakHudFontCountTall = 0;
 
 void KillStreakHudResetPos() {
 	g_killStreakHudAlign = 4;
@@ -176,6 +199,74 @@ void KillStreakHudOnSpecialDeath(const char* victimName) {
 void KillStreakHudInvalidateFont() {
 	g_killStreakTitleFont = 0;
 	g_killStreakCountFont = 0;
+}
+
+static constexpr int kKillStreakSoundMax = 64;
+static char g_killStreakSoundList[kKillStreakSoundMax][128]{};
+static int g_killStreakSoundCount = 0;
+
+static void KillStreakSoundAddFile(const char* filename, void*) {
+	if (!filename || !filename[0] || g_killStreakSoundCount >= kKillStreakSoundMax) return;
+	const char* base = filename;
+	for (const char* p = filename; *p; ++p)
+		if (*p == '/' || *p == '\\') base = p + 1;
+	const size_t n = strlen(base);
+	if (n < 5 || n > 100 || _stricmp(base + n - 4, ".mp3") != 0) return;
+	if (strpbrk(base, "\";\r\n")) return;
+	char path[128]{};
+	snprintf(path, sizeof(path), "skeeto/streak/%s", base);
+	for (int i = 0; i < g_killStreakSoundCount; ++i)
+		if (!_stricmp(g_killStreakSoundList[i], path)) return;
+	strncpy(g_killStreakSoundList[g_killStreakSoundCount], path, 127);
+	g_killStreakSoundList[g_killStreakSoundCount][127] = 0;
+	++g_killStreakSoundCount;
+}
+
+static void KillStreakSoundRefreshList() {
+	g_killStreakSoundCount = 0;
+	char root[MAX_PATH]{};
+	SkeetoGameRoot(root, sizeof(root));
+	if (root[0]) {
+		char pat[MAX_PATH]{};
+		snprintf(pat, sizeof(pat), "%s\\left4dead2\\sound\\skeeto\\streak\\*.mp3", root);
+		WIN32_FIND_DATAA fd{};
+		HANDLE h = FindFirstFileA(pat, &fd);
+		if (h != INVALID_HANDLE_VALUE) {
+			do {
+				if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+					KillStreakSoundAddFile(fd.cFileName, nullptr);
+			} while (FindNextFileA(h, &fd));
+			FindClose(h);
+		}
+	}
+	DlcForEachGameGlob("sound/skeeto/streak/*.mp3", &KillStreakSoundAddFile, nullptr);
+	Log("killstreak sound list n=%d", g_killStreakSoundCount);
+}
+
+static int KillStreakSoundIndexOf(const char* path) {
+	if (!path || !path[0]) return -1;
+	for (int i = 0; i < g_killStreakSoundCount; ++i)
+		if (!_stricmp(g_killStreakSoundList[i], path)) return i;
+	return -1;
+}
+
+bool KillStreakSoundPick(bool advance) {
+	KillStreakSoundRefreshList();
+	if (g_killStreakSoundCount <= 0) {
+		g_killStreakSound[0] = 0;
+		return false;
+	}
+	int idx = KillStreakSoundIndexOf(g_killStreakSound);
+	if (idx < 0) idx = 0;
+	else if (advance) idx = (idx + 1) % g_killStreakSoundCount;
+	strncpy(g_killStreakSound, g_killStreakSoundList[idx], sizeof(g_killStreakSound) - 1);
+	g_killStreakSound[sizeof(g_killStreakSound) - 1] = 0;
+	return true;
+}
+
+const char* KillStreakSoundDisplayName() {
+	const char* p = strrchr(g_killStreakSound, '/');
+	return (p && p[1]) ? p + 1 : g_killStreakSound;
 }
 
 static void KillStreakSettingsSave(FILE* f) {

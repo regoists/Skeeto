@@ -35,15 +35,18 @@
 #include "skeeto_tongue_cut_externs.h"
 #include "skeeto_hold_to_fire.h"
 #include "skeeto_hold_to_fire_externs.h"
+#include "skeeto_tps_aim.h"
 #include "skeeto_stagger_hud.h"
 #include "skeeto_stagger_hud_externs.h"
 #include "skeeto_freecam_fpb.h"
 #include "skeeto_killfeed_mod.h"
 #include "skeeto_mate_alert.h"
+#include "skeeto_mate_alert_externs.h"
 #include "skeeto_voice_hud.h"
 #include "skeeto_voice_hud_externs.h"
 #include "skeeto_memory_si_settings.h"
 #include "skeeto_si_presence_hud.h"
+#include "skeeto_memory_hud.h"
 #include "skeeto_laser_round.h"
 #include "skeeto_recv_proxy.h"
 #include "skeeto_player_resource.h"
@@ -54,6 +57,7 @@
 #include "skeeto_route_progress_hud.h"
 #include "skeeto_director_phase_hud.h"
 #include "skeeto_killstreak_hud.h"
+#include "skeeto_killstreak_hud_externs.h"
 #include "skeeto_netgraph_hud.h"
 #include "skeeto_clock_hud.h"
 #include "skeeto_killfeed_types.h"
@@ -136,7 +140,6 @@
 #include "skeeto_navigation.h"
 #include "skeeto_version.generated.h"
 #include "skeeto_ui_text.h"
-#include "skeeto_tps_aim_aac.h"
 #include "skeeto_freecam.h"
 #include "skeeto_local_draw_gate.h"
 #include "skeeto_fpb.h"
@@ -157,48 +160,7 @@
 #include "skeeto_skviewmodel.h"
 #include "skeeto_viewmodel_settings.h"
 #include "skeeto_viewmodel_io.h"
-// Main/Paint owns profiles and bindings. The existing worker owns the IO buffer
-// between request(release) and result(acquire); no engine API runs on that worker.
-static bool g_vmMirrorActive = false, g_vmMirrorFailed = false, g_vmMirrorConflict = false;
-static uint32_t g_vmMirrorChanges = 0, g_vmMirrorRestores = 0, g_vmMirrorBuilds = 0, g_vmMirrorMatrices = 0;
-static std::atomic<int> g_vmMirrorCommand{-1}; // Published by console; consumed on Paint.
-// Field write first; sticky bone fallback if prediction/network rewrites m_flModelScale.
-static bool g_vmScaleUseBones = false, g_vmScaleRewriteLogged = false;
-static float g_vmScaleLastWrite[2] = {1.f, 1.f};
-static uint32_t g_vmScaleFieldWrites = 0, g_vmScaleRewrites = 0, g_vmScaleBoneBuilds = 0;
-static skviewmodel::Store g_vmStore{};
-static bool g_vmIoBusy = false, g_vmReady = false, g_vmWritable = true;
-static bool g_vmDirty = false, g_vmSaveFailed = false;
-static DWORD g_vmSaveAt = 0;
-static int g_vmEditSlot = 0;
-static UiId g_vmStatus = UiId::VmStatusInitial;
-static ViewModelBinding g_vmBindings[2]{};
-static void* g_vmLocal = nullptr;
-using ViewModelCalcFn = void(__thiscall*)(void*, void*, const skviewmodel::Vec&, const skviewmodel::Vec&);
-using ViewModelSetFn = void(__thiscall*)(void*, const skviewmodel::Vec&);
-static ViewModelCalcFn g_vmOriginal = nullptr;
-static ViewModelSetFn g_vmSetOrigin = nullptr, g_vmSetAngles = nullptr;
-static void** g_vmHookSlot = nullptr;
-static bool g_vmHooked = false, g_vmHookFailed = false;
-static uint32_t g_vmCalcCalls = 0, g_vmApplied = 0, g_vmBindingChanges = 0;
-static uint32_t g_vmSaveRequests = 0, g_vmLoadRequests = 0;
-static void ViewModelGamePump();
-static void WModelScaleGamePump();
-static int EntIndexOf(void* ent);
-static void ViewModelMirrorPump(bool wanted);
-static void ViewModelMenuAdjust(int direction);
-static void ViewModelMenuKey(int digit);
-static const skviewmodel::Pose* ViewModelMenuPose();
-static const wchar_t* ViewModelMenuModelName();
-static const wchar_t* ViewModelStatusText();
-static void ViewModelRequestSave() {
-    if (!g_vmReady || !g_vmWritable || g_vmIoBusy || !g_vmDirty) return;
-    g_vmDirty = false; g_vmSaveFailed = false; g_vmIoBusy = true;
-    g_vmStatus = UiId::VmStatusSaving;
-    ++g_vmSaveRequests;
-    ViewModelIoQueueSave(g_vmStore);
-}
-
+#include "skeeto_viewmodel_runtime.h"
 static bool g_uiAutoEnglish = false;
 static bool g_uiLanguageReady = false;
 static bool CmdLineHasFlag(const char* flag);
@@ -210,6 +172,7 @@ static std::atomic_bool g_fastLoadLocalTransitionEnabled{false};
 static std::atomic_bool g_fastLoadLocalTransitionPending{false};
 static std::atomic<int> g_fastLoadCommand{-1}, g_fastLoadDiagCommand{-1};
 static std::atomic_bool g_fastLoadReport{false}, g_fastLoadReset{false};
+static void WModelScaleGamePump();
 static void FastLoadGamePump();
 static void FastLoadBeginLocalReady(bool background);
 static const wchar_t* FastLoadStatusText();
@@ -236,7 +199,6 @@ static void MemProbeGamePump();
 static void SkCmd_MemProbe(int*);
 static void CrashGuardRestoreIndexEntry();
 static void SkCmd_CrashGuardStatus(int*);
-static bool MemoryHudReadDc(unsigned* used, unsigned* limit);
 static int g_uiLang = 0; // 0=auto, 1=Chinese, 2=English; persisted global UI override.
 static void UiLanguagePump();
 static void UiLanguagePublish();
@@ -408,7 +370,7 @@ static std::atomic<DWORD> g_levelInitResetRequestedAt{0};
 static std::atomic_bool g_mapEnterCvarReapplyPending{false};
 // Mirrors the post-mission transition state for readers outside Paint. No
 // elapsed-time HUD gate: LevelInit/round_start clears it immediately.
-static std::atomic_bool g_hudTransitionQuiet{false};
+std::atomic_bool g_hudTransitionQuiet{false};
 int g_localUserId = -1;
 // Overlay clear delay (ms). Particles use PCF lifetime; r_screenoverlay has none — we clear manually.
 // JSON may override per-event via optional overlay_ms (0 / omitted = these defaults).
@@ -468,7 +430,7 @@ static int g_ptWarmCount = 0;
 static bool g_reachAnimSuppress = false;
 static DWORD g_reachAnimHoldUntil = 0;
 static int g_reachLogLeft = 64;
-static bool SkeetoXhairSuppressed();
+bool SkeetoXhairSuppressed();
 static void ReachAnimRefreshSuppress();
 static void ReloadOverlayRefreshXhairSuppress();
 using LevelInitPreFn = void(__fastcall*)(void*, void*, const char*);
@@ -614,28 +576,18 @@ static void BackgroundApplyConfig();
 static void BackgroundSyncVolumeFromConVar();
 static void AudioMixerSyncFromConVars();
 void AudioMixerPushConVars();
-static int ConVarReadIntBounded(void* var, int lo, int hi);
+int ConVarReadIntBounded(void* var, int lo, int hi);
 bool CvarPokeFloatValue(void* var, float v);
 uintptr_t FindPat(const char* module, const char* pattern);
 bool DirectorTempoRead(int* outTempo);
 static void ListenDirectorPanelPaint();
 const wchar_t* DirectorTempoName(int tempo);
 COLORREF DirectorTempoColor(int tempo);
-static void MemoryHudTick();
-static void MemoryHudWorkerPump();
-static void MemoryDatacachePump();
-static void SkCmd_ClearDatacache(int*);
-static void MemoryHudPaint();
 static void RoundTimerOnStart();
 static void RoundTimerOnEnd();
 static void SurfDrawTexXhair();
-static void SurfDrawHudXhair();
-static void SurfDrawThirdPersonAimMarker();
+void SurfDrawHudXhair();
 static void SurfTextureFaulted(int id, bool immediate = false);
-static bool XhairThirdPersonActive();
-static void TpsAimPaintPump();
-static void SurfDrawTpsAimCenter();
-static const wchar_t* TpsAimStateText();
 static void ClientUxPaintDmgNums();
 static void SurfEnsureFriendlyFireDmgFont();
 static void ClientUxDmgReset();
@@ -787,8 +739,8 @@ static constexpr int kMenuItemsPerPage = 9;
 static constexpr int MenuPageCountForItems(int itemCount) {
 	return itemCount > 0 ? (itemCount + kMenuItemsPerPage - 1) / kMenuItemsPerPage : 1;
 }
-static int g_menuPage = 0;
-static int g_menuPagePrev = -1;
+int g_menuPage = 0;
+int g_menuPagePrev = -1;
 static constexpr int kMenuPageSkeetoScript = 31; // SkeetoScript（原 nut 视听四项）
 static constexpr int kMenuPageTankSpawnNotice = 33;
 static constexpr int kMenuPageKillStreakHud = 36;
@@ -893,7 +845,6 @@ static constexpr int kMenuPageSupplyRadarItems = 117;
 static constexpr int kMenuPageSupplyRadarLayout = 118;
 static constexpr int kMenuPageThrowLand = 119;
 static constexpr int kMenuPageNecolaStartup = 120;
-static constexpr int kMenuPageViewModel = 121;
 static constexpr int kMenuPageBackItems = 122;
 static bool OverlayHudEditPage(int page);
 // Compile-time audit: every kMenuPage* id must be unique (2026-09-25: AcidOutline=72
@@ -1062,7 +1013,7 @@ static constexpr int MenuPageIdAuditMax() {
 }
 static_assert(kMenuPageIdNext == MenuPageIdAuditMax() + 1, "kMenuPageIdNext must be max(kMenuPage*) + 1");
 
-static int g_menuSub = 0;          // 当前页的子页索引（>9 项的页才用；每页序号从 1 起）
+int g_menuSub = 0;          // 当前页的子页索引（>9 项的页才用；每页序号从 1 起）
 static int g_staticXhairSel = 1;   // 静态准星 -/+ 当前项（描述表下标）
 static int g_ringXhairSel = 1;
 static int g_texXhairSel = 1;
@@ -1205,7 +1156,7 @@ static std::atomic<bool> g_paintConnected{ false };
 std::atomic<bool> g_paintLoading{ false };
 std::atomic<bool> g_paintGameUiVisible{ false };
 static DWORD g_focusLeftAt = 0;
-static std::atomic_bool g_xhairHideScene{ false }; // set on game thread only
+std::atomic_bool g_xhairHideScene{ false }; // set on game thread only
 static DWORD g_xhairHideUntil = 0;
 static bool g_sawGameWindow = false;
 static void MenuShow(bool show);
@@ -1329,37 +1280,8 @@ int g_netGraphHudFontSmTall = 0;
 bool g_netGraphHudVanillaPinned = false;
 bool g_netGraphHudVanillaHaveSnap = false;
 int g_netGraphHudVanillaSnap = 0;
-// Independent memory HUD. Paint samples Windows and cached game interfaces at 1 Hz.
-// Old Skeeto l4n_usage_hud INI keys are read only for one-way settings migration.
-static bool g_optClientAutoClearDatacache = false;
-static DWORD g_memoryClearDcLastAt = 0;
-static bool g_memoryClearDcHaveLast = false;
-static std::atomic_bool g_memoryClearDcPending{false};
-static std::atomic_bool g_memoryClearDcManual{false};
-static bool g_memoryDcClearing = false;
-unsigned long g_memoryHudFontId = 0;
-int g_memoryHudFontTall = 0;
-unsigned long g_memoryHudFontSmId = 0;
-int g_memoryHudFontSmTall = 0;
-static DWORD g_memoryHudSampleAt = 0;
-static unsigned int g_memoryDcBytes = 0;
-static unsigned int g_memoryDcLimitBytes = 0;
-static unsigned int g_memoryDcLockedBytes = 0;
-static unsigned int g_memoryLastReleasedBytes = 0;
-static unsigned long long g_memoryWorkingSetBytes = 0, g_memoryPrivateBytes = 0;
-static bool g_memoryHaveProcess = false;
-static std::atomic_bool g_memoryFreeScanWanted{false}, g_memoryFreeScanValid{false};
-static std::atomic<unsigned long long> g_memoryLargestFreeBytes{0};
-static std::atomic<unsigned> g_memoryFreeScanGeneration{1}, g_memoryFreeSnapshotGeneration{0};
-static unsigned long long g_memoryAvailBytes = 0;
-static int g_memoryEnts = 0;
-static bool g_memoryHudHaveSample = false;
-static bool g_memoryHaveDc = false, g_memoryHaveAv = false, g_memoryHaveEnts = false;
-// Paint-owned. Missing/unsupported cache does not suppress Windows AV or ENTS.
-static int g_memoryBridgeState = 0; // 0=not resolved, 1=cache ready, 2=unavailable
-static HMODULE g_memoryDcModule = nullptr;
-static void* g_memoryDataCache = nullptr;
-static bool g_memoryDcFaulted = false;
+// Client UX auto datacache clear; pump and HUD runtime in skeeto_memory_hud.cpp
+bool g_optClientAutoClearDatacache = false;
 // Active SI counters. Only enabled metrics trigger a bounded 1..32 player-slot
 // sample once per second; no general entity-table traversal is used.
 
@@ -1384,28 +1306,6 @@ static int g_timerOffY = 10;
 static int g_timerFont = 28;
 static int g_timerScale = 100;
 static int g_timerLayoutFont = 28;
-// Local special-infected kill streak banner. Event-driven; no entity scan.
-bool g_optKillStreakHud = false;
-int g_killStreakWindowSec = 8;       // 0=no timeout; otherwise menu-defined seconds
-bool g_optKillStreakSound = false;   // independent opt-in; uses global SFX volume
-char g_killStreakSound[128]{};       // sound-relative path, e.g. skeeto/streak/foo.mp3
-int g_killStreakHudAlign = 4;
-bool g_killStreakHudAbs = false;
-int g_killStreakHudOffX = 0;
-int g_killStreakHudOffY = 210;
-int g_killStreakCount = 0;
-DWORD g_killStreakLastKillAt = 0;
-DWORD g_killStreakShowBorn = 0;
-DWORD g_killStreakShowUntil = 0;
-DWORD g_killStreakSoundPlayAt = 0;
-char g_killStreakPendingSound[128]{};
-unsigned long g_killStreakTitleFont = 0;
-unsigned long g_killStreakCountFont = 0;
-int g_killStreakHudScale = 100;
-int g_killStreakHudFontTitle = 16;
-int g_killStreakHudFontCount = 34;
-int g_killStreakHudFontTitleTall = 0;
-int g_killStreakHudFontCountTall = 0;
 bool g_optMapHud = false;
 bool g_optSupplyRadar = false;
 int g_mapHudAlign = 4;
@@ -1931,14 +1831,8 @@ static int g_wmsMenuSel = 0; // 0 master, 1 si, 2 common
 bool g_optClientIdleWepRestore = false; // restore weapon slot after idle takeover
 bool g_optClientHoldSemiFire = false; // hold primary attack to keep a semi-auto firing
 bool g_optClientHoldSemiAac = false; // optional conservative synthetic cadence
-bool g_optClientTpsAim = false; // centered shoulder aim; independent of the aim-marker HUD
-static bool g_optClientTpsAimAac = false; // optional parallax transition guard
-static std::atomic<bool> g_tpsAimResetRequested{false};
-static std::atomic<bool> g_tpsAimReportRequested{false};
-static std::atomic<int> g_tpsAimEventUser{0};
-static std::atomic<bool> g_tpsAimCenterVisible{false}; // Paint publishes; existing crosshair UI consumes.
-static int g_offTpsMountedGun = -1, g_offTpsMountedWeapon = -1;
-static int g_offTpsMoveType = -1, g_offTpsWaterLevel = -1;
+int g_offTpsMountedGun = -1, g_offTpsMountedWeapon = -1;
+int g_offTpsMoveType = -1, g_offTpsWaterLevel = -1;
 // Cadence step for that feature. Index -> base ms: 0=50, 1=90, 2=130, 3=160, 4=200, 5=250, each with the
 // listed jitter span. Server macro policies vary; jitter alone does not bound detection risk.
 // Optional AAC uses a slower press floor and a longer release without changing weapon logic.
@@ -2180,15 +2074,6 @@ int g_killFeedSiLang = 2; // 0=English, 1=Chinese, 2=follow UI.
 int g_killFeedSide = 0; // 0 right, 1 left. Default matches the current right edge.
 int g_killFeedIconStyle = 2; // 0=clear silhouette, 1=game/mod HUD icons, 2=game/mod mirrored (default; matches pre-3-way look)
 bool g_killFeedIconModeLoaded = false; // INI had killfeed_icon_mode: ignore legacy killfeed_icon_style
-bool g_optMateLastLife = false;
-bool g_optMateSave = false;
-bool g_optMateLowHp = false;
-extern const int kMateDefY[3] = { 40, 180, 320 };
-MatePlace g_matePlace[3] = {
-	{ false, 0, 18, 40, 100 },
-	{ false, 0, 18, 180, 100 },
-	{ false, 0, 18, 320, 100 },
-};
 bool g_optWitchStartleHud = false;     // witch_harasser_set screen banner
 bool g_witchStartleHudAbs = false;
 int g_witchStartleHudAlign = 4;
@@ -3164,12 +3049,6 @@ void ClampKillFeed() {
 	if (g_killFeedIconStyle > 2) g_killFeedIconStyle = 2;
 }
 
-static void MemoryHudInvalidateFont() {
-	g_memoryHudFontId = 0;
-	g_memoryHudFontTall = 0;
-	g_memoryHudFontSmId = 0;
-	g_memoryHudFontSmTall = 0;
-}
 
 static bool BackgroundCoreWanted() {
 	return g_optBackgroundEngine;
@@ -3676,8 +3555,6 @@ void SaveSettings() {
 	// route_progress_* via SkeetoSettingsSaveAll (route_progress_hud)
 	LaserRoundSaveSettings(f);
 	// hold_semiauto_* / shotgun_autoreload_* via SkeetoSettingsSaveAll (hold_to_fire)
-	fprintf(f, "client_thirdperson_aim_aac=%d\n", g_optClientTpsAimAac ? 1 : 0);
-	fprintf(f, "client_thirdperson_aim_fix=%d\n", g_optClientTpsAim ? 1 : 0);
 	// client_freecam* / script_fpb* via SkeetoSettingsSaveAll (freecam_fpb)
 	// client_corpse_dissolve* / no_corpse via SkeetoSettingsSaveAll (no_corpse)
 	// client_acid_outline* via SkeetoSettingsSaveAll (acid_outline)
@@ -4437,16 +4314,6 @@ static bool LoadSettingsClientUxLine(const char* line, bool* hadDirectorHud) {
 	if (sscanf(line, "client_idle_view_restore_late=%d", &v) == 1)
 		return true; // removed 2026-09-17; drop old ini line
 	// client_idle_* / hold_to_fire via SkeetoSettingsLoadDispatch
-	if (sscanf(line, "client_thirdperson_aim_aac=%d", &v) == 1) {
-		if (g_optClientTpsAimAac != (v != 0))
-			g_tpsAimResetRequested.store(true, std::memory_order_release);
-		g_optClientTpsAimAac = v != 0;
-		return true;
-	}
-	if (sscanf(line, "client_thirdperson_aim_fix=%d", &v) == 1) {
-		g_optClientTpsAim = v != 0;
-		return true;
-	}
 	// client_freecam* / script_fpb* via SkeetoSettingsLoadDispatch (freecam_fpb)
 	// script_fpb_* floats / legacy profile keys via SkeetoSettingsLoadDispatch (freecam_fpb)
 	if (!std::strncmp(line, "script_fpb_profile_", 18) || !std::strncmp(line, "script_fpb_profile_count=", 25))
@@ -4911,7 +4778,6 @@ static void LoadSettings() {
 	g_netGraphHudFont = 18;
 	g_netGraphHudScale = 100;
 	NetGraphHudClearSample();
-	unsigned memoryHudCurrentKeys = 0;
 	g_optClientAutoClearDatacache = false;
 	g_optCrashGuardCacheMb = 0;
 	g_optCrashGuardIndexCount = 0;
@@ -4925,11 +4791,8 @@ static void LoadSettings() {
 	g_cacheHudFont = 16; g_cacheHudScale = 100; g_cacheHudAlign = 1;
 	g_cacheHudAbs = false; g_cacheHudOffX = 24; g_cacheHudOffY = 168;
 	CacheOffloadHudInvalidateFont();
-	g_memoryClearDcPending.store(false, std::memory_order_release);
-	g_memoryClearDcManual.store(false, std::memory_order_release);
 	MemoryHudSettingsResetDefaults();
-	g_memoryHudSampleAt = 0;
-	g_memoryHudHaveSample = false;
+	MemoryHudResetRuntime();
 	SiPresenceHudSettingsResetDefaults();
 	SiPresenceHudResetSample();
 	HudHideResetSettings();
@@ -5155,9 +5018,7 @@ static void LoadSettings() {
 	g_optClientIdleWepRestore = false;
 	g_optClientHoldSemiFire = false;
 	g_optClientHoldSemiAac = false;
-	g_optClientTpsAim = false;
-	g_optClientTpsAimAac = false;
-	g_tpsAimResetRequested.store(true, std::memory_order_release);
+	TpsAimSettingsResetDefaults();
 	// freecam/fpb defaults owned by freecam_fpb TU
 	g_fpb = {};
 	g_holdSemiRate = kHoldSemiRateDefault;
@@ -5408,7 +5269,6 @@ static void LoadSettings() {
 	bool hadShoveHudLayoutFont = false;
 	bool hadHazHudLayoutFont = false;
 	bool hadFinaleHudLayoutFont = false;
-	bool hadTankNoticeHudLayoutFont = false;
 	bool hadDirHudLayoutFont = false;
 	bool hadAmmoHudLayoutFont = false;
 	AmmoGfxLoadState ammoGfxLoad;
@@ -5578,7 +5438,6 @@ static void LoadSettings() {
 		if (sscanf(line, "finalehud_offset_y=%d", &v) == 1) { g_finaleHudOffY = v; continue; }
 		if (sscanf(line, "finalehud_font=%d", &v) == 1) { g_finaleHudFont = v; continue; }
 		if (sscanf(line, "finalehud_scale=%d", &v) == 1) { g_finaleHudScale = v; continue; }
-		if (TankNoticeLoadLayoutSetting(line, hadTankNoticeHudLayoutFont)) continue;
 		if (LaserRoundLoadSetting(line)) continue;
 		if (sscanf(line, "debug_log=%d", &v) == 1) { g_optDebugLog = v != 0; continue; }
 		if (strncmp(line, "ui_lang=", 8) == 0) {
@@ -5656,8 +5515,7 @@ static void LoadSettings() {
 		else if (sscanf(line, "hud_hide_all_custom=%d", &v) == 1) g_optHideAllCustomHud = v != 0;
 		else if (sscanf(line, "world_hud_hide_all=%d", &v) == 1) g_optHideAllWorldHud = v != 0;
 		else if (sscanf(line, "hud_pause_sampling=%d", &v) == 1) g_optPauseSampling = v != 0;
-		else if (MemoryHudLoadSetting(line, &memoryHudCurrentKeys)) {}
-		else if (SiPresenceHudLoadSetting(line)) {}
+		// memory_hud_* / si_presence_hud_* via SkeetoSettingsLoadDispatch
 		else if (VoiceHudLoadSetting(line)) {}
 		else if (HudHideLoadSetting(line, hadHudHideParts)) {}
 		else if (sscanf(line, "workshop_update=%d", &v) == 1) g_optWorkshopUpdate = v != 0;
@@ -5961,7 +5819,7 @@ static void LoadSettings() {
 	if (!hadShoveHudLayoutFont) g_shoveHudLayoutFont = g_shoveHudFont;
 	if (!hadHazHudLayoutFont) g_hazHudLayoutFont = g_hazHudFont;
 	if (!hadFinaleHudLayoutFont) g_finaleHudLayoutFont = g_finaleHudFont;
-	TankNoticeFinishSettings(hadTankNoticeHudLayoutFont);
+	TankNoticeSettingsLoadEnd();
 	if (!hadDirHudLayoutFont) g_dirHudLayoutFont = g_dirHudFont;
 	if (!hadAmmoHudLayoutFont) g_ammoHudLayoutFont = g_ammoHudFont;
 	HudClampFont(&g_elimLayoutFont);
@@ -6065,10 +5923,6 @@ __declspec(noinline) bool IfaceAlive(void* inst) {
 	return skmem::ExecutableAt(fn0, site);
 }
 
-static void MemoryHudNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_memoryHudAbs, &g_memoryHudOffX, &g_memoryHudOffY,
-		g_memoryHudAlign, dx, dy);
-}
 
 
 static void* EvVt(void* ev, int idx) { return (*(void***)ev)[idx]; }
@@ -6216,7 +6070,7 @@ static uint32_t s_pureWlOff = 0;
 static bool s_pureResolved = false;
 static bool s_pureResolveOk = false;
 
-static int ConVarReadIntBounded(void* var, int lo, int hi) {
+int ConVarReadIntBounded(void* var, int lo, int hi) {
 	if (!var) return lo - 1;
 	// L4D2 ConVar: ConCommandBase (flags @ 0x14) + IConVar vptr, then m_pParent / m_Value.m_nValue.
 	static const int kParentOff[] = { 0x1C, 0x18 };
@@ -6439,7 +6293,7 @@ static void TickPurePolicy(bool connected, bool ingame) {
 			// Drop menu black-hold so disconnect→homepage cannot open under a stuck cover.
 			BackgroundResetHoldBudget();
 			// L4D2 无 game_disconnect 事件；退服清理只靠已验证的 !connected 边沿。
-			g_tpsAimResetRequested.store(true, std::memory_order_release);
+			TpsAimRequestReset();
 			LastMusicRequestReset();
 			g_campaignMapEpoch.fetch_add(1, std::memory_order_relaxed);
 			g_mainUiBattlePending = false;
@@ -12042,7 +11896,7 @@ static void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const cha
 	if((skvpkexp::g_controller.enabled&1u) && GetCurrentThreadId()==skload::g_ownerThread.load(std::memory_order_relaxed))
 		skvpkexp::g_controller.SetMap(mapName);
 	g_campaignMapEpoch.fetch_add(1, std::memory_order_relaxed);
-	g_tpsAimResetRequested.store(true,std::memory_order_release);
+	TpsAimRequestReset();
 	// Drop the previous chapter's entity cache before the engine starts rebuilding
 	// client entities. The hook itself is shared by the class vtable, but the
 	// cached pawn pointers are chapter-local and must not survive address reuse.
@@ -13600,73 +13454,6 @@ static void SurfColorSwatch(int x, int y, int w, int h, COLORREF fill) {
 	SurfFill(x - 1, y - 1, x + w + 1, y + h + 1);
 	SurfColor(GetRValue(fill), GetGValue(fill), GetBValue(fill), 255);
 	SurfFill(x, y, x + w, y + h);
-}
-
-// User-extensible streak sounds. Scanned only on menu entry/cycle, never in Paint or kill events.
-static constexpr int kKillStreakSoundMax = 64;
-static char g_killStreakSoundList[kKillStreakSoundMax][128]{};
-static int g_killStreakSoundCount = 0;
-
-static void KillStreakSoundAddFile(const char* filename, void*) {
-	if (!filename || !filename[0] || g_killStreakSoundCount >= kKillStreakSoundMax) return;
-	const char* base = filename;
-	for (const char* p = filename; *p; ++p)
-		if (*p == '/' || *p == '\\') base = p + 1;
-	const size_t n = strlen(base);
-	if (n < 5 || n > 100 || _stricmp(base + n - 4, ".mp3") != 0) return;
-	if (strpbrk(base, "\";\r\n")) return;
-	char path[128]{};
-	snprintf(path, sizeof(path), "skeeto/streak/%s", base);
-	for (int i = 0; i < g_killStreakSoundCount; ++i)
-		if (!_stricmp(g_killStreakSoundList[i], path)) return;
-	strncpy(g_killStreakSoundList[g_killStreakSoundCount], path, 127);
-	g_killStreakSoundList[g_killStreakSoundCount][127] = 0;
-	++g_killStreakSoundCount;
-}
-
-static void KillStreakSoundRefreshList() {
-	g_killStreakSoundCount = 0;
-	if (g_gameL4d2Dir[0]) {
-		char pat[MAX_PATH]{};
-		snprintf(pat, sizeof(pat), "%s\\sound\\skeeto\\streak\\*.mp3", g_gameL4d2Dir);
-		WIN32_FIND_DATAA fd{};
-		HANDLE h = FindFirstFileA(pat, &fd);
-		if (h != INVALID_HANDLE_VALUE) {
-			do {
-				if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
-					KillStreakSoundAddFile(fd.cFileName, nullptr);
-			} while (FindNextFileA(h, &fd));
-			FindClose(h);
-		}
-	}
-	DlcForEachGameGlob("sound/skeeto/streak/*.mp3", &KillStreakSoundAddFile, nullptr);
-	Log("killstreak sound list n=%d", g_killStreakSoundCount);
-}
-
-static int KillStreakSoundIndexOf(const char* path) {
-	if (!path || !path[0]) return -1;
-	for (int i = 0; i < g_killStreakSoundCount; ++i)
-		if (!_stricmp(g_killStreakSoundList[i], path)) return i;
-	return -1;
-}
-
-static bool KillStreakSoundPick(bool advance) {
-	KillStreakSoundRefreshList();
-	if (g_killStreakSoundCount <= 0) {
-		g_killStreakSound[0] = 0;
-		return false;
-	}
-	int idx = KillStreakSoundIndexOf(g_killStreakSound);
-	if (idx < 0) idx = 0;
-	else if (advance) idx = (idx + 1) % g_killStreakSoundCount;
-	strncpy(g_killStreakSound, g_killStreakSoundList[idx], sizeof(g_killStreakSound) - 1);
-	g_killStreakSound[sizeof(g_killStreakSound) - 1] = 0;
-	return true;
-}
-
-static const char* KillStreakSoundDisplayName() {
-	const char* p = strrchr(g_killStreakSound, '/');
-	return (p && p[1]) ? p + 1 : g_killStreakSound;
 }
 
 // Parry cues. Loose files plus mounted GAME/VPK. Scan on the menu key and, for
@@ -16946,14 +16733,11 @@ static void MemProbeReport() {
 		g_clientAddonCalls, g_clientAddonFiltered, g_clientAddonWrongThread.load(std::memory_order_relaxed));
 	ConEcho(line);
 	constexpr int kTop = 24;
-    sprintf_s(line, "[viewmodel] enabled=%d hook=%d failed=%d profiles=%d calls=%u applied=%u binds=%u loads=%u saves=%u (process totals)",
-        g_viewModelSettings.enabled ? 1 : 0, g_vmHooked ? 1 : 0, g_vmHookFailed ? 1 : 0, g_vmStore.count,
-        g_vmCalcCalls, g_vmApplied, g_vmBindingChanges, g_vmLoadRequests, g_vmSaveRequests);
+    ViewModelFormatProcessStats(line, sizeof(line));
     ConEcho(line);
-    sprintf_s(line, "[viewmodel mirror] mode=%s global=%d native=%d failed=%d conflict=%d changes=%u restores=%u builds=%u matrices=%u", g_viewModelSettings.mirrorPerModel ? "model" : "global", g_viewModelSettings.mirrorEnabled ? 1 : 0, g_vmMirrorActive ? 1 : 0, g_vmMirrorFailed ? 1 : 0, g_vmMirrorConflict ? 1 : 0, g_vmMirrorChanges, g_vmMirrorRestores, g_vmMirrorBuilds, g_vmMirrorMatrices);
+    ViewModelFormatMirrorStats(line, sizeof(line));
     ConEcho(line);
-    sprintf_s(line, "[viewmodel scale] off=%d bones=%d fieldWrites=%u rewrites=%u boneBuilds=%u",
-        g_offModelScale, g_vmScaleUseBones ? 1 : 0, g_vmScaleFieldWrites, g_vmScaleRewrites, g_vmScaleBoneBuilds);
+    ViewModelFormatScaleStats(line, sizeof(line));
     ConEcho(line);
 	int top[kTop];
 	uint64_t topCost[kTop];
@@ -17001,498 +16785,6 @@ static void SkCmd_MemProbe(int*) {
 	g_memProbeRequested.store(true, std::memory_order_release);
 }
 
-// These are the L4D2 VDataCache003 layouts, not Source SDK 2013 IAppSystem slots.
-// Verified in game 2.2.4.3 datacache.dll: GetStatus=8, Flush=13, both ret 8.
-struct MemoryCacheStatus { unsigned bytes, items, lockedBytes, lockedItems, finds, hits; };
-struct MemoryCacheLimits { unsigned maxBytes, maxItems, minBytes, minItems; };
-static_assert(sizeof(MemoryCacheStatus) == 24 && sizeof(MemoryCacheLimits) == 16, "datacache ABI");
-
-static void* MemoryHudMethod(void* object, int slot, HMODULE module) {
-	if (!object || !module) return nullptr;
-	__try {
-		if (!IfaceAlive(object)) return nullptr;
-		void* fn = VGet(object, slot);
-		HMODULE owner = nullptr;
-		if (!fn || !IsExec(fn) || !GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
-			| GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-			reinterpret_cast<LPCSTR>(fn), &owner) || owner != module) return nullptr;
-		return fn;
-	} __except (EXCEPTION_EXECUTE_HANDLER) { return nullptr; }
-}
-
-static bool MemoryHudResolveDc() {
-	const HMODULE mod = GetModuleHandleA("datacache.dll");
-	if (mod != g_memoryDcModule) {
-		g_memoryDcModule = mod;
-		g_memoryDataCache = nullptr;
-		g_memoryDcFaulted = false;
-		g_memoryBridgeState = 0;
-	}
-	if (!mod || g_memoryDcFaulted) return false;
-	if (g_memoryDataCache) return true;
-	__try {
-		void* object = GetIface("datacache.dll", "VDataCache003");
-		const auto status = static_cast<const unsigned char*>(MemoryHudMethod(object, 8, mod));
-		const auto flush = static_cast<const unsigned char*>(MemoryHudMethod(object, 13, mod));
-		// Guard the verified ABI before passing writable status buffers or purge args.
-		static const unsigned char statusPrefix[] = {0x55,0x8B,0xEC,0x8B,0x45,0x08,0x33,0xD2,0x56};
-		static const unsigned char flushPrefix[] = {0x55,0x8B,0xEC,0x56,0x8B,0xF1,0x80,0xBE,0x88,0,0,0,0};
-		if (!status || !flush || memcmp(status, statusPrefix, sizeof(statusPrefix))
-			|| memcmp(flush, flushPrefix, sizeof(flushPrefix))) {
-			g_memoryBridgeState = 2;
-			g_memoryDcFaulted = true;
-			return false;
-		}
-		g_memoryDataCache = object;
-		g_memoryBridgeState = 1;
-		return true;
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		g_memoryBridgeState = 2;
-		g_memoryDcFaulted = true;
-		return false;
-	}
-}
-
-static bool MemoryHudReadDc(unsigned* used, unsigned* limit) {
-	if (g_memoryDcClearing || !MemoryHudResolveDc()) return false;
-	__try {
-		using Fn = void(__thiscall*)(void*, MemoryCacheStatus*, MemoryCacheLimits*);
-		auto fn = reinterpret_cast<Fn>(MemoryHudMethod(g_memoryDataCache, 8, g_memoryDcModule));
-		if (!fn) return false;
-		MemoryCacheStatus status{};
-		MemoryCacheLimits limits{};
-		fn(g_memoryDataCache, &status, &limits);
-		if (limits.maxBytes < 16u * 1024u * 1024u || limits.maxBytes == 0xFFFFFFFFu
-			) return false;
-		g_memoryDcLockedBytes = status.lockedBytes > status.bytes ? status.bytes : status.lockedBytes;
-		*used = status.bytes;
-		*limit = limits.maxBytes;
-		return true;
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		g_memoryDcFaulted = true;
-		g_memoryBridgeState = 2;
-		return false;
-	}
-}
-
-static bool MemoryHudReadEnts(int* count) {
-	const HMODULE mod = GetModuleHandleA("client.dll");
-	__try {
-		// VClientEntityList003::NumberOfEntities(true), slot 5, ret 4.
-		using Fn = int(__thiscall*)(void*, bool);
-		auto fn = reinterpret_cast<Fn>(MemoryHudMethod(g_entlist, 5, mod));
-		if (!fn) return false;
-		static const unsigned char prefix[] = {0x55,0x8B,0xEC,0x80,0x7D,0x08,0x01};
-		if (memcmp(reinterpret_cast<const void*>(fn), prefix, sizeof(prefix))) return false;
-		const int value = fn(g_entlist, true);
-		if (value < 0 || value > 65536) return false;
-		*count = value;
-		return true;
-	} __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
-}
-
-static void MemoryHudSetScanWanted(bool wanted) {
-	// Only the game/Paint thread changes the requested lifecycle.
-	if (g_memoryFreeScanWanted.load(std::memory_order_relaxed) != wanted) {
-		g_memoryFreeScanGeneration.fetch_add(1, std::memory_order_acq_rel);
-		g_memoryFreeScanWanted.store(wanted, std::memory_order_release);
-		g_memoryFreeScanValid.store(false, std::memory_order_release);
-	}
-	if (!wanted) g_memoryFreeScanValid.store(false, std::memory_order_release);
-}
-
-static bool MemoryHudHaveFreeSnapshot() {
-	return g_memoryFreeScanWanted.load(std::memory_order_acquire)
-		&& g_memoryFreeScanValid.load(std::memory_order_acquire)
-		&& g_memoryFreeSnapshotGeneration.load(std::memory_order_acquire)
-			== g_memoryFreeScanGeneration.load(std::memory_order_acquire);
-}
-
-static void MemoryHudClearSample() {
-	MemoryHudSetScanWanted(false);
-	g_memoryHudHaveSample = false;
-	g_memoryHaveDc = g_memoryHaveAv = g_memoryHaveEnts = false;
-	g_memoryHaveProcess = false;
-	g_memoryHudSampleAt = 0;
-	g_memoryDcBytes = g_memoryDcLimitBytes = 0;
-	g_memoryDcLockedBytes = 0;
-	g_memoryAvailBytes = 0;
-	g_memoryEnts = 0;
-}
-
-static bool MemoryHudPressure(unsigned used, unsigned limit, unsigned long long avail) {
-	return avail < 300ull * 1048576ull
-		|| (limit != 0 && 10ull * used >= 9ull * limit);
-}
-
-static void MemoryHudWorkerPump() {
-	// Existing worker only: Windows queries, no game interfaces or entity access.
-	static bool active = false, haveCompleted = false;
-	static DWORD completedAt = 0;
-	static unsigned generation = 0;
-	static unsigned long long cursor = 0, ceiling = 0, largest = 0;
-	const unsigned requested = g_memoryFreeScanGeneration.load(std::memory_order_acquire);
-	if (requested != generation) {
-		generation = requested;
-		active = haveCompleted = false;
-		g_memoryFreeScanValid.store(false, std::memory_order_release);
-	}
-	if (!g_memoryFreeScanWanted.load(std::memory_order_acquire)) {
-		active = haveCompleted = false;
-		g_memoryFreeScanValid.store(false, std::memory_order_release);
-		return;
-	}
-	const DWORD started = GetTickCount();
-	if (!active) {
-		if (haveCompleted && started - completedAt < 30000u) return;
-		SYSTEM_INFO info{};
-		GetSystemInfo(&info);
-		ceiling = reinterpret_cast<uintptr_t>(info.lpMaximumApplicationAddress);
-		cursor = largest = 0;
-		active = true;
-	}
-	for (int i = 0; i < 64; ++i) {
-		if (!g_memoryFreeScanWanted.load(std::memory_order_acquire)
-			|| g_memoryFreeScanGeneration.load(std::memory_order_acquire) != generation) {
-			active = haveCompleted = false;
-			return;
-		}
-		MEMORY_BASIC_INFORMATION region{};
-		const SIZE_T read = VirtualQuery(reinterpret_cast<const void*>(static_cast<uintptr_t>(cursor)),
-			&region, sizeof(region));
-		const unsigned long long next = reinterpret_cast<uintptr_t>(region.BaseAddress)
-			+ static_cast<unsigned long long>(region.RegionSize);
-		if (read != sizeof(region) || region.RegionSize == 0 || next <= cursor) {
-			active = false;
-			haveCompleted = true;
-			completedAt = GetTickCount();
-			g_memoryFreeScanValid.store(false, std::memory_order_release);
-			return;
-		}
-		if (region.State == MEM_FREE && region.RegionSize > largest) largest = region.RegionSize;
-		cursor = next;
-		if (cursor > ceiling) {
-			active = false;
-			haveCompleted = true;
-			completedAt = GetTickCount();
-			if (g_memoryFreeScanWanted.load(std::memory_order_acquire)
-				&& g_memoryFreeScanGeneration.load(std::memory_order_acquire) == generation) {
-				g_memoryLargestFreeBytes.store(largest, std::memory_order_relaxed);
-				g_memoryFreeSnapshotGeneration.store(generation, std::memory_order_release);
-				g_memoryFreeScanValid.store(true, std::memory_order_release);
-			}
-			return;
-		}
-		if (GetTickCount() - started >= 2u) return;
-	}
-}
-
-static void MemoryHudSample() {
-	if (g_memoryDcClearing) return;
-	const DWORD now = GetTickCount();
-	if (g_memoryHudSampleAt && now - g_memoryHudSampleAt < 1000u) return;
-	g_memoryHudSampleAt = now;
-	g_memoryHaveDc = MemoryHudReadDc(&g_memoryDcBytes, &g_memoryDcLimitBytes);
-	MEMORYSTATUSEX mem{};
-	mem.dwLength = sizeof(mem);
-	g_memoryHaveAv = GlobalMemoryStatusEx(&mem) != FALSE;
-	if (g_memoryHaveAv) g_memoryAvailBytes = mem.ullAvailVirtual;
-	g_memoryHaveEnts = g_optMemoryHud && MemoryHudReadEnts(&g_memoryEnts);
-	g_memoryHaveProcess = false;
-	if (g_optMemoryHud && g_memoryHudInfo) {
-		PROCESS_MEMORY_COUNTERS_EX process{};
-		process.cb = sizeof(process);
-		g_memoryHaveProcess = GetProcessMemoryInfo(GetCurrentProcess(),
-			reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&process), sizeof(process)) != FALSE;
-		if (g_memoryHaveProcess) {
-			g_memoryWorkingSetBytes = process.WorkingSetSize;
-			g_memoryPrivateBytes = process.PrivateUsage;
-		}
-	}
-	g_memoryHudHaveSample = g_memoryHaveDc || g_memoryHaveAv || g_memoryHaveEnts;
-	if (g_optClientAutoClearDatacache && g_memoryHaveDc && g_memoryHaveAv
-		&& (!g_memoryClearDcHaveLast || now - g_memoryClearDcLastAt >= 600000u)
-		&& MemoryHudPressure(g_memoryDcBytes, g_memoryDcLimitBytes, g_memoryAvailBytes))
-		g_memoryClearDcPending.store(true, std::memory_order_release);
-}
-
-static void MemoryHudTick() {
-	if (!g_optMemoryHud && !g_optClientAutoClearDatacache
-		&& !g_memoryClearDcManual.load(std::memory_order_acquire)
-		&& !g_memoryHudHaveSample && !g_memoryHudSampleAt) {
-		MemoryHudSetScanWanted(false);
-		return;
-	}
-	const bool valid = SkeetoFeaturesOn() && g_engine && EngInGame() && !EngDrawingLoading();
-	const bool detailed = valid && g_optMemoryHud && g_memoryHudInfo;
-	MemoryHudSetScanWanted(detailed);
-	if (!valid || (!g_optMemoryHud && !g_optClientAutoClearDatacache)) {
-		g_memoryClearDcPending.store(false, std::memory_order_release);
-		if (!valid && g_memoryClearDcManual.exchange(false, std::memory_order_acq_rel))
-			ConEcho("datacache: unavailable while disconnected, loading or Skeeto is disabled");
-		if (g_memoryHudHaveSample || g_memoryHudSampleAt) MemoryHudClearSample();
-		return;
-	}
-	MemoryHudSample();
-}
-
-static bool MemoryHudFlushDc(unsigned* released) {
-	if (!MemoryHudResolveDc()) return false;
-	__try {
-		using Fn = unsigned(__thiscall*)(void*, bool, bool);
-		auto fn = reinterpret_cast<Fn>(MemoryHudMethod(g_memoryDataCache, 13, g_memoryDcModule));
-		if (!fn) return false;
-		// Never force eviction of locked resources. Engine notifications remain enabled.
-		*released = fn(g_memoryDataCache, true, true);
-		return true;
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		g_memoryDcFaulted = true;
-		g_memoryBridgeState = 2;
-		return false;
-	}
-}
-
-static void MemoryDatacachePump() {
-	if (g_memoryDcClearing) return;
-	const bool manual = g_memoryClearDcManual.exchange(false, std::memory_order_acq_rel);
-	const bool automatic = g_memoryClearDcPending.exchange(false, std::memory_order_acq_rel)
-		&& g_optClientAutoClearDatacache;
-	if (!manual && !automatic) return;
-	if (!SkeetoFeaturesOn() || !g_engine || !EngInGame() || EngDrawingLoading()
-		|| g_hudPostMissionQuiet) {
-		if (manual) ConEcho("datacache: unavailable while disconnected, loading or Skeeto is disabled");
-		return;
-	}
-	const DWORD now = GetTickCount();
-	if (g_memoryClearDcHaveLast && now - g_memoryClearDcLastAt < (manual ? 5000u : 600000u)) {
-		if (manual) ConEcho("datacache: please wait at least 5 seconds between manual clears");
-		return;
-	}
-	unsigned used = 0, limit = 0;
-	if (!MemoryHudReadDc(&used, &limit)) {
-		if (manual) ConEcho("datacache: game interface unavailable; no cleanup performed");
-		return;
-	}
-	if (!manual) {
-		MEMORYSTATUSEX mem{};
-		mem.dwLength = sizeof(mem);
-		if (!GlobalMemoryStatusEx(&mem) || !MemoryHudPressure(used, limit, mem.ullAvailVirtual)) return;
-	}
-	g_memoryDcClearing = true;
-	unsigned released = 0;
-	const bool ok = MemoryHudFlushDc(&released);
-	g_memoryDcClearing = false;
-	g_memoryClearDcPending.store(false, std::memory_order_release);
-	if (!ok) {
-		if (manual) ConEcho("datacache: cleanup failed; no forced eviction attempted");
-		return;
-	}
-	g_memoryLastReleasedBytes = released;
-	g_memoryClearDcLastAt = GetTickCount();
-	g_memoryClearDcHaveLast = true;
-	g_memoryHudSampleAt = 0;
-	if (manual) {
-		char message[128];
-		snprintf(message, sizeof(message), "datacache: released %.1f MB of unlocked cache", released / 1048576.0);
-		ConEcho(message);
-	}
-	Log("datacache: cleared unlocked cache, released=%u manual=%d", released, manual ? 1 : 0);
-}
-
-static void SkCmd_ClearDatacache(int*) {
-	// Command callbacks only enqueue; the game/Paint thread owns the cache operation.
-	g_memoryClearDcManual.store(true, std::memory_order_release);
-}
-
-static COLORREF MemoryHudRatioColor(float value, float warn, float danger,
-	bool highIsBad, COLORREF safeColor) {
-	const bool bad = highIsBad ? value >= danger : value <= danger;
-	const bool mid = highIsBad ? value >= warn : value <= warn;
-	if (bad) return RGB(255, 86, 72);
-	if (mid) return RGB(248, 194, 88);
-	return safeColor;
-}
-
-struct MemoryHudRow {
-	const wchar_t* label;
-	wchar_t value[128];
-	COLORREF base, color;
-	const wchar_t* secondLabel;
-	wchar_t secondValue[64];
-};
-
-static int MemoryHudBuildRows(MemoryHudRow (&rows)[7], bool preview) {
-	const bool fake = preview && !g_optMemoryHud;
-	const bool haveDc = g_memoryHaveDc || fake, haveAv = g_memoryHaveAv || fake;
-	const bool haveEnts = g_memoryHaveEnts || fake;
-	const unsigned dc = g_memoryHaveDc ? g_memoryDcBytes : 124u * 1048576u;
-	const unsigned limit = g_memoryHaveDc ? g_memoryDcLimitBytes : 2048u * 1048576u;
-	const double avMb = g_memoryHaveAv ? g_memoryAvailBytes / 1048576.0 : 512.0;
-	const int ents = g_memoryHaveEnts ? g_memoryEnts : 901;
-	const COLORREF muted = RGB(170, 180, 184);
-	rows[0].label = L"DC"; rows[0].base = RGB(92, 206, 244);
-	rows[1].label = L"AV"; rows[1].base = RGB(123, 218, 159);
-	rows[2].label = L"ENTS"; rows[2].base = RGB(190, 166, 242);
-	for (int i = 0; i < 7; ++i) rows[i].color = muted;
-	if (haveDc) {
-		swprintf_s(rows[0].value, L"%.0f/%.0f MB", dc / 1048576.0, limit / 1048576.0);
-		rows[0].color = MemoryHudRatioColor(limit ? float(dc) / limit : 0.f,
-			0.70f, 0.90f, true, rows[0].base);
-	} else wcsncpy_s(rows[0].value, g_memoryBridgeState == 2
-		? UiText(UiId::Text_aadd0ea4, L"N/A") : UiText(UiId::Text_c57f260f, L"WAIT"), _TRUNCATE);
-	if (haveAv) {
-		swprintf_s(rows[1].value, L"%.0f MB", avMb);
-		rows[1].color = MemoryHudRatioColor(float(avMb), 512.f, 256.f, false, rows[1].base);
-	} else wcscpy_s(rows[1].value, L"--");
-	if (haveEnts) {
-		swprintf_s(rows[2].value, L"%d", ents);
-		rows[2].color = MemoryHudRatioColor(float(ents), 1500.f, 1850.f, true, rows[2].base);
-	} else wcscpy_s(rows[2].value, L"--");
-	if (!g_memoryHudInfo) return 3;
-	rows[5] = rows[2];
-	rows[2] = rows[1];
-	rows[1].label = UiText(UiId::MemoryCacheLocked, L"锁定");
-	rows[1].base = RGB(128, 191, 214);
-	rows[1].secondLabel = UiText(UiId::MemoryCacheUnlocked, L"未锁定");
-	wcscpy_s(rows[1].secondValue, L"--");
-	rows[3].label = UiText(UiId::MemoryLargestFree, L"最大连续内存");
-	rows[3].base = RGB(148, 204, 169);
-	rows[4].label = UiText(UiId::MemoryProcessPair, L"实际占用");
-	rows[4].base = RGB(255, 255, 255);
-	rows[4].secondLabel = UiText(UiId::MemoryPrivateCommit, L"私有提交");
-	wcscpy_s(rows[4].secondValue, L"--");
-	rows[6].label = UiText(UiId::MemoryLastClear, L"CLR");
-	rows[6].base = RGB(157, 177, 194);
-	wcscpy_s(rows[1].value, L"--");
-	wcscpy_s(rows[3].value, L"--");
-	wcscpy_s(rows[4].value, L"--");
-	if (haveDc) {
-		const unsigned locked = fake ? 32u * 1048576u : g_memoryDcLockedBytes;
-		const unsigned unlocked = dc > locked ? dc - locked : 0;
-		swprintf_s(rows[1].value, L"%.0f MB", locked / 1048576.0);
-		swprintf_s(rows[1].secondValue, L"%.0f MB", unlocked / 1048576.0);
-		rows[1].color = rows[1].base;
-	}
-	if (MemoryHudHaveFreeSnapshot() || fake) {
-		const double largest = fake ? 256.0 : g_memoryLargestFreeBytes.load(std::memory_order_relaxed) / 1048576.0;
-		swprintf_s(rows[3].value, L"%.0f MB", largest);
-		rows[3].color = MemoryHudRatioColor(float(largest), 256.f, 128.f, false, rows[3].base);
-	}
-	if (g_memoryHaveProcess || fake) {
-		const double ram = fake ? 850.0 : g_memoryWorkingSetBytes / 1048576.0;
-		const double commit = fake ? 1100.0 : g_memoryPrivateBytes / 1048576.0;
-		swprintf_s(rows[4].value, L"%.0f MB", ram);
-		swprintf_s(rows[4].secondValue, L"%.0f MB", commit);
-		rows[4].color = rows[4].base;
-	}
-	if (g_memoryClearDcHaveLast || fake) {
-		const double released = fake ? 96.0 : g_memoryLastReleasedBytes / 1048576.0;
-		const unsigned seconds = fake ? 45 : (GetTickCount() - g_memoryClearDcLastAt) / 1000u;
-		swprintf_s(rows[6].value, UiText(UiId::MemoryClearHistory, L"%.0f MB / %us"), released, seconds);
-		rows[6].color = rows[6].base;
-	} else wcsncpy_s(rows[6].value, UiText(UiId::MemoryNeverCleared, L"--"), _TRUNCATE);
-	return 7;
-}
-
-// Fixed, bounded line mapping; labels stay next to their values in both styles.
-static void MemoryHudPaintLayout(int sw, int sh, bool preview, bool compact) {
-	const int sc = HudClampScale(g_memoryHudScale);
-	const int mainPx = HudScalePx(g_memoryHudLayoutFont, sc);
-	const unsigned long font = HudAcquireLayoutFont(mainPx,
-		&g_memoryHudFontId, &g_memoryHudFontTall, 700);
-	if (!font) return;
-	MemoryHudRow rows[7]{};
-	const int count = MemoryHudBuildRows(rows, preview);
-	const bool detailed = count == 7;
-	const int left[5] = { 0, detailed ? 1 : 1, 2, 3, 4 };
-	const int right[5] = { detailed ? 6 : -1, detailed ? -1 : 2, detailed ? 5 : -1, -1, -1 };
-	const int lines = detailed ? 5 : 2;
-	const int pad = HudScalePx(8, sc), gap = SurfTextWFont(font, L" ");
-	const int pairGap = SurfTextWFont(font, L"  ");
-	const int rowH = mainPx + HudScalePx(compact ? 2 : 4, sc);
-	const int titleH = compact ? 0 : mainPx + HudScalePx(7, sc);
-	auto fieldWidth = [&](const wchar_t* label, const wchar_t* value) {
-		return SurfTextWFont(font, label) + gap + SurfTextWFont(font, value);
-	};
-	int leftWidth = 0, rightWidth = 0, singleWidth = 0;
-	for (int line = 0; line < lines; ++line) {
-		const MemoryHudRow& first = rows[left[line]];
-		const int width = fieldWidth(first.label, first.value);
-		const MemoryHudRow* second = right[line] >= 0 ? &rows[right[line]] : nullptr;
-		const wchar_t* secondLabel = second ? second->label : first.secondLabel;
-		const wchar_t* secondValue = second ? second->value : first.secondValue;
-		if (secondLabel) {
-			const int other = fieldWidth(secondLabel, secondValue);
-			if (width > leftWidth) leftWidth = width;
-			if (other > rightWidth) rightWidth = other;
-		} else if (width > singleWidth) singleWidth = width;
-	}
-	const int pairWidth = leftWidth + pairGap + rightWidth;
-	const int inner = pairWidth > singleWidth ? pairWidth : singleWidth;
-	const int panelW = pad * 2 + inner;
-	const int panelH = pad * 2 + titleH + rowH * lines;
-	int x = 0, y = 0;
-	HudFinalizePos(&g_memoryHudAbs, &g_memoryHudOffX, &g_memoryHudOffY,
-		g_memoryHudAlign, sw, sh, panelW, panelH, &x, &y);
-	const COLORREF accent = compact ? RGB(65, 225, 178) : RGB(104, 204, 236);
-	HudPanelShadow(x, y, panelW, panelH);
-	HudGlassBody(x, y, panelW, panelH);
-	HudSideAccent(x, y, panelH, accent, HudScalePx(3, sc));
-	HudCornerBrackets(x, y, panelW, panelH, HudScalePx(10, sc), accent, preview ? 210 : 120);
-	int ty = y + pad;
-	if (!compact) {
-		const COLORREF rail[3] = { rows[0].base, rows[detailed ? 2 : 1].base, rows[detailed ? 5 : 2].base };
-		for (int i = 0; i < 3; ++i) {
-			SurfColor(GetRValue(rail[i]), GetGValue(rail[i]), GetBValue(rail[i]), 235);
-			SurfFill(x + panelW * i / 3, y, x + panelW * (i + 1) / 3, y + HudScalePx(2, sc));
-		}
-		SurfTextAt(font, x + pad, ty, RGB(184, 222, 232), UiText(UiId::MemoryHudCardTitle, L"MEMORY"));
-		const wchar_t* tag = UiText(UiId::MemoryHudBrand, L"Skeeto");
-		const int tagPad = HudScalePx(4, sc);
-		const int tagW = SurfTextWFont(font, tag) + tagPad * 2;
-		const int tagX = x + panelW - pad - tagW;
-		SurfColor(GetRValue(accent), GetGValue(accent), GetBValue(accent), 34);
-		SurfFill(tagX, ty - 1, x + panelW - pad, ty + mainPx + HudScalePx(2, sc));
-		SurfTextAt(font, tagX + tagPad, ty, RGB(132, 205, 224), tag);
-		ty += titleH;
-	}
-	for (int line = 0; line < lines; ++line) {
-		int tx = x + pad;
-		if (!compact) {
-			const COLORREF base = rows[left[line]].base;
-			SurfColor(GetRValue(base), GetGValue(base), GetBValue(base), 15);
-			SurfFill(tx - 2, ty, x + panelW - pad + 2, ty + rowH);
-		}
-		auto field = [&](int at, const wchar_t* label, const wchar_t* value,
-			COLORREF base, COLORREF color, bool single) {
-			SurfTextAt(font, at, ty, compact ? color : base, label);
-			const int valueX = single ? x + panelW - pad - SurfTextWFont(font, value)
-				: at + SurfTextWFont(font, label) + gap;
-			SurfTextAt(font, valueX, ty, color, value);
-		};
-		const MemoryHudRow& first = rows[left[line]];
-		const MemoryHudRow* second = right[line] >= 0 ? &rows[right[line]] : nullptr;
-		const wchar_t* secondLabel = second ? second->label : first.secondLabel;
-		const wchar_t* secondValue = second ? second->value : first.secondValue;
-		field(tx, first.label, first.value, first.base, first.color, !secondLabel);
-		if (secondLabel) {
-			const int secondX = x + panelW - pad - fieldWidth(secondLabel, secondValue);
-			field(secondX, secondLabel, secondValue,
-				second ? second->base : first.base, second ? second->color : first.color, false);
-		}
-		ty += rowH;
-	}
-}
-
-static void MemoryHudPaint() {
-	const bool preview = HudMenuPage(kMenuPageMemoryHud);
-	if (!HudWantsDraw(g_optMemoryHud, kMenuPageMemoryHud)) return;
-	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
-	if (!g_engine || !EngInGame() || !MenuEnsureSurf()) return;
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh)) return;
-	MemoryHudPaintLayout(sw, sh, preview, g_memoryHudStyle != 0);
-}
 
 // Layout/text and AV are sampled only while this HUD is visible, at most 1 Hz.
 // Paint uses cached extents; no VA-region scan, engine cache enumeration or I/O.
@@ -20163,206 +19455,6 @@ struct MenuRootItem {
 	bool resetSubpage;
 };
 static constexpr int kMenuRootItemsPerPage = kMenuItemsPerPage;
-enum class ViewModelMenuAction {
-    Enabled, PosX, PosY, PosZ, Pitch, Yaw, Roll, MoveStep, AngleStep,
-    PivotX, PivotY, PivotZ, Scale, Slot, ResetPosition, ResetRotation, ResetAll, Mirror, MirrorModel, Reload
-};
-struct ViewModelMenuItem {
-    UiId label;
-    const wchar_t* fallback;
-    ViewModelMenuAction action;
-};
-static constexpr ViewModelMenuItem kViewModelMenuItems[] = {
-    {UiId::ViewModelEnabled, L"持枪视角调整", ViewModelMenuAction::Enabled},
-    {UiId::ViewModelMirror, L"全局镜像反转", ViewModelMenuAction::Mirror},
-    {UiId::ViewModelMirrorModel, L"当前模型镜像反转", ViewModelMenuAction::MirrorModel},
-    {UiId::ViewModelPosX, L"左右位置 X", ViewModelMenuAction::PosX},
-    {UiId::ViewModelPosY, L"前后位置 Y", ViewModelMenuAction::PosY},
-    {UiId::ViewModelPosZ, L"上下位置 Z", ViewModelMenuAction::PosZ},
-    {UiId::ViewModelPitch, L"上下俯仰 Pitch", ViewModelMenuAction::Pitch},
-    {UiId::ViewModelYaw, L"左右偏转 Yaw", ViewModelMenuAction::Yaw},
-    {UiId::ViewModelRoll, L"侧向倾斜 Roll", ViewModelMenuAction::Roll},
-    {UiId::ViewModelMoveStep, L"移动步长", ViewModelMenuAction::MoveStep},
-    {UiId::ViewModelAngleStep, L"旋转步长", ViewModelMenuAction::AngleStep},
-    {UiId::ViewModelPivotX, L"旋转原点左右 X", ViewModelMenuAction::PivotX},
-    {UiId::ViewModelPivotY, L"旋转原点前后 Y", ViewModelMenuAction::PivotY},
-    {UiId::ViewModelPivotZ, L"旋转原点上下 Z", ViewModelMenuAction::PivotZ},
-    {UiId::ViewModelScale, L"模型缩放", ViewModelMenuAction::Scale},
-    {UiId::ViewModelSlot, L"编辑模型", ViewModelMenuAction::Slot},
-    {UiId::ViewModelResetPosition, L"归零当前位置", ViewModelMenuAction::ResetPosition},
-    {UiId::ViewModelResetRotation, L"归零当前旋转", ViewModelMenuAction::ResetRotation},
-    {UiId::ViewModelResetAll, L"归零当前模型全部调整", ViewModelMenuAction::ResetAll},
-    {UiId::ViewModelReload, L"重新读取已保存配置", ViewModelMenuAction::Reload},
-};
-static constexpr int kViewModelMenuPageCount = (sizeof(kViewModelMenuItems) / sizeof(kViewModelMenuItems[0]) + 8) / 9;
-static_assert(sizeof(kViewModelMenuItems) / sizeof(kViewModelMenuItems[0]) == 20, "viewmodel menu must keep full pages before the final action");
-static const ViewModelMenuItem* ViewModelMenuItemAt(int sub, int digit) {
-    if (sub < 0 || sub >= kViewModelMenuPageCount || digit < 1 || digit > 9) return nullptr;
-    const int index = sub * 9 + digit - 1;
-    return index < int(sizeof(kViewModelMenuItems) / sizeof(kViewModelMenuItems[0])) ? &kViewModelMenuItems[index] : nullptr;
-}
-
-static ViewModelMenuAction g_vmSelected = ViewModelMenuAction::PosX;
-static ViewModelMenuAction ViewModelMenuPageSelection(int sub) {
-    for (int digit = 1; digit <= 9; ++digit) {
-        const auto* item = ViewModelMenuItemAt(sub, digit);
-        if (!item) break;
-        const auto action = item->action;
-        if ((action >= ViewModelMenuAction::PosX && action <= ViewModelMenuAction::Roll)
-            || (action >= ViewModelMenuAction::PivotX && action <= ViewModelMenuAction::Scale))
-            return action;
-    }
-    const auto* first = ViewModelMenuItemAt(sub, 1);
-    return first ? first->action : ViewModelMenuAction::PosX;
-}
-static const skviewmodel::Pose* ViewModelMenuPose() {
-    const auto& b = g_vmBindings[g_vmEditSlot];
-    if (!g_vmReady || !b.model[0]) return nullptr;
-    static const skviewmodel::Pose zero{};
-    return b.profile < 0 ? &zero : &g_vmStore.records[b.profile].pose;
-}
-static const wchar_t* ViewModelMenuModelName() {
-    const auto& b = g_vmBindings[g_vmEditSlot];
-    return b.label[0] ? b.label : UiText(UiId::VmNoModel, L"进入游戏并拿起需要调整的武器或物品。");
-}
-static const wchar_t* ViewModelStatusText() {
-    if ((g_viewModelSettings.mirrorEnabled || g_viewModelSettings.mirrorPerModel) && g_vmMirrorFailed) return UiText(UiId::ViewModelMirrorError, L"镜像接口不匹配，已停止镜像。位置与角度调整仍可使用。");
-    if (g_vmMirrorConflict) return UiText(UiId::ViewModelMirrorConflict, L"逐模型镜像状态不一致，且共用或无法确认武器脚本句柄；为保持剔除与骨骼方向一致，已暂停这对模型的镜像。");
-    if (g_viewModelSettings.enabled && g_vmHookFailed)
-        return UiText(UiId::VmStatusHookError, L"当前游戏接口不匹配，调整未启用。");
-    switch (g_vmStatus) {
-    case UiId::VmStatusInitial: return UiText(UiId::VmStatusInitial, L"打开菜单或启用功能时读取模型配置。");
-    case UiId::VmStatusLoading: return UiText(UiId::VmStatusLoading, L"正在读取模型配置...");
-    case UiId::VmStatusReady: return UiText(UiId::VmStatusReady, L"按模型自动保存；与 L4N 的位置调整叠加。");
-    case UiId::VmStatusSaving: return UiText(UiId::VmStatusSaving, L"正在保存模型配置...");
-    case UiId::VmStatusSaved: return UiText(UiId::VmStatusSaved, L"模型配置已保存。");
-    case UiId::VmStatusEdited: return UiText(UiId::VmStatusEdited, L"已调整，稍后自动保存。");
-    case UiId::VmStatusLoadError: return UiText(UiId::VmStatusLoadError, L"配置读取失败，保留原文件。修正后在最后一页重新读取。");
-    case UiId::VmStatusSaveError: return UiText(UiId::VmStatusSaveError, L"自动保存失败，原文件保留。排除占用后再次调整重试。");
-    case UiId::VmStatusHookError: return UiText(UiId::VmStatusHookError, L"当前游戏接口不匹配，调整未启用。");
-    case UiId::VmStatusCapacity: return UiText(UiId::VmStatusCapacity, L"已达到 256 个模型配置上限。");
-    case UiId::VmStatusBusy: return UiText(UiId::VmStatusBusy, L"正在自动保存当前调整，请稍后重新读取。");
-    default: return L"";
-    }
-}
-static skviewmodel::Pose* ViewModelEditablePose() {
-    auto& b = g_vmBindings[g_vmEditSlot];
-    if (!g_vmReady || !b.model[0]) return nullptr;
-    if (b.profile < 0) {
-        b.profile = g_vmStore.Ensure(b.model, b.checksum);
-        if (b.profile < 0) { g_vmStatus = UiId::VmStatusCapacity; return nullptr; }
-        for (auto& other : g_vmBindings)
-            if (other.checksum == b.checksum && skviewmodel::SameProfileModel(other.model, b.model)) other.profile = b.profile;
-    }
-    return &g_vmStore.records[b.profile].pose;
-}
-static float* ViewModelAxis(skviewmodel::Pose* pose, ViewModelMenuAction action) {
-    switch (action) {
-    case ViewModelMenuAction::PosX: return &pose->position.x;
-    case ViewModelMenuAction::PosY: return &pose->position.y;
-    case ViewModelMenuAction::PosZ: return &pose->position.z;
-    case ViewModelMenuAction::Pitch: return &pose->rotation.x;
-    case ViewModelMenuAction::Yaw: return &pose->rotation.y;
-    case ViewModelMenuAction::Roll: return &pose->rotation.z;
-    case ViewModelMenuAction::PivotX: return &pose->pivot.x;
-    case ViewModelMenuAction::PivotY: return &pose->pivot.y;
-    case ViewModelMenuAction::PivotZ: return &pose->pivot.z;
-    default: return nullptr;
-    }
-}
-static void ViewModelEdited(skviewmodel::Pose& pose) {
-    pose.Rebuild();
-    if (!g_vmDirty || g_vmSaveFailed) g_vmSaveAt = GetTickCount() + 750u;
-    g_vmDirty = true; g_vmSaveFailed = false;
-    g_vmStatus = g_vmWritable ? UiId::VmStatusEdited : UiId::VmStatusLoadError;
-    MenuMarkDirty();
-}
-static void ViewModelStepsChanged() {
-    g_settingsDirty = true; g_settingsSaveAt = GetTickCount() + 400u; MenuMarkDirty();
-}
-static bool ViewModelGlobalMirrorActive() {
-    return !g_viewModelSettings.mirrorPerModel && g_viewModelSettings.mirrorEnabled;
-}
-static void ViewModelMirrorSetGlobal(int command) {
-    const bool wasGlobalOn = ViewModelGlobalMirrorActive();
-    g_viewModelSettings.mirrorPerModel = false;
-    g_viewModelSettings.mirrorEnabled = command == 2 ? !wasGlobalOn : command != 0;
-    if (g_viewModelSettings.mirrorEnabled) g_viewModelSettings.enabled = true;
-    ViewModelStepsChanged();
-}
-static void ViewModelMenuAdjust(int direction) {
-    const bool fine = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
-    if (g_vmSelected == ViewModelMenuAction::MoveStep || g_vmSelected == ViewModelMenuAction::AngleStep) {
-        const bool angle = g_vmSelected == ViewModelMenuAction::AngleStep;
-        g_viewModelSettings.AdjustStep(angle, direction, fine);
-        ViewModelStepsChanged(); return;
-    }
-    auto* pose = ViewModelEditablePose(); if (!pose) return;
-    if (g_vmSelected == ViewModelMenuAction::Scale) {
-        const float unit = .05f;
-        const float step = fine ? unit * .1f : unit;
-        pose->scale = skviewmodel::ClampScale(pose->scale + direction * step);
-        ViewModelEdited(*pose); return;
-    }
-    float* value = ViewModelAxis(pose, g_vmSelected); if (!value) return;
-    const bool angle = g_vmSelected >= ViewModelMenuAction::Pitch && g_vmSelected <= ViewModelMenuAction::Roll;
-    const float step = (angle ? g_viewModelSettings.angleStep : g_viewModelSettings.moveStep) * (fine ? .1f : 1.f);
-    const float limit = angle ? 180.f : 100.f;
-    *value = std::fmax(-limit, std::fmin(limit, *value + direction * step));
-    ViewModelEdited(*pose);
-}
-static void ViewModelMenuKey(int digit) {
-    if (digit == 0) { ViewModelRequestSave(); g_menuPage = 0; g_menuSub = 0; return; }
-    const auto* item = ViewModelMenuItemAt(g_menuSub, digit); if (!item) return;
-    switch (item->action) {
-    case ViewModelMenuAction::Enabled:
-        g_viewModelSettings.enabled = !g_viewModelSettings.enabled; ViewModelStepsChanged(); break;
-    case ViewModelMenuAction::Mirror:
-        ViewModelMirrorSetGlobal(2); break;
-    case ViewModelMenuAction::MirrorModel: {
-        auto* pose = ViewModelEditablePose(); if (!pose) break;
-        pose->mirror = !pose->mirror;
-        g_viewModelSettings.mirrorPerModel = true;
-        if (pose->mirror) g_viewModelSettings.enabled = true;
-        ViewModelEdited(*pose); ViewModelStepsChanged(); break;
-    }
-    case ViewModelMenuAction::Slot:
-        g_vmEditSlot ^= 1; break;
-    case ViewModelMenuAction::MoveStep: case ViewModelMenuAction::AngleStep: {
-        if (g_vmSelected == item->action) {
-            g_viewModelSettings.CycleStep(item->action == ViewModelMenuAction::AngleStep);
-            ViewModelStepsChanged();
-        }
-        g_vmSelected = item->action; break;
-    }
-    case ViewModelMenuAction::ResetPosition: case ViewModelMenuAction::ResetRotation: case ViewModelMenuAction::ResetAll: {
-        auto* pose = ViewModelEditablePose(); if (!pose) break;
-        if (item->action == ViewModelMenuAction::ResetPosition) pose->position = {};
-        else if (item->action == ViewModelMenuAction::ResetRotation) pose->rotation = {};
-        else { *pose = {}; pose->scale = 1.f; }
-        ViewModelEdited(*pose); break;
-    }
-    case ViewModelMenuAction::Reload:
-        if (g_vmIoBusy || (g_vmDirty && g_vmWritable)) { g_vmStatus = UiId::VmStatusBusy; break; }
-        g_vmDirty = false; g_vmReady = false; break;
-    default: g_vmSelected = item->action; break;
-    }
-    MenuMarkDirty(); EngClientCmd("play buttons/button14");
-}
-// Held edits use time, not a wait loop tied to FPS. At most one adjustment per
-// Paint, 12.5 repeats/s; leaving this page or releasing keys clears the repeat.
-static void ViewModelHeldEditPump() {
-    static int previous = 0; static DWORD at = 0;
-    if (g_menuPage != kMenuPageViewModel) { previous = 0; return; }
-    const bool minus = (GetAsyncKeyState(VK_OEM_MINUS) & 0x8000) || (GetAsyncKeyState(VK_SUBTRACT) & 0x8000);
-    const bool plus = (GetAsyncKeyState(VK_OEM_PLUS) & 0x8000) || (GetAsyncKeyState(VK_ADD) & 0x8000);
-    const int direction = int(plus) - int(minus); const DWORD now = GetTickCount();
-    if (direction && (direction != previous || now - at >= 80u)) {
-        ViewModelMenuAdjust(direction); at = now;
-    }
-    previous = direction;
-}
-
 enum class FastLoadMenuAction { Toggle, Report, Reset, OpenExperiments };
 struct FastLoadMenuItem {
     UiId label; const wchar_t* chinese;
@@ -22672,7 +21764,7 @@ static int MenuPageSubCount(int page) {
 	case kMenuPageSearch: return MenuDiscoveryPageCount(page);
 	case kMenuPagePluginPlatform: case kMenuPagePluginPage:return PluginMenuPageCount(page);
 	case kMenuPageChatUi: case kMenuPageConsoleUi: return MenuPageCountForItems(NativeUiMenuCount(NativeUiMenuTarget(page)));
-	case kMenuPageViewModel: return kViewModelMenuPageCount;
+	case kMenuPageViewModel: return ViewModelMenuPageCount();
 	case kMenuPageFastLoad: return MenuPageCountForItems(_countof(kFastLoadMenuItems));
 	case kMenuPageFastLoadExperiments: return MenuPageCountForItems(_countof(kFastLoadExperimentItems));
 	case kMenuPageRoot: return MenuRootPageCount(); // 根菜单项数与分页、数字键共用 kMenuRootItems
@@ -22769,7 +21861,7 @@ static void MenuSubSync() {
 		g_menuSub = 0;
 		g_navMenuSel = NavMenuPageFirstSetting(g_menuPage, 0);
 		g_radarMenuSel = RadarMenuSettingIndex(g_menuPage, 0, 0);
-		if (g_menuPage == kMenuPageViewModel) g_vmSelected = ViewModelMenuPageSelection(g_menuSub);
+		if (g_menuPage == kMenuPageViewModel) ViewModelMenuSyncSubPage(g_menuSub);
 	}
 }
 // </> 翻页：仅多子页页生效（HUD 编辑页方向键留给挪 HUD，不会进这里）
@@ -22779,7 +21871,7 @@ static void MenuSubTurn(int delta) {
 	g_menuSub = (g_menuSub + delta + n) % n;
 	g_navMenuSel = NavMenuPageFirstSetting(g_menuPage, g_menuSub);
 	g_radarMenuSel = RadarMenuSettingIndex(g_menuPage, g_menuSub, 0);
-	if (g_menuPage == kMenuPageViewModel) g_vmSelected = ViewModelMenuPageSelection(g_menuSub);
+	if (g_menuPage == kMenuPageViewModel) ViewModelMenuSyncSubPage(g_menuSub);
 	MenuMarkDirty();
 	EngClientCmd("play buttons/button14");
 	Log("menu: page=%d sub=%d/%d", g_menuPage, g_menuSub, n);
@@ -24035,8 +23127,8 @@ static void MenuPaintEngine() {
 			y=SurfWrapDesign(y,cHint,buf,MenuHintGap());
 			y=SurfWrapDesign(y,cHint,UiText(UiId::TpsAimHint,L"    在原生第三人称肩后视角中，让瞄准方向指向屏幕中心所指的位置；第一人称保持原样。"),MenuHintGap());
 			y=SurfWrapDesign(y,cHint,UiText(UiId::TpsAimScope,L"    所有手持物品统一修正瞄准方向，保留原有散布、后坐力与投射物运动。近处掩体仍会遮挡。"),MenuHintGap());
-			swprintf_s(buf,192,UiText(UiId::TpsAimAacToggle,L"[2] Anti-Anti-Cheat轻量反作弊对抗 %s"),onoff(g_optClientTpsAimAac));
-			line(y,col(g_optClientTpsAimAac),buf); y+=MenuDesignLineH();
+			swprintf_s(buf,192,UiText(UiId::TpsAimAacToggle,L"[2] Anti-Anti-Cheat轻量反作弊对抗 %s"),onoff(TpsAimAacEnabled()));
+			line(y,col(TpsAimAacEnabled()),buf); y+=MenuDesignLineH();
 			y=SurfWrapDesign(y,cHint,UiText(UiId::TpsAimAacHint,L"    AAC默认关闭。开启后视差变化平缓过渡，射线失效后短暂暂停。过渡期间瞄准可能偏离中心；不保证所有服务器放行。"),MenuHintGap());
 			y=SurfWrapDesign(y,cHint,UiText(UiId::TpsAimMarkerHint,L"    与「第三人称准星」独立。居中样式沿用静态或贴图准星，未选择时使用小十字；同时开启第三人称准星时，标记显示修正后的射线落点。"),MenuHintGap());
 			y=SurfWrapDesign(y,RGB(255,220,80),UiText(UiId::TpsAimCommandHint,L"    控制台：skeeto_tps_aim 0 关闭 / 1 开启 / status 查看状态；不带参数查看状态。"),MenuHintGap());
@@ -24416,7 +23508,7 @@ static void MenuPaintEngine() {
 		} else if (g_menuPage == kMenuPageViewModel) {
 	// Insert as the body of the viewmodel page's MenuPaintEngine branch.
 	swprintf_s(buf, 192, UiText(UiId::ViewModelTitle, L"更强大的持枪视角调节 (%d/%d)"),
-	    g_menuSub + 1, kViewModelMenuPageCount);
+	    g_menuSub + 1, ViewModelMenuPageCount());
 	line(10, cTitle, buf); rule();
 	int y = SurfWrapDesign(48, RGB(255, 220, 80), UiText(UiId::ViewModelCompatibility,
 	    L"与L4N的位置调节不冲突，二者同时使用时，会叠加效果，配置会自动保存在 left4dead2/skeeto/viewmodel/profiles.ini。"), MenuHintGap());
@@ -24434,7 +23526,7 @@ static void MenuPaintEngine() {
 	    const ViewModelMenuItem* item = ViewModelMenuItemAt(g_menuSub, digit);
 	    if (!item) break;
 	    const wchar_t* label = UiText(item->label, item->fallback);
-	    const bool selected = g_vmSelected == item->action;
+	    const bool selected = ViewModelMenuSelected() == item->action;
 	    COLORREF rowColor = cText;
 	    bool numeric = true; float value = 0;
 	    switch (item->action) {
@@ -24464,7 +23556,7 @@ static void MenuPaintEngine() {
 	        rowColor = pose ? col(visiblePose.mirror) : cMuted; numeric = false; break;
 	    case ViewModelMenuAction::Slot:
 	        swprintf_s(buf, 192, UiText(UiId::ViewModelSlotFormat, L"[%d] %s %s"), digit, label,
-	            g_vmEditSlot == 0 ? UiText(UiId::ViewModelMainHand, L"手持模型") : UiText(UiId::ViewModelHelpingHand, L"辅助模型"));
+	            ViewModelEditSlot() == 0 ? UiText(UiId::ViewModelMainHand, L"手持模型") : UiText(UiId::ViewModelHelpingHand, L"辅助模型"));
 	        numeric = false; break;
 	    default:
 	        swprintf_s(buf, 192, UiText(UiId::ViewModelActionFormat, L"[%d] %s"), digit, label);
@@ -24484,7 +23576,7 @@ static void MenuPaintEngine() {
 	    L"调整实时预览并自动保存，无需手动保存。各模型分别设置，关闭恢复原版或 L4N 的持枪位置。步长选中后再按数字轮换。缩放不改变第三人称或别人看到的样子。"), MenuHintGap());
 	const wchar_t* status = ViewModelStatusText();
 	if (status && status[0]) y = SurfWrapDesign(y, cMuted, status, MenuHintGap());
-	footerNav(); pageNav(kViewModelMenuPageCount);
+	footerNav(); pageNav(ViewModelMenuPageCount());
 
 		} else if (g_menuPage == kMenuPageNecolaStartup) {
 			line(10, cTitle, UiText(UiId::NecolaStartupTitle, L"Necola 启动联动")); rule();
@@ -29108,7 +28200,7 @@ static void MenuPaintEngine() {
 					break;
 				}
 			}
-			const int bridge = g_memoryBridgeState;
+			const int bridge = MemoryHudBridgeState();
 			int statusY = y + 8;
 			if (!g_engine || !EngInGame())
 				statusY = SurfWrapDesign(statusY, RGB(248, 194, 88), UiText(UiId::Text_a6da95fb, L"    状态：进入地图后读取游戏缓存和实体；菜单预览使用示例数据"), MenuHintGap());
@@ -32758,16 +31850,6 @@ static void RegisterSkeetoAudioMixerConVars() {
 	}
 }
 
-static void SkCmd_ViewModelMirror(int* cmd) {
-    const char* value = CmdArgC(cmd) >= 2 ? CmdArg(cmd, 1) : "toggle";
-    int action = -1;
-    if (!strcmp(value, "0")) action = 0;
-    else if (!strcmp(value, "1")) action = 1;
-    else if (!strcmp(value, "toggle")) action = 2;
-    else { ConEcho("usage: skeeto_viewmodel_mirror 0|1|toggle"); return; }
-    g_vmMirrorCommand.store(action, std::memory_order_release);
-}
-
 static bool FastLoadAttachFailed() {
 	if (!g_fastLoadSettings.enabled) return false;
 	switch (skload::g_status) {
@@ -33646,18 +32728,6 @@ static void SkCmd_Character(int* cmd) {
 	LocalPlayQueueCharacter(character);
 }
 
-static void SkCmd_TpsAim(int* cmd) {
-	const char* arg=CmdArg(cmd,1);
-	if (CmdArgC(cmd)>2 || (arg[0] && strcmp(arg,"0") && strcmp(arg,"1") && _stricmp(arg,"status"))) {
-		ConEcho("[Skeeto] skeeto_tps_aim 0|1|status"); return;
-	}
-	if (!strcmp(arg,"0") || !strcmp(arg,"1")) {
-		g_optClientTpsAim=arg[0]=='1';
-		g_tpsAimResetRequested.store(true,std::memory_order_release);
-		g_settingsDirty=true; g_settingsSaveAt=GetTickCount()+400u; MenuMarkDirty();
-	}
-	g_tpsAimReportRequested.store(true,std::memory_order_release);
-}
 static void SkCmd_HoldSemi(int* cmd) {
 	const char* arg=CmdArg(cmd,1);
 	if (CmdArgC(cmd)>2 || (arg[0] && strcmp(arg,"0") && strcmp(arg,"1") && _stricmp(arg,"status"))) {
@@ -33674,6 +32744,8 @@ static void SkCmd_HoldSemi(int* cmd) {
 		(unsigned)HoldSemiReleaseMs(),HoldSemiClickCount(),HoldSemiClickFailCount());
 	ConEcho(line);
 }
+static void SkCmd_ViewModelMirror(int* cmd) { ViewModelConsoleMirror(cmd); }
+
 static void RegisterSkeetoMenuCommand() {
 	if (g_skeetoMenuCmd) return;
 	if (!g_cvar) {
@@ -33809,7 +32881,7 @@ static void RegisterSkeetoMenuCommand() {
 		"Hold to show this chapter's Skeeto stats panel (needs the chapter stats option)");
 	RegisterEngineCommand("-skeeto_chapterstats", (void*)&SkCmd_ChapStatsUp,
 		"Release for +skeeto_chapterstats");
-	RegisterEngineCommand("skeeto_clear_datacache", (void*)&SkCmd_ClearDatacache,
+	RegisterEngineCommand("skeeto_clear_datacache", (void*)&MemoryHudCmdClearDatacache,
 		"Clear unlocked game datacache on the game thread (may hitch). No L4N required.");
 	RegisterEngineCommand("skeeto_crashguard_status", (void*)&SkCmd_CrashGuardStatus,
 		"Read-only report of crashguard launch choices, patch state and live datacache/index-buffer capacity.");
@@ -33965,12 +33037,12 @@ static void MenuProcessKeyImpl(int digit) {
 		case CrashGuardMenuAction::ToggleAutoClearDatacache:
 			g_optClientAutoClearDatacache = !g_optClientAutoClearDatacache;
 			if (!g_optClientAutoClearDatacache)
-				g_memoryClearDcPending.store(false, std::memory_order_release);
+				MemoryHudCancelAutoClearPending();
 			SaveSettings();
 			EngClientCmd("play buttons/button14");
 			return;
 		case CrashGuardMenuAction::ClearDatacacheNow:
-			g_memoryClearDcManual.store(true, std::memory_order_release);
+			MemoryHudRequestManualClear();
 			EngClientCmd("play buttons/button14");
 			return;
 		case CrashGuardMenuAction::OpenClearDecals:
@@ -34415,10 +33487,9 @@ static void MenuProcessKeyImpl(int digit) {
 	}
 	if (g_menuPage == kMenuPageTpsAim) {
 		if (digit==0) { g_menuPage=kMenuPageSkeetoScript; g_menuSub=1; MenuMarkDirty(); return; }
-		if (digit==1) g_optClientTpsAim=!g_optClientTpsAim;
-		else if (digit==2) g_optClientTpsAimAac=!g_optClientTpsAimAac;
+		if (digit==1) TpsAimToggleEnabled();
+		else if (digit==2) TpsAimToggleAac();
 		else return;
-		g_tpsAimResetRequested.store(true,std::memory_order_release);
 		SaveSettings(); MenuMarkDirty(); EngClientCmd("play buttons/button14");
 		return;
 	}
@@ -35116,11 +34187,11 @@ static void MenuProcessKeyImpl(int digit) {
 		case ClientConvenienceMenuAction::ToggleAutoClearDatacache:
 			g_optClientAutoClearDatacache = !g_optClientAutoClearDatacache;
 			if (!g_optClientAutoClearDatacache)
-				g_memoryClearDcPending.store(false, std::memory_order_release);
+				MemoryHudCancelAutoClearPending();
 			Log("menu: clientAutoClearDatacache=%d", g_optClientAutoClearDatacache ? 1 : 0);
 			break;
 		case ClientConvenienceMenuAction::ClearDatacacheNow:
-			g_memoryClearDcManual.store(true, std::memory_order_release);
+			MemoryHudRequestManualClear();
 			EngClientCmd("play buttons/button14");
 			return;
 		case ClientConvenienceMenuAction::OpenCfgOverride:
@@ -37312,7 +36383,7 @@ static void MenuProcessKeyImpl(int digit) {
 		switch (item->action) {
 		case MemoryHudMenuAction::Toggle:
 			g_optMemoryHud = !g_optMemoryHud;
-			g_memoryHudSampleAt = 0;
+			MemoryHudBumpSample();
 			if (!g_optMemoryHud && !g_optClientAutoClearDatacache) MemoryHudClearSample();
 			break;
 		case MemoryHudMenuAction::AdjustScale:
@@ -37330,7 +36401,7 @@ static void MenuProcessKeyImpl(int digit) {
 			break;
 		case MemoryHudMenuAction::CycleInfo:
 			g_memoryHudInfo = g_memoryHudInfo ? 0 : 1;
-			g_memoryHudSampleAt = 0;
+			MemoryHudBumpSample();
 			if (!g_memoryHudInfo) MemoryHudSetScanWanted(false);
 			break;
 		default:
@@ -37341,7 +36412,7 @@ static void MenuProcessKeyImpl(int digit) {
 		Log("menu: memoryHud=%d style=%d ox=%d oy=%d font=%d scale=%d bridge=%d",
 			g_optMemoryHud ? 1 : 0, g_memoryHudStyle, g_memoryHudOffX, g_memoryHudOffY,
 			g_memoryHudFont, g_memoryHudScale,
-			g_memoryBridgeState);
+			MemoryHudBridgeState());
 		EngClientCmd("play buttons/button14");
 		return;
 	}
@@ -40824,7 +39895,7 @@ static void HudOverlayFrameCommit(bool allowVisible) {
 	OverlayUiPostHudSync();
 }
 
-static void SurfDrawHudXhair() {
+void SurfDrawHudXhair() {
 	if (!g_xhairSettings.enabled) return;
 	if (SkeetoXhairSuppressed()) return;
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
@@ -41239,7 +40310,7 @@ static bool ReachAnimSeqInfo(void* vm, int seq, ReachSeqInfo* out) {
 	return true;
 }
 
-static bool SkeetoXhairSuppressed() {
+bool SkeetoXhairSuppressed() {
 	return g_reachAnimSuppress || g_reloadOverlaySuppressXhair;
 }
 
@@ -41418,7 +40489,7 @@ static void XhairTick() {
 		&& g_dbgLocalTeam.load(std::memory_order_relaxed) == 2
 		&& g_dbgObsMode.load(std::memory_order_relaxed) == 0;
 	const bool thirdFix = g_xhairSettings.thirdPersonEnabled && XhairThirdPersonActive();
-	const bool tpsCenter=g_tpsAimCenterVisible.load(std::memory_order_acquire);
+	const bool tpsCenter=TpsAimCenterOverlayActive();
 	const bool wantOverlay = feat && g_xhairSettings.enabled && ingame && !hideScene && !loading
 		&& !transitionQuiet && !gameUiVisible && localAlive && !thirdFix
 		&& !reachHidesXhair && !tpsCenter; // TPS uses the same static style on the game Surface.
@@ -41696,530 +40767,6 @@ static void __fastcall Hooked_ClientUxUpdateAddons(void* self, void*) {
 	} __finally {
 		if (!EntWrite(self, kClientAddonBitsOffset, input.bits)) g_clientAddonFailed = true;
 	}
-}
-
-// Retail client.dll x86 SHA256:
-// c0a8e1e88f7312db11bcfd4b0ec574d224a34b2d9a615d6088b28335eeb4af1f
-// RTTI C_TerrorViewModel table 105c1054,
-// CalcViewModelView slot 222 -> 10288f40, thiscall + three arguments, ret 12.
-// Native setters 10042c00/10042ce0 preserve invalidation (origin a0, angles c4).
-// REA ev_bdafc141, ev_2c1fbec0, ev_fa2c35da. Call upstream first, including
-// L4N's inline hooks; the additive transform never writes L4N cvars/files.
-static void __fastcall Hooked_ViewModelCalc(void* self, void*, void* player,
-    const skviewmodel::Vec& eyeOrigin, const skviewmodel::Vec& eyeAngles) {
-    g_vmOriginal(self, player, eyeOrigin, eyeAngles);
-    if (GetCurrentThreadId() != g_paintTid) return;
-    ++g_vmCalcCalls;
-    if (!g_viewModelSettings.enabled || !g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()
-        || player != g_vmLocal || !g_vmReady || g_vmHookFailed) return;
-    const ViewModelBinding* binding = nullptr;
-    for (const auto& b : g_vmBindings) if (b.entity == self) { binding = &b; break; }
-    if (!binding || binding->profile < 0) return;
-    const auto& pose = g_vmStore.records[binding->profile].pose;
-    if (!pose.active) return;
-    // A weapon/model can change between Paint and Calc. Never apply the old
-    // model's profile during that frame; binding is refreshed on next Paint.
-    short modelIndex = 0; void* header = nullptr; void* rawHeader = nullptr;
-    if (!EntRead(self, g_offModelIndex, &modelIndex) || modelIndex != binding->modelIndex
-        || !EntRead(self, 0x934, &header) || header != binding->header
-        || !EntRead(header, 0, &rawHeader) || rawHeader != binding->rawHeader) return;
-    skviewmodel::Vec origin{}, angles{}, finalOrigin{}, finalAngles{};
-    if (!EntReadBlock(self, 0xa0, &origin, sizeof(origin))
-        || !EntReadBlock(self, 0xc4, &angles, sizeof(angles))) return;
-    skviewmodel::Apply(pose, eyeAngles, origin, angles, &finalOrigin, &finalAngles);
-    g_vmSetOrigin(self, finalOrigin);
-    if (pose.rotated) g_vmSetAngles(self, finalAngles);
-    ++g_vmApplied;
-}
-static bool ViewModelInstall(void* entity) {
-    void** table = nullptr; void* col = nullptr; void* type = nullptr; char name[48]{};
-    if (!EntRead(entity, 0, &table) || !skmem::Copy(&col, table - 1, sizeof(col))
-        || !EntRead(col, 12, &type) || !skmem::CopyCStr(name, sizeof(name), (char*)type + 8)
-        || std::strcmp(name, ".?AVC_TerrorViewModel@@")) return false;
-    void** slot = table + 222;
-    void* upstream = nullptr;
-    if (!skmem::Copy(&upstream, slot, sizeof(upstream)) || !IsExec(upstream)) return false;
-    if (!g_vmSetOrigin) {
-        uintptr_t origin[2]{}, angles[2]{};
-        if (CountPat("client.dll", "55 8B EC 56 57 8B 7D 08 F3 0F 10 07 8B F1 0F 2E 86 A0 00 00 00", origin, 2) != 1
-            || CountPat("client.dll", "55 8B EC 56 57 8B 7D 08 F3 0F 10 07 8B F1 0F 2E 86 C4 00 00 00", angles, 2) != 1) return false;
-        g_vmSetOrigin = (ViewModelSetFn)origin[0]; g_vmSetAngles = (ViewModelSetFn)angles[0];
-    }
-    HMODULE pinned = nullptr;
-    if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
-        (LPCSTR)&Hooked_ViewModelCalc, &pinned)) return false;
-    // One shared class slot, not a copied per-entity vtable. Retain the upstream
-    // address across disabled periods so a later third-party chain is respected.
-    g_vmOriginal = (ViewModelCalcFn)upstream;
-    if (!VtProtectWrite(slot, (void*)&Hooked_ViewModelCalc, nullptr)) return false;
-    g_vmHookSlot = slot; g_vmHooked = true; return true;
-}
-static void ViewModelRemove() {
-    if (!g_vmHooked || g_vmHookFailed) return;
-    void* current = nullptr;
-    if (!skmem::Copy(&current, g_vmHookSlot, sizeof(current))) {
-        g_vmHookFailed = true; return;
-    }
-    if (current == (void*)&Hooked_ViewModelCalc
-        && !VtProtectWrite(g_vmHookSlot, (void*)g_vmOriginal, nullptr)) {
-        g_vmHookFailed = true; return;
-    }
-    // Keep an unknown replacement untouched and never reinsert into that chain.
-    if (current != (void*)&Hooked_ViewModelCalc) g_vmHookFailed = true;
-    g_vmHooked = false;
-}
-static void ViewModelBind(int slot, void* entity) {
-    auto& b = g_vmBindings[slot];
-    short modelIndex = 0; void* header = nullptr; void* rawHeader = nullptr;
-    if (!entity || !EntRead(entity, g_offModelIndex, &modelIndex)
-        || !EntRead(entity, 0x934, &header) || !header || modelIndex <= 0
-        || !EntRead(header, 0, &rawHeader) || !rawHeader) {
-        b = {}; b.profile = -1; return;
-    }
-    if (b.model[0] && b.entity == entity && b.modelIndex == modelIndex && b.header == header && b.rawHeader == rawHeader) return;
-    ++g_vmBindingChanges;
-    b = {}; b.entity = entity; b.header = header; b.rawHeader = rawHeader; b.modelIndex = modelIndex; b.profile = -1;
-    struct HeaderId {uint32_t id,version,checksum;} id{};
-    if (!EntReadBlock(rawHeader, 0, &id, sizeof(id))
-        || id.id != 0x54534449u) return;
-    // IVModelInfoClient004, GetModel(1)/GetModelName(3). Cache once, queried
-    // only on model change; model path is copied completely, never truncated.
-    using GetModelFn = const void*(__thiscall*)(void*, int);
-    using GetNameFn = const char*(__thiscall*)(void*, const void*);
-    static void* info = nullptr; static GetModelFn getModel = nullptr; static GetNameFn getName = nullptr;
-    if (!info) {
-        info = GetIface("engine.dll", "VModelInfoClient004");
-        if (!info) return;
-        getModel = (GetModelFn)VGet(info, 1); getName = (GetNameFn)VGet(info, 3);
-        if (!IsExec((void*)getModel) || !IsExec((void*)getName)) { info = nullptr; return; }
-    }
-    const void* model = getModel(info, modelIndex);
-    char path[261]{};
-    if (!model || !skmem::CopyCStr(path, sizeof(path), getName(info, model))
-        || !skviewmodel::NormalizeModel(path, b.model)) return;
-    b.checksum = id.checksum;
-    MultiByteToWideChar(CP_UTF8, 0, b.model, -1, b.label, _countof(b.label));
-    b.profile = g_vmStore.Find(b.model, b.checksum);
-}
-// Retail client.dll x86 c0a8e1e88f7312db11bcfd4b0ec574d224a34b2d9a615d6088b28335eeb4af1f:
-// GetFileWeaponInfoFromHandle 101db9c0 (__cdecl, uint16 handle), weapon +9da.
-// BuiltRightHanded +859 is read by BOTH native bone reflection (1006ade0)
-// and face culling (1006ad90). Native root reflection alone proved incomplete
-// in runtime: root/camera det=-1, weapon/arms det=+1. Build all bones in their
-// original handedness, then reflect the completed matrices, leaving native culling.
-// Paint/game thread after original rendering, fixed two owners, no worker API.
-using ViewModelInfoFn = void*(__cdecl*)(int);
-static ViewModelInfoFn g_vmMirrorInfo = nullptr;
-static void* g_vmMirrorDefaultInfo = nullptr;
-struct ViewModelMirrorOwner {
-    uint16_t handle; void* info; uint8_t original;
-};
-static ViewModelMirrorOwner g_vmMirrorOwners[2]{};
-static bool ViewModelMirrorSlotEnabled(int slot) {
-    if (!g_viewModelSettings.mirrorPerModel) return g_viewModelSettings.mirrorEnabled;
-    if (!g_vmReady) return false;
-    const int profile = g_vmBindings[slot].profile;
-    return profile >= 0 && profile < g_vmStore.count && g_vmStore.records[profile].pose.mirror;
-}
-static float ViewModelDesiredScale(int slot, bool wanted) {
-    if (!wanted || !g_vmReady) return 1.f;
-    const int profile = g_vmBindings[slot].profile;
-    if (profile < 0 || profile >= g_vmStore.count) return 1.f;
-    return skviewmodel::ClampScale(g_vmStore.records[profile].pose.scale);
-}
-static bool ViewModelSlotNeedsBoneScale(int slot, bool wanted) {
-    // First-person drawing does not reliably honor m_flModelScale on viewmodels.
-    // Visible scale always goes through Build bone matrices when the factor is not 1.
-    return std::fabs(ViewModelDesiredScale(slot, wanted) - 1.f) > .0001f;
-}
-using ViewModelBuildFn = void(__thiscall*)(void*, void*, void*, void*, const float*, int, void*);
-static ViewModelBuildFn g_vmMirrorBuildOriginal = nullptr;
-static void** g_vmMirrorBuildSlot = nullptr;
-static void** g_vmMirrorView = nullptr;
-using ViewModelViewFn = const uint8_t*(__thiscall*)(void*, int);
-static ViewModelViewFn g_vmMirrorGetView = nullptr;
-// One camera plane per bone build; pure bounded arithmetic, no probes or allocation.
-static void ViewModelMirrorBones(float (*bones)[3][4], const unsigned* flags, int count,
-    int mask, skviewmodel::Vec origin, skviewmodel::Vec left) {
-    const float n[3] = {left.x,left.y,left.z}, eye[3] = {origin.x,origin.y,origin.z};
-    for (int bone = 0; bone < count; ++bone) {
-        if (!(flags[bone] & mask)) continue;
-        for (int col = 0; col < 4; ++col) {
-            float dot = 0;
-            for (int row = 0; row < 3; ++row)
-                dot += n[row] * (bones[bone][row][col] - (col == 3 ? eye[row] : 0));
-            for (int row = 0; row < 3; ++row) bones[bone][row][col] -= 2 * n[row] * dot;
-        }
-    }
-}
-// Uniform scale in the same space as the completed bone matrices. Caller supplies
-// the bone-centroid pivot; entity/root alone sits beside the gun and slides it.
-static void ViewModelScaleBones(float (*bones)[3][4], const unsigned* flags, int count,
-    int mask, skviewmodel::Vec origin, float scale) {
-    const float ox = origin.x, oy = origin.y, oz = origin.z;
-    for (int bone = 0; bone < count; ++bone) {
-        if (!(flags[bone] & mask)) continue;
-        for (int row = 0; row < 3; ++row)
-            for (int col = 0; col < 3; ++col) bones[bone][row][col] *= scale;
-        bones[bone][0][3] = ox + (bones[bone][0][3] - ox) * scale;
-        bones[bone][1][3] = oy + (bones[bone][1][3] - oy) * scale;
-        bones[bone][2][3] = oz + (bones[bone][2][3] - oz) * scale;
-    }
-}
-static void ViewModelScaleFieldPump(bool wanted) {
-    g_vmScaleUseBones = wanted
-        && (ViewModelSlotNeedsBoneScale(0, true) || ViewModelSlotNeedsBoneScale(1, true));
-    // Teardown/disable must not touch entity memory: Host_NewGame Free can
-    // invalidate g_vmBindings[].entity before Paint clears them. Writing
-    // m_flModelScale into that window is the 2.2.14 Family B UAF path.
-    if (!wanted) {
-        g_vmScaleLastWrite[0] = g_vmScaleLastWrite[1] = 1.f;
-        return;
-    }
-    // Keep m_flModelScale at 1.0 so a sticky field value cannot fight or double bone scale.
-    if (g_offModelScale < 0 || g_offModelScale > 0x2000) return;
-    if (g_paintTid && GetCurrentThreadId() != g_paintTid) return;
-    if (!g_engine || !EngConnected() || !EngInGame() || EngDrawingLoading()) return;
-    for (int i = 0; i < 2; ++i) {
-        void* entity = g_vmBindings[i].entity;
-        if (!entity) { g_vmScaleLastWrite[i] = 1.f; continue; }
-        float current = 0.f;
-        if (!EntRead(entity, g_offModelScale, &current)) continue;
-        if (std::fabs(current - 1.f) < .0001f) {
-            g_vmScaleLastWrite[i] = 1.f;
-            continue;
-        }
-        if (EntWrite(entity, g_offModelScale, 1.f)) {
-            g_vmScaleLastWrite[i] = 1.f;
-            ++g_vmScaleFieldWrites;
-        }
-    }
-}
-static void __fastcall Hooked_ViewModelBuild(void* self, void*, void* header,
-    void* positions, void* rotations, const float* root, int mask, void* computed) {
-    if (GetCurrentThreadId() != g_paintTid) {
-        g_vmMirrorBuildOriginal(self,header,positions,rotations,root,mask,computed); return;
-    }
-    int localSlot = -1;
-    for (int i = 0; i < 2; ++i) if (g_vmBindings[i].entity == self) { localSlot = i; break; }
-    const bool featureOn = g_viewModelSettings.enabled && g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
-    const bool mirrorModel = g_vmMirrorActive && localSlot >= 0 && ViewModelMirrorSlotEnabled(localSlot);
-    const float scale = (localSlot >= 0 && ViewModelSlotNeedsBoneScale(localSlot, featureOn))
-        ? ViewModelDesiredScale(localSlot, featureOn) : 1.f;
-    const bool scaleModel = std::fabs(scale - 1.f) > .0001f;
-    if (!mirrorModel && !scaleModel) {
-        g_vmMirrorBuildOriginal(self,header,positions,rotations,root,mask,computed); return;
-    }
-    if (localSlot < 0) {
-        g_vmMirrorBuildOriginal(self,header,positions,rotations,root,mask,computed); return;
-    }
-    ViewModelMirrorOwner* owner = nullptr;
-    if (mirrorModel) {
-        int weaponHandle = -1; uint16_t handle = 0xffff; void* weapon = nullptr;
-        if (EntRead(self,0xbc0,&weaponHandle) && (weapon = EntFromHandle(weaponHandle))
-            && EntRead(weapon,0x9da,&handle)) {
-            for (auto& candidate : g_vmMirrorOwners)
-                if (candidate.info && candidate.handle == handle
-                    && g_vmMirrorInfo(handle) == candidate.info) { owner = &candidate; break; }
-        }
-        if (!owner && !scaleModel) {
-            g_vmMirrorBuildOriginal(self,header,positions,rotations,root,mask,computed); return;
-        }
-    }
-    if (owner) {
-        uint8_t current = 0;
-        if (!EntRead(owner->info,0x859,&current) || current != (owner->original ^ 1u)
-            || !EntWrite(owner->info,0x859,owner->original)) {
-            g_vmMirrorFailed = true;
-            g_vmMirrorBuildOriginal(self,header,positions,rotations,root,mask,computed); return;
-        }
-        // Source may raise during the upstream chain; restore the culling byte without
-        // swallowing that fault. The temporary write is confined to the game thread.
-        __try { g_vmMirrorBuildOriginal(self,header,positions,rotations,root,mask,computed); }
-        __finally { if (!EntWrite(owner->info,0x859,current)) g_vmMirrorFailed = true; }
-    } else {
-        g_vmMirrorBuildOriginal(self,header,positions,rotations,root,mask,computed);
-    }
-    void* raw = nullptr; float (*matrices)[3][4] = nullptr; unsigned* flags = nullptr;
-    int count = 0;
-    if (!EntRead(header,0,&raw) || !EntRead(raw,0x9c,&count) || count <= 0 || count > 128
-        || !EntRead(header,0x2c,&flags) || !EntRead(self,0x6c0,&matrices)) {
-        if (mirrorModel) g_vmMirrorFailed = true;
-        return;
-    }
-    float bones[128][3][4]; unsigned boneFlags[128];
-    if (!skmem::Copy(bones,matrices,count*sizeof(bones[0]))
-        || !skmem::Copy(boneFlags,flags,count*sizeof(boneFlags[0]))) {
-        if (mirrorModel) g_vmMirrorFailed = true;
-        return;
-    }
-    if (scaleModel) {
-        // Pivot = centroid of bones in this build. A single root/entity point sits
-        // beside the gun in view space and turns scale into a diagonal slide that
-        // only looks like size change (perspective). Centroid keeps the mass center
-        // fixed so the factor is geometric scale, not "move closer/farther".
-        skviewmodel::Vec pivot{};
-        int pivotCount = 0;
-        for (int bone = 0; bone < count; ++bone) {
-            if (!(boneFlags[bone] & mask)) continue;
-            pivot.x += bones[bone][0][3];
-            pivot.y += bones[bone][1][3];
-            pivot.z += bones[bone][2][3];
-            ++pivotCount;
-        }
-        if (pivotCount > 0) {
-            const float inv = 1.f / float(pivotCount);
-            pivot.x *= inv; pivot.y *= inv; pivot.z *= inv;
-            ViewModelScaleBones(bones, boneFlags, count, mask, pivot, scale);
-            ++g_vmScaleBoneBuilds;
-            if (!g_vmScaleRewriteLogged) {
-                g_vmScaleRewriteLogged = true;
-                Log("viewmodel: bone scale active factor=%.3f bones=%d builds=%u",
-                    scale, pivotCount, g_vmScaleBoneBuilds);
-            }
-        }
-    }
-    if (mirrorModel) {
-        void* renderer = nullptr;
-        if (!g_vmMirrorGetView || !skmem::Copy(&renderer,g_vmMirrorView,sizeof(renderer)) || !renderer) {
-            g_vmMirrorFailed = true;
-        } else {
-            const uint8_t* view = g_vmMirrorGetView(renderer,-1);
-            struct Camera { skviewmodel::Vec origin,angles; } camera{};
-            if (!skmem::Copy(&camera,view+0x3c,sizeof(camera))) g_vmMirrorFailed = true;
-            else {
-                ++g_vmMirrorBuilds;
-                const auto basis = skviewmodel::AngleMatrix(camera.angles);
-                ViewModelMirrorBones(bones,boneFlags,count,mask,camera.origin,
-                    {basis.m[0][1],basis.m[1][1],basis.m[2][1]});
-                for (int i = 0; i < count; ++i) if (boneFlags[i] & mask) ++g_vmMirrorMatrices;
-            }
-        }
-    }
-    if (!skmem::Copy(matrices,bones,count*sizeof(bones[0]))) {
-        if (mirrorModel) g_vmMirrorFailed = true;
-    }
-}
-static void ViewModelMirrorRemoveBuild() {
-    if (!g_vmMirrorBuildSlot) return;
-    void* current = nullptr;
-    if (!skmem::Copy(&current,g_vmMirrorBuildSlot,sizeof(current))) g_vmMirrorFailed = true;
-    else if (current == (void*)&Hooked_ViewModelBuild) {
-        if (!VtProtectWrite(g_vmMirrorBuildSlot,(void*)g_vmMirrorBuildOriginal,nullptr)) g_vmMirrorFailed = true;
-    } else g_vmMirrorFailed = true;
-    g_vmMirrorBuildSlot = nullptr;
-}
-static bool ViewModelMirrorInstallBuild() {
-    if (g_vmMirrorBuildSlot) return true;
-    if (!g_vmHooked || !g_vmHookSlot) return false;
-    void** slot = g_vmHookSlot - (222 - 175); void* upstream = nullptr;
-    if (!skmem::Copy(&upstream,slot,sizeof(upstream)) || !IsExec(upstream)) return false;
-    // Mirror needs GetView; scale-only only needs the Build slot. Resolve view lazily.
-    if (g_vmMirrorView && !g_vmMirrorGetView) {
-        void* renderer = nullptr; void** table = nullptr; void* getView = nullptr;
-        if (skmem::Copy(&renderer,g_vmMirrorView,sizeof(renderer)) && renderer
-            && EntRead(renderer,0,&table) && skmem::Copy(&getView,table+12,sizeof(getView))
-            && IsExec(getView))
-            g_vmMirrorGetView = (ViewModelViewFn)getView;
-    }
-    g_vmMirrorBuildOriginal = (ViewModelBuildFn)upstream;
-    if (!VtProtectWrite(slot,(void*)&Hooked_ViewModelBuild,nullptr)) return false;
-    g_vmMirrorBuildSlot = slot; return true;
-}
-static void ViewModelMirrorRestore(ViewModelMirrorOwner& owner) {
-    if (!owner.info) return;
-    // Script reloads may replace/free an info object. Resolve its handle again
-    // before restoring and preserve an unexpected third-party field change.
-    if (g_vmMirrorInfo(owner.handle) == owner.info) {
-        uint8_t current = 0;
-        if (!EntRead(owner.info, 0x859, &current)) g_vmMirrorFailed = true;
-        else if (current == (owner.original ^ 1u)) {
-            if (EntWrite(owner.info, 0x859, owner.original)) ++g_vmMirrorRestores;
-            else g_vmMirrorFailed = true;
-        }
-    }
-    owner = {};
-}
-static bool ViewModelMirrorResolve() {
-    uintptr_t getter[2]{}, predicate[2]{}, viewRead[2]{};
-    if (CountPat("client.dll", "55 8B EC 66 8B 45 08 66 3B 05 ? ? ? ? 72 07 B8 ? ? ? ? 5D C3 B9 FF FF 00 00 66 3B C1 74", getter, 2) != 1
-        || CountPat("client.dll", "8B 81 C0 0B 00 00 83 F8 FF 74 37 8B 15 ? ? ? ? 8B C8 81 E1 FF 0F 00 00 03 C9 8D 4C CA 04", predicate, 2) != 1) return false;
-    uint8_t fieldRead[7]{};
-    static const uint8_t expected[] = {0x80,0xb8,0x59,0x08,0,0,0};
-    if (!skmem::Copy(fieldRead, (void*)(predicate[0] + 0x36), sizeof(fieldRead))
-        || std::memcmp(fieldRead, expected, sizeof(expected))) return false;
-    uint32_t fallback = 0;
-    if (!skmem::Copy(&fallback, (void*)(getter[0] + 0x11), sizeof(fallback))) return false;
-    if (CountPat("client.dll", "8B 0D ? ? ? ? 8B 01 8B 50 30 6A FF FF D2 8D 4D 9C", viewRead, 2) != 1) return false;
-    uint32_t view = 0;
-    if (!skmem::Copy(&view,(void*)(viewRead[0]+2),sizeof(view))) return false;
-    g_vmMirrorView = (void**)view;
-    g_vmMirrorDefaultInfo = (void*)fallback; g_vmMirrorInfo = (ViewModelInfoFn)getter[0];
-    return true;
-}
-static void ViewModelMirrorPump(bool wanted) {
-    g_vmMirrorConflict = false;
-    bool mirrorSlots[2] = {wanted && ViewModelMirrorSlotEnabled(0), wanted && ViewModelMirrorSlotEnabled(1)};
-    const bool scaleBones = wanted && (ViewModelSlotNeedsBoneScale(0, true) || ViewModelSlotNeedsBoneScale(1, true));
-    bool mirrorWanted = (mirrorSlots[0] || mirrorSlots[1]) && !g_vmMirrorFailed;
-    if (!mirrorWanted && !scaleBones) {
-        g_vmMirrorActive = false;
-        ViewModelMirrorRemoveBuild();
-        for (auto& owner : g_vmMirrorOwners) ViewModelMirrorRestore(owner);
-        return;
-    }
-    if (!mirrorWanted) {
-        // Scale-only: keep Build hooked; mirror resolve is optional here.
-        for (auto& owner : g_vmMirrorOwners) ViewModelMirrorRestore(owner);
-        g_vmMirrorActive = false;
-        if (!g_vmMirrorInfo) ViewModelMirrorResolve();
-        ViewModelMirrorInstallBuild();
-        return;
-    }
-    const bool checkSharedConflict = g_viewModelSettings.mirrorPerModel && mirrorSlots[0] != mirrorSlots[1];
-    // GamePump just resolved the local VM handles. Mutation requires the
-    // serial-checked entity-list contract; its index-only read fallback is insufficient.
-    if (g_handleLookupState != 1) {
-        if (g_handleLookupState < 0) g_vmMirrorFailed = true;
-        if (!checkSharedConflict) {
-            // Mirror paused; scale-only build can still install.
-            if (scaleBones) {
-                if ((!g_vmMirrorInfo && !ViewModelMirrorResolve()) || !ViewModelMirrorInstallBuild()) return;
-            }
-            return;
-        }
-        // Without trustworthy handles, a mixed per-model state cannot prove
-        // that the shared culling field is safe to change.
-        g_vmMirrorConflict = true;
-        g_vmMirrorActive = false;
-        if (!scaleBones) ViewModelMirrorRemoveBuild();
-        for (auto& owner : g_vmMirrorOwners) ViewModelMirrorRestore(owner);
-        if (scaleBones) {
-            if ((!g_vmMirrorInfo && !ViewModelMirrorResolve()) || !ViewModelMirrorInstallBuild()) return;
-        }
-        return;
-    }
-    uint16_t handles[2] = {0xffffu,0xffffu};
-    bool sharedIdentityUnreadable = false;
-    for (int i = 0; i < 2; ++i) {
-        if (!mirrorSlots[i] && !checkSharedConflict) continue;
-        const void* vm = g_vmBindings[i].entity; int weaponHandle = -1;
-        if (!vm) continue;
-        if (!EntRead(vm, 0xbc0, &weaponHandle)) { if (checkSharedConflict) sharedIdentityUnreadable = true; continue; }
-        if (weaponHandle <= 0) continue;
-        void* weapon = EntFromHandle(weaponHandle);
-        if (!weapon) { if (checkSharedConflict) sharedIdentityUnreadable = true; continue; }
-        if (!EntRead(weapon, 0x9da, &handles[i]) && checkSharedConflict) sharedIdentityUnreadable = true;
-    }
-    // BuiltRightHanded is one shared FileWeaponInfo field. It cannot describe
-    // opposite culling states for two viewmodels using the same weapon handle.
-    if (checkSharedConflict && (sharedIdentityUnreadable
-        || (handles[0] != 0xffffu && handles[0] == handles[1]))) {
-        g_vmMirrorConflict = true;
-        mirrorSlots[0] = mirrorSlots[1] = false;
-    }
-    mirrorWanted = mirrorSlots[0] || mirrorSlots[1];
-    if (!mirrorWanted) {
-        g_vmMirrorActive = false;
-        for (auto& owner : g_vmMirrorOwners) ViewModelMirrorRestore(owner);
-        if (!scaleBones) {
-            ViewModelMirrorRemoveBuild();
-            return;
-        }
-        if ((!g_vmMirrorInfo && !ViewModelMirrorResolve()) || !ViewModelMirrorInstallBuild()) return;
-        return;
-    }
-    if ((!g_vmMirrorInfo && !ViewModelMirrorResolve()) || !ViewModelMirrorInstallBuild()) { g_vmMirrorFailed = true; return; }
-    for (int i = 0; i < 2; ++i) if (!mirrorSlots[i]) handles[i] = 0xffffu;
-    if (handles[1] == handles[0]) handles[1] = 0xffffu;
-    for (auto& owner : g_vmMirrorOwners)
-        if (owner.info && owner.handle != handles[0] && owner.handle != handles[1]) ViewModelMirrorRestore(owner);
-    for (uint16_t handle : handles) {
-        if (handle == 0xffffu) continue;
-        bool have = false;
-        for (auto& owner : g_vmMirrorOwners) if (owner.info && owner.handle == handle) { have = true; break; }
-        if (have) continue;
-        void* info = g_vmMirrorInfo(handle);
-        if (!info || info == g_vmMirrorDefaultInfo) continue;
-        uint8_t original = 0;
-        if (!EntRead(info, 0x859, &original) || original > 1) { g_vmMirrorFailed = true; break; }
-        for (auto& owner : g_vmMirrorOwners) if (!owner.info) {
-            if (!EntWrite(info, 0x859, uint8_t(original ^ 1u))) { g_vmMirrorFailed = true; break; }
-            owner = {handle,info,original}; ++g_vmMirrorChanges; break;
-        }
-    }
-    if (g_vmMirrorFailed) for (auto& owner : g_vmMirrorOwners) ViewModelMirrorRestore(owner);
-    g_vmMirrorActive = !g_vmMirrorFailed && (g_vmMirrorOwners[0].info || g_vmMirrorOwners[1].info);
-}
-
-static void ViewModelGamePump() {
-    const int mirrorCommand = g_vmMirrorCommand.exchange(-1, std::memory_order_acquire);
-    if (mirrorCommand >= 0) {
-        ViewModelMirrorSetGlobal(mirrorCommand);
-    }
-    // Disabled + closed + no pending IO: one flag check, no module work.
-    const bool menu = g_menuVisible && !g_menuParked && g_menuPage == kMenuPageViewModel;
-    const bool pendingSave = g_vmDirty && g_vmWritable && !g_vmSaveFailed;
-    if (!g_viewModelSettings.enabled && !menu && !g_vmIoBusy && !pendingSave && (!g_vmHooked || g_vmHookFailed) && !g_vmMirrorActive) return;
-    const auto result = ViewModelIoTakeResult(g_vmStore);
-    if (result != ViewModelIoResult::None) {
-        g_vmIoBusy = false;
-        if (result == ViewModelIoResult::Loaded || result == ViewModelIoResult::Missing
-            || result == ViewModelIoResult::LoadFailed) {
-            g_vmReady = true; g_vmWritable = result != ViewModelIoResult::LoadFailed;
-            g_vmStatus = result == ViewModelIoResult::LoadFailed ? UiId::VmStatusLoadError : UiId::VmStatusReady;
-            for (auto& b : g_vmBindings) b.entity = nullptr;
-        } else {
-            g_vmSaveFailed = result == ViewModelIoResult::SaveFailed;
-            if (g_vmSaveFailed) g_vmDirty = true;
-            g_vmStatus = result == ViewModelIoResult::SaveFailed ? UiId::VmStatusSaveError : g_vmDirty ? UiId::VmStatusEdited : UiId::VmStatusSaved;
-        }
-        MenuMarkDirty();
-    }
-    if (!g_vmReady && !g_vmIoBusy) {
-        g_vmIoBusy = true; g_vmStatus = UiId::VmStatusLoading;
-        ++g_vmLoadRequests;
-        ViewModelIoQueueLoad();
-    }
-    if (g_vmDirty && !g_vmSaveFailed && (int32_t)(GetTickCount() - g_vmSaveAt) >= 0)
-        ViewModelRequestSave();
-    const bool wanted = g_viewModelSettings.enabled && g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
-    if (!wanted) {
-        // Drop entity pointers before any scale/mirror teardown work.
-        g_vmLocal = nullptr; for (auto& b : g_vmBindings) { b = {}; b.profile = -1; }
-        ViewModelScaleFieldPump(false);
-        ViewModelMirrorPump(false);
-        ViewModelRemove();
-    }
-    // Live engine edge: g_paintInGame can lag one Paint behind disconnect/Free.
-    const bool worldLive = g_engine && EngConnected() && EngInGame() && !EngDrawingLoading();
-    if ((!wanted && !menu) || !g_paintInGame.load(std::memory_order_relaxed) || !worldLive
-        || g_offViewModel < 0 || g_offModelIndex < 0) {
-        g_vmLocal = nullptr; for (auto& b : g_vmBindings) { b = {}; b.profile = -1; }
-        ViewModelScaleFieldPump(false);
-        ViewModelMirrorPump(false);
-        // Feature may stay enabled across maps; still tear Calc/Build before Free.
-        ViewModelRemove();
-        return;
-    }
-    void* local = EntGet(g_dbgLocalEnt.load(std::memory_order_relaxed));
-    int handles[2]{};
-    if (!local || !EntReadBlock(local, g_offViewModel, handles, sizeof(handles))) {
-        g_vmLocal = nullptr; for (auto& b : g_vmBindings) { b = {}; b.profile = -1; }
-        ViewModelScaleFieldPump(false);
-        ViewModelMirrorPump(false);
-        ViewModelRemove();
-        return;
-    }
-    g_vmLocal = local;
-    for (int i = 0; i < 2; ++i) ViewModelBind(i, EntFromHandle(handles[i]));
-    if (wanted && !g_vmHooked && !g_vmHookFailed && g_vmBindings[0].entity) {
-        if (!ViewModelInstall(g_vmBindings[0].entity)) {
-            g_vmHookFailed = true; g_vmStatus = UiId::VmStatusHookError; MenuMarkDirty();
-        }
-    }
-    ViewModelScaleFieldPump(wanted);
-    ViewModelMirrorPump(wanted);
 }
 
 static void ClientUxBackItemsPump() {
@@ -43512,8 +42059,7 @@ static bool WModelScaleInstallBuildForEntity(void* ent, const char* cn) {
 	void** table = nullptr;
 	if (!EntRead(ent, 0, &table) || !table) return false;
 	void** slot = table + kWmsBuildVmt;
-	if (g_vmMirrorBuildSlot && slot == g_vmMirrorBuildSlot) return false;
-	if (g_vmHookSlot && slot == (g_vmHookSlot - (222 - kWmsBuildVmt))) return false;
+	if (ViewModelConflictsWithBuildSlot(slot, kWmsBuildVmt)) return false;
 	for (int i = 0; i < g_wmsBuildHookN; ++i)
 		if (g_wmsBuildHooks[i].slot == slot) return true;
 	if (g_wmsBuildHookN >= kWmsMaxBuildHooks) {
@@ -43522,7 +42068,7 @@ static bool WModelScaleInstallBuildForEntity(void* ent, const char* cn) {
 	}
 	void* upstream = nullptr;
 	if (!skmem::Copy(&upstream, slot, sizeof(upstream)) || !IsExec(upstream)) return false;
-	if (upstream == (void*)&Hooked_ViewModelBuild) return false;
+	if (ViewModelUpstreamIsBuildHook(upstream)) return false;
 	if (!VtProtectWrite(slot, (void*)&Hooked_WModelBuild, nullptr)) {
 		g_wmsBuildFailed = true;
 		return false;
@@ -43869,667 +42415,6 @@ float SpotlightClampedOffset(const float* eye) {
 	}
 	s_offset = next;
 	return s_offset;
-}
-
-// TPS_AIM_GEOMETRY_BEGIN
-// Pure geometry: no entity selection, recoil/spread compensation or engine calls.
-// The x86 harness exercises these exact functions with independently derived rays.
-static bool TpsAimFinite3(const float* v) {
-	return v && std::isfinite(v[0]) && std::isfinite(v[1]) && std::isfinite(v[2]);
-}
-static bool TpsAimCameraFromMatrix(const float m[4][4], float* camera, float* forward) {
-	if (!m || !camera || !forward) return false;
-	const int rows[3]={0,1,3};
-	for (int row:rows) for (int j=0;j<4;++j) if (!std::isfinite(m[row][j])) return false;
-	double cof[3][3]{};
-	for (int i=0;i<3;++i) {
-		const int a=rows[(i+1)%3], b=rows[(i+2)%3];
-		cof[i][0]=(double)m[a][1]*m[b][2]-(double)m[a][2]*m[b][1];
-		cof[i][1]=(double)m[a][2]*m[b][0]-(double)m[a][0]*m[b][2];
-		cof[i][2]=(double)m[a][0]*m[b][1]-(double)m[a][1]*m[b][0];
-	}
-	const double det=m[0][0]*cof[0][0]+m[0][1]*cof[0][1]+m[0][2]*cof[0][2];
-	const double length=sqrt((double)m[3][0]*m[3][0]+(double)m[3][1]*m[3][1]+(double)m[3][2]*m[3][2]);
-	if (!std::isfinite(det) || fabs(det)<1.e-8 || !std::isfinite(length) || length<1.e-8) return false;
-	for (int j=0;j<3;++j) {
-		camera[j]=(float)(-(m[0][3]*cof[0][j]+m[1][3]*cof[1][j]+m[3][3]*cof[2][j])/det);
-		forward[j]=(float)(m[3][j]/length);
-	}
-	return TpsAimFinite3(camera) && TpsAimFinite3(forward);
-}
-static bool TpsAimAnglesToPoint(const float* eye, const float* point, const float* raw, float* out) {
-	if (!TpsAimFinite3(eye) || !TpsAimFinite3(point) || !TpsAimFinite3(raw) || !out) return false;
-	const double x=(double)point[0]-eye[0], y=(double)point[1]-eye[1], z=(double)point[2]-eye[2];
-	if (x*x+y*y+z*z<=1.0) return false;
-	constexpr double deg=57.2957795130823208768;
-	float pitch=(float)(-atan2(z,sqrt(x*x+y*y))*deg);
-	if (pitch<-89.f) pitch=-89.f;
-	if (pitch>89.f) pitch=89.f;
-	out[0]=pitch; out[1]=(float)atan2(y,x)* (float)deg; out[2]=raw[2];
-	return TpsAimFinite3(out);
-}
-static bool TpsAimPointAheadOfEye(const float* eye,const float* point,const float* cameraForward) {
-	if (!TpsAimFinite3(eye) || !TpsAimFinite3(point) || !TpsAimFinite3(cameraForward)) return false;
-	// Judge unreachable cover relative to the DISPLAYED camera, not raw input.
-	// Native shoulder lag can legitimately leave that camera behind a rapid turn.
-	double ahead=0; for (int i=0;i<3;++i) ahead+=((double)point[i]-eye[i])*cameraForward[i];
-	return ahead>1.0;
-}
-static bool TpsAimPreserveMovement(float oldYaw, float newYaw, float* forward, float* side) {
-	if (!forward || !side || !std::isfinite(oldYaw) || !std::isfinite(newYaw)
-		|| !std::isfinite(*forward) || !std::isfinite(*side)) return false;
-	const double radians=((double)newYaw-oldYaw)*0.01745329251994329577;
-	const double c=cos(radians), s=sin(radians);
-	const float f=(float)(c* *forward-s* *side), r=(float)(s* *forward+c* *side);
-	if (!std::isfinite(f) || !std::isfinite(r)) return false;
-	*forward=f; *side=r;
-	return true;
-}
-// Retail x86 client C0A8E1E8...AF1F: CInput stride 0x58, normal command prefix.
-// The untouched suffix (impulse/weapon selection/mouse deltas/etc.) stays owned by CInput.
-struct TpsAimCommandPrefix {
-	uint32_t vtable;
-	int number, tick;
-	float angles[3], forward, side, up;
-	unsigned buttons;
-};
-static_assert(offsetof(TpsAimCommandPrefix,angles)==0x0C
-	&& offsetof(TpsAimCommandPrefix,forward)==0x18
-	&& offsetof(TpsAimCommandPrefix,buttons)==0x24
-	&& sizeof(TpsAimCommandPrefix)==0x28,"retail TPS user-command prefix");
-static bool TpsAimShapeCommand(TpsAimCommandPrefix* cmd, const float* eye, const float* point,
-	const float* guardedAngles=nullptr) {
-	if (!cmd || cmd->number<=0 || !std::isfinite(cmd->up)) return false;
-	TpsAimCommandPrefix shaped=*cmd;
-	if (guardedAngles) {
-		if (!TpsAimFinite3(guardedAngles)) return false;
-		memcpy(shaped.angles,guardedAngles,sizeof(shaped.angles));
-	} else if (!TpsAimAnglesToPoint(eye,point,cmd->angles,shaped.angles)) return false;
-	if (!TpsAimPreserveMovement(cmd->angles[1],shaped.angles[1],&shaped.forward,&shaped.side)) return false;
-	// Commit only after all checks; preserve every unrelated field byte-for-byte.
-	memcpy(cmd->angles,shaped.angles,sizeof(shaped.angles));
-	cmd->forward=shaped.forward; cmd->side=shaped.side;
-	return true;
-}
-static bool TpsAimCommitCommand(TpsAimCommandPrefix* cmd, const float* eye, const float* point,
-	bool nativeReturn, void (*keepView)(const float*), bool* applied, const float* guardedAngles=nullptr) {
-	if (applied) *applied=false;
-	if (!cmd || (nativeReturn && !keepView)) return nativeReturn;
-	float raw[3]; memcpy(raw,cmd->angles,sizeof(raw));
-	if (!TpsAimShapeCommand(cmd,eye,point,guardedAngles)) return nativeReturn;
-	// Retail CInput's true branch writes cmd->angles to the visible engine view.
-	// Perform that branch with the ORIGINAL view, then suppress its second write.
-	// ExtraMouseSample (command 0) never reaches here: its prediction branch differs.
-	if (nativeReturn) keepView(raw);
-	if (applied) *applied=true;
-	return false;
-}
-// TPS_AIM_GEOMETRY_END
-
-// Shared ClientMode CreateMove owner state (TPS aim + FreeCam). Declared before
-// FreeCam so view hooks can reuse the same resolved mode pointer.
-std::atomic<void*> g_tpsAimOriginal{nullptr};
-void** g_tpsAimSlot = nullptr;
-void* g_tpsAimMode = nullptr;
-uint8_t* g_tpsAimClient = nullptr;
-bool g_tpsAimResolved = false, g_tpsAimRejected = false, g_tpsAimHooked = false;
-
-// Native shoulder aiming. One optional ClientMode VMT slot; no worker or new
-// render hook. Paint records the ACTUALLY DISPLAYED camera (including native
-// lag/collision), normal CreateMove traces that center ray afresh for every cmd.
-// Do not call CAMThink reentrantly or derive a fictitious camera from raw angles.
-enum class TpsAimState { Off, Waiting, Unsupported, Conflict, FirstPerson, Paused, Active, NoRay, Guarding, Recovering };
-static TpsAimState g_tpsAimState=TpsAimState::Off;
-using TpsAimThirdFn=bool(__thiscall*)(void*,int);
-static TpsAimThirdFn g_tpsAimThird=nullptr;
-static void** g_tpsAimInputCell=nullptr;
-static DWORD g_tpsAimTryAt=0;
-static DWORD g_tpsAimUserAt=0;
-static unsigned g_tpsAimTries=0;
-struct TpsAimPose { float camera[3]{}, forward[3]{}; DWORD at=0; void* pawn=nullptr; bool valid=false; };
-static TpsAimPose g_tpsAimPose;
-struct TpsAimLastCommand {
-	void* pointer=nullptr; TpsAimCommandPrefix raw{}, shaped{}; DWORD at=0; bool valid=false;
-	float eye[3]{}, point[3]{};
-};
-static TpsAimLastCommand g_tpsAimLast;
-static TpsAimAacState g_tpsAimAac;
-static unsigned g_tpsAimAacLimited=0, g_tpsAimAacBlocked=0;
-static unsigned g_tpsAimCommands=0, g_tpsAimApplied=0, g_tpsAimTraces=0;
-static std::atomic<unsigned> g_tpsAimInputThread{0}, g_tpsAimForeignCalls{0};
-static bool __fastcall Hooked_TpsAimCreateMove(void* self,void*,float sample,void* command);
-static bool TpsAimReadable(const void* p,size_t bytes) {
-	return skmem::SpanProbeAt(p, bytes, (uintptr_t)_ReturnAddress());
-}
-static void TpsAimClear() {
-	g_tpsAimPose=TpsAimPose{}; g_tpsAimLast=TpsAimLastCommand{};
-	if (g_optClientTpsAimAac) {
-		if (!g_tpsAimAac.interrupted) g_tpsAimAac.Suspend(GetTickCount());
-	} else g_tpsAimAac=TpsAimAacState{};
-	g_tpsAimCenterVisible.store(false,std::memory_order_release);
-}
-static bool TpsAimSwapSlot(void** slot,void* expected,void* next) {
-	if (!TpsAimReadable(slot,sizeof(void*))) return false;
-	DWORD old=0;
-	if (!VirtualProtect(slot,sizeof(void*),PAGE_EXECUTE_READWRITE,&old)) return false;
-	const bool changed=InterlockedCompareExchangePointer((void* volatile*)slot,next,expected)==expected;
-	DWORD unused=0; VirtualProtect(slot,sizeof(void*),old,&unused);
-	return changed;
-}
-static void TpsAimUnhook() {
-	if (g_tpsAimHooked) {
-		// Restore only our own slot. A subsequent plugin owns its replacement.
-		TpsAimSwapSlot(g_tpsAimSlot,(void*)&Hooked_TpsAimCreateMove,g_tpsAimOriginal.load(std::memory_order_acquire));
-		g_tpsAimHooked=false;
-	}
-	// Keep the upstream pointer alive: another plugin may retain our detour.
-	TpsAimClear();
-}
-// g_pClientMode[0] at client+0x7B1B8C (unchanged across 0x6a440ecf → 0x6afcccab).
-// Do NOT call into GetClientMode's mid-thunk at +0x228310 — that is the post-call
-// `mov eax,[eax*4+array]; ret` tail and crashes when entered as a function (menu crash).
-static void* TpsAimPrimaryMode() {
-	if (!g_tpsAimClient) return nullptr;
-	void* mode = nullptr;
-	if (!skmem::Copy(&mode, g_tpsAimClient + 0x7B1B8C, sizeof(mode))) return nullptr;
-	return TpsAimReadable(mode, sizeof(void*)) ? mode : nullptr;
-}
-bool TpsAimIsPrimaryMode(void* self) {
-	if (!self) return false;
-	void* primary = TpsAimPrimaryMode();
-	if (primary) return self == primary;
-	return self == g_tpsAimMode;
-}
-static bool TpsAimNativeThirdPerson() {
-	// Post-2026-11-25 retail: shoulder third-person is driven by c_thirdpersonshoulder and
-	// does not keep CInput CAM +0x7d in sync (shoulder path still references stale
-	// g_pInput@0x6E2F04). Gate on the ConVar alone — requiring CAM_IsThirdPerson left the
-	// feature stuck in FirstPerson with a live CreateMove hook.
-	if (!g_tpsAimResolved) return false;
-	if (EngDrawingLoading()
-		|| g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)) return false;
-	return XhairThirdPersonActive();
-}
-static void* TpsAimLocalPawn(float* eye) {
-	const int offsets[]={g_offTeam,g_offLifeState,g_offOrigin,g_offViewOffset,
-		g_offObserverMode,g_offTpsMountedGun,g_offTpsMountedWeapon,g_offTongueOwner,g_offPounceAttacker,
-		g_offJockeyAttacker,g_offCarryAttacker,g_offPummelAttacker,g_offHanging,g_offIsIncapacitated,
-		g_offTpsMoveType,g_offTpsWaterLevel};
-	size_t need=0;
-	for (int off:offsets) {
-		if (off<0 || off>0x4000) return nullptr;
-		const size_t end=(size_t)off+12; if (end>need) need=end;
-	}
-	const int index=EngLocal();
-	if (index<1 || index>32) return nullptr;
-	void* me=EntGet(index);
-	if (!TpsAimReadable(me,need)) return nullptr;
-	const uint8_t* b=(const uint8_t*)me;
-	if (*(const int*)(b+g_offTeam)!=2 || *(b+g_offLifeState)!=0
-		|| *(const int*)(b+g_offObserverMode)!=0 || *(b+g_offTpsMountedGun)
-		|| *(b+g_offTpsMountedWeapon) || *(b+g_offHanging) || *(b+g_offIsIncapacitated)
-		|| *(b+g_offTpsMoveType)!=2 || *(b+g_offTpsWaterLevel)>1) return nullptr;
-	const int control[]={g_offTongueOwner,g_offPounceAttacker,g_offJockeyAttacker,g_offCarryAttacker,g_offPummelAttacker};
-	for (int off:control) if (EntIndexFromHandle(*(const int*)(b+off))>0) return nullptr;
-	const float* origin=(const float*)(b+g_offOrigin);
-	const float* view=(const float*)(b+g_offViewOffset);
-	if (!TpsAimFinite3(origin) || !TpsAimFinite3(view)) return nullptr;
-	for (int i=0;i<3;++i) eye[i]=origin[i]+view[i];
-	return TpsAimFinite3(eye) ? me : nullptr;
-}
-static bool TpsAimSceneReady() {
-	return g_engine && g_entlist && g_trace && EngInGame() && !EngDrawingLoading() && !EngGameUiVisible()
-		&& !g_hudTransitionQuiet.load(std::memory_order_relaxed) && !g_hudPostMissionQuiet
-		&& !g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)
-		&& !g_idleViewArmed && !g_idleViewCapturePending;
-}
-static bool TpsAimCenterPoint(void* me,const float* eye,float* point) {
-	if (!g_tpsAimPose.valid || g_tpsAimPose.pawn!=me || GetTickCount()-g_tpsAimPose.at>100u) return false;
-	float farPoint[3];
-	for (int i=0;i<3;++i) farPoint[i]=g_tpsAimPose.camera[i]+g_tpsAimPose.forward[i]*8192.f;
-	TraceResultPod tr{}; ++g_tpsAimTraces;
-	if (!EngTraceLine(g_tpsAimPose.camera,farPoint,kMaskShot,me,&tr)
-		|| tr.startsolid || tr.allsolid || !std::isfinite(tr.fraction) || tr.fraction<0.f || tr.fraction>1.f
-		|| !TpsAimFinite3(tr.endpos)) return false;
-	if (!TpsAimPointAheadOfEye(eye,tr.endpos,g_tpsAimPose.forward)) return false;
-	memcpy(point,tr.endpos,3*sizeof(float)); return true;
-}
-// TPS_AIM_AAC_COMMIT_BEGIN
-static bool TpsAimAacCommit(TpsAimCommandPrefix* cmd,const float* eye,const float* point,
-	bool nativeReturn,uint32_t now,bool* applied,bool* limited) {
-	*applied=false; *limited=false;
-	float desired[3],camera[3],guarded[3];
-	if (!TpsAimAnglesToPoint(eye,point,cmd->angles,desired)
-		|| !TpsAimAnglesToPoint(g_tpsAimPose.camera,point,cmd->angles,camera)) {
-		g_tpsAimAac.Suspend(now); return nativeReturn;
-	}
-	TpsAimAacState next=g_tpsAimAac;
-	if (!next.Shape(cmd->number,now,camera,desired,guarded,limited)) {
-		if (!next.interrupted) next.Suspend(now);
-		g_tpsAimAac=next; return nativeReturn;
-	}
-	const bool result=TpsAimCommitCommand(cmd,eye,point,nativeReturn,EngSetViewAngles,applied,guarded);
-	if (*applied) g_tpsAimAac=next;
-	else g_tpsAimAac.Suspend(now);
-	return result;
-}
-// TPS_AIM_AAC_COMMIT_END
-// TPS_AIM_HOOK_BEGIN
-static bool __fastcall Hooked_TpsAimCreateMove(void* self,void*,float sample,void* command) {
-	using Fn=bool(__thiscall*)(void*,float,void*);
-	Fn original=(Fn)g_tpsAimOriginal.load(std::memory_order_acquire);
-	if (!original) return true; // Unreachable after publication; never dereference an absent upstream.
-	const bool nativeReturn=original(self,sample,command);
-	if (EngDrawingLoading()
-		|| g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)) return nativeReturn;
-	const bool primary = TpsAimIsPrimaryMode(self);
-	if (primary && (g_optClientTpsAim || (g_optFreeCam && g_freeCamFlying))) {
-		g_tpsAimMode = self;
-		g_tpsAimInputThread.store(GetCurrentThreadId(),std::memory_order_relaxed);
-		if (GetCurrentThreadId()!=g_paintTid) g_tpsAimForeignCalls.fetch_add(1,std::memory_order_relaxed);
-	}
-	// Never touch entities/cvars on an unexpected caller thread or secondary split-screen object.
-	if (GetCurrentThreadId()!=g_paintTid || !primary) return nativeReturn;
-	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) {
-		TpsAimClear(); return nativeReturn;
-	}
-	// Free camera owns body lock + mouse steal while flying (including ExtraMouseSample).
-	if (g_optFreeCam && g_freeCamFlying) {
-		if (!FreeCamSceneReady()) {
-			FreeCamEndSession();
-			TpsAimClear();
-			return nativeReturn;
-		}
-		TpsAimClear();
-		FreeCamApplyCreateMove(command);
-		return nativeReturn;
-	}
-	if (!g_optClientTpsAim) {
-		TpsAimClear(); return nativeReturn;
-	}
-	if (!TpsAimReadable(command,0x58)) { TpsAimClear(); return nativeReturn; }
-	TpsAimCommandPrefix* cmd=(TpsAimCommandPrefix*)command;
-	if (cmd->number<=0) return nativeReturn; // ExtraMouseSample prediction path is intentionally untouched.
-	++g_tpsAimCommands;
-	if (g_tpsAimResetRequested.load(std::memory_order_acquire) || !TpsAimSceneReady()) {
-		TpsAimClear(); g_tpsAimState=TpsAimState::Paused; return nativeReturn;
-	}
-	if (!TpsAimNativeThirdPerson()) { TpsAimClear(); g_tpsAimState=TpsAimState::FirstPerson; return nativeReturn; }
-	const DWORD now=GetTickCount();
-	if (g_optClientTpsAimAac && g_tpsAimAac.interrupted
-		&& uint32_t(now-g_tpsAimAac.interruptedAt)<TpsAimAacState::kRecoveryMs) {
-		++g_tpsAimAacBlocked; g_tpsAimLast.valid=false;
-		g_tpsAimState=TpsAimState::Recovering; return nativeReturn;
-	}
-	float eye[3]; void* me=TpsAimLocalPawn(eye);
-	if (!me) { TpsAimClear(); g_tpsAimState=TpsAimState::Paused; return nativeReturn; }
-	void* setView=VGet(g_engine,20);
-	if (!setView || !IsExec(setView)) {
-		if (g_optClientTpsAimAac) g_tpsAimAac.Suspend(now);
-		g_tpsAimLast.valid=false;
-		g_tpsAimState=g_optClientTpsAimAac?TpsAimState::Recovering:TpsAimState::Paused; return nativeReturn;
-	}
-	// A repeated call of the SAME already-shaped command must not rotate movement twice.
-	if (g_tpsAimLast.valid && g_tpsAimLast.pointer==command
-		&& !memcmp(cmd,&g_tpsAimLast.shaped,sizeof(*cmd))) {
-		if (nativeReturn) EngSetViewAngles(g_tpsAimLast.raw.angles);
-		return false;
-	}
-	float point[3];
-	if (!TpsAimCenterPoint(me,eye,point)) {
-		if (g_optClientTpsAimAac) g_tpsAimAac.Suspend(now);
-		g_tpsAimLast.valid=false;
-		g_tpsAimState=TpsAimState::NoRay; return nativeReturn;
-	}
-	TpsAimCommandPrefix raw=*cmd;
-	bool applied=false,limited=false;
-	const bool result=g_optClientTpsAimAac
-		?TpsAimAacCommit(cmd,eye,point,nativeReturn,now,&applied,&limited)
-		:TpsAimCommitCommand(cmd,eye,point,nativeReturn,EngSetViewAngles,&applied);
-	if (applied) {
-		g_tpsAimLast.pointer=command; g_tpsAimLast.raw=raw; g_tpsAimLast.shaped=*cmd;
-		g_tpsAimLast.at=now; g_tpsAimLast.valid=true;
-		memcpy(g_tpsAimLast.eye,eye,sizeof(eye)); memcpy(g_tpsAimLast.point,point,sizeof(point));
-		++g_tpsAimApplied; if (limited) ++g_tpsAimAacLimited;
-		g_tpsAimState=limited?TpsAimState::Guarding:TpsAimState::Active;
-	} else {
-		if (g_optClientTpsAimAac) ++g_tpsAimAacBlocked;
-		g_tpsAimLast.valid=false;
-		g_tpsAimState=g_optClientTpsAimAac?TpsAimState::Recovering:TpsAimState::NoRay;
-	}
-	return result;
-}
-// TPS_AIM_HOOK_END
-bool TpsAimResolve() {
-	if (g_tpsAimRejected) return false;
-	if (!g_tpsAimResolved) {
-		uint8_t* base=(uint8_t*)GetModuleHandleA("client.dll");
-		if (!TpsAimReadable(base,4096)) return false;
-		const auto dos=(const IMAGE_DOS_HEADER*)base;
-		if (dos->e_magic!=IMAGE_DOS_SIGNATURE || dos->e_lfanew<0 || dos->e_lfanew>3000) { g_tpsAimRejected=true; return false; }
-		const auto nt=(const IMAGE_NT_HEADERS*)(base+dos->e_lfanew);
-		static const unsigned char cm[]={0x55,0x8b,0xec,0x6a,0xff,0xe8,0x36,0x07,0xfa,0xff,0x83,0xc4,0x04,0x85,0xc0,0x75,0x06,0xb0,0x01,0x5d};
-		static const unsigned char third[]={0x55,0x8b,0xec,0x56,0x8b,0xf1,0xe8,0x45,0xe6,0x14,0x00,0x84,0xc0,0x74,0x07,0x33,0xc0,0x5e,0x5d,0xc2};
-		static const unsigned char moveProxy[]={0x55,0x8b,0xec,0x8b,0x45,0x08,0x8a,0x48,0x04,0x8b,0x45,0x0c,0x88,0x88,0x44,0x01,0x00,0x00};
-		const bool peOk=nt->Signature==IMAGE_NT_SIGNATURE && nt->FileHeader.Machine==IMAGE_FILE_MACHINE_I386
-			&& nt->FileHeader.TimeDateStamp==0x6afcccab && nt->OptionalHeader.SizeOfImage==0x963000;
-		const bool cmOk=TpsAimReadable(base+0xC2DA0,sizeof(cm)) && !memcmp(base+0xC2DA0,cm,sizeof(cm));
-		const bool thirdOk=TpsAimReadable(base+0x12E0C0,sizeof(third)) && !memcmp(base+0x12E0C0,third,sizeof(third));
-		const bool moveOk=TpsAimReadable(base+0x45BB0,sizeof(moveProxy)) && !memcmp(base+0x45BB0,moveProxy,sizeof(moveProxy));
-		if (!peOk || !cmOk || !thirdOk || !moveOk) {
-			g_tpsAimRejected=true; g_tpsAimState=TpsAimState::Unsupported;
-			Log("tps-aim: unsupported pe=%d cm=%d third=%d move=%d stamp=0x%08x",
-				peOk?1:0, cmOk?1:0, thirdOk?1:0, moveOk?1:0,
-				(unsigned)nt->FileHeader.TimeDateStamp);
-			return false;
-		}
-		g_tpsAimClient=base; g_tpsAimThird=(TpsAimThirdFn)(base+0x12E0C0);
-		// movetype's RecvProp offset is ZERO; RecvProxy_MoveType writes entity+0x144.
-		// Read the proven destination only after this exact proxy has passed its guard.
-		g_offTpsMoveType=0x144;
-		g_tpsAimInputCell=(void**)(base+0x735E3C); g_tpsAimResolved=true;
-	}
-	// Prefer a settled in-game ClientMode. IsInGame can be true while the loading image is
-	// still up; hooking CreateMove across that rebuild races freed mode/CInput objects
-	// (crash dumps: engine+319F33 / execute@random during join).
-	if (!EngInGame() || EngDrawingLoading()
-		|| g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)) return false;
-	void* mode=TpsAimPrimaryMode();
-	if (!mode) return false;
-	void** vt=*(void***)mode;
-	if (!TpsAimReadable(vt,28*sizeof(void*)) || !IsExec(vt[27])) return false;
-	// Slot 27 must still be the fingerprinted CreateMove (or our hook / a chain on it).
-	void* const nativeCm=(void*)(g_tpsAimClient+0xC2DA0);
-	void* original=g_tpsAimOriginal.load(std::memory_order_acquire);
-	void* const hook=(void*)&Hooked_TpsAimCreateMove;
-	if (vt[27]!=nativeCm && vt[27]!=hook && vt[27]!=original) {
-		// Foreign owner we did not chain through — stop rather than fight it.
-		if (original && vt[27]!=original) {
-			g_tpsAimState=TpsAimState::Conflict; g_tpsAimRejected=true; return false;
-		}
-	}
-	if (original) {
-		g_tpsAimMode=mode;
-		if (&vt[27]!=g_tpsAimSlot) {
-			// Different vtable (e.g. mode class switch): drop prior slot, rebind.
-			if (g_tpsAimHooked) TpsAimUnhook();
-			g_tpsAimSlot=&vt[27];
-			if (vt[27]!=hook) {
-				g_tpsAimOriginal.store(vt[27],std::memory_order_release);
-				original=vt[27];
-			}
-		} else if (vt[27]==hook) {
-			g_tpsAimHooked=true; return true;
-		} else if (vt[27]!=original) {
-			// Same slot stolen by someone else after us.
-			g_tpsAimState=TpsAimState::Conflict; g_tpsAimRejected=true; return false;
-		}
-	} else {
-		g_tpsAimMode=mode; g_tpsAimSlot=&vt[27];
-		g_tpsAimOriginal.store(vt[27],std::memory_order_release);
-		original=vt[27];
-	}
-	HMODULE pinned=nullptr;
-	if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_PIN,
-		(LPCSTR)&Hooked_TpsAimCreateMove,&pinned)) return false;
-	if (!TpsAimSwapSlot(g_tpsAimSlot,original,hook)) {
-		g_tpsAimState=TpsAimState::Conflict; g_tpsAimRejected=true; return false;
-	}
-	g_tpsAimHooked=true;
-	Log("tps-aim: hooked mode=%p vt=%p cm=%p", mode, vt, original);
-	return true;
-}
-static const wchar_t* TpsAimStateText() {
-	if (!g_optClientTpsAim) return UiText(UiId::TpsAimOff,L"已关闭");
-	switch (g_tpsAimState) {
-	case TpsAimState::Unsupported: return UiText(UiId::TpsAimUnsupported,L"当前游戏版本不受支持，未修改输入");
-	case TpsAimState::Conflict: return UiText(UiId::TpsAimConflict,L"输入接口发生变化，已停止修正");
-	case TpsAimState::FirstPerson: return UiText(UiId::TpsAimFirstPerson,L"等待第三人称肩后视角");
-	case TpsAimState::Paused: return UiText(UiId::TpsAimPaused,L"当前人物或场景不适用");
-	case TpsAimState::Active: return UiText(UiId::TpsAimActive,L"正在修正瞄准方向");
-	case TpsAimState::Guarding: return UiText(UiId::TpsAimGuarding,L"AAC 保护：瞄准方向正在平缓过渡");
-	case TpsAimState::Recovering: return UiText(UiId::TpsAimRecovering,L"AAC 保护：短暂保留原生输入");
-	case TpsAimState::NoRay: return UiText(UiId::TpsAimNoRay,L"准星射线暂不可用，保留原生输入");
-	default: return UiText(UiId::TpsAimWaiting,L"等待游戏与输入接口就绪");
-	}
-}
-static void TpsAimPaintPump() {
-	if (GetCurrentThreadId()!=g_paintTid) return;
-	const bool report=g_tpsAimReportRequested.exchange(false,std::memory_order_acq_rel);
-	bool centerVisible=false;
-	const bool moveWanted=ClientModeMoveWanted();
-	const bool loading=EngDrawingLoading()
-		|| g_mapEnterGameThreadResetPending.load(std::memory_order_acquire);
-	if (!moveWanted || loading) {
-		if (g_tpsAimHooked || g_tpsAimPose.valid) TpsAimUnhook();
-		g_tpsAimEventUser.store(0,std::memory_order_release); g_tpsAimUserAt=0;
-		g_tpsAimState=loading && moveWanted ? TpsAimState::Waiting : TpsAimState::Off;
-	} else {
-		if (g_tpsAimResetRequested.exchange(false,std::memory_order_acq_rel)) TpsAimClear();
-		const DWORD now=GetTickCount();
-		// Publish only an identity to Event; at most one bounded player-info query/s.
-		if (g_optClientTpsAim && g_engine && EngInGame() && (!g_tpsAimUserAt || now-g_tpsAimUserAt>=1000u)) {
-			g_tpsAimUserAt=now; PlayerInfo pi{};
-			if (EngPlayerInfo(EngLocal(),&pi)) g_tpsAimEventUser.store(pi.userid,std::memory_order_release);
-		}
-		// After PE/fingerprint resolve, keep retrying until CreateMove is hooked — ClientMode
-		// may appear well after the first minute of Paint (menu/HUD rebuild). Cap only the
-		// cold PE probe so a wrong build still stops quickly. Never install across loading.
-		if (!g_tpsAimHooked && !g_tpsAimRejected
-			&& (g_tpsAimResolved || g_tpsAimOriginal.load(std::memory_order_acquire) || g_tpsAimTries<60)
-			&& (!g_tpsAimTryAt || now-g_tpsAimTryAt>=1000u)) {
-			g_tpsAimTryAt=now;
-			if (!g_tpsAimResolved) ++g_tpsAimTries;
-			TpsAimResolve();
-		}
-		if (g_tpsAimHooked && *g_tpsAimSlot!=(void*)&Hooked_TpsAimCreateMove) {
-			g_tpsAimHooked=false; g_tpsAimRejected=true; TpsAimClear(); g_tpsAimState=TpsAimState::Conflict;
-		}
-		if (!g_optClientTpsAim) {
-			TpsAimClear();
-			g_tpsAimState=TpsAimState::Off;
-		} else if (g_tpsAimHooked) {
-			g_tpsAimPose.valid=false;
-			if (g_optFreeCam && g_freeCamFlying) {
-				TpsAimClear();
-				g_tpsAimState=TpsAimState::Paused;
-			} else if (!TpsAimSceneReady()) { TpsAimClear(); g_tpsAimState=TpsAimState::Paused; }
-			else if (!TpsAimNativeThirdPerson()) { TpsAimClear(); g_tpsAimState=TpsAimState::FirstPerson; }
-			else if (g_optClientTpsAimAac && g_tpsAimAac.interrupted
-				&& uint32_t(now-g_tpsAimAac.interruptedAt)<TpsAimAacState::kRecoveryMs)
-				g_tpsAimState=TpsAimState::Recovering;
-			else {
-				float eye[3]; void* me=TpsAimLocalPawn(eye);
-				if (!me) { TpsAimClear(); g_tpsAimState=TpsAimState::Paused; }
-				else {
-					using MatrixFn=const float*(__thiscall*)(void*);
-					auto fn=(MatrixFn)VGet(g_engine,37);
-					const float* matrix=fn && IsExec((void*)fn) ? fn(g_engine) : nullptr;
-					if (TpsAimReadable(matrix,16*sizeof(float))) {
-						float m[4][4]; memcpy(m,matrix,sizeof(m));
-						if (TpsAimCameraFromMatrix(m,g_tpsAimPose.camera,g_tpsAimPose.forward)) {
-							// Reject unrelated/menu projections and nonsensical origins.
-							float distance=0; for (int i=0;i<3;++i) { float d=g_tpsAimPose.camera[i]-eye[i]; distance+=d*d; }
-							if (std::isfinite(distance) && distance<4096.f*4096.f) {
-								g_tpsAimPose.at=now; g_tpsAimPose.pawn=me; g_tpsAimPose.valid=true;
-							}
-						}
-					}
-					if (!g_tpsAimPose.valid) { g_tpsAimLast.valid=false; g_tpsAimState=TpsAimState::NoRay; }
-					else centerVisible=!g_optClientTpsAimAac || !g_tpsAimAac.interrupted;
-				}
-			}
-		}
-	}
-	g_tpsAimCenterVisible.store(centerVisible,std::memory_order_release);
-	if (report) {
-		char line[320]; snprintf(line,sizeof(line),"[Skeeto TPS] enabled=%d hook=%d state=%d camera=%d commands=%u corrected=%u traces=%u paint_tid=%u input_tid=%u foreign=%u offsets=%d/%d/%d/%d",
-			g_optClientTpsAim?1:0,g_tpsAimHooked?1:0,(int)g_tpsAimState,g_tpsAimPose.valid?1:0,
-			g_tpsAimCommands,g_tpsAimApplied,g_tpsAimTraces,(unsigned)g_paintTid,
-			g_tpsAimInputThread.load(std::memory_order_relaxed),g_tpsAimForeignCalls.load(std::memory_order_relaxed),
-			g_offTpsMoveType,g_offTpsWaterLevel,g_offTpsMountedGun,g_offTpsMountedWeapon); ConEcho(line);
-		snprintf(line,sizeof(line),"[Skeeto TPS AAC] enabled=%d limited=%u blocked=%u recovering=%d remaining=%.5f step=%.2f recovery_ms=%u",
-			g_optClientTpsAim && g_optClientTpsAimAac?1:0,g_tpsAimAacLimited,g_tpsAimAacBlocked,g_tpsAimAac.interrupted?1:0,
-			g_tpsAimAac.remaining,TpsAimAacState::kMaxStep,(unsigned)TpsAimAacState::kRecoveryMs); ConEcho(line);
-		if (g_tpsAimLast.valid) {
-			int sw=0,sh=0; float sx=0,sy=0;
-			const bool projected=SurfGetScreenSize(&sw,&sh) && LocalPlayWorldToScreen(g_tpsAimLast.point,&sx,&sy,sw,sh);
-			snprintf(line,sizeof(line),"[Skeeto TPS ray] cmd=%d raw=%.5f/%.5f corrected=%.5f/%.5f eye=%.3f/%.3f/%.3f target=%.3f/%.3f/%.3f target_center_error=%.4f/%.4f px projection=%d",
-				g_tpsAimLast.shaped.number,g_tpsAimLast.raw.angles[0],g_tpsAimLast.raw.angles[1],
-				g_tpsAimLast.shaped.angles[0],g_tpsAimLast.shaped.angles[1],
-				g_tpsAimLast.eye[0],g_tpsAimLast.eye[1],g_tpsAimLast.eye[2],
-				g_tpsAimLast.point[0],g_tpsAimLast.point[1],g_tpsAimLast.point[2],
-				projected?sx-sw*.5f:0.f,projected?sy-sh*.5f:0.f,projected?1:0); ConEcho(line);
-			// Report the actual guarded direction at the desired target's depth.
-			float forward[3],aim[3]; AngleVectors(g_tpsAimLast.shaped.angles[0],g_tpsAimLast.shaped.angles[1],forward);
-			float distance2=0.f; for (int i=0;i<3;++i) {
-				const float d=g_tpsAimLast.point[i]-g_tpsAimLast.eye[i]; distance2+=d*d;
-			}
-			const float distance=sqrtf(distance2);
-			for (int i=0;i<3;++i) aim[i]=g_tpsAimLast.eye[i]+forward[i]*distance;
-			const bool aimProjected=LocalPlayWorldToScreen(aim,&sx,&sy,sw,sh);
-			snprintf(line,sizeof(line),"[Skeeto TPS AAC ray] aim_center_error=%.4f/%.4f px projection=%d",
-				aimProjected?sx-sw*.5f:0.f,aimProjected?sy-sh*.5f:0.f,aimProjected?1:0); ConEcho(line);
-		}
-	}
-}
-static void SurfDrawTpsAimCenter() {
-	if (!g_tpsAimCenterVisible.load(std::memory_order_acquire) || SkeetoXhairSuppressed()
-		|| g_xhairSettings.thirdPersonEnabled || !MenuEnsureSurf()) return;
-	// Reuse the chosen static style, so the screenshot and game rendering agree.
-	// Without a static/texture selection, native third person has no stock reticle:
-	// provide a small center cross. The global crosshair visibility switch still wins.
-	if (g_xhairSettings.enabled) { SurfDrawHudXhair(); return; }
-	if (g_xhairSettings.textureEnabled) return;
-	int sw=0,sh=0;
-	if (!SurfGetScreenSize(&sw,&sh) || sw<80 || sh<80) return;
-	const int x=sw/2,y=sh/2,arm=sh/180>3?sh/180:3;
-	SurfColor(0,0,0,210);
-	for (int d=-1;d<=1;++d) { SurfLine(x-arm-1,y+d,x+arm+1,y+d); SurfLine(x+d,y-arm-1,x+d,y+arm+1); }
-	SurfColor(255,255,255,230); SurfLine(x-arm,y,x+arm,y); SurfLine(x,y-arm,x,y+arm);
-}
-
-// L4D2's shoulder camera does not move the HUD crosshair to the player's real
-// shot ray. Keep detection O(1): this ConVar is stable for the process lifetime.
-static bool XhairThirdPersonActive() {
-	if (!g_cvar) return false;
-	static void* s_shoulder = nullptr;
-	if (!s_shoulder)
-		s_shoulder = CvarFind("c_thirdpersonshoulder");
-	return s_shoulder && ConVarReadIntBounded(s_shoulder, 0, 1) == 1;
-}
-
-// Third-person fallback for the engine spread ring. The engine ring itself is
-// centered and cannot be safely repositioned, so trace the real view ray on
-// every Paint and draw a compact marker at its projected hit point.
-// Disabled/first-person paths return before Trace/Surface work. No entity scan,
-// no worker, no engine command; Paint/game thread only.
-static void SurfDrawThirdPersonAimMarker() {
-	if (SkeetoXhairSuppressed()) return;
-	if (!g_xhairSettings.thirdPersonEnabled || !XhairThirdPersonActive()) return;
-	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
-	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
-	if (g_xhairHideScene.load(std::memory_order_relaxed)) return;
-	if (!MenuEnsureSurf()) return;
-
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh) || sw < 80 || sh < 80) return;
-
-	float eye[3]{};
-	if (!LocalEyePos(eye)) return;
-	float angles[3]{};
-	EngGetViewAngles(angles);
-	if (g_optClientTpsAim && g_tpsAimLast.valid
-		&& (g_tpsAimState==TpsAimState::Active || g_tpsAimState==TpsAimState::Guarding)
-		&& g_tpsAimPose.pawn==EntGet(EngLocal()) && GetTickCount()-g_tpsAimLast.at<=100u)
-		memcpy(angles,g_tpsAimLast.shaped.angles,sizeof(angles));
-	float forward[3]{};
-	AngleVectors(angles[0], angles[1], forward);
-	float farPoint[3] = {
-		eye[0] + forward[0] * 8192.f,
-		eye[1] + forward[1] * 8192.f,
-		eye[2] + forward[2] * 8192.f
-	};
-	float aimWorld[3] = { farPoint[0], farPoint[1], farPoint[2] };
-	TraceResultPod tr{};
-	void* local = EntGet(EngLocal());
-	if (EngTraceLine(eye, farPoint, kMaskShot, local, &tr)
-		&& tr.endpos[0] == tr.endpos[0] && tr.endpos[1] == tr.endpos[1]
-		&& tr.endpos[2] == tr.endpos[2]) {
-		aimWorld[0] = tr.endpos[0];
-		aimWorld[1] = tr.endpos[1];
-		aimWorld[2] = tr.endpos[2];
-	}
-
-	float sx = 0.f, sy = 0.f;
-	if (!LocalPlayWorldToScreen(aimWorld, &sx, &sy, sw, sh)) return;
-	const int cx = (int)(sx + 0.5f);
-	const int cy = (int)(sy + 0.5f);
-	const int ci = (g_xhairSettings.thirdPersonColor >= 0 && g_xhairSettings.thirdPersonColor < kXhairColorCount)
-		? g_xhairSettings.thirdPersonColor : 1;
-	const COLORREF rgb = kXhairColorRgb[ci];
-	const int alpha = XhairRingAlphaEngine();
-	// Size is a percentage on top of the resolution scale, so a 1080p player and a 4K player see the
-	// same apparent marker. The old marker was a fixed 10px hairline, which read as too thin in game.
-	int s = g_xhairSettings.thirdPersonSize;
-	if (s < 60) s = 60;
-	if (s > 320) s = 320;
-	// Resolution-relative base: about 12 px of arm at 1080p, so the marker keeps the same apparent size
-	// on other resolutions. The old marker was a fixed 10px hairline, which read as too thin in game.
-	const XhairTpTune& tu = XhairTpT();
-	// The tune values are design pixels, the same convention the static crosshair uses.
-	const int base = (sh / 90) < 8 ? 8 : (sh / 90);
-	const int arm = (base * tu.length * s) / 1000;
-	const int thick = (base * tu.thick * s) / 1000;
-	const int gapPx = (base * tu.gap * s) / 1000;
-	const int dotSide = (base * tu.dot * s) / 1000;
-	const int drawArm = arm < 2 ? 2 : arm;
-	const int t = thick < 1 ? 1 : thick;
-	const int half = t / 2;
-	const int style = (g_xhairSettings.thirdPersonStyle >= 0 && g_xhairSettings.thirdPersonStyle < kXhairTpStyleCount) ? g_xhairSettings.thirdPersonStyle : 0;
-
-	// Thickness is stacked symmetrically around the axis: stacking it to one side (as the first version
-	// did) shifted the whole marker off the aim point and made it look crooked.
-	auto armH = [&](int x0, int x1, int y) {
-		for (int k = -half; k <= half; ++k) SurfLine(x0, y + k, x1, y + k);
-	};
-	auto armV = [&](int x, int y0, int y1) {
-		for (int k = -half; k <= half; ++k) SurfLine(x + k, y0, x + k, y1);
-	};
-	auto dotAt = [&](int side) {
-		if (side < 1) return;
-		const int o = side / 2;
-		SurfFill(cx - o, cy - o, cx - o + side, cy - o + side);
-	};
-
-	// One shape routine, drawn twice: a darker wider pass first, then the bright one on top.
-	auto drawMarker = [&](int grow) {
-		const int a = drawArm + grow;
-		const int gp = gapPx > grow ? gapPx - grow : 0;
-		if (style == 2) {          // plain centre dot
-			dotAt(dotSide + grow * 2);
-		} else if (style == 3) {   // four corners
-			armH(cx - a, cx - gp, cy - a);
-			armV(cx - a, cy - a, cy - gp);
-			armH(cx + gp, cx + a, cy - a);
-			armV(cx + a, cy - a, cy - gp);
-			armH(cx - a, cx - gp, cy + a);
-			armV(cx - a, cy + gp, cy + a);
-			armH(cx + gp, cx + a, cy + a);
-			armV(cx + a, cy + gp, cy + a);
-		} else {                   // cross, optionally with a centre dot
-			armH(cx - a, cx - gp, cy);
-			armH(cx + gp, cx + a, cy);
-			armV(cx, cy - a, cy - gp);
-			armV(cx, cy + gp, cy + a);
-			if (style == 1) dotAt(dotSide + grow * 2);
-		}
-	};
-
-	SurfColor(0, 0, 0, alpha);
-	drawMarker(1);
-	SurfColor(GetRValue(rgb), GetGValue(rgb), GetBValue(rgb), alpha);
-	drawMarker(0);
 }
 
 static int EntIndexOf(void* ent) {
@@ -47837,10 +45722,9 @@ static void HandleEvent(void* ev) {
 	const char* n = EvName(ev);
 	if (n && (!strcmp(n,"round_start") || !strcmp(n,"round_end")
 		|| !strcmp(n,"game_newmap") || !strcmp(n,"map_transition") || !strcmp(n,"mission_lost")))
-		g_tpsAimResetRequested.store(true,std::memory_order_release); // No engine access on Event thread.
+		TpsAimRequestReset(); // No engine access on Event thread.
 	else if (n && (!strcmp(n,"player_spawn") || !strcmp(n,"player_death") || !strcmp(n,"player_team"))) {
-		const int own=g_tpsAimEventUser.load(std::memory_order_acquire);
-		if (own>0 && EvInt(ev,"userid",0)==own) g_tpsAimResetRequested.store(true,std::memory_order_release);
+		TpsAimOnPlayerLifecycle(EvInt(ev, "userid", 0));
 	}
 	if (n && !strcmp(n, "player_hurt_concise") && SkeetoFeaturesOn())
 		EnqueueDamageEvent(ev); // Event thread: bounded field copy; Paint resolves and dispatches consumers.

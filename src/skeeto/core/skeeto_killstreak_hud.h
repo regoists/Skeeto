@@ -10,3 +10,5 @@ void KillStreakHudResetPos();
 void KillStreakHudNudgeScreen(int dx, int dy);
 void KillStreakHudOnSpecialDeath(const char* victimName);
 void KillStreakHudInvalidateFont();
+bool KillStreakSoundPick(bool advance);
+const char* KillStreakSoundDisplayName();

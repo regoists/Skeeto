@@ -24,6 +24,7 @@ static int g_tankNoticeHudOffY = 72;
 static int g_tankNoticeHudFont = 22;
 static int g_tankNoticeHudScale = 100;
 static int g_tankNoticeHudLayoutFont = 22;
+static bool g_tankNoticeHadLayoutFont = false;
 static unsigned long g_tankNoticeFontId = 0;
 static int g_tankNoticeFontTall = 0;
 
@@ -188,12 +189,17 @@ void TankNoticeResetSettings() {
 	g_optTankSpawnNotice = g_optHordeNotice = false;
 	TankNoticeHudResetPos();
 	g_tankNoticeHudFont = 22;
+	g_tankNoticeHadLayoutFont = false;
 	// Keep the current scale across reloads when the key is absent.
+}
+
+void TankNoticeSettingsLoadEnd() {
+	TankNoticeFinishSettings(g_tankNoticeHadLayoutFont);
 }
 
 bool TankNoticeLoadLayoutSetting(const char* line, bool& hadLayoutFont) {
 	int v = 0;
-	if (sscanf(line, "tanknoticehud_layout_font=%d", &v) == 1) { g_tankNoticeHudLayoutFont = v; hadLayoutFont = true; return true; }
+	if (sscanf(line, "tanknoticehud_layout_font=%d", &v) == 1) { g_tankNoticeHudLayoutFont = v; hadLayoutFont = true; g_tankNoticeHadLayoutFont = true; return true; }
 	if (sscanf(line, "tanknoticehud_abs=%d", &v) == 1) { g_tankNoticeHudAbs = v != 0; return true; }
 	if (sscanf(line, "tanknoticehud_align=%d", &v) == 1) { g_tankNoticeHudAlign = v; return true; }
 	if (sscanf(line, "tanknoticehud_offset_x=%d", &v) == 1) { g_tankNoticeHudOffX = v; return true; }
@@ -238,6 +244,21 @@ static void TankNoticeSettingsLoad(const char* key, const char* value) {
 		g_optTankSpawnNotice = v != 0;
 	else if (!_stricmp(key, "horde_notice") && sscanf(value, "%d", &v) == 1)
 		g_optHordeNotice = v != 0;
+	else if (!_stricmp(key, "tanknoticehud_layout_font") && sscanf(value, "%d", &v) == 1) {
+		g_tankNoticeHudLayoutFont = v;
+		g_tankNoticeHadLayoutFont = true;
+	} else if (!_stricmp(key, "tanknoticehud_abs") && sscanf(value, "%d", &v) == 1)
+		g_tankNoticeHudAbs = v != 0;
+	else if (!_stricmp(key, "tanknoticehud_align") && sscanf(value, "%d", &v) == 1)
+		g_tankNoticeHudAlign = v;
+	else if (!_stricmp(key, "tanknoticehud_offset_x") && sscanf(value, "%d", &v) == 1)
+		g_tankNoticeHudOffX = v;
+	else if (!_stricmp(key, "tanknoticehud_offset_y") && sscanf(value, "%d", &v) == 1)
+		g_tankNoticeHudOffY = v;
+	else if (!_stricmp(key, "tanknoticehud_font") && sscanf(value, "%d", &v) == 1)
+		g_tankNoticeHudFont = v;
+	else if (!_stricmp(key, "tanknoticehud_scale") && sscanf(value, "%d", &v) == 1)
+		g_tankNoticeHudScale = v;
 }
 struct TankNoticeSettingsReg {
 	TankNoticeSettingsReg() {

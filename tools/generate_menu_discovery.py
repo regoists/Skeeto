@@ -387,6 +387,8 @@ def flatten_proxy_source():
     for extra in (
         "skeeto_client_runtime.h",
         "skeeto_client_runtime.cpp",
+        "skeeto_viewmodel_runtime.h",
+        "skeeto_viewmodel_runtime.cpp",
         "skeeto_menu_runtime.h",
         "skeeto_menu_runtime.cpp",
         "skeeto_late_features.h",

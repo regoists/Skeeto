@@ -20,6 +20,16 @@
 // Mate alert HUD (last life / low HP / rescue). Menu stays on the bus.
 // =============================================================================
 
+bool g_optMateLastLife = false;
+bool g_optMateSave = false;
+bool g_optMateLowHp = false;
+const int kMateDefY[3] = { 40, 180, 320 };
+MatePlace g_matePlace[3] = {
+	{ false, 0, 18, 40, 100 },
+	{ false, 0, 18, 180, 100 },
+	{ false, 0, 18, 320, 100 },
+};
+
 static constexpr int kMateAlertMax = 6;
 static constexpr DWORD kMateAlertLifeMs = 5000;
 static constexpr int kMateLast = 0, kMateLow = 1, kMateSave = 2;

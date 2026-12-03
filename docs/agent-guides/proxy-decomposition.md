@@ -46,7 +46,7 @@
 | P1 | `script_extras` / `freecam_fpb` 真 TU | 二者已链接。Jockey 音效与采样分支已恢复到基线，FPB 的发布基线实机对照待验 |
 | Mature-0 | 物理 vs 展开度量与验收红线 | **完成** |
 | Mature-1 | `killfeed_types` + `vgui_panel` 解耦 | KillFeed 共用类型已拆出。VGUI 访问、面板身份和停放恢复已独立编译。原生 HUD 模块持有搜索预算、停放集合、故障恢复和七个设置键。总线保留 Paint 和生命周期的调用点 |
-| Mature-2 | TAB/KillFeed/TPS/ClientUx 升真 TU | KillFeed、多项 ClientUx、NetGraph 和 Clock 等已独立链接。TAB 的双绑定、显示状态和原生面板切换已独立，TAB 与章节结算的 Steam 头像缓存已独立。TAB 独立持有显示设置、击杀账本、玩家行采样和绘制缓存。总线保留菜单预览、Paint 绘制顺序和事件接线。PlayerResource 字段解析和索引缓存已独立，供 TAB、SiPresence 和残局音乐共用。LaserRound 已独立持有 Recv 接线、限量扫描、HUD 和设置。TPS 仍在总线。 |
+| Mature-2 | TAB/KillFeed/TPS/ClientUx 升真 TU | KillFeed、多项 ClientUx、NetGraph、Clock 和 Memory HUD 等已独立链接。TAB 的双绑定、显示状态和原生面板切换已独立，TAB 与章节结算的 Steam 头像缓存已独立。TAB 独立持有显示设置、击杀账本、玩家行采样和绘制缓存。总线保留菜单预览、Paint 绘制顺序和事件接线。PlayerResource 字段解析和索引缓存已独立，供 TAB、SiPresence 和残局音乐共用。LaserRound 已独立持有 Recv 接线、限量扫描、HUD 和设置。TPS 仍在总线。 |
 | Mature-3 | menu bundle / MainUi/EscUi；editor.h 去实现 | 两个编辑器均已独立编译。ESC 模块持有布局、草稿和原生面板恢复；主菜单编辑器持有草稿、输入和编辑绘制，首页默认布局、尺寸约束及动作参数校验已独立。已应用布局和方案编解码也已独立。首页绘制、动作分发和快捷键绑定管理已独立。宿主保留菜单焦点与动作请求调度。 |
 | Mature-4 | `core/` 按域目录；artwork 出头文件 | **骨架完成，域文件未迁**。`DOMAIN_LAYOUT.md` 记录目标，工作区域目录只有 README 占位。`classic_hud_artwork.cpp` 已从头文件抽出并独立编译。 |
 | Mature-5 | 设置登记表与菜单描述表 | **进行中**。NetGraph、Clock 和 RouteProgress 等已接入设置登记表。坦克与尸潮提示模块统一持有九个设置键，保留布局键的原始逐行解析规则。TAB 和章节统计的五个设置页共用绘制、输入与目录描述表。无消费者的旧菜单登记表已移除。快速加载模块统一持有 18 个保存项和异步旧键的原有加载优先级。章节统计模块持有默认值及 26 个 INI 保存项，保留样式前缀和原有逐行解析。计分权重文件的默认值、读取、重载和旧版本重写已独立。被控 HUD 的 12 个键及布局字号回退归同一模块维护。独立窗口 HUD 的 20 个设置键归同一模块维护，三页共用页面描述中的选项、设置字段与尺寸范围。 |
@@ -86,6 +86,7 @@
 | `skeeto_safe_music.cpp/.h` | **已链接**，持有安全屋音乐的设置、原生音效识别、章节触发和预览 |
 | `skeeto_last_music.cpp/.h` | **已链接**，持有残局音乐配置、回合触发与提示绘制。音频工作线程和资源准备由 `skeeto_background.cpp` 管理 |
 | `skeeto_player_resource.cpp/.h` | **已链接**，持有字段布局、限量实体查找及索引缓存。TAB、SiPresence、残局音乐共用读取边界 |
+| `skeeto_memory_hud.cpp/.h` | **已链接**，持有内存 HUD 采样、worker、绘制、datacache 清理泵与 `MemoryHudReadDc`（CrashGuard 复用）。设置键在 `skeeto_memory_si_settings.cpp` 并通过登记表加载；总线保留 Paint 调度、菜单与 `client_auto_clear_datacache` |
 | `skeeto_si_presence_hud.cpp/.h` | **已链接**，持有 SiPresence 的采样快照、重置与绘制，通过 `skeeto_player_resource.h` 复用 TAB 的 PlayerResource 读取 |
 | `skeeto_tab_avatar.cpp/.h` | **已链接**，持有 TAB 与章节结算共享的 Steam 头像轮询、缓存和纹理上传。定向验证为 `tools/test_tab_avatar.py` |
 | `skeeto_tab_board.cpp/.h` | **已链接**，持有 TAB 玩家行采样、行缓存、字体和绘制；向 Steam 头像模块提供当前面板的账号顺序 |
@@ -123,15 +124,16 @@
 | `skeeto_tongue_cut.cpp/.h` + `skeeto_tongue_cut_externs.h` | **已链接**砍舌提示 HUD；`MenuAdjustTongueCut` 留 bus；settings 已登记 |
 | `skeeto_hold_to_fire.cpp/.h` + `skeeto_hold_to_fire_externs.h` | **已链接**按住连发 + 霰弹自动装填；settings 已登记 |
 | `skeeto_stagger_hud.cpp/.h` + `skeeto_stagger_hud_externs.h` | **已链接**特感踉跄 HUD；菜单留 bus；`StaggerHudResolveActivityFn` 仍共享 |
+| `skeeto_tps_aim.cpp/.h` + `skeeto_tps_aim_externs.h` | **已链接**第三人称弹道修正真 TU；settings 已登记；`g_tpsAim*` 供 FreeCam 链接 |
 | `skeeto_freecam_fpb.cpp/.h` | **已链接**自由镜头 + FPB；菜单留 bus；与 TPS 共享 ClientMode 指纹（`g_tpsAim*` / `TpsAimResolve`） |
 | `skeeto_killfeed_mod.cpp/.h` + `_externs.h` | **已链接**击杀播报运行体；菜单留 bus；settings 已登记；勿与未入链 `skeeto_killfeed.cpp` 双链 |
-| `skeeto_mate_alert.cpp/.h` + `_externs.h` | **已链接**队友警报（末命/低血/救援）；菜单留 bus；settings 已登记；`MatePlace`/`g_matePlace`/`kMateDefY` 仍在 bus |
+| `skeeto_mate_alert.cpp/.h` + `_externs.h` | **已链接**队友警报（末命/低血/救援）；菜单留 bus；settings 已登记；`MatePlace`/`g_matePlace`/`g_optMate*` 在模块 |
 | `skeeto_voice_hud.cpp/.h` + `_externs.h` | **已链接**开麦提示 HUD；模块持有配置、解析、校验与保存；菜单留 bus |
-| `skeeto_tank_notice_hud.cpp/.h` + `_externs.h` | **已链接**坦克/尸潮出现提示；菜单留 bus；开关 settings 已登记；布局键仍 bus |
-| `skeeto_memory_si_settings.cpp/.h` | 内存 HUD 和在场特感 HUD 配置，含默认值、区分大小写的解析、校验与保存；采样和绘制仍在 bus |
+| `skeeto_tank_notice_hud.cpp/.h` + `_externs.h` | **已链接**坦克/尸潮出现提示；菜单留 bus；全部 settings（含 `tanknoticehud_*`）经登记表加载 |
+| `skeeto_memory_si_settings.cpp/.h` | 内存 HUD 和在场特感 HUD 配置，含默认值、解析、校验、保存与登记表加载；采样和绘制仍在 bus |
 | `skeeto_route_progress_hud.cpp/.h` + `_externs.h` | **已链接**战役完成度 HUD；菜单留 bus；settings 已登记 |
 | `skeeto_director_phase_hud.cpp/.h` + `_externs.h` | **已链接**导演阶段提示；菜单留 bus；settings 已登记；`DirectorTempoRead`/`FindPat` |
-| `skeeto_killstreak_hud.cpp/.h` + `_externs.h` | **已链接**连杀 HUD；菜单/音效列表留 bus；`PlayHitSound` 已导出；settings 已登记 |
+| `skeeto_killstreak_hud.cpp/.h` + `_externs.h` | **已链接**连杀 HUD；菜单留 bus；运行时状态、`KillStreakSound*` 扫描与 settings 在模块 |
 | `skeeto_netgraph_hud.cpp/.h` + `_externs.h` | **已链接**网络状态 HUD，采样与绘制随模块，设置已登记，菜单与关停时的采样清理调用留在总线 |
 | `skeeto_clock_hud.cpp/.h` + `_externs.h` | **已链接**世界时钟 HUD，绘制和字体缓存随模块，设置已登记，菜单留在总线 |
 | `skeeto_trace_types.h` | CONTENTS_* + TraceRay/TraceResult POD |
@@ -175,4 +177,4 @@
 
 当前夹具已补齐导航用的变量，原断言继续使用。各版本的启动测试统一使用当前夹具，其中临时配置关闭工坊更新，避免离线测试弹出 Steam 迁移提示。FPB、闲置恢复、弹反、自动连射、NetGraph 和时钟的同配置实机对照待做。
 
-当前工作树默认执行 `hud-settings`、`memory-hud`、`overlay-hud` 和 `crosshair`。它们分别覆盖真实设置读写和保存失败、内存 HUD 旧键优先级与生命周期、独立窗口 HUD 的帧与菜单绑定、准星的样式与 Cvar 恢复。`viewmodel-io` 验证后台工作线程、配置快照、Unicode 路径和原子替换。`viewmodel-profile` 验证独立配置编解码与姿态数学。
+当前工作树默认执行 `hud-settings`、`memory-hud`、`overlay-hud` 和 `crosshair`。它们分别覆盖真实设置读写和保存失败、内存 HUD 旧键优先级与生命周期、独立窗口 HUD 的帧与菜单绑定、准星的样式与 Cvar 恢复。`viewmodel-io` 验证后台工作线程、配置快照、Unicode 路径和原子替换。`viewmodel-profile` 验证独立配置编解码与姿态数学。Batch 4 将持枪视角 Hook、配置库、脏标记保存调度、镜像/缩放泵与菜单调节迁入 `skeeto_viewmodel_runtime.cpp/.h`，总线仅保留菜单页绘制与 Paint/输入转发。
