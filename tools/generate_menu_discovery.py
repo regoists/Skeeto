@@ -407,6 +407,8 @@ def flatten_proxy_source():
         if menu_header.name == "skeeto_nativeui_menu.h":
             continue
         chunks.append(menu_header.read_text(encoding="utf-8-sig"))
+    for menu_cpp in sorted(CORE.glob("skeeto_*_menu.cpp")):
+        chunks.append(menu_cpp.read_text(encoding="utf-8-sig"))
     return "\n".join(chunks)
 
 

@@ -18,6 +18,7 @@ struct SafeMusicMenuState {
 
 SafeMusicMenuState SafeMusicOptions();
 const SkeetoSafeMusicCatalog& SafeMusicCatalog();
+int SafeMusicCatalogEntryCount();
 const char* SafeMusicSelectedTrack();
 void SafeMusicSelectTrack(int index);
 void SafeMusicApplyMenuAction(SafeMusicMenuAction action);

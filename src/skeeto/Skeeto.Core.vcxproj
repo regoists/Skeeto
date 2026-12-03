@@ -172,6 +172,13 @@
     <ClCompile Include="core\skeeto_help_debug_menu.cpp" />
     <ClCompile Include="core\skeeto_skeeto_script_menu.cpp" />
     <ClCompile Include="core\skeeto_sound_volume_menu.cpp" />
+    <ClCompile Include="core\skeeto_career_archive_menu.cpp" />
+    <ClCompile Include="core\skeeto_cfg_override_menu.cpp" />
+    <ClCompile Include="core\skeeto_last_music_menu.cpp" />
+    <ClCompile Include="core\skeeto_safe_music_menu.cpp" />
+    <ClCompile Include="core\skeeto_client_convenience_menu.cpp" />
+    <ClCompile Include="core\skeeto_overlay_hud_menu.cpp" />
+    <ClCompile Include="core\skeeto_plugins_menu.cpp" />
     <ClCompile Include="core\skeeto_hit_feedback_settings.cpp" />
     <ClCompile Include="core\skeeto_background_settings.cpp" />
     <ClCompile Include="core\skeeto_escmenu_settings.cpp" />

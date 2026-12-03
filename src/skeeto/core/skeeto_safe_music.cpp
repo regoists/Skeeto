@@ -23,6 +23,7 @@ SafeMusicMenuState SafeMusicOptions() {
 }
 
 const SkeetoSafeMusicCatalog& SafeMusicCatalog() { return g_safeMusicCatalog; }
+int SafeMusicCatalogEntryCount() { return g_safeMusicCatalog.count; }
 const char* SafeMusicSelectedTrack() { return g_safeMusicSelected; }
 int* SafeMusicVolumePtr() { return &g_safeMusicVolume; }
 
