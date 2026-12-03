@@ -43,6 +43,9 @@ extern bool g_optLocalDebugTankRock;
 extern bool g_optLocalDebugVomit;
 
 void ClampListenOpts();
+int ListenCycleTick(int cur);
+int ListenCycleLerp(int cur);
+int ListenCycleAa(int cur);
 void ClampLocalDirectorHud();
 void LocalDirectorResetPos();
 void ClampLocalViewRollAngle();

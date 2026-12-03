@@ -177,6 +177,11 @@
     <ClCompile Include="core\skeeto_last_music_menu.cpp" />
     <ClCompile Include="core\skeeto_safe_music_menu.cpp" />
     <ClCompile Include="core\skeeto_client_convenience_menu.cpp" />
+    <ClCompile Include="core\skeeto_tab_board_menu.cpp" />
+    <ClCompile Include="core\skeeto_client_feature_menu.cpp" />
+    <ClCompile Include="core\skeeto_interact_scan_menu.cpp" />
+    <ClCompile Include="core\skeeto_crash_guard_menu.cpp" />
+    <ClCompile Include="core\skeeto_local_listen_menu.cpp" />
     <ClCompile Include="core\skeeto_overlay_hud_menu.cpp" />
     <ClCompile Include="core\skeeto_plugins_menu.cpp" />
     <ClCompile Include="core\skeeto_hit_feedback_settings.cpp" />

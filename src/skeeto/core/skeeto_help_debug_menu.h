@@ -21,6 +21,29 @@ static_assert(_countof(kHelpDebugMenuItems) == 4 && _countof(kHelpDebugMenuItems
 
 
 bool HelpDebugMenuKey(int digit);
+bool DisclaimerMenuKey(int digit);
+
+template <class Line, class Rule, class Footer>
+void DisclaimerMenuPaint(Line line, Rule rule, Footer footerNav,
+	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted) {
+	if (g_menuPage != kMenuPageDisclaimer) return;
+	wchar_t buf[192]{};
+	swprintf_s(buf, 192, UiText(UiId::DisclaimerTitle, L"免责说明  v%s"), SKEETO_VERSION_W);
+	line(10, cTitle, buf);
+	rule();
+	int y = 48;
+	y = SurfWrapDesign(y, cText, UiText(UiId::DisclaimerBody1,
+		L"    Skeeto 会读取、修改游戏进程内存；部分功能使用内存补丁和 Hook。这些技术与注入式外挂有相似之处。服务器或反作弊如何看待它，我无法保证。"), MenuHintGap());
+	y = SurfWrapDesign(y + 8, cText, UiText(UiId::DisclaimerBody2,
+		L"    我的原则是只在不禁止 Mod 的服务器使用 Skeeto，也只开发我认为不过分的功能。这个尺度带有主观性，你可能有不同判断。"), MenuHintGap());
+	y = SurfWrapDesign(y + 8, cHint, UiText(UiId::DisclaimerBody3,
+		L"    请遵守所在服务器的规则。允许 Mod 不代表接受所有功能；拿不准时，先关闭相关功能。默认开启的按键列表只显示可绑定指令，不会开启实际游戏功能。"), MenuHintGap());
+	y = SurfWrapDesign(y + 8, RGB(255, 100, 100), UiText(UiId::DisclaimerBody4,
+		L"    Skeeto所有功能默认保持关闭，没有按着你的头强制你去使用任何一个功能。比较危险和敏感的功能菜单提示里都会用醒目的红字告诉你。"), MenuHintGap());
+	y = SurfWrapDesign(y + 8, cMuted, UiText(UiId::DisclaimerBody5,
+		L"    请酌情使用。违反服务器规则、被反作弊拦截，或游戏更新后出现问题，后果由你自行承担。"), MenuHintGap());
+	footerNav();
+}
 
 template <class Line, class Rule, class Footer, class OnOff, class Col>
 void HelpDebugMenuPaint(Line line, Rule rule, Footer footerNav,

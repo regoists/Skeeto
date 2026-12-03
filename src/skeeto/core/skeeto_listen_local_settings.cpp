@@ -57,6 +57,30 @@ void ClampLocalViewRollSpeed() {
 	if (g_optLocalViewRollSpeed > 500) g_optLocalViewRollSpeed = 500;
 }
 
+int ListenCycleTick(int cur) {
+	if (cur == 0) return 30;
+	if (cur == 30) return 60;
+	if (cur == 60) return 100;
+	if (cur == 100) return 128;
+	return 0;
+}
+
+int ListenCycleLerp(int cur) {
+	static const int kMs[] = {-1, 0, 24, 40, 60, 100};
+	int idx = 0;
+	for (int i = 0; i < 6; ++i) {
+		if (kMs[i] == cur) { idx = i; break; }
+	}
+	return kMs[(idx + 1) % 6];
+}
+
+int ListenCycleAa(int cur) {
+	if (cur == 10) return 100;
+	if (cur == 100) return 400;
+	if (cur == 400) return 1000;
+	return 10;
+}
+
 void LocalDirectorResetPos() {
 	g_localDirectorAbs = false;
 	g_localDirectorAlign = 1;

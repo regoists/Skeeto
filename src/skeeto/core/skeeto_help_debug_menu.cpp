@@ -8,44 +8,52 @@
 bool HelpDebugMenuKey(int digit) {
 	if (g_menuPage != kMenuPageHelpDebug) return false;
 
-if (digit == 0) {
-	g_menuPage = 0;
-	g_menuSub = 2;
-	EngClientCmd("play buttons/button11");
-	return true;
-}
-const HelpDebugMenuItem* item = SinglePageMenuItemAt(kHelpDebugMenuItems, g_menuSub, digit);
-if (!item) return true;
-switch (item->action) {
-case HelpDebugMenuAction::ToggleDebugLog:
-	if (g_debugLogLaunch) {
-		EngClientCmd("play buttons/button10");
+	if (digit == 0) {
+		g_menuPage = 0;
+		g_menuSub = 2;
+		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	g_optDebugLog = !g_optDebugLog;
-	if (g_optDebugLog) {
-		LogOpenIfEnabled();
-		Log("menu: debugLog=1");
-	} else {
-		Log("menu: debugLog=0");
-		LogClose();
+	const HelpDebugMenuItem* item = SinglePageMenuItemAt(kHelpDebugMenuItems, g_menuSub, digit);
+	if (!item) return true;
+	switch (item->action) {
+	case HelpDebugMenuAction::ToggleDebugLog:
+		if (g_debugLogLaunch) {
+			EngClientCmd("play buttons/button10");
+			return true;
+		}
+		g_optDebugLog = !g_optDebugLog;
+		if (g_optDebugLog) {
+			LogOpenIfEnabled();
+			Log("menu: debugLog=1");
+		} else {
+			Log("menu: debugLog=0");
+			LogClose();
+		}
+		SaveSettings();
+		EngClientCmd("play buttons/button14");
+		return true;
+	case HelpDebugMenuAction::OpenDisclaimer:
+		g_menuPage = kMenuPageDisclaimer;
+		EngClientCmd("play buttons/button14");
+		return true;
+	case HelpDebugMenuAction::OpenDeveloperUrl:
+		MainUiServicesOpen(0, kSkeetoDeveloperUrl);
+		return true;
+	case HelpDebugMenuAction::OpenOpenSourceUrl:
+		MainUiServicesOpen(0, kSkeetoOpenSourceUrl);
+		return true;
+	default:
+		return true;
 	}
-	SaveSettings();
-	EngClientCmd("play buttons/button14");
-	return true;
-case HelpDebugMenuAction::OpenDisclaimer:
-	g_menuPage = kMenuPageDisclaimer;
-	EngClientCmd("play buttons/button14");
-	return true;
-case HelpDebugMenuAction::OpenDeveloperUrl:
-	MainUiServicesOpen(0, kSkeetoDeveloperUrl);
-	return true;
-case HelpDebugMenuAction::OpenOpenSourceUrl:
-	MainUiServicesOpen(0, kSkeetoOpenSourceUrl);
-	return true;
-default:
-	return true;
 }
 
+bool DisclaimerMenuKey(int digit) {
+	if (g_menuPage != kMenuPageDisclaimer) return false;
+
+	if (digit == 0) {
+		g_menuPage = kMenuPageHelpDebug;
+		EngClientCmd("play buttons/button11");
+	}
 	return true;
 }

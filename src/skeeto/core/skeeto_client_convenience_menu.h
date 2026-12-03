@@ -300,3 +300,122 @@ MenuNoteBottom(g_menuContentBottom + MenuDesignLineH() + 10);
 footerNav(); pageNav(MenuPageSubCount(g_menuPage));
 
 }
+
+void MenuAdjustFlashlightBrightnessForMenu(int delta);
+bool ForceCvarMenuKey(int digit);
+bool ForceCvarMenuAdjust(int direction);
+bool WModelScaleMenuKey(int digit);
+bool WModelScaleMenuAdjust(int direction);
+
+template <class Line, class Rule, class Footer, class PageNav, class OnOff, class Col>
+void ForceCvarMenuPaint(Line line, Rule rule, Footer footerNav, PageNav pageNav,
+	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cAdjust, OnOff onoff, Col col) {
+	if (g_menuPage != kMenuPageForceCvar) return;
+	wchar_t buf[192]{};
+
+swprintf_s(buf, 192, UiText(UiId::Text_3cdb5225, L"强制 Cvar 修改  v%s"), SKEETO_VERSION_W);
+line(10, cTitle, buf);
+rule();
+line(48, cHint, UiText(UiId::Text_d906d9dd, L"仅写入客户端 Cvar；关闭后恢复启用前的值。过关时会重新应用已开启项目。"));
+int y = 82;
+const int lh = MenuDesignLineH();
+for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
+	const ForceCvarMenuItem* item = ForceCvarMenuItemAt(g_menuSub, digit);
+	if (!item) break;
+	bool toggle = false;
+	bool enabled = false;
+	COLORREF rowColor = cText;
+	switch (item->action) {
+	case ForceCvarMenuAction::ToggleNoGroundCorpses:
+		toggle = true; enabled = g_optClientNoGroundCorpses;
+		swprintf_s(buf, 192, UiText(item->labelId, item->label), onoff(enabled)); break;
+	case ForceCvarMenuAction::ToggleDirectorHud:
+		toggle = true; enabled = g_optClientDirectorHud;
+		swprintf_s(buf, 192, UiText(item->labelId, item->label), onoff(enabled));
+		break;
+	case ForceCvarMenuAction::ToggleFog:
+		toggle = true; enabled = g_optClientForceFog;
+		swprintf_s(buf, 192, UiText(item->labelId, item->label), onoff(enabled));
+		break;
+	case ForceCvarMenuAction::ToggleFarZ:
+		toggle = true; enabled = g_optClientForceFarZ;
+		swprintf_s(buf, 192, UiText(item->labelId, item->label), onoff(enabled));
+		break;
+	case ForceCvarMenuAction::ToggleFlashlight:
+		toggle = true; enabled = g_optClientForceFlashlight;
+		swprintf_s(buf, 192, UiText(item->labelId, item->label), onoff(enabled));
+		break;
+	case ForceCvarMenuAction::ResetFlashlightBrightness:
+		swprintf_s(buf, 192, UiText(item->labelId, item->label), (double)g_clientFlashlightBrightnessQ * 0.25);
+		break;
+	case ForceCvarMenuAction::ToggleNoModelDecals:
+		toggle = true; enabled = g_optClientNoModelDecals;
+		swprintf_s(buf, 192, UiText(item->labelId, item->label), onoff(enabled));
+		break;
+	case ForceCvarMenuAction::OpenColorCorrection:
+		wcsncpy_s(buf, _countof(buf), UiText(item->labelId, item->label), _TRUNCATE);
+		break;
+	case ForceCvarMenuAction::ToggleWeather:
+		toggle = true; enabled = g_optClientDisableWeather;
+		swprintf_s(buf, 192, UiText(item->labelId, item->label), onoff(enabled));
+		break;
+	case ForceCvarMenuAction::ToggleFullbright:
+		toggle = true; enabled = g_optClientFullbright;
+		swprintf_s(buf, 192, UiText(item->labelId, item->label), onoff(enabled));
+		break;
+	default:
+		buf[0] = L'\0';
+		break;
+	}
+	MenuRenumberItem(buf, _countof(buf), digit);
+	line(y, toggle ? col(enabled) : rowColor, buf);
+	y += lh;
+	y = SurfWrapDesign(y, item->action == ForceCvarMenuAction::ResetFlashlightBrightness ? cAdjust : cHint,
+		UiText(item->hintId, item->hint), MenuHintGap());
+}
+footerNav(); pageNav(MenuPageSubCount(g_menuPage));
+
+}
+
+template <class Line, class Rule, class Footer, class OnOff, class Col>
+void WModelScaleMenuPaint(Line line, Rule rule, Footer footerNav,
+	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust, OnOff onoff, Col col) {
+	if (g_menuPage != kMenuPageWModelScale) return;
+	wchar_t buf[192]{};
+
+line(10, cTitle, UiText(UiId::WModelScaleTitle, L"W模缩放")); rule();
+int y = 52;
+const int lh = MenuDesignLineH();
+y = SurfWrapDesign(y, cHint, UiText(UiId::WModelScaleHint,
+	L"    只调节特感与普感的第三人称 W 模大小；不含生还者，也不改碰撞。与持枪 V 模无关。1.00 为原大小。"), MenuHintGap());
+y = SurfWrapDesign(y, RGB(255, 220, 80), UiText(UiId::WModelScaleHostHint,
+	L"    普感与 AI 特感：骨骼构建时等比缩放（字段保持 1，避免模组局部拉伸）。玩家特感：写客户端 m_flModelScale + RecvProxy。不碰 V 模、生还者与碰撞盒。"), MenuHintGap());
+y += 6;
+for (int i = 0; i < WModelScaleMenuItemCount(); ++i) {
+	const WModelScaleMenuItem& item = kWModelScaleMenuItems[i];
+	const int digit = i + 1;
+	COLORREF color = cText;
+	switch (item.action) {
+	case WModelScaleMenuAction::ToggleEnabled:
+		swprintf_s(buf, 192, UiText(item.labelId, item.label), onoff(g_optWModelScale));
+		color = col(g_optWModelScale);
+		break;
+	case WModelScaleMenuAction::Si:
+		swprintf_s(buf, 192, UiText(item.labelId, item.label), g_optWModelScaleSi);
+		color = (g_wmsMenuSel == 1) ? cAdjust : cText;
+		break;
+	case WModelScaleMenuAction::Common:
+		swprintf_s(buf, 192, UiText(item.labelId, item.label), g_optWModelScaleCommon);
+		color = (g_wmsMenuSel == 2) ? cAdjust : cText;
+		break;
+	default:
+		buf[0] = L'\0';
+		color = cMuted;
+		break;
+	}
+	MenuRenumberItem(buf, _countof(buf), digit);
+	line(y, color, buf); y += lh;
+}
+footerNav();
+
+}
