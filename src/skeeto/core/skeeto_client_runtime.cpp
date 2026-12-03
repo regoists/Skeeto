@@ -124,6 +124,7 @@
 #include "skeeto_elim_persist.h"
 #include "skeeto_elim_hud_settings.h"
 #include "skeeto_clientux_settings.h"
+#include "skeeto_scan_outline_settings.h"
 #include "skeeto_listen_local_settings.h"
 #include "skeeto_career.h"
 #include "skeeto_workshop.h"
@@ -1633,25 +1634,11 @@ DWORD g_dissRagCleanNextAt = 0;
 // kDissRagCleanIntervalMs — see skeeto_render_effects.h
 int g_optClientDissolveType = 2;        // 0 Normal / 1 Electrical / 2 Electrical Light / 3 Core
 int g_optClientDissolveMs = 550;        // effect lifetime + timing scale basis
-static bool g_optCampaignTankPropOutline = false;
-static bool g_optCampaignWitchOutline = false;
-static bool g_optCampaignTankBodyOutline = false;
-static bool g_optLaserSightOutline = false;
-static bool g_optInteractScan = false;
+// campaign_*_outline* / interact_scan_* / client_alarm_car_glow_* → skeeto_scan_outline_settings.*
 static bool g_interactScanArm = false;
 static bool g_interactScanRelease = false;
-static int g_interactScanRadius = 2000;
-static int g_interactScanHoldSec = 6;
-static int g_interactScanColor = 3; // yellow
 static int g_interactScanSel = 0;
-static int g_campaignTankBodyColor = 5; // existing outline palette: red
-static int g_campaignTankPropColor = 4; // existing outline palette: orange
-static int g_campaignWitchColor = 7; // white
-static int g_campaignOutlineRange = 1500;
 static bool g_campaignOutlineRejected = false;
-static bool g_optAlarmCarGlow = false;            // SkeetoScript: armed prop_car_alarm outline (default off)
-static int g_optAlarmCarGlowRange = 2000;         // GlowRange; cycle 1000/1500/2000/2500/3000
-static int g_optAlarmCarGlowColor = 4;            // acid palette orange (~ref 33023)
 static bool g_alarmCarGlowRejected = false;       // glow native / resolve failed
 static bool g_alarmCarGlowApproxArmed = false;    // client RecvTable lacks m_bDisabled; glass proxy
 bool g_optClientPerf[kClientPerfGroupCount] = {}; // SkeetoScript Client Perf Presets; all default off
@@ -1823,30 +1810,12 @@ bool g_optParryBoomer = false;
 bool g_optParryWitch = false;
 bool g_optParrySkeet = true;
 bool g_optParryMeleeSkeet = true;
-static bool g_optSupplyScan = false;
-static bool g_optSupplyScanSound = true;
-static bool g_optSupplyScanFx = true;
-static bool g_optSupplyScanHud = true;
+// supply_scan_* settings → skeeto_scan_outline_settings.*
 static bool g_supplyScanHudLive = false;
-static bool g_supplyScanHudAbs = false;
-static int g_supplyScanHudAlign = 1;
-static int g_supplyScanHudOffX = 28;
-static int g_supplyScanHudOffY = 88;
-static int g_supplyScanHudFont = 16;
-static int g_supplyScanHudScale = 100;
 static int g_supplyScanHudKinds = 0;
-static int g_supplyScanRadius = 1600;
-static int g_supplyScanHoldSec = 5;
-static constexpr int kSupplyScanSlotMin = 32;
-static constexpr int kSupplyScanSlotMax = 512;
-static int g_supplyScanSlotLimit = 192;
-static constexpr int kSupplyScanKindCount = 46;
 static uint16_t g_supplyScanHudCount[kSupplyScanKindCount]{};
 static uint8_t g_supplyScanHudSeen[256]{};
-static unsigned long long g_supplyScanFilter = (1ull << kSupplyScanKindCount) - 1ull;
-static unsigned g_supplyScanCatGate = 0x1Fu;
 static int g_supplyScanFilterCat = -1;
-static int g_supplyScanColor[4] = { 0, 2, 3, 4 }; // health, ammo, throwables, weapons
 static int g_supplyScanSel = 1;
 static bool g_supplyScanRelease = false;
 static bool g_supplyScanArm = false;
@@ -3273,36 +3242,13 @@ void SaveSettings() {
 	// client_freecam* / script_fpb* via SkeetoSettingsSaveAll (freecam_fpb)
 	// client_corpse_dissolve* / no_corpse via SkeetoSettingsSaveAll (no_corpse)
 	// client_acid_outline* via SkeetoSettingsSaveAll (acid_outline)
+	// campaign_*_outline* / interact_scan_* / supply_scan_* / client_alarm_car_glow_* / laser_sight_outline via SkeetoSettingsSaveAll (scan_outline)
 	fprintf(f, "client_no_ground_corpses=%d\n", g_optClientNoGroundCorpses ? 1 : 0);
-	fprintf(f, "campaign_tank_prop_outline=%d\n", g_optCampaignTankPropOutline ? 1 : 0);
-	fprintf(f, "campaign_witch_outline=%d\n", g_optCampaignWitchOutline ? 1 : 0);
-	fprintf(f, "campaign_tank_body_outline=%d\n", g_optCampaignTankBodyOutline ? 1 : 0);
-	fprintf(f, "campaign_tank_body_outline_color=%d\n", g_campaignTankBodyColor);
-	fprintf(f, "campaign_tank_prop_outline_color=%d\n", g_campaignTankPropColor);
-	fprintf(f, "campaign_witch_outline_color=%d\n", g_campaignWitchColor);
-	fprintf(f, "campaign_outline_range=%d\n", g_campaignOutlineRange);
-	fprintf(f, "laser_sight_outline=%d\n", g_optLaserSightOutline ? 1 : 0);
-	fprintf(f, "interact_scan=%d\n", g_optInteractScan ? 1 : 0);
-	fprintf(f, "interact_scan_radius=%d\n", g_interactScanRadius);
-	fprintf(f, "interact_scan_hold=%d\n", g_interactScanHoldSec);
-	fprintf(f, "interact_scan_color=%d\n", g_interactScanColor);
-	fprintf(f, "client_alarm_car_glow=%d\n", g_optAlarmCarGlow ? 1 : 0);
-	fprintf(f, "client_alarm_car_glow_range=%d\n", g_optAlarmCarGlowRange);
-	fprintf(f, "client_alarm_car_glow_color=%d\n", g_optAlarmCarGlowColor);
 	fprintf(f, "client_perf_particles=%d\n", g_optClientPerf[0] ? 1 : 0);
 	fprintf(f, "client_perf_bones=%d\n", g_optClientPerf[1] ? 1 : 0);
 	fprintf(f, "client_perf_render=%d\n", g_optClientPerf[2] ? 1 : 0);
 	fprintf(f, "client_perf_sound=%d\n", g_optClientPerf[3] ? 1 : 0);
 	fprintf(f, "client_perf_listen_net=%d\n", g_optClientPerf[4] ? 1 : 0);
-	fprintf(f, "supply_scan=%d\nsupply_scan_sound=%d\nsupply_scan_fx=%d\nsupply_scan_radius=%d\nsupply_scan_seconds=%d\nsupply_scan_limit=%d\n",
-		g_optSupplyScan ? 1 : 0, g_optSupplyScanSound ? 1 : 0, g_optSupplyScanFx ? 1 : 0,
-		g_supplyScanRadius, g_supplyScanHoldSec, g_supplyScanSlotLimit);
-	fprintf(f, "supply_scan_kinds=%llx\nsupply_scan_cat=%u\n", g_supplyScanFilter, g_supplyScanCatGate & 0x1Fu);
-	fprintf(f, "supply_scan_hud=%d\nsupply_scan_hud_abs=%d\nsupply_scan_hud_align=%d\nsupply_scan_hud_offset_x=%d\nsupply_scan_hud_offset_y=%d\nsupply_scan_hud_font=%d\nsupply_scan_hud_scale=%d\n",
-		g_optSupplyScanHud ? 1 : 0, g_supplyScanHudAbs ? 1 : 0, g_supplyScanHudAlign,
-		g_supplyScanHudOffX, g_supplyScanHudOffY, g_supplyScanHudFont, g_supplyScanHudScale);
-	fprintf(f, "supply_scan_color=%d,%d,%d,%d\n",
-		g_supplyScanColor[0], g_supplyScanColor[1], g_supplyScanColor[2], g_supplyScanColor[3]);
 	// script_parry_* / ladder / jockey / gun_reverb via SkeetoSettingsSaveAll (script_extras)
 	// script_incap_roll / script_scorch via SkeetoSettingsSaveAll (no_corpse)
 	// gun_feel* via SkeetoSettingsSaveAll (screenfade)
@@ -3984,78 +3930,13 @@ static bool LoadSettingsClientUxLine(const char* line, bool* hadDirectorHud) {
 		return true;
 	}
 	// client_no_corpse* / corpse_dissolve* via SkeetoSettingsLoadDispatch (no_corpse)
-	if (sscanf(line, "campaign_tank_prop_outline=%d", &v) == 1) { g_optCampaignTankPropOutline = v != 0; return true; }
-	if (sscanf(line, "campaign_tank_body_outline=%d", &v) == 1) { g_optCampaignTankBodyOutline = v != 0; return true; }
-	if (sscanf(line, "campaign_tank_body_outline_color=%d", &v) == 1) { g_campaignTankBodyColor = AcidOutlineNormColor(v); return true; }
-	if (sscanf(line, "campaign_witch_outline=%d", &v) == 1) { g_optCampaignWitchOutline = v != 0; return true; }
-	if (sscanf(line, "campaign_tank_prop_outline_color=%d", &v) == 1) { g_campaignTankPropColor = AcidOutlineNormColor(v); return true; }
-	if (sscanf(line, "campaign_witch_outline_color=%d", &v) == 1) { g_campaignWitchColor = AcidOutlineNormColor(v); return true; }
-	if (sscanf(line, "campaign_outline_range=%d", &v) == 1) { g_campaignOutlineRange = v == 600 || v == 1000 || v == 2000 ? v : 1500; return true; }
-	if (sscanf(line, "laser_sight_outline=%d", &v) == 1) { g_optLaserSightOutline = v != 0; return true; }
-	if (sscanf(line, "interact_scan=%d", &v) == 1) { g_optInteractScan = v != 0; return true; }
-	if (sscanf(line, "interact_scan_radius=%d", &v) == 1) {
-		g_interactScanRadius = v < 400 ? 400 : v > 3200 ? 3200 : v;
-		return true;
-	}
-	if (sscanf(line, "interact_scan_hold=%d", &v) == 1) {
-		g_interactScanHoldSec = v < 1 ? 1 : v > 15 ? 15 : v;
-		return true;
-	}
-	if (sscanf(line, "interact_scan_color=%d", &v) == 1) {
-		g_interactScanColor = AcidOutlineNormColor(v);
-		return true;
-	}
-	if (sscanf(line, "client_alarm_car_glow=%d", &v) == 1) { g_optAlarmCarGlow = v != 0; return true; }
-	if (sscanf(line, "client_alarm_car_glow_range=%d", &v) == 1) {
-		g_optAlarmCarGlowRange = (v == 1000 || v == 1500 || v == 2500 || v == 3000) ? v : 2000;
-		return true;
-	}
-	if (sscanf(line, "client_alarm_car_glow_color=%d", &v) == 1) {
-		g_optAlarmCarGlowColor = AcidOutlineNormColor(v);
-		return true;
-	}
+	// campaign_*_outline* / interact_scan_* / supply_scan_* / client_alarm_car_glow_* / laser_sight_outline via SkeetoSettingsLoadDispatch (scan_outline)
 	if (sscanf(line, "client_perf_particles=%d", &v) == 1) { g_optClientPerf[0] = v != 0; return true; }
 	if (sscanf(line, "client_perf_bones=%d", &v) == 1) { g_optClientPerf[1] = v != 0; return true; }
 	if (sscanf(line, "client_perf_render=%d", &v) == 1) { g_optClientPerf[2] = v != 0; return true; }
 	if (sscanf(line, "client_perf_threads=%d", &v) == 1) { return true; } // leftover key, no longer applied
 	if (sscanf(line, "client_perf_sound=%d", &v) == 1) { g_optClientPerf[3] = v != 0; return true; }
 	if (sscanf(line, "client_perf_listen_net=%d", &v) == 1) { g_optClientPerf[4] = v != 0; return true; }
-	if (sscanf(line, "supply_scan=%d", &v) == 1) { g_optSupplyScan = v != 0; return true; }
-	if (sscanf(line, "supply_scan_sound=%d", &v) == 1) { g_optSupplyScanSound = v != 0; return true; }
-	if (sscanf(line, "supply_scan_fx=%d", &v) == 1) { g_optSupplyScanFx = v != 0; return true; }
-	if (sscanf(line, "supply_scan_radius=%d", &v) == 1) {
-		g_supplyScanRadius = v < 400 ? 400 : v > 3200 ? 3200 : v;
-		return true;
-	}
-	if (sscanf(line, "supply_scan_seconds=%d", &v) == 1) {
-		g_supplyScanHoldSec = v < 1 ? 1 : v > 15 ? 15 : v;
-		return true;
-	}
-	if (sscanf(line, "supply_scan_limit=%d", &v) == 1) {
-		g_supplyScanSlotLimit = v < kSupplyScanSlotMin ? kSupplyScanSlotMin : v > kSupplyScanSlotMax ? kSupplyScanSlotMax : v;
-		return true;
-	}
-	if (!strncmp(line, "supply_scan_kinds=", sizeof("supply_scan_kinds=") - 1)) {
-		g_supplyScanFilter = _strtoui64(line + (sizeof("supply_scan_kinds=") - 1), nullptr, 16)
-			& ((1ull << kSupplyScanKindCount) - 1ull);
-		return true;
-	}
-	if (sscanf(line, "supply_scan_hud_offset_x=%d", &v) == 1) { g_supplyScanHudOffX = v; return true; }
-	if (sscanf(line, "supply_scan_hud_offset_y=%d", &v) == 1) { g_supplyScanHudOffY = v; return true; }
-	if (sscanf(line, "supply_scan_hud_align=%d", &v) == 1) { g_supplyScanHudAlign = v; return true; }
-	if (sscanf(line, "supply_scan_hud_font=%d", &v) == 1) { g_supplyScanHudFont = v; return true; }
-	if (sscanf(line, "supply_scan_hud_scale=%d", &v) == 1) { g_supplyScanHudScale = v; return true; }
-	if (sscanf(line, "supply_scan_hud_abs=%d", &v) == 1) { g_supplyScanHudAbs = v != 0; return true; }
-	if (sscanf(line, "supply_scan_hud=%d", &v) == 1) { g_optSupplyScanHud = v != 0; return true; }
-	if (sscanf(line, "supply_scan_cat=%u", &g_supplyScanCatGate) == 1) {
-		g_supplyScanCatGate &= 0x1Fu;
-		return true;
-	}
-	if (sscanf(line, "supply_scan_color=%d,%d,%d,%d", &g_supplyScanColor[0], &g_supplyScanColor[1],
-		&g_supplyScanColor[2], &g_supplyScanColor[3]) == 4) {
-		for (int& color : g_supplyScanColor) color = AcidOutlineNormColor(color);
-		return true;
-	}
 	// script_parry_* / ladder / jockey / gun_reverb via SkeetoSettingsLoadDispatch (script_extras)
 	// script_incap_roll / script_scorch via SkeetoSettingsLoadDispatch (no_corpse)
 	// gun_feel* via SkeetoSettingsLoadDispatch (screenfade)

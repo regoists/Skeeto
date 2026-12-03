@@ -126,6 +126,7 @@
     <ClCompile Include="core\skeeto_elim_persist.cpp" />
     <ClCompile Include="core\skeeto_elim_hud_settings.cpp" />
     <ClCompile Include="core\skeeto_clientux_settings.cpp" />
+    <ClCompile Include="core\skeeto_scan_outline_settings.cpp" />
     <ClCompile Include="core\skeeto_listen_local_settings.cpp" />
     <ClCompile Include="core\skeeto_career.cpp" />
     <ClCompile Include="core\skeeto_workshop.cpp" />

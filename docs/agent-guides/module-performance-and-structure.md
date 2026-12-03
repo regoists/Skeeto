@@ -173,9 +173,9 @@ This table is the single maintained place for file responsibilities and search e
 | Build and sync | `src/skeeto/build.bat`, `src/skeeto/Skeeto.Native.proj` | `runtime/dll` |
 | Hit feedback and workshop asset catalog | `core/skeeto_client_runtime.cpp`, `core/skeeto_style.cpp/.h` | `Feedback*` / `AssembleSiFx` / `DlcCatalogRecovery*` |
 | Map chapter and names | `core/skeeto_hud.cpp`, `core/skeeto_mission.h` | `MapHudMission*` / `MapHudChapterCounts` |
-| Campaign danger outline, laser red-dot, and interactable-item scan | `core/skeeto_client_runtime.cpp` | `CampaignOutline*` / `InteractScan*` |
+| Campaign / interact / supply scan / alarm-car-glow / laser-sight-outline settings | `core/skeeto_scan_outline_settings.cpp/.h`（`scan_outline` 已登记；运行时与菜单仍留 `client_runtime`） | `SkeetoSettingsLoadDispatch` / `CampaignOutline*` / `InteractScan*` |
 | SkeetoScript extras (parry / ladder / jockey leap / gun reverb) | `core/skeeto_script_extras.cpp/.h` + `core/skeeto_script_extras_externs.h`（**已链真 TU**）；总线只挂接事件/菜单 | `ScriptExtras*` / `SkeetoOnLocalShotReverb` |
-| Attachment hide runtime / supply scan | `core/skeeto_client_runtime.cpp`（hide-back INI → `skeeto_clientux_settings.*`） | `ClientUxBackItems*` / `SupplyScan*` |
+| Attachment hide runtime / supply scan paint | `core/skeeto_client_runtime.cpp`（hide-back INI → `skeeto_clientux_settings.*`；supply_scan INI → `skeeto_scan_outline_settings.*`） | `ClientUxBackItems*` / `SupplyScan*` |
 | proxy / bus migration mechanics | `docs/agent-guides/proxy-decomposition.md`（迁出原则/禁止/暂缓；文件职责仍以本表为准） | satellite TUs via narrow bridge + `*_externs.h` |
 | Damage numbers, friendly-fire HUD, and chapter stats | `core/skeeto_client_runtime.cpp`, `core/skeeto_hud.cpp` | `ClientUxPaintDmgNums` / `DrainDamageEventQueue` |
 | Jockey skeet | `core/skeeto_client_runtime.cpp` | `VictimWasAirborne` |

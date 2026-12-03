@@ -23,16 +23,17 @@ def main():
     assert '// Campaign outline ownership begin' in source, 'campaign outline ownership is not implemented'
     assert 'g_campaignWitchPublished' not in source, 'Witch no longer needs an Event queue'
     assert 'g_campaignWitchStopped' not in source
-    assert 'static bool g_optCampaignTankPropOutline = false;' in source
+    settings = (ROOT / 'src/skeeto/core/skeeto_scan_outline_settings.cpp').read_text(encoding='utf-8')
+    assert 'bool g_optCampaignTankPropOutline = false;' in settings
     assert 'm_hasTankGlow' in source
     assert 'g_optCampaignTankPropOutline && tankPresent' in source
     assert 'CampaignAlarmModelPath' not in source
     assert 'g_campaignAlarmModels' not in source
-    assert 'static bool g_optCampaignWitchOutline = false;' in source
-    assert 'static bool g_optCampaignTankBodyOutline = false;' in source
+    assert 'bool g_optCampaignWitchOutline = false;' in settings
+    assert 'bool g_optCampaignTankBodyOutline = false;' in settings
     assert 'refresh(g_campaignTanks, campaign && g_optCampaignTankBodyOutline' in source
-    assert 'static bool g_optLaserSightOutline = false;' in source
-    assert 'static bool g_optInteractScan = false;' in source
+    assert 'bool g_optLaserSightOutline = false;' in settings
+    assert 'bool g_optInteractScan = false;' in settings
     assert 'kCampaignLaserCap = 8' in source
     assert 'kCampaignLaserRange' not in source
     assert 'kInteractScanCap = 96' in source
