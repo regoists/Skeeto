@@ -13,12 +13,22 @@ ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "src/skeeto/core"
 MENU = CORE / "menu"
 HUD = CORE / "hud"
+CLIENTUX = CORE / "clientux"
+VIEW = CORE / "view"
+KILLFEED = CORE / "killfeed"
+TAB = CORE / "tab"
+NATIVEUI = CORE / "nativeui"
 OUTPUT = MENU / "skeeto_menu_catalog.generated.inc"
+_CORE_SEARCH_BASES = (CORE, MENU, HUD, CLIENTUX, VIEW, KILLFEED, TAB, NATIVEUI)
 
 
 def resolve_core_asset(name: str) -> Path:
     """Locate a flat core artifact after Phase G domain subdirs."""
-    for base in (CORE, MENU, HUD):
+    if "/" in name or "\\" in name:
+        sub = CORE / name.replace("\\", "/")
+        if sub.exists():
+            return sub
+    for base in _CORE_SEARCH_BASES:
         path = base / name
         if path.exists():
             return path
@@ -411,11 +421,15 @@ def flatten_proxy_source():
         "skeeto_shared_data.h",
         "menu/skeeto_menu_shell_pages.h",
     ):
-        path = CORE / extra
+        path = resolve_core_asset(extra)
         if path.exists():
             chunks.append(expand(path))
     menu_headers = sorted(
-        {p.name: p for p in list(CORE.glob("skeeto_*_menu.h")) + list(MENU.glob("skeeto_*_menu.h"))}.values(),
+        {
+            p.name: p
+            for base in (CORE, MENU, NATIVEUI)
+            for p in base.glob("skeeto_*_menu.h")
+        }.values(),
         key=lambda p: p.name,
     )
     for menu_header in menu_headers:
@@ -423,7 +437,11 @@ def flatten_proxy_source():
             continue
         chunks.append(menu_header.read_text(encoding="utf-8-sig"))
     menu_cpps = sorted(
-        {p.name: p for p in list(CORE.glob("skeeto_*_menu.cpp")) + list(MENU.glob("skeeto_*_menu.cpp"))}.values(),
+        {
+            p.name: p
+            for base in (CORE, MENU, NATIVEUI)
+            for p in base.glob("skeeto_*_menu.cpp")
+        }.values(),
         key=lambda p: p.name,
     )
     for menu_cpp in menu_cpps:
@@ -586,7 +604,7 @@ def build():
                 sub,row=divmod(content,9);row += 1
             add(page,sub,row,ident,zh,hint,action,target,True)
     # Native chat and console share one target-filtered source table.
-    native = (CORE/'skeeto_nativeui_menu.h').read_text(encoding='utf-8-sig')
+    native = resolve_core_asset('skeeto_nativeui_menu.h').read_text(encoding='utf-8-sig')
     for target,page_name in enumerate(('kMenuPageChatUi','kMenuPageConsoleUi')):
         index=0
         for item in array_rows(native,'kNativeUiMenuItems'):
