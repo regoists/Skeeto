@@ -306,6 +306,7 @@ void TeamHudDrawWepIconLetterbox(int x, int y, int w, int h, int kind, const cha
 void TeamHudSetIconAlpha(int a); // 0..255; blit uses this until reset (default 255)
 void TeamHudSetIconMirror(bool on); // horizontal flip for icon blits until reset (default off)
 bool TeamHudIsGun(int k);
+bool TeamHudIsPrimary(int k);
 int TeamHudGunMaxClipKind(int kind);
 const wchar_t* TeamHudPlayerSlotLabel(int slot);
 void TeamHudMatFlush();
@@ -469,6 +470,7 @@ int TeamHudResolveAvatarProp(void* e, int rawProp, const PlayerInfo* playerInfo)
 bool TeamHudEntQualifies(int entIdx, void* e, int* outProp);
 void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLocal, bool refreshName);
 void TeamHudReadWepsCached(void* e, int entIdx, TeamHudSlot* s, DWORD maxAgeMs);
+void TeamHudReadWeps(void* e, TeamHudSlot* s);
 bool TeamHudFullReady(bool menuPreview);
 int SktAnimatingStudioHdrOff();
 int TeamHudBindFace(int ch, bool incap);
