@@ -28,7 +28,7 @@ This updates `packages/Skeeto-dev/` only.
 
 When editing in-package docs, read the file in `packages/Skeeto-dev/` and edit it there. Do not regenerate a tutorial from Markdown or templates. New in-package docs start in `packages/Skeeto-dev/`. Binaries come from source and `build.bat`.
 
-本地 `cmd /c src\skeeto\build.bat` 通过 `Skeeto.Native.proj` 构建 MSVC x86 Release。缓存助手先构建，核心 DLL 把该次产物嵌入资源，WinINet 根据系统 x86 DLL 生成导出。完成三个目标后，原入口继续刷新开发包并调用维护事务。
+本地 `cmd /c src\skeeto\build.bat` 通过 `Skeeto.Native.proj` 构建 MSVC x86 Release。缓存助手先构建，核心 DLL 把该次产物嵌入资源，WinINet 根据系统 x86 DLL 生成导出。安装向导由独立目标构建。随后原入口刷新开发包并调用维护事务。
 
 `python tools/test_incremental_build.py` 在临时目录检出当前提交，验证冷构建、无改动重建、单源文件、共享头、缓存助手资源和隔离部署。使用 `--index` 检查已暂存的源码。本机验证耗时为冷构建 40.80 秒、空重建 3.90 秒、单源文件 4.80 秒、共享头 18.91 秒、缓存助手 4.49 秒，均包含开发包同步。
 
@@ -46,10 +46,11 @@ The cache host is built and embedded in the DLL as RCDATA. The installer does no
 
 ## Installer layout
 
-- Package root holds only the interactive entry `Setup_安装 维护 卸载.bat`.
+- Open `Skeeto Setup.exe` from the extracted package to install, repair, uninstall, or clean up. The wizard passes the selected game folder to `Skeeto/Maintain.ps1`.
+- For scripted maintenance, invoke `Skeeto/Maintain.ps1` with its mode and game directory.
 - Scripts, docs, and the full DIY set live under `Skeeto/`.
 - In-package paths use short English, except names that already-published old pumps read at fixed locations (core, version, marker, updater, and changelog at package root).
-- The installer UI is Chinese on Chinese locales and English otherwise (`-Language zh/en` overrides).
+- The wizard uses Chinese on Chinese locales and English otherwise. The maintenance command line accepts `-Language zh/en`.
 
 Every installer includes the full `Skeeto/DIY/Agent Skills/skeeto-hit-feedback/` tree (keep the original path when maintaining an older package). Repository source for that Skill is `.agents/skills/skeeto-hit-feedback/`; the packaged copy is under `packages/Skeeto-dev/`. If `tools/sync_skeeto_user_skills.py` would overwrite packaged Skill docs with repository copies, merge into the development-package copy first. Packaged Skills must run without a development workspace. Needed validation scripts may ship; optional agent UI metadata need not. User-package Skill references may be folded into `SKILL.md`.
 

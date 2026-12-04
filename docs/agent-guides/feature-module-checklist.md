@@ -18,6 +18,7 @@
 | 开关 | 新主动功能默认关；`Wanted()` 为假时无专用热路径工作 |
 | 对外头 | 窄 API 或 `*_externs.h`；`*_bus_externs.h` 仅总线调度所需 |
 | 宿主 | `bus` 只加 Hook/Paint/Event 调用点，不扩大 `host.h` scar |
+| 编译登记 | `core/**/*.cpp` 由 `python tools/generate_core_sources.py` 写入 `Skeeto.Core.vcxproj` 的 `ClCompile`（`build.bat` 编译前会跑同一脚本）。`packages/Skeeto/source` 是精选 copy，新模块默认不加入 |
 
 ## 禁止
 

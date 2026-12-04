@@ -17,7 +17,7 @@ Project Skill: `.agents/skills/skeeto-handoff/SKILL.md`, invoked as `$skeeto-han
 
 ## Current sources of truth and directory boundaries
 
-- The shared source of truth for source code is `src/skeeto/`; main integration code lives in `src/skeeto/core/skeeto_proxy.cpp`. Module file responsibilities are in the module map.
+- The shared source of truth for source code is `src/skeeto/`; main integration code lives in `src/skeeto/core/bus/skeeto_proxy.cpp`. Module file responsibilities are in the module map.
 - `packages/Skeeto/source/` is a build sync mirror; do not edit it directly. `runtime/dll/` stores the core only and does not generate Necola alias copies; `runtime/bootstrap/` stores the Steam entry. Current development uses `bin/wininet.dll -> skeeto.dll`, deployed through maintenance transactions; keep the real Necola and do not write the core over the real Necola binary. Do not write machine absolute paths into shared files.
 - Root `VERSION.txt` is the source of truth for the version number; generated headers are updated by the build scripts.
 - User settings live in the game-root `skeeto_setting.ini`. 
@@ -32,6 +32,7 @@ The repository tracks only `docs/START_HERE.txt` and `docs/agent-guides/`. Other
 | --- | --- |
 | Project rules, task routing, high-risk boundaries | `AGENTS.md` |
 | Source file responsibilities, hot paths, module wiring | `docs/agent-guides/module-performance-and-structure.md`; read budgets and historical evidence via map links as needed |
+| Domain layout and new-module placement | `src/skeeto/core/DOMAIN_LAYOUT.md`, `docs/agent-guides/feature-module-checklist.md` |
 | Menu layout, input, and ini conventions | `docs/agent-guides/menu-and-settings.md` |
 | Installer packages, release, updates, and Git authorization | `docs/agent-guides/release-and-updates.md` |
 | Source/L4D2 binaries, ABI, and disproven paths | `docs/agent-guides/reverse-engineering-and-disproven-paths.md` |
