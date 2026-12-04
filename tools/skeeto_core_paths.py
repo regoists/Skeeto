@@ -9,20 +9,35 @@ CORE = ROOT / "src/skeeto/core"
 PLUGIN_SDK_INCLUDE = ROOT / "src/skeeto/plugin_sdk/include"
 
 
+def locate(name: str, core: Path | None = None) -> Path:
+    """Return the path to a core source/header by basename or core-relative path.
+
+    `core` overrides the search root for a checkout that is not this repo.
+    """
+    if core is None:
+        return _locate_cached(name)
+    return _locate_in(name, Path(core))
+
+
 @lru_cache(maxsize=None)
-def locate(name: str) -> Path:
-    """Return the path to a core source/header by basename or core-relative path."""
+def _locate_cached(name: str) -> Path:
+    return _locate_in(name, CORE)
+
+
+def _locate_in(name: str, base: Path) -> Path:
     normalized = name.replace("\\", "/")
     if "/" in normalized:
-        direct = CORE / normalized
+        direct = base / normalized
         if direct.is_file():
             return direct
-    direct = CORE / name
+    direct = base / name
     if direct.is_file():
         return direct
-    matches = sorted(CORE.rglob(name))
+    matches = sorted(path for path in base.rglob(name) if path.is_file())
     if len(matches) > 1:
-        raise FileNotFoundError(f"ambiguous core basename {name!r}: {[m.relative_to(CORE).as_posix() for m in matches]}")
+        raise FileNotFoundError(
+            f"ambiguous core basename {name!r}: {[m.relative_to(base).as_posix() for m in matches]}"
+        )
     if matches:
         return matches[0]
     return direct

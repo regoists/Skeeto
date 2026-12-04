@@ -10,6 +10,8 @@ import zipfile
 
 import pefile
 
+from skeeto_core_paths import locate
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = Path("src/skeeto")
@@ -79,7 +81,10 @@ def verify_images(root):
 
 
 def verify_source_mirror(root):
-    # These modules once compiled through headers or includes in the host.
+    # Flat package copies of modules that used to be reached through host includes.
+    # locate() finds the domain path; the mirror stays a curated flat subset.
+    core = root / SOURCE / "core"
+    mirror_root = root / "packages/Skeeto/source"
     for name in (
         "skeeto_mainui_home_view.cpp", "skeeto_mainui_home_view.h",
         "skeeto_mainui_layout.cpp", "skeeto_mainui_layout_model.cpp",
@@ -89,10 +94,11 @@ def verify_source_mirror(root):
         "skeeto_mainui_slot_paint.cpp", "skeeto_mainui_slot_paint.h",
         "skeeto_nativeui_runtime.cpp", "skeeto_native_chat.cpp", "skeeto_native_chat.h",
     ):
-        source = root / SOURCE / "core" / name
-        if source.exists():
-            mirror = root / "packages/Skeeto/source" / name
-            assert mirror.read_bytes() == source.read_bytes(), f"outdated source mirror: {name}"
+        source = locate(name, core)
+        assert source.is_file(), f"source mirror name has no domain path: {name}"
+        mirror = mirror_root / name
+        assert mirror.is_file(), f"missing source mirror: {name}"
+        assert mirror.read_bytes() == source.read_bytes(), f"outdated source mirror: {name}"
 
 
 def main():

@@ -41,10 +41,14 @@ if defined SKEETO_GAME_ROOT set "GAME_ROOT=%SKEETO_GAME_ROOT%"
 if not exist "%ROOT%packages\Skeeto\dll" mkdir "%ROOT%packages\Skeeto\dll"
 if not exist "%ROOT%packages\Skeeto\source" mkdir "%ROOT%packages\Skeeto\source"
 
+python "%ROOT%tools\generate_core_sources.py"
+if errorlevel 1 exit /b 1
 "%VSINSTALL%\MSBuild\Current\Bin\MSBuild.exe" "%~dp0Skeeto.Native.proj" /nologo /verbosity:minimal
 if errorlevel 1 exit /b 1
 
 copy /y "%OUT%" "%OUTPKG%" >nul
+rem skeeto-source-mirror:begin
+rem Curated package mirror. Not every core cpp. New modules stay out of this block.
 copy /y "%~dp0skeeto_resources.rc" "%ROOT%packages\Skeeto\source\skeeto_resources.rc" >nul
 copy /y "%~dp0core\platform\skeeto_cache_offload.cpp" "%ROOT%packages\Skeeto\source\skeeto_cache_offload.cpp" >nul
 copy /y "%~dp0core\platform\skeeto_cache_offload.h" "%ROOT%packages\Skeeto\source\skeeto_cache_offload.h" >nul
@@ -103,9 +107,10 @@ for %%F in (skeeto_escui_layout.h skeeto_escui_io.h skeeto_escui_editor.h skeeto
 copy /y "%~dp0core\menu\shell\skeeto_menu_params.h" "%ROOT%packages\Skeeto\source\skeeto_menu_params.h" >nul
 for %%F in (skeeto_menu_discovery.h skeeto_menu_discovery_host.h skeeto_menu_discovery_descriptions.h skeeto_menu_catalog.generated.inc) do copy /y "%~dp0core\menu\shell\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
 copy /y "%~dp0core\shared\skeeto_ui_text.h" "%ROOT%packages\Skeeto\source\skeeto_ui_text.h" >nul
-copy /y "%~dp0core\skeeto_tps_aim_aac.h" "%ROOT%packages\Skeeto\source\skeeto_tps_aim_aac.h" >nul
+copy /y "%~dp0core\view\skeeto_tps_aim_aac.h" "%ROOT%packages\Skeeto\source\skeeto_tps_aim_aac.h" >nul
 copy /y "%~dp0core\shared\skeeto_ui_en.inc" "%ROOT%packages\Skeeto\source\skeeto_ui_en.inc" >nul
 for %%F in (skeeto_bootstrap_abi.h skeeto_bootstrap_common.h skeeto_bootstrap_runtime.h skeeto_bootstrap_pe.h) do copy /y "%~dp0core\shared\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
+rem skeeto-source-mirror:end
 python "%ROOT%tools\package_bootstrap_migration.py"
 if errorlevel 1 exit /b 1
 echo Built %OUT%
