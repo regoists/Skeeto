@@ -66,9 +66,7 @@ void SkCmd_AcidOutlineToggle(int* cmd) {
 		ConEcho("usage: skeeto_acid_outline_toggle [0|1]");
 		return;
 	}
-	if (value != g_optClientAcidOutline) {
-		g_optClientAcidOutline = value;
-		ClientUxAcidOutlineClear();
+	if (AcidOutlineSetEnabled(value)) {
 		g_settingsDirty = true;
 		g_settingsSaveAt = GetTickCount() + 400u;
 		MenuMarkDirty();

@@ -88,6 +88,13 @@ void ClientUxAcidOutlineClear() {
 	g_acidOutlineDiscoverCursor = 1;
 }
 
+bool AcidOutlineSetEnabled(bool on) {
+	if (g_optClientAcidOutline == on) return false;
+	g_optClientAcidOutline = on;
+	if (!on) ClientUxAcidOutlineClear();
+	return true;
+}
+
 int AcidOutlineNormRadius(int r) {
 	int best = kAcidOutlineRadii[1], bestD = 1 << 30;
 	for (int i = 0; i < kAcidOutlineRadiiN; ++i) {

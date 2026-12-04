@@ -203,6 +203,7 @@
 #include "clientux/combat/skeeto_si_health.h"
 
 #include "menu/shell/skeeto_menu_page.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #include "hud/satellite/skeeto_clock_hud.h"
 #include "hud/satellite/skeeto_memory_hud.h"
 #include "hud/satellite/skeeto_netgraph_hud.h"
@@ -561,155 +562,12 @@ bool NeedGunHitAttribution() {
 static bool NeedHealthProxyWork() {
 	return HitModeSiAllowed() || WorldNoticeAirborneTrackingWanted();
 }
-// Menu: 0 root, 1 hit-feedback, 2 unused (hitch page removed 2026-09-19), 3 crosshair hub, 4 menu style,
-// 5 elim HUD, 6 elim lines, 7 other, 8 local-listen, 9 battle/visual assistance, 10 char pick,
-// 11 custom HUD hub, 12 clock, 13 speed, 14 timer, 15 team, 16 hide vanilla,
-// 17 director, 18 static xhair, 19 ring xhair, 20 tex xhair, 21 extra ammo HUD
-static constexpr int kMenuPageRoot = 0;
-static constexpr int kMenuPageHitFeedback = 1;
-static constexpr int kMenuPageLegacyRedirect = 2;
-static constexpr int kMenuPageCrosshairHub = 3;
-static constexpr int kMenuPageMenuStyle = 4;
-static constexpr int kMenuPageElimHud = 5;
-static constexpr int kMenuPageElimLines = 6;
-static constexpr int kMenuPageHelpDebug = 7;
-static constexpr int kMenuPageLocalListen = 8;
-static constexpr int kMenuPageCombatVisual = 9;
-static constexpr int kMenuPageLocalCharacterHub = 10;
-static constexpr int kMenuPageCustomHudHub = 11;
-static constexpr int kMenuPageWorldClock = 12;
-static constexpr int kMenuPageSpeed = 13;
-static constexpr int kMenuPageRoundTimer = 14;
-static constexpr int kMenuPageTeamHealth = 15;
-static constexpr int kMenuPageHideVanillaHud = 16;
-static constexpr int kMenuPageDirectorHud = 17;
-static constexpr int kMenuPageStaticCrosshair = 18;
-static constexpr int kMenuPageRingCrosshair = 19;
-static constexpr int kMenuPageTextureCrosshair = 20;
-static constexpr int kMenuPageExtraAmmoHud = 21;
-static constexpr int kMenuPageMapProgressHud = 22;
-static constexpr int kMenuPageControlHud = 23;
-static constexpr int kMenuPageRescueProgressHud = 24;
-static constexpr int kMenuPageEmsHud = 26;
-static constexpr int kMenuPageAdrenalineHud = 27;
-static constexpr int kMenuPageShoveHud = 28;
-static constexpr int kMenuPageFireGateHud = 29;
-static constexpr int kMenuPageHazardHud = 30;
-static constexpr int kMenuPageFinaleHud = 32;
-static constexpr int kMenuItemsPerPage = 9;
-static constexpr int MenuPageCountForItems(int itemCount) {
-	return itemCount > 0 ? (itemCount + kMenuItemsPerPage - 1) / kMenuItemsPerPage : 1;
-}
+// Menu page IDs: single source menu/shell/skeeto_menu_pages.h
 int g_menuPage = 0;
 int g_menuPagePrev = -1;
-static constexpr int kMenuPageSkeetoScript = 31; // SkeetoScript（原 nut 视听四项）
-static constexpr int kMenuPageTankSpawnNotice = 33;
-static constexpr int kMenuPageKillStreakHud = 36;
-static constexpr int kMenuPageSurvivorGlow = 37;
-static constexpr int kMenuPageSpotlightVision = 38;
-static constexpr int kMenuPageNetGraphHud = 39;
-static constexpr int kMenuPageDirectorPhaseHud = 41;
-static constexpr int kMenuPageBackgroundEngine = 42;
-static constexpr int kMenuPageInfectedHp = 43;
-static constexpr int kMenuPageThrowNoticeHud = 44;
-static constexpr int kMenuPageForceCvar = 45;
-static constexpr int kMenuPageColorCorrection = 46;
-static constexpr int kMenuPageBotNames = 47;
-static constexpr int kMenuPageBotNameEdit = 48;
-static constexpr int kMenuPageMemoryHud = 49;
-static constexpr int kMenuPageSiPresenceHud = 50;
-static constexpr int kMenuPageStaggerHud = 51;
-static constexpr int kMenuPageCareerArchive = 53;
-static constexpr int kMenuPageTankRockNotice = 54;
-static constexpr int kMenuPageLocalDebugCvars = 55;
-static constexpr int kMenuPageSilentSi = 56;
-static constexpr int kMenuPageDspLock = 57;
-static constexpr int kMenuPageSiWarningHud = 58;
-static constexpr int kMenuPageVoiceHud = 59;
-	static constexpr int kMenuPageKillFeed = 61;
-	static constexpr int kMenuPageCfgOverride = 62;
-	static constexpr int kMenuPageMateLast = 63;
-	static constexpr int kMenuPageMateLow = 64;
-	static constexpr int kMenuPageMateSave = 65;
-	static constexpr int kMenuPageInteractHud = 66;   // 40 is kMenuPageItemHud (skeeto_hud.h)
-	static constexpr int kMenuPageHoldSemiSetup = 67; // 按住连发的子页（频率档位与风险提示）
-	static constexpr int kMenuPageShotgunReload = 68; // 霰弹枪自动换弹子页（单喷/连喷各一个开关）
-	static constexpr int kMenuPageXhairThirdPerson = 69; // 第三人称准星子页（样式/颜色/大小）
-	static constexpr int kMenuPageSoundVolume = 70; // Skeeto Audio Mixer（主菜单）
-	static constexpr int kMenuPageDissolveSetup = 71; // 尸体粒子消散设置（类型/时长）
-static constexpr int kMenuPageAcidOutlineSetup = 77; // 口水酸液范围估算轮廓设置（开关/半径/线宽）; was 72 = kMenuPageAmmoGfxHud collision
-static constexpr int kMenuPageClientDmgNum = 73; // damage-number subpage (toggle + crit thresh)
-static constexpr int kMenuPageTongueCutHud = 79; // 砍舌提示 HUD 设置页（开关在 SkeetoScript 第 2 页 [3]）
-static constexpr int kMenuPageTabBoard = 80; // TAB 计分面板 HUD 设置页（入口在自定义 HUD 第 5 页 [7]）
-static constexpr int kMenuPageChapStats = 81; // 章节结算面板 HUD 设置页（入口在自定义 HUD 第 5 页 [8]）
-static constexpr int kMenuPageTabBoardStyle = 82; // TAB 计分面板 · 面板样式（入口 kMenuPageTabBoard [3]）
-static constexpr int kMenuPageChapStatsStyle = 83; // 章节结算面板 · 面板样式（入口 kMenuPageChapStats [5]）
-static constexpr int kMenuPageLocalCharacterPick = 92; // 本地服人物切换子页（选择角色）
-static constexpr int kMenuPageChapStatsScoreHud = 93; // 章节评分变化 HUD 设置与位置调整
-static constexpr int kMenuPageChapStatsSize = 94; // 章节面板大小与分辨率自适应
-static constexpr int kMenuPageChapStatsDisplay = 95; // 章节面板显示人数与过图显示
-static constexpr int kMenuPageSafeMusic = 96;
-static constexpr int kMenuPageSafeMusicList = 97;
-static constexpr int kMenuPageLastMusic = 104;
-static constexpr int kMenuPageNavigation = 84;
-static constexpr int kMenuPageRouteProgressHud = 78;
-static constexpr int kMenuPageNavDisplay = 85;
-static constexpr int kMenuPageNavRoute = 86;
-static constexpr int kMenuPageNavSupplies = 87;
-static constexpr int kMenuPageNavWeapons = 88;
-static constexpr int kMenuPageClientConvenience = 90; // 缺陷修复与功能便利
-static constexpr int kMenuPageDisclaimer = 91; // 帮助与调试：免责说明（只读）
-static constexpr int kMenuPageOverlayHud = 98; // 试验性透明叠加层 HUD 设置
-static constexpr int kMenuPageOverlayAmmo = 99;
-static constexpr int kMenuPageOverlayReload = 100;
-static constexpr int kMenuPageOverlayFireGate = 101;
-static constexpr int kMenuPageWorldNamesColor = 102;
-static constexpr int kMenuPageMainMenuUi = 103;
-static constexpr int kMenuPageEscMenuUi = 128;
-static constexpr int kMenuPageGameUi = 129;
-static constexpr int kMenuPageChatUi = 131;
-static constexpr int kMenuPageConsoleUi = 132;
-static constexpr int kMenuPageChatUiPosition = 133;
-static constexpr int kMenuPagePluginPlatform = 134;
-static constexpr int kMenuPagePluginPage = 135;
-static constexpr int kMenuPageSearch = 136;
-static constexpr int kMenuPageViewRollSetup = 139; // 视角倾斜设置（开关/角度/侧移阈值）
-static constexpr int kMenuPageSupplyScan = 140; // 物资扫描（SkeetoScript）
-static constexpr int kMenuPageSupplyScanFilter = 141; // 物资扫描品类过滤
-static constexpr int kMenuPageLocalBug = 142; // 本地服 Bug 点工具
-static constexpr int kMenuPageLocalDirector = 143; // 本地服完整导演面板
-static constexpr int kMenuPageSupplyScanHud = 144; // 物资扫描结果 HUD
-static constexpr int kMenuPageInteractScan = 145; // 可交互物品扫描（战斗增强）
-static constexpr int kMenuPageAlarmCarGlow = 147; // 警报车武装描边（SkeetoScript）
-static constexpr int kMenuPageClientPerf = 148; // 客户端性能预设（SkeetoScript）
-// New menu pages take this value, then bump it. Do not hand-pick gaps.
-static constexpr int kMenuPageClearDecals = 149; // 自动清理弹孔血迹设置（防闪退子页）
-static constexpr int kMenuPageWModelScale = 150; // W模缩放设置（客户端便利子页）
-static constexpr int kMenuPageWorldTankPredict = 151; // Tank 行为预测（世界 HUD）
-static constexpr int kMenuPageFreeCam = 152; // 自由镜头（战斗增强与视听优化）
-static constexpr int kMenuPageFpb = 153; // 更好的第一人称身体（SkeetoScript）
-static constexpr int kMenuPageFpbDynamic = 154; // FPB 动态锚点 / MOD 校准
-static constexpr int kMenuPageFpbPos = 155; // FPB 模型位置
-static constexpr int kMenuPageFpbDiag = 156; // FPB 运行诊断
-static constexpr int kMenuPageIdNext = 157;
-static constexpr int kMenuPageCrashGuard = 113;
-static constexpr int kMenuPageCacheOffload = 114;
-static constexpr int kMenuPageFastLoad = 124;
-static constexpr int kMenuPageFastLoadExperiments = 130;
-static constexpr int kMenuPageCampaignOutline = 125;
-static constexpr int kMenuPageParryFlash = 126;
-static constexpr int kMenuPageGunFeel = 127;
-static constexpr int kMenuPageTpsAim = 115;
-static constexpr int kMenuPageSupplyRadar = 116;
-static constexpr int kMenuPageSupplyRadarItems = 117;
-static constexpr int kMenuPageSupplyRadarLayout = 118;
-static constexpr int kMenuPageThrowLand = 119;
-static constexpr int kMenuPageNecolaStartup = 120;
-static constexpr int kMenuPageViewModel = 121;
-static constexpr int kMenuPageBackItems = 122;
-// Compile-time audit: every kMenuPage* id must be unique (2026-09-25: AcidOutline=72
-// collided with AmmoGfxHud=72 and the ammo page won both paint and key dispatch).
-// Add new kMenuPage* constants here when you create them.
+// Compile-time audit: every kMenuPage* id from skeeto_menu_pages.h must be unique
+// (2026-09-25: AcidOutline=72 collided with AmmoGfxHud=72). Add new page IDs only in
+// menu/shell/skeeto_menu_pages.h (use kMenuPageIdNext, then bump it); keep this audit in sync.
 static constexpr int kMenuPageIdAudit[] = {
 	kMenuPageRoot,
 	kMenuPageHitFeedback,

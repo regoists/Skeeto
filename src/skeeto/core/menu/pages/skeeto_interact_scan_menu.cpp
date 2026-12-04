@@ -171,8 +171,7 @@ bool ClientUxScanMenuKey(int digit) {
 		if (!item) return true;
 		switch (item->action) {
 		case AcidOutlineMenuAction::Toggle:
-			g_optClientAcidOutline = !g_optClientAcidOutline;
-			if (!g_optClientAcidOutline) ClientUxAcidOutlineClear();
+			AcidOutlineSetEnabled(!g_optClientAcidOutline);
 			Log("menu: clientAcidOutline=%d", g_optClientAcidOutline ? 1 : 0);
 			SaveSettings();
 			EngClientCmd("play buttons/button14");
