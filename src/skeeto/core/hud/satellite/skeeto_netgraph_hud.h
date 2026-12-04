@@ -5,6 +5,7 @@
 #include <Windows.h>
 
 void ClampNetGraphHud();
+void NetGraphSettingsLoadEnd();
 void NetGraphHudPaint();
 void NetGraphHudNudgeScreen(int dx, int dy);
 void NetGraphHudInvalidateFont();

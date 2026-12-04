@@ -41,6 +41,14 @@ void ClampNetGraphHud() {
 	g_netGraphHudScale = HudClampScale(g_netGraphHudScale);
 }
 
+// After ini keys are applied: derive layout font from the loaded face size.
+// Host only calls this; do not re-clamp NetGraph fields in bus.
+void NetGraphSettingsLoadEnd() {
+	ClampNetGraphHud();
+	g_netGraphHudLayoutFont = g_netGraphHudFont;
+	HudClampFont(&g_netGraphHudLayoutFont);
+}
+
 void NetGraphHudInvalidateFont() {
 	g_netGraphHudFontId = 0;
 	g_netGraphHudFontTall = 0;
@@ -357,6 +365,7 @@ void NetGraphSettingsResetDefaults() {
 	g_netGraphHudOffY = 72;
 	g_netGraphHudFont = 18;
 	g_netGraphHudScale = 100;
+	g_netGraphHudLayoutFont = 18;
 	NetGraphHudClearSample();
 }
 

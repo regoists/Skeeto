@@ -2518,7 +2518,7 @@ static void LoadSettings() {
 	SatelliteHudSettingsLoadEnd();
 	ElimHudSettingsLoadEnd();
 	ClampClockHud();
-	ClampNetGraphHud();
+	NetGraphSettingsLoadEnd();
 	ClampSiWarningHud();
 	ClampTongueCutHud();
 	ClampMemoryHud();
@@ -2552,7 +2552,6 @@ static void LoadSettings() {
 	if (g_survivorGlowBlurPct < 50) g_survivorGlowBlurPct = 50;
 	if (g_survivorGlowBlurPct > 200) g_survivorGlowBlurPct = 200;
 	g_clockScale = HudClampScale(g_clockScale);
-	g_netGraphHudScale = HudClampScale(g_netGraphHudScale);
 	g_memoryHudScale = HudClampScale(g_memoryHudScale);
 	g_siPresenceHudScale = HudClampScale(g_siPresenceHudScale);
 	g_ammoHudScale = HudClampScale(g_ammoHudScale);
@@ -2569,12 +2568,10 @@ static void LoadSettings() {
 	g_dirHudScale = HudClampScale(g_dirHudScale);
 	HudClampFont(&g_dirHudFont);
 	if (!g_clockHudSawLayoutFont) g_clockLayoutFont = g_clockFont;
-	g_netGraphHudLayoutFont = g_netGraphHudFont;
 	g_memoryHudLayoutFont = g_memoryHudFont;
 	g_siPresenceHudLayoutFont = g_siPresenceHudFont;
 	TankNoticeSettingsLoadEnd();
 	HudClampFont(&g_clockLayoutFont);
-	HudClampFont(&g_netGraphHudLayoutFont);
 	HudClampFont(&g_memoryHudLayoutFont);
 	HudClampFont(&g_siPresenceHudLayoutFont);
 	HudClampFont(&g_revHudLayoutFont);
