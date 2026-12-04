@@ -62,7 +62,7 @@ Phase G 已完成 `ui_main/`、`ui_esc/`、`navigation/`、`bus/` 等域迁入�
 | `DOMAIN_LAYOUT.md` | 本索引 |
 | `skeeto_version.generated.h` | 构建生成版本头 |
 
-一次性成熟化 wave 提取脚本已迁至 `archive/tools/maturity-wave-scripts/`；日常工具仍留在 `tools/`（如 `skeeto_core_paths.py`、`generate_menu_discovery.py`、`generate_core_sources.py`）。离线工具用 `skeeto_core_paths.locate(basename)` 或 `core_include_path()` 解析物理文件；夹具编译仅 `/I core`。
+日常工具留在 `tools/`（如 `skeeto_core_paths.py`、`generate_menu_discovery.py`、`generate_core_sources.py`）。成熟化时期的一次性 wave 提取脚本不入库；本机若仍有，只在忽略的 `archive/` 下，不参与构建。离线工具用 `skeeto_core_paths.locate(basename)` 或 `core_include_path()` 解析物理文件；夹具编译仅 `/I core`。
 
 ## `*_bus_externs.h`（P4）
 
