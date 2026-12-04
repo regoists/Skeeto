@@ -1,4 +1,5 @@
 #pragma once
+#include <Windows.h>
 #include <atomic>
 #include <cstdint>
 
@@ -46,3 +47,7 @@ extern bool g_backgroundWasMenuActive;
 extern std::atomic_int g_mainUiRequest;
 extern std::atomic_bool g_mainUiBackgroundOnly;
 extern int g_mainUiBackdropRgb;
+extern unsigned int g_mainUiParent;
+extern uint32_t g_mainUiIdentity;
+extern DWORD g_mainUiSearchAt;
+extern DWORD g_mainUiPopupAt;
