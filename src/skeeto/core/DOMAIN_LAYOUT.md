@@ -26,7 +26,7 @@ Phase G 已完成 `ui_main/`、`ui_esc/`、`navigation/`、`bus/` 等域迁入�
 
 | Subdir | 内容 |
 | --- | --- |
-| `menu/shell/` | `skeeto_menu_layout.*`、`skeeto_menu_pages.h`、`skeeto_menu_catalog.generated.inc`、`skeeto_menu_discovery*`、`skeeto_menu_params.h`、`skeeto_menu_shell_pages.*`、`skeeto_menu_shell_externs.h`、`skeeto_menu_page.h` |
+| `menu/shell/` | `skeeto_menu_layout.*`、`skeeto_menu_pages.h`、`skeeto_menu_catalog.generated.inc`、`skeeto_menu_discovery*`（含 `*_runtime.cpp` / host 绘制模板头）、`skeeto_menu_return.*`、`skeeto_menu_input_runtime.*`、`skeeto_menu_params.h`、`skeeto_menu_shell_pages.*`、`skeeto_menu_shell_externs.h`、`skeeto_menu_page.h` |
 | `menu/pages/` | 全部 feature `*_menu.*`（含 `*_menu_externs.h`、`*_menu_paint.inl`） |
 
 ### `clientux/`
@@ -52,8 +52,8 @@ Phase G 已完成 `ui_main/`、`ui_esc/`、`navigation/`、`bus/` 等域迁入�
 | Subdir | 内容 |
 | --- | --- |
 | `bus/helpers/` | `skeeto_engine_helpers.*`、`skeeto_surf_helpers.*`、`skeeto_memread.h` |
-| `bus/commands/` | `skeeto_skcmd_*`、`skeeto_kb_*` |
-| `bus/`（根） | `skeeto_proxy.cpp`、`skeeto_client_runtime.*`、`skeeto_proxy_bridge.h`、`skeeto_host.h`、`skeeto_paint_boundary.h`、`skeeto_level_init*`、`skeeto_survivor_glow_bus.h`、`skeeto_hub_menu_externs.h`、根级 `*_bus_externs.h` 窄桥 |
+| `bus/commands/` | `skeeto_skcmd_*`、`skeeto_kb_*`、`skeeto_skcmd_register.cpp`（菜单 ConCommand / 默认绑定登记） |
+| `bus/`（根） | `skeeto_proxy.cpp`、`skeeto_client_runtime.*`（仍含 `MenuPaintEngine` 等薄分发未尽块）、`skeeto_ui_reload.*`、`skeeto_proxy_bridge.h`、`skeeto_host.h`、`skeeto_paint_boundary.h`、`skeeto_level_init*`、`skeeto_survivor_glow_bus.h`、`skeeto_hub_menu_externs.h`、根级 `*_bus_externs.h` 窄桥 |
 
 ## 有意保留在 `core/` 根
 

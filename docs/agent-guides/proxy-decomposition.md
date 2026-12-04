@@ -61,11 +61,12 @@
 | 功能真 TU 迁出 | 大部完成 | 多数 HUD / ClientUx / 编辑器 / 设置读存等已独立链接；细节见模块图 |
 | Mature-4 域目录 | 完成 | Phase G 功能域 + 2026-12-04 `chapstats/`/`platform/`/`shared/` 根收窄；见 `core/DOMAIN_LAYOUT.md` |
 | Mature-5 设置登记表 | 进行中 | 阶段 A wave 1–2：`voice_hud`、`native_ui`、`stock_hud`、`laser_round`、`viewmodel`、`fast_load`、`tab_board`、`chap_stats`、`safe_music`、`last_music`、`cap_hud`、`overlay_hud`、`xhair` 已登记；总线删除对应 fprintf 与特例 load。阶段 B mega 簇与菜单描述表仍待接入 |
+| Mature-6 结构契约 | 完成 | P0–P5：二级目录 + 单 include 根 + 总线再削 + `*_bus_externs` 卫生；`feature-module-checklist.md`；终值见下 |
 | 行为等价 | 待实机 | 离线构建与夹具通过不代替用户同条件对照 |
 
-量级参考（会变，以脚本实测为准）：基线 `1afbe27` 的 proxy 约 7 万物理行；迁出后核心编译源约增至 90+；成熟化 Phase G/H 实测 `bus_expanded_tu=11983`（`2b998487` 域目录齐全；目标 ≤12k 已达成）。离线夹具路径以 `tools/skeeto_core_paths.py` 为准。
+量级参考（会变，以脚本实测为准）：基线 `1afbe27` 的 proxy 约 7 万物理行；成熟化 Phase G/H `bus_expanded_tu=11983`（≤12k）；Mature-6 P3f（`8b8695cf`）实测 **`bus_expanded_tu=7837`（≤8000）**。离线夹具路径以 `tools/skeeto_core_paths.py` 为准。
 
-过渡态说明：`*_externs.h`、菜单页留 bus、总线里的 Paint/事件挂接，是绿编与可核对调度的过渡，不是终态。终态仍是模块自持 + 宿主薄分发。
+过渡态说明：`*_bus_externs.h` 仅总线/自有 TU；`MenuPaintEngine` 等仍可按所有权再迁（见上表「暂缓」）。终态仍是模块自持 + 宿主薄分发。
 
 ## 每阶段验收
 
