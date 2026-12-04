@@ -59,7 +59,7 @@ copy /y "%~dp0core\platform\skeeto_style.h" "%ROOT%packages\Skeeto\source\skeeto
 copy /y "%~dp0core\platform\skeeto_background.cpp" "%ROOT%packages\Skeeto\source\skeeto_background.cpp" >nul
 copy /y "%~dp0core\platform\skeeto_background.h" "%ROOT%packages\Skeeto\source\skeeto_background.h" >nul
 copy /y "%~dp0core\shared\skeeto_runtime.h" "%ROOT%packages\Skeeto\source\skeeto_runtime.h" >nul
-copy /y "%~dp0core\bus\skeeto_memread.h" "%ROOT%packages\Skeeto\source\skeeto_memread.h" >nul
+copy /y "%~dp0core\bus\helpers\skeeto_memread.h" "%ROOT%packages\Skeeto\source\skeeto_memread.h" >nul
 copy /y "%~dp0core\shared\skeeto_fast_load.h" "%ROOT%packages\Skeeto\source\skeeto_fast_load.h" >nul
 copy /y "%~dp0core\shared\skeeto_vpk_experiments.h" "%ROOT%packages\Skeeto\source\skeeto_vpk_experiments.h" >nul
 copy /y "%~dp0core\shared\skeeto_texture_warmup.h" "%ROOT%packages\Skeeto\source\skeeto_texture_warmup.h" >nul
@@ -73,15 +73,15 @@ copy /y "%~dp0core\ui_main\skeeto_mainui_services.cpp" "%ROOT%packages\Skeeto\so
 copy /y "%~dp0core\ui_main\skeeto_mainui_services.h" "%ROOT%packages\Skeeto\source\skeeto_mainui_services.h" >nul
 copy /y "%~dp0core\ui_main\skeeto_mainui_battle_days.h" "%ROOT%packages\Skeeto\source\skeeto_mainui_battle_days.h" >nul
 copy /y "%~dp0core\ui_main\skeeto_mainui_report.h" "%ROOT%packages\Skeeto\source\skeeto_mainui_report.h" >nul
-copy /y "%~dp0core\skeeto_damage_events.h" "%ROOT%packages\Skeeto\source\skeeto_damage_events.h" >nul
+copy /y "%~dp0core\clientux\combat\skeeto_damage_events.h" "%ROOT%packages\Skeeto\source\skeeto_damage_events.h" >nul
 copy /y "%~dp0core\ui_main\skeeto_mainui_hub.h" "%ROOT%packages\Skeeto\source\skeeto_mainui_hub.h" >nul
 copy /y "%~dp0core\ui_main\skeeto_mainui_config.h" "%ROOT%packages\Skeeto\source\skeeto_mainui_config.h" >nul
 copy /y "%~dp0core\platform\skeeto_workshop.h" "%ROOT%packages\Skeeto\source\skeeto_workshop.h" >nul
 copy /y "%~dp0core\bus\skeeto_host.h" "%ROOT%packages\Skeeto\source\skeeto_host.h" >nul
-copy /y "%~dp0core\skeeto_hud.cpp" "%ROOT%packages\Skeeto\source\skeeto_hud.cpp" >nul
-copy /y "%~dp0core\skeeto_hud.h" "%ROOT%packages\Skeeto\source\skeeto_hud.h" >nul
-copy /y "%~dp0core\skeeto_spotlight.cpp" "%ROOT%packages\Skeeto\source\skeeto_spotlight.cpp" >nul
-copy /y "%~dp0core\skeeto_spotlight.h" "%ROOT%packages\Skeeto\source\skeeto_spotlight.h" >nul
+copy /y "%~dp0core\hud\satellite\skeeto_hud.cpp" "%ROOT%packages\Skeeto\source\skeeto_hud.cpp" >nul
+copy /y "%~dp0core\hud\satellite\skeeto_hud.h" "%ROOT%packages\Skeeto\source\skeeto_hud.h" >nul
+copy /y "%~dp0core\clientux\system\skeeto_spotlight.cpp" "%ROOT%packages\Skeeto\source\skeeto_spotlight.cpp" >nul
+copy /y "%~dp0core\clientux\system\skeeto_spotlight.h" "%ROOT%packages\Skeeto\source\skeeto_spotlight.h" >nul
 copy /y "%~dp0core\navigation\skeeto_navigation.cpp" "%ROOT%packages\Skeeto\source\skeeto_navigation.cpp" >nul
 copy /y "%~dp0core\navigation\skeeto_navigation.h" "%ROOT%packages\Skeeto\source\skeeto_navigation.h" >nul
 if not exist "%ROOT%packages\Skeeto\source\skeeto_navigation" mkdir "%ROOT%packages\Skeeto\source\skeeto_navigation"
@@ -93,15 +93,15 @@ for %%F in (skeeto_mainui_layout.h skeeto_mainui_layout_types.h skeeto_mainui_ed
 copy /y "%~dp0core\platform\skeeto_source_keys.cpp" "%ROOT%packages\Skeeto\source\skeeto_source_keys.cpp" >nul
 copy /y "%~dp0core\platform\skeeto_source_keys.h" "%ROOT%packages\Skeeto\source\skeeto_source_keys.h" >nul
 for %%F in (skeeto_plugins.h skeeto_plugins.cpp) do copy /y "%~dp0core\platform\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
-for %%F in (skeeto_plugins_menu.h skeeto_plugins_menu.cpp) do copy /y "%~dp0core\menu\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
+for %%F in (skeeto_plugins_menu.h skeeto_plugins_menu.cpp) do copy /y "%~dp0core\menu\pages\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
 copy /y "%~dp0plugin_sdk\include\skeeto_plugin_api.h" "%ROOT%packages\Skeeto\source\skeeto_plugin_api.h" >nul
 copy /y "%~dp0core\platform\skeeto_native_chat.cpp" "%ROOT%packages\Skeeto\source\skeeto_native_chat.cpp" >nul
 copy /y "%~dp0core\platform\skeeto_native_chat.h" "%ROOT%packages\Skeeto\source\skeeto_native_chat.h" >nul
 for %%F in (skeeto_nativeui_config.h skeeto_nativeui_runtime.cpp skeeto_nativeui_menu.h skeeto_nativeui_commands.h) do copy /y "%~dp0core\nativeui\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
 copy /y "%~dp0core\settings\skeeto_nativeui_settings.h" "%ROOT%packages\Skeeto\source\skeeto_nativeui_settings.h" >nul
 for %%F in (skeeto_escui_layout.h skeeto_escui_io.h skeeto_escui_editor.h skeeto_escui_platform.h skeeto_escui_editor.cpp skeeto_escui_native.h skeeto_escui_extras.h skeeto_escui_presets.h skeeto_escui_geometry.h) do copy /y "%~dp0core\ui_esc\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
-copy /y "%~dp0core\menu\skeeto_menu_params.h" "%ROOT%packages\Skeeto\source\skeeto_menu_params.h" >nul
-for %%F in (skeeto_menu_discovery.h skeeto_menu_discovery_host.h skeeto_menu_discovery_descriptions.h skeeto_menu_catalog.generated.inc) do copy /y "%~dp0core\menu\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
+copy /y "%~dp0core\menu\shell\skeeto_menu_params.h" "%ROOT%packages\Skeeto\source\skeeto_menu_params.h" >nul
+for %%F in (skeeto_menu_discovery.h skeeto_menu_discovery_host.h skeeto_menu_discovery_descriptions.h skeeto_menu_catalog.generated.inc) do copy /y "%~dp0core\menu\shell\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
 copy /y "%~dp0core\shared\skeeto_ui_text.h" "%ROOT%packages\Skeeto\source\skeeto_ui_text.h" >nul
 copy /y "%~dp0core\skeeto_tps_aim_aac.h" "%ROOT%packages\Skeeto\source\skeeto_tps_aim_aac.h" >nul
 copy /y "%~dp0core\shared\skeeto_ui_en.inc" "%ROOT%packages\Skeeto\source\skeeto_ui_en.inc" >nul

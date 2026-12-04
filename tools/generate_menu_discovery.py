@@ -12,6 +12,7 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "src/skeeto/core"
 MENU = CORE / "menu"
+MENU_SHELL = MENU / "shell"
 HUD = CORE / "hud"
 CLIENTUX = CORE / "clientux"
 VIEW = CORE / "view"
@@ -26,7 +27,7 @@ SETTINGS = CORE / "settings"
 CHAPSTATS = CORE / "chapstats"
 PLATFORM = CORE / "platform"
 SHARED = CORE / "shared"
-OUTPUT = MENU / "skeeto_menu_catalog.generated.inc"
+OUTPUT = MENU_SHELL / "skeeto_menu_catalog.generated.inc"
 _CORE_SEARCH_BASES = (
     CORE,
     SETTINGS,
@@ -50,13 +51,26 @@ _CORE_SEARCH_BASES = (
 def resolve_core_asset(name: str) -> Path:
     """Locate a flat core artifact after Phase G domain subdirs."""
     if "/" in name or "\\" in name:
-        sub = CORE / name.replace("\\", "/")
-        if sub.exists():
+        rel = name.replace("\\", "/")
+        sub = CORE / rel
+        if sub.is_file():
             return sub
+        parts = rel.split("/")
+        if len(parts) >= 2:
+            leaf = parts[-1]
+            dom = CORE / parts[0]
+            if dom.is_dir():
+                for hit in dom.rglob(leaf):
+                    if hit.is_file():
+                        return hit
     for base in _CORE_SEARCH_BASES:
         path = base / name
         if path.exists():
             return path
+        if base.is_dir():
+            for hit in base.rglob(name):
+                if hit.is_file():
+                    return hit
     return CORE / name
 LITERAL = r'L"(?:\\.|[^"\\])*"(?:\s*L"(?:\\.|[^"\\])*")*'
 UI = re.compile(r'UiText\(UiId::(\w+),\s*(' + LITERAL + r')')
@@ -444,7 +458,7 @@ def flatten_proxy_source():
         "skeeto_bus_types.h",
         "skeeto_bus_link.h",
         "skeeto_shared_data.h",
-        "menu/skeeto_menu_shell_pages.h",
+        "menu/shell/skeeto_menu_shell_pages.h",
     ):
         path = resolve_core_asset(extra)
         if path.exists():
@@ -453,7 +467,7 @@ def flatten_proxy_source():
         {
             p.name: p
             for base in (CORE, MENU, NATIVEUI, UI_MAIN, UI_ESC)
-            for p in base.glob("skeeto_*_menu.h")
+            for p in base.rglob("skeeto_*_menu.h")
         }.values(),
         key=lambda p: p.name,
     )
@@ -465,7 +479,7 @@ def flatten_proxy_source():
         {
             p.name: p
             for base in (CORE, MENU, NATIVEUI, UI_MAIN, UI_ESC)
-            for p in base.glob("skeeto_*_menu.cpp")
+            for p in base.rglob("skeeto_*_menu.cpp")
         }.values(),
         key=lambda p: p.name,
     )
@@ -478,7 +492,7 @@ def build():
     source = flatten_proxy_source()
     english = {m[1]: wide(m[2]) for m in re.finditer(r'SKEETO_UI\((\w+),\s*(' + LITERAL + r')\)', resolve_core_asset('skeeto_ui_en.inc').read_text(encoding='utf-8-sig'))}
     constant_headers = sorted(
-        p for base in _CORE_SEARCH_BASES for p in base.glob("*.h")
+        p for base in _CORE_SEARCH_BASES for p in base.rglob("*.h")
     )
     constant_source = source + '\n' + '\n'.join(p.read_text(encoding='utf-8-sig') for p in constant_headers)
     constants = {m[1]: int(m[2]) for m in re.finditer(r'(?:static\s+)?constexpr int\s+(kMenuPage\w+)\s*=\s*(\d+)', constant_source)
@@ -705,7 +719,7 @@ def build():
             old=paths[parent];group=root_groups.get(target,old[2])
             paths[target]=(old[0]+[zh],old[1]+[en],group);pending.append(target)
     summaries={}
-    for index,values in enumerate(array_rows((MENU/'skeeto_menu_discovery_descriptions.h').read_text(encoding='utf-8-sig'),'kMenuDiscoverySummaries')):
+    for index,values in enumerate(array_rows(resolve_core_asset('skeeto_menu_discovery_descriptions.h').read_text(encoding='utf-8-sig'),'kMenuDiscoverySummaries')):
         match=re.search(r'UiId::(\w+),\s*('+LITERAL+r')',values[1])
         summaries[number(values[0])]=(match[1],wide(match[2]),index)
     result=[];seen=set()

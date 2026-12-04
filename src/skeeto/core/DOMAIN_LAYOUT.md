@@ -1,28 +1,59 @@
-# Domain layout（Phase G + 2026-12-04 根收窄）
+# Domain layout（Phase G + 2026-12-04 根收窄 + Mature-6 P1 二级目录）
 
-Phase G 已完成 `ui_main/`、`ui_esc/`、`navigation/`、`bus/` 等域迁入；2026-12-04 将 `core/` 根上剩余的章节统计、平台 runtime 与跨域薄头收进 `chapstats/`、`platform/`、`shared/`，并把 FPB / freecam / skviewmodel 头归位 `view/`。
+Phase G 已完成 `ui_main/`、`ui_esc/`、`navigation/`、`bus/` 等域迁入；2026-12-04 将 `core/` 根上剩余的章节统计、平台 runtime 与跨域薄头收进 `chapstats/`、`platform/`、`shared/`。**P1（2026-12-04）** 在 `menu/`、`clientux/`、`hud/`、`bus/` 内按功能簇增加二级子目录；`#include "skeeto_foo.h"` 仍靠扩展后的 `AdditionalIncludeDirectories` 过渡，域相对路径收口在 P2。
 
-MSBuild 通过 `AdditionalIncludeDirectories` 暴露 `core`、`core/settings`、`core/menu`、`core/hud`、`core/clientux`、`core/view`、`core/killfeed`、`core/tab`、`core/nativeui`、`core/ui_main`、`core/ui_esc`、`core/navigation`、`core/bus`、`core/chapstats`、`core/platform`、`core/shared`，因此 `#include "skeeto_foo.h"` 无需改路径。`build.bat` 仍为 MSVC `cl` + 显式 `ClCompile` 列表（经 `Skeeto.Core.vcxproj`）。
+MSBuild 通过 `AdditionalIncludeDirectories` 暴露 `core`、各一级域目录，以及下表二级子目录（`menu/shell`、`menu/pages`、`clientux/combat|scan|listen|system`、`hud/team|world|ammo|satellite`、`bus/helpers|commands`），另含 `settings`、`view`、`killfeed`、`tab`、`nativeui`、`ui_main`、`ui_esc`、`navigation`、`chapstats`、`platform`、`shared`。`build.bat` 仍为 MSVC `cl` + 显式 `ClCompile` 列表（经 `Skeeto.Core.vcxproj`）。
 
-## 已迁入域目录
+## 一级域目录
 
 | Dir | 内容 |
 | --- | --- |
-| `settings/` | 全部 `*_settings.cpp/.h`、`skeeto_settings_registry.*`、`skeeto_settings_file_read.*`、`skeeto_settings_file_save.*`、`skeeto_nativeui_settings.h` |
-| `menu/` | 编号菜单壳层 + feature 菜单 TU + `skeeto_menu_layout.*` |
-| `hud/` | HUD runtime/paint、overlay 壳与各 HUD `*_externs.h`（含 `skeeto_chapstats_score_hud`） |
-| `clientux/` | 客户端 UX runtime、事件/伤害管线、`cfg_override`/`skt_cvar`/`fastload` pump、`memprobe`/`crash_guard`/`sound_volume`/`catalog_precache` 等及对应 `*_bus_externs.h` |
-| `view/` | viewmodel、TPS aim、freecam FPB（`skeeto_fpb*`、`skeeto_freecam.h`）、`skeeto_skviewmodel.h`、xhair 运行体 |
+| `settings/` | 全部 `*_settings.cpp/.h`、`skeeto_settings_registry.*`、设置文件读写、 `skeeto_nativeui_settings.h` |
+| `view/` | viewmodel、TPS aim、freecam FPB、xhair 运行体 |
 | `killfeed/` | `killfeed_types.h`、`killfeed_cs2*`、`killfeed_mod.*` |
 | `tab/` | `tab_input`、`tab_board_state`、`tab_board`、`tab_avatar`、`panel_style`、`panel_draw` |
-| `nativeui/` | `nativeui_{commands,state,runtime}.*`、`nativeui_{config,menu,game_menu}.h`（设置仍在 `settings/`） |
+| `nativeui/` | `nativeui_{commands,state,runtime}.*`、`nativeui_{config,menu,game_menu}.h` |
 | `ui_main/` | `skeeto_mainui_*`、`skeeto_ui_main_menu.*` |
 | `ui_esc/` | `skeeto_escui_*`、`skeeto_ui_esc_menu.*` |
-| `navigation/` | `skeeto_navigation.cpp/.h`、`skeeto_navigation/` 数据 TU（含 `supply_radar/classic_hud_artwork.cpp`） |
-| `bus/` | `skeeto_proxy.cpp`、`skeeto_client_runtime.*`、`skeeto_proxy_bridge.h`、`skeeto_host.h`、`skeeto_engine_helpers.*`、`skeeto_surf_helpers.*`、`skeeto_memread.h`、`skeeto_skcmd_*`、`skeeto_kb_*`、根级 `*_bus_externs.h` 窄桥 |
-| `chapstats/` | `skeeto_chapstats_*` runtime 簇 + `skeeto_checkpoint_stats.h`（`chapstats_settings` 在 `settings/`） |
-| `platform/` | plugins、workshop、career、background（含 `*_externs`）、`cache_offload`、elim_persist、safe/last_music、native/load_chat、player_resource、vgui_panel、source_keys、style |
-| `shared/` | 跨域薄头：`trace_types`、`fcvar_bits`、`client_perf_types`、`render_effects`、`recv_proxy`、`bootstrap_*`、`filesystem`、`ui_text`/`ui_en.inc`、`mission`/`local_draw_gate`、`texture_warmup`、`vpk_experiments`、`fast_load.h`、`cache_protocol.h`、`tex_xhair*`、`survivor_glow_palette`、`acid`/`idle`/`perf_guard` externs、`runtime.h`、`staticprop_groups.h` 等；不含业务 `.cpp` |
+| `navigation/` | `skeeto_navigation.cpp/.h`、`skeeto_navigation/` 数据 TU |
+| `chapstats/` | `skeeto_chapstats_*` runtime 簇 + `skeeto_checkpoint_stats.h` |
+| `platform/` | plugins、workshop、career、background、cache_offload、elim_persist、音乐、native/load_chat、player_resource、vgui_panel、source_keys、style |
+| `shared/` | 跨域薄头与轻基础设施；不含业务 `.cpp` |
+
+## 二级域子目录（P1）
+
+### `menu/`
+
+| Subdir | 内容 |
+| --- | --- |
+| `menu/shell/` | `skeeto_menu_layout.*`、`skeeto_menu_pages.h`、`skeeto_menu_catalog.generated.inc`、`skeeto_menu_discovery*`、`skeeto_menu_params.h`、`skeeto_menu_shell_pages.*`、`skeeto_menu_shell_externs.h`、`skeeto_menu_page.h` |
+| `menu/pages/` | 全部 feature `*_menu.*`（含 `*_menu_externs.h`、`*_menu_paint.inl`） |
+
+### `clientux/`
+
+| Subdir | 内容 |
+| --- | --- |
+| `clientux/combat/` | `hit_feedback*`、`si_health*`、`damage_events*`、`client_dmg_num*`、`throw_notice*`、`stagger*` |
+| `clientux/scan/` | `clientux_scan*`、`acid_outline*`（扫描/轮廓体） |
+| `clientux/listen/` | `listen_local*`、`listen_director*`、`silent_si*` |
+| `clientux/system/` | 其余 clientux runtime：`crash_guard`、`memprobe`、`fastload`、`cfg_override`、`skt_cvar`、`sound_volume`、`catalog_precache`、`netvars`、`game_events`、`local_play`、`bot_names`、`throw_land`、`tank_predict`、`hold_to_fire`、`laser_round`、`spotlight` 等及对应 `*_bus_externs.h` |
+
+### `hud/`
+
+| Subdir | 内容 |
+| --- | --- |
+| `hud/team/` | `team_hud*`、`mate_*` |
+| `hud/world/` | `world_notice*`、`map_hud*`、`finale*`、`route_progress*`、`director_phase*`、`tank_notice*` |
+| `hud/ammo/` | `ammo_map_hud_*`、`skeeto_overlay_*`（独立弹药 overlay 线程壳） |
+| `hud/satellite/` | 其余 HUD：`satellite_*`、`hud_nest_paint`、`voice_hud`、`clock_hud`、`netgraph_hud`、`killstreak_hud`、`elim_hud`、`haz_hud`、`fire_gate_hud`、`cache_offload_hud`、`adren_shove_hud`、`stock_hud`、`si_presence_hud`、`supply_scan_hud`、`chapstats_score_hud`、`skeeto_hud.*` 等 |
+
+### `bus/`
+
+| Subdir | 内容 |
+| --- | --- |
+| `bus/helpers/` | `skeeto_engine_helpers.*`、`skeeto_surf_helpers.*`、`skeeto_memread.h` |
+| `bus/commands/` | `skeeto_skcmd_*`、`skeeto_kb_*` |
+| `bus/`（根） | `skeeto_proxy.cpp`、`skeeto_client_runtime.*`、`skeeto_proxy_bridge.h`、`skeeto_host.h`、`skeeto_paint_boundary.h`、`skeeto_level_init*`、`skeeto_survivor_glow_bus.h`、`skeeto_hub_menu_externs.h`、根级 `*_bus_externs.h` 窄桥 |
 
 ## 有意保留在 `core/` 根
 
@@ -31,4 +62,4 @@ MSBuild 通过 `AdditionalIncludeDirectories` 暴露 `core`、`core/settings`、
 | `DOMAIN_LAYOUT.md` | 本索引 |
 | `skeeto_version.generated.h` | 构建生成版本头 |
 
-一次性成熟化 wave 提取脚本已迁至 `archive/tools/maturity-wave-scripts/`；日常工具仍留在 `tools/`（如 `skeeto_core_paths.py`、`generate_menu_discovery.py`）。
+一次性成熟化 wave 提取脚本已迁至 `archive/tools/maturity-wave-scripts/`；日常工具仍留在 `tools/`（如 `skeeto_core_paths.py`、`generate_menu_discovery.py`）。`skeeto_core_paths.locate()` 与 `generate_menu_discovery.resolve_core_asset()` 会在域子目录内解析 basename。

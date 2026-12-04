@@ -33,9 +33,16 @@ def locate(name: str) -> Path:
     if direct.is_file():
         return direct
     for domain in DOMAIN_DIRS:
-        candidate = CORE / domain / name
-        if candidate.is_file():
-            return candidate
+        dom = CORE / domain
+        direct = dom / name
+        if direct.is_file():
+            return direct
+        if dom.is_dir():
+            for sub in dom.iterdir():
+                if sub.is_dir():
+                    nested = sub / name
+                    if nested.is_file():
+                        return nested
     matches = sorted(CORE.rglob(name))
     if matches:
         return matches[0]
@@ -48,7 +55,16 @@ MEMREAD = locate("skeeto_memread.h")
 
 
 def core_include_dirs() -> list[Path]:
-    return [CORE, *(CORE / d for d in DOMAIN_DIRS if (CORE / d).is_dir())]
+    dirs: list[Path] = [CORE]
+    for domain in DOMAIN_DIRS:
+        dom = CORE / domain
+        if not dom.is_dir():
+            continue
+        dirs.append(dom)
+        for sub in sorted(dom.iterdir()):
+            if sub.is_dir():
+                dirs.append(sub)
+    return dirs
 
 
 def msvc_core_include_args() -> str:
