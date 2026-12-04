@@ -87,7 +87,8 @@ void DirectorPhaseHudPaint() {
 	ClampDirectorPhaseHud();
 	const int want = HudFontPx(g_dirPhaseHudFont);
 	if (!g_dirPhaseFontId || g_dirPhaseFontTall != want) {
-		g_dirPhaseFontId = SurfMakeYahei(want, 900, kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline);
+		static SurfOwnedHudFont phaseFont;
+		g_dirPhaseFontId = SurfAcquireOwnedHudFont(phaseFont, want, 900, kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline);
 		g_dirPhaseFontTall = want;
 	}
 	if (!g_dirPhaseFontId) return;

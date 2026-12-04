@@ -17,8 +17,6 @@ extern int g_offOrigin;
 extern int g_offModelIndex;
 extern int g_offObserverMode;
 extern unsigned long g_hudFont;
-extern unsigned long g_hudLayoutFont;
-extern int g_hudLayoutFontPx;
 
 bool SkeetoFeaturesOn();
 bool EngInGame();

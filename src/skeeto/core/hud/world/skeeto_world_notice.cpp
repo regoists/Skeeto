@@ -1,4 +1,5 @@
 #include "hud/ammo/skeeto_overlay_frame.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_ui_text.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "hud/world/skeeto_world_notice_boss.h"
@@ -1130,13 +1131,14 @@ void WorldNoticePaint() {
 		&& !g_worldWitchStartleAny) return;
 	if (!MenuEnsureSurf()) return;
 	if (!g_teamWorldFont)
-		g_teamWorldFont = SurfAcquireVguiFont(14, 700, kFontFlagAntiAlias | kFontFlagDropShadow);
+		g_teamWorldFont = SurfAcquireFixedFont<14, 700, kFontFlagAntiAlias | kFontFlagDropShadow>();
 	const bool closeKillActive = g_worldMeleeSkeetNotice.until || g_worldLevelNotice.until
 		|| g_worldCrownNotice.until;
 	if (closeKillActive) {
 		const int want = HudScalePx(16, 140);
 		if (!g_worldKillFont || g_worldKillFontTall != want) {
-			g_worldKillFont = SurfAcquireVguiFont(want, 800,
+			static SurfOwnedHudFont worldKillFont;
+			g_worldKillFont = SurfAcquireOwnedHudFont(worldKillFont, want, 800,
 				kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline);
 			g_worldKillFontTall = g_worldKillFont ? want : 0;
 		}

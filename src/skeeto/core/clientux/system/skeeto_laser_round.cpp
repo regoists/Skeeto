@@ -230,14 +230,17 @@ void LaserRoundNoticePaint(int page) {
 	ClampLaserRoundHud();
 	const int sc = g_laserRoundHudScale;
 	const int tall = HudScalePx(g_laserRoundHudFont, sc);
-	const unsigned long font = SurfAcquireVguiFont(tall, 700, kFontFlagAntiAlias | kFontFlagDropShadow);
+	static SurfOwnedHudFont laserRoundFont;
+	const unsigned long font = SurfAcquireOwnedHudFont(laserRoundFont, tall, 700, kFontFlagAntiAlias | kFontFlagDropShadow);
 	if (!font) return;
 	static wchar_t text[64]{};
-	static int textWidth = 0, previousTall = 0, previousScale = 0;
+	static int textWidth = 0, previousTall = 0, previousScale = 0, previousEpoch = 0;
 	static unsigned long previousFont = 0;
 	static bool previousEnglish = false;
 	const bool english = g_uiEnglish.load(std::memory_order_relaxed);
-	if (font != previousFont || tall != previousTall || sc != previousScale || english != previousEnglish) {
+	if (font != previousFont || tall != previousTall || sc != previousScale
+		|| english != previousEnglish || previousEpoch != laserRoundFont.epoch) {
+		previousEpoch = laserRoundFont.epoch;
 		previousFont = font;
 		previousTall = tall;
 		previousScale = sc;
@@ -251,7 +254,7 @@ void LaserRoundNoticePaint(int page) {
 	const int padX = HudScalePx(16, sc);
 	const int padY = HudScalePx(9, sc);
 	const int width = textWidth + padX * 2 + mark + HudScalePx(8, sc);
-	const int height = tall + padY * 2;
+	const int height = laserRoundFont.linePx + padY * 2;
 	int x = 0, y = 0;
 	HudFinalizePos(&g_laserRoundHudAbs, &g_laserRoundHudOffX, &g_laserRoundHudOffY,
 		g_laserRoundHudAlign, sw, sh, width, height, &x, &y);

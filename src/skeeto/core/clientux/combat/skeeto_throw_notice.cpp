@@ -215,13 +215,10 @@ void ThrowNoticeHudPaint() {
 	const bool preview = own || !live;
 	if (!g_engine || !EngInGame() || EngDrawingLoading() || !MenuEnsureSurf())
 		return;
-	static unsigned long font = 0;
-	static int fontTall = 0;
+	static SurfOwnedHudFont noticeFont;
 	const int want = HudFontPx(20);
-	if (!font || fontTall != want) {
-		font = SurfMakeYahei(want, 700, kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline);
-		fontTall = want;
-	}
+	const unsigned long font = SurfAcquireOwnedHudFont(noticeFont, want, 700,
+		kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline);
 	if (!font)
 		return;
 	int sw = 0, sh = 0;
@@ -239,7 +236,7 @@ void ThrowNoticeHudPaint() {
 	const int padX = HudScalePx(18, 100), padY = HudScalePx(10, 100);
 	const int tw = SurfTextWFont(font, text);
 	const int panelW = tw + padX * 2 + HudScalePx(8, 100);
-	const int panelH = fontTall + padY * 2;
+	const int panelH = noticeFont.linePx + padY * 2;
 	int x = 0, y = 0;
 	HudFinalizePos(&g_throwNoticeHudAbs, &g_throwNoticeHudOffX, &g_throwNoticeHudOffY,
 		g_throwNoticeHudAlign, sw, sh, panelW, panelH, &x, &y);

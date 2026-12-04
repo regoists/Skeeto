@@ -68,7 +68,6 @@ void ListenLocalSettingsResetDefaults() {
 	ListenLocalSettingsResetHooks();
 	g_localDirectorFont = 18;
 	g_localDirectorScale = 100;
-	LocalListenMenuResetDirectorFontId();
 	LocalDirectorResetPos();
 	g_optLocalDebugNoise = false;
 	g_optLocalDebugSpawnAreas = false;

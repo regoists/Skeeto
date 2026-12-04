@@ -19,13 +19,16 @@ void RouteProgressHudPaint() {
 		? skeeto_nav::ProgressPercent() : skeeto_nav::ProgressNotice();
 	if (threshold < 0 || (!preview && g_routeProgressMode == 0 && threshold == 0) || !MenuEnsureSurf()) return;
 	const int tall = HudFontPx(24);
-	const unsigned long font = SurfAcquireVguiFont(tall, 700, kFontFlagAntiAlias | kFontFlagDropShadow);
+	static SurfOwnedHudFont progressFont;
+	const unsigned long font = SurfAcquireOwnedHudFont(progressFont, tall, 700, kFontFlagAntiAlias | kFontFlagDropShadow);
 	if (!font) return;
 	// Cached percentage label, remeasured only on value/font/language changes.
-	static wchar_t text[96]{}; static int previous = 0, previousTall = 0, textWidth = 0;
+	static wchar_t text[96]{}; static int previous = 0, previousTall = 0, previousEpoch = 0, textWidth = 0;
 	static unsigned long previousFont = 0; static bool previousEnglish = false;
 	const bool english = g_uiEnglish.load(std::memory_order_relaxed);
-	if (threshold != previous || font != previousFont || tall != previousTall || english != previousEnglish) {
+	if (threshold != previous || font != previousFont || tall != previousTall
+		|| english != previousEnglish || previousEpoch != progressFont.epoch) {
+		previousEpoch = progressFont.epoch;
 		previous = threshold; previousFont = font; previousTall = tall; previousEnglish = english;
 		swprintf_s(text, UiText(UiId::ProgressToast, L"章节路程约 %d%%"), threshold);
 		textWidth = SurfTextWFont(font, text);
@@ -34,7 +37,7 @@ void RouteProgressHudPaint() {
 	const int pad = HudScalePx(14, 100);
 	const int trackH = HudScalePx(4, 100);
 	const int width = textWidth + pad * 2;
-	const int height = tall + pad + trackH + HudScalePx(8, 100);
+	const int height = progressFont.linePx + pad + trackH + HudScalePx(8, 100);
 	int x = 0, y = 0;
 	HudFinalizePos(&g_routeProgressAbs, &g_routeProgressX, &g_routeProgressY, 4,
 		sw, sh, width, height, &x, &y);

@@ -27,16 +27,19 @@ When rebuilding the catalog, loose JSON is scanned first, then JSON under `GAME`
 | `streak` | `enabled`, `wrap`, `priority`; write only when streak tiers are truly needed. `wrap=0` does not wrap. |
 | `hit`, `kill`, `headshot`, `melee` | Ordinary event blocks. Only non-empty resources form an effective result. **Hit and kill are separate event blocks**—do not treat kill-feed icons or kill-only timing as Hit rules. |
 | `streak_1` … `streak_10`, `streak_default` | Streak tiers. Missed tiers fall back to default, then to `kill`; `headshot` / `melee` override streak effects only when priority is **strictly higher**. |
+| `grenade` | Optional blast-kill event for `ci` and `si`. It uses the existing kill tally and replaces the regular effect only at strictly higher priority. |
 | Other top-level event objects | Named events. Mainly for existing `fx` trigger names (such as `skeet`, `crown`); inventing a new name does not invent a trigger. |
 
 Skeeto builds with adjustable catalog capacity default to 64 styles and can switch between 64, 96, 128, 256 and 512 on hit-feedback page 2; returning to the main menu reloads. Older builds still hard-cap at 32; confirm the user's version and menu option first. Count distinct style IDs across all channels; styles over the ceiling may not appear. Assets themselves need no JSON format change. Current preset packs already contain multiple styles—on delivery, check count and ID conflicts against the user's installed combination.
+
+For common infected, the death event must carry `infected_death.blast`. The common headshot route keeps its existing behavior. Special infected use the `DMG_BLAST` bit in `player_death.type` and retain separate image and sound sources. Explosive ammo and other blast sources can qualify. When the server omits the relevant flag, ordinary kill/streak feedback still applies. Existing packs can omit the block.
 
 ### Event-block fields
 
 | Field | Limits and behavior |
 | --- | --- |
 | `overlay` | Single fullscreen overlay material path; at most 95 bytes. |
-| `overlay_sequence` | 1–30 material paths, each at most 95 bytes; when present, preferred over a single `overlay`. |
+| `overlay_sequence` | 1–90 material paths, each at most 95 bytes; when present, preferred over a single `overlay`. |
 | `overlay_step_ms` | Sequence interval; unset or 0 defaults to 40 ms; runtime clamps to 16–1000 ms and may shorten to fit a 5-second total window. Low FPS skips mid-frames that cannot keep up. |
 | `overlay_ms` | Total display duration; 0/unset uses the event default; actual clamp 40–5000 ms; a sequence lasts at least through the last frame. `duration` and `overlay_duration` are aliases—use only one. Controls the overlay only, not particle lifetime. |
 | `particle`, `particles` | Particle effect names; extra array at most 8 items, each at most 63 bytes, dispatched with the primary particle. Requires a loadable PCF/manifest. |

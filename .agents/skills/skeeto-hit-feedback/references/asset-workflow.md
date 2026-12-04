@@ -20,7 +20,7 @@ Before using someone else's assets, record source, author, license scope, and wh
 - GIF frames may contain only dirty regions; restore the full canvas and apply each frame's disposal rules before exporting RGBA frames—do not turn incremental dirty frames into materials directly. Single-bit GIF transparency cannot invent original high-quality Alpha.
 - Video usually has no Alpha. Greenscreen needs real-background keying and spill checks; pure-black glow can use additive blending, but black solid shapes or text usually cannot. Prefer a high-quality source that already has Alpha over compressing to video and keying back.
 - ffmpeg can extract frames, for example `ffmpeg -i input.mov -vf "fps=25" frames/frame_%03d.png`; that uniformly resamples, does not keep GIF variable frame timing, and does not invent transparency. When converting to GIF, inspect source frame durations and choose a sensible uniform cadence rather than mechanically locking 25 FPS.
-- `overlay_sequence` allows at most 30 frames at a fixed `overlay_step_ms`. Example: a 0.6 s animation uses 15 frames at 40 ms. Over the limit, prefer shortening the animation or resampling with a reason; if the user requires every original frame kept, explain the limit and consider multi-frame VTF re-trigger differences—do not silently drop frames and claim full fidelity.
+- `overlay_sequence` allows at most 90 frames at a fixed `overlay_step_ms`. Example: a 0.6 s animation uses 15 frames at 40 ms. Over the limit, prefer shortening the animation or resampling with a reason; if the user requires every original frame kept, explain the limit and consider multi-frame VTF re-trigger differences—do not silently drop frames and claim full fidelity.
 - All frames share one canvas, one crop rect, and one material transform. Crop from the union of visible content across frames and leave margin for glow/blur; per-frame tight crops cause jitter. Build a contact sheet for order, then a preview that plays at the target timing.
 - For fades, author per-frame Alpha/brightness changes; JSON has no general fade curve. Design animation duration with audio hit points; the last frame can hold via total duration without duplicating identical textures.
 
@@ -90,7 +90,7 @@ Reference: cropping a `W×H` source canvas from `(x,y)` into `w×h` with no prio
 ## Animation and performance
 
 - Multi-frame VTF + `AnimatedTexture` proxies suit looping materials, but re-triggers may continue from global material time and are not guaranteed to restart at frame 0.
-- `overlay_sequence` switches independent VMT/VTF entries and suits short animations that must restart from the first frame; ceiling is 30 frames. Estimate whether `frames × interval` fits the 5-second window; minimize duplicate frames. At low FPS, overdue frames are skipped rather than backfilled.
+- `overlay_sequence` switches independent VMT/VTF entries and suits short animations that must restart from the first frame; ceiling is 90 frames. Estimate whether `frames × interval` fits the 5-second window; minimize duplicate frames. At low FPS, overdue frames are skipped rather than backfilled.
 - For short feedback, fewer frames and a sensible duration that stays readable come first. Static hold segments can lengthen total display on the last frame—do not duplicate identical VTFs. Do not sync audio/visuals with nonexistent JSON fade fields.
 - When compressing, tally whole-pack and per-style bytes; check top resolution plus mips, all frames, and VRAM trend. Optimize only assets that truly dominate size and can be proven not to harm the look.
 

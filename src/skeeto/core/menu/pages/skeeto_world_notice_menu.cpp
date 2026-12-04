@@ -716,7 +716,6 @@ static bool SiPresenceHudMenuAdjustImpl(int dir) {
 		if (MenuFontAdjustHeld()) {
 			g_siPresenceHudFont = ClampAdd(g_siPresenceHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
 			g_siPresenceHudLayoutFont = g_siPresenceHudFont;
-			SiPresenceHudInvalidateFont();
 			SaveSettings();
 		} else MenuBumpHudScaleLocal(&g_siPresenceHudScale, dir * kHudScaleStep);
 		return true;
@@ -727,7 +726,6 @@ static bool TankTargetHudMenuAdjustImpl(int dir) {
 
 		if (MenuFontAdjustHeld()) {
 			g_tankTargetHudFont = ClampAdd(g_tankTargetHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-			TankTargetHudInvalidateFont();
 			TankTargetHudClamp();
 			SaveSettings();
 		} else {
@@ -742,7 +740,6 @@ static bool DamageSourceHudMenuAdjustImpl(int dir) {
 
 		if (MenuFontAdjustHeld()) {
 			g_damageSourceHudFont = ClampAdd(g_damageSourceHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-			DamageSourceHudInvalidateFont();
 			DamageSourceHudClamp();
 			SaveSettings();
 		} else {
@@ -765,7 +762,6 @@ static bool SiAggroHudMenuAdjustImpl(int dir) {
 
 		if (MenuFontAdjustHeld()) {
 			g_siAggroHudFont = ClampAdd(g_siAggroHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-			SiAggroHudInvalidateFont();
 			SiAggroHudClamp();
 			SaveSettings();
 		} else {
@@ -780,7 +776,6 @@ static bool WitchRageHudMenuAdjustImpl(int dir) {
 
 		if (MenuFontAdjustHeld()) {
 			g_witchRageHudFont = ClampAdd(g_witchRageHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-			WitchRageHudInvalidateFont();
 			WitchRageHudClamp();
 			SaveSettings();
 		} else {
@@ -795,7 +790,6 @@ static bool BossDmgBoardHudMenuAdjustImpl(int dir) {
 
 		if (MenuFontAdjustHeld()) {
 			g_bossDmgBoardHudFont = ClampAdd(g_bossDmgBoardHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-			BossDmgBoardInvalidateFont();
 			BossDmgBoardClamp();
 			SaveSettings();
 		} else {
@@ -810,7 +804,6 @@ static bool IgniteHudMenuAdjustImpl(int dir) {
 
 		if (MenuFontAdjustHeld()) {
 			g_igniteHudFont = ClampAdd(g_igniteHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-			IgniteHudInvalidateFont();
 			IgniteHudClamp();
 			SaveSettings();
 		} else {
@@ -825,7 +818,6 @@ static bool WitchHpHudMenuAdjustImpl(int dir) {
 
 		if (MenuFontAdjustHeld()) {
 			g_witchHpHudFont = ClampAdd(g_witchHpHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
-			WitchHpHudInvalidateFont();
 			WitchHpHudClamp();
 			SaveSettings();
 		} else {

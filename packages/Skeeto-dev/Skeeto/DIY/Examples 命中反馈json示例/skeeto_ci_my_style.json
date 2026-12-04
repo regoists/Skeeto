@@ -27,5 +27,10 @@
     "overlay": "skeeto/ci/my_style/melee",
     "particle": "",
     "sound": "skeeto/ci/my_style/melee.mp3"
+  },
+  "grenade": {
+    "priority": 120,
+    "overlay": "skeeto/ci/my_style/grenade",
+    "sound": "skeeto/ci/my_style/grenade.mp3"
   }
 }

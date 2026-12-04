@@ -16,6 +16,10 @@ from skeeto_core_paths import CLIENT_RUNTIME, locate
 
 PRELUDE = r'''
 #include <windows.h>
+#include <algorithm>
+#include <map>
+#include <string_view>
+#include <tuple>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -52,17 +56,14 @@ static void HudVguiSetSize(unsigned, int w, int h) { pw = w; ph = h; ++sizeWrite
 static void HudVguiSetVisible(unsigned, bool v) { visible = v; ++visWrites; }
 static void* g_surf = (void*)1;
 static bool g_sktUiFontsHold = false;
-struct SurfFontCacheEntry { int tall, weight, flags; unsigned long font; };
-static SurfFontCacheEntry g_surfFontCache[28]{};
-static int g_surfFontCacheN = 0;
 static int g_sktFontEpoch = 1, g_dmgFontTall = 0, g_dmgCritFontTall = 0;
 static unsigned long g_dmgFont = 0, g_dmgCritFont = 0;
 static constexpr int kFontFlagAntiAlias = 1, kFontFlagDropShadow = 2, kFontFlagOutline = 4;
-static constexpr int kSurfFontFamilyMax = 6;
 static unsigned fontAttempts = 0;
 static bool fontOk = false;
-static int SurfNormalizeVguiFontTall(int tall) { return tall; }
-static unsigned long SurfMakeGameFontRaw(int, int, int) { ++fontAttempts; return fontOk ? fontAttempts : 0; }
+static bool SurfReconfigureOwnedFont(unsigned long,int,int,int,const char*) { return fontOk; }
+static int SurfOwnedFontLinePx(unsigned long,int tall) { return tall; }
+static unsigned long SurfMakeGameFontRaw(int, int, int, const char* = nullptr) { ++fontAttempts; return fontOk ? fontAttempts : 0; }
 static unsigned starts = 0, finishes = 0;
 static unsigned char drawing = 0;
 static bool panelApiOk = true;
@@ -177,12 +178,15 @@ int main(int argc, char** argv) {
         HudVguiApplyBag(&b, true);
         ok &= Check(b.n == 0 && posReads == 1, "faulting cached panel is evicted instead of retried forever");
     } else if (test == 6) {
-        for (int i = 0; i < 1000; ++i) SurfAcquireVguiFont(18, 700, 1);
+        SurfOwnedHudFont slot;
+        for (int i = 0; i < 1000; ++i) SurfAcquireOwnedHudFont(slot, 18, 700, 1, nullptr);
         ok &= Check(fontAttempts == 1, "failed glyph setup must not allocate an HFont each Paint");
     } else if (test == 7) {
         fontOk = true;
-        for (int i = 12; i < 60; ++i) SurfAcquireVguiFont(i, 700, 1);
-        ok &= Check(fontAttempts == 6 && g_surfFontCacheN == 6, "successful adjustable font family stays bounded");
+        SurfOwnedHudFont slot;
+        for (int i = 12; i < 60; ++i) SurfAcquireOwnedHudFont(slot, i, 700, 1, nullptr);
+        for (int i = 12; i < 60; ++i) SurfAcquireOwnedHudFont(slot, i, 700, 1, nullptr);
+        ok &= Check(fontAttempts == 48 && slot.linePx == 59, "each exact size allocated only once");
     } else if (test == 8) {
         drawing = 1; bool owned = false;
         ok &= Check(TestDrawingBegin(&owned), "existing engine context is usable");
@@ -373,6 +377,9 @@ class P0HudLifecycle(unittest.TestCase):
         dmg = locate('skeeto_client_dmg_num.cpp').read_text(encoding='utf-8-sig')
         extracted = block(panel_types, r'^struct HudVguiBag \{') + ';\n'
         extracted += 'static HudVguiBag g_hvDmgRecord{};\n'
+        for name in ('kSurfOwnedFontMinPx', 'kSurfOwnedFontMaxPx'):
+            extracted += re.search(r'^constexpr int '+name+r' = \d+;', surf_h, re.M).group() + '\n'
+        extracted += block(surf_h, r'^struct SurfOwnedHudFont \{') + ';\n'
         extracted += block(surf_h, r'^struct SurfPaintDrawingScope \{') + ';\n'
 
         def storage_line(texts, name):
@@ -405,7 +412,7 @@ class P0HudLifecycle(unittest.TestCase):
             extracted += block(panels, pattern) + '\n'
         extracted += block(stock_hud, r'^void HudVguiRequestRepair\(') + '\n'
         extracted += block(stock_hud, r'^static void HudVguiHandleFault\(') + '\n'
-        for pattern in [r'^unsigned long SurfAcquireVguiFont\([^\n]+\) \{',
+        for pattern in [r'^unsigned long SurfAcquireOwnedHudFont\([^\n]+\) \{',
                         r'^static void KillFeedRecordApply\(',
                         r'^static (?:void|bool) SurfDrawingBegin\([^\n]*\) \{', r'^static void SurfDrawingEnd\([^\n]*\) \{',
                         r'^static uint8_t\* SurfDrawingSharedFlag\(',

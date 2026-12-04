@@ -6,14 +6,13 @@
 #include "platform/skeeto_player_resource.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 
+static SurfOwnedHudFont siPresenceHudFontSlot;
+static SurfOwnedHudFont siPresenceHudBigFontSlot;
+
 #include <cstdio>
 #include <cwchar>
 
 // Paint owns the sample and font caches. Event/level paths publish only a reset.
-static unsigned long g_siPresenceHudFontId = 0;
-static int g_siPresenceHudFontTall = 0;
-static unsigned long g_siPresenceHudBigFontId = 0;
-static int g_siPresenceHudBigFontTall = 0;
 static DWORD g_siPresenceHudSampleAt = 0;
 static int g_siPresenceTotal = 0;
 static int g_siPresenceSmokers = 0;
@@ -88,13 +87,6 @@ void SiPresenceHudPumpReset() {
 		SiPresenceHudResetSample();
 }
 
-void SiPresenceHudInvalidateFont() {
-	g_siPresenceHudFontId = 0;
-	g_siPresenceHudFontTall = 0;
-	g_siPresenceHudBigFontId = 0;
-	g_siPresenceHudBigFontTall = 0;
-}
-
 void SiPresenceHudNudgeScreen(int dx, int dy) {
 	HudNudgeAbs(&g_siPresenceHudAbs, &g_siPresenceHudOffX, &g_siPresenceHudOffY,
 		g_siPresenceHudAlign, dx, dy);
@@ -128,10 +120,8 @@ void SiPresenceHudPaint(int page) {
 	const int sc = HudClampScale(g_siPresenceHudScale);
 	const int labelPx = HudScalePx(g_siPresenceHudLayoutFont, sc);
 	const int bigPx = HudScalePx(g_siPresenceHudLayoutFont + 12, sc);
-	const unsigned long labelFont = HudAcquireLayoutFont(labelPx,
-		&g_siPresenceHudFontId, &g_siPresenceHudFontTall, 700);
-	const unsigned long bigFont = HudAcquireLayoutFont(bigPx,
-		&g_siPresenceHudBigFontId, &g_siPresenceHudBigFontTall, 800);
+	const unsigned long labelFont = HudAcquireLayoutFont(labelPx, siPresenceHudFontSlot, 700);
+	const unsigned long bigFont = HudAcquireLayoutFont(bigPx, siPresenceHudBigFontSlot, 800);
 	if (!labelFont || !bigFont) return;
 	const int pad = HudScalePx(7, sc);
 	const int titleH = labelPx + HudScalePx(5, sc);

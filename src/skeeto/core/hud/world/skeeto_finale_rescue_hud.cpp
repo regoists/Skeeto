@@ -53,11 +53,13 @@ static void FinaleHudEnsureFonts() {
 	if (sm < 12) sm = 12;
 	const int mainWant = HudFontPx(g_finaleHudFont), smWant = HudFontPx(sm);
 	if (!g_finaleHudFontId || g_finaleHudFontTall != mainWant) {
-		unsigned long f = SurfMakeYahei(mainWant, 800, flags);
+		static SurfOwnedHudFont finaleMainFont;
+		unsigned long f = SurfAcquireOwnedHudFont(finaleMainFont, mainWant, 800, flags);
 		if (f) { g_finaleHudFontId = f; g_finaleHudFontTall = mainWant; }
 	}
 	if (!g_finaleHudFontSmId || g_finaleHudFontSmTall != smWant) {
-		unsigned long f = SurfMakeYahei(smWant, 650, subFlags);
+		static SurfOwnedHudFont finaleSmallFont;
+		unsigned long f = SurfAcquireOwnedHudFont(finaleSmallFont, smWant, 650, subFlags);
 		if (f) { g_finaleHudFontSmId = f; g_finaleHudFontSmTall = smWant; }
 	}
 }

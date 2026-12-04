@@ -37,10 +37,14 @@ bool ChapStatsEnsureFonts(int sc, bool allowCreate) {
 	}
 	if (!allowCreate) return false;
 	const int fl = kFontFlagAntiAlias | kFontFlagDropShadow;
-	g_csFonts.title = SurfMakeYahei(pxT, 800, fl);
-	g_csFonts.name = SurfMakeYahei(pxN, 600, fl);
-	g_csFonts.number = SurfMakeYahei(pxN, 800, fl);
-	g_csFonts.smallId = SurfMakeYahei(pxS, 700, fl);
+	static SurfOwnedHudFont titleFont;
+	g_csFonts.title = SurfAcquireOwnedHudFont(titleFont, pxT, 800, fl);
+	static SurfOwnedHudFont nameFont;
+	g_csFonts.name = SurfAcquireOwnedHudFont(nameFont, pxN, 600, fl);
+	static SurfOwnedHudFont numberFont;
+	g_csFonts.number = SurfAcquireOwnedHudFont(numberFont, pxN, 800, fl);
+	static SurfOwnedHudFont smallIdFont;
+	g_csFonts.smallId = SurfAcquireOwnedHudFont(smallIdFont, pxS, 700, fl);
 	g_csFonts.titlePx = pxT;
 	g_csFonts.namePx = pxN;
 	g_csFonts.smallPx = pxS;

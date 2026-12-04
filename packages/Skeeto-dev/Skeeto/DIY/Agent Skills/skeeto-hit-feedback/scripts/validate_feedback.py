@@ -14,7 +14,7 @@ from pathlib import Path
 
 
 CHANNELS = {"ci", "si", "ff", "fx"}
-EVENT_KEYS = {"hit", "kill", "headshot", "melee", "streak_default"}
+EVENT_KEYS = {"hit", "kill", "headshot", "melee", "grenade", "streak_default"}
 EVENT_FIELDS = {
     "priority", "overlay", "overlay_sequence", "overlay_step_ms", "overlay_ms",
     "duration", "overlay_duration", "particle", "particles", "sound", "sounds", "world",
@@ -210,7 +210,7 @@ class Validator:
         if "overlay" in value and value["overlay"] != "":
             self.material(value["overlay"], where + ".overlay")
         if "overlay_sequence" in value:
-            self.strings_array(value["overlay_sequence"], where + ".overlay_sequence", 30, 95, "material")
+            self.strings_array(value["overlay_sequence"], where + ".overlay_sequence", 90, 95, "material")
             if value.get("overlay"):
                 self.warn(where, "When overlay_sequence is present, a single overlay is overridden")
         if "overlay_step_ms" in value:
@@ -281,6 +281,8 @@ class Validator:
         for key, value in data.items():
             if key in TOP_FIELDS:
                 continue
+            if key == "grenade" and channel not in {"ci", "si"}:
+                self.warn(str(path) + " grenade", "Blast kill feedback is used only by ci and si")
             if key in EVENT_KEYS or re.fullmatch(r"streak_(?:[1-9]|10)", key):
                 self.event(value, str(path) + " " + key)
             elif key.startswith("streak_"):
@@ -303,7 +305,7 @@ def main():
     parser.add_argument("asset_root", type=Path, help="Directory containing skeeto/, materials/, and sound/")
     parser.add_argument("--dependency-root", action="append", type=Path, default=[],
                         help="Repeatable existing asset pack or game root for dependency lookup")
-    parser.add_argument("--style-limit", type=int, choices=(64, 96, 128), default=64,
+    parser.add_argument("--style-limit", type=int, choices=(64, 96, 128, 256, 512), default=64,
                         help="Check against Skeeto catalog capacity tier (default 64)")
     args = parser.parse_args()
     root = args.asset_root.resolve()
@@ -314,7 +316,7 @@ def main():
     if not styles:
         validator.error(str(root), "No skeeto/skeeto_*.json found")
     if len(styles) > args.style_limit:
-        validator.error(str(root), f"This pack has more styles than selected Skeeto capacity {args.style_limit}; use --style-limit 64, 96, or 128")
+        validator.error(str(root), f"This pack has more styles than selected Skeeto capacity {args.style_limit}; use --style-limit 64, 96, 128, 256, or 512")
     for path in styles:
         validator.style(path)
     style_paths = {item.resolve() for item in styles}

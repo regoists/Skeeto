@@ -73,7 +73,7 @@ fx 可用的固定事件 key 包括：
 事件块字段：
 
 - overlay：r_screenoverlay 材质路径；不写 materials/，不写扩展名。
-- overlay_sequence：可选的 overlay 材质路径数组，最多 30 项；每项对应一份 VMT，按顺序播放而非同时叠加。路径不写 materials/ 和扩展名。
+- overlay_sequence：可选的 overlay 材质路径数组，最多 90 项；每项对应一份 VMT，按顺序播放而非同时叠加。路径不写 materials/ 和扩展名。
 - overlay_step_ms：overlay_sequence 的换帧间隔，默认 40ms，最小 16ms，最大 1000ms；序列过长时会进一步收窄间隔。
 - particle：PCF 内部的粒子效果名，不是 .pcf 文件名。
 - particles：额外粒子名数组，最多 8 个；加上 particle 最多同时 9 个。
@@ -102,7 +102,7 @@ overlay/overlay_sequence、particle/particles、sound/sounds 可任意组合，�
 overlay_sequence 存在时优先于同一事件块中的 overlay。新反馈会从第一项重新播放，
 并替换仍在播放的旧 overlay。overlay_ms 表示整段总显示时间；若短于完整序列，
 Skeeto 会自动延长到足够播完。单段总时长上限仍为 5000ms，过长的换帧间隔会
-自动收窄，让最多 30 项的目标切换时间落在上限内。低帧率时会跳过已经错过的
+自动收窄，让最多 90 项的目标切换时间落在上限内。低帧率时会跳过已经错过的
 中间帧，不会逐帧补发。
 
 这个示例还需要对应素材：例如 frame_00 应有
@@ -152,6 +152,10 @@ streak_default 作为未匹配档位的后备。
 如果希望刀杀或爆头不打断连杀，不要定义更高优先级的 melee/headshot；
 如果希望它们覆盖连杀，就为对应事件设置更高 priority。
 
+
+可选的 grenade 块只用于普感与特感爆炸击杀，支持现有图标、序列动画、粒子和音效字段。普感依据 infected_death.blast，保留原有爆头分支；特感依据 player_death.type 的 DMG_BLAST 位，沿用图像和声音的选源。爆炸子弹等其他爆炸来源也可能触发。缺少标记、配置为空或优先级未严格超过当前效果时，继续使用原有击杀或连杀反馈。
+
+Optional grenade feedback uses confirmed CI/SI blast deaths. It overrides ordinary kill or streak media only at strictly higher priority and preserves separate SI visuals and sound sources.
 
 六、材质、音频与粒子
 --------------------

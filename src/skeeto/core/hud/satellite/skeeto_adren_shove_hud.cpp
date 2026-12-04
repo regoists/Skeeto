@@ -10,14 +10,13 @@
 #include <cmath>
 #include <cstdio>
 
+static SurfOwnedHudFont adrenLayoutFontSlot;
+static SurfOwnedHudFont adrenLayoutFontSmSlot;
+
 static unsigned long g_adrenHudFontId = 0;
 static int g_adrenHudFontTall = 0;
 static unsigned long g_adrenHudFontSmId = 0;
 static int g_adrenHudFontSmTall = 0;
-static unsigned long g_adrenLayoutFontId = 0;
-static int g_adrenLayoutFontPx = 0;
-static unsigned long g_adrenLayoutFontSmId = 0;
-static int g_adrenLayoutFontSmPx = 0;
 static unsigned long g_shoveHudFontId = 0;
 static int g_shoveHudFontTall = 0;
 
@@ -47,11 +46,13 @@ static void AdrenHudEnsureFonts() {
 	if (sm < 14) sm = 14;
 	const int mainWant = HudFontPx(g_adrenHudFont), smWant = HudFontPx(sm);
 	if (!g_adrenHudFontId || g_adrenHudFontTall != mainWant) {
-		unsigned long f = SurfMakeYahei(mainWant, 800, flags);
+		static SurfOwnedHudFont adrenMainFont;
+		unsigned long f = SurfAcquireOwnedHudFont(adrenMainFont, mainWant, 800, flags);
 		if (f) { g_adrenHudFontId = f; g_adrenHudFontTall = mainWant; }
 	}
 	if (!g_adrenHudFontSmId || g_adrenHudFontSmTall != smWant) {
-		unsigned long f = SurfMakeYahei(smWant, 650, flags);
+		static SurfOwnedHudFont adrenSmallFont;
+		unsigned long f = SurfAcquireOwnedHudFont(adrenSmallFont, smWant, 650, flags);
 		if (f) { g_adrenHudFontSmId = f; g_adrenHudFontSmTall = smWant; }
 	}
 }
@@ -149,8 +150,8 @@ void AdrenHudPaint() {
 	const int ampH = 52;
 	const int layoutMainPx = HudScalePx(g_adrenHudLayoutFont, sc);
 	const int layoutSmPx = HudScalePx(HudSmLayoutBase(g_adrenHudLayoutFont), sc);
-	unsigned long layoutMainFont = HudAcquireLayoutFont(layoutMainPx, &g_adrenLayoutFontId, &g_adrenLayoutFontPx, 800);
-	unsigned long layoutSmFont = HudAcquireLayoutFont(layoutSmPx, &g_adrenLayoutFontSmId, &g_adrenLayoutFontSmPx, 650);
+	unsigned long layoutMainFont = HudAcquireLayoutFont(layoutMainPx, adrenLayoutFontSlot, 800);
+	unsigned long layoutSmFont = HudAcquireLayoutFont(layoutSmPx, adrenLayoutFontSmSlot, 650);
 	const int h1 = layoutMainPx + 2;
 	const int h2 = layoutSmPx + 2;
 	const int ecgH = 14;
@@ -302,7 +303,8 @@ static void ShoveHudEnsureFonts() {
 	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline;
 	const int want = HudFontPx(g_shoveHudFont);
 	if (!g_shoveHudFontId || g_shoveHudFontTall != want) {
-		unsigned long f = SurfMakeYahei(want, 700, flags);
+		static SurfOwnedHudFont shoveFont;
+		unsigned long f = SurfAcquireOwnedHudFont(shoveFont, want, 700, flags);
 		if (f) { g_shoveHudFontId = f; g_shoveHudFontTall = want; }
 	}
 }
@@ -500,9 +502,4 @@ void ShoveHudPaint() {
 		SurfColor(cr, cg, cb, 150);
 		SurfOutline(x, y, x + panelW, y + panelH);
 	}
-}
-
-void AdrenHudInvalidateLayoutFonts() {
-	g_adrenLayoutFontId = 0;
-	g_adrenLayoutFontSmId = 0;
 }

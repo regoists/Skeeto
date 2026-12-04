@@ -435,13 +435,6 @@ void SatelliteHudSettingsResetDefaults() {
 	g_itemHudNade = g_itemHudKit = g_itemHudPills = 0;
 	g_itemHudSampleAt = 0;
 	g_finaleHudFont = 15;
-	DamageSourceHudInvalidateFont();
-	FriendlyFireHudInvalidateFont();
-	SiAggroHudInvalidateFont();
-	WitchRageHudInvalidateFont();
-	WitchHpHudInvalidateFont();
-	BossDmgBoardInvalidateFont();
-	IgniteHudInvalidateFont();
 }
 
 struct SatelliteHudSettingsReg {

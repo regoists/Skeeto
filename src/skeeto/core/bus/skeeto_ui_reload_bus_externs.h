@@ -8,13 +8,8 @@ extern HWND g_gameHwnd;
 void ElimInvalidateFont();
 void MenuShellInvalidateFont();
 
-extern unsigned long g_siWarnIconFont;
 extern unsigned long g_dirPhaseFontId;
 extern unsigned long g_hudFont;
-extern unsigned long g_hudLayoutFont;
-extern unsigned long g_hudLayoutSubFont;
-extern unsigned long g_mapLayoutFontId;
-extern unsigned long g_mapLayoutFontSmId;
 extern unsigned long g_hudSubFont;
 extern unsigned long g_menuFont;
 extern int g_menuFontTall;

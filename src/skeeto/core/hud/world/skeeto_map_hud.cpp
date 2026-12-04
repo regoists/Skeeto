@@ -1,3 +1,4 @@
+#include "bus/helpers/skeeto_surf_helpers.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "shared/skeeto_ui_text.h"
 #include "hud/satellite/skeeto_hud.h"
@@ -7,6 +8,9 @@
 #include "platform/skeeto_style.h"
 #include <cstring>
 #include <cstdio>
+
+static SurfOwnedHudFont mapLayoutFontSlot;
+static SurfOwnedHudFont mapLayoutFontSmSlot;
 
 // Map / campaign chapter HUD + mission title pump.
 
@@ -36,11 +40,13 @@ void MapHudEnsureFonts() {
 	if (sm < 16) sm = 16;
 	const int mainWant = HudFontPx(g_mapHudFont), smWant = HudFontPx(sm);
 	if (!g_mapHudFontId || g_mapHudFontTall != mainWant) {
-		unsigned long f = SurfMakeYahei(mainWant, 800, flags);
+		static SurfOwnedHudFont mapMainFont;
+		unsigned long f = SurfAcquireOwnedHudFont(mapMainFont, mainWant, 800, flags);
 		if (f) { g_mapHudFontId = f; g_mapHudFontTall = mainWant; }
 	}
 	if (!g_mapHudFontSmId || g_mapHudFontSmTall != smWant) {
-		unsigned long f = SurfMakeYahei(smWant, 650, kFontFlagAntiAlias | kFontFlagDropShadow);
+		static SurfOwnedHudFont mapSmallFont;
+		unsigned long f = SurfAcquireOwnedHudFont(mapSmallFont, smWant, 650, kFontFlagAntiAlias | kFontFlagDropShadow);
 		if (f) { g_mapHudFontSmId = f; g_mapHudFontSmTall = smWant; }
 	}
 }
@@ -314,18 +320,22 @@ void MapHudPaintHud() {
 	const int layoutMainPx = HudScalePx(g_mapHudLayoutFont, sc);
 	int layoutSmBase = HudSmLayoutBase(g_mapHudLayoutFont);
 	const int layoutSmPx = HudScalePx(layoutSmBase, sc);
-	unsigned long layoutMainFont = HudAcquireLayoutFont(layoutMainPx, &g_mapLayoutFontId, &g_mapLayoutFontPx, 800);
-	unsigned long layoutSmFont = HudAcquireLayoutFont(layoutSmPx, &g_mapLayoutFontSmId, &g_mapLayoutFontSmPx, 650);
+	unsigned long layoutMainFont = HudAcquireLayoutFont(layoutMainPx, mapLayoutFontSlot, 800);
+	unsigned long layoutSmFont = HudAcquireLayoutFont(layoutSmPx, mapLayoutFontSmSlot, 650);
 	if (!layoutMainFont) return;
 
+	static int measuredMainPx = 0, measuredSmallPx = 0;
 	const bool layoutStale = _stricmp(g_mapHudLayoutStem, stem) != 0
 		|| g_mapHudLayoutScale != sc
-		|| g_mapHudLayoutFontBase != g_mapHudLayoutFont;
+		|| g_mapHudLayoutFontBase != g_mapHudLayoutFont
+		|| measuredMainPx != mapLayoutFontSlot.px || measuredSmallPx != mapLayoutFontSmSlot.px;
 	if (layoutStale) {
 		strncpy(g_mapHudLayoutStem, stem, 79);
 		g_mapHudLayoutStem[79] = 0;
 		g_mapHudLayoutScale = sc;
 		g_mapHudLayoutFontBase = g_mapHudLayoutFont;
+		measuredMainPx = mapLayoutFontSlot.px;
+		measuredSmallPx = mapLayoutFontSmSlot.px;
 		int camp = 0, chap = 0;
 		MapHudParse(stem, &camp, &chap);
 		int total = 0; MapHudChapterCounts(stem, &chap, &total);
@@ -350,8 +360,8 @@ void MapHudPaintHud() {
 			swprintf_s(g_mapHudLayoutLine2, 80, L"%S", stem);
 		g_mapHudLayoutW1 = SurfTextWFont(layoutMainFont, g_mapHudLayoutLine1);
 		g_mapHudLayoutW2 = layoutSmFont ? SurfTextWFont(layoutSmFont, g_mapHudLayoutLine2) : g_mapHudLayoutW1;
-		g_mapHudLayoutH1 = layoutMainPx + 2;
-		g_mapHudLayoutH2 = layoutSmPx + 2;
+		g_mapHudLayoutH1 = mapLayoutFontSlot.linePx + 2;
+		g_mapHudLayoutH2 = (layoutSmFont ? mapLayoutFontSmSlot.linePx : mapLayoutFontSlot.linePx) + 2;
 		g_mapHudLayoutInner = g_mapHudLayoutW1;
 		if (g_mapHudLayoutW2 > g_mapHudLayoutInner) g_mapHudLayoutInner = g_mapHudLayoutW2;
 		if (g_mapHudLayoutInner < 128) g_mapHudLayoutInner = 128;

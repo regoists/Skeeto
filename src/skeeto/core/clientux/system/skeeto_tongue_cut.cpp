@@ -1,3 +1,4 @@
+#include "bus/helpers/skeeto_surf_helpers.h"
 #include "clientux/system/skeeto_tongue_cut.h"
 #include "clientux/system/skeeto_tongue_cut_externs.h"
 #include "settings/skeeto_settings_registry.h"
@@ -13,6 +14,12 @@
 #include <cstdio>
 #include <cstring>
 #include <cstdint>
+
+static SurfOwnedHudFont tcFontLabelSmSlot;
+static SurfOwnedHudFont tcFontLabelSlot;
+static SurfOwnedHudFont tcFontCueBigSlot;
+static SurfOwnedHudFont tcFontCueSlot;
+static SurfOwnedHudFont tcFontResultSlot;
 
 // =============================================================================
 // 砍舌提示 HUD（SkeetoScript，默认关）。客户端版 tongue_trainer_final.nut：
@@ -131,16 +138,6 @@ static bool g_tcNetvarLogged = false;
 static DWORD g_tcLogWinAt = 0;
 static int g_tcLogWinN = 0;
 static int g_tcLogTotal = 0;
-static unsigned long g_tcFontLabel = 0;
-static int g_tcFontLabelPx = 0;
-static unsigned long g_tcFontLabelSm = 0;
-static int g_tcFontLabelSmPx = 0;
-static unsigned long g_tcFontCue = 0;
-static int g_tcFontCuePx = 0;
-static unsigned long g_tcFontCueBig = 0;
-static int g_tcFontCueBigPx = 0;
-static unsigned long g_tcFontResult = 0;
-static int g_tcFontResultPx = 0;
 
 // [TongueCut]: 探针日志。只在总开关与 debug_log 同时打开时输出；每秒 ≤20 行、每图 ≤400 行。
 // 调用方把 Log 放进 if (TongueCutLogAllow()) 内，关闭时不求值实参。
@@ -831,14 +828,14 @@ static void TongueCutHudDraw(DWORD now, bool preview) {
 		int labelBottom = y;
 		if (g_tongueCutStyle) {
 			SilentSiDrawWarningIcon(1, false, cx, y + HudScalePx(22, sc), sc, 170, amber);
-			const unsigned long f = HudAcquireLayoutFont(HudScalePx(14, sc), &g_tcFontLabelSm, &g_tcFontLabelSmPx, 800);
+			const unsigned long f = HudAcquireLayoutFont(HudScalePx(14, sc), tcFontLabelSmSlot, 800);
 			if (f) {
 				const int w = SurfTextWFont(f, L"SMOKER");
 				SurfTextAt(f, cx - w / 2, y + HudScalePx(46, sc), amber, L"SMOKER");
 			}
 			labelBottom = y + HudScalePx(62, sc);
 		} else {
-			unsigned long f = HudAcquireLayoutFont(HudScalePx(22, sc), &g_tcFontLabel, &g_tcFontLabelPx, 800);
+			unsigned long f = HudAcquireLayoutFont(HudScalePx(22, sc), tcFontLabelSlot, 800);
 			if (!f) f = g_hudFont;
 			if (f) {
 				const wchar_t* t = melee ? L">>>SMOKER<<<" : UiText(UiId::TongueCutLockLabel, L"舌头锁定");
@@ -869,24 +866,24 @@ static void TongueCutHudDraw(DWORD now, bool preview) {
 	if (phase == 2) {
 		const bool pop = cueAge < 70u; // 放大后回弹
 		const unsigned long f = pop
-			? HudAcquireLayoutFont(HudScalePx(62, sc), &g_tcFontCueBig, &g_tcFontCueBigPx, 900)
-			: HudAcquireLayoutFont(HudScalePx(50, sc), &g_tcFontCue, &g_tcFontCuePx, 900);
+			? HudAcquireLayoutFont(HudScalePx(62, sc), tcFontCueBigSlot, 900)
+			: HudAcquireLayoutFont(HudScalePx(50, sc), tcFontCueSlot, 900);
 		if (!f) return;
-		const int px = pop ? g_tcFontCueBigPx : g_tcFontCuePx;
+		const int px = pop ? tcFontCueBigSlot.linePx : tcFontCueSlot.linePx;
 		const wchar_t* t = melee ? UiText(UiId::TongueCutCue, L"砍！") : UiText(UiId::TongueCutDodgeCue, L"躲！");
 		const int w = SurfTextWFont(f, t);
 		const COLORREF core = ((cueAge / 60u) & 1u) ? RGB(255, 236, 140) : RGB(255, 255, 255); // 闪烁
 		TongueCutDrawOutlined(f, cx - w / 2, y + panelH / 2 - px / 2, HudScalePx(2, sc), RGB(215, 28, 28), core, t);
 		return;
 	}
-	const unsigned long f = HudAcquireLayoutFont(HudScalePx(30, sc), &g_tcFontResult, &g_tcFontResultPx, 900);
+	const unsigned long f = HudAcquireLayoutFont(HudScalePx(30, sc), tcFontResultSlot, 900);
 	if (!f) return;
 	const wchar_t* t = result == 1 ? UiText(UiId::TongueCutResultCut, L"砍断")
 		: result == 3 ? UiText(UiId::TongueCutResultDodged, L"躲开了")
 		: UiText(UiId::TongueCutResultPulled, L"被拉");
 	const COLORREF c = result == 2 ? RGB(242, 72, 60) : RGB(86, 232, 112);
 	const int w = SurfTextWFont(f, t);
-	TongueCutDrawOutlined(f, cx - w / 2, y + panelH / 2 - g_tcFontResultPx / 2, 1, RGB(0, 0, 0), c, t);
+	TongueCutDrawOutlined(f, cx - w / 2, y + panelH / 2 - tcFontResultSlot.linePx / 2, 1, RGB(0, 0, 0), c, t);
 }
 
 // Paint 入口。调用点已判 g_optClientTongueCutHud || 预览页，关闭时不进来。

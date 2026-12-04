@@ -4,24 +4,28 @@
 	Skeeto核心：
 新增：
 - 本地服无敌 Bug 点显示可通过 skeeto_bug_toggle 指令或「编辑按键」切换。
+- 普感和特感素材包可用可选的 grenade 配置设置爆炸击杀反馈。
 修改：
 - 菜单外观、背景引擎、准星、命中反馈及部分 HUD 的多档选项统一为数字选中、- / + 双向调节。
+- 命中反馈静态贴图序列的单事件上限提高到 90 帧。
 - 命中反馈 JSON 上限新增 256 和 512 套档位，默认仍为 64 套。
 修复：
 - TAB 面板显示实际血量数字，数字超过血条上限时不再被截断。
 - 闲置真人退出后，TAB 面板恢复显示接管人机的名字。
-- 修复击杀列表和额外弹药 HUD 的文字过小或字号调节不生效。
+- 修复 HUD 字体因共享缓存饱和而变小或调节不生效。
 - FPB 在被控、硬直或打包等动作拉远镜头时交还原生模型绘制。
 	Skeeto Core:
 Added:
 - Toggle invincible bug spot display on a local server with skeeto_bug_toggle or Edit Keys/Buttons.
+- CI and SI packs can configure blast kill feedback with the optional grenade block.
 Changed:
 - Select adjustable rows by number and use - / + in menu appearance, background, crosshair, hit feedback, and several HUD settings.
+- Static overlay sequences support up to 90 frames per feedback event.
 - Hit feedback adds 256- and 512-style JSON catalog limits. The default is 64.
 Fixed:
 - The TAB scoreboard shows health above the health bar's limit.
 - The TAB scoreboard restores the bot name when its idle player disconnects.
-- Fix undersized or unresponsive text scaling in the kill feed and extra ammo HUD.
+- Fix undersized and unresponsive HUD text scaling when the shared font cache fills.
 - FPB yields to native model drawing when pins, staggers, healing or similar actions pull the camera back.
 
 ## 2.2.23（2026-11-27）

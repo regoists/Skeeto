@@ -43,7 +43,7 @@ unsigned long MainUiElementFont(int) { return 0; }
 int MainUiElementPixels(const MainUiLayoutSlot&, float) { return 0; }
 void MainUiText(unsigned long, int, int, COLORREF, const wchar_t*, int, unsigned, int*) {}
 int SurfUiFontEpoch() { return 1; }
-unsigned long HudAcquireLayoutFont(int, unsigned long*, int*, int) { return 0; }
+unsigned long HudAcquireLayoutFont(int, SurfOwnedHudFont&, int) { return 0; }
 void SurfColor(int, int, int, int) {}
 void SurfFill(int, int, int, int) {}
 void SurfLine(int, int, int, int) {}
@@ -101,9 +101,9 @@ int main() {
 
 
 def main():
-    runtime = (CORE / "skeeto_client_runtime.cpp").read_text(encoding="utf-8")
+    runtime = (CORE / "ui_main/skeeto_mainui_dispatch.cpp").read_text(encoding="utf-8")
     start = runtime.index("bool MainUiEditorCopyLayout(")
-    adapter = runtime[start:runtime.index('#include "ui_main/skeeto_mainui_config.h"', start)]
+    adapter = runtime[start:len(runtime)]
     vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
     vs = subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires",
                                   "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
@@ -111,11 +111,11 @@ def main():
     with tempfile.TemporaryDirectory(prefix="skeeto-mainui-editor-") as temp:
         folder = Path(temp)
         (folder / "fixture.cpp").write_text(HOST + adapter + CASES, encoding="utf-8")
-        editor = CORE / "skeeto_mainui_editor.cpp"
+        editor = CORE / "ui_main/skeeto_mainui_editor.cpp"
         (folder / "run.bat").write_text(
             f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul\n'
             f'if errorlevel 1 exit /b 1\n'
-            f'cl /nologo /EHsc /std:c++17 /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /I"{CORE}" fixture.cpp "{editor}" "{CORE / "skeeto_mainui_layout_model.cpp"}" "{CORE / "skeeto_mainui_layout.cpp"}" '
+            f'cl /nologo /EHsc /std:c++17 /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /I"{CORE}" fixture.cpp "{editor}" "{CORE / "ui_main/skeeto_mainui_layout_model.cpp"}" "{CORE / "ui_main/skeeto_mainui_layout.cpp"}" '
             f'/Fe:fixture.exe /link user32.lib\nif errorlevel 1 exit /b 1\nfixture.exe\nexit /b %errorlevel%\n',
             encoding="utf-8",
         )

@@ -1,4 +1,4 @@
-"""Exercise the adjustable HUD font owner independently of the shared pool."""
+"""Check that an HFont keeps one raster size and is reused on repeat requests."""
 from pathlib import Path
 import tempfile
 
@@ -8,29 +8,37 @@ from test_last_music import compile_run
 
 FIXTURE = r"""
 #include <windows.h>
+#include <algorithm>
 #include <cassert>
 #include <cstring>
+#include <map>
+#include <string_view>
+#include <tuple>
 #include "bus/helpers/skeeto_surf_helpers.h"
 static void* g_surf=(void*)1;
 static bool g_sktUiFontsHold=false;
 static int g_sktFontEpoch=1;
 static int creates=0, resizes=0;
-static int sizes[32]{};
-static const char* faces[32]{};
+static int sizes[128]{}, weights[128]{}, effects[128]{};
+static const char* faces[128]{};
+static constexpr int kFontFlagAntiAlias=1,kFontFlagDropShadow=2;
 static int lineReads=0;
 static bool glyphOk=true;
-unsigned long SurfMakeGameFontRaw(int tall,int,int,const char* face) {
+unsigned long SurfMakeGameFontRaw(int tall,int weight,int flags,const char* face) {
     const auto id=++creates;
     if(!glyphOk) return 0;
     sizes[id]=tall;
     faces[id]=face;
+    weights[id]=weight;
+    effects[id]=flags;
     return id;
 }
-static bool SurfReconfigureOwnedFont(unsigned long id,int tall,int,int,const char* face) {
+static bool SurfReconfigureOwnedFont(unsigned long id,int tall,int weight,int flags,const char* face) {
     ++resizes;
     if(!glyphOk) return false;
-    sizes[id]=tall;
-    faces[id]=face;
+
+    // Model a Surface atlas that still has the first glyph raster keyed by HFont.
+    assert(sizes[id]==tall && ((!faces[id] && !face) || (faces[id] && face && !std::strcmp(faces[id],face))) && weights[id]==weight && effects[id]==flags);
     return true;
 }
 static int SurfOwnedFontLinePx(unsigned long id,int) {
@@ -40,54 +48,66 @@ static int SurfOwnedFontLinePx(unsigned long id,int) {
 """
 CASES = r"""
 int main(){
-    // The old allocator stops growing after six sizes of the same font.
-    for(int px=12;px<=22;px+=2)
-        assert(SurfAcquireVguiFont(px,650,1));
-    const auto approximate=SurfAcquireVguiFont(34,650,1);
-    assert(approximate && sizes[approximate]==22 && creates==6);
+    const auto fixedSmall=SurfAcquireFixedFont<18,650,1>();
+    const auto large=SurfAcquireFixedFont<34,650,1>();
+    const auto heavy=SurfAcquireFixedFont<34,700,1>();
+    const auto shadow=SurfAcquireFixedFont<34,650,2>();
+    assert(fixedSmall && large && heavy && shadow && creates==4);
+    assert((SurfAcquireFixedFont<34,650,1>()==large));
+    assert(sizes[fixedSmall]==18 && sizes[large]==34 && weights[heavy]==700 && effects[shadow]==2);
 
-    SurfOwnedHudFont killFeed{}, ammo{};
-    const auto k=SurfAcquireOwnedHudFont(killFeed,17,650,1,"Microsoft YaHei");
-    const auto a=SurfAcquireOwnedHudFont(ammo,40,800,2);
-    assert(k && a && k!=a && sizes[k]==18 && sizes[a]==40 && creates==8);
-    assert(killFeed.linePx==21 && ammo.linePx==43 && faces[a]==nullptr);
-    for(int px=18;px<=72;++px) {
-        assert(SurfAcquireOwnedHudFont(killFeed,px,650,1,"Microsoft YaHei")==k);
-        assert(sizes[k]==((px+1)&~1));
-        assert(killFeed.linePx==sizes[k]+3 && std::strcmp(faces[k],"Microsoft YaHei")==0);
-        assert(sizes[a]==40 && sizes[approximate]==22 && creates==8);
+    // More simultaneous HUD roles than the old shared pool could hold.
+    SurfOwnedHudFont roles[40]{};
+    for(int i=0;i<40;++i){
+        const auto font=HudAcquireLayoutFont(12+i,roles[i],650);
+        assert(font && sizes[font]==12+i && roles[i].linePx==15+i);
     }
-    assert(SurfAcquireOwnedHudFont(ammo,64,800,2)==a && sizes[a]==64);
-    const int before=resizes;
-    const int beforeLineReads=lineReads;
-    assert(SurfAcquireOwnedHudFont(ammo,64,800,2)==a && resizes==before && lineReads==beforeLineReads);
+    assert(creates==44);
+
+    SurfOwnedHudFont killFeed{}, preview{};
+    const auto smallText=SurfAcquireOwnedHudFont(killFeed,17,650,1,"Microsoft YaHei");
+    const auto largeText=SurfAcquireOwnedHudFont(killFeed,53,650,1,"Microsoft YaHei");
+    assert(smallText && largeText && smallText!=largeText);
+    assert(sizes[smallText]==17 && sizes[largeText]==53 && killFeed.linePx==56);
+    assert(SurfAcquireOwnedHudFont(preview,53,650,1,"Microsoft YaHei")==largeText);
+    const int before=creates;
+    const int beforeRead=lineReads;
+    for(int i=0;i<100;++i){
+        assert(SurfAcquireOwnedHudFont(killFeed,17,650,1,"Microsoft YaHei")==smallText);
+        assert(SurfAcquireOwnedHudFont(killFeed,53,650,1,"Microsoft YaHei")==largeText);
+    }
+    assert(creates==before && !resizes && lineReads==beforeRead);
     g_sktUiFontsHold=true;
-    assert(!SurfAcquireOwnedHudFont(ammo,70,800,2) && resizes==before);
+    assert(!SurfAcquireOwnedHudFont(killFeed,74,650,1,"Microsoft YaHei") && creates==before);
     g_sktUiFontsHold=false;
-    assert(SurfAcquireOwnedHudFont(ammo,70,800,2)==a && sizes[a]==70);
     ++g_sktFontEpoch;
-    assert(SurfAcquireOwnedHudFont(ammo,70,800,2)==a && creates==8);
+    assert(SurfAcquireOwnedHudFont(preview,53,650,1,"Microsoft YaHei")==largeText);
+    assert(SurfAcquireOwnedHudFont(killFeed,53,650,1,"Microsoft YaHei")==largeText);
+    assert(creates==before && resizes==1);
     glyphOk=false;
-    assert(!SurfAcquireOwnedHudFont(ammo,72,800,2));
-    const int failed=resizes;
-    for(int i=0;i<20;++i) assert(!SurfAcquireOwnedHudFont(ammo,72,800,2));
-    assert(resizes==failed && creates==8);
+    for(int i=0;i<20;++i){
+        assert(!SurfAcquireOwnedHudFont(killFeed,74,650,1,"Microsoft YaHei"));
+        assert(!SurfAcquireOwnedHudFont(preview,74,650,1,"Microsoft YaHei"));
+    }
+    assert(creates==before+1 && !killFeed.linePx && !preview.linePx);
     glyphOk=true;
-    assert(SurfAcquireOwnedHudFont(ammo,74,800,2)==a && sizes[a]==74);
+    ++g_sktFontEpoch;
+    assert(SurfAcquireOwnedHudFont(preview,74,650,1,"Microsoft YaHei") && creates==before+2);
+    int nameLine=0;
+    const auto name=SurfAcquireWorldNamesFont(16,&nameLine);
+    assert(name && nameLine==19 && !SurfAcquireWorldNamesFont(17,&nameLine));
+    const auto alternate=SurfAcquireOwnedHudFont(killFeed,53,650,1,"Arial");
+    assert(alternate && alternate!=largeText);
+    assert(SurfAcquireOwnedHudFont(killFeed,53,650,1,"Microsoft YaHei")==largeText);
 }
 """
 if __name__ == "__main__":
     surf = (ROOT / "src/skeeto/core/bus/helpers/skeeto_surf_helpers.cpp").read_text(encoding="utf-8")
-    pool_start = surf.index("struct SurfFontCacheEntry {")
-    pool_stop = surf.index("// Six exact name sizes", pool_start)
-    family_start = surf.index("static constexpr int kSurfFontFamilyMax")
     implementation = "\n".join((
-        surf[pool_start:pool_stop],
-        surf[family_start:surf.index(";", family_start) + 1],
-        block(surf, r"^static int SurfNormalizeVguiFontTall\([^;\n]+\{"),
-        block(surf, r"^unsigned long SurfAcquireVguiFont\([^;\n]+\{"),
         block(surf, r"^unsigned long SurfAcquireOwnedHudFont\("),
+        block(surf, r"^unsigned long HudAcquireLayoutFont\("),
+        block(surf, r"^unsigned long SurfAcquireWorldNamesFont\("),
     ))
     with tempfile.TemporaryDirectory(prefix="skeeto-owned-hud-font-") as temp:
         compile_run(FIXTURE + implementation + CASES, Path(temp))
-    print("PASS shared-pool saturation, requested sizes, independent handles, refresh and failure budget")
+    print("PASS fresh glyph handles for distinct sizes, shared exact matches, video hold and reload")

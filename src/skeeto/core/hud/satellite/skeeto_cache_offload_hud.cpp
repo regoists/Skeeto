@@ -1,3 +1,4 @@
+#include "bus/helpers/skeeto_surf_helpers.h"
 #include "hud/satellite/skeeto_cache_offload_hud.h"
 #include "hud/satellite/skeeto_cache_offload_hud_bus_externs.h"
 #include "menu/shell/skeeto_menu_pages.h"
@@ -9,8 +10,8 @@
 #include <Windows.h>
 #include <cstdio>
 
-static unsigned long g_cacheHudFontId = 0;
-static int g_cacheHudFontTall = 0;
+static constexpr int kCacheHudFitAttempts = 3;
+
 
 bool CacheOffloadHudWanted() {
 	return g_optCacheOffload && HudWantsDraw(g_optCacheOffloadHud, kMenuPageCacheOffload);
@@ -80,11 +81,13 @@ static void CacheOffloadHudRefresh(CacheOffloadHudLayout& c, int sw, int sh, boo
 	// Measure with the actual Surface font. A bounded fallback keeps large font
 	// settings on screen without recreating fonts on every Paint.
 	c.px = c.requestedPx;
-	for (int attempt = 0; attempt < 3; ++attempt) {
-		c.font = HudAcquireLayoutFont(c.px, &g_cacheHudFontId, &g_cacheHudFontTall, 700);
+	static SurfOwnedHudFont fitFonts[kCacheHudFitAttempts];
+	for (int attempt = 0; attempt < kCacheHudFitAttempts; ++attempt) {
+		auto& font = fitFonts[attempt];
+		c.font = HudAcquireLayoutFont(c.px, font, 700);
 		if (!c.font) return;
 		c.pad = HudScalePx(8, c.scale);
-		c.rowH = (g_cacheHudFontTall > c.px ? g_cacheHudFontTall : c.px) + HudScalePx(4, c.scale);
+		c.rowH = font.linePx + HudScalePx(4, c.scale);
 		c.titleH = c.rowH + HudScalePx(6, c.scale);
 		int labelW = 0, valueW = SurfTextWFont(c.font, L"1024.00 / 8192.00 MB");
 		for (int i = 0; i < 7; ++i) {
@@ -137,7 +140,5 @@ void CacheOffloadHudPaint() {
 	}
 }
 void CacheOffloadHudInvalidateFont() {
-	g_cacheHudFontId = 0;
-	g_cacheHudFontTall = 0;
 	g_cacheHudDirty = true;
 }

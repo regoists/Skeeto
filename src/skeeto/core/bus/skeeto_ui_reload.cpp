@@ -137,7 +137,6 @@ static void SktUiDropAllFonts() {
 	skeeto_nav::InvalidateFonts();
 	SurfFillFlush();
 	SurfDrawColorInvalidate();
-	SurfFontCachePurge();
 	if (g_menuGdiFont) {
 		DeleteObject(g_menuGdiFont);
 		g_menuGdiFont = nullptr;
@@ -151,22 +150,13 @@ static void SktUiDropAllFonts() {
 	ElimInvalidateFont();
 	ClockInvalidateFont();
 	ElimHudInvalidateSpeedTimerFonts();
-	NetGraphHudInvalidateFont();
 	MemoryHudInvalidateFont();
 	CacheOffloadHudInvalidateFont();
-	SiPresenceHudInvalidateFont();
 	VoiceHudInvalidateFont();
 	FinaleHudInvalidateFont();
 	LastMusicInvalidateFont();
 	TankNoticeHudInvalidateFont();
 	TankRockNoticeHudInvalidateFont();
-	DamageSourceHudInvalidateFont();
-	FriendlyFireHudInvalidateFont();
-	SiAggroHudInvalidateFont();
-	WitchRageHudInvalidateFont();
-	WitchHpHudInvalidateFont();
-	BossDmgBoardInvalidateFont();
-	IgniteHudInvalidateFont();
 	AdrenHudInvalidateFont();
 	ShoveHudInvalidateFont();
 	HazHudInvalidateFont();
@@ -176,15 +166,7 @@ static void SktUiDropAllFonts() {
 	WitchStartleHudInvalidateFont();
 	InteractHudDropFont();
 	KillStreakHudInvalidateFont();
-	g_siWarnIconFont = 0;
 	g_dirPhaseFontId = 0;
-	g_hudLayoutFont = 0;
-	// clock layout fonts cleared in ClockInvalidateFont
-	ElimHudInvalidateLayoutFonts();
-	g_hudLayoutSubFont = 0;
-	g_mapLayoutFontId = 0;
-	g_mapLayoutFontSmId = 0;
-	AdrenHudInvalidateLayoutFonts();
 	g_hudSubFont = 0;
 	StaggerHudInvalidateFont();
 	g_teamFont = 0;
@@ -208,7 +190,6 @@ static bool SktUiSoftReload(bool force) {
 	g_sktUiReloadAt = now;
 	g_sktUiReloadNoticeUntil = now + 2500u;
 	g_sktUiFontsHold = false;
-	SurfWorldNamesFontRefresh();
 	SktUiDropAllFonts();
 	SktUiRebindHudMats();
 	SktUiRebindTexXhair();

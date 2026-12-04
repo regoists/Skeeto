@@ -68,7 +68,8 @@ void SupplyScanHudPaint() {
 	if (!SurfGetScreenSize(&sw, &sh) || sw < 640 || sh < 400) return;
 	const int sc = g_supplyScanHudScale;
 	const int tall = HudScalePx(g_supplyScanHudFont, sc);
-	const unsigned long font = SurfAcquireVguiFont(tall, 700, kFontFlagAntiAlias | kFontFlagDropShadow);
+	static SurfOwnedHudFont supplyScanFont;
+	const unsigned long font = SurfAcquireOwnedHudFont(supplyScanFont, tall, 700, kFontFlagAntiAlias | kFontFlagDropShadow);
 	if (!font) return;
 	wchar_t header[64]{};
 	swprintf_s(header, UiText(UiId::SupplyScanHudHeader, L"本次扫描  %d"), total);

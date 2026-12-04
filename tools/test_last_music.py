@@ -25,7 +25,7 @@ def compile_run(source, folder, media=False):
 
 
 def classifier():
-    music = (ROOT / 'src/skeeto/core/skeeto_last_music.cpp').read_text(encoding='utf-8-sig')
+    music = (ROOT / 'src/skeeto/core/platform/skeeto_last_music.cpp').read_text(encoding='utf-8-sig')
     source = r'''
 #include <Windows.h>
 #include <cassert>
@@ -113,8 +113,8 @@ int main(){int cases=0;
 
 
 def paint_gates():
-    cpp = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
-    music = (ROOT / 'src/skeeto/core/skeeto_last_music.cpp').read_text(encoding='utf-8-sig')
+    cpp = (ROOT / 'src/skeeto/core/bus/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
+    music = (ROOT / 'src/skeeto/core/platform/skeeto_last_music.cpp').read_text(encoding='utf-8-sig')
     source = r'''
 #include <Windows.h>
 #include <atomic>
@@ -142,7 +142,7 @@ static bool LastMusicRoster(int* t,int* a,int* s,bool* sa,bool* ss){++rosters;*t
     source += block(music, r'^bool LastMusicNoticeWanted\(')
     source += block(music, r'^void LastMusicPaintPump\(')
     source += block(music, r'^void LastMusicOnLevelInit\(')
-    level = block(cpp, r'^static void __fastcall Hooked_LevelInitPreEntity\(')
+    level = block(cpp, r'^void __fastcall Hooked_LevelInitPreEntity\(')
     source += r'''
 static std::atomic_bool g_run{true};
 static void (*g_origLevelInitPre)(void*,void*,const char*)=nullptr;
@@ -150,7 +150,7 @@ static void SurvivorGlowUnhook(){}
 static void ListenOnLevelInit(){}
 namespace skvpkexp{struct Controller{unsigned enabled=0;void SetMap(const char*){}};static Controller g_controller;}
 namespace skload{static std::atomic<DWORD> g_ownerThread{0};}
-static std::atomic<unsigned> g_campaignMapEpoch{0};static std::atomic_bool g_tpsAimResetRequested{false};
+static std::atomic<unsigned> g_campaignMapEpoch{0};static void TpsAimRequestReset(){}
 static void MainUiConsumeExpertPending(){}static void MainUiQuickTestLoadoutLevelInit(const char*){}
 #define GetModuleHandleA(name) ((HMODULE)1)
 '''
@@ -194,8 +194,8 @@ int main(){
 
 
 def notice_draw():
-    cpp = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
-    music = (ROOT / 'src/skeeto/core/skeeto_last_music.cpp').read_text(encoding='utf-8-sig')
+    cpp = (ROOT / 'src/skeeto/core/bus/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
+    music = (ROOT / 'src/skeeto/core/platform/skeeto_last_music.cpp').read_text(encoding='utf-8-sig')
     quiet = block(cpp, r'^\tif \(!g_hudPostMissionQuiet && !gameUiVisible && HudAnyCustomPaintWanted\(\)\)')
     assert 'LastMusicNoticePaint()' not in quiet, 'mission_lost quiet must not suppress the Rainie notice'
     assert 'if (!gameUiVisible && !HudCustomHidden() && LastMusicNoticeWanted()) LastMusicNoticePaint();' in cpp
@@ -221,7 +221,8 @@ static int HudClampScale(int s){return std::clamp(s,50,200);}static int HudFontP
 static int ClampAdd(int value,int delta,int low,int high){return std::clamp(value+delta,low,high);}
 static int HudScalePx(int px,int sc){return MulDiv(px,sc,100);}
 static constexpr int kFontFlagAntiAlias=1,kFontFlagDropShadow=2,kFontFlagOutline=4;
-static unsigned long SurfMakeYahei(int px,int,int){++fontCalls;return px;}
+struct SurfOwnedHudFont {};
+static unsigned long SurfAcquireOwnedHudFont(SurfOwnedHudFont&,int px,int,int){++fontCalls;return px;}
 enum class UiId {LastMusicNoticeText};
 static const wchar_t* UiText(UiId,const wchar_t* cn){return english?L"Will we win?":cn;}
 static int SurfTextWFont(unsigned long font,const wchar_t* text){++measureCalls;return (int)wcslen(text)*(int)font/2;}

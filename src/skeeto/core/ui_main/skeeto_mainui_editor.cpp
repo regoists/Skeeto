@@ -412,10 +412,12 @@ void MainUiDrawEditor(bool registration) {
 	text(0,6,UiText(UiId::MainUiEditorTitle,L"主菜单编辑"),640,white);
 	text(0,38,UiText(UiId::MainUiEditorHint,L"拖动移动；右下角缩放；方向键微调，Ctrl 调整大小，Shift 加速。"),1040,muted);
 	const int cx=ox,cy=oy+U(85),cw=U(710),ch=U(410);g_mainUiEditCanvasScale=(float)cw/1040.f;
+	static SurfOwnedHudFont previewSlots[3];
 	static unsigned long previewFonts[3]{};static int previewPx[3]{},previewActualPx[3]{},previewEpoch=0;
 	if(!registration){const int epoch=SurfUiFontEpoch();const int base[]={view.fontPx[2],view.fontPx[1],view.fontPx[3]};
 		for(int i=0;i<3;++i){int px=(int)(base[i]*710.f/1040.f+.5f);if(previewEpoch!=epoch||previewPx[i]!=px||!previewFonts[i]){
-			int actual=0;if(HudAcquireLayoutFont(px,&previewFonts[i],&actual,700)){previewActualPx[i]=actual;}
+			previewFonts[i]=HudAcquireLayoutFont(px,previewSlots[i],700);
+			if(previewFonts[i]){previewActualPx[i]=previewSlots[i].linePx;}
 			else {previewFonts[i]=view.bodyFont;previewActualPx[i]=view.fontPx[2];}
 			// Cache a fallback too; retry only on resolution/font-epoch changes.
 			previewPx[i]=px;}}
@@ -442,7 +444,7 @@ void MainUiDrawEditor(bool registration) {
 		// At small resolutions the engine's 12px font floor exceeds tiny preview
 		// cells. Keep their selectable outlines and show the title in the inspector.
 		if(b.action>=930&&b.action<=937){int px=MainUiElementPixels(b,z);if(px>h-2)px=h-2;if(h>=14)MainUiText(MainUiElementFont(px),x+3,y+2,c,MainUiSlotTitle(b),w-6);}
-        else {int tier=b.font>2?1:b.font;if(h>=previewActualPx[tier]+2)MainUiText(previewFonts[tier],x+3,y+2,c,MainUiSlotTitle(b),w-6);}
+        else {int tier=b.font>2?1:b.font;if(h>=previewActualPx[tier]+2)MainUiText(previewFonts[tier],x+3,y+2,c,MainUiSlotTitle(b),w-6,previewPx[tier]);}
 		}
 		if(i==g_mainUiEditSelected){int sh=MainUiIsAccentLine(b.action)?hitH:h;SurfColor(GetRValue(accent),GetGValue(accent),GetBValue(accent),255);SurfLine(x,y,x+w,y);SurfLine(x+w,y,x+w,y+sh);SurfLine(x+w,y+sh,x,y+sh);SurfLine(x,y+sh,x,y);SurfFill(x+w-5,y+sh-5,x+w,y+sh);}
 	}

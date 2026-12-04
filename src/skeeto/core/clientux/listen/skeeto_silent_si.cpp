@@ -8,8 +8,10 @@
 #include <cstdio>
 #include <cstring>
 
+static SurfOwnedHudFont hudLayoutFontSlot;
+static SurfOwnedHudFont siWarnIconFontSlot;
+
 static unsigned long g_siWarnIconFont = 0;
-static int g_siWarnIconFontPx = 0;
 
 // Local-only fallback for the long-standing silent-SI edge case. Event callbacks
 // only enqueue userids; this bounded player-slot sampler and engine sound call run
@@ -446,7 +448,7 @@ static void SilentSiDrawWarningBadge(int zc, bool proximity, int x, int y, int s
 	static const COLORREF kColors[7] = { 0, RGB(235, 76, 76), RGB(185, 210, 80), RGB(92, 151, 255), RGB(90, 230, 90), RGB(255, 157, 62), RGB(170, 145, 190) };
 	wchar_t label[24]{};
 	swprintf_s(label, 24, proximity ? L">>>%s<<<" : L"%s", kNames[zc]);
-	unsigned long font = HudAcquireLayoutFont(HudScalePx(22, scale), &g_hudLayoutFont, &g_hudLayoutFontPx, 800);
+	unsigned long font = HudAcquireLayoutFont(HudScalePx(22, scale), hudLayoutFontSlot, 800);
 	if (!font) font = g_hudFont;
 	SurfTextAt(font, x, y, kColors[zc], label);
 }
@@ -473,11 +475,10 @@ void SilentSiWarningHudPaint() {
 	unsigned long font = 0;
 	if (!g_siWarnStyle) {
 		if (!g_hudFont) return;
-		font = HudAcquireLayoutFont(HudScalePx(22, sc), &g_hudLayoutFont, &g_hudLayoutFontPx, 800);
+		font = HudAcquireLayoutFont(HudScalePx(22, sc), hudLayoutFontSlot, 800);
 		if (!font) font = g_hudFont;
 	} else {
-		g_siWarnIconFont = HudAcquireLayoutFont(HudScalePx(14, sc),
-			&g_siWarnIconFont, &g_siWarnIconFontPx, 800);
+		g_siWarnIconFont = HudAcquireLayoutFont(HudScalePx(14, sc), siWarnIconFontSlot, 800);
 		if (!g_siWarnIconFont) return;
 	}
 	static const wchar_t* kNames[7] = { L"", L"SMOKER", L"BOOMER", L"HUNTER", L"SPITTER", L"JOCKEY", L"CHARGER" };

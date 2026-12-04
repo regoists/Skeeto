@@ -608,7 +608,7 @@ int TabAvatarTex(uint32_t account) { return account == 99 ? 999 : -1; }
 bool MenuEnsureSurf() { return true; }
 bool SurfGetScreenSize(int* w, int* h) { *w = 1920; *h = 1080; return true; }
 int SurfUiFontEpoch() { return hudFontEpoch; }
-unsigned long SurfMakeYahei(int, int, int) { return ++fontBuilds; }
+unsigned long SurfAcquireOwnedHudFont(SurfOwnedHudFont&, int, int, int, const char*) { return ++fontBuilds; }
 void SurfFill(int, int, int, int) { ++hudFills; }
 void HudPlaceAbs(int, int, int, int, int ox, int oy, int* x, int* y) { *x = ox; *y = oy; }
 void SurfDrawTextured(int, int, int, int, int) {}
@@ -639,7 +639,7 @@ static int ChapStatsPageScoreContribution(const ChapStatsRec& r, int pageKind) {
 class ChapterPages(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+        source = (ROOT / "src/skeeto/core/chapstats/skeeto_chapstats_bus_bridge.cpp").read_text(encoding="utf-8-sig")
         chunks = ["#include <windows.h>\n#include <cstdint>\n#include <cstdio>\n#include <cstdlib>\n#include <cwchar>\n#include <cstring>",
                   '#include "shared/skeeto_ui_text.h"', '#include "chapstats/skeeto_chapstats_model.h"',
                   '#include "settings/skeeto_chapstats_settings.h"', 'ChapStatsSettings g_chapStatsSettings{};']
@@ -677,13 +677,13 @@ class ChapterPages(unittest.TestCase):
         core = ROOT / "src/skeeto/core"
         bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
                        f'cl /nologo /EHsc /std:c++17 /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /I"{core}" '
-                       f'test.cpp "{core / "skeeto_chapstats_model.cpp"}" '
-                       f'"{core / "skeeto_chapstats_score_config.cpp"}" '
-                       f'"{core / "skeeto_chapstats_event_state.cpp"}" '
-                       f'"{core / "skeeto_chapstats_score_hud.cpp"}" '
-                       f'"{core / "skeeto_chapstats_panel_assets.cpp"}" '
-                       f'"{core / "skeeto_chapstats_paint.cpp"}" '
-                       f'"{core / "skeeto_chapstats_lifecycle.cpp"}" /Fe:test.exe\n'
+                       f'test.cpp "{core / "chapstats/skeeto_chapstats_model.cpp"}" '
+                       f'"{core / "chapstats/skeeto_chapstats_score_config.cpp"}" '
+                       f'"{core / "chapstats/skeeto_chapstats_event_state.cpp"}" '
+                       f'"{core / "hud/satellite/skeeto_chapstats_score_hud.cpp"}" '
+                       f'"{core / "chapstats/skeeto_chapstats_panel_assets.cpp"}" '
+                       f'"{core / "chapstats/skeeto_chapstats_paint.cpp"}" '
+                       f'"{core / "chapstats/skeeto_chapstats_lifecycle.cpp"}" /Fe:test.exe\n'
                        'exit /b %errorlevel%\n', encoding="utf-8")
         result = subprocess.run(["cmd", "/c", "compile.bat"], cwd=out,
                                 capture_output=True, text=True, errors="replace")

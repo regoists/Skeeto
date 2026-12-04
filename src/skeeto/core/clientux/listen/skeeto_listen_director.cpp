@@ -8,8 +8,6 @@
 #include <cstdio>
 #include <cstring>
 
-int g_localDirectorFontId = 0;
-int g_localDirectorFontTall = 0;
 
 void LocalDirectorNudgeScreen(int dx, int dy) {
 	HudNudgeAbs(&g_localDirectorAbs, &g_localDirectorOffX, &g_localDirectorOffY,
@@ -156,20 +154,19 @@ void ListenDirectorPanelPaint() {
 	}
 	ClampLocalDirectorHud();
 	const int want = HudFontPx(g_localDirectorFont);
-	if (!g_localDirectorFontId || g_localDirectorFontTall != want) {
-		g_localDirectorFontId = SurfMakeYahei(want, 700, kFontFlagAntiAlias | kFontFlagDropShadow);
-		g_localDirectorFontTall = want;
-	}
-	if (!g_localDirectorFontId) return;
+	static SurfOwnedHudFont directorFont;
+	const unsigned long font = SurfAcquireOwnedHudFont(directorFont, want, 700,
+		kFontFlagAntiAlias | kFontFlagDropShadow);
+	if (!font) return;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh) || sw < 640 || sh < 400) return;
 	int textW = 0;
 	for (int i = 0; i < rowN; ++i) {
-		const int w = SurfTextWFont(g_localDirectorFontId, rows[i]);
+		const int w = SurfTextWFont(font, rows[i]);
 		if (w > textW) textW = w;
 	}
 	const int sc = g_localDirectorScale;
-	const int lineH = g_localDirectorFontTall + HudScalePx(4, sc);
+	const int lineH = directorFont.linePx + HudScalePx(4, sc);
 	const int pad = HudScalePx(10, sc);
 	const int bar = HudScalePx(3, sc);
 	const int panelW = textW + pad * 2 + bar + HudScalePx(6, sc);
@@ -190,7 +187,7 @@ void ListenDirectorPanelPaint() {
 			SurfColor(255, 255, 255, 22);
 			SurfFill(x + pad + bar, rowY - HudScalePx(2, sc), x + panelW - pad, rowY - HudScalePx(1, sc));
 		}
-		SurfTextAt(g_localDirectorFontId, x + pad + bar + HudScalePx(4, sc), rowY,
+		SurfTextAt(font, x + pad + bar + HudScalePx(4, sc), rowY,
 			i == 0 ? accent : RGB(236, 242, 246), rows[i]);
 	}
 }
@@ -204,7 +201,3 @@ COLORREF DirectorTempoColor(int tempo) {
 	default: return RGB(72, 214, 132);
 	}
 }
-
-
-
-void LocalListenMenuResetDirectorFontId() { g_localDirectorFontId = 0; }

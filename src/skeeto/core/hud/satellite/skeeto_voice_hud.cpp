@@ -176,7 +176,8 @@ void VoiceHudPaint() {
 	const int sc = HudClampScale(g_voiceHudScale);
 	const int fontPx = HudScalePx(g_voiceHudLayoutFont, sc);
 	if (!g_voiceHudFontId || g_voiceHudFontTall != fontPx) {
-		g_voiceHudFontId = SurfMakeYahei(fontPx, 700,
+		static SurfOwnedHudFont voiceFont;
+		g_voiceHudFontId = SurfAcquireOwnedHudFont(voiceFont, fontPx, 700,
 			kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline);
 		g_voiceHudFontTall = fontPx;
 	}

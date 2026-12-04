@@ -14,13 +14,14 @@ HARNESS = r'''
 #include <cstdio>
 struct MemoryHudRow { const wchar_t* label; wchar_t value[128]; COLORREF base,color; const wchar_t* secondLabel; wchar_t secondValue[64]; };
 static int g_memoryHudScale=100,g_memoryHudLayoutFont=14,g_memoryHudAbs=0,g_memoryHudOffX=0,g_memoryHudOffY=0,g_memoryHudAlign=0;
-static unsigned long g_memoryHudFontId=0; static int g_memoryHudFontTall=0;
+struct SurfOwnedHudFont {};
+static SurfOwnedHudFont memoryHudFontSlot;
 static bool detailed=true;
 namespace UiId { enum { MemoryHudCardTitle, MemoryHudBrand }; }
 static const wchar_t* UiText(int,const wchar_t* text) { return text; }
 static int HudClampScale(int v) { return v; }
 static int HudScalePx(int v,int scale) { return v*scale/100; }
-static unsigned long HudAcquireLayoutFont(int,unsigned long*,int*,int) { return 1; }
+static unsigned long HudAcquireLayoutFont(int,SurfOwnedHudFont&,int) { return 1; }
 static int SurfTextWFont(unsigned long,const wchar_t* text) { return (int)wcslen(text)*8; }
 static int panelWidth=0,panelHeight=0,shadows=0,accents=0,corners=0;
 struct Draw { int x,y; std::wstring text; }; static std::vector<Draw> draws;
@@ -72,8 +73,8 @@ class MemoryLayout(unittest.TestCase):
     def test_pairs_stay_on_same_line_without_overlap(self):
         with tempfile.TemporaryDirectory(prefix='skeeto-layout-') as directory:
             out=Path(directory); cpp=out/'layout.cpp'; exe=out/'layout.exe'
-            source = (ROOT / 'src/skeeto/core/skeeto_memory_hud.cpp').read_text(encoding='utf-8-sig')
-            cpp.write_text(HARNESS+block(source,r'^static void MemoryHudPaintLayout\(')+FIXTURE,encoding='utf-8')
+            source = (ROOT / 'src/skeeto/core/hud/satellite/skeeto_memory_hud.cpp').read_text(encoding='utf-8-sig')
+            cpp.write_text(HARNESS+block(source,r'^void MemoryHudPaintLayout\(')+FIXTURE,encoding='utf-8')
             vswhere=Path(os.environ['ProgramFiles(x86)'])/'Microsoft Visual Studio/Installer/vswhere.exe'
             vs=subprocess.check_output([str(vswhere),'-latest','-products','*','-requires','Microsoft.VisualStudio.Component.VC.Tools.x86.x64','-property','installationPath'],text=True).strip()
             bat=out/'compile.bat'

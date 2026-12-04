@@ -1,23 +1,27 @@
 ﻿// skeeto_style.h — DIY kill-feedback style catalog (VPK / loose)
 #pragma once
+#include <array>
 #include <cstdint>
 #include <cstddef>
 #include <memory>
+#include <vector>
 
 enum {
 	kDlcMaxStyles = 512,
 	kDlcMaxNamed = 24,
 	kDlcMaxParticleExtra = 8,
 	kDlcMaxSoundExtra = 8,
-	kDlcMaxOverlaySequence = 30
+	kDlcMaxOverlaySequence = 90
 };
+
+using DlcOverlaySequence = std::vector<std::array<char, 96>>;
 
 struct DlcFx {
 	char overlay[96];  // r_screenoverlay path (no materials/, no ext)
 	// Optional deterministic sequence. Screen overlays share one engine slot,
 	// so these materials are displayed in order rather than layered.
-	char overlaySequence[kDlcMaxOverlaySequence][96];
-	int overlaySequenceCount;
+	std::shared_ptr<const DlcOverlaySequence> overlaySequence;
+	int OverlayFrameCount() const { return overlaySequence ? static_cast<int>(overlaySequence->size()) : 0; }
 	int overlayStepMs; // interval between entries; 0 = 40 ms
 	char particle[64]; // DispatchParticleEffect name (empty = skip)
 	char particleExtra[kDlcMaxParticleExtra][64]; // optional extras from JSON "particles"
@@ -48,6 +52,7 @@ struct DlcStyle {
 	DlcFx kill{};
 	DlcFx headshot{};
 	DlcFx melee{};
+	DlcFx grenade{}; // Optional blast-kill candidate for CI and SI.
 	DlcFx streak[12]{}; // 1..10 used; [0] unused; [11]=default overflow
 	bool streakSlot[12]{};
 	DlcNamedFx named[kDlcMaxNamed]{};
@@ -111,7 +116,7 @@ const char* DlcChannelNameAt(const char* channel, int index);
 const char* DlcChannelIdAt(const char* channel, int index);
 int DlcIndexOfSelected(const char* channel); // -1 if off/missing
 
-// Resolve feedback for hit/kill path. kindHint: "hit"|"kill".
+// Resolve hit, kill, or grenade feedback. Grenade competes with the ordinary kill/streak candidates.
 bool DlcResolve(const char* channel, const char* kindHint, bool headshot, bool melee,
 	int streakCount, DlcFx* out);
 

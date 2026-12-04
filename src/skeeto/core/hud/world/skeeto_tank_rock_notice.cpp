@@ -208,7 +208,8 @@ static void TankRockNoticeHudEnsureFonts() {
 	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline;
 	const int want = HudFontPx(g_tankRockNoticeHudFont);
 	if (!g_tankRockNoticeFontId || g_tankRockNoticeFontTall != want) {
-		unsigned long f = SurfMakeYahei(want, 700, flags);
+		static SurfOwnedHudFont noticeFont;
+		unsigned long f = SurfAcquireOwnedHudFont(noticeFont, want, 700, flags);
 		if (f) { g_tankRockNoticeFontId = f; g_tankRockNoticeFontTall = want; }
 	}
 }

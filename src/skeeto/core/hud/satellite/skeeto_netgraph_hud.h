@@ -8,7 +8,6 @@ void ClampNetGraphHud();
 void NetGraphSettingsLoadEnd();
 void NetGraphHudPaint();
 void NetGraphHudNudgeScreen(int dx, int dy);
-void NetGraphHudInvalidateFont();
 void NetGraphHudClearSample();
 void NetGraphSettingsResetDefaults();
 void NetGraphHudApplyVanilla(bool enable);

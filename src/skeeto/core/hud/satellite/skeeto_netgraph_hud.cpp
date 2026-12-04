@@ -16,6 +16,9 @@
 #include <cstring>
 #include <cmath>
 
+static SurfOwnedHudFont netGraphHudFontSlot;
+static SurfOwnedHudFont netGraphHudFontSmSlot;
+
 DWORD g_netGraphHudSampleAt = 0;
 static float g_netGraphHudFps = 0.f;
 float g_netGraphHudPingMs = 0.f;
@@ -47,13 +50,6 @@ void NetGraphSettingsLoadEnd() {
 	ClampNetGraphHud();
 	g_netGraphHudLayoutFont = g_netGraphHudFont;
 	HudClampFont(&g_netGraphHudLayoutFont);
-}
-
-void NetGraphHudInvalidateFont() {
-	g_netGraphHudFontId = 0;
-	g_netGraphHudFontTall = 0;
-	g_netGraphHudFontSmId = 0;
-	g_netGraphHudFontSmTall = 0;
 }
 
 void NetGraphHudClearSample() {
@@ -200,8 +196,8 @@ void NetGraphHudPaint() {
 	const int sc = HudClampScale(g_netGraphHudScale);
 	const int mainPx = HudScalePx(g_netGraphHudLayoutFont, sc);
 	const int smPx = HudScalePx(HudSmLayoutBase(g_netGraphHudLayoutFont), sc);
-	const unsigned long mainFont = HudAcquireLayoutFont(mainPx, &g_netGraphHudFontId, &g_netGraphHudFontTall, 700);
-	const unsigned long smFont = HudAcquireLayoutFont(smPx, &g_netGraphHudFontSmId, &g_netGraphHudFontSmTall, 600);
+	const unsigned long mainFont = HudAcquireLayoutFont(mainPx, netGraphHudFontSlot, 700);
+	const unsigned long smFont = HudAcquireLayoutFont(smPx, netGraphHudFontSmSlot, 600);
 	if (!mainFont || !smFont) return;
 	const bool full = g_netGraphHudDetail != 0;
 	const int pad = HudScalePx(8, sc);
@@ -425,7 +421,6 @@ bool NetGraphHudMenuAdjust(int dir) {
 	if (MenuFontAdjustHeld()) {
 		g_netGraphHudFont = ClampAdd(g_netGraphHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
 		g_netGraphHudLayoutFont = g_netGraphHudFont;
-		NetGraphHudInvalidateFont();
 		SaveSettings();
 	} else {
 		g_netGraphHudScale = ClampAdd(g_netGraphHudScale, dir * kHudScaleStep, kHudScaleMin, kHudScaleMax);

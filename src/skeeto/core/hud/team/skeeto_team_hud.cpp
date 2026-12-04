@@ -1,4 +1,5 @@
 #include "hud/ammo/skeeto_overlay_frame.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
 #include "view/skeeto_xhair_palette.h"
 #include "shared/skeeto_ui_text.h"
 #include "hud/satellite/skeeto_hud.h"
@@ -1342,21 +1343,25 @@ void TeamHudEnsureFonts() {
 	if (lgWant > 36) lgWant = 36;
 	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow;
 	if (!g_teamFont || g_teamFontPx != want) {
-		g_teamFont = SurfAcquireVguiFont(want, 700, flags);
+		static SurfOwnedHudFont teamFont;
+		g_teamFont = SurfAcquireOwnedHudFont(teamFont, want, 700, flags);
 		g_teamFontPx = want;
 	}
 	if (!g_teamFontSm || g_teamFontSmPx != smWant) {
-		g_teamFontSm = SurfAcquireVguiFont(smWant, 600, flags);
+		static SurfOwnedHudFont teamSmallFont;
+		g_teamFontSm = SurfAcquireOwnedHudFont(teamSmallFont, smWant, 600, flags);
 		g_teamFontSmPx = smWant;
 	}
 	if (!g_teamFontLg || g_teamFontLgPx != lgWant) {
-		g_teamFontLg = SurfAcquireVguiFont(lgWant, 800, flags);
+		static SurfOwnedHudFont teamLargeFont;
+		g_teamFontLg = SurfAcquireOwnedHudFont(teamLargeFont, lgWant, 800, flags);
 		g_teamFontLgPx = lgWant;
 	}
 	const int dirWant = HudFontPx(g_dirHudFont);
 	if (!g_dirFont || g_dirFontPx != dirWant) {
 		HudClampFont(&g_dirHudFont);
-		g_dirFont = SurfAcquireVguiFont(dirWant, 700, flags);
+		static SurfOwnedHudFont directorFont;
+		g_dirFont = SurfAcquireOwnedHudFont(directorFont, dirWant, 700, flags);
 		g_dirFontPx = dirWant;
 	}
 }
@@ -2206,7 +2211,7 @@ void TeamWorldHudPaint() {
 	if (!MenuEnsureSurf()) return;
 	if (g_offOrigin < 0 || g_offOrigin > 0x4000 || g_offTeam < 0 || g_offTeam > 0x4000) return;
 	if (health && !g_teamWorldFont)
-		g_teamWorldFont = SurfAcquireVguiFont(14, 700, kFontFlagAntiAlias | kFontFlagDropShadow);
+		g_teamWorldFont = SurfAcquireFixedFont<14, 700, kFontFlagAntiAlias | kFontFlagDropShadow>();
 	if (health && !g_teamWorldFont) return;
 
 	int sw = 0, sh = 0;
@@ -2214,16 +2219,23 @@ void TeamWorldHudPaint() {
 	const int local = EngLocal();
 	struct NameLayout { wchar_t source[24]; wchar_t text[24]; unsigned long font; int limit, width; };
 	static NameLayout nameCache[kTeamHudMax]{};
+	static int nameCacheEpoch = 0;
+	const int epoch = SurfUiFontEpoch();
+	if (names && nameCacheEpoch != epoch) {
+		memset(nameCache, 0, sizeof(nameCache));
+		nameCacheEpoch = epoch;
+	}
 	struct NameRect { int left, top, right, bottom; };
 	NameRect placed[kTeamHudMax]{};
 	int placedCount = 0;
 	unsigned long nameFont=0;
+	int nameLinePx = 14;
 	if (names) {
-		nameFont = SurfAcquireWorldNamesFont(g_teamWorldNamesSize);
+		nameFont = SurfAcquireWorldNamesFont(g_teamWorldNamesSize, &nameLinePx);
 		g_teamWorldNamesFont = nameFont;
 		g_teamWorldNamesFontPx = nameFont ? g_teamWorldNamesSize : 0;
 	}
-	const int nameHeight=nameFont?SurfCachedFontTall(nameFont)+2:16;
+	const int nameHeight = nameLinePx + 2;
 	const int nameLimit = sw / 4 < 180 ? sw / 4 : 180;
 	// An old sample must not reappear after disabling/re-enabling or a stalled gather.
 	const bool freshNames = names && nameFont && g_teamHudGatherPaintAt

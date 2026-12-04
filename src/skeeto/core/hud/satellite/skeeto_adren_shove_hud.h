@@ -2,4 +2,3 @@
 void AdrenHudOnLocalUsed();
 void AdrenHudPaint();
 void ShoveHudPaint();
-void AdrenHudInvalidateLayoutFonts();

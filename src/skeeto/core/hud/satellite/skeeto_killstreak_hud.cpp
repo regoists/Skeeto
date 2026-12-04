@@ -82,11 +82,13 @@ void KillStreakHudEnsureFonts() {
 	const int titleWant = HudFontPx(g_killStreakHudFontTitle);
 	const int countWant = HudFontPx(g_killStreakHudFontCount);
 	if (!g_killStreakTitleFont || g_killStreakHudFontTitleTall != titleWant) {
-		g_killStreakTitleFont = SurfMakeYahei(titleWant, 800, flags);
+		static SurfOwnedHudFont titleFont;
+		g_killStreakTitleFont = SurfAcquireOwnedHudFont(titleFont, titleWant, 800, flags);
 		g_killStreakHudFontTitleTall = titleWant;
 	}
 	if (!g_killStreakCountFont || g_killStreakHudFontCountTall != countWant) {
-		g_killStreakCountFont = SurfMakeYahei(countWant, 900, flags);
+		static SurfOwnedHudFont countFont;
+		g_killStreakCountFont = SurfAcquireOwnedHudFont(countFont, countWant, 900, flags);
 		g_killStreakHudFontCountTall = countWant;
 	}
 }

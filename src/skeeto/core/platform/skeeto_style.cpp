@@ -229,7 +229,7 @@ static bool ParseStringArray(const char* p, char out[][64], int maxN, int* count
 }
 
 static bool ExtractFx(const char* objStart, DlcFx* fx) {
-	memset(fx, 0, sizeof(*fx));
+	*fx = {};
 	const char* end = FindObjectEnd(objStart);
 	if (!end) return false;
 	const char* p = objStart;
@@ -243,11 +243,16 @@ static bool ExtractFx(const char* objStart, DlcFx* fx) {
 			fx->used = true;
 			continue;
 		}
-		if (MatchKey(p, "overlay_sequence", &after)
-			&& ParseStringArraySized(after, &fx->overlaySequence[0][0], 96,
-				kDlcMaxOverlaySequence, 96, &fx->overlaySequenceCount, &p)) {
-			if (fx->overlaySequenceCount > 0) fx->used = true;
-			continue;
+		if (MatchKey(p, "overlay_sequence", &after)) {
+			std::array<char, 96> frames[kDlcMaxOverlaySequence];
+			int count = 0;
+			if (ParseStringArraySized(after, reinterpret_cast<char*>(&frames), sizeof(frames[0]),
+				kDlcMaxOverlaySequence, static_cast<int>(frames[0].size()), &count, &p)) {
+				fx->overlaySequence = count > 0
+					? std::make_shared<DlcOverlaySequence>(frames, frames + count) : nullptr;
+				if (count > 0) fx->used = true;
+				continue;
+			}
 		}
 		if (MatchKey(p, "overlay_step_ms", &after) && ParseInt(after, &iv, &p)) {
 			if (iv < 0) iv = 0;
@@ -297,7 +302,7 @@ static bool ExtractFx(const char* objStart, DlcFx* fx) {
 		}
 		++p;
 	}
-	if (fx->overlay[0] || fx->overlaySequenceCount > 0 || fx->particle[0] || fx->sound[0]
+	if (fx->overlay[0] || fx->overlaySequence || fx->particle[0] || fx->sound[0]
 		|| fx->particleExtraCount > 0 || fx->soundExtraCount > 0)
 		fx->used = true;
 	return fx->used;
@@ -307,12 +312,12 @@ static bool IsReservedStyleKey(const char* key) {
 	return !_stricmp(key, "id") || !_stricmp(key, "name") || !_stricmp(key, "channel")
 		|| !_stricmp(key, "sort") || !_stricmp(key, "streak") || !_stricmp(key, "note")
 		|| !_stricmp(key, "hit") || !_stricmp(key, "kill") || !_stricmp(key, "headshot")
-		|| !_stricmp(key, "melee") || !_stricmp(key, "streak_default")
+		|| !_stricmp(key, "melee") || !_stricmp(key, "grenade") || !_stricmp(key, "streak_default")
 		|| !_strnicmp(key, "streak_", 7);
 }
 
 static bool ParseStyleJson(const char* json, DlcStyle* st) {
-	memset(st, 0, sizeof(*st));
+	*st = {};
 	const char* p = json;
 	const char* after = nullptr;
 	char tmp[96]{};
@@ -373,6 +378,8 @@ static bool ParseStyleJson(const char* json, DlcStyle* st) {
 	grabEvent("kill", &st->kill);
 	grabEvent("headshot", &st->headshot);
 	grabEvent("melee", &st->melee);
+	if (!_stricmp(st->channel, "ci") || !_stricmp(st->channel, "si"))
+		grabEvent("grenade", &st->grenade);
 
 	for (int i = 1; i <= 10; ++i) {
 		char key[16];
@@ -438,8 +445,7 @@ static bool ParseStyleJsonGuarded(const char* json, DlcStyle* st) {
 	__try {
 		return ParseStyleJson(json, st);
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		memset(st, 0, sizeof(*st));
-		return false;
+		return false; // The caller discards the partially parsed style.
 	}
 #else
 	return ParseStyleJson(json, st);
@@ -557,7 +563,7 @@ static void AddStyleFromJson(const char* json) {
 		}
 	}
 	if (g_cat.count >= g_styleLimit) return;
-	auto style = std::unique_ptr<DlcStyle>(new (std::nothrow) DlcStyle(st));
+	auto style = std::unique_ptr<DlcStyle>(new (std::nothrow) DlcStyle(std::move(st)));
 	if (style) g_cat.styles[g_cat.count++] = std::move(style);
 }
 
@@ -817,7 +823,7 @@ const char* DlcCycleChannel(const char* channel, int dir) {
 
 static void Consider(DlcFx* best, const DlcFx* cand) {
 	if (!cand || !cand->used) return;
-	if (!cand->overlay[0] && cand->overlaySequenceCount <= 0
+	if (!cand->overlay[0] && !cand->overlaySequence
 		&& !cand->particle[0] && !cand->sound[0] && cand->particleExtraCount <= 0 && cand->soundExtraCount <= 0)
 		return;
 	if (!best->used || cand->priority > best->priority)
@@ -826,7 +832,7 @@ static void Consider(DlcFx* best, const DlcFx* cand) {
 
 bool DlcResolve(const char* channel, const char* kindHint, bool headshot, bool melee,
 	int streakCount, DlcFx* out) {
-	memset(out, 0, sizeof(*out));
+	*out = {};
 	const char* sel = DlcGetSelected(channel);
 	const DlcStyle* st = DlcFindStyle(sel);
 	if (!st) return false;
@@ -863,6 +869,8 @@ bool DlcResolve(const char* channel, const char* kindHint, bool headshot, bool m
 		Consider(&best, &st->melee);
 	if (headshot)
 		Consider(&best, &st->headshot);
+	if (kindHint && !_stricmp(kindHint, "grenade"))
+		Consider(&best, &st->grenade);
 
 	if (!best.used) return false;
 	*out = best;
@@ -870,7 +878,7 @@ bool DlcResolve(const char* channel, const char* kindHint, bool headshot, bool m
 }
 
 bool DlcResolveNamed(const char* channel, const char* eventKey, DlcFx* out) {
-	memset(out, 0, sizeof(*out));
+	*out = {};
 	if (!eventKey || !eventKey[0]) return false;
 	const DlcStyle* st = DlcFindStyle(DlcGetSelected(channel));
 	if (!st) return false;

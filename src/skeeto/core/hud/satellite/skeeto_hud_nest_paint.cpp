@@ -1,4 +1,5 @@
 #include "hud/ammo/skeeto_overlay_frame.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_ui_text.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "settings/skeeto_cap_hud_settings.h"
@@ -333,7 +334,8 @@ void WitchStartleHudEnsureFonts() {
 	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline;
 	const int want = HudFontPx(g_witchStartleHudFont);
 	if (!g_witchStartleFontId || g_witchStartleFontTall != want) {
-		unsigned long f = SurfMakeYahei(want, 800, flags);
+		static SurfOwnedHudFont witchStartleFont;
+		unsigned long f = SurfAcquireOwnedHudFont(witchStartleFont, want, 800, flags);
 		if (f) { g_witchStartleFontId = f; g_witchStartleFontTall = want; }
 	}
 }

@@ -380,11 +380,13 @@ void MateAlertPaint() {
 		const int tagPx = HudScalePx(11, sc);
 		if (mainPx < 8 || tagPx < 8) continue;
 		if (!g_mateFontMain[kind] || g_mateFontMainPx[kind] != mainPx) {
-			g_mateFontMain[kind] = SurfMakeYahei(mainPx, 700, kFontFlagAntiAlias | kFontFlagDropShadow);
+			static SurfOwnedHudFont mateMainFonts[3];
+			g_mateFontMain[kind] = SurfAcquireOwnedHudFont(mateMainFonts[kind], mainPx, 700, kFontFlagAntiAlias | kFontFlagDropShadow);
 			g_mateFontMainPx[kind] = mainPx;
 		}
 		if (!g_mateFontTag[kind] || g_mateFontTagPx[kind] != tagPx) {
-			g_mateFontTag[kind] = SurfMakeYahei(tagPx, 700, kFontFlagAntiAlias | kFontFlagDropShadow);
+			static SurfOwnedHudFont mateTagFonts[3];
+			g_mateFontTag[kind] = SurfAcquireOwnedHudFont(mateTagFonts[kind], tagPx, 700, kFontFlagAntiAlias | kFontFlagDropShadow);
 			g_mateFontTagPx[kind] = tagPx;
 		}
 		if (!g_mateFontMain[kind] || !g_mateFontTag[kind]) continue;

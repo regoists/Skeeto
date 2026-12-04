@@ -22,7 +22,6 @@ bool LocalListenHubMenuAdjust(int direction) {
 	if (g_menuPage == kMenuPageLocalDirector) {
 		if (MenuShiftHeldBridge()) {
 			g_localDirectorFont = ClampAdd(g_localDirectorFont, direction * kHudFontStep, kHudFontMin, kHudFontMax);
-			LocalListenMenuResetDirectorFontId();
 			ClampLocalDirectorHud();
 			SaveSettings();
 		} else {

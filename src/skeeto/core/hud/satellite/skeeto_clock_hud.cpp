@@ -15,16 +15,15 @@
 #include <cstdio>
 #include <cstring>
 
+static SurfOwnedHudFont clockLayoutTimeFontSlot;
+static SurfOwnedHudFont clockLayoutDateFontSlot;
+
 bool g_clockHudSawLayoutFont = false;
 
 static unsigned long g_clockTimeFont = 0;
 static int g_clockTimeFontTall = 0;
 static unsigned long g_clockDateFont = 0;
 static int g_clockDateFontTall = 0;
-static unsigned long g_clockLayoutTimeFont = 0;
-static int g_clockLayoutTimeFontPx = 0;
-static unsigned long g_clockLayoutDateFont = 0;
-static int g_clockLayoutDateFontPx = 0;
 
 void ClampClockHud() {
 	if (g_clockAlign < 0) g_clockAlign = 0;
@@ -39,8 +38,6 @@ void ClockInvalidateFont() {
 	g_clockTimeFontTall = 0;
 	g_clockDateFont = 0;
 	g_clockDateFontTall = 0;
-	g_clockLayoutTimeFont = 0;
-	g_clockLayoutDateFont = 0;
 }
 
 
@@ -78,8 +75,10 @@ void SurfEnsureClockFonts() {
 		return;
 	const int timeFlags = kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline;
 	const int dateFlags = kFontFlagAntiAlias | kFontFlagDropShadow;
-	unsigned long tf = SurfAcquireVguiFont(timeTall, 800, timeFlags);
-	unsigned long df = SurfAcquireVguiFont(dateTall, 600, dateFlags);
+	static SurfOwnedHudFont timeFont;
+	unsigned long tf = SurfAcquireOwnedHudFont(timeFont, timeTall, 800, timeFlags);
+	static SurfOwnedHudFont dateFont;
+	unsigned long df = SurfAcquireOwnedHudFont(dateFont, dateTall, 600, dateFlags);
 	if (!tf || !df) return;
 	g_clockTimeFont = tf;
 	g_clockTimeFontTall = timeTall;
@@ -125,8 +124,8 @@ void ClockPaintHud() {
 
 	const int layoutTimePx = HudScalePx(g_clockLayoutFont, sc);
 	const int layoutDatePx = HudScalePx(ClockDateLayoutTall(g_clockLayoutFont), sc);
-	unsigned long layoutTimeFont = HudAcquireLayoutFont(layoutTimePx, &g_clockLayoutTimeFont, &g_clockLayoutTimeFontPx, 800);
-	unsigned long layoutDateFont = HudAcquireLayoutFont(layoutDatePx, &g_clockLayoutDateFont, &g_clockLayoutDateFontPx, 600);
+	unsigned long layoutTimeFont = HudAcquireLayoutFont(layoutTimePx, clockLayoutTimeFontSlot, 800);
+	unsigned long layoutDateFont = HudAcquireLayoutFont(layoutDatePx, clockLayoutDateFontSlot, 600);
 	if (!layoutTimeFont || !layoutDateFont) return;
 
 	const int layoutTimeW = SurfTextWFont(layoutTimeFont, timeBuf);

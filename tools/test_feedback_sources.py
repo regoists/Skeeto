@@ -13,9 +13,13 @@ PREFIX = r'''
 #include <cstring>
 #include <cctype>
 #include <string>
+#include <new>
 #include "platform/skeeto_style.h"
 static DlcCatalog g_cat{};
 static int g_styleLimit=64;
+static constexpr int kPtWarmCap=4;
+static int g_ptWarmCount=0;
+static char g_ptWarmName[kPtWarmCap][64]{};
 '''
 
 PROVIDERS = r'''
@@ -32,8 +36,16 @@ static bool EngInGame(){return true;}
 static bool HitModeSiAllowed(){return hitEnabled;}
 static bool HitModeCiAllowed(){return hitEnabled;}
 static void Log(const char*,...){}
-static bool EvBool(void*,const char*){return false;}
-static int EvInt(void*,const char*,int fallback=0){return fallback;}
+static int eventDamageType=0;
+static bool eventBlast=false,eventHeadshot=false,localAttacker=true;
+static bool g_pendingCommonHit=false,g_pendingCiImpactScan=false;
+static DWORD g_pendingCommonHitAt=0;
+static bool IsLocalAttacker(void*){return localAttacker;}
+static bool DissCiWanted(){return false;}
+static bool EvBool(void*,const char* key){
+ return (!strcmp(key,"blast") && eventBlast) || (!strcmp(key,"headshot") && eventHeadshot);
+}
+static int EvInt(void*,const char* key,int fallback=0){return !strcmp(key,"type")?eventDamageType:fallback;}
 static float EvFloat(void*,const char*){return 0;}
 static bool EventWeaponIsMelee(void*){return false;}
 static int applied=0,splats=0;
@@ -41,6 +53,12 @@ static DlcFx last{};
 static void BloodSplatNoteHit(){++splats;}
 static void ApplyDlcFx(const DlcFx* fx,bool,float,float,float,DWORD=kOverlayClearMs,bool=false){++applied;last=*fx;}
 static void FeedbackAdvanceStreak(const char*,int*,DWORD*);
+static std::shared_ptr<const DlcOverlaySequence> g_overlaySequence;
+static int g_overlaySequenceCount=0,g_overlaySequenceIndex=0,commandCount=0;
+static DWORD g_overlaySequenceStartAt=0,g_overlaySequenceStepMs=0,g_overlayClearAt=0;
+static std::string lastCommand;
+static void UnlockOverlayCommand(){}
+static void EngClientCmd(const char* cmd){++commandCount;lastCommand=cmd;}
 '''
 
 CASES = r'''
@@ -52,7 +70,7 @@ static void Load(const char* channel,const char* events){
 static const char* CiMedia="\"hit\":{\"overlay\":\"ci_icon\",\"particle\":\"ci_particle\",\"sound\":\"ci_sound\",\"priority\":9},\"kill\":{\"overlay\":\"ci_icon\",\"sound\":\"ci_sound\",\"priority\":9}";
 static const char* SiMedia="\"hit\":{\"overlay\":\"si_icon\",\"particle\":\"si_particle\",\"sound\":\"si_sound\",\"priority\":17},\"kill\":{\"overlay\":\"si_icon\",\"sound\":\"si_sound\",\"priority\":17}";
 static void ClearSink(){applied=0;splats=0;last={};}
-static void Fire(bool kill){if(kill)FeedbackSiKill((void*)1);else FeedbackSiHit(0,0,0);}
+static void Fire(bool kill){if(kill)FeedbackSiKill((void*)1);else HitFeedbackSiHit(0,0,0);}
 int main(int argc,char** argv){
  if(argc!=2)return 2;const int test=atoi(argv[1]);bool ok=true;
  if(test==0){
@@ -73,7 +91,7 @@ int main(int argc,char** argv){
   for(int kill=0;kill<2;++kill){
    ClearSink();Fire(kill!=0);
    if(test==20)ok &= Check(!applied,"explicit CI sources do not fall back to available SI media");
-   else ok &= Check(applied==1 && !last.overlay[0] && !last.particle[0] && !last.overlaySequenceCount && !last.particleExtraCount
+   else ok &= Check(applied==1 && !last.overlay[0] && !last.particle[0] && !last.overlaySequence && !last.particleExtraCount
     && !strcmp(last.sound,test==3?"ci_sound":"si_sound") && last.priority==(test==3?9:17),"missing visual source stays empty while explicit audio retains its priority");
   }
  }else if(test==5 || test==6){
@@ -90,7 +108,7 @@ int main(int argc,char** argv){
  }else if(test==7 || test==8){
   Load("ci",test==8?"\"hit\":{\"overlay\":\"ci_icon\"}":CiMedia);
   Load("si",test==7?"\"hit\":{\"overlay\":\"si_icon\"}":SiMedia);
-  g_optSiSound=test==7;FeedbackSiHit(0,0,0);
+  g_optSiSound=test==7;HitFeedbackSiHit(0,0,0);
   ok &= Check(applied==1 && !last.sound[0] && !last.soundExtraCount,"empty audio in the chosen source stays silent");
  }else if(test>=9 && test<=14){
   const char* names[]={"hit","kill","headshot","melee","streak_1","streak_default"};
@@ -121,14 +139,14 @@ int main(int argc,char** argv){
  }else if(test==21){
   for(const char* channel:{"ci","si","ff"}){
    Load(channel,"\"hit\":{\"sounds\":[\"pool_a\",\"pool_b\"]}");ClearSink();
-   if(!strcmp(channel,"ci"))FeedbackCi("hit",true,false,false,0,0,0);
-   else if(!strcmp(channel,"si"))FeedbackSiHit(0,0,0);
-   else FeedbackFf(1,0,0,0);
+   if(!strcmp(channel,"ci"))HitFeedbackCi("hit",true,false,false,0,0,0);
+   else if(!strcmp(channel,"si"))HitFeedbackSiHit(0,0,0);
+   else HitFeedbackFf(1,0,0,0);
    ok &= Check(applied==1 && !last.sound[0] && last.soundExtraCount==2,"pool-only media reaches the real CI/SI/FF entry points");
   }
  }else if(test==22){
   Load("si",SiMedia);DlcSetSelected("ci","off");DlcSetSelected("ff","off");
-  FeedbackCi("hit",true,false,false,0,0,0);FeedbackFf(1,0,0,0);
+  HitFeedbackCi("hit",true,false,false,0,0,0);HitFeedbackFf(1,0,0,0);
   ok &= Check(!applied && !splats,"disabled CI and FF channels do not borrow SI media");
  }else if(test==23){
   Load("si","\"streak\":{\"enabled\":true,\"wrap\":0},\"streak_1\":{\"overlay\":\"first_kill\",\"priority\":10},\"streak_2\":{\"sound\":\"silent_selection\",\"priority\":30}");
@@ -144,11 +162,74 @@ int main(int argc,char** argv){
  }else if(test==25){
   Load("ci","\"hit\":{\"sounds\":[\"ci_unused\"],\"priority\":30}");
   Load("si","\"hit\":{\"sound\":\"si_played\",\"priority\":9}");g_optSiVisual=false;
-  FeedbackSiHit(0,0,0);
+  HitFeedbackSiHit(0,0,0);
   ok &= Check(applied==1 && !last.overlay[0] && !last.particle[0] && !strcmp(last.sound,"si_played") && last.priority==9,"reversed explicit sources also use actual audio priority when no visual remains");
  }else if(test==19){
-  Load("ci",CiMedia);Load("si",SiMedia);hitEnabled=false;FeedbackSiHit(0,0,0);
+  Load("ci",CiMedia);Load("si",SiMedia);hitEnabled=false;HitFeedbackSiHit(0,0,0);
   ok &= Check(!applied && !splats,"hit mode still gates SI hits");
+ }else if(test==26){
+  Load("ci","\"kill\":{\"sound\":\"kill\",\"priority\":10},\"grenade\":{\"sound\":\"blast\",\"priority\":120},\"headshot\":{\"sound\":\"hs\",\"priority\":100}");
+  g_feedbackStreakWindowSec=0;
+  eventBlast=true;
+  localAttacker=false;
+  HitFeedbackOnKill((void*)1,false);
+  ok &= Check(!applied && !g_ciStreak,"remote blasts do not credit or play");
+  localAttacker=true;
+  HitFeedbackOnKill((void*)1,false);
+  ok &= Check(applied==1 && g_ciStreak==1 && !strcmp(last.sound,"blast"),"CI blast plays once and increments once");
+  eventHeadshot=true;
+  HitFeedbackOnKill((void*)1,false);
+  ok &= Check(applied==2 && g_ciStreak==2 && !strcmp(last.sound,"hs"),"CI headshot retains its existing route");
+  eventHeadshot=false;eventBlast=false;eventDamageType=64;
+  HitFeedbackOnKill((void*)1,false);
+  ok &= Check(applied==3 && !strcmp(last.sound,"kill"),"CI requires its own blast field");
+ }else if(test==27){
+  Load("ci","\"grenade\":{\"sound\":\"ci_blast\",\"priority\":120}");
+  Load("si","\"kill\":{\"sound\":\"si_kill\",\"priority\":10},\"grenade\":{\"overlay\":\"si_blast\",\"priority\":120}");
+  g_feedbackStreakWindowSec=0;g_optSiSound=false;
+  eventDamageType=64|8;
+  HitFeedbackOnKill((void*)1,true);
+  ok &= Check(applied==1 && g_siStreak==1 && !strcmp(last.overlay,"si_blast") && !strcmp(last.sound,"ci_blast"),
+   "SI blast uses bitmask, one streak and explicit visual/audio sources");
+  g_optSiSound=true;eventBlast=true;eventDamageType=8;
+  HitFeedbackOnKill((void*)1,true);
+  ok &= Check(applied==2 && !strcmp(last.sound,"si_kill"),"SI requires DMG_BLAST in type");
+ }else if(test==28){
+  Load("ci","\"kill\":{\"sound\":\"base\",\"priority\":10},\"grenade\":{\"sound\":\"same\",\"priority\":10}");
+  DlcFx fx{};
+  ok &= Check(DlcResolve("ci","grenade",false,false,0,&fx) && !strcmp(fx.sound,"base"),"ties preserve the ordinary effect");
+  Load("ci","\"kill\":{\"sound\":\"base\",\"priority\":10},\"grenade\":{}");
+  ok &= Check(DlcResolve("ci","grenade",false,false,0,&fx) && !strcmp(fx.sound,"base"),"empty grenade preserves the ordinary effect");
+  Load("ci","\"kill\":{\"sound\":\"base\",\"priority\":10}");
+  ok &= Check(DlcResolve("ci","grenade",false,false,0,&fx) && !strcmp(fx.sound,"base"),"old styles preserve the ordinary effect");
+  Load("ci","\"streak\":{\"enabled\":true},\"streak_1\":{\"sound\":\"one\",\"priority\":10},\"grenade\":{\"sounds\":[\"blast_a\",\"blast_b\"],\"priority\":120}");
+  ok &= Check(DlcResolve("ci","grenade",false,false,1,&fx) && fx.soundExtraCount==2 && fx.priority==120,
+   "grenade can override a streak and use an audio pool");
+  ok &= Check(DlcFindStyle("ci")->namedCount==0,"grenade uses no named-event slot");
+ }else if(test==29){
+  Load("ci","\"grenade\":{\"particle\":\"blast\",\"particles\":[\"blast\",\"spark\"]}");
+  PtWarmEnqueueStyle(DlcFindStyle("ci"));
+  ok &= Check(g_ptWarmCount==2 && !strcmp(g_ptWarmName[0],"blast") && !strcmp(g_ptWarmName[1],"spark"),
+   "grenade particles join the bounded, deduplicated warmup queue");
+ }else if(test==30){
+  std::string json=R"("kill":{"overlay":"fallback","overlay_step_ms":1000,"overlay_sequence":[)";
+  for(int i=1;i<=91;++i){
+   if(i>1)json+=",";
+   json+=std::string("\"frame_")+std::to_string(i)+"\"";
+  }
+  json+="]}";
+  Load("ci",json.c_str());
+  DlcFx fx{};
+  ok &= Check(DlcResolve("ci","kill",false,false,0,&fx) && fx.OverlayFrameCount()==90,
+    "the parser keeps the first 90 overlay paths");
+  ok &= Check(StartFeedbackOverlay(&fx,200,1000) && lastCommand=="r_screenoverlay frame_1"
+    && g_overlaySequenceStepMs==55 && g_overlayClearAt==5950,"sequence takes precedence and fits five seconds");
+  Load("ci",R"("kill":{"overlay":"new_pack"})");
+  fx={}; // Playback retains the original sequence across a catalog change.
+  PumpFeedbackOverlaySequence(1330);
+  ok &= Check(commandCount==2 && lastCommand=="r_screenoverlay frame_7","low FPS skips obsolete frames");
+  PumpFeedbackOverlaySequence(5895);
+  ok &= Check(commandCount==3 && lastCommand=="r_screenoverlay frame_90","the last frame is playable");
  }else return 2;
  return ok?0:1;
 }
@@ -157,18 +238,21 @@ int main(int argc,char** argv){
 
 def main():
     core = ROOT / 'src/skeeto/core'
-    style = (core / 'skeeto_style.cpp').read_text(encoding='utf-8-sig')
-    proxy = (core / 'skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
-    parser = style[style.index('static const char* SkipWs('):style.index('static IFileSystem* FsGet()')]
+    style = (core / 'platform/skeeto_style.cpp').read_text(encoding='utf-8-sig')
+    proxy = (core / 'clientux/combat/skeeto_hit_feedback.cpp').read_text(encoding='utf-8-sig')
+    parser = style[style.index('static const char* SkipWs('):style.index('static IFileSystem* FsGet() {')]
     style_functions = '\n'.join(block(style, p) for p in [
         r'^static void AddStyleFromJson\(const char\* json\) \{', r'^const DlcStyle\* DlcFindStyle\(',
         r'^void DlcSetSelected\(', r'^const char\* DlcGetSelected\(', r'^static void Consider\(',
         r'^bool DlcResolve\(', r'^bool DlcResolveNamed\(', r'^const char\* DlcPickSound\(',
     ])
-    runtime = '\n'.join(block(proxy, r'^static (?:void|bool|int) '+name+r'\([^;]*?\) \{') for name in [
-        'CiChannelOn', 'SiChannelOn', 'AssembleSiFx', 'FeedbackCi', 'FeedbackFf',
-        'FeedbackStreakMax', 'FeedbackAdvanceStreak', 'FeedbackSiHit', 'FeedbackSiKill',
+    runtime = '\n'.join(block(proxy, r'^(?:static )?(?:void|bool|int) '+name+r'\([^;]*?\) \{') for name in [
+        'StartFeedbackOverlay', 'PumpFeedbackOverlaySequence', 'CiChannelOn', 'SiChannelOn', 'AssembleSiFx', 'HitFeedbackCi', 'HitFeedbackFf',
+        'FeedbackStreakMax', 'FeedbackAdvanceStreak', 'HitFeedbackSiHit', 'FeedbackSiKill', 'HitFeedbackOnKill',
     ])
+    precache = (core / 'clientux/system/skeeto_catalog_precache.cpp').read_text(encoding='utf-8-sig')
+    for function in ('PtWarmEnqueue', 'PtWarmEnqueueFx', 'PtWarmEnqueueStyle'):
+        runtime += '\n' + block(precache, r'^(?:static )?void ' + function + r'\(')
     vswhere = Path(os.environ['ProgramFiles(x86)']) / 'Microsoft Visual Studio/Installer/vswhere.exe'
     vs = subprocess.check_output([str(vswhere), '-latest', '-products', '*', '-requires',
         'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], text=True).strip()
@@ -180,7 +264,7 @@ def main():
         built = subprocess.run(['cmd', '/c', 'build.bat'], cwd=work, capture_output=True)
         assert built.returncode == 0, (built.stdout + built.stderr).decode(errors='replace')
         failed = []
-        for case in range(26):
+        for case in range(31):
             result = subprocess.run([str(work / 'fixture.exe'), str(case)], capture_output=True, text=True, timeout=10)
             print(f'case {case}: {"PASS" if result.returncode == 0 else "FAIL"}', flush=True)
             if result.returncode:

@@ -33,7 +33,7 @@ std::atomic_bool g_overlayBoundaryClearPending{false};
 static constexpr DWORD kOverlayClearMs = 240;
 static constexpr DWORD kOverlayClearMsHit = 110;
 static constexpr DWORD kOverlayClearMsFx = 260;
-static char g_overlaySequence[kDlcMaxOverlaySequence][96]{};
+static std::shared_ptr<const DlcOverlaySequence> g_overlaySequence;
 static int g_overlaySequenceCount = 0;
 static int g_overlaySequenceIndex = 0;
 static DWORD g_overlaySequenceStartAt = 0;
@@ -240,6 +240,13 @@ static int g_fxJobN = 0;
 static std::atomic_bool g_fxJobsPending{false};
 static thread_local bool g_inFxPump = false;
 
+static void DropQueuedFxJobsLocked() {
+	for (int i = 0; i < g_fxJobN; ++i)
+		g_fxJobs[g_fxWriteBuffer][i].fx.overlaySequence.reset();
+	g_fxJobN = 0;
+	g_fxJobsPending.store(false, std::memory_order_release);
+}
+
 void HitFeedbackClearOnMapBoundary() {
 	// Jobs contain old-map entity indices/origins. Drop them atomically instead of
 	// letting the first Paint of the new chapter dispatch stale FX or damage work.
@@ -247,10 +254,9 @@ void HitFeedbackClearOnMapBoundary() {
 	EnterCriticalSection(&g_fxHpCs);
 	g_feedbackQueueEpoch.fetch_add(1, std::memory_order_relaxed);
 	g_lastLocalGunImpactAt = 0;
-	g_fxJobN = 0;
+	DropQueuedFxJobsLocked();
 	g_hpDropN = 0;
 	g_damageEventCount = 0;
-	g_fxJobsPending.store(false, std::memory_order_release);
 	g_hpDropsPending.store(false, std::memory_order_release);
 	g_damageEventsPending.store(false, std::memory_order_release);
 	LeaveCriticalSection(&g_fxHpCs);
@@ -280,10 +286,9 @@ static void DiscardFeedbackWork() {
 	FxHpCsEnsure();
 	EnterCriticalSection(&g_fxHpCs);
 	g_feedbackQueueEpoch.fetch_add(1, std::memory_order_relaxed);
-	g_fxJobN = 0;
+	DropQueuedFxJobsLocked();
 	g_hpDropN = 0;
 	g_damageEventCount = 0;
-	g_fxJobsPending.store(false, std::memory_order_release);
 	g_hpDropsPending.store(false, std::memory_order_release);
 	g_damageEventsPending.store(false, std::memory_order_release);
 	LeaveCriticalSection(&g_fxHpCs);
@@ -334,7 +339,7 @@ static void DrainFxQueue() {
 	}
 	if (n > kFxJobMax)
 		n = kFxJobMax;
-	const FxJob* tmp = g_fxJobs[g_fxWriteBuffer];
+	FxJob* tmp = g_fxJobs[g_fxWriteBuffer];
 	g_fxWriteBuffer ^= 1;
 	g_fxJobN = 0;
 	g_fxJobsPending.store(false, std::memory_order_release);
@@ -353,6 +358,7 @@ static void DrainFxQueue() {
 		else if (tmp[i].kind == 2)
 			FireFX(tmp[i].fireName, tmp[i].x, tmp[i].y, tmp[i].z);
 	}
+	for (int i = 0; i < n; ++i) tmp[i].fx.overlaySequence.reset();
 }
 
 // Game-thread pump: CI TraceRay + delayed hit FX + overlay clear.
@@ -447,8 +453,9 @@ static void FireParticle(const char* effectName, float x, float y, float z, bool
 
 static bool StartFeedbackOverlay(const DlcFx* fx, DWORD defaultOverlayMs, DWORD now) {
 	if (!g_optIcon || !fx) return false;
-	if (!fx->overlay[0] && fx->overlaySequenceCount <= 0) return false;
+	if (!fx->overlay[0] && !fx->overlaySequence) return false;
 
+	g_overlaySequence.reset();
 	g_overlaySequenceCount = 0;
 	g_overlaySequenceIndex = 0;
 	g_overlaySequenceStartAt = 0;
@@ -456,15 +463,10 @@ static bool StartFeedbackOverlay(const DlcFx* fx, DWORD defaultOverlayMs, DWORD 
 
 	const char* first = fx->overlay;
 	DWORD stepMs = 0;
-	if (fx->overlaySequenceCount > 0) {
-		g_overlaySequenceCount = fx->overlaySequenceCount;
-		if (g_overlaySequenceCount > kDlcMaxOverlaySequence)
-			g_overlaySequenceCount = kDlcMaxOverlaySequence;
-		for (int i = 0; i < g_overlaySequenceCount; ++i) {
-			strncpy(g_overlaySequence[i], fx->overlaySequence[i], sizeof(g_overlaySequence[i]) - 1);
-			g_overlaySequence[i][sizeof(g_overlaySequence[i]) - 1] = 0;
-		}
-		first = g_overlaySequence[0];
+	if (fx->overlaySequence) {
+		g_overlaySequence = fx->overlaySequence;
+		g_overlaySequenceCount = fx->OverlayFrameCount();
+		first = g_overlaySequence->front().data();
 		stepMs = fx->overlayStepMs > 0 ? (DWORD)fx->overlayStepMs : 40u;
 		if (stepMs < 16u) stepMs = 16u;
 		if (stepMs > 1000u) stepMs = 1000u;
@@ -476,7 +478,8 @@ static bool StartFeedbackOverlay(const DlcFx* fx, DWORD defaultOverlayMs, DWORD 
 		g_overlaySequenceStartAt = now;
 		g_overlaySequenceStepMs = stepMs;
 	}
-	if (!first || !first[0]) {
+	if (!first[0]) {
+		g_overlaySequence.reset();
 		g_overlaySequenceCount = 0;
 		return false;
 	}
@@ -509,7 +512,7 @@ static void PumpFeedbackOverlaySequence(DWORD now) {
 	g_overlaySequenceIndex = target;
 	UnlockOverlayCommand();
 	char cmd[160]{};
-	snprintf(cmd, sizeof(cmd), "r_screenoverlay %s", g_overlaySequence[target]);
+	snprintf(cmd, sizeof(cmd), "r_screenoverlay %s", (*g_overlaySequence)[target].data());
 	EngClientCmd(cmd);
 }
 
@@ -554,7 +557,7 @@ static void ApplyDlcFx(const DlcFx* fx, bool throttle, float wx, float wy, float
 	if (g_feedbackLogLeft > 0) {
 		--g_feedbackLogLeft;
 		Log("dlc-fx ov=%s ovSeq=%d pt=%s extras=%d snd=%s sndPool=%d pri=%d world=%d ovMs=%d",
-			fx->overlay, fx->overlaySequenceCount, fx->particle, fx->particleExtraCount,
+			fx->overlay, fx->OverlayFrameCount(), fx->particle, fx->particleExtraCount,
 			haveSnd ? snd : "-", fx->soundExtraCount, fx->priority,
 			fx->worldSpace ? 1 : 0,
 			fx->overlayMs > 0 ? fx->overlayMs : (int)defaultOverlayMs);
@@ -565,6 +568,7 @@ void HitFeedbackClearOverlay() {
 	UnlockOverlayCommand();
 	EngClientCmd("r_screenoverlay \"\"");
 	g_overlayClearAt = 0;
+	g_overlaySequence.reset();
 	g_overlaySequenceCount = 0;
 	g_overlaySequenceIndex = 0;
 	g_overlaySequenceStartAt = 0;
@@ -705,7 +709,7 @@ void FireFX(const char* name, float x, float y, float z) {
 	if (g_feedbackLogLeft > 0) {
 		--g_feedbackLogLeft;
 		Log("FireFX name=%s pt=%s ov=%s ovSeq=%d", name, effect ? effect : "",
-			fx.overlay, fx.overlaySequenceCount);
+			fx.overlay, fx.OverlayFrameCount());
 	}
 }
 
@@ -739,12 +743,12 @@ static bool SiChannelOn() {
 // SI entry points require an enabled SI channel. Sources are explicit, never
 // substituted merely because the chosen event/pack has no corresponding media.
 static void AssembleSiFx(const DlcFx* si, bool haveSi, const DlcFx* ci, bool haveCi, DlcFx* out) {
-	memset(out, 0, sizeof(*out));
+	*out = {};
 	const DlcFx* visual = g_optSiVisual ? (haveSi ? si : nullptr) : (haveCi ? ci : nullptr);
 	const DlcFx* sound = g_optSiSound ? (haveSi ? si : nullptr) : (haveCi ? ci : nullptr);
 	if (visual) *out = *visual;
 	else if (!sound) return;
-	const bool hasVisual = out->overlay[0] || out->overlaySequenceCount > 0
+	const bool hasVisual = out->overlay[0] || out->overlaySequence
 		|| out->particle[0] || out->particleExtraCount > 0;
 	if (!hasVisual && sound) out->priority = sound->priority;
 
@@ -814,7 +818,7 @@ void HitFeedbackCi(const char* kind, bool throttle, bool meleeKill, bool ignoreH
 		FeedbackAdvanceStreak("ci", &g_ciStreak, &g_ciStreakLastKillAt);
 	DlcFx fx{};
 	BloodSplatNoteHit();
-	if (!DlcResolve("ci", isHit ? "hit" : "kill", isHs, meleeKill && !isHit && !isHs,
+	if (!DlcResolve("ci", kind, isHs, meleeKill && !isHit && !isHs,
 		isHit ? 0 : g_ciStreak, &fx))
 		return;
 	ApplyDlcFx(&fx, throttle, wx, wy, wz, isHit ? kOverlayClearMsHit : kOverlayClearMs, !isHit);
@@ -902,12 +906,14 @@ static void FeedbackSiKill(void* ev) {
 
 	bool hs = EvBool(ev, "headshot") || EvInt(ev, "hitgroup", 0) == 1;
 	bool melee = EventWeaponIsMelee(ev);
+	constexpr int kDmgBlast = 1 << 6; // Source DMG_BLAST in player_death.type.
+	const char* kind = (EvInt(ev, "type", 0) & kDmgBlast) ? "grenade" : "kill";
 	FeedbackAdvanceStreak("si", &g_siStreak, &g_siStreakLastKillAt);
 
 	DlcFx si{}, ci{};
-	const bool haveSi = (g_optSiVisual || g_optSiSound) && DlcResolve("si", "kill", hs, melee, g_siStreak, &si);
+	const bool haveSi = (g_optSiVisual || g_optSiSound) && DlcResolve("si", kind, hs, melee, g_siStreak, &si);
 	const bool needCi = !g_optSiVisual || !g_optSiSound;
-	const bool haveCi = needCi && CiChannelOn() && DlcResolve("ci", "kill", hs, melee && !hs, 0, &ci);
+	const bool haveCi = needCi && CiChannelOn() && DlcResolve("ci", kind, hs, melee && !hs, 0, &ci);
 	if (!haveSi && !haveCi) {
 		Log("si-kill: no si/ci resolve (si=%s ci=%s)",
 			DlcGetSelected("si")[0] ? DlcGetSelected("si") : "off",
@@ -1008,7 +1014,7 @@ void HitFeedbackOnKill(void* ev, bool specialInfected) {
 		if (hs)
 			HitFeedbackCi("headshot", false, false, false, wx, wy, wz);
 		else
-			HitFeedbackCi("kill", false, melee, false, wx, wy, wz);
+			HitFeedbackCi(EvBool(ev, "blast") ? "grenade" : "kill", false, melee, false, wx, wy, wz);
 	}
 }
 

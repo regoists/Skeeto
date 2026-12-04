@@ -443,10 +443,14 @@ static void TabBoardEnsureFonts(int sc) {
 		&& g_tbFontEpoch == fontEpoch)
 		return;
 	const int fl = kFontFlagAntiAlias | kFontFlagDropShadow;
-	g_tbFontTitle = SurfMakeYahei(pxT, 800, fl);
-	g_tbFontName = SurfMakeYahei(pxN, 600, fl);
-	g_tbFontNum = SurfMakeYahei(pxN, 800, fl);
-	g_tbFontSmall = SurfMakeYahei(pxS, 700, fl);
+	static SurfOwnedHudFont titleFont;
+	g_tbFontTitle = SurfAcquireOwnedHudFont(titleFont, pxT, 800, fl);
+	static SurfOwnedHudFont nameFont;
+	g_tbFontName = SurfAcquireOwnedHudFont(nameFont, pxN, 600, fl);
+	static SurfOwnedHudFont numberFont;
+	g_tbFontNum = SurfAcquireOwnedHudFont(numberFont, pxN, 800, fl);
+	static SurfOwnedHudFont smallFont;
+	g_tbFontSmall = SurfAcquireOwnedHudFont(smallFont, pxS, 700, fl);
 	g_tbPxTitle = pxT;
 	g_tbPxName = pxN;
 	g_tbPxSmall = pxS;

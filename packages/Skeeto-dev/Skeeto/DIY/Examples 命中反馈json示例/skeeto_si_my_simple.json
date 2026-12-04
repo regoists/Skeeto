@@ -21,5 +21,10 @@
     "overlay": "skeeto/si/my_simple/headshot",
     "particle": "",
     "sound": "skeeto/si/my_simple/headshot.mp3"
-  }
-}
+  },
+  "grenade": {
+    "priority": 120,
+    "overlay": "skeeto/si/my_simple/grenade",
+    "sound": "skeeto/si/my_simple/grenade.mp3"
+  }
+}

@@ -134,7 +134,8 @@ static void HazHudEnsureFonts() {
 	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline;
 	const int want = HudFontPx(g_hazHudFont);
 	if (!g_hazHudFontId || g_hazHudFontTall != want) {
-		unsigned long f = SurfMakeYahei(want, 600, flags);
+		static SurfOwnedHudFont damageFont;
+		unsigned long f = SurfAcquireOwnedHudFont(damageFont, want, 600, flags);
 		if (f) { g_hazHudFontId = f; g_hazHudFontTall = want; }
 	}
 }

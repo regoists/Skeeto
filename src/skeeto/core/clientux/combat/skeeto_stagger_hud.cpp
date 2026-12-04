@@ -1,4 +1,5 @@
 #include "clientux/combat/skeeto_stagger_hud.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
 #include "clientux/combat/skeeto_stagger_hud_externs.h"
 #include "settings/skeeto_settings_registry.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -270,8 +271,7 @@ void StaggerHudPaint() {
 	}
 
 	if (!g_staggerHudFont)
-		g_staggerHudFont = SurfAcquireVguiFont(18, 800,
-			0x010 | 0x080 | 0x200); // antialias + drop shadow + outline
+		g_staggerHudFont = SurfAcquireFixedFont<18, 800, 0x010 | 0x080 | 0x200>(); // antialias + drop shadow + outline
 	if (!g_staggerHudFont) return;
 	int seconds = (int)ceilf(StaggerHudRemainingSeconds((uint8_t*)e, frac));
 	if (seconds < 1) seconds = 1;

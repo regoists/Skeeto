@@ -1,4 +1,5 @@
 #include "platform/skeeto_last_music.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
 
 #include "platform/skeeto_background.h"
 #include "bus/skeeto_host.h"
@@ -264,7 +265,8 @@ void LastMusicNoticePaint() {
 	static int textW = 0;
 	const int sc = HudClampScale(g_lastMusicHudScale), want = HudFontPx(MulDiv(22, sc, 100));
 	if (!g_lastMusicHudFont || g_lastMusicHudFontTall != want) {
-		unsigned long font = SurfMakeYahei(want, 900, kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline);
+		static SurfOwnedHudFont musicFont;
+		unsigned long font = SurfAcquireOwnedHudFont(musicFont, want, 900, kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline);
 		if (font) {
 			g_lastMusicHudFont = font;
 			g_lastMusicHudFontTall = want;

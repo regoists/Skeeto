@@ -8,9 +8,13 @@
 #include "platform/skeeto_vgui_panel.h"
 #include "shared/skeeto_fcvar_bits.h"
 #include "settings/skeeto_elim_hud_settings.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <map>
+#include <string_view>
+#include <tuple>
 
 extern int g_hudResolutionScalePct;
 extern bool MenuGdiNow();
@@ -65,7 +69,6 @@ bool DlcGameFileExists(const char* vmtPath);
 
 static void SurfHudMatQuerySize(int texId, int* tw, int* th);
 static bool SurfDrawingTouch();
-static int SurfNormalizeVguiFontTall(int tall);
 void SurfEnsureFont(int tall);
 void SurfText(int x, int y, COLORREF rgb, const wchar_t* text);
 
@@ -171,26 +174,6 @@ int HudSmLayoutBase(int layoutMain) {
 	return sm;
 }
 
-unsigned long SurfAcquireVguiFont(int tall, int weight, int flags);
-
-static int SurfNormalizeVguiFontTall(int tall) {
-	if (tall < 12) tall = 12;
-	if (tall > 44) tall = 44;
-	return (tall + 1) & ~1;
-}
-
-unsigned long HudAcquireLayoutFont(int layoutPx, unsigned long* slot, int* slotPx, int weight) {
-	if (!slot || !slotPx || layoutPx < 1) return 0;
-	const int fontPx = SurfNormalizeVguiFontTall(layoutPx);
-	if (*slot && *slotPx == fontPx) return *slot;
-	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow;
-	unsigned long f = SurfAcquireVguiFont(fontPx, weight, flags);
-	if (f) {
-		*slot = f;
-		*slotPx = fontPx;
-	}
-	return f;
-}
 // CMatSystemSurface::StartDrawing / FinishDrawing are non-virtual. During
 // V_RenderVGuiOnly (loading image) EngineVGui::Paint closes the surface context
 // before returning, so post-Paint ISurface draws are no-ops unless we reopen it.
@@ -738,8 +721,6 @@ void SurfLine(int x0, int y0, int x1, int y1) {
 	s_fn(g_surf, x0, y0, x1, y1);
 }
 
-unsigned long SurfAcquireVguiFont(int tall, int weight, int flags);
-
 // L4D2 ClientScheme "Default" uses Tahoma. L4N remaps SetFontGlyphSet("Tahoma")
 // to the user-picked system face — so SKT must request Tahoma on the ISurface
 // path (never hardcode YaHei), otherwise L4N font changes are bypassed.
@@ -815,11 +796,9 @@ void SurfEnsureFont(int tall) {
 		return;
 	}
 	const int flags = g_uiOutline ? kFontFlagOutline : kFontFlagAntiAlias;
-	if (g_menuFont && g_menuFontTall == tall && g_menuFontFlags == flags)
-		return;
-	unsigned long f = SurfAcquireVguiFont(tall, 700, flags);
-	if (!f) return;
-	g_menuFont = f;
+	static SurfOwnedHudFont menuFont;
+	g_menuFont = SurfAcquireOwnedHudFont(menuFont, tall, 700, flags);
+	if (!g_menuFont) return;
 	g_menuFontTall = tall;
 	g_menuFontFlags = flags;
 }
@@ -964,7 +943,8 @@ void SurfEnsureHudFont() {
 	if (!g_surf) return;
 	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow;
 	// Cached CreateFont — never raw-create on size/lang change (vgui2 CUtlRBTree overflow).
-	unsigned long f = SurfAcquireVguiFont(want, 700, flags);
+	static SurfOwnedHudFont hudFont;
+	unsigned long f = SurfAcquireOwnedHudFont(hudFont, want, 700, flags);
 	if (!f) return;
 	g_hudFont = f;
 	g_hudFontTall = want;
@@ -1005,190 +985,8 @@ unsigned long SurfMakeGameFontRaw(int tall, int weight, int flags, const char* f
 	return 0;
 }
 
-struct SurfFontCacheEntry {
-	int tall = 0;
-	int weight = 0;
-	int flags = 0;
-	unsigned long font = 0;
-};
-static SurfFontCacheEntry g_surfFontCache[28]{};
-static int g_surfFontCacheN = 0;
-// Six exact name sizes, separate from the shared 28-font budget. Each slot is
-// attempted once until an explicit UI reload; adjustment never allocates forever.
-static SurfFontCacheEntry g_worldNamesFonts[6]{};
-static bool g_worldNamesFontTried[6]{};
-// True only while a display-mode bounce is settling. Blocks CreateFont so empty
-// glyphs cannot fill this cache before SoftReload runs.
+// Hold the font requests while a display-mode bounce is settling.
 bool g_sktUiFontsHold = false;
-
-void SurfFontCachePurge() {
-	g_surfFontCacheN = 0;
-	memset(g_surfFontCache, 0, sizeof(g_surfFontCache));
-	memset(g_worldNamesFonts, 0, sizeof(g_worldNamesFonts));
-	memset(g_worldNamesFontTried, 0, sizeof(g_worldNamesFontTried));
-}
-// Source exposes no safe per-HFont destroy/reconfigure path. Keep the existing
-// process-wide hard cap, and additionally stop one adjustable HUD font family
-// from consuming the whole pool while a user repeatedly steps through sizes.
-// Six exact sizes per weight/effect family preserve normal defaults while
-// bounding menu-driven growth; later sizes reuse the nearest same-family font.
-static constexpr int kSurfFontFamilyMax = 6;
-int SurfCachedFontTall(unsigned long font) {
-	for (const auto& e : g_worldNamesFonts) if (font && e.font == font) return e.tall;
-	for(int i=0;i<g_surfFontCacheN;++i) if(g_surfFontCache[i].font==font) return g_surfFontCache[i].tall;
-	return 14;
-}
-unsigned long SurfAcquireWorldNamesFont(int tall) {
-	if (!g_surf || g_sktUiFontsHold || tall < 12 || tall > 22 || (tall & 1)) return 0;
-	const int at = (tall - 12) / 2;
-	if (g_worldNamesFontTried[at]) return g_worldNamesFonts[at].font;
-	g_worldNamesFontTried[at] = true;
-	using CreateFn = unsigned long(__thiscall*)(void*);
-	using GlyphFn = bool(__thiscall*)(void*,unsigned long,const char*,int,int,int,int,int,int,int);
-	auto create = (CreateFn)VGet(g_surf,kVmtSurfCreateFont);
-	auto glyph = (GlyphFn)VGet(g_surf,kVmtSurfSetFontGlyphSet);
-	if (!create || !IsExec((void*)create) || !glyph || !IsExec((void*)glyph)) return 0;
-	const auto font = create(g_surf);
-	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow;
-	// Avoid Tahoma's third-party font remapping. Exact requested size, no shared
-	// nearest-size substitution; Microsoft YaHei covers Chinese player names.
-	if (!font || !glyph(g_surf,font,"Microsoft YaHei",tall,700,0,0,flags,0,0)) return 0;
-	g_worldNamesFonts[at] = {tall,700,flags,font};
-	return font;
-}
-
-unsigned long SurfAcquireVguiFont(int tall, int weight, int flags) {
-	if (!g_surf) return 0;
-	if (g_sktUiFontsHold) return 0;
-	tall = SurfNormalizeVguiFontTall(tall);
-	int familyN = 0;
-	int familyBest = -1;
-	int familyBestDiff = 999;
-	for (int i = 0; i < g_surfFontCacheN; ++i) {
-		if (g_surfFontCache[i].tall == tall && g_surfFontCache[i].weight == weight
-			&& g_surfFontCache[i].flags == flags)
-			return g_surfFontCache[i].font;
-		if (g_surfFontCache[i].weight == weight && g_surfFontCache[i].flags == flags) {
-			++familyN;
-			if (!g_surfFontCache[i].font) continue;
-			int d = g_surfFontCache[i].tall - tall;
-			if (d < 0) d = -d;
-			if (d < familyBestDiff) {
-				familyBestDiff = d;
-				familyBest = i;
-			}
-		}
-	}
-	if (familyN >= kSurfFontFamilyMax)
-		return familyBest >= 0 ? g_surfFontCache[familyBest].font : 0;
-	if (g_surfFontCacheN < (int)(sizeof(g_surfFontCache) / sizeof(g_surfFontCache[0]))) {
-		const unsigned long f = SurfMakeGameFontRaw(tall, weight, flags);
-		// Failed glyph setup may already allocate an HFont. Cache failed keys too
-		// so a persistent failure cannot allocate another handle every Paint.
-		// Retry only on an explicit font refresh/reload.
-		g_surfFontCache[g_surfFontCacheN++] = { tall, weight, flags, f };
-		return f;
-	}
-	// Font creation is deliberately bounded for VGUI2 stability. When the cache is
-	// full, preserve pixel height first: returning entry 0 here used to substitute
-	// an unrelated font whenever an exact weight/flags family did not exist.
-	int best = -1;
-	int bestDiff = 999;
-	for (int i = 0; i < g_surfFontCacheN; ++i) {
-		if (!g_surfFontCache[i].font) continue;
-		if (g_surfFontCache[i].weight != weight || g_surfFontCache[i].flags != flags) continue;
-		int d = g_surfFontCache[i].tall - tall;
-		if (d < 0) d = -d;
-		if (d < bestDiff) {
-			bestDiff = d;
-			best = i;
-		}
-	}
-	if (best >= 0) return g_surfFontCache[best].font;
-	bestDiff = 999;
-	for (int i = 0; i < g_surfFontCacheN; ++i) {
-		if (!g_surfFontCache[i].font) continue;
-		if (g_surfFontCache[i].flags != flags) continue;
-		int d = g_surfFontCache[i].tall - tall;
-		if (d < 0) d = -d;
-		if (d < bestDiff) {
-			bestDiff = d;
-			best = i;
-		}
-	}
-	if (best >= 0) return g_surfFontCache[best].font;
-	bestDiff = 999;
-	for (int i = 0; i < g_surfFontCacheN; ++i) {
-		if (!g_surfFontCache[i].font) continue;
-		int d = g_surfFontCache[i].tall - tall;
-		if (d < 0) d = -d;
-		if (d < bestDiff) {
-			bestDiff = d;
-			best = i;
-		}
-	}
-	if (best < 0) return 0;
-	return g_surfFontCache[best].font;
-}
-
-// Paint thread, one shot. Re-glyph existing HFonts in place. A dead handle is
-// replaced once; this must not run every frame (CreateFont overflows vgui2).
-void SurfWorldNamesFontRefresh() {
-	if (!g_surf) return;
-	using GlyphFn = bool(__thiscall*)(void*,unsigned long,const char*,int,int,int,int,int,int,int);
-	auto glyph = (GlyphFn)VGet(g_surf,kVmtSurfSetFontGlyphSet);
-	if (!glyph || !IsExec((void*)glyph)) return;
-	for (int i = 0; i < 6; ++i) {
-		auto& e = g_worldNamesFonts[i];
-		bool ok = false;
-		if (e.font) {
-			__try { ok = glyph(g_surf,e.font,"Microsoft YaHei",e.tall,e.weight,0,0,e.flags,0,0); }
-			__except (EXCEPTION_EXECUTE_HANDLER) { ok = false; }
-		}
-		if (ok) continue;
-		e.font = 0;
-		g_worldNamesFontTried[i] = false;
-	}
-}
-
-static void SurfFontCacheRefresh() {
-	if (!g_surf || g_surfFontCacheN <= 0) return;
-	using GlyphFn = bool(__thiscall*)(void*, unsigned long, const char*, int, int, int, int, int, int, int);
-	auto glyph = (GlyphFn)VGet(g_surf, kVmtSurfSetFontGlyphSet);
-	if (!glyph || !IsExec((void*)glyph)) {
-		g_surfFontCacheN = 0;
-		return;
-	}
-
-	for (int i = 0; i < g_surfFontCacheN; ++i) {
-		SurfFontCacheEntry& e = g_surfFontCache[i];
-		bool ok = false;
-		if (e.font) {
-			__try {
-				ok = SurfApplyGlyphFace(g_surf, glyph, e.font, e.tall, e.weight, e.flags);
-			} __except (EXCEPTION_EXECUTE_HANDLER) {
-				ok = false;
-			}
-		}
-		if (ok) continue;
-		const unsigned long f = SurfMakeGameFontRaw(e.tall, e.weight, e.flags);
-		e.font = f;
-	}
-}
-
-// Native VGUI appearance has no dependency on self-drawn HUD layout.
-
-static unsigned long SurfMakeGameFont(int tall, int weight, int flags) {
-	return SurfAcquireVguiFont(tall, weight, flags);
-}
-
-// Legacy name kept for call-site churn; same as SurfMakeGameFont (Tahoma / L4N-aware).
-unsigned long SurfMakeYahei(int tall, int weight, int flags) {
-	return SurfMakeGameFont(tall, weight, flags);
-}
-
-// Bumped when SKT fonts are rebuilt. Page-turn tip fonts are function-local and
-// would otherwise keep a dead HFont after a resolution or window-mode change.
 int g_sktFontEpoch = 1;
 
 bool SurfUiFontsHeld() { return g_sktUiFontsHold; }
@@ -1222,22 +1020,50 @@ static int SurfOwnedFontLinePx(unsigned long font, int requestedPx) {
 
 unsigned long SurfAcquireOwnedHudFont(SurfOwnedHudFont& slot, int tall, int weight, int flags, const char* face) {
 	if (!g_surf || g_sktUiFontsHold) return 0;
-	if (tall < 12) tall = 12;
-	if (tall > 192) tall = 192;
-	const int px = (tall + 1) & ~1;
-	const bool epochChanged = slot.epoch != g_sktFontEpoch;
-	if (epochChanged || slot.px != px) {
-		slot.px = px;
-		slot.epoch = g_sktFontEpoch;
-		slot.valid = slot.handle && SurfReconfigureOwnedFont(slot.handle, px, weight, flags, face);
-		// An engine font reset can retire the handle. Limit replacement to one attempt per epoch.
-		if (!slot.valid && epochChanged) {
-			slot.handle = SurfMakeGameFontRaw(px, weight, flags, face);
-			slot.valid = slot.handle != 0;
-		}
-		slot.linePx = slot.valid ? SurfOwnedFontLinePx(slot.handle, px) : 0;
+	const int px = std::clamp(tall, kSurfOwnedFontMinPx, kSurfOwnedFontMaxPx);
+	if (slot.epoch == g_sktFontEpoch && slot.px == px && slot.weight == weight
+		&& slot.flags == flags && slot.face == face)
+		return slot.handle;
+
+	// Surface may retain the rasterized glyphs of an HFont after SetFontGlyphSet.
+	// Share identical specifications and never change a handle to another size/style.
+	// The feature-local slot makes the steady Paint path a lookup-free fast path.
+	using Key = std::tuple<int, int, int, std::string_view>;
+	struct Raster {
+		unsigned long handle = 0;
+		int linePx = 0;
+		int epoch = 0;
+	};
+	static std::map<Key, Raster> fonts;
+	auto& raster = fonts[{px, weight, flags, face ? face : ""}];
+	if (raster.epoch != g_sktFontEpoch) {
+		raster.epoch = g_sktFontEpoch;
+		if (!raster.handle || !SurfReconfigureOwnedFont(raster.handle, px, weight, flags, face))
+			raster.handle = SurfMakeGameFontRaw(px, weight, flags, face);
+		raster.linePx = raster.handle ? SurfOwnedFontLinePx(raster.handle, px) : 0;
 	}
-	return slot.valid ? slot.handle : 0;
+	slot.handle = raster.handle;
+	slot.linePx = raster.linePx;
+	slot.px = px;
+	slot.weight = weight;
+	slot.flags = flags;
+	slot.face = face;
+	slot.epoch = g_sktFontEpoch;
+	return slot.handle;
+}
+
+unsigned long HudAcquireLayoutFont(int layoutPx, SurfOwnedHudFont& slot, int weight) {
+	return SurfAcquireOwnedHudFont(slot, layoutPx, weight, kFontFlagAntiAlias | kFontFlagDropShadow);
+}
+
+unsigned long SurfAcquireWorldNamesFont(int tall, int* linePx) {
+	if (tall < 12 || tall > 22 || (tall & 1)) return 0;
+	static SurfOwnedHudFont sizes[6];
+	auto& slot = sizes[(tall - 12) / 2];
+	const unsigned long font = SurfAcquireOwnedHudFont(slot, tall, 700,
+		kFontFlagAntiAlias | kFontFlagDropShadow, "Microsoft YaHei");
+	if (font) *linePx = slot.linePx;
+	return font;
 }
 
 DWORD g_sktUiReloadNoticeUntil = 0;
@@ -1252,7 +1078,7 @@ unsigned long MenuOutlineTipFont(unsigned long* slot, int* epoch) {
 		*epoch = g_sktFontEpoch;
 	}
 	if (!*slot)
-		*slot = SurfMakeYahei(22, 800, kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline);
+		*slot = SurfAcquireFixedFont<22, 800, kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline>();
 	return *slot ? *slot : g_menuFont;
 }
 
@@ -1261,7 +1087,8 @@ void SurfEnsureHudSubFont() {
 	const int want = HudFontPx(kHudSubFontPx);
 	if (g_hudSubFont && g_hudSubFontTall == want) return;
 	const int subFlags = kFontFlagAntiAlias | kFontFlagDropShadow;
-	unsigned long f = SurfMakeYahei(want, 650, subFlags);
+	static SurfOwnedHudFont hudSubFont;
+	unsigned long f = SurfAcquireOwnedHudFont(hudSubFont, want, 650, subFlags);
 	if (f) { g_hudSubFont = f; g_hudSubFontTall = want; }
 }
 static void SurfHudMatQuerySize(int texId, int* tw, int* th);

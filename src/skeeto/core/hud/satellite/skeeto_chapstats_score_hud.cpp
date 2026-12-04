@@ -26,8 +26,10 @@ static bool ChapStatsScoreHudEnsureFonts(int sc) {
 		if (g_csScorePxNum == pxN && g_csScorePxSmall == pxS) return true;
 	}
 	const int fl = kFontFlagAntiAlias | kFontFlagDropShadow;
-	g_csScoreFontNum = SurfMakeYahei(pxN, 800, fl);
-	g_csScoreFontSmall = SurfMakeYahei(pxS, 700, fl);
+	static SurfOwnedHudFont scoreFont;
+	g_csScoreFontNum = SurfAcquireOwnedHudFont(scoreFont, pxN, 800, fl);
+	static SurfOwnedHudFont smallFont;
+	g_csScoreFontSmall = SurfAcquireOwnedHudFont(smallFont, pxS, 700, fl);
 	g_csScorePxNum = pxN;
 	g_csScorePxSmall = pxS;
 	g_csScoreFontEpoch = SurfUiFontEpoch();

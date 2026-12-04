@@ -47,7 +47,6 @@ void SurfEnsureHudFont();
 void SurfEnsureHudSubFont();
 void SurfDrawColorInvalidate();
 void SurfFillFlush();
-void SurfWorldNamesFontRefresh();
 struct SurfRgbaTextureFactory {
 	using CreateId = int(__thiscall*)(void*, bool);
 	CreateId create = nullptr;
@@ -74,14 +73,12 @@ void SurfClearTexture();
 bool SurfApplyGlyphFace(void* surf,
 	bool(__thiscall* glyph)(void*, unsigned long, const char*, int, int, int, int, int, int, int),
 	unsigned long font, int tall, int weight, int flags, const char* face = nullptr);
-void SurfFontCachePurge();
 extern bool g_sktUiFontsHold;
 extern DWORD g_sktUiReloadNoticeUntil;
 
 // HUD layout (defs in client_runtime).
 int HudClampScale(int s);
 int HudScalePx(int base, int scalePct);
-unsigned long HudAcquireLayoutFont(int layoutPx, unsigned long* slot, int* slotPx, int weight);
 void ClampHudAbsCoord(bool abs, int* ox, int* oy, int oxLo, int oxHi);
 void HudPlacePanel(int sw, int sh, int pw, int ph, int align, int ox, int oy, int* x, int* y);
 void HudFinalizePos(bool* abs, int* ox, int* oy, int align, int sw, int sh, int pw, int ph, int* x, int* y);
@@ -111,16 +108,13 @@ private:
 
 void HudRefreshResolutionScale();
 int HudScalePxPanel(int base, int scalePct, bool panelResScale);
-unsigned long SurfAcquireVguiFont(int tall, int weight, int flags);
 void SurfOutline(int x0, int y0, int x1, int y1);
 void SurfDrawTextured(int x0, int y0, int x1, int y1, int id);
 bool SurfDrawTexturedUv(int x0, int y0, int x1, int y1, int id, float s0, float t0, float s1, float t1);
 void SurfDrawArc(int cx, int cy, int r, float a0, float a1, int segs, int rr, int gg, int bb, int aa);
 int SurfHudMat(const char* mat);
 bool SurfHudMatSize(int id, int* tw, int* th);
-int SurfCachedFontTall(unsigned long font);
-unsigned long SurfAcquireWorldNamesFont(int tall);
-unsigned long SurfMakeYahei(int tall, int weight, int flags);
+unsigned long SurfAcquireWorldNamesFont(int tall, int* linePx);
 
 // Paint-thread drawing lease. It shares the outer Paint drawing scope when present.
 struct SurfDrawingLease {
@@ -133,13 +127,28 @@ bool SurfEnsureDrawingFns();
 bool SurfUiFontsHeld();
 int SurfUiFontEpoch();
 unsigned long SurfCreateEscMenuFont(int tall, int weight);
-// One private handle per adjustable HUD text role. Only its paint owner may resize it.
+constexpr int kSurfOwnedFontMinPx = 12;
+constexpr int kSurfOwnedFontMaxPx = 192;
+
+// Per-role fast lookup of an exact Surface font. A custom face must have static lifetime.
 struct SurfOwnedHudFont {
 	unsigned long handle = 0;
 	int px = 0;
 	int linePx = 0;
+	int weight = 0;
+	int flags = 0;
 	int epoch = 0;
-	bool valid = false;
+	const char* face = nullptr;
 };
 unsigned long SurfAcquireOwnedHudFont(SurfOwnedHudFont& slot, int tall, int weight, int flags, const char* face = nullptr);
+unsigned long HudAcquireLayoutFont(int layoutPx, SurfOwnedHudFont& slot, int weight);
+
+// Equal fixed font specifications share a handle across translation units.
+template<int Px, int Weight, int Flags>
+unsigned long SurfAcquireFixedFont() {
+	static_assert(Px >= kSurfOwnedFontMinPx && Px <= kSurfOwnedFontMaxPx);
+	static SurfOwnedHudFont font;
+	return SurfAcquireOwnedHudFont(font, Px, Weight, Flags);
+}
+
 bool SurfResizeEscMenuFont(unsigned long font, int tall, int weight);

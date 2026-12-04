@@ -1,3 +1,4 @@
+#include "bus/helpers/skeeto_surf_helpers.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "shared/skeeto_ui_text.h"
 #include "hud/satellite/skeeto_hud.h"
@@ -16,6 +17,15 @@
 #include <cstring>
 #include <cstdio>
 
+static SurfOwnedHudFont damageSourceHudFontSlot;
+static SurfOwnedHudFont friendlyFireHudFontSlot;
+static SurfOwnedHudFont tankTargetHudFontSlot;
+static SurfOwnedHudFont siAggroHudFontSlot;
+static SurfOwnedHudFont witchRageHudFontSlot;
+static SurfOwnedHudFont witchHpHudFontSlot;
+static SurfOwnedHudFont bossDmgBoardFontSlot;
+static SurfOwnedHudFont igniteHudFontSlot;
+
 // Screen satellite HUDs (default off).
 
 int g_tankTargetHudAlign = 4;
@@ -24,8 +34,6 @@ int g_tankTargetHudOffY = 48;
 int g_tankTargetHudFont = 20;
 int g_tankTargetHudScale = 100;
 bool g_tankTargetHudAbs = false;
-static unsigned long g_tankTargetHudFontId = 0;
-static int g_tankTargetHudFontPx = 0;
 struct TankTargetHudRow {
 	wchar_t targetName[24];
 	bool localTarget;
@@ -40,8 +48,6 @@ int g_damageSourceHudOffX = 20;
 int g_damageSourceHudOffY = 64;
 int g_damageSourceHudFont = 18;
 int g_damageSourceHudScale = 100;
-static unsigned long g_damageSourceHudFontId = 0;
-static int g_damageSourceHudFontPx = 0;
 static constexpr int kDamageSourceHudMaxRows = 5;
 struct DamageSourceHudRow {
 	int attackerEnt;
@@ -56,8 +62,6 @@ int g_friendlyFireHudOffX = 20;
 int g_friendlyFireHudOffY = 96;
 int g_friendlyFireHudFont = 18;
 int g_friendlyFireHudScale = 100;
-static unsigned long g_friendlyFireHudFontId = 0;
-static int g_friendlyFireHudFontPx = 0;
 static constexpr int kFriendlyFireHudMaxRows = 4;
 struct FriendlyFireHudRow {
 	int victimEnt;
@@ -113,11 +117,6 @@ void DamageSourceHudClamp() {
 
 void DamageSourceHudClear() {
 	memset(g_damageSourceHudRows, 0, sizeof(g_damageSourceHudRows));
-}
-
-void DamageSourceHudInvalidateFont() {
-	g_damageSourceHudFontId = 0;
-	g_damageSourceHudFontPx = 0;
 }
 
 static void DamageSourceHudResolveName(int attackerEnt, wchar_t* out, size_t cap) {
@@ -200,8 +199,7 @@ void DamageSourceHudPaint() {
 	DamageSourceHudClamp();
 	const int sc = g_damageSourceHudScale;
 	const int fontPx = HudScalePx(g_damageSourceHudFont, sc);
-	const unsigned long font = HudAcquireLayoutFont(fontPx, &g_damageSourceHudFontId,
-		&g_damageSourceHudFontPx, 750);
+	const unsigned long font = HudAcquireLayoutFont(fontPx, damageSourceHudFontSlot, 750);
 	if (!font) return;
 	const DWORD now = GetTickCount();
 	DamageSourceHudRow previewRow{};
@@ -282,11 +280,6 @@ void FriendlyFireHudClear() {
 	memset(g_friendlyFireHudRows, 0, sizeof(g_friendlyFireHudRows));
 }
 
-void FriendlyFireHudInvalidateFont() {
-	g_friendlyFireHudFontId = 0;
-	g_friendlyFireHudFontPx = 0;
-}
-
 void FriendlyFireHudOnEvent(int victimEnt, int damage) {
 	if (!g_optFriendlyFireHud || victimEnt <= 0 || victimEnt > 64 || damage <= 0) return;
 	PlayerInfo pi{};
@@ -336,8 +329,7 @@ void FriendlyFireHudPaint() {
 	FriendlyFireHudClamp();
 	const int sc = g_friendlyFireHudScale;
 	const int fontPx = HudScalePx(g_friendlyFireHudFont, sc);
-	const unsigned long font = HudAcquireLayoutFont(fontPx, &g_friendlyFireHudFontId,
-		&g_friendlyFireHudFontPx, 750);
+	const unsigned long font = HudAcquireLayoutFont(fontPx, friendlyFireHudFontSlot, 750);
 	if (!font) return;
 	const DWORD now = GetTickCount();
 	FriendlyFireHudRow previewRow{};
@@ -411,11 +403,13 @@ void CapHudEnsureFonts() {
 	if (sm < 15) sm = 15;
 	const int mainWant = HudFontPx(g_capHudSettings.font), smWant = HudFontPx(sm);
 	if (!g_capHudFontId || g_capHudFontTall != mainWant) {
-		unsigned long f = SurfMakeYahei(mainWant, 800, flags);
+		static SurfOwnedHudFont captureFont;
+		unsigned long f = SurfAcquireOwnedHudFont(captureFont, mainWant, 800, flags);
 		if (f) { g_capHudFontId = f; g_capHudFontTall = mainWant; }
 	}
 	if (!g_capHudFontSmId || g_capHudFontSmTall != smWant) {
-		unsigned long f = SurfMakeYahei(smWant, 650, kFontFlagAntiAlias | kFontFlagDropShadow);
+		static SurfOwnedHudFont captureSmallFont;
+		unsigned long f = SurfAcquireOwnedHudFont(captureSmallFont, smWant, 650, kFontFlagAntiAlias | kFontFlagDropShadow);
 		if (f) { g_capHudFontSmId = f; g_capHudFontSmTall = smWant; }
 	}
 }
@@ -427,11 +421,13 @@ void ReviveHudEnsureFonts() {
 	if (sm < 15) sm = 15;
 	const int mainWant = HudFontPx(g_revHudFont), smWant = HudFontPx(sm);
 	if (!g_revHudFontId || g_revHudFontTall != mainWant) {
-		unsigned long f = SurfMakeYahei(mainWant, 800, flags);
+		static SurfOwnedHudFont reviveFont;
+		unsigned long f = SurfAcquireOwnedHudFont(reviveFont, mainWant, 800, flags);
 		if (f) { g_revHudFontId = f; g_revHudFontTall = mainWant; }
 	}
 	if (!g_revHudFontSmId || g_revHudFontSmTall != smWant) {
-		unsigned long f = SurfMakeYahei(smWant, 650, kFontFlagAntiAlias | kFontFlagDropShadow);
+		static SurfOwnedHudFont reviveSmallFont;
+		unsigned long f = SurfAcquireOwnedHudFont(reviveSmallFont, smWant, 650, kFontFlagAntiAlias | kFontFlagDropShadow);
 		if (f) { g_revHudFontSmId = f; g_revHudFontSmTall = smWant; }
 	}
 }
@@ -577,7 +573,8 @@ void InteractHudPaint() {
 	const int fontPx = HudScalePx(g_interactHudFont, sc);
 	if (!g_interactHudFontId || g_interactHudFontPx != fontPx) {
 		g_interactHudFontPx = fontPx;
-		g_interactHudFontId = SurfAcquireVguiFont(fontPx, 700,
+		static SurfOwnedHudFont interactFont;
+		g_interactHudFontId = SurfAcquireOwnedHudFont(interactFont, fontPx, 700,
 			kFontFlagAntiAlias | kFontFlagDropShadow);
 	}
 	if (!g_interactHudFontId) return;
@@ -752,11 +749,6 @@ void TankTargetHudClamp() {
 	TankTargetHudClampOffsets(g_tankTargetHudAbs, &g_tankTargetHudOffX, &g_tankTargetHudOffY);
 }
 
-void TankTargetHudInvalidateFont() {
-	g_tankTargetHudFontId = 0;
-	g_tankTargetHudFontPx = 0;
-}
-
 static void TankTargetHudSample(DWORD now) {
 	if (!g_optTankTargetHud || !g_engine || !EngInGame() || EngDrawingLoading()) {
 		g_tankTargetHudRowCount = 0;
@@ -824,8 +816,7 @@ void TankTargetHudPaint() {
 	TankTargetHudClamp();
 	const int sc = g_tankTargetHudScale;
 	const int fontPx = HudScalePx(g_tankTargetHudFont, sc);
-	const unsigned long font = HudAcquireLayoutFont(fontPx, &g_tankTargetHudFontId,
-		&g_tankTargetHudFontPx, 800);
+	const unsigned long font = HudAcquireLayoutFont(fontPx, tankTargetHudFontSlot, 800);
 	if (!font) return;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
@@ -928,8 +919,6 @@ int g_siAggroHudOffX = 0;
 int g_siAggroHudOffY = 112;
 int g_siAggroHudFont = 20;
 int g_siAggroHudScale = 100;
-static unsigned long g_siAggroHudFontId = 0;
-static int g_siAggroHudFontPx = 0;
 struct SiAggroHudRow {
 	int zombieClass;
 	wchar_t label[32];
@@ -960,11 +949,6 @@ void SiAggroHudClear() {
 	memset(g_siAggroHudRows, 0, sizeof(g_siAggroHudRows));
 	g_siAggroHudRowCount = 0;
 	g_siAggroHudNextSampleAt = 0;
-}
-
-void SiAggroHudInvalidateFont() {
-	g_siAggroHudFontId = 0;
-	g_siAggroHudFontPx = 0;
 }
 
 static const wchar_t* SiAggroClassName(int zombieClass) {
@@ -1040,8 +1024,7 @@ void SiAggroHudPaint() {
 	SiAggroHudClamp();
 	const int sc = g_siAggroHudScale;
 	const int fontPx = HudScalePx(g_siAggroHudFont, sc);
-	const unsigned long font = HudAcquireLayoutFont(fontPx, &g_siAggroHudFontId,
-		&g_siAggroHudFontPx, 800);
+	const unsigned long font = HudAcquireLayoutFont(fontPx, siAggroHudFontSlot, 800);
 	if (!font) return;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
@@ -1108,8 +1091,6 @@ int g_witchRageHudOffY = 196;
 int g_witchRageHudFont = 18;
 int g_witchRageHudScale = 100;
 bool g_witchRageHudWander = true;
-static unsigned long g_witchRageHudFontId = 0;
-static int g_witchRageHudFontPx = 0;
 struct WitchRageTrack {
 	int ent;          // 0 = free slot
 	float rage;
@@ -1148,11 +1129,6 @@ void WitchRageHudClear() {
 	g_witchRageScanCursor = 33;
 	g_witchRageNextSampleAt = 0;
 	for (auto& hint : g_witchRageHint) hint.store(0, std::memory_order_relaxed);
-}
-
-void WitchRageHudInvalidateFont() {
-	g_witchRageHudFontId = 0;
-	g_witchRageHudFontPx = 0;
 }
 
 // witch_spawn: remember the entity so Paint does not wait for the slow scan.
@@ -1245,8 +1221,7 @@ void WitchRageHudPaint() {
 	WitchRageHudClamp();
 	const int sc = g_witchRageHudScale;
 	const int fontPx = HudScalePx(g_witchRageHudFont, sc);
-	const unsigned long font = HudAcquireLayoutFont(fontPx, &g_witchRageHudFontId,
-		&g_witchRageHudFontPx, 800);
+	const unsigned long font = HudAcquireLayoutFont(fontPx, witchRageHudFontSlot, 800);
 	if (!font) return;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
@@ -1344,8 +1319,6 @@ int g_witchHpHudOffX = 0;
 int g_witchHpHudOffY = 248;
 int g_witchHpHudFont = 18;
 int g_witchHpHudScale = 100;
-static unsigned long g_witchHpHudFontId = 0;
-static int g_witchHpHudFontPx = 0;
 static constexpr DWORD kWitchHpIdleMs = 2000u;
 static constexpr int kWitchHpDefaultMax = 1000;
 static DWORD g_witchHpNextSampleAt = 0;
@@ -1385,11 +1358,6 @@ void WitchHpHudClear() {
 	g_witchHpLastActiveAt = 0;
 	g_witchHpSpawnPending.store(false, std::memory_order_relaxed);
 	g_witchHpKillPending.store(false, std::memory_order_relaxed);
-}
-
-void WitchHpHudInvalidateFont() {
-	g_witchHpHudFontId = 0;
-	g_witchHpHudFontPx = 0;
 }
 
 void WitchHpHudNoteSpawn(int ent) {
@@ -1487,8 +1455,7 @@ void WitchHpHudPaint() {
 	WitchHpHudClamp();
 	const int sc = g_witchHpHudScale;
 	const int fontPx = HudScalePx(g_witchHpHudFont, sc);
-	const unsigned long font = HudAcquireLayoutFont(fontPx, &g_witchHpHudFontId,
-		&g_witchHpHudFontPx, 800);
+	const unsigned long font = HudAcquireLayoutFont(fontPx, witchHpHudFontSlot, 800);
 	if (!font) return;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
@@ -1561,8 +1528,6 @@ int g_bossDmgBoardHudOffX = 20;
 int g_bossDmgBoardHudOffY = 180;
 int g_bossDmgBoardHudFont = 18;
 int g_bossDmgBoardHudScale = 100;
-static unsigned long g_bossDmgBoardFontId = 0;
-static int g_bossDmgBoardFontPx = 0;
 struct BossDmgSlot {
 	int userid;
 	int tank;
@@ -1617,11 +1582,6 @@ void BossDmgBoardClear() {
 	g_bossDmgTankKillAt.store(0, std::memory_order_relaxed);
 	g_bossDmgWitchKillAt.store(0, std::memory_order_relaxed);
 	g_bossDmgRoundStartAt.store(0, std::memory_order_relaxed);
-}
-
-void BossDmgBoardInvalidateFont() {
-	g_bossDmgBoardFontId = 0;
-	g_bossDmgBoardFontPx = 0;
 }
 
 static DWORD BossDmgStamp() {
@@ -1825,8 +1785,7 @@ void BossDmgBoardPaint() {
 
 	const int sc = g_bossDmgBoardHudScale;
 	const int fontPx = HudScalePx(g_bossDmgBoardHudFont, sc);
-	const unsigned long font = HudAcquireLayoutFont(fontPx, &g_bossDmgBoardFontId,
-		&g_bossDmgBoardFontPx, 750);
+	const unsigned long font = HudAcquireLayoutFont(fontPx, bossDmgBoardFontSlot, 750);
 	if (!font) return;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
@@ -1888,8 +1847,6 @@ int g_igniteHudOffX = 0;
 int g_igniteHudOffY = 300;
 int g_igniteHudFont = 18;
 int g_igniteHudScale = 100;
-static unsigned long g_igniteHudFontId = 0;
-static int g_igniteHudFontPx = 0;
 struct IgniteEvt {
 	int userid;
 	int entityid;
@@ -1930,11 +1887,6 @@ void IgniteHudClamp() {
 void IgniteHudClear() {
 	memset(g_igniteRows, 0, sizeof(g_igniteRows));
 	g_igniteTail.store(g_igniteHead.load(std::memory_order_acquire), std::memory_order_relaxed);
-}
-
-void IgniteHudInvalidateFont() {
-	g_igniteHudFontId = 0;
-	g_igniteHudFontPx = 0;
 }
 
 static int IgniteVictimKind(const char* victimName) {
@@ -2043,8 +1995,7 @@ void IgniteHudPaint() {
 
 	const int sc = g_igniteHudScale;
 	const int fontPx = HudScalePx(g_igniteHudFont, sc);
-	const unsigned long font = HudAcquireLayoutFont(fontPx, &g_igniteHudFontId,
-		&g_igniteHudFontPx, 800);
+	const unsigned long font = HudAcquireLayoutFont(fontPx, igniteHudFontSlot, 800);
 	if (!font) return;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;

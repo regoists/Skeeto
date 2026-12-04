@@ -10,10 +10,6 @@ extern unsigned long g_hudFont;
 extern int g_hudFontTall;
 extern unsigned long g_hudSubFont;
 extern int g_hudSubFontTall;
-extern unsigned long g_hudLayoutFont;
-extern int g_hudLayoutFontPx;
-extern unsigned long g_hudLayoutSubFont;
-extern int g_hudLayoutSubFontPx;
 
 bool SkeetoFeaturesOn();
 void SurfEnsureHudSubFont();

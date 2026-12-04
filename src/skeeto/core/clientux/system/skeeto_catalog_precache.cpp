@@ -58,6 +58,7 @@ static void PtWarmEnqueueStyle(const DlcStyle* st) {
 	PtWarmEnqueueFx(&st->kill);
 	PtWarmEnqueueFx(&st->headshot);
 	PtWarmEnqueueFx(&st->melee);
+	PtWarmEnqueueFx(&st->grenade);
 	for (int i = 1; i <= 11; ++i) {
 		if (st->streakSlot[i])
 			PtWarmEnqueueFx(&st->streak[i]);

@@ -11,6 +11,8 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_ui_text.h"
 
+static SurfOwnedHudFont memoryHudFontSlot;
+
 #include <Windows.h>
 #include <Psapi.h>
 #include <atomic>
@@ -24,8 +26,6 @@ static bool g_memoryClearDcHaveLast = false;
 static std::atomic_bool g_memoryClearDcPending{false};
 static std::atomic_bool g_memoryClearDcManual{false};
 static bool g_memoryDcClearing = false;
-unsigned long g_memoryHudFontId = 0;
-int g_memoryHudFontTall = 0;
 unsigned long g_memoryHudFontSmId = 0;
 int g_memoryHudFontSmTall = 0;
 static DWORD g_memoryHudSampleAt = 0;
@@ -49,8 +49,6 @@ static void* g_memoryDataCache = nullptr;
 static bool g_memoryDcFaulted = false;
 
 void MemoryHudInvalidateFont() {
-	g_memoryHudFontId = 0;
-	g_memoryHudFontTall = 0;
 	g_memoryHudFontSmId = 0;
 	g_memoryHudFontSmTall = 0;
 }
@@ -457,8 +455,7 @@ static int MemoryHudBuildRows(MemoryHudRow (&rows)[7], bool preview) {
 void MemoryHudPaintLayout(int sw, int sh, bool preview, bool compact) {
 	const int sc = HudClampScale(g_memoryHudScale);
 	const int mainPx = HudScalePx(g_memoryHudLayoutFont, sc);
-	const unsigned long font = HudAcquireLayoutFont(mainPx,
-		&g_memoryHudFontId, &g_memoryHudFontTall, 700);
+	const unsigned long font = HudAcquireLayoutFont(mainPx, memoryHudFontSlot, 700);
 	if (!font) return;
 	MemoryHudRow rows[7]{};
 	const int count = MemoryHudBuildRows(rows, preview);

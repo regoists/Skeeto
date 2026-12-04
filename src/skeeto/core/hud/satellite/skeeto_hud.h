@@ -181,7 +181,6 @@ extern int g_bwSelfHudAlign, g_bwSelfHudOffX, g_bwSelfHudOffY, g_bwSelfHudScale;
 
 extern int g_teamWorldNamesColor, g_teamWorldNamesSize, g_teamWorldNamesFontPx;
 extern unsigned long g_teamWorldNamesFont;
-unsigned long SurfAcquireWorldNamesFont(int tall);
 bool TeamWorldNamesWanted();
 bool NativeWorldNamesWanted();
 bool TeamHudEntityPaintWanted();
@@ -212,7 +211,6 @@ void DamageSourceHudResetPos();
 void DamageSourceHudNudgeScreen(int dx, int dy);
 void DamageSourceHudClamp();
 void DamageSourceHudClear();
-void DamageSourceHudInvalidateFont();
 void DamageSourceHudOnEvent(int attackerEnt, int damage);
 void DamageSourceHudPaint();
 extern bool g_friendlyFireHudAbs;
@@ -222,7 +220,6 @@ void FriendlyFireHudResetPos();
 void FriendlyFireHudNudgeScreen(int dx, int dy);
 void FriendlyFireHudClamp();
 void FriendlyFireHudClear();
-void FriendlyFireHudInvalidateFont();
 void FriendlyFireHudOnEvent(int victimEnt, int damage);
 void FriendlyFireHudPaint();
 
@@ -247,20 +244,17 @@ void SiAggroHudResetPos();
 void SiAggroHudNudgeScreen(int dx, int dy);
 void SiAggroHudClamp();
 void SiAggroHudClear();
-void SiAggroHudInvalidateFont();
 void SiAggroHudPaint();
 void WitchRageHudResetPos();
 void WitchRageHudNudgeScreen(int dx, int dy);
 void WitchRageHudClamp();
 void WitchRageHudClear();
-void WitchRageHudInvalidateFont();
 void WitchRageHudNoteSpawn(int ent); // witch_spawn; event thread, atomic hint only
 void WitchRageHudPaint();
 void WitchHpHudResetPos();
 void WitchHpHudNudgeScreen(int dx, int dy);
 void WitchHpHudClamp();
 void WitchHpHudClear();
-void WitchHpHudInvalidateFont();
 void WitchHpHudNoteSpawn(int ent); // witch_spawn; event thread, atomic only
 void WitchHpHudNoteKilled();       // witch_killed; event thread, atomic only
 void WitchHpHudPaint();
@@ -268,7 +262,6 @@ void BossDmgBoardResetPos();
 void BossDmgBoardNudgeScreen(int dx, int dy);
 void BossDmgBoardClamp();
 void BossDmgBoardClear();
-void BossDmgBoardInvalidateFont();
 void BossDmgBoardOnTankKilled();   // event thread: stamps an atomic only
 void BossDmgBoardOnWitchKilled();  // event thread: stamps an atomic only
 void BossDmgBoardOnRoundStart();   // event thread: stamps an atomic only
@@ -277,7 +270,6 @@ void IgniteHudResetPos();
 void IgniteHudNudgeScreen(int dx, int dy);
 void IgniteHudClamp();
 void IgniteHudClear();
-void IgniteHudInvalidateFont();
 void IgniteHudOnEvent(void* ev);   // zombie_ignited; event thread, bounded queue only
 void IgniteHudPaint();
 void InteractHudNudgeScreen(int dx, int dy);
@@ -374,7 +366,6 @@ float TeamHudReadProgressFrac(void* e, float* remainOut = nullptr);
 void TeamHudPaintHud();
 void CapHudInvalidateFont();
 void ReviveHudInvalidateFont();
-void TankTargetHudInvalidateFont();
 void CapHudPaint();
 void ReviveHudPaint();
 void TankTargetHudPaint();
@@ -421,10 +412,6 @@ extern int g_mapHudLayoutW1, g_mapHudLayoutW2;
 extern int g_mapHudLayoutInner, g_mapHudLayoutPanelW, g_mapHudLayoutPanelH;
 extern wchar_t g_mapHudLayoutLine1[80];
 extern wchar_t g_mapHudLayoutLine2[80];
-extern unsigned long g_mapLayoutFontId;
-extern int g_mapLayoutFontPx;
-extern unsigned long g_mapLayoutFontSmId;
-extern int g_mapLayoutFontSmPx;
 extern ModelNameCacheEntry g_modelNameCache[32];
 extern int g_modelNameCacheN;
 extern unsigned long g_revHudFontId;

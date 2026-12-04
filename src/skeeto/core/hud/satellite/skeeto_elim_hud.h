@@ -14,7 +14,6 @@ DWORD RoundElapsedMs();
 
 void SurfEnsureSpeedTimerFonts();
 void ElimHudInvalidateSpeedTimerFonts();
-void ElimHudInvalidateLayoutFonts();
 
 bool ElimLineOn(int i);
 void ElimSetLine(int i, bool on);

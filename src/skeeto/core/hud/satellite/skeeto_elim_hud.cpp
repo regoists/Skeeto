@@ -15,6 +15,13 @@
 #include <cstdio>
 #include <cwchar>
 
+static SurfOwnedHudFont hudLayoutFontSlot;
+static SurfOwnedHudFont hudLayoutSubFontSlot;
+static SurfOwnedHudFont speedLayoutSubFontSlot;
+static SurfOwnedHudFont timerLayoutSubFontSlot;
+static SurfOwnedHudFont speedLayoutFontSlot;
+static SurfOwnedHudFont timerLayoutFontSlot;
+
 static DWORD g_roundT0 = 0;
 static bool g_roundTiming = false;
 static DWORD g_roundFrozenMs = 0;
@@ -23,10 +30,6 @@ static unsigned long g_speedFontId = 0;
 static int g_speedFontTall = 0;
 static unsigned long g_timerFontId = 0;
 static int g_timerFontTall = 0;
-static unsigned long g_speedLayoutFontId = 0;
-static int g_speedLayoutFontPx = 0;
-static unsigned long g_timerLayoutFontId = 0;
-static int g_timerLayoutFontPx = 0;
 
 void RoundTimerOnStart() {
 	g_roundT0 = GetTickCount();
@@ -57,24 +60,21 @@ void ElimHudInvalidateSpeedTimerFonts() {
 	g_timerFontTall = 0;
 }
 
-void ElimHudInvalidateLayoutFonts() {
-	g_speedLayoutFontId = 0;
-	g_timerLayoutFontId = 0;
-}
-
 void SurfEnsureSpeedTimerFonts() {
 	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline;
 	const int speedWant = HudFontPx(g_speedFont);
 	const int timerWant = HudFontPx(g_timerFont);
 	if (!g_speedFontId || g_speedFontTall != speedWant) {
-		unsigned long f = SurfMakeYahei(speedWant, 800, flags);
+		static SurfOwnedHudFont speedFont;
+		unsigned long f = SurfAcquireOwnedHudFont(speedFont, speedWant, 800, flags);
 		if (f) {
 			g_speedFontId = f;
 			g_speedFontTall = speedWant;
 		}
 	}
 	if (!g_timerFontId || g_timerFontTall != timerWant) {
-		unsigned long f = SurfMakeYahei(timerWant, 800, flags);
+		static SurfOwnedHudFont timerFont;
+		unsigned long f = SurfAcquireOwnedHudFont(timerFont, timerWant, 800, flags);
 		if (f) {
 			g_timerFontId = f;
 			g_timerFontTall = timerWant;
@@ -268,9 +268,9 @@ void ElimPaintHud() {
 	const int sc = g_elimScale;
 	const int layoutPx = HudScalePx(g_elimLayoutFont, sc);
 	const int layoutSubPx = HudScalePx(20, sc);
-	unsigned long layoutFont = HudAcquireLayoutFont(layoutPx, &g_hudLayoutFont, &g_hudLayoutFontPx, 700);
+	unsigned long layoutFont = HudAcquireLayoutFont(layoutPx, hudLayoutFontSlot, 700);
 	unsigned long layoutSub =
-		HudAcquireLayoutFont(layoutSubPx, &g_hudLayoutSubFont, &g_hudLayoutSubFontPx, 650);
+		HudAcquireLayoutFont(layoutSubPx, hudLayoutSubFontSlot, 650);
 	if (!layoutFont) return;
 
 	int ids[kElimLineCount]{};
@@ -365,9 +365,9 @@ void SpeedPaintHud() {
 	const int layoutMainPx = HudScalePx(g_speedLayoutFont, sc);
 	const int layoutSubPx = HudScalePx(20, sc);
 	unsigned long layoutMainFont =
-		HudAcquireLayoutFont(layoutMainPx, &g_speedLayoutFontId, &g_speedLayoutFontPx, 800);
+		HudAcquireLayoutFont(layoutMainPx, speedLayoutFontSlot, 800);
 	unsigned long layoutSubFont =
-		HudAcquireLayoutFont(layoutSubPx, &g_hudLayoutSubFont, &g_hudLayoutSubFontPx, 650);
+		HudAcquireLayoutFont(layoutSubPx, speedLayoutSubFontSlot, 650);
 	int layoutNumW = layoutMainFont ? SurfTextWFont(layoutMainFont, num) : numW;
 	int layoutUnitW = layoutSubFont ? SurfTextWFont(layoutSubFont, unit) : 0;
 	int layoutLabW = layoutSubFont ? SurfTextWFont(layoutSubFont, lab) : 32;
@@ -454,9 +454,9 @@ void TimerPaintHud() {
 	const int layoutMainPx = HudScalePx(g_timerLayoutFont, sc);
 	const int layoutSubPx = HudScalePx(20, sc);
 	unsigned long layoutMainFont =
-		HudAcquireLayoutFont(layoutMainPx, &g_timerLayoutFontId, &g_timerLayoutFontPx, 800);
+		HudAcquireLayoutFont(layoutMainPx, timerLayoutFontSlot, 800);
 	unsigned long layoutSubFont =
-		HudAcquireLayoutFont(layoutSubPx, &g_hudLayoutSubFont, &g_hudLayoutSubFontPx, 650);
+		HudAcquireLayoutFont(layoutSubPx, timerLayoutSubFontSlot, 650);
 	int layoutNumW = layoutMainFont ? SurfTextWFont(layoutMainFont, num) : numW;
 	int layoutLabW = layoutSubFont ? SurfTextWFont(layoutSubFont, lab) : 48;
 	const int layoutNumH = layoutMainPx + 2;

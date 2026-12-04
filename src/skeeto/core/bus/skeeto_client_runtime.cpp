@@ -896,10 +896,6 @@ int g_netGraphHudOffY = 72;
 int g_netGraphHudFont = 18;
 int g_netGraphHudScale = 100;
 int g_netGraphHudLayoutFont = 18;
-unsigned long g_netGraphHudFontId = 0;
-int g_netGraphHudFontTall = 0;
-unsigned long g_netGraphHudFontSmId = 0;
-int g_netGraphHudFontSmTall = 0;
 // NetGraph vanilla pin/restore owned by skeeto_netgraph_hud.cpp (NetGraphHudApplyVanilla).
 // Client UX auto datacache clear; pump and HUD runtime in skeeto_memory_hud.cpp
 bool g_optClientAutoClearDatacache = false;
@@ -1186,8 +1182,6 @@ int g_siWarnAlign = 4; // 上中，与其它 HUD 的标准布局语义一致
 int g_siWarnOffX = 0;
 int g_siWarnOffY = 72;
 int g_siWarnScale = 100;
-unsigned long g_siWarnIconFont = 0;
-static int g_siWarnIconFontPx = 0;
 // 砍舌提示 HUD（SkeetoScript 第 2 页 [3]，设置页 kMenuPageTongueCutHud）。默认关。
 bool g_optClientTongueCutHud = false;
 int g_tongueCutStyle = 0; // 0 文字 1 透明图标（同特感预警）
@@ -1529,17 +1523,9 @@ bool HudAnyCustomPaintWanted() {
 unsigned long g_hudFont = 0;
 int g_hudFontTall = 0;
 int g_hudFontLang = -1;
-unsigned long g_hudLayoutFont = 0;
-int g_hudLayoutFontPx = 0;
 static int g_hudLayoutFontTall = 0;
 // clock fonts → skeeto_clock_hud.cpp
 // speed/timer fonts → skeeto_elim_hud.cpp
-unsigned long g_hudLayoutSubFont = 0;
-int g_hudLayoutSubFontPx = 0;
-unsigned long g_mapLayoutFontId = 0;
-int g_mapLayoutFontPx = 0;
-unsigned long g_mapLayoutFontSmId = 0;
-int g_mapLayoutFontSmPx = 0;
 char g_mapHudLayoutStem[80]{};
 wchar_t g_mapHudLayoutLine1[80]{};
 wchar_t g_mapHudLayoutLine2[80]{};
