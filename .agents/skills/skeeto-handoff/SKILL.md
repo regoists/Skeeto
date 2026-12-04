@@ -28,7 +28,7 @@ The user's request this round decides scope; later corrections usually refine th
    Run these from the repository root. If this Skill lives elsewhere, resolve the script path from **the Skill directory read this turn**:
 
    ```powershell
-   python -X utf8 .agents/skills/skeeto-handoff/scripts/handoff_state.py capture --root . --topic "route-hud" --focus "src/skeeto/core/skeeto_navigation.cpp"
+   python -X utf8 .agents/skills/skeeto-handoff/scripts/handoff_state.py capture --root . --topic "route-hud" --focus "src/skeeto/core/navigation/skeeto_navigation.cpp"
    ```
 
    `--focus` may repeat and must use exact files. Replace the sample topic and source path with this task's real values. Python 3.10+, Git, and the standard library are enough. The script creates a unique `.codex/handoffs/<time>-<topic>-<id>/state.json`, does not overwrite history, and does not modify source or the Git index. The only always-included descriptive defaults are AGENTS, START_HERE, and VERSION; other evidence is discovered for this task.

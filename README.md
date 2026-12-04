@@ -26,23 +26,28 @@ Outputs:
 
 - `runtime/dll/skeeto.dll`: core
 - `runtime/bootstrap/wininet.dll`: Steam load entry
+- `Skeeto Setup.exe` (via `Skeeto.Setup.vcxproj`): package install / repair / uninstall wizard
 
-Before making changes, read [AGENTS.md](AGENTS.md) and follow its task index into `docs/agent-guides/`. Handoff navigation is in [docs/START_HERE.txt](docs/START_HERE.txt).
+Before making changes, read [AGENTS.md](AGENTS.md) and follow its task index into `docs/agent-guides/`. Handoff navigation is in [docs/START_HERE.txt](docs/START_HERE.txt). Domain layout is in [src/skeeto/core/DOMAIN_LAYOUT.md](src/skeeto/core/DOMAIN_LAYOUT.md); file ownership is in the module map under `docs/agent-guides/module-performance-and-structure.md`.
 
 ## Directory
 
 | Path | Purpose |
 | --- | --- |
 | `src/skeeto/` | Source of truth for source code |
-| `src/skeeto/core/skeeto_proxy.cpp` | Main dispatch, menu, settings, event wiring, and not-yet-split implementation |
-| `src/skeeto/build.bat` | MSVC x86 build entry |
+| `src/skeeto/core/` | Domain-laid-out feature sources (`DOMAIN_LAYOUT.md`) |
+| `src/skeeto/core/bus/skeeto_proxy.cpp` | Thin `DllMain` forwarder into the client runtime |
+| `src/skeeto/core/bus/skeeto_client_runtime.cpp` | Host bus: Hooks, Paint/event dispatch, remaining wiring |
+| `src/skeeto/build.bat` | MSVC x86 build entry (`Skeeto.Native.proj`) |
+| `src/skeeto/Skeeto.*.vcxproj` | MSBuild targets (CacheHost, Core, WinInet, Setup) |
+| `tools/generate_core_sources.py` | Registers `core/**/*.cpp` into Core `ClCompile` |
 | `runtime/dll/` | Local build output (skeeto.dll only) |
 | `runtime/bootstrap/` | Steam load entry wininet.dll |
 | `packages/Skeeto-dev/` | Installer package master |
 | `assets/` | Assets and preset packs |
 | `tools/` | Build, test, and packaging scripts |
 | `docs/START_HERE.txt` | Handoff navigation |
-| `docs/agent-guides/` | Topic guides |
+| `docs/agent-guides/` | Topic guides (tracked); other `docs/*` trees are machine-local |
 | `LICENSE` | GNU GPL-3.0 |
 
 ## Acknowledgments
