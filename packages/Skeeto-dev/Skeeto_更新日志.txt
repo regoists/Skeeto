@@ -10,6 +10,8 @@
 修复：
 - TAB 面板显示实际血量数字，数字超过血条上限时不再被截断。
 - 闲置真人退出后，TAB 面板恢复显示接管人机的名字。
+- 修复击杀列表和额外弹药 HUD 的文字过小或字号调节不生效。
+- FPB 在被控、硬直或打包等动作拉远镜头时交还原生模型绘制。
 	Skeeto Core:
 Added:
 - Toggle invincible bug spot display on a local server with skeeto_bug_toggle or Edit Keys/Buttons.
@@ -19,6 +21,8 @@ Changed:
 Fixed:
 - The TAB scoreboard shows health above the health bar's limit.
 - The TAB scoreboard restores the bot name when its idle player disconnects.
+- Fix undersized or unresponsive text scaling in the kill feed and extra ammo HUD.
+- FPB yields to native model drawing when pins, staggers, healing or similar actions pull the camera back.
 
 ## 2.2.23（2026-11-27）
 	Skeeto核心：

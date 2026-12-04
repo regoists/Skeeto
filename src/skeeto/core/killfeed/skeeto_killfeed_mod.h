@@ -17,6 +17,5 @@ void KillFeedMarkJockeyHead(int victimUid, int attackerUid);
 void KillFeedRecordTick();
 void KillFeedResetPos();
 void KillFeedNudgeScreen(int dx, int dy);
-void KillFeedInvalidateFont();
 void ClampKillFeed();
 void KillFeedCopyUtf8(wchar_t* dst, int cap, const char* utf8);

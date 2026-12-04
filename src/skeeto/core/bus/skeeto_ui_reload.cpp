@@ -26,7 +26,6 @@
 #include "hud/world/skeeto_tank_notice_hud.h"
 #include "hud/world/skeeto_tank_rock_notice.h"
 #include "platform/skeeto_last_music.h"
-#include "killfeed/skeeto_killfeed_mod.h"
 #include "hud/team/skeeto_mate_alert.h"
 #include "clientux/combat/skeeto_stagger_hud.h"
 
@@ -171,7 +170,6 @@ static void SktUiDropAllFonts() {
 	AdrenHudInvalidateFont();
 	ShoveHudInvalidateFont();
 	HazHudInvalidateFont();
-	AmmoHudInvalidateFont();
 	MapHudInvalidateFont();
 	CapHudInvalidateFont();
 	ReviveHudInvalidateFont();
@@ -197,7 +195,6 @@ static void SktUiDropAllFonts() {
 	g_teamWorldNamesFontPx = 0;
 	g_teamWorldFont = 0;
 	g_worldKillFont = 0;
-	KillFeedInvalidateFont();
 	MateAlertInvalidateFont();
 	MenuMarkDirty();
 }

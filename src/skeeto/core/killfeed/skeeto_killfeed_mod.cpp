@@ -65,8 +65,6 @@ struct KillFeedRow {
 static KillFeedRow g_killFeed[kKillFeedMax]{};
 static int g_killFeedN = 0;
 static unsigned g_killFeedSeq = 0;
-static unsigned long g_killFeedFontId = 0;
-static int g_killFeedFontPx = 0;
 static int g_killFeedLogLeft = 8;
 static int g_killFeedLastWitch = 0;
 static DWORD g_killFeedLastWitchAt = 0;
@@ -1070,6 +1068,8 @@ static void KillFeedResolveWitchWeapon(KillFeedRow& row) {
 	}
 }
 
+// Keep combat labels legible even when L4N remaps the game Tahoma face.
+static constexpr char kKillFeedFontFace[] = "Microsoft YaHei";
 #include "killfeed/skeeto_killfeed_cs2_draw.inl"
 
 void KillFeedPaint() {
@@ -1161,12 +1161,9 @@ void KillFeedPaint() {
 		return;
 	}
 	const int fontPx = HudScalePx(17, sc);
-	if (!g_killFeedFontId || g_killFeedFontPx != fontPx) {
-		g_killFeedFontId = SurfMakeYahei(fontPx, 650,
-			kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline);
-		g_killFeedFontPx = fontPx;
-	}
-	const unsigned long font = g_killFeedFontId;
+	static SurfOwnedHudFont classicFont;
+	const unsigned long font = SurfAcquireOwnedHudFont(classicFont, fontPx, 650,
+		kFontFlagAntiAlias | kFontFlagDropShadow, kKillFeedFontFace);
 	if (!font) return;
 	const int rowH = HudScalePx(36, sc);
 	const int gap = HudScalePx(5, sc);
@@ -1237,7 +1234,7 @@ void KillFeedPaint() {
 		if (show[i].localAtk)
 			KillFeedDrawPrismFrame(x, y, rw, rowH, edgeA * alpha / 255, er, eg, eb);
 		int tx = x + padL;
-		const int ty = y + (rowH - fontPx) / 2;
+		const int ty = y + (rowH - classicFont.linePx) / 2;
 		if (!show[i].envOnly && show[i].atk[0]) {
 			COLORREF ac = show[i].localAtk ? RGB(127, 246, 255) : RGB(242, 245, 255);
 			SurfTextAt(font, tx, ty, ac, show[i].atk);
@@ -1257,10 +1254,6 @@ void KillFeedPaint() {
 			SurfTextAt(font, tx, ty, RGB(vr, vg, vb), vic);
 		}
 	}
-}
-
-void KillFeedInvalidateFont() {
-	g_killFeedFontId = 0;
 }
 
 #include "settings/skeeto_settings_registry.h"

@@ -27,6 +27,7 @@ constexpr int kVmtSurfDrawSetTextureMaterial = 158;
 constexpr int kVmtSurfIsTextureIDValid = 32;
 constexpr int kVmtSurfCreateNewTextureID = 34;
 constexpr int kVmtSurfGetScreenSize = 35;
+constexpr int kVmtSurfGetFontTall = 66;
 constexpr int kVmtSurfGetTextSize = 72;
 
 // Borrowed by native VGUI consumers on the Paint thread.
@@ -65,14 +66,14 @@ void SurfHudMatHealthTick();
 void SurfEnsureDmgCritFont();
 void SurfEnsureDmgFont();
 void SurfEnsureFriendlyFireDmgFont();
-unsigned long SurfMakeGameFontRaw(int tall, int weight, int flags);
+unsigned long SurfMakeGameFontRaw(int tall, int weight, int flags, const char* face = nullptr);
 bool SurfTryTextureSize(int id, int* tw, int* th);
 bool SurfSetTextureBGRX(int id, const unsigned char* bgrx, int wide, int tall);
 void SurfTextureFaulted(int id, bool immediate = false);
 void SurfClearTexture();
 bool SurfApplyGlyphFace(void* surf,
 	bool(__thiscall* glyph)(void*, unsigned long, const char*, int, int, int, int, int, int, int),
-	unsigned long font, int tall, int weight, int flags);
+	unsigned long font, int tall, int weight, int flags, const char* face = nullptr);
 void SurfFontCachePurge();
 extern bool g_sktUiFontsHold;
 extern DWORD g_sktUiReloadNoticeUntil;
@@ -132,4 +133,13 @@ bool SurfEnsureDrawingFns();
 bool SurfUiFontsHeld();
 int SurfUiFontEpoch();
 unsigned long SurfCreateEscMenuFont(int tall, int weight);
+// One private handle per adjustable HUD text role. Only its paint owner may resize it.
+struct SurfOwnedHudFont {
+	unsigned long handle = 0;
+	int px = 0;
+	int linePx = 0;
+	int epoch = 0;
+	bool valid = false;
+};
+unsigned long SurfAcquireOwnedHudFont(SurfOwnedHudFont& slot, int tall, int weight, int flags, const char* face = nullptr);
 bool SurfResizeEscMenuFont(unsigned long font, int tall, int weight);

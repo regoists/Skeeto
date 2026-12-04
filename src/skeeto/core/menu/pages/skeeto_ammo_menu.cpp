@@ -154,12 +154,10 @@ static bool ExtraAmmoHudMenuAdjustImpl(int dir) {
 		if (MenuFontAdjustHeld()) {
 			g_ammoHudFont = ClampAdd(g_ammoHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
 			g_ammoHudLayoutFont = g_ammoHudFont;
-			AmmoHudInvalidateFont();
 			ClampAmmoHud();
 			SaveSettings();
 		} else {
 			MenuBumpHudScaleLocal(&g_ammoHudScale, dir * kHudScaleStep);
-			AmmoHudInvalidateFont();
 		}
 		return true;
 }

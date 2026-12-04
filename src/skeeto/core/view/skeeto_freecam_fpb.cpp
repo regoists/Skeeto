@@ -7,6 +7,7 @@
 #include "shared/skeeto_local_draw_gate.h"
 #include "shared/skeeto_ui_text.h"
 #include "clientux/system/skeeto_script_extras.h"
+#include "clientux/system/skeeto_netvars.h"
 #include "settings/skeeto_settings_registry.h"
 #include "view/skeeto_tps_aim.h"
 
@@ -238,6 +239,9 @@ static bool g_fpbStudioHooked = false;
 static bool g_fpbStudioFailed = false;
 static bool g_fpbDecorate = false;
 static void* g_fpbLocalEnt = nullptr;
+static float g_fpbViewOffset[3]{};
+static bool g_fpbHaveViewOffset = false;
+static skeeto_fpb::dynamic::Vec3 g_fpbAirVelocity{};
 void FpbResetTrack() {
 	g_fpbTrack.Reset();
 	g_fpbCamEpoch++;
@@ -417,6 +421,14 @@ static void __fastcall Hooked_FpbStudio(void* self, void*, void* results, const 
 		original(self, results, info, bones, flex, delayed, origin, flags);
 		return;
 	}
+	skeeto_fpb::dynamic::CameraPose cam{};
+	const bool haveCam = FpbSampleLiveCamera(cam);
+	// Studio sees the active render camera, which may have changed since Paint.
+	if (g_fpb.thirdPersonCompat && (!haveCam || !g_fpbHaveViewOffset
+		|| !skeeto_fpb::viewcompat::CanDecorateCamera(cam, origin, g_fpbViewOffset, g_fpbAirVelocity))) {
+		original(self, results, info, bones, flex, delayed, origin, flags);
+		return;
+	}
 	float temp[skeeto_fpb::kMaxBones][3][4];
 	if (!skmem::Copy(temp, bones, count * sizeof(temp[0]))) {
 		original(self, results, info, bones, flex, delayed, origin, flags);
@@ -437,8 +449,6 @@ static void __fastcall Hooked_FpbStudio(void* self, void*, void* results, const 
 	}
 	bool changed = false;
 	float shift[3]{};
-	skeeto_fpb::dynamic::CameraPose cam{};
-	const bool haveCam = FpbSampleLiveCamera(cam);
 	if (wantDynamic && haveCam) {
 		const auto rig = skeeto_fpb::dynamic::DiscoverRig(g_fpbStudio, g_fpb.fallbackEyeHeight);
 		const auto* mod = skeeto_fpb::FindProfile(g_fpbProfiles, g_fpbStudio.modelName, g_fpbStudio.checksum);
@@ -504,6 +514,24 @@ void FpbEndSession() {
 	FpbSetGate(false);
 	FpbRemoveStudioHook();
 }
+static bool FpbForcedThirdPerson(const void* ent) {
+	const int attackerOffsets[] = {g_offTongueOwner, g_offPounceAttacker, g_offJockeyAttacker,
+		g_offCarryAttacker, g_offPummelAttacker};
+	for (int offset : attackerOffsets) {
+		int handle = 0;
+		if (EntRead(ent, offset, &handle) && EntIndexFromHandle(handle) > 0)
+			return true;
+	}
+
+	// The second float in m_staggerTimer is the end time on the client clock.
+	float end = 0.f;
+	if (g_offStaggerTimer < 0 || g_offStaggerTimer > skmem::kEntFieldMaxOff - 4
+		|| !EntRead(ent, g_offStaggerTimer + 4, &end) || !(end > 0.f)) return false;
+	const float now = EngClientCurTime();
+	const float remaining = end - now;
+	return now > 0.f && remaining > 0.f && remaining <= 5.f;
+}
+
 void FpbPaintPump() {
 	if (GetCurrentThreadId() != g_paintTid) return;
 	if (!FpbWanted() || !FreeCamSceneReady()) {
@@ -539,6 +567,19 @@ void FpbPaintPump() {
 		std::snprintf(g_fpbStatus, sizeof(g_fpbStatus), "非正常存活本机求生者：不修改原生绘制");
 		return;
 	}
+	// Forced camera transitions can start while the view matrix still resembles first person.
+	if (!g_freeCamFlying && FpbForcedThirdPerson(ent)) {
+		if (g_fpbDecorate) FpbResetTrack();
+		g_fpbDecorate = false;
+		g_fpbLocalEnt = nullptr;
+		g_fpbWorldBody = false;
+		FpbSetGate(false);
+		g_fpbViewMode = g_fpbViewLatch.Update(
+			skeeto_fpb::viewcompat::Mode::Third, GetTickCount64(), g_fpbCamEpoch);
+		g_fpbViewHoriz = g_fpbViewEyeZ = -1.f;
+		std::snprintf(g_fpbStatus, sizeof(g_fpbStatus), "被控或硬直：恢复原生模型");
+		return;
+	}
 	if (g_fpb.hideOnLadder && ScriptExtrasLocalOnLadder()) {
 		g_fpbDecorate = false;
 		g_fpbLocalEnt = nullptr;
@@ -567,8 +608,22 @@ void FpbPaintPump() {
 		const bool haveOrigin = g_offOrigin >= 0 && g_offOrigin <= 0x4000
 			&& EntReadBlock(ent, g_offOrigin, origin, sizeof(origin));
 		skeeto_fpb::viewcompat::Observation evidence{};
-		if (haveCam && haveOrigin)
+		g_fpbHaveViewOffset = EntReadBlock(ent, g_offViewOffset, g_fpbViewOffset, sizeof(g_fpbViewOffset));
+		g_fpbAirVelocity = {};
+		int flags = 0;
+		float velocity[3]{};
+		constexpr int kOnGround = 1;
+		if (g_fpbHaveViewOffset && !shoulderOn && EntRead(ent, g_offFlags, &flags) && !(flags & kOnGround)
+			&& EntReadBlock(ent, g_offAbsVelocity, velocity, sizeof(velocity))) {
+			g_fpbAirVelocity = { velocity[0], velocity[1], velocity[2] };
+		}
+		if (haveCam && haveOrigin) {
 			evidence = skeeto_fpb::viewcompat::Classify(cam, origin, shoulder);
+			if (g_fpbHaveViewOffset) {
+				evidence.evidence = skeeto_fpb::viewcompat::CanDecorateCamera(cam, origin, g_fpbViewOffset, g_fpbAirVelocity)
+					? skeeto_fpb::viewcompat::Mode::First : skeeto_fpb::viewcompat::Mode::Third;
+			}
+		}
 		if (haveCam && shoulderOn) evidence.evidence = skeeto_fpb::viewcompat::Mode::Third;
 		g_fpbViewHoriz = evidence.horizontal;
 		g_fpbViewEyeZ = evidence.eyeHeight;

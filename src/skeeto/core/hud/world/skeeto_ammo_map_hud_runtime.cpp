@@ -22,12 +22,6 @@ void UpgradeAmmoHudResetPos() {
 	g_upgradeAmmoHudOffX = 0;
 	g_upgradeAmmoHudOffY = 0;
 }
-void AmmoHudInvalidateFont() {
-	g_ammoFontId = 0;
-	g_ammoFontTall = 0;
-	g_ammoFontSmId = 0;
-	g_ammoFontSmTall = 0;
-}
 void AmmoHudNudgeScreen(int dx, int dy) {
 	HudNudgeAbs(&g_ammoHudAbs, &g_ammoHudOffX, &g_ammoHudOffY, 0, dx, dy);
 }
@@ -82,17 +76,14 @@ void AmmoHudPaintHud() {
 	g_ammoHudLayoutFont = g_ammoHudFont;
 	const int mainPx = HudScalePx(g_ammoHudFont, sc);
 	const int smPx = HudScalePx(HudSmLayoutBase(g_ammoHudFont), sc);
-	static unsigned long s_ammoMainId = 0;
-	static int s_ammoMainPx = 0;
-	static unsigned long s_ammoSmId = 0;
-	static int s_ammoSmPx = 0;
-	const unsigned long mainFont = HudAcquireLayoutFont(mainPx, &s_ammoMainId, &s_ammoMainPx, 800);
-	const unsigned long smFont = HudAcquireLayoutFont(smPx, &s_ammoSmId, &s_ammoSmPx, 650);
+	static SurfOwnedHudFont ammoMainFont;
+	static SurfOwnedHudFont ammoSmallFont;
+	constexpr int fontFlags = kFontFlagAntiAlias | kFontFlagDropShadow;
+	const unsigned long mainFont = SurfAcquireOwnedHudFont(ammoMainFont, mainPx, 800, fontFlags);
 	if (!mainFont) return;
-	g_ammoFontId = mainFont;
-	g_ammoFontTall = s_ammoMainPx > 0 ? s_ammoMainPx : mainPx;
-	g_ammoFontSmId = smFont;
-	g_ammoFontSmTall = smFont ? (s_ammoSmPx > 0 ? s_ammoSmPx : smPx) : 0;
+	const unsigned long smFont = SurfAcquireOwnedHudFont(ammoSmallFont, smPx, 650, fontFlags);
+	const int mainFontTall = ammoMainFont.px;
+	const int smFontTall = smFont ? ammoSmallFont.px : 0;
 
 	int clip = -1, ammo = -1, secClip = -1;
 	int priWepIdx = 0, secWepIdx = 0;
@@ -170,7 +161,7 @@ void AmmoHudPaintHud() {
 
 	const int gap = HudScalePx(8, sc);
 	const int panelW = clipW + (ammoW ? gap + ammoW : 0) + secW;
-	const int panelH = g_ammoFontTall + HudScalePx(8, sc);
+	const int panelH = mainFontTall + HudScalePx(8, sc);
 
 	if (!g_ammoHudAbs) {
 		g_ammoHudOffX = sw / 2 + 48;
@@ -185,12 +176,12 @@ void AmmoHudPaintHud() {
 		SurfTextAt(mainFont, cx, y, clipCol, clipBuf);
 		cx += clipW;
 		if (ammoBuf[0] && smFont) {
-			int ay = y + (g_ammoFontTall - g_ammoFontSmTall);
+			int ay = y + (mainFontTall - smFontTall);
 			if (ay < y) ay = y;
 			SurfTextAt(smFont, cx + gap, ay, ammoCol, ammoBuf);
 			cx += gap + ammoW;
 		}
-		const int uy = y + g_ammoFontTall + 1;
+		const int uy = y + mainFontTall + 1;
 		const int cr = GetRValue(clipCol), cg = GetGValue(clipCol), cb = GetBValue(clipCol);
 		SurfColor(cr, cg, cb, 150);
 		SurfFill(x, uy, x + clipW, uy + HudScalePx(2, sc));
@@ -198,7 +189,7 @@ void AmmoHudPaintHud() {
 	if (drawSec && secBuf[0] && secFont) {
 		int ay = y;
 		if (drawPri && smFont && secFont == smFont) {
-			ay = y + (g_ammoFontTall - g_ammoFontSmTall);
+			ay = y + (mainFontTall - smFontTall);
 			if (ay < y) ay = y;
 		}
 		SurfTextAt(secFont, cx, ay, secCol, secBuf);

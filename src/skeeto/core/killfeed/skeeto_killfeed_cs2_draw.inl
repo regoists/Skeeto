@@ -186,7 +186,7 @@ static void KillFeedCs2TextureCard(int x, int y, int w, int h, int theme, int al
 }
 
 static void KillFeedCs2StreakTag(int x, int y, int h, int theme, DWORD now, const KillFeedStreak& streak,
-	unsigned long font, int alpha) {
+	unsigned long font, int linePx, int alpha) {
 	const DWORD age = now - streak.lastKill;
 	const bool penta = streak.count == 5 && age < 700;
 	const int a = alpha * theme / 255;
@@ -223,9 +223,7 @@ static void KillFeedCs2StreakTag(int x, int y, int h, int theme, DWORD now, cons
 	const int tagWidth = SurfTextWFont(font, label);
 	const int pad = kfcs2::ClampI(HudScalePx(7, 100), 3, 14);
 	const int bw = tagWidth + 2 * pad;
-	const int bh = SurfTextWFont(font, L"Ag") > 0
-		? (HudScalePx(18, 100) + kfcs2::ClampI(HudScalePx(8, 100), 4, 16))
-		: (HudScalePx(22, 100));
+	const int bh = linePx + kfcs2::ClampI(HudScalePx(8, 100), 4, 16);
 	int bx = x - bw - kfcs2::ClampI(HudScalePx(16, 100), 8, 32);
 	const int by = y + (h - bh) / 2;
 	if (age < 180) {
@@ -234,7 +232,7 @@ static void KillFeedCs2StreakTag(int x, int y, int h, int theme, DWORD now, cons
 	}
 	if (bx < 3 || by < 2) return;
 	KillFeedCs2DrawMat("l4n_cs2killfeed/comic134/counter", bx - 2, by - 2, bw + 4, bh + 4, 0xffffffu, a);
-	SurfTextAt(font, bx + pad, by + (bh - HudScalePx(17, 100)) / 2, RGB(244, 232, 202), label);
+	SurfTextAt(font, bx + pad, by + (bh - linePx) / 2, RGB(244, 232, 202), label);
 }
 
 static int KillFeedCs2Alpha(const KillFeedRow& row, DWORD now) {
@@ -253,11 +251,9 @@ static const KillFeedStreak* KillFeedCs2StreakFor(const KillFeedRow& row) {
 
 static void KillFeedPaintCs2(KillFeedRow* show, int n, bool preview, int sw, int sh, int sc) {
 	const int fontPx = HudScalePx(17, sc);
-	if (!g_killFeedFontId || g_killFeedFontPx != fontPx) {
-		g_killFeedFontId = SurfMakeYahei(fontPx, 500, kFontFlagAntiAlias | kFontFlagDropShadow);
-		g_killFeedFontPx = fontPx;
-	}
-	const unsigned long font = g_killFeedFontId;
+	static SurfOwnedHudFont cs2Font;
+	const unsigned long font = SurfAcquireOwnedHudFont(cs2Font, fontPx, 500,
+		kFontFlagAntiAlias | kFontFlagDropShadow, kKillFeedFontFace);
 	if (!font || n <= 0) return;
 
 	const int rowHeight = kfcs2::ClampI(HudScalePx(35, sc), 24, 96);
@@ -387,7 +383,7 @@ static void KillFeedPaintCs2(KillFeedRow* show, int n, bool preview, int sw, int
 				x + w - cut - kfcs2::ClampI(HudScalePx(6, sc), 3, 12), y + 1, rule, strength ? strength * alpha / 255 : 100 * alpha / 255);
 		}
 
-		const int ty = y + (h - fontPx) / 2;
+		const int ty = y + (h - cs2Font.linePx) / 2;
 		unsigned attackerColor = kfcs2::TeamColor(row.atkTeam);
 		unsigned victimColor = kfcs2::TeamColor(row.vicTeam);
 		if (row.vicKind != kKfVicPlayer) {
@@ -465,7 +461,7 @@ static void KillFeedPaintCs2(KillFeedRow* show, int n, bool preview, int sw, int
 		SurfTextAt(font, vx + targetShift, ty, textRgb(gold ? 0xffdc78u : victimColor), victim);
 		if (gold) KillFeedCs2GoldCrown(x, y, kfcs2::ClampI(HudScalePx(62, sc), rowHeight, 100), alpha);
 		if (newestStreakRow && streak)
-			KillFeedCs2StreakTag(x, y, h, theme, now, *streak, font, alpha);
+			KillFeedCs2StreakTag(x, y, h, theme, now, *streak, font, cs2Font.linePx, alpha);
 		if (strength && kind != kfcs2::ComicNone)
 			KillFeedCs2ComicBurst(x, y, h, kind, strength * alpha / 255, sc);
 		if (wordStrength && kind != kfcs2::ComicNone) {

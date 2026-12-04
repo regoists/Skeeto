@@ -152,8 +152,6 @@ extern int g_witchStartleFontTall;
 
 extern bool g_ammoHudAbs;
 extern int g_ammoHudOffX, g_ammoHudOffY, g_ammoHudFont, g_ammoHudScale;
-extern unsigned long g_ammoFontId, g_ammoFontSmId;
-extern int g_ammoFontTall, g_ammoFontSmTall;
 extern int g_itemHudAlign, g_itemHudOffX, g_itemHudOffY, g_itemHudScale;
 extern bool g_itemHudAbs;
 
@@ -202,7 +200,6 @@ void BwSelfHudResetPos();
 void ClampBwSelfHud();
 void DirHudResetPos();
 void ItemHudResetPos();
-void AmmoHudInvalidateFont();
 void WitchStartleHudInvalidateFont();
 void MapHudNudgeScreen(int dx, int dy);
 void CapHudNudgeScreen(int dx, int dy);

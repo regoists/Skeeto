@@ -9,13 +9,13 @@ HARNESS=r'''
 #include <atomic>
 #include <cstdint>
 #include <initializer_list>
+#include "bus/helpers/skeeto_surf_helpers.h"
 static bool g_optAmmoHud=true,g_optAmmoHudSecClip=true,g_optAmmoHudClipOnly=false;
 static bool preview=false,layout=false,quiet=false;
 static std::atomic_bool g_run{true};
 static void* g_engine=(void*)1;
 static int g_ammoHudScale=100,g_ammoHudFont=16,g_ammoHudLayoutFont=16;
-static int g_ammoFontTall=16,g_ammoFontSmTall=14;
-static unsigned long g_ammoFontId=1,g_ammoFontSmId=2;
+enum { kFontFlagAntiAlias=0x10, kFontFlagDropShadow=0x80 };
 static int g_offActiveWeapon=0,held=100;
 static int mask=0,primaryReads=0,secondaryReads=0,shownClip=-1,shownReserve=-1,shownSide=-1;
 struct TeamHudSlot{int wep=1,side=2,priWepIdx=100,sideWepIdx=101,clip=-1,ammo=-1,sideClip=-1;};
@@ -30,8 +30,8 @@ static bool MenuEnsureSurf(){return true;}
 static void ClampAmmoHud(){}
 static int HudScalePx(int size,int scale){return size*scale/100;}
 static int HudSmLayoutBase(int size){return size-2;}
-static unsigned long HudAcquireLayoutFont(int size,unsigned long* id,int* tall,int){
- *tall=size;return *id=1;
+unsigned long SurfAcquireOwnedHudFont(SurfOwnedHudFont& slot,int size,int,int,const char*){
+ slot.px=size;return 1;
 }
 static bool SurfGetScreenSize(int* w,int* h){*w=1920;*h=1080;return true;}
 static int EngLocal(){return 1;}static void* EntGet(int){return &held;}
@@ -77,15 +77,14 @@ int main(){
 
 class AmmoFollowActive(unittest.TestCase):
  def test_switching_options_preview_and_large_panel_exclusion(self):
-  hud=(ROOT/'src/skeeto/core/skeeto_hud.cpp').read_text(encoding='utf-8-sig')
-  proxy=(ROOT/'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
+  hud=(ROOT/'src/skeeto/core/hud/world/skeeto_ammo_map_hud_runtime.cpp').read_text(encoding='utf-8-sig')
   ammo=block(hud,r'^void AmmoHudPaintHud\(\) \{')
   ammo=ammo[:ammo.index('\n\twchar_t clipBuf')].replace('void AmmoHudPaintHud()', 'static void SampleAmmo()')
   ammo+='\n mask=(drawPri?1:0)|(drawSec?2:0);shownClip=clip;shownReserve=ammo;shownSide=secClip;\n}\n'
   chap_paint=(ROOT/'src/skeeto/core/chapstats/skeeto_chapstats_paint.cpp').read_text(encoding='utf-8')
   chap=block(chap_paint,r'^bool ChapStatsLiveWanted\(\) \{').replace('HudMenuPage(', 'PanelMenuPage(')
-  tab=(ROOT/'src/skeeto/core/skeeto_tab_board.cpp').read_text(encoding='utf-8-sig')
-  tab_preview=block(proxy,r'^static bool TabBoardPreviewActive\(\) \{').replace('HudMenuPage(', 'PanelMenuPage(')
+  tab=(ROOT/'src/skeeto/core/tab/skeeto_tab_board.cpp').read_text(encoding='utf-8-sig')
+  tab_preview=block(tab,r'^static bool TabBoardPreviewActive\(\) \{').replace('HudMenuPage(', 'PanelMenuPage(')
   board=block(tab,r'^void TabBoardDraw\(bool preview, bool quiet\) \{')
   board=board[:board.index('\n\tif (!g_run')].replace('void TabBoardDraw(bool preview, bool quiet) {', 'static bool BoardVisible() {\n\tconst bool preview = TabBoardPreviewActive();').replace('return;', 'return false;')+'\nreturn true;\n}\n'
   with tempfile.TemporaryDirectory(prefix='skeeto-ammo-') as directory:

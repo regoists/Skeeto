@@ -977,11 +977,11 @@ void SurfEnsureHudFont() {
 
 bool SurfApplyGlyphFace(void* surf,
 	bool(__thiscall* glyph)(void*, unsigned long, const char*, int, int, int, int, int, int, int),
-	unsigned long font, int tall, int weight, int flags) {
+	unsigned long font, int tall, int weight, int flags, const char* face) {
 	if (!surf || !glyph || !font) return false;
 	// Tahoma first = stock ClientScheme + L4N remap key. FontManager still amalgamates
 	// a CJK fallback for schinese when the face lacks those glyphs.
-	if (glyph(surf, font, kGameUiFontFace, tall, weight, 0, 0, flags, 0, 0))
+	if (glyph(surf, font, face ? face : kGameUiFontFace, tall, weight, 0, 0, flags, 0, 0))
 		return true;
 	static const char* const kFallback[] = { "Verdana", "Microsoft YaHei", "Arial" };
 	for (int i = 0; i < (int)(sizeof(kFallback) / sizeof(kFallback[0])); ++i) {
@@ -991,7 +991,7 @@ bool SurfApplyGlyphFace(void* surf,
 	return false;
 }
 
-unsigned long SurfMakeGameFontRaw(int tall, int weight, int flags) {
+unsigned long SurfMakeGameFontRaw(int tall, int weight, int flags, const char* face) {
 	if (!g_surf) return 0;
 	using CreateFn = unsigned long(__thiscall*)(void*);
 	using GlyphFn = bool(__thiscall*)(void*, unsigned long, const char*, int, int, int, int, int, int, int);
@@ -1000,7 +1000,7 @@ unsigned long SurfMakeGameFontRaw(int tall, int weight, int flags) {
 	if (!create || !IsExec((void*)create) || !glyph || !IsExec((void*)glyph)) return 0;
 	__try {
 		unsigned long f = create(g_surf);
-		if (f && SurfApplyGlyphFace(g_surf, glyph, f, tall, weight, flags)) return f;
+		if (f && SurfApplyGlyphFace(g_surf, glyph, f, tall, weight, flags, face)) return f;
 	} __except (EXCEPTION_EXECUTE_HANDLER) {}
 	return 0;
 }
@@ -1198,16 +1198,48 @@ unsigned long SurfCreateEscMenuFont(int tall, int weight) {
     return SurfMakeGameFontRaw(tall, weight, kFontFlagAntiAlias | kFontFlagDropShadow);
 }
 
-bool SurfResizeEscMenuFont(unsigned long font, int tall, int weight) {
+static bool SurfReconfigureOwnedFont(unsigned long font, int tall, int weight, int flags, const char* face = nullptr) {
     using GlyphFn = bool(__thiscall*)(void*, unsigned long, const char*, int, int, int, int, int, int, int);
     auto glyph = (GlyphFn)VGet(g_surf, kVmtSurfSetFontGlyphSet);
     if (!font || !glyph || !IsExec((void*)glyph)) return false;
     __try {
-        return SurfApplyGlyphFace(g_surf, glyph, font, tall, weight, kFontFlagAntiAlias | kFontFlagDropShadow);
+        return SurfApplyGlyphFace(g_surf, glyph, font, tall, weight, flags, face);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
     }
 }
+bool SurfResizeEscMenuFont(unsigned long font, int tall, int weight) {
+    return SurfReconfigureOwnedFont(font, tall, weight, kFontFlagAntiAlias | kFontFlagDropShadow);
+}
+
+static int SurfOwnedFontLinePx(unsigned long font, int requestedPx) {
+	using Fn = int(__thiscall*)(void*, unsigned long);
+	auto fn = (Fn)VGet(g_surf, kVmtSurfGetFontTall);
+	if (!fn || !IsExec((void*)fn)) return requestedPx;
+	const int linePx = fn(g_surf, font);
+	return linePx > 0 ? linePx : requestedPx;
+}
+
+unsigned long SurfAcquireOwnedHudFont(SurfOwnedHudFont& slot, int tall, int weight, int flags, const char* face) {
+	if (!g_surf || g_sktUiFontsHold) return 0;
+	if (tall < 12) tall = 12;
+	if (tall > 192) tall = 192;
+	const int px = (tall + 1) & ~1;
+	const bool epochChanged = slot.epoch != g_sktFontEpoch;
+	if (epochChanged || slot.px != px) {
+		slot.px = px;
+		slot.epoch = g_sktFontEpoch;
+		slot.valid = slot.handle && SurfReconfigureOwnedFont(slot.handle, px, weight, flags, face);
+		// An engine font reset can retire the handle. Limit replacement to one attempt per epoch.
+		if (!slot.valid && epochChanged) {
+			slot.handle = SurfMakeGameFontRaw(px, weight, flags, face);
+			slot.valid = slot.handle != 0;
+		}
+		slot.linePx = slot.valid ? SurfOwnedFontLinePx(slot.handle, px) : 0;
+	}
+	return slot.valid ? slot.handle : 0;
+}
+
 DWORD g_sktUiReloadNoticeUntil = 0;
 
 // 多页菜单的翻页提示统一使用本字体和 RGB(255, 56, 56)，独占底部提示行。

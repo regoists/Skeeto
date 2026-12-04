@@ -1,0 +1,168 @@
+"""Exercise the real FPB Paint decision while Source controls the camera."""
+from pathlib import Path
+import re
+import tempfile
+
+from test_chapstats_pages import ROOT, block
+from test_last_music import compile_run
+
+
+BOUNDARIES = r"""
+#include <Windows.h>
+#include <atomic>
+#include <cassert>
+#include <cstdio>
+#include <cstring>
+#include "view/skeeto_fpb_viewcompat.h"
+
+static DWORD g_paintTid=GetCurrentThreadId();
+static std::atomic<int> g_dbgLocalEnt{1}, g_dbgLifeState{0}, g_dbgLocalTeam{2}, g_dbgObsMode{0};
+static skeeto_fpb::Settings g_fpb{};
+static skeeto_fpb::StudioInfo g_fpbStudio{};
+static skeeto_fpb::dynamic::Track g_fpbTrack{};
+static skeeto_fpb::viewcompat::CameraLatch g_fpbViewLatch{};
+static skeeto_fpb::freecamerabody::Transition g_fpbCamTransition{};
+static skeeto_fpb::viewcompat::Mode g_fpbViewMode{};
+static float g_fpbViewHoriz, g_fpbViewEyeZ;
+static int g_fpbShoulderCached;
+static char g_fpbStatus[128];
+static uint32_t g_fpbCamEpoch=1;
+static bool g_fpbDecorate,g_fpbWorldBody,g_fpbGateOpen,g_fpbStudioHooked,g_freeCamFlying;
+static void* g_fpbLocalEnt;
+static float g_fpbViewOffset[3];
+static bool g_fpbHaveViewOffset;
+static skeeto_fpb::dynamic::Vec3 g_fpbAirVelocity{};
+
+static int g_offTongueOwner=4,g_offPounceAttacker=8,g_offJockeyAttacker=12;
+static int g_offCarryAttacker=16,g_offPummelAttacker=20,g_offStaggerTimer=24,g_offOrigin=40,g_offViewOffset=52;
+static int g_offFlags=64,g_offAbsVelocity=68;
+static unsigned char pawn[80]{};
+static float clientTime=10.f;
+static uint64_t viewTick=1000;
+#define GetTickCount64() viewTick
+static bool shoulder=false;
+static skeeto_fpb::dynamic::Vec3 cameraEye{0.f,0.f,64.f};
+static bool FpbWanted(){return true;}
+static bool FreeCamSceneReady(){return true;}
+static void* EntGet(int){return pawn;}
+static bool TestEntReadBlock(const void* ent,int offset,void* out,size_t size){
+    if(ent!=pawn || offset<0 || size>sizeof(pawn) || (size_t)offset>sizeof(pawn)-size) return false;
+    memcpy(out,pawn+offset,size);
+    return true;
+}
+template<class T> static bool TestEntRead(const void* ent,int offset,T* out){
+    return TestEntReadBlock(ent,offset,out,sizeof(T));
+}
+#define EntRead TestEntRead
+#define EntReadBlock TestEntReadBlock
+static int EntIndexFromHandle(int handle){return handle==17 ? 17 : 0;}
+static float EngClientCurTime(){return clientTime;}
+static bool ScriptExtrasLocalOnLadder(){return false;}
+static bool FpbShoulderThirdPerson(){return shoulder;}
+static bool FpbSampleLiveCamera(skeeto_fpb::dynamic::CameraPose& pose){
+    pose.eye=cameraEye;
+    return true;
+}
+static void FpbInstallStudioHook(){g_fpbStudioHooked=true;}
+static void FpbRemoveStudioHook(){g_fpbStudioHooked=false;}
+static void FpbSetGate(bool enable){g_fpbGateOpen=enable;}
+static void FpbResetTrack(){g_fpbTrack.Reset();++g_fpbCamEpoch;}
+"""
+
+CASES = r"""
+static void CheckNative(){
+    FpbPaintPump();
+    assert(!g_fpbDecorate && !g_fpbGateOpen && !g_fpbLocalEnt);
+}
+static void CheckBody(){
+    FpbPaintPump();
+    assert(g_fpbDecorate && g_fpbGateOpen && g_fpbLocalEnt==pawn);
+}
+int main(){
+    using skeeto_fpb::viewcompat::CanDecorateCamera;
+    skeeto_fpb::dynamic::CameraPose view{};
+    float modelOrigin[]={10.f,20.f,32.f};
+    float viewOffset[]={0.f,0.f,64.f};
+    view.eye={11.f,19.f,96.f};
+    assert(CanDecorateCamera(view,modelOrigin,viewOffset));
+    view.eye={30.f,20.f,96.f};
+    assert(!CanDecorateCamera(view,modelOrigin,viewOffset)); // Early pull-back, below the old 58-unit radius.
+    view.eye={10.f,20.f,130.f};
+    assert(!CanDecorateCamera(view,modelOrigin,viewOffset)); // A vertical camera transition is also outside eye space.
+    view.eye={10.f,20.f,114.f};
+    assert(!CanDecorateCamera(view,modelOrigin,viewOffset));
+    assert(CanDecorateCamera(view,modelOrigin,viewOffset,{0.f,0.f,250.f}));
+    view.eye={10.f,20.f,78.f};
+    assert(CanDecorateCamera(view,modelOrigin,viewOffset,{0.f,0.f,-250.f}));
+    view.eye={30.f,20.f,114.f};
+    assert(!CanDecorateCamera(view,modelOrigin,viewOffset,{0.f,0.f,250.f}));
+    view.eye={10.f,20.f,140.f};
+    assert(!CanDecorateCamera(view,modelOrigin,viewOffset,{0.f,0.f,1000.f}));
+    viewOffset[2]=28.f;
+    view.eye={10.f,20.f,60.f};
+    assert(CanDecorateCamera(view,modelOrigin,viewOffset)); // Follow current crouched eye height.
+    assert(!CanDecorateCamera(view,modelOrigin,nullptr));
+
+    g_fpb.thirdPersonCompat=false;
+    CheckBody();
+    const int live=17, stale=18, none=0;
+    for(int offset : {g_offTongueOwner,g_offPounceAttacker,g_offJockeyAttacker,g_offCarryAttacker,g_offPummelAttacker}){
+        memcpy(pawn+offset,&live,sizeof(live));
+        CheckNative();
+        memcpy(pawn+offset,&stale,sizeof(stale));
+        CheckBody();
+        memcpy(pawn+offset,&none,sizeof(none));
+    }
+    const float end=10.5f, expired=9.f, invalid=100.f;
+    memcpy(pawn+g_offStaggerTimer+sizeof(float),&end,sizeof(end));
+    CheckNative();
+    g_freeCamFlying=true;
+    CheckBody();
+    assert(g_fpbWorldBody);
+    g_freeCamFlying=false;
+    memcpy(pawn+g_offStaggerTimer+sizeof(float),&expired,sizeof(expired));
+    CheckBody();
+    memcpy(pawn+g_offStaggerTimer+sizeof(float),&invalid,sizeof(invalid));
+    CheckBody();
+    g_fpb.thirdPersonCompat=true;
+    const float eyeOffset[]={0.f,0.f,64.f};
+    memcpy(pawn+g_offViewOffset,eyeOffset,sizeof(eyeOffset));
+    shoulder=true;
+    CheckNative();
+    shoulder=false;
+    FpbPaintPump();
+    assert(!g_fpbDecorate && !g_fpbGateOpen); // Existing first-person re-entry confirmation.
+    viewTick+=110;
+    CheckBody();
+    const float jumpVelocity[]={0.f,0.f,250.f};
+    memcpy(pawn+g_offAbsVelocity,jumpVelocity,sizeof(jumpVelocity));
+    cameraEye={0.f,0.f,82.f};
+    CheckBody();
+    memcpy(pawn+g_offJockeyAttacker,&live,sizeof(live));
+    CheckNative();
+    memcpy(pawn+g_offJockeyAttacker,&none,sizeof(none));
+    FpbPaintPump();
+    viewTick+=110;
+    CheckBody();
+    cameraEye={-20.f,0.f,82.f};
+    CheckNative();
+    cameraEye={0.f,0.f,64.f};
+    FpbPaintPump();
+    viewTick+=110;
+    CheckBody();
+    const int onGround=1;
+    memcpy(pawn+g_offFlags,&onGround,sizeof(onGround));
+    cameraEye={0.f,0.f,82.f};
+    CheckNative();
+}
+"""
+
+if __name__ == "__main__":
+    impl = (ROOT / "src/skeeto/core/view/skeeto_freecam_fpb.cpp").read_text(encoding="utf-8")
+    functions = ""
+    if re.search(r"^static bool FpbForcedThirdPerson\(", impl, re.M):
+        functions += block(impl, r"^static bool FpbForcedThirdPerson\(") + "\n"
+    functions += block(impl, r"^void FpbPaintPump\(") + "\n"
+    with tempfile.TemporaryDirectory(prefix="skeeto-fpb-forced-view-") as temp:
+        compile_run(BOUNDARIES + functions + CASES, Path(temp))
+    print("PASS first-person body, airborne eye offset, forced control/stagger, FreeCam and shoulder transitions")
