@@ -6,7 +6,7 @@ from pathlib import Path
 import pefile
 from sync_skeeto_dev import (
     sync_dev_package, DIY_FILES, PLUGIN_SDK_FILES, PAYLOAD_FILES, validate_package_paths, file_role,
-    remove_retired_plugin_tree,
+    remove_retired_plugin_tree, SETUP_EXE, RETIRED_SETUP_BAT,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,7 +29,9 @@ def main():
         image.close()
         (OUT / relative).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, OUT / relative)
+    shutil.copyfile(ROOT / "src/skeeto/obj/msbuild/setup" / SETUP_EXE, OUT / SETUP_EXE)
     remove_retired_plugin_tree(OUT)
+    (OUT / RETIRED_SETUP_BAT).unlink(missing_ok=True)
     for name in DOCUMENTS:
         # Edited preview originals are authoritative; ordinary builds never
         # regenerate the user's guide, command reference or release history.
@@ -56,9 +58,9 @@ def main():
     engine = engine.replace(import_line, (SOURCE / "skeeto_pe.ps1").read_text(encoding="utf-8-sig"))
     (OUT / SUPPORT / "Maintain.ps1").write_bytes(
         engine.replace("\r\n", "\n").replace("\n", "\r\n").encode("utf-8-sig"))
-    for name in ("Setup_安装 维护 卸载.bat", "skeeto_apply_update.bat"):
-        text = (SOURCE / name).read_text(encoding="utf-8-sig")
-        (OUT / name).write_bytes(text.replace("\r\n", "\n").replace("\n", "\r\n").encode("utf-8"))
+    name = "skeeto_apply_update.bat"
+    text = (SOURCE / name).read_text(encoding="utf-8-sig")
+    (OUT / name).write_bytes(text.replace("\r\n", "\n").replace("\n", "\r\n").encode("utf-8"))
     engine_hash = hashlib.sha256((OUT / SUPPORT / "Maintain.ps1").read_bytes()).hexdigest()
     (OUT / "SKEETO_WORKSHOP.txt").write_text(
         "SkeetoWorkshopPackage=1\nformat=zip-as-vpk\nworkshop_id=3787239937\ninstall_layout=2\n"

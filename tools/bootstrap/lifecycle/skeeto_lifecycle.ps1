@@ -1,7 +1,7 @@
 ﻿# PowerShell 5.1. One-shot maintenance only; never loaded in the game process.
 [CmdletBinding()]
 param(
-    [ValidateSet('Migrate','Apply','Uninstall','Validate','Prepare','Clean')][string]$Mode = 'Migrate',
+    [ValidateSet('Migrate','Apply','Uninstall','Validate','Prepare','Clean','Locate')][string]$Mode = 'Migrate',
     [string]$GameRoot,
     [string]$PayloadRoot,
     [int]$UpdateProtocol = 0,
@@ -9,12 +9,13 @@ param(
     [long]$WaitStartTime = 0,
     [string]$StartedEvent,
     [switch]$AdoptExistingProxy,
-    [switch]$InteractiveMenu,
     [ValidateSet("auto","zh","en")][string]$Language = "auto",
-    [switch]$NonInteractive
+    [switch]$NonInteractive,
+    [switch]$SetupOutput
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+if ($SetupOutput) { [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false) }
 # Match the released installer's Chinese culture detection once, outside
 # all game threads. Other locales use
 # English; -Language zh/en allows a deliberate override and focused checks.
@@ -39,7 +40,7 @@ $script:PayloadFiles = @(
     'VERSION.txt',
     'SKEETO_WORKSHOP.txt',
     'skeeto_apply_update.bat',
-    'Setup_安装 维护 卸载.bat',
+    'Skeeto Setup.exe',
     'Skeeto\Maintain.ps1',
     'Skeeto\README.txt',
     'Skeeto\Commands.txt',
@@ -71,6 +72,7 @@ $script:MaintenanceMutex = $null
 $script:MaintenanceLocked = $false
 
 function Write-SktMessage([string]$Message,[switch]$Failure,[ConsoleColor]$Color='Gray') {
+    if ($SetupOutput) { [Console]::WriteLine($Message); return }
     Write-Host $Message -ForegroundColor $(if ($Failure) { 'Red' } else { $Color })
 }
 function Stop-SktConflict([string]$Message) {
@@ -758,10 +760,9 @@ function Remove-SktInstalledExtras([string]$Root,[switch]$KeepLegacyEntry,[switc
         }
         Remove-SktKnownFile $Root $relative -Quiet:$Quiet
     }
-    # The ownership manifest is not a payload file, but older installs wrote it
-    # into the game root. Automatic updates remove it here.
+    # Older installs also wrote these files into the game root.
     $names=@('Skeeto\Manifest.json','skeeto_install.txt','skeeto_setting.ini.before-key-cleanup.bak','skeeto_ws_show_changelog.txt','skeeto_ws_changelog_shown.txt',
-        'Skeeto_使用说明.txt','Skeeto_指令速查.txt','Skeeto_常见问题与解决办法_FAQ_and_Troubleshooting.txt','安装 Install Skeeto.bat','卸载 Uninstall Skeeto.bat')
+        'Skeeto_使用说明.txt','Skeeto_指令速查.txt','Skeeto_常见问题与解决办法_FAQ_and_Troubleshooting.txt','安装 Install Skeeto.bat','卸载 Uninstall Skeeto.bat','Setup_安装 维护 卸载.bat')
     if (-not $KeepLegacyEntry) { $names=$script:Retired + $names }
     foreach ($name in $names) {
         Remove-SktKnownFile $Root $name -Quiet:$Quiet
@@ -832,23 +833,12 @@ function Wait-SktGameInstance {
 
 for ($attempt=0; $attempt -lt 4; ++$attempt) {
 try {
-    if ($InteractiveMenu) {
-        Write-Host (Get-SktText 'Skeeto 安装与维护' 'Skeeto Setup') -ForegroundColor Cyan
-        Write-Host (Get-SktText '正常首次安装：在游戏外运行本脚本。游戏里只放入核心、Steam 入口和更新日志。' 'First install: run this script outside the game. Only the core, Steam entry and changelog are placed in the game.')
-        Write-Host (Get-SktText '1. 安装 / 修复（自动识别旧版迁移）' '1. Install / repair (detect legacy migration automatically)') -ForegroundColor White
-        Write-Host (Get-SktText '2. 卸载 Skeeto（保留设置和其他平台）' '2. Uninstall Skeeto (keep settings and other platforms)')
-        Write-Host (Get-SktText '3. 清理游戏根目录非必要文件（不卸载，保留核心、更新日志、设置和素材）' '3. Remove unnecessary game-root files (does not uninstall; keeps the core, changelog, settings and assets)')
-        Write-Host (Get-SktText '0. 退出' '0. Exit')
-        $selection=Read-Host (Get-SktText '请选择编号，然后回车' 'Choose a number, then press Enter')
-        switch ($selection.Trim()) {
-            '0' { exit 0 }
-            '1' { $Mode='Migrate' }
-            '2' { $Mode='Uninstall' }
-            '3' { $Mode='Clean' }
-            default { throw (Get-SktText '无效编号，请选择 0、1、2 或 3。' 'Invalid choice. Choose 0, 1, 2 or 3.') }
-        }
-    }
     $PayloadRoot=(Resolve-Path -LiteralPath $PayloadRoot).ProviderPath.TrimEnd('\')
+    if ($Mode -eq 'Locate') {
+        $NonInteractive = $true
+        Write-SktMessage (Find-SktGameRoot)
+        exit 0
+    }
     # Imported from this maintenance engine's directory, not arbitrary cwd.
     . (Join-Path $PSScriptRoot 'skeeto_pe.ps1')
     if ($Mode -eq 'Validate') { Get-SktPayload $PayloadRoot | Out-Null; exit 0 }
@@ -912,9 +902,8 @@ try {
             $changes+=[pscustomobject]@{relative=$file.relative;before=$file.hash;after=$null;source=$null;backup=$null}
         }
         foreach ($entry in $(if($state){$state.files}else{@()})) {
-            # Keep the currently running entry/engine. Deleting the active
-            # BAT breaks CMD's return; neither is required inside the game.
-            if ($entry.relative -in $ownedDlls + @('Setup_安装 维护 卸载.bat','Skeeto\Maintain.ps1') -or $entry.role -eq 'document') { continue }
+            # Keep the potentially running setup entry and its engine.
+            if ($entry.relative -in $ownedDlls + @('Skeeto Setup.exe','Skeeto\Maintain.ps1') -or $entry.role -eq 'document') { continue }
             $optionalRemovals+=$entry
         }
         foreach ($name in $(if($state){@('skeeto_ws_show_changelog.txt','skeeto_ws_changelog_shown.txt')}else{@()})) {
@@ -1102,7 +1091,7 @@ try {
         } catch { Write-Warning 'apply_failed cleanup deferred.' }
         Write-SktApplyOutcome $root 'OK'
     }
-    if ($bridge) { Write-SktMessage (Get-SktText '核心已更新，旧启动入口仍可用；尚未安装 Steam 代理。请从游戏外完整包运行“Setup_安装 维护 卸载.bat”完成迁移；迁移成功后会清理旧 Skeeto 启动文件。' 'Core updated; the legacy entry still works. The Steam proxy is not installed yet. Run Setup_安装 维护 卸载.bat from the complete package outside the game folder; successful migration removes the old Skeeto entry files.') }
+    if ($bridge) { Write-SktMessage (Get-SktText '核心已更新，旧启动入口仍可用；尚未安装 Steam 代理。请从游戏外完整包运行 Skeeto Setup.exe 完成迁移；迁移成功后会清理旧 Skeeto 启动文件。' 'Core updated; the legacy entry still works. The Steam proxy is not installed yet. Run Skeeto Setup.exe from the complete package outside the game folder; successful migration removes the old Skeeto entry files.') }
     else {
         Write-SktMessage (Get-SktText '安装完成。请从 Steam 正常启动。设置和其他平台保留。' 'Installation completed. Launch normally through Steam. Settings and other platforms were kept.') -Color Green
         if ($Mode -eq 'Migrate' -and $legacyMigration) {

@@ -10,6 +10,8 @@ SUPPORT = "Skeeto"
 MANIFEST = Path(SUPPORT) / "Manifest.json"
 DOCUMENT_SUFFIXES = {".md", ".txt", ".rst"}
 GENERATED_TEXT = {"VERSION.txt", "SKEETO_WORKSHOP.txt"}
+SETUP_EXE = "Skeeto Setup.exe"
+RETIRED_SETUP_BAT = "Setup_安装 维护 卸载.bat"
 DIY_FILES = (
     "Skeeto/DIY/Background_主菜单背景.txt", "Skeeto/DIY/Menu_主菜单UI.txt",
     "Skeeto/DIY/ESCMenu_ESC菜单UI.txt",
@@ -30,7 +32,7 @@ PLUGIN_SDK_FILES = (
 )
 PAYLOAD_FILES = (
     "skeeto.dll", "bin/wininet.dll", "VERSION.txt", "SKEETO_WORKSHOP.txt",
-    "skeeto_apply_update.bat", "Setup_安装 维护 卸载.bat", "Skeeto/Maintain.ps1",
+    "skeeto_apply_update.bat", SETUP_EXE, "Skeeto/Maintain.ps1",
     "Skeeto/README.txt", "Skeeto/Commands.txt", "Skeeto_更新日志.txt", *DIY_FILES, *PLUGIN_SDK_FILES,
 )
 
@@ -104,9 +106,15 @@ def validate_package_paths(folder: Path) -> None:
     for entry in metadata["files"]:
         if entry.get("role") != file_role(entry["relative"].replace("\\", "/")):
             raise ValueError("Manifest file role does not match package layout")
-    setup = (folder / "Setup_安装 维护 卸载.bat").read_text(encoding="utf-8-sig")
-    if '-File "%~dp0Skeeto\\Maintain.ps1"' not in setup:
-        raise ValueError("Setup entry does not address the packaged maintenance engine")
+    with pefile.PE(str(folder / SETUP_EXE), fast_load=True) as wizard:
+        if (wizard.FILE_HEADER.Machine != 0x14C or wizard.is_dll() or
+                wizard.OPTIONAL_HEADER.Subsystem != 2):
+            raise ValueError("Setup wizard must be a Windows x86 GUI executable")
+        wizard.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_RESOURCE"]])
+        icon_group = pefile.RESOURCE_TYPE["RT_GROUP_ICON"]
+        resources = getattr(wizard, "DIRECTORY_ENTRY_RESOURCE", None)
+        if not resources or not any(entry.id == icon_group for entry in resources.entries):
+            raise ValueError("Setup wizard is missing its Windows icon resource")
 
 
 def check_destination(target: Path) -> None:
@@ -138,6 +146,9 @@ def copy_file(source: Path, target: Path, *, preserve: bool = False) -> None:
 
 def sync_dev_package(payload: Path) -> None:
     remove_retired_plugin_tree(PREVIEW, preview=True)
+    retired_setup = PREVIEW / RETIRED_SETUP_BAT
+    check_destination(retired_setup)
+    retired_setup.unlink(missing_ok=True)
     metadata = json.loads((payload / MANIFEST).read_text(encoding="utf-8-sig"))
     for entry in metadata["files"]:
         relative = Path(entry["relative"].replace("\\", "/"))

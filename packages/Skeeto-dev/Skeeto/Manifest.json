@@ -9,12 +9,12 @@
     {
       "relative": "skeeto.dll",
       "role": "core",
-      "hash": "94adf1f78b4548f74c9c49f40df169005483a6bdc98a3bf0c8e53a9461ad5887"
+      "hash": "19eb7f88782877666c52ffcb825f8f32503b02cd66ae48d1dd89d4d803b9f9f2"
     },
     {
       "relative": "bin\\wininet.dll",
       "role": "proxy",
-      "hash": "d0a026d02d3f098e84a63a3f0d6584334f4926053dc67c85fd4bbd0ad194b4b6"
+      "hash": "eaebbef6546d8654043c506824d5f933897a2d3e41b60fd579c7ac76955e03f3"
     },
     {
       "relative": "VERSION.txt",
@@ -24,22 +24,22 @@
     {
       "relative": "SKEETO_WORKSHOP.txt",
       "role": "marker",
-      "hash": "ac98259959808c1fd9d0a0307a7f96c337e6b373f4dbd1a438de9b309f8b53bf"
+      "hash": "71914d627f0762d10f829bcd4720f95881daa3107ba925ee7f3441e9d6da7e5b"
     },
     {
       "relative": "skeeto_apply_update.bat",
       "role": "tool",
-      "hash": "8e6bee485c8e485e5d8ca8954f1d94abed8bf77c6500da738e29270070f8ceb4"
+      "hash": "a98b24ab39d8cc717e4731619508ff938e6b38b30011cc06416d75e38abe62cc"
     },
     {
-      "relative": "Setup_安装 维护 卸载.bat",
+      "relative": "Skeeto Setup.exe",
       "role": "tool",
-      "hash": "b1ead3840f7635fdcdc6fbd7d79f74c6c4d07857520813e171b3f7b54c0d845f"
+      "hash": "b7482fbb07a17a3d096658fbd6d9aac369e5a17ddfa329f67ad19c3ab780b859"
     },
     {
       "relative": "Skeeto\\Maintain.ps1",
       "role": "tool",
-      "hash": "54ca905e9abb86f9ae6777c1473511e053dbd12daa3fd507ed07ea9e8b75cb92"
+      "hash": "e39cb72daeb17e7ad8c132d212b2088880d52dc88fa9b0f2779f7f0cfb6edcea"
     },
     {
       "relative": "Skeeto\\README.txt",

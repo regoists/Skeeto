@@ -3,4 +3,4 @@ format=zip-as-vpk
 workshop_id=3787239937
 install_layout=2
 update_protocol=1
-engine_sha256=54ca905e9abb86f9ae6777c1473511e053dbd12daa3fd507ed07ea9e8b75cb92
+engine_sha256=e39cb72daeb17e7ad8c132d212b2088880d52dc88fa9b0f2779f7f0cfb6edcea

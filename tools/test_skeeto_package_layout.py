@@ -74,6 +74,7 @@ def check_transactions(root: Path, scratch: Path, source: Path, current_version:
     assert not (installed / "VERSION.txt").exists()
     assert not (installed / "SKEETO_WORKSHOP.txt").exists()
     assert not (installed / "skeeto_apply_update.bat").exists()
+    assert not (installed / "Skeeto Setup.exe").exists()
     assert (installed / "Skeeto_更新日志.txt").read_bytes() == (stage / "Skeeto_更新日志.txt").read_bytes()
     assert (stage / "VERSION.txt").is_file() and (stage / "Skeeto/Maintain.ps1").is_file()
     assert (installed / "skeeto_setting.ini").read_bytes() == b"user-owned settings"
@@ -86,7 +87,7 @@ def check_transactions(root: Path, scratch: Path, source: Path, current_version:
     assert not (installed / "skeeto.dll").exists() and not (installed / "bin/wininet.dll").exists()
     assert not (installed / "bin/neko/plugins/skeeto.dll").exists()
     assert neighbor.read_bytes() == b"foreign plugin"
-    assert not (installed / "Setup_安装 维护 卸载.bat").exists() and not (installed / "Skeeto/Maintain.ps1").exists()
+    assert not (installed / "Skeeto/Maintain.ps1").exists()
     assert not (installed / "Skeeto_更新日志.txt").exists()
     assert (installed / "skeeto_setting.ini").read_bytes() == b"user-owned settings"
     print("PASS: layout2 installed core updates to the staged package and uninstalls; no completed backups; settings preserved.")
@@ -123,7 +124,7 @@ def check_transactions(root: Path, scratch: Path, source: Path, current_version:
 
 def check_update_protocol(root: Path, scratch: Path, current_version: str, next_version: str) -> None:
     r=root; scratch=scratch/'protocol-native'; scratch.mkdir()
-    preview=r/'packages/Skeeto-dev';source=(r/'src/skeeto/core/skeeto_workshop.cpp').read_text(encoding='utf-8-sig')
+    preview=r/'packages/Skeeto-dev';source=(r/'src/skeeto/core/platform/skeeto_workshop.cpp').read_text(encoding='utf-8-sig')
     def function(name):
      at=source.index(name);start=source.rfind('\n',0,at)+1;end=source.index('\n}',start)+2
      return source[start:end]+'\n'
@@ -238,6 +239,7 @@ def check_root_clutter(repo: Path, scratch: Path) -> None:
     (root / "skeeto_install.txt").write_text("Skeeto installation\n", encoding="ascii")
     (root / "skeeto_setting.ini.before-key-cleanup.bak").write_bytes(b"old-settings")
     (root / "skeeto_apply_update.bat").write_text("@echo off\n", encoding="ascii")
+    (root / "Setup_安装 维护 卸载.bat").write_text("@echo off\n", encoding="ascii")
     (root / "Skeeto_更新日志.txt").write_text("log\n", encoding="utf-8")
     (root / "Skeeto").mkdir()
     (root / "Skeeto/README.txt").write_text("readme\n", encoding="ascii")
@@ -254,6 +256,7 @@ def check_root_clutter(repo: Path, scratch: Path) -> None:
     (root / "left4dead2/skeeto/custom.txt").write_text("asset\n", encoding="ascii")
     (root / "keep-me.txt").write_text("foreign\n", encoding="ascii")
     clean(root)
+    assert not (root / "Setup_安装 维护 卸载.bat").exists()
     assert (root / "skeeto.dll").read_bytes() == b"core"
     assert (root / "bin/wininet.dll").read_bytes() == b"proxy"
     assert (root / "skeeto_setting.ini").read_bytes() == b"user-owned settings"
@@ -324,7 +327,7 @@ def main() -> None:
     archive = scratch / f"Skeeto_{version}.zip"
     assert archive.read_bytes() == (scratch / f"Skeeto_{version}.vpk").read_bytes()
     with zipfile.ZipFile(archive) as packed:
-        assert "skeeto.dll" in packed.namelist() and "bin/wininet.dll" in packed.namelist()
+        assert {"Skeeto Setup.exe", "skeeto.dll", "bin/wininet.dll"} <= set(packed.namelist())
         assert "SKEETO_WORKSHOP.txt" in packed.namelist()
         assert {n: hashlib.sha256(packed.read(n)).hexdigest() for n in packed.namelist()} == original
     print("PASS: document entries contain only path/role; edited package documents compress without regenerating manifest or changing user contents.")
@@ -366,11 +369,15 @@ def main() -> None:
     metadata_path.write_text(json.dumps(metadata, ensure_ascii=False), encoding="utf-8")
     refresh_manifest(folder)
     setup = folder / "Setup_安装 维护 卸载.bat"
-    setup_bytes = setup.read_bytes()
-    setup.write_bytes(setup_bytes.replace(b"%~dp0Skeeto\\Maintain.ps1", b"%~dp0Maintain.ps1"))
+    setup.write_text("@echo off\n", encoding="ascii")
+    reject("retired interactive launcher in the package", lambda: compressor.validate_folder(folder, version))
+    setup.unlink()
+    wizard = folder / "Skeeto Setup.exe"
+    wizard_bytes = wizard.read_bytes()
+    wizard.write_bytes((folder / "skeeto.dll").read_bytes())
     refresh_manifest(folder)
-    reject("setup points to an absent sibling engine", lambda: compressor.validate_folder(folder, version))
-    setup.write_bytes(setup_bytes)
+    reject("DLL in place of the setup wizard", lambda: compressor.validate_folder(folder, version))
+    wizard.write_bytes(wizard_bytes)
     refresh_manifest(folder)
     (folder / "skeeto_apply_update.bat").write_bytes(b"corrupt updater fixture")
     reject("manifest/content mismatch", lambda: compressor.validate_folder(folder, version))

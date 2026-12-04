@@ -1,14 +1,17 @@
 Skeeto 使用说明
 ==============
+退出游戏，把完整安装包解压到游戏目录外。双击 Skeeto Setup.exe，选择安装 / 修复、卸载或清理，然后核对游戏目录。安装完成后从 Steam 启动游戏。
+Exit the game and extract the complete package outside the game folder. Open Skeeto Setup.exe to install, repair, uninstall, or clean up. Verify the selected game folder and launch through Steam after installation.
+
 【！！！重要：1.x → 2.x 必须手动迁移一次，这是一次架构级调整的破坏性更新，所以无法自动升级。1.x版本有较为严重的性能漏洞和缺陷，建议所有skeeto用户立即升级到2.x架构。】
 【!!! IMPORTANT: Upgrading from 1.x to 2.x requires a one-time manual migration. This is a breaking update involving an architectural overhaul, so automatic upgrades are not possible. Version 1.x contains relatively severe performance issues and defects. All Skeeto users are strongly advised to upgrade to the 2.0 architecture immediately.】
 
 如何从1.x版本迁移到2.x版本：
 工坊下载完成后，先退出游戏。可将 left4dead2\addons\workshop\3787239937.vpk 复制到游戏目录外，把副本的后缀由 .vpk改为 .zip 后解压。
-然后双击包内的“Setup_安装 维护 卸载.bat”，输入“1”并回车，按提示核对游戏根目录，确认脚本提示安装成功。迁移后可直接从 Steam 启动，不再使用旧 Skeeto 的 BAT 或独立启动器。旧版 ini 中仍需要的启动项，请自行迁移到 Steam 客户端的启动选项。
+然后双击包内的 Skeeto Setup.exe，选择「安装 / 修复」并核对游戏根目录。迁移后可直接从 Steam 启动，不再使用旧 Skeeto 的 BAT 或独立启动器。旧版 ini 中仍需要的启动项，请自行迁移到 Steam 客户端的启动选项。
 How to migrate from version 1.x to 2.x:
 Once the Workshop download is complete, exit the game first. Copy left4dead2\addons\workshop\3787239937.vpk to a location outside the game directory, rename the copied file's extension to .zip, and extract it.
-Then double-click Setup_安装 维护 卸载.bat inside the extracted package, enter 1 and press Enter. Follow the prompts to verify the game's root directory and confirm that the script reports a successful installation.
+Then double-click Skeeto Setup.exe inside the extracted package, choose Install / Repair, and verify the game folder.
 After migration, you can launch the game directly through Steam. Do not use the old Skeeto BAT file or standalone launcher anymore. If you still need any launch options from the old INI file, manually transfer them to the launch options in the Steam client.
 也可以手动迁移：先用旧版安装包中的“卸载 Uninstall Skeeto.bat”卸载 Skeeto，出现保留设置提示时选择 Y；也可自行移除确认属于旧 Skeeto 的文件。保留 skeeto_setting.ini、自定义素材等。（旧版设置可以被兼容）
 然后将新版包的全部内容解压到游戏根目录。旧版 ini 中仍需要的启动项，请自行迁移到 Steam 客户端的启动选项。
@@ -46,8 +49,8 @@ The overview groups features by purpose. Entries show their name, purpose and or
 首次安装：把完整包解压到游戏根目录，再从 Steam 启动。
 First install: extract the full package into the game root, then launch from Steam.
 
-从 1.x 升到 2.x 必须手动迁移一次，不能自动升级：退出游戏，把新包解压到游戏目录外，再运行「Setup_安装 维护 卸载.bat」选 1 并核对游戏根目录；不要先覆盖旧 skeeto.dll。手动路径及 Necola 保留步骤见根目录 Skeeto_更新日志.txt 最前面的说明。迁移后从 Steam 启动；旧 Skeeto 启动器文件保留，确认无用后自行删除。
-1.x to 2.x requires one manual migration; automatic upgrade is unavailable. Exit the game, extract the new package outside the game folder, run Setup_安装 维护 卸载.bat, choose 1 and check the game root. Do not overwrite the old skeeto.dll first. See the top of Skeeto_更新日志.txt for the manual path and Necola preservation steps. Launch through Steam afterward; obsolete Skeeto launchers are kept until you remove them yourself.
+从 1.x 升到 2.x 必须手动迁移一次，不能自动升级：退出游戏，把新包解压到游戏目录外，再运行 Skeeto Setup.exe，选择「安装 / 修复」并核对游戏根目录；不要先覆盖旧 skeeto.dll。手动路径及 Necola 保留步骤见根目录 Skeeto_更新日志.txt 最前面的说明。迁移后从 Steam 启动；旧 Skeeto 启动器文件保留，确认无用后自行删除。
+1.x to 2.x requires one manual migration; automatic upgrade is unavailable. Exit the game, extract the new package outside the game folder, open Skeeto Setup.exe, choose Install / Repair, and verify the game folder. Do not overwrite the old skeeto.dll first. See the top of Skeeto_更新日志.txt for the manual path and Necola preservation steps. Launch through Steam afterward; obsolete Skeeto launchers are kept until you remove them yourself.
 
 
 常见问题
@@ -66,8 +69,8 @@ After the update-ready notice, fully exit the game and legacy launchers and allo
 2) 装了没效果，或按 [ 打不开菜单？
 Installed but nothing works, or [ does not open the menu?
 
-先运行 Setup_安装 维护 卸载.bat，再从 Steam 启动。检查游戏根目录的 skeeto.dll 与 bin/wininet.dll；若被杀毒隔离，先恢复明确属于 Skeeto 的文件。有不明代理 DLL 冲突时先查清，不要强行覆盖。
-Run Setup_安装 维护 卸载.bat, then launch from Steam. Check root skeeto.dll and bin/wininet.dll; restore Skeeto files if antivirus quarantined them. Do not overwrite unknown proxy DLL conflicts until you know what they are.
+先运行 Skeeto Setup.exe，再从 Steam 启动。检查游戏根目录的 skeeto.dll 与 bin/wininet.dll；若被杀毒隔离，先恢复明确属于 Skeeto 的文件。有不明代理 DLL 冲突时先查清，不要强行覆盖。
+Open Skeeto Setup.exe, then launch from Steam. Check root skeeto.dll and bin/wininet.dll; restore Skeeto files if antivirus quarantined them. Do not overwrite unknown proxy DLL conflicts until you know what they are.
 
 
 3) 还能用 Steam 启动吗？

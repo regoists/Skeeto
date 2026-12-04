@@ -722,7 +722,7 @@ static void SkeetoWorkshopNotifyApplyFailedOnce(const char* root) {
 		UiText(UiId::BootstrapApplyFailed,
 			L"退出后自动安装未完成。\n原因：%s\n"
 			L"暂存已保留，完全退出后会再试；不会强杀游戏。\n"
-			L"也可关闭游戏后运行包内「Setup_安装 维护 卸载.bat」，或按工坊/桌面包说明手工覆盖。"),
+			L"也可关闭游戏后运行包内 Skeeto Setup.exe，或按工坊/桌面包说明手工覆盖。"),
 		reason);
 	char logText[520]{};
 	snprintf(logText, sizeof(logText), "apply failed; READY retained; %s", receipt);

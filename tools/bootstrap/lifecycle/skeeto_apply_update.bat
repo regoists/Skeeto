@@ -13,5 +13,5 @@ if not exist "%SKT_ROOT%skeeto_update\Skeeto\Maintain.ps1" goto :missing
 powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%SKT_ROOT%skeeto_update\Skeeto\Maintain.ps1" -Mode Apply -GameRoot "%SKT_ROOT%." -NonInteractive
 exit /b %errorlevel%
 :missing
-echo [Skeeto] Maintenance engine missing. READY kept. Extract the complete package and run Setup_安装 维护 卸载.bat.
+echo [Skeeto] Maintenance engine missing. READY kept. Extract the complete package and run Skeeto Setup.exe.
 exit /b 1

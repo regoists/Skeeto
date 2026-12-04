@@ -3678,7 +3678,7 @@ SKEETO_UI(PauseSamplingDesc, L"    Custom HUDs, world HUDs, stats and hit feedba
 SKEETO_UI(HudPausedSuffix, L"(paused)")
 SKEETO_UI(BootstrapUnsupportedLayout, L"This update needs manual action or a newer update protocol. Installed files were not changed. Keep your settings and custom files, read the staged package instructions, and use its maintenance entry if needed.")
 SKEETO_UI(BootstrapUpdateReady, L"Update validated and staged.\nExit the game completely; installation finishes automatically after exit. Failures keep the stage and retry on the next exit.")
-SKEETO_UI(BootstrapApplyFailed, L"Automatic install after exit did not finish.\nReason: %s\nThe stage was kept and will retry after a full exit; the game is never force-killed.\nOr close the game and run Setup_安装 维护 卸载.bat from the package, or follow the Workshop/desktop package manual steps.")
+SKEETO_UI(BootstrapApplyFailed, L"Automatic install after exit did not finish.\nReason: %s\nThe stage was kept and will retry after a full exit; the game is never force-killed.\nOr close the game and run Skeeto Setup.exe from the package, or follow the Workshop/desktop package manual steps.")
 SKEETO_UI(BootstrapMigrationNotice, L"Skeeto Steam migration is incomplete. The legacy entry remains available. Exit the game and extract the complete package into the game root. Afterwards launch through Steam. Move old ini cmdline options to Steam launch options yourself. Settings and custom resources are preserved.")
 SKEETO_UI(BootstrapConfirmUpdate, L"A Skeeto Workshop update is available (%hs -> %hs). Install it?\n\nThe updater shipped in the new package validates and installs it. Manual migration is reported explicitly; your current installation remains intact.")
 

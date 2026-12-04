@@ -10,7 +10,7 @@ from pathlib import Path
 import os
 import re
 import subprocess
-from sync_skeeto_dev import validate_package_paths
+from sync_skeeto_dev import SETUP_EXE, validate_package_paths
 
 DESKTOP = Path(os.environ.get("SKEETO_DESKTOP_OUT", str(Path.home() / "Desktop")))
 
@@ -20,7 +20,7 @@ def validate_folder(folder: Path, semver: str) -> None:
     if not re.fullmatch(r"\d+\.\d+\.\d+", semver):
         raise SystemExit(f"invalid version: {semver}")
     required = (
-        "Setup_安装 维护 卸载.bat", "skeeto.dll", "VERSION.txt", "SKEETO_WORKSHOP.txt",
+        SETUP_EXE, "skeeto.dll", "VERSION.txt", "SKEETO_WORKSHOP.txt",
         "skeeto_apply_update.bat", "Skeeto_更新日志.txt", "bin/wininet.dll",
         "Skeeto/Manifest.json",
     )
