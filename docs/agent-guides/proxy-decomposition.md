@@ -59,13 +59,13 @@
 | P0 度量与薄入口 | 完成 | `skeeto_proxy.cpp` 极薄；度量脚本可用 |
 | 功能真 TU 迁出 | 大部完成 | 多数 HUD / ClientUx / 编辑器 / 设置读存等已独立链接；细节见模块图 |
 | Mature-4 域目录 | 完成 | Phase G 功能域 + 2026-12-04 `chapstats/`/`platform/`/`shared/` 根收窄；见 `core/DOMAIN_LAYOUT.md` |
-| Mature-5 设置登记表 | 进行中 | 阶段 A wave 1–2：`voice_hud`、`native_ui`、`stock_hud`、`laser_round`、`viewmodel`、`fast_load`、`tab_board`、`chap_stats`、`safe_music`、`last_music`、`cap_hud`、`overlay_hud`、`xhair` 已登记；总线删除对应 fprintf 与特例 load。阶段 B mega 簇与菜单描述表仍待接入 |
-| Mature-6 结构契约 | 完成 | P0–P5 + 最终收口 F1/F2：`MenuPaintEngine` 迁出；`verify_refactor` 23/23 |
+| Mature-5 设置登记表 | 大部完成 | 键已走 Register/SaveAll/LoadDispatch；D3（`3e0ad56f`）打开 ini 前缺键基线收进各模块 `ResetDefaults`。宿主仍编排 LoadBegin/End、钳制、跨模块互斥与原子保存 |
+| Mature-6 结构契约 | 完成 | P0–P5 + F1/F2；P1 条件债 D1–D4（`4fece005`/`3e0ad56f`） |
 | 行为等价 | 待实机 | 离线构建与夹具通过不代替用户同条件对照 |
 
-量级参考（会变，以脚本实测为准）：基线 `1afbe27` 的 proxy 约 7 万物理行；成熟化 Phase G/H `bus_expanded_tu=11983`（≤12k）；Mature-6 P3f（`8b8695cf`）`7837`；F1（`ac4a0f98`）**`bus_expanded_tu=7388`**；F2（`d7b5a881`）夹具 **23/23**。离线路径以 `tools/skeeto_core_paths.py` 为准。
+量级参考（会变，以脚本实测为准）：基线 `1afbe27` 的 proxy 约 7 万物理行；Phase G/H `11983`；Mature-6 F1 `7388`；P1 债收口后 **`bus_expanded_tu=6990`**；`verify_refactor` **23/23**。离线路径以 `tools/skeeto_core_paths.py` 为准。
 
-过渡态说明：`*_bus_externs.h` 仅总线/自有 TU。`MenuPaintEngine` 已在 `menu/shell/skeeto_menu_paint_engine.cpp`；`SaveSettings` 等仍可按所有权再迁（见上表「暂缓」）。终态仍是模块自持 + 宿主薄分发。
+过渡态说明：`*_bus_externs.h` 仅总线/自有 TU。`MenuPaintEngine` / NetGraph 原生快照已在 owning 域。`SaveSettings` 原子入口与读后互斥仍按上表「暂缓」留宿主编排。终态仍是模块自持 + 宿主薄分发。
 
 ## 每阶段验收
 
