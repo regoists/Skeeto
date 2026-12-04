@@ -49,28 +49,22 @@ Menu and settings still inside the bus keep moving **by actual ownership**. Read
 - **Menu+late whole-span three-way split** (about 26k/22k/23k): the anchors can be cut, but shared state across the cut planes is too dense (menu tables and enums, `XhairT`, function-pointer typedefs, and a large set of `g_*`). The `extern` surgical hoist and the aggressive `selectany` shared header both failed to build green and were reverted. First put shared state in one TU, or move state together with its implementation as feature satellites, then shrink the bus.
 - Historical one-shot failure archives in the main workspace, such as `tools/_phase2_*.py`, are not day-to-day maintenance scripts.
 
-## Current progress (short ledger)
+## Structure migration status (closed)
 
-Cross-check files against the module map. The table below records stage conclusions only.
+The domain-layout / Mature structure waves are **closed**. Day-to-day work follows the module map, `core/DOMAIN_LAYOUT.md`, and `feature-module-checklist.md`. Do not reopen large `git mv` or bus line-count chopping unless ownership is wrong.
 
-| Stage | Status | Notes |
-| --- | --- | --- |
-| P0 measurement and thin entry | Done | `skeeto_proxy.cpp` is extremely thin; the measurement script is usable |
-| Real feature-TU move-out | Mostly done | Most HUD, ClientUx, editor, and settings read/save units are linked on their own; details are in the module map |
-| Mature-4 domain directories | Done | Phase G feature domains plus the 2026-12-04 root narrowing into `chapstats/`, `platform/`, and `shared/`; see `core/DOMAIN_LAYOUT.md` |
-| Large `git mv` into domain directories | Done | Do not do another large move for domain layout itself unless `DOMAIN_LAYOUT` changes |
-| Compile list | Done | `generate_core_sources.py` (`cad97fae`) writes ClCompile from on-disk `core/**/*.cpp`, removing the maintenance tax of hand-syncing three lists for every new module. The curated source mirror still checks only entries it already has |
-| Mature-5 settings registry | Mostly done | Keys go through Register/SaveAll/LoadDispatch. D3 (`3e0ad56f`) pulls the missing-key baseline into each module's `ResetDefaults` before the ini is opened. The host still orchestrates LoadBegin/End, clamping, cross-module mutual exclusion, and atomic save |
-| Mature-6 structure contract | Done | P0–P5 + F1/F2; P1 conditional debt D1–D4 (`4fece005`/`3e0ad56f`) |
-| Behavior equivalence | Pending live check | An offline build and passing fixtures do not replace a same-condition comparison on the user's machine |
+Settled outcomes (details stay in the module map / Git history—do not keep a rotting numeric ledger here):
 
-Scale reference (these numbers move; trust a fresh script run): baseline `1afbe27` proxy was about 70,000 physical lines; Phase G/H `11983`; Mature-6 F1 `7388`; after the P1 debt close-out **`bus_expanded_tu=6990`**; `verify_refactor` **23/23**. Offline paths follow `tools/skeeto_core_paths.py`.
+- `skeeto_proxy.cpp` is a thin DllMain; host dispatch is `skeeto_client_runtime.cpp`.
+- Feature TUs live under domain directories; ClCompile is registered by `tools/generate_core_sources.py` from on-disk `core/**/*.cpp` (curated `packages/Skeeto/source` mirror is not the full compile set).
+- Settings keys go through Register / SaveAll / LoadDispatch; modules own `ResetDefaults`. The host still orchestrates LoadBegin/End, clamping, cross-module mutual exclusion, and the atomic `SaveSettings` entry (see Deferred).
+- `*_bus_externs.h` is only for the bus and the owning TU. `MenuPaintEngine` and NetGraph vanilla snapshot/LoadEnd live in owning domains.
 
-Transition: `*_bus_externs.h` is only for the bus and the owning TU. `MenuPaintEngine` and the NetGraph vanilla snapshot already live in the owning domain. The `SaveSettings` atomic entry and the post-read mutual exclusion stay on the host under Deferred above. The end state is still module-owned state plus a thin host dispatcher.
+Trend check only (re-run; do not treat a pasted number as a gate): `python tools/measure_proxy_tu.py` (`bus_expanded_tu`) and `python tools/verify_refactor.py`. Offline path resolution: `tools/skeeto_core_paths.py`. Same-condition live equivalence is still a user/task gate, not an offline fixture result.
 
 ## Acceptance each stage
 
 1. `cmd /c src\skeeto\build.bat` passes. Run targeted checks for what the stage touches. When the change crosses domains, also run `python tools/verify_refactor.py`.
 2. Record metrics with `python tools/measure_proxy_tu.py`. Update entry symbols and ownership in the module map. **Do not** copy the long file table back into this file.
 3. With the related switches at their default off, there is no extra hot-path work. Enable/disable, map change, disconnect, and exit edges are still handled by the module.
-4. Behavior comparison and deploy gates follow the current task plan and `AGENTS.md`. A matching hash proves artifact identity only, not live equivalence.
+4. Behavior comparison and deploy gates follow the current task plan and `AGENTS.md`. A matching hash proves identity for that build output only, not live equivalence, and not byte-identical SHA across unrelated clean rebuilds unless the task requires it.

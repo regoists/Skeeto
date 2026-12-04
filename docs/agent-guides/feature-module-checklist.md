@@ -18,7 +18,8 @@ Follow this checklist when adding a feature or moving one out. Structure red lin
 | Switch | New active features default off; when `Wanted()` is false there is no dedicated hot-path work |
 | Public header | A narrow API or `*_externs.h`; `*_bus_externs.h` only what bus dispatch needs |
 | Host | `bus` only adds Hook/Paint/Event call sites and does not enlarge the `host.h` scar |
-| Compile registration | `python tools/generate_core_sources.py` writes `core/**/*.cpp` into `ClCompile` in `Skeeto.Core.vcxproj` (`build.bat` runs the same script before compile). `packages/Skeeto/source` is a curated copy; new modules are not added there by default |
+| Compile registration | Put the `.cpp` on disk, then `python tools/generate_core_sources.py --write` (or let `build.bat` run the generator). Use `--check` to fail on drift; do not hand-edit the generated ClCompile block. `packages/Skeeto/source` is a curated copy; new modules are not added there by default |
+| Module map | Add/adjust the responsibility and search-symbol row in `module-performance-and-structure.md`; paths are hints—disk + DOMAIN_LAYOUT win if they disagree |
 
 ## Banned
 

@@ -26,6 +26,7 @@ Check "entry → thread/frequency → data production → consumption → invali
 - **Feature isolation:** From consumers, reverse-check producers, Wanted, and async work. Hiding paint alone does not prove scans/sounds/commands stopped. New active features default off; missing-key defaults and user settings must be correct. Off allows bounded cleanup and shared work still required by other consumers; do not clear shared needs incorrectly.
 - **Fallback semantics:** Distinguish user-off, explicit empty config, missing resources, and execution failure. Fallback must not bypass an explicit channel switch or resource source. Existing contracts such as same-package inheritance or send-path degradation are confirmed along the call chain; do not delete them just because the name contains "fallback."
 - **Client and wiring:** Remote-server data/event coverage cannot be inferred from a server plugin. Check related modes, human/bot, spectate/idle, spawn, and entity reuse. Settings/menus check paint/input, page count/return, save/load, defaults, and localization. Resources check GAME/VPK/loose files, missing assets, and MOD coexistence. HUD visuals may additionally use `$skeeto-hud-design` when needed.
+- **New or moved core TUs:** Resolve paths with `tools/skeeto_core_paths.locate` / DOMAIN_LAYOUT. Confirm `python tools/generate_core_sources.py --check` still matches disk (do not hand-edit the generated ClCompile block; the curated `packages/Skeeto/source` mirror is not the full compile set).
 
 ## Verification and delivery
 

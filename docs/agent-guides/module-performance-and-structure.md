@@ -68,7 +68,7 @@ For added/changed checks, verify four things; no separate proof file is required
 
 ## Hot paths and module map
 
-This table is the single maintained place for file responsibilities and search entry points. First look up source by file/prefix and the search-entry symbols in the third column. Keep this table in sync when adding/moving/merging modules; README and handoff keep only navigation. Locations such as `core/` below are relative to `src/skeeto/`. Directory layout source of truth: `core/DOMAIN_LAYOUT.md`. ClCompile is registered by `tools/generate_core_sources.py`. This table owns responsibilities and symbol entry points and does not copy the full file list.
+This table is the single maintained place for **responsibilities and search-entry symbols**. First look up by feature/prefix and the symbols in the third column; then open the real file via `tools/skeeto_core_paths.locate(basename)` or the domain path under `core/DOMAIN_LAYOUT.md`. Locations such as `core/` below are relative to `src/skeeto/` and are **hints**—if a listed path disagrees with disk, trust disk + DOMAIN_LAYOUT and fix the row. ClCompile is registered by `tools/generate_core_sources.py` from on-disk `core/**/*.cpp`. Keep responsibility/symbol rows in sync when adding/moving/merging modules; README and handoff keep only navigation. Do not copy the full file list into this table.
 
 | Responsibility | Source location (relative to `src/skeeto/`) | Search entry / on-demand record |
 | --- | --- | --- |
