@@ -119,6 +119,7 @@
     <ClCompile Include="core\view\skeeto_viewmodel_profile_codec.cpp" />
     <ClCompile Include="core\settings\skeeto_viewmodel_settings.cpp" />
     <ClCompile Include="core\view\skeeto_viewmodel_runtime.cpp" />
+    <ClCompile Include="core\view\skeeto_wmodel_scale.cpp" />
     <ClCompile Include="core\settings\skeeto_cap_hud_settings.cpp" />
     <ClCompile Include="core\nativeui\skeeto_nativeui_state.cpp" />
     <ClCompile Include="core\nativeui\skeeto_nativeui_runtime.cpp" />
@@ -155,6 +156,7 @@
     <ClCompile Include="core\settings\skeeto_listen_local_settings.cpp" />
     <ClCompile Include="core\clientux\listen\skeeto_listen_local.cpp" />
     <ClCompile Include="core\clientux\scan\skeeto_clientux_scan.cpp" />
+    <ClCompile Include="core\clientux\scan\skeeto_alarm_car_glow.cpp" />
     <ClCompile Include="core\settings\skeeto_satellite_hud_settings.cpp" />
     <ClCompile Include="core\settings\skeeto_notice_hud_settings.cpp" />
     <ClCompile Include="core\settings\skeeto_perf_guard_settings.cpp" />

@@ -12,6 +12,7 @@
 #include "settings/skeeto_scan_outline_settings.h"
 #include "clientux/scan/skeeto_acid_outline.h"
 #include "clientux/scan/skeeto_clientux_scan.h"
+#include "clientux/scan/skeeto_alarm_car_glow.h"
 enum class CampaignOutlineMenuAction { Car, Witch, TankBody, CarColor, WitchColor, TankBodyColor, Range };
 struct CampaignOutlineMenuItem { UiId id; const wchar_t* text; CampaignOutlineMenuAction action; };
 inline constexpr CampaignOutlineMenuItem kCampaignOutlineMenuItems[] = {

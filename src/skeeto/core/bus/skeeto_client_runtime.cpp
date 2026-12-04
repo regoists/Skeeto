@@ -152,6 +152,8 @@
 #include "clientux/system/skeeto_cfg_override_impl.h"
 #include "clientux/system/skeeto_skt_cvar.h"
 #include "clientux/system/skeeto_fastload_game_pump.h"
+#include "clientux/scan/skeeto_alarm_car_glow.h"
+#include "view/skeeto_wmodel_scale.h"
 #include "bus/skeeto_survivor_glow_bus.h"
 #include "clientux/scan/skeeto_clientux_scan.h"
 #include "platform/skeeto_career.h"
@@ -245,7 +247,6 @@ std::atomic_bool g_fastLoadLocalTransitionEnabled{false};
 std::atomic_bool g_fastLoadLocalTransitionPending{false};
 std::atomic<int> g_fastLoadCommand{-1}, g_fastLoadDiagCommand{-1};
 std::atomic_bool g_fastLoadReport{false}, g_fastLoadReset{false};
-static void WModelScaleGamePump();
 bool g_cacheOffloadLaunch = false;
 // Independent screen HUD; user-requested default ON, gated by the master option.
 // This HUD never starts a host or installs cache hooks.
@@ -465,7 +466,6 @@ static void MainUiHubPump();
 static void MainUiConfigStartupLoad();
 static void MainUiConfigPersistPump();
 static void MainUiFriendsStop();
-static void AlarmCarGlowPump();
 
 static void PumpBoundaryOverlayClear();
 
@@ -491,12 +491,15 @@ static void MenuPaintEngine();
 static void MainUiBeforePaint(int mode);
 static void MainUiPaintStartup(int mode);
 static bool MainUiHubDispatch(int action);
-void MainUiHubParameterized(int action,const char* parameter);
-void MainUiHubCaptureLive(int result);
 static void MainUiHubServerSpawn(void* ev);
 static void MainUiAfterPaint(int mode);
 static void MainUiPrepareLayer();
 static void MainUiPaintUnderlay();
+static void MainUiQuickTestLoadoutPump();
+void MainUiHubCaptureLive(int result);
+void MainUiConsumeExpertPending();
+void MainUiQuickTestLoadoutLevelInit(const char* mapName);
+void MainUiHubParameterized(int action,const char* parameter);
 std::atomic_bool g_mainUiBackgroundOnly{false}; // Temporary display mode; never persisted.
 static bool g_mainUiQuitting=false; // Paint-owned exit presentation.
 static bool g_mainUiBackgroundEsc=false;
@@ -1428,8 +1431,6 @@ int g_optClientDissolveType = 2;        // 0 Normal / 1 Electrical / 2 Electrica
 int g_optClientDissolveMs = 550;        // effect lifetime + timing scale basis
 // campaign_*_outline* / interact_scan_* / client_alarm_car_glow_* → skeeto_scan_outline_settings.*
 int g_interactScanSel = 0;
-static bool g_alarmCarGlowRejected = false;       // glow native / resolve failed
-static bool g_alarmCarGlowApproxArmed = false;    // client RecvTable lacks m_bDisabled; glass proxy
 bool g_optClientPerf[kClientPerfGroupCount] = {}; // SkeetoScript Client Perf Presets; all default off
 bool g_clientPerfDirty = false;
 bool g_optClientAcidOutline = false;       // Skeetoscript spit acid range estimate (default off)
@@ -3643,9 +3644,6 @@ bool TeamWorldNamesReady() {
 
 
 
-void MainUiConsumeExpertPending();
-void MainUiQuickTestLoadoutLevelInit(const char* mapName);
-static void MainUiQuickTestLoadoutPump();
 
 // =============================================================================
 // Local play extras (listen-host only) — SI HP bar / survivor model swap
@@ -8367,6 +8365,7 @@ static void MainUiAfterPaint(int mode) {
 	SurfFillFlush();
 	SurfDrawColorInvalidate();
 }
+
 // ESC UI: all panel access, visibility writes and native commands stay on Paint.
 // Only a visible GameUI opening discovers panels (192 nodes / 6 levels).
 // Native ownership lives in skeeto_escui_native.h; no Paint file IO/entity work.
@@ -9280,8 +9279,6 @@ void MainUiHubCaptureLive(int result) {
 	const auto& score = ChapStatsScoreWeights();
 	const int weights[]={score.ci,score.smoker,score.boomer,score.hunter,score.spitter,score.jockey,score.charger,score.tank,score.witch,score.hsMul,score.pinned,score.incap,score.death,score.revive,score.defib,score.heal,score.rescue,score.meleeSi,score.skeet,score.meleeSkeet,score.crownMelee,score.tongueCut,score.chargerLevel,score.ffDmgMul,-1,score.tankDmgPer100,score.witchDmgPer100};
  static_assert(_countof(weights)==kCsStatN);memcpy(row.weights,weights,sizeof(weights));
- // Squad rows: every present survivor (bots included), sorted by MVP key (score when scoring is on,
- // else CI+SI+Tank+Witch kills; ties: kills, then local player, then slot order). Top row is the MVP.
  struct Key{int idx,primary,kills,local;};Key keys[kCsRecMax];int keyN=0;
  for(int i=0;i<liveRecords.n&&i<kCsRecMax;++i){const ChapStatsRec& r=liveRecords.rec[i];if(!r.survivor||!r.present)continue;
   const int kills=ChapStatsKills(r)+r.st[kCsWitch];keys[keyN++]={i,row.scoreEnabled?ChapStatsScoreTotal(r):kills,kills,r.userid==localUid&&!r.bot};}
@@ -9291,7 +9288,7 @@ void MainUiHubCaptureLive(int result) {
   const wchar_t* name=r.display[0]?r.display:r.name;WideCharToMultiByte(CP_UTF8,0,name,-1,out.name,sizeof(out.name),nullptr,nullptr);out.name[sizeof(out.name)-1]=0;
   out.userid=r.userid;out.bot=r.bot?1:0;out.local=(r.userid==localUid&&!r.bot)?1:0;out.score=row.scoreEnabled?keys[m].primary:0;
   memcpy(out.stats,r.st,sizeof(r.st));memcpy(out.headshots,r.hsKill,sizeof(r.hsKill));}
- if(row.mateCount&&keys[0].primary>0)row.mates[0].mvp=1; // nothing scored: no MVP badge
+ if(row.mateCount&&keys[0].primary>0)row.mates[0].mvp=1;
  strncpy_s(row.map,g_elimLastMap,_TRUNCATE);strncpy_s(row.version,SKEETO_VERSION,_TRUNCATE);
  WideCharToMultiByte(CP_UTF8,0,own->name,-1,row.player,sizeof(row.player),nullptr,nullptr);
  wchar_t campaign[64]{},chapter[64]{};MapHudCopyDisplayNames(row.map,campaign,64,chapter,64);
@@ -10536,250 +10533,6 @@ void FxHpCsEnsure() {
 }
 
 
-static constexpr int kAlarmCarCap = 16;
-static constexpr int kAlarmCarKind = 8;
-static CampaignOutlineSlot g_alarmCarSlots[kAlarmCarCap];
-static int g_alarmCarGlassHandle[kAlarmCarCap]{}; // paired glass; used when m_bDisabled is absent
-static int g_alarmCarOwned = 0;
-static ClientClass* g_alarmCarDynClass = nullptr;
-static int g_alarmCarDisabledOff = -1;
-static int g_alarmCarMoveParentOff = -1;
-static bool g_alarmCarResolved = false;
-static DWORD g_alarmCarNextAt = 0;
-static int g_alarmCarCursor = 33;
-static unsigned g_alarmCarSeenEpoch = 0;
-
-void AlarmCarGlowClear(bool restore) {
-	for (int i = 0; i < kAlarmCarCap; ++i) {
-		auto& slot = g_alarmCarSlots[i];
-		if (!slot.handle) { g_alarmCarGlassHandle[i] = 0; continue; }
-		if (restore) CampaignOutlineRestore(slot);
-		else { CampaignOutlineForgetSlot(slot); }
-		g_alarmCarGlassHandle[i] = 0;
-	}
-	g_alarmCarOwned = 0;
-}
-
-static bool AlarmCarGlowPathHas(const char* path, const char* needle) {
-	if (!path || !needle || !needle[0]) return false;
-	for (const char* p = path; *p; ++p) {
-		const char* a = p;
-		const char* b = needle;
-		while (*a && *b) {
-			char ca = *a, cb = *b;
-			if (ca >= 'A' && ca <= 'Z') ca = (char)(ca - 'A' + 'a');
-			if (cb >= 'A' && cb <= 'Z') cb = (char)(cb - 'A' + 'a');
-			if (ca != cb) break;
-			++a; ++b;
-		}
-		if (!*b) return true;
-	}
-	return false;
-}
-
-// Valve ships a dedicated glass model for armed prop_car_alarm only:
-// models/props_vehicles/cara_95sedan_glass_alarm.mdl (ordinary cars use *_glass.mdl).
-// After the alarm fires the glass returns to the non-alarm model — same cue the
-// workshop "glow glass" material replace relies on.
-static bool AlarmCarGlowIsAlarmGlass(const char* path) {
-	return AlarmCarGlowPathHas(path, "glass_alarm");
-}
-
-static bool AlarmCarGlowResolve() {
-	if (g_alarmCarResolved) return !g_alarmCarGlowRejected;
-	g_alarmCarResolved = true;
-	if (!CampaignOutlineResolve()) {
-		g_alarmCarGlowRejected = true;
-		return false;
-	}
-	void* client = GetIface("client.dll", "VClient016");
-	if (!client) { g_alarmCarGlowRejected = true; return false; }
-	using GetClasses = ClientClass*(__thiscall*)(void*);
-	auto fn = (GetClasses)VGet(client, 7);
-	if (!fn || !IsExec((void*)fn)) { g_alarmCarGlowRejected = true; return false; }
-	for (auto* cc = fn(client); cc; cc = cc->next) {
-		if (!cc->name || !cc->table) continue;
-		if (!g_alarmCarDynClass && !strcmp(cc->name, "CDynamicProp"))
-			g_alarmCarDynClass = cc;
-		if (!strcmp(cc->name, "CPhysicsProp")) {
-			g_alarmCarDisabledOff = FindOffset(cc->table, "m_bDisabled");
-		}
-		if (!strcmp(cc->name, "CBaseEntity") && g_alarmCarMoveParentOff < 0)
-			g_alarmCarMoveParentOff = FindOffset(cc->table, "moveparent");
-	}
-	g_alarmCarGlowApproxArmed = g_alarmCarDisabledOff < 0;
-	if (!g_alarmCarDynClass || g_alarmCarMoveParentOff < 0 || !CampaignOutlineCarClass()) {
-		g_alarmCarGlowRejected = true;
-		Log("alarm car glow: reject dyn=%p moveparent=%d phys=%p",
-			g_alarmCarDynClass, g_alarmCarMoveParentOff, CampaignOutlineCarClass());
-		return false;
-	}
-	Log("alarm car glow: ready disabledOff=%d approx=%d",
-		g_alarmCarDisabledOff, g_alarmCarGlowApproxArmed ? 1 : 0);
-	return true;
-}
-
-// Stock prop_car_alarm.vmf: OnCarAlarmStart disables glass_alarm and enables the
-// ordinary *_glass sibling. Client RecvTable has no car m_bDisabled; treat as
-// armed only while glass_alarm is still drawable, and clear as soon as the
-// ordinary glass sibling is shown (same cue the workshop glow-glass mod uses).
-static bool AlarmCarGlowGlassDrawable(void* glass) {
-	if (!glass) return false;
-	if (g_offEffects >= 0) {
-		int effects = 0;
-		if (!EntRead(glass, g_offEffects, &effects)) return false;
-		if (effects & kEfNoDraw) return false;
-	}
-	if (g_offRenderMode >= 0) {
-		unsigned char mode = 0;
-		if (EntRead(glass, g_offRenderMode, &mode) && mode == (unsigned char)kRenderNone)
-			return false;
-	}
-	if (g_offClrRender >= 0) {
-		unsigned int rgba = 0;
-		if (EntRead(glass, g_offClrRender, &rgba) && ((rgba >> 24) & 0xff) == 0)
-			return false;
-	}
-	return true;
-}
-
-static bool AlarmCarGlowIsOrdinaryCarGlass(const char* path) {
-	return AlarmCarGlowPathHas(path, "props_vehicles")
-		&& AlarmCarGlowPathHas(path, "glass")
-		&& !AlarmCarGlowIsAlarmGlass(path);
-}
-
-static bool AlarmCarGlowGlassStillArmed(int glassHandle, int carHandle) {
-	if (!glassHandle) return false;
-	void* glass = EntFromHandle(glassHandle);
-	if (!AlarmCarGlowGlassDrawable(glass)) return false;
-	int parentHandle = 0;
-	if (!EntRead(glass, g_alarmCarMoveParentOff, &parentHandle) || parentHandle != carHandle)
-		return false;
-	short model = 0;
-	if (g_offModelIndex < 0 || !EntRead(glass, g_offModelIndex, &model)) return false;
-	return AlarmCarGlowIsAlarmGlass(TeamHudModelNameInner(model & 0xffff, true));
-}
-
-static int AlarmCarGlowOwnedSlotForCar(int carHandle) {
-	if (!carHandle) return -1;
-	for (int i = 0; i < kAlarmCarCap; ++i)
-		if (g_alarmCarSlots[i].handle == carHandle) return i;
-	return -1;
-}
-
-static void AlarmCarGlowDropSlot(int idx) {
-	if (idx < 0 || idx >= kAlarmCarCap || !g_alarmCarSlots[idx].handle) return;
-	CampaignOutlineRestore(g_alarmCarSlots[idx]);
-	g_alarmCarGlassHandle[idx] = 0;
-	if (g_alarmCarOwned > 0) --g_alarmCarOwned;
-}
-
-static void AlarmCarGlowPump() {
-	if (!g_optAlarmCarGlow) {
-		if (g_alarmCarOwned) AlarmCarGlowClear(true);
-		return;
-	}
-	const unsigned epoch = g_campaignMapEpoch.load(std::memory_order_relaxed);
-	if (g_alarmCarSeenEpoch != epoch) {
-		AlarmCarGlowClear(false);
-		g_alarmCarSeenEpoch = epoch;
-		g_alarmCarCursor = 33;
-		g_alarmCarNextAt = 0;
-	}
-	if (!g_engine || !EngInGame()) {
-		if (g_alarmCarOwned) AlarmCarGlowClear(false);
-		return;
-	}
-	const DWORD now = GetTickCount();
-	if (g_alarmCarNextAt && (LONG)(now - g_alarmCarNextAt) < 0) return;
-	g_alarmCarNextAt = now + 200;
-	if (!HandleLookupUsable()) return;
-	void* local = EntGet(EngLocal());
-	int team = 0;
-	uint8_t life = 1;
-	const bool loading = EngDrawingLoading();
-	const bool playing = SkeetoFeaturesOn() && !loading && !g_hudPostMissionQuiet
-		&& !g_optPauseSampling
-		&& EntRead(local, g_offTeam, &team) && team == 2
-		&& EntRead(local, g_offLifeState, &life) && life == 0;
-	if (!playing) {
-		if (g_alarmCarOwned) AlarmCarGlowClear(!loading);
-		return;
-	}
-	if (!AlarmCarGlowResolve()) return;
-	const int color = (int)AcidOutlineColorRgb(g_optAlarmCarGlowColor);
-	const int range = AlarmCarGlowNormRange(g_optAlarmCarGlowRange);
-	g_alarmCarGlowApproxArmed = true; // car m_bDisabled is not on the client RecvTable
-	for (int i = 0; i < kAlarmCarCap; ++i) {
-		auto& slot = g_alarmCarSlots[i];
-		if (!slot.handle) continue;
-		void* entity = EntFromHandle(slot.handle);
-		int current[4]{};
-		bool keep = false;
-		if (entity && EntReadBlock(entity, CampaignOutlineGlowTypeOffset(), current, sizeof(current))) {
-			const bool stillOurs = current[3] == slot.written[3] || current[0] == slot.written[0];
-			const bool released = current[0] == slot.before[0] && current[3] == slot.before[3];
-			if ((stillOurs || released)
-				&& AlarmCarGlowGlassStillArmed(g_alarmCarGlassHandle[i], slot.handle)) {
-				keep = true;
-				if (current[1] != range)
-					EntWrite(entity, CampaignOutlineGlowTypeOffset() + 4, range);
-				if (current[2] != 0)
-					EntWrite(entity, CampaignOutlineGlowTypeOffset() + 8, 0);
-				if (current[3] != color)
-					CampaignOutlineWriteColor(entity, color);
-				if (current[0] != 3)
-					CampaignOutlineInvokeSetGlowType((uint8_t*)entity + CampaignOutlineGlowOffset(), 3);
-				slot.written[0] = 3;
-				slot.written[1] = range;
-				slot.written[2] = 0;
-				slot.written[3] = color;
-			}
-		}
-		if (!keep) AlarmCarGlowDropSlot(i);
-	}
-	const int highest = EntHighestIndex();
-	const int hi = highest < 2047 ? highest : 2047;
-	for (int n = 0; n < 128 && hi >= 33; ++n) {
-		if (g_alarmCarCursor > hi) g_alarmCarCursor = 33;
-		const int index = g_alarmCarCursor++;
-		if (EntClientClass(index) != g_alarmCarDynClass) continue;
-		void* glass = EntGet(index);
-		if (!glass || !AlarmCarGlowGlassDrawable(glass)) continue;
-		short model = 0;
-		if (g_offModelIndex < 0 || !EntRead(glass, g_offModelIndex, &model)) continue;
-		const char* path = TeamHudModelNameInner(model & 0xffff, true);
-		int parentHandle = 0;
-		if (!EntRead(glass, g_alarmCarMoveParentOff, &parentHandle) || !parentHandle) continue;
-		// Official instance enables ordinary glass the moment the alarm starts.
-		if (AlarmCarGlowIsOrdinaryCarGlass(path)) {
-			void* parentCar = EntFromHandle(parentHandle);
-			const int carHandle = parentCar ? CampaignOutlineHandle(parentCar) : 0;
-			const int owned = AlarmCarGlowOwnedSlotForCar(carHandle ? carHandle : parentHandle);
-			if (owned >= 0) AlarmCarGlowDropSlot(owned);
-			continue;
-		}
-		if (!AlarmCarGlowIsAlarmGlass(path)) continue;
-		void* car = EntFromHandle(parentHandle);
-		const int carIdx = EntIndexFromHandle(parentHandle);
-		if (!car || carIdx <= 0 || EntClientClass(carIdx) != CampaignOutlineCarClass()) continue;
-		const int handle = CampaignOutlineHandle(car);
-		if (!handle) continue;
-		const int glassHandle = CampaignOutlineHandle(glass);
-		int freeIdx = -1;
-		bool owned = false;
-		for (int i = 0; i < kAlarmCarCap; ++i) {
-			if (g_alarmCarSlots[i].handle == handle) { owned = true; break; }
-			if (!g_alarmCarSlots[i].handle && freeIdx < 0) freeIdx = i;
-		}
-		if (owned || freeIdx < 0) continue;
-		if (!CampaignOutlineAcquire(g_alarmCarSlots[freeIdx], car, handle, kAlarmCarKind, color, range))
-			continue;
-		g_alarmCarGlassHandle[freeIdx] = glassHandle;
-		++g_alarmCarOwned;
-	}
-}
 
 
 
@@ -10820,433 +10573,6 @@ bool IsWitchClass(const char* name) {
 	return !_stricmp(name, "Witch") || !_stricmp(name, "C_Witch");
 }
 
-enum class WModelScaleKind : unsigned char { None, Si, Common };
-
-static bool WModelScaleIsDedicatedSiClass(const char* name) {
-	if (!name || !name[0]) return false;
-	static const char* kNames[] = {
-		"Tank", "Boomer", "Hunter", "Smoker", "Jockey", "Charger", "Spitter",
-		"C_Tank", "C_Boomer", "C_Hunter", "C_Smoker", "C_Jockey", "C_Charger", "C_Spitter",
-		"CTank", "CBoomer", "CHunter", "CSmoker", "CJockey", "CCharger", "CSpitter",
-	};
-	for (const char* n : kNames) {
-		if (!_stricmp(name, n)) return true;
-	}
-	return false;
-}
-
-// AI SI / commons / witch: bone Build path. Never TerrorPlayer / ViewModel.
-static bool WModelScaleIsBoneClass(const char* cn) {
-	if (!cn || !cn[0] || strstr(cn, "ViewModel")) return false;
-	if (strstr(cn, "TerrorPlayer") || strstr(cn, "CSPlayer")) return false;
-	if (IsWitchClass(cn) || IsCommonInfectedClass(cn)) return true;
-	return WModelScaleIsDedicatedSiClass(cn);
-}
-
-static WModelScaleKind WModelScaleClassify(int idx, void* ent) {
-	const char* cn = EntNetClassName(idx);
-	if (!cn || !cn[0]) return WModelScaleKind::None;
-	if (strstr(cn, "ViewModel")) return WModelScaleKind::None;
-	if (IsWitchClass(cn)) return WModelScaleKind::Si;
-	if (IsCommonInfectedClass(cn)) return WModelScaleKind::Common;
-	if (WModelScaleIsDedicatedSiClass(cn)) return WModelScaleKind::Si;
-	// Player SI only (team 3). Survivors are intentionally unsupported.
-	if (!ClientUxIsPlayerPawnClass(cn)) return WModelScaleKind::None;
-	if (g_offTeam < 0 || g_offTeam > 0x4000) return WModelScaleKind::None;
-	int team = 0;
-	if (!EntRead(ent, g_offTeam, &team)) return WModelScaleKind::None;
-	if (team == 3) return WModelScaleKind::Si;
-	return WModelScaleKind::None;
-}
-
-static float WModelScaleForKind(WModelScaleKind kind) {
-	switch (kind) {
-	case WModelScaleKind::Si: return g_optWModelScaleSi;
-	case WModelScaleKind::Common: return g_optWModelScaleCommon;
-	default: return 1.f;
-	}
-}
-
-// SI/common only. No survivor scale, no collision writes.
- // - AI SI / commons / witch: BuildTransformations bone scale, field forced to 1
- //   (avoids custom-model field stretch; never hooks TerrorPlayer/ViewModel).
- // - Player SI (TerrorPlayer team 3): field + RecvProxy only.
-static constexpr int kWmsMaxProps = 12;
-static constexpr int kWmsBuildVmt = 175;
-static constexpr int kWmsMaxBuildHooks = 16;
-using WModelBuildFn = void(__thiscall*)(void*, void*, void*, void*, const float*, int, void*);
-
-struct WmsScaleProp {
-	uint8_t* prop = nullptr;
-	RecvVarProxyFn original = nullptr;
-};
-struct WmsBuildHook {
-	void** slot = nullptr;
-	WModelBuildFn original = nullptr;
-};
-static WmsScaleProp g_wmsProps[kWmsMaxProps];
-static int g_wmsPropN = 0;
-static bool g_wmsProxyFailed = false;
-static bool g_wmsProxyArmed = false;
-static WmsBuildHook g_wmsBuildHooks[kWmsMaxBuildHooks];
-static int g_wmsBuildHookN = 0;
-static bool g_wmsBuildFailed = false;
-static bool g_wmsWasActive = false;
-static bool g_wmsHadNonDefault = false;
-static bool g_wmsNeedCommonRestore = false;
-static int g_wmsCommonCursor = 1;
-static bool g_wmsLoggedOnce = false;
-static float g_wmsDesiredScale[2048];
-static uint8_t g_wmsManaged[2048]; // 0 none, 1 field (player SI), 2 bone (AI SI/common)
-
-static void WModelScaleClearManaged() {
-	memset(g_wmsManaged, 0, sizeof(g_wmsManaged));
-	for (int i = 0; i < 2048; ++i) g_wmsDesiredScale[i] = 1.f;
-}
-
-static void HookedModelScaleProxy(const void* data, void* entity, void* out) {
-	const auto* value = static_cast<const RecvProxyDataPod*>(data);
-	RecvVarProxyFn original = nullptr;
-	for (int i = 0; i < g_wmsPropN; ++i) {
-		if (g_wmsProps[i].prop == value->recvProp) {
-			original = g_wmsProps[i].original;
-			break;
-		}
-	}
-	if (!original) {
-		skmem::NoteFault((uintptr_t)_ReturnAddress());
-		return;
-	}
-	original(data, entity, out);
-	if (!g_wmsProxyArmed || !g_optWModelScale) return;
-	const int id = value->objectId;
-	if (id < 1 || id >= 2048 || !g_wmsManaged[id]) return;
-	if (g_wmsManaged[id] == 2) {
-		*static_cast<float*>(out) = 1.f;
-		return;
-	}
-	const float want = g_wmsDesiredScale[id];
-	if (!(want == want)) return;
-	*static_cast<float*>(out) = want;
-}
-
-static bool WModelScaleHookProp(uint8_t* prop) {
-	if (!prop || g_wmsPropN >= kWmsMaxProps) return false;
-	for (int i = 0; i < g_wmsPropN; ++i)
-		if (g_wmsProps[i].prop == prop) return true;
-	auto* slot = reinterpret_cast<RecvVarProxyFn*>(prop + 0x20);
-	if (!IsExec((void*)*slot)) return false;
-	if (*slot == &HookedModelScaleProxy) return true;
-	g_wmsProps[g_wmsPropN].prop = prop;
-	g_wmsProps[g_wmsPropN].original = *slot;
-	*slot = &HookedModelScaleProxy;
-	++g_wmsPropN;
-	return true;
-}
-
-static void WModelScaleEnsureProxies() {
-	if (g_wmsProxyFailed || g_wmsPropN > 0) return;
-	void* bc = GetIface("client.dll", "VClient016");
-	if (!bc) { g_wmsProxyFailed = true; return; }
-	using Fn = ClientClass*(__thiscall*)(void*);
-	auto getList = (Fn)VGet(bc, 7);
-	if (!getList || !IsExec((void*)getList)) { g_wmsProxyFailed = true; return; }
-	int hooked = 0;
-	for (auto* cc = getList(bc); cc; cc = cc->next) {
-		if (!cc->name || !cc->table) continue;
-		if (strstr(cc->name, "ViewModel")) continue;
-		const bool want = !strcmp(cc->name, "CTerrorPlayer") || !strcmp(cc->name, "C_TerrorPlayer")
-			|| !strcmp(cc->name, "Infected") || !strcmp(cc->name, "C_Infected")
-			|| !strcmp(cc->name, "Witch") || !strcmp(cc->name, "C_Witch")
-			|| WModelScaleIsDedicatedSiClass(cc->name);
-		if (!want) continue;
-		uint8_t* prop = FindRecvProp(cc->table, "m_flModelScale");
-		if (!prop) continue;
-		if (WModelScaleHookProp(prop)) ++hooked;
-	}
-	if (!hooked) g_wmsProxyFailed = true;
-	else Log("wmodel_scale: hooked m_flModelScale recv on %d props", g_wmsPropN);
-}
-
-static void WModelScaleRemoveProxies() {
-	g_wmsProxyArmed = false;
-	for (int i = 0; i < g_wmsPropN; ++i) {
-		auto* slot = reinterpret_cast<RecvVarProxyFn*>(g_wmsProps[i].prop + 0x20);
-		if (*slot == &HookedModelScaleProxy)
-			*slot = g_wmsProps[i].original;
-		g_wmsProps[i] = {};
-	}
-	g_wmsPropN = 0;
-}
-
-static void __fastcall Hooked_WModelBuild(void* self, void* edx, void* header,
-	void* positions, void* rotations, const float* root, int mask, void* computed);
-
-static WModelBuildFn WModelScaleFindBuildOriginal(void* self) {
-	void** table = nullptr;
-	if (self && EntRead(self, 0, &table) && table) {
-		void** slot = table + kWmsBuildVmt;
-		for (int i = 0; i < g_wmsBuildHookN; ++i) {
-			if (g_wmsBuildHooks[i].slot == slot && g_wmsBuildHooks[i].original)
-				return g_wmsBuildHooks[i].original;
-		}
-	}
-	// Slot list drift: only reuse an upstream that still has our hook installed.
-	for (int i = 0; i < g_wmsBuildHookN; ++i) {
-		if (!g_wmsBuildHooks[i].slot || !g_wmsBuildHooks[i].original) continue;
-		void* cur = nullptr;
-		if (skmem::Copy(&cur, g_wmsBuildHooks[i].slot, sizeof(cur))
-			&& cur == (void*)&Hooked_WModelBuild)
-			return g_wmsBuildHooks[i].original;
-	}
-	// Last resort only when every installed original is the same function.
-	if (g_wmsBuildHookN > 0 && g_wmsBuildHooks[0].original) {
-		WModelBuildFn shared = g_wmsBuildHooks[0].original;
-		for (int i = 1; i < g_wmsBuildHookN; ++i) {
-			if (g_wmsBuildHooks[i].original != shared)
-				return nullptr;
-		}
-		return shared;
-	}
-	return nullptr;
-}
-
-// Build hot path: resolve index without IsExec/VirtualQuery. Entity already entered
-// BuildTransformations, so trust vtable[2] GetRefEHandle and confirm via EntGet.
-static int WModelScaleIndexOf(void* ent) {
-	if (!ent) return -1;
-	void** vt = nullptr;
-	if (!EntRead(ent, 0, &vt) || !vt) return -1;
-	using Fn = const unsigned long*(__thiscall*)(void*);
-	auto fn = (Fn)vt[2];
-	if (!fn) return -1;
-	const unsigned long* ph = nullptr;
-	__try { ph = fn(ent); }
-	__except (EXCEPTION_EXECUTE_HANDLER) { return -1; }
-	if (!ph) return -1;
-	unsigned long handle = 0;
-	if (!skmem::Copy(&handle, ph, sizeof(handle))) return -1;
-	const int idx = (int)(handle & 0xFFF);
-	if (idx >= 1 && idx < 2048 && EntGet(idx) == ent)
-		return idx;
-	return -1;
-}
-
-static void __fastcall Hooked_WModelBuild(void* self, void*, void* header,
-	void* positions, void* rotations, const float* root, int mask, void* computed) {
-	WModelBuildFn original = WModelScaleFindBuildOriginal(self);
-	if (!original) {
-		skmem::NoteFault((uintptr_t)_ReturnAddress());
-		return;
-	}
-	const bool featureOn = g_optWModelScale && g_wmsWasActive;
-	const int idx = featureOn ? WModelScaleIndexOf(self) : -1;
-	float want = 1.f;
-	bool bone = false;
-	if (idx >= 1 && idx < 2048 && g_wmsManaged[idx] == 2) {
-		want = g_wmsDesiredScale[idx];
-		bone = std::fabs(want - 1.f) > 0.0001f && (want == want);
-	}
-	// Keep field at 1 so engine Build does not stack with our post-build bone scale.
-	if (bone && g_offModelScale >= 0 && g_offModelScale <= 0x2000)
-		EntWrite(self, g_offModelScale, 1.f);
-	original(self, header, positions, rotations, root, mask, computed);
-	if (!bone) return;
-
-	void* raw = nullptr;
-	float (*matrices)[3][4] = nullptr;
-	unsigned* flags = nullptr;
-	int count = 0;
-	if (!EntRead(header, 0, &raw) || !EntRead(raw, 0x9c, &count) || count <= 0 || count > 128
-		|| !EntRead(header, 0x2c, &flags) || !EntRead(self, 0x6c0, &matrices))
-		return;
-	float bones[128][3][4];
-	unsigned boneFlags[128];
-	if (!skmem::Copy(bones, matrices, count * sizeof(bones[0]))
-		|| !skmem::Copy(boneFlags, flags, count * sizeof(boneFlags[0])))
-		return;
-	float origin[3]{};
-	const char* cn = EntNetClassName(idx);
-	const bool useCommonOrigin = cn && (IsWitchClass(cn) || IsCommonInfectedClass(cn))
-		&& g_offOriginCommon >= 0 && g_offOriginCommon <= 0x4000;
-	const int useOff = useCommonOrigin ? g_offOriginCommon : g_offOrigin;
-	if (useOff < 0 || useOff > 0x4000 || !EntReadBlock(self, useOff, origin, sizeof(origin)))
-		return;
-	skviewmodel::Vec pivot{origin[0], origin[1], origin[2]};
-	ViewModelScaleBones(bones, boneFlags, count, mask, pivot, want);
-	skmem::Copy(matrices, bones, count * sizeof(bones[0]));
-}
-
-static bool WModelScaleInstallBuildForEntity(void* ent, const char* cn) {
-	if (!ent || g_wmsBuildFailed || !WModelScaleIsBoneClass(cn)) return false;
-	void** table = nullptr;
-	if (!EntRead(ent, 0, &table) || !table) return false;
-	void** slot = table + kWmsBuildVmt;
-	if (ViewModelConflictsWithBuildSlot(slot, kWmsBuildVmt)) return false;
-	for (int i = 0; i < g_wmsBuildHookN; ++i)
-		if (g_wmsBuildHooks[i].slot == slot) return true;
-	if (g_wmsBuildHookN >= kWmsMaxBuildHooks) {
-		g_wmsBuildFailed = true;
-		return false;
-	}
-	void* upstream = nullptr;
-	if (!skmem::Copy(&upstream, slot, sizeof(upstream)) || !IsExec(upstream)) return false;
-	if (ViewModelUpstreamIsBuildHook(upstream)) return false;
-	if (!VtProtectWrite(slot, (void*)&Hooked_WModelBuild, nullptr)) {
-		g_wmsBuildFailed = true;
-		return false;
-	}
-	g_wmsBuildHooks[g_wmsBuildHookN].slot = slot;
-	g_wmsBuildHooks[g_wmsBuildHookN].original = (WModelBuildFn)upstream;
-	++g_wmsBuildHookN;
-	Log("wmodel_scale: hooked Build slot=%d hooks=%d class=%s", kWmsBuildVmt, g_wmsBuildHookN, cn);
-	return true;
-}
-
-static void WModelScaleRemoveBuildHooks() {
-	for (int i = 0; i < g_wmsBuildHookN; ++i) {
-		void** slot = g_wmsBuildHooks[i].slot;
-		if (!slot) continue;
-		void* current = nullptr;
-		if (skmem::Copy(&current, slot, sizeof(current)) && current == (void*)&Hooked_WModelBuild)
-			VtProtectWrite(slot, (void*)g_wmsBuildHooks[i].original, nullptr);
-		g_wmsBuildHooks[i] = {};
-	}
-	g_wmsBuildHookN = 0;
-	g_wmsBuildFailed = false;
-}
-
-static void WModelScaleWriteClientScale(void* ent, float scale) {
-	if (!ent || g_offModelScale < 0 || g_offModelScale > 0x2000) return;
-	float cur = 0.f;
-	if (EntRead(ent, g_offModelScale, &cur) && std::fabs(cur - scale) < 0.0001f) return;
-	EntWrite(ent, g_offModelScale, scale);
-}
-
-static void WModelScaleClearSlot(int idx) {
-	if (idx < 1 || idx >= 2048 || !g_wmsManaged[idx]) return;
-	void* ent = EntGet(idx);
-	if (ent && EntReadable(ent))
-		WModelScaleWriteClientScale(ent, 1.f);
-	g_wmsManaged[idx] = 0;
-	g_wmsDesiredScale[idx] = 1.f;
-}
-
-static void WModelScaleApplyOne(int idx, bool restore) {
-	void* ent = EntGet(idx);
-	if (!ent || !EntReadable(ent)) {
-		if (idx > 0 && idx < 2048) {
-			g_wmsManaged[idx] = 0;
-			g_wmsDesiredScale[idx] = 1.f;
-		}
-		return;
-	}
-	const char* cn = EntNetClassName(idx);
-	const WModelScaleKind kind = WModelScaleClassify(idx, ent);
-	if (kind == WModelScaleKind::None) {
-		// Slot reused as survivor/other: force field back so sticky SI scale cannot linger.
-		WModelScaleClearSlot(idx);
-		return;
-	}
-	const float scale = restore ? 1.f : WModelScaleClamp(WModelScaleForKind(kind));
-	if (!restore && std::fabs(scale - 1.f) < 0.0001f && kind == WModelScaleKind::Common && !g_wmsNeedCommonRestore)
-		return;
-
-	const bool bones = WModelScaleIsBoneClass(cn);
-	if (idx > 0 && idx < 2048) {
-		g_wmsDesiredScale[idx] = scale;
-		g_wmsManaged[idx] = restore ? 0 : (bones ? 2 : 1);
-	}
-	if (bones) {
-		WModelScaleWriteClientScale(ent, 1.f);
-		if (!restore && std::fabs(scale - 1.f) > 0.0001f)
-			WModelScaleInstallBuildForEntity(ent, cn);
-	} else {
-		WModelScaleWriteClientScale(ent, scale);
-	}
-}
-
-static void WModelScaleRestorePass() {
-	// Restore by historical managed slots first — Classify may already be survivor/None.
-	for (int i = 1; i < 2048; ++i)
-		WModelScaleClearSlot(i);
-	g_wmsCommonCursor = 1;
-	g_wmsNeedCommonRestore = false;
-	WModelScaleClearManaged();
-	WModelScaleRemoveBuildHooks();
-}
-
-static void WModelScaleGamePump() {
-	if (g_paintTid && GetCurrentThreadId() != g_paintTid) return;
-	const bool features = g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
-	const bool inGame = g_paintInGame.load(std::memory_order_relaxed);
-	const bool wanted = g_optWModelScale && features && inGame;
-
-	if (!wanted) {
-		if (g_wmsWasActive) {
-			g_wmsProxyArmed = false;
-			WModelScaleRestorePass();
-			g_wmsWasActive = false;
-			g_wmsHadNonDefault = false;
-		}
-		return;
-	}
-	if (g_offModelScale < 0 || g_offModelScale > 0x2000) return;
-
-	WModelScaleEnsureProxies();
-	g_wmsProxyArmed = (g_wmsPropN > 0);
-	g_wmsWasActive = true;
-
-	if (!g_wmsLoggedOnce) {
-		g_wmsLoggedOnce = true;
-		Log("wmodel_scale: si/common bone+field props=%d builds=%d si=%.2f common=%.2f",
-			g_wmsPropN, g_wmsBuildHookN, g_optWModelScaleSi, g_optWModelScaleCommon);
-	}
-
-	const bool siActive = std::fabs(g_optWModelScaleSi - 1.f) > 0.0001f;
-	const bool commonActive = std::fabs(g_optWModelScaleCommon - 1.f) > 0.0001f;
-	if (!siActive && !commonActive) {
-		if (g_wmsHadNonDefault || g_wmsNeedCommonRestore) {
-			WModelScaleRestorePass();
-			g_wmsHadNonDefault = false;
-		}
-		return;
-	}
-	g_wmsHadNonDefault = true;
-
-	// Player SI occupy 1..64; AI SI / commons are usually higher.
-	if (siActive) {
-		for (int i = 1; i <= 64; ++i)
-			WModelScaleApplyOne(i, false);
-	} else {
-		for (int i = 1; i <= 64; ++i)
-			WModelScaleClearSlot(i);
-	}
-
-	const bool scanHigh = commonActive || g_wmsNeedCommonRestore || siActive;
-	if (scanHigh) {
-		const int highest = EntHighestIndex();
-		const int maxIdx = (highest > 64 && highest < 2048) ? highest : 64;
-		constexpr int kBudget = 256;
-		int scanned = 0;
-		int i = g_wmsCommonCursor;
-		if (i < 65) i = 65;
-		while (scanned < kBudget && maxIdx >= 65) {
-			if (i > maxIdx) i = 65;
-			WModelScaleApplyOne(i, false);
-			++i;
-			++scanned;
-			if (i > maxIdx) {
-				i = 65;
-				if (g_wmsNeedCommonRestore && !commonActive)
-					g_wmsNeedCommonRestore = false;
-				break;
-			}
-		}
-		g_wmsCommonCursor = i;
-	}
-	if (commonActive) g_wmsNeedCommonRestore = true;
-}
 
 
 // SpotlightVision nest lives in skeeto_spotlight.cpp

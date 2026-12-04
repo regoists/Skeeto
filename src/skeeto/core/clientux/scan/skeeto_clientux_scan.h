@@ -38,5 +38,5 @@ int CampaignOutlineGlowOffset();
 int CampaignOutlineGlowTypeOffset();
 ClientClass* CampaignOutlineCarClass();
 
-void AlarmCarGlowClear(bool restore);
+#include "clientux/scan/skeeto_alarm_car_glow.h"
 void CampaignOutlineForgetSlot(CampaignOutlineSlot& slot);
