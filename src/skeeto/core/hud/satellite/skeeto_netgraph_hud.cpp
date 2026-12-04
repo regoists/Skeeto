@@ -10,7 +10,6 @@
 #include "menu/shell/skeeto_menu_pages.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/pages/skeeto_netgraph_hud_menu.h"
-#include "clientux/system/skeeto_no_corpse.h"
 #include <Windows.h>
 #include <atomic>
 #include <cstdio>
@@ -53,6 +52,37 @@ void NetGraphHudClearSample() {
 	g_netGraphHudHaveNet = false;
 	g_netGraphHudHaveRemote = false;
 	g_netGraphHudSampleAt = 0;
+}
+
+// Owns vanilla net_graph pin/restore. Callers only pass enable; no shared bus fields.
+static bool g_netGraphHudVanillaPinned = false;
+static bool g_netGraphHudVanillaHaveSnap = false;
+static int g_netGraphHudVanillaSnap = 0;
+
+void NetGraphHudApplyVanilla(bool enable) {
+	if (!g_cvar) return;
+	void* var = CvarFind("net_graph");
+	if (!var) return;
+	if (enable) {
+		if (!g_netGraphHudVanillaPinned) {
+			int n = 0;
+			if (CvarReadPair(var, &n, nullptr)) {
+				g_netGraphHudVanillaSnap = n;
+				g_netGraphHudVanillaHaveSnap = true;
+			}
+		}
+		int n = 0;
+		float f = 0.f;
+		if (!CvarReadPair(var, &n, &f) || n != 0)
+			CvarSetInt("net_graph", 0);
+		g_netGraphHudVanillaPinned = true;
+		return;
+	}
+	if (!g_netGraphHudVanillaPinned) return;
+	CvarSetInt("net_graph",
+		g_netGraphHudVanillaHaveSnap ? g_netGraphHudVanillaSnap : 0);
+	g_netGraphHudVanillaPinned = false;
+	g_netGraphHudVanillaHaveSnap = false;
 }
 
 void NetGraphHudNudgeScreen(int dx, int dy) {

@@ -30,4 +30,3 @@ void NoCorpseSettingsLoadBegin();
 bool NoCorpseHadDissolveCiKey();
 void DissCiHurtNote(int ent, void* ptr);
 void ClientPerfPump();
-void NetGraphHudApplyVanilla(bool enable);

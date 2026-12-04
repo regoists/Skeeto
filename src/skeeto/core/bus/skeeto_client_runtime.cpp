@@ -1039,10 +1039,7 @@ unsigned long g_netGraphHudFontId = 0;
 int g_netGraphHudFontTall = 0;
 unsigned long g_netGraphHudFontSmId = 0;
 int g_netGraphHudFontSmTall = 0;
-// NetGraph sample cache → skeeto_netgraph_hud.cpp
-bool g_netGraphHudVanillaPinned = false;
-bool g_netGraphHudVanillaHaveSnap = false;
-int g_netGraphHudVanillaSnap = 0;
+// NetGraph vanilla pin/restore owned by skeeto_netgraph_hud.cpp (NetGraphHudApplyVanilla).
 // Client UX auto datacache clear; pump and HUD runtime in skeeto_memory_hud.cpp
 bool g_optClientAutoClearDatacache = false;
 // Active SI counters. Only enabled metrics trigger a bounded 1..32 player-slot
@@ -2147,7 +2144,8 @@ static void ResolveGameDir() {
 
 // =============================================================================
 // Settings IO — SaveSettings / LoadSettings / PumpDeferredSettings.
-// Forbidden inside IN_KeyEvent / EnginePaint detours. Debounced save only.
+// Do not call from IN_KeyEvent. Paint may run PumpDeferredSettings after HUD
+// batches (debounced); keep atomic file replace on the game/Paint thread.
 // GetTickCount compare: (LONG)(now - deadline) (wrap-safe).
 // =============================================================================
 void SaveSettings() {
@@ -4080,7 +4078,6 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		return;
 	}
 	CrashMark(kBcPaint);
-	PumpDeferredSettings();
 	PaintCacheLocalPawn();
 	CampaignOutlinePump(); // Native state owner: also release on UI-only/loading Paint.
 	InteractScanPump();
@@ -4126,8 +4123,8 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	IdleFlashlightPump();
 	IdleViewRestorePump();
 	IdlePersonRestorePump();
-	TpsAimPaintPump(); // Owns its optional command hook; disabled path performs no engine work.
-	FreeCamPaintPump(); // Wanted() owns enable; off path is teardown-only.
+	TpsAimPaintPump(); // Shared CreateMove with FreeCam; cold path skips EngDrawingLoading.
+	FreeCamPaintPump(); // Wanted() owns enable; off path is teardown-only (no scene probes).
 	FpbPaintPump(); // Wanted() owns enable; off path is teardown-only.
 	// Idle weapon-slot restore: no HUD, no scan. Must run before the in-game
 	// panel early-out so close/leave-game can drop the snapshot. Closed path
@@ -4404,6 +4401,10 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		HudOverlayFrameCommit(allowOverlay);
 	}
 	MemoryDatacachePump();
+	// Debounced settings commit after HUD/paint batches on this thread — avoids
+	// blocking the pre-draw path when a menu dirty edge fires. Still Paint-owned
+	// (atomic file replace); not moved to a worker.
+	PumpDeferredSettings();
 }
 
 static void __fastcall Hooked_BackgroundEarlyEnginePaint(void* ecx, void* edx, int mode) {

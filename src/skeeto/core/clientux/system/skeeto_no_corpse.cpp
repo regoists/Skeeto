@@ -673,32 +673,6 @@ void ClientUxApplyDirectorHud(bool force) {
 	}
 }
 
-void NetGraphHudApplyVanilla(bool enable) {
-	if (!g_cvar) return;
-	void* var = CvarFind("net_graph");
-	if (!var) return;
-	if (enable) {
-		if (!g_netGraphHudVanillaPinned) {
-			int n = 0;
-			if (CvarReadPair(var, &n, nullptr)) {
-				g_netGraphHudVanillaSnap = n;
-				g_netGraphHudVanillaHaveSnap = true;
-			}
-		}
-		int n = 0;
-		float f = 0.f;
-		if (!CvarReadPair(var, &n, &f) || n != 0)
-			CvarSetInt("net_graph", 0);
-		g_netGraphHudVanillaPinned = true;
-		return;
-	}
-	if (!g_netGraphHudVanillaPinned) return;
-	CvarSetInt("net_graph",
-		g_netGraphHudVanillaHaveSnap ? g_netGraphHudVanillaSnap : 0);
-	g_netGraphHudVanillaPinned = false;
-	g_netGraphHudVanillaHaveSnap = false;
-}
-
 // Black Mesa View Tilt is consumed by client.dll even though sv_rollangle is
 // FCVAR_REPLICATED. Numeric writes use the existing local ConVar poke path; no
 // command is sent to a remote server. A 1 Hz readback repairs later replication.

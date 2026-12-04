@@ -495,13 +495,28 @@ void TpsAimPaintPump() {
 	if (GetCurrentThreadId()!=g_paintTid) return;
 	const bool report=g_tpsAimReportRequested.exchange(false,std::memory_order_acq_rel);
 	bool centerVisible=false;
-	const bool moveWanted=ClientModeMoveWanted();
-	const bool loading=EngDrawingLoading()
-		|| g_mapEnterGameThreadResetPending.load(std::memory_order_acquire);
-	if (!moveWanted || loading) {
+	// Shared CreateMove with FreeCam: when neither consumer wants the mode, tear down
+	// only — no EngDrawingLoading / ClientMode probes on the cold path.
+	if (!ClientModeMoveWanted()) {
 		if (g_tpsAimHooked || g_tpsAimPose.valid) TpsAimUnhook();
 		g_tpsAimEventUser.store(0,std::memory_order_release); g_tpsAimUserAt=0;
-		g_tpsAimState=loading && moveWanted ? TpsAimState::Waiting : TpsAimState::Off;
+		g_tpsAimState=TpsAimState::Off;
+		g_tpsAimCenterVisible.store(false,std::memory_order_release);
+		if (report) {
+			char line[320]; snprintf(line,sizeof(line),"[Skeeto TPS] enabled=%d hook=%d state=%d camera=%d commands=%u corrected=%u traces=%u paint_tid=%u input_tid=%u foreign=%u offsets=%d/%d/%d/%d",
+				g_optClientTpsAim?1:0,g_tpsAimHooked?1:0,(int)g_tpsAimState,g_tpsAimPose.valid?1:0,
+				g_tpsAimCommands,g_tpsAimApplied,g_tpsAimTraces,(unsigned)g_paintTid,
+				g_tpsAimInputThread.load(std::memory_order_relaxed),g_tpsAimForeignCalls.load(std::memory_order_relaxed),
+				g_offTpsMoveType,g_offTpsWaterLevel,g_offTpsMountedGun,g_offTpsMountedWeapon); ConEcho(line);
+		}
+		return;
+	}
+	const bool loading=EngDrawingLoading()
+		|| g_mapEnterGameThreadResetPending.load(std::memory_order_acquire);
+	if (loading) {
+		if (g_tpsAimHooked || g_tpsAimPose.valid) TpsAimUnhook();
+		g_tpsAimEventUser.store(0,std::memory_order_release); g_tpsAimUserAt=0;
+		g_tpsAimState=TpsAimState::Waiting;
 	} else {
 		if (g_tpsAimResetRequested.exchange(false,std::memory_order_acq_rel)) TpsAimClear();
 		const DWORD now=GetTickCount();

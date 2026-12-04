@@ -742,16 +742,7 @@ static bool FreeCamResolveVm() {
 void FreeCamPaintPump() {
 	if (GetCurrentThreadId() != g_paintTid) return;
 	const bool wanted = FreeCamWanted();
-	const bool inScene = FreeCamSceneReady();
-	const bool shouldPause = g_menuVisible || EngGameUiVisible() || !inScene;
-	if (wanted && g_freeCamPaused != shouldPause) {
-		g_freeCamPaused = shouldPause;
-		if (shouldPause) FreeCamHaltMotion();
-	}
-	// Flight must not survive disconnect / loading / map-enter. Leaving it armed
-	// rewrites the next session's CViewSetup with the previous map's free-cam pose.
-	if (!inScene && (g_freeCamFlying || g_freeCamDrawOpen || g_freeCam.ready || g_freeCamHaveAim))
-		FreeCamEndSession();
+	// Off path: teardown only. Do not call EngInGame / EngDrawingLoading while idle.
 	if (!wanted) {
 		if (g_freeCamFlying || g_freeCamDrawOpen || g_freeCam.ready || g_freeCamHaveAim
 			|| g_freeCamViewHooked || g_freeCamVmHooked) {
@@ -759,9 +750,20 @@ void FreeCamPaintPump() {
 			FreeCamUnhookView();
 			FreeCamUnhookVm();
 		}
+		g_freeCamPaused = false;
 		g_freeCamState = FreeCamState::Off;
 		return;
 	}
+	const bool inScene = FreeCamSceneReady();
+	const bool shouldPause = g_menuVisible || EngGameUiVisible() || !inScene;
+	if (g_freeCamPaused != shouldPause) {
+		g_freeCamPaused = shouldPause;
+		if (shouldPause) FreeCamHaltMotion();
+	}
+	// Flight must not survive disconnect / loading / map-enter. Leaving it armed
+	// rewrites the next session's CViewSetup with the previous map's free-cam pose.
+	if (!inScene && (g_freeCamFlying || g_freeCamDrawOpen || g_freeCam.ready || g_freeCamHaveAim))
+		FreeCamEndSession();
 	if (g_freeCamState == FreeCamState::Unsupported || g_freeCamState == FreeCamState::Conflict) return;
 	if (!inScene) {
 		if (g_freeCamViewHooked) g_freeCamState = FreeCamState::Idle;
