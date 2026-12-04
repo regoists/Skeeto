@@ -279,6 +279,11 @@ void StaggerHudPaint() {
 	StaggerHudDrawHourglass(x0 + widgetW / 2, y0, widgetW, widgetH, frac, seconds, 235);
 }
 
+void StaggerHudSettingsResetDefaults() {
+	g_optStaggerHud = false;
+	g_staggerHudStyle = 0;
+}
+
 static void StaggerHudSettingsSave(FILE* f) {
 	if (!f) return;
 	fprintf(f, "staggerhud=%d\n", g_optStaggerHud ? 1 : 0);

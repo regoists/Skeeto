@@ -1,6 +1,7 @@
 #include "settings/skeeto_client_visual_settings.h"
 
 #include "settings/skeeto_settings_registry.h"
+#include "clientux/system/skeeto_bot_names.h"
 
 #include <cstring>
 
@@ -92,6 +93,38 @@ bool ClientDmgNumCycleSize(int dir) {
 }
 
 static bool g_clientVisualDirectorHudLoaded = false;
+
+void ClientVisualSettingsResetDefaults() {
+	g_optClientBotNames = false;
+	memset(g_clientBotNames, 0, sizeof(g_clientBotNames));
+	memset(g_clientBotNamesUtf8, 0, sizeof(g_clientBotNamesUtf8));
+	BotNameResetLocalizationCaches();
+	g_optClientInfectedHp = false;
+	g_optClientInfectedHpCompact = false;
+	g_optClientDmgNum = false;
+	g_optClientDmgNumSize = 24;
+	g_optClientDmgCritThresh = 3;
+	g_optClientDmgCritThresh2 = 2;
+	g_optClientDirectorHud = false;
+	g_optClientForceFog = false;
+	g_optClientForceFarZ = false;
+	g_optClientForceMeleeSwing = false;
+	g_optClientForceFlashlight = false;
+	g_optClientDisableWeather = false;
+	g_optClientFullbright = false;
+	g_optClientDisableFirstPersonTracers = false;
+	g_optClientNoGroundCorpses = false;
+	g_optClientNoModelDecals = false;
+	g_optClientDisableColorCorrection = false;
+	g_optClientDisableColorCorrectionEntities = false;
+	g_optSpotlightVision = false;
+	g_spotlightBrightnessPct = 115;
+	g_spotlightRadius = 350;
+	g_spotlightColorR = 235;
+	g_spotlightColorG = 240;
+	g_spotlightColorB = 230;
+	g_spotlightMenuSel = 0;
+}
 
 void ClientVisualSettingsLoadBegin() {
 	g_clientVisualDirectorHudLoaded = false;

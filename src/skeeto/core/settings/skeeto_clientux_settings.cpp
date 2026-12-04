@@ -45,6 +45,38 @@ static constexpr const char* kClientBackItemCategoryKeys[(int)ClientBackItemCate
 	"client_hide_back_tongue",
 };
 
+void ClientUxSettingsResetDefaults() {
+	g_optBossHitActiveOnly = true;
+	g_optClientSilentSi = false;
+	g_optClientSilentSiProximity = true;
+	g_optClientSilentSiSource = 0;
+	g_optClientHideBackItems = false;
+	for (int i = 0; i < (int)ClientBackItemCategory::Count; ++i)
+		g_optClientBackItemHidden[i] = false;
+	g_clientFlashlightBrightnessQ = 1;
+	g_optClientSoundVolume = false;
+	g_optClientSoundVolStep = 1;
+	g_optClientGunfireVol = 100;
+	g_optClientWeaponHandlingVol = 100;
+	g_optClientMeleeVol = 100;
+	g_optClientChainsawVol = 100;
+	g_optClientFootstepVol = 100;
+	g_optClientSurvivorVoiceVol = 100;
+	g_optClientSpecialInfectedVol = 100;
+	g_optClientCommonInfectedVol = 100;
+	g_optClientTankVol = 100;
+	g_optClientWitchVol = 100;
+	g_optClientExplosionVol = 100;
+	g_optClientThrowableVol = 100;
+	g_optClientAmbientVol = 100;
+	g_optClientUiVol = 100;
+	g_optClientVehicleVol = 100;
+	g_optClientItemVol = 100;
+	g_optClientScriptCueVol = 100;
+	g_soundVolumeMenuSel = 0;
+	g_soundVolumeAuxSel = -1;
+}
+
 void ClientUxSettingsClampVolumes() {
 	int* values[] = {
 		&g_optClientGunfireVol, &g_optClientWeaponHandlingVol,

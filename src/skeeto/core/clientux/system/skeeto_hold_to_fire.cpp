@@ -17,6 +17,14 @@
 #include <cstring>
 #include <cstdint>
 
+void HoldSemiSettingsResetDefaults() {
+	g_optClientHoldSemiFire = false;
+	g_optClientHoldSemiAac = false;
+	g_holdSemiRate = kHoldSemiRateDefault;
+	g_optShotgunReloadPump = false;
+	g_optShotgunReloadAuto = false;
+}
+
 static constexpr int kHoldSemiRateCount = 6;
 static constexpr DWORD kHoldSemiRateBase[kHoldSemiRateCount] = { 50, 90, 130, 160, 200, 250 };
 static constexpr DWORD kHoldSemiRateSpan[kHoldSemiRateCount] = { 10, 20, 40, 40, 60, 50 };

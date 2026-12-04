@@ -287,6 +287,15 @@ const char* KillStreakSoundDisplayName() {
 	return (p && p[1]) ? p + 1 : g_killStreakSound;
 }
 
+void KillStreakSettingsResetDefaults() {
+	g_optKillStreakHud = false;
+	g_killStreakWindowSec = 8;
+	g_optKillStreakSound = false;
+	g_killStreakSound[0] = 0;
+	KillStreakHudResetPos();
+	KillStreakHudClear();
+}
+
 static void KillStreakSettingsSave(FILE* f) {
 	if (!f) return;
 	fprintf(f,

@@ -376,6 +376,11 @@ void DspLockPump() {
 }
 
 
+void DspLockSettingsResetDefaults() {
+	g_optClientDspLock = false;
+	g_optClientDspOff = false;
+}
+
 static void DspLockSettingsSave(FILE* f) {
 	if (!f) return;
 	fprintf(f, "client_dsp_lock=%d\n", g_optClientDspLock ? 1 : 0);

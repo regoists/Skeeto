@@ -4,4 +4,5 @@
 #endif
 #include <Windows.h>
 
+void RouteProgressSettingsResetDefaults();
 void RouteProgressHudPaint();

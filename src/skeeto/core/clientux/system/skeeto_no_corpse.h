@@ -26,6 +26,7 @@ bool ClientUxIsPlayerPawnClass(const char* name);
 bool DissSiWanted();
 bool DissCiWanted();
 bool DissAnyWanted();
+void NoCorpseSettingsResetDefaults();
 void NoCorpseSettingsLoadBegin();
 bool NoCorpseHadDissolveCiKey();
 void DissCiHurtNote(int ent, void* ptr);

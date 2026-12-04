@@ -1,6 +1,8 @@
 #include "settings/skeeto_listen_local_settings.h"
 
 #include "bus/skeeto_host.h"
+#include "clientux/listen/skeeto_listen_local.h"
+#include "clientux/listen/skeeto_listen_director.h"
 #include "settings/skeeto_settings_registry.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 
@@ -46,6 +48,44 @@ bool g_optLocalDebugExplosiveRadius = false;
 bool g_optLocalDebugTongue = false;
 bool g_optLocalDebugTankRock = false;
 bool g_optLocalDebugVomit = false;
+
+void ListenLocalSettingsResetDefaults() {
+	g_optNecolaAutoload = true;
+	g_optLocalTick = 0;
+	g_optLocalNb = 0;
+	g_optLocalAllow0Lerp = false;
+	g_optLocalLerp = -1;
+	g_optLocalIdleSolo = false;
+	g_optLocalIdleNoDelay = false;
+	g_optLocalAa = 10;
+	g_optLocalCharChange = false;
+	g_optLocalBug = false;
+	g_optLocalBugBox = true;
+	g_optLocalDirector = false;
+	g_optLocalNoFall = false;
+	g_optLocalMeleeScriptTiming = false;
+	g_optLocalPausable = false;
+	ListenLocalSettingsResetHooks();
+	g_localDirectorFont = 18;
+	g_localDirectorScale = 100;
+	LocalListenMenuResetDirectorFontId();
+	LocalDirectorResetPos();
+	g_optLocalDebugNoise = false;
+	g_optLocalDebugSpawnAreas = false;
+	g_optLocalDebugHitboxes = false;
+	g_optLocalDebugFootsteps = 0;
+	g_optLocalDebugInferno = false;
+	g_optLocalDebugChainsaw = false;
+	g_optLocalDebugShowSwings = false;
+	g_optLocalDebugExplosiveRadius = false;
+	g_optLocalDebugTongue = false;
+	g_optLocalDebugTankRock = false;
+	g_optLocalDebugVomit = false;
+	g_optLocalViewRoll = false;
+	g_optLocalViewRollAngle = 4;
+	g_optLocalViewRollSpeed = 200;
+	g_viewRollAdjSel = 0;
+}
 
 void ClampLocalViewRollAngle() {
 	if (g_optLocalViewRollAngle < 0) g_optLocalViewRollAngle = 0;

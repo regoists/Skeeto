@@ -56,6 +56,14 @@ void RouteProgressHudPaint() {
 }
 
 
+void RouteProgressSettingsResetDefaults() {
+	g_optRouteProgressHud = false;
+	g_routeProgressMode = 0;
+	g_routeProgressAbs = false;
+	g_routeProgressX = 0;
+	g_routeProgressY = 120;
+}
+
 static void RouteProgressSettingsSave(FILE* f) {
 	if (!f) return;
 	fprintf(f, "route_progress_hud=%d\nroute_progress_abs=%d\nroute_progress_x=%d\nroute_progress_y=%d\n",

@@ -623,6 +623,14 @@ void WorldTankPredictPaint() {
 }
 
 #include "settings/skeeto_settings_registry.h"
+void TankPredictSettingsResetDefaults() {
+	g_optWorldTankPredict = false;
+	g_optWorldTankPredictTimer = true;
+	g_optWorldTankPredictFacing = true;
+	g_optWorldTankPredictRange = true;
+	g_optWorldTankPredictTarget = true;
+}
+
 static void TankPredictSettingsSave(FILE* f) {
 	if (!f) return;
 	fprintf(f, "world_tank_predict=%d\n", g_optWorldTankPredict ? 1 : 0);

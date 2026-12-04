@@ -12,4 +12,5 @@ enum : int {
 	kThrowStyleCount = 4
 };
 enum : int { kHazMolotov = 1, kHazBileGround = 2, kHazSpitGround = 3 };
+void ThrowLandSettingsResetDefaults();
 void ClientUxPaintThrowLand();

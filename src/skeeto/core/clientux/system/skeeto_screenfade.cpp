@@ -656,6 +656,18 @@ void ClientUxLowAmmoPaintTick() {
 }
 
 #include "settings/skeeto_settings_registry.h"
+void ScreenFadeSettingsResetDefaults() {
+	g_optClientLowAmmoSound = false;
+	g_optClientLowHealthCue = false;
+	g_optClientHealFade = false;
+	g_optClientEmptyMagSound = false;
+	g_optClientShellImpact = false;
+	g_optClientClankReload = false;
+	g_optGunFeel = false;
+	g_gunFeelPreset = 0;
+	g_gunFeelGain = 55;
+}
+
 static void ScreenFadeSettingsSave(FILE* f) {
 	if (!f) return;
 	fprintf(f, "client_heal_fade=%d\n", g_optClientHealFade ? 1 : 0);

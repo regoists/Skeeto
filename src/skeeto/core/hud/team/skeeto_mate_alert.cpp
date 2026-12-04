@@ -451,6 +451,14 @@ void MateAlertPaint() {
 }
 
 
+void MateAlertSettingsResetDefaults() {
+	g_optMateLastLife = false;
+	g_optMateSave = false;
+	g_optMateLowHp = false;
+	MateAlertClear();
+	MateAlertResetPos();
+}
+
 static void MateAlertSettingsSave(FILE* f) {
 	if (!f) return;
 	fprintf(f,

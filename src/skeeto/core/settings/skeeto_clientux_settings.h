@@ -40,6 +40,9 @@ extern int g_optClientUiVol;
 extern int g_optClientVehicleVol;
 extern int g_optClientItemVol;
 extern int g_optClientScriptCueVol;
+extern int g_soundVolumeMenuSel;
+extern int g_soundVolumeAuxSel;
 
+void ClientUxSettingsResetDefaults();
 void ClientUxSettingsClampVolumes();
 void ClientUxSettingsClampVolStep();

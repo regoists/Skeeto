@@ -7,6 +7,11 @@
 
 bool g_optSktCvarRemember = true;
 
+void EscMenuSettingsResetDefaults() {
+	EscUiLoadEnabled(false);
+	g_optSktCvarRemember = true;
+}
+
 static bool EscMenuKeyOwned(const char* key) {
 	return key && (!_stricmp(key, "escmenu_ui") || !_stricmp(key, "escmenu_cvar_remember"));
 }

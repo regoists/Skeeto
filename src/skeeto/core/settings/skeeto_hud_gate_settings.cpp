@@ -10,6 +10,14 @@ bool HudCustomHidden() {
 	return g_optHideAllCustomHud || g_optPauseSampling;
 }
 
+void HudGateSettingsResetDefaults() {
+	g_optHudResolutionScale = false;
+	g_optHideAllCustomHud = false;
+	g_optPauseSampling = false;
+	g_hudResolutionScalePct = 100;
+	g_hudResolutionScaleRawPct = 100;
+}
+
 void HudGateSettingsLoadBegin() {}
 
 static void HudGateSettingsSave(FILE* f) {

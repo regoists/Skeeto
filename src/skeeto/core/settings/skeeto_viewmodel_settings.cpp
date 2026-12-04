@@ -52,6 +52,10 @@ static void ViewModelSettingsLoad(const char* key, const char* value) {
 	}
 }
 
+void ViewModelSettingsResetDefaults() {
+	g_viewModelSettings = {};
+}
+
 bool ViewModelLoadSetting(const char* line) {
 	auto& s = g_viewModelSettings;
 	int v = 0;

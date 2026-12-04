@@ -4,6 +4,7 @@
 #define NOMINMAX
 #endif
 #include <Windows.h>
+void TankPredictSettingsResetDefaults();
 bool WorldTankPredictWanted();
 void WorldTankPredictClear();
 void WorldTankPredictPaint();

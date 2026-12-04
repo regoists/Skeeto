@@ -4,6 +4,7 @@
 #define NOMINMAX
 #endif
 #include <Windows.h>
+void ScreenFadeSettingsResetDefaults();
 void ClientUxPaintScreenFade();
 bool ClientUxScreenFadePending();
 void ClientUxClearScreenFadeKind(int kind);

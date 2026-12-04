@@ -728,6 +728,14 @@ void ClientUxPaintThrowLand() {
 }
 
 #include "settings/skeeto_settings_registry.h"
+void ThrowLandSettingsResetDefaults() {
+	g_optClientThrowLand = false;
+	g_throwLandOnAttack = true;
+	g_throwLandStyle = kThrowStyleBeam;
+	g_throwLandHz = 0;
+	g_throwLandReset.store(true, std::memory_order_relaxed);
+}
+
 static void ThrowLandSettingsSave(FILE* f) {
 	if (!f) return;
 	fprintf(f, "client_throw_land=%d\n", g_optClientThrowLand ? 1 : 0);

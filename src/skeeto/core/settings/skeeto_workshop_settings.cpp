@@ -8,6 +8,12 @@
 extern bool g_optWorkshopUpdate;
 extern char g_workshopId[24];
 
+void WorkshopSettingsResetDefaults() {
+	g_optWorkshopUpdate = true;
+	strncpy(g_workshopId, kSkeetoWorkshopIdDefault, sizeof(g_workshopId) - 1);
+	g_workshopId[sizeof(g_workshopId) - 1] = 0;
+}
+
 static bool WorkshopKeyOwned(const char* key) {
 	return key && (!_strnicmp(key, "workshop_", 9));
 }

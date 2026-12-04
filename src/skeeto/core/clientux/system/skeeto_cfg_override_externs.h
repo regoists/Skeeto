@@ -11,6 +11,8 @@ extern bool g_cfgOvLoaded;
 extern char g_cfgOvLines[64][240];
 extern int g_cfgOvLineCount;
 extern int g_cfgOvPresetCount;
+extern int g_cfgOvPresetIdx;
+extern int g_cfgOvTouchedCount;
 
 void CfgOvMenuScanPresets();
 bool CfgOvMenuLoadCurrent();

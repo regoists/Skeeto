@@ -3,6 +3,7 @@
 #include "bus/skeeto_host.h"
 #include "settings/skeeto_settings_registry.h"
 #include "platform/skeeto_style.h"
+#include "clientux/combat/skeeto_hit_feedback.h"
 
 #include <cstdio>
 #include <cstring>
@@ -42,6 +43,26 @@ static void MigrateLegacyStyleInts(int ciStyle, int siStyle) {
 	if (ciStyle >= 0 && ciStyle <= 5)
 		DlcSetSelected("ci", kCi[ciStyle]);
 	DlcSetSelected("si", siStyle == 0 ? "si_cf" : "si_valorant");
+}
+
+void HitFeedbackSettingsResetDefaults() {
+	DlcSetStyleLimit(64);
+	g_bloodSplatDue.store(0, std::memory_order_relaxed);
+	g_bloodSplatCooldown.store(0, std::memory_order_relaxed);
+	g_optHitMode = 0;
+	g_feedbackStreakWindowSec = 0;
+	HitFeedbackResetStyleStreaks();
+	g_optSiVisual = false;
+	g_optSiSound = false;
+	g_optKillFx = false;
+	g_optFeedbackWorkshopRecovery = false;
+	g_optFf = false;
+	g_optSkeetoParticlePlatform = false;
+	g_skeetoParticleManifestLimit = 32;
+	DlcSetSelected("ci", "off");
+	DlcSetSelected("si", "off");
+	DlcSetSelected("ff", "off");
+	DlcSetSelected("fx", "off");
 }
 
 void HitFeedbackSettingsLoadBegin() {

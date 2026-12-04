@@ -1,6 +1,7 @@
 #include "settings/skeeto_perf_guard_settings.h"
 #include "shared/skeeto_perf_guard_externs.h"
 #include "settings/skeeto_settings_registry.h"
+#include "hud/satellite/skeeto_cache_offload_hud.h"
 
 #include <cstdio>
 #include <cstring>
@@ -19,6 +20,27 @@ static bool PerfGuardKeyOwned(const char* key) {
 	if (!_strnicmp(key, "crashguard_", 11)) return true;
 	if (!_strnicmp(key, "cache_offload", 13)) return true;
 	return !_stricmp(key, "client_auto_clear_datacache");
+}
+
+void PerfGuardSettingsResetDefaults() {
+	g_optClientAutoClearDatacache = false;
+	g_optCrashGuardCacheMb = 0;
+	g_optCrashGuardIndexCount = 0;
+	g_optCrashGuardAutoClearDecals = false;
+	g_optCrashGuardClearDecalsInterval = 60;
+	g_crashGuardClearDecalsLastAt = 0;
+	g_crashGuardClearDecalsImmediate = false;
+	g_optCacheOffload = false;
+	g_optCacheOffloadHud = true;
+	g_cacheHudFont = 16;
+	g_cacheHudScale = 100;
+	g_cacheHudAlign = 1;
+	g_cacheHudAbs = false;
+	g_cacheHudOffX = 24;
+	g_cacheHudOffY = 168;
+	CacheOffloadHudInvalidateFont();
+	for (int i = 0; i < kClientPerfGroupCount; ++i) g_optClientPerf[i] = false;
+	g_clientPerfDirty = true;
 }
 
 void PerfGuardSettingsLoadBegin() {}

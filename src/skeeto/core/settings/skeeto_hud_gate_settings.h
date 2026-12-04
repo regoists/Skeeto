@@ -4,6 +4,8 @@
 #include "hud/satellite/skeeto_hud.h"
 
 extern bool g_optHudResolutionScale;
+extern int g_hudResolutionScaleRawPct;
 
 bool HudCustomHidden();
+void HudGateSettingsResetDefaults();
 void HudGateSettingsLoadBegin();

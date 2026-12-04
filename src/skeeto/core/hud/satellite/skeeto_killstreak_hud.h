@@ -7,6 +7,7 @@
 void KillStreakHudPaint();
 void KillStreakHudClear();
 void KillStreakHudResetPos();
+void KillStreakSettingsResetDefaults();
 void KillStreakHudNudgeScreen(int dx, int dy);
 void KillStreakHudOnSpecialDeath(const char* victimName);
 void KillStreakHudInvalidateFont();

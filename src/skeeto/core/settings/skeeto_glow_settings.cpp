@@ -10,6 +10,17 @@ bool g_optSurvivorGlowAlways = false;
 int g_survivorGlowBrightnessPct = 100;
 int g_survivorGlowBlurPct = 100;
 
+void GlowSettingsResetDefaults() {
+	for (int i = 0; i < kTeamHudCharMax; ++i) g_survivorGlowColor[i] = -1;
+	for (int i = 0; i < kGlowStateCvarCount; ++i) g_glowStateColor[i] = -1;
+	g_optSurvivorGlowAlways = false;
+	g_survivorGlowSel = 0;
+	g_glowStateSel = 0;
+	g_survivorGlowBrightnessPct = 100;
+	g_survivorGlowBlurPct = 100;
+	g_survivorGlowRenderSel = 0;
+}
+
 void GlowSettingsLoadBegin() {}
 
 static int GlowClampColorValue(int v) {

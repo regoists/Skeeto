@@ -898,6 +898,10 @@ static void FreeCamFpbSettingsLoad(const char* key, const char* value) {
 	}
 }
 
+void FreecamFpbSettingsResetDefaults() {
+	g_fpb = {};
+}
+
 struct FreeCamFpbSettingsRegistrar {
 	FreeCamFpbSettingsRegistrar() {
 		SkeetoSettingsRegister({ "freecam_fpb", FreeCamFpbSettingsSave, FreeCamFpbSettingsLoad });

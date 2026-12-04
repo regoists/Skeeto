@@ -32,4 +32,6 @@ extern DWORD g_lastHitFeedbackAt;
 extern DWORD g_overlayClearAt;
 extern std::atomic_bool g_overlayBoundaryClearPending;
 extern std::atomic<unsigned> g_feedbackQueueEpoch;
+extern std::atomic<unsigned> g_bloodSplatDue;
+extern std::atomic<unsigned> g_bloodSplatCooldown;
 int HitFeedbackDiagSiStreak();

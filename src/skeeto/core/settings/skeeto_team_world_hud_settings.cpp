@@ -241,6 +241,46 @@ static void TeamWorldHudSettingsLoad(const char* key, const char* value) {
 	TeamWorldHudLoadSetting(line);
 }
 
+void TeamWorldHudSettingsResetDefaults() {
+	g_optTeamHud = false;
+	g_teamWorldNamesColor = RGB(210, 235, 255);
+	g_teamWorldNamesSize = 14;
+	g_optNativeWorldNames = false;
+	g_optTeamWorldNames = false;
+	g_optTeamWorldHud = false;
+	g_optWorldWitchKill = false;
+	g_optWorldTankKill = false;
+	g_optWorldRescue = false;
+	g_optWorldMeleeSkeet = false;
+	g_optWorldLevel = false;
+	g_optWorldSkeet = false;
+	g_optWorldTongueCut = false;
+	g_optWorldMeleeCrown = false;
+	g_optWorldCrown = false;
+	g_optWorldActionProgress = false;
+	g_optWorldBileMark = false;
+	g_optWorldTankSlayer = false;
+	g_optWorldWitchStartle = false;
+	g_optWorldBlackWhite = false;
+	g_optWitchStartleHud = false;
+	WitchStartleHudClear();
+	WitchStartleHudResetPos();
+	g_witchStartleHudFont = 20;
+	g_witchStartleHudScale = 100;
+	g_teamHudFont = 22;
+	g_teamHudSel = kTeamHudSelSelf;
+	g_teamHudStyle = 0;
+	g_teamHudScale = 100;
+	g_teamHudShow = kTeamHudShowAll;
+	g_teamHudMaxOthers = kTeamHudCardMax;
+	TeamHudResetPos();
+	g_optBwSelfHud = false;
+	BwSelfHudResetPos();
+	g_bwSelfHudScale = 100;
+	g_optHideAllWorldHud = false;
+	DirHudResetPos();
+}
+
 struct TeamWorldHudSettingsReg {
 	TeamWorldHudSettingsReg() {
 		SkeetoSettingsRegister({ "team_world_hud", &TeamWorldHudSettingsSave, &TeamWorldHudSettingsLoad });

@@ -37,3 +37,5 @@ extern int g_supplyScanSlotLimit;
 extern unsigned long long g_supplyScanFilter;
 extern unsigned g_supplyScanCatGate;
 extern int g_supplyScanColor[4];
+
+void ScanOutlineSettingsResetDefaults();

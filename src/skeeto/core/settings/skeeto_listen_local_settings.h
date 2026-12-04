@@ -29,6 +29,7 @@ extern int g_localDirectorScale;
 extern bool g_optLocalViewRoll;
 extern int g_optLocalViewRollAngle;
 extern int g_optLocalViewRollSpeed;
+extern int g_viewRollAdjSel;
 
 extern bool g_optLocalDebugNoise;
 extern bool g_optLocalDebugSpawnAreas;
@@ -42,6 +43,7 @@ extern bool g_optLocalDebugTongue;
 extern bool g_optLocalDebugTankRock;
 extern bool g_optLocalDebugVomit;
 
+void ListenLocalSettingsResetDefaults();
 void ClampListenOpts();
 int ListenCycleTick(int cur);
 int ListenCycleLerp(int cur);

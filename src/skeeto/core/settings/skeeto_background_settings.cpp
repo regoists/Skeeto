@@ -12,6 +12,15 @@ char g_backgroundId[64]{};
 int g_backgroundFit = -1;
 int g_backgroundVolume = 100;
 
+void BackgroundSettingsResetDefaults() {
+	g_optBackgroundEngine = false;
+	g_optBackgroundRandomStart = false;
+	g_optBackgroundMp4Advance = SKEETO_BG_MP4_SEQUENTIAL;
+	g_backgroundId[0] = 0;
+	g_backgroundFit = -1;
+	g_backgroundVolume = 100;
+}
+
 static bool BackgroundKeyOwned(const char* key) {
 	return key && key[0] && !_strnicmp(key, "background_", 11);
 }

@@ -9,6 +9,7 @@ void ClockPaintHud();
 void ClockNudgeScreen(int dx, int dy);
 void ClockInvalidateFont();
 void ClockResetPos();
+void ClockSettingsResetDefaults();
 
 int ClockHudMenuPageCount();
 bool ClockHudMenuKey(int digit);

@@ -5,6 +5,7 @@
 #endif
 #include <Windows.h>
 
+void TongueCutSettingsResetDefaults();
 void TongueCutHudClear();
 void TongueCutHudDropResult();
 void TongueCutHudPaint();

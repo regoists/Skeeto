@@ -163,6 +163,13 @@ void DirectorPhaseHudInvalidateFont() {
 	g_dirPhaseFontTall = 0;
 }
 
+void DirectorPhaseSettingsResetDefaults() {
+	g_optDirectorPhaseHud = false;
+	g_dirPhaseHudMode = 1;
+	DirectorPhaseHudResetPos();
+	DirectorPhaseHudReset();
+}
+
 static void DirectorPhaseSettingsSave(FILE* f) {
 	if (!f) return;
 	fprintf(f,

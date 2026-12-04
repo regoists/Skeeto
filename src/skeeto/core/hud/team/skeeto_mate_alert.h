@@ -15,6 +15,7 @@ struct MatePlace {
 
 void ClampMateAlert();
 void MateAlertPaint();
+void MateAlertSettingsResetDefaults();
 void MateAlertClear();
 void MateAlertResetPos();
 void MateAlertResetKind(int kind);

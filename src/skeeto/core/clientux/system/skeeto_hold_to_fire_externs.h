@@ -2,6 +2,8 @@
 #include <Windows.h>
 #include <atomic>
 
+constexpr int kHoldSemiRateDefault = 2;
+
 extern bool g_optClientHoldSemiFire;
 extern bool g_optClientHoldSemiAac;
 extern bool g_optShotgunReloadPump;

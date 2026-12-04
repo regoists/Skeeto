@@ -2334,6 +2334,19 @@ void ClientUxPaintNoCorpse() {
 
 static bool g_loadHadDissolveCiKey = false;
 
+void NoCorpseSettingsResetDefaults() {
+	g_optClientNoCorpseSi = false;
+	g_optClientNoCorpseCi = false;
+	g_optClientCorpseDissolve = false;
+	g_optClientCorpseDissolveCi = false;
+	g_optClientDissolveRagClean = false;
+	g_dissRagCleanNextAt = 0;
+	g_optClientDissolveType = 2;
+	g_optClientDissolveMs = 550;
+	g_optIncapRoll = false;
+	g_optScorch = false;
+}
+
 void NoCorpseSettingsLoadBegin() {
 	g_loadHadDissolveCiKey = false;
 }

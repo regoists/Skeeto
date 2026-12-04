@@ -3,6 +3,8 @@
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/skeeto_host.h"
 #include "settings/skeeto_settings_registry.h"
+#include "clientux/combat/skeeto_throw_notice.h"
+#include "hud/world/skeeto_finale_rescue_hud.h"
 
 #include <cstdio>
 #include <cstring>
@@ -18,6 +20,31 @@ static bool NoticeHudKeyOwned(const char* key) {
 	if (!_stricmp(key, "client_finale_rescue_hud")) return true;
 	if (!_stricmp(key, "client_finale_rescue_seconds")) return true;
 	return !_stricmp(key, "custom_director_hud");
+}
+
+void NoticeHudSettingsResetDefaults() {
+	g_optThrowNoticeHud = false;
+	ThrowNoticeHudClear();
+	ThrowNoticeHudResetProjectiles();
+	g_optClientSiSpawnHud = false;
+	g_optClientSiProximityHud = false;
+	g_siWarnStyle = 0;
+	g_siWarnAbs = false;
+	g_siWarnAlign = 4;
+	g_siWarnOffX = 0;
+	g_siWarnOffY = 72;
+	g_siWarnScale = 100;
+	g_optFinaleRescueHud = false;
+	g_optTankRockNotice = false;
+	g_tankRockNoticeMs = 2200;
+	FinaleHudResetPos();
+	TankRockNoticeHudResetPos();
+	g_tankRockNoticeHudFont = 18;
+	g_tankRockNoticeHudScale = 100;
+	TankRockNoticeClear();
+	TankRockNoticeHudInvalidateFont();
+	FinaleRescueHudClear();
+	g_optCustomDirectorHud = false;
 }
 
 void NoticeHudSettingsLoadBegin() {}

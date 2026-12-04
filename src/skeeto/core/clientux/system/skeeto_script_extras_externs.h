@@ -26,4 +26,5 @@ extern int g_offCustomAbility;
 
 // Menu-owned parry sample picker (def in client_runtime).
 extern char g_parrySoundSelected[96];
+extern bool g_parrySoundScanned;
 const char* ParrySoundSample();

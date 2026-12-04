@@ -1264,6 +1264,17 @@ void KillFeedInvalidateFont() {
 }
 
 #include "settings/skeeto_settings_registry.h"
+void KillFeedSettingsResetDefaults() {
+	g_optKillFeed = false;
+	g_optKillFeedStyle = 0;
+	KillFeedClear();
+	KillFeedResetPos();
+	g_killFeedScale = 100;
+	g_killFeedSiLang = 2;
+	g_killFeedSide = 0;
+	g_killFeedIconStyle = 2;
+}
+
 static void KillFeedSettingsSave(FILE* f) {
 	if (!f) return;
 	fprintf(f, "killfeed_hud=%d\n", g_optKillFeed ? 1 : 0);

@@ -26,6 +26,16 @@ bool g_optForceMenuBind = true;
 bool g_optKbListSection = true;
 bool g_optPluginPlatform = false;
 
+void MenuShellSettingsResetDefaults() {
+	g_uiLang = 0;
+	g_optSound = false;
+	g_optDebugLog = false;
+	g_optSfxVol = 100;
+	g_optIcon = false;
+	g_optKbListSection = true;
+	g_optPluginPlatform = false;
+}
+
 void MenuShellClampStyle() {
 	if (g_uiSizePct < 50) g_uiSizePct = 50;
 	if (g_uiSizePct > 100) g_uiSizePct = 100;

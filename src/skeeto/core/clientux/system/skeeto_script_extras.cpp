@@ -370,6 +370,26 @@ void ScriptExtrasOnLocalShot() {
 	EngEmitLocalSfxBus(kRooms[band], 0.85f, SfxEmitBus::ClientUx);
 }
 
+void ScriptExtrasSettingsResetDefaults() {
+	g_optParry = false;
+	g_optParryWhiteFlash = true;
+	g_parryFlashDurationTenths = 2;
+	g_optParryHunter = true;
+	g_optParryJockey = true;
+	g_optParryLevel = true;
+	g_optParryRock = true;
+	g_optParryTongue = false;
+	g_optParryBoomer = false;
+	g_optParryWitch = false;
+	g_optParrySkeet = true;
+	g_optParryMeleeSkeet = true;
+	g_parrySoundSelected[0] = 0;
+	g_parrySoundScanned = false;
+	g_optLadderStep = false;
+	g_optJockeyLeap = false;
+	g_optGunReverb = false;
+}
+
 static void ScriptExtrasSettingsSave(FILE* f) {
 	if (!f) return;
 	fprintf(f, "script_parry=%d\n", g_optParry ? 1 : 0);

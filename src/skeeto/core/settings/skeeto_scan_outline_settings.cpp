@@ -1,6 +1,7 @@
 #include "settings/skeeto_scan_outline_settings.h"
 
 #include "clientux/scan/skeeto_acid_outline.h"
+#include "clientux/scan/skeeto_alarm_car_glow.h"
 #include "settings/skeeto_settings_registry.h"
 
 #include <cstdio>
@@ -135,6 +136,13 @@ static void ScanOutlineSettingsLoad(const char* key, const char* value) {
 			&g_supplyScanColor[2], &g_supplyScanColor[3]) == 4) {
 		for (int& color : g_supplyScanColor) color = AcidOutlineNormColor(color);
 	}
+}
+
+void ScanOutlineSettingsResetDefaults() {
+	g_optAlarmCarGlow = false;
+	g_optAlarmCarGlowRange = 2000;
+	g_optAlarmCarGlowColor = 4;
+	AlarmCarGlowClear(false);
 }
 
 struct ScanOutlineSettingsReg {

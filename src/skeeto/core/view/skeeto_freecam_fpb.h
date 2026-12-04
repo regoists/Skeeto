@@ -40,6 +40,7 @@ bool ClientModeMoveWanted();
 void FpbPaintPump();
 void FpbEndSession();
 void FpbResetTrack();
+void FreecamFpbSettingsResetDefaults();
 bool FpbLoadProfiles();
 bool FpbSaveProfiles();
 void SkCmd_FreeCam(int* cmd);

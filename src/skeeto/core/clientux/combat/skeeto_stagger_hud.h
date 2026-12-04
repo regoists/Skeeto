@@ -5,6 +5,7 @@
 #endif
 #include <Windows.h>
 
+void StaggerHudSettingsResetDefaults();
 void StaggerHudClear();
 void StaggerHudPaint();
 void StaggerHudOnPlayerShoved(void* ev);

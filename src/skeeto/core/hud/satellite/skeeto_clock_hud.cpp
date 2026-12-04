@@ -212,6 +212,15 @@ static void ClockSettingsLoad(const char* key, const char* value) {
 		g_clockHudSawLayoutFont = true;
 	}
 }
+void ClockSettingsResetDefaults() {
+	g_optClock = false;
+	g_clockAlign = 1;
+	g_clockAbs = false;
+	g_clockOffX = 16;
+	g_clockOffY = 16;
+	g_clockFont = 26;
+}
+
 struct ClockSettingsReg {
 	ClockSettingsReg() {
 		SkeetoSettingsRegister({ "clock_hud", &ClockSettingsSave, &ClockSettingsLoad });

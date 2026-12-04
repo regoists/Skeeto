@@ -5,6 +5,7 @@
 #endif
 #include <Windows.h>
 
+void KillFeedSettingsResetDefaults();
 void KillFeedClear();
 void KillFeedPaint();
 void KillFeedOnPlayerDeath(void* ev);

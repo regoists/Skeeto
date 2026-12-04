@@ -15,5 +15,6 @@ struct ViewModelSettings {
 
 extern ViewModelSettings g_viewModelSettings;
 
+void ViewModelSettingsResetDefaults();
 bool ViewModelLoadSetting(const char* line);
 void ViewModelSaveSettings(FILE* f);

@@ -192,6 +192,29 @@ static void AmmoMapHudSettingsLoad(const char* key, const char* value) {
 	AmmoMapHudLoadSetting(line);
 }
 
+void AmmoMapHudSettingsResetDefaults() {
+	g_optMapHud = false;
+	g_mapHudAlign = 4;
+	g_mapHudAbs = false;
+	g_mapHudOffX = 0;
+	g_mapHudOffY = 8;
+	g_mapHudFont = 22;
+	g_optAmmoHud = false;
+	g_optAmmoHudClipOnly = false;
+	g_optAmmoHudSecClip = false;
+	g_ammoGfxStyle = 0;
+	g_ammoGfxPos = 3;
+	g_ammoGfxScale = 100;
+	g_ammoSegAbs = false;
+	g_ammoSegOffX = 0;
+	g_ammoSegOffY = 0;
+	g_ammoHudFont = 36;
+	AmmoHudResetPos();
+	g_optUpgradeAmmoHud = false;
+	UpgradeAmmoHudResetPos();
+	g_upgradeAmmoHudScale = 100;
+}
+
 struct AmmoMapHudSettingsReg {
 	AmmoMapHudSettingsReg() {
 		SkeetoSettingsRegister({ "ammo_map_hud", &AmmoMapHudSettingsSave, &AmmoMapHudSettingsLoad });

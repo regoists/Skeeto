@@ -348,6 +348,18 @@ static void NetGraphSettingsLoad(const char* key, const char* value) {
 	else if (!_stricmp(key, "netgraphhud_scale") && sscanf(value, "%d", &v) == 1)
 		g_netGraphHudScale = v;
 }
+void NetGraphSettingsResetDefaults() {
+	g_optNetGraphHud = false;
+	g_netGraphHudDetail = 0;
+	g_netGraphHudAlign = 0;
+	g_netGraphHudAbs = false;
+	g_netGraphHudOffX = 24;
+	g_netGraphHudOffY = 72;
+	g_netGraphHudFont = 18;
+	g_netGraphHudScale = 100;
+	NetGraphHudClearSample();
+}
+
 struct NetGraphSettingsReg {
 	NetGraphSettingsReg() {
 		SkeetoSettingsRegister({ "netgraph_hud", &NetGraphSettingsSave, &NetGraphSettingsLoad });

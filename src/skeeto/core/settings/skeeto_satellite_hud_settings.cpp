@@ -3,6 +3,7 @@
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/skeeto_host.h"
 #include "settings/skeeto_settings_registry.h"
+#include "hud/satellite/skeeto_haz_hud.h"
 
 #include <cstdio>
 #include <cstring>
@@ -355,6 +356,92 @@ static void SatelliteHudSettingsLoad(const char* key, const char* value) {
 	const int n = snprintf(line, sizeof(line), "%s=%s", key, value);
 	if (n <= 0 || n >= (int)sizeof(line)) return;
 	SatelliteHudLoadSetting(line);
+}
+
+void SatelliteHudSettingsResetDefaults() {
+	g_optReviveHud = false;
+	g_optInteractHud = false;
+	g_optTankTargetHud = false;
+	g_optDamageSourceHud = false;
+	g_optFriendlyFireHud = false;
+	g_optWorldFriendlyFireDmgNum = false;
+	g_damageSourceHudMode = 0;
+	g_optInteractHudAbs = false;
+	g_optInteractHudAlign = 4;
+	g_interactHudOffX = 0;
+	g_interactHudOffY = 168;
+	g_interactHudFont = 14;
+	g_interactHudScale = 100;
+	ReviveHudResetPos();
+	TankTargetHudResetPos();
+	DamageSourceHudResetPos();
+	DamageSourceHudClear();
+	FriendlyFireHudResetPos();
+	FriendlyFireHudClear();
+	g_friendlyFireHudFont = 18;
+	g_friendlyFireHudScale = 100;
+	g_optSiAggroHud = false;
+	g_optWitchRageHud = false;
+	g_optWitchHpHud = false;
+	g_optBossDmgBoardHud = false;
+	g_optIgniteHud = false;
+	g_witchRageHudWander = true;
+	SiAggroHudResetPos();
+	WitchRageHudResetPos();
+	WitchHpHudResetPos();
+	BossDmgBoardResetPos();
+	IgniteHudResetPos();
+	g_siAggroHudFont = 20;
+	g_siAggroHudScale = 100;
+	g_witchRageHudFont = 18;
+	g_witchRageHudScale = 100;
+	g_witchHpHudFont = 18;
+	g_witchHpHudScale = 100;
+	g_bossDmgBoardHudFont = 18;
+	g_bossDmgBoardHudScale = 100;
+	g_igniteHudFont = 18;
+	g_igniteHudScale = 100;
+	SiAggroHudClear();
+	WitchRageHudClear();
+	WitchHpHudClear();
+	BossDmgBoardClear();
+	IgniteHudClear();
+	g_tankTargetHudFont = 20;
+	g_tankTargetHudScale = 100;
+	g_revHudFont = 20;
+	g_optAdrenHud = false;
+	AdrenHudResetPos();
+	g_adrenHudFont = 28;
+	g_optShoveHud = false;
+	ShoveHudResetPos();
+	g_shoveHudFont = 18;
+	g_optFireGateHud = false;
+	g_fireGateHudReload = g_fireGateHudFire = true;
+	FireGateHudResetPos();
+	g_fireGateHudSize = 56;
+	g_fireGateHudSide = 0;
+	g_optHazMolotov = false;
+	g_optHazBileJar = false;
+	g_optHazSpitter = false;
+	HazHudResetPos();
+	g_hazHudFont = 16;
+	HazHudClearZones();
+	g_optItemHud = false;
+	g_itemHudAlign = 4;
+	g_itemHudAbs = false;
+	g_itemHudOffX = 150;
+	g_itemHudOffY = 90;
+	g_itemHudScale = 100;
+	g_itemHudNade = g_itemHudKit = g_itemHudPills = 0;
+	g_itemHudSampleAt = 0;
+	g_finaleHudFont = 15;
+	DamageSourceHudInvalidateFont();
+	FriendlyFireHudInvalidateFont();
+	SiAggroHudInvalidateFont();
+	WitchRageHudInvalidateFont();
+	WitchHpHudInvalidateFont();
+	BossDmgBoardInvalidateFont();
+	IgniteHudInvalidateFont();
 }
 
 struct SatelliteHudSettingsReg {

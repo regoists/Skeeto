@@ -11,6 +11,18 @@ char g_cfgOverridePreset[kCfgOverridePresetMax]{};
 bool g_cfgOvNeedScan = true;
 bool g_cfgOvLoaded = false;
 
+void CfgOverrideSettingsResetDefaults() {
+	g_optCfgOverride = false;
+	g_optCfgOverrideRestore = false;
+	g_cfgOverridePreset[0] = 0;
+	g_cfgOvNeedScan = true;
+	g_cfgOvLoaded = false;
+	g_cfgOvLineCount = 0;
+	g_cfgOvPresetCount = 0;
+	g_cfgOvPresetIdx = -1;
+	g_cfgOvTouchedCount = 0;
+}
+
 static bool CfgOverrideKeyOwned(const char* key) {
 	if (!key || !key[0]) return false;
 	if (!_strnicmp(key, "cfg_override", 12)) return true;

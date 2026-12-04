@@ -156,7 +156,8 @@ assert "case NecolaStartupMenuAction::ToggleAutoload:" in throw_keys
 assert "SinglePageMenuItemAt(kNecolaStartupMenuItems, g_menuSub, digit)" in throw_keys
 assert "const COLORREF yellow = RGB(255, 220, 80);" in throw_paint
 assert re.search(r"(?m)^(?:static )?bool g_optNecolaAutoload = true;", PROXY)
-assert "g_optNecolaAutoload = true;" in function_body(PROXY, "static void LoadSettings() {")
+assert "ListenLocalSettingsResetDefaults();" in function_body(PROXY, "static void LoadSettings() {")
+assert "g_optNecolaAutoload = true;" in function_body(PROXY, "void ListenLocalSettingsResetDefaults()")
 world_action_body = table_body(PROXY, "enum class WorldHudMenuAction : unsigned char {")
 world_actions = re.findall(r"^\s*(\w+),?\s*$", world_action_body, re.MULTILINE)
 world_enabled = function_body(PROXY, "inline bool WorldHudMenuItemEnabled(WorldHudMenuAction action) {")

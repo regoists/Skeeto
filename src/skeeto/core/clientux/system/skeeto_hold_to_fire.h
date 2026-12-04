@@ -5,6 +5,7 @@
 #endif
 #include <Windows.h>
 
+void HoldSemiSettingsResetDefaults();
 void ClientUxHoldSemiPump();
 void ClampHoldSemiRate();
 void HoldSemiShutdownHookThread();

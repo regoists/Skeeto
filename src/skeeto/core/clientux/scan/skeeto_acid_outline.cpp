@@ -525,6 +525,13 @@ void ClientUxAcidOutlinePaint() {
 	}
 }
 
+void AcidSettingsResetDefaults() {
+	g_optClientAcidOutline = false;
+	g_optClientAcidOutlineRadius = 75;
+	g_optClientAcidOutlineWidth = 3;
+	g_optClientAcidOutlineColor = 0;
+}
+
 static void AcidSettingsSave(FILE* f) {
 	if (!f) return;
 	fprintf(f, "client_acid_outline=%d\n", g_optClientAcidOutline ? 1 : 0);

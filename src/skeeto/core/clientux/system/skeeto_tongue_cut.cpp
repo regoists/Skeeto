@@ -901,6 +901,21 @@ void TongueCutHudPaint() {
 	TongueCutHudDraw(now, preview);
 }
 
+void TongueCutSettingsResetDefaults() {
+	g_optClientTongueCutHud = false;
+	g_tongueCutStyle = 0;
+	g_tongueCutAbs = false;
+	g_tongueCutAlign = 4;
+	g_tongueCutOffX = 0;
+	g_tongueCutOffY = 300;
+	g_tongueCutScale = 100;
+	g_tongueCutReady = true;
+	g_tongueCutResult = true;
+	g_tongueCutNetComp = true;
+	g_tongueCutOffsetMs = 0;
+	g_tongueCutFlashMs = 250;
+}
+
 static void TongueCutSettingsSave(FILE* f) {
 	if (!f) return;
 	fprintf(f, "client_tongue_cut_hud=%d\n", g_optClientTongueCutHud ? 1 : 0);

@@ -5,6 +5,7 @@
 #endif
 #include <Windows.h>
 constexpr int kAcidOutlineColorCount = 12;
+void AcidSettingsResetDefaults();
 bool AcidOutlineWanted();
 void ClientUxAcidOutlineClear();
 void ClientUxAcidOutlineScanTick();

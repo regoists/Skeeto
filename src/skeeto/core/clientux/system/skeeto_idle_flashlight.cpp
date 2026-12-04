@@ -18,6 +18,13 @@ constexpr int kFCvarHidden = (1 << 4);
 constexpr int kFCvarCheat = (1 << 14);
 constexpr int kFCvarClientCmdCanExecute = (1 << 30);
 
+void IdleFlashlightSettingsResetDefaults() {
+	g_optClientIdleFlashlight = false;
+	g_optClientIdleViewRestore = false;
+	g_optClientIdlePersonRestore = false;
+	g_optClientIdleWepRestore = false;
+}
+
 DWORD g_idleSwapHudQuietUntil = 0; // remote listen=0: brief HUD/vgui defer after server idle-swap
 int g_idleFlashWantOn = -1;
 bool g_idleFlashArmed = false;
