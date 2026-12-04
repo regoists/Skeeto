@@ -12,6 +12,11 @@ extern int g_throwLandHz;
 extern bool g_throwLandOnAttack;
 extern std::atomic_bool g_throwLandReset;
 
+const wchar_t* ThrowLandStyleName();
+const wchar_t* ThrowLandStyleHint();
+extern bool g_parrySoundScanned;
+extern int g_parrySoundCount;
+
 bool BotNameApplyClipboard(int role);
 void BotNameResetValue(int role);
 void ParrySoundCycle();

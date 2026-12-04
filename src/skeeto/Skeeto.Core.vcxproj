@@ -91,6 +91,7 @@
     <ClCompile Include="core\bus\skeeto_ui_reload.cpp" />
     <ClCompile Include="core\menu\shell\skeeto_menu_discovery_runtime.cpp" />
     <ClCompile Include="core\menu\shell\skeeto_menu_input_runtime.cpp" />
+    <ClCompile Include="core\menu\shell\skeeto_menu_paint_engine.cpp" />
     <ClCompile Include="core\platform\skeeto_last_music.cpp" />
     <ClCompile Include="core\platform\skeeto_safe_music.cpp" />
     <ClCompile Include="core\settings\skeeto_fast_load_settings.cpp" />

@@ -1,6 +1,6 @@
 #pragma once
 // Paint-thread search navigation. State lives in skeeto_menu_discovery_runtime.cpp.
-// MenuDiscoveryPaint stays here so MenuPaintEngine can instantiate it on the bus.
+// MenuDiscoveryPaint stays here so the menu paint TU can instantiate it.
 #include "menu/shell/skeeto_menu_discovery_runtime.h"
 #include "menu/shell/skeeto_menu_discovery.h"
 #include "menu/shell/skeeto_menu_discovery_descriptions.h"

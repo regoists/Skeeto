@@ -1,5 +1,6 @@
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "menu/shell/skeeto_menu_input_bus_externs.h"
+#include "menu/shell/skeeto_menu_paint_engine.h"
 #include "menu/shell/skeeto_menu_discovery_runtime.h"
 #include "menu/shell/skeeto_menu_shell_pages.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"

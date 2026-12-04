@@ -2,7 +2,7 @@
 #include <Windows.h>
 
 // Numbered-menu input, legacy Win32 overlay, and the Paint/worker tick.
-// MenuPaintEngine stays on the bus; this TU calls it while a GDI window exists.
+// While a GDI window exists, this TU calls MenuPaintEngine.
 void MenuPollPaintKeys();
 void MenuTick();
 void MenuProcessKey(int digit);

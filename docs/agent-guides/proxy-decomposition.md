@@ -40,7 +40,6 @@
 
 | 项 | 原因 | 再动条件 |
 | --- | --- | --- |
-| `MenuPaintEngine` 整体迁出 | 与页面表、预览、输入强耦合 | 能按页面/子系统带走完整绘制与输入生命周期 |
 | `SaveSettings` 整体迁出 | 序列化顺序与多模块写入交织 | 各发布键已有单一解析/校验/保存归属，宿主只做编排 |
 | 按域目录大规模 `git mv` | 真 TU 与归属仍在收束 | 模块图稳定，且搬迁本身不夹行为改动 |
 
@@ -64,9 +63,9 @@
 | Mature-6 结构契约 | 完成 | P0–P5：二级目录 + 单 include 根 + 总线再削 + `*_bus_externs` 卫生；`feature-module-checklist.md`；终值见下 |
 | 行为等价 | 待实机 | 离线构建与夹具通过不代替用户同条件对照 |
 
-量级参考（会变，以脚本实测为准）：基线 `1afbe27` 的 proxy 约 7 万物理行；成熟化 Phase G/H `bus_expanded_tu=11983`（≤12k）；Mature-6 P3f（`8b8695cf`）实测 **`bus_expanded_tu=7837`（≤8000）**。离线夹具路径以 `tools/skeeto_core_paths.py` 为准。
+量级参考（会变，以脚本实测为准）：基线 `1afbe27` 的 proxy 约 7 万物理行；成熟化 Phase G/H `bus_expanded_tu=11983`（≤12k）；Mature-6 P3f（`8b8695cf`）实测 `bus_expanded_tu=7837`；F1 迁出 MenuPaintEngine 后实测 **`bus_expanded_tu=7388`**。离线夹具路径以 `tools/skeeto_core_paths.py` 为准。
 
-过渡态说明：`*_bus_externs.h` 仅总线/自有 TU；`MenuPaintEngine` 等仍可按所有权再迁（见上表「暂缓」）。终态仍是模块自持 + 宿主薄分发。
+过渡态说明：`*_bus_externs.h` 仅总线/自有 TU。`MenuPaintEngine` 已在 `menu/shell/skeeto_menu_paint_engine.cpp`；`SaveSettings` 等仍可按所有权再迁（见上表「暂缓」）。终态仍是模块自持 + 宿主薄分发。
 
 ## 每阶段验收
 
