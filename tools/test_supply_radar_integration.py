@@ -115,7 +115,7 @@ class SupplyRadarIntegration(unittest.TestCase):
             return PROXY[first:PROXY.index(end, first) + len(end)]
 
         table_decls = "\n".join([
-            span("static constexpr int MenuPageCountForItems(int itemCount) {", "\n}\n"),
+            span("inline constexpr int MenuPageCountForItems(int itemCount) {", "\n}\n"),
             span("enum class MenuRootAction", "bool resetSubpage;\n};"),
             span("static constexpr MenuRootItem kMenuRootItems[] = {", "&kMenuRootItems[index] : nullptr;\n}"),
             "static_assert(MenuRootItemsValid(), \"root menu\");",
