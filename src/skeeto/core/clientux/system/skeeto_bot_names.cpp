@@ -1,15 +1,15 @@
 #include "clientux/system/skeeto_bot_names.h"
-#include "clientux/system/skeeto_local_play_bus_externs.h"
-#include <cwchar>
-#include "menu/pages/skeeto_client_feature_menu_externs.h"
+#include "settings/skeeto_client_visual_settings.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "bus/skeeto_proxy_bridge.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_ui_text.h"
-#include "settings/skeeto_settings_file_save.h"
-#include <Windows.h>
+#include <cwchar>
 #include <atomic>
 #include <cstring>
+
+extern HWND g_gameHwnd;
 
 static std::atomic_uint32_t g_botNameLocalizeHitMask{0};
 static uint32_t g_botNameReportedHitMask = 0;

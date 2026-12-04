@@ -17,8 +17,6 @@ const wchar_t* ThrowLandStyleHint();
 extern bool g_parrySoundScanned;
 extern int g_parrySoundCount;
 
-bool BotNameApplyClipboard(int role);
-void BotNameResetValue(int role);
 void ParrySoundCycle();
 void MenuSubSync();
 void SilentSiMenuInvalidatePrepared();

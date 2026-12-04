@@ -1,6 +1,7 @@
 #include "menu/pages/skeeto_client_feature_menu.h"
 #include "settings/skeeto_client_visual_settings.h"
 #include "settings/skeeto_clientux_settings.h"
+#include "clientux/system/skeeto_bot_names.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 #include "bus/skeeto_hub_menu_externs.h"

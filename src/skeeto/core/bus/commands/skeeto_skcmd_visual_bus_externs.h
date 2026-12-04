@@ -30,6 +30,4 @@ extern int g_menuPage;
 extern int g_menuSub;
 
 void SurvivorGlowConfigChanged();
-void BotNameResetValue(int role);
-bool BotNameAssignUtf8Value(int role, const char* value);
 void SpotlightVisionSetEnabled(bool on, bool user);

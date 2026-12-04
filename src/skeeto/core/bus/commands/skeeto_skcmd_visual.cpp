@@ -1,5 +1,6 @@
 #include "bus/commands/skeeto_skcmd_helpers.h"
 #include "bus/commands/skeeto_skcmd_visual_bus_externs.h"
+#include "clientux/system/skeeto_bot_names.h"
 #include "platform/skeeto_plugins.h"
 #include "clientux/system/skeeto_spotlight.h"
 #include "tab/skeeto_tab_board_state.h"

@@ -15,6 +15,7 @@
 #include "menu/shell/skeeto_menu_shell_externs.h"
 #include <Windows.h>
 #include <atomic>
+#include <cstdio>
 #include <cstring>
 
 static constexpr int kSpawnVmt = 24;        // CBaseEntity::Spawn
