@@ -462,10 +462,6 @@ static constexpr int kPaintInGamePanels = (1 << 1);
 
 
 static void ElimCkptPaintPump();
-static void MainUiHubPump();
-static void MainUiConfigStartupLoad();
-static void MainUiConfigPersistPump();
-static void MainUiFriendsStop();
 
 static void PumpBoundaryOverlayClear();
 
@@ -490,8 +486,6 @@ void ClampUpgradeAmmoHud();
 static void MenuPaintEngine();
 static void MainUiBeforePaint(int mode);
 static void MainUiPaintStartup(int mode);
-static bool MainUiHubDispatch(int action);
-static void MainUiHubServerSpawn(void* ev);
 static void MainUiAfterPaint(int mode);
 static void MainUiPrepareLayer();
 static void MainUiPaintUnderlay();
@@ -1693,8 +1687,10 @@ void PluginMenuPaintPump(int mode);
 bool PluginMenuRefresh();
 
 #include "settings/skeeto_nativeui_settings.h"
-static int g_mainUiQuickMode=0,g_mainUiQuickDifficulty=1;
-static bool g_optMainUiRememberServers=false,g_optMainUiServerQuery=false;
+int g_mainUiQuickMode = 0;
+int g_mainUiQuickDifficulty = 1;
+bool g_optMainUiRememberServers = false;
+bool g_optMainUiServerQuery = false;
 bool g_optMainUiBattleArchive=false;
 SRWLOCK g_mainUiServerLock=SRWLOCK_INIT;
 MainUiServerRecord g_mainUiCurrentServer{};
@@ -1706,11 +1702,10 @@ bool MainUiTryReadCurrentServer(MainUiServerRecord& out) {
     return true;
 }
 std::atomic_uint g_mainUiServerGeneration{0};
-static bool g_mainUiConfigDirty=false;static DWORD g_mainUiConfigSaveAt=0;
 DWORD g_mainUiBattleStart=0;bool g_mainUiBattleCaptured=false;
 bool g_mainUiBattlePending=false; // successful exit: capture after Paint refreshes presence
 int g_mainUiAccent = 0;
-static bool g_mainUiBackdropFollow=false;
+bool g_mainUiBackdropFollow = false;
 int g_mainUiBackdropRgb=0;
 int g_mainUiBackdrop = 0; // 0 = text-only; 100 = original panel opacity.
 #include "ui_main/skeeto_mainui_layout.h"
@@ -1718,9 +1713,13 @@ int g_mainUiBackdrop = 0; // 0 = text-only; 100 = original panel opacity.
 #include "ui_main/skeeto_mainui_shortcuts.h"
 #include "ui_main/skeeto_mainui_slot_paint.h"
 #include "ui_main/skeeto_mainui_home_view.h"
-static int g_mainUiButtonLimit = 256;
+#include "ui_main/skeeto_mainui_config.h"
+#include "ui_main/skeeto_mainui_hub.h"
+#include "ui_main/skeeto_mainui_widgets_pump.h"
+#include "bus/skeeto_mainui_paint_bus_externs.h"
+int g_mainUiButtonLimit = 256;
 std::atomic_bool g_mainUiMenuContext{false}; // Published by Paint; worker only reads.
-static std::atomic_bool g_mainUiInputReady{false};
+std::atomic_bool g_mainUiInputReady{false};
 // background_* persisted keys -> skeeto_background_settings.*
 void* g_backgroundVolumeVar = nullptr;
 std::atomic_bool g_backgroundCoreInitialized{false};
@@ -7055,7 +7054,7 @@ unsigned int g_mainUiHome = 0;
 static unsigned int g_mainUiParent = 0;
 static uint32_t g_mainUiIdentity = 0;
 bool g_mainUiOwned = false;
-static bool g_mainUiDraw = false;
+bool g_mainUiDraw = false;
 bool g_mainUiNative = false;
 bool g_mainUiFault = false;
 bool g_mainUiModal = false;
@@ -7085,21 +7084,26 @@ static void MainUiGate(const char* reason) {
 	if (strcmp(reason,"console") && strcmp(reason,"focus")) g_mainUiLastGate = reason;
 }
 std::atomic_int g_mainUiRequest{0}; // 1 resume, 2 original; applied only by Paint.
-static unsigned long g_mainUiFonts[4]{};
-static int g_mainUiFontPx[4]{}, g_mainUiFontEpoch = 0;
-static int g_mainUiSw = 0, g_mainUiSh = 0, g_mainUiFocus = 0;
-static int g_mainUiPressed = -1;
-static bool g_mainUiInputSeed = true, g_mainUiKeys[9]{};
+unsigned long g_mainUiFonts[4]{};
+int g_mainUiFontPx[4]{};
+static int g_mainUiFontEpoch = 0;
+int g_mainUiSw = 0;
+int g_mainUiSh = 0;
+int g_mainUiFocus = 0;
+int g_mainUiPressed = -1;
+bool g_mainUiInputSeed = true;
+static bool g_mainUiKeys[9]{};
 int g_mainUiPanel = 0;
 int g_mainUiFlyout = -1;
 static int g_mainUiFlyAnchor=100, g_mainUiVolumePage=0;
 int g_mainUiNotice=0;
 static DWORD g_mainUiCareerReadAt=0, g_mainUiBgReadAt=0;
 static wchar_t g_mainUiBgName[112]{};
-static unsigned g_mainUiTextRevision=0;
+unsigned g_mainUiTextRevision = 0;
 char g_mainUiLastCommand[64]{};
 static bool g_mainUiResolving=false;
-static int g_mainUiCustomMenu=-1,g_mainUiCustomPage=0;
+static int g_mainUiCustomMenu = -1;
+int g_mainUiCustomPage = 0;
 void MainUiDispatch(int action);
 static bool g_mainUiMouseMode = true;
 static int g_mainUiMouseX = -1, g_mainUiMouseY = -1;
@@ -7108,8 +7112,12 @@ static bool g_mainUiF8 = false, g_mainUiF9 = false;
 void MainUiSettingsChanged();
 COLORREF MainUiSlotColor(int);
 // Fixed F3/F4/F5 defaults never mutate engine binds; optional custom binds remain available.
-static bool g_mainUiShowHints=true,g_mainUiShowVersion=true,g_mainUiShowGameName=true,g_mainUiShowLogo=true,g_mainUiShowAccentLine=true;
-static bool g_mainUiTextAutoScale=true;
+bool g_mainUiShowHints = true;
+bool g_mainUiShowVersion = true;
+bool g_mainUiShowGameName = true;
+bool g_mainUiShowLogo = true;
+bool g_mainUiShowAccentLine = true;
+bool g_mainUiTextAutoScale = true;
 static DWORD g_mainUiShortcutStamp=0;
 static bool g_mainUiEditorKeyDown=false;
 static int g_mainUiSettingsPage=0,g_mainUiCareerPage=0;
@@ -7148,9 +7156,7 @@ static const MainUiCampaign kMainUiCampaigns[] = {
 static_assert(sizeof(kMainUiCampaigns) / sizeof(kMainUiCampaigns[0]) == 14, "mainmenu campaign tiers");
 
 
-void MainUiSettingsChanged() {
- g_mainUiConfigDirty=true;g_mainUiConfigSaveAt=GetTickCount()+400u;
-}
+void MainUiSettingsChanged() { MainUiConfigMarkDirty(GetTickCount() + 400u); }
 static void MainUiSharedSettingsChanged(){g_settingsDirty=true;g_settingsSaveAt=GetTickCount()+400u;}
 void MainUiSetEnabled(bool enabled) {
 	g_optMainMenuUi = enabled;
@@ -7740,7 +7746,7 @@ static void MainUiDragSlider(int action,int x,bool final=false) {
 		return;
 	}
 }
-static void MainUiSelectPanel(int panel) {
+void MainUiSelectPanel(int panel) {
 	g_mainUiPanel=panel;g_mainUiShortcuts.capture=-1;g_mainUiFlyout=-1;
 	g_mainUiPressed=-1; g_mainUiFocus=panel ? 13 : 100;
 	if (panel==3) {
@@ -7804,7 +7810,7 @@ void MainUiDispatch(int action) {
 	case 3: MainUiSelectPanel(1); break;
 	case 4: MainUiRestore(); g_mainUiNative=true; g_mainUiFlyout=-1; break;
 	case 5:
-        if(g_mainUiConfigDirty){g_mainUiConfigSaveAt=GetTickCount();MainUiConfigPersistPump();}
+        MainUiConfigRequestImmediateSave();
         g_mainUiQuitting=true;g_mainUiInputReady.store(false,std::memory_order_release);g_mainUiPressed=-1; EngClientCmdUnrestricted("quit"); break;
 	case 8: MainUiSelectPanel(4); break;
 	case 11: MainUiSelectPanel(2); break;
@@ -7863,7 +7869,6 @@ void MainUiDispatch(int action) {
 }
 static int g_mainUiFriendVisibleRows=0;
 static bool MainUiFriendHitAllowed(int);
-static void MainUiFriendsStop();
 static bool MainUiActionAllowed(int action,bool keyboard) {
  if(action>=10000&&action<50000)return !MainUiEditorActive()&&MainUiFriendHitAllowed(action);
 	if (MainUiEditorActive()) return MainUiEditorHitAllowed(action);
@@ -8083,9 +8088,6 @@ bool MainUiEditorResizeHit(int action, int x, int y) {
     }
     return false;
 }
-
-#include "ui_main/skeeto_mainui_config.h"
-#include "ui_main/skeeto_mainui_hub.h"
 
 static void MainUiDrawHome(bool registerButtons) {
 	if(MainUiEditorActive()){MainUiDrawEditor(registerButtons);return;}

@@ -117,6 +117,8 @@ static bool Post(const Job& j,const char* = nullptr,size_t = 0) {
     source += actions
     source += 'int MainUiServicesReadCurrent(char*,int){return 0;} bool MainUiServicesSaveCurrent(const char*){return true;} void MainUiServicesMarkCurrentInvalid(){}\n'
     source += f'#include "{(CORE / "skeeto_mainui_config.h").as_posix()}"\n'
+    config_impl = (CORE / "skeeto_mainui_config.cpp").read_text(encoding="utf-8-sig")
+    source += config_impl[config_impl.index("static char g_mainUiConfigBody") :]
     source += r'''
 static int g_mainUiSw=1920,g_mainUiSh=1080,drawCalls=0,registerCalls=0;
 static bool g_mainUiMouseMode=false;

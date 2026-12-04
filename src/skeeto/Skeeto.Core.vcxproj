@@ -249,6 +249,9 @@
     <ClCompile Include="core\platform\skeeto_source_keys.cpp" />
     <ClCompile Include="core\ui_main\skeeto_mainui_slot_paint.cpp" />
     <ClCompile Include="core\ui_main\skeeto_mainui_home_view.cpp" />
+    <ClCompile Include="core\ui_main\skeeto_mainui_hub.cpp" />
+    <ClCompile Include="core\ui_main\skeeto_mainui_config.cpp" />
+    <ClCompile Include="core\ui_main\skeeto_mainui_widgets_pump.cpp" />
     <ClCompile Include="core\hud\satellite\skeeto_hud.cpp" />
     <ClCompile Include="core\hud\team\skeeto_team_hud.cpp" />
     <ClCompile Include="core\hud\world\skeeto_map_hud.cpp" />
