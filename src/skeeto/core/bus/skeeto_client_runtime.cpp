@@ -3781,7 +3781,12 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	ChapStatsTransitionPaint((mode & kPaintUiPanels) != 0, (mode & kPaintInGamePanels) != 0);
 	// UI-only Paint calls can be interleaved with game-panel paints. Keep the
 	// last overlay snapshot on those calls instead of publishing a blank frame.
-	if ((mode & kPaintInGamePanels) == 0) return;
+	// Homepage / ESC / menu dirty edges often land on UI-only paints — commit here
+	// so a quit before the next in-game Paint cannot drop debounced settings.
+	if ((mode & kPaintInGamePanels) == 0) {
+		PumpDeferredSettings();
+		return;
+	}
 	if (hudOverlayFrame) {
 		HudLayerBeginFrame(HudMenuPage(kMenuPageOverlayAmmo),
 			HudMenuPage(kMenuPageOverlayReload), HudMenuPage(kMenuPageOverlayFireGate));
@@ -4002,9 +4007,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		HudOverlayFrameCommit(allowOverlay);
 	}
 	MemoryDatacachePump();
-	// Debounced settings commit after HUD/paint batches on this thread — avoids
-	// blocking the pre-draw path when a menu dirty edge fires. Still Paint-owned
-	// (atomic file replace); not moved to a worker.
+	// In-game Paint: commit after HUD batches (same thread, atomic file replace).
 	PumpDeferredSettings();
 }
 
@@ -4031,6 +4034,8 @@ static void __fastcall Hooked_BackgroundEarlyEnginePaint(void* ecx, void* edx, i
 	if (backgroundPaint)
 		BackgroundPaintAfterOriginal();
 	if(homepagePaint)MainUiPaintStartup(mode);
+	// Early homepage path never reaches full Hooked_EnginePaint until core is ready.
+	PumpDeferredSettings();
 }
 
 static void EnsureClientLevelHooks() {
