@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstring>
 
+int g_nativeUiMenuSelection[2] = {};
 SRWLOCK g_nativeUiConfigLock = SRWLOCK_INIT;
 sknativeui::Config g_nativeUiConfig[2] = { sknativeui::Defaults(0), sknativeui::Defaults(1) };
 std::atomic_uint g_nativeUiRevision[2]{ {1}, {1} };

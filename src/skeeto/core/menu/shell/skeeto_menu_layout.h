@@ -6,6 +6,7 @@
 #include <Windows.h>
 
 constexpr int kMenuDesignW = 600;
+constexpr int kMenuDesignH = 720; // scale reference only (not always the drawn height)
 constexpr int kMenuMargin = 12;
 
 extern float g_menuScale;

@@ -75,6 +75,7 @@ bool SurfApplyGlyphFace(void* surf,
 	unsigned long font, int tall, int weight, int flags);
 void SurfFontCachePurge();
 extern bool g_sktUiFontsHold;
+extern DWORD g_sktUiReloadNoticeUntil;
 
 // HUD layout (defs in client_runtime).
 int HudClampScale(int s);

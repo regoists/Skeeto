@@ -88,6 +88,9 @@
     <ClCompile Include="core\tab\skeeto_tab_input.cpp" />
     <ClCompile Include="core\tab\skeeto_tab_board_state.cpp" />
     <ClCompile Include="core\tab\skeeto_tab_board.cpp" />
+    <ClCompile Include="core\bus\skeeto_ui_reload.cpp" />
+    <ClCompile Include="core\menu\shell\skeeto_menu_discovery_runtime.cpp" />
+    <ClCompile Include="core\menu\shell\skeeto_menu_input_runtime.cpp" />
     <ClCompile Include="core\platform\skeeto_last_music.cpp" />
     <ClCompile Include="core\platform\skeeto_safe_music.cpp" />
     <ClCompile Include="core\settings\skeeto_fast_load_settings.cpp" />
@@ -214,6 +217,7 @@
     <ClCompile Include="core\hud\world\skeeto_finale_rescue_hud.cpp" />
     <ClCompile Include="core\bus\commands\skeeto_skcmd_cfg.cpp" />
     <ClCompile Include="core\bus\commands\skeeto_skcmd_menu.cpp" />
+    <ClCompile Include="core\bus\commands\skeeto_skcmd_register.cpp" />
     <ClCompile Include="core\bus\commands\skeeto_skcmd_visual.cpp" />
     <ClCompile Include="core\bus\commands\skeeto_skcmd_background.cpp" />
     <ClCompile Include="core\bus\commands\skeeto_skcmd_diag.cpp" />

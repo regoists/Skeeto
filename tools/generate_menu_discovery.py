@@ -437,6 +437,7 @@ def flatten_proxy_source():
         "skeeto_bus_link.h",
         "skeeto_shared_data.h",
         "menu/shell/skeeto_menu_shell_pages.h",
+        "skeeto_menu_input_runtime.cpp",
     ):
         path = resolve_core_asset(extra)
         if path.exists():

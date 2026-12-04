@@ -1,4 +1,7 @@
 #include "tab/skeeto_tab_board.h"
+#include "killfeed/skeeto_killfeed_types.h"
+#include "chapstats/skeeto_checkpoint_stats.h"
+#include "menu/shell/skeeto_menu_pages.h"
 
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
@@ -1063,3 +1066,47 @@ int TabAvatarBoardAccounts(uint32_t* accounts, int capacity) {
 	}
 	return count;
 }
+
+static void TabBoardCountKindKill(int uid, int kind) {
+	if (!TabBoardEnabled() || uid <= 0) return;
+	TabBoardRecordKill(TabBoardCreditUid(uid), kind);
+}
+
+void TabBoardCountKill(int uid, bool si) { TabBoardCountKindKill(uid, si ? 1 : 0); }
+
+void TabBoardUncountCiKill(int uid) {
+	if (uid <= 0) return;
+	TabBoardUndoCommonKill(TabBoardCreditUid(uid));
+}
+
+void TabBoardOnPlayerDeath(void* ev) {
+	if (!TabBoardEnabled() || !ev) return;
+	const int atk = EvInt(ev, "attacker", 0);
+	const int vic = EvInt(ev, "userid", 0);
+	if (atk <= 0 || atk == vic) return;
+	const int kind = KillFeedVicKind(EvStr(ev, "victimname"));
+	if (kind >= kKfVicHunter && kind <= kKfVicTank) { // SI incl. Tank; no witch/commons
+		if (!CkptZombieKillsReady())
+			TabBoardCountKindKill(atk, 1);
+		return;
+	}
+	// Survivor player killed: credit an infected attacker (versus board column).
+	const int ve = vic > 0 ? EngPlayerForUserID(vic) : 0;
+	const int ae = EngPlayerForUserID(atk);
+	void* vp = ve > 0 ? EntGet(ve) : nullptr;
+	void* ap = ae > 0 ? EntGet(ae) : nullptr;
+	if (!vp || !ap || !EntReadable(vp) || !EntReadable(ap) || g_offTeam < 0 || g_offTeam > 0x4000) return;
+	const int* vt = (const int*)((const uint8_t*)vp + g_offTeam);
+	const int* at = (const int*)((const uint8_t*)ap + g_offTeam);
+	if (PtrCommitted(vt) && PtrCommitted(at) && *vt == 2 && *at == 3)
+		TabBoardCountKindKill(atk, 2);
+}
+
+static bool TabBoardPreviewActive() {
+	return HudMenuPage(kMenuPageTabBoard) || HudMenuPage(kMenuPageTabBoardStyle);
+}
+
+void TabBoardPaint(bool quiet) {
+	TabBoardDraw(TabBoardPreviewActive(), quiet);
+}
+

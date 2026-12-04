@@ -163,6 +163,12 @@
 #include "platform/skeeto_career.h"
 #include "platform/skeeto_workshop.h"
 #include "bus/skeeto_host.h"
+#include "bus/commands/skeeto_skcmd_register.h"
+#include "bus/skeeto_ui_reload.h"
+#include "bus/skeeto_ui_reload_bus_externs.h"
+#include "menu/shell/skeeto_menu_input_runtime.h"
+#include "menu/shell/skeeto_menu_input_bus_externs.h"
+#include "menu/shell/skeeto_menu_discovery_runtime.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "clientux/system/skeeto_dsp_lock.h"
 #include "settings/skeeto_settings_registry.h"
@@ -442,22 +448,17 @@ static bool HwndIsGameOwned(HWND w);
 static void HwndClassShort(HWND w, char* out, int cap);
 static bool InputFocusSample(HWND* fg, HWND* focus, HWND* cap);
 static void InputFocusTick();
-static void EnsureDefaultMenuBind();
 static void EnsureClientLevelHooks();
 static bool InstallBackgroundEarlyPaintHook();
 static void InstallSkeetoParticleManifestHook();
 static bool BackgroundCoreWanted();
 void ClampUpgradeAmmoHud();
-static void MenuPaintEngine();
 void MainUiHubParameterized(int action,const char* parameter);
 std::atomic_bool g_mainUiBackgroundOnly{false}; // Temporary display mode; never persisted.
 bool g_mainUiQuitting=false; // Paint-owned exit presentation.
 bool g_mainUiBackgroundEsc=false;
 std::atomic_bool g_mainUiUnderlay{false}; // Background lifecycle may read this owner.
 bool VictimWasAirborne(int ve, bool jockey);
-static void TabBoardPaint(bool quiet = false);
-void TabBoardCountKill(int uid, bool si);
-void TabBoardOnPlayerDeath(void* ev);
 void TankSpawnNoticeClear();
 void TankRockNoticeClear();
 void TankRockNoticeClearUser(int userId);
@@ -509,10 +510,6 @@ std::atomic<unsigned> g_campaignMapEpoch{1};
 std::atomic_bool g_campaignRoundReset{false};
 static void ClientUxApplyMapStableCvars();
 void HudRefreshResolutionScale();
-static void MenuAdjustLocalDebugFootsteps(int delta);
-static void MenuOnVk(DWORD vk);
-static void MenuProcessKey(int digit);
-static void MenuPollPaintKeys();
 
 
 
@@ -690,7 +687,6 @@ static constexpr int kMenuPageFpbDynamic = 154; // FPB 动态锚点 / MOD 校准
 static constexpr int kMenuPageFpbPos = 155; // FPB 模型位置
 static constexpr int kMenuPageFpbDiag = 156; // FPB 运行诊断
 static constexpr int kMenuPageIdNext = 157;
-static int MenuDiscoveryPageCount(int page);
 static constexpr int kMenuPageCrashGuard = 113;
 static constexpr int kMenuPageCacheOffload = 114;
 static constexpr int kMenuPageFastLoad = 124;
@@ -932,21 +928,11 @@ bool SkeetoFeaturesOn();
 bool IdleSwapHudQuietActive();
 
 HWND g_gameHwnd = nullptr;
-static HWND g_menuHwnd = nullptr;
-static DWORD g_menuWndTid = 0;
-static int g_menuLastPx = INT_MIN, g_menuLastPy = INT_MIN, g_menuLastPw = 0, g_menuLastPh = 0;
 static DWORD g_menuLastDrawAt = 0;
 static bool g_menuPaintDirty = false;
-HDC g_menuPaintDc = nullptr;
-DWORD g_menuPaintTid = 0;
 HFONT g_menuGdiFont = nullptr;
 int g_menuGdiFontTall = 0;
-static HDC g_menuMemDc = nullptr;
-static HBITMAP g_menuMemBmp = nullptr;
-static HGDIOBJ g_menuMemOld = nullptr;
-static int g_menuMemW = 0, g_menuMemH = 0;
 int g_menuGdiR = 255, g_menuGdiG = 255, g_menuGdiB = 255;
-static const wchar_t* kMenuClass = L"SkeetoMenuWnd";
 static bool g_dbgNecolaOrig = false;
 static HMODULE g_necolaRuntime = nullptr;
 // g_optNecolaAutoload → skeeto_listen_local_settings.*
@@ -984,18 +970,13 @@ static DWORD g_focusLeftAt = 0;
 std::atomic_bool g_xhairHideScene{ false }; // set on game thread only
 DWORD g_xhairHideUntil = 0;
 static bool g_sawGameWindow = false;
-static void MenuShow(bool show);
 void MenuForceClose();
 static void IdleSwapHudClearQuiet();
 // Idle-flashlight module (client QoL). Defined far below; menu + Paint call in early.
 
 void SurfEnsureHudSubFont();
 static void* EngNetChan();
-static void MenuEnsureWindow();
-static void MenuDestroyWindow();
-static void MenuSyncWindowPos();
 void MenuShellApplyLayeredAlpha();
-static void MenuTick();
 void MenuMarkDirty() { g_menuPaintDirty = true; }
 
 void EscUiScheduleSettingsSave() {
@@ -1003,11 +984,9 @@ void EscUiScheduleSettingsSave() {
     g_settingsSaveAt = GetTickCount() + 400u;
     MenuMarkDirty();
 }
-static void MenuReleaseBackbuffer();
 // Design size (logical). Scale fit uses this reference; painted panel height is content-driven.
-static const int kMenuDesignH = 720; // scale reference only (not always the drawn height)
-static int g_menuW = kMenuDesignW;
-static int g_menuH = kMenuDesignH;
+int g_menuW = kMenuDesignW;
+int g_menuH = kMenuDesignH;
 float g_menuScale = 1.f;
 int g_menuFrameDesignH = kMenuDesignH; // this frame's panel height in design units
 int g_menuFrameDesignW = kMenuDesignW; // this frame's panel width in design units
@@ -1016,7 +995,6 @@ int g_menuClientCh = 0;
 bool g_menuLayoutDry = false;
 int g_menuContentBottom = 0;
 int g_menuContentRight = 0;
-static constexpr int kSfxVolStep = 10;
 
 // In-game menu layout / style -> skeeto_menu_shell_settings.*
 // Kill-count HUD runtime (settings → skeeto_elim_hud_settings.*; persist → skeeto_elim_persist.*).
@@ -1354,7 +1332,7 @@ int g_siWarnAlign = 4; // 上中，与其它 HUD 的标准布局语义一致
 int g_siWarnOffX = 0;
 int g_siWarnOffY = 72;
 int g_siWarnScale = 100;
-static unsigned long g_siWarnIconFont = 0;
+unsigned long g_siWarnIconFont = 0;
 static int g_siWarnIconFontPx = 0;
 // 砍舌提示 HUD（SkeetoScript 第 2 页 [3]，设置页 kMenuPageTongueCutHud）。默认关。
 bool g_optClientTongueCutHud = false;
@@ -1744,7 +1722,7 @@ static COLORREF UiBgRgb() {
 	int i = (g_uiBg >= 0 && g_uiBg < kUiBgCount) ? g_uiBg : 0;
 	return kUiBgRgb[i];
 }
-static int UiBgA() {
+int UiBgA() {
 	int a = g_uiBgAlpha * 255 / 100;
 	if (a < 40) a = 40;
 	if (a > 255) a = 255;
@@ -1987,7 +1965,7 @@ static void HudNudge6(int align, int* ox, int* oy, int dx, int dy) {
 	g_settingsSaveAt = GetTickCount() + 400;
 }
 
-static void ElimInvalidateFont() {
+void ElimInvalidateFont() {
 	g_hudFont = 0;
 	g_hudFontTall = 0;
 	g_hudFontLang = -1;
@@ -2343,7 +2321,7 @@ int ClampAdd(int v, int d, int lo, int hi) {
 }
 
 // dx/dy are screen-space (right/down positive).
-static void ElimNudgeScreen(int dx, int dy) {
+void ElimNudgeScreen(int dx, int dy) {
 	HudNudgeAbs(&g_elimAbs, &g_elimOffX, &g_elimOffY, g_elimAlign, dx, dy);
 }
 
@@ -2351,11 +2329,11 @@ static void ElimNudgeScreen(int dx, int dy) {
 
 // NetGraphHudNudgeScreen → skeeto_netgraph_hud.cpp
 
-static void SpeedNudgeScreen(int dx, int dy) {
+void SpeedNudgeScreen(int dx, int dy) {
 	HudNudgeAbs(&g_speedAbs, &g_speedOffX, &g_speedOffY, g_speedAlign, dx, dy);
 }
 
-static void TimerNudgeScreen(int dx, int dy) {
+void TimerNudgeScreen(int dx, int dy) {
 	HudNudgeAbs(&g_timerAbs, &g_timerOffX, &g_timerOffY, g_timerAlign, dx, dy);
 }
 
@@ -2372,13 +2350,13 @@ static void ClampKillStreakWindow() {
 // CycleKillStreakWindow → skeeto_killstreak_hud.cpp
 // KillStreakHudNudgeScreen → skeeto_killstreak_hud.cpp
 
-static void AdrenHudNudgeScreen(int dx, int dy) {
+void AdrenHudNudgeScreen(int dx, int dy) {
 	HudNudgeAbs(&g_adrenHudAbs, &g_adrenHudOffX, &g_adrenHudOffY, g_adrenHudAlign, dx, dy);
 }
-static void ShoveHudNudgeScreen(int dx, int dy) {
+void ShoveHudNudgeScreen(int dx, int dy) {
 	HudNudgeAbs(&g_shoveHudAbs, &g_shoveHudOffX, &g_shoveHudOffY, g_shoveHudAlign, dx, dy);
 }
-static void FireGateHudNudgeScreen(int dx, int dy) {
+void FireGateHudNudgeScreen(int dx, int dy) {
 	if (!dx && !dy) return;
 	g_fireGateHudAbs = true;
 	g_fireGateHudOffX += dx;
@@ -2391,7 +2369,7 @@ static void FireGateHudNudgeScreen(int dx, int dy) {
 // DirectorPhaseHudNudgeScreen → skeeto_director_phase_hud.cpp
 
 
-static void DirHudNudgeScreen(int dx, int dy) {
+void DirHudNudgeScreen(int dx, int dy) {
 	HudNudgeAbs(&g_dirHudAbs, &g_dirHudX, &g_dirHudY, 4, dx, dy);
 }
 
@@ -4026,9 +4004,6 @@ struct SkeetoPaintActiveScope {
 	SkeetoPaintActiveScope() { g_skeetoPaintActive = true; }
 	~SkeetoPaintActiveScope() { g_skeetoPaintActive = false; }
 };
-static void SktUiPumpReload();
-static void SktUiReloadNoticePaint();
-static void SktUiWatchScreen();
 struct SktUiReloadNoticeScope {
 	~SktUiReloadNoticeScope() { SktUiReloadNoticePaint(); }
 };
@@ -5490,7 +5465,7 @@ static void MenuCommitContentLayout() {
 // Resolution-aware menu scale. 100% means the established 1080p size; higher
 // resolutions grow proportionally, while the design fit remains a hard cap for
 // small/windowed clients.
-static void MenuUpdateScale() {
+void MenuUpdateScale() {
 	int cw = 0, ch = 0;
 	g_gameHwnd = FindGameWindow();
 	RECT crc{};
@@ -5876,7 +5851,7 @@ void ClampUpgradeAmmoHud();
 #include "menu/pages/skeeto_plugins_menu.h"
 #undef SKEETO_CLIENT_RUNTIME_MENU_IDS
 
-static int MenuPageSubCount(int page) {
+int MenuPageSubCount(int page) {
 	switch (page) {
 	case kMenuPageSearch: return MenuDiscoveryPageCount(page);
 	case kMenuPagePluginPlatform: case kMenuPagePluginPage:return PluginMenuPageCount(page);
@@ -5983,18 +5958,6 @@ void MenuSubSync() {
 		if (g_menuPage == kMenuPageViewModel) ViewModelMenuSyncSubPage(g_menuSub);
 	}
 }
-// </> 翻页：仅多子页页生效（HUD 编辑页方向键留给挪 HUD，不会进这里）
-static void MenuSubTurn(int delta) {
-	const int n = MenuPageSubCount(g_menuPage);
-	if (n <= 1) return;
-	g_menuSub = (g_menuSub + delta + n) % n;
-	g_navMenuSel = NavMenuPageFirstSetting(g_menuPage, g_menuSub);
-	g_radarMenuSel = RadarMenuSettingIndex(g_menuPage, g_menuSub, 0);
-	if (g_menuPage == kMenuPageViewModel) ViewModelMenuSyncSubPage(g_menuSub);
-	MenuMarkDirty();
-	EngClientCmd("play buttons/button14");
-	Log("menu: page=%d sub=%d/%d", g_menuPage, g_menuSub, n);
-}
 
 #include "menu/shell/skeeto_menu_discovery_host.h"
 #include "menu/shell/skeeto_menu_shell_pages.h"
@@ -6066,7 +6029,7 @@ void MainUiMenuPaintEngine() { MenuPaintEngine(); }
 void MainUiMenuPollPaintKeys() { MenuPollPaintKeys(); }
 void MainUiMenuTick() { MenuTick(); }
 
-static void MenuPaintEngine() {
+void MenuPaintEngine() {
 	MenuDiscoveryPump();
 	if (!g_menuVisible || g_menuParked) return;
 	if (!g_run.load(std::memory_order_relaxed)) return;
@@ -6413,18 +6376,6 @@ static void MenuPaintEngine() {
 	} // two-pass: measure then draw
 }
 
-void MenuToggle();
-static void MenuProcessKey(int digit);
-static void MenuAdjustSfxVol(int delta);
-void MenuAdjustSoundVolume(int delta);
-void MenuAdjustAudioMixerAux(int delta);
-static void MenuAdjustFlashlightBrightness(int delta);
-static void MenuAdjustUiBgAlpha(int delta);
-static void MenuAdjustElimOffset(int delta);
-static void MenuAdjustElimFont(int delta);
-static void MenuAdjustClockFont(int delta);
-static void MenuAdjustSpeedFont(int delta);
-static void MenuAdjustTimerFont(int delta);
 void XhairTick();
 void XhairNotifyChanged();
 
@@ -6457,337 +6408,8 @@ int ThrowLandCycleRefreshHz(int currentHz) {
 	return next;
 }
 
-static void MenuAdjustCurrentPage(int dir) {
-	if (WModelScaleMenuAdjust(dir)) return;
-	if (PluginHubMenuAdjust(dir)) return;
-	if (NativeUiMenuTarget(g_menuPage)>=0) {NativeUiMenuAdjust(NativeUiMenuTarget(g_menuPage),dir);return;}
-	if (g_menuPage == kMenuPageViewModel) { ViewModelMenuAdjust(dir); return; }
-	if (NetGraphHudMenuAdjust(dir)) return;
-	if (MemoryHudMenuAdjust(dir)) return;
-	if (ClockHudMenuAdjust(dir)) return;
-	if (FpbMenuAdjust(dir)) return;
-	if (RadarMenuAdjust(dir)) return;
-	if (g_menuPage == kMenuPageNavigation || g_menuPage == kMenuPageNavDisplay
-		|| g_menuPage == kMenuPageNavRoute || g_menuPage == kMenuPageNavSupplies
-		|| g_menuPage == kMenuPageNavWeapons) { NavMenuAdjust(dir); return; }
-	if (WorldNamesMenuAdjust(dir)) return;
-	if (g_menuPage == kMenuPageSpotlightVision) { SpotlightVisionAdjustSelected(dir); return; }
-	if (SurvivorGlowMenuAdjust(dir)) return;
-	if (ForceCvarMenuAdjust(dir)) return;
-	if (SoundVolumeMenuAdjust(dir)) return;
-	if (g_menuPage == kMenuPageLastMusic) { LastMusicMenuAdjust(dir); return; }
-	if (SafeMusicMenuAdjust(dir)) return;
 
-	if (InteractScanMenuAdjust(dir)) return;
-	if (SupplyScanMenuAdjust(dir)) return;
-	if (XhairMenuAdjust(dir)) return;
-	if (g_menuPage == kMenuPageMenuStyle) { MenuShellStyleAdjustAlpha(dir * kSfxVolStep); return; }
-	if (OverlayHudHubMenuAdjust(dir)) return;
-	if (ElimHudMenuAdjust(dir)) return;
-	if (SpeedHudMenuAdjust(dir)) return;
-	if (RoundTimerHudMenuAdjust(dir)) return;
-	if (MapProgressHudMenuAdjust(dir)) return;
-	if (ItemHudMenuAdjust(dir)) return;
-	if (FinaleHudMenuAdjust(dir)) return;
-	if (AmmoHudMenuAdjust(dir)) return;
-	if (KillFeedHudMenuAdjust(dir)) return;
-	if (MateAlertHudMenuAdjust(dir)) return;
-	if (TeamHudMenuAdjust(dir)) return;
-	if (SatelliteHudMenuAdjust(dir)) return;
-	if (WorldNoticeHudMenuAdjust(dir)) return;
-	if (VoiceHudMenuAdjust(dir)) return;
-	if (TongueCutHudMenuAdjust(dir)) return;
-	if (ClientDmgNumMenuAdjust(dir)) return;
-	if (LaserRoundNoticeMenuAdjust(dir)) return;
-	if (LocalListenHubMenuAdjust(dir)) return;
 
-	if (KillStreakHudMenuAdjust(dir)) return;
-	if (SiWarningHudMenuAdjust(dir)) return;
-	if (TabBoardHubMenuAdjust(dir)) return;
-	if (ClientUxScanMenuAdjust(dir)) return;
-	if (AudioClientMenuAdjust(dir)) return;
-	if (g_menuPage == kMenuPageParryFlash) return;
-	if (FreeCamMenuAdjust(dir)) return;
-	if (LocalListenHubMenuAdjust(dir)) return;
-	MenuAdjustSfxVol(dir * kSfxVolStep);
-}
-
-static void MenuOnVk(DWORD vk) {
-	if (!g_menuVisible || g_menuParked) return;
-	if(vk=='R' && g_menuPage==kMenuPagePluginPage){PluginMenuRefresh();return;}
-	MenuMarkDirty();
-	if (vk == VK_ESCAPE) {
-		MenuToggle();
-		return;
-	}
-	if (vk == VK_OEM_4) {
-		if (!g_optForceMenuBind) return;
-		if (GetTickCount() < g_menuIgnoreOpenUntil) return;
-		MenuToggle();
-		return;
-	}
-	if (vk == VK_OEM_MINUS || vk == VK_SUBTRACT) {
-		MenuAdjustCurrentPage(-1);
-		return;
-	}
-	if (vk == VK_OEM_PLUS || vk == VK_ADD) {
-		MenuAdjustCurrentPage(1);
-		return;
-	}
-	if (vk >= '0' && vk <= '9')
-		MenuProcessKey((int)(vk - '0'));
-	else if (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9)
-		MenuProcessKey((int)(vk - VK_NUMPAD0));
-}
-
-static void MenuReleaseBackbuffer() {
-	if (g_menuMemDc) {
-		if (g_menuMemOld)
-			SelectObject(g_menuMemDc, g_menuMemOld);
-		g_menuMemOld = nullptr;
-		if (g_menuMemBmp)
-			DeleteObject(g_menuMemBmp);
-		g_menuMemBmp = nullptr;
-		DeleteDC(g_menuMemDc);
-		g_menuMemDc = nullptr;
-		g_menuMemW = 0;
-		g_menuMemH = 0;
-	}
-}
-
-static bool MenuEnsureBackbuffer(int w, int h) {
-	if (w < 8 || h < 8)
-		return false;
-	if (g_menuMemDc && g_menuMemBmp && g_menuMemW == w && g_menuMemH == h)
-		return true;
-	MenuReleaseBackbuffer();
-	BITMAPINFO bi{};
-	bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-	bi.bmiHeader.biWidth = w;
-	bi.bmiHeader.biHeight = -h;
-	bi.bmiHeader.biPlanes = 1;
-	bi.bmiHeader.biBitCount = 32;
-	bi.bmiHeader.biCompression = BI_RGB;
-	g_menuMemDc = CreateCompatibleDC(nullptr);
-	if (!g_menuMemDc)
-		return false;
-	void* bits = nullptr;
-	g_menuMemBmp = CreateDIBSection(g_menuMemDc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
-	if (!g_menuMemBmp) {
-		DeleteDC(g_menuMemDc);
-		g_menuMemDc = nullptr;
-		return false;
-	}
-	g_menuMemOld = SelectObject(g_menuMemDc, g_menuMemBmp);
-	g_menuMemW = w;
-	g_menuMemH = h;
-	return true;
-}
-
-static void MenuPaintGdi(HWND hwnd) {
-	PAINTSTRUCT ps{};
-	HDC hdc = BeginPaint(hwnd, &ps);
-	RECT rc{};
-	GetClientRect(hwnd, &rc);
-	const int w = rc.right - rc.left;
-	const int h = rc.bottom - rc.top;
-	HDC mem = nullptr;
-	if (MenuEnsureBackbuffer(w, h))
-		mem = g_menuMemDc;
-
-	g_menuPaintTid = GetCurrentThreadId();
-	g_menuPaintDc = mem ? mem : hdc;
-	MenuPaintEngine();
-	g_menuPaintDc = nullptr;
-	g_menuPaintTid = 0;
-
-	if (mem)
-		BitBlt(hdc, 0, 0, w, h, mem, 0, 0, SRCCOPY);
-	EndPaint(hwnd, &ps);
-}
-
-static LRESULT CALLBACK MenuWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-	switch (msg) {
-	case WM_PAINT:
-		MenuPaintGdi(hwnd);
-		return 0;
-	case WM_ERASEBKGND:
-		return 1;
-	case WM_NCHITTEST:
-		return HTTRANSPARENT;
-	case WM_MOUSEACTIVATE:
-		return MA_NOACTIVATE;
-	case WM_ACTIVATE:
-	case WM_SETFOCUS:
-	case WM_NCACTIVATE:
-		return TRUE;
-	case WM_DESTROY:
-		if (hwnd == g_menuHwnd) {
-			g_menuHwnd = nullptr;
-			g_menuWndTid = 0;
-			g_menuLastPx = INT_MIN;
-		}
-		return 0;
-	default:
-		return DefWindowProcW(hwnd, msg, wp, lp);
-	}
-}
-
-void MenuShellApplyLayeredAlpha() {
-	if (!g_menuHwnd) return;
-	int a = UiBgA();
-	if (a < 140) a = 140;
-	if (a > 245) a = 245;
-	static HWND s_hwnd = nullptr;
-	static int s_a = -1;
-	if (s_hwnd == g_menuHwnd && s_a == a) return;
-	s_hwnd = g_menuHwnd;
-	s_a = a;
-	SetLayeredWindowAttributes(g_menuHwnd, 0, (BYTE)a, LWA_ALPHA);
-}
-
-static void MenuSyncWindowPos() {
-	if (!g_menuHwnd) return;
-	MenuUpdateScale();
-	g_gameHwnd = FindGameWindow();
-	if (!g_gameHwnd) return;
-	POINT pt{ g_menuOx, g_menuOy };
-	ClientToScreen(g_gameHwnd, &pt);
-	if (pt.x == g_menuLastPx && pt.y == g_menuLastPy
-		&& g_menuW == g_menuLastPw && g_menuH == g_menuLastPh)
-		return;
-	g_menuLastPx = pt.x;
-	g_menuLastPy = pt.y;
-	g_menuLastPw = g_menuW;
-	g_menuLastPh = g_menuH;
-	SetWindowPos(g_menuHwnd, HWND_TOPMOST, pt.x, pt.y, g_menuW, g_menuH,
-		SWP_NOACTIVATE | SWP_NOOWNERZORDER);
-	MenuMarkDirty();
-}
-
-static void MenuEnsureWindow() {
-	if (g_paintTid && GetCurrentThreadId() != g_paintTid)
-		return;
-	if (g_menuHwnd && IsWindow(g_menuHwnd)) return;
-
-	WNDCLASSEXW wc{};
-	wc.cbSize = sizeof(wc);
-	wc.lpfnWndProc = MenuWndProc;
-	wc.hInstance = g_self ? g_self : GetModuleHandleW(nullptr);
-	wc.lpszClassName = kMenuClass;
-	wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
-	RegisterClassExW(&wc);
-
-	MenuUpdateScale();
-	g_gameHwnd = FindGameWindow();
-	g_menuHwnd = CreateWindowExW(
-		WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-		kMenuClass, L"",
-		WS_POPUP,
-		40, 120, g_menuW, g_menuH,
-		nullptr, nullptr, wc.hInstance, nullptr);
-	if (!g_menuHwnd) {
-		Log("menu ERROR: CreateWindowEx failed err=%lu", GetLastError());
-		return;
-	}
-	g_menuWndTid = GetCurrentThreadId();
-	g_menuLastPx = INT_MIN;
-	MenuShellApplyLayeredAlpha();
-	ShowWindow(g_menuHwnd, SW_HIDE);
-	Log("menu Win32 window hwnd=%p game=%p scale=%.2f %dx%d tid=%lu",
-		(void*)g_menuHwnd, (void*)g_gameHwnd, g_menuScale, g_menuW, g_menuH,
-		(unsigned long)g_menuWndTid);
-}
-
-static void MenuDestroyWindow() {
-	HWND h = g_menuHwnd;
-	if (h) {
-		if (g_menuWndTid && GetCurrentThreadId() != g_menuWndTid) {
-			PostMessageW(h, WM_CLOSE, 0, 0);
-			g_menuHwnd = nullptr;
-			g_menuWndTid = 0;
-			g_menuLastPx = INT_MIN;
-		} else {
-			g_menuHwnd = nullptr;
-			g_menuWndTid = 0;
-			g_menuLastPx = INT_MIN;
-			DestroyWindow(h);
-		}
-	}
-	MenuReleaseBackbuffer();
-	if (g_menuGdiFont) {
-		DeleteObject(g_menuGdiFont);
-		g_menuGdiFont = nullptr;
-		g_menuGdiFontTall = 0;
-	}
-}
-
-static void MenuPumpMessages() {
-	if (!g_menuHwnd) return;
-	if (g_menuWndTid && GetCurrentThreadId() != g_menuWndTid) return;
-	MSG msg{};
-	int n = 0;
-	while (n < 8 && PeekMessageW(&msg, g_menuHwnd, 0, 0, PM_REMOVE)) {
-		TranslateMessage(&msg);
-		DispatchMessageW(&msg);
-		++n;
-	}
-}
-
-static void MenuShow(bool show) {
-	g_menuParked = false;
-	if (show)
-		Log("menu Win32 overlay on");
-}
-
-void MenuForceClose() {
-	MenuDiscoveryCancelInput();
-	MenuReturnReset();
-	if (!g_menuVisible && !g_menuParked) {
-		if (g_menuHwnd) MenuDestroyWindow();
-		return;
-	}
-	g_menuVisible = false;
-	g_menuParked = false;
-	g_menuPage = 0;
-	g_menuIgnoreOpenUntil = GetTickCount() + 300;
-	MenuShow(false);
-	if (g_menuHwnd) MenuDestroyWindow();
-	Log("necola-dlc menu force-close (left game / main menu)");
-}
-
-void MenuToggle() {
-	MenuDiscoveryCancelInput();
-	g_menuCmdStamp = GetTickCount();
-	if (g_menuVisible) {
-		MenuReturnReset();
-		g_menuVisible = false;
-		g_menuIgnoreOpenUntil = GetTickCount() + 300;
-		Log("necola-dlc menu close page=%d", g_menuPage);
-		if (g_engine && EngInGame())
-			EngClientCmd("play buttons/button11");
-		MenuShow(false);
-		return;
-	}
-	if (!g_engine || (!(EngConnected() && EngInGame())
-		&& !g_mainUiInputReady.load(std::memory_order_acquire))) return;
-	if (!SkeetoFeaturesOn()) return;
-	if (GetTickCount() < g_menuIgnoreOpenUntil) return;
-	MenuReturnReset();
-	g_menuVisible = true;
-	g_menuPage = 0;
-	g_menuSub = 0;
-	g_menuPagePrev = -1;
-	g_menuIgnoreOpenUntil = GetTickCount() + 200; // ignore still-held [
-	MenuMarkDirty();
-	Log("necola-dlc menu open page=%d", g_menuPage);
-	EngClientCmd("play buttons/button14");
-	MenuShow(true);
-}
-
-// Engine ConCommand callback (same ABI Necola uses for necola_menu).
-static void* g_skeetoMenuCmd = nullptr;
-static uintptr_t g_conCmdCtor = 0;
 
 int CmdArgC(const int* cmd) {
 	if (!cmd) return 0;
@@ -6824,34 +6446,6 @@ void ConEcho(const char* s) {
 	Log("con: %s", s);
 }
 
-static void* RegisterEngineCommand(const char* name, void* cb, const char* help) {
-	if (!g_cvar || !name || !cb) return nullptr;
-	using FindCmdBaseFn = void*(__thiscall*)(void*, const char*);
-	auto findFn = (FindCmdBaseFn)VGet(g_cvar, 10);
-	if (findFn && IsExec((void*)findFn)) {
-		void* existing = findFn(g_cvar, name);
-		if (existing) {
-			Log("cmd '%s' already registered %p", name, existing);
-			return existing;
-		}
-	}
-	if (!g_conCmdCtor) {
-		const char* ctorPat =
-			"55 8B EC 8B 45 0C 53 33 DB 56 8B F1 8B 4D 18 80 4E 20 02 89 46 18 8A 46";
-		g_conCmdCtor = FindPat("client.dll", ctorPat);
-	}
-	if (!g_conCmdCtor || !IsExec((void*)g_conCmdCtor)) {
-		Log("WARN: ConCommand ctor not found — '%s' skipped", name);
-		return nullptr;
-	}
-	void* mem = malloc(96);
-	if (!mem) return nullptr;
-	memset(mem, 0, 96);
-	using CtorFn = void(__thiscall*)(void*, const char*, void*, const char*, int, int);
-	((CtorFn)g_conCmdCtor)(mem, name, cb, help, kFCvarClientCmdCanExecute, 0);
-	Log("cmd '%s' registered ctor=%p cmd=%p", name, (void*)g_conCmdCtor, mem);
-	return mem;
-}
 
 
 // autoexec.cfg can run before the normal Skeeto bootstrap reaches its final
@@ -7062,312 +6656,7 @@ bool LocalBugTeleport() {
 
 
 
-static void RegisterSkeetoMenuCommand() {
-	if (g_skeetoMenuCmd) return;
-	if (!g_cvar) {
-		Log("skeeto_menu: skip (no ICvar)");
-		return;
-	}
-	g_skeetoMenuCmd = RegisterEngineCommand("skeeto_menu", (void*)&SkCmd_SkeetoMenu,
-		"Toggle Skeeto menu (bind <key> skeeto_menu)");
-    RegisterEngineCommand("skeeto_viewmodel_mirror", (void*)&SkCmd_ViewModelMirror, "Control global full-viewmodel mirroring: 0|1|toggle selects global mode; bind supported");
-	RegisterEngineCommand("skeeto_freecam", (void*)&SkCmd_FreeCam,
-		"Free camera flight toggle; 0|1|toggle|status (bindable)");
-	RegisterEngineCommand("skeeto_tps_aim", (void*)&SkCmd_TpsAim,
-		"Centered third-person aim: 0|1|status; no argument reports status");
-	RegisterEngineCommand("skeeto_hold_semiauto", (void*)&SkCmd_HoldSemi,
-		"Hold primary attack for semi-auto weapons: 0|1|status; no argument reports status");
-	RegisterEngineCommand("skeeto_mainmenu_native",(void*)&SkCmd_MainMenuNative,"Show stock main menu; bind/unbind supported");
-	RegisterEngineCommand("skeeto_escmenu",(void*)&SkCmd_EscMenuUi,"Custom in-game ESC menu: 0|1|home|native|edit|status");
-    RegisterEngineCommand("skeeto_escmenu_native",(void*)&SkCmd_EscMenuNative,"Open native ESC menu; bindable");
-    RegisterEngineCommand("skeeto_escmenu_home",(void*)&SkCmd_EscMenuHome,"Open Skeeto ESC menu; bindable");
-    RegisterEngineCommand("skeeto_escmenu_edit",(void*)&SkCmd_EscMenuEdit,"Open ESC layout editor; bindable");
-    RegisterEngineCommand("skeeto_mainmenu_home",(void*)&SkCmd_MainMenuHome,"Show Skeeto main menu; bind/unbind supported");
-    RegisterEngineCommand("skeeto_mainmenu_edit",(void*)&SkCmd_MainMenuEdit,"Toggle main-menu editor; bind/unbind supported");
-    RegisterEngineCommand("skeeto_mainmenu_bg_rgb",(void*)&SkCmd_MainMenuBgRgb,"Set uniform panel color: R G B (0-255) | reset");
-	RegisterEngineCommand("skeeto_mainmenu_background", (void*)&SkCmd_MainMenuBackground, "Hide both homepages temporarily; 0|1, Esc restores menus");
-	RegisterEngineCommand("skeeto_mainmenu", (void*)&SkCmd_MainMenuUi,
-		"Experimental homepage: 0|1|home|native|edit|status; customize shortcuts in Homepage settings");
-	RegisterEngineCommand("skeeto_acid_outline_toggle", (void*)&SkCmd_AcidOutlineToggle,
-		"Toggle client-side spit acid outline estimate; optional 0|1 (bindable)");
-	RegisterEngineCommand("skeeto_bug_teleport", (void*)&SkCmd_BugTeleport,
-		"Teleport to the nearest invincible bug spot. Listen host only; turn the spots on first.");
-	RegisterEngineCommand("skeeto_supply_scan", (void*)&SkCmd_SupplyScan,
-		"Pulse a supply scan around you; bindable, no arguments");
-	RegisterEngineCommand("skeeto_hud_pause",(void*)&SkCmd_HudPause,"Pause/resume HUD drawing and sampling; optional 0|1");
-	RegisterEngineCommand("skeeto_hud_toggle", (void*)&SkCmd_HudToggle,
-		"Toggle all Skeeto custom HUD visibility; optional 0|1 means show|hide");
-	RegisterEngineCommand("skeeto_nav", (void*)&SkCmd_Navigation,
-		"Toggle Skeeto navigation and supplies; optional 0|1");
-	RegisterEngineCommand("skeeto_supply_radar", (void*)&SkCmd_SupplyRadar,
-		"Toggle independent supply radar; optional 0|1|status");
-	RegisterEngineCommand("skeeto_supply_radar_edit", (void*)&SkCmd_SupplyRadarEdit,
-		"Edit one enabled radar item layout: label 1..34; edits apply live, Enter/Esc exits");
-	RegisterEngineCommand("skeeto_nav_reload", (void*)&SkCmd_NavigationReload,
-		"Reload current map NAV for Skeeto navigation");
-	RegisterEngineCommand("skeeto_nav_goal", (void*)&SkCmd_NavigationGoal,
-		"Cycle safehouse candidates; optional auto|1..N (bindable)");
-	RegisterEngineCommand("skeeto_ui_reload", (void*)&SkCmd_UiReload,
-		"Rebuild Skeeto fonts and UI texture binds once (no display-mode bounce)");
-	RegisterEngineCommand("skeeto_ui_videomode_reload", (void*)&SkCmd_UiVideomodeReload,
-		"Bounce display mode once, then rebuild Skeeto fonts after settle");
-	RegisterEngineCommand("skeeto_world_hud_toggle", (void*)&SkCmd_WorldHudToggle,
-		"Toggle all Skeeto world HUD visibility; optional 0|1 means show|hide");
-	RegisterEngineCommand("skeeto_tank_prop_outline", (void*)&SkCmd_TankPropOutline, "Toggle coop Tank hittable outlines while a Tank is alive; optional 0|1");
-	RegisterEngineCommand("skeeto_tank_outline", (void*)&SkCmd_TankBodyOutline, "Toggle coop living Tank outlines; optional 0|1");
-	RegisterEngineCommand("skeeto_witch_outline", (void*)&SkCmd_WitchOutline, "Toggle coop living Witch outlines; optional 0|1");
-	RegisterEngineCommand("skeeto_laser_outline", (void*)&SkCmd_LaserOutline, "Toggle persistent outlines on pickable laser sights; optional 0|1");
-	RegisterEngineCommand("skeeto_interact_scan", (void*)&SkCmd_InteractScan, "Pulse interactable outlines around you; enable in menu first");
-	RegisterEngineCommand("skeeto_xhair_toggle", (void*)&SkCmd_XhairToggle,
-		"Toggle all Skeeto crosshair visibility; optional 0|1 means show|hide");
-	RegisterEngineCommand("skeeto_character_change", (void*)&SkCmd_CharacterChangeToggle,
-		"Toggle local listen-server character changing; optional 0|1");
-	RegisterEngineCommand("skeeto_character", (void*)&SkCmd_Character,
-		"Change local character: nick|rochelle|coach|ellis|bill|zoey|francis|louis");
-	RegisterEngineCommand("skeeto_glow_nick", (void*)&SkCmd_GlowNick, "Nick glow: R G B | preset | default");
-	RegisterEngineCommand("skeeto_glow_rochelle", (void*)&SkCmd_GlowRochelle, "Rochelle glow: R G B | preset | default");
-	RegisterEngineCommand("skeeto_glow_coach", (void*)&SkCmd_GlowCoach, "Coach glow: R G B | preset | default");
-	RegisterEngineCommand("skeeto_glow_ellis", (void*)&SkCmd_GlowEllis, "Ellis glow: R G B | preset | default");
-	RegisterEngineCommand("skeeto_plugins",(void*)&SkCmd_Plugins,"Optional DLL platform: open|status|on|off|refresh; startup setting requires restart");
-	RegisterEngineCommand("skeeto_chat_ui",(void*)&SkCmd_ChatUi,"Native chat style: on|off|reset|set <key> <integer>|color <target> R G B");
-	RegisterEngineCommand("skeeto_console_ui",(void*)&SkCmd_ConsoleUi,"Native console style: on|off|reset|set <key> <integer>|color <target> R G B");
-	RegisterEngineCommand("skeeto_world_names_color",(void*)&SkCmd_WorldNamesColor,"Survivor name color: R G B (0..255) | default");
-	RegisterEngineCommand("skeeto_world_names_size",(void*)&SkCmd_WorldNamesSize,"Survivor name size: 12..22 | default");
-	RegisterEngineCommand("skeeto_glow_bill", (void*)&SkCmd_GlowBill, "Bill glow: R G B | preset | default");
-	RegisterEngineCommand("skeeto_glow_zoey", (void*)&SkCmd_GlowZoey, "Zoey glow: R G B | preset | default");
-	RegisterEngineCommand("skeeto_glow_francis", (void*)&SkCmd_GlowFrancis, "Francis glow: R G B | preset | default");
-	RegisterEngineCommand("skeeto_glow_louis", (void*)&SkCmd_GlowLouis, "Louis glow: R G B | preset | default");
-	RegisterEngineCommand("skeeto_bot_names", (void*)&SkCmd_BotNamesToggle,
-		"Enable or disable custom survivor BOT names: 1|0");
-	RegisterEngineCommand("skeeto_bot_name_nick", (void*)&SkCmd_BotNameNick, "Set Nick BOT name: \"name\" | reset");
-	RegisterEngineCommand("skeeto_bot_name_rochelle", (void*)&SkCmd_BotNameRochelle, "Set Rochelle BOT name: \"name\" | reset");
-	RegisterEngineCommand("skeeto_bot_name_coach", (void*)&SkCmd_BotNameCoach, "Set Coach BOT name: \"name\" | reset");
-	RegisterEngineCommand("skeeto_bot_name_ellis", (void*)&SkCmd_BotNameEllis, "Set Ellis BOT name: \"name\" | reset");
-	RegisterEngineCommand("skeeto_bot_name_bill", (void*)&SkCmd_BotNameBill, "Set Bill BOT name: \"name\" | reset");
-	RegisterEngineCommand("skeeto_bot_name_zoey", (void*)&SkCmd_BotNameZoey, "Set Zoey BOT name: \"name\" | reset");
-	RegisterEngineCommand("skeeto_bot_name_francis", (void*)&SkCmd_BotNameFrancis, "Set Francis BOT name: \"name\" | reset");
-	RegisterEngineCommand("skeeto_bot_name_louis", (void*)&SkCmd_BotNameLouis, "Set Louis BOT name: \"name\" | reset");
-	RegisterEngineCommand("skeeto_spotlight", (void*)&SkCmd_Spotlight,
-		"Toggle client-only Spotlight Vision (bind <key> skeeto_spotlight)");
-	RegisterEngineCommand("skeeto_spotlight_brightness", (void*)&SkCmd_SpotlightBrightness,
-		"Spotlight brightness percent (20-200)");
-	RegisterEngineCommand("skeeto_spotlight_radius", (void*)&SkCmd_SpotlightRadius,
-		"Spotlight radius in Source units (250-1200)");
-	RegisterEngineCommand("skeeto_spotlight_color", (void*)&SkCmd_SpotlightColor,
-		"Spotlight color: R G B (0-255)");
-	RegisterEngineCommand("skeeto_tab_board_bg_rgb", (void*)&SkCmd_TabBoardBgRgb,
-		"Set TAB board panel custom background RGB: R G B (0-255)");
-	RegisterEngineCommand("skeeto_chapter_stats_bg_rgb", (void*)&SkCmd_ChapterStatsBgRgb,
-		"Set chapter stats panel custom background RGB: R G B (0-255)");
-	RegisterEngineCommand("skeeto_background_toggle", (void*)&SkCmd_BackgroundToggle,
-		"Toggle Skeeto main-menu Background Engine");
-	RegisterEngineCommand("skeeto_background_reload", (void*)&SkCmd_BackgroundReload,
-		"Rescan skeeto/backgrounds from GAME/VPK search paths");
-	RegisterEngineCommand("skeeto_background_next", (void*)&SkCmd_BackgroundNext,
-		"Switch to the next discovered Skeeto background");
-	RegisterEngineCommand("skeeto_background_pause", (void*)&SkCmd_BackgroundPause,
-		"Pause/resume main-menu MP4: no argument toggles, 1 pauses, 0 resumes");
-	RegisterEngineCommand("skeeto_render_probe", (void*)&SkCmd_RenderProbe,
-		"Sample EnginePaint vs Skeeto paint time for 10 seconds (or: off)");
-	RegisterEngineCommand("skeeto_dump_render_state", (void*)&SkCmd_DumpRenderState,
-		"Dump bounded Skeeto render/VGUI/map-transition diagnostics");
-	RegisterEngineCommand("skt_cvar", (void*)&SkCmd_Cvar,
-		"Get or set a ConVar without sv_cheats: skt_cvar <name> [value]");
-	RegisterEngineCommand("skeeto_cvar", (void*)&SkCmd_Cvar,
-		"Alias of skt_cvar");
-	RegisterEngineCommand("skt_cfg", (void*)&SkCmd_Cfg,
-		"Skeeto Config Override: on|off|list|next|prev|apply|reload|set <name>");
-	RegisterEngineCommand("skeeto_cfg", (void*)&SkCmd_Cfg,
-		"Alias of skt_cfg");
-	RegisterEngineCommand("skt_cfg_next", (void*)&SkCmd_CfgNext,
-		"Next Config Override preset and exec (bindable)");
-	RegisterEngineCommand("skt_cfg_prev", (void*)&SkCmd_CfgPrev,
-		"Previous Config Override preset and exec (bindable)");
-	RegisterEngineCommand("skt_cfg_apply", (void*)&SkCmd_CfgApply,
-		"Exec current Config Override preset (bindable)");
-	RegisterEngineCommand("+skeeto_tab", (void*)&SkCmd_TabDown,
-		"Skeeto-first TAB board; double tap shows vanilla scoreboard (bind TAB +skeeto_tab)");
-	RegisterEngineCommand("-skeeto_tab", (void*)&SkCmd_TabUp,
-		"Release for +skeeto_tab");
-	RegisterEngineCommand("+skeeto_tab_vanilla", (void*)&SkCmd_TabVanillaDown,
-		"Vanilla-first TAB scoreboard; double tap shows Skeeto board (bind TAB +skeeto_tab_vanilla)");
-	RegisterEngineCommand("-skeeto_tab_vanilla", (void*)&SkCmd_TabVanillaUp,
-		"Release for +skeeto_tab_vanilla");
-	RegisterEngineCommand("+skeeto_chapterstats", (void*)&SkCmd_ChapStatsDown,
-		"Hold to show this chapter's Skeeto stats panel (needs the chapter stats option)");
-	RegisterEngineCommand("-skeeto_chapterstats", (void*)&SkCmd_ChapStatsUp,
-		"Release for +skeeto_chapterstats");
-	RegisterEngineCommand("skeeto_clear_datacache", (void*)&MemoryHudCmdClearDatacache,
-		"Clear unlocked game datacache on the game thread (may hitch). No L4N required.");
-	RegisterEngineCommand("skeeto_crashguard_status", (void*)&SkCmd_CrashGuardStatus,
-		"Read-only report of crashguard launch choices, patch state and live datacache/index-buffer capacity.");
-	RegisterEngineCommand("skeeto_memprobe", (void*)&SkCmd_MemProbe,
-		"Report Skeeto VirtualQuery count/cost and guarded-read faults per call site since the last report, then reset.");
-	RegisterEngineCommand("skeeto_fast_load", (void*)&SkCmd_FastLoad,
-		"Session mask: 1 master, 2 paths, 4 VPK, 8 async, 16 background, 32 local start wait, 64 early game view, 128 local transition wait; combine (255 all). No immediate settings save.");
-	RegisterEngineCommand("skeeto_load_probe", (void*)&SkCmd_LoadProbe,
-		"Loading/path diagnostics: 0|1|reset|status; in-memory counters, session-only toggles.");
-	RegisterEngineCommand("skeeto_cache_status", (void*)&SkCmd_CacheStatus,
-		"Report cache offload launch state, live cold bytes, host mapping and restore/reclaim counters.");
-	RegisterEngineCommand("skeeto_cache_reclaim", (void*)&SkCmd_CacheReclaim,
-		"Request bounded reclamation of Skeeto's cold offloaded cache; other caches remain unchanged.");
-	RegisterEngineCommand("skeeto_chapstats_score_reload", (void*)&SkCmd_ChapStatsScoreReload,
-		"Reload chapter-stats score weights from skeeto_chapstats_score.ini");
-}
 
-static void EnsureDefaultMenuBind() {
-	if (!g_optForceMenuBind) return;
-	if (!g_needDefaultMenuBind || g_menuDefaultBindDone) return;
-	if (!g_engine) return;
-	EngClientCmd("bind [ \"skeeto_menu\"");
-	g_menuDefaultBindDone = true;
-	g_needDefaultMenuBind = false;
-	SaveSettings();
-	Log("menu: first-run bind [ \"skeeto_menu\"");
-}
-
-static void MenuProcessKeyImpl(int digit) {
-	if (!g_menuVisible) return;
-	MenuSubSync();
-	if (MenuDiscoveryPage(g_menuPage)) { MenuDiscoveryKey(digit); return; }
-	if (FastLoadMenuKey(digit)) return;
-	if (CustomHudHubMenuKey(digit)) return;
-	if (g_menuPage == kMenuPageViewModel) { ViewModelMenuKey(digit); return; }
-	if (NetGraphHudMenuKey(digit)) return;
-	if (MemoryHudMenuKey(digit)) return;
-	if (ClockHudMenuKey(digit)) return;
-	if (HoldSemiMenuKey(digit)) return;
-	if (TpsAimMenuKey(digit)) return;
-	if (FpbMenuKey(digit)) return;
-	if (ElimHudMenuKey(digit)) return;
-	if (ElimHudLinesMenuKey(digit)) return;
-	if (SpeedHudMenuKey(digit)) return;
-	if (RoundTimerHudMenuKey(digit)) return;
-	if (HitFeedbackMenuKey(digit)) return;
-	if (CombatVisualMenuKey(digit)) return;
-	if (NavigationMenuKey(digit)) return;
-	if (GameUiHubMenuKey(digit)) return;
-	if (EscUiSetupMenuKey(digit)) return;
-	if (MainUiSetupMenuKey(digit)) return;
-	if (SupplyRadarMenuKey(digit)) return;
-	if (BackgroundEngineMenuKey(digit)) return;
-	if (SkeetoScriptHubMenuKey(digit)) return;
-	if (SoundVolumeMenuKey(digit)) return;
-	if (HelpDebugMenuKey(digit)) return;
-	if (CrashGuardHubMenuKey(digit)) return;
-	if (LocalListenHubMenuKey(digit)) return;
-	if (InteractScanMenuKey(digit)) return;
-	if (ForceCvarMenuKey(digit)) return;
-	if (WModelScaleMenuKey(digit)) return;
-	if (ClientFeatureHubMenuKey(digit)) return;
-	if (SiWarningHudMenuKey(digit)) return;
-	if (WorldNamesMenuKey(digit)) return;
-	if (SurvivorGlowMenuKey(digit)) return;
-	if (TabBoardHubMenuKey(digit)) return;
-	if (DisclaimerMenuKey(digit)) return;
-	if (CareerArchiveMenuKey(digit)) return;
-	if (CfgOverrideMenuKey(digit)) return;
-	if (LastMusicMenuKey(digit)) return;
-	if (SafeMusicMenuKey(digit)) return;
-	if (ClientConvenienceMenuKey(digit)) return;
-	if (OverlayHudHubMenuKey(digit)) return;
-	if (PluginHubMenuKey(digit)) return;
-	if (NativeUiPagesMenuKey(digit)) return;
-	if (MenuShellRootKey(digit)) return;
-	if (XhairMenuKey(digit)) return;
-	if (MenuShellStyleKey(digit)) return;
-	if (MapProgressHudMenuKey(digit)) return;
-	if (ItemHudMenuKey(digit)) return;
-	if (ControlHudMenuKey(digit)) return;
-	if (RescueProgressHudMenuKey(digit)) return;
-	if (InteractHudMenuKey(digit)) return;
-	if (FinaleHudMenuKey(digit)) return;
-	if (AmmoHudMenuKey(digit)) return;
-	if (KillFeedHudMenuKey(digit)) return;
-	if (MateAlertHudMenuKey(digit)) return;
-	if (TeamHudMenuKey(digit)) return;
-	if (AdrenalineHudMenuKey(digit)) return;
-	if (ShoveHudMenuKey(digit)) return;
-	if (HazardHudMenuKey(digit)) return;
-	if (WorldNoticeHudMenuKey(digit)) return;
-	if (VoiceHudMenuKey(digit)) return;
-	if (TongueCutHudMenuKey(digit)) return;
-	if (FireGateHudMenuKey(digit)) return;
-	if (ClientDmgNumMenuKey(digit)) return;
-	if (LaserRoundNoticeMenuKey(digit)) return;
-	if (ThrowNoticeHudMenuKey(digit)) return;
-	if (SupplyScanMenuKey(digit)) return;
-	if (AudioClientMenuKey(digit)) return;
-	if (VisualClientMenuKey(digit)) return;
-	if (StockHudMenuKey(digit)) return;
-	if (ClientUxScanMenuKey(digit)) return;
-	if (FreeCamMenuKey(digit)) return;
-	if (WorldHudPagesMenuKey(digit)) return;
-	if (RouteProgressHudMenuKey(digit)) return;
-	if (KillStreakHudMenuKey(digit)) return;
-	if (PlatformMenuKey(digit)) return;
-	// 翻页用 </>（在 MenuPollPaintKeys 处理），这里只处理数字选项
-}
-static void MenuProcessKey(int digit) {
-	MenuReturnApplyPending();
-	if (!g_menuVisible) {
-		MenuReturnReset();
-		return;
-	}
-	if (g_menuParked) return;
-	const int parentPage = g_menuPage;
-	const int parentSub = g_menuSub;
-	const int parentNavSelection = g_navMenuSel;
-	const int parentAnchor = MenuDiscoveryAnchor();
-	if (digit == 0 && MenuReturnDepth() > 0) {
-		const MenuReturnFrame* peek = MenuReturnStackSlot(MenuReturnDepth() - 1);
-		if (peek && peek->childPage == parentPage && peek->parentPage == kMenuPageSearch)
-			g_menuPage = peek->parentPage;
-		else MenuProcessKeyImpl(digit);
-	} else MenuProcessKeyImpl(digit);
-	MenuReturnApplyPending();
-	if (!g_menuVisible || g_menuParked) {
-		MenuReturnReset();
-		return;
-	}
-	const int childPage = g_menuPage;
-	if (childPage == parentPage) return;
-	if (digit == 0) {
-		if (MenuReturnDepth() == 0 && childPage == kMenuPageRoot) {
-			const int sub = MenuShellRootSubForTargetPage(parentPage);
-			if (sub >= 0) { g_menuSub = sub; g_menuPagePrev = kMenuPageRoot; }
-		}
-		if (MenuReturnDepth() > 0) {
-			const MenuReturnFrame* slot = MenuReturnStackSlot(MenuReturnDepth() - 1);
-			if (slot && slot->childPage == parentPage) {
-				const MenuReturnFrame frame = *slot;
-				MenuReturnSetDepth(MenuReturnDepth() - 1);
-				g_menuPage = frame.parentPage;
-				g_menuSub = frame.parentSub;
-				g_menuPagePrev = frame.parentPage;
-				g_navMenuSel = frame.parentNavSelection;
-				MenuDiscoveryRestore(frame);
-				MenuMarkDirty();
-			} else {
-				MenuReturnReset();
-			}
-		}
-		return;
-	}
-	if (MenuReturnDepth() < kMenuReturnStackCapacity) {
-		MenuReturnFrame* frame = MenuReturnStackSlot(MenuReturnDepth());
-		if (frame) {
-			*frame = {parentPage, parentSub, parentNavSelection, childPage, parentAnchor, {}};
-			if (parentPage == kMenuPageSearch)
-				MenuDiscoveryCopyQuery(frame->discoveryQuery, _countof(frame->discoveryQuery));
-			MenuReturnSetDepth(MenuReturnDepth() + 1);
-		}
-	} else {
-		MenuReturnReset();
-	}
-}
-
-static void MenuAdjustSfxVol(int delta) { HitFeedbackMenuAdjustSfxVol(delta); }
 
 
 void TankSpawnNoticeClear() {
@@ -7389,362 +6678,7 @@ int HudReadEntityIntOr(void* e, int off, int dflt) {
 	return PtrCommitted(p) ? *p : dflt;
 }
 
-static void TabBoardCountKindKill(int uid, int kind) {
-	if (!TabBoardEnabled() || uid <= 0) return;
-	TabBoardRecordKill(TabBoardCreditUid(uid), kind);
-}
 
-void TabBoardCountKill(int uid, bool si) { TabBoardCountKindKill(uid, si ? 1 : 0); }
-
-void TabBoardUncountCiKill(int uid) {
-	if (uid <= 0) return;
-	TabBoardUndoCommonKill(TabBoardCreditUid(uid));
-}
-
-void TabBoardOnPlayerDeath(void* ev) {
-	if (!TabBoardEnabled() || !ev) return;
-	const int atk = EvInt(ev, "attacker", 0);
-	const int vic = EvInt(ev, "userid", 0);
-	if (atk <= 0 || atk == vic) return;
-	const int kind = KillFeedVicKind(EvStr(ev, "victimname"));
-	if (kind >= kKfVicHunter && kind <= kKfVicTank) { // SI incl. Tank; no witch/commons
-		if (!CkptZombieKillsReady())
-			TabBoardCountKindKill(atk, 1);
-		return;
-	}
-	// Survivor player killed: credit an infected attacker (versus board column).
-	const int ve = vic > 0 ? EngPlayerForUserID(vic) : 0;
-	const int ae = EngPlayerForUserID(atk);
-	void* vp = ve > 0 ? EntGet(ve) : nullptr;
-	void* ap = ae > 0 ? EntGet(ae) : nullptr;
-	if (!vp || !ap || !EntReadable(vp) || !EntReadable(ap) || g_offTeam < 0 || g_offTeam > 0x4000) return;
-	const int* vt = (const int*)((const uint8_t*)vp + g_offTeam);
-	const int* at = (const int*)((const uint8_t*)ap + g_offTeam);
-	if (PtrCommitted(vt) && PtrCommitted(at) && *vt == 2 && *at == 3)
-		TabBoardCountKindKill(atk, 2);
-}
-
-static bool TabBoardPreviewActive() {
-	return HudMenuPage(kMenuPageTabBoard) || HudMenuPage(kMenuPageTabBoardStyle);
-}
-
-static void TabBoardPaint(bool quiet) {
-	TabBoardDraw(TabBoardPreviewActive(), quiet);
-}
-
-static DWORD g_sktUiReloadAt = 0;
-static DWORD g_sktUiWatchQuietUntil = 0;
-static int g_sktUiVideoPhase = 0;
-static int g_sktUiVideoW = 0;
-static int g_sktUiVideoH = 0;
-static int g_sktUiVideoWindowed = 1;
-static DWORD g_sktUiVideoAt = 0;
-static int g_sktUiVideoSoftLeft = 0;
-static DWORD g_sktUiVideoSoftAt = 0;
-
-static void SktUiRebindHudMats() {
-	if (!g_surf || g_hudMatN <= 0) return;
-	using SetFileFn = void(__thiscall*)(void*, int, const char*, int, bool);
-	auto setFile = (SetFileFn)VGet(g_surf, kVmtSurfDrawSetTextureFile);
-	if (!setFile || !IsExec((void*)setFile)) return;
-	for (int i = 0; i < g_hudMatN; ++i) {
-		HudMatCache& c = g_hudMat[i];
-		if (c.id < 0 || !c.name[0]) continue;
-		__try {
-			setFile(g_surf, c.id, c.name, 0, false);
-			c.rebind = false;
-		} __except (EXCEPTION_EXECUTE_HANDLER) {
-			c.probeMisses = 0;
-			c.retry = true;
-			c.rebind = false;
-			c.id = -1;
-			c.tw = 0;
-			c.th = 0;
-		}
-	}
-	HudMatRebuildHot();
-}
-
-static void SktUiRebindTexXhair() {
-	if (!g_surf || g_texXhairId < 0 || !g_texXhairBound[0]) return;
-	using SetFileFn = void(__thiscall*)(void*, int, const char*, int, bool);
-	auto setFile = (SetFileFn)VGet(g_surf, kVmtSurfDrawSetTextureFile);
-	if (!setFile || !IsExec((void*)setFile)) return;
-	__try {
-		setFile(g_surf, g_texXhairId, g_texXhairBound, 0, false);
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		g_texXhairId = -1;
-		g_texXhairBound[0] = 0;
-		g_texXhairW = g_texXhairH = 0;
-	}
-	g_texXhairMissingUntil = 0;
-	g_texXhairProbeMisses = 0;
-	g_texXhairProbeAt = 0;
-}
-
-// 0 fullscreen, 1 windowed, 2 borderless.
-static int SktUiWindowedFlag() {
-	HWND hwnd = (g_gameHwnd && IsWindow(g_gameHwnd)) ? g_gameHwnd : FindGameWindow();
-	if (hwnd) {
-		const LONG style = GetWindowLong(hwnd, GWL_STYLE);
-		if (style & (WS_CAPTION | WS_THICKFRAME))
-			return 1;
-	}
-	if (CmdLineHasFlag("-window") || CmdLineHasFlag("-sw"))
-		return 1;
-	if (CmdLineHasFlag("-noborder"))
-		return 2;
-	char root[MAX_PATH]{};
-	SkeetoGameRoot(root, sizeof(root));
-	if (!root[0]) return 0;
-	char path[MAX_PATH]{};
-	snprintf(path, sizeof(path), "%s\\left4dead2\\cfg\\video.txt", root);
-	FILE* f = fopen(path, "rb");
-	if (!f) {
-		snprintf(path, sizeof(path), "%s\\cfg\\video.txt", root);
-		f = fopen(path, "rb");
-	}
-	if (!f) return 0;
-	char buf[2048]{};
-	const size_t n = fread(buf, 1, sizeof(buf) - 1, f);
-	fclose(f);
-	buf[n < sizeof(buf) ? n : sizeof(buf) - 1] = 0;
-	auto readQuoted01 = [](const char* key, const char* bufIn) -> int {
-		const char* p = strstr(bufIn, key);
-		if (!p) return -1;
-		const char* end = p + 80;
-		for (const char* s = p; s < end && *s; ++s) {
-			if (s[0] == '"' && s[2] == '"' && (s[1] == '0' || s[1] == '1'))
-				return s[1] - '0';
-		}
-		return -1;
-	};
-	const int fs = readQuoted01("setting.fullscreen", buf);
-	const int nb = readQuoted01("setting.nowindowborder", buf);
-	if (fs == 1) return 0;
-	if (nb == 1) return 2;
-	if (fs == 0) return 1;
-	return 0;
-}
-
-static void SktUiIssueVideoMode(int windowed) {
-	char cmd[96]{};
-	snprintf(cmd, sizeof(cmd), "mat_setvideomode %d %d %d",
-		g_sktUiVideoW, g_sktUiVideoH, windowed);
-	EngClientCmdUnrestricted(cmd);
-}
-
-static void SktUiDropAllFonts() {
-	++g_sktFontEpoch;
-	// Navigation owns ISurface font-size state outside the shared HUD cache.
-	skeeto_nav::InvalidateFonts();
-	SurfFillFlush();
-	SurfDrawColorInvalidate();
-	SurfFontCachePurge();
-	if (g_menuGdiFont) {
-		DeleteObject(g_menuGdiFont);
-		g_menuGdiFont = nullptr;
-	}
-	g_menuGdiFontTall = 0;
-	g_menuFont = 0;
-	g_menuFontTall = 0;
-	g_hudFont = 0;
-	ClientDmgNumInvalidateFonts();
-	MenuShellInvalidateFont();
-	ElimInvalidateFont();
-	ClockInvalidateFont();
-	ElimHudInvalidateSpeedTimerFonts();
-	NetGraphHudInvalidateFont();
-	MemoryHudInvalidateFont();
-	CacheOffloadHudInvalidateFont();
-	SiPresenceHudInvalidateFont();
-	VoiceHudInvalidateFont();
-	FinaleHudInvalidateFont();
-	LastMusicInvalidateFont();
-	TankNoticeHudInvalidateFont();
-	TankRockNoticeHudInvalidateFont();
-	DamageSourceHudInvalidateFont();
-	FriendlyFireHudInvalidateFont();
-	SiAggroHudInvalidateFont();
-	WitchRageHudInvalidateFont();
-	WitchHpHudInvalidateFont();
-	BossDmgBoardInvalidateFont();
-	IgniteHudInvalidateFont();
-	AdrenHudInvalidateFont();
-	ShoveHudInvalidateFont();
-	HazHudInvalidateFont();
-	AmmoHudInvalidateFont();
-	MapHudInvalidateFont();
-	CapHudInvalidateFont();
-	ReviveHudInvalidateFont();
-	WitchStartleHudInvalidateFont();
-	InteractHudDropFont();
-	KillStreakHudInvalidateFont();
-	g_siWarnIconFont = 0;
-	g_dirPhaseFontId = 0;
-	g_hudLayoutFont = 0;
-	// clock layout fonts cleared in ClockInvalidateFont
-	ElimHudInvalidateLayoutFonts();
-	g_hudLayoutSubFont = 0;
-	g_mapLayoutFontId = 0;
-	g_mapLayoutFontSmId = 0;
-	AdrenHudInvalidateLayoutFonts();
-	g_hudSubFont = 0;
-	StaggerHudInvalidateFont();
-	g_teamFont = 0;
-	g_teamFontSm = 0;
-	g_teamFontLg = 0;
-	g_dirFont = 0;
-	g_teamWorldNamesFont = 0;
-	g_teamWorldNamesFontPx = 0;
-	g_teamWorldFont = 0;
-	g_worldKillFont = 0;
-	KillFeedInvalidateFont();
-	MateAlertInvalidateFont();
-	MenuMarkDirty();
-}
-
-static bool SktUiSoftReload(bool force) {
-	const DWORD now = GetTickCount();
-	if (!force && g_sktUiReloadAt && (LONG)(now - g_sktUiReloadAt) < 1500) {
-		ConEcho("[Skeeto] UI reload skipped; wait a moment");
-		return false;
-	}
-	g_sktUiReloadAt = now;
-	g_sktUiReloadNoticeUntil = now + 2500u;
-	g_sktUiFontsHold = false;
-	SurfWorldNamesFontRefresh();
-	SktUiDropAllFonts();
-	SktUiRebindHudMats();
-	SktUiRebindTexXhair();
-	ConEcho("[Skeeto] SKT UI fonts/textures rebuilt");
-	Log("ui soft reload epoch=%d", g_sktFontEpoch);
-	return true;
-}
-
-static void SktUiPumpReload() {
-	const DWORD now = GetTickCount();
-	if (g_sktUiReloadRequest) {
-		g_sktUiReloadRequest = false;
-		SktUiSoftReload(false);
-	}
-	if (g_sktUiVideoRequest) {
-		g_sktUiVideoRequest = false;
-		if (g_sktUiVideoPhase != 0) {
-			ConEcho("[Skeeto] display reset already running");
-		} else if (g_sktUiVideoAt && (LONG)(now - g_sktUiVideoAt) < 10000) {
-			ConEcho("[Skeeto] display reset skipped; wait a moment");
-		} else {
-			g_sktUiVideoAt = now;
-			g_sktUiVideoPhase = 1;
-		}
-	}
-	if (g_sktUiVideoPhase == 1) {
-		int sw = 0, sh = 0;
-		if (!SurfGetScreenSize(&sw, &sh) || sw < 640 || sh < 480) {
-			ConEcho("[Skeeto] display reset could not read the screen size");
-			g_sktUiFontsHold = false;
-			g_sktUiVideoPhase = 0;
-			return;
-		}
-		g_sktUiVideoW = sw;
-		g_sktUiVideoH = sh;
-		g_sktUiVideoWindowed = SktUiWindowedFlag();
-		g_sktUiWatchQuietUntil = now + 10000u;
-		g_sktUiFontsHold = true;
-		SktUiDropAllFonts();
-		const int other = (g_sktUiVideoWindowed == 0) ? 1 : 0;
-		g_sktUiVideoPhase = 2; // Publish before commands that may re-enter Paint.
-		SktUiIssueVideoMode(other);
-		ConEcho("[Skeeto] bouncing display mode; fonts rebuild after settle");
-		return;
-	}
-	if (g_sktUiVideoPhase == 2) {
-		g_sktUiVideoAt = now;
-		g_sktUiVideoPhase = 3;
-		SktUiIssueVideoMode(g_sktUiVideoWindowed);
-		return;
-	}
-	if (g_sktUiVideoPhase == 3) {
-		// Wait until the mode bounce has finished — same window where a manual
-		// skeeto_ui_reload already restores text. Bounded: one wait, then at most
-		// two SoftReload passes (not an unbounded heal loop).
-		if ((LONG)(now - g_sktUiVideoAt) < 3000) return;
-		g_sktUiVideoSoftLeft = 2;
-		g_sktUiVideoSoftAt = now;
-		g_sktUiVideoPhase = 4;
-	}
-	if (g_sktUiVideoPhase == 4) {
-		if ((LONG)(now - g_sktUiVideoSoftAt) < 0) return;
-		SktUiSoftReload(true);
-		--g_sktUiVideoSoftLeft;
-		if (g_sktUiVideoSoftLeft <= 0) {
-			g_sktUiVideoPhase = 0;
-			return;
-		}
-		g_sktUiVideoSoftAt = now + 1500u;
-	}
-}
-
-static void SktUiReloadNoticePaint() {
-	if (!g_sktUiReloadNoticeUntil) return;
-	const DWORD now = GetTickCount();
-	if ((LONG)(now - g_sktUiReloadNoticeUntil) >= 0) {
-		g_sktUiReloadNoticeUntil = 0;
-		return;
-	}
-	if (!g_surf || !MenuEnsureSurf()) return;
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh) || sw < 80) return;
-	if (!g_menuFont)
-		SurfEnsureFont(g_uiFont > 0 ? g_uiFont : 18);
-	if (!g_menuFont) return;
-	const wchar_t* text = UiText(UiId::SktUiReloadDone, L"SKT UI 已重载");
-	const int tw = SurfTextWFont(g_menuFont, text);
-	const int th = g_menuFontTall > 0 ? g_menuFontTall : 18;
-	const int pad = 12;
-	const int w = tw + pad * 2;
-	const int h = th + 14;
-	int x = sw / 2 - w / 2;
-	if (x < 8) x = 8;
-	const int y = 36;
-	SurfColor(6, 18, 12, 220);
-	SurfFill(x, y, x + w, y + h);
-	SurfColor(90, 220, 130, 240);
-	SurfFill(x, y, x + w, y + 3);
-	SurfTextAt(g_menuFont, x + pad, y + 6, RGB(190, 255, 200), text);
-}
-
-static void SktUiWatchScreen() {
-	if (g_sktUiVideoPhase != 0) return;
-	if (g_sktUiWatchQuietUntil && (LONG)(GetTickCount() - g_sktUiWatchQuietUntil) < 0) return;
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh)) return;
-	static int s_w = 0, s_h = 0, s_pendW = 0, s_pendH = 0;
-	static DWORD s_pendAt = 0;
-	if (!s_w) {
-		s_w = sw;
-		s_h = sh;
-		return;
-	}
-	if (sw == s_w && sh == s_h) {
-		s_pendAt = 0;
-		return;
-	}
-	const DWORD now = GetTickCount();
-	if (!s_pendAt || sw != s_pendW || sh != s_pendH) {
-		s_pendW = sw;
-		s_pendH = sh;
-		s_pendAt = now;
-		return;
-	}
-	if ((LONG)(now - s_pendAt) < 500) return;
-	s_w = sw;
-	s_h = sh;
-	s_pendAt = 0;
-	g_sktUiWatchQuietUntil = now + 2000u;
-	SktUiSoftReload(true);
-}
 
 // MateAlert runtime → skeeto_mate_alert.cpp
 
@@ -7765,488 +6699,7 @@ static void SktUiWatchScreen() {
 // KillStreakHudPaint → skeeto_killstreak_hud.cpp
 
 
-void MenuAdjustSoundVolume(int delta) {
-	if (!g_menuVisible || g_menuPage != kMenuPageSoundVolume) return;
-	if (!SoundVolumeSelectionVisible(g_menuSub, g_soundVolumeMenuSel)) return;
-	int* value = SoundVolumePercentPtr(g_soundVolumeMenuSel);
-	if (!value) return;
-	*value += delta;
-	ClientUxSettingsClampVolumes();
-	AudioMixerPushConVars();
-	SaveSettings();
-	Log("menu: classifiedSoundVolume selection=%d value=%d", g_soundVolumeMenuSel, *value);
-	EngClientCmd("play buttons/button14");
-}
 
-void MenuAdjustAudioMixerAux(int delta) {
-	if (!g_menuVisible || g_menuPage != kMenuPageSoundVolume) return;
-	if (!SoundVolumeAuxSelectionVisible(g_menuSub, g_soundVolumeAuxSel)) return;
-	const SoundVolumeAuxMenuItem* item = SoundVolumeAuxItemForSelection(g_soundVolumeAuxSel);
-	if (!item || item->action == SoundVolumeAuxAction::OpenDspLock) return;
-	const SoundVolumeAuxAction action = item->action;
-	if (action == SoundVolumeAuxAction::AdjustHitFeedback) {
-		g_optSfxVol += delta;
-		MenuShellClampSfxVol();
-		AudioMixerPushConVars();
-	} else if (action == SoundVolumeAuxAction::AdjustLastMusic) {
-		LastMusicAdjustVolume(delta);
-	} else if (action == SoundVolumeAuxAction::AdjustSafeMusic) {
-		SafeMusicAdjustVolume(delta);
-	} else {
-		g_backgroundVolume += delta;
-		if (g_backgroundVolume < 0) g_backgroundVolume = 0;
-		if (g_backgroundVolume > 100) g_backgroundVolume = 100;
-		SkeetoBackgroundSetVolume(g_backgroundVolume);
-		if (g_backgroundVolumeVar)
-			CvarPokeFloatValue(g_backgroundVolumeVar, (float)g_backgroundVolume);
-	}
-	SaveSettings();
-	EngClientCmd("play buttons/button14");
-}
-
-static void MenuAdjustFlashlightBrightness(int delta);
-
-void MenuAdjustFlashlightBrightnessForMenu(int delta) {
-	MenuAdjustFlashlightBrightness(delta);
-}
-
-static void MenuAdjustFlashlightBrightness(int delta) {
-	if (!g_menuVisible || g_menuPage != kMenuPageForceCvar || g_menuSub != 0) return;
-	g_clientFlashlightBrightnessQ += delta;
-	if (g_clientFlashlightBrightnessQ < 0) g_clientFlashlightBrightnessQ = 0;
-	if (g_clientFlashlightBrightnessQ > 12) g_clientFlashlightBrightnessQ = 12;
-	ClientUxApplyForceCvars(true);
-	SaveSettings();
-	Log("menu: flashlightBrightness=%.2f", (double)g_clientFlashlightBrightnessQ * 0.25);
-	EngClientCmd("play buttons/button14");
-}
-
-void MenuAdjustViewRoll(int delta) {
-	if (!g_menuVisible || g_menuPage != kMenuPageViewRollSetup) return;
-	if (g_viewRollAdjSel == 1) {
-		g_optLocalViewRollSpeed += delta * 10;
-		ClampLocalViewRollSpeed();
-		Log("menu: localViewRollSpeed=%d on=%d", g_optLocalViewRollSpeed, g_optLocalViewRoll ? 1 : 0);
-	} else {
-		g_optLocalViewRollAngle += delta;
-		ClampLocalViewRollAngle();
-		Log("menu: localViewRollAngle=%d on=%d", g_optLocalViewRollAngle, g_optLocalViewRoll ? 1 : 0);
-	}
-	ClientUxApplyViewRoll(true);
-	SaveSettings();
-	EngClientCmd("play buttons/button14");
-}
-
-void MenuAdjustDissolveMs(int delta) {
-	if (!g_menuVisible || g_menuPage != kMenuPageDissolveSetup) return;
-	int v = g_optClientDissolveMs + delta;
-	if (v < kDissMsMin) v = kDissMsMin;
-	if (v > kDissMsMax) v = kDissMsMax;
-	if (v == g_optClientDissolveMs) return;
-	g_optClientDissolveMs = v;
-	SaveSettings();
-	Log("menu: clientDissolveMs=%d", g_optClientDissolveMs);
-	EngClientCmd("play buttons/button14");
-}
-
-static void MenuAdjustLocalDebugFootsteps(int delta) {
-	if (!ListenDetectHost()) return;
-	int level = g_optLocalDebugFootsteps;
-	if (level < 1 || level > 3) level = 1;
-	else level = 1 + ((level - 1 + (delta < 0 ? 2 : 1)) % 3);
-	g_optLocalDebugFootsteps = level;
-	ClientUxApplyForceCvars(true);
-	SaveSettings();
-	EngClientCmd("play buttons/button14");
-}
-
-static void MenuAdjustUiBgAlpha(int delta) {
-	if (!g_menuVisible || g_menuPage != kMenuPageMenuStyle) return;
-	g_uiBgAlpha += delta;
-	MenuShellClampStyle();
-	SaveSettings();
-	Log("menu: uiBgAlpha=%d", g_uiBgAlpha);
-	MenuShellApplyLayeredAlpha();
-	EngClientCmd("play buttons/button14");
-}
-
-static void MenuAdjustElimOffset(int delta) {
-	if (!g_menuVisible || g_menuPage != kMenuPageElimHud) return;
-	g_elimOffX += delta;
-	ClampElimHud();
-	SaveSettings();
-	Log("menu: elimOffX=%d", g_elimOffX);
-	EngClientCmd("play buttons/button14");
-}
-
-static void MenuAdjustElimFont(int delta) {
-	if (!g_menuVisible || g_menuPage != kMenuPageElimHud) return;
-	g_elimFont += delta;
-	ClampElimHud();
-	ElimInvalidateFont();
-	SaveSettings();
-	Log("menu: elimFont=%d", g_elimFont);
-	EngClientCmd("play buttons/button14");
-}
-
-static void MenuAdjustClockFont(int delta) {
-	if (!g_menuVisible || g_menuPage != kMenuPageWorldClock) return;
-	g_clockFont += delta;
-	ClampClockHud();
-	ClockInvalidateFont();
-	SaveSettings();
-	Log("menu: clockFont=%d", g_clockFont);
-	EngClientCmd("play buttons/button14");
-}
-
-static void MenuAdjustSpeedFont(int delta) {
-	if (!g_menuVisible || g_menuPage != kMenuPageSpeed) return;
-	g_speedFont += delta;
-	ClampSpeedHud();
-	ElimHudInvalidateSpeedTimerFonts();
-	SaveSettings();
-	Log("menu: speedFont=%d", g_speedFont);
-	EngClientCmd("play buttons/button14");
-}
-
-static void MenuAdjustTimerFont(int delta) {
-	if (!g_menuVisible || g_menuPage != kMenuPageRoundTimer) return;
-	g_timerFont += delta;
-	ClampTimerHud();
-	ElimHudInvalidateSpeedTimerFonts();
-	SaveSettings();
-	Log("menu: timerFont=%d", g_timerFont);
-	EngClientCmd("play buttons/button14");
-}
-
-static bool MenuKeyEdge(int vk, bool* prev) {
-	const bool down = (GetAsyncKeyState(vk) & 0x8000) != 0;
-	const bool fire = down && !*prev;
-	*prev = down;
-	return fire;
-}
-
-// Menu keys: Paint GetAsyncKeyState edges for UI (physical 0–9 / numpad / Esc / -/=).
-// IN_KeyEvent (chained once) only *eats* those ButtonCodes while menu is open so
-// slot* binds do not fire — does not replace this poll. GASK cost is tiny vs HUD draw.
-// Direction keys nudge HUD; do not touch WASD.
-static void MenuPollPaintKeys() {
-	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) {
-		g_radarEditRequest.store(-1, std::memory_order_release); return;
-	}
-	if (!g_paintInGame.load(std::memory_order_relaxed)) g_radarEditRequest.store(-1, std::memory_order_release);
-	if (!g_paintInGame.load(std::memory_order_relaxed)
-		&& !g_mainUiInputReady.load(std::memory_order_acquire)) return;
-	if (!g_gameHwnd || !IsWindow(g_gameHwnd))
-		g_gameHwnd = FindGameWindow();
-	HWND fg = GetForegroundWindow();
-	if (!fg || !g_gameHwnd || fg != g_gameHwnd) {
-		g_radarEditRequest.store(-1, std::memory_order_release);
-		if (skeeto_nav::RadarEditing()) skeeto_nav::RadarEndEdit();
-		if (skeeto_nav::Editing()) {
-			skeeto_nav::EndEdit();
-			g_settingsDirty = true;
-			g_settingsSaveAt = GetTickCount() + 400u;
-		}
-		return;
-	}
-
-	const int radarRequest = g_radarEditRequest.load(std::memory_order_acquire);
-	if (radarRequest >= 0 && (!g_optSupplyRadar || !g_paintInGame.load(std::memory_order_relaxed)
-		|| g_menuVisible || HudCustomHidden() || !RadarMenuItemEnabled((unsigned)radarRequest)))
-		g_radarEditRequest.store(-1, std::memory_order_release);
-	else if (radarRequest >= 0 && !g_paintGameUiVisible.load(std::memory_order_relaxed) && !BackgroundConsoleOpen()) {
-		g_radarEditRequest.store(-1, std::memory_order_release);
-		skeeto_nav::RadarBeginEdit((unsigned)radarRequest);
-	}
-	static bool radarWasEditing = false;
-	static bool confirm = false, cancel = false, chat = false, teamChat = false, console = false, bracket = false;
-	if (skeeto_nav::RadarEditing()) {
-		if (!radarWasEditing) {
-			confirm = (GetAsyncKeyState(VK_RETURN) & 0x8000) != 0;
-			cancel = (GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
-			chat = (GetAsyncKeyState('Y') & 0x8000) != 0;
-			teamChat = (GetAsyncKeyState('U') & 0x8000) != 0;
-			console = (GetAsyncKeyState(VK_OEM_3) & 0x8000) != 0;
-			bracket = (GetAsyncKeyState(VK_OEM_4) & 0x8000) != 0;
-			radarWasEditing = true;
-		}
-		if (g_menuVisible || g_paintGameUiVisible.load(std::memory_order_relaxed)
-			|| HudCustomHidden() || !g_paintInGame.load(std::memory_order_relaxed)) {
-			skeeto_nav::RadarEndEdit(); return;
-		}
-		static const unsigned editKeys[] = {VK_LEFT,VK_RIGHT,VK_UP,VK_DOWN,VK_SHIFT,VK_OEM_MINUS,VK_OEM_PLUS,VK_SUBTRACT,VK_ADD,'R',VK_TAB};
-		for (unsigned key : editKeys)
-			skeeto_nav::RadarEditKey(key, (GetAsyncKeyState((int)key) & 0x8000) != 0);
-		// Edits apply live and persist through the debounced settings save; every exit key only leaves edit mode.
-		const bool confirmEdge = MenuKeyEdge(VK_RETURN, &confirm);
-		if (MenuKeyEdge(VK_ESCAPE, &cancel) || MenuKeyEdge('Y', &chat)
-			|| MenuKeyEdge('U', &teamChat) || MenuKeyEdge(VK_OEM_3, &console)
-			|| (g_optForceMenuBind && MenuKeyEdge(VK_OEM_4, &bracket)) || confirmEdge) {
-			skeeto_nav::RadarEndEdit(); RadarMenuChanged();
-		}
-		return;
-	}
-	radarWasEditing = false;
-	if (skeeto_nav::Editing()) {
-		static const unsigned editKeys[] = {VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, 'B', 'S'};
-		for (unsigned key : editKeys)
-			skeeto_nav::EditKey(key, (GetAsyncKeyState((int)key) & 0x8000) != 0);
-		static bool exitEnter = false, exitEsc = false, exitTwo = false;
-		static bool exitY = false, exitU = false, exitConsole = false;
-		if (MenuKeyEdge(VK_RETURN, &exitEnter) || MenuKeyEdge(VK_ESCAPE, &exitEsc)
-			|| MenuKeyEdge('2', &exitTwo) || MenuKeyEdge('Y', &exitY)
-			|| MenuKeyEdge('U', &exitU) || MenuKeyEdge(VK_OEM_3, &exitConsole)) {
-			skeeto_nav::EndEdit();
-			g_settingsDirty = true;
-			g_settingsSaveAt = GetTickCount() + 400u;
-		}
-		return;
-	}
-
-	static bool pOem4 = false, pEsc = false;
-	static bool pDigit[10]{}, pNum[10]{};
-	static bool pMinus = false, pPlus = false, pSub = false, pAdd = false;
-	static bool pLeft = false, pRight = false;
-
-	const bool bracketPressed = MenuKeyEdge(VK_OEM_4, &pOem4);
-	if (g_optForceMenuBind && bracketPressed && GetTickCount() >= g_menuIgnoreOpenUntil) {
-		if (GetTickCount() - g_menuCmdStamp >= 120)
-			MenuToggle();
-	}
-	if (!g_optForceMenuBind) {
-		const DWORD pendingAt = g_menuBracketPendingAt.load(std::memory_order_acquire);
-		const DWORD now = GetTickCount();
-		DWORD expected = pendingAt;
-		if (pendingAt && now - pendingAt >= 80u
-			&& g_menuBracketPendingAt.compare_exchange_strong(
-				expected, 0u, std::memory_order_acq_rel)) {
-			if (now - g_menuCmdStamp >= 120u)
-				MenuToggle();
-		}
-	} else {
-		g_menuBracketPendingAt.store(0, std::memory_order_release);
-	}
-	if (!g_menuVisible || g_menuParked)
-		return;
-
-	if (MenuKeyEdge(VK_ESCAPE, &pEsc)) MenuOnVk(VK_ESCAPE);
-	static bool pluginRefreshKey=false;
-	if(g_menuPage==kMenuPagePluginPage){if(MenuKeyEdge('R',&pluginRefreshKey))MenuOnVk('R');}
-	else pluginRefreshKey=false;
-	ViewModelHeldEditPump();
-	const bool vmHeld = g_menuPage == kMenuPageViewModel;
-	if (MenuKeyEdge(VK_OEM_MINUS, &pMinus) && !vmHeld) MenuOnVk(VK_OEM_MINUS);
-	if (MenuKeyEdge(VK_OEM_PLUS, &pPlus) && !vmHeld) MenuOnVk(VK_OEM_PLUS);
-	if (MenuKeyEdge(VK_SUBTRACT, &pSub) && !vmHeld) MenuOnVk(VK_SUBTRACT);
-	if (MenuKeyEdge(VK_ADD, &pAdd) && !vmHeld) MenuOnVk(VK_ADD);
-	// </> 翻页：仅多子页页生效。HUD 编辑页方向键留给挪 HUD。
-	if (MenuPageSubCount(g_menuPage) > 1) {
-		if (MenuKeyEdge(VK_LEFT, &pLeft))  MenuSubTurn(-1);
-		if (MenuKeyEdge(VK_RIGHT, &pRight)) MenuSubTurn(+1);
-	} else {
-		MenuKeyEdge(VK_LEFT, &pLeft);
-		MenuKeyEdge(VK_RIGHT, &pRight);
-	}
-	for (int d = 0; d < 10; ++d) {
-		if (MenuKeyEdge('0' + d, &pDigit[d])) MenuOnVk((DWORD)('0' + d));
-		if (MenuKeyEdge(VK_NUMPAD0 + d, &pNum[d])) MenuOnVk((DWORD)(VK_NUMPAD0 + d));
-	}
-}
-
-static void MenuTickElimNudge() {
-	static DWORD start = 0;
-	static DWORD last = 0;
-	const bool elim = g_menuPage == kMenuPageElimHud;
-	const bool clock = g_menuPage == kMenuPageWorldClock;
-	const bool chatPosition = g_menuPage == kMenuPageChatUiPosition;
-	const bool speed = g_menuPage == kMenuPageSpeed;
-	const bool timer = g_menuPage == kMenuPageRoundTimer;
-	const bool team = g_menuPage == kMenuPageTeamHealth;
-	const bool dirhud = g_menuPage == kMenuPageDirectorHud;
-	const bool ammo = g_menuPage == kMenuPageExtraAmmoHud;
-	const bool itemhud = g_menuPage == kMenuPageItemHud;
-	const bool maphud = g_menuPage == kMenuPageMapProgressHud;
-	const bool caphud = g_menuPage == kMenuPageControlHud;
-	const bool revhud = g_menuPage == kMenuPageRescueProgressHud;
-	const bool tanktargethud = g_menuPage == kMenuPageTankTargetHud;
-	const bool damageSourceHud = g_menuPage == kMenuPageDamageSourceHud;
-	const bool friendlyFireHud = g_menuPage == kMenuPageFriendlyFireHud;
-	const bool siAggroHud = g_menuPage == kMenuPageSiAggroHud;
-	const bool witchRageHud = g_menuPage == kMenuPageWitchRageHud;
-	const bool bossDmgBoardHud = g_menuPage == kMenuPageBossDmgBoardHud;
-	const bool igniteHud = g_menuPage == kMenuPageIgniteHud;
-	const bool witchHpHud = g_menuPage == kMenuPageWitchHpHud;
-	const bool interacthud = g_menuPage == kMenuPageInteractHud;
-	const bool ammoseg = g_menuPage == kMenuPageAmmoGfxHud && g_ammoGfxStyle == 1;
-	const bool adrenhud = g_menuPage == kMenuPageAdrenalineHud;
-	const bool shovehud = g_menuPage == kMenuPageShoveHud;
-	const bool firegate = g_menuPage == kMenuPageFireGateHud;
-	const bool hazhud = g_menuPage == kMenuPageHazardHud;
-	const bool finale = g_menuPage == kMenuPageFinaleHud;
-	const bool lastnotice = g_menuPage == kMenuPageLastMusic && LastMusicMenuOptions().adjustSelection==2;
-	const bool tanknotice = g_menuPage == kMenuPageTankSpawnNotice;
-	const bool dirphase = g_menuPage == kMenuPageDirectorPhaseHud;
-	const bool routeprogress = g_menuPage == kMenuPageRouteProgressHud;
-	const bool killstreak = g_menuPage == kMenuPageKillStreakHud;
-	const bool netgraphhud = g_menuPage == kMenuPageNetGraphHud;
-	const bool memoryhud = g_menuPage == kMenuPageMemoryHud;
-	const bool cachehud = g_optCacheOffload && g_menuPage == kMenuPageCacheOffload;
-	const bool sipresencehud = g_menuPage == kMenuPageSiPresenceHud;
-	const bool throwhud = g_menuPage == kMenuPageThrowNoticeHud;
-	const bool voicehud = g_menuPage == kMenuPageVoiceHud;
-	const bool upgradeammohud = g_menuPage == kMenuPageUpgradeAmmoHud;
-	const bool bwselfhud = g_menuPage == kMenuPageBwSelfHud;
-	const bool killfeed = g_menuPage == kMenuPageKillFeed;
-	const bool matealert = g_menuPage == kMenuPageMateLast || g_menuPage == kMenuPageMateLow || g_menuPage == kMenuPageMateSave;
-	const bool witchstartle = g_menuPage == kMenuPageWitchStartleHud;
-	const bool laserround = g_menuPage == kMenuPageLaserRoundNotice;
-	const bool supplyhud = g_menuPage == kMenuPageSupplyScanHud;
-	const bool localdirector = g_menuPage == kMenuPageLocalDirector;
-	const bool tankrock = g_menuPage == kMenuPageTankRockNotice;
-	const bool siwarn = g_menuPage == kMenuPageSiWarningHud;
-	const bool tonguecut = g_menuPage == kMenuPageTongueCutHud;
-	const bool scorehud = g_menuPage == kMenuPageChapStatsScoreHud;
-	const auto* overlayhud = OverlayHudRootMenuItemForPage(g_menuPage);
-	if (!g_menuVisible || g_menuParked || (!elim && !clock && !chatPosition && !speed && !timer && !team && !dirhud && !ammo && !itemhud && !maphud && !caphud && !revhud && !tanktargethud && !damageSourceHud && !friendlyFireHud && !siAggroHud && !witchRageHud && !bossDmgBoardHud && !igniteHud && !witchHpHud && !adrenhud && !shovehud && !firegate && !hazhud && !finale && !tanknotice && !lastnotice && !dirphase && !routeprogress && !killstreak && !netgraphhud && !memoryhud && !cachehud && !sipresencehud && !throwhud && !voicehud && !upgradeammohud && !bwselfhud && !killfeed && !matealert && !witchstartle && !laserround && !supplyhud && !tankrock && !siwarn && !tonguecut && !interacthud && !ammoseg && !scorehud && !overlayhud && !localdirector)) {
-		start = 0;
-		return;
-	}
-	int dx = 0, dy = 0;
-	if (GetAsyncKeyState(VK_UP) & 0x8000) dy -= 1;
-	if (GetAsyncKeyState(VK_DOWN) & 0x8000) dy += 1;
-	if (GetAsyncKeyState(VK_LEFT) & 0x8000) dx -= 1;
-	if (GetAsyncKeyState(VK_RIGHT) & 0x8000) dx += 1;
-	if (!dx && !dy) {
-		start = 0;
-		return;
-	}
-	const int step = (GetAsyncKeyState(VK_SHIFT) & 0x8000) ? 32 : 8;
-	const DWORD now = GetTickCount();
-	auto apply = [&]() {
-		if (chatPosition) NativeUiMenuNudge(dx,dy,step==32);
-		else if (clock) ClockNudgeScreen(dx * step, dy * step);
-		else if (speed) SpeedNudgeScreen(dx * step, dy * step);
-		else if (timer) TimerNudgeScreen(dx * step, dy * step);
-		else if (team) TeamHudNudgeScreen(dx * step, dy * step);
-		else if (dirhud) DirHudNudgeScreen(dx * step, dy * step);
-		else if (ammo) AmmoHudNudgeScreen(dx * step, dy * step);
-		else if (itemhud) ItemHudNudgeScreen(dx * step, dy * step);
-		else if (maphud) MapHudNudgeScreen(dx * step, dy * step);
-		else if (caphud) CapHudNudgeScreen(dx * step, dy * step);
-		else if (revhud) ReviveHudNudgeScreen(dx * step, dy * step);
-		else if (tanktargethud) TankTargetHudNudgeScreen(dx * step, dy * step);
-		else if (damageSourceHud) DamageSourceHudNudgeScreen(dx * step, dy * step);
-		else if (friendlyFireHud) FriendlyFireHudNudgeScreen(dx * step, dy * step);
-		else if (siAggroHud) SiAggroHudNudgeScreen(dx * step, dy * step);
-		else if (witchRageHud) WitchRageHudNudgeScreen(dx * step, dy * step);
-		else if (bossDmgBoardHud) BossDmgBoardNudgeScreen(dx * step, dy * step);
-		else if (igniteHud) IgniteHudNudgeScreen(dx * step, dy * step);
-		else if (witchHpHud) WitchHpHudNudgeScreen(dx * step, dy * step);
-		else if (interacthud) InteractHudNudgeScreen(dx * step, dy * step);
-		else if (ammoseg) { AmmoSegHudNudgeScreen(dx * step, dy * step); ClampAmmoSegHud(); SaveSettings(); }
-		else if (overlayhud) {
-			const auto& placement = overlayhud->placement;
-			placement.offsetX = ClampAdd(placement.offsetX, dx * step, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
-			placement.offsetY = ClampAdd(placement.offsetY, dy * step, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
-			SaveSettings();
-		}
-		else if (adrenhud) AdrenHudNudgeScreen(dx * step, dy * step);
-		else if (shovehud) ShoveHudNudgeScreen(dx * step, dy * step);
-		else if (firegate) FireGateHudNudgeScreen(dx * step, dy * step);
-		else if (hazhud) HazHudNudgeScreen(dx * step, dy * step);
-		else if (finale) FinaleHudNudgeScreen(dx * step, dy * step);
-		else if (tanknotice) TankNoticeHudNudgeScreen(dx * step, dy * step);
-		else if (lastnotice) LastMusicNudgeNotice(dx * step, dy * step);
-		else if (dirphase) DirectorPhaseHudNudgeScreen(dx * step, dy * step);
-		else if (localdirector) LocalDirectorNudgeScreen(dx * step, dy * step);
-		else if (routeprogress) HudNudgeAbs(&g_routeProgressAbs, &g_routeProgressX, &g_routeProgressY, 4, dx * step, dy * step);
-		else if (killstreak) KillStreakHudNudgeScreen(dx * step, dy * step);
-		else if (netgraphhud) NetGraphHudNudgeScreen(dx * step, dy * step);
-		else if (memoryhud) MemoryHudNudgeScreen(dx * step, dy * step);
-		else if (cachehud) HudNudgeAbs(&g_cacheHudAbs, &g_cacheHudOffX, &g_cacheHudOffY,
-			g_cacheHudAlign, dx * step, dy * step);
-		else if (sipresencehud) SiPresenceHudNudgeScreen(dx * step, dy * step);
-		else if (throwhud) ThrowNoticeHudNudgeScreen(dx * step, dy * step);
-		else if (voicehud) VoiceHudNudgeScreen(dx * step, dy * step);
-		else if (upgradeammohud) UpgradeAmmoHudNudgeScreen(dx * step, dy * step);
-		else if (bwselfhud) BwSelfHudNudgeScreen(dx * step, dy * step);
-		else if (killfeed) KillFeedNudgeScreen(dx * step, dy * step);
-		else if (matealert) {
-			const int kind = g_menuPage == kMenuPageMateLast ? 0 : (g_menuPage == kMenuPageMateLow ? 1 : 2);
-			MateAlertNudgeScreen(kind, dx * step, dy * step);
-		}
-		else if (witchstartle) WitchStartleHudNudgeScreen(dx * step, dy * step);
-		else if (laserround) LaserRoundHudNudgeScreen(dx * step, dy * step);
-		else if (supplyhud) SupplyScanHudNudgeScreen(dx * step, dy * step);
-		else if (tankrock) TankRockNoticeHudNudgeScreen(dx * step, dy * step);
-		else if (siwarn) { HudNudgeAbs(&g_siWarnAbs, &g_siWarnOffX, &g_siWarnOffY, g_siWarnAlign, dx * step, dy * step); ClampSiWarningHud(); SaveSettings(); }
-		else if (tonguecut) { HudNudgeAbs(&g_tongueCutAbs, &g_tongueCutOffX, &g_tongueCutOffY, g_tongueCutAlign, dx * step, dy * step); ClampTongueCutHud(); SaveSettings(); }
-		else if (scorehud) {
-			if (ChapStatsScoreHudNudgeScreen(dx * step, dy * step)) {
-				g_settingsDirty = true;
-				g_settingsSaveAt = GetTickCount() + 400u;
-			}
-		}
-		else ElimNudgeScreen(dx * step, dy * step);
-	};
-	if (!start) {
-		start = now;
-		last = now;
-		apply();
-		return;
-	}
-	if (now - start < 220) return;
-	if (now - last < 40) return;
-	last = now;
-	apply();
-}
-
-static void MenuTick() {
-	if (!g_run.load(std::memory_order_relaxed)) {
-		MenuForceClose();
-		return;
-	}
-	// Worker may park via Win32 focus only. When g_paintTid is set, never EngInGame().
-	const bool ingame = g_paintTid
-		? g_paintInGame.load(std::memory_order_relaxed)
-		: (g_engine && EngInGame());
-	if (!g_engine || (!ingame && !g_mainUiMenuContext.load(std::memory_order_acquire))) {
-		MenuForceClose();
-		return;
-	}
-	if (!SkeetoFeaturesOn()) {
-		MenuForceClose();
-		return;
-	}
-	if (!g_menuVisible)
-		return;
-	// While stock dialogs/console own the main menu, park our settings too.
-	// Worker reads only Paint-published flags and cannot unpark over a dialog.
-	if (!ingame && g_mainUiMenuContext.load(std::memory_order_acquire)
-		&& !g_mainUiInputReady.load(std::memory_order_acquire) && !MenuDiscoveryOwnsFocus(GetForegroundWindow())) {
-		g_menuParked = true; return;
-	}
-
-	if (!g_gameHwnd || !IsWindow(g_gameHwnd))
-		g_gameHwnd = FindGameWindow();
-	HWND fg = GetForegroundWindow();
-	const bool otherApp = (!fg || !g_gameHwnd || fg != g_gameHwnd) && !MenuDiscoveryOwnsFocus(fg);
-	if (otherApp) {
-		if (!g_menuParked) {
-			g_menuParked = true;
-			Log("menu parked (other app focused)");
-		}
-	} else if (g_menuParked) {
-		g_menuParked = false;
-		Log("menu unparked");
-	}
-	if (g_menuVisible && !g_menuParked)
-		MenuTickElimNudge();
-	// Destroy any leftover 1.4.5 Win32 menu HWND (engine draw needs none).
-	if (g_menuHwnd)
-		MenuDestroyWindow();
-}
 
 // =============================================================================
 // Xhair — layered Win32 overlay on its own UI thread. HUD bake is unused fallback.

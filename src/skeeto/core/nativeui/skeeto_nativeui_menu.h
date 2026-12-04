@@ -32,7 +32,7 @@ static constexpr NativeUiMenuItem kNativeUiMenuItems[]={
     {UiId::NativeUiTitleBackground,L"标题栏背景颜色",sknativeui::TitleBackground,2},
     {UiId::NativeUiReset,L"恢复本页默认样式",sknativeui::Count,3},
 };
-static int g_nativeUiMenuSelection[2]={0,0};
+extern int g_nativeUiMenuSelection[2];
 static int NativeUiMenuTarget(int page) {return page==kMenuPageChatUi?0:page==kMenuPageConsoleUi?1:-1;}
 static int NativeUiMenuCount(int target) {
     int n=0;for(const auto& item:kNativeUiMenuItems)if(item.targets&(1<<target))++n;return n;
