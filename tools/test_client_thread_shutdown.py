@@ -8,7 +8,7 @@ import os, subprocess, tempfile, sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from skeeto_core_paths import CLIENT_RUNTIME, locate
+from skeeto_core_paths import CLIENT_RUNTIME, locate, msvc_core_include_args
 
 OVERLAY_WINDOW = r'''
 #include <Windows.h>
@@ -171,7 +171,7 @@ def main():
     overlay = locate("skeeto_overlay_window.cpp")
     ui = overlay.with_name("skeeto_overlay_ui.cpp")
     render = overlay.with_name("skeeto_overlay_render.cpp")
-    xhair = overlay.with_name("skeeto_xhair_window.cpp")
+    xhair = locate("skeeto_xhair_window.cpp")
     fixture = r'''
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -238,8 +238,10 @@ static BOOL FakeUnhook(HHOOK){++unhooks;return TRUE;}
 #define SetWindowsHookExW FakeHook
 #define UnhookWindowsHookEx FakeUnhook
 '''
+    helpers = locate("skeeto_engine_helpers.cpp").read_text(encoding="utf-8-sig")
     for signature in ('bool ClientUiNextMessage(', 'void HoldSemiRequestStop('):
-        if signature in source: fixture += function(source,signature)+'\n'
+        owner = helpers if signature in helpers else source
+        if signature in owner: fixture += function(owner, signature)+'\n'
     for signature in ('static bool HoldSemiMakeRelease(', 'static bool HoldSemiInjectMouse(', 'static bool HoldSemiInjectReloadKey(', 'void HoldSemiReleaseOwnedInput('):
         fixture += function(source,signature)+'\n'
     if overlay.is_file():
@@ -387,7 +389,7 @@ int main(int argc,char** argv){
             xhair_source = f'"{xhair}" ' if xhair.is_file() else ""
             (folder / "build-overlay.bat").write_text(
                 f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
-                f'cl /nologo /MT /EHsc /std:c++17 /utf-8 /I "{overlay.parent}" {xhair_flag}'
+                f'cl /nologo /MT /EHsc /std:c++17 /utf-8 {msvc_core_include_args()} {xhair_flag}'
                 f'overlay.cpp "{render}" {xhair_source}user32.lib gdi32.lib gdiplus.lib /Fe:overlay.exe\n',
                 encoding="utf-8",
             )

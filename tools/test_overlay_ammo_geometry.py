@@ -11,7 +11,7 @@ from pathlib import Path
 from test_chapstats_pages import ROOT, block
 
 sys.path.insert(0, str(ROOT / "tools"))
-from skeeto_core_paths import CLIENT_RUNTIME, locate, msvc_core_include_args
+from skeeto_core_paths import locate, msvc_core_include_args
 from test_last_music import compile_run
 
 
@@ -98,7 +98,7 @@ int main(){
         )
         subprocess.run(["cmd", "/c", "run.bat"], cwd=folder, check=True)
 
-    proxy = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
+    ammo_settings = locate("skeeto_ammo_map_hud_settings.cpp").read_text(encoding="utf-8-sig")
     migrate_source = r'''
 #include "settings/skeeto_overlay_hud_settings.h"
 #include <cassert>
@@ -108,9 +108,9 @@ static bool g_ammoSegAbs=false;
 static int g_ammoSegOffX=0,g_ammoSegOffY=0;
 static int g_ammoGfxStyle=0,g_ammoGfxPos=3,g_ammoGfxScale=100;
 '''
-    migrate_source += "\n" + block(proxy, r"^struct AmmoGfxLoadState \{") + ";\n"
-    migrate_source += block(proxy, r"^static bool LoadSettingsAmmoGfxLine\(") + "\n"
-    migrate_source += block(proxy, r"^static bool ApplyAmmoGfxMigration\(") + "\n"
+    migrate_source += "\n" + block(ammo_settings, r"^struct AmmoGfxLoadState \{") + ";\n"
+    migrate_source += block(ammo_settings, r"^static bool AmmoMapHudLoadGfxLine\(") + "\n"
+    migrate_source += block(ammo_settings, r"^static bool ApplyAmmoGfxMigration\(") + "\n"
     migrate_source += r'''
 int main(){
  OverlayHudResetSettings();
@@ -182,26 +182,26 @@ int main(){
  for (bool modernFirst : {false, true}) {
     AmmoGfxLoadState load;
     const auto modern = [&] {
-       assert(LoadSettingsAmmoGfxLine("ammo_gfx_style=0", load));
-       assert(LoadSettingsAmmoGfxLine("ammo_gfx_pos=2", load));
-       assert(LoadSettingsAmmoGfxLine("ammo_gfx_scale=125", load));
+       assert(AmmoMapHudLoadGfxLine("ammo_gfx_style=0", load));
+       assert(AmmoMapHudLoadGfxLine("ammo_gfx_pos=2", load));
+       assert(AmmoMapHudLoadGfxLine("ammo_gfx_scale=125", load));
     };
     if (modernFirst) modern();
-    assert(LoadSettingsAmmoGfxLine("ammo_seg_on=1", load));
-    assert(LoadSettingsAmmoGfxLine("ammo_seg_scale=80", load));
-    assert(LoadSettingsAmmoGfxLine("ammo_arc_pos=1", load));
+    assert(AmmoMapHudLoadGfxLine("ammo_seg_on=1", load));
+    assert(AmmoMapHudLoadGfxLine("ammo_seg_scale=80", load));
+    assert(AmmoMapHudLoadGfxLine("ammo_arc_pos=1", load));
     if (!modernFirst) modern();
     assert(!ApplyAmmoGfxMigration(load));
     assert(g_ammoGfxStyle==0&&g_ammoGfxPos==2&&g_ammoGfxScale==125);
  }
  // Another file can select segmented mode and its scale without leftover explicit flags.
  AmmoGfxLoadState segments;
- assert(LoadSettingsAmmoGfxLine("ammo_seg_on=1", segments));
- assert(LoadSettingsAmmoGfxLine("ammo_seg_scale=80", segments));
- assert(LoadSettingsAmmoGfxLine("ammo_arc_scale=90", segments));
+ assert(AmmoMapHudLoadGfxLine("ammo_seg_on=1", segments));
+ assert(AmmoMapHudLoadGfxLine("ammo_seg_scale=80", segments));
+ assert(AmmoMapHudLoadGfxLine("ammo_arc_scale=90", segments));
  assert(ApplyAmmoGfxMigration(segments)&&g_ammoGfxStyle==1&&g_ammoGfxScale==80);
  // Retired mode takes priority over the old segment flag and remains off.
- assert(LoadSettingsAmmoGfxLine("ammo_gfx_mode=2", segments));
+ assert(AmmoMapHudLoadGfxLine("ammo_gfx_mode=2", segments));
  assert(ApplyAmmoGfxMigration(segments)&&g_ammoGfxStyle==0&&g_ammoGfxScale==90);
  assert(!ApplyAmmoGfxMigration(AmmoGfxLoadState{}));
  std::puts("PASS: overlay defaults, explicit settings, legacy anchor, bounds and 20-key round trip");
@@ -219,7 +219,7 @@ int main(){
         (folder / "run.bat").write_text(
             f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
             'if errorlevel 1 exit /b 1\n'
-            f'cl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX /D_CRT_SECURE_NO_WARNINGS {msvc_core_include_args()} fixture.cpp "{locate("skeeto_overlay_hud_settings.cpp")}" /Fe:fixture.exe\n'
+            f'cl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX /D_CRT_SECURE_NO_WARNINGS {msvc_core_include_args()} fixture.cpp "{locate("skeeto_overlay_hud_settings.cpp")}" "{locate("skeeto_settings_registry.cpp")}" /Fe:fixture.exe\n'
             'if errorlevel 1 exit /b 1\nfixture.exe\nexit /b %errorlevel%\n',
             encoding="utf-8",
         )
@@ -292,11 +292,13 @@ int main() {
 
 
 def verify_frame_publication():
-    host = CLIENT_RUNTIME.read_text(encoding="utf-8")
-    a = host.index("enum class OverlayHudEditAction")
-    b = host.index("enum class LocalListenMenuAction", a)
-    pages = host[a:b]
-    retry = block(host, r"^static void HudLayerTryStartUiThread\(DWORD now\) ")
+    menu_h = locate("skeeto_overlay_hud_menu.h").read_text(encoding="utf-8-sig")
+    menu_cpp = locate("skeeto_overlay_hud_menu.cpp").read_text(encoding="utf-8-sig")
+    xhair = locate("skeeto_xhair_runtime.cpp").read_text(encoding="utf-8-sig")
+    pages = menu_h[menu_h.index("enum class OverlayHudEditAction"):menu_h.index("bool OverlayHudHubMenuKey")]
+    impl = menu_cpp.index("static const OverlayHudRootMenuItem kOverlayHudRootMenuItems[]")
+    pages += "\n" + menu_cpp[impl:menu_cpp.index("bool OverlayHudHubMenuAdjust", impl)]
+    retry = block(xhair, r"^static void HudLayerTryStartUiThread\(DWORD now\) ")
     source = r'''
 #include <Windows.h>
 #include <cassert>
@@ -418,5 +420,4 @@ int main() {
 if __name__ == "__main__":
     run()
     verify_bitmap_rendering()
-    if (ROOT / "src/skeeto/core/skeeto_overlay_frame.cpp").is_file():
-        verify_frame_publication()
+    verify_frame_publication()

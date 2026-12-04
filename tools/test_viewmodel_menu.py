@@ -195,7 +195,7 @@ class ViewmodelMenu(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         source = locate("skeeto_viewmodel_runtime.cpp").read_text(encoding="utf-8-sig")
-        chunks = ['#include <cmath>\n#include <cstring>\n#include <cwchar>\n#include <cstdio>\n#include <cstdlib>\n#include <cstdint>\n#include <atomic>\n#include "shared/skeeto_ui_text.h"\n#include "view/skeeto_viewmodel_runtime.h"\n#include "view/skeeto_skviewmodel.h"']
+        chunks = ['#include <cmath>\n#include <cstring>\n#include <cwchar>\n#include <cstdio>\n#include <cstdlib>\n#include <cstdint>\n#include <atomic>\n#include "shared/skeeto_ui_text.h"\n#include "menu/shell/skeeto_menu_pages.h"\n#include "view/skeeto_viewmodel_runtime.h"\n#include "view/skeeto_skviewmodel.h"']
         chunks.append(STUBS)
         chunks.append('struct ViewModelBinding g_vmBindings[2]{};')
         chunks.append(block(source, r"^static constexpr ViewModelMenuItem kViewModelMenuItems\[\]\s*=\s*\{") + ';')
@@ -208,8 +208,9 @@ class ViewmodelMenu(unittest.TestCase):
         for name in ['ViewModelMenuSyncSubPage']:
             chunks.append(block(source,rf"^(?:static )?[^;\n]*\b{name}\([^;]*?\)\s*\{{"))
         bus = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
-        for name in ['MenuSubSync','MenuSubTurn']:
-            chunks.append(block(bus,rf"^(?:static )?[^;\n]*\b{name}\([^;]*?\)\s*\{{"))
+        menu_input = locate("skeeto_menu_input_runtime.cpp").read_text(encoding="utf-8-sig")
+        for name, owner in (('MenuSubSync', bus), ('MenuSubTurn', menu_input)):
+            chunks.append(block(owner,rf"^(?:static )?[^;\n]*\b{name}\([^;]*?\)\s*\{{"))
         chunks.append(FIXTURES)
         cls.temp=tempfile.TemporaryDirectory(prefix="skeeto-viewmodel-menu-")
         folder=cls.temp.name

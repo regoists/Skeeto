@@ -2,7 +2,7 @@
   "skeeto_mainui_services.cpp": {
     "L\"%s\\\\Skeeto_更新日志.txt\"": "Game-root path of the shipped changelog file, not a sentence."
   },
-  "skeeto_client_runtime.cpp": {
+  "skeeto_elim_hud.cpp": {
     "L\"特感击杀\"": "Explicit Chinese ElimLabel dictionary; honors elim_lang independently.",
     "L\"普感击杀\"": "Explicit Chinese ElimLabel dictionary.",
     "L\"特感刀杀\"": "Explicit Chinese ElimLabel dictionary.",
@@ -16,6 +16,48 @@
     "L\"%.1f万\"": "User-selected Chinese numeric abbreviation style.",
     "L\"%.0f万\"": "User-selected Chinese numeric abbreviation style.",
     "L\"%.2f亿\"": "User-selected Chinese numeric abbreviation style."
+  },
+  "navigation/skeeto_navigation/guidance.h": {
+    "L\"导航：无 NAV\"": "Navigation-module status label; selected by route state, outside the menu catalog.",
+    "L\"未找到安全屋标记\"": "Navigation-module status label.",
+    "L\"安全屋：请切换候选\"": "Navigation-module status label.",
+    "L\"该候选不存在\"": "Navigation-module status label.",
+    "L\"正在计算参考路线\"": "Navigation-module status label.",
+    "L\"已到候选区域\"": "Navigation-module status label.",
+    "L\"参考路线 留意橙色路段\"": "Navigation-module status label.",
+    "L\"参考路线 途经梯子\"": "Navigation-module status label.",
+    "L\"撤离点 参考路线\"": "Navigation-module status label.",
+    "L\"安全屋 参考路线\"": "Navigation-module status label.",
+    "L\"候选方向 未定位地面\"": "Navigation-module status label.",
+    "L\"候选方向 无连通路径\"": "Navigation-module status label.",
+    "L\"导航暂不可用\"": "Navigation-module status label."
+  },
+  "navigation/skeeto_navigation/supply_radar/items.h": {
+    "L\"包\"": "Supply-radar short item label owned by the navigation module.",
+    "L\"电\"": "Supply-radar short item label.",
+    "L\"药\"": "Supply-radar short item label.",
+    "L\"针\"": "Supply-radar short item label.",
+    "L\"火\"": "Supply-radar short item label.",
+    "L\"雷\"": "Supply-radar short item label.",
+    "L\"胆汁\"": "Supply-radar short item label.",
+    "L\"子弹\"": "Supply-radar short item label.",
+    "L\"激光\"": "Supply-radar short item label.",
+    "L\"未知\"": "Supply-radar short item label.",
+    "L\"榴弹\"": "Supply-radar short item label.",
+    "L\"手枪\"": "Supply-radar short item label.",
+    "L\"沙鹰\"": "Supply-radar short item label.",
+    "L\"木喷\"": "Supply-radar short item label.",
+    "L\"铁喷\"": "Supply-radar short item label.",
+    "L\"连喷\"": "Supply-radar short item label.",
+    "L\"近战\"": "Supply-radar short item label.",
+    "L\"电锯\"": "Supply-radar short item label.",
+    "L\"油桶\"": "Supply-radar short item label.",
+    "L\"烟花盒\"": "Supply-radar short item label.",
+    "L\"终点安全屋\"": "Supply-radar short item label.",
+    "L\"可乐\"": "Supply-radar short item label.",
+    "L\"侏儒\"": "Supply-radar short item label.",
+    "L\"高爆弹\"": "Supply-radar short item label.",
+    "L\"燃烧弹\"": "Supply-radar short item label."
   },
   "skeeto_killfeed_types.h": {
     "L\"猎人\"": "Explicit Chinese kill-feed dictionary; honors killfeed_si_lang.",

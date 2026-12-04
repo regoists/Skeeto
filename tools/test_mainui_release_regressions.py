@@ -78,12 +78,12 @@ class MainUiReleaseRegressionTests(unittest.TestCase):
         self.assertIn('MainUiQuickTestLoadoutArm(items[index].quickLoadoutMapId);', quick_click)
         self.assertLess(quick_click.index('MainUiQuickTestLoadoutArm'), quick_click.index('EngClientCmdUnrestricted(items[index].command)'))
 
-        level_init = self.proxy.split('static void MainUiQuickTestLoadoutLevelInit(const char* mapName) {', 1)[1].split('static void MainUiQuickTestLoadoutPump() {', 1)[0]
+        level_init = self.proxy.split('void MainUiQuickTestLoadoutLevelInit(const char* mapName) {', 1)[1].split('void MainUiQuickTestLoadoutPump() {', 1)[0]
         self.assertIn('ListenIsHost()', level_init)
         self.assertIn('_stricmp(mapName, expected)', level_init)
         self.assertIn('compare_exchange_strong(state, -state', level_init)
 
-        pump = self.proxy.split('static void MainUiQuickTestLoadoutPump() {', 1)[1].split('static void MainUiPlayCurrentMutation()', 1)[0]
+        pump = self.proxy.split('void MainUiQuickTestLoadoutPump() {', 1)[1].split('static void MainUiPlayCurrentMutation()', 1)[0]
         self.assertIn('g_paintInGame.load', pump)
         self.assertIn('g_dbgLifeState.load', pump)
         self.assertIn('g_dbgLocalTeam.load', pump)

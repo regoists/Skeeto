@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 PRELUDE = r'''
 #include <windows.h>
+#include <algorithm>
 #include <cassert>
 #include <cwchar>
 #include <vector>
@@ -23,16 +24,18 @@ PRELUDE = r'''
 #include "ui_main/skeeto_mainui_services.h"
 int g_menuPage=0,g_menuPagePrev=0,g_menuSub=0,g_navMenuSel=0,g_radarMenuSel=0,g_vmSelected=0,g_soundVolumeMenuSel=0,g_soundVolumeAuxSel=-1;
 bool g_menuVisible=true,g_menuParked=false;
-int g_sktFontEpoch=1,g_menuFontFlags=0;int g_menuClientCw=1920,g_menuClientCh=1080;constexpr int kMenuMargin=12,kMenuDesignH=720;int g_uiFont=18;float g_menuScale=1;constexpr int kMenuDesignW=600;
+int g_sktFontEpoch=1,g_menuFontFlags=0;int g_menuClientCw=1920,g_menuClientCh=1080;int g_uiFont=18;float g_menuScale=1;
 int dirty=0,actions=0,refresh=0,measurements=0,searchClicks=0;int g_menuDiscoveryAnchor=-1;
-static void MenuMarkDirty(){++dirty;}
-static int NavMenuPageFirstSetting(int,int sub){return sub*9;}
-static int RadarMenuSettingIndex(int,int sub,int){return sub*9;}
-static int ViewModelMenuPageSelection(int sub){return sub;}
+std::atomic_bool g_mainUiMenuContext{false},g_mainUiInputReady{true};
+void MenuMarkDirty(){++dirty;}
+int NavMenuPageFirstSetting(int,int sub){return sub*9;}
+int RadarMenuSettingIndex(int,int sub,int){return sub*9;}
+int ViewModelMenuPageSelection(int sub){return sub;}
+void ViewModelMenuSyncSubPage(int){}
 void CareerArchiveRefresh(){++refresh;}
-static int MenuDesignLineH(){return g_uiFont+4;}
-static int MenuFooterReserve(){return MenuDesignLineH()+24;}
-static int MenuTextDesignW(const wchar_t* s){++measurements;return int(wcslen(s))*9;}
+int MenuDesignLineH(){return g_uiFont+4;}
+int MenuFooterReserve(){return MenuDesignLineH()+24;}
+int MenuTextDesignW(const wchar_t* s){++measurements;return int(wcslen(s))*9;}
 unsigned active=0,nextTicket=0;MainUiTextResult nextResult=MainUiTextResult::None;wchar_t input[65]{};
 MainUiTextRequest MainUiServicesText(const wchar_t*,const char*,int limit){assert(limit==64);if(active)return 0;return active=++nextTicket;}
 bool MainUiServicesTextOwnsWindow(MainUiTextRequest,std::uintptr_t){return false;}
@@ -41,9 +44,9 @@ MainUiTextResult MainUiServicesTakeText(MainUiTextRequest request,wchar_t* out,i
  if(request!=active||nextResult==MainUiTextResult::None)return MainUiTextResult::None;
  auto result=nextResult;nextResult=MainUiTextResult::None;active=0;if(result==MainUiTextResult::Accepted)wcscpy_s(out,cap,input);return result;
 }
-static void MenuProcessKey(int);
-static void MenuReturnReset();
-static void MenuReturnApplyPending(){}
+void MenuProcessKey(int);
+void MenuReturnReset();
+void MenuReturnApplyPending(){}
 '''
 
 TEST = r'''
@@ -109,32 +112,33 @@ class Navigation(unittest.TestCase):
         gen = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(gen)
         source = verify_proxy_bundle()
-        all_source = source
-        constants = dict(re.findall(r'(?:static\s+)?constexpr int\s+(kMenuPage\w+)\s*=\s*(\d+)', all_source))
-        fixture = PRELUDE + "\n".join(f"constexpr int {k}={v};" for k, v in constants.items())
-        fixture += "\nstruct MenuReturnFrame{" + gen.body(source, r'^struct MenuReturnFrame\s*\{') + "};\n"
-        fixture += 'constexpr int kMenuReturnStackCapacity=16;MenuReturnFrame g_menuReturnStack[16]{};int g_menuReturnDepth=0;\n'
-        fixture += 'static void MenuReturnReset(){g_menuReturnDepth=0;}\n'
+        discovery = locate("skeeto_menu_discovery_runtime.cpp").read_text(encoding="utf-8-sig")
+        discovery_body = discovery[discovery.index("static int g_menuSearchRows"):]
+        fixture = PRELUDE
+        fixture += '#include "menu/shell/skeeto_menu_shell_pages.h"\n'
         fixture += '#include "menu/shell/skeeto_menu_discovery_host.h"\n'
-        fixture += 'enum class MenuRootAction:unsigned char {' + gen.body(source, r'^enum class MenuRootAction[^\n]*\{') + '};\n'
-        fixture += 'struct MenuRootItem {' + gen.body(source, r'^struct MenuRootItem\s*\{') + '};\n'
-        fixture += 'constexpr int kMenuRootItemsPerPage=9;static constexpr MenuRootItem kMenuRootItems[]={' + gen.body(source, r'^static constexpr MenuRootItem kMenuRootItems\[\]\s*=\s*\{') + '};\n'
-        fixture += 'static int MenuRootItemCount(){return _countof(kMenuRootItems);}\n'
-        fixture += 'static const MenuRootItem* MenuRootItemAt(int subpage,int digit){' + gen.body(source, r'^static const MenuRootItem\* MenuRootItemAt[^\n]*\{') + '}\n'
-        fixture += 'static void EngClientCmd(const char*){++searchClicks;}static void MenuToggle(){MenuDiscoveryCancelInput();g_menuVisible=!g_menuVisible;}\n'
-        fixture += 'static void SkeetoOpenRootDoc(const char*,const wchar_t*){++actions;}\n'
-        key = gen.body(source, r'^static void MenuProcessKeyImpl\(int digit\)\s*\{')
-        root = gen.body(key, r'^\s*if \(g_menuPage == kMenuPageRoot\)\s*\{')
-        fixture += 'static void MenuProcessKeyImpl(int digit){if(MenuDiscoveryPage(g_menuPage)){MenuDiscoveryKey(digit);return;}if(g_menuPage==0){' + root + '}else if(digit==0)g_menuPage=0;else ++actions;}\n'
-        fixture += 'static void WorkerGate(){' + gen.body(source,r'if \(!ingame && g_mainUiMenuContext\.load') + '}\n'
-        fixture += 'static void MenuProcessKey(int digit){' + gen.body(source, r'^static void MenuProcessKey\(int digit\)\s*\{') + '}\n' + TEST
+        fixture += 'MenuReturnFrame g_menuReturnStack[kMenuReturnStackCapacity]{};int g_menuReturnDepth=0;\n'
+        fixture += 'void MenuReturnReset(){g_menuReturnDepth=0;}\n'
+        fixture += 'int MenuDiscoveryAnchor(){return g_menuDiscoveryAnchor;}\n'
+        fixture += 'void MenuDiscoverySetAnchor(int anchor){g_menuDiscoveryAnchor=anchor;}\n'
+        fixture += 'MenuReturnFrame* MenuReturnStackSlot(int depth){return depth>=0&&depth<kMenuReturnStackCapacity?&g_menuReturnStack[depth]:nullptr;}\n'
+        fixture += 'int MenuReturnDepth(){return g_menuReturnDepth;}void MenuReturnSetDepth(int d){g_menuReturnDepth=d;}\n'
+        fixture += 'void EngClientCmd(const char*){++searchClicks;}void MenuToggle(){MenuDiscoveryCancelInput();g_menuVisible=!g_menuVisible;}\n'
+        fixture += 'bool SkeetoOpenRootDoc(const char*,const wchar_t*){++actions;return true;}\n'
+        fixture += 'bool MenuShellDiscoveryRequest(bool newSearch){' + gen.body(source, r'^bool MenuShellDiscoveryRequest\(bool newSearch\)\s*\{') + '}\n'
+        fixture += 'bool MenuShellRootKey(int digit){' + gen.body(source, r'^bool MenuShellRootKey\(int digit\)\s*\{') + '}\n'
+        fixture += 'int MenuShellRootSubForTargetPage(int targetPage){' + gen.body(source, r'^int MenuShellRootSubForTargetPage\(int targetPage\)\s*\{') + '}\n'
+        fixture += 'void MenuProcessKeyImpl(int digit){if(MenuDiscoveryPage(g_menuPage)){MenuDiscoveryKey(digit);return;}if(MenuShellRootKey(digit))return;else if(digit==0)g_menuPage=0;else ++actions;}\n'
+        fixture += discovery_body
+        fixture += 'void WorkerGate(){' + gen.body(source, r'if \(!ingame && g_mainUiMenuContext\.load') + '}\n'
+        fixture += 'void MenuProcessKey(int digit){' + gen.body(source, r'^(?:static )?void MenuProcessKey\(int digit\)\s*\{') + '}\n' + TEST
         with tempfile.TemporaryDirectory(prefix="skeeto-find-navigation-") as tmp:
             folder = Path(tmp)
             (folder / "fixture.cpp").write_text(fixture, encoding="utf-8")
             vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
             vs = subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"], text=True).strip()
             bat = folder / "compile.bat"
-            bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX {msvc_core_include_args()} fixture.cpp /Fe:fixture.exe user32.lib\nexit /b %errorlevel%\n', encoding="utf-8")
+            bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX /wd4505 /wd4702 {msvc_core_include_args()} fixture.cpp /Fe:fixture.exe user32.lib\nexit /b %errorlevel%\n', encoding="utf-8")
             result = subprocess.run(["cmd", "/c", str(bat)], cwd=folder, capture_output=True, text=True, errors="replace")
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             result = subprocess.run([str(folder / "fixture.exe")], capture_output=True, text=True, errors="replace")

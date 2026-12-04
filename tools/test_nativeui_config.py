@@ -9,7 +9,7 @@ from test_nativeui_chat_binding import definition
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from skeeto_core_paths import locate
+from skeeto_core_paths import CORE, locate
 
 HEADER = locate("skeeto_nativeui_config.h")
 
@@ -167,9 +167,10 @@ int main() {
         exe = Path(directory) / "config.exe"
         source = source.replace("    using namespace sknativeui;", "    using namespace sknativeui;\n" + coverage)
         cpp.write_text(source, encoding="utf-8")
-        registry = HEADER.parent / "skeeto_settings_registry.cpp"
-        subprocess.run([compiler, "-std=c++17", "-I", str(HEADER.parent), str(cpp),
-                        str(HEADER.parent / "skeeto_nativeui_state.cpp"), str(registry), "-o", str(exe)], check=True)
+        registry = locate("skeeto_settings_registry.cpp")
+        state = locate("skeeto_nativeui_state.cpp")
+        subprocess.run([compiler, "-std=c++17", "-I", str(CORE), str(cpp),
+                        str(state), str(registry), "-o", str(exe)], check=True)
         subprocess.run([str(exe)], check=True)
     print("native UI config: defaults, isolation, validation, round trip, bounds and alpha passed")
 

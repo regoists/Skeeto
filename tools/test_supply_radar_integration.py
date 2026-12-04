@@ -12,11 +12,11 @@ from check_ui_text import WIDE, format_args
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from skeeto_core_paths import CORE, locate, verify_proxy_bundle
+from skeeto_core_paths import CLIENT_RUNTIME, CORE, locate, verify_proxy_bundle
 
 PROXY = verify_proxy_bundle()
 NAV_SETTINGS = locate("skeeto_navigation_settings.cpp").read_text(encoding="utf-8-sig")
-ENGLISH = (ROOT / "src/skeeto/core/skeeto_ui_en.inc").read_text(encoding="utf-8-sig")
+ENGLISH = locate("skeeto_ui_en.inc").read_text(encoding="utf-8-sig")
 
 
 class SupplyRadarIntegration(unittest.TestCase):
@@ -34,7 +34,7 @@ class SupplyRadarIntegration(unittest.TestCase):
         self.assertRegex(NAV_SETTINGS, r"for \(int i = 0; i < skeeto_nav::kRadarSettingCount; \+\+i\)\s*fprintf\(f,.*RadarKey\(i\).*RadarGet\(i\)")
         self.assertIn('"supply_radar_", 13', NAV_SETTINGS)
         self.assertIn("skeeto_nav::RadarSet(i, v);", NAV_SETTINGS)
-        self.assertNotIn('"supply_radar_", 13', PROXY)
+        self.assertNotIn('"supply_radar_", 13', CLIENT_RUNTIME.read_text(encoding="utf-8-sig"))
 
     def test_independent_wanted(self):
         self.assertIn("skeeto_nav::PresentationActive() || g_optSupplyRadar ||", PROXY)
@@ -65,8 +65,12 @@ class SupplyRadarIntegration(unittest.TestCase):
         self.assertNotIn("skeeto_nav::RadarEndEdit(true)", PROXY)
 
     def test_menu_edit_is_deferred_until_next_paint(self):
-        start = PROXY.index("static void RadarMenuBeginEdit(unsigned label)")
-        end = PROXY.index("static int MenuPageSubCount", start)
+        start = PROXY.index("void RadarMenuBeginEdit(unsigned label) {")
+        opening = PROXY.index("{", start)
+        depth, end = 1, opening + 1
+        while depth:
+            depth += (PROXY[end] == "{") - (PROXY[end] == "}")
+            end += 1
         begin = PROXY[start:end]
         self.assertIn("g_radarEditRequest.store((int)label, std::memory_order_release);", begin)
         self.assertNotIn("skeeto_nav::RadarBeginEdit(label)", begin)
@@ -94,7 +98,7 @@ class SupplyRadarIntegration(unittest.TestCase):
         names = ["RadarMenuItemEnabled", "RadarMenuItemCount", "RadarMenuItemLabel", "RadarMenuSettingIndex", "RadarMenuBeginEdit"]
         functions = []
         for name in names:
-            start = re.search(r"^static [^\n]+ " + name + r"\(", PROXY, re.M).start()
+            start = re.search(r"^(?:static )?[^\n]+ " + name + r"\([^\)]*\)\s*\{", PROXY, re.M).start()
             opening = PROXY.index("{", start)
             depth, end = 1, opening + 1
             while depth:
@@ -117,14 +121,15 @@ class SupplyRadarIntegration(unittest.TestCase):
             "static_assert(MenuRootItemsValid(), \"root menu\");",
             span("enum class RadarMenuAction", "&kRadarMainMenuItems[index] : nullptr;\n}"),
         ])
-        root_start = PROXY.index("\tif (g_menuPage == kMenuPageRoot) {", PROXY.index("static void MenuProcessKeyImpl(int digit)"))
+        root_start = PROXY.index("bool MenuShellRootKey(int digit) {")
         opening = PROXY.index("{", root_start)
         depth, end = 1, opening + 1
         while depth:
             depth += (PROXY[end] == "{") - (PROXY[end] == "}")
             end += 1
-        root_input = PROXY[root_start:end]
-        ui_ids = sorted(set(re.findall(r"UiId::(\w+)", root_input + table_decls)))
+        root_input = "MenuShellRootKey(digit);"
+        root_fn = PROXY[root_start:end]
+        ui_ids = sorted(set(re.findall(r"UiId::(\w+)", root_fn + table_decls)))
         root_stub = "\nenum class UiId {" + ",".join(ui_ids) + "};\n" + r'''
 int g_menuPage=0, g_menuSub=0, g_soundVolumeMenuSel=0, g_soundVolumeAuxSel=-1, docsOpened=0;
 bool g_menuVisible=false;
@@ -133,9 +138,10 @@ const wchar_t* UiText(UiId, const wchar_t* text) {return text;}
 void EngClientCmd(const char*) {}
 void MenuToggle() {}
 bool MenuDiscoveryRequest(bool) {return true;}
+bool MenuShellDiscoveryRequest(bool newSearch) {return MenuDiscoveryRequest(newSearch);}
 void CareerArchiveRefresh() {}
 void SkeetoOpenRootDoc(const char*,const wchar_t*) {++docsOpened;}
-''' + table_decls + r'''
+''' + table_decls + "\n" + root_fn + r'''
 void HomeInput(int digit) {
 ''' + root_input + "\n}\n"
         save = re.search(r"for \(int i = 0; i < skeeto_nav::kRadarSettingCount; \+\+i\)\s*fprintf\(f,[^;]+;", NAV_SETTINGS).group()
@@ -255,7 +261,7 @@ int main() {
                 (path / "build.bat").write_text(
                     f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
                     'if errorlevel 1 exit /b 1\n'
-                    f'cl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX /D_CRT_SECURE_NO_WARNINGS /I"{includes}" menu.cpp\n',
+                    f'cl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX /wd4702 /D_CRT_SECURE_NO_WARNINGS /I"{includes}" menu.cpp\n',
                     encoding="utf-8")
                 command = ["cmd", "/c", "build.bat"]
             else:

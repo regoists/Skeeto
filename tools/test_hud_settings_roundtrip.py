@@ -292,7 +292,14 @@ def main():
     script_settings = script[script.index("static void ScriptExtrasSettingsSave("):]
     script_names = sorted(set(re.findall(r"\bg_opt\w+\b", script_settings)))
     script_defs = "".join(f"static bool {name};\n" for name in script_names)
-    clamp = "\n".join(block(bus, rf"^(?:void|int) {name}\([^;\n]+\) \{{")
+    surf = locate("skeeto_surf_helpers.cpp").read_text(encoding="utf-8-sig")
+    clamp_owner = {
+        "ClampHudAbsCoord": surf,
+        "HudClampScale": surf,
+        "HudClampFont": bus,
+        "ClampHud6": bus,
+    }
+    clamp = "\n".join(block(clamp_owner[name], rf"^(?:void|int) {name}\([^;\n]+\) \{{")
                       for name in ("ClampHudAbsCoord", "HudClampFont", "HudClampScale", "ClampHud6"))
     save_begin = bus.index("\tsave.WritePreservedNotes();")
     save_end = bus.index('\tif (!save.Commit())', save_begin)

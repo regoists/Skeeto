@@ -361,21 +361,43 @@ class P0HudLifecycle(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         source = CLIENT_RUNTIME.read_text(encoding='utf-8-sig')
-        source += locate('skeeto_surf_helpers.h').read_text(encoding='utf-8-sig')
-        source += locate('skeeto_surf_helpers.cpp').read_text(encoding='utf-8-sig')
+        surf_h = locate('skeeto_surf_helpers.h').read_text(encoding='utf-8-sig')
+        surf_cpp = locate('skeeto_surf_helpers.cpp').read_text(encoding='utf-8-sig')
+        source += surf_h + surf_cpp
         panels = locate('skeeto_vgui_panel.cpp').read_text(encoding='utf-8-sig')
         stock_hud = locate('skeeto_stock_hud.cpp').read_text(encoding='utf-8-sig')
         source += locate('skeeto_killfeed_mod.cpp').read_text(encoding='utf-8-sig')
         panel_types = locate('skeeto_vgui_panel.h').read_text(encoding='utf-8-sig')
+        visual = locate('skeeto_client_visual_settings.cpp').read_text(encoding='utf-8-sig')
+        visual_h = locate('skeeto_client_visual_settings.h').read_text(encoding='utf-8-sig')
+        dmg = locate('skeeto_client_dmg_num.cpp').read_text(encoding='utf-8-sig')
         extracted = block(panel_types, r'^struct HudVguiBag \{') + ';\n'
         extracted += 'static HudVguiBag g_hvDmgRecord{};\n'
-        extracted += block(source, r'^struct SurfPaintDrawingScope \{') + ';\n'
+        extracted += block(surf_h, r'^struct SurfPaintDrawingScope \{') + ';\n'
+
+        def storage_line(texts, name):
+            decl = re.compile(
+                r'^[ \t]*(?:(?:static|thread_local|constexpr|extern|const|inline)\s+)*'
+                r'[\w:<>]+\s+[\w:<>\s\*&]*\b' + re.escape(name) + r'\s*(?:[=;\[]|$)',
+                re.M,
+            )
+            hits = []
+            for text in texts:
+                hits += [line for line in text.splitlines() if decl.search(line)]
+            assert hits, name
+            with_value = [hit for hit in hits if '=' in hit]
+            return (with_value or hits)[0] + ';\n' if not (with_value or hits)[0].rstrip().endswith(';') else (with_value or hits)[0] + '\n'
+
         for name in ['g_surfPaintDrawingScope', 'g_surfFillBatchN', 'g_surfDrawColorValid']:
-            extracted += re.search(r'^static [^;\n]+\b' + name + r'[^;\n]*;', source, re.M).group() + '\n'
+            extracted += storage_line([surf_cpp], name)
         for name in ['kDmgNumSizeN', 'kDmgNumSizeVals', 'g_optClientDmgNumSize']:
-            extracted += re.search(r'^static [^;\n]+\b' + name + r'[^;\n]*;', source, re.M).group() + '\n'
-        extracted += block(source, r'^static int ClientDmgNumFontPx\(\) \{') + '\n'
-        extracted += block(source, r'^static int ClientDmgNumCritFontPx\(\) \{') + '\n'
+            extracted += storage_line([visual, visual_h], name)
+        extracted += block(visual, r'^(?:static )?int ClientDmgNumFontPx\(\) \{') + '\n'
+        extracted += block(visual, r'^(?:static )?int ClientDmgNumCritFontPx\(\) \{') + '\n'
+        extracted += block(surf_cpp, r'^(?:static )?(?:bool|int) SurfUiFontsHeld\(\)') + '\n'
+        extracted += block(surf_cpp, r'^(?:static )?(?:bool|int) SurfUiFontEpoch\(\)') + '\n'
+        extracted += block(dmg, r'^(?:static )?void SurfEnsureDmgFont\(\) \{') + '\n'
+        extracted += block(dmg, r'^(?:static )?void SurfEnsureDmgCritFont\(\) \{') + '\n'
         extracted += 'void HudVguiRequestRepair();\n'
         for pattern in [r'^static void HudVguiBagDropAt\(', r'^static bool HudVguiBagValidateAt\(',
                         r'^void HudVguiBagAdd\(', r'^bool HudVguiBagKeepOwned\(',
@@ -389,8 +411,8 @@ class P0HudLifecycle(unittest.TestCase):
                         r'^static uint8_t\* SurfDrawingSharedFlag\(',
                         r'^SurfPaintDrawingScope::SurfPaintDrawingScope\(', r'^bool SurfPaintDrawingScope::Touch\(',
                         r'^void SurfPaintDrawingScope::Suspend\(', r'^SurfPaintDrawingScope::~SurfPaintDrawingScope\(',
-                        r'^static void SurfEnsureDmgFont\(\) \{', r'^static void SurfEnsureDmgCritFont\(\) \{']:
-            extracted += block(source, pattern) + '\n'
+                        ]:
+            extracted += block(surf_cpp if pattern.startswith(('^static (?:void|bool) Surf', '^static void Surf', '^static uint8_t', '^SurfPaint', '^bool SurfPaint', '^void SurfPaint')) else source, pattern) + '\n'
         extracted += block(panels, r'^void\* HudVguiMethod\(') + '\n'
         extracted += block(panels, r'^static uint32_t HudVguiIdentityHash\(') + '\n'
         extracted += block(panels, r'^uint32_t HudVguiPanelIdentity\(').replace(

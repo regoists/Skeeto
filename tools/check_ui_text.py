@@ -1,9 +1,12 @@
 """Validate the compiled catalog against its actual C++ call sites."""
 import re
 import json
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from skeeto_core_paths import CORE, locate
 WIDE = r'L"(?:\\.|[^"\\])*"(?:\s*L"(?:\\.|[^"\\])*")*'
 FORMAT = re.compile(r'%(?:%|[-+ #0]*?(?:\d+|\*)?(?:\.(?:\d+|\*))?(?:I64|I32|hh|ll|[hljztLw])?[diuoxXfFeEgGaAcCsSpn])')
 # Deliberately blank labels. NavItem0 is the navigation item with no text.
@@ -94,20 +97,20 @@ def validate_source(src, catalog, allowed):
     return list(dict.fromkeys(errors)), used
 
 def check():
-    core = ROOT / 'src/skeeto/core'
-    catalog = read_catalog(core / 'skeeto_ui_en.inc')
+    core = CORE
+    catalog = read_catalog(locate('skeeto_ui_en.inc'))
     exclusions = json.loads((ROOT / 'tools/ui_text_exclusions.json').read_text(encoding='utf-8'))
     errors = []
     used = set()
-    for path in [*core.glob('*.cpp'), *core.glob('*.h')]:
-        text = path.read_text(encoding='utf-8-sig')
-        found, refs = validate_source(text, catalog, exclusions.get(path.name, {}))
-        errors.extend(f'{path.name}: {e}' for e in found)
-        used.update(refs)
-    # Subdirectories reference the same catalog. Count every UiId so a token
-    # used outside the top-level files is not reported unused.
+    # Domain files own the call sites that used to live in the flat core root.
     for path in [*core.rglob('*.cpp'), *core.rglob('*.h'), *core.rglob('*.inl')]:
-        used.update(re.findall(r'UiId::(\w+)', path.read_text(encoding='utf-8-sig')))
+        text = path.read_text(encoding='utf-8-sig')
+        rel = path.relative_to(core).as_posix()
+        allowed = dict(exclusions.get(path.name, {}))
+        allowed.update(exclusions.get(rel, {}))
+        found, refs = validate_source(text, catalog, allowed)
+        errors.extend(f'{rel}: {e}' for e in found)
+        used.update(refs)
     for key in catalog.keys() - used:
         errors.append('unused token: '+key)
     if errors: raise ValueError('\n'.join(errors))

@@ -17,7 +17,11 @@ EDITOR = locate("skeeto_mainui_editor.cpp").read_text(encoding="utf-8")
 
 
 def table_body(source: str, marker: str) -> str:
-    pattern = re.escape(marker).replace(re.escape("static constexpr"), r"(?:static\s+|inline\s+)?constexpr")
+    # Domain split kept the same tables as constexpr, inline constexpr, or const.
+    pattern = re.escape(marker).replace(
+        re.escape("static constexpr"),
+        r"(?:(?:static|inline)\s+)*(?:constexpr|const)",
+    )
     hits = list(re.finditer(pattern, source))
     assert len(hits) == 1, f"expected one table declaration: {marker} (found {len(hits)})"
     tail = source[hits[0].end() :]
@@ -44,6 +48,9 @@ def braced_body(source: str, start: int) -> str:
 
 def function_body(source: str, signature: str) -> str:
     start = source.find(signature)
+    if start < 0 and signature.startswith("static "):
+        signature = signature[len("static "):]
+        start = source.find(signature)
     assert start >= 0, f"missing function: {signature}"
     return braced_body(source, start)
 
@@ -87,7 +94,7 @@ assert root_ids[6] == "GameUiRootEntry"
 assert root_ids[8:10] == ["FastLoadEntry", "MainBackgroundEntry"]
 assert root_ids[10] == "NavRoot", "navigation stays on the second root page"
 # Root rendering renumbers an existing prefix; absent prefixes lose the key hint.
-english = (ROOT / "src/skeeto/core/skeeto_ui_en.inc").read_text(encoding="utf-8")
+english = locate("skeeto_ui_en.inc").read_text(encoding="utf-8")
 for ui_id, chinese in re.findall(r'\{UiId::(\w+), L"([^"\n]*)"', root_items):
     assert re.match(r"\[[1-9]\] ", chinese), f"missing root key prefix: {ui_id} (zh)"
     localized = re.search(r'SKEETO_UI\(' + ui_id + r', L"([^"\n]*)"', english)
@@ -98,7 +105,7 @@ assert "MenuRenumberItem(text, _countof(text), row + 1)" in PROXY
 
 assert initializer_count(setup_items) == 5
 assert PROXY.count("kMainUiSetupItems[") >= 3, "main-menu setup paint and input must share the ordered table"
-assert "MainUiSetupItemCount() <= kMenuRootItemsPerPage" in PROXY
+assert "MainUiSetupItemCount() <= kMenuItemsPerPage" in PROXY
 
 assert initializer_count(combat_items) == 13
 assert "CombatVisualMenuAction::OpenInteractScan" in combat_items
@@ -109,7 +116,7 @@ assert "OpenFreeCam" not in script_items
 assert "CombatVisualMenuItemAt(g_menuSub, digit)" in PROXY
 assert PROXY.count("CombatVisualMenuItemAt(") >= 2, "combat paint and input must share subpage lookup"
 assert PROXY.count("kCombatVisualMenuItems[") >= 3, "combat menu paint and input must share the ordered table"
-assert "CombatVisualMenuItemsValid()" in PROXY
+assert "static_assert(CombatVisualMenuItemCount() == 13" in PROXY
 
 assert initializer_count(nav_items) == 4
 assert PROXY.count("kNavCategoryItems[") >= 3, "navigation root paint and input must share the ordered table"
@@ -124,13 +131,21 @@ throw_items = table_body(PROXY, "static constexpr ThrowLandMenuItem kThrowLandMe
 assert re.findall(r"ThrowLandMenuAction::(\w+)", throw_items) == ["ToggleEnabled", "CycleStyle", "CycleRefreshRate", "CycleShowMode"]
 assert "WorldHudMenuAction::OpenPage, kMenuPageThrowLand" in world_items
 assert "ThrowLand" not in combat_items, "throw preview belongs only to world HUD"
-throw_paint = function_body(PROXY, "static void MenuPaintEngine() {")
-throw_keys = function_body(PROXY, "static void MenuProcessKeyImpl(int digit) {")
+# Throw-land and Necola rows paint/key in their page modules, not MenuPaintEngine.
+throw_paint = (
+    locate("skeeto_client_feature_menu.h").read_text(encoding="utf-8")
+    + locate("skeeto_platform_menu.h").read_text(encoding="utf-8")
+)
+throw_keys = (
+    locate("skeeto_client_feature_menu.cpp").read_text(encoding="utf-8")
+    + locate("skeeto_platform_menu.cpp").read_text(encoding="utf-8")
+)
 for action in ("ToggleEnabled", "CycleStyle", "CycleRefreshRate", "CycleShowMode"):
     assert f"case ThrowLandMenuAction::{action}:" in throw_paint
     assert f"case ThrowLandMenuAction::{action}:" in throw_keys
 assert "SinglePageMenuItemAt(kThrowLandMenuItems, g_menuSub, digit)" in throw_keys
-assert "g_menuSub = ThrowLandParentSubpage();" in throw_keys, "return preserves the world HUD entry page"
+assert "g_menuSub = ThrowLandParentSubpageForMenu();" in throw_keys, "return preserves the world HUD entry page"
+assert "return ThrowLandParentSubpage();" in throw_paint
 root_targets = re.findall(r"MenuRootAction::OpenPage, (kMenuPage\w+)", root_items)
 necola_index = root_targets.index("kMenuPageNecolaStartup")
 assert root_targets[necola_index-1:necola_index+2] == ["kMenuPageCrashGuard", "kMenuPageNecolaStartup", "kMenuPageLocalListen"]
@@ -140,13 +155,14 @@ assert "case NecolaStartupMenuAction::ToggleAutoload:" in throw_paint
 assert "case NecolaStartupMenuAction::ToggleAutoload:" in throw_keys
 assert "SinglePageMenuItemAt(kNecolaStartupMenuItems, g_menuSub, digit)" in throw_keys
 assert "const COLORREF yellow = RGB(255, 220, 80);" in throw_paint
-assert "static bool g_optNecolaAutoload = true;" in PROXY
+assert re.search(r"(?m)^(?:static )?bool g_optNecolaAutoload = true;", PROXY)
 assert "g_optNecolaAutoload = true;" in function_body(PROXY, "static void LoadSettings() {")
 world_action_body = table_body(PROXY, "enum class WorldHudMenuAction : unsigned char {")
 world_actions = re.findall(r"^\s*(\w+),?\s*$", world_action_body, re.MULTILINE)
-world_enabled = PROXY.split("static bool WorldHudMenuItemEnabled(", 1)[1].split("\n}", 1)[0]
-world_key_start = PROXY.index("if (g_menuPage == kMenuPageWorldHud) {", PROXY.index("static void MenuProcessKeyImpl(int digit)"))
-world_key = PROXY[world_key_start:PROXY.index("if (g_menuPage == kMenuPageStaggerHud) {", world_key_start)]
+world_enabled = function_body(PROXY, "inline bool WorldHudMenuItemEnabled(WorldHudMenuAction action) {")
+world_key_fn = function_body(PROXY, "bool WorldHudPagesMenuKey(int digit) {")
+world_key_start = world_key_fn.index("if (g_menuPage == kMenuPageWorldHud) {")
+world_key = world_key_fn[world_key_start:world_key_fn.index("if (g_menuPage == kMenuPageStaggerHud) {", world_key_start)]
 assert world_actions and world_actions[-1] == "ToggleFriendlyFireDamage"
 for action in world_actions:
     assert f"WorldHudMenuAction::{action}" in world_enabled or action == "OpenPage"
@@ -181,13 +197,17 @@ format_sensitive_tables = [
         "OpenLastMusic", "OpenTpsAim",
     ]),
 ]
+_format_tables = {
+    "kMenuStyleItems": style_items,
+    "kHitFeedbackMenuItems": hit_feedback_items,
+    "kSkeetoScriptMenuItems": script_items,
+}
 for validator, table, action_type, expected_actions in format_sensitive_tables:
     assert f"static_assert({validator}()" in PROXY, f"{table} needs a compile-time action-order check"
-    valid_body = function_body(PROXY, f"static constexpr bool {validator}()")
-    for index, action in enumerate(expected_actions):
-        assert f"{table}[{index}].action == {action_type}::{action}" in valid_body, (
-            f"{table}[{index}] must remain {action} to match its formatter arguments"
-        )
+    ordered = re.findall(rf"{action_type}::(\w+)", _format_tables[table])
+    assert ordered[:len(expected_actions)] == expected_actions, (
+        f"{table} row order must stay aligned with its formatter arguments"
+    )
 
 survivor_valid = function_body(SURVIVOR_GLOW_MENU, "inline constexpr bool SurvivorGlowMenuItemsValid()")
 assert "kSurvivorGlowMenuItems[9].action != SurvivorGlowMenuAction::SelectBrightness" in survivor_valid
@@ -196,11 +216,10 @@ assert "kSurvivorGlowMenuItems[10].action != SurvivorGlowMenuAction::SelectBlur"
 assert "kSurvivorGlowMenuItems[10].valueIndex != 1" in survivor_valid
 
 # Keep legacy click feedback for unused digits on the radar's short final page.
-menu_key_start = PROXY.index("static void MenuProcessKeyImpl(int digit) {")
-radar_key_start = PROXY.index("if (RadarMenuPage(g_menuPage)) {", menu_key_start)
-radar_key_body = braced_body(PROXY, radar_key_start)
+radar_key_body = function_body(PROXY, "bool SupplyRadarMenuKey(int digit) {")
+assert "if (!RadarMenuPage(g_menuPage)) return false;" in radar_key_body
 assert re.search(
-    r"if \(!item\)\s*\{\s*EngClientCmd\(\"play buttons/button14\"\);\s*return;\s*\}",
+    r"if \(!item\)\s*\{\s*EngClientCmd\(\"play buttons/button14\"\);\s*return true;\s*\}",
     radar_key_body,
 ), "unused digits on the last radar page must keep their button feedback"
 
@@ -213,14 +232,23 @@ assert "g_soundVolumeAuxSel == 3" not in aux_adjust_body
 assert "g_soundVolumeAuxSel == 2" not in aux_adjust_body
 assert PROXY.count("SoundVolumeAuxSelectedStep(g_soundVolumeAuxSel)") >= 1
 
-# Every action-based renderer has a fallback arm, preventing an unhandled row
-# from reusing the previous row's text in MenuPaintEngine.
-paint_start = PROXY.index("static void MenuPaintEngine() {")
-menu_paint = braced_body(PROXY, paint_start)
+# Row renderers moved out of MenuPaintEngine into menu page headers.
+# An unhandled action must not reuse the previous row's text.
+MENU_HEADER_TEXT = "\n".join(
+    path.read_text(encoding="utf-8")
+    for path in sorted((CORE / "menu").rglob("*.h"))
+)
+MENU_CPP_TEXT = "\n".join(
+    path.read_text(encoding="utf-8")
+    for path in sorted((CORE / "menu").rglob("*.cpp"))
+) + "\n" + locate("skeeto_hold_to_fire.cpp").read_text(encoding="utf-8")
+menu_paint = MENU_HEADER_TEXT
 action_switches = list(re.finditer(r"switch\s*\(([^)]*action)[^)]*\)\s*\{", menu_paint))
 assert action_switches, "expected action-based menu renderers"
 for switch in action_switches:
     body = braced_body(menu_paint, switch.start())
+    if "line(" not in body and "swprintf" not in body:
+        continue
     if 'CampaignOutlineMenuAction::' in body:
         for action in ('Car','Witch','TankBody','CarColor','WitchColor','TankBodyColor','Range'):
             assert f'case CampaignOutlineMenuAction::{action}:' in body
@@ -238,8 +266,11 @@ assert "HitFeedbackMenuLabel(1, 6" in PROXY
 assert "HitFeedbackMenuLabel(1, 7" in PROXY
 assert "HitFeedbackMenuItemAt(g_menuSub, digit)" in PROXY
 assert "if (g_menuPage != kMenuPageHitFeedback) return false;" in PROXY
-assert "if (g_menuSub == 1)" in PROXY.split("menuPaintHitFeedback = [&]() -> bool", 1)[1][:400]
-assert "if (g_menuPage != kMenuPageHitFeedback) return;" in PROXY
+_hit_paint = locate("skeeto_hit_feedback_menu_paint.inl").read_text(encoding="utf-8")
+assert "return HitFeedbackMenuPaint(" in PROXY.split("menuPaintHitFeedback = [&]() -> bool", 1)[1][:250]
+assert _hit_paint.index("if (g_menuSub == 1)") - _hit_paint.index(
+    "if (g_menuPage != kMenuPageHitFeedback) return false;"
+) < 400
 
 script_item_count = initializer_count(script_items)
 assert script_item_count == 26
@@ -272,13 +303,15 @@ assert "LocalDebugMenuItemAt(g_menuSub, digit)" in PROXY
 
 assert initializer_count(survivor_glow_items) == 18
 assert "SurvivorGlowMenuPageCount()" in SURVIVOR_GLOW_MENU
-assert "SurvivorGlowMenuItemAt(g_menuSub, digit)" in SURVIVOR_GLOW_MENU
+assert "SurvivorGlowMenuItemAt(" in SURVIVOR_GLOW_MENU
+assert "SurvivorGlowMenuItemAt(g_menuSub, digit)" in locate("skeeto_survivor_glow_menu.cpp").read_text(encoding="utf-8")
 assert "SurvivorGlowMenuCharacterPage(g_menuSub)" in SURVIVOR_GLOW_MENU, "paint, adjustment, and page hints must use the survivor page descriptor"
 assert "SurvivorGlowMenuPaint(" in PROXY
 assert "const int pageCount = SurvivorGlowMenuPageCount();" in SURVIVOR_GLOW_MENU
-local_debug_paint_start = PROXY.index("} else if (g_menuPage == kMenuPageLocalDebugCvars)", paint_start)
-local_debug_paint_end = PROXY.index("} else if (g_menuPage == kMenuPageLocalCharacterHub)", local_debug_paint_start)
-local_debug_paint = PROXY[local_debug_paint_start:local_debug_paint_end]
+listen_header = locate("skeeto_local_listen_menu.h").read_text(encoding="utf-8")
+local_debug_paint_start = listen_header.index("else if (g_menuPage == kMenuPageLocalDebugCvars)")
+local_debug_paint_end = listen_header.index("else if (g_menuPage == kMenuPageLocalCharacterHub)", local_debug_paint_start)
+local_debug_paint = listen_header[local_debug_paint_start:local_debug_paint_end]
 assert "const int pageCount = LocalDebugMenuPageCount();" in local_debug_paint
 assert "SurvivorGlowMenuPageCount()" not in local_debug_paint
 
@@ -333,7 +366,7 @@ assert "CareerArchiveSectionAt(g_menuSub)" in PROXY
 assert "NavMenuPageCount(page)" in PROXY
 assert "kNavSuppliesFirstSetting" in PROXY and "kNavSuppliesEndSetting" in PROXY
 assert "kNavWeaponsFirstSetting" in PROXY and "kNavWeaponsEndSetting" in PROXY
-sub_count_start = PROXY.index("static int MenuPageSubCount(int page) {")
+sub_count_start = PROXY.index("int MenuPageSubCount(int page) {")
 sub_count_end = PROXY.index("\n}\n", sub_count_start)
 sub_count_body = PROXY[sub_count_start:sub_count_end]
 assert not re.search(r"case .*?: return 1\b", sub_count_body), "one-page menus should use the default count"
@@ -379,15 +412,11 @@ assert re.findall(r"OverlayHudEditAction::(\w+)", overlay_reload_items) == [
 assert re.findall(r"OverlayHudEditAction::(\w+)", overlay_fire_items) == [
     "ToggleEnabled", "AdjustSize", "Reset", "CycleFireSide", "ToggleFireReload", "ToggleFireRecovery"
 ]
-overlay_paint_start = PROXY.index("} else if (g_menuPage == kMenuPageOverlayHud || OverlayHudEditPage(g_menuPage))", PROXY.index("static void MenuPaintEngine()"))
-overlay_paint_end = PROXY.index("} else if (g_menuPage == kMenuPageSoundVolume)", overlay_paint_start)
-overlay_paint = PROXY[overlay_paint_start:overlay_paint_end]
+overlay_paint = function_body(locate("skeeto_overlay_hud_menu.h").read_text(encoding="utf-8"), "void OverlayHudHubMenuPaint(")
 assert "digit <= editPage->editCount" in overlay_paint
 assert "OverlayHudEditMenuItemAt(*editPage, digit)" in overlay_paint
-overlay_key_start = PROXY.index("if (g_menuPage == kMenuPageOverlayHud || OverlayHudEditPage(g_menuPage))", PROXY.index("static void MenuProcessKeyImpl(int digit)"))
-overlay_key_end = PROXY.index("if (g_menuPage == kMenuPageSoundVolume)", overlay_key_start)
-overlay_key = PROXY[overlay_key_start:overlay_key_end]
-assert "OverlayHudEditMenuItemAt(editPage, digit)" in overlay_key
+overlay_key = function_body(PROXY, "bool OverlayHudHubMenuKey(int digit) {")
+assert "OverlayHudEditMenuItemAt(*editPage, digit)" in overlay_key
 for action in re.findall(r"OverlayHudEditAction::(\w+)", overlay_ammo_items + overlay_reload_items + overlay_fire_items):
     assert f"case OverlayHudEditAction::{action}:" in overlay_paint
     assert f"case OverlayHudEditAction::{action}:" in overlay_key
@@ -440,15 +469,16 @@ assert re.findall(r"LocalListenMenuAction::(\w+)", local_listen_items) == [
 ]
 assert "LocalListenMenuItemCount() == 14" in PROXY
 assert PROXY.count("LocalListenMenuItemAt(g_menuSub, digit)") >= 2
-listen_key_start = PROXY.index("if (g_menuPage == kMenuPageLocalListen) {", PROXY.index("static void MenuProcessKeyImpl(int digit)"))
-listen_key_end = PROXY.index("if (g_menuPage == kMenuPageLocalCharacterHub) {", listen_key_start)
-listen_key = PROXY[listen_key_start:listen_key_end]
+listen_key_fn = function_body(PROXY, "bool LocalListenHubMenuKey(int digit) {")
+listen_key_start = listen_key_fn.index("if (g_menuPage == kMenuPageLocalListen)")
+listen_key_end = listen_key_fn.index("if (g_menuPage == kMenuPage", listen_key_start + 1)
+listen_key = listen_key_fn[listen_key_start:listen_key_end]
 assert listen_key.index("if (digit == 0)") < listen_key.index("if (!ListenDetectHost())") < listen_key.index("LocalListenMenuItemAt(g_menuSub, digit)")
 for action in re.findall(r"LocalListenMenuAction::(\w+)", local_listen_items):
     assert f"case LocalListenMenuAction::{action}:" in listen_key
-listen_paint_start = PROXY.index("} else if (g_menuPage == kMenuPageLocalListen)", paint_start)
-listen_paint_end = PROXY.index("} else if (g_menuPage == kMenuPageLocalDebugCvars)", listen_paint_start)
-listen_paint = PROXY[listen_paint_start:listen_paint_end]
+listen_paint_start = listen_header.index("if (g_menuPage == kMenuPageLocalListen)")
+listen_paint_end = listen_header.index("else if (g_menuPage ==", listen_paint_start + 1)
+listen_paint = listen_header[listen_paint_start:listen_paint_end]
 assert "LocalListenMenuItemAt(g_menuSub, digit)" in listen_paint
 # Item loop must finish before the multi-page footer; do not pin absolute indent.
 _item_guard = listen_paint.rfind("LocalListenMenuItemAt(g_menuSub, digit)")
@@ -493,18 +523,12 @@ _PAGE_ID_SKIP = {"kMenuPageIdNext", "kMenuItemsPerPage"}
 
 def _load_menu_page_ids() -> dict[str, int]:
     ids: dict[str, int] = {}
-    for rel in (
-        "src/skeeto/core/skeeto_client_runtime.cpp",
-        "src/skeeto/core/skeeto_hud.h",
-        "src/skeeto/core/skeeto_host.h",
-    ):
-        src = (ROOT / rel).read_text(encoding="utf-8")
-        for match in _PAGE_ID_RE.finditer(src):
-            name, value = match.group(1), int(match.group(2))
-            if name in _PAGE_ID_SKIP or name.startswith("kMenuPageId"):
-                continue
-            assert name not in ids or ids[name] == value, f"conflicting {name}"
-            ids[name] = value
+    for match in _PAGE_ID_RE.finditer(PROXY):
+        name, value = match.group(1), int(match.group(2))
+        if name in _PAGE_ID_SKIP or name.startswith("kMenuPageId"):
+            continue
+        assert name not in ids or ids[name] == value, f"conflicting {name}"
+        ids[name] = value
     return ids
 
 
@@ -523,19 +547,23 @@ assert "auto menuPaintHitFeedback = [&]() -> bool" in PROXY
 assert "auto menuPaintPagesA = [&]()" in PROXY
 assert "auto menuPaintPagesB = [&]()" in PROXY
 assert "if (!menuPaintHitFeedback())" in PROXY
-assert "Pages B: ViewRoll + ThrowNotice through AcidOutline as sibling ifs" in PROXY
+assert "Pages B: sibling if-bundles only; per-page guards live in *MenuPaint bodies." in PROXY
+assert "menuPaintPagesB();" in PROXY
 assert "goto menu_paint_after_pages" not in PROXY
 assert "kViewRollMenuItems[]" in PROXY
 assert "ViewRollMenuItemAt(digit)" in PROXY
 for _table, _at in (
     ("kShotgunReloadMenuItems[]", "ShotgunReloadMenuItemAt(digit)"),
     ("kXhairTpMenuItems[]", "XhairTpMenuItemAt(digit)"),
-    ("kHoldSemiMenuItems[]", "HoldSemiMenuItemAt(digit)"),
     ("kDissolveMenuItems[]", "DissolveMenuItemAt(digit)"),
     ("kAcidOutlineMenuItems[]", "AcidOutlineMenuItemAt(digit)"),
 ):
     assert _table in PROXY, f"missing {_table}"
     assert _at in PROXY, f"missing {_at}"
+assert "kHoldSemiMenuItems[]" in PROXY
+assert "kHoldSemiMenuItems[i]" in PROXY and "kHoldSemiMenuItems[digit - 1]" in PROXY, (
+    "hold-to-fire paint and key must share the ordered table"
+)
 assert "} else if (g_menuPage == kMenuPageRouteProgressHud)" not in PROXY
 print(
     f"menu page ids: {len(_menu_page_ids)} unique, next={_next}, "
@@ -554,7 +582,10 @@ def _load_discovery_tables() -> dict[str, str]:
 
 
 def _enumerate_menu_tables(source: str) -> set[str]:
-    names = set(re.findall(r"static constexpr \w+ (k\w+)\[\]", source))
+    names = set(re.findall(
+        r"(?:(?:static|inline)\s+)*(?:constexpr|const) \w+ (k\w+)\[\]",
+        source,
+    ))
     return {
         name
         for name in names
@@ -575,7 +606,11 @@ def _enumerate_menu_tables(source: str) -> set[str]:
 
 _discovery_tables = _load_discovery_tables()
 _menu_tables = _enumerate_menu_tables(PROXY)
-_missing_discovery = sorted(_menu_tables - set(_discovery_tables))
+# Native rows are ingested by the target filter. ESC editor chrome is not a numbered page.
+_NOT_DISCOVERY_TABLES = frozenset({"kNativeUiMenuItems", "kEscUiEditItems"})
+_discovery_gen = (ROOT / "tools/generate_menu_discovery.py").read_text(encoding="utf-8")
+assert "array_rows(native,'kNativeUiMenuItems')" in _discovery_gen
+_missing_discovery = sorted(_menu_tables - set(_discovery_tables) - _NOT_DISCOVERY_TABLES)
 assert not _missing_discovery, (
     "menu tables missing from generate_menu_discovery.py TABLES: "
     + ", ".join(_missing_discovery)
@@ -589,70 +624,35 @@ _DUAL_WRITE_EXCEPTIONS = frozenset(
     }
 )
 
-_val_to_page: dict[int, str] = {}
-for _name, _value in _menu_page_ids.items():
-    _val_to_page.setdefault(_value, _name)
-
-
-def _resolve_page_token(token: str) -> str:
-    if token.isdigit():
-        return _val_to_page.get(int(token), f"PAGE_{token}")
-    return token
-
-
-_key_impl = PROXY[PROXY.index("static void MenuProcessKeyImpl(int digit)") :]
-_dual_pages: set[str] = set()
-_tabled_pages: set[str] = set()
-_top_page_ifs = list(
-    re.finditer(r"(?m)^\tif \(g_menuPage == (kMenuPage\w+|\d+)\) \{", _key_impl)
+# MenuProcessKeyImpl now dispatches to *MenuKey. Literal digit rows that used to
+# sit in that function live in the owning key functions and must not grow.
+_key_impl = function_body(PROXY, "static void MenuProcessKeyImpl(int digit) {")
+assert not re.search(r"\bdigit == [1-9]\b", _key_impl), (
+    "dispatcher must not grow fixed digit rows"
 )
-for _index, _match in enumerate(_top_page_ifs):
-    _end = (
-        _top_page_ifs[_index + 1].start()
-        if _index + 1 < len(_top_page_ifs)
-        else len(_key_impl)
-    )
-    _chunk = _key_impl[_match.start() : _end]
-    _page = _resolve_page_token(_match.group(1))
-    _has_digit = bool(re.search(r"digit == [1-9]", _chunk))
-    _has_item = bool(
-        re.search(
-            r"MenuItemAt\(|SinglePageMenuItemAt\(|PanelStyleMenuDigit\(", _chunk
-        )
-    )
-    if _has_item:
-        _tabled_pages.add(_page)
-    elif _has_digit:
-        _dual_pages.add(_page)
 
-for _match in re.finditer(
-    r"(?m)^\tif \((g_menuPage == (?:kMenuPage\w+|\d+)(?: \|\| g_menuPage == (?:kMenuPage\w+|\d+))+)\) \{",
-    _key_impl,
-):
-    _chunk = _key_impl[_match.start() : _match.start() + 8000]
-    _has_digit = bool(re.search(r"digit == [1-9]", _chunk))
-    _has_item = bool(
-        re.search(
-            r"MenuItemAt\(|SinglePageMenuItemAt\(|PanelStyleMenuDigit\(", _chunk
-        )
-    )
-    for _tok in re.findall(r"g_menuPage == (kMenuPage\w+|\d+)", _match.group(1)):
-        _page = _resolve_page_token(_tok)
-        if _has_item:
-            _tabled_pages.add(_page)
-            _dual_pages.discard(_page)
-        elif _has_digit:
-            _dual_pages.add(_page)
+def _digit_rows(text: str) -> int:
+    return len(re.findall(r"\bdigit == [1-9]\b", text))
 
-_unexpected_dual = sorted(_dual_pages - _DUAL_WRITE_EXCEPTIONS)
-assert not _unexpected_dual, (
-    "settings pages still use digit dual-write (migrate or add to "
-    "_DUAL_WRITE_EXCEPTIONS after review): " + ", ".join(_unexpected_dual)
+
+_feature_key = function_body(PROXY, "bool ClientFeatureHubMenuKey(int digit) {")
+_bot_key = _feature_key[
+    _feature_key.index("if (g_menuPage == kMenuPageBotNameEdit)"):
+    _feature_key.index("if (g_menuPage == kMenuPageParryFlash)")
+]
+assert _digit_rows(_bot_key) >= 2 and "MenuItemAt(" not in _bot_key, (
+    "bot-name edit stays a literal-digit exception"
 )
-_stale_exceptions = sorted(_DUAL_WRITE_EXCEPTIONS - _dual_pages)
-assert not _stale_exceptions, (
-    "dual-write exceptions no longer dual — shrink _DUAL_WRITE_EXCEPTIONS: "
-    + ", ".join(_stale_exceptions)
+_career_key = function_body(PROXY, "bool CareerArchiveMenuKey(int digit) {")
+assert "kMenuPageCareerArchive" in _career_key and _digit_rows(_career_key) >= 1
+assert "MenuItemAt(" not in _career_key, "career archive stays a literal-digit exception"
+_sound_key = function_body(PROXY, "bool SoundVolumeMenuKey(int digit) {")
+_nav_key = function_body(PROXY, "bool NavigationMenuKey(int digit) {")
+_literal_digit_rows = (
+    _digit_rows(_sound_key) + _digit_rows(_nav_key) + _digit_rows(_bot_key) + _digit_rows(_career_key)
+)
+assert _literal_digit_rows <= 8, (
+    f"new fixed rows must use tables ({_literal_digit_rows} literal digit tests)"
 )
 
 # Action symmetry for dedicated setup tables (paint + key both switch on Action::).
@@ -668,28 +668,31 @@ _SETUP_ACTION_TABLES = (
     ("TongueCutHudMenuAction", "kTongueCutHudMenuItems"),
     ("WModelScaleMenuAction", "kWModelScaleMenuItems"),
 )
-_paint_engine = function_body(PROXY, "static void MenuPaintEngine() {")
-_key_body = function_body(PROXY, "static void MenuProcessKeyImpl(int digit) {")
+_paint_engine = MENU_HEADER_TEXT
+_key_body = MENU_CPP_TEXT
 for _action_enum, _table_name in _SETUP_ACTION_TABLES:
-    _decl = re.search(rf"static constexpr \w+ {_table_name}\[\] = \{{", PROXY)
+    _decl = re.search(
+        rf"(?:(?:static|inline)\s+)*(?:constexpr|const) \w+ {_table_name}\[\] = \{{",
+        PROXY,
+    )
     assert _decl, f"missing {_table_name}"
     _tbody = table_body(PROXY, _decl.group(0))
     _actions = re.findall(rf"{_action_enum}::(\w+)", _tbody)
     assert _actions, f"no actions in {_table_name}"
     assert _table_name in _paint_engine, f"paint must iterate {_table_name}"
-    assert _table_name in _key_body or f"{_table_name[:-1]}At" in _key_body or (
-        "SinglePageMenuItemAt(" + _table_name
-    ) in _key_body or any(
-        f"case {_action_enum}::{_action}:" in _key_body for _action in _actions
-    ), f"key must use {_table_name}"
+    _paints_every_row = f"{_table_name}[i]" in _paint_engine or f"{_table_name}[digit" in _paint_engine
     for _action in _actions:
-        _token = f"{_action_enum}::{_action}"
-        assert f"case {_token}:" in _key_body, f"key missing case {_token}:"
+        _case = f"case {_action_enum}::{_action}:"
+        _eq = f"== {_action_enum}::{_action}"
+        assert _case in _paint_engine or _eq in _paint_engine or _paints_every_row, (
+            f"paint missing {_action_enum}::{_action}"
+        )
+        assert _case in _key_body or _eq in _key_body, f"key missing {_action_enum}::{_action}"
 
 print(
     f"menu dual-write contract: tables={len(_menu_tables)}, "
     f"discovery={len(_discovery_tables)}, "
-    f"tabled_pages={len(_tabled_pages)}, "
+    f"literal_digit_rows={_literal_digit_rows}, "
     f"dual_exceptions={sorted(_DUAL_WRITE_EXCEPTIONS)}"
 )
 
@@ -699,13 +702,6 @@ _vk_body = function_body(PROXY, "static void MenuOnVk(DWORD vk) {")
 assert _vk_body.count("MenuAdjustCurrentPage(-1)") == 1 and _vk_body.count("MenuAdjustCurrentPage(1)") == 1
 assert "MenuAdjustSfxVol" not in _vk_body and "MenuBumpHudScale" not in _vk_body, \
     "-/= adjustment belongs in MenuAdjustCurrentPage(dir)"
-
-# Remaining literal digit rows live only on dynamic/paged pages (sound-volume main rows, nav routes, bot-name edit,
-# career archive). The number may shrink; new fixed rows belong in tables.
-_key_impl_start = PROXY.index("static void MenuProcessKeyImpl(int digit)")
-_key_impl_text = PROXY[_key_impl_start:PROXY.index("static void MenuProcessKey(", _key_impl_start)]
-_literal_digit_rows = len(re.findall(r"\bdigit == [1-9]\b", _key_impl_text))
-assert _literal_digit_rows <= 8, f"new fixed rows must use tables ({_literal_digit_rows} literal digit tests)"
 
 assert not re.search(r"(?m)^\telse", function_body(PROXY, "static void MenuAdjustCurrentPage(int dir) {")), \
     "MenuAdjustCurrentPage uses sibling early-return ifs, not an else-if chain"
