@@ -2,6 +2,7 @@
 #include "menu/pages/skeeto_hold_to_fire_menu.h"
 #include "platform/skeeto_source_keys.h"
 #include "clientux/system/skeeto_hold_to_fire_externs.h"
+#include "clientux/system/skeeto_netvars.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "settings/skeeto_settings_registry.h"
@@ -97,7 +98,6 @@ static int HoldSemiWeaponState() {
 // them produced a press edge on this build. A cycle is long enough for the synthetic press to
 // survive at least one client frame, and the weapon's own firing interval still sets the real rate.
 // -----------------------------------------------------------------------------
-int g_offHoldSemiButtons = -1;             // CTerrorPlayer::m_nButtons
 static constexpr DWORD kHoldSemiCheckMs = 60;   // weapon identity re-check cadence
 static constexpr DWORD kHoldSemiMacroUpMs = 16;       // synthetic release window per cycle
 static constexpr DWORD kHoldSemiAacDownMs = 150;

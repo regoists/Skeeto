@@ -1,10 +1,10 @@
 #include "ui_main/skeeto_mainui_home_paint.h"
 
-#include "bus/commands/skeeto_skcmd_mainmenu_bus_externs.h"
+#include "ui_main/skeeto_mainui_shell_state.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/skeeto_host.h"
-#include "bus/skeeto_mainui_paint_bus_externs.h"
+#include "ui_main/skeeto_mainui_paint_state.h"
 #include "platform/skeeto_background.h"
 #include "platform/skeeto_career.h"
 #include "settings/skeeto_clientux_settings.h"

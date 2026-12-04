@@ -1,4 +1,96 @@
 #include "clientux/system/skeeto_netvars.h"
+// Single writer storage for client RecvProp offsets (resolved in SkeetoResolveNetvars).
+int g_offFlags = -1;
+int g_offIsAttemptingToPounce = -1; // CTerrorPlayer::m_isAttemptingToPounce
+int g_offCustomAbility = -1;         // CTerrorPlayer::m_customAbility handle
+int g_offIsLunging = -1;             // CLunge::m_isLunging (Hunter)
+int g_offTonguePotentialTarget = -1; // CTongue::m_potentialTarget（EHANDLE，DT_AbilityTongue 顶层属性）
+int g_offTongueStateNv = -1;         // CTongue::m_tongueState
+int g_offTongueTipPos = -1;          // CTongue::m_tipPosition（Vector）
+int g_offTankLookAtPlayer = -1;             // CTerrorPlayer::m_lookatPlayer, client RecvTable
+int g_offCheckpointDamageToTank = -1;  // CTerrorPlayer::m_checkpointDamageToTank (also read by BossDmgBoard)
+int g_offCheckpointDamageToWitch = -1; // CTerrorPlayer::m_checkpointDamageToWitch
+int g_offWitchRage = -1;               // Witch::m_rage (startle gauge, float)
+int g_offWitchWanderRage = -1;         // Witch::m_wanderRage (float)
+int g_offCkptZombieKills = -1;         // m_checkpointZombieKills[0]
+int g_offCkptHeadshots = -1;
+int g_offCkptIncaps = -1;
+int g_offCkptDeaths = -1;
+int g_offCkptReviveOther = -1;
+int g_offCkptSurvivorDamage = -1;      // FF caused
+int g_offNetGestureActivity = -1;    // CTerrorPlayer::m_NetGestureActivity[7]
+int g_offNetGestureStartTime = -1;   // CTerrorPlayer::m_NetGestureStartTime[7]
+int g_offNetGestureSequence = -1;    // CTerrorPlayer::m_NetGestureSequence[7] — punch gestures without AnimOverlay ABI
+int g_offOrigin = -1;
+int g_offOriginCommon = -1; // Infected/Witch may differ from player origin offset
+int g_offTeam = -1;
+int g_offHealth = -1;
+int g_offHealthCommon = -1; // Infected/Witch m_iHealth
+int g_offLifeState = -1;    // byte: 0=alive (players / SI)
+int g_offLifeStateCommon = -1; // Infected/Witch only — do NOT reuse player offset
+int g_offActiveWeapon = -1; // CTerrorPlayer::m_hActiveWeapon
+int g_offHoldSemiButtons = -1; // CTerrorPlayer::m_nButtons
+int g_offViewOffset = -1;
+int g_offAbsVelocity = -1; // CBaseEntity::m_vecVelocity[0] — throw inherits player vel
+int g_offTankEyeAngles = -1;   // cold FindOffset m_angEyeAngles[0]
+int g_offTankAngRotation = -1; // cold FindOffset m_angRotation (low confidence)
+int g_offThrowCollisionGroup = -1; // CBaseEntity RecvTable; preview filter only
+int g_offHideHUD = -1; // C_BasePlayer::m_iHideHUD (nested DT_Local)
+int g_offZombieClass = -1; // CTerrorPlayer::m_zombieClass (8=Tank)
+int g_offIsGhost = -1; // CTerrorPlayer::m_isGhost (exclude unspawned infected players)
+int g_offIsIncapacitated = -1; // CTerrorPlayer::m_isIncapacitated (FF bleed false-positive gate)
+int g_offObserverMode = -1;    // CBasePlayer::m_iObserverMode (idle-swap probe)
+int g_offStaggerTimer = -1;    // CTerrorPlayer::m_staggerTimer (end timestamp at element 1 / +4)
+int g_offStaggerStart = -1;    // CTerrorPlayer::m_staggerStart
+int g_offStaggerDist = -1;     // CTerrorPlayer::m_staggerDist (+4 = queued stagger type)
+int g_offAnimSequence = -1;    // CBaseAnimating::m_nSequence
+int g_offAnimCycle = -1;       // CBaseAnimating::m_flCycle (normalized current animation progress)
+int g_offAdrenalineActive = -1;
+int g_offShovePenalty = -1;
+int g_offNextShoveTime = -1;
+int g_offNextPrimaryAttack = -1;
+int g_offNextSecondaryAttack = -1;
+int g_offNextAttack = -1; // CBaseCombatCharacter::m_flNextAttack
+int g_offPlaybackRate = -1; // CBaseAnimating::m_flPlaybackRate
+int g_offInReload = -1;
+int g_offClip1 = -1;
+int g_offUpgradeBitVec = -1;
+int g_offUpgradedAmmo = -1;
+int g_offHasDualWeapons = -1; // CTerrorGun::m_hasDualWeapons (dual pistols)
+int g_offAmmoType = -1;
+int g_offMyWeapons = -1;
+int g_offAmmo = -1;
+int g_offHanging = -1;
+int g_offReviveCount = -1;
+int g_offThirdStrike = -1;
+int g_offHealthBuffer = -1;
+int g_offHealthBufferTime = -1;
+int g_offClientIntensity = -1;
+int g_offTongueOwner = -1;
+int g_offPounceAttacker = -1;
+int g_offJockeyAttacker = -1;
+int g_offCarryAttacker = -1;
+int g_offPummelAttacker = -1;
+int g_offHangingTongue = -1;
+int g_offReviveOwner = -1;
+int g_offProgStart = -1;
+int g_offProgDur = -1;
+int g_offThrowTime = -1;
+int g_offClientAddonBits = -1, g_offClientAddonWeapons = -1;
+int g_offTpsMountedGun = -1, g_offTpsMountedWeapon = -1;
+int g_offTpsMoveType = -1, g_offTpsWaterLevel = -1;
+int g_offEffects = -1;               // CBaseEntity::m_fEffects
+int g_offOwnerEntity = -1;           // CBaseEntity::m_hOwnerEntity
+int g_offWeaponOwner = -1;           // CBaseCombatWeapon::m_hOwner
+int g_offWeaponID = -1;              // CWeaponSpawn::m_weaponID
+int g_offModelIndex = -1;            // CBaseEntity::m_nModelIndex
+int g_offViewModel = -1;             // CBasePlayer::m_hViewModel[0]
+int g_offModelScale = -1;            // CBaseAnimating::m_flModelScale (resolved, not hard-coded)
+int g_offRenderMode = -1;            // m_nRenderMode
+int g_offClrRender = -1;             // m_clrRender (color32)
+int g_offMaxHealth = -1;
+int g_offSurvivorCharacter = -1;
+
 #include "clientux/system/skeeto_netvars_bus_externs.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"

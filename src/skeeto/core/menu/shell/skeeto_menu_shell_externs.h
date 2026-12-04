@@ -1,5 +1,9 @@
 #pragma once
 
+#include <Windows.h>
+
+bool MenuDiscoveryOwnsFocus(HWND foreground);
+
 constexpr int kUiBgCount = 6;
 constexpr int kUiTextCount = 5;
 constexpr int kUiTitleCount = 5;

@@ -1,14 +1,15 @@
 // Homepage services: bounded snapshots/jobs; worker owns OS/network/file work.
 // Game/Paint supplies copied data only. No Source interface is used by worker.
 #pragma once
+#include <atomic>
 #include <cstdint>
+#include <Windows.h>
 #include "platform/skeeto_career.h"
 // Paint fills Steam identity before OpenReport; worker never calls Steam.
 // Steam large friend avatar (184x184, 32-bpp BMP) as a data:image/bmp;base64 URI.
 // One buffer, not a field on the queued job: four jobs would otherwise store
 // four copies of this zeroed array in the DLL image.
 constexpr int kMainUiAvatarUriChars = 180672;
-extern char g_mainUiAvatarUri[kMainUiAvatarUriChars];
 struct MainUiCareerReport {
  CareerArchiveSnapshot stats{};char weaponNames[6][96]{};
  char personaName[128]{};char steamId[32]{};
@@ -40,6 +41,17 @@ struct MainUiHubSnapshot {
  MainUiServerRecord recent[10]{};MainUiBattleRecord battles[10]{};MainUiServerStatus queries[kMainUiQueryMax]{};
  char profiles[12][128]{};
 };
+extern char g_mainUiAvatarUri[kMainUiAvatarUriChars];
+extern bool g_mainUiBattlePending;
+extern bool g_mainUiBattleCaptured;
+extern DWORD g_mainUiBattleStart;
+extern SRWLOCK g_mainUiServerLock;
+extern MainUiServerRecord g_mainUiCurrentServer;
+extern std::atomic_uint g_mainUiServerGeneration;
+extern int g_mainUiBackdrop;
+extern int g_mainUiAddonsState;
+extern DWORD g_mainUiAddonsReadAt;
+bool MainUiTryReadCurrentServer(MainUiServerRecord& out);
 // Init/Pump/Shutdown run on the existing Win32-only startup worker.
 void MainUiServicesInit(const char* gameRoot);
 int MainUiServicesReadCurrent(char* body,int cap); // Startup worker only: 0 absent, 1 read, -1 error.

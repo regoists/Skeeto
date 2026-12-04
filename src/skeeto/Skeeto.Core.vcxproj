@@ -253,6 +253,8 @@
     <ClCompile Include="core\ui_main\skeeto_mainui_paint_frame.cpp" />
     <ClCompile Include="core\ui_main\skeeto_mainui_hub.cpp" />
     <ClCompile Include="core\ui_main\skeeto_mainui_config.cpp" />
+    <ClCompile Include="core\ui_main\skeeto_mainui_battle_capture.cpp" />
+    <ClCompile Include="core\ui_main\skeeto_mainui_dispatch.cpp" />
     <ClCompile Include="core\ui_main\skeeto_mainui_widgets_pump.cpp" />
     <ClCompile Include="core\hud\satellite\skeeto_hud.cpp" />
     <ClCompile Include="core\hud\team\skeeto_team_hud.cpp" />

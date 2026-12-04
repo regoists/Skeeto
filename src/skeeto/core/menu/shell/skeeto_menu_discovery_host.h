@@ -66,7 +66,7 @@ static void MenuDiscoveryRestore(const MenuReturnFrame& frame) {
 	}
 	g_menuDiscoveryAnchor = MenuDiscoveryPage(frame.parentPage) ? -1 : frame.discoveryAnchor;
 }
-static bool MenuDiscoveryOwnsFocus(HWND foreground) {
+inline bool MenuDiscoveryOwnsFocus(HWND foreground) {
 	return MainUiServicesTextOwnsWindow(g_menuSearchRequest.load(std::memory_order_relaxed), reinterpret_cast<std::uintptr_t>(foreground));
 }
 static void MenuDiscoveryCancelInput() {

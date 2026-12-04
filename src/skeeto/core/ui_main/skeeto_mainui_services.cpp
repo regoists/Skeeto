@@ -18,6 +18,30 @@
 #include "ui_main/skeeto_mainui_services.h"
 #include "ui_main/skeeto_mainui_report.h"
 
+int g_mainUiQuickMode = 0;
+int g_mainUiQuickDifficulty = 1;
+bool g_optMainUiRememberServers = false;
+bool g_optMainUiServerQuery = false;
+bool g_optMainUiBattleArchive=false;
+SRWLOCK g_mainUiServerLock=SRWLOCK_INIT;
+MainUiServerRecord g_mainUiCurrentServer{};
+
+bool MainUiTryReadCurrentServer(MainUiServerRecord& out) {
+    if (!TryAcquireSRWLockShared(&g_mainUiServerLock)) return false;
+    out = g_mainUiCurrentServer;
+    ReleaseSRWLockShared(&g_mainUiServerLock);
+    return true;
+}
+std::atomic_uint g_mainUiServerGeneration{0};
+DWORD g_mainUiBattleStart=0;bool g_mainUiBattleCaptured=false;
+bool g_mainUiBattlePending=false; // successful exit: capture after Paint refreshes presence
+int g_mainUiAddonsState=-1;
+DWORD g_mainUiAddonsReadAt=0;
+int g_mainUiAccent = 0;
+bool g_mainUiBackdropFollow = false;
+int g_mainUiBackdropRgb=0;
+int g_mainUiBackdrop = 0; // 0 = text-only; 100 = original panel opacity.
+
 char g_mainUiAvatarUri[kMainUiAvatarUriChars];
 
 namespace {

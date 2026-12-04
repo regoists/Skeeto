@@ -1,4 +1,5 @@
 #include "clientux/system/skeeto_game_events.h"
+#include "ui_main/skeeto_mainui_battle_capture.h"
 #include "clientux/system/skeeto_game_events_bus_externs.h"
 #include "clientux/combat/skeeto_damage_events_queue.h"
 #include "clientux/system/skeeto_local_play.h"

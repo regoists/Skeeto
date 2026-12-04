@@ -17,6 +17,7 @@ extern int g_offNextAttack;
 extern int g_offPlaybackRate;
 
 extern std::atomic_bool g_listenHost;
+inline bool ListenIsHost() { return g_listenHost.load(std::memory_order_relaxed); }
 extern std::atomic<DWORD> g_paintLastDtMs;
 extern std::atomic<DWORD> g_spawnQuietUntil;
 

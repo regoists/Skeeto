@@ -23,9 +23,6 @@ extern std::atomic_bool g_fastLoadLocalLevel;
 extern std::atomic_bool g_fastLoadLocalTransitionPending;
 extern bool g_optMainMenuUi;
 extern bool g_optMainUiBattleArchive;
-extern bool g_mainUiBattlePending;
-extern bool g_mainUiBattleCaptured;
-extern DWORD g_mainUiBattleStart;
 
 extern int g_offOriginCommon;
 extern int g_offOrigin;
@@ -39,16 +36,11 @@ extern GameEventsCiKillUndo g_ciKillUndo;
 extern ElimTankDedupSlot g_elimTankDedup[4];
 extern DWORD g_elimTankUnmatchedAt[2][4];
 
-extern SRWLOCK g_mainUiServerLock;
-extern MainUiServerRecord g_mainUiCurrentServer;
-extern std::atomic_uint g_mainUiServerGeneration;
-
 void RefreshLocalUserId();
 void Log(const char* fmt, ...);
 const char* EvName(void* ev);
 void CrashMark(int bc);
 
-void MainUiHubCaptureLive(int result);
 void HudMapEnterStableArm(const char* why);
 void HudPostMissionQuietBegin(const char* why);
 void XhairHideNow();

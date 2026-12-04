@@ -63,3 +63,9 @@ Phase G 已完成 `ui_main/`、`ui_esc/`、`navigation/`、`bus/` 等域迁入�
 | `skeeto_version.generated.h` | 构建生成版本头 |
 
 一次性成熟化 wave 提取脚本已迁至 `archive/tools/maturity-wave-scripts/`；日常工具仍留在 `tools/`（如 `skeeto_core_paths.py`、`generate_menu_discovery.py`）。离线工具用 `skeeto_core_paths.locate(basename)` 或 `core_include_path()` 解析物理文件；夹具编译仅 `/I core`。
+
+## `*_bus_externs.h`（P4）
+
+- **仅总线调度**：`bus/`、`skeeto_client_runtime.cpp`、以及与 `bus/commands/*` 配对的 `skcmd_*.cpp` 可 `#include` 对应 `*_bus_externs.h`；各 feature runtime 的 **实现 TU** 可 include **本模块自有** 的 `*_bus_externs.h`（与定义同 TU）。
+- **禁止**：其它域业务代码互拉 `*_bus_externs.h`（例如 `ui_main/`、`hud/`、`view/` 跨 include `clientux/..._bus_externs.h` 或 `bus/..._bus_externs.h`）。需要符号时改用 owning 域的公开头，例如 `clientux/system/skeeto_netvars.h`、`ui_main/skeeto_mainui_paint_state.h`、`ui_main/skeeto_mainui_shell_state.h`、`view/skeeto_xhair_runtime_state.h`、`ui_main/skeeto_mainui_services.h`（服务器快照锁）、`ui_main/skeeto_mainui_services.h`（战役归档/服务器快照/对战状态字段）。
+- **过渡桥**：仍在 owning 域旁的 `*_bus_externs.h` 可保留为 **一行 `#include` 到公开头** 的窄桥，供总线 include 列表收敛；新功能不得再新增「给总线用的巨型 extern 清单」。

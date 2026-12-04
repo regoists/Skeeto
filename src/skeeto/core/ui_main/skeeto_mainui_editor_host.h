@@ -14,6 +14,7 @@ struct MainUiEditorView {
 };
 
 extern HWND g_gameHwnd;
+HWND FindGameWindow();
 
 // Saved layout and live controls belong to the Paint host.
 bool MainUiEditorCopyLayout(MainUiLayoutSlot (&draft)[kMainUiLayoutMax], int& count, bool& decor);

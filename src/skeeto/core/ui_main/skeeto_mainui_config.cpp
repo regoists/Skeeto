@@ -1,7 +1,7 @@
 #include "ui_main/skeeto_mainui_config.h"
 
-#include "bus/commands/skeeto_skcmd_mainmenu_bus_externs.h"
-#include "bus/skeeto_mainui_paint_bus_externs.h"
+#include "ui_main/skeeto_mainui_paint_state.h"
+#include "ui_main/skeeto_mainui_shell_state.h"
 #include "ui_main/skeeto_mainui_editor_host.h"
 #include "ui_main/skeeto_mainui_layout.h"
 #include "ui_main/skeeto_mainui_services.h"

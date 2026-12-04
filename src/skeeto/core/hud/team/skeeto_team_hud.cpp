@@ -7,7 +7,7 @@
 #include "platform/skeeto_elim_persist.h"
 #include "platform/skeeto_style.h"
 #include "shared/skeeto_mission.h"
-#include "clientux/system/skeeto_netvars_bus_externs.h"
+#include "clientux/system/skeeto_netvars.h"
 #include <cstring>
 #include <cstdio>
 #include <cmath>
