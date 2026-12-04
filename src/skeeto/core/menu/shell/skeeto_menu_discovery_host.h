@@ -3,6 +3,7 @@
 #include "menu/shell/skeeto_menu_discovery.h"
 #include "menu/shell/skeeto_menu_discovery_descriptions.h"
 #include "menu/shell/skeeto_menu_catalog.generated.inc"
+#include "menu/shell/skeeto_menu_return.h"
 
 static constexpr int kMenuDiscoveryPerPage = 5; // Three readable lines per item.
 static int g_menuSearchRows = kMenuDiscoveryPerPage;
@@ -12,6 +13,11 @@ static bool g_menuSearchNewRequest = false;
 static unsigned g_menuDiscoveryRevision = 0;
 static DWORD g_menuDiscoveryNoticeUntil = 0;
 static bool g_menuDiscoveryFailed = false;
+
+static void MenuDiscoveryCopyQuery(wchar_t* out, size_t cap) {
+	if (!out || cap == 0) return;
+	wcsncpy_s(out, cap, g_menuSearch.query, _TRUNCATE);
+}
 
 static bool MenuDiscoveryPage(int page) {
 	return page == kMenuPageSearch;
@@ -64,7 +70,7 @@ static void MenuDiscoveryRestore(const MenuReturnFrame& frame) {
 		g_menuSearch.Search(frame.discoveryQuery);
 		++g_menuDiscoveryRevision;
 	}
-	g_menuDiscoveryAnchor = MenuDiscoveryPage(frame.parentPage) ? -1 : frame.discoveryAnchor;
+	MenuDiscoverySetAnchor(MenuDiscoveryPage(frame.parentPage) ? -1 : frame.discoveryAnchor);
 }
 inline bool MenuDiscoveryOwnsFocus(HWND foreground) {
 	return MainUiServicesTextOwnsWindow(g_menuSearchRequest.load(std::memory_order_relaxed), reinterpret_cast<std::uintptr_t>(foreground));
@@ -107,7 +113,7 @@ static void MenuDiscoveryJump(int index) {
 	if (target.page == kMenuPageViewModel) ViewModelMenuSyncSubPage(target.sub);
 	if (target.page == kMenuPageSoundVolume) g_soundVolumeMenuSel = 0;
 	if (target.page == kMenuPageCareerArchive) CareerArchiveRefresh();
-	g_menuDiscoveryAnchor = index;
+	MenuDiscoverySetAnchor(index);
 	MenuMarkDirty();
 }
 static void MenuDiscoveryKey(int digit) {
@@ -150,15 +156,15 @@ static int MenuDiscoveryWidth() {
 	return (std::max)(80, (std::min)(kMenuDesignW, available) - 32);
 }
 static const wchar_t* MenuDiscoveryHeading(const wchar_t* original) {
-	if (g_menuDiscoveryAnchor < 0) return original;
-	const auto& entry = kMenuDiscoveryEntries[g_menuDiscoveryAnchor];
+	if (MenuDiscoveryAnchor() < 0) return original;
+	const auto& entry = kMenuDiscoveryEntries[MenuDiscoveryAnchor()];
 	if (entry.target.page != g_menuPage || entry.target.sub != g_menuSub) return original;
 	static wchar_t heading[768]{};
 	static int anchor = -1, epoch = -1, flags = -1, font = -1, width = -1; static float scale = 0; static bool english = false;
 	const bool en = g_uiEnglish.load(std::memory_order_relaxed);
 	const int budget = MenuDiscoveryWidth();
-	if (anchor != g_menuDiscoveryAnchor || epoch != g_sktFontEpoch || flags != g_menuFontFlags || font != g_uiFont || width != budget || scale != g_menuScale || english != en) {
-		anchor = g_menuDiscoveryAnchor; font = g_uiFont; epoch = g_sktFontEpoch; flags = g_menuFontFlags; width = budget; scale = g_menuScale; english = en;
+	if (anchor != MenuDiscoveryAnchor() || epoch != g_sktFontEpoch || flags != g_menuFontFlags || font != g_uiFont || width != budget || scale != g_menuScale || english != en) {
+		anchor = MenuDiscoveryAnchor(); font = g_uiFont; epoch = g_sktFontEpoch; flags = g_menuFontFlags; width = budget; scale = g_menuScale; english = en;
 		const wchar_t* format = entry.target.row ? UiText(UiId::FindLocatedRow, L"定位到：%s / 本页 [%d]")
 			: UiText(UiId::FindLocatedPage, L"定位到：%s / 设置页");
 		wchar_t name[768]{}, suffix[128]{};

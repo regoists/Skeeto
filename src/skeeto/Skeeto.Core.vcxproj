@@ -115,6 +115,9 @@
     <ClCompile Include="core\bus\helpers\skeeto_engine_helpers.cpp" />
     <ClCompile Include="core\bus\helpers\skeeto_surf_helpers.cpp" />
     <ClCompile Include="core\menu\shell\skeeto_menu_layout.cpp" />
+    <ClCompile Include="core\menu\shell\skeeto_menu_return.cpp" />
+    <ClCompile Include="core\chapstats\skeeto_chapstats_bus_bridge.cpp" />
+    <ClCompile Include="core\hud\world\skeeto_tank_rock_notice.cpp" />
     <ClCompile Include="core\view\skeeto_viewmodel_io.cpp" />
     <ClCompile Include="core\view\skeeto_viewmodel_profile_codec.cpp" />
     <ClCompile Include="core\settings\skeeto_viewmodel_settings.cpp" />

@@ -6,3 +6,4 @@ void ChapStatsCapturePendingBattle(bool refreshPlayers);
 void ChapStatsDrainPendingDamage();
 void ChapStatsWarmPanel();
 bool ChapStatsGameUiVisible();
+void ChapStatsAvatarPrefetch();

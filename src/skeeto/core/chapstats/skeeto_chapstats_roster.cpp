@@ -1,6 +1,7 @@
 #include "chapstats/skeeto_chapstats_roster.h"
 
 #include "chapstats/skeeto_checkpoint_stats.h"
+#include "clientux/system/skeeto_netvars.h"
 #include "chapstats/skeeto_chapstats_model.h"
 #include "settings/skeeto_chapstats_settings.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -169,4 +170,23 @@ void ChapStatsRefreshPlayers() {
 		}
 	}
 	ChapStatsUniqueNames(s);
+}
+
+static bool CkptReadIntField(void* e, int off, int* out) {
+	if (!e || !out || off < 0 || off > 0x4000) return false;
+	int* p = (int*)((uint8_t*)e + off);
+	if (!PtrCommitted(p)) return false;
+	*out = *p;
+	return *out >= 0 && *out <= 1000000;
+}
+
+void ChapStatsApplyCheckpointFields(ChapStatsRec& record, void* e) {
+	int v = 0;
+	if (CkptReadIntField(e, g_offCkptHeadshots, &v) && v > record.st[kCsHs])
+		record.st[kCsHs] = v;
+	if (CkptReadIntField(e, g_offCkptIncaps, &v)) record.st[kCsIncap] = v;
+	if (CkptReadIntField(e, g_offCkptDeaths, &v)) record.st[kCsDeath] = v;
+	if (CkptReadIntField(e, g_offCkptReviveOther, &v)) record.st[kCsRevive] = v;
+	if (CkptReadIntField(e, g_offCheckpointDamageToTank, &v)) record.st[kCsTankDmg] = v;
+	if (CkptReadIntField(e, g_offCheckpointDamageToWitch, &v)) record.st[kCsWitchDmg] = v;
 }

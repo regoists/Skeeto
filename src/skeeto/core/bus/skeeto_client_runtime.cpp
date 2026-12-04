@@ -70,6 +70,9 @@
 #include "clientux/system/skeeto_tank_predict_externs.h"
 #include "clientux/system/skeeto_throw_land_externs.h"
 #include "bus/skeeto_hub_menu_externs.h"
+#include "hud/world/skeeto_tank_rock_notice.h"
+#include "menu/shell/skeeto_menu_return.h"
+#include "chapstats/skeeto_chapstats_lifecycle_host.h"
 #include "shared/skeeto_acid_externs.h"
 // Former skeeto_proxy.cpp monolith (green packages baseline).
 // Thin skeeto_proxy.cpp only forwards DllMain here.
@@ -455,12 +458,9 @@ bool VictimWasAirborne(int ve, bool jockey);
 static void TabBoardPaint(bool quiet = false);
 void TabBoardCountKill(int uid, bool si);
 void TabBoardOnPlayerDeath(void* ev);
-static void ChapStatsAvatarPrefetch();
 void TankSpawnNoticeClear();
-static void TankRockNoticePaint();
 void TankRockNoticeClear();
 void TankRockNoticeClearUser(int userId);
-static bool TankRockNoticeAnyLive();
 void TankRockNoticeOnAbilityUse(void* ev);
 
 void SurvivorGlowConfigChanged();
@@ -874,33 +874,6 @@ static_assert(kMenuPageIdNext == MenuPageIdAuditMax() + 1, "kMenuPageIdNext must
 
 int g_menuSub = 0;          // 当前页的子页索引（>9 项的页才用；每页序号从 1 起）
 static int g_staticXhairSel = 1;   // 静态准星 -/+ 当前项（描述表下标）
-static int g_menuDiscoveryAnchor = -1;
-struct MenuReturnFrame {
-	int parentPage;
-	int parentSub;
-	int parentNavSelection;
-	int childPage;
-	int discoveryAnchor;
-	wchar_t discoveryQuery[65];
-};
-static constexpr int kMenuReturnStackCapacity = 16;
-static MenuReturnFrame g_menuReturnStack[kMenuReturnStackCapacity]{};
-static int g_menuReturnDepth = 0;
-static std::atomic_bool g_menuReturnResetPending{ false };
-void MenuReturnReset() {
-	if (g_paintTid && GetCurrentThreadId() != g_paintTid) {
-		g_menuReturnResetPending.store(true, std::memory_order_release);
-		return;
-	}
-	g_menuReturnDepth = 0;
-	g_menuDiscoveryAnchor = -1;
-	g_menuReturnResetPending.store(false, std::memory_order_release);
-}
-static void MenuReturnApplyPending() {
-	if (g_menuReturnResetPending.exchange(false, std::memory_order_acq_rel)) {
-		g_menuReturnDepth = 0;g_menuDiscoveryAnchor = -1;
-	}
-}
 bool g_menuVisible = false;
 bool g_menuParked = false;
 // Whether the physical `[` key is reserved for opening the Skeeto menu.
@@ -1564,16 +1537,6 @@ struct TankRockNoticeSlot {
 	DWORD until = 0;
 	int kind = 0; // 0 unknown, 1 右键砖, 2 E砖, 3 R砖
 };
-static TankRockNoticeSlot g_tankRockNotice[kTankRockNoticeMax]{};
-int g_tankRockNoticeMs = 2200; // visible window; ini-tunable
-int g_tankRockNoticeHudAlign = 4;
-bool g_tankRockNoticeHudAbs = false;
-int g_tankRockNoticeHudOffX = 0;
-int g_tankRockNoticeHudOffY = 56;
-int g_tankRockNoticeHudFont = 18;
-int g_tankRockNoticeHudScale = 100;
-static unsigned long g_tankRockNoticeFontId = 0;
-static int g_tankRockNoticeFontTall = 0;
 bool g_optDirectorPhaseHud = false;
 bool g_optRouteProgressHud = false;
 int g_routeProgressMode = 0; // 0: threshold notices (default), 1: live percentage
@@ -1725,12 +1688,7 @@ bool HudAnyCustomPaintWanted() {
 	if (ThrowNoticeHudFlashActive(now)) return true;
 	if (g_optWitchStartleHud && g_witchStartleUntil && now < g_witchStartleUntil) return true;
 	if (g_optDirectorPhaseHud && DirectorPhaseHudFlashActive()) return true;
-	if (g_optTankRockNotice) {
-		for (int i = 0; i < kTankRockNoticeMax; ++i) {
-			if (g_tankRockNotice[i].until && now < g_tankRockNotice[i].until)
-				return true;
-		}
-	}
+	if (g_optTankRockNotice && TankRockNoticeAnyLive()) return true;
 	return false;
 }
 
@@ -1855,12 +1813,6 @@ void FireGateHudResetPos() {
 	g_fireGateHudAbs = true; // always absolute from center after first place
 }
 
-void TankRockNoticeHudResetPos() {
-	g_tankRockNoticeHudAlign = 4;
-	g_tankRockNoticeHudOffX = 0;
-	g_tankRockNoticeHudOffY = 56;
-	g_tankRockNoticeHudAbs = false;
-}
 
 void DirectorPhaseHudResetPos() {
 	g_dirPhaseHudAlign = 4;
@@ -1992,17 +1944,6 @@ static bool MenuShiftHeld() {
 }
 static bool MenuCtrlHeld() {
 	return (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
-}
-void ClampTankRockNoticeHud() {
-	ClampHud6(&g_tankRockNoticeHudAlign, &g_tankRockNoticeHudOffX, &g_tankRockNoticeHudOffY,
-		&g_tankRockNoticeHudFont, g_tankRockNoticeHudAbs);
-	g_tankRockNoticeHudScale = HudClampScale(g_tankRockNoticeHudScale);
-	if (g_tankRockNoticeMs < 400) g_tankRockNoticeMs = 400;
-	if (g_tankRockNoticeMs > 10000) g_tankRockNoticeMs = 10000;
-}
-void TankRockNoticeHudInvalidateFont() {
-	g_tankRockNoticeFontId = 0;
-	g_tankRockNoticeFontTall = 0;
 }
 void ClampWitchStartleHud() {
 	ClampHud6(&g_witchStartleHudAlign, &g_witchStartleHudOffX, &g_witchStartleHudOffY,
@@ -2447,10 +2388,6 @@ static void FireGateHudNudgeScreen(int dx, int dy) {
 	g_settingsSaveAt = GetTickCount() + 800;
 }
 
-static void TankRockNoticeHudNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_tankRockNoticeHudAbs, &g_tankRockNoticeHudOffX, &g_tankRockNoticeHudOffY,
-		g_tankRockNoticeHudAlign, dx, dy);
-}
 // DirectorPhaseHudNudgeScreen → skeeto_director_phase_hud.cpp
 
 
@@ -4081,11 +4018,6 @@ void WorldNamesStockPaintTick() {
 
 
 
-static void SktUiWatchScreen();
-static void SktUiPumpReload();
-static void SktUiReloadNoticePaint();
-
-
 struct SurfFillBatchScope {
 	~SurfFillBatchScope() { SurfFillFlush(); }
 };
@@ -4094,6 +4026,9 @@ struct SkeetoPaintActiveScope {
 	SkeetoPaintActiveScope() { g_skeetoPaintActive = true; }
 	~SkeetoPaintActiveScope() { g_skeetoPaintActive = false; }
 };
+static void SktUiPumpReload();
+static void SktUiReloadNoticePaint();
+static void SktUiWatchScreen();
 struct SktUiReloadNoticeScope {
 	~SktUiReloadNoticeScope() { SktUiReloadNoticePaint(); }
 };
@@ -7383,13 +7318,11 @@ static void MenuProcessKey(int digit) {
 	const int parentPage = g_menuPage;
 	const int parentSub = g_menuSub;
 	const int parentNavSelection = g_navMenuSel;
-	const int parentAnchor = g_menuDiscoveryAnchor;
-	// Discovery targets include root actions and paged settings whose native [0]
-	// first changes a subpage. A discovery visit returns directly to its list.
-	if (digit == 0 && g_menuReturnDepth > 0) {
-		const auto& frame = g_menuReturnStack[g_menuReturnDepth - 1];
-		if (frame.childPage == parentPage && frame.parentPage == kMenuPageSearch)
-			g_menuPage = frame.parentPage;
+	const int parentAnchor = MenuDiscoveryAnchor();
+	if (digit == 0 && MenuReturnDepth() > 0) {
+		const MenuReturnFrame* peek = MenuReturnStackSlot(MenuReturnDepth() - 1);
+		if (peek && peek->childPage == parentPage && peek->parentPage == kMenuPageSearch)
+			g_menuPage = peek->parentPage;
 		else MenuProcessKeyImpl(digit);
 	} else MenuProcessKeyImpl(digit);
 	MenuReturnApplyPending();
@@ -7400,14 +7333,15 @@ static void MenuProcessKey(int digit) {
 	const int childPage = g_menuPage;
 	if (childPage == parentPage) return;
 	if (digit == 0) {
-		if (g_menuReturnDepth == 0 && childPage == kMenuPageRoot) {
+		if (MenuReturnDepth() == 0 && childPage == kMenuPageRoot) {
 			const int sub = MenuShellRootSubForTargetPage(parentPage);
 			if (sub >= 0) { g_menuSub = sub; g_menuPagePrev = kMenuPageRoot; }
 		}
-		if (g_menuReturnDepth > 0) {
-			const MenuReturnFrame frame = g_menuReturnStack[g_menuReturnDepth - 1];
-			if (frame.childPage == parentPage) {
-				--g_menuReturnDepth;
+		if (MenuReturnDepth() > 0) {
+			const MenuReturnFrame* slot = MenuReturnStackSlot(MenuReturnDepth() - 1);
+			if (slot && slot->childPage == parentPage) {
+				const MenuReturnFrame frame = *slot;
+				MenuReturnSetDepth(MenuReturnDepth() - 1);
 				g_menuPage = frame.parentPage;
 				g_menuSub = frame.parentSub;
 				g_menuPagePrev = frame.parentPage;
@@ -7420,13 +7354,15 @@ static void MenuProcessKey(int digit) {
 		}
 		return;
 	}
-	if (g_menuReturnDepth < kMenuReturnStackCapacity) {
-		auto& frame = g_menuReturnStack[g_menuReturnDepth++];
-		frame = {parentPage, parentSub, parentNavSelection, childPage, parentAnchor, {}};
-		if (parentPage == kMenuPageSearch) wcsncpy_s(frame.discoveryQuery,g_menuSearch.query,_TRUNCATE);
+	if (MenuReturnDepth() < kMenuReturnStackCapacity) {
+		MenuReturnFrame* frame = MenuReturnStackSlot(MenuReturnDepth());
+		if (frame) {
+			*frame = {parentPage, parentSub, parentNavSelection, childPage, parentAnchor, {}};
+			if (parentPage == kMenuPageSearch)
+				MenuDiscoveryCopyQuery(frame->discoveryQuery, _countof(frame->discoveryQuery));
+			MenuReturnSetDepth(MenuReturnDepth() + 1);
+		}
 	} else {
-		// The menu graph is shallow; if an unexpected cycle fills the bounded stack,
-		// discard stale history and let the existing page-specific return path work.
 		MenuReturnReset();
 	}
 }
@@ -7438,294 +7374,6 @@ void TankSpawnNoticeClear() {
 	TankNoticeResetFlashes();
 }
 
-void TankRockNoticeClear() {
-	for (int i = 0; i < kTankRockNoticeMax; ++i)
-		g_tankRockNotice[i] = {};
-}
-
-void NoticeHudOnTankRockDisabled() {
-	if (!g_optTankRockNotice) TankRockNoticeClear();
-}
-
-void NoticeHudClampTankRockNoticeMs() {
-	ClampTankRockNoticeHud();
-}
-
-void TankRockNoticeClearUser(int userId) {
-	if (userId <= 0) return;
-	for (int i = 0; i < kTankRockNoticeMax; ++i) {
-		if (g_tankRockNotice[i].userId == userId)
-			g_tankRockNotice[i] = {};
-	}
-}
-
-static bool TankRockNoticeAnyLive() {
-	const DWORD now = GetTickCount();
-	bool any = false;
-	for (int i = 0; i < kTankRockNoticeMax; ++i) {
-		if (!g_tankRockNotice[i].until) continue;
-		if (now >= g_tankRockNotice[i].until) {
-			g_tankRockNotice[i] = {};
-			continue;
-		}
-		any = true;
-	}
-	return any;
-}
-
-static int TankRockNoticeLiveCount() {
-	const DWORD now = GetTickCount();
-	int n = 0;
-	for (int i = 0; i < kTankRockNoticeMax; ++i) {
-		if (g_tankRockNotice[i].until && now < g_tankRockNotice[i].until)
-			++n;
-		else if (g_tankRockNotice[i].until)
-			g_tankRockNotice[i] = {};
-	}
-	return n;
-}
-
-// L4D2 SelectTankAttack throw sequences (left4dhooks / competitive plugins):
-// 49 one-hand overhand = 右键砖, 50 underhand = E砖, 51 two-hand overhand = R砖.
-static int g_tankRockActByKind[4]{};
-static int g_tankRockKindLogLeft = 8;
-
-static const wchar_t* TankRockKindLabel(int kind) {
-	switch (kind) {
-	case 1: return UiText(UiId::Text_1f610c18, L"右键砖");
-	case 2: return UiText(UiId::Text_a41bfbee, L"E砖");
-	case 3: return UiText(UiId::Text_76dbb07c, L"R砖");
-	default: return L"Rock!";
-	}
-}
-
-static int TankRockKindFromSeq(int seq) {
-	if (seq == 49) return 1;
-	if (seq == 50) return 2;
-	if (seq == 51) return 3;
-	return 0;
-}
-
-static int TankRockNoticeActivityOf(void* animating, int seq) {
-	if (!g_staggerActivityFn || !animating || seq < 0 || seq > 4096) return 0;
-	int activity = 0;
-	__try {
-		activity = g_staggerActivityFn(animating, seq);
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		g_staggerActivityFn = nullptr;
-		return 0;
-	}
-	return activity > 0 ? activity : 0;
-}
-
-static int TankRockNoticeKindFromAnim(void* ent, int seq) {
-	const int fromSeq = TankRockKindFromSeq(seq);
-	if (fromSeq) {
-		const int act = TankRockNoticeActivityOf(ent, seq);
-		if (act)
-			g_tankRockActByKind[fromSeq] = act;
-		return fromSeq;
-	}
-	if (!g_tankRockActByKind[1] && !g_tankRockActByKind[2] && !g_tankRockActByKind[3])
-		return 0;
-	const int act = TankRockNoticeActivityOf(ent, seq);
-	if (!act) return 0;
-	for (int k = 1; k <= 3; ++k) {
-		if (g_tankRockActByKind[k] && g_tankRockActByKind[k] == act)
-			return k;
-	}
-	return 0;
-}
-
-static void TankRockNoticeFill(TankRockNoticeSlot& s, int userId, DWORD now, DWORD until) {
-	s.userId = userId;
-	s.t0 = now;
-	s.until = until;
-	s.kind = 0;
-}
-
-static void TankRockNoticeSampleKinds() {
-	if (g_offAnimSequence < 0 || g_offAnimSequence > 0x3FF0) return;
-	StaggerHudResolveActivityFn();
-	const DWORD now = GetTickCount();
-	for (int i = 0; i < kTankRockNoticeMax; ++i) {
-		TankRockNoticeSlot& s = g_tankRockNotice[i];
-		if (!s.until || now >= s.until || s.kind) continue;
-		const int ent = EngPlayerForUserID(s.userId);
-		void* e = ent > 0 ? EntGet(ent) : nullptr;
-		if (!EntReadable(e)) continue;
-		if (g_offZombieClass >= 0 && g_offZombieClass <= 0x4000) {
-			const int* zc = (const int*)((const uint8_t*)e + g_offZombieClass);
-			if (!PtrCommitted(zc) || *zc != 8) continue;
-		}
-		const int* seqP = (const int*)((const uint8_t*)e + g_offAnimSequence);
-		if (!PtrCommitted(seqP)) continue;
-		const int seq = *seqP;
-		const int kind = TankRockNoticeKindFromAnim(e, seq);
-		if (!kind) continue;
-		s.kind = kind;
-		if (g_tankRockKindLogLeft > 0) {
-			--g_tankRockKindLogLeft;
-			Log("tank-rock: userid=%d seq=%d kind=%d", s.userId, seq, kind);
-		}
-	}
-}
-
-static void TankRockNoticeArmUser(int userId) {
-	if (!g_optTankRockNotice || !SkeetoFeaturesOn() || userId <= 0) return;
-	const DWORD now = GetTickCount();
-	int ms = g_tankRockNoticeMs;
-	if (ms < 400) ms = 400;
-	if (ms > 10000) ms = 10000;
-	const DWORD until = now + (DWORD)ms;
-	for (int i = 0; i < kTankRockNoticeMax; ++i) {
-		if (g_tankRockNotice[i].userId == userId && g_tankRockNotice[i].until) {
-			TankRockNoticeFill(g_tankRockNotice[i], userId, now, until);
-			return;
-		}
-	}
-	for (int i = 0; i < kTankRockNoticeMax; ++i) {
-		if (!g_tankRockNotice[i].until || now >= g_tankRockNotice[i].until) {
-			TankRockNoticeFill(g_tankRockNotice[i], userId, now, until);
-			return;
-		}
-	}
-	int oldest = 0;
-	for (int i = 1; i < kTankRockNoticeMax; ++i) {
-		if (g_tankRockNotice[i].t0 < g_tankRockNotice[oldest].t0)
-			oldest = i;
-	}
-	TankRockNoticeFill(g_tankRockNotice[oldest], userId, now, until);
-}
-
-void TankRockNoticeOnAbilityUse(void* ev) {
-	if (!g_optTankRockNotice || !ev) return;
-	const char* ability = EvStr(ev, "ability");
-	if (!ability || strcmp(ability, "ability_throw") != 0) return;
-	TankRockNoticeArmUser(EvInt(ev, "userid"));
-}
-
-
-void TankRockNoticeOnRockKilled() {
-	if (!g_optTankRockNotice) return;
-	if (TankRockNoticeLiveCount() == 1)
-		TankRockNoticeClear();
-}
-
-static void TankRockNoticeHudEnsureFonts() {
-	ClampTankRockNoticeHud();
-	const int flags = kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline;
-	const int want = HudFontPx(g_tankRockNoticeHudFont);
-	if (!g_tankRockNoticeFontId || g_tankRockNoticeFontTall != want) {
-		unsigned long f = SurfMakeYahei(want, 700, flags);
-		if (f) { g_tankRockNoticeFontId = f; g_tankRockNoticeFontTall = want; }
-	}
-}
-
-static void TankRockNoticePaint() {
-	const bool preview = HudMenuPage(kMenuPageTankRockNotice);
-	if (!preview && !g_optTankRockNotice) return;
-	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
-	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
-
-	struct Row {
-		float rem;
-		float dur;
-		int kind;
-	};
-	Row rows[kTankRockNoticeMax]{};
-	int rowN = 0;
-	const DWORD now = GetTickCount();
-	if (preview) {
-		const float dur = (float)(g_tankRockNoticeMs < 400 ? 400 : g_tankRockNoticeMs) / 1000.f;
-		rows[0] = { 1.6f, dur, 2 };
-		rows[1] = { 1.1f, dur, 1 };
-		rows[2] = { 0.7f, dur, 3 };
-		rowN = 3;
-	} else {
-		TankRockNoticeSampleKinds();
-		for (int i = 0; i < kTankRockNoticeMax; ++i) {
-			if (!g_tankRockNotice[i].until) continue;
-			if (now >= g_tankRockNotice[i].until) {
-				g_tankRockNotice[i] = {};
-				continue;
-			}
-			const DWORD durMs = g_tankRockNotice[i].until > g_tankRockNotice[i].t0
-				? (g_tankRockNotice[i].until - g_tankRockNotice[i].t0) : 1;
-			const DWORD remMs = g_tankRockNotice[i].until - now;
-			rows[rowN].dur = (float)durMs / 1000.f;
-			rows[rowN].rem = (float)remMs / 1000.f;
-			rows[rowN].kind = g_tankRockNotice[i].kind;
-			++rowN;
-		}
-	}
-	if (!rowN && HudLayoutPeer(g_optTankRockNotice, kMenuPageTankRockNotice)) {
-		const float dur = (float)(g_tankRockNoticeMs < 400 ? 400 : g_tankRockNoticeMs) / 1000.f;
-		rows[0] = { 1.6f, dur, 2 };
-		rows[1] = { 1.1f, dur, 1 };
-		rows[2] = { 0.7f, dur, 3 };
-		rowN = 3;
-	}
-	if (!rowN) return;
-	if (!MenuEnsureSurf()) return;
-	TankRockNoticeHudEnsureFonts();
-	if (!g_tankRockNoticeFontId) return;
-
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh)) return;
-	const int sc = g_tankRockNoticeHudScale;
-	const int rowH = HudScalePx(30, sc);
-	const int padX = HudScalePx(10, sc), padY = HudScalePx(8, sc);
-	const int barW = 88;
-	const int gap = HudScalePx(8, sc);
-	int textCol = 0;
-	for (int r = 0; r < rowN; ++r) {
-		wchar_t sec[12]{};
-		swprintf_s(sec, 12, L"%.1f", rows[r].rem);
-		const int w = SurfTextWFont(g_tankRockNoticeFontId, TankRockKindLabel(rows[r].kind))
-			+ gap + SurfTextWFont(g_tankRockNoticeFontId, sec);
-		if (w > textCol) textCol = w;
-	}
-	const int panelW = padX * 2 + textCol + gap + barW;
-	const int panelH = padY * 2 + rowN * rowH + (rowN > 1 ? (rowN - 1) * 4 : 0);
-	int x = 0, y = 0;
-	HudFinalizePos(&g_tankRockNoticeHudAbs, &g_tankRockNoticeHudOffX, &g_tankRockNoticeHudOffY,
-		g_tankRockNoticeHudAlign, sw, sh, panelW, panelH, &x, &y);
-
-	const int cr = 255, cg = 72, cb = 64;
-	SurfColor(6, 10, 14, 170);
-	SurfFill(x + 3, y, x + panelW - 3, y + panelH);
-	int ry = y + padY;
-	for (int r = 0; r < rowN; ++r) {
-		SurfColor(cr, cg, cb, 200);
-		SurfFill(x, ry, x + 4, ry + rowH - 2);
-		float frac = (rows[r].dur > 0.01f) ? (rows[r].rem / rows[r].dur) : 0.f;
-		if (frac < 0.f) frac = 0.f;
-		if (frac > 1.f) frac = 1.f;
-		wchar_t sec[12]{};
-		swprintf_s(sec, 12, L"%.1f", rows[r].rem);
-		const wchar_t* label = TankRockKindLabel(rows[r].kind);
-		const int labelWpx = SurfTextWFont(g_tankRockNoticeFontId, label);
-		const int textY = ry + (rowH - 2 - (g_tankRockNoticeFontTall > 0 ? g_tankRockNoticeFontTall : 16)) / 2;
-		SurfTextAt(g_tankRockNoticeFontId, x + padX, textY, RGB(cr, cg, cb), label);
-		SurfTextAt(g_tankRockNoticeFontId, x + padX + labelWpx + gap, textY,
-			RGB(220, 210, 205), sec);
-		const int bx = x + panelW - padX - barW;
-		const int by = ry + rowH / 2;
-		SurfColor(255, 255, 255, 28);
-		SurfFill(bx, by, bx + barW, by + 3);
-		const int fw = (int)(barW * frac + 0.5f);
-		if (fw > 0) {
-			SurfColor(cr, cg, cb, 220);
-			SurfFill(bx, by, bx + fw, by + 3);
-		}
-		ry += rowH + 4;
-	}
-	if (preview) {
-		SurfColor(cr, cg, cb, 120);
-		SurfOutline(x, y, x + panelW, y + panelH);
-	}
-}
 
 
 
@@ -7734,26 +7382,6 @@ static void TankRockNoticePaint() {
 // KillFeed runtime → skeeto_killfeed_mod.cpp
 
 // MateAlert state → skeeto_mate_alert.cpp
-
-// Paint thread only.
-// Soft reload = drop cached HFont/texture binds and let Ensure CreateFont again
-// ("re-acquire font pointers"). L4N keeps scheme fonts that survive videomode;
-// Skeeto/Necola build private HFonts, so they go blank until SoftReload.
-// Videomode bounce = mat_setvideomode other→current (same reset that clears the
-// stutter), then SoftReload after settle. Hold blocks CreateFont during settle.
-// Never per-frame CreateFont storms.
-static DWORD g_sktUiReloadAt = 0;
-static DWORD g_sktUiWatchQuietUntil = 0;
-static int g_sktUiVideoPhase = 0;
-static int g_sktUiVideoW = 0;
-static int g_sktUiVideoH = 0;
-static int g_sktUiVideoWindowed = 1;
-static DWORD g_sktUiVideoAt = 0;
-static int g_sktUiVideoSoftLeft = 0;
-static DWORD g_sktUiVideoSoftAt = 0;
-bool CmdLineHasFlag(const char* flag);
-
-// =============================================================================
 
 int HudReadEntityIntOr(void* e, int off, int dflt) {
 	if (!e || off < 0 || off > 0x4000) return dflt;
@@ -7804,101 +7432,15 @@ static void TabBoardPaint(bool quiet) {
 	TabBoardDraw(TabBoardPreviewActive(), quiet);
 }
 
-// =============================================================================
-// Skeeto chapter stats panel (章节结算面板): custom HUD page 5 [8], settings page
-// kMenuPageChapStats. Default off. Off = HandleEvent skips it, nothing is drawn,
-// and a parked stock transition-stats body is put back.
-// Data: networked client events only (checked against the local modevents.res):
-//   infected_death / player_death (kills + headshot), witch_killed, tank_killed,
-//   choke_start / lunge_pounce / jockey_ride / charger_pummel_start (pinned;
-//   initial tongue contact and Charger carry alone do not incur a pin penalty),
-//   player_incapacitated, player_death (survivor deaths), revive_success,
-//   defibrillator_used, heal_success (teammates only), tongue_pull_stopped /
-//   pounce_stopped / jockey_ride_end / charger_pummel_end (rescues).
-//   Optional special ops (default off): melee SI, skeet / melee skeet, local
-//   melee Witch kill, tongue cut (release_type 4), charger level.
-//   player_hurt / infected_hurt are "local" (never networked). Survivor FF damage
-//   uses the distinct networked player_hurt_concise event through the bounded Paint queue.
-// Records: fixed 32 slots keyed by userid (friendsID re-checked); no allocation in
-// Event or Paint. map_transition (safe-room chapter exit) requests a freeze for
-// the transition HUD. Finale / rescue escapes do not open that settle panel, but
-// the battle archive still records them via finale_win / finale_vehicle_leaving.
-// Paint executes the freeze next frame with one bounded 1..32 player scan and
-// copies live -> snapshot. The snapshot is drawn from the door closing, through
-// the not-in-game level change, until the next chapter is visually live; meanwhile
-// the stock SurvivorHighlightStatsPanel (child of the client viewport panel
-// transition_stats) is parked.
-// Score: optional overview page (default on) ranks by total points; weights live
-// in skeeto_chapstats_score.ini next to skeeto_setting.ini (reload command below).
-// =============================================================================
-bool VictimWasAirborne(int ve, bool jockey);
-
-bool ChapStatsSpecialTrackWanted() {
-	return g_chapStatsSettings.enabled && g_chapStatsSettings.special;
-}
-
-// Battle archive capture. Runs once after the successful exit roster refresh,
-// copies at most kMainUiBattleMates survivor rows out of the live ledger (<= 32 rows, one bounded scan, no
-// Source calls, no IO) and posts a fixed record to the services worker. Failures (mission_lost,
-// disconnect) are never archived. Cost: ~8 mates * ~250 bytes per record, 10 records kept (~25 KB),
-// written once per chapter by the worker thread.
-bool ChapStatsScoreHudCaptureWanted(int uid) {
-	return g_chapStatsSettings.enabled && g_chapStatsSettings.score && g_chapStatsSettings.scoreHud
-		&& !HudCustomHidden() && uid > 0 && uid == g_localUserId;
-}
-
-bool ChapStatsCheckpointHasStat(int stat) {
-	if (!CkptZombieKillsReady()) return false;
-	switch (stat) {
-	case kCsDeath: return g_offCkptDeaths >= 0;
-	case kCsIncap: return g_offCkptIncaps >= 0;
-	case kCsRevive: return g_offCkptReviveOther >= 0;
-	}
-	return false;
-}
-
-void ChapStatsCancelBattleCapture() {
-	g_mainUiBattlePending = false;
-}
-
-void ChapStatsCapturePendingBattle(bool refreshPlayers) {
-	if (!g_mainUiBattlePending) return;
-	if (refreshPlayers) ChapStatsRefreshPlayers();
-	MainUiHubCaptureLive(0);
-	g_mainUiBattlePending = false;
-}
-
-void ChapStatsDrainPendingDamage() {
-	if (DamageEventQueuePending()) DrainDamageEventQueue(true);
-}
-
-void ChapStatsWarmPanel() {
-	ChapStatsWarmAfterFreeze(g_hudResolutionScaleRawPct);
-}
-
-bool ChapStatsGameUiVisible() {
-	return g_paintGameUiVisible.load(std::memory_order_relaxed);
-}
-
-
-
-
-static void ChapStatsAvatarPrefetch() {
-	if (!TabAvatarPrefetch(TabBoardEnabled() || g_chapStatsSettings.enabled, TabAvatarBoardAccounts)) return;
-	if (g_chapStatsSettings.enabled) ChapStatsPrefetchFaces();
-}
-
-static ChapStatsScoreParts ChapStatsScoreOf(const ChapStatsRec& r) {
-	return ChapStatsComputeScore(r, ChapStatsScoreWeights(),
-		{ g_chapStatsSettings.kills, g_chapStatsSettings.specialInfected, g_chapStatsSettings.damage, g_chapStatsSettings.team, g_chapStatsSettings.special });
-}
-
-int ChapStatsScoreTotal(const ChapStatsRec& r) {
-	return ChapStatsScoreOf(r).total;
-}
-
-
-// =============================================================================
+static DWORD g_sktUiReloadAt = 0;
+static DWORD g_sktUiWatchQuietUntil = 0;
+static int g_sktUiVideoPhase = 0;
+static int g_sktUiVideoW = 0;
+static int g_sktUiVideoH = 0;
+static int g_sktUiVideoWindowed = 1;
+static DWORD g_sktUiVideoAt = 0;
+static int g_sktUiVideoSoftLeft = 0;
+static DWORD g_sktUiVideoSoftAt = 0;
 
 static void SktUiRebindHudMats() {
 	if (!g_surf || g_hudMatN <= 0) return;
@@ -9147,18 +8689,6 @@ bool CkptReadZombieKills(void* e, int out[kCkptZkN]) {
 	return true;
 }
 
-void ChapStatsApplyCheckpointFields(ChapStatsRec& record, void* e) {
-	int v = 0;
-	// Headshot count: take max(event, field). Field alone is often 0 mid-chapter.
-	if (CkptReadIntField(e, g_offCkptHeadshots, &v) && v > record.st[kCsHs])
-		record.st[kCsHs] = v;
-	if (CkptReadIntField(e, g_offCkptIncaps, &v)) record.st[kCsIncap] = v;
-	if (CkptReadIntField(e, g_offCkptDeaths, &v)) record.st[kCsDeath] = v;
-	if (CkptReadIntField(e, g_offCkptReviveOther, &v)) record.st[kCsRevive] = v;
-	// Accuracy RecvProps resolve but stay 0 client-side for the whole chapter.
-	if (CkptReadIntField(e, g_offCheckpointDamageToTank, &v)) record.st[kCsTankDmg] = v;
-	if (CkptReadIntField(e, g_offCheckpointDamageToWitch, &v)) record.st[kCsWitchDmg] = v;
-}
 
 // Paint: local m_checkpointZombieKills deltas drive elim CI/SI/Witch/Tank counts.
 static void ElimCkptPaintPump() {
