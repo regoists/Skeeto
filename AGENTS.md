@@ -34,6 +34,7 @@ Always use Simplified Chinese. This file maintains cross-task red lines and look
 | L4D2 live acceptance, Computer Use operations, reproduction notes | `docs/agent-guides/l4d2-live-verification-and-ui.md`; for a feature's own thread, switch, and cleanup rules, still read the matching topic |
 | New features, HUD, hot paths, threads, lifecycle; adding or changing null checks, liveness probes, `__try`, fallbacks, or compatibility branches | `docs/agent-guides/module-performance-and-structure.md` |
 | Module ownership, high-cohesion structure, or proxy/bus decomposition | `docs/agent-guides/module-performance-and-structure.md` and `docs/agent-guides/proxy-decomposition.md` |
+| New feature module placement, domain/subdir choice, include contract | `docs/agent-guides/feature-module-checklist.md` and `src/skeeto/core/DOMAIN_LAYOUT.md` |
 | Menu, options, settings, or ini | `docs/agent-guides/menu-and-settings.md` |
 | Ordinary build and deploy | Follow the project rules below; no need to read the release guide |
 | Installer packages, formal release, update pipeline, commit, or push | `docs/agent-guides/release-and-updates.md` |
