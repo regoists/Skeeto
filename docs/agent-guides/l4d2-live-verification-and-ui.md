@@ -6,7 +6,7 @@ This guide is for agents that drive Left 4 Dead 2 through Computer Use, reproduc
 
 - Check the current branch, HEAD, workspace, and `VERSION.txt`. Code build, game-root deploy, and what the game actually loaded are different states; a successful build command does not mean an in-use game-root DLL was replaced.
 - After deploy, compare SHA256 of game-root `skeeto.dll` with this round's build artifact. Matching hashes only prove the on-disk files match; testing must start from a game process launched after deploy finished—do not attribute old-process results to the new DLL.
-- 运行 `python tools/verify_refactor.py --check payload --installed-root "<游戏目录>"` 核对已部署候选版的两份 DLL。对照发布版时追加 `--installed-ref <发布提交>`。该检查只读取本地文件与 Git 清单。
+- Run `python tools/verify_refactor.py --check payload --installed-root "<game directory>"` to check the two DLLs of the deployed candidate. When comparing with a release build, add `--installed-ref <release commit>`. The check only reads local files and the Git manifest.
 - Confirm the foreground window's process path is the machine's target L4D2. Use screenshots to confirm whether you are in gameplay, console, main menu, or a system dialog; when Steam or a crash dialog covers the window, do not blindly send keys to the game.
 - Fix this round's conditions and briefly record them: map/chapter, mode, solo or local/remote server, players and bots, critical mods and related scripts. Do not change these mid-comparison.
 - Before testing, record the Skeeto options you will change and their current values. After testing, restore settings you temporarily changed this round; do not casually reset the user's other settings, mods, or system virtual memory.

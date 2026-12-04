@@ -1,76 +1,76 @@
-# proxy / bus 迁出指南
+# proxy / bus move-out guide
 
-本文件说明**如何**把总线里的功能迁成高内聚模块。  
-结构红线以 `AGENTS.md` 为准；**文件职责与符号入口**只维护在 `module-performance-and-structure.md` 的模块图。这里不复刻长文件清单。
+This file explains **how** to move features out of the bus into high-cohesion modules.  
+Structure red lines follow `AGENTS.md`. **File responsibilities and symbol entry points** are maintained only in the module map in `module-performance-and-structure.md`. This file does not copy the long file list.
 
-目标：降低维护与增量编译成本，**不改变用户可见行为**。保留 MSVC x86、C++17、现有 `build.bat`、Hook ABI 与线程归属。
+Goal: lower maintenance and incremental-build cost **without changing user-visible behavior**. Keep MSVC x86, C++17, the existing `build.bat`, Hook ABI, and thread ownership.
 
-度量：`python tools/measure_proxy_tu.py`（主看 `bus_expanded_tu`；`proxy` 入口薄度作回归）。
+Measurement: `python tools/measure_proxy_tu.py` (watch `bus_expanded_tu` first; `proxy` entry thinness is the regression check).
 
-## 角色分工
+## Role split
 
-| 层级 | 文档 | 用途 |
+| Layer | Document | Use |
 | --- | --- | --- |
-| 红线 | `AGENTS.md` | 行为等价、内聚模块与单写者所有权、热路径与退出等跨任务约束 |
-| 所有权真源 | `module-performance-and-structure.md` 模块图 | 谁持有设置/状态/资源/清理；查符号与文件 |
-| 迁出力学 | 本文件 | 怎么搬、禁止什么、暂缓什么、已证伪路径 |
+| Red lines | `AGENTS.md` | Cross-task constraints such as behavior equivalence, cohesive modules and single-writer ownership, hot paths, and exit |
+| Ownership source of truth | Module map in `module-performance-and-structure.md` | Who owns settings, state, resources, and cleanup; look up symbols and files |
+| Move-out mechanics | This file | How to move, what is banned, what is deferred, and which paths are disproven |
 
-终局结构：功能模块自持设置、运行状态与资源，并负责启停、换图、断线、退出失效与清理；可变状态单写者；跨模块用窄入口或只读快照；宿主只做 DLL 启动、引擎接线、事件/绘制分发与共享退出顺序。共享头仅保留真实消费者需要的接口。
+End state: a feature module owns its settings, runtime state, and resources, and handles enable/disable, map change, disconnect, and exit invalidation and cleanup. One mutable state has one writer. Cross-module traffic uses a narrow entry point or a read-only snapshot. The host only does DLL startup, engine wiring, event and paint dispatch, and shared exit order. Shared headers keep only interfaces real consumers need.
 
-## 原则
+## Principles
 
-1. **整坨迁出**：同一功能的数据、入口、缓存、调用方与清理边一起走；菜单辅助函数碰巧夹在中间时不要顺手搬走。
-2. **窄边界**：跨 TU 只暴露窄 API 或只读快照。业务 `g_opt*` 进模块 `*_externs.h` 或域头；桥与 `skeeto_host.h` 不堆业务。若迁出需要扩大业务 extern、双向包含或把功能状态交还宿主，先改边界。
-3. **宿主保持可核对**：`skeeto_proxy.cpp` 仅薄 DllMain；`skeeto_client_runtime.cpp` 保留 Hook、Paint 分发、事件总路由，以及尚未整生命周期带走的菜单/设置调度。不为了砍行数把菜单、设置、事件切碎到难以对照。
-4. **一次一块**：同一调用链一批；每阶段 `build.bat` 通过再下一块。禁止「先大剪再修依赖」。
-5. **先契约、后迁出**：缺类型 / FCVAR / Trace / 武器枚举时，先出共享头或窄 API，再切功能。
-6. **真 TU 优先**：终点是真 `.cpp` + 窄 `.h`；`.inc` 仅生成物。过渡期可按功能横幅切，禁止「下一横幅」盲切超大空洞。
-7. **行数只做趋势**：不为行数或文件名前缀零切。新迁出跟 `core/DOMAIN_LAYOUT.md`；不要为行数再大搬。
+1. **Move the whole feature**: data, entry points, caches, callers, and cleanup edges of the same feature move together. Do not take a menu helper along just because it happens to sit in the middle.
+2. **Narrow boundary**: across TUs, expose only a narrow API or a read-only snapshot. Business `g_opt*` goes into the module `*_externs.h` or a domain header; the bridge and `skeeto_host.h` do not accumulate business state. If a move would enlarge business externs, create a bidirectional include, or hand feature state back to the host, fix the boundary first.
+3. **Host stays cross-checkable**: `skeeto_proxy.cpp` is only a thin DllMain. `skeeto_client_runtime.cpp` keeps Hooks, Paint dispatch, the event router, and menu/settings dispatch whose full lifecycle has not moved yet. Do not slice menu, settings, and events into pieces that are hard to cross-check just to cut line count.
+4. **One piece at a time**: one call chain per batch. Start the next piece only after that stage's `build.bat` passes. Do not cut a large chunk first and repair dependencies afterward.
+5. **Contract first, then move**: when a type, FCVAR, Trace, or weapon enum is missing, land a shared header or a narrow API before cutting the feature out.
+6. **Prefer a real TU**: the destination is a real `.cpp` plus a narrow `.h`. `.inc` is generated output only. A transition cut may follow a feature banner. Do not blindly cut the next banner through a huge hollow region.
+7. **Line count is only a trend**: do not zero-cut for line count or a filename prefix. New move-outs follow `core/DOMAIN_LAYOUT.md`. Do not do another large move just to reduce line count.
 
-## 禁止
+## Banned
 
-- `proxy_a.cpp`…按字母或任意机械切分
-- 为拆分引入框架 / 反射 / 插件菜单内核；不为结构换 CMake
-- 同一变更既加功能又做大搬迁（结构轮次只做结构）
-- 扩大 `skeeto_host.h` 的 Extract scar 区
-- 共享符号/类型未解耦时，强行升降菜单巨石或跨切面整段三切（已验证会炸）
-- 用 `selectany` 大共享头或未分类 `extern` 抬升冒充解耦
+- Splitting into `proxy_a.cpp`… by alphabet or any other mechanical rule
+- Introducing a framework, reflection, or a plugin menu kernel in order to split; switching to CMake for structure
+- Adding a feature and doing a large move in the same change (a structure round does structure only)
+- Enlarging the Extract scar region of `skeeto_host.h`
+- Forcibly hoisting or lowering the menu monolith, or doing a whole-span three-way split across cut planes, while shared symbols and types are still coupled (already verified to break the build)
+- Pretending to decouple by lifting a large `selectany` shared header or unclassified `extern`s
 
-## 暂缓（有条件再动）
+## Deferred (move again only when the condition holds)
 
-| 项 | 原因 | 再动条件 |
+| Item | Reason | Condition to move again |
 | --- | --- | --- |
-| `SaveSettings` 整体迁出 | 序列化顺序与多模块写入交织 | 各发布键已有单一解析/校验/保存归属，宿主只做编排 |
+| Moving `SaveSettings` out as a whole | Serialization order is interleaved with writes from multiple modules | Each published key already has a single parse, validate, and save owner, and the host only orchestrates |
 
-总线内剩余菜单与设置继续**按实际所有权**迁：读取保留固定长度与重复键规则；保存事务管临时流、备注与原子替换；宿主按原顺序序列化。
+Menu and settings still inside the bus keep moving **by actual ownership**. Reads keep the fixed-length and duplicate-key rules. The save transaction owns the temp stream, comments, and atomic replace. The host serializes in the original order.
 
-## 已证伪（不要重来）
+## Disproven (do not retry)
 
-- **Menu+late 整段三切**（约 26k/22k/23k）：锚点可切，但跨切面共享态过密（菜单表/枚举、`XhairT`、函数指针 typedef、大量 `g_*`）。`extern` 手术抬升与激进 `selectany` 共享头均未绿编，已回退。应先做共享态单 TU，或按功能卫星把状态与实现同迁，再压 bus。
-- 主工作区里历史 `tools/_phase2_*.py` 等一次性失败留档，不是日常维护脚本。
+- **Menu+late whole-span three-way split** (about 26k/22k/23k): the anchors can be cut, but shared state across the cut planes is too dense (menu tables and enums, `XhairT`, function-pointer typedefs, and a large set of `g_*`). The `extern` surgical hoist and the aggressive `selectany` shared header both failed to build green and were reverted. First put shared state in one TU, or move state together with its implementation as feature satellites, then shrink the bus.
+- Historical one-shot failure archives in the main workspace, such as `tools/_phase2_*.py`, are not day-to-day maintenance scripts.
 
-## 当前进度（短账本）
+## Current progress (short ledger)
 
-以模块图为准核对文件；下表只记阶段结论。
+Cross-check files against the module map. The table below records stage conclusions only.
 
-| 阶段 | 状态 | 要点 |
+| Stage | Status | Notes |
 | --- | --- | --- |
-| P0 度量与薄入口 | 完成 | `skeeto_proxy.cpp` 极薄；度量脚本可用 |
-| 功能真 TU 迁出 | 大部完成 | 多数 HUD / ClientUx / 编辑器 / 设置读存等已独立链接；细节见模块图 |
-| Mature-4 域目录 | 完成 | Phase G 功能域 + 2026-12-04 `chapstats/`/`platform/`/`shared/` 根收窄；见 `core/DOMAIN_LAYOUT.md` |
-| 按域目录大规模 `git mv` | 完成 | 除非 `DOMAIN_LAYOUT` 调整，不再为域化本身大搬 |
-| 编译清单 | 完成 | `generate_core_sources.py`（`cad97fae`）按磁盘 `core/**/*.cpp` 写 ClCompile，消除新增模块手工同步三份清单的维护税；精选源镜像仍只校验既有条目 |
-| Mature-5 设置登记表 | 大部完成 | 键已走 Register/SaveAll/LoadDispatch；D3（`3e0ad56f`）打开 ini 前缺键基线收进各模块 `ResetDefaults`。宿主仍编排 LoadBegin/End、钳制、跨模块互斥与原子保存 |
-| Mature-6 结构契约 | 完成 | P0–P5 + F1/F2；P1 条件债 D1–D4（`4fece005`/`3e0ad56f`） |
-| 行为等价 | 待实机 | 离线构建与夹具通过不代替用户同条件对照 |
+| P0 measurement and thin entry | Done | `skeeto_proxy.cpp` is extremely thin; the measurement script is usable |
+| Real feature-TU move-out | Mostly done | Most HUD, ClientUx, editor, and settings read/save units are linked on their own; details are in the module map |
+| Mature-4 domain directories | Done | Phase G feature domains plus the 2026-12-04 root narrowing into `chapstats/`, `platform/`, and `shared/`; see `core/DOMAIN_LAYOUT.md` |
+| Large `git mv` into domain directories | Done | Do not do another large move for domain layout itself unless `DOMAIN_LAYOUT` changes |
+| Compile list | Done | `generate_core_sources.py` (`cad97fae`) writes ClCompile from on-disk `core/**/*.cpp`, removing the maintenance tax of hand-syncing three lists for every new module. The curated source mirror still checks only entries it already has |
+| Mature-5 settings registry | Mostly done | Keys go through Register/SaveAll/LoadDispatch. D3 (`3e0ad56f`) pulls the missing-key baseline into each module's `ResetDefaults` before the ini is opened. The host still orchestrates LoadBegin/End, clamping, cross-module mutual exclusion, and atomic save |
+| Mature-6 structure contract | Done | P0–P5 + F1/F2; P1 conditional debt D1–D4 (`4fece005`/`3e0ad56f`) |
+| Behavior equivalence | Pending live check | An offline build and passing fixtures do not replace a same-condition comparison on the user's machine |
 
-量级参考（会变，以脚本实测为准）：基线 `1afbe27` 的 proxy 约 7 万物理行；Phase G/H `11983`；Mature-6 F1 `7388`；P1 债收口后 **`bus_expanded_tu=6990`**；`verify_refactor` **23/23**。离线路径以 `tools/skeeto_core_paths.py` 为准。
+Scale reference (these numbers move; trust a fresh script run): baseline `1afbe27` proxy was about 70,000 physical lines; Phase G/H `11983`; Mature-6 F1 `7388`; after the P1 debt close-out **`bus_expanded_tu=6990`**; `verify_refactor` **23/23**. Offline paths follow `tools/skeeto_core_paths.py`.
 
-过渡态说明：`*_bus_externs.h` 仅总线/自有 TU。`MenuPaintEngine` / NetGraph 原生快照已在 owning 域。`SaveSettings` 原子入口与读后互斥仍按上表「暂缓」留宿主编排。终态仍是模块自持 + 宿主薄分发。
+Transition: `*_bus_externs.h` is only for the bus and the owning TU. `MenuPaintEngine` and the NetGraph vanilla snapshot already live in the owning domain. The `SaveSettings` atomic entry and the post-read mutual exclusion stay on the host under Deferred above. The end state is still module-owned state plus a thin host dispatcher.
 
-## 每阶段验收
+## Acceptance each stage
 
-1. `cmd /c src\skeeto\build.bat` 通过；涉及项跑定向检查，跨域再跑 `python tools/verify_refactor.py`。
-2. `python tools/measure_proxy_tu.py` 记录指标；更新模块图入口符号与归属，**不要**把长文件表抄回本文件。
-3. 相关开关默认关时无额外热路径；启停、换图、断线、退出边仍由模块处理。
-4. 行为对照与部署门槛跟当前任务计划 / `AGENTS.md`；匹配哈希只证明产物身份，不证明实机等价。
+1. `cmd /c src\skeeto\build.bat` passes. Run targeted checks for what the stage touches. When the change crosses domains, also run `python tools/verify_refactor.py`.
+2. Record metrics with `python tools/measure_proxy_tu.py`. Update entry symbols and ownership in the module map. **Do not** copy the long file table back into this file.
+3. With the related switches at their default off, there is no extra hot-path work. Enable/disable, map change, disconnect, and exit edges are still handled by the module.
+4. Behavior comparison and deploy gates follow the current task plan and `AGENTS.md`. A matching hash proves artifact identity only, not live equivalence.

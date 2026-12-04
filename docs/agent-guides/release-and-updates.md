@@ -28,9 +28,9 @@ This updates `packages/Skeeto-dev/` only.
 
 When editing in-package docs, read the file in `packages/Skeeto-dev/` and edit it there. Do not regenerate a tutorial from Markdown or templates. New in-package docs start in `packages/Skeeto-dev/`. Binaries come from source and `build.bat`.
 
-本地 `cmd /c src\skeeto\build.bat` 通过 `Skeeto.Native.proj` 构建 MSVC x86 Release。缓存助手先构建，核心 DLL 把该次产物嵌入资源，WinINet 根据系统 x86 DLL 生成导出。安装向导由独立目标构建。随后原入口刷新开发包并调用维护事务。
+A local `cmd /c src\skeeto\build.bat` builds MSVC x86 Release through `Skeeto.Native.proj`. The cache helper is built first. The core DLL embeds that artifact as a resource. WinINet generates exports from the system x86 DLL. The install wizard is built as its own target. The original entry then refreshes the dev package and runs the maintenance transaction.
 
-`python tools/test_incremental_build.py` 在临时目录检出当前提交，验证冷构建、无改动重建、单源文件、共享头、缓存助手资源和隔离部署。使用 `--index` 检查已暂存的源码。本机验证耗时为冷构建 40.80 秒、空重建 3.90 秒、单源文件 4.80 秒、共享头 18.91 秒、缓存助手 4.49 秒，均包含开发包同步。
+`python tools/test_incremental_build.py` checks out the current commit in a temp directory and verifies a cold build, a no-change rebuild, a single source file, a shared header, the cache-helper resource, and an isolated deploy. Use `--index` to check sources that are already staged. On this machine the measured times were cold build 40.80 seconds, empty rebuild 3.90 seconds, single source file 4.80 seconds, shared header 18.91 seconds, and cache helper 4.49 seconds, each including dev-package sync.
 
 When asked to compress a prepared desktop installer, pass the version explicitly and read only that version's desktop folder. The script compresses a ready package; it does not sync Skills or docs.
 

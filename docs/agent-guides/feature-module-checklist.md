@@ -1,31 +1,31 @@
-# 新功能模块检查单
+# New feature module checklist
 
-新增或迁出功能时按本表执行。结构红线见 `AGENTS.md`；目录真源见 `src/skeeto/core/DOMAIN_LAYOUT.md`；迁出力学见 `proxy-decomposition.md`。
+Follow this checklist when adding a feature or moving one out. Structure red lines are in `AGENTS.md`; the directory source of truth is `src/skeeto/core/DOMAIN_LAYOUT.md`; move-out mechanics are in `proxy-decomposition.md`.
 
-## 落点
+## Placement
 
-1. 选定**一级域**（`hud` / `clientux` / `view` / `menu` / `settings` / `platform` / …）。
-2. 选定**二级子域**（例如 `clientux/combat`、`hud/ammo`、`menu/pages`）。不确定时先写进 DOMAIN_LAYOUT「待归类」，不要丢回 `bus/`。
-3. Include 使用域相对路径：`#include "clientux/combat/skeeto_foo.h"`。禁止依赖「多个 AdditionalIncludeDirectories 撞名」。
+1. Choose a **first-level domain** (`hud` / `clientux` / `view` / `menu` / `settings` / `platform` / …).
+2. Choose a **second-level subdomain** (for example `clientux/combat`, `hud/ammo`, `menu/pages`). If unsure, record it in DOMAIN_LAYOUT as unclassified first; do not drop it back into `bus/`.
+3. Includes use domain-relative paths: `#include "clientux/combat/skeeto_foo.h"`. Do not rely on several `AdditionalIncludeDirectories` entries colliding on the same name.
 
-## 必交付
+## Required deliverables
 
-| 项 | 要求 |
+| Item | Requirement |
 | --- | --- |
-| 设置 | `settings/` 下 `*_settings` + `SkeetoSettingsRegister`；总线不双写同一键 |
-| 运行体 | 真 `.cpp`；可变状态单写者；启停/换图/断线/退出清理在模块内 |
-| 菜单 | 需要 UI 时在 `menu/pages/` 提供 `*MenuPaint`/`*MenuKey`；总线只转发 |
-| 开关 | 新主动功能默认关；`Wanted()` 为假时无专用热路径工作 |
-| 对外头 | 窄 API 或 `*_externs.h`；`*_bus_externs.h` 仅总线调度所需 |
-| 宿主 | `bus` 只加 Hook/Paint/Event 调用点，不扩大 `host.h` scar |
-| 编译登记 | `core/**/*.cpp` 由 `python tools/generate_core_sources.py` 写入 `Skeeto.Core.vcxproj` 的 `ClCompile`（`build.bat` 编译前会跑同一脚本）。`packages/Skeeto/source` 是精选 copy，新模块默认不加入 |
+| Settings | `*_settings` under `settings/` plus `SkeetoSettingsRegister`; the bus does not double-write the same key |
+| Runtime | A real `.cpp`; one writer for mutable state; enable/disable, map-change, disconnect, and exit cleanup stay inside the module |
+| Menu | When UI is needed, provide `*MenuPaint`/`*MenuKey` under `menu/pages/`; the bus only forwards |
+| Switch | New active features default off; when `Wanted()` is false there is no dedicated hot-path work |
+| Public header | A narrow API or `*_externs.h`; `*_bus_externs.h` only what bus dispatch needs |
+| Host | `bus` only adds Hook/Paint/Event call sites and does not enlarge the `host.h` scar |
+| Compile registration | `python tools/generate_core_sources.py` writes `core/**/*.cpp` into `ClCompile` in `Skeeto.Core.vcxproj` (`build.bat` runs the same script before compile). `packages/Skeeto/source` is a curated copy; new modules are not added there by default |
 
-## 禁止
+## Banned
 
-- 为省事把状态放回 `skeeto_client_runtime.cpp` 或 `skeeto_host.h`
-- 跨域互相 include `*_bus_externs.h` 当普通 API
-- 按文件名字母切 TU；一次变更里夹带无关功能
+- Putting state back into `skeeto_client_runtime.cpp` or `skeeto_host.h` for convenience
+- Including another domain's `*_bus_externs.h` and using it as an ordinary API
+- Splitting TUs by filename alphabet; bundling an unrelated feature into the same change
 
-## 验收
+## Acceptance
 
-`cmd /c src\skeeto\build.bat` 绿；相关定向检查；`measure_proxy_tu.py` 看总线是否回肥。
+`cmd /c src\skeeto\build.bat` is green; run the related targeted checks; use `measure_proxy_tu.py` to see whether the bus grew fat again.
