@@ -23,6 +23,9 @@ UI_ESC = CORE / "ui_esc"
 NAVIGATION = CORE / "navigation"
 BUS = CORE / "bus"
 SETTINGS = CORE / "settings"
+CHAPSTATS = CORE / "chapstats"
+PLATFORM = CORE / "platform"
+SHARED = CORE / "shared"
 OUTPUT = MENU / "skeeto_menu_catalog.generated.inc"
 _CORE_SEARCH_BASES = (
     CORE,
@@ -38,6 +41,9 @@ _CORE_SEARCH_BASES = (
     UI_ESC,
     NAVIGATION,
     BUS,
+    CHAPSTATS,
+    PLATFORM,
+    SHARED,
 )
 
 
@@ -470,7 +476,7 @@ def flatten_proxy_source():
 
 def build():
     source = flatten_proxy_source()
-    english = {m[1]: wide(m[2]) for m in re.finditer(r'SKEETO_UI\((\w+),\s*(' + LITERAL + r')\)', (CORE / 'skeeto_ui_en.inc').read_text(encoding='utf-8-sig'))}
+    english = {m[1]: wide(m[2]) for m in re.finditer(r'SKEETO_UI\((\w+),\s*(' + LITERAL + r')\)', resolve_core_asset('skeeto_ui_en.inc').read_text(encoding='utf-8-sig'))}
     constant_headers = sorted(
         p for base in _CORE_SEARCH_BASES for p in base.glob("*.h")
     )

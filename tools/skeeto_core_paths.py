@@ -20,6 +20,9 @@ DOMAIN_DIRS = (
     "ui_main",
     "ui_esc",
     "navigation",
+    "chapstats",
+    "platform",
+    "shared",
 )
 
 
@@ -70,6 +73,9 @@ _VERIFY_DOMAINS = (
     "killfeed",
     "tab",
     "bus",
+    "chapstats",
+    "platform",
+    "shared",
 )
 
 

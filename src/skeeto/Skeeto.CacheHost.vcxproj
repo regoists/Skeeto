@@ -26,7 +26,7 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <TreatWarningAsError>true</TreatWarningAsError>
-      <AdditionalIncludeDirectories>core;core\settings;core\menu;core\hud;core\clientux;core\view;core\killfeed;core\tab;core\nativeui;core\ui_main;core\ui_esc;core\navigation;core\bus;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>core;core\settings;core\menu;core\hud;core\clientux;core\view;core\killfeed;core\tab;core\nativeui;core\ui_main;core\ui_esc;core\navigation;core\bus;core\chapstats;core\platform;core\shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>

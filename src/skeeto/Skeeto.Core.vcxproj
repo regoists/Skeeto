@@ -34,7 +34,7 @@
     <ClCompile>
       <OmitFramePointers>false</OmitFramePointers>
       <DisableSpecificWarnings>4100;4244;4458;4996;%(DisableSpecificWarnings)</DisableSpecificWarnings>
-      <AdditionalIncludeDirectories>core;core\settings;core\menu;core\hud;core\clientux;core\view;core\killfeed;core\tab;core\nativeui;core\ui_main;core\ui_esc;core\navigation;core\bus;plugin_sdk\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>core;core\settings;core\menu;core\hud;core\clientux;core\view;core\killfeed;core\tab;core\nativeui;core\ui_main;core\ui_esc;core\navigation;core\bus;core\chapstats;core\platform;core\shared;plugin_sdk\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -70,8 +70,8 @@
     <ClCompile Include="core\settings\skeeto_memory_si_settings.cpp" />
     <ClCompile Include="core\hud\skeeto_memory_hud.cpp" />
     <ClCompile Include="core\hud\skeeto_si_presence_hud.cpp" />
-    <ClCompile Include="core\skeeto_player_resource.cpp" />
-    <ClCompile Include="core\skeeto_vgui_panel.cpp" />
+    <ClCompile Include="core\platform\skeeto_player_resource.cpp" />
+    <ClCompile Include="core\platform\skeeto_vgui_panel.cpp" />
     <ClCompile Include="core\hud\skeeto_stock_hud.cpp" />
     <ClCompile Include="core\clientux\skeeto_laser_round.cpp" />
     <ClCompile Include="core\hud\skeeto_route_progress_hud.cpp" />
@@ -88,27 +88,27 @@
     <ClCompile Include="core\tab\skeeto_tab_input.cpp" />
     <ClCompile Include="core\tab\skeeto_tab_board_state.cpp" />
     <ClCompile Include="core\tab\skeeto_tab_board.cpp" />
-    <ClCompile Include="core\skeeto_last_music.cpp" />
-    <ClCompile Include="core\skeeto_safe_music.cpp" />
+    <ClCompile Include="core\platform\skeeto_last_music.cpp" />
+    <ClCompile Include="core\platform\skeeto_safe_music.cpp" />
     <ClCompile Include="core\settings\skeeto_fast_load_settings.cpp" />
-    <ClCompile Include="core\skeeto_native_chat.cpp" />
-    <ClCompile Include="core\skeeto_load_chat.cpp" />
+    <ClCompile Include="core\platform\skeeto_native_chat.cpp" />
+    <ClCompile Include="core\platform\skeeto_load_chat.cpp" />
     <ClCompile Include="core\tab\skeeto_panel_style.cpp" />
     <ClCompile Include="core\tab\skeeto_panel_draw.cpp" />
     <ClCompile Include="core\tab\skeeto_tab_avatar.cpp" />
     <ClCompile Include="core\settings\skeeto_chapstats_settings.cpp" />
-    <ClCompile Include="core\skeeto_chapstats_score_config.cpp" />
+    <ClCompile Include="core\chapstats\skeeto_chapstats_score_config.cpp" />
     <ClCompile Include="core\hud\skeeto_chapstats_score_hud.cpp" />
-    <ClCompile Include="core\skeeto_chapstats_model.cpp" />
-    <ClCompile Include="core\skeeto_chapstats_native.cpp" />
-    <ClCompile Include="core\skeeto_chapstats_panel.cpp" />
-    <ClCompile Include="core\skeeto_chapstats_panel_assets.cpp" />
-    <ClCompile Include="core\skeeto_chapstats_paint.cpp" />
-    <ClCompile Include="core\skeeto_chapstats_lifecycle.cpp" />
-    <ClCompile Include="core\skeeto_chapstats_roster.cpp" />
-    <ClCompile Include="core\skeeto_chapstats_display.cpp" />
-    <ClCompile Include="core\skeeto_chapstats_event_state.cpp" />
-    <ClCompile Include="core\skeeto_chapstats_events.cpp" />
+    <ClCompile Include="core\chapstats\skeeto_chapstats_model.cpp" />
+    <ClCompile Include="core\chapstats\skeeto_chapstats_native.cpp" />
+    <ClCompile Include="core\chapstats\skeeto_chapstats_panel.cpp" />
+    <ClCompile Include="core\chapstats\skeeto_chapstats_panel_assets.cpp" />
+    <ClCompile Include="core\chapstats\skeeto_chapstats_paint.cpp" />
+    <ClCompile Include="core\chapstats\skeeto_chapstats_lifecycle.cpp" />
+    <ClCompile Include="core\chapstats\skeeto_chapstats_roster.cpp" />
+    <ClCompile Include="core\chapstats\skeeto_chapstats_display.cpp" />
+    <ClCompile Include="core\chapstats\skeeto_chapstats_event_state.cpp" />
+    <ClCompile Include="core\chapstats\skeeto_chapstats_events.cpp" />
     <ClCompile Include="core\ui_esc\skeeto_escui_editor.cpp" />
     <ClCompile Include="core\ui_main\skeeto_mainui_editor.cpp" />
     <ClCompile Include="core\bus\skeeto_client_runtime.cpp" />
@@ -129,11 +129,11 @@
     <ClCompile Include="core\settings\skeeto_overlay_hud_settings.cpp" />
     <ClCompile Include="core\hud\skeeto_overlay_render.cpp" />
     <ClCompile Include="core\hud\skeeto_overlay_ui.cpp" />
-    <ClCompile Include="core\skeeto_plugins.cpp" />
-    <ClCompile Include="core\skeeto_cache_offload.cpp" />
-    <ClCompile Include="core\skeeto_style.cpp" />
-    <ClCompile Include="core\skeeto_background.cpp" />
-    <ClCompile Include="core\skeeto_elim_persist.cpp" />
+    <ClCompile Include="core\platform\skeeto_plugins.cpp" />
+    <ClCompile Include="core\platform\skeeto_cache_offload.cpp" />
+    <ClCompile Include="core\platform\skeeto_style.cpp" />
+    <ClCompile Include="core\platform\skeeto_background.cpp" />
+    <ClCompile Include="core\platform\skeeto_elim_persist.cpp" />
     <ClCompile Include="core\hud\skeeto_elim_hud.cpp" />
     <ClCompile Include="core\settings\skeeto_elim_hud_settings.cpp" />
     <ClCompile Include="core\menu\skeeto_elim_menu.cpp" />
@@ -237,14 +237,14 @@
     <ClCompile Include="core\settings\skeeto_escmenu_settings.cpp" />
     <ClCompile Include="core\settings\skeeto_workshop_settings.cpp" />
     <ClCompile Include="core\settings\skeeto_cfg_override_settings.cpp" />
-    <ClCompile Include="core\skeeto_career.cpp" />
-    <ClCompile Include="core\skeeto_workshop.cpp" />
+    <ClCompile Include="core\platform\skeeto_career.cpp" />
+    <ClCompile Include="core\platform\skeeto_workshop.cpp" />
     <ClCompile Include="core\ui_main\skeeto_mainui_services.cpp" />
     <ClCompile Include="core\ui_main\skeeto_mainui_layout_model.cpp" />
     <ClCompile Include="core\ui_main\skeeto_mainui_layout.cpp" />
     <ClCompile Include="core\ui_main\skeeto_mainui_sliders.cpp" />
     <ClCompile Include="core\ui_main\skeeto_mainui_shortcuts.cpp" />
-    <ClCompile Include="core\skeeto_source_keys.cpp" />
+    <ClCompile Include="core\platform\skeeto_source_keys.cpp" />
     <ClCompile Include="core\ui_main\skeeto_mainui_slot_paint.cpp" />
     <ClCompile Include="core\ui_main\skeeto_mainui_home_view.cpp" />
     <ClCompile Include="core\hud\skeeto_hud.cpp" />

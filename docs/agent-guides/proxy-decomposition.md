@@ -59,7 +59,7 @@
 | --- | --- | --- |
 | P0 度量与薄入口 | 完成 | `skeeto_proxy.cpp` 极薄；度量脚本可用 |
 | 功能真 TU 迁出 | 大部完成 | 多数 HUD / ClientUx / 编辑器 / 设置读存等已独立链接；细节见模块图 |
-| Mature-4 域目录 | 骨架占位 | 目录 README 占位；artwork 已出头文件并独立编译；**文件未按域搬迁** |
+| Mature-4 域目录 | 完成 | Phase G 功能域 + 2026-12-04 `chapstats/`/`platform/`/`shared/` 根收窄；见 `core/DOMAIN_LAYOUT.md` |
 | Mature-5 设置登记表 | 进行中 | 阶段 A wave 1–2：`voice_hud`、`native_ui`、`stock_hud`、`laser_round`、`viewmodel`、`fast_load`、`tab_board`、`chap_stats`、`safe_music`、`last_music`、`cap_hud`、`overlay_hud`、`xhair` 已登记；总线删除对应 fprintf 与特例 load。阶段 B mega 簇与菜单描述表仍待接入 |
 | 行为等价 | 待实机 | 离线构建与夹具通过不代替用户同条件对照 |
 

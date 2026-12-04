@@ -10,7 +10,7 @@ from test_chapstats_pages import ROOT, block
 
 
 def run():
-    cpp = (ROOT / 'src/skeeto/core/skeeto_background.cpp').read_text(encoding='utf-8-sig')
+    cpp = (ROOT / 'src/skeeto/core/platform/skeeto_background.cpp').read_text(encoding='utf-8-sig')
     home_view = (ROOT / 'src/skeeto/core/skeeto_mainui_home_view.cpp').read_text(encoding='utf-8-sig')
     sliders = (ROOT / 'src/skeeto/core/skeeto_mainui_sliders.cpp').read_text(encoding='utf-8-sig')
     proxy = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')

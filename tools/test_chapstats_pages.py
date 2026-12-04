@@ -655,12 +655,12 @@ class ChapterPages(unittest.TestCase):
             '#include <string>',
         ))
         chunks.append('#include "skeeto_chapstats_panel.cpp"')
-        paint = (ROOT / "src/skeeto/core/skeeto_chapstats_paint.cpp").read_text(encoding="utf-8")
+        paint = (ROOT / "src/skeeto/core/chapstats/skeeto_chapstats_paint.cpp").read_text(encoding="utf-8")
         chunks.append(block(paint, r"^static ChapStatsPageOptions ChapStatsPageSettings\(\) \{"))
         for name in ["ChapStatsScoreOf", "ChapStatsScoreTotal"]:
             chunks.append(block(source, rf"^(?:static )?[^;\n]*\b{name}\([^;]*?\)\s*\{{"))
         chunks.append(PANEL_BOUNDARIES)
-        panel = (ROOT / "src/skeeto/core/skeeto_chapstats_panel.cpp").read_text(encoding="utf-8-sig")
+        panel = (ROOT / "src/skeeto/core/chapstats/skeeto_chapstats_panel.cpp").read_text(encoding="utf-8-sig")
         sort = block(panel, r"^\tfor \(int i = 1; i < total; \+\+i\) \{ // stable insertion sort")
         chunks.append("static void Sort(const ChapStatsSet& S, int* idx, int total, int page) {\n"
                       "auto panel = TestPanel();\n" + sort + "\n}")
