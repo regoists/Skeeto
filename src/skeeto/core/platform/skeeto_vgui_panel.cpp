@@ -1,6 +1,6 @@
-#include "skeeto_vgui_panel.h"
+#include "platform/skeeto_vgui_panel.h"
 
-#include "skeeto_host.h"
+#include "bus/skeeto_host.h"
 
 #include <cstring>
 

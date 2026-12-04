@@ -1,5 +1,5 @@
 #pragma once
-#include "nav.h"
+#include "navigation/skeeto_navigation/nav.h"
 namespace guidance {
 constexpr unsigned Checkpoint=2048,Rescue=32768,PlayerStart=128;
 constexpr unsigned Excluded=65536|131072|262144|134217728|268435456;

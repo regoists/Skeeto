@@ -15,7 +15,7 @@ STUBS=r'''
 #include <cmath>
 #include <initializer_list>
 namespace skviewmodel { struct Vec {float x,y,z;}; struct Mat {float m[3][3];}; struct Pose {float scale=1.f;bool mirror;}; struct Record {Pose pose;}; struct Store {int count;Record records[4];}; static Mat AngleMatrix(Vec); static float ClampScale(float v){return v;} }
-#include "skeeto_viewmodel_settings.cpp"
+#include "settings/skeeto_viewmodel_settings.cpp"
 static bool g_vmMirrorActive=false,g_vmMirrorFailed=false,g_vmMirrorConflict=false;
 static uint32_t g_vmMirrorChanges=0,g_vmMirrorRestores=0;
 static std::atomic<int>g_vmMirrorCommand{-1};

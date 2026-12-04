@@ -1,13 +1,13 @@
 // Platform Surface / HUD layout helpers (Phase F wave 1 + 2). Decls in skeeto_surf_helpers.h.
-#include "skeeto_surf_helpers.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_proxy_bridge.h"
-#include "skeeto_runtime.h"
-#include "skeeto_memread.h"
-#include "skeeto_vgui_panel.h"
-#include "skeeto_fcvar_bits.h"
-#include "skeeto_elim_hud_settings.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "shared/skeeto_runtime.h"
+#include "bus/helpers/skeeto_memread.h"
+#include "platform/skeeto_vgui_panel.h"
+#include "shared/skeeto_fcvar_bits.h"
+#include "settings/skeeto_elim_hud_settings.h"
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -1508,12 +1508,12 @@ void SurfDrawArc(int cx, int cy, int r, float a0, float a1, int segs, int rr, in
 }
 
 // Phase F wave 3 (Surf tex xhair, HudMat ops, menu wrap, color swatch).
-#include "skeeto_menu_layout.h"
-#include "skeeto_tex_xhair.h"
-#include "skeeto_xhair_style.h"
-#include "skeeto_xhair_surface.h"
-#include "skeeto_tps_aim.h"
-#include "skeeto_style.h"
+#include "menu/shell/skeeto_menu_layout.h"
+#include "shared/skeeto_tex_xhair.h"
+#include "view/skeeto_xhair_style.h"
+#include "view/skeeto_xhair_surface.h"
+#include "view/skeeto_tps_aim.h"
+#include "platform/skeeto_style.h"
 #include <atomic>
 
 extern std::atomic_bool g_run;

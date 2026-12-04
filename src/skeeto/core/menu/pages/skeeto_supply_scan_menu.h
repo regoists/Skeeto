@@ -1,14 +1,14 @@
 #pragma once
-#include "skeeto_interact_scan_menu.h"
-#include "skeeto_acid_outline.h"
-#include "skeeto_clientux_scan_kinds.h"
-#include "skeeto_scan_outline_settings.h"
-#include "skeeto_clientux_scan.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_no_corpse.h"
-#include "skeeto_no_corpse_externs.h"
-#include "skeeto_local_listen_menu_externs.h"
-#include "skeeto_host.h"
+#include "menu/pages/skeeto_interact_scan_menu.h"
+#include "clientux/scan/skeeto_acid_outline.h"
+#include "clientux/scan/skeeto_clientux_scan_kinds.h"
+#include "settings/skeeto_scan_outline_settings.h"
+#include "clientux/scan/skeeto_clientux_scan.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "clientux/system/skeeto_no_corpse.h"
+#include "clientux/system/skeeto_no_corpse_externs.h"
+#include "menu/pages/skeeto_local_listen_menu_externs.h"
+#include "bus/skeeto_host.h"
 
 enum class SupplyScanMenuAction : unsigned char {
 	Toggle, AdjustRadius, AdjustHold, ColorHealth, ColorAmmo, ColorThrow, ColorWeapon, ToggleSound, ToggleFx,

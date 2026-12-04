@@ -20,7 +20,7 @@ SOURCE = "src/skeeto/core/skeeto_client_runtime.cpp"
 NAMES = ("CvarPokePair", "ListenPokeFloat", "CvarPokeFloatValue")
 
 FIXTURE = r'''
-#include "skeeto_memread.h"
+#include "bus/helpers/skeeto_memread.h"
 #include <cstdio>
 #include <cstdlib>
 #include <initializer_list>

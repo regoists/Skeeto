@@ -88,7 +88,7 @@ extern "C" __declspec(dllexport) void* CreateInterface(const char* name,int*){
 '''
 
 STARTUP = r'''
-#include "skeeto_bootstrap_abi.h"
+#include "shared/skeeto_bootstrap_abi.h"
 #include <cstdio>
 #include <cstring>
 static bool Cleaned(){

@@ -1,5 +1,5 @@
 #pragma once
-#include "skeeto_bootstrap_common.h"
+#include "shared/skeeto_bootstrap_common.h"
 #include <atomic>
 #include <cmath>
 // Fixed Windows/x86 document, independent of the ESC layout. Worker-only disk

@@ -1,5 +1,5 @@
-#include "skeeto_elim_persist.h"
-#include "skeeto_runtime.h"
+#include "platform/skeeto_elim_persist.h"
+#include "shared/skeeto_runtime.h"
 
 #include <Windows.h>
 #include <cstdio>

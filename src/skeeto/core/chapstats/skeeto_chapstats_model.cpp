@@ -1,5 +1,5 @@
-#include "skeeto_chapstats_model.h"
-#include "skeeto_damage_events.h"
+#include "chapstats/skeeto_chapstats_model.h"
+#include "clientux/combat/skeeto_damage_events.h"
 
 #include <cstring>
 #include <cwchar>

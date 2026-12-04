@@ -1,8 +1,8 @@
-#include "skeeto_team_world_hud_settings.h"
-#include "skeeto_hud.h"
-#include "skeeto_host.h"
-#include "skeeto_proxy_bridge.h"
-#include "skeeto_settings_registry.h"
+#include "settings/skeeto_team_world_hud_settings.h"
+#include "hud/satellite/skeeto_hud.h"
+#include "bus/skeeto_host.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "settings/skeeto_settings_registry.h"
 
 extern bool g_optTeamWorldNames;
 extern bool g_optNativeWorldNames;

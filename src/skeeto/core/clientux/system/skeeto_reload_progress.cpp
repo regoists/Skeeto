@@ -1,6 +1,6 @@
-#include "skeeto_reload_progress.h"
-#include "skeeto_host.h"
-#include "skeeto_engine_helpers.h"
+#include "clientux/system/skeeto_reload_progress.h"
+#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
 extern int g_offNextPrimaryAttack;
 extern int g_offInReload;
 extern int g_offActiveWeapon;

@@ -1,5 +1,5 @@
 #pragma once
-#include "radar_abi.h"
+#include "navigation/skeeto_navigation/supply_radar/radar_abi.h"
 // Source Vertex_t consists of two Vector2D fields. Retail Surface031 consumes
 // four consecutive floats at offsets 0/4 (position), 8/12 (UV), stride 16.
 struct SurfaceVertex {float x,y,u,v;};

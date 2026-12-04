@@ -1,7 +1,7 @@
-#include "skeeto_skcmd_decls.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_hold_to_fire.h"
-#include "skeeto_viewmodel_runtime.h"
+#include "bus/commands/skeeto_skcmd_decls.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "clientux/system/skeeto_hold_to_fire.h"
+#include "view/skeeto_viewmodel_runtime.h"
 #include <cstdio>
 #include <cstring>
 

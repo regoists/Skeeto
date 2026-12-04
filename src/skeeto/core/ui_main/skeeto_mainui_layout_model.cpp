@@ -1,7 +1,7 @@
-#include "skeeto_mainui_layout_types.h"
+#include "ui_main/skeeto_mainui_layout_types.h"
 
-#include "skeeto_mainui_services.h"
-#include "skeeto_ui_text.h"
+#include "ui_main/skeeto_mainui_services.h"
+#include "shared/skeeto_ui_text.h"
 
 #include <Windows.h>
 #include <cctype>

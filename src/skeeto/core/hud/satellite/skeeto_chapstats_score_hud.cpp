@@ -1,15 +1,15 @@
-#include "skeeto_chapstats_score_hud.h"
+#include "hud/satellite/skeeto_chapstats_score_hud.h"
 
-#include "skeeto_surf_helpers.h"
-#include "skeeto_chapstats_event_state.h"
-#include "skeeto_chapstats_events.h"
-#include "skeeto_chapstats_events_host.h"
-#include "skeeto_chapstats_panel.h"
-#include "skeeto_chapstats_settings.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_killfeed_mod_externs.h"
-#include "skeeto_killfeed_types.h"
-#include "skeeto_menu_pages.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "chapstats/skeeto_chapstats_event_state.h"
+#include "chapstats/skeeto_chapstats_events.h"
+#include "chapstats/skeeto_chapstats_events_host.h"
+#include "chapstats/skeeto_chapstats_panel.h"
+#include "settings/skeeto_chapstats_settings.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "killfeed/skeeto_killfeed_mod_externs.h"
+#include "killfeed/skeeto_killfeed_types.h"
+#include "menu/shell/skeeto_menu_pages.h"
 
 #include <algorithm>
 #include <cwchar>

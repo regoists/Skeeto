@@ -159,7 +159,7 @@ void HomeInput(int digit) {
 #include <atomic>
 #include <cstdio>
 #include <cstring>
-#include "skeeto_navigation.h"
+#include "navigation/skeeto_navigation.h"
 #ifndef _WIN32
 #include <strings.h>
 #define _strnicmp strncasecmp

@@ -84,7 +84,7 @@ class ViewmodelPose(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         codec = locate("skeeto_viewmodel_profile_codec.cpp")
-        production = '#include "skeeto_skviewmodel.h"\n#include "skeeto_viewmodel_profile_codec.h"\n'
+        production = '#include "view/skeeto_skviewmodel.h"\n#include "view/skeeto_viewmodel_profile_codec.h"\n'
         cls.temp = tempfile.TemporaryDirectory(prefix="skeeto-viewmodel-")
         out = Path(cls.temp.name)
         cpp = out / "test.cpp"

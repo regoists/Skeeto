@@ -1,5 +1,5 @@
 #pragma once
-#include "offline_counters.h"
+#include "navigation/skeeto_navigation/supply_radar/offline_counters.h"
 // Metadata only: current entity and class are resolved by Inspect every time.
 // RecvTables are immutable for the profiled client build and reset on map change;
 // a changed class, table, or name pointer creates a fresh descriptor. No cached

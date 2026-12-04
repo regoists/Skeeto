@@ -1,8 +1,8 @@
-﻿#include "skeeto_ammo_map_hud_runtime.h"
+#include "hud/world/skeeto_ammo_map_hud_runtime.h"
 
-#include "skeeto_hud.h"
-#include "skeeto_surf_helpers.h"
-#include "skeeto_overlay_frame.h"
+#include "hud/satellite/skeeto_hud.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "hud/ammo/skeeto_overlay_frame.h"
 
 #include <cstdio>
 

@@ -15,8 +15,8 @@
 #include <cstddef>
 #include <cerrno>
 #include <objbase.h>
-#include "skeeto_mainui_services.h"
-#include "skeeto_mainui_report.h"
+#include "ui_main/skeeto_mainui_services.h"
+#include "ui_main/skeeto_mainui_report.h"
 
 char g_mainUiAvatarUri[kMainUiAvatarUriChars];
 

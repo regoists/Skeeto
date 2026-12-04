@@ -1,5 +1,5 @@
 #pragma once
-#include "skeeto_nativeui_config.h"
+#include "nativeui/skeeto_nativeui_config.h"
 #include <Windows.h>
 #include <atomic>
 #include <cstdio>

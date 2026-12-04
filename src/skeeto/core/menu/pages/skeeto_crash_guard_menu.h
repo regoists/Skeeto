@@ -1,18 +1,18 @@
 #pragma once
-#include "skeeto_menu_page.h"
-#include "skeeto_proxy_bridge.h"
-#include "skeeto_surf_helpers.h"
-#include "skeeto_ui_text.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "shared/skeeto_ui_text.h"
 #include "skeeto_version.generated.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
-#include "skeeto_menu_pages.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #endif
 #include <Windows.h>
 
-#include "skeeto_client_convenience_menu.h"
-#include "skeeto_crash_guard_menu_externs.h"
-#include "skeeto_cache_offload.h"
-#include "skeeto_hub_menu_externs.h"
+#include "menu/pages/skeeto_client_convenience_menu.h"
+#include "menu/pages/skeeto_crash_guard_menu_externs.h"
+#include "platform/skeeto_cache_offload.h"
+#include "bus/skeeto_hub_menu_externs.h"
 #include <atomic>
 
 extern std::atomic_bool g_cacheOffloadReportRequested;

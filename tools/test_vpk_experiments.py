@@ -4,7 +4,7 @@ import test_fast_load as native
 native.FIXTURE=r'''
 #define NOMINMAX
 #define _CRT_SECURE_NO_WARNINGS
-#include "skeeto_vpk_experiments.h"
+#include "shared/skeeto_vpk_experiments.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>

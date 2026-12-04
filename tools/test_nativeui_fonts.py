@@ -22,7 +22,7 @@ def function(source, name):
 def main():
     runtime = (CORE / "skeeto_nativeui_runtime.cpp").read_text(encoding="utf-8")
     code = r'''
-#include "skeeto_nativeui_config.h"
+#include "nativeui/skeeto_nativeui_config.h"
 #include <cassert>
 #include <cstring>
 #undef __thiscall

@@ -1,4 +1,4 @@
-#include "../src/skeeto/core/skeeto_ui_text.h"
+#include "shared/skeeto_ui_text.h"
 #include <cassert>
 #include <cwchar>
 #include <cstring>

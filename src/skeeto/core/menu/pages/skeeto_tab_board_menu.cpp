@@ -1,13 +1,13 @@
-#include "skeeto_tab_board_menu.h"
-#include "skeeto_chapstats_lifecycle.h"
-#include "skeeto_chapstats_score_config.h"
-#include "skeeto_chapstats_display.h"
-#include "skeeto_chapstats_model.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_hub_menu_externs.h"
-#include "skeeto_panel_draw.h"
-#include "skeeto_tab_board_menu_externs.h"
+#include "menu/pages/skeeto_tab_board_menu.h"
+#include "chapstats/skeeto_chapstats_lifecycle.h"
+#include "chapstats/skeeto_chapstats_score_config.h"
+#include "chapstats/skeeto_chapstats_display.h"
+#include "chapstats/skeeto_chapstats_model.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "bus/skeeto_hub_menu_externs.h"
+#include "tab/skeeto_panel_draw.h"
+#include "menu/pages/skeeto_tab_board_menu_externs.h"
 
 bool TabBoardHubMenuAdjust(int direction) {
 	if (g_menuPage == kMenuPageTabBoard) {

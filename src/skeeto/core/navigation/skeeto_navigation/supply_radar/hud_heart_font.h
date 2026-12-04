@@ -1,5 +1,5 @@
 #pragma once
-#include "radar_abi.h"
+#include "navigation/skeeto_navigation/supply_radar/radar_abi.h"
 // Original font decoded from the user-supplied HUD VFONT.
 namespace hud_heart_font {
 static const unsigned char data[]={

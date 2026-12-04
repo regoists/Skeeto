@@ -1,9 +1,9 @@
 #pragma once
-#include "skeeto_memread.h"
+#include "bus/helpers/skeeto_memread.h"
 // Existing mission parser bounds token copies before its CRT string operations.
 #pragma warning(push)
 #pragma warning(disable:4996)
-#include "skeeto_mission.h"
+#include "shared/skeeto_mission.h"
 #pragma warning(pop)
 #include <cstdint>
 #include <cstdio>

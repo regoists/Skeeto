@@ -1,10 +1,10 @@
-#include "skeeto_silent_si.h"
-#include "skeeto_silent_si_bus_externs.h"
-#include "skeeto_memread.h"
-#include "skeeto_host.h"
-#include "skeeto_hud.h"
-#include "skeeto_surf_helpers.h"
-#include "skeeto_engine_helpers.h"
+#include "clientux/listen/skeeto_silent_si.h"
+#include "clientux/listen/skeeto_silent_si_bus_externs.h"
+#include "bus/helpers/skeeto_memread.h"
+#include "bus/skeeto_host.h"
+#include "hud/satellite/skeeto_hud.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
 #include <cstdio>
 #include <cstring>
 

@@ -1,6 +1,6 @@
-#include "skeeto_ui_text.h"
-#include "skeeto_workshop.h"
-#include "skeeto_runtime.h"
+#include "shared/skeeto_ui_text.h"
+#include "platform/skeeto_workshop.h"
+#include "shared/skeeto_runtime.h"
 #include "skeeto_version.generated.h"
 
 #include <Windows.h>

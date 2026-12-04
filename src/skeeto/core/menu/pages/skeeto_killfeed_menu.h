@@ -1,15 +1,15 @@
 #pragma once
-#include "skeeto_host.h"
-#include "skeeto_killfeed_mod.h"
-#include "skeeto_killfeed_mod_externs.h"
-#include "skeeto_menu_page.h"
+#include "bus/skeeto_host.h"
+#include "killfeed/skeeto_killfeed_mod.h"
+#include "killfeed/skeeto_killfeed_mod_externs.h"
+#include "menu/shell/skeeto_menu_page.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
-#include "skeeto_menu_pages.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #endif
-#include "skeeto_proxy_bridge.h"
-#include "skeeto_surf_helpers.h"
-#include "skeeto_ui_text.h"
-#include "skeeto_vgui_panel.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "shared/skeeto_ui_text.h"
+#include "platform/skeeto_vgui_panel.h"
 #include "skeeto_version.generated.h"
 #include <Windows.h>
 

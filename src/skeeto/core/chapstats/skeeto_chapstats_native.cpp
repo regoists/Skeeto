@@ -1,6 +1,6 @@
-#include "skeeto_chapstats_native.h"
-#include "skeeto_host.h"
-#include "skeeto_vgui_panel.h"
+#include "chapstats/skeeto_chapstats_native.h"
+#include "bus/skeeto_host.h"
+#include "platform/skeeto_vgui_panel.h"
 
 #include <cstdio>
 #include <cstring>

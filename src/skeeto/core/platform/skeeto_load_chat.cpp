@@ -1,9 +1,9 @@
-#include "skeeto_load_chat.h"
+#include "platform/skeeto_load_chat.h"
 
-#include "skeeto_fast_load_settings.h"
-#include "skeeto_host.h"
-#include "skeeto_native_chat.h"
-#include "skeeto_ui_text.h"
+#include "settings/skeeto_fast_load_settings.h"
+#include "bus/skeeto_host.h"
+#include "platform/skeeto_native_chat.h"
+#include "shared/skeeto_ui_text.h"
 
 #include <cwchar>
 

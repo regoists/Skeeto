@@ -1,11 +1,11 @@
-#include "skeeto_sound_volume_menu.h"
-#include "skeeto_hub_menu_externs.h"
-#include "skeeto_background.h"
-#include "skeeto_background_externs.h"
-#include "skeeto_clientux_settings.h"
-#include "skeeto_screenfade_externs.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
+#include "menu/pages/skeeto_sound_volume_menu.h"
+#include "bus/skeeto_hub_menu_externs.h"
+#include "platform/skeeto_background.h"
+#include "platform/skeeto_background_externs.h"
+#include "settings/skeeto_clientux_settings.h"
+#include "clientux/system/skeeto_screenfade_externs.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
 
 bool SoundVolumeMenuAdjust(int direction) {
 	if (g_menuPage != kMenuPageSoundVolume) return false;

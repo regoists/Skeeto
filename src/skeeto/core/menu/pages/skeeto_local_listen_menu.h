@@ -1,19 +1,19 @@
 #pragma once
-#include "skeeto_menu_page.h"
-#include "skeeto_proxy_bridge.h"
-#include "skeeto_surf_helpers.h"
-#include "skeeto_ui_text.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "shared/skeeto_ui_text.h"
 #include "skeeto_version.generated.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
-#include "skeeto_menu_pages.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #endif
 #include <Windows.h>
 
-#include "skeeto_listen_local_settings.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_clientux_settings.h"
-#include "skeeto_local_listen_menu_externs.h"
-#include "skeeto_hub_menu_externs.h"
+#include "settings/skeeto_listen_local_settings.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "settings/skeeto_clientux_settings.h"
+#include "menu/pages/skeeto_local_listen_menu_externs.h"
+#include "bus/skeeto_hub_menu_externs.h"
 enum class LocalCharacterHubMenuAction : unsigned char { ToggleCharChange, OpenPick };
 struct LocalCharacterHubMenuItem { LocalCharacterHubMenuAction action; };
 inline constexpr LocalCharacterHubMenuItem kLocalCharacterHubMenuItems[] = {

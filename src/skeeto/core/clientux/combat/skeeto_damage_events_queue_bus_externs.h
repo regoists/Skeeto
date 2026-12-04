@@ -1,6 +1,6 @@
 #pragma once
 
-#include "skeeto_chapstats_settings.h"
+#include "settings/skeeto_chapstats_settings.h"
 #include <Windows.h>
 #include <atomic>
 

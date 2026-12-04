@@ -1,13 +1,13 @@
-#include "skeeto_skeeto_script_menu.h"
-#include "skeeto_hub_menu_externs.h"
-#include "skeeto_last_music.h"
-#include "skeeto_screenfade.h"
-#include "skeeto_screenfade_externs.h"
-#include "skeeto_no_corpse_externs.h"
-#include "skeeto_no_corpse.h"
-#include "skeeto_script_extras_externs.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
+#include "menu/pages/skeeto_skeeto_script_menu.h"
+#include "bus/skeeto_hub_menu_externs.h"
+#include "platform/skeeto_last_music.h"
+#include "clientux/system/skeeto_screenfade.h"
+#include "clientux/system/skeeto_screenfade_externs.h"
+#include "clientux/system/skeeto_no_corpse_externs.h"
+#include "clientux/system/skeeto_no_corpse.h"
+#include "clientux/system/skeeto_script_extras_externs.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
 
 bool SkeetoScriptHubMenuKey(int digit) {
 	if (g_menuPage != kMenuPageSkeetoScript) return false;

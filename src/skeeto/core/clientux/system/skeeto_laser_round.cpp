@@ -1,12 +1,12 @@
-#include "skeeto_laser_round.h"
+#include "clientux/system/skeeto_laser_round.h"
 
-#include "skeeto_engine_helpers.h"
-#include "skeeto_settings_registry.h"
-#include "skeeto_host.h"
-#include "skeeto_memread.h"
-#include "skeeto_recv_proxy.h"
-#include "skeeto_render_effects.h"
-#include "skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "settings/skeeto_settings_registry.h"
+#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_memread.h"
+#include "shared/skeeto_recv_proxy.h"
+#include "shared/skeeto_render_effects.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
 
 #include <cstring>
 #include <intrin.h>

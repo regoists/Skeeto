@@ -1,5 +1,5 @@
 #pragma once
-#include "surface_abi.h"
+#include "navigation/skeeto_navigation/supply_radar/surface_abi.h"
 // Serial entity identity for the live display cache; no audio dependency.
 inline bool EntityIdentityABI(void* entities){
     auto base=(unsigned char*)GetModuleHandleW(L"client.dll");

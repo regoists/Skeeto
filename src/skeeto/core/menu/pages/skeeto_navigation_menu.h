@@ -1,15 +1,15 @@
 #pragma once
-#include "skeeto_menu_page.h"
-#include "skeeto_navigation.h"
-#include "skeeto_proxy_bridge.h"
-#include "skeeto_surf_helpers.h"
-#include "skeeto_ui_text.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "navigation/skeeto_navigation.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "shared/skeeto_ui_text.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
-#include "skeeto_menu_pages.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #endif
 #include <Windows.h>
 
-#include "skeeto_route_progress_hud_externs.h"
+#include "hud/world/skeeto_route_progress_hud_externs.h"
 
 static const UiTextEntry kNavUiLabels[] = {
 	{UiId::NavLabel0, L"小地图显示"},

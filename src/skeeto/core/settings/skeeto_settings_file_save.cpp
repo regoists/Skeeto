@@ -1,6 +1,6 @@
-#include "skeeto_settings_file_save.h"
+#include "settings/skeeto_settings_file_save.h"
 
-#include "skeeto_runtime.h"
+#include "shared/skeeto_runtime.h"
 
 #include <cstring>
 #include <memory>

@@ -1,11 +1,11 @@
-#include "skeeto_mainui_sliders.h"
+#include "ui_main/skeeto_mainui_sliders.h"
 
-#include "skeeto_background.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_fcvar_bits.h"
-#include "skeeto_mainui_editor_host.h"
-#include "skeeto_mainui_layout.h"
-#include "skeeto_surf_helpers.h"
+#include "platform/skeeto_background.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "shared/skeeto_fcvar_bits.h"
+#include "ui_main/skeeto_mainui_editor_host.h"
+#include "ui_main/skeeto_mainui_layout.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
 
 #include <cmath>
 #include <float.h>

@@ -1,15 +1,15 @@
-#include "skeeto_viewmodel_runtime.h"
-#include "skeeto_menu_pages.h"
+#include "view/skeeto_viewmodel_runtime.h"
+#include "menu/shell/skeeto_menu_pages.h"
 
-#include "skeeto_proxy_bridge.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_memread.h"
-#include "skeeto_skviewmodel.h"
-#include "skeeto_ui_text.h"
-#include "skeeto_viewmodel_io.h"
-#include "skeeto_viewmodel_settings.h"
-#include "skeeto_tps_aim_externs.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_memread.h"
+#include "view/skeeto_skviewmodel.h"
+#include "shared/skeeto_ui_text.h"
+#include "view/skeeto_viewmodel_io.h"
+#include "settings/skeeto_viewmodel_settings.h"
+#include "view/skeeto_tps_aim_externs.h"
 
 #include <Windows.h>
 #include <atomic>

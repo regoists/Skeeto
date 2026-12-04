@@ -1,11 +1,11 @@
 #pragma once
-#include "skeeto_local_listen_menu.h"
-#include "skeeto_client_feature_menu.h"
-#include "skeeto_clientux_settings.h"
-#include "skeeto_no_corpse.h"
-#include "skeeto_spotlight.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
+#include "menu/pages/skeeto_local_listen_menu.h"
+#include "menu/pages/skeeto_client_feature_menu.h"
+#include "settings/skeeto_clientux_settings.h"
+#include "clientux/system/skeeto_no_corpse.h"
+#include "clientux/system/skeeto_spotlight.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
 
 bool VisualClientMenuKey(int digit);
 

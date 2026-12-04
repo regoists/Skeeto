@@ -12,7 +12,7 @@ def main():
 #include <vector>
 #include <Windows.h>
 #include <cwchar>
-#include "skeeto_mission.h"
+#include "shared/skeeto_mission.h"
 using namespace skmission;
 void require(bool b,const char* text){if(!b){puts(text);exit(1);}}
 struct DlcGameGlobScan { size_t at=0; };

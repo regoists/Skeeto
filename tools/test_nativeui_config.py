@@ -44,9 +44,9 @@ def main():
         coverage += f"assert({len(visible)} <= 27);\n"
     step = definition(menu, "NativeUiMenuStep")
     source = r'''
-#include "skeeto_nativeui_config.h"
+#include "nativeui/skeeto_nativeui_config.h"
 #include <cassert>
-#include "skeeto_nativeui_settings.h"
+#include "settings/skeeto_nativeui_settings.h"
 struct NativeUiMenuItem {sknativeui::Field field;};
 static int g_nativeUiMenuSelection[2]{},g_menuPage=0,g_menuSub=2;
 static constexpr int kMenuPageChatUiPosition=133;

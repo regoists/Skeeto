@@ -1,14 +1,14 @@
-#include "skeeto_nativeui_settings.h"
+#include "settings/skeeto_nativeui_settings.h"
 
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_memread.h"
-#include "skeeto_surf_helpers.h"
-#include "skeeto_vgui_panel.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_memread.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "platform/skeeto_vgui_panel.h"
 #include <cstring>
 #include <intrin.h>
 
-#include "skeeto_native_chat.h"
+#include "platform/skeeto_native_chat.h"
 
 // Native VGUI appearance only. No hooks, message interception or replacement UI.
 // All object access happens on EnginePaint. Disabled: one atomic mask check.

@@ -1,6 +1,6 @@
-#include "skeeto_overlay_render.h"
+#include "hud/ammo/skeeto_overlay_render.h"
 
-#include "skeeto_overlay_hud_settings.h"
+#include "settings/skeeto_overlay_hud_settings.h"
 
 #include <gdiplus.h>
 #include <cmath>

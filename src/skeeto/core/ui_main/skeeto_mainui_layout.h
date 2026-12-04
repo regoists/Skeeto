@@ -1,6 +1,6 @@
 #pragma once
 
-#include "skeeto_mainui_layout_types.h"
+#include "ui_main/skeeto_mainui_layout_types.h"
 
 struct MainUiAppliedLayout {
 	MainUiLayoutSlot slots[kMainUiLayoutMax]{};

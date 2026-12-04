@@ -6,7 +6,7 @@
 #include <cstdlib>
 #include <cerrno>
 #include <climits>
-#include "skeeto_menu_params.h"
+#include "menu/shell/skeeto_menu_params.h"
 
 // Independent bounded document. Children use the flyout content rectangle;
 // parent indices are remapped by every operation that changes array order.

@@ -1,7 +1,7 @@
-#include "skeeto_chapstats_score_config.h"
+#include "chapstats/skeeto_chapstats_score_config.h"
 
-#include "skeeto_chapstats_model.h"
-#include "skeeto_runtime.h"
+#include "chapstats/skeeto_chapstats_model.h"
+#include "shared/skeeto_runtime.h"
 
 #include <cstdio>
 

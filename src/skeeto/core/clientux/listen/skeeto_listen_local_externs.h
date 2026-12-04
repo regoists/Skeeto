@@ -3,7 +3,7 @@
 // Bus-owned deps for listen_local runtime TU.
 #include <Windows.h>
 #include <atomic>
-#include "skeeto_listen_local_settings.h"
+#include "settings/skeeto_listen_local_settings.h"
 
 extern void* g_engine;
 extern void* g_cvar;

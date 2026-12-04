@@ -9,9 +9,9 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "src/skeeto/core"
 SOURCE = r'''
-#include "skeeto_chapstats_native.h"
-#include "skeeto_host.h"
-#include "skeeto_vgui_panel.h"
+#include "chapstats/skeeto_chapstats_native.h"
+#include "bus/skeeto_host.h"
+#include "platform/skeeto_vgui_panel.h"
 
 #include <cassert>
 
@@ -73,7 +73,7 @@ void HudVguiSetVisible(unsigned int panel, bool visible) {
 
 #define GetTickCount FixtureTickCount
 static DWORD FixtureTickCount() { return now; }
-#include "skeeto_chapstats_native.cpp"
+#include "chapstats/skeeto_chapstats_native.cpp"
 #undef GetTickCount
 
 int main() {

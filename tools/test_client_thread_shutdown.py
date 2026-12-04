@@ -21,14 +21,14 @@ static BOOL WINAPI RejectLayerUpdate(HWND, HDC, POINT*, SIZE*, HDC, POINT*, COLO
 }
 #define GetForegroundWindow TestForegroundWindow
 #define UpdateLayeredWindow RejectLayerUpdate
-#include "skeeto_overlay_window.cpp"
+#include "hud/ammo/skeeto_overlay_window.cpp"
 #undef GetForegroundWindow
 #undef UpdateLayeredWindow
-#include "skeeto_runtime.h"
+#include "shared/skeeto_runtime.h"
 #include <cassert>
 
 #ifdef SKEETO_TEST_XHAIR_WINDOW
-#include "skeeto_xhair_window.h"
+#include "view/skeeto_xhair_window.h"
 #include <gdiplus.h>
 
 HWND g_gameHwnd = nullptr;

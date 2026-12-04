@@ -7,7 +7,7 @@ import tempfile
 
 ROOT=Path(__file__).resolve().parents[1]
 HOST=r'''
-#include "skeeto_plugins.h"
+#include "platform/skeeto_plugins.h"
 #include <atomic>
 #include <cassert>
 #include <cwchar>

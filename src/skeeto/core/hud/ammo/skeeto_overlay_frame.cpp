@@ -1,5 +1,5 @@
-#include "skeeto_overlay_frame.h"
-#include "skeeto_overlay_hud_settings.h"
+#include "hud/ammo/skeeto_overlay_frame.h"
+#include "settings/skeeto_overlay_hud_settings.h"
 
 #include <Windows.h>
 

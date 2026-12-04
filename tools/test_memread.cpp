@@ -1,6 +1,6 @@
-﻿// Offline checks for src/skeeto/core/skeeto_memread.h (MSVC x86).
+// Offline checks for src/skeeto/core/skeeto_memread.h (MSVC x86).
 // Also reproduces the P0 mechanism: VirtualQuery cost grows with region size.
-#include "../src/skeeto/core/skeeto_memread.h"
+#include "bus/helpers/skeeto_memread.h"
 #include <cstdio>
 #include <cstdlib>
 

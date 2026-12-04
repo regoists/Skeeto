@@ -1,10 +1,10 @@
 #pragma once
 
-#include "skeeto_listen_local_settings.h"
-#include "skeeto_client_visual_settings.h"
-#include "skeeto_host.h"
-#include "skeeto_menu_pages.h"
-#include "skeeto_proxy_bridge.h"
+#include "settings/skeeto_listen_local_settings.h"
+#include "settings/skeeto_client_visual_settings.h"
+#include "bus/skeeto_host.h"
+#include "menu/shell/skeeto_menu_pages.h"
+#include "bus/skeeto_proxy_bridge.h"
 #include <Windows.h>
 #include <atomic>
 

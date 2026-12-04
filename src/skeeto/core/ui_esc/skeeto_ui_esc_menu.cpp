@@ -1,6 +1,6 @@
-#include "skeeto_ui_esc_menu.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
+#include "ui_esc/skeeto_ui_esc_menu.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
 
 bool EscUiSetupMenuKey(int digit) {
 	if (g_menuPage != kMenuPageEscMenuUi) return false;

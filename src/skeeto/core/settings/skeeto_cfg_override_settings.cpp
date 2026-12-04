@@ -1,6 +1,6 @@
-#include "skeeto_cfg_override_settings.h"
-#include "skeeto_cfg_override_externs.h"
-#include "skeeto_settings_registry.h"
+#include "settings/skeeto_cfg_override_settings.h"
+#include "clientux/system/skeeto_cfg_override_externs.h"
+#include "settings/skeeto_settings_registry.h"
 
 #include <cstdio>
 #include <cstring>

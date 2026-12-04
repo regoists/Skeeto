@@ -1,6 +1,6 @@
-#include "skeeto_background_settings.h"
-#include "skeeto_background_externs.h"
-#include "skeeto_settings_registry.h"
+#include "settings/skeeto_background_settings.h"
+#include "platform/skeeto_background_externs.h"
+#include "settings/skeeto_settings_registry.h"
 
 #include <cstdio>
 #include <cstring>

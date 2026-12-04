@@ -15,7 +15,7 @@ def main():
 #include <Windows.h>
 #include <cstdio>
 #include <cstdlib>
-#include "skeeto_memread.h"
+#include "bus/helpers/skeeto_memread.h"
 static void* g_entlist = (void*)1;
 static void* entity = nullptr;
 static int g_offOrigin = 0, g_offViewOffset = -1, local = 1;

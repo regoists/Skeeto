@@ -25,7 +25,7 @@ static void MenuMarkDirty(){++marks;}
 static void EngClientCmd(const char*){++sounds;}
 static bool g_vmReady=true,g_vmWritable=true,g_vmIoBusy=false,g_vmDirty=false,g_vmSaveFailed=false,g_settingsDirty=false,g_vmHooked=false;
 static DWORD g_vmSaveAt=0,g_settingsSaveAt=0;
-#include "skeeto_viewmodel_settings.cpp"
+#include "settings/skeeto_viewmodel_settings.cpp"
 static int g_vmEditSlot=0,g_menuSub=0,g_menuPage=kMenuPageViewModel;
 static int g_menuPagePrev=-1,g_navMenuSel=0,g_radarMenuSel=0;
 static int MenuPageSubCount(int page){return page==kMenuPageViewModel?3:1;}
@@ -195,7 +195,7 @@ class ViewmodelMenu(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         source = locate("skeeto_viewmodel_runtime.cpp").read_text(encoding="utf-8-sig")
-        chunks = ['#include <cmath>\n#include <cstring>\n#include <cwchar>\n#include <cstdio>\n#include <cstdlib>\n#include <cstdint>\n#include <atomic>\n#include "skeeto_ui_text.h"\n#include "skeeto_viewmodel_runtime.h"\n#include "skeeto_skviewmodel.h"']
+        chunks = ['#include <cmath>\n#include <cstring>\n#include <cwchar>\n#include <cstdio>\n#include <cstdlib>\n#include <cstdint>\n#include <atomic>\n#include "shared/skeeto_ui_text.h"\n#include "view/skeeto_viewmodel_runtime.h"\n#include "view/skeeto_skviewmodel.h"']
         chunks.append(STUBS)
         chunks.append('struct ViewModelBinding g_vmBindings[2]{};')
         chunks.append(block(source, r"^static constexpr ViewModelMenuItem kViewModelMenuItems\[\]\s*=\s*\{") + ';')

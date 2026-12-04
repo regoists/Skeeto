@@ -1,7 +1,7 @@
 #pragma once
 
-#include "skeeto_host.h"
-#include "skeeto_spotlight.h"
+#include "bus/skeeto_host.h"
+#include "clientux/system/skeeto_spotlight.h"
 
 #include <cstdio>
 

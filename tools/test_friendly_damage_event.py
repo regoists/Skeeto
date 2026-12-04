@@ -10,7 +10,7 @@ from test_chapstats_pages import ROOT, block
 
 PRELUDE = r'''
 #include <cassert>
-#include "skeeto_damage_events.h"
+#include "clientux/combat/skeeto_damage_events.h"
 int EntIndexFromHandle(int h) {
     if (h == 0 || h == -1) return 0;
     const int idx = h & 0xFFF;

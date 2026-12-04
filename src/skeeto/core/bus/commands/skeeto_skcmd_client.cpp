@@ -1,7 +1,7 @@
-#include "skeeto_skcmd_helpers.h"
-#include "skeeto_skcmd_client_bus_externs.h"
-#include "skeeto_acid_outline.h"
-#include "skeeto_xhair_runtime.h"
+#include "bus/commands/skeeto_skcmd_helpers.h"
+#include "bus/commands/skeeto_skcmd_client_bus_externs.h"
+#include "clientux/scan/skeeto_acid_outline.h"
+#include "view/skeeto_xhair_runtime.h"
 #include <Windows.h>
 #include <cstdio>
 #include <cstring>

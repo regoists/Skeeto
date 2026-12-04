@@ -1,6 +1,6 @@
 // Explicit main-menu clicks only. Retail call sites supply ABI and ownership.
 #pragma once
-#include "skeeto_catalog_precache.h"
+#include "clientux/system/skeeto_catalog_precache.h"
 // Retail gameui 6A440E8A / 263000: MainMenu::OnThink sets IconAddons
 // visible iff BasePanel+0x2D0 is false (call site RVA 67DE9). BasePanel's
 // BasePanel queues update_addon_paths/mission_reload before setting that byte.

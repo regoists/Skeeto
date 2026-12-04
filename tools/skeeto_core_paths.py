@@ -6,47 +6,35 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "src/skeeto/core"
-
-DOMAIN_DIRS = (
-    "bus",
-    "settings",
-    "menu",
-    "hud",
-    "clientux",
-    "view",
-    "killfeed",
-    "tab",
-    "nativeui",
-    "ui_main",
-    "ui_esc",
-    "navigation",
-    "chapstats",
-    "platform",
-    "shared",
-)
+PLUGIN_SDK_INCLUDE = ROOT / "src/skeeto/plugin_sdk/include"
 
 
 @lru_cache(maxsize=None)
 def locate(name: str) -> Path:
-    """Return the path to a core source/header by basename."""
+    """Return the path to a core source/header by basename or core-relative path."""
+    normalized = name.replace("\\", "/")
+    if "/" in normalized:
+        direct = CORE / normalized
+        if direct.is_file():
+            return direct
     direct = CORE / name
     if direct.is_file():
         return direct
-    for domain in DOMAIN_DIRS:
-        dom = CORE / domain
-        direct = dom / name
-        if direct.is_file():
-            return direct
-        if dom.is_dir():
-            for sub in dom.iterdir():
-                if sub.is_dir():
-                    nested = sub / name
-                    if nested.is_file():
-                        return nested
     matches = sorted(CORE.rglob(name))
+    if len(matches) > 1:
+        raise FileNotFoundError(f"ambiguous core basename {name!r}: {[m.relative_to(CORE).as_posix() for m in matches]}")
     if matches:
         return matches[0]
     return direct
+
+
+@lru_cache(maxsize=None)
+def core_include_path(name: str) -> str:
+    """Include string relative to the `core` MSBuild root (for fixture source)."""
+    path = locate(name)
+    if path.is_file():
+        return path.relative_to(CORE).as_posix()
+    return name.replace("\\", "/")
 
 
 CLIENT_RUNTIME = locate("skeeto_client_runtime.cpp")
@@ -55,20 +43,11 @@ MEMREAD = locate("skeeto_memread.h")
 
 
 def core_include_dirs() -> list[Path]:
-    dirs: list[Path] = [CORE]
-    for domain in DOMAIN_DIRS:
-        dom = CORE / domain
-        if not dom.is_dir():
-            continue
-        dirs.append(dom)
-        for sub in sorted(dom.iterdir()):
-            if sub.is_dir():
-                dirs.append(sub)
-    return dirs
+    return [CORE]
 
 
 def msvc_core_include_args() -> str:
-    return " ".join(f'/I"{path}"' for path in core_include_dirs())
+    return f'/I"{CORE}"'
 
 
 def rel_core_path(path: Path) -> str:

@@ -1,6 +1,6 @@
 #pragma once
 // Port of L4D2-Visual-Effects view_compat + free_camera_body_policy.
-#include "skeeto_fpb_dynamic.h"
+#include "view/skeeto_fpb_dynamic.h"
 #include <cstdint>
 #include <optional>
 

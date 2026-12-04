@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 CPP = r"""
-#include "skeeto_bootstrap_common.h"
+#include "shared/skeeto_bootstrap_common.h"
 #include <tlhelp32.h>
 static unsigned CoreCount() {
     unsigned count=0;

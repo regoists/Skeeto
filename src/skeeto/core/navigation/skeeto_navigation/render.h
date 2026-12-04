@@ -1,7 +1,7 @@
 #pragma once
-#include "nav.h"
-#include "guidance.h"
-#include "items.h"
+#include "navigation/skeeto_navigation/nav.h"
+#include "navigation/skeeto_navigation/guidance.h"
+#include "navigation/skeeto_navigation/items.h"
 namespace minimap {
 constexpr int Pixels=320;
 struct Point {float x,y;};

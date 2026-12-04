@@ -1,9 +1,9 @@
-#include "skeeto_supply_scan_menu.h"
-#include "skeeto_client_perf_types.h"
-#include "skeeto_no_corpse_externs.h"
-#include "skeeto_proxy_bridge.h"
-#include "skeeto_hud.h"
-#include "skeeto_engine_helpers.h"
+#include "menu/pages/skeeto_supply_scan_menu.h"
+#include "shared/skeeto_client_perf_types.h"
+#include "clientux/system/skeeto_no_corpse_externs.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "hud/satellite/skeeto_hud.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
 
 static int CycleWrapDir(int v, int lo, int hi, int dir) {
 	if (hi < lo) return v;

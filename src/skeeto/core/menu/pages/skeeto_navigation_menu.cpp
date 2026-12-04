@@ -1,8 +1,8 @@
-#include "skeeto_navigation_menu.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_interact_scan_menu.h"
-#include "skeeto_route_progress_hud_externs.h"
+#include "menu/pages/skeeto_navigation_menu.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "menu/pages/skeeto_interact_scan_menu.h"
+#include "hud/world/skeeto_route_progress_hud_externs.h"
 
 int g_navMenuSel = 0;
 

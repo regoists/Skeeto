@@ -45,7 +45,7 @@ static void TeamHudReadGunAmmo(void*,int index,int,int* clip,int* reserve){
  if(index==100){++primaryReads;*clip=30;if(reserve)*reserve=180;}
  else {++secondaryReads;*clip=15;}
 }
-#include "skeeto_chapstats_settings.h"
+#include "settings/skeeto_chapstats_settings.h"
 ChapStatsSettings g_chapStatsSettings{true};
 static bool g_optTabBoard=true,g_tabBoardShow=false,g_csHeld=false;
 static bool ChapStatsHeld(){return g_csHeld;}

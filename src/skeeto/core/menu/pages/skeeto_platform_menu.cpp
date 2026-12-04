@@ -1,5 +1,5 @@
-#include "skeeto_platform_menu.h"
-#include "skeeto_proxy_bridge.h"
+#include "menu/pages/skeeto_platform_menu.h"
+#include "bus/skeeto_proxy_bridge.h"
 
 bool PlatformMenuKey(int digit) {
 	if (g_menuPage == kMenuPageBackItems) {

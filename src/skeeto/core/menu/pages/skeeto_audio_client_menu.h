@@ -1,10 +1,10 @@
 #pragma once
-#include "skeeto_local_listen_menu.h"
-#include "skeeto_dsp_lock.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_hub_menu_externs.h"
-#include "skeeto_screenfade_externs.h"
+#include "menu/pages/skeeto_local_listen_menu.h"
+#include "clientux/system/skeeto_dsp_lock.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "bus/skeeto_hub_menu_externs.h"
+#include "clientux/system/skeeto_screenfade_externs.h"
 
 bool AudioClientMenuKey(int digit);
 bool AudioClientMenuAdjust(int direction);

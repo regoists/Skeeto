@@ -3,7 +3,7 @@
 // camera-relative XYZ offset on a temporary Studio DrawModel bone copy.
 // Does not hook BuildTransformations, write entity bone cache, change collision,
 // networking, or the weapon viewmodel.
-#include "skeeto_memread.h"
+#include "bus/helpers/skeeto_memread.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>

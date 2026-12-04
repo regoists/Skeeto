@@ -1,6 +1,6 @@
 #pragma once
 
-#include "skeeto_host.h"
+#include "bus/skeeto_host.h"
 
 constexpr int kElimLineCount = 8;
 constexpr int kElimShowAll = 255;

@@ -1,5 +1,5 @@
-#include "skeeto_plugins_menu.h"
-#include "skeeto_host.h"
+#include "menu/pages/skeeto_plugins_menu.h"
+#include "bus/skeeto_host.h"
 
 unsigned g_pluginMenuSlot = 0;
 unsigned g_pluginMenuDepth = 0;

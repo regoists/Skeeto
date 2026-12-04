@@ -1,5 +1,5 @@
 #pragma once
-#include "radar_abi.h"
+#include "navigation/skeeto_navigation/supply_radar/radar_abi.h"
 
 // BSP evidence only: a checkpoint door must be uniquely associated with a
 // touch-enabled forward chapter transition. Never choose the nearest door to

@@ -3,7 +3,7 @@ import test_fast_load as native
 
 native.FIXTURE = r'''
 #define NOMINMAX
-#include "skeeto_memread.h"
+#include "bus/helpers/skeeto_memread.h"
 #include <psapi.h>
 static void* failProtectSite=nullptr;
 static HMODULE fixtureClient=nullptr,fixtureServer=nullptr;
@@ -17,7 +17,7 @@ static HMODULE WINAPI FixtureModule(const char* name) {
 }
 #define VirtualProtect FixtureProtect
 #define GetModuleHandleA FixtureModule
-#include "skeeto_fast_load.h"
+#include "shared/skeeto_fast_load.h"
 #undef GetModuleHandleA
 #undef VirtualProtect
 #include <cstdio>

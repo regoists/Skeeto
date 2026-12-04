@@ -1,13 +1,13 @@
 #pragma once
-#include "skeeto_hold_to_fire.h"
-#include "skeeto_hold_to_fire_externs.h"
-#include "skeeto_menu_page.h"
+#include "clientux/system/skeeto_hold_to_fire.h"
+#include "clientux/system/skeeto_hold_to_fire_externs.h"
+#include "menu/shell/skeeto_menu_page.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
-#include "skeeto_menu_pages.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #endif
-#include "skeeto_proxy_bridge.h"
-#include "skeeto_surf_helpers.h"
-#include "skeeto_ui_text.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "shared/skeeto_ui_text.h"
 #include "skeeto_version.generated.h"
 #include <Windows.h>
 

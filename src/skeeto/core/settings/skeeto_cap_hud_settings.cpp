@@ -1,7 +1,7 @@
-#include "skeeto_cap_hud_settings.h"
-#include "skeeto_host.h"
-#include "skeeto_settings_registry.h"
-#include "skeeto_xhair_palette.h"
+#include "settings/skeeto_cap_hud_settings.h"
+#include "bus/skeeto_host.h"
+#include "settings/skeeto_settings_registry.h"
+#include "view/skeeto_xhair_palette.h"
 
 #include <cstdio>
 

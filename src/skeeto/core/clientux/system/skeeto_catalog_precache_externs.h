@@ -1,5 +1,5 @@
 #pragma once
-#include "skeeto_hit_feedback.h"
+#include "clientux/combat/skeeto_hit_feedback.h"
 #include <Windows.h>
 #include <atomic>
 

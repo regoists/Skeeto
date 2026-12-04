@@ -1,5 +1,5 @@
 #pragma once
-#include "settings.h"
+#include "navigation/skeeto_navigation/supply_radar/settings.h"
 
 // Per-item card placement and keyboard editing. Placement follows SupplyRadar
 // 1.3.6 (coordinates relative to the nominal cell, so text growth never moves

@@ -1,7 +1,7 @@
-#include "skeeto_skcmd_helpers.h"
-#include "skeeto_skcmd_cfg_bus_externs.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_settings_file_save.h"
+#include "bus/commands/skeeto_skcmd_helpers.h"
+#include "bus/commands/skeeto_skcmd_cfg_bus_externs.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "settings/skeeto_settings_file_save.h"
 #include <cstdio>
 #include <cstring>
 

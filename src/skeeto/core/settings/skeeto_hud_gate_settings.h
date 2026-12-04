@@ -1,7 +1,7 @@
 #pragma once
 
-#include "skeeto_host.h"
-#include "skeeto_hud.h"
+#include "bus/skeeto_host.h"
+#include "hud/satellite/skeeto_hud.h"
 
 extern bool g_optHudResolutionScale;
 

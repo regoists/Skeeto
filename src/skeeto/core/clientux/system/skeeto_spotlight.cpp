@@ -1,7 +1,7 @@
-#include "skeeto_host.h"
-#include "skeeto_spotlight.h"
-#include "skeeto_trace_types.h"
-#include "skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "clientux/system/skeeto_spotlight.h"
+#include "shared/skeeto_trace_types.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
 #include <atomic>
 
 float SpotlightClampedOffset(const float* eye);

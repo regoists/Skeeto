@@ -1,10 +1,10 @@
-#include "skeeto_dsp_lock.h"
-#include "skeeto_proxy_bridge.h"
-#include "skeeto_settings_registry.h"
-#include "skeeto_host.h"
-#include "skeeto_memread.h"
-#include "skeeto_runtime.h"
-#include "skeeto_ui_text.h"
+#include "clientux/system/skeeto_dsp_lock.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "settings/skeeto_settings_registry.h"
+#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_memread.h"
+#include "shared/skeeto_runtime.h"
+#include "shared/skeeto_ui_text.h"
 
 #include <Windows.h>
 #include <atomic>

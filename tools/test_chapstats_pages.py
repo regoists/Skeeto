@@ -37,7 +37,7 @@ static SHORT DisplayKeyState(int key) {
 }
 #define GetTickCount DisplayTickCount
 #define GetAsyncKeyState DisplayKeyState
-#include "skeeto_chapstats_display.cpp"
+#include "chapstats/skeeto_chapstats_display.cpp"
 #undef GetTickCount
 #undef GetAsyncKeyState
 """
@@ -641,20 +641,20 @@ class ChapterPages(unittest.TestCase):
     def setUpClass(cls):
         source = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
         chunks = ["#include <windows.h>\n#include <cstdint>\n#include <cstdio>\n#include <cstdlib>\n#include <cwchar>\n#include <cstring>",
-                  '#include "skeeto_ui_text.h"', '#include "skeeto_chapstats_model.h"',
-                  '#include "skeeto_chapstats_settings.h"', 'ChapStatsSettings g_chapStatsSettings{};']
-        chunks.append('#include "skeeto_chapstats_score_config.h"')
-        chunks.append('#include "skeeto_chapstats_event_state.h"')
-        chunks.append('#include "skeeto_chapstats_score_hud.h"')
-        chunks.append('#include "skeeto_chapstats_panel_assets.h"')
+                  '#include "shared/skeeto_ui_text.h"', '#include "chapstats/skeeto_chapstats_model.h"',
+                  '#include "settings/skeeto_chapstats_settings.h"', 'ChapStatsSettings g_chapStatsSettings{};']
+        chunks.append('#include "chapstats/skeeto_chapstats_score_config.h"')
+        chunks.append('#include "chapstats/skeeto_chapstats_event_state.h"')
+        chunks.append('#include "hud/satellite/skeeto_chapstats_score_hud.h"')
+        chunks.append('#include "chapstats/skeeto_chapstats_panel_assets.h"')
         chunks.extend((
-            '#include "skeeto_runtime.h"', '#include "skeeto_host.h"',
-            '#include "skeeto_menu_pages.h"', '#include "skeeto_chapstats_paint.h"',
-            '#include "skeeto_chapstats_display.h"', '#include "skeeto_surf_helpers.h"',
-            '#include "skeeto_chapstats_lifecycle.h"', '#include "skeeto_chapstats_events_host.h"',
+            '#include "shared/skeeto_runtime.h"', '#include "bus/skeeto_host.h"',
+            '#include "menu/shell/skeeto_menu_pages.h"', '#include "chapstats/skeeto_chapstats_paint.h"',
+            '#include "chapstats/skeeto_chapstats_display.h"', '#include "bus/helpers/skeeto_surf_helpers.h"',
+            '#include "chapstats/skeeto_chapstats_lifecycle.h"', '#include "chapstats/skeeto_chapstats_events_host.h"',
             '#include <string>',
         ))
-        chunks.append('#include "skeeto_chapstats_panel.cpp"')
+        chunks.append('#include "chapstats/skeeto_chapstats_panel.cpp"')
         paint = (ROOT / "src/skeeto/core/chapstats/skeeto_chapstats_paint.cpp").read_text(encoding="utf-8")
         chunks.append(block(paint, r"^static ChapStatsPageOptions ChapStatsPageSettings\(\) \{"))
         for name in ["ChapStatsScoreOf", "ChapStatsScoreTotal"]:

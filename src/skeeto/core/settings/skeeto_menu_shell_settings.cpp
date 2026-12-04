@@ -1,7 +1,7 @@
-#include "skeeto_menu_shell_settings.h"
-#include "skeeto_menu_shell_externs.h"
-#include "skeeto_settings_registry.h"
-#include "skeeto_ui_text.h"
+#include "settings/skeeto_menu_shell_settings.h"
+#include "menu/shell/skeeto_menu_shell_externs.h"
+#include "settings/skeeto_settings_registry.h"
+#include "shared/skeeto_ui_text.h"
 
 #include <cstdio>
 #include <cstring>

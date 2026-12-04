@@ -9,7 +9,7 @@ from test_chapstats_pages import ROOT, block
 
 SOURCE = r'''
 #include <cassert>
-#include "skeeto_damage_events.h"
+#include "clientux/combat/skeeto_damage_events.h"
 int main() {
     using namespace skeeto_damage;
     assert(IsFriendlyFireDamage(2, 2, 1, 2, 11));

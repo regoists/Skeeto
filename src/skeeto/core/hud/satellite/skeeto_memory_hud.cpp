@@ -1,15 +1,15 @@
-#include "skeeto_memory_hud.h"
+#include "hud/satellite/skeeto_memory_hud.h"
 
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_memory_hud_menu.h"
-#include "skeeto_memory_si_settings.h"
-#include "skeeto_menu_page.h"
-#include "skeeto_menu_pages.h"
-#include "skeeto_proxy_bridge.h"
-#include "skeeto_runtime.h"
-#include "skeeto_surf_helpers.h"
-#include "skeeto_ui_text.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "menu/pages/skeeto_memory_hud_menu.h"
+#include "settings/skeeto_memory_si_settings.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "menu/shell/skeeto_menu_pages.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "shared/skeeto_runtime.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "shared/skeeto_ui_text.h"
 
 #include <Windows.h>
 #include <Psapi.h>

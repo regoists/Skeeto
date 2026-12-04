@@ -19,8 +19,8 @@ PRELUDE = r'''
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include "skeeto_style.h"
-#include "skeeto_damage_events.h"
+#include "platform/skeeto_style.h"
+#include "clientux/combat/skeeto_damage_events.h"
 static bool g_optSiVisual = false, g_optSiSound = false;
 '''
 
@@ -49,7 +49,7 @@ static DWORD g_paintTid = 0, g_lastHitFeedbackAt = 0;
 static void* g_engine = (void*)1;
 static bool EngInGame() { return true; }
 static bool EngDrawingLoading() { return false; }
-#include "skeeto_chapstats_settings.h"
+#include "settings/skeeto_chapstats_settings.h"
 ChapStatsSettings g_chapStatsSettings{};
 static bool g_optWorldFriendlyFire = false, g_optDamageSourceHud = false;
 static bool g_optWorldFriendlyFireDmgNum = false, g_optFriendlyFireHud = false;

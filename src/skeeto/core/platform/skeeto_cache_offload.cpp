@@ -1,8 +1,8 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
-#include "skeeto_cache_offload.h"
-#include "skeeto_cache_protocol.h"
-#include "skeeto_memread.h"
+#include "platform/skeeto_cache_offload.h"
+#include "shared/skeeto_cache_protocol.h"
+#include "bus/helpers/skeeto_memread.h"
 #include <bcrypt.h>
 #include <shlobj.h>
 // Shell's RPC headers define the legacy IDL keyword as a macro.

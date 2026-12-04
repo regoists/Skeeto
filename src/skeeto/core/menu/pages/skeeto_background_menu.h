@@ -1,15 +1,15 @@
 #pragma once
-#include "skeeto_menu_page.h"
-#include "skeeto_proxy_bridge.h"
-#include "skeeto_surf_helpers.h"
-#include "skeeto_ui_text.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "shared/skeeto_ui_text.h"
 #include "skeeto_version.generated.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
-#include "skeeto_menu_pages.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #endif
 #include <Windows.h>
 
-#include "skeeto_background_settings.h"
+#include "settings/skeeto_background_settings.h"
 enum class BackgroundEngineMenuAction : unsigned char {
 	ToggleEnabled, CycleBackground, CycleFit, AdjustVolume, ToggleRandomStart, CycleMp4Advance, ReloadList,
 };

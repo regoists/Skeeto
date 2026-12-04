@@ -1,9 +1,9 @@
-#include "skeeto_xhair_engine.h"
+#include "view/skeeto_xhair_engine.h"
 
-#include "skeeto_engine_helpers.h"
-#include "skeeto_fcvar_bits.h"
-#include "skeeto_xhair_palette.h"
-#include "skeeto_xhair_style.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "shared/skeeto_fcvar_bits.h"
+#include "view/skeeto_xhair_palette.h"
+#include "view/skeeto_xhair_style.h"
 
 static int g_xhairHudMode = -1; // -1 = force re-apply engine cvars
 static DWORD g_xhairHudAt = 0;

@@ -1,9 +1,9 @@
-#include "skeeto_satellite_menu.h"
-#include "skeeto_throw_land.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_runtime.h"
-#include "skeeto_xhair_palette.h"
+#include "menu/pages/skeeto_satellite_menu.h"
+#include "clientux/system/skeeto_throw_land.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "shared/skeeto_runtime.h"
+#include "view/skeeto_xhair_palette.h"
 
 static int CycleWrapLocal(int v, int lo, int hi) {
 	if (hi <= lo) return lo;

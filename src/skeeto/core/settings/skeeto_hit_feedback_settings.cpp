@@ -1,8 +1,8 @@
-#include "skeeto_hit_feedback_settings.h"
-#include "skeeto_hit_feedback_externs.h"
-#include "skeeto_host.h"
-#include "skeeto_settings_registry.h"
-#include "skeeto_style.h"
+#include "settings/skeeto_hit_feedback_settings.h"
+#include "clientux/combat/skeeto_hit_feedback_externs.h"
+#include "bus/skeeto_host.h"
+#include "settings/skeeto_settings_registry.h"
+#include "platform/skeeto_style.h"
 
 #include <cstdio>
 #include <cstring>

@@ -1,7 +1,7 @@
 #pragma once
-#include "items.h"
-#include "layout.h"
-#include "classic_hud_style.h"
+#include "navigation/skeeto_navigation/supply_radar/items.h"
+#include "navigation/skeeto_navigation/supply_radar/layout.h"
+#include "navigation/skeeto_navigation/supply_radar/classic_hud_style.h"
 namespace b4b_hud {
 // Keep the provided VPK's groups and bottom-to-top weapon order. Reserve six
 // HUD units around each plate for the single rotating arrow. Missing weapons

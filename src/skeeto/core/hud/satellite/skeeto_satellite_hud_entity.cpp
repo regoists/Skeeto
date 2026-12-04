@@ -1,7 +1,7 @@
-#include "skeeto_satellite_hud_entity.h"
-#include "skeeto_memread.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
+#include "hud/satellite/skeeto_satellite_hud_entity.h"
+#include "bus/helpers/skeeto_memread.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
 
 int TankTargetHudTargetIndex(int rawHandle) {
 	const int index = EntIndexFromHandle(rawHandle);

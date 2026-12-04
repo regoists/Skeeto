@@ -1,7 +1,7 @@
-#include "skeeto_overlay_hud_menu.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_hub_menu_externs.h"
+#include "menu/pages/skeeto_overlay_hud_menu.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "bus/skeeto_hub_menu_externs.h"
 
 static const OverlayHudRootMenuItem kOverlayHudRootMenuItems[] = {
 	{ OverlayHudRootAction::OpenAmmoArc, kMenuPageOverlayAmmo, UiId::OverlayHudAmmoEntry, L"[1] 弹药弧 【进入设置】",

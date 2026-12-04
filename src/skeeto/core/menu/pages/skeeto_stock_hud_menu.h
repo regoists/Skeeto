@@ -1,8 +1,8 @@
 #pragma once
-#include "skeeto_interact_scan_menu.h"
-#include "skeeto_stock_hud.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
+#include "menu/pages/skeeto_interact_scan_menu.h"
+#include "hud/satellite/skeeto_stock_hud.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
 
 bool StockHudMenuKey(int digit);
 

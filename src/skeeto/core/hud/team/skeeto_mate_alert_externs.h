@@ -1,7 +1,7 @@
 #pragma once
 #include <Windows.h>
 #include <atomic>
-#include "skeeto_mate_alert.h"
+#include "hud/team/skeeto_mate_alert.h"
 
 extern bool g_optMateLastLife;
 extern bool g_optMateSave;

@@ -406,7 +406,7 @@ HMODULE g_self=nullptr;
 std::atomic_bool g_run{true};
 void Log(const char* fmt,...){va_list args;va_start(args,fmt);vprintf(fmt,args);puts("");va_end(args);}
 void SkeetoGameRoot(char* out,size_t n){strcpy_s(out,n,testRoot);}
-#include "skeeto_workshop.cpp"
+#include "platform/skeeto_workshop.cpp"
 static void Pump(){clockTick+=1000;SkeetoWorkshopUpdateWorkerPump();}
 int main(int argc,char**argv){
  if(argc!=3)return 90;strcpy_s(testRoot,argv[1]);const char* mode=argv[2];g_wsUpdateEnabled=true;

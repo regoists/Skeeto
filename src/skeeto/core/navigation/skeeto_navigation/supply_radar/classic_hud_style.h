@@ -1,6 +1,6 @@
 #pragma once
-#include "items.h"
-#include "original_hud_layout.h"
+#include "navigation/skeeto_navigation/supply_radar/items.h"
+#include "navigation/skeeto_navigation/supply_radar/original_hud_layout.h"
 namespace classic_hud {
 constexpr float DistanceFont=9.f,ArrowHalf=2.1f,PanelHeight=15.f;
 constexpr int DistanceRed=225,DistanceGreen=233,DistanceBlue=237;

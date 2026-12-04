@@ -1,8 +1,8 @@
-#include "skeeto_safe_music.h"
+#include "platform/skeeto_safe_music.h"
 
-#include "skeeto_background.h"
-#include "skeeto_proxy_bridge.h"
-#include "skeeto_settings_registry.h"
+#include "platform/skeeto_background.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "settings/skeeto_settings_registry.h"
 
 #include <cstdio>
 #include <cstring>

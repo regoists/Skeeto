@@ -1,7 +1,7 @@
-#include "skeeto_skcmd_helpers.h"
-#include "skeeto_skcmd_nav_bus_externs.h"
-#include "skeeto_navigation.h"
-#include "skeeto_supply_radar_menu.h"
+#include "bus/commands/skeeto_skcmd_helpers.h"
+#include "bus/commands/skeeto_skcmd_nav_bus_externs.h"
+#include "navigation/skeeto_navigation.h"
+#include "menu/pages/skeeto_supply_radar_menu.h"
 #include <Windows.h>
 #include <cstdio>
 #include <cstring>

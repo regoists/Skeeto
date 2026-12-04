@@ -1,6 +1,6 @@
-#include "skeeto_viewmodel_settings.h"
+#include "settings/skeeto_viewmodel_settings.h"
 
-#include "skeeto_settings_registry.h"
+#include "settings/skeeto_settings_registry.h"
 
 #include <cmath>
 #include <cstdio>

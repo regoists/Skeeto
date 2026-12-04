@@ -1,5 +1,5 @@
-#include "skeeto_navigation.h"
-#include "skeeto_settings_registry.h"
+#include "navigation/skeeto_navigation.h"
+#include "settings/skeeto_settings_registry.h"
 
 #include <cstdio>
 #include <cstring>

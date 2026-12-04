@@ -16,7 +16,7 @@ STYLE = locate("skeeto_xhair_style.cpp")
 FIXTURE = r'''
 #include <Windows.h>
 #include <gdiplus.h>
-#include "skeeto_xhair_style.h"
+#include "view/skeeto_xhair_style.h"
 #include <cassert>
 #include <cstring>
 #include <algorithm>
@@ -57,7 +57,7 @@ static void CheckSettings() {
 #ifdef SKEETO_TEST_XHAIR_ENGINE
 static DWORD tick = 500;
 #define GetTickCount() tick
-#include "skeeto_xhair_engine.cpp"
+#include "view/skeeto_xhair_engine.cpp"
 #undef GetTickCount
 
 void* g_cvar = nullptr;

@@ -1,5 +1,5 @@
 #pragma once
-#include "direction_math.h"
+#include "navigation/skeeto_navigation/supply_radar/direction_math.h"
 
 namespace rectangular_hud {
 // Reserve this much on every side of the complete card, including its quantity

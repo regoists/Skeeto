@@ -4,8 +4,8 @@
 #define NOMINMAX
 #endif
 
-#include "skeeto_game_events_shared.h"
-#include "skeeto_mainui_services.h"
+#include "clientux/system/skeeto_game_events_shared.h"
+#include "ui_main/skeeto_mainui_services.h"
 #include <Windows.h>
 #include <atomic>
 

@@ -4,12 +4,12 @@
 // callbacks apply only on the verified Paint thread, otherwise publish requests.
 // No new worker, file cache or allocation in this controller.
 #pragma once
-#include "skeeto_memread.h"
+#include "bus/helpers/skeeto_memread.h"
 #include <psapi.h>
 #include <intrin.h>
-#include "skeeto_staticprop_groups.h"
-#include "skeeto_vpk_experiments.h"
-#include "skeeto_texture_warmup.h"
+#include "shared/skeeto_staticprop_groups.h"
+#include "shared/skeeto_vpk_experiments.h"
+#include "shared/skeeto_texture_warmup.h"
 
 namespace skload {
 

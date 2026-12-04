@@ -1,4 +1,4 @@
-#include "skeeto_bootstrap_common.h"
+#include "shared/skeeto_bootstrap_common.h"
 struct SktProxyExport { const char* name; WORD ordinal; };
 #include "wininet_exports.inc"
 extern "C" {

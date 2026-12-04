@@ -1,7 +1,7 @@
-#include "skeeto_cfg_override_menu.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_hub_menu_externs.h"
+#include "menu/pages/skeeto_cfg_override_menu.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "bus/skeeto_hub_menu_externs.h"
 
 bool CfgOverrideMenuKey(int digit) {
 	if (g_menuPage != kMenuPageCfgOverride) return false;

@@ -1,11 +1,11 @@
-#include "skeeto_last_music.h"
+#include "platform/skeeto_last_music.h"
 
-#include "skeeto_background.h"
-#include "skeeto_host.h"
-#include "skeeto_memread.h"
-#include "skeeto_player_resource.h"
-#include "skeeto_proxy_bridge.h"
-#include "skeeto_settings_registry.h"
+#include "platform/skeeto_background.h"
+#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_memread.h"
+#include "platform/skeeto_player_resource.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "settings/skeeto_settings_registry.h"
 
 #include <cstdio>
 #include <cstring>

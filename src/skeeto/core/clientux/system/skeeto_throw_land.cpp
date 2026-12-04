@@ -1,11 +1,11 @@
-#include "skeeto_throw_land.h"
-#include "skeeto_throw_land_externs.h"
-#include "skeeto_proxy_bridge.h"
-#include "skeeto_trace_types.h"
-#include "skeeto_host.h"
-#include "skeeto_memread.h"
-#include "skeeto_runtime.h"
-#include "skeeto_ui_text.h"
+#include "clientux/system/skeeto_throw_land.h"
+#include "clientux/system/skeeto_throw_land_externs.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "shared/skeeto_trace_types.h"
+#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_memread.h"
+#include "shared/skeeto_runtime.h"
+#include "shared/skeeto_ui_text.h"
 #include <Windows.h>
 #include <atomic>
 #include <cmath>
@@ -727,7 +727,7 @@ void ClientUxPaintThrowLand() {
 		ClientUxDrawThrowOverlay(s_land, s_path, s_pathN, false, sw, sh, now, s_haveLand);
 }
 
-#include "skeeto_settings_registry.h"
+#include "settings/skeeto_settings_registry.h"
 static void ThrowLandSettingsSave(FILE* f) {
 	if (!f) return;
 	fprintf(f, "client_throw_land=%d\n", g_optClientThrowLand ? 1 : 0);

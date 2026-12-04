@@ -1,4 +1,4 @@
-﻿// skeeto_style.cpp — load/resolve DIY kill-feedback styles
+// skeeto_style.cpp — load/resolve DIY kill-feedback styles
 #ifdef _MSC_VER
 #ifndef _CRT_SECURE_NO_WARNINGS
 #define _CRT_SECURE_NO_WARNINGS
@@ -16,8 +16,8 @@
 #include <cstdint>
 #include <cctype>
 #include <new>
-#include "skeeto_style.h"
-#include "skeeto_filesystem.h"
+#include "platform/skeeto_style.h"
+#include "shared/skeeto_filesystem.h"
 
 using CreateInterfaceFn = void* (*)(const char*, int*);
 

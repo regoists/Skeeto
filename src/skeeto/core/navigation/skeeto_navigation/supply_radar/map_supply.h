@@ -1,6 +1,6 @@
 #pragma once
-#include "items.h"
-#include "safehouse_target.h"
+#include "navigation/skeeto_navigation/supply_radar/items.h"
+#include "navigation/skeeto_navigation/supply_radar/safehouse_target.h"
 
 // Read-only hints from the mounted BSP's original entity lump. These are initial
 // map flags, not a claim that a server plugin cannot later change pickup rules.

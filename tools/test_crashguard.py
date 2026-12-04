@@ -17,7 +17,7 @@ HARNESS = r'''
 #include <cstring>
 #include <cstdio>
 #include <cstdint>
-#include "skeeto_memread.h"
+#include "bus/helpers/skeeto_memread.h"
 static unsigned protectCalls = 0, failAt = 0, failAt2 = 0;
 static BOOL TestProtect(void* p, SIZE_T n, DWORD protection, DWORD* previous) {
     const unsigned call = ++protectCalls;

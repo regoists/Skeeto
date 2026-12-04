@@ -1,11 +1,11 @@
-#include "skeeto_local_listen_menu.h"
-#include "skeeto_listen_local.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_clientux_settings.h"
-#include "skeeto_tab_board_menu_externs.h"
-#include "skeeto_no_corpse.h"
-#include "skeeto_client_visual_settings.h"
+#include "menu/pages/skeeto_local_listen_menu.h"
+#include "clientux/listen/skeeto_listen_local.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "settings/skeeto_clientux_settings.h"
+#include "menu/pages/skeeto_tab_board_menu_externs.h"
+#include "clientux/system/skeeto_no_corpse.h"
+#include "settings/skeeto_client_visual_settings.h"
 
 static void LocalListenMenuAdjustFootsteps(int delta) {
 	if (!ListenDetectHost()) return;

@@ -1,6 +1,6 @@
-#include "skeeto_killfeed_menu.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_runtime.h"
+#include "menu/pages/skeeto_killfeed_menu.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "shared/skeeto_runtime.h"
 
 int KillFeedMenuPageCount() {
 	return MenuPageCountForItems(SinglePageMenuItemCount(kKillFeedMenuItems));

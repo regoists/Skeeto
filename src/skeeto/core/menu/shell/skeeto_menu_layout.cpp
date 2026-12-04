@@ -1,5 +1,5 @@
-#include "skeeto_menu_layout.h"
-#include "skeeto_surf_helpers.h"
+#include "menu/shell/skeeto_menu_layout.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
 
 int MenuSx(int x) { return g_menuOx + (int)(x * g_menuScale + 0.5f); }
 int MenuSy(int y) { return g_menuOy + (int)(y * g_menuScale + 0.5f); }

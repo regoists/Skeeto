@@ -1,6 +1,6 @@
-#include "skeeto_safe_music_menu.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
+#include "menu/pages/skeeto_safe_music_menu.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
 
 bool SafeMusicMenuAdjust(int direction) {
 	if (g_menuPage != kMenuPageSafeMusic) return false;

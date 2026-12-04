@@ -1,6 +1,6 @@
 #pragma once
-#include "skeeto_listen_local_settings.h"
-#include "skeeto_menu_pages.h"
+#include "settings/skeeto_listen_local_settings.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #include <Windows.h>
 #include <atomic>
 

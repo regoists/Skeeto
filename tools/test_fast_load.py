@@ -13,14 +13,14 @@ HEADER = ROOT / "src/skeeto/core/skeeto_fast_load.h"
 
 FIXTURE = r'''
 #define NOMINMAX
-#include "skeeto_memread.h"
+#include "bus/helpers/skeeto_memread.h"
 #include <psapi.h>
 static unsigned lengthScans = 0;
 static size_t CountLengthScan(const char* p, size_t n) {
     ++lengthScans; return strnlen_s(p,n);
 }
 #define strnlen_s CountLengthScan
-#include "skeeto_fast_load.h"
+#include "shared/skeeto_fast_load.h"
 #undef strnlen_s
 #include <cstdio>
 #include <cstdlib>

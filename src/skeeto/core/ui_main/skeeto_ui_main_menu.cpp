@@ -1,6 +1,6 @@
-#include "skeeto_ui_main_menu.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
+#include "ui_main/skeeto_ui_main_menu.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
 
 bool MainUiSetupMenuKey(int digit) {
 	if (g_menuPage != kMenuPageMainMenuUi) return false;

@@ -1,10 +1,10 @@
-#include "skeeto_overlay_ui.h"
+#include "hud/ammo/skeeto_overlay_ui.h"
 
-#include "skeeto_engine_helpers.h"
-#include "skeeto_overlay_frame.h"
-#include "skeeto_overlay_render.h"
-#include "skeeto_overlay_window.h"
-#include "skeeto_xhair_window.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "hud/ammo/skeeto_overlay_frame.h"
+#include "hud/ammo/skeeto_overlay_render.h"
+#include "hud/ammo/skeeto_overlay_window.h"
+#include "view/skeeto_xhair_window.h"
 
 #include <mutex>
 

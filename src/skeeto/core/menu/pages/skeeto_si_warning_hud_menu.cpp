@@ -1,8 +1,8 @@
-#include "skeeto_si_warning_hud_menu.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_hud.h"
-#include "skeeto_local_listen_menu_externs.h"
+#include "menu/pages/skeeto_si_warning_hud_menu.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "hud/satellite/skeeto_hud.h"
+#include "menu/pages/skeeto_local_listen_menu_externs.h"
 
 static void SiWarningHudResetPos() {
 	g_siWarnAbs = false;

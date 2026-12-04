@@ -1,7 +1,7 @@
 #pragma once
 // Port of L4D2-Visual-Effects first_person_dynamic_alignment + same-frame camera pose.
 // Operates only on caller-owned Studio bone copies; never writes entity caches.
-#include "skeeto_fpb.h"
+#include "view/skeeto_fpb.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>

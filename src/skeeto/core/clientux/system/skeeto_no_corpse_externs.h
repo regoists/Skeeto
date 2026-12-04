@@ -2,8 +2,8 @@
 // Options / offsets owned by client_runtime; consumed by no_corpse TU.
 #include <Windows.h>
 #include <atomic>
-#include "skeeto_client_perf_types.h"
-#include "skeeto_listen_local_settings.h"
+#include "shared/skeeto_client_perf_types.h"
+#include "settings/skeeto_listen_local_settings.h"
 
 extern bool g_optClientNoCorpseSi;
 extern bool g_optClientNoCorpseCi;

@@ -1,15 +1,15 @@
 #pragma once
-#include "skeeto_client_perf_types.h"
-#include "skeeto_custom_hud_hub_menu.h"
-#include "skeeto_glow_settings.h"
-#include "skeeto_menu_page.h"
-#include "skeeto_no_corpse_externs.h"
-#include "skeeto_proxy_bridge.h"
-#include "skeeto_surf_helpers.h"
-#include "skeeto_survivor_glow_menu_externs.h"
-#include "skeeto_ui_text.h"
+#include "shared/skeeto_client_perf_types.h"
+#include "menu/pages/skeeto_custom_hud_hub_menu.h"
+#include "settings/skeeto_glow_settings.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "clientux/system/skeeto_no_corpse_externs.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "menu/pages/skeeto_survivor_glow_menu_externs.h"
+#include "shared/skeeto_ui_text.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
-#include "skeeto_menu_pages.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #endif
 #include <Windows.h>
 

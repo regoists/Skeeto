@@ -13,8 +13,8 @@ HARNESS = r'''
 #include <initializer_list>
 #include <cstring>
 #include <cstdio>
-#include "skeeto_memread.h"
-#include "skeeto_ui_text.h"
+#include "bus/helpers/skeeto_memread.h"
+#include "shared/skeeto_ui_text.h"
 static bool g_optClientHideBackItems=false, features=true;
 static std::atomic_bool g_run{true};
 static DWORD g_paintTid=GetCurrentThreadId();
@@ -120,7 +120,7 @@ MENU_HARNESS = r'''
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
-#include "skeeto_ui_text.h"
+#include "shared/skeeto_ui_text.h"
 static constexpr int kMenuItemsPerPage=9,kMenuPageSkeetoScript=31;
 static constexpr int kMenuPageHoldSemiSetup=101,kMenuPageShotgunReload=102;
 static constexpr int kMenuPageDissolveSetup=103,kMenuPageAcidOutlineSetup=104;

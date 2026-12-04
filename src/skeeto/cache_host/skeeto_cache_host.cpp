@@ -1,5 +1,5 @@
 #define WIN32_LEAN_AND_MEAN
-#include "skeeto_cache_protocol.h"
+#include "shared/skeeto_cache_protocol.h"
 #include <stdlib.h>
 
 using namespace skeeto_cache_ipc;

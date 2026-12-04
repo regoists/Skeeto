@@ -1,8 +1,8 @@
 #pragma once
 
-#include "skeeto_engine_helpers.h"
-#include "skeeto_xhair_style.h"
-#include "skeeto_overlay_hud_settings.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "view/skeeto_xhair_style.h"
+#include "settings/skeeto_overlay_hud_settings.h"
 #include <Windows.h>
 #include <atomic>
 

@@ -4,7 +4,7 @@
 // material metadata uses the same native preparation as VVD-ready notification.
 // That native material lookup may allocate/read; full-load costs include it.
 #pragma once
-#include "skeeto_memread.h"
+#include "bus/helpers/skeeto_memread.h"
 namespace skload {
 struct StaticPropGroups {
     using SetGroup=void(__thiscall*)(void*,unsigned short,int);

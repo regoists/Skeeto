@@ -4,7 +4,7 @@
 #define NOMINMAX
 #endif
 #include <Windows.h>
-#include "skeeto_mainui_layout_types.h"
+#include "ui_main/skeeto_mainui_layout_types.h"
 
 struct MainUiEditorView {
     int width;

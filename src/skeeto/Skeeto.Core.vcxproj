@@ -34,7 +34,7 @@
     <ClCompile>
       <OmitFramePointers>false</OmitFramePointers>
       <DisableSpecificWarnings>4100;4244;4458;4996;%(DisableSpecificWarnings)</DisableSpecificWarnings>
-      <AdditionalIncludeDirectories>core;core\settings;core\menu;core\hud;core\clientux;core\view;core\killfeed;core\tab;core\nativeui;core\ui_main;core\ui_esc;core\navigation;core\bus;core\chapstats;core\platform;core\shared;core\menu\shell;core\menu\pages;core\clientux\combat;core\clientux\scan;core\clientux\listen;core\clientux\system;core\hud\team;core\hud\world;core\hud\ammo;core\hud\satellite;core\bus\helpers;core\bus\commands;plugin_sdk\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>core;plugin_sdk\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>

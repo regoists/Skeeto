@@ -2,7 +2,7 @@
 // Game/Paint supplies copied data only. No Source interface is used by worker.
 #pragma once
 #include <cstdint>
-#include "skeeto_career.h"
+#include "platform/skeeto_career.h"
 // Paint fills Steam identity before OpenReport; worker never calls Steam.
 // Steam large friend avatar (184x184, 32-bpp BMP) as a data:image/bmp;base64 URI.
 // One buffer, not a field on the queued job: four jobs would otherwise store

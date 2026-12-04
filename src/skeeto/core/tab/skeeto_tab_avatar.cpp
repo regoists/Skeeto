@@ -1,7 +1,7 @@
-#include "skeeto_tab_avatar.h"
+#include "tab/skeeto_tab_avatar.h"
 
-#include "skeeto_host.h"
-#include "skeeto_surf_helpers.h"
+#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
 
 #include <cstring>
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "skeeto_ui_text.h"
+#include "shared/skeeto_ui_text.h"
 #include <Windows.h>
 
 inline constexpr int kXhairColorCount = 10;

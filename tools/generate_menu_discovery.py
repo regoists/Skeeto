@@ -10,7 +10,10 @@ import json
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
-CORE = ROOT / "src/skeeto/core"
+import sys
+
+sys.path.insert(0, str(ROOT / "tools"))
+from skeeto_core_paths import CORE, locate as resolve_core_asset
 MENU = CORE / "menu"
 MENU_SHELL = MENU / "shell"
 HUD = CORE / "hud"
@@ -47,31 +50,6 @@ _CORE_SEARCH_BASES = (
     SHARED,
 )
 
-
-def resolve_core_asset(name: str) -> Path:
-    """Locate a flat core artifact after Phase G domain subdirs."""
-    if "/" in name or "\\" in name:
-        rel = name.replace("\\", "/")
-        sub = CORE / rel
-        if sub.is_file():
-            return sub
-        parts = rel.split("/")
-        if len(parts) >= 2:
-            leaf = parts[-1]
-            dom = CORE / parts[0]
-            if dom.is_dir():
-                for hit in dom.rglob(leaf):
-                    if hit.is_file():
-                        return hit
-    for base in _CORE_SEARCH_BASES:
-        path = base / name
-        if path.exists():
-            return path
-        if base.is_dir():
-            for hit in base.rglob(name):
-                if hit.is_file():
-                    return hit
-    return CORE / name
 LITERAL = r'L"(?:\\.|[^"\\])*"(?:\s*L"(?:\\.|[^"\\])*")*'
 UI = re.compile(r'UiText\(UiId::(\w+),\s*(' + LITERAL + r')')
 LEX = re.compile(r'//[^\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
@@ -417,7 +395,7 @@ def subpages(fragment, position, base_condition):
 
 def flatten_proxy_source():
     """proxy + menu/features true TUs + remaining same-TU skeeto_*.inc includes."""
-    inc_re = re.compile(r'^\s*#include\s+"(skeeto_[^"]+\.inc)"\s*$', re.M)
+    inc_re = re.compile(r'^\s*#include\s+"([^"]+\.inc)"\s*$', re.M)
     seen = set()
 
     def expand(path: Path) -> str:

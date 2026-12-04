@@ -1,5 +1,5 @@
 #pragma once
-#include "sdk.h"
+#include "navigation/skeeto_navigation/sdk.h"
 extern bool SkeetoNavTraceLine(const float* from,const float* to,unsigned mask,void* skip,void* out,unsigned outBytes);
 namespace worldnav {
 // L4D2 client ABI shared with Skeeto's existing TraceRay path.

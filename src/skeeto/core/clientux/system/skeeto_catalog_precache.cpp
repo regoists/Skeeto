@@ -1,13 +1,13 @@
-#include "skeeto_catalog_precache.h"
-#include "skeeto_catalog_precache_externs.h"
-#include "skeeto_hit_feedback.h"
-#include "skeeto_hit_feedback_settings.h"
-#include "skeeto_style.h"
-#include "skeeto_workshop.h"
-#include "skeeto_background.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_memread.h"
+#include "clientux/system/skeeto_catalog_precache.h"
+#include "clientux/system/skeeto_catalog_precache_externs.h"
+#include "clientux/combat/skeeto_hit_feedback.h"
+#include "settings/skeeto_hit_feedback_settings.h"
+#include "platform/skeeto_style.h"
+#include "platform/skeeto_workshop.h"
+#include "platform/skeeto_background.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_memread.h"
 #include <cstring>
 
 static constexpr int kPtWarmCap = 256;

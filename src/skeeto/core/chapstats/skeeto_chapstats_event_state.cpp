@@ -1,6 +1,6 @@
-#include "skeeto_chapstats_event_state.h"
+#include "chapstats/skeeto_chapstats_event_state.h"
 
-#include "skeeto_chapstats_model.h"
+#include "chapstats/skeeto_chapstats_model.h"
 
 #include <cstring>
 

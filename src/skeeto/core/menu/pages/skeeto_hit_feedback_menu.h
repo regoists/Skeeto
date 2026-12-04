@@ -1,18 +1,18 @@
 #pragma once
-#include "skeeto_hit_feedback_externs.h"
-#include "skeeto_hit_feedback_settings.h"
-#include "skeeto_clientux_settings.h"
-#include "skeeto_menu_page.h"
+#include "clientux/combat/skeeto_hit_feedback_externs.h"
+#include "settings/skeeto_hit_feedback_settings.h"
+#include "settings/skeeto_clientux_settings.h"
+#include "menu/shell/skeeto_menu_page.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
-#include "skeeto_menu_pages.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #endif
-#include "skeeto_proxy_bridge.h"
-#include "skeeto_style.h"
-#include "skeeto_surf_helpers.h"
-#include "skeeto_ui_text.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "platform/skeeto_style.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "shared/skeeto_ui_text.h"
 #include "skeeto_version.generated.h"
-#include "skeeto_host.h"
-#include "skeeto_menu_shell_externs.h"
+#include "bus/skeeto_host.h"
+#include "menu/shell/skeeto_menu_shell_externs.h"
 #include <Windows.h>
 
 enum class HitFeedbackMenuAction : unsigned char {
@@ -92,4 +92,4 @@ bool HitFeedbackMenuKey(int digit);
 void HitFeedbackMenuAdjustSfxVol(int delta);
 
 // Paint body is large; see skeeto_hit_feedback_menu_paint.inl included below.
-#include "skeeto_hit_feedback_menu_paint.inl"
+#include "menu/pages/skeeto_hit_feedback_menu_paint.inl"

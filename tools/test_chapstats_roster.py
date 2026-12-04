@@ -6,11 +6,11 @@ from test_last_music import compile_run
 
 
 SOURCE = r'''
-#include "skeeto_host.h"
-#include "skeeto_checkpoint_stats.h"
-#include "skeeto_chapstats_model.h"
-#include "skeeto_chapstats_roster.h"
-#include "skeeto_chapstats_settings.h"
+#include "bus/skeeto_host.h"
+#include "chapstats/skeeto_checkpoint_stats.h"
+#include "chapstats/skeeto_chapstats_model.h"
+#include "chapstats/skeeto_chapstats_roster.h"
+#include "settings/skeeto_chapstats_settings.h"
 
 #include <cassert>
 #include <cstring>
@@ -74,9 +74,9 @@ void TabBoardSampleCheckpointKills(int uid, int common, int special) {
 }
 void ChapStatsApplyCheckpointFields(ChapStatsRec&, void*) { ++optionalReads; }
 
-#include "skeeto_chapstats_model.cpp"
+#include "chapstats/skeeto_chapstats_model.cpp"
 #define GetTickCount TestTick
-#include "skeeto_chapstats_roster.cpp"
+#include "chapstats/skeeto_chapstats_roster.cpp"
 #undef GetTickCount
 
 static void PutPlayer(int slot, int uid, int team, uint32_t account, bool bot, const char* name) {

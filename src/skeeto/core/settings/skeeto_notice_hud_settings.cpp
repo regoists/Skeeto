@@ -1,8 +1,8 @@
-#include "skeeto_notice_hud_settings.h"
-#include "skeeto_notice_hud_externs.h"
-#include "skeeto_hud.h"
-#include "skeeto_host.h"
-#include "skeeto_settings_registry.h"
+#include "settings/skeeto_notice_hud_settings.h"
+#include "hud/satellite/skeeto_notice_hud_externs.h"
+#include "hud/satellite/skeeto_hud.h"
+#include "bus/skeeto_host.h"
+#include "settings/skeeto_settings_registry.h"
 
 #include <cstdio>
 #include <cstring>

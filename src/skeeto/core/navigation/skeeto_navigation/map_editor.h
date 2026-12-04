@@ -1,5 +1,5 @@
 #pragma once
-#include "render.h"
+#include "navigation/skeeto_navigation/render.h"
 
 namespace minimap {
 enum class MapEditAction { End, WaitForMenu, Run };

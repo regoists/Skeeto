@@ -1,13 +1,13 @@
-#include "skeeto_chapstats_roster.h"
+#include "chapstats/skeeto_chapstats_roster.h"
 
-#include "skeeto_checkpoint_stats.h"
-#include "skeeto_chapstats_model.h"
-#include "skeeto_chapstats_settings.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_hud.h"
-#include "skeeto_tab_board.h"
-#include "skeeto_tab_board_state.h"
-#include "skeeto_tab_input.h"
+#include "chapstats/skeeto_checkpoint_stats.h"
+#include "chapstats/skeeto_chapstats_model.h"
+#include "settings/skeeto_chapstats_settings.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "hud/satellite/skeeto_hud.h"
+#include "tab/skeeto_tab_board.h"
+#include "tab/skeeto_tab_board_state.h"
+#include "tab/skeeto_tab_input.h"
 
 #include <cstring>
 #include <cwchar>

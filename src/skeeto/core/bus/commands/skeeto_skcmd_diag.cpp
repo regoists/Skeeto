@@ -1,8 +1,8 @@
-#include "skeeto_skcmd_diag_bus_externs.h"
-#include "skeeto_stock_hud.h"
-#include "skeeto_overlay_ui.h"
-#include "skeeto_throw_land_externs.h"
-#include "skeeto_host.h"
+#include "bus/commands/skeeto_skcmd_diag_bus_externs.h"
+#include "hud/satellite/skeeto_stock_hud.h"
+#include "hud/ammo/skeeto_overlay_ui.h"
+#include "clientux/system/skeeto_throw_land_externs.h"
+#include "bus/skeeto_host.h"
 #include <Windows.h>
 #include <atomic>
 #include <cstdio>

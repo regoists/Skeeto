@@ -1,7 +1,7 @@
-#include "skeeto_scan_outline_settings.h"
+#include "settings/skeeto_scan_outline_settings.h"
 
-#include "skeeto_acid_outline.h"
-#include "skeeto_settings_registry.h"
+#include "clientux/scan/skeeto_acid_outline.h"
+#include "settings/skeeto_settings_registry.h"
 
 #include <cstdio>
 #include <cstring>

@@ -1,6 +1,6 @@
-#include "skeeto_glow_settings.h"
-#include "skeeto_no_corpse_externs.h"
-#include "skeeto_settings_registry.h"
+#include "settings/skeeto_glow_settings.h"
+#include "clientux/system/skeeto_no_corpse_externs.h"
+#include "settings/skeeto_settings_registry.h"
 
 #include <cstdio>
 #include <cstring>

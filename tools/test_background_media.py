@@ -40,7 +40,7 @@ static MMRESULT TestReset(HWAVEOUT out){++resets;return waveOutReset(out);}
 #define waveOutPause TestPause
 #define waveOutRestart TestRestart
 #define waveOutReset TestReset
-#include "skeeto_background.cpp"
+#include "platform/skeeto_background.cpp"
 #undef waveOutPause
 #undef waveOutRestart
 #undef waveOutReset

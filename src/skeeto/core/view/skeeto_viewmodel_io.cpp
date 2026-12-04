@@ -1,8 +1,8 @@
-#include "skeeto_viewmodel_io.h"
+#include "view/skeeto_viewmodel_io.h"
 
-#include "skeeto_bootstrap_common.h"
-#include "skeeto_skviewmodel.h"
-#include "skeeto_viewmodel_profile_codec.h"
+#include "shared/skeeto_bootstrap_common.h"
+#include "view/skeeto_skviewmodel.h"
+#include "view/skeeto_viewmodel_profile_codec.h"
 
 #include <atomic>
 

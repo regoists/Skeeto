@@ -83,7 +83,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="skeeto-viewmodel-io-") as tmp:
         folder = Path(tmp)
         source = "#define WIN32_LEAN_AND_MEAN\n#include <Windows.h>\n#include <cmath>\n#include <cstring>\n#include <cstdint>\n#include <cstdlib>\n#include <cstdio>\n#include <cwchar>\n#include <string>\n#include <cassert>\n"
-        source += '#include "skeeto_viewmodel_io.cpp"\n' + TEST
+        source += '#include "view/skeeto_viewmodel_io.cpp"\n' + TEST
         (folder / "fixture.cpp").write_text(source, encoding="utf-8")
         codec = locate("skeeto_viewmodel_profile_codec.cpp")
         (folder / "run.bat").write_text(

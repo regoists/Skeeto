@@ -1,9 +1,9 @@
-#include "skeeto_combat_visual_menu.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_no_corpse.h"
-#include "skeeto_freecam.h"
-#include "skeeto_freecam_fpb.h"
-#include "skeeto_interact_scan_menu.h"
+#include "menu/pages/skeeto_combat_visual_menu.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "clientux/system/skeeto_no_corpse.h"
+#include "view/skeeto_freecam.h"
+#include "view/skeeto_freecam_fpb.h"
+#include "menu/pages/skeeto_interact_scan_menu.h"
 
 bool CombatVisualMenuKey(int digit) {
 	if (g_menuPage != kMenuPageCombatVisual) return false;

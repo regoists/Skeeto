@@ -1,6 +1,6 @@
 #pragma once
-#include "radar_abi.h"
-#include "radar_math.h"
+#include "navigation/skeeto_navigation/supply_radar/radar_abi.h"
+#include "navigation/skeeto_navigation/supply_radar/radar_math.h"
 namespace camera_origin {
 struct Matrix {float m[4][4];};
 static void* configuredEngine;static void* configuredGetter;static void* configuredViewGetter;static void** renderViewSlot;

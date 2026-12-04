@@ -56,8 +56,8 @@ static bool connected=false,inGame=false,loading=false;
 static void* g_engine=(void*)1;
 static std::atomic_bool g_ready{true};
 static bool g_optMainMenuUi=true,g_optMainUiRememberServers=false,g_optMainUiServerQuery=false,g_optMainUiBattleArchive=false;
-#include "skeeto_mainui_shortcuts.h"
-#include "skeeto_source_keys.h"
+#include "ui_main/skeeto_mainui_shortcuts.h"
+#include "platform/skeeto_source_keys.h"
 MainUiShortcutState g_mainUiShortcuts;
 static bool g_mainUiBackdropFollow=false,g_mainUiHotkeySeed=false,g_mainUiInputSeed=false,g_mainUiEditing=false;
 static bool g_mainUiShowHints=true,g_mainUiShowVersion=true,g_mainUiShowGameName=true,g_mainUiShowLogo=true,g_mainUiShowAccentLine=true,g_mainUiTextAutoScale=true;

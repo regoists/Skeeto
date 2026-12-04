@@ -1,8 +1,8 @@
-#include "skeeto_cfg_override_externs.h"
-#include "skeeto_cfg_override_impl.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_fcvar_bits.h"
-#include "skeeto_host.h"
+#include "clientux/system/skeeto_cfg_override_externs.h"
+#include "clientux/system/skeeto_cfg_override_impl.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "shared/skeeto_fcvar_bits.h"
+#include "bus/skeeto_host.h"
 #include <Windows.h>
 #include <cmath>
 #include <cstdio>

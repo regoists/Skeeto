@@ -2,7 +2,7 @@
 // Shared retail client.dll C_TerrorPlayer::DrawModel local-player JZ gate.
 // FreeCam flight and first-person body (FPB) both open the same one-byte
 // PassThrough; restore only when no owner remains. Paint/game thread only.
-#include "skeeto_memread.h"
+#include "bus/helpers/skeeto_memread.h"
 #include <cstdint>
 #include <cstring>
 

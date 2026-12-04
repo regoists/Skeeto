@@ -1,6 +1,6 @@
-#include "skeeto_nativeui_commands.h"
-#include "skeeto_nativeui_settings.h"
-#include "skeeto_engine_helpers.h"
+#include "nativeui/skeeto_nativeui_commands.h"
+#include "settings/skeeto_nativeui_settings.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
 #include <Windows.h>
 #include <cstdio>
 #include <cstring>

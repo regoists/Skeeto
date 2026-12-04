@@ -1,6 +1,6 @@
-#include "skeeto_overlay_hud_settings.h"
+#include "settings/skeeto_overlay_hud_settings.h"
 
-#include "skeeto_settings_registry.h"
+#include "settings/skeeto_settings_registry.h"
 
 #include <algorithm>
 #include <cstdio>

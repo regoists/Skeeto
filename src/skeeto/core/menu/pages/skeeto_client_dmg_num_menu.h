@@ -1,14 +1,14 @@
 #pragma once
-#include "skeeto_client_dmg_num.h"
-#include "skeeto_client_dmg_num_externs.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_menu_page.h"
+#include "clientux/combat/skeeto_client_dmg_num.h"
+#include "clientux/combat/skeeto_client_dmg_num_externs.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "menu/shell/skeeto_menu_page.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
-#include "skeeto_menu_pages.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #endif
-#include "skeeto_proxy_bridge.h"
-#include "skeeto_surf_helpers.h"
-#include "skeeto_ui_text.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "shared/skeeto_ui_text.h"
 #include "skeeto_version.generated.h"
 #include <Windows.h>
 

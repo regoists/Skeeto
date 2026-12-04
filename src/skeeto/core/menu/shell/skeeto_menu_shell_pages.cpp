@@ -1,7 +1,7 @@
-#include "skeeto_menu_shell_pages.h"
-#include "skeeto_career.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_workshop.h"
+#include "menu/shell/skeeto_menu_shell_pages.h"
+#include "platform/skeeto_career.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "platform/skeeto_workshop.h"
 
 extern void MenuShellInvalidateFont();
 extern void MenuShellApplyLayeredAlpha();

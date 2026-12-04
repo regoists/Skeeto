@@ -1,13 +1,13 @@
-﻿#include "skeeto_overlay_frame.h"
-#include "skeeto_xhair_palette.h"
-#include "skeeto_ui_text.h"
-#include "skeeto_hud.h"
-#include "skeeto_cap_hud_settings.h"
-#include "skeeto_memread.h"
-#include "skeeto_elim_persist.h"
-#include "skeeto_style.h"
-#include "skeeto_mission.h"
-#include "skeeto_netvars_bus_externs.h"
+#include "hud/ammo/skeeto_overlay_frame.h"
+#include "view/skeeto_xhair_palette.h"
+#include "shared/skeeto_ui_text.h"
+#include "hud/satellite/skeeto_hud.h"
+#include "settings/skeeto_cap_hud_settings.h"
+#include "bus/helpers/skeeto_memread.h"
+#include "platform/skeeto_elim_persist.h"
+#include "platform/skeeto_style.h"
+#include "shared/skeeto_mission.h"
+#include "clientux/system/skeeto_netvars_bus_externs.h"
 #include <cstring>
 #include <cstdio>
 #include <cmath>
@@ -2960,13 +2960,13 @@ const wchar_t* TeamHudCapVerb(int cap, bool hanging) {
 }
 
 // wave11 team bus leftovers
-#include "skeeto_memread.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_glow_settings.h"
-#include "skeeto_survivor_glow_bus.h"
-#include "skeeto_team_world_hud_settings.h"
-#include "skeeto_netvars.h"
-#include "skeeto_no_corpse.h"
+#include "bus/helpers/skeeto_memread.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "settings/skeeto_glow_settings.h"
+#include "bus/skeeto_survivor_glow_bus.h"
+#include "settings/skeeto_team_world_hud_settings.h"
+#include "clientux/system/skeeto_netvars.h"
+#include "clientux/system/skeeto_no_corpse.h"
 
 // TeamHud — teammate cards / gather / name cache.
 // Game-thread gather. Paint reads slots. Closed: TeamHudEntityPaintWanted + total gate.

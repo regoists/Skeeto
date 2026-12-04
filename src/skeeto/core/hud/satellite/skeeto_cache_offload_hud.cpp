@@ -1,11 +1,11 @@
-#include "skeeto_cache_offload_hud.h"
-#include "skeeto_cache_offload_hud_bus_externs.h"
-#include "skeeto_menu_pages.h"
-#include "skeeto_cache_offload.h"
-#include "skeeto_hud.h"
-#include "skeeto_host.h"
-#include "skeeto_ui_text.h"
-#include "skeeto_engine_helpers.h"
+#include "hud/satellite/skeeto_cache_offload_hud.h"
+#include "hud/satellite/skeeto_cache_offload_hud_bus_externs.h"
+#include "menu/shell/skeeto_menu_pages.h"
+#include "platform/skeeto_cache_offload.h"
+#include "hud/satellite/skeeto_hud.h"
+#include "bus/skeeto_host.h"
+#include "shared/skeeto_ui_text.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
 #include <Windows.h>
 #include <cstdio>
 

@@ -2,7 +2,7 @@
 // Fixed calendar-day totals. Worker only; independent of the ten detail slots.
 #include <ctime>
 #include <cstdint>
-#include "skeeto_mainui_services.h"
+#include "ui_main/skeeto_mainui_services.h"
 
 struct MainUiBattleDay { int date=0; int64_t common=0,special=0; };
 struct MainUiBattleDays { MainUiBattleDay rows[7]{}; };

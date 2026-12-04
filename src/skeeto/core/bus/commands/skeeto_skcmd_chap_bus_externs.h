@@ -6,4 +6,4 @@ void ChapStatsEndHold();
 bool ChapStatsScoreLoad();
 bool EngInGame();
 extern void* g_engine;
-#include "skeeto_chapstats_settings.h"
+#include "settings/skeeto_chapstats_settings.h"

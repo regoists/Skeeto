@@ -1,7 +1,7 @@
-#include "skeeto_fastload_menu.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_fast_load.h"
+#include "menu/pages/skeeto_fastload_menu.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "shared/skeeto_fast_load.h"
 
 bool FastLoadMenuAttachFailed() {
 	if (!g_fastLoadSettings.enabled) return false;

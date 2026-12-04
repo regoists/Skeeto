@@ -1,7 +1,7 @@
 #pragma once
 
-#include "skeeto_scan_outline_settings.h"
-#include "skeeto_ui_text.h"
+#include "settings/skeeto_scan_outline_settings.h"
+#include "shared/skeeto_ui_text.h"
 
 struct SupplyScanKindDef {
 	int weaponId;

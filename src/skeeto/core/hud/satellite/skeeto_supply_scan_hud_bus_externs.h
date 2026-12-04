@@ -1,6 +1,6 @@
 #pragma once
-#include "skeeto_scan_outline_settings.h"
-#include "skeeto_clientux_scan_kinds.h"
+#include "settings/skeeto_scan_outline_settings.h"
+#include "clientux/scan/skeeto_clientux_scan_kinds.h"
 #include <Windows.h>
 
 extern bool g_optSupplyScanHud;

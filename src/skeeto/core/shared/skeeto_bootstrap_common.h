@@ -5,8 +5,8 @@
 #include <Windows.h>
 #include <cwchar>
 #include <initializer_list>
-#include "skeeto_bootstrap_abi.h"
-#include "skeeto_bootstrap_pe.h"
+#include "shared/skeeto_bootstrap_abi.h"
+#include "shared/skeeto_bootstrap_pe.h"
 constexpr unsigned SKT_PATH_CAP = 1024;
 static inline bool SktJoinPath(const wchar_t* root, const wchar_t* leaf, wchar_t (&out)[SKT_PATH_CAP]) {
     size_t a = wcslen(root), b = wcslen(leaf);

@@ -1,7 +1,7 @@
-#include "skeeto_supply_radar_menu.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_hud.h"
+#include "menu/pages/skeeto_supply_radar_menu.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "hud/satellite/skeeto_hud.h"
 
 int g_radarMenuSel = 0;
 std::atomic_int g_radarEditRequest{-1};

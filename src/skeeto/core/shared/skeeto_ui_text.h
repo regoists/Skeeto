@@ -32,7 +32,7 @@ inline int UiHudLanguage(int setting) {
 
 enum class UiId : std::size_t {
 #define SKEETO_UI(id, text) id,
-#include "skeeto_ui_en.inc"
+#include "shared/skeeto_ui_en.inc"
 #undef SKEETO_UI
     Count
 };
@@ -40,7 +40,7 @@ inline const wchar_t* UiText(UiId id, const wchar_t* chinese) {
     if (!g_uiEnglish.load(std::memory_order_relaxed)) return chinese;
     static constexpr const wchar_t* english[] = {
 #define SKEETO_UI(id, text) text,
-#include "skeeto_ui_en.inc"
+#include "shared/skeeto_ui_en.inc"
 #undef SKEETO_UI
         nullptr
     };

@@ -1,6 +1,6 @@
-#include "skeeto_mainui_layout.h"
+#include "ui_main/skeeto_mainui_layout.h"
 
-#include "skeeto_mainui_services.h"
+#include "ui_main/skeeto_mainui_services.h"
 
 #include <Windows.h>
 #include <cstdio>

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "skeeto_skviewmodel.h"
-#include "skeeto_ui_text.h"
+#include "view/skeeto_skviewmodel.h"
+#include "shared/skeeto_ui_text.h"
 
 #include <cstddef>
 

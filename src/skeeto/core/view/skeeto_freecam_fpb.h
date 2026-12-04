@@ -1,10 +1,10 @@
 #pragma once
 // FreeCam + first-person body runtime. Implementation: skeeto_freecam_fpb.cpp.
 // Options/state are owned here; Save/Load/Menu in proxy touch them via this header.
-#include "skeeto_fpb.h"
-#include "skeeto_fpb_dynamic.h"
-#include "skeeto_fpb_viewcompat.h"
-#include "skeeto_bootstrap_common.h"
+#include "view/skeeto_fpb.h"
+#include "view/skeeto_fpb_dynamic.h"
+#include "view/skeeto_fpb_viewcompat.h"
+#include "shared/skeeto_bootstrap_common.h"
 
 #include <cstdint>
 

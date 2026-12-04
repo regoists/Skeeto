@@ -22,9 +22,9 @@ def run():
 #include <cassert>
 #include <cstdio>
 #include <float.h>
-#include "skeeto_background.h"
-#include "skeeto_menu_params.h"
-#include "skeeto_fcvar_bits.h"
+#include "platform/skeeto_background.h"
+#include "menu/shell/skeeto_menu_params.h"
+#include "shared/skeeto_fcvar_bits.h"
 struct DlcCacheExtract {};
 static void DlcCacheExtractCancel(DlcCacheExtract*) {}
 static void BgLog(const char*,...) {}

@@ -19,8 +19,8 @@ PRELUDE = r'''
 #include <cwchar>
 #include <vector>
 #include <string>
-#include "skeeto_ui_text.h"
-#include "skeeto_mainui_services.h"
+#include "shared/skeeto_ui_text.h"
+#include "ui_main/skeeto_mainui_services.h"
 int g_menuPage=0,g_menuPagePrev=0,g_menuSub=0,g_navMenuSel=0,g_radarMenuSel=0,g_vmSelected=0,g_soundVolumeMenuSel=0,g_soundVolumeAuxSel=-1;
 bool g_menuVisible=true,g_menuParked=false;
 int g_sktFontEpoch=1,g_menuFontFlags=0;int g_menuClientCw=1920,g_menuClientCh=1080;constexpr int kMenuMargin=12,kMenuDesignH=720;int g_uiFont=18;float g_menuScale=1;constexpr int kMenuDesignW=600;
@@ -115,7 +115,7 @@ class Navigation(unittest.TestCase):
         fixture += "\nstruct MenuReturnFrame{" + gen.body(source, r'^struct MenuReturnFrame\s*\{') + "};\n"
         fixture += 'constexpr int kMenuReturnStackCapacity=16;MenuReturnFrame g_menuReturnStack[16]{};int g_menuReturnDepth=0;\n'
         fixture += 'static void MenuReturnReset(){g_menuReturnDepth=0;}\n'
-        fixture += '#include "skeeto_menu_discovery_host.h"\n'
+        fixture += '#include "menu/shell/skeeto_menu_discovery_host.h"\n'
         fixture += 'enum class MenuRootAction:unsigned char {' + gen.body(source, r'^enum class MenuRootAction[^\n]*\{') + '};\n'
         fixture += 'struct MenuRootItem {' + gen.body(source, r'^struct MenuRootItem\s*\{') + '};\n'
         fixture += 'constexpr int kMenuRootItemsPerPage=9;static constexpr MenuRootItem kMenuRootItems[]={' + gen.body(source, r'^static constexpr MenuRootItem kMenuRootItems\[\]\s*=\s*\{') + '};\n'

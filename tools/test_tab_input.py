@@ -32,7 +32,7 @@ int HudClampScale(int scale) { return scale; }
 
 #define GetTickCount FixtureTickCount
 static DWORD FixtureTickCount() { return now; }
-#include "skeeto_tab_input.cpp"
+#include "tab/skeeto_tab_input.cpp"
 #undef GetTickCount
 
 static void CheckCommands(std::initializer_list<std::string> expected) {

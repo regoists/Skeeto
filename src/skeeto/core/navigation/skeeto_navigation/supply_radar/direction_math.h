@@ -1,6 +1,6 @@
 #pragma once
-#include "radar_math.h"
-#include "direction_surface.h"
+#include "navigation/skeeto_navigation/supply_radar/radar_math.h"
+#include "navigation/skeeto_navigation/supply_radar/direction_surface.h"
 
 namespace direction_math {
 constexpr float UnitsPerMeter=39.3701f;

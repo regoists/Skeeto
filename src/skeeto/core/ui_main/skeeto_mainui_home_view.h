@@ -1,8 +1,8 @@
 #pragma once
 
 #include <atomic>
-#include "skeeto_mainui_layout_types.h"
-#include "skeeto_mainui_sliders.h"
+#include "ui_main/skeeto_mainui_layout_types.h"
+#include "ui_main/skeeto_mainui_sliders.h"
 
 constexpr int kMainUiCustomItemAction = 330;
 constexpr int kMainUiCustomItemMax = 22;

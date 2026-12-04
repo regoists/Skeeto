@@ -1,12 +1,12 @@
-#include "skeeto_script_extras.h"
-#include "skeeto_script_extras_externs.h"
-#include "skeeto_settings_registry.h"
-#include "skeeto_proxy_bridge.h"
-#include "skeeto_screenfade.h"
-#include "skeeto_trace_types.h"
-#include "skeeto_host.h"
-#include "skeeto_memread.h"
-#include "skeeto_runtime.h"
+#include "clientux/system/skeeto_script_extras.h"
+#include "clientux/system/skeeto_script_extras_externs.h"
+#include "settings/skeeto_settings_registry.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "clientux/system/skeeto_screenfade.h"
+#include "shared/skeeto_trace_types.h"
+#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_memread.h"
+#include "shared/skeeto_runtime.h"
 
 #include <atomic>
 #include <cstdio>

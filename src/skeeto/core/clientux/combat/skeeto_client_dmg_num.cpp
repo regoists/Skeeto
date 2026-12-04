@@ -1,12 +1,12 @@
-#include "skeeto_client_dmg_num.h"
+#include "clientux/combat/skeeto_client_dmg_num.h"
 
-#include "skeeto_client_dmg_num_externs.h"
-#include "skeeto_client_visual_settings.h"
-#include "skeeto_damage_events.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_surf_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_runtime.h"
+#include "clientux/combat/skeeto_client_dmg_num_externs.h"
+#include "settings/skeeto_client_visual_settings.h"
+#include "clientux/combat/skeeto_damage_events.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/skeeto_host.h"
+#include "shared/skeeto_runtime.h"
 
 #include <cmath>
 #include <cstring>

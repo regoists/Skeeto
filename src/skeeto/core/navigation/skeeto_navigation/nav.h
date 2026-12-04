@@ -1,5 +1,5 @@
 #pragma once
-#include "sdk.h"
+#include "navigation/skeeto_navigation/sdk.h"
 // Read-only L4D2 NAV v15/v16, subversions 10..14. No game file is modified.
 // This bounded parser retains geometry and directed connections, not bot
 // visibility or encounter data.

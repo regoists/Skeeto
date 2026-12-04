@@ -179,7 +179,7 @@ class KeyboardSectionContents(unittest.TestCase):
         harness=r'''#include <windows.h>
 #include <cstdio>
 #include <cstring>
-#include "skeeto_ui_text.h"
+#include "shared/skeeto_ui_text.h"
 '''
         fixture=r'''
 int main() {

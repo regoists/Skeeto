@@ -1,10 +1,10 @@
-#include "skeeto_si_presence_hud.h"
+#include "hud/satellite/skeeto_si_presence_hud.h"
 
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_memory_si_settings.h"
-#include "skeeto_player_resource.h"
-#include "skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "settings/skeeto_memory_si_settings.h"
+#include "platform/skeeto_player_resource.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
 
 #include <cstdio>
 #include <cwchar>

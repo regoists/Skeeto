@@ -1,9 +1,9 @@
-#include "skeeto_background_menu.h"
-#include "skeeto_background.h"
-#include "skeeto_background_externs.h"
-#include "skeeto_hub_menu_externs.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
+#include "menu/pages/skeeto_background_menu.h"
+#include "platform/skeeto_background.h"
+#include "platform/skeeto_background_externs.h"
+#include "bus/skeeto_hub_menu_externs.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
 
 bool BackgroundEngineMenuKey(int digit) {
 	if (g_menuPage != kMenuPageBackgroundEngine) return false;

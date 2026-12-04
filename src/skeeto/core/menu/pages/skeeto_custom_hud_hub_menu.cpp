@@ -1,6 +1,6 @@
-#include "skeeto_custom_hud_hub_menu.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
+#include "menu/pages/skeeto_custom_hud_hub_menu.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
 
 bool CustomHudHubMenuKey(int digit) {
 	if (g_menuPage != kMenuPageCustomHudHub) return false;

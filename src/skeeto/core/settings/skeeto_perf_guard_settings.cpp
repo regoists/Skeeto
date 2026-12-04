@@ -1,6 +1,6 @@
-#include "skeeto_perf_guard_settings.h"
-#include "skeeto_perf_guard_externs.h"
-#include "skeeto_settings_registry.h"
+#include "settings/skeeto_perf_guard_settings.h"
+#include "shared/skeeto_perf_guard_externs.h"
+#include "settings/skeeto_settings_registry.h"
 
 #include <cstdio>
 #include <cstring>

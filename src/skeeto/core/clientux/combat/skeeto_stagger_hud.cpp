@@ -1,9 +1,9 @@
-#include "skeeto_stagger_hud.h"
-#include "skeeto_stagger_hud_externs.h"
-#include "skeeto_settings_registry.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_memread.h"
+#include "clientux/combat/skeeto_stagger_hud.h"
+#include "clientux/combat/skeeto_stagger_hud_externs.h"
+#include "settings/skeeto_settings_registry.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_memread.h"
 #include <Windows.h>
 #include <cmath>
 #include <cstdio>

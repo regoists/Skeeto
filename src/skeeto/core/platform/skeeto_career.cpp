@@ -1,6 +1,6 @@
-#include "skeeto_ui_text.h"
-#include "skeeto_career.h"
-#include "skeeto_runtime.h"
+#include "shared/skeeto_ui_text.h"
+#include "platform/skeeto_career.h"
+#include "shared/skeeto_runtime.h"
 
 #include <Windows.h>
 #include <cstdint>

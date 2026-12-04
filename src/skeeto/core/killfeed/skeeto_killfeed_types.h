@@ -1,8 +1,8 @@
 #pragma once
 // Shared KillFeed victim-kind helpers + glass fill used by KillFeed and chapter stats.
 // No engine hooks; Surf* comes from skeeto_host.h at the include site.
-#include "skeeto_host.h"
-#include "skeeto_ui_text.h"
+#include "bus/skeeto_host.h"
+#include "shared/skeeto_ui_text.h"
 
 #include <cstring>
 

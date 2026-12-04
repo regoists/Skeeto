@@ -1,11 +1,11 @@
-#include "skeeto_screenfade.h"
-#include "skeeto_screenfade_externs.h"
-#include "skeeto_proxy_bridge.h"
-#include "skeeto_hud.h"
-#include "skeeto_host.h"
-#include "skeeto_memread.h"
-#include "skeeto_runtime.h"
-#include "skeeto_ui_text.h"
+#include "clientux/system/skeeto_screenfade.h"
+#include "clientux/system/skeeto_screenfade_externs.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "hud/satellite/skeeto_hud.h"
+#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_memread.h"
+#include "shared/skeeto_runtime.h"
+#include "shared/skeeto_ui_text.h"
 #include <Windows.h>
 #include <atomic>
 #include <cmath>
@@ -655,7 +655,7 @@ void ClientUxLowAmmoPaintTick() {
 	s_lastClip = clip;
 }
 
-#include "skeeto_settings_registry.h"
+#include "settings/skeeto_settings_registry.h"
 static void ScreenFadeSettingsSave(FILE* f) {
 	if (!f) return;
 	fprintf(f, "client_heal_fade=%d\n", g_optClientHealFade ? 1 : 0);

@@ -1,5 +1,5 @@
 #pragma once
-#include "skeeto_escui_layout.h"
+#include "ui_esc/skeeto_escui_layout.h"
 // Pure editor geometry. <=128 selected/visible items, no engine calls or IO.
 namespace skescgeo {
 inline int Count(const skesc::Layout& l,const bool* selected){int n=0;for(int i=0;i<l.count;++i)n+=selected[i]?1:0;return n;}

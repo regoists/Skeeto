@@ -1,6 +1,6 @@
-#include "skeeto_last_music_menu.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
+#include "menu/pages/skeeto_last_music_menu.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
 
 bool LastMusicMenuAdjust(int direction) {
 	if (g_menuPage != kMenuPageLastMusic) return false;

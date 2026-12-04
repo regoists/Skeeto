@@ -32,9 +32,9 @@ def classifier():
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
-#include "skeeto_memread.h"
+#include "bus/helpers/skeeto_memread.h"
 struct Pawn {int team;uint8_t life,incap,hanging;};
-#include "skeeto_player_resource.h"
+#include "platform/skeeto_player_resource.h"
 void* TabPrFindResource(){return nullptr;}
 bool TabPrHasField(TabPrField){return false;}
 bool TabPrRead(void*,TabPrField,int,int*){return false;}

@@ -1,11 +1,11 @@
-#include "skeeto_crash_guard_menu.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_cache_offload.h"
-#include "skeeto_clientux_settings.h"
-#include "skeeto_no_corpse.h"
-#include "skeeto_client_visual_settings.h"
-#include "skeeto_tab_board_menu_externs.h"
+#include "menu/pages/skeeto_crash_guard_menu.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "platform/skeeto_cache_offload.h"
+#include "settings/skeeto_clientux_settings.h"
+#include "clientux/system/skeeto_no_corpse.h"
+#include "settings/skeeto_client_visual_settings.h"
+#include "menu/pages/skeeto_tab_board_menu_externs.h"
 
 bool CrashGuardHubMenuKey(int digit) {
 	if (g_menuPage == kMenuPageCrashGuard) {

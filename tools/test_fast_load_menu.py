@@ -31,13 +31,13 @@ chat_pump = chat[chat.index("void LoadChatTimePump("):]
 native.FIXTURE = r'''
 #define NOMINMAX
 #define _CRT_SECURE_NO_WARNINGS
-#include "skeeto_fast_load.h"
-#include "skeeto_ui_text.h"
+#include "shared/skeeto_fast_load.h"
+#include "shared/skeeto_ui_text.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <initializer_list>
-#include "skeeto_fast_load_settings.cpp"
+#include "settings/skeeto_fast_load_settings.cpp"
 static constexpr int kMenuItemsPerPage=9;
 static constexpr int MenuPageCountForItems(int n){return n>0?(n+8)/9:1;}
 static std::atomic_bool g_fastLoadReport{false},g_fastLoadReset{false};

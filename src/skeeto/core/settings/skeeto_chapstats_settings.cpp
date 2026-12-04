@@ -1,6 +1,6 @@
-#include "skeeto_surf_helpers.h"
-#include "skeeto_chapstats_settings.h"
-#include "skeeto_settings_registry.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "settings/skeeto_chapstats_settings.h"
+#include "settings/skeeto_settings_registry.h"
 
 #include <cstdio>
 

@@ -1,5 +1,5 @@
 #pragma once
-#include "nav.h"
+#include "navigation/skeeto_navigation/nav.h"
 
 // The source parser consumed the complete NAV in one timer callback. Skeeto
 // keeps its validation and graph format while spreading each phase across

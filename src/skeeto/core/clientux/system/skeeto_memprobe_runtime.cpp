@@ -1,7 +1,7 @@
-#include "skeeto_memprobe_runtime.h"
-#include "skeeto_memprobe_bus_externs.h"
-#include "skeeto_memread.h"
-#include "skeeto_viewmodel_runtime.h"
+#include "clientux/system/skeeto_memprobe_runtime.h"
+#include "clientux/system/skeeto_memprobe_bus_externs.h"
+#include "bus/helpers/skeeto_memread.h"
+#include "view/skeeto_viewmodel_runtime.h"
 #include <Windows.h>
 #include <atomic>
 #include <cstdio>

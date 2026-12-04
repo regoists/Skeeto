@@ -1,6 +1,6 @@
-#include "skeeto_fpb_menu.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_menu_pages.h"
+#include "menu/pages/skeeto_fpb_menu.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "menu/shell/skeeto_menu_pages.h"
 
 int g_fpbAdjustSel = 0;
 int g_fpbDynAdjustSel = 0;

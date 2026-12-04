@@ -1,6 +1,6 @@
 #pragma once
 
-#include "skeeto_tex_xhair.h"
+#include "shared/skeeto_tex_xhair.h"
 
 extern char g_texXhairList[kTexXhairMax][80];
 extern int g_texXhairCount;

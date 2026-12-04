@@ -1,15 +1,15 @@
 #pragma once
-#include "skeeto_clientux_scan.h"
-#include "skeeto_menu_page.h"
-#include "skeeto_no_corpse_externs.h"
-#include "skeeto_proxy_bridge.h"
-#include "skeeto_scan_outline_settings.h"
-#include "skeeto_spotlight.h"
-#include "skeeto_ui_text.h"
+#include "clientux/scan/skeeto_clientux_scan.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "clientux/system/skeeto_no_corpse_externs.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "settings/skeeto_scan_outline_settings.h"
+#include "clientux/system/skeeto_spotlight.h"
+#include "shared/skeeto_ui_text.h"
 #include "skeeto_version.generated.h"
-#include "skeeto_hud.h"
+#include "hud/satellite/skeeto_hud.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
-#include "skeeto_menu_pages.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #endif
 #include <Windows.h>
 

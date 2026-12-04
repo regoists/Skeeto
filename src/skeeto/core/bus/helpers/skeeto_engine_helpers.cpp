@@ -1,10 +1,10 @@
 // Platform engine / cvar helpers (Phase F wave 1 + 2). Decls in skeeto_engine_helpers.h.
-#include "skeeto_engine_helpers.h"
-#include "skeeto_fcvar_bits.h"
-#include "skeeto_host.h"
-#include "skeeto_memread.h"
-#include "skeeto_runtime.h"
-#include "skeeto_trace_types.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "shared/skeeto_fcvar_bits.h"
+#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_memread.h"
+#include "shared/skeeto_runtime.h"
+#include "shared/skeeto_trace_types.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -603,7 +603,7 @@ void RefreshLocalUserId() {
 	}
 }
 // Source CONTENTS_* + TraceRay/TraceResult POD — see skeeto_trace_types.h
-#include "skeeto_trace_types.h"
+#include "shared/skeeto_trace_types.h"
 
 struct TraceFilterSkip {
 	virtual bool ShouldHitEntity(void* ent, int) {

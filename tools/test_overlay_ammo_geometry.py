@@ -100,7 +100,7 @@ int main(){
 
     proxy = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
     migrate_source = r'''
-#include "skeeto_overlay_hud_settings.h"
+#include "settings/skeeto_overlay_hud_settings.h"
 #include <cassert>
 #include <cstdio>
 #include <initializer_list>
@@ -228,7 +228,7 @@ int main(){
 
 def verify_bitmap_rendering():
     source = r'''
-#include "skeeto_overlay_render.cpp"
+#include "hud/ammo/skeeto_overlay_render.cpp"
 #include <cassert>
 #pragma comment(lib, "gdiplus.lib")
 
@@ -302,7 +302,7 @@ def verify_frame_publication():
 #include <cassert>
 static DWORD frameTick = 100;
 #define GetTickCount() frameTick
-#include "skeeto_overlay_frame.cpp"
+#include "hud/ammo/skeeto_overlay_frame.cpp"
 #undef GetTickCount
 
 OverlayHudSettings g_overlayHudSettings;

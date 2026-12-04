@@ -1,5 +1,5 @@
 #pragma once
-#include "sdk.h"
+#include "navigation/skeeto_navigation/sdk.h"
 namespace performance {
 inline long long Frequency(){static long long value=0;if(!value)QueryPerformanceFrequency((LARGE_INTEGER*)&value);return value;}
 inline long long Now(){long long value=0;QueryPerformanceCounter((LARGE_INTEGER*)&value);return value;}

@@ -1,6 +1,6 @@
 #pragma once
-#include "nav.h"
-#include "skeeto_ui_text.h"
+#include "navigation/skeeto_navigation/nav.h"
+#include "shared/skeeto_ui_text.h"
 namespace items {
 enum class Kind {None,Medical,Defibrillator,Pills,Adrenaline,Molotov,PipeBomb,Bile,Ammo,Laser,Weapon};
 constexpr int Capacity=128;

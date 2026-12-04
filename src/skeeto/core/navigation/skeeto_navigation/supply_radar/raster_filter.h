@@ -1,5 +1,5 @@
 #pragma once
-#include "radar_abi.h"
+#include "navigation/skeeto_navigation/supply_radar/radar_abi.h"
 namespace raster_filter {
 // Exact pixel-area averaging in premultiplied alpha. Evaluate only when output
 // size changes, then upload at 1:1: no point-sampled shrink or Lanczos ringing.

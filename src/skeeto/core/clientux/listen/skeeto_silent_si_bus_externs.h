@@ -1,7 +1,7 @@
 #pragma once
-#include "skeeto_clientux_settings.h"
-#include "skeeto_notice_hud_externs.h"
-#include "skeeto_menu_pages.h"
+#include "settings/skeeto_clientux_settings.h"
+#include "hud/satellite/skeeto_notice_hud_externs.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #include <Windows.h>
 #include <atomic>
 

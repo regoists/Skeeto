@@ -1,5 +1,5 @@
-#include "skeeto_panel_draw.h"
-#include "skeeto_surf_helpers.h"
+#include "tab/skeeto_panel_draw.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
 
 #include <cmath>
 

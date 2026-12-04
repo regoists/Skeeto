@@ -1,5 +1,5 @@
 #pragma once
-#include "skeeto_client_perf_types.h"
+#include "shared/skeeto_client_perf_types.h"
 
 extern bool g_optClientPerf[kClientPerfGroupCount];
 extern bool g_optClientAutoClearDatacache;

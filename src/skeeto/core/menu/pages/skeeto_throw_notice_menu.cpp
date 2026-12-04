@@ -1,7 +1,7 @@
-#include "skeeto_throw_notice_menu.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_runtime.h"
+#include "menu/pages/skeeto_throw_notice_menu.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "shared/skeeto_runtime.h"
 
 int ThrowNoticeHudMenuPageCount() {
 	return MenuPageCountForItems(SinglePageMenuItemCount(kThrowNoticeHudMenuItems));

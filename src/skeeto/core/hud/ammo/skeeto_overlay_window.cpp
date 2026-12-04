@@ -1,6 +1,6 @@
-#include "skeeto_overlay_window.h"
-#include "skeeto_overlay_render.h"
-#include "skeeto_runtime.h"
+#include "hud/ammo/skeeto_overlay_window.h"
+#include "hud/ammo/skeeto_overlay_render.h"
+#include "shared/skeeto_runtime.h"
 
 #include <gdiplus.h>
 #include <new>

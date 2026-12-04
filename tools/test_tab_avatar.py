@@ -9,15 +9,15 @@ from test_chapstats_pages import ROOT
 
 CORE = ROOT / "src/skeeto/core"
 FIXTURE = r"""
-#include "skeeto_host.h"
-#include "skeeto_surf_helpers.h"
+#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
 #include <cassert>
 #include <cstdio>
 #include <cstring>
 
 static DWORD clockAt = 1000;
 #define GetTickCount() clockAt
-#include "skeeto_tab_avatar.cpp"
+#include "tab/skeeto_tab_avatar.cpp"
 #undef GetTickCount
 
 void* g_engine = reinterpret_cast<void*>(1);

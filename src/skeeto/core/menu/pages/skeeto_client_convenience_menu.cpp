@@ -1,10 +1,10 @@
-#include "skeeto_client_convenience_menu.h"
-#include "skeeto_cfg_override_externs.h"
-#include "skeeto_client_visual_settings.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_hub_menu_externs.h"
-#include "skeeto_no_corpse.h"
+#include "menu/pages/skeeto_client_convenience_menu.h"
+#include "clientux/system/skeeto_cfg_override_externs.h"
+#include "settings/skeeto_client_visual_settings.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "bus/skeeto_hub_menu_externs.h"
+#include "clientux/system/skeeto_no_corpse.h"
 
 bool ClientConvenienceMenuKey(int digit) {
 	if (g_menuPage != kMenuPageClientConvenience) return false;

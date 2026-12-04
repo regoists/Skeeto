@@ -3,13 +3,13 @@
 // host: this header runs on Skeeto's game/Paint thread only (Pump -> Tick at most
 // every 25 ms, Paint -> Draw once per frame). There is no NAV, Trace or route work:
 // distance is the straight line plus a height hint, as in the upstream design.
-#include "offline_counters.h"
-#include "settings.h"
-#include "radar_abi.h"
-#include "../performance.h"
+#include "navigation/skeeto_navigation/supply_radar/offline_counters.h"
+#include "navigation/skeeto_navigation/supply_radar/settings.h"
+#include "navigation/skeeto_navigation/supply_radar/radar_abi.h"
+#include "navigation/skeeto_navigation/supply_radar/../performance.h"
 namespace supplyradar {
-#include "radar_math.h"
-#include "items.h"
+#include "navigation/skeeto_navigation/supply_radar/radar_math.h"
+#include "navigation/skeeto_navigation/supply_radar/items.h"
 namespace options {
 inline bool Enabled(items::Label label){return EnabledId(unsigned(label));}
 // The upstream font name is a user setting; Skeeto always uses the packaged font.
@@ -18,31 +18,31 @@ constexpr const char* fontName="20HUD_Torus_SemiBold";
 static_assert(options::LabelCount==unsigned(items::Label::Count),"Radar label count mismatch");
 static_assert(options::LabelCount==unsigned(skeeto_nav::kRadarLabelCount)&&options::ItemBase==skeeto_nav::kRadarItemBase&&
               options::LayoutBase==skeeto_nav::kRadarLayoutBase&&options::Count==skeeto_nav::kRadarSettingCount,"skeeto_navigation.h radar constants out of sync");
-#include "layout.h"
-#include "budget_clock.h"
-#include "world_origin.h"
-#include "camera_origin.h"
-#include "surface_abi.h"
-#include "entity_identity_abi.h"
-#include "direction_surface.h"
-#include "direction_math.h"
-#include "rectangular_hud.h"
-#include "b4b_hud_layout.h"
-#include "classic_hud_style.h"
-#include "classic_hud_artwork.h"
-#include "special_supply_artwork.h"
-#include "direction_arrow_artwork.h"
-#include "classic_text_alignment.h"
-#include "hud_numeric_alignment.h"
-#include "raster_filter.h"
-#include "rounded_panel.h"
-#include "distance_presentation.h"
-#include "map_supply.h"
-#include "map_supply_parser.h"
-#include "hud_digit_font.h"
-#include "hud_numeric_font.h"
-#include "hud_heart_font.h"
-#include "hud_cat_font.h"
+#include "navigation/skeeto_navigation/supply_radar/layout.h"
+#include "navigation/skeeto_navigation/supply_radar/budget_clock.h"
+#include "navigation/skeeto_navigation/supply_radar/world_origin.h"
+#include "navigation/skeeto_navigation/supply_radar/camera_origin.h"
+#include "navigation/skeeto_navigation/supply_radar/surface_abi.h"
+#include "navigation/skeeto_navigation/supply_radar/entity_identity_abi.h"
+#include "navigation/skeeto_navigation/supply_radar/direction_surface.h"
+#include "navigation/skeeto_navigation/supply_radar/direction_math.h"
+#include "navigation/skeeto_navigation/supply_radar/rectangular_hud.h"
+#include "navigation/skeeto_navigation/supply_radar/b4b_hud_layout.h"
+#include "navigation/skeeto_navigation/supply_radar/classic_hud_style.h"
+#include "navigation/skeeto_navigation/supply_radar/classic_hud_artwork.h"
+#include "navigation/skeeto_navigation/supply_radar/special_supply_artwork.h"
+#include "navigation/skeeto_navigation/supply_radar/direction_arrow_artwork.h"
+#include "navigation/skeeto_navigation/supply_radar/classic_text_alignment.h"
+#include "navigation/skeeto_navigation/supply_radar/hud_numeric_alignment.h"
+#include "navigation/skeeto_navigation/supply_radar/raster_filter.h"
+#include "navigation/skeeto_navigation/supply_radar/rounded_panel.h"
+#include "navigation/skeeto_navigation/supply_radar/distance_presentation.h"
+#include "navigation/skeeto_navigation/supply_radar/map_supply.h"
+#include "navigation/skeeto_navigation/supply_radar/map_supply_parser.h"
+#include "navigation/skeeto_navigation/supply_radar/hud_digit_font.h"
+#include "navigation/skeeto_navigation/supply_radar/hud_numeric_font.h"
+#include "navigation/skeeto_navigation/supply_radar/hud_heart_font.h"
+#include "navigation/skeeto_navigation/supply_radar/hud_cat_font.h"
 
 using radar_nav::Distance;
 // ---- host state -----------------------------------------------------------
@@ -165,8 +165,8 @@ static map_supply::Hint MapHint(void* e,ClientClass* cls,items::Label label,unsi
 static items::Label MapDisplayLabel(void* e,ClientClass* cls,unsigned parent){Vec p{};char model[32];return MapIdentity(e,cls,parent,p,model)?items::Label(supplyHints.DisplayLabel({0,p,model})):items::Label::None;}
 static bool MapUnlimited(void* e,ClientClass* cls,items::Label label,bool spawn,unsigned parent){return spawn&&MapHint(e,cls,label,parent)==map_supply::Unlimited;}
 struct Candidate {int index;void* object;ClientClass* cls;items::Label label;Vec position;float direct;bool unlimited,valid;unsigned serialKey;};
-#include "scan_inspect.h"
-#include "lite_scan.h"
+#include "navigation/skeeto_navigation/supply_radar/scan_inspect.h"
+#include "navigation/skeeto_navigation/supply_radar/lite_scan.h"
 
 // ---- drawing primitives: direct Surface031 calls (Skeeto brackets Paint with fill flush/colour invalidate) ----
 static void Color(int r,int g,int b,int a=255){VCall<void(__thiscall*)(void*,int,int,int,int)>(surface,11)(surface,r,g,b,a);}

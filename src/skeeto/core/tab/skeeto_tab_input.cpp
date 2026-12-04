@@ -1,8 +1,8 @@
-#include "skeeto_tab_input.h"
-#include "skeeto_tab_board.h"
-#include "skeeto_tab_board_state.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
+#include "tab/skeeto_tab_input.h"
+#include "tab/skeeto_tab_board.h"
+#include "tab/skeeto_tab_board_state.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
 
 #include <cstdio>
 

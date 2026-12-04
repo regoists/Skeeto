@@ -6,7 +6,7 @@ native.FIXTURE = r'''
 #include <cstring>
 #include <cstdio>
 #include <cstdlib>
-#include "skeeto_fast_load.h"
+#include "shared/skeeto_fast_load.h"
 static void require(bool ok,const char* why) {if(!ok){std::fprintf(stderr,"FAIL %s\n",why);std::exit(1);}}
 static unsigned preparations=0;static void* expectedLoader=nullptr;
 static bool integration=false,drained=false;

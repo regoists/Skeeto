@@ -6,7 +6,7 @@
 #include <Windows.h>
 #include <cstdint>
 #include <atomic>
-#include "skeeto_host.h"
+#include "bus/skeeto_host.h"
 
 struct RecvTable { void* props; int nProps; void* pad; const char* name; };
 struct ClientClass { void* c0; void* c1; const char* name; RecvTable* table; ClientClass* next; int id; };

@@ -1,11 +1,11 @@
-#include "skeeto_stock_hud_menu.h"
-#include "skeeto_proxy_bridge.h"
-#include "skeeto_killstreak_hud.h"
-#include "skeeto_killstreak_hud_externs.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_hud.h"
-#include "skeeto_local_listen_menu_externs.h"
+#include "menu/pages/skeeto_stock_hud_menu.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "hud/satellite/skeeto_killstreak_hud.h"
+#include "hud/satellite/skeeto_killstreak_hud_externs.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "hud/satellite/skeeto_hud.h"
+#include "menu/pages/skeeto_local_listen_menu_externs.h"
 
 bool StockHudMenuKey(int digit) {
 	if (g_menuPage == kMenuPageHideVanillaHud) {

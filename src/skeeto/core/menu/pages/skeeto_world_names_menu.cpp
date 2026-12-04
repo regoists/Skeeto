@@ -1,7 +1,7 @@
-#include "skeeto_world_names_menu.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_proxy_bridge.h"
+#include "menu/pages/skeeto_world_names_menu.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "bus/skeeto_proxy_bridge.h"
 
 extern bool g_optTeamWorldNames;
 

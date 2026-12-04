@@ -1,13 +1,13 @@
-#include "skeeto_no_corpse.h"
-#include "skeeto_no_corpse_externs.h"
-#include "skeeto_proxy_bridge.h"
-#include "skeeto_fcvar_bits.h"
-#include "skeeto_client_perf_types.h"
-#include "skeeto_render_effects.h"
-#include "skeeto_host.h"
-#include "skeeto_memread.h"
-#include "skeeto_runtime.h"
-#include "skeeto_ui_text.h"
+#include "clientux/system/skeeto_no_corpse.h"
+#include "clientux/system/skeeto_no_corpse_externs.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "shared/skeeto_fcvar_bits.h"
+#include "shared/skeeto_client_perf_types.h"
+#include "shared/skeeto_render_effects.h"
+#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_memread.h"
+#include "shared/skeeto_runtime.h"
+#include "shared/skeeto_ui_text.h"
 #include <Windows.h>
 #include <atomic>
 #include <cmath>
@@ -2356,7 +2356,7 @@ void ClientUxPaintNoCorpse() {
 	}
 }
 
-#include "skeeto_settings_registry.h"
+#include "settings/skeeto_settings_registry.h"
 
 static bool g_loadHadDissolveCiKey = false;
 

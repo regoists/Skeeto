@@ -1,5 +1,5 @@
 #pragma once
-#include "radar_abi.h"
+#include "navigation/skeeto_navigation/supply_radar/radar_abi.h"
 namespace items {
 constexpr unsigned kInvalid=0xffffffffu;
 enum class Kind {None,Medical,Defibrillator,Pills,Adrenaline,Molotov,PipeBomb,Bile,Ammo,Laser,Weapon};

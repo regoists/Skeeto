@@ -1,16 +1,16 @@
 #pragma once
-#include "skeeto_clientux_scan.h"
-#include "skeeto_menu_page.h"
-#include "skeeto_no_corpse.h"
-#include "skeeto_proxy_bridge.h"
-#include "skeeto_surf_helpers.h"
-#include "skeeto_tex_xhair.h"
-#include "skeeto_ui_text.h"
+#include "clientux/scan/skeeto_clientux_scan.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "clientux/system/skeeto_no_corpse.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "shared/skeeto_tex_xhair.h"
+#include "shared/skeeto_ui_text.h"
 #include "skeeto_version.generated.h"
-#include "skeeto_xhair_palette.h"
-#include "skeeto_xhair_style.h"
+#include "view/skeeto_xhair_palette.h"
+#include "view/skeeto_xhair_style.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
-#include "skeeto_menu_pages.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #endif
 #include <Windows.h>
 

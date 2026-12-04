@@ -1,6 +1,6 @@
 #pragma once
-#include "render.h"
-#include "skeeto_ui_text.h"
+#include "navigation/skeeto_navigation/render.h"
+#include "shared/skeeto_ui_text.h"
 namespace supplyradar { bool MinimapIconSize(unsigned label,int mapSize,int& w,int& h); }
 namespace minimap {
 constexpr unsigned MainText=0xe5ecee,Secondary=0xacbdc5,RouteColor=0x65dcd1,Amber=0xf2bc70,Failure=0xf1847c;

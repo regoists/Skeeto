@@ -1,8 +1,8 @@
-#include "skeeto_mainui_shortcuts.h"
+#include "ui_main/skeeto_mainui_shortcuts.h"
 
-#include "skeeto_engine_helpers.h"
-#include "skeeto_source_keys.h"
-#include "skeeto_ui_text.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "platform/skeeto_source_keys.h"
+#include "shared/skeeto_ui_text.h"
 
 #include <cstdio>
 #include <cstring>

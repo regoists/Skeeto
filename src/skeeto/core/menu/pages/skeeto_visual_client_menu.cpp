@@ -1,5 +1,5 @@
-#include "skeeto_visual_client_menu.h"
-#include "skeeto_proxy_bridge.h"
+#include "menu/pages/skeeto_visual_client_menu.h"
+#include "bus/skeeto_proxy_bridge.h"
 
 bool VisualClientMenuKey(int digit) {
 	if (g_menuPage == kMenuPageColorCorrection) {

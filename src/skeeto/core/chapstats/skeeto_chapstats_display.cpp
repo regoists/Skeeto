@@ -1,6 +1,6 @@
-#include "skeeto_chapstats_display.h"
+#include "chapstats/skeeto_chapstats_display.h"
 
-#include "skeeto_chapstats_settings.h"
+#include "settings/skeeto_chapstats_settings.h"
 
 // Manual page while settle/hold is up: -1 = follow auto rotation (shared with paint).
 static int g_csPageManual = -1;

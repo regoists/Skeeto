@@ -1,6 +1,6 @@
-#include "skeeto_xhair_window.h"
-#include "skeeto_overlay_window.h"
-#include "skeeto_runtime.h"
+#include "view/skeeto_xhair_window.h"
+#include "hud/ammo/skeeto_overlay_window.h"
+#include "shared/skeeto_runtime.h"
 
 #include <gdiplus.h>
 #include <cstring>

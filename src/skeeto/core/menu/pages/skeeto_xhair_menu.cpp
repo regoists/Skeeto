@@ -1,7 +1,7 @@
-#include "skeeto_xhair_menu.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_tex_xhair_externs.h"
-#include "skeeto_xhair_engine.h"
+#include "menu/pages/skeeto_xhair_menu.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "shared/skeeto_tex_xhair_externs.h"
+#include "view/skeeto_xhair_engine.h"
 
 extern void XhairNotifyChanged();
 extern void XhairTick();

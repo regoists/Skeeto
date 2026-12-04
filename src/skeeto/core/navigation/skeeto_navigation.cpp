@@ -1,15 +1,15 @@
 // Authorized adaptation of L4N_Minimap 0.1.19 by RagDoll for Skeeto.
 // Original gameplay algorithms live under skeeto_navigation/; this host uses
 // Skeeto's Paint/menu/settings lifecycle and has no L4N platform dependency.
-#include "skeeto_navigation.h"
-#include "skeeto_host.h"
-#include "skeeto_navigation/controls.h"
-#include "skeeto_navigation/minimap_ui.h"
-#include "skeeto_navigation/nav_incremental.h"
-#include "skeeto_navigation/performance.h"
-#include "skeeto_navigation/map_editor.h"
-#include "skeeto_navigation/world_navigation.h"
-#include "skeeto_navigation/world_abi.h"
+#include "navigation/skeeto_navigation.h"
+#include "bus/skeeto_host.h"
+#include "navigation/skeeto_navigation/controls.h"
+#include "navigation/skeeto_navigation/minimap_ui.h"
+#include "navigation/skeeto_navigation/nav_incremental.h"
+#include "navigation/skeeto_navigation/performance.h"
+#include "navigation/skeeto_navigation/map_editor.h"
+#include "navigation/skeeto_navigation/world_navigation.h"
+#include "navigation/skeeto_navigation/world_abi.h"
 #include <cstdio>
 #include <cstring>
 #include <cwchar>
@@ -99,7 +99,7 @@ static bool Player(int index,Vec& position,int& team,bool local){
     auto cls=VCall<ClientClass*(__thiscall*)(void*)>(network,1)(network);auto player=VCall<void*(__thiscall*)(void*,int)>(entities,3)(entities,index);unsigned char life=1;
     return ReadProperty(player,cls,"m_iTeamNum",team)&&team==2&&ReadProperty(player,cls,"m_lifeState",life)&&life==0&&ReadProperty(player,cls,"m_vecOrigin",position)&&Finite(position.x)&&Finite(position.y)&&Finite(position.z)&&nav::Abs(position.x)<1000000&&nav::Abs(position.y)<1000000&&nav::Abs(position.z)<1000000;
 }
-#include "skeeto_navigation/bug_scan.h"
+#include "navigation/skeeto_navigation/bug_scan.h"
 static void CancelRead(){if(navFile&&filesystem)VCall<void(__thiscall*)(void*,void*)>(filesystem,3)(filesystem,navFile);navFile=nullptr;parser.Cancel();loading.Clear();readAt=0;}
 struct ItemClass {ClientClass* cls;items::Kind kind;bool spawn;bool upgrade;items::Label label;int offsets[6];unsigned span;};static ItemClass itemClasses[256];static unsigned itemClassCount;
 static ItemClass ClassifyItem(ClientClass* cls){
@@ -214,7 +214,7 @@ static const WCHAR* MapNotice(){
     return nullptr;
 }
 
-#include "skeeto_navigation/supply_radar/runtime.h"
+#include "navigation/skeeto_navigation/supply_radar/runtime.h"
 
 static bool MapPath(const char* name){unsigned n=0;for(;n<sizeof(mapName)-1;++n){if(!Readable(name+n,1))return false;char c=name[n];if(!c)break;if(c=='\\')c='/';mapName[n]=c;}if(n>=sizeof(mapName)-1)return false;mapName[n]=0;if(n<1)return false;
     if(n>=4&&Same(mapName+n-4,".bsp")){n-=4;mapName[n]=0;}
@@ -281,7 +281,7 @@ static void TextFit(int x,int y,const WCHAR* text,int width,int pixels,unsigned 
     WCHAR clipped[64];minimap::FitText(clipped,64,text,width,pixels);Text(x,y,clipped,color);
 }
 static void Rect(int x,int y,int w,int h,int r,int g,int b,int a){VCall<void(__thiscall*)(void*,int,int,int,int)>(surface,11)(surface,r,g,b,a);VCall<void(__thiscall*)(void*,int,int,int,int)>(surface,12)(surface,x,y,x+w,y+h);}
-#include "skeeto_navigation/world_draw.h"
+#include "navigation/skeeto_navigation/world_draw.h"
 static void Draw(bool showMap,bool showWorld){performance::Measure timing(paintCost);int width=0,height=0;VCall<void(__thiscall*)(void*,int&,int&)>(engine,5)(engine,width,height);if(width<640||height<400||width>16384||height>16384)return;
     if(width!=lastScreenW||height!=lastScreenH){lastScreenW=width;lastScreenH=height;fontSize=supplyFontSize=worldFontSize=0;textureDirty=true;sceneValid=terrainValid=false;}
     const bool worldEditPreview=showWorld&&worldHudEditing;

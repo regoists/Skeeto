@@ -1,4 +1,4 @@
-#include "skeeto_clientux_scan_kinds.h"
+#include "clientux/scan/skeeto_clientux_scan_kinds.h"
 #include <Windows.h>
 
 const SupplyScanKindDef kSupplyScanKinds[kSupplyScanKindCount] = {

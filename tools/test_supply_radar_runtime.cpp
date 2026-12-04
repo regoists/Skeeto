@@ -1,5 +1,5 @@
-﻿// Compile the real adapter and exercise the radar lifecycle, live layout editing and artwork decode without a game.
-#include "../src/skeeto/core/skeeto_navigation.cpp"
+// Compile the real adapter and exercise the radar lifecycle, live layout editing and artwork decode without a game.
+#include "navigation/skeeto_navigation.cpp"
 #include <cstdio>
 static int calls=0,checks=0,failures=0;
 void* g_engine=nullptr;void* g_entlist=nullptr;

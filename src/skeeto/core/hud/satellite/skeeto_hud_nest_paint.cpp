@@ -1,12 +1,12 @@
-﻿#include "skeeto_overlay_frame.h"
-#include "skeeto_ui_text.h"
-#include "skeeto_hud.h"
-#include "skeeto_cap_hud_settings.h"
-#include "skeeto_memread.h"
-#include "skeeto_style.h"
-#include "skeeto_director_phase_hud.h"
-#include "skeeto_host.h"
-#include "skeeto_runtime.h"
+#include "hud/ammo/skeeto_overlay_frame.h"
+#include "shared/skeeto_ui_text.h"
+#include "hud/satellite/skeeto_hud.h"
+#include "settings/skeeto_cap_hud_settings.h"
+#include "bus/helpers/skeeto_memread.h"
+#include "platform/skeeto_style.h"
+#include "hud/world/skeeto_director_phase_hud.h"
+#include "bus/skeeto_host.h"
+#include "shared/skeeto_runtime.h"
 #include <cstring>
 #include <cstdio>
 

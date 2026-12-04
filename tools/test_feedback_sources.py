@@ -13,7 +13,7 @@ PREFIX = r'''
 #include <cstring>
 #include <cctype>
 #include <string>
-#include "skeeto_style.h"
+#include "platform/skeeto_style.h"
 static DlcCatalog g_cat{};
 static int g_styleLimit=64;
 '''

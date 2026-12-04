@@ -1,10 +1,10 @@
-#include "skeeto_elim_menu.h"
-#include "skeeto_elim_persist.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_hud.h"
-#include "skeeto_client_dmg_num.h"
-#include "skeeto_elim_hud_externs.h"
-#include "skeeto_runtime.h"
+#include "menu/pages/skeeto_elim_menu.h"
+#include "platform/skeeto_elim_persist.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "hud/satellite/skeeto_hud.h"
+#include "clientux/combat/skeeto_client_dmg_num.h"
+#include "hud/satellite/skeeto_elim_hud_externs.h"
+#include "shared/skeeto_runtime.h"
 #include <cstring>
 
 static void SpeedHudResetPos() {

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "skeeto_vgui_panel.h"
+#include "platform/skeeto_vgui_panel.h"
 #include <cstdio>
 
 struct StockHudOptions {

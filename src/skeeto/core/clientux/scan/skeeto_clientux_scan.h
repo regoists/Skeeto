@@ -1,8 +1,8 @@
 #pragma once
 
 #include <cstdint>
-#include "skeeto_scan_outline_settings.h"
-#include "skeeto_scan_outline_settings.h"
+#include "settings/skeeto_scan_outline_settings.h"
+#include "settings/skeeto_scan_outline_settings.h"
 
 struct ClientClass;
 struct CampaignOutlineSlot {

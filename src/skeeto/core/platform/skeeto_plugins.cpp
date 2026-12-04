@@ -1,6 +1,6 @@
-#include "skeeto_plugins.h"
-#include "skeeto_memread.h"
-#include "skeeto_runtime.h"
+#include "platform/skeeto_plugins.h"
+#include "bus/helpers/skeeto_memread.h"
+#include "shared/skeeto_runtime.h"
 #include <atomic>
 #include <cmath>
 #include <cstdio>

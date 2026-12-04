@@ -1,6 +1,6 @@
-#include "skeeto_workshop_settings.h"
-#include "skeeto_settings_registry.h"
-#include "skeeto_workshop.h"
+#include "settings/skeeto_workshop_settings.h"
+#include "settings/skeeto_settings_registry.h"
+#include "platform/skeeto_workshop.h"
 
 #include <cstdio>
 #include <cstring>

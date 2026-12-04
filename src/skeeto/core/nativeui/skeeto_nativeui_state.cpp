@@ -1,6 +1,6 @@
-#include "skeeto_nativeui_settings.h"
+#include "settings/skeeto_nativeui_settings.h"
 
-#include "skeeto_settings_registry.h"
+#include "settings/skeeto_settings_registry.h"
 
 #include <cstdio>
 #include <cstring>

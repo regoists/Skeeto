@@ -1,8 +1,8 @@
-#include "skeeto_fire_gate_hud.h"
-#include "skeeto_fire_gate_hud_bus_externs.h"
-#include "skeeto_hud.h"
-#include "skeeto_host.h"
-#include "skeeto_surf_helpers.h"
+#include "hud/satellite/skeeto_fire_gate_hud.h"
+#include "hud/satellite/skeeto_fire_gate_hud_bus_externs.h"
+#include "hud/satellite/skeeto_hud.h"
+#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
 #include <cmath>
 
 static bool FireGateHudSample(bool* reloadOut, float* fireRemainOut, float* reloadFracOut) {

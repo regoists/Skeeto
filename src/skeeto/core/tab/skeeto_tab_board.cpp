@@ -1,14 +1,14 @@
-#include "skeeto_tab_board.h"
+#include "tab/skeeto_tab_board.h"
 
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_hud.h"
-#include "skeeto_player_resource.h"
-#include "skeeto_surf_helpers.h"
-#include "skeeto_tab_avatar.h"
-#include "skeeto_tab_board_state.h"
-#include "skeeto_tab_input.h"
-#include "skeeto_ui_text.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "hud/satellite/skeeto_hud.h"
+#include "platform/skeeto_player_resource.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "tab/skeeto_tab_avatar.h"
+#include "tab/skeeto_tab_board_state.h"
+#include "tab/skeeto_tab_input.h"
+#include "shared/skeeto_ui_text.h"
 
 #include <cmath>
 #include <cstring>

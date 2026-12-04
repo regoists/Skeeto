@@ -24,7 +24,7 @@ def run():
 #include <cwchar>
 #include <string>
 #include <vector>
-#include "skeeto_damage_events.h"
+#include "clientux/combat/skeeto_damage_events.h"
 static DWORD clockNow=1000;
 #define GetTickCount() clockNow
 static std::atomic_bool g_run{true};

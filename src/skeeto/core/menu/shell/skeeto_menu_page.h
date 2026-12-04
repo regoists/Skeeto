@@ -1,7 +1,7 @@
 #pragma once
 #include <Windows.h>
 #include <cwchar>
-#include "skeeto_ui_text.h"
+#include "shared/skeeto_ui_text.h"
 
 // Shared menu list/paint helpers for feature-owned settings pages.
 

@@ -1,8 +1,8 @@
-#include "skeeto_listen_local_settings.h"
+#include "settings/skeeto_listen_local_settings.h"
 
-#include "skeeto_host.h"
-#include "skeeto_settings_registry.h"
-#include "skeeto_surf_helpers.h"
+#include "bus/skeeto_host.h"
+#include "settings/skeeto_settings_registry.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
 
 #include <cstdio>
 #include <cstring>

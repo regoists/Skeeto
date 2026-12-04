@@ -1,12 +1,12 @@
-#include "skeeto_sound_volume_runtime.h"
-#include "skeeto_sound_volume_bus_externs.h"
-#include "skeeto_clientux_settings.h"
-#include "skeeto_safe_music.h"
-#include "skeeto_idle_flashlight.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_menu_pages.h"
-#include "skeeto_navigation.h"
+#include "clientux/system/skeeto_sound_volume_runtime.h"
+#include "clientux/system/skeeto_sound_volume_bus_externs.h"
+#include "settings/skeeto_clientux_settings.h"
+#include "platform/skeeto_safe_music.h"
+#include "clientux/system/skeeto_idle_flashlight.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "menu/shell/skeeto_menu_pages.h"
+#include "navigation/skeeto_navigation.h"
 #include <cstring>
 #include <cctype>
 
@@ -29,7 +29,7 @@ static constexpr int kVmtEngineSoundEmitLevel = 5;
 static constexpr int kVmtEngineSoundEmitAtten = 6;
 extern void* g_audioMixerVars[];
 extern DWORD g_audioMixerSyncAt;
-#include "skeeto_idle_externs.h"
+#include "shared/skeeto_idle_externs.h"
 
 static bool SoundSampleContains(const char* sample, const char* needle) {
 	if (!sample || !needle || !needle[0]) return false;

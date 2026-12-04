@@ -1,8 +1,8 @@
-#include "skeeto_hit_feedback_menu.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_hud.h"
-#include "skeeto_style.h"
-#include "skeeto_runtime.h"
+#include "menu/pages/skeeto_hit_feedback_menu.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "hud/satellite/skeeto_hud.h"
+#include "platform/skeeto_style.h"
+#include "shared/skeeto_runtime.h"
 
 int HitFeedbackMenuPageCount() {
 	return (HitFeedbackMenuItemCount() + kMenuItemsPerPage - 1) / kMenuItemsPerPage;

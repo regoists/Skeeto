@@ -1,7 +1,7 @@
-#include "skeeto_audio_client_menu.h"
-#include "skeeto_clientux_settings.h"
-#include "skeeto_screenfade_externs.h"
-#include "skeeto_proxy_bridge.h"
+#include "menu/pages/skeeto_audio_client_menu.h"
+#include "settings/skeeto_clientux_settings.h"
+#include "clientux/system/skeeto_screenfade_externs.h"
+#include "bus/skeeto_proxy_bridge.h"
 
 bool AudioClientMenuAdjust(int direction) {
 	if (g_menuPage == kMenuPageGunFeel) {

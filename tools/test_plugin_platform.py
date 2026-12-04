@@ -55,7 +55,7 @@ extern "C" __declspec(dllexport) int32_t SKT_CALL SkeetoPlugin_Query(uint32_t ho
 '''
 
 HARNESS = r'''
-#include "skeeto_plugins.h"
+#include "platform/skeeto_plugins.h"
 #include <cassert>
 #include <cwchar>
 #include <atomic>

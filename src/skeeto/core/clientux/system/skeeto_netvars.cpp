@@ -1,11 +1,11 @@
-#include "skeeto_netvars.h"
-#include "skeeto_netvars_bus_externs.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_si_health.h"
-#include "skeeto_laser_round.h"
-#include "skeeto_throw_notice.h"
-#include "skeeto_stagger_hud.h"
+#include "clientux/system/skeeto_netvars.h"
+#include "clientux/system/skeeto_netvars_bus_externs.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "clientux/combat/skeeto_si_health.h"
+#include "clientux/system/skeeto_laser_round.h"
+#include "clientux/combat/skeeto_throw_notice.h"
+#include "clientux/combat/skeeto_stagger_hud.h"
 #include <cstring>
 
 void SkeetoResolveNetvars() {

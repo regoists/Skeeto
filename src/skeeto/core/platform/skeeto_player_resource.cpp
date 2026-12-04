@@ -1,7 +1,7 @@
-#include "skeeto_player_resource.h"
+#include "platform/skeeto_player_resource.h"
 
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
 
 #include <cstring>
 

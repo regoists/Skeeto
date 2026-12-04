@@ -1,6 +1,6 @@
-#include "skeeto_chapstats_panel.h"
-#include "skeeto_host.h"
-#include "skeeto_hud.h"
+#include "chapstats/skeeto_chapstats_panel.h"
+#include "bus/skeeto_host.h"
+#include "hud/satellite/skeeto_hud.h"
 
 #include <cstdio>
 #include <cwchar>

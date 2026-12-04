@@ -1,9 +1,9 @@
-#include "skeeto_skcmd_helpers.h"
-#include "skeeto_skcmd_background_bus_externs.h"
-#include "skeeto_fast_load_settings.h"
-#include "skeeto_background.h"
-#include "skeeto_background_externs.h"
-#include "skeeto_settings_file_save.h"
+#include "bus/commands/skeeto_skcmd_helpers.h"
+#include "bus/commands/skeeto_skcmd_background_bus_externs.h"
+#include "settings/skeeto_fast_load_settings.h"
+#include "platform/skeeto_background.h"
+#include "platform/skeeto_background_externs.h"
+#include "settings/skeeto_settings_file_save.h"
 #include <Windows.h>
 #include <atomic>
 #include <cstring>
@@ -11,7 +11,7 @@
 inline int SkCmdArgC(const int* cmd) { return CmdArgC(cmd); }
 inline const char* SkCmdArg(const int* cmd, int i) { return CmdArg(cmd, i); }
 
-#include "skeeto_fast_load.h"
+#include "shared/skeeto_fast_load.h"
 void FastLoadGamePump();
 
 void SkCmd_FastLoad(int* cmd) {

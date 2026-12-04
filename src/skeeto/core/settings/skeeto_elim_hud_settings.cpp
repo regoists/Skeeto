@@ -1,7 +1,7 @@
-#include "skeeto_elim_hud_settings.h"
-#include "skeeto_settings_registry.h"
-#include "skeeto_surf_helpers.h"
-#include "skeeto_ui_text.h"
+#include "settings/skeeto_elim_hud_settings.h"
+#include "settings/skeeto_settings_registry.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "shared/skeeto_ui_text.h"
 
 #include <cstdio>
 #include <cstring>

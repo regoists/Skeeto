@@ -1,19 +1,19 @@
-#include "skeeto_escui_editor.h"
-#include "skeeto_escui_platform.h"
-#include "skeeto_escui_io.h"
-#include "skeeto_escui_geometry.h"
-#include "skeeto_escui_presets.h"
-#include "skeeto_bootstrap_common.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_fcvar_bits.h"
-#include "skeeto_host.h"
-#include "skeeto_hud.h"
-#include "skeeto_mainui_services.h"
-#include "skeeto_memread.h"
-#include "skeeto_surf_helpers.h"
-#include "skeeto_ui_text.h"
-#include "skeeto_vgui_panel.h"
-#include "skeeto_xhair_style.h"
+#include "ui_esc/skeeto_escui_editor.h"
+#include "ui_esc/skeeto_escui_platform.h"
+#include "ui_esc/skeeto_escui_io.h"
+#include "ui_esc/skeeto_escui_geometry.h"
+#include "ui_esc/skeeto_escui_presets.h"
+#include "shared/skeeto_bootstrap_common.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "shared/skeeto_fcvar_bits.h"
+#include "bus/skeeto_host.h"
+#include "hud/satellite/skeeto_hud.h"
+#include "ui_main/skeeto_mainui_services.h"
+#include "bus/helpers/skeeto_memread.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "shared/skeeto_ui_text.h"
+#include "platform/skeeto_vgui_panel.h"
+#include "view/skeeto_xhair_style.h"
 
 static bool g_optEscMenuUi = false;
 static skesc::Layout g_escUiLayout{},g_escUiDraft{},g_escUiIoLayout{};
@@ -209,7 +209,7 @@ static bool EscUiHomeMatches() {
 static void EscUiSuspendInput(){
     g_escUiDraw=false;g_escUiSeed=true;g_escUiPressed=g_escUiDrag=g_escUiSliderDrag=-1;
 }
-#include "skeeto_escui_native.h"
+#include "ui_esc/skeeto_escui_native.h"
 static void EscUiRestore() {
     EscUiNativeRelease();
     g_escUiOwned=false;EscUiSuspendInput();
@@ -450,7 +450,7 @@ static void EscUiUiText(int slot,int x,int y,int width,COLORREF color,const wcha
     SurfTextAt(font,x,y,color,c.text);
 }
 
-#include "skeeto_escui_extras.h"
+#include "ui_esc/skeeto_escui_extras.h"
 
 // Only displayed live sliders sample Cvars, <=4Hz each. Parsing occurs after
 // document changes. No Source pointers survive between samples or maps.

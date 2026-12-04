@@ -1,4 +1,4 @@
-#include "skeeto_settings_registry.h"
+#include "settings/skeeto_settings_registry.h"
 
 #include <cstring>
 

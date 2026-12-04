@@ -1,8 +1,8 @@
-#include "skeeto_survivor_glow_menu.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_no_corpse.h"
-#include "skeeto_survivor_glow_palette.h"
+#include "menu/pages/skeeto_survivor_glow_menu.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "clientux/system/skeeto_no_corpse.h"
+#include "shared/skeeto_survivor_glow_palette.h"
 
 static int GlowStateMenuIndex(int kind) {
 	if (kind < 0 || kind >= kGlowStateCvarCount) return 0;

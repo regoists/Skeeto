@@ -1,8 +1,8 @@
-#include "skeeto_client_dmg_num_menu.h"
-#include "skeeto_client_visual_settings.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_runtime.h"
+#include "menu/pages/skeeto_client_dmg_num_menu.h"
+#include "settings/skeeto_client_visual_settings.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "shared/skeeto_runtime.h"
 
 int ClientDmgNumMenuPageCount() {
 	return MenuPageCountForItems(SinglePageMenuItemCount(kClientDmgNumMenuItems));

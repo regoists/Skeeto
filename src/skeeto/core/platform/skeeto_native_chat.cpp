@@ -1,7 +1,7 @@
-#include "skeeto_native_chat.h"
+#include "platform/skeeto_native_chat.h"
 
-#include "skeeto_host.h"
-#include "skeeto_memread.h"
+#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_memread.h"
 
 #include <cstring>
 

@@ -4,8 +4,8 @@
 #include <cstdio>
 #include <ctime>
 #include <cstdint>
-#include "skeeto_mainui_services.h"
-#include "skeeto_mainui_battle_days.h"
+#include "ui_main/skeeto_mainui_services.h"
+#include "ui_main/skeeto_mainui_battle_days.h"
 
 static void MainUiReportEscape(FILE* f,const char* s) {
  for(;s&&*s;++s)switch(*s){case '&':fputs("&amp;",f);break;case '<':fputs("&lt;",f);break;case '>':fputs("&gt;",f);break;case '"':fputs("&quot;",f);break;case '\'':fputs("&#39;",f);break;default:fputc((unsigned char)*s,f);}

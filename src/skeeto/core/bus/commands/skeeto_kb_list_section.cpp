@@ -1,7 +1,7 @@
-#include "skeeto_kb_list_section.h"
-#include "skeeto_kb_list_bus_externs.h"
-#include "skeeto_style.h"
-#include "skeeto_ui_text.h"
+#include "bus/commands/skeeto_kb_list_section.h"
+#include "bus/commands/skeeto_kb_list_bus_externs.h"
+#include "platform/skeeto_style.h"
+#include "shared/skeeto_ui_text.h"
 #include <Windows.h>
 #include <atomic>
 #include <cstdio>

@@ -1,17 +1,17 @@
 #pragma once
-#include "skeeto_menu_page.h"
-#include "skeeto_proxy_bridge.h"
-#include "skeeto_surf_helpers.h"
-#include "skeeto_ui_text.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "shared/skeeto_ui_text.h"
 #include "skeeto_version.generated.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
-#include "skeeto_menu_pages.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #endif
 #include <Windows.h>
 
-#include "skeeto_scan_outline_settings.h"
-#include "skeeto_acid_outline.h"
-#include "skeeto_clientux_scan.h"
+#include "settings/skeeto_scan_outline_settings.h"
+#include "clientux/scan/skeeto_acid_outline.h"
+#include "clientux/scan/skeeto_clientux_scan.h"
 enum class CampaignOutlineMenuAction { Car, Witch, TankBody, CarColor, WitchColor, TankBodyColor, Range };
 struct CampaignOutlineMenuItem { UiId id; const wchar_t* text; CampaignOutlineMenuAction action; };
 inline constexpr CampaignOutlineMenuItem kCampaignOutlineMenuItems[] = {
@@ -27,7 +27,7 @@ inline constexpr int CampaignOutlineMenuCount() { return (int)_countof(kCampaign
 static_assert(CampaignOutlineMenuCount() <= kMenuItemsPerPage, "campaign outline menu exceeds page");
 
 
-#include "skeeto_client_perf_types.h"
+#include "shared/skeeto_client_perf_types.h"
 enum class InteractScanMenuAction : unsigned char { Toggle, AdjustRadius, AdjustHold, CycleColor };
 struct InteractScanMenuItem { UiId id; const wchar_t* text; InteractScanMenuAction action; };
 static constexpr InteractScanMenuItem kInteractScanMenuItems[] = {

@@ -29,8 +29,8 @@
 #include <utility>
 #include <vector>
 
-#include "skeeto_background.h"
-#include "skeeto_style.h"
+#include "platform/skeeto_background.h"
+#include "platform/skeeto_style.h"
 
 #pragma comment(lib, "winmm.lib")
 

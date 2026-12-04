@@ -1,6 +1,6 @@
 #pragma once
 
-#include "skeeto_menu_params.h"
+#include "menu/shell/skeeto_menu_params.h"
 #include <cstddef>
 
 inline constexpr int kMainUiLayoutMax = 512;

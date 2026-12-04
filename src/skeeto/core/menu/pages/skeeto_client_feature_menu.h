@@ -1,25 +1,25 @@
 #pragma once
-#include "skeeto_menu_page.h"
-#include "skeeto_proxy_bridge.h"
-#include "skeeto_surf_helpers.h"
-#include "skeeto_ui_text.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "shared/skeeto_ui_text.h"
 #include "skeeto_version.generated.h"
 #if !defined(SKEETO_CLIENT_RUNTIME_MENU_IDS)
-#include "skeeto_menu_pages.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #endif
 #include <Windows.h>
 
-#include "skeeto_client_visual_settings.h"
-#include "skeeto_clientux_settings.h"
-#include "skeeto_hub_menu_externs.h"
-#include "skeeto_client_feature_menu_externs.h"
-#include "skeeto_script_extras_externs.h"
-#include "skeeto_hud.h"
-#include "skeeto_client_visual_settings.h"
-#include "skeeto_client_dmg_num_externs.h"
-#include "skeeto_stagger_hud_externs.h"
-#include "skeeto_local_listen_menu.h"
-#include "skeeto_tank_predict_externs.h"
+#include "settings/skeeto_client_visual_settings.h"
+#include "settings/skeeto_clientux_settings.h"
+#include "bus/skeeto_hub_menu_externs.h"
+#include "menu/pages/skeeto_client_feature_menu_externs.h"
+#include "clientux/system/skeeto_script_extras_externs.h"
+#include "hud/satellite/skeeto_hud.h"
+#include "settings/skeeto_client_visual_settings.h"
+#include "clientux/combat/skeeto_client_dmg_num_externs.h"
+#include "clientux/combat/skeeto_stagger_hud_externs.h"
+#include "menu/pages/skeeto_local_listen_menu.h"
+#include "clientux/system/skeeto_tank_predict_externs.h"
 enum class SilentSiMenuAction : unsigned char { Toggle, ToggleProximity, CycleSource };
 struct SilentSiMenuItem { SilentSiMenuAction action; };
 inline constexpr SilentSiMenuItem kSilentSiMenuItems[] = {

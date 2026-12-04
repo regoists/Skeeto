@@ -14,7 +14,7 @@ static time_t testNow=0;
 static time_t TestNow(time_t* output){if(output)*output=testNow;return testNow;}
 // Function-like macro replaces the worker clock, never a record's .time field.
 #define time(...) TestNow(__VA_ARGS__)
-#include "skeeto_mainui_services.cpp"
+#include "ui_main/skeeto_mainui_services.cpp"
 #undef time
 #include <cassert>
 static time_t Stamp(int year,int month,int day,int hour=12){tm t{};t.tm_year=year-1900;t.tm_mon=month-1;t.tm_mday=day;t.tm_hour=hour;t.tm_isdst=-1;return mktime(&t);}

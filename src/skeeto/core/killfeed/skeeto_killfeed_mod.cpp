@@ -1,18 +1,18 @@
-#include "skeeto_killfeed_mod.h"
-#include "skeeto_killfeed_mod_externs.h"
-#include "skeeto_killfeed_cs2.h"
-#include "skeeto_killfeed_types.h"
-#include "skeeto_settings_registry.h"
-#include "skeeto_proxy_bridge.h"
-#include "skeeto_engine_helpers.h"
-#include "skeeto_surf_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_memread.h"
-#include "skeeto_runtime.h"
-#include "skeeto_ui_text.h"
-#include "skeeto_hud.h"
-#include "skeeto_vgui_panel.h"
-#include "skeeto_menu_pages.h"
+#include "killfeed/skeeto_killfeed_mod.h"
+#include "killfeed/skeeto_killfeed_mod_externs.h"
+#include "killfeed/skeeto_killfeed_cs2.h"
+#include "killfeed/skeeto_killfeed_types.h"
+#include "settings/skeeto_settings_registry.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_memread.h"
+#include "shared/skeeto_runtime.h"
+#include "shared/skeeto_ui_text.h"
+#include "hud/satellite/skeeto_hud.h"
+#include "platform/skeeto_vgui_panel.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #include <Windows.h>
 #include <atomic>
 #include <cmath>
@@ -1070,7 +1070,7 @@ static void KillFeedResolveWitchWeapon(KillFeedRow& row) {
 	}
 }
 
-#include "skeeto_killfeed_cs2_draw.inl"
+#include "killfeed/skeeto_killfeed_cs2_draw.inl"
 
 void KillFeedPaint() {
 	bool preview = HudMenuPage(kMenuPageKillFeed);
@@ -1263,7 +1263,7 @@ void KillFeedInvalidateFont() {
 	g_killFeedFontId = 0;
 }
 
-#include "skeeto_settings_registry.h"
+#include "settings/skeeto_settings_registry.h"
 static void KillFeedSettingsSave(FILE* f) {
 	if (!f) return;
 	fprintf(f, "killfeed_hud=%d\n", g_optKillFeed ? 1 : 0);

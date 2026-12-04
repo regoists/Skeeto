@@ -1,8 +1,8 @@
 # Domain layout（Phase G + 2026-12-04 根收窄 + Mature-6 P1 二级目录）
 
-Phase G 已完成 `ui_main/`、`ui_esc/`、`navigation/`、`bus/` 等域迁入；2026-12-04 将 `core/` 根上剩余的章节统计、平台 runtime 与跨域薄头收进 `chapstats/`、`platform/`、`shared/`。**P1（2026-12-04）** 在 `menu/`、`clientux/`、`hud/`、`bus/` 内按功能簇增加二级子目录；`#include "skeeto_foo.h"` 仍靠扩展后的 `AdditionalIncludeDirectories` 过渡，域相对路径收口在 P2。
+Phase G 已完成 `ui_main/`、`ui_esc/`、`navigation/`、`bus/` 等域迁入；2026-12-04 将 `core/` 根上剩余的章节统计、平台 runtime 与跨域薄头收进 `chapstats/`、`platform/`、`shared/`。**P1（2026-12-04）** 在 `menu/`、`clientux/`、`hud/`、`bus/` 内按功能簇增加二级子目录。**P2（2026-12-04）** 收口 include 契约：MSBuild 仅暴露 `core`（Skeeto.Core / WinInet 另含 `plugin_sdk\include`；WinInet 另含生成目录），源码统一 `#include "<域[/子域]/…>"`（相对 `core/` 的路径）。
 
-MSBuild 通过 `AdditionalIncludeDirectories` 暴露 `core`、各一级域目录，以及下表二级子目录（`menu/shell`、`menu/pages`、`clientux/combat|scan|listen|system`、`hud/team|world|ammo|satellite`、`bus/helpers|commands`），另含 `settings`、`view`、`killfeed`、`tab`、`nativeui`、`ui_main`、`ui_esc`、`navigation`、`chapstats`、`platform`、`shared`。`build.bat` 仍为 MSVC `cl` + 显式 `ClCompile` 列表（经 `Skeeto.Core.vcxproj`）。
+示例：`#include "menu/pages/skeeto_elim_menu.h"`、`#include "bus/helpers/skeeto_engine_helpers.h"`、`#include "navigation/skeeto_navigation/render.h"`。禁止再依赖多个域目录撞进 `AdditionalIncludeDirectories` 做扁平 `#include "skeeto_foo.h"`（生成头 `skeeto_version.generated.h` 仍躺在 `core/` 根；Plugin SDK 的 `skeeto_plugin_api.h` 走 `plugin_sdk/include`）。`build.bat` 仍为 MSVC `cl` + 显式 `ClCompile` 列表（经 `Skeeto.Core.vcxproj`）。
 
 ## 一级域目录
 
@@ -62,4 +62,4 @@ MSBuild 通过 `AdditionalIncludeDirectories` 暴露 `core`、各一级域目录
 | `DOMAIN_LAYOUT.md` | 本索引 |
 | `skeeto_version.generated.h` | 构建生成版本头 |
 
-一次性成熟化 wave 提取脚本已迁至 `archive/tools/maturity-wave-scripts/`；日常工具仍留在 `tools/`（如 `skeeto_core_paths.py`、`generate_menu_discovery.py`）。`skeeto_core_paths.locate()` 与 `generate_menu_discovery.resolve_core_asset()` 会在域子目录内解析 basename。
+一次性成熟化 wave 提取脚本已迁至 `archive/tools/maturity-wave-scripts/`；日常工具仍留在 `tools/`（如 `skeeto_core_paths.py`、`generate_menu_discovery.py`）。离线工具用 `skeeto_core_paths.locate(basename)` 或 `core_include_path()` 解析物理文件；夹具编译仅 `/I core`。

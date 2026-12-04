@@ -9,12 +9,12 @@ from test_chapstats_pages import ROOT
 CORE = ROOT / "src/skeeto/core"
 
 HOST = r"""
-#include "skeeto_mainui_editor.h"
-#include "skeeto_mainui_editor_host.h"
-#include "skeeto_surf_helpers.h"
-#include "skeeto_ui_text.h"
-#include "skeeto_mainui_layout.h"
-#include "skeeto_mainui_services.h"
+#include "ui_main/skeeto_mainui_editor.h"
+#include "ui_main/skeeto_mainui_editor_host.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "shared/skeeto_ui_text.h"
+#include "ui_main/skeeto_mainui_layout.h"
+#include "ui_main/skeeto_mainui_services.h"
 
 #include <cassert>
 
@@ -103,7 +103,7 @@ int main() {
 def main():
     runtime = (CORE / "skeeto_client_runtime.cpp").read_text(encoding="utf-8")
     start = runtime.index("bool MainUiEditorCopyLayout(")
-    adapter = runtime[start:runtime.index('#include "skeeto_mainui_config.h"', start)]
+    adapter = runtime[start:runtime.index('#include "ui_main/skeeto_mainui_config.h"', start)]
     vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
     vs = subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires",
                                   "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",

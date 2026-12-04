@@ -1,6 +1,6 @@
 #pragma once
 
-#include "skeeto_panel_draw.h"
+#include "tab/skeeto_panel_draw.h"
 
 inline constexpr PanelStyle kChapStatsStyleDefault = { 0, 91, 0, 0, 1, true, 12, 15, 21 }; // 91% = old alpha 232
 

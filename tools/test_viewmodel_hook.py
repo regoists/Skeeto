@@ -168,7 +168,7 @@ int main(){
 
 def main():
     text = (ROOT / "src/skeeto/core/skeeto_viewmodel_runtime.cpp").read_text(encoding="utf-8-sig")
-    source = PRELUDE + '#include "skeeto_viewmodel_io.cpp"\n#include "skeeto_viewmodel_settings.cpp"\n'
+    source = PRELUDE + '#include "view/skeeto_viewmodel_io.cpp"\n#include "settings/skeeto_viewmodel_settings.cpp"\n'
     begin = text.index("static bool g_vmMirrorActive =")
     end = text.index("static void ViewModelGamePump();", begin)
     source += text[begin:end] + STUBS

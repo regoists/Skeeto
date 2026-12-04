@@ -1,6 +1,6 @@
-#include "skeeto_escmenu_settings.h"
-#include "skeeto_escui_editor.h"
-#include "skeeto_settings_registry.h"
+#include "settings/skeeto_escmenu_settings.h"
+#include "ui_esc/skeeto_escui_editor.h"
+#include "settings/skeeto_settings_registry.h"
 
 #include <cstdio>
 #include <cstring>

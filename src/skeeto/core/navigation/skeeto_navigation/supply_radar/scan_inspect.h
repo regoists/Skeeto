@@ -1,5 +1,5 @@
 #pragma once
-#include "scan_profile.h"
+#include "navigation/skeeto_navigation/supply_radar/scan_profile.h"
 // Included after Candidate and the existing Class/model/map helpers.
 static bool Inspect(int index,Candidate& out,bool mapFlags=true){
     bool dormant=false;auto cls=Class(index,dormant);

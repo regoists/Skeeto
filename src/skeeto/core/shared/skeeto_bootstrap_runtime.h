@@ -1,5 +1,5 @@
 #pragma once
-#include "skeeto_bootstrap_abi.h"
+#include "shared/skeeto_bootstrap_abi.h"
 // Per-module storage; the named mutex is an existence gate, never a lock to wait
 // on. A successful owner retains the handle for the lifetime of the process.
 static SktBootstrapIdentity sktBootstrapIdentity{sizeof(SktBootstrapIdentity), SKT_BOOT_MAGIC, SKT_BOOT_ABI, 0, nullptr, SKT_BOOT_DUPLICATE};

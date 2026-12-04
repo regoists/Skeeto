@@ -136,7 +136,7 @@ class ViewmodelIdentity(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory(prefix="skeeto-vm-identity-")
         folder = Path(cls.tmp.name)
         code = "#define WIN32_LEAN_AND_MEAN\n#include <Windows.h>\n#include <cmath>\n#include <cstring>\n#include <cstdint>\n#include <cstdlib>\n#include <cstdio>\n"
-        code += '#include "skeeto_skviewmodel.h"\n#include "skeeto_viewmodel_profile_codec.h"\n'
+        code += '#include "view/skeeto_skviewmodel.h"\n#include "view/skeeto_viewmodel_profile_codec.h"\n'
         code += FIXTURE + function(src, "static void ViewModelBind(int slot, void* entity) {") + CASES
         (folder / "fixture.cpp").write_text(code, encoding="utf-8")
         vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"

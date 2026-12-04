@@ -1,6 +1,6 @@
 #pragma once
-#include "map_supply.h"
-#include "budget_clock.h"
+#include "navigation/skeeto_navigation/supply_radar/map_supply.h"
+#include "navigation/skeeto_navigation/supply_radar/budget_clock.h"
 
 namespace map_supply {
 // All state owns copied data or references the immutable BSP byte buffer.

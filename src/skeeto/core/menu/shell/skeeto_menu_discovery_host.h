@@ -1,8 +1,8 @@
 #pragma once
 // Paint-thread navigation only. No settings writes or menu action dispatch.
-#include "skeeto_menu_discovery.h"
-#include "skeeto_menu_discovery_descriptions.h"
-#include "skeeto_menu_catalog.generated.inc"
+#include "menu/shell/skeeto_menu_discovery.h"
+#include "menu/shell/skeeto_menu_discovery_descriptions.h"
+#include "menu/shell/skeeto_menu_catalog.generated.inc"
 
 static constexpr int kMenuDiscoveryPerPage = 5; // Three readable lines per item.
 static int g_menuSearchRows = kMenuDiscoveryPerPage;

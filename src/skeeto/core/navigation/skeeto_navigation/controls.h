@@ -1,5 +1,5 @@
 #pragma once
-#include "sdk.h"
+#include "navigation/skeeto_navigation/sdk.h"
 namespace controls {
 struct Settings {
     // `enabled` keeps the existing skeeto_nav_enable config key, but now gates

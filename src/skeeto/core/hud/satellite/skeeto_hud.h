@@ -1,5 +1,5 @@
-﻿#pragma once
-#include "skeeto_host.h"
+#pragma once
+#include "bus/skeeto_host.h"
 
 // Public nest API + nest types. Internals stay as protos in skeeto_hud.cpp.
 // Menu / Save/Load / Wanted aggregation stay in proxy.

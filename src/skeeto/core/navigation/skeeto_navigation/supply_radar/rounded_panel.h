@@ -1,5 +1,5 @@
 #pragma once
-#include "radar_abi.h"
+#include "navigation/skeeto_navigation/supply_radar/radar_abi.h"
 namespace rounded_panel {
 // Mask the cached original panel once. 4x4 samples soften only the corner arc.
 inline void Apply(unsigned char* pixels,int w,int h){

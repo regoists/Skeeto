@@ -322,10 +322,10 @@ def main():
     body = body.replace("CHAP_RESET", chapter_reset)
     source = "\n".join((
         '#include <cassert>\n#include <cstring>\n#include <string>',
-        '#include "skeeto_host.h"\n#include "skeeto_memory_si_settings.h"',
-        '#include "skeeto_settings_registry.h"\n#include "skeeto_stock_hud.h"',
-        '#include "skeeto_chapstats_settings.h"',
-        '#include "skeeto_settings_file_save.h"\n#include "skeeto_cap_hud_settings.h"\n#include "skeeto_settings_file_read.h"\n#include "skeeto_elim_hud_settings.h"',
+        '#include "bus/skeeto_host.h"\n#include "settings/skeeto_memory_si_settings.h"',
+        '#include "settings/skeeto_settings_registry.h"\n#include "hud/satellite/skeeto_stock_hud.h"',
+        '#include "settings/skeeto_chapstats_settings.h"',
+        '#include "settings/skeeto_settings_file_save.h"\n#include "settings/skeeto_cap_hud_settings.h"\n#include "settings/skeeto_settings_file_read.h"\n#include "settings/skeeto_elim_hud_settings.h"',
         "static StockHudOptions g_stockHud{};", stock_settings,
         clamp, "\n".join(voice_defs), "static void VoiceHudClear() {}",
         block(voice, r"^void ClampVoiceHud\("), voice_settings,

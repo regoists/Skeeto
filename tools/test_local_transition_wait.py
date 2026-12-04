@@ -21,7 +21,7 @@ assert restore_at >= 0 and native_shutdown_at > restore_at, 'restore the native 
 
 native.FIXTURE = r'''
 #define NOMINMAX
-#include "skeeto_fast_load.h"
+#include "shared/skeeto_fast_load.h"
 #include <cstdio>
 #include <cstdlib>
 static int value=8,reads=0,writes=0;

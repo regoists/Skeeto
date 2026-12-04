@@ -1,11 +1,11 @@
-#include "skeeto_supply_scan_hud.h"
-#include "skeeto_supply_scan_hud_bus_externs.h"
-#include "skeeto_hud.h"
-#include "skeeto_host.h"
-#include "skeeto_surf_helpers.h"
-#include "skeeto_ui_text.h"
-#include "skeeto_menu_pages.h"
-#include "skeeto_navigation.h"
+#include "hud/satellite/skeeto_supply_scan_hud.h"
+#include "hud/satellite/skeeto_supply_scan_hud_bus_externs.h"
+#include "hud/satellite/skeeto_hud.h"
+#include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "shared/skeeto_ui_text.h"
+#include "menu/shell/skeeto_menu_pages.h"
+#include "navigation/skeeto_navigation.h"
 #include <cstdio>
 #include <cstring>
 

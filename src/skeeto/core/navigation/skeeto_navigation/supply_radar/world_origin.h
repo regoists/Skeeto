@@ -1,5 +1,5 @@
 #pragma once
-#include "radar_abi.h"
+#include "navigation/skeeto_navigation/supply_radar/radar_abi.h"
 
 // Verified in the installed client 6AFCCCAB / 963000 image. EntityList slot 3
 // returns the main IClientEntity base. Its slot 11 is GetAbsOrigin for every

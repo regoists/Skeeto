@@ -1,8 +1,8 @@
-#include "skeeto_stock_hud.h"
+#include "hud/satellite/skeeto_stock_hud.h"
 
-#include "skeeto_engine_helpers.h"
-#include "skeeto_host.h"
-#include "skeeto_settings_registry.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/skeeto_host.h"
+#include "settings/skeeto_settings_registry.h"
 
 #include <cstdio>
 #include <cstring>

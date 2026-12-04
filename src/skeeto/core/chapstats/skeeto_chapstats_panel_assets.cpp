@@ -1,10 +1,10 @@
-#include "skeeto_chapstats_panel_assets.h"
+#include "chapstats/skeeto_chapstats_panel_assets.h"
 
-#include "skeeto_surf_helpers.h"
-#include "skeeto_chapstats_panel.h"
-#include "skeeto_chapstats_settings.h"
-#include "skeeto_hud.h"
-#include "skeeto_tab_avatar.h"
+#include "bus/helpers/skeeto_surf_helpers.h"
+#include "chapstats/skeeto_chapstats_panel.h"
+#include "settings/skeeto_chapstats_settings.h"
+#include "hud/satellite/skeeto_hud.h"
+#include "tab/skeeto_tab_avatar.h"
 
 static DWORD g_csWarmSnapAt = 0;
 static int g_csWarmLayout = -1, g_csWarmScale = -1, g_csWarmRows = -1;

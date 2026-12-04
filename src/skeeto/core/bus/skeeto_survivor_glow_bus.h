@@ -1,6 +1,6 @@
 #pragma once
 
-#include "skeeto_hud.h"
+#include "hud/satellite/skeeto_hud.h"
 #include <Windows.h>
 
 constexpr int kSurvivorGetGlowColorVmt = 239;

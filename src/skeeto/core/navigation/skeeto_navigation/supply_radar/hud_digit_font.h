@@ -1,5 +1,5 @@
 #pragma once
-#include "radar_abi.h"
+#include "navigation/skeeto_navigation/supply_radar/radar_abi.h"
 namespace hud_digit_font {
 // Original 20HUD Torus SemiBold; private process font, no system registration.
 static const unsigned char data[]={

@@ -11,7 +11,7 @@ import re
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from skeeto_core_paths import CLIENT_RUNTIME, ROOT, msvc_core_include_args
 FIXTURE = r'''
-#include "skeeto_menu_discovery.h"
+#include "menu/shell/skeeto_menu_discovery.h"
 #include <cassert>
 using namespace skmenufind;
 static constexpr Entry entries[]={

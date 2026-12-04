@@ -1,5 +1,5 @@
-#include "skeeto_viewmodel_profile_codec.h"
-#include "skeeto_skviewmodel.h"
+#include "view/skeeto_viewmodel_profile_codec.h"
+#include "view/skeeto_skviewmodel.h"
 
 #include <cstdio>
 #include <cstdlib>

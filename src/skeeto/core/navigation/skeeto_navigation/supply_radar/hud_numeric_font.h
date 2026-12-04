@@ -1,5 +1,5 @@
 #pragma once
-#include "radar_abi.h"
+#include "navigation/skeeto_navigation/supply_radar/radar_abi.h"
 // Numeric-only font reconstructed from the supplied radar VTF numeral artwork.
 // Original glyph images are baked in r_medkit.vtf frames 1..10; not the ammo HUD font.
 namespace hud_numeric_font {

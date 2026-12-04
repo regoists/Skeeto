@@ -1,6 +1,6 @@
-#include "skeeto_fast_load_settings.h"
+#include "settings/skeeto_fast_load_settings.h"
 
-#include "skeeto_settings_registry.h"
+#include "settings/skeeto_settings_registry.h"
 
 #include <cstring>
 
