@@ -3,19 +3,19 @@
 #include "clientux/system/skeeto_screenfade_externs.h"
 #include "bus/skeeto_proxy_bridge.h"
 
+static bool AudioClientMenuKeyImpl(int digit, int dir);
+
 bool AudioClientMenuAdjust(int direction) {
 	if (g_menuPage == kMenuPageGunFeel) {
-		int gain = g_gunFeelGain + direction * 5;
-		if (direction < 0 && gain < 0) gain = 0;
-		if (direction > 0 && gain > 100) gain = 100;
-		g_gunFeelGain = gain;
-		SaveSettings();
+		if (MenuChoiceDigit()) AudioClientMenuKeyImpl(MenuChoiceDigit(), direction);
 		return true;
 	}
 	return false;
 }
 
-bool AudioClientMenuKey(int digit) {
+bool AudioClientMenuKey(int digit) { return AudioClientMenuKeyImpl(digit, 0); }
+
+static bool AudioClientMenuKeyImpl(int digit, int dir) {
 	if (g_menuPage == kMenuPageGunFeel) {
 		if (digit == 0) {
 			g_menuPage = kMenuPageCombatVisual;
@@ -32,7 +32,12 @@ bool AudioClientMenuKey(int digit) {
 			else GunFeelStop();
 			break;
 		case GunFeelMenuAction::CyclePreset:
-			g_gunFeelPreset = (g_gunFeelPreset + 1) & 3;
+			if (!dir) return MenuSelectChoice(digit);
+			g_gunFeelPreset = MenuCycleWrap(g_gunFeelPreset, 0, 3, dir);
+			break;
+		case GunFeelMenuAction::AdjustGain:
+			if (!dir) return MenuSelectChoice(digit);
+			g_gunFeelGain = ClampAdd(g_gunFeelGain, dir * 5, 0, 100);
 			break;
 		default:
 			return true;

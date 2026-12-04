@@ -48,7 +48,7 @@ void KillFeedMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 			rowColor = MenuToggleRgb(g_optKillFeed);
 			break;
 		case KillFeedMenuAction::AdjustScale:
-			swprintf_s(buf, 192, UiText(UiId::Text_be32b066, L"[2] 整体 【%d%%】  `-`/`=`"), g_killFeedScale);
+			swprintf_s(buf, 192, UiText(UiId::KillFeedScaleRow, L"[2] 整体 【%d%%】"), g_killFeedScale);
 			rowColor = cAdjust;
 			break;
 		case KillFeedMenuAction::ResetPosition:
@@ -84,6 +84,11 @@ void KillFeedMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 			break;
 		}
 		MenuRenumberItem(buf, _countof(buf), digit);
+		const auto action = kKillFeedMenuItems[i].action;
+		if (action == KillFeedMenuAction::AdjustScale || action == KillFeedMenuAction::CycleSiLang
+			|| action == KillFeedMenuAction::CycleSide || action == KillFeedMenuAction::CycleStyle
+			|| (action == KillFeedMenuAction::CycleIconStyle && g_optKillFeedStyle != 1))
+			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 		line(y, rowColor, buf);
 		y += lh + 4;
 		if (kKillFeedMenuItems[i].action == KillFeedMenuAction::AdjustScale) {
@@ -100,7 +105,7 @@ void KillFeedMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 				g_optKillFeedStyle == 1
 					? UiText(UiId::KillFeedIconStyleCs2Hint, L"    CS2 样式使用参考 atlas，经典图标三档无效。")
 					: UiText(UiId::KillFeedIconStyleHint,
-						L"    按 [7] 循环：清晰剪影 → 游戏/模组 → 游戏模组（镜像）。游戏/模组与队友血条主武器同一套贴图路径（含工坊覆盖），镜像版把枪口翻向右侧；推击/火焰等无贴图时回退剪影。"),
+						L"    游戏/模组与队友血条主武器同一套贴图路径（含工坊覆盖），镜像版把枪口翻向右侧；推击/火焰等无贴图时回退剪影。"),
 				MenuHintGap());
 		}
 	}

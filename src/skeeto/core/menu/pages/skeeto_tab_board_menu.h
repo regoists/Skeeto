@@ -23,7 +23,7 @@ enum class TabBoardMenuAction : unsigned char {
 struct TabBoardMenuItem { TabBoardMenuAction action; UiId label; const wchar_t* chinese; int targetPage; const char* binding; };
 inline constexpr TabBoardMenuItem kTabBoardMenuItems[] = {
 	{TabBoardMenuAction::Toggle, UiId::TabBoardToggle, L"[1] TAB 计分面板 HUD %s", -1, nullptr},
-	{TabBoardMenuAction::AdjustScale, UiId::TabBoardScaleRow, L"[2] 整体大小 【%d%%】  `-`/`=`", -1, nullptr},
+	{TabBoardMenuAction::AdjustScale, UiId::TabBoardScaleRow, L"[2] 整体大小 【%d%%】", -1, nullptr},
 	{TabBoardMenuAction::OpenStyle, UiId::PanelStyleEntry, L"[%d] 面板样式 【进入设置】", kMenuPageTabBoardStyle, nullptr},
 	{TabBoardMenuAction::ToggleSiStatus, UiId::TabBoardSiStatusRow, L"[4] 显示特感状态 %s", -1, nullptr},
 	{TabBoardMenuAction::CycleMaxRows, UiId::TabBoardMaxRowsRow, L"[5] 最大显示人数 【%d】", -1, nullptr},
@@ -129,7 +129,7 @@ for (int i = 0; i < SinglePageMenuItemCount(kTabBoardMenuItems); ++i) {
 		break;
 	case TabBoardMenuAction::AdjustScale:
 		swprintf_s(buf, 192, UiText(row.label, row.chinese), TabBoardDisplay().scale);
-		rowColor = cAdjust;
+		rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 		break;
 	case TabBoardMenuAction::OpenStyle:
 		swprintf_s(buf, 192, UiText(row.label, row.chinese), digit);
@@ -140,6 +140,7 @@ for (int i = 0; i < SinglePageMenuItemCount(kTabBoardMenuItems); ++i) {
 		break;
 	case TabBoardMenuAction::CycleMaxRows:
 		swprintf_s(buf, 192, UiText(row.label, row.chinese), TabBoardDisplay().maxRows);
+		rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 		break;
 	case TabBoardMenuAction::ToggleResScale:
 		swprintf_s(buf, 192, UiText(row.label, row.chinese), onoff(TabBoardDisplay().resolutionScale));
@@ -216,6 +217,7 @@ for (int i = 0; i < SinglePageMenuItemCount(kChapStatsMenuItems); ++i) {
 		default: break;
 		}
 		swprintf_s(buf, 192, UiText(row.label, row.chinese), layLab);
+		rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 		break;
 	}
 	case ChapStatsMenuAction::OpenScoreHud:
@@ -232,6 +234,7 @@ for (int i = 0; i < SinglePageMenuItemCount(kChapStatsMenuItems); ++i) {
 		break;
 	case ChapStatsMenuAction::CyclePageDuration:
 		swprintf_s(buf, 192, UiText(row.label, row.chinese), g_chapStatsSettings.pageSec);
+		rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 		break;
 	}
 	MenuRenumberItem(buf, _countof(buf), digit);
@@ -282,6 +285,7 @@ for (int i = 0; i < SinglePageMenuItemCount(kChapStatsDisplayMenuItems); ++i) {
 	switch (row.action) {
 	case ChapStatsDisplayMenuAction::CycleRows:
 		swprintf_s(buf, 192, UiText(row.label, row.chinese), g_chapStatsSettings.maxRows);
+		rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 		break;
 	case ChapStatsDisplayMenuAction::CycleView: {
 		const wchar_t* viewLab = g_chapStatsSettings.view == 1
@@ -289,6 +293,7 @@ for (int i = 0; i < SinglePageMenuItemCount(kChapStatsDisplayMenuItems); ++i) {
 			: (g_chapStatsSettings.view == 2 ? UiText(UiId::ChapStatsViewNone, L"不显示")
 				: UiText(UiId::ChapStatsViewAll, L"全部"));
 		swprintf_s(buf, 192, UiText(row.label, row.chinese), viewLab);
+		rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 		break;
 	}
 	case ChapStatsDisplayMenuAction::ToggleOverview:

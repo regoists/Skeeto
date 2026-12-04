@@ -732,7 +732,6 @@ static constexpr int MenuPageIdAuditMax() {
 static_assert(kMenuPageIdNext == MenuPageIdAuditMax() + 1, "kMenuPageIdNext must be max(kMenuPage*) + 1");
 
 int g_menuSub = 0;          // 当前页的子页索引（>9 项的页才用；每页序号从 1 起）
-static int g_staticXhairSel = 1;   // 静态准星 -/+ 当前项（描述表下标）
 bool g_menuVisible = false;
 bool g_menuParked = false;
 // Whether the physical `[` key is reserved for opening the Skeeto menu.
@@ -6798,7 +6797,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 bool HitFeedbackMenuParticlePlatformEffective() { return SkeetoParticlePlatformEffectiveEnabled(); }
 int HitFeedbackMenuParticlePlatformCmdOverride() { return g_skeetoParticlePlatformCmdOverride; }
 bool HitFeedbackMenuCatalogRecoveryDone() { return g_feedbackCatalogRecoveryDone; }
-void HitFeedbackMenuCycleStreakWindow() { HitFeedbackCycleStreakWindow(); }
+void HitFeedbackMenuCycleStreakWindow(int dir) { HitFeedbackCycleStreakWindow(dir); }
 void HitFeedbackMenuPrecache(const char* reason) {
 	if (g_engine && EngInGame() && !EngDrawingLoading())
 		PrecacheSelectedParticles(reason);

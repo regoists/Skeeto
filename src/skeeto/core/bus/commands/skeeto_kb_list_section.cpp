@@ -81,6 +81,7 @@ static void KbListSectionBuild(char* out, int cap) {
 		{ "skeeto_supply_scan", UiId::KbSecSupplyScan, L"物资扫描，即Survivor Sense" },
 		{ "skeeto_interact_scan", UiId::KbSecInteractScan, L"可交互物品扫描" },
 		{ "skeeto_freecam", UiId::KbSecFreeCam, L"自由镜头切换飞行" },
+		{ "skeeto_bug_toggle", UiId::KbSecBugToggle, L"显示无敌Bug点（仅本地服）" },
 		{ "skeeto_bug_teleport", UiId::KbSecBugTeleport, L"传送到最近无敌Bug点（仅本地服）" },
 		{ "skt_cfg_next", UiId::KbSecCfgNext, L"下一个 Config Override 预设" },
 		{ "skt_cfg_prev", UiId::KbSecCfgPrev, L"上一个 Config Override 预设" },

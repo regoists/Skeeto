@@ -37,6 +37,11 @@ void GunFeelMenuPaint(Line line, Rule rule, Footer footerNav,
 		case GunFeelMenuAction::CyclePreset:
 			swprintf_s(buf, 192, UiText(UiId::ScriptGunFeelPreset, L"[2] 处理方法 【%s】"),
 				UiText(kPresets[preset].id, kPresets[preset].chinese));
+			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
+			break;
+		case GunFeelMenuAction::AdjustGain:
+			swprintf_s(buf, 192, UiText(UiId::ScriptGunFeelGain, L"[3] 叠层强度 【%d%%】"), g_gunFeelGain);
+			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 			break;
 		default:
 			buf[0] = L'\0';
@@ -47,8 +52,6 @@ void GunFeelMenuPaint(Line line, Rule rule, Footer footerNav,
 		line(y, rowColor, buf);
 		y += lh;
 	}
-	swprintf_s(buf, 192, UiText(UiId::ScriptGunFeelGain, L"叠层强度 【%d%%】 - / + 调节"), g_gunFeelGain);
-	line(y, cAdjust, buf);
 	footerNav();
 }
 

@@ -6,7 +6,7 @@ int KillFeedMenuPageCount() {
 	return MenuPageCountForItems(SinglePageMenuItemCount(kKillFeedMenuItems));
 }
 
-bool KillFeedHudMenuKey(int digit) {
+static bool KillFeedHudMenuKeyImpl(int digit, int dir) {
 	if (g_menuPage != kMenuPageKillFeed) return false;
 	if (digit == 0) {
 		g_menuPage = 11;
@@ -24,25 +24,30 @@ bool KillFeedHudMenuKey(int digit) {
 		g_killFeedRecordSearchAt = 0;
 		break;
 	case KillFeedMenuAction::AdjustScale:
-		g_killFeedScale = MenuHudScaleCycle(g_killFeedScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
+		if (!dir) return MenuSelectChoice(digit);
+		g_killFeedScale = ClampAdd(g_killFeedScale, dir * kHudScaleStep, kHudScaleMin, kHudScaleMax);
 		g_killFeedScale = HudClampScale(g_killFeedScale);
 		break;
 	case KillFeedMenuAction::ResetPosition:
 		KillFeedResetPos();
 		break;
 	case KillFeedMenuAction::CycleSiLang:
-		g_killFeedSiLang = (g_killFeedSiLang + 1) % 3;
+		if (!dir) return MenuSelectChoice(digit);
+		g_killFeedSiLang = MenuCycleWrap(g_killFeedSiLang, 0, 2, dir);
 		break;
 	case KillFeedMenuAction::CycleSide:
+		if (!dir) return MenuSelectChoice(digit);
 		g_killFeedSide = g_killFeedSide ? 0 : 1;
 		break;
 	case KillFeedMenuAction::CycleStyle:
+		if (!dir) return MenuSelectChoice(digit);
 		g_optKillFeedStyle = g_optKillFeedStyle ? 0 : 1;
 		KillFeedClear();
 		break;
 	case KillFeedMenuAction::CycleIconStyle:
 		if (g_optKillFeedStyle == 1) return false;
-		g_killFeedIconStyle = (g_killFeedIconStyle + 1) % 3;
+		if (!dir) return MenuSelectChoice(digit);
+		g_killFeedIconStyle = MenuCycleWrap(g_killFeedIconStyle, 0, 2, dir);
 		break;
 	default:
 		return false;
@@ -56,10 +61,10 @@ bool KillFeedHudMenuKey(int digit) {
 	return true;
 }
 
+bool KillFeedHudMenuKey(int digit) { return KillFeedHudMenuKeyImpl(digit, 0); }
+
 bool KillFeedHudMenuAdjust(int dir) {
 	if (g_menuPage != kMenuPageKillFeed) return false;
-	g_killFeedScale = ClampAdd(g_killFeedScale, dir * kHudScaleStep, kHudScaleMin, kHudScaleMax);
-	g_killFeedScale = HudClampScale(g_killFeedScale);
-	SaveSettings();
+	if (MenuChoiceDigit()) KillFeedHudMenuKeyImpl(MenuChoiceDigit(), dir);
 	return true;
 }

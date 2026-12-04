@@ -1583,15 +1583,18 @@ bool SkeetoBackgroundReload() {
 	return SkeetoBackgroundScan();
 }
 
-bool SkeetoBackgroundNext() {
+bool SkeetoBackgroundStep(int dir) {
 	if (!g_scanned) SkeetoBackgroundScan();
 	if (g_assetCount <= 0) return false;
 	g_mp4AdvancePending.store(false, std::memory_order_relaxed);
-	g_current = (g_current < 0) ? 0 : ((g_current + 1) % g_assetCount);
+	g_current = (g_current < 0) ? (dir < 0 ? g_assetCount - 1 : 0)
+		: (g_current + dir + g_assetCount) % g_assetCount;
 	strncpy(g_wantedId, g_assets[g_current].id, sizeof(g_wantedId) - 1);
 	if (g_enabled && g_menuActive.load(std::memory_order_acquire)) QueueCurrent();
 	return true;
 }
+
+bool SkeetoBackgroundNext() { return SkeetoBackgroundStep(1); }
 
 static bool SelectNextMp4(bool randomPick) {
 	int mp4Idx[kAssetMax];

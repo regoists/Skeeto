@@ -24,10 +24,11 @@ static_assert(_countof(kBackgroundEngineMenuItems) == 7 && _countof(kBackgroundE
 	"background engine settings must stay within one numbered page");
 
 bool BackgroundEngineMenuKey(int digit);
+bool BackgroundEngineMenuAdjust(int dir);
 
 template <class Line, class Rule, class Footer, class OnOff, class Col>
 void BackgroundEngineMenuPaint(Line line, Rule rule, Footer footerNav,
-	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, OnOff onoff, Col col) {
+	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust, OnOff onoff, Col col) {
 	if (g_menuPage != kMenuPageBackgroundEngine) return;
 	wchar_t buf[192]{};
 	swprintf_s(buf, 192, UiText(UiId::BackgroundPageTitle, L"主菜单背景引擎  v%s"), SKEETO_VERSION_W);
@@ -52,13 +53,16 @@ for (int i = 0; i < SinglePageMenuItemCount(kBackgroundEngineMenuItems); ++i) {
 		wchar_t bgName[112]{};
 		BackgroundCurrentNameW(bgName, 112);
 		swprintf_s(buf, 192, UiText(UiId::Text_8ebecea8, L"[2] 当前背景：%s"), bgName);
+		rowColor = g_optBackgroundEngine ? MenuChoiceLabel(buf, _countof(buf), digit, cAdjust) : cMuted;
 		break;
 	}
 	case BackgroundEngineMenuAction::CycleFit:
 		swprintf_s(buf, 192, UiText(UiId::Text_6864bee3, L"[3] 显示方式：%s"), BackgroundFitNameW(g_backgroundFit));
+		rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 		break;
 	case BackgroundEngineMenuAction::AdjustVolume:
 		swprintf_s(buf, 192, UiText(UiId::Text_be5385d7, L"[4] MP4音量：%d%%"), g_backgroundVolume);
+		rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 		break;
 	case BackgroundEngineMenuAction::ToggleRandomStart:
 		swprintf_s(buf, 192, UiText(UiId::Text_f3ea1048, L"[5] 每次启动随机选择：%s"), onoff(g_optBackgroundRandomStart));
@@ -71,6 +75,7 @@ for (int i = 0; i < SinglePageMenuItemCount(kBackgroundEngineMenuItems); ++i) {
 		else if (g_optBackgroundMp4Advance == SKEETO_BG_MP4_RANDOM)
 			adv = UiText(UiId::BackgroundMp4AdvanceRandom, L"随机下一支");
 		swprintf_s(buf, 192, UiText(UiId::BackgroundMp4Advance, L"[6] MP4 播完后：%s"), adv);
+		rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 		break;
 	}
 	case BackgroundEngineMenuAction::ReloadList:

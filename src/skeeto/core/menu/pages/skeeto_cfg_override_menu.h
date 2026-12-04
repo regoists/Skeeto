@@ -29,10 +29,11 @@ static_assert(_countof(kCfgOverrideMenuItems) == 5 && _countof(kCfgOverrideMenuI
 
 
 bool CfgOverrideMenuKey(int digit);
+bool CfgOverrideMenuAdjust(int dir);
 
 template <class Line, class Rule, class Footer, class OnOff, class Col>
 void CfgOverrideMenuPaint(Line line, Rule rule, Footer footerNav,
-	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cSection, OnOff onoff, Col col) {
+	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cSection, COLORREF cAdjust, OnOff onoff, Col col) {
 	if (g_menuPage != kMenuPageCfgOverride) return;
 	wchar_t buf[192]{};
 
@@ -61,6 +62,7 @@ for (int i = 0; i < SinglePageMenuItemCount(kCfgOverrideMenuItems); ++i) {
 			wcsncpy_s(presetW, UiText(UiId::Text_b22bcb72, L"(未发现)"), _TRUNCATE);
 		}
 		swprintf_s(buf, 192, UiText(UiId::Text_c7bd84a8, L"[2] 当前预设：%s"), presetW);
+		rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 		break;
 	}
 	case CfgOverrideMenuAction::RescanPresets:

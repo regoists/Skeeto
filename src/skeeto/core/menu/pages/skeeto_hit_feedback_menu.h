@@ -27,6 +27,7 @@ enum class HitFeedbackMenuAction : unsigned char {
 	ToggleSpecialSound,
 	ToggleSpecialKill,
 	ToggleFriendlyFire,
+	AdjustVolume,
 	CycleJsonLimit,
 	CycleParticleManifestLimit,
 	CycleBossHitTrigger,
@@ -58,6 +59,7 @@ inline constexpr HitFeedbackMenuItem kHitFeedbackMenuItems[] = {
 	{UiId::ParticleManifestLimit, L"[5] 粒子清单上限 【%d 个】", UiId{}, L"", HitFeedbackMenuAction::CycleParticleManifestLimit, false},
 	{UiId::Text_bb642853, L"[6] 友伤反馈 %s", UiId{}, L"", HitFeedbackMenuAction::ToggleFriendlyFire, false},
 	{UiId::FeedbackWorkshopRecovery, L"[7] 工坊素材延迟加载补救 %s", UiId{}, L"", HitFeedbackMenuAction::ToggleWorkshopRecovery, false},
+	{UiId::Text_2e13bda0, L"[8] 反馈音量 【%d%%】", UiId{}, L"", HitFeedbackMenuAction::AdjustVolume, false},
 };
 constexpr int HitFeedbackMenuItemCount() {
 	return static_cast<int>(sizeof(kHitFeedbackMenuItems) / sizeof(kHitFeedbackMenuItems[0]));
@@ -68,10 +70,11 @@ constexpr bool HitFeedbackMenuItemsValid() {
 		const HitFeedbackMenuItem& item = kHitFeedbackMenuItems[i];
 		if (item.hasAlternateLabel != (item.alternateLabelId != UiId{})) return false;
 	}
-	return HitFeedbackMenuItemCount() == 16
+	return HitFeedbackMenuItemCount() == 17
 		&& (HitFeedbackMenuItemCount() + kMenuItemsPerPage - 1) / kMenuItemsPerPage == 2
 		&& kHitFeedbackMenuItems[0].action == HitFeedbackMenuAction::ToggleParticlePlatform
-		&& kHitFeedbackMenuItems[15].action == HitFeedbackMenuAction::ToggleWorkshopRecovery;
+		&& kHitFeedbackMenuItems[15].action == HitFeedbackMenuAction::ToggleWorkshopRecovery
+		&& kHitFeedbackMenuItems[16].action == HitFeedbackMenuAction::AdjustVolume;
 }
 static_assert(HitFeedbackMenuItemsValid(), "hit feedback menu order or pagination needs review");
 
@@ -89,7 +92,7 @@ inline const wchar_t* HitFeedbackMenuLabel(int subpage, int digit, bool alternat
 }
 
 bool HitFeedbackMenuKey(int digit);
-void HitFeedbackMenuAdjustSfxVol(int delta);
+bool HitFeedbackMenuAdjust(int dir);
 
 // Paint body is large; see skeeto_hit_feedback_menu_paint.inl included below.
 #include "menu/pages/skeeto_hit_feedback_menu_paint.inl"

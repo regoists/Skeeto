@@ -483,7 +483,7 @@ int TeamHudResolveProp(int entIdx, void* e, int rawProp);
 // playerInfo must describe e at this sampling point (no engine queries or retained pointer).
 int TeamHudResolveAvatarProp(void* e, int rawProp, const PlayerInfo* playerInfo);
 bool TeamHudEntQualifies(int entIdx, void* e, int* outProp);
-void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLocal, bool refreshName);
+void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLocal, bool showIdleOwner);
 void TeamHudReadWepsCached(void* e, int entIdx, TeamHudSlot* s, DWORD maxAgeMs);
 void TeamHudReadWeps(void* e, TeamHudSlot* s);
 bool TeamHudFullReady(bool menuPreview);

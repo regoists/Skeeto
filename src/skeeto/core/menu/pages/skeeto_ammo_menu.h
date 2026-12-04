@@ -56,7 +56,7 @@ void AmmoGfxHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, C
 			break;
 		}
 		case AmmoGfxHudMenuAction::AdjustScale:
-			swprintf_s(buf, 192, UiText(UiId::AmmoGfxScaleRow, L"[2] 大小 [%d%%]  `-`/`=`"), g_ammoGfxScale);
+			swprintf_s(buf, 192, UiText(UiId::AmmoGfxScaleRow, L"[2] 大小 [%d%%]"), g_ammoGfxScale);
 			rowColor = cAdjust;
 			break;
 		case AmmoGfxHudMenuAction::PosOrReset:
@@ -79,6 +79,10 @@ void AmmoGfxHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, C
 			break;
 		}
 		MenuRenumberItem(buf, _countof(buf), digit);
+		const auto action = kAmmoGfxHudMenuItems[i].action;
+		if (action == AmmoGfxHudMenuAction::CycleStyle || action == AmmoGfxHudMenuAction::AdjustScale
+			|| (action == AmmoGfxHudMenuAction::PosOrReset && g_ammoGfxStyle == 3))
+			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 		line(y, rowColor, buf);
 		y += lh + 4;
 		switch (kAmmoGfxHudMenuItems[i].action) {

@@ -9,9 +9,11 @@
 #include "tab/skeeto_panel_draw.h"
 #include "menu/pages/skeeto_tab_board_menu_externs.h"
 
+static bool TabBoardHubMenuKeyImpl(int digit, int dir);
+
 bool TabBoardHubMenuAdjust(int direction) {
-	if (g_menuPage == kMenuPageTabBoard) {
-		MenuBumpHudScaleBridge(&TabBoardDisplay().scale, direction * kHudScaleStep);
+	if (g_menuPage == kMenuPageTabBoard || g_menuPage == kMenuPageChapStats || g_menuPage == kMenuPageChapStatsDisplay) {
+		if (MenuChoiceDigit()) TabBoardHubMenuKeyImpl(MenuChoiceDigit(), direction);
 		return true;
 	}
 	if (g_menuPage == kMenuPageChapStatsSize) {
@@ -31,7 +33,9 @@ static void TabBoardBackToCustomHudPage5() {
 	g_menuPagePrev = 11;
 }
 
-bool TabBoardHubMenuKey(int digit) {
+bool TabBoardHubMenuKey(int digit) { return TabBoardHubMenuKeyImpl(digit, 0); }
+
+static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 	if (!TabBoardHubMenuPage(g_menuPage)) return false;
 
 	if (g_menuPage == kMenuPageTabBoard) {
@@ -47,7 +51,8 @@ bool TabBoardHubMenuKey(int digit) {
 			TabBoardToggle();
 			break;
 		case TabBoardMenuAction::AdjustScale:
-			TabBoardDisplay().scale = CycleStepBridge(TabBoardDisplay().scale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
+			if (!dir) return MenuSelectChoice(digit);
+			TabBoardDisplay().scale = ClampAdd(TabBoardDisplay().scale, dir * kHudScaleStep, kHudScaleMin, kHudScaleMax);
 			TabBoardDisplay().scale = HudClampScale(TabBoardDisplay().scale);
 			break;
 		case TabBoardMenuAction::OpenStyle:
@@ -58,15 +63,8 @@ bool TabBoardHubMenuKey(int digit) {
 			TabBoardDisplay().showSpecialStatus = !TabBoardDisplay().showSpecialStatus;
 			break;
 		case TabBoardMenuAction::CycleMaxRows: {
-			static const int kSteps[] = { 8, 12, 16, 24, 32 };
-			int next = kSteps[0];
-			for (int s : kSteps) {
-				if (s > TabBoardDisplay().maxRows) {
-					next = s;
-					break;
-				}
-			}
-			TabBoardDisplay().maxRows = next;
+			if (!dir) return MenuSelectChoice(digit);
+			TabBoardDisplay().maxRows = MenuCycleValue({8, 12, 16, 24, 32}, TabBoardDisplay().maxRows, dir);
 			break;
 		}
 		case TabBoardMenuAction::ToggleResScale:
@@ -123,7 +121,8 @@ bool TabBoardHubMenuKey(int digit) {
 			ChapStatsResetPage();
 			break;
 		case ChapStatsMenuAction::CycleLayout:
-			g_chapStatsSettings.layout = (g_chapStatsSettings.layout + 1) % 5;
+			if (!dir) return MenuSelectChoice(digit);
+			g_chapStatsSettings.layout = MenuCycleWrap(g_chapStatsSettings.layout, 0, 4, dir);
 			ChapStatsInvalidateNameFit();
 			break;
 		case ChapStatsMenuAction::OpenScoreHud:
@@ -134,9 +133,8 @@ bool TabBoardHubMenuKey(int digit) {
 			EngClientCmd("play buttons/button14");
 			return true;
 		case ChapStatsMenuAction::CyclePageDuration:
-			g_chapStatsSettings.pageSec = g_chapStatsSettings.pageSec <= 3 ? 4
-				: (g_chapStatsSettings.pageSec <= 4 ? 5
-					: (g_chapStatsSettings.pageSec <= 6 ? 8 : 3));
+			if (!dir) return MenuSelectChoice(digit);
+			g_chapStatsSettings.pageSec = MenuCycleValue({3, 4, 5, 6, 8}, g_chapStatsSettings.pageSec, dir);
 			break;
 		default:
 			return true;
@@ -185,10 +183,12 @@ bool TabBoardHubMenuKey(int digit) {
 		bool clearScorePages = false;
 		switch (item->action) {
 		case ChapStatsDisplayMenuAction::CycleRows:
-			g_chapStatsSettings.maxRows = g_chapStatsSettings.maxRows >= 16 ? 4 : g_chapStatsSettings.maxRows + 4;
+			if (!dir) return MenuSelectChoice(digit);
+			g_chapStatsSettings.maxRows = MenuCycleValue({4, 8, 12, 16}, g_chapStatsSettings.maxRows, dir);
 			break;
 		case ChapStatsDisplayMenuAction::CycleView:
-			g_chapStatsSettings.view = g_chapStatsSettings.view >= 2 ? 0 : g_chapStatsSettings.view + 1;
+			if (!dir) return MenuSelectChoice(digit);
+			g_chapStatsSettings.view = MenuCycleWrap(g_chapStatsSettings.view, 0, 2, dir);
 			break;
 		case ChapStatsDisplayMenuAction::ToggleOverview: g_chapStatsSettings.overview = !g_chapStatsSettings.overview; clearScorePages = true; break;
 		case ChapStatsDisplayMenuAction::ToggleKills: g_chapStatsSettings.kills = !g_chapStatsSettings.kills; clearScorePages = true; break;

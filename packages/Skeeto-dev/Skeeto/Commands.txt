@@ -119,6 +119,10 @@ skeeto_supply_scan
 skeeto_interact_scan
     短暂描边周围按钮、门、动态模型和部分物理/可破坏道具。需先在菜单开启，不带参数。可 bind <按键> skeeto_interact_scan。可误报，不含地上物资。
     Briefly outline nearby buttons, doors, dynamic props, and some physics/breakable props. Turn it on in the menu first. No arguments. Bindable. False positives expected; ground supplies excluded.
+skeeto_bug_toggle [0|1]
+    显示或隐藏无敌 Bug 点，仅本地服。可在「键盘/鼠标 → 编辑按键」绑定。
+    Toggle invincible bug spot display on your own listen server. Bindable in Edit Keys/Buttons.
+
 skeeto_bug_teleport
     传送到最近的无敌 Bug 点。只在自己开的本地服、并且已经打开「显示无敌Bug点」时生效。
     Teleport to the nearest invincible bug spot. Listen host only, and only after the spots are turned on.

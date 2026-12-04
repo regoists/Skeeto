@@ -38,12 +38,12 @@ inline constexpr DspLockMenuItem kDspLockMenuItems[] = {
 static_assert(_countof(kDspLockMenuItems) == 2 && _countof(kDspLockMenuItems) <= kMenuItemsPerPage,
 	"dsp lock settings must stay within one numbered page");
 
-enum class GunFeelMenuAction : unsigned char { ToggleEnabled, CyclePreset };
+enum class GunFeelMenuAction : unsigned char { ToggleEnabled, CyclePreset, AdjustGain };
 struct GunFeelMenuItem { GunFeelMenuAction action; };
 inline constexpr GunFeelMenuItem kGunFeelMenuItems[] = {
-	{GunFeelMenuAction::ToggleEnabled}, {GunFeelMenuAction::CyclePreset},
+	{GunFeelMenuAction::ToggleEnabled}, {GunFeelMenuAction::CyclePreset}, {GunFeelMenuAction::AdjustGain},
 };
-static_assert(_countof(kGunFeelMenuItems) == 2 && _countof(kGunFeelMenuItems) <= kMenuItemsPerPage,
+static_assert(_countof(kGunFeelMenuItems) == 3 && _countof(kGunFeelMenuItems) <= kMenuItemsPerPage,
 	"gun feel settings must stay within one numbered page");
 
 enum class InfectedHpMenuAction : unsigned char { Toggle, ToggleCompact };

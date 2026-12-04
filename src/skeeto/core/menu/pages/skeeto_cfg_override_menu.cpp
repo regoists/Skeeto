@@ -3,7 +3,7 @@
 #include "bus/skeeto_host.h"
 #include "bus/skeeto_hub_menu_externs.h"
 
-bool CfgOverrideMenuKey(int digit) {
+static bool CfgOverrideMenuKeyImpl(int digit, int dir) {
 	if (g_menuPage != kMenuPageCfgOverride) return false;
 	if (digit == 0) {
 		g_menuPage = kMenuPageClientConvenience;
@@ -20,7 +20,8 @@ bool CfgOverrideMenuKey(int digit) {
 		else if (g_optCfgOverride) { CfgOvMenuLoadCurrent(); CfgOvMenuApply(false); }
 		break;
 	case CfgOverrideMenuAction::CyclePreset:
-		if (!CfgOvMenuCycle(1, true)) { EngClientCmd("play buttons/button10"); return true; }
+		if (!dir) return MenuSelectChoice(digit);
+		if (!CfgOvMenuCycle(dir, true)) { EngClientCmd("play buttons/button10"); return true; }
 		break;
 	case CfgOverrideMenuAction::RescanPresets:
 		g_cfgOvNeedScan = true;
@@ -41,5 +42,13 @@ bool CfgOverrideMenuKey(int digit) {
 	SaveSettings();
 	MenuMarkDirty();
 	EngClientCmd("play buttons/button14");
+	return true;
+}
+
+bool CfgOverrideMenuKey(int digit) { return CfgOverrideMenuKeyImpl(digit, 0); }
+
+bool CfgOverrideMenuAdjust(int dir) {
+	if (g_menuPage != kMenuPageCfgOverride) return false;
+	if (MenuChoiceDigit()) CfgOverrideMenuKeyImpl(MenuChoiceDigit(), dir);
 	return true;
 }

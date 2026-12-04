@@ -11,7 +11,7 @@ inline const char* SkCmdArg(const int* cmd, int i) { return CmdArg(cmd, i); }
 
 bool LocalBugTeleport();
 
-static void SkCmd_CampaignOutlineToggle(int* cmd, bool* option, const char* name) {
+static void SkCmd_SetClientOption(int* cmd, bool* option, const char* name) {
 	bool value = false;
 	if (CmdArgC(cmd) > 2 || !SkCmdToggleOrSet(cmd, *option, &value)) {
 		char text[128]{};
@@ -44,6 +44,13 @@ void SkCmd_HudPause(int* cmd) {
     bool value=false;if(!SkCmdToggleOrSet(cmd,g_optPauseSampling,&value)){ConEcho("usage: skeeto_hud_pause [0|1]");return;}
     g_optPauseSampling=value;g_settingsDirty=true;g_settingsSaveAt=GetTickCount()+400u;MenuMarkDirty();
 }
+void SkCmd_BugToggle(int* cmd) {
+	if (!ListenDetectHost()) {
+		ConEcho("[Skeeto] skeeto_bug_toggle only works on your own listen server.");
+		return;
+	}
+	SkCmd_SetClientOption(cmd, &g_optLocalBug, "skeeto_bug_toggle");
+}
 void SkCmd_BugTeleport(int*) {
 	if (!ListenDetectHost()) {
 		ConEcho("[Skeeto] skeeto_bug_teleport only works on your own listen server.");
@@ -75,10 +82,10 @@ void SkCmd_AcidOutlineToggle(int* cmd) {
 		? "[Skeeto] Acid outline estimate: ON"
 		: "[Skeeto] Acid outline estimate: OFF");
 }
-void SkCmd_TankPropOutline(int* cmd) { SkCmd_CampaignOutlineToggle(cmd, &g_optCampaignTankPropOutline, "skeeto_tank_prop_outline"); }
-void SkCmd_TankBodyOutline(int* cmd) { SkCmd_CampaignOutlineToggle(cmd, &g_optCampaignTankBodyOutline, "skeeto_tank_outline"); }
-void SkCmd_WitchOutline(int* cmd) { SkCmd_CampaignOutlineToggle(cmd, &g_optCampaignWitchOutline, "skeeto_witch_outline"); }
-void SkCmd_LaserOutline(int* cmd) { SkCmd_CampaignOutlineToggle(cmd, &g_optLaserSightOutline, "skeeto_laser_outline"); }
+void SkCmd_TankPropOutline(int* cmd) { SkCmd_SetClientOption(cmd, &g_optCampaignTankPropOutline, "skeeto_tank_prop_outline"); }
+void SkCmd_TankBodyOutline(int* cmd) { SkCmd_SetClientOption(cmd, &g_optCampaignTankBodyOutline, "skeeto_tank_outline"); }
+void SkCmd_WitchOutline(int* cmd) { SkCmd_SetClientOption(cmd, &g_optCampaignWitchOutline, "skeeto_witch_outline"); }
+void SkCmd_LaserOutline(int* cmd) { SkCmd_SetClientOption(cmd, &g_optLaserSightOutline, "skeeto_laser_outline"); }
 void SkCmd_InteractScan(int*) {
 	if (!g_optInteractScan) return;
 	g_interactScanArm = true;

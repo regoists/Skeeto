@@ -1016,11 +1016,11 @@ void HitFeedbackOnKill(void* ev, bool specialInfected) {
 static const int kKillStreakWindows[] = { 3, 5, 8, 10, 20, 30, 60, 0 };
 static constexpr int kKillStreakWindowCount = sizeof(kKillStreakWindows) / sizeof(kKillStreakWindows[0]);
 
-void HitFeedbackCycleStreakWindow() {
+void HitFeedbackCycleStreakWindow(int dir) {
 	HitFeedbackClampStreakWindow();
 	for (int i = 0; i < kKillStreakWindowCount; ++i) {
 		if (g_feedbackStreakWindowSec != kKillStreakWindows[i]) continue;
-		g_feedbackStreakWindowSec = kKillStreakWindows[(i + 1) % kKillStreakWindowCount];
+		g_feedbackStreakWindowSec = kKillStreakWindows[(i + dir + kKillStreakWindowCount) % kKillStreakWindowCount];
 		HitFeedbackResetStyleStreaks();
 		return;
 	}

@@ -80,6 +80,8 @@ void RegisterSkeetoMenuCommand() {
 		"Experimental homepage: 0|1|home|native|edit|status; customize shortcuts in Homepage settings");
 	RegisterEngineCommand("skeeto_acid_outline_toggle", (void*)&SkCmd_AcidOutlineToggle,
 		"Toggle client-side spit acid outline estimate; optional 0|1 (bindable)");
+	RegisterEngineCommand("skeeto_bug_toggle", (void*)&SkCmd_BugToggle,
+		"Toggle invincible bug spot display. Listen host only. Usage: skeeto_bug_toggle [0|1].");
 	RegisterEngineCommand("skeeto_bug_teleport", (void*)&SkCmd_BugTeleport,
 		"Teleport to the nearest invincible bug spot. Listen host only; turn the spots on first.");
 	RegisterEngineCommand("skeeto_supply_scan", (void*)&SkCmd_SupplyScan,

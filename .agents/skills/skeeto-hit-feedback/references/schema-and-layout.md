@@ -29,7 +29,7 @@ When rebuilding the catalog, loose JSON is scanned first, then JSON under `GAME`
 | `streak_1` … `streak_10`, `streak_default` | Streak tiers. Missed tiers fall back to default, then to `kill`; `headshot` / `melee` override streak effects only when priority is **strictly higher**. |
 | Other top-level event objects | Named events. Mainly for existing `fx` trigger names (such as `skeet`, `crown`); inventing a new name does not invent a trigger. |
 
-Skeeto builds with adjustable catalog capacity default to 64 styles and can switch 64 / 96 / 128 at the end of hit-feedback page 2; returning to the main menu reloads. Older builds still hard-cap at 32; confirm the user's version and menu option first. Count distinct style IDs across all channels; styles over the ceiling may not appear. Assets themselves need no JSON format change. Current preset packs already contain multiple styles—on delivery, check count and ID conflicts against the user's installed combination.
+Skeeto builds with adjustable catalog capacity default to 64 styles and can switch between 64, 96, 128, 256 and 512 on hit-feedback page 2; returning to the main menu reloads. Older builds still hard-cap at 32; confirm the user's version and menu option first. Count distinct style IDs across all channels; styles over the ceiling may not appear. Assets themselves need no JSON format change. Current preset packs already contain multiple styles—on delivery, check count and ID conflicts against the user's installed combination.
 
 ### Event-block fields
 

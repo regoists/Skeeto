@@ -260,7 +260,7 @@ for switch in action_switches:
 
 # Hit feedback had been the renderer/input fallthrough for every otherwise
 # unhandled page. Keep its rows explicit and use the same table for both paths.
-assert initializer_count(hit_feedback_items) == 16
+assert initializer_count(hit_feedback_items) == 17
 assert "HitFeedbackMenuPageCount()" in PROXY
 assert "HitFeedbackMenuLabel(0, 1" in PROXY and "HitFeedbackMenuLabel(1, 4" in PROXY
 assert "HitFeedbackMenuLabel(1, 6" in PROXY
@@ -272,6 +272,14 @@ assert "return HitFeedbackMenuPaint(" in PROXY.split("menuPaintHitFeedback = [&]
 assert _hit_paint.index("if (g_menuSub == 1)") - _hit_paint.index(
     "if (g_menuPage != kMenuPageHitFeedback) return false;"
 ) < 400
+
+# A numbered adjustment on a multi-value page is resolved through the same
+# row lookup as the digit action. Changing page without a selection is inert.
+assert "HitFeedbackMenuLabel(1, 8" in _hit_paint
+assert "g_optSfxVol += dir" not in PROXY
+assert "MenuShellStyleAdjust(int dir)" in PROXY
+assert "MenuShellStyleAdjustAlpha(" not in PROXY
+assert "BackgroundEngineMenuAdjust(int dir)" in PROXY
 
 script_item_count = initializer_count(script_items)
 assert script_item_count == 26

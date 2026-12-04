@@ -28,15 +28,14 @@ bool HitFeedbackMenuKey(int digit) {
 		g_optFf = !g_optFf;
 		Log("menu: ff=%d", g_optFf ? 1 : 0);
 		break;
-	case HitFeedbackMenuAction::CycleJsonLimit: {
-		const int limit = DlcStyleLimit();
-		DlcSetStyleLimit(limit == 64 ? 96 : limit == 96 ? 128 : 64);
-		break;
-	}
+	case HitFeedbackMenuAction::AdjustVolume:
+	case HitFeedbackMenuAction::CycleJsonLimit:
 	case HitFeedbackMenuAction::CycleParticleManifestLimit:
-		g_skeetoParticleManifestLimit = g_skeetoParticleManifestLimit == 16 ? 32
-			: g_skeetoParticleManifestLimit == 32 ? 48 : 16;
-		break;
+	case HitFeedbackMenuAction::CycleHitMode:
+	case HitFeedbackMenuAction::CycleStreakWindow:
+	case HitFeedbackMenuAction::CycleCommonStyle:
+	case HitFeedbackMenuAction::CycleSpecialStyle:
+		return MenuSelectChoice(digit);
 	case HitFeedbackMenuAction::CycleBossHitTrigger:
 		g_optBossHitActiveOnly = !g_optBossHitActiveOnly;
 		break;
@@ -63,28 +62,6 @@ bool HitFeedbackMenuKey(int digit) {
 		if (!g_optIcon) HitFeedbackMenuOnIconDisabled();
 		Log("menu: icon=%d", g_optIcon ? 1 : 0);
 		break;
-	case HitFeedbackMenuAction::CycleHitMode:
-		if (g_optHitMode == 1) g_optHitMode = 2;
-		else if (g_optHitMode == 2) g_optHitMode = 0;
-		else g_optHitMode = 1;
-		Log("menu: hitMode=%d", g_optHitMode);
-		break;
-	case HitFeedbackMenuAction::CycleStreakWindow:
-		HitFeedbackMenuCycleStreakWindow();
-		Log("menu: feedbackStreakWindow=%d", g_feedbackStreakWindowSec);
-		break;
-	case HitFeedbackMenuAction::CycleCommonStyle: {
-		const char* id = DlcCycleChannel("ci");
-		HitFeedbackMenuResetStyleStreaks();
-		Log("menu: ciStyle=%s", id);
-		break;
-	}
-	case HitFeedbackMenuAction::CycleSpecialStyle: {
-		const char* id = DlcCycleChannel("si");
-		HitFeedbackMenuResetStyleStreaks();
-		Log("menu: siStyle=%s", id);
-		break;
-	}
 	case HitFeedbackMenuAction::ToggleSpecialVisual:
 		g_optSiVisual = !g_optSiVisual;
 		Log("menu: siVisual=%d", g_optSiVisual ? 1 : 0);
@@ -96,21 +73,49 @@ bool HitFeedbackMenuKey(int digit) {
 	default:
 		return false;
 	}
-	if ((item->action == HitFeedbackMenuAction::CycleCommonStyle
-		|| item->action == HitFeedbackMenuAction::CycleSpecialStyle)
-		&& g_engine && EngInGame() && !EngDrawingLoading())
-		HitFeedbackMenuPrecache("menu-selection");
 	SaveSettings();
 	EngClientCmd("play buttons/button14");
 	return true;
 }
 
-void HitFeedbackMenuAdjustSfxVol(int delta) {
-	if (!g_menuVisible || g_menuPage != kMenuPageHitFeedback) return;
-	g_optSfxVol += delta;
-	MenuShellClampSfxVol();
-	AudioMixerPushConVars();
+bool HitFeedbackMenuAdjust(int dir) {
+	if (g_menuPage != kMenuPageHitFeedback) return false;
+	const auto* item = HitFeedbackMenuItemAt(g_menuSub, MenuChoiceDigit());
+	if (!item) return true;
+	switch (item->action) {
+	case HitFeedbackMenuAction::AdjustVolume:
+		g_optSfxVol = ClampAdd(g_optSfxVol, dir * 10, 0, 100);
+		AudioMixerPushConVars();
+		Log("menu: sfxVol=%d", g_optSfxVol);
+		break;
+	case HitFeedbackMenuAction::CycleJsonLimit:
+		DlcSetStyleLimit(MenuCycleValue(kDlcStyleLimits, DlcStyleLimit(), dir));
+		break;
+	case HitFeedbackMenuAction::CycleParticleManifestLimit:
+		g_skeetoParticleManifestLimit = MenuCycleValue({16, 32, 48}, g_skeetoParticleManifestLimit, dir);
+		break;
+	case HitFeedbackMenuAction::CycleHitMode:
+		g_optHitMode = (g_optHitMode + dir + 3) % 3;
+		Log("menu: hitMode=%d", g_optHitMode);
+		break;
+	case HitFeedbackMenuAction::CycleStreakWindow:
+		HitFeedbackMenuCycleStreakWindow(dir);
+		Log("menu: feedbackStreakWindow=%d", g_feedbackStreakWindowSec);
+		break;
+	case HitFeedbackMenuAction::CycleCommonStyle:
+	case HitFeedbackMenuAction::CycleSpecialStyle: {
+		const char* channel = item->action == HitFeedbackMenuAction::CycleCommonStyle ? "ci" : "si";
+		const char* id = DlcCycleChannel(channel, dir);
+		HitFeedbackMenuResetStyleStreaks();
+		Log("menu: %sStyle=%s", channel, id);
+		if (g_engine && EngInGame() && !EngDrawingLoading())
+			HitFeedbackMenuPrecache("menu-selection");
+		break;
+	}
+	default:
+		return true;
+	}
 	SaveSettings();
-	Log("menu: sfxVol=%d", g_optSfxVol);
 	EngClientCmd("play buttons/button14");
+	return true;
 }

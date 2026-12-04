@@ -49,7 +49,7 @@ const wchar_t* TeamHudNameCacheFind(int ent, int userid);
 void TeamHudNameCachePut(int ent, int userid, const wchar_t* name, bool fromPlayer);
 const wchar_t* TeamHudIdleNameForBot(int ent, int userid);
 int TeamHudIdleBodyForEnt(int ent);
-void TeamHudApplyName(TeamHudSlot& s, int entIdx);
+void TeamHudApplyName(TeamHudSlot& s, int entIdx, bool showIdleOwner);
 int TeamHudReadHandleIdx(void* e, int off);
 bool TeamHudHandleLive(void* e, int off);
 bool TeamHudReadBool(void* e, int off);
@@ -105,7 +105,7 @@ bool TeamHudEntGhostObs(void* e);
 int TeamHudEntPriority(void* e, int entIdx);
 int TeamHudDedupRecs(int nRec, int* idx, int* prop, void** ents, int* userids);
 bool TeamHudEntQualifies(int entIdx, void* e, int* outProp);
-void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLocal, bool refreshName);
+void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLocal, bool showIdleOwner);
 void TeamHudFillChamfer(int x, int y, int w, int h, int cut);
 void TeamHudStrokeChamfer(int x, int y, int w, int h, int cut);
 COLORREF TeamHudHpCol(const TeamHudSlot& s);
@@ -384,7 +384,7 @@ void TeamHudOnBotSwap(const char* eventName, int playerUserId, int botUserId) {
 	TeamHudSeedIdleLink(playerUserId, botUserId);
 }
 
-void TeamHudApplyName(TeamHudSlot& s, int entIdx) {
+void TeamHudApplyName(TeamHudSlot& s, int entIdx, bool showIdleOwner) {
 	wchar_t playerName[24]{};
 	bool gotPlayer = false;
 	PlayerInfo pi{};
@@ -392,7 +392,7 @@ void TeamHudApplyName(TeamHudSlot& s, int entIdx) {
 	const bool havePi = cachedPi ? (pi = *cachedPi, true) : EngPlayerInfo(entIdx, &pi);
 	if (havePi && pi.userid > 0)
 		s.userid = pi.userid;
-	if (havePi && PlayerInfoIsBot(pi)) {
+	if (showIdleOwner && havePi && PlayerInfoIsBot(pi)) {
 		const wchar_t* idleName = TeamHudIdleNameForBot(entIdx, pi.userid);
 		if ((!idleName || !idleName[0])) {
 			const int humanUid = SkeetoIdleHumanUserIdForBot(entIdx);
@@ -1835,7 +1835,7 @@ bool TeamHudEntQualifies(int entIdx, void* e, int* outProp) {
 	return true;
 }
 
-void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLocal, bool refreshName) {
+void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLocal, bool showIdleOwner) {
 	memset(&s, 0, sizeof(s));
 	if (!e || !EntReadable(e) || entIdx <= 0 || entIdx >= 2048) return;
 	s.present = true;
@@ -2013,7 +2013,7 @@ void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLoc
 		&& TeamHudFullReady(HudMenuPage(15)))
 		TeamHudReadWepsCached(e, entIdx, &s);
 	const PlayerInfo* cachedPi = TeamHudPlayerInfoCached(entIdx);
-	TeamHudApplyName(s, entIdx);
+	TeamHudApplyName(s, entIdx, showIdleOwner);
 	if (s.userid <= 0 && !cachedPi) {
 		PlayerInfo pi{};
 		if (EngPlayerInfo(entIdx, &pi) && pi.userid > 0)
@@ -2140,12 +2140,12 @@ void TeamHudGather() {
 		if (faceCh < 0) faceCh = 0;
 		const bool isLocal = (i == local);
 		if (isLocal) {
-			TeamHudFillSlot(g_teamHudLocal, e, i, faceCh, true, false);
+			TeamHudFillSlot(g_teamHudLocal, e, i, faceCh, true, true);
 			continue;
 		}
 		if (teammateSlot >= kTeamHudMax)
 			continue;
-		TeamHudFillSlot(g_teamHudSlots[teammateSlot], e, i, faceCh, false, false);
+		TeamHudFillSlot(g_teamHudSlots[teammateSlot], e, i, faceCh, false, true);
 		++teammateSlot;
 	}
 }

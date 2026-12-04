@@ -107,10 +107,24 @@ static HGDIOBJ g_menuMemOld = nullptr;
 static int g_menuMemW = 0, g_menuMemH = 0;
 static const wchar_t* kMenuClass = L"SkeetoMenuWnd";
 
-static constexpr int kSfxVolStep = 10;
-static void MenuAdjustSfxVol(int delta);
+static int g_menuChoiceDigit = 0;
+static int g_menuChoicePage = 0, g_menuChoiceSub = 0;
+
+int MenuChoiceDigit() {
+	return g_menuChoicePage == g_menuPage && g_menuChoiceSub == g_menuSub ? g_menuChoiceDigit : 0;
+}
+bool MenuSelectChoice(int digit) {
+	g_menuChoiceDigit = digit;
+	g_menuChoicePage = g_menuPage;
+	g_menuChoiceSub = g_menuSub;
+	EngClientCmd("play buttons/button14");
+	return true;
+}
 
 static void MenuAdjustCurrentPage(int dir) {
+	if (HitFeedbackMenuAdjust(dir)) return;
+	if (CfgOverrideMenuAdjust(dir)) return;
+	if (BackgroundEngineMenuAdjust(dir)) return;
 	if (WModelScaleMenuAdjust(dir)) return;
 	if (PluginHubMenuAdjust(dir)) return;
 	if (NativeUiMenuTarget(g_menuPage)>=0) {NativeUiMenuAdjust(NativeUiMenuTarget(g_menuPage),dir);return;}
@@ -134,7 +148,7 @@ static void MenuAdjustCurrentPage(int dir) {
 	if (InteractScanMenuAdjust(dir)) return;
 	if (SupplyScanMenuAdjust(dir)) return;
 	if (XhairMenuAdjust(dir)) return;
-	if (g_menuPage == kMenuPageMenuStyle) { MenuShellStyleAdjustAlpha(dir * kSfxVolStep); return; }
+	if (MenuShellStyleAdjust(dir)) return;
 	if (OverlayHudHubMenuAdjust(dir)) return;
 	if (ElimHudMenuAdjust(dir)) return;
 	if (SpeedHudMenuAdjust(dir)) return;
@@ -162,7 +176,6 @@ static void MenuAdjustCurrentPage(int dir) {
 	if (g_menuPage == kMenuPageParryFlash) return;
 	if (FreeCamMenuAdjust(dir)) return;
 	if (LocalListenHubMenuAdjust(dir)) return;
-	MenuAdjustSfxVol(dir * kSfxVolStep);
 }
 
 static void MenuOnVk(DWORD vk) {
@@ -410,6 +423,7 @@ void MenuForceClose() {
 }
 
 void MenuToggle() {
+	g_menuChoiceDigit = 0;
 	MenuDiscoveryCancelInput();
 	g_menuCmdStamp = GetTickCount();
 	if (g_menuVisible) {
@@ -527,6 +541,13 @@ void MenuProcessKey(int digit) {
 		return;
 	}
 	if (g_menuParked) return;
+	const bool deselect = digit != 0 && digit == MenuChoiceDigit();
+	g_menuChoiceDigit = 0;
+	if (deselect) {
+		MenuMarkDirty();
+		EngClientCmd("play buttons/button14");
+		return;
+	}
 	const int parentPage = g_menuPage;
 	const int parentSub = g_menuSub;
 	const int parentNavSelection = g_navMenuSel;
@@ -579,13 +600,12 @@ void MenuProcessKey(int digit) {
 	}
 }
 
-static void MenuAdjustSfxVol(int delta) { HitFeedbackMenuAdjustSfxVol(delta); }
-
 // </> 翻页：仅多子页页生效（HUD 编辑页方向键留给挪 HUD，不会进这里）
 static void MenuSubTurn(int delta) {
 	const int n = MenuPageSubCount(g_menuPage);
 	if (n <= 1) return;
 	g_menuSub = (g_menuSub + delta + n) % n;
+	g_menuChoiceDigit = 0;
 	g_navMenuSel = NavMenuPageFirstSetting(g_menuPage, g_menuSub);
 	g_radarMenuSel = RadarMenuSettingIndex(g_menuPage, g_menuSub, 0);
 	if (g_menuPage == kMenuPageViewModel) ViewModelMenuSyncSubPage(g_menuSub);

@@ -14,16 +14,6 @@
 #endif
 #include <Windows.h>
 
-extern int g_staticXhairSel;
-extern int g_ringXhairSel;
-extern int g_texXhairSel;
-extern int g_tpXhairSel;
-
-inline void MenuAppendAdjust(wchar_t* buf, int cap) {
-	if (!buf || cap < 8 || !buf[0]) return;
-	wcsncat_s(buf, cap, UiText(UiId::TextXhairAdjustMark, L"  - / + 调节"), _TRUNCATE);
-}
-
 enum class CrosshairHubMenuAction : unsigned char {
 	ToggleHideAll, OpenStatic, OpenRing, OpenTexture, OpenThirdPerson, ToggleHideOnReach,
 };
@@ -59,18 +49,6 @@ static const StaticCrosshairMenuItem* StaticCrosshairMenuItemAt(int subpage, int
 	const int index = subpage * kMenuItemsPerPage + digit - 1;
 	if (digit < 1 || index < 0 || index >= (int)_countof(kStaticCrosshairMenuItems)) return nullptr;
 	return &kStaticCrosshairMenuItems[index];
-}
-static int StaticCrosshairActiveSel() {
-	const int total = (int)_countof(kStaticCrosshairMenuItems);
-	const int begin = g_menuSub * kMenuItemsPerPage;
-	int end = begin + kMenuItemsPerPage;
-	if (end > total) end = total;
-	if (g_staticXhairSel >= begin && g_staticXhairSel < end
-		&& StaticCrosshairAdjustable(kStaticCrosshairMenuItems[g_staticXhairSel].action))
-		return g_staticXhairSel;
-	for (int i = begin; i < end; ++i)
-		if (StaticCrosshairAdjustable(kStaticCrosshairMenuItems[i].action)) return i;
-	return -1;
 }
 enum class RingCrosshairMenuAction : unsigned char {
 	Toggle, CycleColor, CycleMode, CycleAlpha, ToggleGunDebugSpread,
@@ -183,10 +161,10 @@ footerNav();
 
 }
 
-template <class Line, class Rule, class Footer, class OnOff, class Col, class LinePicked>
+template <class Line, class Rule, class Footer, class OnOff, class Col>
 void XhairStaticMenuPaint(Line line, Rule rule, Footer footerNav,
 	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust,
-	OnOff onoff, Col col, LinePicked linePicked) {
+	OnOff onoff, Col col) {
 	if (g_menuPage != kMenuPageStaticCrosshair) return;
 	wchar_t buf[192]{};
 swprintf_s(buf, 192, UiText(UiId::Text_ac7558ba, L"静态准星 (%d/%d)  v%s"),
@@ -196,7 +174,6 @@ rule();
 int y = 48;
 const int lh = MenuDesignLineH();
 const XhairTune& xt = XhairT();
-const int active = StaticCrosshairActiveSel();
 if (g_menuSub == 0) {
 	for (int i = 0; i < kMenuItemsPerPage; ++i) {
 		const int digit = i + 1;
@@ -240,12 +217,11 @@ if (g_menuSub == 0) {
 			rowColor = cMuted;
 			break;
 		}
-		if (StaticCrosshairAdjustable(action)) {
-			MenuAppendAdjust(buf, 192);
-			if (i == active && action != StaticCrosshairMenuAction::CycleColor) rowColor = cAdjust;
-		}
+		if (StaticCrosshairAdjustable(action))
+			rowColor = MenuChoiceLabel(buf, _countof(buf), digit,
+				action == StaticCrosshairMenuAction::CycleColor ? rowColor : cAdjust);
 		MenuRenumberItem(buf, _countof(buf), digit);
-		linePicked(y, rowColor, buf, action == StaticCrosshairMenuAction::CycleColor && i == active);
+		line(y, rowColor, buf);
 		y += lh + 2;
 		if (action == StaticCrosshairMenuAction::Toggle) {
 			y = SurfWrapDesign(y, cHint, UiText(UiId::Text_f04d3d3e, L"    外置叠加层绘制，用来瞄准，可与其他模块同时开"), MenuHintGap());
@@ -257,9 +233,8 @@ if (g_menuSub == 0) {
 	}
 } else if (g_menuSub == 1) {
 	swprintf_s(buf, 192, UiText(UiId::Text_7ebc9656, L"[1] 透明度 【%d%%】"), xt.alpha);
-	MenuAppendAdjust(buf, 192);
 	MenuRenumberItem(buf, _countof(buf), 1);
-	line(y, active == kMenuItemsPerPage ? cAdjust : RGB(180, 220, 255), buf);
+	line(y, MenuChoiceLabel(buf, _countof(buf), 1, cAdjust), buf);
 	y += lh + 2;
 	wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_5e98c394, L"[2] 重置静态准星参数（仅当前样式）"), _TRUNCATE);
 	MenuRenumberItem(buf, _countof(buf), 2);
@@ -269,10 +244,10 @@ footerNav();
 
 }
 
-template <class Line, class Rule, class Footer, class OnOff, class Col, class LinePicked>
+template <class Line, class Rule, class Footer, class OnOff, class Col>
 void XhairRingMenuPaint(Line line, Rule rule, Footer footerNav,
 	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust,
-	OnOff onoff, Col col, LinePicked linePicked) {
+	OnOff onoff, Col col) {
 	if (g_menuPage != kMenuPageRingCrosshair) return;
 	wchar_t buf[192]{};
 swprintf_s(buf, 192, UiText(UiId::Text_d83f10f4, L"动态准星  v%s"), SKEETO_VERSION_W);
@@ -315,12 +290,12 @@ for (int i = 0; i < SinglePageMenuItemCount(kRingCrosshairMenuItems); ++i) {
 		if (ringAction == RingCrosshairMenuAction::CycleColor
 			|| ringAction == RingCrosshairMenuAction::CycleMode
 			|| ringAction == RingCrosshairMenuAction::CycleAlpha) {
-			MenuAppendAdjust(buf, 192);
-			if (g_ringXhairSel == i && ringAction != RingCrosshairMenuAction::CycleColor) rowColor = cAdjust;
+			rowColor = MenuChoiceLabel(buf, _countof(buf), digit,
+				ringAction == RingCrosshairMenuAction::CycleColor ? rowColor : cAdjust);
 		}
 	}
 	MenuRenumberItem(buf, _countof(buf), digit);
-	linePicked(y, rowColor, buf, kRingCrosshairMenuItems[i].action == RingCrosshairMenuAction::CycleColor && g_ringXhairSel == i);
+	line(y, rowColor, buf);
 	y += lh + 4;
 	switch (kRingCrosshairMenuItems[i].action) {
 	case RingCrosshairMenuAction::Toggle:
@@ -366,7 +341,7 @@ for (int i = 0; i < SinglePageMenuItemCount(kTextureCrosshairMenuItems); ++i) {
 		MultiByteToWideChar(CP_UTF8, 0, slash ? slash + 1 : m, -1, matW, 64);
 		if (!m[0]) wcsncpy_s(matW, UiText(UiId::NoSelection, L"(未选)"), _TRUNCATE);
 		swprintf_s(buf, 192, UiText(UiId::Text_77999777, L"[2] 材质 【%s】"), matW);
-		rowColor = g_xhairSettings.textureEnabled ? RGB(50, 255, 200) : cMuted;
+		rowColor = cAdjust;
 		break;
 	}
 	case TextureCrosshairMenuAction::ToggleFullScreen:
@@ -378,7 +353,7 @@ for (int i = 0; i < SinglePageMenuItemCount(kTextureCrosshairMenuItems); ++i) {
 			swprintf_s(buf, 192, UiText(UiId::Text_f80f9008, L"[4] 大小 【全屏时无效】"));
 		else
 			swprintf_s(buf, 192, UiText(UiId::Text_8e0efa9b, L"[4] 大小 【%d】"), g_xhairSettings.textureSize);
-		rowColor = (g_xhairSettings.textureEnabled && !g_xhairSettings.textureFullscreen) ? RGB(180, 220, 255) : cMuted;
+		rowColor = g_xhairSettings.textureFullscreen ? cMuted : cAdjust;
 		break;
 	default:
 		buf[0] = L'\0';
@@ -390,8 +365,7 @@ for (int i = 0; i < SinglePageMenuItemCount(kTextureCrosshairMenuItems); ++i) {
 		const bool texAdjust = texAction == TextureCrosshairMenuAction::CycleMaterial
 			|| (texAction == TextureCrosshairMenuAction::CycleSize && !g_xhairSettings.textureFullscreen);
 		if (texAdjust) {
-			MenuAppendAdjust(buf, 192);
-			if (g_texXhairSel == i) rowColor = cAdjust;
+			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 		}
 	}
 	MenuRenumberItem(buf, _countof(buf), digit);
@@ -404,10 +378,10 @@ footerNav();
 
 }
 
-template <class Line, class Rule, class Footer, class OnOff, class Col, class LinePicked>
+template <class Line, class Rule, class Footer, class OnOff, class Col>
 void XhairTpMenuPaint(Line line, Rule rule, Footer footerNav,
 	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust,
-	OnOff onoff, Col col, LinePicked linePicked) {
+	OnOff onoff, Col col) {
 	if (g_menuPage != kMenuPageXhairThirdPerson) return;
 	wchar_t buf[192]{};
 swprintf_s(buf, 192, UiText(UiId::TextXhairTpPage, L"第三人称准星  v%s"), SKEETO_VERSION_W);
@@ -416,6 +390,7 @@ rule();
 int y = 48;
 y = SurfWrapDesign(y, cHint, UiText(UiId::TextXhairTpPageHint, L"    第三人称改用轻量射线静态瞄点，第一人称仍显示散布圈；与动态准星互相独立"), MenuHintGap());
 for (int i = 0; i < XhairTpMenuCount(); ++i) {
+	const int digit = i + 1;
 	const XhairTpMenuItem& item = kXhairTpMenuItems[i];
 	COLORREF color = cMuted;
 	buf[0] = 0;
@@ -442,10 +417,10 @@ for (int i = 0; i < XhairTpMenuCount(); ++i) {
 		break;
 	}
 	if (item.action != XhairTpMenuAction::Toggle) {
-		MenuAppendAdjust(buf, 192);
-		if (g_tpXhairSel == i && item.action != XhairTpMenuAction::CycleColor) color = cAdjust;
+		color = MenuChoiceLabel(buf, _countof(buf), digit,
+			item.action == XhairTpMenuAction::CycleColor ? color : cAdjust);
 	}
-	linePicked(y, color, buf, item.action == XhairTpMenuAction::CycleColor && g_tpXhairSel == i);
+	line(y, color, buf);
 	y += MenuDesignLineH();
 }
 y = SurfWrapDesign(y, cHint, UiText(UiId::TextXhairTpStyleHint, L"    样式与比例参照静态准星：十字 / 十字+点 / 点 / 四角"), MenuHintGap());

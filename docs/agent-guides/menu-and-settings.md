@@ -18,16 +18,30 @@ When adding a whole page (including a settings subpage), follow this order to av
 
 Page IDs are only a runtime and source/discovery contract; they are not written into `skeeto_setting.ini`. Do not renumber existing pages just to "fill gaps."
 
-## Menu layout
+## Numbered menu interaction
 
-- **Unified interaction beats temporary implementation convenience.** For features with a settings subpage, the parent page keeps only one white "【进入设置】" entry and puts toggles as the first subpage item; do not split into a parent toggle plus a parent settings item. New and redesigned features follow this; do not use the current task to rearrange unrelated old pages.
-- Color presets default to single-item rotation: each press advances one preset and shows the current preset. Precise RGB adjustment is provided through registered console commands or parameters, not split into multiple presets or three menu RGB items. When the user explicitly asks for another interaction, follow that.
-- Numeric settings must be checked against actual consumers and final resources; changing only the saved value is not enough. Cases where a cache falls back to a different font size must not present the requested value as the value that actually took effect. A successful build does not prove live display passed.
+These rules apply to the keyboard-driven Skeeto settings menu. The custom main menu and ESC menu have their own mouse controls, layout and input lifecycle. Use the module-specific guidance for those surfaces.
+
+| Row | Number key | Adjust keys |
+| --- | --- | --- |
+| On/off switch | Toggle immediately | |
+| Subpage, command, reset or rescan | Open or run the action | |
+| Choice such as a style, color, preset or asset | Select the row. Press the same number again to clear it. | Use - / + to move in either direction. Wrap from the end to the beginning and vice versa. |
+| Bounded number such as size, opacity, font or volume | Select the row. Press the same number again to clear it. | Use - / + with the stated step and stop at the bounds. |
+| Unavailable or read-only value | | |
+
+- On a page with multiple adjustable values, enter with no selected row. Only the selected row receives - / +. Clear the selection on a different numbered action, page turn, back or close. A one-value page may offer direct - / + when the value row names the shortcut and there is only one target. Specialized editors may have separate keys for position, paging or preview.
+- Treat a choice between two named modes as a choice. Use toggle semantics for a setting with an enabled and disabled state. An ordered list of named or discrete presets can wrap even if its labels contain numbers.
+- Use MenuSelectChoice, MenuChoiceDigit and MenuChoiceLabel for numbered adjustments. Digit handling and adjustments resolve the same descriptor and reuse the same apply/save path. Keyboard dispatch goes through MenuAdjustCurrentPage(int dir) with -1 or +1. The top-level handlers remain parallel if/return branches using kMenuPage constants. The keyboard = / + key and numpad + share the increment action.
+- When migrating a page, migrate its competing adjustment targets together. Check that a selected row never redirects a shortcut advertised on another row. Reuse the current numeric bounds, step, save and lifecycle contracts. Verify the actual consumer before presenting a numeric value as effective.
+
+## Menu layout and visual states
+
+- For a feature with a settings subpage, give the parent a single regular-text settings entry. Put the feature toggle first in the subpage.
+- Use the shared on/off colors for switches, cText for actions and subpage entries, and cMuted for unavailable rows. Use cAdjust and the localized "- / + adjust" suffix on selectable values, with the shared selection marker on the active row only. Keep color swatches and actual color previews where they show the value. Use the same selection marker even when the chosen color replaces cAdjust.
+- Keep the number, label, value, and interaction on the same line. Use one brief hint where an effect, required file path, local-server limit, or step would otherwise be unclear. Use a shared footer for navigation and avoid repeating the row's action or value in secondary text.
 - At most 9 items per page, numbered from `[1]`. **When there is a next subpage, the previous subpage must first fill all 9 items** (for example total 14 → `9+5`, not `8+6`). After deletions, backfill earlier-page gaps from the new ordered table; page count and per-page counts are derived from the menu description table or an explicit settings range—do not maintain a handwritten page-count comment.
 - Subpage entry copy stays unified: root main-menu options get no enter hint; clickable settings-subpage entries inside a feature page show "【进入设置】"; read-only page entries show "【进入说明】"; English uses the matching localized text. Put the hint on the entry row; do not replace it with an extra status row.
-- Two-way toggles use green/red from `col()`; enter-settings, multi-step switches, one-shot actions, and non-clickable rows use white `cText` (locked/unavailable use `cMuted`); rows that should show the real color use that color. Enter-settings or action rows must not stay permanently green.
-- Items adjusted with `- / +` must write `- / + 调节` directly on the value row and use the menu's existing yellow/orange adjust color `cAdjust`; footer hints are only supplements and do not replace the on-option control hint.
-- Page adjust for `-` / `=` is written only in `MenuAdjustCurrentPage(int dir)`: `dir` is -1/+1, step is `dir * step`, page branches use parallel `if … return`, not an `else if` chain, and do not duplicate positive/negative copies in `MenuOnVk`. Page checks always use `kMenuPage*` constants, never numeric page numbers.
 - Shared trailing work across multiple subpages (such as `ClampXxx(); SaveSettings(); ListenMarkDirty();`) is handled only for subpage 0; settings branches on subpages 1+ must save themselves.
 - Prefer adding new items to a subpage that still has free slots. When reordering or adding/removing items, prefer changing one ordered description table so paint and digit input read the same table; do not change only the picture, only the key branch, or maintain a parallel order. Recheck the target subpage, return path, and the 9-item-per-page limit; do not force-insert at the top of a full page.
 - Engine commands (especially third-party / without `CLIENTCMD_CAN_EXECUTE`) prefer `UnlockConCommand` + `EngClientCmdUnrestricted`. Ordinary `EngClientCmd` may silently drop them—`cl_destroy_ragdolls` already hit this, and `l4n_clear_datacache` is similar.

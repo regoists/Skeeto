@@ -64,11 +64,11 @@ void TeamHealthMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, C
 				rowColor = RGB(180, 220, 255);
 				break;
 			case TeamHealthMenuAction::AdjustScale:
-				swprintf_s(buf, 192, UiText(UiId::Text_179430d2, L"[4] 整体大小 【%d%%】  `-`/`=`"), g_teamHudScale);
+				swprintf_s(buf, 192, UiText(UiId::Text_179430d2, L"[4] 整体大小 【%d%%】"), g_teamHudScale);
 				rowColor = cAdjust;
 				break;
 			case TeamHealthMenuAction::AdjustFont:
-				swprintf_s(buf, 192, UiText(UiId::Text_48cbefdc, L"[5] 字号 【%d】  Shift/Ctrl+`-`/`=`"), g_teamHudFont);
+				swprintf_s(buf, 192, UiText(UiId::Text_48cbefdc, L"[5] 字号 【%d】"), g_teamHudFont);
 				rowColor = cAdjust;
 				break;
 			case TeamHealthMenuAction::ResetAllPositions:
@@ -92,6 +92,12 @@ void TeamHealthMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, C
 				break;
 			}
 			MenuRenumberItem(buf, _countof(buf), digit);
+			const auto action = kTeamHealthMenuItems[i].action;
+			if (action == TeamHealthMenuAction::CycleStyle || action == TeamHealthMenuAction::AdjustScale
+				|| action == TeamHealthMenuAction::AdjustFont
+				|| (g_teamHudShow != kTeamHudShowSelf && (action == TeamHealthMenuAction::CycleMoveTarget
+					|| action == TeamHealthMenuAction::CycleMaxOthers)))
+				rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 			line(y, rowColor, buf);
 			y += lh;
 			switch (kTeamHealthMenuItems[i].action) {

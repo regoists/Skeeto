@@ -3,6 +3,10 @@ bool HitFeedbackMenuPaint(Line line, Rule rule, Footer footer, OutlineTip outlin
 	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cSection, COLORREF cAdjust) {
 	if (g_menuPage != kMenuPageHitFeedback) return false;
 	wchar_t buf[192]{};
+	const auto adjustLine = [&](int y, int digit) {
+		const auto color = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
+		line(y, color, buf);
+	};
 	if (g_menuSub == 1) {
 		swprintf_s(buf, 192, UiText(UiId::Text_ddf09c3d, L"命中反馈 (2/2)  v%s"), SKEETO_VERSION_W);
 		line(10, cTitle, buf);
@@ -18,9 +22,8 @@ bool HitFeedbackMenuPaint(Line line, Rule rule, Footer footer, OutlineTip outlin
 			hitLabel = UiText(UiId::Text_499b751d, L"【仅特感】");
 		swprintf_s(buf, 192, HitFeedbackMenuLabel(1, 1), hitLabel);
 		MenuRenumberItem(buf, _countof(buf), 1);
-		line(y, cText, buf);
+		adjustLine(y, 1);
 		y += lh;
-		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_6264c52a, L"    循环：仅特感 → 特感+普感 → 全关（默认）"), MenuHintGap());
 		swprintf_s(buf, 192, HitFeedbackMenuLabel(1, 2), g_optBossHitActiveOnly
 			? UiText(UiId::BossHitRecentAttack, L"近期攻击 + 伤害") : UiText(UiId::BossHitAnyDamage, L"造成伤害"));
 		MenuRenumberItem(buf, _countof(buf), 2);
@@ -38,13 +41,13 @@ bool HitFeedbackMenuPaint(Line line, Rule rule, Footer footer, OutlineTip outlin
 		y += lh;
 		swprintf_s(buf, 192, HitFeedbackMenuLabel(1, 4), DlcStyleLimit());
 		MenuRenumberItem(buf, _countof(buf), 4);
-		line(y, cText, buf);
+		adjustLine(y, 4);
 		y += lh;
 		y = SurfWrapDesign(y, cHint, UiText(UiId::FeedbackJsonLimitHint,
-			L"    循环：64 / 96 / 128，默认 64。修改后返回游戏主菜单生效，不在对局中重新扫描。"), MenuHintGap());
+			L"    默认 64，最高 512。修改后返回游戏主菜单生效，不在对局中重新扫描。"), MenuHintGap());
 		swprintf_s(buf, 192, HitFeedbackMenuLabel(1, 5), g_skeetoParticleManifestLimit);
 		MenuRenumberItem(buf, _countof(buf), 5);
-		line(y, cText, buf);
+		adjustLine(y, 5);
 		y += lh;
 		y = SurfWrapDesign(y, cHint, UiText(UiId::ParticleManifestLimitHint,
 			L"    循环：16 / 32 / 48，默认 32。只统计 Skeeto 粒子清单，游戏启动时注册；修改后下次启动生效。平台关闭时不注册。"), MenuHintGap());
@@ -62,8 +65,12 @@ bool HitFeedbackMenuPaint(Line line, Rule rule, Footer footer, OutlineTip outlin
 		MenuRenumberItem(buf, _countof(buf), 7);
 		line(y, MenuToggleRgb(g_optFeedbackWorkshopRecovery), buf);
 		y += lh;
-		SurfWrapDesign(y, cHint, UiText(UiId::FeedbackWorkshopRecoveryHint,
+		y = SurfWrapDesign(y, cHint, UiText(UiId::FeedbackWorkshopRecoveryHint,
 			L"    默认关闭。仅用于工坊订阅版很晚才挂上时再补读；本地 addons 不依赖此项。若游戏推迟工坊挂载，可能需返回游戏主菜单。"), MenuHintGap());
+		swprintf_s(buf, 192, HitFeedbackMenuLabel(1, 8), g_optSfxVol);
+		MenuRenumberItem(buf, _countof(buf), 8);
+		adjustLine(y, 8);
+		line(y + lh, cHint, UiText(UiId::Text_d3e32b3f, L"    只调命中反馈音效，不影响游戏音量/音乐音量"));
 		outlineTip(UiText(UiId::Text_465c2dbc, L"← 上一页（←键）"));
 		footer();
 	} else {
@@ -131,34 +138,30 @@ bool HitFeedbackMenuPaint(Line line, Rule rule, Footer footer, OutlineTip outlin
 		swprintf_s(buf, 192, HitFeedbackMenuLabel(0, 2), MenuOnOff(g_optSound));
 		MenuRenumberItem(buf, _countof(buf), 2);
 		line(hitY + 22, MenuToggleRgb(g_optSound), buf);
-		swprintf_s(buf, 192, UiText(UiId::Text_2e13bda0, L"    反馈音量 【%d%%】  按 - / = 调节"), g_optSfxVol);
-		line(hitY + 42, cAdjust, buf);
-		line(hitY + 60, cHint, UiText(UiId::Text_d3e32b3f, L"    只调命中反馈音效，不影响游戏音量/音乐音量"));
-
 		swprintf_s(buf, 192, HitFeedbackMenuLabel(0, 3), MenuOnOff(g_optIcon));
 		MenuRenumberItem(buf, _countof(buf), 3);
-		line(hitY + 82, MenuToggleRgb(g_optIcon), buf);
-		line(hitY + 102, cHint, UiText(UiId::Text_c252955c, L"    隐藏全部图标与粒子"));
+		line(hitY + 42, MenuToggleRgb(g_optIcon), buf);
+		line(hitY + 62, cHint, UiText(UiId::Text_c252955c, L"    隐藏全部图标与粒子"));
 
 		if (g_feedbackStreakWindowSec > 0)
 			swprintf_s(buf, 192, HitFeedbackMenuLabel(0, 4), g_feedbackStreakWindowSec);
 		else
 			swprintf_s(buf, 192, HitFeedbackMenuLabel(0, 4, true));
 		MenuRenumberItem(buf, _countof(buf), 4);
-		line(hitY + 126, cText, buf);
-		line(hitY + 146, cHint, UiText(UiId::Text_cb0c7ca7, L"    超时从第一杀重计；无连杀档位的素材包不受影响"));
+		adjustLine(hitY + 86, 4);
+		line(hitY + 106, cHint, UiText(UiId::Text_cb0c7ca7, L"    超时从第一杀重计；无连杀档位的素材包不受影响"));
 
-		line(hitY + 178, cSection, UiText(UiId::Text_42da727e, L"—— 3. 选素材包 ——"));
+		line(hitY + 138, cSection, UiText(UiId::Text_42da727e, L"—— 3. 选素材包 ——"));
 		swprintf_s(buf, 192, HitFeedbackMenuLabel(0, 5), ciNameW);
 		MenuRenumberItem(buf, _countof(buf), 5);
-		line(hitY + 200, cText, buf);
-		line(hitY + 220, cHint, UiText(UiId::Text_42889ed1, L"    普感击杀/爆头/Hit 用哪一套"));
+		adjustLine(hitY + 160, 5);
+		line(hitY + 180, cHint, UiText(UiId::Text_42889ed1, L"    按数字选中素材包，再用 - / + 切换"));
 
 		swprintf_s(buf, 192, HitFeedbackMenuLabel(0, 6), siNameW);
 		MenuRenumberItem(buf, _countof(buf), 6);
-		line(hitY + 246, cText, buf);
-		line(hitY + 266, cHint, UiText(UiId::Text_584a2c77, L"    关=关闭特感命中/击杀反馈，不跟普感"));
-		const int playbackY = SurfWrapDesign(hitY + 286, RGB(255, 70, 70),
+		adjustLine(hitY + 206, 6);
+		line(hitY + 226, cHint, UiText(UiId::Text_584a2c77, L"    关=关闭特感命中/击杀反馈，不跟普感"));
+		const int playbackY = SurfWrapDesign(hitY + 246, RGB(255, 70, 70),
 			UiText(UiId::FeedbackPackLocalWarning,
 				L"建议将 Skeeto 预设素材包的 VPK 放到 left4dead2\\addons\\，不要只靠 addons\\workshop\\ 中的工坊订阅版。"), MenuHintGap()) + 4;
 

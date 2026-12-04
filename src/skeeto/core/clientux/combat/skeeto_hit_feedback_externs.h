@@ -18,7 +18,7 @@ bool HitFeedbackConsumeLegacyPtDispMigration();
 bool HitFeedbackMenuParticlePlatformEffective();
 int HitFeedbackMenuParticlePlatformCmdOverride();
 bool HitFeedbackMenuCatalogRecoveryDone();
-void HitFeedbackMenuCycleStreakWindow();
+void HitFeedbackMenuCycleStreakWindow(int dir);
 void HitFeedbackMenuPrecache(const char* reason);
 void HitFeedbackMenuOnKillFxEnabled();
 void HitFeedbackMenuOnIconDisabled();

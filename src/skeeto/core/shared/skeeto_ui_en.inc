@@ -350,7 +350,7 @@ SKEETO_UI(Text_16ad7ace, L"    Arrow keys move the ring relative to the crosshai
 // L"[3] 总画面开关 %s"
 SKEETO_UI(Text_17738d49, L"[3] All feedback visuals %s")
 // L"[4] 整体大小 【%d%%】  `-`/`=`"
-SKEETO_UI(Text_179430d2, L"[4] Overall size [%d%%]  `-`/`=`")
+SKEETO_UI(Text_179430d2, L"[4] Overall size [%d%%]")
 // L"[3] 雷达 / 速度表 / 计时器 %s"
 SKEETO_UI(Text_17b4c466, L"[3] Radar / speedometer / timer %s")
 // L"本地听服调试功能；专服无效。"
@@ -534,7 +534,7 @@ SKEETO_UI(Text_2da3cd40, L"Compact")
 // L"Coach 教练"
 SKEETO_UI(Text_2db167d6, L"Coach")
 // L"    反馈音量 【%d%%】  按 - / = 调节"
-SKEETO_UI(Text_2e13bda0, L"    Feedback volume [%d%%]  Adjust with - / =")
+SKEETO_UI(Text_2e13bda0, L"[8] Feedback volume [%d%%]")
 // L"[2] 连杀判定时间 【无】"
 SKEETO_UI(Text_2e314c4b, L"[2] Streak window [None]")
 // L"[3] 关闭特感布偶/尸体 %s"
@@ -675,7 +675,7 @@ SKEETO_UI(Text_4208449e, L"Hide EMS script HUD  v%s")
 // L"T字"
 SKEETO_UI(Text_42512f45, L"T")
 // L"    普感击杀/爆头/Hit 用哪一套"
-SKEETO_UI(Text_42889ed1, L"    Assets for common infected kills/headshots/hits")
+SKEETO_UI(Text_42889ed1, L"    Press the row number, then use - / + to switch packs")
 // L"    局内：%s"
 SKEETO_UI(Text_42d1e19a, L"    In game: %s")
 // L"—— 3. 选素材包 ——"
@@ -720,7 +720,7 @@ SKEETO_UI(Text_46438e18, L"Shows player name and throwable type for about 5 seco
 // L"← 上一页（←键）"
 SKEETO_UI(Text_465c2dbc, L"<- Previous page (Left arrow)")
 // L"[4] 背景透明度 【%d%%】  也可按 - / = 调节"
-SKEETO_UI(Text_4664d620, L"[5] Background opacity [%d%%]  Also adjust with - / =")
+SKEETO_UI(Text_4664d620, L"[5] Background opacity [%d%%]")
 // L"地面燃烧"
 SKEETO_UI(Text_46733245, L"Ground Fire")
 // L"坦克出现"
@@ -746,7 +746,7 @@ SKEETO_UI(Text_48b5fe2e, L"    Title font [%d] Shift/Ctrl+`-`/`=`  Number font [
 // L"Steam 生涯统计未提供可验证的普感与特感分类击杀数据。"
 SKEETO_UI(Text_48bfa6ad, L"Steam career stats do not provide verifiable separate kill counts for common and special infected.")
 // L"[5] 字号 【%d】  Shift/Ctrl+`-`/`=`"
-SKEETO_UI(Text_48cbefdc, L"[5] Font [%d]  Shift/Ctrl+`-`/`=`")
+SKEETO_UI(Text_48cbefdc, L"[5] Font [%d]")
 // L"[1] 显示计时器 %s"
 SKEETO_UI(Text_4901d872, L"[1] Show timer %s")
 // L"[6] Config Override 过关之后自动执行CFG文件 【进入设置】 %s"
@@ -930,7 +930,6 @@ SKEETO_UI(Text_61961eac, L"[1] Main menu background engine %s")
 // L"工坊包尚未完整下载或校验未通过，Skeeto 会继续重试。\nThe Workshop package is incomplete or invalid; Skeeto will retry."
 SKEETO_UI(Text_624c3e99, L"The Workshop package is incomplete or invalid.\nSkeeto will retry.")
 // L"    循环：仅特感(默认) → 特感+普感 → 全关"
-SKEETO_UI(Text_6264c52a, L"    Cycle: SI only -> SI + common -> all off (default)")
 // L"刀杀冲锋 Charger（Level）"
 SKEETO_UI(Text_6290192b, L"Melee charging Charger (Level)")
 // L"    手持燃烧瓶/土制炸弹/胆汁时显示预计落点与轨迹"
@@ -1655,6 +1654,7 @@ SKEETO_UI(Text_bdf01aec, L"    Your non-melee Witch kills; one-shot kills use a 
 // L"当前画面更新：%d.%d FPS  播放速度：%d%%  缓冲：%d/%d"
 SKEETO_UI(Text_be263f08, L"Refresh: %d.%d FPS  Playback speed: %d%%  Buffer: %d/%d")
 // L"[2] 整体 【%d%%】  `-`/`=`"
+SKEETO_UI(KillFeedScaleRow, L"[2] Scale [%d%%]")
 SKEETO_UI(Text_be32b066, L"[2] Scale [%d%%]  `-`/`=`")
 // L"特感血条"
 SKEETO_UI(Text_be3a68e7, L"SI health bars")
@@ -2418,7 +2418,7 @@ SKEETO_UI(AmmoGfxPosDown, L"Down")
 SKEETO_UI(AmmoGfxPosLeft, L"Left")
 SKEETO_UI(AmmoGfxPosRight, L"Right")
 SKEETO_UI(AmmoGfxPosRow, L"[3] Side [%s]")
-SKEETO_UI(AmmoGfxScaleRow, L"[2] Size [%d%%]  `-`/`=`")
+SKEETO_UI(AmmoGfxScaleRow, L"[2] Size [%d%%]")
 SKEETO_UI(AmmoGfxModeHint, L"    Straight bar: solid track + fill + cursor; segments: stepped white/yellow/red")
 SKEETO_UI(AmmoGfxPosHint, L"    Bar default right of crosshair; right side depletes top to bottom")
 SKEETO_UI(AmmoGfxNeedStyle, L"    Pick segments or straight bar first; no drawing while Off")
@@ -2466,7 +2466,7 @@ SKEETO_UI(KillFeedIconStyle, L"[7] Weapon icon style [%s]")
 SKEETO_UI(KillFeedIconStyleNew, L"Clear silhouette")
 SKEETO_UI(KillFeedIconStyleGame, L"Game / mod")
 SKEETO_UI(KillFeedIconStyleGameMirror, L"Game / mod (mirrored)")
-SKEETO_UI(KillFeedIconStyleHint, L"    Classic only. Cycles: Clear silhouette -> Game / mod -> Game / mod (mirrored). Mirrored flips the muzzle to the right. Game/mod uses the same vgui/hud mats as teammate primary (workshop icon_* overrides). CS2 style uses the reference atlas.")
+SKEETO_UI(KillFeedIconStyleHint, L"    Classic only. Mirrored flips the muzzle to the right. Game/mod uses the same vgui/hud mats as teammate primary (workshop icon_* overrides). CS2 style uses the reference atlas.")
 SKEETO_UI(KillFeedIconStyleCs2Hint, L"    CS2 appearance uses the reference atlas; classic icon styles are inactive.")
 SKEETO_UI(XhairHideOnReach, L"[6] Hide Skeeto crosshair during reach %s")
 // L"  - / + 调节"
@@ -2507,7 +2507,7 @@ SKEETO_UI(TabBoardSetupTitle, L"Skeeto TAB Board HUD settings  v%s")
 SKEETO_UI(TabBoardSetupHint, L"While in game, this page previews the board in the screen center with live match data.")
 SKEETO_UI(TabBoardToggle, L"[1] Skeeto TAB Board HUD %s")
 SKEETO_UI(TabBoardBindHint, L"    In Edit Keys, bind either Skeeto on a single tap / vanilla on a double tap, or vanilla on a single tap / Skeeto on a double tap. The options below can also bind TAB directly. If this board is off or all HUDs are hidden, the key falls back to the vanilla scoreboard. Restore TAB with [7] before uninstalling Skeeto.")
-SKEETO_UI(TabBoardScaleRow, L"[2] Overall size [%d%%]  `-`/`=`")
+SKEETO_UI(TabBoardScaleRow, L"[2] Overall size [%d%%]")
 SKEETO_UI(TabBoardSiStatusRow, L"[4] Show special infected status %s")
 SKEETO_UI(TabBoardSiStatusHint, L"    On: campaign also lists living AI special infected; versus shows infected class, health and state. Off: versus lists only human infected with name, ping and kills; campaign lists no infected.")
 SKEETO_UI(TabBoardMaxRowsRow, L"[5] Max players shown [%d]")
@@ -2972,7 +2972,7 @@ SKEETO_UI(KbSecClearCache, L"Clear unlocked datacache")
 SKEETO_UI(KbListSectionConflict, L"    The added entries may be hidden by vocalizer mods containing kb_act.lst.")
 
 SKEETO_UI(FeedbackJsonLimit, L"[3] JSON catalog limit [%d styles]")
-SKEETO_UI(FeedbackJsonLimitHint, L"    Cycle: 64 / 96 / 128, default 64. Applied on returning to the game main menu; no in-match rescan.")
+SKEETO_UI(FeedbackJsonLimitHint, L"    Default 64, maximum 512. Applied on returning to the game main menu; no in-match rescan.")
 SKEETO_UI(ParticleManifestLimit, L"[6] Particle list limit [%d lists]")
 SKEETO_UI(ParticleManifestLimitHint, L"    Cycle: 16 / 32 / 48, default 32. Counts Skeeto particle lists registered at startup. A change applies on the next launch. Nothing is registered while the platform is off.")
 SKEETO_UI(MemoryCacheUnlocked, L"Unlocked")
@@ -3896,7 +3896,7 @@ SKEETO_UI(ScriptGunFeelPunch, L"Punch")
 SKEETO_UI(ScriptGunFeelLow, L"Low")
 SKEETO_UI(ScriptGunFeelTail, L"Short tail")
 SKEETO_UI(ScriptGunFeelBright, L"Bright")
-SKEETO_UI(ScriptGunFeelGain, L"[3] Layer strength 【%d%%】 - / +")
+SKEETO_UI(ScriptGunFeelGain, L"[3] Layer strength [%d%%]")
 SKEETO_UI(ScriptParryEntry, L"[4] Parry flash, PARRY 【Open settings】")
 SKEETO_UI(ScriptParryEntryHint, L"    The white flash can be disabled and lasts 0.1 to 0.6 seconds (default 0.2). A cue plays on a parry, rock break, or selected kill. Cues are in sound\\skeeto\\parry\\. A listen server also slows the game briefly.")
 SKEETO_UI(ScriptPageBoth, L"← previous / → next")
@@ -4302,6 +4302,7 @@ SKEETO_UI(SupplyScanSoundHint, L"    Plays sound\\skeeto\\scan\\scan.wav when a 
 SKEETO_UI(SupplyScanFx, L"[9] Scan effect %s")
 SKEETO_UI(KbSecSupplyScan, L"Supply scan (Survivor Sense)")
 SKEETO_UI(KbSecInteractScan, L"Interactable item scan")
+SKEETO_UI(KbSecBugToggle, L"Show invincible bug spots (local server only)")
 SKEETO_UI(KbSecBugTeleport, L"Teleport to the nearest invincible bug spot (local server only)")
 SKEETO_UI(SupplyScanHudEntry, L"[3] Scan result HUD [Settings]")
 SKEETO_UI(SupplyScanHudEntryHint, L"    Items and counts from this scan. Icons are the supply-radar set. On by default.")

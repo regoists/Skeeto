@@ -4,6 +4,14 @@
 #include "shared/skeeto_ui_text.h"
 
 // Shared menu list/paint helpers for feature-owned settings pages.
+int MenuChoiceDigit();
+bool MenuSelectChoice(int digit);
+
+inline COLORREF MenuChoiceLabel(wchar_t* text, size_t capacity, int digit, COLORREF adjust) {
+	wcsncat_s(text, capacity, UiText(UiId::TextXhairAdjustMark, L"  - / + 调节"), _TRUNCATE);
+	if (digit == MenuChoiceDigit()) wcsncat_s(text, capacity, L"  <", _TRUNCATE);
+	return adjust;
+}
 
 inline void MenuRenumberItem(wchar_t* text, size_t capacity, int number) {
 	if (!text || capacity < 8 || text[0] != L'[') return;
@@ -47,10 +55,18 @@ inline int MenuHudScaleCycle(int v, int lo, int hi, int step) {
 	return n;
 }
 
-inline int MenuCycleWrap(int v, int lo, int hi) {
-	int n = v + 1;
-	if (n > hi) n = lo;
+inline int MenuCycleWrap(int v, int lo, int hi, int dir = 1) {
+	const int n = v + dir;
+	if (n > hi) return lo;
+	if (n < lo) return hi;
 	return n;
+}
+
+template <size_t N>
+int MenuCycleValue(const int (&values)[N], int current, int dir) {
+	for (int i = 0; i < (int)N; ++i)
+		if (values[i] == current) return values[(i + dir + (int)N) % (int)N];
+	return values[0];
 }
 
 inline int MenuCycleStep(int v, int lo, int hi, int step) {

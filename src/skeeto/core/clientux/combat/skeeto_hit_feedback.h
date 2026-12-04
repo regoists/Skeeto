@@ -18,7 +18,7 @@ void HitFeedbackOnBulletImpact(void* ev);
 void HitFeedbackOnKill(void* ev, bool specialInfected);
 void HitFeedbackBloodSplatPaint();
 void HitFeedbackClearOverlay();
-void HitFeedbackCycleStreakWindow();
+void HitFeedbackCycleStreakWindow(int dir);
 void HitFeedbackResetStyleStreaks();
 
 // Still called from bus SI HP / checkpoint / FF paint paths until combat TU split.

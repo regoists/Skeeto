@@ -11,11 +11,6 @@ extern int g_texXhairRecoveryCount;
 extern DWORD g_texXhairCreateRetryAt;
 extern int g_texXhairCreateFailures;
 
-int g_staticXhairSel = 1;
-int g_ringXhairSel = 1;
-int g_texXhairSel = 1;
-int g_tpXhairSel = 1;
-
 extern bool g_reachAnimSuppress;
 extern DWORD g_reachAnimHoldUntil;
 extern int g_reachLogLeft;
@@ -43,11 +38,11 @@ static int CycleWrapDir(int v, int lo, int hi, int dir) {
 
 static void MenuAdjustStaticCrosshair(int dir) {
 	if (!g_menuVisible || g_menuPage != kMenuPageStaticCrosshair) return;
-	const int sel = StaticCrosshairActiveSel();
-	if (sel < 0) return;
+	const auto* item = StaticCrosshairMenuItemAt(g_menuSub, MenuChoiceDigit());
+	if (!item) return;
 	const int step = dir < 0 ? -1 : 1;
 	XhairTune& tune = XhairT();
-	switch (kStaticCrosshairMenuItems[sel].action) {
+	switch (item->action) {
 	case StaticCrosshairMenuAction::CycleStyle: {
 		const int next = CycleWrapDir(g_xhairSettings.style, 0, kXhairStyleCount - 1, step);
 		if (next == g_xhairSettings.style) return;
@@ -114,9 +109,10 @@ static void MenuAdjustStaticCrosshair(int dir) {
 
 static void MenuAdjustRingCrosshair(int dir) {
 	if (!g_menuVisible || g_menuPage != kMenuPageRingCrosshair) return;
-	if (g_ringXhairSel < 0 || g_ringXhairSel >= (int)_countof(kRingCrosshairMenuItems)) return;
+	const auto* item = SinglePageMenuItemAt(kRingCrosshairMenuItems, g_menuSub, MenuChoiceDigit());
+	if (!item) return;
 	const int step = dir < 0 ? -1 : 1;
-	switch (kRingCrosshairMenuItems[g_ringXhairSel].action) {
+	switch (item->action) {
 	case RingCrosshairMenuAction::CycleColor:
 		g_xhairSettings.ringColor = CycleWrapDir(g_xhairSettings.ringColor, 0, kXhairColorCount - 1, step);
 		break;
@@ -141,9 +137,10 @@ static void MenuAdjustRingCrosshair(int dir) {
 
 static void MenuAdjustTextureCrosshair(int dir) {
 	if (!g_menuVisible || g_menuPage != kMenuPageTextureCrosshair) return;
-	if (g_texXhairSel < 0 || g_texXhairSel >= (int)_countof(kTextureCrosshairMenuItems)) return;
+	const auto* item = SinglePageMenuItemAt(kTextureCrosshairMenuItems, g_menuSub, MenuChoiceDigit());
+	if (!item) return;
 	const int step = dir < 0 ? -1 : 1;
-	switch (kTextureCrosshairMenuItems[g_texXhairSel].action) {
+	switch (item->action) {
 	case TextureCrosshairMenuAction::CycleMaterial: {
 		TexXhairRememberCurrent();
 		TexXhairRefreshList();
@@ -188,9 +185,10 @@ static void MenuAdjustTextureCrosshair(int dir) {
 
 static void MenuAdjustThirdPersonCrosshair(int dir) {
 	if (!g_menuVisible || g_menuPage != kMenuPageXhairThirdPerson) return;
-	if (g_tpXhairSel < 0 || g_tpXhairSel >= XhairTpMenuCount()) return;
+	const auto* item = XhairTpMenuItemAt(MenuChoiceDigit());
+	if (!item) return;
 	const int step = dir < 0 ? -1 : 1;
-	switch (kXhairTpMenuItems[g_tpXhairSel].action) {
+	switch (item->action) {
 	case XhairTpMenuAction::CycleStyle: {
 		const int next = CycleWrapDir(g_xhairSettings.thirdPersonStyle, 0, kXhairTpStyleCount - 1, step);
 		if (next == g_xhairSettings.thirdPersonStyle) return;
@@ -275,13 +273,10 @@ bool XhairMenuKey(int digit) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const int staticIndex = g_menuSub * kMenuItemsPerPage + digit - 1;
 	const StaticCrosshairMenuItem* item = StaticCrosshairMenuItemAt(g_menuSub, digit);
 	if (!item) return false;
 	if (StaticCrosshairAdjustable(item->action)) {
-		g_staticXhairSel = staticIndex;
-		EngClientCmd("play buttons/button14");
-		return true;
+		return MenuSelectChoice(digit);
 	}
 	switch (item->action) {
 	case StaticCrosshairMenuAction::Toggle:
@@ -315,9 +310,7 @@ bool XhairMenuKey(int digit) {
 	if (item->action == RingCrosshairMenuAction::CycleColor
 		|| item->action == RingCrosshairMenuAction::CycleMode
 		|| item->action == RingCrosshairMenuAction::CycleAlpha) {
-		g_ringXhairSel = digit - 1;
-		EngClientCmd("play buttons/button14");
-		return true;
+		return MenuSelectChoice(digit);
 	}
 	switch (item->action) {
 	case RingCrosshairMenuAction::Toggle:
@@ -366,9 +359,7 @@ bool XhairMenuKey(int digit) {
 		EngClientCmd("play buttons/button14");
 		return true;
 	case TextureCrosshairMenuAction::CycleMaterial:
-		g_texXhairSel = digit - 1;
-		EngClientCmd("play buttons/button14");
-		return true;
+		return MenuSelectChoice(digit);
 	case TextureCrosshairMenuAction::ToggleFullScreen:
 		g_xhairSettings.textureFullscreen = !g_xhairSettings.textureFullscreen;
 		SaveSettings();
@@ -376,9 +367,7 @@ bool XhairMenuKey(int digit) {
 		EngClientCmd("play buttons/button14");
 		return true;
 	case TextureCrosshairMenuAction::CycleSize:
-		g_texXhairSel = digit - 1;
-		EngClientCmd("play buttons/button14");
-		return true;
+		return g_xhairSettings.textureFullscreen ? true : MenuSelectChoice(digit);
 	default:
 		return true;
 	}
@@ -401,9 +390,7 @@ bool XhairMenuKey(int digit) {
 	case XhairTpMenuAction::CycleStyle:
 	case XhairTpMenuAction::CycleColor:
 	case XhairTpMenuAction::CycleSize:
-		g_tpXhairSel = digit - 1;
-		EngClientCmd("play buttons/button14");
-		return true;
+		return MenuSelectChoice(digit);
 	}
 	SaveSettings();
 	EngClientCmd("play buttons/button14");

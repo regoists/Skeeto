@@ -7,7 +7,7 @@ int TeamHealthMenuPageCount() {
 	return MenuPageCountForItems(SinglePageMenuItemCount(kTeamHealthMenuItems));
 }
 
-static bool TeamHealthMenuKeyImpl(int digit) {
+static bool TeamHealthMenuKeyImpl(int digit, int dir) {
 	if (g_menuPage != kMenuPageTeamHealth) return false;
 		if (digit == 0) {
 			g_menuPage = 11;
@@ -21,19 +21,24 @@ static bool TeamHealthMenuKeyImpl(int digit) {
 			g_optTeamHud = !g_optTeamHud;
 			break;
 		case TeamHealthMenuAction::CycleMoveTarget:
+			if (!dir && g_teamHudShow != kTeamHudShowSelf) return MenuSelectChoice(digit);
 			if (g_teamHudShow == kTeamHudShowSelf)
 				g_teamHudSel = kTeamHudSelSelf;
 			else
-				g_teamHudSel = MenuCycleWrap(g_teamHudSel, 0, kTeamHudSelSelf);
+				g_teamHudSel = MenuCycleWrap(g_teamHudSel, 0, kTeamHudSelSelf, dir);
 			break;
 		case TeamHealthMenuAction::CycleStyle:
-			g_teamHudStyle = MenuCycleWrap(g_teamHudStyle, 0, kTeamHudStyleCount - 1);
+			if (!dir) return MenuSelectChoice(digit);
+			g_teamHudStyle = MenuCycleWrap(g_teamHudStyle, 0, kTeamHudStyleCount - 1, dir);
 			break;
 		case TeamHealthMenuAction::AdjustScale:
-			g_teamHudScale = MenuCycleStep(g_teamHudScale, kTeamHudScaleMin, kTeamHudScaleMax, kTeamHudScaleStep);
+			if (!dir) return MenuSelectChoice(digit);
+			g_teamHudScale = ClampAdd(g_teamHudScale, dir * kTeamHudScaleStep, kTeamHudScaleMin, kTeamHudScaleMax);
 			break;
 		case TeamHealthMenuAction::AdjustFont:
-			g_teamHudFont = MenuCycleStep(g_teamHudFont, kTeamHudFontMin, kTeamHudFontMax, 2);
+			if (!dir) return MenuSelectChoice(digit);
+			g_teamHudFont = ClampAdd(g_teamHudFont, dir * kHudFontStep, kTeamHudFontMin, kTeamHudFontMax);
+			g_teamFontPx = 0;
 			break;
 		case TeamHealthMenuAction::ResetAllPositions:
 			TeamHudResetPos();
@@ -47,7 +52,8 @@ static bool TeamHealthMenuKeyImpl(int digit) {
 		case TeamHealthMenuAction::CycleMaxOthers:
 			if (g_teamHudShow == kTeamHudShowSelf)
 				return true;
-			g_teamHudMaxOthers = MenuCycleWrap(g_teamHudMaxOthers, 1, kTeamHudCardMax);
+			if (!dir) return MenuSelectChoice(digit);
+			g_teamHudMaxOthers = ClampAdd(g_teamHudMaxOthers, dir, 1, kTeamHudCardMax);
 			break;
 		default:
 			return true;
@@ -66,30 +72,12 @@ static bool TeamHealthMenuKeyImpl(int digit) {
 }
 
 bool TeamHudMenuKey(int digit) {
-	if (TeamHealthMenuKeyImpl(digit)) return true;
+	if (TeamHealthMenuKeyImpl(digit, 0)) return true;
 	return false;
-}
-
-static void MenuBumpHudScaleLocal(int* scale, int delta) {
-	if (!scale) return;
-	*scale = ClampAdd(*scale, delta, kHudScaleMin, kHudScaleMax);
-	*scale = HudClampScale(*scale);
-	SaveSettings();
-}
-
-static bool TeamHealthMenuAdjustImpl(int dir) {
-	if (g_menuPage != kMenuPageTeamHealth) return false;
-
-		if (MenuFontAdjustHeld()) {
-			g_teamHudFont = ClampAdd(g_teamHudFont, dir * kHudFontStep, kTeamHudFontMin, kTeamHudFontMax);
-			g_teamFontPx = 0;
-			SaveSettings();
-		} else MenuBumpHudScaleLocal(&g_teamHudScale, dir * kHudScaleStep);
-		return true;
 }
 
 bool TeamHudMenuAdjust(int dir) {
-	if (TeamHealthMenuAdjustImpl(dir)) return true;
-	return false;
+	if (g_menuPage != kMenuPageTeamHealth) return false;
+	if (MenuChoiceDigit()) TeamHealthMenuKeyImpl(MenuChoiceDigit(), dir);
+	return true;
 }
-

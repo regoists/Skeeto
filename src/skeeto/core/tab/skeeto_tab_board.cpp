@@ -81,6 +81,30 @@ static void TabBoardName(TabBoardRow& r, const PlayerInfo& pi, const wchar_t* fa
 	}
 }
 
+static int TabBoardSurvivorName(TabBoardRow& r, const PlayerInfo& pi, const wchar_t* botName, void* ent, void* pr) {
+	TabBoardName(r, pi, botName);
+	if (!r.bot) return 0;
+	if (botName[0]) {
+		wcsncpy(r.name, botName, 23);
+		r.name[23] = 0;
+	}
+	const int idleUid = TabBoardIdleHumanUid(ent);
+	if (idleUid <= 0) return 0;
+	const int humanSlot = EngPlayerForUserID(idleUid);
+	if (humanSlot <= 0) return 0;
+	int connected = 0;
+	if (pr && TabPrRead(pr, TabPrField::Connected, humanSlot, &connected) && !connected) return 0;
+	PlayerInfo human{};
+	if (!EngPlayerInfo(humanSlot, &human) || human.userid != idleUid || PlayerInfoIsBot(human) || !human.name[0])
+		return 0;
+
+	TabBoardRow owner{};
+	TabBoardName(owner, human, nullptr);
+	swprintf_s(r.name, 40, UiText(UiId::Text_07846cc7, L"闲置：%.19s"), owner.name);
+	memcpy(&r.acct, human.pad1 + 36, sizeof(r.acct));
+	return idleUid;
+}
+
 // TAB rows are keyed by entity/userid, never by character. Keep duplicate
 // display names readable by numbering later occurrences after the full gather.
 static void TabBoardUniqueNames(TabBoardRow* rows, int n) {
@@ -256,6 +280,7 @@ static void TabBoardGather() {
 			bool deadObs = false;
 			if (!TabSurvQualify(i, e, pi, &prop, &deadObs)) continue;
 			TeamHudSlot s{};
+			// TAB checks the idle owner against the current scoreboard roster.
 			TeamHudFillSlot(s, e, i, (prop >= 0 && prop < kTeamHudCharMax) ? prop : 0, r.local, false);
 			int v = 0;
 			const bool prDead = pr && TabPrRead(pr, TabPrField::Alive, i, &v) && v == 0;
@@ -285,26 +310,9 @@ static void TabBoardGather() {
 				r.wep = r.side = r.nade = r.kit = r.pills = TW_None;
 				r.clip = -1;
 			}
-			TabBoardName(r, pi, s.name);
-			if (bot && s.name[0]) {
-				wcsncpy(r.name, s.name, 23);
-				r.name[23] = 0;
-			}
-			// Idle human behind this BOT (SurvivorBot::m_humanSpectatorUserID).
-			const int humanSpectatorOffset = TabPrHumanSpectatorOffset();
-			if (bot && humanSpectatorOffset >= 0) {
-				const int hu = HudReadEntityIntOr(e, humanSpectatorOffset, 0);
-				if (hu > 0) noteIdleHumanUid(hu);
-				const int he = hu > 0 ? EngPlayerForUserID(hu) : 0;
-				PlayerInfo hp{};
-				if (he > 0 && EngPlayerInfo(he, &hp) && !PlayerInfoIsBot(hp) && hp.name[0]) {
-					TabBoardRow tmp{};
-					TabBoardName(tmp, hp, nullptr);
-					swprintf_s(r.name, 40, UiText(UiId::Text_07846cc7, L"闲置：%.19s"), tmp.name);
-					memcpy(&r.acct, hp.pad1 + 36, sizeof(r.acct));
-				}
-			}
-			TabBoardKillsFor(TabBoardCreditUid(pi.userid), &r.ci, &r.si, &r.sk);
+			const int idleUid = TabBoardSurvivorName(r, pi, s.name, e, pr);
+			noteIdleHumanUid(idleUid);
+			TabBoardKillsFor(idleUid > 0 ? idleUid : pi.userid, &r.ci, &r.si, &r.sk);
 			g_tbRows[nSurv++] = r;
 			if (bot) ++g_tbBotN;
 			else ++g_tbHumanN;
@@ -897,7 +905,7 @@ void TabBoardDraw(bool preview, bool quiet) {
 			TbFillRound(bx, by, bx + bw, by + bh, bh / 2, 255, 255, 255, 26);
 			int fr = 96, fg = 214, fb = 124;
 			int cap = r.maxHp > 0 ? r.maxHp : 100;
-			int val = r.hp;
+			const int hp = r.hp > 0 ? r.hp : 0;
 			if (inf) { fr = aIr; fg = aIg; fb = aIb; }
 			else if (r.incap || r.hanging) { fr = 226; fg = 64; fb = 64; cap = 300; }
 			else if (r.third) { fr = 226; fg = 228; fb = 232; }
@@ -907,15 +915,11 @@ void TabBoardDraw(bool preview, bool quiet) {
 				else if (eff < 40) { fr = 238; fg = 192; fb = 72; }
 			}
 			if (cap < 1) cap = 1;
-			if (val < 0) val = 0;
-			if (val > cap) val = cap;
-			int tmp = 0;
-			if (!inf && !r.dead && !r.incap && !r.hanging && r.tempHp > 0) {
-				tmp = r.tempHp;
-				if (val + tmp > cap) tmp = cap - val;
-			}
-			const int wHp = (int)((long long)bw * val / cap);
-			const int wT = (int)((long long)bw * tmp / cap);
+			const int tempHp = !inf && !r.dead && !r.incap && !r.hanging && r.tempHp > 0 ? r.tempHp : 0;
+			const int barHp = hp < cap ? hp : cap;
+			const int barTempHp = tempHp < cap - barHp ? tempHp : cap - barHp;
+			const int wHp = (int)((long long)bw * barHp / cap);
+			const int wT = (int)((long long)bw * barTempHp / cap);
 			if (!r.dead && wHp > 0) {
 				TbFillRound(bx, by, bx + wHp, by + bh, bh / 2, fr, fg, fb, 255);
 				// Square the right join when temp follows — rounded solid alone leaves a gap.
@@ -934,18 +938,21 @@ void TabBoardDraw(bool preview, bool quiet) {
 				TbText(g_tbFontNum, nx, cy, g_tbPxName, numC, L"\x2014");
 			} else {
 				wchar_t num[16]{};
-				swprintf_s(num, 16, L"%d", val + tmp);
+				swprintf_s(num, 16, L"%lld", (long long)hp + tempHp);
 				TbText(g_tbFontNum, nx, cy, g_tbPxName, numC, num);
-				if (tmp > 0) {
+				if (tempHp > 0) {
 					wchar_t left[20]{}, mid[12]{};
-					swprintf_s(left, 20, L"(%d+", val);
-					swprintf_s(mid, 12, L"%d", tmp);
+					swprintf_s(left, 20, L"(%d+", hp);
+					swprintf_s(mid, 12, L"%d", tempHp);
 					int x = nx + SurfTextWFont(g_tbFontNum, num) + U(3);
-					TbText(g_tbFontSmall, x, cy, g_tbPxSmall, numC, left);
-					x += SurfTextWFont(g_tbFontSmall, left);
-					TbText(g_tbFontSmall, x, cy, g_tbPxSmall, RGB(255, 198, 96), mid);
-					x += SurfTextWFont(g_tbFontSmall, mid);
-					TbText(g_tbFontSmall, x, cy, g_tbPxSmall, numC, L")");
+					const int leftW = SurfTextWFont(g_tbFontSmall, left);
+					const int midW = SurfTextWFont(g_tbFontSmall, mid);
+					const int rightW = SurfTextWFont(g_tbFontSmall, L")");
+					if (x + leftW + midW + rightW <= x0 + U(kTbXSt - 4)) {
+						TbText(g_tbFontSmall, x, cy, g_tbPxSmall, numC, left);
+						TbText(g_tbFontSmall, x + leftW, cy, g_tbPxSmall, RGB(255, 198, 96), mid);
+						TbText(g_tbFontSmall, x + leftW + midW, cy, g_tbPxSmall, numC, L")");
+					}
 				}
 			}
 			if (pip) {

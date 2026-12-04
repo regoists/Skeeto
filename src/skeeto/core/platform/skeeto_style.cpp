@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <cctype>
 #include <new>
+#include <algorithm>
 #include "platform/skeeto_style.h"
 #include "shared/skeeto_filesystem.h"
 
@@ -28,7 +29,8 @@ static bool g_styleLimitPending = false;
 int DlcStyleLimit() { return g_styleLimit; }
 bool DlcStyleLimitPending() { return g_styleLimitPending; }
 void DlcSetStyleLimit(int limit) {
-	if (limit != 64 && limit != 96 && limit != 128) limit = 64;
+	const auto* end = kDlcStyleLimits + _countof(kDlcStyleLimits);
+	if (std::find(kDlcStyleLimits, end, limit) == end) limit = kDlcStyleLimits[0];
 	if (g_styleLimit == limit) return;
 	g_styleLimit = limit;
 	g_styleLimitPending = true;
@@ -549,12 +551,14 @@ static void AddStyleFromJson(const char* json) {
 	if (!ParseStyleJsonGuarded(json, &st)) return;
 	// de-dupe by id
 	for (int i = 0; i < g_cat.count; ++i) {
-		if (!_stricmp(g_cat.styles[i].id, st.id)) {
-			g_cat.styles[i] = st;
+		if (!_stricmp(g_cat.styles[i]->id, st.id)) {
+			*g_cat.styles[i] = st;
 			return;
 		}
 	}
-	if (g_cat.count < g_styleLimit) g_cat.styles[g_cat.count++] = st;
+	if (g_cat.count >= g_styleLimit) return;
+	auto style = std::unique_ptr<DlcStyle>(new (std::nothrow) DlcStyle(st));
+	if (style) g_cat.styles[g_cat.count++] = std::move(style);
 }
 
 static void ScanLooseDir(const char* dir) {
@@ -577,11 +581,10 @@ static void ScanLooseDir(const char* dir) {
 	FindClose(h);
 }
 
-static int CmpStyle(const void* a, const void* b) {
-	const DlcStyle* x = (const DlcStyle*)a;
-	const DlcStyle* y = (const DlcStyle*)b;
-	if (x->sort != y->sort) return x->sort - y->sort; // lower sort first
-	return _stricmp(x->name, y->name);
+static bool StyleLess(const std::unique_ptr<DlcStyle>& a, const std::unique_ptr<DlcStyle>& b) {
+	if (a->sort != b->sort) return a->sort < b->sort;
+	const int name = _stricmp(a->name, b->name);
+	return name ? name < 0 : _stricmp(a->id, b->id) < 0;
 }
 
 void DlcReloadCatalog(const char* gameLeft4Dead2Dir, bool allowEngineGlob) {
@@ -596,8 +599,7 @@ void DlcReloadCatalog(const char* gameLeft4Dead2Dir, bool allowEngineGlob) {
 	strncpy(ff, g_cat.ffId, sizeof(ff) - 1);
 	strncpy(fx, g_cat.fxId, sizeof(fx) - 1);
 
-	// Entries past count are inaccessible; do not touch unused capacity pages.
-	g_cat.count = 0;
+	while (g_cat.count > 0) g_cat.styles[--g_cat.count].reset();
 	strncpy(g_cat.ciId, ci, sizeof(g_cat.ciId) - 1);
 	strncpy(g_cat.siId, si, sizeof(g_cat.siId) - 1);
 	strncpy(g_cat.ffId, ff, sizeof(g_cat.ffId) - 1);
@@ -634,7 +636,7 @@ void DlcReloadCatalog(const char* gameLeft4Dead2Dir, bool allowEngineGlob) {
 	}
 
 	if (g_cat.count > 1)
-		qsort(g_cat.styles, (size_t)g_cat.count, sizeof(DlcStyle), CmpStyle);
+		std::sort(g_cat.styles, g_cat.styles + g_cat.count, StyleLess);
 	g_catalogLoaded = true;
 	g_styleLimitPending = false;
 	g_lastReloadMs = (int)(GetTickCount() - t0);
@@ -722,15 +724,15 @@ const DlcCatalog* DlcGetCatalog() { return &g_cat; }
 const DlcStyle* DlcFindStyle(const char* id) {
 	if (!id || !id[0] || !_stricmp(id, "off")) return nullptr;
 	for (int i = 0; i < g_cat.count; ++i)
-		if (!_stricmp(g_cat.styles[i].id, id))
-			return &g_cat.styles[i];
+		if (!_stricmp(g_cat.styles[i]->id, id))
+			return g_cat.styles[i].get();
 	return nullptr;
 }
 
 int DlcCountChannel(const char* channel) {
 	int n = 0;
 	for (int i = 0; i < g_cat.count; ++i)
-		if (!_stricmp(g_cat.styles[i].channel, channel))
+		if (!_stricmp(g_cat.styles[i]->channel, channel))
 			++n;
 	return n;
 }
@@ -738,8 +740,8 @@ int DlcCountChannel(const char* channel) {
 const char* DlcChannelIdAt(const char* channel, int index) {
 	int n = 0;
 	for (int i = 0; i < g_cat.count; ++i) {
-		if (_stricmp(g_cat.styles[i].channel, channel)) continue;
-		if (n == index) return g_cat.styles[i].id;
+		if (_stricmp(g_cat.styles[i]->channel, channel)) continue;
+		if (n == index) return g_cat.styles[i]->id;
 		++n;
 	}
 	return nullptr;
@@ -748,8 +750,8 @@ const char* DlcChannelIdAt(const char* channel, int index) {
 const char* DlcChannelNameAt(const char* channel, int index) {
 	int n = 0;
 	for (int i = 0; i < g_cat.count; ++i) {
-		if (_stricmp(g_cat.styles[i].channel, channel)) continue;
-		if (n == index) return g_cat.styles[i].name;
+		if (_stricmp(g_cat.styles[i]->channel, channel)) continue;
+		if (n == index) return g_cat.styles[i]->name;
 		++n;
 	}
 	return nullptr;
@@ -785,36 +787,32 @@ const char* DlcGetSelected(const char* channel) {
 }
 
 int DlcIndexOfSelected(const char* channel) {
-	const char* sel = DlcGetSelected(channel);
-	if (!sel || !sel[0]) return -1;
-	const int n = DlcCountChannel(channel);
-	for (int i = 0; i < n; ++i) {
-		const char* id = DlcChannelIdAt(channel, i);
-		if (id && !_stricmp(id, sel)) return i;
+	const char* selected = DlcGetSelected(channel);
+	if (!selected || !selected[0]) return -1;
+	int index = 0;
+	for (int i = 0; i < g_cat.count; ++i) {
+		const auto& style = *g_cat.styles[i];
+		if (_stricmp(style.channel, channel)) continue;
+		if (!_stricmp(style.id, selected)) return index;
+		++index;
 	}
 	return -1;
 }
 
-const char* DlcCycleChannel(const char* channel) {
-	const int n = DlcCountChannel(channel);
-	if (n <= 0) {
-		// A late/disabled workshop pack is not a request to erase the saved ID.
+const char* DlcCycleChannel(const char* channel, int dir) {
+	const int count = DlcCountChannel(channel);
+	if (count <= 0) {
+		// Keep the saved ID while its workshop pack is unavailable.
 		const char* selected = DlcGetSelected(channel);
 		return selected[0] ? selected : "off";
 	}
-	int idx = DlcIndexOfSelected(channel);
-	if (idx < 0) {
-		const char* id = DlcChannelIdAt(channel, 0);
-		DlcSetSelected(channel, id);
-		return id ? id : "off";
-	}
-	if (idx + 1 >= n) {
-		DlcSetSelected(channel, "off");
-		return "off";
-	}
-	const char* id = DlcChannelIdAt(channel, idx + 1);
+	int index = DlcIndexOfSelected(channel);
+	index += dir;
+	if (index < -1) index = count - 1;
+	if (index >= count) index = -1;
+	const char* id = index < 0 ? "off" : DlcChannelIdAt(channel, index);
 	DlcSetSelected(channel, id);
-	return id ? id : "off";
+	return id;
 }
 
 static void Consider(DlcFx* best, const DlcFx* cand) {
@@ -1079,7 +1077,7 @@ bool DlcCatalogRecoveryBegin() {
 	// Keep a capacity change pending until the new scan finishes. If cancelled,
 	// the ordinary menu path can still rebuild it; never erase the live catalog
 	// or acknowledge the setting merely because recovery started.
-	if (g_cat.count > g_styleLimit) g_cat.count = g_styleLimit;
+	while (g_cat.count > g_styleLimit) g_cat.styles[--g_cat.count].reset();
 	g_catalogRecovery = DlcCatalogRecovery{};
 	g_catalogRecovery.scan = DlcGameGlobScanBegin("skeeto/skeeto_*.json");
 	g_catalogRecovery.elapsedMs = (int)(GetTickCount() - t0);
@@ -1112,7 +1110,7 @@ int DlcCatalogRecoveryPump() {
 		DlcGameGlobScanCancel(g_catalogRecovery.scan);
 		g_catalogRecovery.scan = nullptr;
 		if (g_cat.count > 1)
-			qsort(g_cat.styles, (size_t)g_cat.count, sizeof(DlcStyle), CmpStyle);
+			std::sort(g_cat.styles, g_cat.styles + g_cat.count, StyleLess);
 		if (result == 1) {
 			if (g_catalogRecovery.json > 0) {
 				g_engineGlobTried = true;

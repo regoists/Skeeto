@@ -18,7 +18,7 @@ int UpgradeAmmoHudMenuPageCount() {
 	return MenuPageCountForItems(SinglePageMenuItemCount(kUpgradeAmmoHudMenuItems));
 }
 
-static bool AmmoGfxHudMenuKeyImpl(int digit) {
+static bool AmmoGfxHudMenuKeyImpl(int digit, int dir) {
 	if (g_menuPage != kMenuPageAmmoGfxHud) return false;
 	if (digit == 0) {
 		g_menuPage = 11;
@@ -29,16 +29,19 @@ static bool AmmoGfxHudMenuKeyImpl(int digit) {
 	if (!item) return false;
 	switch (item->action) {
 	case AmmoGfxHudMenuAction::CycleStyle:
-		g_ammoGfxStyle = g_ammoGfxStyle == 0 ? 1 : (g_ammoGfxStyle == 1 ? 3 : 0);
+		if (!dir) return MenuSelectChoice(digit);
+		g_ammoGfxStyle = MenuCycleValue({0, 1, 3}, g_ammoGfxStyle, dir);
 		break;
 	case AmmoGfxHudMenuAction::AdjustScale:
-		g_ammoGfxScale = MenuHudScaleCycle(g_ammoGfxScale, 50, 200, 10);
+		if (!dir) return MenuSelectChoice(digit);
+		g_ammoGfxScale = ClampAdd(g_ammoGfxScale, dir * 10, 50, 200);
 		break;
 	case AmmoGfxHudMenuAction::PosOrReset:
 		if (g_ammoGfxStyle == 1) {
 			AmmoSegHudResetPos();
 		} else if (g_ammoGfxStyle == 3) {
-			g_ammoGfxPos = (g_ammoGfxPos + 1) % 4;
+			if (!dir) return MenuSelectChoice(digit);
+			g_ammoGfxPos = MenuCycleWrap(g_ammoGfxPos, 0, 3, dir);
 		} else return false;
 		break;
 	default:
@@ -134,7 +137,7 @@ static bool ExtraAmmoHudMenuKeyImpl(int digit) {
 
 bool AmmoHudMenuKey(int digit) {
 	if (ExtraAmmoHudMenuKeyImpl(digit)) return true;
-	if (AmmoGfxHudMenuKeyImpl(digit)) return true;
+	if (AmmoGfxHudMenuKeyImpl(digit, 0)) return true;
 	return UpgradeAmmoHudMenuKeyImpl(digit);
 }
 
@@ -164,9 +167,7 @@ static bool ExtraAmmoHudMenuAdjustImpl(int dir) {
 bool AmmoHudMenuAdjust(int dir) {
 	if (ExtraAmmoHudMenuAdjustImpl(dir)) return true;
 	if (g_menuPage == kMenuPageAmmoGfxHud) {
-		g_ammoGfxScale = ClampAdd(g_ammoGfxScale, dir * 10, 50, 200);
-		ClampAmmoGfxHud();
-		SaveSettings();
+		if (MenuChoiceDigit()) AmmoGfxHudMenuKeyImpl(MenuChoiceDigit(), dir);
 		return true;
 	}
 	if (g_menuPage == kMenuPageUpgradeAmmoHud) {

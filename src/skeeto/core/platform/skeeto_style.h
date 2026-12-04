@@ -2,9 +2,10 @@
 #pragma once
 #include <cstdint>
 #include <cstddef>
+#include <memory>
 
 enum {
-	kDlcMaxStyles = 128,
+	kDlcMaxStyles = 512,
 	kDlcMaxNamed = 24,
 	kDlcMaxParticleExtra = 8,
 	kDlcMaxSoundExtra = 8,
@@ -54,7 +55,7 @@ struct DlcStyle {
 };
 
 struct DlcCatalog {
-	DlcStyle styles[kDlcMaxStyles];
+	std::unique_ptr<DlcStyle> styles[kDlcMaxStyles];
 	int count;
 	char ciId[48];
 	char siId[48];
@@ -67,7 +68,8 @@ struct DlcCatalog {
 // Bounded Paint recovery enumerates mounted addon VPKs; never glob GAME during
 // map load. A GAME search-path change allows another scan.
 void DlcReloadCatalog(const char* gameLeft4Dead2Dir, bool allowEngineGlob);
-// Configured admission limit: 64 (default), 96, 128. Changes wait for a safe reload.
+// Configured admission limit. Changes wait for a safe reload.
+inline constexpr int kDlcStyleLimits[] = {64, 96, 128, 256, kDlcMaxStyles};
 int DlcStyleLimit();
 void DlcSetStyleLimit(int limit);
 bool DlcStyleLimitPending();
@@ -120,7 +122,7 @@ void DlcSetSelected(const char* channel, const char* id);
 const char* DlcGetSelected(const char* channel);
 
 // Cycle: off -> style0 -> style1 ... -> off. Returns new id or "off".
-const char* DlcCycleChannel(const char* channel);
+const char* DlcCycleChannel(const char* channel, int dir);
 
 // Resolve which sound path to play for this FX block.
 // No "sounds" → sound (legacy). With "sounds" → random among sounds (+ sound if set).

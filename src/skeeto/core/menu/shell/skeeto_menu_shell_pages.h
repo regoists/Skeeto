@@ -98,7 +98,7 @@ static constexpr MenuStyleItem kMenuStyleItems[] = {
 	{UiId::Text_545dbefe, L"[2] 整体大小 【%d%%】", MenuStyleAction::CycleSize},
 	{UiId::Text_c41e4dcc, L"[3] 左右位置 【%s】", MenuStyleAction::CycleAlignX},
 	{UiId::Text_69a9d1c1, L"[4] 上下位置 【%s】", MenuStyleAction::CycleAlignY},
-	{UiId::Text_4664d620, L"[5] 背景透明度 【%d%%】  也可按 - / = 调节", MenuStyleAction::CycleBackgroundAlpha},
+	{UiId::Text_4664d620, L"[5] 背景透明度 【%d%%】", MenuStyleAction::CycleBackgroundAlpha},
 	{UiId::Text_0cd679d5, L"[6] 背景颜色 【%s】", MenuStyleAction::CycleBackground},
 	{UiId::Text_02c5ec29, L"[7] 文字颜色 【%s】", MenuStyleAction::CycleTextColor},
 	{UiId::Text_5d6bc90f, L"[8] 标题颜色 【%s】", MenuStyleAction::CycleTitleColor},
@@ -189,7 +189,7 @@ constexpr int MenuShellStylePageCount() { return MenuStylePageCount(); }
 bool MenuShellRootKey(int digit);
 bool MenuShellStyleKey(int digit);
 bool MenuShellDiscoveryRequest(bool newSearch);
-void MenuShellStyleAdjustAlpha(int delta);
+bool MenuShellStyleAdjust(int dir);
 int MenuShellRootSubForTargetPage(int targetPage);
 
 template <class Line, class Rule, class Footer, class PageNav>
@@ -300,25 +300,25 @@ if (g_menuSub == 1) {
 		g_uiLang == 1 ? UiText(UiId::LanguageChinese, L"中文") :
 		(g_uiLang == 2 ? UiText(UiId::LanguageEnglish, L"英文") : UiText(UiId::LanguageAuto, L"自动")));
 	MenuRenumberItem(buf, _countof(buf), 1);
-	line(48, cText, buf);
+	line(48, MenuChoiceLabel(buf, _countof(buf), 1, cAdjust), buf);
 	line(68, cSection, UiText(UiId::Text_45346acf, L"—— 布局 ——"));
 	swprintf_s(buf, 192, MenuStyleMenuLabel(0, 2), g_uiSizePct);
 	MenuRenumberItem(buf, _countof(buf), 2);
-	line(92, RGB(180, 220, 255), buf);
+	line(92, MenuChoiceLabel(buf, _countof(buf), 2, cAdjust), buf);
 	line(112, cHint, UiText(UiId::Text_c435498d, L"    在分辨率自适应之后再缩放"));
 	swprintf_s(buf, 192, MenuStyleMenuLabel(0, 3), kUiAlignXNames[g_uiAlignX]);
 	MenuRenumberItem(buf, _countof(buf), 3);
-	line(136, cText, buf);
+	line(136, MenuChoiceLabel(buf, _countof(buf), 3, cAdjust), buf);
 	swprintf_s(buf, 192, MenuStyleMenuLabel(0, 4), kUiAlignYNames[g_uiAlignY]);
 	MenuRenumberItem(buf, _countof(buf), 4);
-	line(156, cText, buf);
+	line(156, MenuChoiceLabel(buf, _countof(buf), 4, cAdjust), buf);
 	line(188, cSection, UiText(UiId::Text_ea3973b9, L"—— 样式 ——"));
 	swprintf_s(buf, 192, MenuStyleMenuLabel(0, 5), g_uiBgAlpha);
 	MenuRenumberItem(buf, _countof(buf), 5);
-	line(212, cAdjust, buf);
+	line(212, MenuChoiceLabel(buf, _countof(buf), 5, cAdjust), buf);
 	swprintf_s(buf, 192, MenuStyleMenuLabel(0, 6), kUiBgNames[g_uiBg]);
 	MenuRenumberItem(buf, _countof(buf), 6);
-	line(232, cText, buf);
+	line(232, MenuChoiceLabel(buf, _countof(buf), 6, cAdjust), buf);
 	{
 		const int tw = SurfTextW(buf);
 		const int fh = g_menuFontTall > 0 ? g_menuFontTall : 18;
@@ -333,13 +333,13 @@ if (g_menuSub == 1) {
 	}
 	swprintf_s(buf, 192, MenuStyleMenuLabel(0, 7), kUiTextNames[g_uiText]);
 	MenuRenumberItem(buf, _countof(buf), 7);
-	line(252, cText, buf);
+	line(252, MenuChoiceLabel(buf, _countof(buf), 7, cAdjust), buf);
 	swprintf_s(buf, 192, MenuStyleMenuLabel(0, 8), kUiTitleNames[g_uiTitle]);
 	MenuRenumberItem(buf, _countof(buf), 8);
-	line(272, cTitle, buf);
+	line(272, MenuChoiceLabel(buf, _countof(buf), 8, cAdjust), buf);
 	swprintf_s(buf, 192, MenuStyleMenuLabel(0, 9), g_uiFont);
 	MenuRenumberItem(buf, _countof(buf), 9);
-	line(292, cText, buf);
+	line(292, MenuChoiceLabel(buf, _countof(buf), 9, cAdjust), buf);
 }
 // 与自定义 HUD 分页保持一致：只在绘制阶段创建一次大红提示字体。
 if (MenuPageSubCount(4) > 1) {

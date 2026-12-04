@@ -5,7 +5,7 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 
-bool BackgroundEngineMenuKey(int digit) {
+static bool BackgroundEngineMenuKeyImpl(int digit, int dir) {
 	if (g_menuPage != kMenuPageBackgroundEngine) return false;
 
 if (digit == 0) {
@@ -33,7 +33,8 @@ case BackgroundEngineMenuAction::CycleBackground:
 		EngClientCmd("play buttons/button10");
 		return true;
 	}
-	if (!SkeetoBackgroundNext()) {
+	if (!dir) return MenuSelectChoice(digit);
+	if (!SkeetoBackgroundStep(dir)) {
 		EngClientCmd("play buttons/button10");
 		return true;
 	}
@@ -44,11 +45,13 @@ case BackgroundEngineMenuAction::CycleBackground:
 	}
 	break;
 case BackgroundEngineMenuAction::CycleFit:
-	g_backgroundFit = MenuCycleWrap(g_backgroundFit, -1, SKEETO_BG_STRETCH);
+	if (!dir) return MenuSelectChoice(digit);
+	g_backgroundFit = MenuCycleWrap(g_backgroundFit, -1, SKEETO_BG_STRETCH, dir);
 	SkeetoBackgroundSetFit(g_backgroundFit);
 	break;
 case BackgroundEngineMenuAction::AdjustVolume:
-	g_backgroundVolume = MenuCycleStep(g_backgroundVolume, 0, 100, 10);
+	if (!dir) return MenuSelectChoice(digit);
+	g_backgroundVolume = ClampAdd(g_backgroundVolume, dir * 10, 0, 100);
 	SkeetoBackgroundSetVolume(g_backgroundVolume);
 	if (g_backgroundVolumeVar)
 		CvarPokeFloatValue(g_backgroundVolumeVar, (float)g_backgroundVolume);
@@ -64,8 +67,9 @@ case BackgroundEngineMenuAction::ToggleRandomStart:
 	}
 	break;
 case BackgroundEngineMenuAction::CycleMp4Advance:
+	if (!dir) return MenuSelectChoice(digit);
 	g_optBackgroundMp4Advance = MenuCycleWrap(g_optBackgroundMp4Advance,
-		SKEETO_BG_MP4_LOOP, SKEETO_BG_MP4_RANDOM);
+		SKEETO_BG_MP4_LOOP, SKEETO_BG_MP4_RANDOM, dir);
 	if (g_backgroundCoreInitialized.load(std::memory_order_acquire))
 		SkeetoBackgroundSetMp4Advance(g_optBackgroundMp4Advance);
 	break;
@@ -96,4 +100,12 @@ Log("background: enabled=%d random=%d mp4_advance=%d id=%s fit=%d volume=%d coun
 	SkeetoBackgroundCount());
 EngClientCmd("play buttons/button14");
 return true;
+}
+
+bool BackgroundEngineMenuKey(int digit) { return BackgroundEngineMenuKeyImpl(digit, 0); }
+
+bool BackgroundEngineMenuAdjust(int dir) {
+	if (g_menuPage != kMenuPageBackgroundEngine) return false;
+	if (MenuChoiceDigit()) BackgroundEngineMenuKeyImpl(MenuChoiceDigit(), dir);
+	return true;
 }
