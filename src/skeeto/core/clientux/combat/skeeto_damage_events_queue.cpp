@@ -76,7 +76,7 @@ static void PushListenDamage(ListenDamageEvent r) {
 }
 
 void EnqueueListenBossSpawn(void* ev, bool tank) {
-    if (!ListenIsHost() || !BossDmgBoardListenWanted()) return;
+    if (!ListenIsHost() || (!tank && !BossDmgBoardListenWanted())) return;
     ListenDamageEvent r{};
     r.sampledAt = GetTickCount();
     r.victim = EvInt(ev, tank ? "userid" : "witchid", 0);
@@ -100,7 +100,7 @@ void EnqueueListenDamageEvent(void* ev, bool infected) {
     r.victim = EvInt(ev, infected ? "entityid" : "userid", 0);
     r.attackerUserId = EvInt(ev, "attacker", 0);
     r.damage = EvInt(ev, infected ? "amount" : "dmg_health", 0);
-    if (r.victim <= 0 || r.attackerUserId <= 0 || r.damage <= 0) return;
+    if (r.victim <= 0 || (infected && r.attackerUserId <= 0) || r.damage <= 0) return;
     r.infected = infected;
     r.hp = infected ? -1 : EvInt(ev, "health", -1);
     r.hitgroup = EvInt(ev, "hitgroup", 0);
@@ -144,19 +144,61 @@ bool ListenDamageSourceAvailable(ListenDamageSource source) {
         && (g_listenSources & ListenDamageSourceBit(source));
 }
 
+struct ListenTankLife {
+    int userId = 0;
+    unsigned epoch = 0;
+    int remaining = -1;
+};
+static ListenTankLife g_listenTankLife[65]; // Paint owns spawn and damage order.
+
 static void ApplyListenDamage(const ListenDamageEvent& event, int local, DWORD now) {
     if (event.spawn) {
         BossDmgBoardListenSpawn(!event.infected, event.victim);
+        if (!event.infected) {
+            const int index = EngPlayerForUserID(event.victim);
+            if (index > 0 && index <= 64) {
+                int maxHp = 0;
+                EntRead(EntGet(index), g_offMaxHealth, &maxHp);
+                g_listenTankLife[index] = {event.victim, event.epoch, maxHp > 0 ? maxHp : -1};
+            }
+        }
         return;
     }
-    const int attacker = EngPlayerForUserID(event.attackerUserId);
-    if (BossDmgBoardListenWanted())
-        BossDmgBoardListenDamage(!event.infected, event.victim, attacker, event.attackerUserId, event.damage);
-    if (local <= 0 || attacker != local || now - event.sampledAt > 250u
-        || !FeedbackLocalSurvivorActive()) return;
+    const int attacker = event.attackerUserId > 0 ? EngPlayerForUserID(event.attackerUserId) : 0;
+    const bool trackBoss = event.attackerUserId > 0 && BossDmgBoardListenWanted();
+    const bool localHit = local > 0 && attacker == local && now - event.sampledAt <= 250u;
+    if (event.infected) {
+        if (trackBoss) BossDmgBoardListenDamage(false, event.victim, attacker, event.attackerUserId, event.damage);
+        if (!localHit) return;
+    }
     const int index = event.infected ? event.victim : EngPlayerForUserID(event.victim);
-    if (index <= 0 || index > 2047) return;
+    if (index <= 0 || index > (event.infected ? 2047 : 64)) return;
     void* target = EntGet(index);
+    int damage = event.damage;
+    int health = event.hp;
+    bool tank = false;
+    if (!event.infected) {
+        PlayerInfo info{};
+        int team = 0, zombieClass = 0;
+        if (!EntRead(target, g_offTeam, &team) || team != 3
+            || !EngPlayerInfo(index, &info) || info.userid != event.victim) return;
+        tank = EntRead(target, g_offZombieClass, &zombieClass) && zombieClass == 8;
+        if (tank) {
+            auto& life = g_listenTankLife[index];
+            if (life.userId != event.victim || life.epoch != event.epoch)
+                life = {event.victim, event.epoch, -1};
+            unsigned char incapacitated = 0, lifeState = 0;
+            EntRead(target, g_offIsIncapacitated, &incapacitated);
+            EntRead(target, g_offLifeState, &lifeState);
+            if (health >= 0) MarkListenDamageSource(ListenDamageSource::Tank, event.epoch);
+            damage = skeeto_damage::ListenTankCombatDamage(life.remaining, health, damage, incapacitated != 0 || lifeState != 0);
+            if (damage <= 0) return;
+            health = life.remaining;
+        }
+    }
+    if (tank && trackBoss)
+        BossDmgBoardListenDamage(true, event.victim, attacker, event.attackerUserId, damage);
+    if (!localHit || !FeedbackLocalSurvivorActive()) return;
     const char* name = event.infected ? EntNetClassName(index) : nullptr;
     float origin[3]{};
     const int offset = event.infected && g_offOriginCommon >= 0 ? g_offOriginCommon : g_offOrigin;
@@ -181,14 +223,8 @@ static void ApplyListenDamage(const ListenDamageEvent& event, int local, DWORD n
         }
         HitFeedbackListenHit(witch, event.hitgroup, point);
     } else {
-        PlayerInfo info{};
-        int team = 0;
-        if (index > 64 || !EngPlayerInfo(index, &info) || info.userid != event.victim
-            || !EntRead(target, g_offTeam, &team) || team != 3) return;
-        int zombieClass = 0;
-        const bool tank = EntRead(target, g_offZombieClass, &zombieClass) && zombieClass == 8;
-        MarkListenDamageSource(tank ? ListenDamageSource::Tank : ListenDamageSource::Special, event.epoch);
-        ClientUxDmgOnSi(target, index, event.damage, event.hp, event.hitgroup);
+        if (!tank) MarkListenDamageSource(ListenDamageSource::Special, event.epoch);
+        ClientUxDmgOnSi(target, index, damage, health, event.hitgroup);
         if (!tank || HitFeedbackBossActiveAttack(now))
             HitFeedbackSiHit(origin[0], origin[1], origin[2] + 40.f, 0, event.hitgroup);
     }

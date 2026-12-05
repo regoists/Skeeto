@@ -927,6 +927,7 @@ static void MenuTickElimNudge() {
 	const bool siAggroHud = g_menuPage == kMenuPageSiAggroHud;
 	const bool witchRageHud = g_menuPage == kMenuPageWitchRageHud;
 	const bool bossDmgBoardHud = g_menuPage == kMenuPageBossDmgBoardHud;
+	const bool damageKillHud = g_menuPage == kMenuPageDamageKillHud;
 	const bool igniteHud = g_menuPage == kMenuPageIgniteHud;
 	const bool witchHpHud = g_menuPage == kMenuPageWitchHpHud;
 	const bool interacthud = g_menuPage == kMenuPageInteractHud;
@@ -960,7 +961,7 @@ static void MenuTickElimNudge() {
 	const bool tonguecut = g_menuPage == kMenuPageTongueCutHud;
 	const bool scorehud = g_menuPage == kMenuPageChapStatsScoreHud;
 	const auto* overlayhud = OverlayHudRootMenuItemForPage(g_menuPage);
-	if (!g_menuVisible || g_menuParked || (!elim && !clock && !chatPosition && !speed && !timer && !team && !dirhud && !ammo && !itemhud && !maphud && !caphud && !revhud && !tanktargethud && !damageSourceHud && !friendlyFireHud && !siAggroHud && !witchRageHud && !bossDmgBoardHud && !igniteHud && !witchHpHud && !adrenhud && !shovehud && !firegate && !hazhud && !finale && !tanknotice && !lastnotice && !dirphase && !routeprogress && !killstreak && !netgraphhud && !memoryhud && !cachehud && !sipresencehud && !throwhud && !voicehud && !upgradeammohud && !bwselfhud && !killfeed && !matealert && !witchstartle && !laserround && !supplyhud && !tankrock && !siwarn && !tonguecut && !interacthud && !ammoseg && !scorehud && !overlayhud && !localdirector)) {
+	if (!g_menuVisible || g_menuParked || (!elim && !clock && !chatPosition && !speed && !timer && !team && !dirhud && !ammo && !itemhud && !maphud && !caphud && !revhud && !tanktargethud && !damageSourceHud && !friendlyFireHud && !siAggroHud && !witchRageHud && !bossDmgBoardHud && !damageKillHud && !igniteHud && !witchHpHud && !adrenhud && !shovehud && !firegate && !hazhud && !finale && !tanknotice && !lastnotice && !dirphase && !routeprogress && !killstreak && !netgraphhud && !memoryhud && !cachehud && !sipresencehud && !throwhud && !voicehud && !upgradeammohud && !bwselfhud && !killfeed && !matealert && !witchstartle && !laserround && !supplyhud && !tankrock && !siwarn && !tonguecut && !interacthud && !ammoseg && !scorehud && !overlayhud && !localdirector)) {
 		start = 0;
 		return;
 	}
@@ -989,6 +990,7 @@ static void MenuTickElimNudge() {
 		else if (revhud) ReviveHudNudgeScreen(dx * step, dy * step);
 		else if (tanktargethud) TankTargetHudNudgeScreen(dx * step, dy * step);
 		else if (damageSourceHud) DamageSourceHudNudgeScreen(dx * step, dy * step);
+		else if (damageKillHud) DamageKillHudNudgeCounter(dx * step, dy * step);
 		else if (friendlyFireHud) FriendlyFireHudNudgeScreen(dx * step, dy * step);
 		else if (siAggroHud) SiAggroHudNudgeScreen(dx * step, dy * step);
 		else if (witchRageHud) WitchRageHudNudgeScreen(dx * step, dy * step);

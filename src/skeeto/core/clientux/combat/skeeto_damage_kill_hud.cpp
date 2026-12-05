@@ -4,6 +4,8 @@
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/skeeto_host.h"
+#include "bus/skeeto_proxy_bridge.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #include "chapstats/skeeto_checkpoint_stats.h"
 #include "clientux/system/skeeto_netvars.h"
 #include "clientux/listen/skeeto_listen_local.h"
@@ -30,6 +32,11 @@ bool DamageKillHudNeedsSpecialDamage() {
 }
 
 namespace {
+constexpr int kPositionUnits = 10000;
+constexpr int kDefaultCounterX = kPositionUnits / 2;
+constexpr int kDefaultCounterY = 8958; // Original 480-unit canvas, including the 25-unit image box.
+int g_counterX = kDefaultCounterX;
+int g_counterY = kDefaultCounterY;
 constexpr const char* kGlyphMaterial = "skeeto/gvhbox_damage_kills/glyphs";
 constexpr const char* kSkullMaterial = "skeeto/gvhbox_damage_kills/skulls";
 constexpr DWORD kComboMs = 2000;
@@ -395,26 +402,27 @@ void UpdateCounter(DWORD now) {
     }
 }
 
-void PaintCounter(DWORD now, int glyphs, int sw, int sh) {
-    UpdateCounter(now);
+void PaintCounter(DWORD now, int glyphs, int sw, int sh, bool preview) {
+    if (!preview) UpdateCounter(now);
     const int skulls = SurfHudMat(kSkullMaterial);
     if (skulls < 0) return;
     // The original Scripted HUD uses 25-unit image boxes on a 480-unit canvas.
     const float scale = sh / 480.f;
     const int box = static_cast<int>(25.f * scale + .5f);
-    const float y = (424.f - 25.f * .65625f) * scale;
+    const float y = (sh - box) * (static_cast<float>(g_counterY) / kPositionUnits);
     constexpr float skullWidth = 9.18f, skullGap = 4.40f, digitWidth = 5.30f, digitStep = 6.85f, groupGap = 16.f;
     char digits[3][16]{};
     float groupWidth[3]{};
     float width = 2 * groupGap;
+    constexpr int sample[] = {42, 8, 2};
     for (int i = 0; i < 3; ++i) {
-        const int len = sprintf_s(digits[i], "%d", g_paint.totals[i]);
+        const int len = sprintf_s(digits[i], "%d", preview ? sample[i] : g_paint.totals[i]);
         groupWidth[i] = skullWidth + skullGap + digitWidth + (len - 1) * digitStep;
         width += groupWidth[i];
     }
-    float left = (sw / scale - width) * .5f;
+    float left = (std::max)(0.f, sw / scale - width) * (static_cast<float>(g_counterX) / kPositionUnits);
     for (int i = 0; i < 3; ++i) {
-        const DWORD elapsed = g_paint.pulse[i] ? now - g_paint.pulse[i] : 300u;
+        const DWORD elapsed = !preview && g_paint.pulse[i] ? now - g_paint.pulse[i] : 300u;
         const int frame = elapsed < 29 ? 1 : elapsed < 88 ? 2 : elapsed < 175 ? 3 : elapsed < 255 ? 4 : 0;
         const int skullX = static_cast<int>((left + skullWidth * .5f) * scale - box * .5f);
         DrawTile(skulls, 4, i * 5 + frame, skullX, static_cast<int>(y), box, RGB(255,255,255), 255);
@@ -428,9 +436,9 @@ void PaintCounter(DWORD now, int glyphs, int sw, int sh) {
 }
 
 void Save(FILE* f) {
-    fprintf(f, "script_damage_kills=%d\nscript_damage_kills_mode=%d\nscript_damage_kills_counter=%d\nscript_damage_kills_rings=%d\nscript_damage_kills_counter_mode=%d\n",
+    fprintf(f, "script_damage_kills=%d\nscript_damage_kills_mode=%d\nscript_damage_kills_counter=%d\nscript_damage_kills_rings=%d\nscript_damage_kills_counter_mode=%d\nscript_damage_kills_counter_x=%d\nscript_damage_kills_counter_y=%d\n",
         g_damageKillHud.enabled, static_cast<int>(g_damageKillHud.mode), g_damageKillHud.counter, g_damageKillHud.rings,
-        static_cast<int>(g_damageKillHud.counterMode));
+        static_cast<int>(g_damageKillHud.counterMode), g_counterX, g_counterY);
 }
 
 void Load(const char* key, const char* value) {
@@ -441,6 +449,8 @@ void Load(const char* key, const char* value) {
         g_damageKillHud.mode = static_cast<DamageKillPopupMode>(v);
     else if (!strcmp(key, "script_damage_kills_counter")) g_damageKillHud.counter = v != 0;
     else if (!strcmp(key, "script_damage_kills_rings")) g_damageKillHud.rings = v != 0;
+    else if (!strcmp(key, "script_damage_kills_counter_x")) g_counterX = std::clamp(v, 0, kPositionUnits);
+    else if (!strcmp(key, "script_damage_kills_counter_y")) g_counterY = std::clamp(v, 0, kPositionUnits);
     else if (!strcmp(key, "script_damage_kills_counter_mode") && v >= 0 && v < static_cast<int>(DamageKillCounterMode::Count))
         g_damageKillHud.counterMode = static_cast<DamageKillCounterMode>(v);
 }
@@ -530,7 +540,22 @@ void DamageKillHudCounterWorker(bool flush) {
     g_counterDirty.store(true, std::memory_order_release);
 }
 
+void DamageKillHudResetCounterPosition() {
+    g_counterX = kDefaultCounterX;
+    g_counterY = kDefaultCounterY;
+}
+
+void DamageKillHudNudgeCounter(int dx, int dy) {
+    int sw = 0, sh = 0;
+    if (!SurfGetScreenSize(&sw, &sh) || sw <= 0 || sh <= 0) return;
+    g_counterX = std::clamp(g_counterX + dx * kPositionUnits / sw, 0, kPositionUnits);
+    g_counterY = std::clamp(g_counterY + dy * kPositionUnits / sh, 0, kPositionUnits);
+    g_settingsDirty = true;
+    g_settingsSaveAt = GetTickCount() + 400u;
+}
+
 void DamageKillHudResetDefaults() {
+    DamageKillHudResetCounterPosition();
     g_damageKillHud = {};
     DamageKillHudReset();
 }
@@ -628,18 +653,25 @@ void DamageKillHudOnKill(DamageKillTier tier, int entity, const float* point, bo
 }
 
 void DamageKillHudPaint(bool worldVisible, bool screenVisible) {
-    if (!DamageKillHudWanted() || !FeedbackLocalSurvivorActive() || g_optPauseSampling) return;
-    SyncReset();
-    Kill deaths[kMaxPops];
-    AcquireSRWLockExclusive(&g_inboxLock);
-    const unsigned count = g_inboxCount;
-    memcpy(deaths, g_inbox, count * sizeof(Kill));
-    g_inboxCount = 0;
-    ReleaseSRWLockExclusive(&g_inboxLock);
-    int sw = 0, sh = 0;
+    const bool counterEnabled = DamageKillHudWanted() && g_damageKillHud.counter;
+    const bool preview = screenVisible && (HudMenuPage(kMenuPageDamageKillHud)
+        || HudLayoutPeer(counterEnabled, kMenuPageDamageKillHud));
+    const bool liveSession = DamageKillHudWanted() && !g_optPauseSampling && FeedbackLocalSurvivorActive();
+    if (!liveSession && !preview) return;
     const DWORD now = GetTickCount();
-    for (unsigned i = 0; i < count; ++i) ApplyKill(deaths[i], now);
-    const bool showCounter = screenVisible && g_damageKillHud.counter;
+    if (liveSession) {
+        SyncReset();
+        Kill deaths[kMaxPops];
+        AcquireSRWLockExclusive(&g_inboxLock);
+        const unsigned count = g_inboxCount;
+        memcpy(deaths, g_inbox, count * sizeof(Kill));
+        g_inboxCount = 0;
+        ReleaseSRWLockExclusive(&g_inboxLock);
+        for (unsigned i = 0; i < count; ++i) ApplyKill(deaths[i], now);
+    }
+    int sw = 0, sh = 0;
+    worldVisible = worldVisible && liveSession;
+    const bool showCounter = preview || (liveSession && screenVisible && counterEnabled);
     if ((!worldVisible || !g_paint.count) && !showCounter) return;
     if (!MenuEnsureSurf() || !SurfGetScreenSize(&sw, &sh)) return;
     const int glyphs = SurfHudMat(kGlyphMaterial);
@@ -659,5 +691,5 @@ void DamageKillHudPaint(bool worldVisible, bool screenVisible) {
         if (worldVisible && age >= hold) PaintPop(p, age - hold, life, glyphs, sw, sh, eye, haveEye);
     }
     g_paint.count = live;
-    if (showCounter) PaintCounter(now, glyphs, sw, sh);
+    if (showCounter) PaintCounter(now, glyphs, sw, sh, preview);
 }

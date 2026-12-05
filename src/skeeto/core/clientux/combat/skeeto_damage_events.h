@@ -53,4 +53,27 @@ inline int FriendlyFirePenaltyCents(int totalDamage, int mulHundredths) {
 	return cents > 2000000000LL ? 2000000000 : (int)cents;
 }
 
+// Tank enters a separate health pool for its dying animation. Credit only
+// health removed from the combat pool, while preserving its final real hit.
+inline int ListenTankCombatDamage(int& remaining, int reportedHp, int reportedDamage, bool incapacitated) {
+	if (remaining == 0 || reportedHp < 0 || reportedDamage <= 0) return 0;
+	if (remaining < 0) {
+		if (incapacitated) {
+			remaining = 0;
+			return 0;
+		}
+		remaining = reportedHp;
+		return reportedDamage;
+	}
+	if (incapacitated && (reportedHp >= remaining || reportedDamage >= remaining)) {
+		const int damage = reportedDamage >= remaining ? remaining : 0;
+		remaining = 0;
+		return damage;
+	}
+	const int lost = remaining - reportedHp;
+	remaining = reportedHp;
+	if (lost <= 0) return 0;
+	return reportedDamage < lost ? reportedDamage : lost;
+}
+
 } // namespace skeeto_damage

@@ -18,6 +18,8 @@ void DamageKillHudCounterWorker(bool flush);
 void DamageKillHudSyncCounterSettings();
 void DamageKillHudResetDefaults();
 void DamageKillHudPaint(bool worldVisible, bool screenVisible);
+void DamageKillHudNudgeCounter(int dx, int dy);
+void DamageKillHudResetCounterPosition();
 
 enum class DamageKillPopupMode { All, Kills, Skulls, Count };
 enum class DamageKillCounterMode { Campaign, Chapter, ChapterWipe, Session, Persistent, Count };

@@ -6,7 +6,7 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_ui_text.h"
 
-enum class DamageKillHudAction { Toggle, Mode, Counter, CounterMode, Rings };
+enum class DamageKillHudAction { Toggle, Mode, Counter, CounterMode, Rings, ResetPosition };
 struct DamageKillHudMenuItem {
     UiId id;
     const wchar_t* text;
@@ -19,6 +19,7 @@ inline constexpr DamageKillHudMenuItem kDamageKillHudMenuItems[] = {
     {UiId::ScriptDamageKillCounter, L"击杀统计栏", DamageKillHudAction::Counter},
     {UiId::ScriptDamageKillCounterMode, L"击杀统计模式", DamageKillHudAction::CounterMode},
     {UiId::ScriptDamageKillRings, L"特感与 Boss 血量环", DamageKillHudAction::Rings},
+    {UiId::ScriptDamageKillResetPosition, L"重置击杀栏位置", DamageKillHudAction::ResetPosition},
 };
 static_assert(_countof(kDamageKillHudMenuItems) <= kMenuItemsPerPage);
 
@@ -26,7 +27,7 @@ bool DamageKillHudMenuKey(int digit);
 bool DamageKillHudMenuAdjust(int dir);
 
 template<class Line, class Rule, class Footer>
-void DamageKillHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF title, COLORREF hint, COLORREF adjust) {
+void DamageKillHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF title, COLORREF text, COLORREF hint, COLORREF adjust) {
     if (g_menuPage != kMenuPageDamageKillHud) return;
     line(10, title, UiText(UiId::ScriptDamageKillTitle, L"3D 伤害与击杀"));
     rule();
@@ -56,6 +57,12 @@ void DamageKillHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF title,
             swprintf_s(row, L"[%d] %s %s", i + 1, UiText(item.id, item.text),
                 modes[static_cast<int>(g_damageKillHud.counterMode)]);
             line(y, MenuChoiceLabel(row, _countof(row), i + 1, adjust), row);
+        } else if (item.action == DamageKillHudAction::ResetPosition) {
+            swprintf_s(row, L"[%d] %s", i + 1, UiText(item.id, item.text));
+            line(y, text, row);
+            y = SurfWrapDesign(y + MenuDesignLineH(), hint,
+                UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"), MenuHintGap());
+            continue;
         } else {
             const bool on = item.action == DamageKillHudAction::Toggle ? g_damageKillHud.enabled
                 : item.action == DamageKillHudAction::Counter ? g_damageKillHud.counter : g_damageKillHud.rings;

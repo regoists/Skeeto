@@ -3522,7 +3522,8 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		else if (g_wtpSlotCount > 0) WorldTankPredictClear();
 		if (worldHudVisible && (g_optClientDmgNum || g_optWorldFriendlyFireDmgNum || ClientDmgNumHasActiveSlots()))
 			ClientUxPaintDmgNums();
-		if (DamageKillHudWanted()) DamageKillHudPaint(worldHudVisible, customHudVisible);
+		if (DamageKillHudWanted() || (customHudVisible && HudMenuPage(kMenuPageDamageKillHud)))
+			DamageKillHudPaint(worldHudVisible, customHudVisible);
 		// Text-only and unrelated HUD modules must not inherit material-cache work.
 		// Validate only after this Paint actually requested a cached material.
 		// Chapter stats (held key / settings preview), then the TAB board on top.

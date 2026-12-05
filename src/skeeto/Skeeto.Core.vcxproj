@@ -24,6 +24,7 @@
   </PropertyGroup>
   <Import Project="Skeeto.Native.props" />
   <PropertyGroup>
+    <SKEETO_COMPILE_JOBS Condition="'$(SKEETO_COMPILE_JOBS)' == ''">4</SKEETO_COMPILE_JOBS>
     <GeneratedVersion>$(MSBuildProjectDirectory)\core\skeeto_version.generated.h</GeneratedVersion>
     <GeneratedUiIds>$(MSBuildProjectDirectory)\core\shared\skeeto_ui_ids.generated.inc</GeneratedUiIds>
     <GeneratedMenu>$(MSBuildProjectDirectory)\core\menu\shell\skeeto_menu_catalog.generated.inc</GeneratedMenu>

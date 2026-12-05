@@ -24,6 +24,9 @@ bool DamageKillHudMenuKey(int digit) {
     case DamageKillHudAction::Counter:
         g_damageKillHud.counter = !g_damageKillHud.counter;
         break;
+    case DamageKillHudAction::ResetPosition:
+        DamageKillHudResetCounterPosition();
+        break;
     case DamageKillHudAction::Rings:
         g_damageKillHud.rings = !g_damageKillHud.rings;
         break;

@@ -36,7 +36,7 @@ A local `cmd /c src\skeeto\build.bat` builds MSVC x86 Release through `Skeeto.Na
 
 The English catalog is the single source for the UI IDs and translated text. Menu discovery regenerates the ID include only when the list or order of IDs changes. A text-only menu edit rebuilds the translation table and the affected menu discovery object files. The incremental test verifies both the compiled dependency scope and the updated search label.
 
-Set the environment variable SKEETO_COMPILE_JOBS to 2-64 to opt into that many MSVC compiler workers for Skeeto.Core. Leave it unset for the serial build. CacheHost must still build before Core embeds it. The outer project order, package checks, and deployment are identical.
+Skeeto.Core uses four MSVC compiler workers by default. Set SKEETO_COMPILE_JOBS to 1 for a serial build or to 2-64 to select a different worker limit. CacheHost must still build before Core embeds it. The outer project order, package checks, and deployment are identical.
 
 When asked to compress a prepared desktop installer, pass the version explicitly and read only that version's desktop folder. The script compresses a ready package; it does not sync Skills or docs.
 

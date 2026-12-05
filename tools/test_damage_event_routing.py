@@ -43,6 +43,21 @@ int main() {
     assert(FriendlyFireDamageTierFor(0) == kFriendlyFireDamageNone);
     assert(FriendlyFireDamageFontPx(24) == 48);
     assert(FriendlyFireDamageFontPx(0) == 0);
+
+    int tank = 8000;
+    int total = ListenTankCombatDamage(tank, 450, 7550, false);
+    total += ListenTankCombatDamage(tank, 5000, 900, true);
+    assert(total == 8000 && tank == 0);
+    assert(ListenTankCombatDamage(tank, 4999, 1, true) == 0);
+    assert(ListenTankCombatDamage(tank, 4997, 2, true) == 0);
+    assert(ListenTankCombatDamage(tank, 0, 5001, false) == 0);
+
+    // Netvars can already indicate dying while earlier events are still queued.
+    assert((tank = 3000, ListenTankCombatDamage(tank, 2700, 300, true)) == 300);
+    assert(ListenTankCombatDamage(tank, 0, 3000, true) == 2700);
+    assert(ListenTankCombatDamage(tank, 5000, 1, true) == 0);
+    assert((tank = -1, ListenTankCombatDamage(tank, 4999, 1, true)) == 0);
+    assert(ListenTankCombatDamage(tank, 0, 5001, false) == 0);
 }
 '''
 

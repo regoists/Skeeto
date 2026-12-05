@@ -3207,6 +3207,7 @@
     ScriptDamageKillCounter,
     ScriptDamageKillCounterMode,
     ScriptDamageKillCampaign,
+    ScriptDamageKillResetPosition,
     ScriptDamageKillRings,
     ScriptDamageKillHint,
     ScriptDamageKillModeAll,

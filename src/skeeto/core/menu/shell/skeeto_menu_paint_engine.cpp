@@ -682,7 +682,7 @@ void MenuPaintEngine() {
 			FireGateHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
 			break;
 		case kMenuPageDamageKillHud:
-			DamageKillHudMenuPaint(line, rule, footerNav, cTitle, RGB(255, 222, 80), cAdjust);
+			DamageKillHudMenuPaint(line, rule, footerNav, cTitle, cText, RGB(255, 222, 80), cAdjust);
 			break;
 		case kMenuPageClientDmgNum:
 			ClientDmgNumMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
