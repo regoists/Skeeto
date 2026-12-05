@@ -1,5 +1,6 @@
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "clientux/combat/skeeto_si_health.h"
+#include "clientux/combat/skeeto_damage_events_queue.h"
 #include "clientux/combat/skeeto_si_health_bus_externs.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
@@ -443,16 +444,11 @@ void SiHealthCheckpointDmgPaintPump() {
 	}
 	// Reuse the HP-attribution timestamps: bullet_impact and melee/chainsaw
 	// sampling, never weapon_fire. Only gate Hit FX; always advance totals below.
-	bool bossHitAllowed = true;
-	if (g_optBossHitActiveOnly && (HitModeSiAllowed() || HitModeCiAllowed())) {
-		const DWORD now = GetTickCount();
-		const DWORD gunAt = g_lastLocalGunImpactAt.load(std::memory_order_relaxed);
-		const DWORD meleeUntil = g_meleeAttackUntil.load(std::memory_order_relaxed);
-		bossHitAllowed = (gunAt && now - gunAt < 180u)
-			|| (meleeUntil && (LONG)(meleeUntil - now) >= 0);
-	}
+	const bool bossHitAllowed = !(HitModeSiAllowed() || HitModeCiAllowed())
+		|| HitFeedbackBossActiveAttack(GetTickCount());
 
-	if (tankDmg >= 0 && g_ckptDmgTankLast >= 0 && tankDmg > g_ckptDmgTankLast) {
+	if (tankDmg >= 0 && g_ckptDmgTankLast >= 0 && tankDmg > g_ckptDmgTankLast
+		&& !ListenDamageSourceAvailable(ListenDamageSource::Tank)) {
 		const int delta = tankDmg - g_ckptDmgTankLast;
 		void* tankEnt = nullptr;
 		float pos[3]{};
@@ -469,7 +465,8 @@ void SiHealthCheckpointDmgPaintPump() {
 			}
 		}
 	}
-	if (witchDmg >= 0 && g_ckptDmgWitchLast >= 0 && witchDmg > g_ckptDmgWitchLast) {
+	if (witchDmg >= 0 && g_ckptDmgWitchLast >= 0 && witchDmg > g_ckptDmgWitchLast
+		&& !ListenDamageSourceAvailable(ListenDamageSource::Witch)) {
 		const int delta = witchDmg - g_ckptDmgWitchLast;
 		void* witchEnt = nullptr;
 		float pos[3]{};
@@ -541,7 +538,7 @@ static void OnSiHealthDecreased(void* ent, int objectId, int oldHp, int newHp, b
 	}
 	// Tank hit+dmg owned by local m_checkpointDamageToTank when available.
 	const bool tankCkpt = (zc == 8 && g_offCheckpointDamageToTank >= 0);
-	if (!tankCkpt) {
+	if (!tankCkpt && !ListenDamageSourceAvailable(zc == 8 ? ListenDamageSource::Tank : ListenDamageSource::Special)) {
 		ClientUxDmgOnSi(ent, objectId, dmgAmt, newHp);
 		if (HitModeSiAllowed()) {
 			const float* o = (const float*)((const uint8_t*)ent + g_offOrigin);

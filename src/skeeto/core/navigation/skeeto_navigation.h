@@ -40,6 +40,7 @@ const wchar_t* BugStatus();
 bool BugNearestPoint(float* x, float* y, float* z);
 void PaintBug();
 int ProgressNotice(); // 0 when inactive, otherwise the crossed threshold
+bool ProgressAuthoritative();
 int ProgressPercent(); // cached 0..100, -1 without a valid playable route
 bool TakeProgressSound(); // one real threshold crossing, never HUD previews
 const wchar_t* ProgressStatus();

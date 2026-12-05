@@ -86,10 +86,11 @@ void PluginHubMenuPaint(Line line, Rule rule, Footer footer, Pager pager,
 			const auto& item = page.items[index];
 			wchar_t value[160]{};
 			PluginMenuValue(item, value);
-			swprintf_s(text, L"[%d] %s%s  %s", row + 1, index == g_pluginMenuSelection ? L"> " : L"", item.label, value);
+			swprintf_s(text, L"[%d] %s  %s", row + 1, item.label, value);
 			COLORREF color = cText;
 			if (item.flags & SKT_MENU_DISABLED || item.type == SKT_MENU_INFO) color = cMuted;
-			else if (item.type == SKT_MENU_NUMBER) color = cAdjust;
+			else if (item.type == SKT_MENU_NUMBER)
+				color = MenuAdjustLabel(text, _countof(text), index == g_pluginMenuSelection, cAdjust);
 			else if (item.type == SKT_MENU_TOGGLE) color = item.value ? RGB(50, 255, 50) : RGB(255, 50, 50);
 			line(52 + row * 30, color, text);
 		}

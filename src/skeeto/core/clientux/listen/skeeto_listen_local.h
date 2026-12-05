@@ -5,6 +5,7 @@
 // Settings: skeeto_listen_local_settings.*
 
 void ListenPump();
+bool ListenReadWitchHealth(int index, int* health, int* maximum);
 void ListenOnLevelInit();
 void ListenMarkDirty();
 

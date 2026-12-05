@@ -5,6 +5,9 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_ui_text.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_memread.h"
+#include "clientux/listen/skeeto_listen_local_externs.h"
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -43,25 +46,56 @@ static bool ListenFloatOk(float v, float lo, float hi) {
 // CDirector+0x194 is the 0..3 tempo, +0x1A0 is the phase-timer timestamp.
 // RELAX stores the lead flow at +0x1A4 and leaves for BUILD_UP once that lead passes
 // +0x1A4 + RelaxMaxFlowTravel. +0x24C is the lead's current flow, not the map length.
+static void** ListenDirectorSlot() {
+	static const auto slot = []() -> void** {
+		const uintptr_t music = FindPat("server.dll",
+			"55 8B EC 83 EC ?? 56 57 8B F9 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 84 C0 0F");
+		void** address = nullptr;
+		if (music) skmem::Copy(&address, reinterpret_cast<const void*>(music + 12), sizeof(address));
+		return address;
+	}();
+	return slot;
+}
+
+bool ListenCampaignFlowPercent(int* percent) {
+	if (!ListenIsHost()) return false;
+	const char* mode = ReadMpGamemode();
+	if (!mode || (_stricmp(mode, "coop") && _stricmp(mode, "realism"))) return false;
+	// server.dll x86 6c543884...: GetMaxFlowDistance's registered VScript
+	// accessor loads TheNavMesh and returns its +0x5f8 float. The director
+	// getter independently returns +0x24c (GetFurthestSurvivorFlow).
+	static const auto meshSlot = []() -> void** {
+		const uintptr_t getter = FindPat("server.dll", "A1 ?? ?? ?? ?? D9 80 F8 05 00 00 C3");
+		void** address = nullptr;
+		if (getter) skmem::Copy(&address, reinterpret_cast<const void*>(getter + 1), sizeof(address));
+		return address;
+	}();
+	void** directorSlot = ListenDirectorSlot();
+	if (!meshSlot || !directorSlot) return false;
+	void* mesh = nullptr;
+	void* director = nullptr;
+	float maximum = 0.f;
+	float lead = 0.f;
+	if (!skmem::Copy(&mesh, meshSlot, sizeof(mesh)) || !EntRead(mesh, 0x5f8, &maximum)
+		|| !skmem::Copy(&director, directorSlot, sizeof(director)) || !EntRead(director, 0x24c, &lead)
+		|| !ListenFloatOk(maximum, 1.f, 1000000.f) || !ListenFloatOk(lead, 0.f, 1000000.f)) return false;
+	*percent = static_cast<int>((std::min)(100.f, lead / maximum * 100.f));
+	return true;
+}
+
 static bool ListenDirectorSample(ListenDirectorInfo* out) {
 	static bool tried = false;
-	static void** dirSlot = nullptr;
 	static void** globalsSlot = nullptr;
 	if (!tried) {
 		tried = true;
-		const uintptr_t music = FindPat("server.dll",
-			"55 8B EC 83 EC ?? 56 57 8B F9 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 84 C0 0F");
-		if (music && PtrCommitted((void*)(music + 16))) {
-			const uintptr_t slot = *(uint32_t*)(music + 12);
-			if (slot && PtrCommitted((void*)slot)) dirSlot = (void**)slot;
-		}
 		const uintptr_t nowFn = FindPat("server.dll", "A1 ?? ?? ?? ?? D9 40 0C C3");
 		if (nowFn && PtrCommitted((void*)(nowFn + 5))) {
 			const uintptr_t slot = *(uint32_t*)(nowFn + 1);
 			if (slot && PtrCommitted((void*)slot)) globalsSlot = (void**)slot;
 		}
-		Log("listen director: dir=%p time=%p", dirSlot, globalsSlot);
+		Log("listen director: dir=%p time=%p", ListenDirectorSlot(), globalsSlot);
 	}
+	void** dirSlot = ListenDirectorSlot();
 	if (!out || !dirSlot || !PtrCommitted(dirSlot)) return false;
 	void* dir = *dirSlot;
 	if (!dir || !PtrCommitted(dir)) return false;

@@ -45,8 +45,8 @@ static constexpr SoundVolumeAuxMenuItem kSoundVolumeAuxMenuItems[] = {
 	{SoundVolumeAuxAction::OpenDspLock, -1, UiId::SoundVolumeDspEntry, L"[1] 优化听声辨位 【进入设置】 %s", UiId::SoundVolumeDspEntryHint, L"    关闭空间混响与回声等环境音效果，让脚步和特感的声音更容易分辨。"},
 	{SoundVolumeAuxAction::AdjustHitFeedback, 0, UiId::SoundVolumeHitSfx, L"[2] 命中反馈音量 【%d%%】", UiId::SoundVolumeHitSfxHint, L"    与命中反馈页同一项，用 - / + 调节。只影响命中反馈音效，不走分类音量总开关。"},
 	{SoundVolumeAuxAction::AdjustBackground, 1, UiId::SoundVolumeBackground, L"[3] MP4背景音量 【%d%%】", UiId::SoundVolumeBackgroundHint, L"    与背景引擎使用同一设置和 ConVar；这里只调节数值，不会启动解码器或加载背景资源。"},
-	{SoundVolumeAuxAction::AdjustSafeMusic, 2, UiId::SafeMusicMixerVolume, L"[4] 安全屋音乐音量 【%d%%】 - / + 调节", UiId::SafeMusicMixerHint, L"独立音量与安全屋音乐页一致，使用该页的步进（默认 5%）。仅调节数值，不启用音乐。"},
-	{SoundVolumeAuxAction::AdjustLastMusic, 3, UiId::LastMusicMixerVolume, L"[5] 雨爱音乐音量 【%d%%】 - / + 调节", UiId::LastMusicMixerHint, L"与雨爱设置页共用音量和步进（默认 5%），调节不会启用播放。"},
+	{SoundVolumeAuxAction::AdjustSafeMusic, 2, UiId::SafeMusicMixerVolume, L"[4] 安全屋音乐音量 【%d%%】", UiId::SafeMusicMixerHint, L"独立音量与安全屋音乐页一致，使用该页的步进（默认 5%）。仅调节数值，不启用音乐。"},
+	{SoundVolumeAuxAction::AdjustLastMusic, 3, UiId::LastMusicMixerVolume, L"[5] 雨爱音乐音量 【%d%%】", UiId::LastMusicMixerHint, L"与雨爱设置页共用音量和步进（默认 5%），调节不会启用播放。"},
 };
 static constexpr int SoundVolumeAuxMenuItemCount() {
 	return static_cast<int>(sizeof(kSoundVolumeAuxMenuItems) / sizeof(kSoundVolumeAuxMenuItems[0]));
@@ -208,7 +208,7 @@ for (int row = g_menuSub == 0 ? kSoundVolumeMainControlRows : 0; row < kMenuItem
 		int* value = SoundVolumePercentPtr(item->settingIndex);
 		swprintf_s(buf, 192, UiText(item->labelId, item->label), value ? *value : 100);
 		MenuRenumberItem(buf, _countof(buf), row + 1);
-		line(y, item->settingIndex == g_soundVolumeMenuSel ? cAdjust : cText, buf);
+		line(y, MenuAdjustLabel(buf, _countof(buf), item->settingIndex == g_soundVolumeMenuSel, cAdjust), buf);
 	} else {
 		switch (aux->action) {
 		case SoundVolumeAuxAction::OpenDspLock:
@@ -231,14 +231,17 @@ for (int row = g_menuSub == 0 ? kSoundVolumeMainControlRows : 0; row < kMenuItem
 			break;
 		}
 		MenuRenumberItem(buf, _countof(buf), row + 1);
-		line(y, aux->selectionIndex >= 0 && aux->selectionIndex == g_soundVolumeAuxSel ? cAdjust : cText, buf);
+		const COLORREF color = aux->selectionIndex >= 0
+			? MenuAdjustLabel(buf, _countof(buf), aux->selectionIndex == g_soundVolumeAuxSel, cAdjust)
+			: cText;
+		line(y, color, buf);
 	}
 	y += lh;
 	y = SurfWrapDesign(y, cHint, UiText(item ? item->hintId : aux->hintId, item ? item->hint : aux->hint), MenuHintGap());
 }
 if (sawSlider) {
 	y = SurfWrapDesign(y, cAdjust,
-		UiText(UiId::SoundVolumeHint, L"数字选中后用 - / + 调节，0% 到 100%，再按该数字回到 100%。需先打开分类音量总开关。"), MenuHintGap());
+		UiText(UiId::SoundVolumeHint, L"音量范围 0% 到 100%。再按已选数字回到 100%。需先打开分类音量总开关。"), MenuHintGap());
 }
 if (g_menuSub == 0) {
 	y = SurfWrapDesign(y, cHint,

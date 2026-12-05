@@ -1,5 +1,7 @@
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
+#include "clientux/combat/skeeto_damage_events_queue.h"
+#include "settings/skeeto_clientux_settings.h"
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
 #include "clientux/combat/skeeto_hit_feedback_externs.h"
 #include "settings/skeeto_hit_feedback_settings.h"
@@ -215,8 +217,13 @@ static bool TryCiHitTrace(const float* impact, bool& headHit) {
 	if (!IsCommonInfectedClass(cn)) {
 		int team = 0;
 		if (tr.hitgroup == 1 && DamageKillHudNeedsCommonImpact()
-			&& EntRead(tr.ent, g_offTeam, &team) && team == 3)
-			DamageKillHudOnSpecialHeadImpact(idx);
+			&& EntRead(tr.ent, g_offTeam, &team) && team == 3) {
+			int zombieClass = 0;
+			const bool exactTank = ListenDamageSourceAvailable(ListenDamageSource::Tank);
+			const bool exactSpecial = ListenDamageSourceAvailable(ListenDamageSource::Special);
+			const bool tank = (exactTank || exactSpecial) && EntRead(tr.ent, g_offZombieClass, &zombieClass) && zombieClass == 8;
+			if (!(tank ? exactTank : exactSpecial)) DamageKillHudOnSpecialHeadImpact(idx);
+		}
 		return false;
 	}
 
@@ -225,6 +232,8 @@ static bool TryCiHitTrace(const float* impact, bool& headHit) {
 
 	// Witch hit+dmg owned by checkpoint damage when the field resolved.
 	const bool isWitch = IsWitchClass(cn);
+	if (ListenDamageSourceAvailable(isWitch ? ListenDamageSource::Witch : ListenDamageSource::Common))
+		return false;
 	if (DamageKillHudNeedsCommonImpact()) {
 		if (!isWitch) DamageKillHudOnCommonImpact(idx, impact, tr.hitgroup == 1);
 		else if (tr.hitgroup == 1) DamageKillHudOnSpecialHeadImpact(idx);
@@ -410,7 +419,9 @@ void HitFeedbackPaintPump() {
 	if (g_inFxPump) return; // Engine commands may reenter; never recycle an active batch.
 	if (!g_run.load(std::memory_order_relaxed))
 		return;
+	const bool listenPending = ListenDamageEventsPending();
 	if (g_optPauseSampling) {
+		if (listenPending) DrainListenDamageEvents();
 		if (g_fxJobsPending.load(std::memory_order_acquire) || g_hpDropsPending.load(std::memory_order_acquire)
 			|| DamageEventQueuePending() || g_pendingCiImpactScan || g_pendingCommonHit || g_overlayClearAt)
 			DiscardFeedbackWork();
@@ -419,7 +430,7 @@ void HitFeedbackPaintPump() {
 	const bool fxPending = g_fxJobsPending.load(std::memory_order_acquire);
 	const bool hpPending = g_hpDropsPending.load(std::memory_order_acquire);
 	const bool damageEventPending = DamageEventQueuePending();
-	if (!fxPending && !hpPending && !damageEventPending && !g_pendingCiImpactScan && !g_pendingCommonHit
+	if (!fxPending && !hpPending && !damageEventPending && !listenPending && !g_pendingCiImpactScan && !g_pendingCommonHit
 		&& !g_overlayClearAt)
 		return;
 	static bool s_pumpLogged = false;
@@ -429,6 +440,7 @@ void HitFeedbackPaintPump() {
 	}
 	if (!SkeetoFeaturesOn()) {
 		// Global disable must not leave queued work making this pump hot forever.
+		if (listenPending) DrainListenDamageEvents();
 		if (fxPending) DrainFxQueue();
 		if (hpPending) DrainHpDropQueue();
 		if (damageEventPending) DrainDamageEventQueue(false);
@@ -444,6 +456,7 @@ void HitFeedbackPaintPump() {
 			PumpScope() { g_inFxPump = true; }
 			~PumpScope() { g_inFxPump = false; }
 		} scope;
+		if (listenPending) DrainListenDamageEvents();
 		if (fxPending) DrainFxQueue();
 		if (hpPending) DrainHpDropQueue();
 		if (damageEventPending) DrainDamageEventQueue(false);
@@ -867,6 +880,21 @@ void HitFeedbackCi(const char* kind, bool throttle, bool meleeKill, bool ignoreH
 	ApplyDlcFx(&fx, throttle, wx, wy, wz, isHit ? kOverlayClearMsHit : kOverlayClearMs, !isHit);
 }
 
+bool HitFeedbackBossActiveAttack(DWORD now) {
+	if (!g_optBossHitActiveOnly) return true;
+	const DWORD impact = g_lastLocalGunImpactAt.load(std::memory_order_relaxed);
+	const DWORD melee = g_meleeAttackUntil.load(std::memory_order_relaxed);
+	return (impact && now - impact < 180u) || (melee && static_cast<LONG>(melee - now) >= 0);
+}
+
+void HitFeedbackListenHit(bool witch, int hitgroup, const float* point) {
+	if (!witch) g_pendingCommonHit = false;
+	const DWORD now = GetTickCount();
+	if (now < g_suppressCommonHitUntil || (witch && !HitFeedbackBossActiveAttack(now))) return;
+	HitFeedbackCi(g_optHitHead && hitgroup == 1 ? "hit_head" : "hit", true, false,
+		witch && HitModeSiAllowed(), point[0], point[1], point[2]);
+}
+
 void HitFeedbackFf(int dmg, float wx, float wy, float wz) {
 	if (!g_optFf || !g_engine || !EngInGame()) return;
 	if (!g_optSound && !g_optIcon) return;
@@ -914,7 +942,7 @@ static bool MatchSiHeadImpact(int victim, DWORD now) {
 	return true;
 }
 
-void HitFeedbackSiHit(float wx, float wy, float wz, int gunVictim) {
+void HitFeedbackSiHit(float wx, float wy, float wz, int gunVictim, int serverHitgroup) {
 	if (!HitModeSiAllowed() || !SiChannelOn()) return;
 	// Coalesce hit feedback before resolving its style.
 	DWORD now = GetTickCount();
@@ -923,7 +951,8 @@ void HitFeedbackSiHit(float wx, float wy, float wz, int gunVictim) {
 	BloodSplatNoteHit();
 
 	DlcFx si{}, ci{};
-	const char* kind = MatchSiHeadImpact(gunVictim, now) ? "hit_head" : "hit";
+	const bool head = serverHitgroup >= 0 ? g_optHitHead && serverHitgroup == 1 : MatchSiHeadImpact(gunVictim, now);
+	const char* kind = head ? "hit_head" : "hit";
 	const bool haveSi = (g_optSiVisual || g_optSiSound) && DlcResolve("si", kind, false, false, 0, &si);
 	const bool needCi = !g_optSiVisual || !g_optSiSound;
 	const bool haveCi = needCi && CiChannelOn() && DlcResolve("ci", kind, false, false, 0, &ci);

@@ -251,7 +251,7 @@ static bool ClientUxDmgReadHead(int ent, void* known, float* out, float* liftOut
 	return true;
 }
 
-void ClientUxDmgOnSi(void* ent, int objectId, int dmg, int remainingHp) {
+void ClientUxDmgOnSi(void* ent, int objectId, int dmg, int remainingHp, int serverHitgroup) {
 	if ((!g_optClientDmgNum && !DamageKillHudNeedsSpecialDamage()) || dmg < 1)
 		return;
 	if (ent && !ClientUxDmgIsSiOrTank(ent))
@@ -261,12 +261,13 @@ void ClientUxDmgOnSi(void* ent, int objectId, int dmg, int remainingHp) {
 	if (!ClientUxDmgReadHead(objectId, ent, p, &lift))
 		return;
 	const float anchor[] = {p[0], p[1], p[2] + lift * .78f};
-	DamageKillHudOnSpecialDamage(objectId, ent, anchor, dmg, remainingHp);
+	DamageKillHudOnSpecialDamage(objectId, ent, anchor, dmg, remainingHp, false, serverHitgroup);
 	if (!g_optClientDmgNum) return;
 	const unsigned generation = SiDamageGeneration(objectId);
 	const bool terminal = remainingHp >= 0 && remainingHp <= 1;
 	if (terminal) {
 		SiDamageDeath& death = ClientUxDmgDeathFor(objectId, generation);
+		if (serverHitgroup >= 0) death.applied = true;
 		if (!death.applied && (remainingHp == 0 || death.received)) {
 			if (dmg < 9999)
 				++dmg;
@@ -286,12 +287,12 @@ void ClientUxDmgOnFriendlyFire(int victimEnt, int dmg) {
 	ClientUxDmgPush(victimEnt, dmg, p, lift, true, false, 0);
 }
 
-void ClientUxDmgOnWitchEnt(int entIdx, const float* pos, int dmg) {
+void ClientUxDmgOnWitchEnt(int entIdx, const float* pos, int dmg, int serverHitgroup) {
 	if (dmg < 1 || !pos)
 		return;
 	if (DamageKillHudNeedsSpecialDamage() && entIdx > 0) {
 		const float anchor[] = {pos[0], pos[1], pos[2] + 48.f};
-		DamageKillHudOnSpecialDamage(entIdx, EntGet(entIdx), anchor, dmg, -1, true);
+		DamageKillHudOnSpecialDamage(entIdx, EntGet(entIdx), anchor, dmg, -1, true, serverHitgroup);
 	}
 	if (g_optClientDmgNum) ClientUxDmgPush(entIdx, dmg, pos, 56.f, false, false, SiDamageGeneration(entIdx));
 }

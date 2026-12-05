@@ -4,6 +4,10 @@
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
 #include "clientux/combat/skeeto_client_dmg_num.h"
+#include "clientux/combat/skeeto_damage_kill_hud.h"
+#include "clientux/listen/skeeto_listen_local_externs.h"
+#include "clientux/combat/skeeto_si_health.h"
+#include "clientux/system/skeeto_netvars.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "settings/skeeto_chapstats_settings.h"
 #include "chapstats/skeeto_chapstats_events.h"
@@ -16,7 +20,25 @@
 #include <cmath>
 #include <cstring>
 
-struct DamageEventRecord { DWORD sampledAt; unsigned epoch; int victimUserId; int attackerEntId; int damage; bool siDeath = false; };
+struct DamageEventRecord {
+    DWORD sampledAt;
+    unsigned epoch;
+    int victimUserId;
+    int attackerEntId;
+    int damage;
+    bool siDeath = false;
+};
+struct ListenDamageEvent {
+    DWORD sampledAt;
+    unsigned epoch;
+    int victim; // userid for players, edict index for common infected and witches
+    int attackerUserId;
+    int damage;
+    int hp = -1;
+    int hitgroup = 0;
+    bool infected = false;
+    bool spawn = false;
+};
 static DamageEventRecord g_damageEvents[kDamageEventQueueMax]{};
 int g_damageEventCount = 0;
 std::atomic_bool g_damageEventsPending{false};
@@ -25,14 +47,72 @@ static bool FeedbackFriendlyDamageEventAllowed(int localEnt,int localTeam,int vi
 }
 static bool DamageEventQueueWanted(){return g_optFf||g_optWorldFriendlyFire||g_optWorldFriendlyFireDmgNum||g_optDamageSourceHud||g_optFriendlyFireHud||g_chapStatsSettings.enabled;}
 bool DamageEventQueuePending(){return g_damageEventsPending.load(std::memory_order_acquire);}
+static void PushDamageEvent(DamageEventRecord r) {
+    FxHpCsEnsure();
+    EnterCriticalSection(&g_fxHpCs);
+    if (g_damageEventCount < kDamageEventQueueMax) {
+        r.epoch = g_feedbackQueueEpoch.load(std::memory_order_relaxed);
+        g_damageEvents[g_damageEventCount++] = r;
+        g_damageEventsPending.store(true, std::memory_order_release);
+    }
+    LeaveCriticalSection(&g_fxHpCs);
+}
+
+static ListenDamageEvent g_listenEvents[kDamageEventQueueMax]{};
+static int g_listenEventCount = 0;
+static bool g_listenOverflow = false;
+static std::atomic_bool g_listenPending{false};
+
+bool ListenDamageEventsPending() { return g_listenPending.load(std::memory_order_acquire); }
+
+static void PushListenDamage(ListenDamageEvent r) {
+    FxHpCsEnsure();
+    EnterCriticalSection(&g_fxHpCs);
+    r.epoch = g_feedbackQueueEpoch.load(std::memory_order_relaxed);
+    if (g_listenEventCount < kDamageEventQueueMax) g_listenEvents[g_listenEventCount++] = r;
+    else g_listenOverflow = true;
+    g_listenPending.store(true, std::memory_order_release);
+    LeaveCriticalSection(&g_fxHpCs);
+}
+
+void EnqueueListenBossSpawn(void* ev, bool tank) {
+    if (!ListenIsHost() || !BossDmgBoardListenWanted()) return;
+    ListenDamageEvent r{};
+    r.sampledAt = GetTickCount();
+    r.victim = EvInt(ev, tank ? "userid" : "witchid", 0);
+    if (r.victim <= 0) return;
+    r.spawn = true;
+    r.infected = !tank;
+    PushListenDamage(r);
+}
+
+bool ListenDamageWanted() {
+    return ListenIsHost() && SkeetoFeaturesOn() && !g_optPauseSampling
+        && (HitModeCiAllowed() || HitModeSiAllowed() || g_optClientDmgNum
+            || DamageKillHudNeedsCommonImpact() || DamageKillHudNeedsSpecialDamage()
+            || BossDmgBoardListenWanted());
+}
+
+void EnqueueListenDamageEvent(void* ev, bool infected) {
+    if (!ListenIsHost() || !ev) return;
+    ListenDamageEvent r{};
+    r.sampledAt = GetTickCount();
+    r.victim = EvInt(ev, infected ? "entityid" : "userid", 0);
+    r.attackerUserId = EvInt(ev, "attacker", 0);
+    r.damage = EvInt(ev, infected ? "amount" : "dmg_health", 0);
+    if (r.victim <= 0 || r.attackerUserId <= 0 || r.damage <= 0) return;
+    r.infected = infected;
+    r.hp = infected ? -1 : EvInt(ev, "health", -1);
+    r.hitgroup = EvInt(ev, "hitgroup", 0);
+    PushListenDamage(r);
+}
+
 void EnqueueDamageEvent(void* ev, bool siDeath){
  if(g_optPauseSampling||(siDeath ? !g_optClientDmgNum : !DamageEventQueueWanted())||!ev)return;DamageEventRecord r{};r.sampledAt=GetTickCount();
  r.victimUserId=EvInt(ev,"userid",0);r.attackerEntId=EvInt(ev,"attackerentid",0);r.damage=EvInt(ev,"dmg_health",0);
  r.siDeath=siDeath;
  if(r.victimUserId<=0||(!siDeath&&(r.attackerEntId<0||r.attackerEntId>=2048||r.damage<=0)))return;
- FxHpCsEnsure();EnterCriticalSection(&g_fxHpCs);
- if(g_damageEventCount<kDamageEventQueueMax){r.epoch=g_feedbackQueueEpoch.load(std::memory_order_relaxed);g_damageEvents[g_damageEventCount++]=r;g_damageEventsPending.store(true,std::memory_order_release);}
- LeaveCriticalSection(&g_fxHpCs);
+ PushDamageEvent(r);
 }
 
 
@@ -44,6 +124,101 @@ static bool DamageEventReadTeam(int ent, int* team) {
 	if (!PtrCommitted(field)) return false;
 	*team = *field;
 	return true;
+}
+
+// A valid event establishes coverage for this category for the current map/round.
+static unsigned g_listenSourceEpoch = 0;
+static unsigned g_listenSources = 0;
+static unsigned ListenDamageSourceBit(ListenDamageSource source) {
+    return 1u << static_cast<unsigned>(source);
+}
+static void MarkListenDamageSource(ListenDamageSource source, unsigned epoch) {
+    if (g_listenSourceEpoch != epoch) {
+        g_listenSourceEpoch = epoch;
+        g_listenSources = 0;
+    }
+    g_listenSources |= ListenDamageSourceBit(source);
+}
+bool ListenDamageSourceAvailable(ListenDamageSource source) {
+    return ListenIsHost() && g_listenSourceEpoch == g_feedbackQueueEpoch.load(std::memory_order_relaxed)
+        && (g_listenSources & ListenDamageSourceBit(source));
+}
+
+static void ApplyListenDamage(const ListenDamageEvent& event, int local, DWORD now) {
+    if (event.spawn) {
+        BossDmgBoardListenSpawn(!event.infected, event.victim);
+        return;
+    }
+    const int attacker = EngPlayerForUserID(event.attackerUserId);
+    if (BossDmgBoardListenWanted())
+        BossDmgBoardListenDamage(!event.infected, event.victim, attacker, event.attackerUserId, event.damage);
+    if (local <= 0 || attacker != local || now - event.sampledAt > 250u
+        || !FeedbackLocalSurvivorActive()) return;
+    const int index = event.infected ? event.victim : EngPlayerForUserID(event.victim);
+    if (index <= 0 || index > 2047) return;
+    void* target = EntGet(index);
+    const char* name = event.infected ? EntNetClassName(index) : nullptr;
+    float origin[3]{};
+    const int offset = event.infected && g_offOriginCommon >= 0 ? g_offOriginCommon : g_offOrigin;
+    const bool haveOrigin = EntReadBlock(target, offset, origin, sizeof(origin))
+        && std::isfinite(origin[0]) && std::isfinite(origin[1]) && std::isfinite(origin[2]);
+    if (event.infected && (!haveOrigin || !IsCommonInfectedClass(name))) {
+        // A despawned infected can only refine a CI number already attached to its death event.
+        if (!IsWitchClass(name) && DamageKillHudOnCommonDamage(index, nullptr, event.damage, event.hitgroup == 1))
+            MarkListenDamageSource(ListenDamageSource::Common, event.epoch);
+        return;
+    }
+    if (!haveOrigin) return;
+    if (event.infected) {
+        const bool witch = IsWitchClass(name);
+        const float point[] = {origin[0], origin[1], origin[2] + 40.f};
+        MarkListenDamageSource(witch ? ListenDamageSource::Witch : ListenDamageSource::Common, event.epoch);
+        if (witch) {
+            g_ckptWitchCachedId = index;
+            ClientUxDmgOnWitchEnt(index, origin, event.damage, event.hitgroup);
+        } else {
+            DamageKillHudOnCommonDamage(index, point, event.damage, event.hitgroup == 1);
+        }
+        HitFeedbackListenHit(witch, event.hitgroup, point);
+    } else {
+        PlayerInfo info{};
+        int team = 0;
+        if (index > 64 || !EngPlayerInfo(index, &info) || info.userid != event.victim
+            || !EntRead(target, g_offTeam, &team) || team != 3) return;
+        int zombieClass = 0;
+        const bool tank = EntRead(target, g_offZombieClass, &zombieClass) && zombieClass == 8;
+        MarkListenDamageSource(tank ? ListenDamageSource::Tank : ListenDamageSource::Special, event.epoch);
+        ClientUxDmgOnSi(target, index, event.damage, event.hp, event.hitgroup);
+        if (!tank || HitFeedbackBossActiveAttack(now))
+            HitFeedbackSiHit(origin[0], origin[1], origin[2] + 40.f, 0, event.hitgroup);
+    }
+}
+
+void DrainListenDamageEvents() {
+    ListenDamageEvent events[kDamageEventQueueMax];
+    FxHpCsEnsure();
+    EnterCriticalSection(&g_fxHpCs);
+    const int count = g_listenEventCount;
+    const bool overflow = g_listenOverflow;
+    memcpy(events, g_listenEvents, sizeof(ListenDamageEvent) * count);
+    g_listenEventCount = 0;
+    g_listenOverflow = false;
+    g_listenPending.store(false, std::memory_order_release);
+    LeaveCriticalSection(&g_fxHpCs);
+    if (!ListenDamageWanted() || !EngInGame() || EngDrawingLoading()) {
+        g_listenSources = 0;
+        return;
+    }
+    const int local = EngLocal();
+    const DWORD now = GetTickCount();
+    const unsigned epoch = g_feedbackQueueEpoch.load(std::memory_order_relaxed);
+    for (int i = 0; i < count; ++i) {
+        if (events[i].epoch == epoch) ApplyListenDamage(events[i], local, now);
+    }
+    if (overflow) {
+        g_listenSources = 0;
+        BossDmgBoardListenInvalidate();
+    }
 }
 
 void DrainDamageEventQueue(bool allowChapterSettle) {

@@ -1463,6 +1463,33 @@ static void* LocalPlayServerEntity(int idx) {
 	return LocalPlayEdictToEntity(ed);
 }
 
+bool ListenReadWitchHealth(int index, int* health, int* maximum) {
+	if (!ListenIsHost() || !IsWitchClass(EntNetClassName(index))) return false;
+	// Current x86 server.dll (6c543884...) CBaseEntity datamap describes
+	// m_iHealth at +EC and m_iMaxHealth at +E8. Verify the descriptor
+	// initializer and names before reading those fields from a server edict.
+	static const bool knownHealthLayout = [] {
+		auto hasField = [](const char* signature, const char* field) {
+			const uintptr_t code = FindPat("server.dll", signature);
+			const char* name = nullptr;
+			char copy[32]{};
+			return code && skmem::Copy(&name, reinterpret_cast<const void*>(code + 6), sizeof(name))
+				&& skmem::CopyCStr(copy, sizeof(copy), name) && !strcmp(copy, field);
+		};
+		return hasField("C7 05 ?? ?? ?? ?? ?? ?? ?? ?? C7 05 ?? ?? ?? ?? EC 00 00 00 C7 05 ?? ?? ?? ?? ?? ?? ?? ?? 89 35", "m_iHealth")
+			&& hasField("C7 05 ?? ?? ?? ?? ?? ?? ?? ?? C7 05 ?? ?? ?? ?? E8 00 00 00 66 A3 ?? ?? ?? ?? 8B C3 66 A3",
+				"m_iMaxHealth");
+	}();
+	if (!knownHealthLayout) return false;
+	void* entity = LocalPlayServerEntity(index);
+	int current = 0, max = 0;
+	if (!EntRead(entity, 0xEC, &current) || !EntRead(entity, 0xE8, &max)
+		|| max <= 0 || max > 100000 || current > 100000) return false;
+	*health = current > 0 ? current : 0;
+	*maximum = max;
+	return true;
+}
+
 static float LocalMeleeServerCurTime() {
 	uint8_t* g = (uint8_t*)LocalPlayGetGlobals();
 	if (g && PtrCommitted(g + 0x0C)) {

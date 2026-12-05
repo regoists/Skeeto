@@ -6,7 +6,7 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_ui_text.h"
 
-enum class DamageKillHudAction { Toggle, Mode, Counter, Rings };
+enum class DamageKillHudAction { Toggle, Mode, Counter, CounterMode, Rings };
 struct DamageKillHudMenuItem {
     UiId id;
     const wchar_t* text;
@@ -16,7 +16,8 @@ struct DamageKillHudMenuItem {
 inline constexpr DamageKillHudMenuItem kDamageKillHudMenuItems[] = {
     {UiId::ScriptDamageKillToggle, L"3D 伤害与击杀", DamageKillHudAction::Toggle},
     {UiId::ScriptDamageKillMode, L"飘字内容", DamageKillHudAction::Mode},
-    {UiId::ScriptDamageKillCounter, L"战役击杀栏", DamageKillHudAction::Counter},
+    {UiId::ScriptDamageKillCounter, L"击杀统计栏", DamageKillHudAction::Counter},
+    {UiId::ScriptDamageKillCounterMode, L"击杀统计模式", DamageKillHudAction::CounterMode},
     {UiId::ScriptDamageKillRings, L"特感与 Boss 血量环", DamageKillHudAction::Rings},
 };
 static_assert(_countof(kDamageKillHudMenuItems) <= kMenuItemsPerPage);
@@ -42,6 +43,18 @@ void DamageKillHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF title,
             };
             swprintf_s(row, L"[%d] %s %s", i + 1, UiText(item.id, item.text),
                 modes[static_cast<int>(g_damageKillHud.mode)]);
+            line(y, MenuChoiceLabel(row, _countof(row), i + 1, adjust), row);
+        } else if (item.action == DamageKillHudAction::CounterMode) {
+            const wchar_t* modes[] = {
+                UiText(UiId::ScriptDamageKillCampaign, L"战役累计"),
+                UiText(UiId::Text_18dd6f3d, L"章节重置、团灭不清零"),
+                UiText(UiId::Text_d9ac0ea8, L"章节重置、团灭清零"),
+                UiText(UiId::Text_1e490c45, L"章节不重置"),
+                UiText(UiId::Text_84853399, L"持久化存储"),
+            };
+            static_assert(_countof(modes) == static_cast<int>(DamageKillCounterMode::Count));
+            swprintf_s(row, L"[%d] %s %s", i + 1, UiText(item.id, item.text),
+                modes[static_cast<int>(g_damageKillHud.counterMode)]);
             line(y, MenuChoiceLabel(row, _countof(row), i + 1, adjust), row);
         } else {
             const bool on = item.action == DamageKillHudAction::Toggle ? g_damageKillHud.enabled

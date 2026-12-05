@@ -232,7 +232,7 @@ if (categoryRoot) {
 			const wchar_t* name = UiText(kNavUiLabels[index].id, kNavUiLabels[index].chinese);
 			if (index == kNavArrowColorSetting)
 				swprintf_s(buf, 192, UiText(UiId::NavArrowColorRow,
-					L"[%d] %s [%s]  - / + 调节"), row + 1, name, NavArrowColorName(value));
+					L"[%d] %s [%s]"), row + 1, name, NavArrowColorName(value));
 			else if (index == kNavShapeSetting)
 				swprintf_s(buf, 192, L"[%d] %s [%s]", row + 1, name,
 					UiText(value ? UiId::NavMapShapeSquare : UiId::NavMapShapeDisc,
@@ -248,14 +248,15 @@ if (categoryRoot) {
 			else if (skeeto_nav::Maximum(index) == 1)
 				swprintf_s(buf, 192, L"[%d] %s %s", row + 1, name, onoff(value != 0));
 			else if (index == 9 && value == 0)
-				swprintf_s(buf, 192, UiText(UiId::NavAdjustAutoRow, L"[%d] %s [%s]  - / + 调节"), row + 1, name, UiText(UiId::LanguageAuto, L"自动"));
-			else if (index == kNavRefreshSetting)
-				swprintf_s(buf, 192, UiText(UiId::NavRefreshRow,
-					L"[%d] %s [%d]  - / + 调节"), row + 1, name, value);
+				swprintf_s(buf, 192, UiText(UiId::NavAdjustAutoRow, L"[%d] %s [%s]"), row + 1, name, UiText(UiId::LanguageAuto, L"自动"));
 			else
-				swprintf_s(buf, 192, UiText(UiId::NavRefreshRow, L"[%d] %s [%d]  - / + 调节"), row + 1, name, value);
-			line(52 + row * rh, (skeeto_nav::Maximum(index) != 1 || index == kNavArrowColorSetting) ? cAdjust
-				: (index == kNavShapeSetting || index == kNavStyleSetting || index == kNavItemStyleSetting) ? cText : col(value != 0), buf);
+				swprintf_s(buf, 192, UiText(UiId::NavRefreshRow, L"[%d] %s [%d]"), row + 1, name, value);
+			const bool choice = index == kNavArrowColorSetting || index == kNavShapeSetting
+				|| index == kNavStyleSetting || index == kNavItemStyleSetting;
+			const auto color = choice || skeeto_nav::Maximum(index) != 1
+				? MenuAdjustLabel(buf, _countof(buf), g_navMenuSel == index, cAdjust)
+				: col(value != 0);
+			line(52 + row * rh, color, buf);
 		} else if (g_menuPage == kMenuPageNavDisplay && g_menuSub == 1 && row == 3) {
 			line(52 + row * rh, skeeto_nav::Enabled() ? cText : cMuted,
 				UiText(UiId::NavEdit, L"[4] 编辑小地图位置"));

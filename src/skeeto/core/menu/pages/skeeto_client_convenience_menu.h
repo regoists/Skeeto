@@ -347,6 +347,7 @@ for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 		break;
 	case ForceCvarMenuAction::ResetFlashlightBrightness:
 		swprintf_s(buf, 192, UiText(item->labelId, item->label), (double)g_clientFlashlightBrightnessQ * 0.25);
+		rowColor = MenuAdjustLabel(buf, _countof(buf), false, cAdjust);
 		break;
 	case ForceCvarMenuAction::ToggleNoModelDecals:
 		toggle = true; enabled = g_optClientNoModelDecals;

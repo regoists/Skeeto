@@ -17,15 +17,15 @@ enum class SupplyScanMenuAction : unsigned char {
 struct SupplyScanMenuItem { UiId id; const wchar_t* text; SupplyScanMenuAction action; };
 inline constexpr SupplyScanMenuItem kSupplyScanMenuItems[] = {
 	{UiId::SupplyScanToggle, L"[1] 物资扫描 %s", SupplyScanMenuAction::Toggle},
-	{UiId::SupplyScanRadius, L"[2] 扫描半径 【%d】  - / + 调节", SupplyScanMenuAction::AdjustRadius},
-	{UiId::SupplyScanHold, L"[3] 描边持续 【%d 秒】  - / + 调节", SupplyScanMenuAction::AdjustHold},
+	{UiId::SupplyScanRadius, L"[2] 扫描半径 【%d】", SupplyScanMenuAction::AdjustRadius},
+	{UiId::SupplyScanHold, L"[3] 描边持续 【%d 秒】", SupplyScanMenuAction::AdjustHold},
 	{UiId::SupplyScanColorHealth, L"[4] 治疗物资 【%s】  - / + 调节", SupplyScanMenuAction::ColorHealth},
 	{UiId::SupplyScanColorAmmo, L"[5] 弹药与升级 【%s】  - / + 调节", SupplyScanMenuAction::ColorAmmo},
 	{UiId::SupplyScanColorThrow, L"[6] 投掷物 【%s】  - / + 调节", SupplyScanMenuAction::ColorThrow},
 	{UiId::SupplyScanColorWeapon, L"[7] 武器 【%s】  - / + 调节", SupplyScanMenuAction::ColorWeapon},
 	{UiId::SupplyScanSound, L"[8] 扫描音效 %s", SupplyScanMenuAction::ToggleSound},
 	{UiId::SupplyScanFx, L"[9] 扫描特效 %s", SupplyScanMenuAction::ToggleFx},
-	{UiId::SupplyScanLimit, L"[1] 最多保留 【%d】  - / + 调节", SupplyScanMenuAction::AdjustLimit},
+	{UiId::SupplyScanLimit, L"[1] 最多保留 【%d】", SupplyScanMenuAction::AdjustLimit},
 	{UiId::SupplyScanFilterEntry, L"[2] 物资过滤 【进入设置】", SupplyScanMenuAction::OpenFilter},
 	{UiId::SupplyScanHudEntry, L"[3] 扫描结果 HUD 【进入设置】", SupplyScanMenuAction::OpenHud},
 };
@@ -130,6 +130,7 @@ void SupplyScanMenuPaintBundle(Line line, Rule rule, Footer footerNav, PageNav p
 			if (!item) break;
 			const int index = g_menuSub * kMenuItemsPerPage + digit - 1;
 			COLORREF color = cText;
+			COLORREF swatch = CLR_INVALID;
 			buf[0] = 0;
 			switch (item->action) {
 			case SupplyScanMenuAction::Toggle:
@@ -138,15 +139,15 @@ void SupplyScanMenuPaintBundle(Line line, Rule rule, Footer footerNav, PageNav p
 				break;
 			case SupplyScanMenuAction::AdjustRadius:
 				swprintf_s(buf, 192, UiText(item->id, item->text), g_supplyScanRadius);
-				color = g_supplyScanSel == index ? cAdjust : RGB(180, 220, 255);
+				color = MenuAdjustLabel(buf, _countof(buf), g_supplyScanSel == index, cAdjust);
 				break;
 			case SupplyScanMenuAction::AdjustHold:
 				swprintf_s(buf, 192, UiText(item->id, item->text), g_supplyScanHoldSec);
-				color = g_supplyScanSel == index ? cAdjust : RGB(180, 220, 255);
+				color = MenuAdjustLabel(buf, _countof(buf), g_supplyScanSel == index, cAdjust);
 				break;
 			case SupplyScanMenuAction::AdjustLimit:
 				swprintf_s(buf, 192, UiText(item->id, item->text), g_supplyScanSlotLimit);
-				color = g_supplyScanSel == index ? cAdjust : RGB(180, 220, 255);
+				color = MenuAdjustLabel(buf, _countof(buf), g_supplyScanSel == index, cAdjust);
 				break;
 			case SupplyScanMenuAction::ColorHealth:
 			case SupplyScanMenuAction::ColorAmmo:
@@ -154,7 +155,8 @@ void SupplyScanMenuPaintBundle(Line line, Rule rule, Footer footerNav, PageNav p
 			case SupplyScanMenuAction::ColorWeapon: {
 				const int which = (int)item->action - (int)SupplyScanMenuAction::ColorHealth;
 				swprintf_s(buf, 192, UiText(item->id, item->text), AcidOutlineColorName(g_supplyScanColor[which]));
-				color = AcidOutlineColorRgb(g_supplyScanColor[which]);
+				swatch = AcidOutlineColorRgb(g_supplyScanColor[which]);
+				color = MenuAdjustLabel(buf, _countof(buf), g_supplyScanSel == index, cAdjust);
 				break;
 			}
 			case SupplyScanMenuAction::ToggleSound:
@@ -177,6 +179,11 @@ void SupplyScanMenuPaintBundle(Line line, Rule rule, Footer footerNav, PageNav p
 			}
 			MenuRenumberItem(buf, _countof(buf), digit);
 			line(y, color, buf);
+			if (swatch != CLR_INVALID && !g_menuLayoutDry) {
+				const int swatchX = MenuSx(14) + SurfTextW(buf) + MenuSx(8) - MenuSx(0);
+				const int size = MenuSy(y + lh - 5) - MenuSy(y);
+				SurfColorSwatch(swatchX, MenuSy(y) + 2, size, size, swatch);
+			}
 			y += lh;
 			if (item->action == SupplyScanMenuAction::Toggle)
 				y = SurfWrapDesign(y, cHint, UiText(UiId::SupplyScanToggleHint,

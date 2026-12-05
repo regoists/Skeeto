@@ -2,6 +2,11 @@
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "shared/skeeto_ui_text.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "clientux/listen/skeeto_listen_local.h"
+#include "clientux/listen/skeeto_listen_local_externs.h"
+#include "clientux/combat/skeeto_si_health.h"
+#include "clientux/combat/skeeto_hit_feedback.h"
+#include <climits>
 #include "settings/skeeto_cap_hud_settings.h"
 #include "hud/satellite/skeeto_satellite_hud_entity.h"
 #include "hud/satellite/skeeto_satellite_hud_paint.h"
@@ -1408,7 +1413,6 @@ static void WitchHpHudSample(DWORD now) {
 	}
 	if (g_witchHpNextSampleAt && (LONG)(now - g_witchHpNextSampleAt) < 0) return;
 	g_witchHpNextSampleAt = now + 250u;
-	if (g_offCheckpointDamageToWitch < 0) return;
 
 	if (g_witchHpSpawnPending.exchange(false, std::memory_order_relaxed))
 		WitchHpCaptureBaseline();
@@ -1419,6 +1423,17 @@ static void WitchHpHudSample(DWORD now) {
 		g_witchHpBaseValid = false; // next fight re-baselines on spawn or first sample
 		return;
 	}
+	if (ListenIsHost() && g_ckptWitchCachedId > 0) {
+		int health = 0, maximum = 0;
+		if (ListenReadWitchHealth(g_ckptWitchCachedId, &health, &maximum)) {
+			const bool changed = health < maximum && (health != g_witchHpRemain || maximum != g_witchHpMax);
+			g_witchHpRemain = health;
+			g_witchHpMax = maximum;
+			if (changed) g_witchHpLastActiveAt = now;
+			return;
+		}
+	}
+	if (g_offCheckpointDamageToWitch < 0) return;
 	if (!g_witchHpBaseValid) WitchHpCaptureBaseline();
 	if (!g_witchHpBaseValid) return;
 
@@ -1553,6 +1568,62 @@ static DWORD g_bossDmgRowsUntil = 0;
 static std::atomic<DWORD> g_bossDmgTankKillAt{0};
 static std::atomic<DWORD> g_bossDmgWitchKillAt{0};
 static std::atomic<DWORD> g_bossDmgRoundStartAt{0};
+static std::atomic<int> g_listenBossKilled[2]{};
+struct ListenBossDmg {
+	int boss;
+	bool tank;
+	unsigned epoch;
+	bool complete;
+	struct Contribution { int userId; int damage; } rows[32];
+};
+static ListenBossDmg g_listenBossDmg[8]{}; // Paint only
+
+static ListenBossDmg* FindListenBoss(bool tank, int boss) {
+	if (boss <= 0) return nullptr;
+	const unsigned epoch = g_feedbackQueueEpoch.load(std::memory_order_relaxed);
+	for (auto& record : g_listenBossDmg) {
+		if (record.epoch == epoch && record.boss == boss && record.tank == tank) return &record;
+	}
+	return nullptr;
+}
+
+void BossDmgBoardListenInvalidate() {
+	for (auto& record : g_listenBossDmg) record = {};
+}
+
+void BossDmgBoardListenSpawn(bool tank, int boss) {
+	if (!BossDmgBoardListenWanted()) return;
+	if (auto* record = FindListenBoss(tank, boss)) {
+		*record = {boss, tank, record->epoch, true, {}};
+		return;
+	}
+	const unsigned epoch = g_feedbackQueueEpoch.load(std::memory_order_relaxed);
+	for (auto& record : g_listenBossDmg) {
+		if (!record.boss || record.epoch != epoch) {
+			record = {boss, tank, epoch, true, {}};
+			return;
+		}
+	}
+}
+
+void BossDmgBoardListenDamage(bool tank, int boss, int attacker, int attackerUserId, int damage) {
+	auto* record = FindListenBoss(tank, boss);
+	if (!record || !record->complete) return;
+	int team = 0;
+	if (attacker <= 0 || !EntRead(EntGet(attacker), g_offTeam, &team)) {
+		record->complete = false;
+		return;
+	}
+	if (team != 2) return;
+	for (auto& row : record->rows) {
+		if (!row.userId || row.userId == attackerUserId) {
+			row.userId = attackerUserId;
+			row.damage += (std::min)(damage, INT_MAX - row.damage);
+			return;
+		}
+	}
+	record->complete = false;
+}
 
 void BossDmgBoardResetPos() {
 	g_bossDmgBoardHudAlign = 1;
@@ -1582,6 +1653,8 @@ void BossDmgBoardClear() {
 	g_bossDmgTankKillAt.store(0, std::memory_order_relaxed);
 	g_bossDmgWitchKillAt.store(0, std::memory_order_relaxed);
 	g_bossDmgRoundStartAt.store(0, std::memory_order_relaxed);
+	for (auto& token : g_listenBossKilled) token.store(0, std::memory_order_relaxed);
+	BossDmgBoardListenInvalidate();
 }
 
 static DWORD BossDmgStamp() {
@@ -1593,14 +1666,20 @@ static bool BossDmgTrackingWanted() {
 	return g_optBossDmgBoardHud || g_optWorldTankKill || g_optWorldWitchKill;
 }
 
-void BossDmgBoardOnTankKilled() {
-	if (g_optBossDmgBoardHud || g_optWorldTankKill)
+bool BossDmgBoardListenWanted() { return BossDmgTrackingWanted(); }
+
+void BossDmgBoardOnTankKilled(int userId) {
+	if (g_optBossDmgBoardHud || g_optWorldTankKill) {
+		if (userId > 0 && ListenIsHost()) g_listenBossKilled[0].store(userId, std::memory_order_relaxed);
 		g_bossDmgTankKillAt.store(BossDmgStamp(), std::memory_order_relaxed);
+	}
 }
 
-void BossDmgBoardOnWitchKilled() {
-	if (g_optBossDmgBoardHud || g_optWorldWitchKill)
+void BossDmgBoardOnWitchKilled(int entity) {
+	if (g_optBossDmgBoardHud || g_optWorldWitchKill) {
+		if (entity > 0 && ListenIsHost()) g_listenBossKilled[1].store(entity, std::memory_order_relaxed);
 		g_bossDmgWitchKillAt.store(BossDmgStamp(), std::memory_order_relaxed);
+	}
 }
 
 void BossDmgBoardOnRoundStart() {
@@ -1642,7 +1721,7 @@ static void BossDmgCaptureBaseline() {
 
 // Deltas since the last baseline for the boss that just died, then prev = current.
 // Returns the highest-damage survivor ent (0 if none); optionally fills the board HUD.
-static int BossDmgBuildBoard(bool tank, DWORD now, bool fillBoard) {
+static int BossDmgBuildBoard(bool tank, DWORD now, bool fillBoard, ListenBossDmg* server) {
 	BossDmgRow all[32]{};
 	int total = 0;
 	const int local = EngLocal();
@@ -1659,13 +1738,20 @@ static int BossDmgBuildBoard(bool tank, DWORD now, bool fillBoard) {
 			if (tank) prev.witch = witchDmg; else prev.tank = tankDmg;
 		}
 		if (tank) prev.tank = cur; else prev.witch = cur;
-		if (delta <= 0) continue;
+		int damage = delta;
+		if (server && server->complete) {
+			damage = 0;
+			for (const auto& item : server->rows) {
+				if (item.userId == uid) { damage = item.damage; break; }
+			}
+		}
+		if (damage <= 0) continue;
 		BossDmgRow& row = all[total++];
 		row.ent = ent;
 		NewHudPlayerName(ent, row.name, (int)_countof(row.name));
 		if (!row.name[0])
 			wcsncpy_s(row.name, UiText(UiId::TankTargetHudFallbackName, L"队友"), _TRUNCATE);
-		row.damage = delta;
+		row.damage = damage;
 		row.local = ent == local;
 	}
 	g_bossDmgBaseValid = true;
@@ -1704,7 +1790,7 @@ void BossDmgBoardPump(DWORD now) {
 		if (g_bossDmgBaseValid || g_bossDmgRowCount) BossDmgBoardClear();
 		return;
 	}
-	if (g_offTeam < 0 || (g_offCheckpointDamageToTank < 0 && g_offCheckpointDamageToWitch < 0)) return;
+	if (g_offTeam < 0 || (!ListenIsHost() && g_offCheckpointDamageToTank < 0 && g_offCheckpointDamageToWitch < 0)) return;
 	if (g_bossDmgRoundStartAt.exchange(0, std::memory_order_relaxed)) {
 		// round_start: totals restart; wait briefly for the new round's entities.
 		g_bossDmgBaseValid = false;
@@ -1735,7 +1821,11 @@ void BossDmgBoardPump(DWORD now) {
 		const bool wantBoard = g_optBossDmgBoardHud;
 		const bool wantTrophy = tank ? g_optWorldTankKill : g_optWorldWitchKill;
 		if (!wantBoard && !wantTrophy) continue;
-		const int topEnt = BossDmgBuildBoard(tank, now, wantBoard);
+		const int token = g_listenBossKilled[pass].exchange(0, std::memory_order_relaxed);
+		auto* exact = ListenIsHost() ? FindListenBoss(tank, token) : nullptr;
+		const bool haveDamage = exact && exact->complete && exact->rows[0].userId;
+		const int topEnt = BossDmgBuildBoard(tank, now, wantBoard, haveDamage ? exact : nullptr);
+		if (exact) *exact = {};
 		if (wantTrophy) {
 			if (topEnt >= 0)
 				WorldNoticeBossDmgApplyTrophy(tank, topEnt);

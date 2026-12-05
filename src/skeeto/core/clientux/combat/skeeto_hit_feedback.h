@@ -23,7 +23,9 @@ void HitFeedbackResetStyleStreaks();
 
 // Still called from bus SI HP / checkpoint / FF paint paths until combat TU split.
 void HitFeedbackSetHeadHitEnabled(bool enabled);
-void HitFeedbackSiHit(float wx, float wy, float wz, int gunVictim = 0);
+bool HitFeedbackBossActiveAttack(DWORD now);
+void HitFeedbackListenHit(bool witch, int hitgroup, const float* point);
+void HitFeedbackSiHit(float wx, float wy, float wz, int gunVictim = 0, int serverHitgroup = -1);
 void HitFeedbackCi(const char* kind, bool throttle, bool meleeKill, bool ignoreHitModeGate = false,
 	float wx = 0.f, float wy = 0.f, float wz = 0.f);
 void HitFeedbackFf(int dmg, float wx, float wy, float wz);

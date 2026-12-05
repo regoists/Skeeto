@@ -35,15 +35,15 @@ inline constexpr FpbMenuItem kFpbMenuItems[] = {
 inline constexpr FpbMenuItem kFpbDynamicMenuItems[] = {
 	{UiId::FpbDynamic, L"[1] 动态身体定位 %s", FpbMenuAction::DynamicToggle},
 	{UiId::FpbFollowYaw, L"[2] 胸肩朝向跟随视角 %s", FpbMenuAction::FollowYaw},
-	{UiId::FpbFallbackEye, L"[3] 眼位失效回退高度 【%.1f】  - / +", FpbMenuAction::FallbackEye},
-	{UiId::FpbYawTrim, L"[4] 手动朝向补偿 【%.1f】度  - / +", FpbMenuAction::YawTrim},
+	{UiId::FpbFallbackEye, L"[3] 眼位失效回退高度 【%.1f】", FpbMenuAction::FallbackEye},
+	{UiId::FpbYawTrim, L"[4] 手动朝向补偿 【%.1f】度", FpbMenuAction::YawTrim},
 	{UiId::FpbBindModel, L"[5] 绑定当前 XYZ/朝向到本 MOD", FpbMenuAction::BindModel},
 	{UiId::FpbEraseModel, L"[6] 重置当前 MOD 独立校准", FpbMenuAction::EraseModel},
 };
 inline constexpr FpbMenuItem kFpbPosMenuItems[] = {
-	{UiId::FpbForward, L"[1] 前后偏移 【%.1f】  - / +", FpbMenuAction::Forward},
-	{UiId::FpbRight, L"[2] 左右偏移 【%.1f】  - / +", FpbMenuAction::Right},
-	{UiId::FpbUp, L"[3] 高度偏移 【%.1f】  - / +", FpbMenuAction::Up},
+	{UiId::FpbForward, L"[1] 前后偏移 【%.1f】", FpbMenuAction::Forward},
+	{UiId::FpbRight, L"[2] 左右偏移 【%.1f】", FpbMenuAction::Right},
+	{UiId::FpbUp, L"[3] 高度偏移 【%.1f】", FpbMenuAction::Up},
 	{UiId::FpbStep, L"[4] 调节步长 【%.1f】", FpbMenuAction::Step},
 	{UiId::FpbResetPos, L"[5] 重置模型位置", FpbMenuAction::ResetPos},
 };
@@ -158,11 +158,11 @@ void FpbMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF
 			break;
 		case FpbMenuAction::FallbackEye:
 			swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.fallbackEyeHeight);
-			color = g_fpbDynAdjustSel == 0 ? cAdjust : RGB(180, 220, 255);
+			color = MenuAdjustLabel(buf, _countof(buf), g_fpbDynAdjustSel == 0, cAdjust);
 			break;
 		case FpbMenuAction::YawTrim:
 			swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.yawTrim);
-			color = g_fpbDynAdjustSel == 1 ? cAdjust : RGB(180, 220, 255);
+			color = MenuAdjustLabel(buf, _countof(buf), g_fpbDynAdjustSel == 1, cAdjust);
 			break;
 		case FpbMenuAction::BindModel:
 		case FpbMenuAction::EraseModel:
@@ -170,15 +170,15 @@ void FpbMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF
 			break;
 		case FpbMenuAction::Forward:
 			swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.forward);
-			color = g_fpbAdjustSel == 0 ? cAdjust : RGB(180, 220, 255);
+			color = MenuAdjustLabel(buf, _countof(buf), g_fpbAdjustSel == 0, cAdjust);
 			break;
 		case FpbMenuAction::Right:
 			swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.right);
-			color = g_fpbAdjustSel == 1 ? cAdjust : RGB(180, 220, 255);
+			color = MenuAdjustLabel(buf, _countof(buf), g_fpbAdjustSel == 1, cAdjust);
 			break;
 		case FpbMenuAction::Up:
 			swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.up);
-			color = g_fpbAdjustSel == 2 ? cAdjust : RGB(180, 220, 255);
+			color = MenuAdjustLabel(buf, _countof(buf), g_fpbAdjustSel == 2, cAdjust);
 			break;
 		case FpbMenuAction::Step:
 			swprintf_s(buf, 192, UiText(item->id, item->text), g_fpb.step);

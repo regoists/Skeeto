@@ -616,7 +616,7 @@ void GameEventsHandle(void* ev) {
 		GameEventsLocalPlayOnWitchKilled(ev);
 		WitchHpHudNoteKilled();
 		KillFeedOnWitchKilled(ev);
-		BossDmgBoardOnWitchKilled(); // atomic stamp; Paint reads checkpoint totals
+		BossDmgBoardOnWitchKilled(EvInt(ev, "witchid", 0));
 		g_ckptWitchCachedId = 0;
 	}
 	else if (!strcmp(n, "round_start")) {
@@ -761,7 +761,7 @@ void GameEventsHandle(void* ev) {
 			const int victim = EngPlayerForUserID(EvInt(ev, "userid"));
 			if (victim > 0) DamageKillHudOnKill(DamageKillTier::Boss, victim, nullptr, false);
 		}
-		BossDmgBoardOnTankKilled(); // atomic stamp; Paint reads checkpoint totals
+		BossDmgBoardOnTankKilled(EvInt(ev, "userid", 0));
 		// AI Tank often fires both player_death(Tank) and tank_killed. Credit once
 		// per userid in a 3s window; do not wait 1s in Paint.
 		if (g_optElim && (g_elimTankMode == 1 || IsLocalAttacker(ev))
@@ -828,6 +828,39 @@ struct SkeetoEventListener {
 	virtual int GetEventDebugID() { return 42; }
 };
 static SkeetoEventListener g_pod;
+
+struct ListenDamageEventListener final : SkeetoEventListener {
+	void FireGameEvent(void* event) override {
+		const char* name = EvName(event);
+		if (!name) return;
+		if (!strcmp(name, "tank_spawn")) EnqueueListenBossSpawn(event, true);
+		else if (!strcmp(name, "witch_spawn")) EnqueueListenBossSpawn(event, false);
+		else EnqueueListenDamageEvent(event, !strcmp(name, "infected_hurt"));
+	}
+};
+static ListenDamageEventListener g_listenDamagePod;
+
+void GameEventsSyncListenDamage() {
+	static bool attempted = false;
+	static unsigned boundEpoch = 0;
+	if (!g_events) return;
+	const bool wanted = ListenDamageWanted();
+	const unsigned epoch = g_feedbackQueueEpoch.load(std::memory_order_relaxed);
+	if (attempted == wanted && (!wanted || boundEpoch == epoch)) return;
+	auto remove = (RemoveListenerFn)VGet(g_events, 5);
+	if (!remove || !IsExec((void*)remove)) return;
+	if (attempted) remove(g_events, &g_listenDamagePod);
+	attempted = wanted;
+	boundEpoch = epoch;
+	if (!wanted) return;
+	auto add = (AddListenerFn)VGet(g_events, 3);
+	if (!add || !IsExec((void*)add)) return;
+	// SERVER listeners receive the original event before network encoding.
+	add(g_events, &g_listenDamagePod, "player_hurt", true);
+	add(g_events, &g_listenDamagePod, "infected_hurt", true);
+	add(g_events, &g_listenDamagePod, "tank_spawn", true);
+	add(g_events, &g_listenDamagePod, "witch_spawn", true);
+}
 
 static bool GameEventsAddListener(const char* name) {
 	if (!g_events) return false;

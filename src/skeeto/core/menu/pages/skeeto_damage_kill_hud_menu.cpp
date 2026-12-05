@@ -19,6 +19,7 @@ bool DamageKillHudMenuKey(int digit) {
         DamageKillHudReset();
         break;
     case DamageKillHudAction::Mode:
+    case DamageKillHudAction::CounterMode:
         return MenuSelectChoice(digit);
     case DamageKillHudAction::Counter:
         g_damageKillHud.counter = !g_damageKillHud.counter;
@@ -27,6 +28,7 @@ bool DamageKillHudMenuKey(int digit) {
         g_damageKillHud.rings = !g_damageKillHud.rings;
         break;
     }
+    DamageKillHudSyncCounterSettings();
     SaveSettings();
     EngClientCmd("play buttons/button14");
     return true;
@@ -35,12 +37,20 @@ bool DamageKillHudMenuKey(int digit) {
 bool DamageKillHudMenuAdjust(int dir) {
     if (g_menuPage != kMenuPageDamageKillHud) return false;
     const auto* item = SinglePageMenuItemAt(kDamageKillHudMenuItems, g_menuSub, MenuChoiceDigit());
-    if (item && item->action == DamageKillHudAction::Mode) {
+    if (!item) return true;
+    if (item->action == DamageKillHudAction::Mode) {
         g_damageKillHud.mode = static_cast<DamageKillPopupMode>(MenuCycleWrap(static_cast<int>(g_damageKillHud.mode),
             0, static_cast<int>(DamageKillPopupMode::Count) - 1, dir));
         DamageKillHudReset();
-        SaveSettings();
-        EngClientCmd("play buttons/button14");
+    } else if (item->action == DamageKillHudAction::CounterMode) {
+        g_damageKillHud.counterMode = static_cast<DamageKillCounterMode>(MenuCycleWrap(
+            static_cast<int>(g_damageKillHud.counterMode), 0,
+            static_cast<int>(DamageKillCounterMode::Count) - 1, dir));
+        DamageKillHudSyncCounterSettings();
+    } else {
+        return true;
     }
+    SaveSettings();
+    EngClientCmd("play buttons/button14");
     return true;
 }

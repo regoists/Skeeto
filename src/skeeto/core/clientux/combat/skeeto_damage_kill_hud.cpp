@@ -6,8 +6,14 @@
 #include "bus/skeeto_host.h"
 #include "chapstats/skeeto_checkpoint_stats.h"
 #include "clientux/system/skeeto_netvars.h"
+#include "clientux/listen/skeeto_listen_local.h"
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
 #include "settings/skeeto_settings_registry.h"
+#include "shared/skeeto_runtime.h"
+
+#include <atomic>
+#include <climits>
+#include <cerrno>
 
 #include <algorithm>
 #include <cmath>
@@ -29,6 +35,7 @@ constexpr const char* kSkullMaterial = "skeeto/gvhbox_damage_kills/skulls";
 constexpr DWORD kComboMs = 2000;
 constexpr DWORD kDamageMs = 780;
 constexpr DWORD kCommonImpactHoldMs = 120;
+constexpr DWORD kDamageMergeMs = 60;
 constexpr DWORD kKillMs = 1150;
 constexpr DWORD kRingMs = 1250;
 constexpr DWORD kEmptyRingMs = 850;
@@ -45,6 +52,8 @@ struct Popup {
     COLORREF color = 0;
     PopKind kind = PopKind::Damage;
     bool punch = false;
+    bool estimated = false;
+    bool lethal = false;
 };
 struct Kill {
     float point[3]{};
@@ -82,9 +91,39 @@ PaintState g_paint;
 const DWORD kMaxEventAge = 350;
 SRWLOCK g_inboxLock = SRWLOCK_INIT;
 Kill g_inbox[kMaxPops]{};
+Kill g_recentCounts[8]{};
+unsigned g_nextCount = 0;
 unsigned g_inboxCount = 0;
 unsigned g_generation = 0;
 unsigned g_paintGeneration = 0;
+
+// Session counters follow the chapter lifecycle, independently of popup resets.
+std::atomic<int> g_sessionKills[3]{};
+std::atomic<int> g_savedKills[3]{};
+std::atomic<bool> g_saveRequested{false};
+std::atomic<bool> g_persistentWanted{false};
+std::atomic<bool> g_loadRequested{false};
+std::atomic<bool> g_counterDirty{false};
+bool g_counterLoaded = false; // worker only
+
+void ClearSessionKills() {
+    for (auto& count : g_sessionKills) count.store(0, std::memory_order_relaxed);
+}
+
+void IncrementKill(std::atomic<int>& count, int add = 1) {
+    int previous = count.load(std::memory_order_relaxed);
+    while (!count.compare_exchange_weak(previous, previous + (std::min)(INT_MAX - previous, add),
+        std::memory_order_relaxed)) {}
+}
+
+void CollectKill(unsigned tier) {
+    if (g_damageKillHud.counterMode == DamageKillCounterMode::Persistent) {
+        IncrementKill(g_savedKills[tier]);
+        g_counterDirty.store(true, std::memory_order_release);
+    } else {
+        IncrementKill(g_sessionKills[tier]);
+    }
+}
 
 void SyncReset() {
     AcquireSRWLockShared(&g_inboxLock);
@@ -109,16 +148,23 @@ void Push(const Popup& pop) {
     g_paint.pops[g_paint.count++] = pop;
 }
 
-void AddDamage(int entity, const float* point, int value, bool headshot, DWORD now, PopKind kind) {
+void AddDamage(int entity, const float* point, int value, bool headshot, DWORD now, PopKind kind, bool estimated = false) {
     for (int i = g_paint.count - 1; i >= 0; --i) {
         Popup& p = g_paint.pops[i];
-        if (entity > 0 && p.kind == kind && p.entity == entity && now - p.at <= 60u) {
-            p.value = (std::min)(99999, p.value + value);
+        if (entity > 0 && p.kind == kind && p.entity == entity && now - p.at <= kDamageMergeMs) {
+            if (!estimated && p.estimated) {
+                p.value = value;
+                p.color = kWhite;
+                p.punch = false;
+                p.estimated = false;
+            } else {
+                p.value = (std::min)(99999, p.value + value);
+            }
             if (headshot) { p.color = kRed; p.punch = true; }
             return;
         }
     }
-    Push({{point[0], point[1], point[2]}, now, entity, value, headshot ? kRed : kWhite, kind, headshot});
+    Push({{point[0], point[1], point[2]}, now, entity, value, headshot ? kRed : kWhite, kind, headshot, estimated});
 }
 
 void SetRing(int entity, const float* point, int step, DWORD now) {
@@ -182,6 +228,7 @@ void ApplyKill(const Kill& k, DWORD now) {
 
     float point[3]{};
     bool havePoint = ReadKillPoint(k, point);
+    bool haveLethalDamage = false;
     for (int i = 0; i < g_paint.count; ++i) {
         Popup& p = g_paint.pops[i];
         if (p.kind == PopKind::Combo && p.color == kTierColors[tier] && g_damageKillHud.mode != DamageKillPopupMode::Skulls)
@@ -191,9 +238,16 @@ void ApplyKill(const Kill& k, DWORD now) {
             memcpy(point, p.point, sizeof(point));
             havePoint = true;
         }
-        if (p.kind == PopKind::CommonDamage)
-            p.at = now - kDamageMs - kCommonImpactHoldMs;
-        else if (p.kind == PopKind::Damage && k.headshot) {
+        if (p.kind == PopKind::CommonDamage && k.tier == DamageKillTier::Common
+            && g_damageKillHud.mode == DamageKillPopupMode::All && now - p.at <= kDamageMergeMs) {
+            p.lethal = true;
+            haveLethalDamage = true;
+            if (p.estimated && k.headshot) {
+                p.value = EstimateCommonDamage(true);
+                p.color = kRed;
+                p.punch = true;
+            }
+        } else if (p.kind == PopKind::Damage && k.headshot) {
             p.color = kRed;
             p.punch = true;
         }
@@ -208,6 +262,12 @@ void ApplyKill(const Kill& k, DWORD now) {
         }
     }
     if (!havePoint) return;
+    if (k.tier == DamageKillTier::Common && !haveLethalDamage && g_damageKillHud.mode == DamageKillPopupMode::All) {
+        // Death can arrive before the hit consumer or after the client entity disappears.
+        // Keep one provisional number during the existing CI display delay.
+        Push({{point[0], point[1], point[2]}, now, k.entity, EstimateCommonDamage(k.headshot),
+              k.headshot ? kRed : kWhite, PopKind::CommonDamage, k.headshot, true, true});
+    }
     Push({{point[0], point[1], point[2]}, k.at, k.entity, combo.count, kTierColors[tier], PopKind::Combo,
           k.tier != DamageKillTier::Common});
     if (k.tier != DamageKillTier::Common && g_damageKillHud.rings) SetRing(k.entity, point, 0, k.at);
@@ -294,7 +354,8 @@ void GroupKills(const int (&raw)[kCkptZkN], int (&out)[3]) {
 }
 
 void UpdateCounter(DWORD now) {
-    if (!g_paint.nextRead || static_cast<LONG>(now - g_paint.nextRead) >= 0) {
+    const auto mode = g_damageKillHud.counterMode;
+    if (mode == DamageKillCounterMode::Campaign && (!g_paint.nextRead || static_cast<LONG>(now - g_paint.nextRead) >= 0)) {
         g_paint.nextRead = now + 100u;
         int raw[kCkptZkN]{};
         const int local = EngLocal();
@@ -319,7 +380,14 @@ void UpdateCounter(DWORD now) {
         // The event stream and the checkpoint may describe the same kill.
         const int eventDelta = g_paint.eventKills[i] - g_paint.startEvents[i];
         const int live = (std::max)(eventDelta, checkpointDelta);
-        const int total = (std::max)(g_paint.mission[i], g_paint.startTotals[i] + live);
+        int total = 0;
+        if (mode == DamageKillCounterMode::Campaign) {
+            total = (std::max)(g_paint.mission[i], g_paint.startTotals[i] + live);
+        } else if (mode == DamageKillCounterMode::Persistent) {
+            total = g_savedKills[i].load(std::memory_order_relaxed);
+        } else {
+            total = g_sessionKills[i].load(std::memory_order_relaxed);
+        }
         if (total != g_paint.totals[i]) {
             g_paint.pulse[i] = total > g_paint.totals[i] ? now : 0;
             g_paint.totals[i] = total;
@@ -360,8 +428,9 @@ void PaintCounter(DWORD now, int glyphs, int sw, int sh) {
 }
 
 void Save(FILE* f) {
-    fprintf(f, "script_damage_kills=%d\nscript_damage_kills_mode=%d\nscript_damage_kills_counter=%d\nscript_damage_kills_rings=%d\n",
-        g_damageKillHud.enabled, static_cast<int>(g_damageKillHud.mode), g_damageKillHud.counter, g_damageKillHud.rings);
+    fprintf(f, "script_damage_kills=%d\nscript_damage_kills_mode=%d\nscript_damage_kills_counter=%d\nscript_damage_kills_rings=%d\nscript_damage_kills_counter_mode=%d\n",
+        g_damageKillHud.enabled, static_cast<int>(g_damageKillHud.mode), g_damageKillHud.counter, g_damageKillHud.rings,
+        static_cast<int>(g_damageKillHud.counterMode));
 }
 
 void Load(const char* key, const char* value) {
@@ -372,6 +441,8 @@ void Load(const char* key, const char* value) {
         g_damageKillHud.mode = static_cast<DamageKillPopupMode>(v);
     else if (!strcmp(key, "script_damage_kills_counter")) g_damageKillHud.counter = v != 0;
     else if (!strcmp(key, "script_damage_kills_rings")) g_damageKillHud.rings = v != 0;
+    else if (!strcmp(key, "script_damage_kills_counter_mode") && v >= 0 && v < static_cast<int>(DamageKillCounterMode::Count))
+        g_damageKillHud.counterMode = static_cast<DamageKillCounterMode>(v);
 }
 
 struct SettingsRegistration {
@@ -382,8 +453,81 @@ struct SettingsRegistration {
 void DamageKillHudReset() {
     AcquireSRWLockExclusive(&g_inboxLock);
     g_inboxCount = 0;
+    for (auto& death : g_recentCounts) death = {};
+    g_nextCount = 0;
     ++g_generation;
     ReleaseSRWLockExclusive(&g_inboxLock);
+}
+
+void DamageKillHudOnChapter(bool sameMap) {
+    const auto mode = g_damageKillHud.counterMode;
+    if (mode == DamageKillCounterMode::ChapterWipe || (mode == DamageKillCounterMode::Chapter && !sameMap))
+        ClearSessionKills();
+    if (mode == DamageKillCounterMode::Persistent)
+        g_saveRequested.store(true, std::memory_order_release);
+}
+
+void DamageKillHudOnMissionLost() {
+    if (g_damageKillHud.counterMode == DamageKillCounterMode::ChapterWipe)
+        ClearSessionKills();
+}
+
+void DamageKillHudOnDisconnect() {
+    ClearSessionKills();
+    DamageKillHudReset();
+}
+
+void DamageKillHudSyncCounterSettings() {
+    const bool enabled = DamageKillHudWanted() && g_damageKillHud.counter
+        && g_damageKillHud.counterMode == DamageKillCounterMode::Persistent;
+    const bool was = g_persistentWanted.exchange(enabled, std::memory_order_acq_rel);
+    if (enabled && !was) g_loadRequested.store(true, std::memory_order_release);
+    if (!enabled && was) g_saveRequested.store(true, std::memory_order_release);
+}
+
+void DamageKillHudCounterWorker(bool flush) {
+    const bool load = g_loadRequested.exchange(false, std::memory_order_acq_rel);
+    const bool save = g_saveRequested.exchange(false, std::memory_order_acq_rel) || flush;
+    const bool dirty = g_counterDirty.load(std::memory_order_acquire);
+    if (!(load && !g_counterLoaded) && !(save && dirty)) return;
+
+    char dir[MAX_PATH]{};
+    SkeetoGameRoot(dir, sizeof(dir));
+    if (!dir[0]) return;
+    char path[MAX_PATH]{}, temp[MAX_PATH]{};
+    if (sprintf_s(path, "%s\\skeeto_3d_kill_stats.dat", dir) < 0
+        || sprintf_s(temp, "%s.tmp", path) < 0) return;
+
+    if (!g_counterLoaded) {
+        FILE* file = nullptr;
+        const errno_t status = fopen_s(&file, path, "r");
+        if (status == ENOENT) {
+            g_counterLoaded = true;
+        } else if (!status) {
+            long long counts[3]{};
+            const bool valid = fscanf_s(file, "version=1\nci=%lld\nsi=%lld\nboss=%lld",
+                &counts[0], &counts[1], &counts[2]) == 3;
+            fclose(file);
+            if (!valid) return;
+            for (unsigned i = 0; i < 3; ++i)
+                IncrementKill(g_savedKills[i], static_cast<int>(std::clamp(counts[i], 0LL, static_cast<long long>(INT_MAX))));
+            g_counterLoaded = true;
+        } else {
+            return;
+        }
+    }
+
+    if (!save || !g_counterDirty.exchange(false, std::memory_order_acq_rel)) return;
+    FILE* file = nullptr;
+    if (!fopen_s(&file, temp, "w")) {
+        const bool written = fprintf(file, "version=1\nci=%d\nsi=%d\nboss=%d\n",
+            g_savedKills[0].load(std::memory_order_relaxed), g_savedKills[1].load(std::memory_order_relaxed),
+            g_savedKills[2].load(std::memory_order_relaxed)) > 0;
+        const bool closed = fclose(file) == 0;
+        if (written && closed && MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return;
+        DeleteFileA(temp);
+    }
+    g_counterDirty.store(true, std::memory_order_release);
 }
 
 void DamageKillHudResetDefaults() {
@@ -409,25 +553,50 @@ void DamageKillHudOnSpecialHeadImpact(int entity) {
 void DamageKillHudOnCommonImpact(int entity, const float* point, bool headshot) {
     if (!DamageKillHudNeedsCommonImpact() || !HasPoint(point)) return;
     SyncReset();
-    for (const Kill& k : g_paint.recentKills)
-        if (k.entity == entity && GetTickCount() - k.at < 100u) return;
-    AddDamage(entity, point, EstimateCommonDamage(headshot), headshot, GetTickCount(), PopKind::CommonDamage);
+    const DWORD now = GetTickCount();
+    for (const Kill& kill : g_paint.recentKills)
+        if (kill.entity == entity && kill.tier == DamageKillTier::Common && now - kill.at < kCommonImpactHoldMs) return;
+    AddDamage(entity, point, EstimateCommonDamage(headshot), headshot, now, PopKind::CommonDamage, true);
 }
 
-void DamageKillHudOnSpecialDamage(int entity, void* target, const float* point, int damage, int remainingHp, bool witch) {
+bool DamageKillHudOnCommonDamage(int entity, const float* point, int damage, bool headshot) {
+    if (!DamageKillHudNeedsCommonImpact()) return false;
+    SyncReset();
+    const DWORD now = GetTickCount();
+    for (int i = g_paint.count - 1; i >= 0; --i) {
+        Popup& p = g_paint.pops[i];
+        if (p.entity != entity || p.kind != PopKind::CommonDamage || !p.lethal || now - p.at > kCommonImpactHoldMs)
+            continue;
+        p.value = p.estimated ? damage : (std::min)(99999, p.value + damage);
+        const bool critical = headshot || (!p.estimated && p.punch);
+        p.estimated = false;
+        p.color = critical ? kRed : kWhite;
+        p.punch = critical;
+        return true;
+    }
+    if (!HasPoint(point)) return false;
+    AddDamage(entity, point, damage, headshot, now, PopKind::CommonDamage);
+    return true;
+}
+
+void DamageKillHudOnSpecialDamage(int entity, void* target, const float* point, int damage, int remainingHp, bool witch, int serverHitgroup) {
     if (!DamageKillHudNeedsSpecialDamage() || !HasPoint(point)) return;
     SyncReset();
     const DWORD now = GetTickCount();
     if (g_damageKillHud.mode == DamageKillPopupMode::All) {
-        const bool headshot = entity > 0 && g_paint.headImpactEntity == entity && now - g_paint.headImpactAt <= 80u;
+        const bool headshot = serverHitgroup >= 0 ? serverHitgroup == 1
+            : entity > 0 && g_paint.headImpactEntity == entity && now - g_paint.headImpactAt <= 80u;
         AddDamage(entity, point, damage, headshot, now, PopKind::Damage);
         if (headshot) g_paint.headImpactEntity = 0;
     }
     if (!g_damageKillHud.rings || !target) return;
-    if (remainingHp < 0 && !EntRead(target, witch ? g_offHealthCommon : g_offHealth, &remainingHp)) return;
     int maxHp = 0;
-    if (witch) maxHp = CvarGetIntRange("z_witch_health", 1, 100000, 1000);
-    else EntRead(target, g_offMaxHealth, &maxHp);
+    const bool serverWitchHp = witch && serverHitgroup >= 0 && ListenReadWitchHealth(entity, &remainingHp, &maxHp);
+    if (!serverWitchHp) {
+        if (remainingHp < 0 && !EntRead(target, witch ? g_offHealthCommon : g_offHealth, &remainingHp)) return;
+        if (witch) maxHp = CvarGetIntRange("z_witch_health", 1, 100000, 1000);
+        else EntRead(target, g_offMaxHealth, &maxHp);
+    }
     if (remainingHp >= 0 && maxHp > 0) {
         const int step = remainingHp == 0 ? 0 : std::clamp(static_cast<int>(20.f * remainingHp / maxHp + .5f), 1, 20);
         SetRing(entity, point, step, now);
@@ -440,6 +609,20 @@ void DamageKillHudOnKill(DamageKillTier tier, int entity, const float* point, bo
     Kill k{{}, GetTickCount(), entity, tier, headshot, witch};
     if (HasPoint(point)) memcpy(k.point, point, sizeof(k.point));
     AcquireSRWLockExclusive(&g_inboxLock);
+    if (g_damageKillHud.counter && g_damageKillHud.counterMode != DamageKillCounterMode::Campaign) {
+        bool duplicate = false;
+        if (entity > 0) {
+            for (const Kill& previous : g_recentCounts) {
+                if (previous.entity == entity && previous.tier == tier
+                    && k.at - previous.at < (tier == DamageKillTier::Boss ? 3000u : 250u)) {
+                    duplicate = true;
+                    break;
+                }
+            }
+            if (!duplicate) g_recentCounts[g_nextCount++ % _countof(g_recentCounts)] = k;
+        }
+        if (!duplicate) CollectKill(static_cast<unsigned>(tier));
+    }
     if (g_inboxCount < kMaxPops) g_inbox[g_inboxCount++] = k;
     ReleaseSRWLockExclusive(&g_inboxLock);
 }

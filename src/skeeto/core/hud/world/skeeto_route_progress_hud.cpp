@@ -25,12 +25,16 @@ void RouteProgressHudPaint() {
 	// Cached percentage label, remeasured only on value/font/language changes.
 	static wchar_t text[96]{}; static int previous = 0, previousTall = 0, previousEpoch = 0, textWidth = 0;
 	static unsigned long previousFont = 0; static bool previousEnglish = false;
+	const bool serverFlow = !preview && skeeto_nav::ProgressAuthoritative();
+	static bool previousServerFlow = false;
 	const bool english = g_uiEnglish.load(std::memory_order_relaxed);
 	if (threshold != previous || font != previousFont || tall != previousTall
-		|| english != previousEnglish || previousEpoch != progressFont.epoch) {
+		|| serverFlow != previousServerFlow || english != previousEnglish || previousEpoch != progressFont.epoch) {
 		previousEpoch = progressFont.epoch;
 		previous = threshold; previousFont = font; previousTall = tall; previousEnglish = english;
-		swprintf_s(text, UiText(UiId::ProgressToast, L"章节路程约 %d%%"), threshold);
+		previousServerFlow = serverFlow;
+		swprintf_s(text, serverFlow ? UiText(UiId::ProgressServerToast, L"章节完成度 %d%%")
+			: UiText(UiId::ProgressToast, L"章节路程约 %d%%"), threshold);
 		textWidth = SurfTextWFont(font, text);
 	}
 	int sw = 0, sh = 0; if (!SurfGetScreenSize(&sw, &sh)) return;

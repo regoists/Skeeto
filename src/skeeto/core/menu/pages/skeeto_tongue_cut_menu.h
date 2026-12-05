@@ -64,13 +64,13 @@ void TongueCutHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle,
 				break;
 			case TongueCutHudMenuAction::SelectAdjOffset:
 				swprintf_s(buf, 192, UiText(UiId::TongueCutOffsetRow, L"[5] %s手动偏移 【%+d ms】"),
-					g_tongueCutAdjSel == 0 ? L"> " : L"", g_tongueCutOffsetMs);
-				rowColor = cAdjust;
+					L"", g_tongueCutOffsetMs);
+				rowColor = MenuAdjustLabel(buf, _countof(buf), g_tongueCutAdjSel == 0, cAdjust);
 				break;
 			case TongueCutHudMenuAction::SelectAdjFlash:
 				swprintf_s(buf, 192, UiText(UiId::TongueCutFlashRow, L"[6] %s「砍！」/「躲！」显示时长 【%d ms】"),
-					g_tongueCutAdjSel == 1 ? L"> " : L"", g_tongueCutFlashMs);
-				rowColor = cAdjust;
+					L"", g_tongueCutFlashMs);
+				rowColor = MenuAdjustLabel(buf, _countof(buf), g_tongueCutAdjSel == 1, cAdjust);
 				break;
 			case TongueCutHudMenuAction::CycleStyle:
 				swprintf_s(buf, 192, UiText(UiId::TongueCutStyleRow, L"[7] 样式 【%s】"),
@@ -78,8 +78,8 @@ void TongueCutHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle,
 				break;
 			case TongueCutHudMenuAction::SelectAdjScale:
 				swprintf_s(buf, 192, UiText(UiId::TongueCutScaleRow, L"[8] %s整体大小 【%d%%】"),
-					g_tongueCutAdjSel == 2 ? L"> " : L"", g_tongueCutScale);
-				rowColor = cAdjust;
+					L"", g_tongueCutScale);
+				rowColor = MenuAdjustLabel(buf, _countof(buf), g_tongueCutAdjSel == 2, cAdjust);
 				break;
 			case TongueCutHudMenuAction::ResetPosition:
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::TongueCutResetRow, L"[9] 复位位置（上中）"), _TRUNCATE);

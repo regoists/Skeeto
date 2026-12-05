@@ -33,8 +33,8 @@ enum class InteractScanMenuAction : unsigned char { Toggle, AdjustRadius, Adjust
 struct InteractScanMenuItem { UiId id; const wchar_t* text; InteractScanMenuAction action; };
 static constexpr InteractScanMenuItem kInteractScanMenuItems[] = {
 	{UiId::InteractScanToggle, L"[1] 可交互物品扫描 %s", InteractScanMenuAction::Toggle},
-	{UiId::InteractScanRadius, L"[2] 扫描半径 【%d】  - / + 调节", InteractScanMenuAction::AdjustRadius},
-	{UiId::InteractScanHold, L"[3] 描边持续 【%d 秒】  - / + 调节", InteractScanMenuAction::AdjustHold},
+	{UiId::InteractScanRadius, L"[2] 扫描半径 【%d】", InteractScanMenuAction::AdjustRadius},
+	{UiId::InteractScanHold, L"[3] 描边持续 【%d 秒】", InteractScanMenuAction::AdjustHold},
 	{UiId::InteractScanColor, L"[4] 描边颜色 【%s】", InteractScanMenuAction::CycleColor},
 };
 static constexpr int InteractScanMenuCount() { return (int)_countof(kInteractScanMenuItems); }
@@ -384,13 +384,13 @@ for (int i = 0; i < ViewRollMenuCount(); ++i) {
 		break;
 	case ViewRollMenuAction::SelectAngle:
 		swprintf_s(buf, 192, UiText(item.id, item.text),
-			g_viewRollAdjSel == 0 ? L"> " : L"", g_optLocalViewRollAngle);
-		color = cAdjust;
+			L"", g_optLocalViewRollAngle);
+		color = MenuAdjustLabel(buf, _countof(buf), g_viewRollAdjSel == 0, cAdjust);
 		break;
 	case ViewRollMenuAction::SelectSpeed:
 		swprintf_s(buf, 192, UiText(item.id, item.text),
-			g_viewRollAdjSel == 1 ? L"> " : L"", g_optLocalViewRollSpeed);
-		color = cAdjust;
+			L"", g_optLocalViewRollSpeed);
+		color = MenuAdjustLabel(buf, _countof(buf), g_viewRollAdjSel == 1, cAdjust);
 		break;
 	default:
 		break;
@@ -446,7 +446,7 @@ for (int i = 0; i < DissolveMenuCount(); ++i) {
 	}
 	case DissolveMenuAction::AdjustMs:
 		swprintf_s(buf, 192, UiText(item.id, item.text), g_optClientDissolveMs);
-		color = cAdjust;
+		color = MenuAdjustLabel(buf, _countof(buf), false, cAdjust);
 		break;
 	case DissolveMenuAction::ToggleRagClean:
 		swprintf_s(buf, 192, UiText(item.id, item.text), onoff(g_optClientDissolveRagClean));

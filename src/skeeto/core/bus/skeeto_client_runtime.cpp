@@ -1633,6 +1633,9 @@ static void ElimRememberMap(const char* mapName) {
 // Chapter load / same-map wipe reload. Mode 1 never clears here.
 // Mode 0 skips a same-map LevelInit so campaign wipes do not look like a new chapter.
 static void ElimOnChapterLoad(const char* mapName) {
+	const bool sameMap = mapName && mapName[0] && g_elimLastMap[0]
+		&& _stricmp(g_elimLastMap, mapName) == 0;
+	DamageKillHudOnChapter(sameMap);
 	if (g_elimMode == 1 || g_elimMode == 3) {
 		ElimRememberMap(mapName);
 		return;
@@ -1642,14 +1645,13 @@ static void ElimOnChapterLoad(const char* mapName) {
 		ElimRememberMap(mapName);
 		return;
 	}
-	const bool sameMap = mapName && mapName[0] && g_elimLastMap[0]
-		&& _stricmp(g_elimLastMap, mapName) == 0;
 	if (!sameMap)
 		ElimResetCounts();
 	ElimRememberMap(mapName);
 }
 
 void ElimOnMissionLost() {
+	DamageKillHudOnMissionLost();
 	if (g_elimMode == 2)
 		ElimResetCounts();
 }
@@ -3549,6 +3551,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	MenuPollPaintKeys();
 	MenuTick();
 	MenuPaintEngine();
+	GameEventsSyncListenDamage();
 	// After HUD paint: FSN (and L4N's datacache walk) has already returned this frame.
 	if (!g_hudPostMissionQuiet) {
 		// Paused: the pump itself drops queued work and lets a live overlay expire.
@@ -6174,6 +6177,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 	{char root[MAX_PATH]{};SkeetoGameRoot(root,sizeof(root));MainUiServicesInit(root);MainUiConfigStartupLoad();}
 	g_elimPersistActive.store(g_optElim && g_elimMode == 3, std::memory_order_release);
 	ElimPersistLoad();
+	DamageKillHudSyncCounterSettings();
 	g_skeetoParticlePlatformCmdOverride = CmdLineParticlePlatformOverride();
 	if (g_skeetoParticlePlatformCmdOverride >= 0)
 		Log("particle platform: command-line override=%d saved=%d",
@@ -6349,6 +6353,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 			EscUiWorkerPump(); // One bounded DLL-owned configuration snapshot, no Source calls.
 			MainUiServicesWorkerPump(); // bounded Win32/UDP jobs; never Source APIs
 			MemoryHudWorkerPump(); // bounded Windows-only address-space scan
+			DamageKillHudCounterWorker(false);
 			if (g_elimPersistLoadPending.exchange(false, std::memory_order_acq_rel))
 				ElimPersistLoad();
 			if (g_elimPersistSavePending.exchange(false, std::memory_order_acq_rel))
@@ -6429,6 +6434,8 @@ static DWORD WINAPI MainThread(LPVOID) {
 				XhairHideNow();
 			}
 			if (!connected && wasConnected) {
+				DamageKillHudOnDisconnect();
+				DamageKillHudCounterWorker(true);
 				if (g_elimPersistActive.load(std::memory_order_acquire)) {
 					ElimPersistSaveWorker();
 				} else {
@@ -6501,6 +6508,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 	if (g_elimPersistSavePending.exchange(false, std::memory_order_acq_rel)
 		|| g_elimPersistActive.load(std::memory_order_acquire))
 		ElimPersistSaveWorker();
+	DamageKillHudCounterWorker(true);
 	MainUiServicesShutdown();
 	SkeetoWorkshopUpdateShutdown();
 	// RecvProps, renderer slots and cvar vtables belong to game DLLs, which may

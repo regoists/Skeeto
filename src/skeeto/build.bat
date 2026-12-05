@@ -124,6 +124,15 @@ if not exist "%GAME_ROOT%" (
   echo WARNING: game root not found, skipped deployment: %GAME_ROOT%
   exit /b 0
 )
+rem Game running locks the root DLLs. Build output (runtime/dll, package copy)
+rem is still valid; skip game-root deploy instead of failing or waiting.
+rem Process set matches Test-SktGamesRunning in Maintain.ps1.
+tasklist /FI "IMAGENAME eq left4dead2*" /NH 2>nul | findstr /i /c:"left4dead2" >nul
+if not errorlevel 1 (
+  echo WARNING: game is running; game-root deployment skipped. Build succeeded, target not replaced: %GAME_ROOT%
+  echo Close the game and rerun the build, or deploy separately, before live testing.
+  exit /b 0
+)
 rem Deploy the complete managed Steam layout after exit, retaining native Necola.
 powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%ROOT%tools\bootstrap\lifecycle\skeeto_lifecycle.ps1" -Mode Migrate -PayloadRoot "%ROOT%tools\local\bootstrap\migration-package" -GameRoot "%GAME_ROOT%" -NonInteractive
 if errorlevel 1 exit /b 2

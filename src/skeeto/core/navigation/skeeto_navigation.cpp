@@ -3,6 +3,7 @@
 // Skeeto's Paint/menu/settings lifecycle and has no L4N platform dependency.
 #include "navigation/skeeto_navigation.h"
 #include "bus/skeeto_host.h"
+#include "clientux/listen/skeeto_listen_director.h"
 #include "navigation/skeeto_navigation/controls.h"
 #include "navigation/skeeto_navigation/minimap_ui.h"
 #include "navigation/skeeto_navigation/nav_incremental.h"
@@ -17,7 +18,10 @@
 extern bool SkeetoNavUploadRgba(int id,const unsigned char* data,int width,int height);
 struct Blob {unsigned char* data=nullptr;unsigned size=0;void Clear(){if(data)HeapFree(GetProcessHeap(),0,data);data=nullptr;size=0;}bool Allocate(unsigned n){Clear();if(!n||n>nav::MaxBytes)return false;data=(unsigned char*)HeapAlloc(GetProcessHeap(),0,n);size=data?n:0;return data!=nullptr;}};
 static controls::Settings settings;static nav::Mesh mesh;static nav::ParseJob parser;static Blob loading;
-static minimap::Raster raster;static minimap::View view;
+static minimap::Raster raster;
+static minimap::RasterAt<minimap::DetailedPixels> detailedRaster;
+static bool detailedFrame;
+static minimap::View view;
 static minimap::MapEditor mapEditor;
 static bool worldHudEditing;
 static void EndPositionEdit(){mapEditor.End();worldHudEditing=false;}
@@ -33,7 +37,7 @@ static std::atomic_int progressBoundary{0}; // 1: start/reset, 2: ended/reset
 struct ProgressState {
     float baseline=0;unsigned generation=0,reached=0,samples=0,until=0,sampledAt=0;
     int percent=0,notice=0;
-    bool soundPending=false;
+    bool soundPending=false,authoritative=false;
 };
 static ProgressState progress;
 static void ResetProgress(){progress={};progressPlayable=false;}
@@ -42,15 +46,18 @@ static void UpdateProgress(unsigned now){
     if(progress.samples&&now-progress.sampledAt<200)return;
     progress.sampledAt=now;
     ++progress.samples;
-    if(navigator.state!=guidance::State::Route&&navigator.state!=guidance::State::AtGoal)return;
-    if(progress.generation!=navigator.generation){
-        progress.generation=navigator.generation;progress.baseline=0;progress.notice=0;
+    progress.authoritative = ListenCampaignFlowPercent(&progress.percent);
+    if(!progress.authoritative){
+        if(navigator.state!=guidance::State::Route&&navigator.state!=guidance::State::AtGoal)return;
+        if(progress.generation!=navigator.generation){
+            progress.generation=navigator.generation;progress.baseline=0;progress.notice=0;
+        }
+        if(progress.baseline<=0){
+            if(navigator.routeLength>0){progress.baseline=navigator.routeLength;progress.percent=0;}
+            return;
+        }
+        progress.percent=int(Limit(1.f-navigator.routeLength/progress.baseline,0.f,1.f)*100.f+.01f);
     }
-    if(progress.baseline<=0){
-        if(navigator.routeLength>0){progress.baseline=navigator.routeLength;progress.percent=0;}
-        return;
-    }
-    progress.percent=int(Limit(1.f-navigator.routeLength/progress.baseline,0.f,1.f)*100.f+.01f);
     const int thresholds[]={25,50,75,90};int highest=0;
     for(unsigned i=0;i<4;++i)if(progress.percent>=thresholds[i]&&!(progress.reached&(1u<<i))){
         progress.reached|=1u<<i;highest=thresholds[i];
@@ -65,7 +72,10 @@ static unsigned itemSweeps,itemChanges;
 static performance::Metric frameCost,itemCost,paintCost,uploadCost;
 static void *engine,*engineVGui,*entities,*surface,*filesystem;
 static char mapName[240],navPath[256];static void* navFile;static unsigned readAt,lastMapCheck,lastFrame,lastRead;
-static bool inSession,liveFrame,textureDirty,firstFrameReported;static int texture;static unsigned font,lastDependencyAttempt;static int fontSize,lastScreenW,lastScreenH;
+static bool inSession,liveFrame,textureDirty,firstFrameReported;
+// Each Surface texture ID always receives one size.
+static int minimapTextures[2]{};
+static unsigned font,lastDependencyAttempt;static int fontSize,lastScreenW,lastScreenH;
 static const WCHAR* navStatus=L"等待地图";
 static const WCHAR* LocalizedLoadStatus(){
     if(!std::wcscmp(navStatus,L"等待地图"))return UiText(UiId::NavLoad0,L"等待地图");
@@ -207,7 +217,7 @@ static unsigned noticeColor=minimap::Amber;
 static const WCHAR* MapNotice(){
     noticeColor=minimap::Amber;
     if(!mesh.count)return LocalizedLoadStatus();
-    if(raster.budgetExceeded)return UiText(UiId::NavHud39, L"底图已简化");
+    if(detailedFrame?detailedRaster.budgetExceeded:raster.budgetExceeded)return UiText(UiId::NavHud39, L"底图已简化");
     if(settings.navigation){auto status=minimap::NavigationStatus(navigator);
         if(status.color==minimap::Amber||status.color==minimap::Failure){noticeColor=status.color;return status.text;}}
     if(settings.items&&!itemSnapshot.available)return UiText(UiId::NavHud41, L"物品接口暂不可用");
@@ -268,10 +278,17 @@ static void UpdateFrame(){performance::Measure timing(frameCost);int index=VCall
     v.markerScale=Limit(float(minimap::Pixels)/screenLayout.size,2.f/3,2.f);
     view=v;
     if(settings.teammates){int maxClients=Limit(VCall<int(__thiscall*)(void*)>(engine,21)(engine),1,64);for(int i=1;i<=maxClients;++i)if(i!=index){Vec p;int otherTeam=0;if(Player(i,p,otherTeam,false)&&otherTeam==team)next.teammates[next.count++]=p;}}
-    if(!sceneValid||!liveFrame||!lastScene.Matches(next)){
-        view=v;
-        if(!terrainValid||!terrainScene.TerrainMatches(next)){raster.BuildTerrain(mesh,v);terrainScene=next;terrainValid=true;}
-        raster.Compose(mesh,v,next.teammates,next.count,settings.navigation?&navigator:nullptr);
+    const bool detailed=minimap::WantsDetailedRaster(screenLayout.size);
+    const bool tierChanged=detailed!=detailedFrame;
+    if(!sceneValid||!liveFrame||tierChanged||!lastScene.Matches(next)){
+        auto compose=[&](auto& target){
+            if(tierChanged||!terrainValid||!terrainScene.TerrainMatches(next)){
+                target.BuildTerrain(mesh,v);terrainScene=next;terrainValid=true;
+            }
+            target.Compose(mesh,v,next.teammates,next.count,settings.navigation?&navigator:nullptr);
+        };
+        if(detailed)compose(detailedRaster);else compose(raster);
+        detailedFrame=detailed;
         lastScene=next;sceneValid=true;textureDirty=true;++rasterBuilds;
     }else ++framesReused;
     liveFrame=true;
@@ -293,8 +310,13 @@ static void Draw(bool showMap,bool showWorld){performance::Measure timing(paintC
     int targetFont=layout.font;if(!font)font=VCall<unsigned(__thiscall*)(void*)>(surface,63)(surface);
     if(font&&fontSize!=targetFont){if(VCall<bool(__thiscall*)(void*,unsigned,const char*,int,int,int,int,int,int,int)>(surface,64)(surface,font,"Microsoft YaHei",targetFont,500,0,0,0x90,0,0xffff))fontSize=targetFont;}
     // The disc texture carries its own rim; opacity is applied exactly once.
+    int& texture=minimapTextures[detailedFrame?1:0];
     if(!texture){const int id=VCall<int(__thiscall*)(void*,bool)>(surface,34)(surface,true);texture=id>0?id:0;textureDirty=true;}
-    if(texture){if(textureDirty){performance::Measure uploadTiming(uploadCost);if(SkeetoNavUploadRgba(texture,(const unsigned char*)raster.rgba,minimap::Pixels,minimap::Pixels)){textureDirty=false;++textureUploads;}else texture=0;}
+    if(texture){if(textureDirty){
+            performance::Measure uploadTiming(uploadCost);
+            const auto* pixels=detailedFrame?detailedRaster.rgba:raster.rgba;
+            const int textureSize=detailedFrame?minimap::DetailedPixels:minimap::Pixels;
+            if(SkeetoNavUploadRgba(texture,reinterpret_cast<const unsigned char*>(pixels),textureSize,textureSize)){textureDirty=false;++textureUploads;}else texture=0;}
         if(texture){VCall<void(__thiscall*)(void*,int,int,int,int)>(surface,11)(surface,255,255,255,settings.opacity);VCall<void(__thiscall*)(void*,int)>(surface,29)(surface,texture);VCall<void(__thiscall*)(void*,int,int,int,int)>(surface,31)(surface,x,y,x+size,y+size);}}
     if(!supplyFont)supplyFont=VCall<unsigned(__thiscall*)(void*)>(surface,63)(surface);
     int supplyPixels=minimap::SupplyFont(targetFont);
@@ -335,7 +357,11 @@ static void Draw(bool showMap,bool showWorld){performance::Measure timing(paintC
         const int limit=size*(settings.shape?4:7)/(settings.shape?5:10);
         if(noticeSource!=notice||noticeFont!=targetFont||noticeLimit!=limit){noticeSource=notice;noticeFont=targetFont;noticeLimit=limit;
             minimap::FitText(noticeText,64,notice,limit,targetFont);noticeWidth=SurfTextWFont(font,noticeText);}
-        Text(x+(size-noticeWidth)/2,y+size-targetFont-size/(settings.shape?24:9),noticeText,noticeColor);
+        if(noticeWidth>0){
+            const int tx=x+(size-noticeWidth)/2,ty=y+size-targetFont-size/(settings.shape?24:9);
+            Rect(tx-5,ty-2,noticeWidth+10,targetFont+4,9,17,23,104);
+            Text(tx,ty,noticeText,noticeColor);
+        }
     }
     if(mapEditor.active&&!worldHudEditing){
         int top=y,bottom=y+size;
@@ -374,11 +400,17 @@ static bool Dependencies(){
     }
     return true;
 }
+static void ResetMinimapTextures(){
+    for(int& texture:minimapTextures){
+        if(texture&&MethodOK(surface,33))VCall<void(__thiscall*)(void*,int)>(surface,33)(surface,texture);
+        texture=0;
+    }
+    textureDirty=true;
+}
 static void ResetSession(){
     ResetProgress();BugOnMapCleared();
     supplyradar::ClearMap();CancelRead();navigator.Clear();worldOverlay.Clear();EndPositionEdit();
-    if(texture&&MethodOK(surface,33))VCall<void(__thiscall*)(void*,int)>(surface,33)(surface,texture);
-    texture=0;textureDirty=true;labelRaster=labelOverlay=~0u;
+    ResetMinimapTextures();labelRaster=labelOverlay=~0u;
     itemCursor=0;modelCheckCount=0;itemClassCount=propertyCount=0;itemSnapshot.count=0;lastItemPoll=lastRoutePoll=0;
     anchorValid=false;++overlaySerial;mesh.Clear();floorTracker.Reset();
     sceneValid=terrainValid=false;liveFrame=false;inSession=false;
@@ -386,8 +418,7 @@ static void ResetSession(){
 }
 static void ResetMinimapPresentation(){
     if(!worldHudEditing)mapEditor.End();
-    if(texture&&MethodOK(surface,33))VCall<void(__thiscall*)(void*,int)>(surface,33)(surface,texture);
-    texture=0;textureDirty=true;labelRaster=labelOverlay=~0u;
+    ResetMinimapTextures();labelRaster=labelOverlay=~0u;
     itemCursor=0;itemSnapshot.count=0;lastItemPoll=0;
     sceneValid=terrainValid=false;liveFrame=false;lastFrame=0;
 }
@@ -418,15 +449,16 @@ void SetProgressEnabled(bool enabled){
 void ProgressRoundBoundary(bool ended){progressBoundary.store(ended?2:1,std::memory_order_release);}
 int ProgressNotice(){
     return progressEnabled&&progressPlayable&&!progressRoundEnded&&progress.notice
-        &&(navigator.state==guidance::State::Route||navigator.state==guidance::State::AtGoal)
+        &&(progress.authoritative||navigator.state==guidance::State::Route||navigator.state==guidance::State::AtGoal)
         &&(int)(GetTickCount()-progress.until)<0?progress.notice:0;
 }
 int ProgressPercent(){
-    return progressEnabled&&progressPlayable&&!progressRoundEnded&&progress.baseline>0
-        &&progress.generation==navigator.generation
-        &&(navigator.state==guidance::State::Route||navigator.state==guidance::State::AtGoal)
+    const bool routeReady=progress.baseline>0&&progress.generation==navigator.generation
+        &&(navigator.state==guidance::State::Route||navigator.state==guidance::State::AtGoal);
+    return progressEnabled&&progressPlayable&&!progressRoundEnded&&(progress.authoritative||routeReady)
         ?progress.percent:-1;
 }
+bool ProgressAuthoritative(){return progress.authoritative;}
 bool TakeProgressSound(){
     if(!progress.soundPending)return false;
     progress.soundPending=false;
@@ -434,6 +466,7 @@ bool TakeProgressSound(){
 }
 const wchar_t* ProgressStatus(){
     if(!progressEnabled)return UiText(UiId::NavDisabled,L"已关闭");
+    if(progress.authoritative&&progressPlayable&&!progressRoundEnded)return UiText(UiId::ProgressServerReady,L"已读取本地服进度");
     if(!mesh.count)return LocalizedLoadStatus();
     if(!progressPlayable||progressRoundEnded)return UiText(UiId::ProgressWaitingPlayer,L"等待存活的本地生还者");
     if(navigator.state!=guidance::State::Route&&navigator.state!=guidance::State::AtGoal)

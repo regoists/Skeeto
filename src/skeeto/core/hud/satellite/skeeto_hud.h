@@ -262,8 +262,12 @@ void BossDmgBoardResetPos();
 void BossDmgBoardNudgeScreen(int dx, int dy);
 void BossDmgBoardClamp();
 void BossDmgBoardClear();
-void BossDmgBoardOnTankKilled();   // event thread: stamps an atomic only
-void BossDmgBoardOnWitchKilled();  // event thread: stamps an atomic only
+void BossDmgBoardOnTankKilled(int userId = 0);
+void BossDmgBoardOnWitchKilled(int entity = 0);
+bool BossDmgBoardListenWanted();
+void BossDmgBoardListenSpawn(bool tank, int boss);
+void BossDmgBoardListenDamage(bool tank, int boss, int attacker, int attackerUserId, int damage);
+void BossDmgBoardListenInvalidate();
 void BossDmgBoardOnRoundStart();   // event thread: stamps an atomic only
 void BossDmgBoardPaint();
 void IgniteHudResetPos();

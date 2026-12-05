@@ -1771,7 +1771,7 @@ void ClientUxOnZombieDeath(void* ev) {
 
 	if (kind == kCi) {
 		if (localKill && DamageKillHudWanted())
-			DamageKillHudOnKill(DamageKillTier::Common, victim, nullptr, false);
+			DamageKillHudOnKill(DamageKillTier::Common, victim, nullptr, EvBool(ev, "headshot"));
 		if (DissCiWanted() && localKill)
 			DissEnqueue(2, victim, true);
 		if (g_optClientNoCorpseCi && !ClientUxIsPlayerSlot(victim)) {

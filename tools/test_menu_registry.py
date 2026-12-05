@@ -244,6 +244,9 @@ assert "SoundVolumeAuxItemForSelection(g_soundVolumeAuxSel)" in aux_adjust_body
 assert "g_soundVolumeAuxSel == 3" not in aux_adjust_body
 assert "g_soundVolumeAuxSel == 2" not in aux_adjust_body
 assert "SoundVolumeAuxSelectedStep(g_soundVolumeAuxSel)" in source("skeeto_sound_volume_menu.cpp")
+sound_paint = source("skeeto_sound_volume_menu.h")
+assert "MenuAdjustLabel(buf, _countof(buf), item->settingIndex == g_soundVolumeMenuSel, cAdjust)" in sound_paint
+assert re.search(r"aux->selectionIndex >= 0\s*\? MenuAdjustLabel\(buf, _countof\(buf\), aux->selectionIndex == g_soundVolumeAuxSel, cAdjust\)\s*:\s*cText", sound_paint)
 
 # Row renderers moved out of MenuPaintEngine into menu page headers.
 # An unhandled action must not reuse the previous row's text.

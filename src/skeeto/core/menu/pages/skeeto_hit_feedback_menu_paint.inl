@@ -26,7 +26,7 @@ bool HitFeedbackMenuPaint(Line line, Rule rule, Footer footer, OutlineTip outlin
 		y += lh;
 		swprintf_s(buf, 192, HitFeedbackMenuLabel(1, 2), MenuOnOff(g_optHitHead));
 		line(y, MenuToggleRgb(g_optHitHead), buf);
-		y = SurfWrapDesign(y + lh, cHint, UiText(UiId::FeedbackHeadHitHint, L"    需要素材包配置 hit_head，命中部位由客户端估算。"), MenuHintGap());
+		y = SurfWrapDesign(y + lh, cHint, UiText(UiId::FeedbackHeadHitHint, L"    需要素材包配置 hit_head。本地服优先使用服务端命中部位，远端使用客户端估算。"), MenuHintGap());
 		swprintf_s(buf, 192, HitFeedbackMenuLabel(1, 3), g_optBossHitActiveOnly
 			? UiText(UiId::BossHitRecentAttack, L"近期攻击 + 伤害") : UiText(UiId::BossHitAnyDamage, L"造成伤害"));
 		MenuRenumberItem(buf, _countof(buf), 3);

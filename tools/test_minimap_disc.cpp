@@ -1,7 +1,10 @@
-#include "../src/skeeto/core/skeeto_navigation/minimap_ui.h"
+#include "navigation/skeeto_navigation/minimap_ui.h"
 #include <cstdio>
 
 using namespace minimap;
+
+// Keep the label geometry test independent of the game's artwork and Surface.
+bool supplyradar::MinimapIconSize(unsigned, int, int&, int&) { return false; }
 
 static float Distance(Point p) {
 	const float dx = p.x - Center, dy = p.y - Center;
@@ -110,15 +113,85 @@ static bool LabelsStayInsideDisc() {
 		}
 	static LabelLayout layout;
 	const int sizes[] = {180, 260, 480};
+	const bool modes[] = {false, true};
 	for (int shape = 0; shape < 2; ++shape) {
 		scene.view.shape = shape;
-		for (int size : sizes) {
+		for (bool icons : modes) for (int size : sizes) {
 			layout.Clear();
-			layout.Build(scene, snapshot, nullptr, size, 14);
-			for (int i = 0; i < layout.count; ++i)
-				if (!InsideShape(layout.labels[i].box, size, shape, TickOuter - 2)) return false;
+			layout.Build(scene, snapshot, nullptr, size, 14, icons);
+			for (int i = 0; i < layout.count; ++i) {
+				const auto& label = layout.labels[i];
+				const Box bounds = icons ? Box{label.anchorX, label.anchorY, 1, 1} : label.box;
+				if (!InsideShape(bounds, size, shape, TickOuter - 2)) return false;
+			}
 			if (!layout.count || !layout.outside) return false;
 		}
+	}
+	return true;
+}
+
+static bool StrokeCoverage() {
+	const unsigned background = 0x34000000u;
+	const unsigned white = Color(255, 255, 255);
+	for (auto& pixel : raster.rgba) pixel = background;
+	raster.Line({-10000, -10000}, {10000, 10000}, white);
+	if (raster.rgba[80 * Pixels + 80] != (background | 0xffffffu)) return false;
+	const unsigned edge = raster.rgba[80 * Pixels + 81];
+	if (edge == background || edge == (background | 0xffffffu)) return false;
+	if (edge != raster.rgba[81 * Pixels + 80] || raster.rgba[80 * Pixels + 82] != background) return false;
+	raster.Dot({160.5f, 100.5f}, white, 3);
+	if (raster.rgba[100 * Pixels + 160] != (background | 0xffffffu)) return false;
+	const unsigned corner = raster.rgba[102 * Pixels + 163];
+	if (corner == background || corner == (background | 0xffffffu)) return false;
+	for (unsigned pixel : raster.rgba) if ((pixel >> 24) != (background >> 24)) return false;
+	return raster.rgba[0] == background;
+}
+
+static bool TerrainContoursBlend() {
+	nav::Area floor{1, 0, 0, -250, -170, 0, 450, 530, 0, 0, 0};
+	nav::Mesh mesh;
+	mesh.areas = &floor;
+	mesh.count = 1;
+	for (int style = 0; style < 2; ++style) {
+		const View view = MakeView(true, 37, style);
+		raster.BuildTerrain(mesh, view);
+		if (raster.activeAreas != 1 || raster.budgetExceeded) return false;
+		const unsigned clear = raster.rgba[0];
+		const unsigned inside = raster.rgba[160 * Pixels + 160];
+		if (inside == clear || raster.terrain[160 * Pixels + 160] != inside) return false;
+		int softened = 0;
+		for (int i = 0; i < Pixels * Pixels; ++i) {
+			if ((raster.terrain[i] >> 24) != 255) return false;
+			if (!raster.coverage[i] && raster.rgba[i] == clear && raster.terrain[i] != clear) ++softened;
+		}
+		if (!softened || raster.terrain[0] != clear) return false;
+		raster.Compose(mesh, view);
+		if (raster.rgba[0] != 0) return false;
+	}
+	return true;
+}
+
+static bool HigherResolutionPreservesProjection() {
+	static RasterAt<DetailedPixels> detailed;
+	if (WantsDetailedRaster(300) || WantsDetailedRaster(Pixels)
+		|| !WantsDetailedRaster(Pixels + 1) || !WantsDetailedRaster(600)) return false;
+	nav::Area area{1, 0, 0, -250, -170, 0, 450, 530, 0, 0, 0};
+	nav::Mesh mesh;
+	mesh.areas = &area;
+	mesh.count = 1;
+	for (int shape = 0; shape < 2; ++shape) {
+		const View view = MakeView(true, 37, shape, shape);
+		raster.Build(mesh, view);
+		detailed.Build(mesh, view);
+		const auto& mask = Mask<DetailedPixels>(shape);
+		for (int i = 0; i < DetailedPixels * DetailedPixels; ++i)
+			if ((detailed.rgba[i] >> 24) != mask.alpha[i]) return false;
+		if (detailed.activeAreas != raster.activeAreas || detailed.budgetExceeded) return false;
+		const int center = DetailedPixels / 2;
+		if (detailed.coverage[center * DetailedPixels + center] != 2 || detailed.rgba[0]) return false;
+		// Real extra terrain samples while retaining about the same logical area.
+		if (detailed.pixelWork < raster.pixelWork * 21 / 10
+			|| detailed.pixelWork > raster.pixelWork * 24 / 10) return false;
 	}
 	return true;
 }
@@ -130,6 +203,9 @@ int main() {
 	if (!NorthBadgeInsideTicks()) { std::fprintf(stderr, "North badge crosses the tick ring\n"); return 4; }
 	if (!ComposeHonoursMask()) { std::fprintf(stderr, "Compose wrote outside the disc\n"); return 5; }
 	if (!LabelsStayInsideDisc()) { std::fprintf(stderr, "Supply labels left the disc\n"); return 6; }
-	std::puts("Minimap disc mask, clamp, compose and labels passed");
+	if (!StrokeCoverage()) { std::fprintf(stderr, "Minimap stroke coverage or opacity changed unexpectedly\n"); return 7; }
+	if (!TerrainContoursBlend()) { std::fprintf(stderr, "Minimap terrain contour or coverage changed unexpectedly\n"); return 8; }
+	if (!HigherResolutionPreservesProjection()) { std::fprintf(stderr, "480px minimap projection or mask changed unexpectedly\n"); return 9; }
+	std::puts("Minimap silhouette, labels, strokes and 320/480px terrain projection passed");
 	return 0;
 }

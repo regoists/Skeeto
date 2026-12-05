@@ -158,12 +158,11 @@ static void MenuCommitContentLayout() {
 
 // Numbered adjustments keep the option/value white and the full localized hint and active < orange.
 static void MenuPaintNumberedLine(int x, int y, COLORREF color,
-	COLORREF mutedColor, COLORREF adjustColor, const wchar_t* text) {
+	COLORREF bodyColor, COLORREF mutedColor, COLORREF adjustColor, const wchar_t* text) {
 	if (!text || text[0] != L'[' || text[1] < L'1' || text[1] > L'9' || text[2] != L']' || color == mutedColor) {
 		SurfText(x, y, color, text);
 		return;
 	}
-	constexpr COLORREF bodyColor = RGB(255, 255, 255);
 	constexpr const wchar_t* shortcuts[] = { L"- / +", L"-/+", L"`-`/`=`" };
 	const wchar_t* cursor = text;
 	bool split = false;
@@ -229,7 +228,8 @@ void MenuPaintEngine() {
 	SurfEnsureFont((int)(g_uiFont * g_menuScale + 0.5f));
 
 	const COLORREF cTitle = UiTitleRgb();
-	const COLORREF cText = UiTextRgb();
+	// Neutral numbered rows share one white, including the gray and warm-white themes.
+	const COLORREF cText = g_uiText < 3 ? RGB(255, 255, 255) : UiTextRgb();
 	const COLORREF cHint = UiHintRgb();
 	const COLORREF cMuted = UiMutedRgb();
 	const COLORREF cAccent = UiAccentRgb();
@@ -249,7 +249,7 @@ void MenuPaintEngine() {
 		if (text && text[0])
 			MenuNoteTextDesign(14, text);
 		if (g_menuLayoutDry) return;
-		MenuPaintNumberedLine(MenuSx(14), MenuSy(y), color, cMuted, cAdjust, text);
+		MenuPaintNumberedLine(MenuSx(14), MenuSy(y), color, cText, cMuted, cAdjust, text);
 	};
 	auto rule = [&]() {
 		if (g_menuLayoutDry) return;
