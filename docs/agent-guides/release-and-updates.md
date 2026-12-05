@@ -28,6 +28,8 @@ This updates `packages/Skeeto-dev/` only.
 
 When editing in-package docs, read the file in `packages/Skeeto-dev/` and edit it there. Do not regenerate a tutorial from Markdown or templates. New in-package docs start in `packages/Skeeto-dev/`. Binaries come from source and `build.bat`.
 
+Git preserves bytes throughout `packages/Skeeto-dev/` because the maintenance manifest hashes payload files. The `whitespace=cr-at-eol` exception applies only to `Skeeto/Manifest.json` and keeps its generated CRLF from triggering `git diff --check`.
+
 A local `cmd /c src\skeeto\build.bat` builds MSVC x86 Release through `Skeeto.Native.proj`. The cache helper is built first. The core DLL embeds that artifact as a resource. WinINet generates exports from the system x86 DLL. The install wizard is built as its own target. The original entry then refreshes the dev package and runs the maintenance transaction.
 
 `python tools/test_incremental_build.py` checks out the current commit in a temp directory and verifies a cold build, a no-change rebuild, a single source file, a shared header, the cache-helper resource, and an isolated deploy. Use `--index` to check sources that are already staged. On this machine the measured times were cold build 40.80 seconds, empty rebuild 3.90 seconds, single source file 4.80 seconds, shared header 18.91 seconds, and cache helper 4.49 seconds, each including dev-package sync.
@@ -39,6 +41,8 @@ Release tools resolve paths from the repository root (`Path(__file__).resolve().
 ## Review
 
 Review the pending user-visible changes, finish related tests, rebuild, and check package layout, version, and DLL consistency. Reuse review evidence for unchanged, already-reviewed parts. Choose tests by impact; skip update-pipeline matrices when that path did not change. A docs- or Skill-text-only change needs no build or product test.
+
+If x86 fixtures report missing `crtdbg.h` or `stddef.h` even though the headers exist in the installed SDK, inspect `INCLUDE` after `vcvarsall.bat x86`. WorkBuddy reported a sandbox denial for `reg.exe` during SDK discovery and missing UCRT paths when its run passed 8/24 checks. The same candidate passed 24/24 in a shell with working SDK discovery. Rerun in that environment before treating the result as a code failure.
 
 If the pending changes touch resident Hooks, workers, or cleanup, record a normal `quit` from the main menu, in-map, and after disconnect-back-to-menu, per the performance guide's exit section. State anything left untested.
 
@@ -55,6 +59,8 @@ The cache host is built and embedded in the DLL as RCDATA. The installer does no
 Every installer includes the full `Skeeto/DIY/Agent Skills/skeeto-hit-feedback/` tree (keep the original path when maintaining an older package). Repository source for that Skill is `.agents/skills/skeeto-hit-feedback/`; the packaged copy is under `packages/Skeeto-dev/`. If `tools/sync_skeeto_user_skills.py` would overwrite packaged Skill docs with repository copies, merge into the development-package copy first. Packaged Skills must run without a development workspace. Needed validation scripts may ship; optional agent UI metadata need not. User-package Skill references may be folded into `SKILL.md`.
 
 Release checks: package-root `skeeto.dll`, `bin/wininet.dll`, version, the full maintenance manifest, and system x86 WinINet exports.
+
+When repacking preset assets, inspect the inner VPK directory and read attribution files from the archive. The archive in `b17c7994` retained all 108 previously tracked loose paths, including `credits.txt` under both GVHBOX material directories with their MIT notices. Verify game mounting separately.
 
 ## Commands and changelog
 
