@@ -99,7 +99,7 @@ int main() {
 }
 '''
     source = source.replace("int main() {", '#include "' + (layout.parent / "skeeto_escui_geometry.h").as_posix() + '"\nint main() {')
-    harness = '#include <atomic>\n#include "' + locate("skeeto_ui_text.h").as_posix() + '"\n'
+    harness = '#include <atomic>\n#include "' + locate("skeeto_ui_text.cpp").as_posix() + '"\n'
     harness += function(editor, "enum class EscUiStatus") + ';\n'
     harness += function(editor, "enum class EscUiEditAction") + ';\n'
     harness += r'''

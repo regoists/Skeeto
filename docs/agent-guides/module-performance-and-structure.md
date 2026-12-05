@@ -167,7 +167,7 @@ This table is the single maintained place for **responsibilities and search-entr
 | Native chapter transition panel | `core/chapstats/skeeto_chapstats_native.cpp/.h` manages lookup, parking, identity checks, and restore of the native settle body; the bus supplies snapshot state and keeps the original Paint call site | `ChapStatsNativeTick` / `ChapStatsNativeInSettlePhase` / `ChapStatsNatRelease` |
 | Career archive, workshop entry | `core/platform/skeeto_career.*`, `core/platform/skeeto_workshop.*` | `CareerArchive*` |
 | Memory reads and readability checks | `core/bus/helpers/skeeto_memread.h` (`skmem::`, header-only) | `tools/check_memory_probes.py` |
-| Shared declarations and light infrastructure | `core/bus/skeeto_host.h`, `core/shared/skeeto_runtime.h`, `core/shared/skeeto_filesystem.h`, `core/shared/skeeto_ui_text.h`, `core/shared/skeeto_ui_en.inc` | `UiText` |
+| Shared declarations and light infrastructure | `core/bus/skeeto_host.h`, `core/shared/skeeto_runtime.h`, `core/shared/skeeto_filesystem.h`, `core/shared/skeeto_ui_text.h`, `core/shared/skeeto_ui_text.cpp`, `core/shared/skeeto_ui_en.inc` | `UiText` |
 | Steam load entry and coexistence | `src/skeeto/bootstrap/wininet_proxy.cpp`, `core/shared/skeeto_bootstrap_{abi,runtime,common,pe}.h` | `skeeto.dll` |
 | Install and transactional maintenance | `tools/bootstrap/lifecycle/`, `tools/package_bootstrap_migration.py` | `skeeto_lifecycle.ps1` |
 | Build and sync | `src/skeeto/build.bat`, `src/skeeto/Skeeto.Native.proj` | `runtime/dll` |

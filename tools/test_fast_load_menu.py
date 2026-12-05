@@ -30,7 +30,7 @@ native.FIXTURE = r'''
 #define NOMINMAX
 #define _CRT_SECURE_NO_WARNINGS
 #include "shared/skeeto_fast_load.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/skeeto_ui_text.cpp"
 #include "menu/shell/skeeto_menu_pages.h"
 #include <cstdio>
 #include <cstdlib>

@@ -34,6 +34,10 @@ A local `cmd /c src\skeeto\build.bat` builds MSVC x86 Release through `Skeeto.Na
 
 `python tools/test_incremental_build.py` checks out the current commit in a temp directory and verifies a cold build, a no-change rebuild, a single source file, a shared header, the cache-helper resource, and an isolated deploy. Use `--index` to check sources that are already staged. On this machine the measured times were cold build 40.80 seconds, empty rebuild 3.90 seconds, single source file 4.80 seconds, shared header 18.91 seconds, and cache helper 4.49 seconds, each including dev-package sync.
 
+The English catalog is the single source for the UI IDs and translated text. Menu discovery regenerates the ID include only when the list or order of IDs changes. A text-only menu edit rebuilds the translation table and the affected menu discovery object files. The incremental test verifies both the compiled dependency scope and the updated search label.
+
+Set the environment variable SKEETO_COMPILE_JOBS to 2-64 to opt into that many MSVC compiler workers for Skeeto.Core. Leave it unset for the serial build. CacheHost must still build before Core embeds it. The outer project order, package checks, and deployment are identical.
+
 When asked to compress a prepared desktop installer, pass the version explicitly and read only that version's desktop folder. The script compresses a ready package; it does not sync Skills or docs.
 
 Release tools resolve paths from the repository root (`Path(__file__).resolve().parents[1]` in Python). External tools such as ffmpeg use PATH or environment variables. 

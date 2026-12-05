@@ -25,6 +25,7 @@
   <Import Project="Skeeto.Native.props" />
   <PropertyGroup>
     <GeneratedVersion>$(MSBuildProjectDirectory)\core\skeeto_version.generated.h</GeneratedVersion>
+    <GeneratedUiIds>$(MSBuildProjectDirectory)\core\shared\skeeto_ui_ids.generated.inc</GeneratedUiIds>
     <GeneratedMenu>$(MSBuildProjectDirectory)\core\menu\shell\skeeto_menu_catalog.generated.inc</GeneratedMenu>
     <VersionSource>$(MSBuildProjectDirectory)\..\..\VERSION.txt</VersionSource>
     <ToolsDir>$(MSBuildProjectDirectory)\..\..\tools</ToolsDir>
@@ -32,6 +33,8 @@
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
+      <MultiProcessorCompilation Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(SKEETO_COMPILE_JOBS)', '^([2-9]|[1-5][0-9]|6[0-4])$'))">true</MultiProcessorCompilation>
+      <ProcessorNumber Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(SKEETO_COMPILE_JOBS)', '^([2-9]|[1-5][0-9]|6[0-4])$'))">$(SKEETO_COMPILE_JOBS)</ProcessorNumber>
       <OmitFramePointers>false</OmitFramePointers>
       <DisableSpecificWarnings>4100;4244;4458;4996;%(DisableSpecificWarnings)</DisableSpecificWarnings>
       <AdditionalIncludeDirectories>core;plugin_sdk\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
@@ -278,16 +281,17 @@
     <ClCompile Include="core\navigation\skeeto_navigation\supply_radar\classic_hud_artwork.cpp" />
     <ClCompile Include="core\clientux\combat\skeeto_damage_kill_hud.cpp" />
     <ClCompile Include="core\menu\pages\skeeto_damage_kill_hud_menu.cpp" />
+    <ClCompile Include="core\shared\skeeto_ui_text.cpp" />
     <!-- skeeto-core-clcompile:end -->
     <Resource Include="$(IntDir)skeeto_resources.res" />
-    <MenuSource Include="core\*.h;core\*.inc;core\menu\shell\*.h;core\menu\shell\*.inc;core\menu\pages\*.h;core\menu\pages\*.inl;core\hud\team\*.h;core\hud\world\*.h;core\hud\ammo\*.h;core\hud\satellite\*.h;core\clientux\combat\*.h;core\clientux\scan\*.h;core\clientux\listen\*.h;core\clientux\system\*.h;core\view\*.h;core\killfeed\*.h;core\killfeed\*.inl;core\tab\*.h;core\nativeui\*.h;core\ui_main\*.h;core\ui_esc\*.h;core\navigation\*.h;core\bus\*.h;core\bus\helpers\*.h;core\bus\commands\*.h;core\bus\skeeto_proxy.cpp;core\bus\skeeto_client_runtime.cpp"
+    <MenuSource Include="core\shared\skeeto_ui_en.inc;core\*.h;core\*.inc;core\menu\shell\*.h;core\menu\shell\*.inc;core\menu\pages\*.h;core\menu\pages\*.inl;core\hud\team\*.h;core\hud\world\*.h;core\hud\ammo\*.h;core\hud\satellite\*.h;core\clientux\combat\*.h;core\clientux\scan\*.h;core\clientux\listen\*.h;core\clientux\system\*.h;core\view\*.h;core\killfeed\*.h;core\killfeed\*.inl;core\tab\*.h;core\nativeui\*.h;core\ui_main\*.h;core\ui_esc\*.h;core\navigation\*.h;core\bus\*.h;core\bus\helpers\*.h;core\bus\commands\*.h;core\bus\skeeto_proxy.cpp;core\bus\skeeto_client_runtime.cpp"
                 Exclude="$(GeneratedVersion);$(GeneratedMenu);core\skeeto_version.generated.h;core\menu\shell\skeeto_menu_catalog.generated.inc" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Target Name="InvalidateGeneratedCoreFiles"
           BeforeTargets="GenerateCoreVersion;GenerateCoreMenu">
     <Delete Files="$(IntDir)version.stamp" Condition="!Exists('$(GeneratedVersion)')" />
-    <Delete Files="$(IntDir)menu.stamp" Condition="!Exists('$(GeneratedMenu)')" />
+    <Delete Files="$(IntDir)menu.stamp" Condition="!Exists('$(GeneratedMenu)') Or !Exists('$(GeneratedUiIds)')" />
   </Target>
   <Target Name="GenerateCoreVersion" BeforeTargets="ClCompile"
           Inputs="$(VersionSource);$(ToolsDir)\generate_skeeto_version.py"

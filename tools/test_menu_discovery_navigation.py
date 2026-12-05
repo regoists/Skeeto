@@ -20,7 +20,7 @@ PRELUDE = r'''
 #include <cwchar>
 #include <vector>
 #include <string>
-#include "shared/skeeto_ui_text.h"
+#include "shared/skeeto_ui_text.cpp"
 #include "ui_main/skeeto_mainui_services.h"
 int g_menuPage=0,g_menuPagePrev=0,g_menuSub=0,g_navMenuSel=0,g_radarMenuSel=0,g_vmSelected=0,g_soundVolumeMenuSel=0,g_soundVolumeAuxSel=-1;
 bool g_menuVisible=true,g_menuParked=false;

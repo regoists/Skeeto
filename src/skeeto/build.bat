@@ -108,7 +108,7 @@ copy /y "%~dp0core\menu\shell\skeeto_menu_params.h" "%ROOT%packages\Skeeto\sourc
 for %%F in (skeeto_menu_discovery.h skeeto_menu_discovery_host.h skeeto_menu_discovery_descriptions.h skeeto_menu_catalog.generated.inc) do copy /y "%~dp0core\menu\shell\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
 copy /y "%~dp0core\shared\skeeto_ui_text.h" "%ROOT%packages\Skeeto\source\skeeto_ui_text.h" >nul
 copy /y "%~dp0core\view\skeeto_tps_aim_aac.h" "%ROOT%packages\Skeeto\source\skeeto_tps_aim_aac.h" >nul
-copy /y "%~dp0core\shared\skeeto_ui_en.inc" "%ROOT%packages\Skeeto\source\skeeto_ui_en.inc" >nul
+for %%F in (skeeto_ui_en.inc skeeto_ui_ids.generated.inc skeeto_ui_text.cpp) do copy /y "%~dp0core\shared\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
 for %%F in (skeeto_bootstrap_abi.h skeeto_bootstrap_common.h skeeto_bootstrap_runtime.h skeeto_bootstrap_pe.h) do copy /y "%~dp0core\shared\%%F" "%ROOT%packages\Skeeto\source\%%F" >nul
 rem skeeto-source-mirror:end
 python "%ROOT%tools\package_bootstrap_migration.py"

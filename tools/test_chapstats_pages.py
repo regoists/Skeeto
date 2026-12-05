@@ -641,7 +641,7 @@ class ChapterPages(unittest.TestCase):
     def setUpClass(cls):
         source = (ROOT / "src/skeeto/core/chapstats/skeeto_chapstats_bus_bridge.cpp").read_text(encoding="utf-8-sig")
         chunks = ["#include <windows.h>\n#include <cstdint>\n#include <cstdio>\n#include <cstdlib>\n#include <cwchar>\n#include <cstring>",
-                  '#include "shared/skeeto_ui_text.h"', '#include "chapstats/skeeto_chapstats_model.h"',
+                  '#include "shared/skeeto_ui_text.cpp"', '#include "chapstats/skeeto_chapstats_model.h"',
                   '#include "settings/skeeto_chapstats_settings.h"', 'ChapStatsSettings g_chapStatsSettings{};']
         chunks.append('#include "chapstats/skeeto_chapstats_score_config.h"')
         chunks.append('#include "chapstats/skeeto_chapstats_event_state.h"')

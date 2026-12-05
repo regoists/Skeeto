@@ -12,7 +12,7 @@ HOST = r"""
 #include "ui_main/skeeto_mainui_editor.h"
 #include "ui_main/skeeto_mainui_editor_host.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "shared/skeeto_ui_text.h"
+#include "shared/skeeto_ui_text.cpp"
 #include "ui_main/skeeto_mainui_layout.h"
 #include "ui_main/skeeto_mainui_services.h"
 

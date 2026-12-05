@@ -31,22 +31,18 @@ inline int UiHudLanguage(int setting) {
 }
 
 enum class UiId : std::size_t {
-#define SKEETO_UI(id, text) id,
-#include "shared/skeeto_ui_en.inc"
-#undef SKEETO_UI
+#include "shared/skeeto_ui_ids.generated.inc"
     Count
 };
+
+extern const wchar_t* const g_uiEnglishText[];
+
 inline const wchar_t* UiText(UiId id, const wchar_t* chinese) {
     if (!g_uiEnglish.load(std::memory_order_relaxed)) return chinese;
-    static constexpr const wchar_t* english[] = {
-#define SKEETO_UI(id, text) text,
-#include "shared/skeeto_ui_en.inc"
-#undef SKEETO_UI
-        nullptr
-    };
     const std::size_t index = static_cast<std::size_t>(id);
-    return index < static_cast<std::size_t>(UiId::Count) && english[index] && english[index][0]
-        ? english[index] : chinese;
+    if (index >= static_cast<std::size_t>(UiId::Count)) return chinese;
+    const wchar_t* english = g_uiEnglishText[index];
+    return english && english[0] ? english : chinese;
 }
 
 struct UiTextEntry { UiId id; const wchar_t* chinese; };
