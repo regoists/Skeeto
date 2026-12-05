@@ -56,6 +56,16 @@ int main() {
     assert((tank = 3000, ListenTankCombatDamage(tank, 2700, 300, true)) == 300);
     assert(ListenTankCombatDamage(tank, 0, 3000, true) == 2700);
     assert(ListenTankCombatDamage(tank, 5000, 1, true) == 0);
+    // A lethal player_hurt can report a reset animation pool or zero HP
+    // without reporting the amount removed from the combat pool.
+    assert((tank = 450, ListenTankCombatDamage(tank, 5000, 1, true)) == 450);
+    assert(ListenTankCombatDamage(tank, 4998, 2, true) == 0);
+    assert(ListenTankCombatDamage(tank, 0, 5001, false) == 0);
+    assert((tank = 450, ListenTankCombatDamage(tank, 0, 0, true)) == 450);
+    assert(ListenTankCombatDamage(tank, 0, 5001, false) == 0);
+    assert((tank = 450, ListenTankCombatDamage(tank, 0, 1, false)) == 450);
+    assert((tank = 450, ListenTankCombatDamage(tank, 5000, 0, true)) == 450);
+    assert((tank = 450, ListenTankCombatDamage(tank, 450, 0, true)) == 0 && tank == 450);
     assert((tank = -1, ListenTankCombatDamage(tank, 4999, 1, true)) == 0);
     assert(ListenTankCombatDamage(tank, 0, 5001, false) == 0);
 }
