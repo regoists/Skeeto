@@ -341,7 +341,7 @@ void* g_trace = nullptr; // EngineTraceClient003 — CI gun hit TraceRay
 void* g_engineSound = nullptr; // IEngineSoundClient003
 void* g_cvar = nullptr;
 // g_surf → skeeto_surf_helpers.cpp
-DWORD g_localAirHitAt[65]{}; // local hit while Hunter/Jockey was airborne in its attack state
+DWORD g_localAirHitAt[65]{}; // local hit while Hunter was in its airborne attack state
 #include "clientux/system/skeeto_netvars_bus_externs.h"
 #include "bus/commands/skeeto_skcmd_mainmenu_bus_externs.h"
 #include "clientux/system/skeeto_game_events_bus_externs.h"
@@ -3558,6 +3558,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		// Paused: the pump itself drops queued work and lets a live overlay expire.
 		HitFeedbackPaintPump();
 		if (!g_optPauseSampling) {
+			WorldNoticeSampleJockeyHeight();
 			// Own Tank/Witch damage from local checkpoint fields (Paint thread, O(1) closed).
 			SiHealthCheckpointDmgPaintPump();
 			ElimCkptPaintPump();

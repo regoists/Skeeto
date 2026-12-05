@@ -531,6 +531,7 @@ void GameEventsHandle(void* ev) {
 		GameEventsLocalPlayOnPlayerSay(ev);
 	}
 	else if (!strcmp(n, "player_spawn")) {
+		WorldNoticeClearJockeyHeight(EngPlayerForUserID(EvInt(ev, "userid", 0)));
 		SilentSiOnPlayerSpawn(ev);
 	}
 	else if (!strcmp(n, "player_death")) {

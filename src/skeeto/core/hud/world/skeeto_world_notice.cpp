@@ -10,11 +10,29 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 #include "shared/skeeto_runtime.h"
+#include "shared/skeeto_trace_types.h"
+#include "clientux/system/skeeto_script_extras_externs.h"
+#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <cstdio>
 
 // World notices, pin/rescue tracking, airborne/charger helpers.
+
+// One fresh, height-qualified Paint sample per slot, keyed to the player userid.
+struct JockeyHeightSample { DWORD at; int uid; float floorZ; };
+static JockeyHeightSample g_jockeyHeightSamples[65]{};
+static SRWLOCK g_jockeyHeightLock = SRWLOCK_INIT;
+static constexpr DWORD kJockeySampleIntervalMs = 25;
+static constexpr DWORD kJockeySampleMaxAgeMs = 60;
+static constexpr float kJockeyMinHeight = 24.f;
+
+void WorldNoticeClearJockeyHeight(int slot) {
+	if (slot <= 0 || slot >= 65) return;
+	AcquireSRWLockExclusive(&g_jockeyHeightLock);
+	g_jockeyHeightSamples[slot] = {};
+	ReleaseSRWLockExclusive(&g_jockeyHeightLock);
+}
 
 WorldNoticeState g_worldFfNotice{};
 WorldNoticeState g_worldWitchNotice{};
@@ -77,6 +95,7 @@ void WorldNoticeClear() {
 	memset(g_worldWitchStartleNotice, 0, sizeof(g_worldWitchStartleNotice));
 	g_worldWitchStartleAny = false;
 	WorldNoticeClearPinTrack();
+	for (int slot = 1; slot < 65; ++slot) WorldNoticeClearJockeyHeight(slot);
 	memset(g_localAirHitAt, 0, sizeof(g_localAirHitAt));
 	memset(g_chargerChargeUntil, 0, sizeof(g_chargerChargeUntil));
 }
@@ -270,6 +289,98 @@ bool WorldNoticeReadAttackLeap(void* ent, int zombieClass) {
 	return false;
 }
 
+static bool JockeyFootprintClearsGround(const float (&feet)[3], void* jockey, float& floorZ) {
+	constexpr float depth = 48.f;
+	floorZ = feet[2] - depth;
+	// Include nearby support at ledges, and solid props/platforms as well as world geometry.
+	constexpr float offsets[][2] = {{0, 0}, {10, 0}, {-10, 0}, {0, 10}, {0, -10}};
+	constexpr unsigned groundMask = kContentsSolid | kContentsMoveable | kContentsWindow
+		| kContentsMonster | 0x10000u; // CONTENTS_PLAYERCLIP
+	for (const auto& offset : offsets) {
+		const float start[] = {feet[0] + offset[0], feet[1] + offset[1], feet[2] + 2.f};
+		const float end[] = {start[0], start[1], feet[2] - depth};
+		TraceResultPod trace{};
+		if (!EngTraceLine(start, end, groundMask, jockey, &trace)
+			|| trace.startsolid || trace.allsolid
+			|| !(trace.fraction >= 0.f && trace.fraction <= 1.f))
+			return false;
+		const float surfaceZ = start[2] - trace.fraction * (depth + 2.f);
+		if (surfaceZ > floorZ) floorZ = surfaceZ;
+		if (feet[2] - floorZ < kJockeyMinHeight) return false;
+	}
+	return true;
+}
+
+void WorldNoticeSampleJockeyHeight() {
+	if (!g_paintInGame.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()
+		|| !(WorldNoticeAirborneTrackingWanted() || (g_optParry && (g_optParrySkeet || g_optParryMeleeSkeet))))
+		return;
+	static DWORD lastSample = 0;
+	const DWORD now = GetTickCount();
+	if (now - lastSample < kJockeySampleIntervalMs) return;
+	lastSample = now;
+	const auto validOffset = [](int off) { return off >= 0 && off <= skmem::kEntFieldMaxOff; };
+	if (!validOffset(g_offTeam) || !validOffset(g_offZombieClass) || !validOffset(g_offLifeState)
+		|| !validOffset(g_offFlags) || !validOffset(g_offOrigin))
+		return;
+	for (int slot = 1; slot < 65; ++slot) {
+		void* entity = EntGet(slot);
+		const auto* bytes = static_cast<const uint8_t*>(entity);
+		int team = 0, zombieClass = 0, flags = 0;
+		unsigned char life = 0;
+		if (!entity || !skmem::Copy(&team, bytes + g_offTeam, sizeof(team)) || team != 3
+			|| !skmem::Copy(&zombieClass, bytes + g_offZombieClass, sizeof(zombieClass)) || zombieClass != 5
+			|| EntNetDormant(slot) || !skmem::Copy(&life, bytes + g_offLifeState, sizeof(life)))
+			continue;
+		// Death may already have arrived in the entity update; keep the last live
+		// sample briefly for the corresponding death event, not for a respawn.
+		if (life != 0) continue;
+		WorldNoticeClearJockeyHeight(slot);
+		float feet[3]{};
+		if (!skmem::Copy(&flags, bytes + g_offFlags, sizeof(flags)) || (flags & 1)
+			|| !skmem::Copy(feet, bytes + g_offOrigin, sizeof(feet))
+			|| !std::isfinite(feet[0]) || !std::isfinite(feet[1]) || !std::isfinite(feet[2]))
+			continue;
+		PlayerInfo player{};
+		float floorZ = 0.f;
+		if (!EngPlayerInfo(slot, &player) || player.userid <= 0 || !JockeyFootprintClearsGround(feet, entity, floorZ))
+			continue;
+		AcquireSRWLockExclusive(&g_jockeyHeightLock);
+		g_jockeyHeightSamples[slot] = {now, player.userid, floorZ};
+		ReleaseSRWLockExclusive(&g_jockeyHeightLock);
+	}
+}
+
+bool WorldNoticeJockeyHighEnough(int slot, int uid) {
+	if (slot <= 0 || slot >= 65) return false;
+	AcquireSRWLockShared(&g_jockeyHeightLock);
+	const JockeyHeightSample sample = g_jockeyHeightSamples[slot];
+	ReleaseSRWLockShared(&g_jockeyHeightLock);
+	if (sample.uid <= 0 || GetTickCount() - sample.at > kJockeySampleMaxAgeMs) return false;
+	// If the entity is still live and has already landed, do not use a sample
+	// from the preceding Paint. Post-death flags are not reliable ground evidence.
+	const auto* entity = static_cast<const uint8_t*>(EntGet(slot));
+	unsigned char life = 0;
+	int flags = 0;
+	if (entity && g_offLifeState >= 0 && g_offLifeState <= skmem::kEntFieldMaxOff
+		&& g_offFlags >= 0 && g_offFlags <= skmem::kEntFieldMaxOff
+		&& skmem::Copy(&life, entity + g_offLifeState, sizeof(life)) && life == 0
+		&& skmem::Copy(&flags, entity + g_offFlags, sizeof(flags)) && (flags & 1))
+		return false;
+	// A descending Jockey may have crossed the threshold since the last Paint.
+	float feet[3]{};
+	if (entity && g_offOrigin >= 0 && g_offOrigin <= skmem::kEntFieldMaxOff
+		&& skmem::Copy(feet, entity + g_offOrigin, sizeof(feet)) && std::isfinite(feet[2])
+		&& feet[2] - sample.floorZ < kJockeyMinHeight)
+		return false;
+	if (uid <= 0) {
+		PlayerInfo player{};
+		if (!EngPlayerInfo(slot, &player)) return false;
+		uid = player.userid;
+	}
+	return uid == sample.uid;
+}
+
 // Called on Paint after HP attribution; only the damaged slot and its ability
 // are read. No dependence on the unavailable client hurt events.
 void WorldNoticeTrackAirborneEntity(void* e, int victim) {
@@ -279,15 +390,12 @@ void WorldNoticeTrackAirborneEntity(void* e, int victim) {
 	int zombieClass = 0;
 	if (g_offZombieClass >= 0 && g_offZombieClass <= 0x4000) {
 		const int* zc = (const int*)((const uint8_t*)e + g_offZombieClass);
-		if (!PtrCommitted(zc) || (*zc != 3 && *zc != 5)) return; // Hunter / Jockey only
+		if (!PtrCommitted(zc) || *zc != 3) return; // Hunter only; Jockey uses the height sample.
 		zombieClass = *zc;
 	}
 	const int* flags = (const int*)((const uint8_t*)e + g_offFlags);
 	if (!PtrCommitted(flags)) return;
-	// Jockey's client base sequence is not a verified attack signal. Keep
-	// its accepted airborne rule until runtime diagnostics prove a replacement.
-	const bool attackAirborne = ((*flags & 1) == 0)
-		&& (zombieClass == 5 || WorldNoticeReadAttackLeap(e, zombieClass));
+	const bool attackAirborne = ((*flags & 1) == 0) && WorldNoticeReadAttackLeap(e, zombieClass);
 	g_localAirHitAt[victim] = attackAirborne ? GetTickCount() : 0;
 }
 

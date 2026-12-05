@@ -581,7 +581,9 @@ void KillFeedOnGoldEvent(void* ev, const char* name) {
 		return;
 	}
 	if (!strcmp(name, "jockey_headshot")) {
-		KillFeedMarkJockeyHead(EvInt(ev, "userid", 0), EvInt(ev, "attacker", 0));
+		const int uid = EvInt(ev, "userid", 0);
+		if (uid > 0 && WorldNoticeJockeyHighEnough(EngPlayerForUserID(uid), uid))
+			KillFeedMarkJockeyHead(uid, EvInt(ev, "attacker", 0));
 		return;
 	}
 }

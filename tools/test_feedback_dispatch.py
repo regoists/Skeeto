@@ -339,10 +339,10 @@ static bool ExtraCase(int test) {
         ok &= Check(g_localAirHitAt[2]==0,"grounded target clears airborne state");
         siPawn.flags=0; siPawn.zombieClass=5; hunterLunging=false;
         WorldNoticeTrackAirborneEntity(&siPawn,2);
-        ok &= Check(g_localAirHitAt[2]==1000,"Jockey preserves its ground-flag rule");
+        ok &= Check(g_localAirHitAt[2]==0,"Jockey does not use the Hunter hurt snapshot");
     } else if(test==26) {
         hitAllowed=g_optClientInfectedHp=g_optClientDmgNum=g_optFf=false; airWanted=true;
-        g_offZombieClass=offsetof(Entity,zombieClass); siPawn.zombieClass=5;
+        g_offZombieClass=offsetof(Entity,zombieClass); siPawn.zombieClass=3; hunterLunging=true;
         g_lastLocalGunImpactAt=1000; Drop(2,90); DrainHpDropQueue();
         ok &= Check(g_localAirHitAt[2]==1000 && bars==0 && damages==0 && siHits==0,"world tracking uses attributed HP without enabling feedback or bars");
     } else if(test==27) {

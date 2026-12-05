@@ -690,6 +690,7 @@ bool EventWeaponIsMelee(void* ev) {
 }
 
 bool VictimWasAirborne(int ve, bool jockey) {
+	if (jockey) return WorldNoticeJockeyHighEnough(ve);
 	if (ve <= 0 || ve >= 65) return false;
 	const DWORD now = GetTickCount();
 	const bool recentAttackAirHit = g_localAirHitAt[ve] != 0
@@ -697,12 +698,6 @@ bool VictimWasAirborne(int ve, bool jockey) {
 	void* victim = EntGet(ve);
 	if (!EntReadable(victim) || g_offLifeState < 0 || g_offLifeState > 0x4000)
 		return recentAttackAirHit;
-	if (jockey) {
-		// Replicated base sequences are not yet a verified Jockey attack signal.
-		if (g_offFlags < 0 || g_offFlags > 0x4000) return recentAttackAirHit;
-		const int* flags = (const int*)((const uint8_t*)victim + g_offFlags);
-		return (PtrCommitted(flags) && ((*flags & 1) == 0)) || recentAttackAirHit;
-	}
 	const unsigned char* lifeState = (const unsigned char*)victim + g_offLifeState;
 	if (!PtrCommitted(lifeState) || *lifeState != 0)
 		// Hunter death can clear live flags before player_death reaches us; prefer
