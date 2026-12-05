@@ -1,8 +1,0 @@
-"UnlitGeneric"
-{
-    "$basetexture" "skeeto/gvhbox_damage_kills/skulls"
-    "$translucent" "1"
-    "$vertexcolor" "1"
-    "$vertexalpha" "1"
-    "$ignorez" "1"
-}
