@@ -4,7 +4,8 @@ import tempfile
 import unittest
 
 from test_last_music import compile_run
-from test_chapstats_pages import ROOT, block
+from test_chapstats_pages import block
+from skeeto_core_paths import locate
 
 
 SOURCE = r'''
@@ -68,8 +69,9 @@ class DamageEventRouting(unittest.TestCase):
             compile_run(SOURCE, Path(temporary))
 
     def test_tank_target_absolute_position_uses_full_screen_range(self):
-        hud = (ROOT / "src/skeeto/core/skeeto_hud.cpp").read_text(encoding="utf-8-sig")
-        helper = block(hud, r"^static void TankTargetHudClampOffsets\(")
+        entity = locate("skeeto_satellite_hud_entity.cpp").read_text(encoding="utf-8-sig")
+        hud = locate("skeeto_satellite_hud.cpp").read_text(encoding="utf-8-sig")
+        helper = block(entity, r"^void TankTargetHudClampOffsets\(")
         source = r'''
 #include <cassert>
 ''' + helper + r'''
@@ -91,18 +93,18 @@ int main() {
                             "Tank target Paint should clamp using its current placement mode")
 
     def test_world_warning_and_source_hud_use_shared_concise_event(self):
-        proxy = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
-        self.assertGreater(proxy.find("DrainDamageEventQueue"), -1,
+        dispatch = locate("skeeto_damage_events_queue.cpp").read_text(encoding="utf-8-sig")
+        self.assertGreater(dispatch.find("DrainDamageEventQueue"), -1,
                             "the concise event should feed one shared dispatch")
-        self.assertGreater(proxy.find("WorldNoticeSetFriendlyFire"), -1,
+        self.assertGreater(dispatch.find("WorldNoticeSetFriendlyFire"), -1,
                             "the restored world warning should use resolved event damage")
-        self.assertGreater(proxy.find("DamageSourceHudOnEvent"), -1,
+        self.assertGreater(dispatch.find("DamageSourceHudOnEvent"), -1,
                             "the damage-source HUD should use the shared event path")
-        self.assertEqual(proxy.find('!strcmp(n, "player_hurt")'), -1,
+        self.assertEqual(dispatch.find('!strcmp(n, "player_hurt")'), -1,
                          "the unreliable local event must remain removed")
 
     def test_friendly_fire_hud_coalesces_only_short_bursts(self):
-        hud = (ROOT / "src/skeeto/core/skeeto_hud.cpp").read_text(encoding="utf-8-sig")
+        hud = locate("skeeto_satellite_hud.cpp").read_text(encoding="utf-8-sig")
         source = r'''
 #include <Windows.h>
 #include <cassert>
