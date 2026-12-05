@@ -3,16 +3,14 @@
 ## 2.2.24（2026-12-05）
 	Skeeto核心：
 新增：
+- 命中反馈模块新增可选的 grenade 爆炸击杀（土质、榴弹击杀）图标与音效。
+- 命中反馈模块新增可选的 hit_head「命中头部反馈」，默认关闭。要生效，须在 Skeeto 菜单开启，并在素材包 JSON 中配置 hit_head 和对应素材。命中部位由客户端根据弹着点估计，可能误判。
 - 本地服无敌 Bug 点显示可通过 skeeto_bug_toggle 指令或「键盘/鼠标 → 编辑按键」绑定切换。
 - SkeetoScript 新增独立的 3D 伤害与击杀（3D Damage, Kills），包含立体伤害数字、三色骷髅击杀提示、目标血量环和底部战役击杀计数。
 - 世界 HUD 的伤害数字新增运动轨迹调节，可选散开、上飘、斜飘或静止。
-- 预设素材包新增 GVHBOX 三色命中提示和 3D 伤害与击杀素材。
-- 普感和特感素材包可通过可选的 grenade 配置指定爆炸击杀图标与音效。
-- 普感和特感的「命中头部反馈」默认关闭。要生效，须在 Skeeto 菜单开启，并在素材包 JSON 中配置 hit_head 和对应素材。命中部位由客户端根据弹着点估计，可能误判。
 修改：
-- 按高内聚、显式模块边界和单一写入者所有权重构项目，统一菜单页面登记、绘制分发和设置加载入口。
+- 按高内聚、显式模块边界和单一写入者所有权全局重构项目，统一菜单页面登记、绘制分发和设置加载入口。
 - 多档菜单选项统一为数字选中，再用 - / + 双向调节，并统一选中提示和菜单交互规则。
-- 安装包改用 Skeeto Setup.exe 安装、修复和卸载。
 - 命中反馈静态贴图序列的单事件上限从 30 帧提高到 90 帧。
 - 命中反馈 JSON 数量上限新增 256 和 512 套档位，默认仍为 64 套。
 - 3D 伤害与击杀通过 zombie_death 确认普感击杀。
@@ -21,26 +19,36 @@
 - 闲置真人退出后，TAB 面板恢复显示人机名字。
 - 修复共享字体缓存导致 HUD 字号偏小或缩放调节失效的问题。
 - 修复 FPB 在被控、硬直、打包等动作拉远镜头时人物模型短暂透明的问题。
+	预设素材包：
+新增：
+- 预设素材包新增 GVHBOX 三色命中提示和 3D 伤害与击杀素材。
+	安装包:
+修改：
+- 安装包改用 Skeeto Setup.exe 安装、修复和卸载。
 	Skeeto Core:
 Added:
-- Toggle invincible bug spot display on your own listen server with skeeto_bug_toggle or bind it in Keyboard/Mouse → Edit Keys/Buttons.
-- SkeetoScript adds an independent 3D Damage, Kills HUD with 3D damage numbers, three skull feedback colors, target health rings, and campaign kill counters.
-- World HUD damage numbers support scatter, rise, diagonal drift, and still motion.
-- The preset asset pack adds GVHBOX hitmarkers and 3D Damage, Kills assets.
-- CI and SI packs can configure optional blast kill icons and sounds with the grenade block.
-- Head hit feedback for CI and SI is off by default. Enable it in the Skeeto menu and configure hit_head and its assets in the pack JSON. The client estimates head hits from bullet impacts and may misclassify them.
+• Added optional grenade explosion kill icons and sound effects to the Hit Feedback module (pipe bomb and grenade launcher kills).
+• Added optional hit_head "Head Hit Feedback" to the Hit Feedback module, disabled by default. To enable it, turn it on in the Skeeto menu and configure hit_head and the corresponding assets in the asset pack JSON. Hit locations are estimated by the client based on impact points and may be misidentified.
+• Added a toggle for local server invulnerability bug spot detection via the skeeto_bug_toggle command or a key binding under "Keyboard/Mouse → Edit Key Bindings".
+• Added standalone 3D Damage, Kills to SkeetoScript, including 3D damage numbers, three-color skull kill notifications, target health rings, and a bottom campaign kill counter.
+• Added trajectory adjustment to Damage Numbers in World HUD, with options for scatter, upward drift, diagonal drift, or stationary display.
 Changed:
-- Reorganized Skeeto around cohesive modules, explicit boundaries, and single-writer ownership, with unified menu page registration, paint dispatch, and settings loading.
-- Select multi-value menu rows by number, then adjust in either direction with - / +. Selection cues and interactions now follow the same rules.
-- Use Skeeto Setup.exe for installation, repair, and removal.
-- Static overlay sequences now support up to 90 frames per feedback event, up from 30.
-- Hit feedback adds 256- and 512-style JSON catalog limits. The default is 64.
-- 3D Damage, Kills uses zombie_death to confirm common infected kills.
+• Globally refactored the project around high cohesion, explicit module boundaries, and single-writer ownership. Unified menu page registration, rendering dispatch, and settings loading entry points.
+• Standardized multi-level menu options to use number keys for selection, followed by bidirectional adjustment with - / +. Unified selection indicators and menu interaction rules.
+• Increased the per-event limit for static sprite sequences in Hit Feedback from 30 to 90 frames.
+• Added 256 and 512 presets to the Hit Feedback JSON count limit. The default remains 64.
+• 3D Damage, Kills now uses zombie_death to confirm common infected kills.
 Fixed:
-- The TAB scoreboard displays actual health above the health bar's limit.
-- The TAB scoreboard restores the bot name when its idle player disconnects.
-- Fixed undersized HUD text and unresponsive scaling caused by the shared font cache.
-- Fixed the first-person body briefly becoming transparent when pins, staggers, healing, or similar actions pull the camera back.
+• The TAB Panel now displays actual health values correctly, even when they exceed the health bar maximum.
+• Fixed an issue where the TAB Panel did not restore bot names after an idle human player disconnected.
+• Fixed an issue where shared font caching caused HUD font sizes to appear too small or scaling adjustments to become ineffective.
+• Fixed an issue where FPB caused player models to become briefly transparent when certain actions, such as pins, staggers, or healing, pulled the camera farther away.
+	Preset Asset Pack:
+Added:
+• Added GVHBOX three-color hit notifications and 3D Damage, Kills assets.
+	Installer:
+Changed:
+• Changed the installer to use Skeeto Setup.exe for installation, repair, and uninstallation.
 
 ## 2.2.23（2026-11-27）
 	Skeeto核心：

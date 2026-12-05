@@ -221,7 +221,7 @@ class ViewmodelMenu(unittest.TestCase):
             vs=subprocess.check_output([str(vswhere),"-latest","-products","*","-requires","Microsoft.VisualStudio.Component.VC.Tools.x86.x64","-property","installationPath"],text=True).strip()
             exe=out/"test.exe";bat=out/"compile.bat"
             registry = locate("skeeto_settings_registry.cpp")
-            bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /EHsc /std:c++17 /utf-8 /W4 /I"{ROOT / "src/skeeto/core"}" /Fe"{exe}" "{cpp}" "{registry}"\nexit /b %errorlevel%\n',encoding="utf-8")
+            bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /EHsc /std:c++17 /utf-8 /W4 /I"{ROOT / "src/skeeto/core"}" /Fo"{out}\\\\" /Fe"{exe}" "{cpp}" "{registry}"\nexit /b %errorlevel%\n',encoding="utf-8")
             result=subprocess.run(["cmd","/c",str(bat)],cwd=out,capture_output=True,text=True,errors="replace")
             if result.returncode:raise RuntimeError(result.stdout+result.stderr)
             cls.exe=exe
