@@ -1,30 +1,28 @@
 """Execute the production loading menu/settings wiring in an x86 fixture.
 No VGUI/input rendering is reproduced here; runtime UI remains separate.
 """
-from pathlib import Path
 import test_fast_load as native
+from skeeto_core_paths import locate
 
-ROOT = Path(__file__).resolve().parents[1]
-source = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8")
-draw=source.split('} else if (g_menuPage == kMenuPageFastLoad || g_menuPage == kMenuPageFastLoadExperiments) {',1)[1].split('} else if (g_menuPage == kMenuPageViewModel)',1)[0]
+source = locate("skeeto_fastload_menu.h").read_text(encoding="utf-8-sig")
+draw = source[source.index("void FastLoadMenuPaint("):]
 assert 'pageNav(MenuPageSubCount(g_menuPage))' in draw,'multi-page loading settings must draw the shared red navigation hint'
 
-def between(start, end):
-    return source.split(start, 1)[1].split(end, 1)[0]
-
-table = "enum class FastLoadMenuAction" + between("enum class FastLoadMenuAction", "static constexpr MenuRootItem kMenuRootItems")
-transition_row=between("{UiId::FastLoadLocalTransition,", "static const FastLoadMenuItem*")
+table = source[source.index("enum class FastLoadMenuAction"):source.index("bool FastLoadMenuKey(")]
+transition_row = table.split("{UiId::FastLoadLocalTransition,", 1)[1].split("{UiId::FastLoadMapPacks,", 1)[0]
 assert "取消本地过关切图等待(Beta)" in transition_row
 assert "此功能目前有bug，可能会造成出安全屋后异常触发加载。" not in transition_row
 assert "此功能目前有bug，可能会造成出安全屋后异常触发加载。" in draw
 assert "RGB(255, 56, 56)" in draw and "FastLoadLocalTransitionBug" in draw
-english=(ROOT / "src/skeeto/core/skeeto_ui_en.inc").read_text(encoding="utf-8")
+english = locate("skeeto_ui_en.inc").read_text(encoding="utf-8-sig")
 assert 'L"[5] Skip local chapter transition wait (Beta) %s"' in english
 assert "This feature currently has a bug and may trigger an unexpected load after leaving the safe room." in english
-start = source.index('static void MenuProcessKeyImpl(int digit) {')
-end = source.index('\n\tif (g_menuPage == kMenuPageViewModel)', start)
-key = source[start:end] + '\n}'
-chat = (ROOT / "src/skeeto/core/skeeto_load_chat.cpp").read_text(encoding="utf-8")
+keys = locate("skeeto_menu_input_runtime.cpp").read_text(encoding="utf-8-sig")
+start = keys.index('static void MenuProcessKeyImpl(int digit) {')
+end = keys.index('if (FastLoadMenuKey(digit)) return;', start) + len('if (FastLoadMenuKey(digit)) return;')
+menu = locate("skeeto_fastload_menu.cpp").read_text(encoding="utf-8-sig")
+key = menu[menu.index("bool FastLoadMenuKey("):] + keys[start:end] + '\n}'
+chat = locate("skeeto_load_chat.cpp").read_text(encoding="utf-8-sig")
 chat_pump = chat[chat.index("void LoadChatTimePump("):]
 
 
@@ -33,17 +31,16 @@ native.FIXTURE = r'''
 #define _CRT_SECURE_NO_WARNINGS
 #include "shared/skeeto_fast_load.h"
 #include "shared/skeeto_ui_text.h"
+#include "menu/shell/skeeto_menu_pages.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <initializer_list>
+#include "settings/skeeto_settings_registry.cpp"
 #include "settings/skeeto_fast_load_settings.cpp"
-static constexpr int kMenuItemsPerPage=9;
-static constexpr int MenuPageCountForItems(int n){return n>0?(n+8)/9:1;}
 static std::atomic_bool g_fastLoadReport{false},g_fastLoadReset{false};
-static constexpr int kMenuPageFastLoad=124,kMenuPageFastLoadExperiments=130;
 static bool g_menuVisible=true;
-static int g_menuPage=124,g_menuSub=0;
+static int g_menuPage=kMenuPageFastLoad,g_menuSub=0;
 static unsigned saves=0,sounds=0;
 static void SaveSettings(){++saves;}
 static void EngClientCmd(const char*){++sounds;}
@@ -98,12 +95,14 @@ static unsigned mode(){const bool async=g_fastLoadSettings.asyncMesh||g_fastLoad
     return skload::ConfiguredMode(g_fastLoadSettings.enabled,g_fastLoadSettings.pathReuse,
     g_fastLoadSettings.vpkSkip,async,g_fastLoadSettings.wait,g_fastLoadSettings.localReady,g_fastLoadSettings.earlyView,g_fastLoadSettings.diag,(g_fastLoadSettings.lessModelData?1u:0u)|(g_fastLoadSettings.lessTouch?2u:0u)|(g_fastLoadSettings.lessPreload?4u:0u)|(g_fastLoadSettings.lessTextureWarmup?8u:0u),(g_fastLoadSettings.mapPacks?1u:0u)|(g_fastLoadSettings.fileFilter?2u:0u));}
 int main(){
-    FastLoadResetSettings();
+    SkeetoSettingsResetAll();
     require(!mode() && g_fastLoadSettings.asyncMesh && g_fastLoadSettings.asyncCollide
         && !g_fastLoadSettings.asyncAnims && g_fastLoadSettings.chatTime, "published defaults");
     g_fastLoadSettings.asyncMesh = g_fastLoadSettings.asyncCollide = g_fastLoadSettings.chatTime = false;
-    for(const char* old:{"fast_load_enabled=1","fast_load_native_async=1","fast_load_diagnostics=1"})
-        require(!FastLoadLoadSetting(old) && !mode(),"old option keys are neither read nor aliased");
+    for(const char* old:{"fast_load_enabled","fast_load_native_async","fast_load_diagnostics"})
+        SkeetoSettingsLoadDispatch(old, "1");
+    require(!g_fastLoadSettings.enabled && !g_fastLoadSettings.asyncMesh
+        && !g_fastLoadSettings.asyncCollide && !g_fastLoadSettings.diag,"retired keys do not alter live settings");
     bool* page1[]={&g_fastLoadSettings.enabled,&g_fastLoadSettings.pathReuse,&g_fastLoadSettings.vpkSkip,
         &g_fastLoadSettings.asyncMesh,&g_fastLoadSettings.asyncCollide,&g_fastLoadSettings.wait,&g_fastLoadSettings.earlyView,&g_fastLoadSettings.localReady};
     const unsigned expected[]={0,9,25,57,57,61,189,253};
@@ -113,11 +112,11 @@ int main(){
         && !FastLoadMenuItemAt(1,5) && !FastLoadMenuItemAt(2,1),"main table owns 9+4 bounds");
     require(FastLoadMenuItemAt(0,9)->action==FastLoadMenuAction::OpenExperiments
         && FastLoadMenuItemAt(1,1)->label==UiId::FastLoadChatTime,"experiment entry immediately precedes timer");
-    MenuProcessKeyImpl(9);require(g_menuPage==130 && g_menuSub==0 && saves==8,"white entry opens experiment page without saving");
+    MenuProcessKeyImpl(9);require(g_menuPage==kMenuPageFastLoadExperiments && g_menuSub==0 && saves==8,"white entry opens experiment page without saving");
     bool* choices[]={&g_fastLoadSettings.asyncAnims,&g_fastLoadSettings.lessModelData,&g_fastLoadSettings.lessTouch,&g_fastLoadSettings.lessPreload,&g_fastLoadSettings.localTransition,&g_fastLoadSettings.mapPacks,&g_fastLoadSettings.fileFilter,&g_fastLoadSettings.lessTextureWarmup};
     for(int i=0;i<8;++i){MenuProcessKeyImpl(i+1);require(*choices[i] && saves==unsigned(9+i),"experimental row toggles and saves independently");}
     MenuProcessKeyImpl(9);require(saves==16,"empty experimental digit does nothing");
-    MenuProcessKeyImpl(0);require(g_menuPage==124 && g_menuSub==0,"experiment back returns to its parent entry page");
+    MenuProcessKeyImpl(0);require(g_menuPage==kMenuPageFastLoad && g_menuSub==0,"experiment back returns to its parent entry page");
     g_menuSub=1;MenuProcessKeyImpl(1);MenuProcessKeyImpl(2);MenuProcessKeyImpl(3);MenuProcessKeyImpl(4);
     require(g_fastLoadSettings.chatTime && g_fastLoadSettings.diag && g_fastLoadReport && g_fastLoadReset && saves==18,"parent timer/diagnostic/actions retain behavior");
     g_menuSub=0;MenuProcessKeyImpl(1);require(mode()==0 && saves==19,"master off suppresses all selected experiments");
@@ -135,7 +134,7 @@ int main(){
         && !g_fastLoadSettings.asyncCollide && g_fastLoadSettings.asyncAnims,
         "later combined key cannot override any split setting");
     MenuProcessKeyImpl(0);require(g_menuPage==0 && g_menuSub==2,"parent return remains unchanged");
-    g_menuPage=124;g_menuVisible=false;MenuProcessKeyImpl(1);require(!g_fastLoadSettings.enabled && saves==19,"hidden menu ignores numeric input");
+    g_menuPage=kMenuPageFastLoad;g_menuVisible=false;MenuProcessKeyImpl(1);require(!g_fastLoadSettings.enabled && saves==19,"hidden menu ignores numeric input");
     CheckChatTiming();
     std::puts("PASS loading menu and chat timing: main/experimental navigation, controls, master, settings round trip");
 }

@@ -1,14 +1,15 @@
 from __future__ import annotations
 
 import re
-from pathlib import Path
+from generate_menu_discovery import array_rows
+from skeeto_core_paths import CLIENT_RUNTIME, locate
 
 
-ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "src" / "skeeto" / "core" / "skeeto_client_runtime.cpp"
-ENGLISH = ROOT / "src" / "skeeto" / "core" / "skeeto_ui_en.inc"
-source = SOURCE.read_text(encoding="utf-8")
-english = ENGLISH.read_text(encoding="utf-8")
+source = locate("skeeto_custom_hud_hub_menu.h").read_text(encoding="utf-8-sig")
+key = locate("skeeto_custom_hud_hub_menu.cpp").read_text(encoding="utf-8-sig")
+bus = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
+pages = locate("skeeto_menu_pages.h").read_text(encoding="utf-8-sig")
+english = locate("skeeto_ui_en.inc").read_text(encoding="utf-8-sig")
 
 marker = "static constexpr CustomHudMenuItem kCustomHudMenu[] = {"
 assert source.count(marker) == 1, "custom HUD menu must have one ordered descriptor table"
@@ -19,14 +20,11 @@ assert end >= 0, "custom HUD descriptor table is not closed"
 table = source[start:end]
 
 row_pattern = re.compile(
-    r'^\s*\{UiId::(?P<name>\w+), L".*?", UiId::(?P<desc>\w+), L".*?", '
-    r'CustomHudMenuAction::(?P<action>\w+), (?P<target>[^,]+), '
-    r'(?P<warning>true|false)\},?\s*$',
-    re.MULTILINE,
+    r'UiId::(?P<name>\w+), L"(?:\\.|[^"\\])*", UiId::(?P<desc>\w+), L"(?:\\.|[^"\\])*", '
+    r'CustomHudMenuAction::(?P<action>\w+), (?P<target>[^,]+), (?P<warning>true|false)'
 )
-rows = list(row_pattern.finditer(table))
-assert rows, "descriptor table must contain menu entries"
-assert len(rows) == len(table.splitlines()) - 1, "every table row must be a complete descriptor"
+rows = [row_pattern.fullmatch(", ".join(fields)) for fields in array_rows(source, "kCustomHudMenu")]
+assert rows and all(rows), "every table row must be a complete descriptor"
 
 # Custom HUD titles and explanatory lines are separate localized resources.
 # A title accidentally bound to its description is especially visible in EN,
@@ -80,20 +78,20 @@ for row in rows:
     else:
         assert target == "-1", f"{action} row must not have a page destination"
 
-assert "case kMenuPageCustomHudHub: return CustomHudMenuPageCount();" in source, (
+assert "case kMenuPageCustomHudHub: return CustomHudMenuPageCount();" in bus, (
     "custom HUD page count must derive from descriptor count"
 )
-assert "static constexpr int kMenuItemsPerPage = 9;" in source
+assert "constexpr int kMenuItemsPerPage = 9;" in pages
 assert "static constexpr int kCustomHudMenuItemsPerPage = kMenuItemsPerPage;" in source
 assert "return (CustomHudMenuItemCount() + kMenuItemsPerPage - 1) / kMenuItemsPerPage;" in source
 assert "const CustomHudMenuItem& item = kCustomHudMenu[i]" in source, (
     "custom HUD drawing must read the ordered descriptors"
 )
 key_access = "const CustomHudMenuItem& item = kCustomHudMenu[displayIndex]"
-assert key_access in source, (
+assert key_access in key, (
     "custom HUD key dispatch must use the same ordered descriptors"
 )
-assert source.index("if (displayIndex < 0 || displayIndex >= CustomHudMenuItemCount()) return;") < source.index(key_access), (
+assert key.index("if (displayIndex < 0 || displayIndex >= CustomHudMenuItemCount()) return false;") < key.index(key_access), (
     "key dispatch must reject blank or invalid positions before indexing the table"
 )
 assert "CustomHudDisplayItem" not in source, "the index remapper must be removed"

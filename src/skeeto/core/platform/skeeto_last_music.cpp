@@ -130,7 +130,7 @@ static void LastMusicSettingsLoad(const char* key, const char* value) {
 
 struct LastMusicSettingsReg {
 	LastMusicSettingsReg() {
-		SkeetoSettingsRegister({ "last_music", &LastMusicSaveSettings, &LastMusicSettingsLoad });
+		SkeetoSettingsRegister({ "last_music", &LastMusicSaveSettings, &LastMusicSettingsLoad, &LastMusicResetSettings });
 	}
 };
 static LastMusicSettingsReg g_lastMusicSettingsReg;

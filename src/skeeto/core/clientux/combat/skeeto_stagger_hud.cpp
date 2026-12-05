@@ -301,7 +301,7 @@ static void StaggerHudSettingsLoad(const char* key, const char* value) {
 }
 struct StaggerHudSettingsReg {
 	StaggerHudSettingsReg() {
-		SkeetoSettingsRegister({ "stagger_hud", &StaggerHudSettingsSave, &StaggerHudSettingsLoad });
+		SkeetoSettingsRegister({ "stagger_hud", &StaggerHudSettingsSave, &StaggerHudSettingsLoad, &StaggerHudSettingsResetDefaults });
 	}
 };
 static StaggerHudSettingsReg g_staggerHudSettingsReg;

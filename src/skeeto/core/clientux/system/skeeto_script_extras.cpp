@@ -461,7 +461,7 @@ static void ScriptExtrasSettingsLoad(const char* key, const char* value) {
 
 struct ScriptExtrasSettingsReg {
 	ScriptExtrasSettingsReg() {
-		SkeetoSettingsRegister({ "script_extras", &ScriptExtrasSettingsSave, &ScriptExtrasSettingsLoad });
+		SkeetoSettingsRegister({ "script_extras", &ScriptExtrasSettingsSave, &ScriptExtrasSettingsLoad, &ScriptExtrasSettingsResetDefaults });
 	}
 };
 static ScriptExtrasSettingsReg g_scriptExtrasSettingsReg;

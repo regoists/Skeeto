@@ -9,7 +9,7 @@ import importlib.util
 import re
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from skeeto_core_paths import CLIENT_RUNTIME, ROOT, msvc_core_include_args
+from skeeto_core_paths import CLIENT_RUNTIME, ROOT, msvc_core_include_args, menu_page_ids
 FIXTURE = r'''
 #include "menu/shell/skeeto_menu_discovery.h"
 #include <cassert>
@@ -106,11 +106,7 @@ class DiscoveryCatalog(unittest.TestCase):
             "PluginPlatformEntry": {(134, 0, 0)},
         }.items():
             self.assertEqual({(r['page'], r['sub'], r['row']) for r in by_id[ident]}, expected, ident)
-        source = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
-        core = ROOT / "src/skeeto/core"
-        headers = "\n".join(p.read_text(encoding="utf-8-sig") for p in core.rglob("*.h"))
-        all_source = source + "\n" + headers
-        pages = {int(v) for v in re.findall(r'constexpr int\s+kMenuPage\w+\s*=\s*(\d+)', all_source)}
+        pages = set(menu_page_ids().values())
         self.assertTrue(all(r['page'] in pages and 0 <= r['row'] <= 9 and 0 <= r['sub'] < 5 for r in rows))
         self.assertFalse(any(r['page'] in (48, 135, 136, 137, 138) for r in rows))
         self.assertFalse(any(re.search('Diagnostic|PrintStatus',r['id']) for r in rows))
@@ -124,26 +120,26 @@ class DiscoveryCatalog(unittest.TestCase):
 
 
 class DiscoveryCoverage(unittest.TestCase):
-    # Rows of table-driven pages that search cannot reach. Leaf HUD pages with
-    # dynamically painted labels dominate; the total may shrink but not grow.
-    MISSING_ROW_CEILING = 70
-
     def test_table_rows_stay_searchable(self):
         spec = importlib.util.spec_from_file_location("menu_catalog_cov", ROOT / "tools/generate_menu_discovery.py")
         generator = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(generator)
-        source = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
-        pages = {k: int(v) for k, v in re.findall(r'constexpr int\s+(kMenuPage\w+)\s*=\s*(\d+)', source)}
-        found = {}
-        for r in generator.build():
-            if r["row"] > 0:
-                found.setdefault(r["page"], set()).add((r["sub"], r["row"]))
-        missing = 0
-        for table, page_name in generator.TABLES.items():
-            body = re.search(r'\b' + table + r'\[\]\s*=\s*\{([\s\S]*?)\n\};', source)
-            rows = len(re.findall(r'\{\s*\w+Action::', body.group(1))) if body else 0
-            missing += max(0, rows - len(found.get(pages.get(page_name, int(page_name) if str(page_name).isdigit() else -1), ())))
-        self.assertLessEqual(missing, self.MISSING_ROW_CEILING, f"{missing} table rows are not searchable")
+        source = generator.flatten_proxy_source()
+        expected = {}
+        catalog = generator.build(table_targets=expected)
+        actual = {(r["id"], r["page"], r["sub"], r["row"]) for r in catalog}
+        self.assertLessEqual(len(generator.CATALOG_EXCLUDE), 61, "keep automatic catalog coverage from regressing")
+        self.assertEqual(set(expected), generator.TABLES.keys() - generator.CATALOG_EXCLUDE)
+        for table, targets in expected.items():
+            with self.subTest(table=table):
+                rows = generator.array_rows(source, table)
+                hidden = sum(any(
+                    re.search(r"::(?:OpenSearch|PrintStatus)$", field)
+                    or (field.startswith("UiId::") and generator.is_diagnostic_label(field[6:]))
+                    for field in row
+                ) for row in rows)
+                self.assertEqual(len(targets), len(rows) - hidden, "registered rows omitted before indexing")
+                self.assertTrue(set(targets) <= actual, f"missing catalog entries: {set(targets) - actual}")
 
 
 if __name__ == "__main__":

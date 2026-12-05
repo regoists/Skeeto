@@ -1,25 +1,26 @@
 """Guard the optional host's integration and keep callbacks outside render passes."""
-from pathlib import Path
 import re
+from skeeto_core_paths import CLIENT_RUNTIME, locate
 
-ROOT=Path(__file__).resolve().parents[1]
-core=ROOT/"src/skeeto/core"
-p=(core/"skeeto_client_runtime.cpp").read_text(encoding="utf-8")
-assert "kMenuPagePluginPlatform" in p, "platform root page missing"
-assert 'plugin_platform=%d\\n' in p and '"plugin_platform=%d"' in p
-assert 'static bool g_optPluginPlatform = false;' in p
-assert 'const bool pluginPlatformAtLaunch = LaunchOverrideEnabled(g_pluginPlatformCmdOverride, g_optPluginPlatform);' in p
-assert 'CmdLineOverride01(L"-skeeto_plugin_platform")' in p
-assert p.index('skplugins::Start(bootRoot,pluginPlatformAtLaunch)') > p.index('SktBootstrapMark(SKT_BOOT_READY)')
-assert 'PluginMenuPaintPump(mode);' in p
-menu=(core/"skeeto_plugins_menu.h").read_text(encoding="utf-8")
+bus = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
+settings = locate("skeeto_menu_shell_settings.cpp").read_text(encoding="utf-8-sig")
+keys = locate("skeeto_menu_input_runtime.cpp").read_text(encoding="utf-8-sig")
+render = locate("skeeto_menu_paint_engine.cpp").read_text(encoding="utf-8-sig")
+menu = locate("skeeto_plugins_menu.cpp").read_text(encoding="utf-8-sig")
+host = locate("skeeto_plugins.cpp").read_text(encoding="utf-8-sig")
+
+assert "kMenuPagePluginPlatform" in render, "platform root page missing"
+assert 'plugin_platform=%d\\n' in settings and '"plugin_platform"' in settings
+assert 'bool g_optPluginPlatform = false;' in settings
+assert 'const bool pluginPlatformAtLaunch = LaunchOverrideEnabled(g_pluginPlatformCmdOverride, g_optPluginPlatform);' in bus
+assert 'CmdLineOverride01(L"-skeeto_plugin_platform")' in bus
+assert bus.index('skplugins::Start(bootRoot,pluginPlatformAtLaunch)') > bus.index('SktBootstrapMark(SKT_BOOT_READY)')
+assert 'PluginMenuPaintPump(mode);' in bus and 'skplugins::PaintPump(english);' in menu
 assert 'skplugins::RequestPage' in menu and 'skplugins::RequestAction' in menu
-assert "MenuKeyEdge('R'," in p and 'PluginMenuRefresh' in p
-render=p[p.index('static void MenuPaintEngine() {'):p.index('static void MenuOnVk(DWORD vk) {')]
-assert not re.search(r'\.build_page\s*\(|\.on_action\s*\(|skplugins::PaintPump\s*\(',render)
-assert 'PluginMenuPaintPump' not in p[p.index('static void MenuTick() {'):p.index('// Xhair —')]
-host=(core/"skeeto_plugins.cpp").read_text(encoding="utf-8")
-start=host.split('void Start(',1)[1].split('bool Started()',1)[0]
+assert "MenuKeyEdge('R'," in keys and 'PluginMenuRefresh' in keys
+assert not re.search(r'\.build_page\s*\(|\.on_action\s*\(|skplugins::PaintPump\s*\(', render)
+assert 'PluginMenuPaintPump' not in keys
+start = host.split('void Start(', 1)[1].split('bool Started()', 1)[0]
 assert start.index('if(!enabled)return;') < start.index('FindFirstFileW')
-assert 'FreeLibrary(' not in host and 'CreateThread(' not in host and 'VirtualQuery(' not in host
+assert not re.search(r'\b(?:FreeLibrary|CreateThread|VirtualQuery)\s*\(', host)
 print('plugin menu: optional startup snapshot, shared pages/input, Paint ownership and render isolation passed')

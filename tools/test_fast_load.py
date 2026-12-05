@@ -7,9 +7,9 @@ from pathlib import Path
 import os
 import subprocess
 import tempfile
+from skeeto_core_paths import CORE, locate
 
-ROOT = Path(__file__).resolve().parents[1]
-HEADER = ROOT / "src/skeeto/core/skeeto_fast_load.h"
+HEADER = locate("skeeto_fast_load.h")
 
 FIXTURE = r'''
 #define NOMINMAX
@@ -513,7 +513,7 @@ def main():
         (folder / "fixture.cpp").write_text(FIXTURE, encoding="utf-8")
         (folder / "run.bat").write_text(
             f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
-            f'cl /nologo /O2 /MT /EHsc /std:c++17 /utf-8 /W3 /WX /I"{HEADER.parent}" fixture.cpp /Fe:fixture.exe\n'
+            f'cl /nologo /O2 /MT /EHsc /std:c++17 /utf-8 /W3 /WX /I"{CORE}" fixture.cpp /Fe:fixture.exe\n'
             'if errorlevel 1 exit /b 1\nfixture.exe\nexit /b %errorlevel%\n', encoding="utf-8")
         subprocess.run(["cmd", "/c", "run.bat"], cwd=folder, check=True)
 

@@ -41,7 +41,7 @@ def snapshot(root):
     outputs = (
         CORE, PROXY, HELPER, RESOURCE, CORE_LINK, PROXY_LINK,
         SOURCE / "core/skeeto_version.generated.h",
-        SOURCE / "core/menu/skeeto_menu_catalog.generated.inc",
+        locate("skeeto_menu_catalog.generated.inc", root / SOURCE / "core").relative_to(root),
         OBJECTS / "wininet/generated/wininet.def",
         OBJECTS / "wininet/generated/wininet_thunks.asm",
         OBJECTS / "wininet/generated/wininet_exports.inc",
@@ -60,6 +60,20 @@ def assert_changed(before, after, expected):
 def touch_source(root, relative):
     with (root / SOURCE / relative).open("ab") as source:
         source.write(b"\n// Incremental build dependency check in a temporary checkout.\n")
+
+
+def recorded_header_consumers(root, header):
+    log = root / OBJECTS / "core/Skeeto.Core.tlog/CL.read.1.tlog"
+    needle = str((root / SOURCE / header).resolve()).casefold()
+    consumers = set()
+    sources = []
+    for line in log.read_text(encoding="utf-16").splitlines():
+        if line.startswith("^"):
+            sources = line[1:].split("|")
+        elif line.casefold() == needle:
+            consumers.update(OBJECTS / "core" / (Path(path).stem.lower() + ".obj")
+                             for path in sources)
+    return consumers
 
 
 def verify_images(root):
@@ -131,24 +145,20 @@ def main():
         build(root, no_game, "No changes")
         assert_changed(original, snapshot(root), set())
 
-        touch_source(root, "core/skeeto_clock_hud.cpp")
+        clock_source = locate("skeeto_clock_hud.cpp", root / SOURCE / "core").relative_to(root / SOURCE)
+        touch_source(root, clock_source)
         build(root, no_game, "One source")
         one_source = snapshot(root)
         assert_changed(original, one_source, {CORE, CORE_LINK, OBJECTS / "core/skeeto_clock_hud.obj"})
 
-        touch_source(root, "core/skeeto_mainui_layout_types.h")
+        layout_header = locate("skeeto_mainui_layout_types.h", root / SOURCE / "core").relative_to(root / SOURCE)
+        layout_consumers = recorded_header_consumers(root, layout_header)
+        assert OBJECTS / "core/skeeto_mainui_layout_model.obj" in layout_consumers
+        assert len(layout_consumers) > 1, "shared header probe must cover multiple translation units"
+        touch_source(root, layout_header)
         build(root, no_game, "Shared header")
         shared_header = snapshot(root)
-        layout_consumers = {
-            OBJECTS / "core" / f"{name}.obj"
-            for name in (
-                "skeeto_client_runtime", "skeeto_help_debug_menu", "skeeto_mainui_editor",
-                "skeeto_mainui_home_view", "skeeto_mainui_layout", "skeeto_mainui_layout_model",
-                "skeeto_mainui_sliders", "skeeto_mainui_slot_paint", "skeeto_ui_main_menu",
-            )
-        }
-        # Isolated older revisions may compile some of these implementations into the host.
-        assert_changed(one_source, shared_header, {CORE, CORE_LINK} | (layout_consumers & original.keys()))
+        assert_changed(one_source, shared_header, {CORE, CORE_LINK} | layout_consumers)
 
         touch_source(root, "cache_host/skeeto_cache_host.cpp")
         build(root, no_game, "Embedded cache host")

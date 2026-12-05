@@ -959,7 +959,7 @@ void FreecamFpbSettingsResetDefaults() {
 
 struct FreeCamFpbSettingsRegistrar {
 	FreeCamFpbSettingsRegistrar() {
-		SkeetoSettingsRegister({ "freecam_fpb", FreeCamFpbSettingsSave, FreeCamFpbSettingsLoad });
+		SkeetoSettingsRegister({ "freecam_fpb", FreeCamFpbSettingsSave, FreeCamFpbSettingsLoad, &FreecamFpbSettingsResetDefaults });
 	}
 };
 static FreeCamFpbSettingsRegistrar g_freeCamFpbSettingsRegistrar;

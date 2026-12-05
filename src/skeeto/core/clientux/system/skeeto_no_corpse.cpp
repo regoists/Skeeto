@@ -2398,7 +2398,7 @@ static void NoCorpseSettingsLoad(const char* key, const char* value) {
 }
 struct NoCorpseSettingsReg {
 	NoCorpseSettingsReg() {
-		SkeetoSettingsRegister({ "no_corpse", &NoCorpseSettingsSave, &NoCorpseSettingsLoad });
+		SkeetoSettingsRegister({ "no_corpse", &NoCorpseSettingsSave, &NoCorpseSettingsLoad, &NoCorpseSettingsResetDefaults });
 	}
 };
 static NoCorpseSettingsReg g_noCorpseSettingsReg;

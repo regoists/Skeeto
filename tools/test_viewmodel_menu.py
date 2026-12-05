@@ -209,6 +209,7 @@ class ViewmodelMenu(unittest.TestCase):
             chunks.append(block(source,rf"^(?:static )?[^;\n]*\b{name}\([^;]*?\)\s*\{{"))
         bus = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
         menu_input = locate("skeeto_menu_input_runtime.cpp").read_text(encoding="utf-8-sig")
+        chunks.append(re.search(r"^static int g_menuChoiceDigit = [^;]+;", menu_input, re.M).group())
         for name, owner in (('MenuSubSync', bus), ('MenuSubTurn', menu_input)):
             chunks.append(block(owner,rf"^(?:static )?[^;\n]*\b{name}\([^;]*?\)\s*\{{"))
         chunks.append(FIXTURES)
@@ -221,7 +222,7 @@ class ViewmodelMenu(unittest.TestCase):
             exe=out/"test.exe";bat=out/"compile.bat"
             registry = locate("skeeto_settings_registry.cpp")
             bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /EHsc /std:c++17 /utf-8 /W4 /I"{ROOT / "src/skeeto/core"}" /Fe"{exe}" "{cpp}" "{registry}"\nexit /b %errorlevel%\n',encoding="utf-8")
-            result=subprocess.run(["cmd","/c",str(bat)],capture_output=True,text=True,errors="replace")
+            result=subprocess.run(["cmd","/c",str(bat)],cwd=out,capture_output=True,text=True,errors="replace")
             if result.returncode:raise RuntimeError(result.stdout+result.stderr)
             cls.exe=exe
 

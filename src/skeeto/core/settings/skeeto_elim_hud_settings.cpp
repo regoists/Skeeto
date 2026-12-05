@@ -291,7 +291,7 @@ static void ElimHudSettingsLoad(const char* key, const char* value) {
 
 struct ElimHudSettingsReg {
 	ElimHudSettingsReg() {
-		SkeetoSettingsRegister({ "elim_speed_timer_hud", &ElimHudSettingsSave, &ElimHudSettingsLoad });
+		SkeetoSettingsRegister({ "elim_speed_timer_hud", &ElimHudSettingsSave, &ElimHudSettingsLoad, &ElimHudSettingsResetDefaults });
 	}
 };
 static ElimHudSettingsReg g_elimHudSettingsReg;

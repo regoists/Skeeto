@@ -766,7 +766,7 @@ static void TpsAimSettingsLoad(const char* key, const char* value) {
 }
 struct TpsAimSettingsReg {
     TpsAimSettingsReg() {
-        SkeetoSettingsRegister({ "tps_aim", &TpsAimSettingsSave, &TpsAimSettingsLoad });
+        SkeetoSettingsRegister({ "tps_aim", &TpsAimSettingsSave, &TpsAimSettingsLoad, &TpsAimSettingsResetDefaults });
     }
 };
 static TpsAimSettingsReg g_tpsAimSettingsReg;

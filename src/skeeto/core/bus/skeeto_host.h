@@ -1,4 +1,5 @@
 #pragma once
+#include "menu/shell/skeeto_menu_page_ids.h"
 #include "shared/skeeto_ui_text.h"
 #include "shared/skeeto_runtime.h"
 #include <Windows.h>
@@ -96,7 +97,6 @@ constexpr int kHudScaleStep = 5;
 constexpr int kFontFlagAntiAlias = 0x010;
 constexpr int kFontFlagDropShadow = 0x080;
 constexpr int kFontFlagOutline = 0x200;
-constexpr int kMenuPageWorldHud = 35;
 
 constexpr int kBotNameCount = 8;
 constexpr int kBotNameMaxUnits = 23;

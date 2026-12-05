@@ -182,7 +182,8 @@ static void MenuPaintNumberedLine(int x, int y, COLORREF color,
 			return;
 		}
 		const wchar_t* end = key + length;
-		constexpr const wchar_t* instructions[] = { L" 调节", L" adjust", L" to adjust" };
+		const wchar_t* localizedHint = UiText(UiId::TextXhairAdjustMark, L"  - / + 调节");
+		const wchar_t* instructions[] = { localizedHint + wcslen(L"  - / +"), L" adjust", L" to adjust" };
 		for (const wchar_t* instruction : instructions) {
 			const size_t size = wcslen(instruction);
 			if (!_wcsnicmp(end, instruction, size)) {
@@ -350,11 +351,9 @@ void MenuPaintEngine() {
 			MenuDiscoveryPaint(line,rule,footerNav,pageNav,cTitle,cText,cHint,cAccent);
 		} else if (g_menuPage == kMenuPageRoot) {
 			MenuShellRootPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cAccent);
-		} else if (g_menuPage == kMenuPageCrashGuard) {
-			CrashGuardHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageClearDecals) {
-			CrashGuardHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageCacheOffload) {
+		} else if (g_menuPage == kMenuPageCrashGuard
+			|| g_menuPage == kMenuPageClearDecals
+			|| g_menuPage == kMenuPageCacheOffload) {
 			CrashGuardHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 		} else if (g_menuPage == kMenuPageGameUi) {
 			GameUiHubMenuPaint(line, rule, footerNav, cTitle, cText);
@@ -412,9 +411,7 @@ void MenuPaintEngine() {
 			OverlayHudHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col, cAdjust);
 		} else if (g_menuPage == kMenuPageSoundVolume) {
 			SoundVolumeMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageSilentSi) {
-			ClientFeatureHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cSection, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageBotNames) {
+		} else if (g_menuPage == kMenuPageSilentSi || g_menuPage == kMenuPageBotNames) {
 			ClientFeatureHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cSection, cAdjust, onoff, col);
 		} else if (g_menuPage == kMenuPageForceCvar) {
 			ForceCvarMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cAdjust, onoff, col);
@@ -422,17 +419,12 @@ void MenuPaintEngine() {
 			DspLockMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col);
 		} else if (g_menuPage == kMenuPageColorCorrection) {
 			ColorCorrectionMenuPaint(line, rule, footerNav, cTitle, cText, cHint, onoff, col);
-		} else if (g_menuPage == kMenuPageLocalListen) {
-			LocalListenHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageLocalBug) {
-			LocalListenHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageLocalDirector) {
-			LocalListenHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageLocalDebugCvars) {
-			LocalListenHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageLocalCharacterHub) {
-			LocalListenHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageLocalCharacterPick) {
+		} else if (g_menuPage == kMenuPageLocalListen
+			|| g_menuPage == kMenuPageLocalBug
+			|| g_menuPage == kMenuPageLocalDirector
+			|| g_menuPage == kMenuPageLocalDebugCvars
+			|| g_menuPage == kMenuPageLocalCharacterHub
+			|| g_menuPage == kMenuPageLocalCharacterPick) {
 			LocalListenHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 		} else if (g_menuPage == kMenuPageCrosshairHub) {
 			XhairHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col);
@@ -452,17 +444,13 @@ void MenuPaintEngine() {
 			CustomHudHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, onoff, col);
 		} else if (g_menuPage == kMenuPageSiWarningHud) {
 			SiWarningHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageTabBoard) {
-			TabBoardHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageChapStats) {
-			TabBoardHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageChapStatsSize) {
-			TabBoardHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageChapStatsDisplay) {
-			TabBoardHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageChapStatsScoreHud) {
-			TabBoardHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageTabBoardStyle || g_menuPage == kMenuPageChapStatsStyle) {
+		} else if (g_menuPage == kMenuPageTabBoard
+			|| g_menuPage == kMenuPageChapStats
+			|| g_menuPage == kMenuPageChapStatsSize
+			|| g_menuPage == kMenuPageChapStatsDisplay
+			|| g_menuPage == kMenuPageChapStatsScoreHud
+			|| g_menuPage == kMenuPageTabBoardStyle
+			|| g_menuPage == kMenuPageChapStatsStyle) {
 			TabBoardHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 		}
 

@@ -704,7 +704,7 @@ static void ScreenFadeSettingsLoad(const char* key, const char* value) {
 }
 struct ScreenFadeSettingsReg {
 	ScreenFadeSettingsReg() {
-		SkeetoSettingsRegister({ "screenfade", &ScreenFadeSettingsSave, &ScreenFadeSettingsLoad });
+		SkeetoSettingsRegister({ "screenfade", &ScreenFadeSettingsSave, &ScreenFadeSettingsLoad, &ScreenFadeSettingsResetDefaults });
 	}
 };
 static ScreenFadeSettingsReg g_screenFadeSettingsReg;

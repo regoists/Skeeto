@@ -44,7 +44,7 @@ static void HudGateSettingsLoad(const char* key, const char* value) {
 
 struct HudGateSettingsReg {
 	HudGateSettingsReg() {
-		SkeetoSettingsRegister({ "hud_gate", &HudGateSettingsSave, &HudGateSettingsLoad });
+		SkeetoSettingsRegister({ "hud_gate", &HudGateSettingsSave, &HudGateSettingsLoad, &HudGateSettingsResetDefaults });
 	}
 };
 static HudGateSettingsReg g_hudGateSettingsReg;

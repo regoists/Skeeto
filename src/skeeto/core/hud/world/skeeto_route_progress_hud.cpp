@@ -89,7 +89,7 @@ static void RouteProgressSettingsLoad(const char* key, const char* value) {
 }
 struct RouteProgressSettingsReg {
 	RouteProgressSettingsReg() {
-		SkeetoSettingsRegister({ "route_progress_hud", &RouteProgressSettingsSave, &RouteProgressSettingsLoad });
+		SkeetoSettingsRegister({ "route_progress_hud", &RouteProgressSettingsSave, &RouteProgressSettingsLoad, &RouteProgressSettingsResetDefaults });
 	}
 };
 static RouteProgressSettingsReg g_routeProgressSettingsReg;

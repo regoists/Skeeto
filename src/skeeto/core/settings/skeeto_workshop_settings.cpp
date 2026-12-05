@@ -43,7 +43,7 @@ static void WorkshopSettingsLoad(const char* key, const char* value) {
 
 struct WorkshopSettingsReg {
 	WorkshopSettingsReg() {
-		SkeetoSettingsRegister({ "workshop", &WorkshopSettingsSave, &WorkshopSettingsLoad });
+		SkeetoSettingsRegister({ "workshop", &WorkshopSettingsSave, &WorkshopSettingsLoad, &WorkshopSettingsResetDefaults });
 	}
 };
 static WorkshopSettingsReg g_workshopSettingsReg;

@@ -778,7 +778,7 @@ void HudHideSaveSettings(FILE* f) {
 
 struct StockHudSettingsReg {
 	StockHudSettingsReg() {
-		SkeetoSettingsRegister({ "stock_hud", &HudHideSaveSettings, &HudHideSettingsLoad });
+		SkeetoSettingsRegister({ "stock_hud", &HudHideSaveSettings, &HudHideSettingsLoad, &HudHideResetSettings });
 	}
 };
 static StockHudSettingsReg g_stockHudSettingsReg;

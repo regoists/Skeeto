@@ -78,7 +78,7 @@ static void BackgroundSettingsLoad(const char* key, const char* value) {
 
 struct BackgroundSettingsReg {
 	BackgroundSettingsReg() {
-		SkeetoSettingsRegister({ "background", &BackgroundSettingsSave, &BackgroundSettingsLoad });
+		SkeetoSettingsRegister({ "background", &BackgroundSettingsSave, &BackgroundSettingsLoad, &BackgroundSettingsResetDefaults });
 	}
 };
 static BackgroundSettingsReg g_backgroundSettingsReg;

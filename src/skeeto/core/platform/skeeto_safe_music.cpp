@@ -107,7 +107,7 @@ static void SafeMusicSettingsLoad(const char* key, const char* value) {
 
 struct SafeMusicSettingsReg {
 	SafeMusicSettingsReg() {
-		SkeetoSettingsRegister({ "safe_music", &SafeMusicSaveSettings, &SafeMusicSettingsLoad });
+		SkeetoSettingsRegister({ "safe_music", &SafeMusicSaveSettings, &SafeMusicSettingsLoad, &SafeMusicResetSettings });
 	}
 };
 static SafeMusicSettingsReg g_safeMusicSettingsReg;

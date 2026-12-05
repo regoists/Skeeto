@@ -5,26 +5,43 @@
 static SkeetoSettingsModule g_mods[kSkeetoSettingsMaxModules]{};
 static int g_modN = 0;
 
+static SkeetoSettingsRegistrationFailure g_firstFailure{};
+
+static bool RejectRegistration(const char* module, const char* reason) {
+	if (!g_firstFailure.reason) g_firstFailure = {module, reason};
+	return false;
+}
+
 bool SkeetoSettingsRegister(const SkeetoSettingsModule& mod) {
-	if (!mod.name || !mod.name[0]) return false;
-	if (!mod.save && !mod.load) return false;
-	if (g_modN >= kSkeetoSettingsMaxModules) return false;
+	if (!mod.name || !mod.name[0]) return RejectRegistration("(unnamed)", "missing name");
+	if (!mod.save && !mod.load) return RejectRegistration(mod.name, "missing persistence callbacks");
 	for (int i = 0; i < g_modN; ++i) {
-		if (!_stricmp(g_mods[i].name, mod.name)) {
-			g_mods[i] = mod;
-			return true;
-		}
+		if (!_stricmp(g_mods[i].name, mod.name))
+			return RejectRegistration(mod.name, "duplicate name");
 	}
+	if (g_modN >= kSkeetoSettingsMaxModules) return RejectRegistration(mod.name, "registry full");
 	g_mods[g_modN++] = mod;
 	return true;
 }
 
-void SkeetoSettingsSaveAll(FILE* f) {
-	if (!f) return;
+SkeetoSettingsRegistrationFailure SkeetoSettingsFirstRegistrationFailure() {
+	return g_firstFailure;
+}
+
+void SkeetoSettingsResetAll() {
+	for (int i = 0; i < g_modN; ++i) {
+		if (g_mods[i].reset)
+			g_mods[i].reset();
+	}
+}
+
+bool SkeetoSettingsSaveAll(FILE* f) {
+	if (!f || g_firstFailure.reason) return false;
 	for (int i = 0; i < g_modN; ++i) {
 		if (g_mods[i].save)
 			g_mods[i].save(f);
 	}
+	return true;
 }
 
 void SkeetoSettingsLoadDispatch(const char* key, const char* value) {

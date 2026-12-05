@@ -85,7 +85,7 @@ void FastLoadSaveSettings(FILE* f) {
 
 struct FastLoadSettingsReg {
 	FastLoadSettingsReg() {
-		SkeetoSettingsRegister({ "fast_load", &FastLoadSaveSettings, &FastLoadSettingsLoad });
+		SkeetoSettingsRegister({ "fast_load", &FastLoadSaveSettings, &FastLoadSettingsLoad, &FastLoadResetSettings });
 	}
 };
 static FastLoadSettingsReg g_fastLoadSettingsReg;

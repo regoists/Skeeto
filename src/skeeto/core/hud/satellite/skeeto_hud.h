@@ -439,21 +439,6 @@ extern unsigned long g_teamWorldFont;
 extern wchar_t g_witchStartleName[24];
 extern DWORD g_witchStartleT0;
 extern DWORD g_witchStartleUntil;
-constexpr int kMenuPageItemHud = 40;
-constexpr int kMenuPageUpgradeAmmoHud = 60;
-constexpr int kMenuPageAmmoGfxHud = 72; // unified graphic ammo HUD subpage (seg/bar)
-constexpr int kMenuPageAmmoSegHud = 74; // legacy; entry removed, kept so old page ids ignore cleanly
-constexpr int kMenuPageBwSelfHud = 76; // local third-strike black-and-white cracked-heart badge
-constexpr int kMenuPageWitchStartleHud = 52;
-constexpr int kMenuPageTankTargetHud = 105;
-constexpr int kMenuPageDamageSourceHud = 106;
-constexpr int kMenuPageFriendlyFireHud = 107;
-constexpr int kMenuPageSiAggroHud = 108;       // SI m_lookatPlayer on local
-constexpr int kMenuPageWitchRageHud = 109;     // Witch m_rage / m_wanderRage
-constexpr int kMenuPageBossDmgBoardHud = 110;  // post-kill Tank/Witch dmg board
-constexpr int kMenuPageIgniteHud = 111;        // zombie_ignited Witch/Tank toast
-constexpr int kMenuPageWitchHpHud = 112;       // Witch HP estimate from checkpoint damage
-constexpr int kMenuPageLaserRoundNotice = 123; // chapter-start laser-sight toast
 constexpr int kTeamCapCharger = 4;
 constexpr int kTeamCapChargerPummel = 5;
 constexpr int kTeamCapHunter = 2;

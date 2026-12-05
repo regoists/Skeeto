@@ -665,7 +665,7 @@ static void HoldSemiSettingsLoad(const char* key, const char* value) {
 }
 struct HoldSemiSettingsReg {
 	HoldSemiSettingsReg() {
-		SkeetoSettingsRegister({ "hold_to_fire", &HoldSemiSettingsSave, &HoldSemiSettingsLoad });
+		SkeetoSettingsRegister({ "hold_to_fire", &HoldSemiSettingsSave, &HoldSemiSettingsLoad, &HoldSemiSettingsResetDefaults });
 	}
 };
 

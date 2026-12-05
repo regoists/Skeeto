@@ -71,7 +71,7 @@ static void CfgOverrideSettingsLoad(const char* key, const char* value) {
 
 struct CfgOverrideSettingsReg {
 	CfgOverrideSettingsReg() {
-		SkeetoSettingsRegister({ "cfg_override", &CfgOverrideSettingsSave, &CfgOverrideSettingsLoad });
+		SkeetoSettingsRegister({ "cfg_override", &CfgOverrideSettingsSave, &CfgOverrideSettingsLoad, &CfgOverrideSettingsResetDefaults });
 	}
 };
 static CfgOverrideSettingsReg g_cfgOverrideSettingsReg;

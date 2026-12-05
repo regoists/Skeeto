@@ -396,7 +396,7 @@ static void DspLockSettingsLoad(const char* key, const char* value) {
 }
 struct DspLockSettingsReg {
 	DspLockSettingsReg() {
-		SkeetoSettingsRegister({ "dsp_lock", &DspLockSettingsSave, &DspLockSettingsLoad });
+		SkeetoSettingsRegister({ "dsp_lock", &DspLockSettingsSave, &DspLockSettingsLoad, &DspLockSettingsResetDefaults });
 	}
 };
 static DspLockSettingsReg g_dspLockSettingsReg;

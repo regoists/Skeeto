@@ -222,7 +222,7 @@ void ClockSettingsResetDefaults() {
 
 struct ClockSettingsReg {
 	ClockSettingsReg() {
-		SkeetoSettingsRegister({ "clock_hud", &ClockSettingsSave, &ClockSettingsLoad });
+		SkeetoSettingsRegister({ "clock_hud", &ClockSettingsSave, &ClockSettingsLoad, &ClockSettingsResetDefaults });
 	}
 };
 static ClockSettingsReg g_clockSettingsReg;

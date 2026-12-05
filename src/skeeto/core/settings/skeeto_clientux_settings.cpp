@@ -222,7 +222,7 @@ static void ClientUxSettingsLoad(const char* key, const char* value) {
 
 struct ClientUxSettingsReg {
 	ClientUxSettingsReg() {
-		SkeetoSettingsRegister({ "client_ux", &ClientUxSettingsSave, &ClientUxSettingsLoad });
+		SkeetoSettingsRegister({ "client_ux", &ClientUxSettingsSave, &ClientUxSettingsLoad, &ClientUxSettingsResetDefaults });
 	}
 };
 static ClientUxSettingsReg g_clientUxSettingsReg;

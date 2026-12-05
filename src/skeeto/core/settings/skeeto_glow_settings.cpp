@@ -96,7 +96,7 @@ static void GlowSettingsLoad(const char* key, const char* value) {
 
 struct GlowSettingsReg {
 	GlowSettingsReg() {
-		SkeetoSettingsRegister({ "glow", &GlowSettingsSave, &GlowSettingsLoad });
+		SkeetoSettingsRegister({ "glow", &GlowSettingsSave, &GlowSettingsLoad, &GlowSettingsResetDefaults });
 	}
 };
 static GlowSettingsReg g_glowSettingsReg;

@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 import sys
 
 sys.path.insert(0, str(ROOT / "tools"))
-from skeeto_core_paths import CORE, locate as resolve_core_asset
+from skeeto_core_paths import CORE, locate as resolve_core_asset, menu_page_ids
 MENU = CORE / "menu"
 MENU_SHELL = MENU / "shell"
 HUD = CORE / "hud"
@@ -188,7 +188,7 @@ TABLES = {
 # painted dynamically (no UiId/text members). Skip bilingual catalog rows.
 CATALOG_EXCLUDE = frozenset({
     "kElimHudMenuItems", "kTeamHealthMenuItems", "kKillFeedMenuItems",
-    "kNetGraphHudMenuItems", "kMemoryHudMenuItems", "kAdrenalineHudMenuItems",
+    "kMemoryHudMenuItems", "kAdrenalineHudMenuItems",
     "kTongueCutHudMenuItems", "kVoiceHudMenuItems",
     "kUpgradeAmmoHudMenuItems", "kBwSelfHudMenuItems", "kMateAlertMenuItems",
     "kWitchStartleHudMenuItems", "kLaserRoundNoticeMenuItems",
@@ -469,15 +469,14 @@ def flatten_proxy_source():
     return "\n".join(chunks)
 
 
-def build():
+def is_diagnostic_label(ui_id):
+    return bool(re.search(r"Diagnostic|PrintStatus", ui_id))
+
+
+def build(*, table_targets=None):
     source = flatten_proxy_source()
     english = {m[1]: wide(m[2]) for m in re.finditer(r'SKEETO_UI\((\w+),\s*(' + LITERAL + r')\)', resolve_core_asset('skeeto_ui_en.inc').read_text(encoding='utf-8-sig'))}
-    constant_headers = sorted(
-        p for base in _CORE_SEARCH_BASES for p in base.rglob("*.h")
-    )
-    constant_source = source + '\n' + '\n'.join(p.read_text(encoding='utf-8-sig') for p in constant_headers)
-    constants = {m[1]: int(m[2]) for m in re.finditer(r'(?:static\s+)?constexpr int\s+(kMenuPage\w+)\s*=\s*(\d+)', constant_source)
-                 if not m[1].startswith('kMenuPageId')}
+    constants = menu_page_ids()
     def number(value):
         value = value.strip()
         if value in constants: return constants[value]
@@ -624,6 +623,9 @@ def build():
             if table == 'kLocalListenExtraMenuItems':
                 content=len(array_rows(source,'kLocalListenMenuItems'))+index
                 sub,row=divmod(content,9);row += 1
+            if table_targets is not None and not is_diagnostic_label(ident):
+                destination = (target, 0, 0) if target >= 0 else (page, sub, row)
+                table_targets.setdefault(table, []).append((ident, *destination))
             add(page,sub,row,ident,zh,hint,action,target,True)
     # Native chat and console share one target-filtered source table.
     native = resolve_core_asset('skeeto_nativeui_menu.h').read_text(encoding='utf-8-sig')
@@ -706,7 +708,7 @@ def build():
     result=[];seen=set()
     for r in raw:
         if r['page']==constants.get('kMenuPageBotNameEdit') or r['target']==constants.get('kMenuPageBotNameEdit'):continue  # Needs a chosen character.
-        if re.search(r'Diagnostic|Diagnostics|PrintStatus',r['id']):continue
+        if is_diagnostic_label(r['id']):continue
         page=r['page'];info=page_info[page]
         path=paths.get(page,([info['zh']],[info['en']],root_groups.get(page,'System')))
         context=info['zh'];context_en=info['en']

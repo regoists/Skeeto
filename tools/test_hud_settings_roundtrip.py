@@ -39,13 +39,10 @@ static std::string Read(const char* path) {
 }
 
 static void Load(const char* path) {
-    MemoryHudSettingsResetDefaults();
-    SiPresenceHudSettingsResetDefaults();
+    SkeetoSettingsResetAll();
     VoiceHudResetForSettingsLoad();
     TankNoticeResetSettings();
-    HudHideResetSettings();
     HudHideSettingsLoadBegin();
-CHAP_RESET
     CapHudResetSettingsForLoad();
     CapHudSettingsLoadBegin();
     g_parrySoundSelected[0] = 0;
@@ -263,6 +260,16 @@ int main() {
     assert(!cannotRead.Stream());
     assert(CloseHandle(unreadable));
     assert(Read(path) == saved && GetFileAttributesA(pending) == INVALID_FILE_ATTRIBUTES);
+
+    // Bad registration must preserve the original file on the next attempted save.
+    assert(!SkeetoSettingsFirstRegistrationFailure().reason);
+    assert(!SkeetoSettingsRegister({"MEMORY_HUD", [](FILE*) {}, nullptr}));
+    assert(!strcmp(SkeetoSettingsFirstRegistrationFailure().reason, "duplicate name"));
+    {
+        SettingsFileSave incomplete(path);
+        assert(incomplete.Stream() && !Save(incomplete));
+    }
+    assert(Read(path) == saved && GetFileAttributesA(pending) == INVALID_FILE_ATTRIBUTES);
 }
 '''
 
@@ -289,7 +296,7 @@ def main():
                                for name in tank_functions)
     tank_settings += "\n" + tank[tank.index("static void TankNoticeSettingsSave("):]
     voice_defs = re.findall(r"^(?:bool|int) g_\w+ = [^\n]+", voice, re.M)
-    script_settings = script[script.index("static void ScriptExtrasSettingsSave("):]
+    script_settings = script[script.index("void ScriptExtrasSettingsResetDefaults("):]
     script_names = sorted(set(re.findall(r"\bg_opt\w+\b", script_settings)))
     script_defs = "".join(f"static bool {name};\n" for name in script_names)
     surf = locate("skeeto_surf_helpers.cpp").read_text(encoding="utf-8-sig")
@@ -307,7 +314,7 @@ def main():
     assert "VoiceHudLoadSetting(" not in load and "HudHideLoadSetting(" not in load
     assert "SkeetoSettingsLoadDispatch(" in load
     generic = block(bus, r"^static bool LoadSettingsClientUxLine\(")
-    chapter_reset = next(line for line in load.splitlines() if "ChapStatsResetSettings(" in line)
+    assert "SkeetoSettingsResetAll();" in load
     generic = generic[generic.index("\n") + 1:generic.index("\n\tint v")]
     assert "ChapStatsLoadSetting(" not in generic
     assert not any("TankNoticeLoadLayoutSetting(" in line for line in load.splitlines())
@@ -324,9 +331,9 @@ def main():
     assert '"speed=%d\\n"' not in bus[save_begin:save_end]
     assert '"client_gunfire_volume=%d\\n"' not in bus[save_begin:save_end]
     assert 'fprintf(f, "client_silent_si=%d\\n"' not in bus[save_begin:save_end]
-    body = HARNESS.replace("SAVE_TAIL", stock_save + "\n" + bus[save_begin:save_end])
+    save_body = bus[save_begin:save_end].replace("if (!SkeetoSettingsSaveAll(f)) return;", "if (!SkeetoSettingsSaveAll(f)) return false;")
+    body = HARNESS.replace("SAVE_TAIL", stock_save + "\n" + save_body)
     body = body.replace("HUD_DISPATCH", calls + "\n" + generic)
-    body = body.replace("CHAP_RESET", chapter_reset)
     source = "\n".join((
         '#include <cassert>\n#include <cstring>\n#include <string>',
         '#include "bus/skeeto_host.h"\n#include "settings/skeeto_memory_si_settings.h"',
@@ -336,7 +343,7 @@ def main():
         "static StockHudOptions g_stockHud{};", stock_settings,
         clamp, "\n".join(voice_defs), "static void VoiceHudClear() {}",
         block(voice, r"^void ClampVoiceHud\("), voice_settings,
-        script_defs, "static int g_parryFlashDurationTenths; static char g_parrySoundSelected[96];",
+        script_defs, "static int g_parryFlashDurationTenths; static char g_parrySoundSelected[96]; static bool g_parrySoundScanned;",
         "\n".join(tank_defs), tank_settings, script_settings, body,
     ))
     vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"

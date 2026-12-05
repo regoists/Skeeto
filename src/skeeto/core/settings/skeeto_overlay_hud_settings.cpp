@@ -137,7 +137,7 @@ bool OverlayHudSettingsLoadEnd() {
 
 struct OverlayHudSettingsReg {
 	OverlayHudSettingsReg() {
-		SkeetoSettingsRegister({ "overlay_hud", &OverlayHudSaveSettings, &OverlayHudSettingsLoad });
+		SkeetoSettingsRegister({ "overlay_hud", &OverlayHudSaveSettings, &OverlayHudSettingsLoad, &OverlayHudResetSettings });
 	}
 };
 static OverlayHudSettingsReg g_overlayHudSettingsReg;

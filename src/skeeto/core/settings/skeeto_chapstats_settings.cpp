@@ -72,7 +72,7 @@ static void ChapStatsSettingsLoad(const char* key, const char* value) {
 
 struct ChapStatsSettingsReg {
 	ChapStatsSettingsReg() {
-		SkeetoSettingsRegister({ "chap_stats", &ChapStatsSaveSettings, &ChapStatsSettingsLoad });
+		SkeetoSettingsRegister({ "chap_stats", &ChapStatsSaveSettings, &ChapStatsSettingsLoad, &ChapStatsResetSettings });
 	}
 };
 static ChapStatsSettingsReg g_chapStatsSettingsReg;

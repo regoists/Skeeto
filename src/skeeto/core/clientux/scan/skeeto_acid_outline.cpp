@@ -560,7 +560,7 @@ static void AcidSettingsLoad(const char* key, const char* value) {
 }
 struct AcidSettingsReg {
 	AcidSettingsReg() {
-		SkeetoSettingsRegister({ "acid_outline", &AcidSettingsSave, &AcidSettingsLoad });
+		SkeetoSettingsRegister({ "acid_outline", &AcidSettingsSave, &AcidSettingsLoad, &AcidSettingsResetDefaults });
 	}
 };
 static AcidSettingsReg g_acidSettingsReg;

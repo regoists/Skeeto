@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from skeeto_core_paths import CORE, locate, verify_proxy_bundle
+from skeeto_core_paths import CORE, locate, menu_page_ids, verify_proxy_bundle
 
 ROOT = Path(__file__).resolve().parents[1]
 PROXY = verify_proxy_bundle(encoding="utf-8")
@@ -535,33 +535,9 @@ assert "g_menuPage == kMenuPageNavRoute && digit == 4" in PROXY
 assert "g_menuPage == kMenuPageNavRoute && digit == 7" in PROXY
 assert 'MapHudMissionPump((g_optMapHud || TabBoardEnabled() || g_chapStatsSettings.enabled || EscUiWantsMapInfo())' in PROXY
 
-# Full kMenuPage* audit: uniqueness, complete coverage, and kMenuPageIdNext = max+1.
-_PAGE_ID_RE = re.compile(r"(?:static\s+)?constexpr\s+int\s+(kMenuPage\w+)\s*=\s*(\d+)")
-_PAGE_ID_SKIP = {"kMenuPageIdNext", "kMenuItemsPerPage"}
-
-
-def _load_menu_page_ids() -> dict[str, int]:
-    ids: dict[str, int] = {}
-    for match in _PAGE_ID_RE.finditer(PROXY):
-        name, value = match.group(1), int(match.group(2))
-        if name in _PAGE_ID_SKIP or name.startswith("kMenuPageId"):
-            continue
-        assert name not in ids or ids[name] == value, f"conflicting {name}"
-        ids[name] = value
-    return ids
-
-
-_menu_page_ids = _load_menu_page_ids()
-assert len(_menu_page_ids) == len(set(_menu_page_ids.values())), "duplicate kMenuPage* value"
-_audit_body = PROXY.split("kMenuPageIdAudit[] = {", 1)[1].split("};", 1)[0]
-_audit_names = set(re.findall(r"kMenuPage\w+", _audit_body))
-assert _audit_names == set(_menu_page_ids), (
-    f"kMenuPageIdAudit mismatch missing={sorted(set(_menu_page_ids) - _audit_names)} "
-    f"extra={sorted(_audit_names - set(_menu_page_ids))}"
-)
-_next = int(re.search(r"kMenuPageIdNext\s*=\s*(\d+)", PROXY).group(1))
-assert _next == max(_menu_page_ids.values()) + 1, "kMenuPageIdNext must be max page id + 1"
-assert "MenuPageIdAuditMax" in PROXY
+# Read the declaration list directly; the header also checks numeric uniqueness in C++.
+_menu_page_ids = menu_page_ids()
+_next = max(_menu_page_ids.values()) + 1
 assert "auto menuPaintHitFeedback = [&]() -> bool" in PROXY
 assert "auto menuPaintPagesA = [&]()" in PROXY
 assert "auto menuPaintPagesB = [&]()" in PROXY

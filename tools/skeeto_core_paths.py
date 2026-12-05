@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "src/skeeto/core"
@@ -55,6 +56,16 @@ def core_include_path(name: str) -> str:
 CLIENT_RUNTIME = locate("skeeto_client_runtime.cpp")
 PROXY = locate("skeeto_proxy.cpp")
 MEMREAD = locate("skeeto_memread.h")
+
+
+def menu_page_ids() -> dict[str, int]:
+    """Read the same numbered page definitions as the C++ declarations."""
+    path = locate("menu/shell/skeeto_menu_page_ids.inl")
+    rows = re.findall(r"^SKEETO_MENU_PAGE\((kMenuPage\w+), (\d+)\)", path.read_text(encoding="utf-8"), re.M)
+    ids = {name: int(number) for name, number in rows}
+    if not ids or len(ids) != len(rows) or len(set(ids.values())) != len(ids):
+        raise ValueError("Missing or duplicate numbered menu page IDs")
+    return ids
 
 
 def core_include_dirs() -> list[Path]:

@@ -81,7 +81,7 @@ void ViewModelSaveSettings(FILE* f) {
 
 struct ViewModelSettingsReg {
 	ViewModelSettingsReg() {
-		SkeetoSettingsRegister({ "viewmodel", &ViewModelSaveSettings, &ViewModelSettingsLoad });
+		SkeetoSettingsRegister({ "viewmodel", &ViewModelSaveSettings, &ViewModelSettingsLoad, &ViewModelSettingsResetDefaults });
 	}
 };
 static ViewModelSettingsReg g_viewModelSettingsReg;

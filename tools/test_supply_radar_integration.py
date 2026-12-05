@@ -12,7 +12,7 @@ from check_ui_text import WIDE, format_args
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from skeeto_core_paths import CLIENT_RUNTIME, CORE, locate, verify_proxy_bundle
+from skeeto_core_paths import CLIENT_RUNTIME, CORE, locate, verify_proxy_bundle, menu_page_ids
 
 PROXY = verify_proxy_bundle()
 NAV_SETTINGS = locate("skeeto_navigation_settings.cpp").read_text(encoding="utf-8-sig")
@@ -106,9 +106,10 @@ class SupplyRadarIntegration(unittest.TestCase):
                 end += 1
             functions.append(PROXY[start:end])
         constants = "static constexpr int kMenuItemsPerPage = 9;\nstatic constexpr int kMenuRootItemsPerPage = kMenuItemsPerPage;\n"
-        menu_pages = locate("skeeto_menu_pages.h").read_text(encoding="utf-8-sig")
-        host = locate("skeeto_host.h").read_text(encoding="utf-8-sig")
-        constants += "\n".join(f"[[maybe_unused]] static constexpr int {n} = {v};" for n, v in dict(re.findall(r"constexpr int (kMenuPage\w+) = (\d+);", PROXY + host + menu_pages)).items())
+        constants += "\n".join(
+            f"[[maybe_unused]] static constexpr int {name} = {value};"
+            for name, value in menu_page_ids().items()
+        )
 
         def span(start, end):
             first = PROXY.index(start)

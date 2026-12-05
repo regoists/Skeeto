@@ -197,8 +197,8 @@ static void SiPresenceSettingsLoad(const char* key, const char* value) {
 
 struct MemorySiPresenceSettingsReg {
 	MemorySiPresenceSettingsReg() {
-		SkeetoSettingsRegister({ "memory_hud", &MemoryHudSettingsSave, &MemoryHudSettingsLoad });
-		SkeetoSettingsRegister({ "si_presence_hud", &SiPresenceSettingsSave, &SiPresenceSettingsLoad });
+		SkeetoSettingsRegister({ "memory_hud", &MemoryHudSettingsSave, &MemoryHudSettingsLoad, &MemoryHudSettingsResetDefaults });
+		SkeetoSettingsRegister({ "si_presence_hud", &SiPresenceSettingsSave, &SiPresenceSettingsLoad, &SiPresenceHudSettingsResetDefaults });
 	}
 };
 static MemorySiPresenceSettingsReg g_memorySiPresenceSettingsReg;

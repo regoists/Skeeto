@@ -367,7 +367,7 @@ void NetGraphSettingsResetDefaults() {
 
 struct NetGraphSettingsReg {
 	NetGraphSettingsReg() {
-		SkeetoSettingsRegister({ "netgraph_hud", &NetGraphSettingsSave, &NetGraphSettingsLoad });
+		SkeetoSettingsRegister({ "netgraph_hud", &NetGraphSettingsSave, &NetGraphSettingsLoad, &NetGraphSettingsResetDefaults });
 	}
 };
 static NetGraphSettingsReg g_netGraphSettingsReg;

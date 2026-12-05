@@ -47,7 +47,7 @@ void NavigationSettingsLoadEnd() {
 
 struct NavigationSettingsReg {
 	NavigationSettingsReg() {
-		SkeetoSettingsRegister({ "navigation", &NavigationSettingsSave, &NavigationSettingsLoad });
+		SkeetoSettingsRegister({ "navigation", &NavigationSettingsSave, &NavigationSettingsLoad, &NavigationSettingsResetDefaults });
 	}
 };
 static NavigationSettingsReg g_navigationSettingsReg;

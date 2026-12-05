@@ -875,7 +875,7 @@ static void IdleSettingsLoad(const char* key, const char* value) {
 }
 struct IdleSettingsReg {
 	IdleSettingsReg() {
-		SkeetoSettingsRegister({ "idle_flashlight", &IdleSettingsSave, &IdleSettingsLoad });
+		SkeetoSettingsRegister({ "idle_flashlight", &IdleSettingsSave, &IdleSettingsLoad, &IdleFlashlightSettingsResetDefaults });
 	}
 };
 static IdleSettingsReg g_idleSettingsReg;

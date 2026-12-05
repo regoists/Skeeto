@@ -566,173 +566,6 @@ static bool NeedHealthProxyWork() {
 // Menu page IDs: single source menu/shell/skeeto_menu_pages.h
 int g_menuPage = 0;
 int g_menuPagePrev = -1;
-// Compile-time audit: every kMenuPage* id from skeeto_menu_pages.h must be unique
-// (2026-09-25: AcidOutline=72 collided with AmmoGfxHud=72). Add new page IDs only in
-// menu/shell/skeeto_menu_pages.h (use kMenuPageIdNext, then bump it); keep this audit in sync.
-static constexpr int kMenuPageIdAudit[] = {
-	kMenuPageRoot,
-	kMenuPageHitFeedback,
-	kMenuPageLegacyRedirect,
-	kMenuPageCrosshairHub,
-	kMenuPageMenuStyle,
-	kMenuPageElimHud,
-	kMenuPageElimLines,
-	kMenuPageHelpDebug,
-	kMenuPageLocalListen,
-	kMenuPageCombatVisual,
-	kMenuPageLocalCharacterHub,
-	kMenuPageCustomHudHub,
-	kMenuPageWorldClock,
-	kMenuPageSpeed,
-	kMenuPageRoundTimer,
-	kMenuPageTeamHealth,
-	kMenuPageHideVanillaHud,
-	kMenuPageDirectorHud,
-	kMenuPageStaticCrosshair,
-	kMenuPageRingCrosshair,
-	kMenuPageTextureCrosshair,
-	kMenuPageExtraAmmoHud,
-	kMenuPageMapProgressHud,
-	kMenuPageControlHud,
-	kMenuPageRescueProgressHud,
-	kMenuPageEmsHud,
-	kMenuPageAdrenalineHud,
-	kMenuPageShoveHud,
-	kMenuPageFireGateHud,
-	kMenuPageHazardHud,
-	kMenuPageFinaleHud,
-	kMenuPageSupplyRadar, kMenuPageSupplyRadarItems, kMenuPageSupplyRadarLayout,
-	kMenuPageThrowLand,
-	kMenuPageNecolaStartup, kMenuPageViewModel,
-	kMenuPageTpsAim,
-	kMenuPageCrashGuard,
-	kMenuPageCacheOffload,
-	kMenuPageClearDecals,
-	kMenuPageWModelScale,
-	kMenuPageFastLoad, kMenuPageFastLoadExperiments,
-	kMenuPageSkeetoScript,
-	kMenuPageBackItems,
-	kMenuPageTankSpawnNotice,
-	kMenuPageKillStreakHud,
-	kMenuPageSurvivorGlow,
-	kMenuPageSpotlightVision,
-	kMenuPageNetGraphHud,
-	kMenuPageDirectorPhaseHud,
-	kMenuPageBackgroundEngine,
-	kMenuPageInfectedHp,
-	kMenuPageThrowNoticeHud,
-	kMenuPageForceCvar,
-	kMenuPageColorCorrection,
-	kMenuPageBotNames,
-	kMenuPageBotNameEdit,
-	kMenuPageMemoryHud,
-	kMenuPageSiPresenceHud,
-	kMenuPageStaggerHud,
-	kMenuPageCareerArchive,
-	kMenuPageTankRockNotice,
-	kMenuPageLocalDebugCvars,
-	kMenuPageSilentSi,
-	kMenuPageDspLock,
-	kMenuPageSiWarningHud,
-	kMenuPageVoiceHud,
-	kMenuPageKillFeed,
-	kMenuPageCfgOverride,
-	kMenuPageMateLast,
-	kMenuPageMateLow,
-	kMenuPageMateSave,
-	kMenuPageInteractHud,
-	kMenuPageHoldSemiSetup,
-	kMenuPageViewRollSetup,
-	kMenuPageShotgunReload,
-	kMenuPageXhairThirdPerson,
-	kMenuPageSoundVolume,
-	kMenuPageDissolveSetup,
-	kMenuPageAcidOutlineSetup,
-	kMenuPageClientDmgNum,
-	kMenuPageDisclaimer,
-	kMenuPageTongueCutHud,
-	kMenuPageTabBoard,
-	kMenuPageChapStats,
-	kMenuPageTabBoardStyle,
-	kMenuPageChapStatsStyle,
-	kMenuPageLocalCharacterPick,
-	kMenuPageChapStatsScoreHud,
-	kMenuPageChapStatsSize,
-	kMenuPageChapStatsDisplay,
-	kMenuPageSafeMusic,
-	kMenuPageSafeMusicList,
-	kMenuPageLastMusic,
-	kMenuPageNavigation,
-	kMenuPageRouteProgressHud,
-	kMenuPageNavDisplay,
-	kMenuPageNavRoute,
-	kMenuPageNavSupplies,
-	kMenuPageNavWeapons,
-	kMenuPageClientConvenience,
-	kMenuPageItemHud,
-	kMenuPageUpgradeAmmoHud,
-	kMenuPageAmmoGfxHud,
-	kMenuPageAmmoSegHud,
-	kMenuPageBwSelfHud,
-	kMenuPageWitchStartleHud,
-	kMenuPageWorldHud,
-	kMenuPageOverlayHud,
-	kMenuPageOverlayAmmo,
-	kMenuPageOverlayReload,
-	kMenuPageOverlayFireGate,
-	kMenuPageWorldNamesColor,
-	kMenuPageMainMenuUi,
-	kMenuPageEscMenuUi,
-	kMenuPageGameUi,
-	kMenuPageChatUi,
-	kMenuPageConsoleUi,
-	kMenuPageChatUiPosition,
-	kMenuPagePluginPlatform,
-	kMenuPagePluginPage,
-	kMenuPageSearch,
-	kMenuPageTankTargetHud,
-	kMenuPageDamageSourceHud,
-	kMenuPageFriendlyFireHud,
-	kMenuPageSiAggroHud,
-	kMenuPageWitchRageHud,
-	kMenuPageBossDmgBoardHud,
-	kMenuPageIgniteHud,
-	kMenuPageWitchHpHud,
-	kMenuPageLaserRoundNotice,
-	kMenuPageCampaignOutline,
-	kMenuPageParryFlash,
-	kMenuPageGunFeel,
-	kMenuPageSupplyScan,
-	kMenuPageSupplyScanFilter,
-	kMenuPageLocalBug,
-	kMenuPageLocalDirector,
-	kMenuPageSupplyScanHud,
-	kMenuPageInteractScan,
-	kMenuPageAlarmCarGlow,
-	kMenuPageClientPerf,
-	kMenuPageWorldTankPredict,
-	kMenuPageFreeCam,
-	kMenuPageFpb,
-	kMenuPageFpbDynamic,
-	kMenuPageFpbPos,
-	kMenuPageFpbDiag,
-	kMenuPageDamageKillHud,
-};
-static constexpr bool MenuPageIdsUnique() {
-	for (int i = 0; i < (int)(sizeof(kMenuPageIdAudit) / sizeof(kMenuPageIdAudit[0])); ++i)
-		for (int j = i + 1; j < (int)(sizeof(kMenuPageIdAudit) / sizeof(kMenuPageIdAudit[0])); ++j)
-			if (kMenuPageIdAudit[i] == kMenuPageIdAudit[j]) return false;
-	return true;
-}
-static_assert(MenuPageIdsUnique(), "duplicate kMenuPage* id");
-static constexpr int MenuPageIdAuditMax() {
-	int m = kMenuPageIdAudit[0];
-	for (int i = 1; i < (int)(sizeof(kMenuPageIdAudit) / sizeof(kMenuPageIdAudit[0])); ++i)
-		if (kMenuPageIdAudit[i] > m) m = kMenuPageIdAudit[i];
-	return m;
-}
-static_assert(kMenuPageIdNext == MenuPageIdAuditMax() + 1, "kMenuPageIdNext must be max(kMenuPage*) + 1");
-
 int g_menuSub = 0;          // 当前页的子页索引（>9 项的页才用；每页序号从 1 起）
 bool g_menuVisible = false;
 bool g_menuParked = false;
@@ -1993,6 +1826,7 @@ static void ResolveGameDir() {
 // GetTickCount compare: (LONG)(now - deadline) (wrap-safe).
 // =============================================================================
 void SaveSettings() {
+	if (SkeetoSettingsFirstRegistrationFailure().reason) return;
 	CrashMark(kBcSettings);
 	ClientVisualSettingsClampDmgCrit();
 	ClampCacheOffloadHud();
@@ -2006,72 +1840,8 @@ void SaveSettings() {
 	const char* si = DlcGetSelected("si");
 	const char* ff = DlcGetSelected("ff");
 	const char* fx = DlcGetSelected("fx");
-	// ui_lang / sound / debug_log / sfx_volume / icon / menu_* / kb_* / plugin_platform via SkeetoSettingsSaveAll (menu_shell)
-	// hit_mode / ci_* / si_* / ff_* / fx_* / kill_fx / feedback_* / skeeto_particle_* via SkeetoSettingsSaveAll (hit_feedback)
-	// workshop_* via SkeetoSettingsSaveAll (workshop)
-	// local_* / necola_autoload via SkeetoSettingsSaveAll (listen_local)
-	// client_infected_hp / client_dmg_* / client_force_* / client_spotlight_* / client_disable_* /
-	// client_fullbright / client_no_* / client_bot_names via SkeetoSettingsSaveAll (client_visual)
-	// finale_rescue_hud / tank_rock_* / throw_notice_hud_* / custom_director_hud via SkeetoSettingsSaveAll (notice_hud)
-	// hud_hide_* / xhair_* via SkeetoSettingsSaveAll
-	// feedback_* -> hit_feedback
-	// client_flashlight_brightness_q / client_ux cluster via SkeetoSettingsSaveAll (client_ux)
-	// local_debug_* via SkeetoSettingsSaveAll (listen_local)
-	// client_silent_si* / wmodel_scale* / boss_hit_active_only via SkeetoSettingsSaveAll (client_ux)
-	// client_idle_* via SkeetoSettingsSaveAll (idle_flashlight)
-	// route_progress_* via SkeetoSettingsSaveAll (route_progress_hud)
-	// laser_round_* via SkeetoSettingsSaveAll (laser_round)
-	// hold_semiauto_* / shotgun_autoreload_* via SkeetoSettingsSaveAll (hold_to_fire)
-	// client_freecam* / script_fpb* via SkeetoSettingsSaveAll (freecam_fpb)
-	// client_corpse_dissolve* / no_corpse via SkeetoSettingsSaveAll (no_corpse)
-	// client_acid_outline* via SkeetoSettingsSaveAll (acid_outline)
-	// campaign_*_outline* / interact_scan_* / supply_scan_* / client_alarm_car_glow_* / laser_sight_outline via SkeetoSettingsSaveAll (scan_outline)
-	// client_perf_* / crashguard_* / cache_offload_* / client_auto_clear_datacache via SkeetoSettingsSaveAll (perf_guard)
-	// script_parry_* / ladder / jockey / gun_reverb via SkeetoSettingsSaveAll (script_extras)
-	// script_incap_roll / script_scorch via SkeetoSettingsSaveAll (no_corpse)
-	// gun_feel* via SkeetoSettingsSaveAll (screenfade); blood_splat via hit_feedback
-	// client_hide_back_* via SkeetoSettingsSaveAll (client_ux)
-	// client_throw_land* via SkeetoSettingsSaveAll (throw_land)
-	// viewmodel_* via SkeetoSettingsSaveAll (viewmodel)
-	// fast_load_* via SkeetoSettingsSaveAll (fast_load)
-	// client_si_spawn_hud / si_warning_hud_* via SkeetoSettingsSaveAll (notice_hud)
-	// client_tongue_cut_* / tab_board_* / chapter_stats_* via SkeetoSettingsSaveAll
-	// kb_list_section -> menu_shell
-	// client_dsp_* via SkeetoSettingsSaveAll (dsp_lock module)
-	// staggerhud* via SkeetoSettingsSaveAll (stagger_hud)
-	// world_tank_predict* via SkeetoSettingsSaveAll (tank_predict)
-	// client_heal_fade / low_ammo / shell via SkeetoSettingsSaveAll (screenfade)
-	// witch_startle_hud_* via SkeetoSettingsSaveAll (hud)
-	// xhair_gun_debug_spread via SkeetoSettingsSaveAll (xhair)
-	// memory_hud_* via SkeetoSettingsSaveAll (memory_si_settings)
-	// si_presence_hud_* via SkeetoSettingsSaveAll (memory_si_settings)
-	// voice_hud_* via SkeetoSettingsSaveAll (voice_hud)
-	// Tank/horde and tanknoticehud layout keys via SkeetoSettingsSaveAll (tank_notice_hud)
-	// upgradeammo_hud_* via SkeetoSettingsSaveAll (hud)
-	// bwself_hud_* via SkeetoSettingsSaveAll (hud)
-	// killfeed_* via SkeetoSettingsSaveAll (killfeed)
-	// mate_alert_* via SkeetoSettingsSaveAll (mate_alert)
-	// background_* via SkeetoSettingsSaveAll (background)
-	// escmenu_* via SkeetoSettingsSaveAll (escmenu)
-	// chat_ui_* / console_ui_* via SkeetoSettingsSaveAll (native_ui)
-	// cfg_override_* via SkeetoSettingsSaveAll (cfg_override)
-	// safe_music_* / last_music_* via SkeetoSettingsSaveAll
-	// teamhud* / team_world_* / native_world_names / selfhud_* / dirhud_* / world_* notices via SkeetoSettingsSaveAll (team_world_hud)
-	// ammohud* / ammo_gfx_* / maphud* via SkeetoSettingsSaveAll (ammo_map_hud)
-	// caphud_* via SkeetoSettingsSaveAll (cap_hud)
-	// revivehud* / interacthud* / adrenhud* / shovehud* / firegatehud* / haz_* / tank_target_hud* / damage_source_hud* / friendly_fire_hud* / si_aggro_hud* / witch_*_hud* / ignite_hud* / itemhud* / finalehud_* via SkeetoSettingsSaveAll (satellite_hud)
-	// director_phase_hud_* via SkeetoSettingsSaveAll (director_phase_hud)
-	// killstreakhud_* via SkeetoSettingsSaveAll (killstreak_hud)
-	// netgraphhud_* via SkeetoSettingsSaveAll (netgraph_hud)
-	// clock_* via SkeetoSettingsSaveAll (clock_hud)
-	// survivor_glow_* / glow_* via SkeetoSettingsSaveAll (glow)
-	// hud_resolution_scale / hud_hide_all_custom / hud_pause_sampling via SkeetoSettingsSaveAll (hud_gate)
-	// xhair_hide_* via SkeetoSettingsSaveAll (xhair)
-	// overlay_hud_* via SkeetoSettingsSaveAll (overlay_hud)
-	// xhair_p* / xhair_tex_t* via SkeetoSettingsSaveAll (xhair)
-	// skeeto_nav_* / supply_radar_* via SkeetoSettingsSaveAll (navigation)
 	save.WritePreservedNotes();
-	SkeetoSettingsSaveAll(f);
+	if (!SkeetoSettingsSaveAll(f)) return;
 	if (!save.Commit()) return;
 	Log("settings: saved ci=%s si=%s ff=%d/%s sound=%d sfxVol=%d icon=%d hitMode=%d siVis=%d siSnd=%d killFx=%d fx=%s xhair=%d ring=%d",
 		(ci && ci[0]) ? ci : "off", (si && si[0]) ? si : "off",
@@ -2199,30 +1969,18 @@ static bool LoadSettingsClientUxLine(const char* line) {
 
 
 static void LoadSettings() {
+	SkeetoSettingsResetAll();
 	skeeto_nav::ResetDefaults();
 	skeeto_nav::RadarResetDefaults();
-	NavigationSettingsResetDefaults();
-	MenuShellSettingsResetDefaults();
 	HitFeedbackSettingsResetDefaults();
-	ClientUxSettingsResetDefaults();
 	XhairResetSettingsDefaults();
-	ElimHudSettingsResetDefaults();
-	HudGateSettingsResetDefaults();
-	ClockSettingsResetDefaults();
-	NetGraphSettingsResetDefaults();
 	PerfGuardSettingsResetDefaults();
-	FastLoadResetSettings();
-	MemoryHudSettingsResetDefaults();
 	MemoryHudResetRuntime();
-	SiPresenceHudSettingsResetDefaults();
 	SiPresenceHudResetSample();
-	HudHideResetSettings();
-	WorkshopSettingsResetDefaults();
 	KillStreakSettingsResetDefaults();
 	AmmoMapHudSettingsResetDefaults();
 	CapHudResetSettingsForLoad();
 	SatelliteHudSettingsResetDefaults();
-	OverlayHudResetSettings();
 	TeamWorldHudSettingsResetDefaults();
 	NoticeHudSettingsResetDefaults();
 	TankNoticeResetSettings();
@@ -2230,30 +1988,13 @@ static void LoadSettings() {
 	VoiceHudResetForSettingsLoad();
 	KillFeedSettingsResetDefaults();
 	MateAlertSettingsResetDefaults();
-	GlowSettingsResetDefaults();
 	ListenLocalSettingsResetDefaults();
-	IdleFlashlightSettingsResetDefaults();
-	HoldSemiSettingsResetDefaults();
-	TpsAimSettingsResetDefaults();
-	FreecamFpbSettingsResetDefaults();
 	TabBoardResetSettings();
-	ChapStatsResetSettings();
 	TongueCutSettingsResetDefaults();
-	DspLockSettingsResetDefaults();
 	ClientVisualSettingsResetDefaults();
 	DamageKillHudResetDefaults();
 	ThrowLandSettingsResetDefaults();
-	StaggerHudSettingsResetDefaults();
-	TankPredictSettingsResetDefaults();
-	NoCorpseSettingsResetDefaults();
 	ScanOutlineSettingsResetDefaults();
-	ViewModelSettingsResetDefaults();
-	AcidSettingsResetDefaults();
-	ScreenFadeSettingsResetDefaults();
-	LastMusicResetSettings();
-	SafeMusicResetSettings();
-	ScriptExtrasSettingsResetDefaults();
-	BackgroundSettingsResetDefaults();
 	EscMenuSettingsResetDefaults();
 	NativeUiLoadDefaults();
 	g_optMainMenuUi = false;
@@ -2263,9 +2004,7 @@ static void LoadSettings() {
 	g_mainUiAccent = 0;
 	g_mainUiBackdrop = 0;
 	MainUiLayoutReset();
-	CfgOverrideSettingsResetDefaults();
 	DirectorPhaseSettingsResetDefaults();
-	RouteProgressSettingsResetDefaults();
 	LaserRoundResetSettings();
 
 	char path[MAX_PATH]{};
@@ -2425,7 +2164,6 @@ static void LoadSettings() {
 	g_killStreakHudScale = HudClampScale(g_killStreakHudScale);
 	HudClampFont(&g_killStreakHudFontTitle);
 	HudClampFont(&g_killStreakHudFontCount);
-	if (g_teamHudFont == 18) g_teamHudFont = 22;
 	if (g_teamHudFont < kTeamHudFontMin) g_teamHudFont = kTeamHudFontMin;
 	if (g_teamHudFont > kTeamHudFontMax) g_teamHudFont = kTeamHudFontMax;
 	if (g_teamHudSel < 0) g_teamHudSel = 0;
@@ -6394,6 +6132,13 @@ static DWORD WINAPI MainThread(LPVOID) {
 	EscUiConfigStartupLoad(bootRoot); // Win32-only, before ready; missing document creates no directory.
 	ResolveGameDir();
 	LoadSettings(); // Read the saved startup policy before native Necola can run.
+	const auto settingsFailure = SkeetoSettingsFirstRegistrationFailure();
+	if (settingsFailure.reason) {
+		char event[160]{};
+		snprintf(event, sizeof(event), "settings-save-disabled: %s (%s)", settingsFailure.module, settingsFailure.reason);
+		OutputDebugStringA(event);
+		SktProbe(bootRoot, "core", event);
+	}
 	FpbLoadProfiles(); // Per-MOD body calibration; independent of skeeto_setting.ini.
 	g_necolaCmdOverride = CmdLineOverride01(L"-skeeto_necola");
 	g_pluginPlatformCmdOverride = CmdLineOverride01(L"-skeeto_plugin_platform");

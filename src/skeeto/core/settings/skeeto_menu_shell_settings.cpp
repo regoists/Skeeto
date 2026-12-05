@@ -153,7 +153,7 @@ static void MenuShellSettingsLoad(const char* key, const char* value) {
 
 struct MenuShellSettingsReg {
 	MenuShellSettingsReg() {
-		SkeetoSettingsRegister({ "menu_shell", &MenuShellSettingsSave, &MenuShellSettingsLoad });
+		SkeetoSettingsRegister({ "menu_shell", &MenuShellSettingsSave, &MenuShellSettingsLoad, &MenuShellSettingsResetDefaults });
 	}
 };
 static MenuShellSettingsReg g_menuShellSettingsReg;

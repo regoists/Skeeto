@@ -655,7 +655,7 @@ static void TankPredictSettingsLoad(const char* key, const char* value) {
 }
 struct TankPredictSettingsReg {
 	TankPredictSettingsReg() {
-		SkeetoSettingsRegister({ "tank_predict", &TankPredictSettingsSave, &TankPredictSettingsLoad });
+		SkeetoSettingsRegister({ "tank_predict", &TankPredictSettingsSave, &TankPredictSettingsLoad, &TankPredictSettingsResetDefaults });
 	}
 };
 static TankPredictSettingsReg g_tankPredictSettingsReg;
