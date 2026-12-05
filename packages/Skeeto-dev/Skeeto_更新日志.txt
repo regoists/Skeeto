@@ -4,16 +4,19 @@
 	Skeeto核心：
 新增：
 - 命中反馈模块新增可选的 grenade 爆炸击杀（土质、榴弹击杀）图标与音效。
-- 命中反馈模块新增可选的 hit_head「命中头部反馈」，默认关闭。要生效，须在 Skeeto 菜单开启，并在素材包 JSON 中配置 hit_head 和对应素材。命中部位由客户端根据弹着点估计，可能误判。
+- 命中反馈模块新增可选的 hit_head「命中头部反馈」，默认关闭。要生效，须在 Skeeto 菜单开启，并在素材包 JSON 中配置 hit_head 和对应素材。本地服房主优先使用服务端记录的命中部位，远端服仍由客户端根据弹着点估算。
 - 本地服无敌 Bug 点显示可通过 skeeto_bug_toggle 指令或「键盘/鼠标 → 编辑按键」绑定切换。
 - SkeetoScript 新增独立的 3D 伤害与击杀（3D Damage, Kills），包含立体伤害数字、三色骷髅击杀提示、目标血量环和底部战役击杀计数。
 - 世界 HUD 的伤害数字新增运动轨迹调节，可选散开、上飘、斜飘或静止。
+- 3D 伤害与击杀的统计栏保留默认的战役累计，新增「章节重置、团灭不清零」「章节重置、团灭清零」「章节不重置」和「持久化存储」四种模式。
 修改：
 - 按高内聚、显式模块边界和单一写入者所有权全局重构项目，统一菜单页面登记、绘制分发和设置加载入口。
 - 多档菜单选项统一为数字选中，再用 - / + 双向调节，并统一选中提示和菜单交互规则。
 - 命中反馈静态贴图序列的单事件上限从 30 帧提高到 90 帧。
 - 命中反馈 JSON 数量上限新增 256 和 512 套档位，默认仍为 64 套。
-- 3D 伤害与击杀通过 zombie_death 确认普感击杀。
+- 小地图优化地形轮廓、导航线条和边框的抗锯齿，大尺寸下使用更高分辨率绘制底图。
+- 本地服房主自动优先使用服务端数据。普感、特感和 Boss 的命中反馈与伤害数字，以及命中反馈和 3D 伤害数字的头部命中判定，可使用服务端伤害事件。Witch 血条读取服务端血量，Tank / Witch 伤害榜在完整记录该只 Boss 的伤害事件时使用实测值，合作和写实模式的战役完成度读取服务端进度。数据不可用时及在远端服时沿用客户端估算。
+- 3D 伤害与击杀通过 zombie_death 确认普感击杀，同时显示致命一击的伤害数字和击杀骷髅。
 修复：
 - TAB 面板显示实际血量数字，超过血条上限也能正常显示。
 - 闲置真人退出后，TAB 面板恢复显示人机名字。
@@ -28,16 +31,19 @@
 	Skeeto Core:
 Added:
 • Added optional grenade explosion kill icons and sound effects to the Hit Feedback module (pipe bomb and grenade launcher kills).
-• Added optional hit_head "Head Hit Feedback" to the Hit Feedback module, disabled by default. To enable it, turn it on in the Skeeto menu and configure hit_head and the corresponding assets in the asset pack JSON. Hit locations are estimated by the client based on impact points and may be misidentified.
+• Added optional hit_head "Head Hit Feedback" to the Hit Feedback module, disabled by default. To enable it, turn it on in the Skeeto menu and configure hit_head and the corresponding assets in the asset pack JSON. The listen-server host uses server hitgroups when available. Remote clients estimate hit locations from impact points.
 • Added a toggle for local server invulnerability bug spot detection via the skeeto_bug_toggle command or a key binding under "Keyboard/Mouse → Edit Key Bindings".
 • Added standalone 3D Damage, Kills to SkeetoScript, including 3D damage numbers, three-color skull kill notifications, target health rings, and a bottom campaign kill counter.
 • Added trajectory adjustment to Damage Numbers in World HUD, with options for scatter, upward drift, diagonal drift, or stationary display.
+• The 3D Damage, Kills counter keeps campaign totals as the default and adds four modes: reset each chapter and keep counts after a wipe, reset on chapter changes and wipes, keep counts across chapters, and save counts between sessions.
 Changed:
 • Globally refactored the project around high cohesion, explicit module boundaries, and single-writer ownership. Unified menu page registration, rendering dispatch, and settings loading entry points.
 • Standardized multi-level menu options to use number keys for selection, followed by bidirectional adjustment with - / +. Unified selection indicators and menu interaction rules.
 • Increased the per-event limit for static sprite sequences in Hit Feedback from 30 to 90 frames.
 • Added 256 and 512 presets to the Hit Feedback JSON count limit. The default remains 64.
-• 3D Damage, Kills now uses zombie_death to confirm common infected kills.
+• Smoothed minimap terrain outlines, route lines, and the frame. Larger minimaps render the terrain at a higher resolution.
+• The listen-server host automatically uses server data when available. Common infected, special infected, and boss hit feedback and damage numbers use server damage events, including head hits in Hit Feedback and 3D Damage, Kills. The Witch health bar reads server health, the Tank / Witch damage board uses recorded damage when the entire fight was captured, and Campaign and Realism progress use server progress. Remote servers and unavailable server data fall back to client estimates.
+• 3D Damage, Kills uses zombie_death to confirm common infected kills and shows the lethal hit’s damage alongside the kill skull.
 Fixed:
 • The TAB Panel now displays actual health values correctly, even when they exceed the health bar maximum.
 • Fixed an issue where the TAB Panel did not restore bot names after an idle human player disconnected.

@@ -117,11 +117,11 @@ echo Built %OUT%
 echo Copied to %OUTPKG%
 if not defined GAME_ROOT (
   echo WARNING: GAME_ROOT not set. Copy build.local.bat.example to build.local.bat, or set SKEETO_GAME_ROOT.
-  echo Built %OUT% and copied to %OUTPKG%. Build succeeded, target not replaced (game root not configured).
+  echo Build succeeded, target not replaced: game root not configured.
   exit /b 0
 )
 if not exist "%GAME_ROOT%" (
-  echo WARNING: game root not found. Build succeeded, target not replaced: %GAME_ROOT%
+  echo WARNING: game root not found. Build succeeded, target not replaced: "%GAME_ROOT%"
   exit /b 0
 )
 rem The blocker is a locked game-root DLL, not the presence of a game process.
@@ -129,25 +129,25 @@ rem Probe both deployment targets with an exclusive open; never touch file conte
 rem This is a read-only probe and does not invoke the maintenance transaction.
 powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$root=$env:GAME_ROOT; $targets=@((Join-Path $root 'skeeto.dll'),(Join-Path $root 'bin\wininet.dll')); foreach($p in $targets){ if(-not (Test-Path -LiteralPath $p)){ continue }; try{ $fh=[System.IO.File]::Open($p,[System.IO.FileMode]::Open,[System.IO.FileAccess]::ReadWrite,[System.IO.FileShare]::None); $fh.Dispose() }catch{ Write-Output ('LOCKED: '+$p); exit 2 } }; exit 0"
 if errorlevel 1 (
-  echo WARNING: a game-root target DLL is locked; deployment skipped. Build succeeded, target not replaced: %GAME_ROOT%
+  echo WARNING: a game-root target DLL is locked; deployment skipped. Build succeeded, target not replaced: "%GAME_ROOT%"
   echo Close the process holding the DLL and rerun the build, or deploy separately, before live testing.
   exit /b 0
 )
 rem Deploy the complete managed Steam layout after exit, retaining native Necola.
 powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%ROOT%tools\bootstrap\lifecycle\skeeto_lifecycle.ps1" -Mode Migrate -PayloadRoot "%ROOT%tools\local\bootstrap\migration-package" -GameRoot "%GAME_ROOT%" -NonInteractive
 if errorlevel 1 (
-  echo WARNING: game-root deployment failed; build succeeded, target not replaced: %GAME_ROOT%
+  echo WARNING: game-root deployment failed; build succeeded, target not replaced: "%GAME_ROOT%"
   echo Review the migration output above, clear the cause, and rerun before live testing.
   exit /b 0
 )
 fc /b "%OUT%" "%GAME_ROOT%\skeeto.dll" >nul
 if errorlevel 1 (
-  echo WARNING: game-root skeeto.dll verification failed; build succeeded, target not replaced: %GAME_ROOT%
+  echo WARNING: game-root skeeto.dll verification failed; build succeeded, target not replaced: "%GAME_ROOT%"
   exit /b 0
 )
 fc /b "%ROOT%runtime\bootstrap\wininet.dll" "%GAME_ROOT%\bin\wininet.dll" >nul
 if errorlevel 1 (
-  echo WARNING: game-bin wininet.dll verification failed; build succeeded, target not replaced: %GAME_ROOT%
+  echo WARNING: game-bin wininet.dll verification failed; build succeeded, target not replaced: "%GAME_ROOT%"
   exit /b 0
 )
 echo Deployed and verified root core and Steam proxy in %GAME_ROOT%
