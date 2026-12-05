@@ -76,7 +76,7 @@ The repository tracks `docs/START_HERE.txt` and `docs/agent-guides/` only. Other
 
 Repository Skills live in `.agents/skills/`. A scoped commit should include the Skills, assets, scripts, and packaging files this task changed. Check that directory explicitly; `git commit -a` is not enough. Leave unrelated dirty work alone. Do not commit caches, user configs, `.codex/handoffs/`, `src/skeeto/build.local.bat`, machine-absolute paths, or accidental `archive/` / unrelated large `assets/` files.
 
-For authorized implementation work, agents may create scoped local commits on the development branch after review and verification. Inspect the staged file list and diff before committing. Push requires explicit user authorization or an authorized release whose checks passed. Feature-branch release commits merge into the designated release branch before push. Check `git status` and HEAD after the operation.
+For authorized implementation work, agents may create scoped local commits on the development branch after review and verification and push them to the remote `dev` without asking again. Inspect the staged file list and diff before committing. Pushing `main` or any release branch requires explicit user authorization or an authorized release whose checks passed. Feature-branch release commits merge into the designated release branch before push. Check `git status` and HEAD after the operation.
 
 Before a local commit or formal release, review affected behavior with `.agents/skills/skeeto-code-review/SKILL.md`. For memory access, Hooks, or query registration, run `python tools/check_memory_probes.py`. Prefer a reviewer who did not implement the change. Pure-doc commits do not need product tests.
 
