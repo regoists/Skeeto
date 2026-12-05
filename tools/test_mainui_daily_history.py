@@ -1,6 +1,6 @@
 """Exercise real worker history persistence and HTML rendering in temporary roots."""
 from pathlib import Path
-import os
+from skeeto_test_harness import CORE, CPP17, compile_cpp, write_cpp
 import re
 import subprocess
 import tempfile
@@ -73,16 +73,11 @@ class DailyHistory(unittest.TestCase):
     def test_retention_restart_and_calendar_window(self):
         with tempfile.TemporaryDirectory(prefix='skeeto-daily-history-') as tmp:
             folder = Path(tmp)
-            (folder/'fixture.cpp').write_text(FIXTURE, encoding='utf-8')
-            vswhere = Path(os.environ['ProgramFiles(x86)'])/'Microsoft Visual Studio/Installer/vswhere.exe'
-            vs = subprocess.check_output([str(vswhere), '-latest', '-products', '*', '-requires',
-                'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], text=True).strip()
-            (folder/'compile.bat').write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
-                f'cl /nologo /EHsc /std:c++17 /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /I"{CORE}" fixture.cpp /Fe:fixture.exe '
-                '/link ws2_32.lib user32.lib shell32.lib ole32.lib comdlg32.lib\nexit /b %errorlevel%\n', encoding='utf-8')
-            compile_result = subprocess.run(['cmd','/c','compile.bat'], cwd=folder, capture_output=True, text=True, errors='replace')
-            self.assertEqual(compile_result.returncode, 0, compile_result.stdout+compile_result.stderr)
-            game = folder/'game'; (game/'left4dead2').mkdir(parents=True)
+            cpp = write_cpp(folder / 'fixture.cpp', FIXTURE)
+            compile_cpp([cpp], folder / 'fixture.exe', flags=(*CPP17, '/W3', '/D_CRT_SECURE_NO_WARNINGS'),
+                        includes=[CORE], libs=['ws2_32.lib', 'user32.lib', 'shell32.lib', 'ole32.lib', 'comdlg32.lib'])
+            game = folder / 'game'
+            (game / 'left4dead2').mkdir(parents=True)
             report = game/'left4dead2/skeeto/mainmenu/battle-report.html'
             def run(mode, target=game):
                 result = subprocess.run([str(folder/'fixture.exe'),str(target),mode], cwd=folder,

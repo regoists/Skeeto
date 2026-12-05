@@ -1,10 +1,10 @@
 """Exercise production GAME enumeration and catalog filtering with fake mounts."""
 from pathlib import Path
-import os
+from skeeto_test_harness import CPP17, compile_cpp
 import subprocess
 import tempfile
 import unittest
-from test_chapstats_pages import ROOT, block
+from skeeto_test_harness import ROOT, block
 from skeeto_core_paths import locate
 
 
@@ -68,15 +68,7 @@ int main() {
         with tempfile.TemporaryDirectory(prefix='skeeto-safe-resources-') as directory:
             out = Path(directory); cpp = out/'test.cpp'; exe = out/'test.exe'
             cpp.write_text(harness+extracted+fixture,encoding='utf-8')
-            vswhere = Path(os.environ['ProgramFiles(x86)'])/'Microsoft Visual Studio/Installer/vswhere.exe'
-            vs = subprocess.check_output([str(vswhere),'-latest','-products','*','-requires',
-                'Microsoft.VisualStudio.Component.VC.Tools.x86.x64','-property','installationPath'],text=True).strip()
-            bat=out/'compile.bat'
-            bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
-                f'cl /nologo /EHsc /std:c++17 /utf-8 /W3 /Fe"{exe}" /Fo"{out/"test.obj"}" "{cpp}"\n'
-                'exit /b %errorlevel%\n',encoding='utf-8')
-            result=subprocess.run(['cmd','/c',str(bat)],capture_output=True,text=True,errors='replace')
-            self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+            compile_cpp([cpp], exe, flags=(*CPP17, "/W3"))
             result=subprocess.run([str(exe)],capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 
@@ -157,15 +149,7 @@ int main() {
         with tempfile.TemporaryDirectory(prefix='skeeto-safe-stage-') as directory:
             out = Path(directory); cpp = out/'test.cpp'; exe = out/'test.exe'
             cpp.write_text(harness+extracted+fixture,encoding='utf-8')
-            vswhere = Path(os.environ['ProgramFiles(x86)'])/'Microsoft Visual Studio/Installer/vswhere.exe'
-            vs = subprocess.check_output([str(vswhere),'-latest','-products','*','-requires',
-                'Microsoft.VisualStudio.Component.VC.Tools.x86.x64','-property','installationPath'],text=True).strip()
-            bat=out/'compile.bat'
-            bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
-                f'cl /nologo /EHsc /std:c++17 /utf-8 /W3 /Fe"{exe}" /Fo"{out/"test.obj"}" "{cpp}"\n'
-                'exit /b %errorlevel%\n',encoding='utf-8')
-            result=subprocess.run(['cmd','/c',str(bat)],capture_output=True,text=True,errors='replace')
-            self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+            compile_cpp([cpp], exe, flags=(*CPP17, "/W3"))
             result=subprocess.run([str(exe)],capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 

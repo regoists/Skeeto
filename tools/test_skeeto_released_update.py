@@ -3,9 +3,9 @@
 Synthetic game roots only; no manifest resealing of the installed baseline.
 """
 from pathlib import Path
+from skeeto_test_harness import CPP17, compile_cpp, write_cpp
 import atexit
 import hashlib
-import os
 import shutil
 import subprocess
 import tempfile
@@ -42,15 +42,8 @@ def main():
         code += function(name)
     code += ('int main(int n,char**a){if(n!=3)return 99;'
              'return (int)SkeetoInvokeUpdateEngine(a[2],a[1],false);}\n')
-    (scratch / "trigger.cpp").write_text(code, encoding="utf-8")
-    vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
-    vs = subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires",
-        "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"], text=True).strip()
-    (scratch / "build.bat").write_text('@echo off\ncall "' + vs +
-        '\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
-        'cl /nologo /MT /O2 /EHsc /std:c++17 /utf-8 trigger.cpp bcrypt.lib /Fe:trigger.exe\n'
-        'exit /b %errorlevel%\n', encoding="utf-8")
-    subprocess.run(["cmd", "/c", "build.bat"], cwd=scratch, check=True)
+    trigger = write_cpp(scratch / "trigger.cpp", code)
+    compile_cpp([trigger], scratch / "trigger.exe", flags=("/MT", "/O2", *CPP17), libs=["bcrypt.lib"])
     prefix = PAYLOAD_PREFIX
     names = subprocess.check_output(["git", "ls-tree", "-rz", "--name-only", BASELINE,
                                     "--", prefix], cwd=ROOT).decode("utf-8").split("\0")

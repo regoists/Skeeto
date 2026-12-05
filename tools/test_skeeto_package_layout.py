@@ -6,6 +6,7 @@ import hashlib
 import importlib.util
 import os
 from pathlib import Path
+from skeeto_test_harness import CPP17, compile_cpp
 import tempfile
 import re
 import shutil
@@ -132,9 +133,8 @@ def check_update_protocol(root: Path, scratch: Path, current_version: str, next_
     for name in ['SkeetoUtf8ToWide(', 'SkeetoRootPathW(', 'SkeetoIsWorkshopPackageDir(', 'SkeetoReadUpdateField(', 'SkeetoUpdateEngineHash(', 'SkeetoInvokeUpdateEngine(']:code+=function(name)
     code+='int main(int n,char**a){if(n!=4)return 99;bool apply=!strcmp(a[3],"apply");DWORD c=SkeetoInvokeUpdateEngine(a[2],a[1],apply);if(apply && !c)Sleep(4000);return static_cast<int>(c);}\n'
     (scratch/'trigger.cpp').write_text(code,encoding='utf-8')
-    vswhere=Path(os.environ['ProgramFiles(x86)'])/'Microsoft Visual Studio/Installer/vswhere.exe';vs=Path(subprocess.check_output([str(vswhere),'-latest','-products','*','-requires','Microsoft.VisualStudio.Component.VC.Tools.x86.x64','-property','installationPath'],text=True).strip())
-    (scratch/'build.bat').write_text('@echo off\nchcp 65001 >nul\ncall "'+str(vs/'VC/Auxiliary/Build/vcvarsall.bat')+'" x86 >nul\ncl /nologo /MT /O2 /EHsc /std:c++17 /utf-8 /Fe:trigger.exe trigger.cpp bcrypt.lib\n',encoding='utf-8')
-    subprocess.run(['cmd','/d','/c',str(scratch/'build.bat')],cwd=scratch,check=True)
+    compile_cpp([scratch / "trigger.cpp"], scratch / "trigger.exe",
+                flags=("/MT", "/O2", *CPP17), libs=["bcrypt.lib"])
     actor=scratch/'trigger.exe'
     def fixture(name):
      root=scratch/name;shutil.copytree(preview,root);(root/'left4dead2').mkdir();(root/'left4dead2.exe').write_bytes(b'fixture');(root/'bin/engine.dll').write_bytes(b'fixture');(root/'skeeto_setting.ini').write_bytes(b'user settings');refresh_manifest(root,current_version);return root

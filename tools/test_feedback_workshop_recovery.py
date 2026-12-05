@@ -1,18 +1,17 @@
 """Exercise real catalog recovery with delayed GAME mounts and a fake Paint clock."""
 from pathlib import Path
-import os
+from skeeto_test_harness import CPP17, compile_cpp, run_fixture, write_cpp
 import re
-import subprocess
 import tempfile
-from test_chapstats_pages import block
+from skeeto_test_harness import block
 from skeeto_core_paths import locate
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def main():
+def run_cases(style_path=None, cases=range(17)):
     core = ROOT / "src/skeeto/core"
-    style = locate("skeeto_style.cpp").read_text(encoding="utf-8-sig")
+    style = (style_path or locate("skeeto_style.cpp")).read_text(encoding="utf-8-sig")
     proxy = locate("skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
     preload = locate("skeeto_catalog_precache.cpp").read_text(encoding="utf-8-sig")
     settings = locate("skeeto_hit_feedback_settings.cpp").read_text(encoding="utf-8-sig")
@@ -237,17 +236,20 @@ int main(int argc,char** argv){
 }
 '''
     source = '#define _CRT_SECURE_NO_WARNINGS\n#include <algorithm>\n#include "' + locate("skeeto_style.h").as_posix() + '"\n' + prefix + path_funcs + parser + functions + scan + setting + state + map_reset + suffix
-    vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
-    vs = subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires",
-                                  "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"], text=True).strip()
     with tempfile.TemporaryDirectory(prefix="skeeto-feedback-recovery-") as folder:
         work = Path(folder)
-        (work / "fixture.cpp").write_text(source, encoding="utf-8")
-        (work / "compile.bat").write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul\ncl /nologo /EHsc /std:c++17 /utf-8 /W3 /WX fixture.cpp /Fe:fixture.exe\nexit /b %errorlevel%\n', encoding="utf-8")
-        subprocess.run(["cmd", "/c", "compile.bat"], cwd=work, check=True)
-        for case in range(17):
-            print("case", case, flush=True)
-            subprocess.run([str(work / "fixture.exe"), str(case)], cwd=work, check=True, timeout=25)
+        cpp = write_cpp(work / "fixture.cpp", source)
+        exe = work / "fixture.exe"
+        compile_cpp([cpp], exe, flags=(*CPP17, "/W3", "/WX"))
+        return {case: run_fixture(exe, case, timeout=25) for case in cases}
+
+
+def main():
+    for case, result in run_cases().items():
+        print("case", case, result.stdout, flush=True)
+        if result.returncode:
+            raise RuntimeError(f"workshop recovery case {case}: {result.returncode}\n"
+                               f"{result.stdout}{result.stderr}")
     print("PASS feedback workshop recovery: disabled, late/partial mounts, cancellation, rollover, limits, saved IDs and path-change rescans")
 
 

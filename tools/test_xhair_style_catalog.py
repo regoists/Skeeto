@@ -1,15 +1,14 @@
-import os
 import re
-import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from skeeto_test_harness import CPP17, CORE, compile_cpp, write_cpp, check_fixture
 
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from skeeto_core_paths import CORE, locate, msvc_core_include_args
+from skeeto_core_paths import CORE, locate
 
 STYLE = locate("skeeto_xhair_style.cpp")
 
@@ -235,30 +234,18 @@ class XhairStyleCatalogChecks(unittest.TestCase):
         self.assertIn("maybeDot();", cases[19])
 
     def test_settings_roundtrip_and_factory_render(self):
-        vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
-        vs = Path(subprocess.check_output([
-            str(vswhere), "-latest", "-products", "*", "-requires",
-            "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath",
-        ], text=True).strip())
         with tempfile.TemporaryDirectory(prefix="skeeto-xhair-style-") as temp:
             work = Path(temp)
-            (work / "fixture.cpp").write_text(FIXTURE, encoding="utf-8")
+            cpp = write_cpp(work / "fixture.cpp", FIXTURE)
+            exe = work / "fixture.exe"
             xhair_engine = locate("skeeto_xhair_engine.cpp")
-            engine_flag = "/D SKEETO_TEST_XHAIR_ENGINE " if xhair_engine.is_file() else ""
-            settings_stub = locate("skeeto_settings_registry.cpp")
-            extra = f'"{settings_stub}" ' if settings_stub.is_file() else ""
-            # UiText() is inline in skeeto_ui_text.h and references g_uiEnglishText,
-            # which lives in skeeto_ui_text.cpp after the shared-domain split.
+            extra_flags = ("/DSKEETO_TEST_XHAIR_ENGINE",) if xhair_engine.is_file() else ()
+            settings = locate("skeeto_settings_registry.cpp")
+            extra = [settings] if settings.is_file() else []
             ui_text = locate("skeeto_ui_text.cpp")
-            extra += f'"{ui_text}" '
-            (work / "compile.bat").write_text(
-                f'@echo off\ncall "{vs / "VC/Auxiliary/Build/vcvarsall.bat"}" x86 >nul\n'
-                f'cl /nologo /EHsc /std:c++17 /utf-8 {msvc_core_include_args()} {engine_flag}fixture.cpp "{STYLE}" {extra}'
-                'user32.lib gdi32.lib gdiplus.lib\n',
-                encoding="utf-8",
-            )
-            subprocess.run(["cmd", "/d", "/c", "compile.bat"], cwd=work, check=True)
-            subprocess.run([str(work / "fixture.exe")], cwd=work, check=True, timeout=10)
+            compile_cpp([cpp, STYLE, *extra, ui_text], exe, flags=(*CPP17, *extra_flags),
+                        includes=[CORE], libs=["user32.lib", "gdi32.lib", "gdiplus.lib"])
+            check_fixture(exe, timeout=10)
 
 
 if __name__ == "__main__":

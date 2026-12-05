@@ -3,13 +3,13 @@
 Retail DrawFilledRectArray ignores failed clipping; DrawFilledRect skips it.
 This is a bounded rendering regression test, not an in-game screenshot test.
 """
-import os
 from pathlib import Path
+from skeeto_test_harness import CPP17, compile_cpp
 import re
 import subprocess
 import tempfile
 import unittest
-from test_chapstats_pages import ROOT, block
+from skeeto_test_harness import ROOT, block
 from skeeto_core_paths import locate
 
 PROVIDERS = r'''
@@ -107,19 +107,8 @@ class SurfaceRectClipping(unittest.TestCase):
         out = Path(cls.temp.name)
         cpp = out / 'test.cpp'
         cpp.write_text(PROVIDERS + extracted + NATIVE + functions + CASES, encoding='utf-8')
-        vswhere = Path(os.environ['ProgramFiles(x86)']) / 'Microsoft Visual Studio/Installer/vswhere.exe'
-        vs = subprocess.check_output([str(vswhere), '-latest', '-products', '*', '-requires',
-                                     'Microsoft.VisualStudio.Component.VC.Tools.x86.x64',
-                                     '-property', 'installationPath'], text=True).strip()
-        cls.exe = out / 'test.exe'
-        bat = out / 'compile.bat'
-        bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
-                       f'cl /nologo /EHsc /std:c++17 /utf-8 /W3 /Fe"{cls.exe}" '
-                       f'/Fo"{out / "test.obj"}" "{cpp}"\n', encoding='ascii')
-        result = subprocess.run(['cmd', '/c', str(bat)], capture_output=True,
-                                encoding='utf-8', errors='replace')
-        if result.returncode:
-            raise AssertionError(result.stdout + result.stderr)
+        cls.exe = out / "test.exe"
+        compile_cpp([cpp], cls.exe, flags=(*CPP17, "/W3"))
 
     @classmethod
     def tearDownClass(cls):

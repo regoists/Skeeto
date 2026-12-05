@@ -4,8 +4,7 @@ The fixtures check actual aim/movement results, including near walls and yaw wra
 They do not substitute for a running L4D2 camera or remote server acceptance.
 """
 from pathlib import Path
-import os
-import subprocess
+from skeeto_test_harness import CORE, CPP17, compile_cpp, write_cpp, check_fixture
 import tempfile
 import re
 import check_ui_text
@@ -307,18 +306,12 @@ def run():
         r'UiId::TpsAim\w+,\s*'+check_ui_text.WIDE, ui_src))
     errors, used = check_ui_text.validate_source(calls,catalog,{})
     assert not errors and set(catalog)==used, (errors,set(catalog)-used)
-    vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
-    vs = subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires",
-        "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"], text=True).strip()
     with tempfile.TemporaryDirectory(prefix="skeeto-tps-aim-") as temp:
         folder = Path(temp)
-        (folder / "fixture.cpp").write_text(source, encoding="utf-8")
-        (folder / "run.bat").write_text(
-            f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
-            'if errorlevel 1 exit /b 1\n'
-            'cl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX fixture.cpp /Fe:fixture.exe\n'
-            'if errorlevel 1 exit /b 1\nfixture.exe\nexit /b %errorlevel%\n', encoding="utf-8")
-        subprocess.run(["cmd", "/c", "run.bat"], cwd=folder, check=True)
+        cpp = write_cpp(folder / "fixture.cpp", source)
+        exe = folder / "fixture.exe"
+        compile_cpp([cpp], exe, flags=(*CPP17, "/W4", "/WX"))
+        check_fixture(exe)
 
 if __name__ == "__main__":
     run()

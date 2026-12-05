@@ -1,8 +1,7 @@
 """Execute production viewmodel callback ABI, slot cleanup and IO transport."""
 from pathlib import Path
-import os
+from skeeto_test_harness import CORE, CPP17, compile_cpp, write_cpp, check_fixture
 import re
-import subprocess
 import tempfile
 from skeeto_core_paths import locate
 
@@ -178,17 +177,12 @@ def main():
     for signature in ("void ViewModelRequestSave() {", "static void __fastcall Hooked_ViewModelCalc(", "static void ViewModelRemove() {", "bool ViewModelGlobalMirrorActive() {", "void ViewModelMirrorSetGlobal(", "void ViewModelGamePump() {"):
         source += function(text, signature)
     source += TEST
-    vswhere = Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Microsoft Visual Studio/Installer/vswhere.exe"
-    vs = subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"], text=True).strip()
-    if not vs:
-        raise RuntimeError("MSVC x86 toolset missing")
     with tempfile.TemporaryDirectory(prefix="skeeto-viewmodel-hook-") as tmp:
         folder = Path(tmp)
-        (folder / "fixture.cpp").write_text(source, encoding="utf-8")
-        (folder / "run.bat").write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\nif errorlevel 1 exit /b 1\ncl /nologo /EHsc /std:c++17 /D_CRT_SECURE_NO_WARNINGS /utf-8 /W3 /I"{ROOT / "src/skeeto/core"}" fixture.cpp "{locate("skeeto_viewmodel_profile_codec.cpp")}" /Fe:fixture.exe\nexit /b %errorlevel%\n', encoding="utf-8")
-        subprocess.run(["cmd", "/c", str(folder / "run.bat")], cwd=folder, check=True)
-        subprocess.run([str(folder / "fixture.exe")], check=True)
-
+        cpp = write_cpp(folder / "fixture.cpp", source)
+        exe = folder / "fixture.exe"
+        compile_cpp([cpp, locate("skeeto_viewmodel_profile_codec.cpp")], exe, flags=(*CPP17, "/W3", "/D_CRT_SECURE_NO_WARNINGS"), includes=[CORE])
+        check_fixture(exe)
 
 if __name__ == "__main__":
     main()

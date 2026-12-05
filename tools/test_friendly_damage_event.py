@@ -1,11 +1,11 @@
 """Exercise the production direct-friendly-damage and Tank target filters."""
 from pathlib import Path
-import os
+from skeeto_test_harness import CORE, compile_cpp
 import subprocess
 import tempfile
 import unittest
 
-from test_chapstats_pages import ROOT, block
+from skeeto_test_harness import ROOT, block
 from skeeto_core_paths import locate
 
 
@@ -58,21 +58,8 @@ class DirectFriendlyDamage(unittest.TestCase):
         out = Path(cls.temp.name)
         cpp = out / "test.cpp"
         cpp.write_text(PRELUDE + cls.ff_helper + cls.tank_helper + CASES, encoding="utf-8")
-        vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
-        vs = subprocess.check_output([
-            str(vswhere), "-latest", "-products", "*", "-requires",
-            "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"
-        ], text=True).strip()
         cls.exe = out / "test.exe"
-        bat = out / "compile.bat"
-        bat.write_text(
-            f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
-            f'cl /nologo /EHsc /std:c++17 /W3 /I"{ROOT / "src/skeeto/core"}" /Fe"{cls.exe}" /Fo"{out / "test.obj"}" "{cpp}"\n'
-            'exit /b %errorlevel%\n', encoding="utf-8"
-        )
-        result = subprocess.run(["cmd", "/c", str(bat)], capture_output=True, text=True, errors="replace")
-        if result.returncode:
-            raise RuntimeError(result.stdout + result.stderr)
+        compile_cpp([cpp], cls.exe, flags=("/EHsc", "/std:c++17", "/W3"), includes=[CORE])
 
     @classmethod
     def tearDownClass(cls):

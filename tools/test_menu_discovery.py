@@ -1,5 +1,6 @@
 """Run production discovery matching and generated menu metadata checks, offline."""
 from pathlib import Path
+from skeeto_test_harness import CPP17, CORE, compile_cpp, write_cpp, check_fixture
 import os
 import subprocess
 import sys
@@ -9,7 +10,7 @@ import importlib.util
 import re
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from skeeto_core_paths import CLIENT_RUNTIME, ROOT, msvc_core_include_args, menu_page_ids
+from skeeto_core_paths import CLIENT_RUNTIME, ROOT, menu_page_ids
 FIXTURE = r'''
 #include "menu/shell/skeeto_menu_discovery.h"
 #include <cassert>
@@ -42,22 +43,10 @@ class DiscoveryMatching(unittest.TestCase):
     def test_production_matching(self):
         with tempfile.TemporaryDirectory(prefix="skeeto-menu-find-") as tmp:
             folder = Path(tmp)
-            (folder / "fixture.cpp").write_text(FIXTURE, encoding="utf-8")
-            vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
-            vs = subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"], text=True).strip()
-            bat = folder / "compile.bat"
-            self.assertTrue(vs, "MSVC Build Tools with the x86 C++ toolset are required")
-            bat.write_text(
-                f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86\n'
-                'if errorlevel 1 exit /b %errorlevel%\n'
-                f'cl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX {msvc_core_include_args()} fixture.cpp /Fe:fixture.exe\n'
-                'exit /b %errorlevel%\n',
-                encoding="utf-8",
-            )
-            result = subprocess.run(["cmd", "/c", str(bat)], cwd=folder, capture_output=True, text=True, errors="replace")
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            result = subprocess.run([str(folder / "fixture.exe")], capture_output=True, text=True)
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            cpp = write_cpp(folder / "fixture.cpp", FIXTURE)
+            exe = folder / "fixture.exe"
+            compile_cpp([cpp], exe, flags=(*CPP17, '/W4', '/WX'), includes=[CORE])
+            check_fixture(exe)
 
 
 class DiscoveryLabels(unittest.TestCase):

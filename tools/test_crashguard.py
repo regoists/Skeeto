@@ -4,11 +4,11 @@ Checks rollback before writes, signed 2 GiB conversion, and setting bounds.
 This does not validate game startup timing or GPU/resource behavior.
 """
 from pathlib import Path
-import os
+from skeeto_test_harness import CORE, CPP17, compile_cpp
 import subprocess
 import tempfile
 import unittest
-from test_chapstats_pages import block
+from skeeto_test_harness import block
 from skeeto_core_paths import locate
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -192,15 +192,9 @@ int main() {
             out = Path(temporary)
             cpp = out / 'test.cpp'
             cpp.write_text('#include <initializer_list>\n'+HARNESS+'\n'+setup+production+CASES.split('int main()',1)[0]+cases, encoding='utf-8')
-            vswhere = Path(os.environ['ProgramFiles(x86)']) / 'Microsoft Visual Studio/Installer/vswhere.exe'
-            vs = subprocess.check_output([str(vswhere), '-latest', '-products', '*', '-requires',
-                'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], text=True).strip()
-            executable = out / 'test.exe'
-            bat = out / 'compile.bat'
-            bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
-                f'cl /nologo /EHsc /std:c++17 /utf-8 /W4 /I"{ROOT / "src/skeeto/core"}" /Fe"{executable}" /Fo"{out / "test.obj"}" "{cpp}"\nexit /b %errorlevel%\n', encoding='utf-8')
-            result = subprocess.run(['cmd','/c',str(bat)],capture_output=True,text=True,errors='replace')
-            self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+            executable = out / "test.exe"
+            compile_cpp([cpp], executable, flags=(*CPP17, "/W4"), includes=[CORE])
+
             result = subprocess.run([str(executable)],capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 

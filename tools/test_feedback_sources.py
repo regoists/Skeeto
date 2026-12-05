@@ -1,9 +1,7 @@
 """Run real JSON parsing, resolution and feedback entry points without Source IO."""
 from pathlib import Path
-import os
-import subprocess
 import tempfile
-from test_chapstats_pages import ROOT, block
+from skeeto_test_harness import CORE, CPP17, block, compile_cpp, locate, run_fixture, write_cpp
 
 PREFIX = r'''
 #define _CRT_SECURE_NO_WARNINGS
@@ -56,7 +54,7 @@ static int TraceLocalBulletImpact(const float*,TraceResultPod& trace) {
 static void RunDeferredCiTrace(){
  ++traceCalls;g_lastCiTraceAt=GetTickCount();g_pendingCiImpactScan=false;g_headTraceImpactAt=g_ciTraceImpactAt;g_headTraceEntity=traceVictim;
 }
-void HitFeedbackSiHit(float,float,float,int=0,int=-1); // serverHitgroup added for local-server authoritative damage
+#include "clientux/combat/skeeto_hit_feedback.h"
 static bool EvBool(void*,const char* key){
  return (!strcmp(key,"blast") && eventBlast) || (!strcmp(key,"headshot") && eventHeadshot);
 }
@@ -285,10 +283,10 @@ int main(int argc,char** argv){
 '''
 
 
-def main():
-    core = ROOT / 'src/skeeto/core'
+def main(source_path=None):
+    core = CORE
     style = (core / 'platform/skeeto_style.cpp').read_text(encoding='utf-8-sig')
-    proxy = (core / 'clientux/combat/skeeto_hit_feedback.cpp').read_text(encoding='utf-8-sig')
+    proxy = (source_path or locate('skeeto_hit_feedback.cpp')).read_text(encoding='utf-8-sig')
     parser = style[style.index('static const char* SkipWs('):style.index('static IFileSystem* FsGet() {')]
     style_functions = '\n'.join(block(style, p) for p in [
         r'^static void AddStyleFromJson\(const char\* json\) \{', r'^const DlcStyle\* DlcFindStyle\(',
@@ -302,19 +300,19 @@ def main():
     precache = (core / 'clientux/system/skeeto_catalog_precache.cpp').read_text(encoding='utf-8-sig')
     for function in ('PtWarmEnqueue', 'PtWarmEnqueueFx', 'PtWarmEnqueueStyle'):
         runtime += '\n' + block(precache, r'^(?:static )?void ' + function + r'\(')
-    vswhere = Path(os.environ['ProgramFiles(x86)']) / 'Microsoft Visual Studio/Installer/vswhere.exe'
-    vs = subprocess.check_output([str(vswhere), '-latest', '-products', '*', '-requires',
-        'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], text=True).strip()
     with tempfile.TemporaryDirectory(prefix='skeeto-feedback-sources-') as directory:
         work = Path(directory)
-        (work / 'fixture.cpp').write_text(PREFIX + parser + style_functions + PROVIDERS + runtime + CASES, encoding='utf-8')
-        (work / 'build.bat').write_text(f'@echo off\ncall "{vs}/VC/Auxiliary/Build/vcvars32.bat" >nul\n'
-            f'cl /nologo /MT /EHsc /std:c++17 /utf-8 /W3 /WX /I"{core}" fixture.cpp /Fefixture.exe\nexit /b %errorlevel%\n', encoding='utf-8')
-        built = subprocess.run(['cmd', '/c', 'build.bat'], cwd=work, capture_output=True)
-        assert built.returncode == 0, (built.stdout + built.stderr).decode(errors='replace')
+        signature = """
+#include <type_traits>
+static_assert(std::is_same_v<decltype(&HitFeedbackSiHit),
+                            void(*)(float, float, float, int, int)>);
+"""
+        cpp = write_cpp(work / 'fixture.cpp', PREFIX + parser + style_functions + PROVIDERS + runtime + signature + CASES)
+        exe = work / 'fixture.exe'
+        compile_cpp([cpp], exe, flags=('/MT', *CPP17, '/W3', '/WX'), includes=[core])
         failed = []
         for case in range(33):
-            result = subprocess.run([str(work / 'fixture.exe'), str(case)], capture_output=True, text=True, timeout=10)
+            result = run_fixture(exe, case, timeout=10)
             print(f'case {case}: {"PASS" if result.returncode == 0 else "FAIL"}', flush=True)
             if result.returncode:
                 failed.append(case)

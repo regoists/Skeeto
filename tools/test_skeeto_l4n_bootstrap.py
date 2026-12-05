@@ -1,6 +1,6 @@
 """Exercise root loading, duplicate rejection and Necola startup policy without L4D2."""
 from pathlib import Path
-import os
+from skeeto_test_harness import CORE, CPP17, compile_cpp
 import shutil
 import subprocess
 import tempfile
@@ -67,25 +67,14 @@ int wmain(int argc,wchar_t** argv) {
 
 
 def main():
-    vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
-    vs = Path(subprocess.check_output([
-        str(vswhere), "-latest", "-products", "*", "-requires",
-        "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath",
-    ], text=True).strip())
     with tempfile.TemporaryDirectory(prefix="skeeto-bootstrap-load-") as temporary:
         work = Path(temporary)
         (work / "host.cpp").write_text(CPP, encoding="utf-8")
         # A no-op fixture carries the native decorated marker, without game hooks.
         (work / "native.cpp").write_text('__declspec(dllexport) void necola_export() {}\n', encoding="utf-8")
-        build = (
-            '@echo off\ncall "' + str(vs / "VC/Auxiliary/Build/vcvarsall.bat") + '" x86 >nul\n'
-            f'cl /nologo /MT /O2 /EHsc /std:c++17 /utf-8 /I "{ROOT / "src/skeeto/core"}" /Fe:host.exe host.cpp\n'
-            "if errorlevel 1 exit /b 1\n"
-            "cl /nologo /MT /O2 /LD /Fe:native.dll native.cpp\n"
-            "if errorlevel 1 exit /b 1\n"
-        )
-        (work / "build.bat").write_text(build, encoding="utf-8")
-        subprocess.run(["cmd", "/d", "/c", str(work / "build.bat")], cwd=work, check=True)
+        compile_cpp([work / "host.cpp"], work / "host.exe",
+                    flags=("/MT", "/O2", *CPP17), includes=[CORE])
+        compile_cpp([work / "native.cpp"], work / "native.dll", flags=("/MT", "/O2", "/LD"))
         for case, layout, settings in (
             ("empty", "empty", None),
             ("default", "both", None),

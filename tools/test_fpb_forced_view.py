@@ -3,8 +3,8 @@ from pathlib import Path
 import re
 import tempfile
 
-from test_chapstats_pages import ROOT, block
-from test_last_music import compile_run
+from skeeto_test_harness import ROOT, block
+from skeeto_test_harness import compile_run
 
 
 BOUNDARIES = r"""

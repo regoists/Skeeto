@@ -54,6 +54,13 @@ CHECKS.update({
 })
 
 
+CURRENT_CHECKS = tuple(CHECKS)
+CHECKS.update({
+    "test-harness": ("test_skeeto_test_harness.py",),
+    "test-mutations": ("test_harness_mutations.py",),
+})
+
+
 def binary_hashes(manifest_text):
     entries = json.loads(manifest_text)["files"]
     hashes = {}
@@ -160,8 +167,8 @@ def verify_ref(ref, checks):
             source.extractall(root)
         if "startup" in checks:
             # Give older DLLs the same temporary startup settings.
-            script = CHECKS["startup"][0]
-            shutil.copyfile(ROOT / "tools" / script, root / "tools" / script)
+            for script in (CHECKS["startup"][0], "skeeto_test_harness.py", "skeeto_msvc_env.py"):
+                shutil.copyfile(ROOT / "tools" / script, root / "tools" / script)
         env = os.environ.copy()
         env["SKEETO_GAME_ROOT"] = str(staging / "no-game-deploy")
         if not run_check("MSVC x86 build", ["cmd", "/d", "/c", r"src\skeeto\build.bat"], root, env):
@@ -184,11 +191,12 @@ def main():
     if args.list:
         for name, command in CHECKS.items():
             detail = " ".join(command) if command else "runtime and development package SHA-256"
-            defaults = "current and --ref" if name in REFERENCE_CHECKS else "current only"
+            defaults = ("current and --ref" if name in REFERENCE_CHECKS else
+                        "current only" if name in CURRENT_CHECKS else "explicit --check")
             print(f"{name}: {detail} [default: {defaults}]")
         return 0
 
-    default_checks = REFERENCE_CHECKS if args.ref else CHECKS
+    default_checks = REFERENCE_CHECKS if args.ref else CURRENT_CHECKS
     checks = list(dict.fromkeys(args.check or default_checks))
     if args.ref:
         outcomes = [verify_ref(ref, checks) for ref in args.ref]

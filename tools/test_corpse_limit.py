@@ -1,7 +1,6 @@
 """Compile the shared global corpse-limit owner against mutable CVar fixtures."""
 from pathlib import Path
-import os
-import subprocess
+from skeeto_test_harness import CPP17, compile_cpp, write_cpp, check_fixture
 import tempfile
 from skeeto_core_paths import locate
 
@@ -35,14 +34,12 @@ int main(){
  features=false;ClientUxApplyCorpseLimit();require(value==75&&!g_ragdollSnap.haveAll,"master disabled restores current session baseline");
  puts("PASS shared corpse limit: off state, exact restore, overlapping options and master disable");
 }'''.replace('// PRODUCTION', helper)
-    vswhere = Path(os.environ['ProgramFiles(x86)']) / 'Microsoft Visual Studio/Installer/vswhere.exe'
-    vs = subprocess.check_output([str(vswhere), '-latest', '-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], text=True).strip()
     with tempfile.TemporaryDirectory(prefix='skeeto-corpse-limit-') as tmp:
         folder = Path(tmp)
-        (folder / 'fixture.cpp').write_text(fixture, encoding='utf-8')
-        (folder / 'build.bat').write_text('@echo off\ncall "'+vs+'\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /O2 /MT /EHsc /std:c++17 /utf-8 fixture.cpp /Fe:fixture.exe\nif errorlevel 1 exit /b 1\nfixture.exe\n', encoding='utf-8')
-        subprocess.run(['cmd', '/c', 'build.bat'], cwd=folder, check=True)
-
+        cpp = write_cpp(folder / "fixture.cpp", fixture)
+        exe = folder / "fixture.exe"
+        compile_cpp([cpp], exe, flags=("/O2", "/MT", *CPP17))
+        check_fixture(exe)
 
 if __name__ == '__main__':
     main()

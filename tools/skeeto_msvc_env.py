@@ -1,14 +1,10 @@
-"""Run compile-backed tests on hosts where reg.exe is blocked.
+"""Discover the x86 MSVC and Windows SDK environment for offline tests.
 
-vcvarsall.bat discovers the Windows SDK through reg.exe. When that lookup is
-blocked, INCLUDE ends up without the UCRT headers and every cl invocation
-fails C1083 on <cassert>/<windows.h>, even though the headers are on disk.
+Select a complete installed toolset and SDK directly from disk, avoiding
+vcvarsall discovery failures on hosts where reg.exe is unavailable.
+The shared test harness calls build_env() directly. The optional CLI can also
+supply that environment to a standalone Python test or diagnostic:
 
-This wrapper discovers the same directories directly from the filesystem and
-injects them into the test process. Test scripts stay unchanged and still work
-normally on machines where reg.exe is available.
-
-Usage:
     python tools/skeeto_msvc_env.py tools/test_xxx.py [unittest args...]
 """
 from __future__ import annotations
@@ -22,11 +18,13 @@ TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 
 
-def _newest(directory: Path) -> Path | None:
+def _newest_complete(directory: Path, required: tuple[str, ...]) -> Path | None:
     if not directory.is_dir():
         return None
-    dirs = [p for p in directory.iterdir() if p.is_dir()]
-    return max(dirs, key=lambda p: p.name) if dirs else None
+    versions = (p for p in directory.iterdir()
+                if all(part.isdigit() for part in p.name.split("."))
+                and all((p / f.format(name=p.name)).is_file() for f in required))
+    return max(versions, key=lambda p: tuple(map(int, p.name.split("."))), default=None)
 
 
 def _vs_install() -> Path | None:
@@ -52,11 +50,17 @@ def build_env() -> dict[str, str]:
     """Return an environment with x86 MSVC INCLUDE/LIB/PATH resolved from disk."""
     env = os.environ.copy()
     vs = _vs_install()
-    msvc = _newest(vs / "VC/Tools/MSVC") if vs else None
+    msvc = _newest_complete(vs / "VC/Tools/MSVC",
+                            ("bin/Hostx86/x86/cl.exe", "bin/Hostx86/x86/link.exe",
+                             "include/vcruntime.h", "lib/x86/libcmt.lib")) if vs else None
     kits = Path(os.environ.get("ProgramFiles(x86)", "")) / "Windows Kits/10"
-    sdk = _newest(kits / "Include")
+    sdk = _newest_complete(kits / "Include",
+                           ("ucrt/corecrt.h", "um/Windows.h", "shared/sdkddkver.h",
+                            "../../Lib/{name}/ucrt/x86/ucrt.lib",
+                            "../../Lib/{name}/um/x86/kernel32.lib"))
     if msvc is None or sdk is None:
-        raise SystemExit("skeeto_msvc_env: cannot discover MSVC or Windows SDK on disk")
+        raise RuntimeError("Skeeto offline tests: complete x86 MSVC/Windows SDK not found; "
+                           "install the Desktop development with C++ workload and Windows SDK.")
 
     ver = sdk.name
     include = [str(msvc / "include")]
@@ -82,9 +86,13 @@ def main() -> int:
     if not target.is_absolute():
         candidate = ROOT / target
         target = candidate if candidate.is_file() else Path(sys.argv[1]).resolve()
+    try:
+        env = build_env()
+    except RuntimeError as exc:
+        print(exc, file=sys.stderr)
+        return 2
     return subprocess.run(
-        [sys.executable, str(target), *sys.argv[2:]],
-        cwd=ROOT, env=build_env(),
+        [sys.executable, str(target), *sys.argv[2:]], cwd=ROOT, env=env,
     ).returncode
 
 

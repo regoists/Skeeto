@@ -1,12 +1,11 @@
 """Exercise the production ESC context gate on MSVC x86; no game process needed."""
 import sys
 from pathlib import Path
+from skeeto_test_harness import CPP17, CORE, compile_cpp, write_cpp, check_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from skeeto_core_paths import locate, msvc_core_include_args
-import os
-import subprocess
+from skeeto_core_paths import locate
 import tempfile
 
 def function(source, marker):
@@ -197,19 +196,12 @@ static void check_editor(){
     source = source.replace("int main() {", "void check_editor();\nint main() {\ncheck_editor();")
     harness = harness.replace("static void check_editor(){", "void check_editor(){")
     source += '\n#include "' + locate("skeeto_xhair_style.h").as_posix() + '"\n' + harness
-    vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
-    vs = subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires",
-                                  "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property",
-                                  "installationPath"], text=True).strip()
     with tempfile.TemporaryDirectory(prefix="skeeto-escui-") as temp:
         folder = Path(temp)
-        (folder / "fixture.cpp").write_text(source, encoding="utf-8")
-        (folder / "run.bat").write_text(
-            f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul\n'
-            'if errorlevel 1 exit /b 1\n'
-            f'cl /nologo /O2 /EHsc /std:c++17 /utf-8 /W4 /WX /D_CRT_SECURE_NO_WARNINGS {msvc_core_include_args()} fixture.cpp /Fe:fixture.exe /link shell32.lib\n'
-            'if errorlevel 1 exit /b 1\nfixture.exe\nexit /b %errorlevel%\n', encoding="utf-8")
-        subprocess.run(["cmd", "/c", "run.bat"], cwd=folder, check=True)
+        cpp = write_cpp(folder / "fixture.cpp", source)
+        exe = folder / "fixture.exe"
+        compile_cpp([cpp], exe, flags=('/O2', *CPP17, '/W4', '/WX', '/D_CRT_SECURE_NO_WARNINGS'), includes=[CORE], libs=['shell32.lib'])
+        check_fixture(exe)
     print("ESC context / layout / UTF-8 / parser / selection checks passed")
 
 

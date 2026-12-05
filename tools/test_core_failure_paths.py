@@ -4,18 +4,18 @@ Only temporary DLLs/directories are used. No game process or player settings.
 The startup cases need runtime/dll/skeeto.dll from the current normal build.
 """
 from pathlib import Path
-import os
+from skeeto_test_harness import CORE, CPP17, compile_cpp
 import shutil
 import subprocess
 import tempfile
 
 import sys
 
-from test_chapstats_pages import block
+from skeeto_test_harness import block
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from skeeto_core_paths import CLIENT_RUNTIME, locate, msvc_core_include_args
+from skeeto_core_paths import CLIENT_RUNTIME, locate
 
 WRITES = r'''
 #include <windows.h>
@@ -125,19 +125,16 @@ def main():
     helpers = locate("skeeto_engine_helpers.cpp").read_text(encoding="utf-8-sig")
     production = "\n".join(block(helpers, rf"^(?:static )?[^\n]+ {name}\([^\n]*\) \{{")
                            for name in ("CvarPokePair", "ListenPokeFloat", "CvarPokeFloatValue"))
-    vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
-    vs = Path(subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires",
-              "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"], text=True).strip())
     with tempfile.TemporaryDirectory(prefix="skeeto-core-failures-") as temporary:
         folder = Path(temporary)
         (folder / "writes.cpp").write_text(WRITES.replace("PRODUCTION", production), encoding="utf-8")
         (folder / "native.cpp").write_text(NATIVE, encoding="utf-8")
         (folder / "startup.cpp").write_text(STARTUP, encoding="utf-8")
-        commands = [f'@echo off\ncall "{vs / "VC/Auxiliary/Build/vcvarsall.bat"}" x86 >nul']
-        for output, cpp, shared in (("writes.exe", "writes.cpp", ""), ("native.dll", "native.cpp", "/LD"), ("startup.exe", "startup.cpp", "")):
-            commands.extend([f'cl /nologo /MT /O2 /EHsc /std:c++17 /utf-8 {shared} {msvc_core_include_args()} {cpp} /Fe:{output}', "if errorlevel 1 exit /b 1"])
-        (folder / "compile.bat").write_text("\n".join(commands) + "\n", encoding="utf-8")
-        subprocess.run(["cmd", "/d", "/c", str(folder / "compile.bat")], cwd=folder, check=True)
+        for output, cpp, flags in (("writes.exe", "writes.cpp", ()),
+                                   ("native.dll", "native.cpp", ("/LD",)),
+                                   ("startup.exe", "startup.cpp", ())):
+            compile_cpp([folder / cpp], folder / output, flags=("/MT", "/O2", *CPP17, *flags),
+                        includes=[CORE])
         failures = []
         for case in ("normal", "pair-first", "pair-second", "single", "float", "integer"):
             result = subprocess.run([str(folder / "writes.exe"), case], cwd=folder, capture_output=True, text=True, timeout=15)

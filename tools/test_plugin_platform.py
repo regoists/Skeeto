@@ -1,6 +1,6 @@
 """Build real x86 DLL fixtures and exercise the actual optional plugin host."""
 from pathlib import Path
-import os
+from skeeto_test_harness import CORE, CPP17, compile_cpp
 import re
 import shutil
 import subprocess
@@ -168,9 +168,6 @@ int wmain(int argc,wchar_t** argv){
 
 def main():
     assert locate("skeeto_plugins.cpp").is_file(), "plugin host implementation missing"
-    vswhere = Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Microsoft Visual Studio/Installer/vswhere.exe"
-    vs = subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"], text=True).strip()
-    assert vs, "MSVC x86 required"
     with tempfile.TemporaryDirectory(prefix="skeeto-plugin-test-") as directory:
         tmp = Path(directory)
         (tmp / "fixture.cpp").write_text(FIXTURE, encoding="utf-8")
@@ -185,24 +182,24 @@ def main():
         sub_sync=definition(_runtime_for_sync,'MenuSubSync')
         (tmp/"menu_adapter.inc").write_text(prefix+'\n'.join(definition_loose(menu,name) for name in helpers)+'\n'+key_handler+'\n'+sub_sync,encoding="utf-8")
         (tmp / "c_header.c").write_text('#include "skeeto_plugin_api.h"\n_Static_assert(sizeof(void*)==4,"x86");\n_Static_assert(sizeof(SktPluginInfo)==44,"ABI");\n_Static_assert(sizeof(SktMenuItem)==80,"ABI");\nint main(void){return 0;}\n', encoding="utf-8")
-        commands = [f'@call "{vs}/VC/Auxiliary/Build/vcvarsall.bat" x86 >nul', '@if errorlevel 1 exit /b 1']
-        flags = f'/nologo /MT /EHsc /std:c++17 /utf-8 /W3 /WX /D_CRT_SECURE_NO_WARNINGS /I"{SDK}" /I"{CORE}"'
-        commands += [f'cl {flags} host.cpp "{locate("skeeto_plugins.cpp")}" /Fehost.exe', '@if errorlevel 1 exit /b 1', f'cl /nologo /TC /std:c11 /W3 /WX /I"{SDK}" c_header.c /Fec_header.exe', '@if errorlevel 1 exit /b 1']
+        flags = ("/MT", *CPP17, "/W3", "/WX", "/D_CRT_SECURE_NO_WARNINGS")
+        host_sources = [tmp / "host.cpp", locate("skeeto_plugins.cpp")]
+        compile_cpp(host_sources, tmp / "host.exe", flags=flags, includes=[SDK, CORE])
+        compile_cpp([tmp / "c_header.c"], tmp / "c_header.exe",
+                    flags=("/TC", "/std:c11", "/W3", "/WX"), includes=[SDK])
         future=tmp/"future_sdk";future.mkdir()
         header=(SDK/"skeeto_plugin_api.h").read_text(encoding="utf-8")
         (future/"skeeto_plugin_api.h").write_text(header.replace('UINT32_C(0x00010000)','UINT32_C(0x00010001)').replace('SktOnAction on_action;','SktOnAction on_action;\n    uint32_t optional_tail;'),encoding="utf-8")
-        future_flags=flags.replace(f'/I"{SDK}"',f'/I"{future}"')
-        commands += [f'cl {future_flags} host.cpp "{locate("skeeto_plugins.cpp")}" /Fehost_minor.exe', '@if errorlevel 1 exit /b 1']
+        compile_cpp(host_sources, tmp / "host_minor.exe", flags=flags, includes=[future, CORE])
         (tmp/'missing_dep.cpp').write_text('extern "C" __declspec(dllexport) int Needed(){return 1;}\n',encoding='utf-8')
         (tmp/'needs.cpp').write_text('#include "skeeto_plugin_api.h"\nextern "C" __declspec(dllimport) int Needed();\nextern "C" __declspec(dllexport) int32_t SKT_CALL SkeetoPlugin_Query(uint32_t,SktPluginInfo*){return Needed();}\n',encoding='utf-8')
-        commands += [f'cl {flags} /LD missing_dep.cpp /FeSkeetoTestMissing_20261025.dll','@if errorlevel 1 exit /b 1',f'cl {flags} /LD needs.cpp SkeetoTestMissing_20261025.lib /Feneeds.dll','@if errorlevel 1 exit /b 1']
+        compile_cpp([tmp / "missing_dep.cpp"], tmp / "SkeetoTestMissing_20261025.dll",
+                    flags=(*flags, "/LD"), includes=[SDK, CORE])
+        compile_cpp([tmp / "needs.cpp"], tmp / "needs.dll", flags=(*flags, "/LD"),
+                    includes=[SDK, CORE], libs=[str(tmp / "SkeetoTestMissing_20261025.lib")])
         for mode in range(22):
-            commands += [f'cl {flags} /LD /DMODE={mode} fixture.cpp /Fefixture{mode}.dll', '@if errorlevel 1 exit /b 1']
-        (tmp / "build.cmd").write_text('\n'.join(commands), encoding="utf-8")
-        built = subprocess.run(["cmd", "/c", "build.cmd"], cwd=tmp, capture_output=True)
-        if built.returncode:
-            print(built.stdout.decode("utf-8", errors="replace"));print(built.stderr.decode("utf-8", errors="replace"))
-        assert built.returncode == 0, "MSVC fixture build failed"
+            compile_cpp([tmp / "fixture.cpp"], tmp / f"fixture{mode}.dll",
+                        flags=(*flags, "/LD", f"/DMODE={mode}"), includes=[SDK, CORE])
         # Copy the SDK out of the repository and build its sample independently.
         independent=tmp/"independent_sdk"
         shutil.copytree(SDK.parent,independent,ignore=shutil.ignore_patterns('out'))

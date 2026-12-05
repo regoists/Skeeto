@@ -1,9 +1,8 @@
 """Execute production native-handedness ownership and command publication, x86."""
 from pathlib import Path
-import os
-import subprocess
+from skeeto_test_harness import CORE, CPP17, compile_cpp, write_cpp, check_fixture
 import tempfile
-from test_chapstats_pages import block
+from skeeto_test_harness import block
 from skeeto_core_paths import locate
 ROOT=Path(__file__).resolve().parents[1]
 STUBS=r'''
@@ -175,11 +174,11 @@ def main():
     for name in ['ViewModelPublishMirrorCommand','ViewModelMirrorBones','ViewModelScaleBones','ViewModelScaleFieldPump','Hooked_ViewModelBuild','ViewModelMirrorRestore','ViewModelMirrorPump','ViewModelConsoleMirror']:
         chunks.append(block(s,rf'^(?:static )?[^;\n]*\b{name}\([^;]*?\)\s*\{{'))
     chunks.append(TEST)
-    vswhere=Path(os.environ['ProgramFiles(x86)'])/'Microsoft Visual Studio/Installer/vswhere.exe'
-    vs=subprocess.check_output([str(vswhere),'-latest','-products','*','-requires','Microsoft.VisualStudio.Component.VC.Tools.x86.x64','-property','installationPath'],text=True).strip()
     with tempfile.TemporaryDirectory(prefix='skeeto-native-mirror-') as temp:
-        out=Path(temp);(out/'fixture.cpp').write_text('\n'.join(chunks),encoding='utf-8')
-        (out/'run.bat').write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /EHsc /O2 /std:c++17 /utf-8 /W3 /I"{ROOT / "src/skeeto/core"}" fixture.cpp /Fe:fixture.exe\nexit /b %errorlevel%\n',encoding='utf-8')
-        subprocess.run(['cmd','/c',str(out/'run.bat')],cwd=out,check=True)
-        subprocess.run([str(out/'fixture.exe')],check=True)
+        out = Path(temp)
+        cpp = write_cpp(out / "fixture.cpp", '\n'.join(chunks))
+        exe = out / "fixture.exe"
+        compile_cpp([cpp], exe, flags=(*CPP17, "/O2", "/W3"), includes=[CORE])
+        check_fixture(exe)
+
 if __name__=='__main__':main()

@@ -1,11 +1,10 @@
 """Capture real damage-number Surface draws; this is not an in-game visual test."""
-import os
 from pathlib import Path
+from skeeto_test_harness import CORE, CPP17, compile_cpp, write_cpp, check_fixture
 import re
-import subprocess
 import tempfile
 
-from test_chapstats_pages import ROOT, block
+from skeeto_test_harness import ROOT, block
 
 
 def run():
@@ -184,24 +183,12 @@ int main(){
  std::puts("PASS: actual damage-number draws, diagonal motion with health bar, and disabled state");
 }
 '''
-    vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
-    vs = subprocess.check_output(
-        [str(vswhere), "-latest", "-products", "*", "-requires",
-         "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"],
-        text=True,
-    ).strip()
     with tempfile.TemporaryDirectory(prefix="skeeto-damage-tiers-") as temp:
         folder = Path(temp)
-        (folder / "fixture.cpp").write_text(source, encoding="utf-8")
-        (folder / "run.bat").write_text(
-            f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
-            'if errorlevel 1 exit /b 1\n'
-            f'cl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX /D_CRT_SECURE_NO_WARNINGS /I"{ROOT / "src/skeeto/core"}" fixture.cpp /Fe:fixture.exe\n'
-            'if errorlevel 1 exit /b 1\nfixture.exe\nexit /b %errorlevel%\n',
-            encoding="utf-8",
-        )
-        subprocess.run(["cmd", "/c", "run.bat"], cwd=folder, check=True)
-
+        cpp = write_cpp(folder / "fixture.cpp", source)
+        exe = folder / "fixture.exe"
+        compile_cpp([cpp], exe, flags=(*CPP17, "/W4", "/WX", "/D_CRT_SECURE_NO_WARNINGS"), includes=[CORE])
+        check_fixture(exe)
 
 if __name__ == "__main__":
     run()

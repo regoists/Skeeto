@@ -1,10 +1,8 @@
 """Run the production addon filter/detour with native x86 fixtures."""
-import os
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
-from test_chapstats_pages import ROOT, block
+from skeeto_test_harness import CPP17, compile_cpp, write_cpp, run_fixture, block, ROOT
 from skeeto_core_paths import locate
 
 HARNESS = r'''
@@ -263,11 +261,15 @@ class SurvivorAddons(unittest.TestCase):
         return code
 
     def test_independent_categories_and_settings(self):
+        result = self.run_category_fixture()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def run_category_fixture(self, settings_path=None):
         source = locate('skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
         code = MENU_HARNESS + self.settings_code(source)
         code += block(source, r'^static int ClientUxBackItemCategory') + '\n'
         code += block(source, r'^static unsigned ClientUxFilterAddonBits') + '\n'
-        settings_cpp = locate('skeeto_clientux_settings.cpp').read_text(encoding='utf-8-sig')
+        settings_cpp = (settings_path or locate('skeeto_clientux_settings.cpp')).read_text(encoding='utf-8-sig')
         code += block(settings_cpp, r'^static constexpr const char\* kClientBackItemCategoryKeys') + ';\n'
         code += 'static bool ClientUxSettingsLoadVolumeKey(const char*, int) { return false; }\n'
         code += 'static void ClampWModelScaleFloat(float*) {}\n'
@@ -275,7 +277,7 @@ class SurvivorAddons(unittest.TestCase):
         code += 'static int g_optClientSilentSiSource=0, g_clientFlashlightBrightnessQ=0;\n'
         code += 'static float g_optWModelScaleSi=1.f, g_optWModelScaleCommon=1.f;\n'
         code += block(settings_cpp, r'^static void ClientUxSettingsLoad\(') + '\n'
-        self.run_fixture(code + CATEGORY_FIXTURE)
+        return self.run_fixture(code + CATEGORY_FIXTURE, check=False)
 
     def test_both_script_pages_execute_their_actions(self):
         source = locate('skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
@@ -309,20 +311,16 @@ class SurvivorAddons(unittest.TestCase):
         functions += block(source, r'^static void ClientUxBackItemsPump\(\) \{')
         self.run_fixture(HARNESS + functions + FIXTURE)
 
-    def run_fixture(self, code):
+    def run_fixture(self, code, *, check=True):
         with tempfile.TemporaryDirectory(prefix='skeeto-addons-') as directory:
             folder = Path(directory)
-            (folder / 'test.cpp').write_text(code, encoding='utf-8')
-            vswhere = Path(os.environ['ProgramFiles(x86)']) / 'Microsoft Visual Studio/Installer/vswhere.exe'
-            vs = subprocess.check_output([str(vswhere), '-latest', '-products', '*', '-requires',
-                'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], text=True).strip()
-            include = ROOT / 'src/skeeto/core'
-            (folder / 'run.bat').write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
-                f'cl /nologo /EHsc /std:c++17 /utf-8 /I"{include}" test.cpp /Fe:test.exe\n'
-                'if errorlevel 1 exit /b 1\ntest.exe\nexit /b %errorlevel%\n', encoding='utf-8')
-            result = subprocess.run(['cmd', '/c', str(folder / 'run.bat')], cwd=folder,
-                capture_output=True, text=True, errors='replace')
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            cpp = write_cpp(folder / 'test.cpp', code)
+            exe = folder / 'test.exe'
+            compile_cpp([cpp], exe, flags=CPP17, includes=[ROOT / 'src/skeeto/core'])
+            result = run_fixture(exe)
+            if check:
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            return result
 
 
 if __name__ == '__main__':

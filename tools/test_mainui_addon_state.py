@@ -1,7 +1,6 @@
 """Exercise the real GameUI addon snapshot reader against an x86 engine fixture."""
 from pathlib import Path
-import os
-import subprocess
+from skeeto_test_harness import compile_cpp, write_cpp, check_fixture
 import tempfile
 from skeeto_core_paths import locate
 
@@ -99,20 +98,12 @@ int main(){
 '''
     # Initializer lists in the fixture need the standard header explicitly.
     source = '#include "' + locate("skeeto_memread.h").as_posix() + '"\n#include <initializer_list>\n' + prefix + body + suffix
-    vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
-    vs = subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires",
-                                  "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
-                                  "-property", "installationPath"], text=True).strip()
     with tempfile.TemporaryDirectory(prefix="skeeto-mainui-addon-") as folder:
         work = Path(folder)
-        (work / "fixture.cpp").write_text(source, encoding="utf-8")
-        (work / "run.bat").write_text(
-            f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul\n'
-            'if errorlevel 1 exit /b 1\n'
-            'cl /nologo /EHsc /std:c++17 /W3 /WX fixture.cpp /Fe:fixture.exe\n'
-            'if errorlevel 1 exit /b 1\nfixture.exe\nexit /b %errorlevel%\n', encoding="utf-8")
-        subprocess.run(["cmd", "/c", "run.bat"], cwd=work, check=True)
-
+        cpp = write_cpp(work / "fixture.cpp", source)
+        exe = work / "fixture.exe"
+        compile_cpp([cpp], exe, flags=("/EHsc", "/std:c++17", "/W3", "/WX"))
+        check_fixture(exe)
 
 if __name__ == "__main__":
     main()

@@ -1,10 +1,9 @@
 """Exercise the independently linked homepage editor with its live-layout adapter."""
 from pathlib import Path
-import os
-import subprocess
+from skeeto_test_harness import CORE, CPP17, compile_cpp, write_cpp, check_fixture
 import tempfile
 
-from test_chapstats_pages import ROOT
+from skeeto_test_harness import ROOT
 
 CORE = ROOT / "src/skeeto/core"
 
@@ -104,23 +103,13 @@ def main():
     runtime = (CORE / "ui_main/skeeto_mainui_dispatch.cpp").read_text(encoding="utf-8")
     start = runtime.index("bool MainUiEditorCopyLayout(")
     adapter = runtime[start:len(runtime)]
-    vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
-    vs = subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires",
-                                  "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
-                                  "-property", "installationPath"], text=True).strip()
     with tempfile.TemporaryDirectory(prefix="skeeto-mainui-editor-") as temp:
         folder = Path(temp)
-        (folder / "fixture.cpp").write_text(HOST + adapter + CASES, encoding="utf-8")
-        editor = CORE / "ui_main/skeeto_mainui_editor.cpp"
-        (folder / "run.bat").write_text(
-            f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul\n'
-            f'if errorlevel 1 exit /b 1\n'
-            f'cl /nologo /EHsc /std:c++17 /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /I"{CORE}" fixture.cpp "{editor}" "{CORE / "ui_main/skeeto_mainui_layout_model.cpp"}" "{CORE / "ui_main/skeeto_mainui_layout.cpp"}" '
-            f'/Fe:fixture.exe /link user32.lib\nif errorlevel 1 exit /b 1\nfixture.exe\nexit /b %errorlevel%\n',
-            encoding="utf-8",
-        )
-        subprocess.run(["cmd", "/c", "run.bat"], cwd=folder, check=True)
-
+        cpp = write_cpp(folder / "fixture.cpp", HOST + adapter + CASES)
+        exe = folder / "fixture.exe"
+        compile_cpp([cpp, CORE / "ui_main/skeeto_mainui_editor.cpp",
+                     CORE / "ui_main/skeeto_mainui_layout_model.cpp", CORE / "ui_main/skeeto_mainui_layout.cpp"], exe, flags=(*CPP17, "/W3", "/D_CRT_SECURE_NO_WARNINGS"), includes=[CORE], libs=["user32.lib"])
+        check_fixture(exe)
 
 if __name__ == "__main__":
     main()

@@ -4,8 +4,8 @@ Extract the actual functions; engine/input/draw boundaries are counted stubs.
 This checks work and lifecycle, not native TraceRay cost or in-game FPS.
 """
 from pathlib import Path
+from skeeto_test_harness import CPP17, compile_cpp, write_cpp, check_fixture
 import argparse
-import os
 import re
 import subprocess
 import tempfile
@@ -330,13 +330,12 @@ def run() -> None:
     has_now = "DWORD now" in overlay.split("{", 1)[0]
     code += "static void DrawFixture(const float path[][3],int n,bool landed) { float land[3]={100,100,1};ClientUxDrawThrowOverlay(land,path,n,false,1280,1080," + ("tick," if has_now else "") + "landed); }\n"
     code += CASES
-    vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
-    vs = subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"], text=True).strip()
     with tempfile.TemporaryDirectory(prefix="skeeto-throw-preview-") as temp:
         folder = Path(temp)
-        (folder / "fixture.cpp").write_text(code, encoding="utf-8")
-        (folder / "run.bat").write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /O2 /MT /EHsc /std:c++17 /utf-8 /W3 /wd4505 fixture.cpp /Fe:fixture.exe\nif errorlevel 1 exit /b 1\nfixture.exe {args.case}\nexit /b %errorlevel%\n', encoding="utf-8")
-        subprocess.run(["cmd", "/c", "run.bat"], cwd=folder, check=True)
+        cpp = write_cpp(folder / "fixture.cpp", code)
+        exe = folder / "fixture.exe"
+        compile_cpp([cpp], exe, flags=('/O2', '/MT', *CPP17, '/W3', '/wd4505'))
+        check_fixture(exe, args.case)
 
 
 if __name__ == "__main__":

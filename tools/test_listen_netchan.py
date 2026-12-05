@@ -1,5 +1,6 @@
 """Check production network lookup never guesses unrelated engine ABI slots."""
 from pathlib import Path
+from skeeto_test_harness import CPP17, compile_cpp, write_cpp, check_fixture
 import os,subprocess,tempfile
 from skeeto_core_paths import locate
 ROOT=Path(__file__).resolve().parents[1]
@@ -42,10 +43,11 @@ int main(){
  puts("PASS channel lookup: demo/no channel, junk result, live channel, disconnect; exact slot 74 only");
 }
 '''
-    vswhere=Path(os.environ['ProgramFiles(x86)'])/'Microsoft Visual Studio/Installer/vswhere.exe'
-    vs=subprocess.check_output([str(vswhere),'-latest','-products','*','-requires','Microsoft.VisualStudio.Component.VC.Tools.x86.x64','-property','installationPath'],text=True).strip()
     with tempfile.TemporaryDirectory(prefix='skeeto-nc-') as tmp:
-        folder=Path(tmp);(folder/'fixture.cpp').write_text(fixture,encoding='utf-8')
-        (folder/'build.bat').write_text('@echo off\ncall "'+vs+'\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /O2 /MT /EHsc /std:c++17 /utf-8 fixture.cpp /Fe:fixture.exe\nif errorlevel 1 exit /b 1\nfixture.exe\n',encoding='utf-8')
-        subprocess.run(['cmd','/c','build.bat'],cwd=folder,check=True)
+        folder = Path(tmp)
+        cpp = write_cpp(folder / "fixture.cpp", fixture)
+        exe = folder / "fixture.exe"
+        compile_cpp([cpp], exe, flags=("/O2", "/MT", *CPP17))
+        check_fixture(exe)
+
 if __name__=='__main__':main()
