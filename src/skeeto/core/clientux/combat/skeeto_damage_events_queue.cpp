@@ -99,12 +99,10 @@ void EnqueueListenDamageEvent(void* ev, bool infected) {
     r.sampledAt = GetTickCount();
     r.victim = EvInt(ev, infected ? "entityid" : "userid", 0);
     r.attackerUserId = EvInt(ev, "attacker", 0);
-    r.damage = EvInt(ev, infected ? "amount" : "dmg_health", -1);
-    r.hp = infected ? -1 : EvInt(ev, "health", -1);
-    // The Tank's transition event can report a health value with zero damage.
-    if (r.victim <= 0 || r.damage < 0 || (infected && (r.attackerUserId <= 0 || r.damage == 0))
-        || (r.damage == 0 && r.hp < 0)) return;
+    r.damage = EvInt(ev, infected ? "amount" : "dmg_health", 0);
+    if (r.victim <= 0 || (infected && r.attackerUserId <= 0) || r.damage <= 0) return;
     r.infected = infected;
+    r.hp = infected ? -1 : EvInt(ev, "health", -1);
     r.hitgroup = EvInt(ev, "hitgroup", 0);
     PushListenDamage(r);
 }
@@ -194,9 +192,9 @@ static void ApplyListenDamage(const ListenDamageEvent& event, int local, DWORD n
             EntRead(target, g_offLifeState, &lifeState);
             if (health >= 0) MarkListenDamageSource(ListenDamageSource::Tank, event.epoch);
             damage = skeeto_damage::ListenTankCombatDamage(life.remaining, health, damage, incapacitated != 0 || lifeState != 0);
+            if (damage <= 0) return;
             health = life.remaining;
         }
-        if (damage <= 0) return;
     }
     if (tank && trackBoss)
         BossDmgBoardListenDamage(true, event.victim, attacker, event.attackerUserId, damage);

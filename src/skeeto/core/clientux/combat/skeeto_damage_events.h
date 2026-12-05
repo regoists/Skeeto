@@ -56,7 +56,7 @@ inline int FriendlyFirePenaltyCents(int totalDamage, int mulHundredths) {
 // Tank enters a separate health pool for its dying animation. Credit only
 // health removed from the combat pool, while preserving its final real hit.
 inline int ListenTankCombatDamage(int& remaining, int reportedHp, int reportedDamage, bool incapacitated) {
-	if (remaining == 0 || reportedHp < 0 || reportedDamage < 0) return 0;
+	if (remaining == 0 || reportedHp < 0 || reportedDamage <= 0) return 0;
 	if (remaining < 0) {
 		if (incapacitated) {
 			remaining = 0;
@@ -65,16 +65,11 @@ inline int ListenTankCombatDamage(int& remaining, int reportedHp, int reportedDa
 		remaining = reportedHp;
 		return reportedDamage;
 	}
-	// A lethal event can already expose the animation pool or report zero
-	// damage. The last combat HP is the amount consumed by this transition.
-	const bool dyingPool = incapacitated && (reportedHp > remaining
-		|| (reportedDamage > 0 && (reportedHp == remaining || reportedDamage >= remaining)));
-	if (reportedHp == 0 || dyingPool) {
-		const int damage = remaining;
+	if (incapacitated && (reportedHp >= remaining || reportedDamage >= remaining)) {
+		const int damage = reportedDamage >= remaining ? remaining : 0;
 		remaining = 0;
 		return damage;
 	}
-	if (reportedDamage == 0) return 0;
 	const int lost = remaining - reportedHp;
 	remaining = reportedHp;
 	if (lost <= 0) return 0;
