@@ -58,6 +58,11 @@ static bool KillFeedCs2DrawMat(const char* path, int x, int y, int w, int h, uns
 	return SurfDrawTexturedUv(x, y, x + w, y + h, id, 0.f, 0.f, 1.f, 1.f);
 }
 
+static void KillFeedDrawHeadshotBadge(int x, int y, int size, unsigned tint, int alpha, int sc) {
+	if (!KillFeedCs2DrawMat("l4n_cs2killfeed/killfeed/headshot", x, y, size, size, tint, alpha))
+		KillFeedDrawHs(x + size / 2, y + size / 2, alpha, sc);
+}
+
 static bool KillFeedCs2DrawMatUv(const char* path, int x, int y, int w, int h,
 	float u0, float v0, float u1, float v1, unsigned tint, int a) {
 	if (!path || w <= 0 || h <= 0 || a <= 0) return false;
@@ -453,8 +458,7 @@ static void KillFeedPaintCs2(KillFeedRow* show, int n, bool preview, int sw, int
 		if (row.hs) {
 			const int bx = ix + iconW + space + kfcs2::ClampI(HudScalePx(7, sc), 1, 14);
 			const int by = y + (h - badgeH) / 2;
-			if (!KillFeedCs2DrawMat("l4n_cs2killfeed/killfeed/headshot", bx, by, badgeH, badgeH, iconTint, alpha))
-				KillFeedDrawHs(bx + badgeH / 2, by + badgeH / 2, alpha, sc);
+			KillFeedDrawHeadshotBadge(bx, by, badgeH, iconTint, alpha, sc);
 		}
 		const int targetShift = kfcs2::ClampI(HudScalePx(10, sc), 1, pad + printMargin - 2);
 		const int vx = gold ? (x + w - pad - printMargin - vw) : (ix + iconW + badge + space);

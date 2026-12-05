@@ -1,10 +1,25 @@
 """Build real x86 DLL fixtures and exercise the actual optional plugin host."""
 from pathlib import Path
 import os
+import re
 import shutil
 import subprocess
 import tempfile
 from test_nativeui_chat_binding import definition
+from skeeto_core_paths import locate
+
+
+def definition_loose(source, name):
+    m = re.search(r'^(?:static )?(?:bool|void|int) ' + name + r'\(', source, re.M)
+    assert m, "production definition missing: " + name
+    start = m.start()
+    opening = source.index("{", start)
+    depth = 1
+    end = opening + 1
+    while depth:
+        depth += (source[end] == "{") - (source[end] == "}")
+        end += 1
+    return source[start:end]
 
 ROOT = Path(__file__).resolve().parents[1]
 SDK = ROOT / "src/skeeto/plugin_sdk/include"
@@ -70,6 +85,7 @@ static constexpr int kMenuPageViewModel=999;
 static int NavMenuPageFirstSetting(int,int){return 0;}
 static int RadarMenuSettingIndex(int,int,int){return 0;}
 static int ViewModelMenuPageSelection(int){return 0;}
+static void ViewModelMenuSyncSubPage(int sub){g_vmSelected=ViewModelMenuPageSelection(sub);}
 static DWORD g_settingsSaveAt=0;
 static constexpr int kMenuPagePluginPlatform=134,kMenuPagePluginPage=135,kMenuItemsPerPage=9,kPaintUiPanels=2;
 static void MenuMarkDirty(){}
@@ -105,7 +121,7 @@ int wmain(int argc,wchar_t** argv){
   g_menuPage=kMenuPagePluginPlatform;
   PluginMenuStep(1);assert(g_optPluginPlatform && skplugins::Stats().loads==1);
   PluginMenuEnter(0);PluginMenuPaintPump(2);assert(skplugins::CurrentPage().count==12);
-  PluginMenuStep(3);assert(!skplugins::Pending());PluginMenuAdjust(1);assert(skplugins::Pending());
+  PluginMenuStep(3);assert(!skplugins::Pending());PluginHubMenuAdjust(1);assert(skplugins::Pending());
   PluginMenuPaintPump(2);assert(fabs(skplugins::CurrentPage().items[2].value-0.26)<1e-9);
   g_menuSub=1;PluginMenuStep(2);PluginMenuPaintPump(2);assert(g_pluginMenuDepth==1 && skplugins::CurrentPage().page_id==9);
   PluginMenuStep(0);assert(g_menuSub==0);PluginMenuPaintPump(2);
@@ -151,7 +167,7 @@ int wmain(int argc,wchar_t** argv){
 
 
 def main():
-    assert (CORE / "skeeto_plugins.cpp").is_file(), "plugin host implementation missing"
+    assert locate("skeeto_plugins.cpp").is_file(), "plugin host implementation missing"
     vswhere = Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Microsoft Visual Studio/Installer/vswhere.exe"
     vs = subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"], text=True).strip()
     assert vs, "MSVC x86 required"
@@ -159,21 +175,24 @@ def main():
         tmp = Path(directory)
         (tmp / "fixture.cpp").write_text(FIXTURE, encoding="utf-8")
         (tmp / "host.cpp").write_text(HARNESS, encoding="utf-8")
-        menu=(CORE/"skeeto_plugins_menu.h").read_text(encoding="utf-8")
-        prefix=menu.split('static const wchar_t* PluginStateText',1)[0]
-        helpers=['PluginMenuSnapshotReady','PluginMenuPageCount','PluginMenuRefresh','PluginMenuPaintPump','PluginMenuEnter','PluginMenuStep','PluginMenuAdjust']
-        key_handler=definition((CORE/"skeeto_client_runtime.cpp").read_text(encoding="utf-8"),'MenuEatsButtonCode')
-        sub_sync=definition((CORE/"skeeto_client_runtime.cpp").read_text(encoding="utf-8"),'MenuSubSync')
-        (tmp/"menu_adapter.inc").write_text(prefix+'\n'.join(definition(menu,name) for name in helpers)+'\n'+key_handler+'\n'+sub_sync,encoding="utf-8")
+        menu=locate("skeeto_plugins_menu.cpp").read_text(encoding="utf-8")
+        gs=menu.index('unsigned g_pluginMenuSlot')
+        ge=menu.index('bool g_pluginMenuEnglish = false;', gs) + len('bool g_pluginMenuEnglish = false;')
+        prefix=menu[gs:ge].replace('namespace {','')
+        helpers=['PluginMenuSnapshotReady','PluginMenuPageCount','PluginMenuRefresh','PluginMenuPaintPump','PluginMenuEnter','PluginMenuStep','PluginHubMenuAdjust']
+        key_handler=definition(locate("skeeto_sound_volume_runtime.cpp").read_text(encoding="utf-8"),'MenuEatsButtonCode')
+        _runtime_for_sync=locate("skeeto_client_runtime.cpp").read_text(encoding="utf-8").replace('void MenuSubSync() {','static void MenuSubSync() {')
+        sub_sync=definition(_runtime_for_sync,'MenuSubSync')
+        (tmp/"menu_adapter.inc").write_text(prefix+'\n'.join(definition_loose(menu,name) for name in helpers)+'\n'+key_handler+'\n'+sub_sync,encoding="utf-8")
         (tmp / "c_header.c").write_text('#include "skeeto_plugin_api.h"\n_Static_assert(sizeof(void*)==4,"x86");\n_Static_assert(sizeof(SktPluginInfo)==44,"ABI");\n_Static_assert(sizeof(SktMenuItem)==80,"ABI");\nint main(void){return 0;}\n', encoding="utf-8")
         commands = [f'@call "{vs}/VC/Auxiliary/Build/vcvarsall.bat" x86 >nul', '@if errorlevel 1 exit /b 1']
         flags = f'/nologo /MT /EHsc /std:c++17 /utf-8 /W3 /WX /D_CRT_SECURE_NO_WARNINGS /I"{SDK}" /I"{CORE}"'
-        commands += [f'cl {flags} host.cpp "{CORE / "skeeto_plugins.cpp"}" /Fehost.exe', '@if errorlevel 1 exit /b 1', f'cl /nologo /TC /std:c11 /W3 /WX /I"{SDK}" c_header.c /Fec_header.exe', '@if errorlevel 1 exit /b 1']
+        commands += [f'cl {flags} host.cpp "{locate("skeeto_plugins.cpp")}" /Fehost.exe', '@if errorlevel 1 exit /b 1', f'cl /nologo /TC /std:c11 /W3 /WX /I"{SDK}" c_header.c /Fec_header.exe', '@if errorlevel 1 exit /b 1']
         future=tmp/"future_sdk";future.mkdir()
         header=(SDK/"skeeto_plugin_api.h").read_text(encoding="utf-8")
         (future/"skeeto_plugin_api.h").write_text(header.replace('UINT32_C(0x00010000)','UINT32_C(0x00010001)').replace('SktOnAction on_action;','SktOnAction on_action;\n    uint32_t optional_tail;'),encoding="utf-8")
         future_flags=flags.replace(f'/I"{SDK}"',f'/I"{future}"')
-        commands += [f'cl {future_flags} host.cpp "{CORE / "skeeto_plugins.cpp"}" /Fehost_minor.exe', '@if errorlevel 1 exit /b 1']
+        commands += [f'cl {future_flags} host.cpp "{locate("skeeto_plugins.cpp")}" /Fehost_minor.exe', '@if errorlevel 1 exit /b 1']
         (tmp/'missing_dep.cpp').write_text('extern "C" __declspec(dllexport) int Needed(){return 1;}\n',encoding='utf-8')
         (tmp/'needs.cpp').write_text('#include "skeeto_plugin_api.h"\nextern "C" __declspec(dllimport) int Needed();\nextern "C" __declspec(dllexport) int32_t SKT_CALL SkeetoPlugin_Query(uint32_t,SktPluginInfo*){return Needed();}\n',encoding='utf-8')
         commands += [f'cl {flags} /LD missing_dep.cpp /FeSkeetoTestMissing_20261025.dll','@if errorlevel 1 exit /b 1',f'cl {flags} /LD needs.cpp SkeetoTestMissing_20261025.lib /Feneeds.dll','@if errorlevel 1 exit /b 1']

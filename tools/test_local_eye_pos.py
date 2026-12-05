@@ -3,12 +3,13 @@ from pathlib import Path
 import os
 import subprocess
 import tempfile
+from skeeto_core_paths import locate
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
-    source = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8")
+    source = locate("skeeto_hit_feedback.cpp").read_text(encoding="utf-8")
     at = source.index("bool LocalEyePos(float* outEye) {")
     end = source.index("\n}", at) + 2
     fixture = r'''

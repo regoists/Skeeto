@@ -1,13 +1,14 @@
 """Check production network lookup never guesses unrelated engine ABI slots."""
 from pathlib import Path
 import os,subprocess,tempfile
+from skeeto_core_paths import locate
 ROOT=Path(__file__).resolve().parents[1]
 def function(s,signature):
     at=s.index(signature);start=s.index('{',at);end=start+1;depth=1
     while depth:depth+=(s[end]=='{')-(s[end]=='}');end+=1
     return s[at:end]
 def main():
-    source=(ROOT/'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8')
+    source=locate('skeeto_listen_local.cpp').read_text(encoding='utf-8')
     fixture=r'''
 #include <windows.h>
 #include <cassert>

@@ -19,7 +19,7 @@ static time_t TestNow(time_t* output){if(output)*output=testNow;return testNow;}
 #include <cassert>
 static time_t Stamp(int year,int month,int day,int hour=12){tm t{};t.tm_year=year-1900;t.tm_mon=month-1;t.tm_mday=day;t.tm_hour=hour;t.tm_isdst=-1;return mktime(&t);}
 static void Chapter(time_t at,int kills,int special=0,int result=0){testNow=at;MainUiBattleRecord b{};b.stats[0]=kills;b.stats[1]=special;b.result=result;assert(MainUiServicesBattle(b));MainUiServicesWorkerPump();}
-static void Export(time_t at){testNow=at;wchar_t path[MAX_PATH]{};MainUiCareerReport career{};assert(Report(path,career));}
+static void Export(time_t at){testNow=at;wchar_t path[MAX_PATH]{};MainUiCareerReport career{};assert(Report(path,career,nullptr));}
 // Wire layouts captured from the existing v1/v2 formats, independent of v3.
 struct LegacyPersonal {uint64_t time=0;char map[96]{},server[96]{},player[192]{},version[32]{};int result=0,seconds=0,score=0,scoreEnabled=0,pageMask=0,statCount=25,stats[32]{},headshots[9]{},weights[32]{};};
 struct LegacySquad {uint64_t time=0;char map[96]{},server[96]{},player[192]{},version[32]{};int result=0,seconds=0,score=0,scoreEnabled=0,pageMask=0,statCount=25,stats[32]{},headshots[9]{},weights[32]{};int mateCount=0;MainUiBattleMate mates[8]{};};

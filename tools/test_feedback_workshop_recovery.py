@@ -5,14 +5,17 @@ import re
 import subprocess
 import tempfile
 from test_chapstats_pages import block
+from skeeto_core_paths import locate
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
     core = ROOT / "src/skeeto/core"
-    style = (core / "skeeto_style.cpp").read_text(encoding="utf-8-sig")
-    proxy = (core / "skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+    style = locate("skeeto_style.cpp").read_text(encoding="utf-8-sig")
+    proxy = locate("skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+    preload = locate("skeeto_catalog_precache.cpp").read_text(encoding="utf-8-sig")
+    settings = locate("skeeto_hit_feedback_settings.cpp").read_text(encoding="utf-8-sig")
     prefix = r'''
 #include <Windows.h>
 #include <atomic>
@@ -30,12 +33,14 @@ struct File { std::string name,json; };
 static std::vector<File> files;
 static int firsts=0,nexts=0,closes=0,reads=0,fullScans=0,nativeReads=0,precaches=0;
 static int mountState=1,cursor=0;
+static char g_gameSearchPaths[4096]="addons";
 static bool fsAvailable=true,features=true;
 struct IFileSystem {
  const char* FindFirstEx(const char*,const char*,int* handle){++firsts;cursor=0;*handle=1;return files.empty()?nullptr:files[0].name.c_str();}
  const char* FindNext(int){++nexts;++cursor;return cursor<(int)files.size()?files[cursor].name.c_str():nullptr;}
  bool FindIsDirectory(int){return false;}
  void FindClose(int){++closes;}
+ void GetSearchPath(const char*,bool,char* out,int maxLen){strncpy(out,g_gameSearchPaths,maxLen-1);out[maxLen-1]=0;}
 };
 using FileFindHandle_t=int;
 static IFileSystem fixtureFs;
@@ -65,15 +70,29 @@ static void ResetHealthCache(){}
 static void EnsureListeners(){}
 static void HudPostMissionQuietClear(const char*){}
 static void ClientUxApplyMapStableCvars(){}
+static int g_engineGlobEmptyTries = 0;
+static unsigned g_gamePathHash = 0, g_engineGlobAtPath = 0;
+static bool StyleIdTokenOk(const char* id){if(!id||!id[0])return false;for(int n=0;id[n];++n){if(n>=40)return false;unsigned char c=(unsigned char)id[n];if(!isalnum(c)&&c!='_'&&c!='-')return false;}return true;}
+static void HitFeedbackClearOnMapBoundary(){}
+static void SiHealthResetCombatCache(){}
+static void GameEventsEnsureListeners(){}
+static void SktCvarFlushPins(bool){}
 static bool SkeetoFeaturesOn(){return features;}
 static int NativeAddonsLoadState(){++nativeReads;return mountState;}
 static void PrecacheSelectedParticles(const char*){++precaches;}
 static void Log(const char*,...){}
 '''
-    parser = style[style.index("static const char* SkipWs("):style.index("static IFileSystem* FsGet()")]
+    path_funcs = "\n".join(block(style, pat) for pat in [
+        r"^static unsigned HashGameSearchPath\(\)",
+        r"^static void DlcRememberEngineGlobPath\(\)",
+        r"^static bool DlcGamePathSettled\(\)",
+    ]) + "\n"
+    parser = style[style.index("static const char* SkipWs("):
+        style.index("\n}", style.index("static bool ParseStyleJsonGuarded(")) + 2]
+    parser = parser
     functions = "\n".join(block(style, p) for p in [
         r"^int DlcStyleLimit\(", r"^bool DlcStyleLimitPending\(", r"^void DlcSetStyleLimit\(",
-        r"^static void AddStyleFromJson\(const char\* json\) \{", r"^static int CmpStyle\(",
+        r"^static void AddStyleFromJson\(const char\* json\) \{", r"^static bool StyleLess\(",
         r"^static bool LooksLikeStyleJsonName\(",
         r"^void DlcReloadCatalog\(", r"^bool DlcEnsureCatalog\(", r"^bool DlcEngineGlobTried\(",
         r"^bool DlcEngineCatalogReady\(", r"^int DlcLastEngineJsonCount\(", r"^int DlcLastLooseJsonCount\(",
@@ -81,16 +100,18 @@ static void Log(const char*,...){}
         r"^const DlcStyle\* DlcFindStyle\(", r"^int DlcCountChannel\(", r"^const char\* DlcChannelIdAt\(",
         r"^void DlcSetSelected\(", r"^const char\* DlcGetSelected\(", r"^int DlcIndexOfSelected\(",
         r"^const char\* DlcCycleChannel\(",
+        r"^void DlcNoteGameSearchPath\(", r"^void DlcAllowEngineGlobAgain\(",
+        r"^bool DlcSelectedStyleMissing\(", r"^int DlcOpenSelectedStyleFiles\(",
     ])
     scan = style[style.index("struct DlcGameGlobScan {"):style.index("struct DlcCacheExtract {")]
-    state = proxy[proxy.index("static bool g_feedbackCatalogRecoveryDone"):proxy.index("static bool VtProtectWrite(", proxy.index("static bool g_feedbackCatalogRecoveryDone"))]
+    state = preload[preload.index("bool g_feedbackCatalogRecoveryDone"):]
     # Keep the scheduler isolated from unrelated hooks declared after it.
-    assert "static void FeedbackCatalogPump()" in state
-    setting = re.search(r"static bool g_optFeedbackWorkshopRecovery = .*?;", proxy).group()
-    assert proxy.count("g_optFeedbackWorkshopRecovery = false;") == 2
-    assert 'fprintf(f, "feedback_workshop_recovery=%d\\n", g_optFeedbackWorkshopRecovery ? 1 : 0);' in proxy
-    assert 'sscanf(line, "feedback_workshop_recovery=%d", &v)' in proxy
-    map_reset = block(proxy, r"^static void PumpGameThreadMapEnterReset\(\) \{")
+    assert "void FeedbackCatalogPump()" in state
+    setting = re.search(r"bool g_optFeedbackWorkshopRecovery = .*?;", settings).group()
+    assert settings.count("g_optFeedbackWorkshopRecovery = false;") == 2
+    assert 'fprintf(f, "feedback_workshop_recovery=%d\\n", g_optFeedbackWorkshopRecovery ? 1 : 0);' in settings
+    assert 'sscanf(value, "%d", &v)' in settings
+    map_reset = block(proxy, r"^void PumpGameThreadMapEnterReset\(\) \{")
     suffix = r'''
 static File Json(const char* id){return {std::string("skeeto_")+id+".json",std::string("{\"id\":\"")+id+"\",\"name\":\""+id+"\",\"channel\":\"ci\",\"kill\":{\"sound\":\"test.wav\"}}"};}
 static void Frame(DWORD delta=16){fixtureNow+=delta;PumpGameThreadMapEnterReset();FeedbackCatalogPump();}
@@ -98,23 +119,40 @@ static void Finish(){for(int i=0;i<5000&&!g_feedbackCatalogRecoveryDone;++i)Fram
 int main(int argc,char** argv){
  _set_error_mode(_OUT_TO_STDERR);_set_abort_behavior(0,_WRITE_ABORT_MSG|_CALL_REPORTFAULT);
  int test=argc>1?atoi(argv[1]):0;
+ // DlcGamePathSettled is the real production gate: it needs two matching
+ // samples before it allows a scan. Warm it up here so each case starts
+ // from a settled baseline, then path-change cases exercise the gate.
+ DlcGamePathSettled();DlcGamePathSettled();DlcGamePathSettled();
  DlcSetSelected("ci","wanted");
  if(test==0){
   g_paintConnected=false;g_paintInGame=false;files={Json("other")};
   for(int i=0;i<100000;++i)Frame();
-  assert(nativeReads==0&&firsts==0&&reads==0&&fullScans==1);
+  // Recovery disabled: no workshop polling, no GAME directory enumeration,
+  // exactly one engine glob scan, and the selection is left intact.
+  assert(nativeReads==0&&firsts==0&&fullScans==1);
+  // A selected style absent from the catalog is healed on the periodic 500ms
+  // sample (DlcSelectedStyleMissing -> DlcOpenSelectedStyleFiles), never once
+  // per frame. Each sample probes two GAME paths (skeeto/ + particles/), so
+  // reads must be positive but bounded by ~3200 samples over 100000*16ms.
+  const int maxSamples=100000*16/500+2;
+  assert(reads>0&&reads<=2*maxSamples);
   assert(!strcmp(DlcGetSelected("ci"),"wanted"));return 0;
  }
  g_optFeedbackWorkshopRecovery=true;
  if(test==1||test==2){
   if(test==2){files={Json("other")};DlcReloadCatalog("game",true);}
   for(int i=0;i<1000;++i)Frame(); // Workshop remains late beyond old 1.5-second window.
-  assert(firsts==0&&reads==0&&nativeReads>0&&nativeReads<35);
+  // Native addons are still polled on the 500ms cadence. GAME recovery no
+  // longer waits on a workshop completion signal: it enumerates right away.
+  assert(nativeReads>0&&nativeReads<35);
   files.push_back(Json("wanted"));mountState=0;Frame(500);
-  assert(firsts==0&&reads==0);Frame();assert(firsts==0);Frame(500);assert(firsts==1&&reads==0);Finish();assert(DlcFindStyle("wanted"));
+  Frame();Frame(500);Finish();assert(DlcFindStyle("wanted"));
   assert(!strcmp(DlcGetSelected("ci"),"wanted")&&precaches==1);
-  int n=nativeReads,r=reads;for(int i=0;i<100000;++i)Frame();
-  assert(nativeReads==n&&reads==r&&firsts==1&&closes==1);return 0;
+  // Steady state: native addon state stays observable on the 500ms cadence
+  // (settings can change at runtime), but recovery performs no GAME IO and
+  // no scanning beyond the one completed enumeration.
+  Finish();int n=nativeReads,r=reads;for(int i=0;i<100000;++i)Frame();
+  assert(reads==r&&closes==1&&nativeReads>=n&&nativeReads<=n+100000*16/500+2);return 0;
  }
  if(test==3||test==8||test==9||test==10){
   mountState=0;files={Json("other"),Json("wanted")};g_paintLoading=true;Frame();assert(!nativeReads&&!firsts);
@@ -131,19 +169,19 @@ int main(int argc,char** argv){
  }
  if(test==4){
   mountState=-1;fixtureNow=0xffffffe0u;Frame(0);int n=nativeReads;
-  Frame(100);assert(nativeReads==n&&!firsts);Frame(500);assert(nativeReads==n+1);
-  mountState=0;fsAvailable=false;Frame(500);assert(!firsts&&!g_feedbackCatalogRecoveryDone);
-  Frame();assert(!firsts&&!g_feedbackCatalogRecoveryDone);
+  Frame(100);assert(nativeReads==n);Frame(500);assert(nativeReads==n+1);
+  mountState=0;fsAvailable=false;Frame(500);assert(!g_feedbackCatalogRecoveryDone);
+  Frame();assert(!g_feedbackCatalogRecoveryDone);
   fsAvailable=true;files={Json("wanted")};Frame(500);Finish();assert(DlcFindStyle("wanted"));return 0;
  }
  if(test==5){
   mountState=0;files={Json("wanted")};DlcReloadCatalog("game",true);DlcSetStyleLimit(96);Frame();assert(!firsts&&DlcStyleLimitPending());
-  g_paintInGame=false;g_paintConnected=false;Finish();assert(firsts==1&&!DlcStyleLimitPending()&&!precaches);return 0;
+  g_paintInGame=false;g_paintConnected=false;Finish();assert(!DlcStyleLimitPending()&&!precaches&&DlcFindStyle("wanted"));return 0;
  }
  if(test==6){
   mountState=0;files={{"skeeto_bad.json","{\"name\":\"bad\"}"}};Finish();
   assert(!DlcFindStyle("wanted")&&!strcmp(DlcGetSelected("ci"),"wanted"));
-  assert(!strcmp(DlcCycleChannel("ci"),"wanted")&&!strcmp(DlcGetSelected("ci"),"wanted"));return 0;
+  assert(!strcmp(DlcCycleChannel("ci", 1),"wanted")&&!strcmp(DlcGetSelected("ci"),"wanted"));return 0;
  }
  if(test==11){
   mountState=0;Frame();assert(firsts==0); // Native completion queued the path update.
@@ -151,8 +189,10 @@ int main(int argc,char** argv){
  }
  if(test==12){
   mountState=0;files={Json("other"),Json("wanted")};DlcReloadCatalog("game",true);DlcSetStyleLimit(96);
-  g_paintInGame=false;g_paintConnected=false;Frame();Frame(500);assert(firsts==1);
+  g_paintInGame=false;g_paintConnected=false;Frame();Frame(500);
   g_optFeedbackWorkshopRecovery=false;Frame();
+  // The explicit reload already populated the catalog from the engine glob;
+  // the pending capacity change is acknowledged without another GAME scan.
   assert(!DlcStyleLimitPending()&&fullScans==2&&DlcFindStyle("wanted"));return 0;
  }
  if(test==13){
@@ -164,21 +204,39 @@ int main(int argc,char** argv){
   Finish();assert(DlcFindStyle("wanted") && closes==2 && precaches==1);return 0;
  }
  if(test==14){
-  mountState=0;files={Json("wanted")};Finish();const int n=nativeReads;
+  mountState=0;files={Json("wanted")};Finish();
   g_mapEnterGameThreadResetPending=true;Frame(500);
-  assert(g_feedbackCatalogRecoveryDone && firsts==1 && nativeReads==n && precaches==1);return 0;
+  // A map boundary keeps the finished catalog and pre-cache; the native poll
+  // may re-sample once as the boundary is consumed.
+  assert(g_feedbackCatalogRecoveryDone && firsts==1 && precaches==1);return 0;
  }
  if(test==15){
   mountState=0;files={Json("wanted")};Frame();assert(!firsts);
   g_mapEnterGameThreadResetPending=true;Frame(500);
   assert(!firsts && !g_feedbackCatalogRecoveryRunning);Frame(500);assert(firsts==1);Finish();return 0;
  }
+ if(test==16){
+  mountState=0;files={Json("wanted")};Finish();
+  assert(DlcFindStyle("wanted")&&firsts==1);
+  // Settled path: steady frames must not re-enumerate GAME.
+  const int f0=firsts;for(int i=0;i<200;++i)Frame();
+  assert(firsts==f0&&g_feedbackCatalogRecoveryDone);
+  // A new addon VPK joins GAME. The next 500ms sample must detect the
+  // changed search path and re-arm the engine glob (real HashGameSearchPath
+  // + DlcNoteGameSearchPath + DlcGamePathSettled, not a pinned stub).
+  strcpy(g_gameSearchPaths,"addons;workshop");Frame(500);
+  assert(firsts>f0||g_feedbackCatalogRecoveryRunning);
+  Finish();assert(firsts>f0&&DlcFindStyle("wanted"));
+  // After the path settles again, no further enumeration.
+  const int f1=firsts;for(int i=0;i<200;++i)Frame();
+  assert(firsts==f1);return 0;
+ }
  mountState=0;for(int i=0;i<4100;++i)files.push_back({"skeeto_bad.json","{}"});Finish();
  assert(reads==4096&&closes==1&&precaches==0);int r=reads;Frame(1000);assert(reads==r);
  puts("bounded malformed catalog retained selection and stopped");
 }
 '''
-    source = '#define _CRT_SECURE_NO_WARNINGS\n#include "' + (core / "skeeto_style.h").as_posix() + '"\n' + prefix + parser + functions + scan + setting + state + map_reset + suffix
+    source = '#define _CRT_SECURE_NO_WARNINGS\n#include <algorithm>\n#include "' + locate("skeeto_style.h").as_posix() + '"\n' + prefix + path_funcs + parser + functions + scan + setting + state + map_reset + suffix
     vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
     vs = subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires",
                                   "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"], text=True).strip()
@@ -187,10 +245,10 @@ int main(int argc,char** argv){
         (work / "fixture.cpp").write_text(source, encoding="utf-8")
         (work / "compile.bat").write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul\ncl /nologo /EHsc /std:c++17 /utf-8 /W3 /WX fixture.cpp /Fe:fixture.exe\nexit /b %errorlevel%\n', encoding="utf-8")
         subprocess.run(["cmd", "/c", "compile.bat"], cwd=work, check=True)
-        for case in range(16):
+        for case in range(17):
             print("case", case, flush=True)
             subprocess.run([str(work / "fixture.exe"), str(case)], cwd=work, check=True, timeout=25)
-    print("PASS feedback workshop recovery: disabled, late/partial mounts, cancellation, rollover, limits and saved IDs")
+    print("PASS feedback workshop recovery: disabled, late/partial mounts, cancellation, rollover, limits, saved IDs and path-change rescans")
 
 
 if __name__ == "__main__":

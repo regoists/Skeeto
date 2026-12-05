@@ -3,11 +3,12 @@ from pathlib import Path
 import os
 import subprocess
 import tempfile
+from skeeto_core_paths import locate
 
 
 def main():
     root = Path(__file__).resolve().parents[1]
-    source = (root / 'src/skeeto/core/skeeto_no_corpse.cpp').read_text(encoding='utf-8-sig')
+    source = locate('skeeto_no_corpse.cpp').read_text(encoding='utf-8-sig')
     helper = source.split('// Shared global corpse limit ownership begin', 1)[1].split('// Shared global corpse limit ownership end', 1)[0]
     fixture = r'''#include <Windows.h>
 #include <cstdio>

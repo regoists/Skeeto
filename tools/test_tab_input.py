@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+from skeeto_core_paths import locate
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,6 +15,8 @@ SOURCE = r'''
 #include <cassert>
 #include <string>
 #include <vector>
+struct SkeetoSettingsModule;
+bool SkeetoSettingsRegister(const SkeetoSettingsModule&) { return true; }
 
 void* g_engine = reinterpret_cast<void*>(1);
 std::atomic_bool g_paintGameUiVisible{false};
@@ -200,7 +203,7 @@ def main():
         (work / "compile.bat").write_text(
             f'@echo off\ncall "{vs / "VC/Auxiliary/Build/vcvarsall.bat"}" x86 >nul\n'
             f'cl /nologo /EHsc /std:c++17 /utf-8 /I "{CORE}" fixture.cpp '
-            f'"{CORE / "skeeto_tab_board_state.cpp"}" "{CORE / "skeeto_panel_style.cpp"}" /Fe:fixture.exe\n',
+            f'"{locate("skeeto_tab_board_state.cpp")}" "{locate("skeeto_panel_style.cpp")}" /Fe:fixture.exe\n',
             encoding="utf-8",
         )
         subprocess.run(["cmd", "/d", "/c", "compile.bat"], cwd=work, check=True)

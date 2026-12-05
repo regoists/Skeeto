@@ -1,20 +1,23 @@
 """Production ConVar lease: local transition wait, ownership and restoration."""
 import test_fast_load as native
 from pathlib import Path
-source=(Path(__file__).resolve().parents[1]/'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8')
+from skeeto_core_paths import locate
+source=locate('skeeto_client_runtime.cpp').read_text(encoding='utf-8')
+pump_source=locate('skeeto_fastload_game_pump.cpp').read_text(encoding='utf-8')
+event_source=locate('skeeto_game_events.cpp').read_text(encoding='utf-8')
 # Stop at the local transition block's boundary. VPK/async configuration below
 # has its own fixtures and must not leak unrelated production dependencies here.
-pump=source.split('\tconst bool wantTransition=',1)[1].split('\tconst unsigned vpkWant=',1)[0]
+pump=pump_source.split('\tconst bool wantTransition=',1)[1].split('\tconst unsigned vpkWant=',1)[0]
 pump='\tconst bool wantTransition='+pump
 assert 'g_fastLoadLocalTransitionEnabled.store(wantTransition,std::memory_order_release)' in pump, 'Paint must publish the option snapshot only when its state changes'
-event_handler=source.split('static void HandleEvent(void* ev) {',1)[1].split('\nstatic void SkeetoEventListener',1)[0]
+event_handler=event_source.split('void GameEventsHandle(void* ev) {',1)[1].split('\nstruct SkeetoEventListener',1)[0]
 assert 'g_fastLoadLocalTransitionPending.store(true' in event_handler, 'map_transition must arm the one-shot local wait override'
 transition_gate=event_handler.split('if (!SkeetoFeaturesOn()) return;',1)[1].split('InterlockedIncrement(&g_fireCalls);',1)[0]
 assert 'g_fastLoadLocalTransitionEnabled.load' in transition_gate, 'Event must consume the owner-thread option snapshot atomically'
 assert 'g_optFastLoad' not in transition_gate, 'Event must not read non-atomic settings'
-level_init=source.split('static bool __fastcall Hooked_ServerLevelInit',1)[1].split('static void __fastcall Hooked_ServerLevelShutdown',1)[0]
+level_init=source.split('bool __fastcall Hooked_ServerLevelInit',1)[1].split('void __fastcall Hooked_ServerLevelShutdown',1)[0]
 assert 'g_localTransitionWait.Begin' not in level_init, 'the zero wait must not span an entire level'
-level_shutdown=source.split('static void __fastcall Hooked_ServerLevelShutdown',1)[1].split('static void EnsureServerGameHooks',1)[0]
+level_shutdown=source.split('void __fastcall Hooked_ServerLevelShutdown',1)[1].split('void EnsureServerGameHooks',1)[0]
 restore_at=level_shutdown.find('g_localTransitionWait.End(')
 native_shutdown_at=level_shutdown.find('g_origServerLevelShutdown(ecx, edx)')
 assert restore_at >= 0 and native_shutdown_at > restore_at, 'restore the native wait before the next level lifecycle begins'
@@ -30,7 +33,10 @@ static bool writeOk=true;
 static bool Read(const char*,int* n,float* f){++reads;*n=value;*f=number;return true;}
 static bool Write(const char*,int n,float f){++writes;if(!writeOk)return false;value=n;number=f;return true;}
 static void require(bool ok,const char* why){if(!ok){std::fprintf(stderr,"FAIL %s\n",why);std::exit(1);}}
-static bool g_optFastLoad=false,g_optFastLoadLocalTransition=false,features=true,transitionWanted=false;
+struct FastLoadSettings{bool enabled=false,pathReuse=false,vpkSkip=false,wait=false,asyncMesh=true,asyncCollide=true,asyncAnims=false,localReady=false,earlyView=false,localTransition=false,lessModelData=false,lessTouch=false,lessPreload=false,mapPacks=false,fileFilter=false,lessTextureWarmup=false,diag=false,chatTime=true;};
+static FastLoadSettings g_fastLoadSettings;
+static bool &g_optFastLoad=g_fastLoadSettings.enabled,&g_optFastLoadLocalTransition=g_fastLoadSettings.localTransition;
+static bool features=true,transitionWanted=false;
 static bool g_optFastLoadAsyncMesh=false,g_optFastLoadAsyncCollide=false,g_optFastLoadAsyncAnims=false;
 static std::atomic_bool g_fastLoadLocalLevel{false},g_fastLoadLocalLevelEdge{false};
 static std::atomic_bool g_fastLoadLocalTransitionEnabled{false};

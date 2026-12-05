@@ -4,8 +4,11 @@ import os
 import subprocess
 import tempfile
 from test_chapstats_pages import block
+from skeeto_core_paths import locate
 ROOT=Path(__file__).resolve().parents[1]
 STUBS=r'''
+struct SkeetoSettingsModule;
+static bool SkeetoSettingsRegister(const SkeetoSettingsModule&){return true;}
 #define _CRT_SECURE_NO_WARNINGS
 #include <atomic>
 #include <cassert>
@@ -165,11 +168,11 @@ int main(){TestCompleteSkeleton();TestBuild();TestSharedOwnerConflict();
 }
 '''
 def main():
-    s=(ROOT/'src/skeeto/core/skeeto_viewmodel_runtime.cpp').read_text(encoding='utf-8-sig')
+    s=locate('skeeto_viewmodel_runtime.cpp').read_text(encoding='utf-8-sig')
     begin=s.index('using ViewModelInfoFn =');end=s.index('using ViewModelBuildFn =',begin)
-    math=(ROOT/'src/skeeto/core/skeeto_skviewmodel.h').read_text(encoding='utf-8-sig')
+    math=locate('skeeto_skviewmodel.h').read_text(encoding='utf-8-sig')
     chunks=[STUBS,'namespace skviewmodel { '+block(math,r'^static Mat AngleMatrix\(Vec a\)\s*\{')+' }',s[begin:end],s[end:s.index('// One camera plane',end)],'static bool ViewModelMirrorResolve(); static bool ViewModelMirrorInstallBuild(){return true;} static void ViewModelMirrorRemoveBuild(){}']
-    for name in ['ViewModelMirrorBones','ViewModelScaleBones','ViewModelScaleFieldPump','Hooked_ViewModelBuild','ViewModelMirrorRestore','ViewModelMirrorPump','ViewModelConsoleMirror']:
+    for name in ['ViewModelPublishMirrorCommand','ViewModelMirrorBones','ViewModelScaleBones','ViewModelScaleFieldPump','Hooked_ViewModelBuild','ViewModelMirrorRestore','ViewModelMirrorPump','ViewModelConsoleMirror']:
         chunks.append(block(s,rf'^(?:static )?[^;\n]*\b{name}\([^;]*?\)\s*\{{'))
     chunks.append(TEST)
     vswhere=Path(os.environ['ProgramFiles(x86)'])/'Microsoft Visual Studio/Installer/vswhere.exe'

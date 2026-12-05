@@ -63,7 +63,9 @@ static bool waitPosition(LONGLONG min,LONGLONG max){for(int i=0;i<300;++i){paint
 static void advance(int ms){for(int i=0;i<ms/10;++i){paint();Sleep(10);}}
 int main(int argc,char** argv){
  assert(argc==2);SkeetoBackgroundInitialize(argv[1],log);SkeetoBackgroundSetVolume(0);
- SkeetoBackgroundSetEnabled(true);SkeetoBackgroundSetMenuActive(true);assert(SkeetoBackgroundScan());
+ // The default advance mode is sequential playlist; this single-asset loop
+ // check needs in-decoder looping, so select the loop mode explicitly.
+ SkeetoBackgroundSetEnabled(true);SkeetoBackgroundSetMenuActive(true);SkeetoBackgroundSetMp4Advance(SKEETO_BG_MP4_LOOP);assert(SkeetoBackgroundScan());
  assert(waitPosition(1000000,20000000));auto s=SkeetoBackgroundGetPlayback();assert(s.seekable&&s.duration>=59000000&&s.duration<=61000000);
  assert(SkeetoBackgroundSetPaused(true));advance(100);auto pos=SkeetoBackgroundGetPlayback().position;const int restartBefore=restarts;
  advance(300);assert(SkeetoBackgroundGetPlayback().position==pos&&restarts==restartBefore);

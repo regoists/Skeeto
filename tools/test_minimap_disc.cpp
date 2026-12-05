@@ -196,6 +196,25 @@ static bool HigherResolutionPreservesProjection() {
 	return true;
 }
 
+template<int Size>
+static bool DetailConnectivity() {
+	static RasterAt<Size> map;
+	View view{};
+	for(int y=30;y<43;++y)for(int x=30;x<43;++x)map.coverage[y*Size+x]=2;
+	// Two corner-touching voids are separate four-connected holes.
+	map.coverage[33*Size+33]=map.coverage[34*Size+34]=0;
+	// This inward notch is connected to the exterior by a horizontal run.
+	for(int x=30;x<33;++x)map.coverage[36*Size+x]=0;
+	// Offset adjacent runs form one small island. The center island is kept.
+	map.coverage[100*Size+100]=map.coverage[100*Size+101]=map.coverage[101*Size+101]=2;
+	map.coverage[(Size/2)*Size+Size/2]=2;
+	map.ClassifyDetail(view);
+	return map.softenedHoles==2 && map.softenedIslands==1
+		&& map.detail[33*Size+33]==2 && map.detail[34*Size+34]==2
+		&& map.detail[36*Size+32]==1 && map.detail[100*Size+100]==3
+		&& map.detail[101*Size+101]==3 && map.detail[(Size/2)*Size+Size/2]==1;
+}
+
 int main() {
 	if (!RootIsAccurate()) { std::fprintf(stderr, "Root lost precision\n"); return 1; }
 	if (!MaskIsDisc()) { std::fprintf(stderr, "Disc mask leaks outside the rim\n"); return 2; }
@@ -206,6 +225,7 @@ int main() {
 	if (!StrokeCoverage()) { std::fprintf(stderr, "Minimap stroke coverage or opacity changed unexpectedly\n"); return 7; }
 	if (!TerrainContoursBlend()) { std::fprintf(stderr, "Minimap terrain contour or coverage changed unexpectedly\n"); return 8; }
 	if (!HigherResolutionPreservesProjection()) { std::fprintf(stderr, "480px minimap projection or mask changed unexpectedly\n"); return 9; }
+	if (!DetailConnectivity<Pixels>() || !DetailConnectivity<DetailedPixels>()) { std::fprintf(stderr, "Minimap terrain connectivity changed unexpectedly\n"); return 10; }
 	std::puts("Minimap silhouette, labels, strokes and 320/480px terrain projection passed");
 	return 0;
 }

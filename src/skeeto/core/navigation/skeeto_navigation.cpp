@@ -4,6 +4,7 @@
 #include "navigation/skeeto_navigation.h"
 #include "bus/skeeto_host.h"
 #include "clientux/listen/skeeto_listen_director.h"
+#include "clientux/system/skeeto_laser_round.h"
 #include "navigation/skeeto_navigation/controls.h"
 #include "navigation/skeeto_navigation/minimap_ui.h"
 #include "navigation/skeeto_navigation/nav_incremental.h"

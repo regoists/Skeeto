@@ -407,6 +407,11 @@ std::atomic_bool g_run{true};
 void Log(const char* fmt,...){va_list args;va_start(args,fmt);vprintf(fmt,args);puts("");va_end(args);}
 void SkeetoGameRoot(char* out,size_t n){strcpy_s(out,n,testRoot);}
 #include "platform/skeeto_workshop.cpp"
+// skeeto_workshop.cpp now resolves UiText() from skeeto_ui_text.h. The shared
+// English table lives in a separate TU that this harness intentionally omits.
+// g_uiEnglish stays false, so UiText() always uses the Chinese fallback and
+// this table is never read; define it only to satisfy the linker.
+const wchar_t* const g_uiEnglishText[static_cast<std::size_t>(UiId::Count)] = {};
 static void Pump(){clockTick+=1000;SkeetoWorkshopUpdateWorkerPump();}
 int main(int argc,char**argv){
  if(argc!=3)return 90;strcpy_s(testRoot,argv[1]);const char* mode=argv[2];g_wsUpdateEnabled=true;

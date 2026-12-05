@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import re
 import check_ui_text
+from skeeto_core_paths import locate
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "src/skeeto/core"
@@ -271,27 +272,28 @@ int main() {
 '''
 
 def run():
-    proxy = (CORE / "skeeto_tps_aim.cpp").read_text(encoding="utf-8-sig")
-    surface = (CORE / "skeeto_xhair_surface.cpp").read_text(encoding="utf-8-sig")
+    proxy = locate("skeeto_tps_aim.cpp").read_text(encoding="utf-8-sig")
+    surface = locate("skeeto_xhair_surface.cpp").read_text(encoding="utf-8-sig")
     begin = "// TPS_AIM_GEOMETRY_BEGIN"
     end = "// TPS_AIM_GEOMETRY_END"
     if begin not in proxy or end not in proxy:
         raise AssertionError("TPS aim production geometry is not implemented yet")
     geometry = proxy.split(begin, 1)[1].split(end, 1)[0]
-    aac_header = (ROOT / "src/skeeto/core/skeeto_tps_aim_aac.h").read_text(encoding="utf-8-sig").replace("#pragma once\n", "")
+    aac_header = locate("skeeto_tps_aim_aac.h").read_text(encoding="utf-8-sig").replace("#pragma once\n", "")
     aac_commit = proxy.split("// TPS_AIM_AAC_COMMIT_BEGIN", 1)[1].split("// TPS_AIM_AAC_COMMIT_END", 1)[0]
     hook = proxy.split("// TPS_AIM_HOOK_BEGIN", 1)[1].split("// TPS_AIM_HOOK_END", 1)[0]
     primary_mode = proxy[proxy.index("bool TpsAimIsPrimaryMode(void* self) {"):
                          proxy.index("static bool TpsAimNativeThirdPerson() {")]
     scene_gate = proxy.split("static bool TpsAimSceneReady() {", 1)[1].split("static bool TpsAimCenterPoint", 1)[0]
     scene_gate = "static bool TpsAimSceneReady() {" + scene_gate
-    bus = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
-    draw = bus.split("void SurfDrawHudXhair() {", 1)[1].split("static void XhairSyncEngineHud", 1)[0]
+    bus = locate("skeeto_surf_helpers.cpp").read_text(encoding="utf-8-sig")
+    xhair_runtime = locate("skeeto_xhair_runtime.cpp").read_text(encoding="utf-8-sig")
+    draw = bus.split("void SurfDrawHudXhair() {", 1)[1]
     draw = "static void SurfDrawHudXhair() {" + draw
-    xhair_tick = bus.split("static void XhairTick() {", 1)[1]
+    xhair_tick = xhair_runtime.split("void XhairTick() {", 1)[1]
     all_off = re.search(r'if \((g_xhairSettings\.hideAll \|\| \([^\n]+\))\) \{', xhair_tick).group(1)
     source = "#include <cmath>\n#include <cstring>\n#include <cassert>\n#include <cstdio>\n#include <cstdint>\n#include <cstddef>\n#include <limits>\n#include <initializer_list>\n#include <atomic>\n"
-    source += f'#include "{(CORE / "skeeto_xhair_style.h").as_posix()}"\n'
+    source += f'#include "{locate("skeeto_xhair_style.h").as_posix()}"\n'
     paint = surface[surface.index("void XhairSurfacePaint("):]
     source += aac_header + geometry + HOOK_BOUNDARIES + primary_mode + scene_gate + aac_commit + hook + DRAW_BOUNDARIES + paint + draw
     texture_selection = surface.split("\tint textureSlot = 0;",1)[1].split("\tSurfSetTextureRGBA(g_hudXhairId",1)[0]
@@ -299,8 +301,8 @@ def run():
     source += "static bool CrosshairAllOff() { return " + all_off + "; }\n" + CASES
     # Validate the new UI against real calls, without inheriting unrelated catalog defects.
     catalog = dict(re.findall(r'SKEETO_UI\((TpsAim\w+),\s*('+check_ui_text.WIDE+r')\)',
-        (ROOT / "src/skeeto/core/skeeto_ui_en.inc").read_text(encoding="utf-8-sig")))
-    ui_src = bus + '\n' + proxy
+        locate("skeeto_ui_en.inc").read_text(encoding="utf-8-sig")))
+    ui_src = bus + '\n' + xhair_runtime + '\n' + proxy + '\n' + locate('skeeto_tps_aim_menu.h').read_text(encoding='utf-8-sig') + '\n' + locate('skeeto_skeeto_script_menu.h').read_text(encoding='utf-8-sig')
     calls = '\n'.join(m.group() for m in re.finditer(
         r'UiId::TpsAim\w+,\s*'+check_ui_text.WIDE, ui_src))
     errors, used = check_ui_text.validate_source(calls,catalog,{})

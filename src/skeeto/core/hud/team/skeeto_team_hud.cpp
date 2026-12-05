@@ -9,6 +9,7 @@
 #include "platform/skeeto_style.h"
 #include "shared/skeeto_mission.h"
 #include "clientux/system/skeeto_netvars.h"
+#include "clientux/listen/skeeto_listen_local.h"
 #include <cstring>
 #include <cstdio>
 #include <cmath>
@@ -1506,14 +1507,20 @@ void TeamHudReadGunAmmo(void* owner, int wepIdx, int kind, int* clip, int* ammo)
 			*clip = *pc;
 	}
 	if (!ammo) return;
+	// DT_LocalPlayerExclusive only populates the recipient's own m_iAmmo.
+	const int localIndex = EngLocal();
+	if (localIndex <= 0 || EntGet(localIndex) != owner) return;
 	if (g_offAmmoType >= 0 && g_offAmmoType <= 0x4000 && g_offAmmo >= 0 && g_offAmmo <= 0x4000) {
 		int* pt = (int*)((uint8_t*)wep + g_offAmmoType);
 		if (PtrCommitted(pt)) {
 			const int t = *pt;
 			if (t >= 0 && t < 32) {
 				int* pa = (int*)((uint8_t*)owner + g_offAmmo + t * 4);
-				if (PtrCommitted(pa) && *pa >= 0 && *pa <= 999)
-					*ammo = *pa;
+				if (PtrCommitted(pa)) {
+					const int reserve = *pa;
+					if (reserve >= 0 && reserve <= 9999)
+						*ammo = reserve;
+				}
 			}
 		}
 	}
@@ -1619,6 +1626,9 @@ void TeamHudReadWepsCached(void* e, int entIdx, TeamHudSlot* s,
 		|| (LONG)remain > (LONG)maxAgeMs) {
 		TeamHudSlot fresh{};
 		TeamHudReadWeps(e, &fresh);
+		const int gunIndex = fresh.wep != TW_None ? fresh.priWepIdx : fresh.sideWepIdx;
+		if (fresh.clip >= 0 && fresh.ammo < 0 && gunIndex > 0)
+			fresh.ammo = ListenReadPlayerReserveAmmo(entIdx, gunIndex);
 		const bool retryStem = (fresh.side == TW_Melee || fresh.wep == TW_Melee) && !fresh.melee[0];
 		c.pawn = e;
 		c.nextReadAt = now + (retryStem ? 50u : maxAgeMs);

@@ -4,6 +4,7 @@ import os
 import re
 import subprocess
 import tempfile
+from skeeto_core_paths import locate
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -37,6 +38,8 @@ enum class UiId { VmStatusInitial,VmStatusLoading,VmStatusReady,VmStatusLoadErro
 '''
 
 STUBS = r'''
+struct SkeetoSettingsModule;
+static bool SkeetoSettingsRegister(const SkeetoSettingsModule&){return true;}
 static int engine;
 static void* g_engine=&engine;
 static bool EngConnected(){return true;}
@@ -167,12 +170,12 @@ int main(){
 
 
 def main():
-    text = (ROOT / "src/skeeto/core/skeeto_viewmodel_runtime.cpp").read_text(encoding="utf-8-sig")
+    text = locate("skeeto_viewmodel_runtime.cpp").read_text(encoding="utf-8-sig")
     source = PRELUDE + '#include "view/skeeto_viewmodel_io.cpp"\n#include "settings/skeeto_viewmodel_settings.cpp"\n'
     begin = text.index("static bool g_vmMirrorActive =")
-    end = text.index("static void ViewModelGamePump();", begin)
+    end = text.index("void ViewModelRequestSave() {", begin)
     source += text[begin:end] + STUBS
-    for signature in ("static void ViewModelRequestSave() {", "static void __fastcall Hooked_ViewModelCalc(", "static void ViewModelRemove() {", "static bool ViewModelGlobalMirrorActive() {", "static void ViewModelMirrorSetGlobal(", "static void ViewModelGamePump() {"):
+    for signature in ("void ViewModelRequestSave() {", "static void __fastcall Hooked_ViewModelCalc(", "static void ViewModelRemove() {", "bool ViewModelGlobalMirrorActive() {", "void ViewModelMirrorSetGlobal(", "void ViewModelGamePump() {"):
         source += function(text, signature)
     source += TEST
     vswhere = Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Microsoft Visual Studio/Installer/vswhere.exe"
@@ -182,7 +185,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="skeeto-viewmodel-hook-") as tmp:
         folder = Path(tmp)
         (folder / "fixture.cpp").write_text(source, encoding="utf-8")
-        (folder / "run.bat").write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\nif errorlevel 1 exit /b 1\ncl /nologo /EHsc /std:c++17 /D_CRT_SECURE_NO_WARNINGS /utf-8 /W3 /I"{ROOT / "src/skeeto/core"}" fixture.cpp "{ROOT / "src/skeeto/core/skeeto_viewmodel_profile_codec.cpp"}" /Fe:fixture.exe\nexit /b %errorlevel%\n', encoding="utf-8")
+        (folder / "run.bat").write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\nif errorlevel 1 exit /b 1\ncl /nologo /EHsc /std:c++17 /D_CRT_SECURE_NO_WARNINGS /utf-8 /W3 /I"{ROOT / "src/skeeto/core"}" fixture.cpp "{locate("skeeto_viewmodel_profile_codec.cpp")}" /Fe:fixture.exe\nexit /b %errorlevel%\n', encoding="utf-8")
         subprocess.run(["cmd", "/c", str(folder / "run.bat")], cwd=folder, check=True)
         subprocess.run([str(folder / "fixture.exe")], check=True)
 

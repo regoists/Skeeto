@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 import unittest
 from test_chapstats_pages import ROOT
+from skeeto_core_paths import locate
 
 HARNESS = r'''
 #include <cstdio>
@@ -125,8 +126,8 @@ class ChapterControlEvents(unittest.TestCase):
                 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], text=True).strip()
             (folder / 'run.bat').write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
                 f'cl /nologo /EHsc /std:c++17 /utf-8 /I"{core}" test.cpp '
-                f'"{core / "skeeto_chapstats_events.cpp"}" "{core / "skeeto_chapstats_event_state.cpp"}" '
-                f'"{core / "skeeto_chapstats_model.cpp"}" /Fe:test.exe\n'
+                f'"{locate("skeeto_chapstats_events.cpp")}" "{locate("skeeto_chapstats_event_state.cpp")}" '
+                f'"{locate("skeeto_chapstats_model.cpp")}" /Fe:test.exe\n'
                 'if errorlevel 1 exit /b 1\ntest.exe\nexit /b %errorlevel%\n', encoding='utf-8')
             result = subprocess.run(['cmd', '/c', str(folder / 'run.bat')], cwd=folder,
                 capture_output=True, text=True, errors='replace')

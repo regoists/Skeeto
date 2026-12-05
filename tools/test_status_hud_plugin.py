@@ -5,6 +5,8 @@ import shutil
 import subprocess
 import tempfile
 
+from skeeto_core_paths import locate
+
 ROOT=Path(__file__).resolve().parents[1]
 HOST=r'''
 #include "platform/skeeto_plugins.h"
@@ -55,8 +57,9 @@ def main():
         (temp/'host.cpp').write_text(HOST,encoding='utf-8')
         core=ROOT/'src/skeeto/core'
         sdk=ROOT/'src/skeeto/plugin_sdk/include'
+        plugins_src=locate('skeeto_plugins.cpp')
         commands=[f'@call "{vs}/VC/Auxiliary/Build/vcvars32.bat" >nul','@if errorlevel 1 exit /b 1',
-          f'cl /nologo /MT /EHsc /std:c++17 /utf-8 /W3 /WX /D_CRT_SECURE_NO_WARNINGS /I"{core}" /I"{sdk}" host.cpp "{core}/skeeto_plugins.cpp" /Fehost.exe',
+          f'cl /nologo /MT /EHsc /std:c++17 /utf-8 /W3 /WX /D_CRT_SECURE_NO_WARNINGS /I"{core}" /I"{sdk}" host.cpp "{plugins_src}" /Fehost.exe',
           '@if errorlevel 1 exit /b 1']
         (temp/'build.cmd').write_text('\n'.join(commands),encoding='utf-8')
         result=subprocess.run(['cmd','/c','build.cmd'],cwd=temp,capture_output=True)

@@ -6,6 +6,7 @@ import tempfile
 import unittest
 
 from test_chapstats_pages import ROOT, block
+from skeeto_core_paths import locate
 
 
 PRELUDE = r'''
@@ -43,11 +44,11 @@ int main() {
 class DirectFriendlyDamage(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        proxy = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
-        hud = (ROOT / "src/skeeto/core/skeeto_hud.cpp").read_text(encoding="utf-8-sig")
+        proxy = locate("skeeto_damage_events_queue.cpp").read_text(encoding="utf-8-sig")
+        hud = locate("skeeto_satellite_hud_entity.cpp").read_text(encoding="utf-8-sig")
         try:
             cls.ff_helper = block(proxy, r"^static bool FeedbackFriendlyDamageEventAllowed\(")
-            cls.tank_helper = block(hud, r"^static int TankTargetHudTargetIndex\(")
+            cls.tank_helper = block(hud, r"^int TankTargetHudTargetIndex\(")
         except (AssertionError, AttributeError, ValueError):
             cls.ff_helper = cls.tank_helper = ""
         if not cls.ff_helper or not cls.tank_helper:

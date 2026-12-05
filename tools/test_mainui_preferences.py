@@ -4,6 +4,7 @@ from pathlib import Path
 import os
 import subprocess
 import tempfile
+from skeeto_core_paths import locate
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "src/skeeto/core"
@@ -28,11 +29,13 @@ def main():
     parser.add_argument("--preferences-only", action="store_true",
                         help="Omit the separate background hitbox layout check.")
     args = parser.parse_args()
-    proxy = (CORE / "skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
-    editor = (CORE / "skeeto_mainui_editor.cpp").read_text(encoding="utf-8-sig")
-    home_view = (CORE / "skeeto_mainui_home_view.cpp").read_text(encoding="utf-8")
-    services = (CORE / "skeeto_mainui_services.cpp").read_text(encoding="utf-8-sig")
-    shortcuts = (CORE / "skeeto_mainui_shortcuts.cpp").read_text(encoding="utf-8")
+    proxy = locate("skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+    editor = locate("skeeto_mainui_editor.cpp").read_text(encoding="utf-8-sig")
+    home_view = locate("skeeto_mainui_home_view.cpp").read_text(encoding="utf-8")
+    home_paint = locate("skeeto_mainui_home_paint.cpp").read_text(encoding="utf-8-sig")
+    services = locate("skeeto_mainui_services.cpp").read_text(encoding="utf-8-sig")
+    shortcuts = locate("skeeto_mainui_shortcuts.cpp").read_text(encoding="utf-8")
+    dispatch = locate("skeeto_mainui_dispatch.cpp").read_text(encoding="utf-8-sig")
     declarations = shortcuts[shortcuts.index("static const char* kMainUiShortcutCommands"):shortcuts.index("bool MainUiRefreshBindings")]
     actions = editor[editor.index("struct MainUiActionDef"):editor.index("const wchar_t* MainUiActionTitle")]
     source = r'''
@@ -86,7 +89,7 @@ static void EngClientCmdUnrestricted(const char* command){commands.emplace_back(
 static bool Utf8(const char* s,wchar_t* out,int cap){return MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,s,-1,out,cap)>0;}
 '''
     source += function(services, "bool MainUiExternalValid(")
-    source += f'#include "{(CORE / "skeeto_mainui_services.h").as_posix()}"\n'
+    source += f'#include "{locate("skeeto_mainui_services.h").as_posix()}"\n'
     source += function(services, "struct Job {").strip() + ';\n'
     source += """
 char g_mainUiAvatarUri[kMainUiAvatarUriChars]{};
@@ -101,9 +104,9 @@ static bool Post(const Job& j,const char* = nullptr,size_t = 0) {
     source += function(services, "bool MainUiServicesOpen(")
     source += function(services, "bool MainUiServicesOpenReport(")
 
-    source += f'#include "{(CORE / "skeeto_ui_text.h").as_posix()}"\n'
-    source += f'#include "{(CORE / "skeeto_mainui_services.h").as_posix()}"\n'
-    source += f'#include "{(CORE / "skeeto_mainui_layout.h").as_posix()}"\n'
+    source += f'#include "{locate("skeeto_ui_text.cpp").as_posix()}"\n'
+    source += f'#include "{locate("skeeto_mainui_services.h").as_posix()}"\n'
+    source += f'#include "{locate("skeeto_mainui_layout.h").as_posix()}"\n'
     source += 'static int g_mainUiButtonLimit=256;\n'
     source += declarations
     source += function(shortcuts, "bool MainUiRefreshBindings(")
@@ -111,14 +114,16 @@ static bool Post(const Job& j,const char* = nullptr,size_t = 0) {
     source += function(shortcuts, "static void MainUiSeedCapturedKeys(")
     source += function(shortcuts, "void MainUiStartKeyCapture(")
     source += function(shortcuts, "bool MainUiCaptureInput(")
-    for marker in ["static void MainUiShortcutRequest(", "static void MainUiShortcutsPump("]:
-        source += function(proxy, marker)
-    source += function(proxy, "COLORREF MainUiBackdropColor(COLORREF accent){")
+    for marker in ["void MainUiShortcutRequest(", "static void MainUiShortcutsPump("]:
+        source += function(dispatch, marker)
+    source += function(home_paint, "COLORREF MainUiBackdropColor(COLORREF accent){")
     source += actions
     source += 'int MainUiServicesReadCurrent(char*,int){return 0;} bool MainUiServicesSaveCurrent(const char*){return true;} void MainUiServicesMarkCurrentInvalid(){}\n'
-    source += f'#include "{(CORE / "skeeto_mainui_config.h").as_posix()}"\n'
-    config_impl = (CORE / "skeeto_mainui_config.cpp").read_text(encoding="utf-8-sig")
-    source += config_impl[config_impl.index("static char g_mainUiConfigBody") :]
+    source += f'#include "{locate("skeeto_mainui_config.h").as_posix()}"\n'
+    config_impl = locate("skeeto_mainui_config.cpp").read_text(encoding="utf-8-sig")
+    config_body = config_impl[config_impl.index("static char g_mainUiConfigBody") :]
+    config_body = config_body.replace("static bool g_mainUiConfigDirty = false;", "").replace("static DWORD g_mainUiConfigSaveAt = 0;", "")
+    source += config_body
     source += r'''
 static int g_mainUiSw=1920,g_mainUiSh=1080,drawCalls=0,registerCalls=0;
 static bool g_mainUiMouseMode=false;
@@ -143,15 +148,16 @@ static void MainUiDrawSlot(const MainUiLayoutSlot& b,int x,int y,int w,int h,boo
         draw = draw.replace(f"g_mainUiHomeState.{field}", f"g_mainUi{fixture}")
     source += draw
     source += function(home_view, "int MainUiSlotHeight(")
-    background = function(proxy, '\t\telse if (g_mainUiPanel==1) {')
+    background = function(home_paint, '\t\telse if (g_mainUiPanel==1) {')
     background = background[background.index('{') + 1:background.rfind('}')]
-    source += f'#include "{(CORE / "skeeto_background.h").as_posix()}"\n'
+    source += f'#include "{locate("skeeto_background.h").as_posix()}"\n'
     source += r'''
 static int g_optBackgroundMp4Advance=SKEETO_BG_MP4_SEQUENTIAL;
 static bool g_optBackgroundEngine=true,g_optBackgroundRandomStart=false;
 static int g_backgroundFit=0;
 static wchar_t g_mainUiBgName[]=L"test.mp4";
 static const wchar_t* BackgroundFitNameW(int){return L"Cover";}
+static const wchar_t* MainUiBackgroundFitNameW(int){return L"Cover";}
 static void BackgroundPage(bool registerButtons,int sw,int sh,bool autoScale){
  float scale=(sw-48.f)/1040.f;float v=(sh-48.f)/600.f;if(v<scale)scale=v;
  const int bodyFontPx = std::clamp(int(14 * (autoScale ? scale : 1.f) + .5f), 12, 192);
@@ -276,7 +282,7 @@ int main(int argc,char**){
     with tempfile.TemporaryDirectory(prefix="skeeto-mainui-preferences-") as temp:
         folder = Path(temp)
         (folder / "fixture.cpp").write_text(source, encoding="utf-8")
-        (folder / "run.bat").write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul\nif errorlevel 1 exit /b 1\ncl /nologo /EHsc /std:c++17 /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /I"{CORE}" fixture.cpp "{CORE / "skeeto_mainui_layout_model.cpp"}" "{CORE / "skeeto_mainui_layout.cpp"}" "{CORE / "skeeto_source_keys.cpp"}" /Fe:fixture.exe /link user32.lib\nif errorlevel 1 exit /b 1\nfixture.exe %*\nexit /b %errorlevel%\n', encoding="utf-8")
+        (folder / "run.bat").write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul\nif errorlevel 1 exit /b 1\ncl /nologo /EHsc /std:c++17 /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /I"{CORE}" fixture.cpp "{locate("skeeto_mainui_layout_model.cpp")}" "{locate("skeeto_mainui_layout.cpp")}" "{locate("skeeto_source_keys.cpp")}" /Fe:fixture.exe /link user32.lib\nif errorlevel 1 exit /b 1\nfixture.exe %*\nexit /b %errorlevel%\n', encoding="utf-8")
         subprocess.run(["cmd", "/c", "run.bat", *(["preferences-only"] if args.preferences_only else [])], cwd=folder, check=True)
 
 

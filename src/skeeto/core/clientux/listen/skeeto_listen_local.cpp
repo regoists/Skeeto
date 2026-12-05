@@ -1463,6 +1463,37 @@ static void* LocalPlayServerEntity(int idx) {
 	return LocalPlayEdictToEntity(ed);
 }
 
+int ListenReadPlayerReserveAmmo(int playerIndex, int weaponIndex) {
+	if (!ListenIsHost() || GetCurrentThreadId() != g_paintTid || !EngInGame() || EngDrawingLoading())
+		return -1;
+	const auto* module = reinterpret_cast<const uint8_t*>(GetModuleHandleA("server.dll"));
+	if (!module) return -1;
+	// Retail x86 server.dll (6c543884...). Use only the verified server layout:
+	// m_iAmmo datamap/SendPropArray, m_iPrimaryAmmoType and CBaseCombatWeapon::m_hOwner.
+	IMAGE_DOS_HEADER dos{};
+	IMAGE_NT_HEADERS32 pe{};
+	if (!skmem::Copy(&dos, module, sizeof(dos)) || dos.e_magic != IMAGE_DOS_SIGNATURE
+		|| dos.e_lfanew <= 0 || dos.e_lfanew > 4096
+		|| !skmem::Copy(&pe, module + dos.e_lfanew, sizeof(pe))
+		|| pe.Signature != IMAGE_NT_SIGNATURE || pe.FileHeader.Machine != IMAGE_FILE_MACHINE_I386
+		|| pe.FileHeader.TimeDateStamp != 0x6AFCCCA0u || pe.OptionalHeader.SizeOfImage != 0x982000u)
+		return -1;
+
+	constexpr int kAmmo = 0x1874, kPrimaryAmmoType = 0x140C, kWeaponOwner = 0x13E8;
+	constexpr unsigned kServerHandleIndexMask = 0xFFFu;
+	void* weapon = LocalPlayServerEntity(weaponIndex);
+	unsigned owner = 0;
+	int type = -1;
+	if (!EntRead(weapon, kWeaponOwner, &owner)
+		|| (owner & kServerHandleIndexMask) != static_cast<unsigned>(playerIndex)
+		|| !EntRead(weapon, kPrimaryAmmoType, &type) || type < 0 || type >= 32) return -1;
+	void* player = LocalPlayServerPlayer(playerIndex);
+	int reserve = -1;
+	if (!EntRead(player, kAmmo + type * sizeof(int), &reserve) || reserve < 0 || reserve > 9999)
+		return -1;
+	return reserve;
+}
+
 bool ListenReadWitchHealth(int index, int* health, int* maximum) {
 	if (!ListenIsHost() || !IsWitchClass(EntNetClassName(index))) return false;
 	// Current x86 server.dll (6c543884...) CBaseEntity datamap describes

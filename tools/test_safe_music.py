@@ -5,12 +5,13 @@ import subprocess
 import tempfile
 import unittest
 from test_chapstats_pages import ROOT, block
+from skeeto_core_paths import locate
 
 
 class SafeMusic(unittest.TestCase):
     def test_real_predicate_latch_and_mixer_boundaries(self):
-        source = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
-        music = (ROOT / 'src/skeeto/core/skeeto_safe_music.cpp').read_text(encoding='utf-8-sig')
+        source = locate('skeeto_sound_volume_runtime.cpp').read_text(encoding='utf-8-sig')
+        music = locate('skeeto_safe_music.cpp').read_text(encoding='utf-8-sig')
         extracted = '\n'.join(block(music, pattern) for pattern in [
             r'^static bool SafeMusicSampleMatches\(',
             r'^static bool SafeMusicRequestChapter\(',
@@ -24,7 +25,7 @@ class SafeMusic(unittest.TestCase):
             r'^bool SafeMusicLoadSetting\(',
             r'^void SafeMusicSaveSettings\(',
         ])
-        extracted += '\n' + block(source, r'^static int\* AudioMixerPercentPtr\(')
+        extracted += '\n' + block(source, r'^int\* AudioMixerPercentPtr\(')
         harness = r'''
 #include <atomic>
 #include <cstring>

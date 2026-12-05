@@ -48,6 +48,8 @@ using radar_nav::Distance;
 // ---- host state -----------------------------------------------------------
 static bool radarReady,configured,entitySerialReady,parentHandleReady,modelLookupReady,directionSurfaceReady;
 static char radarMap[240];
+static int laserModelKey;
+static unsigned nextLaserModelProbe;
 static map_supply::Map supplyHints;static Blob supplyBytes;static void* supplyFile;static unsigned supplyRead;
 // live: the HUD may be drawn this frame (false while any menu/console is open); playerValid: the last evaluation found a
 // valid survivor/spectator source and is kept while Tick pauses for a menu (used for the status line and edit start).
@@ -149,7 +151,18 @@ static bool Player(RadarSource& result){
 // ---- item identity ------------------------------------------------------------------
 static const void* LookupModel(short index){return modelLookupReady&&items::ValidModel(index)?VCall<const void*(__thiscall*)(void*,int)>(modelInfo,1)(modelInfo,index):nullptr;}
 static bool LaserModelName(short index,char* copy,unsigned cap){auto model=LookupModel(index);return model&&CopySafe(copy,cap,VCall<const char*(__thiscall*)(void*,const void*)>(modelInfo,3)(modelInfo,model));}
-static bool IsLaser(short index){char copy[384];return LaserModelName(index,copy,sizeof copy)&&items::LaserModel(copy);}
+// Like the round notice, resolve the stock precache index on Paint; a
+// networked pickup may have a valid index before model-by-index can name it.
+static void PrepareLaserModel(unsigned now){
+    if(laserModelKey||!options::Enabled(items::Label::Laser)||(nextLaserModelProbe&&int(now-nextLaserModelProbe)<0))return;
+    nextLaserModelProbe=now+200;
+    int key=LaserRoundModelKey();
+    if(items::ValidModel(key))laserModelKey=key;
+}
+static items::Label UpgradeLabel(short model){
+    if(laserModelKey&&model==laserModelKey)return items::Label::Laser;
+    char name[384];return LaserModelName(model,name,sizeof name)?items::UpgradeModel(name):items::Label::None;
+}
 static bool MapIdentity(void* e,ClientClass* cls,unsigned parent,Vec& networkOrigin,char* parentModel){
     if(!options::values[options::MapMetadata]||!supplyHints.loaded||!Read(e,cls,"m_vecOrigin",networkOrigin))return false;parentModel[0]=0;
     if(parent&&parent!=~0u){
@@ -699,6 +712,7 @@ static void Tick(unsigned now){
     if(!Player(current)){activeSource={};ResetDisplay();live=playerValid=false;return;}
     live=playerValid=true;SetActiveSource(current,now);
     performance::Measure timing(workCost);
+    PrepareLaserModel(now);
     Work(now,current.position,current.object);
 }
 

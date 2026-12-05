@@ -3,6 +3,7 @@ from pathlib import Path
 import os
 import subprocess
 import tempfile
+from skeeto_core_paths import locate
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -18,7 +19,7 @@ def function(source, signature):
 
 
 def main():
-    source = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8")
+    source = locate("skeeto_sound_volume_runtime.cpp").read_text(encoding="utf-8")
     fixture = r'''
 #include <Windows.h>
 #include <atomic>
@@ -66,10 +67,10 @@ static BOOL FakeProtect(void*, SIZE_T, DWORD, DWORD* old) {
 #define GetTickCount() now
 '''
     for signature in (
-        "static void UninstallSoundVolumeInternalHook() {",
-        "static void InstallSoundVolumeInternalHook() {",
-        "static void UninstallSoundStartVolumeHook() {",
-        "static void InstallSoundStartVolumeHook() {",
+        "void UninstallSoundVolumeInternalHook() {",
+        "void InstallSoundVolumeInternalHook() {",
+        "void UninstallSoundStartVolumeHook() {",
+        "void InstallSoundStartVolumeHook() {",
     ):
         fixture += function(source, signature)
     fixture += r'''

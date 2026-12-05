@@ -3,6 +3,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from skeeto_core_paths import locate
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "src/skeeto/core"
@@ -20,7 +21,7 @@ def function(source, name):
 
 
 def main():
-    runtime = (CORE / "skeeto_nativeui_runtime.cpp").read_text(encoding="utf-8")
+    runtime = locate("skeeto_nativeui_runtime.cpp").read_text(encoding="utf-8")
     code = r'''
 #include "nativeui/skeeto_nativeui_config.h"
 #include <cassert>

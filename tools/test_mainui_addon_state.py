@@ -3,6 +3,7 @@ from pathlib import Path
 import os
 import subprocess
 import tempfile
+from skeeto_core_paths import locate
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -19,8 +20,10 @@ def function(source, marker):
 
 def main():
     core = ROOT / "src/skeeto/core"
-    native = (core / "skeeto_mainui_native.h").read_text(encoding="utf-8-sig")
-    proxy = (core / "skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+    native = locate("skeeto_mainui_native.h").read_text(encoding="utf-8-sig")
+    proxy = locate("skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+    preload = locate("skeeto_catalog_precache.cpp").read_text(encoding="utf-8-sig")
+    dispatch = locate("skeeto_mainui_dispatch.cpp").read_text(encoding="utf-8-sig")
     prefix = r'''
 #include <Windows.h>
 #include <cassert>
@@ -47,8 +50,8 @@ static void Log(const char*,...){}
 #define GetModuleHandleA FixtureModule
 #define GetTickCount FixtureNow
 '''
-    body = function(proxy, "static int NativeAddonsLoadState()")
-    body += function(proxy, "static void MainUiAddonsStop()")
+    body = function(preload, "int NativeAddonsLoadState()")
+    body += function(dispatch, "static void MainUiAddonsStop()")
     body += function(native, "int MainUiAddonsRead()")
     suffix = r'''
 static void MakeModule(){
@@ -95,7 +98,7 @@ int main(){
 }
 '''
     # Initializer lists in the fixture need the standard header explicitly.
-    source = '#include "' + (core / "skeeto_memread.h").as_posix() + '"\n#include <initializer_list>\n' + prefix + body + suffix
+    source = '#include "' + locate("skeeto_memread.h").as_posix() + '"\n#include <initializer_list>\n' + prefix + body + suffix
     vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
     vs = subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires",
                                   "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",

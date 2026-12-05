@@ -247,6 +247,10 @@ class XhairStyleCatalogChecks(unittest.TestCase):
             engine_flag = "/D SKEETO_TEST_XHAIR_ENGINE " if xhair_engine.is_file() else ""
             settings_stub = locate("skeeto_settings_registry.cpp")
             extra = f'"{settings_stub}" ' if settings_stub.is_file() else ""
+            # UiText() is inline in skeeto_ui_text.h and references g_uiEnglishText,
+            # which lives in skeeto_ui_text.cpp after the shared-domain split.
+            ui_text = locate("skeeto_ui_text.cpp")
+            extra += f'"{ui_text}" '
             (work / "compile.bat").write_text(
                 f'@echo off\ncall "{vs / "VC/Auxiliary/Build/vcvarsall.bat"}" x86 >nul\n'
                 f'cl /nologo /EHsc /std:c++17 /utf-8 {msvc_core_include_args()} {engine_flag}fixture.cpp "{STYLE}" {extra}'

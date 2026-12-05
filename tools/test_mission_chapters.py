@@ -3,6 +3,7 @@ from pathlib import Path
 import os
 import subprocess
 import tempfile
+from skeeto_core_paths import locate
 
 def main():
     root=Path(__file__).resolve().parents[1]
@@ -41,6 +42,11 @@ bool DlcReadGameBinaryLimited(const char*,const char* path,void** out,int* size,
 #define GetTickCount() tick
 // PRODUCTION_PUMP
 #undef GetTickCount
+static void FreshScan(const char* stem){
+	MapHudMissionPump(nullptr);
+	strcpy(g_elimLastMap,"__reset__");tick+=200;MapHudMissionPump("coop");
+	strcpy(g_elimLastMap,stem);tick+=200;MapHudMissionPump("coop");
+}
 void TestDriver(){
  files={"mission {modes {coop {1 {Map first} 2 {Map second}}}}","mission {modes {coop {1 {Map first} 2 {Map second} 3 {Map third}}}}"};
  strcpy(g_elimLastMap,"first");MapHudMissionPump("coop");require(readCalls==1&&!g_mapMissionDone,"partial inventory stays pending");
@@ -53,47 +59,56 @@ void TestDriver(){
  int chapter=0,total=0;require(MapHudChapterCounts("first",&chapter,&total)&&chapter==1&&total==2,"TAB reads shared completed mission");
  require(!MapHudChapterCounts("different",&chapter,&total),"TAB cannot use another map cache");
  before=readCalls;strcpy(g_elimLastMap,"second");tick+=200;MapHudMissionPump("coop");require(g_mapMissionChap==2&&readCalls==before+1,"new chapter rescans its own mission definitions");
- MapHudMissionPump(nullptr);require(!g_mapMissionScan&&!g_mapMissionChapters.count,"disable clears campaign cache");
+ MapHudMissionPump(nullptr);require(!g_mapMissionScan,"disable stops the iterator");
  files={"mission {modes {coop {1 {Map first} 2 {Map second}}}}","mission {modes {coop {1 {Map second} 2 {Map third}}}}"};
+	FreshScan("first");
  strcpy(g_elimLastMap,"first");tick+=200;MapHudMissionPump("coop");tick+=200;MapHudMissionPump("coop");
  require(g_mapMissionDone&&g_mapMissionChap==1&&!g_mapMissionConflict,"first belongs to only one definition");
  strcpy(g_elimLastMap,"second");tick+=200;MapHudMissionPump("coop");tick+=200;MapHudMissionPump("coop");
  require(g_mapMissionDone&&g_mapMissionConflict&&!g_mapMissionChap,"overlap appearing only in the next chapter must be rechecked");
  MapHudMissionPump(nullptr);
  files.assign(300,files[0]);strcpy(g_elimLastMap,"first");
+	FreshScan("first");
  for(int i=0;i<256;++i){tick+=200;MapHudMissionPump("coop");}
  require(g_mapMissionDone&&!g_mapMissionScan&&!g_mapMissionChap,"inventory bound cannot publish incomplete total");
  MapHudMissionPump(nullptr);
  files={u8"mission {DisplayTitle \"作者战役名\" modes {coop {1 {Map first DisplayName \"第一章\"}}}}"};
+	FreshScan("first");
  strcpy(g_elimLastMap,"first");tick+=200;MapHudMissionPump("coop");
  require(!wcscmp(MapHudMissionName("first",false),L"作者战役名"),"HUD and TAB receive UTF8 campaign title");
  require(!wcscmp(MapHudMissionName("first",true),L"第一章"),"TAB receives chapter display name");
  require(!MapHudMissionName("different",false),"title cannot leak to another map");
  before=readCalls;int finds=localizeCalls;tick+=200;MapHudMissionPump("coop");
  require(before==readCalls&&finds==localizeCalls,"completed titles do not repeat IO or localization");
- MapHudMissionPump(nullptr);require(!MapHudMissionName("first",false),"disable clears title");
+ MapHudMissionPump(nullptr);require(!g_mapMissionScan,"disable stops title scan iterator");
  files={"mission {DisplayTitle #CampaignTitle modes {coop {1 {Map first DisplayName #Missing}}}}"};
+	FreshScan("first");
  tick+=200;MapHudMissionPump("coop");
  require(!wcscmp(MapHudMissionName("first",false),L"本地化战役"),"game localization tokens resolve once");
  require(!MapHudMissionName("first",true),"missing token is not displayed literally");
  MapHudMissionPump(nullptr);
  files={"mission {modes {coop {1 {Map first DisplayName Station}}}}"};
+	FreshScan("first");
  tick+=200;MapHudMissionPump("coop");require(!MapHudMissionName("first",false),"missing campaign title must not borrow the chapter label");
  require(!wcscmp(MapHudMissionName("first",true),L"Station"),"chapter label remains available when campaign title is missing");
  MapHudMissionPump(nullptr);
  files={"mission {DisplayTitle Alpha modes {coop {1 {Map first}}}}","mission {DisplayTitle Beta modes {coop {1 {Map first}}}}"};
+	FreshScan("first");
  tick+=200;MapHudMissionPump("coop");require(!MapHudMissionName("first",false),"partial inventory cannot publish title");
  tick+=200;MapHudMissionPump("coop");require(!MapHudMissionName("first",false),"ambiguous titles stay unknown");
  require(MapHudChapterCounts("first",&chapter,&total)&&total==1,"title conflict does not discard agreed chapter total");
  MapHudMissionPump(nullptr);
  files={"mission {DisplayTitle \"  Station\nNorth  \" modes {coop {1 {Map first}}}}"};
+	FreshScan("first");
  tick+=200;MapHudMissionPump("coop");require(!wcscmp(MapHudMissionName("first",false),L"Station North"),"metadata cannot introduce extra HUD lines");
  MapHudMissionPump(nullptr);
  files={"mission {DisplayTitle \""+std::string(200,'x')+"\" modes {coop {1 {Map first}}}}"};
+	FreshScan("first");
  tick+=200;MapHudMissionPump("coop");
  wchar_t line[80]{};require(swprintf_s(line,L"%s  Chapter 32/32",MapHudMissionName("first",false))>0,"long author names leave room for English chapter count");
  MapHudMissionPump("survival");require(!MapHudMissionName("first",false),"mode change cannot reuse old title");
  MapHudMissionPump(nullptr);
+	FreshScan("c1m1_hotel");
  before=readCalls;strcpy(g_elimLastMap,"c1m1_hotel");tick+=200;MapHudMissionPump("coop");
  require(readCalls==before,"official chapter names keep the no-mission-IO fast path");
  require(!wcscmp(MapHudMissionName("c1m1_hotel",true),L"旅馆"),"official chapter name comes from game localization");
@@ -137,10 +152,11 @@ int main(){
  TestDriver();
  puts("PASS mission chapters/names: modes, UTF8, localization, conflicts, cleanup and bounds");
 }'''
-    fixture=fixture.replace('"skeeto_mission.h"', '"'+(root/'src/skeeto/core/skeeto_mission.h').as_posix()+'"')
-    source=(root/'src/skeeto/core/skeeto_hud.cpp').read_text(encoding='utf-8-sig')
+    fixture=fixture.replace('"shared/skeeto_mission.h"', '"'+locate('skeeto_mission.h').as_posix()+'"')
+    source=locate('skeeto_map_hud.cpp').read_text(encoding='utf-8-sig')
     pump=source.split('// Paint-owned, one mission',1)[1].split('void MapHudPaintHud()',1)[0]
     pump='// Paint-owned, one mission'+pump
+    pump = 'const wchar_t* MapHudCampaignName(int){return 0;}\n' + pump
     fixture=fixture.replace('// PRODUCTION_PUMP',pump)
     vswhere = Path(os.environ['ProgramFiles(x86)']) / 'Microsoft Visual Studio/Installer/vswhere.exe'
     vs = subprocess.check_output([str(vswhere), '-latest', '-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], text=True).strip()

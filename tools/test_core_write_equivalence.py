@@ -12,11 +12,12 @@ import subprocess
 import tempfile
 
 from test_chapstats_pages import block
+from skeeto_core_paths import locate
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = "69ccf3684789f0f39a4fa782b6b9fa459c7a73d3"
 BASELINE_SOURCE = "src/skeeto/core/skeeto_proxy.cpp"
-SOURCE = "src/skeeto/core/skeeto_client_runtime.cpp"
+SOURCE = "skeeto_client_runtime.cpp"
 NAMES = ("CvarPokePair", "ListenPokeFloat", "CvarPokeFloatValue")
 
 FIXTURE = r'''
@@ -102,14 +103,17 @@ def function(source, name):
 
 
 def main():
-    current = (ROOT / SOURCE).read_text(encoding="utf-8-sig")
+    runtime = locate(SOURCE).read_text(encoding="utf-8-sig")
+    helper = locate("skeeto_engine_helpers.cpp").read_text(encoding="utf-8-sig")
     baseline = subprocess.check_output(["git", "show", f"{BASELINE}:{BASELINE_SOURCE}"], cwd=ROOT).decode("utf-8-sig")
-    common = "\n".join(function(current, n) for n in ("PtrCommitted", "CvarParent", "CvarPickValueLayout"))
+    def current(n):
+        return function(runtime if n == "PtrCommitted" else helper, n)
+    common = "\n".join(current(n) for n in ("PtrCommitted", "CvarParent", "CvarPickValueLayout"))
     # Differences here would need their own equivalence evidence.
     baseline_common = "\n".join(function(baseline, n) for n in ("PtrCommitted", "CvarParent", "CvarPickValueLayout"))
     assert common == baseline_common.replace("static void* CvarParent(", "void* CvarParent(")
     fixture = FIXTURE.replace("COMMON", common).replace("BEFORE", "\n".join(function(baseline, n) for n in NAMES))
-    fixture = fixture.replace("AFTER", "\n".join(function(current, n) for n in NAMES))
+    fixture = fixture.replace("AFTER", "\n".join(function(helper, n) for n in NAMES))
     vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
     vs = Path(subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires",
               "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"], text=True).strip())

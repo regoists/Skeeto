@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import unittest
 from test_chapstats_pages import ROOT, block
+from skeeto_core_paths import locate
 
 PROVIDERS = r'''
 #define NOMINMAX
@@ -94,7 +95,7 @@ int main(int argc, char** argv) {
 class SurfaceRectClipping(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
+        source = locate('skeeto_surf_helpers.cpp').read_text(encoding='utf-8-sig')
         extracted = block(source, r'^struct SurfFillRect \{') + ';\n'
         for name in ['g_surfFillBatch', 'g_surfFillBatchN', 'g_surfFillBatchBroken']:
             decl = re.search(r'^static [^;\n]+\b' + name + r'[^;\n]*;', source, re.M)

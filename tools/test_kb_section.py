@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 import unittest
 from test_chapstats_pages import ROOT, block
+from skeeto_core_paths import locate
 
 HARNESS = r'''
 #include <windows.h>
@@ -130,16 +131,16 @@ int main() {
 class KeyboardSection(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source=(ROOT/'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
+        source=locate('skeeto_kb_list_section.cpp').read_text(encoding='utf-8-sig')
         cls.temp=tempfile.TemporaryDirectory(prefix='skeeto-kb-'); out=Path(cls.temp.name)
-        cpp=out/'test.cpp'; cpp.write_text(HARNESS+block(source,r'^static void KbListSectionTick\(\) \{')+FIXTURES,encoding='utf-8')
+        cpp=out/'test.cpp'; cpp.write_text(HARNESS+'static constexpr int kKbListSectionRev = 2;\n'+block(source,r'^void KbListSectionTick\(\) \{')+FIXTURES,encoding='utf-8')
         vswhere=Path(os.environ['ProgramFiles(x86)'])/'Microsoft Visual Studio/Installer/vswhere.exe'
         vs=subprocess.check_output([str(vswhere),'-latest','-products','*','-requires','Microsoft.VisualStudio.Component.VC.Tools.x86.x64','-property','installationPath'],text=True).strip()
         cls.exe=out/'test.exe'; bat=out/'compile.bat'
         bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /EHsc /std:c++17 /utf-8 /Fe"{cls.exe}" /Fo"{out / "test.obj"}" "{cpp}"\nexit /b %errorlevel%\n',encoding='utf-8')
         result=subprocess.run(['cmd','/c',str(bat)],capture_output=True,text=True,errors='replace')
         if result.returncode: raise RuntimeError(result.stdout+result.stderr)
-        style=(ROOT/'src/skeeto/core/skeeto_style.cpp').read_text(encoding='utf-8-sig')
+        style=locate('skeeto_style.cpp').read_text(encoding='utf-8-sig')
         path_cpp=out/'paths.cpp'
         path_cpp.write_text(PATH_HARNESS
             +block(style,r'^static void KbActPathNorm\(')
@@ -175,7 +176,7 @@ class KeyboardSection(unittest.TestCase):
 class KeyboardSectionContents(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source=(ROOT/'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
+        source=locate('skeeto_kb_list_section.cpp').read_text(encoding='utf-8-sig')
         harness=r'''#include <windows.h>
 #include <cstdio>
 #include <cstring>

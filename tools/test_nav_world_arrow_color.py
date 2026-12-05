@@ -1,9 +1,10 @@
 import unittest
 from pathlib import Path
+from skeeto_core_paths import locate
 
 
 ROOT = Path(__file__).resolve().parents[1]
-WORLD_DRAW = ROOT / "src/skeeto/core/skeeto_navigation/world_draw.h"
+WORLD_DRAW = locate("world_draw.h")
 
 
 class WorldRouteArrowColor(unittest.TestCase):

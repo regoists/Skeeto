@@ -1,8 +1,10 @@
 """Compile the production outline ownership code against a serial-aware entity fixture."""
+import re
 from pathlib import Path
 import os
 import subprocess
 import tempfile
+from skeeto_core_paths import locate
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -19,11 +21,14 @@ def function(source, signature):
 
 
 def main():
-    source = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8')
+    source = locate('skeeto_clientux_scan.cpp').read_text(encoding='utf-8')
+    registration = locate('skeeto_skcmd_register.cpp').read_text(encoding='utf-8')
+    runtime = locate('skeeto_client_runtime.cpp').read_text(encoding='utf-8')
+    menu = locate('skeeto_interact_scan_menu.h').read_text(encoding='utf-8')
     assert '// Campaign outline ownership begin' in source, 'campaign outline ownership is not implemented'
     assert 'g_campaignWitchPublished' not in source, 'Witch no longer needs an Event queue'
     assert 'g_campaignWitchStopped' not in source
-    settings = (ROOT / 'src/skeeto/core/skeeto_scan_outline_settings.cpp').read_text(encoding='utf-8')
+    settings = locate('skeeto_scan_outline_settings.cpp').read_text(encoding='utf-8')
     assert 'bool g_optCampaignTankPropOutline = false;' in settings
     assert 'm_hasTankGlow' in source
     assert 'g_optCampaignTankPropOutline && tankPresent' in source
@@ -37,11 +42,11 @@ def main():
     assert 'kCampaignLaserCap = 8' in source
     assert 'kCampaignLaserRange' not in source
     assert 'kInteractScanCap = 96' in source
-    assert 'skeeto_laser_outline' in source
-    assert 'skeeto_interact_scan' in source
+    assert 'skeeto_laser_outline' in registration
+    assert 'skeeto_interact_scan' in registration
     assert 'InteractScanPump' in source
     assert 'CDynamicProp' in source
-    assert 'ToggleLaserOutline' not in source.split('kCampaignOutlineMenuItems[]', 1)[1].split('};', 1)[0]
+    assert 'ToggleLaserOutline' not in menu.split('kCampaignOutlineMenuItems[]', 1)[1].split('};', 1)[0]
     assert 'g_optButtonOutline' not in source
     assert 'CampaignOutlineButton' not in source
     assert 'CampaignOutlineRestore(slot); else slot = {}; }' in source
@@ -51,9 +56,11 @@ def main():
     assert 'InteractScanClear(restore)' in source
     assert 'kCampaignCarCap = 24, kCampaignWitchCap = 8, kCampaignTankCap = 8' in source
     assert 'n < 128 && hi >= 33' in source
-    assert source.count('kCampaignOutlineMenuItems[') >= 2
-    assert 'g_campaignMapEpoch.fetch_add' in source
+    assert 'inline constexpr CampaignOutlineMenuItem kCampaignOutlineMenuItems[]' in menu
+    assert 'g_campaignMapEpoch.fetch_add' in runtime
     ownership = source.split('// Campaign outline ownership begin', 1)[1].split('// Campaign outline ownership end', 1)[0]
+    scan_h = locate('skeeto_clientux_scan.h').read_text(encoding='utf-8-sig')
+    slot_type = re.search(r'^struct CampaignOutlineSlot \{.*?^\};', scan_h, re.M|re.S).group()
     fixture = r'''
 #include <Windows.h>
 #include <cstdint>
@@ -88,10 +95,10 @@ static void require(bool b,const char* msg) { if(!b) {puts(msg);exit(1);} }
     alive = function(source, 'static bool CampaignOutlineWitchAlive(void* entity) {')
     props = function(source, 'static bool CampaignOutlineTankProp(void* entity) {')
     laser = function(source, 'static bool CampaignOutlineLaserSight(void* entity) {')
-    mode_gate = next(line for line in function(source, 'static void CampaignOutlinePump() {').splitlines()
+    mode_gate = next(line for line in function(source, 'void CampaignOutlinePump() {').splitlines()
                      if 'const bool campaign =' in line)
     fixture += 'static bool CampaignModeAllowed(const char* mode) {\n' + mode_gate + '\nreturn campaign;\n}\n'
-    fixture += ownership + alive + props + laser + r'''
+    fixture += slot_type + '\n' + ownership + alive + props + laser + r'''
 int main() {
  require(CampaignModeAllowed("realism")&&CampaignModeAllowed("REALISM"),"Realism allows all three campaign outlines");
  require(CampaignModeAllowed("coop")&&CampaignModeAllowed("COOP"),"coop campaign remains allowed");

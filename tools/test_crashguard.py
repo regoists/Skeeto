@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import unittest
 from test_chapstats_pages import block
+from skeeto_core_paths import locate
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -91,7 +92,7 @@ int main() {
 
 class CrashGuardTests(unittest.TestCase):
     def test_production_transaction_and_numeric_boundaries(self):
-        source = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
+        source = locate('skeeto_crash_guard_runtime.cpp').read_text(encoding='utf-8-sig')
         self.assertTrue('struct CrashGuardPatch {' in source, 'crashguard transaction is not implemented')
         pieces = [block(source, r'^struct CrashGuardPatch \{') + ';',
                   block(source, r'^struct CrashGuardCommitResult \{') + ';']
@@ -100,7 +101,7 @@ class CrashGuardTests(unittest.TestCase):
         self.compile_run('\n'.join(pieces), CASES[CASES.index('int main()'):])
 
     def test_native_index_init_default_conflict_late_and_real_capacity(self):
-        source = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
+        source = locate('skeeto_crash_guard_runtime.cpp').read_text(encoding='utf-8-sig')
         start = source.index('struct CrashGuardPatch {')
         end = source.index('static int CrashGuardApplyCache()', start)
         setup = r'''

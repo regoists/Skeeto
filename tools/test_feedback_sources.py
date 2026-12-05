@@ -56,7 +56,7 @@ static int TraceLocalBulletImpact(const float*,TraceResultPod& trace) {
 static void RunDeferredCiTrace(){
  ++traceCalls;g_lastCiTraceAt=GetTickCount();g_pendingCiImpactScan=false;g_headTraceImpactAt=g_ciTraceImpactAt;g_headTraceEntity=traceVictim;
 }
-void HitFeedbackSiHit(float,float,float,int=0);
+void HitFeedbackSiHit(float,float,float,int=0,int=-1); // serverHitgroup added for local-server authoritative damage
 static bool EvBool(void*,const char* key){
  return (!strcmp(key,"blast") && eventBlast) || (!strcmp(key,"headshot") && eventHeadshot);
 }

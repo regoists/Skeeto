@@ -1,6 +1,7 @@
 """Exercise production background upload/draw through Source; no game or GPU."""
 from pathlib import Path
 import os, subprocess, tempfile
+from skeeto_core_paths import locate
 ROOT=Path(__file__).resolve().parents[1]
 def function(text, signature):
     start=text.index(signature); at=text.index('{',start); end=at+1; depth=1
@@ -8,7 +9,7 @@ def function(text, signature):
         depth+=(text[end]=='{')-(text[end]=='}');end+=1
     return text[start:end]
 def main():
-    text=(ROOT/'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8')
+    text=locate('skeeto_client_runtime.cpp').read_text(encoding='utf-8')
     fixture=r'''
 #include <windows.h>
 #include <cassert>
@@ -46,6 +47,11 @@ static bool BackgroundConsoleOpen(){return false;}
 static bool BackgroundServerBrowserOpen(){return false;}
 static bool BackgroundOptionsDialogOpen(){return false;}
 static bool SkeetoBackgroundAcquireFrame(SkeetoBackgroundFrame*){assert(false);return false;}
+static bool g_backgroundHoldBlack=false,g_backgroundHoldBlackExhausted=false;static DWORD g_backgroundHoldBlackSince=0;
+static float g_backgroundContentU=1.f,g_backgroundContentV=1.f;
+static int BackgroundPow2Ceil(int v){int n=1;while(n<v)n<<=1;return n;}
+static bool SurfTryTextureSize(int,int*,int*){return false;}
+static void BackgroundNoteContentUv(int,int){}
 '''
     if 'static bool BackgroundEnsureSurfaceTexture(const SkeetoBackgroundFrame& frame) {' in text:
         fixture+=function(text,'static bool BackgroundEnsureSurfaceTexture(const SkeetoBackgroundFrame& frame) {')+'\n'
