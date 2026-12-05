@@ -513,6 +513,9 @@ int main(int argc,char**argv){
         if mode=='missing-changelog': (payload/'Skeeto_更新日志.txt').unlink()
         if mode=='small-package':
             shutil.copyfile(native/'tiny_core.dll',payload/'skeeto.dll')
+            # Prepare requires this entry and hashes it, but never executes it.
+            # The real wizard's PE is checked separately by the package-layout test.
+            (payload/'Skeeto Setup.exe').write_bytes(b'Small-package fixture setup placeholder\n')
             meta=json.loads((payload/'Skeeto/Manifest.json').read_text(encoding='utf-8-sig'))
             for entry in meta['files']:
                 if entry['role']=='document': (payload/entry['relative'].replace('\\','/')).write_bytes(b'Optional future fixture documentation\n')

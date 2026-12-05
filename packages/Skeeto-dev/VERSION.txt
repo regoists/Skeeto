@@ -1,5 +1,5 @@
-Skeeto 2.2.23
-released=2026-11-27
-semver=2.2.23
+Skeeto 2.2.24
+released=2026-12-05
+semver=2.2.24
 module=steam-bootstrap-transactional-update
-note=FPB hide body on ladders; TAB temp-HP hatch + total(a+b); TAB/chapstats Steam avatars via steam_api with bind retry
+note=module boundaries, unified menus, HUD fixes, 3D Damage and Kills, feedback packs, Setup installer

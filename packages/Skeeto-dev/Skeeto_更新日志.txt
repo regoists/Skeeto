@@ -1,40 +1,46 @@
 项目开源链接：https://github.com/regoists/Skeeto
 
-## 开发中 / Unreleased
+## 2.2.24（2026-12-05）
 	Skeeto核心：
 新增：
-- 本地服无敌 Bug 点显示可通过 skeeto_bug_toggle 指令或「编辑按键」切换。
-- SkeetoScript 新增独立的 3D 伤害与击杀，使用原模组字形绘制伤害、三色骷髅连杀、目标血量环和底部战役击杀栏。
-- 世界 HUD 的伤害数字可以选择散开、上飘、斜飘或静止。
+- 本地服无敌 Bug 点显示可通过 skeeto_bug_toggle 指令或「键盘/鼠标 → 编辑按键」绑定切换。
+- SkeetoScript 新增独立的 3D 伤害与击杀（3D Damage, Kills），包含立体伤害数字、三色骷髅击杀提示、目标血量环和底部战役击杀计数。
+- 世界 HUD 的伤害数字新增运动轨迹调节，可选散开、上飘、斜飘或静止。
 - 预设素材包新增 GVHBOX 三色命中提示和 3D 伤害与击杀素材。
-- 普感和特感素材包可用可选的 grenade 配置设置爆炸击杀反馈。
-- 命中反馈新增默认关闭的「命中头部反馈」，普感和特感素材包可用 hit_head 配置。
+- 普感和特感素材包可通过可选的 grenade 配置指定爆炸击杀图标与音效。
+- 普感和特感的「命中头部反馈」默认关闭。要生效，须在 Skeeto 菜单开启，并在素材包 JSON 中配置 hit_head 和对应素材。命中部位由客户端根据弹着点估计，可能误判。
 修改：
-- 菜单外观、背景引擎、准星、命中反馈及部分 HUD 的多档选项统一为数字选中、- / + 双向调节。
-- 命中反馈静态贴图序列的单事件上限提高到 90 帧。
-- 命中反馈 JSON 上限新增 256 和 512 套档位，默认仍为 64 套。
+- 按高内聚、显式模块边界和单一写入者所有权重构项目，统一菜单页面登记、绘制分发和设置加载入口。
+- 多档菜单选项统一为数字选中，再用 - / + 双向调节，并统一选中提示和菜单交互规则。
+- 安装包改用 Skeeto Setup.exe 安装、修复和卸载。
+- 命中反馈静态贴图序列的单事件上限从 30 帧提高到 90 帧。
+- 命中反馈 JSON 数量上限新增 256 和 512 套档位，默认仍为 64 套。
+- 3D 伤害与击杀通过 zombie_death 确认普感击杀。
 修复：
-- TAB 面板显示实际血量数字，数字超过血条上限时不再被截断。
-- 闲置真人退出后，TAB 面板恢复显示接管人机的名字。
-- 修复 HUD 字体因共享缓存饱和而变小或调节不生效。
-- FPB 在被控、硬直或打包等动作拉远镜头时交还原生模型绘制。
+- TAB 面板显示实际血量数字，超过血条上限也能正常显示。
+- 闲置真人退出后，TAB 面板恢复显示人机名字。
+- 修复共享字体缓存导致 HUD 字号偏小或缩放调节失效的问题。
+- 修复 FPB 在被控、硬直、打包等动作拉远镜头时人物模型短暂透明的问题。
 	Skeeto Core:
 Added:
-- Toggle invincible bug spot display on a local server with skeeto_bug_toggle or Edit Keys/Buttons.
-- SkeetoScript adds an independent 3D Damage and Kills HUD with the original glyphs, three skull combo colors, target health rings, and a campaign kill counter.
+- Toggle invincible bug spot display on your own listen server with skeeto_bug_toggle or bind it in Keyboard/Mouse → Edit Keys/Buttons.
+- SkeetoScript adds an independent 3D Damage, Kills HUD with 3D damage numbers, three skull feedback colors, target health rings, and campaign kill counters.
 - World HUD damage numbers support scatter, rise, diagonal drift, and still motion.
-- The preset asset pack adds GVHBOX hitmarkers and 3D Damage and Kills textures.
-- CI and SI packs can configure blast kill feedback with the optional grenade block.
-- Hit feedback adds an opt-in head hit setting for CI and SI packs with a hit_head block.
+- The preset asset pack adds GVHBOX hitmarkers and 3D Damage, Kills assets.
+- CI and SI packs can configure optional blast kill icons and sounds with the grenade block.
+- Head hit feedback for CI and SI is off by default. Enable it in the Skeeto menu and configure hit_head and its assets in the pack JSON. The client estimates head hits from bullet impacts and may misclassify them.
 Changed:
-- Select adjustable rows by number and use - / + in menu appearance, background, crosshair, hit feedback, and several HUD settings.
-- Static overlay sequences support up to 90 frames per feedback event.
+- Reorganized Skeeto around cohesive modules, explicit boundaries, and single-writer ownership, with unified menu page registration, paint dispatch, and settings loading.
+- Select multi-value menu rows by number, then adjust in either direction with - / +. Selection cues and interactions now follow the same rules.
+- Use Skeeto Setup.exe for installation, repair, and removal.
+- Static overlay sequences now support up to 90 frames per feedback event, up from 30.
 - Hit feedback adds 256- and 512-style JSON catalog limits. The default is 64.
+- 3D Damage, Kills uses zombie_death to confirm common infected kills.
 Fixed:
-- The TAB scoreboard shows health above the health bar's limit.
+- The TAB scoreboard displays actual health above the health bar's limit.
 - The TAB scoreboard restores the bot name when its idle player disconnects.
-- Fix undersized and unresponsive HUD text scaling when the shared font cache fills.
-- FPB yields to native model drawing when pins, staggers, healing or similar actions pull the camera back.
+- Fixed undersized HUD text and unresponsive scaling caused by the shared font cache.
+- Fixed the first-person body briefly becoming transparent when pins, staggers, healing, or similar actions pull the camera back.
 
 ## 2.2.23（2026-11-27）
 	Skeeto核心：

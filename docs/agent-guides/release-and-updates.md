@@ -28,7 +28,7 @@ This updates `packages/Skeeto-dev/` only.
 
 When editing in-package docs, read the file in `packages/Skeeto-dev/` and edit it there. Do not regenerate a tutorial from Markdown or templates. New in-package docs start in `packages/Skeeto-dev/`. Binaries come from source and `build.bat`.
 
-Git preserves bytes throughout `packages/Skeeto-dev/` because the maintenance manifest hashes payload files. The `whitespace=cr-at-eol` exception applies only to `Skeeto/Manifest.json` and keeps its generated CRLF from triggering `git diff --check`.
+Git preserves bytes throughout `packages/Skeeto-dev/` because the maintenance manifest hashes payload files. The `whitespace=cr-at-eol` exceptions for the generated manifest, version file, and packaged changelog keep their CRLF from triggering `git diff --check`.
 
 A local `cmd /c src\skeeto\build.bat` builds MSVC x86 Release through `Skeeto.Native.proj`. The cache helper is built first. The core DLL embeds that artifact as a resource. WinINet generates exports from the system x86 DLL. The install wizard is built as its own target. The original entry then refreshes the dev package and runs the maintenance transaction.
 
