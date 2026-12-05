@@ -42,6 +42,9 @@ src/skeeto/build.local.bat
 /.agents/skills/**/__pycache__/
 /.agents/skills/**/*.pyc
 
+# --- Local agent workspace state (do not commit) ---
+/.workbuddy/
+
 # --- Large / one-time-copy material (not day-to-day sync) ---
 /archive/
 /reference/
