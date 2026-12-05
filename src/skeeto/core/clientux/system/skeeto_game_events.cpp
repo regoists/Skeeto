@@ -327,6 +327,20 @@ static void OnDeath(void* ev) {
 	if (hs) FireFX("crit_text", x, y, z);
 }
 
+static void OnZombieDeathHud(void* ev) {
+	if (!DamageKillHudWanted()) return;
+	// In the shipped zombie_death event, infected_id is the zombie type
+	// (0 = common; Witch/SI/Tank have nonzero types), not an entity index.
+	// The server writes edict indices to attacker and victim, even if the
+	// victim's client entity has already disappeared or was never in PVS.
+	if (EvInt(ev, "infected_id", -1) != 0) return;
+	const int victim = EvInt(ev, "victim", 0);
+	if (victim <= 0 || victim >= 2048) return;
+	const int local = EngLocal();
+	if (local > 0 && EvInt(ev, "attacker", 0) == local)
+		DamageKillHudOnKill(DamageKillTier::Common, victim, nullptr, EvBool(ev, "headshot"));
+}
+
 static void OnInfectedDeath(void* ev) {
 	// Witch also arrives as infected_death; CI elim prefers checkpoint ledger when ready.
 	g_ciKillUndo = {};
@@ -547,6 +561,7 @@ void GameEventsHandle(void* ev) {
 		OnMeleeKill(ev);
 	}
 	else if (!strcmp(n, "zombie_death")) {
+		OnZombieDeathHud(ev);
 		ClientUxOnZombieDeath(ev);
 	}
 	else if (!strcmp(n, "player_shoved")) {

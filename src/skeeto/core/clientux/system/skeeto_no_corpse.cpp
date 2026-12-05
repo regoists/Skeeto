@@ -1,4 +1,3 @@
-#include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "clientux/system/skeeto_no_corpse.h"
 #include "clientux/system/skeeto_no_corpse_externs.h"
 #include "bus/skeeto_proxy_bridge.h"
@@ -1770,8 +1769,6 @@ void ClientUxOnZombieDeath(void* ev) {
 	const bool localKill = local > 0 && attacker == local;
 
 	if (kind == kCi) {
-		if (localKill && DamageKillHudWanted())
-			DamageKillHudOnKill(DamageKillTier::Common, victim, nullptr, EvBool(ev, "headshot"));
 		if (DissCiWanted() && localKill)
 			DissEnqueue(2, victim, true);
 		if (g_optClientNoCorpseCi && !ClientUxIsPlayerSlot(victim)) {

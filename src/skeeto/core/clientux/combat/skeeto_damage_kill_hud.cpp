@@ -220,10 +220,12 @@ bool ReadKillPoint(const Kill& k, float* point) {
 void ApplyKill(const Kill& k, DWORD now) {
     if (now - k.at > kMaxEventAge) return;
     if (k.entity > 0) {
-        for (const Kill& previous : g_paint.recentKills) {
-            if (previous.entity == k.entity && previous.tier == k.tier
-                && k.at - previous.at < (k.tier == DamageKillTier::Boss ? 3000u : 250u))
-                return;
+        if (k.tier != DamageKillTier::Common) {
+            for (const Kill& previous : g_paint.recentKills) {
+                if (previous.entity == k.entity && previous.tier == k.tier
+                    && k.at - previous.at < (k.tier == DamageKillTier::Boss ? 3000u : 250u))
+                    return;
+            }
         }
         g_paint.recentKills[g_paint.nextKill++ % _countof(g_paint.recentKills)] = k;
     }
@@ -636,7 +638,9 @@ void DamageKillHudOnKill(DamageKillTier tier, int entity, const float* point, bo
     AcquireSRWLockExclusive(&g_inboxLock);
     if (g_damageKillHud.counter && g_damageKillHud.counterMode != DamageKillCounterMode::Campaign) {
         bool duplicate = false;
-        if (entity > 0) {
+        // Common kills have a single event source. Do not drop a new kill
+        // merely because a busy server recycled the same entity index.
+        if (entity > 0 && tier != DamageKillTier::Common) {
             for (const Kill& previous : g_recentCounts) {
                 if (previous.entity == entity && previous.tier == tier
                     && k.at - previous.at < (tier == DamageKillTier::Boss ? 3000u : 250u)) {
