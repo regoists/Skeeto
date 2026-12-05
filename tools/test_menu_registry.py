@@ -189,7 +189,9 @@ format_sensitive_tables = [
     ("HitFeedbackMenuItemsValid", "kHitFeedbackMenuItems", "HitFeedbackMenuAction", [
         "ToggleParticlePlatform", "ToggleSound", "ToggleIcon", "CycleStreakWindow",
         "CycleCommonStyle", "CycleSpecialStyle", "ToggleSpecialVisual", "ToggleSpecialSound",
-        "ToggleSpecialKill", "CycleHitMode", "CycleBossHitTrigger", "ToggleBloodSplat",
+        "ToggleSpecialKill", "CycleHitMode", "ToggleHeadHit", "CycleBossHitTrigger",
+        "ToggleBloodSplat", "ToggleFriendlyFire", "AdjustVolume", "CycleJsonLimit",
+        "CycleParticleManifestLimit", "ToggleWorkshopRecovery",
     ]),
     ("SkeetoScriptMenuItemsValid", "kSkeetoScriptMenuItems", "SkeetoScriptMenuAction", [
         "ToggleLowHealthCue", "ToggleHealFade", "ToggleEmptyMagSound", "ToggleLowAmmoSound",
@@ -260,7 +262,7 @@ for switch in action_switches:
 
 # Hit feedback had been the renderer/input fallthrough for every otherwise
 # unhandled page. Keep its rows explicit and use the same table for both paths.
-assert initializer_count(hit_feedback_items) == 17
+assert initializer_count(hit_feedback_items) == 18
 assert "HitFeedbackMenuPageCount()" in PROXY
 assert "HitFeedbackMenuLabel(0, 1" in PROXY and "HitFeedbackMenuLabel(1, 4" in PROXY
 assert "HitFeedbackMenuLabel(1, 6" in PROXY
@@ -275,7 +277,9 @@ assert _hit_paint.index("if (g_menuSub == 1)") - _hit_paint.index(
 
 # A numbered adjustment on a multi-value page is resolved through the same
 # row lookup as the digit action. Changing page without a selection is inert.
-assert "HitFeedbackMenuLabel(1, 8" in _hit_paint
+assert "HitFeedbackMenuLabel(1, 6), g_optSfxVol)" in _hit_paint
+assert "HitFeedbackMenuLabel(1, 2), MenuOnOff(g_optHitHead))" in _hit_paint
+assert "HitFeedbackMenuLabel(1, 9), MenuOnOff(g_optFeedbackWorkshopRecovery))" in _hit_paint
 assert "g_optSfxVol += dir" not in PROXY
 assert "MenuShellStyleAdjust(int dir)" in PROXY
 assert "MenuShellStyleAdjustAlpha(" not in PROXY
@@ -283,6 +287,11 @@ assert "BackgroundEngineMenuAdjust(int dir)" in PROXY
 
 script_item_count = initializer_count(script_items)
 assert script_item_count == 27
+_script_english = locate("skeeto_ui_en.inc").read_text(encoding="utf-8-sig")
+for ui_id, digit, mod_name in re.findall(r'\{UiId::(\w+), L"(\[\d+\] )[^"]+，即([^"]+)", SkeetoScriptMenuAction::', script_items):
+    expected = digit + mod_name.replace("【进入设置】", "[Settings]")
+    assert f'SKEETO_UI({ui_id}, L"{expected}")' in _script_english, (ui_id, expected)
+
 assert "SkeetoScriptMenuAction::OpenDamageNumbers, kMenuPageDamageKillHud" in script_items
 assert "SkeetoScriptMenuPageCount()" in PROXY
 assert "SkeetoScriptMenuLabel(0, 1" in PROXY and "SkeetoScriptMenuLabel(1, 6" in PROXY

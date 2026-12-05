@@ -8,6 +8,7 @@
 - 世界 HUD 的伤害数字可以选择散开、上飘、斜飘或静止。
 - 预设素材包新增 GVHBOX 三色命中提示和 3D 伤害与击杀素材。
 - 普感和特感素材包可用可选的 grenade 配置设置爆炸击杀反馈。
+- 命中反馈新增默认关闭的「命中头部反馈」，普感和特感素材包可用 hit_head 配置。
 修改：
 - 菜单外观、背景引擎、准星、命中反馈及部分 HUD 的多档选项统一为数字选中、- / + 双向调节。
 - 命中反馈静态贴图序列的单事件上限提高到 90 帧。
@@ -24,6 +25,7 @@ Added:
 - World HUD damage numbers support scatter, rise, diagonal drift, and still motion.
 - The preset asset pack adds GVHBOX hitmarkers and 3D Damage and Kills textures.
 - CI and SI packs can configure blast kill feedback with the optional grenade block.
+- Hit feedback adds an opt-in head hit setting for CI and SI packs with a hit_head block.
 Changed:
 - Select adjustable rows by number and use - / + in menu appearance, background, crosshair, hit feedback, and several HUD settings.
 - Static overlay sequences support up to 90 frames per feedback event.

@@ -47,6 +47,23 @@ bool g_pendingCiImpactScan = false;
 float g_ciTracePos[3]{};
 DWORD g_lastCiTraceAt = 0;
 static constexpr DWORD kCiTraceMinIntervalMs = 40;
+static constexpr DWORD kHeadImpactMatchMs = 80;
+static bool g_pendingCommonHeadHit = false;
+static DWORD g_ciTraceImpactAt = 0;
+static DWORD g_headTraceImpactAt = 0;
+static int g_headTraceEntity = 0;
+
+static void ResetHeadHitRuntime() {
+	g_pendingCommonHeadHit = false;
+	g_ciTraceImpactAt = 0;
+	g_headTraceImpactAt = 0;
+	g_headTraceEntity = 0;
+}
+
+void HitFeedbackSetHeadHitEnabled(bool enabled) {
+	g_optHitHead = enabled;
+	ResetHeadHitRuntime();
+}
 float g_lastImpactPos[3]{};
 bool g_haveImpactPos = false;
 static int g_ciStreak = 0;
@@ -127,11 +144,12 @@ bool LocalEyePos(float* outEye) {
 //   SI > m_iHealth proxy (recv thread; still a residual datacache risk 鈥� see tracker).
 //   CI > local bullet_impact stamp > EngineVGui::Paint: one MASK_SHOT TraceRay then FX.
 // Do not TraceRay/Dispatch from FireGameEvent, FSN, or the Sleep worker.
-static void QueueHitFeedback() {
+static void QueueHitFeedback(bool headHit) {
 	DWORD now = GetTickCount();
 	if (now < g_suppressCommonHitUntil)
 		return;
 	g_pendingCommonHit = true;
+	if (g_optHitHead) g_pendingCommonHeadHit = headHit;
 	g_pendingCommonHitAt = now + 45;
 }
 
@@ -142,14 +160,42 @@ static void FlushPendingCommonHit() {
 	g_pendingCommonHit = false;
 	if (now < g_suppressCommonHitUntil) return;
 	if (!HitModeCiAllowed()) return;
+	const char* kind = g_optHitHead && g_pendingCommonHeadHit ? "hit_head" : "hit";
 	if (g_haveImpactPos)
-		HitFeedbackCi("hit", true, false, false, g_lastImpactPos[0], g_lastImpactPos[1], g_lastImpactPos[2]);
+		HitFeedbackCi(kind, true, false, false, g_lastImpactPos[0], g_lastImpactPos[1], g_lastImpactPos[2]);
 	else
-		HitFeedbackCi("hit", true, false);
+		HitFeedbackCi(kind, true, false);
 }
-static bool TryCiHitTrace(const float* impact) {
-	if (!impact || !g_trace || !g_entlist || !g_engine || !EngInGame())
-		return false;
+static int TraceLocalBulletImpact(const float* impact, TraceResultPod& tr) {
+	if (!impact || !g_trace || !g_entlist || !g_engine || !EngInGame()) return 0;
+	DWORD now = GetTickCount();
+	if (now - g_lastCiTraceAt < kCiTraceMinIntervalMs)
+		return 0;
+	g_lastCiTraceAt = now;
+
+	float eye[3]{};
+	if (!LocalEyePos(eye)) return 0;
+
+	float dx = impact[0] - eye[0], dy = impact[1] - eye[1], dz = impact[2] - eye[2];
+	float len2 = dx * dx + dy * dy + dz * dz;
+	if (len2 < 1.f) return 0;
+	float inv = 2.f / sqrtf(len2);
+	float endx = impact[0] + dx * inv, endy = impact[1] + dy * inv, endz = impact[2] + dz * inv;
+
+	float end[3] = { endx, endy, endz };
+	int local = EngLocal();
+	void* skip = (local > 0) ? EntGet(local) : nullptr;
+	if (!EngTraceLine(eye, end, kMaskShot, skip, &tr))
+		return 0;
+
+	if (!tr.ent) return 0;
+	int idx = EntIndexOf(tr.ent);
+	if (idx <= 0) return 0;
+
+	return idx;
+}
+
+static bool TryCiHitTrace(const float* impact, bool& headHit) {
 	// Dissolve reuses the same MASK_SHOT eye鈫抜mpact path as CI hit feedback.
 	// Do not require HitModeCi 鈥� dissolve must work with hit-feedback off.
 	const bool wantHit = HitModeCiAllowed();
@@ -157,31 +203,14 @@ static bool TryCiHitTrace(const float* impact) {
 	if (!wantHit && !wantDiss && !DamageKillHudNeedsCommonImpact())
 		return false;
 
-	DWORD now = GetTickCount();
-	if (now - g_lastCiTraceAt < kCiTraceMinIntervalMs)
-		return false;
-	g_lastCiTraceAt = now;
-
-	float eye[3]{};
-	if (!LocalEyePos(eye)) return false;
-
-	float dx = impact[0] - eye[0], dy = impact[1] - eye[1], dz = impact[2] - eye[2];
-	float len2 = dx * dx + dy * dy + dz * dz;
-	if (len2 < 1.f) return false;
-	float inv = 2.f / sqrtf(len2);
-	float endx = impact[0] + dx * inv, endy = impact[1] + dy * inv, endz = impact[2] + dz * inv;
-
-	float end[3] = { endx, endy, endz };
-	int local = EngLocal();
-	void* skip = (local > 0) ? EntGet(local) : nullptr;
 	TraceResultPod tr{};
-	if (!EngTraceLine(eye, end, kMaskShot, skip, &tr))
-		return false;
-
-	if (!tr.ent) return false;
-	int idx = EntIndexOf(tr.ent);
+	const int idx = TraceLocalBulletImpact(impact, tr);
 	if (idx <= 0) return false;
-
+	if (g_optHitHead) {
+		headHit = tr.hitgroup == 1;
+		g_headTraceImpactAt = g_ciTraceImpactAt;
+		g_headTraceEntity = headHit ? idx : 0;
+	}
 	const char* cn = EntNetClassName(idx);
 	if (!IsCommonInfectedClass(cn)) {
 		int team = 0;
@@ -225,10 +254,11 @@ static void RunDeferredCiTrace() {
 	const bool suppressed = GetTickCount() < g_suppressCommonHitUntil;
 	if (suppressed && !wantDiss && !DamageKillHudNeedsCommonImpact())
 		return;
-	if (!TryCiHitTrace(g_ciTracePos))
+	bool headHit = false;
+	if (!TryCiHitTrace(g_ciTracePos, headHit))
 		return;
 	if (wantHit && !suppressed)
-		QueueHitFeedback();
+		QueueHitFeedback(headHit);
 }
 
 enum { kFxJobMax = 24 };
@@ -274,6 +304,7 @@ void HitFeedbackClearOnMapBoundary() {
 	g_pendingCiImpactScan = false;
 	g_pendingCommonHit = false;
 	g_pendingCommonHitAt = 0;
+	ResetHeadHitRuntime();
 	CheckpointDmgReset();
 	g_ckptWitchCachedId = 0;
 	g_ckptTankCachedId = 0;
@@ -305,6 +336,7 @@ static void DiscardFeedbackWork() {
 	g_pendingCiImpactScan = false;
 	g_pendingCommonHit = false;
 	g_pendingCommonHitAt = 0;
+	ResetHeadHitRuntime();
 	if (g_overlayClearAt) HitFeedbackClearOverlay();
 }
 
@@ -403,6 +435,7 @@ void HitFeedbackPaintPump() {
 		g_pendingCiImpactScan = false;
 		g_pendingCommonHit = false;
 		g_pendingCommonHitAt = 0;
+		ResetHeadHitRuntime();
 		if (g_overlayClearAt) HitFeedbackClearOverlay();
 		return;
 	}
@@ -815,7 +848,7 @@ void HitFeedbackCi(const char* kind, bool throttle, bool meleeKill, bool ignoreH
 	if (!CiChannelOn()) return;
 	if (!g_optSound && !g_optIcon) return;
 
-	const bool isHit = !_stricmp(kind, "hit");
+	const bool isHit = !_stricmp(kind, "hit") || !_stricmp(kind, "hit_head");
 	if (isHit && !ignoreHitModeGate && !HitModeCiAllowed()) return;
 	// Shotgun pellet storms: skip resolve work when hit FX already played.
 	if (throttle && isHit) {
@@ -844,7 +877,44 @@ void HitFeedbackFf(int dmg, float wx, float wy, float wz) {
 	ApplyDlcFx(&fx, true, wx, wy, wz, isHit ? kOverlayClearMsHit : kOverlayClearMs);
 }
 
-void HitFeedbackSiHit(float wx, float wy, float wz) {
+static bool HeadHitMediaEnabled(const char* channel, bool visual, bool sound) {
+	if (!visual && !sound) return false;
+	const DlcStyle* style = DlcFindStyle(DlcGetSelected(channel));
+	if (!style || !style->hitHead.used) return false;
+	const DlcFx& fx = style->hitHead;
+	return (visual && (fx.overlay[0] || fx.overlaySequence || fx.particle[0] || fx.particleExtraCount))
+		|| (sound && (fx.sound[0] || fx.soundExtraCount));
+}
+
+static bool MatchSiHeadImpact(int victim, DWORD now) {
+	if (!g_optHitHead || victim <= 0 || now < g_suppressCommonHitUntil) return false;
+	const DWORD recent = g_lastLocalGunImpactAt.load(std::memory_order_relaxed);
+	if (!recent || now - recent > kHeadImpactMatchMs) return false;
+	if (!HeadHitMediaEnabled("si", g_optIcon && g_optSiVisual, g_optSound && g_optSiSound)
+		&& !HeadHitMediaEnabled("ci", g_optIcon && !g_optSiVisual, g_optSound && !g_optSiSound))
+		return false;
+
+	// Give the ordinary CI ray first use of the shared trace budget.
+	if (g_pendingCiImpactScan) RunDeferredCiTrace();
+	if (g_headTraceImpactAt != recent) {
+		if (now - g_lastCiTraceAt < kCiTraceMinIntervalMs) return false;
+		float impact[3]{};
+		EnterCriticalSection(&g_fxHpCs);
+		const bool current = g_lastLocalGunImpactAt.load(std::memory_order_relaxed) == recent;
+		if (current) memcpy(impact, g_lastImpactPos, sizeof(impact));
+		LeaveCriticalSection(&g_fxHpCs);
+		if (!current) return false;
+		TraceResultPod tr{};
+		const int hit = TraceLocalBulletImpact(impact, tr);
+		g_headTraceImpactAt = recent;
+		g_headTraceEntity = tr.hitgroup == 1 ? hit : 0;
+	}
+	if (g_headTraceEntity != victim) return false;
+	g_headTraceEntity = 0;
+	return true;
+}
+
+void HitFeedbackSiHit(float wx, float wy, float wz, int gunVictim) {
 	if (!HitModeSiAllowed() || !SiChannelOn()) return;
 	// Coalesce hit feedback before resolving its style.
 	DWORD now = GetTickCount();
@@ -853,9 +923,10 @@ void HitFeedbackSiHit(float wx, float wy, float wz) {
 	BloodSplatNoteHit();
 
 	DlcFx si{}, ci{};
-	const bool haveSi = (g_optSiVisual || g_optSiSound) && DlcResolve("si", "hit", false, false, 0, &si);
+	const char* kind = MatchSiHeadImpact(gunVictim, now) ? "hit_head" : "hit";
+	const bool haveSi = (g_optSiVisual || g_optSiSound) && DlcResolve("si", kind, false, false, 0, &si);
 	const bool needCi = !g_optSiVisual || !g_optSiSound;
-	const bool haveCi = needCi && CiChannelOn() && DlcResolve("ci", "hit", false, false, 0, &ci);
+	const bool haveCi = needCi && CiChannelOn() && DlcResolve("ci", kind, false, false, 0, &ci);
 	if (!haveSi && !haveCi) return;
 
 	DlcFx out{};
@@ -980,6 +1051,7 @@ void HitFeedbackOnBulletImpact(void* ev) {
 		g_ciTracePos[0] = g_lastImpactPos[0];
 		g_ciTracePos[1] = g_lastImpactPos[1];
 		g_ciTracePos[2] = g_lastImpactPos[2];
+		if (g_optHitHead) g_ciTraceImpactAt = now;
 		g_pendingCiImpactScan = true;
 	}
 
@@ -997,6 +1069,7 @@ void HitFeedbackOnBulletImpact(void* ev) {
 	g_ciTracePos[0] = g_lastImpactPos[0];
 	g_ciTracePos[1] = g_lastImpactPos[1];
 	g_ciTracePos[2] = g_lastImpactPos[2];
+	if (g_optHitHead) g_ciTraceImpactAt = now;
 	g_pendingCiImpactScan = true;
 }
 

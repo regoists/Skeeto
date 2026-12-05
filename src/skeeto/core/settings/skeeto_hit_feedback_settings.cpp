@@ -9,6 +9,7 @@
 #include <cstring>
 
 int g_optHitMode = 0;
+bool g_optHitHead = false;
 bool g_optSiVisual = false;
 bool g_optSiSound = false;
 bool g_optFeedbackWorkshopRecovery = false;
@@ -50,6 +51,7 @@ void HitFeedbackSettingsResetDefaults() {
 	g_bloodSplatDue.store(0, std::memory_order_relaxed);
 	g_bloodSplatCooldown.store(0, std::memory_order_relaxed);
 	g_optHitMode = 0;
+	HitFeedbackSetHeadHitEnabled(false);
 	g_feedbackStreakWindowSec = 0;
 	HitFeedbackResetStyleStreaks();
 	g_optSiVisual = false;
@@ -66,6 +68,7 @@ void HitFeedbackSettingsResetDefaults() {
 }
 
 void HitFeedbackSettingsLoadBegin() {
+	HitFeedbackSetHeadHitEnabled(false);
 	s_hadHitMode = false;
 	s_hadCiId = false;
 	s_hadSiId = false;
@@ -133,6 +136,7 @@ static void HitFeedbackSettingsSave(FILE* f) {
 		g_optSkeetoParticlePlatform ? 1 : 0,
 		g_skeetoParticleManifestLimit,
 		(fx && fx[0]) ? fx : "off");
+	fprintf(f, "feedback_hit_head=%d\n", g_optHitHead ? 1 : 0);
 	fprintf(f, "feedback_streak_window=%d\n", g_feedbackStreakWindowSec);
 	fprintf(f, "feedback_json_limit=%d\n", DlcStyleLimit());
 	fprintf(f, "feedback_workshop_recovery=%d\n", g_optFeedbackWorkshopRecovery ? 1 : 0);
@@ -147,6 +151,8 @@ static void HitFeedbackSettingsLoad(const char* key, const char* value) {
 		DlcSetStyleLimit(v);
 	} else if (!_stricmp(key, "feedback_workshop_recovery") && sscanf(value, "%d", &v) == 1) {
 		g_optFeedbackWorkshopRecovery = v != 0;
+	} else if (!_stricmp(key, "feedback_hit_head") && sscanf(value, "%d", &v) == 1) {
+		HitFeedbackSetHeadHitEnabled(v != 0);
 	} else if (!_stricmp(key, "feedback_streak_window") && sscanf(value, "%d", &v) == 1) {
 		g_feedbackStreakWindowSec = v;
 	} else if (!_stricmp(key, "si_streak_window") && sscanf(value, "%d", &v) == 1) {

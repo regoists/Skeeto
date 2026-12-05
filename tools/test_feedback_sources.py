@@ -9,6 +9,7 @@ PREFIX = r'''
 #define _CRT_SECURE_NO_WARNINGS
 #include <Windows.h>
 #include <cstdio>
+#include <atomic>
 #include <cstdlib>
 #include <cstring>
 #include <cctype>
@@ -24,7 +25,7 @@ static char g_ptWarmName[kPtWarmCap][64]{};
 
 PROVIDERS = r'''
 static bool g_optSiVisual=true,g_optSiSound=true,g_optSound=true,g_optIcon=true,g_optFf=true;
-static bool hitEnabled=true;
+static bool hitEnabled=true,g_optHitHead=false;
 static DWORD fixtureNow=1000,g_lastHitFeedbackAt=0,g_siStreakLastKillAt=0,g_ciStreakLastKillAt=0,g_suppressCommonHitUntil=0;
 #define GetTickCount() fixtureNow
 static int g_siStreak=0,g_ciStreak=0,g_feedbackStreakWindowSec=3,g_feedbackLogLeft=0;
@@ -42,6 +43,20 @@ static bool g_pendingCommonHit=false,g_pendingCiImpactScan=false;
 static DWORD g_pendingCommonHitAt=0;
 static bool IsLocalAttacker(void*){return localAttacker;}
 static bool DissCiWanted(){return false;}
+static bool DamageKillHudNeedsCommonImpact(){return false;}
+static constexpr DWORD kHeadImpactMatchMs=80,kCiTraceMinIntervalMs=40;
+static std::atomic<DWORD> g_lastLocalGunImpactAt{0};
+static DWORD g_ciTraceImpactAt=0,g_headTraceImpactAt=0,g_lastCiTraceAt=0;
+static int g_headTraceEntity=0,traceCalls=0,traceVictim=12;
+static CRITICAL_SECTION g_fxHpCs;
+struct TraceResultPod {int hitgroup=0;};
+static int TraceLocalBulletImpact(const float*,TraceResultPod& trace) {
+ ++traceCalls;g_lastCiTraceAt=GetTickCount();trace.hitgroup=1;return traceVictim;
+}
+static void RunDeferredCiTrace(){
+ ++traceCalls;g_lastCiTraceAt=GetTickCount();g_pendingCiImpactScan=false;g_headTraceImpactAt=g_ciTraceImpactAt;g_headTraceEntity=traceVictim;
+}
+void HitFeedbackSiHit(float,float,float,int=0);
 static bool EvBool(void*,const char* key){
  return (!strcmp(key,"blast") && eventBlast) || (!strcmp(key,"headshot") && eventHeadshot);
 }
@@ -230,6 +245,40 @@ int main(int argc,char** argv){
   ok &= Check(commandCount==2 && lastCommand=="r_screenoverlay frame_7","low FPS skips obsolete frames");
   PumpFeedbackOverlaySequence(5895);
   ok &= Check(commandCount==3 && lastCommand=="r_screenoverlay frame_90","the last frame is playable");
+ }else if(test==31){
+  Load("ci",R"("hit":{"sound":"body"},"hit_head":{"sound":"head_hit"},"headshot":{"sound":"head_kill"},"streak":{"enabled":true},"streak_1":{"sound":"streak"})");
+  DlcFx fx{};
+  ok &= Check(DlcResolve("ci","hit_head",false,false,1,&fx) && !strcmp(fx.sound,"head_hit"),"head hit resolves separately");
+  HitFeedbackCi("hit_head",true,false,false,0,0,0);
+  ok &= Check(applied==1 && g_ciStreak==0 && !strcmp(last.sound,"head_hit"),"CI head hit does not advance the streak");
+  Load("ci",R"("hit":{"sound":"body"},"hit_head":{})");
+  ok &= Check(DlcResolve("ci","hit_head",false,false,0,&fx) && !strcmp(fx.sound,"body"),"empty head media uses hit");
+  Load("ff",R"("hit":{"sound":"ff_hit"},"hit_head":{"sound":"ignored"})");
+  ok &= Check(!DlcFindStyle("ff")->hitHead.used && DlcFindStyle("ff")->namedCount==0,"hit_head reserved outside CI/SI");
+ }else if(test==32){
+  InitializeCriticalSection(&g_fxHpCs);
+  Load("ci",R"("hit":{"sound":"ci_body"},"hit_head":{"sound":"ci_head"})");
+  Load("si",R"("hit":{"overlay":"si_body","sound":"si_body"},"hit_head":{"overlay":"si_head","sound":"si_head"})");
+  g_optSiSound=false;g_lastLocalGunImpactAt=fixtureNow;
+  HitFeedbackSiHit(0,0,0,12);
+  ok &= Check(traceCalls==0 && !strcmp(last.overlay,"si_body") && !strcmp(last.sound,"ci_body"),"off preserves SI hit with no trace");
+  g_optHitHead=true;
+  HitFeedbackSiHit(0,0,0,9);
+  ok &= Check(traceCalls==1 && !strcmp(last.overlay,"si_body"),"SI head hit requires a matching victim");
+  HitFeedbackSiHit(0,0,0,12);
+  ok &= Check(traceCalls==1 && !strcmp(last.overlay,"si_head") && !strcmp(last.sound,"ci_head"),"one trace and explicit media sources");
+  HitFeedbackSiHit(0,0,0,12);
+  ok &= Check(traceCalls==1 && !strcmp(last.overlay,"si_body"),"head trace consumed once");
+  fixtureNow+=50;g_lastLocalGunImpactAt=fixtureNow;g_ciTraceImpactAt=fixtureNow;g_pendingCiImpactScan=true;
+  HitFeedbackSiHit(0,0,0,12);
+  ok &= Check(traceCalls==2 && !strcmp(last.overlay,"si_head") && !g_pendingCiImpactScan,"shared CI trace reused for SI");
+  fixtureNow+=50;g_lastLocalGunImpactAt=fixtureNow;g_ciTraceImpactAt=fixtureNow-1;g_pendingCiImpactScan=true;
+  HitFeedbackSiHit(0,0,0,12);
+  ok &= Check(traceCalls==3 && !strcmp(last.overlay,"si_body"),"a different pending CI impact has priority over an optional SI ray");
+  fixtureNow+=50;g_lastLocalGunImpactAt=fixtureNow;Load("si",SiMedia);g_optSiSound=true;
+  HitFeedbackSiHit(0,0,0,12);
+  ok &= Check(traceCalls==3 && !strcmp(last.sound,"si_sound"),"no eligible head media, no extra ray");
+  DeleteCriticalSection(&g_fxHpCs);
  }else return 2;
  return ok?0:1;
 }
@@ -248,7 +297,7 @@ def main():
     ])
     runtime = '\n'.join(block(proxy, r'^(?:static )?(?:void|bool|int) '+name+r'\([^;]*?\) \{') for name in [
         'StartFeedbackOverlay', 'PumpFeedbackOverlaySequence', 'CiChannelOn', 'SiChannelOn', 'AssembleSiFx', 'HitFeedbackCi', 'HitFeedbackFf',
-        'FeedbackStreakMax', 'FeedbackAdvanceStreak', 'HitFeedbackSiHit', 'FeedbackSiKill', 'HitFeedbackOnKill',
+        'FeedbackStreakMax', 'FeedbackAdvanceStreak', 'HeadHitMediaEnabled', 'MatchSiHeadImpact', 'HitFeedbackSiHit', 'FeedbackSiKill', 'HitFeedbackOnKill',
     ])
     precache = (core / 'clientux/system/skeeto_catalog_precache.cpp').read_text(encoding='utf-8-sig')
     for function in ('PtWarmEnqueue', 'PtWarmEnqueueFx', 'PtWarmEnqueueStyle'):
@@ -264,7 +313,7 @@ def main():
         built = subprocess.run(['cmd', '/c', 'build.bat'], cwd=work, capture_output=True)
         assert built.returncode == 0, (built.stdout + built.stderr).decode(errors='replace')
         failed = []
-        for case in range(31):
+        for case in range(33):
             result = subprocess.run([str(work / 'fixture.exe'), str(case)], capture_output=True, text=True, timeout=10)
             print(f'case {case}: {"PASS" if result.returncode == 0 else "FAIL"}', flush=True)
             if result.returncode:

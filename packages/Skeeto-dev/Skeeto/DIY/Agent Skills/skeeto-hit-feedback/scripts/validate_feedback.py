@@ -14,7 +14,7 @@ from pathlib import Path
 
 
 CHANNELS = {"ci", "si", "ff", "fx"}
-EVENT_KEYS = {"hit", "kill", "headshot", "melee", "grenade", "streak_default"}
+EVENT_KEYS = {"hit", "hit_head", "kill", "headshot", "melee", "grenade", "streak_default"}
 EVENT_FIELDS = {
     "priority", "overlay", "overlay_sequence", "overlay_step_ms", "overlay_ms",
     "duration", "overlay_duration", "particle", "particles", "sound", "sounds", "world",
@@ -281,6 +281,8 @@ class Validator:
         for key, value in data.items():
             if key in TOP_FIELDS:
                 continue
+            if key == "hit_head" and channel not in {"ci", "si"}:
+                self.warn(str(path) + " hit_head", "Head-hit feedback is used only by ci and si")
             if key == "grenade" and channel not in {"ci", "si"}:
                 self.warn(str(path) + " grenade", "Blast kill feedback is used only by ci and si")
             if key in EVENT_KEYS or re.fullmatch(r"streak_(?:[1-9]|10)", key):

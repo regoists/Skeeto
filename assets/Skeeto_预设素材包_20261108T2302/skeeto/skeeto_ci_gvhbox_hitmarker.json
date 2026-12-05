@@ -34,6 +34,28 @@
       "skeeto/gvhbox_hitmarker/hm_body_10.mp3"
     ]
   },
+  "hit_head": {
+    "overlay_sequence": [
+      "skeeto/gvhbox_hitmarker/head_01",
+      "skeeto/gvhbox_hitmarker/head_02",
+      "skeeto/gvhbox_hitmarker/head_03",
+      "skeeto/gvhbox_hitmarker/head_04",
+      "skeeto/gvhbox_hitmarker/head_05",
+      "skeeto/gvhbox_hitmarker/head_06",
+      "skeeto/gvhbox_hitmarker/head_07",
+      "skeeto/gvhbox_hitmarker/head_08",
+      "skeeto/gvhbox_hitmarker/head_09",
+      "skeeto/gvhbox_hitmarker/head_10",
+      "skeeto/gvhbox_hitmarker/head_11",
+      "skeeto/gvhbox_hitmarker/head_12",
+      "skeeto/gvhbox_hitmarker/head_13",
+      "skeeto/gvhbox_hitmarker/head_14",
+      "skeeto/gvhbox_hitmarker/head_15"
+    ],
+    "overlay_step_ms": 16,
+    "overlay_ms": 240,
+    "sound": "skeeto/gvhbox_hitmarker/hm_head.mp3"
+  },
   "kill": {
     "priority": 10,
     "overlay_sequence": [

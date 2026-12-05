@@ -24,53 +24,59 @@ bool HitFeedbackMenuPaint(Line line, Rule rule, Footer footer, OutlineTip outlin
 		MenuRenumberItem(buf, _countof(buf), 1);
 		adjustLine(y, 1);
 		y += lh;
-		swprintf_s(buf, 192, HitFeedbackMenuLabel(1, 2), g_optBossHitActiveOnly
+		swprintf_s(buf, 192, HitFeedbackMenuLabel(1, 2), MenuOnOff(g_optHitHead));
+		line(y, MenuToggleRgb(g_optHitHead), buf);
+		y = SurfWrapDesign(y + lh, cHint, UiText(UiId::FeedbackHeadHitHint, L"    需要素材包配置 hit_head，命中部位由客户端估算。"), MenuHintGap());
+		swprintf_s(buf, 192, HitFeedbackMenuLabel(1, 3), g_optBossHitActiveOnly
 			? UiText(UiId::BossHitRecentAttack, L"近期攻击 + 伤害") : UiText(UiId::BossHitAnyDamage, L"造成伤害"));
-		MenuRenumberItem(buf, _countof(buf), 2);
+		MenuRenumberItem(buf, _countof(buf), 3);
 		line(y, cText, buf);
 		y += lh;
 		y = SurfWrapDesign(y, cHint, UiText(UiId::BossHitTriggerHint,
 			L"    默认仅近期本地枪击或近战时触发，减少持续燃烧刷提示；切换为造成伤害可恢复原行为。不影响伤害数字和击杀反馈。"), MenuHintGap());
-		swprintf_s(buf, 192, HitFeedbackMenuLabel(1, 3), MenuOnOff(g_optBloodSplat));
-		MenuRenumberItem(buf, _countof(buf), 3);
+		swprintf_s(buf, 192, HitFeedbackMenuLabel(1, 4), MenuOnOff(g_optBloodSplat));
+		MenuRenumberItem(buf, _countof(buf), 4);
 		line(y, MenuToggleRgb(g_optBloodSplat), buf);
 		y += lh;
 		y = SurfWrapDesign(y, cHint, UiText(UiId::BloodSplatHint,
 			L"    击中、击杀、刀杀和爆头击杀时播放血肉音。击中跟随击中反馈，击杀跟随击杀反馈。需要总音效。"), MenuHintGap());
-		line(y, cSection, UiText(UiId::HitFeedbackLimitSection, L"—— 数量上限 ——"));
-		y += lh;
-		swprintf_s(buf, 192, HitFeedbackMenuLabel(1, 4), DlcStyleLimit());
-		MenuRenumberItem(buf, _countof(buf), 4);
-		adjustLine(y, 4);
-		y += lh;
-		y = SurfWrapDesign(y, cHint, UiText(UiId::FeedbackJsonLimitHint,
-			L"    默认 64，最高 512。修改后返回游戏主菜单生效，不在对局中重新扫描。"), MenuHintGap());
-		swprintf_s(buf, 192, HitFeedbackMenuLabel(1, 5), g_skeetoParticleManifestLimit);
-		MenuRenumberItem(buf, _countof(buf), 5);
-		adjustLine(y, 5);
-		y += lh;
-		y = SurfWrapDesign(y, cHint, UiText(UiId::ParticleManifestLimitHint,
-			L"    循环：16 / 32 / 48，默认 32。只统计 Skeeto 粒子清单，游戏启动时注册；修改后下次启动生效。平台关闭时不注册。"), MenuHintGap());
 		line(y, cSection, UiText(UiId::HitFeedbackFriendlySection, L"—— 友伤反馈 ——"));
 		y += lh;
-		swprintf_s(buf, 192, HitFeedbackMenuLabel(1, 6), MenuOnOff(g_optFf));
-		MenuRenumberItem(buf, _countof(buf), 6);
+		swprintf_s(buf, 192, HitFeedbackMenuLabel(1, 5), MenuOnOff(g_optFf));
+		MenuRenumberItem(buf, _countof(buf), 5);
 		line(y, MenuToggleRgb(g_optFf), buf);
 		y += lh;
 		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_c1ac693f, L"    使用客户端收到的真实掉血事件，不靠瞄准方向推断"), MenuHintGap());
 		y = SurfWrapDesign(y, RGB(120, 180, 220), UiText(UiId::Text_dab3f710, L"    可自行DIY新增，JSON文件可配置所有路径与规则"), MenuHintGap());
+		line(y, cSection, UiText(UiId::HitFeedbackVolumeSection, L"—— 反馈音量 ——"));
+		y += lh;
+		swprintf_s(buf, 192, HitFeedbackMenuLabel(1, 6), g_optSfxVol);
+		MenuRenumberItem(buf, _countof(buf), 6);
+		adjustLine(y, 6);
+		y = SurfWrapDesign(y + lh, cHint, UiText(UiId::Text_d3e32b3f, L"    只调命中反馈音效，不影响游戏音量/音乐音量"), MenuHintGap());
+		line(y, cSection, UiText(UiId::HitFeedbackLimitSection, L"—— 数量上限 ——"));
+		y += lh;
+		swprintf_s(buf, 192, HitFeedbackMenuLabel(1, 7), DlcStyleLimit());
+		MenuRenumberItem(buf, _countof(buf), 7);
+		adjustLine(y, 7);
+		y += lh;
+		y = SurfWrapDesign(y, cHint, UiText(UiId::FeedbackJsonLimitHint,
+			L"    默认 64，最高 512。修改后返回游戏主菜单生效，不在对局中重新扫描。"), MenuHintGap());
+		swprintf_s(buf, 192, HitFeedbackMenuLabel(1, 8), g_skeetoParticleManifestLimit);
+		MenuRenumberItem(buf, _countof(buf), 8);
+		adjustLine(y, 8);
+		y += lh;
+		y = SurfWrapDesign(y, cHint, UiText(UiId::ParticleManifestLimitHint,
+			L"    循环：16 / 32 / 48，默认 32。只统计 Skeeto 粒子清单，游戏启动时注册；修改后下次启动生效。平台关闭时不注册。"), MenuHintGap());
 		line(y, cSection, UiText(UiId::FeedbackWorkshopSection, L"—— 工坊素材 ——"));
 		y += lh;
-		swprintf_s(buf, 192, HitFeedbackMenuLabel(1, 7), MenuOnOff(g_optFeedbackWorkshopRecovery));
-		MenuRenumberItem(buf, _countof(buf), 7);
+		swprintf_s(buf, 192, HitFeedbackMenuLabel(1, 9), MenuOnOff(g_optFeedbackWorkshopRecovery));
+		MenuRenumberItem(buf, _countof(buf), 9);
 		line(y, MenuToggleRgb(g_optFeedbackWorkshopRecovery), buf);
 		y += lh;
 		y = SurfWrapDesign(y, cHint, UiText(UiId::FeedbackWorkshopRecoveryHint,
 			L"    默认关闭。仅用于工坊订阅版很晚才挂上时再补读；本地 addons 不依赖此项。若游戏推迟工坊挂载，可能需返回游戏主菜单。"), MenuHintGap());
-		swprintf_s(buf, 192, HitFeedbackMenuLabel(1, 8), g_optSfxVol);
-		MenuRenumberItem(buf, _countof(buf), 8);
-		adjustLine(y, 8);
-		line(y + lh, cHint, UiText(UiId::Text_d3e32b3f, L"    只调命中反馈音效，不影响游戏音量/音乐音量"));
+		HitFeedbackMenuNoteBottom(y);
 		outlineTip(UiText(UiId::Text_465c2dbc, L"← 上一页（←键）"));
 		footer();
 	} else {

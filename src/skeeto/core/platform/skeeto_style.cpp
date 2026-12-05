@@ -311,7 +311,7 @@ static bool ExtractFx(const char* objStart, DlcFx* fx) {
 static bool IsReservedStyleKey(const char* key) {
 	return !_stricmp(key, "id") || !_stricmp(key, "name") || !_stricmp(key, "channel")
 		|| !_stricmp(key, "sort") || !_stricmp(key, "streak") || !_stricmp(key, "note")
-		|| !_stricmp(key, "hit") || !_stricmp(key, "kill") || !_stricmp(key, "headshot")
+		|| !_stricmp(key, "hit") || !_stricmp(key, "hit_head") || !_stricmp(key, "kill") || !_stricmp(key, "headshot")
 		|| !_stricmp(key, "melee") || !_stricmp(key, "grenade") || !_stricmp(key, "streak_default")
 		|| !_strnicmp(key, "streak_", 7);
 }
@@ -378,8 +378,10 @@ static bool ParseStyleJson(const char* json, DlcStyle* st) {
 	grabEvent("kill", &st->kill);
 	grabEvent("headshot", &st->headshot);
 	grabEvent("melee", &st->melee);
-	if (!_stricmp(st->channel, "ci") || !_stricmp(st->channel, "si"))
+	if (!_stricmp(st->channel, "ci") || !_stricmp(st->channel, "si")) {
+		grabEvent("hit_head", &st->hitHead);
 		grabEvent("grenade", &st->grenade);
+	}
 
 	for (int i = 1; i <= 10; ++i) {
 		char key[16];
@@ -838,10 +840,11 @@ bool DlcResolve(const char* channel, const char* kindHint, bool headshot, bool m
 	if (!st) return false;
 
 	DlcFx best{};
-	const bool wantHit = kindHint && !_stricmp(kindHint, "hit");
+	const bool wantHeadHit = kindHint && !_stricmp(kindHint, "hit_head");
 
-	if (wantHit) {
-		Consider(&best, &st->hit);
+	if (wantHeadHit || (kindHint && !_stricmp(kindHint, "hit"))) {
+		if (wantHeadHit) Consider(&best, &st->hitHead);
+		if (!best.used) Consider(&best, &st->hit);
 		if (!best.used) return false;
 		*out = best;
 		return true;

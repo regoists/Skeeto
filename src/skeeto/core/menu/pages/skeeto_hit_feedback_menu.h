@@ -33,6 +33,7 @@ enum class HitFeedbackMenuAction : unsigned char {
 	CycleBossHitTrigger,
 	ToggleBloodSplat,
 	ToggleWorkshopRecovery,
+	ToggleHeadHit,
 };
 struct HitFeedbackMenuItem {
 	UiId labelId;
@@ -53,13 +54,14 @@ inline constexpr HitFeedbackMenuItem kHitFeedbackMenuItems[] = {
 	{UiId::Text_d55e1d44, L"[8] 特感音效 %s", UiId{}, L"", HitFeedbackMenuAction::ToggleSpecialSound, false},
 	{UiId::Text_f471ee0e, L"[9] 特殊击杀反馈 %s", UiId{}, L"", HitFeedbackMenuAction::ToggleSpecialKill, false},
 	{UiId::Text_40ba58f1, L"[1] 击中反馈(hit)单独开关 %s", UiId{}, L"", HitFeedbackMenuAction::CycleHitMode, false},
-	{UiId::BossHitTrigger, L"[2] Tank/Witch Hit 触发 【%s】", UiId{}, L"", HitFeedbackMenuAction::CycleBossHitTrigger, false},
-	{UiId::BloodSplat, L"[3] 命中触发血肉音效 %s", UiId{}, L"", HitFeedbackMenuAction::ToggleBloodSplat, false},
-	{UiId::FeedbackJsonLimit, L"[4] JSON 数量上限 【%d 套】", UiId{}, L"", HitFeedbackMenuAction::CycleJsonLimit, false},
-	{UiId::ParticleManifestLimit, L"[5] 粒子清单上限 【%d 个】", UiId{}, L"", HitFeedbackMenuAction::CycleParticleManifestLimit, false},
-	{UiId::Text_bb642853, L"[6] 友伤反馈 %s", UiId{}, L"", HitFeedbackMenuAction::ToggleFriendlyFire, false},
-	{UiId::FeedbackWorkshopRecovery, L"[7] 工坊素材延迟加载补救 %s", UiId{}, L"", HitFeedbackMenuAction::ToggleWorkshopRecovery, false},
-	{UiId::Text_2e13bda0, L"[8] 反馈音量 【%d%%】", UiId{}, L"", HitFeedbackMenuAction::AdjustVolume, false},
+	{UiId::FeedbackHeadHit, L"[2] 命中头部反馈 %s", UiId{}, L"", HitFeedbackMenuAction::ToggleHeadHit, false},
+	{UiId::BossHitTrigger, L"[3] Tank/Witch Hit 触发 【%s】", UiId{}, L"", HitFeedbackMenuAction::CycleBossHitTrigger, false},
+	{UiId::BloodSplat, L"[4] 命中触发血肉音效 %s", UiId{}, L"", HitFeedbackMenuAction::ToggleBloodSplat, false},
+	{UiId::Text_bb642853, L"[5] 友伤反馈 %s", UiId{}, L"", HitFeedbackMenuAction::ToggleFriendlyFire, false},
+	{UiId::Text_2e13bda0, L"[6] 反馈音量 【%d%%】", UiId{}, L"", HitFeedbackMenuAction::AdjustVolume, false},
+	{UiId::FeedbackJsonLimit, L"[7] JSON 数量上限 【%d 套】", UiId{}, L"", HitFeedbackMenuAction::CycleJsonLimit, false},
+	{UiId::ParticleManifestLimit, L"[8] 粒子清单上限 【%d 个】", UiId{}, L"", HitFeedbackMenuAction::CycleParticleManifestLimit, false},
+	{UiId::FeedbackWorkshopRecovery, L"[9] 工坊素材延迟加载补救 %s", UiId{}, L"", HitFeedbackMenuAction::ToggleWorkshopRecovery, false},
 };
 constexpr int HitFeedbackMenuItemCount() {
 	return static_cast<int>(sizeof(kHitFeedbackMenuItems) / sizeof(kHitFeedbackMenuItems[0]));
@@ -70,11 +72,12 @@ constexpr bool HitFeedbackMenuItemsValid() {
 		const HitFeedbackMenuItem& item = kHitFeedbackMenuItems[i];
 		if (item.hasAlternateLabel != (item.alternateLabelId != UiId{})) return false;
 	}
-	return HitFeedbackMenuItemCount() == 17
+	return HitFeedbackMenuItemCount() == 18
 		&& (HitFeedbackMenuItemCount() + kMenuItemsPerPage - 1) / kMenuItemsPerPage == 2
 		&& kHitFeedbackMenuItems[0].action == HitFeedbackMenuAction::ToggleParticlePlatform
-		&& kHitFeedbackMenuItems[15].action == HitFeedbackMenuAction::ToggleWorkshopRecovery
-		&& kHitFeedbackMenuItems[16].action == HitFeedbackMenuAction::AdjustVolume;
+		&& kHitFeedbackMenuItems[10].action == HitFeedbackMenuAction::ToggleHeadHit
+		&& kHitFeedbackMenuItems[14].action == HitFeedbackMenuAction::AdjustVolume
+		&& kHitFeedbackMenuItems[17].action == HitFeedbackMenuAction::ToggleWorkshopRecovery;
 }
 static_assert(HitFeedbackMenuItemsValid(), "hit feedback menu order or pagination needs review");
 

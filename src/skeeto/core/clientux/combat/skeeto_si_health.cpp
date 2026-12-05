@@ -461,7 +461,7 @@ void SiHealthCheckpointDmgPaintPump() {
 			if ((g_optClientDmgNum || DamageKillHudNeedsSpecialDamage()))
 				ClientUxDmgOnSi(tankEnt, tankId, delta);
 			if (bossHitAllowed && (HitModeSiAllowed() || HitModeCiAllowed()))
-				HitFeedbackSiHit(pos[0], pos[1], pos[2] + 40.f);
+				HitFeedbackSiHit(pos[0], pos[1], pos[2] + 40.f, tankId);
 			if (g_hitDetectLogLeft > 0) {
 				--g_hitDetectLogLeft;
 				Log("ckpt-tank dmg=%d id=%d total=%d hit_allowed=%d active_only=%d",
@@ -545,7 +545,7 @@ static void OnSiHealthDecreased(void* ent, int objectId, int oldHp, int newHp, b
 		ClientUxDmgOnSi(ent, objectId, dmgAmt, newHp);
 		if (HitModeSiAllowed()) {
 			const float* o = (const float*)((const uint8_t*)ent + g_offOrigin);
-			HitFeedbackSiHit(o[0], o[1], o[2] + 40.f);
+			HitFeedbackSiHit(o[0], o[1], o[2] + 40.f, gun && newHp > 1 ? objectId : 0);
 		}
 	}
 	if (g_hitDetectLogLeft > 0) {

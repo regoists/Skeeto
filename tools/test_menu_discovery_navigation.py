@@ -24,6 +24,8 @@ PRELUDE = r'''
 #include "ui_main/skeeto_mainui_services.h"
 int g_menuPage=0,g_menuPagePrev=0,g_menuSub=0,g_navMenuSel=0,g_radarMenuSel=0,g_vmSelected=0,g_soundVolumeMenuSel=0,g_soundVolumeAuxSel=-1;
 bool g_menuVisible=true,g_menuParked=false;
+int g_menuChoiceDigit=0;
+int MenuChoiceDigit(){return g_menuChoiceDigit;}
 int g_sktFontEpoch=1,g_menuFontFlags=0;int g_menuClientCw=1920,g_menuClientCh=1080;int g_uiFont=18;float g_menuScale=1;
 int dirty=0,actions=0,refresh=0,measurements=0,searchClicks=0;int g_menuDiscoveryAnchor=-1;
 std::atomic_bool g_mainUiMenuContext{false},g_mainUiInputReady{true};
@@ -71,6 +73,13 @@ int main(){
  Select(mirror);assert(g_menuPage==kMenuPageViewModel&&g_menuSub==0&&g_menuPagePrev==g_menuPage);
  assert(actions==0&&wcsstr(MenuDiscoveryHeading(L"title"),L"[2]"));
  MenuProcessKey(0);assert(g_menuPage==kMenuPageSearch&&!wcscmp(g_menuSearch.query,L"viewmodel 镜像"));
+ // Reordered feedback rows still use their visible digits when located from search.
+ Select(Find(L"命中头部反馈",kMenuPageHitFeedback));
+ assert(g_menuPage==kMenuPageHitFeedback&&g_menuSub==1&&actions==0&&wcsstr(MenuDiscoveryHeading(L"title"),L"[2]"));
+ MenuProcessKey(0);
+ Select(Find(L"反馈音量",kMenuPageHitFeedback));
+ assert(g_menuPage==kMenuPageHitFeedback&&g_menuSub==1&&actions==0&&wcsstr(MenuDiscoveryHeading(L"title"),L"[6]"));
+ MenuProcessKey(0);
  // The TAB style descriptor is a passive page jump with a normal search return.
  Select(Find(L"面板样式",kMenuPageTabBoardStyle));
  assert(g_menuPage==kMenuPageTabBoardStyle&&g_menuSub==0&&actions==0);

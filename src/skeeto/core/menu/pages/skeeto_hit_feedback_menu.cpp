@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_hit_feedback_menu.h"
+#include "clientux/combat/skeeto_hit_feedback.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "platform/skeeto_style.h"
@@ -42,6 +43,10 @@ bool HitFeedbackMenuKey(int digit) {
 	case HitFeedbackMenuAction::ToggleBloodSplat:
 		g_optBloodSplat = !g_optBloodSplat;
 		if (!g_optBloodSplat) HitFeedbackMenuOnBloodSplatDisabled();
+		break;
+	case HitFeedbackMenuAction::ToggleHeadHit:
+		HitFeedbackSetHeadHitEnabled(!g_optHitHead);
+		if (g_optHitHead) HitFeedbackMenuPrecache("menu-head-hit");
 		break;
 	case HitFeedbackMenuAction::ToggleWorkshopRecovery:
 		g_optFeedbackWorkshopRecovery = !g_optFeedbackWorkshopRecovery;

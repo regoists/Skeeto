@@ -46,6 +46,7 @@ struct SkeetoScriptMenuItem {
 	SkeetoScriptMenuAction action;
 	int targetPage;
 };
+// English labels use the mod name after ，即. Keep the row number, settings marker and format arguments.
 static constexpr SkeetoScriptMenuItem kSkeetoScriptMenuItems[] = {
 	{UiId::Text_cff3a6c6, L"[1] 低血量红屏提示，即Low Health Visual Cue %s", SkeetoScriptMenuAction::ToggleLowHealthCue, -1},
 	{UiId::Text_7f0aa63f, L"[2] 吃药绿屏提示，即Healing Green Fade Effect %s", SkeetoScriptMenuAction::ToggleHealFade, -1},
@@ -73,7 +74,7 @@ static constexpr SkeetoScriptMenuItem kSkeetoScriptMenuItems[] = {
 	{UiId::AlarmCarGlowEntry, L"[6] 警报车武装描边，即Alarm Car Glow 【进入设置】", SkeetoScriptMenuAction::OpenAlarmCarGlow, kMenuPageAlarmCarGlow},
 	{UiId::ClientPerfEntry, L"[7] 客户端性能预设，即Client Perf Presets 【进入设置】", SkeetoScriptMenuAction::OpenClientPerf, kMenuPageClientPerf},
 	{UiId::FpbEntry, L"[8] 更好的第一人称身体，即Lux's Survivor Legs script(Advanced) 【进入设置】", SkeetoScriptMenuAction::OpenFpb, kMenuPageFpb},
-	{UiId::ScriptDamageNumbersEntry, L"[9] 3D 伤害数字与击杀计数 【进入设置】", SkeetoScriptMenuAction::OpenDamageNumbers, kMenuPageDamageKillHud},
+	{UiId::ScriptDamageNumbersEntry, L"[9] 3D 伤害数字与击杀计数，即3D Damage, Kills 【进入设置】", SkeetoScriptMenuAction::OpenDamageNumbers, kMenuPageDamageKillHud},
 };
 static constexpr int SkeetoScriptMenuItemCount() {
 	return static_cast<int>(sizeof(kSkeetoScriptMenuItems) / sizeof(kSkeetoScriptMenuItems[0]));

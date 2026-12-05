@@ -55,6 +55,7 @@ static void PtWarmEnqueueFx(const DlcFx* fx) {
 static void PtWarmEnqueueStyle(const DlcStyle* st) {
 	if (!st) return;
 	PtWarmEnqueueFx(&st->hit);
+	if (g_optHitHead) PtWarmEnqueueFx(&st->hitHead);
 	PtWarmEnqueueFx(&st->kill);
 	PtWarmEnqueueFx(&st->headshot);
 	PtWarmEnqueueFx(&st->melee);

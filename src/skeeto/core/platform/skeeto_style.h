@@ -52,6 +52,7 @@ struct DlcStyle {
 	DlcFx kill{};
 	DlcFx headshot{};
 	DlcFx melee{};
+	DlcFx hitHead{}; // Optional nonlethal head hit for CI and SI.
 	DlcFx grenade{}; // Optional blast-kill candidate for CI and SI.
 	DlcFx streak[12]{}; // 1..10 used; [0] unused; [11]=default overflow
 	bool streakSlot[12]{};
