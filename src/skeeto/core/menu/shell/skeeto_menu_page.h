@@ -7,6 +7,7 @@
 int MenuChoiceDigit();
 bool MenuSelectChoice(int digit);
 
+// Append the localized adjustment hint and active < marker. The shared renderer draws both in orange.
 inline COLORREF MenuChoiceLabel(wchar_t* text, size_t capacity, int digit, COLORREF adjust) {
 	wcsncat_s(text, capacity, UiText(UiId::TextXhairAdjustMark, L"  - / + 调节"), _TRUNCATE);
 	if (digit == MenuChoiceDigit()) wcsncat_s(text, capacity, L"  <", _TRUNCATE);

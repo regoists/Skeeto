@@ -113,8 +113,8 @@ void ClientPerfMenuPaint(Line line, Rule rule, Footer footerNav,
 	footerNav();
 }
 
-template <class Line, class LinePicked, class Rule, class Footer, class PageNav, class OnOff, class Col>
-void SupplyScanMenuPaintBundle(Line line, LinePicked linePicked, Rule rule, Footer footerNav, PageNav pageNav,
+template <class Line, class Rule, class Footer, class PageNav, class OnOff, class Col>
+void SupplyScanMenuPaintBundle(Line line, Rule rule, Footer footerNav, PageNav pageNav,
 	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust, OnOff onoff, Col col) {
 	wchar_t buf[192]{};
 	if (g_menuPage == kMenuPageSupplyScan) {
@@ -176,9 +176,7 @@ void SupplyScanMenuPaintBundle(Line line, LinePicked linePicked, Rule rule, Foot
 				break;
 			}
 			MenuRenumberItem(buf, _countof(buf), digit);
-			linePicked(y, color, buf, g_supplyScanSel == index
-				&& item->action >= SupplyScanMenuAction::ColorHealth
-				&& item->action <= SupplyScanMenuAction::ColorWeapon);
+			line(y, color, buf);
 			y += lh;
 			if (item->action == SupplyScanMenuAction::Toggle)
 				y = SurfWrapDesign(y, cHint, UiText(UiId::SupplyScanToggleHint,

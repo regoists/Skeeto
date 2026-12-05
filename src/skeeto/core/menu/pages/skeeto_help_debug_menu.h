@@ -35,7 +35,7 @@ void DisclaimerMenuPaint(Line line, Rule rule, Footer footerNav,
 	y = SurfWrapDesign(y, cText, UiText(UiId::DisclaimerBody1,
 		L"    Skeeto 会读取、修改游戏进程内存；部分功能使用内存补丁和 Hook。这些技术与注入式外挂有相似之处。服务器或反作弊如何看待它，我无法保证。"), MenuHintGap());
 	y = SurfWrapDesign(y + 8, cText, UiText(UiId::DisclaimerBody2,
-		L"    我的原则是只在不禁止 Mod 的服务器使用 Skeeto，也只开发我认为不过分的功能。这个尺度带有主观性，你可能有不同判断。"), MenuHintGap());
+		L"    我的原则是确保Skeeto只在不禁止mod的服务器内可用（若一个服务器本身不对mod做限制，那我默认它对Skeeto这种东西也是包容的）。我也只开发我认为不过分的功能。这个尺度带有主观性，你可能有不同判断。"), MenuHintGap());
 	y = SurfWrapDesign(y + 8, cHint, UiText(UiId::DisclaimerBody3,
 		L"    请遵守所在服务器的规则。允许 Mod 不代表接受所有功能；拿不准时，先关闭相关功能。默认开启的按键列表只显示可绑定指令，不会开启实际游戏功能。"), MenuHintGap());
 	y = SurfWrapDesign(y + 8, RGB(255, 100, 100), UiText(UiId::DisclaimerBody4,

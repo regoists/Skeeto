@@ -96,7 +96,7 @@ void FastLoadMenuPaint(Line line, Rule rule, Footer footerNav, PageNav pageNav,
 	if (g_menuPage != kMenuPageFastLoad && g_menuPage != kMenuPageFastLoadExperiments) return;
 	wchar_t buf[192]{};
 
-	swprintf_s(buf,192,L"%s (%d/%d)",(g_menuPage==kMenuPageFastLoadExperiments?UiText(UiId::FastLoadExperimentsTitle,L"加载实验性选项"):UiText(UiId::FastLoadTitle,L"引擎资源加载提速（Beta）")),g_menuSub+1,MenuPageSubCount(g_menuPage));
+	swprintf_s(buf,192,L"%s (%d/%d)",(g_menuPage==kMenuPageFastLoadExperiments?UiText(UiId::FastLoadExperimentsTitle,L"加载实验性选项"):UiText(UiId::FastLoadTitle,L"引擎资源加载提速")),g_menuSub+1,MenuPageSubCount(g_menuPage));
 line(10,cTitle,buf);rule();
 int y=48;
 const bool attachFailed = FastLoadMenuAttachFailed();

@@ -156,6 +156,66 @@ static void MenuCommitContentLayout() {
 	MenuPlacePanelXY();
 }
 
+// Numbered adjustments keep the option/value white and the full localized hint and active < orange.
+static void MenuPaintNumberedLine(int x, int y, COLORREF color,
+	COLORREF mutedColor, COLORREF adjustColor, const wchar_t* text) {
+	if (!text || text[0] != L'[' || text[1] < L'1' || text[1] > L'9' || text[2] != L']' || color == mutedColor) {
+		SurfText(x, y, color, text);
+		return;
+	}
+	constexpr COLORREF bodyColor = RGB(255, 255, 255);
+	constexpr const wchar_t* shortcuts[] = { L"- / +", L"-/+", L"`-`/`=`" };
+	const wchar_t* cursor = text;
+	bool split = false;
+	for (;;) {
+		const wchar_t* key = nullptr;
+		size_t length = 0;
+		for (const wchar_t* shortcut : shortcuts) {
+			const wchar_t* found = wcsstr(cursor, shortcut);
+			if (found && (!key || found < key)) {
+				key = found;
+				length = wcslen(shortcut);
+			}
+		}
+		if (!key) {
+			SurfText(x, y, split || color == adjustColor ? bodyColor : color, cursor);
+			return;
+		}
+		const wchar_t* end = key + length;
+		constexpr const wchar_t* instructions[] = { L" 调节", L" adjust", L" to adjust" };
+		for (const wchar_t* instruction : instructions) {
+			const size_t size = wcslen(instruction);
+			if (!_wcsnicmp(end, instruction, size)) {
+				end += size;
+				break;
+			}
+		}
+		if (key > cursor && ((key[-1] == L'（' && *end == L'）') || (key[-1] == L'(' && *end == L')'))) {
+			--key;
+			++end;
+		}
+		// MenuChoiceLabel appends this marker only to the active row.
+		if (!wcscmp(end, L"  <")) end += 3;
+
+		wchar_t body[192]{};
+		const size_t bodyLength = static_cast<size_t>(key - cursor);
+		if (bodyLength >= _countof(body)) {
+			SurfText(x, y, bodyColor, cursor);
+			return;
+		}
+		wcsncpy_s(body, _countof(body), cursor, bodyLength);
+		SurfText(x, y, bodyColor, body);
+		x += SurfTextW(body);
+		wchar_t hint[32]{};
+		wcsncpy_s(hint, _countof(hint), key, static_cast<size_t>(end - key));
+		SurfText(x, y, adjustColor, hint);
+		x += SurfTextW(hint);
+		cursor = end;
+		if (!*cursor) return;
+		split = true;
+	}
+}
+
 void MenuPaintEngine() {
 	MenuDiscoveryPump();
 	if (!g_menuVisible || g_menuParked) return;
@@ -188,27 +248,7 @@ void MenuPaintEngine() {
 		if (text && text[0])
 			MenuNoteTextDesign(14, text);
 		if (g_menuLayoutDry) return;
-		SurfText(MenuSx(14), MenuSy(y), color, text);
-	};
-	auto linePicked = [&](int y, COLORREF body, const wchar_t* text, bool picked) {
-		const wchar_t* mark = (picked && text) ? wcsstr(text, L"  - / +") : nullptr;
-		if (!mark || mark == text) {
-			line(y, body, text);
-			return;
-		}
-		wchar_t head[192];
-		const size_t n = (size_t)(mark - text);
-		if (n >= _countof(head)) {
-			line(y, body, text);
-			return;
-		}
-		memcpy(head, text, n * sizeof(wchar_t));
-		head[n] = 0;
-		MenuNoteBottom(y + MenuDesignLineH());
-		MenuNoteTextDesign(14, text);
-		if (g_menuLayoutDry) return;
-		SurfText(MenuSx(14), MenuSy(y), body, head);
-		SurfText(MenuSx(14) + SurfTextW(head), MenuSy(y), cAdjust, mark);
+		MenuPaintNumberedLine(MenuSx(14), MenuSy(y), color, cMuted, cAdjust, text);
 	};
 	auto rule = [&]() {
 		if (g_menuLayoutDry) return;
@@ -428,7 +468,7 @@ void MenuPaintEngine() {
 
 	};
 	auto menuPaintPagesB = [&]() {
-		SupplyScanMenuPaintBundle(line, linePicked, rule, footerNav, pageNav,
+		SupplyScanMenuPaintBundle(line, rule, footerNav, pageNav,
 			cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 		ClientPerfMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col);
 		ClientUxScanMenuPaintBundle(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);

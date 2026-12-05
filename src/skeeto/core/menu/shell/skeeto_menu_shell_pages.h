@@ -35,7 +35,7 @@ static constexpr MenuRootItem kMenuRootItems[] = {
 	{UiId::Text_7f185ee6, L"[5] 世界 HUD", MenuRootAction::OpenPage, kMenuPageWorldHud, false},
 	{UiId::GameUiRootEntry,L"[6] 自定义游戏UI",MenuRootAction::OpenPage,kMenuPageGameUi,true},
 	{UiId::MainScriptEntry, L"[7] Vscript功能客户端化(Skeetoscript)", MenuRootAction::OpenPage, kMenuPageSkeetoScript, false},
-	{UiId::FastLoadEntry, L"[8] 引擎资源加载提速（Beta）", MenuRootAction::OpenPage, kMenuPageFastLoad, true},
+	{UiId::FastLoadEntry, L"[8] 引擎资源加载提速", MenuRootAction::OpenPage, kMenuPageFastLoad, true},
 	{UiId::MainBackgroundEntry, L"[9] 主菜单背景引擎", MenuRootAction::OpenPage, kMenuPageBackgroundEngine, false},
 	{UiId::NavRoot, L"[9] 小地图导航与物资提示", MenuRootAction::OpenPage, kMenuPageNavigation, false},
 	{UiId::RadarRootEntry, L"[1] 物资雷达", MenuRootAction::OpenPage, kMenuPageSupplyRadar, true},
