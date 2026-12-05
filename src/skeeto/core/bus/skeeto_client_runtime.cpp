@@ -1970,6 +1970,7 @@ static bool LoadSettingsClientUxLine(const char* line) {
 
 static void LoadSettings() {
 	SkeetoSettingsResetAll();
+	// Ordered load preparation also clears live state and initializes adjacent config owners.
 	skeeto_nav::ResetDefaults();
 	skeeto_nav::RadarResetDefaults();
 	HitFeedbackSettingsResetDefaults();
@@ -1978,8 +1979,6 @@ static void LoadSettings() {
 	MemoryHudResetRuntime();
 	SiPresenceHudResetSample();
 	KillStreakSettingsResetDefaults();
-	AmmoMapHudSettingsResetDefaults();
-	CapHudResetSettingsForLoad();
 	SatelliteHudSettingsResetDefaults();
 	TeamWorldHudSettingsResetDefaults();
 	NoticeHudSettingsResetDefaults();
@@ -1989,8 +1988,6 @@ static void LoadSettings() {
 	KillFeedSettingsResetDefaults();
 	MateAlertSettingsResetDefaults();
 	ListenLocalSettingsResetDefaults();
-	TabBoardResetSettings();
-	TongueCutSettingsResetDefaults();
 	ClientVisualSettingsResetDefaults();
 	DamageKillHudResetDefaults();
 	ThrowLandSettingsResetDefaults();
@@ -2005,7 +2002,6 @@ static void LoadSettings() {
 	g_mainUiBackdrop = 0;
 	MainUiLayoutReset();
 	DirectorPhaseSettingsResetDefaults();
-	LaserRoundResetSettings();
 
 	char path[MAX_PATH]{};
 	SettingsFilePath(path, sizeof(path));

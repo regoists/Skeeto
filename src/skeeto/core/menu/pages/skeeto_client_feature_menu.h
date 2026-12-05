@@ -710,13 +710,5 @@ for (int i = 0; i < SinglePageMenuItemCount(kWorldTankPredictMenuItems); ++i) {
 footerNav();
 }
 
-template <class Line, class Rule, class Footer, class OnOff, class Col>
-void WorldHudPagesMenuPaintBundle(Line line, Rule rule, Footer footerNav,
-	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust, OnOff onoff, Col col) {
-	WorldHudHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-	InfectedHpMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-	StaggerHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-	WorldTankPredictMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-}
 bool WorldHudPagesMenuKey(int digit);
 

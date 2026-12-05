@@ -3,3 +3,4 @@
 
 # The development package is an installable payload with byte-exact manifest hashes.
 /packages/Skeeto-dev/** -text
+/packages/Skeeto-dev/Skeeto/Manifest.json whitespace=cr-at-eol

@@ -117,7 +117,7 @@ void CapHudSettingsLoadEnd() {
 
 struct CapHudSettingsReg {
 	CapHudSettingsReg() {
-		SkeetoSettingsRegister({ "cap_hud", &CapHudSettingsSave, &CapHudSettingsLoad });
+		SkeetoSettingsRegister({ "cap_hud", &CapHudSettingsSave, &CapHudSettingsLoad, &CapHudResetSettingsForLoad });
 	}
 };
 static CapHudSettingsReg g_capHudSettingsReg;

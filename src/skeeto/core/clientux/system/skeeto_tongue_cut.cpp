@@ -954,7 +954,7 @@ static void TongueCutSettingsLoad(const char* key, const char* value) {
 }
 struct TongueCutSettingsReg {
 	TongueCutSettingsReg() {
-		SkeetoSettingsRegister({ "tongue_cut", &TongueCutSettingsSave, &TongueCutSettingsLoad });
+		SkeetoSettingsRegister({ "tongue_cut", &TongueCutSettingsSave, &TongueCutSettingsLoad, &TongueCutSettingsResetDefaults });
 	}
 };
 static TongueCutSettingsReg g_tongueCutSettingsReg;

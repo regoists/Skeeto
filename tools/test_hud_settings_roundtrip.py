@@ -43,7 +43,6 @@ static void Load(const char* path) {
     VoiceHudResetForSettingsLoad();
     TankNoticeResetSettings();
     HudHideSettingsLoadBegin();
-    CapHudResetSettingsForLoad();
     CapHudSettingsLoadBegin();
     g_parrySoundSelected[0] = 0;
     unsigned memoryHudCurrentKeys = 0;

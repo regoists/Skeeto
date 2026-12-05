@@ -11,6 +11,8 @@
 #endif
 #include <Windows.h>
 
+extern bool g_optTeamWorldNames;
+
 enum class WorldNamesMenuAction : unsigned char { ToggleVisible, CycleColor, AdjustSize, ResetStyle };
 struct WorldNamesMenuItem { WorldNamesMenuAction action; };
 inline constexpr WorldNamesMenuItem kWorldNamesMenuItems[] = {

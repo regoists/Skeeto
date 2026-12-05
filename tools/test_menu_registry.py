@@ -5,10 +5,20 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from generate_menu_discovery import array_rows, body as cpp_body
 from skeeto_core_paths import CORE, locate, menu_page_ids, verify_proxy_bundle
 
 ROOT = Path(__file__).resolve().parents[1]
 PROXY = verify_proxy_bundle(encoding="utf-8")
+
+def source(name: str) -> str:
+    return locate(name).read_text(encoding="utf-8-sig")
+
+def assert_shared_menu_lookup(owner: str, paint: str, key: str) -> None:
+    assert paint in source(owner + ".h"), (owner, "paint", paint)
+    assert key in source(owner + ".cpp"), (owner, "key", key)
+
+PAINT = source("skeeto_menu_paint_engine.cpp")
 SURVIVOR_GLOW_MENU = locate("skeeto_survivor_glow_menu.h").read_text(encoding="utf-8")
 SI_WARNING_MENU = locate("skeeto_si_warning_hud_menu.h").read_text(encoding="utf-8")
 WORLD_NAMES_MENU = locate("skeeto_world_names_menu.h").read_text(encoding="utf-8")
@@ -100,11 +110,11 @@ for ui_id, chinese in re.findall(r'\{UiId::(\w+), L"([^"\n]*)"', root_items):
     localized = re.search(r'SKEETO_UI\(' + ui_id + r', L"([^"\n]*)"', english)
     assert localized and re.match(r"\[[1-9]\] ", localized[1]), f"missing root key prefix: {ui_id} (en)"
 assert "MenuRootPageCount()" in PROXY and "MenuRootItemAt(g_menuSub, digit)" in PROXY
-assert PROXY.count("MenuRootItemAt(") >= 3, "root paint and keyboard input must share the ordered table"
+assert_shared_menu_lookup('skeeto_menu_shell_pages', 'MenuRootItemAt(g_menuSub, row + 1)', 'MenuRootItemAt(g_menuSub, digit)')
 assert "MenuRenumberItem(text, _countof(text), row + 1)" in PROXY
 
 assert initializer_count(setup_items) == 5
-assert PROXY.count("kMainUiSetupItems[") >= 3, "main-menu setup paint and input must share the ordered table"
+assert_shared_menu_lookup('skeeto_ui_main_menu', 'kMainUiSetupItems[i]', 'kMainUiSetupItems[digit - 1]')
 assert "MainUiSetupItemCount() <= kMenuItemsPerPage" in PROXY
 
 assert initializer_count(combat_items) == 13
@@ -114,12 +124,12 @@ assert "CombatVisualMenuAction::OpenGunFeel, kMenuPageGunFeel" in combat_items
 assert "CombatVisualMenuAction::OpenFreeCam, kMenuPageFreeCam" in combat_items
 assert "OpenFreeCam" not in script_items
 assert "CombatVisualMenuItemAt(g_menuSub, digit)" in PROXY
-assert PROXY.count("CombatVisualMenuItemAt(") >= 2, "combat paint and input must share subpage lookup"
-assert PROXY.count("kCombatVisualMenuItems[") >= 3, "combat menu paint and input must share the ordered table"
+assert_shared_menu_lookup('skeeto_combat_visual_menu', 'CombatVisualMenuItemAt(g_menuSub, digit)', 'CombatVisualMenuItemAt(g_menuSub, digit)')
+assert "&kCombatVisualMenuItems[index]" in source("skeeto_combat_visual_menu.h")
 assert "static_assert(CombatVisualMenuItemCount() == 13" in PROXY
 
 assert initializer_count(nav_items) == 4
-assert PROXY.count("kNavCategoryItems[") >= 3, "navigation root paint and input must share the ordered table"
+assert_shared_menu_lookup('skeeto_navigation_menu', 'kNavCategoryItems[i]', 'kNavCategoryItems[digit - 1].targetPage')
 assert "NavCategoryItemsUnique()" in PROXY
 
 assert initializer_count(world_items) == 24
@@ -176,7 +186,7 @@ assert sound_indices == list(range(17)), "sound volume rows must remain aligned 
 assert "SoundVolumeMenuItemsValid()" in PROXY
 assert "SoundVolumeMenuItemAt(g_menuSub, row)" in PROXY
 assert "SoundVolumeMenuItemAt(g_menuSub, digit - 1)" in PROXY, "sound volume paint and input must share row lookup"
-assert PROXY.count("SafeMusicTrackIndexAt(") >= 3, "dynamic music list paint and input must share bounded row lookup"
+assert_shared_menu_lookup('skeeto_safe_music_menu', 'SafeMusicTrackIndexAt(g_menuSub, row + 1)', 'SafeMusicTrackIndexAt(g_menuSub, digit)')
 
 # Formatting uses fixed printf arguments, so these descriptors must not drift
 # away from the row actions paired with those arguments in the painter.
@@ -233,7 +243,7 @@ aux_adjust_body = function_body(PROXY, "static void MenuAdjustAudioMixerAux(int 
 assert "SoundVolumeAuxItemForSelection(g_soundVolumeAuxSel)" in aux_adjust_body
 assert "g_soundVolumeAuxSel == 3" not in aux_adjust_body
 assert "g_soundVolumeAuxSel == 2" not in aux_adjust_body
-assert PROXY.count("SoundVolumeAuxSelectedStep(g_soundVolumeAuxSel)") >= 1
+assert "SoundVolumeAuxSelectedStep(g_soundVolumeAuxSel)" in source("skeeto_sound_volume_menu.cpp")
 
 # Row renderers moved out of MenuPaintEngine into menu page headers.
 # An unhandled action must not reuse the previous row's text.
@@ -270,7 +280,6 @@ assert "HitFeedbackMenuLabel(1, 7" in PROXY
 assert "HitFeedbackMenuItemAt(g_menuSub, digit)" in PROXY
 assert "if (g_menuPage != kMenuPageHitFeedback) return false;" in PROXY
 _hit_paint = locate("skeeto_hit_feedback_menu_paint.inl").read_text(encoding="utf-8")
-assert "return HitFeedbackMenuPaint(" in PROXY.split("menuPaintHitFeedback = [&]() -> bool", 1)[1][:250]
 assert _hit_paint.index("if (g_menuSub == 1)") - _hit_paint.index(
     "if (g_menuPage != kMenuPageHitFeedback) return false;"
 ) < 400
@@ -396,21 +405,21 @@ assert re.findall(r"ClientConvenienceMenuAction::(\w+)", convenience_items) == [
     "ToggleAutoClearDatacache", "ClearDatacacheNow", "OpenCfgOverride", "OpenSilentSi", "ToggleIdlePersonRestore",
     "OpenWModelScale",
 ]
-assert PROXY.count("ClientConvenienceMenuItemAt(g_menuSub, digit)") >= 2
+assert_shared_menu_lookup('skeeto_client_convenience_menu', 'ClientConvenienceMenuItemAt(g_menuSub, digit)', 'ClientConvenienceMenuItemAt(g_menuSub, digit)')
 assert "ClientConvenienceMenuItemCount() == 10" in PROXY
 
 assert re.findall(r"ForceCvarMenuAction::(\w+)", force_cvar_items) == [
     "ToggleDirectorHud", "ToggleFog", "ToggleFarZ", "ToggleFlashlight", "ResetFlashlightBrightness",
     "ToggleNoModelDecals", "OpenColorCorrection", "ToggleWeather", "ToggleFullbright", "ToggleNoGroundCorpses",
 ]
-assert PROXY.count("ForceCvarMenuItemAt(g_menuSub, digit)") >= 2
+assert_shared_menu_lookup('skeeto_client_convenience_menu', 'ForceCvarMenuItemAt(g_menuSub, digit)', 'ForceCvarMenuItemAt(g_menuSub, digit)')
 assert "subpage * kMenuItemsPerPage + digit - 1" in PROXY
 
 assert re.findall(r"CrashGuardMenuAction::(\w+)", crash_guard_items) == [
     "CycleCacheLimit", "CycleIndexBuffer", "OpenCacheOffload", "ToggleNoModelDecals",
     "ToggleAutoClearDatacache", "ClearDatacacheNow", "OpenClearDecals",
 ]
-assert PROXY.count("CrashGuardMenuItemAt(g_menuSub, digit)") >= 2
+assert_shared_menu_lookup('skeeto_crash_guard_menu', 'CrashGuardMenuItemAt(g_menuSub, digit)', 'CrashGuardMenuItemAt(g_menuSub, digit)')
 assert "CrashGuardMenuItemCount() == 7" in PROXY
 assert "CrashGuardMenuItemCount() <= kMenuItemsPerPage" in PROXY
 assert "kMenuPageClearDecals" in PROXY
@@ -419,7 +428,7 @@ assert "ClearDecalsMenuItemAt(g_menuSub, digit)" in PROXY
 assert re.findall(r"OverlayHudRootAction::(Open\w+)", overlay_root_items) == [
     "OpenAmmoArc", "OpenReloadRing", "OpenFireGate"
 ]
-assert PROXY.count("OverlayHudRootMenuItemAt(g_menuSub, digit)") >= 2
+assert_shared_menu_lookup('skeeto_overlay_hud_menu', 'OverlayHudRootMenuItemAt(g_menuSub, digit)', 'OverlayHudRootMenuItemAt(g_menuSub, digit)')
 assert "g_menuPage = item->targetPage;" in PROXY
 assert "case kMenuPageOverlayHud: return MenuPageCountForItems(OverlayHudRootMenuItemCount());" in PROXY
 assert re.findall(r"OverlayHudEditAction::(\w+)", overlay_ammo_items) == [
@@ -487,7 +496,7 @@ assert re.findall(r"LocalListenMenuAction::(\w+)", local_listen_items) == [
     "OpenCharacterSettings", "OpenDebugCvars",
 ]
 assert "LocalListenMenuItemCount() == 14" in PROXY
-assert PROXY.count("LocalListenMenuItemAt(g_menuSub, digit)") >= 2
+assert_shared_menu_lookup('skeeto_local_listen_menu', 'LocalListenMenuItemAt(g_menuSub, digit)', 'LocalListenMenuItemAt(g_menuSub, digit)')
 listen_key_fn = function_body(PROXY, "bool LocalListenHubMenuKey(int digit) {")
 listen_key_start = listen_key_fn.index("if (g_menuPage == kMenuPageLocalListen)")
 listen_key_end = listen_key_fn.index("if (g_menuPage == kMenuPage", listen_key_start + 1)
@@ -538,13 +547,29 @@ assert 'MapHudMissionPump((g_optMapHud || TabBoardEnabled() || g_chapStatsSettin
 # Read the declaration list directly; the header also checks numeric uniqueness in C++.
 _menu_page_ids = menu_page_ids()
 _next = max(_menu_page_ids.values()) + 1
-assert "auto menuPaintHitFeedback = [&]() -> bool" in PROXY
-assert "auto menuPaintPagesA = [&]()" in PROXY
-assert "auto menuPaintPagesB = [&]()" in PROXY
-assert "if (!menuPaintHitFeedback())" in PROXY
-assert "Pages B: sibling if-bundles only; per-page guards live in *MenuPaint bodies." in PROXY
-assert "menuPaintPagesB();" in PROXY
-assert "goto menu_paint_after_pages" not in PROXY
+paint_dispatch = cpp_body(PAINT, r"switch \(g_menuPage\) \{")
+routes = {}
+for match in re.finditer(r"((?:\s*case kMenuPage\w+:)+)\s*(\w+)\(", paint_dispatch):
+    for page in re.findall(r"case (kMenuPage\w+):", match[1]):
+        assert page not in routes, f"duplicate painter for {page}"
+        routes[page] = match[2]
+overlay = array_rows(source("skeeto_overlay_hud_menu.cpp"), "kOverlayHudRootMenuItems")
+overlay_pages = {row[1] for row in overlay}
+assert len(overlay_pages) == len(overlay) and not routes.keys() & overlay_pages
+assert "if (OverlayHudEditPage(g_menuPage))" in paint_dispatch
+retired_pages = {"kMenuPageLegacyRedirect", "kMenuPageAmmoSegHud"}
+assert routes.keys() | overlay_pages == _menu_page_ids.keys() - retired_pages
+for page, painter in {
+    "HitFeedback": "HitFeedbackMenuPaint",
+    "BotNameEdit": "ClientFeatureHubMenuPaint",
+    "ChatUi": "NativeUiPagesMenuPaint",
+    "ConsoleUi": "NativeUiPagesMenuPaint",
+    "MemoryHud": "MemoryHudMenuPaint",
+    "WorldNamesColor": "WorldNamesMenuPaint",
+    "ThrowNoticeHud": "ThrowNoticeHudMenuPaint",
+    "LaserRoundNotice": "LaserRoundNoticeMenuPaint",
+}.items():
+    assert routes["kMenuPage" + page] == painter
 assert "kViewRollMenuItems[]" in PROXY
 assert "ViewRollMenuItemAt(digit)" in PROXY
 for _table, _at in (
@@ -562,7 +587,7 @@ assert "kHoldSemiMenuItems[i]" in PROXY and "kHoldSemiMenuItems[digit - 1]" in P
 assert "} else if (g_menuPage == kMenuPageRouteProgressHud)" not in PROXY
 print(
     f"menu page ids: {len(_menu_page_ids)} unique, next={_next}, "
-    "paint callables HitFeedback/PagesA/PagesB present; setup tables=5"
+    f"{len(routes) + len(overlay_pages)} pages routed to painters; setup tables=5"
 )
 
 # ---------------------------------------------------------------------------

@@ -46,7 +46,14 @@ class DiscoveryMatching(unittest.TestCase):
             vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
             vs = subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"], text=True).strip()
             bat = folder / "compile.bat"
-            bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX {msvc_core_include_args()} fixture.cpp /Fe:fixture.exe\nexit /b %errorlevel%\n', encoding="utf-8")
+            self.assertTrue(vs, "MSVC Build Tools with the x86 C++ toolset are required")
+            bat.write_text(
+                f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86\n'
+                'if errorlevel 1 exit /b %errorlevel%\n'
+                f'cl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX {msvc_core_include_args()} fixture.cpp /Fe:fixture.exe\n'
+                'exit /b %errorlevel%\n',
+                encoding="utf-8",
+            )
             result = subprocess.run(["cmd", "/c", str(bat)], cwd=folder, capture_output=True, text=True, errors="replace")
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             result = subprocess.run([str(folder / "fixture.exe")], capture_output=True, text=True)

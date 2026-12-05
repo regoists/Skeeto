@@ -597,16 +597,6 @@ for (int i = 0; i < ShotgunReloadMenuCount(); ++i) {
 footerNav();
 }
 
-template <class Line, class Rule, class Footer, class OnOff, class Col>
-void ClientUxScanMenuPaintBundle(Line line, Rule rule, Footer footerNav,
-	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust, OnOff onoff, Col col) {
-	AlarmCarGlowMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-	ViewRollSetupMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-	DissolveSetupMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-	CampaignOutlineMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-	AcidOutlineSetupMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-	ShotgunReloadMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-}
 
 bool ClientUxScanMenuKey(int digit);
 bool ClientUxScanMenuAdjust(int direction);

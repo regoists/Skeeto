@@ -4,14 +4,10 @@ When changing menus, options, layout, or ini, read this guide and inspect the cu
 
 ## Adding a menu page
 
-When adding a whole page (including a settings subpage), follow this order to avoid page-ID collisions and the MSVC C1061 nesting limit in `MenuPaintEngine`:
+When adding a whole page (including a settings subpage), follow this order:
 
 1. **Page ID:** Add the new page to `menu/shell/skeeto_menu_page_ids.inl` with the current `kMenuPageIdNext` value. This list also provides the C++ declarations, uniqueness check, and next available ID. Search reads the same list.
-2. **Paint:** `MenuPaintEngine` dispatches through three independent callables (MSVC nesting resets per function, avoiding C1061):
-   - `menuPaintHitFeedback`: hit-feedback only
-   - `menuPaintPagesA`: discovery through panel style, etc. (short `else if` chain; **do not lengthen it further**)
-   - `menuPaintPagesB`: same-level independent `if`s (**new pages go here by default**)
-   Do not stack more `goto` stopgaps, and do not merge Pages B back into Pages A.
+2. **Paint:** Add the page to the flat `switch (g_menuPage)` in `skeeto_menu_paint_engine.cpp`. Pages sharing a painter use grouped case labels. Overlay edit pages route through their existing descriptor table. Keep paint bodies with their feature modules and retain the shared measure/draw tail. The registry test checks that each active page has a painter and that retired IDs stay out of dispatch.
 3. **Keys:** In `MenuProcessKeyImpl` use independent `if (g_menuPage == …) { … return; }` blocks; do not turn this into a giant `else if`.
 4. **Settings-subpage interaction:** The parent page keeps only a white "【进入设置】"; toggles are the first item on the subpage. **Migratable settings pages must use a small description table** (see `kCampaignOutlineMenuItems` / `kKillFeedMenuItems`: paint iterates + key `ItemAt`/`SinglePageMenuItemAt` + `switch(action)` + `static_assert(count <= 9)`). Do not add more paint/key digit dual-write pages. Only special layouts such as Bot-name editing and career archive may keep dual-write, and they must be registered in `_DUAL_WRITE_EXCEPTIONS` in `tools/test_menu_registry.py` (the whitelist may only shrink).
 5. **Finish:** Add new tables to `TABLES` in `tools/generate_menu_discovery.py` with stable row labels. `CATALOG_EXCLUDE` records existing tables that still need custom label wiring; run `python tools/generate_menu_discovery.py`, `python tools/test_menu_registry.py`, and `cmd /c src\skeeto\build.bat`. The registry checks that tables are registered, settings pages have no unexpected dual-write, and sample tables wire paint/key correctly.
@@ -95,6 +91,7 @@ Do not edit unrelated historical docs just for "no leftovers."
 ## Settings and localization
 
 - Register each settings module once with a unique name and its save/load callbacks. Use its optional reset callback for independent defaults before reading the first key. Keep order-dependent initialization and runtime cleanup in their existing phases. A rejected registration disables INI replacement for the process so saving cannot drop a module's existing keys.
+- The explicit preparation in `LoadSettings` retains paired navigation/radar initialization, runtime resets (such as HUD samples, flashes, hooks and resource selections), and startup initialization shared with the native, main and ESC menus. Review both the reset body and its callees before moving it into the unordered defaults pass.
 - Ordinary persistent settings use the single file `skeeto_setting.ini`. Custom main-menu UI is an independent module and, as specified by the user, saves layout, appearance, and module switches under the game root at `left4dead2/skeeto/mainmenu/current.hud`; shareable schemes include only the main menu and are not mixed with in-game HUD config. `SaveSettings` / `LoadSettings` key names stay consistent; keep settings across old-settings upgrades, and apply feature-defined defaults only for missing keys. Installer packages must not ship a user ini.
 - On save, write only current-version valid keys and user comments; unrecognized assignment lines are not written back. Whether old versions and old configs are compatible follows the "prefer the new version" principle in `AGENTS.md`; do not default to adding migration, aliases, or extra fallbacks; keys, layouts, formats, and behaviors discarded during unpublished development iteration are removed directly. Replace via a same-directory temp file; on read or write failure keep the original file; do not create settings backups—only delete the leftover `skeeto_setting.ini.before-key-cleanup.bak`.
 - Menu delay and deadline compares use `(LONG)(now - deadline)` to handle `GetTickCount` wrap; do not compare magnitudes directly.

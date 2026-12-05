@@ -54,7 +54,7 @@ static void TabBoardSettingsLoad(const char* key, const char* value) {
 
 struct TabBoardSettingsReg {
 	TabBoardSettingsReg() {
-		SkeetoSettingsRegister({ "tab_board", &TabBoardSaveSettings, &TabBoardSettingsLoad });
+		SkeetoSettingsRegister({ "tab_board", &TabBoardSaveSettings, &TabBoardSettingsLoad, &TabBoardResetSettings });
 	}
 };
 static TabBoardSettingsReg g_tabBoardSettingsReg;

@@ -217,7 +217,7 @@ void AmmoMapHudSettingsResetDefaults() {
 
 struct AmmoMapHudSettingsReg {
 	AmmoMapHudSettingsReg() {
-		SkeetoSettingsRegister({ "ammo_map_hud", &AmmoMapHudSettingsSave, &AmmoMapHudSettingsLoad });
+		SkeetoSettingsRegister({ "ammo_map_hud", &AmmoMapHudSettingsSave, &AmmoMapHudSettingsLoad, &AmmoMapHudSettingsResetDefaults });
 	}
 };
 static AmmoMapHudSettingsReg g_ammoMapHudSettingsReg;

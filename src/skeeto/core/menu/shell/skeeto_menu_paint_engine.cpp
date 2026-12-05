@@ -323,8 +323,6 @@ void MenuPaintEngine() {
 			SurfOutline(g_menuOx, g_menuOy, g_menuOx + g_menuW, g_menuOy + g_menuH);
 		}
 
-	// HitFeedback is painted outside the Pages A/B else-if ladders: its body is already
-	// deep, and nesting it under Pages B retriggers MSVC C1061.
 	auto hitOutlinePageTip = [&](const wchar_t* tip) {
 		MenuNoteBottom(g_menuContentBottom + MenuDesignLineH() + 10);
 		if (!g_menuLayoutDry) {
@@ -341,187 +339,386 @@ void MenuPaintEngine() {
 			SurfTextAt(useFont, drawX, tipY, RGB(255, 56, 56), tip);
 		}
 	};
-	auto menuPaintHitFeedback = [&]() -> bool {
-		return HitFeedbackMenuPaint(line, rule, footerNav, hitOutlinePageTip,
-			cTitle, cText, cHint, cMuted, cSection, cAdjust);
-	};
-	// Pages A: discovery through panel-style pages (short else-if ladder).
-	auto menuPaintPagesA = [&]() {
-		if (MenuDiscoveryPage(g_menuPage)) {
+	// Each numbered page selects one painter before the shared layout tail.
+	auto paintPage = [&]() {
+		switch (g_menuPage) {
+		case kMenuPageHitFeedback:
+			HitFeedbackMenuPaint(line, rule, footerNav, hitOutlinePageTip,
+				cTitle, cText, cHint, cMuted, cSection, cAdjust);
+			break;
+		case kMenuPageSearch:
 			MenuDiscoveryPaint(line,rule,footerNav,pageNav,cTitle,cText,cHint,cAccent);
-		} else if (g_menuPage == kMenuPageRoot) {
+			break;
+		case kMenuPageRoot:
 			MenuShellRootPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cAccent);
-		} else if (g_menuPage == kMenuPageCrashGuard
-			|| g_menuPage == kMenuPageClearDecals
-			|| g_menuPage == kMenuPageCacheOffload) {
+			break;
+		case kMenuPageCrashGuard:
+		case kMenuPageClearDecals:
+		case kMenuPageCacheOffload:
 			CrashGuardHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageGameUi) {
+			break;
+		case kMenuPageGameUi:
 			GameUiHubMenuPaint(line, rule, footerNav, cTitle, cText);
-	    } else if(g_menuPage==kMenuPagePluginPlatform || g_menuPage==kMenuPagePluginPage){
+			break;
+		case kMenuPagePluginPlatform:
+		case kMenuPagePluginPage:
 			PluginHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust);
-	    } else if (g_menuPage==kMenuPageChatUiPosition) {
+			break;
+		case kMenuPageChatUiPosition:
+		case kMenuPageChatUi:
+		case kMenuPageConsoleUi:
 			NativeUiPagesMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, col, cAdjust);
-	    } else if (g_menuPage == kMenuPageEscMenuUi) {
+			break;
+		case kMenuPageEscMenuUi:
 			EscUiSetupMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, onoff, col);
-		} else if (g_menuPage == kMenuPageMainMenuUi) {
+			break;
+		case kMenuPageMainMenuUi:
 			MainUiSetupMenuPaint(line, rule, footerNav, cTitle, cText, cHint, onoff, col);
-		} else if (RadarMenuPage(g_menuPage)) {
+			break;
+		case kMenuPageSupplyRadar:
+		case kMenuPageSupplyRadarItems:
+		case kMenuPageSupplyRadarLayout:
 			SupplyRadarMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageNavigation || g_menuPage == kMenuPageNavDisplay
-			|| g_menuPage == kMenuPageNavRoute || g_menuPage == kMenuPageNavSupplies
-			|| g_menuPage == kMenuPageNavWeapons) {
+			break;
+		case kMenuPageNavigation:
+		case kMenuPageNavDisplay:
+		case kMenuPageNavRoute:
+		case kMenuPageNavSupplies:
+		case kMenuPageNavWeapons:
 			NavigationMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageBackgroundEngine) {
+			break;
+		case kMenuPageBackgroundEngine:
 			BackgroundEngineMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageCareerArchive) {
+			break;
+		case kMenuPageCareerArchive:
 			CareerArchiveMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cSection);
-		} else if (g_menuPage == kMenuPageCfgOverride) {
+			break;
+		case kMenuPageCfgOverride:
 			CfgOverrideMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cSection, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageHelpDebug) {
+			break;
+		case kMenuPageHelpDebug:
 			HelpDebugMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col);
-		} else if (g_menuPage == kMenuPageDisclaimer) {
+			break;
+		case kMenuPageDisclaimer:
 			DisclaimerMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted);
-		} else if (g_menuPage == kMenuPageTpsAim) {
+			break;
+		case kMenuPageTpsAim:
 			TpsAimMenuPaint(line, rule, footerNav, cTitle, cHint);
-		} else if (g_menuPage == kMenuPageBackItems) {
+			break;
+		case kMenuPageBackItems:
 			BackItemsMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col);
-		} else if (g_menuPage == kMenuPageGunFeel) {
+			break;
+		case kMenuPageGunFeel:
 			GunFeelMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageParryFlash) {
+			break;
+		case kMenuPageParryFlash:
+		case kMenuPageThrowLand:
+		case kMenuPageSilentSi:
+		case kMenuPageBotNames:
+		case kMenuPageBotNameEdit:
 			ClientFeatureHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cSection, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageSkeetoScript) {
+			break;
+		case kMenuPageSkeetoScript:
 			SkeetoScriptHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageCombatVisual) {
+			break;
+		case kMenuPageCombatVisual:
 			CombatVisualMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, onoff, col);
-		} else if (g_menuPage == kMenuPageFastLoad || g_menuPage == kMenuPageFastLoadExperiments) {
+			break;
+		case kMenuPageFastLoad:
+		case kMenuPageFastLoadExperiments:
 			FastLoadMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, onoff, col);
-		} else if (g_menuPage == kMenuPageViewModel) {
+			break;
+		case kMenuPageViewModel:
 			ViewModelMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust);
-		} else if (g_menuPage == kMenuPageNecolaStartup) {
+			break;
+		case kMenuPageNecolaStartup:
 			NecolaStartupMenuPaint(line, rule, footerNav, cTitle, onoff, col);
-		} else if (g_menuPage == kMenuPageThrowLand) {
-			ClientFeatureHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cSection, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageLastMusic) {
+			break;
+		case kMenuPageLastMusic:
 			LastMusicMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col, cAdjust);
-		} else if (g_menuPage == kMenuPageSafeMusic || g_menuPage == kMenuPageSafeMusicList) {
+			break;
+		case kMenuPageSafeMusic:
+		case kMenuPageSafeMusicList:
 			SafeMusicMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col, cAdjust);
-		} else if (g_menuPage == kMenuPageClientConvenience) {
+			break;
+		case kMenuPageClientConvenience:
 			ClientConvenienceMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, onoff, col, cHint);
-		} else if (g_menuPage == kMenuPageOverlayHud || OverlayHudEditPage(g_menuPage)) {
+			break;
+		case kMenuPageOverlayHud:
 			OverlayHudHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col, cAdjust);
-		} else if (g_menuPage == kMenuPageSoundVolume) {
+			break;
+		case kMenuPageSoundVolume:
 			SoundVolumeMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageSilentSi || g_menuPage == kMenuPageBotNames) {
-			ClientFeatureHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cSection, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageForceCvar) {
+			break;
+		case kMenuPageForceCvar:
 			ForceCvarMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageDspLock) {
+			break;
+		case kMenuPageDspLock:
 			DspLockMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col);
-		} else if (g_menuPage == kMenuPageColorCorrection) {
+			break;
+		case kMenuPageColorCorrection:
 			ColorCorrectionMenuPaint(line, rule, footerNav, cTitle, cText, cHint, onoff, col);
-		} else if (g_menuPage == kMenuPageLocalListen
-			|| g_menuPage == kMenuPageLocalBug
-			|| g_menuPage == kMenuPageLocalDirector
-			|| g_menuPage == kMenuPageLocalDebugCvars
-			|| g_menuPage == kMenuPageLocalCharacterHub
-			|| g_menuPage == kMenuPageLocalCharacterPick) {
+			break;
+		case kMenuPageLocalListen:
+		case kMenuPageLocalBug:
+		case kMenuPageLocalDirector:
+		case kMenuPageLocalDebugCvars:
+		case kMenuPageLocalCharacterHub:
+		case kMenuPageLocalCharacterPick:
 			LocalListenHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageCrosshairHub) {
+			break;
+		case kMenuPageCrosshairHub:
 			XhairHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col);
-		} else if (g_menuPage == kMenuPageStaticCrosshair) {
+			break;
+		case kMenuPageStaticCrosshair:
 			XhairStaticMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageRingCrosshair) {
+			break;
+		case kMenuPageRingCrosshair:
 			XhairRingMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageTextureCrosshair) {
+			break;
+		case kMenuPageTextureCrosshair:
 			XhairTextureMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageMenuStyle) {
+			break;
+		case kMenuPageMenuStyle:
 			MenuShellStylePaint(line, rule, footerNav, cTitle, cText, cHint, cSection, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageElimHud) {
+			break;
+		case kMenuPageElimHud:
 			ElimHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		} else if (g_menuPage == kMenuPageElimLines) {
+			break;
+		case kMenuPageElimLines:
 			ElimHudLinesMenuPaint(line, rule, footerNav, cTitle, cText, cHint);
-		} else if (g_menuPage == kMenuPageCustomHudHub) {
+			break;
+		case kMenuPageCustomHudHub:
 			CustomHudHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, onoff, col);
-		} else if (g_menuPage == kMenuPageSiWarningHud) {
+			break;
+		case kMenuPageSiWarningHud:
 			SiWarningHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		} else if (g_menuPage == kMenuPageTabBoard
-			|| g_menuPage == kMenuPageChapStats
-			|| g_menuPage == kMenuPageChapStatsSize
-			|| g_menuPage == kMenuPageChapStatsDisplay
-			|| g_menuPage == kMenuPageChapStatsScoreHud
-			|| g_menuPage == kMenuPageTabBoardStyle
-			|| g_menuPage == kMenuPageChapStatsStyle) {
+			break;
+		case kMenuPageTabBoard:
+		case kMenuPageChapStats:
+		case kMenuPageChapStatsSize:
+		case kMenuPageChapStatsDisplay:
+		case kMenuPageChapStatsScoreHud:
+		case kMenuPageTabBoardStyle:
+		case kMenuPageChapStatsStyle:
 			TabBoardHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+			break;
+		case kMenuPageSupplyScan:
+		case kMenuPageSupplyScanFilter:
+		case kMenuPageSupplyScanHud:
+			SupplyScanMenuPaintBundle(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+			break;
+		case kMenuPageClientPerf:
+			ClientPerfMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col);
+			break;
+		case kMenuPageAlarmCarGlow:
+			AlarmCarGlowMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+			break;
+		case kMenuPageViewRollSetup:
+			ViewRollSetupMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+			break;
+		case kMenuPageDissolveSetup:
+			DissolveSetupMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+			break;
+		case kMenuPageCampaignOutline:
+			CampaignOutlineMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+			break;
+		case kMenuPageAcidOutlineSetup:
+			AcidOutlineSetupMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+			break;
+		case kMenuPageShotgunReload:
+			ShotgunReloadMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+			break;
+		case kMenuPageFreeCam:
+			FreeCamMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+			break;
+		case kMenuPageWorldHud:
+			WorldHudHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+			break;
+		case kMenuPageInfectedHp:
+			InfectedHpMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+			break;
+		case kMenuPageStaggerHud:
+			StaggerHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+			break;
+		case kMenuPageWorldTankPredict:
+			WorldTankPredictMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+			break;
+		case kMenuPageRouteProgressHud:
+			RouteProgressHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+			break;
+		case kMenuPageKillStreakHud:
+			KillStreakHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+			break;
+		case kMenuPageSpotlightVision:
+			SpotlightVisionMenuPaint(line, rule, footerNav, cTitle, cText, cMuted, onoff, col);
+			break;
+		case kMenuPageHideVanillaHud:
+			HideVanillaHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col);
+			break;
+		case kMenuPageEmsHud:
+			EmsHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cHudOff, onoff, col);
+			break;
+		case kMenuPageFpb:
+		case kMenuPageFpbDynamic:
+		case kMenuPageFpbPos:
+		case kMenuPageFpbDiag:
+			FpbMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
+			break;
+		case kMenuPageInteractScan:
+			InteractScanMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+			break;
+		case kMenuPageSurvivorGlow:
+			SurvivorGlowMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+			break;
+		case kMenuPageWorldClock:
+			ClockHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cHudOff, cAdjust);
+			break;
+		case kMenuPageSpeed:
+			SpeedHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageRoundTimer:
+			RoundTimerHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageMapProgressHud:
+			MapProgressHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageItemHud:
+			ItemHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageControlHud:
+			ControlHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageRescueProgressHud:
+			RescueProgressHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageInteractHud:
+			InteractHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageFinaleHud:
+			FinaleHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageAmmoGfxHud:
+			AmmoGfxHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
+			break;
+		case kMenuPageUpgradeAmmoHud:
+			UpgradeAmmoHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cAdjust);
+			break;
+		case kMenuPageKillFeed:
+			KillFeedMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
+			break;
+		case kMenuPageMateLast:
+		case kMenuPageMateLow:
+		case kMenuPageMateSave:
+			MateAlertHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cAdjust);
+			break;
+		case kMenuPageTeamHealth:
+			TeamHealthMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageExtraAmmoHud:
+			ExtraAmmoHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageAdrenalineHud:
+			AdrenalineHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageShoveHud:
+			ShoveHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageHazardHud:
+			HazardHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageDirectorHud:
+			DirectorHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageDirectorPhaseHud:
+			DirectorPhaseHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageVoiceHud:
+			VoiceHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageBwSelfHud:
+			BwSelfHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageWitchStartleHud:
+			WitchStartleHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageTankSpawnNotice:
+			TankSpawnNoticeMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageTankRockNotice:
+			TankRockNoticeMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageSiPresenceHud:
+			SiPresenceHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageTankTargetHud:
+			TankTargetHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageDamageSourceHud:
+			DamageSourceHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageFriendlyFireHud:
+			FriendlyFireHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageSiAggroHud:
+			SiAggroHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageWitchRageHud:
+			WitchRageHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageBossDmgBoardHud:
+			BossDmgBoardHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageIgniteHud:
+			IgniteHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageWitchHpHud:
+			WitchHpHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageTongueCutHud:
+			TongueCutHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageFireGateHud:
+			FireGateHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageDamageKillHud:
+			DamageKillHudMenuPaint(line, rule, footerNav, cTitle, RGB(255, 222, 80), cAdjust);
+			break;
+		case kMenuPageClientDmgNum:
+			ClientDmgNumMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageNetGraphHud:
+			NetGraphHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
+			break;
+		case kMenuPageMemoryHud:
+			MemoryHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
+			break;
+		case kMenuPageWorldNamesColor:
+			WorldNamesMenuPaint(line, rule, footerNav, cTitle, cText, cMuted, cAdjust, onoff, col);
+			break;
+		case kMenuPageThrowNoticeHud:
+			ThrowNoticeHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageLaserRoundNotice:
+			LaserRoundNoticeMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			break;
+		case kMenuPageXhairThirdPerson:
+			XhairTpMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+			break;
+		case kMenuPageHoldSemiSetup:
+			HoldSemiMenuPaint(line, rule, footerNav, cTitle, cText, cHint);
+			break;
+		case kMenuPageWModelScale:
+			WModelScaleMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+			break;
+		default:
+			// Edit pages are owned by the overlay descriptor table.
+			if (OverlayHudEditPage(g_menuPage))
+				OverlayHudHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col, cAdjust);
+			break;
 		}
-
 	};
-	auto menuPaintPagesB = [&]() {
-		SupplyScanMenuPaintBundle(line, rule, footerNav, pageNav,
-			cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		ClientPerfMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col);
-		ClientUxScanMenuPaintBundle(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		FreeCamMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		WorldHudPagesMenuPaintBundle(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		RouteProgressHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		KillStreakHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		SpotlightVisionMenuPaint(line, rule, footerNav, cTitle, cText, cMuted, onoff, col);
-		HideVanillaHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col);
-		EmsHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cHudOff, onoff, col);
-		FpbMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
-		InteractScanMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		// Pages B: sibling if-bundles only; per-page guards live in *MenuPaint bodies.
-		// Phase E exit = shared shell + module-forward dispatch (ladders need not be one-liners).
-		// HitFeedback stays outside both ladders (see paint start).
-		SurvivorGlowMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		ClockHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cHudOff, cAdjust);
-		SpeedHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		RoundTimerHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		MapProgressHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		ItemHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		ControlHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		RescueProgressHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		InteractHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		FinaleHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		AmmoGfxHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
-		UpgradeAmmoHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cAdjust);
-		KillFeedMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
-		MateAlertHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cAdjust);
-		TeamHealthMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		ExtraAmmoHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		AdrenalineHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		ShoveHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		HazardHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		DirectorHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		DirectorPhaseHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		VoiceHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		BwSelfHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		WitchStartleHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		TankSpawnNoticeMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		TankRockNoticeMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		SiPresenceHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		TankTargetHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		DamageSourceHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		FriendlyFireHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		SiAggroHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		WitchRageHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		BossDmgBoardHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		IgniteHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		WitchHpHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		TongueCutHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		FireGateHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		DamageKillHudMenuPaint(line, rule, footerNav, cTitle, RGB(255, 222, 80), cAdjust);
-		ClientDmgNumMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-		NetGraphHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
-		XhairTpMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-		HoldSemiMenuPaint(line, rule, footerNav, cTitle, cText, cHint);
-		WModelScaleMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-	};
-	// Each paint region is its own callable so MSVC C1061 nesting resets per region.
-	// Add new pages to Pages B (sibling ifs) or a new callable — do not lengthen Pages A.
-	if (!menuPaintHitFeedback()) {
-		menuPaintPagesA();
-		menuPaintPagesB();
-	}
+	paintPage();
 
 		if (pass == 0) {
 			MenuCommitWidthFromContent();

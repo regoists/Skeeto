@@ -130,7 +130,7 @@ bool LaserRoundLoadSetting(const char* line) {
 
 struct LaserRoundSettingsReg {
 	LaserRoundSettingsReg() {
-		SkeetoSettingsRegister({ "laser_round", &LaserRoundSaveSettings, &LaserRoundSettingsLoad });
+		SkeetoSettingsRegister({ "laser_round", &LaserRoundSaveSettings, &LaserRoundSettingsLoad, &LaserRoundResetSettings });
 	}
 };
 static LaserRoundSettingsReg g_laserRoundSettingsReg;

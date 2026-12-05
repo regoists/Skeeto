@@ -3,7 +3,6 @@
 #include "bus/skeeto_host.h"
 #include "bus/skeeto_proxy_bridge.h"
 
-extern bool g_optTeamWorldNames;
 
 static void TeamWorldNamesAdjustSize(int delta) {
 	g_teamWorldNamesSize = ClampAdd(g_teamWorldNamesSize, delta < 0 ? -2 : 2, 12, 22);
