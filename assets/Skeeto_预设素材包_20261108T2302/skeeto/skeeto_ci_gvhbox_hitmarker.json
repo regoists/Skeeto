@@ -1,0 +1,92 @@
+{
+  "id": "ci_gvhbox_hitmarker",
+  "name": "GVHBOX 三色命中提示",
+  "channel": "ci",
+  "hit": {
+    "priority": 10,
+    "overlay_sequence": [
+      "skeeto/gvhbox_hitmarker/hit_01",
+      "skeeto/gvhbox_hitmarker/hit_02",
+      "skeeto/gvhbox_hitmarker/hit_03",
+      "skeeto/gvhbox_hitmarker/hit_04",
+      "skeeto/gvhbox_hitmarker/hit_05",
+      "skeeto/gvhbox_hitmarker/hit_06",
+      "skeeto/gvhbox_hitmarker/hit_07",
+      "skeeto/gvhbox_hitmarker/hit_08",
+      "skeeto/gvhbox_hitmarker/hit_09",
+      "skeeto/gvhbox_hitmarker/hit_10",
+      "skeeto/gvhbox_hitmarker/hit_11",
+      "skeeto/gvhbox_hitmarker/hit_12",
+      "skeeto/gvhbox_hitmarker/hit_13",
+      "skeeto/gvhbox_hitmarker/hit_14",
+      "skeeto/gvhbox_hitmarker/hit_15"
+    ],
+    "overlay_step_ms": 16,
+    "overlay_ms": 240,
+    "sounds": [
+      "skeeto/gvhbox_hitmarker/hm_body_3.mp3",
+      "skeeto/gvhbox_hitmarker/hm_body_4.mp3",
+      "skeeto/gvhbox_hitmarker/hm_body_5.mp3",
+      "skeeto/gvhbox_hitmarker/hm_body_6.mp3",
+      "skeeto/gvhbox_hitmarker/hm_body_7.mp3",
+      "skeeto/gvhbox_hitmarker/hm_body_8.mp3",
+      "skeeto/gvhbox_hitmarker/hm_body_9.mp3",
+      "skeeto/gvhbox_hitmarker/hm_body_10.mp3"
+    ]
+  },
+  "kill": {
+    "priority": 10,
+    "overlay_sequence": [
+      "skeeto/gvhbox_hitmarker/hit_01",
+      "skeeto/gvhbox_hitmarker/hit_02",
+      "skeeto/gvhbox_hitmarker/hit_03",
+      "skeeto/gvhbox_hitmarker/hit_04",
+      "skeeto/gvhbox_hitmarker/hit_05",
+      "skeeto/gvhbox_hitmarker/hit_06",
+      "skeeto/gvhbox_hitmarker/hit_07",
+      "skeeto/gvhbox_hitmarker/hit_08",
+      "skeeto/gvhbox_hitmarker/hit_09",
+      "skeeto/gvhbox_hitmarker/hit_10",
+      "skeeto/gvhbox_hitmarker/hit_11",
+      "skeeto/gvhbox_hitmarker/hit_12",
+      "skeeto/gvhbox_hitmarker/hit_13",
+      "skeeto/gvhbox_hitmarker/hit_14",
+      "skeeto/gvhbox_hitmarker/hit_15"
+    ],
+    "overlay_step_ms": 16,
+    "overlay_ms": 240,
+    "sounds": [
+      "skeeto/gvhbox_hitmarker/hm_body_3.mp3",
+      "skeeto/gvhbox_hitmarker/hm_body_4.mp3",
+      "skeeto/gvhbox_hitmarker/hm_body_5.mp3",
+      "skeeto/gvhbox_hitmarker/hm_body_6.mp3",
+      "skeeto/gvhbox_hitmarker/hm_body_7.mp3",
+      "skeeto/gvhbox_hitmarker/hm_body_8.mp3",
+      "skeeto/gvhbox_hitmarker/hm_body_9.mp3",
+      "skeeto/gvhbox_hitmarker/hm_body_10.mp3"
+    ]
+  },
+  "headshot": {
+    "priority": 30,
+    "overlay_sequence": [
+      "skeeto/gvhbox_hitmarker/head_01",
+      "skeeto/gvhbox_hitmarker/head_02",
+      "skeeto/gvhbox_hitmarker/head_03",
+      "skeeto/gvhbox_hitmarker/head_04",
+      "skeeto/gvhbox_hitmarker/head_05",
+      "skeeto/gvhbox_hitmarker/head_06",
+      "skeeto/gvhbox_hitmarker/head_07",
+      "skeeto/gvhbox_hitmarker/head_08",
+      "skeeto/gvhbox_hitmarker/head_09",
+      "skeeto/gvhbox_hitmarker/head_10",
+      "skeeto/gvhbox_hitmarker/head_11",
+      "skeeto/gvhbox_hitmarker/head_12",
+      "skeeto/gvhbox_hitmarker/head_13",
+      "skeeto/gvhbox_hitmarker/head_14",
+      "skeeto/gvhbox_hitmarker/head_15"
+    ],
+    "overlay_step_ms": 16,
+    "overlay_ms": 240,
+    "sound": "skeeto/gvhbox_hitmarker/hm_head.mp3"
+  }
+}

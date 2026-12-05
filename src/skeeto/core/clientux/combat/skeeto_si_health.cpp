@@ -1,3 +1,4 @@
+#include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "clientux/combat/skeeto_si_health.h"
 #include "clientux/combat/skeeto_si_health_bus_externs.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
@@ -136,7 +137,7 @@ static void HookedHealthProxy(const void* pData, void* pStruct, void* pOut) {
 
 	if (!pData || !pStruct) return;
 	if (!g_ready.load()) return;
-	if (!NeedHealthProxyWorkLocal() && !g_optClientInfectedHp && !g_optClientDmgNum) return;
+	if (!NeedHealthProxyWorkLocal() && !g_optClientInfectedHp && !(g_optClientDmgNum || DamageKillHudNeedsSpecialDamage())) return;
 	const int newHp = ((const RecvProxyDataPod*)pData)->valueInt;
 	const int objectId = ((const RecvProxyDataPod*)pData)->objectId;
 	if (objectId <= 0 || objectId > 64 || newHp > kSiHpLimit || oldHp > kSiHpLimit) return;
@@ -154,7 +155,7 @@ static void HookedHealthProxy(const void* pData, void* pStruct, void* pOut) {
 		return;
 	}
 	if (!FeedbackLocalSurvivorActive()) return;
-	if (!g_hitDetectArmed.load() && !g_optClientInfectedHp && !g_optClientDmgNum) return;
+	if (!g_hitDetectArmed.load() && !g_optClientInfectedHp && !(g_optClientDmgNum || DamageKillHudNeedsSpecialDamage())) return;
 
 	DWORD now = GetTickCount();
 	const DWORD gunAt = g_lastLocalGunImpactAt.load(std::memory_order_relaxed);
@@ -179,7 +180,7 @@ static void HookedHealthProxy(const void* pData, void* pStruct, void* pOut) {
 	job.newHp = newHp;
 	job.team = team;
 	job.gun = recentGun ? 1 : 0;
-	if (team == 3 && (HitModeSiAllowed() || g_optClientInfectedHp || g_optClientDmgNum || WorldNoticeAirborneTrackingWanted())) {
+	if (team == 3 && (HitModeSiAllowed() || g_optClientInfectedHp || (g_optClientDmgNum || DamageKillHudNeedsSpecialDamage()) || WorldNoticeAirborneTrackingWanted())) {
 		EnqueueHpDrop(job);
 	}
 }
@@ -225,7 +226,7 @@ void CheckpointDmgReset() {
 static bool CheckpointDmgWanted() {
 	if (g_offCheckpointDamageToTank < 0 && g_offCheckpointDamageToWitch < 0)
 		return false;
-	return HitModeSiAllowed() || HitModeCiAllowed() || g_optClientDmgNum;
+	return HitModeSiAllowed() || HitModeCiAllowed() || (g_optClientDmgNum || DamageKillHudNeedsSpecialDamage());
 }
 
 static bool CheckpointTankReadPos(int id, void** outEnt, float* outPos) {
@@ -457,7 +458,7 @@ void SiHealthCheckpointDmgPaintPump() {
 		float pos[3]{};
 		const int tankId = CheckpointFindAliveTank(&tankEnt, pos);
 		if (tankId > 0) {
-			if (g_optClientDmgNum)
+			if ((g_optClientDmgNum || DamageKillHudNeedsSpecialDamage()))
 				ClientUxDmgOnSi(tankEnt, tankId, delta);
 			if (bossHitAllowed && (HitModeSiAllowed() || HitModeCiAllowed()))
 				HitFeedbackSiHit(pos[0], pos[1], pos[2] + 40.f);
@@ -526,7 +527,7 @@ static void OnSiHealthDecreased(void* ent, int objectId, int oldHp, int newHp, b
 		&& g_hpLocalSiGeneration == g_hpEntityGeneration[objectId].load(std::memory_order_relaxed)
 		&& g_hpLocalSiUntil && (LONG)(g_hpLocalSiUntil - now) >= 0;
 	if (!locked) {
-		if (now - g_lastHitFeedbackAt < 70 && !g_optClientDmgNum) return;
+		if (now - g_lastHitFeedbackAt < 70 && !(g_optClientDmgNum || DamageKillHudNeedsSpecialDamage())) return;
 		if (!gun && !HpAimHitConfirm(ent, 110.f, 0.90f, aim)) return;
 		if (g_optClientInfectedHp)
 			LocalPlayMarkLocalSi(objectId, ent, g_hpEntityGeneration[objectId].load(std::memory_order_relaxed));
@@ -588,7 +589,7 @@ void DrainHpDropQueue() {
 			int* pt = (int*)((uint8_t*)e + g_offTeam);
 			if (!PtrCommitted(pt) || *pt != j.team) continue;
 		}
-		if (HitModeSiAllowed() || g_optClientInfectedHp || g_optClientDmgNum || WorldNoticeAirborneTrackingWanted())
+		if (HitModeSiAllowed() || g_optClientInfectedHp || (g_optClientDmgNum || DamageKillHudNeedsSpecialDamage()) || WorldNoticeAirborneTrackingWanted())
 			OnSiHealthDecreased(e, j.objectId, j.oldHp, j.newHp, j.gun != 0, aim);
 	}
 }
@@ -606,7 +607,7 @@ void SiHealthSampleMeleeWindow() {
 	// fable5/1.4.6: entity Sample must not run on the Sleep worker.
 	if (g_paintTid && GetCurrentThreadId() != g_paintTid)
 		return;
-	const bool needMeleeWindow = NeedHealthProxyWorkLocal() || g_optClientInfectedHp || g_optClientDmgNum;
+	const bool needMeleeWindow = NeedHealthProxyWorkLocal() || g_optClientInfectedHp || (g_optClientDmgNum || DamageKillHudNeedsSpecialDamage());
 	if (!needMeleeWindow || !SkeetoFeaturesOn() || !FeedbackLocalSurvivorActive()) {
 		if (g_feedbackMeleeSample.localEnt || g_hpLocalSiEnt || g_meleeAttackUntil.load(std::memory_order_relaxed)) {
 			g_meleeAttackUntil = 0;

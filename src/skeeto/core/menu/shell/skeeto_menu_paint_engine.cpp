@@ -89,6 +89,7 @@ int UiBgA();
 #include "menu/pages/skeeto_throw_notice_menu.h"
 #include "menu/pages/skeeto_laser_round_menu.h"
 #include "menu/pages/skeeto_client_dmg_num_menu.h"
+#include "menu/pages/skeeto_damage_kill_hud_menu.h"
 #include "menu/pages/skeeto_tongue_cut_menu.h"
 
 static const COLORREF kUiBgRgb[kUiBgCount] = {
@@ -480,6 +481,7 @@ void MenuPaintEngine() {
 		WitchHpHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
 		TongueCutHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
 		FireGateHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+		DamageKillHudMenuPaint(line, rule, footerNav, cTitle, RGB(255, 222, 80), cAdjust);
 		ClientDmgNumMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
 		NetGraphHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
 		XhairTpMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);

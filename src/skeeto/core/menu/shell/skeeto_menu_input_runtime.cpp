@@ -94,6 +94,7 @@
 #include "menu/pages/skeeto_throw_notice_menu.h"
 #include "menu/pages/skeeto_laser_round_menu.h"
 #include "menu/pages/skeeto_client_dmg_num_menu.h"
+#include "menu/pages/skeeto_damage_kill_hud_menu.h"
 #include "menu/pages/skeeto_tongue_cut_menu.h"
 
 static HWND g_menuHwnd = nullptr;
@@ -164,6 +165,7 @@ static void MenuAdjustCurrentPage(int dir) {
 	if (WorldNoticeHudMenuAdjust(dir)) return;
 	if (VoiceHudMenuAdjust(dir)) return;
 	if (TongueCutHudMenuAdjust(dir)) return;
+	if (DamageKillHudMenuAdjust(dir)) return;
 	if (ClientDmgNumMenuAdjust(dir)) return;
 	if (LaserRoundNoticeMenuAdjust(dir)) return;
 	if (LocalListenHubMenuAdjust(dir)) return;
@@ -519,6 +521,7 @@ static void MenuProcessKeyImpl(int digit) {
 	if (VoiceHudMenuKey(digit)) return;
 	if (TongueCutHudMenuKey(digit)) return;
 	if (FireGateHudMenuKey(digit)) return;
+	if (DamageKillHudMenuKey(digit)) return;
 	if (ClientDmgNumMenuKey(digit)) return;
 	if (LaserRoundNoticeMenuKey(digit)) return;
 	if (ThrowNoticeHudMenuKey(digit)) return;

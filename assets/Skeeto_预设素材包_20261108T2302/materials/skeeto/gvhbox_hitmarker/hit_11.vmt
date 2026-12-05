@@ -1,0 +1,11 @@
+"UnlitGeneric"
+{
+    "$basetexture" "skeeto/gvhbox_hitmarker/hit_11"
+    "$translucent" "1"
+    "$ignorez" "1"
+    "$nomip" "1"
+    "$nolod" "1"
+    "$clamps" "1"
+    "$clampt" "1"
+    "$basetexturetransform" "center .5 .5 scale 7.5 4.21875 rotate 0 translate 0 0"
+}

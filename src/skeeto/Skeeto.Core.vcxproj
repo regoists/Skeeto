@@ -276,6 +276,8 @@
     <ClCompile Include="core\navigation\skeeto_navigation.cpp" />
     <ClCompile Include="core\settings\skeeto_navigation_settings.cpp" />
     <ClCompile Include="core\navigation\skeeto_navigation\supply_radar\classic_hud_artwork.cpp" />
+    <ClCompile Include="core\clientux\combat\skeeto_damage_kill_hud.cpp" />
+    <ClCompile Include="core\menu\pages\skeeto_damage_kill_hud_menu.cpp" />
     <!-- skeeto-core-clcompile:end -->
     <Resource Include="$(IntDir)skeeto_resources.res" />
     <MenuSource Include="core\*.h;core\*.inc;core\menu\shell\*.h;core\menu\shell\*.inc;core\menu\pages\*.h;core\menu\pages\*.inl;core\hud\team\*.h;core\hud\world\*.h;core\hud\ammo\*.h;core\hud\satellite\*.h;core\clientux\combat\*.h;core\clientux\scan\*.h;core\clientux\listen\*.h;core\clientux\system\*.h;core\view\*.h;core\killfeed\*.h;core\killfeed\*.inl;core\tab\*.h;core\nativeui\*.h;core\ui_main\*.h;core\ui_esc\*.h;core\navigation\*.h;core\bus\*.h;core\bus\helpers\*.h;core\bus\commands\*.h;core\bus\skeeto_proxy.cpp;core\bus\skeeto_client_runtime.cpp"

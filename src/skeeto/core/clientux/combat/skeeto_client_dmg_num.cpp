@@ -7,6 +7,10 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/skeeto_host.h"
 #include "shared/skeeto_runtime.h"
+#include "shared/skeeto_ui_text.h"
+#include "bus/helpers/skeeto_memread.h"
+#include "clientux/combat/skeeto_damage_kill_hud.h"
+#include "clientux/system/skeeto_netvars.h"
 
 #include <cmath>
 #include <cstring>
@@ -248,7 +252,7 @@ static bool ClientUxDmgReadHead(int ent, void* known, float* out, float* liftOut
 }
 
 void ClientUxDmgOnSi(void* ent, int objectId, int dmg, int remainingHp) {
-	if (!g_optClientDmgNum || dmg < 1)
+	if ((!g_optClientDmgNum && !DamageKillHudNeedsSpecialDamage()) || dmg < 1)
 		return;
 	if (ent && !ClientUxDmgIsSiOrTank(ent))
 		return;
@@ -256,6 +260,9 @@ void ClientUxDmgOnSi(void* ent, int objectId, int dmg, int remainingHp) {
 	float lift = 0.f;
 	if (!ClientUxDmgReadHead(objectId, ent, p, &lift))
 		return;
+	const float anchor[] = {p[0], p[1], p[2] + lift * .78f};
+	DamageKillHudOnSpecialDamage(objectId, ent, anchor, dmg, remainingHp);
+	if (!g_optClientDmgNum) return;
 	const unsigned generation = SiDamageGeneration(objectId);
 	const bool terminal = remainingHp >= 0 && remainingHp <= 1;
 	if (terminal) {
@@ -280,9 +287,13 @@ void ClientUxDmgOnFriendlyFire(int victimEnt, int dmg) {
 }
 
 void ClientUxDmgOnWitchEnt(int entIdx, const float* pos, int dmg) {
-	if (!g_optClientDmgNum || dmg < 1 || !pos)
+	if (dmg < 1 || !pos)
 		return;
-	ClientUxDmgPush(entIdx, dmg, pos, 56.f, false, false, SiDamageGeneration(entIdx));
+	if (DamageKillHudNeedsSpecialDamage() && entIdx > 0) {
+		const float anchor[] = {pos[0], pos[1], pos[2] + 48.f};
+		DamageKillHudOnSpecialDamage(entIdx, EntGet(entIdx), anchor, dmg, -1, true);
+	}
+	if (g_optClientDmgNum) ClientUxDmgPush(entIdx, dmg, pos, 56.f, false, false, SiDamageGeneration(entIdx));
 }
 
 void SurfEnsureDmgFont() {
@@ -479,7 +490,30 @@ void ClientUxPaintDmgNums() {
 		const float floatY = isCrit ? (-18.f * t) : (-10.f * t);
 		float sx = friendlyFire ? hsx : cx + cosf(ang) * rx;
 		float sy = friendlyFire ? hsy - 30.f - 20.f * t : cy + sinf(ang) * ry + floatY;
-		if (isCrit) {
+		if (!friendlyFire) {
+			switch (g_dmgNumMotion) {
+			case DmgNumMotion::Rise: {
+				const float point[] = { head[0], head[1], head[2] + 24.f * t };
+				float riseX = 0.f, riseY = 0.f;
+				if (LocalPlayWorldToScreen(point, &riseX, &riseY, sw, sh)) {
+					sx = hsx;
+					sy = riseY - 16.f;
+				}
+				break;
+			}
+			case DmgNumMotion::Drift:
+				sx = hsx;
+				sy = hsy - 16.f - sh * .037f * t;
+				break;
+			case DmgNumMotion::Still:
+				sx = hsx;
+				sy = hsy - 16.f;
+				break;
+			default:
+				break;
+			}
+		}
+		if (isCrit && g_dmgNumMotion != DmgNumMotion::Still) {
 			const DWORD age = now - g_dmg[i].born;
 			if (age < 120u) {
 				const float punch = 1.f - (float)age / 120.f;
@@ -511,6 +545,8 @@ void ClientUxPaintDmgNums() {
 		int tx = (int)(sx + 0.5f) - tw / 2;
 		int ty = (int)(sy + 0.5f);
 
+		const bool diagonal = !friendlyFire && g_dmgNumMotion == DmgNumMotion::Drift;
+		const bool left = cosf(ang) < 0.f;
 		if (g_optClientInfectedHp && g_hpTrackEnt == g_dmg[i].ent && g_hpTrackUntil && now <= g_hpTrackUntil) {
 			const int barW = 78;
 			const int barH = 7;
@@ -521,12 +557,17 @@ void ClientUxPaintDmgNums() {
 			const int avoidR = barX0 + barW + 6;
 			const int avoidT = barY0 - labH - 4;
 			const int avoidB = barY0 + barH + 4;
-			if (tx + tw > avoidL && tx < avoidR && ty + th > avoidT && ty < avoidB) {
-				if (cx < hsx)
+			if (diagonal || (tx + tw > avoidL && tx < avoidR && ty + th > avoidT && ty < avoidB)) {
+				if (diagonal ? left : cx < hsx)
 					tx = avoidL - tw - 2;
 				else
 					tx = avoidR + 2;
 			}
+		}
+
+		if (diagonal) {
+			const float travel = sh * (.018f + .12f * t * (2.f - t));
+			tx += (left ? -1 : 1) * static_cast<int>(travel);
 		}
 
 		setFont(g_surf, useFont);

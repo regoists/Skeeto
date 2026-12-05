@@ -282,7 +282,8 @@ assert "MenuShellStyleAdjustAlpha(" not in PROXY
 assert "BackgroundEngineMenuAdjust(int dir)" in PROXY
 
 script_item_count = initializer_count(script_items)
-assert script_item_count == 26
+assert script_item_count == 27
+assert "SkeetoScriptMenuAction::OpenDamageNumbers, kMenuPageDamageKillHud" in script_items
 assert "SkeetoScriptMenuPageCount()" in PROXY
 assert "SkeetoScriptMenuLabel(0, 1" in PROXY and "SkeetoScriptMenuLabel(1, 6" in PROXY
 assert "SkeetoScriptMenuLabel(1, 7" in PROXY

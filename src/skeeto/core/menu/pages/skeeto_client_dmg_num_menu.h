@@ -1,5 +1,6 @@
 #pragma once
 #include "clientux/combat/skeeto_client_dmg_num.h"
+#include "settings/skeeto_client_visual_settings.h"
 #include "clientux/combat/skeeto_client_dmg_num_externs.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "menu/shell/skeeto_menu_page.h"
@@ -12,13 +13,14 @@
 #include "skeeto_version.generated.h"
 #include <Windows.h>
 
-enum class ClientDmgNumMenuAction : unsigned char { Toggle, CycleSize, CycleCritThresh, CycleCritThresh2 };
+enum class ClientDmgNumMenuAction : unsigned char { Toggle, CycleSize, CycleCritThresh, CycleCritThresh2, CycleMotion };
 struct ClientDmgNumMenuItem { ClientDmgNumMenuAction action; };
 inline constexpr ClientDmgNumMenuItem kClientDmgNumMenuItems[] = {
 	{ClientDmgNumMenuAction::Toggle}, {ClientDmgNumMenuAction::CycleSize},
 	{ClientDmgNumMenuAction::CycleCritThresh}, {ClientDmgNumMenuAction::CycleCritThresh2},
+	{ClientDmgNumMenuAction::CycleMotion},
 };
-static_assert(_countof(kClientDmgNumMenuItems) == 4 && _countof(kClientDmgNumMenuItems) <= kMenuItemsPerPage,
+static_assert(_countof(kClientDmgNumMenuItems) == 5 && _countof(kClientDmgNumMenuItems) <= kMenuItemsPerPage,
 	"client damage number settings must stay within one numbered page");
 
 int ClientDmgNumMenuPageCount();
@@ -35,7 +37,7 @@ void ClientDmgNumMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle,
 		rule();
 		int y = 48;
 		const int lh = MenuDesignLineH();
-		y = SurfWrapDesign(y, cHint, UiText(UiId::ClientDmgNumPageHint, L"客户端在特感/Tank 模型旁绘制浮动伤害"), MenuHintGap());
+		y = SurfWrapDesign(y, cHint, UiText(UiId::ClientDmgNumPageHint, L"在特感和 Boss 模型旁显示伤害"), MenuHintGap());
 		for (int i = 0; i < SinglePageMenuItemCount(kClientDmgNumMenuItems); ++i) {
 			const int digit = i + 1;
 			COLORREF rowColor = cText;
@@ -64,6 +66,18 @@ void ClientDmgNumMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle,
 			case ClientDmgNumMenuAction::CycleCritThresh2:
 				swprintf_s(buf, 192, UiText(UiId::DmgCritThresh2PageRow, L"[4] 暴击阈值2 >%d"), ClientDmgCritThresh2Value());
 				break;
+			case ClientDmgNumMenuAction::CycleMotion: {
+				const wchar_t* labels[] = {
+					UiText(UiId::DmgMotionScatter, L"散开"),
+					UiText(UiId::DmgMotionRise, L"向上飘"),
+					UiText(UiId::DmgMotionDrift, L"斜向飘"),
+					UiText(UiId::DmgMotionStill, L"原位淡出"),
+				};
+				swprintf_s(buf, 192, UiText(UiId::DmgMotionRow, L"[5] 运动轨迹 %s（-/+ 调节）"),
+					labels[static_cast<int>(g_dmgNumMotion)]);
+				rowColor = cAdjust;
+				break;
+			}
 			default:
 				buf[0] = L'\0';
 				rowColor = cMuted;

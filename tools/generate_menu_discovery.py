@@ -172,6 +172,7 @@ TABLES = {
     "kBackgroundEngineMenuItems": "kMenuPageBackgroundEngine",
     "kCfgOverrideMenuItems": "kMenuPageCfgOverride",
     "kClientDmgNumMenuItems": "kMenuPageClientDmgNum",
+    "kDamageKillHudMenuItems": "kMenuPageDamageKillHud",
     "kColorCorrectionMenuItems": "kMenuPageColorCorrection",
     "kDspLockMenuItems": "kMenuPageDspLock",
     "kGunFeelMenuItems": "kMenuPageGunFeel",

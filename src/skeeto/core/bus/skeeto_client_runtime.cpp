@@ -1,3 +1,4 @@
+#include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "bus/skeeto_client_runtime.h"
 #include "tab/skeeto_tab_input.h"
 #include "tab/skeeto_tab_board_state.h"
@@ -715,6 +716,7 @@ static constexpr int kMenuPageIdAudit[] = {
 	kMenuPageFpbDynamic,
 	kMenuPageFpbPos,
 	kMenuPageFpbDiag,
+	kMenuPageDamageKillHud,
 };
 static constexpr bool MenuPageIdsUnique() {
 	for (int i = 0; i < (int)(sizeof(kMenuPageIdAudit) / sizeof(kMenuPageIdAudit[0])); ++i)
@@ -768,7 +770,7 @@ bool HudLayoutSubPage() {
 	case kMenuPageCacheOffload: return g_optCacheOffload;
 	case kMenuPageRouteProgressHud: return true;
 	case 5: case 12: case 13: case 14: case 15: case 17: case kMenuPageSiWarningHud:
-	case 21: case 22: case 23: case 24: case 27: case 28: case 29: case 30: case 32: case 33: case 36: case 39: case 40: case 41: case kMenuPageMemoryHud: case kMenuPageSiPresenceHud: case kMenuPageWitchStartleHud: case kMenuPageTankRockNotice: case kMenuPageVoiceHud: case kMenuPageAmmoGfxHud: case kMenuPageAmmoSegHud: case kMenuPageBwSelfHud: case kMenuPageClientDmgNum: case kMenuPageUpgradeAmmoHud: case kMenuPageKillFeed: case kMenuPageMateLast: case kMenuPageMateLow: case kMenuPageMateSave: case kMenuPageInteractHud: case kMenuPageTongueCutHud: case kMenuPageChapStatsScoreHud: case kMenuPageTankTargetHud: case kMenuPageDamageSourceHud: case kMenuPageFriendlyFireHud: case kMenuPageSiAggroHud: case kMenuPageWitchRageHud: case kMenuPageBossDmgBoardHud: case kMenuPageIgniteHud: case kMenuPageWitchHpHud: 	case kMenuPageLaserRoundNotice:
+	case 21: case 22: case 23: case 24: case 27: case 28: case 29: case 30: case 32: case 33: case 36: case 39: case 40: case 41: case kMenuPageMemoryHud: case kMenuPageSiPresenceHud: case kMenuPageWitchStartleHud: case kMenuPageTankRockNotice: case kMenuPageVoiceHud: case kMenuPageAmmoGfxHud: case kMenuPageAmmoSegHud: case kMenuPageBwSelfHud: case kMenuPageClientDmgNum: case kMenuPageDamageKillHud: case kMenuPageUpgradeAmmoHud: case kMenuPageKillFeed: case kMenuPageMateLast: case kMenuPageMateLow: case kMenuPageMateSave: case kMenuPageInteractHud: case kMenuPageTongueCutHud: case kMenuPageChapStatsScoreHud: case kMenuPageTankTargetHud: case kMenuPageDamageSourceHud: case kMenuPageFriendlyFireHud: case kMenuPageSiAggroHud: case kMenuPageWitchRageHud: case kMenuPageBossDmgBoardHud: case kMenuPageIgniteHud: case kMenuPageWitchHpHud: 	case kMenuPageLaserRoundNotice:
 	case kMenuPageLocalDirector:
 	case kMenuPageSupplyScanHud:
 		return true;
@@ -1483,7 +1485,7 @@ bool HudAnyCustomPaintWanted() {
 	if (g_optClientAcidOutline) return true;
 	if (g_optClientTongueCutHud) return true;
 	if (g_optClientNoCorpseSi || g_optClientNoCorpseCi) return true;
-	if (g_optClientDmgNum || g_optClientInfectedHp || g_optStaggerHud) return true;
+	if (g_optClientDmgNum || DamageKillHudWanted() || g_optClientInfectedHp || g_optStaggerHud) return true;
 	if (g_optWorldTankPredict
 		&& (g_optWorldTankPredictTimer || g_optWorldTankPredictFacing
 			|| g_optWorldTankPredictRange || g_optWorldTankPredictTarget)
@@ -2239,6 +2241,7 @@ static void LoadSettings() {
 	TongueCutSettingsResetDefaults();
 	DspLockSettingsResetDefaults();
 	ClientVisualSettingsResetDefaults();
+	DamageKillHudResetDefaults();
 	ThrowLandSettingsResetDefaults();
 	StaggerHudSettingsResetDefaults();
 	TankPredictSettingsResetDefaults();
@@ -3034,6 +3037,7 @@ void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const char* mapN
 	if (g_optClientNoCorpseSi || g_optClientNoCorpseCi)
 		ClientUxApplyNoCorpseCvars(true);
 	ClientUxDmgReset();
+	DamageKillHudReset();
 	ClientUxClearDelayedSfx();
 	ClientUxClearScreenFadeKind(1);
 	ClientUxClearScreenFadeKind(2);
@@ -3782,6 +3786,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		else if (g_wtpSlotCount > 0) WorldTankPredictClear();
 		if (worldHudVisible && (g_optClientDmgNum || g_optWorldFriendlyFireDmgNum || ClientDmgNumHasActiveSlots()))
 			ClientUxPaintDmgNums();
+		if (DamageKillHudWanted()) DamageKillHudPaint(worldHudVisible, customHudVisible);
 		// Text-only and unrelated HUD modules must not inherit material-cache work.
 		// Validate only after this Paint actually requested a cached material.
 		// Chapter stats (held key / settings preview), then the TAB board on top.

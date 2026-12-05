@@ -9,11 +9,11 @@ from test_chapstats_pages import ROOT, block
 
 
 def run():
-    proxy = (ROOT / "src/skeeto/core/skeeto_client_dmg_num.cpp").read_text(encoding="utf-8")
-    bus = (ROOT / "src/skeeto/core/skeeto_client_visual_settings.cpp").read_text(encoding="utf-8")
-    header = (ROOT / "src/skeeto/core/skeeto_client_visual_settings.h").read_text(encoding="utf-8")
+    proxy = (ROOT / "src/skeeto/core/clientux/combat/skeeto_client_dmg_num.cpp").read_text(encoding="utf-8")
+    bus = (ROOT / "src/skeeto/core/settings/skeeto_client_visual_settings.cpp").read_text(encoding="utf-8")
+    header = (ROOT / "src/skeeto/core/settings/skeeto_client_visual_settings.h").read_text(encoding="utf-8")
     constants = header[header.index("constexpr int kDmgNumSizeN"):header.index("int ClientDmgNumFontPx()")]
-    settings = constants + bus[bus.index("const int kDmgNumSizeVals"):bus.index("static bool g_clientVisualDirectorHudLoaded")]
+    settings = header[header.index("enum class DmgNumMotion"):header.index("extern DmgNumMotion")] + constants + bus[bus.index("const int kDmgNumSizeVals"):bus.index("static bool g_clientVisualDirectorHudLoaded")]
     source = r'''
 #include <Windows.h>
 #include <atomic>
@@ -58,16 +58,16 @@ static const int kDmgPal[kDmgPalN][3]={{80,200,240}};
 static DmgNumSlot g_dmg[2]{};
 static int g_dmgN=0;
 static void ClientUxDmgReset(){g_dmgN=0;}
-struct Draw {std::wstring text;unsigned long font;int r,g,b;};
+struct Draw {std::wstring text;unsigned long font;int r,g,b,x,y;};
 static std::vector<Draw> draws;
 static unsigned long currentFont=0;
-static int currentR=0,currentG=0,currentB=0;
+static int currentR=0,currentG=0,currentB=0,currentX=0,currentY=0;
 static void __fastcall FakeSize(void*,void*,int* w,int* h){*w=1920;*h=1080;}
 static void __fastcall FakeFont(void*,void*,unsigned long f){currentFont=f;}
 static void __fastcall FakeColor(void*,void*,int r,int g,int b,int){currentR=r;currentG=g;currentB=b;}
-static void __fastcall FakePos(void*,void*,int,int){}
+static void __fastcall FakePos(void*,void*,int x,int y){currentX=x;currentY=y;}
 static void __fastcall FakePrint(void*,void*,const wchar_t* text,int len,int){
- draws.push_back({std::wstring(text,len),currentFont,currentR,currentG,currentB});
+ draws.push_back({std::wstring(text,len),currentFont,currentR,currentG,currentB,currentX,currentY});
 }
 static void* VGet(void*,int slot){
  switch(slot){case 35:return (void*)FakeSize;case 17:return (void*)FakeFont;
@@ -156,8 +156,32 @@ int main(){
  checkFriendlyFire(15,L"-15!!!",255,64,64);
  g_optWorldFriendlyFireDmgNum=false;draws.clear();g_dmgN=1;
  ClientUxPaintDmgNums();assert(draws.empty()&&g_dmgN==0);
+ g_optClientDmgNum=true;
+ g_optClientDmgCritThresh=0;
+ auto position=[](DmgNumMotion motion,DWORD age,float angle=0.f){
+  draws.clear();g_dmgN=1;g_dmgNumMotion=motion;
+  g_dmg[0]={1,21,0,0,0,40,angle,clockNow-age,0,false};
+  ClientUxPaintDmgNums();assert(!draws.empty());return draws.back();
+ };
+ const auto stillFirst=position(DmgNumMotion::Still,10);
+ const auto stillLast=position(DmgNumMotion::Still,300);
+ const auto riseFirst=position(DmgNumMotion::Rise,10);
+ const auto riseLast=position(DmgNumMotion::Rise,300);
+ const auto driftFirst=position(DmgNumMotion::Drift,10);
+ const auto driftLast=position(DmgNumMotion::Drift,300);
+ assert(stillFirst.x==stillLast.x && stillFirst.y==stillLast.y);
+ assert(riseFirst.x==riseLast.x && riseLast.y<riseFirst.y);
+ assert(driftLast.x-driftFirst.x>=45 && driftLast.y<driftFirst.y);
+ g_optClientInfectedHp=true;
+ g_hpTrackEnt=1;g_hpTrackUntil=clockNow+100;
+ for(float angle : {0.f,3.14f}){
+  const auto start=position(DmgNumMotion::Drift,10,angle);
+  const auto end=position(DmgNumMotion::Drift,300,angle);
+  assert((angle>1.f ? start.x-end.x : end.x-start.x)>=45);
+  assert(end.y<start.y);
+ }
  std::printf("PASS: %d threshold classifications and both settings load orders\n",classifications);
- std::puts("PASS: actual damage-number text, colors, shared font, draw budget and disabled state");
+ std::puts("PASS: actual damage-number draws, diagonal motion with health bar, and disabled state");
 }
 '''
     vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"

@@ -1,3 +1,4 @@
+#include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "clientux/system/skeeto_game_events.h"
 #include "ui_main/skeeto_mainui_battle_capture.h"
 #include "clientux/system/skeeto_game_events_bus_externs.h"
@@ -271,6 +272,13 @@ static void OnDeath(void* ev) {
 	const float victimX = EvFloat(ev, "victim_x");
 	const float victimY = EvFloat(ev, "victim_y");
 	const float victimZ = EvFloat(ev, "victim_z");
+	if (DamageKillHudWanted() && (!strcmp(vn, "Hunter") || !strcmp(vn, "Jockey")
+		|| !strcmp(vn, "Smoker") || !strcmp(vn, "Boomer") || !strcmp(vn, "Spitter")
+		|| !strcmp(vn, "Charger") || !strcmp(vn, "Tank"))) {
+		const int victim = ve > 0 ? ve : EngPlayerForUserID(EvInt(ev, "userid"));
+		const float p[]{victimX, victimY, victimZ};
+		DamageKillHudOnKill(!strcmp(vn, "Tank") ? DamageKillTier::Boss : DamageKillTier::Special, victim, p, hs);
+	}
 	if (hunterOrJockey && airborne && melee && g_optWorldMeleeSkeet) {
 		if (WorldNoticeSnapshotInfected(&g_worldMeleeSkeetNotice, ve, victimX, victimY, victimZ))
 			g_worldMeleeSkeetNotice.world[2] -= 22.f;
@@ -600,6 +608,8 @@ void GameEventsHandle(void* ev) {
 		ElimUndoCiForWitch(EvInt(ev, "userid", 0));
 		const bool localWitch = IsLocalWitchKiller(ev);
 		ElimCreditWitch(ev, localWitch);
+		if (localWitch && DamageKillHudWanted())
+			DamageKillHudOnKill(DamageKillTier::Boss, EvInt(ev, "witchid", g_ckptWitchCachedId), nullptr, EvBool(ev, "oneshot"), true);
 		ScriptExtrasOnWitch(localWitch);
 		OnWitchKillFx(ev);
 		WorldNoticeOnWitchKilled(ev);
@@ -621,6 +631,7 @@ void GameEventsHandle(void* ev) {
 		ClientUxClearDelayedSfx();
 		GameEventsLocalPlayOnRoundBoundary(true);
 		ClientUxDmgReset();
+		DamageKillHudReset();
 		ClientUxResetHealthCueArms();
 		if (g_optClientNoCorpseSi || g_optClientNoCorpseCi)
 			ClientUxApplyNoCorpseCvars(true);
@@ -746,6 +757,10 @@ void GameEventsHandle(void* ev) {
 	}
 	else if (!strcmp(n, "tank_killed")) {
 		TankRockNoticeClearUser(EvInt(ev, "userid"));
+		if (DamageKillHudWanted() && IsLocalAttacker(ev)) {
+			const int victim = EngPlayerForUserID(EvInt(ev, "userid"));
+			if (victim > 0) DamageKillHudOnKill(DamageKillTier::Boss, victim, nullptr, false);
+		}
 		BossDmgBoardOnTankKilled(); // atomic stamp; Paint reads checkpoint totals
 		// AI Tank often fires both player_death(Tank) and tank_killed. Credit once
 		// per userid in a 3s window; do not wait 1s in Paint.

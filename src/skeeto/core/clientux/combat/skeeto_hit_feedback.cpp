@@ -1,3 +1,4 @@
+#include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
 #include "clientux/combat/skeeto_hit_feedback_externs.h"
@@ -153,7 +154,7 @@ static bool TryCiHitTrace(const float* impact) {
 	// Do not require HitModeCi 鈥� dissolve must work with hit-feedback off.
 	const bool wantHit = HitModeCiAllowed();
 	const bool wantDiss = DissCiWanted();
-	if (!wantHit && !wantDiss)
+	if (!wantHit && !wantDiss && !DamageKillHudNeedsCommonImpact())
 		return false;
 
 	DWORD now = GetTickCount();
@@ -182,14 +183,23 @@ static bool TryCiHitTrace(const float* impact) {
 	if (idx <= 0) return false;
 
 	const char* cn = EntNetClassName(idx);
-	if (!IsCommonInfectedClass(cn))
+	if (!IsCommonInfectedClass(cn)) {
+		int team = 0;
+		if (tr.hitgroup == 1 && DamageKillHudNeedsCommonImpact()
+			&& EntRead(tr.ent, g_offTeam, &team) && team == 3)
+			DamageKillHudOnSpecialHeadImpact(idx);
 		return false;
+	}
 
 	if (wantDiss)
 		DissCiHurtNote(idx, tr.ent);
 
 	// Witch hit+dmg owned by checkpoint damage when the field resolved.
 	const bool isWitch = IsWitchClass(cn);
+	if (DamageKillHudNeedsCommonImpact()) {
+		if (!isWitch) DamageKillHudOnCommonImpact(idx, impact, tr.hitgroup == 1);
+		else if (tr.hitgroup == 1) DamageKillHudOnSpecialHeadImpact(idx);
+	}
 	if (isWitch)
 		g_ckptWitchCachedId = idx;
 	const bool fireHit = wantHit && !(isWitch && g_offCheckpointDamageToWitch >= 0);
@@ -208,12 +218,12 @@ static void RunDeferredCiTrace() {
 		return;
 	const bool wantHit = g_hitDetectArmed.load() && HitModeCiAllowed();
 	const bool wantDiss = DissCiWanted();
-	if (!wantHit && !wantDiss)
+	if (!wantHit && !wantDiss && !DamageKillHudNeedsCommonImpact())
 		return;
 	// Kill feedback suppresses hit FX for 400ms. Dissolve still needs the kill-shot Trace
 	// so a one-pellet headshot can DissCiHurtNote the corpse.
 	const bool suppressed = GetTickCount() < g_suppressCommonHitUntil;
-	if (suppressed && !wantDiss)
+	if (suppressed && !wantDiss && !DamageKillHudNeedsCommonImpact())
 		return;
 	if (!TryCiHitTrace(g_ciTracePos))
 		return;
@@ -948,7 +958,7 @@ void HitFeedbackOnBulletImpact(void* ev) {
 	if (uid <= 0 || g_localUserId <= 0 || uid != g_localUserId)
 		return;
 	if (!NeedGunHitAttribution() && !g_optClientInfectedHp && !g_optClientDmgNum
-		&& !DissCiWanted())
+		&& !DissCiWanted() && !DamageKillHudNeedsCommonImpact())
 		return;
 
 	DWORD now = GetTickCount();
@@ -966,7 +976,7 @@ void HitFeedbackOnBulletImpact(void* ev) {
 
 	// One-shot / headshot: arm dissolve Trace even when hit-FX is off or suppressed.
 	// Paint runs Trace before dissolve pump so DissCiHurtNote lands the kill entity.
-	if (DissCiWanted() && !g_pendingCiImpactScan) {
+	if ((DissCiWanted() || DamageKillHudNeedsCommonImpact()) && !g_pendingCiImpactScan) {
 		g_ciTracePos[0] = g_lastImpactPos[0];
 		g_ciTracePos[1] = g_lastImpactPos[1];
 		g_ciTracePos[2] = g_lastImpactPos[2];
@@ -997,7 +1007,7 @@ void HitFeedbackOnKill(void* ev, bool specialInfected) {
 	g_pendingCommonHitAt = 0;
 	// Keep the last bullet Trace armed for dissolve. One-shot CI kills otherwise lose
 	// the only DissCiHurtNote chance when this clears before Paint runs the Trace.
-	if (!DissCiWanted())
+	if (!DissCiWanted() && !DamageKillHudNeedsCommonImpact())
 		g_pendingCiImpactScan = false;
 	g_suppressCommonHitUntil = GetTickCount() + 400;
 	if (specialInfected)

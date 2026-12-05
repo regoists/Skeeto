@@ -12,6 +12,7 @@ int g_offCheckpointDamageToTank = -1;  // CTerrorPlayer::m_checkpointDamageToTan
 int g_offCheckpointDamageToWitch = -1; // CTerrorPlayer::m_checkpointDamageToWitch
 int g_offWitchRage = -1;               // Witch::m_rage (startle gauge, float)
 int g_offWitchWanderRage = -1;         // Witch::m_wanderRage (float)
+int g_offMissionZombieKills = -1;
 int g_offCkptZombieKills = -1;         // m_checkpointZombieKills[0]
 int g_offCkptHeadshots = -1;
 int g_offCkptIncaps = -1;
@@ -162,6 +163,11 @@ void SkeetoResolveNetvars() {
 					g_offCkptZombieKills = FindOffset(cc->table, "m_checkpointZombieKills[0]");
 					if (g_offCkptZombieKills < 0)
 						g_offCkptZombieKills = FindOffset(cc->table, "m_checkpointZombieKills");
+				}
+				if (g_offMissionZombieKills < 0) {
+					g_offMissionZombieKills = FindOffset(cc->table, "m_missionZombieKills[0]");
+					if (g_offMissionZombieKills < 0)
+						g_offMissionZombieKills = FindOffset(cc->table, "m_missionZombieKills");
 				}
 				if (g_offCkptHeadshots < 0)
 					g_offCkptHeadshots = FindOffset(cc->table, "m_checkpointHeadshots");

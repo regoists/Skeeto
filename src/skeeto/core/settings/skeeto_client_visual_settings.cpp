@@ -11,6 +11,7 @@ bool g_optClientInfectedHpCompact = false;
 bool g_optClientDmgNum = false;
 const int kDmgNumSizeVals[kDmgNumSizeN] = { 16, 20, 24, 28, 32, 36 };
 int g_optClientDmgNumSize = 24;
+DmgNumMotion g_dmgNumMotion = DmgNumMotion::Scatter;
 int g_optClientDmgCritThresh = 3;
 int g_optClientDmgCritThresh2 = 2;
 
@@ -103,6 +104,7 @@ void ClientVisualSettingsResetDefaults() {
 	g_optClientInfectedHpCompact = false;
 	g_optClientDmgNum = false;
 	g_optClientDmgNumSize = 24;
+	g_dmgNumMotion = DmgNumMotion::Scatter;
 	g_optClientDmgCritThresh = 3;
 	g_optClientDmgCritThresh2 = 2;
 	g_optClientDirectorHud = false;
@@ -138,6 +140,7 @@ static void ClientVisualSettingsSave(FILE* f) {
 		"client_infected_hp_compact=%d\n"
 		"client_dmg_num=%d\n"
 		"client_dmg_num_size=%d\n"
+		"client_dmg_num_motion=%d\n"
 		"client_dmg_crit_thresh=%d\n"
 		"client_dmg_crit_thresh2=%d\n"
 		"client_director_hud=%d\n"
@@ -156,6 +159,7 @@ static void ClientVisualSettingsSave(FILE* f) {
 		g_optClientInfectedHpCompact ? 1 : 0,
 		g_optClientDmgNum ? 1 : 0,
 		ClientDmgNumFontPx(),
+		static_cast<int>(g_dmgNumMotion),
 		g_optClientDmgCritThresh,
 		g_optClientDmgCritThresh2,
 		g_optClientDirectorHud ? 1 : 0,
@@ -220,6 +224,11 @@ static void ClientVisualSettingsLoad(const char* key, const char* value) {
 	if (!_stricmp(key, "client_dmg_num_size") && sscanf(value, "%d", &v) == 1) {
 		g_optClientDmgNumSize = v;
 		g_optClientDmgNumSize = ClientDmgNumFontPx();
+		return;
+	}
+	if (!_stricmp(key, "client_dmg_num_motion") && sscanf(value, "%d", &v) == 1) {
+		if (v >= 0 && v < static_cast<int>(DmgNumMotion::Count))
+			g_dmgNumMotion = static_cast<DmgNumMotion>(v);
 		return;
 	}
 	if (!_stricmp(key, "client_dmg_crit_thresh") && sscanf(value, "%d", &v) == 1) {

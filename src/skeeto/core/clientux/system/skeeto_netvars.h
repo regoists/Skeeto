@@ -16,6 +16,7 @@ extern int g_offCkptIncaps;
 extern int g_offCkptReviveOther;
 extern int g_offCkptSurvivorDamage;
 extern int g_offCkptZombieKills;
+extern int g_offMissionZombieKills;
 extern int g_offClientAddonBits;
 extern int g_offClientAddonWeapons;
 extern int g_offClientIntensity;

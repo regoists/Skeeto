@@ -24,8 +24,8 @@ static bool ClientDmgNumMenuKeyImpl(int digit) {
 		if (!g_optClientDmgNum) ClientUxDmgClearKind(false);
 		break;
 	case ClientDmgNumMenuAction::CycleSize:
-		ClientDmgNumCycleSize(+1);
-		break;
+	case ClientDmgNumMenuAction::CycleMotion:
+		return MenuSelectChoice(digit);
 	case ClientDmgNumMenuAction::CycleCritThresh:
 		g_optClientDmgCritThresh = (g_optClientDmgCritThresh + 1) % kDmgCritThreshN;
 		break;
@@ -42,7 +42,16 @@ static bool ClientDmgNumMenuKeyImpl(int digit) {
 
 static bool ClientDmgNumMenuAdjustImpl(int dir) {
 	if (g_menuPage != kMenuPageClientDmgNum) return false;
-	if (ClientDmgNumCycleSize(dir)) SaveSettings();
+	const auto* item = SinglePageMenuItemAt(kClientDmgNumMenuItems, g_menuSub, MenuChoiceDigit());
+	if (!item) return true;
+	if (item->action == ClientDmgNumMenuAction::CycleSize) {
+		if (ClientDmgNumCycleSize(dir)) SaveSettings();
+	} else if (item->action == ClientDmgNumMenuAction::CycleMotion) {
+		g_dmgNumMotion = static_cast<DmgNumMotion>(MenuCycleWrap(static_cast<int>(g_dmgNumMotion),
+			0, static_cast<int>(DmgNumMotion::Count) - 1, dir));
+		SaveSettings();
+		EngClientCmd("play buttons/button14");
+	}
 	return true;
 }
 

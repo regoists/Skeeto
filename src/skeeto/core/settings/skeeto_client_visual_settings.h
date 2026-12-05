@@ -18,6 +18,8 @@ extern bool g_optClientInfectedHpCompact;
 
 extern bool g_optClientDmgNum;
 extern int g_optClientDmgNumSize;
+enum class DmgNumMotion { Scatter, Rise, Drift, Still, Count };
+extern DmgNumMotion g_dmgNumMotion;
 extern int g_optClientDmgCritThresh;
 extern int g_optClientDmgCritThresh2;
 
