@@ -7,7 +7,6 @@
 #include "menu/shell/skeeto_menu_pages.h"
 #endif
 #include "bus/skeeto_proxy_bridge.h"
-#include "platform/skeeto_style.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_ui_text.h"
 #include "skeeto_version.generated.h"

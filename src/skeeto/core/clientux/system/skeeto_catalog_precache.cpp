@@ -3,7 +3,7 @@
 #include "clientux/combat/skeeto_hit_feedback_externs.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
 #include "settings/skeeto_hit_feedback_settings.h"
-#include "platform/skeeto_style.h"
+#include "clientux/combat/skeeto_style.h"
 #include "platform/skeeto_workshop.h"
 #include "platform/skeeto_background.h"
 #include "bus/helpers/skeeto_engine_helpers.h"

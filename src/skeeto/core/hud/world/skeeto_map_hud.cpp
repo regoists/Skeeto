@@ -3,9 +3,9 @@
 #include "shared/skeeto_ui_text.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/helpers/skeeto_memread.h"
-#include "platform/skeeto_elim_persist.h"
+#include "hud/satellite/skeeto_elim_persist.h"
 #include "shared/skeeto_mission.h"
-#include "platform/skeeto_style.h"
+#include "platform/skeeto_game_files.h"
 #include <cstring>
 #include <cstdio>
 

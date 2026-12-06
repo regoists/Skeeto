@@ -9,7 +9,7 @@
 #endif
 #include <Windows.h>
 
-#include "platform/skeeto_safe_music.h"
+#include "clientux/music/skeeto_safe_music.h"
 inline int SafeMusicTrackIndexAt(int subpage, int digit) {
 	if (subpage < 0 || digit < 1 || digit > kMenuItemsPerPage) return -1;
 	const int index = subpage * kMenuItemsPerPage + digit - 1;

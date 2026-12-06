@@ -11,8 +11,8 @@
 
 
 #include "settings/skeeto_clientux_settings.h"
-#include "platform/skeeto_safe_music.h"
-#include "platform/skeeto_last_music.h"
+#include "clientux/music/skeeto_safe_music.h"
+#include "clientux/music/skeeto_last_music.h"
 #include "clientux/system/skeeto_sound_volume_defs.h"
 
 int* SoundVolumePercentPtr(int menuSelection);

@@ -86,8 +86,8 @@ int main(int argc,char** argv){
 class FeedbackCatalogLimit(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source=(ROOT/'src/skeeto/core/platform/skeeto_style.cpp').read_text(encoding='utf-8-sig')
-        parser=source[source.index('static const char* SkipWs('):source.index('static IFileSystem* FsGet() {')]
+        source=(ROOT/'src/skeeto/core/clientux/combat/skeeto_style.cpp').read_text(encoding='utf-8-sig')
+        parser=source[source.index('static const char* SkipWs('):source.index('static bool LooksLikeStyleJsonName(')]
         functions='\n'.join(block(source,pattern) for pattern in [
             r'^int DlcStyleLimit\(',r'^bool DlcStyleLimitPending\(',r'^void DlcSetStyleLimit\(',
             r'^static void AddStyleFromJson\(const char\* json\) \{',r'^static bool StyleLess\(',
@@ -96,7 +96,7 @@ class FeedbackCatalogLimit(unittest.TestCase):
             r'^const char\* DlcGetSelected\(',r'^int DlcIndexOfSelected\(',r'^const char\* DlcCycleChannel\('])
         cls.temp=tempfile.TemporaryDirectory(prefix='skeeto-catalog-');out=Path(cls.temp.name)
         cpp=out/'catalog.cpp';cls.exe=out/'catalog.exe'
-        cpp.write_text('#include "'+(ROOT/'src/skeeto/core/platform/skeeto_style.h').as_posix()+'"\n'+HARNESS+parser+functions+FIXTURE,encoding='utf-8')
+        cpp.write_text('#include "'+(ROOT/'src/skeeto/core/clientux/combat/skeeto_style.h').as_posix()+'"\n'+HARNESS+parser+functions+FIXTURE,encoding='utf-8')
         compile_cpp([cpp], cls.exe, flags=CPP17)
 
     @classmethod

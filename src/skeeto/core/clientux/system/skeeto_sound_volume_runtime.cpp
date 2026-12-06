@@ -2,7 +2,7 @@
 #include "settings/skeeto_settings_save_schedule.h"
 #include "clientux/system/skeeto_sound_volume_bus_externs.h"
 #include "settings/skeeto_clientux_settings.h"
-#include "platform/skeeto_safe_music.h"
+#include "clientux/music/skeeto_safe_music.h"
 #include "clientux/system/skeeto_idle_flashlight.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_owned_cvar.h"

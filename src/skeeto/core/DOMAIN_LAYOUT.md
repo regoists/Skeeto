@@ -11,13 +11,14 @@ This is the directory map for `src/skeeto/core/`. For specific owners and entry 
 | `bus/helpers/` | Engine, memory-read, and Surface adapters. |
 | `chapstats/` | Chapter records, score, checkpoint reads, panel data, and settlement. |
 | `clientux/` | Client-side features; subdomains below own their behavior and runtime state. |
-| `clientux/combat/` | Damage events and feedback, damage numbers, special-infected health, and throw feedback. |
+| `clientux/combat/` | Damage events and feedback (including its asset catalog and selection), damage numbers, special-infected health, and throw feedback. |
 | `clientux/listen/` | Listen-server runtime and director features. |
+| `clientux/music/` | Gameplay music policy, including saferoom and last-survivor triggers and presentation. |
 | `clientux/scan/` | Client-side entity discovery and world outlines. |
 | `clientux/system/` | Existing client runtime, including loading, audio, event wiring, and gameplay options. Do not treat it as the default home for unrelated new features. |
 | `hud/` | In-game presentation and its display-specific state. |
 | `hud/ammo/` | Ammo/map HUD settings consumers and the separate overlay window and renderer. |
-| `hud/satellite/` | HUD host, small HUDs, and display-specific state such as the clock, NetGraph, and Cache Offload HUD. |
+| `hud/satellite/` | HUD host and small HUDs, including elimination counters and persistence, clock, NetGraph, and Cache Offload HUD. |
 | `hud/team/` | Teammate data and cards, mate alerts, and equipment icon selection and rendering. Icon rendering does not own the teammate roster or inventory cache. |
 | `hud/world/` | Map, route, director, boss, and other world HUD presentation. |
 | `killfeed/` | Kill feed events, presentation, and configuration normalization. |
@@ -26,7 +27,7 @@ This is the directory map for `src/skeeto/core/`. For specific owners and entry 
 | `menu/shell/` | Page routing, navigation, input, search, and shared menu painting. |
 | `nativeui/` | Adaptation and management of the game's native UI. |
 | `navigation/` | Minimap, route and supply radar orchestration; `navigation/skeeto_navigation/` holds the algorithms, domain internals, and artwork data. |
-| `platform/` | Integration with Source, Windows, and external content or extensions. It is not a general feature-state container. |
+| `platform/` | Source/Windows adapters and shared infrastructure for GAME/VPK files, media playback, plugins, Steam services and cache IPC. Keep feature policy and feature-only state in the owning domain. |
 | `settings/` | Registered module persistence, INI read/write, and deferred-save scheduling. Modules own their actual behavior and state. |
 | `shared/` | Thin cross-domain types and light infrastructure; no feature implementation. |
 | `tab/` | Enhanced TAB board, input, avatar cache, and panel presentation. |

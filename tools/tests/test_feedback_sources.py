@@ -15,7 +15,7 @@ PREFIX = r'''
 #include <cctype>
 #include <string>
 #include <new>
-#include "platform/skeeto_style.h"
+#include "clientux/combat/skeeto_style.h"
 static DlcCatalog g_cat{};
 static unsigned g_catalogGeneration=0;
 static int g_styleLimit=64;
@@ -461,9 +461,9 @@ int main(int argc,char** argv){
 
 def main(source_path=None):
     core = CORE
-    style = (core / 'platform/skeeto_style.cpp').read_text(encoding='utf-8-sig')
+    style = (core / 'clientux/combat/skeeto_style.cpp').read_text(encoding='utf-8-sig')
     proxy = (source_path or locate('skeeto_hit_feedback.cpp')).read_text(encoding='utf-8-sig')
-    parser = style[style.index('static const char* SkipWs('):style.index('static IFileSystem* FsGet() {')]
+    parser = style[style.index('static const char* SkipWs('):style.index('static bool LooksLikeStyleJsonName(')]
     style_functions = '\n'.join(block(style, p) for p in [
         r'^unsigned DlcCatalogGeneration\(', r'^static void AddStyleFromJson\(const char\* json\) \{', r'^const DlcStyle\* DlcFindStyle\(',
         r'^void DlcSetSelected\(', r'^const char\* DlcGetSelected\(', r'^static void Consider\(',

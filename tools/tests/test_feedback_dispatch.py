@@ -21,7 +21,7 @@ PRELUDE = r'''
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include "platform/skeeto_style.h"
+#include "clientux/combat/skeeto_style.h"
 #include "clientux/combat/skeeto_damage_events.h"
 #include "clientux/combat/skeeto_damage_events_queue.h"
 static bool g_optSiVisual = false, g_optSiSound = false;

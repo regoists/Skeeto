@@ -2,7 +2,7 @@
 #include "clientux/combat/skeeto_hit_feedback_externs.h"
 #include "bus/skeeto_host.h"
 #include "settings/skeeto_settings_registry.h"
-#include "platform/skeeto_style.h"
+#include "clientux/combat/skeeto_style.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
 
 #include <cstdio>

@@ -7,6 +7,7 @@
 #include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "platform/skeeto_vgui_panel.h"
+#include "platform/skeeto_game_files.h"
 #include "shared/skeeto_fcvar_bits.h"
 #include "settings/skeeto_elim_hud_settings.h"
 #include <algorithm>
@@ -65,8 +66,6 @@ thread_local SurfPaintDrawingScope* g_surfPaintDrawingScope = nullptr;
 constexpr int kHudMatCreateBudgetPerPaint = 2;
 constexpr int kHudMatCreateLifeMax = 128;
 constexpr int kHudMatSoftInvalidationLifeMax = 64;
-
-bool DlcGameFileExists(const char* vmtPath);
 
 static void SurfHudMatQuerySize(int texId, int* tw, int* th);
 static bool SurfDrawingTouch();
@@ -1372,7 +1371,6 @@ void SurfDrawArc(int cx, int cy, int r, float a0, float a1, int segs, int rr, in
 #include "view/skeeto_xhair_style.h"
 #include "view/skeeto_xhair_surface.h"
 #include "view/skeeto_tps_aim.h"
-#include "platform/skeeto_style.h"
 #include <atomic>
 
 extern std::atomic_bool g_run;

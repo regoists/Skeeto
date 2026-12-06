@@ -4,7 +4,7 @@
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "platform/skeeto_style.h"
+#include "platform/skeeto_game_files.h"
 #include "bus/skeeto_host.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_ui_text.h"

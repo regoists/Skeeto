@@ -25,7 +25,7 @@
 #include "hud/world/skeeto_finale_rescue_hud.h"
 #include "hud/world/skeeto_tank_notice_hud.h"
 #include "hud/world/skeeto_tank_rock_notice.h"
-#include "platform/skeeto_last_music.h"
+#include "clientux/music/skeeto_last_music.h"
 #include "hud/team/skeeto_mate_alert.h"
 #include "clientux/combat/skeeto_stagger_hud.h"
 

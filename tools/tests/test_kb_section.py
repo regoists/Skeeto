@@ -137,7 +137,7 @@ class KeyboardSection(unittest.TestCase):
         cpp=out/'test.cpp'; cpp.write_text(HARNESS+'static constexpr int kKbListSectionRev = 2;\n'+block(source,r'^void KbListSectionTick\(\) \{')+FIXTURES,encoding='utf-8')
         cls.exe = out / "test.exe"
         compile_cpp([cpp], cls.exe, flags=CPP17)
-        style=locate('skeeto_style.cpp').read_text(encoding='utf-8-sig')
+        style=locate('skeeto_kb_section_files.cpp').read_text(encoding='utf-8-sig')
         path_cpp=out/'paths.cpp'
         path_cpp.write_text(PATH_HARNESS
             +block(style,r'^static void KbActPathNorm\(')

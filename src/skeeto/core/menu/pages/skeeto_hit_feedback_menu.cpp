@@ -3,7 +3,7 @@
 #include "clientux/combat/skeeto_hit_feedback.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "hud/satellite/skeeto_hud.h"
-#include "platform/skeeto_style.h"
+#include "clientux/combat/skeeto_style.h"
 #include "shared/skeeto_runtime.h"
 
 int HitFeedbackMenuPageCount() {

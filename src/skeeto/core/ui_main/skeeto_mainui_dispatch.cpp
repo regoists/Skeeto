@@ -45,8 +45,8 @@
 #include "clientux/system/skeeto_sound_volume_defs.h"
 #include "clientux/system/skeeto_sound_volume_runtime.h"
 #include "bus/skeeto_proxy_bridge.h"
-#include "platform/skeeto_last_music.h"
-#include "platform/skeeto_safe_music.h"
+#include "clientux/music/skeeto_last_music.h"
+#include "clientux/music/skeeto_safe_music.h"
 
 #include <cmath>
 #include <float.h>

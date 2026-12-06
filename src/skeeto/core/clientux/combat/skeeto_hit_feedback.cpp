@@ -9,7 +9,7 @@
 #include "chapstats/skeeto_checkpoint_stats.h"
 #include "clientux/combat/skeeto_hit_feedback_externs.h"
 #include "settings/skeeto_hit_feedback_settings.h"
-#include "platform/skeeto_style.h"
+#include "clientux/combat/skeeto_style.h"
 #include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "hud/satellite/skeeto_hud.h"

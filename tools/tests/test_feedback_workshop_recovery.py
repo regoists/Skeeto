@@ -107,7 +107,9 @@ static void Log(const char*,...){}
         r"^void DlcNoteGameSearchPath\(", r"^void DlcAllowEngineGlobAgain\(",
         r"^bool DlcSelectedStyleMissing\(", r"^int DlcOpenSelectedStyleFiles\(",
     ])
-    scan = style[style.index("struct DlcGameGlobScan {"):style.index("struct DlcCacheExtract {")]
+    files = locate("skeeto_game_files.cpp").read_text(encoding="utf-8-sig")
+    scan = (files[files.index("struct DlcGameGlobScan {"):files.index("struct DlcCacheExtract {")]
+            + style[style.index("struct DlcCatalogRecovery {"):])
     state = preload[preload.index("bool g_feedbackCatalogRecoveryDone"):]
     # Keep the scheduler isolated from unrelated hooks declared after it.
     assert "void FeedbackCatalogPump()" in state

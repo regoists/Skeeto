@@ -1,6 +1,6 @@
 #include "menu/pages/skeeto_skeeto_script_menu.h"
 #include "bus/skeeto_hub_menu_externs.h"
-#include "platform/skeeto_last_music.h"
+#include "clientux/music/skeeto_last_music.h"
 #include "clientux/system/skeeto_screenfade.h"
 #include "clientux/system/skeeto_screenfade_externs.h"
 #include "clientux/system/skeeto_no_corpse_externs.h"

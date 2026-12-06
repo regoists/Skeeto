@@ -1,4 +1,4 @@
-#include "platform/skeeto_safe_music.h"
+#include "clientux/music/skeeto_safe_music.h"
 #include "settings/skeeto_settings_save_schedule.h"
 
 #include "platform/skeeto_background.h"

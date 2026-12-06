@@ -1,7 +1,7 @@
 #include "hud/satellite/skeeto_elim_hud.h"
 #include "hud/satellite/skeeto_elim_hud_externs.h"
 #include "settings/skeeto_elim_hud_settings.h"
-#include "platform/skeeto_elim_persist.h"
+#include "hud/satellite/skeeto_elim_persist.h"
 #include "chapstats/skeeto_checkpoint_stats.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"

@@ -7,7 +7,7 @@
 #include "bus/helpers/skeeto_memread.h"
 #include "shared/skeeto_vpk_experiments.h"
 #include "shared/skeeto_texture_warmup.h"
-#include "platform/skeeto_style.h"
+#include "platform/skeeto_game_files.h"
 #include <Windows.h>
 #include <Psapi.h>
 #include <atomic>

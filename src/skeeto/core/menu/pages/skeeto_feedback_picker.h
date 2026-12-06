@@ -11,7 +11,7 @@
 #include "shared/skeeto_ui_text.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "platform/skeeto_style.h"
+#include "clientux/combat/skeeto_style.h"
 #include "clientux/combat/skeeto_throw_notice.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
 

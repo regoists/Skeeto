@@ -30,7 +30,7 @@
 #include <vector>
 
 #include "platform/skeeto_background.h"
-#include "platform/skeeto_style.h"
+#include "platform/skeeto_game_files.h"
 
 #pragma comment(lib, "winmm.lib")
 
