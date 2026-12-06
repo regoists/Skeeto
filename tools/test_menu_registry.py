@@ -283,9 +283,9 @@ assert "HitFeedbackMenuLabel(1, 7" in PROXY
 assert "HitFeedbackMenuItemAt(g_menuSub, digit)" in PROXY
 assert "if (g_menuPage != kMenuPageHitFeedback) return false;" in PROXY
 _hit_paint = locate("skeeto_hit_feedback_menu_paint.inl").read_text(encoding="utf-8")
-assert _hit_paint.index("if (g_menuSub == 1)") - _hit_paint.index(
-    "if (g_menuPage != kMenuPageHitFeedback) return false;"
-) < 400
+assert _hit_paint.index("if (g_menuPage != kMenuPageHitFeedback) return false;") < _hit_paint.index("if (g_menuSub == 2)")
+assert _hit_paint.index("if (g_menuSub == 2)") < _hit_paint.index("if (g_menuSub == 1)")
+assert "'V', 'T', 'I', 'O'" in source("skeeto_menu_input_runtime.cpp")
 
 # A numbered adjustment on a multi-value page is resolved through the same
 # row lookup as the digit action. Changing page without a selection is inert.

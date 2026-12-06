@@ -17,7 +17,7 @@ def main():
     si_source=locate("skeeto_si_presence_hud.cpp").read_text(encoding="utf-8")
     resource_path=locate("skeeto_player_resource.h").as_posix()
     resource=locate("skeeto_player_resource.cpp").read_text(encoding="utf-8")
-    globals=source[source.index("struct ThrowNoticeProp {"):source.index("void ThrowNoticeHudClear()")]
+    globals=source[source.index("struct ThrowNoticeProp {"):source.index("bool g_optCfThrowVoice = false;")]
     fixture=r'''#define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <atomic>

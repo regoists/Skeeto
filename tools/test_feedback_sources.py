@@ -406,6 +406,19 @@ int main(int argc,char** argv){
   ok &= Check(applied==2 && previewSound=="si_alt","button 4 dispatches selected SI voice");
   g_menuParked=true;g_feedbackPickerPreview=4;previewSound.clear();FeedbackPickerPreviewPump();
   ok &= Check(previewSound.empty() && !g_feedbackPickerPreview,"parked menu discards pending preview");
+ }else if(test==41){
+  Load("ci",R"("throw_molotov":{"sound":"base_molly"})");
+  Load("ci",R"("throw_pipe":{"sound":"custom_pipe"})","throw_ci");
+  Load("si",R"("throw_pipe":{"sound":"wrong_si"})","throw_si");
+  DlcFx fx{};
+  ok &= Check(DlcResolveKillVoiceNamed("ci","throw_molotov",&fx) && !strcmp(fx.sound,"base_molly"),"follow uses the CI picture pack");
+  DlcSetSoundSelected("ci","throw_ci");
+  ok &= Check(DlcResolveKillVoiceNamed("ci","throw_pipe",&fx) && !strcmp(fx.sound,"custom_pipe"),"explicit voice supplies its own named throw sound");
+  ok &= Check(!DlcResolveKillVoiceNamed("ci","throw_molotov",&fx) && !fx.used,"missing named event does not override vanilla");
+  DlcSetSoundSelected("ci","throw_si");
+  ok &= Check(!DlcResolveKillVoiceNamed("ci","throw_pipe",&fx),"wrong channel cannot replace local speech");
+  DlcSetSoundSelected("ci","off");
+  ok &= Check(!DlcResolveKillVoiceNamed("ci","throw_molotov",&fx),"voice off never falls through to the picture pack");
  }else return 2;
  return ok?0:1;
 }
@@ -420,7 +433,7 @@ def main(source_path=None):
     style_functions = '\n'.join(block(style, p) for p in [
         r'^unsigned DlcCatalogGeneration\(', r'^static void AddStyleFromJson\(const char\* json\) \{', r'^const DlcStyle\* DlcFindStyle\(',
         r'^void DlcSetSelected\(', r'^const char\* DlcGetSelected\(', r'^static void Consider\(',
-        r'^void DlcSetSoundSelected\(', r'^const char\* DlcGetSoundSelected\(', r'^bool DlcResolveForStyle\(', r'^bool DlcResolve\(', r'^const DlcFx\* DlcFindNamedFx\(', r'^bool DlcResolveNamed\(', r'^const char\* DlcPickSound\(',
+        r'^void DlcSetSoundSelected\(', r'^const char\* DlcGetSoundSelected\(', r'^bool DlcResolveForStyle\(', r'^bool DlcResolve\(', r'^const DlcFx\* DlcFindNamedFx\(', r'^bool DlcResolveNamed\(', r'^bool DlcResolveKillVoiceNamed\(', r'^const char\* DlcPickSound\(',
     ])
     runtime = '\n'.join(block(proxy, r'^(?:static )?(?:void|bool|int) '+name+r'\([^;]*?\) \{') for name in [
         'StartFeedbackOverlay', 'PumpFeedbackOverlaySequence', 'CiChannelOn', 'SiChannelOn', 'AssembleSiFx', 'HitFeedbackCi', 'HitFeedbackFf',
@@ -448,7 +461,7 @@ static_assert(std::is_same_v<decltype(&HitFeedbackSiHit),
         exe = work / 'fixture.exe'
         compile_cpp([cpp], exe, flags=('/MT', *CPP17, '/W3', '/WX'), includes=[core])
         failed = []
-        for case in range(41):
+        for case in range(42):
             result = run_fixture(exe, case, timeout=10)
             print(f'case {case}: {"PASS" if result.returncode == 0 else "FAIL"}', flush=True)
             if result.returncode:

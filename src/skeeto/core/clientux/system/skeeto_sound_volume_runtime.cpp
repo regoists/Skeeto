@@ -394,8 +394,6 @@ static int SoundVolumePercent(SoundVolumeGroup group) {
 }
 
 static float ScaleClassifiedSoundVolume(const char* sample, float volume) {
-	// Mute the local player's own vanilla throw callout so the chosen voice replaces it.
-	if (CfThrowVoiceMuteWanted() && skthrowvoice::IsCallout(NormalizeSoundSample(sample))) return 0.f;
 	// All sliders at 100% are the disabled state. The common sound path then
 	// avoids touching the sample string entirely.
 	if (!SoundVolumesWanted()) return volume;
@@ -424,11 +422,6 @@ static bool IsFlashlightSample(const char* sample) {
 
 static float ScaleEmitSoundVolume(int channel, const char* sample, float volume) {
 	(void)channel;
-	const char* ns = NormalizeSoundSample(sample);
-	// Mute the local player's own vanilla throw callout so the chosen voice can
-	// replace it; shared battlecrytank Tank lines are not classified as callouts.
-	if (CfThrowVoiceMuteWanted() && skthrowvoice::IsCallout(ns))
-		return 0.f;
 	if (IdleFlashMuteActive() && IsFlashlightSample(sample))
 		return 0.f;
 	// Client EmitSound continues into the shared start. Scaling in both places
@@ -437,16 +430,6 @@ static float ScaleEmitSoundVolume(int channel, const char* sample, float volume)
 	if (g_soundStartHooked.load(std::memory_order_acquire))
 		return volume;
 	return ScaleClassifiedSoundVolume(sample, volume);
-}
-
-// A zero-volume sample is dropped only for the categories we deliberately mute
-// (idle flashlight click or the local player's replaced throw callout).
-static bool SuppressedZeroVolumeSample(const char* sample) {
-	if (IdleFlashMuteActive() && IsFlashlightSample(sample))
-		return true;
-	if (CfThrowVoiceMuteWanted() && skthrowvoice::IsCallout(NormalizeSoundSample(sample)))
-		return true;
-	return false;
 }
 
 // CSfxTable::GetName is thiscall and returns with ret 8. A normal __thiscall
@@ -538,7 +521,7 @@ bool GunFeelCopyNoted(char* out, int cap, DWORD* atOut) {
 extern "C" void __cdecl SkeetoScaleSoundStartVolume(void* params) {
 	if (!params) return;
 	if (!SoundVolumesWanted() && !IdleFlashMuteActive() && !SafeMusicHookWanted()
-		&& !g_optGunFeel && !CfThrowVoiceMuteWanted()) return;
+		&& !g_optGunFeel) return;
 	__try {
 		void* sfx = *(void**)((uint8_t*)params + 0x0C);
 		char name[0x104];
@@ -553,7 +536,7 @@ extern "C" void __cdecl SkeetoScaleSoundStartVolume(void* params) {
 			*volume = 0.f;
 			return;
 		}
-		if (SoundVolumesWanted() || CfThrowVoiceMuteWanted())
+		if (SoundVolumesWanted())
 			*volume = ScaleClassifiedSoundVolume(name, *volume);
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
 	}
@@ -567,11 +550,14 @@ static void __fastcall Hooked_EngineSoundEmitLevel(void* ecx, void* edx, void* f
 	CfMeleeObserve(entIndex, sample, flags);
 	const bool internal = g_engineSoundInternalHooked.load(std::memory_order_acquire);
 	const float vol = internal ? volume : ScaleEmitSoundVolume(channel, sample, volume);
-	if (vol <= 0.f && SuppressedZeroVolumeSample(sample))
+	if (vol <= 0.f && IdleFlashMuteActive() && IsFlashlightSample(sample))
 		return;
 	if (g_origEngineSoundEmitLevel && (void*)g_origEngineSoundEmitLevel != (void*)&Hooked_EngineSoundEmitLevel) {
-		g_origEngineSoundEmitLevel(ecx, filter, entIndex, channel, sample,
-			vol, soundLevel, flags, pitch,
+		char replacement[96];
+		float outVolume = vol;
+		const bool replaced = !internal && CfThrowVoiceReplacement(entIndex, speakerEntity, sample, flags, replacement, outVolume);
+		g_origEngineSoundEmitLevel(ecx, filter, entIndex, channel, replaced ? replacement : sample,
+			outVolume, soundLevel, flags, pitch,
 			origin, direction, origins, updatePositions, soundTime, speakerEntity);
 	}
 }
@@ -584,11 +570,14 @@ static void __fastcall Hooked_EngineSoundEmitAtten(void* ecx, void* edx, void* f
 	CfMeleeObserve(entIndex, sample, flags);
 	const bool internal = g_engineSoundInternalHooked.load(std::memory_order_acquire);
 	const float vol = internal ? volume : ScaleEmitSoundVolume(channel, sample, volume);
-	if (vol <= 0.f && SuppressedZeroVolumeSample(sample))
+	if (vol <= 0.f && IdleFlashMuteActive() && IsFlashlightSample(sample))
 		return;
 	if (g_origEngineSoundEmitAtten && (void*)g_origEngineSoundEmitAtten != (void*)&Hooked_EngineSoundEmitAtten) {
-		g_origEngineSoundEmitAtten(ecx, filter, entIndex, channel, sample,
-			vol, attenuation, flags, pitch,
+		char replacement[96];
+		float outVolume = vol;
+		const bool replaced = !internal && CfThrowVoiceReplacement(entIndex, speakerEntity, sample, flags, replacement, outVolume);
+		g_origEngineSoundEmitAtten(ecx, filter, entIndex, channel, replaced ? replacement : sample,
+			outVolume, attenuation, flags, pitch,
 			origin, direction, origins, updatePositions, soundTime, speakerEntity);
 	}
 }
@@ -600,12 +589,15 @@ static void __fastcall Hooked_EngineSoundEmitInternal(void* ecx, void* edx, void
 	(void)edx;
 	CfMeleeObserve(entIndex, sample, flags);
 	const float vol = ScaleEmitSoundVolume(channel, sample, volume);
-	if (vol <= 0.f && SuppressedZeroVolumeSample(sample))
+	if (vol <= 0.f && IdleFlashMuteActive() && IsFlashlightSample(sample))
 		return;
 	EngineSoundEmitFn original = g_origEngineSoundEmitInternal;
 	if (original && (void*)original != (void*)&Hooked_EngineSoundEmitInternal) {
-		original(ecx, filter, entIndex, channel, sample,
-			vol, soundLevel, flags, pitch,
+		char replacement[96];
+		float outVolume = vol;
+		const bool replaced = CfThrowVoiceReplacement(entIndex, speakerEntity, sample, flags, replacement, outVolume);
+		original(ecx, filter, entIndex, channel, replaced ? replacement : sample,
+			outVolume, soundLevel, flags, pitch,
 			origin, direction, origins, updatePositions, soundTime, speakerEntity);
 	}
 }
@@ -903,7 +895,7 @@ extern "C" void __declspec(naked) SkeetoHookedSoundStart() {
 
 void UninstallSoundStartVolumeHook() {
 	if (!g_soundStartHooked.load(std::memory_order_acquire)) return;
-	if (SoundVolumesWanted() || CfThrowVoiceHooksWanted() || g_optGunFeel || SafeMusicHookWanted()) return;
+	if (SoundVolumesWanted() || g_optGunFeel || SafeMusicHookWanted()) return;
 	if (!g_paintTid || GetCurrentThreadId() != g_paintTid) return;
 	if (g_soundStartRetryAt && (LONG)(GetTickCount() - g_soundStartRetryAt) < 0) return;
 	auto* target = g_soundStartTarget;
@@ -939,7 +931,7 @@ void InstallSoundStartVolumeHook() {
 		UninstallSoundStartVolumeHook();
 		return;
 	}
-	if (!(SoundVolumesWanted() || CfThrowVoiceHooksWanted() || g_optGunFeel || SafeMusicHookWanted())) return;
+	if (!(SoundVolumesWanted() || g_optGunFeel || SafeMusicHookWanted())) return;
 	if (g_soundStartRetryAt && (LONG)(GetTickCount() - g_soundStartRetryAt) < 0) return;
 	auto* target = g_soundStartTarget;
 	if (!target) {

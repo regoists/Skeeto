@@ -14,3 +14,6 @@ enum : int {
 enum : int { kHazMolotov = 1, kHazBileGround = 2, kHazSpitGround = 3 };
 void ThrowLandSettingsResetDefaults();
 void ClientUxPaintThrowLand();
+// Paint-only confirmed throwable ownership and native throw timer.
+int ClientUxLocalThrowableKind(void** localPawn, int* weaponHandle);
+bool ClientUxThrowAccepted(int weaponHandle);

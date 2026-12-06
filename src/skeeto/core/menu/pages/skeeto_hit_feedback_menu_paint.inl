@@ -21,7 +21,7 @@ bool HitFeedbackMenuPaint(Line line, Rule rule, Footer footer, OutlineTip outlin
 		y += lh;
 		line(y, cHint, UiText(UiId::FeedbackPickerHint, L"    自由组合：浏览/搜索全部素材，图标与配音可分别选不同包"));
 		y = SurfWrapDesign(y + lh, cHint, UiText(UiId::FeedbackPickerHint2,
-			L"    自由组合进入后 Tab 切换角色，F 搜索，V 预览/试听，0 返回本页"), MenuHintGap());
+			L"    自由组合进入后左右键切换角色，F 搜索，V 预览/试听，0 返回本页"), MenuHintGap());
 		HitFeedbackMenuNoteBottom(y);
 		footer();
 		return true;

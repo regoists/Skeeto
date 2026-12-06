@@ -929,15 +929,13 @@ bool DlcResolveKillVoiceNamed(const char* channel, const char* eventKey, DlcFx* 
 	*out = {};
 	if (!eventKey || !eventKey[0]) return false;
 	const char* id = DlcGetSoundSelected(channel);
+	if (!_stricmp(id, "off")) return false;
 	const DlcStyle* st = DlcFindStyle(!_stricmp(id, "follow") ? DlcGetSelected(channel) : id);
-	if (!st) return false;
-	for (int i = 0; i < st->namedCount; ++i) {
-		if (!_stricmp(st->named[i].key, eventKey)) {
-			*out = st->named[i].fx;
-			return out->sound[0] || out->soundExtraCount > 0;
-		}
-	}
-	return false;
+	if (!st || _stricmp(st->channel, channel)) return false;
+	const DlcFx* fx = DlcFindNamedFx(st, eventKey);
+	if (!fx || (!fx->sound[0] && fx->soundExtraCount <= 0)) return false;
+	*out = *fx;
+	return true;
 }
 
 const char* DlcPickSound(const DlcFx* fx, char* out, size_t outN) {

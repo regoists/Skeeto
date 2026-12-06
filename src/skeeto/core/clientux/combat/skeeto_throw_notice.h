@@ -18,7 +18,8 @@ void ThrowNoticeRestoreProxy();
 bool ThrowNoticeHudFlashActive(DWORD now);
 
 // CF throw voice state (owned by skeeto_throw_notice.cpp).
-bool CfThrowVoiceMuteWanted();
+bool CfThrowVoiceReplacement(int emitter, int speaker, const char* sample, int flags,
+	char (&replacement)[96], float& volume);
 // True while the throw-voice consumer needs an engine sound hook installed,
 // even when no standalone sound-volume slider is active.
 bool CfThrowVoiceHooksWanted();
