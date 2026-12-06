@@ -29,7 +29,8 @@ jobs:
           python -X utf8 tools/verify_refactor.py --check core-sources --check catalog --check dependencies
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Install native build Python dependencies
-        run: python -m pip install --only-binary=:all: --require-hashes -r tools/requirements-build.txt
+        run: |
+          python -m pip install --only-binary=:all: --require-hashes -r tools/requirements-build.txt
       - name: Build development payload without deploying
         run: |
           $env:SKEETO_GAME_ROOT = Join-Path $env:RUNNER_TEMP 'skeeto-no-game'
