@@ -36,6 +36,8 @@ When adding a feature, reassess whether the existing module boundaries give it a
 - A reviewed, verified change may be committed and pushed to `dev` without asking again. Honor explicit read-only or no-commit requests. Updating `main`, publishing, and changing formal desktop artifacts require explicit authorization for those steps.
 - Use `src/skeeto/` as the source of truth and root `VERSION.txt` for the version. Do not edit the generated `packages/Skeeto/source/` mirror or commit machine-specific paths.
 
+- Keep `assets/` local and out of Git. Prepared presets are release attachments, not tracked files or build inputs.
+
 ## Verify before reporting
 
 Run targeted checks for the actual change. After code changes, run `cmd /c src\skeeto\build.bat` (MSVC x86). Only `Deployed and verified ...` confirms game-root deployment. On `target not replaced`, report the skipped deploy; do not stop the user's game or poll-wait. Resolve safe blockers and rerun when appropriate. Docs-only changes do not require a build.

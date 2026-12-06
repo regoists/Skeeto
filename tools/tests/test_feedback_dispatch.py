@@ -132,7 +132,7 @@ static void LocalPlayResetHpLives() {
 }
 static int g_offCheckpointDamageToTank = -1;
 static int g_ckptWitchCachedId = 0, g_ckptTankCachedId = 0;
-static bool g_elimCkptHaveSample = false;
+static void ElimCkptResetSample() {}
 static void CheckpointDmgReset() {}
 static void SiAggroHudClear() {}
 static void WitchRageHudClear() {}

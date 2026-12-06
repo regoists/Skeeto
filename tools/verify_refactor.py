@@ -66,6 +66,8 @@ CHECKS.update({
     "world-lifecycle": ("test_client_world_lifecycle.py",),
     "test-harness": ("test_skeeto_test_harness.py",),
     "test-mutations": ("test_harness_mutations.py",),
+    "feature-owner-settings": ("test_feature_owner_settings.py",),
+    "elim-checkpoint": ("test_elim_checkpoint.py",),
 })
 
 
@@ -76,6 +78,7 @@ PROFILES = {
     "windows-ci": CURRENT_CHECKS + (
         "dependencies", "feedback-dispatch", "feedback-sources", "cf-feedback",
         "throw-voice", "tab-avatar", "custom-hud-menu", "world-lifecycle", "test-mutations",
+        "feature-owner-settings", "elim-checkpoint",
     ),
 }
 

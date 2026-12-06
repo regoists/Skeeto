@@ -5,6 +5,9 @@
 #include <Windows.h>
 
 void ElimPaintHud();
+// Paint-owned checkpoint baseline. A pause does not reset it.
+void ElimCkptPaintPump();
+void ElimCkptResetSample();
 void SpeedPaintHud();
 void TimerPaintHud();
 

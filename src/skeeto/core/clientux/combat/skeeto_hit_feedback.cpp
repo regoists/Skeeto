@@ -13,6 +13,7 @@
 #include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "hud/satellite/skeeto_elim_hud.h"
 #include "shared/skeeto_recv_proxy.h"
 #include "clientux/combat/skeeto_client_dmg_num.h"
 #include "clientux/combat/skeeto_damage_events.h"
@@ -103,11 +104,8 @@ static int g_commonHitLogLeft = 40;
 
 extern int g_ckptWitchCachedId;
 extern int g_ckptTankCachedId;
-extern bool g_elimCkptHaveSample;
 extern DWORD g_meleeKillAt;
 extern int g_meleeKillUid;
-extern std::atomic<unsigned> g_bloodSplatDue;
-extern std::atomic<unsigned> g_bloodSplatCooldown;
 extern bool g_optClientInfectedHp;
 extern bool g_optClientDmgNum;
 
@@ -400,7 +398,7 @@ void HitFeedbackClearOnMapBoundary() {
 	CheckpointDmgReset();
 	g_ckptWitchCachedId = 0;
 	g_ckptTankCachedId = 0;
-	g_elimCkptHaveSample = false;
+	ElimCkptResetSample();
 	DamageSourceHudClear();
 	FriendlyFireHudClear();
 	SiAggroHudClear();
@@ -413,7 +411,7 @@ void HitFeedbackClearOnMapBoundary() {
 }
 
 // Pause toggle edge (Paint thread). Both directions drop queued work so stale hit/damage
-// jobs never replay after the switch. Elimination baseline (g_elimCkptHaveSample) is kept.
+// jobs never replay after the switch. The elimination checkpoint baseline is kept.
 // Drops queued hit/damage feedback and any live screen overlay. Paint thread only.
 static void DiscardFeedbackWork() {
 	FxHpCsEnsure();
@@ -897,6 +895,18 @@ static void AssembleSiFx(const DlcFx* si, bool haveSi, const DlcFx* ci, bool hav
 	out->used = hasVisual || out->sound[0] || out->soundExtraCount > 0;
 }
 
+static std::atomic<unsigned> g_bloodSplatDue{0};
+static std::atomic<unsigned> g_bloodSplatCooldown{0};
+
+void HitFeedbackMenuOnBloodSplatDisabled() {
+	g_bloodSplatDue.store(0, std::memory_order_release);
+}
+
+void HitFeedbackBloodSplatReset() {
+	g_bloodSplatDue.store(0, std::memory_order_relaxed);
+	g_bloodSplatCooldown.store(0, std::memory_order_relaxed);
+}
+
 static void BloodSplatNoteHit() {
 	if (!g_optBloodSplat || !g_optSound || !SkeetoFeaturesOn()) return;
 	const DWORD now = GetTickCount();
@@ -909,6 +919,7 @@ static void BloodSplatNoteHit() {
 }
 
 void HitFeedbackBloodSplatPaint() {
+	if (!g_optBloodSplat && !g_bloodSplatDue.load(std::memory_order_relaxed)) return;
 	const unsigned due = g_bloodSplatDue.load(std::memory_order_acquire);
 	if (!due) return;
 	const DWORD now = GetTickCount();

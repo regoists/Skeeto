@@ -19,6 +19,16 @@
 static SurfOwnedHudFont netGraphHudFontSlot;
 static SurfOwnedHudFont netGraphHudFontSmSlot;
 
+bool g_optNetGraphHud = false;
+int g_netGraphHudDetail = 0; // 0 compact, 1 full (sv/var/in/out)
+int g_netGraphHudAlign = 0;
+bool g_netGraphHudAbs = false;
+int g_netGraphHudOffX = 24;
+int g_netGraphHudOffY = 72;
+int g_netGraphHudFont = 18;
+int g_netGraphHudScale = 100;
+int g_netGraphHudLayoutFont = 18;
+
 DWORD g_netGraphHudSampleAt = 0;
 static float g_netGraphHudFps = 0.f;
 float g_netGraphHudPingMs = 0.f;

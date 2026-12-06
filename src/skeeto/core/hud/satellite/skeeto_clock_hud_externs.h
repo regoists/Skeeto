@@ -10,7 +10,6 @@ extern int g_clockOffY;
 extern int g_clockFont;
 extern int g_clockScale;
 extern int g_clockLayoutFont;
-extern bool g_clockHudSawLayoutFont;
 extern void* g_engine;
 extern std::atomic_bool g_run;
 extern unsigned long g_hudSubFont;

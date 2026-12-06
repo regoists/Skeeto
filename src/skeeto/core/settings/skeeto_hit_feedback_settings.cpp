@@ -51,8 +51,7 @@ static void MigrateLegacyStyleInts(int ciStyle, int siStyle) {
 
 void HitFeedbackSettingsResetDefaults() {
 	DlcSetStyleLimit(64);
-	g_bloodSplatDue.store(0, std::memory_order_relaxed);
-	g_bloodSplatCooldown.store(0, std::memory_order_relaxed);
+	HitFeedbackBloodSplatReset();
 	g_optHitMode = 0;
 	g_optFeedbackInterruptSound = false;
 	HitFeedbackSetHeadHitEnabled(false);

@@ -2,6 +2,7 @@
 #include "hud/satellite/skeeto_elim_hud_externs.h"
 #include "settings/skeeto_elim_hud_settings.h"
 #include "platform/skeeto_elim_persist.h"
+#include "chapstats/skeeto_checkpoint_stats.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/skeeto_host.h"
@@ -13,7 +14,58 @@
 #include <atomic>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <cwchar>
+
+static int g_elimCkptZk[kCkptZkN]{};
+static bool g_elimCkptHaveSample = false;
+
+void ElimCkptResetSample() {
+	g_elimCkptHaveSample = false;
+}
+
+// Paint: local m_checkpointZombieKills deltas drive elim CI/SI/Witch/Tank counts.
+void ElimCkptPaintPump() {
+	if (!g_optElim || !CkptZombieKillsReady()) {
+		g_elimCkptHaveSample = false;
+		return;
+	}
+	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()
+		|| !FeedbackLocalSurvivorActive() || !g_engine || !EngInGame()) {
+		g_elimCkptHaveSample = false;
+		return;
+	}
+	const int local = g_dbgLocalEnt.load(std::memory_order_relaxed);
+	if (local <= 0) { g_elimCkptHaveSample = false; return; }
+	void* me = EntGet(local);
+	if (!EntReadable(me)) { g_elimCkptHaveSample = false; return; }
+	int zk[kCkptZkN]{};
+	if (!CkptReadZombieKills(me, zk)) return;
+	if (!g_elimCkptHaveSample) {
+		memcpy(g_elimCkptZk, zk, sizeof(zk));
+		g_elimCkptHaveSample = true;
+		return;
+	}
+	bool changed = false;
+	for (int i = 0; i < kCkptZkN; ++i) {
+		if (zk[i] < g_elimCkptZk[i]) {
+			// Chapter/checkpoint reset: resync without crediting.
+			memcpy(g_elimCkptZk, zk, sizeof(zk));
+			return;
+		}
+		if (zk[i] == g_elimCkptZk[i]) continue;
+		const int d = zk[i] - g_elimCkptZk[i];
+		g_elimCkptZk[i] = zk[i];
+		changed = true;
+		if (i == 0) g_elimCi.fetch_add(d, std::memory_order_relaxed);
+		else if (i >= 1 && i <= 6) g_elimSi.fetch_add(d, std::memory_order_relaxed);
+		else if (i == 7) {
+			g_elimWitch.fetch_add(d, std::memory_order_relaxed);
+			g_elimSi.fetch_add(d, std::memory_order_relaxed);
+		} else if (i == 8) g_elimTank.fetch_add(d, std::memory_order_relaxed);
+	}
+	if (changed) ElimPersistMarkChanged();
+}
 
 static SurfOwnedHudFont hudLayoutFontSlot;
 static SurfOwnedHudFont hudLayoutSubFontSlot;

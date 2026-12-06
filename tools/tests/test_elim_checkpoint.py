@@ -1,0 +1,106 @@
+"""Exercise Elimination's production checkpoint sampler and Paint boundaries."""
+import _fixture_paths
+from pathlib import Path
+import tempfile
+
+from test_support.harness import block, compile_run, locate, required_match
+
+
+PRELUDE = r"""
+#include <atomic>
+#include <cassert>
+#include <cstring>
+
+constexpr int kCkptZkN = 9;
+static int current[kCkptZkN]{};
+static bool g_optElim=true, readOK=true, ready=true, active=true, inGame=true;
+static std::atomic_bool g_run{true};
+static std::atomic_int g_dbgLocalEnt{1};
+static std::atomic_int g_elimCi{0}, g_elimSi{0}, g_elimWitch{0}, g_elimTank{0};
+static void* g_engine=current;
+static unsigned reads=0, persistenceCalls=0;
+
+static bool CkptZombieKillsReady() { return ready; }
+static bool SkeetoFeaturesOn() { return true; }
+static bool FeedbackLocalSurvivorActive() { return active; }
+static bool EngInGame() { return inGame; }
+static void* EntGet(int index) { return index==1 ? current : nullptr; }
+static bool EntReadable(void* ent) { return ent!=nullptr; }
+static bool CkptReadZombieKills(void*, int* counts) {
+    ++reads;
+    if (!readOK) return false;
+    std::memcpy(counts, current, sizeof(current));
+    return true;
+}
+static void ElimPersistMarkChanged() { ++persistenceCalls; }
+"""
+
+CASES = r"""
+int main() {
+    current[0]=4;
+    ElimCkptPaintPump();
+    assert(g_elimCi==0 && persistenceCalls==0 && reads==1);
+    current[0]=6; current[1]=4; current[6]=2; current[7]=3; current[8]=1;
+    ElimCkptPaintPump();
+    assert(g_elimCi==2 && g_elimSi==9 && g_elimWitch==3 && g_elimTank==1);
+    assert(persistenceCalls==1);
+    ElimCkptPaintPump();
+    assert(persistenceCalls==1);
+
+    // No Paint pump during pause; delayed samples still use the same baseline.
+    current[0]=8;
+    ElimCkptPaintPump();
+    assert(g_elimCi==4 && persistenceCalls==2);
+    readOK=false; current[0]=9;
+    ElimCkptPaintPump();
+    assert(g_elimCi==4 && persistenceCalls==2);
+    readOK=true;
+    ElimCkptPaintPump();
+    assert(g_elimCi==5 && persistenceCalls==3);
+
+    // A lower baseline on chapter reset resyncs without counting old kills.
+    current[0]=1;
+    ElimCkptPaintPump();
+    assert(g_elimCi==5 && persistenceCalls==3);
+    ++current[0];
+    ElimCkptPaintPump();
+    assert(g_elimCi==6 && persistenceCalls==4);
+
+    // Map-boundary reset invalidates the baseline even if the next value rises.
+    ElimCkptResetSample(); current[0]=70;
+    ElimCkptPaintPump();
+    assert(g_elimCi==6 && persistenceCalls==4);
+    g_optElim=false; current[0]=80;
+    const unsigned readsBeforeDisable=reads;
+    ElimCkptPaintPump();
+    assert(reads==readsBeforeDisable);
+    g_optElim=true;
+    ElimCkptPaintPump();
+    assert(g_elimCi==6 && persistenceCalls==4);
+    return 0;
+}
+"""
+
+
+def main():
+    elim = locate("skeeto_elim_hud.cpp").read_text(encoding="utf-8-sig")
+    runtime = locate("skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+    feedback = locate("skeeto_hit_feedback.cpp").read_text(encoding="utf-8-sig")
+    gated = block(runtime, r"^\t\tif \(!g_optPauseSampling\) \{\s*WorldNoticeSampleJockeyHeight\(\);")
+    assert gated.count("ElimCkptPaintPump();") == 1
+    assert "ElimCkptResetSample();" in block(feedback, r"^void HitFeedbackClearOnMapBoundary\(")
+    assert "ElimCkptResetSample" not in block(feedback, r"^static void DiscardFeedbackWork\(")
+
+    definitions = [
+        required_match(elim, r"^static int g_elimCkptZk[^\n]+;", label="Elimination baseline"),
+        required_match(elim, r"^static bool g_elimCkptHaveSample[^\n]+;", label="Elimination validity"),
+        block(elim, r"^void ElimCkptResetSample\("),
+        block(elim, r"^void ElimCkptPaintPump\("),
+    ]
+    with tempfile.TemporaryDirectory(prefix="skeeto-elim-checkpoint-") as temp:
+        compile_run("\n".join([PRELUDE, *definitions, CASES]), Path(temp))
+    print("Elimination checkpoint and Paint boundary checks passed")
+
+
+if __name__ == "__main__":
+    main()

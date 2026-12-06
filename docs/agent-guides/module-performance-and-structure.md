@@ -84,13 +84,14 @@ This table is the single maintained place for **responsibilities and search-entr
 | Campaign route progress HUD | `core/hud/world/skeeto_route_progress_hud.cpp/.h` + `core/hud/world/skeeto_route_progress_hud_externs.h` (menu stays in `client_runtime`) | `RouteProgressHudPaint` |
 | Director phase HUD | `core/hud/world/skeeto_director_phase_hud.cpp/.h` + `core/hud/world/skeeto_director_phase_hud_externs.h` (menu stays in `client_runtime`) | `DirectorPhaseHud*` / `DirectorTempoRead` |
 | Kill streak HUD | `core/hud/satellite/skeeto_killstreak_hud.cpp/.h` + `core/hud/satellite/skeeto_killstreak_hud_externs.h` (menu stays in `client_runtime`; runtime state and the killstreak-sound enum live in the module) | `KillStreakHud*` / `KillStreakSound*` |
-| Network status HUD | `core/hud/satellite/skeeto_netgraph_hud.cpp/.h` + `core/hud/satellite/skeeto_netgraph_hud_externs.h` (compiled separately; settings are registered; the vanilla snapshot and LoadEnd belong to the module (`NetGraphSettingsLoadEnd` / `NetGraphHudApplyVanilla`); the menu may still stay on the bus) | `NetGraphHudPaint` / `NetGraphHudClearSample` |
-| World clock HUD | `core/hud/satellite/skeeto_clock_hud.cpp/.h` + `core/hud/satellite/skeeto_clock_hud_externs.h` (compiled separately; settings are registered; menu stays in `client_runtime`) | `ClockPaintHud` |
+| Network status HUD | `core/hud/satellite/skeeto_netgraph_hud.cpp/.h` + `core/hud/satellite/skeeto_netgraph_hud_externs.h` (owns its settings defaults, sampling, and the vanilla snapshot (`NetGraphSettingsLoadEnd` / `NetGraphHudApplyVanilla`); bus schedules sampling and restore) | `NetGraphHudPaint` / `NetGraphHudClearSample` |
+| World clock HUD | `core/hud/satellite/skeeto_clock_hud.cpp/.h` + `core/hud/satellite/skeeto_clock_hud_externs.h` (owns defaults and legacy layout-font fallback; bus dispatches load and Paint) | `ClockPaintHud` |
 | Module settings registry | `core/settings/skeeto_settings_registry.*` | `SkeetoSettings*` |
 | Supply radar classic artwork data | `core/navigation/skeeto_navigation/supply_radar/classic_hud_artwork.cpp` | `classic_hud_artwork::*` |
 | Anti-crash patch integration | `core/bus/skeeto_client_runtime.cpp` | `CrashGuard*` |
 | Cache offload and reclaim | `core/platform/skeeto_cache_offload.cpp/.h`, `core/shared/skeeto_cache_protocol.h`, `cache_host/skeeto_cache_host.cpp` | `skeeto_cache::StartWorker / Pump / RequestReclaim / StopWorker` |
 | Teammate and world HUD | `core/hud/satellite/skeeto_hud.cpp`, `core/hud/satellite/skeeto_hud.h` | `TeamHud*` |
+| Elimination HUD checkpoint sampling | `core/hud/satellite/skeeto_elim_hud.cpp/.h` (owns the checkpoint baseline and deltas; map reset clears the sample but pause retains it) | `ElimCkptPaintPump` / `ElimCkptResetSample` |
 | Elimination-stat persistence | `core/platform/skeeto_elim_persist.cpp`, `core/platform/skeeto_elim_persist.h` | `ElimPersist*` |
 | Elim / speed / timer HUD settings | `core/settings/skeeto_elim_hud_settings.cpp/.h` (`elim_speed_timer_hud` is registered; Paint and menu stay in `client_runtime`) | `ElimHudSettings*` / `ClampElimHud` |
 | Navigation, minimap, routes, chapter distance estimate, and supplies | `core/navigation/skeeto_navigation.cpp`, `core/navigation/skeeto_navigation.h`, `core/navigation/skeeto_navigation/` | `skeeto_nav::Pump` |

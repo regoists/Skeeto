@@ -67,7 +67,9 @@
 #include "hud/satellite/skeeto_killstreak_hud.h"
 #include "hud/satellite/skeeto_killstreak_hud_externs.h"
 #include "hud/satellite/skeeto_netgraph_hud.h"
+#include "hud/satellite/skeeto_netgraph_hud_externs.h"
 #include "hud/satellite/skeeto_clock_hud.h"
+#include "hud/satellite/skeeto_clock_hud_externs.h"
 #include "hud/satellite/skeeto_elim_hud.h"
 #include "killfeed/skeeto_killfeed_types.h"
 #include "killfeed/skeeto_killfeed_mod_externs.h"
@@ -376,8 +378,6 @@ int g_localUserId = -1;
 
 // Local survivor checkpoint damage totals (server-attributed). Paint samples deltas.
 // Last Witch entity for checkpoint dmg display. Never full-scan the entlist on Paint.
-static int g_elimCkptZk[kCkptZkN]{};
-bool g_elimCkptHaveSample = false;
 int g_feedbackLogLeft = 60;
 // Common-hit (bullet_impact TraceRay) must not stomp kill/headshot sounds/overlays.
 // Stamp from FireGameEvent; MASK_SHOT TraceRay + hit FX run on EngineVGui::Paint
@@ -426,7 +426,6 @@ static constexpr int kVmtEngineVGuiPaint = 14;
 static constexpr int kPaintInGamePanels = (1 << 1);
 
 
-static void ElimCkptPaintPump();
 
 static void PumpBoundaryOverlayClear();
 
@@ -518,8 +517,6 @@ int g_emitSoundIdx = 5;    // first EmitSound overload (L4D2 hl2sdk)
 // No SaveSettings/ClientCmd inside the detour. No slot1–10 ConCommand wrap.
 // =============================================================================
 // g_optSound -> skeeto_menu_shell_settings.*
-std::atomic<unsigned> g_bloodSplatDue{0};
-std::atomic<unsigned> g_bloodSplatCooldown{0};
 // Debug log to game-root skeeto.log. Missing ini key = off (old and new users).
 // g_optDebugLog -> skeeto_menu_shell_settings.*
 bool g_debugLogLaunch = false; // -skeeto_debug only affects this process; never saved to ini.
@@ -699,26 +696,6 @@ int g_meleeKillEnt = 0;
 GameEventsCiKillUndo g_ciKillUndo{};
 ElimTankDedupSlot g_elimTankDedup[4]{}; // overlapping multi-Tank deaths need more than one uid
 DWORD g_elimTankUnmatchedAt[2][4]{};    // id-less player_death / tank_killed pairing
-// World-clock HUD (local wall clock). Independent of elim HUD.
-bool g_optClock = false;
-int g_clockAlign = 1;    // legacy; ignored once g_clockAbs
-bool g_clockAbs = false;
-int g_clockOffX = 16;
-int g_clockOffY = 16;
-int g_clockFont = 26;    // time px; date is derived
-int g_clockScale = 100;
-int g_clockLayoutFont = 26;
-// Network statistics HUD. Samples engine-owned INetChannelInfo at 4 Hz; Paint only draws cache.
-bool g_optNetGraphHud = false;
-int g_netGraphHudDetail = 0; // 0 compact, 1 full (sv/var/in/out)
-int g_netGraphHudAlign = 0;
-bool g_netGraphHudAbs = false;
-int g_netGraphHudOffX = 24;
-int g_netGraphHudOffY = 72;
-int g_netGraphHudFont = 18;
-int g_netGraphHudScale = 100;
-int g_netGraphHudLayoutFont = 18;
-// NetGraph vanilla pin/restore owned by skeeto_netgraph_hud.cpp (NetGraphHudApplyVanilla).
 // Client UX auto datacache clear; pump and HUD runtime in skeeto_memory_hud.cpp
 bool g_optClientAutoClearDatacache = false;
 // Active SI counters. Only enabled metrics trigger a bounded 1..32 player-slot
@@ -2014,7 +1991,7 @@ static void LoadSettings() {
 	ClientVisualSettingsLoadBegin();
 	GlowSettingsLoadBegin();
 	HudGateSettingsLoadBegin();
-	g_clockHudSawLayoutFont = false;
+	ClockSettingsLoadBegin();
 	OverlayHudSettingsLoadBegin();
 	AmmoMapHudSettingsLoadBegin();
 	CapHudSettingsLoadBegin();
@@ -2098,11 +2075,10 @@ static void LoadSettings() {
 	g_finaleHudScale = HudClampScale(g_finaleHudScale);
 	g_dirHudScale = HudClampScale(g_dirHudScale);
 	HudClampFont(&g_dirHudFont);
-	if (!g_clockHudSawLayoutFont) g_clockLayoutFont = g_clockFont;
 	g_memoryHudLayoutFont = g_memoryHudFont;
 	g_siPresenceHudLayoutFont = g_siPresenceHudFont;
 	TankNoticeSettingsLoadEnd();
-	HudClampFont(&g_clockLayoutFont);
+	ClockSettingsLoadEnd();
 	HudClampFont(&g_memoryHudLayoutFont);
 	HudClampFont(&g_siPresenceHudLayoutFont);
 	HudClampFont(&g_revHudLayoutFont);
@@ -3489,7 +3465,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		if (ClientUxDelayedSfxPending()) ClientUxPumpDelayedSfx();
 		if (g_optClientLowHealthCue) ClientUxHealthCuePaintTick();
 		if (ScriptExtrasActive()) ScriptExtrasPaint();
-		if (g_optBloodSplat || g_bloodSplatDue.load(std::memory_order_relaxed)) HitFeedbackBloodSplatPaint();
+		HitFeedbackBloodSplatPaint();
 		if (ClientUxScreenFadePending()) ClientUxPaintScreenFade();
 		if (customHudVisible && HudWantsDraw(g_optCustomDirectorHud, 17)) DirectorHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optLocalDirector, kMenuPageLocalDirector))
@@ -5889,48 +5865,6 @@ bool CkptReadZombieKills(void* e, int out[kCkptZkN]) {
 }
 
 
-// Paint: local m_checkpointZombieKills deltas drive elim CI/SI/Witch/Tank counts.
-static void ElimCkptPaintPump() {
-	if (!g_optElim || !CkptZombieKillsReady()) {
-		g_elimCkptHaveSample = false;
-		return;
-	}
-	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()
-		|| !FeedbackLocalSurvivorActive() || !g_engine || !EngInGame()) {
-		g_elimCkptHaveSample = false;
-		return;
-	}
-	const int local = g_dbgLocalEnt.load(std::memory_order_relaxed);
-	if (local <= 0) { g_elimCkptHaveSample = false; return; }
-	void* me = EntGet(local);
-	if (!EntReadable(me)) { g_elimCkptHaveSample = false; return; }
-	int zk[kCkptZkN]{};
-	if (!CkptReadZombieKills(me, zk)) return;
-	if (!g_elimCkptHaveSample) {
-		memcpy(g_elimCkptZk, zk, sizeof(zk));
-		g_elimCkptHaveSample = true;
-		return;
-	}
-	bool changed = false;
-	for (int i = 0; i < kCkptZkN; ++i) {
-		if (zk[i] < g_elimCkptZk[i]) {
-			// Chapter/checkpoint reset: resync without crediting.
-			memcpy(g_elimCkptZk, zk, sizeof(zk));
-			return;
-		}
-		if (zk[i] == g_elimCkptZk[i]) continue;
-		const int d = zk[i] - g_elimCkptZk[i];
-		g_elimCkptZk[i] = zk[i];
-		changed = true;
-		if (i == 0) g_elimCi.fetch_add(d, std::memory_order_relaxed);
-		else if (i >= 1 && i <= 6) g_elimSi.fetch_add(d, std::memory_order_relaxed);
-		else if (i == 7) {
-			g_elimWitch.fetch_add(d, std::memory_order_relaxed);
-			g_elimSi.fetch_add(d, std::memory_order_relaxed);
-		} else if (i == 8) g_elimTank.fetch_add(d, std::memory_order_relaxed);
-	}
-	if (changed) ElimPersistMarkChanged();
-}
 
 
 
@@ -6527,9 +6461,6 @@ void HitFeedbackMenuOnKillFxEnabled() {
 void HitFeedbackMenuOnIconDisabled() {
 	if (g_overlayClearAt)
 		g_overlayBoundaryClearPending.store(true, std::memory_order_release);
-}
-void HitFeedbackMenuOnBloodSplatDisabled() {
-	g_bloodSplatDue.store(0, std::memory_order_release);
 }
 void HitFeedbackMenuResetStyleStreaks() { HitFeedbackResetStyleStreaks(); }
 void HitFeedbackMenuNoteBottom(int designY) { MenuNoteBottom(designY); }

@@ -163,6 +163,7 @@ bool LocalPlayWorldToScreen(const float* world, float* outSx, float* outSy, int 
 bool PtrCommitted(const void* p);
 uintptr_t FindPat(const char* module, const char* pattern);
 bool SkeetoFeaturesOn();
+bool FeedbackLocalSurvivorActive();
 void PlayHitSound(const char* relativePath);
 void StatusHudNameId(wchar_t* out, int outN, const wchar_t* name, int uid, bool showUid = true);
 void SurfEnsureSpeedTimerFonts();

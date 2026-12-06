@@ -18,7 +18,24 @@
 static SurfOwnedHudFont clockLayoutTimeFontSlot;
 static SurfOwnedHudFont clockLayoutDateFontSlot;
 
-bool g_clockHudSawLayoutFont = false;
+bool g_optClock = false;
+int g_clockAlign = 1;    // legacy; ignored once g_clockAbs
+bool g_clockAbs = false;
+int g_clockOffX = 16;
+int g_clockOffY = 16;
+int g_clockFont = 26;    // time px; date is derived
+int g_clockScale = 100;
+int g_clockLayoutFont = 26;
+static bool g_clockHudSawLayoutFont = false;
+
+void ClockSettingsLoadBegin() {
+	g_clockHudSawLayoutFont = false;
+}
+
+void ClockSettingsLoadEnd() {
+	if (!g_clockHudSawLayoutFont) g_clockLayoutFont = g_clockFont;
+	HudClampFont(&g_clockLayoutFont);
+}
 
 static unsigned long g_clockTimeFont = 0;
 static int g_clockTimeFontTall = 0;
