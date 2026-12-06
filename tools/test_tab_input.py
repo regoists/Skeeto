@@ -1,7 +1,7 @@
 """Verify TAB routing, settings and kill counters against a controlled game scene."""
 
 from pathlib import Path
-from skeeto_test_harness import CORE, CPP17, compile_cpp, write_cpp, check_fixture
+from test_support.harness import CORE, CPP17, compile_cpp, write_cpp, check_fixture
 import tempfile
 from skeeto_core_paths import locate
 

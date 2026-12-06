@@ -4,7 +4,7 @@ The fixtures check actual aim/movement results, including near walls and yaw wra
 They do not substitute for a running L4D2 camera or remote server acceptance.
 """
 from pathlib import Path
-from skeeto_test_harness import CORE, CPP17, compile_cpp, write_cpp, check_fixture
+from test_support.harness import CORE, CPP17, compile_cpp, write_cpp, check_fixture
 import tempfile
 import re
 import check_ui_text

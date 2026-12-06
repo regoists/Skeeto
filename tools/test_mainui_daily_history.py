@@ -1,6 +1,6 @@
 """Exercise real worker history persistence and HTML rendering in temporary roots."""
 from pathlib import Path
-from skeeto_test_harness import CORE, CPP17, compile_cpp, write_cpp
+from test_support.harness import CORE, CPP17, compile_cpp, write_cpp
 import re
 import subprocess
 import tempfile

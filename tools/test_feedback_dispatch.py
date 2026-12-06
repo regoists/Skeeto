@@ -9,7 +9,7 @@ import os
 import re
 import tempfile
 import unittest
-from skeeto_test_harness import CORE, CPP17, ROOT, block, compile_cpp, required_match, run_fixture, write_cpp
+from test_support.harness import CORE, CPP17, ROOT, block, compile_cpp, required_match, run_fixture, write_cpp
 from skeeto_core_paths import locate
 
 PRELUDE = r'''

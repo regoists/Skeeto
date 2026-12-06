@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from skeeto_core_paths import CORE, ROOT, core_include_path, locate
-from skeeto_msvc_env import build_env
+from .msvc import build_env
 
 
 # Recognize comments and literals before braces. Keep an unterminated block a

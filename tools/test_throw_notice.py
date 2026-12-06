@@ -1,6 +1,6 @@
 """Exercise production RecvProxy queue and patch ownership in an MSVC x86 fixture."""
 from pathlib import Path
-from skeeto_test_harness import CPP17, compile_cpp, write_cpp, check_fixture
+from test_support.harness import CPP17, compile_cpp, write_cpp, check_fixture
 import os, subprocess, sys, tempfile
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))

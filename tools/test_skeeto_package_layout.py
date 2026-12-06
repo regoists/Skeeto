@@ -6,7 +6,7 @@ import hashlib
 import importlib.util
 import os
 from pathlib import Path
-from skeeto_test_harness import CPP17, compile_cpp
+from test_support.harness import CPP17, compile_cpp
 import tempfile
 import re
 import shutil

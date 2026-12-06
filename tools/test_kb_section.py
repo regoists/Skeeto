@@ -1,10 +1,10 @@
 """Exercise production keyboard-list mounting with unavailable/overridden paths."""
 from pathlib import Path
-from skeeto_test_harness import CORE, CPP17, compile_cpp
+from test_support.harness import CORE, CPP17, compile_cpp
 import subprocess
 import tempfile
 import unittest
-from skeeto_test_harness import ROOT, block
+from test_support.harness import ROOT, block
 from skeeto_core_paths import locate
 
 HARNESS = r'''

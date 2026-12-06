@@ -3,12 +3,12 @@
 These tests validate policy and dispatch, not the game's cache implementation.
 """
 from pathlib import Path
-from skeeto_test_harness import CPP17, compile_cpp
+from test_support.harness import CPP17, compile_cpp
 import subprocess
 import tempfile
 import unittest
 import sys
-from skeeto_test_harness import ROOT, block
+from test_support.harness import ROOT, block
 
 sys.path.insert(0, str(ROOT / "tools"))
 from skeeto_core_paths import locate

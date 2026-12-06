@@ -7,7 +7,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
-from skeeto_test_harness import CPP17, compile_cpp, write_cpp, check_fixture, ROOT
+from test_support.harness import CPP17, compile_cpp, write_cpp, check_fixture, ROOT
 
 
 def run():

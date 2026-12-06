@@ -3,7 +3,7 @@ import tempfile
 from pathlib import Path
 
 from skeeto_core_paths import locate
-from skeeto_test_harness import compile_run, require_block
+from test_support.harness import compile_run, require_block
 
 PREFIX = r"""
 #include <cassert>

@@ -1,6 +1,6 @@
 """Compile the production navigation host/return wrapper with inert game stubs."""
 from pathlib import Path
-from skeeto_test_harness import CPP17, CORE, compile_cpp, write_cpp, run_fixture
+from test_support.harness import CPP17, CORE, compile_cpp, write_cpp, run_fixture
 import importlib.util
 import re
 import tempfile

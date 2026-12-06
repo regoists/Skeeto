@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from skeeto_test_harness import block, locate
+from test_support.harness import block, locate
 import test_feedback_dispatch
 from test_feedback_sources import main as feedback_sources
 from test_feedback_workshop_recovery import run_cases

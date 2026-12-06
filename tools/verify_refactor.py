@@ -186,8 +186,12 @@ def verify_ref(ref, checks):
             source.extractall(root)
         if "startup" in checks:
             # Give older DLLs the same temporary startup settings.
-            for script in (CHECKS["startup"][0], "skeeto_test_harness.py", "skeeto_msvc_env.py"):
-                shutil.copyfile(ROOT / "tools" / script, root / "tools" / script)
+            tools = root / "tools"
+            shutil.copyfile(ROOT / "tools" / CHECKS["startup"][0], tools / CHECKS["startup"][0])
+            target_support = tools / "test_support"
+            target_support.mkdir(exist_ok=True)
+            for module in ("__init__.py", "harness.py", "msvc.py"):
+                shutil.copyfile(ROOT / "tools" / "test_support" / module, target_support / module)
         env = os.environ.copy()
         env["SKEETO_GAME_ROOT"] = str(staging / "no-game-deploy")
         if not run_check("MSVC x86 build", ["cmd", "/d", "/c", r"src\skeeto\build.bat"], root, env):

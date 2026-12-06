@@ -3,8 +3,8 @@ from pathlib import Path
 import tempfile
 
 from skeeto_core_paths import locate
-from skeeto_test_harness import block
-from skeeto_test_harness import compile_run
+from test_support.harness import block
+from test_support.harness import compile_run
 
 
 BOUNDARIES = r"""

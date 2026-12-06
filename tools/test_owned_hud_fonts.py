@@ -2,8 +2,8 @@
 from pathlib import Path
 import tempfile
 
-from skeeto_test_harness import ROOT, block
-from skeeto_test_harness import compile_run
+from test_support.harness import ROOT, block
+from test_support.harness import compile_run
 
 
 FIXTURE = r"""

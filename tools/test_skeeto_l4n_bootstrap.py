@@ -1,6 +1,6 @@
 """Exercise root loading, duplicate rejection and Necola startup policy without L4D2."""
 from pathlib import Path
-from skeeto_test_harness import CORE, CPP17, compile_cpp
+from test_support.harness import CORE, CPP17, compile_cpp
 import shutil
 import subprocess
 import tempfile

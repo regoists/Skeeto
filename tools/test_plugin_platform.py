@@ -1,6 +1,6 @@
 """Build real x86 DLL fixtures and exercise the actual optional plugin host."""
 from pathlib import Path
-from skeeto_test_harness import CORE, CPP17, compile_cpp
+from test_support.harness import CORE, CPP17, compile_cpp
 import re
 import shutil
 import subprocess

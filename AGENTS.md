@@ -26,6 +26,10 @@ These constraints apply to every task. Topic guides explain how to apply them; t
 
 This read-only third-party snapshot is not a verified match for Steam. Verify version-sensitive claims against the current Steam build; matching binary or live evidence takes precedence if it disagrees. Do not execute, copy into Skeeto, or include the snapshot in Git, builds, CI, or releases.
 
+## Architecture is not a template
+
+When adding a feature, reassess whether the existing module boundaries give it a clear owner. Add a domain, reorganize directories, or move responsibilities when that improves cohesion. Do not put unrelated behavior in an existing module just to match the current tree, keep the file count down, or avoid a structural change. Prefer long-term understandability and ease of change over a uniform-looking directory layout.
+
 ## Scope and delivery
 
 - Preserve unrelated tracked, untracked, and ignored work. Do not clean, stash, roll back, or overwrite it without authorization. Review, research, and Q&A are read-only by default; an authorized fix includes its necessary wiring, tests, and docs.
@@ -50,6 +54,7 @@ Keep offline tests, build, deployed-file identity, and live results distinct. Do
 | Live gameplay, screenshots, exit tests | [Live verification](docs/agent-guides/l4d2-live-verification-and-ui.md) |
 | Engine behavior, replication, events, map lifecycle | [Primary L4D2 engine reference](#primary-l4d2-engine-reference) |
 | Interfaces, offsets, binary evidence and failed approaches | [Reverse engineering](docs/agent-guides/reverse-engineering-and-disproven-paths.md) |
+| Offline fixtures and verification tools | [Offline tests](tools/OFFLINE_TESTS.md) |
 | Explicit handoff or a new agent taking over | [START_HERE](docs/START_HERE.txt), not a changelog |
 
 ## Project skills

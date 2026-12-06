@@ -2,7 +2,7 @@
 """Exercise the real CF Paint pump and scoreboard with fake engine boundaries."""
 from pathlib import Path
 import tempfile
-from skeeto_test_harness import CORE, CPP17, block, compile_cpp, run_fixture, write_cpp
+from test_support.harness import CORE, CPP17, block, compile_cpp, run_fixture, write_cpp
 
 PRE = r'''
 #include <Windows.h>

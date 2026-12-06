@@ -1,7 +1,7 @@
 """Run real JSON parsing, resolution and feedback entry points without Source IO."""
 from pathlib import Path
 import tempfile
-from skeeto_test_harness import CORE, CPP17, block, compile_cpp, locate, run_fixture, write_cpp
+from test_support.harness import CORE, CPP17, block, compile_cpp, locate, run_fixture, write_cpp
 
 PREFIX = r'''
 #define _CRT_SECURE_NO_WARNINGS

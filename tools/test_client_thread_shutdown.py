@@ -4,7 +4,7 @@ Real Win32 threads, queues, windows and stop events; GDI/input effects are count
 stubs. This tests ownership and stop races, not game/driver shutdown acceptance.
 """
 from pathlib import Path
-from skeeto_test_harness import CPP17, CORE, compile_cpp, write_cpp
+from test_support.harness import CPP17, CORE, compile_cpp, write_cpp
 import os, subprocess, tempfile, sys
 
 ROOT = Path(__file__).resolve().parents[1]

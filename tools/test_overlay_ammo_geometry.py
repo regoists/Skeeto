@@ -5,13 +5,13 @@ This verifies placement and rotation, not the appearance of the game window.
 import sys
 import tempfile
 from pathlib import Path
-from skeeto_test_harness import CPP17, CORE, compile_cpp, write_cpp, check_fixture
+from test_support.harness import CPP17, CORE, compile_cpp, write_cpp, check_fixture
 
-from skeeto_test_harness import ROOT, block
+from test_support.harness import ROOT, block
 
 sys.path.insert(0, str(ROOT / "tools"))
 from skeeto_core_paths import locate
-from skeeto_test_harness import compile_run
+from test_support.harness import compile_run
 
 
 def run():

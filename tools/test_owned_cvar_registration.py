@@ -2,7 +2,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from skeeto_test_harness import compile_run
+from test_support.harness import compile_run
 
 
 FIXTURE = r"""

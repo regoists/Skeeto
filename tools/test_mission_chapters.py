@@ -1,6 +1,6 @@
 """Compile the production mission parser with real KeyValues-shaped fixtures."""
 from pathlib import Path
-from skeeto_test_harness import CPP17, compile_cpp, write_cpp, check_fixture
+from test_support.harness import CPP17, compile_cpp, write_cpp, check_fixture
 import tempfile
 from skeeto_core_paths import locate
 

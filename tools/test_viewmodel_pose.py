@@ -1,6 +1,6 @@
 """Execute the production viewmodel pose math/store without engine or rendering APIs."""
 from pathlib import Path
-from skeeto_test_harness import CPP17, CORE, compile_cpp
+from test_support.harness import CPP17, CORE, compile_cpp
 import subprocess
 import sys
 import tempfile

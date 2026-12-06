@@ -3,8 +3,8 @@ from pathlib import Path
 import tempfile
 import shutil
 from html.parser import HTMLParser
-from skeeto_test_harness import compile_run
-from skeeto_test_harness import ROOT
+from test_support.harness import compile_run
+from test_support.harness import ROOT
 from skeeto_core_paths import locate
 
 

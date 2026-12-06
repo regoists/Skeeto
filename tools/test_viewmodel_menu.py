@@ -1,12 +1,12 @@
 """Compile and execute the real viewmodel descriptor table and digit lookup."""
 from pathlib import Path
-from skeeto_test_harness import CPP17, CORE, compile_cpp, write_cpp
+from test_support.harness import CPP17, CORE, compile_cpp, write_cpp
 import re
 import subprocess
 import tempfile
 import unittest
 import sys
-from skeeto_test_harness import block
+from test_support.harness import block
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))

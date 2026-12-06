@@ -3,7 +3,7 @@
 Synthetic game roots only; no manifest resealing of the installed baseline.
 """
 from pathlib import Path
-from skeeto_test_harness import CPP17, compile_cpp, write_cpp
+from test_support.harness import CPP17, compile_cpp, write_cpp
 import atexit
 import hashlib
 import shutil

@@ -1,7 +1,7 @@
 """Exercise the production chapter transition panel through a fake VGUI tree."""
 
 from pathlib import Path
-from skeeto_test_harness import CORE, CPP17, compile_cpp, write_cpp, check_fixture
+from test_support.harness import CORE, CPP17, compile_cpp, write_cpp, check_fixture
 import tempfile
 
 

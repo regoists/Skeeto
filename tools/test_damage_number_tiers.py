@@ -1,10 +1,10 @@
 """Capture real damage-number Surface draws; this is not an in-game visual test."""
 from pathlib import Path
-from skeeto_test_harness import CORE, CPP17, compile_cpp, write_cpp, check_fixture
+from test_support.harness import CORE, CPP17, compile_cpp, write_cpp, check_fixture
 import re
 import tempfile
 
-from skeeto_test_harness import ROOT, block
+from test_support.harness import ROOT, block
 
 
 def run():

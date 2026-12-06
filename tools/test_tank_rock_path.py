@@ -2,7 +2,7 @@
 import tempfile
 from pathlib import Path
 
-from skeeto_test_harness import compile_run
+from test_support.harness import compile_run
 
 
 SOURCE = r"""

@@ -1,6 +1,6 @@
 """Exercise the real GameUI addon snapshot reader against an x86 engine fixture."""
 from pathlib import Path
-from skeeto_test_harness import compile_cpp, write_cpp, check_fixture
+from test_support.harness import compile_cpp, write_cpp, check_fixture
 import tempfile
 from skeeto_core_paths import locate
 

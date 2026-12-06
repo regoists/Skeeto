@@ -3,7 +3,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from skeeto_test_harness import CPP17, CORE, compile_cpp, write_cpp, check_fixture
+from test_support.harness import CPP17, CORE, compile_cpp, write_cpp, check_fixture
 
 
 ROOT = Path(__file__).resolve().parents[1]

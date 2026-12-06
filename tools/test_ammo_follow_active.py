@@ -1,9 +1,9 @@
 """Exercise the production ammo-selection path and large-HUD preview gates."""
 import os,re
 from pathlib import Path
-from skeeto_test_harness import CORE, CPP17, compile_cpp
+from test_support.harness import CORE, CPP17, compile_cpp
 import subprocess,tempfile,unittest
-from skeeto_test_harness import ROOT,block
+from test_support.harness import ROOT,block
 
 HARNESS=r'''
 #include <windows.h>

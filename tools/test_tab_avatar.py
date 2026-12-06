@@ -1,9 +1,9 @@
 """Run the production TAB avatar cache with deterministic Steam and Surface fixtures."""
 from pathlib import Path
-from skeeto_test_harness import CORE, CPP17, compile_cpp, write_cpp, check_fixture
+from test_support.harness import CORE, CPP17, compile_cpp, write_cpp, check_fixture
 import tempfile
 
-from skeeto_test_harness import ROOT
+from test_support.harness import ROOT
 
 
 CORE = ROOT / "src/skeeto/core"

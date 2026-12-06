@@ -3,13 +3,13 @@
 This proves bounded policy and state restoration, not in-game P0 performance.
 """
 from pathlib import Path
-from skeeto_test_harness import CPP17, compile_cpp
+from test_support.harness import CPP17, compile_cpp
 import re
 import subprocess
 import tempfile
 import sys
 import unittest
-from skeeto_test_harness import ROOT, block
+from test_support.harness import ROOT, block
 
 sys.path.insert(0, str(ROOT / "tools"))
 from skeeto_core_paths import CLIENT_RUNTIME, locate

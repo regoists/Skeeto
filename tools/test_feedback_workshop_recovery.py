@@ -1,9 +1,9 @@
 """Exercise real catalog recovery with delayed GAME mounts and a fake Paint clock."""
 from pathlib import Path
-from skeeto_test_harness import CPP17, compile_cpp, run_fixture, write_cpp
+from test_support.harness import CPP17, compile_cpp, run_fixture, write_cpp
 import re
 import tempfile
-from skeeto_test_harness import block
+from test_support.harness import block
 from skeeto_core_paths import locate
 
 ROOT = Path(__file__).resolve().parents[1]

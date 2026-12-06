@@ -1,6 +1,6 @@
 """Run production discovery matching and generated menu metadata checks, offline."""
 from pathlib import Path
-from skeeto_test_harness import CPP17, CORE, compile_cpp, write_cpp, check_fixture
+from test_support.harness import CPP17, CORE, compile_cpp, write_cpp, check_fixture
 import os
 import subprocess
 import sys

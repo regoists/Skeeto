@@ -1,13 +1,13 @@
 """Exercise the HUD settings functions and the production save transaction."""
 
 from pathlib import Path
-from skeeto_test_harness import CPP17, CORE, compile_cpp, write_cpp, check_fixture
+from test_support.harness import CPP17, CORE, compile_cpp, write_cpp, check_fixture
 import re
 import tempfile
 
 import sys
 
-from skeeto_test_harness import ROOT, block
+from test_support.harness import ROOT, block
 
 sys.path.insert(0, str(ROOT / "tools"))
 from skeeto_core_paths import CLIENT_RUNTIME, locate

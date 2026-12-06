@@ -5,11 +5,29 @@ Run a focused test directly from the repository root, for example:
     python tools/test_feedback_dispatch.py
     python tools/verify_refactor.py --check test-harness --check test-mutations
 
-The Python fixtures use `skeeto_test_harness.py` for production block
-extraction and the Windows x86 toolchain. Install MSVC with the C++ workload
+The Python fixtures use `test_support/harness.py` for production-block
+extraction and native fixture execution, and `test_support/msvc.py` for
+Windows x86 toolchain discovery. Install MSVC with the C++ workload
 and a complete Windows SDK. Test-specific compiler and linker flags belong
 in each fixture; build and run from temporary directories. The product build
 and independent SDK/plugin build entry points are deliberately separate.
+
+A clean Python environment used for the Windows native build also needs the
+pinned PE reader:
+
+    python -m pip install --only-binary=:all: --require-hashes -r tools/requirements-build.txt
+
+## Where tools belong
+
+- `tools/test_*.py` and the native test launchers are directly runnable
+  regressions. Keep test-specific sources, flags, and assertions with the fixture.
+- `tools/test_support/` holds reusable offline fixture infrastructure, not
+  runnable tests or production code. Build and release scripts do not import it.
+- `tools/verify_refactor.py` selects and runs checks. Generators, read-only
+  diagnostics, and packaging scripts keep their existing `tools/` entry points.
+  The optional `tools/skeeto_msvc_env.py` CLI shares fixture toolchain discovery.
+- Machine-local reverse-engineering and retained inputs stay under the existing
+  ignored directories, not in the shared test infrastructure.
 
 Prefer importing a production declaration or compiling the production module
 over restating its behavior in a stub. Stub only the external boundary.

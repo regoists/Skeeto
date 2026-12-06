@@ -7,11 +7,11 @@ Failure injection and built-core startup are in test_core_failure_paths.py.
 All compiled fixtures and test objects live in temporary storage.
 """
 from pathlib import Path
-from skeeto_test_harness import CORE, CPP17, compile_cpp, write_cpp, check_fixture
+from test_support.harness import CORE, CPP17, compile_cpp, write_cpp, check_fixture
 import subprocess
 import tempfile
 
-from skeeto_test_harness import block
+from test_support.harness import block
 from skeeto_core_paths import locate
 
 ROOT = Path(__file__).resolve().parents[1]

@@ -2,7 +2,7 @@
 from pathlib import Path
 import tempfile
 
-from skeeto_test_harness import block, compile_run, locate
+from test_support.harness import block, compile_run, locate
 
 PREFIX = r"""
 #include <atomic>

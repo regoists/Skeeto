@@ -4,7 +4,7 @@ Verifies passthrough, bounded path reuse, load gating and patch ownership.
 Engine/GPU/network boundaries are not reproduced by this offline fixture.
 """
 from pathlib import Path
-from skeeto_test_harness import CORE, CPP17, compile_cpp, write_cpp, check_fixture
+from test_support.harness import CORE, CPP17, compile_cpp, write_cpp, check_fixture
 import tempfile
 from skeeto_core_paths import CORE, locate
 

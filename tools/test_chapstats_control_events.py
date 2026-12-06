@@ -1,9 +1,9 @@
 """Execute production chapter control-event dispatch and score-toast updates."""
 from pathlib import Path
-from skeeto_test_harness import CORE, CPP17, compile_cpp, write_cpp, run_fixture
+from test_support.harness import CORE, CPP17, compile_cpp, write_cpp, run_fixture
 import tempfile
 import unittest
-from skeeto_test_harness import ROOT
+from test_support.harness import ROOT
 from skeeto_core_paths import locate
 
 HARNESS = r'''

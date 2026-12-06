@@ -1,10 +1,10 @@
 """Exercise production memory HUD geometry with bounded text measurements."""
 from pathlib import Path
-from skeeto_test_harness import CPP17, compile_cpp
+from test_support.harness import CPP17, compile_cpp
 import subprocess
 import tempfile
 import unittest
-from skeeto_test_harness import ROOT, block
+from test_support.harness import ROOT, block
 
 HARNESS = r'''
 #include <windows.h>

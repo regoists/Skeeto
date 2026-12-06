@@ -4,7 +4,7 @@ Extract the actual functions; engine/input/draw boundaries are counted stubs.
 This checks work and lifecycle, not native TraceRay cost or in-game FPS.
 """
 from pathlib import Path
-from skeeto_test_harness import CPP17, compile_cpp, write_cpp, check_fixture
+from test_support.harness import CPP17, compile_cpp, write_cpp, check_fixture
 import argparse
 import re
 import subprocess

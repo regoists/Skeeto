@@ -2,7 +2,7 @@
 from pathlib import Path
 import tempfile
 
-from skeeto_test_harness import CORE, CPP17, block, check_fixture, compile_cpp, write_cpp
+from test_support.harness import CORE, CPP17, block, check_fixture, compile_cpp, write_cpp
 
 PREFIX = r'''
 #include <Windows.h>

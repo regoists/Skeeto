@@ -3,8 +3,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from skeeto_msvc_env import _newest_complete
-from skeeto_test_harness import block, require_block, write_cpp
+from test_support.msvc import _newest_complete
+from test_support.harness import block, require_block, write_cpp
 
 
 class TestHarness(unittest.TestCase):

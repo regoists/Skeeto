@@ -4,7 +4,7 @@ import subprocess
 import tempfile
 
 from skeeto_core_paths import locate
-from skeeto_test_harness import CPP17, block, compile_cpp, write_cpp
+from test_support.harness import CPP17, block, compile_cpp, write_cpp
 
 
 BOUNDARIES = r"""

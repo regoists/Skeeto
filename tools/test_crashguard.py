@@ -4,11 +4,11 @@ Checks rollback before writes, signed 2 GiB conversion, and setting bounds.
 This does not validate game startup timing or GPU/resource behavior.
 """
 from pathlib import Path
-from skeeto_test_harness import CORE, CPP17, compile_cpp
+from test_support.harness import CORE, CPP17, compile_cpp
 import subprocess
 import tempfile
 import unittest
-from skeeto_test_harness import block
+from test_support.harness import block
 from skeeto_core_paths import locate
 
 ROOT = Path(__file__).resolve().parents[1]

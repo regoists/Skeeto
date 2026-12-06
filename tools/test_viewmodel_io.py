@@ -1,6 +1,6 @@
 """Compile actual profile IO with MSVC x86; run bounded real Win32 file tests."""
 from pathlib import Path
-from skeeto_test_harness import CPP17, CORE, compile_cpp, write_cpp, check_fixture
+from test_support.harness import CPP17, CORE, compile_cpp, write_cpp, check_fixture
 import sys
 import tempfile
 

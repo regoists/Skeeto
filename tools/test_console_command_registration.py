@@ -2,7 +2,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from skeeto_test_harness import CPP17, check_fixture, compile_cpp, write_cpp
+from test_support.harness import CPP17, check_fixture, compile_cpp, write_cpp
 
 
 ROOT = Path(__file__).resolve().parents[1]

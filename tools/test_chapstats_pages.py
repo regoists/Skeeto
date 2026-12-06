@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 import unittest
 
-from skeeto_test_harness import CPP17, compile_cpp, write_cpp, block, ROOT
+from test_support.harness import CPP17, compile_cpp, write_cpp, block, ROOT
 
 
 DISPLAY_BOUNDARIES = r"""

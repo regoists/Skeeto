@@ -4,14 +4,14 @@ Only temporary DLLs/directories are used. No game process or player settings.
 The startup cases need runtime/dll/skeeto.dll from the current normal build.
 """
 from pathlib import Path
-from skeeto_test_harness import CORE, CPP17, compile_cpp
+from test_support.harness import CORE, CPP17, compile_cpp
 import shutil
 import subprocess
 import tempfile
 
 import sys
 
-from skeeto_test_harness import block
+from test_support.harness import block
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))

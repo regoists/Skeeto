@@ -8,7 +8,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
-from skeeto_test_harness import ROOT, block, compile_run
+from test_support.harness import ROOT, block, compile_run
 
 MEDIA_LIBS = ('windowscodecs.lib', 'mfplat.lib', 'mfreadwrite.lib', 'mfuuid.lib',
               'propsys.lib', 'winmm.lib', 'ole32.lib', 'shell32.lib')
