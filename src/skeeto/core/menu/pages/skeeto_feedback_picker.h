@@ -39,7 +39,6 @@ const char* FeedbackPickerChannel();
 bool FeedbackPickerVoice();
 bool FeedbackPickerHasVisual(const DlcStyle& st);
 bool FeedbackPickerHasVoice(const DlcStyle& st);
-const char* FeedbackPickerThumbnail(const DlcStyle& st);
 bool FeedbackPickerMatches(const wchar_t* text);
 void FeedbackPickerCollect();
 bool FeedbackPickerEditing();
@@ -128,24 +127,9 @@ bool FeedbackPickerPaint(Line line, Rule rule, Footer footer, Pages pages,
 		const int item = g_feedbackPickerItems[g_menuSub * 9 + row];
 		wchar_t name[96]{};
 		const bool current = !_stricmp(selected[0] ? selected : "off", FeedbackPickerId(item));
-		swprintf_s(label, L"[%d] %s%s", row + 1, current ? L"> " : L"", FeedbackPickerName(item, name, _countof(name)));
-		if (!FeedbackPickerVoice() && item >= 0) {
-			const int h = height - 4, iconX = 56, nameX = iconX + 2 * h + 8;
-			wchar_t prefix[16]{}; swprintf_s(prefix, L"[%d]", row + 1);
-			wchar_t entry[112]{}; swprintf_s(entry, L"%s%s", current ? L"> " : L"", FeedbackPickerName(item, name, _countof(name)));
-			MenuNoteBottom(y + height); MenuNoteTextDesign(nameX, entry);
-			if (!g_menuLayoutDry) {
-				const COLORREF color = current ? accent : text;
-				SurfText(MenuSx(14), MenuSy(y), color, prefix);
-				const char* thumbnail = FeedbackPickerThumbnail(*DlcGetCatalog()->styles[item]);
-				const int texture = thumbnail[0] ? SurfHudMat(thumbnail) : -1;
-				if (texture >= 0) {
-					SurfColor(255, 255, 255, 255);
-					SurfDrawTextured(MenuSx(iconX), MenuSy(y + 2), MenuSx(iconX + 2 * h), MenuSy(y + 2 + h), texture);
-				}
-				SurfText(MenuSx(nameX), MenuSy(y), color, entry);
-			}
-		} else line(y, current ? accent : text, label);
+		swprintf_s(label, L"[%d] %s%s", row + 1, current ? L"> " : L"",
+			FeedbackPickerName(item, name, _countof(name)));
+		line(y, current ? accent : text, label);
 		y += height;
 	}
 	pages(pageTotal); footer(); return true;

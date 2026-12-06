@@ -39,12 +39,6 @@ bool FeedbackPickerHasVoice(const DlcStyle& st) {
 	return false;
 }
 
-const char* FeedbackPickerThumbnail(const DlcStyle& st) {
-	for (int i = 0; i < st.namedCount; ++i)
-		if (!_stricmp(st.named[i].key, "menu_preview")) return st.named[i].fx.overlay;
-	return "";
-}
-
 bool FeedbackPickerMatches(const wchar_t* text) {
 	const int n = (int)wcslen(g_feedbackPickerQuery), len = (int)wcslen(text);
 	if (!n) return true;
