@@ -20,6 +20,12 @@ void SkCmd_FeedbackPicker(int*) {
 	MenuOpenPage(kMenuPageFeedbackPicker);
 }
 
+void SkCmd_CfHudPage(int*) {
+	g_menuBracketPendingAt.store(0, std::memory_order_release);
+	g_menuCmdStamp = GetTickCount();
+	MenuOpenPage(kMenuPageCfFeedback);
+}
+
 void SkCmd_CfXhairPage(int*) {
 	g_menuBracketPendingAt.store(0, std::memory_order_release);
 	g_menuCmdStamp = GetTickCount();

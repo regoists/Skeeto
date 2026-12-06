@@ -7,6 +7,7 @@
 #include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "view/skeeto_cf_xhair.h"
+#include "clientux/combat/skeeto_cf_feedback_runtime.h"
 #include "navigation/skeeto_navigation.h"
 #include <cstring>
 #include <cctype>
@@ -710,8 +711,15 @@ static int __fastcall Hooked_InKeyEvent(void* ecx, void* edx, int eventcode, int
 		|| keynum == 49 || keynum == 50 || keynum == 62 || keynum == 63 || keynum == 64 || keynum == 70 || keynum == 67
 		|| keynum == 28)) // arrows, size, Enter/Esc/Tab, R; no settings IO in the hook.
 		return 0;
-	if (g_origInKeyEvent && (void*)g_origInKeyEvent != g_hookInKeyEvent)
-		return g_origInKeyEvent(ecx, edx, eventcode, keynum, pszCurrentBinding);
+	if (g_origInKeyEvent && (void*)g_origInKeyEvent != g_hookInKeyEvent) {
+		const int result = g_origInKeyEvent(ecx, edx, eventcode, keynum, pszCurrentBinding);
+		// 挑战模式 F 键（ButtonCode 16）按下、菜单未开、能量槽已满时请求能量爆发。
+		// g_cfBoostArmed 已含 mode=2/能量满/存活/在队等全部条件。
+		if (result && keynum == 16 && eventcode == 1 && !g_menuVisible
+			&& g_cfBoostArmed.load(std::memory_order_acquire))
+			g_cfBoostRequest.store(true, std::memory_order_release);
+		return result;
+	}
 	// No valid orig: do not return 0 (that eats every key). Pass through.
 	return 1;
 }

@@ -4,6 +4,9 @@
 #include "clientux/combat/skeeto_si_health_bus_externs.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
+#include "clientux/combat/skeeto_cf_feedback_runtime.h"
+#include "view/skeeto_cf_xhair.h"
+#include "clientux/listen/skeeto_listen_local_externs.h"
 #include "settings/skeeto_hit_feedback_settings.h"
 #include "clientux/combat/skeeto_client_dmg_num.h"
 #include "clientux/combat/skeeto_client_dmg_num_externs.h"
@@ -450,6 +453,8 @@ void SiHealthCheckpointDmgPaintPump() {
 	if (tankDmg >= 0 && g_ckptDmgTankLast >= 0 && tankDmg > g_ckptDmgTankLast
 		&& !ListenDamageSourceAvailable(ListenDamageSource::Tank)) {
 		const int delta = tankDmg - g_ckptDmgTankLast;
+		if (!ListenIsHost()) CfFeedbackEnqueue(1, 1500000000, delta, 1, 0, 1);
+		CfXhairNoteHit();
 		void* tankEnt = nullptr;
 		float pos[3]{};
 		const int tankId = CheckpointFindAliveTank(&tankEnt, pos);
@@ -468,6 +473,8 @@ void SiHealthCheckpointDmgPaintPump() {
 	if (witchDmg >= 0 && g_ckptDmgWitchLast >= 0 && witchDmg > g_ckptDmgWitchLast
 		&& !ListenDamageSourceAvailable(ListenDamageSource::Witch)) {
 		const int delta = witchDmg - g_ckptDmgWitchLast;
+		if (!ListenIsHost()) CfFeedbackEnqueue(1, 1500000001, delta, 1, 0, 2);
+		CfXhairNoteHit();
 		void* witchEnt = nullptr;
 		float pos[3]{};
 		const int witchId = CheckpointFindWitchTarget(&witchEnt, pos);
@@ -545,6 +552,15 @@ static void OnSiHealthDecreased(void* ent, int objectId, int oldHp, int newHp, b
 			HitFeedbackSiHit(o[0], o[1], o[2] + 40.f, gun && newHp > 1 ? objectId : 0);
 		}
 	}
+	// 非房主、非检查点 Tank：SI 血量下降按 100 分入队，target 带 spawn 区分同槽位重生。
+	if (!ListenIsHost() && !tankCkpt) {
+		const int spawn = (int)g_hpLifeSpawn[objectId].load(std::memory_order_acquire);
+		// 普通特感按 m_zombieClass 映射到独立类别轨道：1 Smoker…6 Charger → cat 3…8；
+		// 类别读取失败时兜底归入第一条特感轨道，避免丢伤害。
+		const int cat = (zc >= 1 && zc <= 6) ? zc + 2 : 3;
+		CfFeedbackEnqueue(1, objectId + spawn % 1000000 * 64, 100, 1, 0, cat);
+	}
+	CfXhairNoteHit();
 	if (g_hitDetectLogLeft > 0) {
 		--g_hitDetectLogLeft;
 		Log("si-hit hp id=%d gun=%d locked=%d tankCkpt=%d", objectId, gun ? 1 : 0, locked ? 1 : 0,

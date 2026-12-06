@@ -85,6 +85,11 @@ bool HitFeedbackMenuKey(int digit) {
 		FeedbackPickerCollect();
 		MenuMarkDirty();
 		return true;
+	case HitFeedbackMenuAction::OpenCfFeedback:
+		g_menuPage = kMenuPageCfFeedback;
+		g_menuSub = 0;
+		MenuMarkDirty();
+		return true;
 	default:
 		return false;
 	}

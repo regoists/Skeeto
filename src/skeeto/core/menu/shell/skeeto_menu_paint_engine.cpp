@@ -37,6 +37,7 @@ int UiBgA();
 #include "menu/pages/skeeto_xhair_menu.h"
 #include "menu/pages/skeeto_cf_xhair_menu.h"
 #include "menu/pages/skeeto_feedback_picker.h"
+#include "menu/pages/skeeto_cf_feedback_menu.h"
 #include "menu/pages/skeeto_custom_hud_hub_menu.h"
 #include "menu/pages/skeeto_fastload_menu.h"
 #include "menu/pages/skeeto_navigation_menu.h"
@@ -483,6 +484,9 @@ void MenuPaintEngine() {
 			break;
 		case kMenuPageFeedbackPicker:
 			FeedbackPickerPaint(line, rule, footerNav, pageNav, cTitle, cSection, cText, cAccent, cAdjust);
+			break;
+		case kMenuPageCfFeedback:
+			CfFeedbackMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cMuted, cAdjust, onoff, col);
 			break;
 		case kMenuPageTextureCrosshair:
 			XhairTextureMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);

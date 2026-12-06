@@ -47,6 +47,7 @@
 #include "menu/pages/skeeto_xhair_menu.h"
 #include "menu/pages/skeeto_cf_xhair_menu.h"
 #include "menu/pages/skeeto_feedback_picker.h"
+#include "menu/pages/skeeto_cf_feedback_menu.h"
 #include "menu/pages/skeeto_custom_hud_hub_menu.h"
 #include "menu/pages/skeeto_fastload_menu.h"
 #include "menu/pages/skeeto_navigation_menu.h"
@@ -152,6 +153,7 @@ static void MenuAdjustCurrentPage(int dir) {
 	if (SupplyScanMenuAdjust(dir)) return;
 	if (XhairMenuAdjust(dir)) return;
 	if (CfXhairMenuAdjust(dir)) return;
+	if (CfFeedbackMenuAdjust(dir)) return;
 	if (FeedbackPickerAdjust(dir)) return;
 	if (MenuShellStyleAdjust(dir)) return;
 	if (OverlayHudHubMenuAdjust(dir)) return;
@@ -540,6 +542,7 @@ static void MenuProcessKeyImpl(int digit) {
 	if (MenuShellRootKey(digit)) return;
 	if (XhairMenuKey(digit)) return;
 	if (CfXhairMenuKey(digit)) return;
+	if (CfFeedbackMenuKey(digit)) return;
 	if (g_menuPage == kMenuPageFeedbackPicker) { FeedbackPickerDigit(digit); return; }
 	if (MenuShellStyleKey(digit)) return;
 	if (MapProgressHudMenuKey(digit)) return;
