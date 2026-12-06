@@ -3,6 +3,7 @@
 #include "view/skeeto_cf_crosshair.h"
 #include "view/skeeto_cf_melee.h"
 #include "view/skeeto_xhair_palette.h"
+#include "view/skeeto_xhair_engine.h"
 #include "view/skeeto_xhair_runtime.h"
 #include "view/skeeto_xhair_runtime_state.h"
 #include "bus/skeeto_host.h"
@@ -31,8 +32,7 @@ static skcfhair::HitTimeline g_cfXhairTimeline{};
 static skcfhair::Motion g_cfXhairMotion{};
 static std::atomic_int g_cfMeleeWeapon{0};
 static std::atomic_bool g_cfMeleeReady{false};
-// 原版准星隐藏：快照用户 crosshair，CF 开启期间置 0，关闭/边界时恢复。
-static int g_cfXhairUserCrosshair = -1;
+// Paint requests the shared engine crosshair override only while CF can draw.
 static bool g_cfXhairHideApplied = false;
 
 // 样式名：0..4 复用静态准星前 5 个样式，5 为点状十字。
@@ -295,10 +295,10 @@ void CfXhairPaint() {
 		g_cfXhairTimeline = {};
 		return;
 	}
-	// 隐藏原版准星：首次快照用户 crosshair，再置 0；关闭 CF 时由 Toggle/BoundaryReset 恢复。
-	if (g_cfXhairUserCrosshair < 0)
-		g_cfXhairUserCrosshair = CvarGetIntRange("crosshair", 0, 1, 1);
-	if (!g_cfXhairHideApplied) { CvarSetInt("crosshair", 0); g_cfXhairHideApplied = true; }
+	if (!g_cfXhairHideApplied) {
+		XhairEngineSetCfOverride(g_engine, true);
+		g_cfXhairHideApplied = true;
+	}
 	void* player = EntGet(g_dbgLocalEnt.load(std::memory_order_relaxed));
 	int handle = 0, ammo = -1;
 	float velocity[3]{};
@@ -431,11 +431,10 @@ void CfXhairBoundaryReset() {
 	g_cfXhairMotion = {};
 	g_cfXhairHitAt = 0;
 	g_cfXhairTimeline = {};
-	if (g_cfXhairHideApplied && g_cfXhairUserCrosshair == 1
-		&& CvarGetIntRange("crosshair", 0, 1, 1) == 0)
-		CvarSetInt("crosshair", 1);
-	g_cfXhairHideApplied = false;
-	g_cfXhairUserCrosshair = -1;
+	if (g_cfXhairHideApplied) {
+		XhairEngineSetCfOverride(g_engine, false);
+		g_cfXhairHideApplied = false;
+	}
 }
 
 static const char* CfNormalizeSample(const char* sample) {

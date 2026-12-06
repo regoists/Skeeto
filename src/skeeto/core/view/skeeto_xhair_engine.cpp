@@ -9,6 +9,9 @@ static int g_xhairHudMode = -1; // -1 = force re-apply engine cvars
 static DWORD g_xhairHudAt = 0;
 static bool g_xhairCvarsApplied = false;
 static bool g_xhairEngineRingActive = false;
+static bool g_xhairLegacyOwnedCvars = false;
+static bool g_xhairCfOverride = false;
+static bool g_xhairLegacyRing = false, g_xhairLegacyCustom = false;
 struct XhairUserCvars {
 	bool valid;
 	int enabled, alpha, red, green, blue, dynamic, circleMode, circleAlpha;
@@ -46,10 +49,11 @@ static void XhairSnapshotUserCvars() {
 		g_xhairUserCvars.dynamic, g_xhairUserCvars.circleMode, g_xhairUserCvars.circleAlpha);
 }
 
-static void XhairRestoreUserCvars() {
+static void XhairRestoreUserCvars(bool restoreEnabled = true, bool restoreStyle = true) {
 	if (!g_xhairUserCvars.valid) return;
-	if (g_xhairUserCvars.enabled >= 0)
+	if (restoreEnabled && g_xhairUserCvars.enabled >= 0)
 		CvarSetInt("crosshair", g_xhairUserCvars.enabled);
+	if (!restoreStyle) return;
 	if (g_xhairUserCvars.circleAlpha >= 0)
 		CvarSetInt("cl_crosshair_circle_alpha", g_xhairUserCvars.circleAlpha);
 	if (g_xhairUserCvars.circleMode >= 0)
@@ -68,6 +72,10 @@ static void XhairRestoreUserCvars() {
 }
 
 void XhairEngineSync(void* engine, bool wantRing, bool wantCustom) {
+	g_xhairLegacyRing = wantRing;
+	g_xhairLegacyCustom = wantCustom;
+	wantRing = wantRing && !g_xhairCfOverride;
+	wantCustom = wantCustom || g_xhairCfOverride;
 	const DWORD now = GetTickCount();
 	const int oldMode = g_xhairHudMode;
 	const int mode = (wantRing ? 1 : 0) | (wantCustom ? 2 : 0)
@@ -82,7 +90,8 @@ void XhairEngineSync(void* engine, bool wantRing, bool wantCustom) {
 
 	if (!wantCustom) {
 		if (g_xhairCvarsApplied) {
-			XhairRestoreUserCvars();
+			XhairRestoreUserCvars(true, g_xhairLegacyOwnedCvars);
+			g_xhairLegacyOwnedCvars = false;
 			g_xhairUserCvars.valid = false;
 			g_xhairCvarsApplied = false;
 		}
@@ -94,10 +103,11 @@ void XhairEngineSync(void* engine, bool wantRing, bool wantCustom) {
 		XhairSnapshotUserCvars();
 		g_xhairCvarsApplied = true;
 	}
+	g_xhairLegacyOwnedCvars |= g_xhairLegacyCustom;
 	if (!wantRing) {
 		// Leaving the engine ring for an external/texture crosshair: restore its
 		// color/dynamic settings once, then hide only the stock crosshair switch.
-		if (g_xhairEngineRingActive) XhairRestoreUserCvars();
+		if (g_xhairEngineRingActive) XhairRestoreUserCvars(!g_xhairCfOverride);
 		g_xhairEngineRingActive = false;
 		CvarSetInt("crosshair", 0);
 		return;
@@ -114,6 +124,13 @@ void XhairEngineSync(void* engine, bool wantRing, bool wantCustom) {
 	CvarSetInt("cl_crosshair_green", (int)GetGValue(rgb));
 	CvarSetInt("cl_crosshair_blue", (int)GetBValue(rgb));
 	g_xhairEngineRingActive = true;
+}
+
+void XhairEngineSetCfOverride(void* engine, bool active) {
+	if (g_xhairCfOverride == active) return;
+	g_xhairCfOverride = active;
+	XhairEngineInvalidate();
+	XhairEngineSync(engine, g_xhairLegacyRing, g_xhairLegacyCustom);
 }
 
 bool XhairEngineHasOverride() {

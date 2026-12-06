@@ -7,7 +7,8 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "clientux/combat/skeeto_si_health.h"
-#include "clientux/combat/skeeto_damage_events_queue.h"
+#include "clientux/combat/skeeto_si_health_bus_externs.h"
+#include "chapstats/skeeto_checkpoint_stats.h"
 #include "platform/skeeto_style.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/commands/skeeto_skcmd_visual_bus_externs.h"
@@ -239,6 +240,23 @@ static void CfHudDraw(skcfhud::State& st, DWORD now, int sw, int sh, bool previe
 	(void)preview;
 }
 
+// The replicated common-kill total excludes Witches and does not depend on
+// a hurt event being captured, or on the dead client entity still existing.
+static int CfCommonKillDelta(bool baseline) {
+	static int last = -1, owner = 0;
+	if (baseline) { last = -1; owner = 0; }
+	const int ent = g_dbgLocalEnt.load(std::memory_order_relaxed);
+	int kills = -1;
+	if (CkptZombieKillsReady() && ent > 0 && g_dbgLocalTeam.load(std::memory_order_relaxed) == 2
+		&& !EntRead(EntGet(ent), g_offCkptZombieKills, &kills))
+		kills = -1;
+	if (kills < 0 || kills > 1000000) return 0;
+	const int delta = owner == ent && last >= 0 && kills > last ? kills - last : 0;
+	owner = ent;
+	last = kills;
+	return delta;
+}
+
 void CfFeedbackPaint() {
 	static bool wasActive = false;
 	if (!g_cfFeedbackMode && !g_cfDefense && !g_cfHudDemoUntil && !wasActive) return;
@@ -304,10 +322,16 @@ void CfFeedbackPaint() {
 		if (e.epoch != epoch || e.generation != generation || e.kind != 2) continue;
 		g_cfHud.killed(now);
 		if (e.special) g_cfHud.specialDeath(e.target, now);
-		// Only public/fallback common kills need the synthetic score. Host
-		// damage already counted the killing blow through the listener.
-		if (!e.special && !ListenDamageSourceAvailable(ListenDamageSource::Common))
+		// Event fallback is used only when the replicated counter is unavailable.
+		if (!e.special)
 			g_cfHud.hit(now, 0, 100, 1, false, false, false, duration, 0);
+	}
+	if (enabled && CfFeedbackAccepts(false)) {
+		const int commonKills = CfCommonKillDelta(reset);
+		if (commonKills > 0) {
+			g_cfHud.killed(now);
+			g_cfHud.hit(now, 0, commonKills * 100, commonKills, false, false, false, duration, 0);
+		}
 	}
 	if (g_overlayClearAt && int(g_overlayClearAt - g_cfHud.killUntil) > 0)
 		g_cfHud.killUntil = g_overlayClearAt;

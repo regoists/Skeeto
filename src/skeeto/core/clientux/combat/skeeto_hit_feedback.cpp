@@ -6,6 +6,7 @@
 #include "settings/skeeto_clientux_settings.h"
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
 #include "view/skeeto_cf_xhair.h"
+#include "chapstats/skeeto_checkpoint_stats.h"
 #include "clientux/combat/skeeto_hit_feedback_externs.h"
 #include "settings/skeeto_hit_feedback_settings.h"
 #include "platform/skeeto_style.h"
@@ -252,6 +253,16 @@ static CiTraceOutcome TryCiHitTrace(const CiImpact& sample, bool& headHit, bool 
 	if (idx <= 0) return CiTraceOutcome::Miss;
 	const char* cn = EntNetClassName(idx);
 	const bool common = IsCommonInfectedClass(cn);
+	// The same attributed impact ray can confirm an SI for the CF indicator
+	// without enabling the legacy SI HP proxy or changing the CI result.
+	int team = 0;
+	if (!common && idx <= 64 && CfXhairWanted()
+		&& EntRead(tr.ent, g_offTeam, &team) && team == 3) {
+		int zombieClass = 0;
+		if (EntRead(tr.ent, g_offZombieClass, &zombieClass)
+			&& (zombieClass == 8 || (zombieClass >= 1 && zombieClass <= 6)))
+			CfXhairNoteHit();
+	}
 	if (sameBatch && (!common || IsWitchClass(cn))) return CiTraceOutcome::Miss;
 	if (g_optHitHead) {
 		headHit = tr.hitgroup == 1;
@@ -261,7 +272,6 @@ static CiTraceOutcome TryCiHitTrace(const CiImpact& sample, bool& headHit, bool 
 		}
 	}
 	if (!common) {
-		int team = 0;
 		if (tr.hitgroup == 1 && DamageKillHudNeedsCommonImpact()
 			&& EntRead(tr.ent, g_offTeam, &team) && team == 3) {
 			int zombieClass = 0;
@@ -1181,7 +1191,7 @@ void HitFeedbackOnBulletImpact(void* ev) {
 	g_haveImpactPos = true;
 	g_lastLocalGunImpactAt.store(now, std::memory_order_relaxed);
 	// Keep the dissolve/3D path even when hit feedback is off or suppressed.
-	if (!g_optPauseSampling && (DissCiWanted() || DamageKillHudNeedsCommonImpact()
+	if (!g_optPauseSampling && (DissCiWanted() || DamageKillHudNeedsCommonImpact() || CfXhairWanted()
 		|| (HitModeCiAllowed() && g_hitDetectArmed.load() && now >= g_suppressCommonHitUntil
 			&& !g_pendingCommonHit)))
 		QueueCiImpactLocked(point, now, !ListenIsHost());
@@ -1193,7 +1203,7 @@ void HitFeedbackOnKill(void* ev, bool specialInfected) {
 	if (!IsLocalAttacker(ev)) return;
 	if (CfFeedbackWanted()) {
 		if (!specialInfected) {
-			CfFeedbackEnqueue(2, 0, 100, 0, 0, 0);
+			if (!CkptZombieKillsReady()) CfFeedbackEnqueue(2, 0, 100, 0, 0, 0);
 		} else {
 			static const char* const names[] = {"Tank", "Witch", "Smoker", "Boomer", "Hunter", "Spitter", "Jockey", "Charger"};
 			const char* name = EvStr(ev, "victimname");

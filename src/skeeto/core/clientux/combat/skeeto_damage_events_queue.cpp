@@ -4,6 +4,7 @@
 #include "clientux/combat/skeeto_damage_events.h"
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
+#include "view/skeeto_cf_xhair.h"
 #include "clientux/combat/skeeto_client_dmg_num.h"
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
@@ -204,11 +205,13 @@ static void ApplyListenDamage(const ListenDamageEvent& event, int local, DWORD n
         BossDmgBoardListenDamage(true, event.victim, attacker, event.attackerUserId, damage);
     if (!localHit || !FeedbackLocalSurvivorActive()) return;
     const char* name = event.infected ? EntNetClassName(index) : nullptr;
+    if (event.hitgroup > 0 && CfXhairWanted()
+        && (event.infected ? IsCommonInfectedClass(name) : zombieClass >= 1 && zombieClass <= 8 && zombieClass != 7))
+        CfXhairNoteHit();
     if (CfFeedbackWanted()) {
-        if (event.infected && IsCommonInfectedClass(name)) {
-            const bool witch = IsWitchClass(name);
-            CfFeedbackEnqueue(3, witch ? CfFeedbackWitchTarget(index) : 0,
-                damage, witch, event.burn, witch ? 2 : 0);
+        // Common score is driven by the replicated kill total, not hurt events.
+        if (event.infected && IsWitchClass(name)) {
+            CfFeedbackEnqueue(3, CfFeedbackWitchTarget(index), damage, 1, event.burn, 2);
         } else if (!event.infected && (tank || (zombieClass >= 1 && zombieClass <= 6))) {
             CfFeedbackEnqueue(3, CfFeedbackSiTarget(index), damage, 1, event.burn, tank ? 1 : zombieClass + 2);
         }

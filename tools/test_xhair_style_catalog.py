@@ -63,6 +63,7 @@ void* g_cvar = nullptr;
 static bool alive = false;
 static int unlocks = 0;
 static int reads = 0;
+static int stockCrosshair = 1;
 static std::vector<std::pair<std::string, int>> writes;
 bool IfaceAlive(void*) { return alive; }
 bool UnlockConCommand(const char*, int, int) { ++unlocks; return true; }
@@ -72,10 +73,13 @@ int CvarGetIntRange(const char* name, int, int, int fallback) {
     if (!strcmp(name, "cl_crosshair_blue")) return fallback;
     if (!strcmp(name, "cl_crosshair_alpha")) return 192;
     if (!strcmp(name, "cl_crosshair_circle_mode")) return 2;
-    if (!strcmp(name, "crosshair")) return 1;
+    if (!strcmp(name, "crosshair")) return stockCrosshair;
     return 0;
 }
-void CvarSetInt(const char* name, int value) { writes.emplace_back(name, value); }
+void CvarSetInt(const char* name, int value) {
+    writes.emplace_back(name, value);
+    if (!strcmp(name, "crosshair")) stockCrosshair = value;
+}
 
 static void CheckEngineCvars() {
     int engine = 0;
@@ -121,6 +125,32 @@ static void CheckEngineCvars() {
     XhairEngineSync(&engine, false, false);
     XhairEngineNoteDisabled();
     assert(writes.empty() && reads == 8);
+    XhairEngineSetCfOverride(&engine, true);
+    writes.clear();
+    XhairEngineSetCfOverride(&engine, false);
+    assert(writes.size() == 1 && stockCrosshair == 1);
+
+    // CF first, then the legacy ring, then CF releases before the ring.
+    XhairEngineSetCfOverride(&engine, true);
+    assert(stockCrosshair == 0);
+    XhairEngineSync(&engine, true, true);
+    assert(stockCrosshair == 0);
+    XhairEngineSetCfOverride(&engine, false);
+    assert(stockCrosshair == 1);
+    XhairEngineSync(&engine, false, false);
+    assert(stockCrosshair == 1 && !XhairEngineHasOverride());
+
+    // Ring first, with an originally disabled stock crosshair. Disabling
+    // the ring while CF owns the view must not restore the temporary 1.
+    stockCrosshair = 0;
+    XhairEngineSync(&engine, true, true);
+    assert(stockCrosshair == 1);
+    XhairEngineSetCfOverride(&engine, true);
+    assert(stockCrosshair == 0);
+    XhairEngineSync(&engine, false, false);
+    assert(stockCrosshair == 0);
+    XhairEngineSetCfOverride(&engine, false);
+    assert(stockCrosshair == 0 && !XhairEngineHasOverride());
 }
 #endif
 

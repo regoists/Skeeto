@@ -694,8 +694,28 @@ static void* g_hookInKeyEvent = nullptr;
 static bool g_inKeyEventHooked = false;
 static constexpr int kVmtInKeyEvent = 19;
 
+static bool FeedbackPickerEatsKeyEvent(int keynum, bool pressed, bool pageActive) {
+	// Source ButtonCode_t: KEY_A = 11. Keep ownership until release, even
+	// after the page closes. A key pressed in the game must release there.
+	const int letter = keynum - 11 + 'A';
+	switch (letter) {
+	case 'C': case 'F': case 'I': case 'O': case 'T': case 'V': break;
+	default: return false;
+	}
+	static unsigned menuPresses = 0;
+	const unsigned bit = 1u << (letter - 'A');
+	const bool owned = (menuPresses & bit) != 0;
+	if (!pressed) {
+		menuPresses &= ~bit;
+		return owned;
+	}
+	if (!pageActive) return owned;
+	menuPresses |= bit;
+	return true;
+}
+
 static bool MenuEatsButtonCode(int keynum) {
-	// Source ButtonCode_t (inputsystem): only menu-relevant keys. Never WASD.
+	// Only menu-relevant keys. Never WASD.
 	if(g_menuPage==kMenuPagePluginPage && keynum==28)return true; // R refresh owns this key only on the plugin page.
 	if (keynum >= 1 && keynum <= 10) return true;   // KEY_0 .. KEY_9
 	if (keynum >= 37 && keynum <= 46) return true;  // KEY_PAD_0 .. KEY_PAD_9
@@ -709,7 +729,9 @@ static bool MenuEatsButtonCode(int keynum) {
 
 static int __fastcall Hooked_InKeyEvent(void* ecx, void* edx, int eventcode, int keynum,
 	const char* pszCurrentBinding) {
-	(void)eventcode;
+	if (FeedbackPickerEatsKeyEvent(keynum, eventcode == 1,
+		g_menuVisible && !g_menuParked && g_menuPage == kMenuPageFeedbackPicker))
+		return 0;
 	if (!g_optForceMenuBind && keynum == 53 && pszCurrentBinding
 		&& _stricmp(pszCurrentBinding, "skeeto_menu") == 0)
 		g_menuBracketPendingAt.store(GetTickCount(), std::memory_order_release);

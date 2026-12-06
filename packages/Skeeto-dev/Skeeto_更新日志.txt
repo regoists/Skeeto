@@ -1,6 +1,8 @@
 项目开源链接：https://github.com/regoists/Skeeto
 
 ## 2.2.24（2026-12-05）
+感谢 GitHub @wen285 通过 PR #17–#21 提供功能改进，及通过 PR #15 提供爆炸击杀反馈的初始实现。
+Thanks to GitHub @wen285 for contributing through PRs #17–#21 and for the initial explosion kill feedback implementation in PR #15.
 	Skeeto核心：
 新增：
 - 命中反馈模块新增可选的 grenade 爆炸击杀（土质、榴弹击杀）图标与音效。
@@ -9,6 +11,11 @@
 - SkeetoScript 新增独立的 3D 伤害与击杀（3D Damage, Kills），包含立体伤害数字、三色骷髅击杀提示、目标血量环和底部战役击杀计数。
 - 世界 HUD 的伤害数字新增运动轨迹调节，可选散开、上飘、斜飘或静止。
 - 3D 伤害与击杀的统计栏保留默认的战役累计，新增「章节重置、团灭不清零」「章节重置、团灭清零」「章节不重置」和「持久化存储」四种模式。
+- 命中反馈新增「自由组合」页面，可分别选择普感与特感的图标包和击杀配音包，支持试听。击杀配音默认跟随原素材包，也可单独关闭，不影响普通命中音。
+- 新增可选的 CF 动态准星，有 6 种样式，支持移动与后坐力扩张和命中变色，默认关闭。
+- 新增可选的 CF 生化／挑战反馈，包含计分、能量与击杀徽章，默认关闭。普感按确认的击杀计分，本地服和远端服使用同一规则。
+- 支持用兼容的击杀配音包替换自己的燃烧瓶、土制炸弹和胆汁瓶投掷喊话；默认关闭，没有对应音效时保留原声。
+- 3D 伤害与击杀新增重置击杀计数器位置的选项。
 修改：
 - 按高内聚、显式模块边界和单一写入者所有权全局重构项目，统一菜单页面登记、绘制分发和设置加载入口。
 - 多档菜单选项统一为数字选中，再用 - / + 双向调节，并统一选中提示和菜单交互规则。
@@ -17,11 +24,20 @@
 - 小地图优化地形轮廓、导航线条和边框的抗锯齿，大尺寸下使用更高分辨率绘制底图。
 - 本地服房主自动优先使用服务端数据。普感、特感和 Boss 的命中反馈与伤害数字，以及命中反馈和 3D 伤害数字的头部命中判定，可使用服务端伤害事件。Witch 血条读取服务端血量，Tank / Witch 伤害榜在完整记录该只 Boss 的伤害事件时使用实测值，合作和写实模式的战役完成度读取服务端进度。数据不可用时及在远端服时沿用客户端估算。
 - 3D 伤害与击杀通过 zombie_death 确认普感击杀，同时显示致命一击的伤害数字和击杀骷髅。
+- 备弹有可靠数据时支持显示到 9999。TAB 面板可显示「弹匣／备弹」；远端服无法取得队友备弹时只显示弹匣，不再把未知值显示为 0。
+- 更好的第一人称身体（FPB）默认高度偏移由 5 改为 3，已保存的 MOD 校准不变。
+- 击杀列表 HUD 的经典样式改用与 CS2 样式相同的爆头图标。
+- Jockey 空爆判定现在要求离地至少 24 单位，减少台阶和贴地跳跃造成的误判。
+- 优化高清小地图底图的重绘及切图时的缓存清理，减少重复绘制和实体扫描。
+- 远端服的普感命中反馈使用更多有效弹着点辅助判定；仍是客户端估算。
 修复：
 - TAB 面板显示实际血量数字，超过血条上限也能正常显示。
 - 闲置真人退出后，TAB 面板恢复显示人机名字。
 - 修复共享字体缓存导致 HUD 字号偏小或缩放调节失效的问题。
 - 修复 FPB 在被控、硬直、打包等动作拉远镜头时人物模型短暂透明的问题。
+- 修复部分地图的激光升级被物资雷达漏识别的问题。
+- 修复 FPB 在向前跳跃时偶尔闪现自身模型的问题。
+- 修复 3D 伤害与击杀有时漏计普感击杀或漏显示击杀骷髅的问题。
 	预设素材包：
 新增：
 - 预设素材包新增 GVHBOX 三色命中提示和 3D 伤害与击杀素材。
@@ -36,6 +52,11 @@ Added:
 • Added standalone 3D Damage, Kills to SkeetoScript, including 3D damage numbers, three-color skull kill notifications, target health rings, and a bottom campaign kill counter.
 • Added trajectory adjustment to Damage Numbers in World HUD, with options for scatter, upward drift, diagonal drift, or stationary display.
 • The 3D Damage, Kills counter keeps campaign totals as the default and adds four modes: reset each chapter and keep counts after a wipe, reset on chapter changes and wipes, keep counts across chapters, and save counts between sessions.
+• Added a Mix and Match page to Hit Feedback. Choose icon and kill voice packs separately for common and special infected, and preview the sounds. Kill voices follow the original pack by default and can be muted without affecting regular hit sounds.
+• Added an optional CF dynamic crosshair with six styles, movement and recoil spread, and a hit color. Disabled by default.
+• Added optional CF Bio and Challenge feedback with score, energy, and kill badges. Disabled by default. Confirmed common infected kills score the same on listen and remote servers.
+• Compatible kill voice packs can replace your own Molotov, pipe bomb, and bile jar callouts. Disabled by default; the original callout plays if the pack has no matching sound.
+• Added an option to reset the kill counter position in 3D Damage, Kills.
 Changed:
 • Globally refactored the project around high cohesion, explicit module boundaries, and single-writer ownership. Unified menu page registration, rendering dispatch, and settings loading entry points.
 • Standardized multi-level menu options to use number keys for selection, followed by bidirectional adjustment with - / +. Unified selection indicators and menu interaction rules.
@@ -44,11 +65,20 @@ Changed:
 • Smoothed minimap terrain outlines, route lines, and the frame. Larger minimaps render the terrain at a higher resolution.
 • The listen-server host automatically uses server data when available. Common infected, special infected, and boss hit feedback and damage numbers use server damage events, including head hits in Hit Feedback and 3D Damage, Kills. The Witch health bar reads server health, the Tank / Witch damage board uses recorded damage when the entire fight was captured, and Campaign and Realism progress use server progress. Remote servers and unavailable server data fall back to client estimates.
 • 3D Damage, Kills uses zombie_death to confirm common infected kills and shows the lethal hit’s damage alongside the kill skull.
+• Reserve ammo can display up to 9999 when the data is available. The TAB Panel can show magazine and reserve counts; if a remote server does not supply a teammate’s reserve ammo, only the magazine count is shown instead of an incorrect zero.
+• Changed the default First-Person Body (FPB) height offset from 5 to 3. Saved per-mod calibration is unchanged.
+• The Classic Kill Feed HUD now uses the same headshot icon as the CS2 style.
+• Jockey airshots now require at least 24 units of ground clearance, reducing false positives on steps and low hops.
+• Reduced redundant high-resolution minimap redraws and entity scans, and improved cache cleanup on map transitions.
+• Common-infected Hit Feedback on remote servers considers more valid impact points. It remains a client-side estimate.
 Fixed:
 • The TAB Panel now displays actual health values correctly, even when they exceed the health bar maximum.
 • Fixed an issue where the TAB Panel did not restore bot names after an idle human player disconnected.
 • Fixed an issue where shared font caching caused HUD font sizes to appear too small or scaling adjustments to become ineffective.
 • Fixed an issue where FPB caused player models to become briefly transparent when certain actions, such as pins, staggers, or healing, pulled the camera farther away.
+• Fixed laser upgrades being missed by the Supply Radar on some maps.
+• Fixed the player model occasionally flashing into view during forward jumps with FPB enabled.
+• Fixed some common-infected kills not being counted or not showing a kill skull in 3D Damage, Kills.
 	Preset Asset Pack:
 Added:
 • Added GVHBOX three-color hit notifications and 3D Damage, Kills assets.

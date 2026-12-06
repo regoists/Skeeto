@@ -14,13 +14,14 @@ PRE = r'''
 static DWORD fixtureNow=1000, g_cfHudDemoUntil=0, g_overlayClearAt=0;
 #define GetTickCount() fixtureNow
 static bool g_cfDefense=false,g_optIcon=true,g_optSound=true,g_hudPostMissionQuiet=false,
-            g_optPauseSampling=false,g_menuVisible=false,g_features=true,exactCommon=false;
+            g_optPauseSampling=false,g_menuVisible=false,g_features=true,haveCheckpoint=false;
+static int g_offCkptZombieKills=8, zombieKills=23;
 static int g_optSfxVol=100,g_menuPage=0,g_cfFeedbackMode=0,g_cfFeedbackScope=0,
            g_cfBioFlightSpeed=100,g_cfChallengeFlightSpeed=100;
 static constexpr int kMenuPageCfFeedback=160;
 static std::atomic_bool g_run{true},g_paintInGame{true},g_paintLoading{false},g_paintGameUiVisible{false},
     g_cfHudReset{false},g_cfBoostRequest{false},g_cfBoostArmed{false};
-static std::atomic_int g_dbgLifeState{0},g_dbgLocalTeam{2},g_cfFeedbackDemand{0},g_cfFeedbackTargetDemand{0},
+static std::atomic_int g_dbgLifeState{0},g_dbgLocalTeam{2},g_dbgLocalEnt{1},g_cfFeedbackDemand{0},g_cfFeedbackTargetDemand{0},
     g_cfHudDropped{0},g_cfHudHostEvents{0},g_cfHudClientEvents{0},g_cfHudChargeStatus{0};
 static std::atomic_uint g_feedbackQueueEpoch{1},g_cfHudGeneration{0};
 static unsigned g_cfHudGameEpoch=~0u;
@@ -31,8 +32,12 @@ static SRWLOCK g_cfHudLock=SRWLOCK_INIT;
 struct CfHudEvent { int kind,target,damage,special,burn,cat; unsigned epoch,generation; };
 static CfHudEvent g_cfHudJobs[64]{};
 static bool SkeetoFeaturesOn(){return g_features;}
-enum class ListenDamageSource{Common};
-static bool ListenDamageSourceAvailable(ListenDamageSource){return exactCommon;}
+static bool CkptZombieKillsReady(){return haveCheckpoint;}
+static void* EntGet(int ent){return ent > 0 ? &zombieKills : nullptr;}
+static bool EntRead(void* ent,int off,int* out){
+    if(!ent || off!=g_offCkptZombieKills || zombieKills<0)return false;
+    *out=zombieKills;return true;
+}
 static bool CfLocalSurvivorHealth(int&,int&,int&,bool&){return false;}
 static unsigned DlcCatalogGeneration(){return 0;}
 static bool DlcGameFileExists(const char*){++gameFileChecks;return false;}
@@ -74,14 +79,20 @@ int main() {
     fixtureNow+=1500; CfFeedbackPaint();
     assert(gameFileChecks==1 && playedSounds==0); // Missing assets are not played.
 
-    // Public/unsupported host source uses fallback scoring, exact common does not double count.
-    exactCommon=true;
-    CfFeedbackEnqueue(3,0,80,0,0,0);
+    // No hurt events are needed to account for a batch of replicated kills.
+    haveCheckpoint=true;
+    CfFeedbackPaint(); assert(Score(0)==0);
+    zombieKills+=3; CfFeedbackPaint(); assert(Score(0)==300);
+    CfFeedbackPaint(); assert(Score(0)==300);
+    zombieKills=-1; CfFeedbackPaint(); assert(Score(0)==300); // Temporarily unreadable.
+    zombieKills=27; CfFeedbackPaint(); assert(Score(0)==400);
+    zombieKills=1; CfFeedbackPaint(); assert(Score(0)==400); // Checkpoint reset.
+    ++zombieKills; CfFeedbackPaint(); assert(Score(0)==500);
+    g_dbgLocalEnt=2; zombieKills=90; CfFeedbackPaint(); assert(Score(0)==500);
+    // No checkpoint layout: the public local kill event remains a fallback.
+    haveCheckpoint=false;
     CfFeedbackEnqueue(2,0,100,0,0,0); CfFeedbackPaint();
-    assert(Score(0)==80);
-    exactCommon=false;
-    CfFeedbackEnqueue(2,0,100,0,0,0); CfFeedbackPaint();
-    assert(Score(0)==180);
+    assert(Score(0)==600);
 
     CfFeedbackEnqueue(1,9,600,1,0,3);
     ++g_feedbackQueueEpoch; CfFeedbackPaint();
@@ -100,8 +111,8 @@ int main() {
 
 def main():
     runtime = (CORE / "clientux/combat/skeeto_cf_feedback_runtime.cpp").read_text(encoding="utf-8-sig")
-    production = "\n".join(block(runtime, rf"^(?:bool|void) {name}\(") for name in (
-        "CfFeedbackWanted", "CfFeedbackAccepts", "CfFeedbackEnqueue", "CfFeedbackPaint"))
+    production = "\n".join(block(runtime, rf"^(?:static int|bool|void) {name}\(") for name in (
+        "CfFeedbackWanted", "CfFeedbackAccepts", "CfFeedbackEnqueue", "CfCommonKillDelta", "CfFeedbackPaint"))
     assert "CfFeedbackRegisterModeVar" not in runtime and "skeeto_cf_host_hit" not in runtime
     listen = (CORE / "clientux/combat/skeeto_damage_events_queue.cpp").read_text(encoding="utf-8-sig")
     assert "|| CfFeedbackWanted()" in listen and "CfFeedbackEnqueue(3," in listen

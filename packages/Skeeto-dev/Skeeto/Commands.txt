@@ -177,6 +177,22 @@ skeeto_plugins [open|status|on|off|refresh]
     Opens the plugin platform, reports loading status, changes next-start loading or refreshes the current plugin page. on/off requires a full restart. Entry DLLs go in bin\skeeto\plugins\; this is one ConCommand.
 
 
+skeeto_feedback_picker
+    直接打开命中反馈的「自由组合」页面；可绑定。
+    Open the Hit Feedback Mix and Match page directly; bindable.
+skeeto_cf_hud
+    直接打开 CF 生化／挑战反馈设置；可绑定。
+    Open the CF Bio / Challenge feedback settings directly; bindable.
+skeeto_cf_xhair
+    直接打开 CF 动态准星设置；可绑定。
+    Open the CF dynamic crosshair settings directly; bindable.
+skeeto_cf_feedback [arena|bio|challenge|status]
+    切换 CF 反馈模式，arena 关闭；不带参数循环，status 查看状态。
+    Choose the CF feedback mode; arena disables it. No argument cycles modes; status reports state.
+skeeto_cf_boost
+    在挑战模式能量充满时请求爆发；可绑定。
+    Request a boost at full energy in Challenge mode; bindable.
+
 ConVar（控制台变量）
 
 skeeto_background_volume <0-100>

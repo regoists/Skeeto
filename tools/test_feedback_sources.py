@@ -79,6 +79,7 @@ static void FeedbackAdvanceStreak(const DlcStyle*,int*,DWORD*);
 static bool FeedbackResolveKill(const char*,const char*,bool,bool,int,FeedbackVoiceStreak*,bool,DlcFx*);
 static void CfXhairNoteHit(){}
 static bool CfFeedbackWanted(){return false;}
+static bool CkptZombieKillsReady(){return false;}
 static void CfFeedbackEnqueue(int,int,int,int,int,int){}
 static int CfFeedbackSiTarget(int){return -1;}
 static const char* EvStr(void*,const char*){return "";}
