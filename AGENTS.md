@@ -2,19 +2,22 @@
 
 Use Simplified Chinese with the user and English for project Markdown unless requested otherwise. Read the relevant guide sections below, not every guide. The current request defines scope and authorization; source, call chains, and matching measurements establish behavior. History, references, and handoffs are evidence, not authorization.
 
+## Top red lines
+
+These are mandatory constraints across tasks, not suggestions. Topic guides explain how to apply them; they do not weaken them.
+
+- **Keep ownership cohesive.** A feature owns its settings, runtime state, resources, and cleanup; each mutable state has one writer. The host owns startup, engine wiring, dispatch, and shared exit order. Use narrow boundaries; do not grow host business state, split for line count, or add wrappers merely to hide a legitimate shared global.
+- **Preserve behavior unless the task changes it.** Check the real entry, callers, thread, dependencies, and lifetime before editing. A check, fallback, or `__try` must address a reachable failure or contract; do not repeat an upstream guarantee in the same lifetime, or carry it across an invalidation boundary. Check both normal equivalence and safe failure. Do not guess ABI by calling unknown slots.
+- **Keep hot paths bounded.** Paint, FSN, CreateMove, and Event/recv must not block or do unbounded scans, expensive repeated queries, or logging. Event/recv publish light state or bounded queues; workers do not call engine, cvar, command, or entity interfaces. Use existing safe-thread paths and `bus/helpers/skeeto_memread.h`; no direct `VirtualQuery` in hot paths. Measure full same-condition cost before claiming a performance gain. Fix verified causes rather than stacking mechanisms or unproven optimizations.
+- **Respect off and exit.** New active features default off. Reuse existing `Wanted()` gates; off means no dedicated visible, audio, engine, or hot-path work, except necessary bounded cleanup or work still shared by other consumers. Distinguish disable, map change, disconnect, explicit unload, and process exit. Restore only while the target is live on a safe thread; never late-restore engine state at process termination.
+- **Use the released baseline.** Preserve user data and required install/update contracts. Do not keep speculative shims, aliases, or migrations for unpublished iterations. Explain necessary incompatibilities; compatibility is not an excuse to hide regressions or silently discard data. Label local-server-only behavior accurately.
+- **Keep installs and workspaces clean.** Install/update only the approved game-root payload (root `skeeto.dll`, `bin/wininet.dll`, and the menu-opened changelog). Keep staging files out of the game root and do not create settings backups. Keep disposable tests in system temp and remove task-only probes after verification. See the release and structure guides for the exact contracts.
+
 ## Scope and delivery
 
 - Preserve unrelated tracked, untracked, and ignored work. Do not clean, stash, roll back, or overwrite it without authorization. Review, research, and Q&A are read-only by default; an authorized fix includes its necessary wiring, tests, and docs.
 - A reviewed, verified change may be committed and pushed to `dev` without asking again. Honor explicit read-only or no-commit requests. Updating `main`, publishing, and changing formal desktop artifacts require explicit authorization for those steps.
-- Use `src/skeeto/` as the source of truth and root `VERSION.txt` for the version. Do not edit the generated `packages/Skeeto/source/` mirror or commit machine-specific paths. Keep one-off tests in system temp; see the [structure guide](docs/agent-guides/module-performance-and-structure.md) for workspace hygiene.
-
-## Engineering boundaries
-
-- **Keep ownership cohesive.** A feature owns its settings, runtime state, resources, and cleanup; each mutable state has one writer. The host owns startup, engine wiring, dispatch, and shared exit order. Use narrow boundaries; do not grow host business state, split for line count, or add wrappers merely to hide a legitimate shared global.
-- **Preserve behavior unless the task changes it.** Check the real entry, callers, thread, dependencies, and lifetime before editing. A check, fallback, or `__try` must address a reachable failure or contract; do not repeat an upstream guarantee in the same lifetime, or carry it across an invalidation boundary. Check both normal equivalence and safe failure. Do not guess ABI by calling unknown slots.
-- **Keep hot paths bounded.** Paint, FSN, CreateMove, and Event/recv must not block or do unbounded scans, expensive repeated queries, or logging. Event/recv publish light state or bounded queues; workers do not call engine, cvar, command, or entity interfaces. Use existing safe-thread paths and `bus/helpers/skeeto_memread.h`; no direct `VirtualQuery` in hot paths. Measure full same-condition cost before claiming a performance gain.
-- **Respect off and exit.** New active features default off. Reuse existing `Wanted()` gates; off means no dedicated visible, audio, engine, or hot-path work, except necessary bounded cleanup or work still shared by other consumers. Distinguish disable, map change, disconnect, explicit unload, and process exit. Restore only while the target is live on a safe thread; never late-restore engine state at process termination.
-- **Use the released baseline.** Preserve user data and required install/update contracts. Do not keep speculative shims, aliases, or migrations for unpublished iterations. Explain necessary incompatibilities; compatibility is not an excuse to hide regressions or silently discard data. Label local-server-only behavior accurately.
+- Use `src/skeeto/` as the source of truth and root `VERSION.txt` for the version. Do not edit the generated `packages/Skeeto/source/` mirror or commit machine-specific paths.
 
 ## Verify before reporting
 
