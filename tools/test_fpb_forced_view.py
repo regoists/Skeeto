@@ -3,8 +3,8 @@ from pathlib import Path
 import re
 import tempfile
 
-from test_chapstats_pages import ROOT, block
-from test_last_music import compile_run
+from skeeto_test_harness import ROOT, block
+from skeeto_test_harness import compile_run
 
 
 BOUNDARIES = r"""
@@ -14,6 +14,7 @@ BOUNDARIES = r"""
 #include <cstdio>
 #include <cstring>
 #include "view/skeeto_fpb_viewcompat.h"
+
 
 static DWORD g_paintTid=GetCurrentThreadId();
 static std::atomic<int> g_dbgLocalEnt{1}, g_dbgLifeState{0}, g_dbgLocalTeam{2}, g_dbgObsMode{0};
@@ -31,7 +32,7 @@ static bool g_fpbDecorate,g_fpbWorldBody,g_fpbGateOpen,g_fpbStudioHooked,g_freeC
 static void* g_fpbLocalEnt;
 static float g_fpbViewOffset[3];
 static bool g_fpbHaveViewOffset;
-static skeeto_fpb::dynamic::Vec3 g_fpbAirVelocity{};
+static skeeto_fpb::dynamic::Vec3 g_fpbMotionVelocity{};
 
 static int g_offTongueOwner=4,g_offPounceAttacker=8,g_offJockeyAttacker=12;
 static int g_offCarryAttacker=16,g_offPummelAttacker=20,g_offStaggerTimer=24,g_offOrigin=40,g_offViewOffset=52;
@@ -40,7 +41,7 @@ static unsigned char pawn[80]{};
 static float clientTime=10.f;
 static uint64_t viewTick=1000;
 #define GetTickCount64() viewTick
-static bool shoulder=false;
+static bool shoulder=false, cameraReady=true;
 static skeeto_fpb::dynamic::Vec3 cameraEye{0.f,0.f,64.f};
 static bool FpbWanted(){return true;}
 static bool FreeCamSceneReady(){return true;}
@@ -61,12 +62,23 @@ static bool ScriptExtrasLocalOnLadder(){return false;}
 static bool FpbShoulderThirdPerson(){return shoulder;}
 static bool FpbSampleLiveCamera(skeeto_fpb::dynamic::CameraPose& pose){
     pose.eye=cameraEye;
-    return true;
+    return cameraReady;
 }
-static void FpbInstallStudioHook(){g_fpbStudioHooked=true;}
+static bool FpbInstallStudioHook(){return g_fpbStudioHooked=true;}
 static void FpbRemoveStudioHook(){g_fpbStudioHooked=false;}
 static void FpbSetGate(bool enable){g_fpbGateOpen=enable;}
 static void FpbResetTrack(){g_fpbTrack.Reset();++g_fpbCamEpoch;}
+static skeeto_fpb::ProfileStore g_fpbProfiles{};
+using FpbStudioFn=void(__thiscall*)(void*,void*,const void*,float(*)[3][4],float*,float*,const float*,int);
+static int drawCalls=0;
+static bool drewOriginal=false;
+static float (*sourceBones)[3][4];
+static void __fastcall RecordStudio(void*, void*, void*, const void*, float (*bones)[3][4],
+    float*, float*, const float*, int) {
+    ++drawCalls;
+    drewOriginal=bones==sourceBones;
+}
+static FpbStudioFn g_fpbStudioOriginal=reinterpret_cast<FpbStudioFn>(&RecordStudio);
 """
 
 CASES = r"""
@@ -79,6 +91,11 @@ static void CheckBody(){
     assert(g_fpbDecorate && g_fpbGateOpen && g_fpbLocalEnt==pawn);
 }
 int main(){
+    skeeto_fpb::Settings defaults{};
+    assert(defaults.up==3.f && defaults.fallbackEyeHeight==5.f);
+    defaults.up=5.f;
+    skeeto_fpb::Normalize(defaults);
+    assert(defaults.up==5.f); // Keep explicit saved offsets.
     using skeeto_fpb::viewcompat::CanDecorateCamera;
     skeeto_fpb::dynamic::CameraPose view{};
     float modelOrigin[]={10.f,20.f,32.f};
@@ -144,7 +161,7 @@ int main(){
     FpbPaintPump();
     viewTick+=110;
     CheckBody();
-    cameraEye={-20.f,0.f,82.f};
+    cameraEye={-45.f,0.f,82.f};
     CheckNative();
     cameraEye={0.f,0.f,64.f};
     FpbPaintPump();
@@ -153,7 +170,61 @@ int main(){
     const int onGround=1;
     memcpy(pawn+g_offFlags,&onGround,sizeof(onGround));
     cameraEye={0.f,0.f,82.f};
-    CheckNative();
+    CheckBody(); // A near mismatch alone cannot release the FPB gate.
+    cameraEye={0.f,0.f,64.f};
+    CheckBody();
+    const float forwardVelocity[]={250.f,0.f,0.f};
+    memcpy(pawn+g_offAbsVelocity,forwardVelocity,sizeof(forwardVelocity));
+    cameraEye={18.f,0.f,64.f};
+    CheckBody(); // Horizontal prediction persists across the grounded/airborne boundary.
+    cameraEye={18.f,0.f,84.f};
+    CheckBody(); // Ambiguous moving sample is not positive third-person evidence.
+
+    alignas(4) unsigned char raw[0xa0]{}, info[28]{};
+    const uint32_t magic=0x54534449u;
+    const int count=1;
+    memcpy(raw,&magic,sizeof(magic));
+    memcpy(raw+0x9c,&count,sizeof(count));
+    void* rawPtr=raw;
+    void* renderable=pawn+4;
+    memcpy(info,&rawPtr,sizeof(rawPtr));
+    memcpy(info+24,&renderable,sizeof(renderable));
+    g_fpbStudio.raw=raw;
+    g_fpbStudio.count=1;
+    g_fpb.hideHead=true;
+    g_fpb.dynamicAnchor=false;
+    float bones[1][3][4]={{{1,0,0,0},{0,1,0,0},{0,0,1,0}}};
+    sourceBones=bones;
+    const float origin[]={0.f,0.f,0.f};
+    const auto Draw=[&](){
+        drawCalls=0;
+        Hooked_FpbStudio(nullptr,nullptr,nullptr,info,bones,nullptr,nullptr,origin,0);
+    };
+    Draw();
+    assert(drawCalls==0); // Do not flash the untouched local model on an ambiguous jump frame.
+    cameraReady=false;
+    Draw();
+    assert(drawCalls==0); // No valid view: do not draw an unmodified first-person body.
+    cameraReady=true;
+    g_fpbMotionVelocity={};
+    Draw();
+    assert(drawCalls==0); // The camera can advance before the velocity sample changes.
+    g_fpbMotionVelocity={250.f,0.f,0.f};
+    cameraEye={18.f,0.f,64.f};
+    Draw();
+    assert(drawCalls==1 && !drewOriginal);
+    cameraEye={-85.f,0.f,64.f};
+    Draw();
+    assert(drawCalls==1 && drewOriginal); // Clear third-person camera before the next Paint.
+    cameraEye={18.f,0.f,64.f};
+    g_freeCamFlying=true;
+    Draw();
+    assert(drawCalls==1 && drewOriginal);
+    g_freeCamFlying=false;
+    renderable=pawn+8;
+    memcpy(info+24,&renderable,sizeof(renderable));
+    Draw();
+    assert(drawCalls==1 && drewOriginal); // Other actors are untouched.
 }
 """
 
@@ -163,6 +234,7 @@ if __name__ == "__main__":
     if re.search(r"^static bool FpbForcedThirdPerson\(", impl, re.M):
         functions += block(impl, r"^static bool FpbForcedThirdPerson\(") + "\n"
     functions += block(impl, r"^void FpbPaintPump\(") + "\n"
+    functions += block(impl, r"^static void __fastcall Hooked_FpbStudio\([^;]*\) \{") + "\n"
     with tempfile.TemporaryDirectory(prefix="skeeto-fpb-forced-view-") as temp:
         compile_run(BOUNDARIES + functions + CASES, Path(temp))
-    print("PASS first-person body, airborne eye offset, forced control/stagger, FreeCam and shoulder transitions")
+    print("PASS FPB Paint and Studio: prediction mismatch, airborne eye offset, forced control, FreeCam, and shoulder")

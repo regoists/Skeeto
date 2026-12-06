@@ -18,13 +18,8 @@ extern std::atomic_bool g_paintLoading;
 extern std::atomic_bool g_mapEnterGameThreadResetPending;
 extern char g_gameL4d2Dir[];
 extern bool g_optFeedbackWorkshopRecovery;
-extern int g_ptWarmCount;
-extern char g_ptWarmName[][64];
 using PrecacheParticleFn = int(__cdecl*)(const char*);
-using FindParticleFn = int(__thiscall*)(void*, const char*);
 extern PrecacheParticleFn g_precache;
-extern FindParticleFn g_findParticle;
-extern void* g_particleMgr;
 bool BackgroundPtrInModule(const void* p, HMODULE mod);
 
 bool SkeetoFeaturesOn();

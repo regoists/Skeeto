@@ -1,15 +1,16 @@
 """Execute production feedback policy/queues with controlled x86 providers.
 
 This validates attribution and bounded dispatch, not client hitboxes or FPS.
-SKEETO_FEEDBACK_SOURCE optionally selects a pre-change source for a red run.
+SKEETO_FEEDBACK_SOURCE optionally overrides the hit_feedback source; SI health
+and damage-queue production blocks always come from the current core tree.
 """
 from pathlib import Path
 import os
 import re
-import subprocess
 import tempfile
 import unittest
-from test_chapstats_pages import ROOT, block
+from skeeto_test_harness import CORE, CPP17, ROOT, block, compile_cpp, required_match, run_fixture, write_cpp
+from skeeto_core_paths import locate
 
 PRELUDE = r'''
 #define _CRT_SECURE_NO_WARNINGS
@@ -21,6 +22,7 @@ PRELUDE = r'''
 #include <cstring>
 #include "platform/skeeto_style.h"
 #include "clientux/combat/skeeto_damage_events.h"
+#include "clientux/combat/skeeto_damage_events_queue.h"
 static bool g_optSiVisual = false, g_optSiSound = false;
 '''
 
@@ -42,6 +44,22 @@ static bool g_optFf = true, g_optClientInfectedHp = true, g_optClientDmgNum = tr
 static bool hitAllowed = true, airWanted = false;
 static bool HitModeSiAllowed() { return hitAllowed; }
 static bool NeedHealthProxyWork() { return hitAllowed || airWanted; }
+static bool NeedHealthProxyWorkLocal() { return NeedHealthProxyWork(); }
+static bool DamageKillHudNeedsSpecialDamage() { return false; }
+static bool ListenDamageEventsPending() { return false; }
+static void DrainListenDamageEvents() {}
+static void ResetHeadHitRuntime() {}
+static void HitFeedbackClearOverlay() {}
+static bool MatchSiHeadImpact(int, DWORD) { return false; }
+static bool g_optHitHead = false;
+static void AngleVectors(float, float, float* f) { f[0]=1.f; f[1]=f[2]=0.f; }
+static bool EntRead(void* ent, int off, void* out) {
+    if (!ent || !out || off < 0 || off > 0x4000) return false;
+    *(int*)out = *(int*)((unsigned char*)ent + off); return true;
+}
+static bool ListenIsHost() { return false; }
+static unsigned g_listenSourceEpoch = 0, g_listenSources = 0;
+static unsigned ListenDamageSourceBit(ListenDamageSource) { return 0; }
 static bool WorldNoticeAirborneTrackingWanted() { return airWanted; }
 static bool g_optSound = true, g_optIcon = true;
 static bool g_menuVisible = false, g_menuParked = false;
@@ -81,6 +99,7 @@ static bool hunterLunging = false;
 static bool WorldNoticeReadAttackLeap(void*,int zc) { return zc==3 && hunterLunging; }
 static const char* weaponClass = "gun";
 static unsigned classQueries = 0, siHits = 0, ffHits = 0, bars = 0, damages = 0, airSamples = 0;
+void HitFeedbackFf(int,float,float,float) { ++ffHits; }
 static unsigned entityQueries = 0;
 static void* EntGet(int idx) { ++entityQueries; return idx > 0 && idx < 65 ? slots[idx] : nullptr; }
 static bool EntReadable(void* p) { return p != nullptr; }
@@ -136,7 +155,7 @@ static unsigned traceCalls = 0;
 static bool traceOk = true, boundaryInTrace = false;
 static float traceEnd[3]{};
 static void* traceSkip = nullptr;
-static void ClearFeedbackQueuesOnMapBoundary();
+
 static bool EngTraceLine(const float*,const float* end,unsigned mask,void* skip,TraceResultPod* out) {
     ++traceCalls; traceSkip=skip; memcpy(traceEnd,end,sizeof(traceEnd));
     if(boundaryInTrace) { boundaryInTrace=false; ClearFeedbackQueuesOnMapBoundary(); }
@@ -154,7 +173,7 @@ static unsigned overlays = 0, sounds = 0, particles = 0;
 static bool boundaryInParticle = false, enqueueInParticle = false, reenterInParticle = false;
 static int lastOverlayPriority = -1;
 static DWORD lastOverlayMs = 0;
-static void ClearFeedbackQueuesOnMapBoundary();
+
 static void EnqueueFxJob(const struct FxJob&);
 static void PumpGameThreadFeedback();
 static bool StartFeedbackOverlay(const DlcFx* fx,DWORD,DWORD) { ++overlays; lastOverlayPriority=fx->priority; lastOverlayMs=fx->overlayMs; return true; }
@@ -166,6 +185,8 @@ static void ApplyDlcFx(const DlcFx*,bool,float,float,float,DWORD=kOverlayClearMs
 static void DrainHpDropQueue();
 static void DrainDamageEventQueue(bool allowChapterSettle=false);
 static void RunDeferredCiTrace() {}
+static void ClearCiImpactsLocked() { g_pendingCiImpactScan = false; }
+static void HitFeedbackClearDeferredCiImpacts() { g_pendingCiImpactScan = false; }
 static void FlushPendingCommonHit() {}
 static void PumpFeedbackOverlaySequence(DWORD) {}
 static void ClearHitOverlay() { g_overlayClearAt=0; }
@@ -188,7 +209,17 @@ static int g_siStreak = 0, g_feedbackStreakWindowSec = 3;
 static DWORD g_siStreakLastKillAt = 0, g_suppressCommonHitUntil = 0;
 static bool g_haveImpactPos = false;
 static float g_lastImpactPos[3]{};
-static int FeedbackStreakMax(const char*) { return 10; }
+static int FeedbackStreakMax(const DlcStyle*) { return 10; }
+const DlcStyle* DlcFindStyle(const char*) { return nullptr; }
+const char* DlcGetSoundSelected(const char*) { return "follow"; }
+bool DlcResolveForStyle(const DlcStyle*,const char*,bool,bool,int,DlcFx*,bool) { return false; }
+struct FeedbackVoiceStreak { char source[48]{}; int count=0; DWORD lastKillAt=0; };
+static FeedbackVoiceStreak g_siVoiceStreak;
+static bool CfXhairWanted() { return false; }
+static void CfXhairNoteHit() {}
+static bool CfFeedbackWanted() { return false; }
+static int CfFeedbackSiTarget(int ent) { return ent; }
+static void CfFeedbackEnqueue(int,int,int,int,int,int) {}
 static const char* eventWeapon = "";
 static const char* EvStr(void*,const char*) { return eventWeapon; }
 static bool EvBool(void*,const char*) { return false; }
@@ -319,10 +350,10 @@ static bool ExtraCase(int test) {
         ok &= Check(g_localAirHitAt[2]==0,"grounded target clears airborne state");
         siPawn.flags=0; siPawn.zombieClass=5; hunterLunging=false;
         WorldNoticeTrackAirborneEntity(&siPawn,2);
-        ok &= Check(g_localAirHitAt[2]==1000,"Jockey preserves its ground-flag rule");
+        ok &= Check(g_localAirHitAt[2]==0,"Jockey does not use the Hunter hurt snapshot");
     } else if(test==26) {
         hitAllowed=g_optClientInfectedHp=g_optClientDmgNum=g_optFf=false; airWanted=true;
-        g_offZombieClass=offsetof(Entity,zombieClass); siPawn.zombieClass=5;
+        g_offZombieClass=offsetof(Entity,zombieClass); siPawn.zombieClass=3; hunterLunging=true;
         g_lastLocalGunImpactAt=1000; Drop(2,90); DrainHpDropQueue();
         ok &= Check(g_localAirHitAt[2]==1000 && bars==0 && damages==0 && siHits==0,"world tracking uses attributed HP without enabling feedback or bars");
     } else if(test==27) {
@@ -506,58 +537,69 @@ class FeedbackDispatch(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         source_path = Path(os.environ.get('SKEETO_FEEDBACK_SOURCE',
-                                         ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp'))
+                                         locate('skeeto_hit_feedback.cpp')))
         source = source_path.read_text(encoding='utf-8-sig')
-        extracted = re.search(r'^static [^;\n]+\bg_inFxPump\s*=\s*false;', source, re.M).group() + '\n'
+        si_health = locate('skeeto_si_health.cpp').read_text(encoding='utf-8-sig')
+        damage_queue = locate('skeeto_damage_events_queue.cpp').read_text(encoding='utf-8-sig')
+        runtime = locate('skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
+        extracted = required_match(source, r'^static [^;\n]+\bg_inFxPump\s*=\s*false;', label=source_path) + '\n'
         extracted += block(source, r'^static void AssembleSiFx\(') + '\n'
-        cls.queues = 'struct HpAimCache {' in source
-        if cls.queues:
-            hud = (ROOT / 'src/skeeto/core/skeeto_hud.cpp').read_text(encoding='utf-8-sig')
-            extracted += block(hud, r'^void WorldNoticeTrackAirborneEntity\(') + '\n'
-            style = (ROOT / 'src/skeeto/core/skeeto_style.cpp').read_text(encoding='utf-8-sig')
-            extracted += block(style, r'^const char\* DlcPickSound\(') + '\n'
-            section = source[source.index('struct HpAimCache {'):source.index('static bool HookHealthProp(')]
-            extracted += section
-            section = source[source.index('enum { kFxJobMax'):source.index('// Game-thread pump: CI TraceRay')]
-            # g_inFxPump was already extracted for the legacy red test.
-            section = re.sub(r'^static thread_local bool g_inFxPump = false;\n?', '', section, flags=re.M)
-            extracted += section
-            for pattern in [r'^static void AngleVectors\([^\n]+\) \{', r'^static void LocalPlayMarkLocalSi\([^\n]+\) \{',
-                            r'^static bool HpAimHitConfirm\(',
-                            r'^static void OnSiHealthDecreased\([^\n]+\) \{',
-                            r'^static void DrainHpDropQueue\(\) \{',
-                            r'^static bool DamageEventReadTeam\([^\n]+\) \{',
-                            r'^static void DrainDamageEventQueue\(bool allowChapterSettle\) \{',
-                            r'^struct FeedbackMeleeSample \{']:
-                extracted += block(source, pattern) + (';\n' if 'struct ' in pattern else '\n')
-            extracted += 'static FeedbackMeleeSample g_feedbackMeleeSample;\n'
-            for pattern in [r'^static void Sample\(\) \{', r'^static void ApplyDlcFx\([^;]+?\) \{',
-                            r'^static void PumpGameThreadFeedback\(\) \{']:
-                extracted += block(source, pattern) + '\n'
-            for name in ['IsMeleeWeaponName', 'WeaponIsMelee', 'EventWeaponIsMelee',
-                         'FeedbackAdvanceStreak', 'FeedbackSiHit', 'FeedbackSiKill']:
-                extracted += block(source, r'^static (?:void|bool) '+name+r'\([^;]+?\) \{') + '\n'
-        cls.temp = tempfile.TemporaryDirectory(prefix='skeeto-feedback-')
-        out = Path(cls.temp.name); cpp = out / 'test.cpp'
-        cpp.write_text(PRELUDE + (PROVIDERS if cls.queues else '') + extracted
-                       + ('#define TEST_QUEUES\nstatic bool Check(bool,const char*);\n' + QUEUE_CASES if cls.queues else '')
-                       + CASES, encoding='utf-8')
-        vswhere = Path(os.environ['ProgramFiles(x86)']) / 'Microsoft Visual Studio/Installer/vswhere.exe'
-        vs = subprocess.check_output([str(vswhere), '-latest', '-products', '*', '-requires',
-                                      'Microsoft.VisualStudio.Component.VC.Tools.x86.x64',
-                                      '-property', 'installationPath'], text=True).strip()
-        cls.exe = out / 'test.exe'; bat = out / 'compile.bat'
-        bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
-                       f'cl /nologo /EHsc /std:c++17 /utf-8 /W3 /I"{ROOT / "src/skeeto/core"}" '
-                       f'/Fe"{cls.exe}" /Fo"{out / "test.obj"}" "{cpp}"\nexit /b %errorlevel%\n', encoding='utf-8')
-        result = subprocess.run(['cmd', '/c', str(bat)], capture_output=True, text=True, errors='replace')
-        if result.returncode: raise RuntimeError(result.stdout + result.stderr)
-
-    @classmethod
-    def tearDownClass(cls): cls.temp.cleanup()
+        world_notice = locate('skeeto_world_notice.cpp').read_text(encoding='utf-8-sig')
+        extracted += block(world_notice, r'^void WorldNoticeTrackAirborneEntity\(') + '\n'
+        style = locate('skeeto_style.cpp').read_text(encoding='utf-8-sig')
+        extracted += block(style, r'^const char\* DlcPickSound\(') + '\n'
+        extracted += 'static CRITICAL_SECTION g_fxHpCs;\nstatic bool g_fxHpCsInit = false;\n'
+        extracted += block(runtime, r'^bool FeedbackLocalSurvivorActive\(\)') + '\n'
+        extracted += block(runtime, r'^void FxHpCsEnsure\(\)') + '\n'
+        extracted += 'std::atomic<unsigned> g_feedbackQueueEpoch{0};\n'
+        extracted += si_health[si_health.index('struct HpAimCache {'):si_health.index('static DWORD g_hitDetectEnableAt = 0;')]
+        extracted += si_health[si_health.index('enum { kHpDropMax'):si_health.index('bool SiHealthHookRecvTable(')]
+        extracted += damage_queue[damage_queue.index('struct DamageEventRecord {'):damage_queue.index('static void PushDamageEvent(')]
+        section = source[source.index('enum { kFxJobMax'):source.index('// Game-thread pump: CI TraceRay')]
+        section = re.sub(r'^static thread_local bool g_inFxPump = false;\n?', '', section, flags=re.M)
+        extracted += section
+        extracted += block(source, r'^void HitFeedbackPaintPump\(\)') + '\n'
+        extracted += block(si_health, r'^static void LocalPlayMarkLocalSi\([^;]+?\) \{') + '\n'
+        for pattern in [r'^static bool HpAimHitConfirm\(',
+                        r'^static void OnSiHealthDecreased\([^;]+?\) \{',
+                        r'^void DrainHpDropQueue\(\) \{',
+                        r'^struct FeedbackMeleeSample \{']:
+            extracted += block(si_health, pattern) + (';\n' if 'struct ' in pattern else '\n')
+        extracted += 'static FeedbackMeleeSample g_feedbackMeleeSample;\n'
+        extracted += block(si_health, r'^void SiHealthSampleMeleeWindow\(\)') + '\n'
+        for pattern in [r'^static void PushDamageEvent\(',
+                        r'^bool ListenDamageSourceAvailable\(',
+                        r'^void EnqueueDamageEvent\(',
+                        r'^static bool DamageEventReadTeam\(',
+                        r'^void DrainDamageEventQueue\(']:
+            extracted += block(damage_queue, pattern) + '\n'
+        extracted += block(source, r'^static void ApplyDlcFx\([^;]+?\) \{') + '\n'
+        for pattern in [r'^static bool IsMeleeWeaponName\(', r'^static bool WeaponIsMelee\(',
+                        r'^bool EventWeaponIsMelee\(',
+                        r'^static void FeedbackAdvanceStreak\([^;]+?\) \{',
+                        r'^static bool FeedbackResolveKill\([^;]+?\) \{',
+                        r'^static void FeedbackSiKill\([^;]+?\) \{',
+                        r'^void HitFeedbackSiHit\(']:
+            extracted += block(source, pattern) + '\n'
+        extracted = extracted.replace(
+            'DWORD defaultOverlayMs = kOverlayClearMs, bool isKill = false, bool overlayAndSound = true',
+            'DWORD defaultOverlayMs, bool isKill, bool overlayAndSound')
+        temp = tempfile.TemporaryDirectory(prefix='skeeto-feedback-')
+        cls.addClassCleanup(temp.cleanup)
+        out = Path(temp.name)
+        aliases = ('#define Sample SiHealthSampleMeleeWindow\n'
+                   '#define PumpGameThreadFeedback HitFeedbackPaintPump\n'
+                   '#define ClearFeedbackQueuesOnMapBoundary HitFeedbackClearOnMapBoundary\n'
+                   '#include "clientux/combat/skeeto_hit_feedback.h"\n'
+                   'static void FeedbackSiHit(float x,float y,float z){HitFeedbackSiHit(x,y,z,0,-1);}\n')
+        cpp = write_cpp(out / 'test.cpp', PRELUDE + aliases + PROVIDERS + extracted
+                        + '#define TEST_QUEUES\nstatic bool Check(bool,const char*);\n'
+                        + QUEUE_CASES + CASES)
+        cls.exe = out / 'test.exe'
+        compile_cpp([cpp], cls.exe, flags=(*CPP17, '/W3'), includes=[CORE])
 
     def case(self, n):
-        result = subprocess.run([str(self.exe), str(n)], capture_output=True, text=True)
+        result = run_fixture(self.exe, n)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_ci_sound_pool_with_si_visuals(self): self.case(0)
@@ -566,25 +608,52 @@ class FeedbackDispatch(unittest.TestCase):
     def test_execution_permission_is_thread_local(self): self.case(3)
 
     def test_dispatch_and_attribution_boundaries(self):
-        if not self.queues: self.skipTest('pre-change source lacks the current attribution API')
-        for n in range(4, 53):
-            with self.subTest(case=n): self.case(n)
+        branches = re.findall(r'^    (?:} else )?if\(([^)]*)\)', QUEUE_CASES, re.M)
+        ids = sorted(map(int, re.findall(r'\btest\s*==\s*(\d+)', ' '.join(branches))))
+        self.assertEqual(ids, list(range(4, 53)), 'attribution fixture coverage changed')
+        for n in ids:
+            with self.subTest(case=n):
+                self.case(n)
 
     def test_disproven_event_and_boomer_paths_are_removed(self):
-        source = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
-        for event in ['player_hurt', 'infected_hurt', 'weapon_fire', 'weapon_fire_on_empty']:
-            self.assertNotIn(f'AddOne("{event}")', source)
-            self.assertNotIn(f'!strcmp(n, "{event}")', source)
-        for name in ['OnHurt(', 'WitchFxOnHurt(', 'StaggerHudOnPlayerHurt(',
-                     'TankRockNoticeOnPlayerHurt(', 'ClientUxOnLocalThrowableFire(',
-                     'ClientUxOnWeaponFireEmptyMag(', 'g_throwLockPulse', 'SiHpBarLocalImpactNear(']:
-            self.assertNotIn(name, source)
-        for name in ['HpGunHitConfirm(', 'HpGunTraceCache', 'g_localGunImpact']:
-            self.assertNotIn(name, source)
-        self.assertNotIn('OnSurvivorHealthDecreased', source,
-                         'the old inferred friendly-fire consumer must stay removed')
+        # Listener registration moved out of client-runtime into game-events
+        # during the core split. Scan every production TU that can register an
+        # event, otherwise a regression added to the real file goes unnoticed.
+        sources = {p: p.read_text(encoding='utf-8-sig')
+                   for p in (ROOT / 'src/skeeto/core').rglob('*')
+                   if p.suffix in ('.cpp', '.h', '.inl')}
+        game_events = locate('skeeto_game_events.cpp')
+        self.assert_registration_policy(game_events, sources)
+
+    def assert_registration_policy(self, game_events, sources):
+        self.assertIn(game_events, sources)
+        for path, source in sources.items():
+            for event in ['weapon_fire', 'weapon_fire_on_empty']:
+                for pattern in [f'AddOne("{event}")', f'GameEventsAddListener("{event}")',
+                                f'add(g_events, &g_pod, "{event}"',
+                                f'add(g_events, &g_listenDamagePod, "{event}"',
+                                f'!strcmp(n, "{event}")']:
+                    self.assertNotIn(pattern, source, f'{path}: {pattern}')
+            # player_hurt / infected_hurt are legal ONLY as SERVER listen-damage
+            # listeners on g_listenDamagePod (local-server authoritative diff).
+            # Registering them as client feedback listeners is the regression.
+            for event in ['player_hurt', 'infected_hurt']:
+                for pattern in [f'AddOne("{event}")', f'GameEventsAddListener("{event}")',
+                                f'add(g_events, &g_pod, "{event}"']:
+                    self.assertNotIn(pattern, source, f'{path}: {pattern}')
+            for name in ['OnHurt(', 'WitchFxOnHurt(', 'StaggerHudOnPlayerHurt(',
+                         'TankRockNoticeOnPlayerHurt(', 'ClientUxOnLocalThrowableFire(',
+                         'ClientUxOnWeaponFireEmptyMag(', 'g_throwLockPulse', 'SiHpBarLocalImpactNear(',
+                         'HpGunHitConfirm(', 'HpGunTraceCache', 'g_localGunImpact',
+                         'OnSurvivorHealthDecreased']:
+                self.assertNotIn(name, source, f'{path}: {name}')
+        ge = sources[game_events]
+        self.assertIn('add(g_events, &g_listenDamagePod, "player_hurt", true)', ge)
+        self.assertIn('add(g_events, &g_listenDamagePod, "infected_hurt", true)', ge)
+        self.assertIn('GameEventsAddListener("player_hurt_concise")', ge)
+        si_health = locate('skeeto_si_health.cpp').read_text(encoding='utf-8-sig')
         for name in ['HpAimHitConfirm', 'OnSiHealthDecreased', 'DrainHpDropQueue']:
-            implementation = block(source, r'^static (?:void|bool) '+name+r'\([^;]*?\) \{')
+            implementation = block(si_health, r'^(?:static )?(?:void|bool) '+name+r'\([^;]*?\) \{')
             self.assertNotIn('EngTrace', implementation)
 
 

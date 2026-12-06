@@ -45,6 +45,9 @@
 #include "clientux/listen/skeeto_listen_director.h"
 #include "menu/pages/skeeto_combat_visual_menu.h"
 #include "menu/pages/skeeto_xhair_menu.h"
+#include "menu/pages/skeeto_cf_xhair_menu.h"
+#include "menu/pages/skeeto_feedback_picker.h"
+#include "menu/pages/skeeto_cf_feedback_menu.h"
 #include "menu/pages/skeeto_custom_hud_hub_menu.h"
 #include "menu/pages/skeeto_fastload_menu.h"
 #include "menu/pages/skeeto_navigation_menu.h"
@@ -149,6 +152,9 @@ static void MenuAdjustCurrentPage(int dir) {
 	if (InteractScanMenuAdjust(dir)) return;
 	if (SupplyScanMenuAdjust(dir)) return;
 	if (XhairMenuAdjust(dir)) return;
+	if (CfXhairMenuAdjust(dir)) return;
+	if (CfFeedbackMenuAdjust(dir)) return;
+	if (FeedbackPickerAdjust(dir)) return;
 	if (MenuShellStyleAdjust(dir)) return;
 	if (OverlayHudHubMenuAdjust(dir)) return;
 	if (ElimHudMenuAdjust(dir)) return;
@@ -454,6 +460,38 @@ void MenuToggle() {
 	MenuShow(true);
 }
 
+// 控制台命令专用：打开菜单并直接跳到指定页面；若已停留在该页则再触发一次即关闭。
+// 打开条件与 MenuToggle 一致，返回栈清空，使 0/Esc 走默认回根页/关闭逻辑。
+void MenuOpenPage(int target) {
+	g_menuChoiceDigit = 0;
+	MenuDiscoveryCancelInput();
+	g_menuCmdStamp = GetTickCount();
+	if (g_menuVisible && g_menuPage == target) {
+		MenuReturnReset();
+		g_menuVisible = false;
+		g_menuIgnoreOpenUntil = GetTickCount() + 300;
+		Log("necola-dlc menu close page=%d", g_menuPage);
+		if (g_engine && EngInGame())
+			EngClientCmd("play buttons/button11");
+		MenuShow(false);
+		return;
+	}
+	if (!g_engine || (!(EngConnected() && EngInGame())
+		&& !g_mainUiInputReady.load(std::memory_order_acquire))) return;
+	if (!SkeetoFeaturesOn()) return;
+	if (GetTickCount() < g_menuIgnoreOpenUntil) return;
+	MenuReturnReset();
+	g_menuVisible = true;
+	g_menuPage = target;
+	g_menuSub = 0;
+	g_menuPagePrev = -1;
+	g_menuIgnoreOpenUntil = GetTickCount() + 200;
+	MenuMarkDirty();
+	Log("necola-dlc menu open page=%d", target);
+	EngClientCmd("play buttons/button14");
+	MenuShow(true);
+}
+
 static void MenuProcessKeyImpl(int digit) {
 	if (!g_menuVisible) return;
 	MenuSubSync();
@@ -503,6 +541,9 @@ static void MenuProcessKeyImpl(int digit) {
 	if (NativeUiPagesMenuKey(digit)) return;
 	if (MenuShellRootKey(digit)) return;
 	if (XhairMenuKey(digit)) return;
+	if (CfXhairMenuKey(digit)) return;
+	if (CfFeedbackMenuKey(digit)) return;
+	if (g_menuPage == kMenuPageFeedbackPicker) { FeedbackPickerDigit(digit); return; }
 	if (MenuShellStyleKey(digit)) return;
 	if (MapProgressHudMenuKey(digit)) return;
 	if (ItemHudMenuKey(digit)) return;
@@ -893,7 +934,8 @@ void MenuPollPaintKeys() {
 	if (MenuKeyEdge(VK_SUBTRACT, &pSub) && !vmHeld) MenuOnVk(VK_SUBTRACT);
 	if (MenuKeyEdge(VK_ADD, &pAdd) && !vmHeld) MenuOnVk(VK_ADD);
 	// </> 翻页：仅多子页页生效。HUD 编辑页方向键留给挪 HUD。
-	if (MenuPageSubCount(g_menuPage) > 1) {
+	// 自由组合页方向键单独用于切换角色/翻素材页，不在此通用路径处理。
+	if (g_menuPage != kMenuPageFeedbackPicker && MenuPageSubCount(g_menuPage) > 1) {
 		if (MenuKeyEdge(VK_LEFT, &pLeft))  MenuSubTurn(-1);
 		if (MenuKeyEdge(VK_RIGHT, &pRight)) MenuSubTurn(+1);
 	} else {
@@ -903,6 +945,14 @@ void MenuPollPaintKeys() {
 	for (int d = 0; d < 10; ++d) {
 		if (MenuKeyEdge('0' + d, &pDigit[d])) MenuOnVk((DWORD)('0' + d));
 		if (MenuKeyEdge(VK_NUMPAD0 + d, &pNum[d])) MenuOnVk((DWORD)(VK_NUMPAD0 + d));
+	}
+	// 自由组合页的非数字键：方向键/F/C/V/T/I/O。
+	if (g_menuPage == kMenuPageFeedbackPicker) {
+		static bool pPicker[10]{};
+		const int pickerVk[10] = {VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, 'F', 'C', 'V', 'T', 'I', 'O'};
+		for (int k = 0; k < _countof(pickerVk); ++k)
+			if (MenuKeyEdge(pickerVk[k], &pPicker[k]))
+				FeedbackPickerKey(pickerVk[k]);
 	}
 }
 

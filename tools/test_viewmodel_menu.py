@@ -1,12 +1,12 @@
 """Compile and execute the real viewmodel descriptor table and digit lookup."""
 from pathlib import Path
-import os
+from skeeto_test_harness import CPP17, CORE, compile_cpp, write_cpp
 import re
 import subprocess
 import tempfile
 import unittest
 import sys
-from test_chapstats_pages import block
+from skeeto_test_harness import block
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -213,18 +213,12 @@ class ViewmodelMenu(unittest.TestCase):
         for name, owner in (('MenuSubSync', bus), ('MenuSubTurn', menu_input)):
             chunks.append(block(owner,rf"^(?:static )?[^;\n]*\b{name}\([^;]*?\)\s*\{{"))
         chunks.append(FIXTURES)
-        cls.temp=tempfile.TemporaryDirectory(prefix="skeeto-viewmodel-menu-")
-        folder=cls.temp.name
-        if folder:
-            out=Path(folder);cpp=out/"test.cpp";cpp.write_text('\n'.join(chunks),encoding="utf-8")
-            vswhere=Path(os.environ["ProgramFiles(x86)"])/"Microsoft Visual Studio/Installer/vswhere.exe"
-            vs=subprocess.check_output([str(vswhere),"-latest","-products","*","-requires","Microsoft.VisualStudio.Component.VC.Tools.x86.x64","-property","installationPath"],text=True).strip()
-            exe=out/"test.exe";bat=out/"compile.bat"
-            registry = locate("skeeto_settings_registry.cpp")
-            bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /EHsc /std:c++17 /utf-8 /W4 /I"{ROOT / "src/skeeto/core"}" /Fo"{out}\\\\" /Fe"{exe}" "{cpp}" "{registry}"\nexit /b %errorlevel%\n',encoding="utf-8")
-            result=subprocess.run(["cmd","/c",str(bat)],cwd=out,capture_output=True,text=True,errors="replace")
-            if result.returncode:raise RuntimeError(result.stdout+result.stderr)
-            cls.exe=exe
+        cls.temp = tempfile.TemporaryDirectory(prefix="skeeto-viewmodel-menu-")
+        out = Path(cls.temp.name)
+        cpp = write_cpp(out / "test.cpp", "\n".join(chunks))
+        cls.exe = out / "test.exe"
+        compile_cpp([cpp, locate("skeeto_settings_registry.cpp")], cls.exe,
+                    flags=(*CPP17, "/W4"), includes=[CORE])
 
     @classmethod
     def tearDownClass(cls):cls.temp.cleanup()

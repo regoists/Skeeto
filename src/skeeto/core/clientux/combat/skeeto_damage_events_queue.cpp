@@ -1,8 +1,10 @@
 #include "clientux/combat/skeeto_damage_events_queue.h"
+#include "clientux/combat/skeeto_cf_feedback_runtime.h"
 #include "clientux/combat/skeeto_damage_events_queue_bus_externs.h"
 #include "clientux/combat/skeeto_damage_events.h"
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
+#include "view/skeeto_cf_xhair.h"
 #include "clientux/combat/skeeto_client_dmg_num.h"
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
@@ -38,6 +40,7 @@ struct ListenDamageEvent {
     int hitgroup = 0;
     bool infected = false;
     bool spawn = false;
+    bool burn = false;
 };
 static DamageEventRecord g_damageEvents[kDamageEventQueueMax]{};
 int g_damageEventCount = 0;
@@ -90,7 +93,7 @@ bool ListenDamageWanted() {
     return ListenIsHost() && SkeetoFeaturesOn() && !g_optPauseSampling
         && (HitModeCiAllowed() || HitModeSiAllowed() || g_optClientDmgNum
             || DamageKillHudNeedsCommonImpact() || DamageKillHudNeedsSpecialDamage()
-            || BossDmgBoardListenWanted());
+            || BossDmgBoardListenWanted() || CfFeedbackWanted());
 }
 
 void EnqueueListenDamageEvent(void* ev, bool infected) {
@@ -104,6 +107,7 @@ void EnqueueListenDamageEvent(void* ev, bool infected) {
     r.infected = infected;
     r.hp = infected ? -1 : EvInt(ev, "health", -1);
     r.hitgroup = EvInt(ev, "hitgroup", 0);
+    if (CfFeedbackWanted()) r.burn = (EvInt(ev, "type", 0) & (1 << 3)) != 0; // DMG_BURN
     PushListenDamage(r);
 }
 
@@ -177,9 +181,10 @@ static void ApplyListenDamage(const ListenDamageEvent& event, int local, DWORD n
     int damage = event.damage;
     int health = event.hp;
     bool tank = false;
+    int zombieClass = 0;
     if (!event.infected) {
         PlayerInfo info{};
-        int team = 0, zombieClass = 0;
+        int team = 0;
         if (!EntRead(target, g_offTeam, &team) || team != 3
             || !EngPlayerInfo(index, &info) || info.userid != event.victim) return;
         tank = EntRead(target, g_offZombieClass, &zombieClass) && zombieClass == 8;
@@ -200,6 +205,17 @@ static void ApplyListenDamage(const ListenDamageEvent& event, int local, DWORD n
         BossDmgBoardListenDamage(true, event.victim, attacker, event.attackerUserId, damage);
     if (!localHit || !FeedbackLocalSurvivorActive()) return;
     const char* name = event.infected ? EntNetClassName(index) : nullptr;
+    if (event.hitgroup > 0 && CfXhairWanted()
+        && (event.infected ? IsCommonInfectedClass(name) : zombieClass >= 1 && zombieClass <= 8 && zombieClass != 7))
+        CfXhairNoteHit();
+    if (CfFeedbackWanted()) {
+        // Common score is driven by the replicated kill total, not hurt events.
+        if (event.infected && IsWitchClass(name)) {
+            CfFeedbackEnqueue(3, CfFeedbackWitchTarget(index), damage, 1, event.burn, 2);
+        } else if (!event.infected && (tank || (zombieClass >= 1 && zombieClass <= 6))) {
+            CfFeedbackEnqueue(3, CfFeedbackSiTarget(index), damage, 1, event.burn, tank ? 1 : zombieClass + 2);
+        }
+    }
     float origin[3]{};
     const int offset = event.infected && g_offOriginCommon >= 0 ? g_offOriginCommon : g_offOrigin;
     const bool haveOrigin = EntReadBlock(target, offset, origin, sizeof(origin))

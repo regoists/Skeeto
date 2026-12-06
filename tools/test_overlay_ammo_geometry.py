@@ -2,17 +2,16 @@
 
 This verifies placement and rotation, not the appearance of the game window.
 """
-import os
 import sys
-import subprocess
 import tempfile
 from pathlib import Path
+from skeeto_test_harness import CPP17, CORE, compile_cpp, write_cpp, check_fixture
 
-from test_chapstats_pages import ROOT, block
+from skeeto_test_harness import ROOT, block
 
 sys.path.insert(0, str(ROOT / "tools"))
-from skeeto_core_paths import locate, msvc_core_include_args
-from test_last_music import compile_run
+from skeeto_core_paths import locate
+from skeeto_test_harness import compile_run
 
 
 def run():
@@ -80,23 +79,12 @@ int main(){
  std::printf("PASS: %d four-direction geometry cases and 9 gating/preview cases\n",cases);
 }
 '''
-    vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
-    vs = subprocess.check_output(
-        [str(vswhere), "-latest", "-products", "*", "-requires",
-         "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"],
-        text=True,
-    ).strip()
     with tempfile.TemporaryDirectory(prefix="skeeto-ammo-geometry-") as temp:
         folder = Path(temp)
-        (folder / "fixture.cpp").write_text(source, encoding="utf-8")
-        (folder / "run.bat").write_text(
-            f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
-            'if errorlevel 1 exit /b 1\n'
-            'cl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX fixture.cpp /Fe:fixture.exe\n'
-            'if errorlevel 1 exit /b 1\nfixture.exe\nexit /b %errorlevel%\n',
-            encoding="utf-8",
-        )
-        subprocess.run(["cmd", "/c", "run.bat"], cwd=folder, check=True)
+        cpp = write_cpp(folder / "fixture.cpp", source)
+        exe = folder / "fixture.exe"
+        compile_cpp([cpp], exe, flags=(*CPP17, "/W4", "/WX"))
+        check_fixture(exe)
 
     ammo_settings = locate("skeeto_ammo_map_hud_settings.cpp").read_text(encoding="utf-8-sig")
     migrate_source = r'''
@@ -207,23 +195,13 @@ int main(){
  std::puts("PASS: overlay defaults, explicit settings, legacy anchor, bounds and 20-key round trip");
 }
 '''
-    vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
-    vs = subprocess.check_output(
-        [str(vswhere), "-latest", "-products", "*", "-requires",
-         "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"],
-        text=True,
-    ).strip()
     with tempfile.TemporaryDirectory(prefix="skeeto-ammo-migration-") as temp:
         folder = Path(temp)
-        (folder / "fixture.cpp").write_text(migrate_source, encoding="utf-8")
-        (folder / "run.bat").write_text(
-            f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
-            'if errorlevel 1 exit /b 1\n'
-            f'cl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX /D_CRT_SECURE_NO_WARNINGS {msvc_core_include_args()} fixture.cpp "{locate("skeeto_overlay_hud_settings.cpp")}" "{locate("skeeto_settings_registry.cpp")}" /Fe:fixture.exe\n'
-            'if errorlevel 1 exit /b 1\nfixture.exe\nexit /b %errorlevel%\n',
-            encoding="utf-8",
-        )
-        subprocess.run(["cmd", "/c", "run.bat"], cwd=folder, check=True)
+        cpp = write_cpp(folder / "fixture.cpp", migrate_source)
+        exe = folder / "fixture.exe"
+        compile_cpp([cpp, locate("skeeto_overlay_hud_settings.cpp"), locate("skeeto_settings_registry.cpp")],
+                    exe, flags=(*CPP17, "/W4", "/WX", "/D_CRT_SECURE_NO_WARNINGS"), includes=[CORE])
+        check_fixture(exe)
 
 
 def verify_bitmap_rendering():

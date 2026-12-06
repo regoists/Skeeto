@@ -3,8 +3,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from test_last_music import compile_run
-from test_chapstats_pages import block
+from skeeto_test_harness import compile_run
+from skeeto_test_harness import block
 from skeeto_core_paths import locate
 
 

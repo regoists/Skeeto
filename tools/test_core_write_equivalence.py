@@ -7,16 +7,17 @@ Failure injection and built-core startup are in test_core_failure_paths.py.
 All compiled fixtures and test objects live in temporary storage.
 """
 from pathlib import Path
-import os
+from skeeto_test_harness import CORE, CPP17, compile_cpp, write_cpp, check_fixture
 import subprocess
 import tempfile
 
-from test_chapstats_pages import block
+from skeeto_test_harness import block
+from skeeto_core_paths import locate
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = "69ccf3684789f0f39a4fa782b6b9fa459c7a73d3"
 BASELINE_SOURCE = "src/skeeto/core/skeeto_proxy.cpp"
-SOURCE = "src/skeeto/core/skeeto_client_runtime.cpp"
+SOURCE = "skeeto_client_runtime.cpp"
 NAMES = ("CvarPokePair", "ListenPokeFloat", "CvarPokeFloatValue")
 
 FIXTURE = r'''
@@ -102,25 +103,24 @@ def function(source, name):
 
 
 def main():
-    current = (ROOT / SOURCE).read_text(encoding="utf-8-sig")
+    runtime = locate(SOURCE).read_text(encoding="utf-8-sig")
+    helper = locate("skeeto_engine_helpers.cpp").read_text(encoding="utf-8-sig")
     baseline = subprocess.check_output(["git", "show", f"{BASELINE}:{BASELINE_SOURCE}"], cwd=ROOT).decode("utf-8-sig")
-    common = "\n".join(function(current, n) for n in ("PtrCommitted", "CvarParent", "CvarPickValueLayout"))
+    def current(n):
+        return function(runtime if n == "PtrCommitted" else helper, n)
+    common = "\n".join(current(n) for n in ("PtrCommitted", "CvarParent", "CvarPickValueLayout"))
     # Differences here would need their own equivalence evidence.
     baseline_common = "\n".join(function(baseline, n) for n in ("PtrCommitted", "CvarParent", "CvarPickValueLayout"))
     assert common == baseline_common.replace("static void* CvarParent(", "void* CvarParent(")
     fixture = FIXTURE.replace("COMMON", common).replace("BEFORE", "\n".join(function(baseline, n) for n in NAMES))
-    fixture = fixture.replace("AFTER", "\n".join(function(current, n) for n in NAMES))
-    vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
-    vs = Path(subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires",
-              "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"], text=True).strip())
+    fixture = fixture.replace("AFTER", "\n".join(function(helper, n) for n in NAMES))
     with tempfile.TemporaryDirectory(prefix="skeeto-write-equivalence-") as temporary:
         folder = Path(temporary)
-        (folder / "equivalence.cpp").write_text(fixture, encoding="utf-8")
-        (folder / "compile.bat").write_text(
-            f'@echo off\ncall "{vs / "VC/Auxiliary/Build/vcvarsall.bat"}" x86 >nul\n'
-            f'cl /nologo /MT /O2 /EHsc /std:c++17 /utf-8 /I "{ROOT / "src/skeeto/core"}" equivalence.cpp /Fe:equivalence.exe\n', encoding="utf-8")
-        subprocess.run(["cmd", "/d", "/c", str(folder / "compile.bat")], cwd=folder, check=True)
-        subprocess.run([str(folder / "equivalence.exe")], cwd=folder, check=True, timeout=30)
+        cpp = write_cpp(folder / "equivalence.cpp", fixture)
+        exe = folder / "equivalence.exe"
+        compile_cpp([cpp], exe, flags=("/MT", "/O2", *CPP17), includes=[CORE])
+        check_fixture(exe, timeout=30)
+
     print(f"baseline {BASELINE}: normal write behavior equivalent within the fixture contract")
 
 

@@ -3,8 +3,9 @@ from pathlib import Path
 import tempfile
 import shutil
 from html.parser import HTMLParser
-from test_last_music import compile_run
-from test_chapstats_pages import ROOT
+from skeeto_test_harness import compile_run
+from skeeto_test_harness import ROOT
+from skeeto_core_paths import locate
 
 
 class Document(HTMLParser):
@@ -31,14 +32,14 @@ class Document(HTMLParser):
 
 
 def main(export_preview=False):
-    report_source = (ROOT / 'src/skeeto/core/skeeto_mainui_report.h').read_text(encoding='utf-8-sig')
+    report_source = locate('skeeto_mainui_report.h').read_text(encoding='utf-8-sig')
     local_match = report_source.split('static int MainUiReportLocalMate(', 1)[1].split('static int MainUiReportMvpMate(', 1)[0]
     assert 'b.mates[m].local' in local_match, 'local squad identity must use the captured player identity, not the display name'
-    proxy_source = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
-    capture_start = proxy_source.rfind('static void MainUiHubCaptureLive(int result)')
-    capture = proxy_source[capture_start:].split('static bool ChapStatsScoreHudCaptureWanted(', 1)[0]
+    capture_source = locate('skeeto_mainui_battle_capture.cpp').read_text(encoding='utf-8-sig')
+    capture_start = capture_source.index('void MainUiHubCaptureLive(int result)')
+    capture = capture_source[capture_start:]
     assert 'if(g_localUserId<=0)return;' in capture, 'battle capture must skip when the local userid is unknown'
-    hub = (ROOT / 'src/skeeto/core/skeeto_mainui_hub.h').read_text(encoding='utf-8-sig')
+    hub = locate('skeeto_mainui_hub.cpp').read_text(encoding='utf-8-sig')
     timing = hub.split(' // Retire timing once on disable;')[1].split(' if(!show)return;')[0]
     timing = timing[timing.index('\n'):]
     source = '''

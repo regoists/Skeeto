@@ -1,5 +1,6 @@
 """Exercise production RecvProxy queue and patch ownership in an MSVC x86 fixture."""
 from pathlib import Path
+from skeeto_test_harness import CPP17, compile_cpp, write_cpp, check_fixture
 import os, subprocess, sys, tempfile
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -16,7 +17,7 @@ def main():
     si_source=locate("skeeto_si_presence_hud.cpp").read_text(encoding="utf-8")
     resource_path=locate("skeeto_player_resource.h").as_posix()
     resource=locate("skeeto_player_resource.cpp").read_text(encoding="utf-8")
-    globals=source[source.index("struct ThrowNoticeProp {"):source.index("void ThrowNoticeHudClear()")]
+    globals=source[source.index("struct ThrowNoticeProp {"):source.index("bool g_optCfThrowVoice = false;")]
     fixture=r'''#define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <atomic>
@@ -280,10 +281,10 @@ int main(){
     std::puts("PASS notice lifecycle: single baseline, passive late laser, bounded flood, close, stale disconnected SI and recount");
 }
 '''
-    vswhere=Path(os.environ["ProgramFiles(x86)"])/"Microsoft Visual Studio/Installer/vswhere.exe"
-    vs=subprocess.check_output([str(vswhere),"-latest","-products","*","-requires","Microsoft.VisualStudio.Component.VC.Tools.x86.x64","-property","installationPath"],text=True).strip()
-    with tempfile.TemporaryDirectory(prefix="skeeto-throw-notice-") as tmp:
-        folder=Path(tmp);(folder/"fixture.cpp").write_text(fixture,encoding="utf-8")
-        (folder/"run.bat").write_text('@echo off\ncall "'+vs+'\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /O2 /MT /EHsc /std:c++17 /utf-8 /W3 /WX /D_CRT_SECURE_NO_WARNINGS "'+str(folder/"fixture.cpp")+'" /Fo"'+str(folder/"fixture.obj")+'" /Fe"'+str(folder/"fixture.exe")+'"\nif errorlevel 1 exit /b 1\n"'+str(folder/"fixture.exe")+'"\nexit /b %errorlevel%\n',encoding="utf-8")
-        subprocess.run(["cmd","/c",str(folder/"run.bat")],cwd=folder,check=True)
+    with tempfile.TemporaryDirectory(prefix="skeeto-throw-notice-") as temp:
+        folder = Path(temp)
+        cpp = write_cpp(folder / "fixture.cpp", fixture)
+        exe = folder / "fixture.exe"
+        compile_cpp([cpp], exe, flags=('/O2', '/MT', *CPP17, '/W3', '/WX', '/D_CRT_SECURE_NO_WARNINGS'))
+        check_fixture(exe)
 if __name__=="__main__":main()

@@ -1,10 +1,11 @@
 """Exercise production keyboard-list mounting with unavailable/overridden paths."""
-import os
 from pathlib import Path
+from skeeto_test_harness import CORE, CPP17, compile_cpp
 import subprocess
 import tempfile
 import unittest
-from test_chapstats_pages import ROOT, block
+from skeeto_test_harness import ROOT, block
+from skeeto_core_paths import locate
 
 HARNESS = r'''
 #include <windows.h>
@@ -130,25 +131,20 @@ int main() {
 class KeyboardSection(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source=(ROOT/'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
+        source=locate('skeeto_kb_list_section.cpp').read_text(encoding='utf-8-sig')
         cls.temp=tempfile.TemporaryDirectory(prefix='skeeto-kb-'); out=Path(cls.temp.name)
-        cpp=out/'test.cpp'; cpp.write_text(HARNESS+block(source,r'^static void KbListSectionTick\(\) \{')+FIXTURES,encoding='utf-8')
-        vswhere=Path(os.environ['ProgramFiles(x86)'])/'Microsoft Visual Studio/Installer/vswhere.exe'
-        vs=subprocess.check_output([str(vswhere),'-latest','-products','*','-requires','Microsoft.VisualStudio.Component.VC.Tools.x86.x64','-property','installationPath'],text=True).strip()
-        cls.exe=out/'test.exe'; bat=out/'compile.bat'
-        bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /EHsc /std:c++17 /utf-8 /Fe"{cls.exe}" /Fo"{out / "test.obj"}" "{cpp}"\nexit /b %errorlevel%\n',encoding='utf-8')
-        result=subprocess.run(['cmd','/c',str(bat)],capture_output=True,text=True,errors='replace')
-        if result.returncode: raise RuntimeError(result.stdout+result.stderr)
-        style=(ROOT/'src/skeeto/core/skeeto_style.cpp').read_text(encoding='utf-8-sig')
+        cpp=out/'test.cpp'; cpp.write_text(HARNESS+'static constexpr int kKbListSectionRev = 2;\n'+block(source,r'^void KbListSectionTick\(\) \{')+FIXTURES,encoding='utf-8')
+        cls.exe = out / "test.exe"
+        compile_cpp([cpp], cls.exe, flags=CPP17)
+        style=locate('skeeto_style.cpp').read_text(encoding='utf-8-sig')
         path_cpp=out/'paths.cpp'
         path_cpp.write_text(PATH_HARNESS
             +block(style,r'^static void KbActPathNorm\(')
             +block(style,r'^bool FsKbActSectionAtHead\(')
             +block(style,r'^void FsKbActAddPath\(')+PATH_FIXTURES,encoding='utf-8')
         cls.path_exe=out/'paths.exe'
-        bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /EHsc /std:c++17 /utf-8 /Fe"{cls.path_exe}" /Fo"{out / "paths.obj"}" "{path_cpp}"\nexit /b %errorlevel%\n',encoding='utf-8')
-        result=subprocess.run(['cmd','/c',str(bat)],capture_output=True,text=True,errors='replace')
-        if result.returncode: raise RuntimeError(result.stdout+result.stderr)
+        compile_cpp([path_cpp], cls.path_exe, flags=CPP17)
+
     @classmethod
     def tearDownClass(cls): cls.temp.cleanup()
     def case(self,n):
@@ -175,7 +171,7 @@ class KeyboardSection(unittest.TestCase):
 class KeyboardSectionContents(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source=(ROOT/'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
+        source=locate('skeeto_kb_list_section.cpp').read_text(encoding='utf-8-sig')
         harness=r'''#include <windows.h>
 #include <cstdio>
 #include <cstring>
@@ -196,12 +192,9 @@ int main() {
 '''
         cls.temp=tempfile.TemporaryDirectory(prefix='skeeto-kb-contents-'); out=Path(cls.temp.name)
         cpp=out/'test.cpp'; cpp.write_text(harness+block(source,r'^static void KbListSectionBuild\(char\* out, int cap\) \{')+fixture,encoding='utf-8')
-        vswhere=Path(os.environ['ProgramFiles(x86)'])/'Microsoft Visual Studio/Installer/vswhere.exe'
-        vs=subprocess.check_output([str(vswhere),'-latest','-products','*','-requires','Microsoft.VisualStudio.Component.VC.Tools.x86.x64','-property','installationPath'],text=True).strip()
-        cls.exe=out/'test.exe'; bat=out/'compile.bat'
-        bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /EHsc /std:c++17 /utf-8 /I"{ROOT / "src/skeeto/core"}" /Fe"{cls.exe}" /Fo"{out / "test.obj"}" "{cpp}"\nexit /b %errorlevel%\n',encoding='utf-8')
-        result=subprocess.run(['cmd','/c',str(bat)],capture_output=True,text=True,errors='replace')
-        if result.returncode: raise RuntimeError(result.stdout+result.stderr)
+        cls.exe = out / "test.exe"
+        compile_cpp([cpp], cls.exe, flags=CPP17, includes=[CORE])
+
     @classmethod
     def tearDownClass(cls): cls.temp.cleanup()
     def test_generated_list_exposes_global_mirror_toggle_in_both_languages(self):

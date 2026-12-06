@@ -1,10 +1,9 @@
 """Run the production addon filter/detour with native x86 fixtures."""
-import os
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
-from test_chapstats_pages import ROOT, block
+from skeeto_test_harness import CPP17, compile_cpp, write_cpp, run_fixture, block, ROOT
+from skeeto_core_paths import locate
 
 HARNESS = r'''
 #include <windows.h>
@@ -130,6 +129,7 @@ static constexpr int kMenuPageBackItems=109;
 static constexpr int kMenuPageViewRollSetup=139,kMenuPageParryFlash=126;
 static constexpr int kMenuPageSupplyScan=140;
 static constexpr int kMenuPageAlarmCarGlow=147,kMenuPageClientPerf=148,kMenuPageFpb=153;
+static constexpr int kMenuPageDamageKillHud=154;
 static int g_menuPage=31,g_menuSub=0,g_viewRollAdjSel=0;
 static void LastMusicBeginMenu(){}
 static bool g_optClientLowHealthCue=false,g_optClientHealFade=false;
@@ -222,12 +222,26 @@ int main(){
   int weapons[]={id,id,id,id,id};
   if(ClientUxFilterAddonBits(0x1ff,weapons)!=0x19fu)return 4;
  }
- if(!ClientUxLoadBackItemCategory("client_hide_back_medicine=0")||g_optClientBackItemHidden[(int)C::Medicine])return 5;
- if(!ClientUxLoadBackItemCategory("client_hide_back_medical=0")||g_optClientBackItemHidden[(int)C::Medical])return 6;
- if(!ClientUxLoadBackItemCategory("client_hide_back_medicine=1")||!g_optClientBackItemHidden[(int)C::Medicine])return 7;
- if(ClientUxLoadBackItemCategory("client_hide_back_medicine_extra=0"))return 8;
- if(ClientUxLoadBackItemCategory("client_hide_back_medicine=bad"))return 9;
- if(ClientUxLoadBackItemCategory("client_hide_back_primary=1"))return 10;
+ // Drive the real production settings loader, including its sscanf semantics.
+ g_optClientBackItemHidden[(int)C::Medicine]=true;
+ ClientUxSettingsLoad("client_hide_back_medicine","0");
+ if(g_optClientBackItemHidden[(int)C::Medicine])return 5;
+ ClientUxSettingsLoad("client_hide_back_medical","0");
+ if(g_optClientBackItemHidden[(int)C::Medical])return 6;
+ ClientUxSettingsLoad("client_hide_back_medicine","1");
+ if(!g_optClientBackItemHidden[(int)C::Medicine])return 7;
+ // Reset to false before testing "2"; otherwise a parser that ignores "2"
+ // would leave the "1" value and the test would pass vacuously.
+ ClientUxSettingsLoad("client_hide_back_medicine","0");
+ if(g_optClientBackItemHidden[(int)C::Medicine])return 8;
+ ClientUxSettingsLoad("client_hide_back_medicine","2");
+ if(!g_optClientBackItemHidden[(int)C::Medicine])return 9; // production accepts any nonzero int
+ ClientUxSettingsLoad("client_hide_back_medicine","0");
+ ClientUxSettingsLoad("client_hide_back_medicine","bad");
+ if(g_optClientBackItemHidden[(int)C::Medicine])return 10;
+ ClientUxSettingsLoad("client_hide_back_medicine_extra","0");
+ ClientUxSettingsLoad("client_hide_back_primary","1");
+ if(g_optClientBackItemHidden[(int)C::Medicine])return 11;
  return 0;
 }
 '''
@@ -235,41 +249,61 @@ int main(){
 
 class SurvivorAddons(unittest.TestCase):
     def settings_code(self, source):
+        settings_h = locate('skeeto_clientux_settings.h').read_text(encoding='utf-8-sig')
+        menu_h = locate('skeeto_platform_menu.h').read_text(encoding='utf-8-sig')
         code = ''
-        for pattern in (r'^enum class ClientBackItemCategory', r'^struct ClientBackItemMenuItem',
-                r'^static constexpr ClientBackItemMenuItem kClientBackItemMenuItems',
-                r'^static bool g_optClientBackItemHidden'):
-            code += block(source, pattern) + ';\n'
-        for pattern in (r'^static constexpr int ClientBackItemMenuItemCount',
-                r'^static bool& ClientUxBackItemSetting', r'^static bool ClientUxLoadBackItemCategory'):
-            code += block(source, pattern) + '\n'
+        code += block(settings_h, r'^enum class ClientBackItemCategory') + ';\n'
+        code += block(menu_h, r'^struct ClientBackItemMenuItem') + ';\n'
+        code += block(menu_h, r'^inline constexpr ClientBackItemMenuItem kClientBackItemMenuItems') + ';\n'
+        code += 'static bool g_optClientBackItemHidden[(int)ClientBackItemCategory::Count];\n'
+        code += block(menu_h, r'^inline constexpr int ClientBackItemMenuItemCount') + '\n'
+        code += block(menu_h, r'^inline bool& ClientUxBackItemSetting') + '\n'
         return code
 
     def test_independent_categories_and_settings(self):
-        source = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
+        result = self.run_category_fixture()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def run_category_fixture(self, settings_path=None):
+        source = locate('skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
         code = MENU_HARNESS + self.settings_code(source)
         code += block(source, r'^static int ClientUxBackItemCategory') + '\n'
         code += block(source, r'^static unsigned ClientUxFilterAddonBits') + '\n'
-        self.run_fixture(code + CATEGORY_FIXTURE)
+        settings_cpp = (settings_path or locate('skeeto_clientux_settings.cpp')).read_text(encoding='utf-8-sig')
+        code += block(settings_cpp, r'^static constexpr const char\* kClientBackItemCategoryKeys') + ';\n'
+        code += 'static bool ClientUxSettingsLoadVolumeKey(const char*, int) { return false; }\n'
+        code += 'static void ClampWModelScaleFloat(float*) {}\n'
+        code += 'static bool g_optClientSilentSi=false, g_optClientSilentSiProximity=true, g_optWModelScale=false, g_optBossHitActiveOnly=true;\n'
+        code += 'static int g_optClientSilentSiSource=0, g_clientFlashlightBrightnessQ=0;\n'
+        code += 'static float g_optWModelScaleSi=1.f, g_optWModelScaleCommon=1.f;\n'
+        code += block(settings_cpp, r'^static void ClientUxSettingsLoad\(') + '\n'
+        return self.run_fixture(code + CATEGORY_FIXTURE, check=False)
 
     def test_both_script_pages_execute_their_actions(self):
-        source = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
+        source = locate('skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
         code = MENU_HARNESS + self.settings_code(source)
+        script_h = locate('skeeto_skeeto_script_menu.h').read_text(encoding='utf-8-sig')
         for pattern in (r'^enum class SkeetoScriptMenuAction', r'^struct SkeetoScriptMenuItem',
                 r'^static constexpr SkeetoScriptMenuItem kSkeetoScriptMenuItems'):
-            code += block(source, pattern) + ';\n'
+            code += block(script_h, pattern) + ';\n'
         for pattern in (r'^static constexpr int SkeetoScriptMenuItemCount',
                 r'^static const SkeetoScriptMenuItem\* SkeetoScriptMenuItemAt'):
-            code += block(source, pattern) + '\n'
-        # Execute the actual dispatch block, including every early return.
-        code += 'static void TestScriptDigit(int digit){\n'
-        code += block(source, r'^\tif \(g_menuPage == kMenuPageSkeetoScript\) \{') + '\n}\n'
-        code += 'static void TestBackItemDigit(int digit){\n'
-        code += block(source, r'^\tif \(g_menuPage == kMenuPageBackItems\) \{') + '\n}\n'
+            code += block(script_h, pattern) + '\n'
+        # Execute the actual dispatch functions, including every early return.
+        script_cpp = locate('skeeto_skeeto_script_menu.cpp').read_text(encoding='utf-8-sig')
+        platform_cpp = locate('skeeto_platform_menu.cpp').read_text(encoding='utf-8-sig')
+        script_fn = block(script_cpp, r'^bool SkeetoScriptHubMenuKey\(int digit\)')
+        back_fn = block(platform_cpp, r'^bool PlatformMenuKey\(int digit\)')
+        script_body = script_fn[script_fn.index('{'):]
+        back_body = back_fn[back_fn.index('{'):]
+        # PlatformMenuKey contains a second page branch; keep only the BackItems page.
+        back_body = back_body.split('\tif (g_menuPage == kMenuPageNecolaStartup)', 1)[0] + '\nreturn false; }'
+        code += 'static bool TestScriptDigit(int digit)' + script_body + '\n'
+        code += 'static bool TestBackItemDigit(int digit)' + back_body + '\n'
         self.run_fixture(code + MENU_FIXTURE)
 
     def test_filter_and_native_call_restoration(self):
-        source = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
+        source = locate('skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
         functions = self.settings_code(source)
         functions += block(source, r'^static int ClientUxBackItemCategory') + '\n'
         functions += block(source, r'^static unsigned ClientUxFilterAddonBits\(')
@@ -277,20 +311,16 @@ class SurvivorAddons(unittest.TestCase):
         functions += block(source, r'^static void ClientUxBackItemsPump\(\) \{')
         self.run_fixture(HARNESS + functions + FIXTURE)
 
-    def run_fixture(self, code):
+    def run_fixture(self, code, *, check=True):
         with tempfile.TemporaryDirectory(prefix='skeeto-addons-') as directory:
             folder = Path(directory)
-            (folder / 'test.cpp').write_text(code, encoding='utf-8')
-            vswhere = Path(os.environ['ProgramFiles(x86)']) / 'Microsoft Visual Studio/Installer/vswhere.exe'
-            vs = subprocess.check_output([str(vswhere), '-latest', '-products', '*', '-requires',
-                'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], text=True).strip()
-            include = ROOT / 'src/skeeto/core'
-            (folder / 'run.bat').write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
-                f'cl /nologo /EHsc /std:c++17 /utf-8 /I"{include}" test.cpp /Fe:test.exe\n'
-                'if errorlevel 1 exit /b 1\ntest.exe\nexit /b %errorlevel%\n', encoding='utf-8')
-            result = subprocess.run(['cmd', '/c', str(folder / 'run.bat')], cwd=folder,
-                capture_output=True, text=True, errors='replace')
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            cpp = write_cpp(folder / 'test.cpp', code)
+            exe = folder / 'test.exe'
+            compile_cpp([cpp], exe, flags=CPP17, includes=[ROOT / 'src/skeeto/core'])
+            result = run_fixture(exe)
+            if check:
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            return result
 
 
 if __name__ == '__main__':

@@ -38,9 +38,12 @@
 #include "clientux/system/skeeto_hold_to_fire.h"
 #include "clientux/system/skeeto_hold_to_fire_externs.h"
 #include "view/skeeto_tps_aim.h"
+#include "view/skeeto_cf_xhair.h"
 #include "clientux/combat/skeeto_stagger_hud.h"
 #include "clientux/combat/skeeto_stagger_hud_externs.h"
 #include "clientux/combat/skeeto_throw_notice.h"
+#include "menu/pages/skeeto_feedback_picker.h"
+#include "clientux/combat/skeeto_cf_feedback_runtime.h"
 #include "clientux/combat/skeeto_client_dmg_num.h"
 #include "view/skeeto_freecam_fpb.h"
 #include "killfeed/skeeto_killfeed_mod.h"
@@ -285,7 +288,6 @@ void MenuShellLanguagePublish();
 using CreateInterfaceFn = void* (*)(const char*, int*);
 using DispatchParticleFn = void(__cdecl*)(const char*, float*, float*, int, int, int);
 using PrecacheParticleFn = int(__cdecl*)(const char*);
-using FindParticleFn = int(__thiscall*)(void*, const char*);
 using ParticleManifestFn = void(__cdecl*)(void*);
 using ParticleManifestFileFn = void(__cdecl*)(void*, const char*);
 using AddListenerFn = bool(__thiscall*)(void*, void*, const char*, bool);
@@ -320,8 +322,6 @@ static std::atomic<int> g_crashBc{kBcIdle};
 void CrashMark(int bc) { g_crashBc.store(bc, std::memory_order_relaxed); }
 DispatchParticleFn g_dispatch = nullptr;
 PrecacheParticleFn g_precache = nullptr;
-FindParticleFn g_findParticle = nullptr;
-void* g_particleMgr = nullptr;
 // Optional extension of the engine particle manifest. The detour is
 // deliberately absent unless it was enabled before process startup.
 static ParticleManifestFn g_origSkeetoParticleManifest = nullptr;
@@ -341,7 +341,7 @@ void* g_trace = nullptr; // EngineTraceClient003 — CI gun hit TraceRay
 void* g_engineSound = nullptr; // IEngineSoundClient003
 void* g_cvar = nullptr;
 // g_surf → skeeto_surf_helpers.cpp
-DWORD g_localAirHitAt[65]{}; // local hit while Hunter/Jockey was airborne in its attack state
+DWORD g_localAirHitAt[65]{}; // local hit while Hunter was in its airborne attack state
 #include "clientux/system/skeeto_netvars_bus_externs.h"
 #include "bus/commands/skeeto_skcmd_mainmenu_bus_externs.h"
 #include "clientux/system/skeeto_game_events_bus_externs.h"
@@ -396,12 +396,6 @@ DWORD g_lastLocalUidRefreshAt = 0;
 std::atomic<DWORD> g_meleeAttackUntil{0};
 std::atomic<DWORD> g_lastLocalGunImpactAt{0};
 // g_feedbackStreakWindowSec -> skeeto_hit_feedback_settings.*
-
-// Particle names needed by the currently selected feedback styles. Rebuilt at
-// map load; never preload the entire DIY catalog merely because it was found.
-static constexpr int kPtWarmCap = 256;
-char g_ptWarmName[kPtWarmCap][64]{};
-int g_ptWarmCount = 0;
 
 bool g_reachAnimSuppress = false;
 DWORD g_reachAnimHoldUntil = 0;
@@ -558,7 +552,7 @@ bool HitModeCiAllowed() { return g_optHitMode == 2; }
 bool HitModeSiAllowed() { return g_optHitMode != 0; }
 // Any feature that needs local gun/melee attribution via HP proxy or impact stamp.
 bool NeedGunHitAttribution() {
-	return HitModeSiAllowed() || HitModeCiAllowed() || WorldNoticeAirborneTrackingWanted();
+	return HitModeSiAllowed() || HitModeCiAllowed() || WorldNoticeAirborneTrackingWanted() || CfXhairWanted() || CfFeedbackWanted();
 }
 static bool NeedHealthProxyWork() {
 	return HitModeSiAllowed() || WorldNoticeAirborneTrackingWanted();
@@ -1350,6 +1344,7 @@ bool HudAnyCustomPaintWanted() {
 	if (g_optWitchStartleHud && g_witchStartleUntil && now < g_witchStartleUntil) return true;
 	if (g_optDirectorPhaseHud && DirectorPhaseHudFlashActive()) return true;
 	if (g_optTankRockNotice && TankRockNoticeAnyLive()) return true;
+	if (CfXhairWanted()) return true;
 	return false;
 }
 
@@ -2787,8 +2782,6 @@ void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const char* mapN
 	WorldTankPredictClear();
 	HazHudClearZones();
 	HudHideInvalidate();
-	TeamHudResetSurvivorSetCache();
-	TeamHudResetRuntimeState();
 	TeamHudMatFlush();
 	RoundTimerOnStart();
 	FinaleRescueHudClear();
@@ -2900,7 +2893,7 @@ void PaintCacheLocalPawn() {
 	g_paintLoading.store(loading, std::memory_order_relaxed);
 	g_paintInGame.store(ingame && !loading, std::memory_order_relaxed);
 	LoadChatTimePump(loading, ingame, connected);
-	if (!ingame) {
+	if (!ingame || loading) {
 		g_dbgLocalEnt.store(0, std::memory_order_relaxed);
 		g_dbgLifeState.store(-1, std::memory_order_relaxed);
 		g_dbgLocalTeam.store(-1, std::memory_order_relaxed);
@@ -2927,25 +2920,49 @@ void PaintCacheLocalPawn() {
 	g_dbgIncap.store(incap, std::memory_order_relaxed);
 }
 
+// Paint owns feature teardown. A loading frame can report disconnected; do
+// not consume the connection edge or cancel a pending map entry on that frame.
+static void PumpClientWorldExit(bool connected, bool playable, bool loading) {
+	static bool hadConnection = false;
+	static bool hadPlayableWorld = false;
+	const bool disconnected = hadConnection && !connected && !loading && !playable;
+	const bool leavingWorld = hadPlayableWorld && !playable;
+	if (connected || playable) hadConnection = true;
+	hadPlayableWorld = playable;
+	if (disconnected) {
+		hadConnection = false;
+		g_mapEnterGameThreadResetPending.store(false, std::memory_order_release);
+		g_mapEnterCvarReapplyPending.store(false, std::memory_order_release);
+		g_levelInitResetRequestedAt.store(0, std::memory_order_relaxed);
+		DamageKillHudOnDisconnect();
+	}
+	if (leavingWorld || disconnected) {
+		CfXhairBoundaryReset();
+		HitFeedbackClearOnMapBoundary();
+		TeamHudResetSurvivorSetCache();
+		TeamHudResetRuntimeState();
+	}
+}
+
 void PumpGameThreadMapEnterReset() {
-	const bool resetPending = g_mapEnterGameThreadResetPending.load(std::memory_order_acquire);
-	const bool cvarPending = g_mapEnterCvarReapplyPending.load(std::memory_order_acquire);
-	if (!resetPending && !cvarPending)
+	if (!g_mapEnterGameThreadResetPending.load(std::memory_order_acquire))
 		return;
 	if (!g_paintInGame.load(std::memory_order_relaxed)
 		|| g_paintLoading.load(std::memory_order_relaxed)) {
 		return;
 	}
-	if (resetPending
-		&& g_mapEnterGameThreadResetPending.exchange(false, std::memory_order_acq_rel)) {
+	if (g_mapEnterGameThreadResetPending.exchange(false, std::memory_order_acq_rel)) {
 		// This Paint consumes pending before FeedbackCatalogPump can see it.
 		// Cancel unfinished work even when no loading Paint preceded this map.
 		if (g_feedbackCatalogRecoveryRunning) DlcCatalogRecoveryCancel();
 		g_feedbackCatalogRecoveryRunning = false;
 		g_feedbackCatalogReadAt = 0;
 		g_feedbackCatalogMountState = -1;
+		CfXhairBoundaryReset();
 		HitFeedbackClearOnMapBoundary();
 		SiHealthResetCombatCache();
+		TeamHudResetSurvivorSetCache();
+		TeamHudResetRuntimeState();
 		// Receiving round_start proves that this listener pod survived the map
 		// boundary. Avoid removing and re-adding the whole event set on the same
 		// Paint that releases HUDs; only repair a genuinely missing/stale binding.
@@ -2954,10 +2971,6 @@ void PumpGameThreadMapEnterReset() {
 		HudPostMissionQuietClear("map-enter-paint");
 		Log("map enter: feedback/listener reset on first ready Paint");
 	}
-	// Cvar/cfg apply can stay pending after the HUD reset. Early view makes
-	// the first visible Paint happen while the team is still frozen.
-	ClientUxApplyMapStableCvars();
-	SktCvarFlushPins(false);
 }
 
 void PumpBoundaryOverlayClear() {
@@ -3256,6 +3269,12 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	}
 	CrashMark(kBcPaint);
 	PaintCacheLocalPawn();
+	const bool playableWorld = g_paintInGame.load(std::memory_order_relaxed);
+	PumpClientWorldExit(g_paintConnected.load(std::memory_order_relaxed), playableWorld,
+		g_paintLoading.load(std::memory_order_relaxed));
+	// Retire the old generation before any module samples the new world.
+	PumpGameThreadMapEnterReset();
+	PumpBoundaryOverlayClear();
 	CampaignOutlinePump(); // Native state owner: also release on UI-only/loading Paint.
 	InteractScanPump();
 	SupplyScanPump(); // Same thread. Off and idle are O(1); outlines share the campaign owner.
@@ -3266,14 +3285,20 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	FastLoadGamePump(); // Main/Paint-only configuration; closed path is O(1).
 	SiPresenceHudPumpReset();
 	ThrowNoticeHudPump();
+	FeedbackPickerPump();
+	FeedbackPickerPreviewPump();
 	MainUiQuickTestLoadoutPump();
 	ViewModelGamePump();
 	WModelScaleGamePump();
 	LastMusicPaintPump(); // Driver-only: bounded roster sampling, no HUD or sound hook.
 	const bool gameUiVisibleNow = EngGameUiVisible();
 	g_paintGameUiVisible.store(gameUiVisibleNow, std::memory_order_relaxed);
-	PumpBoundaryOverlayClear();
-	PumpGameThreadMapEnterReset();
+	// Leave cfg restoration after the load pump. Early view can show the
+	// first Paint before the game actually releases the team.
+	if (playableWorld && g_mapEnterCvarReapplyPending.load(std::memory_order_acquire)) {
+		ClientUxApplyMapStableCvars();
+		SktCvarFlushPins(false);
+	}
 	HitFeedbackPauseSamplingEdgePump();
 	// Navigation owns no hook or timer; its closed path is one settings check.
 	skeeto_nav::SetProgressEnabled(g_optRouteProgressHud && SkeetoFeaturesOn());
@@ -3326,6 +3351,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	FeedbackCatalogPump();
 	ReachAnimRefreshSuppress();
 	ReloadOverlayRefreshXhairSuppress();
+	CfXhairStatePump();
 	XhairTick();
 	// Let XhairTick perform any existing synchronous UI-thread initialization
 	// before the overlay-only path starts that shared thread asynchronously.
@@ -3368,7 +3394,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 			HudMenuPage(kMenuPageOverlayReload), HudMenuPage(kMenuPageOverlayFireGate));
 	}
 	HudRefreshResolutionScale();
-	if (!g_optPauseSampling) SiHealthSampleMeleeWindow();
+	if (playableWorld && !g_optPauseSampling) SiHealthSampleMeleeWindow();
 	RefreshLocalUserId();
 	// Same game-thread Surface path as the menu. Do NOT hook PaintTraverseEx
 	// (that VMT slot crashed on MinGW before the first paint log flushed).
@@ -3378,12 +3404,15 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		SurfDrawTpsAimCenter();
 		SurfDrawThirdPersonAimMarker();
 	}
+	// CF 动态准星沿用旧版独立 Surf 绘制路径，内部自带完整门控（g_optCfXhair 等），
+	// 并在通过门控后自行发布近战观察就绪标志，无需再单独调用 PublishWanted。
+	CfXhairPaint();
 	// Static xhair is Win32 layered overlay (UI thread), not HUD bake. During a
 	// chapter transition the overlay is also suppressed by XhairTick below.
 	if (!g_hudPostMissionQuiet && !gameUiVisible && HudAnyCustomPaintWanted()) {
 		g_hudMatCreatesThisPaint = 0;
 		g_hudMatTouchedThisPaint = false;
-		if (!g_optPauseSampling && TeamHudEntityPaintWanted())
+		if (playableWorld && !g_optPauseSampling && TeamHudEntityPaintWanted())
 			TeamHudGather();
 		// Keep module isolation explicit in the shared Paint block. Each module
 		// still owns its defensive checks; these outer gates avoid invoking every
@@ -3554,16 +3583,19 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	MenuPaintEngine();
 	GameEventsSyncListenDamage();
 	// After HUD paint: FSN (and L4N's datacache walk) has already returned this frame.
-	if (!g_hudPostMissionQuiet) {
+	if (playableWorld && !g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)
+		&& !g_hudPostMissionQuiet) {
 		// Paused: the pump itself drops queued work and lets a live overlay expire.
 		HitFeedbackPaintPump();
 		if (!g_optPauseSampling) {
+			WorldNoticeSampleJockeyHeight();
 			// Own Tank/Witch damage from local checkpoint fields (Paint thread, O(1) closed).
 			SiHealthCheckpointDmgPaintPump();
 			ElimCkptPaintPump();
 			ChapStatsCkptPaintPump();
 		}
 	}
+	CfFeedbackPaint(); // Process shared host damage/HP jobs before the CF death batch.
 	// After CI Trace notes: dissolve match uses DissCiHurtNote from this Paint.
 	ClientUxDissolvePump();
 	// Driver: not a Wanted() HUD — must run while option is on (and clear on leave).
@@ -4923,6 +4955,7 @@ void ClampUpgradeAmmoHud();
 #include "menu/pages/skeeto_combat_visual_menu.h"
 #include "menu/shell/skeeto_menu_shell_pages.h"
 #include "menu/pages/skeeto_xhair_menu.h"
+#include "menu/pages/skeeto_cf_xhair_menu.h"
 #undef SKEETO_CLIENT_RUNTIME_MENU_IDS
 
 #define SKEETO_CLIENT_RUNTIME_MENU_IDS 1
@@ -4958,6 +4991,7 @@ void ClampUpgradeAmmoHud();
 #include "menu/pages/skeeto_tab_board_menu.h"
 #include "menu/pages/skeeto_overlay_hud_menu.h"
 #include "menu/pages/skeeto_plugins_menu.h"
+#include "menu/pages/skeeto_cf_feedback_menu.h"
 #undef SKEETO_CLIENT_RUNTIME_MENU_IDS
 
 int MenuPageSubCount(int page) {
@@ -4979,6 +5013,9 @@ int MenuPageSubCount(int page) {
 	case kMenuPageOverlayAmmo: case kMenuPageOverlayReload: case kMenuPageOverlayFireGate:
 		return MenuPageCountForItems(OverlayHudEditMenuItemCountForPage(page));
 	case kMenuPageHitFeedback: return HitFeedbackMenuPageCount(); // 由命中反馈顺序表推导 9+3
+	case kMenuPageCfCrosshair: return MenuPageCountForItems((int)_countof(kCfXhairMenuItems)); // 9+2
+	case kMenuPageFeedbackPicker: return FeedbackPickerPageCount(); // 动态列表页数
+	case kMenuPageCfFeedback: return MenuPageCountForItems((int)_countof(kCfFeedbackMenuItems)); // 18 项 2 页
 	case kMenuPageMenuStyle: return MenuShellStylePageCount();
 	case kMenuPageSafeMusicList: return MenuPageCountForItems(SafeMusicCatalog().count);
 	case kMenuPageLastMusic: return MenuPageCountForItems(SinglePageMenuItemCount(kLastMusicMenuItems));
@@ -6305,27 +6342,6 @@ static DWORD WINAPI MainThread(LPVOID) {
 			Log("ERROR: PrecacheParticleSystem not found");
 		}
 
-		uintptr_t findPs = FindPat("client.dll",
-			"55 8B EC 51 53 8B 5D 08 56 8B B1 8C");
-		if (findPs && IsExec((void*)findPs)) {
-			g_findParticle = (FindParticleFn)findPs;
-			Log("FindParticleSystem=%p", (void*)findPs);
-		} else {
-			Log("WARN: FindParticleSystem not found");
-		}
-
-		// mov ecx, [CParticleSystemMgr]; from Necola Offsets.cpp
-		uintptr_t mgrRef = FindPat("client.dll", "0C 8B 0D ?? ?? ?? ?? 52 50 E8");
-		if (mgrRef) {
-			uint32_t absPtr = *(uint32_t*)(mgrRef + 3);
-			if (absPtr) {
-				g_particleMgr = *(void**)absPtr;
-				Log("ParticleSystemMgr=%p (via %p)", g_particleMgr, (void*)(uintptr_t)absPtr);
-			}
-		} else {
-			Log("WARN: ParticleSystemMgr pointer not found");
-		}
-
 		SkeetoResolveNetvars();
 		WeaponCapacityResolve();
 		Log("m_fFlags=%d m_vecOrigin=%d m_vecOriginCommon=%d m_iTeamNum=%d m_iHealth=%d m_lifeState=%d m_vecViewOffset=%d m_isIncapacitated=%d m_iObserverMode=%d owner=%d wepOwner=%d wepId=%d modelIdx=%d",
@@ -6416,6 +6432,8 @@ static DWORD WINAPI MainThread(LPVOID) {
 					// startup path; there is no concurrent Paint/event-manager mutation.
 					HitFeedbackClearOnMapBoundary();
 					SiHealthResetCombatCache();
+					TeamHudResetSurvivorSetCache();
+					TeamHudResetRuntimeState();
 					GameEventsEnsureListeners();
 				}
 				g_spawnQuietUntil.store(GetTickCount() + 3000, std::memory_order_relaxed);
@@ -6435,7 +6453,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 				XhairHideNow();
 			}
 			if (!connected && wasConnected) {
-				DamageKillHudOnDisconnect();
+				if (!paintOwns) DamageKillHudOnDisconnect();
 				DamageKillHudCounterWorker(true);
 				if (g_elimPersistActive.load(std::memory_order_acquire)) {
 					ElimPersistSaveWorker();

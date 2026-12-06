@@ -1,8 +1,9 @@
 """Exercise the production ammo-selection path and large-HUD preview gates."""
 import os,re
 from pathlib import Path
+from skeeto_test_harness import CORE, CPP17, compile_cpp
 import subprocess,tempfile,unittest
-from test_chapstats_pages import ROOT,block
+from skeeto_test_harness import ROOT,block
 
 HARNESS=r'''
 #include <windows.h>
@@ -90,11 +91,8 @@ class AmmoFollowActive(unittest.TestCase):
   with tempfile.TemporaryDirectory(prefix='skeeto-ammo-') as directory:
    out=Path(directory);cpp=out/'test.cpp';exe=out/'test.exe'
    cpp.write_text(HARNESS+ammo+chap+tab_preview+board+FIXTURE,encoding='utf-8')
-   vswhere=Path(os.environ['ProgramFiles(x86)'])/'Microsoft Visual Studio/Installer/vswhere.exe'
-   vs=subprocess.check_output([str(vswhere),'-latest','-products','*','-requires','Microsoft.VisualStudio.Component.VC.Tools.x86.x64','-property','installationPath'],text=True).strip()
-   bat=out/'compile.bat'
-   bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /EHsc /std:c++17 /utf-8 /I"{ROOT / "src/skeeto/core"}" /Fe"{exe}" /Fo"{out / "test.obj"}" "{cpp}"\nexit /b %errorlevel%\n',encoding='utf-8')
-   result=subprocess.run(['cmd','/c',str(bat)],capture_output=True,text=True,errors='replace');self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+   compile_cpp([cpp], exe, flags=CPP17, includes=[CORE])
+
    result=subprocess.run([str(exe)],capture_output=True,text=True);self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 
 if __name__=='__main__':unittest.main()

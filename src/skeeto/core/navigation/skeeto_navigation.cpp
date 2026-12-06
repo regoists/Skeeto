@@ -4,6 +4,7 @@
 #include "navigation/skeeto_navigation.h"
 #include "bus/skeeto_host.h"
 #include "clientux/listen/skeeto_listen_director.h"
+#include "clientux/system/skeeto_laser_round.h"
 #include "navigation/skeeto_navigation/controls.h"
 #include "navigation/skeeto_navigation/minimap_ui.h"
 #include "navigation/skeeto_navigation/nav_incremental.h"
@@ -16,6 +17,7 @@
 #include <cwchar>
 #include <atomic>
 extern bool SkeetoNavUploadRgba(int id,const unsigned char* data,int width,int height);
+extern std::atomic<unsigned> g_campaignMapEpoch;
 struct Blob {unsigned char* data=nullptr;unsigned size=0;void Clear(){if(data)HeapFree(GetProcessHeap(),0,data);data=nullptr;size=0;}bool Allocate(unsigned n){Clear();if(!n||n>nav::MaxBytes)return false;data=(unsigned char*)HeapAlloc(GetProcessHeap(),0,n);size=data?n:0;return data!=nullptr;}};
 static controls::Settings settings;static nav::Mesh mesh;static nav::ParseJob parser;static Blob loading;
 static minimap::Raster raster;
@@ -568,7 +570,23 @@ void Pump(bool inGame,bool gameUiVisible,bool menuVisible){
         if(lastDependencyAttempt&&now-lastDependencyAttempt<1000)return;
         lastDependencyAttempt=now;ready=Dependencies();if(!ready)return;
     }
-    if(!inSession||now-lastMapCheck>=500){lastMapCheck=now;const char* name=VCall<const char*(__thiscall*)(void*)>(engine,52)(engine);char current[240]{};if(name){unsigned i=0;for(;i<sizeof current-1&&Readable(name+i,1)&&name[i];++i)current[i]=name[i]=='\\'?'/':name[i];if(i>=4&&Same(current+i-4,".bsp"))current[i-4]=0;}if(!inSession||!Same(current,mapName)){inSession=true;StartMap(current);}}
+    // A fast transition can skip loading Paint, and a restart may reuse the
+    // same map name. Do not give the old radar/BSP cache another polling window.
+    static unsigned seenMapEpoch=0;
+    const unsigned mapEpoch=g_campaignMapEpoch.load(std::memory_order_relaxed);
+    const bool mapBoundary=mapEpoch!=seenMapEpoch;
+    if(!inSession||mapBoundary||now-lastMapCheck>=500){
+        lastMapCheck=now;
+        const char* name=VCall<const char*(__thiscall*)(void*)>(engine,52)(engine);
+        char current[240]{};
+        if(name){
+            unsigned i=0;
+            for(;i<sizeof current-1&&Readable(name+i,1)&&name[i];++i)current[i]=name[i]=='\\'?'/':name[i];
+            if(i>=4&&Same(current+i-4,".bsp"))current[i-4]=0;
+        }
+        if(!inSession||mapBoundary||!Same(current,mapName)){inSession=true;StartMap(current);}
+        seenMapEpoch=mapEpoch;
+    }
     if(navFile&&now-lastRead>=50){lastRead=now;ReadStep();}
     if(parser.phase){
         auto result=parser.Step();

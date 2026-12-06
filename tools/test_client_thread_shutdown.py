@@ -4,11 +4,12 @@ Real Win32 threads, queues, windows and stop events; GDI/input effects are count
 stubs. This tests ownership and stop races, not game/driver shutdown acceptance.
 """
 from pathlib import Path
+from skeeto_test_harness import CPP17, CORE, compile_cpp, write_cpp
 import os, subprocess, tempfile, sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from skeeto_core_paths import CLIENT_RUNTIME, locate, msvc_core_include_args
+from skeeto_core_paths import CLIENT_RUNTIME, locate
 
 OVERLAY_WINDOW = r'''
 #include <Windows.h>
@@ -375,25 +376,20 @@ int main(int argc,char** argv){
  std::printf("PASS %s\n",mode);return 0;
 }
 '''
-    vswhere=Path(os.environ['ProgramFiles(x86)'])/'Microsoft Visual Studio/Installer/vswhere.exe'
-    vs=subprocess.check_output([str(vswhere),'-latest','-products','*','-requires','Microsoft.VisualStudio.Component.VC.Tools.x86.x64','-property','installationPath'],text=True).strip()
     with tempfile.TemporaryDirectory(prefix='skeeto-thread-stop-') as tmp:
-        folder=Path(tmp);(folder/'fixture.cpp').write_text(fixture,encoding='utf-8')
-        (folder/'build.bat').write_text('@echo off\ncall "'+vs+'\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /O2 /MT /EHsc /std:c++17 /utf-8 /W3 fixture.cpp user32.lib /Fe:fixture.exe\n',encoding='utf-8')
-        subprocess.run(['cmd','/c','build.bat'],cwd=folder,check=True)
+        folder = Path(tmp)
+        cpp = write_cpp(folder / "fixture.cpp", fixture)
+        compile_cpp([cpp], folder / "fixture.exe", flags=("/O2", "/MT", *CPP17, "/W3"),
+                    libs=["user32.lib"])
         for case in sys.argv[1:] or ['owner','event','late','timeout','bake','sync','input-late','input-event','input-race','input-cycle','reload-only','physical-disable']:
             subprocess.run([str(folder/'fixture.exe'),case],check=True,timeout=8)
         if overlay.is_file() and not sys.argv[1:]:
-            (folder / "overlay.cpp").write_text(OVERLAY_WINDOW, encoding="utf-8")
-            xhair_flag = "/D SKEETO_TEST_XHAIR_WINDOW " if xhair.is_file() else ""
-            xhair_source = f'"{xhair}" ' if xhair.is_file() else ""
-            (folder / "build-overlay.bat").write_text(
-                f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
-                f'cl /nologo /MT /EHsc /std:c++17 /utf-8 {msvc_core_include_args()} {xhair_flag}'
-                f'overlay.cpp "{render}" {xhair_source}user32.lib gdi32.lib gdiplus.lib /Fe:overlay.exe\n',
-                encoding="utf-8",
-            )
-            subprocess.run(["cmd", "/c", "build-overlay.bat"], cwd=folder, check=True)
+            cpp = write_cpp(folder / "overlay.cpp", OVERLAY_WINDOW)
+            extra_flags = ("/DSKEETO_TEST_XHAIR_WINDOW",) if xhair.is_file() else ()
+            models = [xhair] if xhair.is_file() else []
+            compile_cpp([cpp, render, *models], folder / "overlay.exe",
+                        flags=("/MT", *CPP17, *extra_flags), includes=[CORE],
+                        libs=["user32.lib", "gdi32.lib", "gdiplus.lib"])
             subprocess.run([str(folder / "overlay.exe")], check=True, timeout=8)
             print("PASS overlay window/bitmap lifecycle and presentation retry")
             if xhair.is_file():

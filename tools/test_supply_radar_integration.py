@@ -1,5 +1,6 @@
 """Supply radar wiring checks; no game, DLL build or user settings are touched."""
 from pathlib import Path
+from skeeto_test_harness import CPP17, compile_cpp
 import os
 import re
 import shutil
@@ -255,22 +256,14 @@ int main() {
             source.write_text(stub + constants + root_stub + persistence + "\n" + "\n".join(functions) + main, encoding="utf-8")
             includes = ROOT / "src/skeeto/core"
             if os.name == "nt":
-                vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
-                vs = subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires",
-                                              "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
-                                              "-property", "installationPath"], text=True).strip()
-                (path / "build.bat").write_text(
-                    f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
-                    'if errorlevel 1 exit /b 1\n'
-                    f'cl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX /wd4702 /D_CRT_SECURE_NO_WARNINGS /I"{includes}" menu.cpp\n',
-                    encoding="utf-8")
-                command = ["cmd", "/c", "build.bat"]
+                compile_cpp([source], binary, flags=(*CPP17, "/W4", "/WX", "/wd4702",
+                            "/D_CRT_SECURE_NO_WARNINGS"), includes=[includes])
             else:
                 compiler = shutil.which("clang++") or shutil.which("g++")
                 self.assertIsNotNone(compiler, "a C++ compiler is required for menu mapping checks")
                 command = [compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror", "-I", str(includes), str(source), "-o", str(binary)]
-            built = subprocess.run(command, cwd=path, capture_output=True, text=True, errors="replace")
-            self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
+                built = subprocess.run(command, cwd=path, capture_output=True, text=True, errors="replace")
+                self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
             run = subprocess.run([str(binary)], cwd=path, capture_output=True, text=True)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 

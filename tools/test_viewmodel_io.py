@@ -1,13 +1,12 @@
 """Compile actual profile IO with MSVC x86; run bounded real Win32 file tests."""
 from pathlib import Path
-import os
-import subprocess
+from skeeto_test_harness import CPP17, CORE, compile_cpp, write_cpp, check_fixture
 import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from skeeto_core_paths import locate, msvc_core_include_args
+from skeeto_core_paths import locate
 
 
 TEST = r'''
@@ -76,24 +75,15 @@ int wmain(int argc,wchar_t** argv) {
 
 
 def main():
-    vswhere = Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Microsoft Visual Studio/Installer/vswhere.exe"
-    vs = subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"], text=True).strip()
-    if not vs:
-        raise RuntimeError("MSVC x86 toolset missing")
     with tempfile.TemporaryDirectory(prefix="skeeto-viewmodel-io-") as tmp:
         folder = Path(tmp)
         source = "#define WIN32_LEAN_AND_MEAN\n#include <Windows.h>\n#include <cmath>\n#include <cstring>\n#include <cstdint>\n#include <cstdlib>\n#include <cstdio>\n#include <cwchar>\n#include <string>\n#include <cassert>\n"
         source += '#include "view/skeeto_viewmodel_io.cpp"\n' + TEST
-        (folder / "fixture.cpp").write_text(source, encoding="utf-8")
-        codec = locate("skeeto_viewmodel_profile_codec.cpp")
-        (folder / "run.bat").write_text(
-            f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\nif errorlevel 1 exit /b 1\n'
-            f'cl /nologo /EHsc /std:c++17 /D_CRT_SECURE_NO_WARNINGS /utf-8 /W3 {msvc_core_include_args()} '
-            f'fixture.cpp "{codec}" /Fe:fixture.exe\nexit /b %errorlevel%\n',
-            encoding="utf-8",
-        )
-        subprocess.run(["cmd", "/c", str(folder / "run.bat")], cwd=folder, check=True)
-        subprocess.run([str(folder / "fixture.exe"), str(folder)], check=True)
+        cpp = write_cpp(folder / "fixture.cpp", source)
+        exe = folder / "fixture.exe"
+        compile_cpp([cpp, locate("skeeto_viewmodel_profile_codec.cpp")], exe,
+                    flags=(*CPP17, "/D_CRT_SECURE_NO_WARNINGS", "/W3"), includes=[CORE])
+        check_fixture(exe, folder)
 
 
 if __name__ == "__main__":

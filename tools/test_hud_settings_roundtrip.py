@@ -1,17 +1,16 @@
 """Exercise the HUD settings functions and the production save transaction."""
 
-import os
 from pathlib import Path
+from skeeto_test_harness import CPP17, CORE, compile_cpp, write_cpp, check_fixture
 import re
-import subprocess
 import tempfile
 
 import sys
 
-from test_chapstats_pages import ROOT, block
+from skeeto_test_harness import ROOT, block
 
 sys.path.insert(0, str(ROOT / "tools"))
-from skeeto_core_paths import CLIENT_RUNTIME, locate, msvc_core_include_args
+from skeeto_core_paths import CLIENT_RUNTIME, locate
 
 CORE = ROOT / "src/skeeto/core"
 HARNESS = r'''
@@ -345,22 +344,16 @@ def main():
         script_defs, "static int g_parryFlashDurationTenths; static char g_parrySoundSelected[96]; static bool g_parrySoundScanned;",
         "\n".join(tank_defs), tank_settings, script_settings, body,
     ))
-    vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
-    vs = Path(subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires",
-              "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"], text=True).strip())
     with tempfile.TemporaryDirectory(prefix="skeeto-hud-settings-") as temp:
         work = Path(temp)
-        (work / "fixture.cpp").write_text(source, encoding="utf-8")
-        (work / "compile.bat").write_text(
-            f'@echo off\ncall "{vs / "VC/Auxiliary/Build/vcvarsall.bat"}" x86 >nul\n'
-            f'cl /nologo /EHsc /std:c++17 /utf-8 {msvc_core_include_args()} fixture.cpp '
-            f'"{locate("skeeto_settings_file_read.cpp")}" "{locate("skeeto_cap_hud_settings.cpp")}" "{locate("skeeto_chapstats_settings.cpp")}" "{locate("skeeto_panel_style.cpp")}" '
-            f'"{locate("skeeto_memory_si_settings.cpp")}" "{locate("skeeto_elim_hud_settings.cpp")}" '
-            f'"{locate("skeeto_settings_registry.cpp")}" "{locate("skeeto_settings_file_save.cpp")}"\n',
-            encoding="utf-8",
-        )
-        subprocess.run(["cmd", "/d", "/c", "compile.bat"], cwd=work, check=True)
-        subprocess.run([str(work / "fixture.exe")], cwd=work, check=True)
+        cpp = write_cpp(work / "fixture.cpp", source)
+        exe = work / "fixture.exe"
+        modules = ("skeeto_settings_file_read.cpp", "skeeto_cap_hud_settings.cpp",
+                   "skeeto_chapstats_settings.cpp", "skeeto_panel_style.cpp",
+                   "skeeto_memory_si_settings.cpp", "skeeto_elim_hud_settings.cpp",
+                   "skeeto_settings_registry.cpp", "skeeto_settings_file_save.cpp")
+        compile_cpp([cpp, *map(locate, modules)], exe, flags=CPP17, includes=[CORE])
+        check_fixture(exe)
     print("HUD settings defaults, baseline key semantics, round trip and atomic save failures passed")
 
 

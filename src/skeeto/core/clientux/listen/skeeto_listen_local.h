@@ -6,6 +6,7 @@
 
 void ListenPump();
 bool ListenReadWitchHealth(int index, int* health, int* maximum);
+int ListenReadPlayerReserveAmmo(int playerIndex, int weaponIndex); // -1 unavailable
 void ListenOnLevelInit();
 void ListenMarkDirty();
 

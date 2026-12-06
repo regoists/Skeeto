@@ -3,12 +3,35 @@ bool HitFeedbackMenuPaint(Line line, Rule rule, Footer footer, OutlineTip outlin
 	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cSection, COLORREF cAdjust) {
 	if (g_menuPage != kMenuPageHitFeedback) return false;
 	wchar_t buf[192]{};
+	if (g_menuSub == 2) {
+		swprintf_s(buf, 192, UiText(UiId::FeedbackPickerPageTitle, L"命中反馈 (3/3)  v%s"), SKEETO_VERSION_W);
+		line(10, cTitle, buf);
+		rule();
+		const int lh = MenuDesignLineH();
+		int y = 48;
+		wchar_t entry[192]{};
+		wcsncpy_s(entry, UiText(UiId::FeedbackPickerEnter, L"[1] 自由组合（独立图标/配音选择） 【进入】"), _TRUNCATE);
+		MenuRenumberItem(entry, _countof(entry), 1);
+		line(y, cText, entry);
+		y += lh;
+		wchar_t cfEntry[192]{};
+		wcsncpy_s(cfEntry, UiText(UiId::CfHudEntry, L"[2] CF 生化 / 挑战反馈 【进入设置】"), _TRUNCATE);
+		MenuRenumberItem(cfEntry, _countof(cfEntry), 2);
+		line(y, cText, cfEntry);
+		y += lh;
+		line(y, cHint, UiText(UiId::FeedbackPickerHint, L"    自由组合：浏览/搜索全部素材，图标与配音可分别选不同包"));
+		y = SurfWrapDesign(y + lh, cHint, UiText(UiId::FeedbackPickerHint2,
+			L"    自由组合进入后左右键切换角色，F 搜索，V 预览/试听，0 返回本页"), MenuHintGap());
+		HitFeedbackMenuNoteBottom(y);
+		footer();
+		return true;
+	}
 	const auto adjustLine = [&](int y, int digit) {
 		const auto color = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 		line(y, color, buf);
 	};
 	if (g_menuSub == 1) {
-		swprintf_s(buf, 192, UiText(UiId::Text_ddf09c3d, L"命中反馈 (2/2)  v%s"), SKEETO_VERSION_W);
+		swprintf_s(buf, 192, UiText(UiId::Text_ddf09c3d, L"命中反馈 (2/3)  v%s"), SKEETO_VERSION_W);
 		line(10, cTitle, buf);
 		rule();
 		const int lh = MenuDesignLineH();
@@ -80,7 +103,7 @@ bool HitFeedbackMenuPaint(Line line, Rule rule, Footer footer, OutlineTip outlin
 		outlineTip(UiText(UiId::Text_465c2dbc, L"← 上一页（←键）"));
 		footer();
 	} else {
-		swprintf_s(buf, 192, UiText(UiId::Text_36c7273e, L"命中反馈 (1/2)  v%s"), SKEETO_VERSION_W);
+		swprintf_s(buf, 192, UiText(UiId::Text_36c7273e, L"命中反馈 (1/3)  v%s"), SKEETO_VERSION_W);
 		line(10, cTitle, buf);
 		rule();
 

@@ -23,6 +23,8 @@
 using CreateInterfaceFn = void* (*)(const char*, int*);
 
 static DlcCatalog g_cat{};
+static unsigned g_catalogGeneration = 0;
+unsigned DlcCatalogGeneration() { return g_catalogGeneration; }
 static int g_styleLimit = 64;
 static bool g_styleLimitPending = false;
 
@@ -561,12 +563,13 @@ static void AddStyleFromJson(const char* json) {
 	for (int i = 0; i < g_cat.count; ++i) {
 		if (!_stricmp(g_cat.styles[i]->id, st.id)) {
 			*g_cat.styles[i] = st;
+			++g_catalogGeneration;
 			return;
 		}
 	}
 	if (g_cat.count >= g_styleLimit) return;
 	auto style = std::unique_ptr<DlcStyle>(new (std::nothrow) DlcStyle(std::move(st)));
-	if (style) g_cat.styles[g_cat.count++] = std::move(style);
+	if (style) { g_cat.styles[g_cat.count++] = std::move(style); ++g_catalogGeneration; }
 }
 
 static void ScanLooseDir(const char* dir) {
@@ -602,16 +605,21 @@ void DlcReloadCatalog(const char* gameLeft4Dead2Dir, bool allowEngineGlob) {
 	}
 	const DWORD t0 = GetTickCount();
 	char ci[48]{}, si[48]{}, ff[48]{}, fx[48]{};
+	char ciVoice[48]{}, siVoice[48]{};
 	strncpy(ci, g_cat.ciId, sizeof(ci) - 1);
 	strncpy(si, g_cat.siId, sizeof(si) - 1);
 	strncpy(ff, g_cat.ffId, sizeof(ff) - 1);
 	strncpy(fx, g_cat.fxId, sizeof(fx) - 1);
+	strncpy(ciVoice, g_cat.ciSoundId, sizeof(ciVoice) - 1);
+	strncpy(siVoice, g_cat.siSoundId, sizeof(siVoice) - 1);
 
 	while (g_cat.count > 0) g_cat.styles[--g_cat.count].reset();
 	strncpy(g_cat.ciId, ci, sizeof(g_cat.ciId) - 1);
 	strncpy(g_cat.siId, si, sizeof(g_cat.siId) - 1);
 	strncpy(g_cat.ffId, ff, sizeof(g_cat.ffId) - 1);
 	strncpy(g_cat.fxId, fx, sizeof(g_cat.fxId) - 1);
+	strncpy(g_cat.ciSoundId, ciVoice, sizeof(g_cat.ciSoundId) - 1);
+	strncpy(g_cat.siSoundId, siVoice, sizeof(g_cat.siSoundId) - 1);
 
 	g_lastEngineJson = 0;
 	g_lastLooseJson = 0;
@@ -648,6 +656,7 @@ void DlcReloadCatalog(const char* gameLeft4Dead2Dir, bool allowEngineGlob) {
 	g_catalogLoaded = true;
 	g_styleLimitPending = false;
 	g_lastReloadMs = (int)(GetTickCount() - t0);
+	++g_catalogGeneration;
 }
 
 bool DlcEnsureCatalog(const char* gameLeft4Dead2Dir, bool allowEngineGlob) {
@@ -794,6 +803,22 @@ const char* DlcGetSelected(const char* channel) {
 	return "";
 }
 
+void DlcSetSoundSelected(const char* channel, const char* id) {
+	if (!channel) return;
+	char* dst = !_stricmp(channel, "ci") ? g_cat.ciSoundId
+		: !_stricmp(channel, "si") ? g_cat.siSoundId : nullptr;
+	if (!dst) return;
+	if (!id || !_stricmp(id, "follow")) dst[0] = 0;
+	else { strncpy(dst, id, 47); dst[47] = 0; }
+}
+
+const char* DlcGetSoundSelected(const char* channel) {
+	if (!channel) return "follow";
+	const char* value = !_stricmp(channel, "ci") ? g_cat.ciSoundId
+		: !_stricmp(channel, "si") ? g_cat.siSoundId : "";
+	return value[0] ? value : "follow";
+}
+
 int DlcIndexOfSelected(const char* channel) {
 	const char* selected = DlcGetSelected(channel);
 	if (!selected || !selected[0]) return -1;
@@ -823,8 +848,9 @@ const char* DlcCycleChannel(const char* channel, int dir) {
 	return id;
 }
 
-static void Consider(DlcFx* best, const DlcFx* cand) {
+static void Consider(DlcFx* best, const DlcFx* cand, bool soundOnly = false) {
 	if (!cand || !cand->used) return;
+	if (soundOnly && !cand->sound[0] && cand->soundExtraCount <= 0) return;
 	if (!cand->overlay[0] && !cand->overlaySequence
 		&& !cand->particle[0] && !cand->sound[0] && cand->particleExtraCount <= 0 && cand->soundExtraCount <= 0)
 		return;
@@ -832,19 +858,17 @@ static void Consider(DlcFx* best, const DlcFx* cand) {
 		*best = *cand;
 }
 
-bool DlcResolve(const char* channel, const char* kindHint, bool headshot, bool melee,
-	int streakCount, DlcFx* out) {
+bool DlcResolveForStyle(const DlcStyle* st, const char* kindHint, bool headshot, bool melee,
+	int streakCount, DlcFx* out, bool soundOnly) {
 	*out = {};
-	const char* sel = DlcGetSelected(channel);
-	const DlcStyle* st = DlcFindStyle(sel);
 	if (!st) return false;
 
 	DlcFx best{};
 	const bool wantHeadHit = kindHint && !_stricmp(kindHint, "hit_head");
 
 	if (wantHeadHit || (kindHint && !_stricmp(kindHint, "hit"))) {
-		if (wantHeadHit) Consider(&best, &st->hitHead);
-		if (!best.used) Consider(&best, &st->hit);
+		if (wantHeadHit) Consider(&best, &st->hitHead, soundOnly);
+		if (!best.used) Consider(&best, &st->hit, soundOnly);
 		if (!best.used) return false;
 		*out = best;
 		return true;
@@ -859,39 +883,59 @@ bool DlcResolve(const char* channel, const char* kindHint, bool headshot, bool m
 			while (n > st->streakWrap) n -= st->streakWrap;
 		}
 		if (n >= 1 && n <= 10 && st->streakSlot[n])
-			Consider(&best, &st->streak[n]);
+			Consider(&best, &st->streak[n], soundOnly);
 		else if (st->streakSlot[11])
-			Consider(&best, &st->streak[11]);
+			Consider(&best, &st->streak[11], soundOnly);
 		else
-			Consider(&best, &st->kill);
+			Consider(&best, &st->kill, soundOnly);
 	} else {
-		Consider(&best, &st->kill);
+		Consider(&best, &st->kill, soundOnly);
 	}
 
 	if (melee)
-		Consider(&best, &st->melee);
+		Consider(&best, &st->melee, soundOnly);
 	if (headshot)
-		Consider(&best, &st->headshot);
+		Consider(&best, &st->headshot, soundOnly);
 	if (kindHint && !_stricmp(kindHint, "grenade"))
-		Consider(&best, &st->grenade);
+		Consider(&best, &st->grenade, soundOnly);
 
 	if (!best.used) return false;
 	*out = best;
 	return true;
 }
 
+bool DlcResolve(const char* channel, const char* kindHint, bool headshot, bool melee,
+	int streakCount, DlcFx* out) {
+	return DlcResolveForStyle(DlcFindStyle(DlcGetSelected(channel)), kindHint,
+		headshot, melee, streakCount, out, false);
+}
+
+const DlcFx* DlcFindNamedFx(const DlcStyle* st, const char* eventKey) {
+	if (!st || !eventKey || !eventKey[0]) return nullptr;
+	for (int i = 0; i < st->namedCount; ++i) {
+		if (!_stricmp(st->named[i].key, eventKey) && st->named[i].fx.used)
+			return &st->named[i].fx;
+	}
+	return nullptr;
+}
+
 bool DlcResolveNamed(const char* channel, const char* eventKey, DlcFx* out) {
+	const auto* fx = DlcFindNamedFx(DlcFindStyle(DlcGetSelected(channel)), eventKey);
+	*out = fx ? *fx : DlcFx{};
+	return fx != nullptr;
+}
+
+bool DlcResolveKillVoiceNamed(const char* channel, const char* eventKey, DlcFx* out) {
 	*out = {};
 	if (!eventKey || !eventKey[0]) return false;
-	const DlcStyle* st = DlcFindStyle(DlcGetSelected(channel));
-	if (!st) return false;
-	for (int i = 0; i < st->namedCount; ++i) {
-		if (!_stricmp(st->named[i].key, eventKey) && st->named[i].fx.used) {
-			*out = st->named[i].fx;
-			return true;
-		}
-	}
-	return false;
+	const char* id = DlcGetSoundSelected(channel);
+	if (!_stricmp(id, "off")) return false;
+	const DlcStyle* st = DlcFindStyle(!_stricmp(id, "follow") ? DlcGetSelected(channel) : id);
+	if (!st || _stricmp(st->channel, channel)) return false;
+	const DlcFx* fx = DlcFindNamedFx(st, eventKey);
+	if (!fx || (!fx->sound[0] && fx->soundExtraCount <= 0)) return false;
+	*out = *fx;
+	return true;
 }
 
 const char* DlcPickSound(const DlcFx* fx, char* out, size_t outN) {
@@ -1120,8 +1164,10 @@ int DlcCatalogRecoveryPump() {
 	if (result != 0) {
 		DlcGameGlobScanCancel(g_catalogRecovery.scan);
 		g_catalogRecovery.scan = nullptr;
-		if (g_cat.count > 1)
+		if (g_cat.count > 1) {
 			std::sort(g_cat.styles, g_cat.styles + g_cat.count, StyleLess);
+			++g_catalogGeneration; // Picker indexes change even if the last slice adds nothing.
+		}
 		if (result == 1) {
 			if (g_catalogRecovery.json > 0) {
 				g_engineGlobTried = true;

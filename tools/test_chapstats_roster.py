@@ -2,7 +2,9 @@
 from pathlib import Path
 import tempfile
 
-from test_last_music import compile_run
+from skeeto_test_harness import block
+from skeeto_test_harness import compile_run
+from skeeto_core_paths import locate
 
 
 SOURCE = r'''
@@ -140,6 +142,13 @@ int main() {
 
 
 if __name__ == "__main__":
+    # P3e moved ChapStatsApplyCheckpointFields into roster.cpp. The fixture keeps
+    # its counting stub (to assert one optional-field read per live record), so
+    # inline the real source minus that one definition to avoid C2084.
+    roster = locate("skeeto_chapstats_roster.cpp").read_text(encoding="utf-8-sig")
+    real_apply = block(roster, r"^void ChapStatsApplyCheckpointFields\(")
+    roster = roster.replace(real_apply, "", 1)
+    fixture = SOURCE.replace('#include "chapstats/skeeto_chapstats_roster.cpp"', roster)
     with tempfile.TemporaryDirectory(prefix="skeeto-chapter-roster-") as temp:
-        compile_run(SOURCE, Path(temp))
+        compile_run(fixture, Path(temp))
     print("PASS chapter identity, idle checkpoint credit, sampling interval and TAB-only path")

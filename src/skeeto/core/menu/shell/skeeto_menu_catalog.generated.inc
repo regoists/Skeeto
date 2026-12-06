@@ -278,6 +278,8 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"JSON 数量上限", L"JSON catalog limit", kMenuDiscoverySummaries[0].text.chinese, L"Choose visuals and sounds for hits and kills, with separate settings for different targets.", L"命中反馈", L"Hit feedback", L"", {1, 1, 7}, false, false}, // FeedbackJsonLimit
     {L"粒子清单上限", L"Particle list limit", kMenuDiscoverySummaries[0].text.chinese, L"Choose visuals and sounds for hits and kills, with separate settings for different targets.", L"命中反馈", L"Hit feedback", L"", {1, 1, 8}, false, false}, // ParticleManifestLimit
     {L"工坊素材延迟加载补救", L"Recover late Workshop assets", kMenuDiscoverySummaries[0].text.chinese, L"Choose visuals and sounds for hits and kills, with separate settings for different targets.", L"命中反馈", L"Hit feedback", L"", {1, 1, 9}, false, false}, // FeedbackWorkshopRecovery
+    {L"自由组合（独立图标/配音选择）", L"Free Mix (separate icon/voice selection) [Open]", kMenuDiscoverySummaries[0].text.chinese, L"Choose visuals and sounds for hits and kills, with separate settings for different targets.", L"命中反馈", L"Hit feedback", L"", {1, 2, 1}, false, false}, // FeedbackPickerEnter
+    {L"CF 生化 / 挑战反馈", L"CF Bio / Challenge feedback", kMenuDiscoverySummaries[0].text.chinese, L"Choose visuals and sounds for hits and kills, with separate settings for different targets.", L"命中反馈", L"Hit feedback", L"", {1, 2, 2}, false, false}, // CfHudEntry
     {L"低血量红屏提示，即Low Health Visual Cue", L"Low Health Visual Cue", kMenuDiscoverySummaries[6].text.chinese, L"Provide selected notices, sounds and gameplay aids on the client.", L"Vscript功能客户端化(Skeetoscript)", L"Skeetoscript", L"", {31, 0, 1}, false, false}, // Text_cff3a6c6
     {L"吃药绿屏提示，即Healing Green Fade Effect", L"Healing Green Fade Effect", kMenuDiscoverySummaries[6].text.chinese, L"Provide selected notices, sounds and gameplay aids on the client.", L"Vscript功能客户端化(Skeetoscript)", L"Skeetoscript", L"", {31, 0, 2}, false, false}, // Text_7f0aa63f
     {L"空仓射击提示音，即Empty Magazine Sound Cue", L"Empty Magazine Sound Cue", kMenuDiscoverySummaries[6].text.chinese, L"Provide selected notices, sounds and gameplay aids on the client.", L"Vscript功能客户端化(Skeetoscript)", L"Skeetoscript", L"", {31, 0, 3}, false, false}, // Text_e900b7d0
@@ -550,6 +552,36 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"背景", L"background", L"被控信息", L"Pinned survivor info", L"自定义 HUD > 被控信息", L"Custom HUD > Pinned survivor info", L"", {23, 0, 5}, false, false}, // Text_8429ffc1
     {L"背景", L"background", L"被控信息", L"Pinned survivor info", L"自定义 HUD > 被控信息", L"Custom HUD > Pinned survivor info", L"", {23, 0, 6}, false, false}, // Text_8429ffc1
     {L"背景", L"background", L"被控信息", L"Pinned survivor info", L"自定义 HUD > 被控信息", L"Custom HUD > Pinned survivor info", L"", {23, 0, 7}, false, false}, // Text_8429ffc1
+    {L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"crosshair", {158, 0, 1}, false, false}, // CfXhairToggle
+    {L"准星样式", L"Crosshair Style", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"crosshair", {158, 0, 2}, false, false}, // CfXhairStyle
+    {L"颜色", L"Color", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"", {158, 0, 3}, false, false}, // CfXhairColor
+    {L"大小", L"Size", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"", {158, 0, 4}, false, false}, // CfXhairSize
+    {L"基础间隙", L"Base Gap", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"", {158, 0, 5}, false, false}, // CfXhairGap
+    {L"霰弹枪额外间隙", L"Extra Shotgun Gap", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"", {158, 0, 6}, false, false}, // CfXhairShotgunGap
+    {L"霰弹圆形准星大小", L"Shotgun Ring Size", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"crosshair", {158, 0, 7}, false, false}, // CfXhairShotgunRing
+    {L"十字长度", L"Arm Length", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"", {158, 0, 8}, false, false}, // CfXhairLength
+    {L"十字粗细", L"Arm Thickness", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"", {158, 0, 9}, false, false}, // CfXhairThick
+    {L"CF 原版命中贴图", L"Stock CF Hit Texture", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"", {158, 1, 1}, false, false}, // CfXhairHitArt
+    {L"命中变红保持", L"Hit Red Hold", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"", {158, 1, 2}, false, false}, // CfXhairHitTime
+    {L"重置 CF 动态准星参数", L"Reset CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"crosshair", {158, 1, 3}, false, false}, // CfXhairReset
+    {L"反馈模式", L"Feedback mode", L"反馈模式", L"Feedback mode", L"反馈模式", L"Feedback mode", L"", {160, 0, 1}, false, false}, // CfHudMode
+    {L"生效目标", L"Target scope", L"反馈模式", L"Feedback mode", L"反馈模式", L"Feedback mode", L"", {160, 0, 2}, false, false}, // CfHudScope
+    {L"生化星点大小", L"Bio star size", L"反馈模式", L"Feedback mode", L"反馈模式", L"Feedback mode", L"", {160, 0, 3}, false, false}, // CfHudStarSize
+    {L"生化飞行速度", L"Bio flight speed", L"反馈模式", L"Feedback mode", L"反馈模式", L"Feedback mode", L"", {160, 0, 4}, false, false}, // CfHudFlight
+    {L"挑战星点大小", L"Challenge star size", L"反馈模式", L"Feedback mode", L"反馈模式", L"Feedback mode", L"", {160, 0, 5}, false, false}, // CfHudChallengeStarSize
+    {L"挑战飞行速度", L"Challenge flight speed", L"反馈模式", L"Feedback mode", L"反馈模式", L"Feedback mode", L"", {160, 0, 6}, false, false}, // CfHudChallengeFlight
+    {L"右侧爆分大小", L"Side score panel size", L"反馈模式", L"Feedback mode", L"反馈模式", L"Feedback mode", L"", {160, 0, 7}, false, false}, // CfHudSideSize
+    {L"右侧爆分横向", L"Side panel horizontal", L"反馈模式", L"Feedback mode", L"反馈模式", L"Feedback mode", L"", {160, 0, 8}, false, false}, // CfHudSideX
+    {L"右侧爆分纵向", L"Side panel vertical", L"反馈模式", L"Feedback mode", L"反馈模式", L"Feedback mode", L"", {160, 0, 9}, false, false}, // CfHudSideY
+    {L"能量槽大小", L"Energy bar size", L"反馈模式", L"Feedback mode", L"反馈模式", L"Feedback mode", L"", {160, 1, 1}, false, false}, // CfHudEnergySize
+    {L"能量槽横向", L"Energy bar horizontal", L"反馈模式", L"Feedback mode", L"反馈模式", L"Feedback mode", L"", {160, 1, 2}, false, false}, // CfHudEnergyX
+    {L"能量槽纵向", L"Energy bar vertical", L"反馈模式", L"Feedback mode", L"反馈模式", L"Feedback mode", L"", {160, 1, 3}, false, false}, // CfHudEnergyY
+    {L"千伤徽章大小", L"Damage badge size", L"反馈模式", L"Feedback mode", L"反馈模式", L"Feedback mode", L"", {160, 1, 4}, false, false}, // CfHudBadgeSize
+    {L"千伤徽章横向", L"Badge horizontal", L"反馈模式", L"Feedback mode", L"反馈模式", L"Feedback mode", L"", {160, 1, 5}, false, false}, // CfHudBadgeX
+    {L"千伤徽章纵向", L"Badge vertical", L"反馈模式", L"Feedback mode", L"反馈模式", L"Feedback mode", L"", {160, 1, 6}, false, false}, // CfHudBadgeY
+    {L"防化服提示", L"Hazmat suit cue", L"反馈模式", L"Feedback mode", L"反馈模式", L"Feedback mode", L"", {160, 1, 7}, false, false}, // CfHudDefense
+    {L"预览位置与动画", L"Preview layout and animation", L"反馈模式", L"Feedback mode", L"反馈模式", L"Feedback mode", L"", {160, 1, 8}, false, false}, // CfHudPreview
+    {L"重置 CF HUD 布局", L"Reset CF HUD layout", L"反馈模式", L"Feedback mode", L"反馈模式", L"Feedback mode", L"", {160, 1, 9}, false, false}, // CfHudReset
     {L"3D 伤害与击杀", L"3D Damage and Kills", L"3D 伤害数字与击杀计数，即3D Damage, Kills", L"3D Damage, Kills [Settings]", L"Vscript功能客户端化(Skeetoscript) > 3D 伤害数字与击杀计数，即3D Damage, Kills", L"Skeetoscript > 3D Damage, Kills [Settings]", L"", {157, 0, 1}, false, false}, // ScriptDamageKillToggle
     {L"飘字内容", L"Floating effects", L"3D 伤害数字与击杀计数，即3D Damage, Kills", L"3D Damage, Kills [Settings]", L"Vscript功能客户端化(Skeetoscript) > 3D 伤害数字与击杀计数，即3D Damage, Kills", L"Skeetoscript > 3D Damage, Kills [Settings]", L"", {157, 0, 2}, false, false}, // ScriptDamageKillMode
     {L"击杀统计栏", L"Kill counter", L"3D 伤害数字与击杀计数，即3D Damage, Kills", L"3D Damage, Kills [Settings]", L"Vscript功能客户端化(Skeetoscript) > 3D 伤害数字与击杀计数，即3D Damage, Kills", L"Skeetoscript > 3D Damage, Kills [Settings]", L"", {157, 0, 3}, false, false}, // ScriptDamageKillCounter

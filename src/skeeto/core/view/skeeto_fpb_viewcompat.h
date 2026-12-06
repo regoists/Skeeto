@@ -47,29 +47,47 @@ inline Observation Classify(const dynamic::CameraPose& camera,
 
 // The local model draw supplies its render origin. Compare the current camera
 // to the corresponding player eye instead of guessing from standing eye height.
+inline constexpr float kEyeTolerance = 12.f;
+inline constexpr float kMotionSampleMaxUnits = 24.f;
+
 inline bool CanDecorateCamera(const dynamic::CameraPose& camera,
-	const float* modelOrigin, const float* viewOffset, dynamic::Vec3 airVelocity = {}) {
+	const float* modelOrigin, const float* viewOffset, dynamic::Vec3 velocity = {}) {
 	if (!modelOrigin || !viewOffset) return false;
 	const dynamic::Vec3 delta{
 		camera.eye.x - modelOrigin[0] - viewOffset[0],
 		camera.eye.y - modelOrigin[1] - viewOffset[1],
 		camera.eye.z - modelOrigin[2] - viewOffset[2]
 	};
-	constexpr float kEyeTolerance = 12.f;
 	if (!dynamic::Valid(delta)) return false;
 	constexpr float kEyeToleranceSq = kEyeTolerance * kEyeTolerance;
 	if (dynamic::Dot(delta, delta) <= kEyeToleranceSq) return true;
 
-	// Prediction and the render origin can lead or trail one another in a jump.
+	// Prediction and the render origin can lead or trail one another around takeoff and landing.
 	// Allow displacement along that movement only, within a short time and distance.
-	const float speedSq = dynamic::Dot(airVelocity, airVelocity);
+	const float speedSq = dynamic::Dot(velocity, velocity);
 	if (!std::isfinite(speedSq) || speedSq <= 0.f) return false;
-	constexpr float kAirSampleSeconds = 0.080f;
-	constexpr float kAirSampleMaxUnits = 24.f;
-	const float timeLimit = std::min<float>(kAirSampleSeconds, kAirSampleMaxUnits / std::sqrt(speedSq));
-	const float time = std::clamp(dynamic::Dot(delta, airVelocity) / speedSq, -timeLimit, timeLimit);
-	const auto residual = delta - airVelocity * time;
+	constexpr float kMotionSampleSeconds = 0.080f;
+	const float timeLimit = std::min<float>(kMotionSampleSeconds, kMotionSampleMaxUnits / std::sqrt(speedSq));
+	const float time = std::clamp(dynamic::Dot(delta, velocity) / speedSq, -timeLimit, timeLimit);
+	const auto residual = delta - velocity * time;
 	return dynamic::Dot(residual, residual) <= kEyeToleranceSq;
+}
+
+inline Mode ClassifyEye(const dynamic::CameraPose& camera,
+	const float* modelOrigin, const float* viewOffset, dynamic::Vec3 velocity) {
+	if (CanDecorateCamera(camera, modelOrigin, viewOffset, velocity)) return Mode::First;
+	const dynamic::Vec3 delta{
+		camera.eye.x - modelOrigin[0] - viewOffset[0],
+		camera.eye.y - modelOrigin[1] - viewOffset[1],
+		camera.eye.z - modelOrigin[2] - viewOffset[2]
+	};
+	if (!dynamic::Valid(delta)) return Mode::Unknown;
+	// The body and camera can be sampled on opposite sides of a prediction
+	// update. A nearby sample that fails the strict match is ambiguous even
+	// if the sampled velocity hasn't caught up with takeoff yet.
+	constexpr float kMotionReach = kEyeTolerance + kMotionSampleMaxUnits;
+	if (dynamic::Dot(delta, delta) <= kMotionReach * kMotionReach) return Mode::Unknown;
+	return Mode::Third;
 }
 
 struct CameraLatch {

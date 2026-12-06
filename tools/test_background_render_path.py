@@ -1,6 +1,8 @@
 """Exercise production background upload/draw through Source; no game or GPU."""
 from pathlib import Path
+from skeeto_test_harness import CPP17, compile_cpp, write_cpp, check_fixture
 import os, subprocess, tempfile
+from skeeto_core_paths import locate
 ROOT=Path(__file__).resolve().parents[1]
 def function(text, signature):
     start=text.index(signature); at=text.index('{',start); end=at+1; depth=1
@@ -8,7 +10,7 @@ def function(text, signature):
         depth+=(text[end]=='{')-(text[end]=='}');end+=1
     return text[start:end]
 def main():
-    text=(ROOT/'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8')
+    text=locate('skeeto_client_runtime.cpp').read_text(encoding='utf-8')
     fixture=r'''
 #include <windows.h>
 #include <cassert>
@@ -46,6 +48,11 @@ static bool BackgroundConsoleOpen(){return false;}
 static bool BackgroundServerBrowserOpen(){return false;}
 static bool BackgroundOptionsDialogOpen(){return false;}
 static bool SkeetoBackgroundAcquireFrame(SkeetoBackgroundFrame*){assert(false);return false;}
+static bool g_backgroundHoldBlack=false,g_backgroundHoldBlackExhausted=false;static DWORD g_backgroundHoldBlackSince=0;
+static float g_backgroundContentU=1.f,g_backgroundContentV=1.f;
+static int BackgroundPow2Ceil(int v){int n=1;while(n<v)n<<=1;return n;}
+static bool SurfTryTextureSize(int,int*,int*){return false;}
+static void BackgroundNoteContentUv(int,int){}
 '''
     if 'static bool BackgroundEnsureSurfaceTexture(const SkeetoBackgroundFrame& frame) {' in text:
         fixture+=function(text,'static bool BackgroundEnsureSurfaceTexture(const SkeetoBackgroundFrame& frame) {')+'\n'
@@ -70,10 +77,11 @@ int main(){
  free(g_backgroundSurfaceRgba);puts("PASS Source background: upload reuse, BGRA colors, menu reentry, fit, BIK and failure fallback; no direct D3D");
 }
 '''
-    vswhere=Path(os.environ['ProgramFiles(x86)'])/'Microsoft Visual Studio/Installer/vswhere.exe'
-    vs=subprocess.check_output([str(vswhere),'-latest','-products','*','-requires','Microsoft.VisualStudio.Component.VC.Tools.x86.x64','-property','installationPath'],text=True).strip()
     with tempfile.TemporaryDirectory(prefix='skeeto-bg-render-') as tmp:
-        folder=Path(tmp);(folder/'fixture.cpp').write_text(fixture,encoding='utf-8')
-        (folder/'build.bat').write_text('@echo off\ncall "'+vs+'\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /O2 /MT /EHsc /std:c++17 /utf-8 fixture.cpp user32.lib /Fe:fixture.exe\nif errorlevel 1 exit /b 1\nfixture.exe\n',encoding='utf-8')
-        subprocess.run(['cmd','/c','build.bat'],cwd=folder,check=True)
+        folder = Path(tmp)
+        cpp = write_cpp(folder / "fixture.cpp", fixture)
+        exe = folder / "fixture.exe"
+        compile_cpp([cpp], exe, flags=("/O2", "/MT", *CPP17), libs=["user32.lib"])
+        check_fixture(exe)
+
 if __name__=='__main__':main()

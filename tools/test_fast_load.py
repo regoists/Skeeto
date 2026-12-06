@@ -4,8 +4,7 @@ Verifies passthrough, bounded path reuse, load gating and patch ownership.
 Engine/GPU/network boundaries are not reproduced by this offline fixture.
 """
 from pathlib import Path
-import os
-import subprocess
+from skeeto_test_harness import CORE, CPP17, compile_cpp, write_cpp, check_fixture
 import tempfile
 from skeeto_core_paths import CORE, locate
 
@@ -504,19 +503,12 @@ int main() {
 
 def main():
     assert HEADER.exists(), "missing production loading redraw controller"
-    vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
-    vs = subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires",
-                                  "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
-                                  "-property", "installationPath"], text=True).strip()
     with tempfile.TemporaryDirectory(prefix="skeeto-fast-load-") as tmp:
         folder = Path(tmp)
-        (folder / "fixture.cpp").write_text(FIXTURE, encoding="utf-8")
-        (folder / "run.bat").write_text(
-            f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
-            f'cl /nologo /O2 /MT /EHsc /std:c++17 /utf-8 /W3 /WX /I"{CORE}" fixture.cpp /Fe:fixture.exe\n'
-            'if errorlevel 1 exit /b 1\nfixture.exe\nexit /b %errorlevel%\n', encoding="utf-8")
-        subprocess.run(["cmd", "/c", "run.bat"], cwd=folder, check=True)
-
+        cpp = write_cpp(folder / "fixture.cpp", FIXTURE)
+        exe = folder / "fixture.exe"
+        compile_cpp([cpp], exe, flags=("/O2", "/MT", *CPP17, "/W3", "/WX"), includes=[CORE])
+        check_fixture(exe)
 
 if __name__ == "__main__":
     main()

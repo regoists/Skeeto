@@ -252,23 +252,57 @@ struct RasterAt {
         softenedHoles=softenedIslands=0;for(auto& d:detail)d=0;
         const int holeSpan=int(Limit(int(20*v.markerScale+.5f),12,40)*Scale),islandSpan=int(Limit(int(10*v.markerScale+.5f),6,20)*Scale);
         const unsigned holeArea=unsigned(220*v.markerScale*v.markerScale*Scale*Scale),islandArea=unsigned(36*v.markerScale*v.markerScale*Scale*Scale);
-        for(int y=2;y<Size-2;++y)for(int x=2;x<Size-2;++x){unsigned start=y*Size+x;if(detail[start])continue;
-            bool floor=coverage[start]==2,border=false,player=false;unsigned head=0,tail=1;flood[0]=start;detail[start]=1;
+        // Flood four-connected horizontal runs, not individual pixels. Large
+        // open regions then enqueue one record per row instead of per pixel.
+        static_assert(Size<=512, "minimap flood runs use nine-bit coordinates");
+        constexpr int low=2,high=Size-3;
+        constexpr int playerLow=Size/2-int(16*Scale),playerHigh=Size/2+int(16*Scale);
+        for(int y=low;y<=high;++y)for(int x=low;x<=high;++x){
+            const int start=y*Size+x;
+            if(detail[start])continue;
+            const bool floor=coverage[start]==2;
+            bool border=false,player=false;
+            unsigned head=0,tail=0,area=0;
             int minX=x,maxX=x,minY=y,maxY=y;
-            while(head<tail){unsigned at=flood[head++];int xx=int(at)%Size,yy=int(at)/Size;
-                if(xx<minX)minX=xx;if(xx>maxX)maxX=xx;if(yy<minY)minY=yy;if(yy>maxY)maxY=yy;
-                if(xx==2||yy==2||xx==Size-3||yy==Size-3)border=true;
-                if(xx>=Size/2-int(16*Scale)&&xx<=Size/2+int(16*Scale)&&yy>=Size/2-int(16*Scale)&&yy<=Size/2+int(16*Scale))player=true;
-                auto add=[&](int nx,int ny){if(nx<2||ny<2||nx>=Size-2||ny>=Size-2)return;unsigned next=ny*Size+nx;
-                    if(!detail[next]&&(coverage[next]==2)==floor){detail[next]=1;flood[tail++]=next;}};
-                add(xx-1,yy);add(xx+1,yy);add(xx,yy-1);add(xx,yy+1);
+            auto open=[&](int at){return !detail[at]&&(coverage[at]==2)==floor;};
+            auto addRun=[&](int row,int seed){
+                const int at=row*Size;
+                int left=seed,right=seed;
+                while(left>low&&open(at+left-1))--left;
+                while(right<high&&open(at+right+1))++right;
+                const int width=right-left+1;
+                memset(detail+at+left,1,width);
+                area+=width;
+                flood[tail++]=(unsigned(row)<<18)|(unsigned(left)<<9)|unsigned(right);
+                if(left<minX)minX=left;
+                if(right>maxX)maxX=right;
+                if(row<minY)minY=row;
+                if(row>maxY)maxY=row;
+                border|=row==low||row==high||left==low||right==high;
+                player|=row>=playerLow&&row<=playerHigh&&left<=playerHigh&&right>=playerLow;
+                return right;
+            };
+            addRun(y,x);
+            while(head<tail){
+                const unsigned run=flood[head++];
+                const int row=int(run>>18),left=int((run>>9)&511u),right=int(run&511u);
+                for(int adjacent=row-1;adjacent<=row+1;adjacent+=2){
+                    if(adjacent<low||adjacent>high)continue;
+                    const int at=adjacent*Size;
+                    for(int col=left;col<=right;++col)
+                        if(open(at+col))col=addRun(adjacent,col);
+                }
             }
+            // Keep the identical outline policy: only enclosed small voids
+            // and small islands that do not contain the view center are softened.
             unsigned char mode=1;
-            // Closed small voids remain obstacles, but lose their bright cutout border.
-            // Open seams, long walls, cliffs, and large courtyards keep full contrast.
-            if(!floor&&!border&&tail<=holeArea&&maxX-minX<holeSpan&&maxY-minY<holeSpan){mode=2;++softenedHoles;}
-            if(floor&&!border&&!player&&tail<=islandArea&&maxX-minX<islandSpan&&maxY-minY<islandSpan){mode=3;++softenedIslands;}
-            if(mode!=1)for(unsigned i=0;i<tail;++i)detail[flood[i]]=mode;
+            if(!floor&&!border&&area<=holeArea&&maxX-minX<holeSpan&&maxY-minY<holeSpan){mode=2;++softenedHoles;}
+            if(floor&&!border&&!player&&area<=islandArea&&maxX-minX<islandSpan&&maxY-minY<islandSpan){mode=3;++softenedIslands;}
+            if(mode!=1)for(unsigned i=0;i<tail;++i){
+                const unsigned run=flood[i];
+                const int row=int(run>>18),left=int((run>>9)&511u),right=int(run&511u);
+                memset(detail+row*Size+left,mode,right-left+1);
+            }
         }
     }
     void BuildTerrain(const nav::Mesh& mesh,const View& v){

@@ -5,6 +5,7 @@
 #include "clientux/combat/skeeto_damage_events_queue.h"
 #include "clientux/system/skeeto_local_play.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
+#include "clientux/combat/skeeto_cf_feedback_runtime.h"
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
 #include "clientux/combat/skeeto_si_health.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -327,6 +328,20 @@ static void OnDeath(void* ev) {
 	if (hs) FireFX("crit_text", x, y, z);
 }
 
+static void OnZombieDeathHud(void* ev) {
+	if (!DamageKillHudWanted()) return;
+	// In the shipped zombie_death event, infected_id is the zombie type
+	// (0 = common; Witch/SI/Tank have nonzero types), not an entity index.
+	// The server writes edict indices to attacker and victim, even if the
+	// victim's client entity has already disappeared or was never in PVS.
+	if (EvInt(ev, "infected_id", -1) != 0) return;
+	const int victim = EvInt(ev, "victim", 0);
+	if (victim <= 0 || victim >= 2048) return;
+	const int local = EngLocal();
+	if (local > 0 && EvInt(ev, "attacker", 0) == local)
+		DamageKillHudOnKill(DamageKillTier::Common, victim, nullptr, EvBool(ev, "headshot"));
+}
+
 static void OnInfectedDeath(void* ev) {
 	// Witch also arrives as infected_death; CI elim prefers checkpoint ledger when ready.
 	g_ciKillUndo = {};
@@ -517,6 +532,7 @@ void GameEventsHandle(void* ev) {
 		GameEventsLocalPlayOnPlayerSay(ev);
 	}
 	else if (!strcmp(n, "player_spawn")) {
+		WorldNoticeClearJockeyHeight(EngPlayerForUserID(EvInt(ev, "userid", 0)));
 		SilentSiOnPlayerSpawn(ev);
 	}
 	else if (!strcmp(n, "player_death")) {
@@ -547,6 +563,7 @@ void GameEventsHandle(void* ev) {
 		OnMeleeKill(ev);
 	}
 	else if (!strcmp(n, "zombie_death")) {
+		OnZombieDeathHud(ev);
 		ClientUxOnZombieDeath(ev);
 	}
 	else if (!strcmp(n, "player_shoved")) {
@@ -602,11 +619,16 @@ void GameEventsHandle(void* ev) {
 	else if (!strcmp(n, "witch_harasser_set")) {
 		WitchStartleOnEvent(ev);
 		const int wid = EvInt(ev, "witchid");
-		if (wid > 0) g_ckptWitchCachedId = wid;
+		if (wid > 0) {
+			g_ckptWitchCachedId = wid;
+			if (CfFeedbackWanted()) CfFeedbackEnqueue(0, CfFeedbackWitchTarget(wid), 0, 1, 0, 2);
+		}
 	}
 	else if (!strcmp(n, "witch_killed")) {
 		ElimUndoCiForWitch(EvInt(ev, "userid", 0));
 		const bool localWitch = IsLocalWitchKiller(ev);
+		if (localWitch && CfFeedbackWanted())
+			CfFeedbackEnqueue(2, CfFeedbackWitchTarget(EvInt(ev, "witchid", g_ckptWitchCachedId)), 100, 1, 0, 2);
 		ElimCreditWitch(ev, localWitch);
 		if (localWitch && DamageKillHudWanted())
 			DamageKillHudOnKill(DamageKillTier::Boss, EvInt(ev, "witchid", g_ckptWitchCachedId), nullptr, EvBool(ev, "oneshot"), true);

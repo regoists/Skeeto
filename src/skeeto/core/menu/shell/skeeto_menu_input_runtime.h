@@ -9,6 +9,7 @@ void MenuProcessKey(int digit);
 void MenuDestroyWindow();
 void MenuForceClose();
 void MenuToggle();
+void MenuOpenPage(int target);
 void MenuShellApplyLayeredAlpha();
 
 extern HDC g_menuPaintDc;

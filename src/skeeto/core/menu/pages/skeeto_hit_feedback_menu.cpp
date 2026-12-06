@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_hit_feedback_menu.h"
+#include "menu/pages/skeeto_feedback_picker.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "hud/satellite/skeeto_hud.h"
@@ -27,6 +28,7 @@ bool HitFeedbackMenuKey(int digit) {
 		break;
 	case HitFeedbackMenuAction::ToggleFriendlyFire:
 		g_optFf = !g_optFf;
+		if (g_optFf && g_optIcon) HitFeedbackMenuPrecache("menu-friendly-fire");
 		Log("menu: ff=%d", g_optFf ? 1 : 0);
 		break;
 	case HitFeedbackMenuAction::AdjustVolume:
@@ -46,7 +48,7 @@ bool HitFeedbackMenuKey(int digit) {
 		break;
 	case HitFeedbackMenuAction::ToggleHeadHit:
 		HitFeedbackSetHeadHitEnabled(!g_optHitHead);
-		if (g_optHitHead) HitFeedbackMenuPrecache("menu-head-hit");
+		if (g_optHitHead && g_optIcon) HitFeedbackMenuPrecache("menu-head-hit");
 		break;
 	case HitFeedbackMenuAction::ToggleWorkshopRecovery:
 		g_optFeedbackWorkshopRecovery = !g_optFeedbackWorkshopRecovery;
@@ -64,17 +66,30 @@ bool HitFeedbackMenuKey(int digit) {
 		break;
 	case HitFeedbackMenuAction::ToggleIcon:
 		g_optIcon = !g_optIcon;
-		if (!g_optIcon) HitFeedbackMenuOnIconDisabled();
+		if (g_optIcon) HitFeedbackMenuPrecache("menu-icon");
+		else HitFeedbackMenuOnIconDisabled();
 		Log("menu: icon=%d", g_optIcon ? 1 : 0);
 		break;
 	case HitFeedbackMenuAction::ToggleSpecialVisual:
 		g_optSiVisual = !g_optSiVisual;
+		if (g_optSiVisual && g_optIcon) HitFeedbackMenuPrecache("menu-si-visual");
 		Log("menu: siVisual=%d", g_optSiVisual ? 1 : 0);
 		break;
 	case HitFeedbackMenuAction::ToggleSpecialSound:
 		g_optSiSound = !g_optSiSound;
 		Log("menu: siSound=%d", g_optSiSound ? 1 : 0);
 		break;
+	case HitFeedbackMenuAction::OpenFeedbackPicker:
+		g_menuPage = kMenuPageFeedbackPicker;
+		g_menuSub = 0;
+		FeedbackPickerCollect();
+		MenuMarkDirty();
+		return true;
+	case HitFeedbackMenuAction::OpenCfFeedback:
+		g_menuPage = kMenuPageCfFeedback;
+		g_menuSub = 0;
+		MenuMarkDirty();
+		return true;
 	default:
 		return false;
 	}

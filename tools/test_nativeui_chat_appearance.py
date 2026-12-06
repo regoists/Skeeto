@@ -4,13 +4,14 @@ import shutil
 import subprocess
 import tempfile
 from test_nativeui_chat_binding import definition
+from skeeto_core_paths import locate
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "src/skeeto/core"
 
 
 def main():
-    runtime = (CORE / "skeeto_nativeui_runtime.cpp").read_text(encoding="utf-8")
+    runtime = locate("skeeto_nativeui_runtime.cpp").read_text(encoding="utf-8")
     source = r'''
 #include "nativeui/skeeto_nativeui_config.h"
 #include <cassert>

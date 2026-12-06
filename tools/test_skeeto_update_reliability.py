@@ -5,12 +5,12 @@ import ctypes
 import hashlib
 import json
 from pathlib import Path
+from skeeto_test_harness import CPP17, compile_cpp, write_cpp
 import re
 import shutil
 import subprocess
 import tempfile
 import time
-import os
 import zipfile
 from test_skeeto_package_layout import refresh_manifest
 
@@ -407,6 +407,11 @@ std::atomic_bool g_run{true};
 void Log(const char* fmt,...){va_list args;va_start(args,fmt);vprintf(fmt,args);puts("");va_end(args);}
 void SkeetoGameRoot(char* out,size_t n){strcpy_s(out,n,testRoot);}
 #include "platform/skeeto_workshop.cpp"
+// skeeto_workshop.cpp now resolves UiText() from skeeto_ui_text.h. The shared
+// English table lives in a separate TU that this harness intentionally omits.
+// g_uiEnglish stays false, so UiText() always uses the Chinese fallback and
+// this table is never read; define it only to satisfy the linker.
+const wchar_t* const g_uiEnglishText[static_cast<std::size_t>(UiId::Count)] = {};
 static void Pump(){clockTick+=1000;SkeetoWorkshopUpdateWorkerPump();}
 int main(int argc,char**argv){
  if(argc!=3)return 90;strcpy_s(testRoot,argv[1]);const char* mode=argv[2];g_wsUpdateEnabled=true;
@@ -490,20 +495,17 @@ int main(int argc,char**argv){
  return 0;
 }
 '''
-    (native/'worker.cpp').write_text(cpp,encoding='utf-8')
+    worker = write_cpp(native / 'worker.cpp', cpp)
     # A synthetic tiny future core tests archive discovery only; it is never
     # loaded or shipped as a game DLL and does not represent feature acceptance.
     (native/'tiny_core.cpp').write_text('extern "C" __declspec(dllexport) void necola_export(){}\nextern "C" __declspec(dllexport) const char* SkeetoBootstrapQuery(){return "Skeeto\\\\Maintain.ps1";}\n',encoding='utf-8')
-    vswhere=Path(os.environ['ProgramFiles(x86)'])/'Microsoft Visual Studio/Installer/vswhere.exe'
-    vs=Path(subprocess.check_output([str(vswhere),'-latest','-products','*','-requires','Microsoft.VisualStudio.Component.VC.Tools.x86.x64','-property','installationPath'],text=True).strip())
-    build='@echo off\ncall "'+str(vs/'VC/Auxiliary/Build/vcvarsall.bat')+'" x86 >nul\n'
-    for exe,flag in [('worker.exe',''),('current_worker.exe','/DTEST_CURRENT_CORE=1')]:
-        build+='cl /nologo /MT /O2 /EHsc /std:c++17 /utf-8 '+flag+' /I "'+str(ROOT/'src/skeeto/core')+'" /Fe:'+exe+' worker.cpp bcrypt.lib user32.lib shell32.lib\nif errorlevel 1 exit /b 1\n'
-    # Trivial exported constants need no CRT or entry point. Keep this valid
-    # synthetic PE genuinely small rather than measuring incidental CRT size.
-    build+='cl /nologo /LD /MT /O1 /Fe:tiny_core.dll tiny_core.cpp /link /NOENTRY /NODEFAULTLIB\n'
-    (native/'build.bat').write_text(build,encoding='utf-8')
-    subprocess.run(['cmd','/d','/c',str(native/'build.bat')],cwd=native,check=True)
+    flags = ('/MT', '/O2', *CPP17)
+    for name, extra in (('worker.exe', ()), ('current_worker.exe', ('/DTEST_CURRENT_CORE=1',))):
+        compile_cpp([worker], native / name, flags=(*flags, *extra),
+                    includes=[ROOT / 'src/skeeto/core'], libs=('bcrypt.lib', 'user32.lib', 'shell32.lib'))
+    # Keep this synthetic PE genuinely small rather than measuring incidental CRT size.
+    compile_cpp([native / 'tiny_core.cpp'], native / 'tiny_core.dll',
+                flags=('/LD', '/MT', '/O1'), link_flags=('/NOENTRY', '/NODEFAULTLIB'))
     for mode in modes or ('idle','current-version','one-preparation','missing-changelog','declined-update','helper-retry','damaged-stage','manual-retry','launch-retry','slow-launch-retry','download-retry','ack-failure','no-tar','small-package','host-nonblocking','current-core-recovery','same-version-ready','pending-silent','apply-failed-start','apply-failed-budget'):
         root=fixture('worker-'+mode+("'s" if mode=='no-tar' else ''))
         if mode in ('current-core-recovery','same-version-ready','current-version'):

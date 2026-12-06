@@ -1,15 +1,14 @@
 """Compile the production navigation host/return wrapper with inert game stubs."""
 from pathlib import Path
+from skeeto_test_harness import CPP17, CORE, compile_cpp, write_cpp, run_fixture
 import importlib.util
-import os
 import re
-import subprocess
 import tempfile
 import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from skeeto_core_paths import CLIENT_RUNTIME, CORE, locate, msvc_core_include_args, verify_proxy_bundle
+from skeeto_core_paths import CLIENT_RUNTIME, CORE, locate, verify_proxy_bundle
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -143,14 +142,10 @@ class Navigation(unittest.TestCase):
         fixture += 'void MenuProcessKey(int digit){' + gen.body(source, r'^(?:static )?void MenuProcessKey\(int digit\)\s*\{') + '}\n' + TEST
         with tempfile.TemporaryDirectory(prefix="skeeto-find-navigation-") as tmp:
             folder = Path(tmp)
-            (folder / "fixture.cpp").write_text(fixture, encoding="utf-8")
-            vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
-            vs = subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"], text=True).strip()
-            bat = folder / "compile.bat"
-            bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX /wd4505 /wd4702 {msvc_core_include_args()} fixture.cpp /Fe:fixture.exe user32.lib\nexit /b %errorlevel%\n', encoding="utf-8")
-            result = subprocess.run(["cmd", "/c", str(bat)], cwd=folder, capture_output=True, text=True, errors="replace")
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            result = subprocess.run([str(folder / "fixture.exe")], capture_output=True, text=True, errors="replace")
+            cpp = write_cpp(folder / "fixture.cpp", fixture)
+            exe = folder / "fixture.exe"
+            compile_cpp([cpp], exe, flags=(*CPP17, '/W4', '/WX', '/wd4505', '/wd4702'), includes=[CORE], libs=['user32.lib'])
+            result = run_fixture(exe)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             print(result.stdout.strip())
 

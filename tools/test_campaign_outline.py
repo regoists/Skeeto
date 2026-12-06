@@ -1,8 +1,9 @@
 """Compile the production outline ownership code against a serial-aware entity fixture."""
+import re
 from pathlib import Path
-import os
-import subprocess
+from skeeto_test_harness import CPP17, compile_cpp, write_cpp, check_fixture
 import tempfile
+from skeeto_core_paths import locate
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -19,11 +20,14 @@ def function(source, signature):
 
 
 def main():
-    source = (ROOT / 'src/skeeto/core/skeeto_client_runtime.cpp').read_text(encoding='utf-8')
+    source = locate('skeeto_clientux_scan.cpp').read_text(encoding='utf-8')
+    registration = locate('skeeto_skcmd_register.cpp').read_text(encoding='utf-8')
+    runtime = locate('skeeto_client_runtime.cpp').read_text(encoding='utf-8')
+    menu = locate('skeeto_interact_scan_menu.h').read_text(encoding='utf-8')
     assert '// Campaign outline ownership begin' in source, 'campaign outline ownership is not implemented'
     assert 'g_campaignWitchPublished' not in source, 'Witch no longer needs an Event queue'
     assert 'g_campaignWitchStopped' not in source
-    settings = (ROOT / 'src/skeeto/core/skeeto_scan_outline_settings.cpp').read_text(encoding='utf-8')
+    settings = locate('skeeto_scan_outline_settings.cpp').read_text(encoding='utf-8')
     assert 'bool g_optCampaignTankPropOutline = false;' in settings
     assert 'm_hasTankGlow' in source
     assert 'g_optCampaignTankPropOutline && tankPresent' in source
@@ -37,11 +41,11 @@ def main():
     assert 'kCampaignLaserCap = 8' in source
     assert 'kCampaignLaserRange' not in source
     assert 'kInteractScanCap = 96' in source
-    assert 'skeeto_laser_outline' in source
-    assert 'skeeto_interact_scan' in source
+    assert 'skeeto_laser_outline' in registration
+    assert 'skeeto_interact_scan' in registration
     assert 'InteractScanPump' in source
     assert 'CDynamicProp' in source
-    assert 'ToggleLaserOutline' not in source.split('kCampaignOutlineMenuItems[]', 1)[1].split('};', 1)[0]
+    assert 'ToggleLaserOutline' not in menu.split('kCampaignOutlineMenuItems[]', 1)[1].split('};', 1)[0]
     assert 'g_optButtonOutline' not in source
     assert 'CampaignOutlineButton' not in source
     assert 'CampaignOutlineRestore(slot); else slot = {}; }' in source
@@ -50,10 +54,12 @@ def main():
     assert 'CampaignOutlineClear(!loading)' in source
     assert 'InteractScanClear(restore)' in source
     assert 'kCampaignCarCap = 24, kCampaignWitchCap = 8, kCampaignTankCap = 8' in source
-    assert 'n < 128 && hi >= 33' in source
-    assert source.count('kCampaignOutlineMenuItems[') >= 2
-    assert 'g_campaignMapEpoch.fetch_add' in source
+    assert 'n < budget' in source
+    assert 'inline constexpr CampaignOutlineMenuItem kCampaignOutlineMenuItems[]' in menu
+    assert 'g_campaignMapEpoch.fetch_add' in runtime
     ownership = source.split('// Campaign outline ownership begin', 1)[1].split('// Campaign outline ownership end', 1)[0]
+    scan_h = locate('skeeto_clientux_scan.h').read_text(encoding='utf-8-sig')
+    slot_type = re.search(r'^struct CampaignOutlineSlot \{.*?^\};', scan_h, re.M|re.S).group()
     fixture = r'''
 #include <Windows.h>
 #include <cstdint>
@@ -88,11 +94,26 @@ static void require(bool b,const char* msg) { if(!b) {puts(msg);exit(1);} }
     alive = function(source, 'static bool CampaignOutlineWitchAlive(void* entity) {')
     props = function(source, 'static bool CampaignOutlineTankProp(void* entity) {')
     laser = function(source, 'static bool CampaignOutlineLaserSight(void* entity) {')
-    mode_gate = next(line for line in function(source, 'static void CampaignOutlinePump() {').splitlines()
+    mode_gate = next(line for line in function(source, 'void CampaignOutlinePump() {').splitlines()
                      if 'const bool campaign =' in line)
     fixture += 'static bool CampaignModeAllowed(const char* mode) {\n' + mode_gate + '\nreturn campaign;\n}\n'
-    fixture += ownership + alive + props + laser + r'''
+    pump = function(source, 'void CampaignOutlinePump() {')
+    discovery = pump[pump.index('\tconst int highest = EntHighestIndex();'):
+                     pump.index('\t\tClientClass* cc = EntClientClass(index);')]
+    fixture += ('static int scanned[2048], scannedCount, g_campaignDiscoverCursor, high;\n'
+                'static int EntHighestIndex(){return high;}\n'
+                'static void Discover(){scannedCount=0;\n' + discovery +
+                'scanned[scannedCount++]=index;}}\n')
+    fixture += slot_type + '\n' + ownership + alive + props + laser + r'''
 int main() {
+ high=32;g_campaignDiscoverCursor=33;Discover();
+ require(!scannedCount,"no discovery when there are no non-player slots");
+ high=37;g_campaignDiscoverCursor=36;Discover();
+ require(scannedCount==5 && scanned[0]==36 && scanned[1]==37 && scanned[2]==33
+     && scanned[3]==34 && scanned[4]==35,"tiny lists wrap once without rechecking indices");
+ high=2048;g_campaignDiscoverCursor=2047;Discover();
+ require(scannedCount==128 && scanned[0]==2047 && scanned[1]==33 && scanned[127]==159,
+     "large lists retain the 128-slot budget and index ceiling");
  require(CampaignModeAllowed("realism")&&CampaignModeAllowed("REALISM"),"Realism allows all three campaign outlines");
  require(CampaignModeAllowed("coop")&&CampaignModeAllowed("COOP"),"coop campaign remains allowed");
  const char* blockedModes[]={nullptr,"","versus","mutation12","survival","scavenge","mutation1"};
@@ -145,14 +166,12 @@ int main() {
  puts("PASS outline ownership: native registration, exact restore, foreign writes, existing glow, calm/startled/dead Witch, Tank hittable flag, laser pickup and serial reuse");
 }
 '''
-    vswhere = Path(os.environ['ProgramFiles(x86)']) / 'Microsoft Visual Studio/Installer/vswhere.exe'
-    vs = subprocess.check_output([str(vswhere), '-latest', '-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], text=True).strip()
     with tempfile.TemporaryDirectory(prefix='skeeto-campaign-outline-') as tmp:
         folder = Path(tmp)
-        (folder/'fixture.cpp').write_text(fixture, encoding='utf-8')
-        (folder/'build.bat').write_text('@echo off\ncall "'+vs+'\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /O2 /MT /EHsc /std:c++17 /utf-8 fixture.cpp /Fe:fixture.exe\nif errorlevel 1 exit /b 1\nfixture.exe\n', encoding='utf-8')
-        subprocess.run(['cmd','/c','build.bat'],cwd=folder,check=True)
-
+        cpp = write_cpp(folder / "fixture.cpp", fixture)
+        exe = folder / "fixture.exe"
+        compile_cpp([cpp], exe, flags=("/O2", "/MT", *CPP17))
+        check_fixture(exe)
 
 if __name__ == '__main__':
     main()

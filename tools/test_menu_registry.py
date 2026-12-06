@@ -201,7 +201,7 @@ format_sensitive_tables = [
         "CycleCommonStyle", "CycleSpecialStyle", "ToggleSpecialVisual", "ToggleSpecialSound",
         "ToggleSpecialKill", "CycleHitMode", "ToggleHeadHit", "CycleBossHitTrigger",
         "ToggleBloodSplat", "ToggleFriendlyFire", "AdjustVolume", "CycleJsonLimit",
-        "CycleParticleManifestLimit", "ToggleWorkshopRecovery",
+        "CycleParticleManifestLimit", "ToggleWorkshopRecovery", "OpenFeedbackPicker", "OpenCfFeedback",
     ]),
     ("SkeetoScriptMenuItemsValid", "kSkeetoScriptMenuItems", "SkeetoScriptMenuAction", [
         "ToggleLowHealthCue", "ToggleHealFade", "ToggleEmptyMagSound", "ToggleLowAmmoSound",
@@ -275,7 +275,7 @@ for switch in action_switches:
 
 # Hit feedback had been the renderer/input fallthrough for every otherwise
 # unhandled page. Keep its rows explicit and use the same table for both paths.
-assert initializer_count(hit_feedback_items) == 18
+assert initializer_count(hit_feedback_items) == 20
 assert "HitFeedbackMenuPageCount()" in PROXY
 assert "HitFeedbackMenuLabel(0, 1" in PROXY and "HitFeedbackMenuLabel(1, 4" in PROXY
 assert "HitFeedbackMenuLabel(1, 6" in PROXY
@@ -283,9 +283,9 @@ assert "HitFeedbackMenuLabel(1, 7" in PROXY
 assert "HitFeedbackMenuItemAt(g_menuSub, digit)" in PROXY
 assert "if (g_menuPage != kMenuPageHitFeedback) return false;" in PROXY
 _hit_paint = locate("skeeto_hit_feedback_menu_paint.inl").read_text(encoding="utf-8")
-assert _hit_paint.index("if (g_menuSub == 1)") - _hit_paint.index(
-    "if (g_menuPage != kMenuPageHitFeedback) return false;"
-) < 400
+assert _hit_paint.index("if (g_menuPage != kMenuPageHitFeedback) return false;") < _hit_paint.index("if (g_menuSub == 2)")
+assert _hit_paint.index("if (g_menuSub == 2)") < _hit_paint.index("if (g_menuSub == 1)")
+assert "'V', 'T', 'I', 'O'" in source("skeeto_menu_input_runtime.cpp")
 
 # A numbered adjustment on a multi-value page is resolved through the same
 # row lookup as the digit action. Changing page without a selection is inert.
@@ -562,6 +562,13 @@ assert len(overlay_pages) == len(overlay) and not routes.keys() & overlay_pages
 assert "if (OverlayHudEditPage(g_menuPage))" in paint_dispatch
 retired_pages = {"kMenuPageLegacyRedirect", "kMenuPageAmmoSegHud"}
 assert routes.keys() | overlay_pages == _menu_page_ids.keys() - retired_pages
+assert routes["kMenuPageCfFeedback"] == "CfFeedbackMenuPaint"
+assert routes["kMenuPageCfCrosshair"] == "CfXhairMenuPaint"
+assert routes["kMenuPageFeedbackPicker"] == "FeedbackPickerPaint"
+assert "FeedbackPickerDigit(digit)" in source("skeeto_menu_input_runtime.cpp")
+assert "FeedbackPickerPreviewPump()" in PROXY
+cf_input = source("skeeto_menu_input_runtime.cpp")
+assert "CfXhairMenuAdjust(dir)" in cf_input and "CfXhairMenuKey(digit)" in cf_input
 for page, painter in {
     "HitFeedback": "HitFeedbackMenuPaint",
     "BotNameEdit": "ClientFeatureHubMenuPaint",

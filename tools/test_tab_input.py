@@ -1,9 +1,9 @@
 """Verify TAB routing, settings and kill counters against a controlled game scene."""
 
-import os
 from pathlib import Path
-import subprocess
+from skeeto_test_harness import CORE, CPP17, compile_cpp, write_cpp, check_fixture
 import tempfile
+from skeeto_core_paths import locate
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,6 +14,8 @@ SOURCE = r'''
 #include <cassert>
 #include <string>
 #include <vector>
+struct SkeetoSettingsModule;
+bool SkeetoSettingsRegister(const SkeetoSettingsModule&) { return true; }
 
 void* g_engine = reinterpret_cast<void*>(1);
 std::atomic_bool g_paintGameUiVisible{false};
@@ -189,22 +191,13 @@ int main() {
 
 
 def main():
-    vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
-    vs = Path(subprocess.check_output([
-        str(vswhere), "-latest", "-products", "*", "-requires",
-        "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath",
-    ], text=True).strip())
     with tempfile.TemporaryDirectory(prefix="skeeto-tab-input-") as temp:
         work = Path(temp)
-        (work / "fixture.cpp").write_text(SOURCE, encoding="utf-8")
-        (work / "compile.bat").write_text(
-            f'@echo off\ncall "{vs / "VC/Auxiliary/Build/vcvarsall.bat"}" x86 >nul\n'
-            f'cl /nologo /EHsc /std:c++17 /utf-8 /I "{CORE}" fixture.cpp '
-            f'"{CORE / "skeeto_tab_board_state.cpp"}" "{CORE / "skeeto_panel_style.cpp"}" /Fe:fixture.exe\n',
-            encoding="utf-8",
-        )
-        subprocess.run(["cmd", "/d", "/c", "compile.bat"], cwd=work, check=True)
-        subprocess.run([str(work / "fixture.exe")], cwd=work, check=True, timeout=10)
+        cpp = write_cpp(work / "fixture.cpp", SOURCE)
+        exe = work / "fixture.exe"
+        compile_cpp([cpp, locate("skeeto_tab_board_state.cpp"), locate("skeeto_panel_style.cpp")], exe, flags=CPP17, includes=[CORE], libs=[])
+        check_fixture(exe, timeout=10)
+
     print("PASS TAB bindings, native scoreboard release, settings round trip and checkpoint rebase")
 
 

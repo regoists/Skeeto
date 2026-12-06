@@ -4,11 +4,12 @@ import shutil
 import subprocess
 import tempfile
 from test_nativeui_chat_binding import definition
+from skeeto_core_paths import locate
 
 ROOT = Path(__file__).resolve().parents[1]
 
 def main():
-    runtime = (ROOT / "src/skeeto/core/skeeto_nativeui_runtime.cpp").read_text(encoding="utf-8")
+    runtime = locate("skeeto_nativeui_runtime.cpp").read_text(encoding="utf-8")
     actual = definition(runtime, "ColorAbi")
     source = r'''
 #include <cassert>

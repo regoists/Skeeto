@@ -1,6 +1,6 @@
 """Execute the production viewmodel pose math/store without engine or rendering APIs."""
 from pathlib import Path
-import os
+from skeeto_test_harness import CPP17, CORE, compile_cpp
 import subprocess
 import sys
 import tempfile
@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from skeeto_core_paths import locate, msvc_core_include_args
+from skeeto_core_paths import locate
 FIXTURES = r'''
 using namespace skviewmodel;
 static bool Near(float a,float b) { return std::fabs(a-b)<0.0001f; }
@@ -89,19 +89,9 @@ class ViewmodelPose(unittest.TestCase):
         out = Path(cls.temp.name)
         cpp = out / "test.cpp"
         cpp.write_text("#include <cmath>\n#include <cstring>\n#include <cstdio>\n#include <cstdlib>\n#include <cstdint>\n#include <cstddef>\n" + production + FIXTURES, encoding="utf-8")
-        vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
-        vs = subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"], text=True).strip()
         cls.exe = out / "test.exe"
-        bat = out / "compile.bat"
-        bat.write_text(
-            f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
-            f'cl /nologo /EHsc /std:c++17 /D_CRT_SECURE_NO_WARNINGS /utf-8 /W4 /Fe"{cls.exe}" '
-            f'{msvc_core_include_args()} "{cpp}" "{codec}"\nexit /b %errorlevel%\n',
-            encoding="utf-8",
-        )
-        result = subprocess.run(["cmd", "/c", str(bat)], cwd=out, capture_output=True, text=True, errors="replace")
-        if result.returncode:
-            raise RuntimeError(result.stdout + result.stderr)
+        compile_cpp([cpp, codec], cls.exe, flags=(*CPP17, "/D_CRT_SECURE_NO_WARNINGS", "/W4"),
+                    includes=[CORE])
 
     @classmethod
     def tearDownClass(cls): cls.temp.cleanup()

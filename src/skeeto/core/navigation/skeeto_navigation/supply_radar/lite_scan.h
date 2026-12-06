@@ -30,7 +30,7 @@ static void SetActiveSource(const RadarSource& next,unsigned now){
 }
 static map_supply::Parser supplyParser;
 static void CloseSupplyMap(){supplyParser.Cancel();if(supplyFile&&filesystem)VCall<void(__thiscall*)(void*,void*)>(filesystem,3)(filesystem,supplyFile);supplyFile=nullptr;supplyBytes.Clear();supplyRead=0;supplyHints.Clear();}
-static void ClearMap(){ResetDisplay();scan_profile::Reset();propertyCount=0;CloseSupplyMap();radarMap[0]=0;metadataMode=-1;activeSource={};live=playerValid=false;layout::End();}
+static void ClearMap(){ResetDisplay();laserModelKey=0;nextLaserModelProbe=0;scan_profile::Reset();propertyCount=0;CloseSupplyMap();radarMap[0]=0;metadataMode=-1;activeSource={};live=playerValid=false;layout::End();}
 static void OpenSupplyMap(const char* path){
     
     if(!filesystem||!MethodOK(filesystem,4)||!MethodOK(filesystem,5))return;

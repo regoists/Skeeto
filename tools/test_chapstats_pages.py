@@ -3,26 +3,12 @@
 Engine drawing is deliberately excluded. This does not validate game behavior.
 """
 from pathlib import Path
-import os
 import re
 import subprocess
 import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[1]
-
-
-def block(source, pattern):
-    match = re.search(pattern, source, re.MULTILINE)
-    if not match:
-        raise ValueError(f"Missing production block: {pattern}")
-    opening = source.index("{", match.start())
-    depth = 1
-    end = opening + 1
-    while depth:
-        depth += (source[end] == "{") - (source[end] == "}")
-        end += 1
-    return source[match.start():end]
+from skeeto_test_harness import CPP17, compile_cpp, write_cpp, block, ROOT
 
 
 DISPLAY_BOUNDARIES = r"""
@@ -667,28 +653,17 @@ class ChapterPages(unittest.TestCase):
         chunks.extend((DISPLAY_BOUNDARIES, FIXTURES))
         cls.temp = tempfile.TemporaryDirectory(prefix="skeeto-chapstats-")
         out = Path(cls.temp.name)
-        cpp = out / "test.cpp"; cpp.write_text("\n".join(chunks), encoding="utf-8")
-        vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
-        vs = subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires",
-                                      "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property",
-                                      "installationPath"], text=True).strip()
+        cpp = write_cpp(out / "test.cpp", "\n".join(chunks))
         cls.exe = out / "test.exe"
-        bat = out / "compile.bat"
         core = ROOT / "src/skeeto/core"
-        bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
-                       f'cl /nologo /EHsc /std:c++17 /utf-8 /W3 /D_CRT_SECURE_NO_WARNINGS /I"{core}" '
-                       f'test.cpp "{core / "chapstats/skeeto_chapstats_model.cpp"}" '
-                       f'"{core / "chapstats/skeeto_chapstats_score_config.cpp"}" '
-                       f'"{core / "chapstats/skeeto_chapstats_event_state.cpp"}" '
-                       f'"{core / "hud/satellite/skeeto_chapstats_score_hud.cpp"}" '
-                       f'"{core / "chapstats/skeeto_chapstats_panel_assets.cpp"}" '
-                       f'"{core / "chapstats/skeeto_chapstats_paint.cpp"}" '
-                       f'"{core / "chapstats/skeeto_chapstats_lifecycle.cpp"}" /Fe:test.exe\n'
-                       'exit /b %errorlevel%\n', encoding="utf-8")
-        result = subprocess.run(["cmd", "/c", "compile.bat"], cwd=out,
-                                capture_output=True, text=True, errors="replace")
-        if result.returncode:
-            raise RuntimeError(result.stdout + result.stderr)
+        sources = [cpp, *(core / relative for relative in (
+            "chapstats/skeeto_chapstats_model.cpp", "chapstats/skeeto_chapstats_score_config.cpp",
+            "chapstats/skeeto_chapstats_event_state.cpp", "hud/satellite/skeeto_chapstats_score_hud.cpp",
+            "chapstats/skeeto_chapstats_panel_assets.cpp", "chapstats/skeeto_chapstats_paint.cpp",
+            "chapstats/skeeto_chapstats_lifecycle.cpp",
+        ))]
+        compile_cpp(sources, cls.exe, flags=(*CPP17, "/W3", "/D_CRT_SECURE_NO_WARNINGS"),
+                    includes=[core])
 
     @classmethod
     def tearDownClass(cls):

@@ -101,6 +101,7 @@ Kill g_inbox[kMaxPops]{};
 Kill g_recentCounts[8]{};
 unsigned g_nextCount = 0;
 unsigned g_inboxCount = 0;
+int g_eventKills[3]{}; // Under g_inboxLock; independent of popup capacity and lifetime.
 unsigned g_generation = 0;
 unsigned g_paintGeneration = 0;
 
@@ -132,14 +133,32 @@ void CollectKill(unsigned tier) {
     }
 }
 
-void SyncReset() {
-    AcquireSRWLockShared(&g_inboxLock);
-    const unsigned generation = g_generation;
-    ReleaseSRWLockShared(&g_inboxLock);
+void SyncPaintGeneration(unsigned generation) {
     if (g_paintGeneration != generation) {
         g_paint = {};
         g_paintGeneration = generation;
     }
+}
+
+void SyncReset() {
+    AcquireSRWLockShared(&g_inboxLock);
+    const unsigned generation = g_generation;
+    ReleaseSRWLockShared(&g_inboxLock);
+    SyncPaintGeneration(generation);
+}
+
+unsigned DrainKills(Kill (&deaths)[kMaxPops]) {
+    int eventKills[3];
+    AcquireSRWLockExclusive(&g_inboxLock);
+    const unsigned generation = g_generation;
+    const unsigned count = g_inboxCount;
+    memcpy(deaths, g_inbox, count * sizeof(Kill));
+    memcpy(eventKills, g_eventKills, sizeof(eventKills));
+    g_inboxCount = 0;
+    ReleaseSRWLockExclusive(&g_inboxLock);
+    SyncPaintGeneration(generation);
+    memcpy(g_paint.eventKills, eventKills, sizeof(eventKills));
+    return count;
 }
 
 bool HasPoint(const float* point) {
@@ -220,15 +239,16 @@ bool ReadKillPoint(const Kill& k, float* point) {
 void ApplyKill(const Kill& k, DWORD now) {
     if (now - k.at > kMaxEventAge) return;
     if (k.entity > 0) {
-        for (const Kill& previous : g_paint.recentKills) {
-            if (previous.entity == k.entity && previous.tier == k.tier
-                && k.at - previous.at < (k.tier == DamageKillTier::Boss ? 3000u : 250u))
-                return;
+        if (k.tier != DamageKillTier::Common) {
+            for (const Kill& previous : g_paint.recentKills) {
+                if (previous.entity == k.entity && previous.tier == k.tier
+                    && k.at - previous.at < (k.tier == DamageKillTier::Boss ? 3000u : 250u))
+                    return;
+            }
         }
         g_paint.recentKills[g_paint.nextKill++ % _countof(g_paint.recentKills)] = k;
     }
     const auto tier = static_cast<unsigned>(k.tier);
-    ++g_paint.eventKills[tier];
     Combo& combo = g_paint.combo[tier];
     combo.count = combo.count && k.at - combo.at <= kComboMs ? combo.count + 1 : 1;
     combo.at = k.at;
@@ -463,6 +483,7 @@ struct SettingsRegistration {
 void DamageKillHudReset() {
     AcquireSRWLockExclusive(&g_inboxLock);
     g_inboxCount = 0;
+    for (auto& kills : g_eventKills) kills = 0;
     for (auto& death : g_recentCounts) death = {};
     g_nextCount = 0;
     ++g_generation;
@@ -634,19 +655,25 @@ void DamageKillHudOnKill(DamageKillTier tier, int entity, const float* point, bo
     Kill k{{}, GetTickCount(), entity, tier, headshot, witch};
     if (HasPoint(point)) memcpy(k.point, point, sizeof(k.point));
     AcquireSRWLockExclusive(&g_inboxLock);
-    if (g_damageKillHud.counter && g_damageKillHud.counterMode != DamageKillCounterMode::Campaign) {
-        bool duplicate = false;
-        if (entity > 0) {
-            for (const Kill& previous : g_recentCounts) {
-                if (previous.entity == entity && previous.tier == tier
-                    && k.at - previous.at < (tier == DamageKillTier::Boss ? 3000u : 250u)) {
-                    duplicate = true;
-                    break;
-                }
+    bool duplicate = false;
+    // Common kills have a single event source. Do not drop a new kill
+    // merely because a busy server recycled the same entity index.
+    if (entity > 0 && tier != DamageKillTier::Common) {
+        for (const Kill& previous : g_recentCounts) {
+            if (previous.entity == entity && previous.tier == tier
+                && k.at - previous.at < (tier == DamageKillTier::Boss ? 3000u : 250u)) {
+                duplicate = true;
+                break;
             }
-            if (!duplicate) g_recentCounts[g_nextCount++ % _countof(g_recentCounts)] = k;
         }
-        if (!duplicate) CollectKill(static_cast<unsigned>(tier));
+        if (!duplicate) g_recentCounts[g_nextCount++ % _countof(g_recentCounts)] = k;
+    }
+    if (!duplicate) {
+        const auto index = static_cast<unsigned>(tier);
+        // Preserve the event history when switching to Campaign mid-chapter.
+        if (g_eventKills[index] < INT_MAX) ++g_eventKills[index];
+        if (g_damageKillHud.counter && g_damageKillHud.counterMode != DamageKillCounterMode::Campaign)
+            CollectKill(index);
     }
     if (g_inboxCount < kMaxPops) g_inbox[g_inboxCount++] = k;
     ReleaseSRWLockExclusive(&g_inboxLock);
@@ -660,13 +687,8 @@ void DamageKillHudPaint(bool worldVisible, bool screenVisible) {
     if (!liveSession && !preview) return;
     const DWORD now = GetTickCount();
     if (liveSession) {
-        SyncReset();
         Kill deaths[kMaxPops];
-        AcquireSRWLockExclusive(&g_inboxLock);
-        const unsigned count = g_inboxCount;
-        memcpy(deaths, g_inbox, count * sizeof(Kill));
-        g_inboxCount = 0;
-        ReleaseSRWLockExclusive(&g_inboxLock);
+        const unsigned count = DrainKills(deaths);
         for (unsigned i = 0; i < count; ++i) ApplyKill(deaths[i], now);
     }
     int sw = 0, sh = 0;

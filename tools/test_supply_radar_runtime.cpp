@@ -2,7 +2,10 @@
 #include "navigation/skeeto_navigation.cpp"
 #include <cstdio>
 static int calls=0,checks=0,failures=0;
+static int laserModelCalls=0,precachedLaser=-1;
+int LaserRoundModelKey(){++laserModelCalls;return precachedLaser;}
 void* g_engine=nullptr;void* g_entlist=nullptr;
+std::atomic<unsigned> g_campaignMapEpoch{0};
 void Log(const char*,...){}
 int SurfTextWFont(unsigned long,const wchar_t*){return 0;}
 void* EntGet(int){++calls;return nullptr;}
@@ -11,6 +14,8 @@ void* EntFromHandle(int){++calls;return nullptr;}
 int EntHighestIndex(){++calls;return 0;}
 int EngLocal(){++calls;return 1;}
 bool EngInGame(){++calls;return false;}
+bool ListenCampaignFlowPercent(int*){return false;}
+const wchar_t* const g_uiEnglishText[static_cast<std::size_t>(UiId::Count)]{};
 void SurfColor(int,int,int,int){}
 void SurfFill(int,int,int,int){}
 void SurfTextAt(unsigned long,int,int,COLORREF,const wchar_t*){}
@@ -32,6 +37,57 @@ static void DefaultsAndIsolation(){
     Check(!skeeto_nav::RadarItemSupported(10)&&skeeto_nav::RadarItemSupported(32)&&skeeto_nav::RadarItemSupported(34),"supported labels include the new world supplies");
     Check(std::wcslen(skeeto_nav::RadarItemName(34))>0&&std::wcslen(skeeto_nav::RadarItemName(1))>0,"every label has a name");
     Check(!ScanSetting(options::Opacity)&&!ScanSetting(options::Direction)&&!ScanSetting(options::LayoutBase)&&ScanSetting(options::Range)&&ScanSetting(options::ItemBase+3)&&ScanSetting(options::MapMetadata),"only entity-selection settings reset the scan");
+}
+static void LaserPrecache(){
+    skeeto_nav::RadarResetDefaults();ClearMap();
+    const auto id=unsigned(supplyradar::items::Label::Laser);
+    options::Set(options::ItemBase+id,0);
+    PrepareLaserModel(100);
+    Check(laserModelCalls==0,"laser filter off never probes the precache");
+    options::Set(options::ItemBase+id,1);
+    PrepareLaserModel(100);precachedLaser=123;
+    PrepareLaserModel(299);
+    Check(laserModelCalls==1&&UpgradeLabel(123)==supplyradar::items::Label::None,"unresolved key retries at a bounded cadence without labeling unknown models");
+    PrepareLaserModel(300);PrepareLaserModel(600);
+    Check(laserModelCalls==2&&UpgradeLabel(123)==supplyradar::items::Label::Laser,"confirmed pickup index works even without model-name lookup");
+    Check(UpgradeLabel(124)==supplyradar::items::Label::None,"other upgrade models are not classified as lasers");
+    ClearMap();precachedLaser=321;PrepareLaserModel(301);
+    Check(laserModelCalls==3&&UpgradeLabel(123)==supplyradar::items::Label::None&&UpgradeLabel(321)==supplyradar::items::Label::Laser,"new map invalidates the model index and retry timer");
+    ClearMap();skeeto_nav::RadarResetDefaults();
+}
+static ClientClass scanClass{};
+static int liveLookups=0;
+static bool scanDormant=false;
+static ClientClass* __fastcall ScanClass(void*,void*){return &scanClass;}
+static bool __fastcall ScanDormant(void*,void*){return scanDormant;}
+static void* netMethods[8]={nullptr,(void*)&ScanClass,nullptr,nullptr,nullptr,nullptr,nullptr,(void*)&ScanDormant};
+static void** fakeNetworkable=netMethods;
+static void* __fastcall ScanNetworkable(void*,void*,int){return &fakeNetworkable;}
+static void* __fastcall ScanEntity(void*,void*,int){++liveLookups;return nullptr;}
+static void* scanMethods[4]={(void*)&ScanNetworkable,nullptr,nullptr,(void*)&ScanEntity};
+static void** fakeEntityList=scanMethods;
+static void FilteredDiscovery(){
+    skeeto_nav::RadarResetDefaults();ClearMap();entities=&fakeEntityList;liveLookups=0;
+    Candidate found{};
+    const int medical=options::ItemBase+unsigned(supplyradar::items::Label::Medical);
+    scanClass.name="CFirstAidKit";options::Set(medical,0);
+    Check(!Inspect(40,found)&&liveLookups==0,"disabled fixed-label supplies never resolve an entity");
+    options::Set(medical,1);
+    Check(!Inspect(40,found)&&liveLookups==1,"enabled fixed-label supplies still resolve the current entity");
+    scanDormant=true;
+    Check(!Inspect(40,found)&&liveLookups==1,"dormant filter remains in effect");
+    scanDormant=false;
+    const int laser=options::ItemBase+unsigned(supplyradar::items::Label::Laser);
+    options::Set(laser,0);
+    options::Set(options::ItemBase+unsigned(supplyradar::items::Label::ExplosiveAmmo),0);
+    options::Set(options::ItemBase+unsigned(supplyradar::items::Label::IncendiaryAmmo),0);
+    scanClass.name="CBaseUpgradeItem";
+    Check(!Inspect(40,found)&&liveLookups==1,"upgrades skip live lookup when all three labels are disabled");
+    options::Set(laser,1);
+    Check(!Inspect(40,found)&&liveLookups==2,"laser still reaches the live lookup and model classifier");
+    scanClass.name="CWeaponSpawn";
+    Check(!Inspect(40,found)&&liveLookups==3,"weapon spawn still resolves the live weapon id before filtering");
+    entities=nullptr;ClearMap();skeeto_nav::RadarResetDefaults();
 }
 static void SetBoxes(unsigned id,layout::Box box,layout::Box plate){layout::boxes[id]=layout::automaticBoxes[id]=box;layout::panelBoxes[id]=plate;layout::visualBoxes[id]=box;}
 static void LiveEditing(){
@@ -102,4 +158,4 @@ static void StatsLine(){
     char text[400]{};unsigned n=skeeto_nav::RadarStats(text,sizeof text);
     Check(n>20&&n<sizeof text&&std::strstr(text,"radar ready=")&&std::strstr(text,"work avg/peak="),"diagnostic line reports state and cost");
 }
-int main(){DefaultsAndIsolation();LiveEditing();MenuDrivenEditStart();ArtworkAndFonts();StatsLine();std::printf("%d runtime checks, %d failures\n",checks,failures);return failures?1:0;}
+int main(){DefaultsAndIsolation();LaserPrecache();FilteredDiscovery();LiveEditing();MenuDrivenEditStart();ArtworkAndFonts();StatsLine();std::printf("%d runtime checks, %d failures\n",checks,failures);return failures?1:0;}

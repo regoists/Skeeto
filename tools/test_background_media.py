@@ -3,21 +3,17 @@
 Runs the full production background module without Source/VGUI or game files.
 Requires an existing ffmpeg on PATH; installs nothing.
 """
-import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
-from test_chapstats_pages import ROOT
+from skeeto_test_harness import CPP17, compile_cpp, write_cpp, check_fixture, ROOT
 
 
 def run():
     ffmpeg = shutil.which('ffmpeg')
     if not ffmpeg:
         raise RuntimeError('ffmpeg is required for this optional media test')
-    vswhere = Path(os.environ['ProgramFiles(x86)']) / 'Microsoft Visual Studio/Installer/vswhere.exe'
-    vs = subprocess.check_output([str(vswhere), '-latest', '-products', '*', '-requires',
-                                  'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], text=True).strip()
     core = ROOT / 'src/skeeto/core'
     with tempfile.TemporaryDirectory(prefix='skeeto-media-') as temp:
         folder = Path(temp)
@@ -63,7 +59,9 @@ static bool waitPosition(LONGLONG min,LONGLONG max){for(int i=0;i<300;++i){paint
 static void advance(int ms){for(int i=0;i<ms/10;++i){paint();Sleep(10);}}
 int main(int argc,char** argv){
  assert(argc==2);SkeetoBackgroundInitialize(argv[1],log);SkeetoBackgroundSetVolume(0);
- SkeetoBackgroundSetEnabled(true);SkeetoBackgroundSetMenuActive(true);assert(SkeetoBackgroundScan());
+ // The default advance mode is sequential playlist; this single-asset loop
+ // check needs in-decoder looping, so select the loop mode explicitly.
+ SkeetoBackgroundSetEnabled(true);SkeetoBackgroundSetMenuActive(true);SkeetoBackgroundSetMp4Advance(SKEETO_BG_MP4_LOOP);assert(SkeetoBackgroundScan());
  assert(waitPosition(1000000,20000000));auto s=SkeetoBackgroundGetPlayback();assert(s.seekable&&s.duration>=59000000&&s.duration<=61000000);
  assert(SkeetoBackgroundSetPaused(true));advance(100);auto pos=SkeetoBackgroundGetPlayback().position;const int restartBefore=restarts;
  advance(300);assert(SkeetoBackgroundGetPlayback().position==pos&&restarts==restartBefore);
@@ -82,12 +80,12 @@ int main(int argc,char** argv){
  printf("PASS: real MF MP4 metadata/pause/resume/seek/loop/menu reentry/asset reload/paused shutdown; waveOut pause=%d restart=%d reset=%d\n",pauses.load(),restarts.load(),resets.load());
 }
 '''
-        (folder / 'fixture.cpp').write_text(source, encoding='utf-8')
-        (folder / 'run.bat').write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\n'
-                                     f'cl /nologo /EHsc /std:c++17 /utf-8 /D_CRT_SECURE_NO_WARNINGS /W3 /I"{core}" fixture.cpp /Fe:fixture.exe '
-                                     '/link windowscodecs.lib mfplat.lib mfreadwrite.lib mfuuid.lib propsys.lib winmm.lib ole32.lib shell32.lib\n'
-                                     'if errorlevel 1 exit /b 1\nfixture.exe "%CD%"\nexit /b %errorlevel%\n', encoding='utf-8')
-        subprocess.run(['cmd', '/c', 'run.bat'], cwd=folder, check=True, timeout=90)
+        cpp = write_cpp(folder / 'fixture.cpp', source)
+        exe = folder / 'fixture.exe'
+        compile_cpp([cpp], exe, flags=(*CPP17, '/D_CRT_SECURE_NO_WARNINGS', '/W3'),
+                    includes=[core], libs=('windowscodecs.lib', 'mfplat.lib', 'mfreadwrite.lib',
+                    'mfuuid.lib', 'propsys.lib', 'winmm.lib', 'ole32.lib', 'shell32.lib'))
+        check_fixture(exe, folder, timeout=90)
 
 
 if __name__ == '__main__':

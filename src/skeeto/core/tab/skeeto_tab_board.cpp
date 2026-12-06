@@ -45,7 +45,7 @@ struct TabBoardRow {
 	int ci, si;
 	int sk;            // survivors killed (infected rows)
 	int wep, side, nade, kit, pills;
-	int clip;          // primary magazine (-1 unknown)
+	int clip, ammo;    // primary magazine and reserve (-1 unknown)
 	float revive;      // <0 none
 	bool local, bot, dead, incap, hanging, third, ghost;
 	char melee[24];
@@ -302,13 +302,14 @@ static void TabBoardGather() {
 				r.wep = s.wep;
 				r.side = s.side;
 				r.clip = s.clip;
+				r.ammo = s.ammo;
 				r.nade = s.nade;
 				r.kit = s.kit;
 				r.pills = s.pills;
 				memcpy(r.melee, s.melee, sizeof(r.melee));
 			} else {
 				r.wep = r.side = r.nade = r.kit = r.pills = TW_None;
-				r.clip = -1;
+				r.clip = r.ammo = -1;
 			}
 			const int idleUid = TabBoardSurvivorName(r, pi, s.name, e, pr);
 			noteIdleHumanUid(idleUid);
@@ -996,16 +997,25 @@ void TabBoardDraw(bool preview, bool quiet) {
 			// Weapons (same letterbox icons as the teammate HUD) + items. During HUD
 			// quiet no material icons are touched.
 			if (!r.dead && icons) {
-				const bool clip = tier < 2 && r.clip >= 0 && r.wep != TW_None && TeamHudIsGun(r.wep);
 				if (r.wep != TW_None) {
-					TeamHudDrawWepIconLetterbox(x0 + U(kTbXPri), cy - wepH / 2, U(clip ? kTbWPri - 26 : kTbWPri - 6),
-						wepH, r.wep, nullptr);
-					if (clip) {
-						wchar_t c[12]{};
-						swprintf_s(c, 12, L"%d", r.clip);
-						TbTextRight(g_tbFontSmall, x0 + U(kTbXPri + kTbWPri - 2), cy + U(1), g_tbPxSmall,
-							r.clip == 0 ? RGB(234, 84, 84) : RGB(206, 212, 222), c);
+					const int priX = x0 + U(kTbXPri);
+					int iconW = U(kTbWPri - 6);
+					wchar_t ammoText[12]{};
+					int ammoX = 0;
+					if (tier < 2 && r.clip >= 0 && TeamHudIsGun(r.wep)) {
+						if (r.ammo >= 0)
+							swprintf_s(ammoText, L"%d/%d", r.clip, r.ammo);
+						else
+							swprintf_s(ammoText, L"%d", r.clip);
+						ammoX = x0 + U(kTbXPri + kTbWPri - 2) - SurfTextWFont(g_tbFontSmall, ammoText);
+						const int budget = ammoX - priX - U(4);
+						if (ammoX >= priX && budget < iconW) iconW = budget;
 					}
+					if (iconW > 0)
+						TeamHudDrawWepIconLetterbox(priX, cy - wepH / 2, iconW, wepH, r.wep, nullptr);
+					if (ammoText[0] && ammoX >= priX)
+						TbText(g_tbFontSmall, ammoX, cy + U(1), g_tbPxSmall,
+							r.clip == 0 ? RGB(234, 84, 84) : RGB(206, 212, 222), ammoText);
 				} else {
 					TbText(g_tbFontSmall, x0 + U(kTbXPri), cy, g_tbPxSmall, cDim, L"\x2014");
 				}

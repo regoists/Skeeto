@@ -581,7 +581,9 @@ void KillFeedOnGoldEvent(void* ev, const char* name) {
 		return;
 	}
 	if (!strcmp(name, "jockey_headshot")) {
-		KillFeedMarkJockeyHead(EvInt(ev, "userid", 0), EvInt(ev, "attacker", 0));
+		const int uid = EvInt(ev, "userid", 0);
+		if (uid > 0 && WorldNoticeJockeyHighEnough(EngPlayerForUserID(uid), uid))
+			KillFeedMarkJockeyHead(uid, EvInt(ev, "attacker", 0));
 		return;
 	}
 }
@@ -1000,7 +1002,7 @@ static void KillFeedDrawWep(int x, int cy, const KillFeedRow& r, int a, int sc) 
 		KillFeedDrawWepClear(x, cy, r.wep, a, sc);
 }
 
-// Square tactical reticle: four corner brackets + four short outward bars (killfeed HS).
+// Headshot fallback when the shared badge material cannot draw.
 static void KillFeedDrawHs(int cx, int cy, int a, int sc) {
 	if (a <= 0) return;
 	const int half = HudScalePx(6, sc);
@@ -1243,7 +1245,7 @@ void KillFeedPaint() {
 		KillFeedDrawWep(tx, y + rowH / 2, show[i], alpha, sc);
 		tx += glyphW;
 		if (show[i].hs) {
-			KillFeedDrawHs(tx + hsW / 2, y + rowH / 2, alpha, sc);
+			KillFeedDrawHeadshotBadge(tx, y + (rowH - hsW) / 2, hsW, 0xffffffu, alpha, sc);
 			tx += hsW + hsGap;
 		}
 		const wchar_t* vic = KillFeedVicLabel(show[i].vicKind, show[i].vic);

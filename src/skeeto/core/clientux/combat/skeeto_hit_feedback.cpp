@@ -1,8 +1,12 @@
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
+#include "clientux/listen/skeeto_listen_local_externs.h"
 #include "clientux/combat/skeeto_damage_events_queue.h"
+#include "clientux/combat/skeeto_cf_feedback_runtime.h"
 #include "settings/skeeto_clientux_settings.h"
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
+#include "view/skeeto_cf_xhair.h"
+#include "chapstats/skeeto_checkpoint_stats.h"
 #include "clientux/combat/skeeto_hit_feedback_externs.h"
 #include "settings/skeeto_hit_feedback_settings.h"
 #include "platform/skeeto_style.h"
@@ -45,19 +49,42 @@ DWORD g_lastHitFeedbackAt = 0;
 DWORD g_suppressCommonHitUntil = 0;
 bool g_pendingCommonHit = false;
 DWORD g_pendingCommonHitAt = 0;
-bool g_pendingCiImpactScan = false;
-float g_ciTracePos[3]{};
-DWORD g_lastCiTraceAt = 0;
+static std::atomic_bool g_pendingCiImpactScan{false};
+struct CiImpact { float point[3]; DWORD at; };
+static constexpr unsigned kCiBatchCapacity = 4;
+static CiImpact g_ciImpacts[kCiBatchCapacity]{};
+static unsigned g_ciImpactCount = 0; // Protected by g_fxHpCs.
+static DWORD g_lastCiTraceAt = 0;
+static float g_pendingCiFeedbackPoint[3]{};
+static bool g_pendingCiFeedbackHasPoint = false;
+
+static void ClearCiImpactsLocked() {
+	g_ciImpactCount = 0;
+	g_pendingCiImpactScan.store(false, std::memory_order_release);
+}
+
+void HitFeedbackClearDeferredCiImpacts() {
+	FxHpCsEnsure();
+	EnterCriticalSection(&g_fxHpCs);
+	ClearCiImpactsLocked();
+	LeaveCriticalSection(&g_fxHpCs);
+}
+
+static void QueueCiImpactLocked(const float (&point)[3], DWORD at, bool remote) {
+	if (g_ciImpactCount >= (remote ? kCiBatchCapacity : 1u)) return;
+	auto& item = g_ciImpacts[g_ciImpactCount++];
+	memcpy(item.point, point, sizeof(item.point));
+	item.at = at;
+	g_pendingCiImpactScan.store(true, std::memory_order_release);
+}
 static constexpr DWORD kCiTraceMinIntervalMs = 40;
 static constexpr DWORD kHeadImpactMatchMs = 80;
 static bool g_pendingCommonHeadHit = false;
-static DWORD g_ciTraceImpactAt = 0;
 static DWORD g_headTraceImpactAt = 0;
 static int g_headTraceEntity = 0;
 
 static void ResetHeadHitRuntime() {
 	g_pendingCommonHeadHit = false;
-	g_ciTraceImpactAt = 0;
 	g_headTraceImpactAt = 0;
 	g_headTraceEntity = 0;
 }
@@ -84,7 +111,15 @@ extern std::atomic<unsigned> g_bloodSplatCooldown;
 extern bool g_optClientInfectedHp;
 extern bool g_optClientDmgNum;
 
-static void FeedbackAdvanceStreak(const char* channel, int* streak, DWORD* lastKillAt);
+struct FeedbackVoiceStreak {
+	char source[48]{};
+	int count = 0;
+	DWORD lastKillAt = 0;
+};
+static FeedbackVoiceStreak g_ciVoiceStreak, g_siVoiceStreak;
+static void FeedbackAdvanceStreak(const DlcStyle* style, int* streak, DWORD* lastKillAt);
+static bool FeedbackResolveKill(const char* channel, const char* kind, bool headshot, bool melee,
+	int streak, FeedbackVoiceStreak* voiceStreak, bool useVoice, DlcFx* out);
 static void FeedbackSiKill(void* ev);
 static void ApplyDlcFx(const DlcFx* fx, bool throttle, float wx, float wy, float wz,
 	DWORD defaultOverlayMs = kOverlayClearMs, bool isKill = false, bool overlayAndSound = true);
@@ -129,6 +164,7 @@ void PlayHitSound(const char* relativePath) {
 	snprintf(cmd, sizeof(cmd), "playvol %s %.2f", sample, vol);
 	EngClientCmd(cmd);
 }
+
 bool LocalEyePos(float* outEye) {
 	if (!outEye || !g_entlist) return false;
 	const int local = EngLocal();
@@ -144,13 +180,15 @@ bool LocalEyePos(float* outEye) {
 }
 // Gun hit:
 //   SI > m_iHealth proxy (recv thread; still a residual datacache risk 鈥� see tracker).
-//   CI > local bullet_impact stamp > EngineVGui::Paint: one MASK_SHOT TraceRay then FX.
+//   CI > own server bullet_impact samples > bounded Paint traces, then estimated FX.
 // Do not TraceRay/Dispatch from FireGameEvent, FSN, or the Sleep worker.
-static void QueueHitFeedback(bool headHit) {
+static void QueueHitFeedback(bool headHit, const float* point) {
 	DWORD now = GetTickCount();
 	if (now < g_suppressCommonHitUntil)
 		return;
 	g_pendingCommonHit = true;
+	g_pendingCiFeedbackHasPoint = point != nullptr;
+	if (point) memcpy(g_pendingCiFeedbackPoint, point, sizeof(g_pendingCiFeedbackPoint));
 	if (g_optHitHead) g_pendingCommonHeadHit = headHit;
 	g_pendingCommonHitAt = now + 45;
 }
@@ -163,17 +201,20 @@ static void FlushPendingCommonHit() {
 	if (now < g_suppressCommonHitUntil) return;
 	if (!HitModeCiAllowed()) return;
 	const char* kind = g_optHitHead && g_pendingCommonHeadHit ? "hit_head" : "hit";
-	if (g_haveImpactPos)
-		HitFeedbackCi(kind, true, false, false, g_lastImpactPos[0], g_lastImpactPos[1], g_lastImpactPos[2]);
+	const float* point = g_pendingCiFeedbackHasPoint ? g_pendingCiFeedbackPoint :
+		(g_haveImpactPos ? g_lastImpactPos : nullptr);
+	if (point)
+		HitFeedbackCi(kind, true, false, false, point[0], point[1], point[2]);
 	else
 		HitFeedbackCi(kind, true, false);
 }
-static int TraceLocalBulletImpact(const float* impact, TraceResultPod& tr) {
+static int TraceLocalBulletImpact(const float* impact, TraceResultPod& tr, bool sameBatch = false) {
 	if (!impact || !g_trace || !g_entlist || !g_engine || !EngInGame()) return 0;
-	DWORD now = GetTickCount();
-	if (now - g_lastCiTraceAt < kCiTraceMinIntervalMs)
-		return 0;
-	g_lastCiTraceAt = now;
+	if (!sameBatch) {
+		const DWORD now = GetTickCount();
+		if (now - g_lastCiTraceAt < kCiTraceMinIntervalMs) return 0;
+		g_lastCiTraceAt = now;
+	}
 
 	float eye[3]{};
 	if (!LocalEyePos(eye)) return 0;
@@ -197,25 +238,40 @@ static int TraceLocalBulletImpact(const float* impact, TraceResultPod& tr) {
 	return idx;
 }
 
-static bool TryCiHitTrace(const float* impact, bool& headHit) {
+enum class CiTraceOutcome { Miss, Matched, Feedback };
+static CiTraceOutcome TryCiHitTrace(const CiImpact& sample, bool& headHit, bool sameBatch) {
+	const float* impact = sample.point;
 	// Dissolve reuses the same MASK_SHOT eye鈫抜mpact path as CI hit feedback.
 	// Do not require HitModeCi 鈥� dissolve must work with hit-feedback off.
 	const bool wantHit = HitModeCiAllowed();
 	const bool wantDiss = DissCiWanted();
-	if (!wantHit && !wantDiss && !DamageKillHudNeedsCommonImpact())
-		return false;
+	if (!wantHit && !wantDiss && !DamageKillHudNeedsCommonImpact() && !CfXhairWanted())
+		return CiTraceOutcome::Miss;
 
 	TraceResultPod tr{};
-	const int idx = TraceLocalBulletImpact(impact, tr);
-	if (idx <= 0) return false;
+	const int idx = TraceLocalBulletImpact(impact, tr, sameBatch);
+	if (idx <= 0) return CiTraceOutcome::Miss;
+	const char* cn = EntNetClassName(idx);
+	const bool common = IsCommonInfectedClass(cn);
+	// The same attributed impact ray can confirm an SI for the CF indicator
+	// without enabling the legacy SI HP proxy or changing the CI result.
+	int team = 0;
+	if (!common && idx <= 64 && CfXhairWanted()
+		&& EntRead(tr.ent, g_offTeam, &team) && team == 3) {
+		int zombieClass = 0;
+		if (EntRead(tr.ent, g_offZombieClass, &zombieClass)
+			&& (zombieClass == 8 || (zombieClass >= 1 && zombieClass <= 6)))
+			CfXhairNoteHit();
+	}
+	if (sameBatch && (!common || IsWitchClass(cn))) return CiTraceOutcome::Miss;
 	if (g_optHitHead) {
 		headHit = tr.hitgroup == 1;
-		g_headTraceImpactAt = g_ciTraceImpactAt;
-		g_headTraceEntity = headHit ? idx : 0;
+		if (!sameBatch) {
+			g_headTraceImpactAt = sample.at;
+			g_headTraceEntity = headHit ? idx : 0;
+		}
 	}
-	const char* cn = EntNetClassName(idx);
-	if (!IsCommonInfectedClass(cn)) {
-		int team = 0;
+	if (!common) {
 		if (tr.hitgroup == 1 && DamageKillHudNeedsCommonImpact()
 			&& EntRead(tr.ent, g_offTeam, &team) && team == 3) {
 			int zombieClass = 0;
@@ -224,7 +280,7 @@ static bool TryCiHitTrace(const float* impact, bool& headHit) {
 			const bool tank = (exactTank || exactSpecial) && EntRead(tr.ent, g_offZombieClass, &zombieClass) && zombieClass == 8;
 			if (!(tank ? exactTank : exactSpecial)) DamageKillHudOnSpecialHeadImpact(idx);
 		}
-		return false;
+		return CiTraceOutcome::Miss;
 	}
 
 	if (wantDiss)
@@ -233,7 +289,7 @@ static bool TryCiHitTrace(const float* impact, bool& headHit) {
 	// Witch hit+dmg owned by checkpoint damage when the field resolved.
 	const bool isWitch = IsWitchClass(cn);
 	if (ListenDamageSourceAvailable(isWitch ? ListenDamageSource::Witch : ListenDamageSource::Common))
-		return false;
+		return CiTraceOutcome::Matched;
 	if (DamageKillHudNeedsCommonImpact()) {
 		if (!isWitch) DamageKillHudOnCommonImpact(idx, impact, tr.hitgroup == 1);
 		else if (tr.hitgroup == 1) DamageKillHudOnSpecialHeadImpact(idx);
@@ -246,28 +302,51 @@ static bool TryCiHitTrace(const float* impact, bool& headHit) {
 		--g_commonHitLogLeft;
 		Log("common-hit ent=%d hg=%d (trace)", idx, tr.hitgroup);
 	}
-	return fireHit; // false when dissolve-only / witch-ckpt: caller skips QueueHitFeedback
+	return fireHit ? CiTraceOutcome::Feedback : CiTraceOutcome::Matched;
 }
 
 static void RunDeferredCiTrace() {
-	if (!g_pendingCiImpactScan) return;
-	g_pendingCiImpactScan = false;
-	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn())
-		return;
+	if (!g_pendingCiImpactScan.load(std::memory_order_acquire)) return;
+	const bool remote = !ListenIsHost();
+	const DWORD now = GetTickCount();
 	const bool wantHit = g_hitDetectArmed.load() && HitModeCiAllowed();
 	const bool wantDiss = DissCiWanted();
-	if (!wantHit && !wantDiss && !DamageKillHudNeedsCommonImpact())
-		return;
-	// Kill feedback suppresses hit FX for 400ms. Dissolve still needs the kill-shot Trace
-	// so a one-pellet headshot can DissCiHurtNote the corpse.
-	const bool suppressed = GetTickCount() < g_suppressCommonHitUntil;
-	if (suppressed && !wantDiss && !DamageKillHudNeedsCommonImpact())
-		return;
-	bool headHit = false;
-	if (!TryCiHitTrace(g_ciTracePos, headHit))
-		return;
-	if (wantHit && !suppressed)
-		QueueHitFeedback(headHit);
+	const bool wantDamage = DamageKillHudNeedsCommonImpact();
+	const bool suppressed = now < g_suppressCommonHitUntil;
+	CiImpact batch[kCiBatchCapacity];
+	unsigned n = 0;
+	FxHpCsEnsure();
+	EnterCriticalSection(&g_fxHpCs);
+	const unsigned epoch = g_feedbackQueueEpoch.load(std::memory_order_relaxed);
+	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()
+		|| ((!wantHit || suppressed) && !wantDiss && !wantDamage && !CfXhairWanted())) {
+		ClearCiImpactsLocked();
+	} else {
+		// Retain fresh remote samples across the existing 40 ms throttle. Keep
+		// listen-server consumers on their original single-candidate path.
+		if (!remote || now - g_lastCiTraceAt >= kCiTraceMinIntervalMs) {
+			n = remote ? g_ciImpactCount : (g_ciImpactCount ? 1u : 0u);
+			memcpy(batch, g_ciImpacts, n * sizeof(CiImpact));
+			ClearCiImpactsLocked();
+		} else if (g_ciImpactCount && now - g_ciImpacts[g_ciImpactCount - 1].at > kHeadImpactMatchMs) {
+			ClearCiImpactsLocked();
+		}
+	}
+	LeaveCriticalSection(&g_fxHpCs);
+
+	bool tried = false;
+	for (unsigned i = 0; i < n; ++i) {
+		if (epoch != g_feedbackQueueEpoch.load(std::memory_order_relaxed)) break;
+		if (remote && now - batch[i].at > kHeadImpactMatchMs) continue;
+		bool headHit = false;
+		const auto outcome = TryCiHitTrace(batch[i], headHit, tried);
+		tried = true;
+		if (outcome == CiTraceOutcome::Miss) continue;
+		CfXhairNoteHit();
+		if (outcome == CiTraceOutcome::Feedback && wantHit && !suppressed)
+			QueueHitFeedback(headHit, remote ? batch[i].point : nullptr);
+		break; // One plausible hit per batch: never sum estimated pellet damage.
+	}
 }
 
 enum { kFxJobMax = 24 };
@@ -308,9 +387,9 @@ void HitFeedbackClearOnMapBoundary() {
 	g_damageEventCount = 0;
 	g_hpDropsPending.store(false, std::memory_order_release);
 	g_damageEventsPending.store(false, std::memory_order_release);
+	ClearCiImpactsLocked();
 	LeaveCriticalSection(&g_fxHpCs);
 	LocalPlayResetHpLives();
-	g_pendingCiImpactScan = false;
 	g_pendingCommonHit = false;
 	g_pendingCommonHitAt = 0;
 	ResetHeadHitRuntime();
@@ -341,8 +420,8 @@ static void DiscardFeedbackWork() {
 	g_damageEventCount = 0;
 	g_hpDropsPending.store(false, std::memory_order_release);
 	g_damageEventsPending.store(false, std::memory_order_release);
+	ClearCiImpactsLocked();
 	LeaveCriticalSection(&g_fxHpCs);
-	g_pendingCiImpactScan = false;
 	g_pendingCommonHit = false;
 	g_pendingCommonHitAt = 0;
 	ResetHeadHitRuntime();
@@ -444,7 +523,7 @@ void HitFeedbackPaintPump() {
 		if (fxPending) DrainFxQueue();
 		if (hpPending) DrainHpDropQueue();
 		if (damageEventPending) DrainDamageEventQueue(false);
-		g_pendingCiImpactScan = false;
+		HitFeedbackClearDeferredCiImpacts();
 		g_pendingCommonHit = false;
 		g_pendingCommonHitAt = 0;
 		ResetHeadHitRuntime();
@@ -690,6 +769,7 @@ bool EventWeaponIsMelee(void* ev) {
 }
 
 bool VictimWasAirborne(int ve, bool jockey) {
+	if (jockey) return WorldNoticeJockeyHighEnough(ve);
 	if (ve <= 0 || ve >= 65) return false;
 	const DWORD now = GetTickCount();
 	const bool recentAttackAirHit = g_localAirHitAt[ve] != 0
@@ -697,12 +777,6 @@ bool VictimWasAirborne(int ve, bool jockey) {
 	void* victim = EntGet(ve);
 	if (!EntReadable(victim) || g_offLifeState < 0 || g_offLifeState > 0x4000)
 		return recentAttackAirHit;
-	if (jockey) {
-		// Replicated base sequences are not yet a verified Jockey attack signal.
-		if (g_offFlags < 0 || g_offFlags > 0x4000) return recentAttackAirHit;
-		const int* flags = (const int*)((const uint8_t*)victim + g_offFlags);
-		return (PtrCommitted(flags) && ((*flags & 1) == 0)) || recentAttackAirHit;
-	}
 	const unsigned char* lifeState = (const unsigned char*)victim + g_offLifeState;
 	if (!PtrCommitted(lifeState) || *lifeState != 0)
 		// Hunter death can clear live flags before player_death reaches us; prefer
@@ -871,12 +945,13 @@ void HitFeedbackCi(const char* kind, bool throttle, bool meleeKill, bool ignoreH
 	}
 	const bool isHs = !_stricmp(kind, "headshot");
 	if (!isHit)
-		FeedbackAdvanceStreak("ci", &g_ciStreak, &g_ciStreakLastKillAt);
+		FeedbackAdvanceStreak(DlcFindStyle(DlcGetSelected("ci")), &g_ciStreak, &g_ciStreakLastKillAt);
 	DlcFx fx{};
 	BloodSplatNoteHit();
-	if (!DlcResolve("ci", kind, isHs, meleeKill && !isHit && !isHs,
-		isHit ? 0 : g_ciStreak, &fx))
-		return;
+	const bool resolved = isHit ? DlcResolve("ci", kind, isHs, false, 0, &fx)
+		: FeedbackResolveKill("ci", kind, isHs, meleeKill && !isHs, g_ciStreak,
+			&g_ciVoiceStreak, g_optSound, &fx);
+	if (!resolved) return;
 	ApplyDlcFx(&fx, throttle, wx, wy, wz, isHit ? kOverlayClearMsHit : kOverlayClearMs, !isHit);
 }
 
@@ -972,8 +1047,7 @@ void HitFeedbackSiHit(float wx, float wy, float wz, int gunVictim, int serverHit
 	}
 }
 
-static int FeedbackStreakMax(const char* channel) {
-	const DlcStyle* st = DlcFindStyle(DlcGetSelected(channel));
+static int FeedbackStreakMax(const DlcStyle* st) {
 	if (!st || !st->streakEnabled) return 0;
 	int limit = 10;
 	if (st->streakWrap > 0 && st->streakWrap < limit)
@@ -983,14 +1057,14 @@ static int FeedbackStreakMax(const char* channel) {
 	return 0;
 }
 
-static void FeedbackAdvanceStreak(const char* channel, int* streak, DWORD* lastKillAt) {
+static void FeedbackAdvanceStreak(const DlcStyle* style, int* streak, DWORD* lastKillAt) {
 	if (!streak || !lastKillAt) return;
 	if (g_feedbackStreakWindowSec <= 0) {
 		++*streak;
 		*lastKillAt = 0;
 		return;
 	}
-	const int maxStreak = FeedbackStreakMax(channel);
+	const int maxStreak = FeedbackStreakMax(style);
 	if (maxStreak <= 0) {
 		*streak = 0;
 		*lastKillAt = 0;
@@ -1008,6 +1082,46 @@ static void FeedbackAdvanceStreak(const char* channel, int* streak, DWORD* lastK
 	*lastKillAt = now;
 }
 
+static bool FeedbackResolveKill(const char* channel, const char* kind, bool headshot, bool melee,
+	int streak, FeedbackVoiceStreak* voiceStreak, bool useVoice, DlcFx* out) {
+	const bool haveBase = DlcResolve(channel, kind, headshot, melee, streak, out);
+	if (!useVoice) return haveBase;
+	const char* id = DlcGetSoundSelected(channel);
+	if (!_stricmp(id, "off")) {
+		if (voiceStreak) *voiceStreak = {};
+		out->sound[0] = 0;
+		out->soundExtraCount = 0;
+		out->used = out->overlay[0] || out->overlaySequence || out->particle[0] || out->particleExtraCount;
+		return out->used; // Explicit mute, not a missing pack.
+	}
+	const DlcStyle* voice = _stricmp(id, "follow") ? DlcFindStyle(id) : nullptr;
+	if (!voice || _stricmp(voice->channel, channel)) {
+		if (voiceStreak) *voiceStreak = {};
+		return haveBase;
+	}
+
+	int voiceCount = streak;
+	if (voiceStreak) {
+		if (_stricmp(voiceStreak->source, id)) {
+			*voiceStreak = {};
+			memcpy(voiceStreak->source, voice->id, sizeof(voiceStreak->source));
+		}
+		FeedbackAdvanceStreak(voice, &voiceStreak->count, &voiceStreak->lastKillAt);
+		voiceCount = voiceStreak->count;
+	}
+
+	DlcFx audio{};
+	if (!DlcResolveForStyle(voice, kind, headshot, melee, voiceCount, &audio, true))
+		return haveBase; // Missing media retains the ordinary sound in this channel.
+	if (!out->overlay[0] && !out->overlaySequence && !out->particle[0] && !out->particleExtraCount)
+		out->priority = audio.priority;
+	memcpy(out->sound, audio.sound, sizeof(out->sound));
+	memcpy(out->soundExtra, audio.soundExtra, sizeof(out->soundExtra));
+	out->soundExtraCount = audio.soundExtraCount;
+	out->used = true;
+	return true;
+}
+
 static void FeedbackSiKill(void* ev) {
 	if (!g_engine || !EngInGame() || !ev || !SiChannelOn()) return;
 	if (!g_optSound && !g_optIcon) return;
@@ -1018,12 +1132,16 @@ static void FeedbackSiKill(void* ev) {
 	bool melee = EventWeaponIsMelee(ev);
 	constexpr int kDmgBlast = 1 << 6; // Source DMG_BLAST in player_death.type.
 	const char* kind = (EvInt(ev, "type", 0) & kDmgBlast) ? "grenade" : "kill";
-	FeedbackAdvanceStreak("si", &g_siStreak, &g_siStreakLastKillAt);
+	FeedbackAdvanceStreak(DlcFindStyle(DlcGetSelected("si")), &g_siStreak, &g_siStreakLastKillAt);
 
 	DlcFx si{}, ci{};
-	const bool haveSi = (g_optSiVisual || g_optSiSound) && DlcResolve("si", kind, hs, melee, g_siStreak, &si);
+	const bool haveSi = (g_optSiVisual || g_optSiSound)
+		&& FeedbackResolveKill("si", kind, hs, melee, g_siStreak, &g_siVoiceStreak,
+			g_optSound && g_optSiSound, &si);
 	const bool needCi = !g_optSiVisual || !g_optSiSound;
-	const bool haveCi = needCi && CiChannelOn() && DlcResolve("ci", kind, hs, melee && !hs, 0, &ci);
+	const bool haveCi = needCi && CiChannelOn()
+		&& FeedbackResolveKill("ci", kind, hs, melee && !hs, 0, nullptr,
+			g_optSound && !g_optSiSound, &ci);
 	if (!haveSi && !haveCi) {
 		Log("si-kill: no si/ci resolve (si=%s ci=%s)",
 			DlcGetSelected("si")[0] ? DlcGetSelected("si") : "off",
@@ -1072,45 +1190,42 @@ void HitFeedbackOnBulletImpact(void* ev) {
 	memcpy(g_lastImpactPos, point, sizeof(point));
 	g_haveImpactPos = true;
 	g_lastLocalGunImpactAt.store(now, std::memory_order_relaxed);
+	// Keep the dissolve/3D path even when hit feedback is off or suppressed.
+	if (!g_optPauseSampling && (DissCiWanted() || DamageKillHudNeedsCommonImpact() || CfXhairWanted()
+		|| (HitModeCiAllowed() && g_hitDetectArmed.load() && now >= g_suppressCommonHitUntil
+			&& !g_pendingCommonHit)))
+		QueueCiImpactLocked(point, now, !ListenIsHost());
 	LeaveCriticalSection(&g_fxHpCs);
-
-	// One-shot / headshot: arm dissolve Trace even when hit-FX is off or suppressed.
-	// Paint runs Trace before dissolve pump so DissCiHurtNote lands the kill entity.
-	if ((DissCiWanted() || DamageKillHudNeedsCommonImpact()) && !g_pendingCiImpactScan) {
-		g_ciTracePos[0] = g_lastImpactPos[0];
-		g_ciTracePos[1] = g_lastImpactPos[1];
-		g_ciTracePos[2] = g_lastImpactPos[2];
-		if (g_optHitHead) g_ciTraceImpactAt = now;
-		g_pendingCiImpactScan = true;
-	}
-
-	if (!HitModeCiAllowed())
-		return;
-	if (!g_hitDetectArmed.load())
-		return;
-	if (now < g_suppressCommonHitUntil)
-		return;
-	if (g_pendingCommonHit)
-		return;
-	// First pellet of a burst keeps the trace origin (shotgun storm).
-	if (g_pendingCiImpactScan)
-		return;
-	g_ciTracePos[0] = g_lastImpactPos[0];
-	g_ciTracePos[1] = g_lastImpactPos[1];
-	g_ciTracePos[2] = g_lastImpactPos[2];
-	if (g_optHitHead) g_ciTraceImpactAt = now;
-	g_pendingCiImpactScan = true;
 }
 
 
 void HitFeedbackOnKill(void* ev, bool specialInfected) {
 	if (!IsLocalAttacker(ev)) return;
+	if (CfFeedbackWanted()) {
+		if (!specialInfected) {
+			if (!CkptZombieKillsReady()) CfFeedbackEnqueue(2, 0, 100, 0, 0, 0);
+		} else {
+			static const char* const names[] = {"Tank", "Witch", "Smoker", "Boomer", "Hunter", "Spitter", "Jockey", "Charger"};
+			const char* name = EvStr(ev, "victimname");
+			if (name) {
+				for (int i = 0; i < 8; ++i) {
+					if (_stricmp(name, names[i])) continue;
+					const int uid = EvInt(ev, "userid", 0);
+					const int ent = uid > 0 ? EngPlayerForUserID(uid) : 0;
+					CfFeedbackEnqueue(2, CfFeedbackSiTarget(ent), 100, 1, 0, i + 1);
+					break;
+				}
+			}
+		}
+	}
+	const bool blast = specialInfected ? (EvInt(ev, "type", 0) & (1 << 6)) != 0 : EvBool(ev, "blast");
+	if (!blast) CfXhairNoteHit();
 	g_pendingCommonHit = false;
 	g_pendingCommonHitAt = 0;
 	// Keep the last bullet Trace armed for dissolve. One-shot CI kills otherwise lose
 	// the only DissCiHurtNote chance when this clears before Paint runs the Trace.
 	if (!DissCiWanted() && !DamageKillHudNeedsCommonImpact())
-		g_pendingCiImpactScan = false;
+		HitFeedbackClearDeferredCiImpacts();
 	g_suppressCommonHitUntil = GetTickCount() + 400;
 	if (specialInfected)
 		FeedbackSiKill(ev);
@@ -1149,6 +1264,59 @@ void HitFeedbackResetStyleStreaks() {
 	g_siStreak = 0;
 	g_ciStreakLastKillAt = 0;
 	g_siStreakLastKillAt = 0;
+	g_ciVoiceStreak = {};
+	g_siVoiceStreak = {};
+}
+
+void HitFeedbackResetChannelStreak(const char* channel, bool voiceOnly) {
+	const bool common = !_stricmp(channel, "ci");
+	if (voiceOnly) {
+		(common ? g_ciVoiceStreak : g_siVoiceStreak) = {};
+	} else {
+		(common ? g_ciStreak : g_siStreak) = 0;
+		(common ? g_ciStreakLastKillAt : g_siStreakLastKillAt) = 0;
+	}
+}
+
+static bool PickFeedbackPreviewMedia(const DlcStyle* style, bool soundOnly, DlcFx* out) {
+	if (!style) return false;
+	const auto usable = [soundOnly](const DlcFx& fx) {
+		return soundOnly ? fx.sound[0] || fx.soundExtraCount > 0
+			: fx.overlay[0] || fx.overlaySequence || fx.particle[0] || fx.particleExtraCount > 0;
+	};
+	if (DlcResolveForStyle(style, "kill", false, false, 2, out, soundOnly) && usable(*out))
+		return true;
+	// A picker entry may have only a headshot, grenade, or one streak slot.
+	for (const DlcFx* fx : {&style->kill, &style->headshot, &style->melee, &style->grenade}) {
+		if (usable(*fx)) { *out = *fx; return true; }
+	}
+	for (const auto& fx : style->streak) {
+		if (usable(fx)) { *out = fx; return true; }
+	}
+	if (!soundOnly && usable(style->hit)) { *out = style->hit; return true; }
+	return false;
+}
+
+void HitFeedbackPreviewFx(const char* channel, bool soundOnly) {
+	if (g_optPauseSampling || (soundOnly ? !g_optSound : !g_optIcon)) return;
+	if (!_stricmp(DlcGetSelected(channel), "off")) return;
+	if (!_stricmp(channel, "si") && !(soundOnly ? g_optSiSound : g_optSiVisual)) channel = "ci";
+	const DlcStyle* base = DlcFindStyle(DlcGetSelected(channel));
+	DlcFx fx{};
+	if (soundOnly) {
+		const char* id = DlcGetSoundSelected(channel);
+		if (!_stricmp(id, "off")) return;
+		const DlcStyle* voice = _stricmp(id, "follow") ? DlcFindStyle(id) : nullptr;
+		if (voice && _stricmp(voice->channel, channel)) voice = nullptr;
+		if (!PickFeedbackPreviewMedia(voice, true, &fx) && !PickFeedbackPreviewMedia(base, true, &fx)) return;
+		char sample[96]{};
+		if (DlcPickSound(&fx, sample, sizeof(sample))) PlayHitSound(sample);
+		return;
+	}
+	if (!PickFeedbackPreviewMedia(base, false, &fx)) return;
+	fx.sound[0] = 0;
+	fx.soundExtraCount = 0;
+	ApplyDlcFx(&fx, false, 0, 0, 0, kOverlayClearMs);
 }
 
 int HitFeedbackDiagSiStreak() { return g_siStreak; }

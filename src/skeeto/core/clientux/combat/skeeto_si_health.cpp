@@ -4,6 +4,8 @@
 #include "clientux/combat/skeeto_si_health_bus_externs.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
+#include "clientux/combat/skeeto_cf_feedback_runtime.h"
+#include "clientux/listen/skeeto_listen_local_externs.h"
 #include "settings/skeeto_hit_feedback_settings.h"
 #include "clientux/combat/skeeto_client_dmg_num.h"
 #include "clientux/combat/skeeto_client_dmg_num_externs.h"
@@ -39,7 +41,7 @@ int g_ckptTankCachedId = 0;
 extern int g_witchId[8];
 
 static bool NeedHealthProxyWorkLocal() {
-	return HitModeSiAllowed() || WorldNoticeAirborneTrackingWanted();
+	return HitModeSiAllowed() || WorldNoticeAirborneTrackingWanted() || CfFeedbackWanted();
 }
 
 static void LocalPlayResolveClientProps();
@@ -227,7 +229,8 @@ void CheckpointDmgReset() {
 static bool CheckpointDmgWanted() {
 	if (g_offCheckpointDamageToTank < 0 && g_offCheckpointDamageToWitch < 0)
 		return false;
-	return HitModeSiAllowed() || HitModeCiAllowed() || (g_optClientDmgNum || DamageKillHudNeedsSpecialDamage());
+	return HitModeSiAllowed() || HitModeCiAllowed() || g_optClientDmgNum
+		|| DamageKillHudNeedsSpecialDamage() || CfFeedbackWanted();
 }
 
 static bool CheckpointTankReadPos(int id, void** outEnt, float* outPos) {
@@ -453,6 +456,7 @@ void SiHealthCheckpointDmgPaintPump() {
 		void* tankEnt = nullptr;
 		float pos[3]{};
 		const int tankId = CheckpointFindAliveTank(&tankEnt, pos);
+		if (CfFeedbackWanted()) CfFeedbackEnqueue(1, tankId > 0 ? CfFeedbackSiTarget(tankId) : 1500000000, delta, 1, 0, 1);
 		if (tankId > 0) {
 			if ((g_optClientDmgNum || DamageKillHudNeedsSpecialDamage()))
 				ClientUxDmgOnSi(tankEnt, tankId, delta);
@@ -471,6 +475,7 @@ void SiHealthCheckpointDmgPaintPump() {
 		void* witchEnt = nullptr;
 		float pos[3]{};
 		const int witchId = CheckpointFindWitchTarget(&witchEnt, pos);
+		if (CfFeedbackWanted()) CfFeedbackEnqueue(1, CfFeedbackWitchTarget(witchId), delta, 1, 0, 2);
 		if (witchId > 0) {
 			ClientUxDmgOnWitchEnt(witchId, pos, delta);
 			if (bossHitAllowed && (HitModeSiAllowed() || HitModeCiAllowed()))
@@ -524,7 +529,7 @@ static void OnSiHealthDecreased(void* ent, int objectId, int oldHp, int newHp, b
 		&& g_hpLocalSiGeneration == g_hpEntityGeneration[objectId].load(std::memory_order_relaxed)
 		&& g_hpLocalSiUntil && (LONG)(g_hpLocalSiUntil - now) >= 0;
 	if (!locked) {
-		if (now - g_lastHitFeedbackAt < 70 && !(g_optClientDmgNum || DamageKillHudNeedsSpecialDamage())) return;
+		if (now - g_lastHitFeedbackAt < 70 && !(g_optClientDmgNum || DamageKillHudNeedsSpecialDamage() || CfFeedbackWanted())) return;
 		if (!gun && !HpAimHitConfirm(ent, 110.f, 0.90f, aim)) return;
 		if (g_optClientInfectedHp)
 			LocalPlayMarkLocalSi(objectId, ent, g_hpEntityGeneration[objectId].load(std::memory_order_relaxed));
@@ -545,6 +550,10 @@ static void OnSiHealthDecreased(void* ent, int objectId, int oldHp, int newHp, b
 			HitFeedbackSiHit(o[0], o[1], o[2] + 40.f, gun && newHp > 1 ? objectId : 0);
 		}
 	}
+	if (CfFeedbackWanted() && !tankCkpt
+		&& !ListenDamageSourceAvailable(zc == 8 ? ListenDamageSource::Tank : ListenDamageSource::Special)
+		&& (zc == 8 || (zc >= 1 && zc <= 6)))
+		CfFeedbackEnqueue(1, CfFeedbackSiTarget(objectId), 100, 1, 0, zc == 8 ? 1 : zc + 2);
 	if (g_hitDetectLogLeft > 0) {
 		--g_hitDetectLogLeft;
 		Log("si-hit hp id=%d gun=%d locked=%d tankCkpt=%d", objectId, gun ? 1 : 0, locked ? 1 : 0,
@@ -657,7 +666,7 @@ void SiHealthResetCombatCache() {
 	g_suppressCommonHitUntil = 0;
 	g_pendingCommonHit = false;
 	g_pendingCommonHitAt = 0;
-	g_pendingCiImpactScan = false;
+	HitFeedbackClearDeferredCiImpacts();
 	HitFeedbackResetStyleStreaks();
 	Log("recv-hit arm in 4s (hooks=%d orig=%p)", g_healthProxyHooks, (void*)g_origHealthProxy);
 }

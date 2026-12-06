@@ -1,11 +1,12 @@
 """Exercise production model binding and profile identity without starting L4D2."""
 from pathlib import Path
-import os
+from skeeto_test_harness import CPP17, compile_cpp
 import subprocess
 import tempfile
 import unittest
 
 from test_viewmodel_hook import function
+from skeeto_core_paths import locate
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = r'''
@@ -131,7 +132,7 @@ int main(int argc,char**argv){
 class ViewmodelIdentity(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        src = (ROOT / "src/skeeto/core/skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+        src = locate("skeeto_viewmodel_runtime.cpp").read_text(encoding="utf-8-sig")
         core = ROOT / "src/skeeto/core"
         cls.tmp = tempfile.TemporaryDirectory(prefix="skeeto-vm-identity-")
         folder = Path(cls.tmp.name)
@@ -139,14 +140,8 @@ class ViewmodelIdentity(unittest.TestCase):
         code += '#include "view/skeeto_skviewmodel.h"\n#include "view/skeeto_viewmodel_profile_codec.h"\n'
         code += FIXTURE + function(src, "static void ViewModelBind(int slot, void* entity) {") + CASES
         (folder / "fixture.cpp").write_text(code, encoding="utf-8")
-        vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
-        vs = subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"], text=True).strip()
-        bat = folder / "compile.bat"
-        bat.write_text(f'@echo off\ncall "{vs}\\VC\\Auxiliary\\Build\\vcvarsall.bat" x86 >nul\ncl /nologo /EHsc /std:c++17 /D_CRT_SECURE_NO_WARNINGS /utf-8 /W4 /I"{core}" fixture.cpp "{core / "skeeto_viewmodel_profile_codec.cpp"}" /Fe:fixture.exe\nexit /b %errorlevel%\n', encoding="utf-8")
-        result = subprocess.run(["cmd", "/c", str(bat)], cwd=folder, capture_output=True, text=True, errors="replace")
-        if result.returncode:
-            raise RuntimeError(result.stdout + result.stderr)
         cls.exe = folder / "fixture.exe"
+        compile_cpp([folder / "fixture.cpp", locate("skeeto_viewmodel_profile_codec.cpp")], cls.exe, flags=(*CPP17, "/W4", "/D_CRT_SECURE_NO_WARNINGS"), includes=[core])
 
     @classmethod
     def tearDownClass(cls):

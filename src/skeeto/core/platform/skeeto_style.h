@@ -67,6 +67,8 @@ struct DlcCatalog {
 	char siId[48];
 	char ffId[48];
 	char fxId[48];
+	char ciSoundId[48]; // independent CI kill voice; empty = follow ciId
+	char siSoundId[48]; // independent SI kill voice; empty = follow siId
 };
 
 // Load style JSON. Win32 scan of left4dead2\skeeto\ first (cheap).
@@ -122,10 +124,29 @@ bool DlcResolve(const char* channel, const char* kindHint, bool headshot, bool m
 	int streakCount, DlcFx* out);
 
 // Resolve a named event key (e.g. "skeet", "crown") from channel style.
+const DlcFx* DlcFindNamedFx(const DlcStyle* st, const char* eventKey);
+// Use soundOnly for a separately selected kill voice: visual-only events
+// must not mask a lower-priority audible candidate.
+bool DlcResolveForStyle(const DlcStyle* st, const char* kindHint, bool headshot, bool melee,
+	int streakCount, DlcFx* out, bool soundOnly);
 bool DlcResolveNamed(const char* channel, const char* eventKey, DlcFx* out);
+
+// Resolve a named event from the channel's independent kill-voice pack (falls
+// back to the picture pack while the voice is "follow"). Returns true only when
+// the named block carries playable sound.
+bool DlcResolveKillVoiceNamed(const char* channel, const char* eventKey, DlcFx* out);
 
 void DlcSetSelected(const char* channel, const char* id);
 const char* DlcGetSelected(const char* channel);
+
+// Bumped whenever the catalog contents or selected IDs change, so menu owners
+// can rebuild their bounded item lists without polling individual fields.
+unsigned DlcCatalogGeneration();
+
+// Independent kill-voice selection. Empty id (or "follow") keeps the voice
+// bound to the channel's picture pack; DlcGetSoundSelected reports "follow".
+void DlcSetSoundSelected(const char* channel, const char* id);
+const char* DlcGetSoundSelected(const char* channel);
 
 // Cycle: off -> style0 -> style1 ... -> off. Returns new id or "off".
 const char* DlcCycleChannel(const char* channel, int dir);

@@ -90,6 +90,7 @@
     <ClCompile Include="core\view\skeeto_xhair_engine.cpp" />
     <ClCompile Include="core\view\skeeto_xhair_style.cpp" />
     <ClCompile Include="core\view\skeeto_xhair_surface.cpp" />
+    <ClCompile Include="core\view\skeeto_cf_xhair.cpp" />
     <ClCompile Include="core\tab\skeeto_tab_input.cpp" />
     <ClCompile Include="core\tab\skeeto_tab_board_state.cpp" />
     <ClCompile Include="core\tab\skeeto_tab_board.cpp" />
@@ -179,6 +180,9 @@
     <ClCompile Include="core\menu\pages\skeeto_combat_visual_menu.cpp" />
     <ClCompile Include="core\menu\shell\skeeto_menu_shell_pages.cpp" />
     <ClCompile Include="core\menu\pages\skeeto_xhair_menu.cpp" />
+    <ClCompile Include="core\menu\pages\skeeto_cf_xhair_menu.cpp" />
+    <ClCompile Include="core\menu\pages\skeeto_feedback_picker.cpp" />
+    <ClCompile Include="core\menu\pages\skeeto_cf_feedback_menu.cpp" />
     <ClCompile Include="core\menu\pages\skeeto_custom_hud_hub_menu.cpp" />
     <ClCompile Include="core\menu\pages\skeeto_fastload_menu.cpp" />
     <ClCompile Include="core\menu\pages\skeeto_navigation_menu.cpp" />
@@ -210,9 +214,11 @@
     <ClCompile Include="core\menu\pages\skeeto_overlay_hud_menu.cpp" />
     <ClCompile Include="core\menu\pages\skeeto_plugins_menu.cpp" />
     <ClCompile Include="core\settings\skeeto_hit_feedback_settings.cpp" />
+    <ClCompile Include="core\settings\skeeto_cf_feedback_settings.cpp" />
     <ClCompile Include="core\clientux\combat\skeeto_hit_feedback.cpp" />
     <ClCompile Include="core\clientux\combat\skeeto_si_health.cpp" />
     <ClCompile Include="core\clientux\combat\skeeto_damage_events_queue.cpp" />
+    <ClCompile Include="core\clientux\combat\skeeto_cf_feedback_runtime.cpp" />
     <ClCompile Include="core\clientux\system\skeeto_local_play.cpp" />
     <ClCompile Include="core\clientux\system\skeeto_bot_names.cpp" />
     <ClCompile Include="core\clientux\system\skeeto_game_events.cpp" />

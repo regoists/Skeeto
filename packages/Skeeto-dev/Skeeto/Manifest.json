@@ -9,12 +9,12 @@
     {
       "relative": "skeeto.dll",
       "role": "core",
-      "hash": "bbfcc001315d92bd824643e277c45f556f176709a9275cb8557300e03f1c7cbb"
+      "hash": "36b939111831a7ac81ea510a693494b9b1019e5d203369b1d5763442ab3e3642"
     },
     {
       "relative": "bin\\wininet.dll",
       "role": "proxy",
-      "hash": "b419de74f98c877e6805769217303028ee631287622a7adbe832a62231ff4b49"
+      "hash": "26160e38bbfea9bb47e7a9db0f4b7dd8482ecefb83b52f081db59ab432bab526"
     },
     {
       "relative": "VERSION.txt",
@@ -34,7 +34,7 @@
     {
       "relative": "Skeeto Setup.exe",
       "role": "tool",
-      "hash": "18b4dc4b719b86045199228de1bc66674a5b59ab15bcfae1fe52f7ed983ed5d2"
+      "hash": "eb6aa389564a2f2337a9e2660327de336b2171e691aac5027bb7816d5c4c15f3"
     },
     {
       "relative": "Skeeto\\Maintain.ps1",

@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from skeeto_core_paths import locate
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -24,7 +25,7 @@ def definition(source, name):
 
 
 def main():
-    runtime = (ROOT / "src/skeeto/core/skeeto_nativeui_runtime.cpp").read_text(encoding="utf-8")
+    runtime = locate("skeeto_nativeui_runtime.cpp").read_text(encoding="utf-8")
     actual = "\n".join(definition(runtime, n) for n in ("RootMatch", "Discover", "DiscoverChat"))
     source = r'''
 #include <cassert>

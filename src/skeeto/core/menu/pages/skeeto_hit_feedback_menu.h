@@ -34,6 +34,8 @@ enum class HitFeedbackMenuAction : unsigned char {
 	ToggleBloodSplat,
 	ToggleWorkshopRecovery,
 	ToggleHeadHit,
+	OpenFeedbackPicker,
+	OpenCfFeedback,
 };
 struct HitFeedbackMenuItem {
 	UiId labelId;
@@ -62,6 +64,8 @@ inline constexpr HitFeedbackMenuItem kHitFeedbackMenuItems[] = {
 	{UiId::FeedbackJsonLimit, L"[7] JSON 数量上限 【%d 套】", UiId{}, L"", HitFeedbackMenuAction::CycleJsonLimit, false},
 	{UiId::ParticleManifestLimit, L"[8] 粒子清单上限 【%d 个】", UiId{}, L"", HitFeedbackMenuAction::CycleParticleManifestLimit, false},
 	{UiId::FeedbackWorkshopRecovery, L"[9] 工坊素材延迟加载补救 %s", UiId{}, L"", HitFeedbackMenuAction::ToggleWorkshopRecovery, false},
+	{UiId::FeedbackPickerEnter, L"[1] 自由组合（独立图标/配音选择） 【进入】", UiId{}, L"", HitFeedbackMenuAction::OpenFeedbackPicker, false},
+	{UiId::CfHudEntry, L"[2] CF 生化 / 挑战反馈 【进入设置】", UiId{}, L"", HitFeedbackMenuAction::OpenCfFeedback, false},
 };
 constexpr int HitFeedbackMenuItemCount() {
 	return static_cast<int>(sizeof(kHitFeedbackMenuItems) / sizeof(kHitFeedbackMenuItems[0]));
@@ -72,12 +76,14 @@ constexpr bool HitFeedbackMenuItemsValid() {
 		const HitFeedbackMenuItem& item = kHitFeedbackMenuItems[i];
 		if (item.hasAlternateLabel != (item.alternateLabelId != UiId{})) return false;
 	}
-	return HitFeedbackMenuItemCount() == 18
-		&& (HitFeedbackMenuItemCount() + kMenuItemsPerPage - 1) / kMenuItemsPerPage == 2
+	return HitFeedbackMenuItemCount() == 20
+		&& (HitFeedbackMenuItemCount() + kMenuItemsPerPage - 1) / kMenuItemsPerPage == 3
 		&& kHitFeedbackMenuItems[0].action == HitFeedbackMenuAction::ToggleParticlePlatform
 		&& kHitFeedbackMenuItems[10].action == HitFeedbackMenuAction::ToggleHeadHit
 		&& kHitFeedbackMenuItems[14].action == HitFeedbackMenuAction::AdjustVolume
-		&& kHitFeedbackMenuItems[17].action == HitFeedbackMenuAction::ToggleWorkshopRecovery;
+		&& kHitFeedbackMenuItems[17].action == HitFeedbackMenuAction::ToggleWorkshopRecovery
+		&& kHitFeedbackMenuItems[18].action == HitFeedbackMenuAction::OpenFeedbackPicker
+		&& kHitFeedbackMenuItems[19].action == HitFeedbackMenuAction::OpenCfFeedback;
 }
 static_assert(HitFeedbackMenuItemsValid(), "hit feedback menu order or pagination needs review");
 
