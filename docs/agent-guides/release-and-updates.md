@@ -1,88 +1,46 @@
 # Release and update rules
 
-Packaging, formal release, the update pipeline, and Git. Day-to-day build and deploy rules are in `AGENTS.md`. Ordinary code changes do not need this guide.
+Use the [root build gate](../../AGENTS.md) for ordinary code work. This guide owns installer assembly, release checks, and update behavior.
 
 ## Directories
 
 | Path | Role |
 | --- | --- |
-| `packages/Skeeto-dev/` | Installer package master: scripts, in-package docs, DIY, PluginSDK, changelog, command index, and the binaries an ordinary build refreshes |
-| Desktop `Skeeto_<version>/` | Player-facing installer, copied from the master by the user |
-| `packages/Skeeto/` | Untracked `build.bat` output (`dll` plus a source snapshot). Not a package |
-| `release/Skeeto_<ver>/` | Optional mirror of a desktop copy |
-
-Compatibility, changelogs, and migration use versions that were actually distributed. A commit, build, or version bump is not distribution. Desktop-built, distributed, and workshop-uploaded are separate states; record them in the matching checklists. This guide does not keep version ledgers.
+| `packages/Skeeto-dev/` | Installer master: binaries, maintenance scripts, docs, DIY, PluginSDK, command index, and changelog |
+| `packages/Skeeto/` | Untracked build output and source mirror; not an installer |
+| Desktop `Skeeto_<version>/` | Player-facing copy made from the verified master, never the next version's source |
+| `release/Skeeto_<ver>/` | Optional mirror of the desktop copy |
 
 ## Versioning
 
-`X.Y.Z`: X is a breaking rewrite, Y is a new module or major system, Z is a small feature, fix, or polish. Bump Z unless the user asks for Y or X. Do not bump the version, create archives, or change a desktop folder unless asked.
+`X.Y.Z`: X for a breaking rewrite, Y for a new module or major system, Z for a small feature, fix, or polish. Bump Z unless the user specifies Y or X. Do not bump or package desktop artifacts without the corresponding request. Git integration, a developer build, a desktop package, and actual GitHub/Workshop distribution are different states. Compare compatibility and changelogs against what players actually received.
 
 ## Release
 
-On an explicit release or version bump:
+1. Change root `VERSION.txt` only if authorized. Run `cmd /c src\skeeto\build.bat`; it builds CacheHost → Core (embedded RCDATA), WinINet proxy, and Setup, refreshes the master and local outputs, then attempts development deployment. It does not create a desktop release or a same-content `necola.dll`. The CacheHost executable is not shipped separately.
+2. Verify the master version, layout, manifest, new core/proxy hashes, and system x86 WinINet exports. Compare installed DLLs for a claimed deploy. Use `SKEETO_GAME_ROOT` or ignored `src/skeeto/build.local.bat` for machine paths. The exclusive-open probe checks the actual DLL targets, not merely the process list. A lock, failed migration, or failed byte verification can skip deployment with build exit 0; follow the root gate.
+3. For an authorized desktop copy, use the verified master. To compress a prepared copy pass the version explicitly to `tools/pack_skeeto_desktop_zip_vpk.py`; it validates and packages one prepared folder, not a source/doc sync.
 
-1. Update `VERSION.txt` if authorized.
-2. Rebuild so `packages/Skeeto-dev/` binaries and generated files match.
-
-This updates `packages/Skeeto-dev/` only.
-
-When editing in-package docs, read the file in `packages/Skeeto-dev/` and edit it there. Do not regenerate a tutorial from Markdown or templates. New in-package docs start in `packages/Skeeto-dev/`. Binaries come from source and `build.bat`.
-
-Git preserves bytes throughout `packages/Skeeto-dev/` because the maintenance manifest hashes payload files. The `whitespace=cr-at-eol` exceptions for the generated manifest, version file, and packaged changelog keep their CRLF from triggering `git diff --check`.
-
-A local `cmd /c src\skeeto\build.bat` builds MSVC x86 Release through `Skeeto.Native.proj`. The cache helper is built first. The core DLL embeds that artifact as a resource. WinINet generates exports from the system x86 DLL. The install wizard is built as its own target. The original entry then refreshes the dev package and runs the maintenance transaction. Before that transaction, `build.bat` probes root `skeeto.dll` and `bin\wininet.dll` with an exclusive open: a locked target, a failed migration, or a failed byte check prints a `WARNING: ... target not replaced` line and exits 0 instead of failing or waiting. Exit 0 only proves the build succeeded; only a `Deployed and verified ...` line proves deployment. Rerun after clearing the cause before live verification.
-
-`python tools/test_incremental_build.py` checks out the current commit in a temp directory and verifies a cold build, a no-change rebuild, a single source file, a shared header, the cache-helper resource, and an isolated deploy. Use `--index` to check sources that are already staged. On this machine the measured times were cold build 40.80 seconds, empty rebuild 3.90 seconds, single source file 4.80 seconds, shared header 18.91 seconds, and cache helper 4.49 seconds, each including dev-package sync.
-
-The English catalog is the single source for the UI IDs and translated text. Menu discovery regenerates the ID include only when the list or order of IDs changes. A text-only menu edit rebuilds the translation table and the affected menu discovery object files. The incremental test verifies both the compiled dependency scope and the updated search label.
-
-Skeeto.Core uses four MSVC compiler workers by default. Set SKEETO_COMPILE_JOBS to 1 for a serial build or to 2-64 to select a different worker limit. CacheHost must still build before Core embeds it. The outer project order, package checks, and deployment are identical.
-
-When asked to compress a prepared desktop installer, pass the version explicitly and read only that version's desktop folder. The script compresses a ready package; it does not sync Skills or docs.
-
-Release tools resolve paths from the repository root (`Path(__file__).resolve().parents[1]` in Python). External tools such as ffmpeg use PATH or environment variables. 
+Git preserves package bytes because the manifest hashes critical payloads. Keep existing line-ending rules. Edit packaged documentation in place; do not regenerate tutorials from Markdown. The full hit-feedback Agent Skill must work in the packaged DIY tree with no development workspace. Merge packaged Skill changes before running `tools/sync_skeeto_user_skills.py`; ship required validators, not optional host UI metadata.
 
 ## Review
 
-Review the pending user-visible changes, finish related tests, rebuild, and check package layout, version, and DLL consistency. Reuse review evidence for unchanged, already-reviewed parts. Choose tests by impact; skip update-pipeline matrices when that path did not change. A docs- or Skill-text-only change needs no build or product test.
-
-If x86 fixtures report missing `crtdbg.h` or `stddef.h` even though the headers exist in the installed SDK, inspect `INCLUDE` after `vcvarsall.bat x86`. WorkBuddy reported a sandbox denial for `reg.exe` during SDK discovery and missing UCRT paths when its run passed 8/24 checks. The same candidate passed 24/24 in a shell with working SDK discovery. Rerun in that environment before treating the result as a code failure.
-
-If the pending changes touch resident Hooks, workers, or cleanup, record a normal `quit` from the main menu, in-map, and after disconnect-back-to-menu, per the performance guide's exit section. State anything left untested.
-
-The cache host is built and embedded in the DLL as RCDATA. The installer does not ship `skeeto_cache_host.exe`. After the feature is enabled, the worker extracts, verifies, and starts the host. Do not delete the user's existing LocalAppData files when cleaning build artifacts.
+Use the repo code-review skill. Select tests by impact; skip unchanged update pipelines and do not repeat matching evidence. For runtime hooks/workers/cleanup, use the [live guide](l4d2-live-verification-and-ui.md) and state any missing evidence. `tools/test_incremental_build.py` (optional `--index`) verifies rebuild scope and isolated deployment. Core defaults to four workers; `SKEETO_COMPILE_JOBS=1` is serial, 2–64 sets parallelism. UI IDs regenerate only when ID order/content changes; text-only edits need not trigger a full rebuild. For missing UCRT headers in x86 fixtures, inspect `INCLUDE` after `vcvarsall.bat x86` before blaming source changes.
 
 ## Installer layout
 
-- Open `Skeeto Setup.exe` from the extracted package to install, repair, uninstall, or clean up. The wizard passes the selected game folder to `Skeeto/Maintain.ps1`.
-- For scripted maintenance, invoke `Skeeto/Maintain.ps1` with its mode and game directory.
-- Scripts, docs, and the full DIY set live under `Skeeto/`.
-- In-package paths use short English, except names that already-published old pumps read at fixed locations (core, version, marker, updater, and changelog at package root).
-- The wizard uses Chinese on Chinese locales and English otherwise. The maintenance command line accepts `-Language zh/en`.
-
-Every installer includes the full `Skeeto/DIY/Agent Skills/skeeto-hit-feedback/` tree (keep the original path when maintaining an older package). Repository source for that Skill is `.agents/skills/skeeto-hit-feedback/`; the packaged copy is under `packages/Skeeto-dev/`. If `tools/sync_skeeto_user_skills.py` would overwrite packaged Skill docs with repository copies, merge into the development-package copy first. Packaged Skills must run without a development workspace. Needed validation scripts may ship; optional agent UI metadata need not. User-package Skill references may be folded into `SKILL.md`.
-
-Release checks: package-root `skeeto.dll`, `bin/wininet.dll`, version, the full maintenance manifest, and system x86 WinINet exports.
-
-When repacking preset assets, inspect the inner VPK directory and read attribution files from the archive. The archive in `b17c7994` retained all 108 previously tracked loose paths, including `credits.txt` under both GVHBOX material directories with their MIT notices. Verify game mounting separately.
+- Run `Skeeto Setup.exe` from the complete extracted folder. It delegates install, repair, uninstall, and cleanup to `Skeeto/Maintain.ps1`; scripted maintenance supplies mode and target game path. Keep Windows PowerShell 5.1 (`powershell.exe`). Setup language follows locale; scripted maintenance accepts `-Language zh/en`.
+- Keep scripts/docs/DIY under `Skeeto/`, except fixed package-root files old clients read. The full DIY Skill path and updater paths are compatibility contracts. Put custom game assets in their existing resource directory, not loose in the game root. Core Workshop ID: `3787239937`; preset assets: `3782512354`.
+- For preset repacks compare inner VPK paths and attribution, not just archive names. `b17c7994` preserved 108 paths and both GVHBOX MIT notices; live mounting is a separate check.
 
 ## Commands and changelog
 
-`packages/Skeeto-dev/Skeeto/Commands.txt` is a long-lived command index, not a changelog. Classify entries as ConCommand, ConVar, or launch option. Do not write version numbers. New entries must match registration code. If this version adds any of those, append them here before the user copies the package.
-
-`packages/Skeeto-dev/Skeeto_更新日志.txt` is the changelog. Keep the existing format and append under 「新增 / 修改 / 修复」. Do not reorder or rewrite old entries. Diff user-visible changes from the last distributed version to this one. Unpublished trial-and-error during feature work is not listed separately. Fixes to an undistributed same-version package still use that last distributed baseline.
+- Maintain `packages/Skeeto-dev/Skeeto/Commands.txt` as a command index, not release notes. Classify ConCommands, ConVars, and launch options, match the registration code, and omit version numbers.
+- In the packaged changelog, append user-visible changes since the last distributed version under the existing bilingual categories. Do not rewrite past entries or list unpublished trial-and-error separately.
 
 ## Repository docs and Git
 
-The repository tracks `docs/START_HERE.txt` and `docs/agent-guides/` only. Other `docs/` trees are local. Commit only the tracked docs this change actually touches.
-
-`docs/START_HERE.txt` is an AI handoff note, not a changelog. Read or update it only for an explicit handoff. Local `docs/reference/` is a material index, not a source of constraints.
-
-Repository Skills live in `.agents/skills/`. A scoped commit should include the Skills, assets, scripts, and packaging files this task changed. Check that directory explicitly; `git commit -a` is not enough. Leave unrelated dirty work alone. Do not commit caches, user configs, `.codex/handoffs/`, `src/skeeto/build.local.bat`, machine-absolute paths, or accidental `archive/` / unrelated large `assets/` files.
-
-For authorized implementation work, agents may create scoped local commits on the development branch after review and verification and push them to the remote `dev` without asking again. Inspect the staged file list and diff before committing. Pushing `main` or any release branch requires explicit user authorization or an authorized release whose checks passed. Feature-branch release commits merge into the designated release branch before push. Check `git status` and HEAD after the operation.
-
-Before a local commit or formal release, review affected behavior with `.agents/skills/skeeto-code-review/SKILL.md`. For memory access, Hooks, or query registration, run `python tools/check_memory_probes.py`. Prefer a reviewer who did not implement the change. Pure-doc commits do not need product tests.
+Follow the [root authorization rules](../../AGENTS.md); review the staged list/diff and verify HEAD/status after Git operations. Include relevant tracked docs, Skills, and manifest changes only. Do not commit machine config, caches, handoffs, or unrelated assets. `docs/START_HERE.txt` is a handoff, not release notes; only it and `docs/agent-guides/` are maintained as tracked docs under `docs/`.
 
 ## Game root
 

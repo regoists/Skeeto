@@ -3,10 +3,4 @@ description: Project rules entry. Always read and follow AGENTS.md at the reposi
 alwaysApply: true
 ---
 
-# Read AGENTS.md
-
-This repository has one authoritative project-rules document: `AGENTS.md` at the repo root.
-
-- Read `AGENTS.md` in full and follow it.
-- `.cursor/rules/` is only an entry point; it must not duplicate or override `AGENTS.md`. If they appear to conflict, `AGENTS.md` wins.
-- When changing project constraints, edit only `AGENTS.md`; do not add topical rules here.
+Read and follow the root `AGENTS.md`; use its task index for topical guidance. Do not duplicate rules here.

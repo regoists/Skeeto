@@ -23,26 +23,16 @@ Read this guide before changing Source/L4D2 binaries, interfaces, offsets, signa
 
 ## Machine-local tools
 
-- Install entry: `powershell -ExecutionPolicy Bypass -File tools/setup_reverse_tools.ps1`; if Ghidra is already present and you only check Python packages, pass `-SkipGhidra`. `tools/show_reverse_tools.ps1` verifies the machine's actual layout; do not guess global PATH or write machine absolute paths into shared files.
-- The current machine disassembler is Ghidra 12.1.3 (`tools/local/reverse/ghidra_12.1.3_PUBLIC/`; GUI via `ghidraRun.bat`, batch prefer `support/analyzeHeadless.bat`). Do not install IDA or Dependencies, and do not re-download them.
-- For simple PE import/export use `llvm-readobj`, `llvm-objdump`, or Python `pefile` from PATH. LLVM CLI is found via PATH; MSVC `dumpbin` is used only after `vcvarsall.bat x86`. Disassembly scripts may detect and hint missing `capstone`; do not assume a fixed Python install path.
-- For VPK, prefer game-root `bin/vpk.exe`; analyze only user-named VPKs / exact resource paths—do not scan every Steam library or disk.
-- External learning may refer to `reference/Third-Party Client Injection Plugin`. `https://www.unknowncheats.me/forum/index.php` is reverse-engineering study material only, not an implementation basis.
+- Discover the actual tools with `tools/show_reverse_tools.ps1`. Use `tools/setup_reverse_tools.ps1` only when needed; `-SkipGhidra` keeps an existing Ghidra install. Do not install IDA or Dependencies or commit tools, projects, or copied game DLLs.
+- For simple PE imports/exports use LLVM tools or `pefile` from PATH; use `dumpbin` after `vcvarsall.bat x86`. For VPK, prefer game-root `bin/vpk.exe` and inspect only the requested pack or exact resource paths.
 
 ## Use REA on demand
 
-- Machine-local REA 6.4.0 is installed under Git-ignored `tools/local/reverse/rea/` and reuses existing Ghidra; the Codex MCP name is `rea`, and the full toolset stays available. Skeeto task entry is `.agents/skills/skeeto-reverse-engineering/`; the upstream general Skill and references remain in `.agents/skills/reverse-engineer-anything/`, with only trigger descriptions adjusted to avoid Skeeto Source/L4D2 x86 DLL issues; other targets still auto-match by original scope.
-- When the problem needs release-binary evidence (interfaces, whether a ConVar has a read call site, signatures, offsets, calling conventions, DLL version differences), actively read the Skeeto-specific Skill and use REA. Ordinary source, menu, settings, and build tasks do not start reverse analysis and do not routinely run doctor.
-- For native Source/L4D2 DLLs prefer `open_binary` with `provider_id: "ghidra"`, then look up cross-references, disassembly, and decompilation around known strings, addresses, or functions; avoid purposeless full exports. Sessions opened by the task should `close_binary` when analysis ends; when reusing an existing session, keep its state.
-- Read-only static analysis follows the evidence requirements above. Dynamic attach, running the target, writing memory, and Hook validation still need separate evaluation against current-task authorization plus anti-cheat and thread boundaries; a tool being callable does not mean authorization was granted.
-- When the current session has no REA tools, prefer the machine CLI: `node tools/local/reverse/rea/node_modules/rea-agents/scripts/rea.mjs`; set `GHIDRA_INSTALL_DIR` to the machine's actual Ghidra path, `JAVA_HOME` to a valid full JDK, and choose `--provider ghidra` for native analysis. Do scoped doctor only on real connection faults; after registration changes, restart Codex—do not repeatedly install or upgrade unrelated tools just to reconnect.
+Use the Skeeto reverse-engineering Skill when release-binary evidence is needed. Prefer the existing REA/Ghidra session or the repo-local CLI under `tools/local/reverse/rea/`; configure actual Ghidra/JDK paths locally. Inspect focused cross-references, disassembly, or decompilation, not full exports. Close sessions opened for the task; preserve reused sessions. Run doctor only on a real connection fault. Routine menu, config, and source work does not start REA.
 
 ## Install resource boundaries
 
-- Current install uniformly uses root `skeeto.dll` and `bin/wininet.dll`; maintenance scripts live under `tools/bootstrap/lifecycle/` and the package tree. Old launchers are retired only by explicit migration-transaction backup; reverse tasks do not move existing DLLs, user ini, or other-platform files.
-- New resources (fonts, images, string tables, templates) go in an independent resource directory such as `left4dead2/skeeto/` or the existing packages resource tree—do not scatter into the game root.
-- The current repository has no `vendor/`; only third-party dependencies that actually participate in build or runtime load go in `vendor/`. The build links only system libraries; do not create the directory just to fill a slot.
-- Do not copy L4N's exe overwrite, shader DLL, VDF config, or engine ConVar kitchen-sink approach; do not follow Necola's one-feature-one-folder or JSON config style.
+Do not move installed user config or other-platform resources during reverse work. For game-root/install contracts see [Release and updates](release-and-updates.md); for vendor policy see [workspace hygiene](module-performance-and-structure.md#logging-and-workspace-hygiene). Do not copy the exe/shader overwrite model from L4N or the one-feature-one-folder approach from Necola.
 
 ## Disproven paths
 
