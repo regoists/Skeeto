@@ -19,6 +19,7 @@ Project Skill: `.agents/skills/skeeto-handoff/SKILL.md`, invoked as `$skeeto-han
 
 - The shared source of truth for source code is `src/skeeto/`. `src/skeeto/core/bus/skeeto_proxy.cpp` is only a thin `DllMain` forwarder; host dispatch lives in `src/skeeto/core/bus/skeeto_client_runtime.cpp`. Domain layout is `src/skeeto/core/DOMAIN_LAYOUT.md`. Module file responsibilities are in the module map.
 - `packages/Skeeto/source/` is a build sync mirror; do not edit it directly. `runtime/dll/` stores the core only and does not generate Necola alias copies; `runtime/bootstrap/` stores the Steam entry. Current development uses `bin/wininet.dll -> skeeto.dll`, deployed through maintenance transactions; keep the real Necola and do not write the core over the real Necola binary. Do not write machine absolute paths into shared files.
+- Offline regression fixtures and their launchers live in tools/tests/; shared fixture helpers live in tools/test_support/. See tools/OFFLINE_TESTS.md.
 - Root `VERSION.txt` is the source of truth for the version number; generated headers are updated by the build scripts.
 - User settings live in the game-root `skeeto_setting.ini`. 
 - The custom main menu is an independent module; its config uses `left4dead2/skeeto/mainmenu/current.hud` under the game directory and must not be mixed with in-game HUD schemes or the ini above. In-package installer docs are maintained in `packages/Skeeto-dev/`.

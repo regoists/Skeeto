@@ -1,0 +1,53 @@
+"""Compile and run the standalone C++ regressions in isolated scratch space."""
+import argparse
+from pathlib import Path
+import tempfile
+
+import _fixture_paths
+from test_support.harness import CORE, CPP17, check_fixture, compile_cpp
+
+HERE = Path(__file__).resolve().parent
+CRT = "/D_CRT_SECURE_NO_WARNINGS"
+UI_TEXT = CORE / "shared/skeeto_ui_text.cpp"
+
+# Extra sources, fixture compiler flags, libraries, and linker flags.
+FIXTURES = {
+    "mainui_services": (
+        [CORE / "ui_main/skeeto_mainui_services.cpp"],
+        ["/W3", CRT, "/DSKEETO_MAINUI_SERVICE_TEST"],
+        ["ws2_32.lib", "user32.lib", "shell32.lib", "ole32.lib", "comdlg32.lib"], [],
+    ),
+    "supply_radar_algorithms": ([], ["/W4", CRT], [], []),
+    "supply_radar_runtime": (
+        [CORE / "navigation/skeeto_navigation/supply_radar/classic_hud_artwork.cpp"],
+        ["/Od", "/Gy", "/RTC1", "/W3", CRT], ["user32.lib"], ["/OPT:REF"],
+    ),
+    "supply_radar_settings": ([], ["/W3", "/WX", CRT], [], []),
+    "memread": ([], ["/O2", "/W4", "/WX"], [], []),
+    "minimap_disc": ([UI_TEXT], ["/W3", "/WX"], [], []),
+    "nav_budget": ([], ["/W4", "/WX"], [], []),
+    "ui_text": ([UI_TEXT], ["/W4", "/WX"], [], []),
+}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("fixture", choices=FIXTURES)
+    name = parser.parse_args().fixture
+    extra, flags, libs, link_flags = FIXTURES[name]
+    source = "mainui_services_test.cpp" if name == "mainui_services" else f"test_{name}.cpp"
+    with tempfile.TemporaryDirectory(prefix=f"skeeto-{name}-") as temp:
+        scratch = Path(temp)
+        exe = scratch / f"{name}.exe"
+        compile_cpp([HERE / source, *extra], exe, flags=(*CPP17, *flags),
+                    includes=[CORE], libs=libs, link_flags=link_flags)
+        if name == "mainui_services":
+            (scratch / "left4dead2").mkdir()
+            for mode in ("text", "write", "read"):
+                check_fixture(exe, scratch, mode)
+        else:
+            check_fixture(exe)
+
+
+if __name__ == "__main__":
+    main()

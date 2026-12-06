@@ -1,0 +1,92 @@
+"""Regression coverage for actual Paint-owned world exit and ready reset."""
+import _fixture_paths
+from pathlib import Path
+import tempfile
+
+from test_support.harness import block, compile_run, locate
+
+PREFIX = r"""
+#include <atomic>
+#include <cassert>
+using DWORD=unsigned;
+static std::atomic_bool g_mapEnterGameThreadResetPending{false}, g_mapEnterCvarReapplyPending{false};
+static std::atomic_bool g_paintLoading{false}, g_paintInGame{false};
+static std::atomic<DWORD> g_levelInitResetRequestedAt{0};
+static unsigned feedbackClears=0, teamClears=0, survivorClears=0, disconnects=0, healthClears=0;
+static unsigned bindingRepairs=0, quietClears=0, catalogCancels=0, crosshairClears=0;
+static bool g_feedbackCatalogRecoveryRunning=false, g_listening=true, g_mapRoundStartSeen=true;
+static int descriptor=0, g_feedbackCatalogReadAt=0, g_feedbackCatalogMountState=-1;
+static void* g_listenerManagerAtRegistration=&descriptor, *g_events=&descriptor;
+static void CfXhairBoundaryReset(){++crosshairClears;}
+static void HitFeedbackClearOnMapBoundary(){++feedbackClears;}
+static void DamageKillHudOnDisconnect(){++disconnects;}
+static void TeamHudResetSurvivorSetCache(){++survivorClears;}
+static void TeamHudResetRuntimeState(){++teamClears;}
+static void SiHealthResetCombatCache(){++healthClears;}
+static void GameEventsEnsureListeners(){++bindingRepairs;}
+static void HudPostMissionQuietClear(const char*){++quietClears;}
+static void DlcCatalogRecoveryCancel(){++catalogCancels;}
+static void Log(const char*,...){}
+"""
+
+CASES = r"""
+static void Frame(bool connected,bool playable,bool loading) {
+    g_paintInGame=playable;
+    g_paintLoading=loading;
+    PumpClientWorldExit(connected,playable,loading);
+    PumpGameThreadMapEnterReset();
+}
+static void Arm(){
+    g_mapEnterGameThreadResetPending=true;
+    g_mapEnterCvarReapplyPending=true;
+    g_levelInitResetRequestedAt=42;
+}
+int main(){
+    Frame(false,false,false); // Idle Paints do not clear repeatedly.
+    Frame(true,true,false);
+    assert(feedbackClears==0 && disconnects==0);
+    Arm();
+    Frame(false,false,true); // Missing connection flag while loading is not disconnect.
+    Frame(false,false,true);
+    assert(feedbackClears==1 && teamClears==1 && disconnects==0);
+    assert(g_mapEnterGameThreadResetPending && g_mapEnterCvarReapplyPending);
+    g_feedbackCatalogRecoveryRunning=true;
+    Frame(true,true,false);
+    assert(feedbackClears==2 && teamClears==2 && healthClears==1 && quietClears==1);
+    assert(catalogCancels==1 && bindingRepairs==0);
+    assert(!g_mapEnterGameThreadResetPending && g_mapEnterCvarReapplyPending);
+    Frame(true,true,false);
+    assert(feedbackClears==2);
+    Arm();
+    Frame(true,true,false); // No loading Paint; new-map generation still resets.
+    assert(feedbackClears==3 && teamClears==3 && healthClears==2);
+    Arm();
+    Frame(false,false,false); // Definitive disconnect cancels a stale ready reset.
+    Frame(false,false,false);
+    assert(disconnects==1 && feedbackClears==4 && teamClears==4 && survivorClears==4);
+    assert(!g_mapEnterGameThreadResetPending && !g_mapEnterCvarReapplyPending && !g_levelInitResetRequestedAt);
+    assert(bindingRepairs==0);
+    Frame(true,true,false);
+    assert(feedbackClears==4 && disconnects==1 && crosshairClears==4);
+}
+"""
+
+if __name__ == "__main__":
+    src = locate("skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
+    hooks = "\n".join(block(src, rx) for rx in (
+        r"^static void PumpClientWorldExit\(",
+        r"^void PumpGameThreadMapEnterReset\(",
+    ))
+    paint = block(src, r"^static void __fastcall Hooked_EnginePaint\(")
+    assert paint.index("PumpClientWorldExit(") < paint.index("PumpGameThreadMapEnterReset();") < paint.index("CampaignOutlinePump();")
+    assert paint.index("PumpGameThreadMapEnterReset();") < paint.index("SiHealthHitArmTick(") < paint.index("CampaignOutlinePump();")
+    assert "g_hitDetectEnableAt" not in src, "the HP module owns hit arming and its deadline"
+    assert paint.index("FastLoadGamePump();") < paint.index("ClientUxApplyMapStableCvars();")
+    assert "if (playableWorld && !g_mapEnterGameThreadResetPending.load" in paint
+    nav = locate("skeeto_navigation.cpp").read_text(encoding="utf-8-sig")
+    nav_pump = block(nav, r"^void Pump\(bool inGame,")
+    assert "if(!inSession||mapBoundary||now-lastMapCheck>=500)" in nav_pump
+    assert "if(!inSession||mapBoundary||!Same(current,mapName))" in nav_pump
+    with tempfile.TemporaryDirectory(prefix="skeeto-world-lifecycle-") as temp:
+        compile_run(PREFIX + hooks + CASES, Path(temp))
+    print("PASS world lifecycle: loading, no-loading map entry, same-frame ordering, disconnect and idle")

@@ -154,6 +154,12 @@ def run_check(label, command, root, env=None):
     return result.returncode == 0
 
 
+def check_script(root, script):
+    tools = root / "tools"
+    fixture = tools / "tests" / script
+    return fixture if fixture.is_file() else tools / script
+
+
 def run_tests(root, checks):
     outcomes = {}
     for name in checks:
@@ -161,7 +167,7 @@ def run_tests(root, checks):
             outcomes[name] = verify_payload(root)
             continue
         script, *args = CHECKS[name]
-        command = [sys.executable, "-X", "utf8", str(root / "tools" / script), *args]
+        command = [sys.executable, "-X", "utf8", str(check_script(root, script)), *args]
         outcomes[name] = run_check(name, command, root)
     passed = sum(outcomes.values())
     print(f"{passed}/{len(outcomes)} checks passed", flush=True)
@@ -187,7 +193,10 @@ def verify_ref(ref, checks):
         if "startup" in checks:
             # Give older DLLs the same temporary startup settings.
             tools = root / "tools"
-            shutil.copyfile(ROOT / "tools" / CHECKS["startup"][0], tools / CHECKS["startup"][0])
+            fixtures = tools / "tests"
+            fixtures.mkdir(exist_ok=True)
+            for script in (CHECKS["startup"][0], "_fixture_paths.py"):
+                shutil.copyfile(ROOT / "tools" / "tests" / script, fixtures / script)
             target_support = tools / "test_support"
             target_support.mkdir(exist_ok=True)
             for module in ("__init__.py", "harness.py", "msvc.py"):

@@ -39,5 +39,5 @@ These rules apply to the numbered in-game settings menu. Custom main-menu UI, ES
 
 ## Verify
 
-- Regenerate with `python tools/generate_menu_discovery.py` (also part of the build). Run `tools/test_menu_registry.py`, `tools/test_menu_discovery.py`, and `tools/check_ui_text.py` through Python for menu, copy, or catalog changes.
-- For search/navigation or text input changes, also select `tools/test_menu_discovery_navigation.py` and `src/skeeto/test_mainui_services.bat` as applicable; for custom HUD use `tools/test_custom_hud_menu.py`. Live focus, IME, readability, and binding behavior need separate authorized verification.
+- Regenerate with `python tools/generate_menu_discovery.py` (also part of the build). Run `tools/tests/test_menu_registry.py`, `tools/tests/test_menu_discovery.py`, and `tools/check_ui_text.py` through Python for menu, copy, or catalog changes.
+- For search/navigation or text input changes, also select `tools/tests/test_menu_discovery_navigation.py` and `tools/tests/test_mainui_services.bat` as applicable; for custom HUD use `tools/tests/test_custom_hud_menu.py`. Live focus, IME, readability, and binding behavior need separate authorized verification.

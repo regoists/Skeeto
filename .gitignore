@@ -58,8 +58,8 @@ src/skeeto/build.local.bat
 /tools/7zip/
 /tools/_vpk_bf5_check/
 /tools/_vpk_check2/
-/tools/__pycache__/
-/tools/*.pyc
+/tools/**/__pycache__/
+/tools/**/*.pyc
 /tools/local/
 
 # One-off review, dump and reverse helpers (keep locally, do not publish)

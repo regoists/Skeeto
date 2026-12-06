@@ -5,7 +5,7 @@ vcvarsall discovery failures on hosts where reg.exe is unavailable.
 The shared test harness uses the same environment discovery. This CLI can
 supply that environment to a standalone Python test or diagnostic:
 
-    python tools/skeeto_msvc_env.py tools/test_xxx.py [unittest args...]
+    python tools/skeeto_msvc_env.py tools/tests/test_xxx.py [unittest args...]
 """
 from __future__ import annotations
 

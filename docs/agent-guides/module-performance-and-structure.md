@@ -13,7 +13,7 @@ For runtime changes, read the applicable rules and locate the owner in the modul
 
 - Use `bus/helpers/skeeto_memread.h`: `EntRead` / `EntReadBlock` / `EntWrite` / `EntLive` / `EntFieldOk` for entities and `Probe` / `Copy` / `CopyCStr` / `SpanProbe` for ordinary pointers. Use existing handle/serial, userid, or generation tests for identity: readable/executable does not establish liveness, type, or ABI. A precheck cannot eliminate invalidation before use.
 - `Executable` uses the per-page cache; use `ReadableRange` only for cold whole-span checks. Prefer counted cold queries via `skmem::Query(p, &mbi, (uintptr_t)_ReturnAddress())`; exceptions require a function-specific reason and ceiling in `tools/check_memory_probes.py`. No direct hot-path `VirtualQuery`. P0 once stacked roughly 430 queries; large committed regions could cost about 100–200µs per query in that case.
-- For memory access, Hooks, or query registration, run `python tools/check_memory_probes.py`. For diagnostics, `skeeto_memprobe` shows counts, faults, and call sites; match RVAs to the same-build MAP. See `tools/test_memread.cpp` for deadline/wrap coverage.
+- For memory access, Hooks, or query registration, run `python tools/check_memory_probes.py`. For diagnostics, `skeeto_memprobe` shows counts, faults, and call sites; match RVAs to the same-build MAP. See `tools/tests/test_memread.cpp` for deadline/wrap coverage.
 
 ## Basis, cost, and bounds for defensive checks
 

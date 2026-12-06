@@ -2,7 +2,8 @@
 
 Run a focused test directly from the repository root, for example:
 
-    python tools/test_feedback_dispatch.py
+    python tools/tests/test_feedback_dispatch.py
+    cmd /c tools\tests\test_mainui_services.bat
     python tools/verify_refactor.py --check test-harness --check test-mutations
 
 The Python fixtures use `test_support/harness.py` for production-block
@@ -19,8 +20,8 @@ pinned PE reader:
 
 ## Where tools belong
 
-- `tools/test_*.py` and the native test launchers are directly runnable
-  regressions. Keep test-specific sources, flags, and assertions with the fixture.
+- `tools/tests/` holds runnable Python, PowerShell, and C++ regressions.
+  Native launchers and their sources live together and use temporary build output.
 - `tools/test_support/` holds reusable offline fixture infrastructure, not
   runnable tests or production code. Build and release scripts do not import it.
 - `tools/verify_refactor.py` selects and runs checks. Generators, read-only
