@@ -7,6 +7,7 @@
 #include "clientux/system/skeeto_local_play.h"
 #include "clientux/system/skeeto_crash_guard_bus_externs.h"
 #include "hud/satellite/skeeto_memory_hud.h"
+#include "hud/satellite/skeeto_cache_offload_hud.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "view/skeeto_viewmodel_runtime.h"
 #include <cstring>

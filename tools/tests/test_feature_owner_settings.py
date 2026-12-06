@@ -17,6 +17,7 @@ def definitions(file, pattern, count):
 def main():
     clock = "skeeto_clock_hud.cpp"
     netgraph = "skeeto_netgraph_hud.cpp"
+    cache_hud = "skeeto_cache_offload_hud.cpp"
     feedback = "skeeto_hit_feedback.cpp"
     parts = [r"""
 #include <Windows.h>
@@ -28,8 +29,6 @@ static DWORD fakeNow = 1000;
 static bool g_optBloodSplat = true, g_optSound = true, g_optFeedbackInterruptSound = false;
 static bool featuresOn = true, inGame = true, loading = false;
 static int emits = 0;
-static void ClampHudAbsCoord(bool,int*,int*,int,int) {}
-static int HudClampScale(int v) { return v; }
 #define GetTickCount() fakeNow
 static bool SkeetoFeaturesOn() { return featuresOn; }
 static bool EngInGame() { return inGame; }
@@ -38,9 +37,13 @@ enum class SfxEmitBus { InterruptFeedback, ClientUx };
 static void EngEmitLocalSfxBus(const char*, float, SfxEmitBus) { ++emits; }
 """,
         definitions("skeeto_host.h", r"^constexpr int kHudFont(?:Min|Max) = .*;", 2),
+        definitions("skeeto_host.h", r"^constexpr int kHudScale(?:Min|Max|Step) = .*;", 3),
         require_block(locate("skeeto_client_runtime.cpp"), r"^void HudClampFont\(int\* font\) \{"),
+        require_block(locate("skeeto_surf_helpers.cpp"), r"^void ClampHudAbsCoord\("),
+        require_block(locate("skeeto_surf_helpers.cpp"), r"^int HudClampScale\("),
         definitions(clock, r"^(?:static )?(?:int|bool) g_(?:optClock|clock(?:Align|Abs|OffX|OffY|Font|Scale|LayoutFont|HudSawLayoutFont)) = [^;\n]+;", 9),
         definitions(netgraph, r"^(?:int|bool) g_(?:optNetGraphHud|netGraphHud(?:Detail|Align|Abs|OffX|OffY|Font|Scale|LayoutFont)) = [^;\n]+;", 9),
+        definitions(cache_hud, r"^(?:static )?(?:int|bool) g_(?:optCacheOffloadHud|cacheHud(?:Font|Abs|OffX|Dirty)) = [^;\n]+;", 5),
         definitions(feedback, r"^static std::atomic<unsigned> g_bloodSplat(?:Due|Cooldown)\{0\};", 2),
     ]
     # Some callers are above their implementations in production.
@@ -48,6 +51,7 @@ static void EngEmitLocalSfxBus(const char*, float, SfxEmitBus) { ++emits; }
     for file, functions in (
         (clock, ("ClockSettingsLoadBegin", "ClockSettingsLoadEnd", "ClockSettingsLoad", "ClampClockHud")),
         (netgraph, ("NetGraphSettingsLoadEnd", "ClampNetGraphHud", "NetGraphSettingsLoad")),
+        (cache_hud, ("CacheOffloadHudInvalidateFont", "CacheOffloadHudResetSettings", "ClampCacheOffloadHud")),
         (feedback, ("HitFeedbackMenuOnBloodSplatDisabled", "HitFeedbackBloodSplatReset",
                     "BloodSplatNoteHit", "HitFeedbackBloodSplatPaint")),
     ):
@@ -76,6 +80,25 @@ int main() {
     NetGraphSettingsLoad("netgraphhud_font", "999");
     NetGraphSettingsLoadEnd();
     assert(g_netGraphHudFont == kHudFontMax && g_netGraphHudLayoutFont == kHudFontMax);
+
+    assert(g_optCacheOffloadHud && g_cacheHudDirty && g_cacheHudFont == 16
+           && g_cacheHudScale == 100 && g_cacheHudAlign == 1 && !g_cacheHudAbs
+           && g_cacheHudOffX == 24 && g_cacheHudOffY == 168);
+    g_cacheHudDirty = false;
+    g_cacheHudAlign = -1; g_cacheHudFont = 1000; g_cacheHudScale = 103;
+    g_cacheHudOffX = -5; g_cacheHudOffY = 900;
+    ClampCacheOffloadHud();
+    assert(g_cacheHudAlign == 0 && g_cacheHudFont == kHudFontMax && g_cacheHudScale == 105
+           && g_cacheHudOffX == 0 && g_cacheHudOffY == 600 && !g_cacheHudDirty);
+    g_cacheHudAlign = 8; g_cacheHudAbs = true;
+    g_cacheHudOffX = 9000; g_cacheHudOffY = 6000;
+    ClampCacheOffloadHud();
+    assert(g_cacheHudAlign == 3 && g_cacheHudOffX == 7680 && g_cacheHudOffY == 4320);
+    g_optCacheOffloadHud = false;
+    CacheOffloadHudResetSettings();
+    assert(g_optCacheOffloadHud && g_cacheHudDirty && g_cacheHudFont == 16
+           && g_cacheHudScale == 100 && g_cacheHudAlign == 1 && !g_cacheHudAbs
+           && g_cacheHudOffX == 24 && g_cacheHudOffY == 168);
 
     BloodSplatNoteHit();
     const auto due = g_bloodSplatDue.load();
@@ -109,7 +132,7 @@ int main() {
         exe = folder / "case.exe"
         compile_cpp([cpp], exe, flags=CPP17)
         check_fixture(exe)
-    print("PASS feature-owned Clock, NetGraph and Blood Splat settings and lifecycle")
+    print("PASS feature-owned Clock, NetGraph, Cache Offload HUD and Blood Splat settings and lifecycle")
 
 
 if __name__ == "__main__":

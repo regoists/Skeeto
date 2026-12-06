@@ -6,6 +6,7 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "hud/team/skeeto_team_hud_icons.h"
 #include "platform/skeeto_player_resource.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "tab/skeeto_tab_avatar.h"

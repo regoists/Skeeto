@@ -31,14 +31,7 @@ void PerfGuardSettingsResetDefaults() {
 	g_crashGuardClearDecalsLastAt = 0;
 	g_crashGuardClearDecalsImmediate = false;
 	g_optCacheOffload = false;
-	g_optCacheOffloadHud = true;
-	g_cacheHudFont = 16;
-	g_cacheHudScale = 100;
-	g_cacheHudAlign = 1;
-	g_cacheHudAbs = false;
-	g_cacheHudOffX = 24;
-	g_cacheHudOffY = 168;
-	CacheOffloadHudInvalidateFont();
+	CacheOffloadHudResetSettings();
 	for (int i = 0; i < kClientPerfGroupCount; ++i) g_optClientPerf[i] = false;
 	g_clientPerfDirty = true;
 }

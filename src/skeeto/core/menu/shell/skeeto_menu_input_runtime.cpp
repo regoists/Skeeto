@@ -30,6 +30,7 @@
 #include "settings/skeeto_elim_hud_settings.h"
 #include "platform/skeeto_background.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "hud/satellite/skeeto_cache_offload_hud.h"
 #include "hud/satellite/skeeto_elim_hud.h"
 #include "hud/satellite/skeeto_clock_hud.h"
 #include "hud/satellite/skeeto_netgraph_hud.h"

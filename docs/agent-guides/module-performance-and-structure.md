@@ -76,7 +76,7 @@ This table is the single maintained place for **responsibilities and search-entr
 | Tongue-cut trainer HUD | `core/clientux/system/skeeto_tongue_cut.cpp/.h` + `core/clientux/system/skeeto_tongue_cut_externs.h` (menu `MenuAdjustTongueCut` stays in `client_runtime`) | `TongueCutHud*` / `ClampTongueCutHud` |
 | Stock HUD panel hide / IPanel | `core/bus/skeeto_client_runtime.cpp` (runtime), `core/platform/skeeto_vgui_panel.h` (panel interface) | `HudHide*` / `HudVgui*` |
 | KillFeed shared types | `core/killfeed/skeeto_killfeed_types.h` | `KillFeedVicKind` / `KillFeedDrawGlass` |
-| Kill feed HUD | `core/killfeed/skeeto_killfeed_mod.cpp/.h` + `core/killfeed/skeeto_killfeed_mod_externs.h` (menu stays in `client_runtime`) | `KillFeed*` |
+| Kill feed HUD | `core/killfeed/skeeto_killfeed_mod.cpp/.h` + `core/killfeed/skeeto_killfeed_mod_externs.h` (owns its presentation and settings normalization; the host dispatches load and Paint) | `KillFeed*` / `ClampKillFeed` |
 | Mate alert HUD | `core/hud/team/skeeto_mate_alert.cpp/.h` + `core/hud/team/skeeto_mate_alert_externs.h` (menu stays in `client_runtime`; `MatePlace`/`g_matePlace`/`g_optMate*` live in the module) | `MateAlert*` / `ClampMateAlert` |
 | Voice speaking HUD | `core/hud/satellite/skeeto_voice_hud.cpp/.h` + `core/hud/satellite/skeeto_voice_hud_externs.h` (settings belong to the module; menu stays in `client_runtime`) | `VoiceHud*` / `ClampVoiceHud` |
 | Memory / SI presence HUD | `core/settings/skeeto_memory_si_settings.cpp/.h` owns settings (`memory_hud` and `si_presence_hud` are both registered for load). `core/hud/satellite/skeeto_memory_hud.cpp/.h` owns memory-HUD sampling, the worker, paint, and the datacache pump. `core/hud/satellite/skeeto_si_presence_hud.cpp/.h` owns SI sampling, invalidation, and paint. The numbered menu stays in `client_runtime`. SI reuses the independent PlayerResource read through `core/platform/skeeto_player_resource.cpp/.h` | `MemoryHud*` / `SiPresenceHud*` |
@@ -91,7 +91,9 @@ This table is the single maintained place for **responsibilities and search-entr
 | Supply radar classic artwork data | `core/navigation/skeeto_navigation/supply_radar/classic_hud_artwork.cpp` | `classic_hud_artwork::*` |
 | Anti-crash patch integration | `core/bus/skeeto_client_runtime.cpp` | `CrashGuard*` |
 | Cache offload and reclaim | `core/platform/skeeto_cache_offload.cpp/.h`, `core/shared/skeeto_cache_protocol.h`, `cache_host/skeeto_cache_host.cpp` | `skeeto_cache::StartWorker / Pump / RequestReclaim / StopWorker` |
-| Teammate and world HUD | `core/hud/satellite/skeeto_hud.cpp`, `core/hud/satellite/skeeto_hud.h` | `TeamHud*` |
+| Teammate HUD | `core/hud/team/skeeto_team_hud.cpp` owns teammate sampling, inventory snapshots, card layout, and Paint. | `TeamHudFillSlot` / `TeamHudPaintCard` |
+| Equipment icons | `core/hud/team/skeeto_team_hud_icons.cpp/.h` owns material selection, sprite UVs, and drawing fallbacks for callers in team HUD, TAB, kill feed, and the HUD container. | `TeamHudDrawIconEx` / `TeamHudDrawWepIconLetterbox` |
+| Cache Offload HUD | `core/hud/satellite/skeeto_cache_offload_hud.cpp/.h` owns default layout, normalization, font invalidation, and Paint. Cache Host lifecycle remains in the platform module. | `CacheOffloadHudResetSettings` / `ClampCacheOffloadHud` / `CacheOffloadHudPaint` |
 | Elimination HUD checkpoint sampling | `core/hud/satellite/skeeto_elim_hud.cpp/.h` (owns the checkpoint baseline and deltas; map reset clears the sample but pause retains it) | `ElimCkptPaintPump` / `ElimCkptResetSample` |
 | Elimination-stat persistence | `core/platform/skeeto_elim_persist.cpp`, `core/platform/skeeto_elim_persist.h` | `ElimPersist*` |
 | Elim / speed / timer HUD settings | `core/settings/skeeto_elim_hud_settings.cpp/.h` (`elim_speed_timer_hud` is registered; Paint and menu stay in `client_runtime`) | `ElimHudSettings*` / `ClampElimHud` |

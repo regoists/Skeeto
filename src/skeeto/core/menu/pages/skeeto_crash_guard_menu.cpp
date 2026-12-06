@@ -130,7 +130,7 @@ bool CrashGuardHubMenuKey(int digit) {
 			return true;
 		}
 		if (digit == 1 || digit >= 4) {
-			g_cacheHudDirty = true;
+			CacheOffloadHudInvalidateFont();
 			RequestDeferredSettingsSave(GetTickCount() + 400u);
 		}
 		MenuMarkDirty();

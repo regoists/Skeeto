@@ -95,10 +95,6 @@ struct TeamHudNameCacheEntry {
 	wchar_t name[24];
 	bool fromPlayer;
 };
-struct TeamHudSprite {
-	const char* sheet;
-	short x, y, w, h;
-};
 struct ModelNameCacheEntry {
 	int idx;
 	char name[80];
@@ -298,12 +294,6 @@ bool TeamHudIsHuntRifle(const char* cn);
 int TeamHudWepKind(const char* cn);
 // player_death / witch_killed "weapon" string (usually lowercase). TW_None if not a gun/melee icon.
 int TeamHudWepKindFromDeathWeapon(const char* weapon);
-void TeamHudDrawIcon(int x, int y, int w, int h, int kind, const char* meleeStem);
-void TeamHudDrawIconEx(int x, int y, int w, int h, int kind, const char* meleeStem, int pistolClipHint, bool vanillaOnly);
-// Letterbox path used by teammate primary + killfeed game icons (not Fill/crop).
-void TeamHudDrawWepIconLetterbox(int x, int y, int w, int h, int kind, const char* meleeStem);
-void TeamHudSetIconAlpha(int a); // 0..255; blit uses this until reset (default 255)
-void TeamHudSetIconMirror(bool on); // horizontal flip for icon blits until reset (default off)
 bool TeamHudIsGun(int k);
 bool TeamHudIsPrimary(int k);
 int TeamHudGunMaxClipKind(int kind);

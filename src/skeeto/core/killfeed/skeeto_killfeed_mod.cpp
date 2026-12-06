@@ -11,6 +11,7 @@
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_ui_text.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "hud/team/skeeto_team_hud_icons.h"
 #include "platform/skeeto_vgui_panel.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include <Windows.h>
@@ -1259,6 +1260,19 @@ void KillFeedPaint() {
 }
 
 #include "settings/skeeto_settings_registry.h"
+void ClampKillFeed() {
+	if (g_killFeedAlign < 0) g_killFeedAlign = 0;
+	if (g_killFeedAlign > 5) g_killFeedAlign = 5;
+	ClampHudAbsCoord(g_killFeedAbs, &g_killFeedOffX, &g_killFeedOffY, -400, 600);
+	g_killFeedScale = HudClampScale(g_killFeedScale);
+	g_killFeedSiLang = UiNormalizeHudLanguage(g_killFeedSiLang);
+	g_killFeedSide = g_killFeedSide ? 1 : 0;
+	if (g_optKillFeedStyle < 0) g_optKillFeedStyle = 0;
+	if (g_optKillFeedStyle > 1) g_optKillFeedStyle = 1;
+	if (g_killFeedIconStyle < 0) g_killFeedIconStyle = 0;
+	if (g_killFeedIconStyle > 2) g_killFeedIconStyle = 2;
+}
+
 void KillFeedSettingsResetDefaults() {
 	g_optKillFeed = false;
 	g_optKillFeedStyle = 0;

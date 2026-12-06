@@ -70,18 +70,19 @@ CHECKS.update({
     "elim-checkpoint": ("test_elim_checkpoint.py",),
     "damage-routing": ("test_damage_event_routing.py",),
     "settings-save-schedule": ("test_settings_save_schedule.py",),
+    "team-hud-icons": ("test_team_hud_icons.py",),
 })
 
 
 PROFILES = {
     "feedback": ("catalog", "menu", "feedback-dispatch", "feedback-sources",
                  "cf-feedback", "throw-voice", "crosshair", "damage-routing"),
-    "hud": ("menu", "custom-hud-menu", "hud-settings", "tab-avatar", "world-lifecycle"),
+    "hud": ("menu", "custom-hud-menu", "hud-settings", "tab-avatar", "world-lifecycle", "team-hud-icons"),
     "windows-ci": CURRENT_CHECKS + (
         "dependencies", "feedback-dispatch", "feedback-sources", "cf-feedback",
         "throw-voice", "tab-avatar", "custom-hud-menu", "world-lifecycle", "test-mutations",
         "feature-owner-settings", "elim-checkpoint", "damage-routing",
-        "settings-save-schedule",
+        "settings-save-schedule", "team-hud-icons",
     ),
 }
 

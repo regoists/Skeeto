@@ -268,13 +268,6 @@ std::atomic_bool g_fastLoadLocalTransitionPending{false};
 std::atomic<int> g_fastLoadCommand{-1}, g_fastLoadDiagCommand{-1};
 std::atomic_bool g_fastLoadReport{false}, g_fastLoadReset{false};
 bool g_cacheOffloadLaunch = false;
-// Independent screen HUD; user-requested default ON, gated by the master option.
-// This HUD never starts a host or installs cache hooks.
-bool g_optCacheOffloadHud = true;
-int g_cacheHudFont = 16, g_cacheHudScale = 100, g_cacheHudAlign = 1;
-bool g_cacheHudAbs = false;
-bool g_cacheHudDirty = true;
-int g_cacheHudOffX = 24, g_cacheHudOffY = 168;
 
 
 std::atomic_bool g_cacheOffloadReportRequested{false};
@@ -1651,28 +1644,7 @@ static void BackgroundLogBridge(const char* text) {
 	if (text && text[0]) Log("%s", text);
 }
 
-void ClampCacheOffloadHud() {
-	if (g_cacheHudAlign < 0) g_cacheHudAlign = 0;
-	if (g_cacheHudAlign > 3) g_cacheHudAlign = 3;
-	ClampHudAbsCoord(g_cacheHudAbs, &g_cacheHudOffX, &g_cacheHudOffY, 0, 600);
-	HudClampFont(&g_cacheHudFont);
-	g_cacheHudScale = HudClampScale(g_cacheHudScale);
-}
 
-
-
-void ClampKillFeed() {
-	if (g_killFeedAlign < 0) g_killFeedAlign = 0;
-	if (g_killFeedAlign > 5) g_killFeedAlign = 5;
-	ClampHudAbsCoord(g_killFeedAbs, &g_killFeedOffX, &g_killFeedOffY, -400, 600);
-	g_killFeedScale = HudClampScale(g_killFeedScale);
-	g_killFeedSiLang = UiNormalizeHudLanguage(g_killFeedSiLang);
-	g_killFeedSide = g_killFeedSide ? 1 : 0;
-	if (g_optKillFeedStyle < 0) g_optKillFeedStyle = 0;
-	if (g_optKillFeedStyle > 1) g_optKillFeedStyle = 1;
-	if (g_killFeedIconStyle < 0) g_killFeedIconStyle = 0;
-	if (g_killFeedIconStyle > 2) g_killFeedIconStyle = 2;
-}
 
 
 static bool BackgroundCoreWanted() {

@@ -11,12 +11,12 @@
 
 #include "menu/pages/skeeto_client_convenience_menu.h"
 #include "menu/pages/skeeto_crash_guard_menu_externs.h"
+#include "hud/satellite/skeeto_cache_offload_hud.h"
 #include "platform/skeeto_cache_offload.h"
 #include "bus/skeeto_hub_menu_externs.h"
 #include <atomic>
 
 extern std::atomic_bool g_cacheOffloadReportRequested;
-extern bool g_cacheHudDirty;
 
 bool CrashGuardHubMenuKey(int digit);
 
