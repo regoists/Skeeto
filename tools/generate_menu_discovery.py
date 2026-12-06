@@ -168,6 +168,7 @@ TABLES = {
     "kLocalCharacterHubMenuItems": "kMenuPageLocalCharacterHub",
     "kStaticCrosshairMenuItems": "kMenuPageStaticCrosshair",
     "kRingCrosshairMenuItems": "kMenuPageRingCrosshair",
+    "kCfXhairMenuItems": "kMenuPageCfCrosshair",
     "kTextureCrosshairMenuItems": "kMenuPageTextureCrosshair",
     "kBackgroundEngineMenuItems": "kMenuPageBackgroundEngine",
     "kCfgOverrideMenuItems": "kMenuPageCfgOverride",

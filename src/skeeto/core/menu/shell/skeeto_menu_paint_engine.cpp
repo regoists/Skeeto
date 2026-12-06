@@ -35,6 +35,7 @@ int UiBgA();
 #include "menu/pages/skeeto_combat_visual_menu.h"
 #include "menu/shell/skeeto_menu_shell_pages.h"
 #include "menu/pages/skeeto_xhair_menu.h"
+#include "menu/pages/skeeto_cf_xhair_menu.h"
 #include "menu/pages/skeeto_custom_hud_hub_menu.h"
 #include "menu/pages/skeeto_fastload_menu.h"
 #include "menu/pages/skeeto_navigation_menu.h"
@@ -475,6 +476,9 @@ void MenuPaintEngine() {
 			break;
 		case kMenuPageRingCrosshair:
 			XhairRingMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+			break;
+		case kMenuPageCfCrosshair:
+			CfXhairMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cMuted, cAdjust, onoff, col);
 			break;
 		case kMenuPageTextureCrosshair:
 			XhairTextureMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);

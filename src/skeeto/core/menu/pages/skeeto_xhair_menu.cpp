@@ -324,6 +324,12 @@ bool XhairMenuKey(int digit) {
 		Log("menu: gunDebugSpread=%d local=%d",
 			g_optGunDebugSpread ? 1 : 0, EngLocal());
 		break;
+	case RingCrosshairMenuAction::OpenCf:
+		g_menuPage = kMenuPageCfCrosshair;
+		g_menuSub = 0;
+		MenuMarkDirty();
+		EngClientCmd("play buttons/button14");
+		return true;
 	default:
 		return true;
 	}

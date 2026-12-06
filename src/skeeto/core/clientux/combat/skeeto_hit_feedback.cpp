@@ -4,6 +4,7 @@
 #include "clientux/combat/skeeto_damage_events_queue.h"
 #include "settings/skeeto_clientux_settings.h"
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
+#include "view/skeeto_cf_xhair.h"
 #include "clientux/combat/skeeto_hit_feedback_externs.h"
 #include "settings/skeeto_hit_feedback_settings.h"
 #include "platform/skeeto_style.h"
@@ -354,6 +355,7 @@ static void RunDeferredCiTrace() {
 		const auto outcome = TryCiHitTrace(batch[i], headHit, tried);
 		tried = true;
 		if (outcome == CiTraceOutcome::Miss) continue;
+		CfXhairNoteHit();
 		if (outcome == CiTraceOutcome::Feedback && wantHit && !suppressed)
 			QueueHitFeedback(headHit, remote ? batch[i].point : nullptr);
 		break; // One plausible hit per batch: never sum estimated pellet damage.
@@ -1173,6 +1175,7 @@ void HitFeedbackOnBulletImpact(void* ev) {
 
 void HitFeedbackOnKill(void* ev, bool specialInfected) {
 	if (!IsLocalAttacker(ev)) return;
+	if (!EvBool(ev, "blast")) CfXhairNoteHit();
 	g_pendingCommonHit = false;
 	g_pendingCommonHitAt = 0;
 	// Keep the last bullet Trace armed for dissolve. One-shot CI kills otherwise lose

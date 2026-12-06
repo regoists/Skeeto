@@ -51,15 +51,15 @@ static const StaticCrosshairMenuItem* StaticCrosshairMenuItemAt(int subpage, int
 	return &kStaticCrosshairMenuItems[index];
 }
 enum class RingCrosshairMenuAction : unsigned char {
-	Toggle, CycleColor, CycleMode, CycleAlpha, ToggleGunDebugSpread,
+	Toggle, CycleColor, CycleMode, CycleAlpha, ToggleGunDebugSpread, OpenCf,
 };
 struct RingCrosshairMenuItem { RingCrosshairMenuAction action; };
 static constexpr RingCrosshairMenuItem kRingCrosshairMenuItems[] = {
 	{RingCrosshairMenuAction::Toggle}, {RingCrosshairMenuAction::CycleColor},
 	{RingCrosshairMenuAction::CycleMode}, {RingCrosshairMenuAction::CycleAlpha},
-	{RingCrosshairMenuAction::ToggleGunDebugSpread},
+	{RingCrosshairMenuAction::ToggleGunDebugSpread}, {RingCrosshairMenuAction::OpenCf},
 };
-static_assert(_countof(kRingCrosshairMenuItems) == 5 && _countof(kRingCrosshairMenuItems) <= kMenuItemsPerPage,
+static_assert(_countof(kRingCrosshairMenuItems) == 6 && _countof(kRingCrosshairMenuItems) <= kMenuItemsPerPage,
 	"ring crosshair settings must stay within one numbered page");
 enum class TextureCrosshairMenuAction : unsigned char { Toggle, CycleMaterial, ToggleFullScreen, CycleSize };
 struct TextureCrosshairMenuItem { TextureCrosshairMenuAction action; };
@@ -279,6 +279,9 @@ for (int i = 0; i < SinglePageMenuItemCount(kRingCrosshairMenuItems); ++i) {
 	case RingCrosshairMenuAction::ToggleGunDebugSpread:
 		swprintf_s(buf, 192, UiText(UiId::Text_6bcb8876, L"[5] 枪械散布调试 %s"), onoff(g_optGunDebugSpread));
 		rowColor = col(g_optGunDebugSpread);
+		break;
+	case RingCrosshairMenuAction::OpenCf:
+		wcsncpy_s(buf, 192, UiText(UiId::CfXhairEnter, L"[6] CF 动态准星 【进入设置】"), _TRUNCATE);
 		break;
 	default:
 		buf[0] = L'\0';

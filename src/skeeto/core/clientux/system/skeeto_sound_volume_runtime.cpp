@@ -6,6 +6,7 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_pages.h"
+#include "view/skeeto_cf_xhair.h"
 #include "navigation/skeeto_navigation.h"
 #include <cstring>
 #include <cctype>
@@ -543,6 +544,7 @@ static void __fastcall Hooked_EngineSoundEmitLevel(void* ecx, void* edx, void* f
 	int flags, int pitch, const float* origin, const float* direction,
 	void* origins, bool updatePositions, float soundTime, int speakerEntity) {
 	(void)edx;
+	CfMeleeObserve(entIndex, sample, flags);
 	const bool internal = g_engineSoundInternalHooked.load(std::memory_order_acquire);
 	const float vol = internal ? volume : ScaleEmitSoundVolume(channel, sample, volume);
 	if (vol <= 0.f && IdleFlashMuteActive() && IsFlashlightSample(sample))
@@ -559,6 +561,7 @@ static void __fastcall Hooked_EngineSoundEmitAtten(void* ecx, void* edx, void* f
 	int flags, int pitch, const float* origin, const float* direction,
 	void* origins, bool updatePositions, float soundTime, int speakerEntity) {
 	(void)edx;
+	CfMeleeObserve(entIndex, sample, flags);
 	const bool internal = g_engineSoundInternalHooked.load(std::memory_order_acquire);
 	const float vol = internal ? volume : ScaleEmitSoundVolume(channel, sample, volume);
 	if (vol <= 0.f && IdleFlashMuteActive() && IsFlashlightSample(sample))
@@ -575,6 +578,7 @@ static void __fastcall Hooked_EngineSoundEmitInternal(void* ecx, void* edx, void
 	int flags, int pitch, const float* origin, const float* direction,
 	void* origins, bool updatePositions, float soundTime, int speakerEntity) {
 	(void)edx;
+	CfMeleeObserve(entIndex, sample, flags);
 	const float vol = ScaleEmitSoundVolume(channel, sample, volume);
 	if (vol <= 0.f && IdleFlashMuteActive() && IsFlashlightSample(sample))
 		return;

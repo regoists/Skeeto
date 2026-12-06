@@ -550,6 +550,18 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"背景", L"background", L"被控信息", L"Pinned survivor info", L"自定义 HUD > 被控信息", L"Custom HUD > Pinned survivor info", L"", {23, 0, 5}, false, false}, // Text_8429ffc1
     {L"背景", L"background", L"被控信息", L"Pinned survivor info", L"自定义 HUD > 被控信息", L"Custom HUD > Pinned survivor info", L"", {23, 0, 6}, false, false}, // Text_8429ffc1
     {L"背景", L"background", L"被控信息", L"Pinned survivor info", L"自定义 HUD > 被控信息", L"Custom HUD > Pinned survivor info", L"", {23, 0, 7}, false, false}, // Text_8429ffc1
+    {L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"crosshair", {158, 0, 1}, false, false}, // CfXhairToggle
+    {L"准星样式", L"Crosshair Style", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"crosshair", {158, 0, 2}, false, false}, // CfXhairStyle
+    {L"颜色", L"Color", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"", {158, 0, 3}, false, false}, // CfXhairColor
+    {L"大小", L"Size", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"", {158, 0, 4}, false, false}, // CfXhairSize
+    {L"基础间隙", L"Base Gap", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"", {158, 0, 5}, false, false}, // CfXhairGap
+    {L"霰弹枪额外间隙", L"Extra Shotgun Gap", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"", {158, 0, 6}, false, false}, // CfXhairShotgunGap
+    {L"霰弹圆形准星大小", L"Shotgun Ring Size", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"crosshair", {158, 0, 7}, false, false}, // CfXhairShotgunRing
+    {L"十字长度", L"Arm Length", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"", {158, 0, 8}, false, false}, // CfXhairLength
+    {L"十字粗细", L"Arm Thickness", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"", {158, 0, 9}, false, false}, // CfXhairThick
+    {L"CF 原版命中贴图", L"Stock CF Hit Texture", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"", {158, 1, 1}, false, false}, // CfXhairHitArt
+    {L"命中变红保持", L"Hit Red Hold", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"", {158, 1, 2}, false, false}, // CfXhairHitTime
+    {L"重置 CF 动态准星参数", L"Reset CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"crosshair", {158, 1, 3}, false, false}, // CfXhairReset
     {L"3D 伤害与击杀", L"3D Damage and Kills", L"3D 伤害数字与击杀计数，即3D Damage, Kills", L"3D Damage, Kills [Settings]", L"Vscript功能客户端化(Skeetoscript) > 3D 伤害数字与击杀计数，即3D Damage, Kills", L"Skeetoscript > 3D Damage, Kills [Settings]", L"", {157, 0, 1}, false, false}, // ScriptDamageKillToggle
     {L"飘字内容", L"Floating effects", L"3D 伤害数字与击杀计数，即3D Damage, Kills", L"3D Damage, Kills [Settings]", L"Vscript功能客户端化(Skeetoscript) > 3D 伤害数字与击杀计数，即3D Damage, Kills", L"Skeetoscript > 3D Damage, Kills [Settings]", L"", {157, 0, 2}, false, false}, // ScriptDamageKillMode
     {L"击杀统计栏", L"Kill counter", L"3D 伤害数字与击杀计数，即3D Damage, Kills", L"3D Damage, Kills [Settings]", L"Vscript功能客户端化(Skeetoscript) > 3D 伤害数字与击杀计数，即3D Damage, Kills", L"Skeetoscript > 3D Damage, Kills [Settings]", L"", {157, 0, 3}, false, false}, // ScriptDamageKillCounter

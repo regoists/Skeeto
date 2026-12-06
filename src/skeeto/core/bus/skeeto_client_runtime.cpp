@@ -38,6 +38,7 @@
 #include "clientux/system/skeeto_hold_to_fire.h"
 #include "clientux/system/skeeto_hold_to_fire_externs.h"
 #include "view/skeeto_tps_aim.h"
+#include "view/skeeto_cf_xhair.h"
 #include "clientux/combat/skeeto_stagger_hud.h"
 #include "clientux/combat/skeeto_stagger_hud_externs.h"
 #include "clientux/combat/skeeto_throw_notice.h"
@@ -1341,6 +1342,7 @@ bool HudAnyCustomPaintWanted() {
 	if (g_optWitchStartleHud && g_witchStartleUntil && now < g_witchStartleUntil) return true;
 	if (g_optDirectorPhaseHud && DirectorPhaseHudFlashActive()) return true;
 	if (g_optTankRockNotice && TankRockNoticeAnyLive()) return true;
+	if (CfXhairWanted()) return true;
 	return false;
 }
 
@@ -3395,6 +3397,8 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		SurfDrawTpsAimCenter();
 		SurfDrawThirdPersonAimMarker();
 	}
+	// CF 动态准星沿用旧版独立 Surf 绘制路径，内部自带完整门控（g_optCfXhair 等）。
+	CfXhairPaint();
 	// Static xhair is Win32 layered overlay (UI thread), not HUD bake. During a
 	// chapter transition the overlay is also suppressed by XhairTick below.
 	if (!g_hudPostMissionQuiet && !gameUiVisible && HudAnyCustomPaintWanted()) {
@@ -4942,6 +4946,7 @@ void ClampUpgradeAmmoHud();
 #include "menu/pages/skeeto_combat_visual_menu.h"
 #include "menu/shell/skeeto_menu_shell_pages.h"
 #include "menu/pages/skeeto_xhair_menu.h"
+#include "menu/pages/skeeto_cf_xhair_menu.h"
 #undef SKEETO_CLIENT_RUNTIME_MENU_IDS
 
 #define SKEETO_CLIENT_RUNTIME_MENU_IDS 1
@@ -4998,6 +5003,7 @@ int MenuPageSubCount(int page) {
 	case kMenuPageOverlayAmmo: case kMenuPageOverlayReload: case kMenuPageOverlayFireGate:
 		return MenuPageCountForItems(OverlayHudEditMenuItemCountForPage(page));
 	case kMenuPageHitFeedback: return HitFeedbackMenuPageCount(); // 由命中反馈顺序表推导 9+3
+	case kMenuPageCfCrosshair: return MenuPageCountForItems((int)_countof(kCfXhairMenuItems)); // 9+2
 	case kMenuPageMenuStyle: return MenuShellStylePageCount();
 	case kMenuPageSafeMusicList: return MenuPageCountForItems(SafeMusicCatalog().count);
 	case kMenuPageLastMusic: return MenuPageCountForItems(SinglePageMenuItemCount(kLastMusicMenuItems));
