@@ -727,20 +727,18 @@ static bool MenuEatsButtonCode(int keynum) {
 }
 
 static bool MenuOwnsKeyEvent(int keynum, int eventcode) {
-	// Source passes only down (1) and up (0). The intercepted keys are all
-	// keyboard ButtonCodes up to KEY_RIGHT (91); mouse/gamepad pass through.
-	enum class Press : unsigned char { Up, Forwarded, Owned };
-	static Press presses[92]{};
-	if ((unsigned)keynum >= _countof(presses)) return false;
-	Press& press = presses[keynum];
+	// Source filters duplicate downs before IN_KeyEvent, and an engine
+	// binding that handled down keeps its release (slot1, +commands, ...).
+	// Classify each new down afresh and remember only menu-owned releases.
+	static bool ownedPresses[92]{}; // KEY_RIGHT is 91.
+	if ((unsigned)keynum >= _countof(ownedPresses)) return false;
+	bool& owned = ownedPresses[keynum];
 	if (eventcode == 0) {
-		const bool owned = press == Press::Owned;
-		press = Press::Up;
-		return owned;
+		const bool wasOwned = owned;
+		owned = false;
+		return wasOwned;
 	}
 	if (eventcode != 1) return false;
-	// Keep the first down's decision across repeats, page changes and exit.
-	if (press != Press::Up) return press == Press::Owned;
 
 	bool wants = false;
 	if (g_menuVisible && !g_menuParked) {
@@ -758,7 +756,7 @@ static bool MenuOwnsKeyEvent(int keynum, int eventcode) {
 		wants = (keynum >= 88 && keynum <= 91)
 			|| keynum == 49 || keynum == 50 || keynum == 62 || keynum == 63
 			|| keynum == 64 || keynum == 70 || keynum == 67 || keynum == 28;
-	press = wants ? Press::Owned : Press::Forwarded;
+	owned = wants;
 	return wants;
 }
 

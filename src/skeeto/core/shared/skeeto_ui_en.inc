@@ -867,7 +867,7 @@ SKEETO_UI(Text_58535746, L"    Enabling this plays a sound check once.")
 // L"    紫=换弹进度（闲置换弹也能检测） 青=开火后摇/切枪前摇（喷推/狙推也能检测）。只读取当前武器。"
 SKEETO_UI(Text_58bd6aaf, L"    Purple: reload (including idle reload); cyan: fire recovery/equip delay (including shotgun/sniper shoves). Current weapon only.")
 // L"[4] 透明度 【%d%%】"
-SKEETO_UI(Text_5931784e, L"[4] Opacity [%d%%]")
+SKEETO_UI(Text_5931784e, L"[5] Opacity [%d%%]")
 // L"    强制使用全亮渲染；部分服务器或地图可能限制该效果。"
 SKEETO_UI(Text_594951d9, L"    Forces fullbright rendering; some servers or maps may restrict it.")
 // L"Coach 使用场次"
@@ -1252,7 +1252,7 @@ SKEETO_UI(Text_8d6518bf, L"    This slot is currently empty; you can still posit
 // L"自定义 #%02X%02X%02X"
 SKEETO_UI(Text_8d6db2d8, L"Custom #%02X%02X%02X")
 // L"[2] 颜色 【%s】"
-SKEETO_UI(Text_8d76a889, L"[2] Color [%s]")
+SKEETO_UI(Text_8d76a889, L"[3] Color [%s]")
 // L"[4] 大小 【%d】"
 SKEETO_UI(Text_8e0efa9b, L"[4] Size [%d]")
 // L"[6] 重新扫描背景资源"
@@ -2081,7 +2081,7 @@ SKEETO_UI(Text_ee831b2a, L"[3] Coach")
 // L"相对 autoexec.cfg：启动只跑一次；这里每个新章节都会再 exec 当前选中的那一套，局内可切换，也可 bind skt_cfg_next / skt_cfg_prev / skt_cfg_apply。"
 SKEETO_UI(Text_eec98e86, L"autoexec.cfg runs once at startup; this runs the selected preset each chapter. Switch in-game or bind skt_cfg_next / skt_cfg_prev / skt_cfg_apply.")
 // L"[3] 范围 【%s】"
-SKEETO_UI(Text_eed6ce6f, L"[3] Range [%s]")
+SKEETO_UI(Text_eed6ce6f, L"[4] Range [%s]")
 // L"[8] 强制关闭天气系统 %s"
 SKEETO_UI(Text_eeed8351, L"[8] Force weather off %s")
 // L"高尔夫球杆"
@@ -4323,7 +4323,7 @@ SKEETO_UI(ScriptDamageKillModeSkulls, L"Skulls only")
 
 // CF dynamic crosshair (local full-feature build): independent entry and 9+2 page.
 SKEETO_UI(CfXhairTitle, L"CF Dynamic Crosshair  v%s")
-SKEETO_UI(CfXhairEnter, L"[6] CF Dynamic Crosshair [Open settings]")
+SKEETO_UI(CfXhairEnter, L"[2] CF Dynamic Crosshair [Open settings]")
 SKEETO_UI(CfXhairDotted, L"Dotted Cross")
 SKEETO_UI(CfXhairRing, L"Ring")
 SKEETO_UI(CfXhairToggle, L"[1] CF Dynamic Crosshair %s")

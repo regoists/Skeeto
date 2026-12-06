@@ -6,6 +6,7 @@
 #include "shared/skeeto_trace_types.h"
 #include <algorithm>
 #include <cstring>
+#include <cstdlib>
 
 namespace {
 using namespace tank_rock_path;
@@ -153,12 +154,44 @@ void Update(Track& track, const Sample& sample, DWORD now) {
 	track.updated = now;
 }
 
-void DrawLine(Vec from, Vec to, int width, int height) {
+struct ScreenStroke {
+	int x0, y0, x1, y1;
+};
+
+bool ProjectStroke(Vec from, Vec to, int width, int height, ScreenStroke& out) {
 	const float a[]{from.x,from.y,from.z}, b[]{to.x,to.y,to.z};
 	float x0, y0, x1, y1;
-	if (LocalPlayWorldToScreen(a, &x0, &y0, width, height)
-		&& LocalPlayWorldToScreen(b, &x1, &y1, width, height))
-		SurfLine(int(x0+.5f), int(y0+.5f), int(x1+.5f), int(y1+.5f));
+	if (!LocalPlayWorldToScreen(a, &x0, &y0, width, height)
+		|| !LocalPlayWorldToScreen(b, &x1, &y1, width, height)) return false;
+	out = {int(x0+.5f), int(y0+.5f), int(x1+.5f), int(y1+.5f)};
+	return true;
+}
+
+void DrawStroke(const ScreenStroke& s, int halfWidth) {
+	const bool offsetY = std::abs(s.x1-s.x0) >= std::abs(s.y1-s.y0);
+	for (int i = -halfWidth; i <= halfWidth; ++i) {
+		const int dx = offsetY ? 0 : i, dy = offsetY ? i : 0;
+		SurfLine(s.x0+dx, s.y0+dy, s.x1+dx, s.y1+dy);
+	}
+}
+
+template <size_t N>
+void DrawRockPath(const Vec (&points)[N], int count, int width, int height, bool estimate) {
+	ScreenStroke strokes[N-1];
+	int visible = 0;
+	for (int i = 1; i < count; ++i) {
+		const Vec from = points[i-1], to = points[i];
+		if (ProjectStroke(from, estimate ? from+(to-from)*.68f : to, width, height, strokes[visible]))
+			++visible;
+	}
+	if (!visible) return;
+	// A dark 1 px outline keeps the 3 px core readable against sky and shadows.
+	// Solid and dashed remain distinguishable without relying on hue.
+	SurfColor(26, 19, 12, 245);
+	for (int i = 0; i < visible; ++i) DrawStroke(strokes[i], 2);
+	if (estimate) SurfColor(255, 239, 158, 255);
+	else SurfColor(255, 154, 72, 255);
+	for (int i = 0; i < visible; ++i) DrawStroke(strokes[i], 1);
 }
 }
 
@@ -212,13 +245,7 @@ void TankRockPathPaint() {
 	for (const auto& t : state.tracks) {
 		if (t.trailCount < 2 || now-t.updated > kFreshMs) continue;
 		if (!width && (!MenuEnsureSurf() || !SurfGetScreenSize(&width,&height))) return;
-		SurfColor(255, 155, 95, 195);
-		for (int i = 1; i < t.trailCount; ++i)
-			DrawLine(t.trail[i-1], t.trail[i], width, height);
-		SurfColor(255, 220, 170, 230);
-		for (int i = 1; i < t.predictedCount; ++i) {
-			const auto a = t.predicted[i-1], b = t.predicted[i];
-			DrawLine(a, a+(b-a)*.62f, width, height);
-		}
+		DrawRockPath(t.trail, t.trailCount, width, height, false);
+		DrawRockPath(t.predicted, t.predictedCount, width, height, true);
 	}
 }

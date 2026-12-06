@@ -55,9 +55,9 @@ enum class RingCrosshairMenuAction : unsigned char {
 };
 struct RingCrosshairMenuItem { RingCrosshairMenuAction action; };
 static constexpr RingCrosshairMenuItem kRingCrosshairMenuItems[] = {
-	{RingCrosshairMenuAction::Toggle}, {RingCrosshairMenuAction::CycleColor},
-	{RingCrosshairMenuAction::CycleMode}, {RingCrosshairMenuAction::CycleAlpha},
-	{RingCrosshairMenuAction::ToggleGunDebugSpread}, {RingCrosshairMenuAction::OpenCf},
+	{RingCrosshairMenuAction::Toggle}, {RingCrosshairMenuAction::OpenCf},
+	{RingCrosshairMenuAction::CycleColor}, {RingCrosshairMenuAction::CycleMode},
+	{RingCrosshairMenuAction::CycleAlpha}, {RingCrosshairMenuAction::ToggleGunDebugSpread},
 };
 static_assert(_countof(kRingCrosshairMenuItems) == 6 && _countof(kRingCrosshairMenuItems) <= kMenuItemsPerPage,
 	"ring crosshair settings must stay within one numbered page");
@@ -265,23 +265,23 @@ for (int i = 0; i < SinglePageMenuItemCount(kRingCrosshairMenuItems); ++i) {
 		break;
 	case RingCrosshairMenuAction::CycleColor: {
 		const int rc = (g_xhairSettings.ringColor >= 0 && g_xhairSettings.ringColor < kXhairColorCount) ? g_xhairSettings.ringColor : 1;
-		swprintf_s(buf, 192, UiText(UiId::Text_8d76a889, L"[2] 颜色 【%s】"), kXhairColorNames[rc]);
+		swprintf_s(buf, 192, UiText(UiId::Text_8d76a889, L"[3] 颜色 【%s】"), kXhairColorNames[rc]);
 		rowColor = kXhairColorRgb[rc];
 		break;
 	}
 	case RingCrosshairMenuAction::CycleMode:
-		swprintf_s(buf, 192, UiText(UiId::Text_eed6ce6f, L"[3] 范围 【%s】"), XhairRingModeName());
+		swprintf_s(buf, 192, UiText(UiId::Text_eed6ce6f, L"[4] 范围 【%s】"), XhairRingModeName());
 		break;
 	case RingCrosshairMenuAction::CycleAlpha:
-		swprintf_s(buf, 192, UiText(UiId::Text_5931784e, L"[4] 透明度 【%d%%】"), g_xhairSettings.ringAlpha);
+		swprintf_s(buf, 192, UiText(UiId::Text_5931784e, L"[5] 透明度 【%d%%】"), g_xhairSettings.ringAlpha);
 		rowColor = RGB(180, 220, 255);
 		break;
 	case RingCrosshairMenuAction::ToggleGunDebugSpread:
-		swprintf_s(buf, 192, UiText(UiId::Text_6bcb8876, L"[5] 枪械散布调试 %s"), onoff(g_optGunDebugSpread));
+		swprintf_s(buf, 192, UiText(UiId::Text_6bcb8876, L"[6] 枪械散布调试 %s"), onoff(g_optGunDebugSpread));
 		rowColor = col(g_optGunDebugSpread);
 		break;
 	case RingCrosshairMenuAction::OpenCf:
-		wcsncpy_s(buf, 192, UiText(UiId::CfXhairEnter, L"[6] CF 动态准星 【进入设置】"), _TRUNCATE);
+		wcsncpy_s(buf, 192, UiText(UiId::CfXhairEnter, L"[2] CF 动态准星 【进入设置】"), _TRUNCATE);
 		break;
 	default:
 		buf[0] = L'\0';

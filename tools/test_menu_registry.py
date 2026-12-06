@@ -575,6 +575,10 @@ retired_pages = {"kMenuPageLegacyRedirect", "kMenuPageAmmoSegHud"}
 assert routes.keys() | overlay_pages == _menu_page_ids.keys() - retired_pages
 assert routes["kMenuPageCfFeedback"] == "CfFeedbackMenuPaint"
 assert routes["kMenuPageCfCrosshair"] == "CfXhairMenuPaint"
+ring_rows = array_rows(source("skeeto_xhair_menu.h"), "kRingCrosshairMenuItems")
+assert [row[0].split("::")[-1] for row in ring_rows] == [
+    "Toggle", "OpenCf", "CycleColor", "CycleMode", "CycleAlpha", "ToggleGunDebugSpread"
+]
 assert routes["kMenuPageFeedbackPicker"] == "FeedbackPickerPaint"
 
 assert "FeedbackPickerDigit(digit)" in source("skeeto_menu_input_runtime.cpp")

@@ -529,6 +529,29 @@ static void HoldSemiMacroAbort() {
 	if (!HoldSemiInjectMouse(false)) ++g_holdSemiClickFails;
 }
 
+enum class HoldSemiMountState { Unknown, OnFoot, Mounted };
+
+static HoldSemiMountState HoldSemiReadMountState() {
+	const int local = EngLocal();
+	if (local < 1) return HoldSemiMountState::Unknown;
+	const void* me = EntGet(local);
+	uint8_t gun = 0, weapon = 0;
+	const bool haveGun = EntRead(me, g_offTpsMountedGun, &gun);
+	const bool haveWeapon = EntRead(me, g_offTpsMountedWeapon, &weapon);
+	if (gun || weapon) return HoldSemiMountState::Mounted;
+	return haveGun && haveWeapon ? HoldSemiMountState::OnFoot : HoldSemiMountState::Unknown;
+}
+
+static void HoldSemiYieldAttackToMount(bool holding) {
+	// If we already sent a synthetic up, hand the still-physical hold back
+	// once. Otherwise leave the player's input alone; never pulse the mount.
+	if (g_holdSemiMacroUp && holding && !g_holdSemiUiGate && HoldSemiCanInject()) {
+		if (!HoldSemiInjectMouse(true)) ++g_holdSemiClickFails;
+	}
+	HoldSemiMacroAbort();
+	g_holdSemiAacSession = false;
+}
+
 void ClientUxHoldSemiPump() {
 	const bool active = g_optClientHoldSemiFire && SkeetoFeaturesOn()
 		&& g_run.load(std::memory_order_relaxed)
@@ -560,7 +583,17 @@ void ClientUxHoldSemiPump() {
 	const bool reloadActive = (g_optShotgunReloadPump || g_optShotgunReloadAuto)
 		&& SkeetoFeaturesOn() && g_run.load(std::memory_order_relaxed)
 		&& g_paintInGame.load(std::memory_order_relaxed);
-	// Weapon identity gates both the pulse and the shotgun reload, so refresh it while either is on.
+	// Mounted guns consume attack while m_hActiveWeapon can still be a pistol.
+	// Read the player state before synthetic input, outside the weapon cache.
+	const bool needsMountState = holding || g_holdSemiMacroUp || reloadActive;
+	const auto mount = needsMountState ? HoldSemiReadMountState() : HoldSemiMountState::OnFoot;
+	if (mount != HoldSemiMountState::OnFoot) {
+		HoldSemiAutoReloadTick(false, now);
+		HoldSemiYieldAttackToMount(mount == HoldSemiMountState::Mounted && holding);
+		HoldSemiUpdateStatus(active, holding, widx);
+		return;
+	}
+	// Weapon identity gates both the pulse and the shotgun reload.
 	if (active || reloadActive) HoldSemiRefreshIdentity();
 	HoldSemiAutoReloadTick(reloadActive, now);
 	const bool aacSession = g_optClientHoldSemiAac && holding
@@ -623,9 +656,12 @@ void ClientUxHoldSemiPump() {
 	// Hard floor on the press rate: an abort/re-arm cycle must never push the edge count up.
 	if ((LONG)(now - g_holdSemiLastPressAt) < (LONG)HoldSemiCycleBaseMs()) return;
 	if (!HoldSemiCanInject()) return;
-	g_holdSemiMacroUp = true;
-	g_holdSemiMacroUpAt = now;
-	if (!HoldSemiInjectMouse(false)) ++g_holdSemiClickFails;
+	if (HoldSemiInjectMouse(false)) {
+		g_holdSemiMacroUp = true;
+		g_holdSemiMacroUpAt = now;
+	} else {
+		++g_holdSemiClickFails;
+	}
 }
 
 

@@ -122,7 +122,7 @@ int main() {
 	rock.origin = {30,11,11.6f}; rock.vel = {400,0,-16};
 	frame();
 	assert(state.tracks[0].trailCount == 2 && state.tracks[0].predictedCount == 4);
-	assert(traces == 3 && lines == 4); // one observed and three forecast dashes, clipped
+	assert(traces == 3 && lines == 4 * (5 + 3)); // one solid plus three clipped dashes: outline and core
 	rock.sim += .05f;
 	rock.origin = {28,11,11.f}; rock.vel = {-700,0,8};
 	frame();

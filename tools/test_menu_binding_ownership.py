@@ -37,15 +37,14 @@ static void Expect(int key,int event,bool eaten,const char* binding=nullptr) {
  if(!eaten)assert(lastCode==key&&lastEvent==event);
 }
 int main(){
- Expect(1,1,false);
+ // Two physical presses at this boundary. The engine owns the first
+ // release (slot1 did handle its down), so the hook never sees it.
+ Expect(1,1,false,"slot1");
  g_menuVisible=true;
- Expect(1,1,false); // repeated down may not steal a game press
- Expect(1,0,false);
- Expect(1,1,true);
+ Expect(1,1,true,"slot1");
  Expect(2,1,true); // ownership is per key
  g_menuVisible=false;
- Expect(1,1,true); // repeated down stays swallowed after menu exit
- Expect(1,0,true);
+ Expect(1,0,true); // menu-owned release survives menu exit
  Expect(2,0,true);
  Expect(1,0,false); // clearing ownership is one-shot
  Expect(1,1,false);
@@ -66,8 +65,7 @@ int main(){
   int key=11+*c-'A';
   Expect(key,1,false);
   g_menuPage=kMenuPageFeedbackPicker;
-  Expect(key,1,false);
-  Expect(key,0,false);
+  Expect(key,0,false); // an unowned up is never stolen
   Expect(key,1,true);
   g_menuPage=0;
   Expect(key,0,true);
@@ -121,7 +119,7 @@ def main():
         exe = folder / "test.exe"
         compile_cpp([fixture], exe, flags=CPP17)
         subprocess.run([str(exe)], cwd=folder, check=True)
-    print("PASS menu binding ownership: paired press/release, repeat, page exit, navigation edit and forwarding")
+    print("PASS menu binding ownership: engine-owned release routing, paired release, page exit, navigation edit and forwarding")
 
 
 if __name__ == "__main__":
