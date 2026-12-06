@@ -18,9 +18,6 @@ extern std::atomic<unsigned> g_campaignMapEpoch;
 extern std::atomic_bool g_campaignRoundReset;
 extern std::atomic<int> g_eclipseVanilla;
 extern std::atomic_bool g_policyDirty;
-extern std::atomic_bool g_fastLoadLocalTransitionEnabled;
-extern std::atomic_bool g_fastLoadLocalLevel;
-extern std::atomic_bool g_fastLoadLocalTransitionPending;
 extern bool g_optMainMenuUi;
 extern bool g_optMainUiBattleArchive;
 

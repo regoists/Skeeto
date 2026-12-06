@@ -44,10 +44,10 @@ bool FastLoadMenuKey(int digit) {
 		SaveSettings();
 		break;
 	case FastLoadMenuAction::Report:
-		g_fastLoadReport.store(true, std::memory_order_release);
+		FastLoadRequestProbe(FastLoadProbeRequest::Report, false);
 		break;
 	case FastLoadMenuAction::Reset:
-		g_fastLoadReset.store(true, std::memory_order_release);
+		FastLoadRequestProbe(FastLoadProbeRequest::Reset, false);
 		break;
 	case FastLoadMenuAction::OpenExperiments:
 		g_menuPage = kMenuPageFastLoadExperiments;

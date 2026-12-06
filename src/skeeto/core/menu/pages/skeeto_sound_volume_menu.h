@@ -171,103 +171,29 @@ extern int g_soundVolumeAuxSel;
 bool SoundVolumeMenuKey(int digit);
 bool SoundVolumeMenuAdjust(int direction);
 
-template <class Line, class Rule, class Footer, class PageNav, class OnOff, class Col>
-void SoundVolumeMenuPaint(Line line, Rule rule, Footer footerNav, PageNav pageNav,
-	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust,
-	OnOff onoff, Col col) {
-	if (g_menuPage != kMenuPageSoundVolume) return;
-	wchar_t buf[192]{};
-	const int subN = MenuPageSubCount(kMenuPageSoundVolume);
-swprintf_s(buf, 192, UiText(UiId::SoundVolumeTitle, L"更强大的音量调节系统 (%d/%d)  v%s"),
-	g_menuSub + 1, subN, SKEETO_VERSION_W);
-line(10, cTitle, buf);
-rule();
-int y = 48;
-const int lh = MenuDesignLineH();
-y = SurfWrapDesign(y, RGB(255, 220, 80),
-	UiText(UiId::SoundVolumeEngineCapNote, L"由于引擎限制暂无法做到100%以上的调节。但是可以通过拉高游戏音量并降低其他不想要的音量来达到提高某一项音量凸出感的效果。"), MenuHintGap());
-if (g_menuSub == 0) {
-	swprintf_s(buf, 192, UiText(UiId::SoundVolumeMaster, L"[1] 分类音量调节（总开关） %s"), onoff(g_optClientSoundVolume));
-	line(y, col(g_optClientSoundVolume), buf);
-	y += lh;
-	y = SurfWrapDesign(y, cHint,
-		UiText(UiId::SoundVolumeMasterHint, L"    只控制各页的分类音量。关闭后这些声音保持原样。不影响听声辨位、命中反馈、背景和音乐。"), MenuHintGap());
-	swprintf_s(buf, 192, UiText(UiId::SoundVolumeStep, L"[2] 音量调节步进 【%d%%】"), g_optClientSoundVolStep);
-	line(y, cText, buf);
-	y += lh;
-	y = SurfWrapDesign(y, cHint,
-		UiText(UiId::SoundVolumeStepHint, L"    按数字切换：1% / 5% / 10% / 20%，默认 1%。分类音量、主菜单 UI 音量与本模块内命中反馈音量共用。"), MenuHintGap());
-}
-bool sawSlider = false;
-for (int row = g_menuSub == 0 ? kSoundVolumeMainControlRows : 0; row < kMenuItemsPerPage; ++row) {
-	const SoundVolumeMenuItem* item = SoundVolumeMenuItemAt(g_menuSub, row);
-	const SoundVolumeAuxMenuItem* aux = SoundVolumeAuxMenuItemAt(g_menuSub, row);
-	if (!item && !aux) break;
-	if (item) {
-		sawSlider = true;
-		int* value = SoundVolumePercentPtr(item->settingIndex);
-		swprintf_s(buf, 192, UiText(item->labelId, item->label), value ? *value : 100);
-		MenuRenumberItem(buf, _countof(buf), row + 1);
-		line(y, MenuAdjustLabel(buf, _countof(buf), item->settingIndex == g_soundVolumeMenuSel, cAdjust), buf);
-	} else {
-		switch (aux->action) {
-		case SoundVolumeAuxAction::OpenDspLock:
-			swprintf_s(buf, 192, UiText(aux->labelId, aux->label), onoff(g_optClientDspLock));
-			break;
-		case SoundVolumeAuxAction::AdjustHitFeedback:
-			swprintf_s(buf, 192, UiText(aux->labelId, aux->label), g_optSfxVol);
-			break;
-		case SoundVolumeAuxAction::AdjustBackground:
-			swprintf_s(buf, 192, UiText(aux->labelId, aux->label), g_backgroundVolume);
-			break;
-		case SoundVolumeAuxAction::AdjustSafeMusic:
-			swprintf_s(buf, 192, UiText(aux->labelId, aux->label), SafeMusicOptions().volume);
-			break;
-		case SoundVolumeAuxAction::AdjustLastMusic:
-			swprintf_s(buf, 192, UiText(aux->labelId, aux->label), LastMusicMenuOptions().volume);
-			break;
-		default:
-			buf[0] = L'\0';
-			break;
-		}
-		MenuRenumberItem(buf, _countof(buf), row + 1);
-		const COLORREF color = aux->selectionIndex >= 0
-			? MenuAdjustLabel(buf, _countof(buf), aux->selectionIndex == g_soundVolumeAuxSel, cAdjust)
-			: cText;
-		line(y, color, buf);
-	}
-	y += lh;
-	y = SurfWrapDesign(y, cHint, UiText(item ? item->hintId : aux->hintId, item ? item->hint : aux->hint), MenuHintGap());
-}
-if (sawSlider) {
-	y = SurfWrapDesign(y, cAdjust,
-		UiText(UiId::SoundVolumeHint, L"音量范围 0% 到 100%。再按已选数字回到 100%。需先打开分类音量总开关。"), MenuHintGap());
-}
-if (g_menuSub == 0) {
-	y = SurfWrapDesign(y, cHint,
-		UiText(UiId::SoundVolumeHubHint, L"→ 继续后面的音量项。听声辨位、命中反馈、背景和音乐跟在分类音量后面。"), MenuHintGap());
-	y = SurfWrapDesign(y, cHint,
-		UiText(UiId::SoundVolumeModHint, L"同一路径替换过的工坊音效会一起变；改到别的目录则不会。"), MenuHintGap());
-}
-MenuNoteBottom(g_menuContentBottom + MenuDesignLineH() + 10);
-if (!g_menuLayoutDry) {
-	const wchar_t* tip = (g_menuSub <= 0)
-		? UiText(UiId::Text_b825dd88, L"→ 下一页（→键）")
-		: (g_menuSub >= subN - 1
-			? UiText(UiId::Text_465c2dbc, L"← 上一页（←键）")
-			: UiText(UiId::Text_240b755c, L"←/→ 翻页（方向键）"));
-	static unsigned long s_soundVolTipFont = 0;
-	static int s_soundVolTipFontEpoch = 0;
-	const unsigned long useFont = MenuOutlineTipFont(&s_soundVolTipFont, &s_soundVolTipFontEpoch);
-	const int tipY = MenuSy(g_menuFrameDesignH - MenuFooterReserve() - MenuDesignLineH());
-	const int tipX = MenuSx(14);
-	const int tipMaxR = MenuSx(MenuFrameDesignW() - 14);
-	int drawX = tipX;
-	const int tipW = SurfTextWFont(useFont, tip);
-	if (drawX + tipW > tipMaxR) drawX = tipMaxR - tipW;
-	if (drawX < tipX) drawX = tipX;
-	SurfTextAt(useFont, drawX, tipY, RGB(255, 56, 56), tip);
-}
-footerNav();
+// Non-owning adaptation of the shell's paint callbacks, valid for one draw.
+struct SoundVolumePaintCallbacks {
+	void* context;
+	void (*line)(void*, int, COLORREF, const wchar_t*);
+	void (*rule)(void*);
+	void (*footer)(void*);
+	const wchar_t* (*onoff)(bool);
+	COLORREF (*color)(bool);
+};
+void SoundVolumeMenuPaintPage(const SoundVolumePaintCallbacks& paint,
+	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cAdjust);
 
+template <class Line, class Rule, class Footer, class PageNav, class OnOff, class Col>
+void SoundVolumeMenuPaint(Line line, Rule rule, Footer footer, PageNav,
+	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF, COLORREF cAdjust,
+	OnOff onoff, Col color) {
+	struct Scope { Line& line; Rule& rule; Footer& footer; } scope{line, rule, footer};
+	SoundVolumeMenuPaintPage({
+		&scope,
+		[](void* ctx, int y, COLORREF rgb, const wchar_t* text) { static_cast<Scope*>(ctx)->line(y, rgb, text); },
+		[](void* ctx) { static_cast<Scope*>(ctx)->rule(); },
+		[](void* ctx) { static_cast<Scope*>(ctx)->footer(); },
+		onoff,
+		color,
+	}, cTitle, cText, cHint, cAdjust);
 }

@@ -3,6 +3,7 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 #include "chapstats/skeeto_chapstats_model.h"
+#include "chapstats/skeeto_chapstats_roster.h"
 #include "chapstats/skeeto_chapstats_score_config.h"
 #include "ui_main/skeeto_mainui_paint_state.h"
 #include "ui_main/skeeto_mainui_shell_state.h"
@@ -15,6 +16,31 @@
 #include "skeeto_version.generated.h"
 
 #include <cstring>
+
+void MainUiBattleOnEventBeforeChapterStats(const char* eventName) {
+	if (g_optMainMenuUi && g_optMainUiBattleArchive && g_chapStatsSettings.enabled
+		&& (!strcmp(eventName, "map_transition") || !strcmp(eventName, "finale_win")
+			|| !strcmp(eventName, "finale_vehicle_leaving")))
+		g_mainUiBattlePending = true;
+	// The session can exit before the next Paint; capture the rescue chapter on
+	// the game thread here, before Chapter Stats handles the finale event.
+	if (g_mainUiBattlePending && g_chapStatsSettings.enabled
+		&& (!strcmp(eventName, "finale_win") || !strcmp(eventName, "finale_vehicle_leaving"))) {
+		ChapStatsRefreshPlayers();
+		MainUiHubCaptureLive(0);
+		if (g_mainUiBattleCaptured) g_mainUiBattlePending = false;
+	}
+	if (!strcmp(eventName, "mission_lost"))
+		g_mainUiBattlePending = false;
+}
+
+void MainUiBattleOnChapterStart() {
+	g_mainUiBattlePending = false;
+	if (g_optMainMenuUi && g_optMainUiBattleArchive && g_chapStatsSettings.enabled) {
+		g_mainUiBattleStart = GetTickCount();
+		g_mainUiBattleCaptured = false;
+	}
+}
 
 void MainUiHubCaptureLive(int result) {
  if(result!=0)return;

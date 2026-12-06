@@ -1,5 +1,4 @@
 #include "clientux/loading/skeeto_fastload_game_pump.h"
-#include "clientux/loading/skeeto_fastload_pump_bus_externs.h"
 #include "clientux/loading/skeeto_fast_load.h"
 #include "settings/skeeto_fast_load_settings.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -22,13 +21,13 @@ extern void* g_engineVgui;
 extern std::atomic_bool g_run;
 extern std::atomic_bool g_paintLoading;
 extern std::atomic_bool g_paintInGame;
-extern std::atomic_int g_fastLoadCommand;
-extern std::atomic_int g_fastLoadDiagCommand;
-extern std::atomic_bool g_fastLoadReport;
-extern std::atomic_bool g_fastLoadReset;
-extern std::atomic_bool g_fastLoadLocalTransitionPending;
-extern std::atomic_bool g_fastLoadLocalLevel;
-extern std::atomic_bool g_fastLoadLocalTransitionEnabled;
+// Producers publish from native lifecycle hooks, the event router and menus.
+static std::atomic_bool g_fastLoadLocalLevel{false};
+static std::atomic_bool g_fastLoadLocalLevelEdge{false};
+static std::atomic_bool g_fastLoadLocalTransitionEnabled{false};
+static std::atomic_bool g_fastLoadLocalTransitionPending{false};
+static std::atomic_int g_fastLoadCommand{-1}, g_fastLoadDiagCommand{-1};
+static std::atomic_bool g_fastLoadReport{false}, g_fastLoadReset{false};
 
 bool FastLoadAsyncRead(const char* name,int* n,float* f) {
 	void* var=CvarFind(name);
@@ -114,7 +113,7 @@ void FastLoadBindNativeAsync() {
 	native.object=object;native.read=FastLoadAsyncRead;native.write=FastLoadAsyncWrite;
 	native.finish=reinterpret_cast<decltype(native.finish)>(module+0xf3a0);
 }
-void FastLoadBeginLocalReady(bool background) {
+static void FastLoadBeginLocalReady(bool background) {
 	if (!g_run.load(std::memory_order_relaxed)) return;
 	if (GetCurrentThreadId()!=skload::g_ownerThread.load(std::memory_order_relaxed)) {
 		if (!background && (skload::g_mode.load(std::memory_order_relaxed)&64u))
@@ -278,4 +277,79 @@ skload::Status FastLoadDisplayStatus() {
 
 bool FastLoadLocalTransitionActive() {
 	return skload::g_localTransitionWait.owned || skload::g_localTransitionWait.status == skload::Status::Ready;
+}
+
+void FastLoadBeforeServerLevelInit(bool background) {
+	g_fastLoadLocalTransitionPending.store(false, std::memory_order_release);
+	FastLoadBeginLocalReady(background);
+}
+
+void FastLoadAfterServerLevelInit(bool loaded, bool background) {
+	if (!loaded) skload::EndLocalReadyDelay();
+	g_fastLoadLocalLevel.store(loaded && !background, std::memory_order_relaxed);
+	g_fastLoadLocalLevelEdge.store(true, std::memory_order_release);
+}
+
+void FastLoadBeforeServerLevelShutdown() {
+	g_fastLoadLocalLevel.store(false, std::memory_order_relaxed);
+	g_fastLoadLocalLevelEdge.store(true, std::memory_order_release);
+	g_fastLoadLocalTransitionPending.store(false, std::memory_order_release);
+	if (g_run.load(std::memory_order_relaxed)
+		&& GetCurrentThreadId()==skload::g_ownerThread.load(std::memory_order_relaxed)
+		&& skvpkexp::g_controller.enabled)
+		skvpkexp::g_controller.BeginLoad();
+	// Restore before the next map's scripts can assign their own setting.
+	// A foreign callback only publishes the edge for the established Paint thread.
+	if (g_run.load(std::memory_order_relaxed) && GetCurrentThreadId()==skload::g_ownerThread.load(std::memory_order_relaxed)
+		&& skload::g_localTransitionWait.owned)
+		skload::g_localTransitionWait.End(GetModuleHandleA("server.dll"));
+}
+
+void FastLoadAfterServerLevelShutdown() {
+	if (g_run.load(std::memory_order_relaxed)) skload::EndLocalReadyDelay();
+}
+
+void FastLoadOnClientLevelInit(const char* mapName) {
+	if((skvpkexp::g_controller.enabled&1u) && GetCurrentThreadId()==skload::g_ownerThread.load(std::memory_order_relaxed))
+		skvpkexp::g_controller.SetMap(mapName);
+}
+
+void FastLoadOnMapTransition() {
+	if (g_fastLoadLocalTransitionEnabled.load(std::memory_order_acquire)
+		&& g_fastLoadLocalLevel.load(std::memory_order_relaxed))
+		g_fastLoadLocalTransitionPending.store(true, std::memory_order_release);
+}
+
+bool FastLoadHoldsFrozenPreview() {
+	return skload::g_earlyGameView.HoldsFrozenPreview();
+}
+
+static void FastLoadPumpIfOwner() {
+	// Main-menu/minimized Paint can stop. Apply only on the known thread and
+	// never recurse into a native draw; other calls leave the request queued.
+	if (GetCurrentThreadId() == skload::g_ownerThread && !skload::g_inside) FastLoadGamePump();
+}
+
+void FastLoadSetCommand(int mask) {
+	g_fastLoadCommand.store(mask, std::memory_order_release);
+	FastLoadPumpIfOwner();
+}
+
+void FastLoadRequestProbe(FastLoadProbeRequest request, bool pumpIfOwner) {
+	switch (request) {
+	case FastLoadProbeRequest::None: break;
+	case FastLoadProbeRequest::Disable:
+		g_fastLoadDiagCommand.store(0, std::memory_order_release);
+		break;
+	case FastLoadProbeRequest::Enable:
+		g_fastLoadDiagCommand.store(1, std::memory_order_release);
+		break;
+	case FastLoadProbeRequest::Reset:
+		g_fastLoadReset.store(true, std::memory_order_release);
+		break;
+	case FastLoadProbeRequest::Report:
+		g_fastLoadReport.store(true, std::memory_order_release);
+		break;
+	}
+	if (pumpIfOwner) FastLoadPumpIfOwner();
 }

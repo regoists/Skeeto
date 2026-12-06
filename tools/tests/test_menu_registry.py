@@ -214,7 +214,7 @@ assert len(sound_entries) == 17
 sound_indices = list(map(int, re.findall(r"^\s*\{(\d+), UiId::SoundVolume", sound_items, re.MULTILINE)))
 assert sound_indices == list(range(17)), "sound volume rows must remain aligned with setting indices"
 assert "SoundVolumeMenuItemsValid()" in source("skeeto_sound_volume_menu.h")
-assert "SoundVolumeMenuItemAt(g_menuSub, row)" in source("skeeto_sound_volume_menu.h")
+assert "SoundVolumeMenuItemAt(g_menuSub, row)" in function_body(source("skeeto_sound_volume_menu.cpp"), "void SoundVolumeMenuPaintPage(")
 assert "SoundVolumeMenuItemAt(g_menuSub, digit - 1)" in source("skeeto_sound_volume_menu.cpp"), "sound volume paint and input must share row lookup"
 assert_shared_menu_lookup('skeeto_safe_music_menu', 'SafeMusicTrackIndexAt(g_menuSub, row + 1)', 'SafeMusicTrackIndexAt(g_menuSub, digit)')
 
@@ -267,7 +267,7 @@ assert "SoundVolumeAuxItemForSelection(g_soundVolumeAuxSel)" in aux_adjust_body
 assert "g_soundVolumeAuxSel == 3" not in aux_adjust_body
 assert "g_soundVolumeAuxSel == 2" not in aux_adjust_body
 assert "SoundVolumeAuxSelectedStep(g_soundVolumeAuxSel)" in source("skeeto_sound_volume_menu.cpp")
-sound_paint = source("skeeto_sound_volume_menu.h")
+sound_paint = function_body(source("skeeto_sound_volume_menu.cpp"), "void SoundVolumeMenuPaintPage(")
 assert "MenuAdjustLabel(buf, _countof(buf), item->settingIndex == g_soundVolumeMenuSel, cAdjust)" in sound_paint
 assert re.search(r"aux->selectionIndex >= 0\s*\? MenuAdjustLabel\(buf, _countof\(buf\), aux->selectionIndex == g_soundVolumeAuxSel, cAdjust\)\s*:\s*cText", sound_paint)
 
@@ -425,7 +425,7 @@ for action_index in (8, 16, 17, 18, 19):
 assert "MenuPageCountForItems(RadarMenuItemCount(false))" in sub_count_body
 assert "MenuPageCountForItems(RadarMenuItemCount(true))" in sub_count_body
 
-assert "SoundVolumeMenuPageCount()" in sub_count_body and "SoundVolumeContentIndex(" in sound_paint
+assert "SoundVolumeMenuPageCount()" in sub_count_body and "SoundVolumeContentIndex(" in source("skeeto_sound_volume_menu.h")
 assert all("kSoundVolumePages" not in text for text in (sound_paint, _sound_key, sub_count_body))
 assert len(re.findall(r"^\s*\{SoundVolumeAuxAction::", sound_aux_items, re.MULTILINE)) == 5
 sound_aux_rows = re.findall(
@@ -438,7 +438,7 @@ assert sound_aux_rows == [
     ("AdjustSafeMusic", "2"),
     ("AdjustLastMusic", "3"),
 ], "sound auxiliary order or selection indexes changed"
-assert "SoundVolumeAuxMenuItemAt(g_menuSub, row)" in source("skeeto_sound_volume_menu.h")
+assert "SoundVolumeAuxMenuItemAt(g_menuSub, row)" in sound_paint
 assert "SoundVolumeAuxMenuItemAt(g_menuSub, digit - 1)" in source("skeeto_sound_volume_menu.cpp")
 assert "SoundVolumeAuxSelectionVisible(g_menuSub, g_soundVolumeAuxSel)" in _aux_adjust
 

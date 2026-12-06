@@ -2,6 +2,7 @@
 #include "clientux/system/skeeto_game_events.h"
 #include "ui_main/skeeto_mainui_battle_capture.h"
 #include "clientux/system/skeeto_game_events_bus_externs.h"
+#include "clientux/loading/skeeto_fastload_game_pump.h"
 #include "clientux/combat/skeeto_damage_events_queue.h"
 #include "clientux/system/skeeto_local_play.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
@@ -490,39 +491,20 @@ void GameEventsHandle(void* ev) {
 	if (!SkeetoFeaturesOn()) return;
 	CrashMark(kGameEventsBcEvent);
 	if (!n) return;
-	if (!strcmp(n, "map_transition") && g_fastLoadLocalTransitionEnabled.load(std::memory_order_acquire)
-		&& g_fastLoadLocalLevel.load(std::memory_order_relaxed))
-		g_fastLoadLocalTransitionPending.store(true, std::memory_order_release);
+	if (!strcmp(n, "map_transition")) FastLoadOnMapTransition();
 	InterlockedIncrement(&g_fireCalls);
 	if (g_evtLogLeft > 0) {
 		--g_evtLogLeft;
 		Log("evt #%ld '%s'", (long)g_fireCalls, n);
 	}
-	if(g_optMainMenuUi && g_optMainUiBattleArchive && g_chapStatsSettings.enabled
-		&& (!strcmp(n,"map_transition") || !strcmp(n,"finale_win")
-			|| !strcmp(n,"finale_vehicle_leaving")))
-		g_mainUiBattlePending = true;
-	// Rescue/finale escapes often leave the session before the next Paint; capture
-	// on the game thread once so the battle archive still gets the rescue chapter.
-	if(g_mainUiBattlePending && g_chapStatsSettings.enabled
-		&& (!strcmp(n,"finale_win") || !strcmp(n,"finale_vehicle_leaving"))) {
-		ChapStatsRefreshPlayers();
-		MainUiHubCaptureLive(0);
-		if(g_mainUiBattleCaptured) g_mainUiBattlePending = false;
-	}
-	if (!strcmp(n, "mission_lost"))
-		g_mainUiBattlePending = false;
+	MainUiBattleOnEventBeforeChapterStats(n);
 	if (n && (!strcmp(n, "mission_lost")
 		|| !strcmp(n, "map_transition") || !strcmp(n, "round_end")))
 		LaserRoundRequestClear();
 	if (g_chapStatsSettings.enabled) ChapStatsOnEvent(n, ev); // counters only; returns at once when off
 	// A pending old-chapter freeze must precede timing reset on round_start.
-	if(!strcmp(n,"round_start") || !strcmp(n,"game_newmap")) {
-		g_mainUiBattlePending = false;
-		if(g_optMainMenuUi && g_optMainUiBattleArchive && g_chapStatsSettings.enabled) {
-			g_mainUiBattleStart=GetTickCount();g_mainUiBattleCaptured=false;
-		}
-	}
+	if (!strcmp(n, "round_start") || !strcmp(n, "game_newmap"))
+		MainUiBattleOnChapterStart();
 	// Pellet bursts use the attribution branch directly after shared bookkeeping.
 	if (!strcmp(n, "bullet_impact")) {
 		HitFeedbackOnBulletImpact(ev);

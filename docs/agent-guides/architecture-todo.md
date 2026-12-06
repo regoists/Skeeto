@@ -8,12 +8,12 @@ Baseline: the review covered ac56a33; planning was checked again after the platf
 - [x] Put Fast Load's controllers, experiments, load timer and game-thread pump under one loading owner. Keep current settings persistence, hook entry points and defaults. Expose read-only runtime status to its settings page instead of including controller implementations.
 - [x] Configure the existing Windows workflow to run on main pushes and PRs targeting main as well as dev. Do not change GitHub protection settings as part of this patch.
 
-## Next, when the boundary is clear
+## Follow-up batch
 
-- [ ] Inventory the remaining Fast Load globals written from Host, events and commands. Move one lifecycle responsibility at a time, preserving the relative order of load start/finish, local level edges and shutdown; test native finish without a Paint callback. Avoid new hook/patch behavior in an ownership change.
-- [ ] Document which events are engine subscription/dispatch and which are feature policy. Extract one verified feature consumer as a pilot; do not duplicate Host or redesign all event delivery together.
-- [ ] Measure an edit/rebuild of one large menu page. If a shared implementation header expands the rebuild fan-out, move that page's implementation to its owner and keep a narrow entry point; verify paint, input, return, settings and discovery together.
-- [ ] Review main's required CI/PR policy separately. Preserve the current fast-forward delivery path until a compatible merge procedure and recovery path are agreed; enabling CI alone does not enforce a merge rule.
+- [x] Fast Load: the loading owner now holds the runtime mailboxes and local level/transition state. The bus supplies pre/post-native lifecycle calls, the event adapter forwards the transition event, and menus/console submit requests. The production-phase fixture covers missed Paint across two levels; the native completion fixture verifies cleanup without another Paint.
+- [x] Game events: documented the listener/dispatch boundary and moved MainUI archive policy into the battle-capture owner. The fixture verifies both sides of chapter settlement and preserves the existing timing and capture gates.
+- [x] Menu pilot: moved volume-page painting to `skeeto_sound_volume_menu.cpp`. An isolated MSVC x86 comparison on one workstation found the old implementation header in six compiler dependency logs; a now-private paint edit recompiles one object, not six. The shared row contract still fans out to six. Registry/discovery and native paint/input/return/settings fixtures passed; the measurement excludes linking and runtime performance.
+- [x] Main promotion: [reviewed the effective branch rules and documented the required verification and recovery procedure](release-and-updates.md#promote-a-verified-dev-commit-to-main). Keep non-forced fast-forward promotion of the exact green dev SHA. No GitHub rules or branches were changed by the policy review.
 
 ## Not scheduled
 

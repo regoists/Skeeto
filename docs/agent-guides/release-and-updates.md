@@ -64,3 +64,14 @@ Read this section when the change involves Workshop/VPK detection, VERSION/READY
 - Protocol, updater, READY/marker, or cross-version changes also run `tools/tests/test_skeeto_package_layout.py` and `tools/tests/test_skeeto_update_reliability.py`. Load-entry changes run `tools/tests/test_skeeto_l4n_bootstrap.py`.
 - If an already-published DLL cannot enter the new flow, say so and give a manual path.
 - Old-pump light probe reads package-root `SKEETO_WORKSHOP.txt` and `VERSION.txt`. Full probe reads root `skeeto.dll` and root `skeeto_apply_update.bat` (at least 400 bytes). The fixed log list reads root `Skeeto_更新日志.txt`. Keep these at package root. The new pump checks the stable update envelope; the shipped engine validates the critical payload and writes READY; the exit helper uses the in-stage maintenance engine. Auxiliary docs neither block the core nor create historical backups.
+
+## Promote a verified dev commit to main
+
+Keep the existing fast-forward release path. The public [effective rules for main](https://api.github.com/repos/regoists/Skeeto/rules/branches/main) permit it and protect against branch deletion and non-fast-forward updates. The current workflow covers pushes and pull requests to both branches once its configuration is present there; that coverage alone is not a server-enforced merge gate.
+
+- Fetch both remote branches and record the exact `origin/dev` SHA for the candidate. Confirm `git merge-base --is-ancestor origin/main <candidate-sha>` succeeds. Stop and review if the branches diverged; do not force-push.
+- Check the **Windows x86 verification** workflow's `offline` job succeeded for that exact **dev push SHA**, not merely the last green run or a different PR merge SHA. A queued or cancelled run is not a pass. Check for any still-required live validation separately.
+- With explicit promotion approval, push that same SHA to `refs/heads/main` without force. Verify the SHA on both remote branches. Verify the main push run as a second check, not as a substitute for checking dev first.
+- If a regression ships to main, create a revert or forward-fix on dev, verify it, and promote that new commit. Do not reset or force-push a protected branch.
+
+Do not enable **Require a pull request** while the owner relies on direct fast-forward promotion and exact branch SHA parity. A required status check from GitHub Actions can be evaluated separately before mandating PRs; verify the observed check context and whether it accepts a passing dev push for the candidate before enforcing it. Any ruleset change needs explicit owner approval and an agreed recovery path. See [GitHub's available rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets).

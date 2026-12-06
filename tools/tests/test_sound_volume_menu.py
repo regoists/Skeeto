@@ -1,0 +1,129 @@
+"""Compile the owned sound-volume painter and key handlers with shell stubs."""
+from pathlib import Path
+import subprocess
+import tempfile
+
+import _fixture_paths
+from skeeto_core_paths import CORE, locate
+from test_support.harness import CPP17, compile_cpp, write_cpp
+
+
+FIXTURE = r"""
+#include "menu/pages/skeeto_sound_volume_menu.h"
+#include <cassert>
+#include <string>
+#include <vector>
+#include <cstring>
+
+int g_menuPage=kMenuPageSoundVolume,g_menuSub=0;
+bool g_optClientSoundVolume=false,g_optClientDspLock=false;
+int g_optClientSoundVolStep=1,g_soundVolumeMenuSel=-1,g_soundVolumeAuxSel=-1;
+int g_optSfxVol=61,g_backgroundVolume=62;
+bool g_menuLayoutDry=false;
+int g_menuContentBottom=200,g_menuFrameDesignH=300;
+static int volumes[17]{},safe=63,last=64,saves=0,pushes=0,dirty=0,clamps=0;
+static int footers,rules,notes,tipDraws,adjusted=0,mixAdjusted=0;
+static const char* cmd;
+
+int* SoundVolumePercentPtr(int i){return &volumes[i];}
+void MenuAdjustSoundVolume(int delta){adjusted+=delta;}
+void MenuAdjustAudioMixerAux(int delta){mixAdjusted+=delta;}
+void CycleSoundVolStep(int dir){g_optClientSoundVolStep+=dir*4;}
+void ClientUxSettingsClampVolumes(){++clamps;}
+void AudioMixerPushConVars(){++pushes;}
+void SaveSettings(){++saves;}
+void MenuMarkDirty(){++dirty;}
+void Log(const char*,...){}
+void EngClientCmd(const char* text){cmd=text;}
+void SkeetoBackgroundSetVolume(int){}
+void BackgroundPushVolumeConVar(int){}
+SafeMusicMenuState SafeMusicOptions(){return {true,false,safe,5};}
+int* SafeMusicVolumePtr(){return &safe;}
+LastMusicMenuState LastMusicMenuOptions(){LastMusicMenuState s{};s.volume=last;s.volumeStep=10;return s;}
+void LastMusicResetVolume(){last=100;}
+int MenuDesignLineH(){return 16;}
+int MenuHintGap(){return 3;}
+int SurfWrapDesign(int y,COLORREF,const wchar_t*,int afterPad){return y+9+afterPad;}
+void MenuNoteBottom(int y){assert(y==226);++notes;}
+unsigned long MenuOutlineTipFont(unsigned long*,int*){return 7;}
+int MenuFooterReserve(){return 24;}
+int MenuFrameDesignW(){return 320;}
+int MenuSx(int x){return x+2;}
+int MenuSy(int y){return y+3;}
+int SurfTextWFont(unsigned long font,const wchar_t*){assert(font==7);return 32;}
+void SurfTextAt(unsigned long font,int x,int y,COLORREF c,const wchar_t*){
+ assert(font==7&&x==16&&y==263&&c==RGB(255,56,56));++tipDraws;
+}
+
+struct Row { int y; COLORREF color; std::wstring text; };
+static std::vector<Row> Draw(int sub,bool dry=false){
+ std::vector<Row> rows;
+ g_menuSub=sub;g_menuLayoutDry=dry;
+ footers=rules=notes=tipDraws=0;
+ int footer=0;
+ SoundVolumeMenuPaint(
+   [&](int y,COLORREF color,const wchar_t* text){rows.push_back({y,color,text});},
+   [&]{if(!rows.empty())++rules;},
+   [&]{++footer;++footers;},
+   []{},11,12,13,14,15,
+   [](bool enabled){return enabled ? L"TEST_ON" : L"TEST_OFF";},
+   [](bool enabled)->COLORREF{return enabled ? 99 : 98;});
+ if(g_menuPage==kMenuPageSoundVolume){
+  assert(footer==1&&footers==1&&rules==1&&notes==1&&tipDraws==(dry?0:1));
+ } else assert(rows.empty()&&footer==0&&rules==0);
+ return rows;
+}
+static bool Contains(const Row& row,const wchar_t* text){return row.text.find(text)!=std::wstring::npos;}
+
+int main(){
+ g_uiEnglish=true;
+ for(int i=0;i<17;++i)volumes[i]=20+i;
+ g_menuPage=-1;
+ Draw(0);
+ assert(!SoundVolumeMenuKey(1)&&!SoundVolumeMenuAdjust(1)&&saves==0);
+ g_menuPage=kMenuPageSoundVolume;
+ auto first=Draw(0);
+ assert(first.size()==10&&first[0].y==10&&first[0].color==11&&Contains(first[0],L"(1/3)"));
+ assert(first[1].color==98&&Contains(first[1],L"TEST_OFF")&&Contains(first[2],L"1%"));
+ assert(first[3].color==15&&Contains(first[3],L"[3]")&&Contains(first[3],L"20%"));
+ assert(SoundVolumeMenuKey(1)&&g_optClientSoundVolume&&saves==1&&pushes==1);
+ assert(SoundVolumeMenuKey(2)&&g_optClientSoundVolStep==5&&saves==2);
+ assert(SoundVolumeMenuKey(3)&&g_soundVolumeMenuSel==0&&saves==2);
+ assert(SoundVolumeMenuAdjust(-1)&&adjusted==-5);
+ first=Draw(0,true);
+ assert(first[1].color==99&&Contains(first[1],L"TEST_ON")&&Contains(first[3],L"  <"));
+ assert(SoundVolumeMenuKey(3)&&volumes[0]==100&&saves==3&&pushes==2&&clamps==1);
+ const auto second=Draw(1);
+ assert(second.size()==10&&Contains(second[0],L"(2/3)")&&Contains(second[1],L"27%"));
+ const auto third=Draw(2);
+ assert(third.size()==7&&Contains(third[0],L"(3/3)")&&Contains(third[1],L"36%"));
+ assert(Contains(third[2],L"TEST_OFF")&&third[2].color==12);
+ assert(Contains(third[3],L"61%")&&Contains(third[4],L"62%")&&Contains(third[5],L"63%")&&Contains(third[6],L"64%"));
+ assert(SoundVolumeMenuKey(5)&&g_soundVolumeAuxSel==2&&g_soundVolumeMenuSel==-1);
+ assert(SoundVolumeMenuAdjust(1)&&mixAdjusted==5);
+ assert(SoundVolumeMenuKey(5)&&safe==100&&saves==4);
+ assert(Contains(Draw(2)[5],L"100%"));
+ assert(SoundVolumeMenuKey(6)&&g_soundVolumeAuxSel==3);
+ assert(SoundVolumeMenuAdjust(1)&&mixAdjusted==15);
+ assert(SoundVolumeMenuKey(6)&&last==100&&dirty==2);
+ assert(SoundVolumeMenuKey(2)&&g_menuPage==kMenuPageDspLock&&g_menuSub==0);
+ g_menuPage=kMenuPageSoundVolume;
+ Draw(2);
+ assert(SoundVolumeMenuKey(0)&&g_menuPage==0&&g_menuSub==1&&strcmp(cmd,"play buttons/button11")==0);
+}
+"""
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="skeeto-sound-menu-") as tmp:
+        folder = Path(tmp)
+        fixture = write_cpp(folder / "fixture.cpp", FIXTURE)
+        exe = folder / "fixture.exe"
+        compile_cpp([fixture, locate("skeeto_sound_volume_menu.cpp"), locate("skeeto_ui_text.cpp")],
+                    exe, flags=CPP17, includes=[CORE])
+        subprocess.run([str(exe)], cwd=folder, check=True)
+    print("PASS sound menu paint callbacks, visible rows, input, settings, and return")
+
+
+if __name__ == "__main__":
+    main()

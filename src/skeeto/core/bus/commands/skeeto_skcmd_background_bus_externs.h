@@ -17,10 +17,6 @@ const char* SkeetoBackgroundCurrentName();
 
 extern bool g_optBackgroundEngine;
 extern char g_backgroundId[64];
-extern std::atomic_int g_fastLoadCommand;
-extern std::atomic_int g_fastLoadDiagCommand;
-extern std::atomic_bool g_fastLoadReport;
-extern std::atomic_bool g_fastLoadReset;
 extern std::atomic_int g_backgroundPauseRequest;
 extern std::atomic_bool g_backgroundCoreInitialized;
 extern std::atomic_bool g_backgroundShutdownPending;

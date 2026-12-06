@@ -47,6 +47,9 @@ native.FIXTURE = r'''
 #include "settings/skeeto_settings_registry.cpp"
 #include "settings/skeeto_fast_load_settings.cpp"
 static std::atomic_bool g_fastLoadReport{false},g_fastLoadReset{false},g_fastLoadLocalLevel{false};
+static std::atomic_int g_fastLoadDiagCommand{-1};
+static int immediatePumps=0;
+static void FastLoadPumpIfOwner(){++immediatePumps;}
 static bool g_menuVisible=true;
 static int g_menuPage=kMenuPageFastLoad,g_menuSub=0;
 static unsigned saves=0,sounds=0;
@@ -58,7 +61,7 @@ static void MenuDiscoveryKey(int){}
 static void require(bool ok,const char* why) {
     if(!ok){std::fprintf(stderr,"FAIL %s\n",why);std::exit(1);}
 }
-''' + table + key + status + r'''
+''' + table + key + status + block(owner,r'^void FastLoadRequestProbe\(') + r'''
 static std::atomic_bool g_run{true};
 static DWORD chatTick=0, chatMs=0;
 static int chatAttempts=0;
@@ -149,7 +152,7 @@ int main(){
     MenuProcessKeyImpl(9);require(saves==16,"empty experimental digit does nothing");
     MenuProcessKeyImpl(0);require(g_menuPage==kMenuPageFastLoad && g_menuSub==0,"experiment back returns to its parent entry page");
     g_menuSub=1;MenuProcessKeyImpl(1);MenuProcessKeyImpl(2);MenuProcessKeyImpl(3);MenuProcessKeyImpl(4);
-    require(g_fastLoadSettings.chatTime && g_fastLoadSettings.diag && g_fastLoadReport && g_fastLoadReset && saves==18,"parent timer/diagnostic/actions retain behavior");
+    require(g_fastLoadSettings.chatTime && g_fastLoadSettings.diag && g_fastLoadReport && g_fastLoadReset && immediatePumps==0 && saves==18,"parent timer/diagnostic/actions retain behavior");
     g_menuSub=0;MenuProcessKeyImpl(1);require(mode()==0 && saves==19,"master off suppresses all selected experiments");
     FILE* f=nullptr;require(tmpfile_s(&f)==0 && f,"serialization fixture file");FastLoadSaveSettings(f);rewind(f);
     for(auto* v:page1)*v=false;for(auto* v:choices)*v=false;

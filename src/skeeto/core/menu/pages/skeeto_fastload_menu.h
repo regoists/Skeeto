@@ -86,8 +86,6 @@ bool FastLoadMenuKey(int digit);
 const wchar_t* FastLoadMenuStatusText();
 bool FastLoadMenuAttachFailed();
 
-extern std::atomic_bool g_fastLoadReport;
-extern std::atomic_bool g_fastLoadReset;
 
 template <class Line, class Rule, class Footer, class PageNav, class OnOff, class Col>
 void FastLoadMenuPaint(Line line, Rule rule, Footer footerNav, PageNav pageNav,

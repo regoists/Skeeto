@@ -1,8 +1,8 @@
 """Production ConVar lease: local transition wait, ownership and restoration."""
 import _fixture_paths
 import test_fast_load as native
-from pathlib import Path
 from skeeto_core_paths import locate
+from test_support.harness import block
 source=locate('skeeto_client_runtime.cpp').read_text(encoding='utf-8')
 pump_source=locate('skeeto_fastload_game_pump.cpp').read_text(encoding='utf-8')
 event_source=locate('skeeto_game_events.cpp').read_text(encoding='utf-8')
@@ -12,16 +12,22 @@ pump=pump_source.split('\tconst bool wantTransition=',1)[1].split('\tconst unsig
 pump='\tconst bool wantTransition='+pump
 assert 'g_fastLoadLocalTransitionEnabled.store(wantTransition,std::memory_order_release)' in pump, 'Paint must publish the option snapshot only when its state changes'
 event_handler=event_source.split('void GameEventsHandle(void* ev) {',1)[1].split('\nstruct SkeetoEventListener',1)[0]
-assert 'g_fastLoadLocalTransitionPending.store(true' in event_handler, 'map_transition must arm the one-shot local wait override'
 transition_gate=event_handler.split('if (!SkeetoFeaturesOn()) return;',1)[1].split('InterlockedIncrement(&g_fireCalls);',1)[0]
-assert 'g_fastLoadLocalTransitionEnabled.load' in transition_gate, 'Event must consume the owner-thread option snapshot atomically'
-assert 'g_optFastLoad' not in transition_gate, 'Event must not read non-atomic settings'
-level_init=source.split('bool __fastcall Hooked_ServerLevelInit',1)[1].split('void __fastcall Hooked_ServerLevelShutdown',1)[0]
-assert 'g_localTransitionWait.Begin' not in level_init, 'the zero wait must not span an entire level'
-level_shutdown=source.split('void __fastcall Hooked_ServerLevelShutdown',1)[1].split('void EnsureServerGameHooks',1)[0]
-restore_at=level_shutdown.find('g_localTransitionWait.End(')
-native_shutdown_at=level_shutdown.find('g_origServerLevelShutdown(ecx, edx)')
-assert restore_at >= 0 and native_shutdown_at > restore_at, 'restore the native wait before the next level lifecycle begins'
+assert 'if (!strcmp(n, "map_transition")) FastLoadOnMapTransition();' in transition_gate
+assert 'g_fastLoadLocal' not in event_handler, 'event router must not mutate loading state'
+level_init=block(source, r"^bool __fastcall Hooked_ServerLevelInit\(")
+level_shutdown=block(source, r"^void __fastcall Hooked_ServerLevelShutdown\(")
+assert (level_init.index("FastLoadBeforeServerLevelInit(")
+        < level_init.index("g_origServerLevelInit(ecx")
+        < level_init.index("FastLoadAfterServerLevelInit("))
+assert (level_shutdown.index("FastLoadBeforeServerLevelShutdown(")
+        < level_shutdown.index("g_origServerLevelShutdown(ecx")
+        < level_shutdown.index("FastLoadAfterServerLevelShutdown("))
+phases = "\n".join(block(pump_source, "^void "+name+r"\(") for name in (
+    "FastLoadBeforeServerLevelInit", "FastLoadAfterServerLevelInit",
+    "FastLoadBeforeServerLevelShutdown", "FastLoadAfterServerLevelShutdown", "FastLoadOnMapTransition",
+))
+assert "g_localTransitionWait.Begin" not in phases
 
 native.FIXTURE = r'''
 #define NOMINMAX
@@ -43,13 +49,20 @@ static std::atomic_bool g_fastLoadLocalLevel{false},g_fastLoadLocalLevelEdge{fal
 static std::atomic_bool g_fastLoadLocalTransitionEnabled{false};
 static std::atomic_bool g_fastLoadLocalTransitionPending{false};
 static bool SkeetoFeaturesOn(){return features;}
+static std::atomic_bool g_run{true};
+static DWORD fixtureThread=1;
+static int readyBegins=0;
+static void FastLoadBeginLocalReady(bool){++readyBegins;}
+#define GetCurrentThreadId() fixtureThread
 static bool FastLoadAsyncRead(const char* name,int* n,float* f){return Read(name,n,f);}
 static bool FastLoadAsyncWrite(const char* name,int n,float f){return Write(name,n,f);}
 #define GetModuleHandleA(...) reinterpret_cast<void*>(1)
 static void Pump(){
 ''' + pump + r'''
 }
+''' + phases + r'''
 #undef GetModuleHandleA
+#undef GetCurrentThreadId
 int main(){
     skload::LocalTransitionWait lease;lease.read=Read;lease.write=Write;
     void* module=reinterpret_cast<void*>(1);
@@ -73,27 +86,32 @@ int main(){
     require(!lease.Begin(nullptr),"no server module cannot acquire a lease");
     value=8;number=8.f;g_optFastLoad=g_optFastLoadLocalTransition=true;
     Pump();require(!skload::g_localTransitionWait.owned && number==8.f,"remote client never acquires local server value");
-    g_fastLoadLocalLevel=true;g_fastLoadLocalLevelEdge=true;Pump();
+    FastLoadBeforeServerLevelInit(false);FastLoadAfterServerLevelInit(true,false);Pump();
     require(number==8.f && !skload::g_localTransitionWait.owned,"enabling in a live chapter leaves native wait unchanged");
-    g_fastLoadLocalTransitionPending=true;Pump();
+    FastLoadOnMapTransition();Pump();
     require(number==0.f && skload::g_localTransitionWait.owned,"map_transition event acquires the one-shot wait before shutdown");
     before=reads;for(int i=0;i<10000;++i)Pump();
     require(reads==before,"steady Paint performs no native reads or writes");
     require(number==0.f,"armed transition keeps the override only until shutdown");
     // Model a foreign-thread shutdown immediately followed by LevelInit before Paint runs.
-    g_fastLoadLocalLevel=false;g_fastLoadLocalLevelEdge=true;g_fastLoadLocalTransitionPending=false;
-    g_fastLoadLocalLevel=true;g_fastLoadLocalLevelEdge=true;Pump();
+    skload::g_ownerThread=1;
+    fixtureThread=2;
+    FastLoadBeforeServerLevelShutdown();FastLoadAfterServerLevelShutdown();
+    require(number==0.f,"foreign shutdown only publishes the edge");
+    fixtureThread=1;
+    FastLoadBeforeServerLevelInit(false);FastLoadAfterServerLevelInit(true,false);Pump();
+    require(readyBegins==2,"lifecycle notifies ready delay at each local init");
     require(number==8.f && !skload::g_localTransitionWait.owned,"next local level edge restores a lease when Paint missed shutdown");
-    g_fastLoadLocalTransitionPending=true;Pump();
+    FastLoadOnMapTransition();Pump();
     require(number==0.f && skload::g_localTransitionWait.owned,"the new chapter can acquire its own transition lease");
-    skload::g_localTransitionWait.End(module);require(number==8.f,"level shutdown restores the wait before the next chapter");
+    FastLoadBeforeServerLevelShutdown();require(number==8.f,"level shutdown restores the wait before the next chapter");
     g_optFastLoad=false;Pump();require(number==8.f && !skload::g_localTransitionWait.owned,"master off restores without losing individual choice");
     g_optFastLoad=true;Pump();g_optFastLoadLocalTransition=false;Pump();
     require(number==8.f && !skload::g_localTransitionWait.owned,"individual off restores");
-    g_optFastLoadLocalTransition=true;Pump();g_fastLoadLocalLevel=false;g_fastLoadLocalLevelEdge=true;Pump();
+    g_optFastLoadLocalTransition=true;Pump();FastLoadBeforeServerLevelShutdown();Pump();
     require(number==8.f && !skload::g_localTransitionWait.owned,"shutdown edge restores and cannot reacquire on remote client");
-    g_fastLoadLocalTransitionPending=true;Pump();
-    require(number==8.f && !g_fastLoadLocalTransitionPending,"stale transition request is consumed without acquiring while disabled");
+    FastLoadOnMapTransition();Pump();
+    require(number==8.f && !g_fastLoadLocalTransitionPending,"nonlocal transition does not arm a request");
     std::puts("PASS local transition wait: zero delay, original pair, external changes, failure and unload");
 }
 '''

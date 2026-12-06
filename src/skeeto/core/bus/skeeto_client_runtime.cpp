@@ -136,7 +136,6 @@
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_owned_cvar.h"
-#include "clientux/loading/skeeto_fast_load.h"
 #include "platform/skeeto_cache_offload.h"
 #include "hud/satellite/skeeto_elim_persist.h"
 #include "settings/skeeto_elim_hud_settings.h"
@@ -262,12 +261,6 @@ bool CmdLineHasFlag(const char* flag);
 int g_optCrashGuardCacheMb = 0;
 int g_optCrashGuardIndexCount = 0;
 bool g_optCacheOffload = false;
-std::atomic_bool g_fastLoadLocalLevel{false};
-std::atomic_bool g_fastLoadLocalLevelEdge{false};
-std::atomic_bool g_fastLoadLocalTransitionEnabled{false};
-std::atomic_bool g_fastLoadLocalTransitionPending{false};
-std::atomic<int> g_fastLoadCommand{-1}, g_fastLoadDiagCommand{-1};
-std::atomic_bool g_fastLoadReport{false}, g_fastLoadReset{false};
 bool g_cacheOffloadLaunch = false;
 
 
@@ -2540,35 +2533,21 @@ bool VtProtectWrite(void** slot, void* neu, void** prevOut) {
 bool __fastcall Hooked_ServerLevelInit(void* ecx, void* edx,
 	const char* map, const char* ents, const char* oldLevel, const char* landmark,
 	bool loadGame, bool background) {
-	g_fastLoadLocalTransitionPending.store(false, std::memory_order_release);
-	FastLoadBeginLocalReady(background);
+	FastLoadBeforeServerLevelInit(background);
 	Log("listen: ServerGameDLL LevelInit map=%s (this process is host)", map ? map : "?");
 	ListenLocalNotifyServerLevelInit();
 	const bool loaded = !g_origServerLevelInit || g_origServerLevelInit(ecx, edx, map, ents, oldLevel, landmark, loadGame, background);
-	if (!loaded) skload::EndLocalReadyDelay();
-	g_fastLoadLocalLevel.store(loaded && !background, std::memory_order_relaxed);
-	g_fastLoadLocalLevelEdge.store(true, std::memory_order_release);
+	FastLoadAfterServerLevelInit(loaded, background);
 	return loaded;
 }
 
 void __fastcall Hooked_ServerLevelShutdown(void* ecx, void* edx) {
-	g_fastLoadLocalLevel.store(false, std::memory_order_relaxed);
-	g_fastLoadLocalLevelEdge.store(true, std::memory_order_release);
-	g_fastLoadLocalTransitionPending.store(false, std::memory_order_release);
-	if (g_run.load(std::memory_order_relaxed)
-		&& GetCurrentThreadId()==skload::g_ownerThread.load(std::memory_order_relaxed)
-		&& skvpkexp::g_controller.enabled)
-		skvpkexp::g_controller.BeginLoad();
-	// Restore before the next map's scripts can assign their own setting.
-	// A foreign callback only publishes the edge for the established Paint thread.
-	if (g_run.load(std::memory_order_relaxed) && GetCurrentThreadId()==skload::g_ownerThread.load(std::memory_order_relaxed)
-		&& skload::g_localTransitionWait.owned)
-		skload::g_localTransitionWait.End(GetModuleHandleA("server.dll"));
+	FastLoadBeforeServerLevelShutdown();
 	if (g_run.load(std::memory_order_relaxed))
 		ListenLocalNotifyServerLevelShutdown();
 	if (g_origServerLevelShutdown)
 		g_origServerLevelShutdown(ecx, edx);
-	if (g_run.load(std::memory_order_relaxed)) skload::EndLocalReadyDelay();
+	FastLoadAfterServerLevelShutdown();
 
 }
 
@@ -2605,8 +2584,7 @@ void EnsureServerGameHooks() {
 }
 
 void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const char* mapName) {
-	if((skvpkexp::g_controller.enabled&1u) && GetCurrentThreadId()==skload::g_ownerThread.load(std::memory_order_relaxed))
-		skvpkexp::g_controller.SetMap(mapName);
+	FastLoadOnClientLevelInit(mapName);
 	g_campaignMapEpoch.fetch_add(1, std::memory_order_relaxed);
 	TpsAimRequestReset();
 	// Drop the previous chapter's entity cache before the engine starts rebuilding
@@ -2890,7 +2868,7 @@ void ClientUxApplyMapStableCvars() {
 	// clears, so the chapter exec lands at the real start. Early view hides
 	// that plaque first; consuming the one-shot exec then lets the later
 	// start overwrite it. Chapter changes usually are not frozen here.
-	if (skload::g_earlyGameView.HoldsFrozenPreview())
+	if (FastLoadHoldsFrozenPreview())
 		return;
 	if (!g_mapEnterCvarReapplyPending.exchange(false, std::memory_order_acq_rel))
 		return;
