@@ -47,6 +47,7 @@ src/skeeto/build.local.bat
 
 # --- Large / one-time-copy material (not day-to-day sync) ---
 /archive/
+/assets/
 /reference/
 /release/
 /.release_work/
@@ -86,7 +87,7 @@ src/skeeto/build.local.bat
 # NOTE:
 # - Source of truth: src/skeeto/** (except obj / generated / build.local.bat)
 # - Tracked docs: docs/START_HERE.txt and docs/agent-guides/ only
-# - extras/ is local-only; assets/ may be tracked
+# - extras/ and assets/ are local-only
 # - AGENTS, README, LICENSE, VERSION : tracked
 # - Prebuilt DLL/EXE products are not tracked
 # --- Local backups from tooling ---

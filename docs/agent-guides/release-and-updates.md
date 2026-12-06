@@ -11,6 +11,8 @@ Use the [root build gate](../../AGENTS.md) for ordinary code work. This guide ow
 | Desktop `Skeeto_<version>/` | Player-facing copy made from the verified master, never the next version's source |
 | `release/Skeeto_<ver>/` | Optional mirror of the desktop copy |
 
+Keep asset sources and prepared preset archives under the Git-ignored `assets/` directory. Distribute completed preset archives as release attachments when authorized; publish their version and SHA-256 with the download. Builds and CI do not require local asset archives.
+
 ## Versioning
 
 `X.Y.Z`: X for a breaking rewrite, Y for a new module or major system, Z for a small feature, fix, or polish. Bump Z unless the user specifies Y or X. Do not bump or package desktop artifacts without the corresponding request. Git integration, a developer build, a desktop package, and actual GitHub/Workshop distribution are different states. Compare compatibility and changelogs against what players actually received.

@@ -44,7 +44,7 @@ Before making changes, read [AGENTS.md](AGENTS.md) and follow its task index int
 | `runtime/dll/` | Local build output (skeeto.dll only) |
 | `runtime/bootstrap/` | Steam load entry wininet.dll |
 | `packages/Skeeto-dev/` | Installer package master |
-| `assets/` | Assets and preset packs |
+| `assets/` | Local asset sources and archives (Git-ignored); distributed presets belong in [release downloads](https://github.com/regoists/Skeeto/releases). |
 | `tools/` | Build, test, and packaging scripts |
 | `docs/START_HERE.txt` | Handoff navigation |
 | `docs/agent-guides/` | Topic guides (tracked); other `docs/*` trees are machine-local |
