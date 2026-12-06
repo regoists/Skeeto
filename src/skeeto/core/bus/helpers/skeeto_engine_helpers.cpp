@@ -528,7 +528,7 @@ struct SkRcptFilter {
 // EmitAmbientSound was much quieter (ambient ducking in L4D2 combat).
 // SfxEmitBus → skeeto_engine_helpers.h
 
-bool EngEmitLocalSfxBus(const char* sample, float vol, SfxEmitBus bus, int pitch) {
+bool EngEmitLocalSfxBus(const char* sample, float vol, SfxEmitBus bus, int pitch, int flags) {
 	if (!g_emitSoundOk || !g_engineSound || !sample || !sample[0]) return false;
 	using Fn = void(__thiscall*)(void*, void*, int, int, const char*,
 		float, float, int, int,
@@ -548,8 +548,11 @@ bool EngEmitLocalSfxBus(const char* sample, float vol, SfxEmitBus bus, int pitch
 	static unsigned s_rotKill = 0;
 	static unsigned s_rotUx = 0;
 	const int base = (bus == SfxEmitBus::KillFeedback) ? 136 : 144;
-	const unsigned rot = (bus == SfxEmitBus::KillFeedback) ? s_rotKill++ : s_rotUx++;
-	const int chan = base + (int)(rot & 7); // 8 slots per bus
+	// KillVoice owns a single fixed channel (152): each new kill voice replaces the
+	// previous one instead of overlapping on a rotating slot.
+	const unsigned rot = bus == SfxEmitBus::KillVoice ? 0
+		: (bus == SfxEmitBus::KillFeedback ? s_rotKill++ : s_rotUx++);
+	const int chan = bus == SfxEmitBus::KillVoice ? 152 : base + (int)(rot & 7); // 8 slots per bus
 
 	fn(g_engineSound, &filter,
 		-1,   // SOUND_FROM_LOCAL_PLAYER
@@ -557,7 +560,7 @@ bool EngEmitLocalSfxBus(const char* sample, float vol, SfxEmitBus bus, int pitch
 		sample,
 		vol,
 		0.0f, // ATTN_NONE
-		0,
+		flags,
 		pitch,
 		nullptr, nullptr, nullptr,
 		true,

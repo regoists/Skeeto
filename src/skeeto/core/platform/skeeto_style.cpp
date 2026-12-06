@@ -602,16 +602,21 @@ void DlcReloadCatalog(const char* gameLeft4Dead2Dir, bool allowEngineGlob) {
 	}
 	const DWORD t0 = GetTickCount();
 	char ci[48]{}, si[48]{}, ff[48]{}, fx[48]{};
+	char ciVoice[48]{}, siVoice[48]{};
 	strncpy(ci, g_cat.ciId, sizeof(ci) - 1);
 	strncpy(si, g_cat.siId, sizeof(si) - 1);
 	strncpy(ff, g_cat.ffId, sizeof(ff) - 1);
 	strncpy(fx, g_cat.fxId, sizeof(fx) - 1);
+	strncpy(ciVoice, g_cat.ciSoundId, sizeof(ciVoice) - 1);
+	strncpy(siVoice, g_cat.siSoundId, sizeof(siVoice) - 1);
 
 	while (g_cat.count > 0) g_cat.styles[--g_cat.count].reset();
 	strncpy(g_cat.ciId, ci, sizeof(g_cat.ciId) - 1);
 	strncpy(g_cat.siId, si, sizeof(g_cat.siId) - 1);
 	strncpy(g_cat.ffId, ff, sizeof(g_cat.ffId) - 1);
 	strncpy(g_cat.fxId, fx, sizeof(g_cat.fxId) - 1);
+	strncpy(g_cat.ciSoundId, ciVoice, sizeof(g_cat.ciSoundId) - 1);
+	strncpy(g_cat.siSoundId, siVoice, sizeof(g_cat.siSoundId) - 1);
 
 	g_lastEngineJson = 0;
 	g_lastLooseJson = 0;
@@ -792,6 +797,22 @@ const char* DlcGetSelected(const char* channel) {
 	if (!_stricmp(channel, "ff")) return g_cat.ffId;
 	if (!_stricmp(channel, "fx")) return g_cat.fxId;
 	return "";
+}
+
+void DlcSetSoundSelected(const char* channel, const char* id) {
+	if (!channel) return;
+	char* dst = !_stricmp(channel, "ci") ? g_cat.ciSoundId
+		: !_stricmp(channel, "si") ? g_cat.siSoundId : nullptr;
+	if (!dst) return;
+	if (!id || !_stricmp(id, "follow")) dst[0] = 0;
+	else { strncpy(dst, id, 47); dst[47] = 0; }
+}
+
+const char* DlcGetSoundSelected(const char* channel) {
+	if (!channel) return "follow";
+	const char* value = !_stricmp(channel, "ci") ? g_cat.ciSoundId
+		: !_stricmp(channel, "si") ? g_cat.siSoundId : "";
+	return value[0] ? value : "follow";
 }
 
 int DlcIndexOfSelected(const char* channel) {

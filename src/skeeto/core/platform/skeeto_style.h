@@ -67,6 +67,8 @@ struct DlcCatalog {
 	char siId[48];
 	char ffId[48];
 	char fxId[48];
+	char ciSoundId[48]; // independent CI kill voice; empty = follow ciId
+	char siSoundId[48]; // independent SI kill voice; empty = follow siId
 };
 
 // Load style JSON. Win32 scan of left4dead2\skeeto\ first (cheap).
@@ -127,6 +129,11 @@ bool DlcResolveNamed(const char* channel, const char* eventKey, DlcFx* out);
 
 void DlcSetSelected(const char* channel, const char* id);
 const char* DlcGetSelected(const char* channel);
+
+// Independent kill-voice selection. Empty id (or "follow") keeps the voice
+// bound to the channel's picture pack; DlcGetSoundSelected reports "follow".
+void DlcSetSoundSelected(const char* channel, const char* id);
+const char* DlcGetSoundSelected(const char* channel);
 
 // Cycle: off -> style0 -> style1 ... -> off. Returns new id or "off".
 const char* DlcCycleChannel(const char* channel, int dir);

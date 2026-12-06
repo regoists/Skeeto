@@ -153,6 +153,39 @@ void PlayHitSound(const char* relativePath) {
 	snprintf(cmd, sizeof(cmd), "playvol %s %.2f", sample, vol);
 	EngClientCmd(cmd);
 }
+
+// Fixed-channel kill voice: a newer kill voice replaces the prior one on the
+// dedicated KillVoice channel instead of stacking overlapping playback.
+static char g_killVoicePending[96]{}, g_killVoiceActive[96]{};
+static DWORD g_killVoicePlayAt = 0;
+static unsigned g_killVoiceEpoch = 0;
+static void QueueKillVoice(const char* sample) {
+	strncpy_s(g_killVoicePending, NormSoundSample(sample), _TRUNCATE);
+	g_killVoicePlayAt = GetTickCount() + 60u;
+	g_killVoiceEpoch = g_feedbackQueueEpoch.load(std::memory_order_relaxed);
+}
+static void PumpKillVoice(bool allowPlay) {
+	if (!g_killVoicePending[0] && !g_killVoiceActive[0]) return;
+	const bool cancelled = !SkeetoFeaturesOn() || g_optPauseSampling || !g_optSound || g_optSfxVol <= 0
+		|| g_killVoiceEpoch != g_feedbackQueueEpoch.load(std::memory_order_relaxed);
+	if (cancelled || (allowPlay && g_killVoicePending[0]
+		&& (LONG)(GetTickCount() - g_killVoicePlayAt) >= 0)) {
+		if (g_killVoiceActive[0]) {
+			// Valve soundflags.h: SND_STOP (1<<2). Stops only the exact owned sample on the
+			// fixed KillVoice channel — never other game or throw audio.
+			EngEmitLocalSfxBus(g_killVoiceActive, 0.f, SfxEmitBus::KillVoice, 100, 1 << 2);
+			g_killVoiceActive[0] = 0;
+		}
+		if (!cancelled) {
+			if (EngEmitLocalSfxBus(g_killVoicePending, (float)g_optSfxVol / 100.f, SfxEmitBus::KillVoice))
+				strncpy_s(g_killVoiceActive, g_killVoicePending, _TRUNCATE);
+			else
+				PlayHitSound(g_killVoicePending);
+		}
+		g_killVoicePending[0] = 0;
+		g_killVoicePlayAt = 0;
+	}
+}
 bool LocalEyePos(float* outEye) {
 	if (!outEye || !g_entlist) return false;
 	const int local = EngLocal();
@@ -476,6 +509,7 @@ void HitFeedbackPaintPump() {
 	if (g_inFxPump) return; // Engine commands may reenter; never recycle an active batch.
 	if (!g_run.load(std::memory_order_relaxed))
 		return;
+	PumpKillVoice(false); // honor cancellation even while sampling is paused; do not start a new voice yet.
 	const bool listenPending = ListenDamageEventsPending();
 	if (g_optPauseSampling) {
 		if (listenPending) DrainListenDamageEvents();
@@ -520,6 +554,7 @@ void HitFeedbackPaintPump() {
 		RunDeferredCiTrace();
 		FlushPendingCommonHit();
 	}
+	PumpKillVoice(true); // delayed kill voice starts here; a newer one replaces it on the fixed channel.
 	DWORD now = GetTickCount();
 	PumpFeedbackOverlaySequence(now);
 	if (g_overlayClearAt && (LONG)(now - g_overlayClearAt) >= 0)
@@ -664,8 +699,11 @@ static void ApplyDlcFx(const DlcFx* fx, bool throttle, float wx, float wy, float
 	}
 	char snd[96]{};
 	const bool haveSnd = overlayAndSound && g_optSound && DlcPickSound(fx, snd, sizeof(snd));
-	if (haveSnd)
-		PlayHitSound(snd);
+	if (haveSnd) {
+		// Kill voices share one fixed channel (newest wins, no overlap); plain hit sounds stay immediate.
+		if (isKill) QueueKillVoice(snd);
+		else PlayHitSound(snd);
+	}
 
 	if (g_feedbackLogLeft > 0) {
 		--g_feedbackLogLeft;

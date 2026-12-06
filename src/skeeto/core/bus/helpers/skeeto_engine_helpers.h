@@ -10,7 +10,11 @@
 
 struct RecvTable { void* props; int nProps; void* pad; const char* name; };
 struct ClientClass { void* c0; void* c1; const char* name; RecvTable* table; ClientClass* next; int id; };
-enum class SfxEmitBus : unsigned { KillFeedback = 0, ClientUx = 1 };
+enum class SfxEmitBus : unsigned {
+	KillFeedback = 0, // hit/kill/headshot feedback — keep pool separate from UX SFX
+	ClientUx = 1,     // shell impact, clank, low-ammo click
+	KillVoice = 2,    // fixed channel: a new kill voice replaces its predecessor
+};
 
 extern std::atomic_bool g_run;
 extern std::atomic_bool g_ready;
@@ -32,7 +36,7 @@ void EngClientCmdUnrestricted(const char* cmd);
 int EngLocal();
 void EngGetViewAngles(float* pitchYawRoll);
 void EngSetViewAngles(const float* pitchYawRoll);
-bool EngEmitLocalSfxBus(const char* sample, float vol, SfxEmitBus bus, int pitch = 100);
+bool EngEmitLocalSfxBus(const char* sample, float vol, SfxEmitBus bus, int pitch = 100, int flags = 0);
 bool EngEmitLocalSfx(const char* sample, float vol);
 int EngEmitLocalSpatialVoice(int entIndex, const char* sample, const float origin[3]);
 uintptr_t FindPat(const char* module, const char* pattern);
