@@ -109,7 +109,15 @@ extern std::atomic<unsigned> g_bloodSplatCooldown;
 extern bool g_optClientInfectedHp;
 extern bool g_optClientDmgNum;
 
-static void FeedbackAdvanceStreak(const char* channel, int* streak, DWORD* lastKillAt);
+struct FeedbackVoiceStreak {
+	char source[48]{};
+	int count = 0;
+	DWORD lastKillAt = 0;
+};
+static FeedbackVoiceStreak g_ciVoiceStreak, g_siVoiceStreak;
+static void FeedbackAdvanceStreak(const DlcStyle* style, int* streak, DWORD* lastKillAt);
+static bool FeedbackResolveKill(const char* channel, const char* kind, bool headshot, bool melee,
+	int streak, FeedbackVoiceStreak* voiceStreak, bool useVoice, DlcFx* out);
 static void FeedbackSiKill(void* ev);
 static void ApplyDlcFx(const DlcFx* fx, bool throttle, float wx, float wy, float wz,
 	DWORD defaultOverlayMs = kOverlayClearMs, bool isKill = false, bool overlayAndSound = true);
@@ -155,38 +163,6 @@ void PlayHitSound(const char* relativePath) {
 	EngClientCmd(cmd);
 }
 
-// Fixed-channel kill voice: a newer kill voice replaces the prior one on the
-// dedicated KillVoice channel instead of stacking overlapping playback.
-static char g_killVoicePending[96]{}, g_killVoiceActive[96]{};
-static DWORD g_killVoicePlayAt = 0;
-static unsigned g_killVoiceEpoch = 0;
-static void QueueKillVoice(const char* sample) {
-	strncpy_s(g_killVoicePending, NormSoundSample(sample), _TRUNCATE);
-	g_killVoicePlayAt = GetTickCount() + 60u;
-	g_killVoiceEpoch = g_feedbackQueueEpoch.load(std::memory_order_relaxed);
-}
-static void PumpKillVoice(bool allowPlay) {
-	if (!g_killVoicePending[0] && !g_killVoiceActive[0]) return;
-	const bool cancelled = !SkeetoFeaturesOn() || g_optPauseSampling || !g_optSound || g_optSfxVol <= 0
-		|| g_killVoiceEpoch != g_feedbackQueueEpoch.load(std::memory_order_relaxed);
-	if (cancelled || (allowPlay && g_killVoicePending[0]
-		&& (LONG)(GetTickCount() - g_killVoicePlayAt) >= 0)) {
-		if (g_killVoiceActive[0]) {
-			// Valve soundflags.h: SND_STOP (1<<2). Stops only the exact owned sample on the
-			// fixed KillVoice channel — never other game or throw audio.
-			EngEmitLocalSfxBus(g_killVoiceActive, 0.f, SfxEmitBus::KillVoice, 100, 1 << 2);
-			g_killVoiceActive[0] = 0;
-		}
-		if (!cancelled) {
-			if (EngEmitLocalSfxBus(g_killVoicePending, (float)g_optSfxVol / 100.f, SfxEmitBus::KillVoice))
-				strncpy_s(g_killVoiceActive, g_killVoicePending, _TRUNCATE);
-			else
-				PlayHitSound(g_killVoicePending);
-		}
-		g_killVoicePending[0] = 0;
-		g_killVoicePlayAt = 0;
-	}
-}
 bool LocalEyePos(float* outEye) {
 	if (!outEye || !g_entlist) return false;
 	const int local = EngLocal();
@@ -267,7 +243,7 @@ static CiTraceOutcome TryCiHitTrace(const CiImpact& sample, bool& headHit, bool 
 	// Do not require HitModeCi 鈥� dissolve must work with hit-feedback off.
 	const bool wantHit = HitModeCiAllowed();
 	const bool wantDiss = DissCiWanted();
-	if (!wantHit && !wantDiss && !DamageKillHudNeedsCommonImpact())
+	if (!wantHit && !wantDiss && !DamageKillHudNeedsCommonImpact() && !CfXhairWanted())
 		return CiTraceOutcome::Miss;
 
 	TraceResultPod tr{};
@@ -332,7 +308,7 @@ static void RunDeferredCiTrace() {
 	EnterCriticalSection(&g_fxHpCs);
 	const unsigned epoch = g_feedbackQueueEpoch.load(std::memory_order_relaxed);
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()
-		|| ((!wantHit || suppressed) && !wantDiss && !wantDamage)) {
+		|| ((!wantHit || suppressed) && !wantDiss && !wantDamage && !CfXhairWanted())) {
 		ClearCiImpactsLocked();
 	} else {
 		// Retain fresh remote samples across the existing 40 ms throttle. Keep
@@ -511,7 +487,6 @@ void HitFeedbackPaintPump() {
 	if (g_inFxPump) return; // Engine commands may reenter; never recycle an active batch.
 	if (!g_run.load(std::memory_order_relaxed))
 		return;
-	PumpKillVoice(false); // honor cancellation even while sampling is paused; do not start a new voice yet.
 	const bool listenPending = ListenDamageEventsPending();
 	if (g_optPauseSampling) {
 		if (listenPending) DrainListenDamageEvents();
@@ -556,7 +531,6 @@ void HitFeedbackPaintPump() {
 		RunDeferredCiTrace();
 		FlushPendingCommonHit();
 	}
-	PumpKillVoice(true); // delayed kill voice starts here; a newer one replaces it on the fixed channel.
 	DWORD now = GetTickCount();
 	PumpFeedbackOverlaySequence(now);
 	if (g_overlayClearAt && (LONG)(now - g_overlayClearAt) >= 0)
@@ -701,11 +675,8 @@ static void ApplyDlcFx(const DlcFx* fx, bool throttle, float wx, float wy, float
 	}
 	char snd[96]{};
 	const bool haveSnd = overlayAndSound && g_optSound && DlcPickSound(fx, snd, sizeof(snd));
-	if (haveSnd) {
-		// Kill voices share one fixed channel (newest wins, no overlap); plain hit sounds stay immediate.
-		if (isKill) QueueKillVoice(snd);
-		else PlayHitSound(snd);
-	}
+	if (haveSnd)
+		PlayHitSound(snd);
 
 	if (g_feedbackLogLeft > 0) {
 		--g_feedbackLogLeft;
@@ -963,12 +934,13 @@ void HitFeedbackCi(const char* kind, bool throttle, bool meleeKill, bool ignoreH
 	}
 	const bool isHs = !_stricmp(kind, "headshot");
 	if (!isHit)
-		FeedbackAdvanceStreak("ci", &g_ciStreak, &g_ciStreakLastKillAt);
+		FeedbackAdvanceStreak(DlcFindStyle(DlcGetSelected("ci")), &g_ciStreak, &g_ciStreakLastKillAt);
 	DlcFx fx{};
 	BloodSplatNoteHit();
-	if (!DlcResolve("ci", kind, isHs, meleeKill && !isHit && !isHs,
-		isHit ? 0 : g_ciStreak, &fx))
-		return;
+	const bool resolved = isHit ? DlcResolve("ci", kind, isHs, false, 0, &fx)
+		: FeedbackResolveKill("ci", kind, isHs, meleeKill && !isHs, g_ciStreak,
+			&g_ciVoiceStreak, g_optSound, &fx);
+	if (!resolved) return;
 	ApplyDlcFx(&fx, throttle, wx, wy, wz, isHit ? kOverlayClearMsHit : kOverlayClearMs, !isHit);
 }
 
@@ -1064,8 +1036,7 @@ void HitFeedbackSiHit(float wx, float wy, float wz, int gunVictim, int serverHit
 	}
 }
 
-static int FeedbackStreakMax(const char* channel) {
-	const DlcStyle* st = DlcFindStyle(DlcGetSelected(channel));
+static int FeedbackStreakMax(const DlcStyle* st) {
 	if (!st || !st->streakEnabled) return 0;
 	int limit = 10;
 	if (st->streakWrap > 0 && st->streakWrap < limit)
@@ -1075,14 +1046,14 @@ static int FeedbackStreakMax(const char* channel) {
 	return 0;
 }
 
-static void FeedbackAdvanceStreak(const char* channel, int* streak, DWORD* lastKillAt) {
+static void FeedbackAdvanceStreak(const DlcStyle* style, int* streak, DWORD* lastKillAt) {
 	if (!streak || !lastKillAt) return;
 	if (g_feedbackStreakWindowSec <= 0) {
 		++*streak;
 		*lastKillAt = 0;
 		return;
 	}
-	const int maxStreak = FeedbackStreakMax(channel);
+	const int maxStreak = FeedbackStreakMax(style);
 	if (maxStreak <= 0) {
 		*streak = 0;
 		*lastKillAt = 0;
@@ -1100,6 +1071,39 @@ static void FeedbackAdvanceStreak(const char* channel, int* streak, DWORD* lastK
 	*lastKillAt = now;
 }
 
+static bool FeedbackResolveKill(const char* channel, const char* kind, bool headshot, bool melee,
+	int streak, FeedbackVoiceStreak* voiceStreak, bool useVoice, DlcFx* out) {
+	const bool haveBase = DlcResolve(channel, kind, headshot, melee, streak, out);
+	if (!useVoice) return haveBase;
+	const char* id = DlcGetSoundSelected(channel);
+	const DlcStyle* voice = _stricmp(id, "follow") ? DlcFindStyle(id) : nullptr;
+	if (!voice || _stricmp(voice->channel, channel)) {
+		if (voiceStreak) *voiceStreak = {};
+		return haveBase;
+	}
+
+	int voiceCount = streak;
+	if (voiceStreak) {
+		if (_stricmp(voiceStreak->source, id)) {
+			*voiceStreak = {};
+			memcpy(voiceStreak->source, voice->id, sizeof(voiceStreak->source));
+		}
+		FeedbackAdvanceStreak(voice, &voiceStreak->count, &voiceStreak->lastKillAt);
+		voiceCount = voiceStreak->count;
+	}
+
+	DlcFx audio{};
+	if (!DlcResolveForStyle(voice, kind, headshot, melee, voiceCount, &audio, true))
+		return haveBase; // Missing media retains the ordinary sound in this channel.
+	if (!out->overlay[0] && !out->overlaySequence && !out->particle[0] && !out->particleExtraCount)
+		out->priority = audio.priority;
+	memcpy(out->sound, audio.sound, sizeof(out->sound));
+	memcpy(out->soundExtra, audio.soundExtra, sizeof(out->soundExtra));
+	out->soundExtraCount = audio.soundExtraCount;
+	out->used = true;
+	return true;
+}
+
 static void FeedbackSiKill(void* ev) {
 	if (!g_engine || !EngInGame() || !ev || !SiChannelOn()) return;
 	if (!g_optSound && !g_optIcon) return;
@@ -1110,12 +1114,16 @@ static void FeedbackSiKill(void* ev) {
 	bool melee = EventWeaponIsMelee(ev);
 	constexpr int kDmgBlast = 1 << 6; // Source DMG_BLAST in player_death.type.
 	const char* kind = (EvInt(ev, "type", 0) & kDmgBlast) ? "grenade" : "kill";
-	FeedbackAdvanceStreak("si", &g_siStreak, &g_siStreakLastKillAt);
+	FeedbackAdvanceStreak(DlcFindStyle(DlcGetSelected("si")), &g_siStreak, &g_siStreakLastKillAt);
 
 	DlcFx si{}, ci{};
-	const bool haveSi = (g_optSiVisual || g_optSiSound) && DlcResolve("si", kind, hs, melee, g_siStreak, &si);
+	const bool haveSi = (g_optSiVisual || g_optSiSound)
+		&& FeedbackResolveKill("si", kind, hs, melee, g_siStreak, &g_siVoiceStreak,
+			g_optSound && g_optSiSound, &si);
 	const bool needCi = !g_optSiVisual || !g_optSiSound;
-	const bool haveCi = needCi && CiChannelOn() && DlcResolve("ci", kind, hs, melee && !hs, 0, &ci);
+	const bool haveCi = needCi && CiChannelOn()
+		&& FeedbackResolveKill("ci", kind, hs, melee && !hs, 0, nullptr,
+			g_optSound && !g_optSiSound, &ci);
 	if (!haveSi && !haveCi) {
 		Log("si-kill: no si/ci resolve (si=%s ci=%s)",
 			DlcGetSelected("si")[0] ? DlcGetSelected("si") : "off",
@@ -1175,7 +1183,8 @@ void HitFeedbackOnBulletImpact(void* ev) {
 
 void HitFeedbackOnKill(void* ev, bool specialInfected) {
 	if (!IsLocalAttacker(ev)) return;
-	if (!EvBool(ev, "blast")) CfXhairNoteHit();
+	const bool blast = specialInfected ? (EvInt(ev, "type", 0) & (1 << 6)) != 0 : EvBool(ev, "blast");
+	if (!blast) CfXhairNoteHit();
 	g_pendingCommonHit = false;
 	g_pendingCommonHitAt = 0;
 	// Keep the last bullet Trace armed for dissolve. One-shot CI kills otherwise lose
@@ -1220,6 +1229,8 @@ void HitFeedbackResetStyleStreaks() {
 	g_siStreak = 0;
 	g_ciStreakLastKillAt = 0;
 	g_siStreakLastKillAt = 0;
+	g_ciVoiceStreak = {};
+	g_siVoiceStreak = {};
 }
 
 int HitFeedbackDiagSiStreak() { return g_siStreak; }

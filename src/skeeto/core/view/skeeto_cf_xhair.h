@@ -41,9 +41,9 @@ void CfXhairAdjustField(CfXhairField field, int dir);
 // ---- 运行时 ----
 bool CfXhairWanted();
 void CfXhairNoteHit();
+void CfXhairStatePump();
 void CfXhairPaint();
 void CfXhairBoundaryReset();
 
 // ---- 近战音效观察（接入 EngineSound Emit hook）----
-void CfMeleePublishWanted();
 void CfMeleeObserve(int source, const char* raw, int flags);

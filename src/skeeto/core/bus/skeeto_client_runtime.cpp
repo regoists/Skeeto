@@ -550,7 +550,7 @@ bool HitModeCiAllowed() { return g_optHitMode == 2; }
 bool HitModeSiAllowed() { return g_optHitMode != 0; }
 // Any feature that needs local gun/melee attribution via HP proxy or impact stamp.
 bool NeedGunHitAttribution() {
-	return HitModeSiAllowed() || HitModeCiAllowed() || WorldNoticeAirborneTrackingWanted();
+	return HitModeSiAllowed() || HitModeCiAllowed() || WorldNoticeAirborneTrackingWanted() || CfXhairWanted();
 }
 static bool NeedHealthProxyWork() {
 	return HitModeSiAllowed() || WorldNoticeAirborneTrackingWanted();
@@ -2935,6 +2935,7 @@ static void PumpClientWorldExit(bool connected, bool playable, bool loading) {
 		DamageKillHudOnDisconnect();
 	}
 	if (leavingWorld || disconnected) {
+		CfXhairBoundaryReset();
 		HitFeedbackClearOnMapBoundary();
 		TeamHudResetSurvivorSetCache();
 		TeamHudResetRuntimeState();
@@ -2955,6 +2956,7 @@ void PumpGameThreadMapEnterReset() {
 		g_feedbackCatalogRecoveryRunning = false;
 		g_feedbackCatalogReadAt = 0;
 		g_feedbackCatalogMountState = -1;
+		CfXhairBoundaryReset();
 		HitFeedbackClearOnMapBoundary();
 		SiHealthResetCombatCache();
 		TeamHudResetSurvivorSetCache();
@@ -3345,6 +3347,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	FeedbackCatalogPump();
 	ReachAnimRefreshSuppress();
 	ReloadOverlayRefreshXhairSuppress();
+	CfXhairStatePump();
 	XhairTick();
 	// Let XhairTick perform any existing synchronous UI-thread initialization
 	// before the overlay-only path starts that shared thread asynchronously.

@@ -12,10 +12,11 @@ static std::atomic_bool g_mapEnterGameThreadResetPending{false}, g_mapEnterCvarR
 static std::atomic_bool g_paintLoading{false}, g_paintInGame{false};
 static std::atomic<DWORD> g_levelInitResetRequestedAt{0};
 static unsigned feedbackClears=0, teamClears=0, survivorClears=0, disconnects=0, healthClears=0;
-static unsigned bindingRepairs=0, quietClears=0, catalogCancels=0;
+static unsigned bindingRepairs=0, quietClears=0, catalogCancels=0, crosshairClears=0;
 static bool g_feedbackCatalogRecoveryRunning=false, g_listening=true, g_mapRoundStartSeen=true;
 static int descriptor=0, g_feedbackCatalogReadAt=0, g_feedbackCatalogMountState=-1;
 static void* g_listenerManagerAtRegistration=&descriptor, *g_events=&descriptor;
+static void CfXhairBoundaryReset(){++crosshairClears;}
 static void HitFeedbackClearOnMapBoundary(){++feedbackClears;}
 static void DamageKillHudOnDisconnect(){++disconnects;}
 static void TeamHudResetSurvivorSetCache(){++survivorClears;}
@@ -65,7 +66,7 @@ int main(){
     assert(!g_mapEnterGameThreadResetPending && !g_mapEnterCvarReapplyPending && !g_levelInitResetRequestedAt);
     assert(bindingRepairs==0);
     Frame(true,true,false);
-    assert(feedbackClears==4 && disconnects==1);
+    assert(feedbackClears==4 && disconnects==1 && crosshairClears==4);
 }
 """
 

@@ -561,7 +561,12 @@ overlay_pages = {row[1] for row in overlay}
 assert len(overlay_pages) == len(overlay) and not routes.keys() & overlay_pages
 assert "if (OverlayHudEditPage(g_menuPage))" in paint_dispatch
 retired_pages = {"kMenuPageLegacyRedirect", "kMenuPageAmmoSegHud"}
-assert routes.keys() | overlay_pages == _menu_page_ids.keys() - retired_pages
+# Future stacked CF PRs reserve these numbers without exposing pages yet.
+reserved_pages = {"kMenuPageFeedbackPicker", "kMenuPageCfFeedback"}
+assert routes.keys() | overlay_pages == _menu_page_ids.keys() - retired_pages - reserved_pages
+assert routes["kMenuPageCfCrosshair"] == "CfXhairMenuPaint"
+cf_input = source("skeeto_menu_input_runtime.cpp")
+assert "CfXhairMenuAdjust(dir)" in cf_input and "CfXhairMenuKey(digit)" in cf_input
 for page, painter in {
     "HitFeedback": "HitFeedbackMenuPaint",
     "BotNameEdit": "ClientFeatureHubMenuPaint",

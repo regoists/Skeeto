@@ -265,13 +265,26 @@ static void CfDrawGeom(int cx, int cy, int drawH) {
 }
 
 // ============================== 主绘制 ==============================
+// Called on the Paint thread even on UI-only frames so the native crosshair
+// is released when CF stops owning the drawable view.
+void CfXhairStatePump() {
+	if (!g_optCfXhair && !g_cfXhairHideApplied) return;
+	if (!CfXhairWanted() || !g_paintInGame.load(std::memory_order_relaxed)
+		|| g_paintLoading.load(std::memory_order_relaxed) || g_paintGameUiVisible.load(std::memory_order_relaxed)
+		|| g_hudPostMissionQuiet || g_xhairSettings.hideAll || SkeetoXhairSuppressed()
+		|| g_xhairHideScene.load(std::memory_order_relaxed)
+		|| g_dbgLifeState.load(std::memory_order_relaxed) != 0
+		|| g_dbgLocalTeam.load(std::memory_order_relaxed) != 2
+		|| g_dbgObsMode.load(std::memory_order_relaxed) != 0) {
+		if (g_cfXhairHideApplied) CfXhairBoundaryReset();
+	}
+}
+
 void CfXhairPaint() {
-	if (!g_optCfXhair) return;
-	if (SkeetoXhairSuppressed()) return;
-	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
-	if (!g_engine || !EngInGame()) return;
-	if (g_xhairHideScene.load(std::memory_order_relaxed)) return;
-	if (EngDrawingLoading()) return;
+	if (!CfXhairWanted() || !g_paintInGame.load(std::memory_order_relaxed)
+		|| g_paintLoading.load(std::memory_order_relaxed) || g_paintGameUiVisible.load(std::memory_order_relaxed)
+		|| g_hudPostMissionQuiet || g_xhairSettings.hideAll || SkeetoXhairSuppressed()
+		|| g_xhairHideScene.load(std::memory_order_relaxed)) return;
 	if (!MenuEnsureSurf()) return;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh) || sw < 80 || sh < 80) return;
@@ -307,6 +320,7 @@ void CfXhairPaint() {
 		}
 	}
 	g_cfMeleeWeapon.store(g_cfXhairMotion.melee ? EntIndexFromHandle(handle) : 0, std::memory_order_relaxed);
+	g_cfMeleeReady.store(true, std::memory_order_release);
 	g_cfXhairMotion.update(GetTickCount(), handle, ammo,
 		sqrtf(velocity[0] * velocity[0] + velocity[1] * velocity[1]));
 	auto visual = g_cfXhairTimeline.sample(GetTickCount(),
@@ -340,14 +354,7 @@ const wchar_t* CfXhairStyleName(int style) { return CfStyleDisplayName(style); }
 // ============================== 菜单动作 ==============================
 void CfXhairToggle() {
 	g_optCfXhair = !g_optCfXhair;
-	if (!g_optCfXhair && g_cfXhairHideApplied) {
-		if (g_cfXhairUserCrosshair >= 0) CvarSetInt("crosshair", g_cfXhairUserCrosshair);
-		g_cfXhairHideApplied = false;
-		g_cfXhairUserCrosshair = -1;
-	}
-	g_cfXhairMotion = {};
-	g_cfXhairHitAt = 0;
-	g_cfXhairTimeline = {};
+	if (!g_optCfXhair) CfXhairBoundaryReset();
 }
 void CfXhairCycleStyle() {
 	g_cfXhairStyle = (g_cfXhairStyle + 1) % 6;
@@ -411,30 +418,26 @@ void CfXhairAdjustField(CfXhairField field, int dir) {
 	}
 }
 
-bool CfXhairWanted() { return g_optCfXhair; }
+bool CfXhairWanted() {
+	return g_optCfXhair && SkeetoFeaturesOn() && !g_optPauseSampling;
+}
 void CfXhairNoteHit() {
-	if (g_optCfXhair)
+	if (CfXhairWanted())
 		g_cfXhairHitAt.store(GetTickCount(), std::memory_order_relaxed);
 }
 void CfXhairBoundaryReset() {
+	g_cfMeleeReady.store(false, std::memory_order_release);
+	g_cfMeleeWeapon.store(0, std::memory_order_relaxed);
 	g_cfXhairMotion = {};
 	g_cfXhairHitAt = 0;
 	g_cfXhairTimeline = {};
-	// 地图切换后引擎可能重置 crosshair，标记需重新隐藏（保留用户快照，不恢复）。
+	if (g_cfXhairHideApplied && g_cfXhairUserCrosshair == 1
+		&& CvarGetIntRange("crosshair", 0, 1, 1) == 0)
+		CvarSetInt("crosshair", 1);
 	g_cfXhairHideApplied = false;
+	g_cfXhairUserCrosshair = -1;
 }
 
-// ============================== 近战音效观察 ==============================
-void CfMeleePublishWanted() {
-	const bool wanted = g_optCfXhair && SkeetoFeaturesOn() && !g_optPauseSampling && !g_hudPostMissionQuiet
-		&& g_paintInGame.load(std::memory_order_relaxed) && !g_paintLoading.load(std::memory_order_relaxed)
-		&& !g_paintGameUiVisible.load(std::memory_order_relaxed) && !g_xhairHideScene.load(std::memory_order_relaxed)
-		&& g_dbgLifeState.load(std::memory_order_relaxed) == 0
-		&& g_dbgLocalTeam.load(std::memory_order_relaxed) == 2
-		&& g_dbgObsMode.load(std::memory_order_relaxed) == 0;
-	if (g_cfMeleeReady.load(std::memory_order_relaxed) != wanted)
-		g_cfMeleeReady.store(wanted, std::memory_order_release);
-}
 static const char* CfNormalizeSample(const char* sample) {
 	if (!sample) return "";
 	while (*sample == '!' || *sample == '*' || *sample == '?') ++sample;

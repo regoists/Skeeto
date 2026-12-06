@@ -844,8 +844,9 @@ const char* DlcCycleChannel(const char* channel, int dir) {
 	return id;
 }
 
-static void Consider(DlcFx* best, const DlcFx* cand) {
+static void Consider(DlcFx* best, const DlcFx* cand, bool soundOnly = false) {
 	if (!cand || !cand->used) return;
+	if (soundOnly && !cand->sound[0] && cand->soundExtraCount <= 0) return;
 	if (!cand->overlay[0] && !cand->overlaySequence
 		&& !cand->particle[0] && !cand->sound[0] && cand->particleExtraCount <= 0 && cand->soundExtraCount <= 0)
 		return;
@@ -853,19 +854,17 @@ static void Consider(DlcFx* best, const DlcFx* cand) {
 		*best = *cand;
 }
 
-bool DlcResolve(const char* channel, const char* kindHint, bool headshot, bool melee,
-	int streakCount, DlcFx* out) {
+bool DlcResolveForStyle(const DlcStyle* st, const char* kindHint, bool headshot, bool melee,
+	int streakCount, DlcFx* out, bool soundOnly) {
 	*out = {};
-	const char* sel = DlcGetSelected(channel);
-	const DlcStyle* st = DlcFindStyle(sel);
 	if (!st) return false;
 
 	DlcFx best{};
 	const bool wantHeadHit = kindHint && !_stricmp(kindHint, "hit_head");
 
 	if (wantHeadHit || (kindHint && !_stricmp(kindHint, "hit"))) {
-		if (wantHeadHit) Consider(&best, &st->hitHead);
-		if (!best.used) Consider(&best, &st->hit);
+		if (wantHeadHit) Consider(&best, &st->hitHead, soundOnly);
+		if (!best.used) Consider(&best, &st->hit, soundOnly);
 		if (!best.used) return false;
 		*out = best;
 		return true;
@@ -880,25 +879,31 @@ bool DlcResolve(const char* channel, const char* kindHint, bool headshot, bool m
 			while (n > st->streakWrap) n -= st->streakWrap;
 		}
 		if (n >= 1 && n <= 10 && st->streakSlot[n])
-			Consider(&best, &st->streak[n]);
+			Consider(&best, &st->streak[n], soundOnly);
 		else if (st->streakSlot[11])
-			Consider(&best, &st->streak[11]);
+			Consider(&best, &st->streak[11], soundOnly);
 		else
-			Consider(&best, &st->kill);
+			Consider(&best, &st->kill, soundOnly);
 	} else {
-		Consider(&best, &st->kill);
+		Consider(&best, &st->kill, soundOnly);
 	}
 
 	if (melee)
-		Consider(&best, &st->melee);
+		Consider(&best, &st->melee, soundOnly);
 	if (headshot)
-		Consider(&best, &st->headshot);
+		Consider(&best, &st->headshot, soundOnly);
 	if (kindHint && !_stricmp(kindHint, "grenade"))
-		Consider(&best, &st->grenade);
+		Consider(&best, &st->grenade, soundOnly);
 
 	if (!best.used) return false;
 	*out = best;
 	return true;
+}
+
+bool DlcResolve(const char* channel, const char* kindHint, bool headshot, bool melee,
+	int streakCount, DlcFx* out) {
+	return DlcResolveForStyle(DlcFindStyle(DlcGetSelected(channel)), kindHint,
+		headshot, melee, streakCount, out, false);
 }
 
 const DlcFx* DlcFindNamedFx(const DlcStyle* st, const char* eventKey) {

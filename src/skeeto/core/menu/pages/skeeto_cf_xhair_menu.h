@@ -120,6 +120,7 @@ void CfXhairMenuPaint(Line line, Rule rule, Footer footerNav, PageNav pageNav,
 			swprintf_s(buf, 192, UiText(item.id, item.text), CfXhairHold());
 			break;
 		case CfXhairMenuAction::Reset:
+		default:
 			wcsncpy_s(buf, 192, UiText(item.id, item.text), _TRUNCATE);
 			break;
 		}

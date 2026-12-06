@@ -209,7 +209,14 @@ static int g_siStreak = 0, g_feedbackStreakWindowSec = 3;
 static DWORD g_siStreakLastKillAt = 0, g_suppressCommonHitUntil = 0;
 static bool g_haveImpactPos = false;
 static float g_lastImpactPos[3]{};
-static int FeedbackStreakMax(const char*) { return 10; }
+static int FeedbackStreakMax(const DlcStyle*) { return 10; }
+const DlcStyle* DlcFindStyle(const char*) { return nullptr; }
+const char* DlcGetSoundSelected(const char*) { return "follow"; }
+bool DlcResolveForStyle(const DlcStyle*,const char*,bool,bool,int,DlcFx*,bool) { return false; }
+struct FeedbackVoiceStreak { char source[48]{}; int count=0; DWORD lastKillAt=0; };
+static FeedbackVoiceStreak g_siVoiceStreak;
+static bool CfXhairWanted() { return false; }
+static void CfXhairNoteHit() {}
 static const char* eventWeapon = "";
 static const char* EvStr(void*,const char*) { return eventWeapon; }
 static bool EvBool(void*,const char*) { return false; }
@@ -567,6 +574,7 @@ class FeedbackDispatch(unittest.TestCase):
         for pattern in [r'^static bool IsMeleeWeaponName\(', r'^static bool WeaponIsMelee\(',
                         r'^bool EventWeaponIsMelee\(',
                         r'^static void FeedbackAdvanceStreak\([^;]+?\) \{',
+                        r'^static bool FeedbackResolveKill\([^;]+?\) \{',
                         r'^static void FeedbackSiKill\([^;]+?\) \{',
                         r'^void HitFeedbackSiHit\(']:
             extracted += block(source, pattern) + '\n'

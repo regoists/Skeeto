@@ -125,6 +125,10 @@ bool DlcResolve(const char* channel, const char* kindHint, bool headshot, bool m
 
 // Resolve a named event key (e.g. "skeet", "crown") from channel style.
 const DlcFx* DlcFindNamedFx(const DlcStyle* st, const char* eventKey);
+// Use soundOnly for a separately selected kill voice: visual-only events
+// must not mask a lower-priority audible candidate.
+bool DlcResolveForStyle(const DlcStyle* st, const char* kindHint, bool headshot, bool melee,
+	int streakCount, DlcFx* out, bool soundOnly);
 bool DlcResolveNamed(const char* channel, const char* eventKey, DlcFx* out);
 
 void DlcSetSelected(const char* channel, const char* id);

@@ -71,7 +71,11 @@ static int applied=0,splats=0;
 static DlcFx last{};
 static void BloodSplatNoteHit(){++splats;}
 static void ApplyDlcFx(const DlcFx* fx,bool,float,float,float,DWORD=kOverlayClearMs,bool=false){++applied;last=*fx;}
-static void FeedbackAdvanceStreak(const char*,int*,DWORD*);
+struct FeedbackVoiceStreak { char source[48]{}; int count=0; DWORD lastKillAt=0; };
+static FeedbackVoiceStreak g_ciVoiceStreak,g_siVoiceStreak;
+static void FeedbackAdvanceStreak(const DlcStyle*,int*,DWORD*);
+static bool FeedbackResolveKill(const char*,const char*,bool,bool,int,FeedbackVoiceStreak*,bool,DlcFx*);
+static void CfXhairNoteHit(){}
 static std::shared_ptr<const DlcOverlaySequence> g_overlaySequence;
 static int g_overlaySequenceCount=0,g_overlaySequenceIndex=0,commandCount=0;
 static DWORD g_overlaySequenceStartAt=0,g_overlaySequenceStepMs=0,g_overlayClearAt=0;
@@ -82,9 +86,9 @@ static void EngClientCmd(const char* cmd){++commandCount;lastCommand=cmd;}
 
 CASES = r'''
 static bool Check(bool value,const char* message){if(!value)puts(message);return value;}
-static void Load(const char* channel,const char* events){
- std::string json=std::string("{\"id\":\"")+channel+"\",\"name\":\"fixture\",\"channel\":\""+channel+"\","+events+"}";
- AddStyleFromJson(json.c_str());DlcSetSelected(channel,channel);
+static void Load(const char* channel,const char* events,const char* id=nullptr){
+ std::string json=std::string("{\"id\":\"")+(id?id:channel)+"\",\"name\":\"fixture\",\"channel\":\""+channel+"\","+events+"}";
+ AddStyleFromJson(json.c_str());if(!id)DlcSetSelected(channel,channel);
 }
 static const char* CiMedia="\"hit\":{\"overlay\":\"ci_icon\",\"particle\":\"ci_particle\",\"sound\":\"ci_sound\",\"priority\":9},\"kill\":{\"overlay\":\"ci_icon\",\"sound\":\"ci_sound\",\"priority\":9}";
 static const char* SiMedia="\"hit\":{\"overlay\":\"si_icon\",\"particle\":\"si_particle\",\"sound\":\"si_sound\",\"priority\":17},\"kill\":{\"overlay\":\"si_icon\",\"sound\":\"si_sound\",\"priority\":17}";
@@ -309,6 +313,26 @@ int main(int argc,char** argv){
        "live option enable makes every newly reachable particle eligible");
   warmed.clear();PrecacheSelectedParticles("levelinit");
   ok &= Check(warmed.size()==7,"next map repeats the real precache, not a process-level cache");
+ }else if(test==34){
+  Load("ci",CiMedia);
+  Load("ci",R"("kill":{"sound":"voice","overlay":"unused","priority":20},"headshot":{"overlay":"silent","priority":50})","voice");
+  DlcSetSoundSelected("ci","voice");
+  HitFeedbackCi("headshot",false,false,false,0,0,0);
+  ok &= Check(applied==1 && !strcmp(last.sound,"voice") && !strcmp(last.overlay,"ci_icon") && last.priority==9,
+    "voice changes only audio and visual-only voice candidates cannot mask audible ones");
+  ClearSink();HitFeedbackCi("hit",false,false,false,0,0,0);
+  ok &= Check(applied==1 && !strcmp(last.sound,"ci_sound"),"nonlethal hit still uses the normal pack");
+ }else if(test==35){
+  Load("si",SiMedia);
+  Load("ci",CiMedia);
+  Load("si",R"("streak":{"enabled":true},"streak_1":{"sound":"one"},"streak_2":{"sound":"two"})","voice");
+  DlcSetSoundSelected("si","voice");
+  Fire(true);ok &= Check(!strcmp(last.sound,"one") && !strcmp(last.overlay,"si_icon"),"SI voice has an independent streak");
+  fixtureNow+=100;Fire(true);ok &= Check(!strcmp(last.sound,"two"),"visual pack without streak does not cap the voice streak");
+  DlcSetSoundSelected("si","missing");Fire(true);ok &= Check(!strcmp(last.sound,"si_sound"),"missing voice follows the normal sound of the same channel");
+  DlcSetSoundSelected("si","voice");g_optSiSound=false;Fire(true);
+  ok &= Check(!strcmp(last.sound,"ci_sound"),"explicit CI source does not use the SI voice");
+  DlcSetSelected("si","off");ClearSink();Fire(true);ok &= Check(!applied,"voice cannot re-enable an off channel");
  }else return 2;
  return ok?0:1;
 }
@@ -323,11 +347,11 @@ def main(source_path=None):
     style_functions = '\n'.join(block(style, p) for p in [
         r'^static void AddStyleFromJson\(const char\* json\) \{', r'^const DlcStyle\* DlcFindStyle\(',
         r'^void DlcSetSelected\(', r'^const char\* DlcGetSelected\(', r'^static void Consider\(',
-        r'^bool DlcResolve\(', r'^const DlcFx\* DlcFindNamedFx\(', r'^bool DlcResolveNamed\(', r'^const char\* DlcPickSound\(',
+        r'^void DlcSetSoundSelected\(', r'^const char\* DlcGetSoundSelected\(', r'^bool DlcResolveForStyle\(', r'^bool DlcResolve\(', r'^const DlcFx\* DlcFindNamedFx\(', r'^bool DlcResolveNamed\(', r'^const char\* DlcPickSound\(',
     ])
     runtime = '\n'.join(block(proxy, r'^(?:static )?(?:void|bool|int) '+name+r'\([^;]*?\) \{') for name in [
         'StartFeedbackOverlay', 'PumpFeedbackOverlaySequence', 'CiChannelOn', 'SiChannelOn', 'AssembleSiFx', 'HitFeedbackCi', 'HitFeedbackFf',
-        'FeedbackStreakMax', 'FeedbackAdvanceStreak', 'HeadHitMediaEnabled', 'MatchSiHeadImpact', 'HitFeedbackSiHit', 'FeedbackSiKill', 'HitFeedbackOnKill',
+        'FeedbackStreakMax', 'FeedbackAdvanceStreak', 'FeedbackResolveKill', 'HeadHitMediaEnabled', 'MatchSiHeadImpact', 'HitFeedbackSiHit', 'FeedbackSiKill', 'HitFeedbackOnKill',
     ])
     precache = (core / 'clientux/system/skeeto_catalog_precache.cpp').read_text(encoding='utf-8-sig')
     for function in ('PtWarmEnqueue', 'PtWarmEnqueueFx', 'PtWarmEnqueueCombatStyle',
@@ -344,7 +368,7 @@ static_assert(std::is_same_v<decltype(&HitFeedbackSiHit),
         exe = work / 'fixture.exe'
         compile_cpp([cpp], exe, flags=('/MT', *CPP17, '/W3', '/WX'), includes=[core])
         failed = []
-        for case in range(34):
+        for case in range(36):
             result = run_fixture(exe, case, timeout=10)
             print(f'case {case}: {"PASS" if result.returncode == 0 else "FAIL"}', flush=True)
             if result.returncode:
