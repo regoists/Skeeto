@@ -161,19 +161,13 @@ bool FeedbackPickerKey(DWORD vk) {
 	if (g_menuPage != kMenuPageFeedbackPicker) return false;
 	if (FeedbackPickerEditing()) return true;
 	if (vk == VK_LEFT || vk == VK_RIGHT) {
-		// 左右方向键：在 4 个角色（普感图标/普感配音/特感图标/特感配音）之间循环切换。
-		if (!g_feedbackPickerText) {
-			g_feedbackPickerRole = (g_feedbackPickerRole + (vk == VK_RIGHT ? 1 : 3)) % 4;
-			g_feedbackPickerPreview.store(0, std::memory_order_relaxed);
-			g_menuSub = 0; FeedbackPickerCollect();
-		}
+		const int next = g_menuSub + (vk == VK_RIGHT ? 1 : -1);
+		if (next >= 0 && next < FeedbackPickerPageCount()) g_menuSub = next;
 	} else if (vk == VK_UP || vk == VK_DOWN) {
-		// 上下方向键：在当前角色内翻素材页（每页 9 个）。
-		const int n = FeedbackPickerPageCount();
-		if (n > 1) {
-			const int next = g_menuSub + (vk == VK_DOWN ? 1 : -1);
-			if (next >= 0 && next < n) g_menuSub = next;
-		}
+		g_feedbackPickerRole = (g_feedbackPickerRole + (vk == VK_DOWN ? 1 : 3)) % 4;
+		g_feedbackPickerPreview.store(0, std::memory_order_relaxed);
+		g_menuSub = 0;
+		FeedbackPickerCollect();
 	} else if (vk == 'F') {
 		if (!g_feedbackPickerText)
 			g_feedbackPickerText = MainUiServicesText(g_feedbackPickerQuery, "Skeeto", 64);

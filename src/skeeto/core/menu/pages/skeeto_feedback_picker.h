@@ -4,6 +4,7 @@
 // 仅复用现有菜单/Paint 与有界 catalog，调用方持有文本输入 ticket，不新增窗口或常驻资源。
 #include <atomic>
 #include <algorithm>
+#include <initializer_list>
 #include <Windows.h>
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_pages.h"
@@ -61,8 +62,22 @@ bool FeedbackPickerPaint(Line line, Rule rule, Footer footer, Pages pages,
 	wchar_t label[192]{};
 	line(10, title, UiText(UiId::FeedbackPickerTitle, L"击杀反馈 · 自由组合")); rule();
 	int y = 44, height = MenuDesignLineH();
-	swprintf_s(label, UiText(UiId::FeedbackPickerRole, L"← → 切换：%s"), roles[g_feedbackPickerRole]);
-	line(y, section, label); y += height;
+	struct Shortcut { const wchar_t* key; const wchar_t* description; };
+	auto shortcuts = [&](COLORREF body, std::initializer_list<Shortcut> items) {
+		MenuNoteBottom(y + height);
+		int x = 14;
+		for (const auto& item : items) {
+			if (!g_menuLayoutDry) SurfText(MenuSx(x), MenuSy(y), adjust, item.key);
+			x += MenuTextDesignW(item.key) + 6;
+			if (!g_menuLayoutDry) SurfText(MenuSx(x), MenuSy(y), body, item.description);
+			x += MenuTextDesignW(item.description);
+			g_menuContentRight = (std::max)(g_menuContentRight, x);
+			x += 16;
+		}
+		y += height;
+	};
+	swprintf_s(label, UiText(UiId::FeedbackPickerRole, L"切换类别：%s"), roles[g_feedbackPickerRole]);
+	shortcuts(section, {{L"[↑ / ↓]", label}});
 	// 独立页码 + 当前角色已加载可用素材数量。
 	const int pageTotal = FeedbackPickerPageCount();
 	const int available = FeedbackPickerAvailableCount();
@@ -91,15 +106,22 @@ bool FeedbackPickerPaint(Line line, Rule rule, Footer footer, Pages pages,
 		swprintf_s(label, part ? UiText(UiId::FeedbackPickerCurrentVoice, L"当前配音：%s") : UiText(UiId::FeedbackPickerCurrentVisual, L"当前图标：%s"), name);
 		line(y, text, label); y += height;
 	}
-	line(y, text, UiText(UiId::FeedbackPickerKeys, L"1-9 直接选择   上下方向键翻页   V 预览 / 试听")); y += height;
-	swprintf_s(label, UiText(UiId::FeedbackPickerSwitches, L"I 图标：%s    O 音效：%s"),
-		g_optIcon ? UiText(UiId::Text_10ffed01, L"【开】") : UiText(UiId::Text_d50b7932, L"【关】"),
-		g_optSound ? UiText(UiId::Text_10ffed01, L"【开】") : UiText(UiId::Text_d50b7932, L"【关】"));
-	line(y, text, label); y += height;
-	swprintf_s(label, UiText(UiId::FeedbackPickerThrows, L"T 投掷喊话：%s"), g_optCfThrowVoice ? (g_cfThrowVoiceReady.load(std::memory_order_relaxed) ? UiText(UiId::Text_10ffed01, L"【开】") : UiText(UiId::FeedbackPickerMissingThrows, L"未就绪")) : UiText(UiId::Text_d50b7932, L"【关】"));
-	line(y, text, label); y += height;
-	swprintf_s(label, UiText(UiId::FeedbackPickerVolume, L"音量：%d%%  - / + 调节"), g_optSfxVol);
-	line(y, adjust, label); y += height;
+	shortcuts(text, {
+		{L"[1-9]", UiText(UiId::FeedbackPickerSelectKey, L"选择")},
+		{L"[V]", UiText(UiId::FeedbackPickerPreviewKey, L"预览 / 试听")},
+		{L"[F]", UiText(UiId::FeedbackPickerSearchKey, L"搜索")},
+		{L"[C]", UiText(UiId::FeedbackPickerClearKey, L"清空搜索")}});
+	const auto on = UiText(UiId::Text_10ffed01, L"【开】"), off = UiText(UiId::Text_d50b7932, L"【关】");
+	wchar_t sound[64]{};
+	swprintf_s(label, UiText(UiId::FeedbackPickerIconToggle, L"图标：%s"), g_optIcon ? on : off);
+	swprintf_s(sound, UiText(UiId::FeedbackPickerSoundToggle, L"音效：%s"), g_optSound ? on : off);
+	shortcuts(text, {{L"[I]", label}, {L"[O]", sound}});
+	swprintf_s(label, UiText(UiId::FeedbackPickerThrows, L"投掷喊话：%s"),
+		g_optCfThrowVoice ? (g_cfThrowVoiceReady.load(std::memory_order_relaxed) ? on
+			: UiText(UiId::FeedbackPickerMissingThrows, L"未就绪")) : off);
+	shortcuts(text, {{L"[T]", label}});
+	swprintf_s(label, UiText(UiId::FeedbackPickerVolume, L"音量：%d%%"), g_optSfxVol);
+	shortcuts(text, {{L"[- / +]", label}});
 	if (g_feedbackPickerQuery[0]) { swprintf_s(label, UiText(UiId::FeedbackPickerQuery, L"搜索：%s"), g_feedbackPickerQuery); line(y, text, label); y += height; }
 	const char* selected = FeedbackPickerSelected();
 	for (int row = 0; row < 9 && g_menuSub * 9 + row < g_feedbackPickerCount; ++row) {
@@ -126,5 +148,5 @@ bool FeedbackPickerPaint(Line line, Rule rule, Footer footer, Pages pages,
 		} else line(y, current ? accent : text, label);
 		y += height;
 	}
-	pages(FeedbackPickerPageCount()); footer(); return true;
+	pages(pageTotal); footer(); return true;
 }

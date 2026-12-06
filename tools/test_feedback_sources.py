@@ -93,6 +93,12 @@ static int g_feedbackPickerRole=0,g_feedbackPickerCount=0,g_feedbackPickerItems[
 static unsigned g_feedbackPickerGeneration=~0u;
 static wchar_t g_feedbackPickerQuery[65]{};
 static std::atomic_int g_feedbackPickerPreview{0};
+static std::atomic_uint g_feedbackPickerText{0};
+static bool g_optCfThrowVoice=false;
+static unsigned MainUiServicesText(const wchar_t*,const char*,int){return 1;}
+static void SaveSettings(){}
+static void MenuMarkDirty(){}
+
 static bool SkeetoFeaturesOn(){return true;}
 static bool EngDrawingLoading(){return false;}
 static void PlayHitSound(const char* sample){previewSound=sample;}
@@ -420,6 +426,32 @@ int main(int argc,char** argv){
   ok &= Check(!DlcResolveKillVoiceNamed("ci","throw_pipe",&fx),"wrong channel cannot replace local speech");
   DlcSetSoundSelected("ci","off");
   ok &= Check(!DlcResolveKillVoiceNamed("ci","throw_molotov",&fx),"voice off never falls through to the picture pack");
+ }else if(test==42){
+  for(int i=0;i<22;++i){
+   const std::string id="ci"+std::to_string(i);
+   Load("ci",CiMedia,id.c_str());
+  }
+  FeedbackPickerCollect();
+  ok &= Check(FeedbackPickerPageCount()==3,"three pages for CI icons");
+  FeedbackPickerKey(VK_LEFT);
+  ok &= Check(g_menuSub==0 && g_feedbackPickerRole==0,"left stops at first page");
+  FeedbackPickerKey(VK_RIGHT);FeedbackPickerKey(VK_RIGHT);FeedbackPickerKey(VK_RIGHT);
+  ok &= Check(g_menuSub==2 && g_feedbackPickerRole==0,"right pages without changing role or passing the end");
+  FeedbackPickerKey(VK_LEFT);
+  ok &= Check(g_menuSub==1 && g_feedbackPickerRole==0,"left returns to previous page");
+  g_feedbackPickerPreview=1;
+  FeedbackPickerKey(VK_DOWN);
+  ok &= Check(g_menuSub==0 && g_feedbackPickerRole==1 && !g_feedbackPickerPreview,"down changes role and resets page and preview");
+  FeedbackPickerKey(VK_UP);FeedbackPickerKey(VK_UP);
+  ok &= Check(g_menuSub==0 && g_feedbackPickerRole==3,"up changes role and wraps");
+  FeedbackPickerKey(VK_RIGHT);
+  ok &= Check(g_menuSub==0 && g_feedbackPickerRole==3,"right does nothing on a single page");
+  FeedbackPickerKey('F');
+  FeedbackPickerKey(VK_DOWN);
+  ok &= Check(g_feedbackPickerText!=0 && g_feedbackPickerRole==3,"search owns keys while open");
+  g_feedbackPickerText=0;
+  FeedbackPickerKey(VK_DOWN);
+  ok &= Check(g_menuSub==0 && g_feedbackPickerRole==0,"down wraps to first role");
  }else return 2;
  return ok?0:1;
 }
@@ -446,8 +478,9 @@ def main(source_path=None):
         runtime += '\n' + block(precache, r'^(?:static )?void ' + function + r'\(')
     picker = (core / 'menu/pages/skeeto_feedback_picker.cpp').read_text(encoding='utf-8-sig')
     for function in ('FeedbackPickerChannel', 'FeedbackPickerVoice', 'FeedbackPickerHasVisual',
-                     'FeedbackPickerHasVoice', 'FeedbackPickerMatches', 'FeedbackPickerCollect', 'FeedbackPickerPreviewPump'):
-        runtime += '\n' + block(picker, r'^(?:const char\*|bool|void) ' + function + r'\(')
+                     'FeedbackPickerHasVoice', 'FeedbackPickerMatches', 'FeedbackPickerCollect', 'FeedbackPickerEditing', 'FeedbackPickerPageCount',
+                     'FeedbackPickerKey', 'FeedbackPickerPreviewPump'):
+        runtime += '\n' + block(picker, r'^(?:const char\*|bool|void|int) ' + function + r'\(')
     settings = (core / 'settings/skeeto_hit_feedback_settings.cpp').read_text(encoding='utf-8-sig')
     for function in ('HitFeedbackSaveKillVoiceSelection', 'HitFeedbackLoadKillVoiceSelection'):
         runtime += '\n' + block(settings, r'^static void ' + function + r'\(')
@@ -462,7 +495,7 @@ static_assert(std::is_same_v<decltype(&HitFeedbackSiHit),
         exe = work / 'fixture.exe'
         compile_cpp([cpp], exe, flags=('/MT', *CPP17, '/W3', '/WX'), includes=[core])
         failed = []
-        for case in range(42):
+        for case in range(43):
             result = run_fixture(exe, case, timeout=10)
             print(f'case {case}: {"PASS" if result.returncode == 0 else "FAIL"}', flush=True)
             if result.returncode:
