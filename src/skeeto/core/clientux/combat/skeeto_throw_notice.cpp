@@ -1,6 +1,8 @@
 #include "clientux/combat/skeeto_throw_notice.h"
 
 #include "clientux/combat/skeeto_throw_notice_externs.h"
+#include "clientux/combat/skeeto_throw_voice.h"
+#include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
 #include "hud/satellite/skeeto_notice_hud_externs.h"
 #include "shared/skeeto_recv_proxy.h"
 #include "bus/skeeto_proxy_bridge.h"
@@ -11,6 +13,10 @@
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_ui_text.h"
 #include "menu/shell/skeeto_menu_pages.h"
+#include "platform/skeeto_style.h"
+#include "clientux/system/skeeto_catalog_precache.h"
+#include "clientux/system/skeeto_catalog_precache_externs.h"
+#include "clientux/system/skeeto_sound_volume_bus_externs.h"
 
 #include <cstdio>
 #include <cstring>
@@ -25,6 +31,8 @@ struct ThrowNoticeProp { uint8_t* prop = nullptr; RecvVarProxyFn original = null
 static ThrowNoticeProp g_throwNoticeProps[3]{};
 static unsigned g_throwNoticePropCount = 0;
 static void* g_throwNoticeClasses[3]{};
+static uint8_t* g_throwNoticeClassProps[3]{};
+static bool g_throwNoticeCfCapable = false;
 
 static int g_throwNoticeUserId = 0;
 static int g_throwNoticeKind = 0;
@@ -38,6 +46,82 @@ static SRWLOCK g_throwNoticeLock = SRWLOCK_INIT;
 static std::atomic<bool> g_throwNoticeWanted{false};
 static std::atomic<bool> g_throwNoticeHooksOn{false};
 static unsigned long g_throwNoticeSeen[2048]{};
+
+// =============================================================================
+// CF throw voice — replace the local player's own grenade/boomerjar callouts
+// with the chosen kill-voice pack. Reuses the recv queue above; no new hook.
+// =============================================================================
+bool g_optCfThrowVoice = false;
+std::atomic<bool> g_cfThrowVoiceReady{false};
+static std::atomic<bool> g_cfThrowHookWanted{false};
+static DlcFx g_cfThrowFx[3]{};
+
+// All three projectile recv proxies installed means the queue can observe every
+// throwable kind, which is the requirement for the voice consumer.
+static bool CfThrowNoticeCapable() {
+	return g_throwNoticeHooksOn.load(std::memory_order_relaxed) && g_throwNoticeCfCapable;
+}
+
+static bool CfThrowVoiceRefresh() {
+	static unsigned generation = ~0u;
+	static char selected[48]{};
+	static bool prepared = false, resourceReady = false;
+	const bool feat = SkeetoFeaturesOn();
+	const bool run = g_run.load(std::memory_order_relaxed);
+	const bool inGame = g_paintInGame.load(std::memory_order_relaxed);
+	const bool loading = g_paintLoading.load(std::memory_order_relaxed);
+	const bool surv = FeedbackLocalSurvivorActive();
+	const bool wanted = g_optCfThrowVoice && feat && run && inGame && !loading && surv && g_optSfxVol > 0;
+	if (!wanted) {
+		prepared = false;
+		return false;
+	}
+	const char* id = DlcGetSoundSelected("ci");
+	if (!_stricmp(id, "follow")) id = DlcGetSelected("ci");
+	if (prepared && generation == DlcCatalogGeneration() && !_stricmp(selected, id))
+		return resourceReady;
+	g_cfThrowVoiceReady.store(false, std::memory_order_release);
+	if (!DlcEngineCatalogReady()) return false;
+	generation = DlcCatalogGeneration();
+	strncpy(selected, id, sizeof(selected) - 1);
+	selected[sizeof(selected) - 1] = 0;
+	prepared = true;
+	resourceReady = false;
+	static const char* keys[] = {"throw_molotov", "throw_pipe", "throw_vomitjar"};
+	for (int kind = 0; kind < 3; ++kind) {
+		if (!DlcResolveKillVoiceNamed("ci", keys[kind], &g_cfThrowFx[kind]))
+			return false;
+		const DlcFx& fx = g_cfThrowFx[kind];
+		for (int n = -1; n < fx.soundExtraCount; ++n) {
+			const char* path = n < 0 ? fx.sound : fx.soundExtra[n];
+			if (!path[0]) continue;
+			char resource[104]{};
+			snprintf(resource, sizeof(resource), "sound/%s", path);
+			if (!DlcGameFileExists(resource)) return false;
+		}
+	}
+	resourceReady = true;
+	return true;
+}
+
+bool CfThrowVoiceMuteWanted() {
+	return g_cfThrowVoiceReady.load(std::memory_order_acquire)
+		&& g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
+}
+
+bool CfThrowVoiceHooksWanted() {
+	return g_cfThrowHookWanted.load(std::memory_order_acquire)
+		&& g_run.load(std::memory_order_relaxed);
+}
+
+// Play one chosen throw-voice sample at the feedback volume, mirroring the old
+// EmitFeedbackSample path (KillFeedback SFX bus).
+static void CfThrowVoiceEmit(const char* relativePath) {
+	if (!SkeetoFeaturesOn() || g_optSfxVol <= 0) return;
+	const char* sample = NormSoundSample(relativePath);
+	if (!sample[0]) return;
+	EngEmitLocalSfx(sample, (float)g_optSfxVol / 100.f);
+}
 
 void ThrowNoticeHudClear() {
 	g_throwNoticeUserId = 0;
@@ -92,6 +176,17 @@ static void ThrowNoticePatch(bool wanted) {
 			skmem::NoteFault((uintptr_t)_ReturnAddress());
 	}
 	g_throwNoticeHooksOn = wanted;
+	// 旧版覆盖判断：三个投掷物类各自都要被一个已 patch 的 prop 覆盖。三个类共享
+	// 同一个 m_hThrower（定义在基类表），所以一个 prop 即可覆盖全部三个类。
+	g_throwNoticeCfCapable = wanted;
+	for (int k = 0; k < 3 && g_throwNoticeCfCapable; ++k) {
+		bool covered = false;
+		for (unsigned i = 0; i < g_throwNoticePropCount; ++i)
+			if (g_throwNoticeClasses[k] && g_throwNoticeClassProps[k]
+				&& g_throwNoticeClassProps[k] == g_throwNoticeProps[i].prop)
+				covered = true;
+		if (!covered) g_throwNoticeCfCapable = false;
+	}
 }
 
 static void ThrowNoticeConfigure(bool wanted) {
@@ -126,6 +221,7 @@ void ThrowNoticeOnClientClass(ClientClass* cc) {
 		uint8_t* prop = FindRecvProp(cc->table, "m_hThrower");
 		if (!prop)
 			continue;
+		g_throwNoticeClassProps[k] = prop;
 		unsigned n = 0;
 		for (; n < g_throwNoticePropCount; ++n)
 			if (g_throwNoticeProps[n].prop == prop)
@@ -140,10 +236,22 @@ void ThrowNoticeOnClientClass(ClientClass* cc) {
 }
 
 void ThrowNoticeHudPump() {
-	const bool wanted = g_optThrowNoticeHud && SkeetoFeaturesOn() && g_run.load(std::memory_order_relaxed)
-		&& g_paintInGame.load(std::memory_order_relaxed) && !g_paintLoading.load(std::memory_order_relaxed)
-		&& !g_hudPostMissionQuiet;
+	const bool resources = CfThrowVoiceRefresh();
+	const bool baseLive = SkeetoFeaturesOn() && g_run.load(std::memory_order_relaxed)
+		&& g_paintInGame.load(std::memory_order_relaxed) && !g_paintLoading.load(std::memory_order_relaxed);
+	const bool wanted = ((g_optThrowNoticeHud && !g_hudPostMissionQuiet) || resources) && baseLive;
 	ThrowNoticeConfigure(wanted);
+	const bool canReceive = resources && CfThrowNoticeCapable();
+	g_cfThrowHookWanted.store(canReceive, std::memory_order_release);
+	const bool soundHook = g_soundStartHooked.load(std::memory_order_acquire)
+		|| g_engineSoundInternalHooked.load(std::memory_order_acquire)
+		|| g_engineSoundHooked;
+	const bool voiceReady = canReceive && soundHook;
+	const bool previousReady = g_cfThrowVoiceReady.exchange(voiceReady, std::memory_order_acq_rel);
+	if (previousReady != voiceReady && g_menuVisible && g_menuPage == kMenuPageFeedbackPicker)
+		MenuMarkDirty();
+	g_throwNoticeWanted.store(wanted && ((g_optThrowNoticeHud && !g_hudPostMissionQuiet) || voiceReady),
+		std::memory_order_release);
 	if (!wanted)
 		return;
 	ThrowNoticeJob jobs[32];
@@ -185,10 +293,20 @@ void ThrowNoticeHudPump() {
 		const int playerIndex = job.thrower & 0xfff;
 		int team = 0;
 		PlayerInfo info{};
-		if (!player || playerIndex == EngLocal() || !EntRead(player, g_offTeam, &team) || team != 2
+		if (!player || !EntRead(player, g_offTeam, &team) || team != 2
 			|| !EngPlayerInfo(playerIndex, &info) || info.userid <= 0)
 			continue;
 		g_throwNoticeSeen[job.index] = handle;
+		if (playerIndex == EngLocal()) {
+			if (CfThrowVoiceMuteWanted()) {
+				char sample[96]{};
+				if (DlcPickSound(&g_cfThrowFx[kind - 1], sample, sizeof(sample)))
+					CfThrowVoiceEmit(sample);
+			}
+			continue;
+		}
+		if (!g_optThrowNoticeHud || g_hudPostMissionQuiet)
+			continue;
 		g_throwNoticeUserId = info.userid;
 		g_throwNoticeKind = kind;
 		g_throwNoticeUntil = now + 5000u;

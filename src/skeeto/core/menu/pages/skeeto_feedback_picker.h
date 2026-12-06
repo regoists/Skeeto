@@ -11,6 +11,7 @@
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "platform/skeeto_style.h"
+#include "clientux/combat/skeeto_throw_notice.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
 
 // 四个角色：CI 图标 / CI 配音 / SI 图标 / SI 配音。
@@ -94,6 +95,8 @@ bool FeedbackPickerPaint(Line line, Rule rule, Footer footer, Pages pages,
 	swprintf_s(label, UiText(UiId::FeedbackPickerSwitches, L"I 图标：%s    O 音效：%s"),
 		g_optIcon ? UiText(UiId::Text_10ffed01, L"【开】") : UiText(UiId::Text_d50b7932, L"【关】"),
 		g_optSound ? UiText(UiId::Text_10ffed01, L"【开】") : UiText(UiId::Text_d50b7932, L"【关】"));
+	line(y, text, label); y += height;
+	swprintf_s(label, UiText(UiId::FeedbackPickerThrows, L"T 投掷喊话：%s"), g_optCfThrowVoice ? (g_cfThrowVoiceReady.load(std::memory_order_relaxed) ? UiText(UiId::Text_10ffed01, L"【开】") : UiText(UiId::FeedbackPickerMissingThrows, L"未就绪")) : UiText(UiId::Text_d50b7932, L"【关】"));
 	line(y, text, label); y += height;
 	swprintf_s(label, UiText(UiId::FeedbackPickerVolume, L"音量：%d%%  - / + 调节"), g_optSfxVol);
 	line(y, adjust, label); y += height;

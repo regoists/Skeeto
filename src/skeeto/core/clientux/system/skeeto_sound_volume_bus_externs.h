@@ -25,6 +25,8 @@ extern std::atomic_bool g_run;
 extern std::atomic_bool g_paintConnected;
 extern std::atomic_bool g_soundStartHooked;
 extern std::atomic_bool g_engineSoundInternalHooked;
+// Conservative engine EmitSound VMT fallback (non-atomic, Paint thread only).
+extern bool g_engineSoundHooked;
 extern DWORD g_paintTid;
 extern std::atomic<DWORD> g_menuBracketPendingAt;
 
