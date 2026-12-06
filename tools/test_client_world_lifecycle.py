@@ -78,6 +78,8 @@ if __name__ == "__main__":
     ))
     paint = block(src, r"^static void __fastcall Hooked_EnginePaint\(")
     assert paint.index("PumpClientWorldExit(") < paint.index("PumpGameThreadMapEnterReset();") < paint.index("CampaignOutlinePump();")
+    assert paint.index("PumpGameThreadMapEnterReset();") < paint.index("SiHealthHitArmTick(") < paint.index("CampaignOutlinePump();")
+    assert "g_hitDetectEnableAt" not in src, "the HP module owns hit arming and its deadline"
     assert paint.index("FastLoadGamePump();") < paint.index("ClientUxApplyMapStableCvars();")
     assert "if (playableWorld && !g_mapEnterGameThreadResetPending.load" in paint
     nav = locate("skeeto_navigation.cpp").read_text(encoding="utf-8-sig")

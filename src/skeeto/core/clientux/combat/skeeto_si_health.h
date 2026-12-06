@@ -15,6 +15,7 @@ bool SiHealthHookRecvTable(RecvTable* table, const char* className);
 
 void SiHealthSampleMeleeWindow();
 void SiHealthResetCombatCache();
+void SiHealthHitArmTick(bool playable);
 void SiHealthCheckpointDmgPaintPump();
 void SiHealthInfectedHpPaint();
 void SiHealthOnHpLifeEvent(void* ev, bool spawn);

@@ -292,6 +292,7 @@
     <ClCompile Include="core\hud\world\skeeto_tank_rock_path.cpp" />
     <ClCompile Include="core\settings\skeeto_tank_rock_path_settings.cpp" />
     <ClCompile Include="core\bus\helpers\skeeto_owned_cvar.cpp" />
+    <ClCompile Include="core\hud\satellite\skeeto_stock_hud_avatar.cpp" />
     <!-- skeeto-core-clcompile:end -->
     <Resource Include="$(IntDir)skeeto_resources.res" />
     <MenuSource Include="core\shared\skeeto_ui_en.inc;core\*.h;core\*.inc;core\menu\shell\*.h;core\menu\shell\*.inc;core\menu\pages\*.h;core\menu\pages\*.inl;core\hud\team\*.h;core\hud\world\*.h;core\hud\ammo\*.h;core\hud\satellite\*.h;core\clientux\combat\*.h;core\clientux\scan\*.h;core\clientux\listen\*.h;core\clientux\system\*.h;core\view\*.h;core\killfeed\*.h;core\killfeed\*.inl;core\tab\*.h;core\nativeui\*.h;core\ui_main\*.h;core\ui_esc\*.h;core\navigation\*.h;core\bus\*.h;core\bus\helpers\*.h;core\bus\commands\*.h;core\bus\skeeto_proxy.cpp;core\bus\skeeto_client_runtime.cpp"

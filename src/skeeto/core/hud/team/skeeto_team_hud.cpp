@@ -4,6 +4,8 @@
 #include "shared/skeeto_ui_text.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "settings/skeeto_cap_hud_settings.h"
+#include "settings/skeeto_hud_gate_settings.h"
+#include "tab/skeeto_tab_avatar.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "platform/skeeto_elim_persist.h"
 #include "platform/skeeto_style.h"
@@ -1052,8 +1054,16 @@ void TeamHudDrawWepIconLetterbox(int x, int y, int w, int h, int kind, const cha
 
 	const wchar_t* lab = TeamHudWepLabel(kind);
 	if (!lab || !lab[0] || !g_teamFontSm) return;
-	SurfColor(20, 24, 32, (g_teamHudIconAlpha * 180) / 255);
-	SurfFill(x, y, x + w, y + h);
+	SurfTextAt(g_teamFontSm, x + 2, y + (h > 16 ? 4 : 1), RGB(230, 230, 220), lab);
+}
+
+static void TeamHudDrawIconFallback(int x, int y, int w, int h, int kind) {
+	const wchar_t* lab = TeamHudWepLabel(kind);
+	if (!lab || !lab[0] || !g_teamFontSm) return;
+	if (TeamHudIsKit(kind) || TeamHudIsPills(kind) || kind == TW_Carry) {
+		SurfColor(20, 24, 32, 180);
+		SurfFill(x, y, x + w, y + h);
+	}
 	SurfTextAt(g_teamFontSm, x + 2, y + (h > 16 ? 4 : 1), RGB(230, 230, 220), lab);
 }
 
@@ -1071,11 +1081,7 @@ void TeamHudDrawIconEx(int x, int y, int w, int h, int kind, const char* meleeSt
 				TeamHudBlitIconContain(x, y, w, h, id, 0.f, 0.f, 1.f, 1.f, (float)tw / (float)th);
 			return;
 		}
-		const wchar_t* lab = TeamHudWepLabel(kind);
-		if (!lab || !lab[0] || !g_teamFontSm) return;
-		SurfColor(20, 24, 32, 180);
-		SurfFill(x, y, x + w, y + h);
-		SurfTextAt(g_teamFontSm, x + 2, y + (h > 16 ? 4 : 1), RGB(230, 230, 220), lab);
+		TeamHudDrawIconFallback(x, y, w, h, kind);
 		return;
 	}
 
@@ -1110,11 +1116,7 @@ void TeamHudDrawIconEx(int x, int y, int w, int h, int kind, const char* meleeSt
 		return;
 	if (kind == TW_Melee) return;
 
-	const wchar_t* lab = TeamHudWepLabel(kind);
-	if (!lab || !lab[0] || !g_teamFontSm) return;
-	SurfColor(20, 24, 32, 180);
-	SurfFill(x, y, x + w, y + h);
-	SurfTextAt(g_teamFontSm, x + 2, y + (h > 16 ? 4 : 1), RGB(230, 230, 220), lab);
+	TeamHudDrawIconFallback(x, y, w, h, kind);
 }
 
 void TeamHudDrawIcon(int x, int y, int w, int h, int kind, const char* meleeStem) {
@@ -1204,6 +1206,14 @@ int TeamHudFaceFromProp(int prop, bool l4d1Slots) {
 	return kL4d1ToSlot[prop];
 }
 
+
+int TeamHudBindPlayerFace(uint32_t steamAccount, int ch, bool incap) {
+	if (g_optHudSteamAvatars && steamAccount) {
+		const int tex = TabAvatarTex(steamAccount);
+		if (tex >= 0) return tex;
+	}
+	return TeamHudBindFace(ch, incap);
+}
 
 int TeamHudBindFace(int ch, bool incap) {
 	int id = SurfHudMat(TeamHudFaceMat(ch, incap));
@@ -2029,6 +2039,8 @@ void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLoc
 		TeamHudReadWepsCached(e, entIdx, &s);
 	const PlayerInfo* cachedPi = TeamHudPlayerInfoCached(entIdx);
 	TeamHudApplyName(s, entIdx, showIdleOwner);
+	if (g_optHudSteamAvatars && cachedPi)
+		s.steamAccount = TabAvatarPlayerAccount(*cachedPi);
 	if (s.userid <= 0 && !cachedPi) {
 		PlayerInfo pi{};
 		if (EngPlayerInfo(entIdx, &pi) && pi.userid > 0)
@@ -2038,6 +2050,23 @@ void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLoc
 		TeamHudFillTag(s.capAtk, &s.capAtkUserId, s.capAtkName, 24);
 	if (s.revive >= 0.f && s.reviveBy > 0)
 		TeamHudFillTag(s.reviveBy, &s.reviveByUserId, s.reviveByName, 24);
+}
+
+bool TeamHudSteamAvatarsWanted() {
+	return g_optHudSteamAvatars && !HudCustomHidden() && !IdleSwapHudQuietActive()
+		&& (HudWantsDraw(g_optTeamHud, 15) || HudWantsDraw(g_optCustomDirectorHud, 17)
+			|| HudWantsDraw(g_capHudSettings.enabled, 23));
+}
+
+int TeamHudSteamAvatarAccounts(uint32_t* accounts, int capacity) {
+	int count = 0;
+	const auto collect = [&](const TeamHudSlot& slot) {
+		if (slot.present && slot.steamAccount && count < capacity)
+			accounts[count++] = slot.steamAccount;
+	};
+	collect(g_teamHudLocal);
+	for (const auto& slot : g_teamHudSlots) collect(slot);
+	return count;
 }
 
 void TeamHudGather() {
@@ -2392,7 +2421,7 @@ void TeamWorldHudPaint() {
 void TeamHudPaintFaceAt(const TeamHudSlot& s, int layoutSlot, int fx, int fy, int face, bool empty) {
 	(void)layoutSlot;
 	const int faceCh = empty ? 0 : ((s.character >= 0 && s.character < 8) ? s.character : 0);
-	const int idFace = TeamHudBindFace(faceCh, s.incap && !empty);
+	const int idFace = TeamHudBindPlayerFace(empty ? 0 : s.steamAccount, faceCh, s.incap && !empty);
 	if (idFace >= 0) {
 		if (empty)
 			SurfColor(255, 255, 255, 70);
@@ -3093,14 +3122,17 @@ void* EntFromHandleStrict(int h) {
 	// When the native slot is not proven, the same IHandleEntity accessor
 	// used to prove it can still attest the full current handle.
 	void* candidate = EntGet(idx);
-	if (!candidate || !EntReadable(candidate)) return nullptr;
+	return EntGetRefHandle(candidate) == h ? candidate : nullptr;
+}
+
+int EntGetRefHandle(void* candidate) {
+	if (!candidate || !EntReadable(candidate)) return 0;
 	using GetRef = const unsigned long*(__thiscall*)(void*);
 	auto getRef = reinterpret_cast<GetRef>(VGet(candidate, 2));
-	if (!getRef || !IsExec(reinterpret_cast<void*>(getRef))) return nullptr;
+	if (!getRef || !IsExec(reinterpret_cast<void*>(getRef))) return 0;
 	const unsigned long* ph = getRef(candidate);
-	unsigned long actual = 0;
-	return ph && EntRead(ph, 0, &actual) && actual == static_cast<unsigned long>(h)
-		? candidate : nullptr;
+	int handle = 0;
+	return ph && EntRead(ph, 0, &handle) && handle != -1 ? handle : 0;
 }
 
 int EntIndexFromHandle(int h) {

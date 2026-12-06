@@ -74,7 +74,7 @@ int main(){
  MenuProcessKey(0);assert(g_menuPage==kMenuPageSearch&&!wcscmp(g_menuSearch.query,L"viewmodel 镜像"));
  // Reordered feedback rows still use their visible digits when located from search.
  Select(Find(L"命中头部反馈",kMenuPageHitFeedback));
- assert(g_menuPage==kMenuPageHitFeedback&&g_menuSub==1&&actions==0&&wcsstr(MenuDiscoveryHeading(L"title"),L"[7]"));
+ assert(g_menuPage==kMenuPageHitFeedback&&g_menuSub==1&&actions==0&&wcsstr(MenuDiscoveryHeading(L"title"),L"[8]"));
  MenuProcessKey(0);
  Select(Find(L"反馈音量",kMenuPageHitFeedback));
  assert(g_menuPage==kMenuPageHitFeedback&&g_menuSub==0&&actions==0&&wcsstr(MenuDiscoveryHeading(L"title"),L"[3]"));
@@ -87,6 +87,12 @@ int main(){
  MenuProcessKey(0);assert(g_menuPage==kMenuPageSearch);
  Select(Find(L"CF 生化 / 挑战反馈",kMenuPageCfFeedback));
  assert(g_menuPage==kMenuPageCfFeedback&&g_menuSub==0&&actions==0);
+ MenuProcessKey(0);assert(g_menuPage==kMenuPageSearch);
+ Select(Find(L"HUD 优先显示 Steam 头像",kMenuPageHudSteamAvatars));
+ assert(g_menuPage==kMenuPageHudSteamAvatars&&g_menuSub==0&&actions==0);
+ MenuProcessKey(0);assert(g_menuPage==kMenuPageSearch);
+ Select(Find(L"原版生还者血条优先显示 Steam 头像",kMenuPageHudSteamAvatars));
+ assert(g_menuPage==kMenuPageHudSteamAvatars&&g_menuSub==0&&actions==0&&wcsstr(MenuDiscoveryHeading(L"title"),L"[2]"));
  MenuProcessKey(0);assert(g_menuPage==kMenuPageSearch);
  // The TAB style descriptor is a passive page jump with a normal search return.
  Select(Find(L"面板样式",kMenuPageTabBoardStyle));

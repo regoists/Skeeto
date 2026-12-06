@@ -60,6 +60,23 @@ struct HpAimCache {
 static void OnSiHealthDecreased(void* ent, int objectId, int oldHp, int newHp, bool gun, HpAimCache& aim);
 
 static DWORD g_hitDetectEnableAt = 0;
+std::atomic_bool g_hitDetectArmed{false};
+
+void SiHealthHitArmTick(bool playable) {
+	if (!playable) {
+		if (g_hitDetectEnableAt || g_hitDetectArmed.load(std::memory_order_relaxed)) {
+			g_hitDetectEnableAt = 0;
+			g_hitDetectArmed.store(false, std::memory_order_relaxed);
+		}
+		return;
+	}
+	if (!g_hitDetectEnableAt || !SkeetoFeaturesOn()
+		|| (LONG)(GetTickCount() - g_hitDetectEnableAt) < 0)
+		return;
+	g_hitDetectEnableAt = 0;
+	g_hitDetectArmed.store(true, std::memory_order_relaxed);
+	Log("recv-hit ARMED");
+}
 
 void SiHealthProxyResolveBegin() {
 	g_healthProxyHooks = 0;

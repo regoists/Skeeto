@@ -1,6 +1,6 @@
 #pragma once
 
-// CF 动态准星独立页面：沿用旧 2.2.23-1 的独立入口与完整页面（9+2 项）。
+// CF 动态准星独立页面：沿用旧 2.2.23-1 的独立入口与完整页面（9+3 项）。
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "shared/skeeto_ui_text.h"
@@ -32,17 +32,17 @@ struct CfXhairMenuItem {
 };
 static constexpr CfXhairMenuItem kCfXhairMenuItems[] = {
 	{UiId::CfXhairToggle,    L"[1] CF 动态准星 %s",        CfXhairMenuAction::Toggle},
-	{UiId::CfXhairStyle,     L"[2] 准星样式【%s】",         CfXhairMenuAction::Style},
-	{UiId::CfXhairColor,     L"[3] 颜色【%s】",            CfXhairMenuAction::Color},
-	{UiId::CfXhairSize,      L"[4] 大小【%d%%】",          CfXhairMenuAction::Size},
-	{UiId::CfXhairGap,       L"[5] 基础间隙【%d】",         CfXhairMenuAction::Gap},
-	{UiId::CfXhairShotgunGap,L"[6] 霰弹枪额外间隙【%d】",   CfXhairMenuAction::ShotgunGap},
-	{UiId::CfXhairShotgunRing,L"[7] 霰弹圆形准星大小【%d%%】", CfXhairMenuAction::ShotgunRing},
-	{UiId::CfXhairLength,    L"[7] 十字长度【%d】",         CfXhairMenuAction::Length},
-	{UiId::CfXhairThick,     L"[8] 十字粗细【%d】",         CfXhairMenuAction::Thick},
-	{UiId::CfXhairHitArt,    L"[9] CF 原版命中贴图 %s",    CfXhairMenuAction::HitArt},
-	{UiId::CfXhairHitTime,   L"[1] 命中变红保持【%d 毫秒】", CfXhairMenuAction::HitTime},
-	{UiId::CfXhairReset,     L"[2] 重置 CF 动态准星参数",   CfXhairMenuAction::Reset},
+	{UiId::CfXhairHitArt,    L"[2] CF 原版命中贴图 %s",    CfXhairMenuAction::HitArt},
+	{UiId::CfXhairStyle,     L"[3] 准星样式【%s】",         CfXhairMenuAction::Style},
+	{UiId::CfXhairColor,     L"[4] 颜色【%s】",            CfXhairMenuAction::Color},
+	{UiId::CfXhairSize,      L"[5] 大小【%d%%】",          CfXhairMenuAction::Size},
+	{UiId::CfXhairGap,       L"[6] 基础间隙【%d】",         CfXhairMenuAction::Gap},
+	{UiId::CfXhairShotgunGap,L"[7] 霰弹枪额外间隙【%d】",   CfXhairMenuAction::ShotgunGap},
+	{UiId::CfXhairShotgunRing,L"[8] 霰弹圆形准星大小【%d%%】", CfXhairMenuAction::ShotgunRing},
+	{UiId::CfXhairLength,    L"[9] 十字长度【%d】",         CfXhairMenuAction::Length},
+	{UiId::CfXhairThick,     L"[1] 十字粗细【%d】",         CfXhairMenuAction::Thick},
+	{UiId::CfXhairHitTime,   L"[2] 命中变红保持【%d 毫秒】", CfXhairMenuAction::HitTime},
+	{UiId::CfXhairReset,     L"[3] 重置 CF 动态准星参数",   CfXhairMenuAction::Reset},
 };
 static_assert(_countof(kCfXhairMenuItems) == 12, "CF xhair menu must keep 9+3 layout");
 

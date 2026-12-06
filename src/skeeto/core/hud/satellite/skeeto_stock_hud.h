@@ -26,6 +26,8 @@ void HudHideToggle(HudHidePart part);
 void HudHideToggleScript();
 void HudHideTick();
 void HudHideInvalidate();
+bool StockHudSteamAvatarBeforePaint(bool gamePanels);
+void StockHudSteamAvatarAfterPaint();
 
 struct StockHudDiagnostics {
 	int team, weapon, pickup, script, progress, tips;

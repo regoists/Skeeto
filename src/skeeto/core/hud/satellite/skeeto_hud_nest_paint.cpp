@@ -274,7 +274,9 @@ void DirectorHudPaint() {
 		}
 		const int fx = cx + (colW - face) / 2;
 		const int fy = barY + barH + HudScalePx(8, sc);
-		const int idFace = TeamHudBindFace(sp && sp->present ? sp->character : c, sp && sp->present && sp->incap);
+		const bool present = sp && sp->present;
+		const int idFace = TeamHudBindPlayerFace(present ? sp->steamAccount : 0,
+			present ? sp->character : c, present && sp->incap);
 		if (idFace >= 0) {
 			SurfColor(255, 255, 255, sp && sp->present ? 255 : 90);
 			SurfDrawTextured(fx, fy, fx + face, fy + face, idFace);

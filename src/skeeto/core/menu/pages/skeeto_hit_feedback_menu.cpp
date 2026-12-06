@@ -72,6 +72,9 @@ bool HitFeedbackMenuKey(int digit) {
 		g_optSound = !g_optSound;
 		Log("menu: sound=%d", g_optSound ? 1 : 0);
 		break;
+	case HitFeedbackMenuAction::ToggleInterruptSound:
+		g_optFeedbackInterruptSound = !g_optFeedbackInterruptSound;
+		break;
 	case HitFeedbackMenuAction::ToggleIcon:
 		g_optIcon = !g_optIcon;
 		if (g_optIcon) HitFeedbackMenuPrecache("menu-icon");
@@ -109,7 +112,7 @@ bool HitFeedbackMenuAdjust(int dir) {
 		DlcSetStyleLimit(MenuCycleValue(kDlcStyleLimits, DlcStyleLimit(), dir));
 		break;
 	case HitFeedbackMenuAction::CycleParticleManifestLimit:
-		g_skeetoParticleManifestLimit = MenuCycleValue({16, 32, 48}, g_skeetoParticleManifestLimit, dir);
+		g_skeetoParticleManifestLimit = MenuCycleValue(kSkeetoParticleManifestLimits, g_skeetoParticleManifestLimit, dir);
 		break;
 	case HitFeedbackMenuAction::CycleHitMode:
 		g_optHitMode = (g_optHitMode + dir + 3) % 3;

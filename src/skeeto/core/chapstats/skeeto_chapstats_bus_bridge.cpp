@@ -62,9 +62,11 @@ bool ChapStatsGameUiVisible() {
 	return g_paintGameUiVisible.load(std::memory_order_relaxed);
 }
 
-void ChapStatsAvatarPrefetch() {
-	if (!TabAvatarPrefetch(TabBoardEnabled() || g_chapStatsSettings.enabled, TabAvatarBoardAccounts)) return;
-	if (g_chapStatsSettings.enabled) ChapStatsPrefetchFaces();
+void ChapStatsAvatarPrefetch(bool customHud, bool stockHud) {
+	const auto hudAccounts = customHud && TeamHudSteamAvatarsWanted() ? TeamHudSteamAvatarAccounts : nullptr;
+	if (!TabAvatarPrefetch(customHud && (TabBoardEnabled() || g_chapStatsSettings.enabled),
+		TabAvatarBoardAccounts, hudAccounts, stockHud)) return;
+	if (customHud && g_chapStatsSettings.enabled) ChapStatsPrefetchFaces();
 }
 
 static ChapStatsScoreParts ChapStatsScoreOf(const ChapStatsRec& r) {

@@ -34,6 +34,12 @@ static constexpr DWORD kTabAvRefreshMs = 2000u; // re-check Medium after Ready
 static TabAvatar g_tbAv[kTabAvMax];
 static unsigned char g_tbAvRgba[kTabAvMax][kTabAvPx * kTabAvPx * 4];
 static int g_tbSteamUniverse = 0;
+static constexpr int kTabAvatarLiveSlots = 32;
+struct StockAvatarPlayer {
+	int handle;
+	uint32_t account;
+};
+static StockAvatarPlayer g_tbStockPlayers[kTabAvatarLiveSlots + 1]{};
 
 using TabSteamFriendsFn = void*(__cdecl*)();
 using TabSteamUtilsFn = void*(__cdecl*)();
@@ -155,9 +161,16 @@ static int TabAvatarFetchOne(void* fr, void* ut, uint32_t acct, int uni,
 	}
 }
 
-// Collect live human friendsIDs, then Steam-poll a fair subset. Do not refresh
-// lastUse on already-ready rows — that starved late joiners under LRU eviction.
-static void TabAvatarFetch(int maxWork, TabAvatarAccountSource boardAccounts) {
+uint32_t TabAvatarPlayerAccount(const PlayerInfo& info) {
+	if (PlayerInfoIsBot(info)) return 0;
+	uint32_t account = 0;
+	memcpy(&account, info.pad1 + 36, sizeof(account));
+	return account;
+}
+
+// Collect current human accounts, then Steam-poll a fair subset.
+static void TabAvatarFetch(int maxWork, bool boardEnabled,
+	TabAvatarAccountSource boardAccounts, TabAvatarAccountSource hudAccounts, bool stockHud) {
 	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
 	if (maxWork < 1) maxWork = 1;
 	if (!TabSteamBind()) return;
@@ -173,22 +186,31 @@ static void TabAvatarFetch(int maxWork, TabAvatarAccountSource boardAccounts) {
 	const DWORD now = GetTickCount();
 	const int uni = TabSteamUniverse(ut);
 
-	uint32_t accts[48]{};
+	uint32_t accts[kTabAvMax]{};
 	int n = 0;
 	auto push = [&](uint32_t acct) {
 		if (!acct || n >= (int)_countof(accts)) return;
 		for (int i = 0; i < n; ++i) if (accts[i] == acct) return;
 		accts[n++] = acct;
 	};
-	uint32_t board[32];
-	const int boardCount = boardAccounts(board, _countof(board));
-	for (int i = 0; i < boardCount; ++i) push(board[i]);
-	for (int i = 1; i <= 32; ++i) {
-		PlayerInfo pi{};
-		if (!EngPlayerInfo(i, &pi) || PlayerInfoIsBot(pi)) continue;
-		uint32_t acct = 0;
-		memcpy(&acct, pi.pad1 + 36, sizeof(acct));
-		push(acct);
+	const auto collect = [&](TabAvatarAccountSource source) {
+		if (!source) return;
+		uint32_t accounts[32];
+		const int count = source(accounts, _countof(accounts));
+		for (int i = 0; i < count; ++i) push(accounts[i]);
+	};
+	collect(hudAccounts);
+	if (boardEnabled) collect(boardAccounts);
+	if (boardEnabled || stockHud) {
+		for (int i = 1; i <= kTabAvatarLiveSlots; ++i) {
+			PlayerInfo pi{};
+			const uint32_t account = EngPlayerInfo(i, &pi) ? TabAvatarPlayerAccount(pi) : 0;
+			if (stockHud) {
+				const int handle = account && pi.userid > 0 ? EntGetRefHandle(EntGet(i)) : 0;
+				g_tbStockPlayers[i] = (handle & 0xfff) == i ? StockAvatarPlayer{handle, account} : StockAvatarPlayer{};
+			}
+			if (boardEnabled || g_tbStockPlayers[i].account) push(account);
+		}
 	}
 	if (n <= 0) return;
 
@@ -262,22 +284,34 @@ void TabAvatarUploadTick(int budget) {
 	}
 }
 
-// Ready or Rgba-with-old-tex: keep showing Steam. Never flash back to s_panel
-// once a Steam texture has been uploaded. Pending (no tex yet) returns -1 → face.
+// A texture can be reused for another account. Until this account has a
+// successful upload in the current UI epoch, use its character portrait.
 int TabAvatarTex(uint32_t acct) {
 	const TabAvatar* a = TabAvatarFind(acct);
-	if (!a || a->texPlus1 <= 0) return -1;
+	if (!a || a->texPlus1 <= 0 || a->epoch != SurfUiFontEpoch()) return -1;
 	if (a->state == kTabAvReady || a->state == kTabAvRgba) return a->texPlus1 - 1;
 	return -1;
 }
 
-bool TabAvatarPrefetch(bool enabled, TabAvatarAccountSource boardAccounts) {
-	if (!enabled) return false;
+bool TabAvatarPrefetch(bool boardEnabled, TabAvatarAccountSource boardAccounts,
+	TabAvatarAccountSource hudAccounts, bool stockHud) {
+	if (!boardEnabled && !hudAccounts && !stockHud) return false;
 	static DWORD lastPoll = 0;
 	const DWORD now = GetTickCount();
 	if (lastPoll && (LONG)(now - lastPoll) < (LONG)kTabAvTickMs) return false;
 	lastPoll = now;
-	TabAvatarFetch(6, boardAccounts);
+	TabAvatarFetch(6, boardEnabled, boardAccounts, hudAccounts, stockHud);
 	TabAvatarUploadTick(2);
 	return true;
+}
+
+int TabAvatarStockPlayerTex(int playerIndex) {
+	if (playerIndex < 1 || playerIndex > kTabAvatarLiveSlots) return -1;
+	const auto& player = g_tbStockPlayers[playerIndex];
+	const int tex = TabAvatarTex(player.account);
+	return tex >= 0 && EntFromHandleStrict(player.handle) ? tex : -1;
+}
+
+void TabAvatarClearStockPlayers() {
+	memset(g_tbStockPlayers, 0, sizeof(g_tbStockPlayers));
 }

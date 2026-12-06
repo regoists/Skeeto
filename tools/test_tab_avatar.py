@@ -21,25 +21,40 @@ static DWORD clockAt = 1000;
 
 void* g_engine = reinterpret_cast<void*>(1);
 void* g_surf = reinterpret_cast<void*>(1);
-static int requests = 0, uploads = 0, textureIds = 0, boardReads = 0, epoch = 1;
+static int requests = 0, uploads = 0, textureIds = 0, boardReads = 0, playerReads = 0, epoch = 1;
 static bool pending = true, loading = false, inGame = true;
 static int currentImage = 91;
 static int boardCount = 1;
+static uint32_t hudAccount = 0;
+static int liveHandle = 0x3001;
+static bool liveBot = false;
 
 bool EngInGame() { return inGame; }
 bool EngDrawingLoading() { return loading; }
 bool EngPlayerInfo(int slot, PlayerInfo* info) {
+    ++playerReads;
     if (slot != 1) return false;
     uint32_t account = 77;
     memcpy(info->pad1 + 36, &account, sizeof(account));
+    info->userid = 12;
+    info->pad1[72] = liveBot ? 1 : 0;
     return true;
 }
+void* EntGet(int slot) { return slot == 1 ? reinterpret_cast<void*>(1) : nullptr; }
+int EntGetRefHandle(void* entity) { return entity ? liveHandle : 0; }
+void* EntFromHandleStrict(int handle) { return handle == liveHandle ? EntGet(1) : nullptr; }
 
 static int BoardAccounts(uint32_t* accounts, int capacity) {
     ++boardReads;
     assert(capacity >= boardCount);
     for (int i = 0; i < boardCount; ++i) accounts[i] = static_cast<uint32_t>(77 + i);
     return boardCount;
+}
+
+static int HudAccounts(uint32_t* accounts, int capacity) {
+    assert(capacity >= 1);
+    accounts[0] = hudAccount;
+    return 1;
 }
 
 static void* SteamInterface() { return reinterpret_cast<void*>(1); }
@@ -91,6 +106,7 @@ int main() {
     assert(uploads == 1 && requests == 3);
     loading = true;
     ++epoch;
+    assert(TabAvatarTex(77) == -1);
     TabAvatarUploadTick(2);
     assert(uploads == 1);
     loading = false;
@@ -109,7 +125,53 @@ int main() {
     assert(TabAvatarPrefetch(true, BoardAccounts));
     assert(requests == beforeRequests + 6 && uploads == beforeUploads + 2);
     assert(TabAvatarTex(77) == 0);
-    puts("PASS avatar poll cadence, deduplication, delayed images, budgets and Surface epoch reupload");
+    // A recycled texture must not show the previous player's pixels while
+    // a newly joined player's own RGBA is waiting for the upload budget.
+    g_tbAv[0] = {};
+    g_tbAv[0].acct = 999;
+    g_tbAv[0].texPlus1 = 1;
+    g_tbAv[0].state = kTabAvRgba;
+    assert(TabAvatarTex(999) == -1);
+
+    PlayerInfo player{};
+    const uint32_t lateAccount = 241;
+    memcpy(player.pad1 + 36, &lateAccount, sizeof(lateAccount));
+    assert(TabAvatarPlayerAccount(player) == lateAccount);
+    player.pad1[72] = 1;
+    assert(TabAvatarPlayerAccount(player) == 0);
+
+    const int previousBoardReads = boardReads, previousPlayerReads = playerReads;
+    hudAccount = lateAccount;
+    pending = true;
+    clockAt += 100;
+    assert(TabAvatarPrefetch(false, BoardAccounts, HudAccounts));
+    assert(TabAvatarTex(hudAccount) == -1);
+    pending = false;
+    for (int i = 0; i < 3 && TabAvatarTex(hudAccount) < 0; ++i) {
+        clockAt += 100;
+        assert(TabAvatarPrefetch(false, BoardAccounts, HudAccounts));
+    }
+    assert(TabAvatarTex(hudAccount) >= 0);
+    assert(boardReads == previousBoardReads && playerReads == previousPlayerReads);
+
+    clockAt += 100;
+    assert(TabAvatarPrefetch(false, BoardAccounts, nullptr, true));
+    assert(TabAvatarStockPlayerTex(1) == TabAvatarTex(77) && TabAvatarStockPlayerTex(1) >= 0);
+    assert(TabAvatarStockPlayerTex(0) == -1 && TabAvatarStockPlayerTex(33) == -1);
+    liveHandle = 0x4001;
+    assert(TabAvatarStockPlayerTex(1) == -1);
+    liveBot = true;
+    clockAt += 100;
+    assert(TabAvatarPrefetch(false, BoardAccounts, nullptr, true));
+    assert(TabAvatarStockPlayerTex(1) == -1);
+    liveBot = false;
+    clockAt += 100;
+    assert(TabAvatarPrefetch(false, BoardAccounts, nullptr, true));
+    assert(TabAvatarStockPlayerTex(1) >= 0);
+    TabAvatarClearStockPlayers();
+    assert(TabAvatarStockPlayerTex(1) == -1);
+    assert(boardReads == previousBoardReads);
+    puts("PASS avatar budgets, texture reuse, UI epoch, late joins and native HUD slot identity");
 }
 """
 

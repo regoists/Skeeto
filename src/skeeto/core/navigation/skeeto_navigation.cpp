@@ -214,7 +214,7 @@ static void UpdateExtras(const minimap::View& v,unsigned now){
     else{itemCursor=0;if(itemSnapshot.count){itemSnapshot.count=0;++overlaySerial;}}
 }
 
-// Minimap chip: only abnormal states; routine route and count readouts stay off the disc.
+// Minimap status: show only abnormal states.
 static unsigned noticeColor=minimap::Amber;
 static const WCHAR* MapNotice(){
     noticeColor=minimap::Amber;
@@ -361,7 +361,6 @@ static void Draw(bool showMap,bool showWorld){performance::Measure timing(paintC
             minimap::FitText(noticeText,64,notice,limit,targetFont);noticeWidth=SurfTextWFont(font,noticeText);}
         if(noticeWidth>0){
             const int tx=x+(size-noticeWidth)/2,ty=y+size-targetFont-size/(settings.shape?24:9);
-            Rect(tx-5,ty-2,noticeWidth+10,targetFont+4,9,17,23,104);
             Text(tx,ty,noticeText,noticeColor);
         }
     }

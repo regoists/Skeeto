@@ -487,6 +487,9 @@ void MenuPaintEngine() {
 		case kMenuPageCustomHudHub:
 			CustomHudHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, onoff, col);
 			break;
+		case kMenuPageHudSteamAvatars:
+			HudSteamAvatarMenuPaint(line, rule, footerNav, cTitle, cMuted, onoff, col);
+			break;
 		case kMenuPageSiWarningHud:
 			SiWarningHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 			break;

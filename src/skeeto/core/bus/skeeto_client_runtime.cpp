@@ -349,8 +349,6 @@ DWORD g_localAirHitAt[65]{}; // local hit while Hunter was in its airborne attac
 #include "clientux/system/skeeto_game_events_bus_externs.h"
 // Checkpoint kill ledger: [0]=CI [1..6]=SI [7]=Witch [8]=Tank (Danyria/community).
 int g_hitDetectLogLeft = 80;
-static DWORD g_hitDetectEnableAt = 0;
-std::atomic_bool g_hitDetectArmed{false};
 
 static FILE* g_log = nullptr;
 HMODULE g_self = nullptr;
@@ -3252,6 +3250,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		&& g_engine && EngInGame() && !EngDrawingLoading() && !EngGameUiVisible();
 	if (suppressStockTeamDuringIdleSwap)
 		originalPaintMode &= ~(kPaintUiPanels | kPaintInGamePanels);
+	const bool stockHudAvatars = StockHudSteamAvatarBeforePaint((originalPaintMode & kPaintInGamePanels) != 0);
 	// Never mask the engine's entire HUD on chapter boundaries.
 	// Submit Skeeto rects queued before the engine paint, then drop the color
 	// cache: EngineVGui::Paint replaces the surface color.
@@ -3263,6 +3262,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	renderProbe.OrigBegin();
 	if (g_origEnginePaint)
 		g_origEnginePaint(ecx, edx, originalPaintMode);
+	if (stockHudAvatars) StockHudSteamAvatarAfterPaint();
 	renderProbe.OrigEnd();
 	SurfDrawColorInvalidate();
 	surfDrawing.active = true;
@@ -3274,10 +3274,12 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	CrashMark(kBcPaint);
 	PaintCacheLocalPawn();
 	const bool playableWorld = g_paintInGame.load(std::memory_order_relaxed);
+	const bool loadingWorld = g_paintLoading.load(std::memory_order_relaxed);
 	PumpClientWorldExit(g_paintConnected.load(std::memory_order_relaxed), playableWorld,
-		g_paintLoading.load(std::memory_order_relaxed));
+		loadingWorld);
 	// Retire the old generation before any module samples the new world.
 	PumpGameThreadMapEnterReset();
+	SiHealthHitArmTick(playableWorld && !loadingWorld);
 	PumpBoundaryOverlayClear();
 	CampaignOutlinePump(); // Native state owner: also release on UI-only/loading Paint.
 	InteractScanPump();
@@ -3566,8 +3568,8 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		// Text-only and unrelated HUD modules must not inherit material-cache work.
 		// Validate only after this Paint actually requested a cached material.
 		// Chapter stats (held key / settings preview), then the TAB board on top.
-		if (customHudVisible && (g_chapStatsSettings.enabled || TabBoardEnabled()))
-			ChapStatsAvatarPrefetch();
+		if (customHudVisible || stockHudAvatars)
+			ChapStatsAvatarPrefetch(customHudVisible, stockHudAvatars);
 		if (customHudVisible && ChapStatsLiveWanted() && !scoreHudLayoutPreview)
 			ChapStatsPaint(false);
 		// TAB board last so it sits above every other Skeeto HUD while held.
@@ -3584,6 +3586,8 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		// Text, fills and cached Steam avatars only; no HUD material icons here.
 		// (The chapter stats snapshot already drew in ChapStatsTransitionPaint.)
 		TabBoardPaint(true);
+	} else if (stockHudAvatars && !gameUiVisible) {
+		ChapStatsAvatarPrefetch(false, true);
 	}
 	// Rainie can start on mission_lost, which intentionally silences other HUDs.
 	// This short text notice owns its gate and must also draw during that quiet.
@@ -6456,8 +6460,6 @@ static DWORD WINAPI MainThread(LPVOID) {
 					g_localUserId);
 			}
 			if (!ingame && wasInGame) {
-				g_hitDetectArmed = false;
-				g_hitDetectEnableAt = 0;
 				HitFeedbackResetStyleStreaks();
 				MenuForceClose();
 				XhairHideNow();
@@ -6479,11 +6481,6 @@ static DWORD WINAPI MainThread(LPVOID) {
 			if (!paintOwns)
 				XhairTick();
 			if (ingame && SkeetoFeaturesOn()) {
-				if (g_hitDetectEnableAt && (LONG)(GetTickCount() - g_hitDetectEnableAt) >= 0 && !g_hitDetectArmed.load()) {
-					g_hitDetectArmed = true;
-					g_hitDetectEnableAt = 0;
-					Log("recv-hit ARMED");
-				}
 				if (!paintOwns)
 					SiHealthSampleMeleeWindow();
 				++tick;

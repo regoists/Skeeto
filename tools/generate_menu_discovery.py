@@ -63,6 +63,7 @@ TABLES = {
     "kSoundVolumeMenuItems": "kMenuPageSoundVolume",
     "kSoundVolumeAuxMenuItems": "kMenuPageSoundVolume",
     "kCustomHudMenu": "kMenuPageCustomHudHub",
+    "kHudSteamAvatarMenuItems": "kMenuPageHudSteamAvatars",
     "kViewModelMenuItems": "kMenuPageViewModel",
     "kFastLoadMenuItems": "kMenuPageFastLoad",
     "kFastLoadExperimentItems": "kMenuPageFastLoadExperiments",

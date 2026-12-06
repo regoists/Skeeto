@@ -3,6 +3,20 @@
 #include "bus/skeeto_host.h"
 
 bool CustomHudHubMenuKey(int digit) {
+	if (g_menuPage == kMenuPageHudSteamAvatars) {
+		if (digit == 0) {
+			g_menuPage = kMenuPageCustomHudHub;
+			g_menuSub = 0;
+			EngClientCmd("play buttons/button11");
+		} else if (digit >= 1 && digit <= (int)_countof(kHudSteamAvatarMenuItems)) {
+			bool& enabled = *kHudSteamAvatarMenuItems[digit - 1].enabled;
+			enabled = !enabled;
+			SaveSettings();
+			MenuMarkDirty();
+			EngClientCmd("play buttons/button14");
+		}
+		return true;
+	}
 	if (g_menuPage != kMenuPageCustomHudHub) return false;
 	if (digit == 0) {
 		g_menuPage = 0;

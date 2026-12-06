@@ -3,6 +3,7 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 #include "settings/skeeto_settings_registry.h"
+#include "tab/skeeto_tab_avatar.h"
 
 #include <cstdio>
 #include <cstring>
@@ -497,6 +498,7 @@ static void HudVguiInvalidate() {
 }
 
 void HudHideInvalidate() {
+	TabAvatarClearStockPlayers();
 	const auto bags = HudVguiBagCounters();
 	if (g_hvChapterSearches || g_hvChapterFaults || bags.visibleCalls
 		|| bags.identityDrops) {

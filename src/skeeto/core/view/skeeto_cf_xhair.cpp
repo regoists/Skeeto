@@ -20,7 +20,8 @@
 
 // ============================== 状态 ==============================
 static bool g_optCfXhair = false;
-static bool g_cfXhairArt = false;
+static constexpr bool kCfXhairArtDefault = true;
+static bool g_cfXhairArt = kCfXhairArtDefault;
 static int g_cfXhairHold = 150;
 static XhairTune g_cfXhairTune = {1, 100, 8, 4, 2, 0, 1, 100};
 static int g_cfXhairSel = 1;
@@ -373,7 +374,7 @@ void CfXhairReset() {
 	g_cfXhairShotgunRing = 100;
 	g_cfXhairTune = {1, 100, 8, 4, 2, 0, 1, 100};
 	g_cfXhairHold = 150;
-	g_cfXhairArt = false;
+	g_cfXhairArt = kCfXhairArtDefault;
 	g_cfXhairMotion = {};
 	g_cfXhairHitAt = 0;
 	g_cfXhairTimeline = {};
@@ -504,7 +505,7 @@ static void CfXhairSettingsLoad(const char* key, const char* value) {
 }
 static void CfXhairSettingsReset() {
 	g_optCfXhair = false;
-	g_cfXhairArt = false;
+	g_cfXhairArt = kCfXhairArtDefault;
 	g_cfXhairHold = 150;
 	g_cfXhairTune = {1, 100, 8, 4, 2, 0, 1, 100};
 	g_cfXhairStyle = 0;

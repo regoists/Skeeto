@@ -268,11 +268,11 @@ for switch in action_switches:
 
 # Hit feedback had been the renderer/input fallthrough for every otherwise
 # unhandled page. Keep its rows explicit and use the same table for both paths.
-assert initializer_count(hit_feedback_items) == 21
+assert initializer_count(hit_feedback_items) == 22
 _hit_groups = [
-    ['ToggleSound', 'ToggleIcon', 'AdjustVolume', 'CycleStreakWindow', 'CycleCommonStyle', 'CycleSpecialStyle', 'ToggleSpecialVisual', 'ToggleSpecialSound', 'OpenFeedbackPicker'],
-    ['OpenCfFeedback', 'OpenDamageNumbers', 'ToggleSpecialKill', 'ToggleFriendlyFire', 'CycleHitMode', 'ToggleBloodSplat', 'ToggleHeadHit', 'CycleBossHitTrigger', 'ToggleParticlePlatform'],
-    ['CycleJsonLimit', 'CycleParticleManifestLimit', 'ToggleWorkshopRecovery'],
+    ['ToggleSound', 'ToggleIcon', 'AdjustVolume', 'ToggleInterruptSound', 'CycleStreakWindow', 'CycleCommonStyle', 'CycleSpecialStyle', 'ToggleSpecialVisual', 'ToggleSpecialSound'],
+    ['OpenFeedbackPicker', 'OpenCfFeedback', 'OpenDamageNumbers', 'ToggleSpecialKill', 'ToggleFriendlyFire', 'CycleHitMode', 'ToggleBloodSplat', 'ToggleHeadHit', 'CycleBossHitTrigger'],
+    ['ToggleParticlePlatform', 'CycleJsonLimit', 'CycleParticleManifestLimit', 'ToggleWorkshopRecovery'],
 ]
 _hit_rows = array_rows(PROXY, "kHitFeedbackMenuItems")
 assert [[row[4].split("::")[-1] for row in _hit_rows[start:start + 9]]
@@ -299,8 +299,9 @@ for parent, file in (
     assert re.search(fr"g_menuPage = {parent};\s*g_menuSub = 0;", source(file))
 _hit_catalog = source("skeeto_menu_catalog.generated.inc")
 for ident, dest in (("FeedbackPickerEnter", "159, 0, 0"), ("CfHudEntry", "160, 0, 0"),
-                    ("ScriptDamageNumbersEntry", "157, 0, 0"), ("Text_952b51df", "1, 1, 9"),
-                    ("Text_b392dd20", "1, 0, 5"), ("FeedbackHeadHit", "1, 1, 7")):
+                    ("ScriptDamageNumbersEntry", "157, 0, 0"), ("Text_952b51df", "1, 2, 1"),
+                    ("FeedbackSoundPlayback", "1, 0, 4"), ("Text_b392dd20", "1, 0, 6"),
+                    ("FeedbackHeadHit", "1, 1, 8")):
     entry = next(row for row in _hit_catalog.splitlines() if f"// {ident}" in row)
     assert "Hit feedback" in entry and f"{{{dest}}}" in entry, entry
 assert "g_optSfxVol += dir" not in PROXY
@@ -575,6 +576,11 @@ retired_pages = {"kMenuPageLegacyRedirect", "kMenuPageAmmoSegHud"}
 assert routes.keys() | overlay_pages == _menu_page_ids.keys() - retired_pages
 assert routes["kMenuPageCfFeedback"] == "CfFeedbackMenuPaint"
 assert routes["kMenuPageCfCrosshair"] == "CfXhairMenuPaint"
+cf_rows = array_rows(source("skeeto_cf_xhair_menu.h"), "kCfXhairMenuItems")
+assert [row[2].split("::")[-1] for row in cf_rows] == [
+    "Toggle", "HitArt", "Style", "Color", "Size", "Gap", "ShotgunGap", "ShotgunRing",
+    "Length", "Thick", "HitTime", "Reset",
+]
 ring_rows = array_rows(source("skeeto_xhair_menu.h"), "kRingCrosshairMenuItems")
 assert [row[0].split("::")[-1] for row in ring_rows] == [
     "Toggle", "OpenCf", "CycleColor", "CycleMode", "CycleAlpha", "ToggleGunDebugSpread"

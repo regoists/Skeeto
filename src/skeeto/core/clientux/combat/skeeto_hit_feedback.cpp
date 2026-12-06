@@ -153,6 +153,10 @@ void PlayHitSound(const char* relativePath) {
 	if (!sample[0]) return;
 
 	const float vol = (float)g_optSfxVol / 100.f;
+	if (g_optFeedbackInterruptSound) {
+		EngEmitLocalSfxBus(sample, vol, SfxEmitBus::InterruptFeedback);
+		return;
+	}
 
 	// EmitSound (SFX bus, ATTN_NONE) 鈮� old console "play" loudness + volume knob.
 	// (EmitAmbientSound was ducked/quiet in L4D2 combat.)
@@ -926,7 +930,8 @@ void HitFeedbackBloodSplatPaint() {
 	int pick = (int)((s_rng >> 16) % 6);
 	if (pick == s_last) pick = (pick + 1) % 6;
 	s_last = pick;
-	EngEmitLocalSfxBus(kSplat[pick], 0.5f, SfxEmitBus::ClientUx);
+	EngEmitLocalSfxBus(kSplat[pick], 0.5f,
+		g_optFeedbackInterruptSound ? SfxEmitBus::InterruptFeedback : SfxEmitBus::ClientUx);
 }
 
 void HitFeedbackCi(const char* kind, bool throttle, bool meleeKill, bool ignoreHitModeGate,

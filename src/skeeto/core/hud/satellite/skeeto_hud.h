@@ -67,6 +67,7 @@ struct TeamHudSlot {
 	float actionProgress; // own generic progress bar: heal/revive/hold-E interaction
 	float actionRemain;
 	int userid;
+	uint32_t steamAccount;
 	int capAtk;
 	int capAtkUserId;
 	wchar_t capAtkName[24];
@@ -184,6 +185,8 @@ extern unsigned long g_teamWorldNamesFont;
 bool TeamWorldNamesWanted();
 bool NativeWorldNamesWanted();
 bool TeamHudEntityPaintWanted();
+bool TeamHudSteamAvatarsWanted();
+int TeamHudSteamAvatarAccounts(uint32_t* accounts, int capacity);
 void MapHudResetPos();
 void ReviveHudResetPos();
 void TankTargetHudResetPos();
@@ -465,6 +468,7 @@ void TeamHudReadWeps(void* e, TeamHudSlot* s);
 bool TeamHudFullReady(bool menuPreview);
 int SktAnimatingStudioHdrOff();
 int TeamHudBindFace(int ch, bool incap);
+int TeamHudBindPlayerFace(uint32_t steamAccount, int ch, bool incap);
 COLORREF TeamHudCharColor(int ch);
 COLORREF TeamHudCapColor(int cap);
 void MapHudStem(const char* map, char* out, int outN);

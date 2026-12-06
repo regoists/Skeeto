@@ -10,7 +10,7 @@
 
 struct RecvTable { void* props; int nProps; void* pad; const char* name; };
 struct ClientClass { void* c0; void* c1; const char* name; RecvTable* table; ClientClass* next; int id; };
-enum class SfxEmitBus : unsigned { KillFeedback = 0, ClientUx = 1 };
+enum class SfxEmitBus : unsigned { KillFeedback = 0, ClientUx = 1, InterruptFeedback };
 
 extern std::atomic_bool g_run;
 extern std::atomic_bool g_ready;

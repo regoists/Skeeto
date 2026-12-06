@@ -72,6 +72,7 @@ void* EntNetworkable(int i);
 int EntIndexFromHandle(int h);
 void* EntFromHandle(int h);
 void* EntFromHandleStrict(int h); // game/Paint only; requires the exact current handle
+int EntGetRefHandle(void* entity); // game/Paint only; returns 0 when unavailable
 bool HandleLookupUsable();
 bool VtProtectWrite(void** slot, void* neu, void** prevOut);
 int EntHighestIndex();

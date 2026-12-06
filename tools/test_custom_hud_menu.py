@@ -21,7 +21,7 @@ table = source[start:end]
 
 row_pattern = re.compile(
     r'UiId::(?P<name>\w+), L"(?:\\.|[^"\\])*", UiId::(?P<desc>\w+), L"(?:\\.|[^"\\])*", '
-    r'CustomHudMenuAction::(?P<action>\w+), (?P<target>[^,]+), (?P<warning>true|false)'
+    r'CustomHudMenuAction::(?P<action>\w+), (?P<target>[^,]+)'
 )
 rows = [row_pattern.fullmatch(", ".join(fields)) for fields in array_rows(source, "kCustomHudMenu")]
 assert rows and all(rows), "every table row must be a complete descriptor"
@@ -62,10 +62,15 @@ assert "开启物资雷达后游戏可能会有掉帧现象。" not in source
 assert actions.count("TogglePauseSampling") == 1
 assert actions.count("ToggleHideAllCustomHud") == 1
 assert actions.count("ToggleHudResolutionScale") == 1
+assert actions[5] == "OpenSettings" and rows[5].group("target") == "kMenuPageHudSteamAvatars"
+steam_rows = array_rows(source, "kHudSteamAvatarMenuItems")
+assert [row[2] for row in steam_rows] == ["&g_optHudSteamAvatars", "&g_optStockHudSteamAvatars"]
+assert "g_menuPage == kMenuPageHudSteamAvatars" in key
+assert "kHudSteamAvatarMenuItems[digit - 1].enabled" in key
+assert "!g_optStockHudSteamAvatars" in locate("skeeto_stock_hud_avatar.cpp").read_text(encoding="utf-8-sig")
 assert actions.count("ReloadUi") == 1
 assert actions.count("ReloadVideoMode") == 1
-team_warning_rows = [row.group("name") for row in rows if row.group("warning") == "true"]
-assert team_warning_rows == ["Text_2cdb9a5f"], "the existing Team HUD warning must stay with Team HUD"
+assert "TeamHudIdleCrashWarning" not in source and "TeamHudIdleCrashWarning" not in english
 assert actions.count("OpenTabBoard") == 1 and actions.count("OpenChapterStats") == 1
 assert next(row.group("target").strip() for row in rows if row.group("action") == "OpenTabBoard") == "kMenuPageTabBoard"
 assert next(row.group("target").strip() for row in rows if row.group("action") == "OpenChapterStats") == "kMenuPageChapStats"

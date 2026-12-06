@@ -93,7 +93,7 @@ bool ListenDamageWanted() {
     return ListenIsHost() && SkeetoFeaturesOn() && !g_optPauseSampling
         && (HitModeCiAllowed() || HitModeSiAllowed() || g_optClientDmgNum
             || DamageKillHudNeedsCommonImpact() || DamageKillHudNeedsSpecialDamage()
-            || BossDmgBoardListenWanted() || CfFeedbackWanted());
+            || BossDmgBoardListenWanted() || CfFeedbackWanted() || CfXhairWanted());
 }
 
 void EnqueueListenDamageEvent(void* ev, bool infected) {

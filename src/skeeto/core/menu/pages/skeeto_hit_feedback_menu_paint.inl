@@ -37,6 +37,10 @@ void HitFeedbackMenuPaint(Line line, Rule rule, Footer footer, PageNav pageNav,
 			section = UiText(UiId::HitFeedbackGroupMain, L"—— 总设置 ——"); break;
 		case HitFeedbackMenuAction::CycleCommonStyle:
 			section = UiText(UiId::HitFeedbackPackSection, L"—— 素材包与特感反馈 ——"); break;
+		case HitFeedbackMenuAction::OpenFeedbackPicker:
+			if (digit == 1)
+				section = UiText(UiId::HitFeedbackPackSection, L"—— 素材包与特感反馈 ——");
+			break;
 		case HitFeedbackMenuAction::OpenCfFeedback:
 			section = UiText(UiId::HitFeedbackExtraSection, L"—— 独立反馈 ——"); break;
 		case HitFeedbackMenuAction::CycleHitMode:
@@ -63,6 +67,11 @@ void HitFeedbackMenuPaint(Line line, Rule rule, Footer footer, PageNav pageNav,
 			break;
 		case HitFeedbackMenuAction::ToggleSound:
 			toggle(label, g_optSound, color);
+			break;
+		case HitFeedbackMenuAction::ToggleInterruptSound:
+			swprintf_s(buf, _countof(buf), label, g_optFeedbackInterruptSound
+				? UiText(UiId::FeedbackSoundInterrupt, L"打断播放")
+				: UiText(UiId::FeedbackSoundOverlap, L"叠加播放"));
 			break;
 		case HitFeedbackMenuAction::ToggleIcon:
 			toggle(label, g_optIcon, color);
@@ -148,7 +157,7 @@ void HitFeedbackMenuPaint(Line line, Rule rule, Footer footer, PageNav pageNav,
 			swprintf_s(buf, _countof(buf), label, g_skeetoParticleManifestLimit);
 			choice = true;
 			hint = UiText(UiId::ParticleManifestLimitHint,
-			L"    循环：16 / 32 / 48，默认 32。只统计 Skeeto 粒子清单，游戏启动时注册；修改后下次启动生效。平台关闭时不注册。");
+			L"    循环：16 / 32 / 48 / 64 / 96 / 128，默认 32。只统计 Skeeto 粒子清单，游戏启动时注册；修改后下次启动生效。平台关闭时不注册。");
 			break;
 		case HitFeedbackMenuAction::ToggleWorkshopRecovery:
 			toggle(label, g_optFeedbackWorkshopRecovery, color);

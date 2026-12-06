@@ -703,9 +703,11 @@ bool EngEmitLocalSfxBus(const char* sample, float vol, SfxEmitBus bus, int pitch
 	// Separate rotating pools so delayed shell/clank SFX cannot stomp kill feedback.
 	static unsigned s_rotKill = 0;
 	static unsigned s_rotUx = 0;
-	const int base = (bus == SfxEmitBus::KillFeedback) ? 136 : 144;
-	const unsigned rot = (bus == SfxEmitBus::KillFeedback) ? s_rotKill++ : s_rotUx++;
-	const int chan = base + (int)(rot & 7); // 8 slots per bus
+	int chan = 152; // Dedicated channel outside both rotating pools.
+	if (bus == SfxEmitBus::KillFeedback)
+		chan = 136 + (int)(s_rotKill++ & 7);
+	else if (bus == SfxEmitBus::ClientUx)
+		chan = 144 + (int)(s_rotUx++ & 7);
 
 	fn(g_engineSound, &filter,
 		-1,   // SOUND_FROM_LOCAL_PLAYER

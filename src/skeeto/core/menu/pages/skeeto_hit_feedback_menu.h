@@ -18,6 +18,7 @@
 enum class HitFeedbackMenuAction : unsigned char {
 	ToggleParticlePlatform,
 	ToggleSound,
+	ToggleInterruptSound,
 	ToggleIcon,
 	CycleHitMode,
 	CycleStreakWindow,
@@ -51,13 +52,14 @@ inline constexpr HitFeedbackMenuItem kHitFeedbackMenuItems[] = {
 	{UiId::Text_883bd372, L"[1] 总音效开关 %s", UiId{}, L"", HitFeedbackMenuAction::ToggleSound, false, -1},
 	{UiId::Text_17738d49, L"[2] 总画面开关 %s", UiId{}, L"", HitFeedbackMenuAction::ToggleIcon, false, -1},
 	{UiId::Text_2e13bda0, L"[3] 反馈音量 【%d%%】", UiId{}, L"", HitFeedbackMenuAction::AdjustVolume, false, -1},
+	{UiId::FeedbackSoundPlayback, L"[4] 音效播放方式 【%s】", UiId{}, L"", HitFeedbackMenuAction::ToggleInterruptSound, false, -1},
 	{UiId::Text_5e274d23, L"[4] 连杀规则 【%d秒窗口，最高档保持】", UiId::Text_2354993e, L"[4] 连杀规则 【默认循环】", HitFeedbackMenuAction::CycleStreakWindow, true, -1},
 	{UiId::Text_b392dd20, L"[5] 普感素材包 【%s】", UiId{}, L"", HitFeedbackMenuAction::CycleCommonStyle, false, -1},
 	{UiId::Text_1f0cd1ec, L"[6] 特感素材包 【%s】", UiId{}, L"", HitFeedbackMenuAction::CycleSpecialStyle, false, -1},
 	{UiId::Text_dcafede6, L"[7] 特感画面 %s", UiId{}, L"", HitFeedbackMenuAction::ToggleSpecialVisual, false, -1},
 	{UiId::Text_d55e1d44, L"[8] 特感音效 %s", UiId{}, L"", HitFeedbackMenuAction::ToggleSpecialSound, false, -1},
-	{UiId::FeedbackPickerEnter, L"[9] 自由组合（图标 / 配音）【进入设置】", UiId{}, L"", HitFeedbackMenuAction::OpenFeedbackPicker, false, kMenuPageFeedbackPicker},
 
+	{UiId::FeedbackPickerEnter, L"[9] 自由组合（图标 / 配音）【进入设置】", UiId{}, L"", HitFeedbackMenuAction::OpenFeedbackPicker, false, kMenuPageFeedbackPicker},
 	{UiId::CfHudEntry, L"[1] CF 生化 / 挑战反馈 【进入设置】", UiId{}, L"", HitFeedbackMenuAction::OpenCfFeedback, false, kMenuPageCfFeedback},
 	{UiId::ScriptDamageNumbersEntry, L"[2] 3D 伤害数字与击杀计数 【进入设置】", UiId{}, L"", HitFeedbackMenuAction::OpenDamageNumbers, false, kMenuPageDamageKillHud},
 	{UiId::Text_f471ee0e, L"[3] 特殊击杀反馈 %s", UiId{}, L"", HitFeedbackMenuAction::ToggleSpecialKill, false, -1},
@@ -66,8 +68,8 @@ inline constexpr HitFeedbackMenuItem kHitFeedbackMenuItems[] = {
 	{UiId::BloodSplat, L"[6] 命中触发血肉音效 %s", UiId{}, L"", HitFeedbackMenuAction::ToggleBloodSplat, false, -1},
 	{UiId::FeedbackHeadHit, L"[7] 命中头部反馈 %s", UiId{}, L"", HitFeedbackMenuAction::ToggleHeadHit, false, -1},
 	{UiId::BossHitTrigger, L"[8] Tank/Witch Hit 触发 【%s】", UiId{}, L"", HitFeedbackMenuAction::CycleBossHitTrigger, false, -1},
-	{UiId::Text_952b51df, L"[9] Skeeto粒子平台 %s", UiId::Text_f1a46dad, L"[9] Skeeto粒子平台 本次%s  默认%s", HitFeedbackMenuAction::ToggleParticlePlatform, true, -1},
 
+	{UiId::Text_952b51df, L"[9] Skeeto粒子平台 %s", UiId::Text_f1a46dad, L"[9] Skeeto粒子平台 本次%s  默认%s", HitFeedbackMenuAction::ToggleParticlePlatform, true, -1},
 	{UiId::FeedbackJsonLimit, L"[1] JSON 数量上限 【%d 套】", UiId{}, L"", HitFeedbackMenuAction::CycleJsonLimit, false, -1},
 	{UiId::ParticleManifestLimit, L"[2] 粒子清单上限 【%d 个】", UiId{}, L"", HitFeedbackMenuAction::CycleParticleManifestLimit, false, -1},
 	{UiId::FeedbackWorkshopRecovery, L"[3] 工坊素材延迟加载补救 %s", UiId{}, L"", HitFeedbackMenuAction::ToggleWorkshopRecovery, false, -1},

@@ -5,6 +5,8 @@
 #include <cstring>
 
 bool g_optHudResolutionScale = false;
+bool g_optHudSteamAvatars = false;
+bool g_optStockHudSteamAvatars = false;
 
 bool HudCustomHidden() {
 	return g_optHideAllCustomHud || g_optPauseSampling;
@@ -12,6 +14,8 @@ bool HudCustomHidden() {
 
 void HudGateSettingsResetDefaults() {
 	g_optHudResolutionScale = false;
+	g_optHudSteamAvatars = false;
+	g_optStockHudSteamAvatars = false;
 	g_optHideAllCustomHud = false;
 	g_optPauseSampling = false;
 	g_hudResolutionScalePct = 100;
@@ -24,9 +28,13 @@ static void HudGateSettingsSave(FILE* f) {
 	if (!f) return;
 	fprintf(f,
 		"hud_resolution_scale=%d\n"
+		"hud_steam_avatars=%d\n"
+		"hud_stock_steam_avatars=%d\n"
 		"hud_hide_all_custom=%d\n"
 		"hud_pause_sampling=%d\n",
 		g_optHudResolutionScale ? 1 : 0,
+		g_optHudSteamAvatars ? 1 : 0,
+		g_optStockHudSteamAvatars ? 1 : 0,
 		g_optHideAllCustomHud ? 1 : 0,
 		g_optPauseSampling ? 1 : 0);
 }
@@ -36,6 +44,10 @@ static void HudGateSettingsLoad(const char* key, const char* value) {
 	int v = 0;
 	if (!_stricmp(key, "hud_resolution_scale") && sscanf(value, "%d", &v) == 1)
 		g_optHudResolutionScale = v != 0;
+	else if (!_stricmp(key, "hud_steam_avatars") && sscanf(value, "%d", &v) == 1)
+		g_optHudSteamAvatars = v != 0;
+	else if (!_stricmp(key, "hud_stock_steam_avatars") && sscanf(value, "%d", &v) == 1)
+		g_optStockHudSteamAvatars = v != 0;
 	else if (!_stricmp(key, "hud_hide_all_custom") && sscanf(value, "%d", &v) == 1)
 		g_optHideAllCustomHud = v != 0;
 	else if (!_stricmp(key, "hud_pause_sampling") && sscanf(value, "%d", &v) == 1)
