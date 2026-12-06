@@ -100,6 +100,7 @@ This table is the single maintained place for **responsibilities and search-entr
 | Idle flashlight / person / weapon restore | `core/clientux/system/skeeto_idle_flashlight.cpp/.h` + `core/shared/skeeto_idle_externs.h` | `Idle*` / `IdlePersonRestore*` |
 | Spitter acid outline | `core/clientux/scan/skeeto_acid_outline.cpp/.h` + `core/shared/skeeto_acid_externs.h` | `Acid*` / `ClientUxPaintAcid` |
 | Tank behavior predict (world HUD) | `core/clientux/system/skeeto_tank_predict.cpp/.h` + `core/clientux/system/skeeto_tank_predict_externs.h` | `TankPredict*` |
+| Tank rock trajectory (world HUD) | `core/hud/world/skeeto_tank_rock_path.cpp` owns bounded projectile sampling and drawing; `core/settings/skeeto_tank_rock_path_settings.cpp` owns its default-off setting. | `TankRockPath*` |
 | No-corpse / dissolve / force-cvar / director / viewroll / perf pump | `core/clientux/system/skeeto_no_corpse.cpp/.h` + `core/clientux/system/skeeto_no_corpse_externs.h` (menu `MenuAdjustLocalDebugFootsteps` stays in `client_runtime`) | `ClientUxNoCorpse*` / `ClientUxApplyForceCvars` / `ClientUxApplyViewRoll` |
 | Screen fade / HP tip / delayed SFX / low ammo | `core/clientux/system/skeeto_screenfade.cpp/.h` + `core/clientux/system/skeeto_screenfade_externs.h` | `ScreenFade*` |
 | Tongue-cut trainer HUD | `core/clientux/system/skeeto_tongue_cut.cpp/.h` + `core/clientux/system/skeeto_tongue_cut_externs.h` (menu `MenuAdjustTongueCut` stays in `client_runtime`) | `TongueCutHud*` / `ClampTongueCutHud` |

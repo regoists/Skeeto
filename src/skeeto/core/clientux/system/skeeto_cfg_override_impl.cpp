@@ -30,7 +30,7 @@ static bool g_cfgOvApplying = false;
 static int g_cfgOvApplyLogLeft = 8;
 struct CfgOvTouch {
 	char name[64];
-	char baseline[48];
+	CvarValueSnapshot baseline;
 };
 static CfgOvTouch g_cfgOvTouched[kCfgOvMaxTracked]{};
 int g_cfgOvTouchedCount = 0;
@@ -247,27 +247,19 @@ static void CfgOvUnlockCommandsInFile(const char* path) {
 	free(text);
 }
 
-static void CfgOvFormatBaseline(void* var, char* out, int outN) {
-	if (!out || outN <= 0) return;
-	out[0] = 0;
-	int n = 0;
-	float f = 0.f;
-	if (CvarReadPair(var, &n, &f)) {
-		if (f == f && fabsf(f - (float)n) < 0.0001f)
-			snprintf(out, outN, "%d", n);
-		else
-			snprintf(out, outN, "%g", (double)f);
-	}
-}
-
 void CfgOvRestoreTouched() {
-	for (int i = 0; i < g_cfgOvTouchedCount; ++i)
-		CvarWriteValue(g_cfgOvTouched[i].name, g_cfgOvTouched[i].baseline);
-	if (g_cfgOvTouchedCount > 0) {
-		if (g_cfgOvApplyLogLeft > 0) {
-			--g_cfgOvApplyLogLeft;
-			Log("cfg_override: restored %d touched cvar(s)", g_cfgOvTouchedCount);
-		}
+	int restored = 0;
+	int unavailable = 0;
+	for (int i = 0; i < g_cfgOvTouchedCount; ++i) {
+		const auto& touched = g_cfgOvTouched[i];
+		void* var = CvarFind(touched.name);
+		const bool confirmed = CvarRestoreNativeClientValue(var, touched.baseline) == CvarTextResult::Applied;
+		if (confirmed) ++restored;
+		else ++unavailable;
+	}
+	if (g_cfgOvTouchedCount && g_cfgOvApplyLogLeft > 0) {
+		--g_cfgOvApplyLogLeft;
+		Log("cfg_override: %d restored/already matched; %d restricted or not verified", restored, unavailable);
 	}
 	g_cfgOvTouchedCount = 0;
 }
@@ -278,24 +270,21 @@ static bool CfgOvExtractCvarName(char* line, char* nameOut, size_t nameN) {
 	if (!line || !nameOut || nameN < 2) return false;
 	while (*line == ' ' || *line == '\t') ++line;
 	if (!*line || *line == '#' || (*line == '/' && line[1] == '/')) return false;
-	char* tok0 = line;
-	char* sp = line;
-	while (*sp && *sp != ' ' && *sp != '\t') ++sp;
-	const bool hasMore = (*sp != 0);
-	if (hasMore) *sp++ = 0;
-	while (*sp == ' ' || *sp == '\t') ++sp;
-	const char* name = tok0;
-	if (!_stricmp(tok0, "skt_cvar") || !_stricmp(tok0, "skeeto_cvar")) {
-		if (!*sp) return false;
-		name = sp;
-		char* end = sp;
-		while (*end && *end != ' ' && *end != '\t') ++end;
-		*end = 0;
-	} else if (!hasMore) {
-		return false;
+	const char* name = line;
+	char* tail = line;
+	while (*tail && *tail != ' ' && *tail != '\t') ++tail;
+	if (!*tail) return false;
+	*tail++ = 0;
+	while (*tail == ' ' || *tail == '\t') ++tail;
+	if (!_stricmp(name, "skt_cvar") || !_stricmp(name, "skeeto_cvar")) {
+		name = tail;
+		while (*tail && *tail != ' ' && *tail != '\t') ++tail;
+		if (!*tail) return false;
+		*tail++ = 0;
+		while (*tail == ' ' || *tail == '\t') ++tail;
 	}
+	if (!*tail || *tail == '#' || (*tail == '/' && tail[1] == '/')) return false;
 	if (!name[0] || strlen(name) >= nameN) return false;
-	if (!CvarFind(name)) return false;
 	strncpy(nameOut, name, nameN - 1);
 	nameOut[nameN - 1] = 0;
 	return true;
@@ -343,10 +332,8 @@ static void CfgOvNoteTouchesFromFile(const char* path) {
 		void* var = CvarFind(name);
 		if (!var) continue;
 		CfgOvTouch& t = g_cfgOvTouched[g_cfgOvTouchedCount];
-		strncpy(t.name, name, sizeof(t.name) - 1);
-		t.name[sizeof(t.name) - 1] = 0;
-		CfgOvFormatBaseline(var, t.baseline, (int)sizeof(t.baseline));
-		if (!t.baseline[0]) strncpy(t.baseline, "0", sizeof(t.baseline) - 1);
+		if (!CvarReadValueSnapshot(var, t.baseline)) continue;
+		strcpy_s(t.name, name);
 		++g_cfgOvTouchedCount;
 	}
 	free(text);

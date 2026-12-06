@@ -386,7 +386,7 @@ static void MainUiSetSlider(int action,int percent) {
 	*value=percent;
 	if (action==500) {
 		SkeetoBackgroundSetVolume(percent);
-		if (g_backgroundVolumeVar) CvarPokeFloatValue(g_backgroundVolumeVar,(float)percent);
+		BackgroundPushVolumeConVar(percent);
 	} else if (action!=519) AudioMixerPushConVars();
 	if(action==519)MainUiSettingsChanged();else MainUiSharedSettingsChanged();
 }

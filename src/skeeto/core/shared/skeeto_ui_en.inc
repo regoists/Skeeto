@@ -174,10 +174,9 @@ SKEETO_UI(NoBackground, L"No backgrounds found")
 SKEETO_UI(StyleOff, L"Off")
 SKEETO_UI(FeedbackStyleWaiting, L"Waiting for assets")
 SKEETO_UI(FeedbackStyleMissing, L"Assets not found")
-SKEETO_UI(FeedbackWorkshopSection, L"-- Workshop assets --")
-SKEETO_UI(FeedbackHeadHit, L"[2] Head hit feedback %s")
+SKEETO_UI(FeedbackHeadHit, L"[7] Head hit feedback %s")
 SKEETO_UI(FeedbackHeadHitHint, L"    Requires hit_head in the asset pack. Uses server hitgroups when available on the listen host, and client estimates on remote servers.")
-SKEETO_UI(FeedbackWorkshopRecovery, L"[9] Recover late Workshop assets %s")
+SKEETO_UI(FeedbackWorkshopRecovery, L"[3] Recover late Workshop assets %s")
 SKEETO_UI(FeedbackWorkshopRecoveryHint, L"    OFF by default. Try this if a Workshop subscription mounts very late; local addons do not need it. If the game defers Workshop mounting, you may need to return to its main menu.")
 SKEETO_UI(FeedbackPackLocalWarning, L"For reliability, install the Skeeto preset VPK directly in left4dead2\\addons\\ instead of relying only on its Workshop copy in addons\\workshop\\.")
 // L"[7] 空中加速 【400】"
@@ -350,7 +349,7 @@ SKEETO_UI(Text_164c26c2, L"[3] Scale [%d%%]  `-`/`=`  Font [%d]  Shift/Ctrl+`-`/
 // L"    方向键挪环心相对准星的偏移（按住连移，Shift 大步）"
 SKEETO_UI(Text_16ad7ace, L"    Arrow keys move the ring relative to the crosshair (hold to repeat, Shift for larger steps)")
 // L"[3] 总画面开关 %s"
-SKEETO_UI(Text_17738d49, L"[3] All feedback visuals %s")
+SKEETO_UI(Text_17738d49, L"[2] All feedback visuals %s")
 // L"[4] 整体大小 【%d%%】  `-`/`=`"
 SKEETO_UI(Text_179430d2, L"[4] Overall size [%d%%]")
 // L"[3] 雷达 / 速度表 / 计时器 %s"
@@ -408,7 +407,7 @@ SKEETO_UI(Text_1ecb10ad, L"[6] Remove idle delay %s")
 // L"[9] 冷白预设"
 SKEETO_UI(Text_1ed0f986, L"[9] Cool white preset")
 // L"[7] 特感素材包 【%s】"
-SKEETO_UI(Text_1f0cd1ec, L"[7] Special infected pack [%s]")
+SKEETO_UI(Text_1f0cd1ec, L"[6] Special infected pack [%s]")
 // L"    SERVER / CLIENT 对应原版 net_graph 的实际收包与发包频率"
 SKEETO_UI(Text_1f1a80bd, L"    SERVER / CLIENT are actual receive/send packet rates, as in stock net_graph")
 // L"惊扰女巫提示 HUD  v%s"
@@ -453,7 +452,7 @@ SKEETO_UI(Text_22ef69e5, L"[6] %s all")
 // L"推击冷却 / 疲劳  v%s"
 SKEETO_UI(Text_234be0da, L"Shove cooldown / fatigue  v%s")
 // L"[5] 连杀规则 【默认循环】"
-SKEETO_UI(Text_2354993e, L"[5] Streak rules [Default cycle]")
+SKEETO_UI(Text_2354993e, L"[4] Streak rules [Default cycle]")
 // L"五"
 SKEETO_UI(Text_23c0b483, L"Fri")
 // L"肾上腺素持续  v%s"
@@ -536,7 +535,7 @@ SKEETO_UI(Text_2da3cd40, L"Compact")
 // L"Coach 教练"
 SKEETO_UI(Text_2db167d6, L"Coach")
 // L"    反馈音量 【%d%%】  按 - / = 调节"
-SKEETO_UI(Text_2e13bda0, L"[6] Feedback volume [%d%%]")
+SKEETO_UI(Text_2e13bda0, L"[3] Feedback volume [%d%%]")
 // L"[2] 连杀判定时间 【无】"
 SKEETO_UI(Text_2e314c4b, L"[2] Streak window [None]")
 // L"[3] 关闭特感布偶/尸体 %s"
@@ -595,7 +594,6 @@ SKEETO_UI(Text_35c8efd7, L"    Preserves each crosshair type's enabled state; co
 // L"[1] 显示导演压力 HUD %s"
 SKEETO_UI(Text_363934ad, L"[1] Show Director intensity HUD %s")
 // L"命中反馈 (1/2)  v%s"
-SKEETO_UI(Text_36c7273e, L"Hit feedback (1/3)  v%s")
 // L"现版本采用全向动态光源实现，动态光源的性能不好，只建议高配电脑使用此选项。"
 SKEETO_UI(Text_37077535, L"Uses an omnidirectional dynamic light. Dynamic lighting is costly; recommended only for powerful PCs.")
 // L"[8] 数字显示 【%s】"
@@ -607,7 +605,6 @@ SKEETO_UI(Text_37fa1954, L"[7] Air acceleration [1000]")
 // L"[1] 显示世界时间 %s"
 SKEETO_UI(Text_38900053, L"[1] Show real-world clock %s")
 // L"    （画面与音效可分开选，互不影响）"
-SKEETO_UI(Text_38d6b1f0, L"    (Visuals and sounds can be selected independently)")
 // L"%s 惊扰了 Witch"
 SKEETO_UI(Text_391e1347, L"%s startled the Witch")
 // L"三方图  第%d/%d关"
@@ -663,7 +660,7 @@ SKEETO_UI(Text_4073da1a, L"Square")
 // L"在场特感数量 HUD"
 SKEETO_UI(Text_40a4abe2, L"Active special infected count HUD")
 // L"[4] 击中反馈(hit)单独开关 %s"
-SKEETO_UI(Text_40ba58f1, L"[1] Hit feedback toggle %s")
+SKEETO_UI(Text_40ba58f1, L"[5] Hit feedback toggle %s")
 // L"[8] Louis 路易斯"
 SKEETO_UI(Text_4147146c, L"[8] Louis")
 // L"猎枪"
@@ -677,11 +674,9 @@ SKEETO_UI(Text_4208449e, L"Hide EMS script HUD  v%s")
 // L"T字"
 SKEETO_UI(Text_42512f45, L"T")
 // L"    普感击杀/爆头/Hit 用哪一套"
-SKEETO_UI(Text_42889ed1, L"    Press the row number, then use - / + to switch packs")
 // L"    局内：%s"
 SKEETO_UI(Text_42d1e19a, L"    In game: %s")
 // L"—— 3. 选素材包 ——"
-SKEETO_UI(Text_42da727e, L"-- 3. Choose asset packs --")
 // L"[5] Bill 比尔"
 SKEETO_UI(Text_42e8ed46, L"[5] Bill")
 // L"[1] 禁用所有色彩校正 %s"
@@ -824,7 +819,6 @@ SKEETO_UI(Text_515280f1, L"Games as Ellis")
 // L"高爆包"
 SKEETO_UI(Text_5177aadc, L"Explosive Ammo")
 // L"—— 4. 特感反馈怎么播 ——"
-SKEETO_UI(Text_51a55f5c, L"-- 4. Special infected feedback playback --")
 // L"[9] 五项颜色全部恢复启用前原值"
 SKEETO_UI(Text_524074ac, L"[9] Restore all five colors to previous values")
 // L"[7] 空中加速 【100】"
@@ -873,7 +867,7 @@ SKEETO_UI(Text_58535746, L"    Enabling this plays a sound check once.")
 // L"    紫=换弹进度（闲置换弹也能检测） 青=开火后摇/切枪前摇（喷推/狙推也能检测）。只读取当前武器。"
 SKEETO_UI(Text_58bd6aaf, L"    Purple: reload (including idle reload); cyan: fire recovery/equip delay (including shotgun/sniper shoves). Current weapon only.")
 // L"[4] 透明度 【%d%%】"
-SKEETO_UI(Text_5931784e, L"[4] Opacity [%d%%]")
+SKEETO_UI(Text_5931784e, L"[5] Opacity [%d%%]")
 // L"    强制使用全亮渲染；部分服务器或地图可能限制该效果。"
 SKEETO_UI(Text_594951d9, L"    Forces fullbright rendering; some servers or maps may restrict it.")
 // L"Coach 使用场次"
@@ -899,7 +893,7 @@ SKEETO_UI(Text_5d989f75, L"Show ground hazard collision boxes (fire/acid, etc.)"
 // L"    方向键全屏挪位置（按住连移，Shift 大步）"
 SKEETO_UI(Text_5e126387, L"    Arrow keys move anywhere (hold to repeat, Shift for larger steps)")
 // L"[5] 连杀规则 【%d秒窗口，最高档保持】"
-SKEETO_UI(Text_5e274d23, L"[5] Streak rules [%d-second window, hold highest tier]")
+SKEETO_UI(Text_5e274d23, L"[4] Streak rules [%d-second window, hold highest tier]")
 // L"救起队友"
 SKEETO_UI(Text_5e3fab16, L"Teammates revived")
 // L"[7] 强制 Cvar 修改 【进入设置】"
@@ -1103,7 +1097,6 @@ SKEETO_UI(Text_7756922c, L"Saved: %s. Master switch is off; replacement is inact
 // L"[2] 材质 【%s】"
 SKEETO_UI(Text_77999777, L"[2] Material [%s]")
 // L"    匹配粒子清单相对路径particles/skeeto_*.txt，不依赖传统particle_manifest.txt加载粒子，解决粒子平台冲突问题。"
-SKEETO_UI(Text_7828a916, L"    Loads particles from particles/skeeto_*.txt lists without traditional particle_manifest.txt, avoiding platform conflicts.")
 // L"[2] 仅禁用地图内的色彩校正实体 %s"
 SKEETO_UI(Text_784cf076, L"[2] Disable map color-correction entities only %s")
 // L"Config Override 过关之后自动执行CFG文件  v%s"
@@ -1217,7 +1210,7 @@ SKEETO_UI(Text_860392cc, L"[3] Show secondary clip %s")
 SKEETO_UI(Text_8787808f, L"[4] Language [%s]")
 // L"选人物  v%s"
 // L"[2] 总音效开关 %s"
-SKEETO_UI(Text_883bd372, L"[2] All feedback sounds %s")
+SKEETO_UI(Text_883bd372, L"[1] All feedback sounds %s")
 // L"[2] 恢复该角色默认名字"
 SKEETO_UI(Text_8845d13c, L"[2] Restore this character's default name")
 // L"玩家 #%d 投掷了 %s"
@@ -1259,7 +1252,7 @@ SKEETO_UI(Text_8d6518bf, L"    This slot is currently empty; you can still posit
 // L"自定义 #%02X%02X%02X"
 SKEETO_UI(Text_8d6db2d8, L"Custom #%02X%02X%02X")
 // L"[2] 颜色 【%s】"
-SKEETO_UI(Text_8d76a889, L"[2] Color [%s]")
+SKEETO_UI(Text_8d76a889, L"[3] Color [%s]")
 // L"[4] 大小 【%d】"
 SKEETO_UI(Text_8e0efa9b, L"[4] Size [%d]")
 // L"[6] 重新扫描背景资源"
@@ -1294,7 +1287,6 @@ SKEETO_UI(Text_902b3db1, L"Reads only the current map name; no entity scans or m
 // L"推击疲劳"
 SKEETO_UI(Text_90346e5e, L"Shove Fatigue")
 // L"—— 2. 总开关 ——"
-SKEETO_UI(Text_904721b9, L"-- 2. Master switches --")
 // L"网络参数 HUD  v%s"
 SKEETO_UI(Text_9085cf99, L"Network stats HUD  v%s")
 // L"胆汁瓶"
@@ -1327,7 +1319,7 @@ SKEETO_UI(Text_94fa4530, L"[3] Dynamic crosshair [Open settings] %s")
 // L"[1] 大幅降低无声特感发生的概率 【进入设置】 %s"
 SKEETO_UI(Text_9506889d, L"[8] Reduce silent special infected [Settings] %s")
 // L"[1] Skeeto粒子平台 %s"
-SKEETO_UI(Text_952b51df, L"[1] Skeeto particle platform %s")
+SKEETO_UI(Text_952b51df, L"[9] Skeeto particle platform %s")
 // L"酸液残留"
 SKEETO_UI(Text_95651b7a, L"Acid Pool")
 // L"    例如：地图内不同区域或者不同剧情阶段的滤镜控制，针对具体的地图内实体。"
@@ -1481,7 +1473,6 @@ SKEETO_UI(Text_a6c06d8b, L"[5] Shell Impact Sounds %s")
 // Memory HUD / independent datacache cleanup.
 SKEETO_UI(Text_a6da95fb, L"    Status: game cache and entities are read in a map; disabled HUD preview uses examples")
 // L"    （先在 [6] 选特感素材包，画面和音效这两项才生效）"
-SKEETO_UI(Text_a74e9b45, L"    (Select an SI pack in [6]; the picture and sound rows need it)")
 // L"跟随文字"
 SKEETO_UI(Text_a76ba54a, L"Match Text")
 // L"[5] 单人也可闲置 %s"
@@ -1574,7 +1565,7 @@ SKEETO_UI(Text_b3011a58, L"Shovel")
 // L"特感硬直 / 踉跄提示"
 SKEETO_UI(Text_b3384f73, L"SI stun / stagger indicator")
 // L"[6] 普感素材包 【%s】"
-SKEETO_UI(Text_b392dd20, L"[6] Common infected pack [%s]")
+SKEETO_UI(Text_b392dd20, L"[5] Common infected pack [%s]")
 // L"    坦克或 Director/Panic 尸潮事件出现时弹出约 2 秒，可单独开关并共用位置"
 SKEETO_UI(Text_b3a5e68e, L"    Tank or Director/Panic horde events show for about 2 seconds; separate toggles, shared position")
 // L"[5] %s绿色 G 【%d】"
@@ -1622,7 +1613,7 @@ SKEETO_UI(Text_bacffcf1, L"Sat")
 SKEETO_UI(Text_baf29bbd, L"Cyan")
 // L"[2] 菜单样式"
 // L"[2] 友伤反馈 %s"
-SKEETO_UI(Text_bb642853, L"[5] Friendly-fire feedback %s")
+SKEETO_UI(Text_bb642853, L"[4] Friendly-fire feedback %s")
 // L"资源默认"
 SKEETO_UI(Text_bb6be715, L"Asset Default")
 // L"特感连杀 HUD"
@@ -1683,7 +1674,6 @@ SKEETO_UI(Text_c16ff500, L"Shows for about 5 seconds after a teammate turns blac
 // L"T字+点"
 SKEETO_UI(Text_c183ba6c, L"T + Dot")
 // L"    仅真实掉血触发"
-SKEETO_UI(Text_c1ac693f, L"    Triggers only on actual health loss")
 // L"十字"
 SKEETO_UI(Text_c1adb402, L"Cross")
 // L"地面危险持续时间  v%s"
@@ -1693,7 +1683,6 @@ SKEETO_UI(Text_c1cf0221, L"[4] Texture crosshair [Open settings] %s")
 // L"[5] 对齐 【%s】"
 SKEETO_UI(Text_c1ea765b, L"[5] Alignment [%s]")
 // L"    隐藏全部图标与粒子"
-SKEETO_UI(Text_c252955c, L"    Hides all icons and particles")
 // L"上中"
 SKEETO_UI(Text_c345c03e, L"Top Center")
 // L"枪空爆 Hunter / Jockey（Skeet）"
@@ -1839,7 +1828,7 @@ SKEETO_UI(Text_d50b7932, L"[OFF]")
 // L"[5] 显示 【%s】"
 SKEETO_UI(Text_d52dca2c, L"[5] Display [%s]")
 // L"[9] 特感音效 %s"
-SKEETO_UI(Text_d55e1d44, L"[9] SI sounds %s")
+SKEETO_UI(Text_d55e1d44, L"[8] SI sounds %s")
 // L"%s 投掷了 %s"
 SKEETO_UI(Text_d5993eeb, L"%s threw %s")
 // L"[6] 换弹弹匣落地音，即Clank! %s"
@@ -1901,7 +1890,6 @@ SKEETO_UI(Text_da823711, L"    Off by default. When disabled, no file is created
 // L"  ... 另有 %d 行未列出"
 SKEETO_UI(Text_da83dde3, L"  ... %d more lines not shown")
 // L"    可自行DIY新增，JSON文件可配置所有路径与规则"
-SKEETO_UI(Text_dab3f710, L"    Add your own effects; all paths and rules are configurable in JSON")
 // L"[2] 连杀判定时间 【%d 秒】"
 SKEETO_UI(Text_daec7718, L"[2] Streak window [%d seconds]")
 // L"保护队友"
@@ -1923,7 +1911,7 @@ SKEETO_UI(Text_dc4f0e81, L"Burgundy")
 // L"特感血条  v%s"
 SKEETO_UI(Text_dc574edb, L"Special infected health bars  v%s")
 // L"[8] 特感画面 %s"
-SKEETO_UI(Text_dcafede6, L"[8] SI visuals %s")
+SKEETO_UI(Text_dcafede6, L"[7] SI visuals %s")
 // L"    VTF贴图，兼容工坊 / DIY"
 SKEETO_UI(Text_dcd1eede, L"    VTF texture; supports Workshop and custom assets")
 // L"    临时隐藏SKT的所有自定义HUD，不改变各 HUD 的开关状态，不影响隐藏原版 HUD；控制台指令：skeeto_hud_toggle"
@@ -1931,7 +1919,6 @@ SKEETO_UI(Text_dd7fbe6f, L"    Temporarily hides all SKT custom HUDs without cha
 // L"    仅藏操作键位提示/公告/队友危险/离开区域；不含游戏提示（惊扰女巫等），那种请在游戏设置关"
 SKEETO_UI(Text_ddaf15e1, L"    Hides key prompts/announcements/teammate danger/leave-area hints; game hints such as Witch startles use game settings")
 // L"命中反馈 (2/2)  v%s"
-SKEETO_UI(Text_ddf09c3d, L"Hit feedback (2/3)  v%s")
 // L"[1] 显示 Tank 举石预警 %s"
 SKEETO_UI(Text_de549a32, L"[1] Show Tank rock windup alerts %s")
 // L"[2] 整体大小 【%d%%】  `-`/`=`"
@@ -1987,6 +1974,8 @@ SKEETO_UI(ThrowLandHelixHint, L"    Cyan and purple strands spiral around the pr
 SKEETO_UI(ThrowLandTunnelHint, L"    Green cross-section rings and rails form a tunnel; the centerline shows the actual trajectory.")
 // L"Tank 行为预测"
 SKEETO_UI(TankPredictEntry, L"Tank attack prediction")
+SKEETO_UI(TankRockPath, L"Tank rock trajectory")
+SKEETO_UI(TankRockPathHint, L"    Solid: observed trail. Dashed: short estimate. Works on dedicated servers.")
 // L"    跟随 Tank 画出拳计时、朝向、攻击范围和看向目标；估算值，不是命中判定"
 SKEETO_UI(TankPredictEntryDesc, L"    Follows Tank with punch timer, facing, attack range, and look-at target; estimates, not hit checks.")
 // L"Tank 行为预测  v%s"
@@ -2045,7 +2034,6 @@ SKEETO_UI(Text_e866349b, L"    Set vanilla crosshair opacity to 0 (console: cl_c
 // L"[2] Nextbot刷新率 【0.1】"
 SKEETO_UI(Text_e8698489, L"[2] NextBot update interval [0.1]")
 // L"—— 1. 粒子平台 ——"
-SKEETO_UI(Text_e8edbc11, L"-- 1. Particle platform --")
 // L"救援"
 SKEETO_UI(Text_e8f5f3ea, L"Rescue")
 // L"[3] 空仓射击提示音，即Empty Magazine Sound Cue %s"
@@ -2070,7 +2058,6 @@ SKEETO_UI(Text_ea8881a8, L"Player8")
 // L"换人物失败：需要生还者"
 SKEETO_UI(Text_eacb30f9, L"Switch failed: you must be a survivor.")
 // L"    图标+粒子来源；缺失不借另一套"
-SKEETO_UI(Text_eacd0f8a, L"    Icon and particle source; no automatic substitution")
 // L"原版出场音乐"
 SKEETO_UI(Text_eb05cb72, L"Original Spawn Music")
 // L"【使用特感专用素材】"
@@ -2094,16 +2081,12 @@ SKEETO_UI(Text_ee831b2a, L"[3] Coach")
 // L"相对 autoexec.cfg：启动只跑一次；这里每个新章节都会再 exec 当前选中的那一套，局内可切换，也可 bind skt_cfg_next / skt_cfg_prev / skt_cfg_apply。"
 SKEETO_UI(Text_eec98e86, L"autoexec.cfg runs once at startup; this runs the selected preset each chapter. Switch in-game or bind skt_cfg_next / skt_cfg_prev / skt_cfg_apply.")
 // L"[3] 范围 【%s】"
-SKEETO_UI(Text_eed6ce6f, L"[3] Range [%s]")
+SKEETO_UI(Text_eed6ce6f, L"[4] Range [%s]")
 // L"[8] 强制关闭天气系统 %s"
 SKEETO_UI(Text_eeed8351, L"[8] Force weather off %s")
 // L"高尔夫球杆"
 SKEETO_UI(Text_ef6ad945, L"Golf Club")
 // L"—— 特殊反馈 ——"
-SKEETO_UI(HitFeedbackHitSection, L"-- Hit feedback --")
-SKEETO_UI(HitFeedbackLimitSection, L"-- Catalog limits --")
-SKEETO_UI(HitFeedbackVolumeSection, L"-- Feedback volume --")
-SKEETO_UI(HitFeedbackFriendlySection, L"-- Friendly fire --")
 // L"    章节不重置：回大厅清零"
 SKEETO_UI(Text_efb06600, L"    Keep across chapters: reset on returning to lobby")
 // L"消音冲锋枪"
@@ -2127,7 +2110,7 @@ SKEETO_UI(Text_f169afc8, L"Real-world clock")
 // L"    不改 / 0 / 24 / 40 / 120 / 100"
 SKEETO_UI(Text_f18be0b6, L"    Unchanged / 0 / 24 / 40 / 120 / 100")
 // L"[1] Skeeto粒子平台 本次%s  默认%s"
-SKEETO_UI(Text_f1a46dad, L"[1] Skeeto particle platform: this session %s  default %s")
+SKEETO_UI(Text_f1a46dad, L"[9] Skeeto particle platform: this session %s  default %s")
 // L"以下项目可分别启用，关闭后恢复启用前的设置。过关时会重新应用。"
 SKEETO_UI(Text_f1a7ad42, L"These options can be enabled separately. Disabling restores prior settings; enabled settings are reapplied on chapter changes.")
 // L"菱形"
@@ -2161,7 +2144,7 @@ SKEETO_UI(Text_f43ef3de, L"Renderer: waiting for the first video frame")
 // L"黄色竖向进度条"
 SKEETO_UI(Text_f4446c93, L"Yellow vertical progress bar")
 // L"[1] 特殊击杀反馈 %s"
-SKEETO_UI(Text_f471ee0e, L"[1] Special kill feedback %s")
+SKEETO_UI(Text_f471ee0e, L"[3] Special kill feedback %s")
 // L"竖排显示自己的3/4/5号槽位，方便摆到准星附近观察"
 SKEETO_UI(Text_f4b82c72, L"Vertical slots 3/4/5 for easy viewing near the crosshair")
 // L"优化听声辨位  v%s"
@@ -2460,7 +2443,7 @@ SKEETO_UI(DmgMotionRise, L"Rise")
 SKEETO_UI(DmgMotionDrift, L"Diagonal drift")
 SKEETO_UI(DmgMotionStill, L"Fade in place")
 SKEETO_UI(DmgMotionRow, L"[5] Motion: %s (-/+)")
-SKEETO_UI(ScriptDamageNumbersEntry, L"[9] 3D Damage, Kills [Settings]")
+SKEETO_UI(ScriptDamageNumbersEntry, L"[2] 3D Damage Numbers and Kills [Settings]")
 SKEETO_UI(ClientDmgNumSizeHint, L"    Crit style scales with the base size")
 SKEETO_UI(DmgCritThreshPageRow, L"[3] Crit threshold 1 %s")
 SKEETO_UI(DmgCritThresh2PageRow, L"[4] Crit threshold 2 >%d")
@@ -2980,9 +2963,9 @@ SKEETO_UI(KbSecClearCache, L"Clear unlocked datacache")
 
 SKEETO_UI(KbListSectionConflict, L"    The added entries may be hidden by vocalizer mods containing kb_act.lst.")
 
-SKEETO_UI(FeedbackJsonLimit, L"[7] JSON catalog limit [%d styles]")
+SKEETO_UI(FeedbackJsonLimit, L"[1] JSON catalog limit [%d styles]")
 SKEETO_UI(FeedbackJsonLimitHint, L"    Default 64, maximum 512. Applied on returning to the game main menu; no in-match rescan.")
-SKEETO_UI(ParticleManifestLimit, L"[8] Particle list limit [%d lists]")
+SKEETO_UI(ParticleManifestLimit, L"[2] Particle list limit [%d lists]")
 SKEETO_UI(ParticleManifestLimitHint, L"    Cycle: 16 / 32 / 48, default 32. Counts Skeeto particle lists registered at startup. A change applies on the next launch. Nothing is registered while the platform is off.")
 SKEETO_UI(MemoryCacheUnlocked, L"Unlocked")
 SKEETO_UI(MemoryPrivateCommit, L"Private commit")
@@ -3714,7 +3697,7 @@ SKEETO_UI(ProgressWaitingRoute, L"Waiting for an initial route distance")
 SKEETO_UI(ProgressReady, L"Route estimate ready")
 SKEETO_UI(ProgressServerReady, L"Listen-server progress available")
 SKEETO_UI(ProgressServerToast, L"Chapter progress %d%%")
-SKEETO_UI(BossHitTrigger, L"[3] Tank/Witch Hit trigger [%s]")
+SKEETO_UI(BossHitTrigger, L"[8] Tank/Witch Hit trigger [%s]")
 SKEETO_UI(BossHitRecentAttack, L"Recent attack + damage")
 SKEETO_UI(BossHitAnyDamage, L"Any damage")
 SKEETO_UI(BossHitTriggerHint, L"    Default: require recent local gunfire or melee to reduce repeated burn feedback. Any damage restores the previous behavior. Damage numbers and kill feedback are unaffected.")
@@ -3928,7 +3911,7 @@ SKEETO_UI(ScriptParryBoomer, L"[1] Boomer killed %s")
 SKEETO_UI(ScriptParryWitch, L"[2] Witch killed %s")
 SKEETO_UI(ScriptParrySkeet, L"[3] Airborne kill, including headshot %s")
 SKEETO_UI(ScriptParryMeleeSkeet, L"[4] Melee airborne kill %s")
-SKEETO_UI(BloodSplat, L"[4] Hit flesh sound %s")
+SKEETO_UI(BloodSplat, L"[6] Hit flesh sound %s")
 SKEETO_UI(BloodSplatHint, L"    Plays a flesh sound on a hit, kill, melee kill, or headshot kill. Hits follow the hit option; kills follow kill feedback. Requires the master sound switch.")
 SKEETO_UI(EscUiTitle, L"Game menu")
 SKEETO_UI(EscUiTitleFont, L"[4] Title font size [%d]")
@@ -4340,7 +4323,7 @@ SKEETO_UI(ScriptDamageKillModeSkulls, L"Skulls only")
 
 // CF dynamic crosshair (local full-feature build): independent entry and 9+2 page.
 SKEETO_UI(CfXhairTitle, L"CF Dynamic Crosshair  v%s")
-SKEETO_UI(CfXhairEnter, L"[6] CF Dynamic Crosshair [Open settings]")
+SKEETO_UI(CfXhairEnter, L"[2] CF Dynamic Crosshair [Open settings]")
 SKEETO_UI(CfXhairDotted, L"Dotted Cross")
 SKEETO_UI(CfXhairRing, L"Ring")
 SKEETO_UI(CfXhairToggle, L"[1] CF Dynamic Crosshair %s")
@@ -4377,16 +4360,13 @@ SKEETO_UI(FeedbackPickerVolume, L"Volume: %d%%  - / + to adjust")
 SKEETO_UI(FeedbackPickerQuery, L"Search: %s")
 SKEETO_UI(FeedbackPickerFollow, L"Follow the icon pack")
 SKEETO_UI(FeedbackPickerChannelOff, L"Turn off this infected channel")
-SKEETO_UI(FeedbackPickerEnter, L"[1] Free Mix (separate icon/voice selection)  [Open]")
-SKEETO_UI(FeedbackPickerPageTitle, L"Hit Feedback (3/3)  v%s")
-SKEETO_UI(FeedbackPickerHint, L"    Browse/search every pack; icon and voice can be picked from different packs")
-SKEETO_UI(FeedbackPickerHint2, L"    Inside: arrows to switch role/page, F to search, V to preview/listen, 0 to return")
+SKEETO_UI(FeedbackPickerEnter, L"[9] Free Mix (icons / voice) [Settings]")
 SKEETO_UI(FeedbackPickerVisualPageInfo, L"Page %d/%d    loaded icons available: %d")
 SKEETO_UI(FeedbackPickerVoicePageInfo, L"Page %d/%d    loaded voices available: %d")
 
 // CF bio/challenge kill feedback (independent page, 18 items / 2 sub-pages).
 SKEETO_UI(CfHudTitle, L"CF Bio/Challenge Kill Feedback  v%s")
-SKEETO_UI(CfHudEntry, L"[2] CF Bio / Challenge feedback  [Open settings]")
+SKEETO_UI(CfHudEntry, L"[1] CF Bio / Challenge feedback  [Open settings]")
 SKEETO_UI(CfHudMode, L"[1] Feedback mode [%s]")
 SKEETO_UI(CfHudScope, L"[2] Target scope [%s]")
 SKEETO_UI(CfHudStarSize, L"[3] Bio star size [%d%%]")
@@ -4410,9 +4390,16 @@ SKEETO_UI(CfHudDataOff, L"Stock arena feedback; CF stars and energy disabled")
 SKEETO_UI(CfHudHost, L"Local host: native damage events")
 SKEETO_UI(CfHudHostWait, L"Local host: waiting for damage events; estimates are used when unavailable")
 SKEETO_UI(CfHudClient, L"Public server: kills and SI estimates / synchronized Tank and Witch damage")
-SKEETO_UI(CfHudArena, L"Arena (stock feedback)")
-SKEETO_UI(CfHudBio, L"Bio yellow score")
-SKEETO_UI(CfHudChallenge, L"Challenge blue star energy")
+SKEETO_UI(CfHudArena, L"Off")
+SKEETO_UI(CfHudBio, L"Bio")
+SKEETO_UI(CfHudChallenge, L"Challenge")
 SKEETO_UI(CfHudAll, L"Common and special")
 SKEETO_UI(CfHudCommon, L"Common infected only")
 SKEETO_UI(CfHudSpecial, L"Special infected only")
+
+SKEETO_UI(HitFeedbackGroupMain, L"—— General Settings ——")
+SKEETO_UI(HitFeedbackPackSection, L"—— Asset Packs and Special Infected ——")
+SKEETO_UI(HitFeedbackMenuTitle, L"Hit Feedback (%d/%d)  v%s")
+SKEETO_UI(HitFeedbackHitSection, L"—— Hit Feedback ——")
+SKEETO_UI(HitFeedbackExtraSection, L"—— Independent Feedback ——")
+SKEETO_UI(HitFeedbackOtherSection, L"—— Other Settings ——")

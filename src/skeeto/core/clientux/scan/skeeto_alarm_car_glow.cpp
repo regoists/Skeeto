@@ -142,7 +142,7 @@ static bool AlarmCarGlowIsOrdinaryCarGlass(const char* path) {
 
 static bool AlarmCarGlowGlassStillArmed(int glassHandle, int carHandle) {
 	if (!glassHandle) return false;
-	void* glass = EntFromHandle(glassHandle);
+	void* glass = EntFromHandleStrict(glassHandle);
 	if (!AlarmCarGlowGlassDrawable(glass)) return false;
 	int parentHandle = 0;
 	if (!EntRead(glass, g_alarmCarMoveParentOff, &parentHandle) || parentHandle != carHandle)
@@ -205,7 +205,7 @@ void AlarmCarGlowPump() {
 	for (int i = 0; i < kAlarmCarCap; ++i) {
 		auto& slot = g_alarmCarSlots[i];
 		if (!slot.handle) continue;
-		void* entity = EntFromHandle(slot.handle);
+		void* entity = EntFromHandleStrict(slot.handle);
 		int current[4]{};
 		bool keep = false;
 		if (entity && EntReadBlock(entity, CampaignOutlineGlowTypeOffset(), current, sizeof(current))) {

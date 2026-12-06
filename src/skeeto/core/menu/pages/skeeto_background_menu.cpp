@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_background_menu.h"
+#include "clientux/system/skeeto_sound_volume_runtime.h"
 #include "platform/skeeto_background.h"
 #include "platform/skeeto_background_externs.h"
 #include "bus/skeeto_hub_menu_externs.h"
@@ -53,8 +54,7 @@ case BackgroundEngineMenuAction::AdjustVolume:
 	if (!dir) return MenuSelectChoice(digit);
 	g_backgroundVolume = ClampAdd(g_backgroundVolume, dir * 10, 0, 100);
 	SkeetoBackgroundSetVolume(g_backgroundVolume);
-	if (g_backgroundVolumeVar)
-		CvarPokeFloatValue(g_backgroundVolumeVar, (float)g_backgroundVolume);
+	BackgroundPushVolumeConVar(g_backgroundVolume);
 	break;
 case BackgroundEngineMenuAction::ToggleRandomStart:
 	g_optBackgroundRandomStart = !g_optBackgroundRandomStart;

@@ -6,12 +6,13 @@
 - 命中反馈新增「自由组合」页面，可分别选择普感与特感的图标包和击杀配音包，支持试听。击杀配音默认跟随原素材包，也可单独关闭，不影响普通命中音。
 - 命中反馈模块新增可选的 grenade 爆炸击杀（土质、榴弹击杀）图标与音效。
 - 命中反馈模块新增可选的 hit_head「命中头部反馈」，默认关闭。要生效，须在 Skeeto 菜单开启，并在素材包 JSON 中配置 hit_head 和对应素材。本地服房主优先使用服务端记录的命中部位，远端服仍由客户端根据弹着点估算。
-- 新增可选的 CF 生化／挑战反馈，包含计分、能量与击杀徽章，默认关闭。普感按确认的击杀计分，本地服和远端服使用同一规则。
+- 命中反馈新增独立的 3D 伤害与击杀（3D Damage, Kills），包含立体伤害数字、三色骷髅击杀提示、目标血量环和底部战役击杀计数。击杀统计栏保留默认的战役累计，新增「章节重置、团灭不清零」「章节重置、团灭清零」「章节不重置」和「持久化存储」四种模式，并支持位置移动。
+- 命中反馈新增可选的 CF 生化／挑战反馈，包含计分、能量与击杀徽章，默认关闭。普感按确认的击杀计分，本地服和远端服使用同一规则。
 - 本地服无敌 Bug 点显示可通过 skeeto_bug_toggle 指令或「键盘/鼠标 → 编辑按键」绑定切换。
-- SkeetoScript 新增独立的 3D 伤害与击杀（3D Damage, Kills），包含立体伤害数字、三色骷髅击杀提示、目标血量环和底部战役击杀计数。击杀统计栏保留默认的战役累计，新增「章节重置、团灭不清零」「章节重置、团灭清零」「章节不重置」和「持久化存储」四种模式，并支持位置移动。
 - 世界 HUD 的伤害数字新增运动轨迹调节，可选散开、上飘、斜飘或静止。
 - 动态准星新增可选的 CF 动态准星，有 6 种样式，支持移动与后坐力扩张和命中变色，默认关闭。
 - 新增支持用兼容的击杀配音包替换自己的燃烧瓶、土制炸弹和胆汁瓶投掷喊话；默认关闭，没有对应音效时保留原声。
+- 世界 HUD 新增 Tank 石头轨迹，默认关闭，支持本地服和专服。出手后用实线显示已飞过的路径，用虚线显示短程预测。
 修改：
 - 按高内聚、显式模块边界和单一写入者所有权全局重构项目，统一菜单页面登记、绘制分发和设置加载入口。
 - 多档菜单选项统一为数字选中，再用 - / + 双向调节，并统一选中提示和菜单交互规则。
@@ -25,12 +26,18 @@
 - Jockey 空爆判定现在要求离地至少 24 单位，减少台阶和贴地跳跃造成的误判。
 - 优化高清小地图底图的重绘及切图时的缓存清理，减少重复绘制和实体扫描。
 - 远端服的普感命中反馈使用更多有效弹着点辅助判定；仍是客户端估算。
+- 优化 Skeeto 自身的 ConVar 和控制台指令注册，走已验证的原生路径，避免覆盖同名的非 Skeeto 对象。
+- 优化 skt_cvar 和 CFG 预设的变量写入与恢复。保留 skt_cvar 过关重应用的行为，恢复时同时校验文本和实际数值。
+- 加固投掷物归属、战役描边与警报车高亮的实体句柄校验，避免实体槽被复用时认错对象。
+- 优化菜单按键处理，菜单接管的按键不再同时触发切枪等游戏操作。重新分组命中反馈选项，并把 CF 动态准星入口移到动态准星开关下方。
 修复：
 - TAB 面板显示实际血量数字，超过血条上限也能正常显示。
 - 闲置真人退出后，TAB 面板恢复显示人机名字。
 - 修复共享字体缓存导致 HUD 字号偏小或缩放调节失效的问题。
 - 修复 FPB 在被控、硬直、打包等动作拉远镜头时人物模型短暂透明的问题。
 - 修复部分地图的激光升级被物资雷达漏识别的问题。
+- 修复半自动武器按住连发导致固定机枪断续开火的问题。
+- 修复主菜单切换不同分辨率的 MP4 背景时可能发生的崩溃。
 	预设素材包：
 新增：
 - 新增 GVHBOX 三色命中提示和 3D 伤害与击杀素材。
@@ -49,6 +56,7 @@ Added:
 - The damage numbers in the World HUD add motion trajectory adjustment, with options for scatter, float up, diagonal float or static.
 - Dynamic crosshair adds an optional CF dynamic crosshair with 6 styles, supporting movement and recoil expansion and hit color change, disabled by default.
 - Added support for replacing your own molotov, pipe bomb and vomit jar throw shouts with compatible kill voice packs; disabled by default, original sounds are kept when no corresponding sound effect is available.
+- Added an optional Tank rock trajectory to the World HUD for local and dedicated servers. After release, a solid line shows the observed path and a dashed line shows the short-range prediction. Disabled by default.
 Changed:
 - Globally refactored the project with high cohesion, explicit module boundaries and single-writer ownership, unifying menu page registration, drawing dispatch and settings loading entry points.
 - Multi-level menu options are unified to numeric selection, then adjusted bidirectionally with - / +, with unified selection prompts and menu interaction rules.
@@ -62,12 +70,18 @@ Changed:
 - Jockey airburst determination now requires being at least 24 units off the ground, reducing misjudgment caused by steps and ground-hugging jumps.
 - Optimized redrawing of the HD minimap base map and cache cleanup during map changes, reducing repeated drawing and entity scanning.
 - Common infected hit feedback on remote servers uses more valid impact points to assist determination; still client estimation.
+- Improved Skeeto-owned ConVar and console command registration through verified native paths without overwriting non-Skeeto objects of the same name.
+- Improved ConVar writes and restoration for skt_cvar and CFG presets. skt_cvar still reapplies values across chapter transitions; restoration now verifies both the text and numeric values.
+- Strengthened entity-handle validation for throwable ownership, campaign outlines, and alarm car highlights to avoid mistaking a reused slot for the original entity.
+- Menu keys no longer also trigger gameplay actions such as weapon switching when the menu captures them. Regrouped Hit Feedback options and moved the CF Dynamic Crosshair entry below the Dynamic Crosshair toggle.
 Fixed:
 - The TAB panel displays the actual health number, and can display normally even when exceeding the health bar limit.
 - After an idle human player exits, the TAB panel resumes displaying the bot name.
 - Fixed the issue where shared font cache causes HUD font size to be too small or scaling adjustment to be ineffective.
 - Fixed the issue where the character model briefly becomes transparent when FPB pulls the camera back during actions such as being controlled, stagger, and healing.
 - Fixed the issue where laser upgrades on some maps are missed by item radar recognition.
+- Fixed semi-automatic hold-to-fire causing intermittent fire on mounted machine guns.
+- Fixed a potential crash when switching between main-menu MP4 backgrounds with different resolutions.
 	Preset Asset Pack:
 Added:
 - Added GVHBOX three-color hit prompts and 3D Damage, Kills assets.

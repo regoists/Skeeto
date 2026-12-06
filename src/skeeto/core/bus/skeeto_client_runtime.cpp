@@ -28,6 +28,7 @@
 #include "clientux/scan/skeeto_acid_outline.h"
 #include "clientux/system/skeeto_throw_land.h"
 #include "clientux/system/skeeto_tank_predict.h"
+#include "hud/world/skeeto_tank_rock_path.h"
 #include "clientux/system/skeeto_no_corpse.h"
 #include "clientux/system/skeeto_screenfade.h"
 #include "clientux/system/skeeto_screenfade_externs.h"
@@ -132,6 +133,7 @@
 #include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_owned_cvar.h"
 #include "shared/skeeto_fast_load.h"
 #include "platform/skeeto_cache_offload.h"
 #include "platform/skeeto_elim_persist.h"
@@ -492,6 +494,7 @@ void BackgroundApplyConfig();
 void BackgroundSyncVolumeFromConVar();
 
 void AudioMixerPushConVars();
+static void PumpSkeetoOwnedConVars();
 int ConVarReadIntBounded(void* var, int lo, int hi);
 bool CvarPokeFloatValue(void* var, float v);
 bool DirectorTempoRead(int* outTempo);
@@ -1308,7 +1311,7 @@ bool HudAnyCustomPaintWanted() {
 	if (g_optClientShellImpact || (g_optClientClankReload && ClientUxDelayedSfxPending())) return true;
 	if (g_optClientLowHealthCue || ClientUxScreenFadePending()) return true;
 	if (ScriptExtrasActive()) return true;
-	if (g_optClientThrowLand) return true;
+	if (g_optClientThrowLand || TankRockPathEnabled()) return true;
 	if (g_optClientAcidOutline) return true;
 	if (g_optClientTongueCutHud) return true;
 	if (g_optClientNoCorpseSi || g_optClientNoCorpseCi) return true;
@@ -3198,7 +3201,8 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	MemProbeGamePump();
 	CacheOffloadGamePump(); // Disabled: no host, cache hooks, scans or engine queries.
 	UiLanguagePump(); // Bounded startup detection; ready state is one bool check.
-	AudioMixerSyncFromConVars(); // Fixed 20-entry table, throttled to 100 ms on the game thread.
+	PumpSkeetoOwnedConVars();
+	AudioMixerSyncFromConVars();
 	// Driver-only module must run before the in-game panel early return (chapter loading audio).
 	const bool safeMusicMenu = g_menuVisible && !g_menuParked
 		&& (g_menuPage == kMenuPageSafeMusic || g_menuPage == kMenuPageSafeMusicList);
@@ -3293,6 +3297,11 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	LastMusicPaintPump(); // Driver-only: bounded roster sampling, no HUD or sound hook.
 	const bool gameUiVisibleNow = EngGameUiVisible();
 	g_paintGameUiVisible.store(gameUiVisibleNow, std::memory_order_relaxed);
+	TankRockPathPump(TankRockPathEnabled() && playableWorld && !gameUiVisibleNow
+		&& !g_paintLoading.load(std::memory_order_relaxed)
+		&& !g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)
+		&& !g_hudPostMissionQuiet && !g_optHideAllWorldHud && !g_optPauseSampling && SkeetoFeaturesOn(),
+		g_campaignMapEpoch.load(std::memory_order_relaxed));
 	// Leave cfg restoration after the load pump. Early view can show the
 	// first Paint before the game actually releases the team.
 	if (playableWorld && g_mapEnterCvarReapplyPending.load(std::memory_order_acquire)) {
@@ -3547,6 +3556,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		}
 		if (worldHudVisible && (g_optClientInfectedHp || (g_hpTipUntil && g_hpTipLine[0]))) SiHealthInfectedHpPaint();
 		if (worldHudVisible && (g_optStaggerHud || StaggerHudHasTarget())) StaggerHudPaint();
+		if (worldHudVisible && TankRockPathEnabled()) TankRockPathPaint();
 		if (worldHudVisible && g_optWorldTankPredict) WorldTankPredictPaint();
 		else if (g_wtpSlotCount > 0) WorldTankPredictClear();
 		if (worldHudVisible && (g_optClientDmgNum || g_optWorldFriendlyFireDmgNum || ClientDmgNumHasActiveSlots()))
@@ -3634,6 +3644,8 @@ static void __fastcall Hooked_BackgroundEarlyEnginePaint(void* ecx, void* edx, i
 	const bool backgroundPaint = g_optBackgroundEngine
 		&& g_backgroundCoreInitialized.load(std::memory_order_acquire)
 		&& !g_backgroundShutdownPending.load(std::memory_order_acquire);
+	PumpSkeetoOwnedConVars();
+	AudioMixerSyncFromConVars();
 	NativeUiPaintPump(mode, g_levelInitResetRequestedAt);
 	const bool homepagePaint=g_optMainMenuUi||g_mainUiBackgroundOnly.load(std::memory_order_relaxed);
 	if(homepagePaint){MainUiBeforePaint(mode);g_mainUiInputReady.store(false,std::memory_order_release);}
@@ -4387,39 +4399,85 @@ static void BackgroundRestoreOriginal() {
 	}
 }
 
+using BackgroundSurfaceDelete = bool(__thiscall*)(void*, int);
+
+static BackgroundSurfaceDelete BackgroundFindTextureDelete() {
+	// Retail Surface031 slot 33 forwards the ID to TextureDictionary::DestroyTexture.
+	// Its return byte is always zero; it is not a success flag.
+	const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(L"vguimatsurface.dll"));
+	void* fn = VGet(g_surf, 33);
+	if (!base || reinterpret_cast<uintptr_t>(fn) != base + 0x8490) return nullptr;
+	static constexpr unsigned char expected[] = {
+		0x55,0x8b,0xec,0xe8,0x28,0xec,0x00,0x00,0x8b,0x4d,0x08,0x8b,0x10,0x8b,
+		0x52,0x04,0x51,0x8b,0xc8,0xff,0xd2,0x32,0xc0,0x5d,0xc2,0x04,0x00
+	};
+	unsigned char code[sizeof(expected)]{};
+	return skmem::Copy(code, fn, sizeof(code)) && !memcmp(code, expected, sizeof(code))
+		? reinterpret_cast<BackgroundSurfaceDelete>(fn) : nullptr;
+}
+
+static bool BackgroundUploadFrame(int id, const SkeetoBackgroundFrame& frame) {
+	if (SurfSetTextureBGRX(id, frame.bgra, frame.width, frame.height)) return true;
+	const size_t need = (size_t)frame.width * frame.height * 4u;
+	if (need > g_backgroundSurfaceRgbaBytes) {
+		void* next = realloc(g_backgroundSurfaceRgba, need);
+		if (!next) return false;
+		g_backgroundSurfaceRgba = (unsigned char*)next;
+		g_backgroundSurfaceRgbaBytes = need;
+	}
+	for (size_t i = 0; i < need; i += 4) {
+		g_backgroundSurfaceRgba[i + 0] = frame.bgra[i + 2];
+		g_backgroundSurfaceRgba[i + 1] = frame.bgra[i + 1];
+		g_backgroundSurfaceRgba[i + 2] = frame.bgra[i + 0];
+		g_backgroundSurfaceRgba[i + 3] = 255;
+	}
+	SurfSetTextureRGBA(id, g_backgroundSurfaceRgba, frame.width, frame.height, 1);
+	return true;
+}
+
 static bool BackgroundEnsureTexture(const SkeetoBackgroundFrame& frame) {
 	if (!MenuEnsureSurf() || !frame.bgra || frame.width <= 0 || frame.height <= 0) return false;
-	if (g_backgroundTextureId < 0) {
+	const int previousId = g_backgroundTextureId;
+	const bool needsNewTexture = previousId < 0
+		|| g_backgroundTextureW != frame.width || g_backgroundTextureH != frame.height;
+	if (!needsNewTexture && g_backgroundTextureSerial == frame.serial) return true;
+
+	int id = previousId;
+	BackgroundSurfaceDelete release = nullptr;
+	if (needsNewTexture) {
+		// Surface binds procedural dimensions when the ID is first uploaded.
+		// A later upload to the same ID replaces backing pixels, not the allocation.
+		// Never send a different rectangle to that ID.
+		release = BackgroundFindTextureDelete();
+		if (!release) return false;
 		using CreateIdFn = int(__thiscall*)(void*, bool);
 		auto create = (CreateIdFn)VGet(g_surf, kVmtSurfCreateNewTextureID);
 		if (!create || !IsExec((void*)create)) return false;
-		g_backgroundTextureId = create(g_surf, true);
-		if (g_backgroundTextureId < 0) return false;
+		id = create(g_surf, true);
+		if (id < 0 || id == previousId) return false;
 	}
-	if (g_backgroundTextureSerial != frame.serial
-		|| g_backgroundTextureW != frame.width || g_backgroundTextureH != frame.height) {
-		if (!SurfSetTextureBGRX(g_backgroundTextureId, frame.bgra, frame.width, frame.height)) {
-			const size_t need = (size_t)frame.width * frame.height * 4u;
-			if (need > g_backgroundSurfaceRgbaBytes) {
-				void* next = realloc(g_backgroundSurfaceRgba, need);
-				if (!next) return false;
-				g_backgroundSurfaceRgba = (unsigned char*)next;
-				g_backgroundSurfaceRgbaBytes = need;
-			}
-			for (size_t i = 0; i < need; i += 4) {
-				g_backgroundSurfaceRgba[i + 0] = frame.bgra[i + 2];
-				g_backgroundSurfaceRgba[i + 1] = frame.bgra[i + 1];
-				g_backgroundSurfaceRgba[i + 2] = frame.bgra[i + 0];
-				g_backgroundSurfaceRgba[i + 3] = 255;
-			}
-			SurfSetTextureRGBA(g_backgroundTextureId, g_backgroundSurfaceRgba,
-				frame.width, frame.height, 1);
+	if (!BackgroundUploadFrame(id, frame)) {
+		if (needsNewTexture) release(g_surf, id);
+		return false;
+	}
+	if (needsNewTexture) {
+		int width = 0, height = 0;
+		if (!SurfTryTextureSize(id, &width, &height)
+			|| width < frame.width || height < frame.height) {
+			release(g_surf, id);
+			return false;
 		}
-		g_backgroundTextureSerial = frame.serial;
+		if (previousId >= 0) {
+			release(g_surf, previousId);
+			Log("background: resized video texture %dx%d -> %dx%d",
+				g_backgroundTextureW, g_backgroundTextureH, frame.width, frame.height);
+		}
+		g_backgroundTextureId = id;
 		g_backgroundTextureW = frame.width;
 		g_backgroundTextureH = frame.height;
-		BackgroundNoteContentUv(frame.width, frame.height);
 	}
+	g_backgroundTextureSerial = frame.serial;
+	BackgroundNoteContentUv(frame.width, frame.height);
 	return true;
 }
 
@@ -4919,6 +4977,7 @@ const wchar_t* ThrowLandStyleHint() {
 #include "clientux/scan/skeeto_clientux_scan_kinds.h"
 int ElimHudMenuPageCount();
 int HitFeedbackMenuPageCount();
+int HitFeedbackMenuPageCount();
 int KillFeedMenuPageCount();
 int UpgradeAmmoHudMenuPageCount();
 int MateAlertMenuPageCount();
@@ -5012,7 +5071,8 @@ int MenuPageSubCount(int page) {
 	case kMenuPageOverlayHud: return MenuPageCountForItems(OverlayHudRootMenuItemCount());
 	case kMenuPageOverlayAmmo: case kMenuPageOverlayReload: case kMenuPageOverlayFireGate:
 		return MenuPageCountForItems(OverlayHudEditMenuItemCountForPage(page));
-	case kMenuPageHitFeedback: return HitFeedbackMenuPageCount(); // 由命中反馈顺序表推导 9+3
+
+	case kMenuPageHitFeedback: return HitFeedbackMenuPageCount();
 	case kMenuPageCfCrosshair: return MenuPageCountForItems((int)_countof(kCfXhairMenuItems)); // 9+2
 	case kMenuPageFeedbackPicker: return FeedbackPickerPageCount(); // 动态列表页数
 	case kMenuPageCfFeedback: return MenuPageCountForItems((int)_countof(kCfFeedbackMenuItems)); // 18 项 2 页
@@ -5259,71 +5319,14 @@ bool CfgOvMenuSetById(const char* id, bool applyNow) { return CfgOvSetById(id, a
 
 
 
-static void* RegisterSkeetoIntConVar(const char* name, const char* help,
-	int initial, int defaultValue, int lo, int hi) {
-	if (!g_cvar || !name || !name[0]) return nullptr;
-	if (void* existing = CvarFind(name)) return existing;
-	// L4D2 ConVar layout is confirmed elsewhere in this module by its parent and
-	// value offsets. Reuse the engine-owned ConVar vtables and register fixed,
-	// process-lifetime objects with buffers large enough for every legal value.
-	void* prototype = CvarFind("volume");
-	if (!prototype || !PtrCommitted(prototype)) {
-		Log("WARN: ConVar prototype unavailable for '%s'", name);
-		return nullptr;
-	}
-	uint8_t* mem = (uint8_t*)malloc(96);
-	char* value = (char*)malloc(16);
-	char* defaultText = (char*)malloc(16);
-	if (!mem || !value || !defaultText) {
-		if (mem) free(mem);
-		if (value) free(value);
-		if (defaultText) free(defaultText);
-		return nullptr;
-	}
-	memset(mem, 0, 96);
-	snprintf(value, 16, "%d", initial);
-	snprintf(defaultText, 16, "%d", defaultValue);
-	*(void**)(mem + 0x00) = *(void**)((uint8_t*)prototype + 0x00);
-	*(const char**)(mem + 0x0C) = name;
-	*(const char**)(mem + 0x10) = help;
-	*(int*)(mem + 0x14) = kFCvarArchive;
-	*(void**)(mem + 0x18) = *(void**)((uint8_t*)prototype + 0x18);
-	*(void**)(mem + 0x1C) = mem;
-	*(const char**)(mem + 0x20) = defaultText;
-	*(char**)(mem + 0x24) = value;
-	*(int*)(mem + 0x28) = 16;
-	*(float*)(mem + 0x2C) = (float)initial;
-	*(int*)(mem + 0x30) = initial;
-	*(bool*)(mem + 0x34) = true;
-	*(float*)(mem + 0x38) = (float)lo;
-	*(bool*)(mem + 0x3C) = true;
-	*(float*)(mem + 0x40) = (float)hi;
-	using RegisterFn = void(__thiscall*)(void*, void*);
-	auto registerFn = (RegisterFn)VGet(g_cvar, 6);
-	if (!registerFn || !IsExec((void*)registerFn)) {
-		Log("WARN: ConVar register entry unavailable for '%s'", name);
-		free(defaultText);
-		free(value);
-		free(mem);
-		return nullptr;
-	}
-	registerFn(g_cvar, mem);
-	void* var = CvarFind(name);
-	if (!var) {
-		Log("WARN: ConVar registration failed for '%s'", name);
-		return nullptr;
-	}
-	Log("cvar '%s' registered value=%d range=%d..%d", name, initial, lo, hi);
-	return var;
-}
-
 static void RegisterSkeetoBackgroundVolumeConVar() {
 	if (g_backgroundVolumeVar) return;
-	g_backgroundVolumeVar = RegisterSkeetoIntConVar("skeeto_background_volume",
-		"Global Skeeto MP4 background volume (0-100)", g_backgroundVolume, 100, 0, 100);
+	g_backgroundVolumeVar = RegisterSkeetoOwnedIntConVar("skeeto_background_volume",
+		"Global Skeeto MP4 background volume (0-100)", g_backgroundVolume, "100", 0, 100);
 }
 
 static void RegisterSkeetoAudioMixerConVars() {
+	static_assert(kAudioMixerConVarCount + 1 <= kSkeetoOwnedConVarCapacity);
 	static const char* const names[kAudioMixerConVarCount] = {
 		"skeeto_audio_mixer_enabled",
 		"skeeto_audio_gunfire_volume", "skeeto_audio_weapon_handling_volume",
@@ -5354,14 +5357,23 @@ static void RegisterSkeetoAudioMixerConVars() {
 		"Skeeto custom safe-room completion music volume (0-100)",
 		"Skeeto last-survivor Rainie Love music volume (0-100)",
 	};
-	g_audioMixerVars[0] = RegisterSkeetoIntConVar(names[0], help[0],
-		g_optClientSoundVolume ? 1 : 0, 0, 0, 1);
+	g_audioMixerVars[0] = RegisterSkeetoOwnedIntConVar(names[0], help[0],
+		g_optClientSoundVolume ? 1 : 0, "0", 0, 1);
 	for (int i = 1; i < kAudioMixerConVarCount; ++i) {
 		int* value = AudioMixerPercentPtr(i);
-		g_audioMixerVars[i] = RegisterSkeetoIntConVar(names[i], help[i],
-			value ? *value : 100, 100, 0, 100);
+		g_audioMixerVars[i] = RegisterSkeetoOwnedIntConVar(names[i], help[i],
+			value ? *value : 100, "100", 0, 100);
 	}
 }
+
+static void PumpSkeetoOwnedConVars() {
+	static bool registered = false;
+	if (registered || !g_run.load(std::memory_order_relaxed) || !SkeetoOwnedConVarsReady()) return;
+	registered = true;
+	RegisterSkeetoBackgroundVolumeConVar();
+	RegisterSkeetoAudioMixerConVars();
+}
+
 
 
 
@@ -6240,16 +6252,15 @@ static DWORD WINAPI MainThread(LPVOID) {
 
 	DWORD particleChainDeadline = 0;
 	for (int i = 0; i < 180; ++i) {
-		// ICvar/ConCommand must be ready before the game's autoexec is consumed;
-		// the normal bootstrap below intentionally waits longer for other systems.
+		// Keep the existing early console command attempt for autoexec.
+		// Owned variables only resolve their ABI here; they register on Paint.
 		if (!g_engine && GetModuleHandleA("engine.dll"))
 			g_engine = GetIface("engine.dll", "VEngineClient013");
 		if (!g_cvar && GetModuleHandleA("vstdlib.dll"))
 			g_cvar = GetIface("vstdlib.dll", "VEngineCvar007");
 		if (g_cvar && GetModuleHandleA("client.dll")) {
 			RegisterSkeetoCvarCommands();
-			RegisterSkeetoBackgroundVolumeConVar();
-			RegisterSkeetoAudioMixerConVars();
+			PrepareSkeetoOwnedConVarABI();
 		}
 		// Must be armed before client.dll builds its first particle manifest. The
 		// installer is a no-op unless the user enabled this option before launch.
@@ -6310,8 +6321,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 	} else {
 		UnlockOverlayCommand();
 		XhairEngineUnlockCvars();
-		RegisterSkeetoBackgroundVolumeConVar();
-		RegisterSkeetoAudioMixerConVars();
+		PrepareSkeetoOwnedConVarABI();
 		RegisterSkeetoMenuCommand();
 		ListenLocalCsEnsure();
 		FxHpCsEnsure();

@@ -75,7 +75,7 @@ static void SetColor(const void* data,void* p,void* out) {
  float* rgb=(float*)((char*)p+24);for(int i=0;i<3;++i)rgb[i]=(float)((color>>(8*i))&255)/255.f;
 }
 static int setterCalls=0;
-static void* EntFromHandle(int h) { int i=h&4095; return i>0&&i<2048&&entities[i].handle==h ? &entities[i] : nullptr; }
+static void* EntFromHandleStrict(int h) { int i=h&4095; return i>0&&i<2048&&entities[i].handle==h ? &entities[i] : nullptr; }
 template<class T> bool EntRead(void* e,int off,T* out) { if(!e)return false; memcpy(out,(char*)e+off,sizeof(T)); return true; }
 static bool EntReadBlock(void* e,int off,void* out,size_t size) { if(!e)return false; memcpy(out,(char*)e+off,size); return true; }
 template<class T> bool EntWrite(void* e,int off,const T& value) { memcpy((char*)e+off,&value,sizeof(T)); return true; }

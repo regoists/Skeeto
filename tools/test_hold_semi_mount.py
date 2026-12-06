@@ -1,0 +1,121 @@
+"""Exercise the production hold-to-fire Paint gate around mounted weapons."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from skeeto_core_paths import locate
+from skeeto_test_harness import CPP17, block, check_fixture, compile_cpp, write_cpp
+
+MOCK = r"""
+#include <Windows.h>
+#include <atomic>
+#include <cassert>
+#include <cstdint>
+
+static bool g_optClientHoldSemiFire=true, g_optClientHoldSemiAac=false;
+static bool g_optShotgunReloadPump=false, g_optShotgunReloadAuto=false, g_menuVisible=false;
+static bool g_holdSemiUiGate=false, g_holdSemiMacroUp=false, g_holdSemiAacSession=false;
+static std::atomic_bool g_run{true}, g_paintInGame{true}, g_paintGameUiVisible{false};
+static std::atomic_bool g_holdSemiHookAlive{true}, g_holdSemiPhysDown{true};
+static std::atomic_uint g_holdSemiHookEvents{1};
+static unsigned g_holdSemiClicks=0, g_holdSemiClickFails=0;
+static DWORD g_holdSemiMacroDownAt=0, g_holdSemiNextCycle=50, g_holdSemiLastPressAt=0;
+static DWORD g_holdSemiMacroUpAt=0, clockMs=1000;
+static constexpr DWORD kHoldSemiAacUpMs=48;
+static int g_holdSemiWeaponState=1, g_offTpsMountedGun=0, g_offTpsMountedWeapon=1;
+static int ups=0, downs=0, localReads=0, identityReads=0;
+static bool reloadWants=false, foreground=true;
+static uint8_t pawn[2]{};
+
+#define GetTickCount FixtureTick
+static DWORD FixtureTick(){ return clockMs; }
+static bool SkeetoFeaturesOn(){ return true; }
+static int EngLocal(){ ++localReads; return 1; }
+static void* EntGet(int){ return pawn; }
+static bool EntRead(const void* entity, int off, uint8_t* out){
+    if(off < 0 || off >= 2 || !entity) return false;
+    *out=static_cast<const uint8_t*>(entity)[off];
+    return true;
+}
+static bool HoldSemiCanInject(){ return foreground; }
+static bool HoldSemiInjectMouse(bool down){ if(down) ++downs; else ++ups; return true; }
+static void HoldSemiMacroAbort(){ g_holdSemiMacroUp=false; }
+static void HoldSemiEnsureHookThread(){}
+static void HoldSemiShutdownHookThread(){}
+static void HoldSemiPlayerHoldingAttack(int*){}
+static void HoldSemiUpdateStatus(bool,bool,int){}
+static void HoldSemiRefreshIdentity(){ ++identityReads; }
+static void HoldSemiAutoReloadTick(bool active,DWORD){ reloadWants=active; }
+static DWORD HoldSemiNextCycleMs(){ return 50; }
+static DWORD HoldSemiCycleBaseMs(){ return 50; }
+static DWORD HoldSemiReleaseMs(){ return 16; }
+"""
+
+CASES = r"""
+int main(){
+    // A supported pistol stays selected while operating either stock gun.
+    pawn[0]=1;
+    ClientUxHoldSemiPump();
+    assert(ups==0 && downs==0 && identityReads==0);
+    pawn[0]=0; pawn[1]=1;
+    g_optShotgunReloadPump=true;
+    ClientUxHoldSemiPump();
+    assert(ups==0 && downs==0 && !reloadWants);
+    g_optShotgunReloadPump=false;
+
+    // On foot the normal release starts. Mounting in this release window
+    // restores the still-held button once, and never starts another pulse.
+    pawn[1]=0;
+    ClientUxHoldSemiPump();
+    assert(g_holdSemiMacroUp && ups==1 && downs==0);
+    pawn[1]=1;
+    ClientUxHoldSemiPump();
+    assert(!g_holdSemiMacroUp && ups==1 && downs==1);
+    clockMs+=250;
+    ClientUxHoldSemiPump();
+    assert(ups==1 && downs==1);
+
+    // No press on surrendering a release if the physical button was released,
+    // the game is not foreground, or the menu owns input.
+    g_holdSemiMacroUp=true; g_holdSemiPhysDown=false;
+    ClientUxHoldSemiPump();
+    assert(!g_holdSemiMacroUp && downs==1);
+    g_holdSemiPhysDown=true; g_holdSemiMacroUp=true; foreground=false;
+    ClientUxHoldSemiPump();
+    assert(!g_holdSemiMacroUp && downs==1);
+    foreground=true; g_holdSemiMacroUp=true; g_menuVisible=true;
+    ClientUxHoldSemiPump();
+    assert(!g_holdSemiMacroUp && downs==1);
+    g_menuVisible=false;
+
+    // Unknown netvar does not cause input during a map/identity transition.
+    pawn[1]=0; g_offTpsMountedWeapon=-1;
+    ClientUxHoldSemiPump();
+    assert(ups==1 && downs==1);
+    g_offTpsMountedWeapon=1;
+    ClientUxHoldSemiPump();
+    assert(g_holdSemiMacroUp && ups==2);
+    clockMs+=17;
+    ClientUxHoldSemiPump();
+    assert(!g_holdSemiMacroUp && downs==2);
+
+    const int reads=localReads;
+    g_optClientHoldSemiFire=false;
+    ClientUxHoldSemiPump();
+    assert(localReads==reads && ups==2 && downs==2);
+}
+"""
+
+
+if __name__ == "__main__":
+    source = locate("skeeto_hold_to_fire.cpp").read_text(encoding="utf-8-sig")
+    funcs = source[source.index("enum class HoldSemiMountState"):source.index("static HoldSemiMountState HoldSemiReadMountState")]
+    funcs += block(source, r"^static HoldSemiMountState HoldSemiReadMountState\(")
+    funcs += block(source, r"^static void HoldSemiYieldAttackToMount\(")
+    funcs += block(source, r"^void ClientUxHoldSemiPump\(")
+    with TemporaryDirectory(prefix="skeeto-hold-semi-mount-") as tmp:
+        directory = Path(tmp)
+        test = write_cpp(directory / "fixture.cpp", MOCK + "\n" + funcs + CASES)
+        exe = directory / "fixture.exe"
+        compile_cpp([test], exe, flags=CPP17)
+        check_fixture(exe)
+    print("PASS hold-to-fire: both mounted flags, physical handoff, normal cadence, and unknown state")

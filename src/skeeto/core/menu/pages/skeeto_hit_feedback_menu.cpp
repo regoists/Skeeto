@@ -7,18 +7,26 @@
 #include "shared/skeeto_runtime.h"
 
 int HitFeedbackMenuPageCount() {
-	return (HitFeedbackMenuItemCount() + kMenuItemsPerPage - 1) / kMenuItemsPerPage;
+	return kHitFeedbackMenuPageCount;
 }
 
 bool HitFeedbackMenuKey(int digit) {
 	if (g_menuPage != kMenuPageHitFeedback) return false;
 	if (digit == 0) {
-		g_menuPage = 0;
+		g_menuPage = kMenuPageRoot;
+		g_menuSub = 0;
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
 	const HitFeedbackMenuItem* item = HitFeedbackMenuItemAt(g_menuSub, digit);
 	if (!item) return false;
+	if (item->targetPage >= 0) {
+		g_menuPage = item->targetPage;
+		g_menuSub = 0;
+		if (item->action == HitFeedbackMenuAction::OpenFeedbackPicker) FeedbackPickerCollect();
+		MenuMarkDirty();
+		return true;
+	}
 	switch (item->action) {
 	case HitFeedbackMenuAction::ToggleSpecialKill:
 		g_optKillFx = !g_optKillFx;
@@ -79,17 +87,6 @@ bool HitFeedbackMenuKey(int digit) {
 		g_optSiSound = !g_optSiSound;
 		Log("menu: siSound=%d", g_optSiSound ? 1 : 0);
 		break;
-	case HitFeedbackMenuAction::OpenFeedbackPicker:
-		g_menuPage = kMenuPageFeedbackPicker;
-		g_menuSub = 0;
-		FeedbackPickerCollect();
-		MenuMarkDirty();
-		return true;
-	case HitFeedbackMenuAction::OpenCfFeedback:
-		g_menuPage = kMenuPageCfFeedback;
-		g_menuSub = 0;
-		MenuMarkDirty();
-		return true;
 	default:
 		return false;
 	}

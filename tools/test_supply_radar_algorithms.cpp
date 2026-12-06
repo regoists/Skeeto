@@ -2,14 +2,14 @@
 // parser must publish exactly what the one-shot parser publishes, at any step size, and fail closed.
 #include <cstdio>
 #include <string>
-#include "../src/skeeto/core/skeeto_navigation/performance.h"
-#include "../src/skeeto/core/skeeto_navigation/supply_radar/radar_abi.h"
+#include "navigation/skeeto_navigation/performance.h"
+#include "navigation/skeeto_navigation/supply_radar/radar_abi.h"
 namespace supplyradar {
-#include "../src/skeeto/core/skeeto_navigation/supply_radar/radar_math.h"
-#include "../src/skeeto/core/skeeto_navigation/supply_radar/items.h"
-#include "../src/skeeto/core/skeeto_navigation/supply_radar/budget_clock.h"
-#include "../src/skeeto/core/skeeto_navigation/supply_radar/map_supply.h"
-#include "../src/skeeto/core/skeeto_navigation/supply_radar/map_supply_parser.h"
+#include "navigation/skeeto_navigation/supply_radar/radar_math.h"
+#include "navigation/skeeto_navigation/supply_radar/items.h"
+#include "navigation/skeeto_navigation/supply_radar/budget_clock.h"
+#include "navigation/skeeto_navigation/supply_radar/map_supply.h"
+#include "navigation/skeeto_navigation/supply_radar/map_supply_parser.h"
 }
 using namespace supplyradar;
 static int failures=0,checks=0;
@@ -28,7 +28,9 @@ static bool Increment(map_supply::Map& map,const std::string& data,unsigned acti
     while(parser.Active()&&++calls<400000)parser.Step(100000,actions);
     Check(!parser.Active(),"incremental parser terminates");
     Check(map.loaded==expected&&(began||!expected),"incremental result matches one-shot result");
-    if(expected&&map.loaded)Check(map.supplies==oneShot.supplies&&map.parents==oneShot.parents&&map.entities==oneShot.entities&&map.buttonDisplays==oneShot.buttonDisplays,"incremental counts match one-shot counts");
+    if(expected&&map.loaded)Check(map.supplies==oneShot.supplies&&map.parents==oneShot.parents&&map.entities==oneShot.entities&&
+        map.buttonDisplays==oneShot.buttonDisplays&&map.upgradeSiteCount==oneShot.upgradeSiteCount&&
+        map.upgradeSiteOverflow==oneShot.upgradeSiteOverflow,"incremental counts match one-shot counts");
     return map.loaded;
 }
 static void SupplyFlags(){
@@ -55,6 +57,21 @@ static void Laser(){
     Check(Increment(map,Entity("upgrade_laser_sight","0 0 0","\"spawnflags\" \"8\""))&&map.FixedLaser({0,0,8})&&!map.FixedLaser({2,0,0}),"fixed laser uses a tight position match");
     Check(Increment(map,Entity("upgrade_spawn","0 0 0","\"laser_sight\" \"1\" \"upgradepack_incendiary\" \"1\" \"upgradepack_explosive\" \"0\""))&&!map.FixedLaser({0,0,0}),"mixed upgrade pack is not a fixed laser");
 }
+static void DroppedLaserSpawner(){
+    static map_supply::Map map;
+    const auto only=Entity("upgrade_spawn","0 0 60","\"laser_sight\" \"1\"");
+    Check(Increment(map,only)&&map.FixedLaser({0,0,0})&&map.FixedLaser({0,0,-60}),"laser-only spawner survives floor drop and omitted ammo keys");
+    Check(!map.FixedLaser({0,0,-61})&&!map.FixedLaser({2,0,0})&&!map.FixedLaser({0,0,69}),"fallback keeps directional, vertical and horizontal limits");
+    const auto mixed=Entity("upgrade_spawn","0 0 0","\"laser_sight\" \"1\" \"upgradepack_incendiary\" \"1\"");
+    Check(Increment(map,only+mixed)&&!map.FixedLaser({0,0,0}),"overlapping mixed sites veto a fallback guess");
+    const auto ammo=Entity("upgrade_spawn","0 0 20","\"upgradepack_explosive\" \"1\"");
+    Check(Increment(map,only+ammo)&&!map.FixedLaser({0,0,0}),"overlapping ammo-only sites veto a fallback guess");
+    const auto elsewhere=Entity("upgrade_spawn","200 0 0","\"laser_sight\" \"1\" \"upgradepack_incendiary\" \"1\"");
+    Check(Increment(map,only+elsewhere)&&map.FixedLaser({0,0,0}),"unrelated mixed sites do not mask a confirmed column");
+    std::string overflow=only;for(int i=0;i<256;++i)overflow+=elsewhere;
+    Check(Increment(map,overflow)&&map.upgradeSiteOverflow&&!map.FixedLaser({0,0,0}),"overflow disables only the extended spawner hint");
+    Check(Increment(map,only)&&map.FixedLaser({0,0,0}),"new map clears overflow and stale upgrade sites");
+}
 static void MalformedAndLimits(){
     static map_supply::Map map;
     const std::string malformed[]={"","{\"classname\" \"worldspawn\"","{\"origin\" \"1 2\"}","{\"classname\" \"worldspawn\" \"classname\" \"func_door\"}","{\"spawnflags\" \"4294967296\"}"};
@@ -77,4 +94,4 @@ static void Buttons(){
     std::string display=Entity("prop_dynamic","0 0 0","\"targetname\" \"reward\" \"model\" \"models/w_models/weapons/w_m60.mdl\"");
     Check(Increment(map,display)&&map.DisplayLabel({0,{0,0,0},nullptr})==0,"a display prop alone creates no supply hint");
 }
-int main(){SupplyFlags();Parents();Laser();MalformedAndLimits();Buttons();std::printf("%d algorithm checks, %d failures\n",checks,failures);return failures?1:0;}
+int main(){SupplyFlags();Parents();Laser();DroppedLaserSpawner();MalformedAndLimits();Buttons();std::printf("%d algorithm checks, %d failures\n",checks,failures);return failures?1:0;}

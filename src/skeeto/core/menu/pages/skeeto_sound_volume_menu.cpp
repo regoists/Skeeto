@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_sound_volume_menu.h"
+#include "clientux/system/skeeto_sound_volume_runtime.h"
 #include "bus/skeeto_hub_menu_externs.h"
 #include "platform/skeeto_background.h"
 #include "platform/skeeto_background_externs.h"
@@ -80,8 +81,7 @@ case SoundVolumeAuxAction::AdjustBackground:
 	if (g_soundVolumeAuxSel == item->selectionIndex) {
 		g_backgroundVolume = 100;
 		SkeetoBackgroundSetVolume(g_backgroundVolume);
-		if (g_backgroundVolumeVar)
-			CvarPokeFloatValue(g_backgroundVolumeVar, (float)g_backgroundVolume);
+		BackgroundPushVolumeConVar(g_backgroundVolume);
 		SaveSettings();
 	} else { g_soundVolumeAuxSel = item->selectionIndex; g_soundVolumeMenuSel = -1; }
 	EngClientCmd("play buttons/button14");

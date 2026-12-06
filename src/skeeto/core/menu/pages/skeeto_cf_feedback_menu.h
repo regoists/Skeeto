@@ -106,9 +106,9 @@ void CfFeedbackMenuPaint(Line line, Rule rule, Footer footerNav, PageNav pageNav
 		switch (item.action) {
 		case CfFeedbackMenuAction::Mode: {
 			const wchar_t* names[] = {
-				UiText(UiId::CfHudArena, L"竞技（原有反馈）"),
-				UiText(UiId::CfHudBio, L"生化黄色爆分"),
-				UiText(UiId::CfHudChallenge, L"挑战蓝星能量")};
+				UiText(UiId::CfHudArena, L"关闭"),
+				UiText(UiId::CfHudBio, L"生化"),
+				UiText(UiId::CfHudChallenge, L"挑战")};
 			swprintf_s(buf, 192, UiText(item.id, item.text), names[g_cfFeedbackMode]);
 			break;
 		}
@@ -140,6 +140,6 @@ void CfFeedbackMenuPaint(Line line, Rule rule, Footer footerNav, PageNav pageNav
 		line(y, rowColor, buf);
 		y += lh + 2;
 	}
-	pageNav(MenuPageCountForItems((int)_countof(kCfFeedbackMenuItems)));
 	footerNav();
+	pageNav(MenuPageCountForItems((int)_countof(kCfFeedbackMenuItems)));
 }

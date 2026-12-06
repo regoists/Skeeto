@@ -37,7 +37,8 @@ static bool Inspect(int index,Candidate& out,bool mapFlags=true){
     if(!WorldPosition(e,p)||!radar_nav::Position(p)){return false;}
     if(upgrade){
         label=UpgradeLabel(model);
-        if(label==items::Label::None&&options::values[options::MapMetadata]&&supplyHints.FixedLaser(p))label=items::Label::Laser;
+        if(label==items::Label::None&&options::values[options::MapMetadata]&&options::Enabled(items::Label::Laser)&&
+           parentRead&&(parent==0||parent==~0u)&&supplyHints.FixedLaser(p))label=items::Label::Laser;
         if(!options::Enabled(label))return false;
     }
     

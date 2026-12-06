@@ -40,6 +40,8 @@ static bool allocFail = false, protectFail = false;
 static void* retained[4096]{}; static int count = 0;
 static void require(bool value, const char* why) { if (!value) { std::fprintf(stderr, "FAIL: %s\n", why); std::exit(1); } }
 static bool SoundVolumesWanted() { return wanted; }
+static bool throwVoiceWanted = false;
+static bool CfThrowVoiceHooksWanted() { return throwVoiceWanted; }
 static bool SafeMusicHookWanted() { return g_safeMusicHookWanted.load(std::memory_order_acquire); }
 static bool PtrCommitted(const void* p) { return p != nullptr; }
 static void Log(const char*, ...) { ++logs; }
@@ -81,7 +83,7 @@ static void pump() { InstallSoundVolumeInternalHook(); InstallSoundStartVolumeHo
 static void reset() {
     for (int i = 0; i < count; ++i) if (retained[i]) ::VirtualFree(retained[i], 0, MEM_RELEASE);
     count = 0; memset(retained, 0, sizeof(retained));
-    scans = allocations = frees = logs = protects = 0; allocFail = protectFail = false; wanted = true;
+    scans = allocations = frees = logs = protects = 0; allocFail = protectFail = throwVoiceWanted = false; wanted = true;
     g_soundVolumeInternalRetryAt = g_soundStartRetryAt = 0;
     g_soundVolumeInternalFailed = g_soundStartFailed = false;
     g_engineSoundInternalHooked = g_soundStartHooked = g_safeMusicHookWanted = false;
@@ -126,6 +128,10 @@ int main() {
     g_safeMusicHookWanted = false; g_optClientIdleFlashlight = true; pump();
     require(g_engineSoundInternalHooked && !g_soundStartHooked, "idle flashlight independently retains its internal hook");
     g_optClientIdleFlashlight = false; wanted = false; pump();
+    reset(); wanted = false; throwVoiceWanted = true; pump();
+    require(g_engineSoundInternalHooked && !g_soundStartHooked, "throw voice independently retains the internal emit hook");
+    throwVoiceWanted = false; pump();
+    require(!g_engineSoundInternalHooked && !g_soundStartHooked, "turning throw voice off releases both hooks");
     reset(); now = 0xfffffff0u; allocFail = true; pump(); now += 999; pump();
     require(allocations == 2, "retry deadline survives tick rollover");
     now += 1; pump(); require(allocations == 4 && scans == 2, "retry is due after rollover");

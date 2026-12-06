@@ -4,6 +4,7 @@
 #include "platform/skeeto_safe_music.h"
 #include "clientux/system/skeeto_idle_flashlight.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_owned_cvar.h"
 #include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "navigation/skeeto_navigation.h"
@@ -32,6 +33,7 @@ uint8_t* g_soundStartTrampoline = nullptr;
 static constexpr int kVmtEngineSoundEmitLevel = 5;
 static constexpr int kVmtEngineSoundEmitAtten = 6;
 extern void* g_audioMixerVars[];
+extern void* g_backgroundVolumeVar;
 extern DWORD g_audioMixerSyncAt;
 #include "shared/skeeto_idle_externs.h"
 
@@ -322,17 +324,35 @@ int* AudioMixerPercentPtr(int index) {
 	return nullptr;
 }
 
+static std::atomic_bool g_audioMixerPushPending{false};
+static std::atomic<int> g_backgroundVolumePending{-1};
+
 void AudioMixerPushConVars() {
-	if (g_audioMixerVars[0])
-		CvarPokeFloatValue(g_audioMixerVars[0], g_optClientSoundVolume ? 1.f : 0.f);
-	for (int i = 1; i < kAudioMixerConVarCount; ++i) {
-		int* value = AudioMixerPercentPtr(i);
-		if (value && g_audioMixerVars[i])
-			CvarPokeFloatValue(g_audioMixerVars[i], (float)*value);
-	}
+	// Menu/model callers can be outside Paint. Do not call ICvar or run its
+	// change callbacks there. The next Paint applies the current UI settings.
+	g_audioMixerPushPending.store(true, std::memory_order_release);
+}
+
+void BackgroundPushVolumeConVar(int value) {
+	g_backgroundVolumePending.store(value, std::memory_order_release);
+}
+
+static void BackgroundFlushVolumeConVar() {
+	const int value = g_backgroundVolumePending.exchange(-1, std::memory_order_acq_rel);
+	if (value >= 0) SkeetoOwnedConVarSetInt(g_backgroundVolumeVar, value);
+}
+
+static void AudioMixerFlushConVars() {
+	if (!g_audioMixerPushPending.exchange(false, std::memory_order_acq_rel)) return;
+	SkeetoOwnedConVarSetInt(g_audioMixerVars[0], g_optClientSoundVolume ? 1 : 0);
+	for (int i = 1; i < kAudioMixerConVarCount; ++i)
+		if (int* value = AudioMixerPercentPtr(i)) SkeetoOwnedConVarSetInt(g_audioMixerVars[i], *value);
 }
 
 void AudioMixerSyncFromConVars() {
+	if (!g_run.load(std::memory_order_relaxed)) return;
+	AudioMixerFlushConVars();
+	BackgroundFlushVolumeConVar();
 	const DWORD now = GetTickCount();
 	if (g_audioMixerSyncAt && (LONG)(now - g_audioMixerSyncAt) < 0) return;
 	g_audioMixerSyncAt = now + 100;
@@ -684,35 +704,14 @@ void InstallGunfireVolumeHook() {
 		g_optClientIdleFlashlight ? 1 : 0);
 }
 
-// Necola eats 0–9 in IN_KeyEvent only while its menu is visible, then always
-// calls Original. Same rule: chain VMT[19] once from Paint, never heal, never
-// SaveSettings / ClientCmd inside the detour. Menu UI still uses Paint
-// GetAsyncKeyState (physical keys > rebound slot binds stay correct).
+// IN_KeyEvent owns binding suppression only. Hook VMT[19] once from Paint;
+// unhandled events chain to Original. No SaveSettings or ClientCmd here.
+// Menu UI still uses Paint GetAsyncKeyState for physical keys.
 using InKeyEventFn = int(__fastcall*)(void*, void*, int, int, const char*);
 static InKeyEventFn g_origInKeyEvent = nullptr;
 static void* g_hookInKeyEvent = nullptr;
 static bool g_inKeyEventHooked = false;
 static constexpr int kVmtInKeyEvent = 19;
-
-static bool FeedbackPickerEatsKeyEvent(int keynum, bool pressed, bool pageActive) {
-	// Source ButtonCode_t: KEY_A = 11. Keep ownership until release, even
-	// after the page closes. A key pressed in the game must release there.
-	const int letter = keynum - 11 + 'A';
-	switch (letter) {
-	case 'C': case 'F': case 'I': case 'O': case 'T': case 'V': break;
-	default: return false;
-	}
-	static unsigned menuPresses = 0;
-	const unsigned bit = 1u << (letter - 'A');
-	const bool owned = (menuPresses & bit) != 0;
-	if (!pressed) {
-		menuPresses &= ~bit;
-		return owned;
-	}
-	if (!pageActive) return owned;
-	menuPresses |= bit;
-	return true;
-}
 
 static bool MenuEatsButtonCode(int keynum) {
 	// Only menu-relevant keys. Never WASD.
@@ -727,23 +726,46 @@ static bool MenuEatsButtonCode(int keynum) {
 	return false;
 }
 
+static bool MenuOwnsKeyEvent(int keynum, int eventcode) {
+	// Source filters duplicate downs before IN_KeyEvent, and an engine
+	// binding that handled down keeps its release (slot1, +commands, ...).
+	// Classify each new down afresh and remember only menu-owned releases.
+	static bool ownedPresses[92]{}; // KEY_RIGHT is 91.
+	if ((unsigned)keynum >= _countof(ownedPresses)) return false;
+	bool& owned = ownedPresses[keynum];
+	if (eventcode == 0) {
+		const bool wasOwned = owned;
+		owned = false;
+		return wasOwned;
+	}
+	if (eventcode != 1) return false;
+
+	bool wants = false;
+	if (g_menuVisible && !g_menuParked) {
+		wants = MenuEatsButtonCode(keynum);
+		if (g_menuPage == kMenuPageFeedbackPicker) {
+			switch (keynum - 11 + 'A') { // KEY_A = 11
+			case 'C': case 'F': case 'I': case 'O': case 'T': case 'V': wants = true; break;
+			}
+		}
+	}
+	if (!wants && skeeto_nav::Editing())
+		wants = (keynum >= 88 && keynum <= 91)
+			|| (!skeeto_nav::WorldHudEditing() && (keynum == 12 || keynum == 29));
+	if (!wants && skeeto_nav::RadarEditing())
+		wants = (keynum >= 88 && keynum <= 91)
+			|| keynum == 49 || keynum == 50 || keynum == 62 || keynum == 63
+			|| keynum == 64 || keynum == 70 || keynum == 67 || keynum == 28;
+	owned = wants;
+	return wants;
+}
+
 static int __fastcall Hooked_InKeyEvent(void* ecx, void* edx, int eventcode, int keynum,
 	const char* pszCurrentBinding) {
-	if (FeedbackPickerEatsKeyEvent(keynum, eventcode == 1,
-		g_menuVisible && !g_menuParked && g_menuPage == kMenuPageFeedbackPicker))
-		return 0;
-	if (!g_optForceMenuBind && keynum == 53 && pszCurrentBinding
+	if (MenuOwnsKeyEvent(keynum, eventcode)) return 0;
+	if (eventcode == 1 && !g_optForceMenuBind && keynum == 53 && pszCurrentBinding
 		&& _stricmp(pszCurrentBinding, "skeeto_menu") == 0)
 		g_menuBracketPendingAt.store(GetTickCount(), std::memory_order_release);
-	if (g_menuVisible && !g_menuParked && MenuEatsButtonCode(keynum))
-		return 0;
-	if (skeeto_nav::Editing() && ((keynum >= 88 && keynum <= 91)
-		|| (!skeeto_nav::WorldHudEditing() && (keynum == 12 || keynum == 29))))
-		return 0;
-	if (skeeto_nav::RadarEditing() && ((keynum >= 88 && keynum <= 91)
-		|| keynum == 49 || keynum == 50 || keynum == 62 || keynum == 63 || keynum == 64 || keynum == 70 || keynum == 67
-		|| keynum == 28)) // arrows, size, Enter/Esc/Tab, R; no settings IO in the hook.
-		return 0;
 	if (g_origInKeyEvent && (void*)g_origInKeyEvent != g_hookInKeyEvent) {
 		const int result = g_origInKeyEvent(ecx, edx, eventcode, keynum, pszCurrentBinding);
 		// 挑战模式 F 键（ButtonCode 16）按下、菜单未开、能量槽已满时请求能量爆发。

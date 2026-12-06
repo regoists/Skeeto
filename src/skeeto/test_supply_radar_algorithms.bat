@@ -6,7 +6,7 @@ call "%VSINSTALL%\VC\Auxiliary\Build\vcvars32.bat" >nul
 if errorlevel 1 exit /b 1
 set "TESTROOT=%TEMP%\skeeto-supply-radar-%RANDOM%-%RANDOM%"
 mkdir "%TESTROOT%"
-cl /nologo /EHsc /std:c++17 /utf-8 /W4 /D_CRT_SECURE_NO_WARNINGS "%~dp0..\..\tools\test_supply_radar_algorithms.cpp" /Fo"%TESTROOT%\\" /Fe:"%TESTROOT%\algorithms.exe"
+cl /nologo /EHsc /std:c++17 /utf-8 /W4 /D_CRT_SECURE_NO_WARNINGS /I"%~dp0core" "%~dp0..\..\tools\test_supply_radar_algorithms.cpp" /Fo"%TESTROOT%\\" /Fe:"%TESTROOT%\algorithms.exe"
 if errorlevel 1 exit /b 1
 "%TESTROOT%\algorithms.exe"
 exit /b %errorlevel%

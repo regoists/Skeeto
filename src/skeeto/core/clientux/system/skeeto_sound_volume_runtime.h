@@ -3,6 +3,7 @@
 #include <atomic>
 int* SoundVolumePercentPtr(int menuSelection);
 void AudioMixerPushConVars();
+void BackgroundPushVolumeConVar(int value);
 void AudioMixerSyncFromConVars();
 void InstallSoundVolumeInternalHook();
 void InstallSoundStartVolumeHook();

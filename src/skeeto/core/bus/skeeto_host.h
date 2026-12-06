@@ -71,6 +71,7 @@ bool EntReadable(void* e);
 void* EntNetworkable(int i);
 int EntIndexFromHandle(int h);
 void* EntFromHandle(int h);
+void* EntFromHandleStrict(int h); // game/Paint only; requires the exact current handle
 bool HandleLookupUsable();
 bool VtProtectWrite(void** slot, void* neu, void** prevOut);
 int EntHighestIndex();

@@ -58,7 +58,7 @@ void CampaignOutlineWriteColor(void* entity, int color) {
 
 void CampaignOutlineRestore(CampaignOutlineSlot& slot) {
 	if (!slot.handle) return;
-	void* entity = EntFromHandle(slot.handle);
+	void* entity = EntFromHandleStrict(slot.handle);
 	int current[4]{};
 	if (entity && EntReadBlock(entity, g_campaignGlowTypeOffset, current, sizeof(current))) {
 		for (int i = 1; i < 3; ++i)
@@ -353,7 +353,7 @@ void InteractScanPump() {
 	const DWORD holdMs = (DWORD)g_interactScanHoldSec * 1000u;
 	for (auto& slot : g_interactScanSlots) {
 		if (!slot.glow.handle) continue;
-		void* entity = EntFromHandle(slot.glow.handle);
+		void* entity = EntFromHandleStrict(slot.glow.handle);
 		int current[4]{};
 		if (!entity || (LONG)(now - slot.offAt) >= 0
 			|| !EntReadBlock(entity, g_campaignGlowTypeOffset, current, sizeof(current))) {
@@ -513,7 +513,7 @@ void CampaignOutlinePump() {
 	auto refresh = [&](auto& slots, bool wanted, int color) {
 		for (auto& slot : slots) {
 			if (!slot.handle) continue;
-			void* entity = EntFromHandle(slot.handle);
+			void* entity = EntFromHandleStrict(slot.handle);
 			if (!entity) { slot = {}; --g_campaignOwnedCount; continue; }
 			const int slotRange = (slot.kind == 2 || slot.kind == 3 || slot.kind == 4) ? kCampaignBossOutlineRange
 				: g_campaignOutlineRange;
@@ -933,7 +933,7 @@ void SupplyScanPump() {
 
 	for (auto& slot : g_supplyScanSlots) {
 		if (!slot.glow.handle) continue;
-		void* entity = EntFromHandle(slot.glow.handle);
+		void* entity = EntFromHandleStrict(slot.glow.handle);
 		const int index = slot.glow.handle & 0xFFF;
 		const int group = slot.group < 4 ? slot.group : 0;
 		const int color = (int)AcidOutlineColorRgb(g_supplyScanColor[group]);

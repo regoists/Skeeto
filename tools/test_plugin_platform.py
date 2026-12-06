@@ -118,16 +118,6 @@ int wmain(int argc,wchar_t** argv){
  if(mode==3){assert(r->state==skplugins::State::InitError && r->error==13);return 0;}
  if(mode==107){
   g_menuPage=kMenuPagePluginPage;assert(MenuEatsButtonCode(28));g_menuPage=0;assert(!MenuEatsButtonCode(28));
-  const char* shortcuts="CFIOTV";
-  for(const char* k=shortcuts;*k;++k){
-   const int key=11+*k-'A';
-   assert(!FeedbackPickerEatsKeyEvent(key,true,false));
-   assert(!FeedbackPickerEatsKeyEvent(key,false,true)); // game press then menu focus
-   assert(FeedbackPickerEatsKeyEvent(key,true,true));
-   assert(FeedbackPickerEatsKeyEvent(key,false,false)); // menu press then close
-   assert(!FeedbackPickerEatsKeyEvent(key,true,false));
-  }
-  assert(!FeedbackPickerEatsKeyEvent(11+'W'-'A',true,true));
   g_menuPage=kMenuPagePluginPlatform;
   PluginMenuStep(1);assert(g_optPluginPlatform && skplugins::Stats().loads==1);
   PluginMenuEnter(0);PluginMenuPaintPump(2);assert(skplugins::CurrentPage().count==12);
@@ -188,7 +178,7 @@ def main():
         prefix=menu[gs:ge].replace('namespace {','')
         helpers=['PluginMenuSnapshotReady','PluginMenuPageCount','PluginMenuRefresh','PluginMenuPaintPump','PluginMenuEnter','PluginMenuStep','PluginHubMenuAdjust']
         key_source = locate("skeeto_sound_volume_runtime.cpp").read_text(encoding="utf-8")
-        key_handler = definition(key_source, 'FeedbackPickerEatsKeyEvent') + "\n" + definition(key_source, 'MenuEatsButtonCode')
+        key_handler = definition(key_source, 'MenuEatsButtonCode')
         _runtime_for_sync=locate("skeeto_client_runtime.cpp").read_text(encoding="utf-8").replace('void MenuSubSync() {','static void MenuSubSync() {')
         sub_sync=definition(_runtime_for_sync,'MenuSubSync')
         (tmp/"menu_adapter.inc").write_text(prefix+'\n'.join(definition_loose(menu,name) for name in helpers)+'\n'+key_handler+'\n'+sub_sync,encoding="utf-8")

@@ -254,6 +254,162 @@ void* CvarFind(const char* name) {
 	return fn(g_cvar, name);
 }
 
+// Retail x86 layout, corroborated by the stock ConVar constructor and
+// public string setter in engine.dll/client.dll/server.dll/materialsystem.dll.
+namespace {
+constexpr ptrdiff_t kCvarFlags = 0x14;
+constexpr ptrdiff_t kCvarIConVar = 0x18;
+constexpr ptrdiff_t kCvarParent = 0x1c;
+constexpr ptrdiff_t kCvarString = 0x24;
+constexpr ptrdiff_t kCvarStringCapacity = 0x28;
+constexpr ptrdiff_t kCvarFloat = 0x2c;
+constexpr ptrdiff_t kCvarInt = 0x30;
+constexpr int kCvarProtected = 1 << 5;
+constexpr int kCvarNeverAsString = 1 << 12;
+// Engine dispatch handles these policies/transformations before SetValue.
+// Do not duplicate or bypass them in the direct ordinary-client path.
+constexpr int kCvarNeedsEnginePolicy = kFCvarDevOnly | kFCvarGameDll | kFCvarHidden
+	| kCvarProtected | (1 << 6) /* SPONLY */ | (1 << 8) /* NOTIFY */
+	| (1 << 9) /* USERINFO */ | (1 << 10) /* PRINTABLEONLY */ | kCvarNeverAsString
+	| kFCvarReplicated | kFCvarCheat | (1 << 15) /* SS */ | (1 << 18) /* SS_ADDED */
+	| (1 << 20) /* RELOAD_MATERIALS */ | (1 << 21) /* RELOAD_TEXTURES */
+	| (1 << 22) /* NOT_CONNECTED */ | (1 << 23) /* MATERIAL_SYSTEM_THREAD */;
+constexpr int kCvarIConVarSetStringSlot = 3;
+constexpr int kCvarInternalSetStringSlot = 12;
+using CvarStringSetter = void(__thiscall*)(void*, const char*);
+
+bool CvarReadNativeTarget(void* var, uint8_t*& root, int& flags) {
+	if (!var) return false;
+	const auto* bytes = static_cast<const uint8_t*>(var);
+	if (!skmem::Copy(&root, bytes + kCvarParent, sizeof(root)) || !root
+		|| !skmem::Copy(&flags, bytes + kCvarFlags, sizeof(flags)))
+		return false;
+	if (root != bytes) {
+		uint8_t* canonical = nullptr;
+		int rootFlags = 0;
+		if (!skmem::Copy(&canonical, root + kCvarParent, sizeof(canonical)) || canonical != root
+			|| !skmem::Copy(&rootFlags, root + kCvarFlags, sizeof(rootFlags)))
+			return false;
+		flags |= rootFlags;
+	}
+	return true;
+}
+
+bool CvarReadNativeValue(const uint8_t* root, char* out, size_t cap) {
+	const char* str = nullptr;
+	int allocated = 0;
+	if (!skmem::Copy(&str, root + kCvarString, sizeof(str)) || !str
+		|| !skmem::Copy(&allocated, root + kCvarStringCapacity, sizeof(allocated)) || allocated <= 0)
+		return false;
+	const size_t count = static_cast<size_t>(allocated) < cap ? static_cast<size_t>(allocated) : cap;
+	if (skmem::Copy(out, str, count) && std::memchr(out, 0, count)) return true;
+	out[0] = 0;
+	return false;
+}
+
+bool CvarReadNativeNumeric(const uint8_t* root, CvarValueSnapshot& value) {
+	return skmem::Copy(&value.number, root + kCvarFloat, sizeof(value.number))
+		&& skmem::Copy(&value.integer, root + kCvarInt, sizeof(value.integer));
+}
+bool CvarNumericMatches(const uint8_t* root, const CvarValueSnapshot& baseline) {
+	CvarValueSnapshot observed;
+	return CvarReadNativeNumeric(root, observed)
+		&& observed.number == baseline.number && observed.integer == baseline.integer;
+}
+
+CvarStringSetter CvarVerifiedStringSetter(void* iconvar, const uint8_t* root) {
+	void** secondary = nullptr;
+	void** primary = nullptr;
+	void* setter = nullptr;
+	void* internal = nullptr;
+	if (!skmem::Copy(&secondary, iconvar, sizeof(secondary)) || !secondary
+		|| !skmem::Copy(&setter, secondary + kCvarIConVarSetStringSlot, sizeof(setter))
+		|| !setter || !IsExec(setter)
+		|| !skmem::Copy(&primary, root, sizeof(primary)) || !primary
+		|| !skmem::Copy(&internal, primary + kCvarInternalSetStringSlot, sizeof(internal))
+		|| !internal || !IsExec(internal))
+		return nullptr;
+	// IConVar thunk reads m_pParent and tail-calls slot 12; the implementation
+	// consumes a string pointer and tests the material thread flags.
+	constexpr uint8_t thunk[]{0x55,0x8b,0xec,0x8b,0x49,0x04,0x8b,0x01,0x8b,0x40,0x30,0x5d,0xff,0xe0};
+	constexpr uint8_t body[]{0x56,0x8b,0xf1,0x8b,0x06,0x8b,0x50,0x08,0x57,0x8b,0x7d,0x08,0x68,0x00,0x00,0xb0,0x00,0xff,0xd2};
+	uint8_t shape[sizeof(body)]{};
+	if (!skmem::Copy(shape, setter, sizeof(thunk)) || std::memcmp(shape, thunk, sizeof(thunk))
+		|| !skmem::Copy(shape, static_cast<const uint8_t*>(internal) + 0x10, sizeof(body))
+		|| std::memcmp(shape, body, sizeof(body)))
+		return nullptr;
+	return reinterpret_cast<CvarStringSetter>(setter);
+}
+}
+
+bool CvarReadNativeText(void* var, char* out, size_t cap) {
+	if (!out || cap == 0) return false;
+	out[0] = 0;
+	uint8_t* root = nullptr;
+	int flags = 0;
+	return CvarReadNativeTarget(var, root, flags) && !(flags & (kCvarProtected | kCvarNeverAsString))
+		&& CvarReadNativeValue(root, out, cap);
+}
+
+bool CvarReadValueSnapshot(void* var, CvarValueSnapshot& snapshot) {
+	uint8_t* root = nullptr;
+	int flags = 0;
+	return CvarReadNativeTarget(var, root, flags) && !(flags & (kCvarProtected | kCvarNeverAsString))
+		&& CvarReadNativeValue(root, snapshot.text, sizeof(snapshot.text))
+		&& CvarReadNativeNumeric(root, snapshot);
+}
+
+bool CvarMatchesNumericSnapshot(void* var, const CvarValueSnapshot& snapshot) {
+	uint8_t* root = nullptr;
+	int flags = 0;
+	return CvarReadNativeTarget(var, root, flags) && !(flags & (kCvarProtected | kCvarNeverAsString))
+		&& CvarNumericMatches(root, snapshot);
+}
+
+bool CvarCanSetNativeClientText(void* var) {
+	uint8_t* root = nullptr;
+	int flags = 0;
+	return CvarReadNativeTarget(var, root, flags) && !(flags & kCvarNeedsEnginePolicy)
+		&& CvarVerifiedStringSetter(static_cast<uint8_t*>(var) + kCvarIConVar, root);
+}
+
+static CvarTextResult CvarSetNativeClientTextImpl(void* var, const char* value, char* actual, size_t cap,
+	const CvarValueSnapshot* baseline) {
+	if (!actual || cap == 0) return CvarTextResult::Unavailable;
+	actual[0] = 0;
+	if (!value || strnlen_s(value, kCvarNativeTextCapacity) >= kCvarNativeTextCapacity)
+		return CvarTextResult::Unavailable;
+	uint8_t* root = nullptr;
+	int flags = 0;
+	if (!CvarReadNativeTarget(var, root, flags))
+		return CvarTextResult::Unavailable;
+	if (flags & kCvarNeedsEnginePolicy)
+		return CvarTextResult::Restricted;
+	if (!CvarReadNativeValue(root, actual, cap))
+		return CvarTextResult::Unavailable;
+	// A legacy numeric write can leave the old text behind even after flags change.
+	if (std::strcmp(value, actual) != 0 || (baseline && !CvarNumericMatches(root, *baseline))) {
+		auto* iconvar = static_cast<uint8_t*>(var) + kCvarIConVar;
+		const auto setter = CvarVerifiedStringSetter(iconvar, root);
+		if (!setter) return CvarTextResult::Unavailable;
+		setter(iconvar, value);
+		if (!CvarReadNativeText(var, actual, cap))
+			return CvarTextResult::Unavailable;
+	}
+	if (baseline && (std::strcmp(value, actual) != 0 || !CvarMatchesNumericSnapshot(var, *baseline)))
+		return CvarTextResult::Unavailable;
+	return CvarTextResult::Applied;
+}
+
+CvarTextResult CvarSetNativeClientText(void* var, const char* value, char* actual, size_t cap) {
+	return CvarSetNativeClientTextImpl(var, value, actual, cap, nullptr);
+}
+
+CvarTextResult CvarRestoreNativeClientValue(void* var, const CvarValueSnapshot& baseline) {
+	char actual[kCvarNativeTextCapacity]{};
+	return CvarSetNativeClientTextImpl(var, baseline.text, actual, sizeof(actual), &baseline);
+}
+
 int CvarGetIntRange(const char* name, int lo, int hi, int fallback) {
 	int v = ConVarReadIntBounded(CvarFind(name), lo, hi);
 	if (v < lo || v > hi) return fallback;

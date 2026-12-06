@@ -109,8 +109,6 @@ inline unsigned Label(const char* name){
 }
 inline unsigned Label(const Entity& e){unsigned label=Label(e.classname);if(label)return label;
     if(Equal(e.classname,"upgrade_laser_sight"))return 9;
-    // Mixed director pools provide no evidence of the runtime upgrade type.
-    if(Equal(e.classname,"upgrade_spawn")&&(e.seen&1792)==1792&&e.laser==1&&!e.incendiary&&!e.explosive)return 9;
     if((Equal(e.classname,"prop_dynamic")||Equal(e.classname,"prop_dynamic_override"))&&e.name[0]){
         if(items::LaserModel(e.model))return 9;
         if(Equal(e.model,"models/w_models/weapons/w_m60.mdl"))return 21;
@@ -123,13 +121,22 @@ struct Map {
     struct Supply {unsigned label,flags;Vec position;char parent[128],parentModel[32],name[128];bool usable,displayItem,verifiedButton;};
     struct Parent {char name[128],model[32];Vec origin;unsigned matches;bool usable;};
     Supply records[MaxSupplies]{};Parent parentRecords[MaxParents]{};safehouse_target::Map checkpoint;
-    unsigned supplies=0,parents=0,entities=0,buttonDisplays=0;bool loaded=false;
-    void Clear(){supplies=parents=entities=buttonDisplays=0;loaded=false;checkpoint.Clear();}
+    struct UpgradeSite { Vec origin; bool laserOnly; };
+    UpgradeSite upgradeSites[256]{};
+    unsigned supplies=0,parents=0,entities=0,buttonDisplays=0,upgradeSiteCount=0;
+    bool loaded=false,upgradeSiteOverflow=false;
+    void Clear(){supplies=parents=entities=buttonDisplays=upgradeSiteCount=0;loaded=upgradeSiteOverflow=false;checkpoint.Clear();}
+    void RecordUpgradeSite(const Entity& e){
+        if(!Equal(e.classname,"upgrade_spawn")||!e.hasOrigin||e.parent[0]||(!e.laser&&!e.incendiary&&!e.explosive))return;
+        if(upgradeSiteCount==sizeof upgradeSites/sizeof upgradeSites[0]){upgradeSiteOverflow=true;return;}
+        upgradeSites[upgradeSiteCount++]={e.origin,e.laser==1&&!e.incendiary&&!e.explosive};
+    }
     bool Fail(){Clear();return false;}
     bool Parse(const unsigned char* data,unsigned size){
         Clear();if(!data||!size||size>MaxBytes)return false;Reader r{data,size};
         while(true){r.Space();if(r.at>=r.size||r.data[r.at]==0)break;Entity e{};if(++entities>MaxEntities||!ReadEntity(r,e))return Fail();
             checkpoint.Add(e.classname,e.name,e.origin,e.hasOrigin,e.parent,e.nextMap,e.landmark,e.flags);
+            RecordUpgradeSite(e);
             unsigned label=Label(e);if(!label||!e.hasOrigin)continue;if(supplies>=MaxSupplies)return Fail();auto& s=records[supplies++];s={};
             s.label=label;s.flags=e.flags;s.position=e.origin;s.usable=!e.parent[0];CopyText(s.parent,sizeof s.parent,e.parent);CopyText(s.name,sizeof s.name,e.name);
             s.displayItem=Equal(e.classname,"prop_dynamic")||Equal(e.classname,"prop_dynamic_override");}
@@ -170,7 +177,18 @@ struct Map {
         if(!loaded||!Position(world))return false;
         for(unsigned i=0;i<supplies;++i){const auto& s=records[i];if(s.label!=9||s.displayItem||!s.usable||s.parent[0])continue;
             Vec d=world-s.position;if(d.x*d.x+d.y*d.y<=1.f&&Abs(d.z)<=8.f)return true;}
-        return false;
+        if(upgradeSiteOverflow)return false;
+        // CUpgradeSpawner traces 120 units down and raises the spawned item
+        // by its collision bounds. Require a unique site in the same column;
+        // mixed and ammo-only sites can veto this hint, but never create it.
+        const UpgradeSite* match=nullptr;
+        for(unsigned i=0;i<upgradeSiteCount;++i){const auto& site=upgradeSites[i];
+            const Vec d=world-site.origin;
+            if(d.x*d.x+d.y*d.y>1.f||d.z<-120.f||d.z>8.f)continue;
+            if(match)return false;
+            match=&site;
+        }
+        return match&&match->laserOnly;
     }
     unsigned DisplayLabel(const RawHint& h)const {
         if(!loaded||!Position(h.networkOrigin))return 0;const char* model=h.parentModel?h.parentModel:"";unsigned found=0;

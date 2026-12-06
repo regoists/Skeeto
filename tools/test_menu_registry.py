@@ -132,7 +132,8 @@ assert initializer_count(nav_items) == 4
 assert_shared_menu_lookup('skeeto_navigation_menu', 'kNavCategoryItems[i]', 'kNavCategoryItems[digit - 1].targetPage')
 assert "NavCategoryItemsUnique()" in PROXY
 
-assert initializer_count(world_items) == 24
+assert initializer_count(world_items) == 25
+assert "WorldHudMenuAction::ToggleTankRockPath, -1" in world_items
 assert "WorldHudMenuPageCount()" in PROXY and "WorldHudMenuItemAt(g_menuSub, row + 1)" in PROXY
 assert "WorldHudMenuItemAt(g_menuSub, digit)" in PROXY, "world HUD paint and input must share row lookup"
 assert "WorldHudMenuItemEnabled(item->action)" in PROXY
@@ -174,7 +175,7 @@ world_enabled = function_body(PROXY, "inline bool WorldHudMenuItemEnabled(WorldH
 world_key_fn = function_body(PROXY, "bool WorldHudPagesMenuKey(int digit) {")
 world_key_start = world_key_fn.index("if (g_menuPage == kMenuPageWorldHud) {")
 world_key = world_key_fn[world_key_start:world_key_fn.index("if (g_menuPage == kMenuPageStaggerHud) {", world_key_start)]
-assert world_actions and world_actions[-1] == "ToggleFriendlyFireDamage"
+assert world_actions[-2:] == ["ToggleFriendlyFireDamage", "ToggleTankRockPath"]
 for action in world_actions:
     assert f"WorldHudMenuAction::{action}" in world_enabled or action == "OpenPage"
     assert f"WorldHudMenuAction::{action}" in world_key
@@ -196,13 +197,6 @@ format_sensitive_tables = [
         "CycleBackground", "CycleTextColor", "CycleTitleColor", "CycleFont",
         "ToggleForceBind", "ToggleOutline", "ToggleKbListSection",
     ]),
-    ("HitFeedbackMenuItemsValid", "kHitFeedbackMenuItems", "HitFeedbackMenuAction", [
-        "ToggleParticlePlatform", "ToggleSound", "ToggleIcon", "CycleStreakWindow",
-        "CycleCommonStyle", "CycleSpecialStyle", "ToggleSpecialVisual", "ToggleSpecialSound",
-        "ToggleSpecialKill", "CycleHitMode", "ToggleHeadHit", "CycleBossHitTrigger",
-        "ToggleBloodSplat", "ToggleFriendlyFire", "AdjustVolume", "CycleJsonLimit",
-        "CycleParticleManifestLimit", "ToggleWorkshopRecovery", "OpenFeedbackPicker", "OpenCfFeedback",
-    ]),
     ("SkeetoScriptMenuItemsValid", "kSkeetoScriptMenuItems", "SkeetoScriptMenuAction", [
         "ToggleLowHealthCue", "ToggleHealFade", "ToggleEmptyMagSound", "ToggleLowAmmoSound",
         "ToggleShellImpact", "ToggleClankReload", "OpenHoldSemi", "OpenShotgunReload",
@@ -212,7 +206,6 @@ format_sensitive_tables = [
 ]
 _format_tables = {
     "kMenuStyleItems": style_items,
-    "kHitFeedbackMenuItems": hit_feedback_items,
     "kSkeetoScriptMenuItems": script_items,
 }
 for validator, table, action_type, expected_actions in format_sensitive_tables:
@@ -275,36 +268,54 @@ for switch in action_switches:
 
 # Hit feedback had been the renderer/input fallthrough for every otherwise
 # unhandled page. Keep its rows explicit and use the same table for both paths.
-assert initializer_count(hit_feedback_items) == 20
-assert "HitFeedbackMenuPageCount()" in PROXY
-assert "HitFeedbackMenuLabel(0, 1" in PROXY and "HitFeedbackMenuLabel(1, 4" in PROXY
-assert "HitFeedbackMenuLabel(1, 6" in PROXY
-assert "HitFeedbackMenuLabel(1, 7" in PROXY
-assert "HitFeedbackMenuItemAt(g_menuSub, digit)" in PROXY
-assert "if (g_menuPage != kMenuPageHitFeedback) return false;" in PROXY
+assert initializer_count(hit_feedback_items) == 21
+_hit_groups = [
+    ['ToggleSound', 'ToggleIcon', 'AdjustVolume', 'CycleStreakWindow', 'CycleCommonStyle', 'CycleSpecialStyle', 'ToggleSpecialVisual', 'ToggleSpecialSound', 'OpenFeedbackPicker'],
+    ['OpenCfFeedback', 'OpenDamageNumbers', 'ToggleSpecialKill', 'ToggleFriendlyFire', 'CycleHitMode', 'ToggleBloodSplat', 'ToggleHeadHit', 'CycleBossHitTrigger', 'ToggleParticlePlatform'],
+    ['CycleJsonLimit', 'CycleParticleManifestLimit', 'ToggleWorkshopRecovery'],
+]
+_hit_rows = array_rows(PROXY, "kHitFeedbackMenuItems")
+assert [[row[4].split("::")[-1] for row in _hit_rows[start:start + 9]]
+        for start in (0, 9, 18)] == _hit_groups
 _hit_paint = locate("skeeto_hit_feedback_menu_paint.inl").read_text(encoding="utf-8")
-assert _hit_paint.index("if (g_menuPage != kMenuPageHitFeedback) return false;") < _hit_paint.index("if (g_menuSub == 2)")
-assert _hit_paint.index("if (g_menuSub == 2)") < _hit_paint.index("if (g_menuSub == 1)")
+_hit_keys = source("skeeto_hit_feedback_menu.cpp")
+assert "HitFeedbackMenuItemAt(g_menuSub, digit)" in _hit_paint and "HitFeedbackMenuItemAt(g_menuSub, digit)" in _hit_keys
+assert "HitFeedbackMenuItemAt(g_menuSub, MenuChoiceDigit())" in _hit_keys
+assert "footer();" in _hit_paint and "pageNav(kHitFeedbackMenuPageCount);" in _hit_paint
+assert "line(y, cSection, section);" in _hit_paint
+assert re.findall(r'case HitFeedbackMenuAction::(\w+):\s*section = UiText\(UiId::\w+, L"—— ([^"]+) ——"\);', _hit_paint) == [
+    ("ToggleSound", "总设置"), ("CycleCommonStyle", "素材包与特感反馈"),
+    ("OpenCfFeedback", "独立反馈"), ("CycleHitMode", "击中反馈"),
+    ("ToggleParticlePlatform", "其他设置"),
+]
+assert "HitFeedbackMenuPaint(line, rule, footerNav, pageNav," in source("skeeto_menu_paint_engine.cpp")
+assert "g_menuPage = item->targetPage;" in _hit_keys
 assert "'V', 'T', 'I', 'O'" in source("skeeto_menu_input_runtime.cpp")
-
-# A numbered adjustment on a multi-value page is resolved through the same
-# row lookup as the digit action. Changing page without a selection is inert.
-assert "HitFeedbackMenuLabel(1, 6), g_optSfxVol)" in _hit_paint
-assert "HitFeedbackMenuLabel(1, 2), MenuOnOff(g_optHitHead))" in _hit_paint
-assert "HitFeedbackMenuLabel(1, 9), MenuOnOff(g_optFeedbackWorkshopRecovery))" in _hit_paint
+for parent, file in (
+    ("kMenuPageHitFeedback", "skeeto_feedback_picker.cpp"),
+    ("kMenuPageHitFeedback", "skeeto_cf_feedback_menu.cpp"),
+    ("kMenuPageHitFeedback", "skeeto_damage_kill_hud_menu.cpp"),
+):
+    assert re.search(fr"g_menuPage = {parent};\s*g_menuSub = 0;", source(file))
+_hit_catalog = source("skeeto_menu_catalog.generated.inc")
+for ident, dest in (("FeedbackPickerEnter", "159, 0, 0"), ("CfHudEntry", "160, 0, 0"),
+                    ("ScriptDamageNumbersEntry", "157, 0, 0"), ("Text_952b51df", "1, 1, 9"),
+                    ("Text_b392dd20", "1, 0, 5"), ("FeedbackHeadHit", "1, 1, 7")):
+    entry = next(row for row in _hit_catalog.splitlines() if f"// {ident}" in row)
+    assert "Hit feedback" in entry and f"{{{dest}}}" in entry, entry
 assert "g_optSfxVol += dir" not in PROXY
 assert "MenuShellStyleAdjust(int dir)" in PROXY
 assert "MenuShellStyleAdjustAlpha(" not in PROXY
 assert "BackgroundEngineMenuAdjust(int dir)" in PROXY
 
 script_item_count = initializer_count(script_items)
-assert script_item_count == 27
+assert script_item_count == 26
 _script_english = locate("skeeto_ui_en.inc").read_text(encoding="utf-8-sig")
 for ui_id, digit, mod_name in re.findall(r'\{UiId::(\w+), L"(\[\d+\] )[^"]+，即([^"]+)", SkeetoScriptMenuAction::', script_items):
     expected = digit + mod_name.replace("【进入设置】", "[Settings]")
     assert f'SKEETO_UI({ui_id}, L"{expected}")' in _script_english, (ui_id, expected)
 
-assert "SkeetoScriptMenuAction::OpenDamageNumbers, kMenuPageDamageKillHud" in script_items
+assert "kMenuPageDamageKillHud" not in script_items
 assert "SkeetoScriptMenuPageCount()" in PROXY
 assert "SkeetoScriptMenuLabel(0, 1" in PROXY and "SkeetoScriptMenuLabel(1, 6" in PROXY
 assert "SkeetoScriptMenuLabel(1, 7" in PROXY
@@ -564,7 +575,12 @@ retired_pages = {"kMenuPageLegacyRedirect", "kMenuPageAmmoSegHud"}
 assert routes.keys() | overlay_pages == _menu_page_ids.keys() - retired_pages
 assert routes["kMenuPageCfFeedback"] == "CfFeedbackMenuPaint"
 assert routes["kMenuPageCfCrosshair"] == "CfXhairMenuPaint"
+ring_rows = array_rows(source("skeeto_xhair_menu.h"), "kRingCrosshairMenuItems")
+assert [row[0].split("::")[-1] for row in ring_rows] == [
+    "Toggle", "OpenCf", "CycleColor", "CycleMode", "CycleAlpha", "ToggleGunDebugSpread"
+]
 assert routes["kMenuPageFeedbackPicker"] == "FeedbackPickerPaint"
+
 assert "FeedbackPickerDigit(digit)" in source("skeeto_menu_input_runtime.cpp")
 assert "FeedbackPickerPreviewPump()" in PROXY
 cf_input = source("skeeto_menu_input_runtime.cpp")
