@@ -1,4 +1,5 @@
 #include "bus/commands/skeeto_skcmd_decls.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "clientux/system/skeeto_hold_to_fire.h"
 #include "view/skeeto_viewmodel_runtime.h"
@@ -13,8 +14,6 @@ void ViewModelConsoleMirror(int* cmd);
 extern bool g_optClientHoldSemiFire;
 extern bool g_optClientHoldSemiAac;
 extern int g_holdSemiRate;
-extern bool g_settingsDirty;
-extern DWORD g_settingsSaveAt;
 
 void SkCmd_HoldSemi(int* cmd) {
 	const char* arg=CmdArg(cmd,1);
@@ -23,7 +22,7 @@ void SkCmd_HoldSemi(int* cmd) {
 	}
 	if (!strcmp(arg,"0") || !strcmp(arg,"1")) {
 		g_optClientHoldSemiFire=arg[0]=='1';
-		g_settingsDirty=true; g_settingsSaveAt=GetTickCount()+400u; MenuMarkDirty();
+		RequestDeferredSettingsSave(GetTickCount()+400u); MenuMarkDirty();
 	}
 	char line[256];
 	snprintf(line,sizeof(line),"[Skeeto hold semi] enabled=%d aac=%d rate_step=%d press_ms=%u-%u release_ms=%u pulses=%u failures=%u",

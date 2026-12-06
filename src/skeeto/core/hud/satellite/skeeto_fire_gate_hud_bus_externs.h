@@ -12,8 +12,6 @@ extern int g_fireGateHudSize;
 extern int g_fireGateHudSide;
 extern void* g_engine;
 extern std::atomic_bool g_run;
-extern bool g_settingsDirty;
-extern DWORD g_settingsSaveAt;
 
 bool SkeetoFeaturesOn();
 bool HudWantsDraw(bool opt, int page);

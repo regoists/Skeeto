@@ -1,4 +1,5 @@
 #include "nativeui/skeeto_nativeui_commands.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "settings/skeeto_nativeui_settings.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include <Windows.h>
@@ -9,13 +10,10 @@ int CmdArgC(const int* cmd);
 const char* CmdArg(const int* cmd, int i);
 void ConEcho(const char* s);
 void MenuMarkDirty();
-extern bool g_settingsDirty;
-extern DWORD g_settingsSaveAt;
 
 static void NativeUiChanged(int target, const sknativeui::Config& c) {
 	NativeUiStore(target, c);
-	g_settingsDirty = true;
-	g_settingsSaveAt = GetTickCount() + 400;
+	RequestDeferredSettingsSave(GetTickCount() + 400);
 	MenuMarkDirty();
 }
 

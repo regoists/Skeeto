@@ -104,6 +104,37 @@ int main() {
         self.assertEqual(dispatch.find('!strcmp(n, "player_hurt")'), -1,
                          "the unreliable local event must remain removed")
 
+    def test_chapter_settle_drains_pending_damage(self):
+        bridge_path = locate("skeeto_chapstats_bus_bridge.cpp")
+        bridge = bridge_path.read_text(encoding="utf-8-sig")
+        self.assertIn('#include "clientux/combat/skeeto_damage_events_queue.h"', bridge)
+        self.assertNotIn("skeeto_hit_feedback_runtime_externs.h", bridge)
+        drain = block(bridge, r"^void ChapStatsDrainPendingDamage\(", label=bridge_path)
+        source = r'''
+#include <cassert>
+#include "clientux/combat/skeeto_damage_events_queue.h"
+static bool pending;
+static int drains;
+bool DamageEventQueuePending() { return pending; }
+void DrainDamageEventQueue(bool allowChapterSettle) {
+    assert(allowChapterSettle);
+    ++drains;
+    pending = false;
+}
+''' + drain + r'''
+int main() {
+    ChapStatsDrainPendingDamage();
+    assert(drains == 0);
+    pending = true;
+    ChapStatsDrainPendingDamage();
+    assert(drains == 1 && !pending);
+    ChapStatsDrainPendingDamage();
+    assert(drains == 1);
+}
+'''
+        with tempfile.TemporaryDirectory(prefix="skeeto-chapter-damage-drain-") as temporary:
+            compile_run(source, Path(temporary))
+
     def test_friendly_fire_hud_coalesces_only_short_bursts(self):
         hud = locate("skeeto_satellite_hud.cpp").read_text(encoding="utf-8-sig")
         source = r'''

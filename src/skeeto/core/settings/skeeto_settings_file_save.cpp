@@ -1,9 +1,25 @@
 #include "settings/skeeto_settings_file_save.h"
+#include "settings/skeeto_settings_save_schedule.h"
 
 #include "shared/skeeto_runtime.h"
 
 #include <cstring>
 #include <memory>
+
+static bool g_deferredSavePending = false;
+static DWORD g_deferredSaveAt = 0;
+
+void RequestDeferredSettingsSave(std::uint32_t deadline) {
+	g_deferredSavePending = true;
+	g_deferredSaveAt = deadline;
+}
+
+bool ConsumeDeferredSettingsSaveIfDue() {
+	if (!g_deferredSavePending) return false;
+	if ((LONG)(GetTickCount() - g_deferredSaveAt) < 0) return false;
+	g_deferredSavePending = false;
+	return true;
+}
 
 SettingsFileSave::SettingsFileSave(const char* path) {
 	char staleBackup[MAX_PATH]{};

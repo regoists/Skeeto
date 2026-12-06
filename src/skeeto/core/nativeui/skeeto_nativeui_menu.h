@@ -1,4 +1,5 @@
 #pragma once
+#include "settings/skeeto_settings_save_schedule.h"
 struct NativeUiMenuItem { UiId label; const wchar_t* chinese; sknativeui::Field field; int targets; };
 static constexpr NativeUiMenuItem kNativeUiMenuItems[]={
     {UiId::NativeUiEnabled,L"自定义样式",sknativeui::Enabled,3},
@@ -41,7 +42,7 @@ static const NativeUiMenuItem* NativeUiMenuItemAt(int target,int index) {
     for(const auto& item:kNativeUiMenuItems)if(item.targets&(1<<target)){if(index--==0)return &item;}return nullptr;
 }
 static void NativeUiChanged(int target,const sknativeui::Config& c) {
-    NativeUiStore(target,c);g_settingsDirty=true;g_settingsSaveAt=GetTickCount()+400;MenuMarkDirty();
+    NativeUiStore(target,c);RequestDeferredSettingsSave(GetTickCount()+400);MenuMarkDirty();
 }
 static void NativeUiMenuStep(int target,int index,int delta,bool clicked) {
     using namespace sknativeui;

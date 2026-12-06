@@ -13,8 +13,6 @@ void MenuReturnReset();
 void MenuMarkDirty();
 bool PluginMenuRefresh();
 
-extern bool g_settingsDirty;
-extern DWORD g_settingsSaveAt;
 extern bool g_optPluginPlatform;
 extern bool g_optClientBotNames;
 extern bool g_optSpotlightVision;

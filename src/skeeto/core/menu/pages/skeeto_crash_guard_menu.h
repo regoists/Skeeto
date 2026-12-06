@@ -17,8 +17,6 @@
 
 extern std::atomic_bool g_cacheOffloadReportRequested;
 extern bool g_cacheHudDirty;
-extern bool g_settingsDirty;
-extern DWORD g_settingsSaveAt;
 
 bool CrashGuardHubMenuKey(int digit);
 

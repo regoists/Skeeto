@@ -13,8 +13,6 @@ extern bool g_optClientSoundVolume;
 extern bool g_optClientIdleFlashlight;
 extern bool g_optGunFeel;
 extern bool g_optForceMenuBind;
-extern bool g_settingsDirty;
-extern DWORD g_settingsSaveAt;
 extern int g_menuPage;
 extern bool g_menuVisible;
 extern bool g_menuParked;

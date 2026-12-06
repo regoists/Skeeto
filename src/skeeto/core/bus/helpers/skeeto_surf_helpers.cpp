@@ -1,5 +1,6 @@
 // Platform Surface / HUD layout helpers (Phase F wave 1 + 2). Decls in skeeto_surf_helpers.h.
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 #include "bus/skeeto_proxy_bridge.h"
@@ -122,8 +123,7 @@ void HudFinalizePos(bool* abs, int* ox, int* oy, int align, int sw, int sh, int 
 		*ox = *x;
 		*oy = *y;
 		*abs = true;
-		g_settingsDirty = true;
-		g_settingsSaveAt = GetTickCount() + 800;
+		RequestDeferredSettingsSave(GetTickCount() + 800);
 		return;
 	}
 	HudPlaceAbs(sw, sh, pw, ph, *ox, *oy, x, y);

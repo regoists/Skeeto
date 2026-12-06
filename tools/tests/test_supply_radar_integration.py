@@ -1,23 +1,42 @@
 """Supply radar wiring checks; no game, DLL build or user settings are touched."""
 import _fixture_paths
 from pathlib import Path
-from test_support.harness import CPP17, compile_cpp
+from test_support.harness import CPP17, block, compile_cpp
 import os
 import re
 import shutil
 import subprocess
 import tempfile
 import unittest
-import sys
 
 from check_ui_text import WIDE, format_args
+from skeeto_core_paths import CLIENT_RUNTIME, CORE, locate, menu_page_ids
 
-ROOT = Path(__file__).resolve().parents[2]
-from skeeto_core_paths import CLIENT_RUNTIME, CORE, locate, verify_proxy_bundle, menu_page_ids
 
-PROXY = verify_proxy_bundle()
+def source(path: str) -> str:
+    return (CORE / path).read_text(encoding="utf-8-sig")
+
+
+RUNTIME = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
 NAV_SETTINGS = locate("skeeto_navigation_settings.cpp").read_text(encoding="utf-8-sig")
 ENGLISH = locate("skeeto_ui_en.inc").read_text(encoding="utf-8-sig")
+RADAR_MENU = source("menu/pages/skeeto_supply_radar_menu.cpp")
+RADAR_MENU_HEADER = source("menu/pages/skeeto_supply_radar_menu.h")
+MENU_INPUT = source("menu/shell/skeeto_menu_input_runtime.cpp")
+MENU_PAGES = source("menu/shell/skeeto_menu_pages.h")
+ROOT_MENU = source("menu/shell/skeeto_menu_shell_pages.cpp")
+ROOT_MENU_HEADER = source("menu/shell/skeeto_menu_shell_pages.h")
+COMMAND_REGISTRATION = source("bus/commands/skeeto_skcmd_register.cpp")
+# These are the concrete producers of Radar* UI calls/table entries, including
+# radar item labels exposed by the supply scan page. No generated ID/catalog mirror.
+RADAR_TEXT_OWNERS = (
+    RADAR_MENU,
+    RADAR_MENU_HEADER,
+    ROOT_MENU_HEADER,
+    source("navigation/skeeto_navigation.cpp"),
+    source("navigation/skeeto_navigation/supply_radar/runtime.h"),
+    source("clientux/scan/skeeto_clientux_scan_kinds.cpp"),
+)
 
 
 class SupplyRadarIntegration(unittest.TestCase):
@@ -28,67 +47,80 @@ class SupplyRadarIntegration(unittest.TestCase):
         self.assertTrue(re.search(regex, text) is not None, msg or f"missing wiring pattern: {regex}")
 
     def test_default_off(self):
-        self.assertIn("bool g_optSupplyRadar = false;", PROXY)
-        self.assertIn("skeeto_nav::RadarResetDefaults();", PROXY)
+        self.assertIn("bool g_optSupplyRadar = false;", RUNTIME)
+        load = block(RUNTIME, r"^static void LoadSettings\(")
+        self.assertIn("skeeto_nav::RadarResetDefaults();", load)
 
     def test_all_settings_save_and_load(self):
-        self.assertRegex(NAV_SETTINGS, r"for \(int i = 0; i < skeeto_nav::kRadarSettingCount; \+\+i\)\s*fprintf\(f,.*RadarKey\(i\).*RadarGet\(i\)")
-        self.assertIn('"supply_radar_", 13', NAV_SETTINGS)
-        self.assertIn("skeeto_nav::RadarSet(i, v);", NAV_SETTINGS)
-        self.assertNotIn('"supply_radar_", 13', CLIENT_RUNTIME.read_text(encoding="utf-8-sig"))
+        save = block(NAV_SETTINGS, r"^(?:static )?void NavigationSettingsSave\(")
+        load = block(NAV_SETTINGS, r"^static void NavigationSettingsLoad\(")
+        self.assertRegex(save, r"for \(int i = 0; i < skeeto_nav::kRadarSettingCount; \+\+i\)\s*fprintf\(f,.*RadarKey\(i\).*RadarGet\(i\)")
+        self.assertIn('"supply_radar_", 13', load)
+        self.assertIn("skeeto_nav::RadarSet(i, v);", load)
+        self.assertNotIn('"supply_radar_", 13', RUNTIME)
 
     def test_independent_wanted(self):
-        self.assertIn("skeeto_nav::PresentationActive() || g_optSupplyRadar ||", PROXY)
-        self.assertIn("skeeto_nav::Active() || g_optSupplyRadar)", PROXY)
+        wanted = block(RUNTIME, r"^static bool HudAnyCustomPaintWanted\(")
+        paint = block(RUNTIME, r"^static void __fastcall Hooked_EnginePaint\(")
+        self.assertIn("skeeto_nav::PresentationActive() || g_optSupplyRadar ||", wanted)
+        self.assertIn("if (skeeto_nav::Active() || g_optSupplyRadar)", paint)
+        self.assertRegex(paint, r"if \(skeeto_nav::Active\(\) \|\| g_optSupplyRadar\) \{[^}]*skeeto_nav::Pump\(")
 
     def test_hud_visibility_gate(self):
-        self.assertIn("customHudVisible && g_optSupplyRadar", PROXY)
-        self.assertRegex(PROXY, r"skeeto_nav::Paint\([^;]+,\s*customHudVisible && g_optSupplyRadar\);")
+        paint = block(RUNTIME, r"^static void __fastcall Hooked_EnginePaint\(")
+        self.assertIn("customHudVisible && g_optSupplyRadar", paint)
+        self.assertRegex(paint, r"skeeto_nav::Paint\([^;]+,\s*customHudVisible && g_optSupplyRadar\);")
 
     def test_menu_paging_and_root(self):
-        self.assertIn("static_assert(MenuRootPageCount() == 3", PROXY)
-        self.assertIn("case kMenuPageSupplyRadar: return RadarMainMenuPageCount();", PROXY)
-        self.assertIn("RadarRootEntry", PROXY)
-        self.assertIn("RadarFilterEntry", PROXY)
+        self.assertIn("static_assert(MenuRootPageCount() == 3", ROOT_MENU_HEADER)
+        pages = block(RUNTIME, r"^int MenuPageSubCount\(")
+        self.assertIn("case kMenuPageSupplyRadar: return RadarMainMenuPageCount();", pages)
+        self.assertRegex(ROOT_MENU_HEADER, r"\{UiId::RadarRootEntry,[^\n]+MenuRootAction::OpenPage, kMenuPageSupplyRadar, true\}")
+        self.assertIn("UiText(UiId::RadarFilterEntry,", RADAR_MENU_HEADER)
 
     def test_filter_and_layout_paths(self):
-        self.assertIn("RadarMenuItemLabel", PROXY)
-        self.assertIn("skeeto_nav::RadarItemSupported", PROXY)
-        self.assertIn("skeeto_nav::RadarBeginEdit", PROXY)
-        self.assertIn("RadarMenuItemEnabled", PROXY)
+        menu_key = block(RADAR_MENU, r"^bool SupplyRadarMenuKey\(")
+        item_enabled = block(RADAR_MENU_HEADER, r"^inline bool RadarMenuItemEnabled\(")
+        begin = block(RADAR_MENU, r"^void RadarMenuBeginEdit\(")
+        poll = block(MENU_INPUT, r"^void MenuPollPaintKeys\(")
+        self.assertIn("RadarMenuItemLabel(g_menuSub, digit - 1, true)", menu_key)
+        self.assertIn("skeeto_nav::RadarItemSupported", item_enabled)
+        self.assertIn("RadarMenuItemEnabled(label)", begin)
+        self.assertIn("skeeto_nav::RadarBeginEdit", poll)
 
     def test_input_and_cancel_paths(self):
-        self.assertIn("RadarMenuAdjust(dir)", PROXY)
-        self.assertIn("RadarMenuAdjust(+1)", PROXY)
-        self.assertIn("skeeto_nav::RadarEditKey", PROXY)
-        self.assertIn("skeeto_nav::RadarEndEdit()", PROXY)
-        self.assertNotIn("skeeto_nav::RadarEndEdit(false)", PROXY)
-        self.assertNotIn("skeeto_nav::RadarEndEdit(true)", PROXY)
+        adjust = block(MENU_INPUT, r"^static void MenuAdjustCurrentPage\(")
+        menu_key = block(RADAR_MENU, r"^bool SupplyRadarMenuKey\(")
+        poll = block(MENU_INPUT, r"^void MenuPollPaintKeys\(")
+        self.assertIn("RadarMenuAdjust(dir)", adjust)
+        self.assertIn("RadarMenuAdjust(+1)", menu_key)
+        self.assertIn("skeeto_nav::RadarEditKey", poll)
+        self.assertIn("skeeto_nav::RadarEndEdit()", poll)
+        self.assertNotIn("skeeto_nav::RadarEndEdit(false)", MENU_INPUT)
+        self.assertNotIn("skeeto_nav::RadarEndEdit(true)", MENU_INPUT)
 
     def test_menu_edit_is_deferred_until_next_paint(self):
-        start = PROXY.index("void RadarMenuBeginEdit(unsigned label) {")
-        opening = PROXY.index("{", start)
-        depth, end = 1, opening + 1
-        while depth:
-            depth += (PROXY[end] == "{") - (PROXY[end] == "}")
-            end += 1
-        begin = PROXY[start:end]
+        begin = block(RADAR_MENU, r"^void RadarMenuBeginEdit\(")
+        poll = block(MENU_INPUT, r"^void MenuPollPaintKeys\(")
         self.assertIn("g_radarEditRequest.store((int)label, std::memory_order_release);", begin)
-        self.assertNotIn("skeeto_nav::RadarBeginEdit(label)", begin)
-        self.assertIn("!BackgroundConsoleOpen()", PROXY)
-        self.assertIn("skeeto_nav::RadarBeginEdit((unsigned)radarRequest);", PROXY)
+        self.assertNotIn("skeeto_nav::RadarBeginEdit(", begin)
+        self.assertRegex(poll, r"else if \(radarRequest >= 0[^\n]+!BackgroundConsoleOpen\(\)\) \{\s*"
+                               r"g_radarEditRequest.store\(-1, std::memory_order_release\);\s*"
+                               r"skeeto_nav::RadarBeginEdit\(\(unsigned\)radarRequest\);")
 
     def test_console_and_localization(self):
-        self.assertIn('RegisterEngineCommand("skeeto_supply_radar"', PROXY)
-        self.assertIn('RegisterEngineCommand("skeeto_supply_radar_edit"', PROXY)
-        ids = set(re.findall(r"UiId::(Radar\w+)", PROXY))
+        commands = block(COMMAND_REGISTRATION, r"^void RegisterSkeetoMenuCommand\(")
+        self.assertIn('RegisterEngineCommand("skeeto_supply_radar"', commands)
+        self.assertIn('RegisterEngineCommand("skeeto_supply_radar_edit"', commands)
+        ids = {name for owner in RADAR_TEXT_OWNERS for name in re.findall(r"UiId::(Radar\w+)", owner)}
         self.assertGreater(len(ids), 15)
         for name in ids:
             self.assertIn(f"SKEETO_UI({name},", ENGLISH)
 
     def test_new_translation_format_arguments(self):
         catalog = dict(re.findall(r"SKEETO_UI\((Radar\w+),\s*(" + WIDE + r")\)", ENGLISH))
-        calls = re.findall(r"(?:UiText\(UiId::|\{UiId::)(Radar\w+),\s*(" + WIDE + r")", PROXY)
+        pattern = r"(?:UiText\(UiId::|\{UiId::)(Radar\w+),\s*(" + WIDE + r")"
+        calls = [call for owner in RADAR_TEXT_OWNERS for call in re.findall(pattern, owner)]
         self.assertGreater(len(calls), 30)
         for name, chinese in calls:
             self.assertIn(name, catalog)
@@ -96,41 +128,29 @@ class SupplyRadarIntegration(unittest.TestCase):
 
     def test_real_menu_mapping_and_enabled_layouts(self):
         """Compile the actual pure menu helpers, with a fixed engine-free API stub."""
-        names = ["RadarMenuItemEnabled", "RadarMenuItemCount", "RadarMenuItemLabel", "RadarMenuSettingIndex", "RadarMenuBeginEdit"]
-        functions = []
-        for name in names:
-            start = re.search(r"^(?:static )?[^\n]+ " + name + r"\([^\)]*\)\s*\{", PROXY, re.M).start()
-            opening = PROXY.index("{", start)
-            depth, end = 1, opening + 1
-            while depth:
-                depth += (PROXY[end] == "{") - (PROXY[end] == "}")
-                end += 1
-            functions.append(PROXY[start:end])
-        constants = "static constexpr int kMenuItemsPerPage = 9;\nstatic constexpr int kMenuRootItemsPerPage = kMenuItemsPerPage;\n"
+        names = ["RadarMenuItemEnabled", "RadarMenuItemCount", "RadarMenuItemLabel", "RadarMenuSettingIndex"]
+        functions = [block(RADAR_MENU_HEADER, rf"^inline (?:bool|int) {name}\(") for name in names]
+        functions.append(block(RADAR_MENU, r"^void RadarMenuBeginEdit\("))
+        constants = re.search(r"^.*constexpr int kMenuItemsPerPage = [^;]+;", MENU_PAGES, re.M).group() + "\n"
+        constants += re.search(r"^.*constexpr int kMenuRootItemsPerPage = [^;]+;", ROOT_MENU_HEADER, re.M).group() + "\n"
         constants += "\n".join(
             f"[[maybe_unused]] static constexpr int {name} = {value};"
             for name, value in menu_page_ids().items()
         )
 
-        def span(start, end):
-            first = PROXY.index(start)
-            return PROXY[first:PROXY.index(end, first) + len(end)]
+        def span(owner, start, end):
+            first = owner.index(start)
+            return owner[first:owner.index(end, first) + len(end)]
 
         table_decls = "\n".join([
-            span("inline constexpr int MenuPageCountForItems(int itemCount) {", "\n}\n"),
-            span("enum class MenuRootAction", "bool resetSubpage;\n};"),
-            span("static constexpr MenuRootItem kMenuRootItems[] = {", "&kMenuRootItems[index] : nullptr;\n}"),
+            block(MENU_PAGES, r"^inline constexpr int MenuPageCountForItems\("),
+            span(ROOT_MENU_HEADER, "enum class MenuRootAction", "bool resetSubpage;\n};"),
+            span(ROOT_MENU_HEADER, "static constexpr MenuRootItem kMenuRootItems[] = {", "&kMenuRootItems[index] : nullptr;\n}"),
             "static_assert(MenuRootItemsValid(), \"root menu\");",
-            span("enum class RadarMenuAction", "&kRadarMainMenuItems[index] : nullptr;\n}"),
+            span(RADAR_MENU_HEADER, "enum class RadarMenuAction", "&kRadarMainMenuItems[index] : nullptr;\n}"),
         ])
-        root_start = PROXY.index("bool MenuShellRootKey(int digit) {")
-        opening = PROXY.index("{", root_start)
-        depth, end = 1, opening + 1
-        while depth:
-            depth += (PROXY[end] == "{") - (PROXY[end] == "}")
-            end += 1
         root_input = "MenuShellRootKey(digit);"
-        root_fn = PROXY[root_start:end]
+        root_fn = block(ROOT_MENU, r"^bool MenuShellRootKey\(")
         ui_ids = sorted(set(re.findall(r"UiId::(\w+)", root_fn + table_decls)))
         root_stub = "\nenum class UiId {" + ",".join(ui_ids) + "};\n" + r'''
 int g_menuPage=0, g_menuSub=0, g_soundVolumeMenuSel=0, g_soundVolumeAuxSel=-1, docsOpened=0;
@@ -146,14 +166,10 @@ void SkeetoOpenRootDoc(const char*,const wchar_t*) {++docsOpened;}
 ''' + table_decls + "\n" + root_fn + r'''
 void HomeInput(int digit) {
 ''' + root_input + "\n}\n"
-        save = re.search(r"for \(int i = 0; i < skeeto_nav::kRadarSettingCount; \+\+i\)\s*fprintf\(f,[^;]+;", NAV_SETTINGS).group()
-        load_start = NAV_SETTINGS.index("static void NavigationSettingsLoad(const char* key, const char* value)")
-        opening = NAV_SETTINGS.index("{", load_start)
-        depth, end = 1, opening + 1
-        while depth:
-            depth += (NAV_SETTINGS[end] == "{") - (NAV_SETTINGS[end] == "}")
-            end += 1
-        load_body = NAV_SETTINGS[opening + 1:end - 1]
+        nav_save = block(NAV_SETTINGS, r"^(?:static )?void NavigationSettingsSave\(")
+        save = re.search(r"for \(int i = 0; i < skeeto_nav::kRadarSettingCount; \+\+i\)\s*fprintf\(f,[^;]+;", nav_save).group()
+        nav_load = block(NAV_SETTINGS, r"^static void NavigationSettingsLoad\(")
+        load_body = nav_load[nav_load.index("{") + 1:nav_load.rindex("}")]
         persistence = (
             "\nvoid SaveRadar(FILE* f) {" + save + "}\n"
             "void LoadRadarKey(const char* key,const char* value) {" + load_body + "}\n"
@@ -254,7 +270,7 @@ int main() {
             path = Path(directory)
             source, binary = path / "menu.cpp", path / "menu.exe"
             source.write_text(stub + constants + root_stub + persistence + "\n" + "\n".join(functions) + main, encoding="utf-8")
-            includes = ROOT / "src/skeeto/core"
+            includes = CORE
             if os.name == "nt":
                 compile_cpp([source], binary, flags=(*CPP17, "/W4", "/WX", "/wd4702",
                             "/D_CRT_SECURE_NO_WARNINGS"), includes=[includes])

@@ -1,4 +1,5 @@
 #include "view/skeeto_viewmodel_runtime.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "menu/shell/skeeto_menu_pages.h"
 
 #include "bus/skeeto_proxy_bridge.h"
@@ -161,7 +162,7 @@ static void ViewModelEdited(skviewmodel::Pose& pose) {
     MenuMarkDirty();
 }
 static void ViewModelStepsChanged() {
-    g_settingsDirty = true; g_settingsSaveAt = GetTickCount() + 400u; MenuMarkDirty();
+    RequestDeferredSettingsSave(GetTickCount() + 400u); MenuMarkDirty();
 }
 bool ViewModelGlobalMirrorActive() {
     return !g_viewModelSettings.mirrorPerModel && g_viewModelSettings.mirrorEnabled;

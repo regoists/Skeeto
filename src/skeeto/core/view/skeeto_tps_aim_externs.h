@@ -33,8 +33,6 @@ extern int g_offTpsMountedWeapon;
 extern int g_offTpsMoveType;
 extern int g_offTpsWaterLevel;
 
-extern bool g_settingsDirty;
-extern DWORD g_settingsSaveAt;
 
 bool SkeetoFeaturesOn();
 bool EngGameUiVisible();

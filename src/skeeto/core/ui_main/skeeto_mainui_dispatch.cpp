@@ -1,4 +1,5 @@
 #include "ui_main/skeeto_mainui_dispatch.h"
+#include "settings/skeeto_settings_save_schedule.h"
 
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
@@ -149,7 +150,7 @@ MainUiButton g_mainUiButtons[kMainUiHitMax]{};
 int g_mainUiButtonCount = 0;
 
 void MainUiSettingsChanged() { MainUiConfigMarkDirty(GetTickCount() + 400u); }
-static void MainUiSharedSettingsChanged(){g_settingsDirty=true;g_settingsSaveAt=GetTickCount()+400u;}
+static void MainUiSharedSettingsChanged(){RequestDeferredSettingsSave(GetTickCount()+400u);}
 void MainUiSetEnabled(bool enabled) {
 	g_optMainMenuUi = enabled;
 	g_mainUiRequest.store(enabled ? 1 : 2, std::memory_order_release);

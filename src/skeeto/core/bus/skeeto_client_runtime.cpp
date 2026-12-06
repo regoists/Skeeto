@@ -182,6 +182,7 @@
 #include "settings/skeeto_settings_registry.h"
 #include "settings/skeeto_settings_file_read.h"
 #include "settings/skeeto_settings_file_save.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "settings/skeeto_overlay_hud_settings.h"
 #include "hud/ammo/skeeto_overlay_render.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
@@ -420,8 +421,6 @@ static bool g_backgroundEarlyPaintHooked = false;
 // Necola -> early bridge -> Necola recursion depending on startup order.
 static EnginePaintFn g_backgroundEarlyOrigPaint = nullptr;
 static std::atomic_bool g_enginePaintFullReady{ false };
-bool g_settingsDirty = false;
-DWORD g_settingsSaveAt = 0;
 static constexpr int kVmtEngineVGuiPaint = 14;
 static constexpr int kPaintInGamePanels = (1 << 1);
 
@@ -661,8 +660,7 @@ void MenuShellApplyLayeredAlpha();
 void MenuMarkDirty() { g_menuPaintDirty = true; }
 
 void EscUiScheduleSettingsSave() {
-    g_settingsDirty = true;
-    g_settingsSaveAt = GetTickCount() + 400u;
+    RequestDeferredSettingsSave(GetTickCount() + 400u);
     MenuMarkDirty();
 }
 // Design size (logical). Scale fit uses this reference; painted panel height is content-driven.
@@ -1454,8 +1452,7 @@ void HudNudgeAbs(bool* abs, int* ox, int* oy, int align, int dx, int dy) {
 	if (oy && *oy < 0) *oy = 0;
 	if (ox && *ox > 7680) *ox = 7680;
 	if (oy && *oy > 4320) *oy = 4320;
-	g_settingsDirty = true;
-	g_settingsSaveAt = GetTickCount() + 400;
+	RequestDeferredSettingsSave(GetTickCount() + 400);
 }
 
 static const wchar_t* HudAlignName6(int a) {
@@ -1566,8 +1563,7 @@ static void HudNudge6(int align, int* ox, int* oy, int dx, int dy) {
 	if (ny > 600) ny = 600;
 	*ox = nx;
 	*oy = ny;
-	g_settingsDirty = true;
-	g_settingsSaveAt = GetTickCount() + 400;
+	RequestDeferredSettingsSave(GetTickCount() + 400);
 }
 
 void ElimInvalidateFont() {
@@ -1731,8 +1727,7 @@ void BackgroundSyncVolumeFromConVar() {
 	SkeetoBackgroundSetVolume(volume);
 	// Persist the native ConVar change into the existing Skeeto settings too,
 	// but coalesce disk I/O through the established deferred-save path.
-	g_settingsDirty = true;
-	g_settingsSaveAt = GetTickCount() + 800;
+	RequestDeferredSettingsSave(GetTickCount() + 800);
 }
 
 // Decoder teardown may wait for Media Foundation. Keep that wait off EngineVGui::Paint.
@@ -1790,7 +1785,6 @@ static void ResolveGameDir() {
 // Settings IO — SaveSettings / LoadSettings / PumpDeferredSettings.
 // Do not call from IN_KeyEvent. Paint may run PumpDeferredSettings after HUD
 // batches (debounced); keep atomic file replace on the game/Paint thread.
-// GetTickCount compare: (LONG)(now - deadline) (wrap-safe).
 // =============================================================================
 void SaveSettings() {
 	if (SkeetoSettingsFirstRegistrationFailure().reason) return;
@@ -1819,10 +1813,7 @@ void SaveSettings() {
 }
 
 static void PumpDeferredSettings() {
-	if (!g_settingsDirty) return;
-	if ((LONG)(GetTickCount() - g_settingsSaveAt) < 0) return;
-	g_settingsDirty = false;
-	SaveSettings();
+	if (ConsumeDeferredSettingsSaveIfDue()) SaveSettings();
 }
 
 void CycleSoundVolStep(int dir) {
@@ -1907,8 +1898,7 @@ void FireGateHudNudgeScreen(int dx, int dy) {
 	g_fireGateHudOffX += dx;
 	g_fireGateHudOffY += dy;
 	ClampFireGateHud();
-	g_settingsDirty = true;
-	g_settingsSaveAt = GetTickCount() + 800;
+	RequestDeferredSettingsSave(GetTickCount() + 800);
 }
 
 // DirectorPhaseHudNudgeScreen → skeeto_director_phase_hud.cpp
@@ -2002,12 +1992,10 @@ static void LoadSettings() {
 	}
 	settings.Close();
 	if (OverlayHudSettingsLoadEnd()) {
-		g_settingsDirty = true;
-		g_settingsSaveAt = GetTickCount();
+		RequestDeferredSettingsSave(GetTickCount());
 	}
 	if (AmmoMapHudSettingsLoadEnd()) {
-		g_settingsDirty = true;
-		g_settingsSaveAt = GetTickCount();
+		RequestDeferredSettingsSave(GetTickCount());
 	}
 	HitFeedbackSettingsLoadEnd();
 	NavigationSettingsLoadEnd();
@@ -3254,8 +3242,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 			&& !g_mapEnterGameThreadResetPending.load(std::memory_order_acquire),
 			gameUiVisibleNow, g_menuVisible && !g_menuParked);
 		if (skeeto_nav::ConsumeSettingsChanged()) {
-			g_settingsDirty = true;
-			g_settingsSaveAt = GetTickCount() + 400u;
+			RequestDeferredSettingsSave(GetTickCount() + 400u);
 		}
 		// The native Survival.team_record alias maps to this shipped UI wave.
 		// Consume once after the shared progress sample on the game/Paint thread.
@@ -4505,8 +4492,7 @@ static void BackgroundPaintBeforeOriginal(int mode) {
 		if (id && id[0]) {
 			strncpy(g_backgroundId, id, sizeof(g_backgroundId) - 1);
 			g_backgroundId[sizeof(g_backgroundId) - 1] = 0;
-			g_settingsDirty = true;
-			g_settingsSaveAt = GetTickCount() + 800;
+			RequestDeferredSettingsSave(GetTickCount() + 800);
 		}
 	}
 	if (!g_backgroundScanAttempted) {

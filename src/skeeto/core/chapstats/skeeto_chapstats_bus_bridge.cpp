@@ -16,7 +16,7 @@
 #include "ui_main/skeeto_mainui_battle_capture.h"
 #include "ui_main/skeeto_mainui_services.h"
 #include "view/skeeto_xhair_runtime_state.h"
-#include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
+#include "clientux/combat/skeeto_damage_events_queue.h"
 
 extern int g_hudResolutionScaleRawPct;
 

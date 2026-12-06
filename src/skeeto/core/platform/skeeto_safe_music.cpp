@@ -1,4 +1,5 @@
 #include "platform/skeeto_safe_music.h"
+#include "settings/skeeto_settings_save_schedule.h"
 
 #include "platform/skeeto_background.h"
 #include "bus/skeeto_proxy_bridge.h"
@@ -187,8 +188,7 @@ void SafeMusicPaintPump(bool menu, const char* gameDirectory, const std::atomic_
 void SafeMusicAdjustVolume(int delta) {
 	g_safeMusicVolume = ClampAdd(g_safeMusicVolume, delta, 0, 100);
 	AudioMixerPushConVars();
-	g_settingsDirty = true;
-	g_settingsSaveAt = GetTickCount() + 400;
+	RequestDeferredSettingsSave(GetTickCount() + 400);
 	MenuMarkDirty();
 }
 

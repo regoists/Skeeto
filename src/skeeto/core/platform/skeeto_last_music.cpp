@@ -1,4 +1,5 @@
 #include "platform/skeeto_last_music.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 
 #include "platform/skeeto_background.h"
@@ -227,8 +228,7 @@ const wchar_t* LastMusicModeName(int mode) {
 void LastMusicAdjustVolume(int delta) {
 	g_lastMusicVolume = ClampAdd(g_lastMusicVolume, delta, 0, 100);
 	AudioMixerPushConVars();
-	g_settingsDirty = true;
-	g_settingsSaveAt = GetTickCount() + 400;
+	RequestDeferredSettingsSave(GetTickCount() + 400);
 	MenuMarkDirty();
 }
 void LastMusicAdjustSelected(int direction) {

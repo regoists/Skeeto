@@ -1,4 +1,5 @@
 #include "clientux/system/skeeto_sound_volume_runtime.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "clientux/system/skeeto_sound_volume_bus_externs.h"
 #include "settings/skeeto_clientux_settings.h"
 #include "platform/skeeto_safe_music.h"
@@ -375,8 +376,7 @@ void AudioMixerSyncFromConVars() {
 		}
 	}
 	if (changed) {
-		g_settingsDirty = true;
-		g_settingsSaveAt = now + 800;
+		RequestDeferredSettingsSave(now + 800);
 	}
 }
 

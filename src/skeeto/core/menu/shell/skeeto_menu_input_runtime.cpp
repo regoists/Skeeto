@@ -1,4 +1,5 @@
 #include "menu/shell/skeeto_menu_input_runtime.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "clientux/system/skeeto_sound_volume_runtime.h"
 #include "menu/shell/skeeto_menu_input_bus_externs.h"
 #include "menu/shell/skeeto_menu_paint_engine.h"
@@ -838,8 +839,7 @@ void MenuPollPaintKeys() {
 		if (skeeto_nav::RadarEditing()) skeeto_nav::RadarEndEdit();
 		if (skeeto_nav::Editing()) {
 			skeeto_nav::EndEdit();
-			g_settingsDirty = true;
-			g_settingsSaveAt = GetTickCount() + 400u;
+			RequestDeferredSettingsSave(GetTickCount() + 400u);
 		}
 		return;
 	}
@@ -891,8 +891,7 @@ void MenuPollPaintKeys() {
 			|| MenuKeyEdge('2', &exitTwo) || MenuKeyEdge('Y', &exitY)
 			|| MenuKeyEdge('U', &exitU) || MenuKeyEdge(VK_OEM_3, &exitConsole)) {
 			skeeto_nav::EndEdit();
-			g_settingsDirty = true;
-			g_settingsSaveAt = GetTickCount() + 400u;
+			RequestDeferredSettingsSave(GetTickCount() + 400u);
 		}
 		return;
 	}
@@ -1088,8 +1087,7 @@ static void MenuTickElimNudge() {
 		else if (tonguecut) { HudNudgeAbs(&g_tongueCutAbs, &g_tongueCutOffX, &g_tongueCutOffY, g_tongueCutAlign, dx * step, dy * step); ClampTongueCutHud(); SaveSettings(); }
 		else if (scorehud) {
 			if (ChapStatsScoreHudNudgeScreen(dx * step, dy * step)) {
-				g_settingsDirty = true;
-				g_settingsSaveAt = GetTickCount() + 400u;
+				RequestDeferredSettingsSave(GetTickCount() + 400u);
 			}
 		}
 		else ElimNudgeScreen(dx * step, dy * step);

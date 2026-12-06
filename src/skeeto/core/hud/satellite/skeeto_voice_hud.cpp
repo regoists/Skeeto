@@ -1,4 +1,5 @@
 #include "hud/satellite/skeeto_voice_hud.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "hud/satellite/skeeto_voice_hud_externs.h"
 #include "settings/skeeto_settings_registry.h"
 #include "bus/skeeto_proxy_bridge.h"
@@ -201,8 +202,7 @@ void VoiceHudPaint() {
 		if (g_voiceHudOffX < 0) g_voiceHudOffX = 0;
 		if (g_voiceHudOffY < 0) g_voiceHudOffY = 0;
 		g_voiceHudAbs = true;
-		g_settingsDirty = true;
-		g_settingsSaveAt = GetTickCount() + 800;
+		RequestDeferredSettingsSave(GetTickCount() + 800);
 	}
 	HudPlaceAbs(sw, sh, panelW, panelH, g_voiceHudOffX, g_voiceHudOffY, &x, &y);
 	const int pulse = (int)(now % 840u) / 10;

@@ -1,4 +1,5 @@
 #include "view/skeeto_tps_aim.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "view/skeeto_tps_aim_externs.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "menu/shell/skeeto_menu_pages.h"
@@ -785,8 +786,7 @@ void SkCmd_TpsAim(int* cmd) {
     }
     if (!strcmp(arg, "0") || !strcmp(arg, "1")) {
         TpsAimSetEnabled(arg[0] == '1');
-        g_settingsDirty = true;
-        g_settingsSaveAt = GetTickCount() + 400u;
+        RequestDeferredSettingsSave(GetTickCount() + 400u);
         MenuMarkDirty();
     }
     TpsAimRequestReport();

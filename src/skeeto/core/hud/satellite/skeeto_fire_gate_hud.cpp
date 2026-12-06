@@ -1,4 +1,5 @@
 #include "hud/satellite/skeeto_fire_gate_hud.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "hud/satellite/skeeto_fire_gate_hud_bus_externs.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/skeeto_host.h"
@@ -54,8 +55,7 @@ void FireGateHudPaint() {
 		g_fireGateHudOffX = 0;
 		g_fireGateHudOffY = 0;
 		g_fireGateHudAbs = true;
-		g_settingsDirty = true;
-		g_settingsSaveAt = GetTickCount() + 800;
+		RequestDeferredSettingsSave(GetTickCount() + 800);
 	}
 	const int cx = sw / 2 + g_fireGateHudOffX;
 	const int cy = sh / 2 + g_fireGateHudOffY;

@@ -1,4 +1,5 @@
 #include "bus/commands/skeeto_skcmd_helpers.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "bus/commands/skeeto_skcmd_nav_bus_externs.h"
 #include "navigation/skeeto_navigation.h"
 #include "menu/pages/skeeto_supply_radar_menu.h"
@@ -16,8 +17,7 @@ void SkCmd_Navigation(int* cmd) {
 		return;
 	}
 	skeeto_nav::Set(0, enabled ? 1 : 0);
-	g_settingsDirty = true;
-	g_settingsSaveAt = GetTickCount() + 400u;
+	RequestDeferredSettingsSave(GetTickCount() + 400u);
 	MenuMarkDirty();
 	ConEcho(enabled ? "[Skeeto] Minimap: ON" : "[Skeeto] Minimap: OFF");
 }
@@ -86,8 +86,7 @@ void SkCmd_NavigationGoal(int* cmd) {
 		return;
 	}
 	skeeto_nav::Set(9, value);
-	g_settingsDirty = true;
-	g_settingsSaveAt = GetTickCount() + 400u;
+	RequestDeferredSettingsSave(GetTickCount() + 400u);
 	MenuMarkDirty();
 	if (value == 0)
 		ConEcho("[Skeeto] Safehouse selection: Auto");

@@ -79,7 +79,7 @@ HARNESS = r'''
 std::atomic_bool g_run{true};
 extern "C" __declspec(dllexport) void __cdecl StopHost(){g_run=false;}
 std::atomic_bool g_ready{true},g_uiEnglish{false};
-static bool g_menuVisible=true,g_menuParked=false,g_optPluginPlatform=false,g_settingsDirty=false,g_optForceMenuBind=true;
+static bool g_menuVisible=true,g_menuParked=false,g_optPluginPlatform=false,g_optForceMenuBind=true;
 static int g_menuPage=134,g_menuSub=0,g_menuPagePrev=-1;
 static int g_navMenuSel=0,g_radarMenuSel=0,g_vmSelected=0;
 static constexpr int kMenuPageViewModel=999;
@@ -87,7 +87,7 @@ static int NavMenuPageFirstSetting(int,int){return 0;}
 static int RadarMenuSettingIndex(int,int,int){return 0;}
 static int ViewModelMenuPageSelection(int){return 0;}
 static void ViewModelMenuSyncSubPage(int sub){g_vmSelected=ViewModelMenuPageSelection(sub);}
-static DWORD g_settingsSaveAt=0;
+static void RequestDeferredSettingsSave(DWORD) {}
 static constexpr int kMenuPagePluginPlatform=134,kMenuPagePluginPage=135,kMenuItemsPerPage=9,kPaintUiPanels=2;
 static void MenuMarkDirty(){}
 static int MenuPageCountForItems(int n){return n?(n+8)/9:1;}

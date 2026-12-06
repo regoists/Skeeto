@@ -1,6 +1,7 @@
 // CF 生化/挑战击杀反馈 · 运行时实现（移植自旧 2.2.23-1 skeeto_cf_feedback_hud.h）。
 // 状态与绘制都在 Paint 线程；伤害事件生产者只追加一个有界小任务。
 #include "clientux/combat/skeeto_cf_feedback_runtime.h"
+#include "settings/skeeto_settings_save_schedule.h"
 
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/skeeto_host.h"
@@ -438,6 +439,6 @@ void SkCmd_CfFeedback(int* cmd) {
 	else if (!strcmp(arg, "challenge") || !strcmp(arg, "2")) next = 2;
 	else { ConEcho("skeeto_cf_feedback arena|bio|challenge|status"); return; }
 	g_cfFeedbackMode = next;
-	g_settingsDirty = true; g_settingsSaveAt = GetTickCount() + 400;
+	RequestDeferredSettingsSave(GetTickCount() + 400);
 	MenuMarkDirty();
 }

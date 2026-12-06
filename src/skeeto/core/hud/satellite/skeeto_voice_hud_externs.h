@@ -14,8 +14,6 @@ extern unsigned long g_voiceHudFontId;
 extern int g_voiceHudFontTall;
 extern void* g_engine;
 extern std::atomic_bool g_run;
-extern bool g_settingsDirty;
-extern DWORD g_settingsSaveAt;
 
 bool SkeetoFeaturesOn();
 uintptr_t FindPat(const char* module, const char* pattern);

@@ -24,8 +24,6 @@ extern int g_menuSub;
 extern bool g_menuVisible;
 extern wchar_t g_hpTipLine[160];
 extern DWORD g_hpTipUntil;
-extern bool g_settingsDirty;
-extern DWORD g_settingsSaveAt;
 
 bool VtProtectWrite(void** slot, void* neu, void** prevOut);
 void MenuReturnReset();

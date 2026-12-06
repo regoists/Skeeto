@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_crash_guard_menu.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 #include "platform/skeeto_cache_offload.h"
@@ -60,8 +61,7 @@ bool CrashGuardHubMenuKey(int digit) {
 		for (int i = 0; i < 4; ++i)
 			if (choices[i] == selected) current = i;
 		selected = choices[(current + 1) % 4];
-		g_settingsDirty = true;
-		g_settingsSaveAt = GetTickCount() + 400u;
+		RequestDeferredSettingsSave(GetTickCount() + 400u);
 		MenuMarkDirty();
 		EngClientCmd("play buttons/button14");
 		return true;
@@ -131,8 +131,7 @@ bool CrashGuardHubMenuKey(int digit) {
 		}
 		if (digit == 1 || digit >= 4) {
 			g_cacheHudDirty = true;
-			g_settingsDirty = true;
-			g_settingsSaveAt = GetTickCount() + 400u;
+			RequestDeferredSettingsSave(GetTickCount() + 400u);
 		}
 		MenuMarkDirty();
 		EngClientCmd("play buttons/button14");

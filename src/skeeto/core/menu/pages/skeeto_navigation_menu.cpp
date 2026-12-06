@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_navigation_menu.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 #include "menu/pages/skeeto_interact_scan_menu.h"
@@ -20,8 +21,7 @@ void NavMenuAdjust(int direction) {
 	else
 		value = ClampAdd(value, direction * NavMenuStep(index), skeeto_nav::Minimum(index), skeeto_nav::Maximum(index));
 	skeeto_nav::Set(index, value);
-	g_settingsDirty = true;
-	g_settingsSaveAt = GetTickCount() + 400u;
+	RequestDeferredSettingsSave(GetTickCount() + 400u);
 	MenuMarkDirty();
 }
 

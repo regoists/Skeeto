@@ -32,9 +32,7 @@ void DissCiHurtNote(int idx, void* ent);
 void LocalPlayResetHpLives();
 bool NeedGunHitAttribution();
 
-bool DamageEventQueuePending();
 void DrainHpDropQueue();
-void DrainDamageEventQueue(bool allowChapterSettle);
 void CheckpointDmgReset();
 
 extern CRITICAL_SECTION g_fxHpCs;

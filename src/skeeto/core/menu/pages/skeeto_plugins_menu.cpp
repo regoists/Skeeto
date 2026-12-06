@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_plugins_menu.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "bus/skeeto_host.h"
 
 unsigned g_pluginMenuSlot = 0;
@@ -110,8 +111,7 @@ void PluginMenuStep(int digit) {
 		const int index = g_menuSub * kMenuItemsPerPage + digit - 1;
 		if (index == 0) {
 			g_optPluginPlatform = !g_optPluginPlatform;
-			g_settingsDirty = true;
-			g_settingsSaveAt = GetTickCount() + 400;
+			RequestDeferredSettingsSave(GetTickCount() + 400);
 			MenuMarkDirty();
 		} else if (index > 0 && index <= (int)skplugins::Count())
 			PluginMenuEnter((unsigned)index - 1);

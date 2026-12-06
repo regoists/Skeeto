@@ -9,8 +9,6 @@ void MenuMarkDirty();
 bool ListenDetectHost();
 bool EngInGame();
 
-extern bool g_settingsDirty;
-extern DWORD g_settingsSaveAt;
 extern bool g_optHideAllCustomHud;
 extern bool g_optPauseSampling;
 extern bool g_optLocalBug;

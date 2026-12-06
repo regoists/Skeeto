@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_supply_radar_menu.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 #include "hud/satellite/skeeto_hud.h"
@@ -9,8 +10,7 @@ std::atomic_int g_radarEditRequest{-1};
 void RadarMenuChanged() {
 	g_optSupplyRadar = skeeto_nav::RadarEnabled();
 	if (!g_optSupplyRadar) g_radarEditRequest.store(-1, std::memory_order_release);
-	g_settingsDirty = true;
-	g_settingsSaveAt = GetTickCount() + 400u;
+	RequestDeferredSettingsSave(GetTickCount() + 400u);
 	MenuMarkDirty();
 }
 

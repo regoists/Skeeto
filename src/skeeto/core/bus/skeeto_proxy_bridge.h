@@ -12,8 +12,6 @@ extern bool g_menuParked;
 extern int g_menuPage;
 extern int g_menuSub;
 extern int g_menuPagePrev;
-extern bool g_settingsDirty;
-extern DWORD g_settingsSaveAt;
 extern bool g_optPluginPlatform;
 extern bool g_optHideAllWorldHud;
 extern bool g_optPauseSampling;

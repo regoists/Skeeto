@@ -24,7 +24,8 @@ static short GetAsyncKeyState(int){return fine ? (short)0x8000 : 0;}
 static void MenuMarkDirty(){++marks;}
 static void EngClientCmd(const char*){++sounds;}
 static bool g_vmReady=true,g_vmWritable=true,g_vmIoBusy=false,g_vmDirty=false,g_vmSaveFailed=false,g_settingsDirty=false,g_vmHooked=false;
-static DWORD g_vmSaveAt=0,g_settingsSaveAt=0;
+static DWORD g_vmSaveAt=0;
+static void RequestDeferredSettingsSave(DWORD) { g_settingsDirty=true; }
 #include "settings/skeeto_viewmodel_settings.cpp"
 static int g_vmEditSlot=0,g_menuSub=0,g_menuPage=kMenuPageViewModel;
 static int g_menuPagePrev=-1,g_navMenuSel=0,g_radarMenuSel=0;

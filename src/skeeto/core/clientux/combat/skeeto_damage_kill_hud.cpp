@@ -1,4 +1,5 @@
 #include "clientux/combat/skeeto_damage_kill_hud.h"
+#include "settings/skeeto_settings_save_schedule.h"
 
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
@@ -571,8 +572,7 @@ void DamageKillHudNudgeCounter(int dx, int dy) {
     if (!SurfGetScreenSize(&sw, &sh) || sw <= 0 || sh <= 0) return;
     g_counterX = std::clamp(g_counterX + dx * kPositionUnits / sw, 0, kPositionUnits);
     g_counterY = std::clamp(g_counterY + dy * kPositionUnits / sh, 0, kPositionUnits);
-    g_settingsDirty = true;
-    g_settingsSaveAt = GetTickCount() + 400u;
+    RequestDeferredSettingsSave(GetTickCount() + 400u);
 }
 
 void DamageKillHudResetDefaults() {

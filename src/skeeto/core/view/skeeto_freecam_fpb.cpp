@@ -1,4 +1,5 @@
 #include "view/skeeto_freecam_fpb.h"
+#include "settings/skeeto_settings_save_schedule.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_memread.h"
@@ -878,14 +879,12 @@ void SkCmd_FreeCam(int* cmd) {
 	if (argc <= 1 || !_stricmp(arg, "toggle")) {
 		if (!g_optFreeCam) g_optFreeCam = true;
 		FreeCamToggleFlying();
-		g_settingsDirty = true;
-		g_settingsSaveAt = GetTickCount() + 400u;
+		RequestDeferredSettingsSave(GetTickCount() + 400u);
 		MenuMarkDirty();
 	} else if (!strcmp(arg, "0") || !strcmp(arg, "1")) {
 		g_optFreeCam = arg[0] == '1';
 		if (!g_optFreeCam) FreeCamSetFlying(false);
-		g_settingsDirty = true;
-		g_settingsSaveAt = GetTickCount() + 400u;
+		RequestDeferredSettingsSave(GetTickCount() + 400u);
 		MenuMarkDirty();
 	}
 	char line[224];
