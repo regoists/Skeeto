@@ -112,10 +112,6 @@ int DlcCatalogRecoveryPump();
 void DlcCatalogRecoveryCancel();
 const DlcCatalog* DlcGetCatalog();
 
-// Bumped whenever the catalog contents or selected IDs change, so menu owners
-// can rebuild their bounded item lists without polling individual fields.
-unsigned DlcCatalogGeneration();
-
 const DlcStyle* DlcFindStyle(const char* id);
 const DlcStyle* DlcStyleByChannelIndex(const char* channel, int index);
 int DlcCountChannel(const char* channel);
@@ -135,8 +131,17 @@ bool DlcResolveForStyle(const DlcStyle* st, const char* kindHint, bool headshot,
 	int streakCount, DlcFx* out, bool soundOnly);
 bool DlcResolveNamed(const char* channel, const char* eventKey, DlcFx* out);
 
+// Resolve a named event from the channel's independent kill-voice pack (falls
+// back to the picture pack while the voice is "follow"). Returns true only when
+// the named block carries playable sound.
+bool DlcResolveKillVoiceNamed(const char* channel, const char* eventKey, DlcFx* out);
+
 void DlcSetSelected(const char* channel, const char* id);
 const char* DlcGetSelected(const char* channel);
+
+// Bumped whenever the catalog contents or selected IDs change, so menu owners
+// can rebuild their bounded item lists without polling individual fields.
+unsigned DlcCatalogGeneration();
 
 // Independent kill-voice selection. Empty id (or "follow") keeps the voice
 // bound to the channel's picture pack; DlcGetSoundSelected reports "follow".

@@ -3,6 +3,7 @@
 #include "ui_main/skeeto_mainui_services.h"
 #include "clientux/system/skeeto_catalog_precache.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
+#include "clientux/combat/skeeto_throw_notice.h"
 #include "clientux/combat/skeeto_hit_feedback_externs.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 
@@ -180,6 +181,9 @@ bool FeedbackPickerKey(DWORD vk) {
 		g_feedbackPickerQuery[0] = 0; g_menuSub = 0; FeedbackPickerCollect();
 	} else if (vk == 'V') {
 		g_feedbackPickerPreview.store(g_feedbackPickerRole + 1, std::memory_order_release);
+	} else if (vk == 'T') {
+		g_optCfThrowVoice = !g_optCfThrowVoice; // pump 下一帧重算 ready/hook 状态
+		SaveSettings();
 	} else if (vk == 'I' || vk == 'O') {
 		if (vk == 'I') g_optIcon = !g_optIcon; else g_optSound = !g_optSound;
 		SaveSettings();

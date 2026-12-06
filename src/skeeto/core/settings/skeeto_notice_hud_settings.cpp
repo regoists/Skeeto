@@ -19,11 +19,13 @@ static bool NoticeHudKeyOwned(const char* key) {
 	if (!_stricmp(key, "finale_rescue_hud")) return true;
 	if (!_stricmp(key, "client_finale_rescue_hud")) return true;
 	if (!_stricmp(key, "client_finale_rescue_seconds")) return true;
+	if (!_stricmp(key, "feedback_throw_voice")) return true;
 	return !_stricmp(key, "custom_director_hud");
 }
 
 void NoticeHudSettingsResetDefaults() {
 	g_optThrowNoticeHud = false;
+	g_optCfThrowVoice = false;
 	ThrowNoticeHudClear();
 	ThrowNoticeHudResetProjectiles();
 	g_optClientSiSpawnHud = false;
@@ -81,6 +83,10 @@ static bool NoticeHudLoadSetting(const char* line) {
 		g_optThrowNoticeHud = v != 0;
 		return true;
 	}
+	if (sscanf(line, "feedback_throw_voice=%d", &v) == 1) {
+		g_optCfThrowVoice = v != 0;
+		return true;
+	}
 	if (sscanf(line, "throw_notice_hud_abs=%d", &v) == 1) { g_throwNoticeHudAbs = v != 0; return true; }
 	if (sscanf(line, "throw_notice_hud_align=%d", &v) == 1) { g_throwNoticeHudAlign = v; return true; }
 	if (sscanf(line, "throw_notice_hud_offset_x=%d", &v) == 1) { g_throwNoticeHudOffX = v; return true; }
@@ -132,6 +138,7 @@ static void NoticeHudSettingsSave(FILE* f) {
 		g_throwNoticeHudOffX,
 		g_throwNoticeHudOffY,
 		g_optCustomDirectorHud ? 1 : 0);
+	fprintf(f, "feedback_throw_voice=%d\n", g_optCfThrowVoice ? 1 : 0);
 	fprintf(f, "client_si_spawn_hud=%d\n", g_optClientSiSpawnHud ? 1 : 0);
 	fprintf(f, "client_si_proximity_hud=%d\n", g_optClientSiProximityHud ? 1 : 0);
 	fprintf(f, "si_warning_hud_style=%d\n", g_siWarnStyle);

@@ -24,10 +24,9 @@ using CreateInterfaceFn = void* (*)(const char*, int*);
 
 static DlcCatalog g_cat{};
 static unsigned g_catalogGeneration = 0;
+unsigned DlcCatalogGeneration() { return g_catalogGeneration; }
 static int g_styleLimit = 64;
 static bool g_styleLimitPending = false;
-
-unsigned DlcCatalogGeneration() { return g_catalogGeneration; }
 
 int DlcStyleLimit() { return g_styleLimit; }
 bool DlcStyleLimitPending() { return g_styleLimitPending; }
@@ -924,6 +923,21 @@ bool DlcResolveNamed(const char* channel, const char* eventKey, DlcFx* out) {
 	const auto* fx = DlcFindNamedFx(DlcFindStyle(DlcGetSelected(channel)), eventKey);
 	*out = fx ? *fx : DlcFx{};
 	return fx != nullptr;
+}
+
+bool DlcResolveKillVoiceNamed(const char* channel, const char* eventKey, DlcFx* out) {
+	*out = {};
+	if (!eventKey || !eventKey[0]) return false;
+	const char* id = DlcGetSoundSelected(channel);
+	const DlcStyle* st = DlcFindStyle(!_stricmp(id, "follow") ? DlcGetSelected(channel) : id);
+	if (!st) return false;
+	for (int i = 0; i < st->namedCount; ++i) {
+		if (!_stricmp(st->named[i].key, eventKey)) {
+			*out = st->named[i].fx;
+			return out->sound[0] || out->soundExtraCount > 0;
+		}
+	}
+	return false;
 }
 
 const char* DlcPickSound(const DlcFx* fx, char* out, size_t outN) {
