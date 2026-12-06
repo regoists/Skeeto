@@ -1,3 +1,4 @@
+#include "clientux/listen/skeeto_listen_director.h"
 #include "hud/world/skeeto_director_phase_hud.h"
 #include "hud/world/skeeto_director_phase_hud_externs.h"
 #include "settings/skeeto_settings_registry.h"

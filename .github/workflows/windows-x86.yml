@@ -1,0 +1,38 @@
+name: Windows x86 verification
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-x86-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Check out candidate
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Check tracked generators before building
+        run: |
+          python -X utf8 tools/verify_refactor.py --check core-sources --check catalog --check dependencies
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Build development payload without deploying
+        run: |
+          $env:SKEETO_GAME_ROOT = Join-Path $env:RUNNER_TEMP 'skeeto-no-game'
+          if (Test-Path -LiteralPath $env:SKEETO_GAME_ROOT) { throw 'Build target unexpectedly exists' }
+          cmd /d /c src\skeeto\build.bat
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Offline regressions and payload verification
+        run: python -X utf8 tools/verify_refactor.py --profile windows-ci

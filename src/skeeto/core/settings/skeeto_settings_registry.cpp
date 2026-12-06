@@ -55,3 +55,14 @@ void SkeetoSettingsLoadDispatch(const char* key, const char* value) {
 int SkeetoSettingsModuleCount() {
 	return g_modN;
 }
+
+void SkeetoSettingsLoadLine(const char* line) {
+	const char* equal = strchr(line, '=');
+	if (!equal || equal == line) return;
+	char key[128];
+	const auto length = static_cast<std::size_t>(equal - line);
+	const auto count = length < sizeof(key) ? length : sizeof(key) - 1;
+	memcpy(key, line, count);
+	key[count] = 0;
+	SkeetoSettingsLoadDispatch(key, equal + 1);
+}

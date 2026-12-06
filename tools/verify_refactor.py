@@ -56,9 +56,28 @@ CHECKS.update({
 
 CURRENT_CHECKS = tuple(CHECKS)
 CHECKS.update({
+    "dependencies": ("check_core_dependencies.py", "--check"),
+    "feedback-dispatch": ("test_feedback_dispatch.py",),
+    "feedback-sources": ("test_feedback_sources.py",),
+    "cf-feedback": ("test_cf_feedback.py",),
+    "throw-voice": ("test_throw_voice.py",),
+    "tab-avatar": ("test_tab_avatar.py",),
+    "custom-hud-menu": ("test_custom_hud_menu.py",),
+    "world-lifecycle": ("test_client_world_lifecycle.py",),
     "test-harness": ("test_skeeto_test_harness.py",),
     "test-mutations": ("test_harness_mutations.py",),
 })
+
+
+PROFILES = {
+    "feedback": ("catalog", "menu", "feedback-dispatch", "feedback-sources",
+                 "cf-feedback", "throw-voice", "crosshair"),
+    "hud": ("menu", "custom-hud-menu", "hud-settings", "tab-avatar", "world-lifecycle"),
+    "windows-ci": CURRENT_CHECKS + (
+        "dependencies", "feedback-dispatch", "feedback-sources", "cf-feedback",
+        "throw-voice", "tab-avatar", "custom-hud-menu", "world-lifecycle", "test-mutations",
+    ),
+}
 
 
 def binary_hashes(manifest_text):
@@ -179,6 +198,7 @@ def verify_ref(ref, checks):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--list", action="store_true", help="List check names and scripts.")
+    parser.add_argument("--profile", choices=PROFILES, help="Select a named group for the current checkout.")
     parser.add_argument("--check", action="append", choices=CHECKS, help="Select one check. Repeat as needed.")
     parser.add_argument("--ref", action="append", help="Build and check an isolated Git revision. Repeat as needed.")
     parser.add_argument("--installed-root", type=Path, help="Compare both installed DLLs without modifying them.")
@@ -188,7 +208,11 @@ def main():
         parser.error("--installed-ref requires --installed-root")
     if args.ref and args.installed_root:
         parser.error("--ref builds isolated candidates; use --installed-ref for the installed DLLs")
+    if args.ref and args.profile:
+        parser.error("--profile is for the current checkout; use --check for historical refs")
     if args.list:
+        for name, names in PROFILES.items():
+            print(f"profile {name}: {', '.join(names)}")
         for name, command in CHECKS.items():
             detail = " ".join(command) if command else "runtime and development package SHA-256"
             defaults = ("current and --ref" if name in REFERENCE_CHECKS else
@@ -197,7 +221,8 @@ def main():
         return 0
 
     default_checks = REFERENCE_CHECKS if args.ref else CURRENT_CHECKS
-    checks = list(dict.fromkeys(args.check or default_checks))
+    selected = PROFILES[args.profile] + tuple(args.check or ()) if args.profile else (args.check or default_checks)
+    checks = list(dict.fromkeys(selected))
     if args.ref:
         outcomes = [verify_ref(ref, checks) for ref in args.ref]
         return 0 if all(outcomes) else 1

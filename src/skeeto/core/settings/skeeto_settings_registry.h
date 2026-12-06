@@ -26,4 +26,5 @@ SkeetoSettingsRegistrationFailure SkeetoSettingsFirstRegistrationFailure();
 void SkeetoSettingsResetAll();
 bool SkeetoSettingsSaveAll(FILE* f);
 void SkeetoSettingsLoadDispatch(const char* key, const char* value);
+void SkeetoSettingsLoadLine(const char* line); // Preserve the original value, including its line ending.
 int SkeetoSettingsModuleCount();

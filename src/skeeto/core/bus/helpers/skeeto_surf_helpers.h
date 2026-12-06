@@ -124,6 +124,7 @@ struct SurfDrawingLease {
     ~SurfDrawingLease();
 };
 bool SurfEnsureDrawingFns();
+void HudMatRebuildHot();
 bool SurfUiFontsHeld();
 int SurfUiFontEpoch();
 unsigned long SurfCreateEscMenuFont(int tall, int weight);

@@ -20,6 +20,8 @@ Examples: `#include "menu/pages/skeeto_elim_menu.h"`, `#include "bus/helpers/ske
 | `platform/` | plugins, workshop, career, background, cache_offload, elim_persist, music, native/load_chat, player_resource, vgui_panel, source_keys, style |
 | `shared/` | Cross-domain thin headers and light infrastructure; no business `.cpp` |
 
+`platform/` integrates Skeeto with Source, Windows, and external extensions or content. Keep feature-owned state with its feature; add a new subdomain only once it has a distinct owner and lifecycle.
+
 ## Second-level domain subdirectories (P1)
 
 ### `menu/`

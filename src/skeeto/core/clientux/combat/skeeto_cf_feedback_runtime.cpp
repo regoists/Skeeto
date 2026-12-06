@@ -11,8 +11,6 @@
 #include "chapstats/skeeto_checkpoint_stats.h"
 #include "platform/skeeto_style.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
-#include "bus/commands/skeeto_skcmd_visual_bus_externs.h"
-#include "bus/commands/skeeto_skcmd_diag_bus_externs.h"
 #include "clientux/combat/skeeto_damage_events_queue_bus_externs.h"
 #include "clientux/system/skeeto_catalog_precache.h"
 #include "clientux/system/skeeto_catalog_precache_externs.h"

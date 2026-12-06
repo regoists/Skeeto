@@ -8,7 +8,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from skeeto_core_paths import CLIENT_RUNTIME, CORE, locate, verify_proxy_bundle
+from skeeto_core_paths import CLIENT_RUNTIME, CORE, locate
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -134,7 +134,9 @@ class Navigation(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("generator", ROOT / "tools/generate_menu_discovery.py")
         gen = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(gen)
-        source = verify_proxy_bundle()
+        runtime = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
+        root_keys = locate("skeeto_menu_shell_pages.cpp").read_text(encoding="utf-8-sig")
+        input_runtime = locate("skeeto_menu_input_runtime.cpp").read_text(encoding="utf-8-sig")
         discovery = locate("skeeto_menu_discovery_runtime.cpp").read_text(encoding="utf-8-sig")
         discovery_body = discovery[discovery.index("static int g_menuSearchRows"):]
         fixture = PRELUDE
@@ -148,13 +150,13 @@ class Navigation(unittest.TestCase):
         fixture += 'int MenuReturnDepth(){return g_menuReturnDepth;}void MenuReturnSetDepth(int d){g_menuReturnDepth=d;}\n'
         fixture += 'void EngClientCmd(const char*){++searchClicks;}void MenuToggle(){MenuDiscoveryCancelInput();g_menuVisible=!g_menuVisible;}\n'
         fixture += 'bool SkeetoOpenRootDoc(const char*,const wchar_t*){++actions;return true;}\n'
-        fixture += 'bool MenuShellDiscoveryRequest(bool newSearch){' + gen.body(source, r'^bool MenuShellDiscoveryRequest\(bool newSearch\)\s*\{') + '}\n'
-        fixture += 'bool MenuShellRootKey(int digit){' + gen.body(source, r'^bool MenuShellRootKey\(int digit\)\s*\{') + '}\n'
-        fixture += 'int MenuShellRootSubForTargetPage(int targetPage){' + gen.body(source, r'^int MenuShellRootSubForTargetPage\(int targetPage\)\s*\{') + '}\n'
+        fixture += 'bool MenuShellDiscoveryRequest(bool newSearch){' + gen.body(runtime, r'^bool MenuShellDiscoveryRequest\(bool newSearch\)\s*\{') + '}\n'
+        fixture += 'bool MenuShellRootKey(int digit){' + gen.body(root_keys, r'^bool MenuShellRootKey\(int digit\)\s*\{') + '}\n'
+        fixture += 'int MenuShellRootSubForTargetPage(int targetPage){' + gen.body(root_keys, r'^int MenuShellRootSubForTargetPage\(int targetPage\)\s*\{') + '}\n'
         fixture += 'void MenuProcessKeyImpl(int digit){if(MenuDiscoveryPage(g_menuPage)){MenuDiscoveryKey(digit);return;}if(MenuShellRootKey(digit))return;else if(digit==0)g_menuPage=0;else ++actions;}\n'
         fixture += discovery_body
-        fixture += 'void WorkerGate(){' + gen.body(source, r'if \(!ingame && g_mainUiMenuContext\.load') + '}\n'
-        fixture += 'void MenuProcessKey(int digit){' + gen.body(source, r'^(?:static )?void MenuProcessKey\(int digit\)\s*\{') + '}\n' + TEST
+        fixture += 'void WorkerGate(){' + gen.body(input_runtime, r'if \(!ingame && g_mainUiMenuContext\.load') + '}\n'
+        fixture += 'void MenuProcessKey(int digit){' + gen.body(input_runtime, r'^(?:static )?void MenuProcessKey\(int digit\)\s*\{') + '}\n' + TEST
         with tempfile.TemporaryDirectory(prefix="skeeto-find-navigation-") as tmp:
             folder = Path(tmp)
             cpp = write_cpp(folder / "fixture.cpp", fixture)

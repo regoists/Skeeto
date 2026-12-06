@@ -49,17 +49,7 @@ static void Load(const char* path) {
     assert(settings.Open(path));
     while (char* line = settings.Next()) {
         if (settings.IsDuplicate()) continue;
-        {
-            const char* __load_eq = strchr(line, '=');
-            if (__load_eq && __load_eq > line) {
-                char __load_key[128];
-                size_t __load_n = (size_t)(__load_eq - line);
-                if (__load_n >= sizeof(__load_key)) __load_n = sizeof(__load_key) - 1;
-                memcpy(__load_key, line, __load_n);
-                __load_key[__load_n] = 0;
-                SkeetoSettingsLoadDispatch(__load_key, __load_eq + 1);
-            }
-        }
+        SkeetoSettingsLoadLine(line);
         // Exercise module parsers directly, including repeated calls for the same key.
 HUD_DISPATCH
     }
@@ -101,6 +91,12 @@ static void CheckReader() {
     assert(settings.Next() && settings.IsDuplicate());
     assert(strlen(settings.Next()) == 191 && strlen(settings.Next()) == 4);
     assert(!settings.Next());
+    settings.Close();
+
+    Write(path, "chapter_stats_alpha=79\r\nchapter_stats_alpha=87\r\n");
+    assert(settings.Open(path));
+HOST_DISPATCH_LOOP
+    assert(settings.SkippedDuplicates() && g_chapStatsSettings.style.alpha == 87);
     settings.Close();
 
     Write(path, "caphud=0\ncaphud=1\ncaphud_font=29\n");
@@ -326,11 +322,8 @@ def main():
     save_end = bus.index('\tif (!save.Commit())', save_begin)
     load = block(bus, r"^static void LoadSettings\(\) \{")
     assert "VoiceHudLoadSetting(" not in load and "HudHideLoadSetting(" not in load
-    assert "SkeetoSettingsLoadDispatch(" in load
-    generic = block(bus, r"^static bool LoadSettingsClientUxLine\(")
+    assert load.index("SkeetoSettingsLoadLine(line);") < load.index("settings.IsDuplicate();")
     assert "SkeetoSettingsResetAll();" in load
-    generic = generic[generic.index("\n") + 1:generic.index("\n\tint v")]
-    assert "ChapStatsLoadSetting(" not in generic
     assert not any("TankNoticeLoadLayoutSetting(" in line for line in load.splitlines())
     assert not any("CapHudLoadSetting(" in line for line in load.splitlines())
     assert not any("TabBoardLoadSetting(" in line for line in load.splitlines())
@@ -347,7 +340,8 @@ def main():
     assert 'fprintf(f, "client_silent_si=%d\\n"' not in bus[save_begin:save_end]
     save_body = bus[save_begin:save_end].replace("if (!SkeetoSettingsSaveAll(f)) return;", "if (!SkeetoSettingsSaveAll(f)) return false;")
     body = HARNESS.replace("SAVE_TAIL", stock_save + "\n" + save_body)
-    body = body.replace("HUD_DISPATCH", calls + "\n" + generic)
+    host_loop = block(load, r"^\twhile \(char\* line = settings.Next\(\)\) \{")
+    body = body.replace("HOST_DISPATCH_LOOP", host_loop).replace("HUD_DISPATCH", calls)
     source = "\n".join((
         '#include <cassert>\n#include <cstring>\n#include <string>',
         '#include "bus/skeeto_host.h"\n#include "settings/skeeto_memory_si_settings.h"',

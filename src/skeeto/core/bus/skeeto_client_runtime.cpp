@@ -77,7 +77,6 @@
 #include "bus/skeeto_hub_menu_externs.h"
 #include "hud/world/skeeto_tank_rock_notice.h"
 #include "menu/shell/skeeto_menu_return.h"
-#include "chapstats/skeeto_chapstats_lifecycle_host.h"
 #include "shared/skeeto_acid_externs.h"
 // Former skeeto_proxy.cpp monolith (green packages baseline).
 // Thin skeeto_proxy.cpp only forwards DllMain here.
@@ -210,12 +209,6 @@
 
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_pages.h"
-#include "hud/satellite/skeeto_clock_hud.h"
-#include "hud/satellite/skeeto_memory_hud.h"
-#include "hud/satellite/skeeto_netgraph_hud.h"
-#include "clientux/system/skeeto_hold_to_fire.h"
-#include "view/skeeto_tps_aim.h"
-#include "view/skeeto_freecam_fpb.h"
 #include "platform/skeeto_background_externs.h"
 #include "settings/skeeto_escmenu_settings.h"
 #include "clientux/system/skeeto_cfg_override_externs.h"
@@ -495,7 +488,6 @@ void AudioMixerPushConVars();
 static void PumpSkeetoOwnedConVars();
 int ConVarReadIntBounded(void* var, int lo, int hi);
 bool CvarPokeFloatValue(void* var, float v);
-bool DirectorTempoRead(int* outTempo);
 
 
 
@@ -1259,7 +1251,7 @@ bool TeamWorldNamesWanted() {
 		&& g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
 }
 
-bool HudAnyCustomPaintWanted() {
+static bool HudAnyCustomPaintWanted() {
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return false;
 	if (g_menuVisible && !g_menuParked) {
 		if (HudLayoutSubPage()) return true;
@@ -1950,22 +1942,6 @@ void DirHudNudgeScreen(int dx, int dy) {
 }
 
 
-static bool LoadSettingsClientUxLine(const char* line) {
-	int v = 0;
-	if (sscanf(line, "client_idle_view_restore_late=%d", &v) == 1)
-		return true;
-	if (!std::strncmp(line, "script_fpb_profile_", 18) || !std::strncmp(line, "script_fpb_profile_count=", 25))
-		return true;
-	if (_strnicmp(line, "client_dissolve_mat=", 20) == 0)
-		return true;
-	if (strncmp(line, "client_loot_beam=", 17) == 0) return true;
-	if (sscanf(line, "client_tank_death_arc=%d", &v) == 1) return true;
-	if (sscanf(line, "client_dissolve_fx=%d", &v) == 1) return true;
-	if (sscanf(line, "client_laser_hint=%d", &v) == 1) return true;
-	return false;
-}
-
-
 static void LoadSettings() {
 	SkeetoSettingsResetAll();
 	// Ordered load preparation also clears live state and initializes adjacent config owners.
@@ -2044,28 +2020,8 @@ static void LoadSettings() {
 	CapHudSettingsLoadBegin();
 	XhairSettingsLoadBegin();
 	while (char* line = settings.Next()) {
-		const char* __sk_eq = strchr(line, '=');
-		if (__sk_eq && __sk_eq > line) {
-			char __sk_key[128];
-			size_t __sk_n = (size_t)(__sk_eq - line);
-			if (__sk_n >= sizeof(__sk_key)) __sk_n = sizeof(__sk_key) - 1;
-			memcpy(__sk_key, line, __sk_n);
-			__sk_key[__sk_n] = 0;
-			SkeetoSettingsLoadDispatch(__sk_key, __sk_eq + 1);
-		}
-		// menu_shell / hit_feedback / navigation / workshop / background / escmenu / cfg_override via SkeetoSettingsLoadDispatch
-		// xhair_* via SkeetoSettingsLoadDispatch (loaded before duplicate skip)
-		// supply_radar_* / skeeto_nav_* via SkeetoSettingsLoadDispatch (navigation)
-		if (settings.IsDuplicate()) continue;
-		int v = 0;
-		// staggerhud* / world_tank_predict* / feedback_* / menu_* / workshop_* / background_* / escmenu_* / cfg_override_* via SkeetoSettingsLoadDispatch
-		// speed_* / timer_* via SkeetoSettingsLoadDispatch (elim_speed_timer_hud)
-		// teamhud* / team_world_* / native_world_names / selfhud_* / dirhud_* / world_* notices via SkeetoSettingsLoadDispatch (team_world_hud)
-		// ammohud* / ammo_gfx_* / maphud* via SkeetoSettingsLoadDispatch (ammo_map_hud)
-		if (sscanf(line, "crash_dialog=%d", &v) == 1) {}
-		// survivor_glow_* / glow_* via SkeetoSettingsLoadDispatch (glow)
-		// local_* / necola_autoload via SkeetoSettingsLoadDispatch (listen_local)
-		else if (LoadSettingsClientUxLine(line)) {}
+		SkeetoSettingsLoadLine(line);
+		settings.IsDuplicate(); // Track legacy duplicates for rewrite; dispatch still sees every line.
 	}
 	settings.Close();
 	if (OverlayHudSettingsLoadEnd()) {

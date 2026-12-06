@@ -45,8 +45,6 @@ void ClampHud6(int* align, int* ox, int* oy, int* font, bool abs);
 int HudFontPx(int base);
 void HudPlaceAbs(int sw, int sh, int pw, int ph, int ox, int oy, int* x, int* y);
 void HudNudgeAbs(bool* abs, int* ox, int* oy, int align, int dx, int dy);
-void HudMatRebuildHot();
-bool HudAnyCustomPaintWanted();
 bool MenuEnsureSurf();
 bool IdleSwapHudQuietActive();
 bool IdleSwapDeferEntityHud(bool menuPreview);
@@ -129,17 +127,12 @@ bool WeaponEntIsHuntRifle(int wepIdx);
 
 // Extract scar: HUD compile exports. Not a public API. Do not grow this block.
 void ClampAmmoHud();
-void ClampAmmoSegHud();
-void ClampAmmoGfxHud();
 bool ReloadProgressSample(bool* reloading, float* reloadFrac, float* fireRemainOut = nullptr);
 bool HudOverlayGetAmmoArcConfig(int* offX, int* offY, int* scalePct, int* side, bool* preview);
 bool HudOverlayGetReloadRingConfig(int* offX, int* offY, int* radius, bool* preview);
 void ClampReviveHud();
 void ClampInteractHud();
 void ClampWitchStartleHud();
-COLORREF DirectorTempoColor(int tempo);
-const wchar_t* DirectorTempoName(int tempo);
-bool DirectorTempoRead(int* outTempo);
 int EngPlayerForUserID(int id);
 bool EvBool(void* ev, const char* k, bool def = false);
 float EvFloat(void* ev, const char* k, float def = 0.f);
