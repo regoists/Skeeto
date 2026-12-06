@@ -3,6 +3,7 @@
 bool SurvivorGlowParseHex(const char* s, int* out);
 
 void SkCmd_SkeetoMenu(int* cmd);
+void SkCmd_FeedbackPicker(int* cmd);
 void SkCmd_CfXhairPage(int* cmd);
 void SkCmd_Cfg(int* cmd);
 void SkCmd_CfgNext(int* cmd);

@@ -1222,5 +1222,26 @@ void HitFeedbackResetStyleStreaks() {
 	g_siStreakLastKillAt = 0;
 }
 
+void HitFeedbackResetChannelStreak(const char* channel) {
+	if (!channel) return;
+	if (!_stricmp(channel, "ci")) { g_ciStreak = 0; g_ciStreakLastKillAt = 0; }
+	else { g_siStreak = 0; g_siStreakLastKillAt = 0; }
+}
+
+void HitFeedbackPreviewFx(const char* channel, bool soundOnly) {
+	DlcFx fx{};
+	if (!DlcResolve(channel, "kill", false, false, 2, &fx)) return;
+	if (soundOnly) {
+		fx.overlay[0] = 0;
+		fx.overlaySequence.reset();
+		fx.particle[0] = 0;
+		fx.particleExtraCount = 0;
+	} else {
+		fx.sound[0] = 0;
+		fx.soundExtraCount = 0;
+	}
+	ApplyDlcFx(&fx, false, 0, 0, 0, kOverlayClearMs);
+}
+
 int HitFeedbackDiagSiStreak() { return g_siStreak; }
 

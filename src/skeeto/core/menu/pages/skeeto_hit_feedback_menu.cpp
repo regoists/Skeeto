@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_hit_feedback_menu.h"
+#include "menu/pages/skeeto_feedback_picker.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "hud/satellite/skeeto_hud.h"
@@ -78,6 +79,12 @@ bool HitFeedbackMenuKey(int digit) {
 		g_optSiSound = !g_optSiSound;
 		Log("menu: siSound=%d", g_optSiSound ? 1 : 0);
 		break;
+	case HitFeedbackMenuAction::OpenFeedbackPicker:
+		g_menuPage = kMenuPageFeedbackPicker;
+		g_menuSub = 0;
+		FeedbackPickerCollect();
+		MenuMarkDirty();
+		return true;
 	default:
 		return false;
 	}

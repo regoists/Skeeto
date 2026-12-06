@@ -23,8 +23,11 @@
 using CreateInterfaceFn = void* (*)(const char*, int*);
 
 static DlcCatalog g_cat{};
+static unsigned g_catalogGeneration = 0;
 static int g_styleLimit = 64;
 static bool g_styleLimitPending = false;
+
+unsigned DlcCatalogGeneration() { return g_catalogGeneration; }
 
 int DlcStyleLimit() { return g_styleLimit; }
 bool DlcStyleLimitPending() { return g_styleLimitPending; }
@@ -561,12 +564,13 @@ static void AddStyleFromJson(const char* json) {
 	for (int i = 0; i < g_cat.count; ++i) {
 		if (!_stricmp(g_cat.styles[i]->id, st.id)) {
 			*g_cat.styles[i] = st;
+			++g_catalogGeneration;
 			return;
 		}
 	}
 	if (g_cat.count >= g_styleLimit) return;
 	auto style = std::unique_ptr<DlcStyle>(new (std::nothrow) DlcStyle(std::move(st)));
-	if (style) g_cat.styles[g_cat.count++] = std::move(style);
+	if (style) { g_cat.styles[g_cat.count++] = std::move(style); ++g_catalogGeneration; }
 }
 
 static void ScanLooseDir(const char* dir) {
@@ -653,6 +657,7 @@ void DlcReloadCatalog(const char* gameLeft4Dead2Dir, bool allowEngineGlob) {
 	g_catalogLoaded = true;
 	g_styleLimitPending = false;
 	g_lastReloadMs = (int)(GetTickCount() - t0);
+	++g_catalogGeneration;
 }
 
 bool DlcEnsureCatalog(const char* gameLeft4Dead2Dir, bool allowEngineGlob) {
