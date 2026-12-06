@@ -28,6 +28,7 @@ void FeedbackPickerPump();
 void FeedbackPickerDigit(int digit);
 // 方向键/F/C/V/T/I/O 等非数字键。命中返回 true。
 bool FeedbackPickerKey(DWORD vk);
+bool FeedbackPickerAdjust(int dir);
 // 预览/试听的有界驱动。
 void FeedbackPickerPreviewPump();
 
@@ -79,7 +80,10 @@ bool FeedbackPickerPaint(Line line, Rule rule, Footer footer, Pages pages,
 	if (!_stricmp(voiceId, "follow")) voiceId = DlcGetSelected(voiceSource);
 	for (int part = 0; part < 2; ++part) {
 		const char* id = part ? voiceId : DlcGetSelected(visualSource);
-		const DlcStyle* choice = DlcFindStyle(id); wchar_t name[96]{};
+		const DlcStyle* choice = (si && !_stricmp(DlcGetSelected("si"), "off")) ? nullptr : DlcFindStyle(id);
+		if (part && choice && _stricmp(choice->channel, voiceSource)) choice = nullptr;
+		if (si && !_stricmp(DlcGetSelected("si"), "off")) id = "off";
+		wchar_t name[96]{};
 		if (choice && part && !FeedbackPickerHasVoice(*choice)) wcsncpy_s(name, UiText(UiId::FeedbackPickerNoVoice, L"未选择配音"), _TRUNCATE);
 		else if (choice) MultiByteToWideChar(CP_UTF8, 0, choice->name, -1, name, _countof(name));
 		else wcsncpy_s(name, id[0] && _stricmp(id, "off") ? UiText(UiId::FeedbackPickerMissing, L"未加载") : UiText(UiId::FeedbackPickerOff, L"关闭"), _TRUNCATE);
@@ -108,7 +112,8 @@ bool FeedbackPickerPaint(Line line, Rule rule, Footer footer, Pages pages,
 			if (!g_menuLayoutDry) {
 				const COLORREF color = current ? accent : text;
 				SurfText(MenuSx(14), MenuSy(y), color, prefix);
-				const int texture = SurfHudMat(FeedbackPickerThumbnail(*DlcGetCatalog()->styles[item]));
+				const char* thumbnail = FeedbackPickerThumbnail(*DlcGetCatalog()->styles[item]);
+				const int texture = thumbnail[0] ? SurfHudMat(thumbnail) : -1;
 				if (texture >= 0) {
 					SurfColor(255, 255, 255, 255);
 					SurfDrawTextured(MenuSx(iconX), MenuSy(y + 2), MenuSx(iconX + 2 * h), MenuSy(y + 2 + h), texture);

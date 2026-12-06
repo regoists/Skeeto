@@ -18,6 +18,7 @@ HARNESS = r'''
 #include <string>
 #include <vector>
 static DlcCatalog g_cat{};
+static unsigned g_catalogGeneration=0;
 static int g_styleLimit=64;
 static bool g_styleLimitPending=false;
 static int g_lastEngineJson=0,g_lastLooseJson=0,g_lastReloadMs=0,g_engineGlobEmptyTries=0;

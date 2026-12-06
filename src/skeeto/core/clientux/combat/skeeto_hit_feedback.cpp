@@ -1076,6 +1076,13 @@ static bool FeedbackResolveKill(const char* channel, const char* kind, bool head
 	const bool haveBase = DlcResolve(channel, kind, headshot, melee, streak, out);
 	if (!useVoice) return haveBase;
 	const char* id = DlcGetSoundSelected(channel);
+	if (!_stricmp(id, "off")) {
+		if (voiceStreak) *voiceStreak = {};
+		out->sound[0] = 0;
+		out->soundExtraCount = 0;
+		out->used = out->overlay[0] || out->overlaySequence || out->particle[0] || out->particleExtraCount;
+		return out->used; // Explicit mute, not a missing pack.
+	}
 	const DlcStyle* voice = _stricmp(id, "follow") ? DlcFindStyle(id) : nullptr;
 	if (!voice || _stricmp(voice->channel, channel)) {
 		if (voiceStreak) *voiceStreak = {};
@@ -1233,24 +1240,54 @@ void HitFeedbackResetStyleStreaks() {
 	g_siVoiceStreak = {};
 }
 
-void HitFeedbackResetChannelStreak(const char* channel) {
-	if (!channel) return;
-	if (!_stricmp(channel, "ci")) { g_ciStreak = 0; g_ciStreakLastKillAt = 0; }
-	else { g_siStreak = 0; g_siStreakLastKillAt = 0; }
+void HitFeedbackResetChannelStreak(const char* channel, bool voiceOnly) {
+	const bool common = !_stricmp(channel, "ci");
+	if (voiceOnly) {
+		(common ? g_ciVoiceStreak : g_siVoiceStreak) = {};
+	} else {
+		(common ? g_ciStreak : g_siStreak) = 0;
+		(common ? g_ciStreakLastKillAt : g_siStreakLastKillAt) = 0;
+	}
+}
+
+static bool PickFeedbackPreviewMedia(const DlcStyle* style, bool soundOnly, DlcFx* out) {
+	if (!style) return false;
+	const auto usable = [soundOnly](const DlcFx& fx) {
+		return soundOnly ? fx.sound[0] || fx.soundExtraCount > 0
+			: fx.overlay[0] || fx.overlaySequence || fx.particle[0] || fx.particleExtraCount > 0;
+	};
+	if (DlcResolveForStyle(style, "kill", false, false, 2, out, soundOnly) && usable(*out))
+		return true;
+	// A picker entry may have only a headshot, grenade, or one streak slot.
+	for (const DlcFx* fx : {&style->kill, &style->headshot, &style->melee, &style->grenade}) {
+		if (usable(*fx)) { *out = *fx; return true; }
+	}
+	for (const auto& fx : style->streak) {
+		if (usable(fx)) { *out = fx; return true; }
+	}
+	if (!soundOnly && usable(style->hit)) { *out = style->hit; return true; }
+	return false;
 }
 
 void HitFeedbackPreviewFx(const char* channel, bool soundOnly) {
+	if (g_optPauseSampling || (soundOnly ? !g_optSound : !g_optIcon)) return;
+	if (!_stricmp(DlcGetSelected(channel), "off")) return;
+	if (!_stricmp(channel, "si") && !(soundOnly ? g_optSiSound : g_optSiVisual)) channel = "ci";
+	const DlcStyle* base = DlcFindStyle(DlcGetSelected(channel));
 	DlcFx fx{};
-	if (!DlcResolve(channel, "kill", false, false, 2, &fx)) return;
 	if (soundOnly) {
-		fx.overlay[0] = 0;
-		fx.overlaySequence.reset();
-		fx.particle[0] = 0;
-		fx.particleExtraCount = 0;
-	} else {
-		fx.sound[0] = 0;
-		fx.soundExtraCount = 0;
+		const char* id = DlcGetSoundSelected(channel);
+		if (!_stricmp(id, "off")) return;
+		const DlcStyle* voice = _stricmp(id, "follow") ? DlcFindStyle(id) : nullptr;
+		if (voice && _stricmp(voice->channel, channel)) voice = nullptr;
+		if (!PickFeedbackPreviewMedia(voice, true, &fx) && !PickFeedbackPreviewMedia(base, true, &fx)) return;
+		char sample[96]{};
+		if (DlcPickSound(&fx, sample, sizeof(sample))) PlayHitSound(sample);
+		return;
 	}
+	if (!PickFeedbackPreviewMedia(base, false, &fx)) return;
+	fx.sound[0] = 0;
+	fx.soundExtraCount = 0;
 	ApplyDlcFx(&fx, false, 0, 0, 0, kOverlayClearMs);
 }
 

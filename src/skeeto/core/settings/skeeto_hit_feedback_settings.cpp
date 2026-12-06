@@ -111,6 +111,18 @@ static bool HitFeedbackKeyOwned(const char* key) {
 		|| !_stricmp(key, "si_kill_voice_id");
 }
 
+static void HitFeedbackSaveKillVoiceSelection(FILE* f) {
+	fprintf(f, "ci_kill_voice_id=%s\n", DlcGetSoundSelected("ci"));
+	fprintf(f, "si_kill_voice_id=%s\n", DlcGetSoundSelected("si"));
+}
+
+static void HitFeedbackLoadKillVoiceSelection(const char* key, const char* value) {
+	const char* channel = !_stricmp(key, "ci_kill_voice_id") ? "ci"
+		: !_stricmp(key, "si_kill_voice_id") ? "si" : nullptr;
+	char id[48]{};
+	if (channel && sscanf(value, "%47s", id) == 1) DlcSetSoundSelected(channel, id);
+}
+
 static void HitFeedbackSettingsSave(FILE* f) {
 	if (!f) return;
 	const char* ci = DlcGetSelected("ci");
@@ -145,8 +157,7 @@ static void HitFeedbackSettingsSave(FILE* f) {
 	fprintf(f, "feedback_json_limit=%d\n", DlcStyleLimit());
 	fprintf(f, "feedback_workshop_recovery=%d\n", g_optFeedbackWorkshopRecovery ? 1 : 0);
 	fprintf(f, "blood_splat=%d\n", g_optBloodSplat ? 1 : 0);
-	fprintf(f, "ci_kill_voice_id=%s\n", DlcGetSoundSelected("ci"));
-	fprintf(f, "si_kill_voice_id=%s\n", DlcGetSoundSelected("si"));
+	HitFeedbackSaveKillVoiceSelection(f);
 }
 
 static void HitFeedbackSettingsLoad(const char* key, const char* value) {
@@ -200,10 +211,8 @@ static void HitFeedbackSettingsLoad(const char* key, const char* value) {
 		s_migratedLegacyPtDisp = true;
 	} else if (!_stricmp(key, "blood_splat") && sscanf(value, "%d", &v) == 1) {
 		g_optBloodSplat = v != 0;
-	} else if (!_stricmp(key, "ci_kill_voice_id") && sscanf(value, "%63s", id) == 1) {
-		DlcSetSoundSelected("ci", id);
-	} else if (!_stricmp(key, "si_kill_voice_id") && sscanf(value, "%63s", id) == 1) {
-		DlcSetSoundSelected("si", id);
+	} else {
+		HitFeedbackLoadKillVoiceSelection(key, value);
 	}
 }
 

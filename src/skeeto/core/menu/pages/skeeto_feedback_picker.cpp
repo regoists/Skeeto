@@ -62,7 +62,7 @@ void FeedbackPickerCollect() {
 		for (int i = 0; i < cat->count; ++i) {
 			const DlcStyle& st = *cat->styles[i];
 			if (FeedbackPickerVoice()) {
-				if ((_stricmp(st.channel, "ci") && _stricmp(st.channel, "si")) || !FeedbackPickerHasVoice(st)) continue;
+				if (_stricmp(st.channel, FeedbackPickerChannel()) || !FeedbackPickerHasVoice(st)) continue;
 				if (FeedbackPickerHasVisual(st) != (pass == 1)) continue;
 			} else if (_stricmp(st.channel, FeedbackPickerChannel()) || !FeedbackPickerHasVisual(st)) continue;
 			wchar_t name[96]{};
@@ -134,7 +134,11 @@ void FeedbackPickerDigit(int digit) {
 		FeedbackPickerCancelInput();
 		g_menuPage = kMenuPageHitFeedback; g_menuSub = 0; return;
 	}
-	FeedbackPickerCollect();
+	if (g_feedbackPickerGeneration != DlcCatalogGeneration()) {
+		FeedbackPickerCollect();
+		MenuMarkDirty();
+		return; // Do not select a row that was not on the displayed page.
+	}
 	const int index = g_menuSub * 9 + digit - 1;
 	if (digit < 1 || digit > 9 || index >= g_feedbackPickerCount) return;
 	const char* channel = FeedbackPickerChannel();
@@ -147,7 +151,8 @@ void FeedbackPickerDigit(int digit) {
 		if (g_feedbackPickerRole >= 2) g_optSiVisual = true;
 		if (g_engine && EngInGame() && !EngDrawingLoading()) PrecacheSelectedParticles("feedback-picker");
 	}
-	HitFeedbackResetChannelStreak(channel);
+	g_feedbackPickerPreview.store(0, std::memory_order_relaxed);
+	HitFeedbackResetChannelStreak(channel, FeedbackPickerVoice());
 	SaveSettings(); MenuMarkDirty();
 }
 
@@ -158,6 +163,7 @@ bool FeedbackPickerKey(DWORD vk) {
 		// 左右方向键：在 4 个角色（普感图标/普感配音/特感图标/特感配音）之间循环切换。
 		if (!g_feedbackPickerText) {
 			g_feedbackPickerRole = (g_feedbackPickerRole + (vk == VK_RIGHT ? 1 : 3)) % 4;
+			g_feedbackPickerPreview.store(0, std::memory_order_relaxed);
 			g_menuSub = 0; FeedbackPickerCollect();
 		}
 	} else if (vk == VK_UP || vk == VK_DOWN) {
@@ -181,10 +187,21 @@ bool FeedbackPickerKey(DWORD vk) {
 	MenuMarkDirty(); return true;
 }
 
+bool FeedbackPickerAdjust(int dir) {
+	if (g_menuPage != kMenuPageFeedbackPicker) return false;
+	if (!FeedbackPickerEditing()) {
+		g_optSfxVol = std::clamp(g_optSfxVol + dir * 10, 0, 100);
+		AudioMixerPushConVars();
+		SaveSettings();
+		MenuMarkDirty();
+	}
+	return true;
+}
+
 void FeedbackPickerPreviewPump() {
 	const int request = g_feedbackPickerPreview.exchange(0, std::memory_order_acq_rel);
-	if (!request || !g_menuVisible || g_menuPage != kMenuPageFeedbackPicker || !SkeetoFeaturesOn()
+	if (!request || !g_menuVisible || g_menuParked || g_menuPage != kMenuPageFeedbackPicker || !SkeetoFeaturesOn()
 		|| !g_engine || !EngInGame() || EngDrawingLoading()) return;
-	// 奇数 request = 配音（去视觉），偶数 = 图标（去声音）。
-	HitFeedbackPreviewFx(request >= 3 ? "si" : "ci", (request - 1) & 1);
+	const int role = request - 1;
+	HitFeedbackPreviewFx(role >= 2 ? "si" : "ci", (role & 1) != 0);
 }

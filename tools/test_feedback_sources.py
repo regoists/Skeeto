@@ -8,6 +8,7 @@ PREFIX = r'''
 #include <Windows.h>
 #include <cstdio>
 #include <atomic>
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <cctype>
@@ -15,6 +16,7 @@ PREFIX = r'''
 #include <new>
 #include "platform/skeeto_style.h"
 static DlcCatalog g_cat{};
+static unsigned g_catalogGeneration=0;
 static int g_styleLimit=64;
 static constexpr int kPtWarmCap=256;
 static int g_ptWarmCount=0;
@@ -76,6 +78,18 @@ static FeedbackVoiceStreak g_ciVoiceStreak,g_siVoiceStreak;
 static void FeedbackAdvanceStreak(const DlcStyle*,int*,DWORD*);
 static bool FeedbackResolveKill(const char*,const char*,bool,bool,int,FeedbackVoiceStreak*,bool,DlcFx*);
 static void CfXhairNoteHit(){}
+static bool g_optPauseSampling=false;
+static std::string previewSound;
+static constexpr int kMenuPageFeedbackPicker=159;
+static int g_menuPage=kMenuPageFeedbackPicker,g_menuSub=0;
+static bool g_menuVisible=true,g_menuParked=false;
+static int g_feedbackPickerRole=0,g_feedbackPickerCount=0,g_feedbackPickerItems[kDlcMaxStyles+2]{};
+static unsigned g_feedbackPickerGeneration=~0u;
+static wchar_t g_feedbackPickerQuery[65]{};
+static std::atomic_int g_feedbackPickerPreview{0};
+static bool SkeetoFeaturesOn(){return true;}
+static bool EngDrawingLoading(){return false;}
+static void PlayHitSound(const char* sample){previewSound=sample;}
 static std::shared_ptr<const DlcOverlaySequence> g_overlaySequence;
 static int g_overlaySequenceCount=0,g_overlaySequenceIndex=0,commandCount=0;
 static DWORD g_overlaySequenceStartAt=0,g_overlaySequenceStepMs=0,g_overlayClearAt=0;
@@ -333,6 +347,60 @@ int main(int argc,char** argv){
   DlcSetSoundSelected("si","voice");g_optSiSound=false;Fire(true);
   ok &= Check(!strcmp(last.sound,"ci_sound"),"explicit CI source does not use the SI voice");
   DlcSetSelected("si","off");ClearSink();Fire(true);ok &= Check(!applied,"voice cannot re-enable an off channel");
+ }else if(test==36){
+  Load("ci",CiMedia);
+  Load("ci",R"("grenade":{"sound":"alt_grenade","overlay":"unused"})","voice");
+  DlcSetSoundSelected("ci","voice");
+  HitFeedbackPreviewFx("ci",true);
+  ok &= Check(previewSound=="alt_grenade" && applied==0,"voice preview auditions the selected pack's audio only, even for a grenade-only pack");
+  HitFeedbackPreviewFx("ci",false);
+  ok &= Check(applied==1 && !strcmp(last.overlay,"ci_icon") && !last.sound[0],"visual preview uses the base pack without audio");
+  DlcSetSoundSelected("ci","off");previewSound.clear();HitFeedbackPreviewFx("ci",true);
+  ok &= Check(previewSound.empty(),"muted voice never previews the fallback");
+  ClearSink();HitFeedbackCi("kill",false,false,false,0,0,0);
+  ok &= Check(applied==1 && !strcmp(last.overlay,"ci_icon") && !last.sound[0],"muted voice still allows kill visuals");
+  ClearSink();HitFeedbackCi("hit",false,false,false,0,0,0);
+  ok &= Check(applied==1 && !strcmp(last.sound,"ci_sound"),"voice off must not silence nonlethal feedback");
+ }else if(test==37){
+  Load("ci",CiMedia);Load("si",SiMedia);
+  g_optSiSound=false;DlcSetSoundSelected("ci","off");
+  Fire(true);ok &= Check(applied==1 && !strcmp(last.overlay,"si_icon") && !last.sound[0],
+      "SI using CI sound also honors CI kill-voice mute");
+  ClearSink();Fire(false);ok &= Check(applied==1 && !strcmp(last.sound,"ci_sound"),"borrowed nonlethal sound is unchanged");
+ }else if(test==38){
+  DlcSetSoundSelected("ci","off");DlcSetSoundSelected("si","selected_si");
+  FILE* config=tmpfile();if(!config)return 2;
+  HitFeedbackSaveKillVoiceSelection(config);rewind(config);
+  DlcSetSoundSelected("ci","follow");DlcSetSoundSelected("si","follow");
+  char key[48]{},value[48]{};
+  while(fscanf(config," %47[^=]=%47s",key,value)==2) HitFeedbackLoadKillVoiceSelection(key,value);
+  fclose(config);
+  ok &= Check(!strcmp(DlcGetSoundSelected("ci"),"off") &&
+       !strcmp(DlcGetSoundSelected("si"),"selected_si"),"picker mute and independent pack ID survive settings save/reload");
+ }else if(test==39){
+  Load("ci",CiMedia);Load("si",SiMedia);
+  Load("ci",R"("kill":{"sound":"ci_only"})","ci_voice");
+  Load("si",R"("kill":{"sound":"si_only"})","si_voice");
+  g_feedbackPickerRole=1;FeedbackPickerCollect();
+  ok &= Check(g_feedbackPickerCount==4 && g_feedbackPickerItems[0]==-2 && g_feedbackPickerItems[1]==-1
+      && !strcmp(g_cat.styles[g_feedbackPickerItems[2]]->id,"ci_voice")
+      && !strcmp(g_cat.styles[g_feedbackPickerItems[3]]->id,"ci"),"CI lists only CI audio, dedicated voice first");
+  g_feedbackPickerRole=3;FeedbackPickerCollect();
+  ok &= Check(g_feedbackPickerCount==4 && !strcmp(g_cat.styles[g_feedbackPickerItems[2]]->id,"si_voice")
+      && !strcmp(g_cat.styles[g_feedbackPickerItems[3]]->id,"si"),"SI lists only SI audio");
+ }else if(test==40){
+  Load("ci",CiMedia);Load("si",SiMedia);
+  Load("si",R"("kill":{"sound":"si_alt"})","voice");DlcSetSoundSelected("si","voice");
+  g_feedbackPickerPreview=1;FeedbackPickerPreviewPump();
+  ok &= Check(applied==1 && !strcmp(last.overlay,"ci_icon") && previewSound.empty(),"button 1 dispatches CI visuals only");
+  g_feedbackPickerPreview=2;FeedbackPickerPreviewPump();
+  ok &= Check(applied==1 && previewSound=="ci_sound","button 2 dispatches CI voice");
+  g_feedbackPickerPreview=3;FeedbackPickerPreviewPump();
+  ok &= Check(applied==2 && !strcmp(last.overlay,"si_icon") && previewSound=="ci_sound","button 3 dispatches SI visuals only");
+  g_feedbackPickerPreview=4;FeedbackPickerPreviewPump();
+  ok &= Check(applied==2 && previewSound=="si_alt","button 4 dispatches selected SI voice");
+  g_menuParked=true;g_feedbackPickerPreview=4;previewSound.clear();FeedbackPickerPreviewPump();
+  ok &= Check(previewSound.empty() && !g_feedbackPickerPreview,"parked menu discards pending preview");
  }else return 2;
  return ok?0:1;
 }
@@ -345,18 +413,25 @@ def main(source_path=None):
     proxy = (source_path or locate('skeeto_hit_feedback.cpp')).read_text(encoding='utf-8-sig')
     parser = style[style.index('static const char* SkipWs('):style.index('static IFileSystem* FsGet() {')]
     style_functions = '\n'.join(block(style, p) for p in [
-        r'^static void AddStyleFromJson\(const char\* json\) \{', r'^const DlcStyle\* DlcFindStyle\(',
+        r'^unsigned DlcCatalogGeneration\(', r'^static void AddStyleFromJson\(const char\* json\) \{', r'^const DlcStyle\* DlcFindStyle\(',
         r'^void DlcSetSelected\(', r'^const char\* DlcGetSelected\(', r'^static void Consider\(',
         r'^void DlcSetSoundSelected\(', r'^const char\* DlcGetSoundSelected\(', r'^bool DlcResolveForStyle\(', r'^bool DlcResolve\(', r'^const DlcFx\* DlcFindNamedFx\(', r'^bool DlcResolveNamed\(', r'^const char\* DlcPickSound\(',
     ])
     runtime = '\n'.join(block(proxy, r'^(?:static )?(?:void|bool|int) '+name+r'\([^;]*?\) \{') for name in [
         'StartFeedbackOverlay', 'PumpFeedbackOverlaySequence', 'CiChannelOn', 'SiChannelOn', 'AssembleSiFx', 'HitFeedbackCi', 'HitFeedbackFf',
-        'FeedbackStreakMax', 'FeedbackAdvanceStreak', 'FeedbackResolveKill', 'HeadHitMediaEnabled', 'MatchSiHeadImpact', 'HitFeedbackSiHit', 'FeedbackSiKill', 'HitFeedbackOnKill',
+        'FeedbackStreakMax', 'FeedbackAdvanceStreak', 'FeedbackResolveKill', 'PickFeedbackPreviewMedia', 'HitFeedbackPreviewFx', 'HeadHitMediaEnabled', 'MatchSiHeadImpact', 'HitFeedbackSiHit', 'FeedbackSiKill', 'HitFeedbackOnKill',
     ])
     precache = (core / 'clientux/system/skeeto_catalog_precache.cpp').read_text(encoding='utf-8-sig')
     for function in ('PtWarmEnqueue', 'PtWarmEnqueueFx', 'PtWarmEnqueueCombatStyle',
                      'PtWarmBuildSelected', 'PrecacheSelectedParticles'):
         runtime += '\n' + block(precache, r'^(?:static )?void ' + function + r'\(')
+    picker = (core / 'menu/pages/skeeto_feedback_picker.cpp').read_text(encoding='utf-8-sig')
+    for function in ('FeedbackPickerChannel', 'FeedbackPickerVoice', 'FeedbackPickerHasVisual',
+                     'FeedbackPickerHasVoice', 'FeedbackPickerMatches', 'FeedbackPickerCollect', 'FeedbackPickerPreviewPump'):
+        runtime += '\n' + block(picker, r'^(?:const char\*|bool|void) ' + function + r'\(')
+    settings = (core / 'settings/skeeto_hit_feedback_settings.cpp').read_text(encoding='utf-8-sig')
+    for function in ('HitFeedbackSaveKillVoiceSelection', 'HitFeedbackLoadKillVoiceSelection'):
+        runtime += '\n' + block(settings, r'^static void ' + function + r'\(')
     with tempfile.TemporaryDirectory(prefix='skeeto-feedback-sources-') as directory:
         work = Path(directory)
         signature = """
@@ -368,7 +443,7 @@ static_assert(std::is_same_v<decltype(&HitFeedbackSiHit),
         exe = work / 'fixture.exe'
         compile_cpp([cpp], exe, flags=('/MT', *CPP17, '/W3', '/WX'), includes=[core])
         failed = []
-        for case in range(36):
+        for case in range(41):
             result = run_fixture(exe, case, timeout=10)
             print(f'case {case}: {"PASS" if result.returncode == 0 else "FAIL"}', flush=True)
             if result.returncode:

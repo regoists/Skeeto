@@ -22,7 +22,7 @@ void HitFeedbackClearOverlay();
 void HitFeedbackCycleStreakWindow(int dir);
 void HitFeedbackResetStyleStreaks();
 // Reset only one channel's streak (used by the feedback picker on selection).
-void HitFeedbackResetChannelStreak(const char* channel);
+void HitFeedbackResetChannelStreak(const char* channel, bool voiceOnly);
 // One-shot preview of a channel's kill fx; soundOnly strips the visual media.
 void HitFeedbackPreviewFx(const char* channel, bool soundOnly);
 

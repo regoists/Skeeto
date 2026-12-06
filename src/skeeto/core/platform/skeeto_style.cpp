@@ -1152,8 +1152,10 @@ int DlcCatalogRecoveryPump() {
 	if (result != 0) {
 		DlcGameGlobScanCancel(g_catalogRecovery.scan);
 		g_catalogRecovery.scan = nullptr;
-		if (g_cat.count > 1)
+		if (g_cat.count > 1) {
 			std::sort(g_cat.styles, g_cat.styles + g_cat.count, StyleLess);
+			++g_catalogGeneration; // Picker indexes change even if the last slice adds nothing.
+		}
 		if (result == 1) {
 			if (g_catalogRecovery.json > 0) {
 				g_engineGlobTried = true;

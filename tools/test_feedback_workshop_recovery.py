@@ -50,6 +50,7 @@ static bool FsReadGAME(const char* name,char** buf,int* len,unsigned int maxByte
  }return false;
 }
 static DlcCatalog g_cat{};
+static unsigned g_catalogGeneration=0;
 static int g_styleLimit=64,g_lastEngineJson=0,g_lastLooseJson=0,g_lastReloadMs=0;
 static bool g_styleLimitPending=false,g_catalogLoaded=false,g_engineGlobTried=false;
 static DWORD g_engineGlobRetryAt=0;
@@ -72,6 +73,7 @@ static void ClientUxApplyMapStableCvars(){}
 static int g_engineGlobEmptyTries = 0;
 static unsigned g_gamePathHash = 0, g_engineGlobAtPath = 0;
 static bool StyleIdTokenOk(const char* id){if(!id||!id[0])return false;for(int n=0;id[n];++n){if(n>=40)return false;unsigned char c=(unsigned char)id[n];if(!isalnum(c)&&c!='_'&&c!='-')return false;}return true;}
+static void CfXhairBoundaryReset(){}
 static void HitFeedbackClearOnMapBoundary(){}
 static void SiHealthResetCombatCache(){}
 static void TeamHudResetSurvivorSetCache(){}
