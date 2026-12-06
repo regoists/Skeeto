@@ -1,5 +1,6 @@
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
+#include "clientux/listen/skeeto_listen_local_externs.h"
 #include "clientux/combat/skeeto_damage_events_queue.h"
 #include "settings/skeeto_clientux_settings.h"
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
@@ -45,19 +46,42 @@ DWORD g_lastHitFeedbackAt = 0;
 DWORD g_suppressCommonHitUntil = 0;
 bool g_pendingCommonHit = false;
 DWORD g_pendingCommonHitAt = 0;
-bool g_pendingCiImpactScan = false;
-float g_ciTracePos[3]{};
-DWORD g_lastCiTraceAt = 0;
+static std::atomic_bool g_pendingCiImpactScan{false};
+struct CiImpact { float point[3]; DWORD at; };
+static constexpr unsigned kCiBatchCapacity = 4;
+static CiImpact g_ciImpacts[kCiBatchCapacity]{};
+static unsigned g_ciImpactCount = 0; // Protected by g_fxHpCs.
+static DWORD g_lastCiTraceAt = 0;
+static float g_pendingCiFeedbackPoint[3]{};
+static bool g_pendingCiFeedbackHasPoint = false;
+
+static void ClearCiImpactsLocked() {
+	g_ciImpactCount = 0;
+	g_pendingCiImpactScan.store(false, std::memory_order_release);
+}
+
+void HitFeedbackClearDeferredCiImpacts() {
+	FxHpCsEnsure();
+	EnterCriticalSection(&g_fxHpCs);
+	ClearCiImpactsLocked();
+	LeaveCriticalSection(&g_fxHpCs);
+}
+
+static void QueueCiImpactLocked(const float (&point)[3], DWORD at, bool remote) {
+	if (g_ciImpactCount >= (remote ? kCiBatchCapacity : 1u)) return;
+	auto& item = g_ciImpacts[g_ciImpactCount++];
+	memcpy(item.point, point, sizeof(item.point));
+	item.at = at;
+	g_pendingCiImpactScan.store(true, std::memory_order_release);
+}
 static constexpr DWORD kCiTraceMinIntervalMs = 40;
 static constexpr DWORD kHeadImpactMatchMs = 80;
 static bool g_pendingCommonHeadHit = false;
-static DWORD g_ciTraceImpactAt = 0;
 static DWORD g_headTraceImpactAt = 0;
 static int g_headTraceEntity = 0;
 
 static void ResetHeadHitRuntime() {
 	g_pendingCommonHeadHit = false;
-	g_ciTraceImpactAt = 0;
 	g_headTraceImpactAt = 0;
 	g_headTraceEntity = 0;
 }
@@ -144,13 +168,15 @@ bool LocalEyePos(float* outEye) {
 }
 // Gun hit:
 //   SI > m_iHealth proxy (recv thread; still a residual datacache risk 鈥� see tracker).
-//   CI > local bullet_impact stamp > EngineVGui::Paint: one MASK_SHOT TraceRay then FX.
+//   CI > own server bullet_impact samples > bounded Paint traces, then estimated FX.
 // Do not TraceRay/Dispatch from FireGameEvent, FSN, or the Sleep worker.
-static void QueueHitFeedback(bool headHit) {
+static void QueueHitFeedback(bool headHit, const float* point) {
 	DWORD now = GetTickCount();
 	if (now < g_suppressCommonHitUntil)
 		return;
 	g_pendingCommonHit = true;
+	g_pendingCiFeedbackHasPoint = point != nullptr;
+	if (point) memcpy(g_pendingCiFeedbackPoint, point, sizeof(g_pendingCiFeedbackPoint));
 	if (g_optHitHead) g_pendingCommonHeadHit = headHit;
 	g_pendingCommonHitAt = now + 45;
 }
@@ -163,17 +189,20 @@ static void FlushPendingCommonHit() {
 	if (now < g_suppressCommonHitUntil) return;
 	if (!HitModeCiAllowed()) return;
 	const char* kind = g_optHitHead && g_pendingCommonHeadHit ? "hit_head" : "hit";
-	if (g_haveImpactPos)
-		HitFeedbackCi(kind, true, false, false, g_lastImpactPos[0], g_lastImpactPos[1], g_lastImpactPos[2]);
+	const float* point = g_pendingCiFeedbackHasPoint ? g_pendingCiFeedbackPoint :
+		(g_haveImpactPos ? g_lastImpactPos : nullptr);
+	if (point)
+		HitFeedbackCi(kind, true, false, false, point[0], point[1], point[2]);
 	else
 		HitFeedbackCi(kind, true, false);
 }
-static int TraceLocalBulletImpact(const float* impact, TraceResultPod& tr) {
+static int TraceLocalBulletImpact(const float* impact, TraceResultPod& tr, bool sameBatch = false) {
 	if (!impact || !g_trace || !g_entlist || !g_engine || !EngInGame()) return 0;
-	DWORD now = GetTickCount();
-	if (now - g_lastCiTraceAt < kCiTraceMinIntervalMs)
-		return 0;
-	g_lastCiTraceAt = now;
+	if (!sameBatch) {
+		const DWORD now = GetTickCount();
+		if (now - g_lastCiTraceAt < kCiTraceMinIntervalMs) return 0;
+		g_lastCiTraceAt = now;
+	}
 
 	float eye[3]{};
 	if (!LocalEyePos(eye)) return 0;
@@ -197,24 +226,30 @@ static int TraceLocalBulletImpact(const float* impact, TraceResultPod& tr) {
 	return idx;
 }
 
-static bool TryCiHitTrace(const float* impact, bool& headHit) {
+enum class CiTraceOutcome { Miss, Matched, Feedback };
+static CiTraceOutcome TryCiHitTrace(const CiImpact& sample, bool& headHit, bool sameBatch) {
+	const float* impact = sample.point;
 	// Dissolve reuses the same MASK_SHOT eye鈫抜mpact path as CI hit feedback.
 	// Do not require HitModeCi 鈥� dissolve must work with hit-feedback off.
 	const bool wantHit = HitModeCiAllowed();
 	const bool wantDiss = DissCiWanted();
 	if (!wantHit && !wantDiss && !DamageKillHudNeedsCommonImpact())
-		return false;
+		return CiTraceOutcome::Miss;
 
 	TraceResultPod tr{};
-	const int idx = TraceLocalBulletImpact(impact, tr);
-	if (idx <= 0) return false;
+	const int idx = TraceLocalBulletImpact(impact, tr, sameBatch);
+	if (idx <= 0) return CiTraceOutcome::Miss;
+	const char* cn = EntNetClassName(idx);
+	const bool common = IsCommonInfectedClass(cn);
+	if (sameBatch && (!common || IsWitchClass(cn))) return CiTraceOutcome::Miss;
 	if (g_optHitHead) {
 		headHit = tr.hitgroup == 1;
-		g_headTraceImpactAt = g_ciTraceImpactAt;
-		g_headTraceEntity = headHit ? idx : 0;
+		if (!sameBatch) {
+			g_headTraceImpactAt = sample.at;
+			g_headTraceEntity = headHit ? idx : 0;
+		}
 	}
-	const char* cn = EntNetClassName(idx);
-	if (!IsCommonInfectedClass(cn)) {
+	if (!common) {
 		int team = 0;
 		if (tr.hitgroup == 1 && DamageKillHudNeedsCommonImpact()
 			&& EntRead(tr.ent, g_offTeam, &team) && team == 3) {
@@ -224,7 +259,7 @@ static bool TryCiHitTrace(const float* impact, bool& headHit) {
 			const bool tank = (exactTank || exactSpecial) && EntRead(tr.ent, g_offZombieClass, &zombieClass) && zombieClass == 8;
 			if (!(tank ? exactTank : exactSpecial)) DamageKillHudOnSpecialHeadImpact(idx);
 		}
-		return false;
+		return CiTraceOutcome::Miss;
 	}
 
 	if (wantDiss)
@@ -233,7 +268,7 @@ static bool TryCiHitTrace(const float* impact, bool& headHit) {
 	// Witch hit+dmg owned by checkpoint damage when the field resolved.
 	const bool isWitch = IsWitchClass(cn);
 	if (ListenDamageSourceAvailable(isWitch ? ListenDamageSource::Witch : ListenDamageSource::Common))
-		return false;
+		return CiTraceOutcome::Matched;
 	if (DamageKillHudNeedsCommonImpact()) {
 		if (!isWitch) DamageKillHudOnCommonImpact(idx, impact, tr.hitgroup == 1);
 		else if (tr.hitgroup == 1) DamageKillHudOnSpecialHeadImpact(idx);
@@ -246,28 +281,50 @@ static bool TryCiHitTrace(const float* impact, bool& headHit) {
 		--g_commonHitLogLeft;
 		Log("common-hit ent=%d hg=%d (trace)", idx, tr.hitgroup);
 	}
-	return fireHit; // false when dissolve-only / witch-ckpt: caller skips QueueHitFeedback
+	return fireHit ? CiTraceOutcome::Feedback : CiTraceOutcome::Matched;
 }
 
 static void RunDeferredCiTrace() {
-	if (!g_pendingCiImpactScan) return;
-	g_pendingCiImpactScan = false;
-	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn())
-		return;
+	if (!g_pendingCiImpactScan.load(std::memory_order_acquire)) return;
+	const bool remote = !ListenIsHost();
+	const DWORD now = GetTickCount();
 	const bool wantHit = g_hitDetectArmed.load() && HitModeCiAllowed();
 	const bool wantDiss = DissCiWanted();
-	if (!wantHit && !wantDiss && !DamageKillHudNeedsCommonImpact())
-		return;
-	// Kill feedback suppresses hit FX for 400ms. Dissolve still needs the kill-shot Trace
-	// so a one-pellet headshot can DissCiHurtNote the corpse.
-	const bool suppressed = GetTickCount() < g_suppressCommonHitUntil;
-	if (suppressed && !wantDiss && !DamageKillHudNeedsCommonImpact())
-		return;
-	bool headHit = false;
-	if (!TryCiHitTrace(g_ciTracePos, headHit))
-		return;
-	if (wantHit && !suppressed)
-		QueueHitFeedback(headHit);
+	const bool wantDamage = DamageKillHudNeedsCommonImpact();
+	const bool suppressed = now < g_suppressCommonHitUntil;
+	CiImpact batch[kCiBatchCapacity];
+	unsigned n = 0;
+	FxHpCsEnsure();
+	EnterCriticalSection(&g_fxHpCs);
+	const unsigned epoch = g_feedbackQueueEpoch.load(std::memory_order_relaxed);
+	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()
+		|| ((!wantHit || suppressed) && !wantDiss && !wantDamage)) {
+		ClearCiImpactsLocked();
+	} else {
+		// Retain fresh remote samples across the existing 40 ms throttle. Keep
+		// listen-server consumers on their original single-candidate path.
+		if (!remote || now - g_lastCiTraceAt >= kCiTraceMinIntervalMs) {
+			n = remote ? g_ciImpactCount : (g_ciImpactCount ? 1u : 0u);
+			memcpy(batch, g_ciImpacts, n * sizeof(CiImpact));
+			ClearCiImpactsLocked();
+		} else if (g_ciImpactCount && now - g_ciImpacts[g_ciImpactCount - 1].at > kHeadImpactMatchMs) {
+			ClearCiImpactsLocked();
+		}
+	}
+	LeaveCriticalSection(&g_fxHpCs);
+
+	bool tried = false;
+	for (unsigned i = 0; i < n; ++i) {
+		if (epoch != g_feedbackQueueEpoch.load(std::memory_order_relaxed)) break;
+		if (remote && now - batch[i].at > kHeadImpactMatchMs) continue;
+		bool headHit = false;
+		const auto outcome = TryCiHitTrace(batch[i], headHit, tried);
+		tried = true;
+		if (outcome == CiTraceOutcome::Miss) continue;
+		if (outcome == CiTraceOutcome::Feedback && wantHit && !suppressed)
+			QueueHitFeedback(headHit, remote ? batch[i].point : nullptr);
+		break; // One plausible hit per batch: never sum estimated pellet damage.
+	}
 }
 
 enum { kFxJobMax = 24 };
@@ -308,9 +365,9 @@ void HitFeedbackClearOnMapBoundary() {
 	g_damageEventCount = 0;
 	g_hpDropsPending.store(false, std::memory_order_release);
 	g_damageEventsPending.store(false, std::memory_order_release);
+	ClearCiImpactsLocked();
 	LeaveCriticalSection(&g_fxHpCs);
 	LocalPlayResetHpLives();
-	g_pendingCiImpactScan = false;
 	g_pendingCommonHit = false;
 	g_pendingCommonHitAt = 0;
 	ResetHeadHitRuntime();
@@ -341,8 +398,8 @@ static void DiscardFeedbackWork() {
 	g_damageEventCount = 0;
 	g_hpDropsPending.store(false, std::memory_order_release);
 	g_damageEventsPending.store(false, std::memory_order_release);
+	ClearCiImpactsLocked();
 	LeaveCriticalSection(&g_fxHpCs);
-	g_pendingCiImpactScan = false;
 	g_pendingCommonHit = false;
 	g_pendingCommonHitAt = 0;
 	ResetHeadHitRuntime();
@@ -444,7 +501,7 @@ void HitFeedbackPaintPump() {
 		if (fxPending) DrainFxQueue();
 		if (hpPending) DrainHpDropQueue();
 		if (damageEventPending) DrainDamageEventQueue(false);
-		g_pendingCiImpactScan = false;
+		HitFeedbackClearDeferredCiImpacts();
 		g_pendingCommonHit = false;
 		g_pendingCommonHitAt = 0;
 		ResetHeadHitRuntime();
@@ -1067,34 +1124,12 @@ void HitFeedbackOnBulletImpact(void* ev) {
 	memcpy(g_lastImpactPos, point, sizeof(point));
 	g_haveImpactPos = true;
 	g_lastLocalGunImpactAt.store(now, std::memory_order_relaxed);
+	// Keep the dissolve/3D path even when hit feedback is off or suppressed.
+	if (!g_optPauseSampling && (DissCiWanted() || DamageKillHudNeedsCommonImpact()
+		|| (HitModeCiAllowed() && g_hitDetectArmed.load() && now >= g_suppressCommonHitUntil
+			&& !g_pendingCommonHit)))
+		QueueCiImpactLocked(point, now, !ListenIsHost());
 	LeaveCriticalSection(&g_fxHpCs);
-
-	// One-shot / headshot: arm dissolve Trace even when hit-FX is off or suppressed.
-	// Paint runs Trace before dissolve pump so DissCiHurtNote lands the kill entity.
-	if ((DissCiWanted() || DamageKillHudNeedsCommonImpact()) && !g_pendingCiImpactScan) {
-		g_ciTracePos[0] = g_lastImpactPos[0];
-		g_ciTracePos[1] = g_lastImpactPos[1];
-		g_ciTracePos[2] = g_lastImpactPos[2];
-		if (g_optHitHead) g_ciTraceImpactAt = now;
-		g_pendingCiImpactScan = true;
-	}
-
-	if (!HitModeCiAllowed())
-		return;
-	if (!g_hitDetectArmed.load())
-		return;
-	if (now < g_suppressCommonHitUntil)
-		return;
-	if (g_pendingCommonHit)
-		return;
-	// First pellet of a burst keeps the trace origin (shotgun storm).
-	if (g_pendingCiImpactScan)
-		return;
-	g_ciTracePos[0] = g_lastImpactPos[0];
-	g_ciTracePos[1] = g_lastImpactPos[1];
-	g_ciTracePos[2] = g_lastImpactPos[2];
-	if (g_optHitHead) g_ciTraceImpactAt = now;
-	g_pendingCiImpactScan = true;
 }
 
 
@@ -1105,7 +1140,7 @@ void HitFeedbackOnKill(void* ev, bool specialInfected) {
 	// Keep the last bullet Trace armed for dissolve. One-shot CI kills otherwise lose
 	// the only DissCiHurtNote chance when this clears before Paint runs the Trace.
 	if (!DissCiWanted() && !DamageKillHudNeedsCommonImpact())
-		g_pendingCiImpactScan = false;
+		HitFeedbackClearDeferredCiImpacts();
 	g_suppressCommonHitUntil = GetTickCount() + 400;
 	if (specialInfected)
 		FeedbackSiKill(ev);

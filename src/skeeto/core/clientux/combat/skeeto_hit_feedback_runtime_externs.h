@@ -15,9 +15,6 @@ extern std::atomic_bool g_hitDetectArmed;
 extern DWORD g_suppressCommonHitUntil;
 extern bool g_pendingCommonHit;
 extern DWORD g_pendingCommonHitAt;
-extern bool g_pendingCiImpactScan;
-extern float g_ciTracePos[3];
-extern DWORD g_lastCiTraceAt;
 extern float g_lastImpactPos[3];
 extern bool g_haveImpactPos;
 

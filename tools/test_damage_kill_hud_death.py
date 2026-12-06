@@ -1,4 +1,4 @@
-"""Production regression: remote common deaths outlive their client entity."""
+"""Production regression: 3D kill counts outlive client entities and popup limits."""
 from pathlib import Path
 import tempfile
 
@@ -65,7 +65,7 @@ int main(){
     OnZombieDeathHud(&e); // Server recycles same entity index, both events count.
     assert(g_inboxCount==2&&g_sessionKills[0]==2&&g_inbox[0].headshot);
     for(unsigned i=0;i<g_inboxCount;++i)ApplyKill(g_inbox[i],now);
-    assert(g_paint.eventKills[0]==2 && g_paint.combo[0].count==2);
+    assert(g_paint.combo[0].count==2);
     const auto& skull=g_paint.pops[g_paint.count-1];
     assert(skull.kind==PopKind::Combo&&skull.value==2&&skull.point[0]==165.f);
 
@@ -73,6 +73,26 @@ int main(){
     DamageKillHudOnKill(DamageKillTier::Boss,700,nullptr,false);
     DamageKillHudOnKill(DamageKillTier::Boss,700,nullptr,false);
     assert(g_inboxCount==before+2&&g_sessionKills[2]==1); // Tank duplicates remain deduped.
+
+    Kill deaths[kMaxPops];
+    g_damageKillHud.counterMode=DamageKillCounterMode::Campaign;
+    assert(DrainKills(deaths)==before+2 && g_paint.eventKills[0]==2 && g_paint.eventKills[2]==1);
+    DamageKillHudReset();
+    for(int i=0;i<40;++i) OnZombieDeathHud(&e); // Includes repeated entity indices.
+    now+=351;
+    const auto drained=DrainKills(deaths);
+    assert(drained==kMaxPops);
+    for(unsigned i=0;i<drained;++i) ApplyKill(deaths[i],now);
+    assert(g_paint.count==0 && g_paint.eventKills[0]==40 && g_sessionKills[0]==2);
+    assert(DrainKills(deaths)==0 && g_paint.eventKills[0]==40); // Snapshot, not an increment.
+
+    DamageKillHudOnKill(DamageKillTier::Boss,700,nullptr,false);
+    DamageKillHudOnKill(DamageKillTier::Boss,700,nullptr,false);
+    assert(DrainKills(deaths)==2 && g_paint.eventKills[2]==1);
+    OnZombieDeathHud(&e);
+    DamageKillHudReset();
+    OnZombieDeathHud(&e);
+    assert(DrainKills(deaths)==1 && g_paint.eventKills[0]==1 && g_paint.eventKills[2]==0);
 }
 """
 
@@ -84,16 +104,17 @@ if __name__ == "__main__":
     death_branch = dispatch.split('!strcmp(n, "zombie_death")', 1)[1].split("else if", 1)[0]
     assert death_branch.count("OnZombieDeathHud(ev)") == 1
     assert "DamageKillHudOnKill" not in block(corpse, r"^void ClientUxOnZombieDeath\(")
-    state = hud[hud.index("constexpr int kPositionUnits"):hud.index("void SyncReset()")]
+    state = hud[hud.index("constexpr int kPositionUnits"):hud.index("void SyncPaintGeneration(")]
     implementation = "\n".join(
         block(hud, rx) for rx in (
             r"^bool DamageKillHudWanted\(", r"^bool HasPoint\(", r"^void Push\(",
             r"^void SetRing\(", r"^bool ReadKillPoint\(", r"^void ApplyKill\(",
-            r"^void DamageKillHudOnKill\(",
+            r"^void SyncPaintGeneration\(", r"^unsigned DrainKills\(",
+            r"^void DamageKillHudReset\(", r"^void DamageKillHudOnKill\(",
         )
     )
     event = block(events, r"^static void OnZombieDeathHud\(")
     with tempfile.TemporaryDirectory(prefix="skeeto-remote-kill-hud-") as temp:
         compile_run("#include <atomic>\n#include <initializer_list>\n" + BOUNDARIES
                     + state + implementation + "\n" + event + "\n" + CASES, Path(temp))
-    print("PASS 3D kills: local common death, absent client entity, index reuse, and separate boss accounting")
+    print("PASS 3D kills: absent entities, index reuse, boss dedup, campaign queue overflow, expiry, and reset")

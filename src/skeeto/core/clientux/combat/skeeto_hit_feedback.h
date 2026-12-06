@@ -13,6 +13,7 @@ struct PlayerInfo;
 
 void HitFeedbackPaintPump();
 void HitFeedbackClearOnMapBoundary();
+void HitFeedbackClearDeferredCiImpacts();
 void HitFeedbackPauseSamplingEdgePump();
 void HitFeedbackOnBulletImpact(void* ev);
 void HitFeedbackOnKill(void* ev, bool specialInfected);

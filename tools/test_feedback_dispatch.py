@@ -185,6 +185,8 @@ static void ApplyDlcFx(const DlcFx*,bool,float,float,float,DWORD=kOverlayClearMs
 static void DrainHpDropQueue();
 static void DrainDamageEventQueue(bool allowChapterSettle=false);
 static void RunDeferredCiTrace() {}
+static void ClearCiImpactsLocked() { g_pendingCiImpactScan = false; }
+static void HitFeedbackClearDeferredCiImpacts() { g_pendingCiImpactScan = false; }
 static void FlushPendingCommonHit() {}
 static void PumpFeedbackOverlaySequence(DWORD) {}
 static void ClearHitOverlay() { g_overlayClearAt=0; }

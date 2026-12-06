@@ -657,7 +657,7 @@ void SiHealthResetCombatCache() {
 	g_suppressCommonHitUntil = 0;
 	g_pendingCommonHit = false;
 	g_pendingCommonHitAt = 0;
-	g_pendingCiImpactScan = false;
+	HitFeedbackClearDeferredCiImpacts();
 	HitFeedbackResetStyleStreaks();
 	Log("recv-hit arm in 4s (hooks=%d orig=%p)", g_healthProxyHooks, (void*)g_origHealthProxy);
 }

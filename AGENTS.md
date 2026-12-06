@@ -1,6 +1,6 @@
 # Skeeto project rules
 
-Always use Simplified Chinese. This file maintains cross-task red lines and lookup entry points. The current user request decides goals and authorization scope; source code, real call chains, and matching live measurements decide behavior. Old comments, plans, handoffs, and reference material do not by themselves authorize action.
+Use Simplified Chinese for user-facing communication. Write project Markdown documentation in English unless requested otherwise. This file maintains cross-task red lines and lookup entry points. The current user request decides goals and authorization scope; source code, real call chains, and matching live measurements decide behavior. Old comments, plans, handoffs, and reference material do not by themselves authorize action.
 
 ## Execution boundaries
 
@@ -40,7 +40,8 @@ Always use Simplified Chinese. This file maintains cross-task red lines and look
 | Ordinary build and deploy | Follow the project rules below; no need to read the release guide |
 | Installer packages, formal release, update pipeline, commit, or push | `docs/agent-guides/release-and-updates.md` |
 | Reverse engineering, disproven paths, or Source/L4D2 binary issues | `docs/agent-guides/reverse-engineering-and-disproven-paths.md` |
-| Referring to other projects or third-party implementations | Current source and verified behavior win; this repository does not keep external project comparison reports |
+| L4D2 engine source, networked fields, game-event semantics, or map lifecycle | [L4D2 source reference guide](docs/agent-guides/l4d2-source-reference.md); verify runtime claims against the current game |
+| Referring to other projects or third-party implementations | Current Skeeto source and verified behavior win; do not keep external project comparison reports in the repository |
 
 ## Project Skills
 
@@ -72,3 +73,4 @@ Project-owned Skills live under `.agents/skills/` (do not create a personal-dire
 - Ordinary builds update `runtime/dll/skeeto.dll`, `runtime/bootstrap/wininet.dll`, `Skeeto Setup.exe`, the development deploy, and `packages/Skeeto-dev/`; they do not update the desktop formal package or `release/`; they do not generate a same-content `necola.dll`. The user copies `packages/Skeeto-dev/` to desktop `Skeeto_<version>/` themselves when they want a formal installer; a release or version bump updates `packages/Skeeto-dev/` only and does not create the desktop pack; do not use a previous desktop pack as the next version's base. Game root is resolved from `SKEETO_GAME_ROOT`, ignored `src/skeeto/build.local.bat`, or script defaults; shared files must not contain machine absolute paths.
 - Maintenance scripts are written for Windows PowerShell 5.1 and launched with `powershell.exe`; do not rewrite them to PowerShell 7 just to unify terminal versions.
 - External research samples go in ignored `reference/`; `vendor/` only holds third-party dependencies that actually participate in build or runtime; do not create the directory empty. The core workshop ID is `3787239937`; the preset asset pack is `3782512354`.
+- Primary local source reference for understanding L4D2 internals: `reference/l4d2_src/` (if present). Use it read-only via the [L4D2 source reference guide](docs/agent-guides/l4d2-source-reference.md). This third-party snapshot is not a verified match for the current Steam build. Check runtime claims against the current game; do not execute its scripts or binaries, copy source or assets, or include it in Git, builds, CI, or releases.

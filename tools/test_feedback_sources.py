@@ -51,6 +51,7 @@ struct TraceResultPod {int hitgroup=0;};
 static int TraceLocalBulletImpact(const float*,TraceResultPod& trace) {
  ++traceCalls;g_lastCiTraceAt=GetTickCount();trace.hitgroup=1;return traceVictim;
 }
+static void HitFeedbackClearDeferredCiImpacts() { g_pendingCiImpactScan = false; }
 static void RunDeferredCiTrace(){
  ++traceCalls;g_lastCiTraceAt=GetTickCount();g_pendingCiImpactScan=false;g_headTraceImpactAt=g_ciTraceImpactAt;g_headTraceEntity=traceVictim;
 }
