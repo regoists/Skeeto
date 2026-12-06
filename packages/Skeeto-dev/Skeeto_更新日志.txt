@@ -8,10 +8,10 @@
 - 命中反馈模块新增可选的 hit_head「命中头部反馈」，默认关闭。要生效，须在 Skeeto 菜单开启，并在素材包 JSON 中配置 hit_head 和对应素材。本地服房主优先使用服务端记录的命中部位，远端服仍由客户端根据弹着点估算。
 - 命中反馈新增独立的 3D 伤害与击杀（3D Damage, Kills），包含立体伤害数字、三色骷髅击杀提示、目标血量环和底部战役击杀计数。击杀统计栏保留默认的战役累计，新增「章节重置、团灭不清零」「章节重置、团灭清零」「章节不重置」和「持久化存储」四种模式，并支持位置移动。
 - 命中反馈新增可选的 CF 生化／挑战反馈，包含计分、能量与击杀徽章，默认关闭。普感按确认的击杀计分，本地服和远端服使用同一规则。
-- 本地服无敌 Bug 点显示可通过 skeeto_bug_toggle 指令或「键盘/鼠标 → 编辑按键」绑定切换。
-- 世界 HUD 的伤害数字新增运动轨迹调节，可选散开、上飘、斜飘或静止。
+- 命中反馈新增支持用兼容的击杀配音包替换自己的燃烧瓶、土制炸弹和胆汁瓶投掷喊话；默认关闭，没有对应音效时保留原声。
 - 动态准星新增可选的 CF 动态准星，有 6 种样式，支持移动与后坐力扩张和命中变色，默认关闭。
-- 新增支持用兼容的击杀配音包替换自己的燃烧瓶、土制炸弹和胆汁瓶投掷喊话；默认关闭，没有对应音效时保留原声。
+- 本地服无敌 Bug 点显示可通过新增的ConCommand: skeeto_bug_toggle 指令或「键盘/鼠标 → 编辑按键」绑定切换。
+- 世界 HUD 的伤害数字新增运动轨迹调节，可选散开、上飘、斜飘或静止。
 - 世界 HUD 新增 Tank 石头轨迹，默认关闭，支持本地服和专服。出手后用实线显示已飞过的路径，用虚线显示短程预测。
 修改：
 - 按高内聚、显式模块边界和单一写入者所有权全局重构项目，统一菜单页面登记、绘制分发和设置加载入口。
@@ -23,13 +23,12 @@
 - 备弹有可靠数据时支持显示到 9999。TAB 面板可显示「弹匣／备弹」；远端服无法取得队友备弹时只显示弹匣。
 - 更好的第一人称身体（FPB）默认高度偏移由 5 改为 3，已保存的 MOD 校准不变。
 - 击杀列表 HUD 的经典样式改用与 CS2 样式相同的爆头图标。
-- Jockey 空爆判定现在要求离地至少 24 单位，减少台阶和贴地跳跃造成的误判。
+- Jockey 空爆判定要求离地至少 24 单位，减少台阶和贴地跳跃造成的误判。
 - 优化高清小地图底图的重绘及切图时的缓存清理，减少重复绘制和实体扫描。
 - 远端服的普感命中反馈使用更多有效弹着点辅助判定；仍是客户端估算。
 - 优化 Skeeto 自身的 ConVar 和控制台指令注册，走已验证的原生路径，避免覆盖同名的非 Skeeto 对象。
 - 优化 skt_cvar 和 CFG 预设的变量写入与恢复。保留 skt_cvar 过关重应用的行为，恢复时同时校验文本和实际数值。
 - 加固投掷物归属、战役描边与警报车高亮的实体句柄校验，避免实体槽被复用时认错对象。
-- 优化菜单按键处理，菜单接管的按键不再同时触发切枪等游戏操作。重新分组命中反馈选项，并把 CF 动态准星入口移到动态准星开关下方。
 修复：
 - TAB 面板显示实际血量数字，超过血条上限也能正常显示。
 - 闲置真人退出后，TAB 面板恢复显示人机名字。
@@ -47,16 +46,16 @@
 - 安装包改用 Skeeto Setup.exe 安装、修复和卸载。
 	Skeeto Core:
 Added:
-- Hit Feedback adds a “Free Combination” page, where icon packs and kill voice packs for common infected and special infected can be selected separately, with preview support. Kill voice follows the original asset pack by default, and can also be turned off separately without affecting normal hit sounds.
+- Hit Feedback adds a "Free Combination" page, where icon packs and kill voice packs for common infected and special infected can be selected separately, with preview support. Kill voice follows the original asset pack by default, and can also be turned off separately without affecting normal hit sounds.
 - The Hit Feedback module adds optional grenade explosive kill (dirt, grenade launcher kill) icons and sound effects.
-- The Hit Feedback module adds an optional hit_head “head hit feedback”, disabled by default. To take effect, it must be enabled in the Skeeto menu, and hit_head and corresponding assets must be configured in the asset pack JSON. Local server hosts prioritize the hit part recorded by the server; on remote servers, the client still estimates based on the impact point.
-- Added optional CF生化／挑战反馈, including scoring, energy and kill badges, disabled by default. Common infected are scored by confirmed kills, and local servers and remote servers use the same rule.
-- Local server invincible bug point display can be toggled via the skeeto_bug_toggle command or bound in “Keyboard/Mouse → Edit Keys”.
-- SkeetoScript adds independent 3D Damage, Kills, including 3D damage numbers, three-color skull kill prompts, target health ring, and bottom campaign kill count. The kill stats bar retains the default campaign accumulation, and adds four modes: “chapter reset, team wipe no reset”, “chapter reset, team wipe reset”, “chapter no reset” and “persistent storage”, and supports position movement.
-- The damage numbers in the World HUD add motion trajectory adjustment, with options for scatter, float up, diagonal float or static.
+- The Hit Feedback module adds an optional hit_head "head hit feedback", disabled by default. To take effect, it must be enabled in the Skeeto menu, and hit_head and corresponding assets must be configured in the asset pack JSON. Local server hosts prioritize the hit part recorded by the server; on remote servers, the client still estimates based on the impact point.
+- Hit Feedback adds independent 3D Damage, Kills, including 3D damage numbers, three-color skull kill prompts, target health ring, and bottom campaign kill count. The kill stats bar retains the default campaign accumulation, and adds four modes: "chapter reset, team wipe no reset", "chapter reset, team wipe reset", "chapter no reset" and "persistent storage", and supports position movement.
+- Hit Feedback adds optional CF生化／挑战反馈, including scoring, energy and kill badges, disabled by default. Common infected are scored by confirmed kills, and local servers and remote servers use the same rule.
+- Hit Feedback adds support for replacing your own molotov, pipe bomb and vomit jar throw shouts with compatible kill voice packs; disabled by default, original sounds are kept when no corresponding sound effect is available.
 - Dynamic crosshair adds an optional CF dynamic crosshair with 6 styles, supporting movement and recoil expansion and hit color change, disabled by default.
-- Added support for replacing your own molotov, pipe bomb and vomit jar throw shouts with compatible kill voice packs; disabled by default, original sounds are kept when no corresponding sound effect is available.
-- Added an optional Tank rock trajectory to the World HUD for local and dedicated servers. After release, a solid line shows the observed path and a dashed line shows the short-range prediction. Disabled by default.
+- Local server invincible bug point display can be toggled via the newly added ConCommand: skeeto_bug_toggle command or bound in "Keyboard/Mouse → Edit Keys".
+- The damage numbers in the World HUD add motion trajectory adjustment, with options for scatter, float up, diagonal float or static.
+- World HUD adds Tank rock trajectory, disabled by default, supporting local servers and dedicated servers. After throwing, the flown path is shown with a solid line, and the short-range prediction is shown with a dashed line.
 Changed:
 - Globally refactored the project with high cohesion, explicit module boundaries and single-writer ownership, unifying menu page registration, drawing dispatch and settings loading entry points.
 - Multi-level menu options are unified to numeric selection, then adjusted bidirectionally with - / +, with unified selection prompts and menu interaction rules.
@@ -64,28 +63,27 @@ Changed:
 - Hit Feedback JSON count upper limit adds 256 and 512 tiers, default remains 64 sets.
 - Minimap optimizes anti-aliasing of terrain outlines, navigation lines and borders, and uses higher-resolution drawing of the base map at large sizes.
 - Local server hosts automatically prioritize server data. Covers hit feedback and damage numbers for common infected, special infected and Boss, as well as head hit determination for hit feedback and 3D damage numbers, and can use server damage events. Witch health bar reads server health, Tank / Witch damage ranking uses measured values when damage events for that Boss are fully recorded, and campaign completion in co-op and realism modes reads server progress. Falls back to client estimation when data is unavailable and on remote servers.
-- Supports displaying reserve ammo up to 9999 when reliable data is available. The TAB panel can display “magazine / reserve ammo”; on remote servers, only the magazine is displayed when teammates' reserve ammo cannot be obtained.
+- Supports displaying reserve ammo up to 9999 when reliable data is available. The TAB panel can display "magazine / reserve ammo"; on remote servers, only the magazine is displayed when teammates' reserve ammo cannot be obtained.
 - Better First-Person Body (FPB) default height offset changed from 5 to 3, saved MOD calibration remains unchanged.
 - The classic style of the kill feed HUD uses the same headshot icon as the CS2 style.
-- Jockey airburst determination now requires being at least 24 units off the ground, reducing misjudgment caused by steps and ground-hugging jumps.
+- Jockey airburst determination requires being at least 24 units off the ground, reducing misjudgment caused by steps and ground-hugging jumps.
 - Optimized redrawing of the HD minimap base map and cache cleanup during map changes, reducing repeated drawing and entity scanning.
 - Common infected hit feedback on remote servers uses more valid impact points to assist determination; still client estimation.
-- Improved Skeeto-owned ConVar and console command registration through verified native paths without overwriting non-Skeeto objects of the same name.
-- Improved ConVar writes and restoration for skt_cvar and CFG presets. skt_cvar still reapplies values across chapter transitions; restoration now verifies both the text and numeric values.
-- Strengthened entity-handle validation for throwable ownership, campaign outlines, and alarm car highlights to avoid mistaking a reused slot for the original entity.
-- Menu keys no longer also trigger gameplay actions such as weapon switching when the menu captures them. Regrouped Hit Feedback options and moved the CF Dynamic Crosshair entry below the Dynamic Crosshair toggle.
+- Optimized Skeeto's own ConVar and console command registration, using the verified native path to avoid overwriting same-named non-Skeeto objects.
+- Optimized variable writing and restoration for skt_cvar and CFG presets. Retains skt_cvar's re-application behavior on chapter transition, and validates both text and actual values when restoring.
+- Hardened entity handle validation for projectile ownership, campaign outlines and alarm car highlighting, to avoid misidentifying objects when entity slots are reused.
 Fixed:
 - The TAB panel displays the actual health number, and can display normally even when exceeding the health bar limit.
 - After an idle human player exits, the TAB panel resumes displaying the bot name.
 - Fixed the issue where shared font cache causes HUD font size to be too small or scaling adjustment to be ineffective.
 - Fixed the issue where the character model briefly becomes transparent when FPB pulls the camera back during actions such as being controlled, stagger, and healing.
 - Fixed the issue where laser upgrades on some maps are missed by item radar recognition.
-- Fixed semi-automatic hold-to-fire causing intermittent fire on mounted machine guns.
-- Fixed a potential crash when switching between main-menu MP4 backgrounds with different resolutions.
+- Fixed the issue where holding a semi-automatic weapon for continuous fire causes the mounted machine gun to fire intermittently.
+- Fixed a possible crash when switching MP4 backgrounds of different resolutions in the main menu.
 	Preset Asset Pack:
 Added:
 - Added GVHBOX three-color hit prompts and 3D Damage, Kills assets.
-- Added CF “Beast of Demon” common infected/special infected kill icons and voice, CF dynamic crosshair hit textures, and CF生化／挑战 HUD supporting assets.
+- Added CF "Beast of Demon" common infected/special infected kill icons and voice, CF dynamic crosshair hit textures, and CF生化／挑战 HUD supporting assets.
 	Installer:
 Changed:
 - The installer is changed to use Skeeto Setup.exe for installation, repair and uninstallation.
