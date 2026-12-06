@@ -7,8 +7,9 @@ namespace {
 std::atomic_bool enabled{false};
 void Save(FILE* f) { std::fprintf(f, "world_tank_rock_path=%d\n", TankRockPathEnabled() ? 1 : 0); }
 void Read(const char* key, const char* value) {
-	if (std::strcmp(key, "world_tank_rock_path") == 0)
-		TankRockPathSetEnabled(std::strcmp(value, "1") == 0);
+	int v = 0;
+	if (std::strcmp(key, "world_tank_rock_path") == 0 && std::sscanf(value, "%d", &v) == 1)
+		TankRockPathSetEnabled(v != 0);
 }
 void Reset() { TankRockPathSetEnabled(false); }
 struct Register {

@@ -147,6 +147,22 @@ int main() {
     const char* pending = "skeeto_setting.ini.tmp";
     Write(path, "");
     Load(path);
+    assert(!TankRockPathEnabled());
+    for (bool enabled : {true, false}) {
+        TankRockPathSetEnabled(enabled);
+        SettingsFileSave writer(path);
+        assert(writer.Stream() && Save(writer));
+        const char* expected = enabled ? "world_tank_rock_path=1\r\n" : "world_tank_rock_path=0\r\n";
+        assert(Read(path).find(expected) != std::string::npos);
+        // Simulate the next process starting at the opposite value before loading.
+        TankRockPathSetEnabled(!enabled);
+        Load(path);
+        assert(TankRockPathEnabled() == enabled);
+    }
+    Write(path, "");
+    TankRockPathSetEnabled(true);
+    Load(path);
+    assert(!TankRockPathEnabled());
     assert(!g_optMemoryHud && !g_optSiPresenceTotal && !g_optSiPresenceSmoker && !g_optVoiceHud);
     assert(g_memoryHudOffX == 24 && g_siPresenceHudOffY == 86 && g_voiceHudFont == 16);
 
@@ -336,7 +352,7 @@ def main():
         '#include <cassert>\n#include <cstring>\n#include <string>',
         '#include "bus/skeeto_host.h"\n#include "settings/skeeto_memory_si_settings.h"',
         '#include "settings/skeeto_settings_registry.h"\n#include "hud/satellite/skeeto_stock_hud.h"',
-        '#include "settings/skeeto_chapstats_settings.h"',
+        '#include "settings/skeeto_chapstats_settings.h"\n#include "hud/world/skeeto_tank_rock_path.h"',
         '#include "settings/skeeto_settings_file_save.h"\n#include "settings/skeeto_cap_hud_settings.h"\n#include "settings/skeeto_settings_file_read.h"\n#include "settings/skeeto_elim_hud_settings.h"',
         "static StockHudOptions g_stockHud{};", stock_settings,
         clamp, "\n".join(voice_defs), "static void VoiceHudClear() {}",
@@ -351,7 +367,8 @@ def main():
         modules = ("skeeto_settings_file_read.cpp", "skeeto_cap_hud_settings.cpp",
                    "skeeto_chapstats_settings.cpp", "skeeto_panel_style.cpp",
                    "skeeto_memory_si_settings.cpp", "skeeto_elim_hud_settings.cpp",
-                   "skeeto_settings_registry.cpp", "skeeto_settings_file_save.cpp")
+                   "skeeto_settings_registry.cpp", "skeeto_settings_file_save.cpp",
+                   "skeeto_tank_rock_path_settings.cpp")
         compile_cpp([cpp, *map(locate, modules)], exe, flags=CPP17, includes=[CORE])
         check_fixture(exe)
     print("HUD settings defaults, baseline key semantics, round trip and atomic save failures passed")
