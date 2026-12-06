@@ -122,6 +122,7 @@ bool DlcResolve(const char* channel, const char* kindHint, bool headshot, bool m
 	int streakCount, DlcFx* out);
 
 // Resolve a named event key (e.g. "skeet", "crown") from channel style.
+const DlcFx* DlcFindNamedFx(const DlcStyle* st, const char* eventKey);
 bool DlcResolveNamed(const char* channel, const char* eventKey, DlcFx* out);
 
 void DlcSetSelected(const char* channel, const char* id);

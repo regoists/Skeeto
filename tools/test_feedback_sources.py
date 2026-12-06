@@ -16,14 +16,19 @@ PREFIX = r'''
 #include "platform/skeeto_style.h"
 static DlcCatalog g_cat{};
 static int g_styleLimit=64;
-static constexpr int kPtWarmCap=4;
+static constexpr int kPtWarmCap=256;
 static int g_ptWarmCount=0;
 static char g_ptWarmName[kPtWarmCap][64]{};
 '''
 
 PROVIDERS = r'''
 static bool g_optSiVisual=true,g_optSiSound=true,g_optSound=true,g_optIcon=true,g_optFf=true;
-static bool hitEnabled=true,g_optHitHead=false;
+static bool hitEnabled=true,g_optHitHead=false,g_optKillFx=false;
+static const DlcCatalog* DlcGetCatalog(){return &g_cat;}
+static std::vector<std::string> warmed;
+static bool IsExec(void* fn){return fn != nullptr;}
+static int FakePrecache(const char* name){warmed.emplace_back(name);return int(warmed.size());}
+static int (*g_precache)(const char*)=FakePrecache;
 static DWORD fixtureNow=1000,g_lastHitFeedbackAt=0,g_siStreakLastKillAt=0,g_ciStreakLastKillAt=0,g_suppressCommonHitUntil=0;
 #define GetTickCount() fixtureNow
 static int g_siStreak=0,g_ciStreak=0,g_feedbackStreakWindowSec=3,g_feedbackLogLeft=0;
@@ -83,6 +88,10 @@ static void Load(const char* channel,const char* events){
 }
 static const char* CiMedia="\"hit\":{\"overlay\":\"ci_icon\",\"particle\":\"ci_particle\",\"sound\":\"ci_sound\",\"priority\":9},\"kill\":{\"overlay\":\"ci_icon\",\"sound\":\"ci_sound\",\"priority\":9}";
 static const char* SiMedia="\"hit\":{\"overlay\":\"si_icon\",\"particle\":\"si_particle\",\"sound\":\"si_sound\",\"priority\":17},\"kill\":{\"overlay\":\"si_icon\",\"sound\":\"si_sound\",\"priority\":17}";
+static bool Warmed(const char* name){
+ for(const auto& particle : warmed)if(particle==name)return true;
+ return false;
+}
 static void ClearSink(){applied=0;splats=0;last={};}
 static void Fire(bool kill){if(kill)FeedbackSiKill((void*)1);else HitFeedbackSiHit(0,0,0);}
 int main(int argc,char** argv){
@@ -222,7 +231,7 @@ int main(int argc,char** argv){
   ok &= Check(DlcFindStyle("ci")->namedCount==0,"grenade uses no named-event slot");
  }else if(test==29){
   Load("ci","\"grenade\":{\"particle\":\"blast\",\"particles\":[\"blast\",\"spark\"]}");
-  PtWarmEnqueueStyle(DlcFindStyle("ci"));
+  PtWarmBuildSelected();
   ok &= Check(g_ptWarmCount==2 && !strcmp(g_ptWarmName[0],"blast") && !strcmp(g_ptWarmName[1],"spark"),
    "grenade particles join the bounded, deduplicated warmup queue");
  }else if(test==30){
@@ -278,6 +287,28 @@ int main(int argc,char** argv){
   HitFeedbackSiHit(0,0,0,12);
   ok &= Check(traceCalls==3 && !strcmp(last.sound,"si_sound"),"no eligible head media, no extra ray");
   DeleteCriticalSection(&g_fxHpCs);
+ }else if(test==33){
+  Load("ci",R"("hit":{"particle":"ci_body"},"hit_head":{"particle":"ci_head"},"grenade":{"particle":"ci_blast"},"streak":{"enabled":false},"streak_1":{"particle":"ci_unused"})");
+  Load("si",R"("hit":{"particle":"si_body"},"streak":{"enabled":true},"streak_1":{"particle":"si_streak"})");
+  Load("ff",R"("hit":{"particle":"ff_hit"},"kill":{"particle":"ff_kill"},"headshot":{"particle":"ff_unused"})");
+  Load("fx",R"("skeet":{"particle":"custom","particles":["custom","extra"]},"crown":{"particle":"","sound":"sound_only"},"unused":{"particle":"fx_unused"})");
+  g_optIcon=false;PrecacheSelectedParticles("levelinit");
+  ok &= Check(warmed.empty(),"all particle-producing features off makes zero engine precache calls");
+  g_optKillFx=true;PrecacheSelectedParticles("menu-selection");
+  ok &= Check(warmed.size()==9 && Warmed("custom") && Warmed("extra") && Warmed("level")
+       && !Warmed("skeet") && !Warmed("crown") && !Warmed("fx_unused") && !Warmed("si_body"),
+       "named override, explicit no-particle override, and reachable builtins work with icon off");
+  g_optIcon=true;g_optSiVisual=false;g_optFf=false;g_optKillFx=false;warmed.clear();
+  PrecacheSelectedParticles("menu-icon");
+  ok &= Check(warmed.size()==2 && Warmed("ci_body") && Warmed("ci_blast"),
+       "CI inherited visuals remain; no SI audio-only, FF, head hit or disabled streak warmup");
+  g_optFf=true;g_optSiVisual=true;g_optHitHead=true;warmed.clear();
+  PrecacheSelectedParticles("menu-options");
+  ok &= Check(warmed.size()==7 && Warmed("ci_head") && Warmed("si_body") && Warmed("si_streak")
+       && Warmed("ff_hit") && Warmed("ff_kill") && !Warmed("ff_unused"),
+       "live option enable makes every newly reachable particle eligible");
+  warmed.clear();PrecacheSelectedParticles("levelinit");
+  ok &= Check(warmed.size()==7,"next map repeats the real precache, not a process-level cache");
  }else return 2;
  return ok?0:1;
 }
@@ -292,14 +323,15 @@ def main(source_path=None):
     style_functions = '\n'.join(block(style, p) for p in [
         r'^static void AddStyleFromJson\(const char\* json\) \{', r'^const DlcStyle\* DlcFindStyle\(',
         r'^void DlcSetSelected\(', r'^const char\* DlcGetSelected\(', r'^static void Consider\(',
-        r'^bool DlcResolve\(', r'^bool DlcResolveNamed\(', r'^const char\* DlcPickSound\(',
+        r'^bool DlcResolve\(', r'^const DlcFx\* DlcFindNamedFx\(', r'^bool DlcResolveNamed\(', r'^const char\* DlcPickSound\(',
     ])
     runtime = '\n'.join(block(proxy, r'^(?:static )?(?:void|bool|int) '+name+r'\([^;]*?\) \{') for name in [
         'StartFeedbackOverlay', 'PumpFeedbackOverlaySequence', 'CiChannelOn', 'SiChannelOn', 'AssembleSiFx', 'HitFeedbackCi', 'HitFeedbackFf',
         'FeedbackStreakMax', 'FeedbackAdvanceStreak', 'HeadHitMediaEnabled', 'MatchSiHeadImpact', 'HitFeedbackSiHit', 'FeedbackSiKill', 'HitFeedbackOnKill',
     ])
     precache = (core / 'clientux/system/skeeto_catalog_precache.cpp').read_text(encoding='utf-8-sig')
-    for function in ('PtWarmEnqueue', 'PtWarmEnqueueFx', 'PtWarmEnqueueStyle'):
+    for function in ('PtWarmEnqueue', 'PtWarmEnqueueFx', 'PtWarmEnqueueCombatStyle',
+                     'PtWarmBuildSelected', 'PrecacheSelectedParticles'):
         runtime += '\n' + block(precache, r'^(?:static )?void ' + function + r'\(')
     with tempfile.TemporaryDirectory(prefix='skeeto-feedback-sources-') as directory:
         work = Path(directory)
@@ -312,7 +344,7 @@ static_assert(std::is_same_v<decltype(&HitFeedbackSiHit),
         exe = work / 'fixture.exe'
         compile_cpp([cpp], exe, flags=('/MT', *CPP17, '/W3', '/WX'), includes=[core])
         failed = []
-        for case in range(33):
+        for case in range(34):
             result = run_fixture(exe, case, timeout=10)
             print(f'case {case}: {"PASS" if result.returncode == 0 else "FAIL"}', flush=True)
             if result.returncode:

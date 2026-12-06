@@ -880,18 +880,19 @@ bool DlcResolve(const char* channel, const char* kindHint, bool headshot, bool m
 	return true;
 }
 
-bool DlcResolveNamed(const char* channel, const char* eventKey, DlcFx* out) {
-	*out = {};
-	if (!eventKey || !eventKey[0]) return false;
-	const DlcStyle* st = DlcFindStyle(DlcGetSelected(channel));
-	if (!st) return false;
+const DlcFx* DlcFindNamedFx(const DlcStyle* st, const char* eventKey) {
+	if (!st || !eventKey || !eventKey[0]) return nullptr;
 	for (int i = 0; i < st->namedCount; ++i) {
-		if (!_stricmp(st->named[i].key, eventKey) && st->named[i].fx.used) {
-			*out = st->named[i].fx;
-			return true;
-		}
+		if (!_stricmp(st->named[i].key, eventKey) && st->named[i].fx.used)
+			return &st->named[i].fx;
 	}
-	return false;
+	return nullptr;
+}
+
+bool DlcResolveNamed(const char* channel, const char* eventKey, DlcFx* out) {
+	const auto* fx = DlcFindNamedFx(DlcFindStyle(DlcGetSelected(channel)), eventKey);
+	*out = fx ? *fx : DlcFx{};
+	return fx != nullptr;
 }
 
 const char* DlcPickSound(const DlcFx* fx, char* out, size_t outN) {

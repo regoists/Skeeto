@@ -1,6 +1,7 @@
 #include "clientux/system/skeeto_catalog_precache.h"
 #include "clientux/system/skeeto_catalog_precache_externs.h"
-#include "clientux/combat/skeeto_hit_feedback.h"
+#include "clientux/combat/skeeto_hit_feedback_externs.h"
+#include "menu/shell/skeeto_menu_shell_externs.h"
 #include "settings/skeeto_hit_feedback_settings.h"
 #include "platform/skeeto_style.h"
 #include "platform/skeeto_workshop.h"
@@ -11,6 +12,8 @@
 #include <cstring>
 
 static constexpr int kPtWarmCap = 256;
+static char g_ptWarmName[kPtWarmCap][64]{};
+static int g_ptWarmCount = 0;
 
 static int ListenReadAirAccel() {
 	void* var = CvarFind("sv_airaccelerate");
@@ -31,7 +34,7 @@ const char* NormSoundSample(const char* relativePath) {
 }
 
 
-void PtWarmEnqueue(const char* name, bool /*worldSpace*/) {
+static void PtWarmEnqueue(const char* name) {
 	if (!name || !name[0] || g_ptWarmCount >= kPtWarmCap) return;
 	for (int i = 0; i < g_ptWarmCount; ++i) {
 		if (!_stricmp(g_ptWarmName[i], name))
@@ -45,14 +48,14 @@ void PtWarmEnqueue(const char* name, bool /*worldSpace*/) {
 static void PtWarmEnqueueFx(const DlcFx* fx) {
 	if (!fx || !fx->used) return;
 	if (fx->particle[0])
-		PtWarmEnqueue(fx->particle, fx->worldSpace);
+		PtWarmEnqueue(fx->particle);
 	for (int i = 0; i < fx->particleExtraCount; ++i) {
 		if (fx->particleExtra[i][0])
-			PtWarmEnqueue(fx->particleExtra[i], fx->worldSpace);
+			PtWarmEnqueue(fx->particleExtra[i]);
 	}
 }
 
-static void PtWarmEnqueueStyle(const DlcStyle* st) {
+static void PtWarmEnqueueCombatStyle(const DlcStyle* st) {
 	if (!st) return;
 	PtWarmEnqueueFx(&st->hit);
 	if (g_optHitHead) PtWarmEnqueueFx(&st->hitHead);
@@ -60,34 +63,43 @@ static void PtWarmEnqueueStyle(const DlcStyle* st) {
 	PtWarmEnqueueFx(&st->headshot);
 	PtWarmEnqueueFx(&st->melee);
 	PtWarmEnqueueFx(&st->grenade);
-	for (int i = 1; i <= 11; ++i) {
-		if (st->streakSlot[i])
-			PtWarmEnqueueFx(&st->streak[i]);
+	if (st->streakEnabled) {
+		for (int i = 1; i <= 11; ++i) {
+			if (st->streakSlot[i])
+				PtWarmEnqueueFx(&st->streak[i]);
+		}
 	}
-	for (int i = 0; i < st->namedCount; ++i)
-		PtWarmEnqueueFx(&st->named[i].fx);
 }
 
-void PtWarmBuildSelected() {
+static void PtWarmBuildSelected() {
 	g_ptWarmCount = 0;
-	static const char* kChannels[] = { "ci", "si", "ff", "fx" };
-	for (int i = 0; i < 4; ++i) {
-		const char* id = DlcGetSelected(kChannels[i]);
-		if (id && id[0] && _stricmp(id, "off"))
-			PtWarmEnqueueStyle(DlcFindStyle(id));
+	if (g_optIcon) {
+		// CI also supplies boss hits and SI visuals when SI visuals are inherited.
+		PtWarmEnqueueCombatStyle(DlcFindStyle(DlcGetSelected("ci")));
+		if (g_optSiVisual)
+			PtWarmEnqueueCombatStyle(DlcFindStyle(DlcGetSelected("si")));
+		if (g_optFf) {
+			// Friendly fire resolves only these two events, with no head/melee
+			// or streak count. Let the same resolver pick the configured media.
+			DlcFx fx{};
+			if (DlcResolve("ff", "hit", false, false, 0, &fx)) PtWarmEnqueueFx(&fx);
+			if (DlcResolve("ff", "kill", false, false, 0, &fx)) PtWarmEnqueueFx(&fx);
+		}
 	}
 
-	// These are the built-in fallbacks used by FireFX when the selected fx style
-	// does not override a named event. Only the enabled feature can emit them.
+	// FireFX is independent of the icon switch. An explicit named override
+	// replaces the built-in, including an override with no primary particle.
 	if (g_optKillFx) {
-		static const char* kKillFx[] = {
+		static const char* const kKillFx[] = {
 			"skeet", "melee_skeet", "headshot_skeet",
 			"crown", "perfect_crown", "melee_crown",
 			"crit_text", "level", "tongue_cut",
-			nullptr
 		};
-		for (int i = 0; kKillFx[i]; ++i)
-			PtWarmEnqueue(kKillFx[i], true);
+		const auto* style = DlcFindStyle(DlcGetSelected("fx"));
+		for (const char* key : kKillFx) {
+			if (const auto* fx = DlcFindNamedFx(style, key)) PtWarmEnqueueFx(fx);
+			else PtWarmEnqueue(key);
+		}
 	}
 }
 
@@ -102,22 +114,12 @@ void PrecacheSelectedParticles(const char* reason) {
 
 	PtWarmBuildSelected();
 
-	int done = 0;
-	int known = 0;
-	for (int i = 0; i < g_ptWarmCount; ++i) {
-		const char* name = g_ptWarmName[i];
-		if (!name[0]) continue;
-		// FindParticleSystem != usable this map. Necola still calls
-		// PrecacheParticleSystemOffset after a successful find; skipping it
-		// made combat Dispatch a no-op (queued=N precached=0 already-in-mgr=N).
-		if (g_findParticle && g_particleMgr && IsExec((void*)g_findParticle)
-			&& g_findParticle(g_particleMgr, name))
-			++known;
-		g_precache(name);
-		++done;
-	}
-	Log("particle precache (selected): reason=%s queued=%d precached=%d already-in-mgr=%d styles=%d",
-		reason ? reason : "?", g_ptWarmCount, done, known, DlcGetCatalog()->count);
+	// Definition lookup alone does not register the name in this map's
+	// particle string table. Always use the real engine precache here.
+	for (int i = 0; i < g_ptWarmCount; ++i)
+		g_precache(g_ptWarmName[i]);
+	Log("particle precache (selected): reason=%s precached=%d styles=%d",
+		reason ? reason : "?", g_ptWarmCount, DlcGetCatalog()->count);
 }
 
 // Shared with the main-menu Addons indicator. Game/Paint thread only; callers
@@ -245,8 +247,8 @@ void FeedbackCatalogPump() {
 
 	const bool need = !DlcEngineGlobTried() || (menu && DlcStyleLimitPending());
 	if (!need && !g_feedbackCatalogRecoveryRunning) {
-		if (sample && DlcSelectedStyleMissing())
-			DlcOpenSelectedStyleFiles();
+		if (sample && DlcSelectedStyleMissing() && DlcOpenSelectedStyleFiles() > 0 && ingameReady)
+			PrecacheSelectedParticles("catalog-selected-recovered");
 		g_feedbackCatalogRecoveryDone = true;
 		return;
 	}

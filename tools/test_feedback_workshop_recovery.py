@@ -9,7 +9,7 @@ from skeeto_core_paths import locate
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run_cases(style_path=None, cases=range(17)):
+def run_cases(style_path=None, cases=range(18)):
     core = ROOT / "src/skeeto/core"
     style = (style_path or locate("skeeto_style.cpp")).read_text(encoding="utf-8-sig")
     proxy = locate("skeeto_client_runtime.cpp").read_text(encoding="utf-8-sig")
@@ -74,6 +74,8 @@ static unsigned g_gamePathHash = 0, g_engineGlobAtPath = 0;
 static bool StyleIdTokenOk(const char* id){if(!id||!id[0])return false;for(int n=0;id[n];++n){if(n>=40)return false;unsigned char c=(unsigned char)id[n];if(!isalnum(c)&&c!='_'&&c!='-')return false;}return true;}
 static void HitFeedbackClearOnMapBoundary(){}
 static void SiHealthResetCombatCache(){}
+static void TeamHudResetSurvivorSetCache(){}
+static void TeamHudResetRuntimeState(){}
 static void GameEventsEnsureListeners(){}
 static void SktCvarFlushPins(bool){}
 static bool SkeetoFeaturesOn(){return features;}
@@ -229,6 +231,15 @@ int main(int argc,char** argv){
   // After the path settles again, no further enumeration.
   const int f1=firsts;for(int i=0;i<200;++i)Frame();
   assert(firsts==f1);return 0;
+ }
+ if(test==17){
+  mountState=0;files={Json("wanted")};Finish();
+  const int scans=firsts, warmed=precaches;
+  DlcSetSelected("ci","late");
+  Frame(500);assert(!DlcFindStyle("late")&&precaches==warmed);
+  files.push_back(Json("late")); // A direct open hits before GAME enumeration is rearmed.
+  Frame(500);assert(DlcFindStyle("late")&&precaches==warmed+1&&firsts==scans);
+  Frame(500);assert(precaches==warmed+1);return 0;
  }
  mountState=0;for(int i=0;i<4100;++i)files.push_back({"skeeto_bad.json","{}"});Finish();
  assert(reads==4096&&closes==1&&precaches==0);int r=reads;Frame(1000);assert(reads==r);

@@ -541,7 +541,11 @@ void CampaignOutlinePump() {
 	if (!wantProps && !wantWitch && !g_optLaserSightOutline) return;
 	const int highest = EntHighestIndex();
 	const int hi = highest < 2047 ? highest : 2047;
-	for (int n = 0; n < 128 && hi >= 33; ++n) {
+	// A small entity list can wrap before the 128-slot budget is spent.
+	// Rechecking the same index in this Paint cannot discover another entity.
+	const int count = hi < 33 ? 0 : hi - 33 + 1;
+	const int budget = count < 128 ? count : 128;
+	for (int n = 0; n < budget; ++n) {
 		if (g_campaignDiscoverCursor > hi) g_campaignDiscoverCursor = 33;
 		const int index = g_campaignDiscoverCursor++;
 		ClientClass* cc = EntClientClass(index);

@@ -12,12 +12,14 @@ static bool Inspect(int index,Candidate& out,bool mapFlags=true){
          options::EnabledId(unsigned(items::Label::Cola))||options::EnabledId(unsigned(items::Label::Gnome)));
     items::Label label=profile->label;
     if(label==items::Label::None&&!spawn&&!upgrade&&!displayItem&&!physics)return false;
-    void* e=Entity(index);scan_profile::Reader reader{e};
-    unsigned owner=~0u,weaponOwner=~0u,parent=~0u;int effects=32;short model=0;Vec p{};bool modelRead=false,parentRead=false;
-    if(spawn){int id=0;if(!reader.Read(*profile,scan_profile::WeaponId,"m_weaponID",id)){return false;}label=items::WeaponLabel(id);}
+    // Decide class-only eligibility before resolving the live render entity.
     if(upgrade&&!(options::EnabledId(unsigned(items::Label::Laser))||
                   options::EnabledId(unsigned(items::Label::ExplosiveAmmo))||
                   options::EnabledId(unsigned(items::Label::IncendiaryAmmo))))return false;
+    if(!spawn&&!upgrade&&!displayItem&&!physics&&!options::Enabled(label))return false;
+    void* e=Entity(index);scan_profile::Reader reader{e};
+    unsigned owner=~0u,weaponOwner=~0u,parent=~0u;int effects=32;short model=0;Vec p{};bool modelRead=false,parentRead=false;
+    if(spawn){int id=0;if(!reader.Read(*profile,scan_profile::WeaponId,"m_weaponID",id)){return false;}label=items::WeaponLabel(id);}
     if(physics){
         modelRead=reader.Read(*profile,scan_profile::Model,"m_nModelIndex",model);
         if(!modelRead||!items::ValidModel(model))return false;
@@ -25,7 +27,7 @@ static bool Inspect(int index,Candidate& out,bool mapFlags=true){
         label=items::PhysicsSupply(modelName);if(label==items::Label::None)return false;
     }
     if(displayItem){parentRead=reader.Read(*profile,scan_profile::Parent,"moveparent",parent);if(!parentRead)return false;label=MapDisplayLabel(e,cls,parent);if(label==items::Label::None)return false;}
-    if(!upgrade&&!options::Enabled(label)){return false;}
+    if(!upgrade&&(spawn||displayItem||physics)&&!options::Enabled(label))return false;
     if(!reader.Read(*profile,scan_profile::Owner,"m_hOwnerEntity",owner)||!reader.Read(*profile,scan_profile::Effects,"m_fEffects",effects)||
        (!modelRead&&!reader.Read(*profile,scan_profile::Model,"m_nModelIndex",model))){return false;}
     reader.Read(*profile,scan_profile::WeaponOwner,"m_hOwner",weaponOwner);

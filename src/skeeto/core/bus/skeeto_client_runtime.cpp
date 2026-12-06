@@ -285,7 +285,6 @@ void MenuShellLanguagePublish();
 using CreateInterfaceFn = void* (*)(const char*, int*);
 using DispatchParticleFn = void(__cdecl*)(const char*, float*, float*, int, int, int);
 using PrecacheParticleFn = int(__cdecl*)(const char*);
-using FindParticleFn = int(__thiscall*)(void*, const char*);
 using ParticleManifestFn = void(__cdecl*)(void*);
 using ParticleManifestFileFn = void(__cdecl*)(void*, const char*);
 using AddListenerFn = bool(__thiscall*)(void*, void*, const char*, bool);
@@ -320,8 +319,6 @@ static std::atomic<int> g_crashBc{kBcIdle};
 void CrashMark(int bc) { g_crashBc.store(bc, std::memory_order_relaxed); }
 DispatchParticleFn g_dispatch = nullptr;
 PrecacheParticleFn g_precache = nullptr;
-FindParticleFn g_findParticle = nullptr;
-void* g_particleMgr = nullptr;
 // Optional extension of the engine particle manifest. The detour is
 // deliberately absent unless it was enabled before process startup.
 static ParticleManifestFn g_origSkeetoParticleManifest = nullptr;
@@ -396,12 +393,6 @@ DWORD g_lastLocalUidRefreshAt = 0;
 std::atomic<DWORD> g_meleeAttackUntil{0};
 std::atomic<DWORD> g_lastLocalGunImpactAt{0};
 // g_feedbackStreakWindowSec -> skeeto_hit_feedback_settings.*
-
-// Particle names needed by the currently selected feedback styles. Rebuilt at
-// map load; never preload the entire DIY catalog merely because it was found.
-static constexpr int kPtWarmCap = 256;
-char g_ptWarmName[kPtWarmCap][64]{};
-int g_ptWarmCount = 0;
 
 bool g_reachAnimSuppress = false;
 DWORD g_reachAnimHoldUntil = 0;
@@ -2787,8 +2778,6 @@ void __fastcall Hooked_LevelInitPreEntity(void* ecx, void* edx, const char* mapN
 	WorldTankPredictClear();
 	HazHudClearZones();
 	HudHideInvalidate();
-	TeamHudResetSurvivorSetCache();
-	TeamHudResetRuntimeState();
 	TeamHudMatFlush();
 	RoundTimerOnStart();
 	FinaleRescueHudClear();
@@ -2900,7 +2889,7 @@ void PaintCacheLocalPawn() {
 	g_paintLoading.store(loading, std::memory_order_relaxed);
 	g_paintInGame.store(ingame && !loading, std::memory_order_relaxed);
 	LoadChatTimePump(loading, ingame, connected);
-	if (!ingame) {
+	if (!ingame || loading) {
 		g_dbgLocalEnt.store(0, std::memory_order_relaxed);
 		g_dbgLifeState.store(-1, std::memory_order_relaxed);
 		g_dbgLocalTeam.store(-1, std::memory_order_relaxed);
@@ -2927,17 +2916,37 @@ void PaintCacheLocalPawn() {
 	g_dbgIncap.store(incap, std::memory_order_relaxed);
 }
 
+// Paint owns feature teardown. A loading frame can report disconnected; do
+// not consume the connection edge or cancel a pending map entry on that frame.
+static void PumpClientWorldExit(bool connected, bool playable, bool loading) {
+	static bool hadConnection = false;
+	static bool hadPlayableWorld = false;
+	const bool disconnected = hadConnection && !connected && !loading && !playable;
+	const bool leavingWorld = hadPlayableWorld && !playable;
+	if (connected || playable) hadConnection = true;
+	hadPlayableWorld = playable;
+	if (disconnected) {
+		hadConnection = false;
+		g_mapEnterGameThreadResetPending.store(false, std::memory_order_release);
+		g_mapEnterCvarReapplyPending.store(false, std::memory_order_release);
+		g_levelInitResetRequestedAt.store(0, std::memory_order_relaxed);
+		DamageKillHudOnDisconnect();
+	}
+	if (leavingWorld || disconnected) {
+		HitFeedbackClearOnMapBoundary();
+		TeamHudResetSurvivorSetCache();
+		TeamHudResetRuntimeState();
+	}
+}
+
 void PumpGameThreadMapEnterReset() {
-	const bool resetPending = g_mapEnterGameThreadResetPending.load(std::memory_order_acquire);
-	const bool cvarPending = g_mapEnterCvarReapplyPending.load(std::memory_order_acquire);
-	if (!resetPending && !cvarPending)
+	if (!g_mapEnterGameThreadResetPending.load(std::memory_order_acquire))
 		return;
 	if (!g_paintInGame.load(std::memory_order_relaxed)
 		|| g_paintLoading.load(std::memory_order_relaxed)) {
 		return;
 	}
-	if (resetPending
-		&& g_mapEnterGameThreadResetPending.exchange(false, std::memory_order_acq_rel)) {
+	if (g_mapEnterGameThreadResetPending.exchange(false, std::memory_order_acq_rel)) {
 		// This Paint consumes pending before FeedbackCatalogPump can see it.
 		// Cancel unfinished work even when no loading Paint preceded this map.
 		if (g_feedbackCatalogRecoveryRunning) DlcCatalogRecoveryCancel();
@@ -2946,6 +2955,8 @@ void PumpGameThreadMapEnterReset() {
 		g_feedbackCatalogMountState = -1;
 		HitFeedbackClearOnMapBoundary();
 		SiHealthResetCombatCache();
+		TeamHudResetSurvivorSetCache();
+		TeamHudResetRuntimeState();
 		// Receiving round_start proves that this listener pod survived the map
 		// boundary. Avoid removing and re-adding the whole event set on the same
 		// Paint that releases HUDs; only repair a genuinely missing/stale binding.
@@ -2954,10 +2965,6 @@ void PumpGameThreadMapEnterReset() {
 		HudPostMissionQuietClear("map-enter-paint");
 		Log("map enter: feedback/listener reset on first ready Paint");
 	}
-	// Cvar/cfg apply can stay pending after the HUD reset. Early view makes
-	// the first visible Paint happen while the team is still frozen.
-	ClientUxApplyMapStableCvars();
-	SktCvarFlushPins(false);
 }
 
 void PumpBoundaryOverlayClear() {
@@ -3256,6 +3263,12 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	}
 	CrashMark(kBcPaint);
 	PaintCacheLocalPawn();
+	const bool playableWorld = g_paintInGame.load(std::memory_order_relaxed);
+	PumpClientWorldExit(g_paintConnected.load(std::memory_order_relaxed), playableWorld,
+		g_paintLoading.load(std::memory_order_relaxed));
+	// Retire the old generation before any module samples the new world.
+	PumpGameThreadMapEnterReset();
+	PumpBoundaryOverlayClear();
 	CampaignOutlinePump(); // Native state owner: also release on UI-only/loading Paint.
 	InteractScanPump();
 	SupplyScanPump(); // Same thread. Off and idle are O(1); outlines share the campaign owner.
@@ -3272,8 +3285,12 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	LastMusicPaintPump(); // Driver-only: bounded roster sampling, no HUD or sound hook.
 	const bool gameUiVisibleNow = EngGameUiVisible();
 	g_paintGameUiVisible.store(gameUiVisibleNow, std::memory_order_relaxed);
-	PumpBoundaryOverlayClear();
-	PumpGameThreadMapEnterReset();
+	// Leave cfg restoration after the load pump. Early view can show the
+	// first Paint before the game actually releases the team.
+	if (playableWorld && g_mapEnterCvarReapplyPending.load(std::memory_order_acquire)) {
+		ClientUxApplyMapStableCvars();
+		SktCvarFlushPins(false);
+	}
 	HitFeedbackPauseSamplingEdgePump();
 	// Navigation owns no hook or timer; its closed path is one settings check.
 	skeeto_nav::SetProgressEnabled(g_optRouteProgressHud && SkeetoFeaturesOn());
@@ -3368,7 +3385,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 			HudMenuPage(kMenuPageOverlayReload), HudMenuPage(kMenuPageOverlayFireGate));
 	}
 	HudRefreshResolutionScale();
-	if (!g_optPauseSampling) SiHealthSampleMeleeWindow();
+	if (playableWorld && !g_optPauseSampling) SiHealthSampleMeleeWindow();
 	RefreshLocalUserId();
 	// Same game-thread Surface path as the menu. Do NOT hook PaintTraverseEx
 	// (that VMT slot crashed on MinGW before the first paint log flushed).
@@ -3383,7 +3400,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	if (!g_hudPostMissionQuiet && !gameUiVisible && HudAnyCustomPaintWanted()) {
 		g_hudMatCreatesThisPaint = 0;
 		g_hudMatTouchedThisPaint = false;
-		if (!g_optPauseSampling && TeamHudEntityPaintWanted())
+		if (playableWorld && !g_optPauseSampling && TeamHudEntityPaintWanted())
 			TeamHudGather();
 		// Keep module isolation explicit in the shared Paint block. Each module
 		// still owns its defensive checks; these outer gates avoid invoking every
@@ -3554,7 +3571,8 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	MenuPaintEngine();
 	GameEventsSyncListenDamage();
 	// After HUD paint: FSN (and L4N's datacache walk) has already returned this frame.
-	if (!g_hudPostMissionQuiet) {
+	if (playableWorld && !g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)
+		&& !g_hudPostMissionQuiet) {
 		// Paused: the pump itself drops queued work and lets a live overlay expire.
 		HitFeedbackPaintPump();
 		if (!g_optPauseSampling) {
@@ -6306,27 +6324,6 @@ static DWORD WINAPI MainThread(LPVOID) {
 			Log("ERROR: PrecacheParticleSystem not found");
 		}
 
-		uintptr_t findPs = FindPat("client.dll",
-			"55 8B EC 51 53 8B 5D 08 56 8B B1 8C");
-		if (findPs && IsExec((void*)findPs)) {
-			g_findParticle = (FindParticleFn)findPs;
-			Log("FindParticleSystem=%p", (void*)findPs);
-		} else {
-			Log("WARN: FindParticleSystem not found");
-		}
-
-		// mov ecx, [CParticleSystemMgr]; from Necola Offsets.cpp
-		uintptr_t mgrRef = FindPat("client.dll", "0C 8B 0D ?? ?? ?? ?? 52 50 E8");
-		if (mgrRef) {
-			uint32_t absPtr = *(uint32_t*)(mgrRef + 3);
-			if (absPtr) {
-				g_particleMgr = *(void**)absPtr;
-				Log("ParticleSystemMgr=%p (via %p)", g_particleMgr, (void*)(uintptr_t)absPtr);
-			}
-		} else {
-			Log("WARN: ParticleSystemMgr pointer not found");
-		}
-
 		SkeetoResolveNetvars();
 		WeaponCapacityResolve();
 		Log("m_fFlags=%d m_vecOrigin=%d m_vecOriginCommon=%d m_iTeamNum=%d m_iHealth=%d m_lifeState=%d m_vecViewOffset=%d m_isIncapacitated=%d m_iObserverMode=%d owner=%d wepOwner=%d wepId=%d modelIdx=%d",
@@ -6417,6 +6414,8 @@ static DWORD WINAPI MainThread(LPVOID) {
 					// startup path; there is no concurrent Paint/event-manager mutation.
 					HitFeedbackClearOnMapBoundary();
 					SiHealthResetCombatCache();
+					TeamHudResetSurvivorSetCache();
+					TeamHudResetRuntimeState();
 					GameEventsEnsureListeners();
 				}
 				g_spawnQuietUntil.store(GetTickCount() + 3000, std::memory_order_relaxed);
@@ -6436,7 +6435,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 				XhairHideNow();
 			}
 			if (!connected && wasConnected) {
-				DamageKillHudOnDisconnect();
+				if (!paintOwns) DamageKillHudOnDisconnect();
 				DamageKillHudCounterWorker(true);
 				if (g_elimPersistActive.load(std::memory_order_acquire)) {
 					ElimPersistSaveWorker();

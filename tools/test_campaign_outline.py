@@ -54,7 +54,7 @@ def main():
     assert 'CampaignOutlineClear(!loading)' in source
     assert 'InteractScanClear(restore)' in source
     assert 'kCampaignCarCap = 24, kCampaignWitchCap = 8, kCampaignTankCap = 8' in source
-    assert 'n < 128 && hi >= 33' in source
+    assert 'n < budget' in source
     assert 'inline constexpr CampaignOutlineMenuItem kCampaignOutlineMenuItems[]' in menu
     assert 'g_campaignMapEpoch.fetch_add' in runtime
     ownership = source.split('// Campaign outline ownership begin', 1)[1].split('// Campaign outline ownership end', 1)[0]
@@ -97,8 +97,23 @@ static void require(bool b,const char* msg) { if(!b) {puts(msg);exit(1);} }
     mode_gate = next(line for line in function(source, 'void CampaignOutlinePump() {').splitlines()
                      if 'const bool campaign =' in line)
     fixture += 'static bool CampaignModeAllowed(const char* mode) {\n' + mode_gate + '\nreturn campaign;\n}\n'
+    pump = function(source, 'void CampaignOutlinePump() {')
+    discovery = pump[pump.index('\tconst int highest = EntHighestIndex();'):
+                     pump.index('\t\tClientClass* cc = EntClientClass(index);')]
+    fixture += ('static int scanned[2048], scannedCount, g_campaignDiscoverCursor, high;\n'
+                'static int EntHighestIndex(){return high;}\n'
+                'static void Discover(){scannedCount=0;\n' + discovery +
+                'scanned[scannedCount++]=index;}}\n')
     fixture += slot_type + '\n' + ownership + alive + props + laser + r'''
 int main() {
+ high=32;g_campaignDiscoverCursor=33;Discover();
+ require(!scannedCount,"no discovery when there are no non-player slots");
+ high=37;g_campaignDiscoverCursor=36;Discover();
+ require(scannedCount==5 && scanned[0]==36 && scanned[1]==37 && scanned[2]==33
+     && scanned[3]==34 && scanned[4]==35,"tiny lists wrap once without rechecking indices");
+ high=2048;g_campaignDiscoverCursor=2047;Discover();
+ require(scannedCount==128 && scanned[0]==2047 && scanned[1]==33 && scanned[127]==159,
+     "large lists retain the 128-slot budget and index ceiling");
  require(CampaignModeAllowed("realism")&&CampaignModeAllowed("REALISM"),"Realism allows all three campaign outlines");
  require(CampaignModeAllowed("coop")&&CampaignModeAllowed("COOP"),"coop campaign remains allowed");
  const char* blockedModes[]={nullptr,"","versus","mutation12","survival","scavenge","mutation1"};
