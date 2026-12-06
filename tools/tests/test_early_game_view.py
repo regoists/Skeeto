@@ -17,7 +17,7 @@ static HMODULE WINAPI FixtureModule(const char* name) {
 }
 #define VirtualProtect FixtureProtect
 #define GetModuleHandleA FixtureModule
-#include "shared/skeeto_fast_load.h"
+#include "clientux/loading/skeeto_fast_load.h"
 #undef GetModuleHandleA
 #undef VirtualProtect
 #include <cstdio>

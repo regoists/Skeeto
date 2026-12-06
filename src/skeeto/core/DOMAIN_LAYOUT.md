@@ -13,9 +13,10 @@ This is the directory map for `src/skeeto/core/`. For specific owners and entry 
 | `clientux/` | Client-side features; subdomains below own their behavior and runtime state. |
 | `clientux/combat/` | Damage events and feedback (including its asset catalog and selection), damage numbers, special-infected health, and throw feedback. |
 | `clientux/listen/` | Listen-server runtime and director features. |
+| `clientux/loading/` | Fast Load controllers, experiments, game-thread pump and load timing. Menu and settings use their owner-facing interfaces. |
 | `clientux/music/` | Gameplay music policy, including saferoom and last-survivor triggers and presentation. |
 | `clientux/scan/` | Client-side entity discovery and world outlines. |
-| `clientux/system/` | Existing client runtime, including loading, audio, event wiring, and gameplay options. Do not treat it as the default home for unrelated new features. |
+| `clientux/system/` | Legacy client runtime, including audio, event wiring, and gameplay options. Do not treat it as the default home for unrelated new features. |
 | `hud/` | In-game presentation and its display-specific state. |
 | `hud/ammo/` | Ammo/map HUD settings consumers and the separate overlay window and renderer. |
 | `hud/satellite/` | HUD host and small HUDs, including elimination counters and persistence, clock, NetGraph, and Cache Offload HUD. |
@@ -48,4 +49,4 @@ New features may need a new domain or a different boundary. Keep code with the m
 
 - Host/command adapters may include their matching bridge. A feature implementation TU may include its own bridge when it defines the declarations.
 - Business code must not import another domain's bridge. Use the owning module's narrow public header. A colocated transitional bridge may forward to that header with one `#include`; do not add broad extern lists for new features.
-- Run `python tools/check_core_dependencies.py --check` to enforce Core-relative paths and the bridge rule. Its dependency report scans literal includes, not every preprocessor configuration.
+- Run `python tools/check_core_dependencies.py --check` to enforce Core-relative paths, the bridge rule, Shared/Platform dependency direction, and unconditional literal include cycles. Conditional cycle candidates are advisory.

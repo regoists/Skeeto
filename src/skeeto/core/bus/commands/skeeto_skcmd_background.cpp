@@ -11,7 +11,7 @@
 inline int SkCmdArgC(const int* cmd) { return CmdArgC(cmd); }
 inline const char* SkCmdArg(const int* cmd, int i) { return CmdArg(cmd, i); }
 
-#include "shared/skeeto_fast_load.h"
+#include "clientux/loading/skeeto_fast_load.h"
 void FastLoadGamePump();
 
 void SkCmd_FastLoad(int* cmd) {

@@ -13,7 +13,7 @@ edge=begin+source.split(begin,1)[1].split("void FastLoadGamePump()",1)[0]
 
 native.FIXTURE = r'''
 #define NOMINMAX
-#include "shared/skeeto_fast_load.h"
+#include "clientux/loading/skeeto_fast_load.h"
 #include <cstdio>
 #include <cstdlib>
 #pragma comment(lib,"psapi.lib")

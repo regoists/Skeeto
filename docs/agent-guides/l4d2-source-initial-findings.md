@@ -23,7 +23,7 @@ Reviewed on 2026-12-06. Reference: `c6e36f88f0ce10ee115451060d56d3efe0b46c82`. S
 ## 3. Stutters and crashes: isolate the lifecycle phase first
 
 - **Snapshot:** `src/game/client/cdll_client_int.cpp:2227/2305/2346` separates pre-entity initialization, post-entity initialization, and shutdown. `src/datacache/mdlcache.cpp:3016/3043/3084` contains the pending-load completion and map-load boundary methods. `FinishPendingLoads` checks for the main thread. `src/materialsystem/cmaterialsystem.cpp:2722/2741` provides two material eviction entry points.
-- **Skeeto:** Start at `src/skeeto/core/clientux/system/skeeto_fastload_game_pump.cpp` for the Fast Load game-pump path. The snapshot helps locate measurement points; it does not diagnose prior crashes or establish an engine API as safe to use from a worker.
+- **Skeeto:** Start at `src/skeeto/core/clientux/loading/skeeto_fastload_game_pump.cpp` for the Fast Load game-pump path. The snapshot helps locate measurement points; it does not diagnose prior crashes or establish an engine API as safe to use from a worker.
 - **Verify:** Compare Fast Load on and off on the same map and configuration, separating transitions from active play. For crashes record the current DLL identity, thread, and stack. For frame spikes record timing and lifecycle phase.
 
 ## 4. Supply radar: a map laser upgrade need not be a visible pickup entity

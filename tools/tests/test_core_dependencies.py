@@ -2,8 +2,13 @@
 import _fixture_paths
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from contextlib import redirect_stdout
+from io import StringIO
+from unittest.mock import patch
+import sys
 
-from check_core_dependencies import collect
+import check_core_dependencies as audit
+from check_core_dependencies import collect, cycle_examples, ownership_violations
 
 
 def main():
@@ -27,7 +32,8 @@ def main():
         for name, include in cases.items():
             (source / name).write_text(f'#include "{include}"\n', encoding="utf-8")
 
-        edges, bridges, noncanonical = collect(root)
+        edges, bridges, noncanonical, unrestricted = collect(root)
+        assert unrestricted == edges
         bridge_cases = ("canonical.cpp", "relative.cpp", "rooted_dotdot.cpp", "windows.cpp")
         assert set(bridges) == {(f"view/{name}", bridge) for name in bridge_cases}
         assert all(edges[f"view/{name}"] == {bridge} for name in bridge_cases)
@@ -37,7 +43,50 @@ def main():
             *((f"view/{name}", cases[name], bridge) for name in bridge_cases[1:]),
             ("view/local.cpp", "owner.h", "view/owner.h"),
         }
-    print("Core include paths and cross-domain bridge regression passed")
+
+    with TemporaryDirectory(prefix="skeeto-core-boundaries-") as temp:
+        root = Path(temp)
+        cases = {
+            "shared/quiet.h": "#pragma once\n",
+            "shared/bad.h": '#include "menu/page.h"\n',
+            "shared/skeeto_survivor_glow_palette.h": '#include "hud/satellite/skeeto_hud.h"\n',
+            "hud/satellite/skeeto_hud.h": "#pragma once\n",
+            "platform/bad.cpp": '#include "menu/page.h"\n',
+            "platform/ok.cpp": '#include "shared/quiet.h"\n',
+            "menu/page.h": '#include "shared/quiet.h"\n',
+            "menu/loop_a.h": '#include "menu/loop_b.h"\n',
+            "menu/loop_b.h": '#include "menu/loop_a.h"\n',
+            "menu/maybe_a.h": '#if FLAG\n#include "menu/maybe_b.h"\n#endif\n',
+            "menu/maybe_b.h": '#include "menu/maybe_a.h"\n',
+            "menu/comments.cpp": (
+                '/*\n#include "menu/page.h"\n*/\n'
+                'const auto text = R"note(\n#include "menu/page.h"\n)note";\n'
+                '// #include "menu/page.h"\n'
+            ),
+        }
+        for name, source in cases.items():
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(source, encoding="utf-8")
+        edges, _, _, unconditional = collect(root)
+        assert not edges["menu/comments.cpp"]
+        assert ownership_violations(edges) == [
+            ("platform/bad.cpp", "menu/page.h"), ("shared/bad.h", "menu/page.h"),
+        ]
+        assert cycle_examples(unconditional) == [
+            ["menu/loop_a.h", "menu/loop_b.h", "menu/loop_a.h"],
+        ]
+        assert len(cycle_examples(edges)) == 2
+        with patch.object(audit, "CORE", root), patch.object(sys, "argv", ["audit", "--check"]):
+            with redirect_stdout(StringIO()) as blocked:
+                assert audit.main() == 1
+            assert "Forbidden Core ownership edge" in blocked.getvalue()
+            assert "Unconditional literal include cycle" in blocked.getvalue()
+            for name in ("platform/bad.cpp", "shared/bad.h", "menu/loop_a.h", "menu/loop_b.h"):
+                (root / name).unlink()
+            with redirect_stdout(StringIO()):
+                assert audit.main() == 0  # the conditional candidate is still present
+    print("Core include paths, ownership edges and unconditional cycles passed")
 
 
 if __name__ == "__main__":

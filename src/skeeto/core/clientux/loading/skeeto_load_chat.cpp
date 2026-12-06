@@ -1,4 +1,4 @@
-#include "clientux/system/skeeto_load_chat.h"
+#include "clientux/loading/skeeto_load_chat.h"
 
 #include "settings/skeeto_fast_load_settings.h"
 #include "bus/skeeto_host.h"

@@ -7,13 +7,13 @@
 #include "bus/helpers/skeeto_memread.h"
 #include <psapi.h>
 #include <intrin.h>
-#include "shared/skeeto_staticprop_groups.h"
-#include "shared/skeeto_vpk_experiments.h"
-#include "shared/skeeto_texture_warmup.h"
+#include "clientux/loading/skeeto_staticprop_groups.h"
+#include "clientux/loading/skeeto_fastload_game_pump.h"
+#include "clientux/loading/skeeto_vpk_experiments.h"
+#include "clientux/loading/skeeto_texture_warmup.h"
 
 namespace skload {
 
-enum class Status { Off, Ready, Unsupported, Conflict, PatchFailed };
 // Local server level/option edges, on the established game/Paint thread only.
 // The retail transition scheduler reads this numeric ConVar once. No resource
 // loading, global timescale, per-frame native polling or remote server writes.

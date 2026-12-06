@@ -9,7 +9,7 @@
 #endif
 #include <atomic>
 
-#include "shared/skeeto_fast_load.h"
+#include "clientux/loading/skeeto_fastload_game_pump.h"
 
 enum class FastLoadMenuAction { Toggle, Report, Reset, OpenExperiments };
 struct FastLoadMenuItem {
@@ -88,7 +88,6 @@ bool FastLoadMenuAttachFailed();
 
 extern std::atomic_bool g_fastLoadReport;
 extern std::atomic_bool g_fastLoadReset;
-extern std::atomic_bool g_fastLoadLocalLevel;
 
 template <class Line, class Rule, class Footer, class PageNav, class OnOff, class Col>
 void FastLoadMenuPaint(Line line, Rule rule, Footer footerNav, PageNav pageNav,
@@ -110,7 +109,7 @@ for(int digit=1;digit<=kMenuItemsPerPage;++digit) {
 	if(item.action==FastLoadMenuAction::Toggle) {
 		swprintf_s(buf,192,UiText(item.label,item.chinese),onoff(*item.value));
 		const bool transitionLive = item.label == UiId::FastLoadLocalTransition
-			&& (skload::g_localTransitionWait.owned || skload::g_localTransitionWait.status == skload::Status::Ready);
+			&& FastLoadLocalTransitionActive();
 		const bool showFailed = attachFailed && *item.value && item.label != UiId::FastLoadChatTime && !transitionLive;
 		line(y, showFailed ? RGB(255, 56, 56) : col(*item.value), buf);
 	} else line(y,cText,UiText(item.label,item.chinese));

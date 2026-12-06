@@ -4,6 +4,7 @@ No VGUI/input rendering is reproduced here; runtime UI remains separate.
 import _fixture_paths
 import test_fast_load as native
 from skeeto_core_paths import locate
+from test_support.harness import block
 
 source = locate("skeeto_fastload_menu.h").read_text(encoding="utf-8-sig")
 draw = source[source.index("void FastLoadMenuPaint("):]
@@ -23,6 +24,12 @@ start = keys.index('static void MenuProcessKeyImpl(int digit) {')
 end = keys.index('if (FastLoadMenuKey(digit)) return;', start) + len('if (FastLoadMenuKey(digit)) return;')
 menu = locate("skeeto_fastload_menu.cpp").read_text(encoding="utf-8-sig")
 key = menu[menu.index("bool FastLoadMenuKey("):] + keys[start:end] + '\n}'
+owner = locate("skeeto_fastload_game_pump.cpp").read_text(encoding="utf-8-sig")
+status = "\n".join(block(owner, r"^(?:skload::Status|bool) " + name + r"\(") for name in (
+    "FastLoadAttachStatus", "FastLoadDisplayStatus", "FastLoadLocalTransitionActive",
+))
+assert "skeeto_fast_load.h" not in source + menu
+assert "FastLoadLocalTransitionActive()" in draw
 chat = locate("skeeto_load_chat.cpp").read_text(encoding="utf-8-sig")
 chat_pump = chat[chat.index("void LoadChatTimePump("):]
 
@@ -30,7 +37,7 @@ chat_pump = chat[chat.index("void LoadChatTimePump("):]
 native.FIXTURE = r'''
 #define NOMINMAX
 #define _CRT_SECURE_NO_WARNINGS
-#include "shared/skeeto_fast_load.h"
+#include "clientux/loading/skeeto_fast_load.h"
 #include "shared/skeeto_ui_text.cpp"
 #include "menu/shell/skeeto_menu_pages.h"
 #include <cstdio>
@@ -39,7 +46,7 @@ native.FIXTURE = r'''
 #include <initializer_list>
 #include "settings/skeeto_settings_registry.cpp"
 #include "settings/skeeto_fast_load_settings.cpp"
-static std::atomic_bool g_fastLoadReport{false},g_fastLoadReset{false};
+static std::atomic_bool g_fastLoadReport{false},g_fastLoadReset{false},g_fastLoadLocalLevel{false};
 static bool g_menuVisible=true;
 static int g_menuPage=kMenuPageFastLoad,g_menuSub=0;
 static unsigned saves=0,sounds=0;
@@ -51,7 +58,7 @@ static void MenuDiscoveryKey(int){}
 static void require(bool ok,const char* why) {
     if(!ok){std::fprintf(stderr,"FAIL %s\n",why);std::exit(1);}
 }
-''' + table + key + r'''
+''' + table + key + status + r'''
 static std::atomic_bool g_run{true};
 static DWORD chatTick=0, chatMs=0;
 static int chatAttempts=0;
@@ -95,7 +102,30 @@ static void CheckChatTiming(){
 static unsigned mode(){const bool async=g_fastLoadSettings.asyncMesh||g_fastLoadSettings.asyncCollide||g_fastLoadSettings.asyncAnims;
     return skload::ConfiguredMode(g_fastLoadSettings.enabled,g_fastLoadSettings.pathReuse,
     g_fastLoadSettings.vpkSkip,async,g_fastLoadSettings.wait,g_fastLoadSettings.localReady,g_fastLoadSettings.earlyView,g_fastLoadSettings.diag,(g_fastLoadSettings.lessModelData?1u:0u)|(g_fastLoadSettings.lessTouch?2u:0u)|(g_fastLoadSettings.lessPreload?4u:0u)|(g_fastLoadSettings.lessTextureWarmup?8u:0u),(g_fastLoadSettings.mapPacks?1u:0u)|(g_fastLoadSettings.fileFilter?2u:0u));}
+static void CheckMenuStatus(){
+    using skload::Status;
+    SkeetoSettingsResetAll();
+    skload::g_status=Status::Off;
+    skload::g_localTransitionWait.status=Status::Ready;
+    require(FastLoadAttachStatus()==Status::Off && FastLoadDisplayStatus()==Status::Off,
+        "disabled master ignores transition status");
+    g_fastLoadSettings.enabled=g_fastLoadSettings.localTransition=true;
+    require(FastLoadDisplayStatus()==Status::Off,"transition status requires a local level");
+    g_fastLoadLocalLevel=true;
+    require(FastLoadDisplayStatus()==Status::Ready && FastLoadLocalTransitionActive(),
+        "local transition may be ready independently of attach");
+    skload::g_status=Status::Conflict;
+    skload::g_localTransitionWait.status=Status::PatchFailed;
+    require(FastLoadAttachStatus()==Status::Conflict && FastLoadDisplayStatus()==Status::Conflict
+        && !FastLoadLocalTransitionActive(),"attach failure remains primary");
+    skload::g_localTransitionWait.owned=true;
+    require(FastLoadLocalTransitionActive(),"owned transition remains active on a failed restore");
+    skload::g_status=Status::Off;
+    skload::g_localTransitionWait={};
+    g_fastLoadLocalLevel=false;
+}
 int main(){
+    CheckMenuStatus();
     SkeetoSettingsResetAll();
     require(!mode() && g_fastLoadSettings.asyncMesh && g_fastLoadSettings.asyncCollide
         && !g_fastLoadSettings.asyncAnims && g_fastLoadSettings.chatTime, "published defaults");

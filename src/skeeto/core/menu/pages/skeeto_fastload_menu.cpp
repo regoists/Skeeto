@@ -1,11 +1,10 @@
 #include "menu/pages/skeeto_fastload_menu.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
-#include "shared/skeeto_fast_load.h"
 
 bool FastLoadMenuAttachFailed() {
 	if (!g_fastLoadSettings.enabled) return false;
-	switch (skload::g_status) {
+	switch (FastLoadAttachStatus()) {
 	case skload::Status::Unsupported:
 	case skload::Status::Conflict:
 	case skload::Status::PatchFailed:
@@ -16,10 +15,7 @@ bool FastLoadMenuAttachFailed() {
 }
 
 const wchar_t* FastLoadMenuStatusText() {
-	const auto status = skload::g_status == skload::Status::Off && g_fastLoadSettings.enabled
-		&& g_fastLoadSettings.localTransition && g_fastLoadLocalLevel.load(std::memory_order_relaxed)
-		? skload::g_localTransitionWait.status : skload::g_status;
-	switch (status) {
+	switch (FastLoadDisplayStatus()) {
 	case skload::Status::Ready: return UiText(UiId::FastLoadReady, L"已接入，详细统计见控制台");
 	case skload::Status::Unsupported: return UiText(UiId::FastLoadUnsupported, L"游戏调用点不匹配，未接入");
 	case skload::Status::Conflict: return UiText(UiId::FastLoadConflict, L"调用点被其他模块改动，已停用");

@@ -18,7 +18,7 @@ Use this guide for a scoped extraction, not a new repository-wide migration. Fol
 
 ## Include audit and verification
 
-Run `python tools/check_core_dependencies.py` for cross-domain file-edge counts and examples of literal include cycles. This is a lexical graph, not compiler dependency data: it does not resolve macros or evaluate conditions. Domain-level mutual edges alone are not C++ include cycles. `--check` enforces Core-relative include paths and rejects direct cross-domain business imports of `*_bus_externs.h`; it does not gate on counts.
+Run `python tools/check_core_dependencies.py` for cross-domain file-edge counts and examples of literal include cycles. This is a lexical graph, not compiler dependency data: it does not resolve macros or evaluate conditions. Domain-level mutual edges alone are not C++ include cycles. `--check` enforces Core-relative include paths and rejects direct cross-domain business imports of `*_bus_externs.h`. It also rejects new reverse imports into Shared and Platform (one exact legacy Shared-to-HUD edge remains) and cycles made only of unconditionally spelled includes. Conditional cycles and domain edge counts are reports, not a compiler dependency or ownership proof.
 
 Use `python tools/verify_refactor.py --list` to find targeted checks. `--profile feedback` and `--profile hud` run the appropriate groups without changing the default or historical matrices. `--profile windows-ci` runs the broader offline suite after an x86 build, including payload hashes. The hosted workflow builds an isolated checkout without Steam, a game directory, or the L4D2 reference. It neither deploys nor publishes. Live acceptance remains separate.
 

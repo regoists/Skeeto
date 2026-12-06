@@ -58,6 +58,7 @@ CURRENT_CHECKS = tuple(CHECKS)
 CHECKS.update({
     "dependencies": ("check_core_dependencies.py", "--check"),
     "dependency-paths": ("test_core_dependencies.py",),
+    "fast-load-menu": ("test_fast_load_menu.py",),
     "feedback-dispatch": ("test_feedback_dispatch.py",),
     "feedback-sources": ("test_feedback_sources.py",),
     "cf-feedback": ("test_cf_feedback.py",),
@@ -80,7 +81,7 @@ PROFILES = {
                  "cf-feedback", "throw-voice", "crosshair", "damage-routing"),
     "hud": ("menu", "custom-hud-menu", "hud-settings", "tab-avatar", "world-lifecycle", "team-hud-icons"),
     "windows-ci": CURRENT_CHECKS + (
-        "dependencies", "dependency-paths", "feedback-dispatch", "feedback-sources", "cf-feedback",
+        "dependencies", "dependency-paths", "fast-load-menu", "feedback-dispatch", "feedback-sources", "cf-feedback",
         "throw-voice", "tab-avatar", "custom-hud-menu", "world-lifecycle", "test-mutations",
         "feature-owner-settings", "elim-checkpoint", "damage-routing",
         "settings-save-schedule", "team-hud-icons",

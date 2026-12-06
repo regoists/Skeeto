@@ -64,9 +64,9 @@ copy /y "%~dp0core\platform\skeeto_background.cpp" "%ROOT%packages\Skeeto\source
 copy /y "%~dp0core\platform\skeeto_background.h" "%ROOT%packages\Skeeto\source\skeeto_background.h" >nul
 copy /y "%~dp0core\shared\skeeto_runtime.h" "%ROOT%packages\Skeeto\source\skeeto_runtime.h" >nul
 copy /y "%~dp0core\bus\helpers\skeeto_memread.h" "%ROOT%packages\Skeeto\source\skeeto_memread.h" >nul
-copy /y "%~dp0core\shared\skeeto_fast_load.h" "%ROOT%packages\Skeeto\source\skeeto_fast_load.h" >nul
-copy /y "%~dp0core\shared\skeeto_vpk_experiments.h" "%ROOT%packages\Skeeto\source\skeeto_vpk_experiments.h" >nul
-copy /y "%~dp0core\shared\skeeto_texture_warmup.h" "%ROOT%packages\Skeeto\source\skeeto_texture_warmup.h" >nul
+copy /y "%~dp0core\clientux\loading\skeeto_fast_load.h" "%ROOT%packages\Skeeto\source\skeeto_fast_load.h" >nul
+copy /y "%~dp0core\clientux\loading\skeeto_vpk_experiments.h" "%ROOT%packages\Skeeto\source\skeeto_vpk_experiments.h" >nul
+copy /y "%~dp0core\clientux\loading\skeeto_texture_warmup.h" "%ROOT%packages\Skeeto\source\skeeto_texture_warmup.h" >nul
 copy /y "%~dp0core\shared\skeeto_mission.h" "%ROOT%packages\Skeeto\source\skeeto_mission.h" >nul
 copy /y "%~dp0core\hud\satellite\skeeto_elim_persist.cpp" "%ROOT%packages\Skeeto\source\skeeto_elim_persist.cpp" >nul
 copy /y "%~dp0core\hud\satellite\skeeto_elim_persist.h" "%ROOT%packages\Skeeto\source\skeeto_elim_persist.h" >nul

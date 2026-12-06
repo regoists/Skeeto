@@ -1,12 +1,12 @@
-#include "clientux/system/skeeto_fastload_game_pump.h"
-#include "clientux/system/skeeto_fastload_pump_bus_externs.h"
-#include "shared/skeeto_fast_load.h"
+#include "clientux/loading/skeeto_fastload_game_pump.h"
+#include "clientux/loading/skeeto_fastload_pump_bus_externs.h"
+#include "clientux/loading/skeeto_fast_load.h"
 #include "settings/skeeto_fast_load_settings.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_memread.h"
-#include "shared/skeeto_vpk_experiments.h"
-#include "shared/skeeto_texture_warmup.h"
+#include "clientux/loading/skeeto_vpk_experiments.h"
+#include "clientux/loading/skeeto_texture_warmup.h"
 #include "platform/skeeto_game_files.h"
 #include <Windows.h>
 #include <Psapi.h>
@@ -264,4 +264,18 @@ void FastLoadGamePump() {
 	snprintf(text,sizeof(text),"[Skeeto Load View] active=%d status=%d writes=%u restores=%u failures=%u conflicts=%u",
 		view.owned?1:0,int(view.status),view.writes,view.restores,view.failures,view.conflicts);
 	ConEcho(text);
+}
+
+skload::Status FastLoadAttachStatus() {
+	return skload::g_status;
+}
+
+skload::Status FastLoadDisplayStatus() {
+	return skload::g_status == skload::Status::Off && g_fastLoadSettings.enabled
+		&& g_fastLoadSettings.localTransition && g_fastLoadLocalLevel.load(std::memory_order_relaxed)
+		? skload::g_localTransitionWait.status : skload::g_status;
+}
+
+bool FastLoadLocalTransitionActive() {
+	return skload::g_localTransitionWait.owned || skload::g_localTransitionWait.status == skload::Status::Ready;
 }
