@@ -47,4 +47,4 @@ New features may need a new domain or a different boundary. Keep code with the m
 
 - Host/command adapters may include their matching bridge. A feature implementation TU may include its own bridge when it defines the declarations.
 - Business code must not import another domain's bridge. Use the owning module's narrow public header. A colocated transitional bridge may forward to that header with one `#include`; do not add broad extern lists for new features.
-- Run `python tools/check_core_dependencies.py --check` for the enforced bridge rule. Its dependency report scans literal includes, not every preprocessor configuration.
+- Run `python tools/check_core_dependencies.py --check` to enforce Core-relative paths and the bridge rule. Its dependency report scans literal includes, not every preprocessor configuration.

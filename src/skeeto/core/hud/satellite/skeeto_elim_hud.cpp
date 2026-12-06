@@ -46,13 +46,15 @@ void ElimCkptPaintPump() {
 		g_elimCkptHaveSample = true;
 		return;
 	}
-	bool changed = false;
+	// A chapter/checkpoint reset invalidates the whole sample, not just one counter.
 	for (int i = 0; i < kCkptZkN; ++i) {
 		if (zk[i] < g_elimCkptZk[i]) {
-			// Chapter/checkpoint reset: resync without crediting.
 			memcpy(g_elimCkptZk, zk, sizeof(zk));
 			return;
 		}
+	}
+	bool changed = false;
+	for (int i = 0; i < kCkptZkN; ++i) {
 		if (zk[i] == g_elimCkptZk[i]) continue;
 		const int d = zk[i] - g_elimCkptZk[i];
 		g_elimCkptZk[i] = zk[i];

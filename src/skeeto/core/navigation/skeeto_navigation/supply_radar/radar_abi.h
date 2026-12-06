@@ -1,7 +1,7 @@
 #pragma once
 // Shared helpers for the ported SupplyRadar 1.3.6 headers. Everything here is
 // built on the navigation sdk.h guarded reads (skmem); no VirtualQuery.
-#include "navigation/skeeto_navigation/supply_radar/../sdk.h"
+#include "navigation/skeeto_navigation/sdk.h"
 
 inline unsigned TextLength(const char* s){unsigned n=0;if(s)while(s[n])++n;return n;}
 

@@ -1,7 +1,8 @@
 """Audit literal Core includes without evaluating preprocessor conditions."""
 import argparse
 from collections import Counter
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
+import posixpath
 import re
 
 from skeeto_core_paths import CORE
@@ -18,20 +19,24 @@ def collect(core):
     files = {p.relative_to(core).as_posix(): p for p in core.rglob("*")
              if p.is_file() and p.suffix in SUFFIXES}
     edges = {name: set() for name in files}
-    bridges = []
+    bridges, noncanonical = set(), set()
     for name, file in sorted(files.items()):
         for match in INCLUDE.finditer(file.read_bytes()):
-            target = match[1].decode("utf-8")
+            spelling = match[1].decode("utf-8")
+            include = spelling.replace("\\", "/")
+            # Quoted includes check the including file's directory before /I.
+            target = posixpath.normpath(str(PurePosixPath(name).parent / include))
             if target not in files:
-                relative = (PurePosixPath(name).parent / target).as_posix()
-                if relative not in files:
+                target = posixpath.normpath(include)
+                if target not in files:
                     continue
-                target = relative
+            if spelling != target:
+                noncanonical.add((name, spelling, target))
             edges[name].add(target)
             if (target.endswith("_bus_externs.h") and domain(name) != "bus"
                     and domain(name) != domain(target)):
-                bridges.append((name, target))
-    return edges, sorted(set(bridges))
+                bridges.add((name, target))
+    return edges, sorted(bridges), sorted(noncanonical)
 
 
 def cycle_examples(edges):
@@ -62,9 +67,11 @@ def cycle_examples(edges):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true",
-                        help="Fail only on business-to-other-domain bus extern includes.")
+                        help="Fail on non-Core-relative includes or cross-domain bus externs.")
     args = parser.parse_args()
-    edges, bridges = collect(CORE)
+    edges, bridges, noncanonical = collect(CORE)
+    for src, spelling, target in noncanonical:
+        print(f"Non-canonical Core include: {src} -> {spelling}; use {target}")
     for src, dst in bridges:
         print(f"Cross-domain bus extern: {src} -> {dst}")
     if not args.check:
@@ -77,8 +84,9 @@ def main():
         for cycle in cycles:
             print("  " + " -> ".join(cycle))
     print(f"{len(edges)} files; {sum(map(len, edges.values()))} local include edges; "
-          f"{len(bridges)} cross-domain bus extern edges")
-    return int(args.check and bool(bridges))
+          f"{len(bridges)} cross-domain bus extern edges; "
+          f"{len(noncanonical)} non-canonical includes")
+    return int(args.check and bool(bridges or noncanonical))
 
 
 if __name__ == "__main__":

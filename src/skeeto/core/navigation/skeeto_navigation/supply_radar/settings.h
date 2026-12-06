@@ -1,5 +1,5 @@
 #pragma once
-#include "navigation/skeeto_navigation/supply_radar/../sdk.h"
+#include "navigation/skeeto_navigation/sdk.h"
 #include <cstdio>
 
 // SupplyRadar 1.3.6 option set, stored in Skeeto's ini by the proxy. Index

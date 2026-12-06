@@ -66,17 +66,27 @@ int main() {
     ElimCkptPaintPump();
     assert(g_elimCi==6 && persistenceCalls==4);
 
+    // A later counter regressing must not credit an earlier positive delta.
+    current[0]=3; current[1]=0;
+    ElimCkptPaintPump();
+    assert(g_elimCi==6 && g_elimSi==9 && persistenceCalls==4);
+    ElimCkptPaintPump();
+    assert(g_elimCi==6 && g_elimSi==9 && persistenceCalls==4);
+    ++current[0]; ++current[1];
+    ElimCkptPaintPump();
+    assert(g_elimCi==7 && g_elimSi==10 && persistenceCalls==5);
+
     // Map-boundary reset invalidates the baseline even if the next value rises.
     ElimCkptResetSample(); current[0]=70;
     ElimCkptPaintPump();
-    assert(g_elimCi==6 && persistenceCalls==4);
+    assert(g_elimCi==7 && persistenceCalls==5);
     g_optElim=false; current[0]=80;
     const unsigned readsBeforeDisable=reads;
     ElimCkptPaintPump();
     assert(reads==readsBeforeDisable);
     g_optElim=true;
     ElimCkptPaintPump();
-    assert(g_elimCi==6 && persistenceCalls==4);
+    assert(g_elimCi==7 && persistenceCalls==5);
     return 0;
 }
 """

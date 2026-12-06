@@ -6,7 +6,7 @@
 #include "navigation/skeeto_navigation/supply_radar/offline_counters.h"
 #include "navigation/skeeto_navigation/supply_radar/settings.h"
 #include "navigation/skeeto_navigation/supply_radar/radar_abi.h"
-#include "navigation/skeeto_navigation/supply_radar/../performance.h"
+#include "navigation/skeeto_navigation/performance.h"
 namespace supplyradar {
 #include "navigation/skeeto_navigation/supply_radar/radar_math.h"
 #include "navigation/skeeto_navigation/supply_radar/items.h"
