@@ -46,6 +46,7 @@
 #include "menu/pages/skeeto_combat_visual_menu.h"
 #include "menu/pages/skeeto_xhair_menu.h"
 #include "menu/pages/skeeto_cf_xhair_menu.h"
+#include "menu/pages/skeeto_feedback_picker.h"
 #include "menu/pages/skeeto_custom_hud_hub_menu.h"
 #include "menu/pages/skeeto_fastload_menu.h"
 #include "menu/pages/skeeto_navigation_menu.h"
@@ -538,6 +539,7 @@ static void MenuProcessKeyImpl(int digit) {
 	if (MenuShellRootKey(digit)) return;
 	if (XhairMenuKey(digit)) return;
 	if (CfXhairMenuKey(digit)) return;
+	if (g_menuPage == kMenuPageFeedbackPicker) { FeedbackPickerDigit(digit); return; }
 	if (MenuShellStyleKey(digit)) return;
 	if (MapProgressHudMenuKey(digit)) return;
 	if (ItemHudMenuKey(digit)) return;
@@ -928,7 +930,8 @@ void MenuPollPaintKeys() {
 	if (MenuKeyEdge(VK_SUBTRACT, &pSub) && !vmHeld) MenuOnVk(VK_SUBTRACT);
 	if (MenuKeyEdge(VK_ADD, &pAdd) && !vmHeld) MenuOnVk(VK_ADD);
 	// </> 翻页：仅多子页页生效。HUD 编辑页方向键留给挪 HUD。
-	if (MenuPageSubCount(g_menuPage) > 1) {
+	// 自由组合页方向键单独用于切换角色/翻素材页，不在此通用路径处理。
+	if (g_menuPage != kMenuPageFeedbackPicker && MenuPageSubCount(g_menuPage) > 1) {
 		if (MenuKeyEdge(VK_LEFT, &pLeft))  MenuSubTurn(-1);
 		if (MenuKeyEdge(VK_RIGHT, &pRight)) MenuSubTurn(+1);
 	} else {
@@ -938,6 +941,14 @@ void MenuPollPaintKeys() {
 	for (int d = 0; d < 10; ++d) {
 		if (MenuKeyEdge('0' + d, &pDigit[d])) MenuOnVk((DWORD)('0' + d));
 		if (MenuKeyEdge(VK_NUMPAD0 + d, &pNum[d])) MenuOnVk((DWORD)(VK_NUMPAD0 + d));
+	}
+	// 自由组合页的非数字键：方向键/F/C/V/T/I/O。
+	if (g_menuPage == kMenuPageFeedbackPicker) {
+		static bool pPicker[10]{};
+		const int pickerVk[10] = {VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, 'F', 'C', 'V', 'T', 'I', 'O'};
+		for (int k = 0; k < 10; ++k)
+			if (MenuKeyEdge(pickerVk[k], &pPicker[k]))
+				FeedbackPickerKey(pickerVk[k]);
 	}
 }
 

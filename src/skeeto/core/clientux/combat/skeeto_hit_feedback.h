@@ -21,6 +21,10 @@ void HitFeedbackBloodSplatPaint();
 void HitFeedbackClearOverlay();
 void HitFeedbackCycleStreakWindow(int dir);
 void HitFeedbackResetStyleStreaks();
+// Reset only one channel's streak (used by the feedback picker on selection).
+void HitFeedbackResetChannelStreak(const char* channel);
+// One-shot preview of a channel's kill fx; soundOnly strips the visual media.
+void HitFeedbackPreviewFx(const char* channel, bool soundOnly);
 
 // Still called from bus SI HP / checkpoint / FF paint paths until combat TU split.
 void HitFeedbackSetHeadHitEnabled(bool enabled);

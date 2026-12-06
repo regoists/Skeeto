@@ -205,7 +205,9 @@ void RegisterSkeetoMenuCommand() {
 		"Request bounded reclamation of Skeeto's cold offloaded cache; other caches remain unchanged.");
 	RegisterEngineCommand("skeeto_chapstats_score_reload", (void*)&SkCmd_ChapStatsScoreReload,
 		"Reload chapter-stats score weights from skeeto_chapstats_score.ini");
-	// Bindable direct command: opens the CF crosshair settings page.
+	// 界面直达命令，供控制台 bind 到任意按键；再按一次（停留在该页时）即关闭。
+	RegisterEngineCommand("skeeto_feedback_picker", (void*)&SkCmd_FeedbackPicker,
+		"Open the free feedback picker page directly (bindable)");
 	RegisterEngineCommand("skeeto_cf_xhair", (void*)&SkCmd_CfXhairPage,
 		"Open the CF crosshair settings page directly (bindable)");
 }

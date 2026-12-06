@@ -42,6 +42,7 @@
 #include "clientux/combat/skeeto_stagger_hud.h"
 #include "clientux/combat/skeeto_stagger_hud_externs.h"
 #include "clientux/combat/skeeto_throw_notice.h"
+#include "menu/pages/skeeto_feedback_picker.h"
 #include "clientux/combat/skeeto_client_dmg_num.h"
 #include "view/skeeto_freecam_fpb.h"
 #include "killfeed/skeeto_killfeed_mod.h"
@@ -3283,6 +3284,8 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	FastLoadGamePump(); // Main/Paint-only configuration; closed path is O(1).
 	SiPresenceHudPumpReset();
 	ThrowNoticeHudPump();
+	FeedbackPickerPump();
+	FeedbackPickerPreviewPump();
 	MainUiQuickTestLoadoutPump();
 	ViewModelGamePump();
 	WModelScaleGamePump();
@@ -5007,6 +5010,7 @@ int MenuPageSubCount(int page) {
 		return MenuPageCountForItems(OverlayHudEditMenuItemCountForPage(page));
 	case kMenuPageHitFeedback: return HitFeedbackMenuPageCount(); // 由命中反馈顺序表推导 9+3
 	case kMenuPageCfCrosshair: return MenuPageCountForItems((int)_countof(kCfXhairMenuItems)); // 9+2
+	case kMenuPageFeedbackPicker: return FeedbackPickerPageCount(); // 动态列表页数
 	case kMenuPageMenuStyle: return MenuShellStylePageCount();
 	case kMenuPageSafeMusicList: return MenuPageCountForItems(SafeMusicCatalog().count);
 	case kMenuPageLastMusic: return MenuPageCountForItems(SinglePageMenuItemCount(kLastMusicMenuItems));

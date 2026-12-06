@@ -13,8 +13,13 @@ void SkCmd_SkeetoMenu(int*) {
 	MenuToggle();
 }
 
-// Bindable direct command: opens the CF crosshair page; pressing it again while
-// already on that page closes it.
+// 三个可在控制台 bind 的界面直达命令：打开对应页面，停留在该页时再按一次即关闭。
+void SkCmd_FeedbackPicker(int*) {
+	g_menuBracketPendingAt.store(0, std::memory_order_release);
+	g_menuCmdStamp = GetTickCount();
+	MenuOpenPage(kMenuPageFeedbackPicker);
+}
+
 void SkCmd_CfXhairPage(int*) {
 	g_menuBracketPendingAt.store(0, std::memory_order_release);
 	g_menuCmdStamp = GetTickCount();

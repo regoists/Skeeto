@@ -595,7 +595,7 @@ SKEETO_UI(Text_35c8efd7, L"    Preserves each crosshair type's enabled state; co
 // L"[1] 显示导演压力 HUD %s"
 SKEETO_UI(Text_363934ad, L"[1] Show Director intensity HUD %s")
 // L"命中反馈 (1/2)  v%s"
-SKEETO_UI(Text_36c7273e, L"Hit feedback (1/2)  v%s")
+SKEETO_UI(Text_36c7273e, L"Hit feedback (1/3)  v%s")
 // L"现版本采用全向动态光源实现，动态光源的性能不好，只建议高配电脑使用此选项。"
 SKEETO_UI(Text_37077535, L"Uses an omnidirectional dynamic light. Dynamic lighting is costly; recommended only for powerful PCs.")
 // L"[8] 数字显示 【%s】"
@@ -1931,7 +1931,7 @@ SKEETO_UI(Text_dd7fbe6f, L"    Temporarily hides all SKT custom HUDs without cha
 // L"    仅藏操作键位提示/公告/队友危险/离开区域；不含游戏提示（惊扰女巫等），那种请在游戏设置关"
 SKEETO_UI(Text_ddaf15e1, L"    Hides key prompts/announcements/teammate danger/leave-area hints; game hints such as Witch startles use game settings")
 // L"命中反馈 (2/2)  v%s"
-SKEETO_UI(Text_ddf09c3d, L"Hit feedback (2/2)  v%s")
+SKEETO_UI(Text_ddf09c3d, L"Hit feedback (2/3)  v%s")
 // L"[1] 显示 Tank 举石预警 %s"
 SKEETO_UI(Text_de549a32, L"[1] Show Tank rock windup alerts %s")
 // L"[2] 整体大小 【%d%%】  `-`/`=`"
@@ -4355,3 +4355,26 @@ SKEETO_UI(CfXhairThick, L"[8] Arm Thickness [%d]")
 SKEETO_UI(CfXhairHitArt, L"[9] Stock CF Hit Texture %s")
 SKEETO_UI(CfXhairHitTime, L"[1] Hit Red Hold [%d ms]")
 SKEETO_UI(CfXhairReset, L"[2] Reset CF Dynamic Crosshair")
+
+// Feedback picker (local full-feature build): independent browse/search and
+// separate voice selection, ported from the 2.2.23-1 feedback mixer.
+SKEETO_UI(FeedbackPickerTitle, L"Kill Feedback · Free Mix")
+SKEETO_UI(FeedbackPickerCiVisual, L"Common Infected Icon")
+SKEETO_UI(FeedbackPickerCiVoice, L"Common Infected Kill Voice")
+SKEETO_UI(FeedbackPickerSiVisual, L"Special Infected Icon")
+SKEETO_UI(FeedbackPickerSiVoice, L"Special Infected Kill Voice")
+SKEETO_UI(FeedbackPickerRole, L"Left/Right switch: %s")
+SKEETO_UI(FeedbackPickerNoVoice, L"No voice selected")
+SKEETO_UI(FeedbackPickerMissing, L"Not loaded")
+SKEETO_UI(FeedbackPickerOff, L"Off")
+SKEETO_UI(FeedbackPickerCurrentVisual, L"Current icon: %s")
+SKEETO_UI(FeedbackPickerCurrentVoice, L"Current voice: %s")
+SKEETO_UI(FeedbackPickerKeys, L"1-9 select directly   Up/Down arrows paging   V preview / listen")
+SKEETO_UI(FeedbackPickerSwitches, L"I Icon: %s    O Sound: %s")
+SKEETO_UI(FeedbackPickerVolume, L"Volume: %d%%  - / + to adjust")
+SKEETO_UI(FeedbackPickerQuery, L"Search: %s")
+SKEETO_UI(FeedbackPickerFollow, L"Follow the icon pack")
+SKEETO_UI(FeedbackPickerChannelOff, L"Turn off this infected channel")
+SKEETO_UI(FeedbackPickerEnter, L"[1] Free Mix (separate icon/voice selection)  [Open]")
+SKEETO_UI(FeedbackPickerVisualPageInfo, L"Page %d/%d    loaded icons available: %d")
+SKEETO_UI(FeedbackPickerVoicePageInfo, L"Page %d/%d    loaded voices available: %d")

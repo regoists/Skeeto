@@ -112,6 +112,10 @@ int DlcCatalogRecoveryPump();
 void DlcCatalogRecoveryCancel();
 const DlcCatalog* DlcGetCatalog();
 
+// Bumped whenever the catalog contents or selected IDs change, so menu owners
+// can rebuild their bounded item lists without polling individual fields.
+unsigned DlcCatalogGeneration();
+
 const DlcStyle* DlcFindStyle(const char* id);
 const DlcStyle* DlcStyleByChannelIndex(const char* channel, int index);
 int DlcCountChannel(const char* channel);
