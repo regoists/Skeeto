@@ -20,6 +20,12 @@ These constraints apply to every task. Topic guides explain how to apply them; t
 - **Keep one-off artifacts out of the workspace.** `tools/` is for tracked scripts and local tools used by builds or tests; keep Ghidra/REA in `tools/local/reverse/`, migrations in `tools/local/bootstrap/`, and retained inputs in `tools/local/analysis/viewmodel/` or `tools/local/feedback-sources/` as appropriate. Do not install IDA or Dependencies. Use system temp for tests and remove task files afterward. Do not leave installers, decompilation dumps, or evidence under `tools/local/`; use `archive/` for material worth keeping.
 - **Prove refactor equivalence before optimizing or committing.** Compare settings, entry points, side effects, and lifecycle against the accepted baseline under matching conditions. Investigate reported regressions before calling a checkpoint ready. A verified deploy establishes artifact identity and readiness for live testing, not live correctness; a skipped deploy does neither. Compare `skeeto.dll` SHA-256 to that build's output; separate MSVC full relinks can change PE timestamps and need not be byte-identical unless required.
 
+## Primary L4D2 engine reference
+
+**`reference/l4d2_src/` is Skeeto's most important reference for understanding the L4D2 engine.** Consult it first for engine behavior, client/server data flow, entity replication, game events, and map lifecycle. Use the [L4D2 source reference guide](docs/agent-guides/l4d2-source-reference.md) to find the relevant code; routine Skeeto-only UI, localization, and settings work does not require it.
+
+This read-only third-party snapshot is not a verified match for Steam. Verify version-sensitive claims against the current Steam build; matching binary or live evidence takes precedence if it disagrees. Do not execute, copy into Skeeto, or include the snapshot in Git, builds, CI, or releases.
+
 ## Scope and delivery
 
 - Preserve unrelated tracked, untracked, and ignored work. Do not clean, stash, roll back, or overwrite it without authorization. Review, research, and Q&A are read-only by default; an authorized fix includes its necessary wiring, tests, and docs.
@@ -42,7 +48,7 @@ Keep offline tests, build, deployed-file identity, and live results distinct. Do
 | Menu, search, settings, localization | [Menu and settings](docs/agent-guides/menu-and-settings.md) |
 | Installer, updates, changelog, release, Git gates | [Release and updates](docs/agent-guides/release-and-updates.md) |
 | Live gameplay, screenshots, exit tests | [Live verification](docs/agent-guides/l4d2-live-verification-and-ui.md) |
-| Engine semantics, replication, events | [L4D2 source reference](docs/agent-guides/l4d2-source-reference.md): `reference/l4d2_src/` is read-only third-party evidence, not a Steam match or build input. |
+| Engine behavior, replication, events, map lifecycle | [Primary L4D2 engine reference](#primary-l4d2-engine-reference) |
 | Interfaces, offsets, binary evidence and failed approaches | [Reverse engineering](docs/agent-guides/reverse-engineering-and-disproven-paths.md) |
 | Explicit handoff or a new agent taking over | [START_HERE](docs/START_HERE.txt), not a changelog |
 
