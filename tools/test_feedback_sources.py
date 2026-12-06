@@ -78,6 +78,11 @@ static FeedbackVoiceStreak g_ciVoiceStreak,g_siVoiceStreak;
 static void FeedbackAdvanceStreak(const DlcStyle*,int*,DWORD*);
 static bool FeedbackResolveKill(const char*,const char*,bool,bool,int,FeedbackVoiceStreak*,bool,DlcFx*);
 static void CfXhairNoteHit(){}
+static bool CfFeedbackWanted(){return false;}
+static void CfFeedbackEnqueue(int,int,int,int,int,int){}
+static int CfFeedbackSiTarget(int){return -1;}
+static const char* EvStr(void*,const char*){return "";}
+static int EngPlayerForUserID(int){return 0;}
 static bool g_optPauseSampling=false;
 static std::string previewSound;
 static constexpr int kMenuPageFeedbackPicker=159;

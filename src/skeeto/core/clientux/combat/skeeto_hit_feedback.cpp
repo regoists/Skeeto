@@ -2,9 +2,9 @@
 #include "clientux/combat/skeeto_hit_feedback.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
 #include "clientux/combat/skeeto_damage_events_queue.h"
+#include "clientux/combat/skeeto_cf_feedback_runtime.h"
 #include "settings/skeeto_clientux_settings.h"
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
-#include "clientux/combat/skeeto_cf_feedback_runtime.h"
 #include "view/skeeto_cf_xhair.h"
 #include "clientux/combat/skeeto_hit_feedback_externs.h"
 #include "settings/skeeto_hit_feedback_settings.h"
@@ -116,10 +116,9 @@ struct FeedbackVoiceStreak {
 	DWORD lastKillAt = 0;
 };
 static FeedbackVoiceStreak g_ciVoiceStreak, g_siVoiceStreak;
-// 返回 true 表示本次走到了素材包最高连杀槽位（封顶保持），调用方据此静音连杀语音。
-static bool FeedbackAdvanceStreak(const DlcStyle* style, int* streak, DWORD* lastKillAt);
+static void FeedbackAdvanceStreak(const DlcStyle* style, int* streak, DWORD* lastKillAt);
 static bool FeedbackResolveKill(const char* channel, const char* kind, bool headshot, bool melee,
-	int streak, FeedbackVoiceStreak* voiceStreak, bool useVoice, bool streakCapped, DlcFx* out);
+	int streak, FeedbackVoiceStreak* voiceStreak, bool useVoice, DlcFx* out);
 static void FeedbackSiKill(void* ev);
 static void ApplyDlcFx(const DlcFx* fx, bool throttle, float wx, float wy, float wz,
 	DWORD defaultOverlayMs = kOverlayClearMs, bool isKill = false, bool overlayAndSound = true);
@@ -935,14 +934,13 @@ void HitFeedbackCi(const char* kind, bool throttle, bool meleeKill, bool ignoreH
 			return;
 	}
 	const bool isHs = !_stricmp(kind, "headshot");
-	bool ciCapped = false;
 	if (!isHit)
-		ciCapped = FeedbackAdvanceStreak(DlcFindStyle(DlcGetSelected("ci")), &g_ciStreak, &g_ciStreakLastKillAt);
+		FeedbackAdvanceStreak(DlcFindStyle(DlcGetSelected("ci")), &g_ciStreak, &g_ciStreakLastKillAt);
 	DlcFx fx{};
 	BloodSplatNoteHit();
 	const bool resolved = isHit ? DlcResolve("ci", kind, isHs, false, 0, &fx)
 		: FeedbackResolveKill("ci", kind, isHs, meleeKill && !isHs, g_ciStreak,
-			&g_ciVoiceStreak, g_optSound, ciCapped, &fx);
+			&g_ciVoiceStreak, g_optSound, &fx);
 	if (!resolved) return;
 	ApplyDlcFx(&fx, throttle, wx, wy, wz, isHit ? kOverlayClearMsHit : kOverlayClearMs, !isHit);
 }
@@ -1049,50 +1047,35 @@ static int FeedbackStreakMax(const DlcStyle* st) {
 	return 0;
 }
 
-static bool FeedbackAdvanceStreak(const DlcStyle* style, int* streak, DWORD* lastKillAt) {
-	if (!streak || !lastKillAt) return false;
+static void FeedbackAdvanceStreak(const DlcStyle* style, int* streak, DWORD* lastKillAt) {
+	if (!streak || !lastKillAt) return;
 	if (g_feedbackStreakWindowSec <= 0) {
 		++*streak;
 		*lastKillAt = 0;
-		return false;
+		return;
 	}
 	const int maxStreak = FeedbackStreakMax(style);
 	if (maxStreak <= 0) {
 		*streak = 0;
 		*lastKillAt = 0;
-		return false;
+		return;
 	}
 	const DWORD now = GetTickCount();
 	const DWORD windowMs = (DWORD)g_feedbackStreakWindowSec * 1000u;
 	const bool inWindow = *lastKillAt && (DWORD)(now - *lastKillAt) < windowMs;
-	bool capped = false;
 	if (!inWindow)
 		*streak = 1;
 	else if (*streak < maxStreak)
 		++*streak;
-	else {
-		// 已达素材包最高连杀槽位：保持等级用于图标，但本次不再播放连杀语音。
+	else
 		*streak = maxStreak;
-		capped = true;
-	}
 	*lastKillAt = now;
-	return capped;
 }
 
 static bool FeedbackResolveKill(const char* channel, const char* kind, bool headshot, bool melee,
-	int streak, FeedbackVoiceStreak* voiceStreak, bool useVoice, bool streakCapped, DlcFx* out) {
-	// 连杀封顶后保留全部视觉（图标/粒子/overlay），仅移除本次声音。
-	auto dropVoice = [&]() {
-		out->sound[0] = 0;
-		out->soundExtraCount = 0;
-		out->used = out->overlay[0] || out->overlaySequence
-			|| out->particle[0] || out->particleExtraCount > 0;
-	};
+	int streak, FeedbackVoiceStreak* voiceStreak, bool useVoice, DlcFx* out) {
 	const bool haveBase = DlcResolve(channel, kind, headshot, melee, streak, out);
-	if (!useVoice) {
-		if (streakCapped) dropVoice();
-		return haveBase;
-	}
+	if (!useVoice) return haveBase;
 	const char* id = DlcGetSoundSelected(channel);
 	if (!_stricmp(id, "off")) {
 		if (voiceStreak) *voiceStreak = {};
@@ -1104,33 +1087,28 @@ static bool FeedbackResolveKill(const char* channel, const char* kind, bool head
 	const DlcStyle* voice = _stricmp(id, "follow") ? DlcFindStyle(id) : nullptr;
 	if (!voice || _stricmp(voice->channel, channel)) {
 		if (voiceStreak) *voiceStreak = {};
-		if (streakCapped) dropVoice();
 		return haveBase;
 	}
 
 	int voiceCount = streak;
-	bool voiceCapped = false;
 	if (voiceStreak) {
 		if (_stricmp(voiceStreak->source, id)) {
 			*voiceStreak = {};
 			memcpy(voiceStreak->source, voice->id, sizeof(voiceStreak->source));
 		}
-		voiceCapped = FeedbackAdvanceStreak(voice, &voiceStreak->count, &voiceStreak->lastKillAt);
+		FeedbackAdvanceStreak(voice, &voiceStreak->count, &voiceStreak->lastKillAt);
 		voiceCount = voiceStreak->count;
 	}
 
 	DlcFx audio{};
-	if (!DlcResolveForStyle(voice, kind, headshot, melee, voiceCount, &audio, true)) {
-		if (streakCapped) dropVoice();
+	if (!DlcResolveForStyle(voice, kind, headshot, melee, voiceCount, &audio, true))
 		return haveBase; // Missing media retains the ordinary sound in this channel.
-	}
 	if (!out->overlay[0] && !out->overlaySequence && !out->particle[0] && !out->particleExtraCount)
 		out->priority = audio.priority;
 	memcpy(out->sound, audio.sound, sizeof(out->sound));
 	memcpy(out->soundExtra, audio.soundExtra, sizeof(out->soundExtra));
 	out->soundExtraCount = audio.soundExtraCount;
 	out->used = true;
-	if (streakCapped || voiceCapped) dropVoice();
 	return true;
 }
 
@@ -1144,17 +1122,16 @@ static void FeedbackSiKill(void* ev) {
 	bool melee = EventWeaponIsMelee(ev);
 	constexpr int kDmgBlast = 1 << 6; // Source DMG_BLAST in player_death.type.
 	const char* kind = (EvInt(ev, "type", 0) & kDmgBlast) ? "grenade" : "kill";
-	const bool siCapped = FeedbackAdvanceStreak(DlcFindStyle(DlcGetSelected("si")),
-		&g_siStreak, &g_siStreakLastKillAt);
+	FeedbackAdvanceStreak(DlcFindStyle(DlcGetSelected("si")), &g_siStreak, &g_siStreakLastKillAt);
 
 	DlcFx si{}, ci{};
 	const bool haveSi = (g_optSiVisual || g_optSiSound)
 		&& FeedbackResolveKill("si", kind, hs, melee, g_siStreak, &g_siVoiceStreak,
-			g_optSound && g_optSiSound, siCapped, &si);
+			g_optSound && g_optSiSound, &si);
 	const bool needCi = !g_optSiVisual || !g_optSiSound;
 	const bool haveCi = needCi && CiChannelOn()
 		&& FeedbackResolveKill("ci", kind, hs, melee && !hs, 0, nullptr,
-			g_optSound && !g_optSiSound, false, &ci);
+			g_optSound && !g_optSiSound, &ci);
 	if (!haveSi && !haveCi) {
 		Log("si-kill: no si/ci resolve (si=%s ci=%s)",
 			DlcGetSelected("si")[0] ? DlcGetSelected("si") : "off",
@@ -1214,22 +1191,23 @@ void HitFeedbackOnBulletImpact(void* ev) {
 
 void HitFeedbackOnKill(void* ev, bool specialInfected) {
 	if (!IsLocalAttacker(ev)) return;
-	// 特感击杀：把 victimname 映射到对应类别 cat，供状态机在该特感死亡后清零其累计。
-	int killCat = 0;
-	if (specialInfected) {
-		const char* vn = EvStr(ev, "victimname");
-		if (vn) {
-			if (!strcmp(vn, "Tank")) killCat = 1;
-			else if (!strcmp(vn, "Witch")) killCat = 2;
-			else if (!strcmp(vn, "Smoker")) killCat = 3;
-			else if (!strcmp(vn, "Boomer")) killCat = 4;
-			else if (!strcmp(vn, "Hunter")) killCat = 5;
-			else if (!strcmp(vn, "Spitter")) killCat = 6;
-			else if (!strcmp(vn, "Jockey")) killCat = 7;
-			else if (!strcmp(vn, "Charger")) killCat = 8;
+	if (CfFeedbackWanted()) {
+		if (!specialInfected) {
+			CfFeedbackEnqueue(2, 0, 100, 0, 0, 0);
+		} else {
+			static const char* const names[] = {"Tank", "Witch", "Smoker", "Boomer", "Hunter", "Spitter", "Jockey", "Charger"};
+			const char* name = EvStr(ev, "victimname");
+			if (name) {
+				for (int i = 0; i < 8; ++i) {
+					if (_stricmp(name, names[i])) continue;
+					const int uid = EvInt(ev, "userid", 0);
+					const int ent = uid > 0 ? EngPlayerForUserID(uid) : 0;
+					CfFeedbackEnqueue(2, CfFeedbackSiTarget(ent), 100, 1, 0, i + 1);
+					break;
+				}
+			}
 		}
 	}
-	CfFeedbackEnqueue(2, 0, 100, specialInfected ? 1 : 0, 0, killCat);
 	const bool blast = specialInfected ? (EvInt(ev, "type", 0) & (1 << 6)) != 0 : EvBool(ev, "blast");
 	if (!blast) CfXhairNoteHit();
 	g_pendingCommonHit = false;

@@ -5,6 +5,7 @@
 #include "clientux/combat/skeeto_damage_events_queue.h"
 #include "clientux/system/skeeto_local_play.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
+#include "clientux/combat/skeeto_cf_feedback_runtime.h"
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
 #include "clientux/combat/skeeto_si_health.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -618,11 +619,16 @@ void GameEventsHandle(void* ev) {
 	else if (!strcmp(n, "witch_harasser_set")) {
 		WitchStartleOnEvent(ev);
 		const int wid = EvInt(ev, "witchid");
-		if (wid > 0) g_ckptWitchCachedId = wid;
+		if (wid > 0) {
+			g_ckptWitchCachedId = wid;
+			if (CfFeedbackWanted()) CfFeedbackEnqueue(0, CfFeedbackWitchTarget(wid), 0, 1, 0, 2);
+		}
 	}
 	else if (!strcmp(n, "witch_killed")) {
 		ElimUndoCiForWitch(EvInt(ev, "userid", 0));
 		const bool localWitch = IsLocalWitchKiller(ev);
+		if (localWitch && CfFeedbackWanted())
+			CfFeedbackEnqueue(2, CfFeedbackWitchTarget(EvInt(ev, "witchid", g_ckptWitchCachedId)), 100, 1, 0, 2);
 		ElimCreditWitch(ev, localWitch);
 		if (localWitch && DamageKillHudWanted())
 			DamageKillHudOnKill(DamageKillTier::Boss, EvInt(ev, "witchid", g_ckptWitchCachedId), nullptr, EvBool(ev, "oneshot"), true);

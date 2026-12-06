@@ -217,6 +217,9 @@ struct FeedbackVoiceStreak { char source[48]{}; int count=0; DWORD lastKillAt=0;
 static FeedbackVoiceStreak g_siVoiceStreak;
 static bool CfXhairWanted() { return false; }
 static void CfXhairNoteHit() {}
+static bool CfFeedbackWanted() { return false; }
+static int CfFeedbackSiTarget(int ent) { return ent; }
+static void CfFeedbackEnqueue(int,int,int,int,int,int) {}
 static const char* eventWeapon = "";
 static const char* EvStr(void*,const char*) { return eventWeapon; }
 static bool EvBool(void*,const char*) { return false; }

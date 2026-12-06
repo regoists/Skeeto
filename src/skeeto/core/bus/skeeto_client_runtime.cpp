@@ -552,7 +552,7 @@ bool HitModeCiAllowed() { return g_optHitMode == 2; }
 bool HitModeSiAllowed() { return g_optHitMode != 0; }
 // Any feature that needs local gun/melee attribution via HP proxy or impact stamp.
 bool NeedGunHitAttribution() {
-	return HitModeSiAllowed() || HitModeCiAllowed() || WorldNoticeAirborneTrackingWanted() || CfXhairWanted();
+	return HitModeSiAllowed() || HitModeCiAllowed() || WorldNoticeAirborneTrackingWanted() || CfXhairWanted() || CfFeedbackWanted();
 }
 static bool NeedHealthProxyWork() {
 	return HitModeSiAllowed() || WorldNoticeAirborneTrackingWanted();
@@ -3287,7 +3287,6 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	ThrowNoticeHudPump();
 	FeedbackPickerPump();
 	FeedbackPickerPreviewPump();
-	CfFeedbackPaint();
 	MainUiQuickTestLoadoutPump();
 	ViewModelGamePump();
 	WModelScaleGamePump();
@@ -3596,6 +3595,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 			ChapStatsCkptPaintPump();
 		}
 	}
+	CfFeedbackPaint(); // Process shared host damage/HP jobs before the CF death batch.
 	// After CI Trace notes: dissolve match uses DissCiHurtNote from this Paint.
 	ClientUxDissolvePump();
 	// Driver: not a Wanted() HUD — must run while option is on (and clear on leave).

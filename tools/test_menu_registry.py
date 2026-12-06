@@ -201,7 +201,7 @@ format_sensitive_tables = [
         "CycleCommonStyle", "CycleSpecialStyle", "ToggleSpecialVisual", "ToggleSpecialSound",
         "ToggleSpecialKill", "CycleHitMode", "ToggleHeadHit", "CycleBossHitTrigger",
         "ToggleBloodSplat", "ToggleFriendlyFire", "AdjustVolume", "CycleJsonLimit",
-        "CycleParticleManifestLimit", "ToggleWorkshopRecovery", "OpenFeedbackPicker",
+        "CycleParticleManifestLimit", "ToggleWorkshopRecovery", "OpenFeedbackPicker", "OpenCfFeedback",
     ]),
     ("SkeetoScriptMenuItemsValid", "kSkeetoScriptMenuItems", "SkeetoScriptMenuAction", [
         "ToggleLowHealthCue", "ToggleHealFade", "ToggleEmptyMagSound", "ToggleLowAmmoSound",
@@ -275,7 +275,7 @@ for switch in action_switches:
 
 # Hit feedback had been the renderer/input fallthrough for every otherwise
 # unhandled page. Keep its rows explicit and use the same table for both paths.
-assert initializer_count(hit_feedback_items) == 19
+assert initializer_count(hit_feedback_items) == 20
 assert "HitFeedbackMenuPageCount()" in PROXY
 assert "HitFeedbackMenuLabel(0, 1" in PROXY and "HitFeedbackMenuLabel(1, 4" in PROXY
 assert "HitFeedbackMenuLabel(1, 6" in PROXY
@@ -561,9 +561,8 @@ overlay_pages = {row[1] for row in overlay}
 assert len(overlay_pages) == len(overlay) and not routes.keys() & overlay_pages
 assert "if (OverlayHudEditPage(g_menuPage))" in paint_dispatch
 retired_pages = {"kMenuPageLegacyRedirect", "kMenuPageAmmoSegHud"}
-# Future stacked CF PRs reserve these numbers without exposing pages yet.
-reserved_pages = {"kMenuPageCfFeedback"}
-assert routes.keys() | overlay_pages == _menu_page_ids.keys() - retired_pages - reserved_pages
+assert routes.keys() | overlay_pages == _menu_page_ids.keys() - retired_pages
+assert routes["kMenuPageCfFeedback"] == "CfFeedbackMenuPaint"
 assert routes["kMenuPageCfCrosshair"] == "CfXhairMenuPaint"
 assert routes["kMenuPageFeedbackPicker"] == "FeedbackPickerPaint"
 assert "FeedbackPickerDigit(digit)" in source("skeeto_menu_input_runtime.cpp")

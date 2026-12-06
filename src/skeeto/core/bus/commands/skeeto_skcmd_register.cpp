@@ -206,12 +206,8 @@ void RegisterSkeetoMenuCommand() {
 		"Request bounded reclamation of Skeeto's cold offloaded cache; other caches remain unchanged.");
 	RegisterEngineCommand("skeeto_chapstats_score_reload", (void*)&SkCmd_ChapStatsScoreReload,
 		"Reload chapter-stats score weights from skeeto_chapstats_score.ini");
-	// 先创建 skeeto_cf_mode，本地房主 VScript 桥接（director_base_addon.nut）依赖它判断启用。
-	CfFeedbackEnsureModeVar();
 	RegisterEngineCommand("skeeto_cf_feedback", (void*)&SkCmd_CfFeedback,
 		"CF bio/challenge feedback: arena|bio|challenge|status");
-	RegisterEngineCommand("skeeto_cf_host_hit", (void*)&SkCmd_CfHostHit,
-		"Local listen-server native hit event (host component)");
 	RegisterEngineCommand("skeeto_cf_boost", (void*)&SkCmd_CfBoost,
 		"Challenge mode energy boost request");
 	// 三个界面直达命令，供控制台 bind 到任意按键；再按一次（停留在该页时）即关闭。

@@ -9,12 +9,12 @@ inline float smooth(float t){t=clamp(t);return t*t*(3-2*t);}
 inline float bioProgress(float t){float e=t*.29f;return clamp(e<.12f?.6f*e/.12f:e<.19f?.6f:.6f+.4f*(e-.19f)/.10f);}
 inline float blueProgress(float t){return 1.f-std::pow(1.f-clamp(t),1.25f);}
 struct Star {bool active=false;std::uint32_t at=0;int duration=0,lane=0,units=0;};
-struct Bank {int key=-1,total=0;std::uint32_t used=0;};
+struct Bank {int key=-1,total=0;std::uint32_t used=0;bool dead=false;};
 struct Arrival {std::uint32_t at=0;int total=0,bank=0;};
 // 一条独立的千伤徽章轨道：普感与每个特感类型各一条，伤害/等级/触发时刻/音效各自独立。
 // level/total 为累计基数（特感死亡清零，下一只重新算）；showLevel 为屏幕上正在显示的徽章，
 // 独立保留，播完 1.4s 自然消失，避免击杀瞬间徽章被立刻抹掉。
-struct BadgeTrack {int total=0,level=0,showLevel=0;std::uint32_t at=0;bool sound=false;int activeKey=-1,deadKey=-1;};
+struct BadgeTrack {int showLevel=0;std::uint32_t at=0;bool sound=false;};
 struct State {
  int mode=0,scope=0,charge=0,displayed=0,displayBank=0,oldUnits=0,lane=0;
  float shown=0;std::uint32_t frame=0,nextEnergy=0,recordAt=0,killUntil=0,boostAt=0,defenseAt=0;
@@ -30,11 +30,9 @@ struct State {
   int i=empty>=0?empty:oldest;banks[i]={key,0,now};return i;
  }
  void hit(std::uint32_t now,int key,int damage,int orbs,bool special,bool burn,bool host,int duration,int cat){
-  if(!mode||!accepts(special)||damage<=0)return;
-  // 特感死亡后，归属该死亡个体(deadKey)的迟到伤害（如 Tank 击杀后结算的 5000 事件）
-  // 直接丢弃，不污染下一只同类特感；新个体 key 不同，正常累计。
-  if(mode==1&&cat>=1&&cat<=8&&badges[cat].deadKey>=0&&key==badges[cat].deadKey)return;
+  if(!mode||!accepts(special)||damage<=0||key<0||cat<0||cat>8)return;
   const int index=bank(key,now),before=banks[index].total;
+  if(banks[index].dead)return;
   banks[index].total=before>2000000000-damage?2000000000:before+damage;
   int after=banks[index].total;
   if(mode==1){
@@ -42,15 +40,9 @@ struct State {
    if(count){const auto last=arrivals[(head+count-1)%64].at;if(std::int32_t(a.at-last)<0)a.at=last;}
    duration=int(std::uint32_t(a.at-now));
    if(count<64){arrivals[(head+count)%64]=a;++count;}else arrivals[(head+63)%64]=a;
-   // 按目标类别独立累计：普感与每个特感类型各一条 BadgeTrack，互不影响；
-   // 每条轨道严格递增、每个千伤等级仅触发一次，10 级循环由绘制取模处理。
-   if(cat<0||cat>8)return;
    BadgeTrack& bt=badges[cat];
-   // 新个体事件：解除死亡隔离，记录当前个体 key，随后正常累计
-   bt.deadKey=-1;bt.activeKey=key;
-   bt.total+=damage;
-   const int newLevel=bt.total/1000;
-   if(newLevel>bt.level){bt.level=newLevel;bt.showLevel=newLevel;bt.at=a.at;bt.sound=true;}
+   const int newLevel=after/1000;
+   if(newLevel>before/1000){bt.showLevel=newLevel;bt.at=a.at;bt.sound=true;}
   }else if(!boosting){
    int credit=host?(!nextEnergy||std::int32_t(now-nextEnergy)>=0?1:0):(after/100-before/100);
    if(host&&credit)nextEnergy=now+500;
@@ -79,12 +71,13 @@ struct State {
  void killed(std::uint32_t now){killUntil=now+1410;}
  // 特感死亡：清零该类型的累计基数与已触发等级，下一只同类特感从 0 重新累计、重新出 1KILL；
  // 保留 showLevel/at 让当前徽章播完。普感不调用，保持持续累计。
- void specialDeath(int cat){
-  if(cat<1||cat>8)return;
-  BadgeTrack& bt=badges[cat];
-  bt.deadKey=bt.activeKey;  // 标记死亡个体，之后该 key 的迟到事件在 hit() 入口被丢弃
-  bt.total=0;bt.level=0;
+ void specialDeath(int key,std::uint32_t now){
+  if(key<=0)return;
+  // Synthetic boss tracks are reusable when no entity ID was available.
+  if(key==1500000000||key==1500000001){reuseTarget(key);return;}
+  banks[bank(key,now)].dead=true;
  }
+ void reuseTarget(int key){for(auto& b:banks)if(b.key==key){b=Bank{};return;}}
  // 防化服提示：仅当本帧存活、上一帧处于满血(defPrevHp>=defPrevMax)、最大血量未变、
  // 且本帧血量下降(hp<defPrevHp)、同一玩家实体时触发一次。复刻原软件 FullHealthDamage；
  // 死亡/掉线会清空快照，复活重新满血后再次受伤可再次触发。
