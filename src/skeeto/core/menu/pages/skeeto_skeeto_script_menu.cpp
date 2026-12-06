@@ -177,7 +177,7 @@ if (item->action == SkeetoScriptMenuAction::OpenClientPerf) {
 	EngClientCmd("play buttons/button14");
 	return true;
 }
-if (item->action == SkeetoScriptMenuAction::OpenFpb || item->action == SkeetoScriptMenuAction::OpenDamageNumbers) {
+if (item->action == SkeetoScriptMenuAction::OpenFpb) {
 	g_menuPage = item->targetPage;
 	g_menuSub = 0;
 	EngClientCmd("play buttons/button14");

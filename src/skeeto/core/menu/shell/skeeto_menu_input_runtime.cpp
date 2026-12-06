@@ -1,4 +1,5 @@
 #include "menu/shell/skeeto_menu_input_runtime.h"
+#include "clientux/system/skeeto_sound_volume_runtime.h"
 #include "menu/shell/skeeto_menu_input_bus_externs.h"
 #include "menu/shell/skeeto_menu_paint_engine.h"
 #include "menu/shell/skeeto_menu_discovery_runtime.h"
@@ -690,8 +691,7 @@ void MenuAdjustAudioMixerAux(int delta) {
 		if (g_backgroundVolume < 0) g_backgroundVolume = 0;
 		if (g_backgroundVolume > 100) g_backgroundVolume = 100;
 		SkeetoBackgroundSetVolume(g_backgroundVolume);
-		if (g_backgroundVolumeVar)
-			CvarPokeFloatValue(g_backgroundVolumeVar, (float)g_backgroundVolume);
+		BackgroundPushVolumeConVar(g_backgroundVolume);
 	}
 	SaveSettings();
 	EngClientCmd("play buttons/button14");
@@ -820,8 +820,8 @@ static bool MenuKeyEdge(int vk, bool* prev) {
 }
 
 // Menu keys: Paint GetAsyncKeyState edges for UI (physical 0–9 / numpad / Esc / -/=).
-// IN_KeyEvent (chained once) only *eats* those ButtonCodes while menu is open so
-// slot* binds do not fire — does not replace this poll. GASK cost is tiny vs HUD draw.
+// IN_KeyEvent suppresses the binding for each press the menu owns,
+// including its release after menu exit. It does not replace this poll.
 // Direction keys nudge HUD; do not touch WASD.
 void MenuPollPaintKeys() {
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) {

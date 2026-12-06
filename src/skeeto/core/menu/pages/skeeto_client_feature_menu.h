@@ -20,6 +20,7 @@
 #include "clientux/combat/skeeto_stagger_hud_externs.h"
 #include "menu/pages/skeeto_local_listen_menu.h"
 #include "clientux/system/skeeto_tank_predict_externs.h"
+#include "hud/world/skeeto_tank_rock_path.h"
 enum class SilentSiMenuAction : unsigned char { Toggle, ToggleProximity, CycleSource };
 struct SilentSiMenuItem { SilentSiMenuAction action; };
 inline constexpr SilentSiMenuItem kSilentSiMenuItems[] = {
@@ -58,6 +59,7 @@ enum class WorldHudMenuAction : unsigned char {
 	ToggleBlackWhite,
 	ToggleFriendlyFire,
 	ToggleFriendlyFireDamage,
+	ToggleTankRockPath,
 };
 struct WorldHudMenuItem {
 	UiId nameId;
@@ -92,6 +94,7 @@ inline constexpr WorldHudMenuItem kWorldHudMenu[] = {
 	{UiId::WorldFriendlyFireDamageNum, L"队友黑枪伤害数字", UiId::WorldFriendlyFireDamageNumDesc, L"    自己误伤队友时，在队友头顶显示放大的黄色/红色伤害数字；15 点及以上为重度。默认关。", WorldHudMenuAction::ToggleFriendlyFireDamage, -1},
 	{UiId::ThrowLandEntry, L"投掷物落点预览", UiId::Text_62a83e9f, L"    预览燃烧瓶/土制炸弹/胆汁的轨迹与落点；默认按住左键时显示", WorldHudMenuAction::OpenPage, kMenuPageThrowLand},
 	{UiId::TankPredictEntry, L"Tank 行为预测", UiId::TankPredictEntryDesc, L"    跟随 Tank 画出拳计时、朝向、攻击范围和看向目标；估算值，不是命中判定", WorldHudMenuAction::OpenPage, kMenuPageWorldTankPredict},
+	{UiId::TankRockPath, L"Tank 石头轨迹", UiId::TankRockPathHint, L"    实线是已飞过的轨迹，虚线为短程估算；支持专服", WorldHudMenuAction::ToggleTankRockPath, -1},
 };
 inline constexpr int WorldHudMenuItemCount() {
 	return static_cast<int>(sizeof(kWorldHudMenu) / sizeof(kWorldHudMenu[0]));
@@ -104,7 +107,7 @@ inline constexpr bool WorldHudMenuItemsValid() {
 		const WorldHudMenuItem& item = kWorldHudMenu[i];
 		if ((item.action == WorldHudMenuAction::OpenPage) != (item.targetPage >= 0)) return false;
 	}
-	return WorldHudMenuItemCount() == 24 && WorldHudMenuPageCount() == 3;
+	return WorldHudMenuItemCount() == 25 && WorldHudMenuPageCount() == 3;
 }
 static_assert(WorldHudMenuItemsValid(), "world HUD menu order, targets, or pagination need review");
 inline const WorldHudMenuItem* WorldHudMenuItemAt(int subpage, int digit) {
@@ -115,6 +118,7 @@ inline const WorldHudMenuItem* WorldHudMenuItemAt(int subpage, int digit) {
 inline bool WorldHudMenuItemEnabled(WorldHudMenuAction action) {
 	switch (action) {
 	case WorldHudMenuAction::ToggleHideAll: return g_optHideAllWorldHud;
+	case WorldHudMenuAction::ToggleTankRockPath: return TankRockPathEnabled();
 	case WorldHudMenuAction::ToggleTeamHud: return g_optTeamWorldHud;
 	case WorldHudMenuAction::ToggleWitchKill: return g_optWorldWitchKill;
 	case WorldHudMenuAction::ToggleTankKill: return g_optWorldTankKill;

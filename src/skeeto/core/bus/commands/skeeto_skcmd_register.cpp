@@ -14,41 +14,84 @@
 #include "clientux/system/skeeto_crash_guard_runtime.h"
 #include "clientux/system/skeeto_skt_cvar.h"
 #include "clientux/combat/skeeto_cf_feedback_runtime.h"
+#include <atomic>
 #include <cstdlib>
 #include <cstring>
 
 extern bool g_needDefaultMenuBind;
 extern void* g_engine;
 
-// Engine ConCommand callback (same ABI Necola uses for necola_menu).
+// Called only by the bootstrap worker. The native constructor may enqueue
+// the object before ICvar has linked it; storage therefore survives a missing
+// immediate lookup, and the same name must not be constructed twice.
+struct OwnedEngineCommand {
+	const char* name;
+	void* callback;
+	void* object;
+};
+static OwnedEngineCommand g_ownedEngineCommands[128]{};
+static unsigned g_ownedEngineCommandCount = 0;
+static unsigned g_engineCommandWarnings = 0;
 static void* g_skeetoMenuCmd = nullptr;
+static std::atomic_bool g_skeetoMenuCmdReady{false};
 static uintptr_t g_conCmdCtor = 0;
 
+static void WarnCommandRegistration(const char* name, const char* reason) {
+	if (g_engineCommandWarnings >= 12) return;
+	++g_engineCommandWarnings;
+	Log("WARN: cmd '%s' not confirmed: %s", name, reason);
+}
+
 void* RegisterEngineCommand(const char* name, void* cb, const char* help) {
-	if (!g_cvar || !name || !cb) return nullptr;
-	using FindCmdBaseFn = void*(__thiscall*)(void*, const char*);
-	auto findFn = (FindCmdBaseFn)VGet(g_cvar, 10);
-	if (findFn && IsExec((void*)findFn)) {
-		void* existing = findFn(g_cvar, name);
-		if (existing) {
-			Log("cmd '%s' already registered %p", name, existing);
-			return existing;
+	if (!g_cvar || !name || !name[0] || !cb) return nullptr;
+	// ICvar007: FindCommandBase sees every name; FindCommand only returns commands.
+	using FindFn = void*(__thiscall*)(void*, const char*);
+	const auto findBase = (FindFn)VGet(g_cvar, 10);
+	const auto findCommand = (FindFn)VGet(g_cvar, 14);
+	if (!findBase || !findCommand || !IsExec((void*)findBase) || !IsExec((void*)findCommand)) {
+		WarnCommandRegistration(name, "ICvar lookup unavailable");
+		return nullptr;
+	}
+
+	const OwnedEngineCommand* owned = nullptr;
+	for (unsigned i = 0; i < g_ownedEngineCommandCount; ++i) {
+		if (_stricmp(g_ownedEngineCommands[i].name, name) == 0) {
+			owned = &g_ownedEngineCommands[i];
+			break;
 		}
 	}
+	void* existing = findBase(g_cvar, name);
+	if (existing) {
+		if (owned && existing == owned->object && cb == owned->callback
+			&& findCommand(g_cvar, name) == existing)
+			return existing;
+		WarnCommandRegistration(name, "name already owned by a different entry");
+		return nullptr;
+	}
+	if (owned) return nullptr; // Existing construction may still be queued by client.dll.
+
 	if (!g_conCmdCtor) {
 		const char* ctorPat =
 			"55 8B EC 8B 45 0C 53 33 DB 56 8B F1 8B 4D 18 80 4E 20 02 89 46 18 8A 46";
 		g_conCmdCtor = FindPat("client.dll", ctorPat);
 	}
 	if (!g_conCmdCtor || !IsExec((void*)g_conCmdCtor)) {
-		Log("WARN: ConCommand ctor not found — '%s' skipped", name);
+		WarnCommandRegistration(name, "ConCommand constructor unavailable");
 		return nullptr;
 	}
-	void* mem = malloc(96);
+	if (g_ownedEngineCommandCount >= sizeof(g_ownedEngineCommands) / sizeof(g_ownedEngineCommands[0])) {
+		WarnCommandRegistration(name, "owned command table full");
+		return nullptr;
+	}
+	void* mem = calloc(1, 96);
 	if (!mem) return nullptr;
-	memset(mem, 0, 96);
+	g_ownedEngineCommands[g_ownedEngineCommandCount++] = {name, cb, mem};
 	using CtorFn = void(__thiscall*)(void*, const char*, void*, const char*, int, int);
 	((CtorFn)g_conCmdCtor)(mem, name, cb, help, kFCvarClientCmdCanExecute, 0);
+	if (findCommand(g_cvar, name) != mem) {
+		WarnCommandRegistration(name, "native registry did not return the constructed command");
+		return nullptr;
+	}
 	Log("cmd '%s' registered ctor=%p cmd=%p", name, (void*)g_conCmdCtor, mem);
 	return mem;
 }
@@ -61,6 +104,7 @@ void RegisterSkeetoMenuCommand() {
 	}
 	g_skeetoMenuCmd = RegisterEngineCommand("skeeto_menu", (void*)&SkCmd_SkeetoMenu,
 		"Toggle Skeeto menu (bind <key> skeeto_menu)");
+	g_skeetoMenuCmdReady.store(g_skeetoMenuCmd != nullptr, std::memory_order_release);
     RegisterEngineCommand("skeeto_viewmodel_mirror", (void*)&SkCmd_ViewModelMirror, "Control global full-viewmodel mirroring: 0|1|toggle selects global mode; bind supported");
 	RegisterEngineCommand("skeeto_freecam", (void*)&SkCmd_FreeCam,
 		"Free camera flight toggle; 0|1|toggle|status (bindable)");
@@ -222,7 +266,7 @@ void RegisterSkeetoMenuCommand() {
 void EnsureDefaultMenuBind() {
 	if (!g_optForceMenuBind) return;
 	if (!g_needDefaultMenuBind || g_menuDefaultBindDone) return;
-	if (!g_engine) return;
+	if (!g_engine || !g_skeetoMenuCmdReady.load(std::memory_order_acquire)) return;
 	EngClientCmd("bind [ \"skeeto_menu\"");
 	g_menuDefaultBindDone = true;
 	g_needDefaultMenuBind = false;

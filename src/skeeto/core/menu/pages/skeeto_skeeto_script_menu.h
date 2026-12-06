@@ -38,7 +38,6 @@ enum class SkeetoScriptMenuAction : unsigned char {
 	OpenAlarmCarGlow,
 	OpenClientPerf,
 	OpenFpb,
-	OpenDamageNumbers,
 };
 struct SkeetoScriptMenuItem {
 	UiId labelId;
@@ -74,7 +73,6 @@ static constexpr SkeetoScriptMenuItem kSkeetoScriptMenuItems[] = {
 	{UiId::AlarmCarGlowEntry, L"[6] 警报车武装描边，即Alarm Car Glow 【进入设置】", SkeetoScriptMenuAction::OpenAlarmCarGlow, kMenuPageAlarmCarGlow},
 	{UiId::ClientPerfEntry, L"[7] 客户端性能预设，即Client Perf Presets 【进入设置】", SkeetoScriptMenuAction::OpenClientPerf, kMenuPageClientPerf},
 	{UiId::FpbEntry, L"[8] 更好的第一人称身体，即Lux's Survivor Legs script(Advanced) 【进入设置】", SkeetoScriptMenuAction::OpenFpb, kMenuPageFpb},
-	{UiId::ScriptDamageNumbersEntry, L"[9] 3D 伤害数字与击杀计数，即3D Damage, Kills 【进入设置】", SkeetoScriptMenuAction::OpenDamageNumbers, kMenuPageDamageKillHud},
 };
 static constexpr int SkeetoScriptMenuItemCount() {
 	return static_cast<int>(sizeof(kSkeetoScriptMenuItems) / sizeof(kSkeetoScriptMenuItems[0]));
@@ -99,11 +97,10 @@ static constexpr bool SkeetoScriptMenuItemsValid() {
 			|| item.action == SkeetoScriptMenuAction::OpenSupplyScan
 			|| item.action == SkeetoScriptMenuAction::OpenAlarmCarGlow
 			|| item.action == SkeetoScriptMenuAction::OpenClientPerf
-			|| item.action == SkeetoScriptMenuAction::OpenFpb
-			|| item.action == SkeetoScriptMenuAction::OpenDamageNumbers;
+			|| item.action == SkeetoScriptMenuAction::OpenFpb;
 		if (opensPage != (item.targetPage >= 0)) return false;
 	}
-	return SkeetoScriptMenuItemCount() == 27 && SkeetoScriptMenuPageCount() == 3
+	return SkeetoScriptMenuItemCount() == 26 && SkeetoScriptMenuPageCount() == 3
 		&& kSkeetoScriptMenuItems[0].action == SkeetoScriptMenuAction::ToggleLowHealthCue
 		&& kSkeetoScriptMenuItems[1].action == SkeetoScriptMenuAction::ToggleHealFade
 		&& kSkeetoScriptMenuItems[2].action == SkeetoScriptMenuAction::ToggleEmptyMagSound
@@ -126,8 +123,7 @@ static constexpr bool SkeetoScriptMenuItemsValid() {
 		&& kSkeetoScriptMenuItems[22].action == SkeetoScriptMenuAction::OpenSupplyScan
 		&& kSkeetoScriptMenuItems[23].action == SkeetoScriptMenuAction::OpenAlarmCarGlow
 		&& kSkeetoScriptMenuItems[24].action == SkeetoScriptMenuAction::OpenClientPerf
-		&& kSkeetoScriptMenuItems[25].action == SkeetoScriptMenuAction::OpenFpb
-		&& kSkeetoScriptMenuItems[26].action == SkeetoScriptMenuAction::OpenDamageNumbers;
+		&& kSkeetoScriptMenuItems[25].action == SkeetoScriptMenuAction::OpenFpb;
 }
 static_assert(SkeetoScriptMenuItemsValid(), "SkeetoScript menu order, targets, or pagination need review");
 static const SkeetoScriptMenuItem* SkeetoScriptMenuItemAt(int subpage, int digit) {
@@ -231,8 +227,7 @@ if (g_menuSub == 1) {
 			|| item->action == SkeetoScriptMenuAction::OpenSupplyScan
 			|| item->action == SkeetoScriptMenuAction::OpenAlarmCarGlow
 			|| item->action == SkeetoScriptMenuAction::OpenClientPerf
-			|| item->action == SkeetoScriptMenuAction::OpenFpb
-			|| item->action == SkeetoScriptMenuAction::OpenDamageNumbers;
+			|| item->action == SkeetoScriptMenuAction::OpenFpb;
 		if (opens)
 			wcsncpy_s(buf, _countof(buf), UiText(item->labelId, item->label), _TRUNCATE);
 		else

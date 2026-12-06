@@ -220,6 +220,9 @@ bool WorldHudPagesMenuKey(int digit) {
 			return true;
 		}
 		switch (item->action) {
+		case WorldHudMenuAction::ToggleTankRockPath:
+			TankRockPathSetEnabled(!TankRockPathEnabled());
+			break;
 		case WorldHudMenuAction::ToggleTeamHud:
 			g_optTeamWorldHud = !g_optTeamWorldHud;
 			break;

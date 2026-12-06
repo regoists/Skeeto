@@ -87,6 +87,7 @@ struct Parser {
         if(++map->entities>MaxEntities){Fail();return;}
         map->checkpoint.Add(entity.classname,entity.name,entity.origin,entity.hasOrigin,entity.parent,entity.nextMap,entity.landmark,entity.flags);
         if(!suppliesEnabled)return;
+        map->RecordUpgradeSite(entity);
         unsigned label=Label(entity);if(!label||!entity.hasOrigin)return;
         if(map->supplies>=MaxSupplies){Fail();return;}
         auto& s=map->records[map->supplies++];s={};

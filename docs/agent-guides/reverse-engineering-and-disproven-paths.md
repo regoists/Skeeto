@@ -10,6 +10,17 @@ Read this guide before changing Source/L4D2 binaries, interfaces, offsets, signa
 - Dynamic debugging, process attach, memory writes, or Hook validation must be directly related to the current task, and must first confirm the game process, anti-cheat impact, and thread boundaries.
 - Machine-local tools live under Git-ignored `tools/local/reverse/`. Do not commit decompilers, download packages, Ghidra projects, or Valve/L4N DLLs copied from the game directory. At task end, clean your own Ghidra projects, decompile text, and probes; keep conclusions in tracked docs and put raw dumps in `archive/`.
 
+## Skeeto-owned console objects
+
+- L4D2 2.2.4.3 (Steam Build 26770911), retail x86 client.dll SHA-256 4D01ED9FB856D57CE549B8587C386F361083EE581B001295FAC0EFF4C835D52D: the stock cl_crosshair_red initialization calls the bounded ConVar constructor (RVA 0x3D4370, thiscall, eight stack arguments, ret 0x20). It leads to Create (0x3D3F60), which allocates the value string through the game's allocator. The constructor's primary table (RVA 0x65AF3C) has the concrete float setter at slot 13 (0x3D3D40; reads the stack float and compares with m_fValue). Runtime resolves the unique constructor signature and checks the setter shape and the registered stock variable before constructing; the listed RVAs are evidence, not runtime addresses.
+- Initialize and set owned audio ConVars on Paint. Bootstrap may scan the loaded client image but does not touch these variables. Keep archive and INI persistence; the owned variables may not exist during an early autoexec, so live verification must separately check command availability and audio-variable timing. Menu writes use the native setter through the Paint pump. Do not substitute foreign objects with the same names, hand-build string buffers or share the owned setter with stock overrides. The outer object and literal strings are process-lifetime; the native ConVar owns its resizable value.
+- Confirm command registration by exact object and typed lookup. Do not mark a foreign or merely queued object ready, or take ownership when a command name collides. Keep the existing early command bootstrap unless a live startup trace justifies changing its timing.
+
+## Input and entity identity
+
+- L4D2 snapshot `engine/keys.cpp` (FilterKey): capture release ownership when the press is consumed, not from the UI state at release time. Skeeto's IN_KeyEvent detour follows this rule for menu binding suppression; the Paint physical-key path still drives menu actions.
+- L4D2 snapshot `game/shared/entitylist_base.h` (LookupEntity): a native handle lookup compares both the entry index and its serial. Use the strict path for queued attribution and retained outline ownership. A verified miss is final. With no verified slot, an exact current entity self-handle can establish identity; index-only lookups do not.
+
 ## Machine-local tools
 
 - Install entry: `powershell -ExecutionPolicy Bypass -File tools/setup_reverse_tools.ps1`; if Ghidra is already present and you only check Python packages, pass `-SkipGhidra`. `tools/show_reverse_tools.ps1` verifies the machine's actual layout; do not guess global PATH or write machine absolute paths into shared files.

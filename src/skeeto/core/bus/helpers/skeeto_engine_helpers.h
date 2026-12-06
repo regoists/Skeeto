@@ -60,6 +60,22 @@ int FindOffset(RecvTable* table, const char* propName);
 
 int ConVarReadIntBounded(void* var, int lo, int hi);
 void* CvarFind(const char* name);
+// Exact bounded readbacks for user-initiated operations, not hot paths.
+// Only ordinary local variables with the verified native setter may be written.
+constexpr size_t kCvarNativeTextCapacity = 256;
+enum class CvarTextResult { Unavailable, Restricted, Applied };
+struct CvarValueSnapshot {
+	char text[kCvarNativeTextCapacity];
+	float number;
+	int integer;
+};
+bool CvarReadValueSnapshot(void* var, CvarValueSnapshot& snapshot);
+bool CvarMatchesNumericSnapshot(void* var, const CvarValueSnapshot& snapshot);
+// Applied means both the original text and the numeric fields were verified.
+CvarTextResult CvarRestoreNativeClientValue(void* var, const CvarValueSnapshot& baseline);
+bool CvarReadNativeText(void* var, char* out, size_t cap);
+bool CvarCanSetNativeClientText(void* var);
+CvarTextResult CvarSetNativeClientText(void* var, const char* value, char* actual, size_t cap);
 const char* ReadMpGamemode();
 void* FindCvarVar(const char* name);
 void* CvarParent(void* var);

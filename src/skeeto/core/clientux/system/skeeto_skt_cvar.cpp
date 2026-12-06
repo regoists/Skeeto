@@ -6,6 +6,7 @@
 #include "bus/skeeto_host.h"
 #include "clientux/system/skeeto_idle_flashlight.h"
 #include "bus/helpers/skeeto_memread.h"
+#include "shared/skeeto_fcvar_bits.h"
 #include <Windows.h>
 #include <ShlObj.h>
 #include <atomic>
@@ -15,7 +16,10 @@
 #include <cmath>
 
 static void SktCvarApplyLoaded();
-static bool SktCvarSetFromString(void* var, const char* name, const char* value);
+static bool SktCvarSetFromString(void* var, const char* name, const char* value, char* actual, size_t cap);
+static bool SktCvarRestore(void* var, const char* name, const CvarValueSnapshot& original);
+static bool SktCvarNameOk(const char* name);
+static bool SktCvarPinValueOk(const char* value);
 
 int CmdArgC(const int* cmd);
 const char* CmdArg(const int* cmd, int i);
@@ -32,9 +36,11 @@ extern std::atomic_bool g_run;
 
 struct SktCvarSlot {
 	char name[80];
-	char original[64];
+	CvarValueSnapshot original;
 	char desired[192];
 	bool haveOriginal;
+	bool haveDesired;
+	bool appliedLive;
 };
 static SktCvarSlot g_sktCvarSlots[kSktCvarMax]{};
 static int g_sktCvarN = 0;
@@ -59,18 +65,20 @@ static SktCvarSlot* SktCvarFindSlot(const char* name, bool add) {
 	return &s;
 }
 
-static void SktCvarRemember(const char* name, const char* original, const char* desired) {
+static void SktCvarRemember(const char* name, const CvarValueSnapshot* original, const char* desired, bool applied = false) {
+	if (!SktCvarNameOk(name) || !SktCvarPinValueOk(desired)) return;
 	SktCvarSlot* s = SktCvarFindSlot(name, true);
 	if (!s) {
 		Log("skt_cvar: track table full (%s)", name ? name : "?");
 		return;
 	}
 	if (!s->haveOriginal && original) {
-		strncpy(s->original, original, sizeof(s->original) - 1);
+		s->original = *original;
 		s->haveOriginal = true;
 	}
-	if (desired)
-		strncpy(s->desired, desired, sizeof(s->desired) - 1);
+	strcpy_s(s->desired, desired);
+	s->haveDesired = true;
+	if (applied) s->appliedLive = true;
 	if (!g_sktCvarLoading && g_optSktCvarRemember)
 		g_sktCvarSaveAt = GetTickCount() + 400u;
 }
@@ -83,8 +91,11 @@ void SktCvarSuspendLive() {
 	int n = 0;
 	for (int i = 0; i < g_sktCvarN; ++i) {
 		SktCvarSlot& s = g_sktCvarSlots[i];
-		if (!s.haveOriginal || !s.name[0]) continue;
-		if(SktCvarSetFromString(nullptr,s.name,s.original))++n;
+		if (!s.appliedLive || !s.haveOriginal || !s.name[0]) continue;
+		if (SktCvarRestore(CvarFind(s.name), s.name, s.original)) {
+			s.appliedLive = false;
+			++n;
+		}
 	}
 	if (n)
 		Log("skt_cvar: suspended %d poke(s) for mod-ban policy", n);
@@ -93,14 +104,7 @@ void SktCvarSuspendLive() {
 void SktCvarResumeLive() {
 	if (!g_sktCvarSuspended) return;
 	g_sktCvarSuspended = false;
-	int n = 0;
-	for (int i = 0; i < g_sktCvarN; ++i) {
-		SktCvarSlot& s = g_sktCvarSlots[i];
-		if (!s.desired[0] || !s.name[0]) continue;
-		if(SktCvarSetFromString(nullptr,s.name,s.desired))++n;
-	}
-	if (n)
-		Log("skt_cvar: resumed %d poke(s)", n);
+	SktCvarApplyLoaded();
 }
 
 // The engine can reset client ConVars during map loading. Reapply values
@@ -122,9 +126,9 @@ void SktCvarConPrint(const char* line) {
 
 static bool SktCvarNameOk(const char* s) {
 	if (!s || !s[0]) return false;
-	int n = 0;
+	size_t n = 0;
 	for (; s[n]; ++n) {
-		if (n >= 128) return false;
+		if (n >= sizeof(SktCvarSlot::name) - 1) return false;
 		const unsigned char c = (unsigned char)s[n];
 		if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
 			|| (c >= '0' && c <= '9') || c == '_'))
@@ -181,66 +185,123 @@ void UiLanguagePump() {
 	}
 }
 
-// Numeric fields are source of truth. m_pszString may stay stale when the buffer is
-// shorter than the new digits (fog_end 99999 still showing "1").
-void SktCvarFormatValue(void* var, char* out, int outN) {
-	if (!out || outN <= 0) return;
-	out[0] = 0;
-	int n = 0;
-	float f = 0.f;
-	if (CvarReadPair(var, &n, &f)) {
-		if (f == f && fabsf(f - (float)n) < 0.0001f)
-			snprintf(out, outN, "%d", n);
-		else
-			snprintf(out, outN, "%g", (double)f);
-		return;
-	}
-	const char* str = SktCvarReadCString(var);
-	snprintf(out, outN, "%s", (str && str[0]) ? str : "?");
+static bool SktCvarPinValueOk(const char* value) {
+	return value && strnlen_s(value, sizeof(SktCvarSlot::desired)) < sizeof(SktCvarSlot::desired)
+		&& !strchr(value, '\r') && !strchr(value, '\n');
 }
 
-// L4N/skt_cvar write path lives in CvarWriteValue.
-static bool SktCvarSetFromString(void* var, const char* name, const char* value) {
-    (void)var;
-    if(!_stricmp(name,"r_flashlightbrightness")){
-        char* end=nullptr;float number=strtof(value,&end);
-        if(end==value||*end||!_finite(number)||!CvarFind(name))return false;
-        IdleFlashlightBrightWrite(number);return true;
-    }
-    return CvarWriteValue(name,value);
+static bool SktCvarUsesLegacyNumeric(void* var, const char* name) {
+	if (!_stricmp(name, "r_flashlightbrightness")) return true;
+	// The existing explicit numeric path historically accepts game/debug
+	// variables. No ordinary ABI failure is eligible for this route.
+	constexpr int legacy = kFCvarGameDll | kFCvarReplicated | kFCvarCheat | kFCvarDevOnly | kFCvarHidden;
+	const int flags = CvarFlagsOf(var);
+	return (flags & legacy) && !(flags & (1 << 5) /* PROTECTED */);
+}
+
+static bool SktCvarParseLegacyNumber(const char* value, float& number) {
+	char* end = nullptr;
+	number = strtof(value, &end);
+	return end != value && !*end && _finite(number);
+}
+
+static bool SktCvarReadTrackedValue(void* var, const char* name, char* out, size_t cap) {
+	if (!CvarReadNativeText(var, out, cap)) return false;
+	if (!SktCvarUsesLegacyNumeric(var, name)) return true;
+	float value = 0.f;
+	if (!CvarReadPair(var, nullptr, &value) || !_finite(value)) return false;
+	const int n = snprintf(out, cap, "%.9g", double(value));
+	return n >= 0 && static_cast<size_t>(n) < cap;
+}
+
+static bool SktCvarCanRecordWhilePaused(void* var, const char* name, const char* value) {
+	float number = 0.f;
+	return SktCvarUsesLegacyNumeric(var, name) ? SktCvarParseLegacyNumber(value, number)
+		: CvarCanSetNativeClientText(var);
+}
+
+static bool SktCvarSetFromString(void* var, const char* name, const char* value, char* actual, size_t cap) {
+	if (!var || !actual || cap == 0) return false;
+	const bool flashlight = !_stricmp(name, "r_flashlightbrightness");
+	if (!flashlight) {
+		const auto native = CvarSetNativeClientText(var, value, actual, cap);
+		if (native == CvarTextResult::Applied) return true; // Preserve actual clamp/normalization.
+		if (native != CvarTextResult::Restricted) return false; // Never fall back after an ABI/read failure.
+		if (!SktCvarUsesLegacyNumeric(var, name)) return false;
+	}
+	float expected = 0.f;
+	if (!SktCvarParseLegacyNumber(value, expected)) return false;
+	if (flashlight)
+		IdleFlashlightBrightWrite(expected);
+	else if (!CvarWriteValue(name, value))
+		return false;
+	// The legacy path updates the numeric fields synchronously but may leave
+	// its text stale. Do not assert an exact string or renderer change here.
+	float observed = 0.f;
+	if (!CvarReadPair(var, nullptr, &observed) || observed != expected) return false;
+	return snprintf(actual, cap, "%.9g", double(observed)) > 0;
+}
+
+static bool SktCvarRestore(void* var, const char* name, const CvarValueSnapshot& original) {
+	if (!var) return false;
+	const bool flashlight = !_stricmp(name, "r_flashlightbrightness");
+	if (!flashlight) {
+		const auto native = CvarRestoreNativeClientValue(var, original);
+		if (native == CvarTextResult::Applied) return true;
+		if (native != CvarTextResult::Restricted || !SktCvarUsesLegacyNumeric(var, name)) return false;
+	}
+	if (CvarMatchesNumericSnapshot(var, original)) return true;
+	if (!_finite(original.number)) return false;
+	char value[48]{}, actual[48]{};
+	snprintf(value, sizeof(value), "%.9g", double(original.number));
+	return SktCvarSetFromString(var, name, value, actual, sizeof(actual))
+		&& CvarMatchesNumericSnapshot(var, original);
 }
 
 static void SktCvarPrintValue(const char* name, void* var) {
-	char cur[64]{};
-	SktCvarFormatValue(var, cur, (int)sizeof(cur));
-	char line[280]{};
+	char cur[kCvarNativeTextCapacity]{};
+	if (!SktCvarReadTrackedValue(var, name, cur, sizeof(cur)) && !CvarReadNativeText(var, cur, sizeof(cur))) {
+		SktCvarConPrint("[Skeeto] skt_cvar: value unavailable or too long");
+		return;
+	}
+	char line[352]{};
 	snprintf(line, sizeof(line), "%s: %s", name, cur);
 	SktCvarConPrint(line);
 }
 
-// Paint action edge only. Reuse skt_cvar policy and the same bounded
-// session table; unlike the console command, a dragged value produces no log IO.
-int SktCvarMenuWrite(const char* name,float value){
-    void* var=CvarFind(name);if(!var)return 0;
-    auto* slot=SktCvarFindSlot(name,false);if(!slot&&g_sktCvarN>=kSktCvarMax)return 0;
-    char original[64]{},desired[48]{};
-    if(!slot)SktCvarFormatValue(var,original,(int)sizeof(original));
-    snprintf(desired,sizeof(desired),"%.9g",double(value));
-    if(g_pureSuppress.load(std::memory_order_relaxed)){
-        SktCvarRemember(name,slot?nullptr:original,desired);return 2;
-    }
-    if(!SktCvarSetFromString(var,name,desired))return 0;
-    SktCvarRemember(name,slot?nullptr:original,desired);return 1;
+// Paint action edge only; like the console action this must have a complete
+// baseline before writing, and may not mutate a variable the table cannot hold.
+int SktCvarMenuWrite(const char* name, float value) {
+	if (!SktCvarNameOk(name) || !_finite(value)) return 0;
+	void* var = CvarFind(name);
+	if (!var) return 0;
+	auto* slot = SktCvarFindSlot(name, false);
+	if (!slot && g_sktCvarN >= kSktCvarMax) return 0;
+	CvarValueSnapshot original{};
+	char desired[48]{};
+	const bool needOriginal = !slot || !slot->haveOriginal;
+	if (needOriginal && !CvarReadValueSnapshot(var, original)) return 0;
+	snprintf(desired, sizeof(desired), "%.9g", double(value));
+	if (g_pureSuppress.load(std::memory_order_relaxed)) {
+		if (!SktCvarCanRecordWhilePaused(var, name, desired)) return 0;
+		SktCvarRemember(name, nullptr, desired);
+		return 2;
+	}
+	char actual[kCvarNativeTextCapacity]{};
+	if (!SktCvarSetFromString(var, name, desired, actual, sizeof(actual)) || !SktCvarPinValueOk(actual)) return 0;
+	SktCvarRemember(name, needOriginal ? &original : nullptr, actual, true);
+	return 1;
 }
 
 void SkCmd_Cvar(int* cmd) {
-	if (CmdArgC(cmd) < 2) {
+	const int argc = CmdArgC(cmd);
+	if (argc < 2) {
 		SktCvarConPrint("[Skeeto] skt_cvar <name> [value]");
 		return;
 	}
 	const char* name = CmdArg(cmd, 1);
 	if (!SktCvarNameOk(name)) {
-		SktCvarConPrint("[Skeeto] skt_cvar: bad ConVar name");
+		SktCvarConPrint("[Skeeto] skt_cvar: bad or overlong ConVar name");
 		return;
 	}
 	void* var = CvarFind(name);
@@ -250,46 +311,64 @@ void SkCmd_Cvar(int* cmd) {
 		SktCvarConPrint(line);
 		return;
 	}
-	if (CmdArgC(cmd) < 3) {
+	if (argc < 3) {
 		SktCvarPrintValue(name, var);
 		return;
 	}
-	char value[192]{};
-	int o = 0;
-	for (int i = 2; i < CmdArgC(cmd); ++i) {
-		const char* a = CmdArg(cmd, i);
-		if (!a || !a[0]) continue;
-		if (o && o < (int)sizeof(value) - 1)
-			value[o++] = ' ';
-		for (const char* p = a; *p && o < (int)sizeof(value) - 1; ++p)
-			value[o++] = *p;
+	char value[sizeof(SktCvarSlot::desired)]{};
+	size_t count = 0;
+	for (int i = 2; i < argc; ++i) {
+		const char* token = CmdArg(cmd, i);
+		if (!token) token = "";
+		const size_t n = strnlen_s(token, sizeof(value));
+		const size_t separator = i == 2 ? 0 : 1;
+		if (n + separator >= sizeof(value) - count) {
+			SktCvarConPrint("[Skeeto] skt_cvar: value too long (nothing changed)");
+			return;
+		}
+		if (separator) value[count++] = ' ';
+		memcpy(value + count, token, n);
+		count += n;
 	}
-	value[o] = 0;
-	if (!value[0]) {
-		SktCvarPrintValue(name, var);
+	if (!SktCvarPinValueOk(value)) {
+		SktCvarConPrint("[Skeeto] skt_cvar: value cannot be stored");
 		return;
 	}
-	char oldVal[64]{};
-	SktCvarFormatValue(var, oldVal, (int)sizeof(oldVal));
+	if (!SktCvarFindSlot(name, false) && g_sktCvarN >= kSktCvarMax) {
+		SktCvarConPrint("[Skeeto] skt_cvar: pin table full (nothing changed)");
+		return;
+	}
+	CvarValueSnapshot original{};
+	if (!CvarReadValueSnapshot(var, original)) {
+		SktCvarConPrint("[Skeeto] skt_cvar: unable to read complete baseline (nothing changed)");
+		return;
+	}
+	char line[620]{};
 	if (g_pureSuppress.load(std::memory_order_relaxed)) {
-		SktCvarRemember(name, oldVal, value);
-		char line[280]{};
+		if (!SktCvarCanRecordWhilePaused(var, name, value)) {
+			SktCvarConPrint("[Skeeto] skt_cvar: unsupported value or variable (not pinned)");
+			return;
+		}
+		SktCvarRemember(name, nullptr, value);
 		snprintf(line, sizeof(line), "%s: recorded %s (inactive on addon-ban server)", name, value);
 		SktCvarConPrint(line);
-		Log("skt_cvar %s: recorded %s (policy lock)", name, value);
 		return;
 	}
-	if (!SktCvarSetFromString(var, name, value)) {
-		SktCvarConPrint("skt_cvar: set failed");
+	char oldNumber[48]{};
+	const char* oldVal = original.text;
+	if (SktCvarUsesLegacyNumeric(var, name)) {
+		snprintf(oldNumber, sizeof(oldNumber), "%.9g", double(original.number));
+		oldVal = oldNumber;
+	}
+	char actual[kCvarNativeTextCapacity]{};
+	if (!SktCvarSetFromString(var, name, value, actual, sizeof(actual)) || !SktCvarPinValueOk(actual)) {
+		SktCvarConPrint("[Skeeto] skt_cvar: set refused or not verified (not pinned)");
 		return;
 	}
-	SktCvarRemember(name, oldVal, value);
-	char newVal[64]{};
-	SktCvarFormatValue(var, newVal, (int)sizeof(newVal));
-	char line[280]{};
-	snprintf(line, sizeof(line), "%s: %s -> %s", name, oldVal, newVal);
+	SktCvarRemember(name, &original, actual, true);
+	snprintf(line, sizeof(line), "%s: %s -> %s", name, oldVal, actual);
 	SktCvarConPrint(line);
-	Log("skt_cvar %s: %s -> %s", name, oldVal, newVal);
+	Log("skt_cvar %s: %s -> %s", name, oldVal, actual);
 }
 void SktCvarPinPath(wchar_t* out, int cap) {
 	if (!out || cap < 8) return;
@@ -315,7 +394,7 @@ void SktCvarEnsureLoaded() {
 		*eq = 0;
 		char* val = eq + 1;
 		val[strcspn(val, "\r\n")] = 0;
-		if (!SktCvarNameOk(line) || strlen(line) >= 80 || strlen(val) >= 192 || !val[0]) continue;
+		if (!SktCvarNameOk(line) || !SktCvarPinValueOk(val)) continue;
 		SktCvarRemember(line, nullptr, val);
 	}
 	fclose(f);
@@ -326,24 +405,25 @@ void SktCvarEnsureLoaded() {
 void SktCvarApplyLoaded() {
 	SktCvarEnsureLoaded();
 	if (g_sktCvarSuspended || !SkeetoFeaturesOn()) return;
+	int refused = 0;
 	for (int i = 0; i < g_sktCvarN; ++i) {
 		SktCvarSlot& s = g_sktCvarSlots[i];
-		if (!s.name[0] || !s.desired[0]) continue;
+		if (!s.name[0] || !s.haveDesired) continue;
 		void* var = CvarFind(s.name);
-		if (!var) {
-			Log("skt_cvar: remembered pin skipped, ConVar missing (%s)", s.name);
+		CvarValueSnapshot original{};
+		char actual[kCvarNativeTextCapacity]{};
+		if (!var || (!s.haveOriginal && !CvarReadValueSnapshot(var, original))
+			|| !SktCvarSetFromString(var, s.name, s.desired, actual, sizeof(actual))) {
+			++refused;
 			continue;
 		}
 		if (!s.haveOriginal) {
-			char original[64]{};
-			SktCvarFormatValue(var, original, (int)sizeof(original));
-			if (original[0]) {
-				strncpy(s.original, original, sizeof(s.original) - 1);
-				s.haveOriginal = true;
-			}
+			s.original = original;
+			s.haveOriginal = true;
 		}
-		SktCvarSetFromString(var, s.name, s.desired);
+		s.appliedLive = true;
 	}
+	if (refused) Log("skt_cvar: %d remembered value(s) refused or unverified", refused);
 }
 
 void SktCvarFlushPins(bool force) {
@@ -360,7 +440,7 @@ void SktCvarFlushPins(bool force) {
 	job.n = 0;
 	for (int i = 0; i < g_sktCvarN && job.n < kSktCvarMax; ++i) {
 		const SktCvarSlot& s = g_sktCvarSlots[i];
-		if (!s.name[0] || !s.desired[0] || !SktCvarNameOk(s.name)) continue;
+		if (!s.name[0] || !s.haveDesired || !SktCvarNameOk(s.name)) continue;
 		strncpy(job.name[job.n], s.name, 79);
 		strncpy(job.desired[job.n], s.desired, 191);
 		++job.n;
@@ -370,11 +450,13 @@ void SktCvarFlushPins(bool force) {
 }
 
 void SktCvarClearPins() {
+	int unverified = 0;
 	for (int i = 0; i < g_sktCvarN; ++i) {
 		SktCvarSlot& s = g_sktCvarSlots[i];
-		if (s.haveOriginal && s.name[0])
-			SktCvarSetFromString(nullptr, s.name, s.original);
+		if (s.appliedLive && s.haveOriginal && s.name[0] && !SktCvarRestore(CvarFind(s.name), s.name, s.original))
+			++unverified;
 	}
+	if (unverified) Log("skt_cvar: %d original value(s) could not be verified on clear", unverified);
 	g_sktCvarN = 0;
 	memset(g_sktCvarSlots, 0, sizeof(g_sktCvarSlots));
 	g_sktCvarSaveAt = 0;

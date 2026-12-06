@@ -301,7 +301,7 @@ void ThrowNoticeHudPump() {
 			continue;
 		if (g_throwNoticeSeen[job.index] == handle)
 			continue;
-		void* player = EntFromHandle(job.thrower);
+		void* player = EntFromHandleStrict(job.thrower);
 		const int playerIndex = job.thrower & 0xfff;
 		int team = 0;
 		PlayerInfo info{};

@@ -3083,6 +3083,26 @@ void* EntFromHandle(int h) {
 	return EntGet(idx);
 }
 
+void* EntFromHandleStrict(int h) {
+	if (h == 0 || h == -1 || !HandleLookupOnPaintThread()) return nullptr;
+	const int idx = h & 0xFFF;
+	if (idx <= 0 || idx >= 2048) return nullptr;
+	// CBaseEntityList::LookupEntity matches both entry and serial. A miss
+	// from the verified native resolver is conclusive; never retry by index.
+	if (HandleLookupUsable()) return EntFromHandleSlot(h);
+	// When the native slot is not proven, the same IHandleEntity accessor
+	// used to prove it can still attest the full current handle.
+	void* candidate = EntGet(idx);
+	if (!candidate || !EntReadable(candidate)) return nullptr;
+	using GetRef = const unsigned long*(__thiscall*)(void*);
+	auto getRef = reinterpret_cast<GetRef>(VGet(candidate, 2));
+	if (!getRef || !IsExec(reinterpret_cast<void*>(getRef))) return nullptr;
+	const unsigned long* ph = getRef(candidate);
+	unsigned long actual = 0;
+	return ph && EntRead(ph, 0, &actual) && actual == static_cast<unsigned long>(h)
+		? candidate : nullptr;
+}
+
 int EntIndexFromHandle(int h) {
 	if (h == 0 || h == -1) return 0;
 	const int idx = h & 0xFFF;

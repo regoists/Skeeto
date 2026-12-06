@@ -260,13 +260,13 @@ void MenuPaintEngine() {
 		SurfLine(MenuSx(10), MenuSy(36), MenuSx(MenuFrameDesignW() - 10), MenuSy(36));
 	};
 	auto footerNav = [&]() {
-		// Measure: footer sits in the reserved band below content (added in Commit).
+		const wchar_t* nav = UiText(UiId::Text_7ddb0a2b, L"[0] 返回    [/Esc 关闭");
 		if (g_menuLayoutDry) {
-			MenuNoteTextDesign(14, UiText(UiId::Text_7ddb0a2b, L"[0] 返回    [/Esc 关闭"));
+			MenuNoteTextDesign(14, nav);
 			return;
 		}
 		const int fy = g_menuFrameDesignH - MenuFooterReserve() + 6;
-		SurfText(MenuSx(14), MenuSy(fy), cAccent, UiText(UiId::Text_7ddb0a2b, L"[0] 返回    [/Esc 关闭"));
+		SurfText(MenuSx(14), MenuSy(fy), cAccent, nav);
 	};
 	// 新增多页功能必须绘制独立的红色描边翻页提示，不能只写进灰色说明。
 	// 同时参加测量预留高度；复用 epoch 字体，禁止在逐帧路径反复创建字体。
@@ -326,28 +326,12 @@ void MenuPaintEngine() {
 			SurfOutline(g_menuOx, g_menuOy, g_menuOx + g_menuW, g_menuOy + g_menuH);
 		}
 
-	auto hitOutlinePageTip = [&](const wchar_t* tip) {
-		MenuNoteBottom(g_menuContentBottom + MenuDesignLineH() + 10);
-		if (!g_menuLayoutDry) {
-			static unsigned long s_hitPageTipFont = 0;
-			static int s_hitPageTipFontEpoch = 0;
-			const unsigned long useFont = MenuOutlineTipFont(&s_hitPageTipFont, &s_hitPageTipFontEpoch);
-			const int tipY = MenuSy(g_menuFrameDesignH - MenuFooterReserve() - MenuDesignLineH());
-			const int tipX = MenuSx(14);
-			const int tipMaxR = MenuSx(MenuFrameDesignW() - 14);
-			int drawX = tipX;
-			const int tipW = SurfTextWFont(useFont, tip);
-			if (drawX + tipW > tipMaxR) drawX = tipMaxR - tipW;
-			if (drawX < tipX) drawX = tipX;
-			SurfTextAt(useFont, drawX, tipY, RGB(255, 56, 56), tip);
-		}
-	};
+
 	// Each numbered page selects one painter before the shared layout tail.
 	auto paintPage = [&]() {
 		switch (g_menuPage) {
 		case kMenuPageHitFeedback:
-			HitFeedbackMenuPaint(line, rule, footerNav, hitOutlinePageTip,
-				cTitle, cText, cHint, cMuted, cSection, cAdjust);
+			HitFeedbackMenuPaint(line, rule, footerNav, pageNav, cTitle, cSection, cText, cHint, cMuted, cAdjust);
 			break;
 		case kMenuPageSearch:
 			MenuDiscoveryPaint(line,rule,footerNav,pageNav,cTitle,cText,cHint,cAccent);

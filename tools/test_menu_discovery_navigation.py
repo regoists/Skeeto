@@ -74,11 +74,20 @@ int main(){
  MenuProcessKey(0);assert(g_menuPage==kMenuPageSearch&&!wcscmp(g_menuSearch.query,L"viewmodel 镜像"));
  // Reordered feedback rows still use their visible digits when located from search.
  Select(Find(L"命中头部反馈",kMenuPageHitFeedback));
- assert(g_menuPage==kMenuPageHitFeedback&&g_menuSub==1&&actions==0&&wcsstr(MenuDiscoveryHeading(L"title"),L"[2]"));
+ assert(g_menuPage==kMenuPageHitFeedback&&g_menuSub==1&&actions==0&&wcsstr(MenuDiscoveryHeading(L"title"),L"[7]"));
  MenuProcessKey(0);
  Select(Find(L"反馈音量",kMenuPageHitFeedback));
- assert(g_menuPage==kMenuPageHitFeedback&&g_menuSub==1&&actions==0&&wcsstr(MenuDiscoveryHeading(L"title"),L"[6]"));
+ assert(g_menuPage==kMenuPageHitFeedback&&g_menuSub==0&&actions==0&&wcsstr(MenuDiscoveryHeading(L"title"),L"[3]"));
  MenuProcessKey(0);
+ Select(Find(L"3D 伤害数字与击杀计数",kMenuPageDamageKillHud));
+ assert(g_menuPage==kMenuPageDamageKillHud&&g_menuSub==0&&actions==0);
+ MenuProcessKey(0);assert(g_menuPage==kMenuPageSearch);
+ Select(Find(L"自由组合（图标 / 配音）",kMenuPageFeedbackPicker));
+ assert(g_menuPage==kMenuPageFeedbackPicker&&g_menuSub==0&&actions==0);
+ MenuProcessKey(0);assert(g_menuPage==kMenuPageSearch);
+ Select(Find(L"CF 生化 / 挑战反馈",kMenuPageCfFeedback));
+ assert(g_menuPage==kMenuPageCfFeedback&&g_menuSub==0&&actions==0);
+ MenuProcessKey(0);assert(g_menuPage==kMenuPageSearch);
  // The TAB style descriptor is a passive page jump with a normal search return.
  Select(Find(L"面板样式",kMenuPageTabBoardStyle));
  assert(g_menuPage==kMenuPageTabBoardStyle&&g_menuSub==0&&actions==0);
