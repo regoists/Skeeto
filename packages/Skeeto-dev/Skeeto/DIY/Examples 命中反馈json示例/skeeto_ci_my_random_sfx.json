@@ -1,6 +1,6 @@
 {
   "id": "ci_my_random_sfx",
-  "name": "普感 · 随机音效示例",
+  "name": "普感 · 随机音效和投掷喊话",
   "channel": "ci",
   "sort": 101,
   "streak": { "enabled": false, "wrap": 0, "priority": 10 },
@@ -29,5 +29,13 @@
     "overlay": "skeeto/ci/my_style/headshot",
     "particle": "",
     "sound": "skeeto/ci/my_style/headshot.mp3"
-  }
+  },
+  "throw_molotov": { "sound": "skeeto/ci/my_style/throw_molotov.wav" },
+  "throw_pipe": {
+    "sounds": [
+      "skeeto/ci/my_style/throw_pipe_a.wav",
+      "skeeto/ci/my_style/throw_pipe_b.wav"
+    ]
+  },
+  "throw_vomitjar": { "sound": "skeeto/ci/my_style/throw_vomitjar.wav" }
 }

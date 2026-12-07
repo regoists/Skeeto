@@ -19,6 +19,7 @@ EVENT_FIELDS = {
     "priority", "overlay", "overlay_sequence", "overlay_step_ms", "overlay_ms",
     "duration", "overlay_duration", "particle", "particles", "sound", "sounds", "world",
 }
+THROW_EVENTS = {"throw_molotov", "throw_pipe", "throw_vomitjar"}
 TOP_FIELDS = {"id", "name", "channel", "sort", "note", "streak"}
 PARTICLE_WARNING = "Particle effect names and load manifests cannot be verified from JSON alone; check the PCF and observe in-game"
 
@@ -285,7 +286,18 @@ class Validator:
                 self.warn(str(path) + " hit_head", "Head-hit feedback is used only by ci and si")
             if key == "grenade" and channel not in {"ci", "si"}:
                 self.warn(str(path) + " grenade", "Blast kill feedback is used only by ci and si")
-            if key in EVENT_KEYS or re.fullmatch(r"streak_(?:[1-9]|10)", key):
+            if key in THROW_EVENTS:
+                named_count += 1
+                where = str(path) + " " + key
+                if channel != "ci":
+                    self.warn(where, "Throw callouts use only the selected ci kill-voice style")
+                if isinstance(value, dict):
+                    if set(value) - {"sound", "sounds"}:
+                        self.warn(where, "Throw callouts use only sound / sounds")
+                    if not (value.get("sound") or value.get("sounds")):
+                        self.warn(where, "No replacement audio configured; the original line is retained")
+                self.event(value, where)
+            elif key in EVENT_KEYS or re.fullmatch(r"streak_(?:[1-9]|10)", key):
                 self.event(value, str(path) + " " + key)
             elif key.startswith("streak_"):
                 self.warn(str(path) + " " + key, "Skeeto only recognizes streak_1..streak_10 and streak_default")

@@ -24,7 +24,7 @@ JSON 可松散放在 left4dead2\skeeto，也可放进 addon VPK 的 skeeto 目�
 
 文件名必须以 skeeto_ 开头。JSON 必须是严格 JSON，不能写注释或尾随逗号。
 
-样式总数按所有通道的不同 id 合计。当前版本默认最多加载 64 套，可在命中反馈菜单第二页选中 JSON 数量上限，再用 - / + 切换 64 / 96 / 128 / 256 / 512 套；调整后返回游戏主菜单重新加载目录，不会在对局中扫描文件。超过当前档位的样式不会进入目录。旧版可能固定为 32 套，请以游戏菜单提供的上限选项为准。
+样式总数按所有通道的不同 id 合计。当前版本默认最多加载 64 套，可在命中反馈菜单第三页选中 JSON 数量上限，再用 - / + 切换 64 / 96 / 128 / 256 / 512 套；调整后返回游戏主菜单重新加载目录，不会在对局中扫描文件。超过当前档位的样式不会进入目录。旧版可能固定为 32 套，请以游戏菜单提供的上限选项为准。
 
 
 二、四种通道
@@ -203,6 +203,17 @@ Clamp S、Clamp T，并在 VMT 中使用 $basetexturetransform 把小贴图映�
 7. 用干净环境验证，避免本机其它 VPK 恰好补齐了遗漏资源。
 
 
+自由组合、音效播放方式与投掷喊话
+----------------------------------
+
+命中反馈第 2 页 → 自由组合可以分开选普感图标、普感击杀配音、特感图标和特感击杀配音。↑/↓ 换类别，←/→ 翻页。素材包须与 `channel` 对应；纯配音包不需要画面，但至少要在 `kill`、`headshot`、`melee`、`grenade` 或有效连杀档中配置 `sound` / `sounds` 才会进入配音列表。只有 `hit`、`hit_head` 或投掷喊话不会入选；普通命中音效不是独立的自由组合类别。
+
+配音可设为「跟随图标素材包」或「关闭」。选中的配音包若没有适用的击杀音效，可能回退到图标包的击杀音效；投掷喊话没有可用替换时则保留游戏原声。
+
+投掷喊话是在 `ci` 样式顶层写 `throw_molotov`（燃烧瓶）、`throw_pipe`（土制炸弹）、`throw_vomitjar`（胆汁瓶），按需填写；事件块只填写 `sound` 和/或 `sounds`，例如 `"throw_molotov": {"sound": "skeeto/my_voice/molotov.wav"}`。这三项计入命名事件上限。选择该普感击杀配音包，或设为跟随包含这些配置的普感图标包；打开总音效、确保反馈音量大于 0，并开启命中反馈第 2 页第 6 项「投掷喊话替换」（默认关闭）。只替换自己的角色喊话，不替换队友喊话，也不替换出手、落地碰撞或爆炸音效。缺少对应类型或替换音频不可用时保留原声。
+
+命中反馈第 1 页第 4 项「音效播放方式」控制不同次触发之间的叠加（默认）或打断，是玩家设置，不是 JSON 字段。单次触发的 `sounds` 仍只随机选一个。JSON 数量上限和粒子清单上限都在第 3 页；粒子清单可选 16 / 32 / 48 / 64 / 96 / 128，默认 32，下次启动生效。上限是清单数，不是单个清单的效果数。
+
 八、常见错误
 ------------
 
@@ -213,11 +224,8 @@ Clamp S、Clamp T，并在 VMT 中使用 $basetexturetransform 把小贴图映�
 - 刀杀总显示第一档：检查 melee 与 streak 的 priority 竞争关系。
 - 音效不播放：检查路径、格式和采样率。
 
-“Examples”目录保留了 ci、si、ff、fx、连杀、世界粒子、随机音效和顺序贴图的
+“Examples”目录包含 ci、si、ff、fx、连杀、世界粒子、随机音效、投掷喊话和顺序贴图的
 JSON。它们只提供配置写法，不附带材质或音频；使用前请修改 id、name、资源路径，
-并制作对应的 VMT/VTF、音频或 PCF。
+并制作对应的 VMT/VTF、音频或 PCF。投掷喊话见 skeeto_ci_my_random_sfx.json。
 
-粒子清单数量上限
-命中反馈菜单的“粒子清单上限”可选16、32、48个，默认32个，与JSON数量上限放在一起。该项控制Skeeto粒子平台扫描加载的清单数量，不代表单个清单内粒子效果的数量。
-Particle manifest limit
-The Hit Feedback menu offers particle manifest limits of 16, 32 or 48, defaulting to 32, alongside the JSON limit. This controls how many manifests the Skeeto particle platform scans and loads, not the number of effects inside one manifest.
+Particle manifest limit: 16 / 32 / 48 / 64 / 96 / 128 (default 32; next launch).

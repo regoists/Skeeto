@@ -21,6 +21,8 @@ Help Skeeto users design and ship hit feedback and kill feedback with an agent�
 - For each event, decide whether visuals, audio, and particles are needed; empty items need no invented assets. Share resources when possible. Cross-channel reuse needs only extra JSON, but confirm each channel's real selection and trigger rules—especially that Hit and Kill stay distinct event blocks.
 - Audio level, master visual switch, and SI per-item switches are controlled by Skeeto. Asset packs must not permanently run commands, change game config, or replace global manifests. Check audio levels and peaks to avoid clipping; confirm sound and image timing work together.
 
+- For Free Mix or throw voices, verify pack eligibility and scope in the schema reference; do not invent a release or impact sound event.
+
 ## Delivery and checks
 
 1. Organize output as `skeeto/skeeto_*.json`, `materials/.../*.vmt|*.vtf`, `sound/...`, and `particles/...` when needed. JSON, VMT, VTF, and audio may reference clearly declared existing dependencies; a standalone pack should be self-contained. Particles also need PCF effect names and load manifests checked—file presence alone does not prove playback.

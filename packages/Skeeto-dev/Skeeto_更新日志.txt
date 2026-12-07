@@ -1,9 +1,9 @@
 项目开源链接：https://github.com/regoists/Skeeto
 
-## 2.2.25（2026-12-07）
+## 2.2.25（2026-12-07）——> 感谢 GitHub @wen285（Bilibili @Rain_wen） 通过 PR #22 提供的投掷喊话的出手语音替换功能。Thanks to GitHub @wen285 (Bilibili @Rain_wen) for providing the throw-call-out release voice-line replacement feature via PR #22.
 	Skeeto核心：
 新增：
-- 命中反馈新增「音效播放方式」：默认叠加播放，也可选择打断播放，让新音效打断上一条。
+- 命中反馈新增「音效播放方式」：默认叠加播放，也可选择打断播放（即流式播放），让新音效打断上一条。
 - 自定义 HUD 新增「HUD 优先显示 Steam 头像」子页，可分别设置 Skeeto 自定义 HUD 和原版队友血条。
 修改：
 - 小地图状态提示文字和自定义 HUD 中缺少武器图标时显示的武器名称，不再带半透明底板。
@@ -11,21 +11,26 @@
 - Skeeto 粒子平台的粒子清单上限扩展至 128，默认仍为 32，改动重启游戏后生效。
 - 优化「自由组合」菜单：置顶标出上下键切换类别，左右键翻页；集中显示四类素材的当前搭配，投掷喊话开关移至「独立反馈」。
 修复：
-- 修复自己的投掷喊话未被替换的问题。需选用支持对应喊话的普感配音包；队友喊话、投掷物出手和爆炸音效不变。感谢 GitHub @wen285 提供 PR #22。
+- 修复自己的投掷喊话未被替换的问题。需选用支持对应喊话的普感配音包；队友喊话、投掷物出手和爆炸音效不变。
 - 打开 Skeeto 菜单不再隐藏世界导航、特感血量、硬直提示、Tank 攻击预判和世界伤害数字。
-
+	安装包:
+修改：
+- 更新随安装包附带的命中反馈素材制作规范、JSON 示例和制作 Skill（含校验脚本），补充自由组合、三种投掷喊话、音效播放方式与粒子清单上限的说明。
 	Skeeto Core:
 Added:
-- Hit Feedback now offers two sound playback modes. Overlapping playback remains the default; interrupt playback lets a new sound cut off the previous one.
-- Custom HUD adds a Prioritize Steam Avatars subpage with separate settings for the Skeeto Custom HUD and the stock teammate health panel.
+- Hit Feedback adds “Sound Playback Mode”: default is overlay playback, and interrupt playback (i.e. streaming playback) can also be selected, so that a new sound effect interrupts the previous one.
+- Custom HUD adds a “HUD Prioritize Steam Avatar” subpage, where Skeeto custom HUD and vanilla teammate health bar can be set separately.
 Changed:
-- Removed the translucent backplates behind minimap status text and fallback weapon names in the Custom HUD.
-- The original CF hit texture is enabled by default. The CF dynamic crosshair itself remains off by default.
-- Raised the Skeeto particle platform's particle list limit to 128. The default remains 32, and changes take effect after restarting the game.
-- Free Mix places the up/down category hint at the top, keeps left/right for paging, and summarizes all four selections. The throw callout toggle is now under Independent Feedback.
+- The minimap status prompt text and the weapon name displayed in Custom HUD when a weapon icon is missing no longer have a semi-transparent background.
+- CF dynamic crosshair's “CF Vanilla Hit Texture” is enabled by default; the CF dynamic crosshair master switch remains disabled by default.
+- The particle list upper limit of the Skeeto particle platform is extended to 128, default remains 32, changes take effect after restarting the game.
+- Optimized the “Free Combination” menu: pin the top to indicate switching categories with up/down keys and paging with left/right keys; centrally display the current combination of the four asset types, and move the throw shout toggle to “Independent Feedback”.
 Fixed:
-- Fixed replacement of the local player's throw callouts. Select a Common Infected voice pack with the relevant lines. Teammate callouts and throwable release and explosion sounds are unchanged. Thanks to GitHub @wen285 for PR #22.
-- Opening the Skeeto menu no longer hides world navigation, Special Infected health, stagger cues, Tank attack prediction, or world-space damage numbers.
+- Fixed the issue where your own throw shouts are not replaced. A common infected voice pack that supports the corresponding shouts must be selected; teammate shouts, projectile release and explosion sound effects remain unchanged.
+- Opening the Skeeto menu no longer hides world navigation, special infected health, stagger prompts, Tank attack prediction and world damage numbers.
+	Installer:
+Changed:
+- Updated the hit feedback asset production specification, JSON examples and production Skill (including validation scripts) shipped with the installer, supplementing descriptions of free combination, three throw shouts, sound playback mode and particle list upper limit.
 
 ## 2.2.24（2026-12-05）——>感谢 GitHub @wen285 （Bilibili @Rain_wen） 通过 PR #17–#21 提供功能改进，及通过 PR #15 提供爆炸击杀反馈的初始实现。Thanks to GitHub @wen285 (Bilibili @Rain_wen) for contributing through PRs #17–#21 and for the initial explosion kill feedback implementation in PR #15.
 	Skeeto核心：

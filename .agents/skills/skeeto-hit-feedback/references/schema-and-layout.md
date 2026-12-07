@@ -31,7 +31,7 @@ When rebuilding the catalog, loose JSON is scanned first, then JSON under `GAME`
 | `grenade` | Optional blast-kill event for `ci` and `si`. It uses the existing kill tally and replaces the regular effect only at strictly higher priority. |
 | Other top-level event objects | Named events. Mainly for existing `fx` trigger names (such as `skeet`, `crown`); inventing a new name does not invent a trigger. |
 
-Skeeto builds with adjustable catalog capacity default to 64 styles and can switch between 64, 96, 128, 256 and 512 on hit-feedback page 2; returning to the main menu reloads. Older builds still hard-cap at 32; confirm the user's version and menu option first. Count distinct style IDs across all channels; styles over the ceiling may not appear. Assets themselves need no JSON format change. Current preset packs already contain multiple styles—on delivery, check count and ID conflicts against the user's installed combination.
+Skeeto builds with adjustable catalog capacity default to 64 styles and can switch between 64, 96, 128, 256 and 512 on hit-feedback page 3; returning to the main menu reloads. Older builds still hard-cap at 32; confirm the user's version and menu option first. Count distinct style IDs across all channels; styles over the ceiling may not appear. Assets themselves need no JSON format change. Current preset packs already contain multiple styles—on delivery, check count and ID conflicts against the user's installed combination.
 
 For common infected, the death event must carry `infected_death.blast`. The common headshot route keeps its existing behavior. Special infected use the `DMG_BLAST` bit in `player_death.type` and retain separate image and sound sources. Explosive ammo and other blast sources can qualify. When the server omits the relevant flag, ordinary kill/streak feedback still applies. Existing packs can omit the block.
 
@@ -58,6 +58,16 @@ Lengths above are UTF-8 **bytes**. Named-event keys are at most 39 bytes and at 
 - `si`: special-infected hit/kill and streaks. Current Skeeto may assemble effects with the selected `ci` style, especially under SI image/audio per-item switches; record both selections when testing so shared visuals are not misread as content of the `si` JSON.
 - `ff`: friendly fire; current code picks `hit` when damage `<15` and `kill` when `>=15`—this does **not** mean a teammate was actually killed.
 - `fx`: named special-operation events. Reuse only event names the current implementation calls; `particle` is the real effect name; `overlay` may be empty. `SpriteCard` particle materials are not screen overlays—do not put their VMT paths in `overlay`.
+
+## Free Mix and throw callouts
+
+Hit Feedback page 2 → Free Mix separates CI visuals, CI kill voice, SI visuals, and SI kill voice. Up/down changes category; left/right changes page. Use a matching `channel`. A voice-only pack needs no overlay, but must contain `sound` or `sounds` in `kill`, `headshot`, `melee`, `grenade`, or a supported streak tier to appear in the voice list. `hit`, `hit_head`, and throw callouts alone do not qualify it. Ordinary hit audio is not a separate Free Mix category.
+
+Use **Follow visual pack** to take kill sounds from the selected visual style, or **Off** to mute the kill-voice channel. A selected voice style with no applicable kill sound can fall back to the visual style’s kill sound. Throw callouts instead preserve the game’s original line if replacement is unavailable.
+
+For optional local-player throw callouts, add top-level `throw_molotov`, `throw_pipe`, or `throw_vomitjar` event objects to a `ci` style; use only `sound` and/or `sounds`. For example: `"throw_molotov": {"sound": "skeeto/my_voice/molotov.wav"}`. The three keys count towards the named-event limit. Select that CI kill-voice style (or follow the CI visual style that contains them), turn on master audio, set feedback volume above zero, and enable Throw voice replacement on Hit Feedback page 2, option 6 (off by default). Only your own spoken line is replaced, not teammates’ voices or the release, impact, or explosion sound. Omitted types or unavailable replacement audio retain the original line.
+
+Hit Feedback page 1, option 4 selects Overlap (default) or Interrupt for feedback playback across triggers. This is a player setting, not a pack field; `sounds` still picks just one alternative per event. The JSON catalog limit and the Particle list limit are on page 3. Particle list tiers are 16 / 32 / 48 / 64 / 96 / 128 (default 32, applies on next launch); this counts loaded manifests, not effects per manifest.
 
 ## Minimal example
 
