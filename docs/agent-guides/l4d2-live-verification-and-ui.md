@@ -10,7 +10,7 @@ Use only with current authorization. When the user tests the game themselves, le
 
 ## Remote-server test entry
 
-For an authorized test, [KitaSoda server list](https://www.kitasoda.com/serverList) is a starting point. Prefer an empty server, and recheck map, population, and status before connecting. The dynamic list historically exposed `serverDetailUpdate` at `https://api.kitasoda.com/subscribeServerDetailAll`; read only the initial state and close. Verify current endpoint/state before use; neither historical status nor availability grants test authorization or proves anti-cheat behavior.
+Use a server approved for this test, preferably a private or controlled one. Confirm map, mode, population, and relevant restrictions before connecting. The [KitaSoda server list](https://www.kitasoda.com/serverList) is an optional discovery link, not a required endpoint or permission to test. Public availability does not establish server policy, safety, or anti-cheat behavior.
 
 ## Computer Use habits
 

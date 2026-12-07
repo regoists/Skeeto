@@ -2,7 +2,7 @@
 
 Use the local `reference/l4d2_src/` checkout as Skeeto's primary source reference for engine behavior, entity replication, game events, and map lifecycle. It is neither a specification for the current Steam build nor a build dependency. Routine UI, localization, and settings work does not require consulting it.
 
-- Reference commit: `c6e36f88f0ce10ee115451060d56d3efe0b46c82`. Source paths below are relative to the snapshot root. Record the actual commit when consulting another checkout. If the reference is missing, say so; builds and tests must not download it.
+- Reviewed reference commit: `c6e36f88f0ce10ee115451060d56d3efe0b46c82`. Source paths below are relative to the snapshot root. Record the actual commit when consulting another checkout. If the reference is missing, say so; builds and tests must not download it.
 - This is a third-party snapshot. Its original Valve build is not identified and it is not a verified match for Steam. Consult it read-only. Do not run its binaries or scripts, copy its code or assets into Skeeto, or include it in Git, builds, CI, or releases. Cite paths and symbols and describe observations in your own words.
 
 ## Where to look
@@ -21,4 +21,4 @@ Use the local `reference/l4d2_src/` checkout as Skeeto's primary source referenc
 2. Separate **observed in the snapshot**, **current Skeeto behavior**, and **verified on current Steam**. Record host vs. remote-client conditions and human vs. bot when relevant. For HUD data, distinguish an unknown value from a real zero. For events, compare receipt, attribution, and rendering separately.
 3. Do not copy offsets, interface slots, calling conventions, or timing assumptions from the snapshot. For target-binary evidence, use [Reverse engineering and disproven paths](reverse-engineering-and-disproven-paths.md). For live behavior, use [L4D2 live verification and UI](l4d2-live-verification-and-ui.md). Keep unverified observations as hypotheses; do not add fallbacks on that basis alone.
 
-See [L4D2 source initial findings](l4d2-source-initial-findings.md) for snapshot coverage, version evidence, and the first investigation notes.
+See the [dated initial findings](l4d2-source-initial-findings.md) for snapshot coverage and the first investigations. Use current Skeeto entry points from the module map; the report is not a current inventory.

@@ -1,6 +1,6 @@
 # L4D2 Source Initial Findings
 
-Reviewed on 2026-12-06. Reference: `c6e36f88f0ce10ee115451060d56d3efe0b46c82`. Skeeto baseline: `dev` at `37d759b7`. This was a targeted static review; neither the reference nor Steam was run, and no crash dumps were re-examined.
+Reviewed on 2026-12-06. Reference: `c6e36f88f0ce10ee115451060d56d3efe0b46c82`. Skeeto baseline: `dev` at `37d759b7`. This was a targeted static review; neither the reference nor Steam was run, and no crash dumps were re-examined. Skeeto paths and behaviors below refer to that baseline, not the current worktree.
 
 ## Snapshot coverage and version
 
@@ -32,4 +32,4 @@ Reviewed on 2026-12-06. Reference: `c6e36f88f0ce10ee115451060d56d3efe0b46c82`. S
 - **Skeeto:** Start at `src/skeeto/core/navigation/skeeto_navigation/supply_radar/map_supply.h`. A model match, a map trigger, and a replicated pickup are different signals. This evidence does not establish the cause of missing radar points.
 - **Verify:** On one map, compare one recognized point and one missed point using their client-visible class, model, and position. Compare the inputs to the radar and the Red-Dot Round hint.
 
-For an active crash, preserve the dump and start with section 3. Otherwise, reserve ammo is a quick way to test how well a snapshot observation carries over to current Steam. See the [source reference guide](l4d2-source-reference.md) for the normal workflow.
+Use the [source reference guide](l4d2-source-reference.md) for new investigations and [live verification](l4d2-live-verification-and-ui.md#lifecycle-and-abnormal-wrap-up) for current crash evidence.

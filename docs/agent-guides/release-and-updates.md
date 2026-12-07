@@ -23,11 +23,11 @@ Keep asset sources and prepared preset archives under the Git-ignored `assets/` 
 2. Verify the master version, layout, manifest, new core/proxy hashes, and system x86 WinINet exports. Compare installed DLLs for a claimed deploy. Use `SKEETO_GAME_ROOT` or ignored `src/skeeto/build.local.bat` for machine paths. The exclusive-open probe checks the actual DLL targets, not merely the process list. A lock, failed migration, or failed byte verification can skip deployment with build exit 0; follow the root gate.
 3. For an authorized desktop copy, use the verified master. To compress a prepared copy pass the version explicitly to `tools/pack_skeeto_desktop_zip_vpk.py`; it validates and packages one prepared folder, not a source/doc sync.
 
-Git preserves package bytes because the manifest hashes critical payloads. Keep existing line-ending rules. Edit packaged documentation in place; do not regenerate tutorials from Markdown. The full hit-feedback Agent Skill must work in the packaged DIY tree with no development workspace. Merge packaged Skill changes before running `tools/sync_skeeto_user_skills.py`; ship required validators, not optional host UI metadata.
+Git preserves package bytes because the manifest hashes critical payloads. Keep existing line-ending rules. Edit packaged documentation in place; do not regenerate tutorials from Markdown. The full hit-feedback Agent Skill must work in the packaged DIY tree with no development workspace. Update both the [repository authoring Skill](../../.agents/skills/skeeto-hit-feedback/SKILL.md) and the self-contained packaged `Skeeto/DIY/Agent Skills/skeeto-hit-feedback/SKILL.md`, including examples when the contract changes. The tracked `tools/sync_skeeto_dev.py` seeds a missing packaged Skill and syncs the validator, but preserves an existing packaged Skill. Check both copies; do not ship host-only UI metadata.
 
 ## Review
 
-Use the repo code-review skill. Select tests by impact; skip unchanged update pipelines and do not repeat matching evidence. For runtime hooks/workers/cleanup, use the [live guide](l4d2-live-verification-and-ui.md) and state any missing evidence. `tools/tests/test_incremental_build.py` (optional `--index`) verifies rebuild scope and isolated deployment. Core defaults to four workers; `SKEETO_COMPILE_JOBS=1` is serial, 2–64 sets parallelism. UI IDs regenerate only when ID order/content changes; text-only edits need not trigger a full rebuild. For missing UCRT headers in x86 fixtures, inspect `INCLUDE` after `vcvarsall.bat x86` before blaming source changes.
+Use the repo code-review skill. Select tests by impact; skip unchanged update pipelines and do not repeat matching evidence. For runtime hooks/workers/cleanup, use the [live guide](l4d2-live-verification-and-ui.md) and state any missing evidence. `tools/tests/test_incremental_build.py` (optional `--index`) verifies rebuild scope and isolated deployment. A documentation-only package edit does not require rebuilding identical runtime binaries; validate the master and the exact files in the regenerated archive. For fixture setup see [Offline tests](../../tools/OFFLINE_TESTS.md). Core defaults to four compiler workers (`SKEETO_COMPILE_JOBS=1` is serial; 2–64 sets parallelism). For missing UCRT headers in x86 fixtures, check the Windows SDK and `INCLUDE` after `vcvarsall.bat x86`.
 
 ## Installer layout
 
@@ -48,7 +48,7 @@ Follow the [root authorization rules](../../AGENTS.md); review the staged list/d
 
 Startup needs only root `skeeto.dll` and `bin/wininet.dll`. Install and auto-update write those two DLLs into the game root, plus `Skeeto_更新日志.txt` when the menu opens it.
 
-Workshop packages and update staging keep `VERSION.txt`, `SKEETO_WORKSHOP.txt`, `skeeto_apply_update.bat`, and the maintenance engine at package root. Published clients read the two short files before the consent dialog returns, without unpacking first. Auto-install does not run the bat; it runs the new engine from staging. Those files are not installed into the game root.
+Workshop packages and update staging keep `VERSION.txt`, `SKEETO_WORKSHOP.txt`, and `skeeto_apply_update.bat` at the package root and the maintenance engine at `Skeeto/Maintain.ps1`. Published clients read the two short files before the consent dialog returns, without unpacking first. Auto-install does not run the bat; it runs the new engine from staging. Those files are not installed into the game root.
 
 Do not create install receipts, readme folders, empty `skeeto_migrate_backup`, or unexplained files in the game root. After the game exits, install and update silently remove leftovers from the fixed list. Do not run that cleanup on the consent-dialog return path. In-progress `skeeto_update` staging is not an installed file; after success, do not spill it into the game root.
 
@@ -67,7 +67,7 @@ Read this section when the change involves Workshop/VPK detection, VERSION/READY
 
 ## Promote a verified dev commit to main
 
-Keep the existing fast-forward release path. The public [effective rules for main](https://api.github.com/repos/regoists/Skeeto/rules/branches/main) permit it and protect against branch deletion and non-fast-forward updates. The current workflow covers pushes and pull requests to both branches once its configuration is present there; that coverage alone is not a server-enforced merge gate.
+Use the fast-forward promotion procedure below. Check the [effective rules for main](https://api.github.com/repos/regoists/Skeeto/rules/branches/main) at promotion time. [Windows x86 CI](../../.github/workflows/windows-x86.yml) is a project verification gate; its existence does not by itself make it a required GitHub status check. Promotion, tag creation, Release publication, and Workshop upload are separate actions.
 
 - Fetch both remote branches and record the exact `origin/dev` SHA for the candidate. Confirm `git merge-base --is-ancestor origin/main <candidate-sha>` succeeds. Stop and review if the branches diverged; do not force-push.
 - Check the **Windows x86 verification** workflow's `offline` job succeeded for that exact **dev push SHA**, not merely the last green run or a different PR merge SHA. A queued or cancelled run is not a pass. Check for any still-required live validation separately.

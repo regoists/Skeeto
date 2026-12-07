@@ -38,9 +38,7 @@ Use the [feature checklist](feature-module-checklist.md) for placement and wirin
 
 ## Hot paths and module map
 
-See the [architecture backlog](architecture-todo.md) for planned ownership changes.
-
-This table is the single maintained place for **responsibilities and search-entry symbols**. First look up by feature/prefix and the symbols in the third column; then open the real file via `tools/skeeto_core_paths.locate(basename)` or the domain path under `core/DOMAIN_LAYOUT.md`. Locations such as `core/` below are relative to `src/skeeto/` and are **hints**—if a listed path disagrees with disk, trust disk + DOMAIN_LAYOUT and fix the row. ClCompile is registered by `tools/generate_core_sources.py` from on-disk `core/**/*.cpp`. Keep responsibility/symbol rows in sync when adding/moving/merging modules; README and handoff keep only navigation. Do not copy the full file list into this table.
+This table is the single maintained place for **responsibilities and search-entry symbols**. First look up by feature/prefix and the symbols in the third column; then open the real file via `tools/skeeto_core_paths.locate(basename)` or the domain path under `core/DOMAIN_LAYOUT.md`. Locations such as `core/` below are relative to `src/skeeto/` and are **hints**—if a listed path disagrees with disk, trust disk + DOMAIN_LAYOUT and fix the row. See the [domain layout](../../src/skeeto/core/DOMAIN_LAYOUT.md#includes-and-build-registration) for compile registration. Keep responsibility/symbol rows in sync when adding/moving/merging modules; README and handoff keep only navigation. Do not copy the full file list into this table.
 
 | Responsibility | Source location (relative to `src/skeeto/`) | Search entry / on-demand record |
 | --- | --- | --- |
@@ -90,7 +88,7 @@ This table is the single maintained place for **responsibilities and search-entr
 | World clock HUD | `core/hud/satellite/skeeto_clock_hud.cpp/.h` + `core/hud/satellite/skeeto_clock_hud_externs.h` (owns defaults and legacy layout-font fallback; bus dispatches load and Paint) | `ClockPaintHud` |
 | Module settings registry | `core/settings/skeeto_settings_registry.*` | `SkeetoSettings*` |
 | Deferred settings saves | `core/settings/skeeto_settings_save_schedule.h` and `skeeto_settings_file_save.cpp` own the deadline. The host retains the Paint pump locations and performs synchronous saves. | `RequestDeferredSettingsSave` / `ConsumeDeferredSettingsSaveIfDue` |
-| Supply radar classic artwork data | `core/navigation/skeeto_navigation/supply_radar/classic_hud_artwork.cpp` | `classic_hud_artwork::*` |
+| Supply radar classic artwork data | `core/navigation/skeeto_navigation/supply_radar/classic_hud_artwork.cpp`; keep it as data unless measured clean-build or package costs justify a format change. | `classic_hud_artwork::*` |
 | Anti-crash patch integration | `core/bus/skeeto_client_runtime.cpp` | `CrashGuard*` |
 | Cache offload and reclaim | `core/platform/skeeto_cache_offload.cpp/.h`, `core/shared/skeeto_cache_protocol.h`, `cache_host/skeeto_cache_host.cpp` | `skeeto_cache::StartWorker / Pump / RequestReclaim / StopWorker` |
 | Teammate HUD | `core/hud/team/skeeto_team_hud.cpp` owns teammate sampling, inventory snapshots, card layout, and Paint. | `TeamHudFillSlot` / `TeamHudPaintCard` |
@@ -153,6 +151,7 @@ This table is the single maintained place for **responsibilities and search-entr
 | Steam load entry and coexistence | `src/skeeto/bootstrap/wininet_proxy.cpp`, `core/shared/skeeto_bootstrap_{abi,runtime,common,pe}.h` | `skeeto.dll` |
 | Install and transactional maintenance | `tools/bootstrap/lifecycle/`, `tools/package_bootstrap_migration.py` | `skeeto_lifecycle.ps1` |
 | Build and sync | `src/skeeto/build.bat`, `src/skeeto/Skeeto.Native.proj` | `runtime/dll` |
+| Hit Feedback runtime and Free Mix | `core/clientux/combat/skeeto_hit_feedback.cpp` owns dispatch and playback; `core/clientux/combat/skeeto_throw_notice.cpp` owns local throw callouts. `core/menu/pages/skeeto_hit_feedback_menu.cpp` and `core/menu/pages/skeeto_feedback_picker.cpp` own menu actions; `core/settings/skeeto_hit_feedback_settings.cpp` owns INI settings. | `HitFeedbackOnKill` / `FeedbackPickerHasVoice` / `CfThrowVoiceReplacement` |
 | Hit feedback and workshop asset catalog | `core/clientux/combat/skeeto_style.cpp/.h` owns style parsing, channel selection, and recovery; `core/platform/skeeto_game_files.cpp/.h` owns bounded GAME/VPK reads, scans and extraction. | `DlcCatalogRecovery* / DlcGameGlobScan* / DlcCacheExtract*` |
 | Map chapter and names | `core/hud/satellite/skeeto_hud.cpp`, `core/shared/skeeto_mission.h` | `MapHudMission*` / `MapHudChapterCounts` |
 | Campaign / interact / supply scan / alarm-car-glow / laser-sight-outline settings | `core/settings/skeeto_scan_outline_settings.cpp/.h` (`scan_outline` is registered; runtime and menu remain in `client_runtime`) | `SkeetoSettingsLoadDispatch` / `CampaignOutline*` / `InteractScan*` |
@@ -160,9 +159,9 @@ This table is the single maintained place for **responsibilities and search-entr
 | SkeetoScript extras (parry / ladder / jockey leap / gun reverb) | `core/clientux/system/skeeto_script_extras.cpp/.h` + `core/clientux/system/skeeto_script_extras_externs.h` (**linked real TU**); the bus only attaches events and menu | `ScriptExtras*` / `SkeetoOnLocalShotReverb` |
 | Attachment hide runtime / supply scan paint | `core/bus/skeeto_client_runtime.cpp` (hide-back INI → `skeeto_clientux_settings.*`; supply_scan INI → `skeeto_scan_outline_settings.*`) | `ClientUxBackItems*` / `SupplyScan*` |
 | proxy / bus migration mechanics | `docs/agent-guides/proxy-decomposition.md` (move-out principles, bans, and deferred items; file responsibility still follows this table) | satellite TUs via narrow bridge + `*_externs.h` |
-| Damage numbers, friendly-fire HUD, and chapter stats | `core/bus/skeeto_client_runtime.cpp`, `core/hud/satellite/skeeto_hud.cpp` | `ClientUxPaintDmgNums` / `DrainDamageEventQueue` |
-| Jockey skeet | `core/bus/skeeto_client_runtime.cpp` | `VictimWasAirborne` |
-| Weapon magazine capacity | `core/bus/skeeto_client_runtime.cpp` | `WeaponClipCapacity` / `WepClipCapResolve` |
+| Damage numbers and damage event drain | `core/clientux/combat/skeeto_client_dmg_num.cpp` and `core/clientux/combat/skeeto_damage_events_queue.cpp`; the bus wires the drain and Paint. | `ClientUxPaintDmgNums` / `DrainDamageEventQueue` |
+| Jockey skeet | `core/clientux/combat/skeeto_hit_feedback.cpp` resolves airborne classification; `core/hud/world/skeeto_world_notice.cpp` owns Jockey height samples. | `VictimWasAirborne` / `kJockeyMinHeight` |
+| Weapon magazine capacity | `core/hud/team/skeeto_team_hud.cpp` | `WeaponClipCapacity` / `WepClipCapResolve` |
 
 ## Code layering
 

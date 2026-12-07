@@ -1,9 +1,6 @@
-# Normalize text files across checkouts.
+# Normalize detected text outside the installer payload.
 * text=auto
 
-# The development package is an installable payload with byte-exact manifest hashes.
-/packages/Skeeto-dev/** -text
-/packages/Skeeto-dev/Skeeto/Manifest.json whitespace=cr-at-eol
-/packages/Skeeto-dev/Skeeto/Commands.txt whitespace=cr-at-eol
-/packages/Skeeto-dev/VERSION.txt whitespace=cr-at-eol
-/packages/Skeeto-dev/Skeeto_更新日志.txt whitespace=cr-at-eol
+# Preserve installer bytes on add and checkout: the manifest hashes critical payloads.
+# Allow CRLF in diff checks without rewriting files or disabling other whitespace checks.
+/packages/Skeeto-dev/** -text whitespace=cr-at-eol

@@ -1,6 +1,6 @@
 # Skeeto project rules
 
-Use Simplified Chinese with the user and English for project Markdown unless requested otherwise. Read the relevant guide sections below, not every guide. The current request defines scope and authorization; source, call chains, and matching measurements establish behavior. History, references, and handoffs are evidence, not authorization.
+Use Simplified Chinese with the user and English for project Markdown unless requested otherwise. Open only the relevant sections from the task index. The current request defines scope and authorization; source, call chains, and matching measurements establish behavior. Historical findings, references, and handoffs are evidence, not authority or a backlog.
 
 ## Top red lines
 
@@ -35,7 +35,6 @@ When adding a feature, reassess whether the existing module boundaries give it a
 - Preserve unrelated tracked, untracked, and ignored work. Do not clean, stash, roll back, or overwrite it without authorization. Review, research, and Q&A are read-only by default; an authorized fix includes its necessary wiring, tests, and docs.
 - A reviewed, verified change may be committed and pushed to `dev` without asking again. Honor explicit read-only or no-commit requests. Updating `main`, publishing, and changing formal desktop artifacts require explicit authorization for those steps.
 - Use `src/skeeto/` as the source of truth and root `VERSION.txt` for the version. Do not edit the generated `packages/Skeeto/source/` mirror or commit machine-specific paths.
-
 - Keep `assets/` local and out of Git. Prepared presets are release attachments, not tracked files or build inputs.
 
 ## Verify before reporting
@@ -49,15 +48,16 @@ Keep offline tests, build, deployed-file identity, and live results distinct. Do
 | Task | Entry |
 | --- | --- |
 | Feature ownership, hot paths, guard design, teardown | [Structure and performance](docs/agent-guides/module-performance-and-structure.md) |
-| New file or feature placement | [Feature checklist](docs/agent-guides/feature-module-checklist.md), [domain layout](src/skeeto/core/DOMAIN_LAYOUT.md) |
+| New feature placement, wiring, source registration | [Feature checklist](docs/agent-guides/feature-module-checklist.md), [domain layout](src/skeeto/core/DOMAIN_LAYOUT.md) |
 | Moving ownership out of the bus | [Bus decomposition](docs/agent-guides/proxy-decomposition.md) |
 | Menu, search, settings, localization | [Menu and settings](docs/agent-guides/menu-and-settings.md) |
+| Hit Feedback runtime and catalog | [Combat owners](docs/agent-guides/module-performance-and-structure.md#hot-paths-and-module-map), [feedback settings](docs/agent-guides/menu-and-settings.md#hit-feedback-settings); for asset authoring use the Skill below |
 | Installer, updates, changelog, release, Git gates | [Release and updates](docs/agent-guides/release-and-updates.md) |
 | Live gameplay, screenshots, exit tests | [Live verification](docs/agent-guides/l4d2-live-verification-and-ui.md) |
 | Engine behavior, replication, events, map lifecycle | [Primary L4D2 engine reference](#primary-l4d2-engine-reference) |
 | Interfaces, offsets, binary evidence and failed approaches | [Reverse engineering](docs/agent-guides/reverse-engineering-and-disproven-paths.md) |
 | Offline fixtures and verification tools | [Offline tests](tools/OFFLINE_TESTS.md) |
-| Explicit handoff or a new agent taking over | [START_HERE](docs/START_HERE.txt), not a changelog |
+| Handoff, resuming a task, or changing machines | [START_HERE](docs/START_HERE.txt) |
 
 ## Project skills
 

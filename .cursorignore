@@ -1,14 +1,18 @@
-# Ignore heavy/generated files so Cursor indexing does not OOM.
-# Source under src/, packages/*/source, and docs stays indexed.
+# Keep maintained source, tests, docs, and installer inputs available.
+# Exclude generated mirrors and machine-local bulk, not source by extension.
 
-archive/
-tools/llvm-mingw-i686/
-tools/llvm-mingw-ucrt-i686.zip
-tools/7zip/
-tools/ffmpeg/
-tools/local/
-website/
+/archive/
+/packages/Skeeto/
+/release/
+/.release_work/
+/runtime/
+/src/skeeto/obj/
+/tools/local/
+/website/
+**/__pycache__/
+**/skeeto_version.generated.h
 
+# Existing binary assets, archives, and build residues.
 *.vpk
 *.vtf
 *.mp3
@@ -25,9 +29,5 @@ website/
 *.dll
 *.exe
 
-assets/*_frames/
-assets/*_frames_256/
-**/*_frames/
-**/*_frames_256/
-
-src/skeeto/obj/
+# Do not explicitly exclude reference/: consult the L4D2 snapshot on demand
+# as described in AGENTS.md, without indexing the entire snapshot.
