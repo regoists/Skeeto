@@ -1,6 +1,6 @@
 #pragma once
 
-// 击杀反馈 · 自由组合（picker）：沿用旧 2.2.23-1 的独立素材浏览/搜索/独立配音选择。
+// 击杀反馈 · 自由组合（picker）：四通道总览 + 当前通道素材列表。
 // 仅复用现有菜单/Paint 与有界 catalog，调用方持有文本输入 ticket，不新增窗口或常驻资源。
 #include <atomic>
 #include <algorithm>
@@ -12,7 +12,6 @@
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "clientux/combat/skeeto_style.h"
-#include "clientux/combat/skeeto_throw_notice.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
 
 // 四个角色：CI 图标 / CI 配音 / SI 图标 / SI 配音。
@@ -28,9 +27,8 @@ extern std::atomic_int g_feedbackPickerPreview;
 void FeedbackPickerPump();
 // 数字键直接选择（0 键返回命中反馈页）。
 void FeedbackPickerDigit(int digit);
-// 方向键/F/C/V/T/I/O 等非数字键。命中返回 true。
+// 方向键/F/C/V 等非数字键。命中返回 true。
 bool FeedbackPickerKey(DWORD vk);
-bool FeedbackPickerAdjust(int dir);
 // 预览/试听的有界驱动。
 void FeedbackPickerPreviewPump();
 
@@ -48,12 +46,14 @@ int FeedbackPickerAvailableCount();
 const char* FeedbackPickerSelected();
 const char* FeedbackPickerId(int item);
 const wchar_t* FeedbackPickerName(int item, wchar_t* buffer, int capacity);
+// 四通道摘要用的当前选用显示名（role 0..3）。
+void FeedbackPickerChoiceLabel(int role, wchar_t* buffer, int capacity);
 void FeedbackPickerCancelInput();
 bool FeedbackPickerOwnsFocus(HWND window);
 
 template <class Line, class Rule, class Footer, class Pages>
 bool FeedbackPickerPaint(Line line, Rule rule, Footer footer, Pages pages,
-	COLORREF title, COLORREF section, COLORREF text, COLORREF accent, COLORREF adjust) {
+	COLORREF title, COLORREF text, COLORREF accent, COLORREF adjust) {
 	if (g_menuPage != kMenuPageFeedbackPicker) return false;
 	const wchar_t* roles[] = {
 		UiText(UiId::FeedbackPickerCiVisual, L"普感图标"), UiText(UiId::FeedbackPickerCiVoice, L"普感击杀配音"),
@@ -62,66 +62,61 @@ bool FeedbackPickerPaint(Line line, Rule rule, Footer footer, Pages pages,
 	line(10, title, UiText(UiId::FeedbackPickerTitle, L"击杀反馈 · 自由组合")); rule();
 	int y = 44, height = MenuDesignLineH();
 	struct Shortcut { const wchar_t* key; const wchar_t* description; };
-	auto shortcuts = [&](COLORREF body, std::initializer_list<Shortcut> items) {
+	auto shortcuts = [&](std::initializer_list<Shortcut> items) {
 		MenuNoteBottom(y + height);
 		int x = 14;
 		for (const auto& item : items) {
 			if (!g_menuLayoutDry) SurfText(MenuSx(x), MenuSy(y), adjust, item.key);
 			x += MenuTextDesignW(item.key) + 6;
-			if (!g_menuLayoutDry) SurfText(MenuSx(x), MenuSy(y), body, item.description);
+			if (!g_menuLayoutDry) SurfText(MenuSx(x), MenuSy(y), text, item.description);
 			x += MenuTextDesignW(item.description);
 			g_menuContentRight = (std::max)(g_menuContentRight, x);
 			x += 16;
 		}
 		y += height;
 	};
-	swprintf_s(label, UiText(UiId::FeedbackPickerRole, L"切换类别：%s"), roles[g_feedbackPickerRole]);
-	shortcuts(section, {{L"[↑ / ↓]", label}});
-	// 独立页码 + 当前角色已加载可用素材数量。
+
+	// 最醒目的操作提示：上下换类，红色置顶。
+	line(y, RGB(255, 56, 56), UiText(UiId::FeedbackPickerSwitchRole, L"[↑ / ↓] 切换类别"));
+	y += height;
+
+	// 上区：四通道当前搭配；高亮正在编辑的通道。
+	for (int role = 0; role < 4; ++role) {
+		wchar_t choice[96]{};
+		FeedbackPickerChoiceLabel(role, choice, _countof(choice));
+		const bool editing = role == g_feedbackPickerRole;
+		if (editing) {
+			swprintf_s(label, UiText(UiId::FeedbackPickerSummaryEditing, L"%s  %s  ← 编辑中"),
+				roles[role], choice);
+			line(y, accent, label);
+		} else {
+			swprintf_s(label, UiText(UiId::FeedbackPickerSummaryRow, L"%s  %s"),
+				roles[role], choice);
+			line(y, text, label);
+		}
+		y += height;
+	}
+
+	// 下区工具行 + 素材列表。
 	const int pageTotal = FeedbackPickerPageCount();
 	const int available = FeedbackPickerAvailableCount();
 	if (FeedbackPickerVoice()) {
-		swprintf_s(label, UiText(UiId::FeedbackPickerVoicePageInfo, L"第 %d/%d 页    已加载可用语音 %d 个"),
+		swprintf_s(label, UiText(UiId::FeedbackPickerVoicePageInfo, L"第 %d/%d 页 · 可用语音 %d"),
 			g_menuSub + 1, pageTotal, available);
 	} else {
-		swprintf_s(label, UiText(UiId::FeedbackPickerVisualPageInfo, L"第 %d/%d 页    已加载可用图标 %d 个"),
+		swprintf_s(label, UiText(UiId::FeedbackPickerVisualPageInfo, L"第 %d/%d 页 · 可用图标 %d"),
 			g_menuSub + 1, pageTotal, available);
 	}
 	line(y, text, label); y += height;
-	const bool si = g_feedbackPickerRole >= 2;
-	const char* visualSource = si && g_optSiVisual ? "si" : "ci";
-	const char* voiceSource = si && g_optSiSound ? "si" : "ci";
-	const char* voiceId = DlcGetSoundSelected(voiceSource);
-	if (!_stricmp(voiceId, "follow")) voiceId = DlcGetSelected(voiceSource);
-	for (int part = 0; part < 2; ++part) {
-		const char* id = part ? voiceId : DlcGetSelected(visualSource);
-		const DlcStyle* choice = (si && !_stricmp(DlcGetSelected("si"), "off")) ? nullptr : DlcFindStyle(id);
-		if (part && choice && _stricmp(choice->channel, voiceSource)) choice = nullptr;
-		if (si && !_stricmp(DlcGetSelected("si"), "off")) id = "off";
-		wchar_t name[96]{};
-		if (choice && part && !FeedbackPickerHasVoice(*choice)) wcsncpy_s(name, UiText(UiId::FeedbackPickerNoVoice, L"未选择配音"), _TRUNCATE);
-		else if (choice) MultiByteToWideChar(CP_UTF8, 0, choice->name, -1, name, _countof(name));
-		else wcsncpy_s(name, id[0] && _stricmp(id, "off") ? UiText(UiId::FeedbackPickerMissing, L"未加载") : UiText(UiId::FeedbackPickerOff, L"关闭"), _TRUNCATE);
-		swprintf_s(label, part ? UiText(UiId::FeedbackPickerCurrentVoice, L"当前配音：%s") : UiText(UiId::FeedbackPickerCurrentVisual, L"当前图标：%s"), name);
-		line(y, text, label); y += height;
-	}
-	shortcuts(text, {
+	shortcuts({
 		{L"[1-9]", UiText(UiId::FeedbackPickerSelectKey, L"选择")},
 		{L"[V]", UiText(UiId::FeedbackPickerPreviewKey, L"预览 / 试听")},
 		{L"[F]", UiText(UiId::FeedbackPickerSearchKey, L"搜索")},
 		{L"[C]", UiText(UiId::FeedbackPickerClearKey, L"清空搜索")}});
-	const auto on = UiText(UiId::Text_10ffed01, L"【开】"), off = UiText(UiId::Text_d50b7932, L"【关】");
-	wchar_t sound[64]{};
-	swprintf_s(label, UiText(UiId::FeedbackPickerIconToggle, L"图标：%s"), g_optIcon ? on : off);
-	swprintf_s(sound, UiText(UiId::FeedbackPickerSoundToggle, L"音效：%s"), g_optSound ? on : off);
-	shortcuts(text, {{L"[I]", label}, {L"[O]", sound}});
-	swprintf_s(label, UiText(UiId::FeedbackPickerThrows, L"投掷喊话：%s"),
-		g_optCfThrowVoice ? (g_cfThrowVoiceReady.load(std::memory_order_relaxed) ? on
-			: UiText(UiId::FeedbackPickerMissingThrows, L"未就绪")) : off);
-	shortcuts(text, {{L"[T]", label}});
-	swprintf_s(label, UiText(UiId::FeedbackPickerVolume, L"音量：%d%%"), g_optSfxVol);
-	shortcuts(text, {{L"[- / +]", label}});
-	if (g_feedbackPickerQuery[0]) { swprintf_s(label, UiText(UiId::FeedbackPickerQuery, L"搜索：%s"), g_feedbackPickerQuery); line(y, text, label); y += height; }
+	if (g_feedbackPickerQuery[0]) {
+		swprintf_s(label, UiText(UiId::FeedbackPickerQuery, L"搜索：%s"), g_feedbackPickerQuery);
+		line(y, text, label); y += height;
+	}
 	const char* selected = FeedbackPickerSelected();
 	for (int row = 0; row < 9 && g_menuSub * 9 + row < g_feedbackPickerCount; ++row) {
 		const int item = g_feedbackPickerItems[g_menuSub * 9 + row];

@@ -3,7 +3,6 @@
 #include "ui_main/skeeto_mainui_services.h"
 #include "clientux/system/skeeto_catalog_precache.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
-#include "clientux/combat/skeeto_throw_notice.h"
 #include "clientux/combat/skeeto_hit_feedback_externs.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 
@@ -95,6 +94,46 @@ const wchar_t* FeedbackPickerName(int item, wchar_t* buffer, int capacity) {
 	return buffer;
 }
 
+void FeedbackPickerChoiceLabel(int role, wchar_t* buffer, int capacity) {
+	if (!buffer || capacity <= 0) return;
+	buffer[0] = 0;
+	const bool si = role >= 2;
+	const bool voice = (role & 1) != 0;
+	const char* channelSelection = DlcGetSelected(si ? "si" : "ci");
+	if (!channelSelection[0] || !_stricmp(channelSelection, "off")) {
+		wcsncpy_s(buffer, capacity, UiText(UiId::FeedbackPickerChannelDisabled, L"通道已关闭"), _TRUNCATE);
+		return;
+	}
+	const char* source = si && (voice ? g_optSiSound : g_optSiVisual) ? "si" : "ci";
+	const char* id = voice ? DlcGetSoundSelected(source) : DlcGetSelected(source);
+	if (voice && !_stricmp(id, "follow")) {
+		wcsncpy_s(buffer, capacity, UiText(UiId::FeedbackPickerFollow, L"跟随图标素材包"), _TRUNCATE);
+		return;
+	}
+	if (voice && !_stricmp(id, "off")) {
+		wcsncpy_s(buffer, capacity, UiText(UiId::FeedbackPickerOff, L"关闭"), _TRUNCATE);
+		return;
+	}
+	if (!voice && (!_stricmp(id, "off") || !id[0])) {
+		wcsncpy_s(buffer, capacity, UiText(UiId::FeedbackPickerOff, L"关闭"), _TRUNCATE);
+		return;
+	}
+	const DlcStyle* choice = DlcFindStyle(id);
+	if (voice && choice && _stricmp(choice->channel, source)) choice = nullptr;
+	if (choice && voice && !FeedbackPickerHasVoice(*choice)) {
+		wcsncpy_s(buffer, capacity, UiText(UiId::FeedbackPickerNoVoice, L"未选择配音"), _TRUNCATE);
+		return;
+	}
+	if (choice) {
+		MultiByteToWideChar(CP_UTF8, 0, choice->name, -1, buffer, capacity);
+		return;
+	}
+	wcsncpy_s(buffer, capacity,
+		id[0] && _stricmp(id, "off") ? UiText(UiId::FeedbackPickerMissing, L"未加载")
+			: UiText(UiId::FeedbackPickerOff, L"关闭"),
+		_TRUNCATE);
+}
+
 void FeedbackPickerCancelInput() {
 	MainUiServicesCancelText(g_feedbackPickerText.exchange(0, std::memory_order_acq_rel));
 }
@@ -169,25 +208,8 @@ bool FeedbackPickerKey(DWORD vk) {
 		g_feedbackPickerQuery[0] = 0; g_menuSub = 0; FeedbackPickerCollect();
 	} else if (vk == 'V') {
 		g_feedbackPickerPreview.store(g_feedbackPickerRole + 1, std::memory_order_release);
-	} else if (vk == 'T') {
-		g_optCfThrowVoice = !g_optCfThrowVoice; // pump 下一帧重算 ready/hook 状态
-		SaveSettings();
-	} else if (vk == 'I' || vk == 'O') {
-		if (vk == 'I') g_optIcon = !g_optIcon; else g_optSound = !g_optSound;
-		SaveSettings();
 	} else return false;
 	MenuMarkDirty(); return true;
-}
-
-bool FeedbackPickerAdjust(int dir) {
-	if (g_menuPage != kMenuPageFeedbackPicker) return false;
-	if (!FeedbackPickerEditing()) {
-		g_optSfxVol = std::clamp(g_optSfxVol + dir * 10, 0, 100);
-		AudioMixerPushConVars();
-		SaveSettings();
-		MenuMarkDirty();
-	}
-	return true;
 }
 
 void FeedbackPickerPreviewPump() {

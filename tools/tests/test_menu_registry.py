@@ -310,15 +310,31 @@ assert _action_switch_count, "expected action-based menu renderers"
 
 # Hit feedback had been the renderer/input fallthrough for every otherwise
 # unhandled page. Keep its rows explicit and use the same table for both paths.
-assert initializer_count(hit_feedback_items) == 22
+assert initializer_count(hit_feedback_items) == 23
 _hit_groups = [
     ['ToggleSound', 'ToggleIcon', 'AdjustVolume', 'ToggleInterruptSound', 'CycleStreakWindow', 'CycleCommonStyle', 'CycleSpecialStyle', 'ToggleSpecialVisual', 'ToggleSpecialSound'],
-    ['OpenFeedbackPicker', 'OpenCfFeedback', 'OpenDamageNumbers', 'ToggleSpecialKill', 'ToggleFriendlyFire', 'CycleHitMode', 'ToggleBloodSplat', 'ToggleHeadHit', 'CycleBossHitTrigger'],
-    ['ToggleParticlePlatform', 'CycleJsonLimit', 'CycleParticleManifestLimit', 'ToggleWorkshopRecovery'],
+    ['OpenFeedbackPicker', 'OpenCfFeedback', 'OpenDamageNumbers', 'ToggleSpecialKill', 'ToggleFriendlyFire', 'ToggleThrowVoice', 'CycleHitMode', 'ToggleBloodSplat', 'ToggleHeadHit'],
+    ['CycleBossHitTrigger', 'ToggleParticlePlatform', 'CycleJsonLimit', 'CycleParticleManifestLimit', 'ToggleWorkshopRecovery'],
 ]
 _hit_rows = array_rows(source("skeeto_hit_feedback_menu.h"), "kHitFeedbackMenuItems")
-assert [[row[4].split("::")[-1] for row in _hit_rows[start:start + 9]]
-        for start in (0, 9, 18)] == _hit_groups
+assert [[row[4].split("::")[-1] for row in group]
+        for group in (_hit_rows[0:9], _hit_rows[9:18], _hit_rows[18:23])] == _hit_groups
+
+_hit_english = source("skeeto_ui_en.inc")
+for i, row in enumerate(_hit_rows):
+    digit = i % 9 + 1
+    for id_col, label_col in ((0, 1), (2, 3)):
+        if row[id_col] == "UiId{}":
+            continue
+        ui_id = row[id_col].split("::")[-1]
+        assert row[label_col].startswith(f'L"[{digit}] '), (ui_id, digit)
+        assert f'SKEETO_UI({ui_id}, L"[{digit}] ' in _hit_english, (ui_id, digit)
+_picker_paint = source("skeeto_feedback_picker.h")
+assert _picker_paint.index("UiId::FeedbackPickerTitle") < _picker_paint.index(
+    'line(y, RGB(255, 56, 56), UiText(UiId::FeedbackPickerSwitchRole'
+) < _picker_paint.index("for (int role = 0; role < 4; ++role)")
+assert "g_optCfThrowVoice" not in source("skeeto_feedback_picker.cpp")
+
 _hit_paint = locate("skeeto_hit_feedback_menu_paint.inl").read_text(encoding="utf-8")
 _hit_keys = source("skeeto_hit_feedback_menu.cpp")
 assert "HitFeedbackMenuItemAt(g_menuSub, digit)" in _hit_paint and "HitFeedbackMenuItemAt(g_menuSub, digit)" in _hit_keys
@@ -332,7 +348,7 @@ assert re.findall(r'case HitFeedbackMenuAction::(\w+):\s*section = UiText\(UiId:
 ]
 assert "HitFeedbackMenuPaint(line, rule, footerNav, pageNav," in _paint_engine
 assert "g_menuPage = item->targetPage;" in _hit_keys
-assert "'V', 'T', 'I', 'O'" in source("skeeto_menu_input_runtime.cpp")
+assert "'F', 'C', 'V'" in source("skeeto_menu_input_runtime.cpp")
 for parent, file in (
     ("kMenuPageHitFeedback", "skeeto_feedback_picker.cpp"),
     ("kMenuPageHitFeedback", "skeeto_cf_feedback_menu.cpp"),
@@ -341,9 +357,10 @@ for parent, file in (
     assert re.search(fr"g_menuPage = {parent};\s*g_menuSub = 0;", source(file))
 _hit_catalog = source("skeeto_menu_catalog.generated.inc")
 for ident, dest in (("FeedbackPickerEnter", "159, 0, 0"), ("CfHudEntry", "160, 0, 0"),
-                    ("ScriptDamageNumbersEntry", "157, 0, 0"), ("Text_952b51df", "1, 2, 1"),
+                    ("ScriptDamageNumbersEntry", "157, 0, 0"), ("Text_952b51df", "1, 2, 2"),
                     ("FeedbackSoundPlayback", "1, 0, 4"), ("Text_b392dd20", "1, 0, 6"),
-                    ("FeedbackHeadHit", "1, 1, 8")):
+                    ("FeedbackHeadHit", "1, 1, 9"), ("FeedbackThrowVoice", "1, 1, 6"),
+                    ("BossHitTrigger", "1, 2, 1")):
     entry = next(row for row in _hit_catalog.splitlines() if f"// {ident}" in row)
     assert "Hit feedback" in entry and f"{{{dest}}}" in entry, entry
 assert "g_optSfxVol += dir" not in _adjust and "g_optSfxVol += dir" not in _aux_adjust

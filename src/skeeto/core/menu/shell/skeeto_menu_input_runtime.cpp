@@ -157,7 +157,6 @@ static void MenuAdjustCurrentPage(int dir) {
 	if (XhairMenuAdjust(dir)) return;
 	if (CfXhairMenuAdjust(dir)) return;
 	if (CfFeedbackMenuAdjust(dir)) return;
-	if (FeedbackPickerAdjust(dir)) return;
 	if (MenuShellStyleAdjust(dir)) return;
 	if (OverlayHudHubMenuAdjust(dir)) return;
 	if (ElimHudMenuAdjust(dir)) return;
@@ -946,10 +945,10 @@ void MenuPollPaintKeys() {
 		if (MenuKeyEdge('0' + d, &pDigit[d])) MenuOnVk((DWORD)('0' + d));
 		if (MenuKeyEdge(VK_NUMPAD0 + d, &pNum[d])) MenuOnVk((DWORD)(VK_NUMPAD0 + d));
 	}
-	// 自由组合页的非数字键：方向键/F/C/V/T/I/O。
+	// 自由组合页的非数字键：方向键/F/C/V。
 	if (g_menuPage == kMenuPageFeedbackPicker) {
-		static bool pPicker[10]{};
-		const int pickerVk[10] = {VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, 'F', 'C', 'V', 'T', 'I', 'O'};
+		static bool pPicker[7]{};
+		const int pickerVk[7] = {VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, 'F', 'C', 'V'};
 		for (int k = 0; k < _countof(pickerVk); ++k)
 			if (MenuKeyEdge(pickerVk[k], &pPicker[k]))
 				FeedbackPickerKey(pickerVk[k]);

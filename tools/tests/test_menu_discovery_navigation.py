@@ -74,7 +74,10 @@ int main(){
  MenuProcessKey(0);assert(g_menuPage==kMenuPageSearch&&!wcscmp(g_menuSearch.query,L"viewmodel 镜像"));
  // Reordered feedback rows still use their visible digits when located from search.
  Select(Find(L"命中头部反馈",kMenuPageHitFeedback));
- assert(g_menuPage==kMenuPageHitFeedback&&g_menuSub==1&&actions==0&&wcsstr(MenuDiscoveryHeading(L"title"),L"[8]"));
+ assert(g_menuPage==kMenuPageHitFeedback&&g_menuSub==1&&actions==0&&wcsstr(MenuDiscoveryHeading(L"title"),L"[9]"));
+ MenuProcessKey(0);
+ Select(Find(L"投掷喊话替换",kMenuPageHitFeedback));
+ assert(g_menuPage==kMenuPageHitFeedback&&g_menuSub==1&&actions==0&&wcsstr(MenuDiscoveryHeading(L"title"),L"[6]"));
  MenuProcessKey(0);
  Select(Find(L"反馈音量",kMenuPageHitFeedback));
  assert(g_menuPage==kMenuPageHitFeedback&&g_menuSub==0&&actions==0&&wcsstr(MenuDiscoveryHeading(L"title"),L"[3]"));

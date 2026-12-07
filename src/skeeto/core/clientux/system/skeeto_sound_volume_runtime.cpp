@@ -745,7 +745,7 @@ static bool MenuOwnsKeyEvent(int keynum, int eventcode) {
 		wants = MenuEatsButtonCode(keynum);
 		if (g_menuPage == kMenuPageFeedbackPicker) {
 			switch (keynum - 11 + 'A') { // KEY_A = 11
-			case 'C': case 'F': case 'I': case 'O': case 'T': case 'V': wants = true; break;
+			case 'C': case 'F': case 'V': wants = true; break;
 			}
 		}
 	}

@@ -95,7 +95,11 @@ static unsigned g_feedbackPickerGeneration=~0u;
 static wchar_t g_feedbackPickerQuery[65]{};
 static std::atomic_int g_feedbackPickerPreview{0};
 static std::atomic_uint g_feedbackPickerText{0};
-static bool g_optCfThrowVoice=false;
+enum class UiId { FeedbackPickerChannelDisabled, FeedbackPickerFollow, FeedbackPickerOff,
+                  FeedbackPickerNoVoice, FeedbackPickerMissing };
+static const wchar_t* UiText(UiId id,const wchar_t* fallback) {
+ return id==UiId::FeedbackPickerChannelDisabled?L"channel disabled":fallback;
+}
 static unsigned MainUiServicesText(const wchar_t*,const char*,int){return 1;}
 static void SaveSettings(){}
 static void MenuMarkDirty(){}
@@ -453,6 +457,26 @@ int main(int argc,char** argv){
   g_feedbackPickerText=0;
   FeedbackPickerKey(VK_DOWN);
   ok &= Check(g_menuSub==0 && g_feedbackPickerRole==0,"down wraps to first role");
+ }else if(test==43){
+  Load("ci",CiMedia);Load("si",SiMedia);
+  Load("si",R"("kill":{"sound":"si_only"})","si_voice");
+  DlcSetSoundSelected("si","si_voice");
+  DlcSetSelected("si","off");
+  wchar_t label[96]{};
+  FeedbackPickerChoiceLabel(2,label,_countof(label));
+  ok &= Check(!wcscmp(label,L"channel disabled"),"disabled SI hides icon selection");
+  FeedbackPickerChoiceLabel(3,label,_countof(label));
+  ok &= Check(!wcscmp(label,L"channel disabled"),"disabled SI hides explicit kill voice");
+  g_optSiSound=false;
+  FeedbackPickerChoiceLabel(3,label,_countof(label));
+  ok &= Check(!wcscmp(label,L"channel disabled"),"disabled SI hides borrowed kill voice");
+  DlcSetSelected("ci","");
+  FeedbackPickerChoiceLabel(1,label,_countof(label));
+  ok &= Check(!wcscmp(label,L"channel disabled"),"empty CI selection disables its kill voice summary");
+  DlcSetSelected("si","si");g_optSiSound=true;
+  FeedbackPickerChoiceLabel(3,label,_countof(label));
+  ok &= Check(!wcscmp(label,L"fixture") && !strcmp(DlcGetSoundSelected("si"),"si_voice"),
+              "re-enabling SI reveals the saved voice without a rewrite");
  }else return 2;
  return ok?0:1;
 }
@@ -480,7 +504,7 @@ def main(source_path=None):
     picker = (core / 'menu/pages/skeeto_feedback_picker.cpp').read_text(encoding='utf-8-sig')
     for function in ('FeedbackPickerChannel', 'FeedbackPickerVoice', 'FeedbackPickerHasVisual',
                      'FeedbackPickerHasVoice', 'FeedbackPickerMatches', 'FeedbackPickerCollect', 'FeedbackPickerEditing', 'FeedbackPickerPageCount',
-                     'FeedbackPickerKey', 'FeedbackPickerPreviewPump'):
+                     'FeedbackPickerKey', 'FeedbackPickerPreviewPump', 'FeedbackPickerChoiceLabel'):
         runtime += '\n' + block(picker, r'^(?:const char\*|bool|void|int) ' + function + r'\(')
     settings = (core / 'settings/skeeto_hit_feedback_settings.cpp').read_text(encoding='utf-8-sig')
     for function in ('HitFeedbackSaveKillVoiceSelection', 'HitFeedbackLoadKillVoiceSelection'):
@@ -496,7 +520,7 @@ static_assert(std::is_same_v<decltype(&HitFeedbackSiHit),
         exe = work / 'fixture.exe'
         compile_cpp([cpp], exe, flags=('/MT', *CPP17, '/W3', '/WX'), includes=[core])
         failed = []
-        for case in range(43):
+        for case in range(44):
             result = run_fixture(exe, case, timeout=10)
             print(f'case {case}: {"PASS" if result.returncode == 0 else "FAIL"}', flush=True)
             if result.returncode:

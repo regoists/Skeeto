@@ -61,6 +61,9 @@ bool HitFeedbackMenuKey(int digit) {
 	case HitFeedbackMenuAction::ToggleWorkshopRecovery:
 		g_optFeedbackWorkshopRecovery = !g_optFeedbackWorkshopRecovery;
 		break;
+	case HitFeedbackMenuAction::ToggleThrowVoice:
+		g_optCfThrowVoice = !g_optCfThrowVoice; // pump 下一帧重算 ready/hook 状态
+		break;
 	case HitFeedbackMenuAction::ToggleParticlePlatform:
 		g_optSkeetoParticlePlatform = !g_optSkeetoParticlePlatform;
 		Log("menu: skeetoParticlePlatform saved=%d effective=%d cmdOverride=%d (restart required)",

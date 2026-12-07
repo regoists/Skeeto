@@ -467,7 +467,7 @@ void MenuPaintEngine() {
 			CfXhairMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cMuted, cAdjust, onoff, col);
 			break;
 		case kMenuPageFeedbackPicker:
-			FeedbackPickerPaint(line, rule, footerNav, pageNav, cTitle, cSection, cText, cAccent, cAdjust);
+			FeedbackPickerPaint(line, rule, footerNav, pageNav, cTitle, cText, cAccent, cAdjust);
 			break;
 		case kMenuPageCfFeedback:
 			CfFeedbackMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cMuted, cAdjust, onoff, col);

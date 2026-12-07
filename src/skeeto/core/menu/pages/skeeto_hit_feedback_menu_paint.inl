@@ -45,6 +45,10 @@ void HitFeedbackMenuPaint(Line line, Rule rule, Footer footer, PageNav pageNav,
 			section = UiText(UiId::HitFeedbackExtraSection, L"—— 独立反馈 ——"); break;
 		case HitFeedbackMenuAction::CycleHitMode:
 			section = UiText(UiId::HitFeedbackHitSection, L"—— 击中反馈 ——"); break;
+		case HitFeedbackMenuAction::CycleBossHitTrigger:
+			if (digit == 1)
+				section = UiText(UiId::HitFeedbackHitSection, L"—— 击中反馈 ——");
+			break;
 		case HitFeedbackMenuAction::ToggleParticlePlatform:
 			section = UiText(UiId::HitFeedbackOtherSection, L"—— 其他设置 ——"); break;
 		default: break;
@@ -163,6 +167,16 @@ void HitFeedbackMenuPaint(Line line, Rule rule, Footer footer, PageNav pageNav,
 			toggle(label, g_optFeedbackWorkshopRecovery, color);
 			hint = UiText(UiId::FeedbackWorkshopRecoveryHint,
 			L"    默认关闭。仅用于工坊订阅版很晚才挂上时再补读；本地 addons 不依赖此项。若游戏推迟工坊挂载，可能需返回游戏主菜单。");
+			break;
+		case HitFeedbackMenuAction::ToggleThrowVoice:
+			if (g_optCfThrowVoice && !g_cfThrowVoiceReady.load(std::memory_order_relaxed)) {
+				swprintf_s(buf, _countof(buf), label, UiText(UiId::FeedbackPickerMissingThrows, L"未就绪"));
+				color = cMuted;
+			} else {
+				toggle(label, g_optCfThrowVoice, color);
+			}
+			hint = UiText(UiId::FeedbackThrowVoiceHint,
+			L"    需选用支持投掷喊话的普感配音包；缺少对应语音时保留原声。");
 			break;
 		default:
 			continue;
