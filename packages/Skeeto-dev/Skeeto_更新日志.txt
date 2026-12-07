@@ -1,5 +1,32 @@
 项目开源链接：https://github.com/regoists/Skeeto
 
+## 2.2.25（2026-12-07）
+	Skeeto核心：
+新增：
+- 命中反馈新增「音效播放方式」：默认叠加播放，也可选择打断播放，让新音效打断上一条。
+- 自定义 HUD 新增「HUD 优先显示 Steam 头像」子页，可分别设置 Skeeto 自定义 HUD 和原版队友血条。
+修改：
+- 小地图状态提示文字和自定义 HUD 中缺少武器图标时显示的武器名称，不再带半透明底板。
+- CF 动态准星的「CF 原版命中贴图」默认开启；CF 动态准星总开关仍默认关闭。
+- Skeeto 粒子平台的粒子清单上限扩展至 128，默认仍为 32，改动重启游戏后生效。
+- 优化「自由组合」菜单：置顶标出上下键切换类别，左右键翻页；集中显示四类素材的当前搭配，投掷喊话开关移至「独立反馈」。
+修复：
+- 修复自己的投掷喊话未被替换的问题。需选用支持对应喊话的普感配音包；队友喊话、投掷物出手和爆炸音效不变。感谢 GitHub @wen285 提供 PR #22。
+- 打开 Skeeto 菜单不再隐藏世界导航、特感血量、硬直提示、Tank 攻击预判和世界伤害数字。
+
+	Skeeto Core:
+Added:
+- Hit Feedback now offers two sound playback modes. Overlapping playback remains the default; interrupt playback lets a new sound cut off the previous one.
+- Custom HUD adds a Prioritize Steam Avatars subpage with separate settings for the Skeeto Custom HUD and the stock teammate health panel.
+Changed:
+- Removed the translucent backplates behind minimap status text and fallback weapon names in the Custom HUD.
+- The original CF hit texture is enabled by default. The CF dynamic crosshair itself remains off by default.
+- Raised the Skeeto particle platform's particle list limit to 128. The default remains 32, and changes take effect after restarting the game.
+- Free Mix places the up/down category hint at the top, keeps left/right for paging, and summarizes all four selections. The throw callout toggle is now under Independent Feedback.
+Fixed:
+- Fixed replacement of the local player's throw callouts. Select a Common Infected voice pack with the relevant lines. Teammate callouts and throwable release and explosion sounds are unchanged. Thanks to GitHub @wen285 for PR #22.
+- Opening the Skeeto menu no longer hides world navigation, Special Infected health, stagger cues, Tank attack prediction, or world-space damage numbers.
+
 ## 2.2.24（2026-12-05）——>感谢 GitHub @wen285 （Bilibili @Rain_wen） 通过 PR #17–#21 提供功能改进，及通过 PR #15 提供爆炸击杀反馈的初始实现。Thanks to GitHub @wen285 (Bilibili @Rain_wen) for contributing through PRs #17–#21 and for the initial explosion kill feedback implementation in PR #15.
 	Skeeto核心：
 新增：

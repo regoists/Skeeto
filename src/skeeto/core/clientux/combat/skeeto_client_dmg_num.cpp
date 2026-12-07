@@ -369,8 +369,6 @@ void ClientUxPaintDmgNums() {
 			ClientUxDmgReset();
 		return;
 	}
-	if (g_menuVisible && !g_menuParked)
-		return;
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn())
 		return;
 	if (!g_engine || !EngInGame())

@@ -881,7 +881,6 @@ void LocalPlayResetHpLives() {
 }
 void SiHealthInfectedHpPaint() {
 	if (!g_optClientInfectedHp && !(g_hpTipUntil && g_hpTipLine[0])) return;
-	if (g_menuVisible && !g_menuParked) return;
 	if (!g_run.load(std::memory_order_relaxed)) return;
 	if (!g_engine || !EngInGame()) return;
 	if (!MenuEnsureSurf()) return;

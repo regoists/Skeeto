@@ -180,7 +180,6 @@ static void StaggerHudDrawHourglass(int cx, int top, int w, int h, float remainF
 
 void StaggerHudPaint() {
 	if (!g_optStaggerHud || g_staggerTrackEnt < 1 || g_staggerTrackEnt > 64) return;
-	if (g_menuVisible && !g_menuParked) return;
 	if (!g_run.load(std::memory_order_relaxed) || !g_engine || !EngInGame()) return;
 	if (!g_staggerActivityFn || g_offAnimSequence < 0 || g_offAnimCycle < 0) return;
 

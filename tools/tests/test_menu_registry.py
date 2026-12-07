@@ -368,6 +368,22 @@ assert "MenuShellStyleAdjust(dir)" in _adjust
 assert "MenuShellStyleAdjustAlpha(" not in _adjust and "MenuShellStyleAdjustAlpha(" not in SHELL_HEADER
 assert "BackgroundEngineMenuAdjust(dir)" in _adjust
 
+# Opening the numbered settings menu must not hide passive world markers.
+for filename, fn in (
+    ("skeeto_client_dmg_num.cpp", "ClientUxPaintDmgNums"),
+    ("skeeto_si_health.cpp", "SiHealthInfectedHpPaint"),
+    ("skeeto_stagger_hud.cpp", "StaggerHudPaint"),
+    ("skeeto_tank_predict.cpp", "WorldTankPredictPaint"),
+    ("world_draw.h", "DrawWorldNavigation"),
+):
+    paint = cpp_body(source(filename), fn)
+    assert paint and not any(gate in paint for gate in (
+        "g_menuVisible", "g_menuParked", "GameTextInputVisible",
+    )), fn
+assert "g_menuVisible && !g_menuParked" in cpp_body(
+    source("skeeto_throw_land.cpp"), "ClientUxPaintThrowLand")
+
+
 script_item_count = initializer_count(script_items)
 assert script_item_count == 26
 _script_english = locate("skeeto_ui_en.inc").read_text(encoding="utf-8-sig")

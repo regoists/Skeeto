@@ -44,7 +44,9 @@ static void WorldStroke(worldnav::Point a,worldnav::Point b,unsigned color,int a
 }
 static void DrawWorldNavigation(int width,int height){
     if(!settings.navigation||!settings.worldNavigation){worldOverlay.Clear();return;}
-    if(!worldHudEditing&&(mapEditor.active||GameTextInputVisible()))return;
+    // Navigation Pump already suppresses live paint for the native UI/console.
+    // The Skeeto settings menu draws above passive world markers.
+    if(!worldHudEditing&&mapEditor.active)return;
     int pixels=Limit(height/80,13,20);
     if(!worldFont)worldFont=VCall<unsigned(__thiscall*)(void*)>(surface,63)(surface);
     if(worldFont&&worldFontSize!=pixels&&VCall<bool(__thiscall*)(void*,unsigned,const char*,int,int,int,int,int,int,int)>(surface,64)(surface,worldFont,"Microsoft YaHei",pixels,500,0,0,0x90,0,0xffff))worldFontSize=pixels;

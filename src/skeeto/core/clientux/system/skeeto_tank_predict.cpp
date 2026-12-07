@@ -586,7 +586,6 @@ void WorldTankPredictPaint() {
 		WorldTankPredictClear();
 		return;
 	}
-	if (g_menuVisible && !g_menuParked) return;
 	if (!g_run.load(std::memory_order_relaxed) || !g_engine || !EngInGame()) return;
 
 	const DWORD now = GetTickCount();
