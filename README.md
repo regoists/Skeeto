@@ -14,6 +14,11 @@ Skeeto is an independent project and has no affiliation with or official partner
 
 The name "Skeeto" is reserved for the official version of this repository. Modified versions based on this project must comply with GPL-3.0 when distributed, but must not use the Skeeto name or marks to impersonate the official build.
 
+## Downloads
+
+- **Skeeto Core:** [Download the installer and read the changelog](https://github.com/regoists/Skeeto/releases).
+- **Preset Asset Pack (optional):** [See availability and installation instructions](https://github.com/regoists/Skeeto-Assets). Preset assets are versioned and distributed separately from the core.
+
 ## Build
 
 Requires the MSVC x86 toolchain from Visual Studio or Build Tools. From the repository root run:
@@ -44,7 +49,7 @@ Before making changes, read [AGENTS.md](AGENTS.md) and follow its task index int
 | `runtime/dll/` | Local build output (skeeto.dll only) |
 | `runtime/bootstrap/` | Steam load entry wininet.dll |
 | `packages/Skeeto-dev/` | Installer package master |
-| `assets/` | Local asset sources and archives (Git-ignored); distributed presets belong in [release downloads](https://github.com/regoists/Skeeto/releases). |
+| `assets/` | Local asset sources and archives (Git-ignored); see the [separate preset asset repository](https://github.com/regoists/Skeeto-Assets) for distribution. |
 | `tools/` | Build, test, and packaging scripts |
 | `docs/START_HERE.txt` | Handoff navigation |
 | `docs/agent-guides/` | Topic guides (tracked); other `docs/*` trees are machine-local |

@@ -11,7 +11,7 @@ Use the [root build gate](../../AGENTS.md) for ordinary code work. This guide ow
 | Desktop `Skeeto_<version>/` | Player-facing copy made from the verified master, never the next version's source |
 | `release/Skeeto_<ver>/` | Optional mirror of the desktop copy |
 
-Keep asset sources and prepared preset archives under the Git-ignored `assets/` directory. Distribute completed preset archives as release attachments when authorized; publish their version and SHA-256 with the download. Builds and CI do not require local asset archives.
+Keep asset sources and prepared preset archives under the Git-ignored `assets/` directory. Distribute approved preset archives independently through [Skeeto-Assets](https://github.com/regoists/Skeeto-Assets), as release attachments rather than Git files. Record asset version, compatible core version, SHA-256, and applicable credits and licenses. Do not upload material whose redistribution rights have not been verified. Builds and CI do not require local asset archives.
 
 ## Versioning
 
