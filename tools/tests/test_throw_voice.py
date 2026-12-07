@@ -89,7 +89,10 @@ def main():
     throw = (CORE / "clientux/combat/skeeto_throw_notice.cpp").read_text(encoding="utf-8-sig")
     sound = (CORE / "clientux/system/skeeto_sound_volume_runtime.cpp").read_text(encoding="utf-8-sig")
     start = block(sound, r'^extern "C" void __cdecl SkeetoScaleSoundStartVolume\(')
-    assert "CfThrowVoice" not in start and "CfThrowVoiceMuteWanted" not in sound
+    # Throw callouts are sentence dialog delivered through S_StartSound, so that
+    # hook must silence the vanilla line while the active emit supplies the
+    # replacement; the EmitSound sample-rewrite path is retained as well.
+    assert "CfThrowVoiceMuteWanted" in start and "skthrowvoice::Classify" in start
     assert sound.count("replaced ? replacement : sample") == 3
     production = block(throw, r"^bool CfThrowVoiceReplacement\(")
     with tempfile.TemporaryDirectory(prefix="skeeto-throw-voice-") as directory:

@@ -116,6 +116,22 @@ bool CfThrowVoiceHooksWanted() {
 		&& g_run.load(std::memory_order_relaxed);
 }
 
+// Survivor throw callouts are sentence dialog. They are delivered through the
+// engine's S_StartSound path and never enter IEngineSound EmitSound, so the
+// S_StartSound hook needs this to know when to silence the vanilla callout.
+bool CfThrowVoiceMuteWanted() {
+	return g_cfThrowVoiceReady.load(std::memory_order_acquire)
+		&& g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
+}
+
+// Actively play one chosen throw-voice sample on the KillFeedback SFX bus.
+static void CfThrowVoiceEmit(const char* relativePath) {
+	if (!SkeetoFeaturesOn() || g_optSfxVol <= 0) return;
+	const char* sample = NormSoundSample(relativePath);
+	if (!sample[0]) return;
+	EngEmitLocalSfx(sample, (float)g_optSfxVol / 100.f);
+}
+
 bool CfThrowVoiceReplacement(int emitter, int speaker, const char* sample, int flags,
 	char (&replacement)[96], float& volume) {
 	if (!g_cfThrowVoiceReady.load(std::memory_order_acquire)
@@ -264,6 +280,9 @@ void ThrowNoticeHudPump() {
 			&& ClientUxThrowAccepted(handle)) {
 			g_cfThrowPredictedHandle = handle;
 			g_cfThrowEvidence.note(kind, GetTickCount());
+			char voiceSample[96]{};
+			if (DlcPickSound(&g_cfThrowFx[kind - 1], voiceSample, sizeof(voiceSample)))
+				CfThrowVoiceEmit(voiceSample);
 		}
 	}
 	if (!wanted) return;

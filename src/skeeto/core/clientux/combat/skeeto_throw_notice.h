@@ -23,5 +23,8 @@ bool CfThrowVoiceReplacement(int emitter, int speaker, const char* sample, int f
 // True while the throw-voice consumer needs an engine sound hook installed,
 // even when no standalone sound-volume slider is active.
 bool CfThrowVoiceHooksWanted();
+// True while the local player's vanilla throw callout should be silenced by the
+// S_StartSound hook so the actively emitted throw voice can replace it.
+bool CfThrowVoiceMuteWanted();
 extern bool g_optCfThrowVoice;
 extern std::atomic<bool> g_cfThrowVoiceReady;

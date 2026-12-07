@@ -541,7 +541,7 @@ bool GunFeelCopyNoted(char* out, int cap, DWORD* atOut) {
 extern "C" void __cdecl SkeetoScaleSoundStartVolume(void* params) {
 	if (!params) return;
 	if (!SoundVolumesWanted() && !IdleFlashMuteActive() && !SafeMusicHookWanted()
-		&& !g_optGunFeel) return;
+		&& !g_optGunFeel && !CfThrowVoiceHooksWanted()) return;
 	__try {
 		void* sfx = *(void**)((uint8_t*)params + 0x0C);
 		char name[0x104];
@@ -553,6 +553,14 @@ extern "C" void __cdecl SkeetoScaleSoundStartVolume(void* params) {
 			return;
 		}
 		if (IdleFlashMuteActive() && IsFlashlightSample(name)) {
+			*volume = 0.f;
+			return;
+		}
+		// Survivor throw callouts are sentence dialog that only reach
+		// S_StartSound. Silence the vanilla line; the active throw-voice emit
+		// supplies the chosen replacement.
+		if (CfThrowVoiceMuteWanted()
+			&& skthrowvoice::Classify(name) != skthrowvoice::Callout::None) {
 			*volume = 0.f;
 			return;
 		}
@@ -939,7 +947,8 @@ extern "C" void __declspec(naked) SkeetoHookedSoundStart() {
 
 void UninstallSoundStartVolumeHook() {
 	if (!g_soundStartHooked.load(std::memory_order_acquire)) return;
-	if (SoundVolumesWanted() || g_optGunFeel || SafeMusicHookWanted()) return;
+	if (SoundVolumesWanted() || g_optGunFeel || SafeMusicHookWanted()
+		|| CfThrowVoiceHooksWanted()) return;
 	if (!g_paintTid || GetCurrentThreadId() != g_paintTid) return;
 	if (g_soundStartRetryAt && (LONG)(GetTickCount() - g_soundStartRetryAt) < 0) return;
 	auto* target = g_soundStartTarget;
@@ -975,7 +984,8 @@ void InstallSoundStartVolumeHook() {
 		UninstallSoundStartVolumeHook();
 		return;
 	}
-	if (!(SoundVolumesWanted() || g_optGunFeel || SafeMusicHookWanted())) return;
+	if (!(SoundVolumesWanted() || g_optGunFeel || SafeMusicHookWanted()
+		|| CfThrowVoiceHooksWanted())) return;
 	if (g_soundStartRetryAt && (LONG)(GetTickCount() - g_soundStartRetryAt) < 0) return;
 	auto* target = g_soundStartTarget;
 	if (!target) {

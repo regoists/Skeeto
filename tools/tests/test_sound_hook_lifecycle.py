@@ -130,7 +130,7 @@ int main() {
     require(g_engineSoundInternalHooked && !g_soundStartHooked, "idle flashlight independently retains its internal hook");
     g_optClientIdleFlashlight = false; wanted = false; pump();
     reset(); wanted = false; throwVoiceWanted = true; pump();
-    require(g_engineSoundInternalHooked && !g_soundStartHooked, "throw voice independently retains the internal emit hook");
+    require(g_engineSoundInternalHooked && g_soundStartHooked, "throw voice retains the internal emit and sound-start hooks");
     throwVoiceWanted = false; pump();
     require(!g_engineSoundInternalHooked && !g_soundStartHooked, "turning throw voice off releases both hooks");
     reset(); now = 0xfffffff0u; allocFail = true; pump(); now += 999; pump();
