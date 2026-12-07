@@ -34,7 +34,7 @@ These rules apply to the numbered in-game settings menu. Custom main-menu UI, ES
 ### Hit-feedback settings
 
 - Free Mix (`skeeto_feedback_picker`) sets `ci_kill_voice_id` and `si_kill_voice_id` separately. `follow` uses the channel's icon pack; `off` mutes only its kill voice. Use same-channel IDs. A missing pack/event follows normal fallback; explicit mute, nonlethal audio, and channel switches remain distinct.
-- Throw callout replacement lives under Independent Feedback on page 2 of Hit Feedback and defaults off. Use named `throw_molotov`, `throw_pipe`, or `throw_vomitjar` in the common-infected voice pack. Replace only a confirmed local speaker and throw; if unmatched, missing, or outside the client EmitSound path, preserve stock speech. Do not replace team speech or shared Tank callouts.
+- Throw callout replacement lives under Independent Feedback on page 2 of Hit Feedback and defaults off. Use named `throw_molotov`, `throw_pipe`, or `throw_vomitjar` in the common-infected voice pack. Replace only a confirmed local speaker and throw. On the sentence-audio route, silence the stock line only after the matching replacement has been submitted. Preserve stock speech when the speaker, throw, or replacement cannot be matched. Do not replace team speech or shared Tank callouts.
 - CF Bio/Challenge (`skeeto_cf_hud`) defaults off and leaves normal streak audio unchanged. Listen hosts use the existing damage-event listener, not VScript. Remote scoring uses available checkpoints and attribution estimates, not an authoritative damage report; the optional pack supplies art and sounds only.
 
 ## Verify

@@ -116,32 +116,39 @@ bool CfThrowVoiceHooksWanted() {
 		&& g_run.load(std::memory_order_relaxed);
 }
 
-// Survivor throw callouts are sentence dialog. They are delivered through the
-// engine's S_StartSound path and never enter IEngineSound EmitSound, so the
-// S_StartSound hook needs this to know when to silence the vanilla callout.
-bool CfThrowVoiceMuteWanted() {
-	return g_cfThrowVoiceReady.load(std::memory_order_acquire)
-		&& g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
-}
-
-// Actively play one chosen throw-voice sample on the KillFeedback SFX bus.
-static void CfThrowVoiceEmit(const char* relativePath) {
-	if (!SkeetoFeaturesOn() || g_optSfxVol <= 0) return;
-	const char* sample = NormSoundSample(relativePath);
-	if (!sample[0]) return;
-	EngEmitLocalSfx(sample, (float)g_optSfxVol / 100.f);
-}
-
-bool CfThrowVoiceReplacement(int emitter, int speaker, const char* sample, int flags,
-	char (&replacement)[96], float& volume) {
+static bool CfThrowVoiceCanReplace() {
 	if (!g_cfThrowVoiceReady.load(std::memory_order_acquire)
 		|| !g_paintTid || GetCurrentThreadId() != g_paintTid) return false;
-	if (!g_optCfThrowVoice || !g_optSound || g_optSfxVol <= 0 || volume <= 0.f
+	if (!g_optCfThrowVoice || !g_optSound || g_optSfxVol <= 0
 		|| g_optPauseSampling || g_hudPostMissionQuiet || !SkeetoFeaturesOn()
 		|| !g_run.load(std::memory_order_relaxed)
 		|| !g_paintInGame.load(std::memory_order_relaxed) || g_paintLoading.load(std::memory_order_relaxed)
 		|| g_cfThrowEpoch != g_feedbackQueueEpoch.load(std::memory_order_relaxed)
 		|| g_cfThrowLocal != g_dbgLocalEnt.load(std::memory_order_relaxed)) return false;
+	return true;
+}
+
+static void CfThrowVoiceEmit(int kind) {
+	if (g_cfThrowEvidence.consumed || g_cfThrowEvidence.activeEmitted) return;
+	char sample[96]{};
+	if (DlcPickSound(&g_cfThrowFx[kind - 1], sample, sizeof(sample)))
+		g_cfThrowEvidence.activeEmitted = EngEmitLocalSfx(NormSoundSample(sample),
+			static_cast<float>(g_optSfxVol) / 100.f);
+}
+
+// The sentence route can bypass EmitSound. Suppress its stock line only after
+// the matching local throw has already emitted the replacement.
+bool CfThrowVoiceMuteVanilla(int emitter, int speaker, const char* sample, int flags) {
+	if (!CfThrowVoiceCanReplace() || !g_cfThrowEvidence.activeEmitted) return false;
+	if (!g_cfThrowEvidence.candidate(sample, emitter, g_cfThrowLocal, speaker, flags, GetTickCount()))
+		return false;
+	g_cfThrowEvidence.consumed = true;
+	return true;
+}
+
+bool CfThrowVoiceReplacement(int emitter, int speaker, const char* sample, int flags,
+	char (&replacement)[96], float& volume) {
+	if (volume <= 0.f || !CfThrowVoiceCanReplace() || g_cfThrowEvidence.activeEmitted) return false;
 	const int kind = g_cfThrowEvidence.candidate(NormSoundSample(sample), emitter, g_cfThrowLocal, speaker, flags, GetTickCount());
 	if (!kind || !g_cfThrowAvailable[kind - 1]
 		|| !DlcPickSound(&g_cfThrowFx[kind - 1], replacement, sizeof(replacement))) return false;
@@ -259,7 +266,7 @@ void ThrowNoticeHudPump() {
 	ThrowNoticeConfigure(wanted);
 	g_cfThrowHookWanted.store(resources, std::memory_order_release);
 	const bool voiceReady = resources && (g_engineSoundInternalHooked.load(std::memory_order_acquire)
-		|| g_engineSoundHooked);
+		|| g_engineSoundHooked || g_soundStartHooked.load(std::memory_order_acquire));
 	const unsigned epoch = g_feedbackQueueEpoch.load(std::memory_order_relaxed);
 	const int local = voiceReady ? g_dbgLocalEnt.load(std::memory_order_relaxed) : 0;
 	if (!voiceReady || epoch != g_cfThrowEpoch || local != g_cfThrowLocal) {
@@ -269,7 +276,7 @@ void ThrowNoticeHudPump() {
 		g_cfThrowLocal = local;
 	}
 	const bool previousReady = g_cfThrowVoiceReady.exchange(voiceReady, std::memory_order_acq_rel);
-	if (previousReady != voiceReady && g_menuVisible && g_menuPage == kMenuPageFeedbackPicker)
+	if (previousReady != voiceReady && g_menuVisible && g_menuPage == kMenuPageHitFeedback)
 		MenuMarkDirty();
 	g_throwNoticeWanted.store(wanted, std::memory_order_release);
 	if (voiceReady && local > 0) {
@@ -280,9 +287,7 @@ void ThrowNoticeHudPump() {
 			&& ClientUxThrowAccepted(handle)) {
 			g_cfThrowPredictedHandle = handle;
 			g_cfThrowEvidence.note(kind, GetTickCount());
-			char voiceSample[96]{};
-			if (DlcPickSound(&g_cfThrowFx[kind - 1], voiceSample, sizeof(voiceSample)))
-				CfThrowVoiceEmit(voiceSample);
+			if (g_soundStartHooked.load(std::memory_order_acquire)) CfThrowVoiceEmit(kind);
 		}
 	}
 	if (!wanted) return;

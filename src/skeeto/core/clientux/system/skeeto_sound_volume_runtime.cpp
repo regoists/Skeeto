@@ -11,7 +11,6 @@
 #include "navigation/skeeto_navigation.h"
 #include "view/skeeto_cf_xhair.h"
 #include "clientux/combat/skeeto_throw_notice.h"
-#include "clientux/combat/skeeto_throw_voice.h"
 #include "clientux/combat/skeeto_cf_feedback_runtime.h"
 #include <cstring>
 #include <cctype>
@@ -556,11 +555,12 @@ extern "C" void __cdecl SkeetoScaleSoundStartVolume(void* params) {
 			*volume = 0.f;
 			return;
 		}
-		// Survivor throw callouts are sentence dialog that only reach
-		// S_StartSound. Silence the vanilla line; the active throw-voice emit
-		// supplies the chosen replacement.
-		if (CfThrowVoiceMuteWanted()
-			&& skthrowvoice::Classify(name) != skthrowvoice::Callout::None) {
+		// StartSoundParams x86: source +0x04, flags +0x30, speaker +0x3C.
+		const auto* start = static_cast<const uint8_t*>(params);
+		if (CfThrowVoiceHooksWanted() && *volume > 0.f && CfThrowVoiceMuteVanilla(
+			*reinterpret_cast<const int*>(start + 0x04),
+			*reinterpret_cast<const int*>(start + 0x3C),
+			name, *reinterpret_cast<const int*>(start + 0x30))) {
 			*volume = 0.f;
 			return;
 		}

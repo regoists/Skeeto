@@ -26,6 +26,21 @@ static const char* g_cfThrowFx[3]{"custom_molly.wav","custom_pipe.wav","custom_b
 static skthrowvoice::Evidence g_cfThrowEvidence;
 static bool SkeetoFeaturesOn(){return true;}
 static const char* NormSoundSample(const char* name){return name;}
+static int emits=0;
+static bool emitOk=true;
+static bool EngEmitLocalSfx(const char*,float){++emits;return emitOk;}
+static bool SoundVolumesWanted(){return false;}
+static bool IdleFlashMuteActive(){return false;}
+static bool SafeMusicHookWanted(){return false;}
+static bool CfThrowVoiceHooksWanted(){return true;}
+static bool g_optGunFeel=false;
+static void GunFeelNoteGunfire(const char*){}
+static bool SafeMusicReplaceStockSample(const char*){return false;}
+static bool IsFlashlightSample(const char*){return false;}
+static float ScaleClassifiedSoundVolume(const char*,float v){return v;}
+static bool SfxObjectName(void* p,char* out,int len){
+    return p && strcpy_s(out,len,static_cast<const char*>(p))==0;
+}
 static const char* DlcPickSound(const char** input,char* out,size_t count) {
     ++picks;
     if (!*input) return nullptr;
@@ -82,6 +97,43 @@ int main() {
     clockMs+=651; shouldRetain(3,0,grenade,0);
     g_cfThrowEvidence.note(1,clockMs);
     g_optCfThrowVoice=false; shouldRetain(3,0,grenade,0);
+    g_optCfThrowVoice=true;
+    auto startVolume = [&](int emitter,int speaker,const char* sample,int flags=0) {
+        alignas(4) unsigned char params[0x40]{};
+        float stock=.9f;
+        memcpy(params+0x04,&emitter,sizeof(emitter));
+        memcpy(params+0x0c,&sample,sizeof(sample));
+        memcpy(params+0x28,&stock,sizeof(stock));
+        memcpy(params+0x30,&flags,sizeof(flags));
+        memcpy(params+0x3c,&speaker,sizeof(speaker));
+        SkeetoScaleSoundStartVolume(params);
+        memcpy(&stock,params+0x28,sizeof(stock));
+        return stock;
+    };
+    clockMs+=700;
+    g_cfThrowEvidence.note(1,clockMs);
+    g_cfThrowFx[0]=nullptr;
+    CfThrowVoiceEmit(1);
+    assert(emits==0 && startVolume(3,0,grenade)==.9f); // no sample for this kind
+    g_cfThrowFx[0]="custom_molly.wav";
+    emitOk=false;
+    CfThrowVoiceEmit(1);
+    assert(emits==1 && startVolume(3,0,grenade)==.9f); // playback was not dispatched
+    emitOk=true;
+    CfThrowVoiceEmit(1);
+    CfThrowVoiceEmit(1);
+    assert(emits==2); // active route emitted exactly once
+    assert(startVolume(4,0,grenade)==.9f && startVolume(3,4,grenade)==.9f);
+    assert(startVolume(3,0,bile)==.9f && startVolume(3,0,grenade,4)==.9f);
+    shouldRetain(3,0,grenade,0); // no second replacement in EmitSound
+    assert(startVolume(3,0,grenade)==0.f);
+    assert(startVolume(3,0,grenade)==.9f); // authorization was consumed
+    clockMs+=700;
+    g_cfThrowEvidence.note(2,clockMs);
+    assert(startVolume(3,0,grenade)==.9f); // cannot reuse last throw's emit
+    assert(CfThrowVoiceReplacement(3,0,grenade,0,out,vol));
+    CfThrowVoiceEmit(2);
+    assert(emits==2); // legacy path already supplied this throw's replacement
 }
 '''
 
@@ -89,12 +141,13 @@ def main():
     throw = (CORE / "clientux/combat/skeeto_throw_notice.cpp").read_text(encoding="utf-8-sig")
     sound = (CORE / "clientux/system/skeeto_sound_volume_runtime.cpp").read_text(encoding="utf-8-sig")
     start = block(sound, r'^extern "C" void __cdecl SkeetoScaleSoundStartVolume\(')
-    # Throw callouts are sentence dialog delivered through S_StartSound, so that
-    # hook must silence the vanilla line while the active emit supplies the
-    # replacement; the EmitSound sample-rewrite path is retained as well.
-    assert "CfThrowVoiceMuteWanted" in start and "skthrowvoice::Classify" in start
     assert sound.count("replaced ? replacement : sample") == 3
-    production = block(throw, r"^bool CfThrowVoiceReplacement\(")
+    production = "\n".join(block(throw, pattern) for pattern in (
+        r"^static bool CfThrowVoiceCanReplace\(",
+        r"^static void CfThrowVoiceEmit\(",
+        r"^bool CfThrowVoiceMuteVanilla\(",
+        r"^bool CfThrowVoiceReplacement\(",
+    )) + "\n" + start
     with tempfile.TemporaryDirectory(prefix="skeeto-throw-voice-") as directory:
         work = Path(directory)
         cpp = write_cpp(work / "fixture.cpp", PREFIX + production + "\n" + CASES)

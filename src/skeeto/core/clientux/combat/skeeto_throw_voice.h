@@ -27,10 +27,11 @@ struct Evidence {
 	int kind = 0;
 	unsigned at = 0;
 	bool consumed = false;
+	bool activeEmitted = false;
 	void note(int next, unsigned now) {
 		if (kind && static_cast<int>(now - at) < 0) return;
 		if (next == kind && now - at <= 650u) return; // prediction + recv confirmation
-		kind = next; at = now; consumed = false;
+		kind = next; at = now; consumed = false; activeEmitted = false;
 	}
 	int candidate(const char* sample, int emitter, int local, int speaker, int flags, unsigned now) const {
 		// Do not rewrite volume/pitch updates, stops, relays or anonymous sources.
