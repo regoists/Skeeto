@@ -1,4 +1,6 @@
-项目开源链接：https://github.com/regoists/Skeeto
+项目开源链接 / Source repository: https://github.com/regoists/Skeeto
+欢迎提交 Issue 和 PR，和社区一起维护与开发 Skeeto。
+Issues and pull requests are welcome. Join the community in maintaining and developing Skeeto.
 
 ## 2.2.25（2026-12-07）——> 感谢 GitHub @wen285（Bilibili @Rain_wen） 通过 PR #22 提供的投掷喊话的出手语音替换功能。Thanks to GitHub @wen285 (Bilibili @Rain_wen) for providing the throw-call-out release voice-line replacement feature via PR #22.
 	Skeeto核心：
@@ -10,7 +12,9 @@
 - CF 动态准星的「CF 原版命中贴图」默认开启；CF 动态准星总开关仍默认关闭。
 - Skeeto 粒子平台的粒子清单上限扩展至 128，默认仍为 32，改动重启游戏后生效。
 - 优化「自由组合」菜单：置顶标出上下键切换类别，左右键翻页；集中显示四类素材的当前搭配，投掷喊话开关移至「独立反馈」。
+- 在远端服游玩时，客户端对同一时刻、同一位置的重复弹着点只判定一次，保留不同弹着点的补判。
 修复：
+- 修复半自动按住连发在模拟松键失败后逐帧重试的问题；正常连发节奏和固定机枪接管不变。
 - 修复自己的投掷喊话未被替换的问题。需选用支持对应喊话的普感配音包；队友喊话、投掷物出手和爆炸音效不变。
 - 打开 Skeeto 菜单不再隐藏世界导航、特感血量、硬直提示、Tank 攻击预判和世界伤害数字。
 	安装包:
@@ -25,7 +29,9 @@ Changed:
 - CF dynamic crosshair's “CF Vanilla Hit Texture” is enabled by default; the CF dynamic crosshair master switch remains disabled by default.
 - The particle list upper limit of the Skeeto particle platform is extended to 128, default remains 32, changes take effect after restarting the game.
 - Optimized the “Free Combination” menu: pin the top to indicate switching categories with up/down keys and paging with left/right keys; centrally display the current combination of the four asset types, and move the throw shout toggle to “Independent Feedback”.
+- When playing on a remote server, the client skips duplicate impact samples at the same time and position while still checking distinct impacts.
 Fixed:
+- Fixed semi-auto hold-to-fire retrying every frame after a failed simulated button release. Normal firing cadence and mounted-gun handoff are unchanged.
 - Fixed the issue where your own throw shouts are not replaced. A common infected voice pack that supports the corresponding shouts must be selected; teammate shouts, projectile release and explosion sound effects remain unchanged.
 - Opening the Skeeto menu no longer hides world navigation, special infected health, stagger prompts, Tank attack prediction and world damage numbers.
 	Installer:

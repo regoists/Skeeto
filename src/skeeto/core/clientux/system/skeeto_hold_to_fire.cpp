@@ -660,6 +660,9 @@ void ClientUxHoldSemiPump() {
 		g_holdSemiMacroUp = true;
 		g_holdSemiMacroUpAt = now;
 	} else {
+		// A refused release does not arm a press. Retry at the normal cadence,
+		// not on every Paint while the button is still held.
+		g_holdSemiMacroDownAt = now;
 		++g_holdSemiClickFails;
 	}
 }

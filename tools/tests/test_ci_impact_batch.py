@@ -97,6 +97,15 @@ int main(){
     RunDeferredCiTrace();
     assert(hits==2 && cfHits==1); // Does not play legacy feedback when only CF is on.
 
+    // Identical impact events from the same tick should not cost a second trace.
+    fakeNow+=40;
+    const int before=traces;
+    matchAt=3;
+    Add(2,fakeNow); Add(2,fakeNow); Add(2,fakeNow); Add(3,fakeNow);
+    assert(g_ciImpactCount==2);
+    RunDeferredCiTrace();
+    assert(traces==before+2 && lastPoint==3 && cfHits==2);
+
     DeleteCriticalSection(&g_fxHpCs);
 }
 """

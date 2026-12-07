@@ -73,6 +73,13 @@ void HitFeedbackClearDeferredCiImpacts() {
 
 static void QueueCiImpactLocked(const float (&point)[3], DWORD at, bool remote) {
 	if (g_ciImpactCount >= (remote ? kCiBatchCapacity : 1u)) return;
+	if (remote) {
+		// Same point and timestamp would trace the same ray in this batch.
+		for (unsigned i = 0; i < g_ciImpactCount; ++i) {
+			const auto& queued = g_ciImpacts[i];
+			if (queued.at == at && memcmp(queued.point, point, sizeof(point)) == 0) return;
+		}
+	}
 	auto& item = g_ciImpacts[g_ciImpactCount++];
 	memcpy(item.point, point, sizeof(item.point));
 	item.at = at;

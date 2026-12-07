@@ -24,7 +24,7 @@ static DWORD g_holdSemiMacroUpAt=0, clockMs=1000;
 static constexpr DWORD kHoldSemiAacUpMs=48;
 static int g_holdSemiWeaponState=1, g_offTpsMountedGun=0, g_offTpsMountedWeapon=1;
 static int ups=0, downs=0, localReads=0, identityReads=0;
-static bool reloadWants=false, foreground=true;
+static bool reloadWants=false, foreground=true, rejectUp=false;
 static uint8_t pawn[2]{};
 
 #define GetTickCount FixtureTick
@@ -38,7 +38,7 @@ static bool EntRead(const void* entity, int off, uint8_t* out){
     return true;
 }
 static bool HoldSemiCanInject(){ return foreground; }
-static bool HoldSemiInjectMouse(bool down){ if(down) ++downs; else ++ups; return true; }
+static bool HoldSemiInjectMouse(bool down){ if(down) { ++downs; return true; } ++ups; return !rejectUp; }
 static void HoldSemiMacroAbort(){ g_holdSemiMacroUp=false; }
 static void HoldSemiEnsureHookThread(){}
 static void HoldSemiShutdownHookThread(){}
@@ -103,6 +103,30 @@ int main(){
     g_optClientHoldSemiFire=false;
     ClientUxHoldSemiPump();
     assert(localReads==reads && ups==2 && downs==2);
+
+    // Rejected release must neither arm a press nor retry on every Paint.
+    g_optClientHoldSemiFire=true;
+    rejectUp=true;
+    clockMs+=50;
+    const DWORD failedAt=clockMs;
+    ClientUxHoldSemiPump();
+    assert(!g_holdSemiMacroUp && ups==3 && downs==2 && g_holdSemiClickFails==1);
+    for(++clockMs; clockMs-failedAt<50; ++clockMs) ClientUxHoldSemiPump();
+    assert(!g_holdSemiMacroUp && ups==3 && downs==2 && g_holdSemiClickFails==1);
+
+    // If the player mounted during the cooldown, no new pulse may start.
+    pawn[0]=1;
+    rejectUp=false;
+    ClientUxHoldSemiPump();
+    assert(!g_holdSemiMacroUp && ups==3 && downs==2);
+
+    // Dismounting resumes normally at the next allowed edge.
+    pawn[0]=0;
+    ClientUxHoldSemiPump();
+    assert(g_holdSemiMacroUp && ups==4 && downs==2);
+    clockMs+=16;
+    ClientUxHoldSemiPump();
+    assert(!g_holdSemiMacroUp && ups==4 && downs==3);
 }
 """
 
