@@ -48,6 +48,8 @@ src/skeeto/build.local.bat
 # --- Large / one-time-copy material (not day-to-day sync) ---
 /archive/
 /assets/
+# Optional independent preset-asset clone; never add it as a gitlink.
+/Skeeto-Assets/
 /reference/
 /release/
 /.release_work/

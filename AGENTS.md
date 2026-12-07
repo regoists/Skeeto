@@ -35,7 +35,7 @@ When adding a feature, reassess whether the existing module boundaries give it a
 - Preserve unrelated tracked, untracked, and ignored work. Do not clean, stash, roll back, or overwrite it without authorization. Review, research, and Q&A are read-only by default; an authorized fix includes its necessary wiring, tests, and docs.
 - A reviewed, verified change may be committed and pushed to `dev` without asking again. Honor explicit read-only or no-commit requests. Updating `main`, publishing, and changing formal desktop artifacts require explicit authorization for those steps.
 - Use `src/skeeto/` as the source of truth and root `VERSION.txt` for the version. Do not edit the generated `packages/Skeeto/source/` mirror or commit machine-specific paths.
-- Keep `assets/` local and out of Git. Prepared presets are release attachments, not tracked files or build inputs.
+- Edit shared presets in the independent `Skeeto-Assets/assets/` checkout. Keep the nested clone and local `assets/` out of the core Git index. VPKs are separate release attachments, not core build inputs.
 
 ## Verify before reporting
 

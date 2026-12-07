@@ -34,6 +34,9 @@ Neither this page nor an old record grants permission to take new actions.
 Where to look
 -------------
 - Rules and task-specific guides: AGENTS.md.
+- Shared presets: Skeeto-Assets/assets/ in a separate, optional clone.
+  For another machine or a missing clone, see the preset asset workflow in
+  docs/agent-guides/release-and-updates.md. Core git pull does not sync it.
 - Source ownership: src/skeeto/core/DOMAIN_LAYOUT.md and
   docs/agent-guides/module-performance-and-structure.md. Edit src/skeeto/,
   not the generated packages/Skeeto/source/ mirror.

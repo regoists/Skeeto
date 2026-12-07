@@ -11,7 +11,11 @@ Use the [root build gate](../../AGENTS.md) for ordinary code work. This guide ow
 | Desktop `Skeeto_<version>/` | Player-facing copy made from the verified master, never the next version's source |
 | `release/Skeeto_<ver>/` | Optional mirror of the desktop copy |
 
-Keep asset sources and prepared preset archives under the Git-ignored `assets/` directory. Distribute approved preset archives independently through [Skeeto-Assets](https://github.com/regoists/Skeeto-Assets), as release attachments rather than Git files. Record asset version, compatible core version, SHA-256, and applicable credits and licenses. Do not upload material whose redistribution rights have not been verified. Builds and CI do not require local asset archives.
+## Preset asset workflow
+
+- From the core root, clone once: `git clone https://github.com/regoists/Skeeto-Assets.git Skeeto-Assets`. It is a separate Git repository, not a submodule. Core builds and CI do not need it.
+- Check `git -C Skeeto-Assets status --short --branch` before editing. On clean asset `main`, sync with `git -C Skeeto-Assets pull --ff-only`. Edit shared files only in `Skeeto-Assets/assets/`; review, commit, and push in the asset repository. The core root's ignored `assets/` is for local archives, scratch work, and package outputs, not a second source of truth.
+- To distribute an approved update, build the VPK from an identified, clean asset commit. Verify the archive contents against that commit, then attach the VPK to a separate [asset release](https://github.com/regoists/Skeeto-Assets/releases). Record the asset version, compatible core version, SHA-256, and credits/licenses. Do not commit generated VPKs or publish material without verified redistribution rights. An asset Git push does not publish a VPK.
 
 ## Versioning
 
