@@ -1821,6 +1821,8 @@
     LocalMeleeScriptTiming,
     LocalMeleeScriptTimingHint,
     LocalPausable,
+    LocalSlots31,
+    LocalSlots31Hint,
     LocalPausableHint,
     LocalBugPageTitle,
     LocalBugToggle,

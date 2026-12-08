@@ -60,6 +60,7 @@ CHECKS.update({
     "dependency-paths": ("test_core_dependencies.py",),
     "fast-load-menu": ("test_fast_load_menu.py",),
     "local-transition-wait": ("test_local_transition_wait.py",),
+    "listen-slots": ("test_listen_slots.py",),
     "mainui-battle-events": ("test_mainui_battle_events.py",),
     "sound-volume-menu": ("test_sound_volume_menu.py",),
     "feedback-dispatch": ("test_feedback_dispatch.py",),
@@ -84,7 +85,7 @@ PROFILES = {
                  "cf-feedback", "throw-voice", "crosshair", "damage-routing"),
     "hud": ("menu", "custom-hud-menu", "hud-settings", "tab-avatar", "world-lifecycle", "team-hud-icons"),
     "windows-ci": CURRENT_CHECKS + (
-        "dependencies", "dependency-paths", "fast-load-menu", "local-transition-wait",
+        "dependencies", "dependency-paths", "fast-load-menu", "local-transition-wait", "listen-slots",
         "mainui-battle-events", "sound-volume-menu", "feedback-dispatch", "feedback-sources", "cf-feedback",
         "throw-voice", "tab-avatar", "custom-hud-menu", "world-lifecycle", "test-mutations",
         "feature-owner-settings", "elim-checkpoint", "damage-routing",

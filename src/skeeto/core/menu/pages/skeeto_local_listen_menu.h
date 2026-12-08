@@ -126,6 +126,7 @@ enum class LocalListenMenuAction : unsigned char {
 	ToggleNoFall,
 	ToggleMeleeScriptTiming,
 	TogglePausable,
+	ToggleSlots31,
 };
 struct LocalListenMenuItem { LocalListenMenuAction action; };
 inline constexpr LocalListenMenuItem kLocalListenMenuItems[] = {
@@ -145,11 +146,12 @@ inline constexpr LocalListenMenuItem kLocalListenExtraMenuItems[] = {
 	{LocalListenMenuAction::ToggleNoFall},
 	{LocalListenMenuAction::ToggleMeleeScriptTiming},
 	{LocalListenMenuAction::TogglePausable},
+	{LocalListenMenuAction::ToggleSlots31},
 };
 inline constexpr int LocalListenMenuItemCount() {
 	return static_cast<int>(_countof(kLocalListenMenuItems) + _countof(kLocalListenExtraMenuItems));
 }
-static_assert(LocalListenMenuItemCount() == 14, "local listen page item count");
+static_assert(LocalListenMenuItemCount() == 15, "local listen page item count");
 inline const LocalListenMenuItem* LocalListenMenuItemAt(int subpage, int digit) {
 	if (subpage < 0 || digit < 1 || digit > kMenuItemsPerPage) return nullptr;
 	const int index = subpage * kMenuItemsPerPage + digit - 1;
@@ -350,6 +352,13 @@ if (g_menuSub == 0 || g_menuSub == 1) {
 			y = SurfWrapDesign(y, host ? cHint : cMuted, UiText(UiId::LocalPausableHint,
 				L"    仅本地服主机。打开后 ESC 像官方单人一样冻结整局，覆盖 map 建图、大厅本地开房与本地多人联机；连进来的朋友也会一起停。默认关。进别人的服无效。"),
 				MenuHintGap());
+			break;
+		case LocalListenMenuAction::ToggleSlots31:
+			swprintf_s(buf, 192, UiText(UiId::LocalSlots31, L"[6] 本地直连 31 槽 %s"), onoff(g_optLocalSlots31));
+			MenuRenumberItem(buf, _countof(buf), digit);
+			line(y, host ? col(g_optLocalSlots31) : cMuted, buf); y += lh;
+			y = SurfWrapDesign(y, host ? cHint : cMuted, UiText(UiId::LocalSlots31Hint,
+				L"    用 map 重新开本地服后生效；只扩直连槽位，不改变大厅和 Steam 认证。"), MenuHintGap());
 			break;
 		default:
 			buf[0] = L'\0';

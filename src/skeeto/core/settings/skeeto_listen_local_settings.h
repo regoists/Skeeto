@@ -18,6 +18,7 @@ extern bool g_optLocalDirector;
 extern bool g_optLocalNoFall;
 extern bool g_optLocalMeleeScriptTiming;
 extern bool g_optLocalPausable;
+extern bool g_optLocalSlots31;
 
 extern bool g_localDirectorAbs;
 extern int g_localDirectorAlign;

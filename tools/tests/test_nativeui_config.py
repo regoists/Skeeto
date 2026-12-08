@@ -1,6 +1,7 @@
 """Exercise native-UI settings without loading game interfaces."""
 import _fixture_paths
 from pathlib import Path
+import os
 import re
 import shutil
 import subprocess
@@ -10,14 +11,13 @@ from test_nativeui_chat_binding import definition
 
 ROOT = Path(__file__).resolve().parents[2]
 from skeeto_core_paths import CORE, locate
+from test_support.harness import CPP17, compile_cpp
 
 HEADER = locate("skeeto_nativeui_config.h")
 
 
 def main():
     assert HEADER.is_file(), "native UI configuration is missing"
-    compiler = shutil.which("g++") or shutil.which("clang++")
-    assert compiler, "C++ compiler required"
     menu = (HEADER.parent / "skeeto_nativeui_menu.h").read_text(encoding="utf-8")
     rows = re.findall(r"sknativeui::(\w+),(\d+)\}", menu)
     assert rows, "native UI menu registry missing"
@@ -169,8 +169,13 @@ int main() {
         cpp.write_text(source, encoding="utf-8")
         registry = locate("skeeto_settings_registry.cpp")
         state = locate("skeeto_nativeui_state.cpp")
-        subprocess.run([compiler, "-std=c++17", "-I", str(CORE), str(cpp),
-                        str(state), str(registry), "-o", str(exe)], check=True)
+        if os.name == "nt":
+            compile_cpp([cpp, state, registry], exe, flags=CPP17, includes=[CORE])
+        else:
+            compiler = shutil.which("g++") or shutil.which("clang++")
+            assert compiler, "C++ compiler required"
+            subprocess.run([compiler, "-std=c++17", "-I", str(CORE), str(cpp),
+                            str(state), str(registry), "-o", str(exe)], check=True)
         subprocess.run([str(exe)], check=True)
     print("native UI config: defaults, isolation, validation, round trip, bounds and alpha passed")
 

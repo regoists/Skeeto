@@ -581,7 +581,7 @@ assert re.findall(r"LocalListenMenuAction::(\w+)", local_listen_items) == [
     "ToggleSoloIdle", "ToggleNoIdleDelay", "CycleAirAcceleration",
     "OpenCharacterSettings", "OpenDebugCvars",
 ]
-assert "LocalListenMenuItemCount() == 14" in source("skeeto_local_listen_menu.h")
+assert "LocalListenMenuItemCount() == 15" in source("skeeto_local_listen_menu.h")
 assert_shared_menu_lookup('skeeto_local_listen_menu', 'LocalListenMenuItemAt(g_menuSub, digit)', 'LocalListenMenuItemAt(g_menuSub, digit)')
 listen_key_fn = function_body(source("skeeto_local_listen_menu.cpp"), "bool LocalListenHubMenuKey(int digit) {")
 listen_key_start = listen_key_fn.index("if (g_menuPage == kMenuPageLocalListen)")

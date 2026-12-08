@@ -143,6 +143,7 @@
 #include "settings/skeeto_scan_outline_settings.h"
 #include "settings/skeeto_listen_local_settings.h"
 #include "clientux/listen/skeeto_listen_local.h"
+#include "clientux/listen/skeeto_listen_slots.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
 // ListenIsHost() -> skeeto_listen_local_externs.h
 #include "clientux/listen/skeeto_listen_director.h"
@@ -3201,6 +3202,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 			&& !EngEmitLocalSfxBus("UI/Survival_TeamRec.wav", 1.f, SfxEmitBus::ClientUx))
 			Log("campaign completion: local notification sound unavailable");
 	}
+	ListenSlots31ArmOnPaint();
 	ListenPump();
 	// Client QoL, own module: internal Wanted/gate keeps the disabled path O(1).
 	IdleFlashlightPump();

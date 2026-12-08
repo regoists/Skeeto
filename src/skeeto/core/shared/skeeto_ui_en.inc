@@ -2865,6 +2865,8 @@ SKEETO_UI(LocalNoFallHint, L"    Local server only. Fall damage is not applied o
 SKEETO_UI(LocalMeleeScriptTiming, L"[4] Decouple melee rate from anim length %s")
 SKEETO_UI(LocalMeleeScriptTimingHint, L"    Local server only. Fixes listen-host melee attack rate depending on animation length instead of weapon-script values. Dedicated servers are unchanged.")
 SKEETO_UI(LocalPausable, L"[5] Allow unconditional local-server pause %s")
+SKEETO_UI(LocalSlots31, L"[6] Local direct-connect 31 slots %s")
+SKEETO_UI(LocalSlots31Hint, L"    Takes effect when hosting a new local server with map. Does not change Steam authentication or lobby rules.")
 SKEETO_UI(LocalPausableHint, L"    Listen host only. ESC freezes the whole session like official Solo, including map loads, lobby local games, and local multiplayer (connected friends pause too). Off by default. Locked on remote servers.")
 SKEETO_UI(LocalBugPageTitle, L"Invincible bug spots  v%s")
 SKEETO_UI(LocalBugToggle, L"[1] Show invincible bug spots %s")

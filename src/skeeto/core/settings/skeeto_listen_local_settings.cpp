@@ -25,6 +25,7 @@ bool g_optLocalDirector = false;
 bool g_optLocalNoFall = false;
 bool g_optLocalMeleeScriptTiming = false;
 bool g_optLocalPausable = false;
+bool g_optLocalSlots31 = false;
 
 bool g_localDirectorAbs = false;
 int g_localDirectorAlign = 1;
@@ -65,6 +66,7 @@ void ListenLocalSettingsResetDefaults() {
 	g_optLocalNoFall = false;
 	g_optLocalMeleeScriptTiming = false;
 	g_optLocalPausable = false;
+	g_optLocalSlots31 = false;
 	ListenLocalSettingsResetHooks();
 	g_localDirectorFont = 18;
 	g_localDirectorScale = 100;
@@ -166,6 +168,7 @@ static void ListenLocalSettingsSave(FILE* f) {
 		"local_nofall=%d\n"
 		"local_melee_script_timing=%d\n"
 		"local_pausable=%d\n"
+		"local_slots31=%d\n"
 		"local_director_abs=%d\n"
 		"local_director_align=%d\n"
 		"local_director_offset_x=%d\n"
@@ -190,6 +193,7 @@ static void ListenLocalSettingsSave(FILE* f) {
 		g_optLocalNoFall ? 1 : 0,
 		g_optLocalMeleeScriptTiming ? 1 : 0,
 		g_optLocalPausable ? 1 : 0,
+		g_optLocalSlots31 ? 1 : 0,
 		g_localDirectorAbs ? 1 : 0,
 		g_localDirectorAlign,
 		g_localDirectorOffX,
@@ -261,6 +265,8 @@ static void ListenLocalSettingsLoad(const char* key, const char* value) {
 		g_optLocalMeleeScriptTiming = v != 0;
 	else if (!_stricmp(key, "local_pausable") && sscanf(value, "%d", &v) == 1)
 		g_optLocalPausable = v != 0;
+	else if (!_stricmp(key, "local_slots31") && sscanf(value, "%d", &v) == 1)
+		g_optLocalSlots31 = v != 0;
 	else if (!_stricmp(key, "local_director_abs") && sscanf(value, "%d", &v) == 1)
 		g_localDirectorAbs = v != 0;
 	else if (!_stricmp(key, "local_director_align") && sscanf(value, "%d", &v) == 1)

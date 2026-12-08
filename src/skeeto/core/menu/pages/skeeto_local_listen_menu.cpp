@@ -146,6 +146,9 @@ bool LocalListenHubMenuKey(int digit) {
 			g_optLocalPausable = !g_optLocalPausable;
 			Log("menu: localPausable=%d", g_optLocalPausable ? 1 : 0);
 			break;
+		case LocalListenMenuAction::ToggleSlots31:
+			g_optLocalSlots31 = !g_optLocalSlots31;
+			break;
 		}
 		ClampListenOpts();
 		SaveSettings();
