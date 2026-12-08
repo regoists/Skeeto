@@ -11,8 +11,10 @@ extern int g_killFeedScale;
 extern int g_killFeedSiLang;
 extern int g_killFeedSide;
 extern int g_killFeedIconStyle;
+extern bool g_killFeedCs2ModIcons;
 extern bool g_killFeedIconModeLoaded;
 
 bool CvarWriteValue(const char* name, const char* value);
 bool HudCustomHidden();
 bool VictimWasAirborne(int ve, bool jockey);
+bool VictimWasAirborne(int ve, bool jockey, bool useLocalHit);

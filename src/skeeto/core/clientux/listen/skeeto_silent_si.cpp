@@ -1,3 +1,4 @@
+#include "hud/skeeto_infected_portrait.h"
 #include "clientux/listen/skeeto_silent_si.h"
 #include "clientux/listen/skeeto_silent_si_bus_externs.h"
 #include "bus/helpers/skeeto_memread.h"
@@ -363,67 +364,15 @@ void SilentSiTick() {
 	g_silentSiSuppressExistingOnce = false;
 }
 
-static void SilentSiIconLine(int x0, int y0, int x1, int y1, int thickness) {
-	if (thickness < 1) thickness = 1;
-	for (int i = 0; i < thickness; ++i)
-		SurfLine(x0, y0 + i, x1, y1 + i);
-}
-
 void SilentSiDrawWarningIcon(int zc, bool /*proximity*/, int cx, int cy, int scale, int alpha,
 	COLORREF colorOverride) {
-	if (zc < 1 || zc > 6) return;
-	static const COLORREF kColors[7] = {
-		0, RGB(188, 198, 112), RGB(255, 204, 48), RGB(66, 145, 215),
-		RGB(132, 225, 34), RGB(224, 42, 145), RGB(242, 58, 42)
-	};
-	const int iconPx = HudScalePx(44, scale);
-	const int t = iconPx >= 88 ? 4 : (iconPx >= 66 ? 3 : (iconPx >= 44 ? 2 : 1));
-	const auto p = [iconPx](int v) { return (v * iconPx) / 44; };
-	const auto fill = [&](int l, int top, int r, int bottom) {
-		SurfFill(cx + p(l), cy + p(top), cx + p(r), cy + p(bottom));
-	};
-	const auto line = [&](int x0, int y0, int x1, int y1) {
-		SilentSiIconLine(cx + p(x0), cy + p(y0), cx + p(x1), cy + p(y1), t);
-	};
-	const COLORREF iconColor = colorOverride != CLR_INVALID ? colorOverride : kColors[zc];
-	SurfColor(GetRValue(iconColor), GetGValue(iconColor), GetBValue(iconColor), alpha);
-	switch (zc) {
-	case 1: // Smoker: a curled tongue / smoke trail.
-		line(-15, -12, -6, -15); line(-6, -15, 5, -12); line(5, -12, 10, -6);
-		line(10, -6, 9, 2); line(9, 2, 3, 8); line(3, 8, -7, 9);
-		line(-7, 9, -13, 5); line(-13, 5, -10, 1); line(-10, 1, -3, 1);
-		line(-3, 1, -5, 6); line(-5, 6, -1, 12);
-		fill(-12, 13, -7, 16); fill(-10, 11, -6, 14);
-		break;
-	case 2: // Boomer: a compact acid splat with droplets.
-		fill(-9, -6, 9, 6); fill(-6, -10, 6, 10); fill(-4, 6, 4, 12);
-		fill(-14, -10, -11, -6); fill(11, -12, 14, -8); fill(14, 5, 17, 9);
-		fill(-17, 5, -14, 9); fill(-2, -16, 2, -12); fill(6, 12, 9, 16);
-		break;
-	case 3: // Hunter: three separated claw slashes.
-		line(-15, 12, -6, -13); line(-7, 15, 2, -14); line(1, 15, 11, -11);
-		line(-12, 13, -4, -10); line(-4, 15, 5, -11); line(4, 15, 14, -8);
-		break;
-	case 4: // Spitter: falling droplets over an acid splash.
-		fill(-2, -17, 2, -8); fill(-1, -6, 2, -2); fill(8, -12, 12, -5);
-		fill(-13, 7, 13, 12); fill(-9, 3, 9, 14); fill(-15, 9, -10, 13);
-		fill(10, 8, 16, 12); fill(-4, 13, 5, 16); fill(3, -1, 7, 3);
-		break;
-	case 5: // Jockey: a compact spiral with crown spikes.
-		line(-13, -8, -5, -13); line(-5, -13, 7, -11); line(7, -11, 13, -4);
-		line(13, -4, 10, 5); line(10, 5, 2, 10); line(2, 10, -7, 8);
-		line(-7, 8, -10, 2); line(-10, 2, -5, -2); line(-5, -2, 3, -3);
-		line(3, -3, 6, 1); line(6, 1, 2, 5); line(2, 5, -2, 4);
-		line(-11, -15, -7, -21); line(-2, -14, 0, -22); line(6, -13, 11, -19);
-		break;
-	case 6: // Charger: forward arrow / impact mark.
-		fill(-17, -3, 4, 3); fill(-13, -7, -4, 7);
-		line(2, -13, 16, 0); line(16, 0, 2, 13); line(2, 13, 6, 4);
-		line(2, -13, 6, -4); line(-18, -10, -11, -7); line(-18, 10, -11, 7);
-		break;
-	default:
-		break;
-	}
+	const int tex = HudBindInfectedPortrait(zc);
+	if (tex < 0) return; // Both callers keep their text label.
+	const int size = HudScalePx(44, scale);
+	const int x = cx - size / 2, y = cy - size / 2;
+	const COLORREF tint = colorOverride == CLR_INVALID ? RGB(255, 255, 255) : colorOverride;
+	SurfColor(GetRValue(tint), GetGValue(tint), GetBValue(tint), alpha);
+	SurfDrawTextured(x, y, x + size, y + size, tex);
 }
 
 static void SilentSiDrawWarningBadge(int zc, bool proximity, int x, int y, int scale, int /*alpha*/) {

@@ -7,6 +7,7 @@ bool TeamHudIsPills(int kind);
 
 // Paint-only. Letterbox keeps full standalone weapon silhouettes; DrawIconEx
 // preserves the fill/crop path and optional native sprite route.
+bool TeamHudTryDrawWepIconLetterbox(int x, int y, int w, int h, int kind, const char* meleeStem);
 void TeamHudDrawWepIconLetterbox(int x, int y, int w, int h, int kind, const char* meleeStem);
 void TeamHudDrawIcon(int x, int y, int w, int h, int kind, const char* meleeStem);
 void TeamHudDrawIconEx(int x, int y, int w, int h, int kind, const char* meleeStem, int pistolClipHint, bool vanillaOnly);

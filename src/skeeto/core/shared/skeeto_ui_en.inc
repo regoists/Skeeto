@@ -2467,7 +2467,7 @@ SKEETO_UI(KillFeedIconStyleNew, L"Clear silhouette")
 SKEETO_UI(KillFeedIconStyleGame, L"Game / mod")
 SKEETO_UI(KillFeedIconStyleGameMirror, L"Game / mod (mirrored)")
 SKEETO_UI(KillFeedIconStyleHint, L"    Classic only. Mirrored flips the muzzle to the right. Game/mod uses the same vgui/hud mats as teammate primary (workshop icon_* overrides). CS2 style uses the reference atlas.")
-SKEETO_UI(KillFeedIconStyleCs2Hint, L"    CS2 appearance uses the reference atlas; classic icon styles are inactive.")
+SKEETO_UI(KillFeedIconStyleCs2Hint, L"    Game / mod uses classic weapon icons, with CS2 icons when unavailable.")
 SKEETO_UI(XhairHideOnReach, L"[6] Hide Skeeto crosshair during reach %s")
 // L"  - / + 调节"
 SKEETO_UI(TextXhairAdjustMark, L"  - / + adjust")

@@ -312,7 +312,10 @@ static void KillFeedPaintCs2(KillFeedRow* show, int n, bool preview, int sw, int
 		const int aw = attacker[0] ? SurfTextWFont(font, attacker) : 0;
 		const int vw = victim[0] ? SurfTextWFont(font, victim) : 0;
 		int w = 2 * pad + 2 * space + aw + (gold ? kfcs2::ClampI(vw, 1, 220) : vw) + iconW + badge + printMargin;
-		if (w > width) w = width;
+		const int portraitSize = iconH;
+		const int portraitTex = w + portraitSize + space <= width ? KillFeedBindVictimPortrait(row.vicKind) : -1;
+		const int portraitW = portraitTex >= 0 ? portraitSize + space : 0;
+		w = kfcs2::ClampI(w + portraitW, 1, width);
 		const int x = g_killFeedSide ? ax : (ax + width - w);
 		float targetY = (float)(cursorY - ay);
 		if (preview) row.y = targetY;
@@ -443,7 +446,9 @@ static void KillFeedPaintCs2(KillFeedRow* show, int n, bool preview, int sw, int
 			specialSprite = KillFeedCs2ChargeSprite(row.jockeyAirshot ? 2 : row.hunterAirshot ? 1 : 0,
 				frame, spriteLeft, spriteTop, sprW, sprH, alpha);
 		}
-		if (!specialSprite && !KillFeedCs2DrawIcon(row.wepKey[0] ? row.wepKey : KillFeedPreviewWepKey(row.wep),
+		const bool modIcon = !specialSprite && g_killFeedCs2ModIcons
+			&& KillFeedDrawGameWeaponInBox(ix, y + (h - iconH) / 2, iconW, iconH, row, alpha, false);
+		if (!specialSprite && !modIcon && !KillFeedCs2DrawIcon(row.wepKey[0] ? row.wepKey : KillFeedPreviewWepKey(row.wep),
 			ix, y + (h - iconH) / 2, iconW, iconH, iconTint, theme, alpha)) {
 			const int cx = ix + iconW / 2, cy = y + h / 2, d = kfcs2::ClampI(rowHeight / 7, 3, 9);
 			unsigned fallback = theme ? kfcs2::Mix(0xf4f4f4, 0x131c22, theme) : flash ? 0x20323cu : 0xf4f4f4u;
@@ -462,7 +467,13 @@ static void KillFeedPaintCs2(KillFeedRow* show, int n, bool preview, int sw, int
 		}
 		const int targetShift = kfcs2::ClampI(HudScalePx(10, sc), 1, pad + printMargin - 2);
 		const int vx = gold ? (x + w - pad - printMargin - vw) : (ix + iconW + badge + space);
-		SurfTextAt(font, vx + targetShift, ty, textRgb(gold ? 0xffdc78u : victimColor), victim);
+		const int victimX = vx + targetShift - (gold ? portraitW : 0);
+		SurfTextAt(font, victimX, ty, textRgb(gold ? 0xffdc78u : victimColor), victim);
+		if (portraitTex >= 0) {
+			const int px = victimX + vw + space, py = y + (h - portraitSize) / 2;
+			SurfColor(255, 255, 255, alpha);
+			SurfDrawTextured(px, py, px + portraitSize, py + portraitSize, portraitTex);
+		}
 		if (gold) KillFeedCs2GoldCrown(x, y, kfcs2::ClampI(HudScalePx(62, sc), rowHeight, 100), alpha);
 		if (newestStreakRow && streak)
 			KillFeedCs2StreakTag(x, y, h, theme, now, *streak, font, cs2Font.linePx, alpha);

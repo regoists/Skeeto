@@ -66,6 +66,8 @@ int main() {
     assert(last.s1 == 320.0f / 512 && last.t1 == 448.0f / 512);
 
     texture = Texture::Missing;
+    assert(!TeamHudTryDrawWepIconLetterbox(10, 20, 80, 40, TW_M16, nullptr));
+    assert(draws == 3 && fills == 0 && labels == 0); // CS2 can fall through to its atlas.
     TeamHudDrawIcon(10, 20, 32, 32, TW_Kit, nullptr);
     assert(draws == 3 && fills == 1 && labels == 1);
     TeamHudDrawWepIconLetterbox(10, 20, 80, 40, TW_M16, nullptr);

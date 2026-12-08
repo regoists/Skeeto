@@ -73,10 +73,12 @@ void KillFeedMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 			break;
 		case KillFeedMenuAction::CycleIconStyle:
 			swprintf_s(buf, 192, UiText(UiId::KillFeedIconStyle, L"[7] 武器图标样式 【%s】"),
+				g_optKillFeedStyle == 1 ?
+					(g_killFeedCs2ModIcons ? UiText(UiId::KillFeedIconStyleGame, L"游戏/模组")
+						: UiText(UiId::KillFeedStyleCs2, L"CS2")) :
 				g_killFeedIconStyle == 2 ? UiText(UiId::KillFeedIconStyleGameMirror, L"游戏模组（镜像）")
 					: (g_killFeedIconStyle == 1 ? UiText(UiId::KillFeedIconStyleGame, L"游戏/模组")
 						: UiText(UiId::KillFeedIconStyleNew, L"清晰剪影")));
-			if (g_optKillFeedStyle == 1) rowColor = cMuted;
 			break;
 		default:
 			buf[0] = L'\0';
@@ -87,7 +89,7 @@ void KillFeedMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 		const auto action = kKillFeedMenuItems[i].action;
 		if (action == KillFeedMenuAction::AdjustScale || action == KillFeedMenuAction::CycleSiLang
 			|| action == KillFeedMenuAction::CycleSide || action == KillFeedMenuAction::CycleStyle
-			|| (action == KillFeedMenuAction::CycleIconStyle && g_optKillFeedStyle != 1))
+			|| action == KillFeedMenuAction::CycleIconStyle)
 			rowColor = MenuChoiceLabel(buf, _countof(buf), digit, cAdjust);
 		line(y, rowColor, buf);
 		y += lh + 4;
@@ -103,7 +105,7 @@ void KillFeedMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 		} else if (kKillFeedMenuItems[i].action == KillFeedMenuAction::CycleIconStyle) {
 			y = SurfWrapDesign(y, cHint,
 				g_optKillFeedStyle == 1
-					? UiText(UiId::KillFeedIconStyleCs2Hint, L"    CS2 样式使用参考 atlas，经典图标三档无效。")
+					? UiText(UiId::KillFeedIconStyleCs2Hint, L"    游戏/模组沿用经典武器图标；缺图时使用 CS2 图标。")
 					: UiText(UiId::KillFeedIconStyleHint,
 						L"    游戏/模组与队友血条主武器同一套贴图路径（含工坊覆盖），镜像版把枪口翻向右侧；推击/火焰等无贴图时回退剪影。"),
 				MenuHintGap());

@@ -299,7 +299,7 @@ static float TeamHudSafeUvWidth(int kind, int tw, int th) {
 // Same path as teammate primary weapon icons: letterbox Contain + full/standalone mats.
 // Do not use TeamHudDrawIconEx Fill here — small HUD slots + failed GetTextureSize
 // used to crop to a barrel sliver or skip the mat entirely.
-void TeamHudDrawWepIconLetterbox(int x, int y, int w, int h, int kind, const char* meleeStem) {
+bool TeamHudTryDrawWepIconLetterbox(int x, int y, int w, int h, int kind, const char* meleeStem) {
 	TeamHudSprite sp{};
 	const bool haveSp = TeamHudSpriteFor(kind, meleeStem, -1, &sp);
 
@@ -319,7 +319,7 @@ void TeamHudDrawWepIconLetterbox(int x, int y, int w, int h, int kind, const cha
 		if (!SurfHudMatSize(id, &tw, &th) || tw <= 0 || th <= 0) continue;
 		if (TeamHudLooksLikeSheet(tw, th)) {
 			if (haveSp && TeamHudBlitSpriteFill(x, y, w, h, sp, id))
-				return;
+				return true;
 			continue;
 		}
 		float s1 = 1.f;
@@ -329,12 +329,16 @@ void TeamHudDrawWepIconLetterbox(int x, int y, int w, int h, int kind, const cha
 			if (s1 > 0.05f) ar = (s1 * (float)tw) / (float)th;
 		}
 		if (TeamHudBlitIconContain(x, y, w, h, id, 0.f, 0.f, s1, 1.f, ar))
-			return;
+			return true;
 	}
 
 	if (haveSp && TeamHudBlitSpriteVanilla(x, y, w, h, sp))
-		return;
-	if (kind == TW_Melee) return;
+		return true;
+	return false;
+}
+
+void TeamHudDrawWepIconLetterbox(int x, int y, int w, int h, int kind, const char* meleeStem) {
+	if (TeamHudTryDrawWepIconLetterbox(x, y, w, h, kind, meleeStem) || kind == TW_Melee) return;
 
 	const wchar_t* lab = TeamHudWepLabel(kind);
 	if (!lab || !lab[0] || !g_teamFontSm) return;

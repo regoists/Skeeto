@@ -777,11 +777,11 @@ bool EventWeaponIsMelee(void* ev) {
 	return k == TW_Melee || k == TW_Saw;
 }
 
-bool VictimWasAirborne(int ve, bool jockey) {
+bool VictimWasAirborne(int ve, bool jockey, bool useLocalHit) {
 	if (jockey) return WorldNoticeJockeyHighEnough(ve);
 	if (ve <= 0 || ve >= 65) return false;
 	const DWORD now = GetTickCount();
-	const bool recentAttackAirHit = g_localAirHitAt[ve] != 0
+	const bool recentAttackAirHit = useLocalHit && g_localAirHitAt[ve] != 0
 		&& (now - g_localAirHitAt[ve] <= 250u);
 	void* victim = EntGet(ve);
 	if (!EntReadable(victim) || g_offLifeState < 0 || g_offLifeState > 0x4000)
@@ -800,6 +800,10 @@ bool VictimWasAirborne(int ve, bool jockey) {
 	// case the death transition already cleared that state before player_death.
 	if ((*flags & 1) != 0) return false;
 	return WorldNoticeReadAttackLeap(victim, 3) || recentAttackAirHit;
+}
+
+bool VictimWasAirborne(int ve, bool jockey) {
+	return VictimWasAirborne(ve, jockey, true);
 }
 
 void FireFX(const char* name, float x, float y, float z) {

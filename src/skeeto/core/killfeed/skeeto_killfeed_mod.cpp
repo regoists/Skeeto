@@ -12,6 +12,7 @@
 #include "shared/skeeto_ui_text.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "hud/team/skeeto_team_hud_icons.h"
+#include "hud/skeeto_infected_portrait.h"
 #include "platform/skeeto_vgui_panel.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include <Windows.h>
@@ -330,11 +331,16 @@ static int KillFeedVicTeamFromKind(int vicKind, int vicUid) {
 	return KillFeedTeamOfUid(vicUid);
 }
 
+static bool KillFeedSurvivorKill(const KillFeedRow& row) {
+	return !row.envOnly && row.atkUid > 0 && row.atkUid != row.vicUid
+		&& row.atkTeam == 2 && row.vicTeam == 3;
+}
+
 static bool KillFeedIsHunterHeadRow(const KillFeedRow& row) {
-	return row.localAtk && row.hs && row.vicKind == kKfVicHunter;
+	return KillFeedSurvivorKill(row) && row.hs && row.vicKind == kKfVicHunter;
 }
 static bool KillFeedIsJockeyHeadRow(const KillFeedRow& row) {
-	return row.localAtk && row.hs && row.vicKind == kKfVicJockey;
+	return KillFeedSurvivorKill(row) && row.hs && row.vicKind == kKfVicJockey;
 }
 
 static int KillFeedStreakAmount(const KillFeedStreak& s, DWORD now) {
@@ -360,10 +366,7 @@ static void KillFeedCreditStreak(KillFeedRow& row) {
 			}
 		}
 	}
-	const bool eligible = row.localAtk && !row.envOnly
-		&& row.atkTeam == 2 && row.vicTeam == 3
-		&& row.atkSlot >= 1 && row.atkSlot <= 64 && row.atkUid > 0;
-	if (!eligible) return;
+	if (!KillFeedSurvivorKill(row) || row.atkSlot < 1 || row.atkSlot > 64) return;
 	KillFeedStreak& s = g_kfStreaks[row.atkSlot];
 	if (s.uid != row.atkUid || !s.count || s.stopped || row.born - s.lastKill > 12000) {
 		s = {};
@@ -380,9 +383,9 @@ static void KillFeedCreditStreak(KillFeedRow& row) {
 }
 
 static void KillFeedApplyGoldPending(KillFeedRow& row) {
-	if (!KillFeedStyleCs2()) return;
+	if (!KillFeedStyleCs2() || !KillFeedSurvivorKill(row)) return;
 	for (auto& c : g_kfCharges) {
-		if (c.victimUid > 0 && c.victimUid == row.vicUid && c.attackerUid == row.atkUid
+		if (row.vicKind == kKfVicCharger && c.victimUid > 0 && c.victimUid == row.vicUid && c.attackerUid == row.atkUid
 			&& row.born - c.born < 1500u) {
 			row.chargeBreak = true;
 			row.chargeBorn = row.born;
@@ -498,10 +501,10 @@ void KillFeedOnPlayerDeath(void* ev) {
 	}
 	if (row.envOnly) row.atk[0] = 0;
 	// CS2 gold rows: reuse verified Skeeto skeet / charge windows (not L4N's sampler).
-	if (KillFeedStyleCs2() && row.localAtk && !row.envOnly) {
+	if (KillFeedStyleCs2() && KillFeedSurvivorKill(row)) {
 		const int ve = EngPlayerForUserID(vicUid);
 		if (vicKind == kKfVicHunter || vicKind == kKfVicJockey) {
-			if (VictimWasAirborne(ve, vicKind == kKfVicJockey)) {
+			if (VictimWasAirborne(ve, vicKind == kKfVicJockey, row.localAtk)) {
 				if (vicKind == kKfVicHunter) row.hunterAirshot = true;
 				else row.jockeyAirshot = true;
 				row.chargeBorn = GetTickCount();
@@ -525,7 +528,8 @@ void KillFeedMarkChargeBreak(int victimUid, int attackerUid) {
 	const DWORD now = GetTickCount();
 	for (int i = 0; i < g_killFeedN; ++i) {
 		KillFeedRow& row = g_killFeed[i];
-		if (row.vicUid == victimUid && row.atkUid == attackerUid && now - row.born < 1500u) {
+		if (row.vicKind == kKfVicCharger && KillFeedSurvivorKill(row)
+			&& row.vicUid == victimUid && row.atkUid == attackerUid && now - row.born < 1500u) {
 			if (!row.chargeBreak) { row.chargeBreak = true; row.chargeBorn = now; }
 			return;
 		}
@@ -578,13 +582,14 @@ void KillFeedOnGoldEvent(void* ev, const char* name) {
 		return;
 	}
 	if (!strcmp(name, "hunter_headshot")) {
-		KillFeedMarkHunterHead(EvInt(ev, "userid", 0), EvInt(ev, "attacker", 0));
+		if (EvBool(ev, "islunging", false))
+			KillFeedMarkHunterHead(EvInt(ev, "hunteruserid", 0), EvInt(ev, "userid", 0));
 		return;
 	}
 	if (!strcmp(name, "jockey_headshot")) {
-		const int uid = EvInt(ev, "userid", 0);
-		if (uid > 0 && WorldNoticeJockeyHighEnough(EngPlayerForUserID(uid), uid))
-			KillFeedMarkJockeyHead(uid, EvInt(ev, "attacker", 0));
+		const int uid = EvInt(ev, "jockeyuserid", 0);
+		if (EvBool(ev, "islunging", false) && uid > 0 && WorldNoticeJockeyHighEnough(EngPlayerForUserID(uid), uid))
+			KillFeedMarkJockeyHead(uid, EvInt(ev, "userid", 0));
 		return;
 	}
 }
@@ -684,8 +689,22 @@ static void KillFeedDrawPrismFrame(int x, int y, int w, int h, int a, int er, in
 	}
 }
 
+static int KillFeedBindVictimPortrait(int kind) {
+	// Kill-feed victim kinds and engine zombie class IDs use different orders.
+	switch (kind) {
+	case kKfVicSmoker: return HudBindInfectedPortrait(1);
+	case kKfVicBoomer: return HudBindInfectedPortrait(2);
+	case kKfVicHunter: return HudBindInfectedPortrait(3);
+	case kKfVicSpitter: return HudBindInfectedPortrait(4);
+	case kKfVicJockey: return HudBindInfectedPortrait(5);
+	case kKfVicCharger: return HudBindInfectedPortrait(6);
+	case kKfVicTank: return HudBindInfectedPortrait(8);
+	default: return -1;
+	}
+}
+
 static int KillFeedRowContentW(const KillFeedRow& r, unsigned long font, int padL, int padR,
-	int glyphW, int hsW, int hsGap, int sc) {
+	int glyphW, int hsW, int hsGap, int sc, int portraitW, int& portraitTex) {
 	int tw = padL + padR + glyphW + HudScalePx(10, sc);
 	if (!r.envOnly && r.atk[0])
 		tw += SurfTextWFont(font, r.atk) + HudScalePx(8, sc);
@@ -694,6 +713,8 @@ static int KillFeedRowContentW(const KillFeedRow& r, unsigned long font, int pad
 	if (vic && vic[0]) tw += SurfTextWFont(font, vic);
 	const int lo = HudScalePx(96, sc);
 	const int hi = HudScalePx(420, sc);
+	portraitTex = tw + portraitW <= hi ? KillFeedBindVictimPortrait(r.vicKind) : -1;
+	if (portraitTex >= 0) tw += portraitW;
 	if (tw < lo) tw = lo;
 	if (tw > hi) tw = hi;
 	return tw;
@@ -972,35 +993,38 @@ static const char* KillFeedPreviewWepKey(int wep) {
 	}
 }
 
-static void KillFeedDrawWepGame(int x, int cy, const KillFeedRow& r, int a, int sc) {
+bool g_killFeedCs2ModIcons = false;
+
+static bool KillFeedDrawGameWeaponInBox(int x, int y, int w, int h, const KillFeedRow& r, int alpha,
+	bool allowTextFallback) {
 	const char* key = r.wepKey[0] ? r.wepKey : KillFeedPreviewWepKey(r.wep);
 	const int kind = TeamHudWepKindFromDeathWeapon(key);
-	if (kind == TW_None || kind == TW_Carry) {
-		KillFeedDrawWepClear(x, cy, r.wep, a, sc);
-		return;
-	}
+	if (kind == TW_None || kind == TW_Carry) return false;
 	// Same draw path as teammate primary (mats first → workshop icon_* overrides).
-	const int boxW = HudScalePx(52, sc);
-	const int boxH = HudScalePx(26, sc);
-	const int slotW = HudScalePx(52, sc);
-	const int ix = x + (slotW - boxW) / 2;
-	const int iy = cy - boxH / 2;
 	char stem[40]{};
 	if (kind == TW_Melee)
 		KillFeedFillMeleeStem(key, stem, (int)sizeof(stem));
-	TeamHudSetIconAlpha(a);
-	// Stock icons point left (reads as SI killing survivors); mode 2 flips them for the feed.
-	TeamHudSetIconMirror(g_killFeedIconStyle == 2);
-	TeamHudDrawWepIconLetterbox(ix, iy, boxW, boxH, kind, stem[0] ? stem : nullptr);
+	TeamHudSetIconAlpha(alpha);
+	// Match classic's selected game/MOD direction; if classic uses silhouettes,
+	// use its default mirrored direction for CS2's game/MOD icons.
+	TeamHudSetIconMirror(g_killFeedIconStyle != 1);
+	const char* meleeStem = stem[0] ? stem : nullptr;
+	bool drawn = true;
+	if (allowTextFallback)
+		TeamHudDrawWepIconLetterbox(x, y, w, h, kind, meleeStem);
+	else
+		drawn = TeamHudTryDrawWepIconLetterbox(x, y, w, h, kind, meleeStem);
 	TeamHudSetIconMirror(false);
 	TeamHudSetIconAlpha(255);
+	return drawn;
 }
 
 static void KillFeedDrawWep(int x, int cy, const KillFeedRow& r, int a, int sc) {
-	if (g_killFeedIconStyle >= 1)
-		KillFeedDrawWepGame(x, cy, r, a, sc);
-	else
-		KillFeedDrawWepClear(x, cy, r.wep, a, sc);
+	const int boxH = HudScalePx(26, sc);
+	if (g_killFeedIconStyle >= 1
+		&& KillFeedDrawGameWeaponInBox(x, cy - boxH / 2, HudScalePx(52, sc), boxH, r, a, true))
+		return;
+	KillFeedDrawWepClear(x, cy, r.wep, a, sc);
 }
 
 // Headshot fallback when the shared badge material cannot draw.
@@ -1176,9 +1200,11 @@ void KillFeedPaint() {
 	const int hsW = HudScalePx(20, sc);
 	const int hsGap = HudScalePx(8, sc);
 	int maxW = HudScalePx(180, sc);
-	int rowW[kKillFeedMax]{};
+	const int portraitSize = HudScalePx(24, sc);
+	const int portraitW = portraitSize + HudScalePx(4, sc);
+	int rowW[kKillFeedMax]{}, portraitTex[kKillFeedMax]{};
 	for (int i = 0; i < n; ++i) {
-		rowW[i] = KillFeedRowContentW(show[i], font, padL, padR, glyphW, hsW, hsGap, sc);
+		rowW[i] = KillFeedRowContentW(show[i], font, padL, padR, glyphW, hsW, hsGap, sc, portraitW, portraitTex[i]);
 		if (rowW[i] > maxW) maxW = rowW[i];
 	}
 	if (!g_killFeedAbs) {
@@ -1255,6 +1281,12 @@ void KillFeedPaint() {
 			KillFeedVicRgb(show[i].vicKind, &vr, &vg, &vb);
 			if (age < 80) { vr = 255; vg = 255; vb = 255; }
 			SurfTextAt(font, tx, ty, RGB(vr, vg, vb), vic);
+			if (portraitTex[i] >= 0) {
+				const int px = tx + SurfTextWFont(font, vic) + portraitW - portraitSize;
+				const int py = y + (rowH - portraitSize) / 2;
+				SurfColor(255, 255, 255, alpha);
+				SurfDrawTextured(px, py, px + portraitSize, py + portraitSize, portraitTex[i]);
+			}
 		}
 	}
 }
@@ -1282,6 +1314,7 @@ void KillFeedSettingsResetDefaults() {
 	g_killFeedSiLang = 2;
 	g_killFeedSide = 0;
 	g_killFeedIconStyle = 2;
+	g_killFeedCs2ModIcons = false;
 }
 
 static void KillFeedSettingsSave(FILE* f) {
@@ -1296,6 +1329,7 @@ static void KillFeedSettingsSave(FILE* f) {
 	fprintf(f, "killfeed_si_lang=%d\n", g_killFeedSiLang);
 	fprintf(f, "killfeed_hud_side=%d\n", g_killFeedSide);
 	fprintf(f, "killfeed_icon_mode=%d\n", g_killFeedIconStyle);
+	fprintf(f, "killfeed_cs2_mod_icons=%d\n", g_killFeedCs2ModIcons ? 1 : 0);
 }
 static void KillFeedSettingsLoad(const char* key, const char* value) {
 	if (!key || !value) return;
@@ -1318,6 +1352,8 @@ static void KillFeedSettingsLoad(const char* key, const char* value) {
 		g_killFeedSiLang = UiNormalizeHudLanguage(v);
 	else if (!_stricmp(key, "killfeed_hud_side") && sscanf(value, "%d", &v) == 1)
 		g_killFeedSide = v ? 1 : 0;
+	else if (!_stricmp(key, "killfeed_cs2_mod_icons") && sscanf(value, "%d", &v) == 1)
+		g_killFeedCs2ModIcons = v != 0;
 	else if (!_stricmp(key, "killfeed_icon_mode") && sscanf(value, "%d", &v) == 1) {
 		g_killFeedIconStyle = (v <= 0) ? 0 : (v >= 2 ? 2 : 1);
 		g_killFeedIconModeLoaded = true;

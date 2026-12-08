@@ -45,9 +45,11 @@ static bool KillFeedHudMenuKeyImpl(int digit, int dir) {
 		KillFeedClear();
 		break;
 	case KillFeedMenuAction::CycleIconStyle:
-		if (g_optKillFeedStyle == 1) return false;
 		if (!dir) return MenuSelectChoice(digit);
-		g_killFeedIconStyle = MenuCycleWrap(g_killFeedIconStyle, 0, 2, dir);
+		if (g_optKillFeedStyle == 1)
+			g_killFeedCs2ModIcons = !g_killFeedCs2ModIcons;
+		else
+			g_killFeedIconStyle = MenuCycleWrap(g_killFeedIconStyle, 0, 2, dir);
 		break;
 	default:
 		return false;

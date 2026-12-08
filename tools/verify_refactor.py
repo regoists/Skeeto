@@ -79,19 +79,21 @@ CHECKS.update({
     "team-hud-icons": ("test_team_hud_icons.py",),
     "director-hud-portrait": ("test_director_hud_portrait.py",),
     "tank-rock-path": ("test_tank_rock_path.py",),
+    "infected-portraits": ("test_infected_portraits.py",),
+    "killfeed-players": ("test_killfeed_players.py",),
 })
 
 
 PROFILES = {
     "feedback": ("catalog", "menu", "feedback-dispatch", "feedback-sources",
                  "cf-feedback", "throw-voice", "crosshair", "damage-routing"),
-    "hud": ("menu", "custom-hud-menu", "hud-settings", "tab-avatar", "world-lifecycle", "team-hud-icons", "director-hud-portrait", "tank-rock-path"),
+    "hud": ("menu", "custom-hud-menu", "hud-settings", "tab-avatar", "world-lifecycle", "team-hud-icons", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players"),
     "windows-ci": CURRENT_CHECKS + (
         "dependencies", "dependency-paths", "fast-load-menu", "local-transition-wait", "listen-slots",
         "mainui-battle-events", "sound-volume-menu", "feedback-dispatch", "feedback-sources", "cf-feedback",
         "throw-voice", "tab-avatar", "custom-hud-menu", "world-lifecycle", "test-mutations",
         "feature-owner-settings", "elim-checkpoint", "damage-routing",
-        "settings-save-schedule", "team-hud-icons", "director-hud-portrait", "tank-rock-path",
+        "settings-save-schedule", "team-hud-icons", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players",
     ),
 }
 

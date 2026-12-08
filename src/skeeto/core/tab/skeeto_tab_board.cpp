@@ -10,6 +10,7 @@
 #include "platform/skeeto_player_resource.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "tab/skeeto_tab_avatar.h"
+#include "hud/skeeto_infected_portrait.h"
 #include "tab/skeeto_tab_board_state.h"
 #include "tab/skeeto_tab_input.h"
 #include "shared/skeeto_ui_text.h"
@@ -875,7 +876,7 @@ void TabBoardDraw(bool preview, bool quiet) {
 			TbTextCenter(g_tbFontSmall, x0 + U(kTbXBadge + kTbWBadge / 2), cy, g_tbPxSmall,
 				RGB(255, 255, 255), inf ? (detail ? TabZcTag(r.zc) : L"SI") : TabCharTag(r.ch));
 		}
-		// Avatar: Steam medium avatar, else survivor portrait, else class tile.
+		// Avatar: Steam first, then a game portrait, with a class tile if unavailable.
 		{
 			const int ax = x0 + U(kTbXAv), ay = cy - avS / 2;
 			TbFill(ax - 1, ay - 1, ax + avS + 1, ay + avS + 1, 255, 255, 255, 40);
@@ -883,6 +884,7 @@ void TabBoardDraw(bool preview, bool quiet) {
 			int tex = r.acct ? TabAvatarTex(r.acct) : -1;
 			if (tex < 0 && icons && !inf && r.ch >= 0 && TeamHudFullReady(false))
 				tex = TeamHudBindFace(r.ch, r.incap);
+			if (tex < 0 && icons && inf) tex = HudBindInfectedPortrait(r.zc);
 			if (tex >= 0) {
 				SurfColor(255, 255, 255, 255);
 				SurfDrawTextured(ax, ay, ax + avS, ay + avS, tex);
