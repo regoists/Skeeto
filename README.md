@@ -69,4 +69,4 @@ If you find Skeeto useful, you can support the project below. Thank you!
 
 | 微信支付 / WeChat Pay | 支付宝 / Alipay |
 | :---: | :---: |
-| <a href="docs/wechat.png"><img src="docs/wechat.png" width="240" alt="微信收款码 / WeChat Pay QR code"></a> | <a href="docs/alipay.jpg"><img src="docs/alipay.jpg" width="240" alt="支付宝收款码 / Alipay QR code"></a> |
+| <a href="packages/Skeeto-dev/Skeeto/Sponsor/wechat.png"><img src="packages/Skeeto-dev/Skeeto/Sponsor/wechat.png" width="240" alt="微信收款码 / WeChat Pay QR code"></a> | <a href="packages/Skeeto-dev/Skeeto/Sponsor/alipay.png"><img src="packages/Skeeto-dev/Skeeto/Sponsor/alipay.png" width="240" alt="支付宝收款码 / Alipay QR code"></a> |

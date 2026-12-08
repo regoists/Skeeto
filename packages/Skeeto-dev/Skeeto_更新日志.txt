@@ -1,4 +1,6 @@
 项目开源链接 / Source repository: https://github.com/regoists/Skeeto
+自愿赞助 / Support Skeeto: https://github.com/regoists/Skeeto#%E8%B5%9E%E5%8A%A9--sponsor
+感谢支持 Skeeto！ / Thanks for supporting Skeeto!
 欢迎提交 Issue 和 PR，和社区一起维护与开发 Skeeto。
 Issues and pull requests are welcome. Join the community in maintaining and developing Skeeto.
 
