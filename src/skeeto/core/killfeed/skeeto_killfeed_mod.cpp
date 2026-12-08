@@ -336,6 +336,11 @@ static bool KillFeedSurvivorKill(const KillFeedRow& row) {
 		&& row.atkTeam == 2 && row.vicTeam == 3;
 }
 
+static bool KillFeedGoldWeapon(const KillFeedRow& row) {
+	// The kill event classifies handheld melee separately from chainsaws and shoves.
+	return row.wep == kKfMelee;
+}
+
 static bool KillFeedIsHunterHeadRow(const KillFeedRow& row) {
 	return KillFeedSurvivorKill(row) && row.hs && row.vicKind == kKfVicHunter;
 }
@@ -387,15 +392,17 @@ static void KillFeedApplyGoldPending(KillFeedRow& row) {
 	for (auto& c : g_kfCharges) {
 		if (row.vicKind == kKfVicCharger && c.victimUid > 0 && c.victimUid == row.vicUid && c.attackerUid == row.atkUid
 			&& row.born - c.born < 1500u) {
-			row.chargeBreak = true;
-			row.chargeBorn = row.born;
+			if (KillFeedGoldWeapon(row)) {
+				row.chargeBreak = true;
+				row.chargeBorn = row.born;
+			}
 			c = {};
 			break;
 		}
 	}
 	for (auto& c : g_kfHunterHeads) {
 		if (c.victimUid > 0 && c.victimUid == row.vicUid) {
-			if (KillFeedIsHunterHeadRow(row) && c.attackerUid == row.atkUid
+			if (KillFeedGoldWeapon(row) && KillFeedIsHunterHeadRow(row) && c.attackerUid == row.atkUid
 				&& row.born - c.born <= 100u) {
 				row.hunterAirshot = true;
 				row.chargeBorn = row.born;
@@ -405,7 +412,7 @@ static void KillFeedApplyGoldPending(KillFeedRow& row) {
 	}
 	for (auto& c : g_kfJockeyHeads) {
 		if (c.victimUid > 0 && c.victimUid == row.vicUid) {
-			if (KillFeedIsJockeyHeadRow(row) && c.attackerUid == row.atkUid
+			if (KillFeedGoldWeapon(row) && KillFeedIsJockeyHeadRow(row) && c.attackerUid == row.atkUid
 				&& row.born - c.born <= 100u) {
 				row.jockeyAirshot = true;
 				row.chargeBorn = row.born;
@@ -501,7 +508,7 @@ void KillFeedOnPlayerDeath(void* ev) {
 	}
 	if (row.envOnly) row.atk[0] = 0;
 	// CS2 gold rows: reuse verified Skeeto skeet / charge windows (not L4N's sampler).
-	if (KillFeedStyleCs2() && KillFeedSurvivorKill(row)) {
+	if (KillFeedStyleCs2() && KillFeedGoldWeapon(row) && KillFeedSurvivorKill(row)) {
 		const int ve = EngPlayerForUserID(vicUid);
 		if (vicKind == kKfVicHunter || vicKind == kKfVicJockey) {
 			if (VictimWasAirborne(ve, vicKind == kKfVicJockey, row.localAtk)) {
@@ -530,7 +537,7 @@ void KillFeedMarkChargeBreak(int victimUid, int attackerUid) {
 		KillFeedRow& row = g_killFeed[i];
 		if (row.vicKind == kKfVicCharger && KillFeedSurvivorKill(row)
 			&& row.vicUid == victimUid && row.atkUid == attackerUid && now - row.born < 1500u) {
-			if (!row.chargeBreak) { row.chargeBreak = true; row.chargeBorn = now; }
+			if (KillFeedGoldWeapon(row) && !row.chargeBreak) { row.chargeBreak = true; row.chargeBorn = now; }
 			return;
 		}
 	}
@@ -547,7 +554,7 @@ void KillFeedMarkHunterHead(int victimUid, int attackerUid) {
 		KillFeedRow& row = g_killFeed[i];
 		if (KillFeedIsHunterHeadRow(row) && row.vicUid == victimUid && row.atkUid == attackerUid
 			&& now - row.born <= 100u) {
-			if (!row.hunterAirshot) { row.hunterAirshot = true; row.chargeBorn = now; }
+			if (KillFeedGoldWeapon(row) && !row.hunterAirshot) { row.hunterAirshot = true; row.chargeBorn = now; }
 			return;
 		}
 	}
@@ -564,7 +571,7 @@ void KillFeedMarkJockeyHead(int victimUid, int attackerUid) {
 		KillFeedRow& row = g_killFeed[i];
 		if (KillFeedIsJockeyHeadRow(row) && row.vicUid == victimUid && row.atkUid == attackerUid
 			&& now - row.born <= 100u) {
-			if (!row.jockeyAirshot) { row.jockeyAirshot = true; row.chargeBorn = now; }
+			if (KillFeedGoldWeapon(row) && !row.jockeyAirshot) { row.jockeyAirshot = true; row.chargeBorn = now; }
 			return;
 		}
 	}

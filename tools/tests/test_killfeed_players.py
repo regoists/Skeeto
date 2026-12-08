@@ -11,9 +11,10 @@ PRELUDE = r"""
 #include <cassert>
 #include <cstring>
 #include <cstdio>
+#include <initializer_list>
 #include "killfeed/skeeto_killfeed_types.h"
 struct KillFeedRow {
-    int vicUid, atkUid, atkSlot, atkTeam, vicTeam, vicKind, streakOrdinal;
+    int vicUid, atkUid, atkSlot, atkTeam, vicTeam, vicKind, streakOrdinal, wep;
     unsigned streakId;
     DWORD born, chargeBorn;
     bool envOnly, localAtk, hs, chargeBreak, hunterAirshot, jockeyAirshot;
@@ -22,6 +23,11 @@ struct KillFeedStreak {
     int uid, count; unsigned id; DWORD lastKill, comicBorn, stoppedAt; bool stopped;
 };
 KillFeedStreak g_kfStreaks[65]{};
+KillFeedRow g_killFeed[1]{};
+int g_killFeedN;
+struct KillFeedGoldMark { int victimUid, attackerUid; DWORD born; };
+KillFeedGoldMark g_kfCharges[8]{}, g_kfHunterHeads[8]{}, g_kfJockeyHeads[8]{};
+int g_kfNextCharge, g_kfNextHunter, g_kfNextJockey;
 unsigned g_kfNextStreakId;
 bool g_optKillFeed = true;
 bool g_killFeedAbs = false, g_killFeedIconModeLoaded = false;
@@ -34,7 +40,8 @@ int KillFeedSlotOfUid(int uid) { return uid == 8 ? 3 : uid == 9 ? 4 : 0; }
 struct Event { int attacker, victim; bool lunging, charging; };
 int EvInt(void* ptr, const char* key, int fallback) {
     auto& ev = *static_cast<Event*>(ptr);
-    if (!strcmp(key,"userid")) return ev.attacker;
+    if (!strcmp(key,"userid")) return ev.charging ? ev.victim : ev.attacker;
+    if (!strcmp(key,"attacker")) return ev.attacker;
     if (!strcmp(key,"hunteruserid") || !strcmp(key,"jockeyuserid")) return ev.victim;
     return fallback;
 }
@@ -47,11 +54,8 @@ bool EvBool(void* ptr, const char* key, bool fallback) {
 int EngPlayerForUserID(int uid) { return uid + 10; }
 bool highEnough = true;
 bool WorldNoticeJockeyHighEnough(int ent, int uid) { return ent == uid + 10 && highEnough; }
-int markedKind, markedVictim, markedAttacker;
-void mark(int kind, int victim, int attacker) { markedKind = kind; markedVictim = victim; markedAttacker = attacker; }
-void KillFeedMarkChargeBreak(int v, int a) { mark(kKfVicCharger, v, a); }
-void KillFeedMarkHunterHead(int v, int a) { mark(kKfVicHunter, v, a); }
-void KillFeedMarkJockeyHead(int v, int a) { mark(kKfVicJockey, v, a); }
+bool VictimWasAirborne(int, bool jockey, bool) { return !jockey || highEnough; }
+bool WorldNoticeChargeWindow(int) { return true; }
 """
 
 CASES = r"""
@@ -91,6 +95,7 @@ int main() {
         assert(teammate.streakId && teammate.streakId != local.streakId);
     }
     teammate.hs = true;
+    teammate.wep = kKfMelee;
     assert(KillFeedIsHunterHeadRow(teammate));
     teammate.vicKind = kKfVicJockey;
     assert(KillFeedIsJockeyHeadRow(teammate));
@@ -112,18 +117,57 @@ int main() {
     KillFeedCreditStreak(teammate);
     assert(teammate.streakOrdinal == 0 && !KillFeedIsJockeyHeadRow(teammate));
 
+    for (const auto& special : {kKfVicHunter, kKfVicJockey, kKfVicCharger}) {
+        const char* event = special == kKfVicHunter ? "hunter_headshot"
+            : special == kKfVicJockey ? "jockey_headshot" : "charger_killed";
+        for (const char* weapon : {"rifle", "pumpshotgun", "player", "chainsaw", "katana", "melee"}) {
+            KillFeedRow row{};
+            row.atkUid = 8; row.atkTeam = 2;
+            row.vicUid = 30; row.vicTeam = 3; row.vicKind = special;
+            row.hs = true;
+            row.wep = KillFeedWepFromName(weapon, 0);
+            const bool knife = !strcmp(weapon, "katana") || !strcmp(weapon, "melee");
+            const auto checkGold = [special, knife](const KillFeedRow& r) {
+                assert(r.chargeBreak == (knife && special == kKfVicCharger));
+                assert(r.hunterAirshot == (knife && special == kKfVicHunter));
+                assert(r.jockeyAirshot == (knife && special == kKfVicJockey));
+            };
+            Event hit{row.atkUid, row.vicUid, true, special == kKfVicCharger};
+            g_killFeedN = 0;
+            KillFeedOnGoldEvent(&hit, event); // event before player_death
+            row.born = GetTickCount();
+            KillFeedRow pending = row;
+            KillFeedApplyGoldPending(pending);
+            checkGold(pending);
+
+            g_killFeed[0] = row;
+            g_killFeedN = 1;
+            KillFeedOnGoldEvent(&hit, event); // event after player_death
+            checkGold(g_killFeed[0]);
+
+            KillFeedGoldFromDeathState(row); // no separate event
+            checkGold(row);
+            g_killFeedN = 0;
+        }
+    }
+    highEnough = false;
+    KillFeedRow low{};
+    low.atkUid = 8; low.atkTeam = 2;
+    low.vicUid = 30; low.vicTeam = 3; low.vicKind = kKfVicJockey;
+    low.hs = true; low.wep = kKfMelee; low.born = GetTickCount();
+    g_killFeed[0] = low;
+    g_killFeedN = 1;
     Event hit{8, 30, true, false};
-    KillFeedOnGoldEvent(&hit, "hunter_headshot");
-    assert(markedKind == kKfVicHunter && markedVictim == 30 && markedAttacker == 8);
-    markedKind = 0; hit.lunging = false;
-    KillFeedOnGoldEvent(&hit, "hunter_headshot");
-    assert(!markedKind);
-    hit.lunging = true;
     KillFeedOnGoldEvent(&hit, "jockey_headshot");
-    assert(markedKind == kKfVicJockey && markedVictim == 30 && markedAttacker == 8);
-    markedKind = 0; highEnough = false;
-    KillFeedOnGoldEvent(&hit, "jockey_headshot");
-    assert(!markedKind);
+    assert(!g_killFeed[0].jockeyAirshot);
+    KillFeedGoldFromDeathState(low);
+    assert(!low.jockeyAirshot);
+
+    low.vicKind = kKfVicHunter;
+    g_killFeed[0] = low;
+    hit.lunging = false;
+    KillFeedOnGoldEvent(&hit, "hunter_headshot");
+    assert(!g_killFeed[0].hunterAirshot);
 }
 """
 
@@ -131,15 +175,22 @@ int main() {
 def main():
     path = ROOT / "src/skeeto/core/killfeed/skeeto_killfeed_mod.cpp"
     source = path.read_text(encoding="utf-8-sig")
-    names = (r"static bool KillFeedSurvivorKill", r"static bool KillFeedIsHunterHeadRow",
+    names = (r"static int KillFeedWepFromName", r"static bool KillFeedSurvivorKill",
+             r"static bool KillFeedGoldWeapon", r"static bool KillFeedIsHunterHeadRow",
              r"static bool KillFeedIsJockeyHeadRow", r"static void KillFeedCreditStreak",
+             r"static void KillFeedApplyGoldPending", r"void KillFeedMarkChargeBreak",
+             r"void KillFeedMarkHunterHead", r"void KillFeedMarkJockeyHead",
              r"void KillFeedOnGoldEvent", r"void KillFeedSettingsResetDefaults",
              r"static void KillFeedSettingsSave", r"static void KillFeedSettingsLoad")
     default_mode = next(line for line in source.splitlines() if line.startswith("bool g_killFeedCs2ModIcons = "))
-    production = default_mode + "\n" + "\n".join(block(source, name) for name in names)
+    weapon_constants = source[source.index("static constexpr int kKfPistol"):source.index("struct KillFeedRow")]
+    death_state = block(source.split("// CS2 gold rows:", 1)[1], r"^\tif \(KillFeedStyleCs2", label=path)
+    production = weapon_constants + default_mode + "\n" + "\n".join(block(source, name) for name in names)
     with TemporaryDirectory(prefix="skeeto-killfeed-players-") as temp:
-        compile_run(PRELUDE + production + CASES, Path(temp))
-    print("PASS CS2 streak isolation, death and slot reuse, native gold event fields, and MOD icon persistence")
+        compile_run(PRELUDE + production + "\nvoid KillFeedGoldFromDeathState(KillFeedRow& row) {\n"
+                    "const int vicKind = row.vicKind, vicUid = row.vicUid;\n" + death_state + "\n}\n" + CASES,
+                    Path(temp))
+    print("PASS CS2 streak isolation, death and slot reuse, knife-only gold events and fallback, and MOD icon persistence")
 
 
 if __name__ == "__main__":
