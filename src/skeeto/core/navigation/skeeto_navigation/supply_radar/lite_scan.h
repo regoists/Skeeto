@@ -21,6 +21,7 @@ static float range;
 struct Row {unsigned count;float distance;Vec point;bool unlimited;unsigned nearest;};
 static Row rows[unsigned(items::Label::Count)];static unsigned totalVisible;
 static int metadataMode=-1;
+static unsigned lastIdentityTick;
 static void ResetWork(){phase=scanAt=refreshAt=refreshCount=nextRefresh=nextDiscovery=0;discoveryReady=refreshFirst=false;memset(refreshLastAt,0,sizeof refreshLastAt);}
 static void ResetDisplay(){if(publishedCount)memset(trackedSlot,0,sizeof trackedSlot);memset(rows,0,sizeof rows);for(auto& d:displayedDistances)d={};ResetDirection();totalVisible=publishedCount=0;ResetWork();}
 static bool DisplayItem(unsigned id){return id<unsigned(items::Label::Count)&&options::Enabled(items::Label(id))&&(layout::active||rows[id].count);}
@@ -30,7 +31,7 @@ static void SetActiveSource(const RadarSource& next,unsigned now){
 }
 static map_supply::Parser supplyParser;
 static void CloseSupplyMap(){supplyParser.Cancel();if(supplyFile&&filesystem)VCall<void(__thiscall*)(void*,void*)>(filesystem,3)(filesystem,supplyFile);supplyFile=nullptr;supplyBytes.Clear();supplyRead=0;supplyHints.Clear();}
-static void ClearMap(){ResetDisplay();laserModelKey=0;nextLaserModelProbe=0;scan_profile::Reset();propertyCount=0;CloseSupplyMap();radarMap[0]=0;metadataMode=-1;activeSource={};live=playerValid=false;layout::End(false);}
+static void ClearMap(){ResetDisplay();lastIdentityTick=0;laserModelKey=0;nextLaserModelProbe=nextUtilityModelProbe=0;memset(utilityModelKeys,0,sizeof utilityModelKeys);scan_profile::Reset();propertyCount=0;CloseSupplyMap();radarMap[0]=0;metadataMode=-1;activeSource={};live=playerValid=false;layout::End();}
 static void OpenSupplyMap(const char* path){
     
     if(!filesystem||!MethodOK(filesystem,4)||!MethodOK(filesystem,5))return;
@@ -43,8 +44,8 @@ static void OpenSupplyMap(const char* path){
     if(valid&&supplyBytes.Allocate(unsigned(length))){VCall<void(__thiscall*)(void*,void*,int,int)>(filesystem,4)(filesystem,file,offset,0);valid=VCall<unsigned(__thiscall*)(void*,void*)>(filesystem,5)(filesystem,file)==unsigned(offset);if(valid){supplyFile=file;supplyRead=0;return;}}
     VCall<void(__thiscall*)(void*,void*)>(filesystem,3)(filesystem,file);supplyBytes.Clear();
 }
-static void SyncMetadata(){
-    int mode=(options::values[options::MapMetadata]?1:0)|(options::EnabledId(34)?2:0);if(metadataMode==mode)return;metadataMode=mode;
+static void SyncMetadata(bool minimapItems,bool radarItems){
+    const int mode=(minimapItems||(radarItems&&options::values[options::MapMetadata])?1:0)|(radarItems&&options::EnabledId(34)?2:0);if(metadataMode==mode)return;metadataMode=mode;
     CloseSupplyMap();ResetDisplay();
     if(!mode||!radarMap[0])return;char path[256];unsigned n=TextLength(radarMap),at=0;
     if(!(n>5&&radarMap[0]=='m'&&radarMap[1]=='a'&&radarMap[2]=='p'&&radarMap[3]=='s'&&radarMap[4]=='/')){CopyText(path,sizeof path,"maps/");at=5;}
@@ -54,7 +55,6 @@ static void SyncMetadata(){
 static void StartMap(const char* name){
     ClearMap();if(!CopySafe(radarMap,sizeof radarMap,name))return;
     for(unsigned i=0;radarMap[i];++i){if(radarMap[i]=='\\')radarMap[i]='/';if(radarMap[i]==':'||(radarMap[i]=='.'&&radarMap[i+1]=='.')){radarMap[0]=0;return;}}
-    if(options::values[options::Enable]&&options::AnyEnabled())SyncMetadata();else if(!options::values[options::MapMetadata])metadataMode=0;
 }
 static void ReadSupplyMap(){
     if(!supplyFile&&!supplyParser.Active())return;
@@ -65,7 +65,7 @@ static void ReadSupplyMap(){
         if(got<=0||unsigned(got)>size){CloseSupplyMap();return;}
         supplyRead+=unsigned(got);if(supplyRead<supplyBytes.size)return;
         VCall<void(__thiscall*)(void*,void*)>(filesystem,3)(filesystem,supplyFile);supplyFile=nullptr;
-        if(!supplyParser.Begin(supplyHints,supplyBytes.data,supplyBytes.size,options::values[options::MapMetadata]!=0)){CloseSupplyMap();return;}
+        if(!supplyParser.Begin(supplyHints,supplyBytes.data,supplyBytes.size,(metadataMode&1)!=0)){CloseSupplyMap();return;}
     }
     if(!supplyParser.Step())return;
     bool parsed=supplyHints.loaded;if(parsed){supplyHints.checkpoint.Resolve(radarMap);}supplyParser.Cancel();supplyBytes.Clear();

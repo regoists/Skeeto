@@ -61,6 +61,7 @@ static const WeaponDefinition weapons[]={
     {20,"CChainsaw",Label::Chainsaw},
     {28,"CColaBottles",Label::Cola},
     {27,"CGnome",Label::Gnome},
+    {16,"CGasCan",Label::GasCan},
     {29,"CFireworkCrate",Label::Fireworks},
     {31,"CItemUpgradePackExplosive",Label::ExplosiveAmmo},
     {30,"CItemUpgradePackIncendiary",Label::IncendiaryAmmo},
@@ -80,11 +81,15 @@ inline bool ModelEquals(const char* model,const char* expected){
         if(a!=b)return false;if(!a)return true;
     }
 }
+struct UtilityModel {const char* name;Label label;};
+static constexpr UtilityModel utilityModels[]={
+    {"models/props_junk/gascan001a.mdl",Label::GasCan},
+    {"models/props_industrial/barrel_fuel.mdl",Label::GasCan},
+    {"models/props_c17/oildrum001_explosive.mdl",Label::GasCan},
+    {"models/props_junk/explosive_box001.mdl",Label::Fireworks},
+};
 inline Label PhysicsSupply(const char* model){
-    if(ModelEquals(model,"models/props_junk/gascan001a.mdl")||
-       ModelEquals(model,"models/props_industrial/barrel_fuel.mdl")||
-       ModelEquals(model,"models/props_c17/oildrum001_explosive.mdl"))return Label::GasCan;
-    if(ModelEquals(model,"models/props_junk/explosive_box001.mdl"))return Label::Fireworks;
+    for(const auto& utility:utilityModels)if(ModelEquals(model,utility.name))return utility.label;
     // Dead Center's store cola and Dark Carnival's gallery prize spawn as
     // prop_physics in the stock BSPs; dropped weapon forms have their own classes.
     if(ModelEquals(model,"models/w_models/weapons/w_cola.mdl"))return Label::Cola;
@@ -92,11 +97,11 @@ inline Label PhysicsSupply(const char* model){
     return Label::None;
 }
 inline bool PhysicsClass(const char* name){
-    // CFireworkCrate is a named weapon entity (id 29). Physics props that share
-    // the explosive-box mesh still resolve through PhysicsSupply(model).
+    // Named gas-can and fireworks weapons do not require model lookup.
+    // Their prop_physics forms still resolve through PhysicsSupply(model).
     return Same(name,"CPhysicsProp")||Same(name,"CPhysicsPropMultiplayer")||
            Same(name,"CPropPhysics")||Same(name,"CPropPhysicsMultiplayer")||
-           Same(name,"CGasCan")||Same(name,"CWeaponGascan");
+           Same(name,"CWeaponGascan");
 }
 inline bool LaserModel(const char* name){
     return ModelEquals(name,"models/w_models/weapons/w_laser_sights.mdl");

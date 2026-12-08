@@ -1,6 +1,7 @@
 // Compile the real adapter and exercise the radar lifecycle, live layout editing and artwork decode without a game.
 #include "navigation/skeeto_navigation.cpp"
 #include <cstdio>
+#include <initializer_list>
 static int calls=0,checks=0,failures=0;
 static int laserModelCalls=0,precachedLaser=-1;
 int LaserRoundModelKey(){++laserModelCalls;return precachedLaser;}
@@ -63,7 +64,8 @@ static bool __fastcall ScanDormant(void*,void*){return scanDormant;}
 static void* netMethods[8]={nullptr,(void*)&ScanClass,nullptr,nullptr,nullptr,nullptr,nullptr,(void*)&ScanDormant};
 static void** fakeNetworkable=netMethods;
 static void* __fastcall ScanNetworkable(void*,void*,int){return &fakeNetworkable;}
-static void* __fastcall ScanEntity(void*,void*,int){++liveLookups;return nullptr;}
+static void* scanObject=nullptr;
+static void* __fastcall ScanEntity(void*,void*,int){++liveLookups;return scanObject;}
 static void* scanMethods[4]={(void*)&ScanNetworkable,nullptr,nullptr,(void*)&ScanEntity};
 static void** fakeEntityList=scanMethods;
 static void FilteredDiscovery(){
@@ -89,7 +91,152 @@ static void FilteredDiscovery(){
     Check(!Inspect(40,found)&&liveLookups==3,"weapon spawn still resolves the live weapon id before filtering");
     entities=nullptr;ClearMap();skeeto_nav::RadarResetDefaults();
 }
+static void RequestedSupplyLabels(){
+    skeeto_nav::RadarResetDefaults();
+    using supplyradar::items::Label;
+    for(auto label:{Label::Pistol,Label::Magnum,Label::GasCan,Label::Fireworks}){
+        unsigned id=unsigned(label),matches=0;
+        for(unsigned drawn:hudOrder)matches+=drawn==id;
+        auto cell=b4b_hud::Cell(id,1080,b4b_hud::Scale(1920,1080));
+        Check(matches==1&&cell.w>0&&cell.h>0,"selectable supply has a render entry and automatic cell");
+    }
+    for(int columns=1;columns<=3;++columns){
+        options::Set(options::Columns,columns);
+        for(auto label:{Label::Pistol,Label::Magnum}){
+            unsigned id=unsigned(label);
+            auto cell=b4b_hud::Cell(id,1080,b4b_hud::Scale(1920,1080));
+            bool distinct=true;
+            for(unsigned other:hudOrder)if(other!=id&&other>=11&&other<=29){
+                auto neighbor=b4b_hud::Cell(other,1080,b4b_hud::Scale(1920,1080));
+                if(cell.x==neighbor.x&&cell.y==neighbor.y)distinct=false;
+            }
+            Check(cell.y>=0&&distinct,"sidearm cell is on screen and does not move onto a primary weapon");
+        }
+    }
+    Check(supplyradar::items::WeaponLabel(1)==Label::Pistol&&supplyradar::items::WeaponLabel(32)==Label::Magnum,"stock pistol spawn IDs");
+    Check(supplyradar::items::WeaponLabel(16)==Label::GasCan&&supplyradar::items::ClassLabel("CGasCan")==Label::GasCan,"stock gas can spawn and dropped-weapon forms");
+    Check(supplyradar::items::WeaponLabel(29)==Label::Fireworks&&supplyradar::items::ClassLabel("CFireworkCrate")==Label::Fireworks,"stock fireworks spawn and dropped-weapon forms");
+    Check(supplyradar::items::PhysicsSupply("models/props_junk/explosive_box001.mdl")==Label::Fireworks
+        &&supplyradar::items::PhysicsSupply("models/props_industrial/barrel_fuel.mdl")==Label::GasCan
+        &&supplyradar::items::PhysicsSupply("models/props_junk/gascan001a.mdl")==Label::GasCan
+        &&supplyradar::items::PhysicsSupply("models/props_junk/oildrum001.mdl")==Label::None,"stock campaign prop models, not ordinary drums");
+    skeeto_nav::RadarResetDefaults();
+}
+static const Vec* __fastcall SupplyPosition(void*,void*){static const Vec position{100,200,300};return &position;}
+static const void* __fastcall SupplyModel(void*,void*,int model){
+    static int models[3]{};
+    return model>=40&&model<=42?models+model-40:nullptr;
+}
+static const char* __fastcall SupplyModelName(void*,void*,const void* model){
+    if(model==SupplyModel(nullptr,nullptr,40))return "models/props_junk/explosive_box001.mdl";
+    if(model==SupplyModel(nullptr,nullptr,41))return "models/props_industrial/barrel_fuel.mdl";
+    return "models/props_junk/oildrum001.mdl";
+}
+static int __fastcall SupplyStockIndex(void*,void*,const char* name){
+    if(!strcmp(name,"models/props_junk/gascan001a.mdl"))return 47;
+    if(!strcmp(name,"models/props_junk/explosive_box001.mdl"))return 48;
+    return -1;
+}
+static void StockSupplyInspection(){
+    using supplyradar::items::Label;
+    skeeto_nav::RadarResetDefaults();ClearMap();
+    struct Supply {void** methods;unsigned owner;int effects;short model;int id;unsigned parent;Vec origin;};
+    static void* methods[12]{};
+    methods[11]=(void*)&SupplyPosition;
+    Supply data{methods,~0u,0,40,0,~0u,{100,200,300}};
+    RecvProp props[6]{};
+    props[0].name="m_hOwnerEntity";props[0].offset=offsetof(Supply,owner);
+    props[1].name="m_fEffects";props[1].offset=offsetof(Supply,effects);
+    props[2].name="m_nModelIndex";props[2].offset=offsetof(Supply,model);
+    props[3].name="m_weaponID";props[3].offset=offsetof(Supply,id);
+    props[4].name="moveparent";props[4].offset=offsetof(Supply,parent);
+    props[5].name="m_vecOrigin";props[5].offset=offsetof(Supply,origin);
+    RecvTable table{props,6};
+    worldOriginGetter=(WorldOriginFn)&SupplyPosition;scanObject=&data;entities=&fakeEntityList;
+    scanClass.table=&table;scanClass.name="CWeaponSpawn";
+    const auto inspect=[](Label label){Candidate out{};return Inspect(40,out)&&out.label==label;};
+    data.id=1;Check(inspect(Label::Pistol),"unowned stock pistol spawn reaches the radar");
+    data.id=32;Check(inspect(Label::Magnum),"unowned stock magnum spawn reaches the radar");
+    data.id=16;Check(!inspect(Label::GasCan),"gas-can filter remains opt-in");
+    options::Set(options::ItemBase+unsigned(Label::GasCan),1);
+    Check(inspect(Label::GasCan),"gas-can spawn does not require model-name lookup");
+    scanClass.name="CGasCan";
+    Check(inspect(Label::GasCan),"dropped gas-can class does not require model-name lookup");
+    options::Set(options::ItemBase+unsigned(Label::Fireworks),1);
+    scanClass.name="CFireworkCrate";
+    Check(inspect(Label::Fireworks),"dropped fireworks class does not require model-name lookup");
+    data.owner=123;
+    Check(!inspect(Label::Fireworks),"held fireworks are not displayed as map supplies");
+    Candidate minimap{};
+    auto utilities=[](Label label){return label==Label::GasCan||label==Label::Fireworks;};
+    data.owner=~0u;
+    options::Set(options::ItemBase+int(Label::Fireworks),0);
+    Check(InspectFor(40,minimap,utilities,true,false)&&minimap.label==Label::Fireworks,
+          "minimap can classify fireworks independently of disabled radar filters");
+    Check(!inspect(Label::Fireworks),"minimap inspection does not enable the radar filter");
+    options::Set(options::ItemBase+int(Label::Fireworks),1);
+
+    data.owner=~0u;
+    static void* modelMethods[4]{nullptr,(void*)&SupplyModel,(void*)&SupplyStockIndex,(void*)&SupplyModelName};
+    static void** modelInterface=modelMethods;
+    stockModels={&modelInterface,reinterpret_cast<StockModels::ByIndex>(&SupplyModel),
+        reinterpret_cast<StockModels::IndexByName>(&SupplyStockIndex),reinterpret_cast<StockModels::Name>(&SupplyModelName)};
+    scanClass.name="CPhysicsProp";
+    Check(inspect(Label::Fireworks),"stock campaign fireworks prop reaches the radar");
+    data.model=41;
+    Check(inspect(Label::GasCan),"stock campaign fuel barrel reaches the radar");
+    data.model=42;
+    Candidate unknown{};
+    Check(!Inspect(40,unknown),"ordinary non-explosive drum is not classified as a supply");
+    // A coexisting model adapter may replace the dispatch entries after binding.
+    modelMethods[1]=nullptr;
+    modelMethods[2]=nullptr;
+    data.model=40;
+    Check(inspect(Label::Fireworks),"stock model-name path survives replaced dispatch slots");
+    PrepareUtilityModels(100);
+    data.model=47;
+    Check(inspect(Label::GasCan),"precache identity finds a gas can without a render-model object");
+    options::Set(options::ItemBase+int(Label::GasCan),0);
+    Check(InspectFor(40,minimap,utilities,true,false)&&minimap.label==Label::GasCan,
+          "minimap finds uncached gas-can props even when the radar filter is off");
+    options::Set(options::ItemBase+int(Label::GasCan),1);
+    data.model=48;
+    Check(inspect(Label::Fireworks),"precache identity finds fireworks without a render-model object");
+    ClearMap();
+    Check(!Inspect(40,unknown),"map change clears old utility precache indices");
+    scanClass.name="CDynamicProp";data.model=40;
+    supplyHints.loaded=true;supplyHints.buttonDisplays=1;supplyHints.supplies=1;
+    auto& hint=supplyHints.records[0];hint={};
+    hint.label=unsigned(Label::Fireworks);hint.position=data.origin;hint.usable=true;hint.displayItem=true;hint.verifiedButton=true;
+    options::Set(options::MapMetadata,0);
+    Check(!Inspect(40,unknown),"radar map metadata setting still disables dispenser matching for radar");
+    Check(InspectFor(40,minimap,utilities,true,false)&&minimap.label==Label::Fireworks,
+          "minimap recognizes a verified dispenser without the radar metadata option");
+    Check(!InspectFor(40,minimap,utilities,false,false),"shared classifier does not infer a dispenser without map metadata");
+    stockModels={};
+    scanClass={};scanObject=nullptr;entities=nullptr;worldOriginGetter=nullptr;ClearMap();
+    skeeto_nav::RadarResetDefaults();
+}
 static void SetBoxes(unsigned id,layout::Box box,layout::Box plate){layout::boxes[id]=layout::automaticBoxes[id]=box;layout::panelBoxes[id]=plate;layout::visualBoxes[id]=box;}
+static void SavedLayoutSurvivesMapCleanup(){
+    skeeto_nav::RadarResetDefaults();
+    constexpr unsigned id=1;
+    const int at=options::LayoutBase+int(id)*4;
+    skeeto_nav::RadarSet(at,1);skeeto_nav::RadarSet(at+1,5940);
+    skeeto_nav::RadarSet(at+2,3665);skeeto_nav::RadarSet(at+3,125);
+    auto saved=[id](){const auto& item=layout::items[id];return item.custom==1&&item.x==5940&&item.y==3665&&item.scale==125;};
+    Check(saved(),"INI fields initialize the live custom card");
+    ClearMap();
+    Check(saved(),"first map cleanup preserves loaded placement without any edit session");
+    layout::Begin(id);
+    SetBoxes(id,{100,100,100,40},{104,104,92,16});
+    ApplyEditKey(VK_OEM_PLUS);
+    ClearMap();
+    Check(!layout::active&&layout::items[id].scale==130&&options::values[at+3]==130,"map cleanup retains edits without Enter");
+    ClearMap();
+    Check(layout::items[id].scale==130,"repeated map cleanup preserves the edited layout");
+    skeeto_nav::RadarResetDefaults();
+}
 static void LiveEditing(){
     skeeto_nav::RadarResetDefaults();skeeto_nav::RadarSet(0,1);mapPending=false;
     layout::width=1280;layout::height=720;SyncLayoutFromSettings();settingsChanged=false;
@@ -100,30 +247,31 @@ static void LiveEditing(){
     ApplyEditKey(VK_RIGHT);
     Check(layout::items[1].custom==1&&layout::boxes[1].x==105,"arrow key snaps the plate edge to the peer within tolerance");
     Check(layout::GuideVisible(layout::guideX,true),"a snapped axis leaves an alignment guide");
-    Check(options::values[options::LayoutBase+4]==0&&!settingsChanged,"draft moves stay out of settings until Enter");
+    Check(options::values[options::LayoutBase+4]==1&&settingsChanged,"key moves immediately schedule a save");
     int draftX=layout::items[1].x;
     ApplyEditKey(VK_OEM_PLUS);
-    Check(layout::items[1].scale==105&&options::values[options::LayoutBase+7]==100&&!settingsChanged,"resize stays in the draft too");
+    Check(layout::items[1].scale==105&&options::values[options::LayoutBase+7]==105&&settingsChanged,"resize is saved without Enter");
     Check(layout::items[1].custom==1&&layout::items[1].x>0&&draftX>0,"position survives a resize");
     // Ctrl (free move) bypasses snapping: one pixel only.
     SetBoxes(1,{100,100,100,40},{104,104,92,16});layout::items[1]={1,draftX,0,105};layout::ResetCursor();
     layout::Key(VK_RIGHT,false,true);
     Check(layout::boxes[1].x==101,"free move ignores alignment");
-    // Enter commits the draft; Esc restores the backup.
-    int commitX=layout::items[1].x;
-    ApplyEditKey(VK_RETURN);
-    Check(!layout::active&&options::values[options::LayoutBase+4]==1&&options::values[options::LayoutBase+5]==commitX,"Enter commits the draft layout");
-    Check(options::values[options::LayoutBase+7]==105&&settingsChanged,"commit requests a settings save");
-    settingsChanged=false;
+    // Esc exits but never rolls back a live edit.
     int before=options::values[options::LayoutBase+5];
-    layout::Begin(1);SetBoxes(1,{100,100,100,40},{104,104,92,16});SetBoxes(2,{300,300,100,40},{109,300,92,16});
-    ApplyEditKey(VK_RIGHT);ApplyEditKey(VK_ESCAPE);
-    Check(!layout::active&&options::values[options::LayoutBase+5]==before&&layout::items[1].x==before,"Esc cancels and restores the prior layout");
-    // Reset key clears the draft item; commit writes the defaults.
+    SetBoxes(1,{300,100,100,40},{304,104,92,16});layout::ResetCursor();
+    ApplyEditKey(VK_RIGHT);
+    int changed=options::values[options::LayoutBase+5];
+    ApplyEditKey(VK_ESCAPE);
+    Check(!layout::active&&changed!=before&&options::values[options::LayoutBase+5]==changed,"Esc preserves the already recorded position");
     layout::Begin(1);ApplyEditKey('R');
-    Check(layout::items[1].custom==0&&options::values[options::LayoutBase+4]==1,"R resets the draft without writing yet");
-    EndEdit(true);
-    Check(options::values[options::LayoutBase+4]==0&&options::values[options::LayoutBase+7]==100,"commit after R writes the defaults");
+    Check(layout::items[1].custom==0&&options::values[options::LayoutBase+4]==0&&options::values[options::LayoutBase+7]==100,"R immediately restores the default");
+    SetBoxes(2,{300,300,100,40},{304,304,92,16});
+    EditPointer(312,312,0x201,true);
+    EditPointer(345,330,0x200,true);
+    EditPointer(345,330,0x202,true);
+    Check(layout::selected==2&&options::values[options::LayoutBase+8]==1&&options::values[options::LayoutBase+9]>0,"dragging a different card moves and saves it on the first press");
+    ApplyEditKey(VK_RETURN);
+    Check(!layout::active&&options::values[options::LayoutBase+8]==1,"Enter exits rather than being required to save");
     Check(skeeto_nav::ConsumeSettingsChanged()&&!skeeto_nav::ConsumeSettingsChanged(),"save notification is consumed once");
     layout::Begin(1);editCursorShown=true;ClearMap();
     Check(!layout::active&&!live,"map cleanup cancels editing");
@@ -152,6 +300,12 @@ static void ArtworkAndFonts(){
     unsigned ticks=0,largest=0;
     while(!pixels&&!artFailed&&++ticks<200){unsigned before=decodeOutput;ArtworkStep();if(decodeOutput-before>largest)largest=decodeOutput-before;}
     Check(pixels&&!artFailed&&decodeOutput==classic_hud_artwork::Count*classic_hud_artwork::Stride,"all classic HUD artwork decodes without external assets");
+    for(unsigned id=22;id<=23;++id){
+        int w=0,h=0;classic_hud::IconSize(id,1,1,w,h);
+        bool opaque=false;
+        if(pixels)for(unsigned at=3;at<classic_hud_artwork::Stride;at+=4)opaque|=ArtworkPixels(id)[at]!=0;
+        Check(w>0&&h>0&&opaque,"sidearm icon has nonzero artwork and draw dimensions");
+    }
     Check(ticks>2&&largest<=64*1024+4*65535,"artwork decoding is chunked per tick");
     Check(hud_digit_font::Load()&&hud_numeric_font::Load()&&hud_heart_font::Load()&&hud_cat_font::Load(),"private HUD fonts register");
     fontBank[14]=123;uiFontBank[14]=321;radarFontBank[1][14]=456;supplyradar::font=123;
@@ -165,4 +319,4 @@ static void StatsLine(){
     char text[400]{};unsigned n=skeeto_nav::RadarStats(text,sizeof text);
     Check(n>20&&n<sizeof text&&std::strstr(text,"radar ready=")&&std::strstr(text,"work avg/peak="),"diagnostic line reports state and cost");
 }
-int main(){DefaultsAndIsolation();LaserPrecache();FilteredDiscovery();LiveEditing();MenuDrivenEditStart();ArtworkAndFonts();StatsLine();std::printf("%d runtime checks, %d failures\n",checks,failures);return failures?1:0;}
+int main(){DefaultsAndIsolation();LaserPrecache();FilteredDiscovery();RequestedSupplyLabels();StockSupplyInspection();SavedLayoutSurvivesMapCleanup();LiveEditing();MenuDrivenEditStart();ArtworkAndFonts();StatsLine();std::printf("%d runtime checks, %d failures\n",checks,failures);return failures?1:0;}

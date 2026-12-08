@@ -37,7 +37,12 @@ inline bool GridPosition(unsigned id,int& group,int& column,int& row){
     else if(items::IsSpecial(id)){column=SmallColumns-1;row=int(id-items::SpecialFirst);}
     else if(id==9||id>=32){column=2;row=id==9?0:int(id)-31;}
     else{
-        group=1;bool found=false;
+        group=1;
+        // Add a sidearm column without shifting the existing weapon cells.
+        if(id==unsigned(items::Label::Pistol)||id==unsigned(items::Label::Magnum)){
+            column=grid.columns;row=int(id)-int(items::Label::Pistol);return true;
+        }
+        bool found=false;
         for(unsigned i=0;i<17;++i){
             if(weaponOrder[i]!=id)continue;
             // Keep all previous weapon cells. Add pump/chrome to free cells or

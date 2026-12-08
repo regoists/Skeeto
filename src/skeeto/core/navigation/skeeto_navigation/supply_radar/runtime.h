@@ -46,10 +46,22 @@ static_assert(options::LabelCount==unsigned(skeeto_nav::kRadarLabelCount)&&optio
 
 using radar_nav::Distance;
 // ---- host state -----------------------------------------------------------
-static bool radarReady,configured,entitySerialReady,parentHandleReady,modelLookupReady,directionSurfaceReady;
+static bool radarReady,configured,entitySerialReady,parentHandleReady,directionSurfaceReady;
 static char radarMap[240];
 static int laserModelKey;
 static unsigned nextLaserModelProbe;
+struct StockModels {
+    using ByIndex=const void*(__thiscall*)(void*,int);
+    using IndexByName=int(__thiscall*)(void*,const char*);
+    using Name=const char*(__thiscall*)(void*,const void*);
+    void* object=nullptr;
+    ByIndex byIndex=nullptr;
+    IndexByName indexByName=nullptr;
+    Name name=nullptr;
+};
+static StockModels stockModels;
+static int utilityModelKeys[sizeof items::utilityModels/sizeof items::utilityModels[0]];
+static unsigned nextUtilityModelProbe;
 static map_supply::Map supplyHints;static Blob supplyBytes;static void* supplyFile;static unsigned supplyRead;
 // live: the HUD may be drawn this frame (false while any menu/console is open); playerValid: the last evaluation found a
 // valid survivor/spectator source and is kept while Tick pauses for a menu (used for the status line and edit start).
@@ -149,28 +161,44 @@ static bool Player(RadarSource& result){
 }
 
 // ---- item identity ------------------------------------------------------------------
-static const void* LookupModel(short index){return modelLookupReady&&items::ValidModel(index)?VCall<const void*(__thiscall*)(void*,int)>(modelInfo,1)(modelInfo,index):nullptr;}
-static bool LaserModelName(short index,char* copy,unsigned cap){auto model=LookupModel(index);return model&&CopySafe(copy,cap,VCall<const char*(__thiscall*)(void*,const void*)>(modelInfo,3)(modelInfo,model));}
+static const void* LookupModel(short index){return stockModels.object&&items::ValidModel(index)?stockModels.byIndex(stockModels.object,index):nullptr;}
+static bool StockModelName(short index,char* copy,unsigned cap){auto model=LookupModel(index);return model&&CopySafe(copy,cap,stockModels.name(stockModels.object,model));}
 // Like the round notice, resolve the stock precache index on Paint; a
 // networked pickup may have a valid index before model-by-index can name it.
-static void PrepareLaserModel(unsigned now){
-    if(laserModelKey||!options::Enabled(items::Label::Laser)||(nextLaserModelProbe&&int(now-nextLaserModelProbe)<0))return;
+static void PrepareLaserModel(unsigned now,bool wanted=options::Enabled(items::Label::Laser)){
+    if(laserModelKey||!wanted||(nextLaserModelProbe&&int(now-nextLaserModelProbe)<0))return;
     nextLaserModelProbe=now+200;
     int key=LaserRoundModelKey();
     if(items::ValidModel(key))laserModelKey=key;
 }
+// Read the same network precache that provides the entity's model index.
+static void PrepareUtilityModels(unsigned now,bool allUtilities=false){
+    if(!stockModels.object||(nextUtilityModelProbe&&int(now-nextUtilityModelProbe)<0))return;
+    nextUtilityModelProbe=now+1000;
+    for(unsigned i=0;i<sizeof utilityModelKeys/sizeof utilityModelKeys[0];++i){
+        const auto& utility=items::utilityModels[i];
+        if(utilityModelKeys[i]||(!allUtilities&&!options::Enabled(utility.label)))continue;
+        const int key=stockModels.indexByName(stockModels.object,utility.name);
+        if(items::ValidModel(key))utilityModelKeys[i]=key;
+    }
+}
+static items::Label PhysicsLabel(short model){
+    for(unsigned i=0;i<sizeof utilityModelKeys/sizeof utilityModelKeys[0];++i)
+        if(model==utilityModelKeys[i])return items::utilityModels[i].label;
+    char name[384];return StockModelName(model,name,sizeof name)?items::PhysicsSupply(name):items::Label::None;
+}
 static items::Label UpgradeLabel(short model){
     if(laserModelKey&&model==laserModelKey)return items::Label::Laser;
-    char name[384];return LaserModelName(model,name,sizeof name)?items::UpgradeModel(name):items::Label::None;
+    char name[384];return StockModelName(model,name,sizeof name)?items::UpgradeModel(name):items::Label::None;
 }
 static bool MapIdentity(void* e,ClientClass* cls,unsigned parent,Vec& networkOrigin,char* parentModel){
-    if(!options::values[options::MapMetadata]||!supplyHints.loaded||!Read(e,cls,"m_vecOrigin",networkOrigin))return false;parentModel[0]=0;
+    if(!supplyHints.loaded||!Read(e,cls,"m_vecOrigin",networkOrigin))return false;parentModel[0]=0;
     if(parent&&parent!=~0u){
-        unsigned char attachment=255;if(!parentHandleReady||!modelLookupReady||!Read(e,cls,"m_iParentAttachment",attachment)||attachment)return false;
+        unsigned char attachment=255;if(!parentHandleReady||!stockModels.object||!Read(e,cls,"m_iParentAttachment",attachment)||attachment)return false;
         void* object=VCall<void*(__thiscall*)(void*,unsigned)>(entities,4)(entities,parent);unsigned index=parent&4095u;if(!object||!index||index>=2048||Entity(int(index))!=object)return false;
         bool dormant=false;auto pc=Class(int(index),dormant);unsigned grandparent=~0u;short model=0;
         if(!pc||dormant||!Read(object,pc,"moveparent",grandparent)||(grandparent&&grandparent!=~0u)||!Read(object,pc,"m_nModelIndex",model)||!items::ValidModel(model))return false;
-        auto m=LookupModel(model);if(!m)return false;auto name=VCall<const char*(__thiscall*)(void*,const void*)>(modelInfo,3)(modelInfo,m);if(!CopySafe(parentModel,32,name)||!map_supply::Brush(parentModel))return false;
+        if(!StockModelName(model,parentModel,32)||!map_supply::Brush(parentModel))return false;
     }
     return true;
 }
@@ -326,7 +354,7 @@ static void UseFont(int pixels,bool ui=false,bool radarNumber=false){
     }
     font=handle;
 }
-static const unsigned hudOrder[]={26,27,15,16,28,11,12,19,29,14,13,17,18,20,21,24,25,1,2,3,4,5,6,7,8,9,32,33,34,35,36,37,38};
+static const unsigned hudOrder[]={26,27,15,16,28,11,12,19,29,14,13,17,18,20,21,24,25,22,23,1,2,3,4,5,6,7,8,9,32,33,34,35,36,37,38};
 struct TextExtent {int w=0,h=0;};
 struct TextMetric {unsigned font=0,length=0;WCHAR text[16]{};TextExtent size;};
 static TextMetric textMetrics[128];
@@ -422,7 +450,7 @@ static void EditorFooter(int width,int height){
     WCHAR title[80];swprintf_s(title,UiText(UiId::RadarEditTitle,L"位置调节   %s   %d%%"),ItemName(layout::selected),layout::items[layout::selected].scale);
     UseFont(headingPixels,true);auto heading=MeasureText(title);
     while(heading.w>textWidth&&headingPixels>18){UseFont(--headingPixels,true);heading=MeasureText(title);}
-    const WCHAR* lines[]={UiText(UiId::RadarEditHint1,L"方向键/拖拽微调并吸附  Shift加速  Ctrl不吸附  +/- 大小"),UiText(UiId::RadarEditHint2,L"回车确认保存  Esc取消还原  R复位  Tab下一个")};
+    const WCHAR* lines[]={UiText(UiId::RadarEditHint1,L"方向键/拖拽微调并吸附  Shift加速  Ctrl不吸附  +/- 大小"),UiText(UiId::RadarEditHint2,L"自动保存  回车/Esc退出  R复位  Tab下一个")};
     int bodyHeight=0;
     for(;;){UseFont(bodyPixels,true);bool fits=true;bodyHeight=0;for(auto line:lines){auto size=MeasureText(line);if(size.w>textWidth)fits=false;if(size.h>bodyHeight)bodyHeight=size.h;}if(fits||bodyPixels<=14)break;--bodyPixels;}
     int lineHeight=bodyHeight+int(10*scale+.5f),panelHeight=2*pad+heading.h+gap+2*lineHeight;
@@ -631,57 +659,85 @@ static bool ModuleProfile(const WCHAR* name,unsigned stamp,unsigned size){
 }
 // Why the last Configure rejected the game (0 = accepted); shown by Stats and logged once per map start.
 static int configureFail;
+static StockModels BindStockModels(unsigned char* base,void* iface){
+    // Stock VModelInfoClient004 singleton and the three original methods in the
+    // verified retail build. Necola replaces dispatch slots 1/2 for its custom
+    // models; radar only needs stock modelprecache indices and must not rely on
+    // or modify those dispatch slots.
+    if(!base||iface!=base+0x432248)return {};
+    auto byIndex=base+0x1b0470,indexByName=base+0x1b0490,name=base+0x1afbf0;
+    const unsigned char byIndexCode[]={0x55,0x8b,0xec,0x8b,0x45,0x08,0x50,0xe8,0x24,0x28,0xed,0xff,0x8b,0xc8,0xe8,0xad,0x18,0xee,0xff,0x5d,0xc2,0x04,0x00};
+    const unsigned char indexByNameCode[]={0x55,0x8b,0xec,0x8b,0x45,0x08,0x50,0xe8,0x04,0x28,0xed,0xff,0x8b,0xc8,0xe8,0x1d,0x02,0xee,0xff,0x5d,0xc2,0x04,0x00};
+    const unsigned char nameCode[]={0x55,0x8b,0xec,0x8b,0x45,0x08,0x85,0xc0,0x75,0x09,0xb8};
+    if(!radar_abi::EqualBytes(byIndex,byIndexCode,sizeof byIndexCode)||
+       !radar_abi::EqualBytes(indexByName,indexByNameCode,sizeof indexByNameCode)||
+       !radar_abi::EqualBytes(name,nameCode,sizeof nameCode)||
+       !MethodOK(iface,3)||VCall<const void*>(iface,3)!=name)return {};
+    return {iface,reinterpret_cast<StockModels::ByIndex>(byIndex),
+        reinterpret_cast<StockModels::IndexByName>(indexByName),reinterpret_cast<StockModels::Name>(name)};
+}
+static bool supplyScanReady;
 static bool Configure(){
-    configured=true;radarReady=false;configureFail=0;entitySerialReady=parentHandleReady=modelLookupReady=directionSurfaceReady=false;
-    if(!engine||!entities||!surface){configureFail=1;return false;}
-    if(!ModuleProfile(L"engine.dll",0x6afcb59c,0x73f000)||!ModuleProfile(L"client.dll",0x6afcccab,0x963000)||!ModuleProfile(L"vguimatsurface.dll",0x6a440da4,0x172000)){configureFail=2;return false;}
-    const int slots[]={8,9,11,12,17,19,20,22,24,28,29,31,32,34,33,63,64,66,72,105,106};
-    for(int slot:slots)if(!MethodOK(surface,slot)){configureFail=100+slot;return false;}
-    if(!MethodOK(engine,5)||!MethodOK(engine,12)||!MethodOK(entities,0)||!MethodOK(entities,3)){configureFail=3;return false;}
+    configured=true;radarReady=supplyScanReady=false;configureFail=0;entitySerialReady=parentHandleReady=directionSurfaceReady=false;stockModels={};
+    if(!engine||!entities){configureFail=1;return false;}
+    if(!ModuleProfile(L"engine.dll",0x6afcb59c,0x73f000)||!ModuleProfile(L"client.dll",0x6afcccab,0x963000)){configureFail=2;return false;}
+    if(!MethodOK(entities,0)||!MethodOK(entities,3)){configureFail=3;return false;}
     if(!ConfigureWorldOrigin()){configureFail=4;return false;}
     if(!EntityScanABI(entities)){configureFail=5;return false;}
+    parentHandleReady=EntityHandleABI(entities);entitySerialReady=EntityIdentityABI(entities);
+    stockModels=BindStockModels((unsigned char*)GetModuleHandleW(L"engine.dll"),modelInfo);
+    supplyScanReady=true;
+    if(!surface||!MethodOK(engine,5)||!MethodOK(engine,12)){configureFail=3;return false;}
+    if(!ModuleProfile(L"vguimatsurface.dll",0x6a440da4,0x172000)){configureFail=2;return false;}
+    const int slots[]={8,9,11,12,17,19,20,22,24,28,29,31,32,34,33,63,64,66,72,105,106};
+    for(int slot:slots)if(!MethodOK(surface,slot)){configureFail=100+slot;return false;}
     if(!TextureUploadABI(surface)){configureFail=6;return false;}
     if(!TextureReleaseABI(surface)){configureFail=7;return false;}
     if(!FontMetricsABI(surface)){configureFail=8;return false;}
     if(!TextSizeABI(surface)){configureFail=9;return false;}
-    parentHandleReady=EntityHandleABI(entities);entitySerialReady=EntityIdentityABI(entities);
-    // Retail model lookup (slot 1) and name (slot 3) only; any other layout disables model-based labels.
-    auto base=(unsigned char*)GetModuleHandleW(L"engine.dll");
-    if(base&&MethodOK(modelInfo,1)&&MethodOK(modelInfo,3))modelLookupReady=(*(void***)modelInfo)[3]==base+0x1afbf0&&(*(void***)modelInfo)[1]==base+0x1b0470;
     camera_origin::Configure(engine);directionSurfaceReady=DirectionPolygonABI(surface);
     radarReady=true;return true;
 }
-static void StartMapNamed(const char* name){mapPending=false;Configure();Log("Supply radar configure: %s (code %d)",radarReady?"ready":"rejected",configureFail);StartMap(name);}
+static void StartMapNamed(const char* name){
+    mapPending=false;Configure();
+    if(options::values[options::Enable])Log("Supply radar configure: %s (code %d)",radarReady?"ready":"rejected",configureFail);
+    StartMap(name);
+}
+static void TickSupplyIdentity(unsigned now,bool minimapItems,bool minimapLaser){
+    if(!supplyScanReady||lastIdentityTick&&now-lastIdentityTick<25)return;
+    lastIdentityTick=now;
+    const bool radarItems=radarReady&&options::values[options::Enable]&&options::AnyEnabled();
+    SyncMetadata(minimapItems,radarItems);
+    ReadSupplyMap();
+    PrepareLaserModel(now,minimapLaser||(radarItems&&options::Enabled(items::Label::Laser)));
+    if(minimapItems||radarItems)PrepareUtilityModels(now,minimapItems);
+}
 // Video mode / device reset: font handles and uploaded textures are rebuilt lazily by Draw.
 static void InvalidateFonts(){ResetFonts();textureDirty=true;}
 
 // ---- settings <-> layout ----------------------------------------------------------------------------------------------
 static void SyncLayoutFromSettings(){for(unsigned id=0;id<layout::Count;++id){auto& item=layout::items[id];int at=options::LayoutBase+int(id)*4;item={options::values[at],options::values[at+1],options::values[at+2],options::values[at+3]};}}
 static bool editCursorShown=false;
-static void CommitLayoutToSettings(){
-    for(unsigned id=0;id<layout::Count;++id){
-        const auto& item=layout::items[id];int at=options::LayoutBase+int(id)*4;
-        if(options::values[at]==item.custom&&options::values[at+1]==item.x&&options::values[at+2]==item.y&&options::values[at+3]==item.scale)continue;
-        options::values[at]=item.custom;options::values[at+1]=item.x;options::values[at+2]=item.y;options::values[at+3]=item.scale;
-        settingsChanged=true;
-    }
+static void SaveLayoutItem(unsigned id){
+    const auto& item=layout::items[id];int at=options::LayoutBase+int(id)*4;
+    if(options::values[at]==item.custom&&options::values[at+1]==item.x&&options::values[at+2]==item.y&&options::values[at+3]==item.scale)return;
+    options::values[at]=item.custom;options::values[at+1]=item.x;options::values[at+2]=item.y;options::values[at+3]=item.scale;
+    settingsChanged=true;
 }
 static void ReleaseEditCursor(){
     if(!editCursorShown)return;
     while(ShowCursor(FALSE)>=0){}
     editCursorShown=false;
 }
-static void EndEdit(bool commit=true){
-    if(!layout::active){ReleaseEditCursor();return;}
-    if(commit)CommitLayoutToSettings();
-    layout::End(commit);
+static void EndEdit(){
+    if(layout::active)layout::End();
     ReleaseEditCursor();
 }
-// Draft edits stay in layout::items until Enter commits or Esc cancels.
+// Record edits immediately; the shared settings pump debounces writes to disk.
 static void ApplyEditKey(unsigned key){
     const int action=layout::Key(key,(GetAsyncKeyState(VK_SHIFT)&0x8000)!=0,(GetAsyncKeyState(VK_CONTROL)&0x8000)!=0);
-    if(action==2){EndEdit(true);return;}
-    if(action==3){EndEdit(false);return;}
+    if(action==2)EndEdit();
+    else if(action==4)SaveLayoutItem(layout::selected);
 }
 static unsigned char editDown[256];static unsigned editRepeatAt;
 static bool editMouseDown=false;
@@ -694,6 +750,7 @@ static void EditKey(unsigned key,bool down){
 static void EditPointer(int x,int y,unsigned message,bool freeMove){
     if(!layout::active)return;
     layout::Pointer(x,y,message,freeMove);
+    SaveLayoutItem(layout::selected);
 }
 static void BeginEdit(unsigned label){
     SyncLayoutFromSettings();layout::Begin(label);
@@ -715,10 +772,9 @@ static void Tick(unsigned now){
     // ClearMap / disable can end the layout without EndEdit; drop a leftover cursor.
     if(editCursorShown&&!layout::active)ReleaseEditCursor();
     if(!options::values[options::Enable])return;
-    if(mapPending)StartMapNamed(::mapName);
     if(layout::active){
         // Edit keys/mouse are polled globally, so only act while the game has focus and no UI is open.
-        if(GameTextInputVisible()||!GameForeground()){EndEdit(false);}
+        if(GameTextInputVisible()||!GameForeground()){EndEdit();}
         else{
             HWND window=GetForegroundWindow();POINT cursor{};
             if(window&&GetCursorPos(&cursor)&&ScreenToClient(window,&cursor)){
@@ -745,12 +801,10 @@ static void Tick(unsigned now){
     ArtworkStep();
     if(layout::active){live=true;return;}
     if(!options::AnyEnabled()){activeSource={};if(live||publishedCount||phase)ResetDisplay();live=playerValid=false;return;}
-    SyncMetadata();ReadSupplyMap();
     RadarSource current;
     if(!Player(current)){activeSource={};ResetDisplay();live=playerValid=false;return;}
     live=playerValid=true;SetActiveSource(current,now);
     performance::Measure timing(workCost);
-    PrepareLaserModel(now);
     Work(now,current.position,current.object);
 }
 

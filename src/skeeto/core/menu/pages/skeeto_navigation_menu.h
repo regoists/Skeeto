@@ -65,6 +65,12 @@ static const UiTextEntry kNavUiLabels[] = {
 	{UiId::NavLabel50, L"小地图形状"},
 	{UiId::NavLabel51, L"路线导航 HUD"},
 	{UiId::NavLabel52, L"物资标记样式"},
+	{UiId::RadarItem32, L"油桶"},
+	{UiId::RadarItem33, L"烟花箱"},
+	{UiId::RadarItem35, L"可乐"},
+	{UiId::RadarItem36, L"侏儒"},
+	{UiId::RadarItem37, L"高爆弹"},
+	{UiId::RadarItem38, L"燃烧弹"},
 };
 static_assert(sizeof(kNavUiLabels)/sizeof(kNavUiLabels[0]) == skeeto_nav::kSettingCount, "navigation menu labels");
 struct NavCategoryItem {
@@ -109,17 +115,19 @@ static const wchar_t* NavArrowColorName(int value) {
 }
 static constexpr int kNavSuppliesFirstSetting = 10;
 static constexpr int kNavSuppliesEndSetting = 22;
+static constexpr int kNavBasicSupplyCount = kNavSuppliesEndSetting - kNavSuppliesFirstSetting;
+static constexpr int kNavSupplyCount = kNavBasicSupplyCount + skeeto_nav::kExtraSupplyCount;
 static constexpr int kNavWeaponsFirstSetting = 22;
 static constexpr int kNavWeaponsEndSetting = 44;
 static constexpr int NavMenuPageCount(int page) {
 	if (page == kMenuPageNavDisplay) return MenuPageCountForItems(kNavDisplayItemCount);
 	if (page == kMenuPageNavSupplies)
-		return MenuPageCountForItems(kNavSuppliesEndSetting - kNavSuppliesFirstSetting);
+		return MenuPageCountForItems(kNavSupplyCount);
 	if (page == kMenuPageNavWeapons)
 		return MenuPageCountForItems(kNavWeaponsEndSetting - kNavWeaponsFirstSetting);
 	return 1;
 }
-static_assert(MenuPageCountForItems(kNavSuppliesEndSetting - kNavSuppliesFirstSetting) == 2,
+static_assert(MenuPageCountForItems(kNavSupplyCount) == 2,
 	"navigation supply setting range should span two pages");
 static_assert(MenuPageCountForItems(kNavWeaponsEndSetting - kNavWeaponsFirstSetting) == 3,
 	"navigation weapon setting range should span three pages");
@@ -138,8 +146,10 @@ static int NavMenuSettingIndexForRow(int page, int sub, int row) {
 		if (row == 5) return kNavWorldHudSetting;
 		return -1;
 	case kMenuPageNavSupplies: {
-		const int index = kNavSuppliesFirstSetting + sub * kMenuItemsPerPage + row;
-		return index < kNavSuppliesEndSetting ? index : -1;
+		const int item = sub * kMenuItemsPerPage + row;
+		if (item < 0 || item >= kNavSupplyCount) return -1;
+		return item < kNavBasicSupplyCount ? kNavSuppliesFirstSetting + item
+			: skeeto_nav::kExtraSupplyFirst + item - kNavBasicSupplyCount;
 	}
 	case kMenuPageNavWeapons: {
 		const int index = kNavWeaponsFirstSetting + sub * kMenuItemsPerPage + row;
@@ -153,20 +163,15 @@ static int NavMenuPageRows(int page, int sub) {
 	if (page == kMenuPageNavRoute) return 7;
 	const int pageCount = NavMenuPageCount(page);
 	if (sub < 0 || sub >= pageCount) return 0;
-	const int first = page == kMenuPageNavSupplies ? kNavSuppliesFirstSetting
-		: page == kMenuPageNavWeapons ? kNavWeaponsFirstSetting : -1;
-	const int end = page == kMenuPageNavSupplies ? kNavSuppliesEndSetting
-		: page == kMenuPageNavWeapons ? kNavWeaponsEndSetting : -1;
-	if (first >= 0) {
-		const int remaining = end - (first + sub * kMenuItemsPerPage);
-		return remaining < kMenuItemsPerPage ? remaining : kMenuItemsPerPage;
-	}
-	return 0;
+	const int count = page == kMenuPageNavSupplies ? kNavSupplyCount
+		: page == kMenuPageNavWeapons ? kNavWeaponsEndSetting - kNavWeaponsFirstSetting : 0;
+	const int remaining = count - sub * kMenuItemsPerPage;
+	return remaining < kMenuItemsPerPage ? remaining : kMenuItemsPerPage;
 }
 static int NavMenuPageFirstSetting(int page, int sub) {
 	if (page == kMenuPageNavDisplay) return 0;
 	if (page == kMenuPageNavRoute) return 8;
-	if (page == kMenuPageNavSupplies) return kNavSuppliesFirstSetting + sub * kMenuItemsPerPage;
+	if (page == kMenuPageNavSupplies) return NavMenuSettingIndexForRow(page, sub, 0);
 	if (page == kMenuPageNavWeapons) return kNavWeaponsFirstSetting + sub * kMenuItemsPerPage;
 	return -1;
 }

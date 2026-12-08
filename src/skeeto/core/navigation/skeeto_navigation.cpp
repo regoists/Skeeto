@@ -113,7 +113,8 @@ static bool Player(int index,Vec& position,int& team,bool local){
 }
 #include "navigation/skeeto_navigation/bug_scan.h"
 static void CancelRead(){if(navFile&&filesystem)VCall<void(__thiscall*)(void*,void*)>(filesystem,3)(filesystem,navFile);navFile=nullptr;parser.Cancel();loading.Clear();readAt=0;}
-struct ItemClass {ClientClass* cls;items::Kind kind;bool spawn;bool upgrade;items::Label label;int offsets[6];unsigned span;};static ItemClass itemClasses[256];static unsigned itemClassCount;
+static bool MayInspectSupplementalSupply(ClientClass* cls);
+struct ItemClass {ClientClass* cls;items::Kind kind;bool spawn;bool upgrade;items::Label label;int offsets[6];unsigned span;bool supplemental=false;};static ItemClass itemClasses[256];static unsigned itemClassCount;
 static ItemClass ClassifyItem(ClientClass* cls){
     for(unsigned i=0;i<itemClassCount;++i)if(itemClasses[i].cls==cls)return itemClasses[i];
     ItemClass result{cls,items::Kind::None,false,false,items::Label::None,{-1,-1,-1,-1,-1,-1},0};char name[80]{};
@@ -125,6 +126,7 @@ static ItemClass ClassifyItem(ClientClass* cls){
             if(offset>=0&&offset<=65536-width){result.offsets[i]=offset;unsigned end=unsigned(offset+width);if(end>result.span)result.span=end;}}
         if(result.offsets[0]<0||result.offsets[1]<0||result.offsets[2]<0||result.offsets[3]<0||(result.spawn&&result.offsets[5]<0))result.span=0;
     }
+    result.supplemental=MayInspectSupplementalSupply(cls);
     if(itemClassCount<256)itemClasses[itemClassCount++]=result;return result;
 }
 // VModelInfoClient004 slots 1/3 were verified in the supported engine binary.
@@ -142,8 +144,15 @@ static bool LaserModelIndex(int index){
     bool laser=i<127&&Readable(name+i,1)&&!name[i]&&items::LaserModel(copy);
     if(modelCheckCount<64)modelChecks[modelCheckCount++]={index,laser};return laser;
 }
+static bool MinimapSuppliesWanted(){return settings.enabled&&settings.items;}
+static bool InspectSupplementalSupply(int index,ClientClass* cls,unsigned mask,items::Label& label,Vec& position);
 static unsigned ItemMask(){
+    static_assert(controls::ExtraSupplyFirst==skeeto_nav::kExtraSupplyFirst&&controls::ExtraSupplyCount==skeeto_nav::kExtraSupplyCount);
+    constexpr items::Kind extraTypes[]={items::Kind::GasCan,items::Kind::Fireworks,items::Kind::Cola,
+        items::Kind::Gnome,items::Kind::ExplosiveAmmo,items::Kind::IncendiaryAmmo};
+    static_assert(_countof(extraTypes)==controls::ExtraSupplyCount);
     unsigned result=0;
+    for(unsigned i=0;i<_countof(extraTypes);++i)if(settings.extraSupplies[i])result|=items::Mask(extraTypes[i]);
     if(settings.itemAmmo)result|=items::Mask(items::Kind::Ammo);
     if(settings.itemBile)result|=items::Mask(items::Kind::Bile);
     if(settings.itemMolotov)result|=items::Mask(items::Kind::Molotov);
@@ -173,12 +182,24 @@ static void ScanItems(const minimap::View& v,unsigned budget=256){
             if(!verified){if(!Readable(methods,8*4)||!Executable(methods[1])||!Executable(methods[7]))continue;if(verifiedCount<32)verifiedTables[verifiedCount++]=methods;}
             if(VCall<bool(__thiscall*)(void*)>(network,7)(network))continue;
             auto cls=VCall<ClientClass*(__thiscall*)(void*)>(network,1)(network);auto info=ClassifyItem(cls);
-            if(!info.span)continue;
+            if(!info.span){
+                items::Label label{};Vec p{};
+                if(info.supplemental&&InspectSupplementalSupply(i,cls,scanMask,label,p))
+                    itemScratch.Add(p,items::KindForLabel(label),i,itemScanView.player,float(scanRange),itemScanView.LayerZ(),itemScanView.band,itemScanView.layering,scanMask,label,scanWeapons);
+                continue;
+            }
             auto entity=(char*)VCall<void*(__thiscall*)(void*,int)>(entities,3)(entities,i);if(!Readable(entity,info.span))continue;
             // L4D2's networked model index is a short; the following bytes are
             // render FX/mode and must not be included in the index.
             int model=*(short*)(entity+info.offsets[2]);
             if(info.spawn){int id=*(int*)(entity+info.offsets[5]);info.kind=items::FromWeaponID(id);info.label=items::WeaponLabel(id);}
+            if(info.upgrade||(info.spawn&&info.kind==items::Kind::None)){
+                items::Label label{};Vec p{};
+                if(info.supplemental&&InspectSupplementalSupply(i,cls,scanMask,label,p)){
+                    itemScratch.Add(p,items::KindForLabel(label),i,itemScanView.player,float(scanRange),itemScanView.LayerZ(),itemScanView.band,itemScanView.layering,scanMask,label,scanWeapons);
+                    continue;
+                }
+            }
             if(info.upgrade&&settings.itemLaser&&LaserModelIndex(model)){info.kind=items::Kind::Laser;info.label=items::Label::Laser;}
             if(!items::Enabled(info.kind,scanMask))continue;
             unsigned owner=*(unsigned*)(entity+info.offsets[0]),weaponOwner=info.offsets[4]>=0?*(unsigned*)(entity+info.offsets[4]):nav::Invalid;
@@ -227,6 +248,33 @@ static const WCHAR* MapNotice(){
 }
 
 #include "navigation/skeeto_navigation/supply_radar/runtime.h"
+static bool MayInspectSupplementalSupply(ClientClass* cls){
+    if(!supplyradar::supplyScanReady||!Readable(cls,sizeof *cls))return false;
+    using namespace supplyradar;
+    auto p=scan_profile::Find(cls);if(!p)return false;
+    constexpr unsigned flags=scan_profile::Spawn|scan_profile::Upgrade|scan_profile::Display|scan_profile::Physics;
+    return (p->flags&flags)||(p->label>=supplyradar::items::Label::GasCan&&p->label!=supplyradar::items::Label::Safehouse);
+}
+static bool InspectSupplementalSupply(int index,ClientClass* cls,unsigned mask,items::Label& label,Vec& position){
+    if(!supplyradar::supplyScanReady)return false;
+    using RadarLabel=supplyradar::items::Label;
+    static_assert(unsigned(RadarLabel::GasCan)==unsigned(items::Label::GasCan)&&
+                  unsigned(RadarLabel::Fireworks)==unsigned(items::Label::Fireworks)&&
+                  unsigned(RadarLabel::Cola)==unsigned(items::Label::Cola)&&
+                  unsigned(RadarLabel::Gnome)==unsigned(items::Label::Gnome)&&
+                  unsigned(RadarLabel::ExplosiveAmmo)==unsigned(items::Label::ExplosiveAmmo)&&
+                  unsigned(RadarLabel::IncendiaryAmmo)==unsigned(items::Label::IncendiaryAmmo),
+                  "shared radar icon IDs");
+    auto enabled=[mask](RadarLabel value){
+        if(value!=RadarLabel::Laser&&(value<RadarLabel::GasCan||value==RadarLabel::Safehouse))return false;
+        return items::Enabled(items::KindForLabel(items::Label(value)),mask);
+    };
+    supplyradar::Candidate c{};
+    if(!supplyradar::InspectFor(index,c,enabled,true,false,cls))return false;
+    label=items::Label(c.label);position=c.position;
+    return true;
+}
+
 
 static bool MapPath(const char* name){unsigned n=0;for(;n<sizeof(mapName)-1;++n){if(!Readable(name+n,1))return false;char c=name[n];if(!c)break;if(c=='\\')c='/';mapName[n]=c;}if(n>=sizeof(mapName)-1)return false;mapName[n]=0;if(n<1)return false;
     if(n>=4&&Same(mapName+n-4,".bsp")){n-=4;mapName[n]=0;}
@@ -240,7 +288,7 @@ static void StartMap(const char* name){const bool keepAnchor=name&&mapName[0]&&!
     ResetProgress();progressRoundEnded=false;navigator.measureLength=progressEnabled;
     if(!name||!MapPath(name)){navStatus=L"地图名不可用";Log("Map path unavailable.");return;}
     if(keepAnchor){sessionAnchor=keptAnchor;anchorValid=true;}
-    if(supplyradar::options::values[supplyradar::options::Enable])supplyradar::StartMapNamed(mapName);
+    if(supplyradar::options::values[supplyradar::options::Enable]||MinimapSuppliesWanted())supplyradar::StartMapNamed(mapName);
     if(!NavWanted()){navStatus=L"等待地图";navDeferred=true;return;} // radar only: no NAV read or parse
     Log("Loading map NAV: %s",navPath);
     if(!filesystem){navStatus=L"无导航接口";return;}
@@ -494,10 +542,10 @@ int RadarMaximum(int index){return supplyradar::options::Maximum(index);}
 void RadarSet(int index,int value){
     if(index<0||index>=kRadarSettingCount)return;int old=RadarGet(index);supplyradar::options::Set(index,value);if(old==RadarGet(index))return;
     if(index==supplyradar::options::Enable){
-        if(!RadarEnabled()){supplyradar::ClearMap();ReleaseArtworkIfUnused();supplyradar::mapPending=false;if(!Active())ResetSession();}
+        if(!RadarEnabled()){supplyradar::EndEdit();supplyradar::ResetDisplay();if(!MinimapSuppliesWanted())supplyradar::ClearMap();ReleaseArtworkIfUnused();supplyradar::mapPending=false;if(!Active())ResetSession();}
         else supplyradar::mapPending=true;
     }
-    else if(index>=supplyradar::options::LayoutBase){supplyradar::EndEdit(false);supplyradar::SyncLayoutFromSettings();}
+    else if(index>=supplyradar::options::LayoutBase){supplyradar::EndEdit();supplyradar::SyncLayoutFromSettings();}
     else if(supplyradar::ScanSetting(index))supplyradar::ResetDisplay();
 }
 void RadarResetDefaults(){RadarSet(0,0);supplyradar::options::Reset();supplyradar::SyncLayoutFromSettings();supplyradar::ResetDisplay();}
@@ -513,7 +561,7 @@ void RadarBeginEdit(unsigned label){ // one user request per menu click; the ref
     Log("Supply radar edit %s: label=%u",supplyradar::layout::active?"started":"not started",label);
 }
 bool RadarEditing(){return supplyradar::layout::active;}
-void RadarEndEdit(bool commit){supplyradar::EndEdit(commit);}
+void RadarEndEdit(){supplyradar::EndEdit();}
 void RadarEditKey(unsigned key,bool down){supplyradar::EditKey(key,down);}
 void RadarEditPointer(int x,int y,unsigned message,bool freeMove){supplyradar::EditPointer(x,y,message,freeMove);}
 const wchar_t* RadarStatus(){
@@ -601,6 +649,12 @@ void Pump(bool inGame,bool gameUiVisible,bool menuVisible){
         auto began=performance::Now();unsigned batches=0;
         do{navigator.PrepareStep(mesh,512);}while(navigator.preparePhase&&++batches<8&&performance::Microseconds(performance::Now()-began)<400);
     }
+    const bool minimapSupplies=MinimapSuppliesWanted();
+    if(RadarEnabled()||minimapSupplies){
+        if(supplyradar::mapPending||!Same(supplyradar::radarMap,mapName))supplyradar::StartMapNamed(mapName);
+        if(!GameUiOrConsoleVisible())
+            supplyradar::TickSupplyIdentity(now,minimapSupplies,minimapSupplies&&settings.itemLaser);
+    }else if(supplyradar::radarMap[0])supplyradar::ClearMap();
     if(RadarEnabled())supplyradar::Tick(now);
     if(MinimapIconsWanted())supplyradar::WarmArtwork();
     const bool consoleVisible=MethodOK(engine,11)&&VCall<bool(__thiscall*)(void*)>(engine,11)(engine);

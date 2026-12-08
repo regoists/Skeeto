@@ -50,7 +50,7 @@ struct Reader {
 };
 struct Entity {
     char classname[64]{},selection[64]{},parent[128]{},name[128]{},model[384]{},glow[128]{},nextMap[240]{},landmark[128]{};
-    Vec origin{},angles{};unsigned flags=0,laser=0,incendiary=0,explosive=0,giveMask=0;float wait=-1;bool hasOrigin=false,hasAngles=false;unsigned seen=0;
+    Vec origin{},angles{};unsigned flags=0,laser=0,incendiary=0,explosive=0;unsigned long long giveMask=0;float wait=-1;bool hasOrigin=false,hasAngles=false;unsigned seen=0;
 };
 // Read this one known output as data. Never execute or infer arbitrary scripts.
 inline bool MatchOutput(Token token,const char* expected){
@@ -60,6 +60,11 @@ inline unsigned GiveOutput(Token token){
     if(MatchOutput(token,"!activator\x1bRunScriptCode\x1bGiveUpgrade(self,4)\x1b" "0\x1b-1"))return 9;
     if(MatchOutput(token,"!activator\x1bRunScriptCode\x1bself.GiveItem(WeaponNames.m60)\x1b" "0.01\x1b-1"))return 21;
     if(MatchOutput(token,"!activator\x1bRunScriptCode\x1bself.GiveItem(WeaponNames.grenadelauncher)\x1b" "0.01\x1b-1"))return 20;
+    if(MatchOutput(token,"!activator\x1bRunScriptCode\x1bself.GiveItem(WeaponNames.fireworks)\x1b" "0.01\x1b-1"))return unsigned(items::Label::Fireworks);
+    if(MatchOutput(token,"!activator\x1bRunScriptCode\x1bself.GiveItem(WeaponNames.gas)\x1b" "0.01\x1b-1")||
+       MatchOutput(token,"!activator\x1bRunScriptCode\x1bself.GiveItemWithSkin(WeaponNames.gas,1)\x1b" "0.01\x1b-1")||
+       MatchOutput(token,"!activator\x1bRunScriptCode\x1bself.GiveItemWithSkin(WeaponNames.gas,2)\x1b" "0.01\x1b-1")||
+       MatchOutput(token,"!activator\x1bRunScriptCode\x1bself.GiveItemWithSkin(WeaponNames.gas,3)\x1b" "0.01\x1b-1"))return unsigned(items::Label::GasCan);
     return 0;
 }
 // Unknown key/value strings are scanned without copying, so long script outputs
@@ -69,7 +74,7 @@ inline bool ReadEntity(Reader& r,Entity& e){
     for(;;){r.Space();if(r.at>=r.size){r.ok=false;return false;}if(r.data[r.at]=='}'){++r.at;return true;}if(++pairs>4096){r.ok=false;return false;}
         Token key{},value{};if(!r.Quote(key)||!r.Quote(value))return false;
         char k[64]{};if(key.size>=sizeof k)continue;if(!r.Copy(key,k,sizeof k))return false;
-        if(Equal(k,"OnPressed")){unsigned label=GiveOutput(value);if(label)e.giveMask|=1u<<label;continue;}
+        if(Equal(k,"OnPressed")){unsigned label=GiveOutput(value);if(label)e.giveMask|=1ull<<label;continue;}
         unsigned bit=0;char* out=nullptr;unsigned cap=0;
         if(Equal(k,"map")){bit=8192;out=e.nextMap;cap=sizeof e.nextMap;}
         else if(Equal(k,"landmark")){bit=16384;out=e.landmark;cap=sizeof e.landmark;}
@@ -115,6 +120,8 @@ inline unsigned Label(const Entity& e){unsigned label=Label(e.classname);if(labe
         if(items::LaserModel(e.model))return 9;
         if(Equal(e.model,"models/w_models/weapons/w_m60.mdl"))return 21;
         if(Equal(e.model,"models/w_models/weapons/w_grenade_launcher.mdl"))return 20;
+        const auto utility=items::PhysicsSupply(e.model);
+        if(utility==items::Label::GasCan||utility==items::Label::Fireworks)return unsigned(utility);
     }
     if(Equal(e.classname,"weapon_spawn")&&e.selection[0]){char name[80]{};unsigned n=TextLength(e.selection);if(n+7>=sizeof name)return 0;
         CopyText(name,sizeof name,e.selection);CopyText(name+n,sizeof name-n,"_spawn");return Label(name);}return 0;
@@ -128,6 +135,14 @@ struct Map {
     unsigned supplies=0,parents=0,entities=0,buttonDisplays=0,upgradeSiteCount=0;
     bool loaded=false,upgradeSiteOverflow=false;
     void Clear(){supplies=parents=entities=buttonDisplays=upgradeSiteCount=0;loaded=upgradeSiteOverflow=false;checkpoint.Clear();}
+    static void MatchButton(Supply& s,const Entity& button){
+        if(!s.displayItem||!(button.giveMask&(1ull<<s.label))||!Equal(s.name,button.glow))return;
+        // Utility dispensers can put their exact glow target on a separate pedestal.
+        using L=items::Label;
+        const float limit=(s.label==unsigned(L::GasCan)||s.label==unsigned(L::Fireworks))?192.f:96.f;
+        const Vec d=s.position-button.origin;
+        if(d.Dot(d)<=limit*limit){s.verifiedButton=true;s.flags|=8;}
+    }
     void RecordUpgradeSite(const Entity& e){
         if(!Equal(e.classname,"upgrade_spawn")||!e.hasOrigin||e.parent[0]||(!e.laser&&!e.incendiary&&!e.explosive))return;
         if(upgradeSiteCount==sizeof upgradeSites/sizeof upgradeSites[0]){upgradeSiteOverflow=true;return;}
@@ -146,7 +161,7 @@ struct Map {
         // Resolve only names referenced by supply records, counting all matches.
         r={data,size};while(true){r.Space();if(r.at>=r.size||r.data[r.at]==0)break;Entity e{};if(!ReadEntity(r,e))return Fail();
             if(Equal(e.classname,"func_button")&&e.giveMask&&e.hasOrigin&&(e.flags&1024)&&e.wait>=0&&!e.parent[0]&&e.glow[0]){
-                for(unsigned i=0;i<supplies;++i){auto& s=records[i];Vec d=s.position-e.origin;if(s.displayItem&&(e.giveMask&(1u<<s.label))&&Equal(s.name,e.glow)&&d.Dot(d)<=96.f*96.f){s.verifiedButton=true;s.flags|=8;}}
+                for(unsigned i=0;i<supplies;++i)MatchButton(records[i],e);
             }
             if(!e.name[0])continue;
             bool referenced=false;for(unsigned i=0;i<supplies;++i)if(records[i].parent[0]&&Equal(records[i].parent,e.name)){referenced=true;break;}if(!referenced)continue;

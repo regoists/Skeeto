@@ -28,7 +28,7 @@ struct Parser {
         char name[64]{};
         if(key.size>=sizeof name)return true;
         if(!reader.Copy(key,name,sizeof name))return false;
-        if(Equal(name,"OnPressed")){unsigned label=reducedSize<=sizeof reduced?GiveOutput({reduced,reducedSize}):0;if(label)entity.giveMask|=1u<<label;return true;}
+        if(Equal(name,"OnPressed")){unsigned label=reducedSize<=sizeof reduced?GiveOutput({reduced,reducedSize}):0;if(label)entity.giveMask|=1ull<<label;return true;}
         unsigned bit=0,cap=0;char* out=nullptr;
         if(Equal(name,"map")){bit=8192;out=entity.nextMap;cap=sizeof entity.nextMap;}
         else if(Equal(name,"landmark")){bit=16384;out=entity.landmark;cap=sizeof entity.landmark;}
@@ -109,7 +109,7 @@ struct Parser {
         }
         if(phase==3){
             if(i<map->supplies){auto& s=map->records[i++];
-                if(button){Vec d=s.position-entity.origin;if(s.displayItem&&(entity.giveMask&(1u<<s.label))&&Equal(s.name,entity.glow)&&d.Dot(d)<=96.f*96.f){s.verifiedButton=true;s.flags|=8;}}
+                if(button)Map::MatchButton(s,entity);
                 if(entity.name[0]&&s.parent[0]&&Equal(s.parent,entity.name))referenced=true;
             }else{j=0;phase=referenced?4:2;}
             return;

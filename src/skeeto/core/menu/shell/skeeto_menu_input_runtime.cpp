@@ -836,7 +836,7 @@ void MenuPollPaintKeys() {
 	HWND fg = GetForegroundWindow();
 	if (!fg || !g_gameHwnd || fg != g_gameHwnd) {
 		g_radarEditRequest.store(-1, std::memory_order_release);
-		if (skeeto_nav::RadarEditing()) skeeto_nav::RadarEndEdit(false);
+		if (skeeto_nav::RadarEditing()) skeeto_nav::RadarEndEdit();
 		if (skeeto_nav::Editing()) {
 			skeeto_nav::EndEdit();
 			RequestDeferredSettingsSave(GetTickCount() + 400u);
@@ -866,18 +866,17 @@ void MenuPollPaintKeys() {
 		}
 		if (g_menuVisible || g_paintGameUiVisible.load(std::memory_order_relaxed)
 			|| HudCustomHidden() || !g_paintInGame.load(std::memory_order_relaxed)) {
-			skeeto_nav::RadarEndEdit(false); return;
+			skeeto_nav::RadarEndEdit(); return;
 		}
 		static const unsigned editKeys[] = {VK_LEFT,VK_RIGHT,VK_UP,VK_DOWN,VK_SHIFT,VK_OEM_MINUS,VK_OEM_PLUS,VK_SUBTRACT,VK_ADD,'R',VK_TAB};
 		for (unsigned key : editKeys)
 			skeeto_nav::RadarEditKey(key, (GetAsyncKeyState((int)key) & 0x8000) != 0);
-		// Enter commits the draft layout; Esc and focus-stealing keys cancel.
+		// Edits are saved as they happen; these keys only close the editor.
 		const bool confirmEdge = MenuKeyEdge(VK_RETURN, &confirm);
 		const bool cancelEdge = MenuKeyEdge(VK_ESCAPE, &cancel) || MenuKeyEdge('Y', &chat)
 			|| MenuKeyEdge('U', &teamChat) || MenuKeyEdge(VK_OEM_3, &console)
 			|| (g_optForceMenuBind && MenuKeyEdge(VK_OEM_4, &bracket));
-		if (confirmEdge) { skeeto_nav::RadarEndEdit(true); RadarMenuChanged(); }
-		else if (cancelEdge) skeeto_nav::RadarEndEdit(false);
+		if (confirmEdge || cancelEdge) skeeto_nav::RadarEndEdit();
 		return;
 	}
 	radarWasEditing = false;

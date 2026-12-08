@@ -2,6 +2,10 @@
 #include "navigation/skeeto_navigation/guidance.h"
 #include <cstdio>
 #include "navigation/skeeto_navigation/controls.h"
+#include "navigation/skeeto_navigation/items.h"
+static_assert(controls::ExtraSupplyCount==6);
+static_assert(items::Mask(items::KindForLabel(items::Label::GasCan))!=items::Mask(items::KindForLabel(items::Label::Fireworks)));
+static_assert(items::Mask(items::KindForLabel(items::Label::ExplosiveAmmo))!=items::Mask(items::KindForLabel(items::Label::IncendiaryAmmo)));
 #include <vector>
 
 static void Put8(std::vector<unsigned char>& out, unsigned value) {
@@ -183,6 +187,9 @@ static bool RequiredLadderWorksFromFirstLocation() {
 	return f.Finish() && f.navigator.state == guidance::State::Route &&
 		f.navigator.routeLadders == 1 && f.navigator.routeCount == 2;
 }
+
+static_assert(items::DefaultLabel(items::Kind::GasCan)==items::Label::GasCan);
+static_assert(items::DefaultLabel(items::Kind::IncendiaryAmmo)==items::Label::IncendiaryAmmo);
 
 int main() {
 	const controls::Settings defaults{};

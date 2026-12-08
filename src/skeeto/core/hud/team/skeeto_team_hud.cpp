@@ -7,6 +7,7 @@
 #include "settings/skeeto_cap_hud_settings.h"
 #include "settings/skeeto_hud_gate_settings.h"
 #include "tab/skeeto_tab_avatar.h"
+#include "platform/skeeto_player_resource.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "hud/satellite/skeeto_elim_persist.h"
 #include "shared/skeeto_mission.h"
@@ -293,13 +294,17 @@ const wchar_t* TeamHudIdleNameForBot(int ent, int userid) {
 		PlayerInfo pi{};
 		if (humanEnt > 0 && EngPlayerInfo(humanEnt, &pi)
 			&& pi.userid == link.playerUserId && !PlayerInfoIsBot(pi) && pi.name[0]) {
+			// As in TAB, PlayerInfo can still contain the departing human.
+			int connected = 0;
+			void* resource = TabPrFindResource();
+			if (resource && TabPrRead(resource, TabPrField::Connected, humanEnt, &connected) && !connected)
+				return nullptr;
 			link.playerEnt = humanEnt;
 			MultiByteToWideChar(CP_UTF8, 0, pi.name, -1, link.playerName, 24);
 			link.playerName[23] = 0;
 			return link.playerName;
 		}
-		// Cached name only while it still belongs to the same human userid.
-		if (link.playerName[0]) return link.playerName;
+		// The bot's idle userid and the cached name can both outlive a disconnect.
 		if (!link.born || GetTickCount() - link.born > 1500u)
 			link = {};
 		return nullptr;

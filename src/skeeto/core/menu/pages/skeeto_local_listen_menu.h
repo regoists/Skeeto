@@ -354,11 +354,11 @@ if (g_menuSub == 0 || g_menuSub == 1) {
 				MenuHintGap());
 			break;
 		case LocalListenMenuAction::ToggleSlots31:
-			swprintf_s(buf, 192, UiText(UiId::LocalSlots31, L"[6] 本地直连 31 槽 %s"), onoff(g_optLocalSlots31));
+			swprintf_s(buf, 192, UiText(UiId::LocalSlots31, L"[6] 本地服 31 槽 %s"), onoff(g_optLocalSlots31));
 			MenuRenumberItem(buf, _countof(buf), digit);
 			line(y, host ? col(g_optLocalSlots31) : cMuted, buf); y += lh;
 			y = SurfWrapDesign(y, host ? cHint : cMuted, UiText(UiId::LocalSlots31Hint,
-				L"    用 map 重新开本地服后生效；只扩直连槽位，不改变大厅和 Steam 认证。"), MenuHintGap());
+				L"    新开本地服后生效，为 AI 特感腾槽；不增加大厅人数。"), MenuHintGap());
 			break;
 		default:
 			buf[0] = L'\0';

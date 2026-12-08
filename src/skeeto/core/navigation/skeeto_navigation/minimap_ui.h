@@ -38,22 +38,22 @@ inline int LabelWidth(items::Label label,int font){
     int width=8;for(auto t=items::Text(label);*t;++t)width+=*t>=128?font+1:(*t==L'm'||*t==L'w')?font:(font*2+2)/3;return width;
 }
 inline unsigned ItemColor(items::Kind k){
-    using K=items::Kind;switch(k){case K::Ammo:return 0xdacca6;case K::Bile:return 0xb6c989;
-    case K::Molotov:case K::PipeBomb:return 0xe9bb85;case K::Laser:return 0xcbbbe7;case K::Weapon:return 0xc4cdd3;default:return 0xd7b4c5;}
+    using K=items::Kind;switch(k){case K::ExplosiveAmmo:case K::IncendiaryAmmo:case K::Ammo:return 0xdacca6;case K::Bile:return 0xb6c989;
+    case K::Molotov:case K::PipeBomb:case K::GasCan:case K::Fireworks:return 0xe9bb85;case K::Laser:return 0xcbbbe7;case K::Weapon:return 0xc4cdd3;default:return 0xd7b4c5;}
 }
 struct LabelStyle {int width,height;unsigned color;};
 struct LabelMetrics {
     LabelStyle entries[unsigned(items::Label::Count)]{};int font=0,iconSide=0;bool icons=true;unsigned builds=0;
     void Prepare(int nextFont,int mapSize,bool useIcons){
         if(font==nextFont&&iconSide==mapSize&&icons==useIcons)return;font=nextFont;iconSide=mapSize;icons=useIcons;++builds;
-        for(unsigned i=0;i<unsigned(items::Label::Count);++i){auto label=items::Label(i);bool weapon=label>=items::Label::Weapon;
+        for(unsigned i=0;i<unsigned(items::Label::Count);++i){auto label=items::Label(i);auto kind=items::KindForLabel(label);bool weapon=kind==items::Kind::Weapon;
             if(useIcons){
                 int w=Limit(mapSize/16,12,20),h=w;if(i)supplyradar::MinimapIconSize(i,mapSize,w,h);
-                entries[i]={w,h,ItemColor(weapon?items::Kind::Weapon:items::Kind(i))};
+                entries[i]={w,h,ItemColor(kind)};
             }else{
                 // Pre-icon text tags: weapon uses map font, supplies use SupplyFont.
                 int pixels=weapon?nextFont:SupplyFont(nextFont);
-                entries[i]={LabelWidth(label,pixels)+2,pixels+5,ItemColor(weapon?items::Kind::Weapon:items::Kind(i))};
+                entries[i]={LabelWidth(label,pixels)+2,pixels+5,ItemColor(kind)};
             }}
     }
     const LabelStyle& Get(items::Label label)const{return entries[unsigned(label)<unsigned(items::Label::Count)?unsigned(label):unsigned(items::Label::Weapon)];}

@@ -94,10 +94,26 @@ static void Buttons(){
     std::string display=Entity("prop_dynamic","0 0 0","\"targetname\" \"reward\" \"model\" \"models/w_models/weapons/w_m60.mdl\"");
     Check(Increment(map,display)&&map.DisplayLabel({0,{0,0,0},nullptr})==0,"a display prop alone creates no supply hint");
 }
+static void UtilityDispensers(){
+    static map_supply::Map map;
+    const auto parent=Entity("func_rotating","160 0 42","\"targetname\" \"pedestal\" \"model\" \"*1\" \"angles\" \"0 0 0\"");
+    const auto item=Entity("prop_dynamic_override","160 0 0","\"targetname\" \"reward\" \"parentname\" \"pedestal\" \"model\" \"models/props_junk/explosive_box001.mdl\"");
+    const auto gas=Entity("prop_dynamic_override","160 0 0","\"targetname\" \"reward\" \"parentname\" \"pedestal\" \"model\" \"models/props_junk/gascan001a.mdl\"");
+    const auto button=[](const char* command){
+        return Entity("func_button","0 0 0",std::string("\"spawnflags\" \"1025\" \"wait\" \"0\" \"glow\" \"reward\" \"OnPressed\" \"!activator\x1bRunScriptCode\x1b")+command+"\x1b" "0.01\x1b-1\"");
+    };
+    const auto display=[&](){return map.DisplayLabel({0,{0,0,-42},"*1"});};
+    const auto fireworks=button("self.GiveItem(WeaponNames.fireworks)");
+    Check(Increment(map,parent+item+fireworks)&&display()==33,"named fireworks dispenser matches beyond 96 units on its rotating pedestal");
+    Check(Increment(map,parent+gas+button("self.GiveItem(WeaponNames.gas)"))&&display()==32,"named GasCan dispenser uses the same live entity identity");
+    Check(Increment(map,parent+gas+button("self.GiveItemWithSkin(WeaponNames.gas,3)"))&&display()==32,"stock skinned GasCan dispenser");
+    Check(Increment(map,parent+gas+fireworks)&&!display(),"wrong dispenser output does not classify a prop");
+    Check(Increment(map,parent+item+item+fireworks)&&!display(),"ambiguous duplicate remains unknown");
+}
 static void SidearmAndFireworksLabels(){
     Check(map_supply::Label("weapon_pistol_spawn")==22&&map_supply::Label("weapon_pistol_magnum_spawn")==23,"BSP names map pistol and magnum");
     Check(map_supply::Label("weapon_fireworkcrate_spawn")==33&&map_supply::Label("weapon_gascan_spawn")==32,"BSP names map fireworks and gas cans");
     Check(items::WeaponLabel(1)==items::Label::Pistol&&items::WeaponLabel(32)==items::Label::Magnum&&items::WeaponLabel(29)==items::Label::Fireworks,"weapon IDs map sidearms and fireworks");
     Check(items::ClassLabel("CFireworkCrate")==items::Label::Fireworks&&!items::PhysicsClass("CFireworkCrate"),"networked fireworks use the weapon class path");
 }
-int main(){SupplyFlags();Parents();Laser();DroppedLaserSpawner();MalformedAndLimits();Buttons();SidearmAndFireworksLabels();std::printf("%d algorithm checks, %d failures\n",checks,failures);return failures?1:0;}
+int main(){SupplyFlags();Parents();Laser();DroppedLaserSpawner();MalformedAndLimits();Buttons();UtilityDispensers();SidearmAndFireworksLabels();std::printf("%d algorithm checks, %d failures\n",checks,failures);return failures?1:0;}

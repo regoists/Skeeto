@@ -72,10 +72,47 @@ int main() {
 }
 """
 
+HUD_BOUNDARIES = r'''
+static constexpr int kTeamHudMax = 4;
+static unsigned now = 100;
+static int liveHuman = 14;
+static int SkeetoIdleHumanUserIdForBot(int) { return liveHuman; }
+static void* TabPrFindResource() { static int resource; return &resource; }
+#define GetTickCount() now
+'''
+
+HUD_CASES = r'''
+int main() {
+    auto& link = g_teamHudIdleLinks[0];
+    link.botUserId = 11;
+    link.playerUserId = 14;
+    link.born = now;
+    const auto display = [&]() { return TeamHudIdleNameForBot(5, 11); };
+    assert(display() && !wcscmp(display(), L"Idle player"));
+    resourceConnected = false; // old PlayerInfo and bot userid both still present
+    assert(!display());
+    resourceConnected = true;
+    assert(display()); // replicated idle owner has genuinely returned
+    ownerExists = false;
+    assert(!display()); // old cached name must not outlive the player's identity
+    ownerExists = true;
+    owner.userid = 21;
+    assert(!display()); // recycled client slot
+    owner.userid = 14;
+    resourceAvailable = false;
+    assert(display()); // same fallback as TAB when resource is unavailable
+}
+'''
+
 if __name__ == "__main__":
     board = (ROOT / "src/skeeto/core/tab/skeeto_tab_board.cpp").read_text(encoding="utf-8")
     functions = block(board, r"^static void TabBoardName\(") + "\n"
     functions += block(board, r"^static int TabBoardSurvivorName\(") + "\n"
     with tempfile.TemporaryDirectory(prefix="skeeto-tab-idle-") as temp:
         compile_run(BOUNDARIES + functions + CASES, Path(temp))
-    print("PASS TAB idle name on disconnect, slot reuse, and active idle")
+    hud = (ROOT / "src/skeeto/core/hud/team/skeeto_team_hud.cpp").read_text(encoding="utf-8")
+    structs = hud[hud.index("struct TeamHudIdleLink {"):hud.index("int g_selfHudX")]
+    hud_functions = structs + "\n" + block(hud, r"^const wchar_t\* TeamHudIdleNameForBot\(int ent, int userid\) \{")
+    with tempfile.TemporaryDirectory(prefix="skeeto-world-idle-") as temp:
+        compile_run(BOUNDARIES + HUD_BOUNDARIES + hud_functions + HUD_CASES, Path(temp))
+    print("PASS TAB and world HUD idle names on disconnect, slot reuse, and active idle")

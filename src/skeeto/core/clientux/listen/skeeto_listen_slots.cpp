@@ -35,6 +35,7 @@ bool g_ownedCapacity = false;
 bool g_directWorld = false;
 bool g_attempted = false;
 bool g_reportedRulesMismatch = false;
+bool g_reportedGameUiMismatch = false;
 
 template <typename T>
 T& Field(void* object, size_t offset) {
@@ -56,6 +57,33 @@ bool ReplaceBytes(void* dst, const void* next, size_t count, bool code) {
     DWORD ignored = 0;
     VirtualProtect(dst, count, old, &ignored);
     return true;
+}
+
+void SkipInvalidGameUiWarning() {
+    auto* base = reinterpret_cast<uint8_t*>(GetModuleHandleW(L"server.dll"));
+    if (!base) return;
+    auto* warning = base + kGameUiWarningStart;
+    const auto* cleanup = base + kGameUiCleanupStart;
+    // Scope is the warning-only branch entered with no bound player. It
+    // dereferences a possibly null activator before printing, then falls into
+    // the same native SetNextThink and epilogue used for a valid player.
+    constexpr uint8_t kWarning[] = {0x8b,0x55,0x08,0x8b,0x82,0x40,0x01,0,0,0x8b,0xc8,0x85,0xc0};
+    constexpr uint8_t kCleanup[] = {0x6a,0x00,0x51,0x8b,0xcf,0xd9,0x1c,0x24,0xe8,0x34,0x47,0xf8,0xff};
+    if (skmem::ReadableRange(warning - 2, kGameUiCleanupStart - kGameUiWarningStart + 21)
+        && warning[-2] == 0xeb && warning[-1] == kGameUiWarningSkip[1] + 2
+        && !std::memcmp(cleanup + 6, kCleanup, sizeof(kCleanup))
+        && !std::memcmp(warning + 2, kWarning + 2, sizeof(kWarning) - 2)) {
+        if (!std::memcmp(warning, kGameUiWarningSkip, sizeof(kGameUiWarningSkip))) return;
+        if (!std::memcmp(warning, kWarning, 2)
+            && ReplaceBytes(warning, kGameUiWarningSkip, sizeof(kGameUiWarningSkip), true)) {
+            Log("listen slots: invalid GameUI deactivation now rejoins native cleanup");
+            return;
+        }
+    }
+    if (!g_reportedGameUiMismatch) {
+        g_reportedGameUiMismatch = true;
+        Log("listen slots: GameUI deactivation unchanged (unsupported server or another hook)");
+    }
 }
 
 int __fastcall HumanLimitHook(void* rules, void*) {
@@ -91,30 +119,27 @@ bool __fastcall SpawnNewGame(void* server, unsigned char background, char* map, 
     g_directWorld = false;
     auto& capacity = Field<int>(server, kCapacity);
     const bool wanted = g_optLocalSlots31 && SkeetoFeaturesOn() && !FindCvarVar("sv_setmax");
-    const bool direct = wanted && !background && IsDirect(server);
-    const int requested = PlanCapacity(wanted, background != 0, direct, capacity, g_ownedCapacity);
-    if (requested == kExpandedCapacity && (capacity != requested || g_ownedCapacity)) {
-        if (InstallHumanLimit()) {
-            // At Host_NewGame's SpawnServer call: before server globals/edicts
-            // use MaxClients; this does not run on a chapter transition.
-            capacity = requested;
-            g_ownedCapacity = true;
-            g_directWorld = true;
-        } else {
-            if (g_ownedCapacity && capacity == kExpandedCapacity)
-                capacity = kStockCapacity;
-            g_ownedCapacity = false;
-            if (!g_reportedRulesMismatch) {
-                Log("listen slots: unsupported server rules or another slot hook");
-                g_reportedRulesMismatch = true;
-            }
+    const int requested = PlanCapacity(wanted, background != 0, capacity, g_ownedCapacity);
+    const bool useExpandedCapacity = wanted && !background && requested == kExpandedCapacity
+        && (capacity != requested || g_ownedCapacity);
+    if (capacity != requested)
+        capacity = requested;
+    g_ownedCapacity = useExpandedCapacity;
+
+    // The engine allocates AI clients regardless of lobby reservation.
+    // Preserve existing direct-connect admission without widening lobby admission.
+    if (useExpandedCapacity) SkipInvalidGameUiWarning();
+    if (useExpandedCapacity && IsDirect(server)) {
+        g_directWorld = InstallHumanLimit();
+        if (!g_directWorld && !g_reportedRulesMismatch) {
+            Log("listen slots: direct human limit unchanged (unsupported rules or another hook)");
+            g_reportedRulesMismatch = true;
         }
-    } else {
-        if (capacity != requested) capacity = requested;
-        g_ownedCapacity = false;
     }
     const bool ok = g_spawn(server, map, startSpot);
     if (!ok) g_directWorld = false;
+    else if (useExpandedCapacity)
+        Log("listen slots: local client capacity=%d (AI and humans share this pool)", capacity);
     return ok;
 }
 

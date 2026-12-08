@@ -88,15 +88,15 @@ class SupplyRadarIntegration(unittest.TestCase):
         self.assertIn("RadarMenuItemEnabled(label)", begin)
         self.assertIn("skeeto_nav::RadarBeginEdit", poll)
 
-    def test_input_and_cancel_paths(self):
+    def test_input_and_exit_paths(self):
         adjust = block(MENU_INPUT, r"^static void MenuAdjustCurrentPage\(")
         menu_key = block(RADAR_MENU, r"^bool SupplyRadarMenuKey\(")
         poll = block(MENU_INPUT, r"^void MenuPollPaintKeys\(")
         self.assertIn("RadarMenuAdjust(dir)", adjust)
         self.assertIn("RadarMenuAdjust(+1)", menu_key)
         self.assertIn("skeeto_nav::RadarEditKey", poll)
-        self.assertIn("skeeto_nav::RadarEndEdit(true)", poll)
-        self.assertIn("skeeto_nav::RadarEndEdit(false)", MENU_INPUT)
+        self.assertIn("if (confirmEdge || cancelEdge) skeeto_nav::RadarEndEdit();", poll)
+        self.assertNotRegex(poll, r"RadarEndEdit\((?:true|false)\)")
 
     def test_menu_edit_is_deferred_until_next_paint(self):
         begin = block(RADAR_MENU, r"^void RadarMenuBeginEdit\(")

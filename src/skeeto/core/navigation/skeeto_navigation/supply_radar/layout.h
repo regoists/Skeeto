@@ -3,13 +3,13 @@
 
 // Per-item card placement with keyboard and optional mouse editing. Placement
 // follows SupplyRadar 1.3.6 (coordinates relative to the nominal cell). Edits
-// stay in memory until Enter commits or Esc cancels; matching edges/centres of
+// are applied live; matching edges/centres of
 // other enabled cards snap within 4 px (Ctrl disables).
 namespace layout {
 struct Item {int custom=0,x=0,y=0,scale=100;};
 struct Box {int x=0,y=0,w=0,h=0;};
 constexpr unsigned Count=options::LabelCount;
-static Item items[Count],backup[Count];
+static Item items[Count];
 // boxes: painted cell; automaticBoxes: nominal cell used as the coordinate base;
 // panelBoxes: stable card plates used only for snapping while editing.
 static Box boxes[Count],automaticBoxes[Count],visualBoxes[Count],panelBoxes[Count];
@@ -37,13 +37,11 @@ inline void Begin(unsigned id=0){
     if(!options::EnabledId(selected))Select(Next(0,false));
     if(!options::EnabledId(selected))return;
     if(!active){
-        for(unsigned i=0;i<Count;++i)backup[i]=items[i];
         ResetCursor();ClearPointer();for(auto& panel:panelBoxes)panel={};
     }
     active=true;
 }
-inline void End(bool commit=true){
-    if(!commit)for(unsigned i=0;i<Count;++i)items[i]=backup[i];
+inline void End(){
     active=false;ResetCursor();ClearPointer();
 }
 inline Box Sized(Box b,int scale){float factor=float(scale)/100.f;b.w=Limit(int(float(b.w)*factor+.5f),16,width-8);b.h=Limit(int(float(b.h)*factor+.5f),8,height-8);return b;}
@@ -107,8 +105,9 @@ inline void Pointer(int x,int y,unsigned message,bool freeMove=false){
     if(!active)return;
     if(pointerDrag&&(dragWidth!=width||dragHeight!=height||!options::EnabledId(pointerDrag)))ClearPointer();
     if(message==0x201||message==0x203){
-        ClearPointer();pointerDrag=pointerHover=Hit(x,y);if(!pointerDrag)return;
-        Select(pointerDrag);grabX=x-boxes[selected].x;grabY=y-boxes[selected].y;
+        ClearPointer();const unsigned hit=Hit(x,y);if(!hit)return;
+        Select(hit);pointerDrag=pointerHover=hit;
+        grabX=x-boxes[selected].x;grabY=y-boxes[selected].y;
         dragWidth=width;dragHeight=height;lastDragX=x;lastDragY=y;dragFree=freeMove;dragStarted=false;return;
     }
     if(pointerDrag){
@@ -124,12 +123,11 @@ inline void Pointer(int x,int y,unsigned message,bool freeMove=false){
     if(message==0x202)ClearPointer();
     pointerHover=pointerDrag?pointerDrag:Hit(x,y);
 }
-// Return 1: handled, 2: commit, 3: cancel, 4: draft changed (items[] only).
+// Return 1: handled, 2: exit, 4: item changed.
 inline int Key(unsigned key,bool shift,bool freeMove=false){
     if(!active)return 0;
-    if(!options::EnabledId(selected)){Select(Next(0,false));if(!options::EnabledId(selected)){End(false);return 3;}}
-    if(key==13)return 2;
-    if(key==27)return 3;
+    if(!options::EnabledId(selected)){Select(Next(0,false));if(!options::EnabledId(selected))return 2;}
+    if(key==13||key==27)return 2;
     if(key==9||(key>=37&&key<=40)||key==187||key==107||key==189||key==109||key=='R')ClearPointer();
     if(key=='R'){Item old=items[selected];items[selected]={};ResetCursor();panelBoxes[selected]={};return old.custom||old.x||old.y||old.scale!=100?4:1;}
     auto& item=items[selected];Box b=boxes[selected];if(!b.w||!b.h)return 1;
