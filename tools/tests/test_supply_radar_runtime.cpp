@@ -34,7 +34,7 @@ static void DefaultsAndIsolation(){
     publishedCount=1;phase=1;live=true;
     skeeto_nav::RadarSet(0,-1); // normalized to 0: must clean up exactly like an explicit off
     Check(!skeeto_nav::RadarEnabled()&&!live&&!phase&&!publishedCount&&!mapPending,"normalized close clears the display, scan and pending start");
-    Check(!skeeto_nav::RadarItemSupported(10)&&skeeto_nav::RadarItemSupported(32)&&skeeto_nav::RadarItemSupported(34),"supported labels include the new world supplies");
+    Check(!skeeto_nav::RadarItemSupported(10)&&skeeto_nav::RadarItemSupported(22)&&skeeto_nav::RadarItemSupported(23)&&skeeto_nav::RadarItemSupported(32)&&skeeto_nav::RadarItemSupported(34)&&!skeeto_nav::RadarItemSupported(30),"supported labels include pistols and world supplies");
     Check(std::wcslen(skeeto_nav::RadarItemName(34))>0&&std::wcslen(skeeto_nav::RadarItemName(1))>0,"every label has a name");
     Check(!ScanSetting(options::Opacity)&&!ScanSetting(options::Direction)&&!ScanSetting(options::LayoutBase)&&ScanSetting(options::Range)&&ScanSetting(options::ItemBase+3)&&ScanSetting(options::MapMetadata),"only entity-selection settings reset the scan");
 }
@@ -100,28 +100,35 @@ static void LiveEditing(){
     ApplyEditKey(VK_RIGHT);
     Check(layout::items[1].custom==1&&layout::boxes[1].x==105,"arrow key snaps the plate edge to the peer within tolerance");
     Check(layout::GuideVisible(layout::guideX,true),"a snapped axis leaves an alignment guide");
-    Check(options::values[options::LayoutBase+4]==1&&options::values[options::LayoutBase+5]==layout::items[1].x&&settingsChanged,"every applied key writes the setting at once and requests a save");
-    int stored=options::values[options::LayoutBase+5];
-    settingsChanged=false;ApplyEditKey(VK_OEM_PLUS);
-    Check(layout::items[1].scale==105&&options::values[options::LayoutBase+7]==105&&settingsChanged,"resize applies live too");
-    Check(layout::items[1].x!=0&&options::values[options::LayoutBase+5]==layout::items[1].x&&stored>0,"position survives a resize");
+    Check(options::values[options::LayoutBase+4]==0&&!settingsChanged,"draft moves stay out of settings until Enter");
+    int draftX=layout::items[1].x;
+    ApplyEditKey(VK_OEM_PLUS);
+    Check(layout::items[1].scale==105&&options::values[options::LayoutBase+7]==100&&!settingsChanged,"resize stays in the draft too");
+    Check(layout::items[1].custom==1&&layout::items[1].x>0&&draftX>0,"position survives a resize");
     // Ctrl (free move) bypasses snapping: one pixel only.
-    SetBoxes(1,{100,100,100,40},{104,104,92,16});layout::items[1]={};layout::ResetCursor();
+    SetBoxes(1,{100,100,100,40},{104,104,92,16});layout::items[1]={1,draftX,0,105};layout::ResetCursor();
     layout::Key(VK_RIGHT,false,true);
     Check(layout::boxes[1].x==101,"free move ignores alignment");
-    // Enter/Esc only leave editing; nothing is rolled back.
-    int before=options::values[options::LayoutBase+5];
+    // Enter commits the draft; Esc restores the backup.
+    int commitX=layout::items[1].x;
     ApplyEditKey(VK_RETURN);
-    Check(!layout::active&&options::values[options::LayoutBase+5]==before,"Enter leaves edit mode without reverting");
-    layout::Begin(1);ApplyEditKey(VK_ESCAPE);
-    Check(!layout::active&&options::values[options::LayoutBase+5]==before,"Esc leaves edit mode without reverting");
-    // Reset key restores the item and writes defaults.
+    Check(!layout::active&&options::values[options::LayoutBase+4]==1&&options::values[options::LayoutBase+5]==commitX,"Enter commits the draft layout");
+    Check(options::values[options::LayoutBase+7]==105&&settingsChanged,"commit requests a settings save");
+    settingsChanged=false;
+    int before=options::values[options::LayoutBase+5];
+    layout::Begin(1);SetBoxes(1,{100,100,100,40},{104,104,92,16});SetBoxes(2,{300,300,100,40},{109,300,92,16});
+    ApplyEditKey(VK_RIGHT);ApplyEditKey(VK_ESCAPE);
+    Check(!layout::active&&options::values[options::LayoutBase+5]==before&&layout::items[1].x==before,"Esc cancels and restores the prior layout");
+    // Reset key clears the draft item; commit writes the defaults.
     layout::Begin(1);ApplyEditKey('R');
-    Check(layout::items[1].custom==0&&options::values[options::LayoutBase+4]==0&&options::values[options::LayoutBase+7]==100,"R resets the item and its stored fields");
-    EndEdit();
+    Check(layout::items[1].custom==0&&options::values[options::LayoutBase+4]==1,"R resets the draft without writing yet");
+    EndEdit(true);
+    Check(options::values[options::LayoutBase+4]==0&&options::values[options::LayoutBase+7]==100,"commit after R writes the defaults");
     Check(skeeto_nav::ConsumeSettingsChanged()&&!skeeto_nav::ConsumeSettingsChanged(),"save notification is consumed once");
-    layout::Begin(1);ClearMap();
+    layout::Begin(1);editCursorShown=true;ClearMap();
     Check(!layout::active&&!live,"map cleanup cancels editing");
+    Tick(GetTickCount());
+    Check(!editCursorShown,"map cleanup also releases the edit cursor");
     skeeto_nav::RadarResetDefaults();
 }
 static void MenuDrivenEditStart(){

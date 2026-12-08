@@ -21,7 +21,7 @@ bool RadarMenuAdjust(int direction) {
 		if (RadarMenuSettingIndex(g_menuPage, g_menuSub, row) == g_radarMenuSel) selected = true;
 	if (!selected || g_radarMenuSel < 0) return false;
 	const int index = g_radarMenuSel, value = skeeto_nav::RadarGet(index);
-	const int step = index == 1 || index == 3 || index == 4 ? 5 : 1;
+	const int step = index == 1 || index == 3 || index == 4 || index == 15 ? 5 : 1;
 	const int maximum = skeeto_nav::RadarMaximum(index);
 	skeeto_nav::RadarSet(index, maximum == 1 ? !value
 		: index == 9 ? (value + direction + maximum + 1) % (maximum + 1)
@@ -57,9 +57,8 @@ bool SupplyRadarMenuKey(int digit) {
 			g_menuSub = 1;
 			g_menuPagePrev = 0;
 		} else {
-			const bool fromItems = g_menuPage == kMenuPageSupplyRadarItems;
 			g_menuPage = kMenuPageSupplyRadar;
-			g_menuSub = fromItems ? 0 : 1;
+			g_menuSub = 0; // filter and layout both open from the radar page
 			g_menuPagePrev = kMenuPageSupplyRadar;
 		}
 		g_radarMenuSel = RadarMenuSettingIndex(g_menuPage, g_menuSub, 0);

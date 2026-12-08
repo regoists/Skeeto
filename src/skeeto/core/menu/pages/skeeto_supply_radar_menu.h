@@ -14,12 +14,12 @@
 static const UiTextEntry kRadarUiLabels[] = {
 	{UiId::RadarLabel0, L"物资雷达"}, {UiId::RadarLabel1, L"探测范围（米）"},
 	{UiId::RadarLabel2, L"显示数量"}, {UiId::RadarLabel3, L"整体大小（%）"},
-	{UiId::RadarLabel4, L"图标透明度（%）"}, {UiId::RadarLabel5, L"显示方向箭头"},
+	{UiId::RadarLabel4, L"整体透明度（%）"}, {UiId::RadarLabel5, L"显示方向箭头"},
 	{UiId::RadarLabel6, L"显示高度差"}, {UiId::RadarLabel7, L"旁观时显示"},
 	{UiId::RadarLabel8, L"兼容特殊地图物资"}, {UiId::RadarLabel9, L"数字字体（0原版 1爱心 2猫耳）"},
 	{UiId::RadarLabel10, L"武器行数上限"}, {UiId::RadarLabel11, L"武器列数"},
 	{UiId::RadarLabel12, L"医疗分类"}, {UiId::RadarLabel13, L"投掷分类"},
-	{UiId::RadarLabel14, L"武器分类"}
+	{UiId::RadarLabel14, L"武器分类"}, {UiId::RadarLabel15, L"图标透明度（%）"}
 };
 static_assert(sizeof(kRadarUiLabels) / sizeof(kRadarUiLabels[0]) == skeeto_nav::kRadarItemBase, "radar label table");
 extern int g_radarMenuSel;
@@ -64,14 +64,16 @@ struct RadarMainMenuItem {
 	int settingIndex;
 	RadarMenuAction action;
 };
+// Upstream-style 雷达 / 物品 / 界面 grouping, Skeeto numbered pages (max 9).
+// No glow page. "调整图标位置" sits next to the master switch.
 static constexpr RadarMainMenuItem kRadarMainMenuItems[] = {
-	{0, RadarMenuAction::None}, {1, RadarMenuAction::None}, {2, RadarMenuAction::None},
-	{3, RadarMenuAction::None}, {4, RadarMenuAction::None}, {5, RadarMenuAction::None},
-	{6, RadarMenuAction::None}, {7, RadarMenuAction::None}, {-1, RadarMenuAction::OpenItemFilter},
-	{8, RadarMenuAction::None}, {9, RadarMenuAction::None}, {10, RadarMenuAction::None},
-	{11, RadarMenuAction::None}, {12, RadarMenuAction::None}, {13, RadarMenuAction::None},
-	{14, RadarMenuAction::None}, {-1, RadarMenuAction::OpenLayout}, {-1, RadarMenuAction::ResetLayout},
-	{-1, RadarMenuAction::ResetAll}, {-1, RadarMenuAction::PrintStatus},
+	{0, RadarMenuAction::None}, {-1, RadarMenuAction::OpenLayout}, {1, RadarMenuAction::None},
+	{2, RadarMenuAction::None}, {6, RadarMenuAction::None}, {5, RadarMenuAction::None},
+	{7, RadarMenuAction::None}, {8, RadarMenuAction::None}, {-1, RadarMenuAction::OpenItemFilter},
+	{3, RadarMenuAction::None}, {4, RadarMenuAction::None}, {15, RadarMenuAction::None},
+	{9, RadarMenuAction::None}, {10, RadarMenuAction::None}, {11, RadarMenuAction::None},
+	{12, RadarMenuAction::None}, {13, RadarMenuAction::None}, {14, RadarMenuAction::None},
+	{-1, RadarMenuAction::ResetLayout}, {-1, RadarMenuAction::ResetAll}, {-1, RadarMenuAction::PrintStatus},
 };
 static constexpr int RadarMainMenuItemCount() {
 	return static_cast<int>(sizeof(kRadarMainMenuItems) / sizeof(kRadarMainMenuItems[0]));
@@ -80,22 +82,15 @@ static constexpr int RadarMainMenuPageCount() {
 	return MenuPageCountForItems(RadarMainMenuItemCount());
 }
 static constexpr bool RadarMainMenuItemsValid() {
-	if (RadarMainMenuItemCount() != 20
+	if (RadarMainMenuItemCount() != 21
 		|| RadarMainMenuPageCount() != 3
+		|| kRadarMainMenuItems[0].settingIndex != 0
+		|| kRadarMainMenuItems[1].action != RadarMenuAction::OpenLayout
 		|| kRadarMainMenuItems[8].action != RadarMenuAction::OpenItemFilter
-		|| kRadarMainMenuItems[8].settingIndex != -1
-		|| kRadarMainMenuItems[16].action != RadarMenuAction::OpenLayout
-		|| kRadarMainMenuItems[16].settingIndex != -1
-		|| kRadarMainMenuItems[17].action != RadarMenuAction::ResetLayout
-		|| kRadarMainMenuItems[17].settingIndex != -1
-		|| kRadarMainMenuItems[18].action != RadarMenuAction::ResetAll
-		|| kRadarMainMenuItems[18].settingIndex != -1
-		|| kRadarMainMenuItems[19].action != RadarMenuAction::PrintStatus
-		|| kRadarMainMenuItems[19].settingIndex != -1) return false;
-	for (int i = 0; i < 8; ++i)
-		if (kRadarMainMenuItems[i].settingIndex != i || kRadarMainMenuItems[i].action != RadarMenuAction::None) return false;
-	for (int i = 0; i < 7; ++i)
-		if (kRadarMainMenuItems[i + 9].settingIndex != i + 8 || kRadarMainMenuItems[i + 9].action != RadarMenuAction::None) return false;
+		|| kRadarMainMenuItems[11].settingIndex != 15
+		|| kRadarMainMenuItems[18].action != RadarMenuAction::ResetLayout
+		|| kRadarMainMenuItems[19].action != RadarMenuAction::ResetAll
+		|| kRadarMainMenuItems[20].action != RadarMenuAction::PrintStatus) return false;
 	return true;
 }
 static_assert(RadarMainMenuItemsValid(), "radar main menu order and actions must stay aligned");
@@ -138,8 +133,10 @@ void SupplyRadarMenuPaint(Line line, Rule rule, Footer footerNav, PageNav pageNa
 	wchar_t buf[192]{};
 	const int rh = MenuDesignLineH() + 6;
 const int pages = MenuPageSubCount(g_menuPage);
-const wchar_t* title = g_menuPage == kMenuPageSupplyRadarItems ? UiText(UiId::RadarItemsTitle,L"物资雷达 - 单品筛选")
+const wchar_t* title = g_menuPage == kMenuPageSupplyRadarItems ? UiText(UiId::RadarItemsTitle,L"物资雷达 - 物品")
 	: g_menuPage == kMenuPageSupplyRadarLayout ? UiText(UiId::RadarLayoutTitle,L"物资雷达 - 位置调节")
+	: g_menuPage == kMenuPageSupplyRadar && g_menuSub == 0 ? UiText(UiId::RadarTitle,L"物资雷达 - 雷达")
+	: g_menuPage == kMenuPageSupplyRadar && g_menuSub == 1 ? UiText(UiId::RadarUiTitle,L"物资雷达 - 界面")
 	: UiText(UiId::RadarTitle,L"物资雷达");
 swprintf_s(buf, 192, L"%s (%d/%d)", title, g_menuSub + 1, pages);
 line(10, cTitle, buf); rule();
@@ -170,23 +167,23 @@ if (g_menuPage == kMenuPageSupplyRadar && g_menuSub == 0)
 				: UiText(UiId::RadarUnsupportedRow,L"[%d] %s [不支持]"), row + 1, skeeto_nav::RadarItemName((unsigned)label));
 			line(y, g_menuPage == kMenuPageSupplyRadarLayout && g_optSupplyRadar ? cText : cMuted, buf);
 		} else if (mainItem) {
-			const wchar_t* label = UiText(UiId::RadarFilterEntry, L"[9] 物品筛选 【进入设置】");
+			const wchar_t* label = UiText(UiId::RadarFilterEntry, L"[9] 物品 【进入设置】");
 			COLORREF labelColor = cText;
 			switch (mainItem->action) {
 			case RadarMenuAction::OpenItemFilter:
 				break;
 			case RadarMenuAction::OpenLayout:
-				label = UiText(UiId::RadarLayoutEntry, L"[8] 逐物品位置调节 【进入设置】");
+				label = UiText(UiId::RadarLayoutEntry, L"[2] 调整图标位置 【进入设置】");
 				labelColor = g_optSupplyRadar ? cText : cMuted;
 				break;
 			case RadarMenuAction::ResetLayout:
-				label = UiText(UiId::RadarResetLayout, L"[9] 恢复默认布局");
+				label = UiText(UiId::RadarResetLayout, L"[1] 恢复默认布局");
 				break;
 			case RadarMenuAction::ResetAll:
-				label = UiText(UiId::RadarResetSettings, L"[1] 恢复全部默认设置（关闭雷达）");
+				label = UiText(UiId::RadarResetSettings, L"[2] 恢复全部默认设置（关闭雷达）");
 				break;
 			case RadarMenuAction::PrintStatus:
-				label = UiText(UiId::RadarStatusAction, L"[2] 输出状态到控制台");
+				label = UiText(UiId::RadarStatusAction, L"[3] 输出状态到控制台");
 				break;
 		case RadarMenuAction::None:
 				break;

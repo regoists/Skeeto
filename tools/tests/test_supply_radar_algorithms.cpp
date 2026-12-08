@@ -94,4 +94,10 @@ static void Buttons(){
     std::string display=Entity("prop_dynamic","0 0 0","\"targetname\" \"reward\" \"model\" \"models/w_models/weapons/w_m60.mdl\"");
     Check(Increment(map,display)&&map.DisplayLabel({0,{0,0,0},nullptr})==0,"a display prop alone creates no supply hint");
 }
-int main(){SupplyFlags();Parents();Laser();DroppedLaserSpawner();MalformedAndLimits();Buttons();std::printf("%d algorithm checks, %d failures\n",checks,failures);return failures?1:0;}
+static void SidearmAndFireworksLabels(){
+    Check(map_supply::Label("weapon_pistol_spawn")==22&&map_supply::Label("weapon_pistol_magnum_spawn")==23,"BSP names map pistol and magnum");
+    Check(map_supply::Label("weapon_fireworkcrate_spawn")==33&&map_supply::Label("weapon_gascan_spawn")==32,"BSP names map fireworks and gas cans");
+    Check(items::WeaponLabel(1)==items::Label::Pistol&&items::WeaponLabel(32)==items::Label::Magnum&&items::WeaponLabel(29)==items::Label::Fireworks,"weapon IDs map sidearms and fireworks");
+    Check(items::ClassLabel("CFireworkCrate")==items::Label::Fireworks&&!items::PhysicsClass("CFireworkCrate"),"networked fireworks use the weapon class path");
+}
+int main(){SupplyFlags();Parents();Laser();DroppedLaserSpawner();MalformedAndLimits();Buttons();SidearmAndFireworksLabels();std::printf("%d algorithm checks, %d failures\n",checks,failures);return failures?1:0;}

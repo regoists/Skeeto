@@ -422,7 +422,7 @@ static void EditorFooter(int width,int height){
     WCHAR title[80];swprintf_s(title,UiText(UiId::RadarEditTitle,L"位置调节   %s   %d%%"),ItemName(layout::selected),layout::items[layout::selected].scale);
     UseFont(headingPixels,true);auto heading=MeasureText(title);
     while(heading.w>textWidth&&headingPixels>18){UseFont(--headingPixels,true);heading=MeasureText(title);}
-    const WCHAR* lines[]={UiText(UiId::RadarEditHint1,L"方向键微调并吸附  Shift加速  Ctrl不吸附  +/- 大小"),UiText(UiId::RadarEditHint2,L"即时生效并自动保存  回车/Esc退出  R复位  Tab下一个")};
+    const WCHAR* lines[]={UiText(UiId::RadarEditHint1,L"方向键/拖拽微调并吸附  Shift加速  Ctrl不吸附  +/- 大小"),UiText(UiId::RadarEditHint2,L"回车确认保存  Esc取消还原  R复位  Tab下一个")};
     int bodyHeight=0;
     for(;;){UseFont(bodyPixels,true);bool fits=true;bodyHeight=0;for(auto line:lines){auto size=MeasureText(line);if(size.w>textWidth)fits=false;if(size.h>bodyHeight)bodyHeight=size.h;}if(fits||bodyPixels<=14)break;--bodyPixels;}
     int lineHeight=bodyHeight+int(10*scale+.5f),panelHeight=2*pad+heading.h+gap+2*lineHeight;
@@ -473,7 +473,8 @@ static void DrawCards(){
     // A mode switch clears the engine's glyph mapping: GetFontTall (slot 66) then reads 0.
     if((lastScreenW&&(w!=lastScreenW||h!=lastScreenH))||(font&&VCall<int(__thiscall*)(void*,unsigned)>(surface,66)(surface,font)==0))ResetFonts();
     lastScreenW=w;lastScreenH=h;
-    float alpha=VCall<float(__thiscall*)(void*)>(surface,106)(surface);VCall<void(__thiscall*)(void*,float)>(surface,105)(surface,float(options::values[options::Opacity])/100.f);
+    const int iconAlpha=layout::active?255:(options::values[options::IconOpacity]*255+50)/100;
+    float alpha=VCall<float(__thiscall*)(void*)>(surface,106)(surface);VCall<void(__thiscall*)(void*,float)>(surface,105)(surface,layout::active?1.f:float(options::values[options::Opacity])/100.f);
     if(textureDirty){
         memset(textureWidths,0,sizeof textureWidths);memset(textureHeights,0,sizeof textureHeights);
         memset(externalWidths,0,sizeof externalWidths);memset(externalHeights,0,sizeof externalHeights);
@@ -558,7 +559,7 @@ static void DrawCards(){
         Icon(id+IconCount,card.x,card.y,card.w,card.h);
         // The icon keeps its size as text values change. A wider exceptional
         // string reallocates text lanes without re-uploading the icon.
-        Icon(id,card.x+(card.w-item.iconWidth)/2,card.y+(card.h-item.iconHeight)/2,item.iconWidth,item.iconHeight);
+        Icon(id,card.x+(card.w-item.iconWidth)/2,card.y+(card.h-item.iconHeight)/2,item.iconWidth,item.iconHeight,255,255,255,iconAlpha);
         int textX=card.x+words.drawCountWidth,textWidth=card.w-words.drawCountWidth-words.drawHeightWidth;
         DrawCenteredText({textX,card.y,textWidth,card.h},words.distance,classic_hud::DistanceRed,classic_hud::DistanceGreen,classic_hud::DistanceBlue,(id==1||id==3)?1:0,id==1?1:id==34?int(3.2f*item.unit+.5f):0);
         if(words.showCount)DrawCenteredText({card.x,card.y,words.drawCountWidth,card.h},words.quantity,classic_hud::SideRed,classic_hud::SideGreen,classic_hud::SideBlue);
@@ -578,7 +579,7 @@ static void Draw(){
     unsigned now=GetTickCount();
     if(layout::active){DrawCards();return;}
     if(!options::values[options::Enable]||!options::AnyEnabled())return;
-    if(!totalVisible||!options::values[options::Opacity]){ResetRenderPresentation();return;}
+    if(!totalVisible||!options::values[options::Opacity]||!options::values[options::IconOpacity]){ResetRenderPresentation();return;}
     if(!activeSource.object||now-activeSourceAt>120||Entity(activeSource.index)!=activeSource.object)return;
     camera_origin::Matrix view{};directionBasis.valid=false;
     bool needView=activeSource.roaming||options::values[options::Direction]!=0;bool haveView=needView&&camera_origin::ReadView(engine,view);
@@ -656,27 +657,49 @@ static void InvalidateFonts(){ResetFonts();textureDirty=true;}
 
 // ---- settings <-> layout ----------------------------------------------------------------------------------------------
 static void SyncLayoutFromSettings(){for(unsigned id=0;id<layout::Count;++id){auto& item=layout::items[id];int at=options::LayoutBase+int(id)*4;item={options::values[at],options::values[at+1],options::values[at+2],options::values[at+3]};}}
-static void EndEdit(){if(layout::active)layout::End();}
-// Edits are live: each applied key writes the selected item straight into the
-// settings array; the existing Paint settings pump debounces the disk write.
+static bool editCursorShown=false;
+static void CommitLayoutToSettings(){
+    for(unsigned id=0;id<layout::Count;++id){
+        const auto& item=layout::items[id];int at=options::LayoutBase+int(id)*4;
+        if(options::values[at]==item.custom&&options::values[at+1]==item.x&&options::values[at+2]==item.y&&options::values[at+3]==item.scale)continue;
+        options::values[at]=item.custom;options::values[at+1]=item.x;options::values[at+2]=item.y;options::values[at+3]=item.scale;
+        settingsChanged=true;
+    }
+}
+static void ReleaseEditCursor(){
+    if(!editCursorShown)return;
+    while(ShowCursor(FALSE)>=0){}
+    editCursorShown=false;
+}
+static void EndEdit(bool commit=true){
+    if(!layout::active){ReleaseEditCursor();return;}
+    if(commit)CommitLayoutToSettings();
+    layout::End(commit);
+    ReleaseEditCursor();
+}
+// Draft edits stay in layout::items until Enter commits or Esc cancels.
 static void ApplyEditKey(unsigned key){
     const int action=layout::Key(key,(GetAsyncKeyState(VK_SHIFT)&0x8000)!=0,(GetAsyncKeyState(VK_CONTROL)&0x8000)!=0);
-    if(action==2){EndEdit();return;}
-    if(action!=3)return;
-    const auto& item=layout::items[layout::selected];int at=options::LayoutBase+int(layout::selected)*4;
-    options::values[at]=item.custom;options::values[at+1]=item.x;options::values[at+2]=item.y;options::values[at+3]=item.scale;
-    settingsChanged=true;
+    if(action==2){EndEdit(true);return;}
+    if(action==3){EndEdit(false);return;}
 }
 static unsigned char editDown[256];static unsigned editRepeatAt;
+static bool editMouseDown=false;
 static void EditKey(unsigned key,bool down){
     if(key>=256)return;bool edge=down&&!editDown[key];editDown[key]=down?1:0;if(!layout::active||!edge)return;
     editRepeatAt=GetTickCount()+300; // hold-to-repeat starts after the first step
     if(key==VK_TAB){layout::Select(layout::Next(layout::selected,(GetAsyncKeyState(VK_SHIFT)&0x8000)!=0));return;}
     ApplyEditKey(key);
 }
+static void EditPointer(int x,int y,unsigned message,bool freeMove){
+    if(!layout::active)return;
+    layout::Pointer(x,y,message,freeMove);
+}
 static void BeginEdit(unsigned label){
     SyncLayoutFromSettings();layout::Begin(label);
     for(unsigned key=0;key<256;++key)editDown[key]=(GetAsyncKeyState(int(key))&0x8000)?1:0;editRepeatAt=GetTickCount()+300;
+    editMouseDown=(GetAsyncKeyState(VK_LBUTTON)&0x8000)!=0;
+    if(layout::active&&!editCursorShown){while(ShowCursor(TRUE)<0){}editCursorShown=true;}
 }
 // Settings that change which entities qualify or which source is followed (as upstream ScanSetting).
 // Pure presentation settings (count, scale, opacity, direction, height, font, grid, layout) do not rescan.
@@ -689,14 +712,29 @@ static bool ScanSetting(int index){
 // ---- Pump-side tick (game thread, every frame, work gated to 25 ms) ----------------------------------------------------
 static bool GameForeground(){DWORD pid=0;GetWindowThreadProcessId(GetForegroundWindow(),&pid);return pid==GetCurrentProcessId();}
 static void Tick(unsigned now){
+    // ClearMap / disable can end the layout without EndEdit; drop a leftover cursor.
+    if(editCursorShown&&!layout::active)ReleaseEditCursor();
     if(!options::values[options::Enable])return;
     if(mapPending)StartMapNamed(::mapName);
     if(layout::active){
-        // Edit keys are polled globally (GetAsyncKeyState), so only act while the game has focus and no UI is open.
-        if(GameTextInputVisible()||!GameForeground()){EndEdit();}
-        else if(int(now-editRepeatAt)>=0){
-            static const unsigned keys[]={VK_LEFT,VK_UP,VK_RIGHT,VK_DOWN,VK_OEM_PLUS,VK_OEM_MINUS,VK_ADD,VK_SUBTRACT};
-            editRepeatAt=now+50;for(unsigned key:keys)if(editDown[key])ApplyEditKey(key);
+        // Edit keys/mouse are polled globally, so only act while the game has focus and no UI is open.
+        if(GameTextInputVisible()||!GameForeground()){EndEdit(false);}
+        else{
+            HWND window=GetForegroundWindow();POINT cursor{};
+            if(window&&GetCursorPos(&cursor)&&ScreenToClient(window,&cursor)){
+                const bool down=(GetAsyncKeyState(VK_LBUTTON)&0x8000)!=0;
+                const bool freeMove=(GetAsyncKeyState(VK_CONTROL)&0x8000)!=0;
+                unsigned message=0;
+                if(down&&!editMouseDown)message=0x201;
+                else if(!down&&editMouseDown)message=0x202;
+                else if(down)message=0x200;
+                editMouseDown=down;
+                if(message)EditPointer(cursor.x,cursor.y,message,freeMove);
+            }
+            if(int(now-editRepeatAt)>=0){
+                static const unsigned keys[]={VK_LEFT,VK_UP,VK_RIGHT,VK_DOWN,VK_OEM_PLUS,VK_OEM_MINUS,VK_ADD,VK_SUBTRACT};
+                editRepeatAt=now+50;for(unsigned key:keys)if(editDown[key])ApplyEditKey(key);
+            }
         }
     }
     if(lastTick&&now-lastTick<25)return;lastTick=now;

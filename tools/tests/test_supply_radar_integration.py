@@ -95,9 +95,8 @@ class SupplyRadarIntegration(unittest.TestCase):
         self.assertIn("RadarMenuAdjust(dir)", adjust)
         self.assertIn("RadarMenuAdjust(+1)", menu_key)
         self.assertIn("skeeto_nav::RadarEditKey", poll)
-        self.assertIn("skeeto_nav::RadarEndEdit()", poll)
-        self.assertNotIn("skeeto_nav::RadarEndEdit(false)", MENU_INPUT)
-        self.assertNotIn("skeeto_nav::RadarEndEdit(true)", MENU_INPUT)
+        self.assertIn("skeeto_nav::RadarEndEdit(true)", poll)
+        self.assertIn("skeeto_nav::RadarEndEdit(false)", MENU_INPUT)
 
     def test_menu_edit_is_deferred_until_next_paint(self):
         begin = block(RADAR_MENU, r"^void RadarMenuBeginEdit\(")
@@ -194,7 +193,7 @@ namespace skeeto_nav {
 int settings[kRadarSettingCount];
 int radarBeginCalls=0;
 void RadarBeginEdit(unsigned) {++radarBeginCalls;}
-bool RadarItemSupported(unsigned label) { return label>=1&&label<kRadarLabelCount&&label!=10&&label!=22&&label!=23&&label!=30&&label!=31; }
+bool RadarItemSupported(unsigned label) { return label>=1&&label<kRadarLabelCount&&label!=10&&label!=30&&label!=31; }
 int RadarGet(int index) { return index>=0&&index<kRadarSettingCount ? settings[index] : 0; }
 void RadarSet(int index,int value) { settings[index]=value; }
 bool RadarEnabled() {return settings[0]!=0;}
@@ -208,7 +207,7 @@ int main() {
     using namespace skeeto_nav;
     for (int& setting : settings) setting = 1;
     static_assert(kRadarLayoutBase==kRadarItemBase+kRadarLabelCount,"layout block follows item block");
-    constexpr int total=kRadarLabelCount-1, supported=total-5;
+    constexpr int total=kRadarLabelCount-1, supported=total-3;
     assert(RadarMenuItemCount(false)==total);
     assert(RadarMenuItemCount(true)==supported);
     g_optSupplyRadar=true;g_menuVisible=true;RadarMenuBeginEdit(1);
@@ -230,18 +229,20 @@ int main() {
     assert(last==total);
     assert(RadarMenuItemLabel(supported/9,supported%9,true)==-1);
     assert(RadarMenuItemLabel(total/9,total%9,false)==-1);
-    for (int row=0;row<9;++row) {
-        assert(RadarMenuSettingIndex(kMenuPageSupplyRadar,0,row)==(row<8?row:-1));
-        assert(RadarMenuSettingIndex(kMenuPageSupplyRadar,1,row)==(row<7?8+row:-1));
-        assert(RadarMenuSettingIndex(kMenuPageSupplyRadar,2,row)==-1);
-    }
+    // Page 0: enable, layout action, range/count/height/direction/spectator/map, items action.
+    assert(RadarMenuSettingIndex(kMenuPageSupplyRadar,0,0)==0);
+    assert(RadarMenuSettingIndex(kMenuPageSupplyRadar,0,1)==-1);
+    assert(RadarMenuSettingIndex(kMenuPageSupplyRadar,0,2)==1);
+    assert(RadarMenuSettingIndex(kMenuPageSupplyRadar,1,0)==3);
+    assert(RadarMenuSettingIndex(kMenuPageSupplyRadar,1,2)==15);
+    assert(RadarMenuSettingIndex(kMenuPageSupplyRadar,2,0)==-1);
     assert(RadarMenuSettingIndex(kMenuPageSupplyRadarLayout,0,0)==-1);
     // Category switches (12 medical, 13 throwables, 14 weapons) gate their labels only.
     settings[12]=0; assert(RadarMenuItemCount(true)==supported-4);
     settings[13]=0; assert(RadarMenuItemCount(true)==supported-7);
-    settings[14]=0; assert(RadarMenuItemCount(true)==supported-24);
-    settings[kRadarItemBase+9]=0; assert(RadarMenuItemCount(true)==supported-25);
-    settings[kRadarItemBase+34]=0; assert(RadarMenuItemCount(true)==supported-26);
+    settings[14]=0; assert(RadarMenuItemCount(true)==supported-26);
+    settings[kRadarItemBase+9]=0; assert(RadarMenuItemCount(true)==supported-27);
+    settings[kRadarItemBase+34]=0; assert(RadarMenuItemCount(true)==supported-28);
     settings[kRadarItemBase+8]=0; settings[kRadarItemBase+32]=0; settings[kRadarItemBase+33]=0;
     for(int label=35;label<=total;++label)settings[kRadarItemBase+label]=0;
     assert(RadarMenuItemCount(true)==0);

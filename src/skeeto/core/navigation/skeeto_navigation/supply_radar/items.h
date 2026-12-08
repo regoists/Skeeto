@@ -61,6 +61,7 @@ static const WeaponDefinition weapons[]={
     {20,"CChainsaw",Label::Chainsaw},
     {28,"CColaBottles",Label::Cola},
     {27,"CGnome",Label::Gnome},
+    {29,"CFireworkCrate",Label::Fireworks},
     {31,"CItemUpgradePackExplosive",Label::ExplosiveAmmo},
     {30,"CItemUpgradePackIncendiary",Label::IncendiaryAmmo},
 };
@@ -91,10 +92,11 @@ inline Label PhysicsSupply(const char* model){
     return Label::None;
 }
 inline bool PhysicsClass(const char* name){
+    // CFireworkCrate is a named weapon entity (id 29). Physics props that share
+    // the explosive-box mesh still resolve through PhysicsSupply(model).
     return Same(name,"CPhysicsProp")||Same(name,"CPhysicsPropMultiplayer")||
            Same(name,"CPropPhysics")||Same(name,"CPropPhysicsMultiplayer")||
-           Same(name,"CGasCan")||Same(name,"CWeaponGascan")||
-           Same(name,"CFireworkCrate");
+           Same(name,"CGasCan")||Same(name,"CWeaponGascan");
 }
 inline bool LaserModel(const char* name){
     return ModelEquals(name,"models/w_models/weapons/w_laser_sights.mdl");

@@ -3,12 +3,12 @@
 // All calls are from Skeeto's existing game/Paint thread. No L4N runtime is used.
 namespace skeeto_nav {
 constexpr int kSettingCount = 53;
-// Supply radar option set: [0,15) general, [15,54) per-label enable,
-// [54,210) per-label layout (custom,x,y,scale). Mirrors supplyradar::options (static_assert in runtime).
+// Supply radar option set: [0,16) general (includes icon opacity), [16,55) per-label enable,
+// [55,211) per-label layout (custom,x,y,scale). Mirrors supplyradar::options (static_assert in runtime).
 constexpr int kRadarLabelCount = 39;
-constexpr int kRadarItemBase = 15;
-constexpr int kRadarLayoutBase = 54;
-constexpr int kRadarSettingCount = 210;
+constexpr int kRadarItemBase = 16;
+constexpr int kRadarLayoutBase = 55;
+constexpr int kRadarSettingCount = 211;
 bool RadarEnabled();
 int RadarGet(int index);
 const char* RadarKey(int index);
@@ -20,8 +20,9 @@ bool RadarItemSupported(unsigned label);
 const wchar_t* RadarItemName(unsigned label);
 void RadarBeginEdit(unsigned label);
 bool RadarEditing();
-void RadarEndEdit();
+void RadarEndEdit(bool commit = true);
 void RadarEditKey(unsigned key, bool down);
+void RadarEditPointer(int x, int y, unsigned message, bool freeMove);
 const wchar_t* RadarStatus();
 // One-line diagnostic (state, work/draw cost, counters) for the console command.
 unsigned RadarStats(char* out, unsigned capacity);

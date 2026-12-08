@@ -2512,6 +2512,8 @@
     RadarLabel12,
     RadarLabel13,
     RadarLabel14,
+    RadarLabel15,
+    RadarUiTitle,
     RadarAdjustRow,
     RadarFilterEntry,
     RadarLayoutEntry,

@@ -11,11 +11,13 @@ int main() {
           && options::LayoutBase == skeeto_nav::kRadarLayoutBase);
     CHECK(options::values[options::Enable] == 0); // the radar master switch defaults off
     CHECK(options::AnyEnabled());
-    CHECK(options::Supported(24) && options::Supported(25) && options::Supported(32) && options::Supported(33) && options::Supported(34) && options::Supported(35));
-    CHECK(!options::Supported(10) && !options::Supported(22) && !options::Supported(23) && !options::Supported(30) && !options::Supported(31));
+    CHECK(options::Supported(22) && options::Supported(23) && options::Supported(24) && options::Supported(25) && options::Supported(32) && options::Supported(33) && options::Supported(34) && options::Supported(35));
+    CHECK(!options::Supported(10) && !options::Supported(30) && !options::Supported(31));
     // Optional world supplies and special markers start disabled; safe-room doors start enabled.
     CHECK(!options::EnabledId(32) && !options::EnabledId(33) && options::EnabledId(34) && options::EnabledId(8) && options::EnabledId(9));
+    CHECK(options::EnabledId(22) && options::EnabledId(23));
     CHECK(options::values[options::Range] == 40 && options::values[options::Rows] == 8 && options::values[options::Columns] == 2);
+    CHECK(options::values[options::Opacity] == 100 && options::values[options::IconOpacity] == 100);
     options::Set(options::Range, 999); CHECK(options::values[options::Range] == 120);
     options::Set(options::Range, 1); CHECK(options::values[options::Range] == 5);
     options::Set(options::Medical, 0); CHECK(!options::EnabledId(1)); CHECK(options::EnabledId(5));

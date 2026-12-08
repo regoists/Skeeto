@@ -436,25 +436,25 @@ assert "SurvivorGlowMenuPageCount()" not in local_debug_paint
 # The remaining multi-page menus keep their page count and row routing tied to
 # the same ordered descriptors/ranges used by paint and input.
 radar_main_actions = re.findall(r"RadarMenuAction::(\w+)", radar_main_items)
-assert len(radar_main_actions) == 20, "radar main page must describe 8+1, 7+2, and 2 rows"
+assert len(radar_main_actions) == 21, "radar main page must describe 9, 9, and 3 rows"
 radar_main_rows = [
     (int(setting), action)
     for setting, action in re.findall(r"\{(-?\d+), RadarMenuAction::(\w+)\}", radar_main_items)
 ]
 assert radar_main_rows == (
-    [(i, "None") for i in range(8)]
-    + [(-1, "OpenItemFilter")]
-    + [(i, "None") for i in range(8, 15)]
-    + [(-1, "OpenLayout"), (-1, "ResetLayout"), (-1, "ResetAll"), (-1, "PrintStatus")]
+    [(0, "None"), (-1, "OpenLayout"), (1, "None"), (2, "None"), (6, "None"), (5, "None"), (7, "None"), (8, "None"), (-1, "OpenItemFilter")]
+    + [(3, "None"), (4, "None"), (15, "None"), (9, "None"), (10, "None"), (11, "None"), (12, "None"), (13, "None"), (14, "None")]
+    + [(-1, "ResetLayout"), (-1, "ResetAll"), (-1, "PrintStatus")]
 ), f"radar main-page ordering or action targets changed: {radar_main_rows}"
 assert "RadarMainMenuPageCount()" in sub_count_body
 assert "RadarMainMenuItemAt(g_menuSub, row)" in source("skeeto_supply_radar_menu.h")
 assert "RadarMainMenuItemAt(g_menuSub, digit - 1)" in source("skeeto_supply_radar_menu.cpp")
 radar_validator = function_body(source("skeeto_supply_radar_menu.h"), "static constexpr bool RadarMainMenuItemsValid()")
-for action_index in (8, 16, 17, 18, 19):
-    assert f"kRadarMainMenuItems[{action_index}].settingIndex != -1" in radar_validator, (
-        f"radar action row {action_index + 1} must keep the -1 setting sentinel"
-    )
+assert "kRadarMainMenuItems[1].action != RadarMenuAction::OpenLayout" in radar_validator
+assert "kRadarMainMenuItems[8].action != RadarMenuAction::OpenItemFilter" in radar_validator
+assert "kRadarMainMenuItems[11].settingIndex != 15" in radar_validator
+assert "kRadarMainMenuItems[18].action != RadarMenuAction::ResetLayout" in radar_validator
+assert "kRadarMainMenuItems[20].action != RadarMenuAction::PrintStatus" in radar_validator
 assert "MenuPageCountForItems(RadarMenuItemCount(false))" in sub_count_body
 assert "MenuPageCountForItems(RadarMenuItemCount(true))" in sub_count_body
 

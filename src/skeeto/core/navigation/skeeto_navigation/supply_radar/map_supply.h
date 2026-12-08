@@ -103,8 +103,10 @@ inline unsigned Label(const char* name){
         {"weapon_rifle_ak47_spawn",11},{"weapon_rifle_spawn",12},{"weapon_sniper_military_spawn",13},{"weapon_hunting_rifle_spawn",14},
         {"weapon_smg_silenced_spawn",15},{"weapon_smg_spawn",16},{"weapon_sniper_awp_spawn",17},{"weapon_sniper_scout_spawn",18},
         {"weapon_rifle_desert_spawn",19},{"weapon_grenade_launcher_spawn",20},{"weapon_rifle_m60_spawn",21},
+        {"weapon_pistol_spawn",22},{"weapon_pistol_magnum_spawn",23},
         {"weapon_pumpshotgun_spawn",24},{"weapon_shotgun_chrome_spawn",25},{"weapon_autoshotgun_spawn",26},{"weapon_shotgun_spas_spawn",27},
-        {"weapon_smg_mp5_spawn",28},{"weapon_rifle_sg552_spawn",29}};
+        {"weapon_smg_mp5_spawn",28},{"weapon_rifle_sg552_spawn",29},
+        {"weapon_gascan_spawn",32},{"weapon_fireworkcrate_spawn",33}};
     for(const auto& d:definitions)if(Equal(name,d.name))return d.label;return 0;
 }
 inline unsigned Label(const Entity& e){unsigned label=Label(e.classname);if(label)return label;

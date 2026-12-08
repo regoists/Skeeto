@@ -95,7 +95,7 @@ class DiscoveryCatalog(unittest.TestCase):
             "TabBoardRestoreTab": {(80, 0, 7)},
             "TabBoardBindTab": {(80, 0, 8)},
             "TabBoardBindVanillaTab": {(80, 0, 9)},
-            "RadarLabel4": {(116, 0, 5)},
+            "RadarLabel4": {(116, 1, 2)},
             "RadarFilterEntry": {(116, 0, 9)},
             "RadarItem1": {(117, 0, 1)},
             "OverlayProgressColor": {(100, 0, 4)},

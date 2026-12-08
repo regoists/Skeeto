@@ -497,7 +497,7 @@ void RadarSet(int index,int value){
         if(!RadarEnabled()){supplyradar::ClearMap();ReleaseArtworkIfUnused();supplyradar::mapPending=false;if(!Active())ResetSession();}
         else supplyradar::mapPending=true;
     }
-    else if(index>=supplyradar::options::LayoutBase){supplyradar::EndEdit();supplyradar::SyncLayoutFromSettings();}
+    else if(index>=supplyradar::options::LayoutBase){supplyradar::EndEdit(false);supplyradar::SyncLayoutFromSettings();}
     else if(supplyradar::ScanSetting(index))supplyradar::ResetDisplay();
 }
 void RadarResetDefaults(){RadarSet(0,0);supplyradar::options::Reset();supplyradar::SyncLayoutFromSettings();supplyradar::ResetDisplay();}
@@ -513,8 +513,9 @@ void RadarBeginEdit(unsigned label){ // one user request per menu click; the ref
     Log("Supply radar edit %s: label=%u",supplyradar::layout::active?"started":"not started",label);
 }
 bool RadarEditing(){return supplyradar::layout::active;}
-void RadarEndEdit(){supplyradar::EndEdit();}
+void RadarEndEdit(bool commit){supplyradar::EndEdit(commit);}
 void RadarEditKey(unsigned key,bool down){supplyradar::EditKey(key,down);}
+void RadarEditPointer(int x,int y,unsigned message,bool freeMove){supplyradar::EditPointer(x,y,message,freeMove);}
 const wchar_t* RadarStatus(){
     if(!RadarEnabled())return UiText(UiId::RadarStatusOff,L"已关闭");
     if(!supplyradar::configured)return UiText(UiId::RadarStatusWaiting,L"等待有效玩家");
