@@ -29,6 +29,15 @@ def main():
     assert engine_paths == set(package.PAYLOAD_FILES), 'Engine/package file lists differ'
     preview = ROOT/'packages/Skeeto-dev'
     package.validate_package_paths(preview)
+    # Sponsor material is distributed with the package, not installed by its engine.
+    sponsor_files = {
+        'Support Skeeto - 赞助 Skeeto.html',
+        'Skeeto/Sponsor/wechat.png',
+        'Skeeto/Sponsor/alipay.png',
+    }
+    assert sponsor_files.isdisjoint(engine_paths), 'Sponsor files must not become game files'
+    sponsor_page = (preview/'Support Skeeto - 赞助 Skeeto.html').read_text(encoding='utf-8')
+    assert set(re.findall(r'<img src="([^"]+)"', sponsor_page)) == {p for p in sponsor_files if p.endswith('.png')}
     manifest = json.loads((preview/package.MANIFEST).read_text(encoding='utf-8-sig'))
     by_path = {entry['relative'].replace('\\', '/'): entry for entry in manifest['files']}
     for relative in EXPECTED_SDK | {GUIDE}:
@@ -59,6 +68,7 @@ def main():
         package.PREVIEW = scratch/'sync-preview'
         try:
             package.sync_dev_package(preview)
+            assert all((package.PREVIEW/p).read_bytes() == (preview/p).read_bytes() for p in sponsor_files)
             readme = package.PREVIEW/'Skeeto/PluginSDK/README.md'
             header = package.PREVIEW/'Skeeto/PluginSDK/include/skeeto_plugin_api.h'
             readme.write_bytes(b'user-edited SDK prose\r\n')

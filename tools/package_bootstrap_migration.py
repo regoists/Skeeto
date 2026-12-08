@@ -6,7 +6,7 @@ from pathlib import Path
 import pefile
 from sync_skeeto_dev import (
     sync_dev_package, DIY_FILES, PLUGIN_SDK_FILES, PAYLOAD_FILES, validate_package_paths, file_role,
-    remove_retired_plugin_tree, SETUP_EXE, RETIRED_SETUP_BAT,
+    remove_retired_plugin_tree, SETUP_EXE, RETIRED_SETUP_BAT, PACKAGE_EXTRAS,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,6 +36,10 @@ def main():
         # Edited preview originals are authoritative; ordinary builds never
         # regenerate the user's guide, command reference or release history.
         shutil.copyfile(PREVIEW / name, OUT / name)
+    for name in PACKAGE_EXTRAS:
+        target = OUT / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(PREVIEW / name, target)
     for name in DIY_FILES:
         target = OUT / name
         target.parent.mkdir(parents=True, exist_ok=True)

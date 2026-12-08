@@ -3872,6 +3872,7 @@ SKEETO_UI(InteractScanColor, L"[4] Outline color [%s]")
 SKEETO_UI(SkeetoDeveloperEntry, L"[3] Skeeto developer")
 SKEETO_UI(SkeetoDeveloper, L"Skeeto developer")
 SKEETO_UI(SkeetoOpenSourceEntry, L"[4] Skeeto open source repo")
+SKEETO_UI(SkeetoSponsorEntry, L"[5] Support Skeeto")
 SKEETO_UI(SkeetoOpenSource, L"Skeeto open source repo")
 
 SKEETO_UI(NavAdjustAutoRow, L"[%d] %s [%s]")

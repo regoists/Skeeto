@@ -9,13 +9,14 @@
 #endif
 #include <Windows.h>
 
-enum class HelpDebugMenuAction : unsigned char { ToggleDebugLog, OpenDisclaimer, OpenDeveloperUrl, OpenOpenSourceUrl };
+enum class HelpDebugMenuAction : unsigned char { ToggleDebugLog, OpenDisclaimer, OpenDeveloperUrl, OpenOpenSourceUrl, OpenSponsorUrl };
 struct HelpDebugMenuItem { HelpDebugMenuAction action; };
 static constexpr HelpDebugMenuItem kHelpDebugMenuItems[] = {
 	{HelpDebugMenuAction::ToggleDebugLog}, {HelpDebugMenuAction::OpenDisclaimer},
 	{HelpDebugMenuAction::OpenDeveloperUrl}, {HelpDebugMenuAction::OpenOpenSourceUrl},
+	{HelpDebugMenuAction::OpenSponsorUrl},
 };
-static_assert(_countof(kHelpDebugMenuItems) == 4 && _countof(kHelpDebugMenuItems) <= kMenuItemsPerPage,
+static_assert(_countof(kHelpDebugMenuItems) == 5 && _countof(kHelpDebugMenuItems) <= kMenuItemsPerPage,
 	"help/debug settings must stay within one numbered page");
 
 
@@ -71,6 +72,9 @@ for (int i = 0; i < SinglePageMenuItemCount(kHelpDebugMenuItems); ++i) {
 		break;
 	case HelpDebugMenuAction::OpenOpenSourceUrl:
 		wcsncpy_s(buf, _countof(buf), UiText(UiId::SkeetoOpenSourceEntry, L"[4] skeeto开源仓库"), _TRUNCATE);
+		break;
+	case HelpDebugMenuAction::OpenSponsorUrl:
+		wcsncpy_s(buf, _countof(buf), UiText(UiId::SkeetoSponsorEntry, L"[5] 赞助 Skeeto"), _TRUNCATE);
 		break;
 	default:
 		buf[0] = L'\0';

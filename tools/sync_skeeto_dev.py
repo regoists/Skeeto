@@ -30,6 +30,12 @@ PLUGIN_SDK_FILES = (
     "Skeeto/PluginSDK/examples/HelloMenu/plugin.cpp",
     "Skeeto/PluginSDK/examples/HelloMenu/build.bat",
 )
+# Distributed with the archive, but excluded from the game/maintenance manifest.
+PACKAGE_EXTRAS = (
+    "Support Skeeto - 赞助 Skeeto.html",
+    "Skeeto/Sponsor/wechat.png",
+    "Skeeto/Sponsor/alipay.png",
+)
 PAYLOAD_FILES = (
     "skeeto.dll", "bin/wininet.dll", "VERSION.txt", "SKEETO_WORKSHOP.txt",
     "skeeto_apply_update.bat", SETUP_EXE, "Skeeto/Maintain.ps1",
@@ -71,8 +77,9 @@ def validate_package_paths(folder: Path) -> None:
     if (folder / "bin/neko").exists():
         raise ValueError("Package still contains bin/neko; plugin track was removed")
     actual = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()}
-    if actual != set(PAYLOAD_FILES) | {MANIFEST.as_posix()}:
-        raise ValueError(f"Package has missing or unexpected files: {actual ^ (set(PAYLOAD_FILES) | {MANIFEST.as_posix()})}")
+    expected = set(PAYLOAD_FILES) | set(PACKAGE_EXTRAS) | {MANIFEST.as_posix()}
+    if actual != expected:
+        raise ValueError(f"Package has missing or unexpected files: {actual ^ expected}")
     for entry in metadata["files"]:
         path = folder / entry["relative"].replace("\\", "/")
         if not path.resolve().is_relative_to(folder.resolve()):
@@ -157,6 +164,8 @@ def sync_dev_package(payload: Path) -> None:
             raise ValueError(f"Payload entry escapes its directory: {relative}")
         copy_file(source, target, preserve=relative.suffix.lower() in DOCUMENT_SUFFIXES
                   and relative.as_posix() not in GENERATED_TEXT)
+    for name in PACKAGE_EXTRAS:
+        copy_file(payload / name, PREVIEW / name, preserve=True)
     # Packaged references are merged into SKILL.md. Only the standalone
     # validator remains separate; optional agent UI metadata is not required.
     skill = ROOT / ".agents/skills/skeeto-hit-feedback"

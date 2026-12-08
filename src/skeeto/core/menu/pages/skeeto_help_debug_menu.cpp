@@ -43,6 +43,9 @@ bool HelpDebugMenuKey(int digit) {
 	case HelpDebugMenuAction::OpenOpenSourceUrl:
 		MainUiServicesOpen(0, kSkeetoOpenSourceUrl);
 		return true;
+	case HelpDebugMenuAction::OpenSponsorUrl:
+		MainUiServicesOpen(0, "https://github.com/regoists/Skeeto#%E8%B5%9E%E5%8A%A9--sponsor");
+		return true;
 	default:
 		return true;
 	}

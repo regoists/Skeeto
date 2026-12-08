@@ -2771,6 +2771,7 @@
     SkeetoDeveloperEntry,
     SkeetoDeveloper,
     SkeetoOpenSourceEntry,
+    SkeetoSponsorEntry,
     SkeetoOpenSource,
     NavAdjustAutoRow,
     NoGroundCorpses,
