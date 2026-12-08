@@ -28,6 +28,9 @@ struct Ent {
 Ent tank, rock, prop;
 bool dormant = false, haveTrace = true;
 int traces = 0, lines = 0, lookups = 0;
+enum class Terrain { Near, Empty, Wall, Floor, StartSolid };
+Terrain terrain = Terrain::Near;
+int lastLineX = 0;
 int g_offTeam = offsetof(Ent,team), g_offZombieClass = offsetof(Ent,zombie);
 void* g_entlist = &rock;
 RecvTable tbl{nullptr, 0, nullptr, "DT_BaseCSGrenadeProjectile"};
@@ -68,14 +71,21 @@ int FindOffset(RecvTable* t, const char* key) {
 }
 void* CvarFind(const char*) { return &prop; }
 bool CvarReadPair(void*, int*, float* value) { *value = 800.f; return true; }
-bool EngTraceLineWorld(const float*, const float*, unsigned, TraceResultPod* out) {
-	out->fraction = traces++ == 2 ? .5f : 1.f;
+bool EngTraceLineWorld(const float* from, const float* to, unsigned, TraceResultPod* out) {
+	const int step = ++traces;
+	out->fraction = 1.f;
+	if (terrain == Terrain::Near && step == 3) out->fraction = .5f;
+	if (terrain == Terrain::Wall && from[0] < 700.f && to[0] >= 700.f)
+		out->fraction = (700.f - from[0]) / (to[0] - from[0]);
+	if (terrain == Terrain::Floor && from[2] > 0.f && to[2] <= 0.f)
+		out->fraction = from[2] / (from[2] - to[2]);
+	if (terrain == Terrain::StartSolid) out->startsolid = true;
 	return haveTrace;
 }
 bool MenuEnsureSurf() { return true; }
 bool SurfGetScreenSize(int* w, int* h) { *w = 1920; *h = 1080; return true; }
 void SurfColor(int,int,int,int) {}
-void SurfLine(int,int,int,int) { ++lines; }
+void SurfLine(int,int,int x1,int) { ++lines; lastLineX = x1; }
 bool LocalPlayWorldToScreen(const float* a, float* x, float* y, int, int) {
 	*x = a[0]; *y = a[2]; return true;
 }
@@ -156,7 +166,42 @@ int main() {
 	assert(!Continuous({0,0,0},{5000,0,0},.05f));
 	assert(!Continuous({0,0,0},{1,0,0},-.05f));
 	assert(!Continuous({0,0,0},{1,0,0},.4f));
-	puts("Tank rock path: all 23 fixture checks passed");
+	// Start 500 units above the floor. At this velocity both terrain hits are
+	// outside the previous 0.6-second window.
+	state.gravity = 320.f;
+	const Sample incoming{0x4005, {20, 10, 500}, {400, 0, -16}, 1.05f};
+	Track seed{};
+	seed.time = 1.f;
+	seed.updated = tick;
+	seed.trail[0] = {0, 10, 500.4f};
+	seed.trailCount = 1;
+	const auto predict = [&](Terrain next) {
+		terrain = next;
+		haveTrace = true;
+		traces = 0;
+		Track path = seed;
+		Update(path, incoming, tick);
+		return path;
+	};
+	const auto wall = predict(Terrain::Wall);
+	assert(wall.predictedCount > 9 && traces <= 24);
+	const Vec atWall = wall.predicted[wall.predictedCount - 1];
+	assert(wall.predictedImpact && std::fabs(atWall.x - 700.f) < .01f);
+	DrawRockPath(wall.predicted, wall.predictedCount, 1920, 1080, true, wall.predictedImpact);
+	assert(lastLineX == 700); // The final dash reaches the collision point.
+	const auto floor = predict(Terrain::Floor);
+	assert(floor.predictedCount > 9 && traces <= 24);
+	const Vec atFloor = floor.predicted[floor.predictedCount - 1];
+	assert(floor.predictedImpact && std::fabs(atFloor.z) < .01f);
+	const auto noHit = predict(Terrain::Empty);
+	assert(!noHit.predictedImpact && noHit.predictedCount == 25 && traces == 24);
+	lines = 0;
+	DrawRockPath(noHit.predicted, noHit.predictedCount, 1920, 1080, true);
+	assert(lines == 8 * (5 + 3) + 16 * (3 + 1));
+	assert(std::fabs(noHit.predicted[24].x - 1220.f) < .01f); // 3 seconds
+	const auto blocked = predict(Terrain::StartSolid);
+	assert(!blocked.predictedImpact && blocked.predictedCount == 1 && traces == 1);
+	puts("PASS Tank rock path: lifecycle, 3-second budget, distant wall and floor");
 }
 """
 

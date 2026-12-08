@@ -10,7 +10,13 @@
 
 namespace {
 using namespace tank_rock_path;
-constexpr int kMaxRocks = 4, kTrailPoints = 9, kForecastPoints = 9;
+constexpr int kMaxRocks = 4, kTrailPoints = 9;
+// Keep 75 ms segments near the rock, then use 150 ms chords for a 3 s horizon.
+// At most 24 world traces per rock on a new simulation sample.
+constexpr int kNearForecastSegments = 8, kFarForecastSegments = 16;
+constexpr int kForecastPoints = 1 + kNearForecastSegments + kFarForecastSegments;
+constexpr float kNearForecastStep = .075f;
+constexpr float kFarForecastStep = .15f;
 constexpr DWORD kFreshMs = 220;
 constexpr unsigned kWorldMask = kContentsSolid | kContentsWindow | 0x8u /* grate */;
 struct Fields {
@@ -34,6 +40,7 @@ struct Track {
 	int trailCount;
 	Vec predicted[kForecastPoints];
 	int predictedCount;
+	bool predictedImpact;
 };
 struct State {
 	bool active;
@@ -123,14 +130,19 @@ void Project(Track& track, const Sample& s) {
 	track.predicted[track.predictedCount++] = s.pos;
 	Vec last = s.pos;
 	for (int i = 1; i < kForecastPoints; ++i) {
-		const Vec next = Forecast(s.pos, s.velocity, gravity, i*.075f);
+		const float time = i <= kNearForecastSegments ? i * kNearForecastStep
+			: kNearForecastSegments * kNearForecastStep + (i - kNearForecastSegments) * kFarForecastStep;
+		const Vec next = Forecast(s.pos, s.velocity, gravity, time);
 		const float start[]{last.x,last.y,last.z}, end[]{next.x,next.y,next.z};
 		TraceResultPod hit{};
 		if (!EngTraceLineWorld(start, end, kWorldMask, &hit) || !(hit.fraction >= 0.f && hit.fraction <= 1.f)
 			|| hit.startsolid || hit.allsolid) break;
 		if (hit.fraction > 0.f)
 			track.predicted[track.predictedCount++] = last + (next-last)*hit.fraction;
-		if (hit.fraction < 1.f) break;
+		if (hit.fraction < 1.f) {
+			track.predictedImpact = true;
+			break;
+		}
 		last = next;
 	}
 }
@@ -138,6 +150,7 @@ void Project(Track& track, const Sample& s) {
 void Update(Track& track, const Sample& sample, DWORD now) {
 	if (track.trailCount && sample.time == track.time) return;
 	track.predictedCount = 0;
+	track.predictedImpact = false;
 	if (track.trailCount) {
 		if (now - track.updated > kFreshMs
 			|| !Continuous(track.trail[track.trailCount-1], sample.pos, sample.time - track.time))
@@ -176,22 +189,25 @@ void DrawStroke(const ScreenStroke& s, int halfWidth) {
 }
 
 template <size_t N>
-void DrawRockPath(const Vec (&points)[N], int count, int width, int height, bool estimate) {
+void DrawRockPath(const Vec (&points)[N], int count, int width, int height, bool estimate, bool endsAtImpact = false) {
 	ScreenStroke strokes[N-1];
-	int visible = 0;
+	int visible = 0, nearVisible = 0;
 	for (int i = 1; i < count; ++i) {
 		const Vec from = points[i-1], to = points[i];
-		if (ProjectStroke(from, estimate ? from+(to-from)*.68f : to, width, height, strokes[visible]))
-			++visible;
+		const bool dash = estimate && !(endsAtImpact && i == count - 1);
+		if (!ProjectStroke(from, dash ? from+(to-from)*.68f : to, width, height, strokes[visible]))
+			continue;
+		++visible;
+		if (!estimate || i <= kNearForecastSegments) ++nearVisible;
 	}
 	if (!visible) return;
 	// A dark 1 px outline keeps the 3 px core readable against sky and shadows.
 	// Solid and dashed remain distinguishable without relying on hue.
 	SurfColor(26, 19, 12, 245);
-	for (int i = 0; i < visible; ++i) DrawStroke(strokes[i], 2);
+	for (int i = 0; i < visible; ++i) DrawStroke(strokes[i], i < nearVisible ? 2 : 1);
 	if (estimate) SurfColor(255, 239, 158, 255);
 	else SurfColor(255, 154, 72, 255);
-	for (int i = 0; i < visible; ++i) DrawStroke(strokes[i], 1);
+	for (int i = 0; i < visible; ++i) DrawStroke(strokes[i], i < nearVisible ? 1 : 0);
 }
 }
 
@@ -246,6 +262,6 @@ void TankRockPathPaint() {
 		if (t.trailCount < 2 || now-t.updated > kFreshMs) continue;
 		if (!width && (!MenuEnsureSurf() || !SurfGetScreenSize(&width,&height))) return;
 		DrawRockPath(t.trail, t.trailCount, width, height, false);
-		DrawRockPath(t.predicted, t.predictedCount, width, height, true);
+		DrawRockPath(t.predicted, t.predictedCount, width, height, true, t.predictedImpact);
 	}
 }

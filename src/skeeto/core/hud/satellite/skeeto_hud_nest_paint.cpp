@@ -215,8 +215,9 @@ void DirectorHudPaint() {
 	const int face = HudScalePx(36, sc);
 	const int pad = HudScalePx(12, sc);
 	const int headerH = HudScalePx(22, sc);
+	const int headerGap = HudScalePx(9, sc);
 	const int panelW = n * colW + pad * 2;
-	const int panelH = pad + headerH + HudScalePx(6, sc) + barH + HudScalePx(8, sc) + face + HudScalePx(28, sc);
+	const int panelH = pad + headerH + headerGap + barH + HudScalePx(8, sc) + face + HudScalePx(28, sc);
 	int x = 0, y = 0;
 	HudFinalizePos(&g_dirHudAbs, &g_dirHudX, &g_dirHudY, 4, sw, sh, panelW, panelH, &x, &y);
 
@@ -238,7 +239,7 @@ void DirectorHudPaint() {
 			HudTagPill(x + pad, y + pad + 2, g_hudSubFont, mood, RGB(255, 244, 236), DirectorTempoColor(tempo));
 	}
 
-	const int barTop = y + pad + headerH + HudScalePx(6, sc);
+	const int barTop = y + pad + headerH + headerGap;
 	for (int c = 0; c < n; ++c) {
 		const TeamHudSlot* sp = cols[c];
 		const TeamHudSlot& s = sp ? *sp : g_teamHudSlots[c];
@@ -276,14 +277,24 @@ void DirectorHudPaint() {
 		const int fx = cx + (colW - face) / 2;
 		const int fy = barY + barH + HudScalePx(8, sc);
 		const bool present = sp && sp->present;
+		const bool dead = present && sp->dead;
 		const int idFace = TeamHudBindPlayerFace(present ? sp->steamAccount : 0,
 			present ? sp->character : c, present && sp->incap);
 		if (idFace >= 0) {
-			SurfColor(255, 255, 255, sp && sp->present ? 255 : 90);
+			const int brightness = dead ? 110 : 255;
+			SurfColor(brightness, brightness, brightness, present ? 255 : 90);
 			SurfDrawTextured(fx, fy, fx + face, fy + face, idFace);
 		} else {
 			SurfColor(30, 36, 46, 200);
 			SurfFill(fx, fy, fx + face, fy + face);
+		}
+		if (dead) {
+			const int inset = face / 4;
+			const int right = fx + face - inset - 1;
+			const int bottom = fy + face - inset - 1;
+			SurfColor(255, 128, 128, 255);
+			SurfLine(fx + inset, fy + inset, right, bottom);
+			SurfLine(fx + inset, bottom, right, fy + inset);
 		}
 	}
 	if (preview) {
