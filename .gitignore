@@ -88,7 +88,7 @@ src/skeeto/build.local.bat
 
 # NOTE:
 # - Source of truth: src/skeeto/** (except obj / generated / build.local.bat)
-# - Tracked docs: docs/START_HERE.txt and docs/agent-guides/ only
+# - Tracked docs: START_HERE, agent guides, and the README images
 # - extras/ and assets/ are local-only
 # - AGENTS, README, LICENSE, VERSION : tracked
 # - Prebuilt DLL/EXE products are not tracked
@@ -96,11 +96,14 @@ src/skeeto/build.local.bat
 .gitignore.bak-*
 src/skeeto/build.bat.bak-*
 *.bak-20*
-# --- Docs: only START_HERE and agent-guides are tracked ---
+# --- Docs: allow only shared guides and README images ---
 /docs/*
 !/docs/START_HERE.txt
 !/docs/agent-guides/
 !/docs/agent-guides/**
+!/docs/LOGO.png
+!/docs/wechat.png
+!/docs/alipay.jpg
 # --- Sample / side projects stay local ---
 /extras/
 /packages/Necola_DLC_FullPack_POINTER.txt

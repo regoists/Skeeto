@@ -1,7 +1,7 @@
 # Skeeto
 
 <p align="center">
-  <img src="LOGO.png" alt="Skeeto" width="360">
+  <img src="docs/LOGO.png" alt="Skeeto" width="360">
 </p>
 
 Skeeto is a Left 4 Dead 2 client enhancement platform that adds a large set of functional extensions and improvements.
@@ -53,10 +53,20 @@ Before making changes, read [AGENTS.md](AGENTS.md) and follow its task index int
 | `assets/` | Local archives and scratch assets (Git-ignored); not the shared preset source. |
 | `tools/` | Build, test, and packaging scripts |
 | `docs/START_HERE.txt` | Handoff navigation |
-| `docs/agent-guides/` | Topic guides (tracked); other `docs/*` trees are machine-local |
+| `docs/agent-guides/` | Topic guides (tracked) |
 | `LICENSE` | GNU GPL-3.0 |
 
 ## Acknowledgments
 
 Thanks to the [Necola](https://github.com/Punizione/Necola) project and its developer Punizione.
 Skeeto was inspired by Necola at the start of the project, and its developer provided substantial help during development.
+
+## 赞助 / Sponsor
+
+如果 Skeeto 对你有帮助，欢迎自愿赞助。感谢支持！
+
+If you find Skeeto useful, you can support the project below. Thank you!
+
+| 微信支付 / WeChat Pay | 支付宝 / Alipay |
+| :---: | :---: |
+| <a href="docs/wechat.png"><img src="docs/wechat.png" width="240" alt="微信收款码 / WeChat Pay QR code"></a> | <a href="docs/alipay.jpg"><img src="docs/alipay.jpg" width="240" alt="支付宝收款码 / Alipay QR code"></a> |
