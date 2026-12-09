@@ -100,7 +100,7 @@ void BwSelfHudPaint() {
 	const int cx = x + panelW / 2;
 	const int cy = y + panelH / 2;
 	const int pulse = 220 + (int)(((GetTickCount() / 110u) % 2u) * 28);
-	WorldNoticeDrawBlackWhite(cx, cy, pulse, drawSc);
+	WorldNoticeDrawBlackWhite(cx, cy, pulse, drawSc, WorldNoticeBadge::SelfBlackWhite);
 }
 
 void ItemHudSample() {

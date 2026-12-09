@@ -32,6 +32,7 @@
 #include "clientux/combat/skeeto_stagger_hud_externs.h"
 #include "clientux/system/skeeto_tongue_cut.h"
 #include "clientux/system/skeeto_script_extras.h"
+#include "hud/world/skeeto_tank_rock_path.h"
 #include "clientux/system/skeeto_script_extras_externs.h"
 #include "settings/skeeto_elim_hud_settings.h"
 #include "clientux/combat/skeeto_client_dmg_num_externs.h"
@@ -757,7 +758,11 @@ void GameEventsHandle(void* ev) {
 	}
 	else if (!strcmp(n, "tank_rock_killed")) {
 		TankRockNoticeOnRockKilled();
-		ScriptExtrasOnRock(ev);
+		RefreshLocalUserId();
+		if (g_localUserId > 0 && EvInt(ev, "userid") == g_localUserId) {
+			ScriptExtrasOnLocalRockSkeet();
+			TankRockSkeetQueue();
+		}
 	}
 	else if (!strcmp(n, "tank_killed")) {
 		TankRockNoticeClearUser(EvInt(ev, "userid"));

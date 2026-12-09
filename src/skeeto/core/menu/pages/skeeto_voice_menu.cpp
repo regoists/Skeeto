@@ -62,6 +62,9 @@ static bool BwSelfHudMenuKeyImpl(int digit) {
 			g_bwSelfHudScale = MenuCycleStep(g_bwSelfHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
 			g_bwSelfHudScale = HudClampScale(g_bwSelfHudScale);
 			break;
+		case BwSelfHudMenuAction::ToggleStyle:
+			g_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(WorldNoticeBadge::SelfBlackWhite);
+			break;
 		case BwSelfHudMenuAction::ResetPosition:
 			BwSelfHudResetPos();
 			break;

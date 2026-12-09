@@ -281,6 +281,10 @@ bool WorldHudPagesMenuKey(int digit) {
 			g_optWorldBileMark = !g_optWorldBileMark;
 			if (!g_optWorldBileMark) { memset(g_worldBileNotices, 0, sizeof(g_worldBileNotices)); g_worldBileAnyActive = false; }
 			break;
+		case WorldHudMenuAction::ToggleRockSkeet:
+			g_optWorldRockSkeet = !g_optWorldRockSkeet;
+			if (!g_optWorldRockSkeet) WorldNoticeClearRockSkeet();
+			break;
 		case WorldHudMenuAction::ToggleTankSlayer:
 			g_optWorldTankSlayer = !g_optWorldTankSlayer;
 			if (!g_optWorldTankSlayer) g_worldTankSlayerNotice = {};

@@ -133,11 +133,8 @@ void ScriptExtrasOnWitch(bool localKiller) {
 	if (localKiller) ScriptExtrasRequestParry(g_optParryWitch);
 }
 
-void ScriptExtrasOnRock(void* ev) {
-	if (!ev) return;
-	RefreshLocalUserId();
-	if (g_localUserId > 0 && EvInt(ev, "userid") == g_localUserId)
-		ScriptExtrasRequestParry(g_optParryRock);
+void ScriptExtrasOnLocalRockSkeet() {
+	ScriptExtrasRequestParry(g_optParryRock);
 }
 
 static void ScriptExtrasResolve() {

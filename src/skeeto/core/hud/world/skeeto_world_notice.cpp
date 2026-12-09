@@ -3,6 +3,7 @@
 #include "shared/skeeto_ui_text.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "hud/world/skeeto_world_notice_boss.h"
+#include "hud/world/skeeto_tank_rock_path.h"
 #include "hud/satellite/skeeto_satellite_hud_paint.h"
 #include "settings/skeeto_settings_registry.h"
 #include "bus/helpers/skeeto_memread.h"
@@ -19,6 +20,26 @@
 
 // World notices, pin/rescue tracking, airborne/charger helpers.
 unsigned g_worldNoticeTextureStyles = kWorldNoticeAllTextures;
+bool g_optWorldRockSkeet = false;
+static WorldInfectedNoticeState g_worldRockSkeet{};
+static bool g_worldRockSkeetAnchored = false;
+
+void WorldNoticeSetRockSkeet(const float* world) {
+	const DWORD now = GetTickCount();
+	g_worldRockSkeet.until = now + 2000u;
+	g_worldRockSkeetAnchored = world != nullptr;
+	if (world) memcpy(g_worldRockSkeet.world, world, sizeof(g_worldRockSkeet.world));
+}
+
+void WorldNoticeClearRockSkeet() {
+	TankRockSkeetClear();
+	g_worldRockSkeet = {};
+	g_worldRockSkeetAnchored = false;
+}
+
+bool WorldNoticeRockSkeetActive(DWORD now) {
+	return g_optWorldRockSkeet && g_worldRockSkeet.until && LONG(g_worldRockSkeet.until - now) > 0;
+}
 
 // One fresh, height-qualified Paint sample per slot, keyed to the player userid.
 struct JockeyHeightSample { DWORD at; int uid; float floorZ; };
@@ -78,6 +99,7 @@ unsigned long g_worldKillFont = 0;
 int g_worldKillFontTall = 0;
 
 void WorldNoticeClear() {
+	WorldNoticeClearRockSkeet();
 	g_worldFfNotice = {};
 	g_worldWitchNotice = {};
 	g_worldTankNotice = {};
@@ -845,6 +867,40 @@ static bool WorldNoticeTryDrawBadge(WorldNoticeBadge badge, const char* material
 		id, 0.f, 0.f, 1.f, 1.f);
 }
 
+void WorldNoticeDrawRockSkeet(int cx, int cy, int alpha) {
+	auto p = [](int v) { return WorldNoticeKillPx(v); };
+	if (!WorldNoticeTryDrawBadge(WorldNoticeBadge::RockSkeet, "skeeto/world_notice/rock_skeet", cx, cy, p(34), alpha)) {
+		// Two offset stone silhouettes, separated by a diagonal fissure.
+		constexpr int left[][2] = {{-25, 9}, {-27, -4}, {-18, -18}, {-5, -24},
+			{13, -20}, {7, -11}, {9, -3}, {-4, 2}, {-8, 12}, {-16, 17}, {-25, 9}};
+		constexpr int right[][2] = {{-11, 23}, {-4, 17}, {0, 8}, {16, 1},
+			{14, -6}, {22, -11}, {29, 0}, {27, 15}, {14, 24}, {2, 27}, {-11, 23}};
+		auto edge = [&](int x0, int y0, int x1, int y1, int r, int g, int b, int width) {
+			WorldNoticeThickLine(cx+p(x0), cy+p(y0), cx+p(x1), cy+p(y1), p(width), r, g, b, alpha);
+		};
+		auto contour = [&](const auto& shape) {
+			for (int i = 1; i < _countof(shape); ++i)
+				edge(shape[i-1][0], shape[i-1][1], shape[i][0], shape[i][1], 22, 21, 24, 5);
+			for (int i = 1; i < _countof(shape); ++i)
+				edge(shape[i-1][0], shape[i-1][1], shape[i][0], shape[i][1], 130, 124, 126, 2);
+		};
+		contour(left);
+		contour(right);
+		edge(7, -11, 9, -3, 255, 241, 196, 3);
+		edge(9, -3, -4, 2, 255, 241, 196, 3);
+		edge(-4, 2, -8, 12, 255, 241, 196, 3);
+		edge(0, 8, 16, 1, 255, 238, 175, 3);
+		edge(18, -21, 23, -28, 255, 174, 49, 4);
+		edge(25, -17, 31, -20, 255, 191, 64, 3);
+		edge(-16, 23, -22, 30, 255, 174, 49, 4);
+	}
+	if (g_worldKillFont) {
+		const wchar_t* text = L"rock skeet";
+		const int tw = SurfTextWFont(g_worldKillFont, text);
+		SurfTextAt(g_worldKillFont, cx - tw / 2, cy + p(34), RGB(255, 184, 63), text);
+	}
+}
+
 void WorldNoticeDrawMeleeSkeet(int cx, int cy, int alpha) {
 	auto p = [](int v) { return WorldNoticeKillPx(v); };
 	if (!WorldNoticeTryDrawBadge(WorldNoticeBadge::MeleeSkeet, "skeeto/world_notice/melee_skeet", cx, cy, p(34), alpha)) {
@@ -1044,32 +1100,34 @@ void WorldNoticeDrawBile(int cx, int cy, int alpha) {
 }
 
 void WorldNoticeDrawTankSlayer(int cx, int cy, int alpha) {
-	// Heavy crimson hunter crest: fractured outer diamond, horned skull and kill slash.
-	WorldNoticeDrawTechDiamond(cx, cy, 34, 255, 52, 34, alpha);
-	SurfColor(8, 2, 2, alpha * 4 / 5);
-	TeamHudFillChamfer(cx - 25, cy - 22, 50, 47, 9);
-	SurfColor(255, 66, 38, alpha);
-	WorldNoticeThickLine(cx - 31, cy - 22, cx - 17, cy - 8, 4, 255, 66, 38, alpha);
-	WorldNoticeThickLine(cx + 31, cy - 22, cx + 17, cy - 8, 4, 255, 66, 38, alpha);
-	// Broad skull silhouette and two angular horns.
-	SurfColor(224, 226, 212, alpha);
-	for (int y = -15; y <= 9; ++y) {
-		const int half = y < -7 ? 13 + (y + 15) : (y > 3 ? 14 - (y - 3) : 20);
-		SurfFill(cx - half, cy + y, cx + half + 1, cy + y + 1);
+	if (!WorldNoticeTryDrawBadge(WorldNoticeBadge::TankSlayer, "skeeto/world_notice/tank_slayer", cx, cy, 36, alpha)) {
+		// Heavy crimson hunter crest: fractured outer diamond, horned skull and kill slash.
+		WorldNoticeDrawTechDiamond(cx, cy, 34, 255, 52, 34, alpha);
+		SurfColor(8, 2, 2, alpha * 4 / 5);
+		TeamHudFillChamfer(cx - 25, cy - 22, 50, 47, 9);
+		SurfColor(255, 66, 38, alpha);
+		WorldNoticeThickLine(cx - 31, cy - 22, cx - 17, cy - 8, 4, 255, 66, 38, alpha);
+		WorldNoticeThickLine(cx + 31, cy - 22, cx + 17, cy - 8, 4, 255, 66, 38, alpha);
+		// Broad skull silhouette and two angular horns.
+		SurfColor(224, 226, 212, alpha);
+		for (int y = -15; y <= 9; ++y) {
+			const int half = y < -7 ? 13 + (y + 15) : (y > 3 ? 14 - (y - 3) : 20);
+			SurfFill(cx - half, cy + y, cx + half + 1, cy + y + 1);
+		}
+		WorldNoticeThickLine(cx - 15, cy - 10, cx - 28, cy - 24, 6, 224, 226, 212, alpha);
+		WorldNoticeThickLine(cx + 15, cy - 10, cx + 28, cy - 24, 6, 224, 226, 212, alpha);
+		SurfColor(14, 2, 2, alpha);
+		SurfFill(cx - 13, cy - 3, cx - 4, cy + 5);
+		SurfFill(cx + 4, cy - 3, cx + 13, cy + 5);
+		SurfFill(cx - 3, cy + 6, cx + 4, cy + 13);
+		SurfColor(255, 57, 35, alpha);
+		SurfFill(cx - 10, cy, cx - 6, cy + 3);
+		SurfFill(cx + 6, cy, cx + 10, cy + 3);
+		// White-hot diagonal execution slash keeps the badge readable at distance.
+		WorldNoticeThickLine(cx - 28, cy + 25, cx + 27, cy - 27, 7, 20, 2, 2, alpha);
+		WorldNoticeThickLine(cx - 27, cy + 24, cx + 26, cy - 26, 3, 255, 96, 58, alpha);
+		WorldNoticeThickLine(cx - 24, cy + 21, cx + 23, cy - 23, 1, 255, 244, 210, alpha);
 	}
-	WorldNoticeThickLine(cx - 15, cy - 10, cx - 28, cy - 24, 6, 224, 226, 212, alpha);
-	WorldNoticeThickLine(cx + 15, cy - 10, cx + 28, cy - 24, 6, 224, 226, 212, alpha);
-	SurfColor(14, 2, 2, alpha);
-	SurfFill(cx - 13, cy - 3, cx - 4, cy + 5);
-	SurfFill(cx + 4, cy - 3, cx + 13, cy + 5);
-	SurfFill(cx - 3, cy + 6, cx + 4, cy + 13);
-	SurfColor(255, 57, 35, alpha);
-	SurfFill(cx - 10, cy, cx - 6, cy + 3);
-	SurfFill(cx + 6, cy, cx + 10, cy + 3);
-	// White-hot diagonal execution slash keeps the badge readable at distance.
-	WorldNoticeThickLine(cx - 28, cy + 25, cx + 27, cy - 27, 7, 20, 2, 2, alpha);
-	WorldNoticeThickLine(cx - 27, cy + 24, cx + 26, cy - 26, 3, 255, 96, 58, alpha);
-	WorldNoticeThickLine(cx - 24, cy + 21, cx + 23, cy - 23, 1, 255, 244, 210, alpha);
 	if (g_teamWorldFont) {
 		const wchar_t* text = L"TANK SLAYER";
 		const int tw = SurfTextWFont(g_teamWorldFont, text);
@@ -1139,7 +1197,7 @@ static void WorldNoticeBwHeartUnit() {
 	s_bwHeartN = n;
 }
 
-void WorldNoticeDrawBlackWhite(int cx, int cy, int alpha, int scalePct) {
+void WorldNoticeDrawBlackWhite(int cx, int cy, int alpha, int scalePct, WorldNoticeBadge badge) {
 	// Allow up to 400 so the screen self-badge can be 2× the menu scale (100%→200% visual).
 	int sc = scalePct > 0 ? scalePct : 140;
 	if (sc < 50) sc = 50;
@@ -1151,10 +1209,11 @@ void WorldNoticeDrawBlackWhite(int cx, int cy, int alpha, int scalePct) {
 		if (n < 1) n = 1;
 		return v < 0 ? -n : n;
 	};
+	const int a = alpha < 0 ? 0 : (alpha > 255 ? 255 : alpha);
+	if (WorldNoticeTryDrawBadge(badge, "skeeto/world_notice/black_white", cx, cy, p(14), a)) return;
 	WorldNoticeBwHeartUnit();
 	const int halfW = p(10);
 	const int halfH = p(11);
-	const int a = alpha < 0 ? 0 : (alpha > 255 ? 255 : alpha);
 
 	// No panel behind the badge: like the other world notices it stays transparent, and the
 	// dark silhouette stroke below is what keeps it readable over bright geometry.
@@ -1229,7 +1288,7 @@ void WorldNoticePaint() {
 		&& !g_optWorldSkeet && !g_optWorldTongueCut && !g_optWorldMeleeCrown
 		&& !g_optWorldCrown && !g_optWorldActionProgress && !g_optWorldBileMark
 		&& !g_optWorldBlackWhite
-		&& !g_optWorldTankSlayer && !g_optWorldWitchStartle) || !SkeetoFeaturesOn()) return;
+		&& !g_optWorldTankSlayer && !g_optWorldWitchStartle && !g_optWorldRockSkeet) || !SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || EngDrawingLoading() || g_hudPostMissionQuiet) return;
 	const DWORD now = GetTickCount();
 	// Trophy options keep BossDmg baseline/settle alive even when the board HUD is off.
@@ -1258,17 +1317,18 @@ void WorldNoticePaint() {
 		memset(g_worldWitchStartleNotice, 0, sizeof(g_worldWitchStartleNotice));
 		g_worldWitchStartleAny = false;
 	}
+	const bool rockSkeet = WorldNoticeRockSkeetActive(now);
 	if (!g_worldFfNotice.until && !g_worldWitchNotice.until && !g_worldTankNotice.until
 		&& !g_worldRescueNotice.until && !g_worldMeleeSkeetNotice.until && !g_worldLevelNotice.until
 		&& !g_worldSkeetNotice.until && !g_worldTongueCutNotice.until && !g_worldCrownNotice.until
 		&& !g_worldTankSlayerNotice.until && !g_optWorldActionProgress && !g_optWorldBileMark
 		&& !g_optWorldBlackWhite
-		&& !g_worldWitchStartleAny) return;
+		&& !g_worldWitchStartleAny && !rockSkeet) return;
 	if (!MenuEnsureSurf()) return;
 	if (!g_teamWorldFont)
 		g_teamWorldFont = SurfAcquireFixedFont<14, 700, kFontFlagAntiAlias | kFontFlagDropShadow>();
 	const bool closeKillActive = g_worldMeleeSkeetNotice.until || g_worldLevelNotice.until
-		|| g_worldCrownNotice.until;
+		|| g_worldCrownNotice.until || rockSkeet;
 	if (closeKillActive) {
 		const int want = HudScalePx(16, 140);
 		if (!g_worldKillFont || g_worldKillFontTall != want) {
@@ -1340,6 +1400,16 @@ void WorldNoticePaint() {
 			}
 		}
 	}
+	if (rockSkeet) {
+		float sx = 0.f, sy = 0.f;
+		if (!g_worldRockSkeetAnchored || !LocalPlayWorldToScreen(g_worldRockSkeet.world, &sx, &sy, sw, sh)) {
+			sx = sw * .5f;
+			sy = sh * .5f + WorldNoticeKillPx(76);
+		}
+		const DWORD left = g_worldRockSkeet.until - now;
+		const int alpha = left < 350u ? 80 + int(165u * left / 350u) : 245;
+		WorldNoticeDrawRockSkeet(int(sx + .5f), int(sy + .5f), alpha);
+	}
 	if (g_optWorldTankSlayer && g_worldTankSlayerNotice.until && now < g_worldTankSlayerNotice.until) {
 		float sx = 0.f, sy = 0.f;
 		if (LocalPlayWorldToScreen(g_worldTankSlayerNotice.world, &sx, &sy, sw, sh)) {
@@ -1397,7 +1467,7 @@ void WorldNoticePaint() {
 			const int cy = (int)(sy + 0.5f) - 53;
 			if (cx + halfW + 4 < 0 || cx - halfW - 4 > sw
 				|| cy + halfH + 4 < 0 || cy - halfH - 4 > sh) continue;
-			WorldNoticeDrawBlackWhite(cx, cy, alpha, 140);
+			WorldNoticeDrawBlackWhite(cx, cy, alpha, 140, WorldNoticeBadge::BlackWhite);
 		}
 	}
 	if (g_optWorldBileMark) {

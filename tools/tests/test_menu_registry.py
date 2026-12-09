@@ -164,20 +164,23 @@ assert initializer_count(nav_items) == 4
 assert_shared_menu_lookup('skeeto_navigation_menu', 'kNavCategoryItems[i]', 'kNavCategoryItems[digit - 1].targetPage')
 assert "NavCategoryItemsUnique()" in source("skeeto_navigation_menu.h")
 
-assert initializer_count(world_items) == 25
+assert initializer_count(world_items) == 26
 assert "WorldHudMenuAction::ToggleTankRockPath, -1" in world_items
 assert "case kMenuPageWorldHud: return WorldHudMenuPageCount();" in sub_count_body
 assert "WorldHudMenuItemAt(g_menuSub, row + 1)" in _world_paint
 assert "WorldHudMenuItemAt(g_menuSub, digit)" in function_body(source("skeeto_client_feature_menu.cpp"), "bool WorldHudPagesMenuKey("), "world HUD paint and input must share row lookup"
 assert "WorldHudMenuItemEnabled(item->action)" in _world_paint
 assert "ToggleNoticeStyle" not in world_items
-for feedback in ("MeleeSkeet", "Level", "Skeet", "TongueCut", "MeleeCrown", "Crown"):
+for feedback in ("MeleeSkeet", "Level", "Skeet", "TongueCut", "MeleeCrown", "Crown", "RockSkeet", "TankSlayer", "BlackWhite"):
     assert f"WorldHudMenuAction::Toggle{feedback}, kMenuPageWorldNotice{feedback}" in world_items
     assert f"case kMenuPageWorldNotice{feedback}:" in source("skeeto_menu_paint_engine.cpp")
 world_key_fn = function_body(source("skeeto_client_feature_menu.cpp"), "bool WorldHudPagesMenuKey(int digit) {")
 assert "g_menuSub = notice.parentSub;" in world_key_fn
 assert "WorldNoticeMenuStyleBadge(g_menuPage, digit)" in world_key_fn
 assert "g_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(badge);" in world_key_fn
+assert "BwSelfHudMenuAction::ToggleStyle" in source("skeeto_voice_menu.h")
+assert "WorldNoticeBadge::SelfBlackWhite" in source("skeeto_voice_menu.cpp")
+assert "WorldNoticeBadge::SelfBlackWhite" in source("skeeto_hud_nest_paint.cpp")
 
 throw_items = table_body(source("skeeto_client_feature_menu.h"), "static constexpr ThrowLandMenuItem kThrowLandMenuItems[] = {")
 assert re.findall(r"ThrowLandMenuAction::(\w+)", throw_items) == ["ToggleEnabled", "CycleStyle", "CycleRefreshRate", "CycleShowMode"]
@@ -212,7 +215,7 @@ world_enabled = function_body(source("skeeto_client_feature_menu.h"), "inline bo
 world_key_fn = function_body(source("skeeto_client_feature_menu.cpp"), "bool WorldHudPagesMenuKey(int digit) {")
 world_key_start = world_key_fn.index("if (g_menuPage == kMenuPageWorldHud || notice.item) {")
 world_key = world_key_fn[world_key_start:world_key_fn.index("if (g_menuPage == kMenuPageStaggerHud) {", world_key_start)]
-assert world_actions[-2:] == ["ToggleFriendlyFireDamage", "ToggleTankRockPath"]
+assert world_actions[-3:] == ["ToggleFriendlyFireDamage", "ToggleTankRockPath", "ToggleRockSkeet"]
 for action in world_actions:
     assert f"WorldHudMenuAction::{action}" in world_enabled or action == "OpenPage"
     assert f"WorldHudMenuAction::{action}" in world_key

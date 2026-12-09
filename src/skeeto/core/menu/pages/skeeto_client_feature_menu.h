@@ -60,6 +60,7 @@ enum class WorldHudMenuAction : unsigned char {
 	ToggleFriendlyFire,
 	ToggleFriendlyFireDamage,
 	ToggleTankRockPath,
+	ToggleRockSkeet,
 };
 struct WorldHudMenuItem {
 	UiId nameId;
@@ -86,15 +87,16 @@ inline constexpr WorldHudMenuItem kWorldHudMenu[] = {
 	{UiId::Text_e995489f, L"枪杀 Witch（Crown / Perfect）", UiId::Text_bdf01aec, L"    自己非近战击杀 Witch；一枪秒杀会显示独立 Perfect 样式", WorldHudMenuAction::ToggleCrown, kMenuPageWorldNoticeCrown},
 	{UiId::Text_d3c0f75f, L"队友互动进度条", UiId::Text_df8ac56d, L"    医疗包、救援及通用长按 E 期间，在操作者头顶显示精确进度", WorldHudMenuAction::ToggleActionProgress, -1},
 	{UiId::Text_c3c9f09e, L"队友胆汁感染标记", UiId::Text_01330eae, L"    队友被 Boomer 胆汁命中后显示，感染解除时立即消失", WorldHudMenuAction::ToggleBileMark, -1},
-	{UiId::Text_502222e0, L"击杀 Tank（Tank Slayer）", UiId::Text_7f5c6152, L"    自己击杀 Tank 后，在死亡位置显示约 2.6 秒重装猎杀徽章", WorldHudMenuAction::ToggleTankSlayer, -1},
+	{UiId::Text_502222e0, L"击杀 Tank（Tank Slayer）", UiId::Text_7f5c6152, L"    自己击杀 Tank 后，在死亡位置显示约 2.6 秒重装猎杀徽章", WorldHudMenuAction::ToggleTankSlayer, kMenuPageWorldNoticeTankSlayer},
 	{UiId::Text_b7ee4fe2, L"队友惊扰女巫警示图标", UiId::Text_c96e2a1e, L"    队友首次惊扰女巫时，在其头顶显示约 5 秒三角爪痕警示；自己惊扰不显示", WorldHudMenuAction::ToggleWitchStartle, -1},
-	{UiId::Text_20ebe881, L"队友黑白状态提示", UiId::Text_74f7643d, L"    队友进入黑白状态（二倒被救起）时，在其血条旁常驻显示裂心心电图标记，恢复后消失", WorldHudMenuAction::ToggleBlackWhite, -1},
+	{UiId::Text_20ebe881, L"队友黑白状态提示", UiId::Text_74f7643d, L"    队友进入黑白状态（二倒被救起）时，在其血条旁常驻显示裂心心电图标记，恢复后消失", WorldHudMenuAction::ToggleBlackWhite, kMenuPageWorldNoticeBlackWhite},
 	{UiId::TeamWorldNames, L"无条件显示人物ID", UiId::TeamWorldNamesDesc, L"    常驻显示其他幸存者名字，忽略遮挡、距离和准星范围；写实模式禁用", WorldHudMenuAction::OpenPage, kMenuPageWorldNamesColor},
 	{UiId::WorldFriendlyFireOption, L"队友黑枪警示", UiId::WorldFriendlyFireOptionDesc, L"    队友黑枪打中自己时，在攻击者头顶显示原有红色警示图标约 2 秒。", WorldHudMenuAction::ToggleFriendlyFire, -1},
 	{UiId::WorldFriendlyFireDamageNum, L"队友黑枪伤害数字", UiId::WorldFriendlyFireDamageNumDesc, L"    自己误伤队友时，在队友头顶显示放大的黄色/红色伤害数字；15 点及以上为重度。默认关。", WorldHudMenuAction::ToggleFriendlyFireDamage, -1},
 	{UiId::ThrowLandEntry, L"投掷物落点预览", UiId::Text_62a83e9f, L"    预览燃烧瓶/土制炸弹/胆汁的轨迹与落点；默认按住左键时显示", WorldHudMenuAction::OpenPage, kMenuPageThrowLand},
 	{UiId::TankPredictEntry, L"Tank 行为预测", UiId::TankPredictEntryDesc, L"    跟随 Tank 画出拳计时、朝向、攻击范围和看向目标；估算值，不是命中判定", WorldHudMenuAction::OpenPage, kMenuPageWorldTankPredict},
 	{UiId::TankRockPath, L"Tank 石头轨迹", UiId::TankRockPathHint, L"    实线是已飞过的轨迹，虚线为短程估算；支持专服", WorldHudMenuAction::ToggleTankRockPath, -1},
+	{UiId::WorldNoticeRockSkeet, L"爆石（Rock Skeet）", UiId::WorldNoticeRockSkeetDesc, L"    自己打碎飞行中的 Tank 石头时显示约 2 秒；枪和近战均可触发", WorldHudMenuAction::ToggleRockSkeet, kMenuPageWorldNoticeRockSkeet},
 };
 inline constexpr WorldNoticeBadge WorldNoticeMenuBadge(int page) {
 	switch (page) {
@@ -104,6 +106,9 @@ inline constexpr WorldNoticeBadge WorldNoticeMenuBadge(int page) {
 	case kMenuPageWorldNoticeTongueCut: return WorldNoticeBadge::TongueCut;
 	case kMenuPageWorldNoticeMeleeCrown: return WorldNoticeBadge::MeleeCrown;
 	case kMenuPageWorldNoticeCrown: return WorldNoticeBadge::Crown;
+	case kMenuPageWorldNoticeRockSkeet: return WorldNoticeBadge::RockSkeet;
+	case kMenuPageWorldNoticeTankSlayer: return WorldNoticeBadge::TankSlayer;
+	case kMenuPageWorldNoticeBlackWhite: return WorldNoticeBadge::BlackWhite;
 	default: return WorldNoticeBadge::Count;
 	}
 }
@@ -135,7 +140,7 @@ inline constexpr bool WorldHudMenuItemsValid() {
 		if ((item.action == WorldHudMenuAction::OpenPage || WorldNoticeMenuBadge(item.targetPage) != WorldNoticeBadge::Count)
 			!= (item.targetPage >= 0)) return false;
 	}
-	return WorldHudMenuItemCount() == 25 && WorldHudMenuPageCount() == 3;
+	return WorldHudMenuItemCount() == 26 && WorldHudMenuPageCount() == 3;
 }
 static_assert(WorldHudMenuItemsValid(), "world HUD menu order, targets, or pagination need review");
 inline const WorldHudMenuItem* WorldHudMenuItemAt(int subpage, int digit) {
@@ -147,6 +152,7 @@ inline bool WorldHudMenuItemEnabled(WorldHudMenuAction action) {
 	switch (action) {
 	case WorldHudMenuAction::ToggleHideAll: return g_optHideAllWorldHud;
 	case WorldHudMenuAction::ToggleTankRockPath: return TankRockPathEnabled();
+	case WorldHudMenuAction::ToggleRockSkeet: return g_optWorldRockSkeet;
 	case WorldHudMenuAction::ToggleTeamHud: return g_optTeamWorldHud;
 	case WorldHudMenuAction::ToggleWitchKill: return g_optWorldWitchKill;
 	case WorldHudMenuAction::ToggleTankKill: return g_optWorldTankKill;

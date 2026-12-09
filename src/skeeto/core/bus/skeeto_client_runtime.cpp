@@ -1291,6 +1291,7 @@ static bool HudAnyCustomPaintWanted() {
 		|| (g_optWorldTongueCut && g_worldTongueCutNotice.until > now)
 		|| ((g_optWorldMeleeCrown || g_optWorldCrown) && g_worldCrownNotice.until > now)
 		|| (g_optWorldTankSlayer && g_worldTankSlayerNotice.until > now)
+		|| WorldNoticeRockSkeetActive(now)
 		|| g_optWorldActionProgress || (g_optWorldBileMark && g_worldBileAnyActive)
 		|| g_optWorldBlackWhite
 		|| (g_optWorldWitchStartle && g_worldWitchStartleAny)) return true;
@@ -3171,7 +3172,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	LastMusicPaintPump(); // Driver-only: bounded roster sampling, no HUD or sound hook.
 	const bool gameUiVisibleNow = EngGameUiVisible();
 	g_paintGameUiVisible.store(gameUiVisibleNow, std::memory_order_relaxed);
-	TankRockPathPump(TankRockPathEnabled() && playableWorld && !gameUiVisibleNow
+	TankRockPathPump(playableWorld && !gameUiVisibleNow
 		&& !g_paintLoading.load(std::memory_order_relaxed)
 		&& !g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)
 		&& !g_hudPostMissionQuiet && !g_optHideAllWorldHud && !g_optPauseSampling && SkeetoFeaturesOn(),

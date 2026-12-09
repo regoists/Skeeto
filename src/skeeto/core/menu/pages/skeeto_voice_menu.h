@@ -18,12 +18,13 @@ inline constexpr VoiceHudMenuItem kVoiceHudMenuItems[] = {
 static_assert(_countof(kVoiceHudMenuItems) == 3 && _countof(kVoiceHudMenuItems) <= kMenuItemsPerPage,
 	"voice HUD settings must stay within one numbered page");
 
-enum class BwSelfHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
+enum class BwSelfHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition, ToggleStyle };
 struct BwSelfHudMenuItem { BwSelfHudMenuAction action; };
 inline constexpr BwSelfHudMenuItem kBwSelfHudMenuItems[] = {
 	{BwSelfHudMenuAction::Toggle}, {BwSelfHudMenuAction::AdjustScale}, {BwSelfHudMenuAction::ResetPosition},
+	{BwSelfHudMenuAction::ToggleStyle},
 };
-static_assert(_countof(kBwSelfHudMenuItems) == 3 && _countof(kBwSelfHudMenuItems) <= kMenuItemsPerPage,
+static_assert(_countof(kBwSelfHudMenuItems) == 4 && _countof(kBwSelfHudMenuItems) <= kMenuItemsPerPage,
 	"bw self HUD settings must stay within one numbered page");
 
 int VoiceHudMenuPageCount();
@@ -85,7 +86,7 @@ void BwSelfHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, CO
 		int y = 48;
 		const int lh = MenuDesignLineH();
 		y = SurfWrapDesign(y, cHint,
-			UiText(UiId::BwSelfHudHint, L"    与世界 HUD 队友裂心心电图同款，改为屏幕 HUD；自己处于二倒黑白时常驻，恢复后消失。"), MenuHintGap());
+			UiText(UiId::BwSelfHudHint, L"    自己处于二倒黑白时显示裂心，恢复后消失；图标样式不影响队友提示。"), MenuHintGap());
 		for (int i = 0; i < SinglePageMenuItemCount(kBwSelfHudMenuItems); ++i) {
 			const int digit = i + 1;
 			COLORREF rowColor = cText;
@@ -98,6 +99,15 @@ void BwSelfHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, CO
 				swprintf_s(buf, 192, UiText(UiId::BwSelfHudScale, L"[2] 整体 【%d%%】  `-`/`=`"), g_bwSelfHudScale);
 				rowColor = cAdjust;
 				break;
+			case BwSelfHudMenuAction::ToggleStyle: {
+				const bool texture = (g_worldNoticeTextureStyles & WorldNoticeBadgeBit(WorldNoticeBadge::SelfBlackWhite)) != 0;
+				const wchar_t* style = texture
+					? UiText(UiId::WorldNoticeStyleTexture, L"贴图")
+					: UiText(UiId::WorldNoticeStyleClassic, L"原版绘制");
+				swprintf_s(buf, 192, UiText(UiId::BwSelfHudIconStyle, L"[4] 图标样式 【%s】"), style);
+				rowColor = cAdjust;
+				break;
+			}
 			case BwSelfHudMenuAction::ResetPosition:
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::BwSelfHudResetPos, L"[3] 复位位置（准星下方）"), _TRUNCATE);
 				break;

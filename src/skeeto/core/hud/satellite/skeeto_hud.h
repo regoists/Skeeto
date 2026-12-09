@@ -315,10 +315,16 @@ int SkeetoIdleHumanUserIdForBot(int botEnt);
 void TeamHudGather();
 const wchar_t* TeamHudCharName(int ch);
 void TeamWorldHudPaint();
-enum class WorldNoticeBadge : unsigned { MeleeSkeet, Level, Skeet, TongueCut, MeleeCrown, Crown, PerfectCrown, Count };
+enum class WorldNoticeBadge : unsigned { MeleeSkeet, Level, Skeet, TongueCut, MeleeCrown, Crown, PerfectCrown, RockSkeet, TankSlayer, BlackWhite, SelfBlackWhite, Count };
 constexpr unsigned kWorldNoticeAllTextures = (1u << static_cast<unsigned>(WorldNoticeBadge::Count)) - 1;
 constexpr unsigned WorldNoticeBadgeBit(WorldNoticeBadge badge) { return 1u << static_cast<unsigned>(badge); }
+constexpr unsigned kWorldNoticeRockSkeetTexture = WorldNoticeBadgeBit(WorldNoticeBadge::RockSkeet);
+constexpr unsigned kWorldNoticeOriginalStyleMask = kWorldNoticeRockSkeetTexture - 1;
+constexpr unsigned kWorldNoticeNewStyleStart = static_cast<unsigned>(WorldNoticeBadge::TankSlayer);
+constexpr unsigned kWorldNoticeNewStyleMask = kWorldNoticeAllTextures & ~(kWorldNoticeOriginalStyleMask | kWorldNoticeRockSkeetTexture);
 extern unsigned g_worldNoticeTextureStyles;
+void WorldNoticeClearRockSkeet();
+bool WorldNoticeRockSkeetActive(DWORD now);
 void WorldNoticeClear();
 void WorldNoticeSetFriendlyFire(int attackerEnt);
 bool WorldNoticeSurvivorEnt(int ent);
@@ -358,7 +364,7 @@ void WorldNoticeOnWitchKilled(void* ev);
 void WorldNoticeOnTankKilled(void* ev);
 void WorldNoticeOnTankSlayer(void* ev);
 void WorldNoticePaint();
-void WorldNoticeDrawBlackWhite(int cx, int cy, int alpha, int scalePct);
+void WorldNoticeDrawBlackWhite(int cx, int cy, int alpha, int scalePct, WorldNoticeBadge badge);
 void WorldNoticeThickLine(int x0, int y0, int x1, int y1, int thick,
 	int r, int g, int b, int alpha);
 int TeamHudReadHandleIdx(void* e, int off);

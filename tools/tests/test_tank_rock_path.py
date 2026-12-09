@@ -26,7 +26,14 @@ struct Ent {
 	Vec origin{}, launch{}, vel{};
 };
 Ent tank, rock, prop;
-bool dormant = false, haveTrace = true;
+bool dormant = false, haveTrace = true, removed = false;
+bool g_optWorldRockSkeet = false;
+int notices = 0, anchored = 0;
+float anchorX = 0;
+void WorldNoticeSetRockSkeet(const float* world) {
+	++notices;
+	if (world) { ++anchored; anchorX = world[0]; }
+}
 int traces = 0, lines = 0, lookups = 0;
 enum class Terrain { Near, Empty, Wall, Floor, StartSolid };
 Terrain terrain = Terrain::Near;
@@ -52,7 +59,7 @@ ClientClass* EntClientClass(int i) {
 	return i == 5 ? &cls : i == 7 ? &nonRock : nullptr;
 }
 int EntHighestIndex() { return 7; }
-void* EntGet(int i) { return i == 5 ? &rock : nullptr; }
+void* EntGet(int i) { return i == 5 && !removed ? &rock : nullptr; }
 bool EntNetDormant(int i) { return i == 5 && dormant; }
 void* EntFromHandle(int h) { return (h & 0xfff) == 1 ? &tank : nullptr; }
 int FindOffset(RecvTable* t, const char* key) {
@@ -201,6 +208,46 @@ int main() {
 	assert(std::fabs(noHit.predicted[24].x - 1220.f) < .01f); // 3 seconds
 	const auto blocked = predict(Terrain::StartSolid);
 	assert(!blocked.predictedImpact && blocked.predictedCount == 1 && traces == 1);
+	// Rock Skeet only: ready to observe a released rock but never trace its path.
+	frame(false, 2);
+	g_optWorldRockSkeet = true;
+	rock.sim += .05f;
+	rock.origin = {12, 11, 12};
+	traces = 0;
+	frame(true, 3);
+	rock.sim += .05f;
+	rock.origin = {32, 11, 11.6f}; rock.vel = {400, 0, -16};
+	frame(true, 3);
+	assert(traces == 0 && state.tracks[0].trailCount > 0);
+	removed = true;
+	frame(true, 3);
+	assert(notices == 0); // A disappearance alone never awards the notice.
+	TankRockSkeetQueue();
+	frame(true, 3);
+	tick += 120;
+	frame(true, 3);
+	assert(notices == 1 && anchored == 1 && anchorX == 32.f);
+	TankRockSkeetQueue();
+	frame(true, 3);
+	tick += 200;
+	frame(true, 3);
+	assert(notices == 2 && anchored == 1); // No recent disappearance: crosshair fallback.
+	// Two plausible snapshots are ambiguous, so neither may be displayed as the impact.
+	state.vanished[0] = {{100, 11, 12}, tick};
+	state.vanished[1] = {{200, 11, 12}, tick};
+	TankRockSkeetQueue();
+	frame(true, 3);
+	tick += 120;
+	frame(true, 3);
+	assert(notices == 3 && anchored == 1);
+	TankRockSkeetQueue();
+	TankRockSkeetClear();
+	tick += 200;
+	frame(true, 3);
+	assert(notices == 3);
+	g_optWorldRockSkeet = false;
+	frame(true, 3);
+	assert(!state.active);
 	puts("PASS Tank rock path: lifecycle, 3-second budget, distant wall and floor");
 }
 """

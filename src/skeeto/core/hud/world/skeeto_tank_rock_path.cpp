@@ -5,6 +5,7 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_trace_types.h"
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 #include <cstdlib>
 
@@ -18,6 +19,9 @@ constexpr int kForecastPoints = 1 + kNearForecastSegments + kFarForecastSegments
 constexpr float kNearForecastStep = .075f;
 constexpr float kFarForecastStep = .15f;
 constexpr DWORD kFreshMs = 220;
+constexpr DWORD kSkeetWindowMs = 120;
+std::atomic<DWORD> skeetEventAt{0};
+std::atomic<bool> skeetReset{false};
 constexpr unsigned kWorldMask = kContentsSolid | kContentsWindow | 0x8u /* grate */;
 struct Fields {
 	int model, effects, parent, thrower, launch, position, velocity, sim;
@@ -42,6 +46,7 @@ struct Track {
 	int predictedCount;
 	bool predictedImpact;
 };
+struct VanishedRock { Vec pos; DWORD at; };
 struct State {
 	bool active;
 	unsigned map;
@@ -52,6 +57,9 @@ struct State {
 	ClientClass* rockClass;
 	Fields fields;
 	Track tracks[kMaxRocks];
+	VanishedRock vanished[kMaxRocks];
+	unsigned nextVanished;
+	DWORD skeetAt;
 } state{};
 
 using RefFn = const unsigned*(__thiscall*)(void*);
@@ -77,7 +85,7 @@ bool RockClass(ClientClass* cls) {
 	return state.fields.Valid();
 }
 
-void RefreshPhysics(DWORD now) {
+void RefreshPhysics(DWORD now, bool forecast) {
 	if (state.physicsAt && LONG(now - state.physicsAt) < 0) return;
 	state.physicsAt = now + 500u;
 	if (state.concrete <= 0 || state.trunk <= 0) {
@@ -90,6 +98,7 @@ void RefreshPhysics(DWORD now) {
 			if (state.trunk <= 0) state.trunk = fn(info, "models/props_foliage/tree_trunk.mdl");
 		}
 	}
+	if (!forecast) return;
 	int ignored = 0;
 	float gravity = 0.f;
 	// Source's shared grenade gravity multiplier is 0.4, including released Tank rocks.
@@ -147,7 +156,7 @@ void Project(Track& track, const Sample& s) {
 	}
 }
 
-void Update(Track& track, const Sample& sample, DWORD now) {
+void Update(Track& track, const Sample& sample, DWORD now, bool forecast = true) {
 	if (track.trailCount && sample.time == track.time) return;
 	track.predictedCount = 0;
 	track.predictedImpact = false;
@@ -155,7 +164,7 @@ void Update(Track& track, const Sample& sample, DWORD now) {
 		if (now - track.updated > kFreshMs
 			|| !Continuous(track.trail[track.trailCount-1], sample.pos, sample.time - track.time))
 			track.trailCount = 0;
-		else
+		else if (forecast)
 			Project(track, sample);
 	}
 	if (track.trailCount == kTrailPoints) {
@@ -165,6 +174,26 @@ void Update(Track& track, const Sample& sample, DWORD now) {
 	track.trail[track.trailCount++] = sample.pos;
 	track.time = sample.time;
 	track.updated = now;
+}
+
+void ResolveRockSkeet(DWORD now) {
+	if (!state.skeetAt || now - state.skeetAt < kSkeetWindowMs) return;
+	// The retail event contains the killer's userid, but no position or rock ID.
+	// Only use a unique, fresh disappearance; do not guess between multiple rocks.
+	const VanishedRock* match = nullptr;
+	for (const auto& rock : state.vanished) {
+		if (!rock.at) continue;
+		const LONG delta = LONG(rock.at - state.skeetAt);
+		if (delta < -LONG(kSkeetWindowMs) || delta > LONG(kSkeetWindowMs)) continue;
+		if (match) { match = nullptr; break; }
+		match = &rock;
+	}
+	if (match) {
+		const float position[]{match->pos.x, match->pos.y, match->pos.z};
+		WorldNoticeSetRockSkeet(position);
+	} else WorldNoticeSetRockSkeet(nullptr);
+	for (auto& rock : state.vanished) rock = {};
+	state.skeetAt = 0;
 }
 
 struct ScreenStroke {
@@ -211,10 +240,23 @@ void DrawRockPath(const Vec (&points)[N], int count, int width, int height, bool
 }
 }
 
+void TankRockSkeetQueue() {
+	if (g_optWorldRockSkeet)
+		skeetEventAt.store(GetTickCount(), std::memory_order_release);
+}
+
+void TankRockSkeetClear() {
+	skeetEventAt.store(0, std::memory_order_relaxed);
+	skeetReset.store(true, std::memory_order_release);
+}
+
 void TankRockPathPump(bool worldVisible, unsigned mapEpoch) {
 	// Paint owns both snapshots and drawing. No hooks, worker or network writes.
-	if (!TankRockPathEnabled() || !worldVisible || !g_entlist) {
+	const bool forecast = TankRockPathEnabled();
+	const bool skeet = g_optWorldRockSkeet;
+	if ((!forecast && !skeet) || !worldVisible || !g_entlist) {
 		if (state.active) state = {};
+		if (skeet) skeetEventAt.store(0, std::memory_order_relaxed);
 		return;
 	}
 	if (!state.active || state.map != mapEpoch) {
@@ -224,15 +266,30 @@ void TankRockPathPump(bool worldVisible, unsigned mapEpoch) {
 		state.nextIndex = 1;
 	}
 	const DWORD now = GetTickCount();
+	if (skeetReset.exchange(false, std::memory_order_acq_rel)) {
+		for (auto& rock : state.vanished) rock = {};
+		state.skeetAt = 0;
+	}
+	if (skeet) {
+		const DWORD pending = skeetEventAt.exchange(0, std::memory_order_acq_rel);
+		if (pending && now - pending <= kFreshMs) state.skeetAt = pending;
+	}
 	if (state.discoverAt && LONG(now-state.discoverAt) < 0) return;
 	state.discoverAt = now + 25u;
-	RefreshPhysics(now);
-	if (state.concrete <= 0 && state.trunk <= 0) return;
+	RefreshPhysics(now, forecast);
+	if (state.concrete <= 0 && state.trunk <= 0) {
+		if (skeet) ResolveRockSkeet(now);
+		return;
+	}
 	for (auto& t : state.tracks) {
 		if (!t.index) continue;
 		Sample sample{};
-		if (!ReadRock(t.index, t.handle, sample)) t = {};
-		else Update(t, sample, now);
+		if (!ReadRock(t.index, t.handle, sample)) {
+			// A dormant projectile is still present; leaving PVS is not a break.
+			if (skeet && t.trailCount && now - t.updated <= kSkeetWindowMs && !EntGet(t.index))
+				state.vanished[state.nextVanished++ % kMaxRocks] = {t.trail[t.trailCount - 1], now};
+			t = {};
+		} else Update(t, sample, now, forecast);
 	}
 	const int highest = (std::min)(EntHighestIndex(), 2047);
 	if (state.nextIndex > highest) state.nextIndex = 1;
@@ -250,12 +307,13 @@ void TankRockPathPump(bool worldVisible, unsigned mapEpoch) {
 		if (!ReadRock(state.nextIndex, 0, sample)) continue;
 		free->index = state.nextIndex;
 		free->handle = sample.handle;
-		Update(*free, sample, now);
+		Update(*free, sample, now, forecast);
 	}
+	if (skeet) ResolveRockSkeet(now);
 }
 
 void TankRockPathPaint() {
-	if (!state.active) return;
+	if (!TankRockPathEnabled() || !state.active) return;
 	const DWORD now = GetTickCount();
 	int width = 0, height = 0;
 	for (const auto& t : state.tracks) {

@@ -1,5 +1,6 @@
 #include "settings/skeeto_team_world_hud_settings.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "hud/world/skeeto_tank_rock_path.h"
 #include "bus/skeeto_host.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "settings/skeeto_settings_registry.h"
@@ -32,6 +33,7 @@ static bool TeamWorldHudKeyOwned(const char* key) {
 			"world_tongue_cut_notice", "world_melee_crown_notice", "world_crown_notice",
 			"world_action_progress", "world_bile_mark", "world_tank_slayer_notice",
 			"world_witch_startle", "world_black_white", "world_notice_texture_styles",
+			"world_rock_skeet_notice", "world_rock_skeet_texture", "world_extra_notice_texture_styles",
 		};
 		for (const char* owned : kWorldNoticeKeys) {
 			if (!_stricmp(key, owned)) return true;
@@ -63,7 +65,24 @@ bool TeamWorldHudLoadSetting(const char* line) {
 	if (sscanf(line, "team_world_names=%d", &v) == 1) { g_optTeamWorldNames = v != 0; return true; }
 	if (sscanf(line, "team_world_hud=%d", &v) == 1) { g_optTeamWorldHud = v != 0; return true; }
 	if (sscanf(line, "world_notice_texture_styles=%d", &v) == 1) {
-		if (v >= 0 && static_cast<unsigned>(v) <= kWorldNoticeAllTextures) g_worldNoticeTextureStyles = v;
+		if (v >= 0 && static_cast<unsigned>(v) <= kWorldNoticeOriginalStyleMask)
+			g_worldNoticeTextureStyles = (g_worldNoticeTextureStyles & ~kWorldNoticeOriginalStyleMask) | static_cast<unsigned>(v);
+		return true;
+	}
+	if (sscanf(line, "world_rock_skeet_texture=%d", &v) == 1) {
+		g_worldNoticeTextureStyles = (g_worldNoticeTextureStyles & ~kWorldNoticeRockSkeetTexture)
+			| (v ? kWorldNoticeRockSkeetTexture : 0u);
+		return true;
+	}
+	if (sscanf(line, "world_extra_notice_texture_styles=%d", &v) == 1) {
+		if (v >= 0 && static_cast<unsigned>(v) <= (kWorldNoticeNewStyleMask >> kWorldNoticeNewStyleStart))
+			g_worldNoticeTextureStyles = (g_worldNoticeTextureStyles & ~kWorldNoticeNewStyleMask)
+				| (static_cast<unsigned>(v) << kWorldNoticeNewStyleStart);
+		return true;
+	}
+	if (sscanf(line, "world_rock_skeet_notice=%d", &v) == 1) {
+		g_optWorldRockSkeet = v != 0;
+		if (!g_optWorldRockSkeet) WorldNoticeClearRockSkeet();
 		return true;
 	}
 	if (sscanf(line, "world_ff_notice=%d", &v) == 1) { g_optWorldFriendlyFire = v != 0; return true; }
@@ -135,6 +154,9 @@ static void TeamWorldHudSettingsSave(FILE* f) {
 		"team_world_names=%d\n"
 		"team_world_hud=%d\n"
 		"world_notice_texture_styles=%u\n"
+		"world_rock_skeet_notice=%d\n"
+		"world_rock_skeet_texture=%d\n"
+		"world_extra_notice_texture_styles=%u\n"
 		"world_ff_notice=%d\n"
 		"world_witch_notice=%d\n"
 		"world_tank_notice=%d\n"
@@ -164,7 +186,10 @@ static void TeamWorldHudSettingsSave(FILE* f) {
 		g_teamWorldNamesColor,
 		g_optTeamWorldNames ? 1 : 0,
 		g_optTeamWorldHud ? 1 : 0,
-		g_worldNoticeTextureStyles,
+		g_worldNoticeTextureStyles & kWorldNoticeOriginalStyleMask,
+		g_optWorldRockSkeet ? 1 : 0,
+		(g_worldNoticeTextureStyles & kWorldNoticeRockSkeetTexture) ? 1 : 0,
+		(g_worldNoticeTextureStyles & kWorldNoticeNewStyleMask) >> kWorldNoticeNewStyleStart,
 		g_optWorldFriendlyFire ? 1 : 0,
 		g_optWorldWitchKill ? 1 : 0,
 		g_optWorldTankKill ? 1 : 0,
@@ -255,6 +280,8 @@ void TeamWorldHudSettingsResetDefaults() {
 	g_optTeamWorldNames = false;
 	g_optTeamWorldHud = false;
 	g_worldNoticeTextureStyles = kWorldNoticeAllTextures;
+	g_optWorldRockSkeet = false;
+	WorldNoticeClearRockSkeet();
 	g_optWorldWitchKill = false;
 	g_optWorldTankKill = false;
 	g_optWorldRescue = false;

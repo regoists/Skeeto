@@ -26,18 +26,31 @@ def main():
     assert '"world_notice_texture_styles=%u\\n"' in save and "g_worldNoticeTextureStyles" in save
     assert "g_worldNoticeTextureStyles = kWorldNoticeAllTextures;" in block(settings, "void TeamWorldHudSettingsResetDefaults")
 
+    load = block(settings, "bool TeamWorldHudLoadSetting")
+    start = load.index('if (sscanf(line, "world_notice_texture_styles=%d"')
+    end = load.index('if (sscanf(line, "world_rock_skeet_notice=%d"')
+    load_styles = ("bool loadStyles(const char* line) { int v = 0;\n"
+                   + load[start:end] + "return false; }\n")
+
     names = ("static bool WorldNoticeTryDrawBadge", "void WorldNoticeDrawMeleeSkeet",
              "void WorldNoticeDrawLevel", "void WorldNoticeDrawSkeet", "void WorldNoticeDrawTongueCut",
-             "void WorldNoticeDrawCrown")
+             "void WorldNoticeDrawCrown", "void WorldNoticeDrawRockSkeet",
+             "void WorldNoticeDrawTankSlayer", "void WorldNoticeDrawBlackWhite")
     prelude = r"""
 #include <windows.h>
 #include <cassert>
 #include <cstring>
-static int lookups, draws, classic, label, tintA, size = 128, id = 4;
+#include <cstdio>
+static int lookups, draws, classic, label, tintA, size = 128, id = 4, thickLines;
 static bool drawOk = true;
 static const char* path;
 static unsigned long g_worldKillFont = 1, g_teamWorldFont = 1;
 int WorldNoticeKillPx(int v) { return v; }
+int g_hudResolutionScalePct = 100;
+constexpr int s_bwHeartN = 4;
+const float s_bwHeartX[]{-1.f, 0.f, 1.f, 0.f}, s_bwHeartY[]{0.f, 1.f, 0.f, -1.f};
+void WorldNoticeBwHeartUnit() {}
+void TeamHudFillChamfer(int, int, int, int, int) {}
 int SurfHudMat(const char* mat) { ++lookups; path = mat; return id; }
 bool SurfHudMatSize(int texture, int* w, int* h) {
     if (texture < 0) return false;
@@ -55,7 +68,7 @@ void SurfColor(int r, int g, int b, int a) { if (r==255 && g==255 && b==255) tin
 void SurfLine(int,int,int,int) {}
 void SurfOutline(int,int,int,int) {}
 void SurfFill(int,int,int,int) {}
-void WorldNoticeThickLine(int,int,int,int,int,int,int,int,int) {}
+void WorldNoticeThickLine(int,int,int,int,int,int,int,int,int) { ++thickLines; }
 void WorldNoticeDrawTechDiamond(int,int,int,int,int,int,int) { ++classic; }
 int SurfTextWFont(unsigned long,const wchar_t*) { return 8; }
 void SurfTextAt(unsigned long,int,int,COLORREF,const wchar_t*) { ++label; }
@@ -100,15 +113,50 @@ int main() {
     size = 128; drawOk = false;
     draw(1);
     assert(lookups == 12 && draws == 10 && classic == 5 && label == 14);
+    assert(WorldNoticeMenuStyleBadge(kMenuPageWorldNoticeRockSkeet, 2) == WorldNoticeBadge::RockSkeet);
+    assert(WorldNoticeMenuStyleBadge(kMenuPageWorldNoticeRockSkeet, 3) == WorldNoticeBadge::Count);
+    assert(g_worldNoticeTextureStyles & WorldNoticeBadgeBit(WorldNoticeBadge::RockSkeet));
+    drawOk = true;
+    const int before = thickLines;
+    WorldNoticeDrawRockSkeet(100, 200, 183);
+    assert(!strcmp(path, "skeeto/world_notice/rock_skeet") && draws == 11 && thickLines == before);
+    g_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(WorldNoticeBadge::RockSkeet);
+    WorldNoticeDrawRockSkeet(100, 200, 183);
+    assert(lookups == 13 && draws == 11 && thickLines > before && label == 16);
+    assert(g_worldNoticeTextureStyles & WorldNoticeBadgeBit(WorldNoticeBadge::PerfectCrown));
+    WorldNoticeDrawTankSlayer(100, 200, 183);
+    assert(draws == 12 && !strcmp(path, "skeeto/world_notice/tank_slayer"));
+    g_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(WorldNoticeBadge::TankSlayer);
+    WorldNoticeDrawTankSlayer(100, 200, 183);
+    assert(draws == 12 && classic == 6);
+    WorldNoticeDrawBlackWhite(100, 200, 183, 140, WorldNoticeBadge::BlackWhite);
+    assert(draws == 13 && !strcmp(path, "skeeto/world_notice/black_white"));
+    g_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(WorldNoticeBadge::BlackWhite);
+    const int classicLines = thickLines;
+    WorldNoticeDrawBlackWhite(100, 200, 183, 140, WorldNoticeBadge::BlackWhite);
+    assert(draws == 13 && thickLines > classicLines);
+    WorldNoticeDrawBlackWhite(100, 200, 183, 200, WorldNoticeBadge::SelfBlackWhite);
+    assert(draws == 14 && !strcmp(path, "skeeto/world_notice/black_white"));
+    id = -1;
+    const int beforeMissing = thickLines;
+    WorldNoticeDrawBlackWhite(100, 200, 183, 200, WorldNoticeBadge::SelfBlackWhite);
+    assert(draws == 14 && thickLines > beforeMissing);
+    g_worldNoticeTextureStyles = kWorldNoticeAllTextures;
+    assert(loadStyles("world_notice_texture_styles=0"));
+    assert(g_worldNoticeTextureStyles == (kWorldNoticeNewStyleMask | kWorldNoticeRockSkeetTexture));
+    assert(loadStyles("world_extra_notice_texture_styles=2"));
+    assert(loadStyles("world_rock_skeet_texture=0"));
+    assert(loadStyles("world_notice_texture_styles=1"));
+    assert(g_worldNoticeTextureStyles == (1u | WorldNoticeBadgeBit(WorldNoticeBadge::BlackWhite)));
 }
 """
     with TemporaryDirectory(prefix="skeeto-world-notice-style-") as temp:
-        compile_run(prelude + enum + style_line + "\n" + pages + "\n"
+        compile_run(prelude + enum + style_line + "\n" + load_styles + pages + "\n"
                     + block(menu, "inline constexpr WorldNoticeBadge WorldNoticeMenuBadge") + "\n"
                     + block(menu, "inline WorldNoticeBadge WorldNoticeMenuStyleBadge") + "\n"
                     + "\n".join(block(source, name) for name in names)
                     + cases, Path(temp))
-    print("PASS seven world feedback textures, classic mode, and absent/failed textures")
+    print("PASS world feedback textures, independent self/teammate art, and absent/failed textures")
 
 
 if __name__ == "__main__":

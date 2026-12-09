@@ -14,6 +14,6 @@ void ScriptExtrasOnLocalKill(const char* vn, bool melee, bool airborne,
 void ScriptExtrasOnTongueCut();
 void ScriptExtrasOnShove(void* ev);
 void ScriptExtrasOnWitch(bool localKiller);
-void ScriptExtrasOnRock(void* ev);
+void ScriptExtrasOnLocalRockSkeet();
 void ScriptExtrasOnLocalShot();
 bool ScriptExtrasLocalOnLadder();
