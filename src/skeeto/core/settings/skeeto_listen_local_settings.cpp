@@ -2,6 +2,7 @@
 
 #include "bus/skeeto_host.h"
 #include "clientux/listen/skeeto_listen_local.h"
+#include "clientux/listen/skeeto_listen_slots_policy.h"
 #include "clientux/listen/skeeto_listen_director.h"
 #include "settings/skeeto_settings_registry.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
@@ -25,7 +26,8 @@ bool g_optLocalDirector = false;
 bool g_optLocalNoFall = false;
 bool g_optLocalMeleeScriptTiming = false;
 bool g_optLocalPausable = false;
-bool g_optLocalSlots31 = false;
+bool g_optLocalExpandedSlots = false;
+int g_optLocalSlotCapacity = listen_slots::kDefaultExpandedCapacity;
 
 bool g_localDirectorAbs = false;
 int g_localDirectorAlign = 1;
@@ -66,7 +68,8 @@ void ListenLocalSettingsResetDefaults() {
 	g_optLocalNoFall = false;
 	g_optLocalMeleeScriptTiming = false;
 	g_optLocalPausable = false;
-	g_optLocalSlots31 = false;
+	g_optLocalExpandedSlots = false;
+	g_optLocalSlotCapacity = listen_slots::kDefaultExpandedCapacity;
 	ListenLocalSettingsResetHooks();
 	g_localDirectorFont = 18;
 	g_localDirectorScale = 100;
@@ -169,6 +172,7 @@ static void ListenLocalSettingsSave(FILE* f) {
 		"local_melee_script_timing=%d\n"
 		"local_pausable=%d\n"
 		"local_slots31=%d\n"
+		"local_slot_capacity=%d\n"
 		"local_director_abs=%d\n"
 		"local_director_align=%d\n"
 		"local_director_offset_x=%d\n"
@@ -193,7 +197,8 @@ static void ListenLocalSettingsSave(FILE* f) {
 		g_optLocalNoFall ? 1 : 0,
 		g_optLocalMeleeScriptTiming ? 1 : 0,
 		g_optLocalPausable ? 1 : 0,
-		g_optLocalSlots31 ? 1 : 0,
+		g_optLocalExpandedSlots ? 1 : 0,
+		g_optLocalSlotCapacity,
 		g_localDirectorAbs ? 1 : 0,
 		g_localDirectorAlign,
 		g_localDirectorOffX,
@@ -266,7 +271,9 @@ static void ListenLocalSettingsLoad(const char* key, const char* value) {
 	else if (!_stricmp(key, "local_pausable") && sscanf(value, "%d", &v) == 1)
 		g_optLocalPausable = v != 0;
 	else if (!_stricmp(key, "local_slots31") && sscanf(value, "%d", &v) == 1)
-		g_optLocalSlots31 = v != 0;
+		g_optLocalExpandedSlots = v != 0;
+	else if (!_stricmp(key, "local_slot_capacity") && sscanf(value, "%d", &v) == 1)
+		g_optLocalSlotCapacity = listen_slots::NormalizeExpandedCapacity(v);
 	else if (!_stricmp(key, "local_director_abs") && sscanf(value, "%d", &v) == 1)
 		g_localDirectorAbs = v != 0;
 	else if (!_stricmp(key, "local_director_align") && sscanf(value, "%d", &v) == 1)

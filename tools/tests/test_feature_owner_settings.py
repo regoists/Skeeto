@@ -41,7 +41,7 @@ static void EngEmitLocalSfxBus(const char*, float, SfxEmitBus) { ++emits; }
         require_block(locate("skeeto_client_runtime.cpp"), r"^void HudClampFont\(int\* font\) \{"),
         require_block(locate("skeeto_surf_helpers.cpp"), r"^void ClampHudAbsCoord\("),
         require_block(locate("skeeto_surf_helpers.cpp"), r"^int HudClampScale\("),
-        definitions(clock, r"^(?:static )?(?:int|bool) g_(?:optClock|clock(?:Align|Abs|OffX|OffY|Font|Scale|LayoutFont|HudSawLayoutFont)) = [^;\n]+;", 9),
+        definitions(clock, r"^(?:static )?(?:int|bool) g_(?:optClock|clock(?:Align|Abs|OffX|OffY|Font|Scale|LayoutFont|HudSawLayoutFont|Texture)) = [^;\n]+;", 10),
         definitions(netgraph, r"^(?:int|bool) g_(?:optNetGraphHud|netGraphHud(?:Detail|Align|Abs|OffX|OffY|Font|Scale|LayoutFont)) = [^;\n]+;", 9),
         definitions(cache_hud, r"^(?:static )?(?:int|bool) g_(?:optCacheOffloadHud|cacheHud(?:Font|Abs|OffX|Dirty)) = [^;\n]+;", 5),
         definitions(feedback, r"^static std::atomic<unsigned> g_bloodSplat(?:Due|Cooldown)\{0\};", 2),
@@ -49,7 +49,7 @@ static void EngEmitLocalSfxBus(const char*, float, SfxEmitBus) { ++emits; }
     # Some callers are above their implementations in production.
     parts.append("void ClampClockHud(); void ClampNetGraphHud();")
     for file, functions in (
-        (clock, ("ClockSettingsLoadBegin", "ClockSettingsLoadEnd", "ClockSettingsLoad", "ClampClockHud")),
+        (clock, ("ClockSettingsLoadBegin", "ClockSettingsLoadEnd", "ClockSettingsLoad", "ClockSettingsSave", "ClockSettingsResetDefaults", "ClampClockHud")),
         (netgraph, ("NetGraphSettingsLoadEnd", "ClampNetGraphHud", "NetGraphSettingsLoad")),
         (cache_hud, ("CacheOffloadHudInvalidateFont", "CacheOffloadHudResetSettings", "ClampCacheOffloadHud")),
         (feedback, ("HitFeedbackMenuOnBloodSplatDisabled", "HitFeedbackBloodSplatReset",
@@ -58,7 +58,19 @@ static void EngEmitLocalSfxBus(const char*, float, SfxEmitBus) { ++emits; }
         parts.extend(require_block(locate(file), rf"^(?:static )?void {name}\(") for name in functions)
     parts.append(r"""
 int main() {
-    assert(!g_optClock && g_clockFont == 26 && g_clockLayoutFont == 26);
+    assert(!g_optClock && g_clockFont == 26 && g_clockLayoutFont == 26 && g_clockTexture);
+    ClockSettingsLoad("clock_texture", "0");
+    assert(!g_clockTexture);
+    FILE* saved = tmpfile();
+    assert(saved);
+    ClockSettingsSave(saved);
+    rewind(saved);
+    char ini[512]{};
+    fread(ini, 1, sizeof(ini) - 1, saved);
+    fclose(saved);
+    assert(strstr(ini, "clock_texture=0"));
+    ClockSettingsResetDefaults();
+    assert(g_clockTexture);
     ClockSettingsLoadBegin();
     ClockSettingsLoad("clock_font", "40");
     ClampClockHud();

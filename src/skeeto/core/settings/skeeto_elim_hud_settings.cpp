@@ -30,6 +30,7 @@ int g_speedOffX = 0;
 int g_speedOffY = 48;
 int g_speedFont = 36;
 int g_speedScale = 100;
+bool g_speedTexture = true;
 int g_speedLayoutFont = 36;
 
 int g_timerAlign = 4;
@@ -38,6 +39,7 @@ int g_timerOffX = 0;
 int g_timerOffY = 10;
 int g_timerFont = 28;
 int g_timerScale = 100;
+bool g_timerTexture = true;
 int g_timerLayoutFont = 28;
 
 static bool g_elimHudHadKeys = false;
@@ -99,6 +101,7 @@ void ElimHudSettingsResetDefaults() {
 	g_speedOffY = 48;
 	g_speedFont = 36;
 	g_speedScale = 100;
+	g_speedTexture = true;
 	g_speedLayoutFont = 36;
 	g_optTimer = false;
 	g_timerAlign = 4;
@@ -107,6 +110,7 @@ void ElimHudSettingsResetDefaults() {
 	g_timerOffY = 10;
 	g_timerFont = 28;
 	g_timerScale = 100;
+	g_timerTexture = true;
 	g_timerLayoutFont = 28;
 }
 
@@ -182,7 +186,7 @@ static void ElimHudSettingsSave(FILE* f) {
 		"speed_offset_y=%d\n"
 		"speed_font=%d\n"
 		"speed_scale=%d\n"
-		"speed_layout_font=%d\n",
+		"speed_layout_font=%d\nspeed_texture=%d\n",
 		g_optSpeed ? 1 : 0,
 		g_speedAlign,
 		g_speedAbs ? 1 : 0,
@@ -190,7 +194,7 @@ static void ElimHudSettingsSave(FILE* f) {
 		g_speedOffY,
 		g_speedFont,
 		g_speedScale,
-		g_speedLayoutFont);
+		g_speedLayoutFont, g_speedTexture ? 1 : 0);
 	fprintf(f,
 		"timer=%d\n"
 		"timer_align=%d\n"
@@ -199,7 +203,7 @@ static void ElimHudSettingsSave(FILE* f) {
 		"timer_offset_y=%d\n"
 		"timer_font=%d\n"
 		"timer_scale=%d\n"
-		"timer_layout_font=%d\n",
+		"timer_layout_font=%d\ntimer_texture=%d\n",
 		g_optTimer ? 1 : 0,
 		g_timerAlign,
 		g_timerAbs ? 1 : 0,
@@ -207,7 +211,7 @@ static void ElimHudSettingsSave(FILE* f) {
 		g_timerOffY,
 		g_timerFont,
 		g_timerScale,
-		g_timerLayoutFont);
+		g_timerLayoutFont, g_timerTexture ? 1 : 0);
 }
 
 static void ElimHudSettingsLoad(const char* key, const char* value) {
@@ -264,6 +268,8 @@ static void ElimHudSettingsLoad(const char* key, const char* value) {
 		g_speedOffY = v;
 	} else if (!_stricmp(key, "speed_font") && sscanf(value, "%d", &v) == 1) {
 		g_speedFont = v;
+	} else if (!_stricmp(key, "speed_texture") && sscanf(value, "%d", &v) == 1) {
+		g_speedTexture = v != 0;
 	} else if (!_stricmp(key, "speed_scale") && sscanf(value, "%d", &v) == 1) {
 		g_speedScale = v;
 	} else if (!_stricmp(key, "speed_layout_font") && sscanf(value, "%d", &v) == 1) {
@@ -281,6 +287,8 @@ static void ElimHudSettingsLoad(const char* key, const char* value) {
 		g_timerOffY = v;
 	} else if (!_stricmp(key, "timer_font") && sscanf(value, "%d", &v) == 1) {
 		g_timerFont = v;
+	} else if (!_stricmp(key, "timer_texture") && sscanf(value, "%d", &v) == 1) {
+		g_timerTexture = v != 0;
 	} else if (!_stricmp(key, "timer_scale") && sscanf(value, "%d", &v) == 1) {
 		g_timerScale = v;
 	} else if (!_stricmp(key, "timer_layout_font") && sscanf(value, "%d", &v) == 1) {

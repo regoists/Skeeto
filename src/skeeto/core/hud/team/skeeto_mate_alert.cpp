@@ -1,4 +1,5 @@
 #include "hud/team/skeeto_mate_alert.h"
+#include "hud/team/skeeto_mate_alert_card.h"
 #include "hud/team/skeeto_mate_alert_externs.h"
 #include "settings/skeeto_settings_registry.h"
 #include "bus/skeeto_proxy_bridge.h"
@@ -23,6 +24,7 @@
 bool g_optMateLastLife = false;
 bool g_optMateSave = false;
 bool g_optMateLowHp = false;
+bool g_mateAlertTexture[3] = {true, true, true};
 const int kMateDefY[3] = { 40, 180, 320 };
 MatePlace g_matePlace[3] = {
 	{ false, 0, 18, 40, 100 },
@@ -307,6 +309,31 @@ static void MateAlertIcon(int kind, int cx, int cy, int a, int sc) {
 	}
 }
 
+static int MateAlertCardTexture(int kind) {
+	if (!g_mateAlertTexture[kind]) return -1;
+	static constexpr const char* materials[] = {
+		"skeeto/mate_alert/last_life", "skeeto/mate_alert/low_health",
+		"skeeto/mate_alert/key_protection"
+	};
+	const int id = SurfHudMat(materials[kind]);
+	int w = 0, h = 0;
+	return SurfHudMatSize(id, &w, &h) && w == mate_card::TextureWidth
+		&& h == mate_card::TextureHeight ? id : -1;
+}
+
+static bool MateAlertDrawCard(int texture, int x, int y, int height, mate_card::Layout card, int alpha) {
+	constexpr float u0 = float(mate_card::LeftPixels) / mate_card::TextureWidth;
+	constexpr float u1 = 1.f - float(mate_card::RightPixels) / mate_card::TextureWidth;
+	constexpr float v1 = float(mate_card::ArtHeight) / mate_card::TextureHeight;
+	SurfColor(255, 255, 255, alpha);
+	const int x1 = x + card.left;
+	const int x2 = x + card.width - card.right;
+	const int y2 = y + height;
+	return SurfDrawTexturedUv(x, y, x1, y2, texture, 0.f, 0.f, u0, v1)
+		&& SurfDrawTexturedUv(x1, y, x2, y2, texture, u0, 0.f, u1, v1)
+		&& SurfDrawTexturedUv(x2, y, x + card.width, y2, texture, u1, 0.f, 1.f, v1);
+}
+
 void MateAlertPaint() {
 	const int previewKind = HudMenuPage(kMenuPageMateLast) ? kMateLast
 		: HudMenuPage(kMenuPageMateLow) ? kMateLow
@@ -397,14 +424,29 @@ void MateAlertPaint() {
 		const int rowH = padT + tagPx + lineGap + mainPx + padB;
 		const int gap = HudScalePx(10, sc);
 		const int iconW = HudScalePx(64, sc);
+		const int cardPad = HudScalePx(10, sc);
+		const int cardLimit = sw - HudScalePx(12, sc);
+		int texture = MateAlertCardTexture(kind);
+		if (!mate_card::Measure(rowH, 0, cardPad, cardLimit).width) texture = -1;
 		wchar_t mains[kMateAlertMax][72]{};
 		int rowW[kMateAlertMax]{};
-		int maxW = iconW + HudScalePx(160, sc);
+		mate_card::Layout cards[kMateAlertMax]{};
+		const wchar_t* tag = MateAlertTag(kind);
+		const auto mainWidth = [kind](const wchar_t* s) { return SurfTextWFont(g_mateFontMain[kind], s); };
+		const auto tagWidth = [kind](const wchar_t* s) { return SurfTextWFont(g_mateFontTag[kind], s); };
+		const int tagW = tagWidth(tag);
+		int maxW = texture >= 0 ? 0 : iconW + HudScalePx(160, sc);
 		for (int i = 0; i < n; ++i) {
 			MateAlertMain(mains[i], 72, show[i].kind, show[i].name);
-			const int tw = SurfTextWFont(g_mateFontMain[kind], mains[i]);
-			const int tagW = SurfTextWFont(g_mateFontTag[kind], MateAlertTag(show[i].kind));
-			rowW[i] = iconW + HudScalePx(16, sc) + (tw > tagW ? tw : tagW) + HudScalePx(18, sc);
+			const int tw = mainWidth(mains[i]);
+			const int textW = tw > tagW ? tw : tagW;
+			if (texture >= 0) {
+				cards[i] = mate_card::Measure(rowH, textW, cardPad, cardLimit);
+				rowW[i] = cards[i].width;
+				if (tw > cards[i].textWidth) mate_card::FitText(mains[i], cards[i].textWidth, mainWidth);
+			} else {
+				rowW[i] = iconW + HudScalePx(16, sc) + textW + HudScalePx(18, sc);
+			}
 			if (rowW[i] > maxW) maxW = rowW[i];
 		}
 		MatePlace& place = g_matePlace[kind];
@@ -429,6 +471,18 @@ void MateAlertPaint() {
 			const int x = ax;
 			const int y = ay + i * (rowH + gap);
 			const int rw = rowW[i];
+			const int tagY = y + padT;
+			const int mainY = tagY + tagPx + lineGap;
+			if (texture >= 0 && MateAlertDrawCard(texture, x, y, rowH, cards[i], alpha)) {
+				const int tx = x + cards[i].left + cardPad;
+				wchar_t fittedTag[40]{};
+				wcscpy_s(fittedTag, tag);
+				if (tagW > cards[i].textWidth)
+					mate_card::FitText(fittedTag, cards[i].textWidth, tagWidth);
+				SurfTextAt(g_mateFontTag[kind], tx, tagY, RGB(cr, cg, cb), fittedTag);
+				SurfTextAt(g_mateFontMain[kind], tx, mainY, RGB(245, 246, 248), mains[i]);
+				continue;
+			}
 			SurfColor(cr, cg, cb, alpha * 28 / 255);
 			SurfFill(x - 2, y - 2, x + rw + 2, y + rowH + 2);
 			SurfColor(14, 16, 20, alpha * 210 / 255);
@@ -437,8 +491,6 @@ void MateAlertPaint() {
 			SurfFill(x, y, x + HudScalePx(3, sc), y + rowH);
 			SurfFill(x, y, x + rw, y + HudScalePx(2, sc));
 			SurfColor(255, 255, 255, alpha * 36 / 255);
-			const int tagY = y + padT;
-			const int mainY = tagY + tagPx + lineGap;
 			SurfFill(x + iconW, tagY, x + iconW + 1, mainY + mainPx);
 			MateAlertIcon(show[i].kind, x + iconW / 2, y + rowH / 2, alpha, sc);
 			const int tx = x + iconW + HudScalePx(14, sc);
@@ -457,6 +509,7 @@ void MateAlertSettingsResetDefaults() {
 	g_optMateLastLife = false;
 	g_optMateSave = false;
 	g_optMateLowHp = false;
+	for (bool& texture : g_mateAlertTexture) texture = true;
 	MateAlertClear();
 	MateAlertResetPos();
 }
@@ -467,6 +520,7 @@ static void MateAlertSettingsSave(FILE* f) {
 		"mate_alert_last=%d\n"
 		"mate_alert_save=%d\n"
 		"mate_alert_lowhp=%d\n"
+		"mate_last_texture=%d\nmate_low_texture=%d\nmate_save_texture=%d\n"
 		"mate_last_abs=%d\n"
 		"mate_last_align=%d\n"
 		"mate_last_offset_x=%d\n"
@@ -485,6 +539,7 @@ static void MateAlertSettingsSave(FILE* f) {
 		g_optMateLastLife ? 1 : 0,
 		g_optMateSave ? 1 : 0,
 		g_optMateLowHp ? 1 : 0,
+		g_mateAlertTexture[0] ? 1 : 0, g_mateAlertTexture[1] ? 1 : 0, g_mateAlertTexture[2] ? 1 : 0,
 		g_matePlace[0].abs ? 1 : 0, g_matePlace[0].align, g_matePlace[0].ox, g_matePlace[0].oy, g_matePlace[0].scale,
 		g_matePlace[1].abs ? 1 : 0, g_matePlace[1].align, g_matePlace[1].ox, g_matePlace[1].oy, g_matePlace[1].scale,
 		g_matePlace[2].abs ? 1 : 0, g_matePlace[2].align, g_matePlace[2].ox, g_matePlace[2].oy, g_matePlace[2].scale);
@@ -498,6 +553,12 @@ static void MateAlertSettingsLoad(const char* key, const char* value) {
 		g_optMateSave = v != 0;
 	else if (!_stricmp(key, "mate_alert_lowhp") && sscanf(value, "%d", &v) == 1)
 		g_optMateLowHp = v != 0;
+	else if (!_stricmp(key, "mate_last_texture") && sscanf(value, "%d", &v) == 1)
+		g_mateAlertTexture[0] = v != 0;
+	else if (!_stricmp(key, "mate_low_texture") && sscanf(value, "%d", &v) == 1)
+		g_mateAlertTexture[1] = v != 0;
+	else if (!_stricmp(key, "mate_save_texture") && sscanf(value, "%d", &v) == 1)
+		g_mateAlertTexture[2] = v != 0;
 	else if (!_stricmp(key, "mate_last_abs") && sscanf(value, "%d", &v) == 1)
 		g_matePlace[0].abs = v != 0;
 	else if (!_stricmp(key, "mate_last_align") && sscanf(value, "%d", &v) == 1)

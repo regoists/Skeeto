@@ -1,5 +1,6 @@
 #include "clientux/scan/skeeto_alarm_car_glow.h"
 #include "clientux/scan/skeeto_clientux_scan.h"
+#include "clientux/scan/skeeto_outline_slots.h"
 #include "menu/pages/skeeto_interact_scan_menu.h"
 #include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -27,11 +28,12 @@ extern std::atomic<unsigned> g_campaignMapEpoch;
 bool g_alarmCarGlowRejected = false;
 bool g_alarmCarGlowApproxArmed = false;
 
-static constexpr int kAlarmCarCap = 16;
 static constexpr int kAlarmCarKind = 8;
-static CampaignOutlineSlot g_alarmCarSlots[kAlarmCarCap];
-static int g_alarmCarGlassHandle[kAlarmCarCap]{}; // paired glass; used when m_bDisabled is absent
-static int g_alarmCarOwned = 0;
+struct AlarmCarSlot {
+	CampaignOutlineSlot glow;
+	int glassHandle = 0; // Paired glass provides client-visible armed state.
+};
+static OutlineSlots<AlarmCarSlot> g_alarmCarSlots;
 static ClientClass* g_alarmCarDynClass = nullptr;
 static int g_alarmCarDisabledOff = -1;
 static int g_alarmCarMoveParentOff = -1;
@@ -41,14 +43,10 @@ static int g_alarmCarCursor = 33;
 static unsigned g_alarmCarSeenEpoch = 0;
 
 void AlarmCarGlowClear(bool restore) {
-	for (int i = 0; i < kAlarmCarCap; ++i) {
-		auto& slot = g_alarmCarSlots[i];
-		if (!slot.handle) { g_alarmCarGlassHandle[i] = 0; continue; }
-		if (restore) CampaignOutlineRestore(slot);
-		else { CampaignOutlineForgetSlot(slot); }
-		g_alarmCarGlassHandle[i] = 0;
-	}
-	g_alarmCarOwned = 0;
+	g_alarmCarSlots.RemoveIf([restore](AlarmCarSlot& slot) {
+		if (restore) CampaignOutlineRestore(slot.glow); else CampaignOutlineForgetSlot(slot.glow);
+		return true;
+	});
 }
 
 static bool AlarmCarGlowPathHas(const char* path, const char* needle) {
@@ -152,23 +150,9 @@ static bool AlarmCarGlowGlassStillArmed(int glassHandle, int carHandle) {
 	return AlarmCarGlowIsAlarmGlass(TeamHudModelNameInner(model & 0xffff, true));
 }
 
-static int AlarmCarGlowOwnedSlotForCar(int carHandle) {
-	if (!carHandle) return -1;
-	for (int i = 0; i < kAlarmCarCap; ++i)
-		if (g_alarmCarSlots[i].handle == carHandle) return i;
-	return -1;
-}
-
-static void AlarmCarGlowDropSlot(int idx) {
-	if (idx < 0 || idx >= kAlarmCarCap || !g_alarmCarSlots[idx].handle) return;
-	CampaignOutlineRestore(g_alarmCarSlots[idx]);
-	g_alarmCarGlassHandle[idx] = 0;
-	if (g_alarmCarOwned > 0) --g_alarmCarOwned;
-}
-
 void AlarmCarGlowPump() {
 	if (!g_optAlarmCarGlow) {
-		if (g_alarmCarOwned) AlarmCarGlowClear(true);
+		if (g_alarmCarSlots.Size()) AlarmCarGlowClear(true);
 		return;
 	}
 	const unsigned epoch = g_campaignMapEpoch.load(std::memory_order_relaxed);
@@ -179,7 +163,7 @@ void AlarmCarGlowPump() {
 		g_alarmCarNextAt = 0;
 	}
 	if (!g_engine || !EngInGame()) {
-		if (g_alarmCarOwned) AlarmCarGlowClear(false);
+		if (g_alarmCarSlots.Size()) AlarmCarGlowClear(false);
 		return;
 	}
 	const DWORD now = GetTickCount();
@@ -195,16 +179,15 @@ void AlarmCarGlowPump() {
 		&& EntRead(local, g_offTeam, &team) && team == 2
 		&& EntRead(local, g_offLifeState, &life) && life == 0;
 	if (!playing) {
-		if (g_alarmCarOwned) AlarmCarGlowClear(!loading);
+		if (g_alarmCarSlots.Size()) AlarmCarGlowClear(!loading);
 		return;
 	}
 	if (!AlarmCarGlowResolve()) return;
 	const int color = (int)AcidOutlineColorRgb(g_optAlarmCarGlowColor);
 	const int range = AlarmCarGlowNormRange(g_optAlarmCarGlowRange);
 	g_alarmCarGlowApproxArmed = true; // car m_bDisabled is not on the client RecvTable
-	for (int i = 0; i < kAlarmCarCap; ++i) {
-		auto& slot = g_alarmCarSlots[i];
-		if (!slot.handle) continue;
+	g_alarmCarSlots.RemoveIf([&](AlarmCarSlot& entry) {
+		auto& slot = entry.glow;
 		void* entity = EntFromHandleStrict(slot.handle);
 		int current[4]{};
 		bool keep = false;
@@ -212,7 +195,7 @@ void AlarmCarGlowPump() {
 			const bool stillOurs = current[3] == slot.written[3] || current[0] == slot.written[0];
 			const bool released = current[0] == slot.before[0] && current[3] == slot.before[3];
 			if ((stillOurs || released)
-				&& AlarmCarGlowGlassStillArmed(g_alarmCarGlassHandle[i], slot.handle)) {
+				&& AlarmCarGlowGlassStillArmed(entry.glassHandle, slot.handle)) {
 				keep = true;
 				if (current[1] != range)
 					EntWrite(entity, CampaignOutlineGlowTypeOffset() + 4, range);
@@ -228,8 +211,9 @@ void AlarmCarGlowPump() {
 				slot.written[3] = color;
 			}
 		}
-		if (!keep) AlarmCarGlowDropSlot(i);
-	}
+		if (!keep) CampaignOutlineRestore(slot);
+		return !keep;
+	});
 	const int highest = EntHighestIndex();
 	const int hi = highest < 2047 ? highest : 2047;
 	for (int n = 0; n < 128 && hi >= 33; ++n) {
@@ -247,8 +231,8 @@ void AlarmCarGlowPump() {
 		if (AlarmCarGlowIsOrdinaryCarGlass(path)) {
 			void* parentCar = EntFromHandle(parentHandle);
 			const int carHandle = parentCar ? CampaignOutlineHandle(parentCar) : 0;
-			const int owned = AlarmCarGlowOwnedSlotForCar(carHandle ? carHandle : parentHandle);
-			if (owned >= 0) AlarmCarGlowDropSlot(owned);
+			g_alarmCarSlots.RemoveAt(g_alarmCarSlots.Find(carHandle ? carHandle : parentHandle),
+				[](AlarmCarSlot& slot) { CampaignOutlineRestore(slot.glow); });
 			continue;
 		}
 		if (!AlarmCarGlowIsAlarmGlass(path)) continue;
@@ -258,16 +242,9 @@ void AlarmCarGlowPump() {
 		const int handle = CampaignOutlineHandle(car);
 		if (!handle) continue;
 		const int glassHandle = CampaignOutlineHandle(glass);
-		int freeIdx = -1;
-		bool owned = false;
-		for (int i = 0; i < kAlarmCarCap; ++i) {
-			if (g_alarmCarSlots[i].handle == handle) { owned = true; break; }
-			if (!g_alarmCarSlots[i].handle && freeIdx < 0) freeIdx = i;
-		}
-		if (owned || freeIdx < 0) continue;
-		if (!CampaignOutlineAcquire(g_alarmCarSlots[freeIdx], car, handle, kAlarmCarKind, color, range))
-			continue;
-		g_alarmCarGlassHandle[freeIdx] = glassHandle;
-		++g_alarmCarOwned;
+		g_alarmCarSlots.Add(handle, [&](AlarmCarSlot& slot) {
+			slot.glassHandle = glassHandle;
+			return CampaignOutlineAcquire(slot.glow, car, handle, kAlarmCarKind, color, range);
+		});
 	}
 }

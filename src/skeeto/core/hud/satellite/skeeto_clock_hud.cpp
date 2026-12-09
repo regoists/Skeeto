@@ -1,4 +1,5 @@
 #include "hud/satellite/skeeto_clock_hud.h"
+#include "hud/satellite/skeeto_instrument_skin.h"
 #include "hud/satellite/skeeto_clock_hud_externs.h"
 #include "settings/skeeto_settings_registry.h"
 #include "bus/skeeto_proxy_bridge.h"
@@ -25,6 +26,7 @@ int g_clockOffX = 16;
 int g_clockOffY = 16;
 int g_clockFont = 26;    // time px; date is derived
 int g_clockScale = 100;
+bool g_clockTexture = true;
 int g_clockLayoutFont = 26;
 static bool g_clockHudSawLayoutFont = false;
 
@@ -139,6 +141,29 @@ void ClockPaintHud() {
 	const int timeW = SurfTextWFont(g_clockTimeFont, timeBuf);
 	const int dateW = SurfTextWFont(g_clockDateFont, dateBuf);
 
+	if (g_clockTexture) {
+		using namespace instrument;
+		const int reserved = SurfTextWFont(g_clockTimeFont, L"88:88:88");
+		Size size = Fit({HudScalePx(214, sc), HudScalePx(76, sc)}, ClockDigits,
+			timeW > reserved ? timeW : reserved, g_clockTimeFontTall);
+		size = Fit(size, ClockDate, dateW, g_clockDateFontTall);
+		int x = 0, y = 0;
+		if (DrawPlate(Clock, &g_clockAbs, &g_clockOffX, &g_clockOffY, g_clockAlign, sw, sh, size, &x, &y)) {
+			DrawCenter(x, y, size, ClockDigits, g_clockTimeFont, timeW, g_clockTimeFontTall,
+				RGB(236, 252, 255), timeBuf);
+			DrawCenter(x, y, size, ClockDate, g_clockDateFont, dateW, g_clockDateFontTall,
+				RGB(164, 216, 228), dateBuf);
+			const int bx = x + Px(size.w, 13), by = y + Px(size.h, 87);
+			const int width = Px(size.w, 76);
+			const int fill = width * st.wSecond / 59;
+			SurfColor(64, 214, 232, 200);
+			if (fill > 0) SurfFill(bx, by, bx + fill, by + 2);
+			SurfColor(255, 255, 255, 28);
+			SurfFill(bx + fill, by, bx + width, by + 2);
+			return;
+		}
+	}
+
 	const int layoutTimePx = HudScalePx(g_clockLayoutFont, sc);
 	const int layoutDatePx = HudScalePx(ClockDateLayoutTall(g_clockLayoutFont), sc);
 	unsigned long layoutTimeFont = HudAcquireLayoutFont(layoutTimePx, clockLayoutTimeFontSlot, 800);
@@ -202,15 +227,17 @@ static void ClockSettingsSave(FILE* f) {
 		"clock_offset_y=%d\n"
 		"clock_font=%d\n"
 		"clock_scale=%d\n"
-		"clock_layout_font=%d\n",
+		"clock_layout_font=%d\nclock_texture=%d\n",
 		g_optClock ? 1 : 0, g_clockAlign, g_clockAbs ? 1 : 0,
-		g_clockOffX, g_clockOffY, g_clockFont, g_clockScale, g_clockLayoutFont);
+		g_clockOffX, g_clockOffY, g_clockFont, g_clockScale, g_clockLayoutFont, g_clockTexture ? 1 : 0);
 }
 static void ClockSettingsLoad(const char* key, const char* value) {
 	if (!key || !value) return;
 	int v = 0;
 	if (!_stricmp(key, "clock") && sscanf(value, "%d", &v) == 1)
 		g_optClock = v != 0;
+	else if (!_stricmp(key, "clock_texture") && sscanf(value, "%d", &v) == 1)
+		g_clockTexture = v != 0;
 	else if (!_stricmp(key, "clock_align") && sscanf(value, "%d", &v) == 1)
 		g_clockAlign = v;
 	else if (!_stricmp(key, "clock_abs") && sscanf(value, "%d", &v) == 1)
@@ -230,6 +257,7 @@ static void ClockSettingsLoad(const char* key, const char* value) {
 }
 void ClockSettingsResetDefaults() {
 	g_optClock = false;
+	g_clockTexture = true;
 	g_clockAlign = 1;
 	g_clockAbs = false;
 	g_clockOffX = 16;
@@ -273,6 +301,9 @@ bool ClockHudMenuKey(int digit) {
 	case ClockHudMenuAction::AdjustScale:
 		g_clockScale = MenuHudScaleCycle(g_clockScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
 		g_clockScale = HudClampScale(g_clockScale);
+		break;
+	case ClockHudMenuAction::ToggleTexture:
+		g_clockTexture = !g_clockTexture;
 		break;
 	case ClockHudMenuAction::ResetPosition:
 		ClockResetPos();

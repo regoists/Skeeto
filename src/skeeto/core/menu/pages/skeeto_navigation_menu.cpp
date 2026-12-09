@@ -5,12 +5,18 @@
 #include "menu/pages/skeeto_interact_scan_menu.h"
 #include "hud/world/skeeto_route_progress_hud_externs.h"
 
-int g_navMenuSel = 0;
+int g_navMenuSel = -1;
+
+static void NavMenuSetAndSave(int index, int value) {
+	skeeto_nav::Set(index, value);
+	RequestDeferredSettingsSave(GetTickCount() + 400u);
+	MenuMarkDirty();
+}
 
 void NavMenuAdjust(int direction) {
 	if (!NavMenuHasSettingSelection()) return;
 	const int index = g_navMenuSel;
-	if (index < 0 || index >= skeeto_nav::kSettingCount) return;
+	if (index <= 0 || index >= skeeto_nav::kSettingCount) return;
 	int value = skeeto_nav::Get(index);
 	if (skeeto_nav::Maximum(index) == 1)
 		value = value ? 0 : 1;
@@ -20,9 +26,7 @@ void NavMenuAdjust(int direction) {
 		value = (value + direction + 7) % 7;
 	else
 		value = ClampAdd(value, direction * NavMenuStep(index), skeeto_nav::Minimum(index), skeeto_nav::Maximum(index));
-	skeeto_nav::Set(index, value);
-	RequestDeferredSettingsSave(GetTickCount() + 400u);
-	MenuMarkDirty();
+	NavMenuSetAndSave(index, value);
 }
 
 bool NavigationMenuKey(int digit) {
@@ -48,8 +52,14 @@ bool NavigationMenuKey(int digit) {
 	const int row = digit - 1;
 	const int index = NavMenuSettingIndexForRow(g_menuPage, g_menuSub, row);
 	if (index >= 0) {
-		g_navMenuSel = index;
-		if (skeeto_nav::Maximum(index) == 1) NavMenuAdjust(+1);
+		if (index == 0) {
+			// The minimap master is a direct action, not an adjustable row.
+			g_navMenuSel = -1;
+			NavMenuSetAndSave(0, skeeto_nav::Enabled() ? 0 : 1);
+		} else {
+			g_navMenuSel = index;
+			if (skeeto_nav::Maximum(index) == 1) NavMenuAdjust(+1);
+		}
 		EngClientCmd("play buttons/button14");
 		return true;
 	}

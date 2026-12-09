@@ -25,6 +25,9 @@ bool MateAlertHudMenuKey(int digit) {
 		if (!*opt) MateAlertDropKind(kind);
 		if (kind == 2 && !*opt && !g_optWorldRescue) WorldNoticeClearPinTrack();
 		break;
+	case MateAlertMenuAction::ToggleTexture:
+		g_mateAlertTexture[kind] = !g_mateAlertTexture[kind];
+		break;
 	case MateAlertMenuAction::AdjustScale:
 		g_matePlace[kind].scale = MenuHudScaleCycle(g_matePlace[kind].scale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
 		g_matePlace[kind].scale = HudClampScale(g_matePlace[kind].scale);

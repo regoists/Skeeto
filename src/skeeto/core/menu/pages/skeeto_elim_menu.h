@@ -24,18 +24,17 @@ inline constexpr ElimHudMenuItem kElimHudMenuItems[] = {
 static_assert(_countof(kElimHudMenuItems) == 9 && _countof(kElimHudMenuItems) <= kMenuItemsPerPage,
 	"elim HUD settings must stay within one numbered page");
 
-#ifndef SKEETO_POS_SCALE_HUD_MENU_ITEM_DEFINED
-#define SKEETO_POS_SCALE_HUD_MENU_ITEM_DEFINED
-enum class PosScaleHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
-struct PosScaleHudMenuItem { PosScaleHudMenuAction action; };
-#endif
-inline constexpr PosScaleHudMenuItem kSpeedMenuItems[] = {
-	{PosScaleHudMenuAction::Toggle}, {PosScaleHudMenuAction::AdjustScale}, {PosScaleHudMenuAction::ResetPosition},
+enum class InstrumentHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition, ToggleTexture };
+struct InstrumentHudMenuItem { InstrumentHudMenuAction action; };
+inline constexpr InstrumentHudMenuItem kSpeedMenuItems[] = {
+	{InstrumentHudMenuAction::Toggle}, {InstrumentHudMenuAction::AdjustScale}, {InstrumentHudMenuAction::ResetPosition},
+	{InstrumentHudMenuAction::ToggleTexture},
 };
-inline constexpr PosScaleHudMenuItem kRoundTimerMenuItems[] = {
-	{PosScaleHudMenuAction::Toggle}, {PosScaleHudMenuAction::AdjustScale}, {PosScaleHudMenuAction::ResetPosition},
+inline constexpr InstrumentHudMenuItem kRoundTimerMenuItems[] = {
+	{InstrumentHudMenuAction::Toggle}, {InstrumentHudMenuAction::AdjustScale}, {InstrumentHudMenuAction::ResetPosition},
+	{InstrumentHudMenuAction::ToggleTexture},
 };
-static_assert(_countof(kSpeedMenuItems) == 3 && _countof(kRoundTimerMenuItems) == 3,
+static_assert(_countof(kSpeedMenuItems) == 4 && _countof(kRoundTimerMenuItems) == 4,
 	"speed/timer HUD pages must stay within one numbered page");
 
 int ElimHudMenuPageCount();
@@ -161,16 +160,21 @@ void SpeedHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 		const int digit = i + 1;
 		COLORREF rowColor = cText;
 		switch (kSpeedMenuItems[i].action) {
-		case PosScaleHudMenuAction::Toggle:
+		case InstrumentHudMenuAction::Toggle:
 			swprintf_s(buf, 192, UiText(UiId::Text_724762d7, L"[1] 显示速度表 %s"), MenuOnOff(g_optSpeed));
 			rowColor = MenuToggleRgb(g_optSpeed);
 			break;
-		case PosScaleHudMenuAction::AdjustScale:
+		case InstrumentHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
 				g_speedScale, g_speedFont);
 			rowColor = cAdjust;
 			break;
-		case PosScaleHudMenuAction::ResetPosition:
+		case InstrumentHudMenuAction::ToggleTexture:
+			swprintf_s(buf, _countof(buf), UiText(UiId::MateAlertStyle, L"[2] 显示样式 【%s】"),
+				g_speedTexture ? UiText(UiId::MateAlertStyleTexture, L"贴图")
+					: UiText(UiId::MateAlertStyleDraw, L"游戏内绘制"));
+			break;
+		case InstrumentHudMenuAction::ResetPosition:
 			wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_f7cd8255, L"[3] 复位位置"), _TRUNCATE);
 			break;
 		default:
@@ -181,7 +185,7 @@ void SpeedHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 		MenuRenumberItem(buf, _countof(buf), digit);
 		line(y, rowColor, buf);
 		y += lh + 4;
-		if (kSpeedMenuItems[i].action == PosScaleHudMenuAction::Toggle) {
+		if (kSpeedMenuItems[i].action == InstrumentHudMenuAction::Toggle) {
 			y = SurfWrapDesign(y - 4, cHudOff, UiText(UiId::Text_200846ae, L"    关掉后须关闭菜单，该项才会从画面消失"), MenuHintGap());
 			line(y, RGB(180, 220, 255), UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
 			y += lh + 12;
@@ -205,16 +209,21 @@ void RoundTimerHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle
 		const int digit = i + 1;
 		COLORREF rowColor = cText;
 		switch (kRoundTimerMenuItems[i].action) {
-		case PosScaleHudMenuAction::Toggle:
+		case InstrumentHudMenuAction::Toggle:
 			swprintf_s(buf, 192, UiText(UiId::Text_4901d872, L"[1] 显示计时器 %s"), MenuOnOff(g_optTimer));
 			rowColor = MenuToggleRgb(g_optTimer);
 			break;
-		case PosScaleHudMenuAction::AdjustScale:
+		case InstrumentHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
 				g_timerScale, g_timerFont);
 			rowColor = cAdjust;
 			break;
-		case PosScaleHudMenuAction::ResetPosition:
+		case InstrumentHudMenuAction::ToggleTexture:
+			swprintf_s(buf, _countof(buf), UiText(UiId::MateAlertStyle, L"[2] 显示样式 【%s】"),
+				g_timerTexture ? UiText(UiId::MateAlertStyleTexture, L"贴图")
+					: UiText(UiId::MateAlertStyleDraw, L"游戏内绘制"));
+			break;
+		case InstrumentHudMenuAction::ResetPosition:
 			wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_f7cd8255, L"[3] 复位位置"), _TRUNCATE);
 			break;
 		default:
@@ -225,7 +234,7 @@ void RoundTimerHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle
 		MenuRenumberItem(buf, _countof(buf), digit);
 		line(y, rowColor, buf);
 		y += lh + 4;
-		if (kRoundTimerMenuItems[i].action == PosScaleHudMenuAction::Toggle) {
+		if (kRoundTimerMenuItems[i].action == InstrumentHudMenuAction::Toggle) {
 			y = SurfWrapDesign(y - 4, cHudOff, UiText(UiId::Text_200846ae, L"    关掉后须关闭菜单，该项才会从画面消失"), MenuHintGap());
 			line(y, RGB(180, 220, 255), UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
 			y += lh + 12;

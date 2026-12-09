@@ -1,4 +1,5 @@
 #include "clientux/scan/skeeto_clientux_scan.h"
+#include "clientux/scan/skeeto_outline_slots.h"
 #include "clientux/scan/skeeto_clientux_scan_externs.h"
 
 #include "clientux/scan/skeeto_acid_outline.h"
@@ -89,12 +90,11 @@ bool CampaignOutlineAcquire(CampaignOutlineSlot& slot, void* entity,
 }
 // Campaign outline ownership end
 
-static constexpr int kCampaignCarCap = 24, kCampaignWitchCap = 8, kCampaignTankCap = 8;
 static constexpr int kCampaignLaserCap = 8;
 static constexpr int kCampaignBossOutlineRange = 32767; // Tank/Witch/laser: no client distance gate; glow field still needs a map-scale range
 static int g_campaignLaserModelKey = -1;
-static CampaignOutlineSlot g_campaignCars[kCampaignCarCap], g_campaignWitches[kCampaignWitchCap], g_campaignTanks[kCampaignTankCap];
-static CampaignOutlineSlot g_campaignLasers[kCampaignLaserCap];
+static OutlineSlots<CampaignOutlineSlot> g_campaignCars, g_campaignWitches, g_campaignLasers;
+static OutlineSlots<CampaignOutlineSlot, 32> g_campaignTanks; // Tank bodies are player entities.
 static constexpr int kSupplyScanGlowRange = 8192;
 struct SupplyScanSlot { CampaignOutlineSlot glow; DWORD offAt = 0; float dist2 = 0.f; uint8_t group = 0; };
 static SupplyScanSlot g_supplyScanSlots[kSupplyScanSlotMax];
@@ -119,18 +119,16 @@ static DWORD g_campaignNextAt = 0;
 static unsigned g_campaignSeenEpoch = 0;
 static int g_campaignDiscoverCursor = 33;
 
-static constexpr int kInteractScanCap = 96;
 static constexpr int kInteractScanKind = 7;
 static DWORD g_interactScanPulseAt = 0, g_interactScanReadyAt = 0, g_interactScanNextAt = 0;
 static int g_interactScanCursor = 33;
 static bool g_interactScanCovering = false;
 static int g_interactScanCoverLeft = 0;
-static int g_interactScanOwned = 0;
 static unsigned g_interactScanClassEpoch = 0;
 static ClientClass* g_interactScanCc[16]{};
 static int g_interactScanCcN = 0;
-struct InteractScanSlot { CampaignOutlineSlot glow; DWORD offAt = 0; float dist2 = 0.f; };
-static InteractScanSlot g_interactScanSlots[kInteractScanCap];
+struct InteractScanSlot { CampaignOutlineSlot glow; DWORD offAt = 0; };
+static OutlineSlots<InteractScanSlot> g_interactScanSlots;
 
 int CampaignOutlineHandle(void* entity) {
 	using GetRef = const unsigned long*(__thiscall*)(void*);
@@ -163,10 +161,14 @@ static void SupplyScanClear(bool restore) {
 static void InteractScanClear(bool restore);
 
 static void CampaignOutlineClearGroups(bool restore) {
-	for (auto& slot : g_campaignCars) { if (restore) CampaignOutlineRestore(slot); else slot = {}; }
-	for (auto& slot : g_campaignWitches) { if (restore) CampaignOutlineRestore(slot); else slot = {}; }
-	for (auto& slot : g_campaignTanks) { if (restore) CampaignOutlineRestore(slot); else slot = {}; }
-	for (auto& slot : g_campaignLasers) { if (restore) CampaignOutlineRestore(slot); else slot = {}; }
+	auto drop = [restore](CampaignOutlineSlot& slot) {
+		if (restore) CampaignOutlineRestore(slot); else CampaignOutlineForgetSlot(slot);
+		return true;
+	};
+	g_campaignCars.RemoveIf(drop);
+	g_campaignWitches.RemoveIf(drop);
+	g_campaignTanks.RemoveIf(drop);
+	g_campaignLasers.RemoveIf(drop);
 }
 
 static void CampaignOutlineClear(bool restore) {
@@ -249,21 +251,14 @@ static bool CampaignOutlineLaserSight(void* entity) {
 	return (model & 0xffff) == g_campaignLaserModelKey;
 }
 
-static void InteractScanDropSlot(InteractScanSlot& slot, bool restore) {
-	if (!slot.glow.handle) return;
-	if (restore) CampaignOutlineRestore(slot.glow);
-	else { slot.glow = {}; --g_campaignOwnedCount; }
-	slot.offAt = 0;
-	slot.dist2 = 0.f;
-	if (g_interactScanOwned > 0) --g_interactScanOwned;
-}
-
 static void InteractScanClear(bool restore) {
-	for (auto& slot : g_interactScanSlots) InteractScanDropSlot(slot, restore);
+	g_interactScanSlots.RemoveIf([restore](InteractScanSlot& slot) {
+		if (restore) CampaignOutlineRestore(slot.glow); else CampaignOutlineForgetSlot(slot.glow);
+		return true;
+	});
 	g_interactScanPulseAt = 0;
 	g_interactScanArm = false;
 	g_interactScanRelease = false;
-	g_interactScanOwned = 0;
 	g_interactScanCovering = false;
 	g_interactScanCoverLeft = 0;
 }
@@ -306,15 +301,15 @@ void InteractScanPump() {
 	// Paint only. Closed/idle are O(1). Pulse reuses CampaignOutline glow ownership.
 	// Sound/FX share Supply Scan toggles and the same scan.wav / sweep drawer.
 	if (!g_optInteractScan) {
-		if (g_interactScanOwned) InteractScanClear(true);
+		if (g_interactScanSlots.Size()) InteractScanClear(true);
 		else { g_interactScanPulseAt = 0; g_interactScanArm = false; g_interactScanRelease = false; }
 		return;
 	}
-	if (!g_interactScanRelease && !g_interactScanArm && !g_interactScanPulseAt && !g_interactScanOwned)
+	if (!g_interactScanRelease && !g_interactScanArm && !g_interactScanPulseAt && !g_interactScanSlots.Size())
 		return;
 	if (g_interactScanRelease) { InteractScanClear(true); return; }
 	if (!g_engine || !EngInGame() || EngDrawingLoading() || !SkeetoFeaturesOn()) {
-		if (g_interactScanOwned) InteractScanClear(false);
+		if (g_interactScanSlots.Size()) InteractScanClear(false);
 		else g_interactScanPulseAt = 0;
 		return;
 	}
@@ -322,7 +317,7 @@ void InteractScanPump() {
 	int team = 0; uint8_t life = 1;
 	if (!EntRead(local, g_offTeam, &team) || team != 2
 		|| !EntRead(local, g_offLifeState, &life) || life != 0) {
-		if (g_interactScanOwned) InteractScanClear(true);
+		if (g_interactScanSlots.Size()) InteractScanClear(true);
 		else { g_interactScanPulseAt = 0; g_interactScanArm = false; }
 		return;
 	}
@@ -330,7 +325,7 @@ void InteractScanPump() {
 	if (g_interactScanArm) {
 		g_interactScanArm = false;
 		if (!g_interactScanReadyAt || (LONG)(now - g_interactScanReadyAt) >= 0) {
-			if (g_interactScanOwned || g_interactScanPulseAt)
+			if (g_interactScanSlots.Size() || g_interactScanPulseAt)
 				InteractScanClear(true);
 			g_interactScanPulseAt = now;
 			g_interactScanReadyAt = now + 750;
@@ -343,7 +338,7 @@ void InteractScanPump() {
 	}
 	if (g_optSupplyScanFx && g_interactScanPulseAt)
 		SupplyScanDrawGrid(local, now, g_interactScanPulseAt, g_interactScanRadius);
-	if (!g_interactScanPulseAt && !g_interactScanOwned) return;
+	if (!g_interactScanPulseAt && !g_interactScanSlots.Size()) return;
 	if (g_interactScanNextAt && (LONG)(now - g_interactScanNextAt) < 0) return;
 	g_interactScanNextAt = now + 50;
 	if (!CampaignOutlineResolve()) return;
@@ -351,18 +346,17 @@ void InteractScanPump() {
 	const int radius = g_interactScanRadius;
 	const float radius2 = (float)radius * (float)radius;
 	const DWORD holdMs = (DWORD)g_interactScanHoldSec * 1000u;
-	for (auto& slot : g_interactScanSlots) {
-		if (!slot.glow.handle) continue;
+	g_interactScanSlots.RemoveIf([&](InteractScanSlot& slot) {
 		void* entity = EntFromHandleStrict(slot.glow.handle);
 		int current[4]{};
 		if (!entity || (LONG)(now - slot.offAt) >= 0
 			|| !EntReadBlock(entity, g_campaignGlowTypeOffset, current, sizeof(current))) {
-			InteractScanDropSlot(slot, true);
-			continue;
+			CampaignOutlineRestore(slot.glow);
+			return true;
 		}
 		const bool stillOurs = current[3] == slot.glow.written[3] || current[0] == slot.glow.written[0];
 		const bool released = current[0] == slot.glow.before[0] && current[3] == slot.glow.before[3];
-		if (!stillOurs && !released) { InteractScanDropSlot(slot, true); continue; }
+		if (!stillOurs && !released) { CampaignOutlineRestore(slot.glow); return true; }
 		if (current[1] != radius)
 			EntWrite(entity, g_campaignGlowTypeOffset + 4, radius);
 		if (current[2] != 0)
@@ -375,7 +369,8 @@ void InteractScanPump() {
 		slot.glow.written[1] = radius;
 		slot.glow.written[2] = 0;
 		slot.glow.written[3] = color;
-	}
+		return false;
+	});
 	bool discovering = g_interactScanPulseAt
 		&& (LONG)(now - (g_interactScanPulseAt + holdMs)) < 0
 		&& !(g_interactScanCovering && g_interactScanCoverLeft <= 0);
@@ -409,27 +404,14 @@ void InteractScanPump() {
 				if (dist2 > radius2) continue;
 				const int handle = CampaignOutlineHandle(entity);
 				if (!handle) continue;
-				InteractScanSlot* free = nullptr;
-				InteractScanSlot* farthest = nullptr;
-				for (auto& slot : g_interactScanSlots) {
-					if (slot.glow.handle == handle) { free = nullptr; farthest = nullptr; break; }
-					if (!slot.glow.handle) { if (!free) free = &slot; continue; }
-					if (!farthest || slot.dist2 > farthest->dist2) farthest = &slot;
-				}
-				if (!free && farthest && dist2 < farthest->dist2) {
-					InteractScanDropSlot(*farthest, true);
-					free = farthest;
-				}
-				if (!free) continue;
-				if (!CampaignOutlineAcquire(free->glow, entity, handle, kInteractScanKind, color, radius))
-					continue;
-				free->offAt = g_interactScanPulseAt + holdMs;
-				free->dist2 = dist2;
-				++g_interactScanOwned;
+				g_interactScanSlots.Add(handle, [&](InteractScanSlot& slot) {
+					slot.offAt = g_interactScanPulseAt + holdMs;
+					return CampaignOutlineAcquire(slot.glow, entity, handle, kInteractScanKind, color, radius);
+				});
 			}
 		}
 	}
-	if (g_interactScanPulseAt && !discovering && !g_interactScanOwned) {
+	if (g_interactScanPulseAt && !discovering && !g_interactScanSlots.Size()) {
 		constexpr DWORD kInteractScanFxLife = 1400 + 420 + 420;
 		if ((LONG)(now - g_interactScanPulseAt) >= (LONG)kInteractScanFxLife)
 			g_interactScanPulseAt = 0;
@@ -438,7 +420,7 @@ void InteractScanPump() {
 
 void CampaignOutlinePump() {
 	// Driver-only, Paint thread: off path is O(1). At 5 Hz: <=32 roster slots
-	// when Tank props or Tank bodies are enabled, <=48 owned campaign targets and
+	// when Tank props or Tank bodies are enabled, current owners only, and
 	// 128 discovery indices; no worker/hook/new entity. Laser sights share this pump.
 	if (!g_optCampaignTankPropOutline && !g_optCampaignWitchOutline && !g_optCampaignTankBodyOutline
 		&& !g_optLaserSightOutline && !g_campaignOwnedCount) {
@@ -487,9 +469,9 @@ void CampaignOutlinePump() {
 		return d <= (float)range * (float)range;
 	};
 	auto acquire = [&](auto& slots, void* entity, int handle, int kind, int color, int range) {
-		CampaignOutlineSlot* free = nullptr;
-		for (auto& slot : slots) { if (slot.handle == handle) return; if (!slot.handle && !free) free = &slot; }
-		if (free) CampaignOutlineAcquire(*free, entity, handle, kind, color, range);
+		slots.Add(handle, [&](CampaignOutlineSlot& slot) {
+			return CampaignOutlineAcquire(slot, entity, handle, kind, color, range);
+		});
 	};
 	uint32_t tankSlots = 0;
 	bool tankPresent = false;
@@ -511,10 +493,9 @@ void CampaignOutlinePump() {
 		}
 	}
 	auto refresh = [&](auto& slots, bool wanted, int color) {
-		for (auto& slot : slots) {
-			if (!slot.handle) continue;
+		slots.RemoveIf([&](CampaignOutlineSlot& slot) {
 			void* entity = EntFromHandleStrict(slot.handle);
-			if (!entity) { slot = {}; --g_campaignOwnedCount; continue; }
+			if (!entity) { CampaignOutlineForgetSlot(slot); return true; }
 			const int slotRange = (slot.kind == 2 || slot.kind == 3 || slot.kind == 4) ? kCampaignBossOutlineRange
 				: g_campaignOutlineRange;
 			int current[4]{};
@@ -525,9 +506,12 @@ void CampaignOutlinePump() {
 				|| (slot.kind == 1 && !CampaignOutlineTankProp(entity))
 				|| (slot.kind == 2 && !CampaignOutlineWitchAlive(entity))
 				|| (slot.kind == 4 && !CampaignOutlineLaserSight(entity))
-				|| (slot.kind == 3 && !(tankSlots & (uint32_t(1) << ((slot.handle & 0xFFF) - 1)))))
+				|| (slot.kind == 3 && !(tankSlots & (uint32_t(1) << ((slot.handle & 0xFFF) - 1))))) {
 				CampaignOutlineRestore(slot);
-		}
+				return true;
+			}
+			return false;
+		});
 	};
 	const int propColor = (int)AcidOutlineColorRgb(g_campaignTankPropColor);
 	const int witchColor = (int)AcidOutlineColorRgb(g_campaignWitchColor);
@@ -557,7 +541,8 @@ void CampaignOutlinePump() {
 		const int handle = CampaignOutlineHandle(entity); if (!handle) continue;
 		if (laser) {
 			if (!CampaignOutlineLaserSight(entity)) continue;
-			acquire(g_campaignLasers, entity, handle, 4, laserColor, kCampaignBossOutlineRange);
+			if (g_campaignLasers.Size() < kCampaignLaserCap)
+				acquire(g_campaignLasers, entity, handle, 4, laserColor, kCampaignBossOutlineRange);
 		} else if (witch) {
 			if (!CampaignOutlineWitchAlive(entity)) continue;
 			acquire(g_campaignWitches, entity, handle, 2, witchColor, kCampaignBossOutlineRange);

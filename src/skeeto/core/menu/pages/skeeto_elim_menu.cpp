@@ -139,17 +139,20 @@ bool SpeedHudMenuKey(int digit) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const PosScaleHudMenuItem* item = SinglePageMenuItemAt(kSpeedMenuItems, g_menuSub, digit);
+	const InstrumentHudMenuItem* item = SinglePageMenuItemAt(kSpeedMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
-	case PosScaleHudMenuAction::Toggle:
+	case InstrumentHudMenuAction::Toggle:
 		g_optSpeed = !g_optSpeed;
 		break;
-	case PosScaleHudMenuAction::AdjustScale:
+	case InstrumentHudMenuAction::AdjustScale:
 		g_speedScale = MenuHudScaleCycle(g_speedScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
 		g_speedScale = HudClampScale(g_speedScale);
 		break;
-	case PosScaleHudMenuAction::ResetPosition:
+	case InstrumentHudMenuAction::ToggleTexture:
+		g_speedTexture = !g_speedTexture;
+		break;
+	case InstrumentHudMenuAction::ResetPosition:
 		SpeedHudResetPos();
 		break;
 	default:
@@ -170,17 +173,20 @@ bool RoundTimerHudMenuKey(int digit) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const PosScaleHudMenuItem* item = SinglePageMenuItemAt(kRoundTimerMenuItems, g_menuSub, digit);
+	const InstrumentHudMenuItem* item = SinglePageMenuItemAt(kRoundTimerMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
-	case PosScaleHudMenuAction::Toggle:
+	case InstrumentHudMenuAction::Toggle:
 		g_optTimer = !g_optTimer;
 		break;
-	case PosScaleHudMenuAction::AdjustScale:
+	case InstrumentHudMenuAction::AdjustScale:
 		g_timerScale = MenuHudScaleCycle(g_timerScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
 		g_timerScale = HudClampScale(g_timerScale);
 		break;
-	case PosScaleHudMenuAction::ResetPosition:
+	case InstrumentHudMenuAction::ToggleTexture:
+		g_timerTexture = !g_timerTexture;
+		break;
+	case InstrumentHudMenuAction::ResetPosition:
 		RoundTimerHudResetPos();
 		break;
 	default:

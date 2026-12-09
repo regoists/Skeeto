@@ -449,6 +449,7 @@ void MenuPaintEngine() {
 		case kMenuPageLocalListen:
 		case kMenuPageLocalBug:
 		case kMenuPageLocalDirector:
+		case kMenuPageLocalSlots:
 		case kMenuPageLocalDebugCvars:
 		case kMenuPageLocalCharacterHub:
 		case kMenuPageLocalCharacterPick:

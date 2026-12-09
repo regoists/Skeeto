@@ -1,4 +1,5 @@
 #include "hud/satellite/skeeto_elim_hud.h"
+#include "hud/satellite/skeeto_instrument_skin.h"
 #include "hud/satellite/skeeto_elim_hud_externs.h"
 #include "settings/skeeto_elim_hud_settings.h"
 #include "hud/satellite/skeeto_elim_persist.h"
@@ -415,6 +416,29 @@ void SpeedPaintHud() {
 	const int labW = g_hudSubFont ? SurfTextWFont(g_hudSubFont, lab) : 32;
 	const int numH = g_speedFontTall > 0 ? g_speedFontTall + 2 : 28;
 	const int labH = g_hudSubFontTall > 0 ? g_hudSubFontTall + 2 : HudScalePx(14, sc);
+	COLORREF numCol = RGB(255, 236, 210);
+	if (spd >= 300) numCol = RGB(255, 96, 88);
+	else if (spd >= 240) numCol = RGB(255, 214, 96);
+	else if (spd >= 180) numCol = RGB(130, 255, 168);
+
+	if (g_speedTexture) {
+		using namespace instrument;
+		const int reserved = SurfTextWFont(g_speedFontId, L"8888");
+		Size size = Fit({HudScalePx(272, sc), HudScalePx(50, sc)}, SpeedDigits,
+			numW > reserved ? numW : reserved, numH);
+		size = Fit(size, SpeedUnit, unitW, g_hudSubFontTall);
+		int x = 0, y = 0;
+		if (DrawPlate(Speed, &g_speedAbs, &g_speedOffX, &g_speedOffY, g_speedAlign, sw, sh, size, &x, &y)) {
+			SurfTextAt(g_speedFontId, x + Px(size.w, SpeedDigits.right) - numW,
+				CenterY(y, size, SpeedDigits, numH), numCol, num);
+			if (g_hudSubFont)
+				DrawCenter(x, y, size, SpeedUnit, g_hudSubFont, unitW, g_hudSubFontTall,
+					RGB(225, 205, 181), unit);
+			const int bx = x + Px(size.w, 7), by = y + Px(size.h, 77);
+			HudSegGauge(bx, by, Px(size.w, 82), Px(size.h, 10), spd * 100 / 400, numCol, 10);
+			return;
+		}
+	}
 
 	const int layoutMainPx = HudScalePx(g_speedLayoutFont, sc);
 	const int layoutSubPx = HudScalePx(20, sc);
@@ -444,14 +468,6 @@ void SpeedPaintHud() {
 	HudGlassBody(x, y, panelW, panelH);
 	HudTopAccent(x, y, panelW, accent, 2);
 	HudCornerBrackets(x, y, panelW, panelH, HudScalePx(9, sc), accent, preview ? 190 : 110);
-
-	COLORREF numCol = RGB(255, 236, 210);
-	if (spd >= 300)
-		numCol = RGB(255, 96, 88);
-	else if (spd >= 240)
-		numCol = RGB(255, 214, 96);
-	else if (spd >= 180)
-		numCol = RGB(130, 255, 168);
 
 	const int tx = x + padX;
 	int ty = y + padY + 2;
@@ -504,6 +520,31 @@ void TimerPaintHud() {
 	const int labW = g_hudSubFont ? SurfTextWFont(g_hudSubFont, lab) : 48;
 	const int numH = g_timerFontTall > 0 ? g_timerFontTall + 2 : 24;
 	const int labH = g_hudSubFontTall > 0 ? g_hudSubFontTall + 2 : 14;
+
+	if (g_timerTexture) {
+		using namespace instrument;
+		const int reserved = SurfTextWFont(g_timerFontId, L"88:88:88");
+		Size size = Fit({HudScalePx(226, sc), HudScalePx(56, sc)}, TimerDigits,
+			numW > reserved ? numW : reserved, numH);
+		if (g_hudSubFont) size = Fit(size, TimerLabel, labW + 8, g_hudSubFontTall);
+		int x = 0, y = 0;
+		if (DrawPlate(Timer, &g_timerAbs, &g_timerOffX, &g_timerOffY, g_timerAlign, sw, sh, size, &x, &y)) {
+			const COLORREF green = RGB(120, 230, 150);
+			if (g_hudSubFont) {
+				const int labelY = CenterY(y, size, TimerLabel, g_hudSubFontTall);
+				const int labelX = CenterX(x, size, TimerLabel, labW);
+				if (g_roundTiming) {
+					SurfColor(120, 230, 150, ((GetTickCount() / 500) & 1) ? 240 : 80);
+					SurfFill(labelX - 7, labelY + 4, labelX - 3, labelY + 8);
+				}
+				SurfTextAt(g_hudSubFont, labelX, labelY, RGB(176, 230, 190), lab);
+			}
+			DrawCenter(x, y, size, TimerDigits, g_timerFontId, numW, numH, RGB(230, 255, 236), num);
+			HudSegGauge(x + Px(size.w, 10), y + Px(size.h, 85), Px(size.w, 79),
+				HudScalePx(2, sc), (totalSec % 60) * 100 / 59, green, 12);
+			return;
+		}
+	}
 
 	const int layoutMainPx = HudScalePx(g_timerLayoutFont, sc);
 	const int layoutSubPx = HudScalePx(20, sc);

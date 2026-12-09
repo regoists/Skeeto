@@ -6,6 +6,7 @@
 extern bool g_optMateLastLife;
 extern bool g_optMateSave;
 extern bool g_optMateLowHp;
+extern bool g_mateAlertTexture[3];
 extern MatePlace g_matePlace[3];
 extern const int kMateDefY[3];
 extern void* g_engine;

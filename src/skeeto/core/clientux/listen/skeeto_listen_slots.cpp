@@ -31,7 +31,7 @@ using LimitFn = int (__thiscall*)(void*);
 SpawnFn g_spawn = nullptr;
 LimitFn g_stockLimit = nullptr;
 uint8_t* g_server = nullptr;
-bool g_ownedCapacity = false;
+int g_ownedCapacity = 0;
 bool g_directWorld = false;
 bool g_attempted = false;
 bool g_reportedRulesMismatch = false;
@@ -88,8 +88,8 @@ void SkipInvalidGameUiWarning() {
 
 int __fastcall HumanLimitHook(void* rules, void*) {
     // Never change a reserved session, even if a reservation arrived after map start.
-    return g_directWorld && ExpandHumanLimit(true, IsDirect(g_server), Field<int>(g_server, kCapacity))
-        ? kExpandedCapacity : g_stockLimit(rules);
+    return g_directWorld && ExpandHumanLimit(true, IsDirect(g_server),
+        Field<int>(g_server, kCapacity), g_ownedCapacity) ? g_ownedCapacity : g_stockLimit(rules);
 }
 
 bool InstallHumanLimit() {
@@ -118,13 +118,14 @@ bool __fastcall SpawnNewGame(void* server, unsigned char background, char* map, 
     if (server != g_server) return g_spawn(server, map, startSpot);
     g_directWorld = false;
     auto& capacity = Field<int>(server, kCapacity);
-    const bool wanted = g_optLocalSlots31 && SkeetoFeaturesOn() && !FindCvarVar("sv_setmax");
-    const int requested = PlanCapacity(wanted, background != 0, capacity, g_ownedCapacity);
-    const bool useExpandedCapacity = wanted && !background && requested == kExpandedCapacity
-        && (capacity != requested || g_ownedCapacity);
+    const bool wanted = g_optLocalExpandedSlots && SkeetoFeaturesOn() && !FindCvarVar("sv_setmax");
+    const int selected = g_optLocalSlotCapacity;
+    const int requested = PlanCapacity(wanted, background != 0, capacity, g_ownedCapacity, selected);
+    const bool useExpandedCapacity = wanted && !background && requested == selected
+        && (capacity != requested || capacity == g_ownedCapacity);
     if (capacity != requested)
         capacity = requested;
-    g_ownedCapacity = useExpandedCapacity;
+    g_ownedCapacity = useExpandedCapacity ? requested : 0;
 
     // The engine allocates AI clients regardless of lobby reservation.
     // Preserve existing direct-connect admission without widening lobby admission.
@@ -196,7 +197,7 @@ bool ArmNewGameCall() {
 }
 
 void ListenSlots31ArmOnPaint() {
-    if (!g_optLocalSlots31 || g_attempted) return;
+    if (!g_optLocalExpandedSlots || g_attempted) return;
     g_attempted = true;
     if (!ArmNewGameCall())
         Log("listen slots: unsupported engine build or map hook already owned");

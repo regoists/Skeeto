@@ -17,8 +17,19 @@ bool CfFeedbackMenuKey(int digit) {
 	if (!CfFeedbackImmediateAction(item->action))
 		return MenuSelectChoice(digit);
 	switch (item->action) {
+	case CfFeedbackMenuAction::Enabled: {
+		static int lastMode = 1;
+		if (g_cfFeedbackMode) {
+			lastMode = g_cfFeedbackMode;
+			CfFeedbackSetMode(0);
+		} else {
+			CfFeedbackSetMode(lastMode);
+		}
+		break;
+	}
 	case CfFeedbackMenuAction::Mode:
-		g_cfFeedbackMode = (g_cfFeedbackMode + 1) % 3;
+		if (!g_cfFeedbackMode) return true;
+		CfFeedbackSetMode(g_cfFeedbackMode == 1 ? 2 : 1);
 		break;
 	case CfFeedbackMenuAction::Scope:
 		g_cfFeedbackScope = (g_cfFeedbackScope + 1) % 3;
@@ -52,7 +63,6 @@ bool CfFeedbackMenuAdjust(int dir) {
 	const bool pos = CfFeedbackIsPosition(item->action);
 	*v = ClampAdd(*v, dir * (pos ? 1 : 5), pos ? 0 : 30, pos ? 100 : 250);
 	SaveSettings();
-	CfFeedbackPreview();
 	MenuMarkDirty();
 	return true;
 }

@@ -12,12 +12,12 @@
 #include "skeeto_version.generated.h"
 #include <Windows.h>
 
-enum class MateAlertMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
+enum class MateAlertMenuAction : unsigned char { Toggle, ToggleTexture, AdjustScale, ResetPosition };
 struct MateAlertMenuItem { MateAlertMenuAction action; };
 inline constexpr MateAlertMenuItem kMateAlertMenuItems[] = {
-	{MateAlertMenuAction::Toggle}, {MateAlertMenuAction::AdjustScale}, {MateAlertMenuAction::ResetPosition},
+	{MateAlertMenuAction::Toggle}, {MateAlertMenuAction::ToggleTexture}, {MateAlertMenuAction::AdjustScale}, {MateAlertMenuAction::ResetPosition},
 };
-static_assert(_countof(kMateAlertMenuItems) == 3 && _countof(kMateAlertMenuItems) <= kMenuItemsPerPage,
+static_assert(_countof(kMateAlertMenuItems) == 4 && _countof(kMateAlertMenuItems) <= kMenuItemsPerPage,
 	"mate alert HUD settings must stay within one numbered page");
 
 int MateAlertMenuPageCount();
@@ -50,6 +50,11 @@ void MateAlertHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle,
 		case MateAlertMenuAction::Toggle:
 			swprintf_s(buf, 192, UiText(UiId::Text_f9625b9e, L"[1] 显示%s %s"), title, MenuOnOff(on));
 			rowColor = MenuToggleRgb(on);
+			break;
+		case MateAlertMenuAction::ToggleTexture:
+			swprintf_s(buf, _countof(buf), UiText(UiId::MateAlertStyle, L"[2] 显示样式 【%s】"),
+				g_mateAlertTexture[kind] ? UiText(UiId::MateAlertStyleTexture, L"贴图")
+					: UiText(UiId::MateAlertStyleDraw, L"游戏内绘制"));
 			break;
 		case MateAlertMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::Text_be32b066, L"[2] 整体 【%d%%】  `-`/`=`"), sc);

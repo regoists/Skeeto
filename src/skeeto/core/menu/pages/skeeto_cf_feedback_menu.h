@@ -11,7 +11,7 @@
 #include <algorithm>
 
 enum class CfFeedbackMenuAction : unsigned char {
-	Mode, Scope,
+	Enabled, Mode, Scope,
 	BioStarSize, BioFlight, ChallengeStarSize, ChallengeFlight,
 	SideSize, SideX, SideY, EnergySize, EnergyX, EnergyY,
 	BadgeSize, BadgeX, BadgeY, Defense, Preview, Reset,
@@ -22,8 +22,10 @@ struct CfFeedbackMenuItem {
 	CfFeedbackMenuAction action;
 };
 static constexpr CfFeedbackMenuItem kCfFeedbackMenuItems[] = {
-	{UiId::CfHudMode,             L"[1] 反馈模式 【%s】",        CfFeedbackMenuAction::Mode},
-	{UiId::CfHudScope,            L"[2] 生效目标 【%s】",        CfFeedbackMenuAction::Scope},
+	{UiId::CfHudEnabled,          L"[1] 生化／挑战反馈 %s",      CfFeedbackMenuAction::Enabled},
+	{UiId::CfHudMode,             L"[2] 反馈模式 【%s】",        CfFeedbackMenuAction::Mode},
+	{UiId::CfHudDefense,          L"[3] 防化服提示 【%s】",      CfFeedbackMenuAction::Defense},
+	{UiId::CfHudScope,            L"[4] 生效目标 【%s】",        CfFeedbackMenuAction::Scope},
 	{UiId::CfHudStarSize,         L"[3] 生化星点大小 【%d%%】",  CfFeedbackMenuAction::BioStarSize},
 	{UiId::CfHudFlight,           L"[4] 生化飞行速度 【%d%%】",  CfFeedbackMenuAction::BioFlight},
 	{UiId::CfHudChallengeStarSize,L"[5] 挑战星点大小 【%d%%】",  CfFeedbackMenuAction::ChallengeStarSize},
@@ -37,16 +39,16 @@ static constexpr CfFeedbackMenuItem kCfFeedbackMenuItems[] = {
 	{UiId::CfHudBadgeSize,        L"[4] 千伤徽章大小 【%d%%】",  CfFeedbackMenuAction::BadgeSize},
 	{UiId::CfHudBadgeX,           L"[5] 千伤徽章横向 【%d%%】",  CfFeedbackMenuAction::BadgeX},
 	{UiId::CfHudBadgeY,           L"[6] 千伤徽章纵向 【%d%%】",  CfFeedbackMenuAction::BadgeY},
-	{UiId::CfHudDefense,          L"[7] 防化服提示 【%s】",      CfFeedbackMenuAction::Defense},
 	{UiId::CfHudPreview,          L"[8] 预览位置与动画",         CfFeedbackMenuAction::Preview},
 	{UiId::CfHudReset,            L"[9] 重置 CF HUD 布局",       CfFeedbackMenuAction::Reset},
 };
-static_assert(_countof(kCfFeedbackMenuItems) == 18, "CF feedback menu must keep 18-item 2-page layout");
+static_assert(_countof(kCfFeedbackMenuItems) == 19, "CF feedback menu item count");
 static_assert((18 + kMenuItemsPerPage - 1) / kMenuItemsPerPage == 2, "CF feedback menu must be 2 pages");
 
 // 数字键直接触发：模式/目标循环、防化服开关、预览、重置；其余数值项选中后左右键调整。
 static constexpr bool CfFeedbackImmediateAction(CfFeedbackMenuAction action) {
-	return action == CfFeedbackMenuAction::Mode
+	return action == CfFeedbackMenuAction::Enabled
+		|| action == CfFeedbackMenuAction::Mode
 		|| action == CfFeedbackMenuAction::Scope
 		|| action == CfFeedbackMenuAction::Defense
 		|| action == CfFeedbackMenuAction::Preview
@@ -104,7 +106,12 @@ void CfFeedbackMenuPaint(Line line, Rule rule, Footer footerNav, PageNav pageNav
 		COLORREF rowColor = cText;
 		buf[0] = L'\0';
 		switch (item.action) {
+		case CfFeedbackMenuAction::Enabled:
+			swprintf_s(buf, 192, UiText(item.id, item.text), onoff(g_cfFeedbackMode != 0));
+			rowColor = col(g_cfFeedbackMode != 0);
+			break;
 		case CfFeedbackMenuAction::Mode: {
+			if (!g_cfFeedbackMode) rowColor = cMuted;
 			const wchar_t* names[] = {
 				UiText(UiId::CfHudArena, L"关闭"),
 				UiText(UiId::CfHudBio, L"生化"),

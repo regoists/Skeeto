@@ -32,6 +32,7 @@ extern int g_speedOffX;
 extern int g_speedOffY;
 extern int g_speedFont;
 extern int g_speedScale;
+extern bool g_speedTexture;
 extern int g_speedLayoutFont;
 
 extern int g_timerAlign;
@@ -40,6 +41,7 @@ extern int g_timerOffX;
 extern int g_timerOffY;
 extern int g_timerFont;
 extern int g_timerScale;
+extern bool g_timerTexture;
 extern int g_timerLayoutFont;
 
 void ElimHudSettingsResetDefaults();

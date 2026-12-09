@@ -52,7 +52,6 @@ const PlayerInfo* TeamHudPlayerInfoCached(int entIdx);
 void TeamHudNameCacheClear();
 const wchar_t* TeamHudNameCacheFind(int ent, int userid);
 void TeamHudNameCachePut(int ent, int userid, const wchar_t* name, bool fromPlayer);
-const wchar_t* TeamHudIdleNameForBot(int ent, int userid);
 int TeamHudIdleBodyForEnt(int ent);
 void TeamHudApplyName(TeamHudSlot& s, int entIdx, bool showIdleOwner);
 int TeamHudReadHandleIdx(void* e, int off);
@@ -268,7 +267,7 @@ void TeamHudNameCachePut(int ent, int userid, const wchar_t* name, bool fromPlay
 	e.fromPlayer = fromPlayer;
 }
 
-const wchar_t* TeamHudIdleNameForBot(int ent, int userid) {
+static const wchar_t* TeamHudIdleNameForBot(int ent, int userid, int* ownerUid) {
 	// Match by bot userid only. Entity-slot-only hits caused「闲置：我的名字」when
 	// a recycled pawn index still pointed at a stale local-player link.
 	if (userid <= 0) return nullptr;
@@ -302,6 +301,7 @@ const wchar_t* TeamHudIdleNameForBot(int ent, int userid) {
 			link.playerEnt = humanEnt;
 			MultiByteToWideChar(CP_UTF8, 0, pi.name, -1, link.playerName, 24);
 			link.playerName[23] = 0;
+			if (ownerUid) *ownerUid = link.playerUserId;
 			return link.playerName;
 		}
 		// The bot's idle userid and the cached name can both outlive a disconnect.
@@ -377,6 +377,15 @@ void TeamHudOnBotSwap(const char* eventName, int playerUserId, int botUserId) {
 	TeamHudSeedIdleLink(playerUserId, botUserId);
 }
 
+static const wchar_t* TeamHudIdleOwnerName(int botEnt, int botUid, int* ownerUid = nullptr) {
+	const wchar_t* name = TeamHudIdleNameForBot(botEnt, botUid, ownerUid);
+	if (name && name[0]) return name;
+	const int humanUid = SkeetoIdleHumanUserIdForBot(botEnt);
+	if (humanUid <= 0) return nullptr;
+	TeamHudSeedIdleLink(humanUid, botUid);
+	return TeamHudIdleNameForBot(botEnt, botUid, ownerUid);
+}
+
 void TeamHudApplyName(TeamHudSlot& s, int entIdx, bool showIdleOwner) {
 	wchar_t playerName[24]{};
 	bool gotPlayer = false;
@@ -386,14 +395,7 @@ void TeamHudApplyName(TeamHudSlot& s, int entIdx, bool showIdleOwner) {
 	if (havePi && pi.userid > 0)
 		s.userid = pi.userid;
 	if (showIdleOwner && havePi && PlayerInfoIsBot(pi)) {
-		const wchar_t* idleName = TeamHudIdleNameForBot(entIdx, pi.userid);
-		if ((!idleName || !idleName[0])) {
-			const int humanUid = SkeetoIdleHumanUserIdForBot(entIdx);
-			if (humanUid > 0) {
-				TeamHudSeedIdleLink(humanUid, pi.userid);
-				idleName = TeamHudIdleNameForBot(entIdx, pi.userid);
-			}
-		}
+		const wchar_t* idleName = TeamHudIdleOwnerName(entIdx, pi.userid);
 		if (idleName && idleName[0]) {
 			swprintf_s(s.name, 24, UiText(UiId::Text_07846cc7, L"闲置：%.19s"), idleName);
 			return;
@@ -1394,8 +1396,26 @@ int TeamHudEntPriority(void* e, int entIdx) {
 }
 
 int TeamHudDedupRecs(int nRec, int* idx, int* prop, void** ents, int* userids) {
+	// The human can still qualify as a survivor while an idle BOT holds the body.
+	// Use the same confirmed owner as the nameplate, not the name or character.
+	int idleOwners[16]{};
+	int idleOwnerCount = 0;
+	for (int i = 0; i < nRec; ++i) {
+		const PlayerInfo* pi = TeamHudPlayerInfoCached(idx[i]);
+		if (!pi || !PlayerInfoIsBot(*pi) || userids[i] <= 0) continue;
+		int ownerUid = 0;
+		const wchar_t* name = TeamHudIdleOwnerName(idx[i], userids[i], &ownerUid);
+		if (name && name[0] && ownerUid > 0)
+			idleOwners[idleOwnerCount++] = ownerUid;
+	}
+
 	int out = 0;
 	for (int i = 0; i < nRec; ++i) {
+		bool idleHuman = false;
+		for (int j = 0; j < idleOwnerCount; ++j) {
+			if (userids[i] == idleOwners[j]) { idleHuman = true; break; }
+		}
+		if (idleHuman) continue;
 		int found = -1;
 		for (int j = 0; j < out; ++j) {
 			if (userids[i] > 0 && userids[i] == userids[j]) {

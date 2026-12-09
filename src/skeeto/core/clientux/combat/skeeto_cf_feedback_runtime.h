@@ -29,6 +29,7 @@ constexpr int CfFeedbackWitchTarget(int ent) { return 1500000001 + (ent > 0 && e
 // 每帧驱动：消费任务、推进状态机、绘制。
 void CfFeedbackPaint();
 // 菜单内 10 秒预览。
+void CfFeedbackSetMode(int mode);
 void CfFeedbackPreview();
 // 菜单状态行文本。
 const wchar_t* CfFeedbackDataLabel();

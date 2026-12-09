@@ -169,15 +169,15 @@ static int NavMenuPageRows(int page, int sub) {
 	return remaining < kMenuItemsPerPage ? remaining : kMenuItemsPerPage;
 }
 static int NavMenuPageFirstSetting(int page, int sub) {
-	if (page == kMenuPageNavDisplay) return 0;
+	if (page == kMenuPageNavDisplay) return -1;
 	if (page == kMenuPageNavRoute) return 8;
 	if (page == kMenuPageNavSupplies) return NavMenuSettingIndexForRow(page, sub, 0);
 	if (page == kMenuPageNavWeapons) return kNavWeaponsFirstSetting + sub * kMenuItemsPerPage;
 	return -1;
 }
 static bool NavMenuHasSettingSelection() {
-	// Action rows use -1; never treat that sentinel as a settings index.
-	if (g_navMenuSel < 0 || g_navMenuSel >= skeeto_nav::kSettingCount) return false;
+	// Action rows and the direct minimap toggle are not adjusted with -/+.
+	if (g_navMenuSel <= 0 || g_navMenuSel >= skeeto_nav::kSettingCount) return false;
 	for (int row = 0; row < NavMenuPageRows(g_menuPage, g_menuSub); ++row)
 		if (NavMenuSettingIndexForRow(g_menuPage, g_menuSub, row) == g_navMenuSel) return true;
 	return false;

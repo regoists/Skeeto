@@ -126,9 +126,9 @@ enum class LocalListenMenuAction : unsigned char {
 	ToggleNoFall,
 	ToggleMeleeScriptTiming,
 	TogglePausable,
-	ToggleSlots31,
+	OpenSlots,
 };
-struct LocalListenMenuItem { LocalListenMenuAction action; };
+struct LocalListenMenuItem { LocalListenMenuAction action; int targetPage = -1; };
 inline constexpr LocalListenMenuItem kLocalListenMenuItems[] = {
 	{LocalListenMenuAction::CycleTick},
 	{LocalListenMenuAction::CycleNextbotRate},
@@ -146,7 +146,7 @@ inline constexpr LocalListenMenuItem kLocalListenExtraMenuItems[] = {
 	{LocalListenMenuAction::ToggleNoFall},
 	{LocalListenMenuAction::ToggleMeleeScriptTiming},
 	{LocalListenMenuAction::TogglePausable},
-	{LocalListenMenuAction::ToggleSlots31},
+	{LocalListenMenuAction::OpenSlots, kMenuPageLocalSlots},
 };
 inline constexpr int LocalListenMenuItemCount() {
 	return static_cast<int>(_countof(kLocalListenMenuItems) + _countof(kLocalListenExtraMenuItems));
@@ -161,6 +161,13 @@ inline const LocalListenMenuItem* LocalListenMenuItemAt(int subpage, int digit) 
 		return &kLocalListenExtraMenuItems[extra];
 	return nullptr;
 }
+
+enum class LocalSlotsMenuAction : unsigned char { Toggle, CycleCapacity };
+struct LocalSlotsMenuItem { UiId labelId; const wchar_t* label; LocalSlotsMenuAction action; };
+inline constexpr LocalSlotsMenuItem kLocalSlotsMenuItems[] = {
+	{UiId::LocalSlotsToggle, L"[1] 扩展槽位 %s", LocalSlotsMenuAction::Toggle},
+	{UiId::LocalSlotsCapacity, L"[2] 槽位数 【%d】", LocalSlotsMenuAction::CycleCapacity},
+};
 
 enum class LocalBugMenuAction : unsigned char { Toggle, ToggleBoxes, Teleport };
 struct LocalBugMenuItem { LocalBugMenuAction action; };
@@ -192,6 +199,7 @@ void LocalListenHubMenuPaint(Line line, Rule rule, Footer footerNav, PageNav pag
 	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust, OnOff onoff, Col col) {
 	if (g_menuPage != kMenuPageLocalListen && g_menuPage != kMenuPageLocalBug
 		&& g_menuPage != kMenuPageLocalDirector && g_menuPage != kMenuPageLocalDebugCvars
+		&& g_menuPage != kMenuPageLocalSlots
 		&& g_menuPage != kMenuPageLocalCharacterHub && g_menuPage != kMenuPageLocalCharacterPick)
 		return;
 	wchar_t buf[192]{};
@@ -353,12 +361,11 @@ if (g_menuSub == 0 || g_menuSub == 1) {
 				L"    仅本地服主机。打开后 ESC 像官方单人一样冻结整局，覆盖 map 建图、大厅本地开房与本地多人联机；连进来的朋友也会一起停。默认关。进别人的服无效。"),
 				MenuHintGap());
 			break;
-		case LocalListenMenuAction::ToggleSlots31:
-			swprintf_s(buf, 192, UiText(UiId::LocalSlots31, L"[6] 本地服 31 槽 %s"), onoff(g_optLocalSlots31));
+		case LocalListenMenuAction::OpenSlots:
+			wcsncpy_s(buf, _countof(buf), UiText(UiId::LocalSlotsEntry,
+				L"[6] 本地服槽位 【进入设置】"), _TRUNCATE);
 			MenuRenumberItem(buf, _countof(buf), digit);
-			line(y, host ? col(g_optLocalSlots31) : cMuted, buf); y += lh;
-			y = SurfWrapDesign(y, host ? cHint : cMuted, UiText(UiId::LocalSlots31Hint,
-				L"    新开本地服后生效，为 AI 特感腾槽；不增加大厅人数。"), MenuHintGap());
+			line(y, host ? cText : cMuted, buf); y += lh;
 			break;
 		default:
 			buf[0] = L'\0';
@@ -432,6 +439,29 @@ if (bugStatus && bugStatus[0])
 	y = SurfWrapDesign(y, host ? cHint : cMuted, bugStatus, MenuHintGap());
 footerNav();
 
+	}
+	else if (g_menuPage == kMenuPageLocalSlots) {
+		const bool host = ListenDetectHost();
+		line(10, cTitle, UiText(UiId::LocalSlotsTitle, L"本地服槽位"));
+		rule();
+		int y = 48;
+		const int lh = MenuDesignLineH();
+		for (int i = 0; i < SinglePageMenuItemCount(kLocalSlotsMenuItems); ++i) {
+			const auto& item = kLocalSlotsMenuItems[i];
+			const wchar_t* label = UiText(item.labelId, item.label);
+			const bool toggle = item.action == LocalSlotsMenuAction::Toggle;
+			if (toggle)
+				swprintf_s(buf, _countof(buf), label, onoff(g_optLocalExpandedSlots));
+			else
+				swprintf_s(buf, _countof(buf), label, g_optLocalSlotCapacity);
+			line(y, host ? (toggle ? col(g_optLocalExpandedSlots) : cText) : cMuted, buf);
+			y += lh;
+		}
+		y = SurfWrapDesign(y, cHint, UiText(UiId::LocalSlotsHint,
+			L"仅本地服。新开本地服后生效，不增加大厅人数。"), MenuHintGap());
+		SurfWrapDesign(y, RGB(255, 80, 80), UiText(UiId::LocalSlotsRisk,
+			L"31 槽为默认。32 槽可能导致游戏崩溃。"), MenuHintGap());
+		footerNav();
 	}
 	else if (g_menuPage == kMenuPageLocalDirector) {
 

@@ -41,7 +41,7 @@ def main():
     assert 'bool g_optInteractScan = false;' in settings
     assert 'kCampaignLaserCap = 8' in source
     assert 'kCampaignLaserRange' not in source
-    assert 'kInteractScanCap = 96' in source
+    assert 'kInteractScanCap' not in source
     assert 'skeeto_laser_outline' in registration
     assert 'skeeto_interact_scan' in registration
     assert 'InteractScanPump' in source
@@ -49,12 +49,14 @@ def main():
     assert 'ToggleLaserOutline' not in menu.split('kCampaignOutlineMenuItems[]', 1)[1].split('};', 1)[0]
     assert 'g_optButtonOutline' not in source
     assert 'CampaignOutlineButton' not in source
-    assert 'CampaignOutlineRestore(slot); else slot = {}; }' in source
+    assert 'CampaignOutlineForgetSlot(slot)' in source
     assert 'g_campaignTankBodyColor' in source
     assert 'if (!HandleLookupUsable()) return;' in source
     assert 'CampaignOutlineClear(!loading)' in source
     assert 'InteractScanClear(restore)' in source
-    assert 'kCampaignCarCap = 24, kCampaignWitchCap = 8, kCampaignTankCap = 8' in source
+    assert all(cap not in source for cap in ('kCampaignCarCap','kCampaignWitchCap','kCampaignTankCap'))
+    alarm = locate('skeeto_alarm_car_glow.cpp').read_text(encoding='utf-8')
+    assert 'kAlarmCarCap' not in alarm
     assert 'n < budget' in source
     assert 'inline constexpr CampaignOutlineMenuItem kCampaignOutlineMenuItems[]' in menu
     assert 'g_campaignMapEpoch.fetch_add' in runtime
@@ -105,7 +107,7 @@ static void require(bool b,const char* msg) { if(!b) {puts(msg);exit(1);} }
                 'static int EntHighestIndex(){return high;}\n'
                 'static void Discover(){scannedCount=0;\n' + discovery +
                 'scanned[scannedCount++]=index;}}\n')
-    fixture += slot_type + '\n' + ownership + alive + props + laser + r'''
+    fixture += '#include "clientux/scan/skeeto_outline_slots.h"\n' + slot_type + '\n' + ownership + alive + props + laser + r'''
 int main() {
  high=32;g_campaignDiscoverCursor=33;Discover();
  require(!scannedCount,"no discovery when there are no non-player slots");
@@ -164,6 +166,25 @@ int main() {
  g_campaignLaserModelKey=-1;
  require(!CampaignOutlineLaserSight(&e),"model index is not queried yet");
  require(g_campaignOwnedCount==0,"ownership count returns to zero");
+ static OutlineSlots<CampaignOutlineSlot> tracked;
+ for(int i=1;i<=2047;++i) {
+  Fake& t=entities[i]; t={}; t.handle=0x3000+i; t.glow[1]=77;
+  require(tracked.Add(t.handle,[&](auto& entry){return CampaignOutlineAcquire(entry,&t,t.handle,2,234,1500);}),
+          "every eligible engine entity slot is usable");
+ }
+ require(tracked.Size()==2047 && g_campaignOwnedCount==2047,"no feature-specific count cap");
+ require(!tracked.Add(0x3001,[](auto&){return true;}),"duplicate full handle ignored");
+ require(!tracked.Add(0x4001,[](auto&){return true;}),"do not overwrite a tracked serial");
+ require(!tracked.Add(0x3800,[](auto&){return true;}),"do not exceed the existing engine index range");
+ entities[1].handle=0x4001; entities[1].glow[0]=0;
+ tracked.RemoveAt(tracked.Find(0x3001),[](auto& slot){CampaignOutlineRestore(slot);});
+ require(entities[1].glow[1]==1500,"restore does not touch reused entity");
+ require(tracked.Find(0x37ff)==0,"swap repair preserves lookup");
+ require(tracked.Add(0x4001,[&](auto& entry){return CampaignOutlineAcquire(entry,&entities[1],0x4001,2,234,1500);}),
+         "replacement serial can acquire vacated index");
+ tracked.RemoveIf([](auto& slot){CampaignOutlineRestore(slot);return true;});
+ require(!tracked.Size() && !g_campaignOwnedCount && entities[2047].glow[1]==77,"clear restores all owned entries");
+ require(!tracked.Add(0x4001,[](auto&){return false;}) && !tracked.Size(),"failed acquisition does not claim an index");
  puts("PASS outline ownership: native registration, exact restore, foreign writes, existing glow, calm/startled/dead Witch, Tank hittable flag, laser pickup and serial reuse");
 }
 '''
@@ -171,7 +192,7 @@ int main() {
         folder = Path(tmp)
         cpp = write_cpp(folder / "fixture.cpp", fixture)
         exe = folder / "fixture.exe"
-        compile_cpp([cpp], exe, flags=("/O2", "/MT", *CPP17))
+        compile_cpp([cpp], exe, flags=("/O2", "/MT", *CPP17), includes=[ROOT / "src/skeeto/core"])
         check_fixture(exe)
 
 if __name__ == '__main__':

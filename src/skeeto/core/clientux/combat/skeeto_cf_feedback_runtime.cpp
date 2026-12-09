@@ -386,6 +386,12 @@ void CfFeedbackPaint() {
 	if (drawing.ready) CfHudDraw(demo ? g_cfHudDemo : g_cfHud, now, sw, sh, demo);
 }
 
+void CfFeedbackSetMode(int mode) {
+	if (g_cfFeedbackMode == mode) return;
+	g_cfFeedbackMode = mode;
+	g_cfHudDemoUntil = 0;
+}
+
 void CfFeedbackPreview() {
 	DWORD now = GetTickCount();
 	g_cfHudDemo.reset(g_cfFeedbackMode ? g_cfFeedbackMode : 2, g_cfFeedbackScope);
@@ -439,7 +445,7 @@ void SkCmd_CfFeedback(int* cmd) {
 	else if (!strcmp(arg, "bio") || !strcmp(arg, "1")) next = 1;
 	else if (!strcmp(arg, "challenge") || !strcmp(arg, "2")) next = 2;
 	else { ConEcho("skeeto_cf_feedback arena|bio|challenge|status"); return; }
-	g_cfFeedbackMode = next;
+	CfFeedbackSetMode(next);
 	RequestDeferredSettingsSave(GetTickCount() + 400);
 	MenuMarkDirty();
 }

@@ -111,6 +111,7 @@ TABLES = {
     "kLocalListenExtraMenuItems": "kMenuPageLocalListen",
     "kLocalBugMenuItems": "kMenuPageLocalBug",
     "kLocalDirectorMenuItems": "kMenuPageLocalDirector",
+    "kLocalSlotsMenuItems": "kMenuPageLocalSlots",
     "kLastMusicMenuItems": "kMenuPageLastMusic",
     "kSafeMusicMenuItems": "kMenuPageSafeMusic",
     "kSiWarningMenuItems": "kMenuPageSiWarningHud",

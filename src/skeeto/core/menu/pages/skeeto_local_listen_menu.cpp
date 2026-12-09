@@ -1,5 +1,6 @@
 #include "menu/pages/skeeto_local_listen_menu.h"
 #include "clientux/listen/skeeto_listen_local.h"
+#include "clientux/listen/skeeto_listen_slots_policy.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 #include "settings/skeeto_clientux_settings.h"
@@ -146,13 +147,37 @@ bool LocalListenHubMenuKey(int digit) {
 			g_optLocalPausable = !g_optLocalPausable;
 			Log("menu: localPausable=%d", g_optLocalPausable ? 1 : 0);
 			break;
-		case LocalListenMenuAction::ToggleSlots31:
-			g_optLocalSlots31 = !g_optLocalSlots31;
-			break;
+		case LocalListenMenuAction::OpenSlots:
+			g_menuPage = item->targetPage;
+			g_menuSub = 0;
+			EngClientCmd("play buttons/button14");
+			return true;
 		}
 		ClampListenOpts();
 		SaveSettings();
 		ListenMarkDirty();
+		EngClientCmd("play buttons/button14");
+		return true;
+	}
+	if (g_menuPage == kMenuPageLocalSlots) {
+		if (digit == 0) {
+			g_menuPage = kMenuPageLocalListen;
+			g_menuSub = 1;
+			EngClientCmd("play buttons/button11");
+			return true;
+		}
+		const auto* item = SinglePageMenuItemAt(kLocalSlotsMenuItems, g_menuSub, digit);
+		if (!item) return true;
+		if (!ListenDetectHost()) {
+			EngClientCmd("play buttons/button10");
+			return true;
+		}
+		if (item->action == LocalSlotsMenuAction::Toggle)
+			g_optLocalExpandedSlots = !g_optLocalExpandedSlots;
+		else
+			g_optLocalSlotCapacity = g_optLocalSlotCapacity == listen_slots::kDefaultExpandedCapacity
+				? listen_slots::kExperimentalExpandedCapacity : listen_slots::kDefaultExpandedCapacity;
+		SaveSettings();
 		EngClientCmd("play buttons/button14");
 		return true;
 	}

@@ -8,6 +8,7 @@ extern bool g_clockAbs;
 extern int g_clockOffX;
 extern int g_clockOffY;
 extern int g_clockFont;
+extern bool g_clockTexture;
 extern int g_clockScale;
 extern int g_clockLayoutFont;
 extern void* g_engine;
