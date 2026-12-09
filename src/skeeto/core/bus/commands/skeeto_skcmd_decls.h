@@ -53,6 +53,7 @@ void SkCmd_UiReload(int* cmd);
 void SkCmd_UiVideomodeReload(int* cmd);
 void SkCmd_SupplyScan(int* cmd);
 void SkCmd_HudToggle(int* cmd);
+void SkCmd_EmsHudToggle(int* cmd);
 void SkCmd_HudPause(int* cmd);
 void SkCmd_BugToggle(int* cmd);
 void SkCmd_BugTeleport(int* cmd);

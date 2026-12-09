@@ -41,7 +41,7 @@ bool StockHudMenuKey(int digit) {
 		const EmsHudMenuItem* item = SinglePageMenuItemAt(kEmsHudMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		if (item->action != EmsHudMenuAction::ToggleHideScript) return true;
-		HudHideToggleScript();
+		HudHideSetScriptHidden(!HudHideOptions().script);
 		SaveSettings();
 		Log("menu: hudHideScript=%d", HudHideOptions().script ? 1 : 0);
 		EngClientCmd("play buttons/button14");

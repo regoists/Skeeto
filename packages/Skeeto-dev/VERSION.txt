@@ -1,5 +1,5 @@
-Skeeto 2.2.25
-released=2026-12-07
-semver=2.2.25
+Skeeto 2.2.26
+released=2026-12-09
+semver=2.2.26
 module=steam-bootstrap-transactional-update
-note=hit feedback playback, Steam HUD avatars, particle lists, Free Mix, throw callouts, World HUD
+note=supply recognition, local 31-slot option, Director HUD, CS2 Kill Feed, World HUD textures

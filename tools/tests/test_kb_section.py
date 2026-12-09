@@ -184,10 +184,12 @@ int main() {
     KbListSectionBuild(out,(int)sizeof(out));
     char* entry=strstr(out,"\"skeeto_viewmodel_mirror\"");
     if(!entry || !strstr(entry,"全局镜像反转")) return 1;
+    if (!strstr(out, "\"skeeto_ems_hud_toggle\"\t\t\"隐藏 / 显示 EMS 脚本 HUD\"")) return 3;
     g_uiEnglish.store(true);
     KbListSectionBuild(out,(int)sizeof(out));
     entry=strstr(out,"\"skeeto_viewmodel_mirror\"");
     if(!entry || !strstr(entry,"Global viewmodel mirroring")) return 2;
+    if (!strstr(out, "\"skeeto_ems_hud_toggle\"\t\t\"Hide / show EMS script HUD\"")) return 4;
     return 0;
 }
 '''
@@ -198,7 +200,7 @@ int main() {
 
     @classmethod
     def tearDownClass(cls): cls.temp.cleanup()
-    def test_generated_list_exposes_global_mirror_toggle_in_both_languages(self):
+    def test_generated_list_exposes_global_mirror_and_ems_hud_in_both_languages(self):
         result=subprocess.run([str(self.exe)],capture_output=True,text=True)
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 

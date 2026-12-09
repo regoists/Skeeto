@@ -23,7 +23,7 @@ void HudHideFinishSettings();
 void HudHideSaveSettings(FILE* file);
 
 void HudHideToggle(HudHidePart part);
-void HudHideToggleScript();
+bool HudHideSetScriptHidden(bool hidden);
 void HudHideTick();
 void HudHideInvalidate();
 bool StockHudSteamAvatarBeforePaint(bool gamePanels);

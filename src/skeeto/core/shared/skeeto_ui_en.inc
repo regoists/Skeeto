@@ -2721,6 +2721,7 @@ SKEETO_UI(KbSecTabVanilla, L"Single tap: vanilla scoreboard; double tap: Skeeto 
 SKEETO_UI(KbSecNavGoal, L"Cycle safehouse route target (console: skeeto_nav_goal auto or candidate number)")
 SKEETO_UI(KbSecSpotlight, L"Spotlight night vision on / off")
 SKEETO_UI(KbSecHud, L"Hide / show Skeeto custom HUD")
+SKEETO_UI(KbSecEmsHud, L"Hide / show EMS script HUD")
 SKEETO_UI(KbSecWorldHud, L"Hide / show Skeeto world HUD")
 SKEETO_UI(KbSecXhair, L"Hide / show Skeeto crosshair")
 SKEETO_UI(KbSecAcid, L"Spitter acid range outline on / off")

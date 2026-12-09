@@ -2,6 +2,7 @@
 #include "settings/skeeto_settings_save_schedule.h"
 #include "bus/commands/skeeto_skcmd_client_bus_externs.h"
 #include "clientux/scan/skeeto_acid_outline.h"
+#include "hud/satellite/skeeto_stock_hud.h"
 #include "view/skeeto_xhair_runtime.h"
 #include <Windows.h>
 #include <cstdio>
@@ -39,6 +40,19 @@ void SkCmd_HudToggle(int* cmd) {
 	MenuMarkDirty();
 	ConEcho(value ? "[Skeeto] Custom HUD: HIDDEN" : "[Skeeto] Custom HUD: SHOWN");
 }
+void SkCmd_EmsHudToggle(int* cmd) {
+	bool hidden = false;
+	if (CmdArgC(cmd) > 2 || !SkCmdToggleOrSet(cmd, HudHideOptions().script, &hidden)) {
+		ConEcho("usage: skeeto_ems_hud_toggle [0|1]");
+		return;
+	}
+	if (HudHideSetScriptHidden(hidden)) {
+		RequestDeferredSettingsSave(GetTickCount() + 400u);
+		MenuMarkDirty();
+	}
+	ConEcho(hidden ? "[Skeeto] EMS script HUD: HIDDEN" : "[Skeeto] EMS script HUD: SHOWN");
+}
+
 void SkCmd_HudPause(int* cmd) {
     bool value=false;if(!SkCmdToggleOrSet(cmd,g_optPauseSampling,&value)){ConEcho("usage: skeeto_hud_pause [0|1]");return;}
     g_optPauseSampling=value;RequestDeferredSettingsSave(GetTickCount()+400u);MenuMarkDirty();

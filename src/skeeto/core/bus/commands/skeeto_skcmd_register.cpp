@@ -134,6 +134,8 @@ void RegisterSkeetoMenuCommand() {
 	RegisterEngineCommand("skeeto_hud_pause",(void*)&SkCmd_HudPause,"Pause/resume HUD drawing and sampling; optional 0|1");
 	RegisterEngineCommand("skeeto_hud_toggle", (void*)&SkCmd_HudToggle,
 		"Toggle all Skeeto custom HUD visibility; optional 0|1 means show|hide");
+	RegisterEngineCommand("skeeto_ems_hud_toggle", (void*)&SkCmd_EmsHudToggle,
+		"Toggle EMS script HUD visibility; optional 0|1 means show|hide");
 	RegisterEngineCommand("skeeto_nav", (void*)&SkCmd_Navigation,
 		"Toggle Skeeto navigation and supplies; optional 0|1");
 	RegisterEngineCommand("skeeto_supply_radar", (void*)&SkCmd_SupplyRadar,

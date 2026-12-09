@@ -42,6 +42,9 @@ skeeto_viewmodel_mirror [0|1|toggle]
 
 skeeto_hud_toggle [0|1]
     切换全部 Skeeto 自定义 HUD 的隐藏状态；0 显示，1 隐藏，不带参数时切换。
+skeeto_ems_hud_toggle [0|1]
+    切换 EMS 脚本 HUD 的隐藏状态；0 显示，1 隐藏，不带参数时切换。可在「键盘/鼠标 → 编辑按键 → Skeeto」绑定。
+    Toggle EMS script HUD visibility. 0 shows it, 1 hides it. Bind it under Keyboard/Mouse → Edit Keys → Skeeto.
 skeeto_world_hud_toggle [0|1]
     切换全部 Skeeto 世界 HUD 的隐藏状态；0 显示，1 隐藏，不带参数时切换。
 世界 HUD 人物名字：

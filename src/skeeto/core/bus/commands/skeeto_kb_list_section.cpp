@@ -21,7 +21,7 @@ static bool g_kbSecFileReady = false; // mount retries never rewrite a ready fil
 static bool g_kbSecWaiting = false;   // worker write in flight
 static bool g_kbSecGaveUp = false;
 static bool g_kbSecCleanPosted = false;
-static constexpr int kKbListSectionRev = 2; // bump when Skeeto kb_act rows change
+static constexpr int kKbListSectionRev = 3; // bump when Skeeto kb_act rows change
 static int g_kbSecSig = -1;
 static int g_kbSecFails = 0;
 static int g_kbSecReaddLog = 4;
@@ -74,6 +74,7 @@ static void KbListSectionBuild(char* out, int cap) {
 		{ "+skeeto_chapterstats", UiId::KbSecChapStats, L"按住查看本章统计（章节结算面板）" },
 		{ "skeeto_spotlight", UiId::KbSecSpotlight, L"聚光灯夜视仪 开 / 关" },
 		{ "skeeto_hud_toggle", UiId::KbSecHud, L"隐藏 / 显示 Skeeto 自定义 HUD" },
+		{ "skeeto_ems_hud_toggle", UiId::KbSecEmsHud, L"隐藏 / 显示 EMS 脚本 HUD" },
 		{ "skeeto_world_hud_toggle", UiId::KbSecWorldHud, L"隐藏 / 显示 Skeeto 世界 HUD" },
 		{ "skeeto_xhair_toggle", UiId::KbSecXhair, L"隐藏 / 显示 Skeeto 准星" },
 		{ "skeeto_viewmodel_mirror", UiId::KbSecViewModelMirror, L"全局镜像反转 开 / 关" },

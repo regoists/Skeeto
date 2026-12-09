@@ -1678,6 +1678,7 @@
     KbSecNavGoal,
     KbSecSpotlight,
     KbSecHud,
+    KbSecEmsHud,
     KbSecWorldHud,
     KbSecXhair,
     KbSecAcid,

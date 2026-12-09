@@ -825,8 +825,9 @@ void HudHideToggle(HudHidePart part) {
 	HudVguiApplyNow();
 }
 
-void HudHideToggleScript() {
-	g_stockHud.script = !g_stockHud.script;
+bool HudHideSetScriptHidden(bool hidden) {
+	if (g_stockHud.script == hidden) return false;
+	g_stockHud.script = hidden;
 	g_hvFaultAttempts = 0;
 	g_hvFaultBlocked = false;
 	g_hvFaultRetryAt = 0;
@@ -842,6 +843,7 @@ void HudHideToggleScript() {
 		HudVguiBagClear(&g_hvScript);
 	}
 	HudVguiApplyNow();
+	return true;
 }
 
 StockHudDiagnostics HudHideDiagnostics() {
