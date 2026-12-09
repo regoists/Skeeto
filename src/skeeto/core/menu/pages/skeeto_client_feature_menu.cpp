@@ -198,15 +198,26 @@ bool ClientFeatureHubMenuKey(int digit) {
 }
 
 bool WorldHudPagesMenuKey(int digit) {
-	if (g_menuPage == kMenuPageWorldHud) {
+	const auto notice = WorldNoticeMenuTargetForPage(g_menuPage);
+	if (g_menuPage == kMenuPageWorldHud || notice.item) {
 		if (digit == 0) {
-			g_menuPage = 0;
+			g_menuPage = notice.item ? kMenuPageWorldHud : 0;
+			if (notice.item) g_menuSub = notice.parentSub;
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const WorldHudMenuItem* item = WorldHudMenuItemAt(g_menuSub, digit);
+		if (notice.item && digit != 1) {
+			const auto badge = WorldNoticeMenuStyleBadge(g_menuPage, digit);
+			if (badge != WorldNoticeBadge::Count) {
+				g_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(badge);
+				SaveSettings();
+				EngClientCmd("play buttons/button14");
+			}
+			return true;
+		}
+		const WorldHudMenuItem* item = notice.item ? notice.item : WorldHudMenuItemAt(g_menuSub, digit);
 		if (!item) return true;
-		if (item->targetPage >= 0) {
+		if (!notice.item && item->targetPage >= 0) {
 			g_menuPage = item->targetPage;
 			g_menuSub = 0;
 			EngClientCmd("play buttons/button14");

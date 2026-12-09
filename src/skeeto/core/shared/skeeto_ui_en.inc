@@ -1129,7 +1129,7 @@ SKEETO_UI(Text_7a6f89c0, L"Biled infected")
 // L"    会根据游戏分辨率自适应大小"
 SKEETO_UI(Text_7b43ffd4, L"    Automatically scales to game resolution.")
 // L"    自己近战切断舌头时，在 Smoker 头顶显示约 2 秒绿色断舌徽"
-SKEETO_UI(Text_7b4b0f7f, L"    When you cut a tongue with melee, a green severed-tongue emblem above the Smoker for about 2 seconds")
+SKEETO_UI(Text_7b4b0f7f, L"    When you cut a tongue with melee, a severed-tongue icon above the Smoker for about 2 seconds")
 // L"    队友救起自己或解除自己被控时提示约 5 秒。默认关。"
 SKEETO_UI(Text_7b551eb1, L"    A 5-second alert when a teammate revives or frees you. Off by default.")
 // L"[6] 枪械开火音量 【%d%%】"
@@ -1305,7 +1305,7 @@ SKEETO_UI(Text_90cb0481, L"    When enabled, runs bind [ skeeto_menu on initial 
 // L"[3] 铺满屏幕 %s"
 SKEETO_UI(Text_90ff8d18, L"[3] Fill screen %s")
 // L"    复用 Melee Skeet 判定，在死亡位置显示约 2 秒冰蓝刀徽"
-SKEETO_UI(Text_911c7619, L"    Uses Melee Skeet detection; icy-blue blade emblem at the death position for about 2 seconds")
+SKEETO_UI(Text_911c7619, L"    Uses Melee Skeet detection; melee skeet icon at the death position for about 2 seconds")
 // L"    精简/完整是快捷预设；单独开关可只留某几项"
 SKEETO_UI(Text_918d713b, L"    Compact/Full are presets; use individual toggles to choose items")
 // L"[3] 复位位置（上中）"
@@ -1627,7 +1627,7 @@ SKEETO_UI(Text_bb6be715, L"Asset Default")
 // L"特感连杀 HUD"
 SKEETO_UI(Text_bbaf86d0, L"Special infected streak HUD")
 // L"    自己近战击杀 Witch 时，在死亡位置显示约 2 秒冰蓝王冠"
-SKEETO_UI(Text_bbbfa274, L"    When you melee-kill a Witch, an icy-blue crown at the death position for about 2 seconds")
+SKEETO_UI(Text_bbbfa274, L"    When you melee-kill a Witch, a melee crown icon at the death position for about 2 seconds")
 // L"[1] 命中反馈"
 SKEETO_UI(Text_bbdb9fb3, L"[1] Hit feedback")
 // L"按块藏，互不影响。关某一项只把那一块还原"
@@ -1913,7 +1913,7 @@ SKEETO_UI(Text_8e4fa2c6, L"Saved You")
 // L"黑白预警"
 SKEETO_UI(Text_c7d91a53, L"Last Life")
 // L"    普通/爆头 Skeet 均计入，在死亡位置显示约 2 秒红色爆点"
-SKEETO_UI(Text_dc1d5738, L"    Includes normal/headshot Skeets; red impact emblem at the death position for about 2 seconds")
+SKEETO_UI(Text_dc1d5738, L"    Includes normal/headshot Skeets; skeet icon at the death position for about 2 seconds")
 // L"酒红"
 SKEETO_UI(Text_dc4f0e81, L"Burgundy")
 // L"特感血条  v%s"
@@ -2207,7 +2207,7 @@ SKEETO_UI(Text_f934ffe3, L"Switch failed: server entity not found.")
 // L"[1] 显示%s %s"
 SKEETO_UI(Text_f9625b9e, L"[1] Show %s %s")
 // L"    复用特殊击杀 Level 判定，在死亡位置显示约 2 秒橙色刀箭"
-SKEETO_UI(Text_fa517d34, L"    Uses Level special-kill detection; orange blade-arrow at the death position for about 2 seconds")
+SKEETO_UI(Text_fa517d34, L"    Uses Level special-kill detection; level icon at the death position for about 2 seconds")
 // L"选择参数后用 - / + 实时调节；所有数值均有安全上下限。"
 SKEETO_UI(Text_fa7a650b, L"Select a parameter, then use - / + to adjust live; all values have safe limits.")
 // L"局内计时器  v%s"
@@ -4417,3 +4417,9 @@ SKEETO_UI(HitFeedbackMenuTitle, L"Hit Feedback (%d/%d)  v%s")
 SKEETO_UI(HitFeedbackHitSection, L"—— Hit Feedback ——")
 SKEETO_UI(HitFeedbackExtraSection, L"—— Independent Feedback ——")
 SKEETO_UI(HitFeedbackOtherSection, L"—— Other Settings ——")
+SKEETO_UI(WorldNoticeStyle, L"Icon Style")
+SKEETO_UI(WorldNoticeEnableFmt, L"[1] Show Notice %s")
+SKEETO_UI(WorldNoticeStyleCrown, L"Crown Icon Style")
+SKEETO_UI(WorldNoticeStylePerfect, L"Perfect Crown Icon Style")
+SKEETO_UI(WorldNoticeStyleTexture, L"Textures")
+SKEETO_UI(WorldNoticeStyleClassic, L"Original Drawing")

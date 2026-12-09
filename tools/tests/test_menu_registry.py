@@ -170,6 +170,14 @@ assert "case kMenuPageWorldHud: return WorldHudMenuPageCount();" in sub_count_bo
 assert "WorldHudMenuItemAt(g_menuSub, row + 1)" in _world_paint
 assert "WorldHudMenuItemAt(g_menuSub, digit)" in function_body(source("skeeto_client_feature_menu.cpp"), "bool WorldHudPagesMenuKey("), "world HUD paint and input must share row lookup"
 assert "WorldHudMenuItemEnabled(item->action)" in _world_paint
+assert "ToggleNoticeStyle" not in world_items
+for feedback in ("MeleeSkeet", "Level", "Skeet", "TongueCut", "MeleeCrown", "Crown"):
+    assert f"WorldHudMenuAction::Toggle{feedback}, kMenuPageWorldNotice{feedback}" in world_items
+    assert f"case kMenuPageWorldNotice{feedback}:" in source("skeeto_menu_paint_engine.cpp")
+world_key_fn = function_body(source("skeeto_client_feature_menu.cpp"), "bool WorldHudPagesMenuKey(int digit) {")
+assert "g_menuSub = notice.parentSub;" in world_key_fn
+assert "WorldNoticeMenuStyleBadge(g_menuPage, digit)" in world_key_fn
+assert "g_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(badge);" in world_key_fn
 
 throw_items = table_body(source("skeeto_client_feature_menu.h"), "static constexpr ThrowLandMenuItem kThrowLandMenuItems[] = {")
 assert re.findall(r"ThrowLandMenuAction::(\w+)", throw_items) == ["ToggleEnabled", "CycleStyle", "CycleRefreshRate", "CycleShowMode"]
@@ -202,7 +210,7 @@ world_action_body = table_body(source("skeeto_client_feature_menu.h"), "enum cla
 world_actions = re.findall(r"^\s*(\w+),?\s*$", world_action_body, re.MULTILINE)
 world_enabled = function_body(source("skeeto_client_feature_menu.h"), "inline bool WorldHudMenuItemEnabled(WorldHudMenuAction action) {")
 world_key_fn = function_body(source("skeeto_client_feature_menu.cpp"), "bool WorldHudPagesMenuKey(int digit) {")
-world_key_start = world_key_fn.index("if (g_menuPage == kMenuPageWorldHud) {")
+world_key_start = world_key_fn.index("if (g_menuPage == kMenuPageWorldHud || notice.item) {")
 world_key = world_key_fn[world_key_start:world_key_fn.index("if (g_menuPage == kMenuPageStaggerHud) {", world_key_start)]
 assert world_actions[-2:] == ["ToggleFriendlyFireDamage", "ToggleTankRockPath"]
 for action in world_actions:

@@ -18,6 +18,7 @@
 #include <cstdio>
 
 // World notices, pin/rescue tracking, airborne/charger helpers.
+unsigned g_worldNoticeTextureStyles = kWorldNoticeAllTextures;
 
 // One fresh, height-qualified Paint sample per slot, keyed to the player userid.
 struct JockeyHeightSample { DWORD at; int uid; float floorZ; };
@@ -833,21 +834,34 @@ bool WorldNoticeProjectCloseKill(const float* world, float* sx, float* sy, int s
 	return true;
 }
 
+static bool WorldNoticeTryDrawBadge(WorldNoticeBadge badge, const char* material, int cx, int cy, int radius, int alpha) {
+	if (!(g_worldNoticeTextureStyles & WorldNoticeBadgeBit(badge))) return false;
+	const int id = SurfHudMat(material);
+	int w = 0, h = 0;
+	// Missing or error materials keep the existing notice visible without the asset pack.
+	if (!SurfHudMatSize(id, &w, &h) || w != h || w < 64) return false;
+	SurfColor(255, 255, 255, alpha);
+	return SurfDrawTexturedUv(cx - radius, cy - radius, cx + radius, cy + radius,
+		id, 0.f, 0.f, 1.f, 1.f);
+}
+
 void WorldNoticeDrawMeleeSkeet(int cx, int cy, int alpha) {
 	auto p = [](int v) { return WorldNoticeKillPx(v); };
-	WorldNoticeDrawTechDiamond(cx, cy, p(29), 42, 178, 255, alpha);
-	// Ice wings / impact shards.
-	WorldNoticeThickLine(cx + p(-25), cy + p(8), cx + p(-9), cy + p(-5), p(3), 48, 185, 255, alpha);
-	WorldNoticeThickLine(cx + p(-23), cy + p(16), cx + p(-8), cy + p(3), p(2), 86, 221, 255, alpha);
-	WorldNoticeThickLine(cx + p(25), cy + p(8), cx + p(9), cy + p(-5), p(3), 48, 185, 255, alpha);
-	WorldNoticeThickLine(cx + p(23), cy + p(16), cx + p(8), cy + p(3), p(2), 86, 221, 255, alpha);
-	// Large diagonal blade with dark shadow, bright spine and guard.
-	WorldNoticeThickLine(cx + p(-10), cy + p(21), cx + p(11), cy + p(-22), p(8), 0, 10, 18, alpha);
-	WorldNoticeThickLine(cx + p(-8), cy + p(18), cx + p(12), cy + p(-23), p(5), 214, 244, 255, alpha);
-	WorldNoticeThickLine(cx + p(-5), cy + p(15), cx + p(11), cy + p(-19), p(2), 255, 255, 255, alpha);
-	WorldNoticeThickLine(cx + p(-14), cy + p(12), cx + p(4), cy + p(20), p(5), 22, 104, 170, alpha);
-	SurfColor(100, 220, 255, alpha);
-	SurfFill(cx + p(-10), cy + p(19), cx + p(-4), cy + p(27));
+	if (!WorldNoticeTryDrawBadge(WorldNoticeBadge::MeleeSkeet, "skeeto/world_notice/melee_skeet", cx, cy, p(34), alpha)) {
+		WorldNoticeDrawTechDiamond(cx, cy, p(29), 42, 178, 255, alpha);
+		// Ice wings / impact shards.
+		WorldNoticeThickLine(cx + p(-25), cy + p(8), cx + p(-9), cy + p(-5), p(3), 48, 185, 255, alpha);
+		WorldNoticeThickLine(cx + p(-23), cy + p(16), cx + p(-8), cy + p(3), p(2), 86, 221, 255, alpha);
+		WorldNoticeThickLine(cx + p(25), cy + p(8), cx + p(9), cy + p(-5), p(3), 48, 185, 255, alpha);
+		WorldNoticeThickLine(cx + p(23), cy + p(16), cx + p(8), cy + p(3), p(2), 86, 221, 255, alpha);
+		// Large diagonal blade with dark shadow, bright spine and guard.
+		WorldNoticeThickLine(cx + p(-10), cy + p(21), cx + p(11), cy + p(-22), p(8), 0, 10, 18, alpha);
+		WorldNoticeThickLine(cx + p(-8), cy + p(18), cx + p(12), cy + p(-23), p(5), 214, 244, 255, alpha);
+		WorldNoticeThickLine(cx + p(-5), cy + p(15), cx + p(11), cy + p(-19), p(2), 255, 255, 255, alpha);
+		WorldNoticeThickLine(cx + p(-14), cy + p(12), cx + p(4), cy + p(20), p(5), 22, 104, 170, alpha);
+		SurfColor(100, 220, 255, alpha);
+		SurfFill(cx + p(-10), cy + p(19), cx + p(-4), cy + p(27));
+	}
 	if (g_worldKillFont) {
 		const wchar_t* text = L"MELEE";
 		const int tw = SurfTextWFont(g_worldKillFont, text);
@@ -857,19 +871,21 @@ void WorldNoticeDrawMeleeSkeet(int cx, int cy, int alpha) {
 
 void WorldNoticeDrawLevel(int cx, int cy, int alpha) {
 	auto p = [](int v) { return WorldNoticeKillPx(v); };
-	WorldNoticeDrawTechDiamond(cx, cy, p(30), 255, 116, 22, alpha);
-	// Twin forward chevrons make the charging direction readable at a glance.
-	WorldNoticeThickLine(cx + p(-25), cy + p(-16), cx + p(-7), cy, p(6), 116, 40, 4, alpha);
-	WorldNoticeThickLine(cx + p(-7), cy, cx + p(-25), cy + p(16), p(6), 230, 72, 8, alpha);
-	WorldNoticeThickLine(cx + p(2), cy + p(-16), cx + p(20), cy, p(6), 180, 52, 4, alpha);
-	WorldNoticeThickLine(cx + p(20), cy, cx + p(2), cy + p(16), p(6), 255, 130, 24, alpha);
-	// Heavy knife cutting against the direction of travel.
-	WorldNoticeThickLine(cx + p(-14), cy + p(22), cx + p(13), cy + p(-22), p(9), 12, 6, 2, alpha);
-	WorldNoticeThickLine(cx + p(-11), cy + p(19), cx + p(15), cy + p(-23), p(5), 255, 225, 182, alpha);
-	WorldNoticeThickLine(cx + p(-7), cy + p(15), cx + p(13), cy + p(-18), p(2), 255, 255, 238, alpha);
-	WorldNoticeThickLine(cx + p(-18), cy + p(12), cx + p(2), cy + p(23), p(5), 122, 48, 8, alpha);
-	SurfColor(255, 171, 54, alpha);
-	SurfFill(cx + p(-14), cy + p(20), cx + p(-7), cy + p(29));
+	if (!WorldNoticeTryDrawBadge(WorldNoticeBadge::Level, "skeeto/world_notice/level", cx, cy, p(34), alpha)) {
+		WorldNoticeDrawTechDiamond(cx, cy, p(30), 255, 116, 22, alpha);
+		// Twin forward chevrons make the charging direction readable at a glance.
+		WorldNoticeThickLine(cx + p(-25), cy + p(-16), cx + p(-7), cy, p(6), 116, 40, 4, alpha);
+		WorldNoticeThickLine(cx + p(-7), cy, cx + p(-25), cy + p(16), p(6), 230, 72, 8, alpha);
+		WorldNoticeThickLine(cx + p(2), cy + p(-16), cx + p(20), cy, p(6), 180, 52, 4, alpha);
+		WorldNoticeThickLine(cx + p(20), cy, cx + p(2), cy + p(16), p(6), 255, 130, 24, alpha);
+		// Heavy knife cutting against the direction of travel.
+		WorldNoticeThickLine(cx + p(-14), cy + p(22), cx + p(13), cy + p(-22), p(9), 12, 6, 2, alpha);
+		WorldNoticeThickLine(cx + p(-11), cy + p(19), cx + p(15), cy + p(-23), p(5), 255, 225, 182, alpha);
+		WorldNoticeThickLine(cx + p(-7), cy + p(15), cx + p(13), cy + p(-18), p(2), 255, 255, 238, alpha);
+		WorldNoticeThickLine(cx + p(-18), cy + p(12), cx + p(2), cy + p(23), p(5), 122, 48, 8, alpha);
+		SurfColor(255, 171, 54, alpha);
+		SurfFill(cx + p(-14), cy + p(20), cx + p(-7), cy + p(29));
+	}
 	if (g_worldKillFont) {
 		const wchar_t* text = L"LEVEL";
 		const int tw = SurfTextWFont(g_worldKillFont, text);
@@ -878,28 +894,30 @@ void WorldNoticeDrawLevel(int cx, int cy, int alpha) {
 }
 
 void WorldNoticeDrawSkeet(int cx, int cy, int alpha) {
-	WorldNoticeDrawTechDiamond(cx, cy, 29, 255, 48, 42, alpha);
-	// Ballistic seal: concentric broken rails + white-hot tracer into a dark impact core.
-	SurfColor(255, 70, 58, alpha);
-	for (int d = 0; d < 2; ++d) {
-		const int r = 21 - d * 4;
-		SurfLine(cx - r, cy - 7, cx - 12, cy - r);
-		SurfLine(cx + 7, cy - r, cx + r, cy - 10);
-		SurfLine(cx + r, cy + 7, cx + 11, cy + r);
-		SurfLine(cx - 7, cy + r, cx - r, cy + 10);
+	if (!WorldNoticeTryDrawBadge(WorldNoticeBadge::Skeet, "skeeto/world_notice/skeet", cx, cy, WorldNoticeKillPx(33), alpha)) {
+		WorldNoticeDrawTechDiamond(cx, cy, 29, 255, 48, 42, alpha);
+		// Ballistic seal: concentric broken rails + white-hot tracer into a dark impact core.
+		SurfColor(255, 70, 58, alpha);
+		for (int d = 0; d < 2; ++d) {
+			const int r = 21 - d * 4;
+			SurfLine(cx - r, cy - 7, cx - 12, cy - r);
+			SurfLine(cx + 7, cy - r, cx + r, cy - 10);
+			SurfLine(cx + r, cy + 7, cx + 11, cy + r);
+			SurfLine(cx - 7, cy + r, cx - r, cy + 10);
+		}
+		WorldNoticeThickLine(cx - 25, cy + 18, cx + 17, cy - 14, 7, 18, 2, 2, alpha);
+		WorldNoticeThickLine(cx - 23, cy + 16, cx + 18, cy - 15, 4, 255, 88, 68, alpha);
+		WorldNoticeThickLine(cx - 19, cy + 13, cx + 16, cy - 13, 1, 255, 246, 224, alpha);
+		// Impact crack, deliberately asymmetric so it reads as a shot rather than a generic star.
+		WorldNoticeThickLine(cx, cy, cx - 4, cy - 23, 3, 255, 58, 48, alpha);
+		WorldNoticeThickLine(cx, cy, cx + 23, cy + 4, 3, 255, 58, 48, alpha);
+		WorldNoticeThickLine(cx, cy, cx + 9, cy + 22, 2, 255, 120, 80, alpha);
+		WorldNoticeThickLine(cx, cy, cx - 21, cy - 5, 2, 255, 120, 80, alpha);
+		SurfColor(2, 2, 3, alpha);
+		SurfFill(cx - 6, cy - 6, cx + 7, cy + 7);
+		SurfColor(255, 218, 186, alpha);
+		SurfOutline(cx - 7, cy - 7, cx + 8, cy + 8);
 	}
-	WorldNoticeThickLine(cx - 25, cy + 18, cx + 17, cy - 14, 7, 18, 2, 2, alpha);
-	WorldNoticeThickLine(cx - 23, cy + 16, cx + 18, cy - 15, 4, 255, 88, 68, alpha);
-	WorldNoticeThickLine(cx - 19, cy + 13, cx + 16, cy - 13, 1, 255, 246, 224, alpha);
-	// Impact crack, deliberately asymmetric so it reads as a shot rather than a generic star.
-	WorldNoticeThickLine(cx, cy, cx - 4, cy - 23, 3, 255, 58, 48, alpha);
-	WorldNoticeThickLine(cx, cy, cx + 23, cy + 4, 3, 255, 58, 48, alpha);
-	WorldNoticeThickLine(cx, cy, cx + 9, cy + 22, 2, 255, 120, 80, alpha);
-	WorldNoticeThickLine(cx, cy, cx - 21, cy - 5, 2, 255, 120, 80, alpha);
-	SurfColor(2, 2, 3, alpha);
-	SurfFill(cx - 6, cy - 6, cx + 7, cy + 7);
-	SurfColor(255, 218, 186, alpha);
-	SurfOutline(cx - 7, cy - 7, cx + 8, cy + 8);
 	if (g_teamWorldFont) {
 		const wchar_t* text = L"SKEET";
 		const int tw = SurfTextWFont(g_teamWorldFont, text);
@@ -908,22 +926,24 @@ void WorldNoticeDrawSkeet(int cx, int cy, int alpha) {
 }
 
 void WorldNoticeDrawTongueCut(int cx, int cy, int alpha) {
-	WorldNoticeDrawTechDiamond(cx, cy, 23, 156, 236, 32, alpha);
-	// Two severed tongue segments, curled away from a bright cutting slash.
-	WorldNoticeThickLine(cx - 18, cy - 6, cx - 9, cy - 10, 6, 62, 90, 18, alpha);
-	WorldNoticeThickLine(cx - 10, cy - 10, cx - 3, cy - 4, 5, 128, 190, 30, alpha);
-	WorldNoticeThickLine(cx + 4, cy + 5, cx + 10, cy + 11, 5, 128, 190, 30, alpha);
-	WorldNoticeThickLine(cx + 10, cy + 11, cx + 18, cy + 6, 6, 62, 90, 18, alpha);
-	SurfColor(220, 255, 92, alpha);
-	SurfFill(cx - 5, cy - 7, cx - 2, cy - 4);
-	SurfFill(cx + 2, cy + 2, cx + 6, cy + 6);
-	// Neon sever line and two small fragments.
-	WorldNoticeThickLine(cx - 18, cy + 18, cx + 18, cy - 18, 6, 4, 12, 2, alpha);
-	WorldNoticeThickLine(cx - 17, cy + 17, cx + 17, cy - 17, 3, 202, 255, 62, alpha);
-	WorldNoticeThickLine(cx - 14, cy + 14, cx + 15, cy - 15, 1, 248, 255, 190, alpha);
-	SurfColor(174, 248, 42, alpha);
-	SurfFill(cx - 21, cy + 4, cx - 17, cy + 8);
-	SurfFill(cx + 17, cy - 9, cx + 22, cy - 5);
+	if (!WorldNoticeTryDrawBadge(WorldNoticeBadge::TongueCut, "skeeto/world_notice/tongue_cut", cx, cy, WorldNoticeKillPx(28), alpha)) {
+		WorldNoticeDrawTechDiamond(cx, cy, 23, 156, 236, 32, alpha);
+		// Two severed tongue segments, curled away from a bright cutting slash.
+		WorldNoticeThickLine(cx - 18, cy - 6, cx - 9, cy - 10, 6, 62, 90, 18, alpha);
+		WorldNoticeThickLine(cx - 10, cy - 10, cx - 3, cy - 4, 5, 128, 190, 30, alpha);
+		WorldNoticeThickLine(cx + 4, cy + 5, cx + 10, cy + 11, 5, 128, 190, 30, alpha);
+		WorldNoticeThickLine(cx + 10, cy + 11, cx + 18, cy + 6, 6, 62, 90, 18, alpha);
+		SurfColor(220, 255, 92, alpha);
+		SurfFill(cx - 5, cy - 7, cx - 2, cy - 4);
+		SurfFill(cx + 2, cy + 2, cx + 6, cy + 6);
+		// Neon sever line and two small fragments.
+		WorldNoticeThickLine(cx - 18, cy + 18, cx + 18, cy - 18, 6, 4, 12, 2, alpha);
+		WorldNoticeThickLine(cx - 17, cy + 17, cx + 17, cy - 17, 3, 202, 255, 62, alpha);
+		WorldNoticeThickLine(cx - 14, cy + 14, cx + 15, cy - 15, 1, 248, 255, 190, alpha);
+		SurfColor(174, 248, 42, alpha);
+		SurfFill(cx - 21, cy + 4, cx - 17, cy + 8);
+		SurfFill(cx + 17, cy - 9, cx + 22, cy - 5);
+	}
 	if (g_teamWorldFont) {
 		const wchar_t* text = L"CUT";
 		const int tw = SurfTextWFont(g_teamWorldFont, text);
@@ -938,33 +958,40 @@ void WorldNoticeDrawCrown(int cx, int cy, int alpha, int kind) {
 	const int r = melee ? 72 : 255;
 	const int g = melee ? 205 : (perfect ? 92 : 190);
 	const int b = melee ? 255 : (perfect ? 210 : 38);
-	WorldNoticeDrawTechDiamond(cx, cy, p(perfect ? 31 : 27), r, g, b, alpha);
-	// Wide crown silhouette with three readable spikes and a bright lower rail.
-	SurfColor(0, 0, 0, alpha * 3 / 4);
-	SurfFill(cx + p(-25), cy + p(4), cx + p(26), cy + p(17));
-	WorldNoticeThickLine(cx + p(-24), cy + p(5), cx + p(-20), cy + p(-17), p(7), 0, 0, 0, alpha);
-	WorldNoticeThickLine(cx + p(-5), cy + p(5), cx, cy + p(-25), p(8), 0, 0, 0, alpha);
-	WorldNoticeThickLine(cx + p(20), cy + p(5), cx + p(24), cy + p(-17), p(7), 0, 0, 0, alpha);
-	SurfColor(r, g, b, alpha);
-	SurfFill(cx + p(-22), cy + p(5), cx + p(23), cy + p(14));
-	WorldNoticeThickLine(cx + p(-20), cy + p(6), cx + p(-18), cy + p(-15), p(4), r, g, b, alpha);
-	WorldNoticeThickLine(cx + p(-18), cy + p(-15), cx + p(-6), cy + p(5), p(4), r, g, b, alpha);
-	WorldNoticeThickLine(cx + p(-5), cy + p(5), cx, cy + p(-23), p(5), r, g, b, alpha);
-	WorldNoticeThickLine(cx, cy + p(-23), cx + p(7), cy + p(5), p(5), r, g, b, alpha);
-	WorldNoticeThickLine(cx + p(7), cy + p(5), cx + p(21), cy + p(-15), p(4), r, g, b, alpha);
-	WorldNoticeThickLine(cx + p(21), cy + p(-15), cx + p(22), cy + p(6), p(4), r, g, b, alpha);
-	SurfColor(255, 255, 230, alpha * 3 / 4);
-	SurfFill(cx + p(-18), cy + p(7), cx + p(19), cy + p(9));
-	if (perfect) {
-		for (int d = 0; d < 3; ++d) {
-			SurfLine(cx + p(-36) - d, cy, cx + p(-29) - d, cy);
-			SurfLine(cx + p(29) + d, cy, cx + p(36) + d, cy);
+	const char* material = melee ? "skeeto/world_notice/melee_crown"
+		: perfect ? "skeeto/world_notice/perfect_crown" : "skeeto/world_notice/crown";
+	const auto badge = melee ? WorldNoticeBadge::MeleeCrown
+		: perfect ? WorldNoticeBadge::PerfectCrown : WorldNoticeBadge::Crown;
+	const bool textured = WorldNoticeTryDrawBadge(badge, material, cx, cy, p(perfect ? 36 : 33), alpha);
+	if (!textured) {
+		WorldNoticeDrawTechDiamond(cx, cy, p(perfect ? 31 : 27), r, g, b, alpha);
+		// Wide crown silhouette with three readable spikes and a bright lower rail.
+		SurfColor(0, 0, 0, alpha * 3 / 4);
+		SurfFill(cx + p(-25), cy + p(4), cx + p(26), cy + p(17));
+		WorldNoticeThickLine(cx + p(-24), cy + p(5), cx + p(-20), cy + p(-17), p(7), 0, 0, 0, alpha);
+		WorldNoticeThickLine(cx + p(-5), cy + p(5), cx, cy + p(-25), p(8), 0, 0, 0, alpha);
+		WorldNoticeThickLine(cx + p(20), cy + p(5), cx + p(24), cy + p(-17), p(7), 0, 0, 0, alpha);
+		SurfColor(r, g, b, alpha);
+		SurfFill(cx + p(-22), cy + p(5), cx + p(23), cy + p(14));
+		WorldNoticeThickLine(cx + p(-20), cy + p(6), cx + p(-18), cy + p(-15), p(4), r, g, b, alpha);
+		WorldNoticeThickLine(cx + p(-18), cy + p(-15), cx + p(-6), cy + p(5), p(4), r, g, b, alpha);
+		WorldNoticeThickLine(cx + p(-5), cy + p(5), cx, cy + p(-23), p(5), r, g, b, alpha);
+		WorldNoticeThickLine(cx, cy + p(-23), cx + p(7), cy + p(5), p(5), r, g, b, alpha);
+		WorldNoticeThickLine(cx + p(7), cy + p(5), cx + p(21), cy + p(-15), p(4), r, g, b, alpha);
+		WorldNoticeThickLine(cx + p(21), cy + p(-15), cx + p(22), cy + p(6), p(4), r, g, b, alpha);
+		SurfColor(255, 255, 230, alpha * 3 / 4);
+		SurfFill(cx + p(-18), cy + p(7), cx + p(19), cy + p(9));
+		if (perfect) {
+			for (int d = 0; d < 3; ++d) {
+				SurfLine(cx + p(-36) - d, cy, cx + p(-29) - d, cy);
+				SurfLine(cx + p(29) + d, cy, cx + p(36) + d, cy);
+			}
 		}
 	}
 	if (g_worldKillFont) {
 		const wchar_t* text = melee ? L"MELEE CROWN" : (perfect ? L"PERFECT" : L"CROWN");
 		const int tw = SurfTextWFont(g_worldKillFont, text);
-		SurfTextAt(g_worldKillFont, cx - tw / 2, cy + p(23), RGB(r, g, b), text);
+		SurfTextAt(g_worldKillFont, cx - tw / 2, cy + p(textured ? 36 : 23), RGB(r, g, b), text);
 	}
 }
 

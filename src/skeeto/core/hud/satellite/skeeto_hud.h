@@ -315,6 +315,10 @@ int SkeetoIdleHumanUserIdForBot(int botEnt);
 void TeamHudGather();
 const wchar_t* TeamHudCharName(int ch);
 void TeamWorldHudPaint();
+enum class WorldNoticeBadge : unsigned { MeleeSkeet, Level, Skeet, TongueCut, MeleeCrown, Crown, PerfectCrown, Count };
+constexpr unsigned kWorldNoticeAllTextures = (1u << static_cast<unsigned>(WorldNoticeBadge::Count)) - 1;
+constexpr unsigned WorldNoticeBadgeBit(WorldNoticeBadge badge) { return 1u << static_cast<unsigned>(badge); }
+extern unsigned g_worldNoticeTextureStyles;
 void WorldNoticeClear();
 void WorldNoticeSetFriendlyFire(int attackerEnt);
 bool WorldNoticeSurvivorEnt(int ent);

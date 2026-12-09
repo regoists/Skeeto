@@ -78,12 +78,12 @@ inline constexpr WorldHudMenuItem kWorldHudMenu[] = {
 	{UiId::Text_97dbf93d, L"Witch 击杀提示", UiId::Text_2bac349b, L"    Witch 死亡后，在本次伤害贡献最高的队友头顶显示约 5 秒金色奖杯（不画在自己头上）", WorldHudMenuAction::ToggleWitchKill, -1},
 	{UiId::Text_11de06e3, L"Tank 击杀提示", UiId::Text_ded4bbd3, L"    Tank 死亡后，在本次伤害贡献最高的队友头顶显示约 5 秒金色奖杯（不画在自己头上）", WorldHudMenuAction::ToggleTankKill, -1},
 	{UiId::Text_538a25d3, L"关键保护 / 解控", UiId::Text_be4836aa, L"    队友救起自己或解除自己被控时，在施救者头顶显示约 2 秒盾牌十字", WorldHudMenuAction::ToggleRescue, -1},
-	{UiId::Text_664cfd96, L"刀爆空中 Hunter / Jockey", UiId::Text_911c7619, L"    复用 Melee Skeet 判定，在死亡位置显示约 2 秒冰蓝刀徽", WorldHudMenuAction::ToggleMeleeSkeet, -1},
-	{UiId::Text_6290192b, L"刀杀冲锋 Charger（Level）", UiId::Text_fa517d34, L"    复用特殊击杀 Level 判定，在死亡位置显示约 2 秒橙色刀箭", WorldHudMenuAction::ToggleLevel, -1},
-	{UiId::Text_c35c7800, L"枪空爆 Hunter / Jockey（Skeet）", UiId::Text_dc1d5738, L"    普通/爆头 Skeet 均计入，在死亡位置显示约 2 秒红色爆点", WorldHudMenuAction::ToggleSkeet, -1},
-	{UiId::Text_45ba8f75, L"砍断 Smoker 舌头", UiId::Text_7b4b0f7f, L"    自己近战切断舌头时，在 Smoker 头顶显示约 2 秒绿色断舌徽", WorldHudMenuAction::ToggleTongueCut, -1},
-	{UiId::Text_89906160, L"近战击杀 Witch（Melee Crown）", UiId::Text_bbbfa274, L"    自己近战击杀 Witch 时，在死亡位置显示约 2 秒冰蓝王冠", WorldHudMenuAction::ToggleMeleeCrown, -1},
-	{UiId::Text_e995489f, L"枪杀 Witch（Crown / Perfect）", UiId::Text_bdf01aec, L"    自己非近战击杀 Witch；一枪秒杀会显示独立 Perfect 样式", WorldHudMenuAction::ToggleCrown, -1},
+	{UiId::Text_664cfd96, L"刀爆空中 Hunter / Jockey", UiId::Text_911c7619, L"    复用 Melee Skeet 判定，在死亡位置显示约 2 秒刀爆图标", WorldHudMenuAction::ToggleMeleeSkeet, kMenuPageWorldNoticeMeleeSkeet},
+	{UiId::Text_6290192b, L"刀杀冲锋 Charger（Level）", UiId::Text_fa517d34, L"    复用特殊击杀 Level 判定，在死亡位置显示约 2 秒刀牛图标", WorldHudMenuAction::ToggleLevel, kMenuPageWorldNoticeLevel},
+	{UiId::Text_c35c7800, L"枪空爆 Hunter / Jockey（Skeet）", UiId::Text_dc1d5738, L"    普通/爆头 Skeet 均计入，在死亡位置显示约 2 秒空爆图标", WorldHudMenuAction::ToggleSkeet, kMenuPageWorldNoticeSkeet},
+	{UiId::Text_45ba8f75, L"砍断 Smoker 舌头", UiId::Text_7b4b0f7f, L"    自己近战切断舌头时，在 Smoker 头顶显示约 2 秒断舌图标", WorldHudMenuAction::ToggleTongueCut, kMenuPageWorldNoticeTongueCut},
+	{UiId::Text_89906160, L"近战击杀 Witch（Melee Crown）", UiId::Text_bbbfa274, L"    自己近战击杀 Witch 时，在死亡位置显示约 2 秒近战击杀图标", WorldHudMenuAction::ToggleMeleeCrown, kMenuPageWorldNoticeMeleeCrown},
+	{UiId::Text_e995489f, L"枪杀 Witch（Crown / Perfect）", UiId::Text_bdf01aec, L"    自己非近战击杀 Witch；一枪秒杀会显示独立 Perfect 样式", WorldHudMenuAction::ToggleCrown, kMenuPageWorldNoticeCrown},
 	{UiId::Text_d3c0f75f, L"队友互动进度条", UiId::Text_df8ac56d, L"    医疗包、救援及通用长按 E 期间，在操作者头顶显示精确进度", WorldHudMenuAction::ToggleActionProgress, -1},
 	{UiId::Text_c3c9f09e, L"队友胆汁感染标记", UiId::Text_01330eae, L"    队友被 Boomer 胆汁命中后显示，感染解除时立即消失", WorldHudMenuAction::ToggleBileMark, -1},
 	{UiId::Text_502222e0, L"击杀 Tank（Tank Slayer）", UiId::Text_7f5c6152, L"    自己击杀 Tank 后，在死亡位置显示约 2.6 秒重装猎杀徽章", WorldHudMenuAction::ToggleTankSlayer, -1},
@@ -96,6 +96,33 @@ inline constexpr WorldHudMenuItem kWorldHudMenu[] = {
 	{UiId::TankPredictEntry, L"Tank 行为预测", UiId::TankPredictEntryDesc, L"    跟随 Tank 画出拳计时、朝向、攻击范围和看向目标；估算值，不是命中判定", WorldHudMenuAction::OpenPage, kMenuPageWorldTankPredict},
 	{UiId::TankRockPath, L"Tank 石头轨迹", UiId::TankRockPathHint, L"    实线是已飞过的轨迹，虚线为短程估算；支持专服", WorldHudMenuAction::ToggleTankRockPath, -1},
 };
+inline constexpr WorldNoticeBadge WorldNoticeMenuBadge(int page) {
+	switch (page) {
+	case kMenuPageWorldNoticeMeleeSkeet: return WorldNoticeBadge::MeleeSkeet;
+	case kMenuPageWorldNoticeLevel: return WorldNoticeBadge::Level;
+	case kMenuPageWorldNoticeSkeet: return WorldNoticeBadge::Skeet;
+	case kMenuPageWorldNoticeTongueCut: return WorldNoticeBadge::TongueCut;
+	case kMenuPageWorldNoticeMeleeCrown: return WorldNoticeBadge::MeleeCrown;
+	case kMenuPageWorldNoticeCrown: return WorldNoticeBadge::Crown;
+	default: return WorldNoticeBadge::Count;
+	}
+}
+
+struct WorldNoticeMenuTarget { const WorldHudMenuItem* item; int parentSub; };
+inline WorldNoticeMenuTarget WorldNoticeMenuTargetForPage(int page) {
+	if (WorldNoticeMenuBadge(page) != WorldNoticeBadge::Count) {
+		for (int i = 0; i < _countof(kWorldHudMenu); ++i)
+			if (kWorldHudMenu[i].targetPage == page) return { &kWorldHudMenu[i], i / kMenuItemsPerPage };
+	}
+	return {};
+}
+
+inline WorldNoticeBadge WorldNoticeMenuStyleBadge(int page, int digit) {
+	if (digit == 2) return WorldNoticeMenuBadge(page);
+	if (digit == 3 && page == kMenuPageWorldNoticeCrown) return WorldNoticeBadge::PerfectCrown;
+	return WorldNoticeBadge::Count;
+}
+
 inline constexpr int WorldHudMenuItemCount() {
 	return static_cast<int>(sizeof(kWorldHudMenu) / sizeof(kWorldHudMenu[0]));
 }
@@ -105,7 +132,8 @@ inline constexpr int WorldHudMenuPageCount() {
 inline constexpr bool WorldHudMenuItemsValid() {
 	for (int i = 0; i < WorldHudMenuItemCount(); ++i) {
 		const WorldHudMenuItem& item = kWorldHudMenu[i];
-		if ((item.action == WorldHudMenuAction::OpenPage) != (item.targetPage >= 0)) return false;
+		if ((item.action == WorldHudMenuAction::OpenPage || WorldNoticeMenuBadge(item.targetPage) != WorldNoticeBadge::Count)
+			!= (item.targetPage >= 0)) return false;
 	}
 	return WorldHudMenuItemCount() == 25 && WorldHudMenuPageCount() == 3;
 }
@@ -577,6 +605,39 @@ if (subN > 1) {
 	}
 }
 footerNav();
+}
+
+template <class Line, class Rule, class Footer, class OnOff>
+void WorldNoticeSettingsPaint(Line line, Rule rule, Footer footer, COLORREF cTitle,
+	COLORREF cText, COLORREF cMuted, COLORREF cAdjust, OnOff onoff) {
+	const auto route = WorldNoticeMenuTargetForPage(g_menuPage);
+	if (!route.item) return;
+	line(10, cTitle, UiText(route.item->nameId, route.item->name));
+	rule();
+	int y = 48;
+	y = SurfWrapDesign(y, cMuted, UiText(route.item->descId, route.item->desc), MenuHintGap());
+	wchar_t buf[192]{};
+	const bool enabled = WorldHudMenuItemEnabled(route.item->action);
+	swprintf_s(buf, 192, UiText(UiId::WorldNoticeEnableFmt, L"[1] 显示提示 %s"), onoff(enabled));
+	line(y, MenuToggleRgb(enabled), buf);
+	const int step = MenuDesignLineH() + 7;
+	y += step;
+	for (int digit = 2; digit <= 3; ++digit) {
+		const auto badge = WorldNoticeMenuStyleBadge(g_menuPage, digit);
+		if (badge == WorldNoticeBadge::Count) break;
+		const wchar_t* name = g_menuPage != kMenuPageWorldNoticeCrown
+			? UiText(UiId::WorldNoticeStyle, L"图标样式")
+			: badge == WorldNoticeBadge::PerfectCrown
+				? UiText(UiId::WorldNoticeStylePerfect, L"一枪秒杀图标样式")
+				: UiText(UiId::WorldNoticeStyleCrown, L"普通枪杀图标样式");
+		const wchar_t* style = (g_worldNoticeTextureStyles & WorldNoticeBadgeBit(badge))
+			? UiText(UiId::WorldNoticeStyleTexture, L"贴图")
+			: UiText(UiId::WorldNoticeStyleClassic, L"原版绘制");
+		swprintf_s(buf, 192, L"[%d] %s 【%s】", digit, name, style);
+		line(y, cAdjust, buf);
+		y += step;
+	}
+	footer();
 }
 
 template <class Line, class Rule, class Footer, class OnOff, class Col>

@@ -21,7 +21,7 @@ This is the directory map for `src/skeeto/core/`. For specific owners and entry 
 | `hud/ammo/` | Ammo/map HUD settings consumers and the separate overlay window and renderer. |
 | `hud/satellite/` | HUD host and small HUDs, including elimination counters and persistence, clock, NetGraph, and Cache Offload HUD. |
 | `hud/team/` | Teammate data and cards, mate alerts, and equipment icon selection and rendering. Icon rendering does not own the teammate roster or inventory cache. |
-| `hud/world/` | Map, route, director, boss, and other world HUD presentation. |
+| `hud/world/` | Map, route, director, boss, and world notices. World notice badge rendering lives in `skeeto_world_notice.cpp`; preset materials are tracked in Skeeto-Assets under `assets/materials/skeeto/world_notice/`. |
 | `killfeed/` | Kill feed events, presentation, and configuration normalization. |
 | `menu/` | Settings menu shell and feature pages. |
 | `menu/pages/` | Feature pages and their action handlers. |

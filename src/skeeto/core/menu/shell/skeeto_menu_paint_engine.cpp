@@ -531,6 +531,14 @@ void MenuPaintEngine() {
 		case kMenuPageFreeCam:
 			FreeCamMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 			break;
+		case kMenuPageWorldNoticeMeleeSkeet:
+		case kMenuPageWorldNoticeLevel:
+		case kMenuPageWorldNoticeSkeet:
+		case kMenuPageWorldNoticeTongueCut:
+		case kMenuPageWorldNoticeMeleeCrown:
+		case kMenuPageWorldNoticeCrown:
+			WorldNoticeSettingsPaint(line, rule, footerNav, cTitle, cText, cMuted, cAdjust, onoff);
+			break;
 		case kMenuPageWorldHud:
 			WorldHudHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 			break;

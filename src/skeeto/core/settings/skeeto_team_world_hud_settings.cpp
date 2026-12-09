@@ -31,7 +31,7 @@ static bool TeamWorldHudKeyOwned(const char* key) {
 			"world_melee_skeet_notice", "world_level_notice", "world_skeet_notice",
 			"world_tongue_cut_notice", "world_melee_crown_notice", "world_crown_notice",
 			"world_action_progress", "world_bile_mark", "world_tank_slayer_notice",
-			"world_witch_startle", "world_black_white",
+			"world_witch_startle", "world_black_white", "world_notice_texture_styles",
 		};
 		for (const char* owned : kWorldNoticeKeys) {
 			if (!_stricmp(key, owned)) return true;
@@ -62,6 +62,10 @@ bool TeamWorldHudLoadSetting(const char* line) {
 	}
 	if (sscanf(line, "team_world_names=%d", &v) == 1) { g_optTeamWorldNames = v != 0; return true; }
 	if (sscanf(line, "team_world_hud=%d", &v) == 1) { g_optTeamWorldHud = v != 0; return true; }
+	if (sscanf(line, "world_notice_texture_styles=%d", &v) == 1) {
+		if (v >= 0 && static_cast<unsigned>(v) <= kWorldNoticeAllTextures) g_worldNoticeTextureStyles = v;
+		return true;
+	}
 	if (sscanf(line, "world_ff_notice=%d", &v) == 1) { g_optWorldFriendlyFire = v != 0; return true; }
 	if (sscanf(line, "world_witch_notice=%d", &v) == 1) { g_optWorldWitchKill = v != 0; return true; }
 	if (sscanf(line, "world_tank_notice=%d", &v) == 1) { g_optWorldTankKill = v != 0; return true; }
@@ -130,6 +134,7 @@ static void TeamWorldHudSettingsSave(FILE* f) {
 		"team_world_names_color=%d\n"
 		"team_world_names=%d\n"
 		"team_world_hud=%d\n"
+		"world_notice_texture_styles=%u\n"
 		"world_ff_notice=%d\n"
 		"world_witch_notice=%d\n"
 		"world_tank_notice=%d\n"
@@ -159,6 +164,7 @@ static void TeamWorldHudSettingsSave(FILE* f) {
 		g_teamWorldNamesColor,
 		g_optTeamWorldNames ? 1 : 0,
 		g_optTeamWorldHud ? 1 : 0,
+		g_worldNoticeTextureStyles,
 		g_optWorldFriendlyFire ? 1 : 0,
 		g_optWorldWitchKill ? 1 : 0,
 		g_optWorldTankKill ? 1 : 0,
@@ -248,6 +254,7 @@ void TeamWorldHudSettingsResetDefaults() {
 	g_optNativeWorldNames = false;
 	g_optTeamWorldNames = false;
 	g_optTeamWorldHud = false;
+	g_worldNoticeTextureStyles = kWorldNoticeAllTextures;
 	g_optWorldWitchKill = false;
 	g_optWorldTankKill = false;
 	g_optWorldRescue = false;
