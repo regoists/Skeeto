@@ -1,5 +1,5 @@
 项目开源链接 / Source repository: https://github.com/regoists/Skeeto
-自愿赞助 / Support Skeeto: https://github.com/regoists/Skeeto#%E8%B5%9E%E5%8A%A9--sponsor
+赞助通道 / Support Skeeto: https://github.com/regoists/Skeeto#%E8%B5%9E%E5%8A%A9--sponsor
 感谢支持 Skeeto！ / Thanks for supporting Skeeto!
 欢迎提交 Issue 和 PR，和社区一起维护与开发 Skeeto。
 Issues and pull requests are welcome. Join the community in maintaining and developing Skeeto.
@@ -7,11 +7,11 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 ## 2.2.26（2026-12-09）
 	Skeeto核心：
 新增：
-- 「本地服体验优化」新增 31 槽选项，默认关闭。新开本地服后生效，为 AI 特感腾出槽位；不增加 Steam 大厅人数，不影响远端服。
-- 世界 HUD 的空爆、刀爆、秒妹、断舌、刀牛等提示新增贴图样式。各提示默认使用贴图，也可单独切回原有绘制样式。
+- 「本地服体验优化」新增本地服 31 槽选项，默认关闭。新开本地服后生效，为 AI 特感腾出槽位。
+- 世界 HUD 的空爆、刀爆、秒妹、断舌、刀牛等提示新增高清贴图样式。各提示默认使用贴图，也可单独切回原有绘制样式。
 - 世界 HUD 新增「爆石」提示：自己用枪或近战击碎空中的 Tank 石头时触发，可在贴图和游戏内绘制之间切换。
-- 自己击杀 Tank 的世界 HUD 提示、世界 HUD 的队友黑白提示，以及自定义 HUD 的自身黑白提示均新增贴图样式，默认使用贴图，可各自切回原有绘制样式。
-- 「隐藏 EMS 脚本 HUD」新增控制台命令 skeeto_ems_hud_toggle，也可在「键盘/鼠标 → 编辑按键 → Skeeto」绑定快捷键。不带参数时切换，1 隐藏，0 显示。
+- 击杀 Tank 的世界 HUD 提示、世界 HUD 的队友黑白提示，以及自定义 HUD 的自身黑白提示均新增贴图样式，默认使用贴图，可各自切回原有绘制样式。
+- 「隐藏 EMS 脚本 HUD」新增 ConCommand: skeeto_ems_hud_toggle，也可在「键盘/鼠标 → 编辑按键 → Skeeto」绑定快捷键。不带参数时切换，1 隐藏，0 显示。
 - CS2 击杀列表新增武器图标样式选项，可使用与经典样式相同的游戏／MOD 图标。
 修改：
 - 导演 HUD 中，死亡玩家的头像变暗并标上红叉，Steam 头像和角色头像均适用；略微拉开阶段文字与压力数值的间距。
@@ -19,16 +19,15 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 - TAB 面板、击杀列表、特感靠近预警和断舌准备提示改用原版对抗的特感头像。
 - CS2 击杀列表也会记录其他玩家的特殊击杀和连杀，与自身的判定规则一致。
 - CS2 击杀列表的金色条目及刀爆动画图标只由近战武器完成的对应特殊击杀触发；枪械击杀不再触发。
-- 帮助与调试新增「赞助 Skeeto」入口；核心安装包内附离线赞助页。
 修复：
 - 修复物资雷达漏识别油桶、烟花箱、手枪和沙鹰的问题，并同步小地图导航的物资识别。
 - 修复玩家退出后，世界 HUD 仍显示「闲置：玩家名」的问题。对应人机接管后显示角色名。
 	预设素材包：
 新增：
-- 新增世界 HUD 和自定义 HUD 用到的提示贴图。贴图由独立预设素材包提供，不随核心安装包分发。
+- 新增世界 HUD 和自定义 HUD 用到的提示贴图。
 	Skeeto Core:
 Added:
-- Added a 31-slot option under Local Server Improvements, off by default. It takes effect on the next local server and frees slots for AI Special Infected. It does not expand Steam lobbies or affect remote servers.
+- Added a 31-slot option under Local Server Improvements, off by default. It takes effect on the next local server and frees slots for AI Special Infected.
 - Added texture styles for World HUD badges such as Skeet, Melee Skeet, Witch Crown, Tongue Cut, and Charger melee kills. Each badge defaults to its texture and can independently switch back to the original drawing style.
 - Added a Rock Skeet World HUD notice when you shoot or melee a Tank rock out of the air. It supports both a texture and an in-game drawn style.
 - Added texture styles for your own Tank kill notice, teammate black-and-white status in World HUD, and your own black-and-white status in Custom HUD. Each defaults to its texture and can switch back to the original drawing style.
@@ -40,13 +39,12 @@ Changed:
 - The TAB panel, Kill Feed, Special Infected proximity warning, and tongue-cut preparation prompt now use the original Versus Special Infected portraits.
 - CS2 Kill Feed now records other players' special kills and streaks using the same rules as your own.
 - CS2 Kill Feed gold entries and their melee-skeet animation icon now require the corresponding special kill to be finished with a melee weapon. Gun kills no longer trigger them.
-- Added a Support Skeeto entry to Help & Debug and an offline support page to the core installer.
 Fixed:
 - Fixed Supply Radar missing gas cans, fireworks boxes, pistols, and Magnums, and synced Minimap Navigation item recognition.
 - Fixed World HUD showing “Idle: player name” after the player disconnects. It now shows the character name once the bot takes over.
 	Preset Asset Pack:
 Added:
-- Added the new World HUD and Custom HUD badge textures. They are distributed through the separate preset asset pack, not the core installer.
+- Added the new World HUD and Custom HUD badge textures.
 
 ## 2.2.25（2026-12-07）——> 感谢 GitHub @wen285（Bilibili @Rain_wen） 通过 PR #22 提供的投掷喊话的出手语音替换功能。Thanks to GitHub @wen285 (Bilibili @Rain_wen) for providing the throw-call-out release voice-line replacement feature via PR #22.
 	Skeeto核心：
