@@ -56,6 +56,11 @@ struct DlcStyle {
 	DlcFx grenade{}; // Optional blast-kill candidate for CI and SI.
 	DlcFx streak[12]{}; // 1..10 used; [0] unused; [11]=default overflow
 	bool streakSlot[12]{};
+	// Dedicated melee multi-kill badges: slots 2..10 mirror the streak count;
+	// [11] is the default overflow. [0] and [1] stay unused (the first melee
+	// kill uses the ordinary melee knife badge).
+	DlcFx meleeStreak[12]{};
+	bool meleeStreakSlot[12]{};
 	DlcNamedFx named[kDlcMaxNamed]{};
 	int namedCount;
 };

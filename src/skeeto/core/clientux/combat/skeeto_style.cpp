@@ -305,7 +305,7 @@ static bool IsReservedStyleKey(const char* key) {
 		|| !_stricmp(key, "sort") || !_stricmp(key, "streak") || !_stricmp(key, "note")
 		|| !_stricmp(key, "hit") || !_stricmp(key, "hit_head") || !_stricmp(key, "kill") || !_stricmp(key, "headshot")
 		|| !_stricmp(key, "melee") || !_stricmp(key, "grenade") || !_stricmp(key, "streak_default")
-		|| !_strnicmp(key, "streak_", 7);
+		|| !_strnicmp(key, "streak_", 7) || !_strnicmp(key, "melee_streak", 12);
 }
 
 static bool ParseStyleJson(const char* json, DlcStyle* st) {
@@ -393,6 +393,27 @@ static bool ParseStyleJson(const char* json, DlcStyle* st) {
 		if (fx.used) {
 			st->streak[11] = fx;
 			st->streakSlot[11] = true;
+		}
+	}
+
+	// Dedicated melee multi-kill badges. The first melee kill keeps the ordinary
+	// melee (knife) badge, so slots start at 2; [11] is the default overflow.
+	for (int i = 2; i <= 10; ++i) {
+		char mkey[24];
+		snprintf(mkey, sizeof(mkey), "melee_streak_%d", i);
+		DlcFx fx{};
+		grabEvent(mkey, &fx);
+		if (fx.used) {
+			st->meleeStreak[i] = fx;
+			st->meleeStreakSlot[i] = true;
+		}
+	}
+	{
+		DlcFx fx{};
+		grabEvent("melee_streak_default", &fx);
+		if (fx.used) {
+			st->meleeStreak[11] = fx;
+			st->meleeStreakSlot[11] = true;
 		}
 	}
 
@@ -804,12 +825,13 @@ bool DlcResolveForStyle(const DlcStyle* st, const char* kindHint, bool headshot,
 
 	// Kill path: shared streak is the base (gun/HS/melee all inherit one counter).
 	// melee/headshot only override when their priority is STRICTLY higher (CF knifed/HS).
+	int n = streakCount;
+	if (st->streakEnabled && st->streakWrap > 0) {
+		if (n <= 0) n = 1;
+		while (n > st->streakWrap) n -= st->streakWrap;
+	}
+
 	if (st->streakEnabled) {
-		int n = streakCount;
-		if (st->streakWrap > 0) {
-			if (n <= 0) n = 1;
-			while (n > st->streakWrap) n -= st->streakWrap;
-		}
 		if (n >= 1 && n <= 10 && st->streakSlot[n])
 			Consider(&best, &st->streak[n], soundOnly);
 		else if (st->streakSlot[11])
@@ -820,8 +842,17 @@ bool DlcResolveForStyle(const DlcStyle* st, const char* kindHint, bool headshot,
 		Consider(&best, &st->kill, soundOnly);
 	}
 
-	if (melee)
-		Consider(&best, &st->melee, soundOnly);
+	if (melee) {
+		// The first melee kill keeps the dedicated knife badge. From the second
+		// melee kill onward, prefer that count's melee-streak badge. A missing
+		// slot falls back to the melee-streak default, then the ordinary knife badge.
+		if (n >= 2 && n <= 10 && st->meleeStreakSlot[n])
+			Consider(&best, &st->meleeStreak[n], soundOnly);
+		else if (n >= 2 && st->meleeStreakSlot[11])
+			Consider(&best, &st->meleeStreak[11], soundOnly);
+		else
+			Consider(&best, &st->melee, soundOnly);
+	}
 	if (headshot)
 		Consider(&best, &st->headshot, soundOnly);
 	if (kindHint && !_stricmp(kindHint, "grenade"))

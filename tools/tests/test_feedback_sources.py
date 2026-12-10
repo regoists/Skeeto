@@ -477,6 +477,20 @@ int main(int argc,char** argv){
   FeedbackPickerChoiceLabel(3,label,_countof(label));
   ok &= Check(!wcscmp(label,L"fixture") && !strcmp(DlcGetSoundSelected("si"),"si_voice"),
               "re-enabling SI reveals the saved voice without a rewrite");
+ }else if(test==44){
+  Load("ci","\"streak\":{\"enabled\":true,\"wrap\":0},\"kill\":{\"overlay\":\"kill_base\",\"priority\":10},"
+   "\"streak_1\":{\"overlay\":\"s1\",\"priority\":10},\"streak_2\":{\"overlay\":\"s2\",\"priority\":10},\"streak_3\":{\"overlay\":\"s3\",\"priority\":10},"
+   "\"melee\":{\"overlay\":\"knife\",\"priority\":110},\"melee_streak_2\":{\"overlay\":\"ms2\",\"priority\":110},\"melee_streak_3\":{\"overlay\":\"ms3\",\"priority\":110}");
+  DlcFx fx{};
+  DlcResolve("ci","kill",false,true,1,&fx);ok &= Check(!strcmp(fx.overlay,"knife"),"first melee kill keeps the knife badge");
+  DlcResolve("ci","kill",false,true,2,&fx);ok &= Check(!strcmp(fx.overlay,"ms2"),"second melee kill uses the melee-streak badge");
+  DlcResolve("ci","kill",false,true,3,&fx);ok &= Check(!strcmp(fx.overlay,"ms3"),"third melee kill uses its melee-streak badge");
+  DlcResolve("ci","kill",false,false,2,&fx);ok &= Check(!strcmp(fx.overlay,"s2"),"non-melee kills keep the ordinary streak badge");
+  ok &= Check(DlcFindStyle("ci")->namedCount==0,"melee-streak keys are reserved, not named events");
+  Load("ci","\"streak\":{\"enabled\":true},\"melee\":{\"overlay\":\"knife\",\"priority\":110},\"melee_streak_default\":{\"overlay\":\"msdef\",\"priority\":110}");
+  DlcResolve("ci","kill",false,true,2,&fx);ok &= Check(!strcmp(fx.overlay,"msdef"),"missing melee-streak slot falls back to its default");
+  Load("ci","\"streak\":{\"enabled\":true},\"melee\":{\"overlay\":\"knife\",\"priority\":110}");
+  DlcResolve("ci","kill",false,true,2,&fx);ok &= Check(!strcmp(fx.overlay,"knife"),"no melee-streak slots fall back to the knife badge");
  }else return 2;
  return ok?0:1;
 }
@@ -520,7 +534,7 @@ static_assert(std::is_same_v<decltype(&HitFeedbackSiHit),
         exe = work / 'fixture.exe'
         compile_cpp([cpp], exe, flags=('/MT', *CPP17, '/W3', '/WX'), includes=[core])
         failed = []
-        for case in range(44):
+        for case in range(45):
             result = run_fixture(exe, case, timeout=10)
             print(f'case {case}: {"PASS" if result.returncode == 0 else "FAIL"}', flush=True)
             if result.returncode:
