@@ -1,6 +1,7 @@
 #pragma once
 
 extern bool g_optMemoryHud;
+extern bool g_memoryHudTexture;
 extern bool g_memoryHudAbs;
 extern int g_memoryHudAlign;
 extern int g_memoryHudOffX;

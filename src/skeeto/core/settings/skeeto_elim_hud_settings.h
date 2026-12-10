@@ -13,6 +13,7 @@ extern bool g_optSpeed;
 extern bool g_optTimer;
 
 extern int g_elimMode;
+extern bool g_elimTexture;
 extern int g_elimAlign;
 extern bool g_elimAbs;
 extern int g_elimOffX;

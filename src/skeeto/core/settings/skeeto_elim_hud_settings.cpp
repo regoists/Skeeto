@@ -10,6 +10,7 @@ bool g_optElim = false;
 bool g_optSpeed = false;
 bool g_optTimer = false;
 
+bool g_elimTexture = false;
 int g_elimMode = 0;
 int g_elimAlign = 0;
 bool g_elimAbs = false;
@@ -81,6 +82,7 @@ void ClampTimerHud() {
 
 void ElimHudSettingsResetDefaults() {
 	g_optElim = false;
+	g_elimTexture = false;
 	g_elimMode = 0;
 	g_elimAlign = 0;
 	g_elimAbs = false;
@@ -163,7 +165,8 @@ static void ElimHudSettingsSave(FILE* f) {
 		"elim_num_style=%d\n"
 		"elim_tank_mode=%d\n"
 		"elim_scale=%d\n"
-		"elim_layout_font=%d\n",
+		"elim_layout_font=%d\n"
+		"elim_texture=%d\n",
 		g_optElim ? 1 : 0,
 		g_elimMode,
 		g_elimAlign,
@@ -177,7 +180,7 @@ static void ElimHudSettingsSave(FILE* f) {
 		g_elimNumStyle,
 		g_elimTankMode,
 		g_elimScale,
-		g_elimLayoutFont);
+		g_elimLayoutFont, g_elimTexture ? 1 : 0);
 	fprintf(f,
 		"speed=%d\n"
 		"speed_align=%d\n"
@@ -220,6 +223,8 @@ static void ElimHudSettingsLoad(const char* key, const char* value) {
 	if (!_stricmp(key, "elim") && sscanf(value, "%d", &v) == 1) {
 		g_optElim = v != 0;
 		g_elimHudHadKeys = true;
+	} else if (!_stricmp(key, "elim_texture") && sscanf(value, "%d", &v) == 1) {
+		g_elimTexture = v != 0;
 	} else if (!_stricmp(key, "elim_mode") && sscanf(value, "%d", &v) == 1) {
 		g_elimMode = v;
 		g_elimHudHadKeys = true;

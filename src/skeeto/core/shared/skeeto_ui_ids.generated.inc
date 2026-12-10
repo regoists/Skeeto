@@ -727,6 +727,7 @@
     NetGraphHudDetailToggle,
     NetGraphHudDetailCompact,
     NetGraphHudDetailFull,
+    NetGraphHudTextureHint,
     NetGraphHudDetailHint,
     Text_8feedcb0,
     Text_9014f626,

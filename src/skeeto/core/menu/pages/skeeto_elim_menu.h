@@ -140,7 +140,12 @@ void ElimHudLinesMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle,
 		swprintf_s(buf, 192, L"[%d] %s  %s", i + 1, row, MenuOnOff(on));
 		line(72 + i * (MenuDesignLineH() + 10), MenuToggleRgb(on), buf);
 	}
-	line(72 + kElimLineCount * (MenuDesignLineH() + 10) + 8, cHint,
+	swprintf_s(buf, 192, UiText(UiId::MateAlertStyle, L"[2] 显示样式 【%s】"),
+				g_elimTexture ? UiText(UiId::MateAlertStyleTexture, L"贴图")
+					: UiText(UiId::MateAlertStyleDraw, L"游戏内绘制"));
+	MenuRenumberItem(buf, _countof(buf), kElimLineCount + 1);
+	line(72 + kElimLineCount * (MenuDesignLineH() + 10), cText, buf);
+	line(72 + (kElimLineCount + 1) * (MenuDesignLineH() + 10) + 8, cHint,
 		UiText(UiId::Text_ed168d08, L"    完整/精简预设仍在上一页 [5]"));
 	footer();
 }

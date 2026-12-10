@@ -8,13 +8,35 @@ struct Plate { const char* material; int textureHeight, usedHeight; };
 inline constexpr Plate Speed{"skeeto/instruments/speed", 128, 82};
 inline constexpr Plate Timer{"skeeto/instruments/round_timer", 128, 123};
 inline constexpr Plate Clock{"skeeto/instruments/world_clock", 256, 182};
+inline constexpr Plate Network{"skeeto/instruments/network", 512, 320};
+inline constexpr Plate Memory{"skeeto/instruments/memory", 256, 194};
+inline constexpr Plate Elims{"skeeto/instruments/elims", 512, 512};
+
+// Sample fixed pixel rectangles without scaling the unrelated parts of the art.
+inline bool DrawPlatePart(Plate plate, int id, int x, int y, Size s, Area dst, Area src) {
+    SurfColor(255, 255, 255, 255);
+    return SurfDrawTexturedUv(x + Px(s.w, dst.left), y + Px(s.h, dst.top),
+        x + Px(s.w, dst.right), y + Px(s.h, dst.bottom), id,
+        src.left / 512.f, float(src.top) / plate.textureHeight,
+        src.right / 512.f, float(src.bottom) / plate.textureHeight);
+}
+
+inline int ResolvePlate(Plate plate, Size size, int sw, int sh) {
+    if (size.w > sw || size.h > sh) return -1;
+    const int id = SurfHudMat(plate.material);
+    int w = 0, h = 0;
+    return SurfHudMatSize(id, &w, &h) && w == 512 && h == plate.textureHeight ? id : -1;
+}
+
+inline void FillPlateArea(int x, int y, Size s, Area a, int r, int g, int b, int alpha) {
+    SurfColor(r, g, b, alpha);
+    SurfFill(x + Px(s.w, a.left), y + Px(s.h, a.top), x + Px(s.w, a.right), y + Px(s.h, a.bottom));
+}
 
 inline bool DrawPlate(Plate plate, bool* abs, int* ox, int* oy, int anchor,
     int sw, int sh, Size size, int* x, int* y) {
-    if (size.w > sw || size.h > sh) return false;
-    const int id = SurfHudMat(plate.material);
-    int w = 0, h = 0;
-    if (!SurfHudMatSize(id, &w, &h) || w != 512 || h != plate.textureHeight) return false;
+    const int id = ResolvePlate(plate, size, sw, sh);
+    if (id < 0) return false;
     HudFinalizePos(abs, ox, oy, anchor, sw, sh, size.w, size.h, x, y);
     SurfColor(255, 255, 255, 255);
     return SurfDrawTexturedUv(*x, *y, *x + size.w, *y + size.h,

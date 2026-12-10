@@ -31,6 +31,7 @@ static bool EngInGame() { return ingame; }
 static bool EngDrawingLoading() { return loading; }
 static bool g_optClientAutoClearDatacache = false;
 static bool g_optMemoryHud = false;
+static bool g_memoryHudTexture = false;
 static int g_memoryHudAbs = 0, g_memoryHudAlign = 0, g_memoryHudOffX = 0, g_memoryHudOffY = 0;
 static int g_memoryHudFont = 18, g_memoryHudScale = 100, g_memoryHudStyle = 0, g_memoryHudInfo = 1;
 static unsigned g_memoryLastReleasedBytes = 0;
@@ -204,6 +205,10 @@ int main(int argc, char** argv) {
         ok &= Check(g_memoryHudOffX, 19, "new key wins independent of legacy order");
         MemoryHudLoadSetting("memory_hud_info=0", &mask);
         ok &= Check(g_memoryHudInfo, 0, "information mode persisted");
+        MemoryHudLoadSetting("memory_hud_texture=1", &mask);
+        ok &= Check(g_memoryHudTexture, 1, "explicit texture opt-in loaded");
+        MemoryHudLoadSetting("memory_hud_texture=0", &mask);
+        ok &= Check(g_memoryHudTexture, 0, "drawing opt-out persisted");
         ok &= Check(MemoryHudLoadSetting("l4n_game_usage=1", &mask), 0, "no L4N option access");
     } else if (test == 6) {
         g_optClientAutoClearDatacache = true;

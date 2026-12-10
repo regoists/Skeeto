@@ -120,7 +120,9 @@ bool ElimHudLinesMenuKey(int digit) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	if (digit >= 1 && digit <= kElimLineCount) {
+	if (digit == kElimLineCount + 1) {
+		g_elimTexture = !g_elimTexture;
+	} else if (digit >= 1 && digit <= kElimLineCount) {
 		ElimSetLine(digit - 1, !ElimLineOn(digit - 1));
 	} else {
 		return false;

@@ -84,19 +84,20 @@ CHECKS.update({
     "world-notice-style": ("test_world_notice_style.py",),
     "mate-alert-card": ("test_mate_alert_card.py",),
     "instrument-hud-skin": ("test_instrument_hud_skin.py",),
+    "status-hud-layout": ("test_status_hud_layout.py",),
 })
 
 
 PROFILES = {
     "feedback": ("catalog", "menu", "feedback-dispatch", "feedback-sources",
                  "cf-feedback", "throw-voice", "crosshair", "damage-routing"),
-    "hud": ("menu", "custom-hud-menu", "hud-settings", "tab-avatar", "world-lifecycle", "team-hud-icons", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players", "world-notice-style", "mate-alert-card", "instrument-hud-skin"),
+    "hud": ("menu", "custom-hud-menu", "hud-settings", "tab-avatar", "world-lifecycle", "team-hud-icons", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players", "world-notice-style", "mate-alert-card", "instrument-hud-skin", "status-hud-layout"),
     "windows-ci": CURRENT_CHECKS + (
         "dependencies", "dependency-paths", "fast-load-menu", "local-transition-wait", "listen-slots",
         "mainui-battle-events", "sound-volume-menu", "feedback-dispatch", "feedback-sources", "cf-feedback",
         "throw-voice", "tab-avatar", "custom-hud-menu", "world-lifecycle", "test-mutations",
         "feature-owner-settings", "elim-checkpoint", "damage-routing",
-        "settings-save-schedule", "team-hud-icons", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players", "world-notice-style", "mate-alert-card", "instrument-hud-skin",
+        "settings-save-schedule", "team-hud-icons", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players", "world-notice-style", "mate-alert-card", "instrument-hud-skin", "status-hud-layout",
     ),
 }
 

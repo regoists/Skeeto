@@ -1,6 +1,7 @@
 #include "hud/satellite/skeeto_netgraph_hud.h"
 #include "hud/satellite/skeeto_netgraph_hud_externs.h"
 #include "settings/skeeto_settings_registry.h"
+#include "hud/satellite/skeeto_instrument_skin.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
@@ -20,6 +21,7 @@ static SurfOwnedHudFont netGraphHudFontSlot;
 static SurfOwnedHudFont netGraphHudFontSmSlot;
 
 bool g_optNetGraphHud = false;
+bool g_netGraphHudTexture = false;
 int g_netGraphHudDetail = 0; // 0 compact, 1 full (sv/var/in/out)
 int g_netGraphHudAlign = 0;
 bool g_netGraphHudAbs = false;
@@ -246,6 +248,77 @@ void NetGraphHudPaint() {
 		return RGB(150, 225, 178);
 	};
 	const COLORREF pingCol = have ? pingColor(ping) : RGB(210, 220, 224);
+	if (g_netGraphHudTexture) {
+		using namespace instrument;
+		struct Cell { wchar_t text[64]; COLORREF color; };
+		constexpr COLORREF white = RGB(242, 248, 246), muted = RGB(195, 207, 218);
+		Cell header[3]{{L"", white}, {L"", have && ping >= 40.f ? pingCol : white}, {L"",white}};
+		Cell in[3]{{L"",white},{L"",muted},{L"",loss > 1.f ? qualityColor(loss) : white}};
+		Cell out[3]{{L"",white},{L"",muted},{L"",choke > 1.f ? qualityColor(choke) : white}};
+		swprintf_s(header[0].text, L"FPS %.0f", fps);
+		wcscpy_s(header[1].text, pingText);
+		wcscpy_s(header[2].text, lerpText);
+		swprintf_s(in[0].text, L"SV Tick %.1f", inP);
+		swprintf_s(out[0].text, L"CL Tick %.1f", outP);
+		if (full) {
+			if (haveRemote) {
+				swprintf_s(in[1].text, L"SV %.1f", svFps);
+				swprintf_s(out[1].text, L"VAR %.2f ms", varMs);
+			} else {
+				wcscpy_s(in[1].text, L"SV --"); wcscpy_s(out[1].text, L"VAR --");
+			}
+		}
+		swprintf_s(in[2].text, L"LOSS %.1f%%", loss);
+		swprintf_s(out[2].text, L"CHOKE %.1f%%", choke);
+		wchar_t inRate[64]{}, outRate[64]{};
+		if (full) {
+			swprintf_s(inRate, L"IN %.1f k/s", inK);
+			swprintf_s(outRate, L"OUT %.1f k/s", outK);
+		}
+		Size size{HudScalePx(306, sc), HudScalePx(full ? 148 : 98, sc)};
+		const int readH = mainPx + (full ? smPx + HudScalePx(2, sc) : 0);
+		for (int i = 0; i < 3; ++i)
+			size = Fit(size, NetworkHeader[i], SurfTextWFont(mainFont, header[i].text), mainPx);
+		for (int row = 0; row < (full ? 3 : 2); ++row) {
+			const int i = !full && row == 1 ? 2 : row;
+			size = Fit(size, NetworkLane(false, full, row), SurfTextWFont(mainFont, in[i].text), row ? mainPx : readH);
+			size = Fit(size, NetworkLane(true, full, row), SurfTextWFont(mainFont, out[i].text), row ? mainPx : readH);
+		}
+		const Area rxTop = NetworkLane(false, full, 0), txTop = NetworkLane(true, full, 0);
+		if (full) {
+			size = Fit(size, rxTop, SurfTextWFont(smFont, inRate), readH);
+			size = Fit(size, txTop, SurfTextWFont(smFont, outRate), readH);
+		}
+		const int material = ResolvePlate(Network, size, sw, sh);
+		if (material >= 0) {
+			int px = 0, py = 0;
+			HudFinalizePos(&g_netGraphHudAbs, &g_netGraphHudOffX, &g_netGraphHudOffY,
+				g_netGraphHudAlign, sw, sh, size.w, size.h, &px, &py);
+			// The top of the original plate is one continuous rail with one connector per side.
+			if (DrawPlatePart(Network, material, px, py, size, {0,0,100,34}, {0,0,512,84})) {
+				FillPlateArea(px, py, size, {5,34,95,97}, 15, 18, 28, 108);
+				FillPlateArea(px, py, size, {49,35,51,96}, 110, 108, 130, 100);
+				FillPlateArea(px, py, size, {9,34,44,36}, 84, 177, 205, 150);
+				FillPlateArea(px, py, size, {56,34,92,36}, 208, 172, 125, 150);
+				DrawPlatePart(Network, material, px, py, size, {47,53,53,71}, {236,175,276,218});
+				auto draw = [&](Area a, const Cell& cell, int height) {
+					SurfTextAt(mainFont, px + Px(size.w, a.left), CenterY(py, size, a, height), cell.color, cell.text);
+				};
+				for (int i = 0; i < 3; ++i) draw(NetworkHeader[i], header[i], mainPx);
+				for (int row = 0; row < (full ? 3 : 2); ++row) {
+					const int i = !full && row == 1 ? 2 : row;
+					draw(NetworkLane(false, full, row), in[i], row ? mainPx : readH);
+					draw(NetworkLane(true, full, row), out[i], row ? mainPx : readH);
+				}
+				if (full) {
+					const int y2 = CenterY(py, size, rxTop, readH) + readH - smPx;
+					SurfTextAt(smFont, px + Px(size.w, rxTop.left), y2, muted, inRate);
+					SurfTextAt(smFont, px + Px(size.w, txTop.left), y2, muted, outRate);
+				}
+				return;
+			}
+		}
+	}
 	const int colGap = HudScalePx(20, sc);
 	const int fpsW = SurfTextWFont(mainFont, left);
 	const int pingW = SurfTextWFont(mainFont, pingText);
@@ -332,7 +405,8 @@ static void NetGraphSettingsSave(FILE* f) {
 		"netgraphhud_offset_x=%d\n"
 		"netgraphhud_offset_y=%d\n"
 		"netgraphhud_font=%d\n"
-		"netgraphhud_scale=%d\n",
+		"netgraphhud_scale=%d\n"
+		"netgraphhud_texture=%d\n",
 		g_optNetGraphHud ? 1 : 0,
 		g_netGraphHudDetail,
 		g_netGraphHudAbs ? 1 : 0,
@@ -340,13 +414,15 @@ static void NetGraphSettingsSave(FILE* f) {
 		g_netGraphHudOffX,
 		g_netGraphHudOffY,
 		g_netGraphHudFont,
-		g_netGraphHudScale);
+		g_netGraphHudScale, g_netGraphHudTexture ? 1 : 0);
 }
 static void NetGraphSettingsLoad(const char* key, const char* value) {
 	if (!key || !value) return;
 	int v = 0;
 	if (!_stricmp(key, "netgraphhud") && sscanf(value, "%d", &v) == 1)
 		g_optNetGraphHud = v != 0;
+	else if (!_stricmp(key, "netgraphhud_texture") && sscanf(value, "%d", &v) == 1)
+		g_netGraphHudTexture = v != 0;
 	else if (!_stricmp(key, "netgraphhud_detail") && sscanf(value, "%d", &v) == 1)
 		g_netGraphHudDetail = v;
 	else if (!_stricmp(key, "netgraphhud_abs") && sscanf(value, "%d", &v) == 1)
@@ -363,6 +439,7 @@ static void NetGraphSettingsLoad(const char* key, const char* value) {
 		g_netGraphHudScale = v;
 }
 void NetGraphSettingsResetDefaults() {
+	g_netGraphHudTexture = false;
 	g_optNetGraphHud = false;
 	g_netGraphHudDetail = 0;
 	g_netGraphHudAlign = 0;
@@ -400,6 +477,9 @@ bool NetGraphHudMenuKey(int digit) {
 		g_optNetGraphHud = !g_optNetGraphHud;
 		NetGraphHudApplyVanilla(g_optNetGraphHud);
 		if (!g_optNetGraphHud) NetGraphHudClearSample();
+		break;
+	case NetGraphHudMenuAction::ToggleTexture:
+		g_netGraphHudTexture = !g_netGraphHudTexture;
 		break;
 	case NetGraphHudMenuAction::CycleDetail:
 		g_netGraphHudDetail = g_netGraphHudDetail ? 0 : 1;

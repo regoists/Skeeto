@@ -42,15 +42,15 @@ static void EngEmitLocalSfxBus(const char*, float, SfxEmitBus) { ++emits; }
         require_block(locate("skeeto_surf_helpers.cpp"), r"^void ClampHudAbsCoord\("),
         require_block(locate("skeeto_surf_helpers.cpp"), r"^int HudClampScale\("),
         definitions(clock, r"^(?:static )?(?:int|bool) g_(?:optClock|clock(?:Align|Abs|OffX|OffY|Font|Scale|LayoutFont|HudSawLayoutFont|Texture)) = [^;\n]+;", 10),
-        definitions(netgraph, r"^(?:int|bool) g_(?:optNetGraphHud|netGraphHud(?:Detail|Align|Abs|OffX|OffY|Font|Scale|LayoutFont)) = [^;\n]+;", 9),
+        definitions(netgraph, r"^(?:int|bool) g_(?:optNetGraphHud|netGraphHud(?:Detail|Align|Abs|OffX|OffY|Font|Scale|LayoutFont|Texture)) = [^;\n]+;", 10),
         definitions(cache_hud, r"^(?:static )?(?:int|bool) g_(?:optCacheOffloadHud|cacheHud(?:Font|Abs|OffX|Dirty)) = [^;\n]+;", 5),
         definitions(feedback, r"^static std::atomic<unsigned> g_bloodSplat(?:Due|Cooldown)\{0\};", 2),
     ]
     # Some callers are above their implementations in production.
-    parts.append("void ClampClockHud(); void ClampNetGraphHud();")
+    parts.append("void ClampClockHud(); void ClampNetGraphHud(); static void NetGraphHudClearSample() {}")
     for file, functions in (
         (clock, ("ClockSettingsLoadBegin", "ClockSettingsLoadEnd", "ClockSettingsLoad", "ClockSettingsSave", "ClockSettingsResetDefaults", "ClampClockHud")),
-        (netgraph, ("NetGraphSettingsLoadEnd", "ClampNetGraphHud", "NetGraphSettingsLoad")),
+        (netgraph, ("NetGraphSettingsLoadEnd", "ClampNetGraphHud", "NetGraphSettingsLoad", "NetGraphSettingsResetDefaults", "NetGraphSettingsSave")),
         (cache_hud, ("CacheOffloadHudInvalidateFont", "CacheOffloadHudResetSettings", "ClampCacheOffloadHud")),
         (feedback, ("HitFeedbackMenuOnBloodSplatDisabled", "HitFeedbackBloodSplatReset",
                     "BloodSplatNoteHit", "HitFeedbackBloodSplatPaint")),
@@ -89,6 +89,19 @@ int main() {
     assert(g_clockLayoutFont == 32); // a prior explicit key must not leak to the next load
 
     assert(!g_optNetGraphHud && g_netGraphHudFont == 18 && g_netGraphHudLayoutFont == 18);
+    assert(!g_netGraphHudTexture);
+    NetGraphSettingsLoad("netgraphhud_texture", "1");
+    assert(g_netGraphHudTexture);
+    saved = tmpfile();
+    assert(saved);
+    NetGraphSettingsSave(saved);
+    rewind(saved);
+    memset(ini, 0, sizeof(ini));
+    fread(ini, 1, sizeof(ini) - 1, saved);
+    fclose(saved);
+    assert(strstr(ini, "netgraphhud_texture=1"));
+    NetGraphSettingsResetDefaults();
+    assert(!g_netGraphHudTexture);
     NetGraphSettingsLoad("netgraphhud_font", "999");
     NetGraphSettingsLoadEnd();
     assert(g_netGraphHudFont == kHudFontMax && g_netGraphHudLayoutFont == kHudFontMax);

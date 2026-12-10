@@ -10,7 +10,7 @@
 #include "skeeto_version.generated.h"
 #include <Windows.h>
 
-enum class NetGraphHudMenuAction : unsigned char { Toggle, CycleDetail, AdjustScale, ResetPosition };
+enum class NetGraphHudMenuAction : unsigned char { Toggle, CycleDetail, AdjustScale, ResetPosition, ToggleTexture };
 struct NetGraphHudMenuItem {
 	UiId labelId;
 	const wchar_t* label;
@@ -28,6 +28,8 @@ inline constexpr NetGraphHudMenuItem kNetGraphHudMenuItems[] = {
 		L"    方向键全屏挪位置（按住连移，Shift 大步）", NetGraphHudMenuAction::AdjustScale},
 	{UiId::Text_7fee52ab, L"[4] 复位位置（左上）", UiId::Text_1f1a80bd,
 		L"    SERVER / CLIENT 对应原版 net_graph 的实际收包与发包频率", NetGraphHudMenuAction::ResetPosition},
+	{UiId::MateAlertStyle, L"[2] 显示样式 【%s】", UiId::NetGraphHudTextureHint,
+		L"    未安装新素材包时使用游戏内绘制", NetGraphHudMenuAction::ToggleTexture},
 };
 static_assert(_countof(kNetGraphHudMenuItems) <= kMenuItemsPerPage);
 
@@ -58,6 +60,12 @@ void NetGraphHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, 
 		case NetGraphHudMenuAction::Toggle:
 			swprintf_s(buf, 192, label, MenuOnOff(g_optNetGraphHud));
 			rowColor = MenuToggleRgb(g_optNetGraphHud);
+			break;
+		case NetGraphHudMenuAction::ToggleTexture:
+			swprintf_s(buf, 192, UiText(UiId::MateAlertStyle, L"[2] 显示样式 【%s】"),
+				g_netGraphHudTexture ? UiText(UiId::MateAlertStyleTexture, L"贴图")
+					: UiText(UiId::MateAlertStyleDraw, L"游戏内绘制"));
+			rowColor = cAdjust;
 			break;
 		case NetGraphHudMenuAction::CycleDetail:
 			swprintf_s(buf, 192, label, NetGraphHudDetailLabel());

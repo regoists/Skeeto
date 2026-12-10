@@ -4,6 +4,7 @@
 #include "bus/skeeto_host.h"
 #include "menu/pages/skeeto_memory_hud_menu.h"
 #include "settings/skeeto_memory_si_settings.h"
+#include "hud/satellite/skeeto_instrument_skin.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "bus/skeeto_proxy_bridge.h"
@@ -11,7 +12,7 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_ui_text.h"
 
-static SurfOwnedHudFont memoryHudFontSlot;
+static SurfOwnedHudFont memoryHudFontSlot, memoryHudDetailFontSlot;
 
 #include <Windows.h>
 #include <Psapi.h>
@@ -540,6 +541,78 @@ void MemoryHudPaintLayout(int sw, int sh, bool preview, bool compact) {
 	}
 }
 
+static bool MemoryHudPaintTexture(int sw, int sh, bool preview) {
+	using namespace instrument;
+	const int sc = HudClampScale(g_memoryHudScale);
+	const int fontPx = HudScalePx(g_memoryHudLayoutFont, sc);
+	const int detailPx = HudScalePx(HudSmLayoutBase(g_memoryHudLayoutFont), sc);
+	const auto font = HudAcquireLayoutFont(fontPx, memoryHudFontSlot, 700);
+	const auto detail = HudAcquireLayoutFont(detailPx, memoryHudDetailFontSlot, 600);
+	if (!font || !detail) return false;
+
+	MemoryHudRow rows[7]{};
+	const bool full = MemoryHudBuildRows(rows, preview) == 7;
+	struct Cell {
+		Area area;
+		const wchar_t *label, *value;
+		unsigned long font;
+		int height, valueWidth;
+		COLORREF color;
+	};
+	Cell cells[9]{};
+	int count = 0;
+	Size size{HudScalePx(full ? 360 : 288, sc), HudScalePx(full ? 158 : 79, sc)};
+	auto add = [&](int row, int column, const wchar_t* label, const wchar_t* value, COLORREF color) {
+		const Area area = MemoryMetric(full, row, column);
+		const auto f = row == 0 ? font : detail;
+		const int h = row == 0 ? fontPx : detailPx;
+		const int valueWidth = SurfTextWFont(f, value);
+		size = Fit(size, area, SurfTextWFont(f, label) + HudScalePx(7, sc) + valueWidth, h);
+		cells[count++] = {area, label, value, f, h, valueWidth, color};
+	};
+	auto metric = [&](int row, int column, int i) {
+		const auto& m = rows[i];
+		const bool alert = m.color == RGB(255, 86, 72) || m.color == RGB(248, 194, 88);
+		const COLORREF color = alert ? m.color : (row < 2 ? RGB(245, 247, 249) : RGB(212, 218, 224));
+		add(row, column, m.label, m.value, color);
+	};
+
+	// Remaining address space is the primary readout; cache and entity count are secondary.
+	metric(0, 0, full ? 2 : 1);
+	metric(1, 1, 0);
+	metric(1, 2, full ? 5 : 2);
+	if (full) {
+		const COLORREF quiet = RGB(212, 218, 224);
+		metric(2, 1, 1);
+		add(2, 2, rows[1].secondLabel, rows[1].secondValue, quiet);
+		metric(3, 0, 3);
+		metric(4, 1, 4);
+		add(4, 2, rows[4].secondLabel, rows[4].secondValue, quiet);
+		metric(5, 0, 6);
+	}
+
+	const int material = ResolvePlate(Memory, size, sw, sh);
+	if (material < 0) return false;
+	int x = 0, y = 0;
+	HudFinalizePos(&g_memoryHudAbs, &g_memoryHudOffX, &g_memoryHudOffY,
+		g_memoryHudAlign, sw, sh, size.w, size.h, &x, &y);
+	// Keep only the copper manifold from the art; the diagnostics share one uninterrupted shelf.
+	if (!DrawPlatePart(Memory, material, x, y, size, {0,0,19,100}, {0,0,92,194})) return false;
+	FillPlateArea(x, y, size, {19,4,98,97}, 24, 20, 18, 108);
+	FillPlateArea(x, y, size, {19,3,98,5}, 181, 124, 82, 150);
+	FillPlateArea(x, y, size, {19,97,98,99}, 90, 74, 64, 120);
+	if (full) FillPlateArea(x, y, size, {22,38,96,39}, 174, 131, 94, 110);
+
+	for (int i = 0; i < count; ++i) {
+		const auto& c = cells[i];
+		const int textY = CenterY(y, size, c.area, c.height);
+		const COLORREF labelColor = i == 0 ? RGB(227, 185, 139) : RGB(177, 184, 191);
+		SurfTextAt(c.font, x + Px(size.w, c.area.left), textY, labelColor, c.label);
+		SurfTextAt(c.font, x + Px(size.w, c.area.right) - c.valueWidth, textY, c.color, c.value);
+	}
+	return true;
+}
+
 void MemoryHudPaint() {
 	const bool preview = HudMenuPage(kMenuPageMemoryHud);
 	if (!HudWantsDraw(g_optMemoryHud, kMenuPageMemoryHud)) return;
@@ -547,6 +620,7 @@ void MemoryHudPaint() {
 	if (!g_engine || !EngInGame() || !MenuEnsureSurf()) return;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
+	if (g_memoryHudTexture && MemoryHudPaintTexture(sw, sh, preview)) return;
 	MemoryHudPaintLayout(sw, sh, preview, g_memoryHudStyle != 0);
 }
 
@@ -600,6 +674,9 @@ bool MemoryHudMenuKey(int digit) {
 		g_memoryHudAbs = false;
 		g_memoryHudOffX = 24;
 		g_memoryHudOffY = 168;
+		break;
+	case MemoryHudMenuAction::ToggleTexture:
+		g_memoryHudTexture = !g_memoryHudTexture;
 		break;
 	case MemoryHudMenuAction::CycleStyle:
 		g_memoryHudStyle = g_memoryHudStyle ? 0 : 1;

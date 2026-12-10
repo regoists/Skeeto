@@ -6,6 +6,7 @@
 #include <cstring>
 
 bool g_optMemoryHud = false;
+bool g_memoryHudTexture = false;
 bool g_memoryHudAbs = false;
 int g_memoryHudAlign = 0;
 int g_memoryHudOffX = 24;
@@ -46,6 +47,7 @@ void ClampSiPresenceHud() {
 static unsigned g_memoryHudLoadKeys = 0;
 
 void MemoryHudSettingsResetDefaults() {
+	g_memoryHudTexture = false;
 	g_optMemoryHud = false;
 	g_memoryHudInfo = 1;
 	g_memoryHudAlign = 0;
@@ -81,7 +83,8 @@ static void MemoryHudSettingsSave(FILE* f) {
 		"memory_hud_font=%d\n"
 		"memory_hud_scale=%d\n"
 		"memory_hud_style=%d\n"
-		"memory_hud_info=%d\n",
+		"memory_hud_info=%d\n"
+		"memory_hud_texture=%d\n",
 		g_optMemoryHud ? 1 : 0,
 		g_memoryHudAbs ? 1 : 0,
 		g_memoryHudAlign,
@@ -90,12 +93,16 @@ static void MemoryHudSettingsSave(FILE* f) {
 		g_memoryHudFont,
 		g_memoryHudScale,
 		g_memoryHudStyle,
-		g_memoryHudInfo ? 1 : 0);
+		g_memoryHudInfo ? 1 : 0, g_memoryHudTexture ? 1 : 0);
 }
 bool MemoryHudLoadSetting(const char* line, unsigned* currentKeys) {
 	char key[64]{};
 	int value = 0;
 	if (sscanf(line, "%63[^=]=%d", key, &value) != 2) return false;
+	if (!strcmp(key, "memory_hud_texture")) {
+		g_memoryHudTexture = value != 0;
+		return true;
+	}
 	const bool legacy = !strncmp(key, "l4n_usage_hud", 13);
 	char normalized[64]{};
 	if (legacy) snprintf(normalized, sizeof(normalized), "memory_hud%s", key + 13);

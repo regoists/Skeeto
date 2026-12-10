@@ -307,8 +307,8 @@ static float LocalHorizSpeed() {
 }
 
 void ElimPaintHud() {
-	const bool preview = HudMenuPage(5);
-	if (!HudWantsDraw(g_optElim, 5)) return;
+	const bool preview = HudMenuPage(5) || HudMenuPage(kMenuPageElimLines);
+	if (!preview && !HudWantsDraw(g_optElim, 5)) return;
 	if (!g_run.load(std::memory_order_relaxed)) return;
 	if (!SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame()) return;
@@ -352,6 +352,34 @@ void ElimPaintHud() {
 	const int lh = layoutPx + HudScalePx(3, sc);
 	const int titleH = lh + HudScalePx(2, sc);
 	const int gap = HudScalePx(14, sc);
+	if (g_elimTexture) {
+		using namespace instrument;
+		const int rowH = layoutPx + HudScalePx(5, sc);
+		const int textH = nLines > 0 ? nLines * rowH : layoutPx;
+		const int textWidth = labW + HudScalePx(7, sc);
+		Size size{HudScalePx(158, sc), HudScalePx(137, sc)};
+		size = Fit(size, ElimTitle, titleW, layoutPx);
+		size = Fit(size, ElimLabels, textWidth, textH);
+		size = Fit(size, ElimValues, valW, textH);
+		int px = 0, py = 0;
+		if (DrawPlate(Elims, &g_elimAbs, &g_elimOffX, &g_elimOffY, g_elimAlign,
+			sw, sh, size, &px, &py)) {
+			SurfTextAt(layoutFont, px + Px(size.w, ElimTitle.left),
+				CenterY(py, size, ElimTitle, layoutPx), RGB(252, 244, 231), title);
+			int ty = py + Px(size.h, ElimLabels.top);
+			const int leftX = px + Px(size.w, ElimLabels.left);
+			const int valRight = px + Px(size.w, ElimValues.right);
+			for (int i = 0; i < nLines; ++i, ty += rowH) {
+				const COLORREF lc = ElimLineColor(ids[i]);
+				SurfColor(GetRValue(lc), GetGValue(lc), GetBValue(lc), 220);
+				SurfFill(leftX, ty + HudScalePx(3, sc), leftX + HudScalePx(2, sc), ty + layoutPx);
+				SurfTextAt(layoutFont, leftX + HudScalePx(7, sc), ty, RGB(250, 244, 232), ElimLabel(ids[i]));
+				SurfTextAt(layoutFont, valRight - SurfTextWFont(layoutFont, vals[i]), ty,
+					RGB(31, 24, 20), vals[i]);
+			}
+			return;
+		}
+	}
 	const int padX = HudScalePx(12, sc);
 	const int padY = HudScalePx(10, sc);
 	int inner = labW + gap + valW;

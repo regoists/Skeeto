@@ -3,6 +3,7 @@
 #include <atomic>
 
 extern bool g_optNetGraphHud;
+extern bool g_netGraphHudTexture;
 extern int g_netGraphHudDetail;
 extern bool g_netGraphHudAbs;
 extern int g_netGraphHudAlign;

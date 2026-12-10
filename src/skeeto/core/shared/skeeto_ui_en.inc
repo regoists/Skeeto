@@ -1285,6 +1285,7 @@ SKEETO_UI(NetGraphHudHint, L"    FPS, Ping, Loss, Choke, Lerp, SV Tick / CL Tick
 SKEETO_UI(NetGraphHudDetailToggle, L"[2] Detail mode [%s]")
 SKEETO_UI(NetGraphHudDetailCompact, L"Compact")
 SKEETO_UI(NetGraphHudDetailFull, L"Full")
+SKEETO_UI(NetGraphHudTextureHint, L"    Uses in-game drawing if the new asset pack is not installed")
 SKEETO_UI(NetGraphHudDetailHint, L"    Compact: FPS / Ping / Lerp, SV Tick / CL Tick, Loss / Choke. Full: also IN/OUT throughput; SV is server frame rate, VAR is frame-time jitter (msec).")
 // L"关掉的项不画在 HUD 上，计数仍累计。"
 SKEETO_UI(Text_8feedcb0, L"Hidden items still accumulate counts.")
