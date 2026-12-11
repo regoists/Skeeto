@@ -107,6 +107,12 @@ static int g_ciStreak = 0;
 static int g_siStreak = 0;
 static DWORD g_ciStreakLastKillAt = 0;
 static DWORD g_siStreakLastKillAt = 0;
+// Consecutive knife kills, tracked independently from the shared kill streak so
+// a gun kill before a knife kill does not raise the melee-streak badge.
+static int g_ciMeleeStreak = 0;
+static int g_siMeleeStreak = 0;
+static DWORD g_ciMeleeLastKillAt = 0;
+static DWORD g_siMeleeLastKillAt = 0;
 static int g_commonHitLogLeft = 40;
 
 extern int g_ckptWitchCachedId;
@@ -120,11 +126,14 @@ struct FeedbackVoiceStreak {
 	char source[48]{};
 	int count = 0;
 	DWORD lastKillAt = 0;
+	int meleeCount = 0;
+	DWORD meleeLastKillAt = 0;
 };
 static FeedbackVoiceStreak g_ciVoiceStreak, g_siVoiceStreak;
 static void FeedbackAdvanceStreak(const DlcStyle* style, int* streak, DWORD* lastKillAt);
+static void FeedbackAdvanceMeleeStreak(const DlcStyle* style, int* streak, DWORD* lastKillAt);
 static bool FeedbackResolveKill(const char* channel, const char* kind, bool headshot, bool melee,
-	int streak, FeedbackVoiceStreak* voiceStreak, bool useVoice, DlcFx* out);
+	int streak, int meleeStreak, FeedbackVoiceStreak* voiceStreak, bool useVoice, DlcFx* out);
 static void FeedbackSiKill(void* ev);
 static void ApplyDlcFx(const DlcFx* fx, bool throttle, float wx, float wy, float wz,
 	DWORD defaultOverlayMs = kOverlayClearMs, bool isKill = false, bool overlayAndSound = true);
@@ -971,12 +980,20 @@ void HitFeedbackCi(const char* kind, bool throttle, bool meleeKill, bool ignoreH
 			return;
 	}
 	const bool isHs = !_stricmp(kind, "headshot");
+	const DlcStyle* ciStyle = DlcFindStyle(DlcGetSelected("ci"));
 	if (!isHit)
-		FeedbackAdvanceStreak(DlcFindStyle(DlcGetSelected("ci")), &g_ciStreak, &g_ciStreakLastKillAt);
+		FeedbackAdvanceStreak(ciStyle, &g_ciStreak, &g_ciStreakLastKillAt);
+	const bool ciMelee = !isHit && meleeKill && !isHs;
+	if (ciMelee)
+		FeedbackAdvanceMeleeStreak(ciStyle, &g_ciMeleeStreak, &g_ciMeleeLastKillAt);
+	else {
+		g_ciMeleeStreak = 0;
+		g_ciMeleeLastKillAt = 0;
+	}
 	DlcFx fx{};
 	BloodSplatNoteHit();
-	const bool resolved = isHit ? DlcResolve("ci", kind, isHs, false, 0, &fx)
-		: FeedbackResolveKill("ci", kind, isHs, meleeKill && !isHs, g_ciStreak,
+	const bool resolved = isHit ? DlcResolve("ci", kind, isHs, false, 0, 0, &fx)
+		: FeedbackResolveKill("ci", kind, isHs, meleeKill && !isHs, g_ciStreak, g_ciMeleeStreak,
 			&g_ciVoiceStreak, g_optSound, &fx);
 	if (!resolved) return;
 	ApplyDlcFx(&fx, throttle, wx, wy, wz, isHit ? kOverlayClearMsHit : kOverlayClearMs, !isHit);
@@ -1001,7 +1018,7 @@ void HitFeedbackFf(int dmg, float wx, float wy, float wz) {
 	if (!g_optFf || !g_engine || !EngInGame()) return;
 	if (!g_optSound && !g_optIcon) return;
 	DlcFx fx{};
-	if (!DlcResolve("ff", dmg >= 15 ? "kill" : "hit", false, false, 0, &fx))
+	if (!DlcResolve("ff", dmg >= 15 ? "kill" : "hit", false, false, 0, 0, &fx))
 		return;
 	const bool isHit = (dmg < 15);
 	ApplyDlcFx(&fx, true, wx, wy, wz, isHit ? kOverlayClearMsHit : kOverlayClearMs);
@@ -1055,9 +1072,9 @@ void HitFeedbackSiHit(float wx, float wy, float wz, int gunVictim, int serverHit
 	DlcFx si{}, ci{};
 	const bool head = serverHitgroup >= 0 ? g_optHitHead && serverHitgroup == 1 : MatchSiHeadImpact(gunVictim, now);
 	const char* kind = head ? "hit_head" : "hit";
-	const bool haveSi = (g_optSiVisual || g_optSiSound) && DlcResolve("si", kind, false, false, 0, &si);
+	const bool haveSi = (g_optSiVisual || g_optSiSound) && DlcResolve("si", kind, false, false, 0, 0, &si);
 	const bool needCi = !g_optSiVisual || !g_optSiSound;
-	const bool haveCi = needCi && CiChannelOn() && DlcResolve("ci", kind, false, false, 0, &ci);
+	const bool haveCi = needCi && CiChannelOn() && DlcResolve("ci", kind, false, false, 0, 0, &ci);
 	if (!haveSi && !haveCi) return;
 
 	DlcFx out{};
@@ -1109,9 +1126,47 @@ static void FeedbackAdvanceStreak(const DlcStyle* style, int* streak, DWORD* las
 	*lastKillAt = now;
 }
 
+static int FeedbackMeleeStreakMax(const DlcStyle* st) {
+	if (!st) return 0;
+	int limit = 10;
+	if (st->streakWrap > 0 && st->streakWrap < limit)
+		limit = st->streakWrap;
+	for (int i = limit; i >= 2; --i)
+		if (st->meleeStreakSlot[i]) return i;
+	// The default melee-streak badge still serves counts above the named slots.
+	if (st->meleeStreakSlot[11]) return limit;
+	return 0;
+}
+
+static void FeedbackAdvanceMeleeStreak(const DlcStyle* style, int* streak, DWORD* lastKillAt) {
+	if (!streak || !lastKillAt) return;
+	if (g_feedbackStreakWindowSec <= 0) {
+		++*streak;
+		*lastKillAt = 0;
+		return;
+	}
+	const int maxStreak = FeedbackMeleeStreakMax(style);
+	const DWORD now = GetTickCount();
+	if (maxStreak <= 0) {
+		// No melee-streak badges: every knife kill is the first (knife badge).
+		*streak = 1;
+		*lastKillAt = now;
+		return;
+	}
+	const DWORD windowMs = (DWORD)g_feedbackStreakWindowSec * 1000u;
+	const bool inWindow = *lastKillAt && (DWORD)(now - *lastKillAt) < windowMs;
+	if (!inWindow)
+		*streak = 1;
+	else if (*streak < maxStreak)
+		++*streak;
+	else
+		*streak = maxStreak;
+	*lastKillAt = now;
+}
+
 static bool FeedbackResolveKill(const char* channel, const char* kind, bool headshot, bool melee,
-	int streak, FeedbackVoiceStreak* voiceStreak, bool useVoice, DlcFx* out) {
-	const bool haveBase = DlcResolve(channel, kind, headshot, melee, streak, out);
+	int streak, int meleeStreak, FeedbackVoiceStreak* voiceStreak, bool useVoice, DlcFx* out) {
+	const bool haveBase = DlcResolve(channel, kind, headshot, melee, streak, meleeStreak, out);
 	if (!useVoice) return haveBase;
 	const char* id = DlcGetSoundSelected(channel);
 	if (!_stricmp(id, "off")) {
@@ -1128,17 +1183,24 @@ static bool FeedbackResolveKill(const char* channel, const char* kind, bool head
 	}
 
 	int voiceCount = streak;
+	int voiceMeleeCount = 0;
 	if (voiceStreak) {
-		if (_stricmp(voiceStreak->source, id)) {
+		if (_stricmp(voiceStreak->source, id))
 			*voiceStreak = {};
-			memcpy(voiceStreak->source, voice->id, sizeof(voiceStreak->source));
-		}
+		memcpy(voiceStreak->source, voice->id, sizeof(voiceStreak->source));
 		FeedbackAdvanceStreak(voice, &voiceStreak->count, &voiceStreak->lastKillAt);
 		voiceCount = voiceStreak->count;
+		if (melee)
+			FeedbackAdvanceMeleeStreak(voice, &voiceStreak->meleeCount, &voiceStreak->meleeLastKillAt);
+		else {
+			voiceStreak->meleeCount = 0;
+			voiceStreak->meleeLastKillAt = 0;
+		}
+		voiceMeleeCount = voiceStreak->meleeCount;
 	}
 
 	DlcFx audio{};
-	if (!DlcResolveForStyle(voice, kind, headshot, melee, voiceCount, &audio, true))
+	if (!DlcResolveForStyle(voice, kind, headshot, melee, voiceCount, voiceMeleeCount, &audio, true))
 		return haveBase; // Missing media retains the ordinary sound in this channel.
 	if (!out->overlay[0] && !out->overlaySequence && !out->particle[0] && !out->particleExtraCount)
 		out->priority = audio.priority;
@@ -1159,15 +1221,22 @@ static void FeedbackSiKill(void* ev) {
 	bool melee = EventWeaponIsMelee(ev);
 	constexpr int kDmgBlast = 1 << 6; // Source DMG_BLAST in player_death.type.
 	const char* kind = (EvInt(ev, "type", 0) & kDmgBlast) ? "grenade" : "kill";
-	FeedbackAdvanceStreak(DlcFindStyle(DlcGetSelected("si")), &g_siStreak, &g_siStreakLastKillAt);
+	const DlcStyle* siStyle = DlcFindStyle(DlcGetSelected("si"));
+	FeedbackAdvanceStreak(siStyle, &g_siStreak, &g_siStreakLastKillAt);
+	if (melee)
+		FeedbackAdvanceMeleeStreak(siStyle, &g_siMeleeStreak, &g_siMeleeLastKillAt);
+	else {
+		g_siMeleeStreak = 0;
+		g_siMeleeLastKillAt = 0;
+	}
 
 	DlcFx si{}, ci{};
 	const bool haveSi = (g_optSiVisual || g_optSiSound)
-		&& FeedbackResolveKill("si", kind, hs, melee, g_siStreak, &g_siVoiceStreak,
+		&& FeedbackResolveKill("si", kind, hs, melee, g_siStreak, g_siMeleeStreak, &g_siVoiceStreak,
 			g_optSound && g_optSiSound, &si);
 	const bool needCi = !g_optSiVisual || !g_optSiSound;
 	const bool haveCi = needCi && CiChannelOn()
-		&& FeedbackResolveKill("ci", kind, hs, melee && !hs, 0, nullptr,
+		&& FeedbackResolveKill("ci", kind, hs, melee && !hs, 0, 0, nullptr,
 			g_optSound && !g_optSiSound, &ci);
 	if (!haveSi && !haveCi) {
 		Log("si-kill: no si/ci resolve (si=%s ci=%s)",
@@ -1291,6 +1360,10 @@ void HitFeedbackResetStyleStreaks() {
 	g_siStreak = 0;
 	g_ciStreakLastKillAt = 0;
 	g_siStreakLastKillAt = 0;
+	g_ciMeleeStreak = 0;
+	g_siMeleeStreak = 0;
+	g_ciMeleeLastKillAt = 0;
+	g_siMeleeLastKillAt = 0;
 	g_ciVoiceStreak = {};
 	g_siVoiceStreak = {};
 }
@@ -1302,6 +1375,8 @@ void HitFeedbackResetChannelStreak(const char* channel, bool voiceOnly) {
 	} else {
 		(common ? g_ciStreak : g_siStreak) = 0;
 		(common ? g_ciStreakLastKillAt : g_siStreakLastKillAt) = 0;
+		(common ? g_ciMeleeStreak : g_siMeleeStreak) = 0;
+		(common ? g_ciMeleeLastKillAt : g_siMeleeLastKillAt) = 0;
 	}
 }
 
@@ -1311,7 +1386,7 @@ static bool PickFeedbackPreviewMedia(const DlcStyle* style, bool soundOnly, DlcF
 		return soundOnly ? fx.sound[0] || fx.soundExtraCount > 0
 			: fx.overlay[0] || fx.overlaySequence || fx.particle[0] || fx.particleExtraCount > 0;
 	};
-	if (DlcResolveForStyle(style, "kill", false, false, 2, out, soundOnly) && usable(*out))
+	if (DlcResolveForStyle(style, "kill", false, false, 2, 0, out, soundOnly) && usable(*out))
 		return true;
 	// A picker entry may have only a headshot, grenade, or one streak slot.
 	for (const DlcFx* fx : {&style->kill, &style->headshot, &style->melee, &style->grenade}) {

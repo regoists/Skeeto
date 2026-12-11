@@ -807,8 +807,18 @@ static void Consider(DlcFx* best, const DlcFx* cand, bool soundOnly = false) {
 		*best = *cand;
 }
 
+// Whether an effect carries the media requested for this resolution (audio for
+// sound-only voice selection, otherwise any visual/audio). Used to walk a
+// fallback chain instead of stopping at a slot that has no usable media.
+static bool FxMediaPresent(const DlcFx& fx, bool soundOnly) {
+	if (soundOnly)
+		return fx.sound[0] || fx.soundExtraCount > 0;
+	return fx.overlay[0] || fx.overlaySequence || fx.particle[0]
+		|| fx.particleExtraCount > 0 || fx.sound[0] || fx.soundExtraCount > 0;
+}
+
 bool DlcResolveForStyle(const DlcStyle* st, const char* kindHint, bool headshot, bool melee,
-	int streakCount, DlcFx* out, bool soundOnly) {
+	int streakCount, int meleeStreakCount, DlcFx* out, bool soundOnly) {
 	*out = {};
 	if (!st) return false;
 
@@ -843,15 +853,27 @@ bool DlcResolveForStyle(const DlcStyle* st, const char* kindHint, bool headshot,
 	}
 
 	if (melee) {
-		// The first melee kill keeps the dedicated knife badge. From the second
-		// melee kill onward, prefer that count's melee-streak badge. A missing
-		// slot falls back to the melee-streak default, then the ordinary knife badge.
-		if (n >= 2 && n <= 10 && st->meleeStreakSlot[n])
-			Consider(&best, &st->meleeStreak[n], soundOnly);
-		else if (n >= 2 && st->meleeStreakSlot[11])
-			Consider(&best, &st->meleeStreak[11], soundOnly);
-		else
-			Consider(&best, &st->melee, soundOnly);
+		// Melee-streak badges follow the consecutive knife-kill count, not the
+		// shared kill streak. Walk the badge-for-count, melee default, then knife
+		// badge chain, taking the first entry with the requested media.
+		int mn = meleeStreakCount;
+		if (st->streakWrap > 0) {
+			if (mn <= 0) mn = 1;
+			while (mn > st->streakWrap) mn -= st->streakWrap;
+		}
+		const DlcFx* picks[3]{};
+		int pc = 0;
+		if (mn >= 2 && mn <= 10 && st->meleeStreakSlot[mn])
+			picks[pc++] = &st->meleeStreak[mn];
+		if (mn >= 2 && st->meleeStreakSlot[11])
+			picks[pc++] = &st->meleeStreak[11];
+		picks[pc++] = &st->melee;
+		for (int i = 0; i < pc; ++i) {
+			if (FxMediaPresent(*picks[i], soundOnly)) {
+				Consider(&best, picks[i], soundOnly);
+				break;
+			}
+		}
 	}
 	if (headshot)
 		Consider(&best, &st->headshot, soundOnly);
@@ -864,9 +886,9 @@ bool DlcResolveForStyle(const DlcStyle* st, const char* kindHint, bool headshot,
 }
 
 bool DlcResolve(const char* channel, const char* kindHint, bool headshot, bool melee,
-	int streakCount, DlcFx* out) {
+	int streakCount, int meleeStreakCount, DlcFx* out) {
 	return DlcResolveForStyle(DlcFindStyle(DlcGetSelected(channel)), kindHint,
-		headshot, melee, streakCount, out, false);
+		headshot, melee, streakCount, meleeStreakCount, out, false);
 }
 
 const DlcFx* DlcFindNamedFx(const DlcStyle* st, const char* eventKey) {

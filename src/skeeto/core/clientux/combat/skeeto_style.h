@@ -125,15 +125,16 @@ const char* DlcChannelIdAt(const char* channel, int index);
 int DlcIndexOfSelected(const char* channel); // -1 if off/missing
 
 // Resolve hit, kill, or grenade feedback. Grenade competes with the ordinary kill/streak candidates.
+// meleeStreakCount is the consecutive knife-kill count used for the melee-streak badges.
 bool DlcResolve(const char* channel, const char* kindHint, bool headshot, bool melee,
-	int streakCount, DlcFx* out);
+	int streakCount, int meleeStreakCount, DlcFx* out);
 
 // Resolve a named event key (e.g. "skeet", "crown") from channel style.
 const DlcFx* DlcFindNamedFx(const DlcStyle* st, const char* eventKey);
 // Use soundOnly for a separately selected kill voice: visual-only events
 // must not mask a lower-priority audible candidate.
 bool DlcResolveForStyle(const DlcStyle* st, const char* kindHint, bool headshot, bool melee,
-	int streakCount, DlcFx* out, bool soundOnly);
+	int streakCount, int meleeStreakCount, DlcFx* out, bool soundOnly);
 bool DlcResolveNamed(const char* channel, const char* eventKey, DlcFx* out);
 
 // Resolve a named event from the channel's independent kill-voice pack (falls

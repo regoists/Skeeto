@@ -198,7 +198,7 @@ static unsigned ciResolves = 0;
 static bool resolvedMelee = false;
 static bool SiChannelOn() { return true; }
 static bool CiChannelOn() { return true; }
-bool DlcResolve(const char* channel,const char*,bool,bool melee,int,DlcFx* out) {
+bool DlcResolve(const char* channel,const char*,bool,bool melee,int,int,DlcFx* out) {
     resolvedMelee=melee;
     if(!strcmp(channel,"si")) { ++siHits; *out=siStyle; }
     else { ++ciResolves; *out=ciStyle; }
@@ -207,14 +207,16 @@ bool DlcResolve(const char* channel,const char*,bool,bool melee,int,DlcFx* out) 
 const char* DlcGetSelected(const char*) { return "fixture"; }
 static constexpr DWORD kOverlayClearMsHit = 200;
 static int g_siStreak = 0, g_feedbackStreakWindowSec = 3;
+static int g_siMeleeStreak = 0, g_ciMeleeStreak = 0;
 static DWORD g_siStreakLastKillAt = 0, g_suppressCommonHitUntil = 0;
+static DWORD g_siMeleeLastKillAt = 0, g_ciMeleeLastKillAt = 0;
 static bool g_haveImpactPos = false;
 static float g_lastImpactPos[3]{};
 static int FeedbackStreakMax(const DlcStyle*) { return 10; }
 const DlcStyle* DlcFindStyle(const char*) { return nullptr; }
 const char* DlcGetSoundSelected(const char*) { return "follow"; }
-bool DlcResolveForStyle(const DlcStyle*,const char*,bool,bool,int,DlcFx*,bool) { return false; }
-struct FeedbackVoiceStreak { char source[48]{}; int count=0; DWORD lastKillAt=0; };
+bool DlcResolveForStyle(const DlcStyle*,const char*,bool,bool,int,int,DlcFx*,bool) { return false; }
+struct FeedbackVoiceStreak { char source[48]{}; int count=0; DWORD lastKillAt=0; int meleeCount=0; DWORD meleeLastKillAt=0; };
 static FeedbackVoiceStreak g_siVoiceStreak;
 static bool CfXhairWanted() { return false; }
 static void CfXhairNoteHit() {}
@@ -578,6 +580,8 @@ class FeedbackDispatch(unittest.TestCase):
         for pattern in [r'^static bool IsMeleeWeaponName\(', r'^static bool WeaponIsMelee\(',
                         r'^bool EventWeaponIsMelee\(',
                         r'^static void FeedbackAdvanceStreak\([^;]+?\) \{',
+                        r'^static int FeedbackMeleeStreakMax\([^;]+?\) \{',
+                        r'^static void FeedbackAdvanceMeleeStreak\([^;]+?\) \{',
                         r'^static bool FeedbackResolveKill\([^;]+?\) \{',
                         r'^static void FeedbackSiKill\([^;]+?\) \{',
                         r'^void HitFeedbackSiHit\(']:
