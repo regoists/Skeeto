@@ -12,7 +12,7 @@ This is the directory map for `src/skeeto/core/`. For specific owners and entry 
 | `chapstats/` | Chapter records, score, checkpoint reads, panel data, and settlement. |
 | `clientux/` | Client-side features; subdomains below own their behavior and runtime state. |
 | `clientux/combat/` | Damage events and feedback (including its asset catalog and selection), damage numbers, special-infected health, and throw feedback. |
-| `clientux/listen/` | Listen-server runtime and director features. |
+| `clientux/listen/` | Listen-server runtime, director features, and the AI Smoker spawn gate. |
 | `clientux/loading/` | Fast Load controllers, experiments, game-thread pump and load timing. Menu and settings use their owner-facing interfaces. |
 | `clientux/music/` | Gameplay music policy, including saferoom and last-survivor triggers and presentation. |
 | `clientux/scan/` | Client-side entity discovery and world outlines. |

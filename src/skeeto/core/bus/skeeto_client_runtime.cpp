@@ -143,6 +143,7 @@
 #include "settings/skeeto_scan_outline_settings.h"
 #include "settings/skeeto_listen_local_settings.h"
 #include "clientux/listen/skeeto_listen_local.h"
+#include "clientux/listen/skeeto_listen_smoker_gate.h"
 #include "clientux/listen/skeeto_listen_slots.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
 // ListenIsHost() -> skeeto_listen_local_externs.h
@@ -2538,15 +2539,20 @@ bool __fastcall Hooked_ServerLevelInit(void* ecx, void* edx,
 	FastLoadBeforeServerLevelInit(background);
 	Log("listen: ServerGameDLL LevelInit map=%s (this process is host)", map ? map : "?");
 	ListenLocalNotifyServerLevelInit();
+	if (g_run.load(std::memory_order_relaxed))
+		listen_smoker::BeforeLevelInit(background);
 	const bool loaded = !g_origServerLevelInit || g_origServerLevelInit(ecx, edx, map, ents, oldLevel, landmark, loadGame, background);
+	if (!loaded) listen_smoker::EndLevel();
 	FastLoadAfterServerLevelInit(loaded, background);
 	return loaded;
 }
 
 void __fastcall Hooked_ServerLevelShutdown(void* ecx, void* edx) {
 	FastLoadBeforeServerLevelShutdown();
-	if (g_run.load(std::memory_order_relaxed))
+	if (g_run.load(std::memory_order_relaxed)) {
+		listen_smoker::EndLevel();
 		ListenLocalNotifyServerLevelShutdown();
+	}
 	if (g_origServerLevelShutdown)
 		g_origServerLevelShutdown(ecx, edx);
 	FastLoadAfterServerLevelShutdown();

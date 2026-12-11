@@ -1829,6 +1829,8 @@
     MateAlertStyle,
     MateAlertStyleTexture,
     MateAlertStyleDraw,
+    LocalBlockSmoker,
+    LocalBlockSmokerHint,
     LocalSlotsTitle,
     LocalSlotsToggle,
     LocalSlotsCapacity,

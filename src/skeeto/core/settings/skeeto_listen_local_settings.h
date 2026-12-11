@@ -18,6 +18,7 @@ extern bool g_optLocalDirector;
 extern bool g_optLocalNoFall;
 extern bool g_optLocalMeleeScriptTiming;
 extern bool g_optLocalPausable;
+extern bool g_optLocalBlockSmoker;
 extern bool g_optLocalExpandedSlots;
 extern int g_optLocalSlotCapacity;
 

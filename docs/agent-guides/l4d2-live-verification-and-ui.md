@@ -35,3 +35,19 @@ Use a server approved for this test, preferably a private or controlled one. Con
 ## Recording live results
 
 Record candidate identity, conditions, initial values, exact steps, expected/observed results including off/exit, and evidence timestamps. State what was not covered. Reuse matching offline results; build, hashes, screenshots, logs, and live behavior prove different things.
+
+## Local PvE AI Smoker gate
+
+The default-off menu toggle is latched at listen-server map initialization,
+before map entities can spawn. It accepts stock Campaign, Realism, and Survival
+only; unknown modes and unknown server layouts are left alone. Its verified
+Smoker Bot factory returns no player, not a kill or substitution. It does not
+cover plugins that bypass the native factory or maps that depend on a Smoker
+actually spawning to advance.
+
+For live acceptance, enable the toggle and start the next map as host. Check
+Director spawns, both native spawn commands, an `info_zombie_spawn` Smoker,
+and a plugin that uses the native spawn path if available. Check that another
+special infected still spawns, reload with the toggle off and spawn a Smoker,
+and verify a local Versus map and a remote connection are not affected. A
+successful build by itself proves none of these live checks.

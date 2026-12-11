@@ -147,6 +147,9 @@ bool LocalListenHubMenuKey(int digit) {
 			g_optLocalPausable = !g_optLocalPausable;
 			Log("menu: localPausable=%d", g_optLocalPausable ? 1 : 0);
 			break;
+		case LocalListenMenuAction::ToggleBlockSmoker:
+			g_optLocalBlockSmoker = !g_optLocalBlockSmoker;
+			break;
 		case LocalListenMenuAction::OpenSlots:
 			g_menuPage = item->targetPage;
 			g_menuSub = 0;

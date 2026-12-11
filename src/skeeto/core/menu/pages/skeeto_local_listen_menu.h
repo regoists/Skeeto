@@ -127,6 +127,7 @@ enum class LocalListenMenuAction : unsigned char {
 	ToggleMeleeScriptTiming,
 	TogglePausable,
 	OpenSlots,
+	ToggleBlockSmoker,
 };
 struct LocalListenMenuItem { LocalListenMenuAction action; int targetPage = -1; };
 inline constexpr LocalListenMenuItem kLocalListenMenuItems[] = {
@@ -147,11 +148,12 @@ inline constexpr LocalListenMenuItem kLocalListenExtraMenuItems[] = {
 	{LocalListenMenuAction::ToggleMeleeScriptTiming},
 	{LocalListenMenuAction::TogglePausable},
 	{LocalListenMenuAction::OpenSlots, kMenuPageLocalSlots},
+	{LocalListenMenuAction::ToggleBlockSmoker},
 };
 inline constexpr int LocalListenMenuItemCount() {
 	return static_cast<int>(_countof(kLocalListenMenuItems) + _countof(kLocalListenExtraMenuItems));
 }
-static_assert(LocalListenMenuItemCount() == 15, "local listen page item count");
+static_assert(LocalListenMenuItemCount() == 16, "local listen page item count");
 inline const LocalListenMenuItem* LocalListenMenuItemAt(int subpage, int digit) {
 	if (subpage < 0 || digit < 1 || digit > kMenuItemsPerPage) return nullptr;
 	const int index = subpage * kMenuItemsPerPage + digit - 1;
@@ -361,9 +363,17 @@ if (g_menuSub == 0 || g_menuSub == 1) {
 				L"    仅本地服主机。打开后 ESC 像官方单人一样冻结整局，覆盖 map 建图、大厅本地开房与本地多人联机；连进来的朋友也会一起停。默认关。进别人的服无效。"),
 				MenuHintGap());
 			break;
+		case LocalListenMenuAction::ToggleBlockSmoker:
+			swprintf_s(buf, _countof(buf), UiText(UiId::LocalBlockSmoker,
+				L"[7] 删除 Smoker %s"), onoff(g_optLocalBlockSmoker));
+			MenuRenumberItem(buf, _countof(buf), digit);
+			line(y, host ? col(g_optLocalBlockSmoker) : cMuted, buf); y += lh;
+			y = SurfWrapDesign(y, host ? cHint : cMuted, UiText(UiId::LocalBlockSmokerHint,
+				L"仅本地战役、写实、生存模式；下次载图生效。不影响对抗。"), MenuHintGap());
+			break;
 		case LocalListenMenuAction::OpenSlots:
 			wcsncpy_s(buf, _countof(buf), UiText(UiId::LocalSlotsEntry,
-				L"[6] 本地服槽位 【进入设置】"), _TRUNCATE);
+				L"[6] 玩家槽位数量 【进入设置】"), _TRUNCATE);
 			MenuRenumberItem(buf, _countof(buf), digit);
 			line(y, host ? cText : cMuted, buf); y += lh;
 			break;
@@ -442,7 +452,7 @@ footerNav();
 	}
 	else if (g_menuPage == kMenuPageLocalSlots) {
 		const bool host = ListenDetectHost();
-		line(10, cTitle, UiText(UiId::LocalSlotsTitle, L"本地服槽位"));
+		line(10, cTitle, UiText(UiId::LocalSlotsTitle, L"玩家槽位数量"));
 		rule();
 		int y = 48;
 		const int lh = MenuDesignLineH();

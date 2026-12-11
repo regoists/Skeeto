@@ -26,6 +26,7 @@ bool g_optLocalDirector = false;
 bool g_optLocalNoFall = false;
 bool g_optLocalMeleeScriptTiming = false;
 bool g_optLocalPausable = false;
+bool g_optLocalBlockSmoker = false;
 bool g_optLocalExpandedSlots = false;
 int g_optLocalSlotCapacity = listen_slots::kDefaultExpandedCapacity;
 
@@ -68,6 +69,7 @@ void ListenLocalSettingsResetDefaults() {
 	g_optLocalNoFall = false;
 	g_optLocalMeleeScriptTiming = false;
 	g_optLocalPausable = false;
+	g_optLocalBlockSmoker = false;
 	g_optLocalExpandedSlots = false;
 	g_optLocalSlotCapacity = listen_slots::kDefaultExpandedCapacity;
 	ListenLocalSettingsResetHooks();
@@ -171,6 +173,7 @@ static void ListenLocalSettingsSave(FILE* f) {
 		"local_nofall=%d\n"
 		"local_melee_script_timing=%d\n"
 		"local_pausable=%d\n"
+		"local_block_smoker=%d\n"
 		"local_slots31=%d\n"
 		"local_slot_capacity=%d\n"
 		"local_director_abs=%d\n"
@@ -197,6 +200,7 @@ static void ListenLocalSettingsSave(FILE* f) {
 		g_optLocalNoFall ? 1 : 0,
 		g_optLocalMeleeScriptTiming ? 1 : 0,
 		g_optLocalPausable ? 1 : 0,
+		g_optLocalBlockSmoker ? 1 : 0,
 		g_optLocalExpandedSlots ? 1 : 0,
 		g_optLocalSlotCapacity,
 		g_localDirectorAbs ? 1 : 0,
@@ -270,6 +274,8 @@ static void ListenLocalSettingsLoad(const char* key, const char* value) {
 		g_optLocalMeleeScriptTiming = v != 0;
 	else if (!_stricmp(key, "local_pausable") && sscanf(value, "%d", &v) == 1)
 		g_optLocalPausable = v != 0;
+	else if (!_stricmp(key, "local_block_smoker") && sscanf(value, "%d", &v) == 1)
+		g_optLocalBlockSmoker = v != 0;
 	else if (!_stricmp(key, "local_slots31") && sscanf(value, "%d", &v) == 1)
 		g_optLocalExpandedSlots = v != 0;
 	else if (!_stricmp(key, "local_slot_capacity") && sscanf(value, "%d", &v) == 1)
