@@ -180,7 +180,7 @@ static const char* EntNetClassName(int slot){
     return slot==resourceIndex?"CTerrorPlayerResource":"CBaseEntity";
 }
 '''
-    fixture+=function(resource,"static void* TabPrEntity() {")+"\n"
+    fixture+=function(resource,"static void* TabPrEntity(")+"\n"
     fixture+=r'''
 static void PlayerResourceReadTests() {
     alignas(4) uint8_t data[32]{};
@@ -201,6 +201,7 @@ static void PlayerResourceReadTests() {
 }
 static void PlayerResourceCacheTests() {
     auto queries=resourceQueries;
+    require(!TabPrEntity(false)&&resourceQueries==queries,"cached-only lookup never starts a scan");
     for(int i=0;i<4;++i) {
         int prior=resourceQueries;
         require(!TabPrEntity()&&resourceQueries-prior<=64,"resource lookup budget");
@@ -211,6 +212,8 @@ static void PlayerResourceCacheTests() {
     require(!TabPrEntity()&&resourceQueries==queries,"resource miss cooldown");
     fakeNow+=3000;
     require(TabPrEntity()&&resourceQueries==queries+15,"expired cooldown retries");
+    queries=resourceQueries;
+    require(TabPrEntity(false)&&resourceQueries==queries+1,"cached-only lookup revalidates a known index");
     queries=resourceQueries;
     require(TabPrEntity()&&resourceQueries==queries+1,"cached index revalidated");
     resourceIndex=20;
