@@ -177,7 +177,7 @@ bool g_tpsAimResolved = false, g_tpsAimRejected = false, g_tpsAimHooked = false;
 // render hook. Paint records the ACTUALLY DISPLAYED camera (including native
 // lag/collision), normal CreateMove traces that center ray afresh for every cmd.
 // Do not call CAMThink reentrantly or derive a fictitious camera from raw angles.
-enum class TpsAimState { Off, Waiting, Unsupported, Conflict, FirstPerson, Paused, Active, NoRay, Guarding, Recovering };
+enum class TpsAimState { Off, Waiting, Unsupported, Conflict, FirstPerson, Paused, Active, NoRay, Guarding, Recovering, Obstructed };
 static TpsAimState g_tpsAimState=TpsAimState::Off;
 using TpsAimThirdFn=bool(__thiscall*)(void*,int);
 static TpsAimThirdFn g_tpsAimThird=nullptr;
@@ -282,15 +282,56 @@ static bool TpsAimSceneReady() {
 		&& !g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)
 		&& !g_idleViewArmed && !g_idleViewCapturePending;
 }
-static bool TpsAimCenterPoint(void* me,const float* eye,float* point) {
+static bool TpsAimCenterPoint(void* me,const float* eye,float* point,bool* obstructed=nullptr) {
+	if (obstructed) *obstructed=false;
 	if (!g_tpsAimPose.valid || g_tpsAimPose.pawn!=me || GetTickCount()-g_tpsAimPose.at>100u) return false;
-	float farPoint[3];
-	for (int i=0;i<3;++i) farPoint[i]=g_tpsAimPose.camera[i]+g_tpsAimPose.forward[i]*8192.f;
+	// Keep the displayed center line, but do not aim back at camera-side cover.
+	// Only the portion in front of the shooter's eye plane can be a target.
+	float depth=0.f;
+	for (int i=0;i<3;++i) depth+=(eye[i]-g_tpsAimPose.camera[i])*g_tpsAimPose.forward[i];
+	const float nearDepth=depth+1.03125f; // Existing >1-unit forward gate plus BSP epsilon.
+	const float begin=nearDepth>0.f?nearDepth:0.f;
+	if (!std::isfinite(begin) || begin>=8192.f) return false;
+	float start[3],farPoint[3];
+	for (int i=0;i<3;++i) {
+		start[i]=g_tpsAimPose.camera[i]+g_tpsAimPose.forward[i]*begin;
+		farPoint[i]=g_tpsAimPose.camera[i]+g_tpsAimPose.forward[i]*8192.f;
+	}
+	auto valid=[](const TraceResultPod& hit) {
+		return std::isfinite(hit.fraction) && hit.fraction>=0.f && hit.fraction<=1.f
+			&& TpsAimFinite3(hit.endpos);
+	};
 	TraceResultPod tr{}; ++g_tpsAimTraces;
-	if (!EngTraceLine(g_tpsAimPose.camera,farPoint,kMaskShot,me,&tr)
-		|| tr.startsolid || tr.allsolid || !std::isfinite(tr.fraction) || tr.fraction<0.f || tr.fraction>1.f
-		|| !TpsAimFinite3(tr.endpos)) return false;
+	if (!EngTraceLine(start,farPoint,kMaskShot,me,&tr) || !valid(tr)) return false;
+	if (tr.startsolid || tr.allsolid) {
+		// One bounded retry for a center line beginning in nearby geometry.
+		// BSP supplies an exit fraction; an actor is skipped for target selection
+		// only. The physical shot below never inherits that extra skip.
+		if (!tr.allsolid && std::isfinite(tr.fractionleftsolid)
+			&& tr.fractionleftsolid>0.f && tr.fractionleftsolid<1.f) {
+			const float exit=begin+(8192.f-begin)*tr.fractionleftsolid+0.03125f;
+			if (exit>=8192.f) return false;
+			for (int i=0;i<3;++i) start[i]=g_tpsAimPose.camera[i]+g_tpsAimPose.forward[i]*exit;
+			tr={}; ++g_tpsAimTraces;
+			if (!EngTraceLine(start,farPoint,kMaskShot,me,&tr)) return false;
+		} else {
+			void* overlap=tr.ent;
+			if (!overlap || overlap==me || overlap==EntGet(0)) return false;
+			tr={}; ++g_tpsAimTraces;
+			if (!EngTraceLineSkip2(start,farPoint,kMaskShot,me,overlap,&tr)) return false;
+		}
+		if (!valid(tr) || tr.startsolid || tr.allsolid) return false;
+	}
 	if (!TpsAimPointAheadOfEye(eye,tr.endpos,g_tpsAimPose.forward)) return false;
+	TraceResultPod shot{}; ++g_tpsAimTraces;
+	if (!EngTraceLine(eye,tr.endpos,kMaskShot,me,&shot) || !valid(shot)
+		|| shot.startsolid || shot.allsolid) return false;
+	float miss2=0.f;
+	for (int i=0;i<3;++i) { const float d=shot.endpos[i]-tr.endpos[i]; miss2+=d*d; }
+	const bool sameTarget=tr.ent && tr.ent==shot.ent && tr.ent!=EntGet(0);
+	if (obstructed) *obstructed=shot.fraction<1.f && miss2>1.f && !sameTarget;
+	// Preserve the center-line target for AAC's camera angle calculation. The
+	// existing third-person marker traces the actual shaped ray from the eyes.
 	memcpy(point,tr.endpos,3*sizeof(float)); return true;
 }
 // TPS_AIM_AAC_COMMIT_BEGIN
@@ -374,8 +415,8 @@ static bool __fastcall Hooked_TpsAimCreateMove(void* self,void*,float sample,voi
 		if (nativeReturn) EngSetViewAngles(g_tpsAimLast.raw.angles);
 		return false;
 	}
-	float point[3];
-	if (!TpsAimCenterPoint(me,eye,point)) {
+	float point[3]; bool obstructed=false;
+	if (!TpsAimCenterPoint(me,eye,point,&obstructed)) {
 		if (g_optClientTpsAimAac) g_tpsAimAac.Suspend(now);
 		g_tpsAimLast.valid=false;
 		g_tpsAimState=TpsAimState::NoRay; return nativeReturn;
@@ -390,7 +431,7 @@ static bool __fastcall Hooked_TpsAimCreateMove(void* self,void*,float sample,voi
 		g_tpsAimLast.at=now; g_tpsAimLast.valid=true;
 		memcpy(g_tpsAimLast.eye,eye,sizeof(eye)); memcpy(g_tpsAimLast.point,point,sizeof(point));
 		++g_tpsAimApplied; if (limited) ++g_tpsAimAacLimited;
-		g_tpsAimState=limited?TpsAimState::Guarding:TpsAimState::Active;
+		g_tpsAimState=limited?TpsAimState::Guarding:obstructed?TpsAimState::Obstructed:TpsAimState::Active;
 	} else {
 		if (g_optClientTpsAimAac) ++g_tpsAimAacBlocked;
 		g_tpsAimLast.valid=false;
@@ -486,6 +527,7 @@ const wchar_t* TpsAimStateText() {
 	case TpsAimState::FirstPerson: return UiText(UiId::TpsAimFirstPerson,L"等待第三人称肩后视角");
 	case TpsAimState::Paused: return UiText(UiId::TpsAimPaused,L"当前人物或场景不适用");
 	case TpsAimState::Active: return UiText(UiId::TpsAimActive,L"正在修正瞄准方向");
+	case TpsAimState::Obstructed: return UiText(UiId::TpsAimObstructed,L"方向已修正，眼位射线有遮挡");
 	case TpsAimState::Guarding: return UiText(UiId::TpsAimGuarding,L"AAC 保护：瞄准方向正在平缓过渡");
 	case TpsAimState::Recovering: return UiText(UiId::TpsAimRecovering,L"AAC 保护：短暂保留原生输入");
 	case TpsAimState::NoRay: return UiText(UiId::TpsAimNoRay,L"准星射线暂不可用，保留原生输入");
@@ -654,7 +696,7 @@ void SurfDrawThirdPersonAimMarker() {
 	float angles[3]{};
 	EngGetViewAngles(angles);
 	if (g_optClientTpsAim && g_tpsAimLast.valid
-		&& (g_tpsAimState==TpsAimState::Active || g_tpsAimState==TpsAimState::Guarding)
+		&& (g_tpsAimState==TpsAimState::Active || g_tpsAimState==TpsAimState::Guarding || g_tpsAimState==TpsAimState::Obstructed)
 		&& g_tpsAimPose.pawn==EntGet(EngLocal()) && GetTickCount()-g_tpsAimLast.at<=100u)
 		memcpy(angles,g_tpsAimLast.shaped.angles,sizeof(angles));
 	float forward[3]{};

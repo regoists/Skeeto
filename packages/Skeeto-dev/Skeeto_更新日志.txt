@@ -19,6 +19,7 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 修复：
 - 修复主动闲置、返回后再次闲置、普通换队及断线时沿用旧人机关联的问题。队友／世界 HUD、TAB 名称和头像、击杀归属及章节检查点向 TAB 记账统一按人机当前同步的真人 userid、连接及旁观者状态识别关联；关联清零或无法确认时不再沿用旧缓存，血条去重不依赖显示名字，不合并同名玩家。
 - 修复小地图显示开关被后续左右调整误切换的问题。
+- 修复第三人称弹道修正因摄像机后侧近物、队友重叠及中心线起点落在几何内部而中断的问题；增加眼位射线检查和遮挡状态，保留真实碰撞、散布、后坐力及 AAC 过渡限制。
 	预设素材包：
 新增：
 - 新增仪表、队友通知卡片和两种互动进度条贴图。需安装对应的新素材包，缺少素材时使用游戏内绘制。
@@ -36,6 +37,7 @@ Changed:
 Fixed:
 - Fixed stale bot ownership across idle, return and re-idle, ordinary team changes, and disconnects. Teammate/World HUD, TAB names and avatars, kill credit, and chapter-checkpoint credit to TAB share validation of the bot's current replicated human userid and connected spectator state. Cleared or unconfirmed associations no longer reuse old caches; health-bar deduplication is independent of display names and keeps unrelated players with the same name.
 - Fixed subsequent left/right adjustments accidentally toggling Minimap visibility.
+- Fixed third-person aim correction dropping out on camera-side cover, overlapping teammates and center-line origins inside geometry. Added an eye-origin ray check and obstruction status, preserving native collisions, spread, recoil and AAC transition limits.
 	Preset Asset Pack:
 Added:
 - Added instrument and teammate notification-card textures, plus two interaction progress styles. These require the corresponding new asset pack; missing assets use in-game drawing.

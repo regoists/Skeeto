@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CORE = ROOT / "src/skeeto/core"
 
 HOOK_BOUNDARIES = r'''
-enum class TpsAimState { Off, Waiting, Unsupported, Conflict, FirstPerson, Paused, Active, NoRay, Guarding, Recovering };
+enum class TpsAimState { Off, Waiting, Unsupported, Conflict, FirstPerson, Paused, Active, NoRay, Guarding, Recovering, Obstructed };
 using DWORD=unsigned;
 static TpsAimState g_tpsAimState=TpsAimState::Off;
 static std::atomic<void*> g_tpsAimOriginal{nullptr};
@@ -39,7 +39,7 @@ static TpsAimAacState g_tpsAimAac;
 static unsigned g_tpsAimAacLimited=0,g_tpsAimAacBlocked=0;
 static unsigned g_tpsAimCommands=0,g_tpsAimApplied=0;
 static std::atomic<unsigned> g_tpsAimInputThread{0},g_tpsAimForeignCalls{0};
-static bool scene=true,loading=false,gameUi=false,third=true,pawn=true,ray=true,policy=true,upstreamResult=true;
+static bool scene=true,loading=false,gameUi=false,third=true,pawn=true,ray=true,obstruction=false,policy=true,upstreamResult=true;
 static bool g_hudPostMissionQuiet=false,g_idleViewArmed=false,g_idleViewCapturePending=false;
 static std::atomic<bool> g_hudTransitionQuiet{false},g_mapEnterGameThreadResetPending{false},g_xhairHideScene{false};
 XhairSettings g_xhairSettings;
@@ -57,7 +57,7 @@ static void TpsAimClear() {
 }
 static bool TpsAimNativeThirdPerson() { return third; }
 static void* TpsAimLocalPawn(float* eye) { eye[0]=eye[1]=eye[2]=0;return pawn?(void*)5678:nullptr; }
-static bool TpsAimCenterPoint(void*,const float*,float* point) { ++traceCalls;std::memcpy(point,target,sizeof(target));return ray; }
+static bool TpsAimCenterPoint(void*,const float*,float* point,bool* obstructed=nullptr) { ++traceCalls;if(obstructed)*obstructed=obstruction;std::memcpy(point,target,sizeof(target));return ray; }
 static void EngSetViewAngles(const float* a) { ++viewCalls;std::memcpy(lastView,a,sizeof(lastView)); }
 static void* g_engine=(void*)9876;
 static void* g_entlist=(void*)1;
@@ -248,6 +248,15 @@ int main() {
     g_hudTransitionQuiet.store(false);g_mapEnterGameThreadResetPending.store(true);
     assert(!TpsAimSceneReady());g_mapEnterGameThreadResetPending.store(false);
     assert(TpsAimSceneReady());
+    g_optClientTpsAimAac=false;obstruction=true;
+    std::memcpy(storage,before,sizeof(storage));live->number=90;
+    assert(!Hooked_TpsAimCreateMove(g_tpsAimMode,nullptr,0.03f,live));
+    assert(g_tpsAimState==TpsAimState::Obstructed && g_tpsAimLast.valid);
+    assert(near(live->angles[1],-11.309932f));
+    assert(!std::memcmp(storage+sizeof(*live),before+sizeof(*live),sizeof(storage)-sizeof(*live)));
+    obstruction=false;std::memcpy(storage,before,sizeof(storage));live->number=91;
+    assert(!Hooked_TpsAimCreateMove(g_tpsAimMode,nullptr,0.03f,live));
+    assert(g_tpsAimState==TpsAimState::Active); // Removing cover recovers on the next usable command.
     assert(CrosshairAllOff()); // global visibility hides the reticle only
     g_xhairSettings.hideAll=false;assert(!CrosshairAllOff()); // TPS alone owns the reticle
     g_optClientTpsAim=false;assert(CrosshairAllOff());g_optClientTpsAim=true;
@@ -316,3 +325,5 @@ def run():
 
 if __name__ == "__main__":
     run()
+    from test_tps_aim_trace import run as run_trace
+    run_trace()

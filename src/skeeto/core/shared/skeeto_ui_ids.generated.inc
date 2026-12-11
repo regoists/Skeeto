@@ -31,6 +31,7 @@
     TpsAimFirstPerson,
     TpsAimPaused,
     TpsAimActive,
+    TpsAimObstructed,
     TpsAimGuarding,
     TpsAimRecovering,
     TpsAimNoRay,
