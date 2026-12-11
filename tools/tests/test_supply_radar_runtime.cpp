@@ -21,7 +21,10 @@ void SurfColor(int,int,int,int){}
 void SurfFill(int,int,int,int){}
 void SurfTextAt(unsigned long,int,int,COLORREF,const wchar_t*){}
 void SurfDrawTextured(int,int,int,int,int){}
-bool SkeetoNavUploadRgba(int,const unsigned char*,int,int){return false;}
+static int uploadWidth, uploadHeight, uploadCount;
+bool SkeetoNavUploadRgba(int,const unsigned char*,int width,int height){
+    uploadWidth=width;uploadHeight=height;++uploadCount;return true;
+}
 bool SkeetoNavTraceLine(const float*,const float*,unsigned,void*,void*,unsigned){return false;}
 static void Check(bool value,const char* name){++checks;if(!value){++failures;std::printf("FAIL %s\n",name);}}
 using namespace supplyradar;
@@ -296,10 +299,39 @@ static void MenuDrivenEditStart(){
     Check(std::wcscmp(skeeto_nav::RadarStatus(),UiText(UiId::RadarStatusWaiting,L"等待有效玩家"))!=0,"an open menu alone does not report a missing player");
     menuShown=false;inSession=false;radarReady=false;live=false;playerValid=false;skeeto_nav::RadarResetDefaults();
 }
+static bool __fastcall TestIconLive(void*,void*,int){return true;}
+static int __fastcall TestCreateIcon(void*,void*,bool){return uploadCount+1;}
+static void ThrowableIconUploads(){
+    void* methods[35]{};
+    methods[32]=(void*)&TestIconLive;
+    methods[34]=(void*)&TestCreateIcon;
+    void** mockSurface=methods;
+    surface=&mockSurface;
+    uploadsLeft=12;
+    using supplyradar::items::Label;
+    for(auto label:{Label::Molotov,Label::PipeBomb,Label::Bile,Label::Medical}){
+        const unsigned id=unsigned(label);
+        const auto art=ArtworkMeta(id);
+        const bool throwable=label!=Label::Medical;
+        const int radar=CachedTexture(id,ArtworkPixels(id),art.sourceWidth,art.sourceHeight,13,13);
+        Check(radar&&uploadWidth==13&&uploadHeight==13,"radar upload keeps its requested size");
+        const int minimap=CachedExternalTexture(id,14,14,false);
+        Check(minimap&&uploadWidth==14&&uploadHeight==14,"minimap can seed a small external texture first");
+        const int scan=CachedExternalTexture(id,42,42,true);
+        Check(scan&&(throwable?scan!=minimap:scan==minimap)&&uploadWidth==(throwable?art.sourceWidth:14)&&
+            uploadHeight==(throwable?art.sourceHeight:14),"only scan throwables get their own full-size texture");
+        const int before=uploadCount;
+        Check(CachedTexture(id,ArtworkPixels(id),art.sourceWidth,art.sourceHeight,42,42)==radar&&
+            CachedExternalTexture(id,20,20,false)==minimap&&CachedExternalTexture(id,60,60,true)==scan&&
+            uploadCount==before,"resizing keeps the cached texture IDs");
+    }
+    surface=nullptr;
+}
 static void ArtworkAndFonts(){
     unsigned ticks=0,largest=0;
     while(!pixels&&!artFailed&&++ticks<200){unsigned before=decodeOutput;ArtworkStep();if(decodeOutput-before>largest)largest=decodeOutput-before;}
     Check(pixels&&!artFailed&&decodeOutput==classic_hud_artwork::Count*classic_hud_artwork::Stride,"all classic HUD artwork decodes without external assets");
+    if(pixels)ThrowableIconUploads();
     for(unsigned id=22;id<=23;++id){
         int w=0,h=0;classic_hud::IconSize(id,1,1,w,h);
         bool opaque=false;
@@ -313,6 +345,7 @@ static void ArtworkAndFonts(){
     Check(!fontBank[14]&&!uiFontBank[14]&&!radarFontBank[1][14]&&!supplyradar::font&&supplyradar::textureDirty,"font invalidation drops handles and rebuilds textures lazily");
     ReleaseArtwork();
     Check(!pixels&&!decodeOutput&&!decodeInput,"closing releases artwork and partial decoding");
+    for(int id:scanThrowableTextures)Check(!id,"closing clears scan throwable texture IDs");
     UnloadFonts();
 }
 static void StatsLine(){

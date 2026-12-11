@@ -35,6 +35,9 @@ enum class Label {None,Medical,Defibrillator,Pills,Adrenaline,Molotov,PipeBomb,B
 // Label IDs are also saved layout keys; append new labels after Safehouse.
 constexpr unsigned SpecialFirst=unsigned(Label::Cola),SpecialCount=unsigned(Label::Count)-SpecialFirst;
 constexpr bool IsSpecial(unsigned id){return id-SpecialFirst<SpecialCount;}
+constexpr bool IsThrowable(unsigned id){
+    return id==unsigned(Label::Molotov)||id==unsigned(Label::PipeBomb)||id==unsigned(Label::Bile);
+}
 inline Label DefaultLabel(Kind k){return Label(unsigned(k));}
 struct WeaponDefinition {int id;const char* classname;Label label;};
 static const WeaponDefinition weapons[]={

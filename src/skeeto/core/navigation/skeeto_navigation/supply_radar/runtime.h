@@ -73,6 +73,8 @@ static int textures[TextureCount],textureWidths[TextureCount],textureHeights[Tex
 // Scan-HUD icons must not share textures[] with the radar. Different pixel sizes
 // were Destroy+CreateNewTextureID every frame and overflowed the surface RBTree.
 static int externalTextures[IconCount],externalWidths[IconCount],externalHeights[IconCount];
+static constexpr unsigned ScanThrowableFirst=unsigned(items::Label::Molotov);
+static int scanThrowableTextures[unsigned(items::Label::Bile)-ScanThrowableFirst+1];
 static unsigned char resizedPixels[512*256*4];static unsigned uploadsLeft;
 // The panel artwork is identical for all items. Bound the shared size cache
 // by the number of item kinds, so every visible custom size can remain warm.
@@ -624,10 +626,12 @@ static void ReleaseArtwork(){
     if(surface&&MethodOK(surface,33)){
         for(auto& id:textures)ReleaseTexture(id);
         for(auto& id:externalTextures)ReleaseTexture(id);
+        for(auto& id:scanThrowableTextures)ReleaseTexture(id);
         for(auto& entry:panelTextures){ReleaseTexture(entry.texture);entry={};}
     }
     memset(textures,0,sizeof textures);memset(textureWidths,0,sizeof textureWidths);memset(textureHeights,0,sizeof textureHeights);
     memset(externalTextures,0,sizeof externalTextures);memset(externalWidths,0,sizeof externalWidths);memset(externalHeights,0,sizeof externalHeights);
+    memset(scanThrowableTextures,0,sizeof scanThrowableTextures);
     frameArrowTexture=0;frameArrowPrepared=false;
 }
 static void UnloadFonts(){hud_digit_font::Unload();hud_numeric_font::Unload();hud_heart_font::Unload();hud_cat_font::Unload();}
@@ -829,23 +833,26 @@ static bool ExternalIconSize(unsigned label,int screenW,int screenH,float hudSca
     }
     outW=wide;outH=tall;return true;
 }
-static int CachedExternalTexture(unsigned label,int w,int h){
+static int CachedExternalTexture(unsigned label,int w,int h,bool forScanHud){
     if(label==0||label>=IconCount||w<1||h<1)return 0;
     if(!items::IsSpecial(label)&&!pixels)return 0;
     auto m=ArtworkMeta(label);
     const unsigned char* source=ArtworkPixels(label);if(!source)return 0;
-    int& t=externalTextures[label];
+    // The minimap can populate the shared external cache before the scan HUD is shown.
+    const bool keepOriginal=forScanHud&&items::IsThrowable(label);
+    int& t=keepOriginal?scanThrowableTextures[label-ScanThrowableFirst]:externalTextures[label];
     bool valid=t!=0&&TextureLive(t);
-    if(!valid){t=0;externalWidths[label]=externalHeights[label]=0;}
+    if(!valid){t=0;if(!keepOriginal)externalWidths[label]=externalHeights[label]=0;}
     if(valid)return t;
     if(!uploadsLeft)return 0;
-    int tw=Limit(w,1,512),th=Limit(h,1,256);
+    const int tw=keepOriginal?m.sourceWidth:Limit(w,1,512),th=keepOriginal?m.sourceHeight:Limit(h,1,256);
     t=VCall<int(__thiscall*)(void*,bool)>(surface,34)(surface,true);
     --uploadsLeft;
     if(!t)return 0;
-    if(!raster_filter::Resize(source,m.sourceWidth,m.sourceHeight,resizedPixels,tw,th)){ReleaseTexture(t);return 0;}
-    if(!SkeetoNavUploadRgba(t,resizedPixels,tw,th)){ReleaseTexture(t);return 0;}
-    L4N_OBSERVE(++textureUploads);externalWidths[label]=tw;externalHeights[label]=th;
+    if(!keepOriginal&&!raster_filter::Resize(source,m.sourceWidth,m.sourceHeight,resizedPixels,tw,th)){ReleaseTexture(t);return 0;}
+    if(!SkeetoNavUploadRgba(t,keepOriginal?source:resizedPixels,tw,th)){ReleaseTexture(t);return 0;}
+    L4N_OBSERVE(++textureUploads);
+    if(!keepOriginal){externalWidths[label]=tw;externalHeights[label]=th;}
     return t;
 }
 static bool DrawExternalIcon(unsigned label,int x,int y,int w,int h){
@@ -856,7 +863,7 @@ static bool DrawExternalIcon(unsigned label,int x,int y,int w,int h){
     }
     if(!uploadsLeft)uploadsLeft=4;
     // First upload size is sticky; draw stretches. Scale edits must not reupload.
-    int texture=CachedExternalTexture(label,w,h);
+    int texture=CachedExternalTexture(label,w,h,true);
     if(!texture)return false;
     Color(255,255,255,255);
     VCall<void(__thiscall*)(void*,int)>(surface,29)(surface,texture);
@@ -865,7 +872,7 @@ static bool DrawExternalIcon(unsigned label,int x,int y,int w,int h){
 }
 bool MinimapIconSize(unsigned label,int mapSize,int& outW,int& outH){
     if(label==0||label>=IconCount||mapSize<1)return false;
-    const bool throwable=label==5||label==6||label==7;
+    const bool throwable=items::IsThrowable(label);
     int targetH=Limit(mapSize/(throwable?18:22),throwable?14:11,throwable?20:16),maxW=Limit(mapSize/7,32,52);
     int wide=0,tall=0;
     classic_hud::IconSize(label,1.f,1.f,wide,tall);
@@ -894,7 +901,7 @@ static bool DrawMinimapIcon(unsigned label,int x,int y,int w,int h,unsigned& upl
         if(!uploadBudget)return false;
         if(!items::IsSpecial(label)&&!pixels)return false;
         if(!uploadsLeft)uploadsLeft=1;
-        texture=CachedExternalTexture(label,w,h);
+        texture=CachedExternalTexture(label,w,h,false);
         --uploadBudget;
         if(!texture)return false;
     }
