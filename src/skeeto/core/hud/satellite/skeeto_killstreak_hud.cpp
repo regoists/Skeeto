@@ -1,4 +1,5 @@
 #include "hud/satellite/skeeto_killstreak_hud.h"
+#include "hud/satellite/skeeto_killstreak_skin.h"
 #include "hud/satellite/skeeto_killstreak_hud_externs.h"
 #include "settings/skeeto_settings_registry.h"
 #include "bus/skeeto_proxy_bridge.h"
@@ -10,11 +11,13 @@
 #include "shared/skeeto_ui_text.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include <Windows.h>
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstring>
 
 bool g_optKillStreakHud = false;
+static int g_killStreakHudStyle = killstreak_hud::kDefaultStyle;
 int g_killStreakWindowSec = 8;
 bool g_optKillStreakSound = false;
 char g_killStreakSound[128]{};
@@ -52,6 +55,12 @@ void CycleKillStreakWindow() {
 		g_killStreakWindowSec = kKillStreakWindows[(i + 1) % kKillStreakWindowCount];
 		return;
 	}
+}
+
+int KillStreakHudStyle() { return g_killStreakHudStyle; }
+
+void CycleKillStreakHudStyle() {
+	g_killStreakHudStyle = killstreak_hud::NextStyle(g_killStreakHudStyle);
 }
 
 void KillStreakHudResetPos() {
@@ -93,6 +102,24 @@ void KillStreakHudEnsureFonts() {
 	}
 }
 
+static void PaintStreakPlateText(int x, int y, int w, int h, killstreak_hud::Area area,
+	unsigned long font, int tall, int weight, SurfOwnedHudFont& fittedFont, COLORREF color, const wchar_t* text) {
+	const int left = w * area.left / 100, right = w * area.right / 100;
+	const int top = h * area.top / 100, bottom = h * area.bottom / 100;
+	const int maxWidth = right - left, maxHeight = bottom - top;
+	int textWidth = SurfTextWFont(font, text);
+	if (tall > maxHeight || textWidth > maxWidth) {
+		int fit = (std::min)(maxHeight, maxWidth * tall / (std::max)(1, textWidth));
+		const int flags = kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline;
+		fit = (std::max)(fit, kSurfOwnedFontMinPx);
+		font = SurfAcquireOwnedHudFont(fittedFont, fit, weight, flags);
+		if (!font) return;
+		textWidth = SurfTextWFont(font, text);
+		tall = fit;
+	}
+	SurfTextAt(font, x + (left + right - textWidth) / 2, y + (top + bottom - tall) / 2, color, text);
+}
+
 void KillStreakHudPaint() {
 	bool preview = HudMenuPage(kMenuPageKillStreakHud);
 	const bool peer = HudLayoutPeer(g_optKillStreakHud, kMenuPageKillStreakHud);
@@ -132,7 +159,30 @@ void KillStreakHudPaint() {
 	const int sc = g_killStreakHudScale;
 	const int panelW = HudScalePx(360, sc);
 	const int panelH = HudScalePx(76, sc);
+	wchar_t countText[24]{};
+	swprintf_s(countText, UiText(UiId::Text_3d63bccd, L"%d连杀"), preview ? 5 : g_killStreakCount);
 	int x = 0, y = 0;
+	const auto skin = killstreak_hud::Resolve(g_killStreakHudStyle);
+	if (skin) {
+		const int plateH = killstreak_hud::Height(skin, panelW);
+		HudFinalizePos(&g_killStreakHudAbs, &g_killStreakHudOffX, &g_killStreakHudOffY,
+			g_killStreakHudAlign, sw, sh, panelW, plateH, &x, &y);
+		if (killstreak_hud::Draw(skin, x, y, panelW, plateH, alpha)) {
+			const bool red = g_killStreakHudStyle == 1;
+			const auto& plate = *skin.plate;
+			static SurfOwnedHudFont titleFit, subtitleFit, countFit;
+			PaintStreakPlateText(x, y, panelW, plateH, plate.title, g_killStreakTitleFont,
+				g_killStreakHudFontTitleTall, 800, titleFit, red ? RGB(255, 238, 226) : RGB(224, 196, 255),
+				red ? L"KILL STREAK" : L"SPECIAL INFECTED");
+			if (red) {
+				PaintStreakPlateText(x, y, panelW, plateH, plate.subtitle, g_killStreakTitleFont,
+					g_killStreakHudFontTitleTall, 800, subtitleFit, RGB(232, 165, 153), L"SPECIAL INFECTED");
+			}
+			PaintStreakPlateText(x, y, panelW, plateH, plate.count, g_killStreakCountFont,
+				g_killStreakHudFontCountTall, 900, countFit, red ? RGB(255, 189, 165) : RGB(241, 214, 255), countText);
+			return;
+		}
+	}
 	HudFinalizePos(&g_killStreakHudAbs, &g_killStreakHudOffX, &g_killStreakHudOffY,
 		g_killStreakHudAlign, sw, sh, panelW, panelH, &x, &y);
 
@@ -170,8 +220,6 @@ void KillStreakHudPaint() {
 	SurfTextAt(g_killStreakTitleFont, x + HudScalePx(98, sc), y + HudScalePx(12, sc), RGB(255, 238, 226), L"KILL STREAK");
 	SurfTextAt(g_killStreakTitleFont, x + HudScalePx(98, sc), y + HudScalePx(40, sc), RGB(190, 100, 88), L"SPECIAL INFECTED");
 
-	wchar_t countText[24]{};
-	swprintf_s(countText, UiText(UiId::Text_3d63bccd, L"%d连杀"), preview ? 5 : g_killStreakCount);
 	const int countW = SurfTextWFont(g_killStreakCountFont, countText);
 	SurfTextAt(g_killStreakCountFont, x + panelW - HudScalePx(24, sc) - countW, y + HudScalePx(18, sc),
 		RGB(255, 82, 52), countText);
@@ -292,6 +340,7 @@ const char* KillStreakSoundDisplayName() {
 void KillStreakSettingsResetDefaults() {
 	g_optKillStreakHud = false;
 	g_killStreakWindowSec = 8;
+	g_killStreakHudStyle = killstreak_hud::kDefaultStyle;
 	g_optKillStreakSound = false;
 	g_killStreakSound[0] = 0;
 	KillStreakHudResetPos();
@@ -303,6 +352,7 @@ static void KillStreakSettingsSave(FILE* f) {
 	fprintf(f,
 		"killstreakhud=%d\n"
 		"killstreakhud_window=%d\n"
+		"killstreakhud_style=%d\n"
 		"killstreakhud_sound=%d\n"
 		"killstreakhud_sound_file=%s\n"
 		"killstreakhud_abs=%d\n"
@@ -311,6 +361,7 @@ static void KillStreakSettingsSave(FILE* f) {
 		"killstreakhud_offset_y=%d\n",
 		g_optKillStreakHud ? 1 : 0,
 		g_killStreakWindowSec,
+		g_killStreakHudStyle,
 		g_optKillStreakSound ? 1 : 0,
 		g_killStreakSound,
 		g_killStreakHudAbs ? 1 : 0,
@@ -330,6 +381,8 @@ static void KillStreakSettingsLoad(const char* key, const char* value) {
 		g_optKillStreakHud = v != 0;
 	else if (!_stricmp(key, "killstreakhud_window") && sscanf(value, "%d", &v) == 1)
 		g_killStreakWindowSec = v;
+	else if (!_stricmp(key, "killstreakhud_style") && sscanf(value, "%d", &v) == 1)
+		g_killStreakHudStyle = killstreak_hud::NormalizeStyle(v);
 	else if (!_stricmp(key, "killstreakhud_sound") && sscanf(value, "%d", &v) == 1)
 		g_optKillStreakSound = v != 0;
 	else if (!_stricmp(key, "killstreakhud_sound_file")) {

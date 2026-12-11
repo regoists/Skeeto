@@ -207,15 +207,16 @@ static_assert(_countof(kRouteProgressHudMenuItems) == 4 && _countof(kRouteProgre
 
 
 enum class KillStreakHudMenuAction : unsigned char {
-	Toggle, CycleWindow, ToggleSound, CycleSoundFile, AdjustScale, ResetPosition,
+	Toggle, CycleWindow, ToggleSound, CycleSoundFile, AdjustScale, ResetPosition, CycleStyle
 };
 struct KillStreakHudMenuItem { KillStreakHudMenuAction action; };
 static constexpr KillStreakHudMenuItem kKillStreakHudMenuItems[] = {
 	{KillStreakHudMenuAction::Toggle}, {KillStreakHudMenuAction::CycleWindow},
 	{KillStreakHudMenuAction::ToggleSound}, {KillStreakHudMenuAction::CycleSoundFile},
 	{KillStreakHudMenuAction::ResetPosition}, {KillStreakHudMenuAction::AdjustScale},
+	{KillStreakHudMenuAction::CycleStyle},
 };
-static_assert(_countof(kKillStreakHudMenuItems) == 6 && _countof(kKillStreakHudMenuItems) <= kMenuItemsPerPage,
+static_assert(_countof(kKillStreakHudMenuItems) == 7 && _countof(kKillStreakHudMenuItems) <= kMenuItemsPerPage,
 	"kill streak HUD settings must stay within one numbered page");
 
 

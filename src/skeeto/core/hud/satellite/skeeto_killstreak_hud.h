@@ -14,3 +14,5 @@ void KillStreakHudInvalidateFont();
 bool KillStreakSoundPick(bool advance);
 const char* KillStreakSoundDisplayName();
 void CycleKillStreakWindow();
+void CycleKillStreakHudStyle();
+int KillStreakHudStyle();

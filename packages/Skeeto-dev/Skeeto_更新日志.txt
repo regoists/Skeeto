@@ -13,6 +13,7 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 - 队友黑白、低血量和关键保护通知卡片新增贴图样式，可分别切回游戏内绘制。
 - 速度表、回合计时器和世界时钟新增可选贴图样式，默认仍使用游戏内绘制，保留已保存的样式选择；各功能总开关保持原有设置。
 - 网络参数、内存显示和击杀统计新增可选贴图样式，默认仍使用游戏内绘制，保留已保存的选择。
+- 特感连杀 HUD 新增两种整体贴图样式：赤红爪痕（样式 1，默认）和紫色断层（样式 2）。可切回原版绘制，缺少贴图时自动回退。
 修改：
 - 战役危险目标描边按实体索引管理，移除 Witch、Tank、可击打物件及警报车原有的固定记录数量限制。
 - CF 生化／挑战反馈将总开关与模式选择分开；切换模式会结束预览，调整布局不再自动触发预览。
@@ -25,6 +26,7 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 	预设素材包：
 新增：
 - 新增仪表、队友通知卡片和两种互动进度条贴图。需安装对应的新素材包，缺少素材时使用游戏内绘制。
+- 新增赤红爪痕和紫色断层两款特感连杀 HUD 贴图。
 	Skeeto Core:
 Added:
 - Hit Feedback JSON rules add optional melee_streak_2 to melee_streak_10 and melee_streak_default. Common infected and special infected are counted for melee kill streaks separately, and melee headshots also count; non-killing hits do not interrupt, and non-melee kills or timeout will reset. Old JSON requires no migration, retaining the original display priority and independent voice sources.
@@ -33,6 +35,7 @@ Added:
 - Teammate black-and-white, low health and critical protection notification cards add texture styles, and can be switched back to in-game drawing separately.
 - Speedometer, round timer and world clock add optional texture styles, default still uses in-game drawing, retaining saved style selections; the master switches of each feature keep their original settings.
 - Network parameters, memory display and kill stats add optional texture styles, default still uses in-game drawing, retaining saved selections.
+- Added two full texture styles for the Special Infected Streak HUD: Red Claw (Style 1, default) and Violet Rift (Style 2). The original drawing remains selectable and is used when the texture is missing.
 Changed:
 - Campaign dangerous target outlines are managed by entity index, removing the original fixed record count limits for Witch, Tank, hittable objects and alarm cars.
 - CF Bio/Challenge feedback separates the master switch from mode selection; switching modes ends the preview, and adjusting the layout no longer automatically triggers the preview.
@@ -45,6 +48,7 @@ Fixed:
 	Preset Asset Pack:
 Added:
 - Added gauge, teammate notification card and two interaction progress bar textures. The corresponding new asset pack must be installed; in-game drawing is used when assets are missing.
+- Added the Red Claw and Violet Rift Special Infected Streak HUD textures.
 
 ## 2.2.26（2026-12-09）
 	Skeeto核心：

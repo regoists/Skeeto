@@ -106,6 +106,9 @@ bool KillStreakHudMenuKey(int digit) {
 		}
 		if (g_optKillStreakSound) PlayHitSound(g_killStreakSound);
 		break;
+	case KillStreakHudMenuAction::CycleStyle:
+		CycleKillStreakHudStyle();
+		break;
 	case KillStreakHudMenuAction::ResetPosition:
 		KillStreakHudResetPos();
 		Log("menu: kill streak hud pos reset");

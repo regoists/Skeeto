@@ -4440,3 +4440,5 @@ SKEETO_UI(WorldNoticeStyleClassic, L"Original Drawing")
 SKEETO_UI(InteractionTexture1, L"Texture Style 1")
 SKEETO_UI(InteractionTexture2, L"Texture Style 2")
 SKEETO_UI(InteractionBarStyle, L"Progress Bar Style")
+
+SKEETO_UI(KillStreakHudStyleRow, L"[7] Display Style [%s]")

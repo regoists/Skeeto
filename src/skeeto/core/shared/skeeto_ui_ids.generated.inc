@@ -3309,3 +3309,4 @@
     InteractionTexture1,
     InteractionTexture2,
     InteractionBarStyle,
+    KillStreakHudStyleRow,

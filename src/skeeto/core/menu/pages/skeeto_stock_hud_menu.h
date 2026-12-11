@@ -1,6 +1,7 @@
 #pragma once
 #include "menu/pages/skeeto_interact_scan_menu.h"
 #include "hud/satellite/skeeto_stock_hud.h"
+#include "hud/satellite/skeeto_killstreak_hud.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 
@@ -164,6 +165,14 @@ for (int i = 0; i < SinglePageMenuItemCount(kKillStreakHudMenuItems); ++i) {
 		swprintf_s(buf, 192, UiText(UiId::Text_0b10195e, L"[5] 整体 【%d%%】  `-`/`=`"), g_killStreakHudScale);
 		rowColor = cAdjust;
 		break;
+	case KillStreakHudMenuAction::CycleStyle: {
+		const int style = KillStreakHudStyle();
+		const wchar_t* name = style == 1 ? UiText(UiId::InteractionTexture1, L"贴图样式 1")
+			: style == 2 ? UiText(UiId::InteractionTexture2, L"贴图样式 2")
+			: UiText(UiId::WorldNoticeStyleClassic, L"原版绘制");
+		swprintf_s(buf, 192, UiText(UiId::KillStreakHudStyleRow, L"[7] 显示样式 【%s】"), name);
+		break;
+	}
 	case KillStreakHudMenuAction::ResetPosition:
 		wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_95cf7b20, L"[6] 复位位置（上中）"), _TRUNCATE);
 		break;
