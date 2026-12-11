@@ -35,6 +35,7 @@ static int (*g_precache)(const char*)=FakePrecache;
 static DWORD fixtureNow=1000,g_lastHitFeedbackAt=0,g_siStreakLastKillAt=0,g_ciStreakLastKillAt=0,g_suppressCommonHitUntil=0;
 #define GetTickCount() fixtureNow
 static int g_siStreak=0,g_ciStreak=0,g_feedbackStreakWindowSec=3,g_feedbackLogLeft=0;
+static int g_ciMeleeStreak=0,g_siMeleeStreak=0;static DWORD g_ciMeleeLastKillAt=0,g_siMeleeLastKillAt=0;
 static void* g_engine=(void*)1;
 static bool g_haveImpactPos=false;
 static float g_lastImpactPos[3]{};
@@ -74,10 +75,11 @@ static int applied=0,splats=0;
 static DlcFx last{};
 static void BloodSplatNoteHit(){++splats;}
 static void ApplyDlcFx(const DlcFx* fx,bool,float,float,float,DWORD=kOverlayClearMs,bool=false){++applied;last=*fx;}
-struct FeedbackVoiceStreak { char source[48]{}; int count=0; DWORD lastKillAt=0; };
+struct FeedbackVoiceStreak { char source[48]{}; int count=0; DWORD lastKillAt=0; int meleeCount=0; DWORD meleeLastKillAt=0; };
 static FeedbackVoiceStreak g_ciVoiceStreak,g_siVoiceStreak;
 static void FeedbackAdvanceStreak(const DlcStyle*,int*,DWORD*);
-static bool FeedbackResolveKill(const char*,const char*,bool,bool,int,FeedbackVoiceStreak*,bool,DlcFx*);
+static void FeedbackAdvanceMeleeStreak(const DlcStyle*,int*,DWORD*);
+static bool FeedbackResolveKill(const char*,const char*,bool,bool,int,int,FeedbackVoiceStreak*,bool,DlcFx*);
 static void CfXhairNoteHit(){}
 static bool CfFeedbackWanted(){return false;}
 static bool CkptZombieKillsReady(){return false;}
@@ -176,7 +178,7 @@ int main(int argc,char** argv){
    if(test>=11)events+="\"kill\":{\"sound\":\"base_sound\",\"priority\":1},";
    events+=std::string("\"")+event+"\":{\"sounds\":[\"pool_a\",\"pool_b\"],\"priority\":30}";
    Load(channel,events.c_str());DlcFx fx{};
-   bool resolved=DlcResolve(channel,test==9?"hit":"kill",test==11,test==12,test==13?1:test==14?8:0,&fx);
+   bool resolved=DlcResolve(channel,test==9?"hit":"kill",test==11,test==12,test==13?1:test==14?8:0,0,&fx);
    ok &= Check(resolved && !fx.sound[0] && fx.soundExtraCount==2 && fx.priority==30,"real parser/resolver must retain pool-only events in CI/SI/FF");
    char sound[96]{};ok &= Check(DlcPickSound(&fx,sound,sizeof(sound)) && (!strcmp(sound,"pool_a") || !strcmp(sound,"pool_b")),"pool-only events must yield their own sound");
   }
@@ -184,12 +186,12 @@ int main(int argc,char** argv){
   Load("ci","\"streak\":{\"enabled\":true,\"wrap\":2},\"kill\":{\"sound\":\"base\",\"priority\":1},\"streak_1\":{\"sound\":\"one\",\"priority\":20},\"streak_default\":{\"sound\":\"overflow\",\"priority\":10},\"headshot\":{\"sound\":\"hs\",\"priority\":30},\"melee\":{\"sound\":\"knife\",\"priority\":20}");
   DlcFx fx{};
   if(test==15){
-   DlcResolve("ci","kill",false,false,1,&fx);ok &= Check(!strcmp(fx.sound,"one"),"exact streak slot retained");
-   DlcResolve("ci","kill",false,false,2,&fx);ok &= Check(!strcmp(fx.sound,"overflow"),"same-pack streak default retained");
-   DlcResolve("ci","kill",false,false,3,&fx);ok &= Check(!strcmp(fx.sound,"one"),"streak wrap retained");
+   DlcResolve("ci","kill",false,false,1,0,&fx);ok &= Check(!strcmp(fx.sound,"one"),"exact streak slot retained");
+   DlcResolve("ci","kill",false,false,2,0,&fx);ok &= Check(!strcmp(fx.sound,"overflow"),"same-pack streak default retained");
+   DlcResolve("ci","kill",false,false,3,0,&fx);ok &= Check(!strcmp(fx.sound,"one"),"streak wrap retained");
   }else {
-   DlcResolve("ci","kill",true,false,1,&fx);ok &= Check(!strcmp(fx.sound,"hs"),"higher-priority headshot overrides streak");
-   DlcResolve("ci","kill",false,true,1,&fx);ok &= Check(!strcmp(fx.sound,"one"),"equal-priority melee must not override streak");
+   DlcResolve("ci","kill",true,false,1,0,&fx);ok &= Check(!strcmp(fx.sound,"hs"),"higher-priority headshot overrides streak");
+   DlcResolve("ci","kill",false,true,1,1,&fx);ok &= Check(!strcmp(fx.sound,"one"),"equal-priority melee must not override streak");
   }
  }else if(test==17){
   Load("fx","\"skeet\":{\"particle\":\"\",\"sound\":\"\"}");DlcFx fx{};
@@ -255,13 +257,13 @@ int main(int argc,char** argv){
  }else if(test==28){
   Load("ci","\"kill\":{\"sound\":\"base\",\"priority\":10},\"grenade\":{\"sound\":\"same\",\"priority\":10}");
   DlcFx fx{};
-  ok &= Check(DlcResolve("ci","grenade",false,false,0,&fx) && !strcmp(fx.sound,"base"),"ties preserve the ordinary effect");
+  ok &= Check(DlcResolve("ci","grenade",false,false,0,0,&fx) && !strcmp(fx.sound,"base"),"ties preserve the ordinary effect");
   Load("ci","\"kill\":{\"sound\":\"base\",\"priority\":10},\"grenade\":{}");
-  ok &= Check(DlcResolve("ci","grenade",false,false,0,&fx) && !strcmp(fx.sound,"base"),"empty grenade preserves the ordinary effect");
+  ok &= Check(DlcResolve("ci","grenade",false,false,0,0,&fx) && !strcmp(fx.sound,"base"),"empty grenade preserves the ordinary effect");
   Load("ci","\"kill\":{\"sound\":\"base\",\"priority\":10}");
-  ok &= Check(DlcResolve("ci","grenade",false,false,0,&fx) && !strcmp(fx.sound,"base"),"old styles preserve the ordinary effect");
+  ok &= Check(DlcResolve("ci","grenade",false,false,0,0,&fx) && !strcmp(fx.sound,"base"),"old styles preserve the ordinary effect");
   Load("ci","\"streak\":{\"enabled\":true},\"streak_1\":{\"sound\":\"one\",\"priority\":10},\"grenade\":{\"sounds\":[\"blast_a\",\"blast_b\"],\"priority\":120}");
-  ok &= Check(DlcResolve("ci","grenade",false,false,1,&fx) && fx.soundExtraCount==2 && fx.priority==120,
+  ok &= Check(DlcResolve("ci","grenade",false,false,1,0,&fx) && fx.soundExtraCount==2 && fx.priority==120,
    "grenade can override a streak and use an audio pool");
   ok &= Check(DlcFindStyle("ci")->namedCount==0,"grenade uses no named-event slot");
  }else if(test==29){
@@ -278,7 +280,7 @@ int main(int argc,char** argv){
   json+="]}";
   Load("ci",json.c_str());
   DlcFx fx{};
-  ok &= Check(DlcResolve("ci","kill",false,false,0,&fx) && fx.OverlayFrameCount()==90,
+  ok &= Check(DlcResolve("ci","kill",false,false,0,0,&fx) && fx.OverlayFrameCount()==90,
     "the parser keeps the first 90 overlay paths");
   ok &= Check(StartFeedbackOverlay(&fx,200,1000) && lastCommand=="r_screenoverlay frame_1"
     && g_overlaySequenceStepMs==55 && g_overlayClearAt==5950,"sequence takes precedence and fits five seconds");
@@ -291,11 +293,11 @@ int main(int argc,char** argv){
  }else if(test==31){
   Load("ci",R"("hit":{"sound":"body"},"hit_head":{"sound":"head_hit"},"headshot":{"sound":"head_kill"},"streak":{"enabled":true},"streak_1":{"sound":"streak"})");
   DlcFx fx{};
-  ok &= Check(DlcResolve("ci","hit_head",false,false,1,&fx) && !strcmp(fx.sound,"head_hit"),"head hit resolves separately");
+  ok &= Check(DlcResolve("ci","hit_head",false,false,1,0,&fx) && !strcmp(fx.sound,"head_hit"),"head hit resolves separately");
   HitFeedbackCi("hit_head",true,false,false,0,0,0);
   ok &= Check(applied==1 && g_ciStreak==0 && !strcmp(last.sound,"head_hit"),"CI head hit does not advance the streak");
   Load("ci",R"("hit":{"sound":"body"},"hit_head":{})");
-  ok &= Check(DlcResolve("ci","hit_head",false,false,0,&fx) && !strcmp(fx.sound,"body"),"empty head media uses hit");
+  ok &= Check(DlcResolve("ci","hit_head",false,false,0,0,&fx) && !strcmp(fx.sound,"body"),"empty head media uses hit");
   Load("ff",R"("hit":{"sound":"ff_hit"},"hit_head":{"sound":"ignored"})");
   ok &= Check(!DlcFindStyle("ff")->hitHead.used && DlcFindStyle("ff")->namedCount==0,"hit_head reserved outside CI/SI");
  }else if(test==32){
@@ -477,6 +479,45 @@ int main(int argc,char** argv){
   FeedbackPickerChoiceLabel(3,label,_countof(label));
   ok &= Check(!wcscmp(label,L"fixture") && !strcmp(DlcGetSoundSelected("si"),"si_voice"),
               "re-enabling SI reveals the saved voice without a rewrite");
+ }else if(test==44){
+  // Visual: the first knife keeps the knife badge and later knives use melee-streak
+  // badges. Those follow the dedicated consecutive-knife count, not the shared
+  // kill streak, so a gun kill resets them back to the first knife.
+  Load("ci","\"streak\":{\"enabled\":true,\"wrap\":0},\"kill\":{\"overlay\":\"kill_base\",\"priority\":10},"
+   "\"streak_1\":{\"overlay\":\"s1\",\"priority\":10},\"streak_2\":{\"overlay\":\"s2\",\"priority\":10},\"streak_3\":{\"overlay\":\"s3\",\"priority\":10},"
+   "\"melee\":{\"overlay\":\"knife\",\"sound\":\"knife_s\",\"priority\":110},\"melee_streak_2\":{\"overlay\":\"ms2\",\"priority\":110},\"melee_streak_3\":{\"overlay\":\"ms3\",\"priority\":110}");
+  DlcFx fx{};
+  DlcResolve("ci","kill",false,true,1,1,&fx);ok &= Check(!strcmp(fx.overlay,"knife"),"first melee kill keeps the knife badge");
+  DlcResolve("ci","kill",false,true,2,2,&fx);ok &= Check(!strcmp(fx.overlay,"ms2"),"second melee kill uses the melee-streak badge");
+  DlcResolve("ci","kill",false,true,3,3,&fx);ok &= Check(!strcmp(fx.overlay,"ms3"),"third melee kill uses its melee-streak badge");
+  DlcResolve("ci","kill",false,true,2,1,&fx);ok &= Check(!strcmp(fx.overlay,"knife"),"gun kill then one knife keeps the knife badge");
+  DlcResolve("ci","kill",false,false,2,0,&fx);ok &= Check(!strcmp(fx.overlay,"s2"),"non-melee kills keep the ordinary streak badge");
+  ok &= Check(DlcFindStyle("ci")->namedCount==0,"melee-streak keys are reserved, not named events");
+  // A pack that only defines melee slots (no ordinary streak_N) still reaches a double kill.
+  Load("ci","\"melee\":{\"overlay\":\"knife\",\"sound\":\"knife_s\",\"priority\":110},\"melee_streak_2\":{\"overlay\":\"ms2\",\"sound\":\"ms2_s\",\"priority\":110}");
+  DlcResolve("ci","kill",false,true,2,2,&fx);ok &= Check(!strcmp(fx.overlay,"ms2"),"melee-only pack reaches the double-kill badge");
+  // Missing concrete slot falls back to melee default, then the knife badge.
+  Load("ci","\"streak\":{\"enabled\":true},\"melee\":{\"overlay\":\"knife\",\"sound\":\"knife_s\",\"priority\":110},\"melee_streak_default\":{\"overlay\":\"msdef\",\"sound\":\"msdef_s\",\"priority\":110}");
+  DlcResolve("ci","kill",false,true,2,2,&fx);ok &= Check(!strcmp(fx.overlay,"msdef"),"missing melee-streak slot falls back to its default");
+  Load("ci","\"streak\":{\"enabled\":true},\"melee\":{\"overlay\":\"knife\",\"sound\":\"knife_s\",\"priority\":110}");
+  DlcResolve("ci","kill",false,true,2,2,&fx);ok &= Check(!strcmp(fx.overlay,"knife"),"no melee-streak slots fall back to the knife badge");
+  // Sound-only voice selection: a visual-only slot must not stop the chain; keep
+  // walking to the default voice, then the original knife sound.
+  Load("ci","\"melee\":{\"overlay\":\"knife\",\"sound\":\"knife_s\",\"priority\":110},"
+   "\"melee_streak_2\":{\"overlay\":\"ms2\",\"priority\":110},"
+   "\"melee_streak_default\":{\"overlay\":\"msdef\",\"sound\":\"msdef_s\",\"priority\":110}");
+  DlcResolveForStyle(DlcFindStyle("ci"),"kill",false,true,2,2,&fx,true);ok &= Check(!strcmp(fx.sound,"msdef_s"),"visual-only slot falls through to the default voice");
+  Load("ci","\"melee\":{\"overlay\":\"knife\",\"sound\":\"knife_s\",\"priority\":110},\"melee_streak_2\":{\"overlay\":\"ms2\",\"priority\":110}");
+  DlcResolveForStyle(DlcFindStyle("ci"),"kill",false,true,2,2,&fx,true);ok &= Check(!strcmp(fx.sound,"knife_s"),"no default voice falls through to the knife sound");
+  // Real event flow through HitFeedbackCi: a non-killing hit must not break the
+  // knife streak, so the next knife kill still reaches the double-kill badge.
+  Load("ci","\"hit\":{\"overlay\":\"body\",\"sound\":\"body_s\",\"priority\":9},"
+   "\"melee\":{\"overlay\":\"knife\",\"sound\":\"knife_s\",\"priority\":110},"
+   "\"melee_streak_2\":{\"overlay\":\"ms2\",\"sound\":\"ms2_s\",\"priority\":110}");
+  ClearSink();
+  HitFeedbackCi("kill",false,true,false,0,0,0);ok &= Check(!strcmp(last.overlay,"knife"),"event flow: first knife kill uses the knife badge");
+  HitFeedbackCi("hit",false,false,false,0,0,0);ok &= Check(!strcmp(last.overlay,"body"),"event flow: a non-killing hit resolves without resetting the knife streak");
+  HitFeedbackCi("kill",false,true,false,0,0,0);ok &= Check(!strcmp(last.overlay,"ms2"),"event flow: the next knife kill after a hit still reaches the double-kill badge");
  }else return 2;
  return ok?0:1;
 }
@@ -490,12 +531,12 @@ def main(source_path=None):
     parser = style[style.index('static const char* SkipWs('):style.index('static bool LooksLikeStyleJsonName(')]
     style_functions = '\n'.join(block(style, p) for p in [
         r'^unsigned DlcCatalogGeneration\(', r'^static void AddStyleFromJson\(const char\* json\) \{', r'^const DlcStyle\* DlcFindStyle\(',
-        r'^void DlcSetSelected\(', r'^const char\* DlcGetSelected\(', r'^static void Consider\(',
+        r'^void DlcSetSelected\(', r'^const char\* DlcGetSelected\(', r'^static void Consider\(', r'^static bool FxMediaPresent\(',
         r'^void DlcSetSoundSelected\(', r'^const char\* DlcGetSoundSelected\(', r'^bool DlcResolveForStyle\(', r'^bool DlcResolve\(', r'^const DlcFx\* DlcFindNamedFx\(', r'^bool DlcResolveNamed\(', r'^bool DlcResolveKillVoiceNamed\(', r'^const char\* DlcPickSound\(',
     ])
     runtime = '\n'.join(block(proxy, r'^(?:static )?(?:void|bool|int) '+name+r'\([^;]*?\) \{') for name in [
         'StartFeedbackOverlay', 'PumpFeedbackOverlaySequence', 'CiChannelOn', 'SiChannelOn', 'AssembleSiFx', 'HitFeedbackCi', 'HitFeedbackFf',
-        'FeedbackStreakMax', 'FeedbackAdvanceStreak', 'FeedbackResolveKill', 'PickFeedbackPreviewMedia', 'HitFeedbackPreviewFx', 'HeadHitMediaEnabled', 'MatchSiHeadImpact', 'HitFeedbackSiHit', 'FeedbackSiKill', 'HitFeedbackOnKill',
+        'FeedbackStreakMax', 'FeedbackAdvanceStreak', 'FeedbackMeleeStreakMax', 'FeedbackAdvanceMeleeStreak', 'FeedbackResolveKill', 'PickFeedbackPreviewMedia', 'HitFeedbackPreviewFx', 'HeadHitMediaEnabled', 'MatchSiHeadImpact', 'HitFeedbackSiHit', 'FeedbackSiKill', 'HitFeedbackOnKill',
     ])
     precache = (core / 'clientux/system/skeeto_catalog_precache.cpp').read_text(encoding='utf-8-sig')
     for function in ('PtWarmEnqueue', 'PtWarmEnqueueFx', 'PtWarmEnqueueCombatStyle',
@@ -520,7 +561,7 @@ static_assert(std::is_same_v<decltype(&HitFeedbackSiHit),
         exe = work / 'fixture.exe'
         compile_cpp([cpp], exe, flags=('/MT', *CPP17, '/W3', '/WX'), includes=[core])
         failed = []
-        for case in range(44):
+        for case in range(45):
             result = run_fixture(exe, case, timeout=10)
             print(f'case {case}: {"PASS" if result.returncode == 0 else "FAIL"}', flush=True)
             if result.returncode:

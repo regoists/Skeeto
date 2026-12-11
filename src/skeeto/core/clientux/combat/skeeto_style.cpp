@@ -305,7 +305,7 @@ static bool IsReservedStyleKey(const char* key) {
 		|| !_stricmp(key, "sort") || !_stricmp(key, "streak") || !_stricmp(key, "note")
 		|| !_stricmp(key, "hit") || !_stricmp(key, "hit_head") || !_stricmp(key, "kill") || !_stricmp(key, "headshot")
 		|| !_stricmp(key, "melee") || !_stricmp(key, "grenade") || !_stricmp(key, "streak_default")
-		|| !_strnicmp(key, "streak_", 7);
+		|| !_strnicmp(key, "streak_", 7) || !_strnicmp(key, "melee_streak", 12);
 }
 
 static bool ParseStyleJson(const char* json, DlcStyle* st) {
@@ -393,6 +393,27 @@ static bool ParseStyleJson(const char* json, DlcStyle* st) {
 		if (fx.used) {
 			st->streak[11] = fx;
 			st->streakSlot[11] = true;
+		}
+	}
+
+	// Dedicated melee multi-kill badges. The first melee kill keeps the ordinary
+	// melee (knife) badge, so slots start at 2; [11] is the default overflow.
+	for (int i = 2; i <= 10; ++i) {
+		char mkey[24];
+		snprintf(mkey, sizeof(mkey), "melee_streak_%d", i);
+		DlcFx fx{};
+		grabEvent(mkey, &fx);
+		if (fx.used) {
+			st->meleeStreak[i] = fx;
+			st->meleeStreakSlot[i] = true;
+		}
+	}
+	{
+		DlcFx fx{};
+		grabEvent("melee_streak_default", &fx);
+		if (fx.used) {
+			st->meleeStreak[11] = fx;
+			st->meleeStreakSlot[11] = true;
 		}
 	}
 
@@ -786,8 +807,18 @@ static void Consider(DlcFx* best, const DlcFx* cand, bool soundOnly = false) {
 		*best = *cand;
 }
 
+// Whether an effect carries the media requested for this resolution (audio for
+// sound-only voice selection, otherwise any visual/audio). Used to walk a
+// fallback chain instead of stopping at a slot that has no usable media.
+static bool FxMediaPresent(const DlcFx& fx, bool soundOnly) {
+	if (soundOnly)
+		return fx.sound[0] || fx.soundExtraCount > 0;
+	return fx.overlay[0] || fx.overlaySequence || fx.particle[0]
+		|| fx.particleExtraCount > 0 || fx.sound[0] || fx.soundExtraCount > 0;
+}
+
 bool DlcResolveForStyle(const DlcStyle* st, const char* kindHint, bool headshot, bool melee,
-	int streakCount, DlcFx* out, bool soundOnly) {
+	int streakCount, int meleeStreakCount, DlcFx* out, bool soundOnly) {
 	*out = {};
 	if (!st) return false;
 
@@ -804,12 +835,13 @@ bool DlcResolveForStyle(const DlcStyle* st, const char* kindHint, bool headshot,
 
 	// Kill path: shared streak is the base (gun/HS/melee all inherit one counter).
 	// melee/headshot only override when their priority is STRICTLY higher (CF knifed/HS).
+	int n = streakCount;
+	if (st->streakEnabled && st->streakWrap > 0) {
+		if (n <= 0) n = 1;
+		while (n > st->streakWrap) n -= st->streakWrap;
+	}
+
 	if (st->streakEnabled) {
-		int n = streakCount;
-		if (st->streakWrap > 0) {
-			if (n <= 0) n = 1;
-			while (n > st->streakWrap) n -= st->streakWrap;
-		}
 		if (n >= 1 && n <= 10 && st->streakSlot[n])
 			Consider(&best, &st->streak[n], soundOnly);
 		else if (st->streakSlot[11])
@@ -820,8 +852,29 @@ bool DlcResolveForStyle(const DlcStyle* st, const char* kindHint, bool headshot,
 		Consider(&best, &st->kill, soundOnly);
 	}
 
-	if (melee)
-		Consider(&best, &st->melee, soundOnly);
+	if (melee) {
+		// Melee-streak badges follow the consecutive knife-kill count, not the
+		// shared kill streak. Walk the badge-for-count, melee default, then knife
+		// badge chain, taking the first entry with the requested media.
+		int mn = meleeStreakCount;
+		if (st->streakWrap > 0) {
+			if (mn <= 0) mn = 1;
+			while (mn > st->streakWrap) mn -= st->streakWrap;
+		}
+		const DlcFx* picks[3]{};
+		int pc = 0;
+		if (mn >= 2 && mn <= 10 && st->meleeStreakSlot[mn])
+			picks[pc++] = &st->meleeStreak[mn];
+		if (mn >= 2 && st->meleeStreakSlot[11])
+			picks[pc++] = &st->meleeStreak[11];
+		picks[pc++] = &st->melee;
+		for (int i = 0; i < pc; ++i) {
+			if (FxMediaPresent(*picks[i], soundOnly)) {
+				Consider(&best, picks[i], soundOnly);
+				break;
+			}
+		}
+	}
 	if (headshot)
 		Consider(&best, &st->headshot, soundOnly);
 	if (kindHint && !_stricmp(kindHint, "grenade"))
@@ -833,9 +886,9 @@ bool DlcResolveForStyle(const DlcStyle* st, const char* kindHint, bool headshot,
 }
 
 bool DlcResolve(const char* channel, const char* kindHint, bool headshot, bool melee,
-	int streakCount, DlcFx* out) {
+	int streakCount, int meleeStreakCount, DlcFx* out) {
 	return DlcResolveForStyle(DlcFindStyle(DlcGetSelected(channel)), kindHint,
-		headshot, melee, streakCount, out, false);
+		headshot, melee, streakCount, meleeStreakCount, out, false);
 }
 
 const DlcFx* DlcFindNamedFx(const DlcStyle* st, const char* eventKey) {

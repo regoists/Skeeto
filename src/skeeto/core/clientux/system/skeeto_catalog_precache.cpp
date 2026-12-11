@@ -82,8 +82,8 @@ static void PtWarmBuildSelected() {
 			// Friendly fire resolves only these two events, with no head/melee
 			// or streak count. Let the same resolver pick the configured media.
 			DlcFx fx{};
-			if (DlcResolve("ff", "hit", false, false, 0, &fx)) PtWarmEnqueueFx(&fx);
-			if (DlcResolve("ff", "kill", false, false, 0, &fx)) PtWarmEnqueueFx(&fx);
+			if (DlcResolve("ff", "hit", false, false, 0, 0, &fx)) PtWarmEnqueueFx(&fx);
+			if (DlcResolve("ff", "kill", false, false, 0, 0, &fx)) PtWarmEnqueueFx(&fx);
 		}
 	}
 
