@@ -20,8 +20,8 @@ struct ElimHudMenuItem { ElimHudMenuAction action; };
 inline constexpr ElimHudMenuItem kElimHudMenuItems[] = {
 	{ElimHudMenuAction::Toggle}, {ElimHudMenuAction::CycleMode}, {ElimHudMenuAction::AdjustScale},
 	{ElimHudMenuAction::CycleLang}, {ElimHudMenuAction::CyclePreset}, {ElimHudMenuAction::OpenLineSettings},
-	{ElimHudMenuAction::ResetCounts}, {ElimHudMenuAction::CycleNumStyle}, {ElimHudMenuAction::CycleTankMode},
-	{ElimHudMenuAction::ToggleTexture},
+	{ElimHudMenuAction::ResetCounts}, {ElimHudMenuAction::CycleNumStyle}, {ElimHudMenuAction::ToggleTexture},
+	{ElimHudMenuAction::CycleTankMode},
 };
 
 enum class InstrumentHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition, ToggleTexture };
@@ -48,8 +48,8 @@ bool ElimHudMenuAdjust(int dir);
 bool SpeedHudMenuAdjust(int dir);
 bool RoundTimerHudMenuAdjust(int dir);
 
-template <class Line, class Rule, class Footer>
-void ElimHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF cText,
+template <class Line, class Rule, class Footer, class PageNav>
+void ElimHudMenuPaint(Line line, Rule rule, Footer footer, PageNav pageNav, COLORREF cTitle, COLORREF cText,
 	COLORREF cHint, COLORREF cMuted, COLORREF cHudOff, COLORREF cAdjust) {
 	if (g_menuPage != kMenuPageElimHud) return;
 	wchar_t buf[192]{};
@@ -127,6 +127,7 @@ void ElimHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLO
 			break;
 		}
 	}
+	pageNav(ElimHudMenuPageCount());
 	footer();
 }
 

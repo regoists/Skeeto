@@ -1,5 +1,5 @@
-Skeeto 2.2.26
-released=2026-12-09
-semver=2.2.26
+Skeeto 2.2.27
+released=2026-12-11
+semver=2.2.27
 module=steam-bootstrap-transactional-update
-note=supply recognition, local 31-slot option, Director HUD, CS2 Kill Feed, World HUD textures
+note=HUD textures and scoring, melee streaks, server status prefetch, third-person aim fixes

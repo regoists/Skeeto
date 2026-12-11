@@ -480,7 +480,7 @@ void MenuPaintEngine() {
 			MenuShellStylePaint(line, rule, footerNav, cTitle, cText, cHint, cSection, cAdjust, onoff, col);
 			break;
 		case kMenuPageElimHud:
-			ElimHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
+			ElimHudMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
 			break;
 		case kMenuPageElimLines:
 			ElimHudLinesMenuPaint(line, rule, footerNav, cTitle, cHint);
