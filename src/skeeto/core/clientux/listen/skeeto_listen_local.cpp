@@ -10,6 +10,7 @@
 #include "bus/skeeto_proxy_bridge.h"
 #include <Windows.h>
 #include <atomic>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <cstdint>
@@ -23,17 +24,12 @@ static HMODULE g_localMeleeServerMod = nullptr;
 static uint8_t* g_localMeleeSwingFn = nullptr;
 static uint8_t* g_localMeleeSwingTramp = nullptr;
 static uint8_t g_localMeleeSwingOrig[8]{};
-static void* g_localMeleeGetInfo = nullptr; // CTerrorMeleeWeapon::GetMeleeWeaponInfo
 static constexpr int kLocalMeleeSwingPatchBytes = 7; // 55 8B EC 53 56 8B F1
-// Verified on this retail x86 server.dll (SHA-256 a93ec916...): StartMeleeSwing
-// writes NextPrimary at +0x13f0 from sequence duration;
-// MeleeWeaponInfo::refire_delay is parsed to +4.
+// Retail x86: the StartMeleeSwing resolver verifies the NextPrimary write.
 static constexpr int kServerMeleeNextPrimary = 0x13F0;
-static constexpr int kServerAnimPlaybackRate = 0x454;
 // CBaseAnimating::m_flModelScale on server; SendProp imm next to playback rate 0x454.
 static constexpr int kServerModelScale = 0x450;
 static constexpr int kServerViewOffset = 0x80; // m_vecViewOffset[0] SendProp imm
-static constexpr int kMeleeInfoRefireDelay = 4;
 static std::atomic_bool g_localNoFallMapEdge{false};
 static std::atomic_bool g_localNoFallHookActive{false};
 static bool g_localNoFallWanted = false;
@@ -1528,19 +1524,20 @@ static float LocalMeleeServerCurTime() {
 		if (t == t && t > 0.f && t < 1.0e8f)
 			return t;
 	}
-	return EngClientCurTime();
+	return 0.f;
 }
 
-static float LocalMeleeStockRefire(const char* stem) {
+static float LocalMeleeStockPrimaryLimit(const char* stem) {
 	if (!stem || !stem[0]) return -1.f;
 	struct Row { const char* name; float delay; };
-	static const Row kRows[] = {
-		{"baseball_bat", 0.75f}, {"cricket_bat", 0.80f}, {"crowbar", 0.80f},
-		{"electric_guitar", 1.00f}, {"fireaxe", 1.00f}, {"frying_pan", 0.75f},
-		{"golfclub", 0.75f}, {"katana", 0.80f}, {"knife", 0.80f},
-		{"machete", 0.80f}, {"pitchfork", 0.88f}, {"shovel", 1.00f},
-		{"tonfa", 0.75f}, {"riotshield", 0.80f},
-		{"guitar", 1.00f}, {"pan", 0.75f}, {"bat", 0.75f},
+	// Retail update/pak01: longest stock sequence used by each script's
+	// primary attacks (frames - 1) / fps. An upper bound preserves the stock
+	// variants without assuming a replacement model has the same sequence IDs.
+	static constexpr Row kRows[] = {
+		{"baseball_bat", 0.857143f}, {"cricket_bat", 0.857143f}, {"crowbar", 0.966667f},
+		{"electric_guitar", 0.925f}, {"fireaxe", 0.925f}, {"frying_pan", 1.f},
+		{"golfclub", 0.828571f}, {"katana", 0.828571f}, {"knife", 0.8f},
+		{"machete", 0.725f}, {"pitchfork", 1.f}, {"shovel", 1.064516f}, {"tonfa", 0.725f},
 	};
 	for (const Row& row : kRows) {
 		if (!_stricmp(stem, row.name))
@@ -1577,65 +1574,27 @@ static int LocalMeleeServerEntIndex(void* ent) {
 	return (idx >= 1 && idx <= 2047) ? idx : 0;
 }
 
-static float LocalMeleeDelayFromWeapon(void* serverWep, int wepIdx) {
-	if (g_localMeleeGetInfo && serverWep) {
-		using Fn = void*(__thiscall*)(void*);
-		void* info = nullptr;
-		__try {
-			info = ((Fn)g_localMeleeGetInfo)(serverWep);
-		} __except (EXCEPTION_EXECUTE_HANDLER) {
-			info = nullptr;
-		}
-		if (info && PtrCommitted((uint8_t*)info + kMeleeInfoRefireDelay + 4)) {
-			const float d = *(const float*)((const uint8_t*)info + kMeleeInfoRefireDelay);
-			if (d == d && d >= 0.15f && d <= 3.f)
-				return d;
-		}
-	}
-	char stem[32]{};
-	if (wepIdx > 0)
-		TeamHudFillMeleeStem(wepIdx, stem, (int)sizeof(stem));
-	const float stock = LocalMeleeStockRefire(stem[0] ? stem : "knife");
-	return stock > 0.f ? stock : 0.80f;
-}
-
-static void LocalMeleeMirrorClient(int wepIdx, float now, float delay) {
-	void* clientWep = wepIdx > 0 ? EntGet(wepIdx) : nullptr;
-	if (clientWep && EntReadable(clientWep)) {
-		if (g_offNextPrimaryAttack >= 0 && g_offNextPrimaryAttack <= 0x4000)
-			EntWrite(clientWep, g_offNextPrimaryAttack, now + delay);
-		// Keep prediction at normal anim speed; next swing interrupts mid-sequence.
-		if (g_offPlaybackRate >= 0 && g_offPlaybackRate <= 0x4000)
-			EntWrite(clientWep, g_offPlaybackRate, 1.f);
-	}
-	const int local = EngLocal();
-	if (local > 0 && g_offNextAttack >= 0 && g_offNextAttack <= 0x4000) {
-		void* clientPl = EntGet(local);
-		if (clientPl && EntReadable(clientPl))
-			EntWrite(clientPl, g_offNextAttack, now + delay);
-	}
-}
-
-// After StartMeleeSwing: replace sequence-length NextPrimary with script refire_delay.
-// Do not speed playback — dedicated servers allow the next swing to interrupt mid-anim.
+// StartMeleeSwing sets this timestamp from the chosen sequence. Leave the
+// swing timer, playback and player attack locks alone; the weapon field
+// already replicates to its owner through DT_LocalActiveWeaponData.
 static void LocalMeleeFixAfterSwing(void* serverWep, bool primary) {
-	if (!g_localMeleeHookActive.load(std::memory_order_relaxed) || !primary || !serverWep)
+	if (!primary || !g_localMeleeHookActive.load(std::memory_order_relaxed) || !serverWep)
 		return;
-	if (!PtrCommitted((uint8_t*)serverWep + kServerMeleeNextPrimary + 4))
+
+	float next = 0.f;
+	if (!EntRead(serverWep, kServerMeleeNextPrimary, &next) || !std::isfinite(next))
 		return;
 	const float now = LocalMeleeServerCurTime();
-	if (!(now == now) || now <= 0.f) return;
-	const float next = *(const float*)((const uint8_t*)serverWep + kServerMeleeNextPrimary);
-	if (!(next == next)) return;
-	const float rem = next - now;
-	const int wepIdx = LocalMeleeServerEntIndex(serverWep);
-	const float delay = LocalMeleeDelayFromWeapon(serverWep, wepIdx);
-	if (!(delay > 0.05f) || rem <= delay + 0.02f)
+	if (!(now > 0.f) || next <= now)
 		return;
-	LocalMeleeServerWriteFloat(serverWep, kServerMeleeNextPrimary, now + delay);
-	// Undo any prior rate scaling and keep dedicated-like interrupt timing.
-	LocalMeleeServerWriteFloat(serverWep, kServerAnimPlaybackRate, 1.f);
-	LocalMeleeMirrorClient(wepIdx, now, delay);
+
+	const int wepIdx = LocalMeleeServerEntIndex(serverWep);
+	char stem[32]{};
+	if (wepIdx > 0)
+		TeamHudFillMeleeStem(wepIdx, stem, sizeof(stem));
+	const float limit = LocalMeleeStockPrimaryLimit(stem);
+	if (limit > 0.f && next > now + limit + 0.001f)
+		LocalMeleeServerWriteFloat(serverWep, kServerMeleeNextPrimary, now + limit);
 }
 
 using LocalMeleeSwingFn = int(__fastcall*)(void* self, void* edx, void* player, bool primary);
@@ -1653,7 +1612,6 @@ void LocalMeleeScriptTimingUnhook() {
 		&& PtrCommitted(g_localMeleeSwingFn))
 		AfkWrite(g_localMeleeSwingFn, g_localMeleeSwingOrig, kLocalMeleeSwingPatchBytes);
 	g_localMeleeSwingFn = nullptr;
-	g_localMeleeGetInfo = nullptr;
 	g_localMeleeWanted = false;
 	// Keep trampoline memory for process life; server.dll reload reuses or reallocates.
 }
@@ -1661,12 +1619,11 @@ void LocalMeleeScriptTimingUnhook() {
 static bool LocalMeleeScriptTimingResolve() {
 	HMODULE mod = GetModuleHandleA("server.dll");
 	if (!mod) return false;
-	if (mod == g_localMeleeServerMod && g_localMeleeSwingFn && g_localMeleeGetInfo
-		&& IsExec(g_localMeleeSwingFn) && IsExec(g_localMeleeGetInfo))
+	if (mod == g_localMeleeServerMod && g_localMeleeSwingFn
+		&& IsExec(g_localMeleeSwingFn))
 		return true;
 	g_localMeleeServerMod = mod;
 	g_localMeleeSwingFn = nullptr;
-	g_localMeleeGetInfo = nullptr;
 	// left4dhooks / WeaponHandling windows signature (wildcarded head).
 	const uintptr_t swing = FindPat("server.dll",
 		"55 8B EC 53 56 8B F1 8B 86 ?? ?? ?? ?? 50 B9 ?? ?? ?? ?? E8 ?? ?? ?? ?? 8B");
@@ -1688,13 +1645,7 @@ static bool LocalMeleeScriptTimingResolve() {
 			kServerMeleeNextPrimary);
 		return false;
 	}
-	const uintptr_t info = FindPat("server.dll", "0F B7 81 68 14 00 00 50 E8");
-	if (!info || !IsExec((void*)info)) {
-		Log("localMelee: GetMeleeWeaponInfo pattern miss");
-		return false;
-	}
 	g_localMeleeSwingFn = (uint8_t*)swing;
-	g_localMeleeGetInfo = (void*)info;
 	return true;
 }
 
@@ -1771,7 +1722,7 @@ static void LocalMeleeScriptTimingSync() {
 	g_localMeleeWanted = true;
 	g_localMeleeHookActive.store(true, std::memory_order_relaxed);
 	g_localMeleeTries = 8;
-	Log("localMelee: hooked StartMeleeSwing (script refire_delay)");
+	Log("localMelee: hooked StartMeleeSwing (stock primary cooldown limit)");
 }
 
 // Paint: install/remove the listen-host StartMeleeSwing hook; closed path is O(1).

@@ -351,7 +351,7 @@ if (g_menuSub == 0 || g_menuSub == 1) {
 			MenuRenumberItem(buf, _countof(buf), digit);
 			line(y, host ? col(g_optLocalMeleeScriptTiming) : cMuted, buf); y += lh;
 			y = SurfWrapDesign(y, host ? cHint : cMuted, UiText(UiId::LocalMeleeScriptTimingHint,
-				L"    仅本地服。修复听服近战攻速取决于动画长度、而非武器脚本数值的问题；专服无此问题。"),
+				L"    仅本地服：过长的左键挥砍冷却按原版上限修正，不加速动画；专服不受影响。"),
 				MenuHintGap());
 			break;
 		case LocalListenMenuAction::TogglePausable:

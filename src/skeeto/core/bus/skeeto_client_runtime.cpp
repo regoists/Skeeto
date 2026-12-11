@@ -865,7 +865,7 @@ int g_itemHudPills = 0;
 DWORD g_itemHudSampleAt = 0;
 // local_* INI / necola_autoload → skeeto_listen_local_settings.*
 // Listen-host only: post-hook StartMeleeSwing so cooldown follows scripts/melee
-// refire_delay instead of viewmodel sequence length. Default off; remote untouched.
+// stock primary cooldown limits. Default off; remote untouched.
 // Dedicated-like: keep normal playback rate; allow the next swing to interrupt mid-anim.
 // local_melee_script_timing / local_pausable → skeeto_listen_local_settings.*
 // local_director_* / local_debug_* → skeeto_listen_local_settings.*

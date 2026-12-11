@@ -12,9 +12,6 @@ extern DWORD g_paintTid;
 extern std::atomic_bool g_run;
 extern std::atomic<bool> g_paintInGame;
 extern std::atomic<bool> g_paintConnected;
-extern int g_offNextPrimaryAttack;
-extern int g_offNextAttack;
-extern int g_offPlaybackRate;
 
 extern std::atomic_bool g_listenHost;
 inline bool ListenIsHost() { return g_listenHost.load(std::memory_order_relaxed); }
