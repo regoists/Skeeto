@@ -1,3 +1,4 @@
+#include "hud/shared/skeeto_interaction_skin.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_ui_text.h"
@@ -20,6 +21,7 @@
 
 // World notices, pin/rescue tracking, airborne/charger helpers.
 unsigned g_worldNoticeTextureStyles = kWorldNoticeAllTextures;
+int g_worldInteractionStyle = interaction_hud::kDefaultStyle;
 bool g_optWorldRockSkeet = false;
 static WorldInfectedNoticeState g_worldRockSkeet{};
 static bool g_worldRockSkeetAnchored = false;
@@ -1056,6 +1058,21 @@ void WorldNoticeDrawActionProgress(int cx, int cy, float frac, float remain) {
 	if (frac > 1.f) frac = 1.f;
 	const int w = 86, h = 9, cut = 7;
 	const int x = cx - w / 2, y = cy - 72;
+	if (const auto skin = interaction_hud::Resolve(g_worldInteractionStyle)) {
+		constexpr int plateW = 112;
+		const int plateH = interaction_hud::Height(skin, plateW);
+		const int top = y + h + 3 - plateH;
+		if (interaction_hud::Draw(skin, cx - plateW / 2, top, plateW, plateH, frac)) {
+			if (g_teamWorldFont) {
+				wchar_t time[24]{};
+				swprintf_s(time, 24, UiText(UiId::Text_e27703b2, L"行动受限中  %.1fs"),
+					remain > 0.f ? remain : 0.f);
+				const int tw = SurfTextWFont(g_teamWorldFont, time);
+				SurfTextAt(g_teamWorldFont, cx - tw / 2, top - 16, RGB(255, 244, 228), time);
+			}
+			return;
+		}
+	}
 	SurfColor(3, 10, 15, 205);
 	TeamHudFillChamfer(x - 3, y - 3, w + 6, h + 6, cut);
 	SurfColor(39, 70, 82, 235);

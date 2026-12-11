@@ -1,4 +1,5 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "hud/shared/skeeto_interaction_skin.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "shared/skeeto_ui_text.h"
 #include "hud/satellite/skeeto_hud.h"
@@ -541,6 +542,7 @@ void CapHudPaint() {
 // Same visual language as the world notice bar, but laid out through the standard custom-HUD position,
 // scale and font settings, so it can be moved and sized like every other screen HUD. Its own menu page
 // draws a preview even without an interaction, which is what makes positioning possible.
+int g_selfInteractionStyle = interaction_hud::kDefaultStyle;
 static unsigned long g_interactHudFontId = 0;
 static int g_interactHudFontPx = 0;
 
@@ -584,6 +586,29 @@ void InteractHudPaint() {
 	}
 	if (!g_interactHudFontId) return;
 
+	wchar_t text[40]{};
+	swprintf_s(text, 40, UiText(UiId::TextInteractHudLabel, L"互动进度  %.1fs"),
+		remain > 0.f ? remain : 0.f);
+	const int tw = SurfTextWFont(g_interactHudFontId, text);
+	if (const auto skin = interaction_hud::Resolve(g_selfInteractionStyle)) {
+		const int minimumW = HudScalePx(180, sc);
+		const int textW = tw + tw / 4 + HudScalePx(16, sc);
+		const int plateW = minimumW > textW ? minimumW : textW;
+		const int plateH = interaction_hud::Height(skin, plateW);
+		const bool labelInside = g_selfInteractionStyle == 2;
+		const int labelAbove = labelInside ? 0 : fontPx + HudScalePx(3, sc);
+		if (plateW <= sw && plateH + labelAbove <= sh) {
+			int px = 0, py = 0;
+			HudFinalizePos(&g_optInteractHudAbs, &g_interactHudOffX, &g_interactHudOffY,
+				g_optInteractHudAlign, sw, sh, plateW, plateH + labelAbove, &px, &py);
+			if (interaction_hud::Draw(skin, px, py + labelAbove, plateW, plateH, frac)) {
+				const int labelY = labelInside ? py + (plateH * 61 / 100 - fontPx) / 2 : py;
+				SurfTextAt(g_interactHudFontId, px + (plateW - tw) / 2, labelY,
+					RGB(249, 245, 255), text);
+				return;
+			}
+		}
+	}
 	const int labelH = fontPx + HudScalePx(4, sc);
 	const int panelW = w + HudScalePx(20, sc);
 	const int panelH = labelH + HudScalePx(6, sc) + h + pad * 2;
@@ -594,10 +619,6 @@ void InteractHudPaint() {
 	const int bx = cx - w / 2;
 	const int barY = y + pad + labelH + HudScalePx(6, sc);
 
-	wchar_t text[40]{};
-	swprintf_s(text, 40, UiText(UiId::TextInteractHudLabel, L"互动进度  %.1fs"),
-		remain > 0.f ? remain : 0.f);
-	const int tw = SurfTextWFont(g_interactHudFontId, text);
 	SurfTextAt(g_interactHudFontId, cx - tw / 2, y + pad, RGB(118, 235, 248), text);
 
 	SurfColor(3, 10, 15, 205);

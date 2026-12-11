@@ -3305,3 +3305,6 @@
     WorldNoticeStylePerfect,
     WorldNoticeStyleTexture,
     WorldNoticeStyleClassic,
+    InteractionTexture1,
+    InteractionTexture2,
+    InteractionBarStyle,

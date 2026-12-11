@@ -1,4 +1,5 @@
 #include "settings/skeeto_satellite_hud_settings.h"
+#include "hud/shared/skeeto_interaction_skin.h"
 #include "hud/satellite/skeeto_satellite_hud_externs.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/skeeto_host.h"
@@ -82,6 +83,7 @@ static bool SatelliteHudLoadSetting(const char* line) {
 	}
 	if (sscanf(line, "revivehud=%d", &v) == 1) { g_optReviveHud = v != 0; return true; }
 	if (sscanf(line, "interacthud=%d", &v) == 1) { g_optInteractHud = v != 0; return true; }
+	if (sscanf(line, "interacthud_style=%d", &v) == 1) { g_selfInteractionStyle = interaction_hud::NormalizeStyle(v); return true; }
 	if (sscanf(line, "interacthud_abs=%d", &v) == 1) { g_optInteractHudAbs = v != 0; return true; }
 	if (sscanf(line, "interacthud_align=%d", &v) == 1) { g_optInteractHudAlign = v; return true; }
 	if (sscanf(line, "interacthud_ox=%d", &v) == 1) { g_interactHudOffX = v; return true; }
@@ -209,6 +211,7 @@ static void SatelliteHudSettingsSave(FILE* f) {
 	fprintf(f,
 		"revivehud=%d\n"
 		"interacthud=%d\n"
+		"interacthud_style=%d\n"
 		"interacthud_abs=%d\n"
 		"interacthud_align=%d\n"
 		"interacthud_ox=%d\n"
@@ -252,6 +255,7 @@ static void SatelliteHudSettingsSave(FILE* f) {
 		"finalehud_font=%d\n",
 		g_optReviveHud ? 1 : 0,
 		g_optInteractHud ? 1 : 0,
+		g_selfInteractionStyle,
 		g_optInteractHudAbs ? 1 : 0,
 		g_optInteractHudAlign,
 		g_interactHudOffX,
@@ -361,6 +365,7 @@ static void SatelliteHudSettingsLoad(const char* key, const char* value) {
 void SatelliteHudSettingsResetDefaults() {
 	g_optReviveHud = false;
 	g_optInteractHud = false;
+	g_selfInteractionStyle = interaction_hud::kDefaultStyle;
 	g_optTankTargetHud = false;
 	g_optDamageSourceHud = false;
 	g_optFriendlyFireHud = false;

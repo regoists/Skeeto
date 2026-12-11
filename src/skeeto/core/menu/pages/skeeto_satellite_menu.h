@@ -1,4 +1,6 @@
 #pragma once
+#include "hud/shared/skeeto_interaction_skin.h"
+#include "menu/pages/skeeto_interaction_style_menu.h"
 #include "settings/skeeto_cap_hud_settings.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "hud/satellite/skeeto_satellite_hud_externs.h"
@@ -34,12 +36,13 @@ inline constexpr ControlHudMenuItem kControlHudMenuItems[] = {
 static_assert(_countof(kControlHudMenuItems) == 7 && _countof(kControlHudMenuItems) <= kMenuItemsPerPage,
 	"control HUD settings must stay within one numbered page");
 
-enum class InteractHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
+enum class InteractHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition, CycleStyle };
 struct InteractHudMenuItem { InteractHudMenuAction action; };
 inline constexpr InteractHudMenuItem kInteractHudMenuItems[] = {
 	{InteractHudMenuAction::Toggle}, {InteractHudMenuAction::AdjustScale}, {InteractHudMenuAction::ResetPosition},
+	{InteractHudMenuAction::CycleStyle},
 };
-static_assert(_countof(kInteractHudMenuItems) == 3 && _countof(kInteractHudMenuItems) <= kMenuItemsPerPage,
+static_assert(_countof(kInteractHudMenuItems) == 4 && _countof(kInteractHudMenuItems) <= kMenuItemsPerPage,
 	"interact HUD settings must stay within one numbered page");
 
 int ControlHudMenuPageCount();
@@ -172,6 +175,11 @@ void InteractHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, 
 			break;
 		case InteractHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::TextInteractHudScale, L"[2] 整体大小 【%d%%】  `-`/`=`"), g_interactHudScale);
+			rowColor = cAdjust;
+			break;
+		case InteractHudMenuAction::CycleStyle:
+			swprintf_s(buf, 192, L"[%d] %s [%s]", digit,
+				UiText(UiId::InteractionBarStyle, L"进度条样式"), InteractionStyleName(g_selfInteractionStyle));
 			rowColor = cAdjust;
 			break;
 		case InteractHudMenuAction::ResetPosition:

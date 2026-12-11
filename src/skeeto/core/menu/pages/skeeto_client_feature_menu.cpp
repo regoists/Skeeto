@@ -207,6 +207,12 @@ bool WorldHudPagesMenuKey(int digit) {
 			return true;
 		}
 		if (notice.item && digit != 1) {
+			if (g_menuPage == kMenuPageWorldInteraction && digit == 2) {
+				g_worldInteractionStyle = interaction_hud::NextStyle(g_worldInteractionStyle);
+				SaveSettings();
+				EngClientCmd("play buttons/button14");
+				return true;
+			}
 			const auto badge = WorldNoticeMenuStyleBadge(g_menuPage, digit);
 			if (badge != WorldNoticeBadge::Count) {
 				g_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(badge);

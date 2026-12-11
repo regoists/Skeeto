@@ -540,6 +540,7 @@ void MenuPaintEngine() {
 		case kMenuPageWorldNoticeCrown:
 		case kMenuPageWorldNoticeRockSkeet:
 		case kMenuPageWorldNoticeTankSlayer:
+		case kMenuPageWorldInteraction:
 		case kMenuPageWorldNoticeBlackWhite:
 			WorldNoticeSettingsPaint(line, rule, footerNav, cTitle, cText, cMuted, cAdjust, onoff);
 			break;

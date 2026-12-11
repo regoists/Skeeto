@@ -1,4 +1,5 @@
 #include "settings/skeeto_team_world_hud_settings.h"
+#include "hud/shared/skeeto_interaction_skin.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "hud/world/skeeto_tank_rock_path.h"
 #include "bus/skeeto_host.h"
@@ -31,7 +32,7 @@ static bool TeamWorldHudKeyOwned(const char* key) {
 			"world_ff_notice", "world_witch_notice", "world_tank_notice", "world_rescue_notice",
 			"world_melee_skeet_notice", "world_level_notice", "world_skeet_notice",
 			"world_tongue_cut_notice", "world_melee_crown_notice", "world_crown_notice",
-			"world_action_progress", "world_bile_mark", "world_tank_slayer_notice",
+			"world_action_progress", "world_action_progress_style", "world_bile_mark", "world_tank_slayer_notice",
 			"world_witch_startle", "world_black_white", "world_notice_texture_styles",
 			"world_rock_skeet_notice", "world_rock_skeet_texture", "world_extra_notice_texture_styles",
 		};
@@ -96,6 +97,7 @@ bool TeamWorldHudLoadSetting(const char* line) {
 	if (sscanf(line, "world_melee_crown_notice=%d", &v) == 1) { g_optWorldMeleeCrown = v != 0; return true; }
 	if (sscanf(line, "world_crown_notice=%d", &v) == 1) { g_optWorldCrown = v != 0; return true; }
 	if (sscanf(line, "world_action_progress=%d", &v) == 1) { g_optWorldActionProgress = v != 0; return true; }
+	if (sscanf(line, "world_action_progress_style=%d", &v) == 1) { g_worldInteractionStyle = interaction_hud::NormalizeStyle(v); return true; }
 	if (sscanf(line, "world_black_white=%d", &v) == 1) { g_optWorldBlackWhite = v != 0; return true; }
 	if (sscanf(line, "world_witch_hp=%d", &v) == 1) return true; // removed 2026-09-16
 	if (sscanf(line, "world_bile_mark=%d", &v) == 1) { g_optWorldBileMark = v != 0; return true; }
@@ -168,6 +170,7 @@ static void TeamWorldHudSettingsSave(FILE* f) {
 		"world_melee_crown_notice=%d\n"
 		"world_crown_notice=%d\n"
 		"world_action_progress=%d\n"
+		"world_action_progress_style=%d\n"
 		"world_bile_mark=%d\n"
 		"world_tank_slayer_notice=%d\n"
 		"world_witch_startle=%d\n"
@@ -201,6 +204,7 @@ static void TeamWorldHudSettingsSave(FILE* f) {
 		g_optWorldMeleeCrown ? 1 : 0,
 		g_optWorldCrown ? 1 : 0,
 		g_optWorldActionProgress ? 1 : 0,
+		g_worldInteractionStyle,
 		g_optWorldBileMark ? 1 : 0,
 		g_optWorldTankSlayer ? 1 : 0,
 		g_optWorldWitchStartle ? 1 : 0,
@@ -292,6 +296,7 @@ void TeamWorldHudSettingsResetDefaults() {
 	g_optWorldMeleeCrown = false;
 	g_optWorldCrown = false;
 	g_optWorldActionProgress = false;
+	g_worldInteractionStyle = interaction_hud::kDefaultStyle;
 	g_optWorldBileMark = false;
 	g_optWorldTankSlayer = false;
 	g_optWorldWitchStartle = false;

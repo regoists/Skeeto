@@ -1,4 +1,6 @@
 #pragma once
+#include "hud/shared/skeeto_interaction_skin.h"
+#include "menu/pages/skeeto_interaction_style_menu.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
@@ -85,7 +87,7 @@ inline constexpr WorldHudMenuItem kWorldHudMenu[] = {
 	{UiId::Text_45ba8f75, L"砍断 Smoker 舌头", UiId::Text_7b4b0f7f, L"    自己近战切断舌头时，在 Smoker 头顶显示约 2 秒断舌图标", WorldHudMenuAction::ToggleTongueCut, kMenuPageWorldNoticeTongueCut},
 	{UiId::Text_89906160, L"近战击杀 Witch（Melee Crown）", UiId::Text_bbbfa274, L"    自己近战击杀 Witch 时，在死亡位置显示约 2 秒近战击杀图标", WorldHudMenuAction::ToggleMeleeCrown, kMenuPageWorldNoticeMeleeCrown},
 	{UiId::Text_e995489f, L"枪杀 Witch（Crown / Perfect）", UiId::Text_bdf01aec, L"    自己非近战击杀 Witch；一枪秒杀会显示独立 Perfect 样式", WorldHudMenuAction::ToggleCrown, kMenuPageWorldNoticeCrown},
-	{UiId::Text_d3c0f75f, L"队友互动进度条", UiId::Text_df8ac56d, L"    医疗包、救援及通用长按 E 期间，在操作者头顶显示精确进度", WorldHudMenuAction::ToggleActionProgress, -1},
+	{UiId::Text_d3c0f75f, L"队友互动进度条", UiId::Text_df8ac56d, L"    医疗包、救援及通用长按 E 期间，在操作者头顶显示精确进度", WorldHudMenuAction::ToggleActionProgress, kMenuPageWorldInteraction},
 	{UiId::Text_c3c9f09e, L"队友胆汁感染标记", UiId::Text_01330eae, L"    队友被 Boomer 胆汁命中后显示，感染解除时立即消失", WorldHudMenuAction::ToggleBileMark, -1},
 	{UiId::Text_502222e0, L"击杀 Tank（Tank Slayer）", UiId::Text_7f5c6152, L"    自己击杀 Tank 后，在死亡位置显示约 2.6 秒重装猎杀徽章", WorldHudMenuAction::ToggleTankSlayer, kMenuPageWorldNoticeTankSlayer},
 	{UiId::Text_b7ee4fe2, L"队友惊扰女巫警示图标", UiId::Text_c96e2a1e, L"    队友首次惊扰女巫时，在其头顶显示约 5 秒三角爪痕警示；自己惊扰不显示", WorldHudMenuAction::ToggleWitchStartle, -1},
@@ -114,8 +116,11 @@ inline constexpr WorldNoticeBadge WorldNoticeMenuBadge(int page) {
 }
 
 struct WorldNoticeMenuTarget { const WorldHudMenuItem* item; int parentSub; };
+inline constexpr bool IsWorldNoticeSettingsPage(int page) {
+	return page == kMenuPageWorldInteraction || WorldNoticeMenuBadge(page) != WorldNoticeBadge::Count;
+}
 inline WorldNoticeMenuTarget WorldNoticeMenuTargetForPage(int page) {
-	if (WorldNoticeMenuBadge(page) != WorldNoticeBadge::Count) {
+	if (IsWorldNoticeSettingsPage(page)) {
 		for (int i = 0; i < _countof(kWorldHudMenu); ++i)
 			if (kWorldHudMenu[i].targetPage == page) return { &kWorldHudMenu[i], i / kMenuItemsPerPage };
 	}
@@ -137,7 +142,7 @@ inline constexpr int WorldHudMenuPageCount() {
 inline constexpr bool WorldHudMenuItemsValid() {
 	for (int i = 0; i < WorldHudMenuItemCount(); ++i) {
 		const WorldHudMenuItem& item = kWorldHudMenu[i];
-		if ((item.action == WorldHudMenuAction::OpenPage || WorldNoticeMenuBadge(item.targetPage) != WorldNoticeBadge::Count)
+		if ((item.action == WorldHudMenuAction::OpenPage || IsWorldNoticeSettingsPage(item.targetPage))
 			!= (item.targetPage >= 0)) return false;
 	}
 	return WorldHudMenuItemCount() == 26 && WorldHudMenuPageCount() == 3;
@@ -628,6 +633,13 @@ void WorldNoticeSettingsPaint(Line line, Rule rule, Footer footer, COLORREF cTit
 	line(y, MenuToggleRgb(enabled), buf);
 	const int step = MenuDesignLineH() + 7;
 	y += step;
+	if (g_menuPage == kMenuPageWorldInteraction) {
+		swprintf_s(buf, 192, L"[2] %s [%s]",
+			UiText(UiId::InteractionBarStyle, L"进度条样式"), InteractionStyleName(g_worldInteractionStyle));
+		line(y, cAdjust, buf);
+		footer();
+		return;
+	}
 	for (int digit = 2; digit <= 3; ++digit) {
 		const auto badge = WorldNoticeMenuStyleBadge(g_menuPage, digit);
 		if (badge == WorldNoticeBadge::Count) break;

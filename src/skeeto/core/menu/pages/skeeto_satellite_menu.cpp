@@ -117,6 +117,9 @@ bool InteractHudMenuKey(int digit) {
 		g_interactHudScale = MenuHudScaleCycle(g_interactHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
 		g_interactHudScale = HudClampScale(g_interactHudScale);
 		break;
+	case InteractHudMenuAction::CycleStyle:
+		g_selfInteractionStyle = interaction_hud::NextStyle(g_selfInteractionStyle);
+		break;
 	case InteractHudMenuAction::ResetPosition:
 		InteractHudResetPos();
 		break;
