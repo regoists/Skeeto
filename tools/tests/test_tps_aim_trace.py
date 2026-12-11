@@ -9,6 +9,7 @@ BOUNDARIES = r'''
 #include <cmath>
 #include <cstring>
 #include <cstdio>
+#include <initializer_list>
 #include "shared/skeeto_trace_types.h"
 using DWORD=unsigned;
 static unsigned now=1000, calls=0, skipCalls=0, failCall=0;
@@ -78,6 +79,26 @@ int main(){
  Reset();boxes[count++]={{-5,15,-5},{10,25,5},world};
  assert(TpsAimCenterPoint(pawnEntity,eye,point) && point[0]==1000 && calls==3 && skipCalls==0);
  bool blocked=false;
+ // A front-facing hit must remain the target, even at cover/teammate distance.
+ for(void* entity : {world,(void*)3}) {
+  Reset();boxes[count++]={{5,15,-5},{10,25,5},entity};
+  assert(TpsAimCenterPoint(pawnEntity,eye,point,&blocked));
+  assert(point[0]==5 && !blocked && calls==2 && skipCalls==0);
+ }
+ // Mirror the shoulder offset: eye-only obstacles must still block the shot.
+ for(float side : {-20.f,20.f}) {
+  Reset();g_tpsAimPose.camera[1]=side;
+  boxes[count++]={{50,-4,-5},{60,4,5},(void*)3};
+  assert(TpsAimCenterPoint(pawnEntity,eye,point,&blocked));
+  assert(blocked && point[0]==1000 && point[1]==side && calls==2 && skipCalls==0);
+ }
+ // Recover immediately when the teammate leaves the actual eye ray.
+ count=1;calls=0;
+ assert(TpsAimCenterPoint(pawnEntity,eye,point,&blocked) && !blocked && calls==2);
+ // Target-selection overlap recovery must not suppress that same actor on the eye ray.
+ Reset();boxes[count++]={{-5,0.5f,-5},{50,25,5},(void*)3};
+ assert(TpsAimCenterPoint(pawnEntity,eye,point,&blocked));
+ assert(blocked && point[0]==1000 && calls==3 && skipCalls==1);
  Reset();boxes[count++]={{50,-4,-5},{60,4,5},(void*)3};
  assert(TpsAimCenterPoint(pawnEntity,eye,point,&blocked) && blocked && point[0]==1000 && calls==2);
  Reset();boxes[count++]={{50,-4,-5},{60,4,5},world};
