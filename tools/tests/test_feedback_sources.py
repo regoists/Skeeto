@@ -509,6 +509,15 @@ int main(int argc,char** argv){
   DlcResolveForStyle(DlcFindStyle("ci"),"kill",false,true,2,2,&fx,true);ok &= Check(!strcmp(fx.sound,"msdef_s"),"visual-only slot falls through to the default voice");
   Load("ci","\"melee\":{\"overlay\":\"knife\",\"sound\":\"knife_s\",\"priority\":110},\"melee_streak_2\":{\"overlay\":\"ms2\",\"priority\":110}");
   DlcResolveForStyle(DlcFindStyle("ci"),"kill",false,true,2,2,&fx,true);ok &= Check(!strcmp(fx.sound,"knife_s"),"no default voice falls through to the knife sound");
+  // Real event flow through HitFeedbackCi: a non-killing hit must not break the
+  // knife streak, so the next knife kill still reaches the double-kill badge.
+  Load("ci","\"hit\":{\"overlay\":\"body\",\"sound\":\"body_s\",\"priority\":9},"
+   "\"melee\":{\"overlay\":\"knife\",\"sound\":\"knife_s\",\"priority\":110},"
+   "\"melee_streak_2\":{\"overlay\":\"ms2\",\"sound\":\"ms2_s\",\"priority\":110}");
+  ClearSink();
+  HitFeedbackCi("kill",false,true,false,0,0,0);ok &= Check(!strcmp(last.overlay,"knife"),"event flow: first knife kill uses the knife badge");
+  HitFeedbackCi("hit",false,false,false,0,0,0);ok &= Check(!strcmp(last.overlay,"body"),"event flow: a non-killing hit resolves without resetting the knife streak");
+  HitFeedbackCi("kill",false,true,false,0,0,0);ok &= Check(!strcmp(last.overlay,"ms2"),"event flow: the next knife kill after a hit still reaches the double-kill badge");
  }else return 2;
  return ok?0:1;
 }

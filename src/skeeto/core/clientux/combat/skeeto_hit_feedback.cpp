@@ -986,7 +986,8 @@ void HitFeedbackCi(const char* kind, bool throttle, bool meleeKill, bool ignoreH
 	const bool ciMelee = !isHit && meleeKill && !isHs;
 	if (ciMelee)
 		FeedbackAdvanceMeleeStreak(ciStyle, &g_ciMeleeStreak, &g_ciMeleeLastKillAt);
-	else {
+	else if (!isHit) {
+		// Only a non-melee kill breaks the knife streak; a non-killing hit keeps it.
 		g_ciMeleeStreak = 0;
 		g_ciMeleeLastKillAt = 0;
 	}
