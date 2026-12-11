@@ -307,7 +307,7 @@ static void ThrowableIconUploads(){
     methods[34]=(void*)&TestCreateIcon;
     void** mockSurface=methods;
     surface=&mockSurface;
-    uploadsLeft=12;
+    uploadsLeft=14;
     using supplyradar::items::Label;
     for(auto label:{Label::Molotov,Label::PipeBomb,Label::Bile,Label::Medical}){
         const unsigned id=unsigned(label);
@@ -318,11 +318,15 @@ static void ThrowableIconUploads(){
         const int minimap=CachedExternalTexture(id,14,14,false);
         Check(minimap&&uploadWidth==14&&uploadHeight==14,"minimap can seed a small external texture first");
         const int scan=CachedExternalTexture(id,42,42,true);
-        Check(scan&&(throwable?scan!=minimap:scan==minimap)&&uploadWidth==(throwable?art.sourceWidth:14)&&
-            uploadHeight==(throwable?art.sourceHeight:14),"only scan throwables get their own full-size texture");
+        Check(scan&&(throwable?scan!=minimap:scan==minimap)&&uploadWidth==(throwable?42:14)&&
+            uploadHeight==(throwable?42:14),"scan throwables get a texture fitted to the displayed pixels");
+        const int zoomed=CachedExternalTexture(id,60,60,true);
+        Check(zoomed&&(throwable?zoomed!=scan:zoomed==scan)&&uploadWidth==(throwable?art.sourceWidth:14)&&
+            uploadHeight==(throwable?art.sourceHeight:14),"scan scale changes use a separate full-resolution fallback");
         const int before=uploadCount;
         Check(CachedTexture(id,ArtworkPixels(id),art.sourceWidth,art.sourceHeight,42,42)==radar&&
-            CachedExternalTexture(id,20,20,false)==minimap&&CachedExternalTexture(id,60,60,true)==scan&&
+            CachedExternalTexture(id,20,20,false)==minimap&&CachedExternalTexture(id,60,60,true)==zoomed&&
+            CachedExternalTexture(id,42,42,true)==scan&&
             uploadCount==before,"resizing keeps the cached texture IDs");
     }
     surface=nullptr;
@@ -345,7 +349,7 @@ static void ArtworkAndFonts(){
     Check(!fontBank[14]&&!uiFontBank[14]&&!radarFontBank[1][14]&&!supplyradar::font&&supplyradar::textureDirty,"font invalidation drops handles and rebuilds textures lazily");
     ReleaseArtwork();
     Check(!pixels&&!decodeOutput&&!decodeInput,"closing releases artwork and partial decoding");
-    for(int id:scanThrowableTextures)Check(!id,"closing clears scan throwable texture IDs");
+    for(const auto& icon:scanThrowableTextures)Check(!icon.fitted&&!icon.original,"closing clears scan throwable texture IDs");
     UnloadFonts();
 }
 static void StatsLine(){
