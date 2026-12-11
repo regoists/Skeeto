@@ -305,7 +305,7 @@ static bool IsReservedStyleKey(const char* key) {
 		|| !_stricmp(key, "sort") || !_stricmp(key, "streak") || !_stricmp(key, "note")
 		|| !_stricmp(key, "hit") || !_stricmp(key, "hit_head") || !_stricmp(key, "kill") || !_stricmp(key, "headshot")
 		|| !_stricmp(key, "melee") || !_stricmp(key, "grenade") || !_stricmp(key, "streak_default")
-		|| !_strnicmp(key, "streak_", 7) || !_strnicmp(key, "melee_streak", 12);
+		|| !_strnicmp(key, "streak_", 7);
 }
 
 static bool ParseStyleJson(const char* json, DlcStyle* st) {
@@ -396,24 +396,27 @@ static bool ParseStyleJson(const char* json, DlcStyle* st) {
 		}
 	}
 
-	// Dedicated melee multi-kill badges. The first melee kill keeps the ordinary
-	// melee (knife) badge, so slots start at 2; [11] is the default overflow.
-	for (int i = 2; i <= 10; ++i) {
-		char mkey[24];
-		snprintf(mkey, sizeof(mkey), "melee_streak_%d", i);
-		DlcFx fx{};
-		grabEvent(mkey, &fx);
-		if (fx.used) {
-			st->meleeStreak[i] = fx;
-			st->meleeStreakSlot[i] = true;
+	const bool combatChannel = !_stricmp(st->channel, "ci") || !_stricmp(st->channel, "si");
+	if (combatChannel) {
+		// Dedicated melee multi-kill badges. The first melee kill keeps the ordinary
+		// melee (knife) badge, so slots start at 2; [11] is the default overflow.
+		for (int i = 2; i <= 10; ++i) {
+			char mkey[24];
+			snprintf(mkey, sizeof(mkey), "melee_streak_%d", i);
+			DlcFx fx{};
+			grabEvent(mkey, &fx);
+			if (fx.used) {
+				st->meleeStreak[i] = fx;
+				st->meleeStreakSlot[i] = true;
+			}
 		}
-	}
-	{
-		DlcFx fx{};
-		grabEvent("melee_streak_default", &fx);
-		if (fx.used) {
-			st->meleeStreak[11] = fx;
-			st->meleeStreakSlot[11] = true;
+		{
+			DlcFx fx{};
+			grabEvent("melee_streak_default", &fx);
+			if (fx.used) {
+				st->meleeStreak[11] = fx;
+				st->meleeStreakSlot[11] = true;
+			}
 		}
 	}
 
@@ -429,7 +432,10 @@ static bool ParseStyleJson(const char* json, DlcStyle* st) {
 		if (*afterKey != ':') { q = afterKey; continue; }
 		afterKey = SkipWs(afterKey + 1);
 		if (*afterKey != '{') { q = afterKey; continue; }
-		if (IsReservedStyleKey(key)) {
+		const char* tier = !_strnicmp(key, "melee_streak_", 13) ? key + 13 : "";
+		const bool meleeKey = combatChannel && (!_stricmp(tier, "default") || !strcmp(tier, "10")
+			|| (tier[0] >= '2' && tier[0] <= '9' && !tier[1]));
+		if (IsReservedStyleKey(key) || meleeKey) {
 			q = FindObjectEnd(afterKey);
 			if (!q) break;
 			continue;

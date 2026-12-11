@@ -518,6 +518,22 @@ int main(int argc,char** argv){
   HitFeedbackCi("kill",false,true,false,0,0,0);ok &= Check(!strcmp(last.overlay,"knife"),"event flow: first knife kill uses the knife badge");
   HitFeedbackCi("hit",false,false,false,0,0,0);ok &= Check(!strcmp(last.overlay,"body"),"event flow: a non-killing hit resolves without resetting the knife streak");
   HitFeedbackCi("kill",false,true,false,0,0,0);ok &= Check(!strcmp(last.overlay,"ms2"),"event flow: the next knife kill after a hit still reaches the double-kill badge");
+ }else if(test==45){
+  Load("ci",R"("kill":{"overlay":"gun","priority":10},"melee":{"overlay":"knife","priority":110},"melee_streak_2":{"overlay":"ms2","priority":110},"melee_streak_default":{"overlay":"msdef","priority":110})");
+  const char* expected[]={"knife","ms2","msdef","msdef"};
+  for(const char* badge:expected){
+   HitFeedbackCi("kill",false,true,false,0,0,0);
+   ok &= Check(!strcmp(last.overlay,badge),"timed melee tiers must reach and stay on the default after the last exact slot");
+   fixtureNow+=100;
+  }
+  HitFeedbackCi("kill",false,false,false,0,0,0);
+  HitFeedbackCi("kill",false,true,false,0,0,0);
+  ok &= Check(!strcmp(last.overlay,"knife"),"gun kill resets melee count");
+  fixtureNow+=3000;
+  HitFeedbackCi("kill",false,true,false,0,0,0);
+  ok &= Check(!strcmp(last.overlay,"knife"),"time window still resets melee count");
+  Load("fx",R"("melee_streak_custom":{"sound":"custom_fx"})");
+  ok &= Check(DlcFindNamedFx(DlcFindStyle("fx"),"melee_streak_custom")!=nullptr,"new exact keys must not swallow legacy named events");
  }else return 2;
  return ok?0:1;
 }
@@ -561,7 +577,7 @@ static_assert(std::is_same_v<decltype(&HitFeedbackSiHit),
         exe = work / 'fixture.exe'
         compile_cpp([cpp], exe, flags=('/MT', *CPP17, '/W3', '/WX'), includes=[core])
         failed = []
-        for case in range(45):
+        for case in range(46):
             result = run_fixture(exe, case, timeout=10)
             print(f'case {case}: {"PASS" if result.returncode == 0 else "FAIL"}', flush=True)
             if result.returncode:

@@ -39,5 +39,20 @@
     "overlay": "skeeto/si/my_streak/3kill",
     "particle": "",
     "sound": "skeeto/si/my_streak/3kill.mp3"
-  }
-}
+  },
+  "melee": {
+    "priority": 110,
+    "overlay": "skeeto/si/my_streak/1kill",
+    "sound": "skeeto/si/my_streak/1kill.mp3"
+  },
+  "melee_streak_2": {
+    "priority": 110,
+    "overlay": "skeeto/si/my_streak/2kill",
+    "sound": "skeeto/si/my_streak/2kill.mp3"
+  },
+  "melee_streak_default": {
+    "priority": 110,
+    "overlay": "skeeto/si/my_streak/3kill",
+    "sound": "skeeto/si/my_streak/3kill.mp3"
+  }
+}

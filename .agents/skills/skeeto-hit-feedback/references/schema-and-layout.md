@@ -27,6 +27,7 @@ When rebuilding the catalog, loose JSON is scanned first, then JSON under `GAME`
 | `streak` | `enabled`, `wrap`, `priority`; write only when streak tiers are truly needed. `wrap=0` does not wrap. |
 | `hit`, `kill`, `headshot`, `melee` | Ordinary event blocks. Only non-empty resources form an effective result. **Hit and kill are separate event blocks**—do not treat kill-feed icons or kill-only timing as Hit rules. |
 | `streak_1` … `streak_10`, `streak_default` | Streak tiers. Missed tiers fall back to default, then to `kill`; `headshot` / `melee` override streak effects only when priority is **strictly higher**. |
+| `melee_streak_2` … `melee_streak_10`, `melee_streak_default` | Optional CI/SI consecutive melee-kill effects. Omit them to keep existing behavior. |
 | `hit_head` | Optional head-hit event for `ci` and `si`. Requires the default-off Head hit feedback switch. Uses the same resource fields as `hit` and falls back to `hit` when omitted or empty. |
 | `grenade` | Optional blast-kill event for `ci` and `si`. It uses the existing kill tally and replaces the regular effect only at strictly higher priority. |
 | Other top-level event objects | Named events. Mainly for existing `fx` trigger names (such as `skeet`, `crown`); inventing a new name does not invent a trigger. |
@@ -36,6 +37,12 @@ Skeeto builds with adjustable catalog capacity default to 64 styles and can swit
 For common infected, the death event must carry `infected_death.blast`. The common headshot route keeps its existing behavior. Special infected use the `DMG_BLAST` bit in `player_death.type` and retain separate image and sound sources. Explosive ammo and other blast sources can qualify. When the server omits the relevant flag, ordinary kill/streak feedback still applies. Existing packs can omit the block.
 
 The client estimates head hits from local bullet impact traces. Special-infected head hits also require an attributed damage update for the same target. The regular hit mode and channel switches still apply. The selected source for each special-infected output, visual or sound, supplies its own `hit_head` or `hit`. Keep `headshot` for confirmed headshot kills. Nonlethal head hits do not advance the kill streak.
+
+### Optional melee streak tiers
+
+CI and SI count consecutive melee kills separately. A non-melee kill or an expired kill window resets that channel's melee count; a nonlethal hit does not. Use `melee` on the first kill. From the second kill, use the exact tier, `melee_streak_default`, then ordinary `melee`. A separately selected voice pack skips tiers without audio. The chosen melee candidate still competes with ordinary kill/streak effects by priority (for example, 110 versus 10).
+
+These optional top-level event objects use the same fields as `melee` and do not require `streak.enabled`. No existing keys change and no migration is needed. `streak.wrap` bounds the reachable tiers; use 0 to allow the default beyond the highest exact tier.
 
 ### Event-block fields
 

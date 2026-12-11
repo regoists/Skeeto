@@ -148,6 +148,12 @@ ci/si/ff 的世界点由 Skeeto 在事件发生时计算，JSON 不应写死 x/y
 然后定义 streak_1、streak_2……streak_5。wrap=0 表示不循环；可以提供
 streak_default 作为未匹配档位的后备。
 
+可选：近战连杀
+
+普感（ci）和特感（si）各自统计连续近战击杀；非近战击杀或超时会清零，未击杀的命中不会。首杀用 melee；第二杀起依次尝试对应档位 melee_streak_2 到 melee_streak_10、通用后备 melee_streak_default、普通 melee。独立配音会跳过没有音效的档位。
+
+新增字段都是可选的顶层事件对象，格式与 melee 相同，旧 JSON 无需迁移。不需要开启 streak.enabled；如需超过最后一个指定档位时用后备，建议将 streak.wrap 设为 0。近战反馈仍按 priority 和普通连杀竞争（如 110 高于 10）。
+
 建议优先级：melee 110、headshot 100、streak/kill 10、hit 0。
 如果希望刀杀或爆头不打断连杀，不要定义更高优先级的 melee/headshot；
 如果希望它们覆盖连杀，就为对应事件设置更高 priority。

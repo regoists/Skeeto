@@ -28,6 +28,7 @@ bool FeedbackPickerHasVisual(const DlcStyle& st) {
 	};
 	if (visual(st.hit) || visual(st.kill) || visual(st.headshot) || visual(st.melee) || visual(st.grenade)) return true;
 	for (const auto& fx : st.streak) if (visual(fx)) return true;
+	for (const auto& fx : st.meleeStreak) if (visual(fx)) return true;
 	return false;
 }
 
@@ -35,6 +36,7 @@ bool FeedbackPickerHasVoice(const DlcStyle& st) {
 	auto sound = [](const DlcFx& fx) { return fx.sound[0] || fx.soundExtraCount > 0; };
 	if (sound(st.kill) || sound(st.headshot) || sound(st.melee) || sound(st.grenade)) return true;
 	for (const auto& fx : st.streak) if (sound(fx)) return true;
+	for (const auto& fx : st.meleeStreak) if (sound(fx)) return true;
 	return false;
 }
 

@@ -145,6 +145,12 @@ description: 为 Skeeto 制作、修改或排查命中与击杀反馈素材包�
 
 <a id="schema-and-layout"></a>
 
+### 可选：近战连杀
+
+普感（ci）和特感（si）各自统计连续近战击杀；非近战击杀或超时会清零，未击杀的命中不会。首杀用 melee；第二杀起依次尝试对应档位 melee_streak_2 到 melee_streak_10、通用后备 melee_streak_default、普通 melee。独立配音会跳过没有音效的档位。
+
+新增字段都是可选的顶层事件对象，格式与 melee 相同，旧 JSON 无需迁移。不需要开启 streak.enabled；如需超过最后一个指定档位时用后备，建议将 streak.wrap 设为 0。近战反馈仍按 priority 和普通连杀竞争（如 110 高于 10）。
+
 # 样式 JSON 与目录参考
 
 本页提供制作素材包所需的格式与限制，松散 JSON 和 VPK 内的 `skeeto/skeeto_*.json` 都可用于当前版本，封包后仍需确认样式出现在菜单中。

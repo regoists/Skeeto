@@ -297,6 +297,8 @@ class Validator:
                     if not (value.get("sound") or value.get("sounds")):
                         self.warn(where, "No replacement audio configured; the original line is retained")
                 self.event(value, where)
+            elif channel in {"ci", "si"} and re.fullmatch(r"melee_streak_(?:[2-9]|10|default)", key, re.I):
+                self.event(value, str(path) + " " + key)
             elif key in EVENT_KEYS or re.fullmatch(r"streak_(?:[1-9]|10)", key):
                 self.event(value, str(path) + " " + key)
             elif key.startswith("streak_"):

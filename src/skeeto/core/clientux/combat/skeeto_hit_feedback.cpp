@@ -1129,13 +1129,10 @@ static void FeedbackAdvanceStreak(const DlcStyle* style, int* streak, DWORD* las
 
 static int FeedbackMeleeStreakMax(const DlcStyle* st) {
 	if (!st) return 0;
-	int limit = 10;
-	if (st->streakWrap > 0 && st->streakWrap < limit)
-		limit = st->streakWrap;
-	for (int i = limit; i >= 2; --i)
+	const int limit = st->streakWrap > 0 && st->streakWrap < 11 ? st->streakWrap : 11;
+	if (st->meleeStreakSlot[11]) return limit; // Allow the default beyond the last exact slot.
+	for (int i = limit < 10 ? limit : 10; i >= 2; --i)
 		if (st->meleeStreakSlot[i]) return i;
-	// The default melee-streak badge still serves counts above the named slots.
-	if (st->meleeStreakSlot[11]) return limit;
 	return 0;
 }
 
@@ -1394,6 +1391,9 @@ static bool PickFeedbackPreviewMedia(const DlcStyle* style, bool soundOnly, DlcF
 		if (usable(*fx)) { *out = *fx; return true; }
 	}
 	for (const auto& fx : style->streak) {
+		if (usable(fx)) { *out = fx; return true; }
+	}
+	for (const auto& fx : style->meleeStreak) {
 		if (usable(fx)) { *out = fx; return true; }
 	}
 	if (!soundOnly && usable(style->hit)) { *out = style->hit; return true; }
