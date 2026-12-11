@@ -62,9 +62,16 @@ std::atomic_bool accepting{false};
 wchar_t root[MAX_PATH]{},directory[MAX_PATH]{};
 bool loaded=false,network=false;
 std::atomic_bool currentInvalid{false};
-char targets[kMainUiQueryMax][96]{};int targetCount=0,nextTarget=0;
-SOCKET socketHandle=INVALID_SOCKET;DWORD sentAt=0,cycleAt=0;int active=-1,challengeCount=0,challengePing=0;
-unsigned char request[29]{};
+struct ServerQuery {
+ SOCKET socket=INVALID_SOCKET;
+ DWORD sentAt=0;
+ int challengePing=0;
+ bool challenged=false;
+};
+ServerQuery serverQueries[kMainUiQueryMax]{};
+int activeQueries=0;
+DWORD cycleAt=0;
+constexpr char kServerRequest[]="\xff\xff\xff\xff\x54" "Source Engine Query";
 uint64_t Now(){return (uint64_t)time(nullptr);}
 bool Utf8(const char* s,wchar_t* d,int n){return s&&MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,s,-1,d,n)>0;}
 void Clean(char* s,int cap){s[cap-1]=0;for(int i=0;s[i];++i)if((unsigned char)s[i]<32||s[i]==127)s[i]=' ';}
@@ -77,7 +84,14 @@ void PublishText(const Job& job,MainUiTextResult result,const wchar_t* text=null
  if(job.generation==activeTextTicket.load()){textReadyTicket=job.generation;textResult=result;if(text)wcscpy_s(completedText,text);}
  ReleaseSRWLockExclusive(&lock);
 }
-void CloseQuery(){if(socketHandle!=INVALID_SOCKET)closesocket(socketHandle);socketHandle=INVALID_SOCKET;active=-1;}
+void CloseQuery(ServerQuery& query){
+ closesocket(query.socket);query={};--activeQueries;
+}
+void StopQueries(){
+ if(!activeQueries)return;
+ for(int i=0;i<data.queryCount;++i){auto& query=serverQueries[i];if(query.socket!=INVALID_SOCKET)CloseQuery(query);}
+ cycleAt=GetTickCount();
+}
 bool DataPath(const wchar_t* name,wchar_t* path){return directory[0]&&swprintf_s(path,MAX_PATH,L"%s\\%s",directory,name)>0;}
 bool AtomicWrite(const wchar_t* path,const void* bytes,size_t size){
  wchar_t temp[MAX_PATH]{};if(swprintf_s(temp,L"%s.tmp",path)<0)return false;
@@ -271,26 +285,61 @@ bool Endpoint(const char* text,sockaddr_storage* addr,int* length){
  auto* v4=(sockaddr_in*)addr;v4->sin_family=AF_INET;v4->sin_port=htons((u_short)port);*length=sizeof(*v4);return InetPtonA(AF_INET,host,&v4->sin_addr)==1;
 }
 
-void QueryPump(){
- if(!visible.load()||!queryWanted.load()){CloseQuery();return;}
- DWORD now=GetTickCount();
- if(socketHandle!=INVALID_SOCKET){
-  unsigned char packet[4096]{};int n=recv(socketHandle,(char*)packet,sizeof(packet),0);
-  if(n>=9&&packet[0]==255&&packet[1]==255&&packet[2]==255&&packet[3]==255&&packet[4]==0x41&&challengeCount++==0){challengePing=(int)(now-sentAt);memcpy(request+25,packet+5,4);send(socketHandle,(const char*)request,29,0);}
-  else if(n>0){MainUiServerStatus result=data.queries[active];if(MainUiA2sParse(packet,n,&result)){result.state=1;result.ping=challengeCount?challengePing:(int)(now-sentAt);result.checked=Now();data.queries[active]=result;CloseQuery();Publish();}}
-  if(socketHandle!=INVALID_SOCKET&&(LONG)(now-sentAt)>=1200){data.queries[active].state=2;data.queries[active].checked=Now();CloseQuery();Publish();}
-  return;
+void SetQueryTargets(const char (*targets)[96],int targetCount){
+ StopQueries();cycleAt=GetTickCount();
+ MainUiServerStatus previous[kMainUiQueryMax];
+ const int previousCount=data.queryCount;
+ memcpy(previous,data.queries,previousCount*sizeof(previous[0]));
+ for(int i=0;i<targetCount;++i){
+  char address[96]{};memcpy(address,targets[i],sizeof(address)-1);
+  auto& status=data.queries[i];status={};
+  for(int j=0;j<previousCount;++j){if(!_stricmp(previous[j].address,address)){status=previous[j];break;}}
+  strcpy_s(status.address,address);
  }
- if(!targetCount)return;
- if(nextTarget>=targetCount){nextTarget=0;cycleAt=now+15000;return;}
- if((LONG)(now-cycleAt)<0)return;
- active=nextTarget++;sockaddr_storage addr{};int addressLength=0;
- if(!Endpoint(targets[active],&addr,&addressLength)){data.queries[active].state=3;active=-1;Publish();return;}
- socketHandle=socket(addr.ss_family,SOCK_DGRAM,IPPROTO_UDP);if(socketHandle==INVALID_SOCKET){active=-1;return;}
- u_long nonblock=1;if(ioctlsocket(socketHandle,FIONBIO,&nonblock)||connect(socketHandle,(sockaddr*)&addr,addressLength)){CloseQuery();return;}
- memset(request,255,4);request[4]=0x54;memcpy(request+5,"Source Engine Query",20);challengeCount=0;challengePing=0;sentAt=now;
- if(send(socketHandle,(const char*)request,25,0)!=25){CloseQuery();return;}
- data.queries[active].state=4;Publish();
+ data.queryCount=targetCount;
+}
+bool BeginQuery(ServerQuery& query,MainUiServerStatus& status,DWORD now){
+ if(status.state==3)return false;
+ sockaddr_storage addr{};int addressLength=0;
+ if(!Endpoint(status.address,&addr,&addressLength)){status.state=3;return true;}
+ query.socket=socket(addr.ss_family,SOCK_DGRAM,IPPROTO_UDP);
+ if(query.socket==INVALID_SOCKET)return false;
+ ++activeQueries;
+ u_long nonblock=1;
+ if(ioctlsocket(query.socket,FIONBIO,&nonblock)||connect(query.socket,(sockaddr*)&addr,addressLength)||
+    send(query.socket,kServerRequest,sizeof(kServerRequest),0)!=sizeof(kServerRequest)){
+  CloseQuery(query);return false;
+ }
+ query.sentAt=now;
+ if(status.state==1||status.state==4)return false;
+ status.state=4;return true;
+}
+bool ReadQuery(ServerQuery& query,MainUiServerStatus& status,DWORD now){
+ if(query.socket==INVALID_SOCKET)return false;
+ unsigned char packet[4096];int n=recv(query.socket,(char*)packet,sizeof(packet),0);
+ if(n>=9&&packet[0]==255&&packet[1]==255&&packet[2]==255&&packet[3]==255&&packet[4]==0x41&&!query.challenged){
+  char reply[sizeof(kServerRequest)+4];
+  memcpy(reply,kServerRequest,sizeof(kServerRequest));memcpy(reply+sizeof(kServerRequest),packet+5,4);
+  query.challenged=true;query.challengePing=(int)(now-query.sentAt);send(query.socket,reply,sizeof(reply),0);
+ }else if(n>0&&MainUiA2sParse(packet,n,&status)){
+  status.state=1;status.ping=query.challenged?query.challengePing:(int)(now-query.sentAt);
+  status.checked=Now();CloseQuery(query);return true;
+ }
+ if((LONG)(now-query.sentAt)<1200)return false;
+ status.state=2;status.checked=Now();CloseQuery(query);return true;
+}
+void QueryPump(){
+ if(!data.queryCount)return;
+ DWORD now=GetTickCount();bool changed=false;
+ // All visible targets share a refresh cycle, but each response has its own deadline.
+ if(activeQueries){
+  for(int i=0;i<data.queryCount;++i)changed|=ReadQuery(serverQueries[i],data.queries[i],now);
+ }else{
+  if((LONG)(now-cycleAt)<0)return;
+  for(int i=0;i<data.queryCount;++i)changed|=BeginQuery(serverQueries[i],data.queries[i],now);
+ }
+ if(!activeQueries)cycleAt=now+15000;
+ if(changed)Publish();
 }
 } // namespace
 
@@ -349,20 +398,20 @@ bool MainUiServicesProfile(int kind,const char* text,const char* body){if(kind<0
 bool MainUiServicesTakeProfile(char* body,int cap){if(!body||cap<kMainUiProfileBytes||!TryAcquireSRWLockExclusive(&lock))return false;bool ok=preparedReady&&preparedGeneration==profileGeneration.load();if(ok)memcpy(body,prepared,strlen(prepared)+1);preparedReady=false;ReleaseSRWLockExclusive(&lock);return ok;}
 void MainUiServicesCancelProfiles(){profileGeneration.fetch_add(1);}
 void MainUiServicesWorkerPump(){
- if(!directory[0])return;PollProfileDialog();if(!visible.load()&&!pending.load()){CloseQuery();return;}
+ if(!directory[0])return;PollProfileDialog();if(!visible.load()&&!pending.load()){StopQueries();return;}
  if(visible.load())EnsureData();
  Job job{};if(Pop(job)){
   if(job.type!=8)EnsureData();
   if(Record(job))Save();
-  else if(job.type==3){CloseQuery();int n=job.kind;bool same=n==targetCount&&!memcmp(targets,workerBody,n*96);nextTarget=0;cycleAt=GetTickCount();if(!same){memset(targets,0,sizeof(targets));memcpy(targets,workerBody,n*96);targetCount=n;data.queryCount=n;memset(data.queries,0,sizeof(data.queries));for(int i=0;i<n;++i){targets[i][95]=0;strcpy_s(data.queries[i].address,targets[i]);}}}
+  else if(job.type==3)SetQueryTargets(reinterpret_cast<const char (*)[96]>(workerBody),job.kind);
   else if(job.type==4)ScanProfiles();else if(job.type==5)Open(job);else if(job.type==6)Profile(job);
   else if(job.type==8&&job.generation==activeTextTicket.load()){if(!StartProfileDialog(job))PublishText(job,MainUiTextResult::Failed);}
   else if(job.type==7)SaveCurrent(job);Publish();
  }
- if(visible.load()&&queryWanted.load()){if(!network){WSADATA w{};network=WSAStartup(MAKEWORD(2,2),&w)==0;}if(network)QueryPump();}else CloseQuery();
+ if(visible.load()&&queryWanted.load()){if(!network){WSADATA w{};network=WSAStartup(MAKEWORD(2,2),&w)==0;}if(network)QueryPump();}else StopQueries();
 }
 void MainUiServicesShutdown(){
- accepting=false;activeTextTicket=0;CancelProfileDialog();PollProfileDialog();visible=false;queryWanted=false;profileGeneration.fetch_add(1);CloseQuery();
+ accepting=false;activeTextTicket=0;CancelProfileDialog();PollProfileDialog();visible=false;queryWanted=false;profileGeneration.fetch_add(1);StopQueries();
  // Flush at most four copied records; never launch queued dialogs/programs during exit.
  Job job{};bool changed=false;for(int i=0;i<4&&Pop(job);++i){if(job.type==1||job.type==2||job.type==7)EnsureData();if(Record(job))changed=true;else if(job.type==7)SaveCurrent(job);}
  if(changed&&loaded)Save();if(network){WSACleanup();network=false;}

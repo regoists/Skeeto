@@ -16,9 +16,12 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 修改：
 - 战役危险目标描边按实体索引管理，移除 Witch、Tank、可击打物件及警报车原有的固定记录数量限制。
 - CF 生化／挑战反馈将总开关与模式选择分开；切换模式会结束预览，调整布局不再自动触发预览。
+- 「击杀统计 HUD」的「显示样式」移到主设置第二页，可切换贴图和游戏内绘制。
+- 开启服务器状态查询后，主菜单预查收藏服务器和游玩记录的首页。服务器分别查询，打开子页时可立即显示已收到的状态。
 修复：
 - 修复主动闲置、返回后再次闲置、普通换队及断线时沿用旧人机关联的问题。队友／世界 HUD、TAB 名称和头像、击杀归属及章节检查点向 TAB 记账统一按人机当前同步的真人 userid、连接及旁观者状态识别关联；关联清零或无法确认时不再沿用旧缓存，血条去重不依赖显示名字，不合并同名玩家。
 - 修复第三人称弹道修正因摄像机后侧近物、队友重叠及中心线起点落在几何内部而中断的问题；增加眼位射线检查和遮挡状态，保留真实碰撞、散布、后坐力及 AAC 过渡限制。
+- 修复章节结算「击杀与爆头」漏计特感击杀和爆头加分的问题。该页得分与排名均计入特感贡献。
 	预设素材包：
 新增：
 - 新增仪表、队友通知卡片和两种互动进度条贴图。需安装对应的新素材包，缺少素材时使用游戏内绘制。
@@ -33,9 +36,12 @@ Added:
 Changed:
 - Campaign dangerous target outlines are managed by entity index, removing the original fixed record count limits for Witch, Tank, hittable objects and alarm cars.
 - CF Bio/Challenge feedback separates the master switch from mode selection; switching modes ends the preview, and adjusting the layout no longer automatically triggers the preview.
+- Moved Display Style to page 2 of the Kill Counter HUD settings. It switches between textures and in-game drawing.
+- With server status queries enabled, the main menu prefetches the first pages of Favorites and Server History. Servers are queried independently, and results received before opening a page appear immediately.
 Fixed:
 - Fixed the issue where the old bot association is carried over during active idle, idling again after returning, ordinary team switching and disconnection. Teammate/world HUD, TAB names and avatars, kill attribution, and chapter checkpoint bookkeeping to TAB are uniformly identified and associated by the bot's currently synchronized real player userid, connection and spectator status; when the association is cleared or cannot be confirmed, the old cache is no longer reused, health bar deduplication does not depend on displayed names, and players with the same name are not merged.
 - Fixed the issue where third-person ballistics correction is interrupted due to nearby objects behind the camera, overlapping teammates, and the centerline start point falling inside geometry; added eye-position ray check and occlusion status, retaining real collision, spread, recoil and AAC transition limits.
+- Fixed the Kills and Headshots tab in Chapter Results omitting Special Infected kill points and headshot bonuses. The page score and ranking now include those points.
 	Preset Asset Pack:
 Added:
 - Added gauge, teammate notification card and two interaction progress bar textures. The corresponding new asset pack must be installed; in-game drawing is used when assets are missing.

@@ -85,10 +85,62 @@ bool MainUiHubDispatch(int action){
  }else return false;
  g_mainUiHubRowsRevision=~0u;++g_mainUiTextRevision;return true;
 }
+static int MainUiCollectServerQueries(char (&addresses)[kMainUiQueryMax][96]) {
+ static_assert(kMainUiHubPageSize <= kMainUiQueryPageMax && kMainUiCustomServerPageSize <= kMainUiQueryPageMax);
+ int count = 0;
+ auto add = [&](const char* endpoint) {
+  if (!MainUiLayoutParamValid(900, endpoint)) return;
+  for (int i = 0; i < count; ++i)
+   if (_stricmp(addresses[i], endpoint) == 0) return;
+  if (count < kMainUiQueryMax) strcpy_s(addresses[count++], endpoint);
+ };
+
+ // Keep both landing lists warm as the user moves between home and their server pages.
+ for (int i = 0; i < g_mainUiHub.recentCount && i < kMainUiRecentMax; ++i)
+  add(g_mainUiHub.recent[i].address);
+ const auto* favorites = MainUiLayoutFind(217);
+ if (favorites && favorites->visible && favorites->action == 903) {
+  int rows = 0;
+  for (int i = 0; i < g_mainUiAppliedLayout.count && rows < kMainUiCustomServerPageSize; ++i) {
+   const auto& slot = g_mainUiAppliedLayout.slots[i];
+   if (!slot.visible || slot.parent != favorites->id) continue;
+   ++rows;
+   if (slot.action == 900) add(slot.parameter);
+  }
+ }
+
+ if (g_mainUiPanel == 5 && g_mainUiServerTab) {
+  int indices[kMainUiLayoutMax]{};
+  const int total = MainUiHubFavorites(indices);
+  const int first = g_mainUiHubPage*kMainUiHubPageSize;
+  for (int i = first; i < first+kMainUiHubPageSize && i < total; ++i)
+   add(g_mainUiAppliedLayout.slots[indices[i]].parameter);
+ } else if (g_mainUiPanel == 0 && g_mainUiFlyout == 12) {
+  int indices[kMainUiLayoutMax]{};
+  const int total = MainUiCustomChildren(indices), perPage = MainUiCustomPageSize();
+  const int first = g_mainUiCustomPage*perPage;
+  for (int i = first; i < first+perPage && i < total; ++i) {
+   const auto& slot = g_mainUiAppliedLayout.slots[indices[i]];
+   if (slot.action == 900) add(slot.parameter);
+  }
+ } else if (g_mainUiPanel == 0 && g_mainUiFlyout < 0) {
+  int rows = 0;
+  for (int i = 0; i < g_mainUiAppliedLayout.count && rows < kMainUiQueryPageMax; ++i) {
+   const auto& slot = g_mainUiAppliedLayout.slots[i];
+   if (!slot.visible || slot.parent >= 0 || slot.action != 900) continue;
+   ++rows;
+   add(slot.parameter);
+  }
+ }
+ return count;
+}
+
 void MainUiHubPump(){
  MainUiConfigPersistPump();
  const bool on=g_optMainMenuUi&&SkeetoFeaturesOn();const bool show=on&&g_mainUiDraw&&g_mainUiInputReady.load(std::memory_order_relaxed)&&!g_mainUiNative&&!MainUiEditorActive()&&!g_mainUiUnderlay;
- MainUiServicesSetWanted(show,show&&g_optMainUiServerQuery&&(g_mainUiPanel==5||(g_mainUiPanel==0&&(g_mainUiFlyout<0||g_mainUiFlyout==12))));
+ const bool query = show && g_optMainUiServerQuery &&
+  (g_mainUiPanel == 5 || (g_mainUiPanel == 0 && (g_mainUiFlyout < 0 || g_mainUiFlyout == 12)));
+ MainUiServicesSetWanted(show, query);
  if(show)MainUiPrefetchReportAvatar();
  static bool importsAllowed=false;bool allowImports=on&&!g_mainUiConnected&&!g_mainUiInGame&&!g_mainUiLoading;
  if(importsAllowed&&!allowImports)MainUiServicesCancelProfiles();importsAllowed=allowImports;
@@ -117,23 +169,33 @@ void MainUiHubPump(){
  if((!g_optMainMenuUi||!g_optMainUiBattleArchive||!g_chapStatsSettings.enabled)&&g_mainUiBattleStart){g_mainUiBattleStart=0;g_mainUiBattleCaptured=false;}
  else if(g_optMainMenuUi&&g_optMainUiBattleArchive&&g_chapStatsSettings.enabled&&g_mainUiInGame&&!g_mainUiLoading&&!g_mainUiBattleStart){g_mainUiBattleStart=now;g_mainUiBattleCaptured=false;}
  if(!show)return;
- if(!g_mainUiHubReadAt||(LONG)(now-g_mainUiHubReadAt)>=200){g_mainUiHubReadAt=now;unsigned before=g_mainUiHub.revision;if(MainUiServicesCopy(&g_mainUiHub)&&before!=g_mainUiHub.revision){g_mainUiHubRowsRevision=~0u;if(g_mainUiHub.status==2)g_mainUiNotice=2;else if(g_mainUiHub.status==3)g_mainUiNotice=5;else if(g_mainUiHub.status==4)g_mainUiNotice=3;}}
+ static int readPanel=-1, readFlyout=-2;
+ if(!g_mainUiHubReadAt||(LONG)(now-g_mainUiHubReadAt)>=200||readPanel!=g_mainUiPanel||readFlyout!=g_mainUiFlyout){
+  unsigned before=g_mainUiHub.revision;
+  if(MainUiServicesCopy(&g_mainUiHub)){
+   g_mainUiHubReadAt=now;readPanel=g_mainUiPanel;readFlyout=g_mainUiFlyout;
+   if(before!=g_mainUiHub.revision){g_mainUiHubRowsRevision=~0u;if(g_mainUiHub.status==2)g_mainUiNotice=2;else if(g_mainUiHub.status==3)g_mainUiNotice=5;else if(g_mainUiHub.status==4)g_mainUiNotice=3;}
+  }
+ }
  char* profile=MainUiConfigBody();if(MainUiServicesTakeProfile(profile,kMainUiProfileBytes))g_mainUiNotice=MainUiConfigApply(profile)?4:2;
- if(g_optMainUiServerQuery){if(g_mainUiQueryCollectAt&&(LONG)(now-g_mainUiQueryCollectAt)<0)return;g_mainUiQueryCollectAt=now+200u;char addresses[kMainUiQueryMax][96]{};int n=0;
-  auto add=[&](const char* a){if(!MainUiLayoutParamValid(900,a)||n>=kMainUiQueryMax)return;for(int j=0;j<n;++j)if(!_stricmp(addresses[j],a))return;strcpy_s(addresses[n++],a);};
-  if(g_mainUiPanel==5){int indices[kMainUiLayoutMax]{},total=MainUiHubFavorites(indices),first=g_mainUiHubPage*kMainUiHubPageSize;for(int i=first;i<first+kMainUiHubPageSize;++i){if(g_mainUiServerTab){if(i<total)add(g_mainUiAppliedLayout.slots[indices[i]].parameter);}else if(i<g_mainUiHub.recentCount)add(g_mainUiHub.recent[i].address);}}
-  else if(g_mainUiPanel==0&&g_mainUiFlyout==12){int indices[kMainUiLayoutMax]{},total=MainUiCustomChildren(indices),perPage=MainUiCustomPageSize(),first=g_mainUiCustomPage*perPage;for(int i=first;i<first+perPage&&i<total;++i)if(g_mainUiAppliedLayout.slots[indices[i]].action==900)add(g_mainUiAppliedLayout.slots[indices[i]].parameter);}
-  else if(g_mainUiPanel==0&&g_mainUiFlyout<0){for(int i=0;i<g_mainUiAppliedLayout.count;++i){const auto& b=g_mainUiAppliedLayout.slots[i];if(b.visible&&b.parent<0&&b.action==900)add(b.parameter);}}
+ if(query){if(g_mainUiQueryCollectAt&&(LONG)(now-g_mainUiQueryCollectAt)<0)return;g_mainUiQueryCollectAt=now+200u;char addresses[kMainUiQueryMax][96]{};int n=MainUiCollectServerQueries(addresses);
   if(n!=g_mainUiQueryAddressCount||memcmp(addresses,g_mainUiQueryAddresses,sizeof(addresses))){if(MainUiServicesQuery((const char*)addresses,n)){memcpy(g_mainUiQueryAddresses,addresses,sizeof(addresses));g_mainUiQueryAddressCount=n;}}
- }else {g_mainUiQueryAddressCount=-1;g_mainUiQueryCollectAt=0;}
+ }else if(!g_optMainUiServerQuery){g_mainUiQueryAddressCount=-1;g_mainUiQueryCollectAt=0;}
 
 }
+static const MainUiServerStatus* MainUiFindServerStatus(const char* address) {
+ if (!g_optMainUiServerQuery) return nullptr;
+ for (int i = 0; i < g_mainUiHub.queryCount; ++i)
+  if (_stricmp(g_mainUiHub.queries[i].address, address) == 0) return &g_mainUiHub.queries[i];
+ return nullptr;
+}
+
 void MainUiServerPresentation(const MainUiLayoutSlot& b,const wchar_t** name,const wchar_t** details,unsigned* version){
  struct Card{unsigned revision=0,layout=0;bool ready=false,query=false;wchar_t name[192]{},details[192]{};};static Card cards[kMainUiLayoutMax]{};
  uintptr_t offset=(uintptr_t)&b-(uintptr_t)g_mainUiAppliedLayout.slots;int index=offset<sizeof(g_mainUiAppliedLayout.slots)?(int)(offset/sizeof(b)):-1;
  if(index<0){*name=b.text;*details=L"";*version=0;return;}auto& c=cards[index];
  if(!c.ready||c.revision!=g_mainUiHub.revision||c.layout!=g_mainUiTextRevision||c.query!=g_optMainUiServerQuery){
-  const MainUiServerStatus* status=nullptr;for(int j=0;j<g_mainUiHub.queryCount&&j<kMainUiQueryMax;++j)if(!_stricmp(g_mainUiHub.queries[j].address,b.parameter))status=&g_mainUiHub.queries[j];
+  const auto* status = MainUiFindServerStatus(b.parameter);
   wchar_t address[96]{},map[96]{};char connect[96]{};MainUiServerConnectParameter(b.parameter,connect,sizeof(connect));MultiByteToWideChar(CP_UTF8,0,connect,-1,address,96);
   if(status&&status->name[0])MultiByteToWideChar(CP_UTF8,0,status->name,-1,c.name,192);else wcscpy_s(c.name,b.text[0]?b.text:address);
   if(g_optMainUiServerQuery&&status&&status->state==1){MultiByteToWideChar(CP_UTF8,0,status->map,-1,map,96);swprintf_s(c.details,L"%s | %d/%d | %s",address,status->players,status->maxPlayers,map);}
@@ -169,10 +231,11 @@ void MainUiHubDraw(bool registration){
  if(g_mainUiHubRowsRevision!=g_mainUiHub.revision){
   memset(g_mainUiHubRows,0,sizeof(g_mainUiHubRows));memset(g_mainUiHubDetails,0,sizeof(g_mainUiHubDetails));
   for(int i=0;i<kMainUiHubPageSize&&first+i<count;++i){int at=first+i;
-   if(g_mainUiPanel==5){const char* address=g_mainUiServerTab?g_mainUiAppliedLayout.slots[rows[at]].parameter:g_mainUiHub.recent[at].address;const char* name=g_mainUiServerTab?g_mainUiAppliedLayout.slots[rows[at]].title:g_mainUiHub.recent[at].name;MainUiServerStatus* status=nullptr;for(int j=0;j<g_mainUiHub.queryCount;++j)if(!_stricmp(g_mainUiHub.queries[j].address,address))status=&g_mainUiHub.queries[j];
+   if(g_mainUiPanel==5){const char* address=g_mainUiServerTab?g_mainUiAppliedLayout.slots[rows[at]].parameter:g_mainUiHub.recent[at].address;const char* name=g_mainUiServerTab?g_mainUiAppliedLayout.slots[rows[at]].title:g_mainUiHub.recent[at].name;
+    const auto* status = MainUiFindServerStatus(address);
     if(status&&status->name[0])name=status->name;MultiByteToWideChar(CP_UTF8,0,name[0]?name:address,-1,g_mainUiHubRows[i],192);wchar_t addr[96]{},map[96]{};char connect[96]{};MainUiServerConnectParameter(address,connect,sizeof(connect));MultiByteToWideChar(CP_UTF8,0,connect,-1,addr,96);
     if(status&&status->state==1){MultiByteToWideChar(CP_UTF8,0,status->map,-1,map,96);swprintf_s(g_mainUiHubDetails[i],L"%s | %d/%d | %s | %d ms",addr,status->players,status->maxPlayers,map,status->ping);}
-    else swprintf_s(g_mainUiHubDetails[i],L"%s | %s",addr,UiText(status&&status->state==3?UiId::MainUiQueryIpOnly:UiId::MainUiQueryUnknown,status&&status->state==3?L"查询需有效 IPv4 / IPv6 地址":L"状态未知 / 尚未查询"));
+    else swprintf_s(g_mainUiHubDetails[i],L"%s | %s",addr,UiText(!g_optMainUiServerQuery?UiId::MainUiServerQueryOff:status&&status->state==3?UiId::MainUiQueryIpOnly:UiId::MainUiQueryUnknown,!g_optMainUiServerQuery?L"状态查询关闭":status&&status->state==3?L"查询需有效 IPv4 / IPv6 地址":L"状态未知 / 尚未查询"));
    }else if(g_mainUiPanel==6){const auto& b=g_mainUiHub.battles[at];wchar_t map[96]{},date[32]{},score[48]{};MultiByteToWideChar(CP_UTF8,0,b.map,-1,map,96);time_t stamp=(time_t)b.time;tm when{};if(!localtime_s(&when,&stamp))wcsftime(date,_countof(date),L"%m-%d %H:%M",&when);swprintf_s(g_mainUiHubRows[i],L"%s | %s",date,map);if(b.scoreEnabled)swprintf_s(score,UiText(UiId::MainUiRecordedScore,L"评分 %d"),b.score/100);else wcscpy_s(score,UiText(UiId::MainUiScoreDisabled,L"评分关闭"));int si=0;for(int k=1;k<=6;++k)si+=b.stats[k];swprintf_s(g_mainUiHubDetails[i],L"%d:%02d | %s | CI %d / SI %d | %s",b.seconds/60,b.seconds%60,UiText(b.result==0?UiId::MainUiSettled:b.result==1?UiId::MainUiFailed:UiId::MainUiIncomplete,b.result==0?L"章节结算":b.result==1?L"失败":L"未完成"),b.stats[0],si,score);
    }else MultiByteToWideChar(CP_UTF8,0,g_mainUiHub.profiles[at],-1,g_mainUiHubRows[i],192);
   }g_mainUiHubRowsRevision=g_mainUiHub.revision;++g_mainUiTextRevision;

@@ -14,15 +14,15 @@
 
 enum class ElimHudMenuAction : unsigned char {
 	Toggle, CycleMode, AdjustScale, CycleLang, CyclePreset, OpenLineSettings, ResetCounts, CycleNumStyle, CycleTankMode,
+	ToggleTexture,
 };
 struct ElimHudMenuItem { ElimHudMenuAction action; };
 inline constexpr ElimHudMenuItem kElimHudMenuItems[] = {
 	{ElimHudMenuAction::Toggle}, {ElimHudMenuAction::CycleMode}, {ElimHudMenuAction::AdjustScale},
 	{ElimHudMenuAction::CycleLang}, {ElimHudMenuAction::CyclePreset}, {ElimHudMenuAction::OpenLineSettings},
 	{ElimHudMenuAction::ResetCounts}, {ElimHudMenuAction::CycleNumStyle}, {ElimHudMenuAction::CycleTankMode},
+	{ElimHudMenuAction::ToggleTexture},
 };
-static_assert(_countof(kElimHudMenuItems) == 9 && _countof(kElimHudMenuItems) <= kMenuItemsPerPage,
-	"elim HUD settings must stay within one numbered page");
 
 enum class InstrumentHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition, ToggleTexture };
 struct InstrumentHudMenuItem { InstrumentHudMenuAction action; };
@@ -58,8 +58,9 @@ void ElimHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLO
 	rule();
 	int y = 52;
 	const int lh = MenuDesignLineH();
-	for (int i = 0; i < SinglePageMenuItemCount(kElimHudMenuItems); ++i) {
-		const int digit = i + 1;
+	const int begin = g_menuSub * kMenuItemsPerPage;
+	for (int i = begin; i < begin + kMenuItemsPerPage && i < (int)_countof(kElimHudMenuItems); ++i) {
+		const int digit = i - begin + 1;
 		COLORREF rowColor = cText;
 		switch (kElimHudMenuItems[i].action) {
 		case ElimHudMenuAction::Toggle:
@@ -94,6 +95,11 @@ void ElimHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLO
 		case ElimHudMenuAction::CycleTankMode:
 			swprintf_s(buf, 192, UiText(UiId::ElimTankModeRow, L"[9] Tank计数模式 【%s】"), ElimTankModeName());
 			break;
+		case ElimHudMenuAction::ToggleTexture:
+			swprintf_s(buf, 192, UiText(UiId::MateAlertStyle, L"[2] 显示样式 【%s】"),
+				g_elimTexture ? UiText(UiId::MateAlertStyleTexture, L"贴图")
+					: UiText(UiId::MateAlertStyleDraw, L"游戏内绘制"));
+			break;
 		default:
 			buf[0] = L'\0';
 			rowColor = cMuted;
@@ -125,8 +131,7 @@ void ElimHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLO
 }
 
 template <class Line, class Rule, class Footer>
-void ElimHudLinesMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF cText,
-	COLORREF cHint) {
+void ElimHudLinesMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF cHint) {
 	if (g_menuPage != kMenuPageElimLines) return;
 	wchar_t buf[192]{};
 	swprintf_s(buf, 192, UiText(UiId::Text_8274a558, L"击杀 HUD 单独开关  v%s"), SKEETO_VERSION_W);
@@ -140,12 +145,7 @@ void ElimHudLinesMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle,
 		swprintf_s(buf, 192, L"[%d] %s  %s", i + 1, row, MenuOnOff(on));
 		line(72 + i * (MenuDesignLineH() + 10), MenuToggleRgb(on), buf);
 	}
-	swprintf_s(buf, 192, UiText(UiId::MateAlertStyle, L"[2] 显示样式 【%s】"),
-				g_elimTexture ? UiText(UiId::MateAlertStyleTexture, L"贴图")
-					: UiText(UiId::MateAlertStyleDraw, L"游戏内绘制"));
-	MenuRenumberItem(buf, _countof(buf), kElimLineCount + 1);
-	line(72 + kElimLineCount * (MenuDesignLineH() + 10), cText, buf);
-	line(72 + (kElimLineCount + 1) * (MenuDesignLineH() + 10) + 8, cHint,
+	line(72 + kElimLineCount * (MenuDesignLineH() + 10) + 8, cHint,
 		UiText(UiId::Text_ed168d08, L"    完整/精简预设仍在上一页 [5]"));
 	footer();
 }

@@ -72,11 +72,13 @@ static int ChapStatsSiKills(const ChapStatsRec& r) {
 }
 
 static int ChapStatsPageScoreContribution(const ChapStatsPanelView& panel, const ChapStatsRec& r, int pageKind) {
+	if (pageKind == kCsKindKills) {
+		// This page shows all kills, including SI even when their detail tab is hidden.
+		const ChapStatsScoreParts kills = ChapStatsComputeScore(r, panel.weights, {true, true, false, false, false});
+		return kills.kills + kills.hs;
+	}
 	const ChapStatsScoreParts p = ChapStatsComputeScore(r, panel.weights, panel.pages.categories);
 	switch (pageKind) {
-	case kCsKindKills:
-		// SI is credited exclusively to its detail page, never twice in total.
-		return p.kills + p.hs - p.siKills - p.siHs;
 	case kCsKindDmg:
 		return p.dmg;
 	case kCsKindSi:
@@ -102,11 +104,6 @@ static const wchar_t* ChapStatsDisplayScoreLabel(const ChapStatsPanelView& panel
 	if (ChapStatsPageKind(panel.pages, page) == kCsKindScore)
 		return UiText(UiId::ChapStatsCardScore, L"总分");
 	return UiText(UiId::ChapStatsCardPageScore, L"本页得分");
-}
-
-static int ChapStatsScoreMetric(const ChapStatsPanelView& panel, const ChapStatsRec& r, int page) {
-	return panel.pages.score
-		? ChapStatsPageScoreContribution(panel, r, ChapStatsPageKind(panel.pages, page)) : ChapStatsKills(r);
 }
 
 static bool ChapStatsIsScoreCol(int col) {
@@ -731,8 +728,8 @@ bool ChapStatsDrawPanel(const ChapStatsSet& S, const ChapStatsPanelView& panel,
 		while (j > 0) {
 			const ChapStatsRec& a = S.rec[key];
 			const ChapStatsRec& b = S.rec[idx[j - 1]];
-			const int ka = ChapStatsScoreMetric(panel, a, page);
-			const int kb = ChapStatsScoreMetric(panel, b, page);
+			const int ka = ChapStatsDisplayScore(panel, a, page);
+			const int kb = ChapStatsDisplayScore(panel, b, page);
 			const bool before = ka != kb ? ka > kb : (a.bot != b.bot ? !a.bot : a.userid < b.userid);
 			if (!before) break;
 			idx[j] = idx[j - 1];

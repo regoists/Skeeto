@@ -483,7 +483,7 @@ void MenuPaintEngine() {
 			ElimHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
 			break;
 		case kMenuPageElimLines:
-			ElimHudLinesMenuPaint(line, rule, footerNav, cTitle, cText, cHint);
+			ElimHudLinesMenuPaint(line, rule, footerNav, cTitle, cHint);
 			break;
 		case kMenuPageCustomHudHub:
 			CustomHudHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, onoff, col);

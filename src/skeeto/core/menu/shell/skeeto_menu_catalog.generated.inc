@@ -543,6 +543,16 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"评分变化 HUD", L"Score change HUD", L"评分变化 HUD", L"Score change HUD", L"自定义 HUD > 章节结算面板 HUD > 评分变化 HUD", L"Custom HUD > Chapter Stats Panel HUD > Score change HUD", L"", {93, 0, 1}, false, false}, // ChapStatsScoreHudToggle
     {L"整体大小", L"Overall size", L"评分变化 HUD", L"Score change HUD", L"自定义 HUD > 章节结算面板 HUD > 评分变化 HUD", L"Custom HUD > Chapter Stats Panel HUD > Score change HUD", L"", {93, 0, 2}, false, false}, // ChapStatsScoreHudScaleRow
     {L"复位位置（原始位置）", L"Reset position (original location)", L"评分变化 HUD", L"Score change HUD", L"自定义 HUD > 章节结算面板 HUD > 评分变化 HUD", L"Custom HUD > Chapter Stats Panel HUD > Score change HUD", L"", {93, 0, 3}, false, false}, // ChapStatsScoreHudReset
+    {L"显示击杀 HUD", L"Show kill HUD", L"击杀统计 HUD", L"Kill counter HUD", L"自定义 HUD > 击杀统计 HUD", L"Custom HUD > Kill counter HUD", L"", {5, 0, 1}, false, false}, // Text_9014f626
+    {L"统计模式", L"Counter mode", L"击杀统计 HUD", L"Kill counter HUD", L"自定义 HUD > 击杀统计 HUD", L"Custom HUD > Kill counter HUD", L"", {5, 0, 2}, false, false}, // Text_32ae4c6e
+    {L"整体", L"Scale", L"击杀统计 HUD", L"Kill counter HUD", L"自定义 HUD > 击杀统计 HUD", L"Custom HUD > Kill counter HUD", L"", {5, 0, 3}, false, false}, // Text_164c26c2
+    {L"语言", L"Language", L"击杀统计 HUD", L"Kill counter HUD", L"自定义 HUD > 击杀统计 HUD", L"Custom HUD > Kill counter HUD", L"", {5, 0, 4}, false, false}, // Text_8787808f
+    {L"显示", L"Display", L"击杀统计 HUD", L"Kill counter HUD", L"自定义 HUD > 击杀统计 HUD", L"Custom HUD > Kill counter HUD", L"", {5, 0, 5}, false, false}, // Text_d52dca2c
+    {L"单独开关", L"Individual toggles [Settings]", L"击杀统计 HUD", L"Kill counter HUD", L"自定义 HUD > 击杀统计 HUD", L"Custom HUD > Kill counter HUD", L"", {5, 0, 6}, false, false}, // Text_755ff728
+    {L"清零当前计数", L"Reset current counters", L"击杀统计 HUD", L"Kill counter HUD", L"自定义 HUD > 击杀统计 HUD", L"Custom HUD > Kill counter HUD", L"", {5, 0, 7}, false, false}, // Text_60bfbf12
+    {L"数字显示", L"Number format", L"击杀统计 HUD", L"Kill counter HUD", L"自定义 HUD > 击杀统计 HUD", L"Custom HUD > Kill counter HUD", L"", {5, 0, 8}, false, false}, // Text_37102588
+    {L"Tank计数模式", L"Tank count mode", L"击杀统计 HUD", L"Kill counter HUD", L"自定义 HUD > 击杀统计 HUD", L"Custom HUD > Kill counter HUD", L"", {5, 0, 9}, false, false}, // ElimTankModeRow
+    {L"显示样式", L"Display style", L"击杀统计 HUD", L"Kill counter HUD", L"自定义 HUD > 击杀统计 HUD", L"Custom HUD > Kill counter HUD", L"", {5, 1, 1}, false, false}, // MateAlertStyle
     {L"显示网络参数 HUD", L"Show network stats HUD", L"开启时隐藏原版 net_graph；关闭后恢复开启前的档位", L"Hides stock net_graph while enabled; restores its previous level when disabled", L"自定义 HUD > 网络参数 HUD", L"Custom HUD > Network stats HUD", L"", {39, 0, 1}, false, false}, // Text_8fe6b4be
     {L"信息显示", L"Detail mode", L"简洁：FPS / Ping / Lerp、SV Tick / CL Tick、Loss / Choke。完整：再加 IN/OUT 流量；SV 为服务器帧率，VAR 为帧时间抖动（msec）。", L"Compact: FPS / Ping / Lerp, SV Tick / CL Tick, Loss / Choke. Full: also IN/OUT throughput; SV is server frame rate, VAR is frame-time jitter (msec).", L"自定义 HUD > 网络参数 HUD", L"Custom HUD > Network stats HUD", L"", {39, 0, 2}, false, false}, // NetGraphHudDetailToggle
     {L"整体", L"Scale", L"方向键全屏挪位置（按住连移，Shift 大步）", L"Arrow keys move anywhere (hold to repeat,", L"自定义 HUD > 网络参数 HUD", L"Custom HUD > Network stats HUD", L"", {39, 0, 3}, false, false}, // Text_21a3e2e2

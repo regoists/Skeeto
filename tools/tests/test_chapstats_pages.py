@@ -339,7 +339,7 @@ int main(int argc, char** argv) {
     } else if (test == 0) {
         // 30.5 non-SI kills + 9 SI + 10 team + 2 special; no duplicate SI.
         ok &= Check(ChapStatsScoreTotal(r), 5150, "all enabled total");
-        ok &= Check(ChapStatsPageScoreContribution(r, kCsKindKills), 3050, "kills page");
+        ok &= Check(ChapStatsPageScoreContribution(r, kCsKindKills), 3950, "kills page includes SI");
         ok &= Check(ChapStatsPageScoreContribution(r, kCsKindSi), 900, "SI page");
         ok &= Check(ChapStatsPageScoreContribution(r, kCsKindTeam), 1000, "team page");
         ok &= Check(ChapStatsPageScoreContribution(r, kCsKindSpec), 200, "special page");
@@ -348,6 +348,7 @@ int main(int argc, char** argv) {
         ok &= Check(ChapStatsScoreTotal(r), 2100, "hidden kills");
         g_chapStatsSettings.kills = true; g_chapStatsSettings.specialInfected = false;
         ok &= Check(ChapStatsScoreTotal(r), 4250, "hidden SI");
+        ok &= Check(ChapStatsPageScoreContribution(r, kCsKindKills), 3950, "kills page still shows SI");
         g_chapStatsSettings.specialInfected = true; g_chapStatsSettings.team = false;
         ok &= Check(ChapStatsScoreTotal(r), 4150, "hidden team");
         g_chapStatsSettings.team = true; g_chapStatsSettings.special = false;
@@ -403,6 +404,18 @@ int main(int argc, char** argv) {
         S.rec[0].bot = false; idx[0] = 1; idx[1] = 0;
         Sort(S, idx, total, page);
         ok &= Check(idx[0], 0, "equal score userid order");
+
+        // Match the reported kill counts, using Boomer weights for all SI in this fixture.
+        S.n = 3;
+        S.rec[0] = {}; S.rec[1] = {}; S.rec[2] = {};
+        S.rec[0].st[kCsBoomer] = 52; S.rec[0].hsKill[kCsBoomer] = 14; S.rec[0].st[kCsWitch] = 1;
+        S.rec[1].st[kCsBoomer] = 71; S.rec[1].hsKill[kCsBoomer] = 9; S.rec[1].st[kCsTank] = 1;
+        S.rec[2].st[kCsBoomer] = 66; S.rec[2].hsKill[kCsBoomer] = 27;
+        int killsOrder[32] = {0, 1, 2};
+        Sort(S, killsOrder, S.n, 1);
+        ok &= Check(killsOrder[0], 1, "kills page ranks using SI points");
+        ok &= Check(killsOrder[1], 2, "headshot bonus is included in the ranking");
+        ok &= Check(ChapStatsDisplayScore(TestPanel(), S.rec[1], 1), 15150, "displayed kills page score");
     } else if (test == 4) {
         ChapStatsRec special{};
         special.st[kCsMeleeSi] = 2;
@@ -675,7 +688,7 @@ class ChapterPages(unittest.TestCase):
             result = subprocess.run([str(self.exe), str(case)], cwd=case_root, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-    def test_scores_are_owned_by_one_page(self): self.run_case(0)
+    def test_kill_score_breakdowns_do_not_duplicate_total(self): self.run_case(0)
     def test_hidden_categories_leave_the_total(self): self.run_case(1)
     def test_all_visibility_combinations(self): self.run_case(2)
     def test_actual_paint_sort_uses_current_page(self): self.run_case(3)

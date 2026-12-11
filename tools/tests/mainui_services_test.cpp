@@ -25,16 +25,37 @@ static void Parser(){auto p=Packet();MainUiServerStatus s{};assert(MainUiA2sPars
 }
 // Snapshots carry ten squad records (~40 KB); share one buffer so unoptimised test frames stay small.
 static const MainUiHubSnapshot& Snapshot(){static MainUiHubSnapshot s;assert(MainUiServicesCopy(&s));return s;}
-static void Network(int family,bool bracket=true){
+static void Network(int family,bool bracket=true,bool silentFirst=false){
  WSADATA w{};assert(WSAStartup(MAKEWORD(2,2),&w)==0);SOCKET server=socket(family,SOCK_DGRAM,IPPROTO_UDP);assert(server!=INVALID_SOCKET);
  sockaddr_storage addr{};int length=0;unsigned short port=0;
  if(family==AF_INET6){auto* v=(sockaddr_in6*)&addr;v->sin6_family=AF_INET6;v->sin6_addr=in6addr_loopback;length=sizeof(*v);}else{auto* v=(sockaddr_in*)&addr;v->sin_family=AF_INET;v->sin_addr.s_addr=htonl(INADDR_LOOPBACK);length=sizeof(*v);}
  assert(bind(server,(sockaddr*)&addr,length)==0);assert(getsockname(server,(sockaddr*)&addr,&length)==0);port=family==AF_INET6?ntohs(((sockaddr_in6*)&addr)->sin6_port):ntohs(((sockaddr_in*)&addr)->sin_port);DWORD timeout=2000;setsockopt(server,SOL_SOCKET,SO_RCVTIMEO,(char*)&timeout,sizeof(timeout));
  std::thread responder([&]{unsigned char input[64]{};sockaddr_storage peer{};int size=sizeof(peer);int n=recvfrom(server,(char*)input,sizeof(input),0,(sockaddr*)&peer,&size);assert(n==25&&input[4]==0x54);unsigned char challenge[]={255,255,255,255,0x41,1,2,3,4};assert(sendto(server,(char*)challenge,sizeof(challenge),0,(sockaddr*)&peer,size)==9);
   n=recvfrom(server,(char*)input,sizeof(input),0,(sockaddr*)&peer,&size);assert(n==29&&!memcmp(input+25,challenge+5,4));auto p=Packet();assert(sendto(server,(char*)p.data(),(int)p.size(),0,(sockaddr*)&peer,size)==(int)p.size());});
- char targets[1][96]{};if(family==AF_INET6)sprintf_s(targets[0],bracket?"[::1]:27015@%d":"::1@%d",port);else sprintf_s(targets[0],"127.0.0.1:27015@%d",port);assert(MainUiServicesQuery((char*)targets,1));MainUiServicesSetWanted(true,true);
- DWORD begin=GetTickCount();MainUiHubSnapshot state{};do{MainUiServicesWorkerPump();state=Snapshot();if(state.queries[0].state==1)break;Sleep(5);}while(GetTickCount()-begin<2000);
- assert(state.queryCount==1&&state.queries[0].state==1&&state.queries[0].players==3);responder.join();
+ SOCKET silent=INVALID_SOCKET;
+ char targets[2][96]{};int live=silentFirst?1:0;
+ if(silentFirst){
+  silent=socket(AF_INET,SOCK_DGRAM,IPPROTO_UDP);assert(silent!=INVALID_SOCKET);
+  sockaddr_in local{};local.sin_family=AF_INET;local.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
+  int size=sizeof(local);assert(bind(silent,(sockaddr*)&local,size)==0);
+  assert(getsockname(silent,(sockaddr*)&local,&size)==0);
+  sprintf_s(targets[0],"127.0.0.1:27015@%d",ntohs(local.sin_port));
+ }
+ if(family==AF_INET6)sprintf_s(targets[live],bracket?"[::1]:27015@%d":"::1@%d",port);else sprintf_s(targets[live],"127.0.0.1:27015@%d",port);
+ assert(MainUiServicesQuery((char*)targets,live+1));MainUiServicesSetWanted(true,true);
+ DWORD begin=GetTickCount();MainUiHubSnapshot state{};do{MainUiServicesWorkerPump();state=Snapshot();if(state.queries[live].state==1)break;Sleep(silentFirst?50:5);}while(GetTickCount()-begin<2000);
+ assert(state.queryCount==live+1&&state.queries[live].state==1&&state.queries[live].players==3);responder.join();
+ if(silentFirst){
+  printf("Loopback server after silent target: %lu ms, first target state %d\n",GetTickCount()-begin,state.queries[0].state);fflush(stdout);
+  assert(state.queries[0].state==4); // The second server may reply while the first is still waiting.
+  // The responding server moves to the first row and starts refreshing. Its last result stays visible.
+  assert(MainUiServicesQuery(targets[live],1));MainUiServicesWorkerPump();
+  const auto& refreshed=Snapshot();assert(refreshed.queryCount==1&&refreshed.queries[0].state==1);
+  assert(!strcmp(refreshed.queries[0].address,targets[live])&&refreshed.queries[0].players==3);
+  // Consume that refresh request before checking that disabling the page stops new sends.
+  char packet[64]{};assert(recv(server,packet,sizeof(packet),0)==25);
+  closesocket(silent);
+ }
  MainUiServicesSetWanted(false,false);MainUiServicesWorkerPump();
  // Closing the view must send no further packets.
  u_long nonblock=1;ioctlsocket(server,FIONBIO,&nonblock);char input[64]{};assert(recv(server,input,sizeof(input),0)==SOCKET_ERROR&&WSAGetLastError()==WSAEWOULDBLOCK);
@@ -83,6 +104,7 @@ int main(int argc,char** argv){assert(argc==3);if(!strcmp(argv[2],"text")){TextR
   // Held dialog thread must not block shared IO, copied state or UDP service.
   unsigned revision=Snapshot().revision;assert(MainUiServicesRefresh());MainUiServicesWorkerPump();assert(Snapshot().revision>revision);
   Network(AF_INET);Network(AF_INET6);Network(AF_INET6,false); // includes actual challenge/response while the dialog is held.
+  Network(AF_INET,true,true);
   assert(MainUiServicesTestDialogActive());
   SetEvent(dialogGate);DWORD dialogEnd=GetTickCount()+2000;while(MainUiServicesTestDialogActive()&&(LONG)(GetTickCount()-dialogEnd)<0){MainUiServicesWorkerPump();Sleep(1);}assert(!MainUiServicesTestDialogActive());CloseHandle(dialogGate);MainUiServicesTestDialogGate(nullptr);
   // Expanded file limit: queue owns the payload even if the producer changes it.

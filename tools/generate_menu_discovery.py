@@ -191,7 +191,7 @@ TABLES = {
 # Action-only HUD/setup tables: registered for page wiring, but row labels are
 # painted dynamically (no UiId/text members). Skip bilingual catalog rows.
 CATALOG_EXCLUDE = frozenset({
-    "kElimHudMenuItems", "kTeamHealthMenuItems", "kKillFeedMenuItems",
+    "kTeamHealthMenuItems", "kKillFeedMenuItems",
     "kMemoryHudMenuItems", "kAdrenalineHudMenuItems",
     "kTongueCutHudMenuItems", "kVoiceHudMenuItems",
     "kUpgradeAmmoHudMenuItems", "kBwSelfHudMenuItems", "kMateAlertMenuItems",

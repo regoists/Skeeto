@@ -37,7 +37,7 @@ static void ElimHudMenuCycleMode() {
 }
 
 int ElimHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kElimHudMenuItems));
+	return MenuPageCountForItems((int)_countof(kElimHudMenuItems));
 }
 
 const wchar_t* ElimHudMenuModeLabel() {
@@ -54,9 +54,10 @@ bool ElimHudMenuKey(int digit) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const ElimHudMenuItem* item = SinglePageMenuItemAt(kElimHudMenuItems, g_menuSub, digit);
-	if (!item) return false;
-	switch (item->action) {
+	if (digit < 1 || digit > kMenuItemsPerPage) return false;
+	const unsigned index = g_menuSub * kMenuItemsPerPage + digit - 1;
+	if (index >= _countof(kElimHudMenuItems)) return false;
+	switch (kElimHudMenuItems[index].action) {
 	case ElimHudMenuAction::Toggle:
 		g_optElim = !g_optElim;
 		if (g_elimMode == 3) {
@@ -101,6 +102,9 @@ bool ElimHudMenuKey(int digit) {
 	case ElimHudMenuAction::CycleTankMode:
 		g_elimTankMode = g_elimTankMode == 0 ? 1 : 0;
 		break;
+	case ElimHudMenuAction::ToggleTexture:
+		g_elimTexture = !g_elimTexture;
+		break;
 	default:
 		return false;
 	}
@@ -120,13 +124,8 @@ bool ElimHudLinesMenuKey(int digit) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	if (digit == kElimLineCount + 1) {
-		g_elimTexture = !g_elimTexture;
-	} else if (digit >= 1 && digit <= kElimLineCount) {
-		ElimSetLine(digit - 1, !ElimLineOn(digit - 1));
-	} else {
-		return false;
-	}
+	if (digit < 1 || digit > kElimLineCount) return false;
+	ElimSetLine(digit - 1, !ElimLineOn(digit - 1));
 	ClampElimHud();
 	SaveSettings();
 	Log("menu: elimShow=%d", g_elimShow);
