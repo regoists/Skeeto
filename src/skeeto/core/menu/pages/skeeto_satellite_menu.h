@@ -220,12 +220,13 @@ inline constexpr AdrenalineHudMenuItem kAdrenalineHudMenuItems[] = {
 static_assert(_countof(kAdrenalineHudMenuItems) == 3 && _countof(kAdrenalineHudMenuItems) <= kMenuItemsPerPage,
 	"adrenaline HUD settings must stay within one numbered page");
 
-enum class ShoveHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
+enum class ShoveHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition, ToggleTexture };
 struct ShoveHudMenuItem { ShoveHudMenuAction action; };
 inline constexpr ShoveHudMenuItem kShoveHudMenuItems[] = {
 	{ShoveHudMenuAction::Toggle}, {ShoveHudMenuAction::AdjustScale}, {ShoveHudMenuAction::ResetPosition},
+	{ShoveHudMenuAction::ToggleTexture},
 };
-static_assert(_countof(kShoveHudMenuItems) == 3 && _countof(kShoveHudMenuItems) <= kMenuItemsPerPage,
+static_assert(_countof(kShoveHudMenuItems) == 4 && _countof(kShoveHudMenuItems) <= kMenuItemsPerPage,
 	"shove HUD settings must stay within one numbered page");
 
 enum class HazardHudMenuAction : unsigned char {
@@ -319,6 +320,11 @@ void ShoveHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 				swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
 					g_shoveHudScale, g_shoveHudFont);
 				rowColor = cAdjust;
+				break;
+			case ShoveHudMenuAction::ToggleTexture:
+				swprintf_s(buf, _countof(buf), UiText(UiId::ShoveHudStyle, L"[4] 显示样式 %s"),
+					g_shoveHudTexture ? UiText(UiId::MateAlertStyleTexture, L"贴图")
+						: UiText(UiId::WorldNoticeStyleClassic, L"原版绘制"));
 				break;
 			case ShoveHudMenuAction::ResetPosition:
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_f7cd8255, L"[3] 复位位置"), _TRUNCATE);

@@ -1,5 +1,6 @@
 #include "settings/skeeto_satellite_hud_settings.h"
 #include "hud/shared/skeeto_interaction_skin.h"
+#include "hud/satellite/skeeto_shove_hud_skin.h"
 #include "hud/satellite/skeeto_satellite_hud_externs.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/skeeto_host.h"
@@ -8,6 +9,8 @@
 
 #include <cstdio>
 #include <cstring>
+
+bool g_shoveHudTexture = shove_hud::kDefaultTexture;
 
 static bool g_satHadRevLayoutFont = false;
 static bool g_satHadAdrenLayoutFont = false;
@@ -166,6 +169,7 @@ static bool SatelliteHudLoadSetting(const char* line) {
 	if (sscanf(line, "adrenhud_font=%d", &v) == 1) { g_adrenHudFont = v; return true; }
 	if (sscanf(line, "adrenhud_scale=%d", &v) == 1) { g_adrenHudScale = v; return true; }
 	if (sscanf(line, "shovehud=%d", &v) == 1) { g_optShoveHud = v != 0; return true; }
+	if (sscanf(line, "shovehud_texture=%d", &v) == 1) { g_shoveHudTexture = v != 0; return true; }
 	if (sscanf(line, "shovehud_abs=%d", &v) == 1) { g_shoveHudAbs = v != 0; return true; }
 	if (sscanf(line, "shovehud_align=%d", &v) == 1) { g_shoveHudAlign = v; return true; }
 	if (sscanf(line, "shovehud_offset_x=%d", &v) == 1) { g_shoveHudOffX = v; return true; }
@@ -229,6 +233,7 @@ static void SatelliteHudSettingsSave(FILE* f) {
 		"adrenhud_offset_y=%d\n"
 		"adrenhud_font=%d\n"
 		"shovehud=%d\n"
+		"shovehud_texture=%d\n"
 		"shovehud_abs=%d\n"
 		"shovehud_align=%d\n"
 		"shovehud_offset_x=%d\n"
@@ -273,6 +278,7 @@ static void SatelliteHudSettingsSave(FILE* f) {
 		g_adrenHudOffY,
 		g_adrenHudFont,
 		g_optShoveHud ? 1 : 0,
+		g_shoveHudTexture ? 1 : 0,
 		g_shoveHudAbs ? 1 : 0,
 		g_shoveHudAlign,
 		g_shoveHudOffX,
@@ -418,6 +424,7 @@ void SatelliteHudSettingsResetDefaults() {
 	AdrenHudResetPos();
 	g_adrenHudFont = 28;
 	g_optShoveHud = false;
+	g_shoveHudTexture = shove_hud::kDefaultTexture;
 	ShoveHudResetPos();
 	g_shoveHudFont = 18;
 	g_optFireGateHud = false;

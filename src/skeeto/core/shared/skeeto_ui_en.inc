@@ -341,6 +341,7 @@ SKEETO_UI(Text_14f381a3, L"[2] Display style [%s]")
 SKEETO_UI(Text_1528cbc8, L"    Current local time; movable")
 // L"[1] 显示推击 HUD %s"
 SKEETO_UI(Text_156ccf36, L"[1] Show shove HUD %s")
+SKEETO_UI(ShoveHudStyle, L"[4] Display style %s")
 // L"强制移除地图狗屎滤镜  v%s"
 SKEETO_UI(Text_15768c46, L"Force map color filters off  v%s")
 // L"无法用系统默认程序打开该文件。"

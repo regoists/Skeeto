@@ -1,4 +1,5 @@
 #include "hud/satellite/skeeto_adren_shove_hud.h"
+#include "hud/satellite/skeeto_shove_hud_skin.h"
 #include "hud/satellite/skeeto_adren_shove_hud_bus_externs.h"
 #include "hud/satellite/skeeto_satellite_hud_externs.h"
 #include "hud/satellite/skeeto_hud.h"
@@ -432,15 +433,36 @@ void ShoveHudPaint() {
 	const int rowW = maxP * slot + (maxP - 1) * gap;
 	const int h1 = HudScalePx(g_shoveHudLayoutFont, sc) + 2;
 	const int padX = HudScalePx(10, sc), padY = HudScalePx(8, sc);
-	const int panelW = padX * 2 + (rowW > 120 ? rowW : 120);
-	const int panelH = padY * 2 + h1 + 6 + slot + 10 + 6;
-	int x = 0, y = 0;
-	HudFinalizePos(&g_shoveHudAbs, &g_shoveHudOffX, &g_shoveHudOffY, g_shoveHudAlign, sw, sh, panelW, panelH, &x, &y);
-
 	const bool fat = (pen >= maxP);
 	const int cr = fat ? 255 : 120;
 	const int cg = fat ? 90 : 190;
 	const int cb = fat ? 70 : 220;
+
+	wchar_t title[40]{};
+	if (fat)
+		wcsncpy(title, UiText(UiId::Text_90346e5e, L"推击疲劳"), 39);
+	else
+		swprintf_s(title, 40, UiText(UiId::Text_b0719d80, L"剩余推击：%d"), left);
+
+	const int labelInset = HudScalePx(16, sc);
+	const int textW = SurfTextWFont(g_shoveHudFontId, title) + 2 * labelInset;
+	const int trackPanelW = padX * 2 + (rowW > 120 ? rowW : 120);
+	const int panelW = textW > trackPanelW ? textW : trackPanelW;
+	const int panelH = padY * 2 + h1 + 6 + slot + 10 + 6;
+	int x = 0, y = 0;
+	HudFinalizePos(&g_shoveHudAbs, &g_shoveHudOffX, &g_shoveHudOffY, g_shoveHudAlign, sw, sh, panelW, panelH, &x, &y);
+
+	const int sx0 = x + (panelW - rowW) / 2;
+	const int sy0 = y + padY + h1 + 6;
+	const float cooldownFraction = cd > .02f ? cd / 1.2f : 0.f;
+	if (const int skin = shove_hud::Resolve(g_shoveHudTexture)) {
+		if (shove_hud::Draw(skin, x, y, panelW, panelH, HudScalePx(27, sc),
+			sx0, sy0, slot, gap, maxP, pen, cooldownFraction)) {
+			SurfTextAt(g_shoveHudFontId, x + labelInset, y + padY,
+				fat ? RGB(255, 159, 149) : RGB(224, 240, 255), title);
+			return;
+		}
+	}
 
 	// Punch-dial plate — diagonal cut corners, not glass stripe.
 	SurfColor(8, 12, 20, 155);
@@ -455,15 +477,8 @@ void ShoveHudPaint() {
 	SurfLine(x, y + panelH - 4, x, y + 4);
 	SurfLine(x, y + 4, x + 4, y);
 
-	wchar_t title[40]{};
-	if (fat)
-		wcsncpy(title, UiText(UiId::Text_90346e5e, L"推击疲劳"), 39);
-	else
-		swprintf_s(title, 40, UiText(UiId::Text_b0719d80, L"还可推 %d"), left);
 	SurfTextAt(g_shoveHudFontId, x + padX, y + padY, RGB(cr, cg, cb), title);
 
-	const int sx0 = x + (panelW - rowW) / 2;
-	const int sy0 = y + padY + h1 + 6;
 	for (int i = 0; i < maxP; ++i) {
 		const int sx = sx0 + i * (slot + gap);
 		const bool filled = (i < pen);

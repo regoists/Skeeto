@@ -10,6 +10,7 @@ extern int g_adrenHudFont;
 extern int g_adrenHudScale;
 extern int g_adrenHudLayoutFont;
 extern bool g_optShoveHud;
+extern bool g_shoveHudTexture;
 extern int g_shoveHudAlign;
 extern bool g_shoveHudAbs;
 extern int g_shoveHudOffX;

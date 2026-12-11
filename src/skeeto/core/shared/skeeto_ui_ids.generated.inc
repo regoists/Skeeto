@@ -259,6 +259,7 @@
     Text_14f381a3,
     Text_1528cbc8,
     Text_156ccf36,
+    ShoveHudStyle,
     Text_15768c46,
     Text_1590173d,
     Text_164c26c2,

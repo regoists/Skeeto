@@ -201,6 +201,9 @@ static bool ShoveHudMenuKeyImpl(int digit) {
 			g_shoveHudScale = MenuCycleStep(g_shoveHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
 			g_shoveHudScale = HudClampScale(g_shoveHudScale);
 			break;
+		case ShoveHudMenuAction::ToggleTexture:
+			g_shoveHudTexture = !g_shoveHudTexture;
+			break;
 		case ShoveHudMenuAction::ResetPosition:
 			ShoveHudResetPos();
 			Log("menu: shovehud pos reset");
