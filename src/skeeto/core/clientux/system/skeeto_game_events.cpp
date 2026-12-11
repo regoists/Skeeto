@@ -799,7 +799,6 @@ void GameEventsHandle(void* ev) {
 		const int playerUid = EvInt(ev, "player");
 		const int botUid = EvInt(ev, "bot");
 		GameEventsLocalPlayOnCharBotSwap(ev, n[0] == 'b');
-		TeamHudOnBotSwap(n, playerUid, botUid);
 		IdleSwapHudOnSwapEvent(n, playerUid, botUid);
 		IdleFlashlightOnSwap(n, playerUid, botUid);
 		IdleViewRestoreOnSwap(n, playerUid, botUid);

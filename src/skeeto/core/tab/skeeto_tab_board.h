@@ -9,7 +9,6 @@ void TabBoardCountKill(int uid, bool si);
 void TabBoardUncountCiKill(int uid);
 void TabBoardOnPlayerDeath(void* ev);
 int TabAvatarBoardAccounts(uint32_t* accounts, int capacity);
-int TabBoardIdleHumanUid(void* botEntity);
 int TabBoardCreditUid(int userId);
 void TabBoardRequestGather();
 void TabBoardClearCachedRows();

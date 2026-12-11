@@ -83,22 +83,16 @@ static void TabBoardName(TabBoardRow& r, const PlayerInfo& pi, const wchar_t* fa
 	}
 }
 
-static int TabBoardSurvivorName(TabBoardRow& r, const PlayerInfo& pi, const wchar_t* botName, void* ent, void* pr) {
+static int TabBoardSurvivorName(TabBoardRow& r, const PlayerInfo& pi, const wchar_t* botName, int entIndex) {
 	TabBoardName(r, pi, botName);
 	if (!r.bot) return 0;
 	if (botName[0]) {
 		wcsncpy(r.name, botName, 23);
 		r.name[23] = 0;
 	}
-	const int idleUid = TabBoardIdleHumanUid(ent);
-	if (idleUid <= 0) return 0;
-	const int humanSlot = EngPlayerForUserID(idleUid);
-	if (humanSlot <= 0) return 0;
-	int connected = 0;
-	if (pr && TabPrRead(pr, TabPrField::Connected, humanSlot, &connected) && !connected) return 0;
 	PlayerInfo human{};
-	if (!EngPlayerInfo(humanSlot, &human) || human.userid != idleUid || PlayerInfoIsBot(human) || !human.name[0])
-		return 0;
+	const int idleUid = TabPrIdleOwner(entIndex, pi.userid, &human);
+	if (idleUid <= 0) return 0;
 
 	TabBoardRow owner{};
 	TabBoardName(owner, human, nullptr);
@@ -156,33 +150,11 @@ static void TabRowSort(TabBoardRow* rows, int n) {
 	}
 }
 
-int TabBoardIdleHumanUid(void* botEnt) {
-	const int offset = TabPrHumanSpectatorOffset();
-	if (!botEnt || offset < 0) return 0;
-	const int hu = HudReadEntityIntOr(botEnt, offset, 0);
-	return hu > 0 ? hu : 0;
-}
-int SkeetoIdleHumanUserIdForBot(int botEnt) {
-	if (botEnt <= 0) return 0;
-	TabPrResolveOffsets();
-	void* e = EntGet(botEnt);
-	if (!e || !EntReadable(e)) return 0;
-	return TabBoardIdleHumanUid(e);
-}
-
 int TabBoardCreditUid(int uid) {
 	if (uid <= 0) return uid;
-	TabPrResolveOffsets();
 	const int ent = EngPlayerForUserID(uid);
-	if (ent <= 0) return uid;
-	void* e = EntGet(ent);
-	if (!e || !EntReadable(e)) return uid;
-	// Idle-human credit only applies to survivor bots; infected AI must not remap kills.
-	if (g_offTeam >= 0 && HudReadEntityIntOr(e, g_offTeam, 0) != 2) return uid;
-	PlayerInfo pi{};
-	if (!EngPlayerInfo(ent, &pi) || !PlayerInfoIsBot(pi)) return uid;
-	const int hu = TabBoardIdleHumanUid(e);
-	return hu > 0 ? hu : uid;
+	const int humanUid = ent > 0 ? TabPrIdleOwner(ent, uid, nullptr, false) : 0;
+	return humanUid > 0 ? humanUid : uid;
 }
 
 static int TabReadByte(void* e, int off, int dflt) {
@@ -313,7 +285,7 @@ static void TabBoardGather() {
 				r.wep = r.side = r.nade = r.kit = r.pills = TW_None;
 				r.clip = r.ammo = -1;
 			}
-			const int idleUid = TabBoardSurvivorName(r, pi, s.name, e, pr);
+			const int idleUid = TabBoardSurvivorName(r, pi, s.name, i);
 			noteIdleHumanUid(idleUid);
 			TabBoardKillsFor(idleUid > 0 ? idleUid : pi.userid, &r.ci, &r.si, &r.sk);
 			g_tbRows[nSurv++] = r;

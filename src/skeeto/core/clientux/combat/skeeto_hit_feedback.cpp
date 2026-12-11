@@ -983,7 +983,7 @@ void HitFeedbackCi(const char* kind, bool throttle, bool meleeKill, bool ignoreH
 	const DlcStyle* ciStyle = DlcFindStyle(DlcGetSelected("ci"));
 	if (!isHit)
 		FeedbackAdvanceStreak(ciStyle, &g_ciStreak, &g_ciStreakLastKillAt);
-	const bool ciMelee = !isHit && meleeKill && !isHs;
+	const bool ciMelee = !isHit && meleeKill;
 	if (ciMelee)
 		FeedbackAdvanceMeleeStreak(ciStyle, &g_ciMeleeStreak, &g_ciMeleeLastKillAt);
 	else if (!isHit) {
@@ -994,7 +994,7 @@ void HitFeedbackCi(const char* kind, bool throttle, bool meleeKill, bool ignoreH
 	DlcFx fx{};
 	BloodSplatNoteHit();
 	const bool resolved = isHit ? DlcResolve("ci", kind, isHs, false, 0, 0, &fx)
-		: FeedbackResolveKill("ci", kind, isHs, meleeKill && !isHs, g_ciStreak, g_ciMeleeStreak,
+		: FeedbackResolveKill("ci", kind, isHs, ciMelee, g_ciStreak, g_ciMeleeStreak,
 			&g_ciVoiceStreak, g_optSound, &fx);
 	if (!resolved) return;
 	ApplyDlcFx(&fx, throttle, wx, wy, wz, isHit ? kOverlayClearMsHit : kOverlayClearMs, !isHit);
@@ -1333,7 +1333,7 @@ void HitFeedbackOnKill(void* ev, bool specialInfected) {
 			wx = g_lastImpactPos[0]; wy = g_lastImpactPos[1]; wz = g_lastImpactPos[2];
 		}
 		if (hs)
-			HitFeedbackCi("headshot", false, false, false, wx, wy, wz);
+			HitFeedbackCi("headshot", false, melee, false, wx, wy, wz);
 		else
 			HitFeedbackCi(EvBool(ev, "blast") ? "grenade" : "kill", false, melee, false, wx, wy, wz);
 	}

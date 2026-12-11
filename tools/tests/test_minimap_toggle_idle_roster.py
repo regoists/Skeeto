@@ -6,6 +6,7 @@ from test_support.harness import CPP17, locate, require_block, compile_cpp, chec
 
 NAV = locate("skeeto_navigation_menu.cpp")
 HUD = locate("skeeto_team_hud.cpp")
+RESOURCE = locate("skeeto_player_resource.cpp")
 
 NAV_STUBS = r"""
 #include <cassert>
@@ -36,30 +37,41 @@ void RequestDeferredSettingsSave(unsigned t){assert(t==500);++saveCount;}
 
 HUD_STUBS = r"""
 #include <cassert>
+#include <cstring>
 #include <cwchar>
 #include <Windows.h>
-constexpr int kTeamHudMax=16;
-struct PlayerInfo { bool bot; int userid; char name[24]; };
+struct PlayerInfo { bool bot; int userid; char name[32]; unsigned char pad1[80]; };
 PlayerInfo info[33]{};
-int owners[33]{};
+int owners[33]{},teams[33]{};
 bool connected[33]{};
-struct TeamHudIdleLink {
- int playerUserId,botUserId,playerEnt,botEnt;
- DWORD born;
- wchar_t playerName[24];
-};
-TeamHudIdleLink g_teamHudIdleLinks[kTeamHudMax]{};
+bool resourceAvailable=true,resourceReadable=true,ownerReadable=true;
+int g_tbOffHumanSpecUid=4,forcedHumanSlot=0;
 const PlayerInfo* TeamHudPlayerInfoCached(int slot){return &info[slot];}
 bool PlayerInfoIsBot(const PlayerInfo& pi){return pi.bot;}
-int SkeetoIdleHumanUserIdForBot(int slot){return owners[slot];}
-int EngPlayerForUserID(int uid){for(int slot=1;slot<33;++slot) if(info[slot].userid==uid) return slot; return 0;}
+int EngPlayerForUserID(int uid){
+ if(forcedHumanSlot)return forcedHumanSlot;
+ for(int slot=1;slot<33;++slot) if(info[slot].userid==uid) return slot;
+ return 0;
+}
 bool EngPlayerInfo(int slot,PlayerInfo* out){*out=info[slot];return out->userid>0;}
-enum class TabPrField { Connected };
-void* TabPrFindResource(){return connected;}
-bool TabPrRead(void*,TabPrField,int slot,int* out){*out=connected[slot];return true;}
-void TeamHudSeedIdleLink(int owner,int bot){g_teamHudIdleLinks[0]={owner,bot,0,0,GetTickCount(),{}};}
+const char* EntNetClassName(int slot){return info[slot].bot ? "SurvivorBot" : "CTerrorPlayer";}
+void* EntGet(int slot){return &owners[slot];}
+bool EntRead(void* entity,int offset,int* out){
+ if(!entity || offset<0 || !ownerReadable)return false;
+ *out=*static_cast<int*>(entity);return true;
+}
+int TabPrIdleOwner(int,int,PlayerInfo* ownerInfo=nullptr,bool allowResourceScan=true);
+int resourceScans=0;
+enum class TabPrField { Connected, Team };
+void* TabPrFindResource(){++resourceScans;return resourceAvailable ? connected : nullptr;}
+void* TabPrEntity(bool allowScan){assert(!allowScan);return resourceAvailable ? connected : nullptr;}
+bool TabPrRead(void* resource,TabPrField field,int slot,int* out){
+ if(!resource || !resourceReadable)return false;
+ *out=field==TabPrField::Connected ? connected[slot] : teams[slot];return true;
+}
 int TeamHudEntPriority(void*,int idx){return 32-idx;}
 """
+
 
 def run(stubs, source, anchors, cases, name):
     with TemporaryDirectory(prefix="skeeto-" + name) as tmp:
@@ -86,28 +98,57 @@ int main(){
 
 
 def test_roster():
-    run(HUD_STUBS, HUD, [r"^static const wchar_t\* TeamHudIdleNameForBot\(",
-                         r"^static const wchar_t\* TeamHudIdleOwnerName\(",
+    run(HUD_STUBS + require_block(RESOURCE, r"^int TabPrIdleOwner\("), HUD, [r"^static bool TeamHudIdleOwnerName\(",
                          r"^int TeamHudDedupRecs\([^;\n]+\) \{"], r"""
 void check(int first, int second,int expected){
  int idx[]={ first, second, 5 }; int props[]={ 2, 2, 2 };
- int uids[]={ first+100, second+100, 105 };
+ int uids[]={ info[first].userid, info[second].userid, info[5].userid };
  void* ents[]={nullptr,nullptr,nullptr};
  const int count=TeamHudDedupRecs(3,idx,props,ents,uids);
  assert(count==expected);
  if(expected==2) assert(idx[0]==3 && uids[0]==103 && idx[1]==5 && uids[1]==105);
 }
+void noOwner(){
+ wchar_t name[24]{};
+ assert(TabPrIdleOwner(3,103)==0);
+ assert(!TeamHudIdleOwnerName(3,103,name));
+ check(2,3,3);
+}
 int main(){
  info[2]={false,102,"SameName"}; info[3]={true,103,"Bot"};
  info[4]={false,104,"Other"}; info[5]={false,105,"SameName"};
- connected[2]=connected[4]=connected[5]=true;
+ connected[2]=connected[3]=connected[4]=connected[5]=true;
+ teams[2]=teams[4]=1;teams[3]=teams[5]=2;
  owners[3]=102;
- check(2,3,2); // Human shell followed by its idle bot. Unrelated same-name teammate remains.
- check(3,2,2); // Order must not matter.
- connected[2]=false; check(2,3,3); // Unverified owner; never guess from character or name.
- connected[2]=true; owners[3]=0; g_teamHudIdleLinks[0]={}; check(2,3,3); // Takeover cleared the link.
- owners[3]=104; check(2,3,3); // Exact userid, not a shared survivor character.
- owners[3]=102; check(2,3,2); // Reassign the same bot to a different human.
+ check(2,3,2);check(3,2,2); // Same-name unrelated player stays; ordering does not matter.
+ wchar_t name[24]{};
+ assert(TeamHudIdleOwnerName(3,103,name) && !wcscmp(name,L"SameName"));
+ owners[3]=0; noOwner(); // Explicitly cleared association, human still connected; no cache reset.
+ teams[2]=2; noOwner(); // Human has returned to play.
+ teams[2]=1;owners[3]=102;check(2,3,2); // Idle again without relying on another event.
+ teams[2]=3;owners[3]=0;noOwner(); // Ordinary team switch can produce player_bot_replace.
+ owners[3]=102;noOwner(); // Even an old replicated UID cannot represent a non-spectator.
+ teams[2]=2;noOwner();
+ teams[2]=1;check(2,3,2);
+ connected[2]=false;noOwner(); // Real disconnect: old PlayerInfo and bot UID still exist.
+ connected[2]=true;owners[3]=0;noOwner();
+ owners[3]=102;check(2,3,2); // Reconnected, genuinely bound spectator.
+ info[2].userid=202;forcedHumanSlot=2;noOwner(); // Reused slot, stale UID must not match by name.
+ forcedHumanSlot=0;info[2].userid=102;
+ owners[3]=104;check(2,3,3); // A different confirmed spectator does not hide this human.
+ owners[3]=102;check(2,3,2);
+ ownerReadable=false;noOwner();ownerReadable=true;check(2,3,2);
+ g_tbOffHumanSpecUid=-1;noOwner();g_tbOffHumanSpecUid=4;
+ resourceAvailable=false;noOwner();resourceAvailable=true;
+ resourceReadable=false;noOwner();resourceReadable=true;
+ // Identity must not depend on a display name fitting in 24 wchar_t.
+ memset(info[2].name,'A',31);info[2].name[31]=0;
+ check(2,3,2);
+ assert(TeamHudIdleOwnerName(3,103,name) && wcslen(name)==23);
+ info[2].name[0]=0;check(2,3,2);
+ assert(!TeamHudIdleOwnerName(3,103,name));
+ assert(TabPrIdleOwner(3,999)==0); // Reused bot identity.
+ teams[3]=3;noOwner(); // SurvivorBot field cannot qualify an infected-team entity.
 }
 """, "idle_teammate_roster")
 

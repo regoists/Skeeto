@@ -14,6 +14,7 @@ SOURCE = r'''
 #include "chapstats/skeeto_chapstats_model.h"
 #include "chapstats/skeeto_chapstats_roster.h"
 #include "settings/skeeto_chapstats_settings.h"
+#include "platform/skeeto_player_resource.h"
 
 #include <cassert>
 #include <cstring>
@@ -27,6 +28,9 @@ struct Slot {
 };
 static Slot slots[5]{};
 static int botOwner;
+static int unownedBotSamples;
+static bool idleResourceAvailable=true,ownerConnected=true;
+static int g_tbOffHumanSpecUid=4;
 static int optionalReads, tabSamples, ownerCommon, ownerSpecial;
 static DWORD tick = 1000;
 
@@ -67,9 +71,22 @@ bool CkptReadZombieKills(void* entity, int* out) {
     memcpy(out, static_cast<Slot*>(entity)->kills, sizeof(slots[0].kills));
     return true;
 }
-int TabBoardIdleHumanUid(void* entity) { return entity == &slots[3] ? botOwner : 0; }
+const char* EntNetClassName(int ent) { return ent==3 ? "SurvivorBot" : "CTerrorPlayer"; }
+void* TabPrFindResource() { return idleResourceAvailable ? slots : nullptr; }
+void* TabPrEntity(bool allowScan) { assert(!allowScan);return idleResourceAvailable ? slots : nullptr; }
+bool TabPrRead(void* resource,TabPrField field,int ent,int* out) {
+    if (!resource || ent<=0 || ent>=5) return false;
+    *out=field==TabPrField::Team ? slots[ent].team : (slots[ent].readable && (ent!=4 || ownerConnected));
+    return true;
+}
+bool EntRead(const void* entity,int offset,int* out) {
+    if (entity!=&slots[3] || offset<0) return false;
+    *out=botOwner; return true;
+}
+/* SHARED_IDLE_OWNER */
 void TabBoardSampleCheckpointKills(int uid, int common, int special) {
     ++tabSamples;
+    if (uid==13) ++unownedBotSamples;
     if (uid == botOwner) {
         ownerCommon = common;
         ownerSpecial = special;
@@ -138,6 +155,21 @@ int main() {
     tick += 500;
     ChapStatsCkptPaintPump();
     assert(tabSamples == 8 && optionalReads == 6);
+
+    const auto sampleOwner = [&](bool confirmed) {
+        const int before=unownedBotSamples;
+        tick+=500;ChapStatsCkptPaintPump();
+        assert(unownedBotSamples==before+(confirmed?0:1));
+    };
+    sampleOwner(true);
+    botOwner=0;sampleOwner(false); // Cleared association, human remains online.
+    slots[4].team=2;sampleOwner(false); // Return to play.
+    slots[4].team=1;botOwner=14;sampleOwner(true); // Idle again.
+    slots[4].team=3;sampleOwner(false); // Ordinary switch with old positive bot field.
+    slots[4].team=1;ownerConnected=false;sampleOwner(false); // Stale PlayerInfo after disconnect.
+    ownerConnected=true;sampleOwner(true);
+    idleResourceAvailable=false;sampleOwner(false);
+    idleResourceAvailable=true;sampleOwner(true);
 }
 '''
 
@@ -149,7 +181,10 @@ if __name__ == "__main__":
     roster = locate("skeeto_chapstats_roster.cpp").read_text(encoding="utf-8-sig")
     real_apply = block(roster, r"^void ChapStatsApplyCheckpointFields\(")
     roster = roster.replace(real_apply, "", 1)
-    fixture = SOURCE.replace('#include "chapstats/skeeto_chapstats_roster.cpp"', roster)
+    resource=locate("skeeto_player_resource.cpp").read_text(encoding="utf-8-sig")
+    shared_owner=block(resource,r"^int TabPrIdleOwner\(")
+    fixture = SOURCE.replace('/* SHARED_IDLE_OWNER */',shared_owner)
+    fixture = fixture.replace('#include "chapstats/skeeto_chapstats_roster.cpp"', roster)
     with tempfile.TemporaryDirectory(prefix="skeeto-chapter-roster-") as temp:
         compile_run(fixture, Path(temp))
     print("PASS chapter identity, idle checkpoint credit, sampling interval and TAB-only path")

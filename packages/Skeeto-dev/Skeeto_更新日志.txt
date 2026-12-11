@@ -4,6 +4,42 @@
 欢迎提交 Issue 和 PR，和社区一起维护与开发 Skeeto。
 Issues and pull requests are welcome. Join the community in maintaining and developing Skeeto.
 
+## 未发布 / Unreleased（2026-12-11）
+	Skeeto核心：
+新增：
+- 「本地服体验优化」的扩展槽位可选择 31 或 32，默认关闭、默认选择 31。仅在新开本地服后生效，不增加大厅人数；32 槽可能导致游戏崩溃。
+- 速度表、回合计时器和世界时钟新增可选贴图样式，默认仍使用游戏内绘制，保留已保存的样式选择；各功能总开关保持原有设置。
+- 网络参数、内存显示和击杀统计新增可选贴图样式，默认仍使用游戏内绘制，保留已保存的选择。
+- 自定义 HUD 的自身互动进度和世界 HUD 的队友互动进度可分别选择贴图样式 1、贴图样式 2 或游戏内绘制。未保存样式时默认选择样式 2，缺少素材时使用原绘制。
+- 队友黑白、低血量和关键保护通知卡片新增贴图样式，可分别切回游戏内绘制。
+- 命中反馈 JSON 新增可选的 melee_streak_2 至 melee_streak_10 和 melee_streak_default。普感、特感分别统计连续近战击杀，近战爆头也计入；未击杀的命中不会中断，非近战击杀或超时会重置。旧 JSON 无需迁移，保留原有展示优先级与独立配音来源。
+修改：
+- 战役危险目标描边按实体索引管理，移除 Witch、Tank、可击打物件及警报车原有的固定记录数量限制。
+- CF 生化／挑战反馈将总开关与模式选择分开；切换模式会结束预览，调整布局不再自动触发预览。
+修复：
+- 修复主动闲置、返回后再次闲置、普通换队及断线时沿用旧人机关联的问题。队友／世界 HUD、TAB 名称和头像、击杀归属及章节检查点向 TAB 记账统一按人机当前同步的真人 userid、连接及旁观者状态识别关联；关联清零或无法确认时不再沿用旧缓存，血条去重不依赖显示名字，不合并同名玩家。
+- 修复小地图显示开关被后续左右调整误切换的问题。
+	预设素材包：
+新增：
+- 新增仪表、队友通知卡片和两种互动进度条贴图。需安装对应的新素材包，缺少素材时使用游戏内绘制。
+	Skeeto Core:
+Added:
+- Local Server Improvements now offers 31 or 32 expanded slots. Expansion remains off by default, with 31 selected. Applies to newly opened local sessions without increasing lobby size; 32 slots may crash the game.
+- Added optional texture styles for the Speedometer, Round Timer and World Clock. In-game drawing remains the default; saved style choices and feature switches are preserved.
+- Added optional texture styles for Network Parameters, Memory Display and Kill Statistics. In-game drawing remains the default, and saved choices are preserved.
+- Your own interaction progress in Custom HUD and teammate interaction progress in World HUD independently support Texture Style 1, Texture Style 2 and in-game drawing. Missing style settings default to Style 2; missing assets fall back to the original drawing.
+- Added independently selectable texture styles for teammate black-and-white, low-health and key-protection notification cards.
+- Hit Feedback JSON supports optional melee_streak_2 through melee_streak_10 and melee_streak_default events. Common and Special Infected track consecutive melee kills separately, including melee headshots. Nonlethal hits retain the count; non-melee kills or expiry reset it. Existing JSON needs no migration and retains its presentation priorities and independent voice sources.
+Changed:
+- Campaign danger outlines use entity-indexed records, removing the previous fixed record limits for Witches, Tanks, hittable props and alarm cars. Engine entity capacity is unchanged.
+- CF Bio/Challenge feedback now has separate enable and mode controls. Switching modes ends the preview; adjusting layout no longer starts a preview automatically.
+Fixed:
+- Fixed stale bot ownership across idle, return and re-idle, ordinary team changes, and disconnects. Teammate/World HUD, TAB names and avatars, kill credit, and chapter-checkpoint credit to TAB share validation of the bot's current replicated human userid and connected spectator state. Cleared or unconfirmed associations no longer reuse old caches; health-bar deduplication is independent of display names and keeps unrelated players with the same name.
+- Fixed subsequent left/right adjustments accidentally toggling Minimap visibility.
+	Preset Asset Pack:
+Added:
+- Added instrument and teammate notification-card textures, plus two interaction progress styles. These require the corresponding new asset pack; missing assets use in-game drawing.
+
 ## 2.2.26（2026-12-09）
 	Skeeto核心：
 新增：

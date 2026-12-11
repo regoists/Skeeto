@@ -1,118 +1,53 @@
-"""Exercise the TAB survivor-name decision with stale idle IDs and reused slots."""
+"""Exercise real shared idle validation through TAB names, avatars and kill credit."""
 import _fixture_paths
 from pathlib import Path
-import tempfile
+from tempfile import TemporaryDirectory
+from test_support.harness import block, compile_run
+from skeeto_core_paths import locate
+from test_minimap_toggle_idle_roster import HUD_STUBS, RESOURCE, require_block
 
-from test_support.harness import ROOT, block
-from test_support.harness import compile_run
-
-
-BOUNDARIES = r"""
-#include <Windows.h>
-#include <cassert>
+BOUNDARIES = HUD_STUBS + r"""
 #include <cstdint>
-#include <cstring>
-#include <cwchar>
-#include "platform/skeeto_player_resource.h"
-
-struct PlayerInfo { int userid; char name[32]; unsigned char pad1[80]; };
 struct TabBoardRow { bool bot; uint32_t acct; wchar_t name[40]; };
 enum class UiId { Text_07846cc7 };
-static bool ownerExists = true;
-static bool resourceConnected = true;
-static bool resourceAvailable = true;
-static int botOwner = 14;
-static PlayerInfo owner{14, "Idle player", {}};
-
-const wchar_t* UiText(UiId, const wchar_t* text) { return text; }
-bool PlayerInfoIsBot(const PlayerInfo&) { return false; }
-int EngPlayerForUserID(int uid) { return ownerExists && uid == 14 ? 4 : 0; }
-bool EngPlayerInfo(int ent, PlayerInfo* out) {
-    if (ent != 4) return false;
-    *out = owner;
-    return true;
-}
-bool TabPrRead(void* pr, TabPrField field, int slot, int* out) {
-    assert(field == TabPrField::Connected && slot == 4);
-    if (!pr || !resourceAvailable) return false;
-    *out = resourceConnected;
-    return true;
-}
-int TabBoardIdleHumanUid(void*) { return botOwner; }
+const wchar_t* UiText(UiId,const wchar_t* text){return text;}
 """
-
 CASES = r"""
-int main() {
-    const PlayerInfo bot{11, "Bot", {}};
-    constexpr auto botName = L"Custom bot";
-    const uint32_t steamAccount = 104;
-    memcpy(owner.pad1 + 36, &steamAccount, sizeof(steamAccount));
-
-    const auto check = [&](void* pr, const wchar_t* name, int uid, uint32_t account) {
-        TabBoardRow row{true};
-        assert(TabBoardSurvivorName(row, bot, botName, nullptr, pr) == uid);
-        assert(!wcscmp(row.name, name) && row.acct == account);
-    };
-
-    int resource = 0;
-    check(&resource, L"闲置：Idle player", 14, steamAccount);
-    resourceConnected = false;
-    check(&resource, botName, 0, 0);  // The engine can still report the old name.
-    resourceConnected = true;
-    owner.userid = 21;
-    check(&resource, botName, 0, 0);  // A new player reused the old slot.
-    owner.userid = 14;
-    ownerExists = false;
-    check(&resource, botName, 0, 0);  // The bot still stores the old idle userid.
-    ownerExists = true;
-    resourceAvailable = false;
-    check(&resource, L"闲置：Idle player", 14, steamAccount);
-    botOwner = 0;
-    check(&resource, botName, 0, 0);
+void check(bool idle){
+ TabBoardRow row{true};
+ int uid=TabBoardSurvivorName(row,info[3],L"Custom bot",3);
+ assert(uid==(idle?102:0));
+ assert(!wcscmp(row.name,idle?L"闲置：Idle player":L"Custom bot"));
+ assert(row.acct==(idle?104u:0u));
+ const int scans=resourceScans;
+ assert(TabBoardCreditUid(103)==(idle?102:103));
+ assert(TabBoardCreditUid(102)==102); // Human kills are never remapped.
+ assert(resourceScans==scans); // Event credit never discovers resources.
+}
+int main(){
+ info[2]={false,102,"Idle player"}; info[3]={true,103,"Bot"};
+ teams[2]=1;teams[3]=2;connected[2]=connected[3]=true;owners[3]=102;
+ const uint32_t account=104;memcpy(info[2].pad1+36,&account,sizeof(account));
+ check(true);
+ owners[3]=0;check(false); // Clear while connected, including name, avatar and credit.
+ teams[2]=2;check(false); // Returned to play.
+ teams[2]=1;owners[3]=102;check(true); // Idle again, no event cache.
+ teams[2]=3;check(false); // Ordinary team change with a stale positive bot UID.
+ teams[2]=1;connected[2]=false;check(false); // Real disconnect with old PlayerInfo.
+ connected[2]=true;check(true);
+ resourceAvailable=false;check(false);resourceAvailable=true;
+ resourceReadable=false;check(false);resourceReadable=true;
+ ownerReadable=false;check(false);ownerReadable=true;
+ info[2].userid=202;check(false); // Another human reused the slot.
+ info[2].userid=102;check(true);
+ owners[3]=0;check(false);
 }
 """
-
-HUD_BOUNDARIES = r'''
-static constexpr int kTeamHudMax = 4;
-static unsigned now = 100;
-static int liveHuman = 14;
-static int SkeetoIdleHumanUserIdForBot(int) { return liveHuman; }
-static void* TabPrFindResource() { static int resource; return &resource; }
-#define GetTickCount() now
-'''
-
-HUD_CASES = r'''
-int main() {
-    auto& link = g_teamHudIdleLinks[0];
-    link.botUserId = 11;
-    link.playerUserId = 14;
-    link.born = now;
-    const auto display = [&]() { return TeamHudIdleNameForBot(5, 11); };
-    assert(display() && !wcscmp(display(), L"Idle player"));
-    resourceConnected = false; // old PlayerInfo and bot userid both still present
-    assert(!display());
-    resourceConnected = true;
-    assert(display()); // replicated idle owner has genuinely returned
-    ownerExists = false;
-    assert(!display()); // old cached name must not outlive the player's identity
-    ownerExists = true;
-    owner.userid = 21;
-    assert(!display()); // recycled client slot
-    owner.userid = 14;
-    resourceAvailable = false;
-    assert(display()); // same fallback as TAB when resource is unavailable
-}
-'''
-
 if __name__ == "__main__":
-    board = (ROOT / "src/skeeto/core/tab/skeeto_tab_board.cpp").read_text(encoding="utf-8")
-    functions = block(board, r"^static void TabBoardName\(") + "\n"
-    functions += block(board, r"^static int TabBoardSurvivorName\(") + "\n"
-    with tempfile.TemporaryDirectory(prefix="skeeto-tab-idle-") as temp:
-        compile_run(BOUNDARIES + functions + CASES, Path(temp))
-    hud = (ROOT / "src/skeeto/core/hud/team/skeeto_team_hud.cpp").read_text(encoding="utf-8")
-    structs = hud[hud.index("struct TeamHudIdleLink {"):hud.index("int g_selfHudX")]
-    hud_functions = structs + "\n" + block(hud, r"^const wchar_t\* TeamHudIdleNameForBot\(int ent, int userid\) \{")
-    with tempfile.TemporaryDirectory(prefix="skeeto-world-idle-") as temp:
-        compile_run(BOUNDARIES + HUD_BOUNDARIES + hud_functions + HUD_CASES, Path(temp))
-    print("PASS TAB and world HUD idle names on disconnect, slot reuse, and active idle")
+    board=locate("skeeto_tab_board.cpp").read_text(encoding="utf-8-sig")
+    functions=require_block(RESOURCE,r"^int TabPrIdleOwner\(") + "\n"
+    for pattern in (r"^static void TabBoardName\(",r"^static int TabBoardSurvivorName\(",r"^int TabBoardCreditUid\("):
+        functions += block(board,pattern) + "\n"
+    with TemporaryDirectory(prefix="skeeto-tab-idle-") as temp:
+        compile_run(BOUNDARIES+functions+CASES,Path(temp))
+    print("PASS shared idle validation through TAB name, avatar, spectator identity and kill credit")

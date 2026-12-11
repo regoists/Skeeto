@@ -873,7 +873,11 @@ bool DlcResolveForStyle(const DlcStyle* st, const char* kindHint, bool headshot,
 			picks[pc++] = &st->meleeStreak[mn];
 		if (mn >= 2 && st->meleeStreakSlot[11])
 			picks[pc++] = &st->meleeStreak[11];
-		picks[pc++] = &st->melee;
+		// CI's explicit headshot route historically excludes the ordinary knife
+		// effect. Keep that presentation for old JSON while optional melee tiers
+		// can use the actual weapon count. SI uses the ordinary kill route.
+		if (!kindHint || _stricmp(kindHint, "headshot"))
+			picks[pc++] = &st->melee;
 		for (int i = 0; i < pc; ++i) {
 			if (FxMediaPresent(*picks[i], soundOnly)) {
 				Consider(&best, picks[i], soundOnly);

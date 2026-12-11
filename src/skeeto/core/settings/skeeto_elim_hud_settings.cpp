@@ -31,7 +31,7 @@ int g_speedOffX = 0;
 int g_speedOffY = 48;
 int g_speedFont = 36;
 int g_speedScale = 100;
-bool g_speedTexture = true;
+bool g_speedTexture = false;
 int g_speedLayoutFont = 36;
 
 int g_timerAlign = 4;
@@ -40,7 +40,7 @@ int g_timerOffX = 0;
 int g_timerOffY = 10;
 int g_timerFont = 28;
 int g_timerScale = 100;
-bool g_timerTexture = true;
+bool g_timerTexture = false;
 int g_timerLayoutFont = 28;
 
 static bool g_elimHudHadKeys = false;
@@ -103,7 +103,7 @@ void ElimHudSettingsResetDefaults() {
 	g_speedOffY = 48;
 	g_speedFont = 36;
 	g_speedScale = 100;
-	g_speedTexture = true;
+	g_speedTexture = false;
 	g_speedLayoutFont = 36;
 	g_optTimer = false;
 	g_timerAlign = 4;
@@ -112,7 +112,7 @@ void ElimHudSettingsResetDefaults() {
 	g_timerOffY = 10;
 	g_timerFont = 28;
 	g_timerScale = 100;
-	g_timerTexture = true;
+	g_timerTexture = false;
 	g_timerLayoutFont = 28;
 }
 

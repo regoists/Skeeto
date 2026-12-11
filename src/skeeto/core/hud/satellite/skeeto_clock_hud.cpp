@@ -26,7 +26,7 @@ int g_clockOffX = 16;
 int g_clockOffY = 16;
 int g_clockFont = 26;    // time px; date is derived
 int g_clockScale = 100;
-bool g_clockTexture = true;
+bool g_clockTexture = false;
 int g_clockLayoutFont = 26;
 static bool g_clockHudSawLayoutFont = false;
 
@@ -257,7 +257,7 @@ static void ClockSettingsLoad(const char* key, const char* value) {
 }
 void ClockSettingsResetDefaults() {
 	g_optClock = false;
-	g_clockTexture = true;
+	g_clockTexture = false;
 	g_clockAlign = 1;
 	g_clockAbs = false;
 	g_clockOffX = 16;

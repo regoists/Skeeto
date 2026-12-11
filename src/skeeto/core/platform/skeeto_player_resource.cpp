@@ -2,6 +2,7 @@
 
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_memread.h"
 
 #include <cstring>
 
@@ -90,7 +91,7 @@ bool TabPrRead(void* pr, TabPrField field, int slot, int* out) {
 	return true;
 }
 
-static void* TabPrEntity() {
+static void* TabPrEntity(bool allowScan = true) {
 	if (g_tbPrIdx > 0) {
 		const char* cn = EntNetClassName(g_tbPrIdx);
 		if (cn && !strcmp(cn, "CTerrorPlayerResource")) {
@@ -100,6 +101,7 @@ static void* TabPrEntity() {
 		g_tbPrIdx = 0;
 		g_tbPrScanNext = 1;
 	}
+	if (!allowScan) return nullptr;
 	const DWORD now = GetTickCount();
 	if (g_tbPrRetryAt && (LONG)(now - g_tbPrRetryAt) < 0) return nullptr;
 	g_tbPrRetryAt = 0;
@@ -130,8 +132,30 @@ bool TabPrHasField(TabPrField field) {
 	return TabPrLayout(field).base >= 0;
 }
 
-int TabPrHumanSpectatorOffset() {
-	return g_tbOffHumanSpecUid;
+// Current client state is the authority. Replacement events also occur on
+// ordinary team changes and can precede the bot's spectator binding.
+int TabPrIdleOwner(int botEnt, int botUid, PlayerInfo* ownerInfo, bool allowResourceScan) {
+	if (botEnt <= 0 || botUid <= 0) return 0;
+	PlayerInfo bot{};
+	if (!EngPlayerInfo(botEnt, &bot) || bot.userid != botUid || !PlayerInfoIsBot(bot)) return 0;
+	const char* className = EntNetClassName(botEnt);
+	if (!className || strcmp(className, "SurvivorBot")) return 0;
+	// Event credit reads only a resource already located by Paint.
+	void* resource = allowResourceScan ? TabPrFindResource() : TabPrEntity(false);
+	int team = 0;
+	if (!resource || !TabPrRead(resource, TabPrField::Team, botEnt, &team) || team != 2) return 0;
+	int humanUid = 0;
+	if (!EntRead(EntGet(botEnt), g_tbOffHumanSpecUid, &humanUid)
+		|| humanUid <= 0 || humanUid == botUid) return 0;
+	const int humanEnt = EngPlayerForUserID(humanUid);
+	int connected = 0;
+	if (humanEnt <= 0
+		|| !TabPrRead(resource, TabPrField::Connected, humanEnt, &connected) || !connected
+		|| !TabPrRead(resource, TabPrField::Team, humanEnt, &team) || team != 1) return 0;
+	PlayerInfo human{};
+	if (!EngPlayerInfo(humanEnt, &human) || human.userid != humanUid || PlayerInfoIsBot(human)) return 0;
+	if (ownerInfo) *ownerInfo = human;
+	return humanUid;
 }
 
 void* TabPrFindInfectedResource() {

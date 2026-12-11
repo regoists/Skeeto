@@ -7,6 +7,7 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "tab/skeeto_tab_board.h"
+#include "platform/skeeto_player_resource.h"
 #include "tab/skeeto_tab_board_state.h"
 #include "tab/skeeto_tab_input.h"
 
@@ -105,7 +106,7 @@ void ChapStatsCkptPaintPump() {
 			int si = 0;
 			for (int k = 1; k < kCkptZkN; ++k) si += zk[k];
 			if (PlayerInfoIsBot(pi)) {
-				const int hu = TabBoardIdleHumanUid(e);
+				const int hu = TabPrIdleOwner(i, pi.userid);
 				if (hu > 0) {
 					uid = hu;
 					const int he = EngPlayerForUserID(hu);

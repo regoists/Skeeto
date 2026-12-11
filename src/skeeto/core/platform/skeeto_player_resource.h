@@ -14,7 +14,11 @@ enum class TabPrField : unsigned {
 };
 
 void TabPrResolveOffsets();
-int TabPrHumanSpectatorOffset();
+struct PlayerInfo;
+// Current connected spectator represented by a SurvivorBot. Zero means unconfirmed;
+// never use a replacement-event or name cache as ownership evidence.
+// Event callers pass false to keep resource discovery on Paint.
+int TabPrIdleOwner(int botEnt, int botUserId, PlayerInfo* ownerInfo = nullptr, bool allowResourceScan = true);
 // The resource is borrowed for the current call and never retained by callers.
 void* TabPrFindResource();
 bool TabPrHasField(TabPrField field);

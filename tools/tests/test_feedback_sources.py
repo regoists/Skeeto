@@ -70,7 +70,8 @@ static bool EvBool(void*,const char* key){
 }
 static int EvInt(void*,const char* key,int fallback=0){return !strcmp(key,"type")?eventDamageType:fallback;}
 static float EvFloat(void*,const char*){return 0;}
-static bool EventWeaponIsMelee(void*){return false;}
+static bool eventMelee=false;
+static bool EventWeaponIsMelee(void*){return eventMelee;}
 static int applied=0,splats=0;
 static DlcFx last{};
 static void BloodSplatNoteHit(){++splats;}
@@ -534,6 +535,75 @@ int main(int argc,char** argv){
   ok &= Check(!strcmp(last.overlay,"knife"),"time window still resets melee count");
   Load("fx",R"("melee_streak_custom":{"sound":"custom_fx"})");
   ok &= Check(DlcFindNamedFx(DlcFindStyle("fx"),"melee_streak_custom")!=nullptr,"new exact keys must not swallow legacy named events");
+ }else if(test==46){
+  Load("ci",R"("hit":{"overlay":"hit"},"kill":{"overlay":"gun","priority":10},"headshot":{"overlay":"head","priority":100},"melee":{"overlay":"knife","priority":110},"melee_streak_2":{"overlay":"double","priority":110},"melee_streak_default":{"overlay":"multi","priority":110})");
+  eventMelee=true;
+  HitFeedbackOnKill((void*)1,false);
+  ok &= Check(g_ciMeleeStreak==1 && !strcmp(last.overlay,"knife"),"event: first melee kill counts");
+  eventHeadshot=true;
+  HitFeedbackOnKill((void*)1,false);
+  ok &= Check(g_ciMeleeStreak==2 && !strcmp(last.overlay,"double"),"event: melee headshot advances the melee tier");
+  HitFeedbackCi("hit",false,false,false,0,0,0);
+  eventHeadshot=false;
+  HitFeedbackOnKill((void*)1,false);
+  ok &= Check(g_ciMeleeStreak==3 && !strcmp(last.overlay,"multi"),"event: nonlethal hit keeps the mixed melee streak");
+  eventMelee=false;eventHeadshot=true;
+  HitFeedbackOnKill((void*)1,false);
+  ok &= Check(g_ciMeleeStreak==0 && !strcmp(last.overlay,"head"),"event: firearm headshot still resets melee count");
+  eventMelee=true;
+  HitFeedbackOnKill((void*)1,false);
+  ok &= Check(g_ciMeleeStreak==1 && !strcmp(last.overlay,"head"),"first melee headshot keeps the legacy headshot presentation");
+  fixtureNow+=3000;
+  HitFeedbackOnKill((void*)1,false);
+  ok &= Check(g_ciMeleeStreak==1,"event: expiry resets melee headshots");
+ }else if(test==47){
+  // Old JSON has no optional tiers. A higher-priority ordinary knife effect
+  // must not newly enter the CI headshot route, even for a real melee weapon.
+  Load("ci",R"("streak":{"enabled":true,"wrap":0},"streak_1":{"overlay":"streak","sound":"streak_s","priority":10},"headshot":{"overlay":"head","sound":"head_s","priority":100},"melee":{"overlay":"knife","sound":"knife_s","priority":110})");
+  eventMelee=true;eventHeadshot=true;
+  HitFeedbackOnKill((void*)1,false);
+  ok &= Check(g_ciMeleeStreak==1 && !strcmp(last.overlay,"head") && !strcmp(last.sound,"head_s"),"legacy CI melee headshot keeps headshot media despite higher knife priority");
+  Load("ci",R"("streak":{"enabled":true,"wrap":0},"streak_1":{"overlay":"streak","sound":"streak_s","priority":100},"headshot":{"overlay":"head","sound":"head_s","priority":100},"melee":{"overlay":"knife","sound":"knife_s","priority":110})");
+  HitFeedbackOnKill((void*)1,false);
+  ok &= Check(!strcmp(last.overlay,"streak") && !strcmp(last.sound,"streak_s"),"legacy equal priorities still retain the ordinary streak");
+ }else if(test==48){
+  Load("ci",R"("hit":{"overlay":"hit"},"headshot":{"overlay":"head","sound":"base_head","priority":100},"melee":{"overlay":"knife","priority":110})");
+  Load("ci",R"("headshot":{"sound":"voice_head","priority":100},"melee":{"sound":"voice_knife","priority":110},"melee_streak_2":{"overlay":"voice_visual_only","priority":120},"melee_streak_default":{"sound":"voice_multi","priority":110})","voice");
+  DlcSetSoundSelected("ci","voice");
+  eventMelee=true;eventHeadshot=true;
+  HitFeedbackOnKill((void*)1,false);
+  ok &= Check(g_ciVoiceStreak.meleeCount==1 && !strcmp(last.overlay,"head") && !strcmp(last.sound,"voice_head"),"independent voice keeps first headshot presentation");
+  HitFeedbackCi("hit",false,false,false,0,0,0);
+  HitFeedbackOnKill((void*)1,false);
+  ok &= Check(g_ciVoiceStreak.meleeCount==2 && !strcmp(last.overlay,"head") && !strcmp(last.sound,"voice_multi"),"voice advances independently of a visual pack without tiers and skips a silent exact tier");
+  eventMelee=false;
+  HitFeedbackOnKill((void*)1,false);
+  ok &= Check(g_ciVoiceStreak.meleeCount==0 && !strcmp(last.sound,"voice_head"),"firearm headshot resets independent melee voice");
+  eventMelee=true;
+  HitFeedbackOnKill((void*)1,false);
+  fixtureNow+=3000;
+  HitFeedbackOnKill((void*)1,false);
+  ok &= Check(g_ciVoiceStreak.meleeCount==1 && !strcmp(last.sound,"voice_head"),"expiry resets independent melee headshot voice");
+  DlcSetSoundSelected("ci","off");
+  HitFeedbackOnKill((void*)1,false);
+  ok &= Check(!last.sound[0] && !last.soundExtraCount,"explicit voice off remains silent");
+ }else if(test==49){
+  Load("ci",R"("headshot":{"overlay":"head","sound":"base_head","priority":100},"melee":{"overlay":"knife","sound":"base_knife","priority":110})");
+  Load("ci",R"("headshot":{"sound":"voice_head","priority":100},"melee":{"sound":"voice_knife","priority":110})","voice");
+  DlcSetSoundSelected("ci","voice");
+  eventMelee=true;eventHeadshot=true;
+  HitFeedbackOnKill((void*)1,false);HitFeedbackOnKill((void*)1,false);
+  ok &= Check(!strcmp(last.overlay,"head") && !strcmp(last.sound,"voice_head"),"legacy independent voice retains the CI headshot route");
+  DlcSetSoundSelected("ci","follow");
+  HitFeedbackOnKill((void*)1,false);
+  ok &= Check(!strcmp(last.sound,"base_head"),"follow retains base headshot audio");
+  Load("ci",R"("hit":{"sound":"hit_only"})","missing_kill_voice");
+  DlcSetSoundSelected("ci","missing_kill_voice");
+  HitFeedbackOnKill((void*)1,false);
+  ok &= Check(!strcmp(last.sound,"base_head"),"missing independent kill media retains base headshot audio");
+  Load("si",R"("headshot":{"overlay":"si_head","priority":100},"melee":{"overlay":"si_knife","priority":110})");
+  HitFeedbackOnKill((void*)1,true);
+  ok &= Check(!strcmp(last.overlay,"si_knife") && g_siMeleeStreak==1,"SI retains its existing melee versus headshot priority");
  }else return 2;
  return ok?0:1;
 }
@@ -577,7 +647,7 @@ static_assert(std::is_same_v<decltype(&HitFeedbackSiHit),
         exe = work / 'fixture.exe'
         compile_cpp([cpp], exe, flags=('/MT', *CPP17, '/W3', '/WX'), includes=[core])
         failed = []
-        for case in range(46):
+        for case in range(50):
             result = run_fixture(exe, case, timeout=10)
             print(f'case {case}: {"PASS" if result.returncode == 0 else "FAIL"}', flush=True)
             if result.returncode:

@@ -145,20 +145,24 @@ int main() {
     Load(path);
     assert(!TankRockPathEnabled());
     assert(!g_memoryHudTexture && !g_elimTexture);
-    assert(g_speedTexture && g_timerTexture);
-    Write(path, "memory_hud_texture=1\r\nelim_texture=1\r\n");
+    assert(!g_speedTexture && !g_timerTexture);
+    Write(path, "memory_hud_texture=1\r\nelim_texture=1\r\nspeed_texture=1\r\ntimer_texture=1\r\n");
     Load(path);
     assert(g_memoryHudTexture && g_elimTexture);
+    assert(g_speedTexture && g_timerTexture);
     {
         SettingsFileSave writer(path);
         assert(writer.Stream() && Save(writer));
         const auto saved = Read(path);
         assert(saved.find("memory_hud_texture=1\r\n") != std::string::npos);
         assert(saved.find("elim_texture=1\r\n") != std::string::npos);
+        assert(saved.find("speed_texture=1\r\n") != std::string::npos);
+        assert(saved.find("timer_texture=1\r\n") != std::string::npos);
     }
     Write(path, "");
     Load(path);
     assert(!g_memoryHudTexture && !g_elimTexture);
+    assert(!g_speedTexture && !g_timerTexture);
     for (bool enabled : {true, false}) {
         TankRockPathSetEnabled(enabled);
         SettingsFileSave writer(path);

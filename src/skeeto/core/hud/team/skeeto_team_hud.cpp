@@ -29,15 +29,6 @@
 // Closed module: Wanted() then O(1) return. Gather on the game thread.
 // =============================================================================
 
-struct TeamHudIdleLink {
-	int playerUserId = 0;
-	int botUserId = 0;
-	int playerEnt = 0;
-	int botEnt = 0;
-	DWORD born = 0;
-	wchar_t playerName[24]{};
-};
-TeamHudIdleLink g_teamHudIdleLinks[kTeamHudMax]{};
 int g_selfHudX = 16;
 int g_selfHudY = 520;
 // Teammate layout slots 0..6 → 玩家2..玩家8 (自己单独 g_selfHudX/Y).
@@ -52,7 +43,6 @@ const PlayerInfo* TeamHudPlayerInfoCached(int entIdx);
 void TeamHudNameCacheClear();
 const wchar_t* TeamHudNameCacheFind(int ent, int userid);
 void TeamHudNameCachePut(int ent, int userid, const wchar_t* name, bool fromPlayer);
-int TeamHudIdleBodyForEnt(int ent);
 void TeamHudApplyName(TeamHudSlot& s, int entIdx, bool showIdleOwner);
 int TeamHudReadHandleIdx(void* e, int off);
 bool TeamHudHandleLive(void* e, int off);
@@ -267,123 +257,15 @@ void TeamHudNameCachePut(int ent, int userid, const wchar_t* name, bool fromPlay
 	e.fromPlayer = fromPlayer;
 }
 
-static const wchar_t* TeamHudIdleNameForBot(int ent, int userid, int* ownerUid) {
-	// Match by bot userid only. Entity-slot-only hits caused「闲置：我的名字」when
-	// a recycled pawn index still pointed at a stale local-player link.
-	if (userid <= 0) return nullptr;
-	const int liveHu = ent > 0 ? SkeetoIdleHumanUserIdForBot(ent) : 0;
-	for (int i = 0; i < kTeamHudMax; ++i) {
-		TeamHudIdleLink& link = g_teamHudIdleLinks[i];
-		if (link.botUserId != userid) continue;
-		// Netvar human disagrees with the stored idle owner — drop, let seed rebuild.
-		if (liveHu > 0 && link.playerUserId > 0 && liveHu != link.playerUserId) {
-			link = {};
-			continue;
-		}
-		if (ent > 0) link.botEnt = ent;
-		if (liveHu > 0 && link.playerUserId != liveHu) {
-			link.playerUserId = liveHu;
-			link.playerName[0] = 0; // never keep the previous human's display name
-		}
-		if (link.playerUserId <= 0) {
-			link = {};
-			continue;
-		}
-		int humanEnt = EngPlayerForUserID(link.playerUserId);
-		PlayerInfo pi{};
-		if (humanEnt > 0 && EngPlayerInfo(humanEnt, &pi)
-			&& pi.userid == link.playerUserId && !PlayerInfoIsBot(pi) && pi.name[0]) {
-			// As in TAB, PlayerInfo can still contain the departing human.
-			int connected = 0;
-			void* resource = TabPrFindResource();
-			if (resource && TabPrRead(resource, TabPrField::Connected, humanEnt, &connected) && !connected)
-				return nullptr;
-			link.playerEnt = humanEnt;
-			MultiByteToWideChar(CP_UTF8, 0, pi.name, -1, link.playerName, 24);
-			link.playerName[23] = 0;
-			if (ownerUid) *ownerUid = link.playerUserId;
-			return link.playerName;
-		}
-		// The bot's idle userid and the cached name can both outlive a disconnect.
-		if (!link.born || GetTickCount() - link.born > 1500u)
-			link = {};
-		return nullptr;
-	}
-	return nullptr;
-}
-
-int TeamHudIdleBodyForEnt(int ent) {
-	if (ent <= 0) return 0;
-	for (int i = 0; i < kTeamHudMax; ++i) {
-		const TeamHudIdleLink& link = g_teamHudIdleLinks[i];
-		if (link.playerEnt == ent && link.botEnt > 0)
-			return link.botEnt;
-	}
-	return 0;
-}
-
-static void TeamHudSeedIdleLink(int playerUserId, int botUserId) {
-	if (playerUserId <= 0 || botUserId <= 0) return;
-	// Never attribute a bot to the wrong human via a recycled pawn index.
-	if (playerUserId == botUserId) return;
-	const int playerEnt = EngPlayerForUserID(playerUserId);
-	const int botEnt = EngPlayerForUserID(botUserId);
-	int slot = -1;
-	for (int i = 0; i < kTeamHudMax; ++i) {
-		if (g_teamHudIdleLinks[i].playerUserId == playerUserId
-			|| g_teamHudIdleLinks[i].botUserId == botUserId) {
-			slot = i;
-			break;
-		}
-		if (slot < 0 && !g_teamHudIdleLinks[i].playerUserId)
-			slot = i;
-	}
-	if (slot < 0) slot = 0;
-	TeamHudIdleLink& link = g_teamHudIdleLinks[slot];
-	link = {};
-	link.playerUserId = playerUserId;
-	link.botUserId = botUserId;
-	link.playerEnt = playerEnt;
-	link.botEnt = botEnt;
-	link.born = GetTickCount();
-	PlayerInfo pi{};
-	// Require the resolved pawn to still be that human — never copy a BOT body name.
-	if (playerEnt > 0 && EngPlayerInfo(playerEnt, &pi)
-		&& pi.userid == playerUserId && !PlayerInfoIsBot(pi) && pi.name[0]) {
-		MultiByteToWideChar(CP_UTF8, 0, pi.name, -1, link.playerName, 24);
-		link.playerName[23] = 0;
-	}
-	if (!link.playerName[0]) {
-		const wchar_t* cached = TeamHudNameCacheFind(0, playerUserId);
-		if (cached) wcscpy_s(link.playerName, 24, cached);
-	}
-}
-
-void TeamHudOnBotSwap(const char* eventName, int playerUserId, int botUserId) {
-	// Name HUDs share ApplyName; keep links when any name consumer is wanted.
-	if (!g_optTeamHud && !TeamWorldNamesWanted() && !NativeWorldNamesWanted()) return;
-	if (!eventName || playerUserId <= 0 || botUserId <= 0) return;
-	const bool takeover = eventName[0] == 'b';
-	if (takeover) {
-		for (int i = 0; i < kTeamHudMax; ++i) {
-			if (g_teamHudIdleLinks[i].playerUserId == playerUserId
-				|| g_teamHudIdleLinks[i].botUserId == botUserId) {
-				g_teamHudIdleLinks[i] = {};
-				break;
-			}
-		}
-		return;
-	}
-	TeamHudSeedIdleLink(playerUserId, botUserId);
-}
-
-static const wchar_t* TeamHudIdleOwnerName(int botEnt, int botUid, int* ownerUid = nullptr) {
-	const wchar_t* name = TeamHudIdleNameForBot(botEnt, botUid, ownerUid);
-	if (name && name[0]) return name;
-	const int humanUid = SkeetoIdleHumanUserIdForBot(botEnt);
-	if (humanUid <= 0) return nullptr;
-	TeamHudSeedIdleLink(humanUid, botUid);
-	return TeamHudIdleNameForBot(botEnt, botUid, ownerUid);
+static bool TeamHudIdleOwnerName(int botEnt, int botUid, wchar_t (&name)[24]) {
+	PlayerInfo human{};
+	if (!TabPrIdleOwner(botEnt, botUid, &human)) return false;
+	// Convert the full bounded player name before truncating the display label.
+	wchar_t fullName[sizeof(human.name)]{};
+	if (MultiByteToWideChar(CP_UTF8, 0, human.name, -1, fullName, _countof(fullName)) <= 0)
+		return false;
+	wcsncpy_s(name, _countof(name), fullName, _TRUNCATE);
+	return name[0] != 0;
 }
 
 void TeamHudApplyName(TeamHudSlot& s, int entIdx, bool showIdleOwner) {
@@ -395,9 +277,8 @@ void TeamHudApplyName(TeamHudSlot& s, int entIdx, bool showIdleOwner) {
 	if (havePi && pi.userid > 0)
 		s.userid = pi.userid;
 	if (showIdleOwner && havePi && PlayerInfoIsBot(pi)) {
-		const wchar_t* idleName = TeamHudIdleOwnerName(entIdx, pi.userid);
-		if (idleName && idleName[0]) {
-			swprintf_s(s.name, 24, UiText(UiId::Text_07846cc7, L"闲置：%.19s"), idleName);
+		if (TeamHudIdleOwnerName(entIdx, pi.userid, playerName)) {
+			swprintf_s(s.name, 24, UiText(UiId::Text_07846cc7, L"闲置：%.19s"), playerName);
 			return;
 		}
 	}
@@ -1247,7 +1128,6 @@ void TeamHudResetRuntimeState() {
 	g_teamHudGatherPaintAt = 0;
 	TeamHudPlayerInfoCacheClear();
 	memset(g_teamHudGearCache, 0, sizeof(g_teamHudGearCache));
-	memset(g_teamHudIdleLinks, 0, sizeof(g_teamHudIdleLinks));
 	memset(g_teamHudSlots, 0, sizeof(g_teamHudSlots));
 	g_teamHudLocal = {};
 }
@@ -1403,9 +1283,8 @@ int TeamHudDedupRecs(int nRec, int* idx, int* prop, void** ents, int* userids) {
 	for (int i = 0; i < nRec; ++i) {
 		const PlayerInfo* pi = TeamHudPlayerInfoCached(idx[i]);
 		if (!pi || !PlayerInfoIsBot(*pi) || userids[i] <= 0) continue;
-		int ownerUid = 0;
-		const wchar_t* name = TeamHudIdleOwnerName(idx[i], userids[i], &ownerUid);
-		if (name && name[0] && ownerUid > 0)
+		const int ownerUid = TabPrIdleOwner(idx[i], userids[i]);
+		if (ownerUid > 0)
 			idleOwners[idleOwnerCount++] = ownerUid;
 	}
 

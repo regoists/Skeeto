@@ -58,9 +58,9 @@ static void EngEmitLocalSfxBus(const char*, float, SfxEmitBus) { ++emits; }
         parts.extend(require_block(locate(file), rf"^(?:static )?void {name}\(") for name in functions)
     parts.append(r"""
 int main() {
-    assert(!g_optClock && g_clockFont == 26 && g_clockLayoutFont == 26 && g_clockTexture);
-    ClockSettingsLoad("clock_texture", "0");
-    assert(!g_clockTexture);
+    assert(!g_optClock && g_clockFont == 26 && g_clockLayoutFont == 26 && !g_clockTexture);
+    ClockSettingsLoad("clock_texture", "1");
+    assert(g_clockTexture);
     FILE* saved = tmpfile();
     assert(saved);
     ClockSettingsSave(saved);
@@ -68,9 +68,9 @@ int main() {
     char ini[512]{};
     fread(ini, 1, sizeof(ini) - 1, saved);
     fclose(saved);
-    assert(strstr(ini, "clock_texture=0"));
+    assert(strstr(ini, "clock_texture=1"));
     ClockSettingsResetDefaults();
-    assert(g_clockTexture);
+    assert(!g_clockTexture);
     ClockSettingsLoadBegin();
     ClockSettingsLoad("clock_font", "40");
     ClampClockHud();
