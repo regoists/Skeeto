@@ -7,9 +7,9 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 ## 2.2.28（2026-12-12）
 	Skeeto核心：
 新增：
-- 「本地服体验优化」新增关闭本地 PvE Smoker 生成的选项，默认关闭该开关（仍会生成 Smoker）；开启后本地服不再生成 Smoker。
-- 推击冷却 HUD 新增贴图样式，可切回游戏内绘制；缺少素材时自动回退。
+- 「本地服体验优化」新增删除 smoker。开启后本地服不再生成 Smoker，囊括导演刷特、插件刷特、指令刷特、机关刷特等生成的AI smoker。不包含：本地对抗玩家的 Ghost Smoker。
 - 「资源加载提速」新增大量 VPK 目录加速、复用连续未命中区间、本地复用图形资源、跨图复用 VPK 目录索引，以及本地下一章预读。
+- 推击冷却 HUD 新增贴图样式，可切回游戏内绘制；缺少素材时自动回退。
 - 黑枪伤害提示 HUD 支持显示队友对其他人造成的误伤（全队范围），并可开启反伤服兼容：识别常见「队友假 1 血 + 开枪者自伤」后按真实误伤对象提示。
 修改：
 - 本地服近战攻速与动画解耦改用更稳定的实现，冷却按原版时序限制。
@@ -20,17 +20,17 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 - 新增推击冷却 HUD 贴图。需安装对应的新素材包，缺少素材时使用游戏内绘制。
 	Skeeto Core:
 Added:
-- Local Server Improvements can disable local PvE Smoker spawns. The option is off by default (Smokers still spawn); enabling it stops Smoker spawns on local servers.
-- Shove fatigue HUD adds a texture style and can switch back to in-game drawing; missing assets fall back automatically.
-- Resource load speed adds bulk VPK directory acceleration, reuse of consecutive miss ranges, local reuse of graphics resources, cross-map reuse of VPK directory indexes, and local next-chapter prefetch.
-- Friendly-fire damage tip HUD can show teammate-on-teammate hits (whole-team scope) and optional reverse-FF server compat that matches the common 1 HP teammate probe plus shooter self-damage pattern.
+- "Local Server Experience Optimization" adds remove smoker. When enabled, the local server no longer spawns Smokers, covering AI smokers spawned by the director, plugins, commands, mechanisms, etc. Does not include: Ghost Smoker of local versus players.
+- "Resource Loading Speedup" adds mass VPK directory acceleration, reusing continuous miss ranges, locally reusing graphics assets, reusing VPK directory indexes across maps, and local next-chapter prefetch.
+- Shove cooldown HUD adds a texture style, which can be switched back to in-game drawing; automatically falls back when assets are missing.
+- Friendly-fire damage tip HUD supports displaying friendly fire caused by teammates to others (team-wide range), and can enable reverse-damage server compatibility: after recognizing the common "teammate fake 1 HP + shooter self-damage", it prompts according to the real friendly fire target.
 Changed:
-- Local-server melee rate vs animation decoupling uses a more stable implementation, with cooldowns limited to stock timings.
+- Local server melee attack speed and animation decoupling uses a more stable implementation, with cooldown limited according to vanilla timing.
 Fixed:
-- Fixed blurry throwable icons in supply scan by rendering at display size while keeping full resolution.
+- Fixed the issue where the three projectile icons in item scan are blurry, rendering by display size and retaining clear resolution.
 	Preset Asset Pack:
 Added:
-- Added shove fatigue HUD textures. Install the matching new asset pack; in-game drawing is used when assets are missing.
+- Added shove cooldown HUD texture. The corresponding new asset pack must be installed; in-game drawing is used when assets are missing.
 
 ## 2.2.27（2026-12-11）——> 感谢 GitHub @wen285（Bilibili @Rain_wen）通过 PR #24 贡献近战连杀。Thanks to GitHub @wen285 (Bilibili @Rain_wen) for contributing melee-streak badges via PR #24.
 	Skeeto核心：
