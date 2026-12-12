@@ -83,7 +83,7 @@ static constexpr CustomHudMenuItem kCustomHudMenu[] = {
 	{UiId::ChapStatsEntryName, L"章节结算面板 HUD", UiId::ChapStatsEntryDesc, L"    普通章节过关时冻结本章统计，在过图画面显示：评分总览（可关）、普感 / 特感击杀、爆头、团队贡献，以及可选的特殊操作页；分屏轮播并标出每项最佳。也可按住按键随时查看本章累计。默认关。", CustomHudMenuAction::OpenChapterStats, kMenuPageChapStats},
 	{UiId::TankTargetHudEntryName, L"Tank 当前仇恨目标 HUD", UiId::TankTargetHudEntryDesc, L"    显示 Tank 当前仇恨目标；目标是自己时用红色提醒。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageTankTargetHud},
 	{UiId::DamageSourceHudEntryName, L"伤害来源 HUD", UiId::DamageSourceHudEntryDesc, L"    自己受伤时显示来源和伤害量；默认只显示队友造成的伤害，也可切换为全部来源。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageDamageSourceHud},
-	{UiId::FriendlyFireHudEntryName, L"黑枪伤害提示 HUD", UiId::FriendlyFireHudEntryDesc, L"    自己打中队友时显示受伤者和伤害量；短时间内重复命中会合并。可调整位置和大小。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageFriendlyFireHud},
+	{UiId::FriendlyFireHudEntryName, L"黑枪伤害提示 HUD", UiId::FriendlyFireHudEntryDesc, L"    显示自己或全队造成的误伤，排除自己受到的伤害。短时间内同一人对同一队友的伤害会合并。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageFriendlyFireHud},
 	{UiId::SiAggroHudEntryName, L"特感仇恨显示", UiId::SiAggroHudEntryDesc, L"    列出当前仇恨指向自己的特感（Smoker、Hunter 等，不含 Tank）；有特感仇恨自己时以红色提示。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageSiAggroHud},
 	{UiId::WitchRageHudEntryName, L"坐妹惊扰度 HUD", UiId::WitchRageHudEntryDesc, L"    显示坐妹惊扰度，可选再显示一条游荡怒气细条；数值无变化约 2 秒后隐藏。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageWitchRageHud},
 	{UiId::BossDmgBoardEntryName, L"Boss 伤害排行 HUD", UiId::BossDmgBoardEntryDesc, L"    Tank 或 Witch 死亡后，显示 10 秒内各生还者对该次战斗的伤害排行（前 8 名）。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageBossDmgBoardHud},

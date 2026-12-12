@@ -4,7 +4,7 @@
 欢迎提交 Issue 和 PR，和社区一起维护与开发 Skeeto。
 Issues and pull requests are welcome. Join the community in maintaining and developing Skeeto.
 
-## 2.2.27（2026-12-11）
+## 2.2.27（2026-12-11）——> 感谢 GitHub @wen285（Bilibili @Rain_wen）通过 PR #24 贡献近战连杀。Thanks to GitHub @wen285 (Bilibili @Rain_wen) for contributing melee-streak badges via PR #24.
 	Skeeto核心：
 新增：
 - 命中反馈 JSON 规则新增可选的 melee_streak_2 至 melee_streak_10 和 melee_streak_default。普感、特感分别统计近战连杀，近战爆头也计入；非近战击杀或超时会重置。旧 JSON 无需迁移，保留原有展示优先级与独立配音来源。

@@ -62,6 +62,7 @@ struct DamageSourceHudRow {
 	wchar_t name[32];
 };
 static DamageSourceHudRow g_damageSourceHudRows[kDamageSourceHudMaxRows]{};
+bool g_friendlyFireHudAll = false;
 bool g_friendlyFireHudAbs = false;
 int g_friendlyFireHudAlign = 1;
 int g_friendlyFireHudOffX = 20;
@@ -70,11 +71,10 @@ int g_friendlyFireHudFont = 18;
 int g_friendlyFireHudScale = 100;
 static constexpr int kFriendlyFireHudMaxRows = 4;
 struct FriendlyFireHudRow {
-	int victimEnt;
+	int attackerId, victimId;
 	int damage;
-	DWORD until;
-	DWORD mergeUntil;
-	wchar_t name[32];
+	DWORD lastHit;
+	wchar_t attacker[32], victim[32];
 };
 static FriendlyFireHudRow g_friendlyFireHudRows[kFriendlyFireHudMaxRows]{};
 
@@ -286,40 +286,77 @@ void FriendlyFireHudClear() {
 	memset(g_friendlyFireHudRows, 0, sizeof(g_friendlyFireHudRows));
 }
 
-void FriendlyFireHudOnEvent(int victimEnt, int damage) {
-	if (!g_optFriendlyFireHud || victimEnt <= 0 || victimEnt > 64 || damage <= 0) return;
-	PlayerInfo pi{};
-	if (!EngPlayerInfo(victimEnt, &pi) || !pi.name[0]) return;
-	wchar_t name[32]{};
-	MultiByteToWideChar(CP_UTF8, 0, pi.name, -1, name, (int)_countof(name));
-	if (!name[0]) return;
+static bool FriendlyFireName(const PlayerInfo& player, wchar_t (&name)[32]) {
+	const int length = (int)strnlen_s(player.name, sizeof(player.name));
+	return length > 0 && length < 32 && MultiByteToWideChar(CP_UTF8, 0, player.name, length, name, 31) > 0;
+}
+
+void FriendlyFireHudOnEvent(const PlayerInfo& attacker, const PlayerInfo& victim, bool localAttacker, int damage) {
 	const DWORD now = GetTickCount();
-	int slot = -1;
-	for (int i = 0; i < kFriendlyFireHudMaxRows; ++i) {
-		FriendlyFireHudRow& row = g_friendlyFireHudRows[i];
-		if (row.until > now && row.victimEnt == victimEnt && !wcscmp(row.name, name)) {
-			slot = i;
+	FriendlyFireHudRow* slot = &g_friendlyFireHudRows[0];
+	for (auto& row : g_friendlyFireHudRows) {
+		if (row.attackerId == attacker.userid && row.victimId == victim.userid) {
+			if (now - row.lastHit < 450u) {
+				row.damage = damage > INT_MAX - row.damage ? INT_MAX : row.damage + damage;
+				row.lastHit = now;
+				return;
+			}
+			slot = &row;
 			break;
 		}
-		if (slot < 0 && row.until <= now) slot = i;
+		if (slot->damage && (!row.damage || now - row.lastHit > now - slot->lastHit))
+			slot = &row;
 	}
-	if (slot < 0) {
-		slot = 0;
-		for (int i = 1; i < kFriendlyFireHudMaxRows; ++i)
-			if (g_friendlyFireHudRows[i].until < g_friendlyFireHudRows[slot].until) slot = i;
+	FriendlyFireHudRow hit{};
+	if (!FriendlyFireName(victim, hit.victim) || (!localAttacker && !FriendlyFireName(attacker, hit.attacker))) return;
+	hit.attackerId = attacker.userid;
+	hit.victimId = victim.userid;
+	hit.lastHit = now;
+	hit.damage = damage;
+	*slot = hit;
+}
+
+// Reserve the damage suffix and verb first. Short names donate their unused
+// space to the other player. Never cut a UTF-16 surrogate pair in half.
+static void FriendlyFireFitName(unsigned long font, wchar_t* name, int budget) {
+	int low = 0, high = (int)wcslen(name);
+	while (low < high) {
+		const int mid = (low + high + 1) / 2;
+		const wchar_t saved = name[mid];
+		name[mid] = 0;
+		const int width = SurfTextWFont(font, name);
+		name[mid] = saved;
+		if (width <= budget) low = mid;
+		else high = mid - 1;
 	}
-	FriendlyFireHudRow& row = g_friendlyFireHudRows[slot];
-	const bool sameLiveVictim = row.victimEnt == victimEnt && !wcscmp(row.name, name) && row.until > now;
-	if (!sameLiveVictim) {
-		row = {};
-		row.victimEnt = victimEnt;
-		wcsncpy_s(row.name, name, _TRUNCATE);
+	if (low && IS_HIGH_SURROGATE(name[low - 1])) --low;
+	name[low] = 0;
+}
+
+static void FriendlyFireFormatRow(const FriendlyFireHudRow& row, unsigned long font, int width, wchar_t (&line)[96]) {
+	const bool peer = row.attacker[0] != 0;
+	const wchar_t* format = peer ? UiText(UiId::FriendlyFireHudTeamRow, L"%s 黑了 %s  %d HP")
+		: UiText(UiId::FriendlyFireHudRow, L"你黑了 %s  %d HP");
+	auto formatLine = [&](const wchar_t* attacker, const wchar_t* victim) {
+		if (peer) swprintf_s(line, _countof(line), format, attacker, victim, row.damage);
+		else swprintf_s(line, _countof(line), format, victim, row.damage);
+	};
+	formatLine(row.attacker, row.victim);
+	if (SurfTextWFont(font, line) <= width) return;
+	formatLine(L"", L"");
+	const int available = width - SurfTextWFont(font, line);
+	wchar_t attacker[32], victim[32];
+	wcscpy_s(attacker, row.attacker);
+	wcscpy_s(victim, row.victim);
+	int victimBudget = available;
+	if (peer) {
+		const int victimWidth = SurfTextWFont(font, victim);
+		const int attackerBudget = available - (victimWidth < available / 2 ? victimWidth : available / 2);
+		FriendlyFireFitName(font, attacker, attackerBudget);
+		victimBudget -= SurfTextWFont(font, attacker);
 	}
-	if (row.mergeUntil <= now) row.damage = damage;
-	else if (damage > 0x7fffffff - row.damage) row.damage = 0x7fffffff;
-	else row.damage += damage;
-	row.mergeUntil = now + 450u;
-	row.until = now + 2200u;
+	FriendlyFireFitName(font, victim, victimBudget);
+	formatLine(attacker, victim);
 }
 
 void FriendlyFireHudPaint() {
@@ -340,24 +377,25 @@ void FriendlyFireHudPaint() {
 	const DWORD now = GetTickCount();
 	FriendlyFireHudRow previewRow{};
 	if (preview) {
-		previewRow.victimEnt = 2;
 		previewRow.damage = 12;
-		previewRow.until = now + 1;
-		wcsncpy_s(previewRow.name, UiText(UiId::FriendlyFireHudPreviewName, L"Coach"), _TRUNCATE);
+		if (g_friendlyFireHudAll) wcscpy_s(previewRow.attacker, L"Nick");
+		wcsncpy_s(previewRow.victim, UiText(UiId::FriendlyFireHudPreviewName, L"Coach"), _TRUNCATE);
 	}
 	const FriendlyFireHudRow* rows = preview ? &previewRow : g_friendlyFireHudRows;
 	int count = preview ? 1 : 0;
 	if (!preview) {
 		for (int i = 0; i < kFriendlyFireHudMaxRows; ++i) {
-			if (rows[i].until && now >= rows[i].until) g_friendlyFireHudRows[i] = {};
-			else if (rows[i].until) ++count;
+			if (!rows[i].damage) continue;
+			if (now - rows[i].lastHit >= 2200u) g_friendlyFireHudRows[i] = {};
+			else ++count;
 		}
 	}
 	if (count <= 0) return;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 	const int padX = HudScalePx(12, sc), padY = HudScalePx(8, sc);
-	const int textW = HudScalePx(300, sc);
+	const int preferred = HudScalePx(g_friendlyFireHudAll ? 390 : 300, sc);
+	const int textW = preferred < sw - padX * 2 ? preferred : sw - padX * 2;
 	const int titleH = fontPx + HudScalePx(5, sc), rowH = fontPx + HudScalePx(6, sc);
 	const int panelW = padX * 2 + textW, panelH = padY * 2 + titleH + 4 + count * rowH;
 	int x = 0, y = 0;
@@ -373,11 +411,9 @@ void FriendlyFireHudPaint() {
 	ty += titleH + 4;
 	for (int i = 0; i < (preview ? 1 : kFriendlyFireHudMaxRows); ++i) {
 		const FriendlyFireHudRow& row = rows[i];
-		if (!row.until) continue;
-		wchar_t line[80]{};
-		swprintf_s(line, _countof(line), UiText(UiId::FriendlyFireHudRow, L"你黑了 %s  %d HP"), row.name, row.damage);
-		while (wcslen(line) > 3 && SurfTextWFont(font, line) > textW - HudScalePx(4, sc))
-			line[wcslen(line) - 1] = 0;
+		if (!row.damage) continue;
+		wchar_t line[96]{};
+		FriendlyFireFormatRow(row, font, textW - HudScalePx(4, sc), line);
 		SurfTextAt(font, tx, ty, RGB(255, 239, 205), line);
 		ty += rowH;
 	}

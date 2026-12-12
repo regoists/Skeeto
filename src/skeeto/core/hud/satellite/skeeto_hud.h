@@ -154,7 +154,7 @@ extern bool g_itemHudAbs;
 
 extern bool g_optTeamHud, g_optTeamWorldHud, g_optReviveHud, g_optTankTargetHud;
 extern bool g_optDamageSourceHud;
-extern bool g_optFriendlyFireHud;
+extern bool g_optFriendlyFireHud, g_friendlyFireHudAll;
 extern int g_damageSourceHudMode;
 extern bool g_optInteractHud;
 extern bool g_optCustomDirectorHud, g_optThrowNoticeHud, g_optWorldActionProgress;
@@ -219,7 +219,7 @@ void FriendlyFireHudResetPos();
 void FriendlyFireHudNudgeScreen(int dx, int dy);
 void FriendlyFireHudClamp();
 void FriendlyFireHudClear();
-void FriendlyFireHudOnEvent(int victimEnt, int damage);
+void FriendlyFireHudOnEvent(const PlayerInfo& attacker, const PlayerInfo& victim, bool localAttacker, int damage);
 void FriendlyFireHudPaint();
 
 // SiAggro / WitchRage / WitchHp / BossDmgBoard / Ignite HUDs. Layout globals live in

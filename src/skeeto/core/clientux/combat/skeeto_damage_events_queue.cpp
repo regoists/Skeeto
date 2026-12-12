@@ -348,11 +348,14 @@ void DrainDamageEventQueue(bool allowChapterSettle) {
 			g_damageSourceHudMode, localEnt, localTeam, victimEnt, victimTeam,
 			attackerEnt, attackerTeam, event.damage))
 			DamageSourceHudOnEvent(attackerEnt, event.damage);
-		if (skeeto_damage::IsLocalFriendlyFireDamage(localEnt, victimEnt, victimTeam,
-			attackerEnt, attackerTeam, event.damage) && FeedbackLocalSurvivorActive()) {
-			if (g_optWorldFriendlyFireDmgNum) ClientUxDmgOnFriendlyFire(victimEnt, event.damage);
-			if (g_optFriendlyFireHud) FriendlyFireHudOnEvent(victimEnt, event.damage);
-		}
+		if (!friendlyFire || localEnt <= 0 || victimEnt == localEnt) continue;
+		const bool localAttacker = attackerEnt == localEnt;
+		const bool ownHit = localAttacker && (g_optWorldFriendlyFireDmgNum || g_optFriendlyFireHud)
+			&& FeedbackLocalSurvivorActive();
+		if (g_optWorldFriendlyFireDmgNum && ownHit)
+			ClientUxDmgOnFriendlyFire(victimEnt, event.damage);
+		if (g_optFriendlyFireHud && (g_friendlyFireHudAll || ownHit))
+			FriendlyFireHudOnEvent(attackerInfo, victimInfo, localAttacker, event.damage);
 	}
 }
 

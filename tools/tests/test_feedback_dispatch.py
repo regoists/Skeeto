@@ -83,7 +83,9 @@ static void ChapStatsBumpDamage(int uid, int damage) { ++ffStatEvents; lastFfSta
 static void ChapStatsBumpTakenDamage(int uid, int damage) { ++ffTakenStatEvents; lastFfTakenUid=uid; lastFfTakenDamage=damage; }
 static void WorldNoticeSetFriendlyFire(int attacker) { ++worldFfEvents; lastWorldAttacker=attacker; }
 static void ClientUxDmgOnFriendlyFire(int victim, int damage) { ++friendlyDamageNumberEvents; lastFriendlyDamageVictim=victim; lastFriendlyDamageNumber=damage; }
-static void FriendlyFireHudOnEvent(int victim, int damage) { ++friendlyFireHudEvents; lastFriendlyHudVictim=victim; lastFriendlyHudDamage=damage; }
+static bool g_friendlyFireHudAll=false;
+static int lastHudAttacker=0;
+static bool lastHudLocal=false;
 static void DamageSourceHudOnEvent(int attacker, int damage) { ++damageSourceEvents; lastDamageSourceAttacker=attacker; lastDamageSourceDamage=damage; }
 static void DamageSourceHudClear() {}
 static void FriendlyFireHudClear() {}
@@ -114,6 +116,10 @@ static bool eyeOk=true;
 static bool LocalEyePos(float* p) { ++eyeSamples; p[0]=p[1]=p[2]=0; return eyeOk; }
 static void EngGetViewAngles(float* p) { ++viewSamples; p[0]=p[1]=p[2]=0; }
 struct PlayerInfo { int userid; };
+static void FriendlyFireHudOnEvent(const PlayerInfo& attacker,const PlayerInfo& victim,bool own,int damage) {
+    ++friendlyFireHudEvents; lastHudAttacker=attacker.userid; lastHudLocal=own;
+    lastFriendlyHudVictim=victim.userid; lastFriendlyHudDamage=damage;
+}
 static bool EngPlayerInfo(int idx, PlayerInfo* p) { p->userid=idx+100; return true; }
 static int EngPlayerForUserID(int userid) { return userid > 100 && userid <= 164 ? userid - 100 : 0; }
 static int g_hpLocalSiEnt = 0;
@@ -481,8 +487,24 @@ static bool ExtraCase(int test) {
             "friendly-fire ledger credits attacker damage and victim received damage by userid");
         ok &= Check(friendlyDamageNumberEvents==1 && lastFriendlyDamageVictim==3
             && lastFriendlyDamageNumber==15 && friendlyFireHudEvents==1
-            && lastFriendlyHudVictim==3 && lastFriendlyHudDamage==15,
+            && lastFriendlyHudVictim==103 && lastFriendlyHudDamage==15 && lastHudLocal,
             "local attacker event reaches both independent teammate damage displays");
+    } else if(test==53) {
+        g_optFriendlyFireHud=g_optWorldFriendlyFireDmgNum=g_optDamageSourceHud=true;
+        siPawn.team=2;
+        TestEvent peer{103,2,7};EnqueueDamageEvent(&peer);DrainDamageEventQueue();
+        ok &= Check(!friendlyFireHudEvents,"own mode ignores peer damage");
+        g_friendlyFireHudAll=true;
+        EnqueueDamageEvent(&peer);DrainDamageEventQueue();
+        ok &= Check(friendlyFireHudEvents==1 && !lastHudLocal && lastHudAttacker==102
+            && lastFriendlyHudVictim==103 && lastFriendlyHudDamage==7 && !friendlyDamageNumberEvents
+            && !damageSourceEvents && !ffHits,"team damage only reaches the team panel");
+        TestEvent incoming{101,2,5},self{103,3,5};
+        EnqueueDamageEvent(&incoming);EnqueueDamageEvent(&self);DrainDamageEventQueue();
+        ok &= Check(damageSourceEvents==1 && friendlyFireHudEvents==1,"incoming and self damage excluded");
+        TestEvent own{103,1,4};EnqueueDamageEvent(&own);DrainDamageEventQueue();
+        ok &= Check(friendlyFireHudEvents==2 && lastHudLocal && friendlyDamageNumberEvents==1,
+            "team mode still shows own hits once");
     } else if(test==43) {
         siPawn.origin[0]=100; g_meleeAttackUntil=1400; Drop(2,90); DrainHpDropQueue();
         ok &= Check(traceCalls==0 && bars==1,"melee retains short-range confirmation without any bullet trace");
@@ -615,7 +637,7 @@ class FeedbackDispatch(unittest.TestCase):
     def test_dispatch_and_attribution_boundaries(self):
         branches = re.findall(r'^    (?:} else )?if\(([^)]*)\)', QUEUE_CASES, re.M)
         ids = sorted(map(int, re.findall(r'\btest\s*==\s*(\d+)', ' '.join(branches))))
-        self.assertEqual(ids, list(range(4, 53)), 'attribution fixture coverage changed')
+        self.assertEqual(ids, list(range(4, 54)), 'attribution fixture coverage changed')
         for n in ids:
             with self.subTest(case=n):
                 self.case(n)

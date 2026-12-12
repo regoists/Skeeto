@@ -141,23 +141,43 @@ int main() {
 #include <Windows.h>
 #include <cassert>
 #include <cstring>
+#include <cwchar>
 static DWORD g_now=1000;
 #define GetTickCount() g_now
-static bool g_optFriendlyFireHud=true;
-struct PlayerInfo { char name[64]; };
-static bool EngPlayerInfo(int ent,PlayerInfo* pi){
-    strcpy_s(pi->name, ent==2 ? "Coach" : "Nick");return true;
+struct PlayerInfo { char name[32]; int userid; };
+enum class UiId { FriendlyFireHudTeamRow, FriendlyFireHudRow };
+static bool english=false;
+static const wchar_t* UiText(UiId id,const wchar_t* fallback) {
+    if (!english) return fallback;
+    return id==UiId::FriendlyFireHudTeamRow ? L"%s hit %s for %d HP" : L"You hit %s for %d HP";
 }
-enum { kFriendlyFireHudMaxRows=4 };
-struct FriendlyFireHudRow { int victimEnt;int damage;DWORD until;DWORD mergeUntil;wchar_t name[32]; };
-static FriendlyFireHudRow g_friendlyFireHudRows[kFriendlyFireHudMaxRows]{};
-''' + block(hud, r"^void FriendlyFireHudOnEvent\(") + r'''
+static int SurfTextWFont(unsigned long,const wchar_t* text){return (int)wcslen(text)*10;}
+''' + hud[hud.index("static constexpr int kFriendlyFireHudMaxRows"):hud.index("void TankTargetHudResetPos()")] + hud[hud.index("void FriendlyFireHudClear()"):hud.index("void FriendlyFireHudPaint()")] + r'''
 int main(){
-    FriendlyFireHudOnEvent(2,12);assert(g_friendlyFireHudRows[0].damage==12);
-    g_now+=200;FriendlyFireHudOnEvent(2,8);assert(g_friendlyFireHudRows[0].damage==20);
-    g_now+=500;FriendlyFireHudOnEvent(2,5);assert(g_friendlyFireHudRows[0].damage==5);
-    FriendlyFireHudOnEvent(3,15);assert(g_friendlyFireHudRows[1].victimEnt==3);
-    assert(g_friendlyFireHudRows[1].damage==15);
+    PlayerInfo me{"Local",1},b{"Coach",2},a{"Nick",3},c{"Nick",4};
+    auto& rows=g_friendlyFireHudRows;
+    FriendlyFireHudOnEvent(me,b,true,12);assert(rows[0].damage==12);
+    g_now+=200;FriendlyFireHudOnEvent(me,b,true,8);assert(rows[0].damage==20);
+    g_now+=500;FriendlyFireHudOnEvent(me,b,true,5);assert(rows[0].damage==5);
+    FriendlyFireHudOnEvent(a,b,false,15);
+    FriendlyFireHudOnEvent(c,b,false,8);
+    FriendlyFireHudOnEvent(b,a,false,7);
+    FriendlyFireHudOnEvent(a,b,false,6);
+    assert(rows[1].damage==21 && rows[2].damage==8 && rows[3].damage==7);
+    assert(!wcscmp(rows[1].attacker,L"Nick") && !wcscmp(rows[1].victim,L"Coach"));
+    wchar_t line[96];
+    FriendlyFireFormatRow(rows[0],1,300,line);
+    assert(!wcscmp(line,L"你黑了 Coach  5 HP"));
+    for(int lang=0;lang<2;++lang){
+        english=lang!=0;
+        wcscpy_s(rows[1].attacker,L"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+        wcscpy_s(rows[1].victim,L"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB");
+        FriendlyFireFormatRow(rows[1],1,300,line);
+        assert(SurfTextWFont(1,line)<=300 && wcsstr(line,L"21 HP") && wcschr(line,L'A') && wcschr(line,L'B'));
+    }
+    FriendlyFireHudClear();
+    g_now=0xfffffff0;FriendlyFireHudOnEvent(a,b,false,5);
+    g_now=20;FriendlyFireHudOnEvent(a,b,false,10);assert(rows[0].damage==15);
 }
 '''
         with tempfile.TemporaryDirectory(prefix="skeeto-friendly-hud-burst-") as temporary:

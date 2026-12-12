@@ -9,9 +9,6 @@ using SurvivorGetGlowColorFn = void(__thiscall*)(void*, float*, float*, float*, 
 
 extern void** g_survivorGlowVtable;
 extern SurvivorGetGlowColorFn g_origSurvivorGetGlowColor;
-extern void* g_survivorGlowHookEnt[kTeamHudMax];
-extern int g_survivorGlowHookColor[kTeamHudMax];
-extern DWORD g_survivorGlowNextAt;
 
 bool SurvivorGlowWanted();
 void SurvivorGlowConfigChanged();

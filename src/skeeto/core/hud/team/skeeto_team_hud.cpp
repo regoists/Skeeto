@@ -2855,14 +2855,45 @@ TeamHudGearCache g_teamHudGearCache[33]{};
 
 
 
+struct SurvivorGlowTarget {
+	void* pawn;
+	int color;
+	int rawCharacter;
+	short model;
+};
+static SurvivorGlowTarget g_survivorGlowTargets[kTeamHudMax]{};
+static int g_survivorGlowCount = 0;
+static DWORD g_survivorGlowNextAt = 0;
+
+static bool SurvivorGlowIdentity(void* pawn, int& character, short& model) {
+	return EntRead(pawn, g_offSurvivorCharacter, &character)
+		&& character >= 0 && character < kTeamHudCharMax
+		&& EntRead(pawn, g_offModelIndex, &model) && model > 0;
+}
+
 static void __fastcall Hooked_SurvivorGetGlowColor(void* ecx, void*,
 	float* r, float* g, float* b, float* a) {
 	if (g_origSurvivorGetGlowColor)
 		g_origSurvivorGetGlowColor(ecx, r, g, b, a);
 	if (!ecx || !r || !g || !b || !a || g_worldHudRealism || !SkeetoFeaturesOn()) return;
-	for (int i = 0; i < kTeamHudMax; ++i) {
-		if (g_survivorGlowHookEnt[i] != ecx) continue;
-		const int color = g_survivorGlowHookColor[i];
+	for (int i = 0; i < g_survivorGlowCount; ++i) {
+		const auto& target = g_survivorGlowTargets[i];
+		if (target.pawn != ecx) continue;
+		// During idle handoff the outgoing player can use a Hunter model
+		// before Paint refreshes its teammate list. Never light that proxy.
+		int team = 0, character = -1;
+		short model = 0;
+		if (!EntRead(ecx, g_offTeam, &team)) return;
+		if (team != 2) {
+			if (team == 1) *a = 0.f;
+			return;
+		}
+		if (!SurvivorGlowIdentity(ecx, character, model)
+			|| character != target.rawCharacter || model != target.model) {
+			*a = 0.f;
+			return;
+		}
+		const int color = target.color;
 		if (color >= 0) {
 			*r = (float)(color & 0xFF) / 255.f;
 			*g = (float)((color >> 8) & 0xFF) / 255.f;
@@ -2878,8 +2909,7 @@ static void __fastcall Hooked_SurvivorGetGlowColor(void* ecx, void*,
 }
 
 bool SurvivorGlowUnhook() {
-	memset(g_survivorGlowHookEnt, 0, sizeof(g_survivorGlowHookEnt));
-	memset(g_survivorGlowHookColor, 0, sizeof(g_survivorGlowHookColor));
+	g_survivorGlowCount = 0;
 	bool restored = false;
 	if (g_survivorGlowVtable && g_origSurvivorGetGlowColor) {
 		void** slot = &g_survivorGlowVtable[kSurvivorGetGlowColorVmt];
@@ -2943,24 +2973,28 @@ void SurvivorGlowTick(bool force) {
 	const DWORD now = GetTickCount();
 	if (!force && g_survivorGlowNextAt && (LONG)(now - g_survivorGlowNextAt) < 0) return;
 	g_survivorGlowNextAt = now + 250;
-	void* first = nullptr;
-	for (int i = 0; i < kTeamHudMax; ++i) {
-		const TeamHudSlot& s = g_teamHudSlots[i];
+	SurvivorGlowTarget targets[kTeamHudMax];
+	int count = 0;
+	for (const TeamHudSlot& s : g_teamHudSlots) {
 		if (!s.present || s.isLocal || s.dead || s.ent <= 0 || s.ent > 32
 			|| s.character < 0 || s.character >= kTeamHudCharMax) continue;
-		if (g_survivorGlowColor[s.character] < 0 && !g_optSurvivorGlowAlways) continue;
-		void* e = EntGet(s.ent);
-		if (!e || !EntReadable(e)) continue;
-		first = e;
-		break;
+		const int color = g_survivorGlowColor[s.character];
+		if (color < 0 && !g_optSurvivorGlowAlways) continue;
+		void* pawn = EntGet(s.ent);
+		if (!pawn || pawn != s.sampledPawn) continue;
+		int team = 0, character = -1;
+		short model = 0;
+		if (!EntRead(pawn, g_offTeam, &team) || team != 2
+			|| !SurvivorGlowIdentity(pawn, character, model)) continue;
+		targets[count++] = {pawn, color, character, model};
 	}
-	if (!first) {
+	if (!count) {
 		SurvivorGlowUnhook();
 		hookFailLogged = false;
 		return;
 	}
-	if (!SurvivorGlowEnsureHook(first)) {
-		memset(g_survivorGlowHookEnt, 0, sizeof(g_survivorGlowHookEnt));
+	if (!SurvivorGlowEnsureHook(targets[0].pawn)) {
+		g_survivorGlowCount = 0;
 		if (!hookFailLogged) {
 			hookFailLogged = true;
 			Log("WARN: survivor glow color hook install failed");
@@ -2968,19 +3002,6 @@ void SurvivorGlowTick(bool force) {
 		return;
 	}
 	hookFailLogged = false;
-	memset(g_survivorGlowHookEnt, 0, sizeof(g_survivorGlowHookEnt));
-	memset(g_survivorGlowHookColor, 0, sizeof(g_survivorGlowHookColor));
-	int out = 0;
-	for (int i = 0; i < kTeamHudMax && out < kTeamHudMax; ++i) {
-		const TeamHudSlot& s = g_teamHudSlots[i];
-		if (!s.present || s.isLocal || s.dead || s.ent <= 0 || s.ent > 32
-			|| s.character < 0 || s.character >= kTeamHudCharMax) continue;
-		const int color = g_survivorGlowColor[s.character];
-		if (color < 0 && !g_optSurvivorGlowAlways) continue;
-		void* e = EntGet(s.ent);
-		if (!e || !EntReadable(e)) continue;
-		g_survivorGlowHookEnt[out] = e;
-		g_survivorGlowHookColor[out] = color;
-		++out;
-	}
+	memcpy(g_survivorGlowTargets, targets, count * sizeof(targets[0]));
+	g_survivorGlowCount = count;
 }

@@ -441,6 +441,10 @@ static bool FriendlyFireHudMenuKeyImpl(int digit) {
 			g_optFriendlyFireHud = !g_optFriendlyFireHud;
 			if (!g_optFriendlyFireHud) FriendlyFireHudClear();
 			break;
+		case FriendlyFireHudMenuAction::Scope:
+			g_friendlyFireHudAll = !g_friendlyFireHudAll;
+			FriendlyFireHudClear();
+			break;
 		case FriendlyFireHudMenuAction::AdjustScale:
 			g_friendlyFireHudScale = MenuCycleStep(g_friendlyFireHudScale,
 				kHudScaleMin, kHudScaleMax, kHudScaleStep);

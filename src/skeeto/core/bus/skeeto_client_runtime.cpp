@@ -804,11 +804,8 @@ int g_survivorGlowSel = 0;
 // -1 means the game/other mods retain ownership of the corresponding RGB Cvars.
 int g_glowStateColor[kGlowStateCvarCount] = { -1, -1, -1, -1, -1 };
 int g_glowStateSel = 0;
-DWORD g_survivorGlowNextAt = 0;
 SurvivorGetGlowColorFn g_origSurvivorGetGlowColor = nullptr;
 void** g_survivorGlowVtable = nullptr;
-void* g_survivorGlowHookEnt[kTeamHudMax]{};
-int g_survivorGlowHookColor[kTeamHudMax]{};
 DWORD g_chargerChargeUntil[65]{}; // event-driven Level window; no entity polling
 int g_teamHudFont = 22;
 int g_teamHudSel = kTeamHudSelSelf; // 默认先挪自己的固定血条
