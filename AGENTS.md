@@ -24,7 +24,9 @@ These constraints apply to every task. Topic guides explain how to apply them; t
 
 **`reference/l4d2_src/` is Skeeto's most important reference for understanding the L4D2 engine.** Consult it first for engine behavior, client/server data flow, entity replication, game events, and map lifecycle. Use the [L4D2 source reference guide](docs/agent-guides/l4d2-source-reference.md) to find the relevant code; routine Skeeto-only UI, localization, and settings work does not require it.
 
-This read-only third-party snapshot is not a verified match for Steam. Verify version-sensitive claims against the current Steam build; matching binary or live evidence takes precedence if it disagrees. Do not execute, copy into Skeeto, or include the snapshot in Git, builds, CI, or releases.
+**Source first; verify retail binaries only when needed.** Use the snapshot as the primary evidence for engine behavior. For research and design proposals, source analysis is sufficient unless the conclusion depends on a retail-specific difference. Inspect the installed retail DLL only when the change relies on a specific binary entry point, ABI, offset, or signature; when there is concrete evidence of version drift; or when runtime observations contradict the source. Verify only the affected path. Do not repeat source analysis in the DLL by default, and do not treat static inspection as proof of in-game behavior.
+
+The snapshot is read-only and is not the exact source revision of the current Steam build. Do not execute, copy into Skeeto, or include the snapshot in Git, builds, CI, or releases.
 
 ## Architecture is not a template
 
