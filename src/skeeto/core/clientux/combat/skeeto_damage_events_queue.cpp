@@ -48,7 +48,7 @@ std::atomic_bool g_damageEventsPending{false};
 static bool FeedbackFriendlyDamageEventAllowed(int localEnt,int localTeam,int victimEnt,int victimTeam,int attackerEnt,int damage){
  return localTeam==2&&attackerEnt==localEnt&&skeeto_damage::IsFriendlyFireDamage(victimEnt,victimTeam,attackerEnt,localTeam,damage);
 }
-static bool DamageEventQueueWanted(){return g_optFf||g_optWorldFriendlyFire||g_optWorldFriendlyFireDmgNum||g_optDamageSourceHud||g_optFriendlyFireHud||g_chapStatsSettings.enabled;}
+static bool DamageEventQueueWanted(){return g_optFf||g_optWorldFriendlyFire||g_optWorldFriendlyFireDmgNum||g_optDamageSourceHud||g_optFriendlyFireHud||g_optFriendlyFireReverseCompat||g_chapStatsSettings.enabled;}
 bool DamageEventQueuePending(){return g_damageEventsPending.load(std::memory_order_acquire);}
 static void PushDamageEvent(DamageEventRecord r) {
     FxHpCsEnsure();
@@ -128,6 +128,81 @@ static bool DamageEventReadTeam(int ent, int* team) {
 	if (!PtrCommitted(field)) return false;
 	*team = *field;
 	return true;
+}
+
+struct ReverseFfProbe {
+	bool live = false;
+	DWORD at = 0;
+	unsigned epoch = 0;
+	int attackerEnt = 0;
+	int victimEnt = 0;
+	int attackerUserId = 0;
+	int victimUserId = 0;
+	PlayerInfo attacker{};
+	PlayerInfo victim{};
+};
+static ReverseFfProbe g_reverseFfProbe{};
+
+static void ReverseFfClearProbe() { g_reverseFfProbe = {}; }
+
+static bool ReverseFfProbeFresh(DWORD now) {
+	return g_reverseFfProbe.live
+		&& g_reverseFfProbe.epoch == g_feedbackQueueEpoch.load(std::memory_order_relaxed)
+		&& (DWORD)(now - g_reverseFfProbe.at) <= skeeto_damage::kReverseFfProbeWindowMs;
+}
+
+static void DispatchFriendlyFireConsumers(int localEnt, int localTeam,
+	const PlayerInfo& attackerInfo, int attackerEnt, int attackerTeam, int attackerUserId,
+	const PlayerInfo& victimInfo, int victimEnt, int victimTeam, int damage) {
+	if (g_chapStatsSettings.enabled) {
+		if (attackerUserId > 0) ChapStatsBumpDamage(attackerUserId, damage);
+		if (victimInfo.userid > 0) ChapStatsBumpTakenDamage(victimInfo.userid, damage);
+	}
+	if (g_optWorldFriendlyFire && victimEnt == localEnt)
+		WorldNoticeSetFriendlyFire(attackerEnt);
+	if (g_optFf && attackerEnt == localEnt
+		&& FeedbackLocalSurvivorActive()
+		&& FeedbackFriendlyDamageEventAllowed(localEnt, localTeam, victimEnt,
+			victimTeam, attackerEnt, damage)) {
+		float wx = 0.f, wy = 0.f, wz = 0.f;
+		void* victim = EntGet(victimEnt);
+		if (EntReadable(victim) && g_offOrigin >= 0 && g_offOrigin <= 0x4000
+			&& PtrCommitted((uint8_t*)victim + g_offOrigin)) {
+			const float* origin = (const float*)((uint8_t*)victim + g_offOrigin);
+			if (std::isfinite(origin[0]) && std::isfinite(origin[1]) && std::isfinite(origin[2])) {
+				wx = origin[0]; wy = origin[1]; wz = origin[2] + 40.f;
+			}
+		}
+		HitFeedbackFf(damage, wx, wy, wz);
+		if (g_hitDetectLogLeft > 0) {
+			--g_hitDetectLogLeft;
+			Log("ff-event attacker=%d victim=%d/%d damage=%d",
+				localEnt, victimInfo.userid, victimEnt, damage);
+		}
+	}
+	if (localEnt <= 0 || victimEnt == localEnt) return;
+	const bool localAttacker = attackerEnt == localEnt;
+	const bool ownHit = localAttacker && (g_optWorldFriendlyFireDmgNum || g_optFriendlyFireHud)
+		&& FeedbackLocalSurvivorActive();
+	if (g_optWorldFriendlyFireDmgNum && ownHit)
+		ClientUxDmgOnFriendlyFire(victimEnt, damage);
+	if (g_optFriendlyFireHud && (g_friendlyFireHudAll || ownHit))
+		FriendlyFireHudOnEvent(attackerInfo, victimInfo, localAttacker, damage);
+}
+
+static void ReverseFfFlushProbe(DWORD now, int localEnt, int localTeam, bool force) {
+	if (!g_reverseFfProbe.live) return;
+	if (!force && ReverseFfProbeFresh(now)) return;
+	const ReverseFfProbe probe = g_reverseFfProbe;
+	ReverseFfClearProbe();
+	if (probe.epoch != g_feedbackQueueEpoch.load(std::memory_order_relaxed)) return;
+	int attackerTeam = 2, victimTeam = 2;
+	DamageEventReadTeam(probe.attackerEnt, &attackerTeam);
+	DamageEventReadTeam(probe.victimEnt, &victimTeam);
+	if (!skeeto_damage::IsFriendlyFireDamage(probe.victimEnt, victimTeam,
+		probe.attackerEnt, attackerTeam, 1)) return;
+	DispatchFriendlyFireConsumers(localEnt, localTeam, probe.attacker, probe.attackerEnt,
+		attackerTeam, probe.attackerUserId, probe.victim, probe.victimEnt, victimTeam, 1);
 }
 
 // A valid event establishes coverage for this category for the current map/round.
@@ -286,12 +361,18 @@ void DrainDamageEventQueue(bool allowChapterSettle) {
 	g_damageEventCount = 0;
 	g_damageEventsPending.store(false, std::memory_order_release);
 	LeaveCriticalSection(&g_fxHpCs);
-	if (count <= 0 || !g_engine || !SkeetoFeaturesOn()) return;
-
+	if (!g_engine || !SkeetoFeaturesOn()) {
+		if (!g_optFriendlyFireReverseCompat) ReverseFfClearProbe();
+		return;
+	}
 	const DWORD now = GetTickCount();
 	const int localEnt = EngLocal();
 	int localTeam = -1;
 	DamageEventReadTeam(localEnt, &localTeam);
+	const bool reverseCompat = g_optFriendlyFireReverseCompat;
+	if (!reverseCompat) ReverseFfClearProbe();
+	else ReverseFfFlushProbe(now, localEnt, localTeam, false);
+	if (count <= 0) return;
 	for (int i = 0; i < count; ++i) {
 		const DamageEventRecord& event = events[i];
 		if (event.epoch != g_feedbackQueueEpoch.load(std::memory_order_relaxed)) continue;
@@ -301,10 +382,10 @@ void DrainDamageEventQueue(bool allowChapterSettle) {
 		PlayerInfo victimInfo{};
 		if (!EngPlayerInfo(victimEnt, &victimInfo) || victimInfo.userid != event.victimUserId) continue;
 		int victimTeam = -1;
-        if (event.siDeath) {
-            if (g_optClientDmgNum) ClientUxDmgConfirmDeath(victimEnt);
-            continue;
-        }
+		if (event.siDeath) {
+			if (g_optClientDmgNum) ClientUxDmgConfirmDeath(victimEnt);
+			continue;
+		}
 		DamageEventReadTeam(victimEnt, &victimTeam);
 
 		const int attackerEnt = event.attackerEntId;
@@ -316,46 +397,46 @@ void DrainDamageEventQueue(bool allowChapterSettle) {
 			DamageEventReadTeam(attackerEnt, &attackerTeam);
 		}
 
+		if (reverseCompat
+			&& skeeto_damage::IsReverseFfVocalizationProbe(victimEnt, victimTeam,
+				attackerEnt, attackerTeam, event.damage)) {
+			ReverseFfFlushProbe(now, localEnt, localTeam, true);
+			g_reverseFfProbe = {
+				true, event.sampledAt,
+				g_feedbackQueueEpoch.load(std::memory_order_relaxed),
+				attackerEnt, victimEnt, attackerUserId, victimInfo.userid,
+				attackerInfo, victimInfo
+			};
+			continue;
+		}
+
+		if (reverseCompat
+			&& skeeto_damage::IsSurvivorSelfDamage(victimEnt, victimTeam, attackerEnt, event.damage)
+			&& ReverseFfProbeFresh(now)
+			&& g_reverseFfProbe.attackerEnt == attackerEnt) {
+			const ReverseFfProbe probe = g_reverseFfProbe;
+			ReverseFfClearProbe();
+			int probeVictimTeam = 2;
+			DamageEventReadTeam(probe.victimEnt, &probeVictimTeam);
+			DispatchFriendlyFireConsumers(localEnt, localTeam, probe.attacker, probe.attackerEnt,
+				attackerTeam, probe.attackerUserId, probe.victim, probe.victimEnt,
+				probeVictimTeam, event.damage);
+			continue;
+		}
+
+		if (reverseCompat
+			&& skeeto_damage::IsSurvivorSelfDamage(victimEnt, victimTeam, attackerEnt, event.damage))
+			continue;
+
 		const bool friendlyFire = skeeto_damage::IsFriendlyFireDamage(
 			victimEnt, victimTeam, attackerEnt, attackerTeam, event.damage);
-		if (friendlyFire && g_chapStatsSettings.enabled) {
-			if (attackerUserId > 0) ChapStatsBumpDamage(attackerUserId, event.damage);
-			if (victimInfo.userid > 0) ChapStatsBumpTakenDamage(victimInfo.userid, event.damage);
-		}
-		if (friendlyFire && g_optWorldFriendlyFire && victimEnt == localEnt)
-			WorldNoticeSetFriendlyFire(attackerEnt);
-		if (friendlyFire && g_optFf && attackerEnt == localEnt
-			&& FeedbackLocalSurvivorActive()
-			&& FeedbackFriendlyDamageEventAllowed(localEnt, localTeam, victimEnt,
-				victimTeam, attackerEnt, event.damage)) {
-			float wx = 0.f, wy = 0.f, wz = 0.f;
-			void* victim = EntGet(victimEnt);
-			if (EntReadable(victim) && g_offOrigin >= 0 && g_offOrigin <= 0x4000
-				&& PtrCommitted((uint8_t*)victim + g_offOrigin)) {
-				const float* origin = (const float*)((uint8_t*)victim + g_offOrigin);
-				if (std::isfinite(origin[0]) && std::isfinite(origin[1]) && std::isfinite(origin[2])) {
-					wx = origin[0]; wy = origin[1]; wz = origin[2] + 40.f;
-				}
-			}
-			HitFeedbackFf(event.damage, wx, wy, wz);
-			if (g_hitDetectLogLeft > 0) {
-				--g_hitDetectLogLeft;
-				Log("ff-event attacker=%d victim=%d/%d damage=%d",
-					localEnt, event.victimUserId, victimEnt, event.damage);
-			}
-		}
+		if (friendlyFire)
+			DispatchFriendlyFireConsumers(localEnt, localTeam, attackerInfo, attackerEnt,
+				attackerTeam, attackerUserId, victimInfo, victimEnt, victimTeam, event.damage);
 		if (g_optDamageSourceHud && skeeto_damage::DamageSourceHudAccepts(
 			g_damageSourceHudMode, localEnt, localTeam, victimEnt, victimTeam,
 			attackerEnt, attackerTeam, event.damage))
 			DamageSourceHudOnEvent(attackerEnt, event.damage);
-		if (!friendlyFire || localEnt <= 0 || victimEnt == localEnt) continue;
-		const bool localAttacker = attackerEnt == localEnt;
-		const bool ownHit = localAttacker && (g_optWorldFriendlyFireDmgNum || g_optFriendlyFireHud)
-			&& FeedbackLocalSurvivorActive();
-		if (g_optWorldFriendlyFireDmgNum && ownHit)
-			ClientUxDmgOnFriendlyFire(victimEnt, event.damage);
-		if (g_optFriendlyFireHud && (g_friendlyFireHudAll || ownHit))
-			FriendlyFireHudOnEvent(attackerInfo, victimInfo, localAttacker, event.damage);
 	}
 }
 

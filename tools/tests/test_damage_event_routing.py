@@ -39,6 +39,11 @@ int main() {
     assert(IsLocalFriendlyFireDamage(1, 2, 2, 1, 2, 14));
     assert(!IsLocalFriendlyFireDamage(1, 1, 2, 2, 2, 14)); // local player was victim
     assert(!IsLocalFriendlyFireDamage(1, 2, 3, 1, 2, 14)); // infected victim
+    assert(IsSurvivorSelfDamage(1, 2, 1, 12));
+    assert(!IsSurvivorSelfDamage(1, 2, 2, 12));
+    assert(IsReverseFfVocalizationProbe(2, 2, 1, 2, 1));
+    assert(!IsReverseFfVocalizationProbe(2, 2, 1, 2, 12));
+    assert(kReverseFfProbeWindowMs == 150);
     assert(FriendlyFireDamageTierFor(14) == kFriendlyFireDamageLight);
     assert(FriendlyFireDamageTierFor(15) == kFriendlyFireDamageHeavy);
     assert(FriendlyFireDamageTierFor(40) == kFriendlyFireDamageHeavy);

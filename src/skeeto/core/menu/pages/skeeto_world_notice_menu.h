@@ -157,14 +157,14 @@ inline constexpr DamageSourceHudMenuItem kDamageSourceHudMenuItems[] = {
 static_assert(_countof(kDamageSourceHudMenuItems) == 4 && _countof(kDamageSourceHudMenuItems) <= kMenuItemsPerPage,
 	"damage source HUD settings must stay within one numbered page");
 
-enum class FriendlyFireHudMenuAction : unsigned char { Toggle, Scope, AdjustScale, ResetPosition };
+enum class FriendlyFireHudMenuAction : unsigned char { Toggle, Scope, ReverseCompat, AdjustScale, ResetPosition };
 struct FriendlyFireHudMenuItem { FriendlyFireHudMenuAction action; };
 inline constexpr FriendlyFireHudMenuItem kFriendlyFireHudMenuItems[] = {
 	{FriendlyFireHudMenuAction::Toggle}, {FriendlyFireHudMenuAction::Scope},
-	{FriendlyFireHudMenuAction::AdjustScale},
+	{FriendlyFireHudMenuAction::ReverseCompat}, {FriendlyFireHudMenuAction::AdjustScale},
 	{FriendlyFireHudMenuAction::ResetPosition},
 };
-static_assert(_countof(kFriendlyFireHudMenuItems) == 4 && _countof(kFriendlyFireHudMenuItems) <= kMenuItemsPerPage,
+static_assert(_countof(kFriendlyFireHudMenuItems) == 5 && _countof(kFriendlyFireHudMenuItems) <= kMenuItemsPerPage,
 	"friendly fire HUD settings must stay within one numbered page");
 
 enum class SiAggroHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
@@ -636,7 +636,7 @@ void FriendlyFireHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTit
 		int y = 48;
 		const int lh = MenuDesignLineH();
 		y = SurfWrapDesign(y, cHint, UiText(UiId::FriendlyFireHudPageHint,
-			L"全队模式也显示队友之间的误伤。自己受到的伤害只在伤害来源 HUD 中显示。"), MenuHintGap());
+			L"全队模式也显示队友之间的误伤。自己受到的伤害只在伤害来源 HUD 中显示。反伤服兼容只识别最常见的「队友假 1 血 + 开枪者自伤」实现。"), MenuHintGap());
 		for (int i = 0; i < SinglePageMenuItemCount(kFriendlyFireHudMenuItems); ++i) {
 			const int digit = i + 1;
 			COLORREF rowColor = cText;
@@ -649,12 +649,17 @@ void FriendlyFireHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTit
 				swprintf_s(buf, 192, UiText(UiId::FriendlyFireHudScope, L"[2] 显示范围 【%s】"),
 					g_friendlyFireHudAll ? UiText(UiId::FriendlyFireHudAll, L"全队") : UiText(UiId::FriendlyFireHudOwn, L"仅自己造成"));
 				break;
+			case FriendlyFireHudMenuAction::ReverseCompat:
+				swprintf_s(buf, 192, UiText(UiId::FriendlyFireHudReverseCompat, L"[3] 反伤服兼容 %s"),
+					MenuOnOff(g_optFriendlyFireReverseCompat));
+				rowColor = MenuToggleRgb(g_optFriendlyFireReverseCompat);
+				break;
 			case FriendlyFireHudMenuAction::AdjustScale:
-				swprintf_s(buf, 192, UiText(UiId::FriendlyFireHudSize, L"[3] 整体 【%d%%】  `-`/`+`"), g_friendlyFireHudScale);
+				swprintf_s(buf, 192, UiText(UiId::FriendlyFireHudSize, L"[4] 整体 【%d%%】  `-`/`+`"), g_friendlyFireHudScale);
 				rowColor = cAdjust;
 				break;
 			case FriendlyFireHudMenuAction::ResetPosition:
-				wcsncpy_s(buf, _countof(buf), UiText(UiId::FriendlyFireHudReset, L"[4] 复位位置（右上）"), _TRUNCATE);
+				wcsncpy_s(buf, _countof(buf), UiText(UiId::FriendlyFireHudReset, L"[5] 复位位置（右上）"), _TRUNCATE);
 				break;
 			default:
 				buf[0] = L'\0';

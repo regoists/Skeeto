@@ -154,7 +154,7 @@ extern bool g_itemHudAbs;
 
 extern bool g_optTeamHud, g_optTeamWorldHud, g_optReviveHud, g_optTankTargetHud;
 extern bool g_optDamageSourceHud;
-extern bool g_optFriendlyFireHud, g_friendlyFireHudAll;
+extern bool g_optFriendlyFireHud, g_friendlyFireHudAll, g_optFriendlyFireReverseCompat;
 extern int g_damageSourceHudMode;
 extern bool g_optInteractHud;
 extern bool g_optCustomDirectorHud, g_optThrowNoticeHud, g_optWorldActionProgress;

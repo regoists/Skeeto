@@ -27,6 +27,21 @@ inline bool IsLocalFriendlyFireDamage(int localEnt, int victimEnt, int victimTea
 		&& IsFriendlyFireDamage(victimEnt, victimTeam, attackerEnt, attackerTeam, damage);
 }
 
+// Typical reverse-FF plugins (e.g. l4d_reverse_ff defaults): block real teammate
+// damage, apply it to the shooter as self-damage, and optionally fire a 1 HP
+// vocalization hit on the teammate first.
+inline bool IsSurvivorSelfDamage(int victimEnt, int victimTeam, int attackerEnt, int damage) {
+	return victimEnt > 0 && attackerEnt == victimEnt && victimTeam == 2 && damage > 0;
+}
+
+inline bool IsReverseFfVocalizationProbe(int victimEnt, int victimTeam,
+	int attackerEnt, int attackerTeam, int damage) {
+	return damage == 1
+		&& IsFriendlyFireDamage(victimEnt, victimTeam, attackerEnt, attackerTeam, damage);
+}
+
+static constexpr unsigned kReverseFfProbeWindowMs = 150;
+
 inline FriendlyFireDamageTier FriendlyFireDamageTierFor(int damage) {
 	if (damage <= 0) return kFriendlyFireDamageNone;
 	return damage < 15 ? kFriendlyFireDamageLight : kFriendlyFireDamageHeavy;

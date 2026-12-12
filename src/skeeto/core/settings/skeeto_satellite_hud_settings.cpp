@@ -120,6 +120,7 @@ static bool SatelliteHudLoadSetting(const char* line) {
 	if (sscanf(line, "world_ff_damage_num=%d", &v) == 1) { g_optWorldFriendlyFireDmgNum = v != 0; return true; }
 	if (sscanf(line, "friendly_fire_hud=%d", &v) == 1) { g_optFriendlyFireHud = v != 0; return true; }
 	if (sscanf(line, "friendly_fire_hud_all=%d", &v) == 1) { g_friendlyFireHudAll = v != 0; return true; }
+	if (sscanf(line, "friendly_fire_reverse_compat=%d", &v) == 1) { g_optFriendlyFireReverseCompat = v != 0; return true; }
 	if (sscanf(line, "friendly_fire_hud_abs=%d", &v) == 1) { g_friendlyFireHudAbs = v != 0; return true; }
 	if (sscanf(line, "friendly_fire_hud_align=%d", &v) == 1) { g_friendlyFireHudAlign = v; return true; }
 	if (sscanf(line, "friendly_fire_hud_offset_x=%d", &v) == 1) { g_friendlyFireHudOffX = v; return true; }
@@ -329,8 +330,9 @@ static void SatelliteHudSettingsSave(FILE* f) {
 		g_damageSourceHudAbs ? 1 : 0, g_damageSourceHudAlign,
 		g_damageSourceHudOffX, g_damageSourceHudOffY,
 		g_damageSourceHudFont, g_damageSourceHudScale);
-	fprintf(f, "world_ff_damage_num=%d\nfriendly_fire_hud=%d\nfriendly_fire_hud_all=%d\nfriendly_fire_hud_abs=%d\nfriendly_fire_hud_align=%d\nfriendly_fire_hud_offset_x=%d\nfriendly_fire_hud_offset_y=%d\nfriendly_fire_hud_font=%d\nfriendly_fire_hud_scale=%d\n",
+	fprintf(f, "world_ff_damage_num=%d\nfriendly_fire_hud=%d\nfriendly_fire_hud_all=%d\nfriendly_fire_reverse_compat=%d\nfriendly_fire_hud_abs=%d\nfriendly_fire_hud_align=%d\nfriendly_fire_hud_offset_x=%d\nfriendly_fire_hud_offset_y=%d\nfriendly_fire_hud_font=%d\nfriendly_fire_hud_scale=%d\n",
 		g_optWorldFriendlyFireDmgNum ? 1 : 0, g_optFriendlyFireHud ? 1 : 0, g_friendlyFireHudAll ? 1 : 0,
+		g_optFriendlyFireReverseCompat ? 1 : 0,
 		g_friendlyFireHudAbs ? 1 : 0, g_friendlyFireHudAlign,
 		g_friendlyFireHudOffX, g_friendlyFireHudOffY,
 		g_friendlyFireHudFont, g_friendlyFireHudScale);
@@ -377,6 +379,7 @@ void SatelliteHudSettingsResetDefaults() {
 	g_optDamageSourceHud = false;
 	g_optFriendlyFireHud = false;
 	g_friendlyFireHudAll = false;
+	g_optFriendlyFireReverseCompat = false;
 	g_optWorldFriendlyFireDmgNum = false;
 	g_damageSourceHudMode = 0;
 	g_optInteractHudAbs = false;

@@ -63,6 +63,7 @@ struct DamageSourceHudRow {
 };
 static DamageSourceHudRow g_damageSourceHudRows[kDamageSourceHudMaxRows]{};
 bool g_friendlyFireHudAll = false;
+bool g_optFriendlyFireReverseCompat = false;
 bool g_friendlyFireHudAbs = false;
 int g_friendlyFireHudAlign = 1;
 int g_friendlyFireHudOffX = 20;

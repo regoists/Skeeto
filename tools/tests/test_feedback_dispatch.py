@@ -72,6 +72,7 @@ static bool EngDrawingLoading() { return false; }
 ChapStatsSettings g_chapStatsSettings{};
 static bool g_optWorldFriendlyFire = false, g_optDamageSourceHud = false;
 static bool g_optWorldFriendlyFireDmgNum = false, g_optFriendlyFireHud = false;
+static bool g_optFriendlyFireReverseCompat = false;
 static int g_damageSourceHudMode = 0;
 static unsigned ffStatEvents = 0, worldFfEvents = 0, damageSourceEvents = 0;
 static unsigned ffTakenStatEvents = 0, friendlyDamageNumberEvents = 0, friendlyFireHudEvents = 0;
@@ -505,6 +506,28 @@ static bool ExtraCase(int test) {
         TestEvent own{103,1,4};EnqueueDamageEvent(&own);DrainDamageEventQueue();
         ok &= Check(friendlyFireHudEvents==2 && lastHudLocal && friendlyDamageNumberEvents==1,
             "team mode still shows own hits once");
+    } else if(test==54) {
+        g_optFriendlyFireReverseCompat=g_optFriendlyFireHud=g_optWorldFriendlyFireDmgNum=true;
+        g_optDamageSourceHud=true; g_damageSourceHudMode=1; g_optFf=true;
+        g_chapStatsSettings.enabled=true; g_friendlyFireHudAll=false;
+        TestEvent probe{103,1,1}, reversed{101,1,15};
+        EnqueueDamageEvent(&probe);EnqueueDamageEvent(&reversed);DrainDamageEventQueue();
+        ok &= Check(friendlyFireHudEvents==1 && lastHudLocal && lastFriendlyHudVictim==103
+            && lastFriendlyHudDamage==15 && friendlyDamageNumberEvents==1
+            && lastFriendlyDamageVictim==3 && lastFriendlyDamageNumber==15
+            && ffHits==1 && ffStatEvents==1 && lastFfStatDamage==15
+            && ffTakenStatEvents==1 && lastFfTakenUid==103 && !damageSourceEvents,
+            "reverse-FF probe pairs with shooter self-damage");
+        friendlyFireHudEvents=friendlyDamageNumberEvents=ffHits=ffStatEvents=ffTakenStatEvents=0;
+        TestEvent loneProbe{103,1,1};EnqueueDamageEvent(&loneProbe);DrainDamageEventQueue();
+        tickNow+=200;DrainDamageEventQueue();
+        ok &= Check(friendlyFireHudEvents==1 && lastFriendlyHudDamage==1
+            && friendlyDamageNumberEvents==1 && ffStatEvents==1,
+            "unpaired 1 HP probe flushes as ordinary friendly fire");
+        friendlyFireHudEvents=damageSourceEvents=0;
+        TestEvent loneSelf{101,1,9};EnqueueDamageEvent(&loneSelf);DrainDamageEventQueue();
+        ok &= Check(!friendlyFireHudEvents && !damageSourceEvents,
+            "unpaired reverse self-damage stays suppressed");
     } else if(test==43) {
         siPawn.origin[0]=100; g_meleeAttackUntil=1400; Drop(2,90); DrainHpDropQueue();
         ok &= Check(traceCalls==0 && bars==1,"melee retains short-range confirmation without any bullet trace");
@@ -595,9 +618,11 @@ class FeedbackDispatch(unittest.TestCase):
         for pattern in [r'^static void PushDamageEvent\(',
                         r'^bool ListenDamageSourceAvailable\(',
                         r'^void EnqueueDamageEvent\(',
-                        r'^static bool DamageEventReadTeam\(',
-                        r'^void DrainDamageEventQueue\(']:
+                        r'^static bool DamageEventReadTeam\(']:
             extracted += block(damage_queue, pattern) + '\n'
+        extracted += damage_queue[damage_queue.index('struct ReverseFfProbe {'):
+                                  damage_queue.index('// A valid event establishes coverage')]
+        extracted += block(damage_queue, r'^void DrainDamageEventQueue\(') + '\n'
         extracted += block(source, r'^static void ApplyDlcFx\([^;]+?\) \{') + '\n'
         for pattern in [r'^static bool IsMeleeWeaponName\(', r'^static bool WeaponIsMelee\(',
                         r'^bool EventWeaponIsMelee\(',
@@ -637,7 +662,7 @@ class FeedbackDispatch(unittest.TestCase):
     def test_dispatch_and_attribution_boundaries(self):
         branches = re.findall(r'^    (?:} else )?if\(([^)]*)\)', QUEUE_CASES, re.M)
         ids = sorted(map(int, re.findall(r'\btest\s*==\s*(\d+)', ' '.join(branches))))
-        self.assertEqual(ids, list(range(4, 54)), 'attribution fixture coverage changed')
+        self.assertEqual(ids, list(range(4, 55)), 'attribution fixture coverage changed')
         for n in ids:
             with self.subTest(case=n):
                 self.case(n)

@@ -2345,6 +2345,7 @@
     FriendlyFireHudScope,
     FriendlyFireHudAll,
     FriendlyFireHudOwn,
+    FriendlyFireHudReverseCompat,
     FriendlyFireHudSize,
     FriendlyFireHudReset,
     FriendlyFireHudPositionHint,
