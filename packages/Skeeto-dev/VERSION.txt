@@ -1,5 +1,5 @@
-Skeeto 2.2.27
-released=2026-12-11
-semver=2.2.27
+Skeeto 2.2.28
+released=2026-12-12
+semver=2.2.28
 module=steam-bootstrap-transactional-update
-note=HUD textures and scoring, melee streaks, server status prefetch, third-person aim fixes
+note=Smoker gate, scan throwables, shove HUD textures, melee timing, load-speed experiments, teammate FF tips, reverse-FF compat
