@@ -2536,7 +2536,7 @@ bool VtProtectWrite(void** slot, void* neu, void** prevOut) {
 bool __fastcall Hooked_ServerLevelInit(void* ecx, void* edx,
 	const char* map, const char* ents, const char* oldLevel, const char* landmark,
 	bool loadGame, bool background) {
-	FastLoadBeforeServerLevelInit(background);
+	FastLoadBeforeServerLevelInit(background,map,ents,g_gameL4d2Dir);
 	Log("listen: ServerGameDLL LevelInit map=%s (this process is host)", map ? map : "?");
 	ListenLocalNotifyServerLevelInit();
 	if (g_run.load(std::memory_order_relaxed))

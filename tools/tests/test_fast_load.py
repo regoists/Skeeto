@@ -333,6 +333,78 @@ int main() {
     parent[2]=2;
     require(!skload::CandidateSplit("one",d,f,e,store,child) && parent[2]==2 && !std::strcmp(d,"dir:one"),
         "candidate pack keeps the native lookup and exact split outputs");
+    reset(25|skload::kWideDirectories);skload::SetLoading(true);skload::ResetCandidates();
+    void* wide[2048]{};
+    for(unsigned i=0;i<2048;++i)wide[i]=emptyA;
+    *reinterpret_cast<void***>(fs+0x1cc)=wide;
+    const unsigned counts[]={1,31,32,33,256,257,446,2048};
+    const auto absent=skload::CandidateHash("absent","ext:one");
+    for(unsigned count:counts){
+        wide[count-1]=store;
+        *reinterpret_cast<unsigned*>(fs+0x1d8)=count;
+        skload::ResetCandidates();
+        auto lists=skload::g_stats.candidateLists;
+        for(int repeat=0;repeat<2;++repeat){
+            for(unsigned at=0;at<count;++at)
+                require(skload::NextCandidate(fs,at,wide[at],oneHash,"dir:one","file:one","ext:one")==count-1,"every cursor retains last supplier");
+            require(skload::NextCandidate(fs,0,wide[0],absent,"absent","file:one","ext:one")==count,"wide all-miss run");
+        }
+        require(skload::g_stats.candidateLists==lists+2,"two alternating directories need only two builds");
+        wide[count-1]=emptyA;
+    }
+    skload::CandidateMutationBegin();wide[4]=store;
+    require(skload::NextCandidate(fs,0,emptyA,oneHash,"dir:one","file:one","ext:one")==0,"mutation falls through");
+    skload::CandidateMutationEnd();
+    require(skload::NextCandidate(fs,0,emptyA,oneHash,"dir:one","file:one","ext:one")==4,"same array reorder invalidates both recent masks");
+    skload::ResetCandidates();skload::g_indexBudget=skload::kIndexNodeBudget;
+    require(skload::NextCandidate(fs,0,emptyA,absent,"absent","file:one","ext:one")==0,"unknown store at exhausted budget stays native");
+    *reinterpret_cast<unsigned*>(fs+0x1d8)=2049;
+    require(skload::NextCandidate(fs,0,emptyA,absent,"absent","file:one","ext:one")==0,"wide overflow bypasses before copying");
+    *reinterpret_cast<void***>(fs+0x1cc)=packs;
+    *reinterpret_cast<unsigned*>(fs+0x1d8)=3;
+    *reinterpret_cast<unsigned*>(fs+0x1d0)=3;
+    require(skload::ConfiguredMode(true,false,false,false,false,false,false,false,0,0,16)==(1|skload::kReadAhead),
+        "read-ahead does not require directory filtering");
+    LONG owned=1;
+    for(auto& s:skload::g_mutationSlots)s={&owned,0,1,true};
+    reset(skload::ConfiguredMode(true,false,false,false,false,false,false,false,0,0,8));
+    auto lookup=[&]() {skload::ResetCandidates();return skload::NextCandidate(fs,0,emptyA,oneHash,"dir:one","file:one","ext:one");};
+    require(lookup()==2 && lookup()==2 && skload::g_stats.indexReuses==1 && skload::g_stats.wideBuilds==1,
+        "unchanged ordered membership reuses the complete index");
+    skload::CandidateMutationBegin();skload::CandidateMutationEnd();
+    require(lookup()==2 && skload::g_stats.wideBuilds==2,"new membership rebuilds even with identical addresses");
+    packs[1]=store;
+    require(lookup()==1 && skload::g_stats.wideBuilds==3,"changed order rebuilds");
+    packs[1]=emptyB;
+    owned=2;
+    require(lookup()==2 && lookup()==2 && skload::g_stats.wideBuilds==5,"lost mutation hook drops retention");
+    owned=1;
+    skload::GraphicsPass pair;
+    require(pair.RecordOrMatch(true,fs,"campaign","coop",false),"host pass records order");
+    require(pair.RecordOrMatch(false,fs,"campaign","coop",true),"same local session and order");
+    require(!pair.RecordOrMatch(false,fs,"campaign","coop",false)
+        && !pair.RecordOrMatch(false,fs,"campaign","versus",true)
+        && !pair.RecordOrMatch(false,fs,"other","coop",true),"unpaired and changed session remain native");
+    packs[1]=store;
+    require(!pair.RecordOrMatch(false,fs,"campaign","coop",true),"changed order prevents reuse");
+    packs[1]=emptyB;
+    reset(25|skload::kReuseGraphics);
+    auto* image=static_cast<uint8_t*>(VirtualAlloc(nullptr,0x695000,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE));
+    require(image!=nullptr,"session fixture allocation");
+    skload::g_graphicsImage=image;
+    *reinterpret_cast<void**>(image+0x694ef0)=fs;
+    uintptr_t frame[]={0,0,0,uintptr_t("campaign"),uintptr_t("coop"),0};
+    auto refresh=[&](bool host){frame[1]=uintptr_t(image)+(host?0x1313a8:0x5cbd8);return skload::ReuseSessionGraphics(frame);};
+    require(!refresh(false) && !refresh(true) && refresh(false) && !refresh(false),"only a paired client consumes one host refresh");
+    require(!refresh(true),"next host stays native");
+    frame[2]=1;require(!refresh(false),"vanilla keeps native refresh");
+    frame[2]=0;require(!refresh(true),"fresh host pass");
+    skload::SetLoading(false);skload::SetLoading(true);
+    require(!refresh(false) && skload::g_stats.graphicsReused==1,"load boundaries invalidate graphics reuse");
+    for(auto& s:skload::g_mutationSlots)s={};
+    skload::g_graphicsImage=nullptr;
+    VirtualFree(image,0,MEM_RELEASE);
+    reset(25);skload::ResetCandidates();
     *reinterpret_cast<unsigned*>(fs+0x1d8)=257;
     require(skload::NextCandidate(fs,0,emptyA,oneHash,"dir:one","file:one","ext:one")==0,"oversize pack lists stay native without truncated filtering");
     *reinterpret_cast<unsigned*>(fs+0x1d8)=3;

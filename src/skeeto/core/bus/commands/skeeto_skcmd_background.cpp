@@ -1,6 +1,5 @@
 #include "bus/commands/skeeto_skcmd_helpers.h"
 #include "bus/commands/skeeto_skcmd_background_bus_externs.h"
-#include "settings/skeeto_fast_load_settings.h"
 #include "platform/skeeto_background.h"
 #include "platform/skeeto_background_externs.h"
 #include "settings/skeeto_settings_file_save.h"
@@ -14,22 +13,27 @@ inline const char* SkCmdArg(const int* cmd, int i) { return CmdArg(cmd, i); }
 #include "clientux/loading/skeeto_fastload_game_pump.h"
 
 void SkCmd_FastLoad(int* cmd) {
-	int mask=0;
-	if(CmdArgC(cmd)!=2 || !SkCmdParseBoundedAt(cmd,1,0,32767,&mask)) {
-		ConEcho("usage: skeeto_fast_load mask (1=master, 2=paths, 4=VPK, 8=mesh and collision async, 16=background, 32=local start wait, 64=early game view, 128=local transition wait, 256=animation async, 512=reduce forced model caching, 1024=reduce model warm-up, 2048=reduce forced preloading, 4096=skip other map packs, 8192=file filter, 16384=reduce forced texture warm-up; combine; session only)");return;
+	const int argc = CmdArgC(cmd);
+	int mask = 0;
+	if (argc == 2 && SkCmdParseBoundedAt(cmd, 1, 0, 1048575, &mask)) {
+		FastLoadSetCommand(mask);
+		return;
 	}
-	FastLoadSetCommand(mask);
+	if (argc == 1)
+		FastLoadOptionCommand(nullptr, nullptr);
+	else if (argc >= 2 && argc <= 3
+		&& FastLoadOptionCommand(CmdArg(cmd, 1), argc == 3 ? CmdArg(cmd, 2) : nullptr))
+		return;
+	ConEcho("Usage: skeeto_fast_load [<name> [on|off] | <mask 0-1048575>]. Run without arguments to list current settings and mask bits.");
 }
 void SkCmd_LoadProbe(int* cmd) {
 	const char* arg = CmdArgC(cmd) == 2 ? CmdArg(cmd, 1) : "status";
 	if (CmdArgC(cmd) > 2) { ConEcho("usage: skeeto_load_probe [0|1|reset|status]"); return; }
-	FastLoadProbeRequest request = FastLoadProbeRequest::None;
-	if (!strcmp(arg, "0")) request = FastLoadProbeRequest::Disable;
-	else if (!strcmp(arg, "1")) request = FastLoadProbeRequest::Enable;
-	else if (!strcmp(arg, "reset")) request = FastLoadProbeRequest::Reset;
-	else if (!strcmp(arg, "status")) request = FastLoadProbeRequest::Report;
+	if (!strcmp(arg, "0")) FastLoadOptionCommand("measure", "off");
+	else if (!strcmp(arg, "1")) FastLoadOptionCommand("measure", "on");
+	else if (!strcmp(arg, "reset")) FastLoadRequestProbe(FastLoadProbeRequest::Reset, true);
+	else if (!strcmp(arg, "status")) FastLoadRequestProbe(FastLoadProbeRequest::Report, true);
 	else ConEcho("usage: skeeto_load_probe [0|1|reset|status]");
-	FastLoadRequestProbe(request, true);
 }
 void SkCmd_BackgroundPause(int* cmd) {
 	int value=2;

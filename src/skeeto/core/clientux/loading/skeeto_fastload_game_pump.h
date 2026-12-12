@@ -11,7 +11,7 @@ bool FastLoadLocalTransitionActive();
 
 void FastLoadGamePump();
 // Keep phase calls at the original positions around the native callbacks.
-void FastLoadBeforeServerLevelInit(bool background);
+void FastLoadBeforeServerLevelInit(bool background,const char* map,const char* entities,const char* folder);
 void FastLoadAfterServerLevelInit(bool loaded, bool background);
 void FastLoadBeforeServerLevelShutdown();
 void FastLoadAfterServerLevelShutdown();
@@ -19,6 +19,7 @@ void FastLoadOnClientLevelInit(const char* mapName);
 void FastLoadOnMapTransition();
 bool FastLoadHoldsFrozenPreview();
 
-enum class FastLoadProbeRequest { None, Disable, Enable, Reset, Report };
+enum class FastLoadProbeRequest { Reset, Report };
 void FastLoadSetCommand(int mask);
+bool FastLoadOptionCommand(const char* name, const char* action);
 void FastLoadRequestProbe(FastLoadProbeRequest request, bool pumpIfOwner);

@@ -19,6 +19,11 @@ struct FastLoadSettings {
 	bool mapPacks = false;
 	bool fileFilter = false;
 	bool lessTextureWarmup = false;
+	bool wideDirectories = false;
+	bool missSpan = false;
+	bool reuseGraphics = false;
+	bool keepIndex = false;
+	bool readAhead = false;
 	bool diag = false;
 	bool chatTime = true;
 };

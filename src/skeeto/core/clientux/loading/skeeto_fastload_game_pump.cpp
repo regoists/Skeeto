@@ -1,5 +1,6 @@
 #include "clientux/loading/skeeto_fastload_game_pump.h"
 #include "clientux/loading/skeeto_fast_load.h"
+#include "clientux/loading/skeeto_chapter_read.h"
 #include "settings/skeeto_fast_load_settings.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
@@ -11,6 +12,7 @@
 #include <Psapi.h>
 #include <atomic>
 #include <cstdio>
+#include <cstdint>
 #include <cstring>
 
 bool SkeetoFeaturesOn();
@@ -26,7 +28,77 @@ static std::atomic_bool g_fastLoadLocalLevel{false};
 static std::atomic_bool g_fastLoadLocalLevelEdge{false};
 static std::atomic_bool g_fastLoadLocalTransitionEnabled{false};
 static std::atomic_bool g_fastLoadLocalTransitionPending{false};
-static std::atomic_int g_fastLoadCommand{-1}, g_fastLoadDiagCommand{-1};
+struct FastLoadOption {
+	const char* name;
+	bool FastLoadSettings::*field;
+	unsigned legacyBit;
+};
+static constexpr FastLoadOption kFastLoadOptions[] = {
+	{"master", &FastLoadSettings::enabled, 1},
+	{"repeat_path", &FastLoadSettings::pathReuse, 2},
+	{"vpk_skip", &FastLoadSettings::vpkSkip, 4},
+	{"async_mesh", &FastLoadSettings::asyncMesh, 8},
+	{"async_collide", &FastLoadSettings::asyncCollide, 8},
+	{"background_wait", &FastLoadSettings::wait, 16},
+	{"local_start_wait", &FastLoadSettings::localReady, 32},
+	{"early_view", &FastLoadSettings::earlyView, 64},
+	{"local_transition_wait", &FastLoadSettings::localTransition, 128},
+	{"async_anims", &FastLoadSettings::asyncAnims, 256},
+	{"less_model_data", &FastLoadSettings::lessModelData, 512},
+	{"less_touch", &FastLoadSettings::lessTouch, 1024},
+	{"less_preload", &FastLoadSettings::lessPreload, 2048},
+	{"map_packs", &FastLoadSettings::mapPacks, 4096},
+	{"file_filter", &FastLoadSettings::fileFilter, 8192},
+	{"less_texture_warmup", &FastLoadSettings::lessTextureWarmup, 16384},
+	{"wide_directories", &FastLoadSettings::wideDirectories, 32768},
+	{"miss_span", &FastLoadSettings::missSpan, 65536},
+	{"reuse_graphics", &FastLoadSettings::reuseGraphics, 131072},
+	{"keep_index", &FastLoadSettings::keepIndex, 262144},
+	{"read_ahead", &FastLoadSettings::readAhead, 524288},
+	{"measure", &FastLoadSettings::diag, 0},
+	{"chat_time", &FastLoadSettings::chatTime, 0},
+};
+static constexpr unsigned kFastLoadOptionCount = _countof(kFastLoadOptions);
+static_assert(kFastLoadOptionCount < 31);
+static constexpr uint64_t kFastLoadRetry = uint64_t{1} << 63;
+
+// Low word selects fields, high word carries their values. Coalesce deferred
+// requests by field so a named edit never overwrites other pending changes.
+static std::atomic<uint64_t> g_fastLoadEdits{0};
+static std::atomic<unsigned> g_fastLoadOptionReport{0};
+
+static void QueueFastLoadEdits(unsigned fields, unsigned values, bool retry) {
+	const uint64_t replaced = uint64_t{fields} << 32;
+	const uint64_t edits = (uint64_t{values} << 32) | fields | (retry ? kFastLoadRetry : 0);
+	auto pending = g_fastLoadEdits.load(std::memory_order_relaxed);
+	while (!g_fastLoadEdits.compare_exchange_weak(pending, (pending & ~replaced) | edits,
+		std::memory_order_release, std::memory_order_relaxed)) {}
+}
+
+static void ApplyFastLoadEdits() {
+	const uint64_t edits = g_fastLoadEdits.exchange(0, std::memory_order_acquire);
+	if (!edits) return;
+	for (unsigned i = 0; i < kFastLoadOptionCount; ++i) {
+		const unsigned bit = 1u << i;
+		if (unsigned(edits) & bit)
+			g_fastLoadSettings.*kFastLoadOptions[i].field = (unsigned(edits >> 32) & bit) != 0;
+	}
+	if (edits & kFastLoadRetry) skload::g_requestedMode = ~0u;
+}
+
+static void PrintFastLoadOptions(unsigned fields) {
+	for (unsigned i = 0; i < kFastLoadOptionCount; ++i) {
+		if (!(fields & (1u << i))) continue;
+		const auto& option = kFastLoadOptions[i];
+		const char* state = g_fastLoadSettings.*option.field ? "on" : "off";
+		char line[96];
+		if (option.legacyBit)
+			snprintf(line, sizeof(line), "%s = %s (mask bit %u)", option.name, state, option.legacyBit);
+		else
+			snprintf(line, sizeof(line), "%s = %s", option.name, state);
+		ConEcho(line);
+	}
+}
 static std::atomic_bool g_fastLoadReport{false}, g_fastLoadReset{false};
 
 bool FastLoadAsyncRead(const char* name,int* n,float* f) {
@@ -61,8 +133,10 @@ int FastLoadVpkMission(const char* name,const char* map,skvpkexp::MapSet& campai
 	// GAME reads recurse into the existing splitter. Preserve its outer one-key
 	// cache only for these <=128 cold metadata reads, never on ordinary queries.
 	const auto saved=skload::g_pathCache;
+	const unsigned request=skload::g_pathRequest;
 	const bool read=DlcReadGameBinaryLimited(nullptr,path,&data,&size,65536);
 	skload::g_pathCache=saved;
+	skload::g_pathRequest=request;
 	if(!read)return -1;
 	const int result=skvpkexp::MissionContains((const char*)data,size,map,campaign);free(data);return result;
 }
@@ -135,9 +209,9 @@ void FastLoadGamePump() {
 		&& !transitionWanted && !skload::g_localTransitionWait.owned
 		&& !g_fastLoadLocalLevelEdge.load(std::memory_order_acquire)
 		&& !g_fastLoadLocalTransitionPending.load(std::memory_order_acquire)
-		&& !skload::g_installed && !skload::g_pathInstalled && !skload::g_waitSuppressed && !skload::g_finishedInstalled && !skload::g_readInstalled
-		&& g_fastLoadCommand.load(std::memory_order_acquire) < 0
-		&& g_fastLoadDiagCommand.load(std::memory_order_acquire) < 0
+		&& !skload::g_graphicsInstalled && !skload::g_installed && !skload::g_pathInstalled && !skload::g_waitSuppressed && !skload::g_finishedInstalled && !skload::g_readInstalled
+		&& !g_fastLoadEdits.load(std::memory_order_relaxed)
+		&& !g_fastLoadOptionReport.load(std::memory_order_relaxed)
 		&& !g_fastLoadReport.load(std::memory_order_acquire) && !g_fastLoadReset.load(std::memory_order_acquire)) return;
 	// Native redraw synchronously invokes Paint. Leave all requests queued until
 	// outside that call, before changing options or the cached configure edge.
@@ -146,21 +220,10 @@ void FastLoadGamePump() {
 	// can be false during early loading and are not shutdown evidence.
 	if(skload::g_localReadyEndPending.load(std::memory_order_relaxed)
 		&& skload::g_localReadyEndPending.exchange(false,std::memory_order_acq_rel)) skload::EndLocalReadyDelay();
-	const int command = g_fastLoadCommand.exchange(-1, std::memory_order_acq_rel);
-	const int diag = g_fastLoadDiagCommand.exchange(-1, std::memory_order_acq_rel);
-	if(command>=0) {
-		g_fastLoadSettings.enabled=(command&1)!=0;g_fastLoadSettings.pathReuse=(command&2)!=0;
-		g_fastLoadSettings.vpkSkip=(command&4)!=0;
-		g_fastLoadSettings.asyncMesh=g_fastLoadSettings.asyncCollide=(command&8)!=0;
-		g_fastLoadSettings.asyncAnims=(command&256)!=0;
-		g_fastLoadSettings.wait=(command&16)!=0;g_fastLoadSettings.localReady=(command&32)!=0;
-		g_fastLoadSettings.earlyView=(command&64)!=0;skload::g_requestedMode=~0u;
-		g_fastLoadSettings.localTransition=(command&128)!=0;
-		g_fastLoadSettings.lessModelData=(command&512)!=0;g_fastLoadSettings.lessTouch=(command&1024)!=0;g_fastLoadSettings.lessPreload=(command&2048)!=0;
-		g_fastLoadSettings.mapPacks=(command&4096)!=0;g_fastLoadSettings.fileFilter=(command&8192)!=0;
-		g_fastLoadSettings.lessTextureWarmup=(command&16384)!=0;
-	}
-	if(diag>=0)g_fastLoadSettings.diag=diag!=0;
+	// Take reports before edits so a consumed report observes any edit
+	// already published by the same command.
+	const unsigned reportFields = g_fastLoadOptionReport.exchange(0, std::memory_order_acquire);
+	ApplyFastLoadEdits();
 	const bool wantTransition=SkeetoFeaturesOn() && g_fastLoadSettings.enabled && g_fastLoadSettings.localTransition;
 	const bool levelEdge=g_fastLoadLocalLevelEdge.exchange(false,std::memory_order_acq_rel);
 	const bool transitionPending=g_fastLoadLocalTransitionPending.exchange(false,std::memory_order_acq_rel);
@@ -181,19 +244,27 @@ void FastLoadGamePump() {
 			if(transitionPending) local.Begin(module);
 		}
 	}
-	const unsigned vpkWant=SkeetoFeaturesOn()&&g_fastLoadSettings.enabled?((g_fastLoadSettings.mapPacks?1u:0u)|(g_fastLoadSettings.fileFilter?2u:0u)):0u;
+	const unsigned vpkWant=SkeetoFeaturesOn()&&g_fastLoadSettings.enabled?
+		((g_fastLoadSettings.mapPacks?1u:0u)|(g_fastLoadSettings.fileFilter?2u:0u)|(g_fastLoadSettings.missSpan?6u:0u)):0u;
 	skvpkexp::g_controller.Configure(vpkWant);skvpkexp::g_controller.mission=FastLoadVpkMission;
 	const unsigned asyncWant=(g_fastLoadSettings.asyncMesh?1u:0u)|(g_fastLoadSettings.asyncCollide?2u:0u)|(g_fastLoadSettings.asyncAnims?4u:0u);
 	skload::g_nativeAsyncWant.store(asyncWant,std::memory_order_relaxed);
 	const unsigned mode=SkeetoFeaturesOn()?skload::ConfiguredMode(g_fastLoadSettings.enabled,g_fastLoadSettings.pathReuse,
 		g_fastLoadSettings.vpkSkip||vpkWant!=0,asyncWant!=0,g_fastLoadSettings.wait,g_fastLoadSettings.localReady,g_fastLoadSettings.earlyView,g_fastLoadSettings.diag,
-		(g_fastLoadSettings.lessModelData?1u:0u)|(g_fastLoadSettings.lessTouch?2u:0u)|(g_fastLoadSettings.lessPreload?4u:0u)|(g_fastLoadSettings.lessTextureWarmup?8u:0u),vpkWant):0u;
+		(g_fastLoadSettings.lessModelData?1u:0u)|(g_fastLoadSettings.lessTouch?2u:0u)|(g_fastLoadSettings.lessPreload?4u:0u)|(g_fastLoadSettings.lessTextureWarmup?8u:0u),vpkWant,
+		(g_fastLoadSettings.wideDirectories?1u:0u)|(g_fastLoadSettings.missSpan?2u:0u)|(g_fastLoadSettings.reuseGraphics?4u:0u)
+		|(g_fastLoadSettings.keepIndex?8u:0u)|(g_fastLoadSettings.readAhead?16u:0u)):0u;
 	if(mode&32u)FastLoadBindNativeAsync();
 	skload::g_loadingEdge=FastLoadAsyncEdge;
+	const bool reading=(skload::g_mode.load()&skload::kReadAhead)!=0;
 	skload::Configure(mode, g_engineVgui);
+	if(reading && !(skload::g_mode.load()&skload::kReadAhead))skchapter::reader.Cancel();
+	if((skload::g_mode.load()&skload::kReadAhead) && skchapter::reader.pending.load())
+		skchapter::reader.Submit();
 	if (g_fastLoadReset.exchange(false, std::memory_order_acq_rel)) skload::ClearStats();
 	if (mode) skload::Observe(g_paintLoading.load(std::memory_order_relaxed),
 		g_paintInGame.load(std::memory_order_relaxed), GetTickCount());
+	if (reportFields) PrintFastLoadOptions(reportFields);
 	if (!g_fastLoadReport.exchange(false, std::memory_order_acq_rel)) return;
 	const auto& s = skload::g_stats;
 	char text[384]{};
@@ -203,6 +274,19 @@ void FastLoadGamePump() {
 		(unsigned long long)xs.fileQueries,(unsigned long long)xs.fileRejected,(unsigned long long)xs.missionReads,(unsigned long long)xs.unknown,(unsigned long long)xs.failures);ConEcho(text);
 	snprintf(text,sizeof(text),"[Skeeto VPK File] native_checks=%llu memo_hits=%llu",
 		(unsigned long long)xs.fileChecks,(unsigned long long)xs.fileHits);ConEcho(text);
+	snprintf(text,sizeof(text),"[Skeeto Load Directories] wide=%d peak_stores=%u over_limit=%llu wide_builds=%llu alternate_hits=%llu list_ms=%.3f",
+		int((skload::g_mode.load()&skload::kWideDirectories)!=0 && skload::g_pathUsesCandidate && skload::g_pathInstalled),
+		s.maxStores,(unsigned long long)s.overLimit,(unsigned long long)s.wideBuilds,(unsigned long long)s.alternateHits,
+		skload::g_frequency.QuadPart?1000.0*double(s.listTicks)/double(skload::g_frequency.QuadPart):0.0);
+	ConEcho(text);
+	snprintf(text,sizeof(text),"[Skeeto Load Reuse] span=%d hits=%llu stores=%llu graphics=%d status=%d server=%u client=%u reused=%u",
+		int((x.enabled&4u)!=0 && skload::g_pathInstalled && skload::g_pathUsesCandidate),
+		(unsigned long long)xs.spanHits,(unsigned long long)xs.spanSkipped,skload::g_graphicsInstalled?1:0,
+		int(skload::g_graphicsStatus),s.serverRefresh,s.clientRefresh,s.graphicsReused);
+	ConEcho(text);
+	snprintf(text,sizeof(text),"[Skeeto Load Chapter] index_reuses=%llu prefetch_jobs_total=%u last_bytes=%u busy=%d",
+		(unsigned long long)s.indexReuses,skchapter::reader.jobs.load(),skchapter::reader.lastBytes.load(),int(skchapter::reader.busy.load()));
+	ConEcho(text);
 	const auto& texture=sktexturewarm::g_controller;
 	snprintf(text,sizeof(text),"[Skeeto Load Texture] active=%d status=%d skipped=%llu failures=%u",texture.installed?1:0,int(texture.status),(unsigned long long)texture.skipped,texture.failures);ConEcho(text);
 	const auto& e=skload::g_loadingExperiments;
@@ -279,7 +363,9 @@ bool FastLoadLocalTransitionActive() {
 	return skload::g_localTransitionWait.owned || skload::g_localTransitionWait.status == skload::Status::Ready;
 }
 
-void FastLoadBeforeServerLevelInit(bool background) {
+void FastLoadBeforeServerLevelInit(bool background,const char* map,const char* entities,const char* folder) {
+	if(!background && (skload::g_mode.load()&skload::kReadAhead) && GetCurrentThreadId()==skload::g_ownerThread.load())
+		skchapter::reader.Prepare(map,entities,folder);
 	g_fastLoadLocalTransitionPending.store(false, std::memory_order_release);
 	FastLoadBeginLocalReady(background);
 }
@@ -291,6 +377,7 @@ void FastLoadAfterServerLevelInit(bool loaded, bool background) {
 }
 
 void FastLoadBeforeServerLevelShutdown() {
+	if(skload::g_mode.load()&skload::kReadAhead)skchapter::reader.Cancel();
 	g_fastLoadLocalLevel.store(false, std::memory_order_relaxed);
 	g_fastLoadLocalLevelEdge.store(true, std::memory_order_release);
 	g_fastLoadLocalTransitionPending.store(false, std::memory_order_release);
@@ -315,6 +402,8 @@ void FastLoadOnClientLevelInit(const char* mapName) {
 }
 
 void FastLoadOnMapTransition() {
+	if((skload::g_mode.load()&skload::kReadAhead) && g_fastLoadLocalLevel.load())
+		skchapter::reader.pending.store(skchapter::reader.generation.load());
 	if (g_fastLoadLocalTransitionEnabled.load(std::memory_order_acquire)
 		&& g_fastLoadLocalLevel.load(std::memory_order_relaxed))
 		g_fastLoadLocalTransitionPending.store(true, std::memory_order_release);
@@ -331,19 +420,37 @@ static void FastLoadPumpIfOwner() {
 }
 
 void FastLoadSetCommand(int mask) {
-	g_fastLoadCommand.store(mask, std::memory_order_release);
+	unsigned fields = 0, values = 0;
+	for (unsigned i = 0; i < kFastLoadOptionCount; ++i) {
+		const unsigned legacyBit = kFastLoadOptions[i].legacyBit;
+		if (!legacyBit) continue;
+		fields |= 1u << i;
+		if (mask & legacyBit) values |= 1u << i;
+	}
+	QueueFastLoadEdits(fields, values, true);
 	FastLoadPumpIfOwner();
+}
+
+bool FastLoadOptionCommand(const char* name, const char* action) {
+	unsigned fields = (1u << kFastLoadOptionCount) - 1u;
+	if (name) {
+		unsigned i = 0;
+		while (i < kFastLoadOptionCount && _stricmp(name, kFastLoadOptions[i].name)) ++i;
+		if (i == kFastLoadOptionCount) return false;
+		fields = 1u << i;
+	}
+	if (action) {
+		const bool enable = !_stricmp(action, "on");
+		if (!name || (!enable && _stricmp(action, "off"))) return false;
+		QueueFastLoadEdits(fields, enable ? fields : 0u, false);
+	}
+	g_fastLoadOptionReport.fetch_or(fields, std::memory_order_release);
+	FastLoadPumpIfOwner();
+	return true;
 }
 
 void FastLoadRequestProbe(FastLoadProbeRequest request, bool pumpIfOwner) {
 	switch (request) {
-	case FastLoadProbeRequest::None: break;
-	case FastLoadProbeRequest::Disable:
-		g_fastLoadDiagCommand.store(0, std::memory_order_release);
-		break;
-	case FastLoadProbeRequest::Enable:
-		g_fastLoadDiagCommand.store(1, std::memory_order_release);
-		break;
 	case FastLoadProbeRequest::Reset:
 		g_fastLoadReset.store(true, std::memory_order_release);
 		break;

@@ -88,13 +88,30 @@ int main(){
     const char displayMap[]="mission { modes { coop { 1 { DisplayName map Map a1 } 2 { Map a2 } } } }";
     require(skvpkexp::MissionContains(displayMap,sizeof(displayMap)-1,"a1",maps)==1,"a field value equal to map does not consume a Map key");
     require(skvpkexp::MissionContains("mission {",9,"a1",maps)==-1,"invalid mission is unknown, not an exclusion");
-    c.enabled=2;c.Reset();c.find=reinterpret_cast<skvpkexp::FindEntryFn>(&Find);
+    c.enabled=7;c.Reset();c.SetMap("a1");c.find=reinterpret_cast<skvpkexp::FindEntryFn>(&Find);
+    require(c.Next(stores,6,0,other.store,2,"maps","a1","bsp",1)==2 && c.spanFirst==1 && c.spanEnd==2,
+        "map exclusion is never a native file-miss proof");
+    c.enabled=2;c.Reset();
     require(c.Next(stores,6,0,other.store,2,"maps","a1","bsp",1)==2,"file filter independently rejects absent basename");
     require(c.Next(stores,6,2,current.store,2,"maps","a1","bsp",1)==2,"file supplier and original priority remain");
     const auto nativeBefore=nativeFinds;
     require(c.Next(stores,6,0,other.store,2,"maps","a1","bsp",1)==2 && nativeFinds==nativeBefore,"same request reuses confirmed misses and positives without new native prechecks");
     require(c.Next(stores,6,0,other.store,2,"maps","b1","bsp",2)==0,"a new path token never reuses another filename's exclusion");
     require(c.Next(stores,6,0,other.store,3,"maps","a1","bsp",2)==2 && nativeFinds>nativeBefore,"mount generation invalidates exact-file decisions");
+    c.enabled=6;c.Reset();
+    // 300 negative stores and a real supplier beyond the old 256 ceiling.
+    large[300]=current.store;
+    for(unsigned at=0;at<300;at+=64)
+        require(c.Next(large,301,at,large[at],4,"maps","a1","bsp",4)==(at+64<300?at+64:300),"bounded first walk stops at supplier");
+    const auto spanChecks=nativeFinds;
+    require(c.Next(large,301,0,large[0],4,"maps","a1","bsp",4)==300 && nativeFinds==spanChecks && c.stats.spanHits==1,"verified contiguous span reused in one step");
+    require(c.Next(large,301,299,large[299],4,"maps","a1","bsp",4)==300,"suffix stays negative");
+    require(c.Next(large,301,300,large[300],4,"maps","a1","bsp",4)==300,"winner remains native");
+    require(c.Next(large,301,0,large[0],4,"maps","b1","bsp",5)==0,"request change drops the whole proof");
+    c.Next(large,301,0,large[0],4,"maps","a1","bsp",6);
+    large[0]=current.store;
+    require(c.Next(large,301,0,large[0],5,"maps","a1","bsp",6)==0,"generation change drops the whole proof");
+    c.enabled=2;c.Reset();
     Pack heavy("D:/game/left4dead2/addons/heavy.vpk");std::vector<char> big(120000);char* cursor=big.data();
     std::strcpy(cursor,"maps");cursor+=5;
     for(unsigned i=0;i<6000;++i){char name[20];std::snprintf(name,sizeof(name),"file%u",i);std::strcpy(cursor,name);cursor+=std::strlen(name)+1;cursor+=6;uint16_t end=0xffff;std::memcpy(cursor,&end,2);cursor+=2;}*cursor=0;

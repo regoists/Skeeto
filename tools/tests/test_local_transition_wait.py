@@ -32,6 +32,7 @@ assert "g_localTransitionWait.Begin" not in phases
 native.FIXTURE = r'''
 #define NOMINMAX
 #include "clientux/loading/skeeto_fast_load.h"
+#include "clientux/loading/skeeto_chapter_read.h"
 #include <cstdio>
 #include <cstdlib>
 static int value=8,reads=0,writes=0;
@@ -40,8 +41,8 @@ static bool writeOk=true;
 static bool Read(const char*,int* n,float* f){++reads;*n=value;*f=number;return true;}
 static bool Write(const char*,int n,float f){++writes;if(!writeOk)return false;value=n;number=f;return true;}
 static void require(bool ok,const char* why){if(!ok){std::fprintf(stderr,"FAIL %s\n",why);std::exit(1);}}
-struct FastLoadSettings{bool enabled=false,pathReuse=false,vpkSkip=false,wait=false,asyncMesh=true,asyncCollide=true,asyncAnims=false,localReady=false,earlyView=false,localTransition=false,lessModelData=false,lessTouch=false,lessPreload=false,mapPacks=false,fileFilter=false,lessTextureWarmup=false,diag=false,chatTime=true;};
-static FastLoadSettings g_fastLoadSettings;
+#include "settings/skeeto_fast_load_settings.h"
+FastLoadSettings g_fastLoadSettings;
 static bool &g_optFastLoad=g_fastLoadSettings.enabled,&g_optFastLoadLocalTransition=g_fastLoadSettings.localTransition;
 static bool features=true,transitionWanted=false;
 static bool g_optFastLoadAsyncMesh=false,g_optFastLoadAsyncCollide=false,g_optFastLoadAsyncAnims=false;
@@ -86,7 +87,7 @@ int main(){
     require(!lease.Begin(nullptr),"no server module cannot acquire a lease");
     value=8;number=8.f;g_optFastLoad=g_optFastLoadLocalTransition=true;
     Pump();require(!skload::g_localTransitionWait.owned && number==8.f,"remote client never acquires local server value");
-    FastLoadBeforeServerLevelInit(false);FastLoadAfterServerLevelInit(true,false);Pump();
+    FastLoadBeforeServerLevelInit(false,nullptr,nullptr,nullptr);FastLoadAfterServerLevelInit(true,false);Pump();
     require(number==8.f && !skload::g_localTransitionWait.owned,"enabling in a live chapter leaves native wait unchanged");
     FastLoadOnMapTransition();Pump();
     require(number==0.f && skload::g_localTransitionWait.owned,"map_transition event acquires the one-shot wait before shutdown");
@@ -99,7 +100,7 @@ int main(){
     FastLoadBeforeServerLevelShutdown();FastLoadAfterServerLevelShutdown();
     require(number==0.f,"foreign shutdown only publishes the edge");
     fixtureThread=1;
-    FastLoadBeforeServerLevelInit(false);FastLoadAfterServerLevelInit(true,false);Pump();
+    FastLoadBeforeServerLevelInit(false,nullptr,nullptr,nullptr);FastLoadAfterServerLevelInit(true,false);Pump();
     require(readyBegins==2,"lifecycle notifies ready delay at each local init");
     require(number==8.f && !skload::g_localTransitionWait.owned,"next local level edge restores a lease when Paint missed shutdown");
     FastLoadOnMapTransition();Pump();

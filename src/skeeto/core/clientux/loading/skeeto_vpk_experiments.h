@@ -47,7 +47,7 @@ inline int MissionContains(const char* text,size_t size,const char* target,MapSe
     if(match)for(unsigned i=0;i<maps.count;++i)if(!campaign.Add(maps.hashes[i]))return -1;
     return match?1:0;
 }
-struct Counters {uint64_t builds=0,names=0,mapSkipped=0,fileRejected=0,fileQueries=0,fileChecks=0,fileHits=0,unknown=0,missionReads=0,failures=0;};
+struct Counters {uint64_t builds=0,names=0,mapSkipped=0,fileRejected=0,fileQueries=0,fileChecks=0,fileHits=0,spanHits=0,spanSkipped=0,unknown=0,missionReads=0,failures=0;};
 struct Entry {
     void* store=nullptr;unsigned serial=0,mapNext=0;
     unsigned fileRequest=0,fileNext=0;uint8_t fileKnown=0;
@@ -55,7 +55,9 @@ struct Entry {
     uint32_t mapBits[32]{};
 };
 struct Controller {
-    // Bits: 1 isolate other map addons, 2 refine exact-file candidates.
+    // Bits: 1 isolate other map addons, 2 refine exact-file candidates,
+    // 4 reuse a contiguous run of native negatives for the current request.
+    unsigned spanRequest=0,spanFirst=0,spanEnd=0;
     unsigned enabled=0,requested=0,serial=1,mapBudget=0,directoryBudget=0;
     char map[240]{};bool inside=false,sawBsp=false,prepared=false,campaignComplete=true;
     MapSet campaign;
@@ -66,7 +68,7 @@ struct Controller {
     unsigned missionCount=0;
     void** stores=nullptr;unsigned count=0,epoch=0;
     Counters stats;
-    void Reset(){++serial;mapBudget=directoryBudget=missionCount=0;stores=nullptr;count=epoch=0;
+    void Reset(){spanEnd=0;++serial;mapBudget=directoryBudget=missionCount=0;stores=nullptr;count=epoch=0;
         prepared=false;campaignComplete=true;campaign.count=0;}
     void SetMap(const char* name){char target[240]{};if(!NormalizeMap(name,target))return;
         if(std::strcmp(map,target)){std::memcpy(map,target,std::strlen(target)+1);Reset();}}
@@ -173,7 +175,16 @@ struct Controller {
         if(!enabled||inside||n>kMaxStores||at>=n)return at;
         if(stores!=list||count!=n||epoch!=generation){Reset();stores=list;count=n;epoch=generation;}
         if((enabled&1)&&map[0]&&!prepared)Prepare(list,n);
+        const bool spans=(enabled&6u)==6u && request!=0;
+        if(spans) {
+            if(spanRequest!=request){spanRequest=request;spanEnd=0;}
+            if(at>=spanFirst && at<spanEnd) {
+                ++stats.spanHits;stats.spanSkipped+=spanEnd-at;
+                return spanEnd;
+            }
+        }
         unsigned next=at;
+        unsigned first=at;
         // At most 64 consecutive records per native-loop entry, independent of
         // the stable directory list's 256-store capacity. Retain unknown packs.
         for(unsigned steps=0;next<n&&steps<64;++steps){
@@ -185,7 +196,9 @@ struct Controller {
                 const unsigned child=e.mapNext;
                 if(child<n){const auto& c=entries[child];
                     if(c.serial==serial&&c.mapReady&&c.hasMap&&!c.current&&!c.related)e.mapNext=c.mapNext;}
-                stats.mapSkipped+=e.mapNext-next;next=e.mapNext;continue;
+                stats.mapSkipped+=e.mapNext-next;next=e.mapNext;
+                first=next; // Never count a map-policy skip as an exact miss.
+                continue;
             }
             if(enabled&2){
                 ++stats.fileQueries;
@@ -203,6 +216,12 @@ struct Controller {
                 }
             }
             break;
+        }
+        if(spans && next>first) {
+            // Only the contiguous exact negatives after the last map skip
+            // are eligible. Prefer the longest proof when requests have gaps.
+            if(spanEnd && spanEnd==first)spanEnd=next;
+            else if(!spanEnd || next-first>=spanEnd-spanFirst){spanFirst=first;spanEnd=next;}
         }
         return next;
     }

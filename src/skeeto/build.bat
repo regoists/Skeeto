@@ -65,6 +65,7 @@ copy /y "%~dp0core\platform\skeeto_background.h" "%ROOT%packages\Skeeto\source\s
 copy /y "%~dp0core\shared\skeeto_runtime.h" "%ROOT%packages\Skeeto\source\skeeto_runtime.h" >nul
 copy /y "%~dp0core\bus\helpers\skeeto_memread.h" "%ROOT%packages\Skeeto\source\skeeto_memread.h" >nul
 copy /y "%~dp0core\clientux\loading\skeeto_fast_load.h" "%ROOT%packages\Skeeto\source\skeeto_fast_load.h" >nul
+copy /y "%~dp0core\clientux\loading\skeeto_chapter_read.h" "%ROOT%packages\Skeeto\source\skeeto_chapter_read.h" >nul
 copy /y "%~dp0core\clientux\loading\skeeto_vpk_experiments.h" "%ROOT%packages\Skeeto\source\skeeto_vpk_experiments.h" >nul
 copy /y "%~dp0core\clientux\loading\skeeto_texture_warmup.h" "%ROOT%packages\Skeeto\source\skeeto_texture_warmup.h" >nul
 copy /y "%~dp0core\shared\skeeto_mission.h" "%ROOT%packages\Skeeto\source\skeeto_mission.h" >nul

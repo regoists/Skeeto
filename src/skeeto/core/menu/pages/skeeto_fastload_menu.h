@@ -59,9 +59,19 @@ static constexpr FastLoadMenuItem kFastLoadExperimentItems[] = {
     {UiId::FastLoadMapPacks, L"[6] 跳过非当前地图包 %s", UiId::FastLoadMapPacksHint,
      L"加载时跳过可明确识别的非当前地图/战役 VPK，保留当前战役相关分包及纯材质、模型、音效资源包。不修改或卸载模组；按独立战役互不供资源处理。默认关闭。", &g_fastLoadSettings.mapPacks, FastLoadMenuAction::Toggle},
     {UiId::FastLoadFileFilter, L"[7] 更细的文件过滤 %s", UiId::FastLoadFileFilterHint,
-     L"对相邻重复资源路径，复用当前挂载代次中原生已确认的文件查找结果，跳过确定不存在的 VPK；不扫描整包建表，不缓存资源内容或打开结果，保留原生顺序和最终确认。首次查询仍有成本，效果请自行对照。两项 VPK 实验自动使用目录候选机制；默认关闭。", &g_fastLoadSettings.fileFilter, FastLoadMenuAction::Toggle},
+     L"对相邻重复资源路径，复用当前挂载代次中原生已确认的文件查找结果，跳过确定不存在的 VPK；不扫描整包建表，不缓存资源内容或打开结果，保留原生顺序和最终确认。首次查询仍有成本，效果请自行对照。VPK 实验自动使用目录候选机制；默认关闭。", &g_fastLoadSettings.fileFilter, FastLoadMenuAction::Toggle},
     {UiId::FastLoadLessTextureWarmup, L"[8] 减少纹理强制预热 %s", UiId::FastLoadLessTextureWarmupHint,
      L"仅加载时跳过将托管纹理逐个强制送入显存的预热；纹理读取、创建和正常绘制仍由引擎处理，不改原有变量。可能将部分上传开销推迟到首次看到材质时，进图后可能短暂卡顿。远端可用，效果和可靠性请自行测试；默认关闭。", &g_fastLoadSettings.lessTextureWarmup, FastLoadMenuAction::Toggle},
+    {UiId::FastLoadWideDirectories, L"[9] 大量 VPK 目录加速 %s", UiId::FastLoadWideDirectoriesHint,
+     L"加载时按组筛选最多 2048 个挂载包，复用最近两组目录结果。自动启用目录筛选。", &g_fastLoadSettings.wideDirectories, FastLoadMenuAction::Toggle},
+    {UiId::FastLoadMissSpan, L"[1] 复用连续未命中区间 %s", UiId::FastLoadMissSpanHint,
+     L"相同路径再次查找时，一次跳过已确认没有该文件的连续 VPK。自动启用文件过滤。不会把跳过的其他地图包算作文件未命中。", &g_fastLoadSettings.missSpan, FastLoadMenuAction::Toggle},
+    {UiId::FastLoadReuseGraphics, L"[2] 本地复用图形资源 %s", UiId::FastLoadReuseGraphicsHint,
+     L"单人或自己开房时，若同一次加载中战役、模式及挂载顺序一致，尝试省去客户端重复的粒子、材质和模型刷新。自动启用目录筛选。可能出现特效缺失、材质异常或卡顿。", &g_fastLoadSettings.reuseGraphics, FastLoadMenuAction::Toggle},
+    {UiId::FastLoadKeepIndex, L"[3] 跨图复用 VPK 目录索引 %s", UiId::FastLoadKeepIndexHint,
+     L"挂载包和顺序一致时沿用上次已建立的索引，未收录的包仍走原生查找，减少切图时的重复扫描。自动启用大量 VPK 目录加速。", &g_fastLoadSettings.keepIndex, FastLoadMenuAction::Toggle},
+    {UiId::FastLoadReadAhead, L"[4] 本地下一章预读 %s", UiId::FastLoadReadAheadHint,
+     L"单人或自己开房时，在过关事件后后台预读下一章的独立 BSP 文件，最多 24 MiB。仅支持可识别的官方战役路径，可能增加磁盘负载。", &g_fastLoadSettings.readAhead, FastLoadMenuAction::Toggle},
 };
 inline int FastLoadMenuPageCount(int page) {
 	return page == kMenuPageFastLoadExperiments

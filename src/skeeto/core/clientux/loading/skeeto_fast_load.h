@@ -173,12 +173,17 @@ struct LocalReadyDelay {
 inline std::atomic<unsigned> g_localReadyForeignThread{0};
 inline std::atomic_bool g_localReadyEndPending{false};
 // Called on Paint: integer composition only; no native calls or allocation.
-inline unsigned ConfiguredMode(bool master,bool paths,bool vpk,bool async,bool background,bool localReady,bool earlyView,bool measure,unsigned loadingExperiments=0,unsigned vpkExperiments=0) {
+inline unsigned ConfiguredMode(bool master,bool paths,bool vpk,bool async,bool background,bool localReady,bool earlyView,bool measure,unsigned loadingExperiments=0,unsigned vpkExperiments=0,unsigned extra=0) {
     if(!master)return 0;
     const unsigned experiments=(paths?8u:0u)|(vpk?16u:0u)|(async?32u:0u)|(background?4u:0u)|(localReady?64u:0u)|(earlyView?128u:0u)|((loadingExperiments&7u)<<8)|((vpkExperiments&3u)<<11)|((loadingExperiments&8u)?0x2000u:0u);
-    return (experiments?(experiments|1u):0u)|(measure?2u:0u);
+    const unsigned options = experiments | ((extra & 31u) << 14) | ((extra&15u) ? 16u : 0u) | ((extra&8u)?0x4000u:0u);
+    return (options ? options | 1u : 0u) | (measure ? 2u : 0u);
 }
+constexpr unsigned kWideDirectories = 0x4000u, kMissSpan = 0x8000u, kReuseGraphics = 0x10000u;
+constexpr unsigned kKeepIndex = 0x20000u, kReadAhead = 0x40000u;
 struct Stats {
+    uint64_t listTicks = 0, alternateHits = 0, wideBuilds = 0, overLimit = 0, indexReuses = 0;
+    unsigned maxStores = 0, serverRefresh = 0, clientRefresh = 0, graphicsReused = 0;
     uint64_t calls = 0, drawn = 0, drawTicks = 0;
     uint64_t pathCalls = 0, pathCandidates = 0, pathHits = 0, pathBypasses = 0, pathTicks = 0;
     uint64_t pathNativeCalls = 0, pathSamples = 0;
@@ -372,6 +377,29 @@ inline struct DirectoryList {
     bool valid = false;
     uint16_t next[257]{};
 } g_directoryList;
+
+// Transpose the two Bloom probes so each AND tests 32 mounted packs.
+// Two recent directory masks share this load's index. Never retain file winners.
+struct WideDirectories {
+    static constexpr unsigned limit = skvpkexp::kMaxStores, words = (limit + 31) / 32;
+    void* fs = nullptr;
+    void** stores = nullptr;
+    unsigned count = 0, epoch = 0, recent = 0;
+    bool valid = false;
+    uint32_t columns[256][words]{}, unknown[words]{};
+    struct Mask {
+        uint32_t hash = 0, bits[words]{};
+        bool ready = false;
+    } masks[2];
+    void Build(void* owner,void** array,unsigned n,unsigned generation,unsigned at,void* store);
+    unsigned Next(unsigned at,uint32_t hash);
+};
+inline WideDirectories g_wide;
+// Only complete directory bits survive a load boundary. The stored values
+// below are opaque identities and are never dereferenced after capture.
+inline std::atomic<unsigned> g_membership{1};
+inline unsigned g_retainedGeneration=0;
+inline uintptr_t g_retainedOrder[WideDirectories::limit]{};
 inline uint32_t CandidateHash(const char* dir, const char* ext) {
     uint32_t h = 2166136261u;
     for (; *ext; ++ext) h = (h ^ uint8_t(*ext)) * 16777619u;
@@ -379,14 +407,150 @@ inline uint32_t CandidateHash(const char* dir, const char* ext) {
     for (; *dir; ++dir) h = (h ^ uint8_t(*dir)) * 16777619u;
     return h;
 }
+// engine.dll x86 d4518007...ecc1db3, session addon manager. Only the
+// graphics consumers after native mount, audio and HUD work are eligible.
+// A server pass must precede its matching client pass in this very load.
+struct GraphicsPass {
+    void* fs=nullptr;
+    unsigned count=0;
+    void* order[skvpkexp::kMaxStores]{};
+    char mission[128]{},mode[128]{};
+    bool RecordOrMatch(bool server,void* owner,const char* campaign,const char* gameMode,bool armed) {
+        struct Array {void** items;unsigned capacity,grow,size;} list{};
+        if(!owner || !skmem::Copy(&list,static_cast<uint8_t*>(owner)+0x1cc,sizeof(list))
+            || !list.size || list.size>skvpkexp::kMaxStores || list.size>list.capacity)return false;
+        char m[128],g[128];
+        if(!skmem::CopyCStr(m,sizeof(m),campaign) || !m[0]
+            || !skmem::CopyCStr(g,sizeof(g),gameMode) || !g[0])return false;
+        const size_t bytes=list.size*sizeof(void*);
+        if(server) {
+            fs=owner;count=list.size;
+            std::memcpy(mission,m,std::strlen(m)+1);
+            std::memcpy(mode,g,std::strlen(g)+1);
+            return skmem::Copy(order,list.items,bytes);
+        }
+        if(!armed || fs!=owner || count!=list.size || std::strcmp(mission,m) || std::strcmp(mode,g))return false;
+        void* current[skvpkexp::kMaxStores];
+        return skmem::Copy(current,list.items,bytes) && !std::memcmp(order,current,bytes);
+    }
+};
+inline GraphicsPass g_serverGraphics;
+inline std::atomic_bool g_graphicsArmed{false};
+inline uint8_t* g_graphicsImage=nullptr;
+inline void* g_graphicsContinue=nullptr;
+inline void* g_graphicsDone=nullptr;
+inline void* g_clientSlot=nullptr;
+inline bool g_graphicsInstalled=false;
+inline LONG64 g_graphicsNative=0,g_graphicsPatch=0;
+inline Status g_graphicsStatus=Status::Off;
+
+inline bool MutationHooksOwned() {
+    for(const auto& s:g_mutationSlots)if(!s.installed || *s.slot!=s.hook)return false;
+    return true;
+}
+inline int __cdecl ReuseSessionGraphics(const uintptr_t* frame) {
+    const bool armed=g_graphicsArmed.exchange(false);
+    if(!(g_mode.load(std::memory_order_relaxed)&kReuseGraphics)
+        || GetCurrentThreadId()!=g_ownerThread.load() || !g_loading.load())return 0;
+    const auto caller=reinterpret_cast<uint8_t*>(frame[1]);
+    const bool server=caller==g_graphicsImage+0x1313a8;
+    if(!server && caller!=g_graphicsImage+0x5cbd8)return 0;
+    if(server)++g_stats.serverRefresh;else ++g_stats.clientRefresh;
+    if((frame[2]&255u) || (frame[5]&255u) || (!server&&!armed)
+        || g_candidateStatus!=Status::Ready || g_candidateMismatch)return 0;
+    if(!MutationHooksOwned())return 0;
+    void* fs=nullptr;
+    const auto epoch=g_candidateEpoch.load();
+    if(g_candidateMutating.load() || !skmem::Copy(&fs,g_graphicsImage+0x694ef0,sizeof(fs)))return 0;
+    const bool match=g_serverGraphics.RecordOrMatch(server,fs,reinterpret_cast<const char*>(frame[3]),
+        reinterpret_cast<const char*>(frame[4]),armed);
+    if(!match || epoch!=g_candidateEpoch.load() || g_candidateMutating.load())return 0;
+    if(server){g_graphicsArmed.store(true);return 0;}
+    ++g_stats.graphicsReused;
+    return 1;
+}
+
+// The displaced MOV/TEST supplies ECX and ZF to the original JZ. The
+// alternate continuation is the normal symbol-table and lock cleanup.
+__declspec(naked) inline void SessionGraphicsThunk() {
+    __asm {
+        push ebp
+        call ReuseSessionGraphics
+        add esp,4
+        test eax,eax
+        jnz reused
+        mov ecx,g_clientSlot
+        mov ecx,[ecx]
+        test ecx,ecx
+        jmp dword ptr [g_graphicsContinue]
+    reused:
+        jmp dword ptr [g_graphicsDone]
+    }
+}
+inline bool BindSessionGraphics(uint8_t* image,size_t bytes) {
+    if(bytes<0x694ef4)return false;
+    const uint8_t wrapper[]={0x55,0x8b,0xec,0x8b,0x45,0x14,0x8b,0x4d,0x10,0x8b,0x55,0x0c,
+        0x50,0x8b,0x45,8,0x51,0x52,0x50,0xe8};
+    const uint8_t prologue[]={0x55,0x8b,0xec,0x83,0xec,0x48,0x83,0x3d};
+    if(std::memcmp(image+0x17b770,prologue,sizeof(prologue)))return false;
+    const size_t wrappers[]={0x5cbc0,0x131390};
+    for(auto rva:wrappers) {
+        int32_t rel=0;
+        std::memcpy(&rel,image+rva+20,4);
+        if(std::memcmp(image+rva,wrapper,sizeof(wrapper)) || rva+24+rel!=0x17b770)return false;
+    }
+    uint8_t block[]={0x8b,0x0d,0,0,0,0,0x85,0xc9,0x74,0x0a,0x8b,0x01,0x8b,0x90,0x5c,1,0,0,0xff,0xd2,
+        0x8b,0x0d,0,0,0,0,0x8b,0x01,0x8b,0x90,4,1,0,0,0xff,0xd2,
+        0x8b,0x0d,0,0,0,0,0x8b,0x01,0x8b,0x50,0x4c,0x6a,1,0xff,0xd2,0x8d,0x4d,0xb8,0xe8,0x75,0x24,0x11,0};
+    auto* client=image+0x4ee780;
+    auto* material=image+0x6e0ae4;
+    auto* models=image+0x4282fc;
+    auto* fs=image+0x694ef0;
+    std::memcpy(block+2,&client,4);std::memcpy(block+22,&material,4);std::memcpy(block+38,&models,4);
+    auto* site=image+0x17b9b0;
+    if(std::memcmp(image+0x17b778,&fs,4) || std::memcmp(site,block,sizeof(block)))return false;
+    g_graphicsImage=image;g_graphicsContinue=site+8;g_graphicsDone=site+51;g_clientSlot=client;
+    std::memcpy(&g_graphicsNative,block,8);
+    uint8_t patch[]={0xe9,0,0,0,0,0x90,0x90,0x90};
+    const auto rel=uintptr_t(&SessionGraphicsThunk)-uintptr_t(site+5);
+    std::memcpy(patch+1,&rel,4);std::memcpy(&g_graphicsPatch,patch,8);
+    return true;
+}
+inline bool ConfigureSessionGraphics(bool enable) {
+    g_graphicsArmed.store(false);
+    if(enable==g_graphicsInstalled)return true;
+    if(enable) {
+        const auto module=GetModuleHandleA("engine.dll");
+        MODULEINFO info{};
+        if(!module || !GetModuleInformation(GetCurrentProcess(),module,&info,sizeof(info))
+            || !BindSessionGraphics(static_cast<uint8_t*>(info.lpBaseOfDll),info.SizeOfImage)) {
+            g_graphicsStatus=Status::Unsupported;return false;
+        }
+    }
+    auto* site=g_graphicsImage+0x17b9b0;
+    DWORD old=0,ignored=0;
+    if(!VirtualProtect(site,8,PAGE_EXECUTE_READWRITE,&old)){g_graphicsStatus=Status::PatchFailed;return false;}
+    const auto expected=enable?g_graphicsNative:g_graphicsPatch;
+    const bool wrote=InterlockedCompareExchange64(reinterpret_cast<volatile LONG64*>(site),
+        enable?g_graphicsPatch:g_graphicsNative,expected)==expected;
+    const bool restored=VirtualProtect(site,8,old,&ignored)!=FALSE;
+    if(wrote){g_graphicsInstalled=enable;FlushInstructionCache(GetCurrentProcess(),site,8);}
+    g_graphicsStatus=!wrote?Status::Conflict:!restored?Status::PatchFailed:enable?Status::Ready:Status::Off;
+    return wrote && restored;
+}
+
 inline void ResetCandidates() {
+    g_graphicsArmed.store(false);
     g_candidateEpoch.fetch_add(1,std::memory_order_acq_rel);
     g_indexSeenEpoch = 0; g_indexCount = 0; g_indexBudget = 0;
     g_directoryList.valid = false;
+    g_wide.epoch = 0;
+    g_wide.valid = false;
     skvpkexp::g_controller.Reset();
 }
-inline void CandidateMutationBegin() {
+inline void CandidateMutationBegin(bool invalidateMembership=true) {
     g_candidateMutating.fetch_add(1,std::memory_order_acq_rel);
+    if(invalidateMembership)g_membership.fetch_add(1);
     g_candidateEpoch.fetch_add(1,std::memory_order_acq_rel);
     g_candidateMutations.fetch_add(1,std::memory_order_relaxed);
     g_candidateMutationThread.store(GetCurrentThreadId(),std::memory_order_relaxed);
@@ -396,13 +560,29 @@ inline void CandidateMutationEnd() {
     g_candidateMutating.fetch_sub(1,std::memory_order_release);
 }
 inline void __fastcall AddStore(void* self,void*,const char* path,int where) {
-    CandidateMutationBegin();g_addStore(self,path,where);CandidateMutationEnd();
+    CandidateMutationBegin();
+    if(g_graphicsArmed.load())g_graphicsArmed.store(false);
+    g_addStore(self,path,where);CandidateMutationEnd();
 }
 inline void __fastcall RemoveStore(void* self,void*,const char* path) {
-    CandidateMutationBegin();g_removeStore(self,path);CandidateMutationEnd();
+    CandidateMutationBegin(false);
+    const bool watching=(g_mode.load()&kKeepIndex) || g_graphicsArmed.load();
+    unsigned before=0,after=0;
+    auto* count=static_cast<uint8_t*>(self)+0x1d8;
+    const bool known=watching && GetCurrentThreadId()==g_ownerThread.load() && skmem::Copy(&before,count,4);
+    g_removeStore(self,path);
+    if(watching && (!known || !skmem::Copy(&after,count,4) || before!=after)) {
+        g_membership.fetch_add(1);
+        g_graphicsArmed.store(false);
+    }
+    CandidateMutationEnd();
 }
 inline void __fastcall MoveStore(void* self,void*,const char* path,int where) {
-    CandidateMutationBegin();g_moveStore(self,path,where);CandidateMutationEnd();
+    // MoveOrAdd dispatches a missing pack through the guarded AddStore slot.
+    const bool foreign=GetCurrentThreadId()!=g_ownerThread.load();
+    CandidateMutationBegin(foreign);
+    if(foreign)g_graphicsArmed.store(false);
+    g_moveStore(self,path,where);CandidateMutationEnd();
 }
 inline bool PatchMutation(MutationSlot& s,bool attach) {
     if (s.installed == attach) return true;
@@ -417,6 +597,7 @@ inline bool PatchMutation(MutationSlot& s,bool attach) {
     return wrote && protectedAgain;
 }
 inline bool DetachCandidates() {
+    g_retainedGeneration=0;
     bool off = true;
     for (auto& s : g_mutationSlots) if (s.installed && !PatchMutation(s,false)) off = false;
     if (off) {
@@ -485,6 +666,89 @@ inline bool MayContain(void* store, uint32_t hash) {
     return maybe;
 }
 
+__declspec(noinline) inline void WideDirectories::Build(void* owner,void** array,unsigned n,unsigned generation,unsigned at,void* store) {
+    const bool keep=(g_mode.load()&kKeepIndex) && MutationHooksOwned();
+    const auto membership=g_membership.load();
+    const bool reuse=keep && membership==g_retainedGeneration && fs==owner && count==n;
+    g_retainedGeneration=0;
+    fs=owner;stores=array;count=n;epoch=generation;valid=false;
+    masks[0].ready=masks[1].ready=false;
+    void* snapshot[limit];
+    if(!skmem::Copy(snapshot,array,n*sizeof(void*)) || snapshot[at]!=store
+        || generation!=g_candidateEpoch.load() || g_candidateMutating.load()) {
+        ++g_stats.indexBypasses;return;
+    }
+    if(reuse && !std::memcmp(snapshot,g_retainedOrder,n*sizeof(void*))) {
+        valid=true;
+        g_retainedGeneration=membership;
+        ++g_stats.indexReuses;
+        return;
+    }
+    unsigned indexed=0;
+    std::memset(columns,0,sizeof(columns));
+    std::memset(unknown,0,sizeof(unknown));
+    LARGE_INTEGER start{},end{};
+    QueryPerformanceCounter(&start);
+    for(unsigned i=0;i<n;++i) {
+        if(generation!=g_candidateEpoch.load() || g_candidateMutating.load())return;
+        CandidateEntry entry{};
+        entry.store=snapshot[i];
+        const unsigned word=i/32;
+        const uint32_t bit=1u<<(i%32);
+        ++g_stats.indexBuilds;
+        if(!entry.store || g_indexBudget>=kIndexNodeBudget || !BuildCandidate(entry)) {
+            // An oversized base pack must not force every small addon to
+            // rebuild next chapter. Its always-pass bit survives reuse too.
+            unknown[word]|=bit;
+            ++g_stats.indexBypasses;
+            continue;
+        }
+        ++indexed;
+        for(unsigned j=0;j<8;++j) {
+            for(uint32_t set=entry.bits[j];set;set&=set-1) {
+                unsigned long offset;
+                _BitScanForward(&offset,set);
+                columns[32*j+offset][word]|=bit;
+            }
+        }
+    }
+    QueryPerformanceCounter(&end);
+    g_stats.indexTicks+=uint64_t(end.QuadPart-start.QuadPart);
+    ++g_stats.wideBuilds;
+    valid=generation==g_candidateEpoch.load() && !g_candidateMutating.load();
+    if(valid && keep && indexed && g_indexBudget<kIndexNodeBudget) {
+        std::memcpy(g_retainedOrder,snapshot,n*sizeof(void*));
+        g_retainedGeneration=membership;
+    }
+}
+inline unsigned WideDirectories::Next(unsigned at,uint32_t hash) {
+    if(!masks[recent].ready || masks[recent].hash!=hash) {
+        recent^=1u;
+        auto& m=masks[recent];
+        if(m.ready && m.hash==hash)++g_stats.alternateHits;
+        else {
+            LARGE_INTEGER start{},end{};
+            const bool timing=(g_mode.load(std::memory_order_relaxed)&2u)!=0;
+            if(timing)QueryPerformanceCounter(&start);
+            const auto* a=columns[hash&255u];
+            const auto* b=columns[((hash>>16)^(hash*0x85ebca6bu))&255u];
+            for(unsigned j=0;j<(count+31)/32;++j)m.bits[j]=(a[j]&b[j])|unknown[j];
+            m.hash=hash;m.ready=true;
+            ++g_stats.candidateLists;
+            if(timing){QueryPerformanceCounter(&end);g_stats.listTicks+=uint64_t(end.QuadPart-start.QuadPart);}
+        }
+    }
+    const auto& m=masks[recent];
+    unsigned w=at/32;
+    uint32_t bits=m.bits[w] & (~0u<<(at%32));
+    while(!bits && ++w<(count+31)/32)bits=m.bits[w];
+    unsigned long offset;
+    const unsigned next=_BitScanForward(&offset,bits)?w*32+offset:count;
+    ++g_stats.indexQueries;
+    g_stats.indexRejected+=next-at;
+    return next;
+}
+
 __declspec(noinline) inline void BuildDirectoryList(void* fs,void** stores,unsigned count,unsigned epoch,
                                                   uint32_t hash,unsigned at,void* store) {
     auto& list = g_directoryList;
@@ -509,16 +773,32 @@ inline unsigned DirectoryNextCandidate(void* fs,unsigned at,void* store,uint32_t
     struct NativeArray { void** stores; unsigned capacity,grow,count; } native{};
     if (!skmem::Copy(&native,static_cast<uint8_t*>(fs) + 0x1cc,sizeof(native))) { ++g_stats.indexBypasses;return at; }
     const unsigned count = native.count;
-    if (count > 256 || at >= count) { ++g_stats.indexBypasses;return at; }
-    auto** stores = native.stores;
-    auto& list = g_directoryList;
-    if (list.fs != fs || list.stores != stores || list.count != count || list.epoch != epoch || list.hash != hash)
-        BuildDirectoryList(fs,stores,count,epoch,hash,at,store);
-    // A failed build is tried only once/key/epoch. In-flight mutations are
-    // reconsidered through their next epoch, never a per-query exception loop.
-    if (!list.valid || epoch != g_candidateEpoch.load(std::memory_order_acquire)
-        || g_candidateMutating.load(std::memory_order_acquire)) return at;
-    const unsigned next = list.next[at];
+    const unsigned mode=g_mode.load(std::memory_order_relaxed);
+    const bool wide=(mode&kWideDirectories)!=0;
+    if(count>g_stats.maxStores)g_stats.maxStores=count;
+    if(count>(wide?WideDirectories::limit:256u) || at>=count) {
+        ++g_stats.overLimit;++g_stats.indexBypasses;return at;
+    }
+    auto** stores=native.stores;
+    unsigned next;
+    if(wide) {
+        if(g_wide.fs!=fs || g_wide.stores!=stores || g_wide.count!=count || g_wide.epoch!=epoch)
+            g_wide.Build(fs,stores,count,epoch,at,store);
+        if(!g_wide.valid)return at;
+        next=g_wide.Next(at,hash);
+    } else {
+        auto& list=g_directoryList;
+        if(list.fs!=fs || list.stores!=stores || list.count!=count || list.epoch!=epoch || list.hash!=hash) {
+            LARGE_INTEGER start{},end{};
+            if(mode&2u)QueryPerformanceCounter(&start);
+            BuildDirectoryList(fs,stores,count,epoch,hash,at,store);
+            if(mode&2u){QueryPerformanceCounter(&end);g_stats.listTicks+=uint64_t(end.QuadPart-start.QuadPart);}
+        }
+        if(!list.valid)return at;
+        next=list.next[at];
+    }
+    if(epoch!=g_candidateEpoch.load(std::memory_order_acquire)
+        || g_candidateMutating.load(std::memory_order_acquire))return at;
     if (next == at) return at;
     const uint64_t before = g_stats.loopRejected + g_stats.loopSkipped;
     const uint64_t after = before + next - at;
@@ -940,12 +1220,13 @@ inline bool Detach() {
     g_loading.store(false, std::memory_order_relaxed);
     if (GetCurrentThreadId() == g_ownerThread) g_pathCache.valid = false;
     if (g_waitSuppressed) SuppressWait(false); // One explicit cleanup attempt, not a Paint retry loop.
+    const bool graphicsOff = ConfigureSessionGraphics(false);
     const bool pathsOff = DetachPath();
     const bool finishedOff = DetachFinished();
     const bool readsOff = DetachRead();
     const bool candidatesOff = DetachCandidates();
     const bool texturesOff = sktexturewarm::g_controller.Configure(false,nullptr);
-    if (!g_installed) return pathsOff && finishedOff && readsOff && candidatesOff && texturesOff && !g_waitSuppressed;
+    if (!g_installed) return graphicsOff && pathsOff && finishedOff && readsOff && candidatesOff && texturesOff && !g_waitSuppressed;
     uint8_t actual[5];
     if (!skmem::Copy(actual, g_site, 5) || std::memcmp(actual, g_patch, 5)) {
         g_status = Status::Conflict;
@@ -961,7 +1242,7 @@ inline bool Detach() {
     FlushInstructionCache(GetCurrentProcess(), g_site, 5);
     if (wrote) g_installed = false;
     g_status = wrote && protectedAgain ? Status::Off : Status::PatchFailed;
-    return wrote && protectedAgain && pathsOff && finishedOff && readsOff && candidatesOff && texturesOff && !g_waitSuppressed;
+    return wrote && protectedAgain && graphicsOff && pathsOff && finishedOff && readsOff && candidatesOff && texturesOff && !g_waitSuppressed;
 }
 
 // This signature is the sole redraw call inside retail CEngineVGui's progress
@@ -1187,6 +1468,7 @@ inline bool Resolve() {
 inline void Configure(unsigned mode, void* engineVgui) {
     if (mode == g_requestedMode) return;
     g_requestedMode = mode;
+    g_retainedGeneration=0;
     if (!mode) { Detach(); return; }
     const bool completing=g_nativePreload.active || g_loadingExperiments.active || g_localReadyDelay.owned;
     const bool asyncDone=g_nativePreload.Complete();
@@ -1216,6 +1498,9 @@ inline void Configure(unsigned mode, void* engineVgui) {
     if (mode & 50u) QueryPerformanceFrequency(&g_frequency);
     SetLoading(false);
     ConfigureExperiments(mode);
+    const bool useGraphics=(mode&kReuseGraphics) && g_pathInstalled && g_pathUsesCandidate && g_candidateStatus==Status::Ready;
+    if(!ConfigureSessionGraphics(useGraphics) || ((mode&kReuseGraphics) && !useGraphics))
+        mode&=~kReuseGraphics;
     ClearStats();
     if(mode&128u) {
         if(!g_earlyGameView.owned) {

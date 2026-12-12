@@ -243,7 +243,7 @@ void RegisterSkeetoMenuCommand() {
 	RegisterEngineCommand("skeeto_memprobe", (void*)&SkCmd_MemProbe,
 		"Report Skeeto VirtualQuery count/cost and guarded-read faults per call site since the last report, then reset.");
 	RegisterEngineCommand("skeeto_fast_load", (void*)&SkCmd_FastLoad,
-		"Session mask: 1 master, 2 paths, 4 VPK, 8 async, 16 background, 32 local start wait, 64 early game view, 128 local transition wait; combine (255 all). No immediate settings save.");
+		"Loading settings: no arguments lists names and states. Use <name> to inspect, <name> on|off to change one, or a legacy mask (0-1048575). Uses normal settings save timing.");
 	RegisterEngineCommand("skeeto_load_probe", (void*)&SkCmd_LoadProbe,
 		"Loading/path diagnostics: 0|1|reset|status; in-memory counters, session-only toggles.");
 	RegisterEngineCommand("skeeto_cache_status", (void*)&SkCmd_CacheStatus,

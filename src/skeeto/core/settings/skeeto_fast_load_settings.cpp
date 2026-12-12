@@ -59,6 +59,16 @@ static void FastLoadSettingsLoad(const char* key, const char* value) {
 		g_fastLoadSettings.fileFilter = v != 0;
 	else if (!_stricmp(key, "fast_load_less_texture_warmup") && sscanf(value, "%d", &v) == 1)
 		g_fastLoadSettings.lessTextureWarmup = v != 0;
+	else if (!_stricmp(key, "fast_load_wide_directories") && sscanf(value, "%d", &v) == 1)
+		g_fastLoadSettings.wideDirectories = v != 0;
+	else if (!_stricmp(key, "fast_load_miss_span") && sscanf(value, "%d", &v) == 1)
+		g_fastLoadSettings.missSpan = v != 0;
+	else if (!_stricmp(key, "fast_load_reuse_graphics") && sscanf(value, "%d", &v) == 1)
+		g_fastLoadSettings.reuseGraphics = v != 0;
+	else if (!_stricmp(key, "fast_load_keep_index") && sscanf(value, "%d", &v) == 1)
+		g_fastLoadSettings.keepIndex = v != 0;
+	else if (!_stricmp(key, "fast_load_read_ahead") && sscanf(value, "%d", &v) == 1)
+		g_fastLoadSettings.readAhead = v != 0;
 }
 
 bool FastLoadLoadSetting(const char* line) {
@@ -76,11 +86,13 @@ bool FastLoadLoadSetting(const char* line) {
 }
 
 void FastLoadSaveSettings(FILE* f) {
-	fprintf(f, "fast_load_master=%d\nfast_load_repeat_path=%d\nfast_load_vpk_skip=%d\nfast_load_async_mesh=%d\nfast_load_async_collide=%d\nfast_load_async_anims=%d\nfast_load_background_wait=%d\nfast_load_local_start_wait=%d\nfast_load_early_view=%d\nfast_load_local_transition_wait=%d\nfast_load_measure=%d\nfast_load_chat_time=%d\nfast_load_less_model_data=%d\nfast_load_less_touch=%d\nfast_load_less_preload=%d\nfast_load_map_packs=%d\nfast_load_file_filter=%d\nfast_load_less_texture_warmup=%d\n",
+	fprintf(f, "fast_load_master=%d\nfast_load_repeat_path=%d\nfast_load_vpk_skip=%d\nfast_load_async_mesh=%d\nfast_load_async_collide=%d\nfast_load_async_anims=%d\nfast_load_background_wait=%d\nfast_load_local_start_wait=%d\nfast_load_early_view=%d\nfast_load_local_transition_wait=%d\nfast_load_measure=%d\nfast_load_chat_time=%d\nfast_load_less_model_data=%d\nfast_load_less_touch=%d\nfast_load_less_preload=%d\nfast_load_map_packs=%d\nfast_load_file_filter=%d\nfast_load_less_texture_warmup=%d\nfast_load_wide_directories=%d\nfast_load_miss_span=%d\nfast_load_reuse_graphics=%d\nfast_load_keep_index=%d\nfast_load_read_ahead=%d\n",
 		g_fastLoadSettings.enabled ? 1 : 0, g_fastLoadSettings.pathReuse ? 1 : 0, g_fastLoadSettings.vpkSkip ? 1 : 0,
 		g_fastLoadSettings.asyncMesh ? 1 : 0, g_fastLoadSettings.asyncCollide ? 1 : 0, g_fastLoadSettings.asyncAnims ? 1 : 0,
 		g_fastLoadSettings.wait ? 1 : 0, g_fastLoadSettings.localReady ? 1 : 0, g_fastLoadSettings.earlyView ? 1 : 0, g_fastLoadSettings.localTransition ? 1 : 0, g_fastLoadSettings.diag ? 1 : 0, g_fastLoadSettings.chatTime ? 1 : 0,
-		g_fastLoadSettings.lessModelData?1:0,g_fastLoadSettings.lessTouch?1:0,g_fastLoadSettings.lessPreload?1:0,g_fastLoadSettings.mapPacks?1:0,g_fastLoadSettings.fileFilter?1:0,g_fastLoadSettings.lessTextureWarmup?1:0);
+		g_fastLoadSettings.lessModelData?1:0,g_fastLoadSettings.lessTouch?1:0,g_fastLoadSettings.lessPreload?1:0,g_fastLoadSettings.mapPacks?1:0,g_fastLoadSettings.fileFilter?1:0,g_fastLoadSettings.lessTextureWarmup?1:0,
+		g_fastLoadSettings.wideDirectories?1:0,g_fastLoadSettings.missSpan?1:0,g_fastLoadSettings.reuseGraphics?1:0,
+		g_fastLoadSettings.keepIndex?1:0,g_fastLoadSettings.readAhead?1:0);
 }
 
 struct FastLoadSettingsReg {
