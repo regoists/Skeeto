@@ -5,6 +5,9 @@
 #endif
 #include <Windows.h>
 
+// Both damage displays group individual hits from the first sample, without renewal.
+inline constexpr DWORD kDmgMergeMs = 50;
+
 void ClientUxPaintDmgNums();
 void ClientUxDmgReset();
 void ClientUxDmgClearKind(bool friendlyFire);

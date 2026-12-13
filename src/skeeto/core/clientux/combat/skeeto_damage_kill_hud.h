@@ -26,8 +26,10 @@ enum class DamageKillCounterMode { Campaign, Chapter, ChapterWipe, Session, Pers
 struct DamageKillHudSettings {
     bool enabled = false;
     DamageKillPopupMode mode = DamageKillPopupMode::All;
+    bool cumulative = false;
     bool counter = true;
     bool rings = true;
     DamageKillCounterMode counterMode = DamageKillCounterMode::Campaign;
+    bool ShowsDamage() const { return mode == DamageKillPopupMode::All; }
 };
 extern DamageKillHudSettings g_damageKillHud;

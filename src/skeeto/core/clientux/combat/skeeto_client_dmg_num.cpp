@@ -23,7 +23,6 @@ static constexpr int kDmgMax = 24;
 static constexpr int kDmgSiMax = 20;
 static constexpr int kDmgFriendlyFireMax = 4;
 static constexpr DWORD kDmgLifeMs = 860;
-static constexpr DWORD kDmgMergeMs = 50;
 
 struct DmgNumSlot {
 	int ent;
@@ -294,7 +293,8 @@ void ClientUxDmgOnWitchEnt(int entIdx, const float* pos, int dmg, int serverHitg
 		const float anchor[] = {pos[0], pos[1], pos[2] + 48.f};
 		DamageKillHudOnSpecialDamage(entIdx, EntGet(entIdx), anchor, dmg, -1, true, serverHitgroup);
 	}
-	if (g_optClientDmgNum) ClientUxDmgPush(entIdx, dmg, pos, 56.f, false, false, SiDamageGeneration(entIdx));
+	// Witch entity indices are not player slots and can exceed the SI generation table.
+	if (g_optClientDmgNum) ClientUxDmgPush(entIdx, dmg, pos, 56.f, false, false, 0);
 }
 
 void SurfEnsureDmgFont() {

@@ -1,4 +1,4 @@
-"""Production regression: 3D kill counts outlive client entities and popup limits."""
+"""Exercise 3D damage grouping, target lifetimes, and independent kill counts."""
 import _fixture_paths
 from pathlib import Path
 import tempfile
@@ -14,13 +14,15 @@ BOUNDARIES = r"""
 #include <cassert>
 #include <cmath>
 #include <cstring>
+#include <cstdio>
+#include "clientux/combat/skeeto_client_dmg_num.h"
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 
 DamageKillHudSettings g_damageKillHud{};
 static bool g_optPauseSampling=false;
 static int local=3;
 static DWORD now=1000;
-#define GetTickCount() now
+#define GetTickCount() (::now)
 static int EngLocal(){return local;}
 struct Event { int infected, victim, attacker; bool headshot; };
 static int EvInt(void* ev,const char* key,int fallback){
@@ -31,8 +33,21 @@ static int EvInt(void* ev,const char* key,int fallback){
     return fallback;
 }
 static bool EvBool(void* ev,const char*){return static_cast<Event*>(ev)->headshot;}
-static void* EntGet(int){return nullptr;} // Dead entities can be absent on the client.
-static const char* EntNetClassName(int){assert(false);return nullptr;}
+static int serial=0;
+static unsigned generation=0;
+static void* EntGet(int id){return serial ? reinterpret_cast<void*>(id) : nullptr;}
+static int EntGetRefHandle(void* p){return p ? (serial<<12) | int(p) : 0;}
+static unsigned SiDamageGeneration(int id){assert(id>0 && id<=64);return generation;}
+static bool g_optClientDmgNum=true;
+static int worldWitchDamage=0;
+static void ClientUxDmgPush(int id,int damage,const float*,float,bool,bool,unsigned gen){
+    assert(id==700 && gen==0);worldWitchDamage+=damage;
+}
+static int g_offHealthCommon=3,g_offHealth=4,g_offMaxHealth=5;
+static bool ListenReadWitchHealth(int,int*,int*){assert(false);return false;}
+static int CvarGetIntRange(const char*,int,int,int){assert(false);return 0;}
+static bool EntRead(void*,int,int*){assert(false);return false;}
+static const char* EntNetClassName(int){return nullptr;}
 static bool IsCommonInfectedClass(const char*){return false;}
 static bool IsWitchClass(const char*){return false;}
 static int g_offOriginCommon=1,g_offOrigin=2;
@@ -41,10 +56,19 @@ static bool LocalEyePos(float* p){ p[0]=10;p[1]=20;p[2]=30;return true; }
 static void EngGetViewAngles(float*){}
 static void AngleVectors(float,float,float* f){f[0]=1;}
 static int EstimateCommonDamage(bool headshot){return headshot?50:30;}
+static bool FeedbackLocalSurvivorActive(){return true;}
+static bool HudMenuPage(int){return false;}
+static bool HudLayoutPeer(bool,int){return false;}
+static constexpr int kMenuPageDamageKillHud=1;
+static bool MenuEnsureSurf(){return true;}
+static bool SurfGetScreenSize(int* w,int* h){*w=1920;*h=1080;return true;}
+static int SurfHudMat(const char*){return 1;}
+static void PaintCounter(DWORD,int,int,int,bool){}
+static int draws;
 """
 
 CASES = r"""
-int main(){
+int main(int,char** argv){
     g_damageKillHud.enabled=true;
     g_damageKillHud.counterMode=DamageKillCounterMode::ChapterWipe;
     Event e{0,330,3,true};
@@ -94,6 +118,110 @@ int main(){
     DamageKillHudReset();
     OnZombieDeathHud(&e);
     assert(DrainKills(deaths)==1 && g_paint.eventKills[0]==1 && g_paint.eventKills[2]==0);
+
+    const float a[]={1,2,3}, b[]={4,5,6};
+    g_paint={};serial=1;
+    // The default is the same fixed, exclusive 50 ms window as World HUD.
+    assert(kDmgMergeMs==50 && g_damageKillHud.mode==DamageKillPopupMode::All && !g_damageKillHud.cumulative);
+    AddDamage(8,a,10,false,100,PopKind::Damage);
+    AddDamage(8,b,20,false,149,PopKind::Damage);
+    AddDamage(8,b,30,false,150,PopKind::Damage);
+    assert(g_paint.count==2 && g_paint.pops[0].value==30 && g_paint.pops[0].at==100);
+    Load("script_damage_kills_mode","2");assert(!DamageKillHudNeedsCommonImpact());
+    Load("script_damage_kills_mode","3");assert(DamageKillHudNeedsCommonImpact());
+    assert(g_damageKillHud.mode==DamageKillPopupMode::All && g_damageKillHud.cumulative);
+    Load("script_damage_kills_mode","1");
+    assert(!DamageKillHudNeedsCommonImpact() && g_damageKillHud.cumulative);
+    Load("script_damage_kills_cumulative","0");
+    assert(g_damageKillHud.mode==DamageKillPopupMode::Kills && !g_damageKillHud.cumulative);
+    Load("script_damage_kills_cumulative","1");Load("script_damage_kills_mode","0");
+    g_damageKillHud.rings=false;assert(DamageKillHudNeedsSpecialDamage());
+    SyncReset();assert(g_paint.count==0);
+    AddDamage(8,a,10,false,100,PopKind::Damage);
+    AddDamage(9,a,40,false,600,PopKind::Damage);
+    AddDamage(8,b,20,true,999,PopKind::Damage);
+    AddDamage(8,b,30,false,1800,PopKind::Damage);
+    assert(g_paint.count==2 && g_paint.pops[0].value==60 && g_paint.pops[1].value==40);
+    assert(g_paint.pops[0].point[0]==4 && !g_paint.pops[0].punch);
+    AddDamage(8,a,42,false,2800,PopKind::Damage);
+    ++generation;AddDamage(8,a,21,false,2810,PopKind::Damage);
+    ++serial;AddDamage(8,a,7,false,2820,PopKind::Damage);
+    assert(g_paint.count==5 && g_paint.pops[4].value==7);
+    AddDamage(8,a,INT_MAX,false,2830,PopKind::Damage);
+    assert(g_paint.pops[4].value==99999);
+    // The kill is drained before the final HP delta in the same Paint.
+    for(int id : {8,14,700}) {
+        g_paint={};SyncReset();
+        const auto tier=id==8 ? DamageKillTier::Special : DamageKillTier::Boss;
+        AddDamage(id,a,90,false,2500,PopKind::Damage);
+        ApplyKill(Kill{{},2840,id,tier,true,id==700},2840);
+        int count=g_paint.count;
+        AddDamage(id,b,5,false,2850,PopKind::Damage);
+        assert(g_paint.count==count && g_paint.pops[0].value==95 && g_paint.pops[0].punch);
+        AddDamage(id,b,3,false,2851,PopKind::Damage);
+        assert(g_paint.count==count && g_paint.pops[0].value==98);
+        ++serial;AddDamage(id,b,9,false,2860,PopKind::Damage);
+        assert(g_paint.count==count+1 && g_paint.pops[count].value==9);
+        Load("script_damage_kills_cumulative","0");SyncReset();
+        assert(g_paint.count==1 && g_paint.pops[0].kind==PopKind::Combo);
+        assert(g_paint.combo[static_cast<unsigned>(tier)].count==1);
+        Load("script_damage_kills_cumulative","1");
+    }
+
+    // The first common hit waits for confirmation just once, even during rapid updates.
+    g_paint={};now=3100;
+    DamageKillHudOnCommonImpact(330,a,false);
+    now+=80;DamageKillHudOnCommonImpact(330,b,false);
+    DamageKillHudPaint(true,false);assert(draws==0);
+    now+=40;DamageKillHudPaint(true,false);assert(draws==1 && g_paint.pops[0].value==60);
+    ApplyKill(Kill{{},now,330,DamageKillTier::Common,true},now);
+    assert(g_paint.pops[0].value==80 && g_paint.pops[0].lethal);
+    assert(DamageKillHudOnCommonDamage(330,nullptr,17,false));
+    assert(g_paint.pops[0].value==47);
+    now+=1000;DamageKillHudPaint(true,false);assert(g_paint.count==1 && g_paint.pops[0].kind==PopKind::Combo);
+    g_paint={};SyncReset();
+    now=5100;DamageKillHudOnCommonDamage(330,a,13,false);
+    now+=320;ApplyKill(Kill{{},now,330,DamageKillTier::Common,false},now);
+    now+=30;assert(DamageKillHudOnCommonDamage(330,nullptr,19,false));
+    assert(g_paint.count==2 && g_paint.pops[0].value==32);
+    // Recycling the same slot must not attach a death to every visible number.
+    g_paint={};SyncReset();
+    now=6000;DamageKillHudOnCommonDamage(330,a,15,false);
+    ++serial;now+=100;DamageKillHudOnCommonDamage(330,b,30,false);
+    ApplyKill(Kill{{},now,330,DamageKillTier::Common,false},now);
+    assert(!g_paint.pops[0].lethal && g_paint.pops[0].value==15);
+    assert(g_paint.pops[1].lethal && g_paint.pops[1].value==30);
+    ++serial;now+=20;DamageKillHudOnCommonImpact(330,a,false);
+    assert(g_paint.count==4 && g_paint.pops[3].value==30);
+
+    // A full display should evict the least recently updated number.
+    g_paint={};SyncReset();
+    for(int id=1;id<=kMaxPops;++id)AddDamage(id,a,1,false,++now,PopKind::Damage);
+    AddDamage(1,a,3,false,++now,PopKind::Damage);
+    AddDamage(40,b,1,false,++now,PopKind::Damage);
+    AddDamage(1,a,7,false,++now,PopKind::Damage);
+    assert(g_paint.count==kMaxPops && g_paint.pops[0].value==11);
+    g_paint={};SyncReset();
+    AddDamage(8,a,4,false,0xffffff80u,PopKind::Damage);
+    AddDamage(8,b,7,false,50,PopKind::Damage);
+    assert(g_paint.count==1 && g_paint.pops[0].value==11);
+    DamageKillHudReset();SyncReset();assert(g_paint.count==0);
+    now=7000;ClientUxDmgOnWitchEnt(700,a,120,2);
+    now+=400;ApplyKill(Kill{{},now,700,DamageKillTier::Boss,false,true},now);
+    now+=10;ClientUxDmgOnWitchEnt(700,b,18,2);
+    assert(worldWitchDamage==138 && g_paint.count==2 && g_paint.pops[0].value==138);
+
+    char path[1024],key[100],value[100];
+    sprintf_s(path,"%s/damage.ini",argv[1]);
+    for(int mode=0;mode<3;++mode)for(int style=0;style<2;++style){
+        g_damageKillHud.mode=static_cast<DamageKillPopupMode>(mode);
+        g_damageKillHud.cumulative=style!=0;
+        FILE* file=fopen(path,"w+");assert(file);Save(file);rewind(file);
+        g_damageKillHud={};
+        while(fscanf(file," %99[^=]=%99s",key,value)==2)Load(key,value);
+        fclose(file);
+        assert(int(g_damageKillHud.mode)==mode && g_damageKillHud.cumulative==bool(style));
+    }
 }
 """
 
@@ -106,16 +234,24 @@ if __name__ == "__main__":
     assert death_branch.count("OnZombieDeathHud(ev)") == 1
     assert "DamageKillHudOnKill" not in block(corpse, r"^void ClientUxOnZombieDeath\(")
     state = hud[hud.index("constexpr int kPositionUnits"):hud.index("void SyncPaintGeneration(")]
+    state += "void PaintPop(const Popup&,DWORD,DWORD,int,int,int,const float*,bool){++draws;}\n"
     implementation = "\n".join(
         block(hud, rx) for rx in (
             r"^bool DamageKillHudWanted\(", r"^bool HasPoint\(", r"^void Push\(",
+            r"^bool DamageKillHudNeedsCommonImpact\(", r"^bool DamageKillHudNeedsSpecialDamage\(",
+            r"^int DamageSum\(", r"^void AddDamage\(", r"^void Load\(", r"^void Save\(",
             r"^void SetRing\(", r"^bool ReadKillPoint\(", r"^void ApplyKill\(",
-            r"^void SyncPaintGeneration\(", r"^unsigned DrainKills\(",
+            r"^void SyncPaintGeneration\(", r"^void SyncReset\(", r"^unsigned DrainKills\(",
+            r"^void DamageKillHudOnCommonImpact\(", r"^bool DamageKillHudOnCommonDamage\(",
+            r"^void DamageKillHudOnSpecialDamage\(",
+            r"^void DamageKillHudPaint\(",
             r"^void DamageKillHudReset\(", r"^void DamageKillHudOnKill\(",
         )
     )
     event = block(events, r"^static void OnZombieDeathHud\(")
+    world = locate("skeeto_client_dmg_num.cpp").read_text(encoding="utf-8")
+    implementation += "\n" + block(world, r"^void ClientUxDmgOnWitchEnt\(")
     with tempfile.TemporaryDirectory(prefix="skeeto-remote-kill-hud-") as temp:
         compile_run("#include <atomic>\n#include <initializer_list>\n" + BOUNDARIES
                     + state + implementation + "\n" + event + "\n" + CASES, Path(temp))
-    print("PASS 3D kills: absent entities, index reuse, boss dedup, campaign queue overflow, expiry, and reset")
+    print("PASS 3D damage and kills: fixed and rolling windows, delayed confirmation, identity, expiry and reset")

@@ -6,7 +6,7 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_ui_text.h"
 
-enum class DamageKillHudAction { Toggle, Mode, Counter, CounterMode, Rings, ResetPosition };
+enum class DamageKillHudAction { Toggle, Mode, DamageStyle, Counter, CounterMode, Rings, ResetPosition };
 struct DamageKillHudMenuItem {
     UiId id;
     const wchar_t* text;
@@ -16,6 +16,7 @@ struct DamageKillHudMenuItem {
 inline constexpr DamageKillHudMenuItem kDamageKillHudMenuItems[] = {
     {UiId::ScriptDamageKillToggle, L"3D 伤害与击杀", DamageKillHudAction::Toggle},
     {UiId::ScriptDamageKillMode, L"飘字内容", DamageKillHudAction::Mode},
+    {UiId::ScriptDamageKillStyle, L"伤害显示方式", DamageKillHudAction::DamageStyle},
     {UiId::ScriptDamageKillCounter, L"击杀统计栏", DamageKillHudAction::Counter},
     {UiId::ScriptDamageKillCounterMode, L"击杀统计模式", DamageKillHudAction::CounterMode},
     {UiId::ScriptDamageKillRings, L"特感与 Boss 血量环", DamageKillHudAction::Rings},
@@ -42,9 +43,21 @@ void DamageKillHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF title,
                 UiText(UiId::ScriptDamageKillModeKills, L"仅连杀"),
                 UiText(UiId::ScriptDamageKillModeSkulls, L"仅骷髅"),
             };
+            static_assert(_countof(modes) == static_cast<int>(DamageKillPopupMode::Count));
             swprintf_s(row, L"[%d] %s %s", i + 1, UiText(item.id, item.text),
                 modes[static_cast<int>(g_damageKillHud.mode)]);
             line(y, MenuChoiceLabel(row, _countof(row), i + 1, adjust), row);
+        } else if (item.action == DamageKillHudAction::DamageStyle) {
+            const wchar_t* style = g_damageKillHud.cumulative
+                ? UiText(UiId::ScriptDamageKillCumulative, L"累计显示")
+                : UiText(UiId::ScriptDamageKillSeparate, L"单独显示");
+            swprintf_s(row, L"[%d] %s %s", i + 1, UiText(item.id, item.text), style);
+            line(y, text, row);
+            if (g_damageKillHud.cumulative) {
+                y = SurfWrapDesign(y + MenuDesignLineH(), hint, UiText(UiId::ScriptDamageKillCumulativeHint,
+                    L"    同一目标每次命中后 1 秒内再命中，伤害继续累计。不同目标分开计算。"), MenuHintGap());
+                continue;
+            }
         } else if (item.action == DamageKillHudAction::CounterMode) {
             const wchar_t* modes[] = {
                 UiText(UiId::ScriptDamageKillCampaign, L"战役累计"),

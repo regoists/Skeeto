@@ -4361,6 +4361,10 @@ SKEETO_UI(ScriptDamageKillHint, L"Requires the 3D Damage and Kills preset assets
 SKEETO_UI(ScriptDamageKillModeAll, L"Damage and combos")
 SKEETO_UI(ScriptDamageKillModeKills, L"Combos only")
 SKEETO_UI(ScriptDamageKillModeSkulls, L"Skulls only")
+SKEETO_UI(ScriptDamageKillStyle, L"Damage display")
+SKEETO_UI(ScriptDamageKillCumulative, L"Cumulative")
+SKEETO_UI(ScriptDamageKillSeparate, L"Separate")
+SKEETO_UI(ScriptDamageKillCumulativeHint, L"    Hits on the same target add up until 1 second passes without a hit. Each target has its own total.")
 
 // CF dynamic crosshair (local full-feature build): independent entry and 9+2 page.
 SKEETO_UI(CfXhairTitle, L"CF Dynamic Crosshair  v%s")

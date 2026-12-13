@@ -21,6 +21,9 @@ bool DamageKillHudMenuKey(int digit) {
     case DamageKillHudAction::Mode:
     case DamageKillHudAction::CounterMode:
         return MenuSelectChoice(digit);
+    case DamageKillHudAction::DamageStyle:
+        g_damageKillHud.cumulative = !g_damageKillHud.cumulative;
+        break;
     case DamageKillHudAction::Counter:
         g_damageKillHud.counter = !g_damageKillHud.counter;
         break;

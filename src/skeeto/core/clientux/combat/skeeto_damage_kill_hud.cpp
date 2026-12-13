@@ -1,4 +1,5 @@
 #include "clientux/combat/skeeto_damage_kill_hud.h"
+#include "clientux/combat/skeeto_client_dmg_num.h"
 #include "settings/skeeto_settings_save_schedule.h"
 
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -26,10 +27,10 @@
 DamageKillHudSettings g_damageKillHud;
 bool DamageKillHudWanted() { return g_damageKillHud.enabled; }
 bool DamageKillHudNeedsCommonImpact() {
-    return DamageKillHudWanted() && g_damageKillHud.mode == DamageKillPopupMode::All;
+    return DamageKillHudWanted() && g_damageKillHud.ShowsDamage();
 }
 bool DamageKillHudNeedsSpecialDamage() {
-    return DamageKillHudWanted() && (g_damageKillHud.mode == DamageKillPopupMode::All || g_damageKillHud.rings);
+    return DamageKillHudWanted() && (g_damageKillHud.ShowsDamage() || g_damageKillHud.rings);
 }
 
 namespace {
@@ -43,7 +44,8 @@ constexpr const char* kSkullMaterial = "skeeto/gvhbox_damage_kills/skulls";
 constexpr DWORD kComboMs = 2000;
 constexpr DWORD kDamageMs = 780;
 constexpr DWORD kCommonImpactHoldMs = 120;
-constexpr DWORD kDamageMergeMs = 60;
+constexpr DWORD kCommonKillPairMs = 60; // Match a death to its hit, independent of hit grouping.
+constexpr DWORD kCumulativeMs = 1000;
 constexpr DWORD kKillMs = 1150;
 constexpr DWORD kRingMs = 1250;
 constexpr DWORD kEmptyRingMs = 850;
@@ -62,6 +64,11 @@ struct Popup {
     bool punch = false;
     bool estimated = false;
     bool lethal = false;
+    int handle = 0;
+    unsigned generation = 0;
+    DWORD firstAt = 0;
+    int prior = 0; // Total before the current provisional common-infected hit.
+    DWORD deathAt = 0;
 };
 struct Kill {
     float point[3]{};
@@ -70,6 +77,7 @@ struct Kill {
     DamageKillTier tier = DamageKillTier::Common;
     bool headshot = false;
     bool witch = false;
+    int handle = 0; // Resolved on Paint only, never in the event callback.
 };
 struct Combo {
     DWORD at = 0;
@@ -78,6 +86,7 @@ struct Combo {
 struct PaintState {
     Popup pops[kMaxPops]{};
     int count = 0;
+    bool cumulative = false;
     Combo combo[3]{};
     Kill recentKills[8]{};
     unsigned nextKill = 0;
@@ -139,6 +148,14 @@ void SyncPaintGeneration(unsigned generation) {
         g_paint = {};
         g_paintGeneration = generation;
     }
+    if (g_paint.cumulative != g_damageKillHud.cumulative) {
+        // Switching number styles ends only the active damage groups.
+        g_paint.cumulative = g_damageKillHud.cumulative;
+        auto* end = std::remove_if(g_paint.pops, g_paint.pops + g_paint.count, [](const Popup& p) {
+            return p.kind == PopKind::Damage || p.kind == PopKind::CommonDamage;
+        });
+        g_paint.count = static_cast<int>(end - g_paint.pops);
+    }
 }
 
 void SyncReset() {
@@ -169,29 +186,58 @@ bool HasPoint(const float* point) {
 
 void Push(const Popup& pop) {
     if (g_paint.count == kMaxPops) {
-        for (int i = 1; i < kMaxPops; ++i) g_paint.pops[i - 1] = g_paint.pops[i];
+        int oldest = 0;
+        if (g_paint.cumulative) {
+            // A renewed group can be the first slot but the newest number.
+            const DWORD tick = GetTickCount();
+            for (int i = 1; i < kMaxPops; ++i)
+                if (tick - g_paint.pops[i].at > tick - g_paint.pops[oldest].at) oldest = i;
+        }
+        for (int i = oldest + 1; i < kMaxPops; ++i) g_paint.pops[i - 1] = g_paint.pops[i];
         --g_paint.count;
     }
     g_paint.pops[g_paint.count++] = pop;
 }
 
-void AddDamage(int entity, const float* point, int value, bool headshot, DWORD now, PopKind kind, bool estimated = false) {
+int DamageSum(int previous, int damage) {
+    return previous + (std::min)(99999 - previous, damage);
+}
+
+void AddDamage(int entity, const float* point, int value, bool headshot, DWORD now, PopKind kind,
+               bool estimated = false, void* target = nullptr) {
+    if (value < 1) return;
+    const bool cumulative = g_paint.cumulative;
+    const int handle = cumulative && entity > 0 ? EntGetRefHandle(target ? target : EntGet(entity)) : 0;
+    const unsigned generation = cumulative && kind == PopKind::Damage && entity > 0 && entity <= 64
+        ? SiDamageGeneration(entity) : 0;
     for (int i = g_paint.count - 1; i >= 0; --i) {
         Popup& p = g_paint.pops[i];
-        if (entity > 0 && p.kind == kind && p.entity == entity && now - p.at <= kDamageMergeMs) {
-            if (!estimated && p.estimated) {
-                p.value = value;
-                p.color = kWhite;
-                p.punch = false;
-                p.estimated = false;
-            } else {
-                p.value = (std::min)(99999, p.value + value);
-            }
-            if (headshot) { p.color = kRed; p.punch = true; }
-            return;
+        if (entity <= 0 || p.kind != kind || p.entity != entity) continue;
+        const DWORD age = now - p.at;
+        if (cumulative && (p.handle != handle || p.generation != generation)) break;
+        // An index alone cannot identify a target across the longer interval.
+        const bool renew = cumulative && handle;
+        // Paint can drain a kill before the HP or checkpoint damage from that
+        // same frame. Common damage has its own provisional-hit reconciliation.
+        if (cumulative && p.lethal && (!renew || kind != PopKind::Damage || now - p.deathAt > kMaxEventAge)) break;
+        if (age >= (renew ? kCumulativeMs : kDmgMergeMs)) break;
+        const bool replace = !estimated && p.estimated && age < kCommonImpactHoldMs;
+        if (renew) {
+            if (!replace) p.prior = p.value;
+            p.at = now;
+            memcpy(p.point, point, sizeof(p.point));
         }
+        p.value = DamageSum(replace ? p.prior : p.value, value);
+        if (replace || (renew && !p.lethal && age >= kDmgMergeMs)) {
+            p.color = kWhite;
+            p.punch = false;
+        }
+        p.estimated = estimated && (renew || p.estimated);
+        if (headshot) { p.color = kRed; p.punch = true; }
+        return;
     }
-    Push({{point[0], point[1], point[2]}, now, entity, value, headshot ? kRed : kWhite, kind, headshot, estimated});
+    Push({{point[0], point[1], point[2]}, now, entity, DamageSum(0, value), headshot ? kRed : kWhite,
+          kind, headshot, estimated, false, handle, generation, now});
 }
 
 void SetRing(int entity, const float* point, int step, DWORD now) {
@@ -220,8 +266,7 @@ int EstimateCommonDamage(bool headshot) {
     return headshot ? 50 : body;
 }
 
-bool ReadKillPoint(const Kill& k, float* point) {
-    void* target = k.entity > 0 ? EntGet(k.entity) : nullptr;
+bool ReadKillPoint(const Kill& k, void* target, float* point) {
     if (k.tier != DamageKillTier::Special && (k.witch || k.tier == DamageKillTier::Common)) {
         const char* name = target ? EntNetClassName(k.entity) : nullptr;
         if (k.witch ? !IsWitchClass(name) : !IsCommonInfectedClass(name) || IsWitchClass(name))
@@ -237,41 +282,70 @@ bool ReadKillPoint(const Kill& k, float* point) {
     return true;
 }
 
-void ApplyKill(const Kill& k, DWORD now) {
+void ApplyKill(Kill k, DWORD now) {
     if (now - k.at > kMaxEventAge) return;
-    if (k.entity > 0) {
-        if (k.tier != DamageKillTier::Common) {
-            for (const Kill& previous : g_paint.recentKills) {
-                if (previous.entity == k.entity && previous.tier == k.tier
-                    && k.at - previous.at < (k.tier == DamageKillTier::Boss ? 3000u : 250u))
-                    return;
-            }
+    if (k.entity > 0 && k.tier != DamageKillTier::Common) {
+        for (const Kill& previous : g_paint.recentKills) {
+            if (previous.entity == k.entity && previous.tier == k.tier
+                && k.at - previous.at < (k.tier == DamageKillTier::Boss ? 3000u : 250u))
+                return;
         }
-        g_paint.recentKills[g_paint.nextKill++ % _countof(g_paint.recentKills)] = k;
     }
+    const bool cumulative = g_paint.cumulative;
+    void* target = k.entity > 0 ? EntGet(k.entity) : nullptr;
+    if (cumulative && target && g_damageKillHud.ShowsDamage()) k.handle = EntGetRefHandle(target);
+    if (k.entity > 0) g_paint.recentKills[g_paint.nextKill++ % _countof(g_paint.recentKills)] = k;
     const auto tier = static_cast<unsigned>(k.tier);
     Combo& combo = g_paint.combo[tier];
     combo.count = combo.count && k.at - combo.at <= kComboMs ? combo.count + 1 : 1;
     combo.at = k.at;
 
     float point[3]{};
-    bool havePoint = ReadKillPoint(k, point);
+    bool havePoint = ReadKillPoint(k, target, point);
     bool haveLethalDamage = false;
+    bool foundGroup = false;
     for (int i = 0; i < g_paint.count; ++i) {
-        Popup& p = g_paint.pops[i];
+        Popup& p = g_paint.pops[cumulative ? g_paint.count - 1 - i : i];
         if (p.kind == PopKind::Combo && p.color == kTierColors[tier] && g_damageKillHud.mode != DamageKillPopupMode::Skulls)
             p.at = now - kKillMs;
-        if (k.entity <= 0 || p.entity != k.entity || now - p.at > 240u) continue;
+        if (k.entity <= 0 || p.entity != k.entity) continue;
+        const DWORD age = now - p.at;
+        const bool group = cumulative && p.handle && age < kCumulativeMs;
+        if (cumulative) {
+            // Only the newest life can own this death, even when a despawn
+            // has already made the current handle unavailable.
+            const auto damageKind = k.tier == DamageKillTier::Common ? PopKind::CommonDamage : PopKind::Damage;
+            if (p.kind != damageKind || foundGroup) continue;
+            foundGroup = true;
+            if (p.lethal || (k.handle && p.handle && k.handle != p.handle)) continue;
+            if (group && !k.witch && damageKind == PopKind::Damage && k.entity <= 64
+                && p.generation != SiDamageGeneration(k.entity)) continue;
+        }
+        if (!group && age > 240u) continue;
+        if (group && p.kind == PopKind::Damage && k.tier != DamageKillTier::Common) {
+            p.lethal = true;
+            p.deathAt = k.at;
+        }
         if (!havePoint) {
             memcpy(point, p.point, sizeof(point));
             havePoint = true;
         }
         if (p.kind == PopKind::CommonDamage && k.tier == DamageKillTier::Common
-            && g_damageKillHud.mode == DamageKillPopupMode::All && now - p.at <= kDamageMergeMs) {
+            && g_damageKillHud.ShowsDamage() && (group || age <= kCommonKillPairMs)) {
             p.lethal = true;
+            p.deathAt = k.at;
             haveLethalDamage = true;
-            if (p.estimated && k.headshot) {
-                p.value = EstimateCommonDamage(true);
+            if (group && static_cast<LONG>(k.at - p.at) > static_cast<LONG>(kCommonKillPairMs)) {
+                // Death arrived before the final damage. Replace just this
+                // provisional contribution when the actual amount arrives.
+                p.prior = p.value;
+                p.value = DamageSum(p.prior, EstimateCommonDamage(k.headshot));
+                p.at = now;
+                p.estimated = true;
+                p.color = k.headshot ? kRed : kWhite;
+                p.punch = k.headshot;
+            } else if (p.estimated && k.headshot) {
+                p.value = DamageSum(p.prior, EstimateCommonDamage(true));
                 p.color = kRed;
                 p.punch = true;
             }
@@ -290,11 +364,12 @@ void ApplyKill(const Kill& k, DWORD now) {
         }
     }
     if (!havePoint) return;
-    if (k.tier == DamageKillTier::Common && !haveLethalDamage && g_damageKillHud.mode == DamageKillPopupMode::All) {
+    if (k.tier == DamageKillTier::Common && !haveLethalDamage && g_damageKillHud.ShowsDamage()) {
         // Death can arrive before the hit consumer or after the client entity disappears.
         // Keep one provisional number during the existing CI display delay.
         Push({{point[0], point[1], point[2]}, now, k.entity, EstimateCommonDamage(k.headshot),
-              k.headshot ? kRed : kWhite, PopKind::CommonDamage, k.headshot, true, true});
+              k.headshot ? kRed : kWhite, PopKind::CommonDamage, k.headshot, true, true,
+              k.handle, 0, now, 0, k.at});
     }
     Push({{point[0], point[1], point[2]}, k.at, k.entity, combo.count, kTierColors[tier], PopKind::Combo,
           k.tier != DamageKillTier::Common});
@@ -334,7 +409,7 @@ void DrawGlyphs(int texture, const char* text, float x, float y, float size, int
 
 void PaintPop(const Popup& p, DWORD age, DWORD life, int glyphs, int sw, int sh, const float* eye, bool haveEye) {
     const bool damage = p.kind == PopKind::Damage || p.kind == PopKind::CommonDamage;
-    if ((damage && g_damageKillHud.mode != DamageKillPopupMode::All)
+    if ((damage && !g_damageKillHud.ShowsDamage())
         || (p.kind == PopKind::Ring && !g_damageKillHud.rings)) return;
     float point[3]{p.point[0], p.point[1], p.point[2]};
     int scale = 1;
@@ -367,7 +442,7 @@ void PaintPop(const Popup& p, DWORD age, DWORD life, int glyphs, int sw, int sh,
         sprintf_s(text, "-%d", p.value);
         DrawGlyphs(glyphs, text, x + .46f * size, y - (.48f + 2.65f * rise) * size, glyphSize, 1, p.color, alpha);
     } else {
-        const bool all = g_damageKillHud.mode == DamageKillPopupMode::All;
+        const bool all = g_damageKillHud.ShowsDamage();
         if (g_damageKillHud.mode == DamageKillPopupMode::Skulls) strcpy_s(text, "k");
         else sprintf_s(text, "k+%d", (std::min)(99999, p.value));
         DrawGlyphs(glyphs, text, x - (all ? .42f : 0.f) * size, y - (.82f + 2.35f * rise) * size,
@@ -460,6 +535,7 @@ void Save(FILE* f) {
     fprintf(f, "script_damage_kills=%d\nscript_damage_kills_mode=%d\nscript_damage_kills_counter=%d\nscript_damage_kills_rings=%d\nscript_damage_kills_counter_mode=%d\nscript_damage_kills_counter_x=%d\nscript_damage_kills_counter_y=%d\n",
         g_damageKillHud.enabled, static_cast<int>(g_damageKillHud.mode), g_damageKillHud.counter, g_damageKillHud.rings,
         static_cast<int>(g_damageKillHud.counterMode), g_counterX, g_counterY);
+    fprintf(f, "script_damage_kills_cumulative=%d\n", g_damageKillHud.cumulative);
 }
 
 void Load(const char* key, const char* value) {
@@ -468,6 +544,12 @@ void Load(const char* key, const char* value) {
     if (!strcmp(key, "script_damage_kills")) g_damageKillHud.enabled = v != 0;
     else if (!strcmp(key, "script_damage_kills_mode") && v >= 0 && v < static_cast<int>(DamageKillPopupMode::Count))
         g_damageKillHud.mode = static_cast<DamageKillPopupMode>(v);
+    else if (!strcmp(key, "script_damage_kills_mode") && v == 3) {
+        // The first development build saved cumulative damage as a fourth content choice.
+        g_damageKillHud.mode = DamageKillPopupMode::All;
+        g_damageKillHud.cumulative = true;
+    }
+    else if (!strcmp(key, "script_damage_kills_cumulative")) g_damageKillHud.cumulative = v != 0;
     else if (!strcmp(key, "script_damage_kills_counter")) g_damageKillHud.counter = v != 0;
     else if (!strcmp(key, "script_damage_kills_rings")) g_damageKillHud.rings = v != 0;
     else if (!strcmp(key, "script_damage_kills_counter_x")) g_counterX = std::clamp(v, 0, kPositionUnits);
@@ -600,9 +682,14 @@ void DamageKillHudOnCommonImpact(int entity, const float* point, bool headshot) 
     if (!DamageKillHudNeedsCommonImpact() || !HasPoint(point)) return;
     SyncReset();
     const DWORD now = GetTickCount();
-    for (const Kill& kill : g_paint.recentKills)
-        if (kill.entity == entity && kill.tier == DamageKillTier::Common && now - kill.at < kCommonImpactHoldMs) return;
-    AddDamage(entity, point, EstimateCommonDamage(headshot), headshot, now, PopKind::CommonDamage, true);
+    void* target = nullptr;
+    for (const Kill& kill : g_paint.recentKills) {
+        if (kill.entity != entity || kill.tier != DamageKillTier::Common || now - kill.at >= kCommonImpactHoldMs) continue;
+        if (!kill.handle) return;
+        if (!target) target = EntGet(entity);
+        if (!target || kill.handle == EntGetRefHandle(target)) return;
+    }
+    AddDamage(entity, point, EstimateCommonDamage(headshot), headshot, now, PopKind::CommonDamage, true, target);
 }
 
 bool DamageKillHudOnCommonDamage(int entity, const float* point, int damage, bool headshot) {
@@ -611,9 +698,12 @@ bool DamageKillHudOnCommonDamage(int entity, const float* point, int damage, boo
     const DWORD now = GetTickCount();
     for (int i = g_paint.count - 1; i >= 0; --i) {
         Popup& p = g_paint.pops[i];
-        if (p.entity != entity || p.kind != PopKind::CommonDamage || !p.lethal || now - p.at > kCommonImpactHoldMs)
+        if (p.entity != entity || p.kind != PopKind::CommonDamage || !p.lethal
+            || now - (p.handle ? p.deathAt : p.at) > kCommonImpactHoldMs)
             continue;
-        p.value = p.estimated ? damage : (std::min)(99999, p.value + damage);
+        if (p.handle && point && EntGetRefHandle(EntGet(entity)) != p.handle) break;
+        if (p.handle) p.at = now;
+        p.value = DamageSum(p.estimated ? p.prior : p.value, damage);
         const bool critical = headshot || (!p.estimated && p.punch);
         p.estimated = false;
         p.color = critical ? kRed : kWhite;
@@ -629,10 +719,10 @@ void DamageKillHudOnSpecialDamage(int entity, void* target, const float* point, 
     if (!DamageKillHudNeedsSpecialDamage() || !HasPoint(point)) return;
     SyncReset();
     const DWORD now = GetTickCount();
-    if (g_damageKillHud.mode == DamageKillPopupMode::All) {
+    if (g_damageKillHud.ShowsDamage()) {
         const bool headshot = serverHitgroup >= 0 ? serverHitgroup == 1
             : entity > 0 && g_paint.headImpactEntity == entity && now - g_paint.headImpactAt <= 80u;
-        AddDamage(entity, point, damage, headshot, now, PopKind::Damage);
+        AddDamage(entity, point, damage, headshot, now, PopKind::Damage, false, target);
         if (headshot) g_paint.headImpactEntity = 0;
     }
     if (!g_damageKillHud.rings || !target) return;
@@ -704,8 +794,12 @@ void DamageKillHudPaint(bool worldVisible, bool screenVisible) {
     for (int i = 0; i < g_paint.count; ++i) {
         const Popup p = g_paint.pops[i];
         const bool commonHit = p.kind == PopKind::CommonDamage;
-        const DWORD hold = commonHit ? kCommonImpactHoldMs : 0;
-        const DWORD life = commonHit || p.kind == PopKind::Damage ? kDamageMs
+        const bool cumulative = p.handle != 0;
+        // Delay only the first CI hit. Reapplying the hold on every hit would
+        // hide the entire number for as long as hits are arriving.
+        DWORD hold = commonHit ? kCommonImpactHoldMs : 0;
+        if (cumulative) hold -= (std::min)(hold, p.at - p.firstAt);
+        const DWORD life = cumulative ? kCumulativeMs - hold : commonHit || p.kind == PopKind::Damage ? kDamageMs
             : p.kind == PopKind::Combo ? kKillMs : p.value ? kRingMs : kEmptyRingMs;
         const DWORD age = now - p.at;
         if (age >= life + hold) continue;
