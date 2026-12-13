@@ -64,8 +64,8 @@ int g_offAmmo = -1;
 int g_offHanging = -1;
 int g_offReviveCount = -1;
 int g_offThirdStrike = -1;
-int g_offHealthBuffer = -1;
-int g_offHealthBufferTime = -1;
+static int g_offHealthBuffer = -1;
+static int g_offHealthBufferTime = -1;
 int g_offClientIntensity = -1;
 int g_offTongueOwner = -1;
 int g_offPounceAttacker = -1;
@@ -99,7 +99,47 @@ int g_offSurvivorCharacter = -1;
 #include "clientux/system/skeeto_laser_round.h"
 #include "clientux/combat/skeeto_throw_notice.h"
 #include "clientux/combat/skeeto_stagger_hud.h"
+#include <cmath>
 #include <cstring>
+
+int ClientReadTempHealth(const void* player, int solidHealth) {
+	if (!player || solidHealth < 0 || g_offHealthBuffer < 0 || g_offHealthBuffer > 0x4000)
+		return 0;
+	const auto* entity = static_cast<const uint8_t*>(player);
+	const auto* buffer = reinterpret_cast<const float*>(entity + g_offHealthBuffer);
+	if (!PtrCommitted(buffer)) return 0;
+	const float health = *buffer;
+	// DT_TerrorPlayer quantizes m_healthBuffer in [0, 200].
+	if (!(health > 0.f && health <= 200.f)) return 0;
+
+	float live = health;
+	if (g_offHealthBufferTime >= 0 && g_offHealthBufferTime <= 0x4000) {
+		const auto* timestamp = reinterpret_cast<const float*>(entity + g_offHealthBufferTime);
+		const float started = PtrCommitted(timestamp) ? *timestamp : NAN;
+		if (std::isfinite(started)) {
+			static void* decayCvar = nullptr;
+			static DWORD lastLookup = 0;
+			const DWORD tick = GetTickCount();
+			if (!decayCvar || tick - lastLookup > 5000u) {
+				decayCvar = CvarFind("pain_pills_decay_rate");
+				lastLookup = tick;
+			}
+			float rate = 0.27f; // stock default if the replicated ConVar cannot be read
+			float configured = 0.f;
+			if (decayCvar && CvarReadPair(decayCvar, nullptr, &configured) && std::isfinite(configured))
+				rate = configured;
+			const float now = EngClientCurTime();
+			if (std::isfinite(now)) {
+				// C_TerrorPlayer::GetHealthBuffer: signed elapsed game time.
+				live -= (now - started) * rate;
+				if (live < 0.f) live = 0.f;
+			}
+		}
+	}
+	// GetActualHealth truncates the combined health; keep the displayed split consistent.
+	const float total = solidHealth + live;
+	return total < 2147483648.f ? static_cast<int>(total) - solidHealth : 0;
+}
 
 void SkeetoResolveNetvars() {
 	void* bc = GetIface("client.dll", "VClient016");

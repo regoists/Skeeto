@@ -47,8 +47,6 @@ void TabBoardOnPlayerDeath(void* ev);
 void TabBoardCountKill(int uid, bool si);
 void TabBoardUncountCiKill(int uid);
 
-void HazHudOnSpitterDeath(void* ev);
-void HazHudOnSpitBurst();
 void HazHudClearZones();
 void SilentSiOnPlayerSpawn(void* ev);
 void SilentSiClear(bool suppressExisting);

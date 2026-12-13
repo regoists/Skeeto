@@ -1,4 +1,5 @@
 #include "clientux/system/skeeto_screenfade.h"
+#include "clientux/system/skeeto_netvars.h"
 #include "clientux/system/skeeto_screenfade_externs.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "hud/satellite/skeeto_hud.h"
@@ -138,7 +139,7 @@ bool ClientUxReadLocalHealth(int* hpOut, int* tempHpOut, int* maxHpOut, bool* in
 	if (local <= 0) return false;
 	void* e = EntGet(local);
 	if (!EntReadable(e)) return false;
-	int hp = 0, maxHp = 100, tempHp = 0;
+	int hp = 0, maxHp = 100;
 	bool incap = false;
 	if (g_offHealth >= 0 && g_offHealth <= 0x4000) {
 		int* ph = (int*)((uint8_t*)e + g_offHealth);
@@ -148,37 +149,7 @@ bool ClientUxReadLocalHealth(int* hpOut, int* tempHpOut, int* maxHpOut, bool* in
 		int* pm = (int*)((uint8_t*)e + g_offMaxHealth);
 		if (PtrCommitted(pm) && *pm > 0 && *pm <= 1000) maxHp = *pm;
 	}
-	if (g_offHealthBuffer >= 0 && g_offHealthBuffer <= 0x4000) {
-		float* pb = (float*)((uint8_t*)e + g_offHealthBuffer);
-		if (PtrCommitted(pb) && *pb > 0.f && *pb < 200.f) {
-			float buf = *pb;
-			float t0 = 0.f;
-			if (g_offHealthBufferTime >= 0 && g_offHealthBufferTime <= 0x4000) {
-				float* pt = (float*)((uint8_t*)e + g_offHealthBufferTime);
-				if (PtrCommitted(pt)) t0 = *pt;
-			}
-			float rate = 0.27f;
-			{
-				static void* s_decayCv = nullptr;
-				static DWORD s_decayAt = 0;
-				const DWORD nowCv = GetTickCount();
-				if (!s_decayCv || !s_decayAt || (nowCv - s_decayAt) > 5000u) {
-					s_decayCv = CvarFind("pain_pills_decay_rate");
-					s_decayAt = nowCv;
-				}
-				float f = rate;
-				int n = 0;
-				if (s_decayCv && CvarReadPair(s_decayCv, &n, &f) && f == f && f > 0.f && f < 10.f)
-					rate = f;
-			}
-			const float now = EngClientCurTime();
-			float live = buf;
-			if (t0 > 0.f && now > t0)
-				live = buf - (now - t0) * rate;
-			if (live < 0.f) live = 0.f;
-			tempHp = (int)(live + 0.5f);
-		}
-	}
+	const int tempHp = ClientReadTempHealth(e, hp);
 	if (g_offIsIncapacitated >= 0 && g_offIsIncapacitated <= 0x4000) {
 		unsigned char* pi = (unsigned char*)((uint8_t*)e + g_offIsIncapacitated);
 		if (PtrCommitted(pi)) incap = (*pi != 0);

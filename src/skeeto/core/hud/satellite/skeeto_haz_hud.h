@@ -8,8 +8,6 @@ void HazHudClearZones();
 void HazHudClearKind(int kind);
 void HazHudInvalidateFont();
 void HazHudOnThrow(int kind, const float* land, float flightSec);
-void HazHudOnSpitBurst();
-void HazHudOnSpitterDeath(void* ev);
 bool HazHudThrowNotifyWanted();
 void ClampHazHud();
 void HazHudNudgeScreen(int dx, int dy);

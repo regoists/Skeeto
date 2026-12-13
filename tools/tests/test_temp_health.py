@@ -1,0 +1,69 @@
+"""Verify survivor temporary health uses live replicated data and native integer totals."""
+import _fixture_paths
+import tempfile
+from pathlib import Path
+
+from skeeto_core_paths import locate
+from test_support.harness import compile_run, require_block
+
+
+def main():
+    netvars = locate("skeeto_netvars.cpp")
+    for name, call in (
+        ("skeeto_screenfade.cpp", "ClientReadTempHealth(e, hp)"),
+        ("skeeto_team_hud.cpp", "ClientReadTempHealth(e, s.hp)"),
+    ):
+        source = locate(name).read_text(encoding="utf-8-sig")
+        assert call in source, f"{name} must use the shared client read"
+    tab = locate("skeeto_tab_board.cpp").read_text(encoding="utf-8-sig")
+    assert "r.tempHp = dead ? 0 : s.tempHp;" in tab
+    impl = require_block(netvars, r"int ClientReadTempHealth\(")
+    source = r"""
+#include <cassert>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <cstddef>
+using DWORD = unsigned long;
+struct Sample { float buffer, updated; };
+static int g_offHealthBuffer = offsetof(Sample, buffer);
+static int g_offHealthBufferTime = offsetof(Sample, updated);
+static float decay = 0.27f, now = 5.f;
+static void* CvarFind(const char* name) {
+    assert(!std::strcmp(name, "pain_pills_decay_rate"));
+    return &decay;
+}
+static bool CvarReadPair(void* var, int*, float* out) { *out = *static_cast<float*>(var); return true; }
+static bool PtrCommitted(const void* ptr) { return ptr != nullptr; }
+static DWORD GetTickCount() { return 1000; }
+static float EngClientCurTime() { return now; }
+""" + impl + r"""
+int main() {
+    Sample s{10.f, 0.f}; // zero is a valid game timestamp
+    assert(ClientReadTempHealth(&s, 50) == 8);
+    decay = 0.f;
+    now = 100.f;
+    assert(ClientReadTempHealth(&s, 50) == 10);
+    decay = 2.f;
+    assert(ClientReadTempHealth(&s, 50) == 0);
+    s = {10.f, 99.f};
+    decay = 12.f;
+    assert(ClientReadTempHealth(&s, 50) == 0);
+    s = {10.9f, 100.f};
+    assert(ClientReadTempHealth(&s, 50) == 10);
+    s = {5.f, 101.f}; // same signed elapsed time as the native function
+    decay = 1.f;
+    assert(ClientReadTempHealth(&s, 50) == 6);
+    g_offHealthBufferTime = -1;
+    assert(ClientReadTempHealth(&s, 50) == 5);
+    g_offHealthBuffer = -1;
+    assert(ClientReadTempHealth(&s, 50) == 0);
+}
+"""
+    with tempfile.TemporaryDirectory(prefix="skeeto-temp-health-") as tmp:
+        compile_run(source, Path(tmp))
+    print("PASS original temporary-health decay, zero-rate configuration and HUD wiring")
+
+
+if __name__ == "__main__":
+    main()

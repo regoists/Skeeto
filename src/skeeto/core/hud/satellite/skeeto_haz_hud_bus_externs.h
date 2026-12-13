@@ -13,5 +13,4 @@ extern int g_hazHudOffY;
 extern int g_hazHudFont;
 extern int g_hazHudScale;
 extern int g_hazHudLayoutFont;
-extern int g_offZombieClass;
 extern std::atomic_bool g_run;

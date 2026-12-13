@@ -14,6 +14,8 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 - 赞助页面移至压缩包内的 Skeeto 文件夹。
 - 3D 伤害数字默认单独显示，与世界 HUD 一样，仅合并从首次命中起不足 50 毫秒内的伤害。
 - 小地图连续显示从脚下可直接走通的坡道和楼梯，导航线不再因坡道超出高度窗口而中途截断。
+- 酸液与燃烧瓶计时以真实地面实体为准起停；无准确到期时间时标注为估时。
+- 自己、队友和 TAB 的虚血统一使用原版衰减及取整规则，支持零衰减。
 修复：
 - 修复闲置接管后偶尔丢失第三人称的问题。根据实际镜头位置判断人称，避免回到第一人称后 FPB 仍隐藏身体或第三人称弹道修正继续生效。
 - 改善远程服闲置接管时手电突然闪亮的问题。闲置前关闭手电时，等关灯状态稳定后再恢复亮度。
@@ -27,6 +29,8 @@ Changed:
 - The support page now lives in the Skeeto folder inside the archive.
 - Separate 3D damage numbers remain the default and now use the same 50 ms grouping window as the World HUD, measured from the first hit.
 - The minimap now shows walk-connected ramps and stairs continuously, including the route across them beyond the height window.
+- Acid and Molotov timers start and stop based on observed ground hazards and label remaining time as an estimate.
+- Local, teammate, and TAB temporary health use the vanilla decay and rounding rules, including zero decay.
 Fixed:
 - Improved third-person restoration after idle takeover. The actual camera position now helps prevent FPB from hiding the body or third-person correction from remaining active in first person.
 - Reduced flashlight flashes on remote servers by waiting for a stable off state before restoring brightness when the light was off before going idle.

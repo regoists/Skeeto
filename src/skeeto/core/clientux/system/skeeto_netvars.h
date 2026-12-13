@@ -1,5 +1,7 @@
 #pragma once
 
+int ClientReadTempHealth(const void* player, int solidHealth);
+
 extern int g_offAbsVelocity;
 extern int g_offActiveWeapon;
 extern int g_offAdrenalineActive;
@@ -29,8 +31,6 @@ extern int g_offHanging;
 extern int g_offHangingTongue;
 extern int g_offHasDualWeapons;
 extern int g_offHealth;
-extern int g_offHealthBuffer;
-extern int g_offHealthBufferTime;
 extern int g_offHealthCommon;
 extern int g_offHideHUD;
 extern int g_offHoldSemiButtons;

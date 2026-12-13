@@ -1391,37 +1391,7 @@ void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLoc
 		int* pm = (int*)((uint8_t*)e + g_offMaxHealth);
 		if (PtrCommitted(pm) && *pm > 0 && *pm <= 1000) s.maxHp = *pm;
 	}
-	if (g_offHealthBuffer >= 0 && g_offHealthBuffer <= 0x4000) {
-		float* pb = (float*)((uint8_t*)e + g_offHealthBuffer);
-		if (PtrCommitted(pb) && *pb > 0.f && *pb < 200.f) {
-			float buf = *pb;
-			float t0 = 0.f;
-			if (g_offHealthBufferTime >= 0 && g_offHealthBufferTime <= 0x4000) {
-				float* pt = (float*)((uint8_t*)e + g_offHealthBufferTime);
-				if (PtrCommitted(pt)) t0 = *pt;
-			}
-			float rate = 0.27f;
-			{
-				static void* s_decayCv = nullptr;
-				static DWORD s_decayAt = 0;
-				const DWORD nowCv = GetTickCount();
-				if (!s_decayCv || !s_decayAt || (nowCv - s_decayAt) > 5000u) {
-					s_decayCv = CvarFind("pain_pills_decay_rate");
-					s_decayAt = nowCv;
-				}
-				float f = rate;
-				int n = 0;
-				if (s_decayCv && CvarReadPair(s_decayCv, &n, &f) && f == f && f > 0.f && f < 10.f)
-					rate = f;
-			}
-			const float now = EngClientCurTime();
-			float live = buf;
-			if (t0 > 0.f && now > t0)
-				live = buf - (now - t0) * rate;
-			if (live < 0.f) live = 0.f;
-			s.tempHp = (int)(live + 0.5f);
-		}
-	}
+	s.tempHp = ClientReadTempHealth(e, s.hp);
 	if (g_offIsIncapacitated >= 0 && g_offIsIncapacitated <= 0x4000) {
 		unsigned char* pi = (unsigned char*)e + g_offIsIncapacitated;
 		if (PtrCommitted(pi)) s.incap = (*pi != 0);

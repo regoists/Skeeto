@@ -519,7 +519,6 @@ void GameEventsHandle(void* ev) {
 		SilentSiOnPlayerSpawn(ev);
 	}
 	else if (!strcmp(n, "player_death")) {
-		HazHudOnSpitterDeath(ev);
 		WorldNoticeOnTankKilled(ev);
 		WorldNoticeOnTankSlayer(ev);
 		StaggerHudOnPlayerDeath(ev);
@@ -568,7 +567,6 @@ void GameEventsHandle(void* ev) {
 	}
 	else if (!strcmp(n, "charger_pummel_start"))
 		WorldNoticeOnControlStarted(ev, kWorldPinCharger);
-	else if (!strcmp(n, "spit_burst")) HazHudOnSpitBurst();
 	else if (!strcmp(n, "tongue_pull_stopped")) {
 		WorldNoticeOnPinEnd(ev, "userid");
 		OnTongue(ev);
@@ -939,7 +937,6 @@ void GameEventsEnsureListeners() {
 	bool controlC = GameEventsAddListener("jockey_ride");
 	bool controlD = GameEventsAddListener("charger_pummel_start");
 	bool witchHarass = GameEventsAddListener("witch_harasser_set");
-	bool spitEvt = GameEventsAddListener("spit_burst");
 	bool abilityUse = GameEventsAddListener("ability_use");
 	bool tankRockKilled = GameEventsAddListener("tank_rock_killed");
 	bool tankKilled = GameEventsAddListener("tank_killed");
@@ -954,7 +951,7 @@ void GameEventsEnsureListeners() {
 	GameEventsAddListener("charger_killed");
 	GameEventsAddListener("hunter_headshot");
 	GameEventsAddListener("jockey_headshot");
-	g_listening = spawnEvt || serverSpawnEvt || sayEvt || a || b || e || f || g || h || i || j || k || l || m || nReload || oEvt || pEvt || qEvt || rEvt || sEvt || tEvt || uEvt || uFailEvt || vEvt || wEvt || xEvt || yEvt || hordeEvt || zEvt || rescueA || rescueB || rescueC || rescueD || rescueE || levelA || levelB || levelC || defibEvt || bileA || bileB || controlA || controlB || controlC || controlD || witchHarass || spitEvt || abilityUse || tankRockKilled || tankKilled || tankFrustrated || igniteEvt || healEvt || incapEvt || friendlyDamageEvt || zdEvt || smokerChokeEvt;
+	g_listening = spawnEvt || serverSpawnEvt || sayEvt || a || b || e || f || g || h || i || j || k || l || m || nReload || oEvt || pEvt || qEvt || rEvt || sEvt || tEvt || uEvt || uFailEvt || vEvt || wEvt || xEvt || yEvt || hordeEvt || zEvt || rescueA || rescueB || rescueC || rescueD || rescueE || levelA || levelB || levelC || defibEvt || bileA || bileB || controlA || controlB || controlC || controlD || witchHarass || abilityUse || tankRockKilled || tankKilled || tankFrustrated || igniteEvt || healEvt || incapEvt || friendlyDamageEvt || zdEvt || smokerChokeEvt;
 	g_listenerManagerAtRegistration = g_listening ? g_events : nullptr;
 }
 

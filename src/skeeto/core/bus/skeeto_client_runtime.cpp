@@ -453,8 +453,6 @@ void AdrenHudOnLocalUsed();
 
 
 void HazHudOnThrow(int kind, const float* land, float flightSec);
-void HazHudOnSpitBurst();
-void HazHudOnSpitterDeath(void* ev);
 bool HazHudThrowNotifyWanted();
 void HazHudClearZones();
 

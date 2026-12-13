@@ -2,11 +2,15 @@
 #include "hud/satellite/skeeto_haz_hud_bus_externs.h"
 #include "clientux/system/skeeto_throw_land.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "bus/helpers/skeeto_memread.h"
+#include "clientux/listen/skeeto_listen_local_externs.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/skeeto_host.h"
 #include "shared/skeeto_ui_text.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -20,6 +24,105 @@ struct HazZoneSlot {
 	float start = 0.f;
 };
 static HazZoneSlot g_hazZones[kHazZoneMax]{};
+
+namespace {
+constexpr float kStockAcidLifetime = 7.f; // CInsectSwarm::GetFlameLifetime
+constexpr float kStockFireLifetime = 15.f; // inferno_flame_lifetime stock default
+constexpr int kGroundSlice = 256;
+constexpr DWORD kGroundIntervalMs = 32;
+struct GroundHazard {
+	int kind;
+	unsigned handle;
+	float seenAt, duration;
+	bool visible;
+};
+GroundHazard g_groundHazards[kHazZoneMax]{};
+int g_groundCursor = 1;
+DWORD g_groundScanAt = 0;
+
+float GroundDuration(int kind) {
+	if (kind == kHazSpitGround) return kStockAcidLifetime;
+	// The server-only variable is valid in our listen process, not on a
+	// client joined to a dedicated server. A duration is not an end timestamp.
+	int n = 0;
+	float f = 0.f;
+	if (ListenIsHost() && CvarReadPair(CvarFind("inferno_flame_lifetime"), &n, &f)
+		&& std::isfinite(f) && f > 0.f)
+		return f;
+	return kStockFireLifetime;
+}
+
+struct GroundClass {
+	const char* name;
+	int kind;
+	ClientClass* known = nullptr;
+	int fireCount = -1;
+};
+GroundClass* GroundHazardClass(ClientClass* cc) {
+	static GroundClass classes[]{
+		{"DT_Inferno", kHazMolotov}, {"DT_InsectSwarm", kHazSpitGround}
+	};
+	if (!cc) return nullptr;
+	for (auto& entry : classes) {
+		if (entry.known == cc) return &entry;
+		if (!entry.known && cc->table && cc->table->name && !strcmp(cc->table->name, entry.name)) {
+			entry.known = cc;
+			entry.fireCount = FindOffset(cc->table, "m_fireCount");
+			return &entry;
+		}
+	}
+	return nullptr;
+}
+
+void UpdateGroundHazards(float now) {
+	if (!g_entlist || (!g_optHazMolotov && !g_optHazSpitter) || !std::isfinite(now)) return;
+	const DWORD tick = GetTickCount();
+	if (g_groundScanAt && LONG(tick - g_groundScanAt) < 0) return;
+	g_groundScanAt = tick + kGroundIntervalMs;
+	for (auto& hazard : g_groundHazards) {
+		if (!hazard.handle) continue;
+		if (!EntFromHandleStrict(static_cast<int>(hazard.handle))) hazard = {};
+		else hazard.visible = !EntNetDormant(hazard.handle & 0xfff);
+	}
+	const int highest = (std::min)(EntHighestIndex(), 2047);
+	if (highest < 1) return;
+	const int localIndex = g_optHazMolotov ? EngLocal() : 0;
+	void* local = localIndex > 0 ? EntGet(localIndex) : nullptr;
+	if (g_groundCursor > highest) g_groundCursor = 1;
+	const int scans = (std::min)(highest, kGroundSlice);
+	GroundHazard* free = nullptr;
+	for (int i = 0; i < scans; ++i) {
+		if (!free) {
+			for (auto& hazard : g_groundHazards)
+				if (!hazard.handle) { free = &hazard; break; }
+			if (!free) break;
+		}
+		const int index = g_groundCursor;
+		if (++g_groundCursor > highest) g_groundCursor = 1;
+		const GroundClass* cls = GroundHazardClass(EntClientClass(index));
+		if (!cls || (cls->kind == kHazMolotov ? !g_optHazMolotov : !g_optHazSpitter)
+			|| EntNetDormant(index)) continue;
+		void* entity = EntGet(index);
+		int fireCount = 0;
+		if (!EntRead(entity, cls->fireCount, &fireCount) || fireCount <= 0) continue;
+		// Preserve the existing own-throw scope for the Molotov HUD.
+		if (cls->kind == kHazMolotov) {
+			int owner = 0;
+			if (!local || !EntRead(entity, g_offOwnerEntity, &owner)
+				|| EntFromHandleStrict(owner) != local) continue;
+		}
+		const unsigned handle = static_cast<unsigned>(EntGetRefHandle(entity));
+		if (!handle || handle == ~0u || (handle & 0xfffu) != unsigned(index)) continue;
+		bool tracked = false;
+		for (const auto& hazard : g_groundHazards)
+			if (hazard.handle == handle) { tracked = true; break; }
+		if (!tracked) {
+			*free = {cls->kind, handle, now, GroundDuration(cls->kind), true};
+			free = nullptr;
+		}
+	}
+}
+} // namespace
 void HazHudResetPos() {
 	g_hazHudAlign = 3;
 	g_hazHudOffX = 0;
@@ -27,11 +130,16 @@ void HazHudResetPos() {
 	g_hazHudAbs = false;
 }
 void HazHudClearZones() {
+	for (auto& hazard : g_groundHazards) hazard = {};
+	g_groundCursor = 1;
+	g_groundScanAt = 0;
 	for (int i = 0; i < kHazZoneMax; ++i)
 		g_hazZones[i] = {};
 }
 
 void HazHudClearKind(int kind) {
+	for (auto& hazard : g_groundHazards)
+		if (hazard.kind == kind) hazard = {};
 	for (int i = 0; i < kHazZoneMax; ++i) {
 		if (g_hazZones[i].type == kind)
 			g_hazZones[i] = {};
@@ -44,16 +152,7 @@ void HazHudNudgeScreen(int dx, int dy) {
 void ClampHazHud() { ClampHud6(&g_hazHudAlign, &g_hazHudOffX, &g_hazHudOffY, &g_hazHudFont, g_hazHudAbs); }
 
 bool HazHudThrowNotifyWanted() {
-	return g_optHazMolotov || g_optHazBileJar;
-}
-
-static float HazMolotovLifetimeCvar() {
-	void* var = CvarFind("inferno_flame_lifetime");
-	int n = 0;
-	float f = 15.f;
-	if (var && CvarReadPair(var, &n, &f) && f == f && f >= 3.f && f <= 60.f)
-		return f;
-	return 15.f;
+	return g_optHazBileJar;
 }
 
 static float HazBileJarLifetimeCvar() {
@@ -65,14 +164,11 @@ static float HazBileJarLifetimeCvar() {
 
 void HazHudOnThrow(int kind, const float* land, float flightSec) {
 	(void)land;
-	if (!HazHudThrowNotifyWanted()) return;
-	if (kind != kHazMolotov && kind != kHazBileGround) return;
-	if (kind == kHazMolotov && !g_optHazMolotov) return;
-	if (kind == kHazBileGround && !g_optHazBileJar) return;
+	if (kind != kHazBileGround || !g_optHazBileJar) return;
 	if (flightSec < 0.f) flightSec = 0.f;
 	if (flightSec > 8.f) flightSec = 8.f;
 	const float now = EngClientCurTime();
-	const float life = (kind == kHazMolotov) ? HazMolotovLifetimeCvar() : HazBileJarLifetimeCvar();
+	const float life = HazBileJarLifetimeCvar();
 	if (life < 1.f) return;
 	const float start = now + flightSec;
 	// Shift FIFO when full.
@@ -81,41 +177,6 @@ void HazHudOnThrow(int kind, const float* land, float flightSec) {
 	g_hazZones[0].type = kind;
 	g_hazZones[0].start = start;
 	g_hazZones[0].end = start + life;
-}
-
-void HazHudOnSpitBurst() {
-	// spit_burst is emitted when the projectile becomes a ground acid pool.
-	// Keep this event path constant-time: no entity lookup, scan, Trace or pointer retention.
-	if (!g_optHazSpitter) return;
-	static constexpr float kDefaultSpitDuration = 8.f;
-	const float now = EngClientCurTime();
-	if (!(now == now)) return;
-	for (int i = kHazZoneMax - 1; i > 0; --i)
-		g_hazZones[i] = g_hazZones[i - 1];
-	g_hazZones[0].type = kHazSpitGround;
-	g_hazZones[0].start = now;
-	g_hazZones[0].end = now + kDefaultSpitDuration;
-}
-
-void HazHudOnSpitterDeath(void* ev) {
-	if (!g_optHazSpitter || !ev) return;
-	bool spitter = false;
-	const int uid = EvInt(ev, "userid");
-	const int entIndex = uid > 0 ? EngPlayerForUserID(uid) : 0;
-	if (entIndex > 0 && entIndex <= 32 && g_offZombieClass >= 0 && g_offZombieClass <= 0x4000) {
-		void* ent = EntGet(entIndex);
-		if (EntReadable(ent)) {
-			const int* zc = (const int*)((const uint8_t*)ent + g_offZombieClass);
-			spitter = PtrCommitted(zc) && *zc == 4;
-		}
-	}
-	// player_death normally still exposes the victim entity. Keep the event's
-	// stable internal English class name as a fallback for late entity teardown.
-	if (!spitter) {
-		const char* victim = EvStr(ev, "victimname");
-		spitter = victim && !_stricmp(victim, "Spitter");
-	}
-	if (spitter) HazHudOnSpitBurst();
 }
 
 static void HazHudPruneZones(float now) {
@@ -204,33 +265,37 @@ void HazHudPaint() {
 
 	const float now = EngClientCurTime();
 	HazHudPruneZones(now);
+	UpdateGroundHazards(now);
 
-	struct Row { int kind; float rem; float dur; wchar_t label[16]; };
+	struct Row { int kind; float rem; float dur; bool estimated; wchar_t label[16]; };
 	Row rows[kHazZoneMax]{};
 	int rowN = 0;
 
-	if (g_optHazMolotov || preview || layoutPeer) {
-		for (int i = 0; i < kHazZoneMax && rowN < kHazZoneMax; ++i) {
-			if (g_hazZones[i].type != kHazMolotov) continue;
-			if (now < g_hazZones[i].start) continue;
-			float rem = g_hazZones[i].end - now;
-			if (rem <= 0.03f) continue;
-			float dur = g_hazZones[i].end - g_hazZones[i].start;
-			if (dur < 0.5f) dur = HazMolotovLifetimeCvar();
-			rows[rowN].kind = kHazMolotov;
-			rows[rowN].rem = rem;
-			rows[rowN].dur = dur;
-			wcsncpy(rows[rowN].label, UiText(UiId::Text_46733245, L"地面燃烧"), 15);
-			++rowN;
+	auto addGroundRows = [&](int kind, bool enabled, const wchar_t* label, float previewLife) {
+		const int first = rowN;
+		if (enabled) {
+			for (const auto& hazard : g_groundHazards) {
+				if (rowN == kHazZoneMax) break;
+				if (hazard.kind != kind || !hazard.visible) continue;
+				auto& row = rows[rowN++];
+				row.kind = kind;
+				row.rem = hazard.duration - (now - hazard.seenAt);
+				row.dur = hazard.duration;
+				row.estimated = true;
+				wcsncpy(row.label, label, 15);
+			}
 		}
-		if ((preview || layoutPeer) && rowN < kHazZoneMax && !g_hazZones[0].type) {
-			rows[rowN].kind = kHazMolotov;
-			rows[rowN].rem = 9.5f;
-			rows[rowN].dur = 15.f;
-			wcsncpy(rows[rowN].label, UiText(UiId::Text_46733245, L"地面燃烧"), 15);
-			++rowN;
+		if ((preview || layoutPeer) && rowN == first && rowN < kHazZoneMax) {
+			auto& row = rows[rowN++];
+			row.kind = kind;
+			row.rem = previewLife * .65f;
+			row.dur = previewLife;
+			row.estimated = true;
+			wcsncpy(row.label, label, 15);
 		}
-	}
+	};
+	if (g_optHazMolotov || preview || layoutPeer)
+		addGroundRows(kHazMolotov, g_optHazMolotov, UiText(UiId::Text_46733245, L"地面燃烧"), kStockFireLifetime);
 	if (g_optHazBileJar || preview || layoutPeer) {
 		for (int i = 0; i < kHazZoneMax && rowN < kHazZoneMax; ++i) {
 			if (g_hazZones[i].type != kHazBileGround) continue;
@@ -258,31 +323,8 @@ void HazHudPaint() {
 			}
 		}
 	}
-	if (g_optHazSpitter || preview || layoutPeer) {
-		for (int i = 0; i < kHazZoneMax && rowN < kHazZoneMax; ++i) {
-			if (g_hazZones[i].type != kHazSpitGround) continue;
-			if (now < g_hazZones[i].start) continue;
-			const float rem = g_hazZones[i].end - now;
-			if (rem <= 0.03f) continue;
-			rows[rowN].kind = kHazSpitGround;
-			rows[rowN].rem = rem;
-			rows[rowN].dur = 8.f;
-			wcsncpy(rows[rowN].label, UiText(UiId::Text_95651b7a, L"酸液残留"), 15);
-			++rowN;
-		}
-		if ((preview || layoutPeer) && rowN < kHazZoneMax) {
-			bool have = false;
-			for (int j = 0; j < rowN; ++j)
-				if (rows[j].kind == kHazSpitGround) have = true;
-			if (!have) {
-				rows[rowN].kind = kHazSpitGround;
-				rows[rowN].rem = 5.6f;
-				rows[rowN].dur = 8.f;
-				wcsncpy(rows[rowN].label, UiText(UiId::Text_95651b7a, L"酸液残留"), 15);
-				++rowN;
-			}
-		}
-	}
+	if (g_optHazSpitter || preview || layoutPeer)
+		addGroundRows(kHazSpitGround, g_optHazSpitter, UiText(UiId::Text_95651b7a, L"酸液残留"), kStockAcidLifetime);
 	if (!rowN) return;
 
 	int sw = 0, sh = 0;
@@ -316,7 +358,10 @@ void HazHudPaint() {
 		if (frac > 1.f) frac = 1.f;
 		HazHudDrawTagIcon(x + padX, ry + 4, rows[r].kind, frac);
 		wchar_t sec[12]{};
-		swprintf_s(sec, 12, L"%.1f", rows[r].rem);
+		if (rows[r].estimated && rows[r].rem <= 0.03f)
+			wcscpy_s(sec, L"…"); // Still present; the server's end timestamp is not replicated.
+		else
+			swprintf_s(sec, 12, rows[r].estimated ? L"~%.1f" : L"%.1f", rows[r].rem);
 		SurfTextAt(g_hazHudFontId, x + padX + iconW + 4, ry + 4, RGB(cr, cg, cb), rows[r].label);
 		if (g_hazHudFontTall > 0)
 			SurfTextAt(g_hazHudFontId, x + padX + iconW + 4, ry + 4 + g_hazHudFontTall - 2, RGB(200, 210, 220), sec);
