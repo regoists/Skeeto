@@ -3334,3 +3334,5 @@
     InteractionTexture2,
     InteractionBarStyle,
     KillStreakHudStyleRow,
+    SiPresenceCommon,
+    SiPresenceToggleCommon,

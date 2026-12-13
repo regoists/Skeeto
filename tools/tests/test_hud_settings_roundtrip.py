@@ -127,7 +127,7 @@ static void CheckValues() {
     assert(!stock.progress && !stock.tips && stock.script);
     assert(!g_optMemoryHud && g_memoryHudOffX == 19 && g_memoryHudFont == 72);
     assert(g_memoryHudStyle == 1 && g_memoryHudInfo == 1 && g_memoryHudScale == 50);
-    assert(!g_optSiPresenceTotal && !g_optSiPresenceSmoker && g_siPresenceHudAlign == 5);
+    assert(!g_optSiPresenceTotal && !g_optSiPresenceSmoker && !g_optSiPresenceCommon && g_siPresenceHudAlign == 5);
     assert(g_siPresenceHudOffX == -400 && g_siPresenceHudOffY == 86);
     assert(!g_optVoiceHud && g_voiceHudAbs && g_voiceHudOffX == 7680);
     assert(g_voiceHudOffY == 0 && g_voiceHudFont == 10 && g_voiceHudScale == 200);
@@ -178,7 +178,7 @@ int main() {
     TankRockPathSetEnabled(true);
     Load(path);
     assert(!TankRockPathEnabled());
-    assert(!g_optMemoryHud && !g_optSiPresenceTotal && !g_optSiPresenceSmoker && !g_optVoiceHud);
+    assert(!g_optMemoryHud && !g_optSiPresenceTotal && !g_optSiPresenceSmoker && g_optSiPresenceCommon && !g_optVoiceHud);
     assert(g_memoryHudOffX == 24 && g_siPresenceHudOffY == 86 && g_voiceHudFont == 16);
 
     assert(!g_capHudSettings.enabled && g_capHudSettings.offsetY == 72 && g_capHudSettings.layoutFont == 20);
@@ -214,7 +214,7 @@ int main() {
         "l4n_usage_hud_offset_x=57\nl4n_usage_hud_info=0\n"
         "memory_hud_font=999\nmemory_hud_scale=1\nmemory_hud_style=-7\n"
         "si_presence_hud_total=0\nsi_presence_hud_total=1\nsi_presence_hud_total=invalid\n"
-        "si_presence_hud_align=7\nsi_presence_hud_offset_x=-500\n"
+        "si_presence_hud_common=0\nsi_presence_hud_align=7\nsi_presence_hud_offset_x=-500\n"
         "voice_hud=1\nvoice_hud=0\nVOICE_HUD=1\nvoice_hud_abs=1\n"
         "voice_hud_offset_x=9000\nvoice_hud_offset_y=-10\nvoice_hud_scale=205\nvoice_hud_font=1\n"
         "hud_hide=1\nhud_hide_team=0\nhud_hide_wep=1\nhud_hide_wep=bad\n"

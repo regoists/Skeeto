@@ -57,6 +57,70 @@ static void** ListenDirectorSlot() {
 	return slot;
 }
 
+namespace {
+using FindServerCommon = void*(__thiscall*)(void*, void*, const char*);
+struct ListenCommonSearch { void* list; FindServerCommon find; };
+
+ListenCommonSearch ResolveListenCommonSearch() {
+	// Retail x86 6c543884...: Entities.FindByClassname registration points to
+	// RVA 0x21e300. Its inner call uses gEntList and FindEntityByClassname,
+	// without crossing into VScript or allocating script handles.
+	uintptr_t refs[2]{};
+	if (CountPat("server.dll", "8B 4D 0C 51 50 B9 ?? ?? ?? ?? E8 82 65 E9 FF 5F 85 C0 74 0B 8B C8", refs, 2) != 1)
+		return {};
+	const auto code = refs[0];
+	void* list = nullptr;
+	if (!skmem::Copy(&list, reinterpret_cast<const void*>(code + 6), sizeof(list)) || !list) return {};
+	const auto target = code + 15 - 0x169a7e;
+	uint8_t bytes[11]{};
+	constexpr uint8_t prefix[]{0x55,0x8b,0xec,0x53,0x56,0x8b,0xf1,0x8b,0x4d,0x08,0x57};
+	if (!IsExec(reinterpret_cast<void*>(target))
+		|| !skmem::Copy(bytes, reinterpret_cast<const void*>(target), sizeof(bytes))
+		|| std::memcmp(bytes, prefix, sizeof(bytes)) != 0) return {};
+	auto field = [](const char* sig, const char* name) {
+		const uintptr_t address = FindPat("server.dll", sig);
+		const char* value = nullptr;
+		char fieldName[32]{};
+		return address && skmem::Copy(&value, reinterpret_cast<const void*>(address + 6), sizeof(value))
+			&& skmem::CopyCStr(fieldName, sizeof(fieldName), value) && std::strcmp(fieldName, name) == 0;
+	};
+	if (!field("C7 05 ?? ?? ?? ?? ?? ?? ?? ?? C7 05 ?? ?? ?? ?? EC 00 00 00 C7 05 ?? ?? ?? ?? ?? ?? ?? ?? 89 35", "m_iHealth")
+		|| !field("C7 05 ?? ?? ?? ?? ?? ?? ?? ?? C7 05 ?? ?? ?? ?? F0 00 00 00 89 35 ?? ?? ?? ?? 89 35 ?? ?? ?? ?? 89 35", "m_lifeState"))
+		return {};
+	return {list, reinterpret_cast<FindServerCommon>(target)};
+}
+
+__declspec(noinline) bool CountLiveServerCommons(ListenCommonSearch search, int& count) {
+	static bool rejected = false;
+	if (rejected) return false;
+	__try {
+		void* previous = nullptr;
+		int live = 0;
+		for (int visited = 0; visited <= 2047; ++visited) {
+			void* entity = search.find(search.list, previous, "infected");
+			if (!entity) { count = live; return true; }
+			if (entity == previous) return false;
+			previous = entity;
+			int health = 0;
+			uint8_t life = 0;
+			if (!EntRead(entity, 0xec, &health) || !EntRead(entity, 0xf0, &life)) return false;
+			if (health > 0 && life == 0) ++live; // LIFE_ALIVE; no death-throes entities.
+		}
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		skmem::NoteFault(reinterpret_cast<uintptr_t>(search.find));
+		rejected = true;
+	}
+	return false;
+}
+} // namespace
+
+bool ListenLiveCommonCount(int& count) {
+	if (!ListenIsHost() || GetCurrentThreadId() != g_paintTid || !EngInGame() || EngDrawingLoading())
+		return false;
+	static const ListenCommonSearch search = ResolveListenCommonSearch();
+	return search.find && CountLiveServerCommons(search, count);
+}
+
 bool ListenCampaignFlowPercent(int* percent) {
 	if (!ListenIsHost()) return false;
 	const char* mode = ReadMpGamemode();

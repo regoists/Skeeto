@@ -19,6 +19,7 @@ int g_memoryHudLayoutFont = 18;
 
 bool g_optSiPresenceTotal = false;
 bool g_optSiPresenceSmoker = false;
+bool g_optSiPresenceCommon = true;
 bool g_siPresenceHudAbs = false;
 int g_siPresenceHudAlign = 4;
 int g_siPresenceHudOffX = 0;
@@ -63,6 +64,7 @@ void MemoryHudSettingsResetDefaults() {
 void SiPresenceHudSettingsResetDefaults() {
 	g_optSiPresenceTotal = false;
 	g_optSiPresenceSmoker = false;
+	g_optSiPresenceCommon = true;
 	g_siPresenceHudAlign = 4;
 	g_siPresenceHudAbs = false;
 	g_siPresenceHudOffX = 0;
@@ -143,6 +145,7 @@ static void SiPresenceSettingsSave(FILE* f) {
 	fprintf(f,
 		"si_presence_hud_total=%d\n"
 		"si_presence_hud_smoker=%d\n"
+		"si_presence_hud_common=%d\n"
 		"si_presence_hud_abs=%d\n"
 		"si_presence_hud_align=%d\n"
 		"si_presence_hud_offset_x=%d\n"
@@ -151,6 +154,7 @@ static void SiPresenceSettingsSave(FILE* f) {
 		"si_presence_hud_scale=%d\n",
 		g_optSiPresenceTotal ? 1 : 0,
 		g_optSiPresenceSmoker ? 1 : 0,
+		g_optSiPresenceCommon ? 1 : 0,
 		g_siPresenceHudAbs ? 1 : 0,
 		g_siPresenceHudAlign,
 		g_siPresenceHudOffX,
@@ -166,6 +170,10 @@ bool SiPresenceHudLoadSetting(const char* line) {
 	}
 	if (sscanf(line, "si_presence_hud_smoker=%d", &v) == 1) {
 		g_optSiPresenceSmoker = v != 0;
+		return true;
+	}
+	if (sscanf(line, "si_presence_hud_common=%d", &v) == 1) {
+		g_optSiPresenceCommon = v != 0;
 		return true;
 	}
 	if (sscanf(line, "si_presence_hud_abs=%d", &v) == 1) {

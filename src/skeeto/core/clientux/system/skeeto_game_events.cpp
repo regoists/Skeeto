@@ -28,6 +28,7 @@
 #include "killfeed/skeeto_killfeed_mod_externs.h"
 #include "tab/skeeto_tab_board.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "hud/satellite/skeeto_si_presence_hud.h"
 #include "clientux/system/skeeto_tank_predict_externs.h"
 #include "clientux/combat/skeeto_stagger_hud_externs.h"
 #include "clientux/system/skeeto_tongue_cut.h"
@@ -545,6 +546,7 @@ void GameEventsHandle(void* ev) {
 		OnMeleeKill(ev);
 	}
 	else if (!strcmp(n, "zombie_death")) {
+		if (EvInt(ev, "infected_id", -1) == 0) SiPresenceHudOnCommonDeath(EvInt(ev, "victim", 0));
 		OnZombieDeathHud(ev);
 		ClientUxOnZombieDeath(ev);
 	}

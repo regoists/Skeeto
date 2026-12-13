@@ -1237,7 +1237,7 @@ static bool HudAnyCustomPaintWanted() {
 	if (LastMusicNoticeWanted()) return true;
 	if (CacheOffloadHudWanted()) return true;
 	if (skeeto_nav::PresentationActive() || g_optSupplyRadar || g_optElim || g_optClock || g_optSpeed || g_optTimer || g_optMapHud || g_optNetGraphHud || g_optMemoryHud
-		|| g_optSiPresenceTotal || g_optSiPresenceSmoker) return true;
+		|| g_optSiPresenceTotal || g_optSiPresenceSmoker || g_optSiPresenceCommon) return true;
 	if (g_overlayHudSettings.AnyEnabled()) return true;
 	if (NativeWorldNamesWanted() || TeamWorldNamesWanted() || g_optTeamHud || (!g_worldHudRealism && g_optTeamWorldHud)
 		|| g_optWorldFriendlyFire || g_optWorldFriendlyFireDmgNum || g_capHudSettings.enabled || g_optReviveHud || g_optInteractHud
@@ -3329,7 +3329,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		if (customHudVisible && HudWantsDraw(g_optNetGraphHud, kMenuPageNetGraphHud)) NetGraphHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optMemoryHud, kMenuPageMemoryHud)) MemoryHudPaint();
 		if (customHudVisible && CacheOffloadHudWanted()) CacheOffloadHudPaint();
-		if (customHudVisible && HudWantsDraw(g_optSiPresenceTotal || g_optSiPresenceSmoker, kMenuPageSiPresenceHud)) SiPresenceHudPaint(kMenuPageSiPresenceHud);
+		if (customHudVisible && HudWantsDraw(g_optSiPresenceTotal || g_optSiPresenceSmoker || g_optSiPresenceCommon, kMenuPageSiPresenceHud)) SiPresenceHudPaint(kMenuPageSiPresenceHud);
 		if (customHudVisible && HudWantsDraw(g_optSpeed, 13)) SpeedPaintHud();
 		if (customHudVisible && HudWantsDraw(g_optTimer, 14)) TimerPaintHud();
 		if (customHudVisible && (HudWantsDraw(g_optFinaleRescueHud, 32) || FinaleRescueHudIsLive())) FinaleRescueHudPaint();

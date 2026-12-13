@@ -138,6 +138,8 @@ static void CandidateTests(){
 static int g_siPresenceTotal=4,g_siPresenceSmokers=2;static bool g_siPresenceHaveSample=true;
 static DWORD g_siPresenceHudSampleAt=10000;static bool g_hudPostMissionQuiet=false;
 static std::atomic_bool g_siPresenceResetPending{false};
+static void SiPresenceCommonReset() {}
+static void SiPresenceCommonClearDeaths() {}
 static int g_offTeam=offsetof(FallbackPlayer,team),g_offZombieClass=offsetof(FallbackPlayer,zombieClass);
 static int g_offLifeState=offsetof(FallbackPlayer,life),g_offIsGhost=offsetof(FallbackPlayer,ghost);
 static bool EntReadable(void* entity){return entity!=nullptr;}

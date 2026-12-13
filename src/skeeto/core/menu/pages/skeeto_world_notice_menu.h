@@ -131,13 +131,14 @@ inline constexpr TankRockNoticeMenuItem kTankRockNoticeMenuItems[] = {
 static_assert(_countof(kTankRockNoticeMenuItems) == 5 && _countof(kTankRockNoticeMenuItems) <= kMenuItemsPerPage,
 	"tank rock notice settings must stay within one numbered page");
 
-enum class SiPresenceHudMenuAction : unsigned char { ToggleTotal, ToggleSmoker, AdjustScale, ResetPosition };
+enum class SiPresenceHudMenuAction : unsigned char { ToggleTotal, ToggleSmoker, AdjustScale, ResetPosition, ToggleCommon };
 struct SiPresenceHudMenuItem { SiPresenceHudMenuAction action; };
 inline constexpr SiPresenceHudMenuItem kSiPresenceHudMenuItems[] = {
 	{SiPresenceHudMenuAction::ToggleTotal}, {SiPresenceHudMenuAction::ToggleSmoker},
 	{SiPresenceHudMenuAction::AdjustScale}, {SiPresenceHudMenuAction::ResetPosition},
+	{SiPresenceHudMenuAction::ToggleCommon},
 };
-static_assert(_countof(kSiPresenceHudMenuItems) == 4 && _countof(kSiPresenceHudMenuItems) <= kMenuItemsPerPage,
+static_assert(_countof(kSiPresenceHudMenuItems) == 5 && _countof(kSiPresenceHudMenuItems) <= kMenuItemsPerPage,
 	"SI presence HUD settings must stay within one numbered page");
 
 enum class TankTargetHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
@@ -501,6 +502,10 @@ void SiPresenceHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle
 				swprintf_s(buf, 192, UiText(UiId::Text_3ad1c6c1, L"[2] 显示在场 Smoker 数量 %s"), MenuOnOff(g_optSiPresenceSmoker));
 				rowColor = MenuToggleRgb(g_optSiPresenceSmoker);
 				break;
+			case SiPresenceHudMenuAction::ToggleCommon:
+				swprintf_s(buf, 192, UiText(UiId::SiPresenceToggleCommon, L"[5] 显示普感数量 %s"), MenuOnOff(g_optSiPresenceCommon));
+				rowColor = MenuToggleRgb(g_optSiPresenceCommon);
+				break;
 			case SiPresenceHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::Text_97b80292, L"[3] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift+`-`/`=`"),
 					g_siPresenceHudScale, g_siPresenceHudFont);
@@ -521,7 +526,7 @@ void SiPresenceHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle
 				line(y, RGB(180, 220, 255), UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
 				y += lh + 12;
 			} else if (kSiPresenceHudMenuItems[i].action == SiPresenceHudMenuAction::ResetPosition) {
-				y = SurfWrapDesign(y, cMuted, UiText(UiId::Text_2d77327e, L"    两项均关闭时不采样、不绘制；开启后每 0.5 秒检查一次 32 个玩家槽位。"), MenuHintGap());
+				y = SurfWrapDesign(y, cMuted, UiText(UiId::Text_2d77327e, L"    本地服统计全图存活普感；专服只统计客户端同步到的普感。"), MenuHintGap());
 			}
 		}
 		footer();

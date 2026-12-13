@@ -329,6 +329,9 @@ static bool SiPresenceHudMenuKeyImpl(int digit) {
 		case SiPresenceHudMenuAction::ToggleSmoker:
 			g_optSiPresenceSmoker = !g_optSiPresenceSmoker;
 			break;
+		case SiPresenceHudMenuAction::ToggleCommon:
+			g_optSiPresenceCommon = !g_optSiPresenceCommon;
+			break;
 		case SiPresenceHudMenuAction::AdjustScale:
 			g_siPresenceHudScale = MenuCycleStep(g_siPresenceHudScale,
 				kHudScaleMin, kHudScaleMax, kHudScaleStep);
@@ -342,13 +345,13 @@ static bool SiPresenceHudMenuKeyImpl(int digit) {
 		default:
 			return true;
 		}
-		if (!g_optSiPresenceTotal && !g_optSiPresenceSmoker) {
+		if (!g_optSiPresenceTotal && !g_optSiPresenceSmoker && !g_optSiPresenceCommon) {
 			SiPresenceHudResetSample();
 		}
 		ClampSiPresenceHud();
 		SaveSettings();
-		Log("menu: siPresence total=%d smoker=%d ox=%d oy=%d font=%d scale=%d",
-			g_optSiPresenceTotal ? 1 : 0, g_optSiPresenceSmoker ? 1 : 0,
+		Log("menu: siPresence total=%d smoker=%d common=%d ox=%d oy=%d font=%d scale=%d",
+			g_optSiPresenceTotal ? 1 : 0, g_optSiPresenceSmoker ? 1 : 0, g_optSiPresenceCommon ? 1 : 0,
 			g_siPresenceHudOffX, g_siPresenceHudOffY,
 			g_siPresenceHudFont, g_siPresenceHudScale);
 		EngClientCmd("play buttons/button14");

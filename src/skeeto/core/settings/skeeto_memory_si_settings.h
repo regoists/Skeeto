@@ -14,6 +14,7 @@ extern int g_memoryHudLayoutFont;
 
 extern bool g_optSiPresenceTotal;
 extern bool g_optSiPresenceSmoker;
+extern bool g_optSiPresenceCommon;
 extern bool g_siPresenceHudAbs;
 extern int g_siPresenceHudAlign;
 extern int g_siPresenceHudOffX;

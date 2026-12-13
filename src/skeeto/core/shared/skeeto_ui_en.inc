@@ -529,7 +529,7 @@ SKEETO_UI(Text_2d2b9054, L"    The client cannot change server bot behavior; thi
 // L"肾上腺素  使用 / 分享"
 SKEETO_UI(Text_2d71d977, L"Adrenaline  Used / Shared")
 // L"    两项均关闭时不采样、不绘制；开启后每 0.5 秒检查一次 32 个玩家槽位。"
-SKEETO_UI(Text_2d77327e, L"    No sampling or drawing when both are off; otherwise checks 32 player slots every 0.5 seconds.")
+SKEETO_UI(Text_2d77327e, L"    Listen hosts count live commons across the map; remote servers count synchronized commons.")
 // L"更新暂存不完整：启动前更新脚本或核心文件不可用。\n" 			L"Update staging is incomplete; Skeeto will retry."
 SKEETO_UI(Text_2da3309e, L"Update staging is incomplete: startup updater or core files unavailable.\nSkeeto will retry.")
 // L"精简"
@@ -4466,3 +4466,5 @@ SKEETO_UI(InteractionTexture2, L"Texture Style 2")
 SKEETO_UI(InteractionBarStyle, L"Progress Bar Style")
 
 SKEETO_UI(KillStreakHudStyleRow, L"[7] Display Style [%s]")
+SKEETO_UI(SiPresenceCommon, L"COMMON")
+SKEETO_UI(SiPresenceToggleCommon, L"[5] Show common infected count %s")
