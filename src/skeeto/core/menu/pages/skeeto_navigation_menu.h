@@ -10,6 +10,7 @@
 #include <Windows.h>
 
 #include "hud/world/skeeto_route_progress_hud_externs.h"
+#include "hud/world/skeeto_route_progress_hud.h"
 
 static const UiTextEntry kNavUiLabels[] = {
 	{UiId::NavLabel0, L"小地图显示"},
@@ -323,6 +324,10 @@ for (int i = 0; i < SinglePageMenuItemCount(kRouteProgressHudMenuItems); ++i) {
 	case RouteProgressHudMenuAction::Diagnostic:
 		wcsncpy_s(buf, _countof(buf), UiText(UiId::ProgressDiagnostic, L"[3] 输出进度诊断到控制台"), _TRUNCATE);
 		break;
+	case RouteProgressHudMenuAction::ToggleSound:
+		swprintf_s(buf, 192, UiText(UiId::ProgressSound, L"[5] 阶段提示音 %s"), onoff(g_routeProgressSound));
+		rowColor = col(g_routeProgressSound);
+		break;
 	case RouteProgressHudMenuAction::CycleMode:
 		swprintf_s(buf, 192, UiText(UiId::ProgressDisplayMode, L"[4] 显示模式 [%s]"),
 			g_routeProgressMode == 1 ? UiText(UiId::ProgressModeLive, L"实时常驻") : UiText(UiId::ProgressModeThreshold, L"阶段提示"));
@@ -337,7 +342,7 @@ for (int i = 0; i < SinglePageMenuItemCount(kRouteProgressHudMenuItems); ++i) {
 	y += lh;
 	if (kRouteProgressHudMenuItems[i].action == RouteProgressHudMenuAction::Toggle) {
 		y = SurfWrapDesign(y, cHint, UiText(UiId::ProgressMenuHint,
-			L"    25 / 50 / 75 / 90% 每轮各提示一次，显示 5 秒并播放原版提示音。按参考路线估算个人路程；中途开启从当时的位置起算，终章抵达目标区即算完成路程。"), MenuHintGap());
+			L"    25 / 50 / 75 / 90% 每轮各提示一次，阶段提示显示 5 秒。按参考路线估算个人路程，中途开启从当时的位置起算，终章抵达目标区即算完成路程。"), MenuHintGap());
 		line(y, cHint, UiText(UiId::ProgressMoveHint, L"    方向键调整位置，Shift 大步；当前显示 50% 演示提示。"));
 		y += lh;
 	}

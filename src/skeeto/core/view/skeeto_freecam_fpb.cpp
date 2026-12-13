@@ -541,6 +541,48 @@ static bool FpbForcedThirdPerson(const void* ent) {
 	return now > 0.f && remaining > 0.f && remaining <= 5.f;
 }
 
+static skeeto_fpb::viewcompat::Observation ObservePlayerView(const void* ent, std::optional<bool> shoulder,
+	float* offset, bool& haveOffset, skeeto_fpb::dynamic::Vec3& motion) {
+	skeeto_fpb::dynamic::CameraPose cam{};
+	float origin[3]{};
+	const bool haveCam = FpbSampleLiveCamera(cam);
+	const bool haveOrigin = g_offOrigin >= 0 && g_offOrigin <= 0x4000
+		&& EntReadBlock(ent, g_offOrigin, origin, sizeof(origin));
+	skeeto_fpb::viewcompat::Observation evidence{};
+	haveOffset = EntReadBlock(ent, g_offViewOffset, offset, 3*sizeof(float));
+	motion = {};
+	int flags = 0;
+	float velocity[3]{};
+	constexpr int kOnGround = 1;
+	if (haveOffset
+		&& EntReadBlock(ent, g_offAbsVelocity, velocity, sizeof(velocity))) {
+		const bool airborne = EntRead(ent, g_offFlags, &flags) && !(flags & kOnGround);
+		motion = { velocity[0], velocity[1], airborne ? velocity[2] : 0.f };
+	}
+	if (haveCam && haveOrigin) {
+		evidence = skeeto_fpb::viewcompat::Classify(cam, origin, shoulder);
+		if (haveOffset)
+			evidence.evidence = skeeto_fpb::viewcompat::ClassifyEye(
+				cam, origin, offset, motion);
+	}
+	// A shoulder toggle can outlive the actual camera after bot takeover.
+	if (shoulder && *shoulder && (!haveOffset || evidence.evidence != skeeto_fpb::viewcompat::Mode::First))
+		evidence.evidence = skeeto_fpb::viewcompat::Mode::Third;
+	return evidence;
+}
+
+bool SamplePlayingCamera(const void* ent, bool& third, bool& shoulder) {
+	if (!ent || g_freeCamFlying || FpbForcedThirdPerson(ent) || ScriptExtrasLocalOnLadder()) return false;
+	float offset[3]{};
+	bool haveOffset = false;
+	skeeto_fpb::dynamic::Vec3 motion{};
+	shoulder = FpbShoulderThirdPerson();
+	const auto view = ObservePlayerView(ent, shoulder, offset, haveOffset, motion);
+	if (!haveOffset || view.horizontal < 0.f || view.evidence == skeeto_fpb::viewcompat::Mode::Unknown) return false;
+	third = view.evidence == skeeto_fpb::viewcompat::Mode::Third;
+	return true;
+}
+
 void FpbPaintPump() {
 	if (GetCurrentThreadId() != g_paintTid) return;
 	if (!FpbWanted() || !FreeCamSceneReady()) {
@@ -598,6 +640,7 @@ void FpbPaintPump() {
 		return;
 	}
 	const bool shoulderOn = FpbShoulderThirdPerson();
+	const bool shoulderStarted = shoulderOn && g_fpbShoulderCached != 1;
 	g_fpbShoulderCached = shoulderOn ? 1 : 0;
 	const std::optional<bool> shoulder = shoulderOn;
 	const auto bodyMode = skeeto_fpb::freecamerabody::Choose(
@@ -611,29 +654,8 @@ void FpbPaintPump() {
 		return;
 	}
 	if (bodyMode == skeeto_fpb::freecamerabody::Mode::NormalView && g_fpb.thirdPersonCompat) {
-		skeeto_fpb::dynamic::CameraPose cam{};
-		float origin[3]{};
-		const bool haveCam = FpbSampleLiveCamera(cam);
-		const bool haveOrigin = g_offOrigin >= 0 && g_offOrigin <= 0x4000
-			&& EntReadBlock(ent, g_offOrigin, origin, sizeof(origin));
-		skeeto_fpb::viewcompat::Observation evidence{};
-		g_fpbHaveViewOffset = EntReadBlock(ent, g_offViewOffset, g_fpbViewOffset, sizeof(g_fpbViewOffset));
-		g_fpbMotionVelocity = {};
-		int flags = 0;
-		float velocity[3]{};
-		constexpr int kOnGround = 1;
-		if (g_fpbHaveViewOffset && !shoulderOn
-			&& EntReadBlock(ent, g_offAbsVelocity, velocity, sizeof(velocity))) {
-			const bool airborne = EntRead(ent, g_offFlags, &flags) && !(flags & kOnGround);
-			g_fpbMotionVelocity = { velocity[0], velocity[1], airborne ? velocity[2] : 0.f };
-		}
-		if (haveCam && haveOrigin) {
-			evidence = skeeto_fpb::viewcompat::Classify(cam, origin, shoulder);
-			if (g_fpbHaveViewOffset)
-				evidence.evidence = skeeto_fpb::viewcompat::ClassifyEye(
-					cam, origin, g_fpbViewOffset, g_fpbMotionVelocity);
-		}
-		if (shoulderOn) evidence.evidence = skeeto_fpb::viewcompat::Mode::Third;
+		const auto evidence = ObservePlayerView(ent, shoulder, g_fpbViewOffset, g_fpbHaveViewOffset, g_fpbMotionVelocity);
+		if (shoulderStarted) g_fpbViewLatch.Reset();
 		g_fpbViewHoriz = evidence.horizontal;
 		g_fpbViewEyeZ = evidence.eyeHeight;
 		g_fpbViewMode = g_fpbViewLatch.Update(evidence.evidence, GetTickCount64(), g_fpbCamEpoch);

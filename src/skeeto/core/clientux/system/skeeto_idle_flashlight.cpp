@@ -1,5 +1,7 @@
 #include "clientux/system/skeeto_idle_flashlight.h"
 #include "shared/skeeto_idle_externs.h"
+#include "bus/helpers/skeeto_engine_helpers.h"
+#include "view/skeeto_freecam_fpb.h"
 #include "settings/skeeto_settings_registry.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/skeeto_host.h"
@@ -34,12 +36,15 @@ bool g_idleFlashSent = false;   // the one legit toggle was already issued
 bool g_idleFlashCmdReady = false;
 bool g_idleFlashSawIdle = false; // observer/not-ours at least once after baseline
 bool g_idleFlashBrightHeld = false;
-bool g_idleFlashBrightSavedOk = false;
+static std::atomic<unsigned> g_flashSwap{0};
+static std::atomic_bool g_flashReset{false};
+static DWORD g_idleFlashMatchedAt = 0;
 float g_idleFlashBrightSaved = 0.f;
 DWORD g_idleFlashBrightAt = 0;
 int g_idleFlashLive = -1;
 DWORD g_idleFlashLiveAt = 0;
-DWORD g_idleFlashMuteUntil = 0;
+static std::atomic_bool g_idleFlashMuted{false};
+static DWORD g_idleFlashMuteUntil = 0;
 float g_idleViewAngles[3]{};
 bool g_idleViewHaveSnapshot = false;
 bool g_idleViewCapturePending = false;
@@ -71,9 +76,7 @@ unsigned char g_idleWepSends = 0;
 // or AFK timeout) often turns the flashlight on and leaves it on when you return.
 // Capture your own flashlight state at the moment the bot takes over, then undo
 // the bot's change once after takeover with ONE legit toggle (impulse 100).
-// No periodic sampling and no entity scans: the baseline is read in the swap event
-// (game thread, O(1)) and the only timed work is one bounded, self-terminating
-// check after takeover. The toggle runs on the Paint thread.
+// Event handlers publish edges. Paint samples the live baseline and owns all writes.
 //
 // There was also a local-server branch pinning server cvar sb_flashlight (-1/0/1).
 // Removed 2026-09-15: that ConVar is registered in server.dll but no code reads it
@@ -85,22 +88,32 @@ static constexpr int kEfDimLight = 4;                  // EF_DIMLIGHT on the loc
 static constexpr DWORD kIdleFlashSettleMs = 150;       // let the taken-back pawn settle
 static constexpr DWORD kIdleFlashRetryMs = 100;        // re-check period while armed
 static constexpr DWORD kIdleFlashWindowMs = 4000;      // remote latency needs a wider window
-static constexpr DWORD kIdleFlashLiveSampleMs = 200u;
+static constexpr DWORD kIdleFlashLiveSampleMs = 50u;
 
-static void IdleFlashMuteArm(DWORD ms) {
-	const DWORD now = GetTickCount();
-	const DWORD until = now + ms;
-	if (!g_idleFlashMuteUntil || (LONG)(until - g_idleFlashMuteUntil) > 0)
-		g_idleFlashMuteUntil = until;
+// EmitSound may run before the first Paint after an idle event. It must not
+// inspect the Paint-owned restore state or keep suppressing manual clicks.
+bool IdleFlashMuteActive() {
+	return g_idleFlashMuted.load(std::memory_order_acquire)
+		|| (g_flashSwap.load(std::memory_order_acquire) & 1);
 }
 
+static void IdleFlashlightBrightRestore(const char* why);
+
 // Anything to undo/clear? Keeps the disabled path down to a few compares.
-bool IdleFlashlightStateLive() {
+static bool IdleFlashlightStateLive() {
 	return g_idleFlashArmed || g_idleFlashWantOn >= 0 || g_idleFlashBrightHeld;
+}
+
+void IdleFlashlightRoundBoundary() {
+	g_flashSwap.store(0, std::memory_order_release);
+	g_flashReset.store(true, std::memory_order_release);
 }
 
 void IdleFlashlightResetState(const char* why) {
 	const bool had = IdleFlashlightStateLive();
+	g_idleFlashMuted.store(false, std::memory_order_release);
+	g_idleFlashMuteUntil = 0;
+	g_idleFlashMatchedAt = 0;
 	IdleFlashlightBrightRestore(why ? why : "reset");
 	g_idleFlashWantOn = -1;
 	g_idleFlashArmed = false;
@@ -130,56 +143,34 @@ static int IdleFlashlightReadOwn(bool requirePlaying) {
 	if (local < 1) return -1;
 	void* e = EntGet(local);
 	if (!EntReadable(e)) return -1;
-	if (requirePlaying && g_offObserverMode >= 0 && g_offObserverMode <= 0x4000) {
-		const int* po = (const int*)((const uint8_t*)e + g_offObserverMode);
-		if (PtrCommitted(po) && *po != 0) return -1;
+	if (requirePlaying) {
+		int obs = -1;
+		if (!EntRead(e, g_offObserverMode, &obs) || obs != 0 ||
+			g_dbgLocalTeam.load(std::memory_order_relaxed) != 2 ||
+			g_dbgLifeState.load(std::memory_order_relaxed) != 0) return -1;
 	}
 	// Ownership check before acting: a read-only offset probe above is harmless on
 	// a wrong entity, but toggling one would not be.
 	PlayerInfo pi{};
 	if (!EngPlayerInfo(local, &pi) || pi.userid != g_localUserId) return -1;
-	const int* pe = (const int*)((const uint8_t*)e + g_offEffects);
-	if (!PtrCommitted(pe)) return -1;
-	return (*pe & kEfDimLight) ? 1 : 0;
+	int effects;
+	return EntRead(e, g_offEffects, &effects) ? int((effects & kEfDimLight) != 0) : -1;
 }
 
-// Event side: record only. No cvar write, no ClientCmd, no engine command.
+// Coalesce replacement bursts between Paint calls. Keep the idle edge when a
+// remote server hands the bot back before a single frame has been drawn.
 void IdleFlashlightOnSwap(const char* evName, int playerUid, int botUid) {
-	if (!g_optClientIdleFlashlight || !SkeetoFeaturesOn()) return;
-	if (!evName || (playerUid <= 0 && botUid <= 0)) return;
-	if (g_localUserId <= 0)
-		RefreshLocalUserId();
-	if (g_localUserId <= 0 || (playerUid != g_localUserId && botUid != g_localUserId))
-		return;
-	const bool takeover = (evName[0] == 'b'); // bot_player_replace
-	if (!takeover) {
-		// Prefer the last playing-frame sample: on remote servers the swap event
-		// often lands after the bot has already changed EF_DIMLIGHT.
-		if (g_idleFlashLive >= 0)
-			g_idleFlashWantOn = g_idleFlashLive;
-		else
-			g_idleFlashWantOn = IdleFlashlightReadOwn(false);
-		g_idleFlashLive = -1;
-		g_idleFlashArmed = false;
-		g_idleFlashAt = 0;
-		g_idleFlashGiveUpAt = 0;
-		g_idleFlashSent = false;
-		g_idleFlashSawIdle = false;
-		if (g_idleFlashWantOn < 0)
-			Log("idle-flashlight: baseline unavailable (own pawn not readable)");
-		else
-			Log("idle-flashlight: baseline want=%d", g_idleFlashWantOn);
-		return;
-	}
-	// Takeover: act once, shortly after the pawn comes back under our control.
-	if (g_idleFlashWantOn < 0) return;
-	const DWORD now = GetTickCount();
+	if (!g_optClientIdleFlashlight || !SkeetoFeaturesOn() || !evName || g_localUserId <= 0
+		|| (playerUid != g_localUserId && botUid != g_localUserId)) return;
+	if (evName[0] == 'b') g_flashSwap.fetch_or(2, std::memory_order_release);
+	else g_flashSwap.store(1, std::memory_order_release);
+}
+
+static void IdleFlashlightArm(DWORD now) {
 	g_idleFlashArmed = true;
 	g_idleFlashAt = now + kIdleFlashSettleMs;
 	g_idleFlashGiveUpAt = now + kIdleFlashWindowMs;
-	g_idleFlashSent = false;
-	// Cover engine sync + our impulse 100 click for the whole restore window.
-	IdleFlashMuteArm(kIdleFlashWindowMs + 500u);
+	g_idleFlashMatchedAt = 0;
 }
 
 static void IdleFlashlightClearRestore(const char* why, int have) {
@@ -191,8 +182,9 @@ static void IdleFlashlightClearRestore(const char* why, int have) {
 	g_idleFlashGiveUpAt = 0;
 	g_idleFlashSent = false;
 	g_idleFlashSawIdle = false;
-	g_idleFlashLive = -1;
-	IdleFlashMuteArm(400u);
+	g_idleFlashLive = have;
+	g_idleFlashLiveAt = 0;
+	g_idleFlashMuteUntil = GetTickCount() + 400u;
 }
 
 void IdleViewRestoreReset(const char* /*why*/) {
@@ -282,118 +274,114 @@ static bool IdleViewRestorePlaying() {
 	if (local < 1) return false;
 	void* e = EntGet(local);
 	if (!EntReadable(e)) return false;
-	if (g_offObserverMode >= 0 && g_offObserverMode <= 0x4000) {
-		const int* o = (const int*)((const uint8_t*)e + g_offObserverMode);
-		if (PtrCommitted(o) && *o != 0) return false;
-	}
+	int obs;
+	if (!EntRead(e, g_offObserverMode, &obs) || obs != 0) return false;
 	PlayerInfo pi{};
 	return EngPlayerInfo(local, &pi) && g_localUserId > 0 && pi.userid == g_localUserId;
 }
 
-// Idle person restore for client 0x6afcccab.
-// CAM transitions take the static CInput at client+0x6E2F04 (shoulder path). That cell is a
-// link-time pointer to a .data object — not the CreateMove cell at +0x735E3C.
 // Paint owns the snapshot; events publish only a bounded transition request.
-static std::atomic_int g_idlePersonRequest{0}; // -1 reset, 1 idle, 2 takeover
-static bool g_idlePersonHaveLive = false, g_idlePersonFrozen = false;
-static bool g_idlePersonThird = false, g_idlePersonHaveSnapshot = false;
-static DWORD g_idlePersonSampleAt = 0, g_idlePersonRestoreAt = 0;
-static bool g_idlePersonArmed = false;
-static const uint8_t* g_idlePersonClient = nullptr;
-void IdlePersonRestoreReset() { g_idlePersonRequest.store(-1, std::memory_order_release); }
+static std::atomic_int g_idlePersonRequest{0}; // 1 idle, 2 takeover
+static std::atomic_bool g_idlePersonResetPending{false};
+void IdlePersonRestoreReset() { g_idlePersonResetPending.store(true, std::memory_order_release); }
 void IdlePersonRestoreOnSwap(const char* name, int player, int bot) {
 	if (!g_optClientIdlePersonRestore || !SkeetoFeaturesOn() || g_localUserId <= 0
 		|| (player != g_localUserId && bot != g_localUserId)) return;
 	g_idlePersonRequest.store(name[0] == 'b' ? 2 : 1, std::memory_order_release);
 }
-static void* IdlePersonInput() {
-	static bool resolved = false;
-	static bool unsupported = false;
-	static void** cell = nullptr;
-	if (unsupported) return nullptr;
-	if (!resolved) {
-		const auto base = (const uint8_t*)GetModuleHandleA("client.dll");
-		if (!base) return nullptr;
-		const auto dos = (const IMAGE_DOS_HEADER*)base;
-		if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew <= 0 || dos->e_lfanew > 4096) {
-			unsupported = true;
-			Log("idle-person: unsupported native camera; not restored");
-			return nullptr;
-		}
-		const auto nt = (const IMAGE_NT_HEADERS32*)(base + dos->e_lfanew);
-		// Native x86 CInput CAM getter/first/third on 4D01ED9F...: getter takes
-		// split-screen slot (-1), transitions take no args.
-		static const uint8_t getter[] = {0x55,0x8b,0xec,0x56,0x8b,0xf1,0xe8,0x45,0xe6,0x14,0x00};
-		static const uint8_t third[] = {0x55,0x8b,0xec,0x83,0xec,0x0c,0x56,0x6a,0xff};
-		static const uint8_t first[] = {0x6a,0xff,0xe8,0x39,0x36,0x00,0x00,0x33,0xc9};
-		if (nt->Signature == IMAGE_NT_SIGNATURE
-			&& nt->FileHeader.Machine == IMAGE_FILE_MACHINE_I386
-			&& nt->FileHeader.TimeDateStamp == 0x6afcccab && nt->OptionalHeader.SizeOfImage == 0x963000
-			&& !memcmp(base + 0x12e0c0, getter, sizeof(getter))
-			&& !memcmp(base + 0x12de30, third, sizeof(third))
-			&& !memcmp(base + 0x12dea0, first, sizeof(first))) {
-			cell = (void**)(base + 0x6e2f04);
-			g_idlePersonClient = base;
-			resolved = true;
-			Log("idle-person: camera ready");
-		} else {
-			unsupported = true;
-			Log("idle-person: unsupported native camera; not restored");
-			return nullptr;
-		}
-	}
-	void* input = nullptr;
-	return cell && skmem::Copy(&input, cell, sizeof(input)) ? input : nullptr;
-}
 void IdlePersonRestorePump() {
-	if (!g_optClientIdlePersonRestore || !SkeetoFeaturesOn()
-		|| !g_paintInGame.load(std::memory_order_relaxed)) {
-		g_idlePersonRequest.store(0, std::memory_order_release);
-		g_idlePersonHaveLive = g_idlePersonFrozen = g_idlePersonHaveSnapshot = g_idlePersonArmed = false;
-		return;
-	}
-	if (EngDrawingLoading()
-		|| g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)) return;
+	// Paint owns the last stable live sample. Never replace it with an observer,
+	// pin or stagger camera during a burst of replacement events.
+	struct State {
+		int live = -1, candidate = -1;
+		DWORD next = 0, deadline = 0, readyAt = 0, verifyAt = 0;
+		bool idle = false, armed = false, observed = false, issued = false;
+		bool lastShoulder = false;
+	};
+	static State s;
 	const int request = g_idlePersonRequest.exchange(0, std::memory_order_acq_rel);
-	if (request == -1) {
-		g_idlePersonHaveLive = g_idlePersonFrozen = g_idlePersonHaveSnapshot = g_idlePersonArmed = false;
+	// A new swap must not overwrite a round reset before Paint sees it.
+	if (g_idlePersonResetPending.exchange(false, std::memory_order_acq_rel)
+		|| !g_optClientIdlePersonRestore || !SkeetoFeaturesOn()
+		|| !g_paintInGame.load(std::memory_order_relaxed)) {
+		s = {};
 		return;
 	}
 	const DWORD now = GetTickCount();
 	if (request == 1) {
-		g_idlePersonFrozen = true;
-		g_idlePersonHaveSnapshot = g_idlePersonHaveLive;
-		g_idlePersonArmed = false;
-		Log("idle-person: idle snapshot third=%d", g_idlePersonThird ? 1 : 0);
-	} else if (request == 2) {
-		g_idlePersonFrozen = true;
-		if (!g_idlePersonHaveSnapshot) g_idlePersonHaveSnapshot = g_idlePersonHaveLive;
-		g_idlePersonArmed = g_idlePersonHaveSnapshot;
-		g_idlePersonRestoreAt = now + 50u;
-		Log("idle-person: takeover armed=%d third=%d",
-			g_idlePersonArmed ? 1 : 0, g_idlePersonThird ? 1 : 0);
+		s.idle = s.live >= 0;
+		s.armed = s.observed = s.issued = false;
+		s.candidate = -1;
 	}
-	if (g_idlePersonSampleAt && (LONG)(now - g_idlePersonSampleAt) < 0) return;
-	g_idlePersonSampleAt = now + 50u;
-	if (g_idlePersonFrozen && !g_idlePersonArmed) return;
-	void* input = IdlePersonInput();
-	if (!input || !g_idlePersonClient) return;
-	using GetCamera = bool(__thiscall*)(void*, int);
-	using SetCamera = void(__thiscall*)(void*);
-	const auto base = g_idlePersonClient;
-	const bool third = ((GetCamera)(base + 0x12e0c0))(input, -1);
-	if (g_idlePersonArmed) {
-		if ((LONG)(now - g_idlePersonRestoreAt) < 0) return;
-		if (third != g_idlePersonThird)
-			((SetCamera)(base + (g_idlePersonThird ? 0x12de30 : 0x12dea0)))(input);
-		g_idlePersonArmed = g_idlePersonFrozen = g_idlePersonHaveSnapshot = false;
-		Log("idle-person: restored third=%d", g_idlePersonThird ? 1 : 0);
+	if (request == 2 && !s.armed) {
+		s.idle = false;
+		s.armed = s.live >= 0;
+		s.candidate = -1;
+		s.readyAt = s.verifyAt = 0;
+		s.issued = false;
+		s.deadline = now + 3000;
+		Log("idle-person: takeover target=%d", s.live);
+	}
+	if (s.armed && (LONG)(now - s.deadline) >= 0) {
+		Log("idle-person: no confirmed return target=%d", s.live);
+		s = {};
+	}
+	if ((s.next && (LONG)(now - s.next) < 0) || EngDrawingLoading()
+		|| g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)) return;
+	s.next = now + 50;
+	const bool playing = g_dbgLocalTeam.load(std::memory_order_relaxed) == 2
+		&& g_dbgLifeState.load(std::memory_order_relaxed) == 0 && IdleViewRestorePlaying();
+	if (!playing) {
+		s.observed = s.idle;
+		s.readyAt = s.verifyAt = 0;
+		s.candidate = -1;
 		return;
 	}
-	if (!IdleViewRestorePlaying() || g_dbgLocalTeam.load(std::memory_order_relaxed) != 2
-		|| g_dbgLifeState.load(std::memory_order_relaxed) != 0) return;
-	g_idlePersonThird = third;
-	g_idlePersonHaveLive = true;
+	if (s.idle) {
+		if (!s.observed) return;
+		// The local pawn can return before its takeover event.
+		s.idle = false;
+		s.armed = true;
+		s.readyAt = s.verifyAt = 0;
+		s.deadline = now + 3000;
+	}
+	bool third = false, shoulder = false;
+	if (!SamplePlayingCamera(EntGet(EngLocal()), third, shoulder)) {
+		s.candidate = -1;
+		s.readyAt = s.verifyAt = 0;
+		return;
+	}
+	if (!s.armed) {
+		if (s.live < 0 || s.candidate == int(third)) s.live = int(third);
+		s.candidate = int(third);
+		return;
+	}
+	if (!s.readyAt) { s.readyAt = now + 100; return; }
+	if ((LONG)(now - s.readyAt) < 0) return;
+	if (s.issued && shoulder != s.lastShoulder && shoulder != bool(s.live)) {
+		// A subsequent manual mode change takes precedence.
+		s = {};
+		return;
+	}
+	if (s.issued) s.lastShoulder = shoulder;
+	if (third == bool(s.live)) {
+		if (!s.verifyAt) s.verifyAt = now + 200;
+		if ((LONG)(now - s.verifyAt) >= 0) {
+			Log("idle-person: confirmed third=%d shoulder=%d", int(third), int(shoulder));
+			s.armed = false;
+			s.issued = false;
+		}
+		return;
+	}
+	s.verifyAt = 0;
+	if (s.issued) return; // Never toggle twice on delayed commands or fight a forced view.
+	// Native shoulder is a toggle. Normalize the flag in the same command buffer
+	// when it is already set, so a stale flag cannot toggle us out of third person.
+	EngClientCmdUnrestricted(!s.live ? "firstperson" :
+		(shoulder ? "firstperson; thirdpersonshoulder" : "thirdpersonshoulder"));
+	s.lastShoulder = shoulder;
+	s.issued = true;
+	Log("idle-person: requested third=%d previous=%d shoulder=%d", s.live, int(third), int(shoulder));
 }
 
 static bool IdleViewLocalObserving() {
@@ -690,166 +678,128 @@ void IdleWepRestorePump() {
 	Log("idle-weapon: slot%d have=%d send=%d", g_idleWepWant, have, (int)g_idleWepSends);
 }
 
-// Brightness hold. When the player left the flashlight OFF we force r_flashlightbrightness
-// to 0 for the whole idle window AND through the takeover restore below, because the game
-// switches its own flashlight on the instant the player takes back control — releasing the
-// brightness any earlier makes that flashlight visible until the toggle lands.
-// Written through the console command, the same way the 强制 Cvar page writes this cvar;
-// the value is read back once per write and poked directly if the command did not take.
-// Paint/game thread only.
-void IdleFlashlightBrightWrite(float v) {
-	void* var = CvarFind("r_flashlightbrightness");
-	if (!var) return;
-	// The renderer applies this cvar from its command callback. Always use the
-	// same unlock/dispatch route as the proven ClientUx force-cvar module;
-	// merely poking ConVar storage changes the displayed value but not the light.
-	UnlockConCommand("r_flashlightbrightness",
-		kFCvarCheat | kFCvarDevOnly | kFCvarHidden, kFCvarClientCmdCanExecute);
+// Never follow a queued brightness command with a raw numeric poke. That can
+// make the cvar look correct before the renderer receives its change callback.
+static void ApplyFlashBrightness(void* var, float value) {
+	constexpr auto name = "r_flashlightbrightness";
+	if (!UnlockConCommand(name, kFCvarCheat | kFCvarDevOnly | kFCvarHidden, kFCvarClientCmdCanExecute)) return;
+	char number[48]{}, actual[kCvarNativeTextCapacity]{};
+	snprintf(number, sizeof(number), "%.9g", double(value));
+	if (CvarSetNativeClientText(var, number, actual, sizeof(actual)) == CvarTextResult::Applied) return;
 	char cmd[96]{};
-	snprintf(cmd, sizeof(cmd), "r_flashlightbrightness %.3f", (double)v);
+	snprintf(cmd, sizeof(cmd), "%s %s", name, number);
 	EngClientCmd(cmd);
-	CvarPokeFloatValue(var, v);
 }
 
-void IdleFlashlightBrightRestore(const char* why) {
+// While idle the effective brightness is zero, but user settings still update
+// the value that should be restored when the hold ends.
+bool IdleFlashlightDeferredBrightness(float& value) {
+	if (!g_idleFlashBrightHeld) return false;
+	value = g_idleFlashBrightSaved;
+	return true;
+}
+
+void IdleFlashlightBrightWrite(float v) {
+	if (g_idleFlashBrightHeld) {
+		g_idleFlashBrightSaved = v;
+		return;
+	}
+	if (auto* var = CvarFind("r_flashlightbrightness")) ApplyFlashBrightness(var, v);
+}
+
+static void IdleFlashlightBrightRestore(const char* why) {
 	if (!g_idleFlashBrightHeld) return;
 	g_idleFlashBrightHeld = false;
 	g_idleFlashBrightAt = 0;
-	if (g_idleFlashBrightSavedOk && g_run.load(std::memory_order_relaxed)) {
+	if (g_run.load(std::memory_order_relaxed)) {
 		IdleFlashlightBrightWrite(g_idleFlashBrightSaved);
-		Log("idle-flashlight: brightness given back %.2f [%s]",
-			(double)g_idleFlashBrightSaved, why ? why : "?");
+		Log("idle-flashlight: brightness released %.3f [%s]", double(g_idleFlashBrightSaved), why);
 	}
-	g_idleFlashBrightSavedOk = false;
 }
 
-static void IdleFlashlightBrightHold() {
+static void IdleFlashlightBrightHold(DWORD now) {
+	if (g_idleFlashBrightHeld && (LONG)(now - g_idleFlashBrightAt) < 0) return;
 	void* var = CvarFind("r_flashlightbrightness");
-	if (!var) return;
-	int n = 0;
-	float f = 0.f;
+	float current;
+	if (!var || !CvarReadPair(var, nullptr, &current) || !std::isfinite(current)) return;
 	if (!g_idleFlashBrightHeld) {
-		if (!CvarReadPair(var, &n, &f) || f != f) return;
-		g_idleFlashBrightSaved = f;
-		g_idleFlashBrightSavedOk = true;
+		g_idleFlashBrightSaved = current;
 		g_idleFlashBrightHeld = true;
-		IdleFlashlightBrightWrite(0.f);
-		if (CvarReadPair(var, &n, &f) && f != 0.f)
-			CvarPokeFloatValue(var, 0.f); // command refused: write the value directly
-		Log("idle-flashlight: brightness held at 0 (was %.2f)", (double)g_idleFlashBrightSaved);
-		return;
 	}
-	// Re-assert at 2 Hz only: the 强制 Cvar page can re-pin this same cvar while we idle.
-	const DWORD now = GetTickCount();
-	if (g_idleFlashBrightAt && (LONG)(now - g_idleFlashBrightAt) < 0) return;
-	g_idleFlashBrightAt = now + 500;
-	if (CvarReadPair(var, &n, &f) && f != 0.f) {
-		IdleFlashlightBrightWrite(0.f);
-		if (CvarReadPair(var, &n, &f) && f != 0.f)
-			CvarPokeFloatValue(var, 0.f);
-	}
+	g_idleFlashBrightAt = now + 50u;
+	if (current != 0.f) ApplyFlashBrightness(var, 0.f);
 }
 
-// Paint-thread pump. Module closed => a few bool/atomic reads and out.
 void IdleFlashlightPump() {
-	if (!g_optClientIdleFlashlight || !SkeetoFeaturesOn()) {
-		if (IdleFlashlightStateLive())
-			IdleFlashlightResetState("opt-off");
+	if (g_flashReset.exchange(false, std::memory_order_acq_rel))
+		IdleFlashlightResetState("round boundary");
+	if (!g_optClientIdleFlashlight || !SkeetoFeaturesOn() || !g_paintInGame.load(std::memory_order_relaxed)) {
+		if (IdleFlashlightStateLive() || g_idleFlashLive >= 0 || g_flashSwap.load() || g_idleFlashMuteUntil) {
+			g_flashSwap.store(0);
+			IdleFlashlightResetState("inactive");
+		}
 		return;
 	}
-	if (!g_paintInGame.load(std::memory_order_relaxed)) {
-		if (IdleFlashlightStateLive())
-			IdleFlashlightResetState("left-game");
-		g_idleFlashLive = -1;
-		return;
-	}
-	if (!g_idleFlashArmed) {
-		// Keep a playing-frame baseline so idle events on remote servers do not
-		// capture the bot's already-changed EF_DIMLIGHT.
-		if (g_idleFlashWantOn < 0) {
-			const DWORD now = GetTickCount();
-			if (!g_idleFlashLiveAt || (LONG)(now - g_idleFlashLiveAt) >= 0) {
-				g_idleFlashLiveAt = now + kIdleFlashLiveSampleMs;
-				const int live = IdleFlashlightReadOwn(true);
-				if (live >= 0)
-					g_idleFlashLive = live;
-			}
-			if (!g_idleFlashBrightHeld)
-				return;
-		}
-		// Hold as soon as baseline says off — do not wait for observer mode.
-		// Remote servers often stay "playing" until takeover; delaying the hold
-		// until !playing is what lets the takeover flash show at full brightness.
-		if (g_idleFlashWantOn == 0)
-			IdleFlashlightBrightHold();
-
-		const int on = IdleFlashlightReadOwn(true);
-		const bool playing = on >= 0;
-		if (!playing) {
-			g_idleFlashSawIdle = true;
-			return;
-		}
-		// Playing again. wantOn==0 must keep brightness at 0 until the off
-		// toggle lands — restoring here is the remote-server "flash then off".
-		if (g_idleFlashBrightHeld && g_idleFlashWantOn != 0)
-			IdleFlashlightBrightRestore("playing");
-		if (g_idleFlashWantOn >= 0 && g_idleFlashSawIdle) {
-			const DWORD now = GetTickCount();
-			g_idleFlashArmed = true;
-			g_idleFlashAt = now + kIdleFlashSettleMs;
-			g_idleFlashGiveUpAt = now + kIdleFlashWindowMs;
-			g_idleFlashSent = false;
-			IdleFlashMuteArm(kIdleFlashWindowMs + 500u);
-		}
-		if (!g_idleFlashArmed)
-			return;
-	}
-	// The game switches its own flashlight on at the moment of takeover, so the brightness
-	// is NOT given back here: it has to stay at 0 until the state restore below has landed,
-	// otherwise the player sees the flashlight blink on and then off again. Every exit path
-	// (IdleFlashlightClearRestore / ResetState) hands it back.
-	if (g_idleFlashWantOn == 0)
-		IdleFlashlightBrightHold();
 	const DWORD now = GetTickCount();
-	if ((LONG)(now - g_idleFlashAt) < 0) return;
-	const int on = IdleFlashlightReadOwn(true);
-	if (on < 0) {
-		g_idleFlashAt = now + kIdleFlashRetryMs;
-		if ((LONG)(now - g_idleFlashGiveUpAt) >= 0)
-			IdleFlashlightClearRestore("gave up (pawn not ours)", on);
-		return;
+	if (g_idleFlashMuteUntil && (LONG)(now - g_idleFlashMuteUntil) >= 0) {
+		g_idleFlashMuted.store(false, std::memory_order_release);
+		g_idleFlashMuteUntil = 0;
 	}
-	if (on == g_idleFlashWantOn) {
-		if (g_idleFlashSent)
-			IdleFlashlightClearRestore("restored", on);
-		else {
-			IdleFlashlightBrightRestore("state already matched");
-			g_idleFlashWantOn = -1;
-			g_idleFlashArmed = false;
-			g_idleFlashAt = 0;
-			g_idleFlashSent = false;
-			g_idleFlashSawIdle = false;
+	const unsigned swap = g_flashSwap.exchange(0, std::memory_order_acq_rel);
+	if (swap & 1) {
+		// Keep the first baseline through duplicate events and a rapid re-idle.
+		if (g_idleFlashWantOn < 0) {
+			g_idleFlashWantOn = g_idleFlashLive >= 0 ? g_idleFlashLive : IdleFlashlightReadOwn(false);
 			g_idleFlashLive = -1;
-			IdleFlashMuteArm(400u);
+			Log("idle-flashlight: baseline want=%d", g_idleFlashWantOn);
+		}
+		g_idleFlashMuted.store(g_idleFlashWantOn >= 0, std::memory_order_release);
+		g_idleFlashMuteUntil = 0;
+		g_idleFlashArmed = g_idleFlashSawIdle = g_idleFlashSent = false;
+		g_idleFlashAt = 0;
+	}
+	if (g_idleFlashWantOn < 0) {
+		if (!g_idleFlashLiveAt || (LONG)(now - g_idleFlashLiveAt) >= 0) {
+			g_idleFlashLiveAt = now + kIdleFlashLiveSampleMs;
+			const int live = IdleFlashlightReadOwn(true);
+			if (live >= 0) g_idleFlashLive = live;
 		}
 		return;
 	}
-	if (g_idleFlashSent) {
-		// One toggle already out. On remote servers EF_DIMLIGHT often lags the
-		// impulse by more than one retry — keep waiting inside the window.
-		// Never send a second toggle: a stale read would double-flip.
-		g_idleFlashAt = now + kIdleFlashRetryMs;
-		if ((LONG)(now - g_idleFlashGiveUpAt) >= 0)
-			IdleFlashlightClearRestore("not converged, left as is", on);
+	if ((swap & 2) && !g_idleFlashArmed) IdleFlashlightArm(now);
+	if (g_idleFlashWantOn == 0) IdleFlashlightBrightHold(now);
+	if (g_idleFlashAt && (LONG)(now - g_idleFlashAt) < 0) return;
+	g_idleFlashAt = now + kIdleFlashRetryMs;
+	const int on = IdleFlashlightReadOwn(true);
+	if (!g_idleFlashArmed) {
+		if (on < 0) g_idleFlashSawIdle = true;
+		else if (g_idleFlashSawIdle) IdleFlashlightArm(now);
 		return;
 	}
+	if ((LONG)(now - g_idleFlashGiveUpAt) >= 0) {
+		IdleFlashlightClearRestore(on < 0 ? "no owner" : "timeout", on);
+		return;
+	}
+	if (on < 0 || on != g_idleFlashWantOn) g_idleFlashMatchedAt = 0;
+	if (on < 0) return;
+	if (on == g_idleFlashWantOn) {
+		// A remote client can see the old OFF bit before the bot's ON bit arrives.
+		// Require consecutive matching samples, including after the one impulse.
+		if (on == 0) {
+			if (!g_idleFlashMatchedAt) g_idleFlashMatchedAt = now;
+			const DWORD stableMs = g_idleFlashSent ? 100u : 400u;
+			if (now - g_idleFlashMatchedAt < stableMs) return;
+		}
+		IdleFlashlightClearRestore("confirmed", on);
+		return;
+	}
+	if (g_idleFlashSent) return;
 	if (!g_idleFlashCmdReady) {
 		g_idleFlashCmdReady = true;
 		UnlockConCommand("impulse", 0, kFCvarClientCmdCanExecute);
 	}
 	g_idleFlashSent = true;
 	g_idleFlashAt = now + kIdleFlashRetryMs;
-	IdleFlashMuteArm(800u);
 	EngClientCmd("impulse 100");
 	Log("idle-flashlight: one toggle want=%d have=%d", g_idleFlashWantOn, on);
 }

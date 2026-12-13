@@ -34,7 +34,8 @@ struct TpsAimLastCommand {
     float eye[3]{},point[3]{};
 };
 static TpsAimLastCommand g_tpsAimLast;
-static struct { float camera[3]{}; } g_tpsAimPose;
+// Same sight line as the synthetic target, with the camera behind the eye.
+static struct { float camera[3]{-40,8,-2}; bool valid=true; } g_tpsAimPose;
 static TpsAimAacState g_tpsAimAac;
 static unsigned g_tpsAimAacLimited=0,g_tpsAimAacBlocked=0;
 static unsigned g_tpsAimCommands=0,g_tpsAimApplied=0;
@@ -55,7 +56,7 @@ static void TpsAimClear() {
         if (!g_tpsAimAac.interrupted) g_tpsAimAac.Suspend(GetTickCount());
     } else g_tpsAimAac=TpsAimAacState{};
 }
-static bool TpsAimNativeThirdPerson() { return third; }
+static bool ShoulderRequested() { return third; }
 static void* TpsAimLocalPawn(float* eye) { eye[0]=eye[1]=eye[2]=0;return pawn?(void*)5678:nullptr; }
 static bool TpsAimCenterPoint(void*,const float*,float* point,bool* obstructed=nullptr) { ++traceCalls;if(obstructed)*obstructed=obstruction;std::memcpy(point,target,sizeof(target));return ray; }
 static void EngSetViewAngles(const float* a) { ++viewCalls;std::memcpy(lastView,a,sizeof(lastView)); }
@@ -257,6 +258,21 @@ int main() {
     obstruction=false;std::memcpy(storage,before,sizeof(storage));live->number=91;
     assert(!Hooked_TpsAimCreateMove(g_tpsAimMode,nullptr,0.03f,live));
     assert(g_tpsAimState==TpsAimState::Active); // Removing cover recovers on the next usable command.
+    // A stale shoulder preference must not survive an actual return to eye level.
+    const unsigned priorTraces=traceCalls, priorViews=viewCalls;
+    g_tpsAimPose.camera[1]=g_tpsAimPose.camera[2]=0;
+    for (float dx : {0.f, 12.f, 24.f, 36.f, std::numeric_limits<float>::quiet_NaN()}) {
+        g_tpsAimPose.camera[0]=dx;
+        std::memcpy(storage,before,sizeof(storage));
+        assert(third && Hooked_TpsAimCreateMove(g_tpsAimMode,nullptr,0.03f,live));
+        assert(!g_tpsAimLast.valid && !std::memcmp(storage,before,sizeof(storage)));
+    }
+    g_tpsAimPose.camera[0]=-40;g_tpsAimPose.valid=false;
+    assert(Hooked_TpsAimCreateMove(g_tpsAimMode,nullptr,0.03f,live));
+    assert(traceCalls==priorTraces && viewCalls==priorViews && !std::memcmp(storage,before,sizeof(storage)));
+    g_tpsAimPose.valid=true;
+    assert(!Hooked_TpsAimCreateMove(g_tpsAimMode,nullptr,0.03f,live));
+    assert(g_tpsAimState==TpsAimState::Active && traceCalls==priorTraces+1);
     assert(CrosshairAllOff()); // global visibility hides the reticle only
     g_xhairSettings.hideAll=false;assert(!CrosshairAllOff()); // TPS alone owns the reticle
     g_optClientTpsAim=false;assert(CrosshairAllOff());g_optClientTpsAim=true;
@@ -292,7 +308,7 @@ def run():
     aac_commit = proxy.split("// TPS_AIM_AAC_COMMIT_BEGIN", 1)[1].split("// TPS_AIM_AAC_COMMIT_END", 1)[0]
     hook = proxy.split("// TPS_AIM_HOOK_BEGIN", 1)[1].split("// TPS_AIM_HOOK_END", 1)[0]
     primary_mode = proxy[proxy.index("bool TpsAimIsPrimaryMode(void* self) {"):
-                         proxy.index("static bool TpsAimNativeThirdPerson() {")]
+                         proxy.index("static bool ShoulderRequested() {")]
     scene_gate = proxy.split("static bool TpsAimSceneReady() {", 1)[1].split("static bool TpsAimCenterPoint", 1)[0]
     scene_gate = "static bool TpsAimSceneReady() {" + scene_gate
     bus = locate("skeeto_surf_helpers.cpp").read_text(encoding="utf-8-sig")
@@ -303,6 +319,8 @@ def run():
     all_off = re.search(r'if \((g_xhairSettings\.hideAll \|\| \([^\n]+\))\) \{', xhair_tick).group(1)
     source = "#include <cmath>\n#include <cstring>\n#include <cassert>\n#include <cstdio>\n#include <cstdint>\n#include <cstddef>\n#include <limits>\n#include <initializer_list>\n#include <atomic>\n"
     source += f'#include "{locate("skeeto_xhair_style.h").as_posix()}"\n'
+    view = locate("skeeto_fpb_viewcompat.h").read_text(encoding="utf-8-sig")
+    source += "namespace skeeto_fpb::viewcompat {\n" + view[view.index("inline constexpr float kEyeTolerance"):view.index("inline bool CanDecorateCamera")] + "}\n"
     paint = surface[surface.index("void XhairSurfacePaint("):]
     source += aac_header + geometry + HOOK_BOUNDARIES + primary_mode + scene_gate + aac_commit + hook + DRAW_BOUNDARIES + paint + draw
     texture_selection = surface.split("\tint textureSlot = 0;",1)[1].split("\tSurfSetTextureRGBA(g_hudXhairId",1)[0]

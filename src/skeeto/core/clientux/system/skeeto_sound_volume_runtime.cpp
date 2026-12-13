@@ -424,15 +424,6 @@ static float ScaleClassifiedSoundVolume(const char* sample, float volume) {
 	return out;
 }
 
-// Same IEngineSound EmitSound chain as gunfire volume. Idle-flashlight mute
-// scales that click to 0 on this path; gunfire keeps its own sample filter.
-static bool IdleFlashMuteActive() {
-	if (g_idleFlashMuteUntil && (LONG)(GetTickCount() - g_idleFlashMuteUntil) < 0)
-		return true;
-	// Engine can play the click while applying possession, before bot_player_replace.
-	return g_optClientIdleFlashlight && IdleFlashlightStateLive();
-}
-
 static bool IsFlashlightSample(const char* sample) {
 	// update/ overrides Off to items/flashlight2.wav; base pak used flashlight1.wav.
 	// Script names are Player.FlashlightOn/Off. One substring covers all of them.

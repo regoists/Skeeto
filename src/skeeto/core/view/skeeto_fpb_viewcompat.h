@@ -49,6 +49,7 @@ inline Observation Classify(const dynamic::CameraPose& camera,
 // to the corresponding player eye instead of guessing from standing eye height.
 inline constexpr float kEyeTolerance = 12.f;
 inline constexpr float kMotionSampleMaxUnits = 24.f;
+inline constexpr float kMotionReach = kEyeTolerance + kMotionSampleMaxUnits;
 
 inline bool CanDecorateCamera(const dynamic::CameraPose& camera,
 	const float* modelOrigin, const float* viewOffset, dynamic::Vec3 velocity = {}) {
@@ -85,7 +86,6 @@ inline Mode ClassifyEye(const dynamic::CameraPose& camera,
 	// The body and camera can be sampled on opposite sides of a prediction
 	// update. A nearby sample that fails the strict match is ambiguous even
 	// if the sampled velocity hasn't caught up with takeoff yet.
-	constexpr float kMotionReach = kEyeTolerance + kMotionSampleMaxUnits;
 	if (dynamic::Dot(delta, delta) <= kMotionReach * kMotionReach) return Mode::Unknown;
 	return Mode::Third;
 }

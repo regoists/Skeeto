@@ -130,7 +130,7 @@ class DiscoveryCoverage(unittest.TestCase):
             with self.subTest(table=table):
                 rows = generator.array_rows(source, table)
                 hidden = sum(any(
-                    re.search(r"::(?:OpenSearch|PrintStatus)$", field)
+                    re.search(r"::(?:OpenSearch|PrintStatus|Diagnostic)$", field)
                     or (field.startswith("UiId::") and generator.is_diagnostic_label(field[6:]))
                     for field in row
                 ) for row in rows)

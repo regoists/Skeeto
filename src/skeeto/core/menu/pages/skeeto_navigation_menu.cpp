@@ -112,6 +112,9 @@ bool RouteProgressHudMenuKey(int digit) {
 		ConEcho(diagnostic);
 		break;
 	}
+	case RouteProgressHudMenuAction::ToggleSound:
+		g_routeProgressSound = !g_routeProgressSound;
+		break;
 	case RouteProgressHudMenuAction::CycleMode:
 		g_routeProgressMode = g_routeProgressMode == 1 ? 0 : 1;
 		break;

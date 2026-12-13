@@ -197,7 +197,7 @@ CATALOG_EXCLUDE = frozenset({
     "kUpgradeAmmoHudMenuItems", "kBwSelfHudMenuItems", "kMateAlertMenuItems",
     "kWitchStartleHudMenuItems", "kLaserRoundNoticeMenuItems",
     "kTankSpawnNoticeMenuItems", "kTankRockNoticeMenuItems",
-    "kRouteProgressHudMenuItems", "kDirectorPhaseHudMenuItems",
+    "kDirectorPhaseHudMenuItems",
     "kKillStreakHudMenuItems", "kSiPresenceHudMenuItems",
     "kTankTargetHudMenuItems", "kDamageSourceHudMenuItems",
     "kFriendlyFireHudMenuItems", "kSiAggroHudMenuItems",

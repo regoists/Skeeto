@@ -3202,7 +3202,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		}
 		// The native Survival.team_record alias maps to this shipped UI wave.
 		// Consume once after the shared progress sample on the game/Paint thread.
-		if (skeeto_nav::TakeProgressSound()
+		if (skeeto_nav::TakeProgressSound() && g_routeProgressSound
 			&& !EngEmitLocalSfxBus("UI/Survival_TeamRec.wav", 1.f, SfxEmitBus::ClientUx))
 			Log("campaign completion: local notification sound unavailable");
 	}

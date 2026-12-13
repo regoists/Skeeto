@@ -30,14 +30,17 @@ def main():
     preview = ROOT/'packages/Skeeto-dev'
     package.validate_package_paths(preview)
     # Sponsor material is distributed with the package, not installed by its engine.
+    page = Path('Skeeto/Support Skeeto - 赞助 Skeeto.html')
     sponsor_files = {
-        'Support Skeeto - 赞助 Skeeto.html',
+        page.as_posix(),
         'Skeeto/Sponsor/wechat.png',
         'Skeeto/Sponsor/alipay.png',
     }
     assert sponsor_files.isdisjoint(engine_paths), 'Sponsor files must not become game files'
-    sponsor_page = (preview/'Support Skeeto - 赞助 Skeeto.html').read_text(encoding='utf-8')
-    assert set(re.findall(r'<img src="([^"]+)"', sponsor_page)) == {p for p in sponsor_files if p.endswith('.png')}
+    sponsor_page = (preview/page).read_text(encoding='utf-8')
+    images = {(page.parent/src).as_posix() for src in re.findall(r'<img src="([^"]+)"', sponsor_page)}
+    assert images == {p for p in sponsor_files if p.endswith('.png')}
+    assert all((preview/p).is_file() for p in images)
     manifest = json.loads((preview/package.MANIFEST).read_text(encoding='utf-8-sig'))
     by_path = {entry['relative'].replace('\\', '/'): entry for entry in manifest['files']}
     for relative in EXPECTED_SDK | {GUIDE}:

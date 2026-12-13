@@ -32,6 +32,8 @@ def main():
     shutil.copyfile(ROOT / "src/skeeto/obj/msbuild/setup" / SETUP_EXE, OUT / SETUP_EXE)
     remove_retired_plugin_tree(OUT)
     (OUT / RETIRED_SETUP_BAT).unlink(missing_ok=True)
+    # Only the generated staging directory can retain the previous layout.
+    (OUT / "Support Skeeto - 赞助 Skeeto.html").unlink(missing_ok=True)
     for name in DOCUMENTS:
         # Edited preview originals are authoritative; ordinary builds never
         # regenerate the user's guide, command reference or release history.

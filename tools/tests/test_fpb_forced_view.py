@@ -147,6 +147,11 @@ int main(){
     memcpy(pawn+g_offViewOffset,eyeOffset,sizeof(eyeOffset));
     shoulder=true;
     CheckNative();
+    viewTick+=110;
+    CheckBody(); // A stale shoulder flag cannot hide a confirmed first-person view.
+    cameraEye={-45.f,0.f,64.f};
+    CheckNative();
+    cameraEye={0.f,0.f,64.f};
     shoulder=false;
     FpbPaintPump();
     assert(!g_fpbDecorate && !g_fpbGateOpen); // Existing first-person re-entry confirmation.
@@ -234,6 +239,7 @@ if __name__ == "__main__":
     functions = ""
     if re.search(r"^static bool FpbForcedThirdPerson\(", impl, re.M):
         functions += block(impl, r"^static bool FpbForcedThirdPerson\(") + "\n"
+    functions += block(impl, r"^static skeeto_fpb::viewcompat::Observation ObservePlayerView\(") + "\n"
     functions += block(impl, r"^void FpbPaintPump\(") + "\n"
     functions += block(impl, r"^static void __fastcall Hooked_FpbStudio\([^;]*\) \{") + "\n"
     with tempfile.TemporaryDirectory(prefix="skeeto-fpb-forced-view-") as temp:

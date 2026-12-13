@@ -63,7 +63,10 @@ void RouteProgressHudPaint() {
 }
 
 
+bool g_routeProgressSound = true;
+
 void RouteProgressSettingsResetDefaults() {
+	g_routeProgressSound = true;
 	g_optRouteProgressHud = false;
 	g_routeProgressMode = 0;
 	g_routeProgressAbs = false;
@@ -76,11 +79,14 @@ static void RouteProgressSettingsSave(FILE* f) {
 	fprintf(f, "route_progress_hud=%d\nroute_progress_abs=%d\nroute_progress_x=%d\nroute_progress_y=%d\n",
 		g_optRouteProgressHud ? 1 : 0, g_routeProgressAbs ? 1 : 0, g_routeProgressX, g_routeProgressY);
 	fprintf(f, "route_progress_mode=%d\n", g_routeProgressMode);
+	fprintf(f, "route_progress_sound=%d\n", g_routeProgressSound ? 1 : 0);
 }
 static void RouteProgressSettingsLoad(const char* key, const char* value) {
 	if (!key || !value) return;
 	int v = 0;
-	if (!_stricmp(key, "route_progress_hud") && sscanf(value, "%d", &v) == 1)
+	if (!_stricmp(key, "route_progress_sound") && sscanf(value, "%d", &v) == 1)
+		g_routeProgressSound = v != 0;
+	else if (!_stricmp(key, "route_progress_hud") && sscanf(value, "%d", &v) == 1)
 		g_optRouteProgressHud = v != 0;
 	else if (!_stricmp(key, "route_progress_mode") && sscanf(value, "%d", &v) == 1)
 		g_routeProgressMode = v == 1 ? 1 : 0;

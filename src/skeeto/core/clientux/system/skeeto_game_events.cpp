@@ -654,7 +654,7 @@ void GameEventsHandle(void* ev) {
 		DirectorPhaseHudReset();
 		HazHudClearZones();
 		BossDmgBoardOnRoundStart(); // Paint re-baselines checkpoint totals after entities settle
-		IdleFlashlightResetState("round_start");
+		IdleFlashlightRoundBoundary();
 		IdleViewRestoreReset("round_start");
 		IdlePersonRestoreReset();
 		skeeto_nav::ProgressRoundBoundary(false);
@@ -679,7 +679,7 @@ void GameEventsHandle(void* ev) {
 		FinaleRescueHudClear();
 		DirectorPhaseHudReset();
 		HazHudClearZones();
-		IdleFlashlightResetState("round_end");
+		IdleFlashlightRoundBoundary();
 		IdleViewRestoreReset("round_end");
 		IdlePersonRestoreReset();
 		skeeto_nav::ProgressRoundBoundary(true);
@@ -705,7 +705,7 @@ void GameEventsHandle(void* ev) {
 		FinaleRescueHudClear();
 		DirectorPhaseHudReset();
 		HazHudClearZones();
-		IdleFlashlightResetState("map_transition");
+		IdleFlashlightRoundBoundary();
 		IdleViewRestoreReset("map_transition");
 		IdlePersonRestoreReset();
 		skeeto_nav::ProgressRoundBoundary(true);
@@ -731,7 +731,7 @@ void GameEventsHandle(void* ev) {
 		FinaleRescueHudClear();
 		DirectorPhaseHudReset();
 		HazHudClearZones();
-		IdleFlashlightResetState("mission_lost");
+		IdleFlashlightRoundBoundary();
 		IdleViewRestoreReset("mission_lost");
 		IdlePersonRestoreReset();
 		skeeto_nav::ProgressRoundBoundary(true);
@@ -798,6 +798,7 @@ void GameEventsHandle(void* ev) {
 	else if (!strcmp(n, "bot_player_replace") || !strcmp(n, "player_bot_replace")) {
 		const int playerUid = EvInt(ev, "player");
 		const int botUid = EvInt(ev, "bot");
+		TpsAimOnPlayerLifecycle(playerUid);
 		GameEventsLocalPlayOnCharBotSwap(ev, n[0] == 'b');
 		IdleSwapHudOnSwapEvent(n, playerUid, botUid);
 		IdleFlashlightOnSwap(n, playerUid, botUid);

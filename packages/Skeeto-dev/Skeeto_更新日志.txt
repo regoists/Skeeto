@@ -4,6 +4,25 @@
 欢迎提交 Issue 和 PR，和社区一起维护与开发 Skeeto。
 Issues and pull requests are welcome. Join the community in maintaining and developing Skeeto.
 
+## 未发布 / Unreleased
+	Skeeto核心：
+新增：
+- 「战役完成度显示」新增独立的阶段提示音开关，默认开启。关闭后保留画面提示。
+修改：
+- 赞助页面移至压缩包内的 Skeeto 文件夹。
+修复：
+- 修复闲置接管后偶尔丢失第三人称的问题。根据实际镜头位置判断人称，避免回到第一人称后 FPB 仍隐藏身体或第三人称弹道修正继续生效。
+- 改善远程服闲置接管时手电突然闪亮的问题。闲置前关闭手电时，等关灯状态稳定后再恢复亮度。
+
+	Skeeto Core:
+Added:
+- Campaign Completion Display now lets you mute milestone sounds while keeping visual notices. Sound is on by default.
+Changed:
+- The support page now lives in the Skeeto folder inside the archive.
+Fixed:
+- Improved third-person restoration after idle takeover. The actual camera position now helps prevent FPB from hiding the body or third-person correction from remaining active in first person.
+- Reduced flashlight flashes on remote servers by waiting for a stable off state before restoring brightness when the light was off before going idle.
+
 ## 2.2.28（2026-12-12）
 	Skeeto核心：
 新增：

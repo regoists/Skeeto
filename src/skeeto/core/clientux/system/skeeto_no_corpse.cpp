@@ -1,4 +1,5 @@
 #include "clientux/system/skeeto_no_corpse.h"
+#include "clientux/system/skeeto_idle_flashlight.h"
 #include "clientux/system/skeeto_no_corpse_externs.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "shared/skeeto_fcvar_bits.h"
@@ -422,31 +423,20 @@ void ClientUxApplyForceCvars(bool force) {
 		}
 		ClientUxForceWriteFloat(name, target);
 	};
-	auto floatCommandPin = [&](const char* name, bool on, bool& have, float& saved, float target) {
-		// Renderer cvars (r_flashlightbrightness): the live light only updates via
-		// the command callback. Do NOT route through CvarWriteValue — cheat-numeric
-		// poke-only leaves the number changed but the beam at full brightness.
-		auto writeCommand = [&](float value) {
-			UnlockConCommand(name, kFCvarCheat | kFCvarDevOnly | kFCvarHidden,
-				kFCvarClientCmdCanExecute);
-			char cmd[96]{};
-			snprintf(cmd, sizeof(cmd), "%s %.3f", name, (double)value);
-			EngClientCmd(cmd);
-		};
-		void* var = CvarFind(name);
+	auto brightnessPin = [&](bool on, bool& have, float& saved, float target) {
 		if (!on) {
-			if (have && var) writeCommand(saved);
-			if (have && var) have = false;
+			if (have) IdleFlashlightBrightWrite(saved);
+			have = false;
 			return;
 		}
-		if (!var) return;
 		if (!have) {
-			int n = 0; float f = 0.f;
-			if (!CvarReadPair(var, &n, &f)) return;
-			saved = f;
+			if (!IdleFlashlightDeferredBrightness(saved)) {
+				void* var = CvarFind("r_flashlightbrightness");
+				if (!var || !CvarReadPair(var, nullptr, &saved)) return;
+			}
 			have = true;
 		}
-		writeCommand(target);
+		IdleFlashlightBrightWrite(target);
 	};
 	auto relativeFloatPin = [&](const char* name, bool on, bool& have, float& saved, int pct) {
 		void* var = CvarFind(name);
@@ -521,7 +511,7 @@ void ClientUxApplyForceCvars(bool force) {
 		g_forceCvarSnap.flashlightFar, g_forceCvarSnap.flashlightFarValue, 750.f);
 	floatPin("r_flashlightfov", flashlight,
 		g_forceCvarSnap.flashlightFov, g_forceCvarSnap.flashlightFovValue, 120.f);
-	floatCommandPin("r_flashlightbrightness", flashlight,
+	brightnessPin(flashlight,
 		g_forceCvarSnap.flashlightBrightness, g_forceCvarSnap.flashlightBrightnessValue,
 		(float)g_clientFlashlightBrightnessQ * 0.25f);
 	intPin("r_flashlightmuzzleflash", flashlight,

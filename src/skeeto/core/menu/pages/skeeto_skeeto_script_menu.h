@@ -185,7 +185,7 @@ if (g_menuSub == 1) {
 	MenuRenumberItem(buf, _countof(buf), 6);
 	line(y, cText, buf); y += lh;
 	y = SurfWrapDesign(y, cHint, UiText(UiId::ProgressMenuDesc,
-		L"    按参考路线估算个人路程；25 / 50 / 75 / 90% 各提示一次，显示 5 秒并播放原版提示音。"), MenuHintGap());
+		L"    按参考路线估算个人路程，25 / 50 / 75 / 90% 各提示一次，显示 5 秒。可单独关闭提示音。"), MenuHintGap());
 	wcsncpy_s(buf, _countof(buf), SkeetoScriptMenuLabel(1, 7), _TRUNCATE);
 	MenuRenumberItem(buf, _countof(buf), 7);
 	line(y, cText, buf); y += lh;

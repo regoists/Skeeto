@@ -2618,6 +2618,7 @@
     ProgressMenuTitle,
     ProgressMenuToggle,
     ProgressMenuHint,
+    ProgressSound,
     ProgressMoveHint,
     ProgressResetPosition,
     ProgressDiagnostic,

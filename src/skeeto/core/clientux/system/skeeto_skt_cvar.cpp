@@ -205,6 +205,13 @@ static bool SktCvarParseLegacyNumber(const char* value, float& number) {
 	return end != value && !*end && _finite(number);
 }
 
+static bool SktCvarBaseline(void* var, const char* name, CvarValueSnapshot& original) {
+	if (!CvarReadValueSnapshot(var, original)) return false;
+	// This renderer setting is queried and restored through its numeric value.
+	if (!_stricmp(name, "r_flashlightbrightness")) IdleFlashlightDeferredBrightness(original.number);
+	return true;
+}
+
 static bool SktCvarReadTrackedValue(void* var, const char* name, char* out, size_t cap) {
 	if (!CvarReadNativeText(var, out, cap)) return false;
 	if (!SktCvarUsesLegacyNumeric(var, name)) return true;
@@ -231,9 +238,12 @@ static bool SktCvarSetFromString(void* var, const char* name, const char* value,
 	}
 	float expected = 0.f;
 	if (!SktCvarParseLegacyNumber(value, expected)) return false;
-	if (flashlight)
+	if (flashlight) {
 		IdleFlashlightBrightWrite(expected);
-	else if (!CvarWriteValue(name, value))
+		float deferred;
+		if (IdleFlashlightDeferredBrightness(deferred))
+			return deferred == expected && snprintf(actual, cap, "%.9g", double(deferred)) > 0;
+	} else if (!CvarWriteValue(name, value))
 		return false;
 	// The legacy path updates the numeric fields synchronously but may leave
 	// its text stale. Do not assert an exact string or renderer change here.
@@ -250,12 +260,12 @@ static bool SktCvarRestore(void* var, const char* name, const CvarValueSnapshot&
 		if (native == CvarTextResult::Applied) return true;
 		if (native != CvarTextResult::Restricted || !SktCvarUsesLegacyNumeric(var, name)) return false;
 	}
-	if (CvarMatchesNumericSnapshot(var, original)) return true;
+	if (!flashlight && CvarMatchesNumericSnapshot(var, original)) return true;
 	if (!_finite(original.number)) return false;
 	char value[48]{}, actual[48]{};
 	snprintf(value, sizeof(value), "%.9g", double(original.number));
 	return SktCvarSetFromString(var, name, value, actual, sizeof(actual))
-		&& CvarMatchesNumericSnapshot(var, original);
+		&& (flashlight || CvarMatchesNumericSnapshot(var, original));
 }
 
 static void SktCvarPrintValue(const char* name, void* var) {
@@ -280,7 +290,7 @@ int SktCvarMenuWrite(const char* name, float value) {
 	CvarValueSnapshot original{};
 	char desired[48]{};
 	const bool needOriginal = !slot || !slot->haveOriginal;
-	if (needOriginal && !CvarReadValueSnapshot(var, original)) return 0;
+	if (needOriginal && !SktCvarBaseline(var, name, original)) return 0;
 	snprintf(desired, sizeof(desired), "%.9g", double(value));
 	if (g_pureSuppress.load(std::memory_order_relaxed)) {
 		if (!SktCvarCanRecordWhilePaused(var, name, desired)) return 0;
@@ -339,7 +349,7 @@ void SkCmd_Cvar(int* cmd) {
 		return;
 	}
 	CvarValueSnapshot original{};
-	if (!CvarReadValueSnapshot(var, original)) {
+	if (!SktCvarBaseline(var, name, original)) {
 		SktCvarConPrint("[Skeeto] skt_cvar: unable to read complete baseline (nothing changed)");
 		return;
 	}
@@ -412,7 +422,7 @@ void SktCvarApplyLoaded() {
 		void* var = CvarFind(s.name);
 		CvarValueSnapshot original{};
 		char actual[kCvarNativeTextCapacity]{};
-		if (!var || (!s.haveOriginal && !CvarReadValueSnapshot(var, original))
+		if (!var || (!s.haveOriginal && !SktCvarBaseline(var, s.name, original))
 			|| !SktCvarSetFromString(var, s.name, s.desired, actual, sizeof(actual))) {
 			++refused;
 			continue;

@@ -33,6 +33,7 @@ static std::atomic<bool> g_tpsAimResetRequested{false};
 static std::atomic<bool> g_tpsAimReportRequested{false};
 static std::atomic<int> g_tpsAimEventUser{0};
 static std::atomic<bool> g_tpsAimCenterVisible{false};
+static std::atomic<bool> g_shoulderMarkerActive{false};
 
 bool TpsAimAacEnabled() { return g_optClientTpsAimAac; }
 void TpsAimSetEnabled(bool on) {
@@ -75,6 +76,17 @@ void TpsAimOnPlayerLifecycle(int userid) {
 // The x86 harness exercises these exact functions with independently derived rays.
 static bool TpsAimFinite3(const float* v) {
 	return v && std::isfinite(v[0]) && std::isfinite(v[1]) && std::isfinite(v[2]);
+}
+// The shoulder preference can survive a return to first person. Require the
+// rendered camera to be outside FPB's entire eye/prediction uncertainty range.
+static bool TpsAimCameraSeparated(const float* camera,const float* eye) {
+	constexpr float reach=skeeto_fpb::viewcompat::kMotionReach;
+	float distance2=0;
+	for (int i=0;i<3;++i) {
+		const float d=camera[i]-eye[i];
+		distance2+=d*d;
+	}
+	return distance2>reach*reach && distance2<4096.f*4096.f;
 }
 static bool TpsAimCameraFromMatrix(const float m[4][4], float* camera, float* forward) {
 	if (!m || !camera || !forward) return false;
@@ -239,15 +251,19 @@ bool TpsAimIsPrimaryMode(void* self) {
 	if (primary) return self == primary;
 	return self == g_tpsAimMode;
 }
-static bool TpsAimNativeThirdPerson() {
-	// Post-2026-11-25 retail: shoulder third-person is driven by c_thirdpersonshoulder and
-	// does not keep CInput CAM +0x7d in sync (shoulder path still references stale
-	// g_pInput@0x6E2F04). Gate on the ConVar alone — requiring CAM_IsThirdPerson left the
-	// feature stuck in FirstPerson with a live CreateMove hook.
-	if (!g_tpsAimResolved) return false;
-	if (EngDrawingLoading()
-		|| g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)) return false;
-	return XhairThirdPersonActive();
+static bool ShoulderRequested() {
+	if (!g_cvar) return false;
+	static void* shoulder=nullptr;
+	if (!shoulder) shoulder=CvarFind("c_thirdpersonshoulder");
+	return shoulder && ConVarReadIntBounded(shoulder,0,1)==1;
+}
+static bool TpsAimReadCamera(TpsAimPose& pose) {
+	using MatrixFn=const float*(__thiscall*)(void*);
+	auto fn=(MatrixFn)VGet(g_engine,37);
+	const float* matrix=fn && IsExec((void*)fn) ? fn(g_engine) : nullptr;
+	if (!TpsAimReadable(matrix,16*sizeof(float))) return false;
+	float m[4][4]; memcpy(m,matrix,sizeof(m));
+	return TpsAimCameraFromMatrix(m,pose.camera,pose.forward);
 }
 static void* TpsAimLocalPawn(float* eye) {
 	const int offsets[]={g_offTeam,g_offLifeState,g_offOrigin,g_offViewOffset,
@@ -394,7 +410,9 @@ static bool __fastcall Hooked_TpsAimCreateMove(void* self,void*,float sample,voi
 	if (g_tpsAimResetRequested.load(std::memory_order_acquire) || !TpsAimSceneReady()) {
 		TpsAimClear(); g_tpsAimState=TpsAimState::Paused; return nativeReturn;
 	}
-	if (!TpsAimNativeThirdPerson()) { TpsAimClear(); g_tpsAimState=TpsAimState::FirstPerson; return nativeReturn; }
+	if (!ShoulderRequested() || !g_tpsAimPose.valid) {
+		TpsAimClear(); return nativeReturn;
+	}
 	const DWORD now=GetTickCount();
 	if (g_optClientTpsAimAac && g_tpsAimAac.interrupted
 		&& uint32_t(now-g_tpsAimAac.interruptedAt)<TpsAimAacState::kRecoveryMs) {
@@ -403,6 +421,9 @@ static bool __fastcall Hooked_TpsAimCreateMove(void* self,void*,float sample,voi
 	}
 	float eye[3]; void* me=TpsAimLocalPawn(eye);
 	if (!me) { TpsAimClear(); g_tpsAimState=TpsAimState::Paused; return nativeReturn; }
+	if (!TpsAimCameraSeparated(g_tpsAimPose.camera,eye)) {
+		TpsAimClear(); g_tpsAimState=TpsAimState::FirstPerson; return nativeReturn;
+	}
 	void* setView=VGet(g_engine,20);
 	if (!setView || !IsExec(setView)) {
 		if (g_optClientTpsAimAac) g_tpsAimAac.Suspend(now);
@@ -536,6 +557,17 @@ const wchar_t* TpsAimStateText() {
 }
 void TpsAimPaintPump() {
 	if (GetCurrentThreadId()!=g_paintTid) return;
+	// The independent marker also runs without the CreateMove hook. Share its
+	// matrix sample with correction and publish only the result to XhairTick.
+	TpsAimPose frame{};
+	const bool marker=g_xhairSettings.thirdPersonEnabled && !g_xhairSettings.hideAll
+		&& SkeetoFeaturesOn() && !g_freeCamFlying && g_engine && EngInGame()
+		&& !EngDrawingLoading() && !g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)
+		&& ShoulderRequested();
+	float markerEye[3];
+	if (marker) frame.valid=TpsAimReadCamera(frame);
+	g_shoulderMarkerActive.store(frame.valid && LocalEyePos(markerEye)
+		&& TpsAimCameraSeparated(frame.camera,markerEye),std::memory_order_release);
 	const bool report=g_tpsAimReportRequested.exchange(false,std::memory_order_acq_rel);
 	bool centerVisible=false;
 	// Shared CreateMove with FreeCam: when neither consumer wants the mode, tear down
@@ -590,29 +622,21 @@ void TpsAimPaintPump() {
 				TpsAimClear();
 				g_tpsAimState=TpsAimState::Paused;
 			} else if (!TpsAimSceneReady()) { TpsAimClear(); g_tpsAimState=TpsAimState::Paused; }
-			else if (!TpsAimNativeThirdPerson()) { TpsAimClear(); g_tpsAimState=TpsAimState::FirstPerson; }
+			else if (!g_tpsAimResolved || !ShoulderRequested()) { TpsAimClear(); g_tpsAimState=TpsAimState::FirstPerson; }
 			else if (g_optClientTpsAimAac && g_tpsAimAac.interrupted
 				&& uint32_t(now-g_tpsAimAac.interruptedAt)<TpsAimAacState::kRecoveryMs)
 				g_tpsAimState=TpsAimState::Recovering;
 			else {
 				float eye[3]; void* me=TpsAimLocalPawn(eye);
 				if (!me) { TpsAimClear(); g_tpsAimState=TpsAimState::Paused; }
-				else {
-					using MatrixFn=const float*(__thiscall*)(void*);
-					auto fn=(MatrixFn)VGet(g_engine,37);
-					const float* matrix=fn && IsExec((void*)fn) ? fn(g_engine) : nullptr;
-					if (TpsAimReadable(matrix,16*sizeof(float))) {
-						float m[4][4]; memcpy(m,matrix,sizeof(m));
-						if (TpsAimCameraFromMatrix(m,g_tpsAimPose.camera,g_tpsAimPose.forward)) {
-							// Reject unrelated/menu projections and nonsensical origins.
-							float distance=0; for (int i=0;i<3;++i) { float d=g_tpsAimPose.camera[i]-eye[i]; distance+=d*d; }
-							if (std::isfinite(distance) && distance<4096.f*4096.f) {
-								g_tpsAimPose.at=now; g_tpsAimPose.pawn=me; g_tpsAimPose.valid=true;
-							}
-						}
-					}
-					if (!g_tpsAimPose.valid) { g_tpsAimLast.valid=false; g_tpsAimState=TpsAimState::NoRay; }
-					else centerVisible=!g_optClientTpsAimAac || !g_tpsAimAac.interrupted;
+				else if (!(marker ? frame.valid : TpsAimReadCamera(frame))) {
+					TpsAimClear(); g_tpsAimState=TpsAimState::NoRay;
+				} else if (!TpsAimCameraSeparated(frame.camera,eye)) {
+					TpsAimClear(); g_tpsAimState=TpsAimState::FirstPerson;
+				} else {
+					frame.at=now; frame.pawn=me; frame.valid=true;
+					g_tpsAimPose=frame;
+					centerVisible=!g_optClientTpsAimAac || !g_tpsAimAac.interrupted;
 				}
 			}
 		}
@@ -665,14 +689,8 @@ void SurfDrawTpsAimCenter() {
 	SurfColor(255,255,255,230); SurfLine(x-arm,y,x+arm,y); SurfLine(x,y-arm,x,y+arm);
 }
 
-// L4D2's shoulder camera does not move the HUD crosshair to the player's real
-// shot ray. Keep detection O(1): this ConVar is stable for the process lifetime.
 bool XhairThirdPersonActive() {
-	if (!g_cvar) return false;
-	static void* s_shoulder = nullptr;
-	if (!s_shoulder)
-		s_shoulder = CvarFind("c_thirdpersonshoulder");
-	return s_shoulder && ConVarReadIntBounded(s_shoulder, 0, 1) == 1;
+	return g_shoulderMarkerActive.load(std::memory_order_acquire);
 }
 
 // Third-person fallback for the engine spread ring. The engine ring itself is

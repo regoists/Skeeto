@@ -196,13 +196,14 @@ static_assert(_countof(kSupplyScanHudMenuItems) == 3 && _countof(kSupplyScanHudM
 	"supply scan result HUD settings must stay within one numbered page");
 
 
-enum class RouteProgressHudMenuAction : unsigned char { Toggle, ResetPosition, Diagnostic, CycleMode };
+enum class RouteProgressHudMenuAction : unsigned char { Toggle, ResetPosition, Diagnostic, CycleMode, ToggleSound };
 struct RouteProgressHudMenuItem { RouteProgressHudMenuAction action; };
 static constexpr RouteProgressHudMenuItem kRouteProgressHudMenuItems[] = {
 	{RouteProgressHudMenuAction::Toggle}, {RouteProgressHudMenuAction::ResetPosition},
 	{RouteProgressHudMenuAction::Diagnostic}, {RouteProgressHudMenuAction::CycleMode},
+	{RouteProgressHudMenuAction::ToggleSound},
 };
-static_assert(_countof(kRouteProgressHudMenuItems) == 4 && _countof(kRouteProgressHudMenuItems) <= kMenuItemsPerPage,
+static_assert(_countof(kRouteProgressHudMenuItems) == 5 && _countof(kRouteProgressHudMenuItems) <= kMenuItemsPerPage,
 	"route progress HUD settings must stay within one numbered page");
 
 

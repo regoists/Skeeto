@@ -107,7 +107,9 @@ static bool CvarWriteValue(const char* name, const char* value) {
     var->integer = static_cast<int>(var->number);
     return true;
 }
-static void IdleFlashlightBrightWrite(float) { assert(false); }
+static float deferredBrightness = 0.25f;
+static void IdleFlashlightBrightWrite(float v) { deferredBrightness = v; }
+static bool IdleFlashlightDeferredBrightness(float& v) { v = deferredBrightness; return true; }
 
 struct CfgOvTouch {
     char name[64];
@@ -244,6 +246,14 @@ int main() {
     CfgOvRestoreTouched();
     assert(a.integer == 99999 && legacyCalls == callsBefore + 1);
     assert(strstr(logText, "0 restored/already matched; 1 restricted or not verified"));
+
+    // A pin set and removed during idle must never persist the temporary zero.
+    const char* lamp = "r_flashlightbrightness";
+    a.number = 0.f; a.integer = 0; std::strcpy(textA, "0");
+    assert(SktCvarBaseline(&a, lamp, baseline) && baseline.number == 0.25f);
+    assert(SktCvarSetFromString(&a, lamp, "0.75", snapshot, sizeof(snapshot)));
+    assert(deferredBrightness == 0.75f && a.number == 0.f);
+    assert(SktCvarRestore(&a, lamp, baseline) && deferredBrightness == 0.25f && a.number == 0.f);
 }
 """
 

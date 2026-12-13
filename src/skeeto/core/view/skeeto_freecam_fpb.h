@@ -37,6 +37,7 @@ void FreeCamApplyCreateMove(void* command);
 void FreeCamPaintPump();
 bool ClientModeMoveWanted();
 
+bool SamplePlayingCamera(const void* ent, bool& third, bool& shoulder);
 void FpbPaintPump();
 void FpbEndSession();
 void FpbResetTrack();

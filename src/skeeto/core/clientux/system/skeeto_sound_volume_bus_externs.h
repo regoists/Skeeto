@@ -6,7 +6,6 @@
 constexpr int kAudioMixerConVarCount = 21;
 extern void* g_audioMixerVars[kAudioMixerConVarCount];
 extern DWORD g_audioMixerSyncAt;
-extern DWORD g_idleFlashMuteUntil;
 
 extern int g_optSfxVol;
 extern bool g_optClientSoundVolume;

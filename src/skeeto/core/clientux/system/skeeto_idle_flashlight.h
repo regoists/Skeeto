@@ -3,9 +3,10 @@
 #include <Windows.h>
 void IdleFlashlightSettingsResetDefaults();
 void IdleFlashlightPump();
-bool IdleFlashlightStateLive();
+void IdleFlashlightRoundBoundary();
+bool IdleFlashlightDeferredBrightness(float& value);
+bool IdleFlashMuteActive();
 void IdleFlashlightResetState(const char* why);
-void IdleFlashlightBrightRestore(const char* why);
 void IdleFlashlightOnSwap(const char* evName, int playerUid, int botUid);
 void IdleViewRestorePump();
 void IdleViewRestoreReset(const char* /*why*/);

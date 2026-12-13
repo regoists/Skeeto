@@ -32,7 +32,7 @@ PLUGIN_SDK_FILES = (
 )
 # Distributed with the archive, but excluded from the game/maintenance manifest.
 PACKAGE_EXTRAS = (
-    "Support Skeeto - 赞助 Skeeto.html",
+    "Skeeto/Support Skeeto - 赞助 Skeeto.html",
     "Skeeto/Sponsor/wechat.png",
     "Skeeto/Sponsor/alipay.png",
 )
