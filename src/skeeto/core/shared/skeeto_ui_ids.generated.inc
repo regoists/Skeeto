@@ -3335,4 +3335,5 @@
     InteractionBarStyle,
     KillStreakHudStyleRow,
     SiPresenceCommon,
+    SiPresenceSmoker,
     SiPresenceToggleCommon,

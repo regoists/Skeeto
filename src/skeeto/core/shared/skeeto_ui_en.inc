@@ -4467,4 +4467,5 @@ SKEETO_UI(InteractionBarStyle, L"Progress Bar Style")
 
 SKEETO_UI(KillStreakHudStyleRow, L"[7] Display Style [%s]")
 SKEETO_UI(SiPresenceCommon, L"COMMON")
+SKEETO_UI(SiPresenceSmoker, L"SMOKER")
 SKEETO_UI(SiPresenceToggleCommon, L"[5] Show common infected count %s")

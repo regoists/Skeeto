@@ -290,5 +290,5 @@ void SiPresenceHudPaint(int page) {
 	if (showTotal) cell(UiText(UiId::Text_b1024cf3, L"特感"), g_siPresenceTotal, g_siPresenceHaveSample, 4, SiPresenceTotalColor(totalForColor), cellW);
 	if (showCommon) cell(commonLabel, commonPresence.value, commonPresence.value >= 0, 18,
 		SiPresenceCommonColor(commonPresence.value >= 0 ? commonPresence.value : (preview ? 18 : 0)), cellW);
-	if (showSmoker) cell(L"SMOKER", g_siPresenceSmokers, g_siPresenceHaveSample, 1, SiPresenceSmokerColor(smokerForColor), cellW);
+	if (showSmoker) cell(UiText(UiId::SiPresenceSmoker, L"舌头"), g_siPresenceSmokers, g_siPresenceHaveSample, 1, SiPresenceSmokerColor(smokerForColor), cellW);
 }
