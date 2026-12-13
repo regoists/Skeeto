@@ -4,7 +4,8 @@
 namespace skeeto_nav {
 constexpr int kExtraSupplyFirst = 53;
 constexpr int kExtraSupplyCount = 6;
-constexpr int kSettingCount = kExtraSupplyFirst + kExtraSupplyCount;
+constexpr int kHeightWindowSetting = kExtraSupplyFirst + kExtraSupplyCount;
+constexpr int kSettingCount = kHeightWindowSetting + 1;
 // Supply radar option set: [0,16) general (includes icon opacity), [16,55) per-label enable,
 // [55,211) per-label layout (custom,x,y,scale). Mirrors supplyradar::options (static_assert in runtime).
 constexpr int kRadarLabelCount = 39;

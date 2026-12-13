@@ -1912,6 +1912,7 @@
     NavLabel49,
     NavLabel50,
     NavLabel51,
+    NavHeightWindow,
     NavLabel52,
     NavItemStyleIcon,
     NavItemStyleText,

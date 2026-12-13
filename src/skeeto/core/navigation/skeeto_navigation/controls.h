@@ -11,7 +11,7 @@ struct Settings {
     // itemStyle: 0 icon (default), 1 text — minimap supply markers only.
     int worldNavigation=1,refreshFps=10,style=0,worldArrowColor=0,worldHudX=5000,worldHudY=1400,shape=0,worldHud=1,itemStyle=0;
     int extraSupplies[ExtraSupplyCount]={1,1,1,1,1,1};
-    int edit=0,reload=0;
+    int heightWindow=96,edit=0,reload=0;
 };
 struct Spec {const char* name;const WCHAR* key;int minimum,maximum;};
 static constexpr Spec specs[]={
@@ -64,11 +64,12 @@ static constexpr Spec specs[]={
     {"skeeto_nav_item_gnome",L"ItemGnome",0,1},
     {"skeeto_nav_item_explosive_ammo",L"ItemExplosiveAmmo",0,1},
     {"skeeto_nav_item_incendiary_ammo",L"ItemIncendiaryAmmo",0,1},
+    {"skeeto_nav_height_window",L"HeightWindow",32,320},
     {"skeeto_nav_edit",L"Edit",0,1},
     {"skeeto_nav_reload",L"Reload",0,1}
 };
 constexpr int Count=sizeof(specs)/sizeof(specs[0]);
-constexpr int SizeIndex=1,XIndex=5,YIndex=6,GoalIndex=9,ItemFirstIndex=12,ItemTypeCount=10,WeaponFirstIndex=22,WeaponTypeCount=22,WorldIndex=44,RefreshIndex=45,StyleIndex=46,WorldArrowColorIndex=47,WorldHudXIndex=48,WorldHudYIndex=49,ShapeIndex=50,WorldHudIndex=51,ItemStyleIndex=52,EditIndex=ExtraSupplyFirst+ExtraSupplyCount,ReloadIndex=EditIndex+1;
+constexpr int SizeIndex=1,XIndex=5,YIndex=6,GoalIndex=9,ItemFirstIndex=12,ItemTypeCount=10,WeaponFirstIndex=22,WeaponTypeCount=22,WorldIndex=44,RefreshIndex=45,StyleIndex=46,WorldArrowColorIndex=47,WorldHudXIndex=48,WorldHudYIndex=49,ShapeIndex=50,WorldHudIndex=51,ItemStyleIndex=52,HeightIndex=ExtraSupplyFirst+ExtraSupplyCount,EditIndex=HeightIndex+1,ReloadIndex=EditIndex+1;
 constexpr int PersistCount=EditIndex;
 static_assert(sizeof(Settings)==Count*sizeof(int),"Settings layout");
 // Seed granular defaults from the old coarse filter. Individual saved values

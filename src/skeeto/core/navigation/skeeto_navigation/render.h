@@ -18,6 +18,7 @@ inline void SinCos(float degrees,float& s,float& c){
 struct View {
     Vec player{};float yaw=0,range=1200,ground=0,band=96;int layer=0,style=0,shape=0;bool rotate=true,layering=true;
     float s=0,c=1,scale=1,markerScale=1;
+    unsigned groundArea=nav::Invalid;
     void Prepare(){SinCos(yaw,s,c);scale=(Pixels-16)/(2*range);}
     Point Project(float x,float y)const{float dx=x-player.x,dy=y-player.y;
         return rotate?Point{Pixels*.5f+(dx*s-dy*c)*scale,Pixels*.5f-(dx*c+dy*s)*scale}:Point{Pixels*.5f+dx*scale,Pixels*.5f-dy*scale};}
@@ -33,14 +34,14 @@ struct Scene {
         const auto& a=view;const auto& b=other.view;
         float delta=nav::Abs(a.yaw-b.yaw);if(delta>180)delta=nav::Abs(delta-360);
         return meshSerial==other.meshSerial&&a.style==b.style&&a.shape==b.shape&&a.rotate==b.rotate&&(!a.rotate||delta<=.25f)&&
-            a.markerScale==b.markerScale&&a.range==b.range&&a.band==b.band&&a.layer==b.layer&&a.layering==b.layering&&
+            a.markerScale==b.markerScale&&a.range==b.range&&a.groundArea==b.groundArea&&a.band==b.band&&a.layer==b.layer&&a.layering==b.layering&&
             nav::Abs(a.ground-b.ground)<=2&&!Moved(a.player,b.player,.35f/a.scale);
     }
     bool Matches(const Scene& other)const {
         const auto& a=view;const auto& b=other.view;
         float delta=nav::Abs(a.yaw-b.yaw);if(delta>180)delta=nav::Abs(delta-360);
         if(meshSerial!=other.meshSerial||overlaySerial!=other.overlaySerial||routeSerial!=other.routeSerial||count!=other.count||a.style!=b.style||a.shape!=b.shape||delta>.25f||
-           a.markerScale!=b.markerScale||a.range!=b.range||a.band!=b.band||a.layer!=b.layer||a.rotate!=b.rotate||a.layering!=b.layering||
+           a.markerScale!=b.markerScale||a.range!=b.range||a.groundArea!=b.groundArea||a.band!=b.band||a.layer!=b.layer||a.rotate!=b.rotate||a.layering!=b.layering||
            nav::Abs(a.ground-b.ground)>2||Moved(a.player,b.player,.35f/a.scale))return false;
         for(int i=0;i<count;++i)if(Moved(teammates[i],other.teammates[i],.35f/a.scale))return false;
         return true;
@@ -210,15 +211,49 @@ struct RasterAt {
     void Cover(int at,unsigned char level,unsigned char tint){
         if(level>coverage[at]||(level==coverage[at]&&nav::Abs(float(tint)-128)<nav::Abs(float(heightColor[at])-128))){coverage[at]=level;heightColor[at]=tint;}
     }
-    void Area(const nav::Area& a,const View& v){
+    // Only real ground links across a shared, step-height seam extend the visible floor.
+    static bool WalkSeam(const nav::Area& a,const nav::Area& b){
+        constexpr float seam=4.f,step=18.f; // L4D2 NAV StepHeight
+        constexpr unsigned jump=0x2;
+        if(((a.flags|b.flags)&jump)||!guidance::Walkable(b))return false;
+        const float ox=nav::Min(a.x2,b.x2)-nav::Max(a.x1,b.x1);
+        const float oy=nav::Min(a.y2,b.y2)-nav::Max(a.y1,b.y1);
+        if(!((nav::Abs(ox)<=seam&&oy>seam)||(nav::Abs(oy)<=seam&&ox>seam)))return false;
+        const Vec p=guidance::Portal(a,b);
+        return nav::Abs(nav::Height(b,p.x,p.y)-p.z)<=step;
+    }
+    unsigned walkBits[(nav::MaxAreas+31)/32]{};
+    bool WalkConnected(unsigned index)const{
+        return index<nav::MaxAreas&&(walkBits[index/32]&(1u<<(index%32)))!=0;
+    }
+    void FindWalkableFloor(const nav::Mesh& mesh,const View& v){
+        memset(walkBits,0,((mesh.count+31)/32)*sizeof(unsigned));
+        if(!v.layering||v.groundArea>=mesh.count||!guidance::Walkable(mesh.areas[v.groundArea]))return;
+        unsigned queue[512],head=0,tail=0,budget=2048;
+        auto add=[&](unsigned i){walkBits[i/32]|=1u<<(i%32);queue[tail++]=i;};
+        add(v.groundArea);
+        const float reach=v.range*1.5f;
+        while(head<tail&&tail<_countof(queue)&&budget){
+            const auto& a=mesh.areas[queue[head++]];
+            for(unsigned e=0;e<a.edgeCount&&tail<_countof(queue)&&budget;++e){
+                --budget;
+                const unsigned to=mesh.edges[a.firstEdge+e];
+                if(to>=mesh.count||WalkConnected(to))continue;
+                const auto& b=mesh.areas[to];
+                if(b.x2<v.player.x-reach||b.x1>v.player.x+reach||b.y2<v.player.y-reach||b.y1>v.player.y+reach)continue;
+                if(WalkSeam(a,b))add(to);
+            }
+        }
+    }
+    void Area(const nav::Area& a,const View& v,bool connected=false){
         if(budgetExceeded)return;
         float reach=v.range*1.5f;
         if(a.x2<v.player.x-reach||a.x1>v.player.x+reach||a.y2<v.player.y-reach||a.y1>v.player.y+reach)return;
         float lo=nav::Min(nav::Min(a.z1,a.z2),nav::Min(a.zNE,a.zSW)),hi=nav::Max(nav::Max(a.z1,a.z2),nav::Max(a.zNE,a.zSW));
-        if(v.layering&&(hi<v.LayerZ()-v.band-500||lo>v.LayerZ()+v.band+500))return;
+        if(v.layering&&!connected&&(hi<v.LayerZ()-v.band-500||lo>v.LayerZ()+v.band+500))return;
         if(a.x2-a.x1<=.01f||a.y2-a.y1<=.01f)return;
         const bool flat=hi-lo<.01f;float dz=a.z1-v.LayerZ();
-        unsigned char flatLevel=(!v.layering||nav::Abs(dz)<=v.band)?2:1;
+        unsigned char flatLevel=(!v.layering||connected||nav::Abs(dz)<=v.band)?2:1;
         unsigned char flatTint=(unsigned char)Limit(int(128+dz*.18f),1,255);
         const float invX=1/(a.x2-a.x1),invY=1/(a.y2-a.y1);
         const float du=(v.rotate?v.s:1)*invX/(v.scale*Scale),dv=(v.rotate?-v.c:0)*invY/(v.scale*Scale);
@@ -236,7 +271,7 @@ struct RasterAt {
             Vec world=v.World((x0+.5f)/Scale,(y+.5f)/Scale);float u=(world.x-a.x1)*invX,w=(world.y-a.y1)*invY;
             for(int x=x0;x<=x1;++x,u+=du,w+=dv){float uu=Limit(u,0.f,1.f),ww=Limit(w,0.f,1.f);
                 float z=(a.z1+(a.zNE-a.z1)*uu)*(1-ww)+(a.zSW+(a.z2-a.zSW)*uu)*ww,dz=z-v.LayerZ();
-                unsigned char level=(!v.layering||nav::Abs(dz)<=v.band)?2:1;
+                unsigned char level=(!v.layering||connected||nav::Abs(dz)<=v.band)?2:1;
                 Cover(y*Size+x,level,(unsigned char)Limit(int(128+dz*.18f),1,255));
                 if(level==2&&!counted){counted=true;++activeAreas;}
             }
@@ -309,7 +344,8 @@ struct RasterAt {
         ++terrainBuilds;
         const bool tactical=v.style!=0;
         activeAreas=pixelWork=0;budgetExceeded=false;for(int i=0;i<Size*Size;++i){coverage[i]=0;heightColor[i]=0;rgba[i]=tactical?Color(13,23,22):Color(15,24,34);}
-        for(unsigned i=0;i<mesh.count&&!budgetExceeded;++i)Area(mesh.areas[i],v);
+        FindWalkableFloor(mesh,v);
+        for(unsigned i=0;i<mesh.count&&!budgetExceeded;++i)Area(mesh.areas[i],v,WalkConnected(i));
         ClassifyDetail(v);
         for(int y=2;y<Size-2;++y)for(int x=2;x<Size-2;++x){int at=y*Size+x;unsigned char level=coverage[at];
             if(level==2){bool edge=coverage[at-1]!=2||coverage[at+1]!=2||coverage[at-Size]!=2||coverage[at+Size]!=2;
@@ -389,8 +425,8 @@ struct RasterAt {
     void Build(const nav::Mesh& mesh,const View& v,const Vec* teammates=nullptr,int count=0,const guidance::Navigator* navigator=nullptr){
         BuildTerrain(mesh,v);Compose(mesh,v,teammates,count,navigator);
     }
-    void RouteSegment(const View& v,Vec from,Vec to,unsigned color=Color(101,220,209),bool dashed=false){
-        if(v.layering&&!ClipHeight(from,to,v.LayerZ(),v.band))return;
+    void RouteSegment(const View& v,Vec from,Vec to,unsigned color=Color(101,220,209),bool dashed=false,bool connected=false){
+        if(v.layering&&!connected&&!ClipHeight(from,to,v.LayerZ(),v.band))return;
         Point a=v.Project(from.x,from.y),b=v.Project(to.x,to.y);if(!Clip(a,b))return;
         int stroke=Limit(int(v.markerScale+.5f),1,2);
         Stroke(a,b,Color(8,17,22),stroke+1);
@@ -415,7 +451,11 @@ struct RasterAt {
                     RouteSegment(v,guidance::Center(a),entry);RouteSegment(v,entry,exit,Color(130,201,255));RouteSegment(v,exit,guidance::Center(b));LadderMarker(v,entry);LadderMarker(v,exit);continue;}
                 if(link.unusual){RouteSegment(v,guidance::Center(a),guidance::Center(b),Color(242,188,112),true);continue;}}
             Vec portal=guidance::Portal(a,b);
-            RouteSegment(v,guidance::Center(a),portal);portal.z=nav::Height(b,portal.x,portal.y);RouteSegment(v,portal,guidance::Center(b));
+            const bool connected=WalkConnected(from)&&WalkConnected(to)&&WalkSeam(a,b);
+            const unsigned routeColor=Color(101,220,209);
+            RouteSegment(v,guidance::Center(a),portal,routeColor,false,connected);
+            portal.z=nav::Height(b,portal.x,portal.y);
+            RouteSegment(v,portal,guidance::Center(b),routeColor,false,connected);
         }
         bool edge=false;Point at=TargetPoint(v,n,&edge);
         float dx=at.x-Center,dy=at.y-Center;

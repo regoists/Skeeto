@@ -55,7 +55,8 @@ inline float Height(const Area& a,float x,float y){
     float v=a.y2-a.y1>.01f?Limit((y-a.y1)/(a.y2-a.y1),0.f,1.f):0;
     return (a.z1+(a.zNE-a.z1)*u)*(1-v)+(a.zSW+(a.z2-a.zSW)*u)*v;
 }
-inline bool FindGround(const Mesh& mesh,Vec p,float& answer){
+inline bool FindGround(const Mesh& mesh,Vec p,float& answer,unsigned* area=nullptr){
+    if(area)*area=Invalid;
     float best=1e20f;bool found=false;answer=p.z;
     for(unsigned i=0;i<mesh.count;++i){const Area& a=mesh.areas[i];float x=Limit(p.x,a.x1,a.x2),y=Limit(p.y,a.y1,a.y2),z=Height(a,x,y);
         // Prefer underfoot areas; a nearby upper storey must not steal the layer.
@@ -64,16 +65,16 @@ inline bool FindGround(const Mesh& mesh,Vec p,float& answer){
         // Underfoot geometry outranks a nearby landing on another storey.
         if(dx*dx+dy*dy>96*96)continue;
         if(dx*dx+dy*dy>4)score+=100000;
-        if(score<best){best=score;answer=z;found=true;}
+        if(score<best){best=score;answer=z;found=true;if(area)*area=i;}
     }return found;
 }
 inline float Ground(const Mesh& mesh,Vec p){float z;FindGround(mesh,p,z);return z;}
 struct FloorTracker {
-    bool valid=false;float z=0;Vec previous{};
-    void Reset(){valid=false;}
+    bool valid=false;float z=0;Vec previous{};unsigned area=Invalid;
+    void Reset(){valid=false;area=Invalid;}
     float Update(const Mesh& mesh,Vec p){
         Vec d=p-previous;float candidate;
-        if(FindGround(mesh,p,candidate))z=candidate;
+        if(FindGround(mesh,p,candidate,&area))z=candidate;
         else if(!valid||d.Dot(d)>600*600||p.z<z-48||p.z>z+180)z=p.z;
         previous=p;valid=true;return z;
     }

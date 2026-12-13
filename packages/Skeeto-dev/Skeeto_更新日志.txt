@@ -9,9 +9,11 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 新增：
 - 「战役完成度显示」新增独立的阶段提示音开关，默认开启。关闭后保留画面提示。
 - 「命中反馈」的 3D 伤害数字新增「伤害显示方式」。选择累计显示后，同一目标连续命中的伤害会加在一起，间隔达到 1 秒后重新计算。
+- 「小地图显示与布局」新增高度窗口设置，默认上下各 96 单位，可调 32–320 单位。
 修改：
 - 赞助页面移至压缩包内的 Skeeto 文件夹。
 - 3D 伤害数字默认单独显示，与世界 HUD 一样，仅合并从首次命中起不足 50 毫秒内的伤害。
+- 小地图连续显示从脚下可直接走通的坡道和楼梯，导航线不再因坡道超出高度窗口而中途截断。
 修复：
 - 修复闲置接管后偶尔丢失第三人称的问题。根据实际镜头位置判断人称，避免回到第一人称后 FPB 仍隐藏身体或第三人称弹道修正继续生效。
 - 改善远程服闲置接管时手电突然闪亮的问题。闲置前关闭手电时，等关灯状态稳定后再恢复亮度。
@@ -20,9 +22,11 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 Added:
 - Campaign Completion Display now lets you mute milestone sounds while keeping visual notices. Sound is on by default.
 - Hit Feedback now offers cumulative 3D damage numbers. Each target has its own total, which resets after one second without a hit.
+- Added an adjustable minimap height window (32–320 units above and below, default 96).
 Changed:
 - The support page now lives in the Skeeto folder inside the archive.
 - Separate 3D damage numbers remain the default and now use the same 50 ms grouping window as the World HUD, measured from the first hit.
+- The minimap now shows walk-connected ramps and stairs continuously, including the route across them beyond the height window.
 Fixed:
 - Improved third-person restoration after idle takeover. The actual camera position now helps prevent FPB from hiding the body or third-person correction from remaining active in first person.
 - Reduced flashlight flashes on remote servers by waiting for a stable off state before restoring brightness when the light was off before going idle.

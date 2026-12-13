@@ -19,6 +19,7 @@
 extern bool SkeetoNavUploadRgba(int id,const unsigned char* data,int width,int height);
 extern std::atomic<unsigned> g_campaignMapEpoch;
 struct Blob {unsigned char* data=nullptr;unsigned size=0;void Clear(){if(data)HeapFree(GetProcessHeap(),0,data);data=nullptr;size=0;}bool Allocate(unsigned n){Clear();if(!n||n>nav::MaxBytes)return false;data=(unsigned char*)HeapAlloc(GetProcessHeap(),0,n);size=data?n:0;return data!=nullptr;}};
+static_assert(controls::PersistCount==skeeto_nav::kSettingCount && controls::HeightIndex==skeeto_nav::kHeightWindowSetting);
 static controls::Settings settings;static nav::Mesh mesh;static nav::ParseJob parser;static Blob loading;
 static minimap::Raster raster;
 static minimap::RasterAt<minimap::DetailedPixels> detailedRaster;
@@ -320,7 +321,7 @@ static void UpdateFrame(){performance::Measure timing(frameCost);int index=VCall
         UpdateExtras(routeView,GetTickCount());view=routeView;liveFrame=true;return;
     }
     minimap::Scene next;auto& v=next.view;
-    v.player=position;v.yaw=angles.y;v.range=float(settings.range);v.ground=floorTracker.Update(mesh,position);v.band=96;v.layer=0;v.style=settings.style;v.shape=settings.shape;v.rotate=settings.rotate!=0;v.layering=true;v.Prepare();
+    v.player=position;v.yaw=angles.y;v.range=float(settings.range);v.ground=floorTracker.Update(mesh,position);v.groundArea=floorTracker.area;v.band=float(settings.heightWindow);v.layer=0;v.style=settings.style;v.shape=settings.shape;v.rotate=settings.rotate!=0;v.layering=true;v.Prepare();
     next.meshSerial=meshSerial;
     UpdateExtras(v,GetTickCount());next.overlaySerial=0;next.routeSerial=settings.navigation?navigator.serial+1:0;
     int screenW=0,screenH=0;VCall<void(__thiscall*)(void*,int&,int&)>(engine,5)(engine,screenW,screenH);

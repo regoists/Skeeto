@@ -215,7 +215,44 @@ static bool DetailConnectivity() {
 		&& map.detail[101*Size+101]==3 && map.detail[(Size/2)*Size+Size/2]==1;
 }
 
+static bool WalkableTerrainKeepsItsHeightContinuity() {
+	nav::Area areas[] = {
+		{1,0,0,-100,-80,0,0,80,0,0,0,0,1},
+		{2,0,0,0,-80,0,320,80,145,145,0,1,3},
+		{3,0x1000,0,320,-80,158,430,80,190,190,158,4,1},
+		{4,0,0,430,-80,205,530,80,205,205,205},
+		{5,0,0,40,100,210,310,250,210,210,210},
+		{6,0,0,100,-75,280,170,75,280,280,280},
+	};
+	unsigned edges[]{1,0,2,5,3};
+	nav::Mesh mesh;mesh.areas=areas;mesh.count=_countof(areas);mesh.edges=edges;mesh.edgeCount=_countof(edges);
+	View v{};v.player={-60,0,0};v.rotate=false;v.range=720;v.Prepare();
+	nav::FloorTracker floor;
+	v.ground=floor.Update(mesh,v.player);
+	v.groundArea=floor.area;
+	auto level=[&](float x,float y){const auto p=v.Project(x,y);return raster.coverage[int(p.y)*Pixels+int(p.x)];};
+	raster.BuildTerrain(mesh,v);
+	if (floor.area!=0||level(270,0)!=2||level(400,0)!=2||level(490,0)!=2||level(150,180)!=1) return false;
+	if (raster.WalkConnected(5)) return false; // overlapping stacked platform, even with a bad NAV link
+	// The navigation overlay also reaches the upper ramp before the player moves.
+	guidance::Navigator route;
+	guidance::Node nodes[4]{};
+	route.nodes=nodes;route.selected=0;route.goalCount=1;route.state=guidance::State::Route;
+	route.goals[0].position={495,0,205};
+	route.route[0]=0;route.route[1]=1;route.route[2]=2;route.route[3]=3;route.routeCount=4;
+	const Point upperRamp=v.Project(295,0);
+	const int at=int(upperRamp.y)*Pixels+int(upperRamp.x);
+	raster.Compose(mesh,v);
+	const unsigned terrainOnly=raster.rgba[at];
+	raster.Compose(mesh,v,nullptr,0,&route);
+	if (raster.rgba[at]==terrainOnly) return false;
+	v.band=224;
+	raster.BuildTerrain(mesh,v);
+	return level(150,180)==2; // the explicit window can still widen unrelated floor visibility
+}
+
 int main() {
+	if (!WalkableTerrainKeepsItsHeightContinuity()) return 11;
 	if (!RootIsAccurate()) { std::fprintf(stderr, "Root lost precision\n"); return 1; }
 	if (!MaskIsDisc()) { std::fprintf(stderr, "Disc mask leaks outside the rim\n"); return 2; }
 	if (!ClampStaysInside()) { std::fprintf(stderr, "Disc clamp left the radius\n"); return 3; }

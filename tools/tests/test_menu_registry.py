@@ -635,7 +635,7 @@ print(
     f"navigation=4, world HUD={initializer_count(world_items)}, sound volume=17, serialized actions={len(action_ids)}"
 )
 
-assert "kNavDisplaySettings[] = {0, 50, 46, 45, 1, 2, 3, 4, 5, 6, 7, 52, -1}" in source("skeeto_navigation_menu.h")
+assert "kNavDisplaySettings[] = {0, 50, 46, 45, 1, 2, 3, 4, 5, 6, 7, 52, -1, 59}" in source("skeeto_navigation_menu.h")
 assert "g_menuPage == kMenuPageNavDisplay && g_menuSub == 1 && digit == 4" in source("skeeto_navigation_menu.cpp")
 assert "g_menuPage == kMenuPageNavRoute && digit == 4" in source("skeeto_navigation_menu.cpp")
 assert "g_menuPage == kMenuPageNavRoute && digit == 7" in source("skeeto_navigation_menu.cpp")

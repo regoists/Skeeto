@@ -72,6 +72,7 @@ static const UiTextEntry kNavUiLabels[] = {
 	{UiId::RadarItem36, L"侏儒"},
 	{UiId::RadarItem37, L"高爆弹"},
 	{UiId::RadarItem38, L"燃烧弹"},
+	{UiId::NavHeightWindow, L"高度窗口（上下各）"},
 };
 static_assert(sizeof(kNavUiLabels)/sizeof(kNavUiLabels[0]) == skeeto_nav::kSettingCount, "navigation menu labels");
 struct NavCategoryItem {
@@ -96,7 +97,8 @@ static constexpr bool NavCategoryItemsUnique() {
 }
 static_assert(NavCategoryItemCount() == 4, "navigation root item count changed; review key mapping");
 static_assert(NavCategoryItemsUnique(), "duplicate navigation root target page");
-static constexpr int kNavDisplaySettings[] = {0, 50, 46, 45, 1, 2, 3, 4, 5, 6, 7, 52, -1};
+static constexpr int kNavDisplaySettings[] = {0, 50, 46, 45, 1, 2, 3, 4, 5, 6, 7, 52, -1, 59};
+static_assert(kNavDisplaySettings[13] == skeeto_nav::kHeightWindowSetting);
 static constexpr int kNavDisplayItemCount = (int)_countof(kNavDisplaySettings);
 static constexpr int kNavRefreshSetting = 45;
 static constexpr int kNavStyleSetting = 46;
@@ -186,7 +188,8 @@ static bool NavMenuHasSettingSelection() {
 static int NavMenuStep(int index) {
 	switch (index) {
 	case 1: return 20; case 2: return 100; case 5: case 6: return 250;
-	case 7: return 10; case 11: return 100; case kNavRefreshSetting: return 5; default: return 1;
+	case 7: return 10; case 11: return 100; case kNavRefreshSetting: return 5;
+	case skeeto_nav::kHeightWindowSetting: return 16; default: return 1;
 	}
 }
 void NavMenuAdjust(int direction);
