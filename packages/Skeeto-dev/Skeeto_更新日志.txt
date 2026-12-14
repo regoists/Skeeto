@@ -14,7 +14,7 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 - 新增「Tank / Witch 数量 HUD」，左侧显示 Tank，右侧显示 Witch，按数量变色。两项可单独开启，默认关闭。Witch 只统计客户端已同步的存活个体。
 修改：
 - 「在场特感数量 HUD」的特感总数只统计六种普通特感，不再计入 Tank。
-- 自定义 HUD 首页可统一设置位置调节步长（1–8 像素，默认 1），也适用于小地图、导航提示和物资雷达。Shift 保留大步移动。
+- 在自定义 HUD 首页按 6 选中「HUD 位置调节步长」，用 - / + 调节（1–8 像素，默认 1），再按 6 取消选中。步长也适用于小地图、导航提示和物资雷达。按住 Shift 仍可大步移动。
 - 「Vscript功能客户端化」菜单入口和标题去掉了括号内的英文后缀。
 - 赞助页面移至压缩包内的 Skeeto 文件夹。
 - 3D 伤害数字默认单独显示，与世界 HUD 一样，仅合并从首次命中起不足 50 毫秒内的伤害。
@@ -35,7 +35,7 @@ Added:
 - Added a color-coded Tank / Witch count HUD. Tanks appear on the left and Witches on the right. Both counters default to off and can be enabled independently. Only living Witches replicated to your client count.
 Changed:
 - The Special Infected Count HUD now counts only the six regular classes in its SI total, excluding Tanks.
-- Set the arrow-key movement step on the first Custom HUD page (1–8 pixels, default 1). It also applies to the minimap, navigation prompts and supply radar. Shift retains the larger steps.
+- On the first Custom HUD page, press 6 to select the HUD movement step, adjust it with - / + (1–8 pixels, default 1), and press 6 again to deselect. It also applies to the minimap, navigation prompts and supply radar. Shift retains the larger steps.
 - Shortened the Chinese menu entry and page title for client-side VScript features.
 - The support page now lives in the Skeeto folder inside the archive.
 - Separate 3D damage numbers remain the default and now use the same 50 ms grouping window as the World HUD, measured from the first hit.

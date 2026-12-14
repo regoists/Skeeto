@@ -49,11 +49,7 @@ bool CustomHudHubMenuKey(int digit) {
 		EngClientCmd("play buttons/button14");
 		return true;
 	case CustomHudMenuAction::AdjustNudgeStep:
-		g_hudNudgeStep = g_hudNudgeStep % kHudNudgeMax + 1;
-		SaveSettings();
-		MenuMarkDirty();
-		EngClientCmd("play buttons/button14");
-		return true;
+		return MenuSelectChoice(digit);
 	case CustomHudMenuAction::ToggleHudResolutionScale:
 		g_optHudResolutionScale = !g_optHudResolutionScale;
 		HudRefreshResolutionScale();

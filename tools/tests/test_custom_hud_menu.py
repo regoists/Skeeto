@@ -64,6 +64,11 @@ assert actions.count("TogglePauseSampling") == 1
 assert actions.count("ToggleHideAllCustomHud") == 1
 assert actions.count("ToggleHudResolutionScale") == 1
 assert actions[5] == "AdjustNudgeStep"
+assert "case CustomHudMenuAction::AdjustNudgeStep:\n\t\treturn MenuSelectChoice(digit);" in key
+assert "MenuChoiceLabel(buf, _countof(buf), i - start + 1, cAdjust)" in source
+adjust = locate("skeeto_menu_input_runtime.cpp").read_text(encoding="utf-8-sig").split("static void MenuAdjustCurrentPage(int dir) {", 1)[1].split("if (HitFeedbackMenuAdjust", 1)[0]
+assert "MenuChoiceDigit()" in adjust and "kCustomHudMenu[index].action != CustomHudMenuAction::AdjustNudgeStep" in adjust
+assert "ClampAdd(g_hudNudgeStep, dir, 1, kHudNudgeMax)" in adjust
 assert actions[6] == "OpenSettings" and rows[6].group("target") == "kMenuPageHudSteamAvatars"
 steam_rows = array_rows(source, "kHudSteamAvatarMenuItems")
 assert [row[2] for row in steam_rows] == ["&g_optHudSteamAvatars", "&g_optStockHudSteamAvatars"]

@@ -4477,4 +4477,4 @@ SKEETO_UI(BossPresenceTank, L"[1] Show Tank count %s")
 SKEETO_UI(BossPresenceWitch, L"[2] Show Witch count %s")
 
 SKEETO_UI(HudNudgeName, L"HUD movement step")
-SKEETO_UI(HudNudgeDesc, L"    Move 1–8 pixels per arrow press. Cycle with the number key. Hold Shift for large steps.")
+SKEETO_UI(HudNudgeDesc, L"    Press the number key to select or deselect. Range 1–8 pixels.")
