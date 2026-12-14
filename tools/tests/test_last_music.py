@@ -21,14 +21,21 @@ def classifier():
 #include <Windows.h>
 #include <cassert>
 #include <cstdint>
+#include <initializer_list>
 #include <cstdio>
 #include <cstring>
 #include "bus/helpers/skeeto_memread.h"
 struct Pawn {int team;uint8_t life,incap,hanging;};
 #include "platform/skeeto_player_resource.h"
-void* TabPrFindResource(){return nullptr;}
-bool TabPrHasField(TabPrField){return false;}
-bool TabPrRead(void*,TabPrField,int,int*){return false;}
+static bool resourceAvailable=false;
+static TabPrField missing=TabPrField::Count;
+void* TabPrFindResource(){return resourceAvailable?&missing:nullptr;}
+bool TabPrHasField(TabPrField){return true;}
+bool TabPrRead(void*,TabPrField field,int slot,int* value){
+ if(slot==2 && field==missing)return false;
+ *value=field==TabPrField::Team?2:field==TabPrField::Alive?1:0;
+ return true;
+}
 static bool EntReadable(void*){return true;}
 static Pawn players[33]{};static void* raw[33]{};static bool present[33]{};static int local=1;
 static int g_offTeam=0,g_offLifeState=4,g_offIsIncapacitated=5,g_offHanging=6;
@@ -50,6 +57,13 @@ int main(){int cases=0;
  int total,alive,up;bool sa,su;
  for(int i=1;i<=4;++i){present[i]=true;players[i]={2,0,0,0};}
  assert(LastMusicRoster(&total,&alive,&up,&sa,&su)&&total==4&&alive==4&&up==4&&sa&&su);
+ resourceAvailable=true;
+ for(auto field : {TabPrField::Team,TabPrField::Alive,TabPrField::Incapacitated}){
+  missing=field;assert(!LastMusicRoster(&total,&alive,&up,&sa,&su));
+ }
+ missing=TabPrField::Count;
+ assert(LastMusicRoster(&total,&alive,&up,&sa,&su)&&total==4&&alive==4&&up==4);
+ resourceAvailable=false;
  players[2].incap=1;players[3].hanging=1;players[4].life=2;
  assert(LastMusicRoster(&total,&alive,&up,&sa,&su)&&total==4&&alive==3&&up==1&&sa&&su);
  local=2;assert(LastMusicRoster(&total,&alive,&up,&sa,&su)&&sa&&!su);
@@ -115,8 +129,9 @@ def paint_gates():
 static bool g_optLastMusic=false,g_menuVisible=false,g_menuParked=false,features=true,g_lastMusicAutoStop=true,g_lastMusicNotice=true;
 static int g_menuPage=0,kMenuPageLastMusic=104,g_lastMusicVolume=100,g_lastMusicMode=2,g_lastMusicAdjustSel=0;
 static DWORD g_lastMusicNoticeBorn=0,g_lastMusicNoticeUntil=0;static unsigned publishedStart=0;
+static std::atomic_bool g_lastMusicSwap{false};
 static std::atomic_bool g_ready{true},g_paintInGame{true},g_paintLoading{false},g_lastMusicRoundFailed{false},g_lastMusicReset{false},g_lastMusicEventWanted{false};
-static DWORD tick=10000;static int configures=0,pumps=0,rosters=0,starts=0,upCount=1,totalCount=4,aliveCount=3;static bool rosterValid=true,enabled=false,active=false,allow=false;
+static DWORD tick=10000;static int configures=0,pumps=0,rosters=0,starts=0,upCount=1,totalCount=4,aliveCount=3;static bool selfPresent=true,rosterValid=true,enabled=false,active=false,allow=false;
 static DWORD TestTick(){return tick;}
 #define GetTickCount TestTick
 static bool LastMusicMenuActive(){return g_menuVisible && !g_menuParked && g_menuPage == kMenuPageLastMusic;}
@@ -127,16 +142,18 @@ static void SkeetoLastMusicResourcePump(bool a){++pumps;allow=a;}
 static int SkeetoLastMusicState(){return 1;}
 static unsigned SkeetoLastMusicStartedGeneration(){return active?publishedStart:0;}
 static void MenuMarkDirty(){}
-static bool LastMusicRoster(int* t,int* a,int* s,bool* sa,bool* ss){++rosters;*t=totalCount;*a=aliveCount;*s=upCount;*sa=aliveCount>0;*ss=upCount>0;return rosterValid;}
+static bool LastMusicRoster(int* t,int* a,int* s,bool* sa,bool* ss){++rosters;*t=totalCount;*a=aliveCount;*s=upCount;*sa=selfPresent&&aliveCount>0;*ss=selfPresent&&upCount>0;return rosterValid;}
 '''
     source += block(music, r'^static bool LastMusicShouldPlay\(')
     source += block(music, r'^bool LastMusicNoticeWanted\(')
+    source += block(music, r'^void LastMusicRequestReset\(') + block(music, r'^void LastMusicOnEvent\(')
     source += block(music, r'^void LastMusicPaintPump\(')
     source += block(music, r'^void LastMusicOnLevelInit\(')
     level = block(cpp, r'^void __fastcall Hooked_LevelInitPreEntity\(')
     source += r'''
 static std::atomic_bool g_run{true};
 static void (*g_origLevelInitPre)(void*,void*,const char*)=nullptr;
+static void FastLoadOnClientLevelInit(const char*){}
 static void SurvivorGlowUnhook(){}
 static void ListenOnLevelInit(){}
 namespace skvpkexp{struct Controller{unsigned enabled=0;void SetMap(const char*){}};static Controller g_controller;}
@@ -149,34 +166,64 @@ static void MainUiConsumeExpertPending(){}static void MainUiQuickTestLoadoutLeve
     source += r'''
 int main(){
  LastMusicPaintPump();assert(configures==0&&pumps==0&&rosters==0);
+ g_optLastMusic=true;upCount=2;aliveCount=2;LastMusicPaintPump();
+ tick+=500;LastMusicPaintPump();assert(!active);
+ // The spectator is already gone, but the replacement has not replicated yet.
+ totalCount=3;aliveCount=upCount=1;tick+=1000;LastMusicPaintPump();assert(!active && starts==0);
+ totalCount=4;aliveCount=upCount=2;tick+=350;LastMusicPaintPump();assert(!active && starts==0);
+ g_optLastMusic=false;LastMusicPaintPump();rosters=0;upCount=1;aliveCount=3;
  g_optLastMusic=true;LastMusicPaintPump();assert(enabled&&!active&&rosters==0);
- tick+=500;LastMusicPaintPump();assert(active&&rosters==1&&g_lastMusicEventWanted);
+ tick+=500;LastMusicPaintPump();assert(!active);tick+=350;LastMusicPaintPump();assert(active&&rosters==2&&g_lastMusicEventWanted);
  assert(!LastMusicNoticeWanted());publishedStart=1;++tick;LastMusicPaintPump();assert(LastMusicNoticeWanted()&&g_lastMusicNoticeUntil==tick+5000);
- const DWORD noticeEnd=g_lastMusicNoticeUntil;tick+=998;LastMusicPaintPump();assert(rosters==1&&g_lastMusicNoticeUntil==noticeEnd);++tick;LastMusicPaintPump();assert(rosters==2&&starts==1);
- upCount=2;tick+=1000;LastMusicPaintPump();assert(!active);
- upCount=1;tick+=1000;LastMusicPaintPump();assert(active&&starts==2);
- g_lastMusicAutoStop=false;upCount=2;tick+=1000;LastMusicPaintPump();assert(active);
+ const DWORD noticeEnd=g_lastMusicNoticeUntil;tick+=998;LastMusicPaintPump();assert(rosters==2&&g_lastMusicNoticeUntil==noticeEnd);++tick;LastMusicPaintPump();assert(rosters==3&&starts==1);
+ upCount=2;tick+=1000;LastMusicPaintPump();assert(active);tick+=350;LastMusicPaintPump();assert(!active);
+ upCount=1;tick+=1000;LastMusicPaintPump();tick+=350;LastMusicPaintPump();assert(active&&starts==2);
+ g_lastMusicAutoStop=false;upCount=2;tick+=1000;LastMusicPaintPump();tick+=350;LastMusicPaintPump();assert(active);
  g_lastMusicAutoStop=true,g_lastMusicNotice=true;tick+=1000;LastMusicPaintPump();assert(!active);
- upCount=1;tick+=1000;LastMusicPaintPump();assert(active&&starts==3);rosters=2;
+ upCount=1;tick+=1000;LastMusicPaintPump();tick+=350;LastMusicPaintPump();assert(active&&starts==3);rosters=2;
  assert(g_lastMusicNoticeUntil==0);g_paintLoading=true;tick+=250;LastMusicPaintPump();assert(!active&&!allow&&rosters==2);
- g_paintLoading=false;tick+=1000;LastMusicPaintPump();assert(active&&rosters==3);
- g_lastMusicReset=true;tick+=250;LastMusicPaintPump();assert(!active&&rosters==3);
- tick+=999;LastMusicPaintPump();assert(rosters==3);++tick;LastMusicPaintPump();assert(active&&rosters==4);
+ g_paintLoading=false;tick+=1000;LastMusicPaintPump();tick+=350;LastMusicPaintPump();assert(active&&rosters==4);
+ g_lastMusicReset=true;tick+=250;LastMusicPaintPump();assert(!active&&rosters==4);
+ tick+=999;LastMusicPaintPump();assert(rosters==4);++tick;LastMusicPaintPump();assert(!active);tick+=350;LastMusicPaintPump();assert(active&&rosters==6);
  g_optLastMusic=false;LastMusicPaintPump();assert(!enabled&&!active&&!g_lastMusicEventWanted);
- const int stopped=configures;for(int i=0;i<100;++i){tick+=1000;LastMusicPaintPump();}assert(configures==stopped&&rosters==4);
- g_menuVisible=true;g_menuPage=kMenuPageLastMusic;LastMusicPaintPump();assert(enabled&&!active&&rosters==4);
+ const int stopped=configures;for(int i=0;i<100;++i){tick+=1000;LastMusicPaintPump();}assert(configures==stopped&&rosters==6);
+ g_menuVisible=true;g_menuPage=kMenuPageLastMusic;LastMusicPaintPump();assert(enabled&&!active&&rosters==6);
  g_lastMusicAdjustSel=2;assert(!LastMusicNoticeWanted());g_menuVisible=false;LastMusicPaintPump();assert(!enabled&&!active);
- g_optLastMusic=true;features=true;g_menuVisible=true;g_lastMusicAdjustSel=2;assert(LastMusicNoticeWanted());g_lastMusicNotice=false;assert(!LastMusicNoticeWanted());g_lastMusicNotice=true;features=false;assert(!LastMusicNoticeWanted());g_menuVisible=false;LastMusicPaintPump();assert(!enabled&&rosters==4);
+ g_optLastMusic=true;features=true;g_menuVisible=true;g_lastMusicAdjustSel=2;assert(LastMusicNoticeWanted());g_lastMusicNotice=false;assert(!LastMusicNoticeWanted());g_lastMusicNotice=true;features=false;assert(!LastMusicNoticeWanted());g_menuVisible=false;LastMusicPaintPump();assert(!enabled&&rosters==6);
  // Map initialization must rearm even if no loading Paint or reset event was delivered.
  features=true;g_optLastMusic=true;g_lastMusicAutoStop=false;
- totalCount=4;aliveCount=4;upCount=1;tick+=1000;LastMusicPaintPump();tick+=1000;LastMusicPaintPump();assert(active);
+ totalCount=4;aliveCount=4;upCount=1;tick+=1000;LastMusicPaintPump();tick+=1000;LastMusicPaintPump();tick+=350;LastMusicPaintPump();assert(active);
  for(int mode : {2,0}){
   g_lastMusicMode=mode;aliveCount=mode==0?0:4;upCount=mode==0?0:1;
-  g_lastMusicReset=true;LastMusicPaintPump();tick+=1000;LastMusicPaintPump();assert(active);
+  g_lastMusicReset=true;LastMusicPaintPump();tick+=1000;LastMusicPaintPump();tick+=350;LastMusicPaintPump();assert(active);
   const int before=starts;
   Hooked_LevelInitPreEntity(nullptr,nullptr,"test_map");
-  LastMusicPaintPump();assert(!active);tick+=1000;LastMusicPaintPump();assert(active&&starts==before+1);
+  LastMusicPaintPump();assert(!active);tick+=1000;LastMusicPaintPump();tick+=350;LastMusicPaintPump();assert(active&&starts==before+1);
  }
+ g_lastMusicAutoStop=true;
+ for(int mode=0;mode<5;++mode){
+  g_lastMusicMode=mode;g_lastMusicReset=true;LastMusicPaintPump();
+  aliveCount=upCount=mode==0?0:1;tick+=1000;LastMusicPaintPump();assert(!active);
+  LastMusicOnEvent("player_bot_replace");tick+=350;LastMusicPaintPump();assert(!active);
+  aliveCount=upCount=2;tick+=1000;LastMusicPaintPump();assert(!active);
+  aliveCount=upCount=mode==0?0:1;tick+=1000;LastMusicPaintPump();assert(!active);
+  tick+=350;LastMusicPaintPump();assert(active);
+  const int before=starts;
+  if(mode>=3){
+   selfPresent=false;tick+=1000;LastMusicPaintPump();assert(active);
+   selfPresent=true;tick+=350;LastMusicPaintPump();assert(active&&starts==before);
+  }
+  rosterValid=false;tick+=1000;LastMusicPaintPump();assert(active);rosterValid=true;
+  aliveCount=upCount=2;tick+=1000;LastMusicPaintPump();assert(active);
+  LastMusicOnEvent("bot_player_replace");tick+=350;LastMusicPaintPump();assert(active);
+  aliveCount=upCount=mode==0?0:1;tick+=1000;LastMusicPaintPump();assert(active&&starts==before);
+ }
+ // Replacement events can also come from infected bots. A burst must not starve sampling.
+ LastMusicRequestReset();LastMusicPaintPump();g_lastMusicMode=2;aliveCount=upCount=1;
+ for(int i=0;i<10;++i){tick+=250;LastMusicOnEvent("bot_player_replace");LastMusicPaintPump();}
+ assert(active);
+ LastMusicRequestReset();LastMusicPaintPump();g_lastMusicMode=0;LastMusicOnEvent("mission_lost");
+ tick+=1000;LastMusicPaintPump();assert(active);
  puts("PASS: production Paint cadence, trigger/auto-stop, actual-start notice, disabled/menu gates and LevelInit rearming without loading Paint/events");
 }
 '''

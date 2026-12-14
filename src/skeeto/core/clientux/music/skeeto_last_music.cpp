@@ -23,6 +23,7 @@ static DWORD g_lastMusicNoticeBorn = 0, g_lastMusicNoticeUntil = 0;
 static unsigned long g_lastMusicHudFont = 0;
 static int g_lastMusicHudFontTall = 0;
 static int g_lastMusicMode = 2, g_lastMusicVolume = 100, g_lastMusicVolumeStep = 5;
+static std::atomic_bool g_lastMusicSwap{false};
 static std::atomic_bool g_lastMusicEventWanted{false}, g_lastMusicRoundFailed{false}, g_lastMusicReset{false};
 
 LastMusicMenuState LastMusicMenuOptions() {
@@ -194,6 +195,9 @@ void LastMusicOnLevelInit() {
 void LastMusicOnEvent(const char* n) {
 	if (n && (!strcmp(n, "round_start") || !strcmp(n, "game_newmap") || !strcmp(n, "map_transition")))
 		LastMusicRequestReset();
+	else if (n && g_lastMusicEventWanted.load(std::memory_order_acquire) &&
+	         (!strcmp(n, "player_bot_replace") || !strcmp(n, "bot_player_replace")))
+		g_lastMusicSwap.store(true, std::memory_order_release);
 	else if (n && !strcmp(n, "mission_lost") && g_lastMusicEventWanted.load(std::memory_order_acquire))
 		g_lastMusicRoundFailed.store(true, std::memory_order_release);
 }
@@ -327,9 +331,10 @@ static bool LastMusicRoster(int* total, int* alive, int* standing, bool* selfAli
 			PlayerInfo info{};
 			if (!EngPlayerInfo(i, &info) || !info.name[0]) continue;
 			int team = 0, aliveV = 0, incapV = 0;
-			if (!TabPrRead(pr, TabPrField::Team, i, &team) || team != 2) continue;
-			if (!TabPrRead(pr, TabPrField::Alive, i, &aliveV)) continue;
-			if (!TabPrRead(pr, TabPrField::Incapacitated, i, &incapV)) continue;
+			if (!TabPrRead(pr, TabPrField::Team, i, &team)) return false;
+			if (team != 2) continue;
+			if (!TabPrRead(pr, TabPrField::Alive, i, &aliveV)) return false;
+			if (!TabPrRead(pr, TabPrField::Incapacitated, i, &incapV)) return false;
 			uint8_t hanging = 0;
 			void* e = EntGet(i);
 			if (e && EntReadable(e)) {
@@ -379,8 +384,9 @@ void LastMusicPaintPump() {
 	const bool feature = g_optLastMusic && SkeetoFeaturesOn();
 	const bool menu = LastMusicMenuActive();
 	static bool wantedBefore = false, conditionBefore = false;
+	static bool swapDeferred = false;
 	static DWORD sampleAt = 0, settleUntil = 0;
-	static int stateBefore = -2;
+	static int stateBefore = -2, pendingMode = -1;
 	static unsigned seenStart = 0;
 	const bool wanted = feature || menu;
 	if (!wanted && !wantedBefore) {
@@ -393,6 +399,7 @@ void LastMusicPaintPump() {
 		sampleAt = 0;
 		settleUntil = now + 500;
 		conditionBefore = false;
+		pendingMode = -1;
 		g_lastMusicRoundFailed = false;
 		wantedBefore = wanted;
 	}
@@ -402,9 +409,11 @@ void LastMusicPaintPump() {
 	                    g_paintInGame.load(std::memory_order_relaxed) &&
 	                    !g_paintLoading.load(std::memory_order_relaxed);
 	if (reset || !inGame) {
+		swapDeferred = false;
 		SkeetoLastMusicSetActive(false);
 		g_lastMusicNoticeUntil = 0;
 		conditionBefore = false;
+		pendingMode = -1;
 		sampleAt = 0;
 		settleUntil = now + 1000;
 		if (!inGame) g_lastMusicRoundFailed = false;
@@ -425,14 +434,35 @@ void LastMusicPaintPump() {
 		stateBefore = state;
 		MenuMarkDirty();
 	}
+	// A handoff can arrive before or after the first partial roster.
+	// Infected bots also emit these events. Defer at most once per decision,
+	// including its confirmation sample, so repeated swaps cannot starve it.
+	if (g_lastMusicSwap.exchange(false, std::memory_order_acq_rel) && inGame && !reset && !swapDeferred) {
+		swapDeferred = true;
+		pendingMode = -1;
+		sampleAt = now + 1000;
+	}
 	if (!inGame || (LONG)(now - settleUntil) < 0 || (sampleAt && (LONG)(now - sampleAt) < 0)) return;
 	sampleAt = now + 1000;
 	int total = 0, alive = 0, standing = 0;
 	bool selfAlive = false, selfStanding = false;
 	const bool valid = LastMusicRoster(&total, &alive, &standing, &selfAlive, &selfStanding);
-	const bool condition =
-	    valid && LastMusicShouldPlay(g_lastMusicMode, total, alive, standing, selfAlive, selfStanding,
-	                                 g_lastMusicRoundFailed.load(std::memory_order_acquire));
+	if (!valid) {
+		swapDeferred = false;
+		pendingMode = -1;
+		return;
+	}
+	const bool failed = g_lastMusicRoundFailed.load(std::memory_order_acquire);
+	const bool condition = LastMusicShouldPlay(g_lastMusicMode, total, alive, standing, selfAlive, selfStanding, failed);
+	// Confirm both edges, including when the replacement event is late or missing.
+	if (condition != conditionBefore && pendingMode != g_lastMusicMode &&
+	    !(g_lastMusicMode == 0 && failed && condition)) {
+		pendingMode = g_lastMusicMode;
+		sampleAt = now + 350;
+		return;
+	}
+	swapDeferred = false;
+	pendingMode = -1;
 	if (condition && !conditionBefore)
 		SkeetoLastMusicSetActive(true);
 	else if (!condition && g_lastMusicAutoStop)

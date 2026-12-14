@@ -42,7 +42,8 @@ Use the repo code-review skill. Select tests by impact; skip unchanged update pi
 ## Commands and changelog
 
 - Maintain `packages/Skeeto-dev/Skeeto/Commands.txt` as a command index, not release notes. Classify ConCommands, ConVars, and launch options, match the registration code, and omit version numbers.
-- In the packaged changelog, append user-visible changes since the last distributed version under the existing bilingual categories. Do not rewrite past entries or list unpublished trial-and-error separately.
+- Before each development commit and push, include matching Chinese and English notes for player-visible changes in `packages/Skeeto-dev/Skeeto_更新日志.txt`. Keep them under `## 未发布 / Unreleased` in the existing categories. Update an existing entry when refining the same change. Internal-only changes need no player-facing entry.
+- Add the version number and release date only when preparing an authorized formal release. Check both languages against changes since the last distributed version and leave previously released entries intact.
 
 ## Repository docs and Git
 
