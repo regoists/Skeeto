@@ -23,6 +23,8 @@ Use the [root build gate](../../AGENTS.md) for ordinary code work. This guide ow
 
 ## Release
 
+A request to publish a formal Skeeto version authorizes the full GitHub release flow below, including fast-forward promotion to `main`, the version tag and public Release. Complete these actions automatically unless the user narrows the scope. A build, version edit, ordinary push or branch sync alone does not trigger publication. Workshop uploads and changes to formal desktop artifacts still need specific authorization.
+
 1. Change root `VERSION.txt` only if authorized. Run `cmd /c src\skeeto\build.bat`; it builds CacheHost → Core (embedded RCDATA), WinINet proxy, and Setup, refreshes the master and local outputs, then attempts development deployment. It does not create a desktop release or a same-content `necola.dll`. The CacheHost executable is not shipped separately.
 2. Verify the master version, layout, manifest, new core/proxy hashes, and system x86 WinINet exports. Compare installed DLLs for a claimed deploy. Use `SKEETO_GAME_ROOT` or ignored `src/skeeto/build.local.bat` for machine paths. The exclusive-open probe checks the actual DLL targets, not merely the process list. A lock, failed migration, or failed byte verification can skip deployment with build exit 0; follow the root gate.
 3. For an authorized desktop copy, use the verified master. To compress a prepared copy pass the version explicitly to `tools/pack_skeeto_desktop_zip_vpk.py`; it validates and packages one prepared folder, not a source/doc sync.
@@ -72,11 +74,17 @@ Read this section when the change involves Workshop/VPK detection, VERSION/READY
 
 ## Promote a verified dev commit to main
 
-Use the fast-forward promotion procedure below. Check the [effective rules for main](https://api.github.com/repos/regoists/Skeeto/rules/branches/main) at promotion time. [Windows x86 CI](../../.github/workflows/windows-x86.yml) is a project verification gate; its existence does not by itself make it a required GitHub status check. Promotion, tag creation, Release publication, and Workshop upload are separate actions.
+Use the fast-forward promotion procedure below. Check the [effective rules for main](https://api.github.com/repos/regoists/Skeeto/rules/branches/main) at promotion time. [Windows x86 CI](../../.github/workflows/windows-x86.yml) is a project verification gate; its existence does not by itself make it a required GitHub status check. For a formal release, continue to publication after promotion succeeds.
 
 - Fetch both remote branches and record the exact `origin/dev` SHA for the candidate. Confirm `git merge-base --is-ancestor origin/main <candidate-sha>` succeeds. Stop and review if the branches diverged; do not force-push.
 - Check the **Windows x86 verification** workflow's `offline` job succeeded for that exact **dev push SHA**, not merely the last green run or a different PR merge SHA. A queued or cancelled run is not a pass. Check for any still-required live validation separately.
-- With explicit promotion approval, push that same SHA to `refs/heads/main` without force. Verify the SHA on both remote branches. Verify the main push run as a second check, not as a substitute for checking dev first.
+- For a formal release or an explicitly requested promotion, push that same SHA to `refs/heads/main` without force. Verify the SHA on both remote branches. Verify the main push run as a second check, not as a substitute for checking dev first.
 - If a regression ships to main, create a revert or forward-fix on dev, verify it, and promote that new commit. Do not reset or force-push a protected branch.
 
 Do not enable **Require a pull request** while the owner relies on direct fast-forward promotion and exact branch SHA parity. A required status check from GitHub Actions can be evaluated separately before mandating PRs; verify the observed check context and whether it accepts a passing dev push for the candidate before enforcing it. Any ruleset change needs explicit owner approval and an agreed recovery path. See [GitHub's available rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets).
+
+## Publish the verified version
+
+1. After both Windows x86 checks pass, create and push an annotated `vX.Y.Z` tag at the verified release SHA. Confirm the remote tag resolves to that commit. Reuse a matching tag on retry. If it points elsewhere, stop and report the conflict. Never move a published tag.
+2. Publish a GitHub Release named `Skeeto X.Y.Z` for that tag. Use the matching bilingual changelog section and attach the verified `Skeeto_X.Y.Z.zip` and `Skeeto_X.Y.Z.vpk`. Staging a draft during verification is fine. Link the compatible preset pack from the separate asset repository.
+3. Verify the public release, tag, filenames, sizes and SHA-256 digests against the prepared files. Report the release URL and commit. If interrupted, check the existing tag, draft and attachments before resuming. Report any unfinished step explicitly.
