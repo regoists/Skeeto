@@ -5,6 +5,7 @@
 static int calls=0,checks=0,failures=0;
 static int laserModelCalls=0,precachedLaser=-1;
 int LaserRoundModelKey(){++laserModelCalls;return precachedLaser;}
+int g_hudNudgeStep=1;
 void* g_engine=nullptr;void* g_entlist=nullptr;
 std::atomic<unsigned> g_campaignMapEpoch{0};
 void Log(const char*,...){}
@@ -259,6 +260,12 @@ static void LiveEditing(){
     SetBoxes(1,{100,100,100,40},{104,104,92,16});layout::items[1]={1,draftX,0,105};layout::ResetCursor();
     layout::Key(VK_RIGHT,false,true);
     Check(layout::boxes[1].x==101,"free move ignores alignment");
+    g_hudNudgeStep=5;
+    layout::Key(VK_RIGHT,false,true,g_hudNudgeStep);
+    Check(layout::boxes[1].x==106,"radar uses the global HUD movement step");
+    layout::Key(VK_LEFT,true,true,g_hudNudgeStep);
+    Check(layout::boxes[1].x==96,"radar retains the Shift step");
+    g_hudNudgeStep=1;
     // Esc exits but never rolls back a live edit.
     int before=options::values[options::LayoutBase+5];
     SetBoxes(1,{300,100,100,40},{304,104,92,16});layout::ResetCursor();

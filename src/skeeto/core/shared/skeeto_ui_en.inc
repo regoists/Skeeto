@@ -654,8 +654,8 @@ SKEETO_UI(Text_3eb17d28, L"Ellis startled the Witch")
 SKEETO_UI(Text_3f0ac02e, L"Character switched: %s")
 // L"终局救援"
 SKEETO_UI(Text_3f855867, L"Finale Rescue")
-// L"[1] 显示在场特感总数 %s"
-SKEETO_UI(Text_3fc5a8a7, L"[1] Show active SI total %s")
+// L"[1] 显示普通特感总数 %s"
+SKEETO_UI(Text_3fc5a8a7, L"[1] Show regular SI total %s")
 // L"显示呕吐判定调试（极其容易掉帧）"
 SKEETO_UI(Text_3ff9ef59, L"Show vomit hit-detection debug (severe FPS impact)")
 // L"[0] 关闭"
@@ -881,8 +881,8 @@ SKEETO_UI(Text_5a93760f, L"Games as Coach")
 SKEETO_UI(Text_5a9428d1, L"[3] Color [%s]")
 // L"[4] 整体大小 【%d%%】"
 SKEETO_UI(Text_5b90cefa, L"[4] Overall size [%d%%]")
-// L"统计当前已经生成且存活的特感玩家；未出生的灵魂特感不计入。Tank 计入特感总数。"
-SKEETO_UI(Text_5bcb188a, L"Counts spawned, living SI players; excludes unspawned ghosts. Tanks count toward the SI total.")
+// L"特感总数只统计六种已生成且存活的普通特感，不含 Tank 和灵魂状态的特感。"
+SKEETO_UI(Text_5bcb188a, L"Counts the six regular living SI classes. Excludes Tanks and ghosts.")
 // L"[2] 胆汁瓶地面倒计时 %s"
 SKEETO_UI(Text_5c2a7d50, L"[2] Bile ground countdown %s")
 // L"等待救援车"
@@ -1798,8 +1798,8 @@ SKEETO_UI(Text_ce81b9c5, L"    Arrow keys move this panel (hold to repeat, Shift
 SKEETO_UI(Text_ceb1cc64, L"    Disable server bot enhancements when using this, especially on Qishui servers. Their ConVars often break this feature; only the server owner can fix that.")
 // L"[3] 关闭普感布偶/尸体 %s"
 SKEETO_UI(Text_cf0f9d87, L"[3] Disable common infected ragdolls/bodies %s")
-// L"    分别显示当前已生成且存活的特感总数与 Smoker 数量；每 0.5 秒检查一次玩家槽位"
-SKEETO_UI(Text_cf296a7e, L"    Spawned, living special infected total and Smoker count; checks player slots every 0.5 seconds")
+// L"    显示普通特感、普感与 Smoker 数量，特感总数不含 Tank"
+SKEETO_UI(Text_cf296a7e, L"    Regular SI, common infected and Smoker counts. The SI total excludes Tanks.")
 // L"[2] 只显示当前弹匣 %s"
 SKEETO_UI(Text_cf4ec8a1, L"[2] Current clip only %s")
 // L"    同时写入阴影渲染距离上限，缓解部分场景阴影范围异常。"
@@ -3002,7 +3002,7 @@ SKEETO_UI(OverlayHudEntry, L"[4] Overlay HUD")
 SKEETO_UI(OverlayHudHint, L"Standalone transparent HUDs. Their switches, size and position are independent of the in-game HUD modules.")
 SKEETO_UI(OverlayHudAmmoTarget, L"Ammo arc")
 SKEETO_UI(OverlayHudReloadTarget, L"Reload ring")
-SKEETO_UI(OverlayHudControls, L"Arrow keys move 8px; hold Shift to move 32px. Use -/+ to resize.")
+SKEETO_UI(OverlayHudControls, L"Arrow keys use the global HUD step. Hold Shift for 32 px. Use -/+ to resize.")
 
 SKEETO_UI(TeamWorldNames, L"Always show survivor names")
 SKEETO_UI(TeamWorldNamesDesc, L"    Show other survivors through obstacles, regardless of distance or crosshair; unavailable in Realism")
@@ -4469,3 +4469,12 @@ SKEETO_UI(KillStreakHudStyleRow, L"[7] Display Style [%s]")
 SKEETO_UI(SiPresenceCommon, L"COMMON")
 SKEETO_UI(SiPresenceSmoker, L"SMOKER")
 SKEETO_UI(SiPresenceToggleCommon, L"[5] Show common infected count %s")
+
+SKEETO_UI(BossPresenceName, L"Tank / Witch count HUD")
+SKEETO_UI(BossPresenceDesc, L"    Show live Tanks on the left and replicated Witches on the right. Toggle each separately.")
+SKEETO_UI(BossPresenceHint, L"Gray means zero. Colors intensify for multiple bosses. Only live Witches replicated to this client count. Distant Witches may be missing.")
+SKEETO_UI(BossPresenceTank, L"[1] Show Tank count %s")
+SKEETO_UI(BossPresenceWitch, L"[2] Show Witch count %s")
+
+SKEETO_UI(HudNudgeName, L"HUD movement step")
+SKEETO_UI(HudNudgeDesc, L"    Move 1–8 pixels per arrow press. Cycle with the number key. Hold Shift for large steps.")

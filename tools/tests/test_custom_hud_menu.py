@@ -63,7 +63,8 @@ assert "开启物资雷达后游戏可能会有掉帧现象。" not in source
 assert actions.count("TogglePauseSampling") == 1
 assert actions.count("ToggleHideAllCustomHud") == 1
 assert actions.count("ToggleHudResolutionScale") == 1
-assert actions[5] == "OpenSettings" and rows[5].group("target") == "kMenuPageHudSteamAvatars"
+assert actions[5] == "AdjustNudgeStep"
+assert actions[6] == "OpenSettings" and rows[6].group("target") == "kMenuPageHudSteamAvatars"
 steam_rows = array_rows(source, "kHudSteamAvatarMenuItems")
 assert [row[2] for row in steam_rows] == ["&g_optHudSteamAvatars", "&g_optStockHudSteamAvatars"]
 assert "g_menuPage == kMenuPageHudSteamAvatars" in key

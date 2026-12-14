@@ -740,7 +740,7 @@ static void EndEdit(){
 }
 // Record edits immediately; the shared settings pump debounces writes to disk.
 static void ApplyEditKey(unsigned key){
-    const int action=layout::Key(key,(GetAsyncKeyState(VK_SHIFT)&0x8000)!=0,(GetAsyncKeyState(VK_CONTROL)&0x8000)!=0);
+    const int action=layout::Key(key,(GetAsyncKeyState(VK_SHIFT)&0x8000)!=0,(GetAsyncKeyState(VK_CONTROL)&0x8000)!=0,g_hudNudgeStep);
     if(action==2)EndEdit();
     else if(action==4)SaveLayoutItem(layout::selected);
 }

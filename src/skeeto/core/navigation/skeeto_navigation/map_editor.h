@@ -61,11 +61,11 @@ struct MapEditor {
         if(travelY&&nextY!=y)posY=(nextY*10000+travelY/2)/travelY;
         return true;
     }
-    bool Step(unsigned now,int width,int height,int& size,int& posX,int& posY,bool fastStep){
+    bool Step(unsigned now,int width,int height,int& size,int& posX,int& posY,int stepPx){
         if(!active)return false;
         bool changed=false;
         int dx=int(held[1])-int(held[0]),dy=int(held[3])-int(held[2]);
-        if(movement.Step(now,dx,dy))changed=Move(width,height,size,posX,posY,dx,dy,fastStep?8:2);
+        if(movement.Step(now,dx,dy))changed=Move(width,height,size,posX,posY,dx,dy,stepPx);
         int ds=int(held[4])-int(held[5]);
         if(zoom.Step(now,ds,0)){
             int next=Limit(size+ds*20,180,480);
@@ -73,7 +73,7 @@ struct MapEditor {
         }
         return changed;
     }
-    bool StepPosition(unsigned now,int width,int height,int boxW,int boxH,int& posX,int& posY,bool fastStep){
+    bool StepPosition(unsigned now,int width,int height,int boxW,int boxH,int& posX,int& posY,int stepPx){
         if(!active)return false;
         int dx=int(held[1])-int(held[0]),dy=int(held[3])-int(held[2]);
         if(!movement.Step(now,dx,dy))return false;
@@ -86,8 +86,6 @@ struct MapEditor {
         center=Limit(center,minCenter,maxCenter);
         int x=center-boxW/2;
         int y=margin+(travelY*posY+5000)/10000;
-        // Match the shared custom-HUD editor: 8 px normally, 32 px with Shift.
-        const int stepPx=fastStep?32:8;
         int nextCenter=Limit(center+dx*stepPx,minCenter,maxCenter);
         int nextX=nextCenter-boxW/2;
         int nextY=Limit(y+dy*stepPx,margin,margin+travelY);

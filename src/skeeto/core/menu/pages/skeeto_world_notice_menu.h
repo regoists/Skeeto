@@ -479,6 +479,48 @@ void TankRockNoticeMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitl
 	
 }
 
+enum class BossPresenceAction { Tank, Witch, Scale, Reset };
+struct BossPresenceMenuItem { UiId id; const wchar_t* text; BossPresenceAction action; };
+inline constexpr BossPresenceMenuItem kBossPresenceMenuItems[] = {
+	{UiId::BossPresenceTank, L"[1] 显示 Tank 数量 %s", BossPresenceAction::Tank},
+	{UiId::BossPresenceWitch, L"[2] 显示 Witch 数量 %s", BossPresenceAction::Witch},
+	{UiId::Text_97b80292, L"[3] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift+`-`/`=`", BossPresenceAction::Scale},
+	{UiId::Text_96a4811a, L"[4] 复位位置（上中）", BossPresenceAction::Reset},
+};
+static_assert(_countof(kBossPresenceMenuItems) <= kMenuItemsPerPage);
+
+template <class Line, class Rule, class Footer>
+void BossPresenceHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF title, COLORREF hint, COLORREF adjust) {
+	const auto& boss = g_bossPresence;
+	wchar_t buf[192]{};
+	line(10, title, UiText(UiId::BossPresenceName, L"Tank / Witch 数量 HUD"));
+	rule();
+	int y = SurfWrapDesign(48, hint, UiText(UiId::BossPresenceHint, L"灰色表示零只，单只亮色，多只加深警示。Witch 只统计客户端已同步的存活个体，远处可能漏计。"), MenuHintGap());
+	const int step = MenuDesignLineH() + 10;
+	int digit = 0;
+	for (const auto& item : kBossPresenceMenuItems) {
+		const auto text = UiText(item.id, item.text);
+		COLORREF color = adjust;
+		if (item.action == BossPresenceAction::Scale)
+			swprintf_s(buf, text, boss.scale, boss.font);
+		else if (item.action == BossPresenceAction::Reset)
+			wcsncpy_s(buf, text, _TRUNCATE);
+		else {
+			const bool enabled = item.action == BossPresenceAction::Tank ? boss.tank : boss.witch;
+			swprintf_s(buf, text, MenuOnOff(enabled));
+			color = MenuToggleRgb(enabled);
+		}
+		MenuRenumberItem(buf, _countof(buf), ++digit);
+		line(y, color, buf);
+		y += step;
+		if (item.action == BossPresenceAction::Scale) {
+			line(y, hint, UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"));
+			y += step;
+		}
+	}
+	footer();
+}
+
 template <class Line, class Rule, class Footer>
 void SiPresenceHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF cText,
 	COLORREF cHint, COLORREF cMuted, COLORREF cHudOff, COLORREF cAdjust) {
@@ -489,13 +531,13 @@ void SiPresenceHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle
 		rule();
 		int y = 48;
 		const int lh = MenuDesignLineH();
-		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_5bcb188a, L"统计当前已经生成且存活的特感玩家；未出生的灵魂特感不计入。Tank 计入特感总数。"), MenuHintGap());
+		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_5bcb188a, L"特感总数只统计六种已生成且存活的普通特感，不含 Tank 和灵魂状态的特感。"), MenuHintGap());
 		for (int i = 0; i < SinglePageMenuItemCount(kSiPresenceHudMenuItems); ++i) {
 			const int digit = i + 1;
 			COLORREF rowColor = cText;
 			switch (kSiPresenceHudMenuItems[i].action) {
 			case SiPresenceHudMenuAction::ToggleTotal:
-				swprintf_s(buf, 192, UiText(UiId::Text_3fc5a8a7, L"[1] 显示在场特感总数 %s"), MenuOnOff(g_optSiPresenceTotal));
+				swprintf_s(buf, 192, UiText(UiId::Text_3fc5a8a7, L"[1] 显示普通特感总数 %s"), MenuOnOff(g_optSiPresenceTotal));
 				rowColor = MenuToggleRgb(g_optSiPresenceTotal);
 				break;
 			case SiPresenceHudMenuAction::ToggleSmoker:

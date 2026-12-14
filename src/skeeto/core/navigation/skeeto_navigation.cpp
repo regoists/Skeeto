@@ -3,6 +3,7 @@
 // Skeeto's Paint/menu/settings lifecycle and has no L4N platform dependency.
 #include "navigation/skeeto_navigation.h"
 #include "bus/skeeto_host.h"
+#include "settings/skeeto_hud_gate_settings.h"
 #include "clientux/listen/skeeto_listen_director.h"
 #include "clientux/system/skeeto_laser_round.h"
 #include "navigation/skeeto_navigation/controls.h"
@@ -662,8 +663,8 @@ void Pump(bool inGame,bool gameUiVisible,bool menuVisible){
     if(gameUiVisible||consoleVisible){if(mapEditor.active)EndPositionEdit();liveFrame=false;progressPlayable=false;return;}
     if(menuShown&&mapEditor.active)EndPositionEdit();
     if(mapEditor.active&&(settings.enabled||worldHudEditing)){int w=0,h=0;VCall<void(__thiscall*)(void*,int&,int&)>(engine,5)(engine,w,h);const bool fastStep=(GetAsyncKeyState(VK_SHIFT)&0x8000)!=0;bool changed=false;
-        if(w>=640&&h>=400&&w<=16384&&h<=16384){if(worldHudEditing){const int pixels=Limit(h/80,13,20);const WCHAR* preview=UiText(UiId::NavHud26,L"沿地面箭头前进");int chars=0;while(preview[chars]&&chars<30)++chars;const int boxW=Limit((chars+3)*pixels+20,210,w/2),boxH=pixels+20;changed=mapEditor.StepPosition(now,w,h,boxW,boxH,settings.worldHudX,settings.worldHudY,fastStep);}
-            else changed=mapEditor.Step(now,w,h,settings.size,settings.posX,settings.posY,fastStep);}
+        if(w>=640&&h>=400&&w<=16384&&h<=16384){if(worldHudEditing){const int pixels=Limit(h/80,13,20);const WCHAR* preview=UiText(UiId::NavHud26,L"沿地面箭头前进");int chars=0;while(preview[chars]&&chars<30)++chars;const int boxW=Limit((chars+3)*pixels+20,210,w/2),boxH=pixels+20;changed=mapEditor.StepPosition(now,w,h,boxW,boxH,settings.worldHudX,settings.worldHudY,HudPositionStep(fastStep));}
+            else changed=mapEditor.Step(now,w,h,settings.size,settings.posX,settings.posY,HudPositionStep(fastStep, 8));}
         if(changed){if(!worldHudEditing)sceneValid=terrainValid=false;settingsChanged=true;}}
     const bool presentation=settings.enabled||(settings.navigation&&settings.worldNavigation);
     if((presentation||(progressEnabled&&!progressRoundEnded))&&now-lastFrame>=unsigned(presentation?(1000+settings.refreshFps-1)/settings.refreshFps:500)){lastFrame=now;UpdateFrame();}

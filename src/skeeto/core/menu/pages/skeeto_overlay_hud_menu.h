@@ -194,7 +194,7 @@ if (!editPage) {
             L"外弧显示换弹进度，内弧显示距离下次开火的剩余时间。"), MenuHintGap());
     }
     y = SurfWrapDesign(y, cHint, UiText(UiId::OverlayHudControls,
-        L"方向键移动 8 像素，按住 Shift 移动 32 像素；-/+ 调整大小。"), MenuHintGap());
+        L"方向键按全局 HUD 步长移动，按住 Shift 移动 32 像素；-/+ 调整大小。"), MenuHintGap());
     y = SurfWrapDesign(y, RGB(255, 220, 80), UiText(UiId::OverlayHudPagePreview,
         L"本页始终预览当前 HUD；关闭菜单后由本项开关控制。"), MenuHintGap());
 }

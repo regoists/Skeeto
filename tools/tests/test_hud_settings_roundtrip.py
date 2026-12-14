@@ -127,6 +127,8 @@ static void CheckValues() {
     assert(!stock.progress && !stock.tips && stock.script);
     assert(!g_optMemoryHud && g_memoryHudOffX == 19 && g_memoryHudFont == 72);
     assert(g_memoryHudStyle == 1 && g_memoryHudInfo == 1 && g_memoryHudScale == 50);
+    assert(HudPositionStep(false) == 5 && HudPositionStep(true) == 32 && HudPositionStep(true, 8) == 8);
+    assert(g_bossPresence.tank && !g_bossPresence.witch && g_bossPresence.y == 220);
     assert(!g_optSiPresenceTotal && !g_optSiPresenceSmoker && !g_optSiPresenceCommon && g_siPresenceHudAlign == 5);
     assert(g_siPresenceHudOffX == -400 && g_siPresenceHudOffY == 86);
     assert(!g_optVoiceHud && g_voiceHudAbs && g_voiceHudOffX == 7680);
@@ -178,6 +180,8 @@ int main() {
     TankRockPathSetEnabled(true);
     Load(path);
     assert(!TankRockPathEnabled());
+    assert(HudPositionStep(false) == 1);
+    assert(!g_bossPresence.tank && !g_bossPresence.witch && g_bossPresence.y == 182);
     assert(!g_optMemoryHud && !g_optSiPresenceTotal && !g_optSiPresenceSmoker && g_optSiPresenceCommon && !g_optVoiceHud);
     assert(g_memoryHudOffX == 24 && g_siPresenceHudOffY == 86 && g_voiceHudFont == 16);
 
@@ -213,6 +217,8 @@ int main() {
         "memory_hud=0\nl4n_usage_hud_offset_x=81\nmemory_hud_offset_x=19\n"
         "l4n_usage_hud_offset_x=57\nl4n_usage_hud_info=0\n"
         "memory_hud_font=999\nmemory_hud_scale=1\nmemory_hud_style=-7\n"
+        "hud_nudge_step=5\n"
+        "si_presence_hud_boss_tank=1\nsi_presence_hud_boss_y=220\n"
         "si_presence_hud_total=0\nsi_presence_hud_total=1\nsi_presence_hud_total=invalid\n"
         "si_presence_hud_common=0\nsi_presence_hud_align=7\nsi_presence_hud_offset_x=-500\n"
         "voice_hud=1\nvoice_hud=0\nVOICE_HUD=1\nvoice_hud_abs=1\n"
@@ -367,6 +373,8 @@ def main():
         '#include "settings/skeeto_settings_registry.h"\n#include "hud/satellite/skeeto_stock_hud.h"',
         '#include "settings/skeeto_chapstats_settings.h"\n#include "hud/world/skeeto_tank_rock_path.h"',
         '#include "settings/skeeto_settings_file_save.h"\n#include "settings/skeeto_cap_hud_settings.h"\n#include "settings/skeeto_settings_file_read.h"\n#include "settings/skeeto_elim_hud_settings.h"',
+        '#include "settings/skeeto_hud_gate_settings.h"',
+        'bool g_optHideAllCustomHud=false, g_optPauseSampling=false; int g_hudResolutionScalePct=100, g_hudResolutionScaleRawPct=100;',
         "static StockHudOptions g_stockHud{};", stock_settings,
         clamp, "\n".join(voice_defs), "static void VoiceHudClear() {}",
         block(voice, r"^void ClampVoiceHud\("), voice_settings,
@@ -379,7 +387,7 @@ def main():
         exe = work / "fixture.exe"
         modules = ("skeeto_settings_file_read.cpp", "skeeto_cap_hud_settings.cpp",
                    "skeeto_chapstats_settings.cpp", "skeeto_panel_style.cpp",
-                   "skeeto_memory_si_settings.cpp", "skeeto_elim_hud_settings.cpp",
+                   "skeeto_memory_si_settings.cpp", "skeeto_hud_gate_settings.cpp", "skeeto_elim_hud_settings.cpp",
                    "skeeto_settings_registry.cpp", "skeeto_settings_file_save.cpp",
                    "skeeto_tank_rock_path_settings.cpp")
         compile_cpp([cpp, *map(locate, modules)], exe, flags=CPP17, includes=[CORE])

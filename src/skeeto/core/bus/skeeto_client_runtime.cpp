@@ -573,7 +573,7 @@ bool HudLayoutSubPage() {
 	case kMenuPageCacheOffload: return g_optCacheOffload;
 	case kMenuPageRouteProgressHud: return true;
 	case 5: case 12: case 13: case 14: case 15: case 17: case kMenuPageSiWarningHud:
-	case 21: case 22: case 23: case 24: case 27: case 28: case 29: case 30: case 32: case 33: case 36: case 39: case 40: case 41: case kMenuPageMemoryHud: case kMenuPageSiPresenceHud: case kMenuPageWitchStartleHud: case kMenuPageTankRockNotice: case kMenuPageVoiceHud: case kMenuPageAmmoGfxHud: case kMenuPageAmmoSegHud: case kMenuPageBwSelfHud: case kMenuPageClientDmgNum: case kMenuPageDamageKillHud: case kMenuPageUpgradeAmmoHud: case kMenuPageKillFeed: case kMenuPageMateLast: case kMenuPageMateLow: case kMenuPageMateSave: case kMenuPageInteractHud: case kMenuPageTongueCutHud: case kMenuPageChapStatsScoreHud: case kMenuPageTankTargetHud: case kMenuPageDamageSourceHud: case kMenuPageFriendlyFireHud: case kMenuPageSiAggroHud: case kMenuPageWitchRageHud: case kMenuPageBossDmgBoardHud: case kMenuPageIgniteHud: case kMenuPageWitchHpHud: 	case kMenuPageLaserRoundNotice:
+	case 21: case 22: case 23: case 24: case 27: case 28: case 29: case 30: case 32: case 33: case 36: case 39: case 40: case 41: case kMenuPageMemoryHud: case kMenuPageBossPresenceHud: case kMenuPageSiPresenceHud: case kMenuPageWitchStartleHud: case kMenuPageTankRockNotice: case kMenuPageVoiceHud: case kMenuPageAmmoGfxHud: case kMenuPageAmmoSegHud: case kMenuPageBwSelfHud: case kMenuPageClientDmgNum: case kMenuPageDamageKillHud: case kMenuPageUpgradeAmmoHud: case kMenuPageKillFeed: case kMenuPageMateLast: case kMenuPageMateLow: case kMenuPageMateSave: case kMenuPageInteractHud: case kMenuPageTongueCutHud: case kMenuPageChapStatsScoreHud: case kMenuPageTankTargetHud: case kMenuPageDamageSourceHud: case kMenuPageFriendlyFireHud: case kMenuPageSiAggroHud: case kMenuPageWitchRageHud: case kMenuPageBossDmgBoardHud: case kMenuPageIgniteHud: case kMenuPageWitchHpHud: 	case kMenuPageLaserRoundNotice:
 	case kMenuPageLocalDirector:
 	case kMenuPageSupplyScanHud:
 		return true;
@@ -1216,7 +1216,7 @@ static bool HudAnyCustomPaintWanted() {
 		if (HudLayoutSubPage()) return true;
 		switch (g_menuPage) {
 		case 5: case 12: case 13: case 14: case 15: case 17:
-		case 21: case 22: case 23: case 24: case 27: case 28: case 29: case 30: case 32: case 33: case 35: case 36: case 39: case 40: case 41: case kMenuPageBwSelfHud: case 43: case kMenuPageMemoryHud: case kMenuPageSiPresenceHud: case kMenuPageWitchStartleHud: case kMenuPageThrowNoticeHud: case kMenuPageVoiceHud: case kMenuPageUpgradeAmmoHud: case kMenuPageKillFeed: case kMenuPageMateLast: case kMenuPageMateLow: case kMenuPageMateSave: case kMenuPageForceCvar: case kMenuPageColorCorrection: case kMenuPageBotNames: case kMenuPageBotNameEdit: case kMenuPageTankRockNotice: case kMenuPageSilentSi: case kMenuPageTabBoard: case kMenuPageChapStats:
+		case 21: case 22: case 23: case 24: case 27: case 28: case 29: case 30: case 32: case 33: case 35: case 36: case 39: case 40: case 41: case kMenuPageBwSelfHud: case 43: case kMenuPageMemoryHud: case kMenuPageBossPresenceHud: case kMenuPageSiPresenceHud: case kMenuPageWitchStartleHud: case kMenuPageThrowNoticeHud: case kMenuPageVoiceHud: case kMenuPageUpgradeAmmoHud: case kMenuPageKillFeed: case kMenuPageMateLast: case kMenuPageMateLow: case kMenuPageMateSave: case kMenuPageForceCvar: case kMenuPageColorCorrection: case kMenuPageBotNames: case kMenuPageBotNameEdit: case kMenuPageTankRockNotice: case kMenuPageSilentSi: case kMenuPageTabBoard: case kMenuPageChapStats:
 		case kMenuPageTabBoardStyle: case kMenuPageChapStatsStyle: case kMenuPageChapStatsScoreHud:
 		case kMenuPageOverlayAmmo: case kMenuPageOverlayReload: case kMenuPageOverlayFireGate:
 	case kMenuPageOverlayHud:
@@ -1237,7 +1237,8 @@ static bool HudAnyCustomPaintWanted() {
 	if (LastMusicNoticeWanted()) return true;
 	if (CacheOffloadHudWanted()) return true;
 	if (skeeto_nav::PresentationActive() || g_optSupplyRadar || g_optElim || g_optClock || g_optSpeed || g_optTimer || g_optMapHud || g_optNetGraphHud || g_optMemoryHud
-		|| g_optSiPresenceTotal || g_optSiPresenceSmoker || g_optSiPresenceCommon) return true;
+		|| g_optSiPresenceTotal || g_optSiPresenceSmoker || g_optSiPresenceCommon
+		|| g_bossPresence.tank || g_bossPresence.witch) return true;
 	if (g_overlayHudSettings.AnyEnabled()) return true;
 	if (NativeWorldNamesWanted() || TeamWorldNamesWanted() || g_optTeamHud || (!g_worldHudRealism && g_optTeamWorldHud)
 		|| g_optWorldFriendlyFire || g_optWorldFriendlyFireDmgNum || g_capHudSettings.enabled || g_optReviveHud || g_optInteractHud
@@ -3329,7 +3330,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		if (customHudVisible && HudWantsDraw(g_optNetGraphHud, kMenuPageNetGraphHud)) NetGraphHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optMemoryHud, kMenuPageMemoryHud)) MemoryHudPaint();
 		if (customHudVisible && CacheOffloadHudWanted()) CacheOffloadHudPaint();
-		if (customHudVisible && HudWantsDraw(g_optSiPresenceTotal || g_optSiPresenceSmoker || g_optSiPresenceCommon, kMenuPageSiPresenceHud)) SiPresenceHudPaint(kMenuPageSiPresenceHud);
+		if (customHudVisible) SiPresenceHudPaint(kMenuPageSiPresenceHud, kMenuPageBossPresenceHud);
 		if (customHudVisible && HudWantsDraw(g_optSpeed, 13)) SpeedPaintHud();
 		if (customHudVisible && HudWantsDraw(g_optTimer, 14)) TimerPaintHud();
 		if (customHudVisible && (HudWantsDraw(g_optFinaleRescueHud, 32) || FinaleRescueHudIsLive())) FinaleRescueHudPaint();

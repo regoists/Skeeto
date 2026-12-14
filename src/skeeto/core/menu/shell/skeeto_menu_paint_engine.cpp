@@ -660,6 +660,9 @@ void MenuPaintEngine() {
 		case kMenuPageTankRockNotice:
 			TankRockNoticeMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
 			break;
+		case kMenuPageBossPresenceHud:
+			BossPresenceHudMenuPaint(line, rule, footerNav, cTitle, cHint, cAdjust);
+			break;
 		case kMenuPageSiPresenceHud:
 			SiPresenceHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
 			break;

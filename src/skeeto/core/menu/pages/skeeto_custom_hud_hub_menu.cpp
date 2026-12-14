@@ -48,6 +48,12 @@ bool CustomHudHubMenuKey(int digit) {
 		Log("menu: pauseSampling=%d", g_optPauseSampling ? 1 : 0);
 		EngClientCmd("play buttons/button14");
 		return true;
+	case CustomHudMenuAction::AdjustNudgeStep:
+		g_hudNudgeStep = g_hudNudgeStep % kHudNudgeMax + 1;
+		SaveSettings();
+		MenuMarkDirty();
+		EngClientCmd("play buttons/button14");
+		return true;
 	case CustomHudMenuAction::ToggleHudResolutionScale:
 		g_optHudResolutionScale = !g_optHudResolutionScale;
 		HudRefreshResolutionScale();

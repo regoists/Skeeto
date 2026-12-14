@@ -105,8 +105,35 @@ int main(){
  light=1;swap(true);step();step(150);assert(toggles==3);
  swap(false);step();swap(true);step();step(150);step(100);assert(toggles==4);
  light=0;step(100);step(100);assert(brightness==0.75f);
+
+ // A pin can end before its external camera blends back to the eyes.
+ // Several consecutive external samples must not become shoulder intent.
+ g_optClientIdleFlashlight=false;
+ shoulders=resyncs=firsts=0;
+ IdlePersonRestoreReset();step();
+ third=shoulder=false;step();step();
+ normal=false;third=true;step();step();
+ normal=true;step();step();step();
+ swap(false);playing=false;step();
+ swap(true);playing=true;third=false;step();step(100);step(250);
+ assert(!shoulders && !resyncs && !firsts);
+
+ // The same passive camera can outlast takeover. Wait for it to end
+ // before confirming or restoring the player's actual shoulder selection.
+ third=shoulder=true;step();step();
+ swap(false);playing=false;step();
+ swap(true);playing=true;shoulder=false;step();step(150);step(250);
+ assert(!shoulders && !resyncs && !firsts);
+ third=false;step();step(100);assert(shoulders==1);
+ third=shoulder=true;step();step(250);
+ assert(shoulders==1 && !resyncs && !firsts);
+
+ // Enabling while already pulled back gives no usable pre-idle sample.
+ IdlePersonRestoreReset();step();shoulder=false;step();step();
+ swap(false);swap(true);third=false;step();step(150);
+ assert(shoulders==1 && !resyncs && !firsts);
 }
 '''
 with TemporaryDirectory(prefix='skeeto-idle-') as folder:
     compile_run(code, Path(folder))
-print("PASS idle camera rearm, remote ownership, delayed lamp, concurrent brightness and cleanup")
+print("PASS idle camera rearm, passive external views, remote ownership, delayed lamp, concurrent brightness and cleanup")

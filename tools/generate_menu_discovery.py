@@ -140,6 +140,7 @@ TABLES = {
     "kRouteProgressHudMenuItems": "kMenuPageRouteProgressHud",
     "kDirectorPhaseHudMenuItems": "kMenuPageDirectorPhaseHud",
     "kKillStreakHudMenuItems": "kMenuPageKillStreakHud",
+    "kBossPresenceMenuItems": "kMenuPageBossPresenceHud",
     "kSiPresenceHudMenuItems": "kMenuPageSiPresenceHud",
     "kTankTargetHudMenuItems": "kMenuPageTankTargetHud",
     "kDamageSourceHudMenuItems": "kMenuPageDamageSourceHud",

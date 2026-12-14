@@ -45,6 +45,7 @@ void* __fastcall FindMock(void*, void*, void* previous, const char* name) {
 }
 
 struct Table { const char* name; };
+int FindOffset(Table*, const char*) { return 0; }
 struct ClientClass { Table* table; };
 Table infectedTable{"DT_Infected"}, witchTable{"DT_Witch"};
 ClientClass infected{&infectedTable}, witch{&witchTable};
@@ -76,6 +77,10 @@ int main() {
     assert(reads == 256);
     SiPresenceCommonSample(true, false, 145);
     assert(reads == 350 && commonPresence.value == 2 && !commonPresence.authoritative);
+    SiPresenceCommonSample(true, false, 146, true);
+    assert(commonPresence.value == 2 && commonPresence.witchValue == -1);
+    SiPresenceCommonSample(true, false, 146, false);
+    assert(commonPresence.value == 2);
     SiPresenceHudOnCommonDeath(10);
     SiPresenceHudOnCommonDeath(10); // same entity and duplicate event
     SiPresenceHudOnCommonDeath(340);
@@ -134,6 +139,16 @@ int main() {
     for (int i = 1; i <= 90; ++i) SiPresenceHudOnCommonDeath(i);
     SiPresenceCommonSample(true, false, 601);
     assert(commonPresence.value == 0);
+    entities[100] = entities[101] = entities[102] = &witch;
+    handles[100] = handles[102] = 0; handles[101] = 1; // mock ragdoll flag
+    dormant[102] = true;
+    SiPresenceCommonSample(true, false, 640, true);
+    assert(commonPresence.witchValue == 1 && commonPresence.value == 0);
+    SiPresenceCommonSample(false, false, 670, true);
+    assert(commonPresence.witchValue == 1 && commonPresence.value == -1);
+    entities[100] = nullptr;
+    SiPresenceCommonSample(false, false, 700, true);
+    assert(commonPresence.witchValue == 0);
     puts("PASS common count sources, immediate deaths, identity reuse, reset, and all color thresholds");
 }
 """

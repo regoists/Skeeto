@@ -17,6 +17,7 @@ int g_memoryHudStyle = 1; // 0 full card, 1 compact rows
 int g_memoryHudInfo = 1; // 0 basic DC/AV/ENTS, 1 detailed information
 int g_memoryHudLayoutFont = 18;
 
+BossPresenceSettings g_bossPresence;
 bool g_optSiPresenceTotal = false;
 bool g_optSiPresenceSmoker = false;
 bool g_optSiPresenceCommon = true;
@@ -38,6 +39,10 @@ void ClampMemoryHud() {
 }
 
 void ClampSiPresenceHud() {
+	auto& boss = g_bossPresence;
+	ClampHudAbsCoord(boss.absolute, &boss.x, &boss.y, -400, 600);
+	HudClampFont(&boss.font);
+	boss.scale = HudClampScale(boss.scale);
 	if (g_siPresenceHudAlign < 0) g_siPresenceHudAlign = 0;
 	if (g_siPresenceHudAlign > 5) g_siPresenceHudAlign = 5;
 	ClampHudAbsCoord(g_siPresenceHudAbs, &g_siPresenceHudOffX, &g_siPresenceHudOffY, -400, 600);
@@ -62,6 +67,7 @@ void MemoryHudSettingsResetDefaults() {
 }
 
 void SiPresenceHudSettingsResetDefaults() {
+	g_bossPresence = {};
 	g_optSiPresenceTotal = false;
 	g_optSiPresenceSmoker = false;
 	g_optSiPresenceCommon = true;
@@ -143,6 +149,13 @@ static void MemoryHudSettingsLoad(const char* key, const char* value) {
 static void SiPresenceSettingsSave(FILE* f) {
 	if (!f) return;
 	fprintf(f,
+		"si_presence_hud_boss_tank=%d\n"
+		"si_presence_hud_boss_witch=%d\n"
+		"si_presence_hud_boss_absolute=%d\n"
+		"si_presence_hud_boss_x=%d\n"
+		"si_presence_hud_boss_y=%d\n"
+		"si_presence_hud_boss_font=%d\n"
+		"si_presence_hud_boss_scale=%d\n"
 		"si_presence_hud_total=%d\n"
 		"si_presence_hud_smoker=%d\n"
 		"si_presence_hud_common=%d\n"
@@ -152,6 +165,8 @@ static void SiPresenceSettingsSave(FILE* f) {
 		"si_presence_hud_offset_y=%d\n"
 		"si_presence_hud_font=%d\n"
 		"si_presence_hud_scale=%d\n",
+		g_bossPresence.tank, g_bossPresence.witch, g_bossPresence.absolute,
+		g_bossPresence.x, g_bossPresence.y, g_bossPresence.font, g_bossPresence.scale,
 		g_optSiPresenceTotal ? 1 : 0,
 		g_optSiPresenceSmoker ? 1 : 0,
 		g_optSiPresenceCommon ? 1 : 0,
@@ -164,6 +179,13 @@ static void SiPresenceSettingsSave(FILE* f) {
 }
 bool SiPresenceHudLoadSetting(const char* line) {
 	int v = 0;
+	if (sscanf(line, "si_presence_hud_boss_tank=%d", &v) == 1) { g_bossPresence.tank = v != 0; return true; }
+	if (sscanf(line, "si_presence_hud_boss_witch=%d", &v) == 1) { g_bossPresence.witch = v != 0; return true; }
+	if (sscanf(line, "si_presence_hud_boss_absolute=%d", &v) == 1) { g_bossPresence.absolute = v != 0; return true; }
+	if (sscanf(line, "si_presence_hud_boss_x=%d", &v) == 1) { g_bossPresence.x = v; return true; }
+	if (sscanf(line, "si_presence_hud_boss_y=%d", &v) == 1) { g_bossPresence.y = v; return true; }
+	if (sscanf(line, "si_presence_hud_boss_font=%d", &v) == 1) { g_bossPresence.font = v; return true; }
+	if (sscanf(line, "si_presence_hud_boss_scale=%d", &v) == 1) { g_bossPresence.scale = v; return true; }
 	if (sscanf(line, "si_presence_hud_total=%d", &v) == 1) {
 		g_optSiPresenceTotal = v != 0;
 		return true;

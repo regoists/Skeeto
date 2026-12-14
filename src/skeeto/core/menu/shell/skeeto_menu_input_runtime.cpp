@@ -129,6 +129,14 @@ bool MenuSelectChoice(int digit) {
 }
 
 static void MenuAdjustCurrentPage(int dir) {
+	if (g_menuPage == kMenuPageCustomHudHub && g_menuSub == 0) {
+		const int step = ClampAdd(g_hudNudgeStep, dir, 1, kHudNudgeMax);
+		if (step != g_hudNudgeStep) {
+			g_hudNudgeStep = step;
+			SaveSettings();
+		}
+		return;
+	}
 	if (HitFeedbackMenuAdjust(dir)) return;
 	if (CfgOverrideMenuAdjust(dir)) return;
 	if (BackgroundEngineMenuAdjust(dir)) return;
@@ -993,7 +1001,7 @@ static void MenuTickElimNudge() {
 	const bool netgraphhud = g_menuPage == kMenuPageNetGraphHud;
 	const bool memoryhud = g_menuPage == kMenuPageMemoryHud;
 	const bool cachehud = g_optCacheOffload && g_menuPage == kMenuPageCacheOffload;
-	const bool sipresencehud = g_menuPage == kMenuPageSiPresenceHud;
+	const bool sipresencehud = g_menuPage == kMenuPageSiPresenceHud || g_menuPage == kMenuPageBossPresenceHud;
 	const bool throwhud = g_menuPage == kMenuPageThrowNoticeHud;
 	const bool voicehud = g_menuPage == kMenuPageVoiceHud;
 	const bool upgradeammohud = g_menuPage == kMenuPageUpgradeAmmoHud;
@@ -1022,10 +1030,11 @@ static void MenuTickElimNudge() {
 		start = 0;
 		return;
 	}
-	const int step = (GetAsyncKeyState(VK_SHIFT) & 0x8000) ? 32 : 8;
+	const bool fast = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+	const int step = HudPositionStep(fast);
 	const DWORD now = GetTickCount();
 	auto apply = [&]() {
-		if (chatPosition) NativeUiMenuNudge(dx,dy,step==32);
+		if (chatPosition) NativeUiMenuNudge(dx,dy,fast);
 		else if (clock) ClockNudgeScreen(dx * step, dy * step);
 		else if (speed) SpeedNudgeScreen(dx * step, dy * step);
 		else if (timer) TimerNudgeScreen(dx * step, dy * step);
@@ -1068,6 +1077,7 @@ static void MenuTickElimNudge() {
 		else if (memoryhud) MemoryHudNudgeScreen(dx * step, dy * step);
 		else if (cachehud) HudNudgeAbs(&g_cacheHudAbs, &g_cacheHudOffX, &g_cacheHudOffY,
 			g_cacheHudAlign, dx * step, dy * step);
+		else if (g_menuPage == kMenuPageBossPresenceHud) BossPresenceHudNudgeScreen(dx * step, dy * step);
 		else if (sipresencehud) SiPresenceHudNudgeScreen(dx * step, dy * step);
 		else if (throwhud) ThrowNoticeHudNudgeScreen(dx * step, dy * step);
 		else if (voicehud) VoiceHudNudgeScreen(dx * step, dy * step);

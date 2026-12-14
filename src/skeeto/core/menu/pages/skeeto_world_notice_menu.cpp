@@ -313,6 +313,12 @@ static bool TankRockNoticeMenuKeyImpl(int digit) {
 	return false;
 }
 
+static void ResetUnusedPresenceSamples() {
+	if (!g_optSiPresenceTotal && !g_optSiPresenceSmoker && !g_optSiPresenceCommon
+		&& !g_bossPresence.tank && !g_bossPresence.witch)
+		SiPresenceHudRequestReset();
+}
+
 static bool SiPresenceHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageSiPresenceHud) return false;
 		if (digit == 0) {
@@ -345,9 +351,7 @@ static bool SiPresenceHudMenuKeyImpl(int digit) {
 		default:
 			return true;
 		}
-		if (!g_optSiPresenceTotal && !g_optSiPresenceSmoker && !g_optSiPresenceCommon) {
-			SiPresenceHudResetSample();
-		}
+		ResetUnusedPresenceSamples();
 		ClampSiPresenceHud();
 		SaveSettings();
 		Log("menu: siPresence total=%d smoker=%d common=%d ox=%d oy=%d font=%d scale=%d",
@@ -638,6 +642,33 @@ bool WorldNoticeHudMenuKey(int digit) {
 	if (WitchStartleHudMenuKeyImpl(digit)) return true;
 	if (TankSpawnNoticeMenuKeyImpl(digit)) return true;
 	if (TankRockNoticeMenuKeyImpl(digit)) return true;
+	if (g_menuPage == kMenuPageBossPresenceHud) {
+		auto& boss = g_bossPresence;
+		if (!digit) {
+			g_menuPage = 11;
+			EngClientCmd("play buttons/button11");
+			return true;
+		}
+		const auto* item = SinglePageMenuItemAt(kBossPresenceMenuItems, g_menuSub, digit);
+		if (!item) return false;
+		switch (item->action) {
+		case BossPresenceAction::Tank: boss.tank = !boss.tank; break;
+		case BossPresenceAction::Witch: boss.witch = !boss.witch; break;
+		case BossPresenceAction::Scale:
+			boss.scale = MenuCycleStep(boss.scale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
+			break;
+		case BossPresenceAction::Reset:
+			boss.absolute = false;
+			boss.x = 0;
+			boss.y = BossPresenceSettings{}.y;
+			break;
+		default: return false;
+		}
+		ResetUnusedPresenceSamples();
+		SaveSettings();
+		EngClientCmd("play buttons/button14");
+		return true;
+	}
 	if (SiPresenceHudMenuKeyImpl(digit)) return true;
 	if (TankTargetHudMenuKeyImpl(digit)) return true;
 	if (DamageSourceHudMenuKeyImpl(digit)) return true;
@@ -845,6 +876,14 @@ bool WorldNoticeHudMenuAdjust(int dir) {
 	if (WitchStartleHudMenuAdjustImpl(dir)) return true;
 	if (TankSpawnNoticeMenuAdjustImpl(dir)) return true;
 	if (TankRockNoticeMenuAdjustImpl(dir)) return true;
+	if (g_menuPage == kMenuPageBossPresenceHud) {
+		auto& boss = g_bossPresence;
+		if (MenuFontAdjustHeld()) {
+			boss.font = ClampAdd(boss.font, dir * kHudFontStep, kHudFontMin, kHudFontMax);
+			SaveSettings();
+		} else MenuBumpHudScaleLocal(&boss.scale, dir * kHudScaleStep);
+		return true;
+	}
 	if (SiPresenceHudMenuAdjustImpl(dir)) return true;
 	if (TankTargetHudMenuAdjustImpl(dir)) return true;
 	if (DamageSourceHudMenuAdjustImpl(dir)) return true;

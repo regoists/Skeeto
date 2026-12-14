@@ -147,7 +147,7 @@ void SkeetoScriptHubMenuPaint(Line line, Rule rule, Footer footerNav, PageNav pa
 	if (g_menuPage != kMenuPageSkeetoScript) return;
 	wchar_t buf[192]{};
 	const int subN = MenuPageSubCount(kMenuPageSkeetoScript);
-swprintf_s(buf, 192, UiText(UiId::ScriptPageTitle, L"Vscript功能客户端化(Skeetoscript) (%d/%d)  v%s"),
+swprintf_s(buf, 192, UiText(UiId::ScriptPageTitle, L"Vscript功能客户端化 (%d/%d)  v%s"),
 	g_menuSub + 1, subN, SKEETO_VERSION_W);
 line(10, cTitle, buf);
 rule();

@@ -29,3 +29,9 @@ bool MemoryHudLoadSetting(const char* line, unsigned* currentKeys);
 bool SiPresenceHudLoadSetting(const char* line);
 void ClampMemoryHud();
 void ClampSiPresenceHud();
+
+struct BossPresenceSettings {
+	bool tank = false, witch = false, absolute = false;
+	int x = 0, y = 182, font = 18, scale = 100;
+};
+extern BossPresenceSettings g_bossPresence;

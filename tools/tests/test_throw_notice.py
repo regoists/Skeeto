@@ -135,7 +135,7 @@ static void CandidateTests(){
 '''
     fixture+=f'#include "{resource_path}"\n'
     fixture+=r'''
-static int g_siPresenceTotal=4,g_siPresenceSmokers=2;static bool g_siPresenceHaveSample=true;
+static int g_siPresenceTanks=0,g_siPresenceTotal=4,g_siPresenceSmokers=2;static bool g_siPresenceHaveSample=true;
 static DWORD g_siPresenceHudSampleAt=10000;static bool g_hudPostMissionQuiet=false;
 static std::atomic_bool g_siPresenceResetPending{false};
 static void SiPresenceCommonReset() {}
@@ -270,6 +270,8 @@ int main(){
     g_hudPostMissionQuiet=false;SiPresenceHudSampleImpl();require(g_siPresenceHudSampleAt==fakeNow,"next round resumes sampling");
     for(int i=5;i<=7;++i){slots[i][0]=3;slots[i][1]=1;slots[i][2]=2;slots[i][4]=1;}
     fakeNow+=500;SiPresenceHudSampleImpl();require(g_siPresenceTotal==3&&g_siPresenceHaveSample,"three connected live Boomers count");
+    slots[7][2]=8;fakeNow+=500;SiPresenceHudSampleImpl();
+    require(g_siPresenceTotal==2&&g_siPresenceTanks==1,"Tank is separate from regular SI");
     for(int i=5;i<=7;++i)slots[i][4]=0;
     fakeNow+=500;SiPresenceHudSampleImpl();require(g_siPresenceTotal==0&&g_siPresenceHaveSample,"restart stale alive/class fields cannot count disconnected slots");
     slots[6][4]=1;slots[6][2]=1;fakeNow+=500;SiPresenceHudSampleImpl();require(g_siPresenceTotal==1&&g_siPresenceSmokers==1,"reconnected slot resumes counting");
@@ -278,7 +280,7 @@ int main(){
     g_paintLoading=false;fallbackActive=true;playerResourceAvailable=false;
     fallback[1]={3,1,0,0};fallback[2]={3,8,0,0};fallback[3]={3,1,0,1};fallback[4]={3,4,1,0};
     SiPresenceHudSampleImpl();
-    require(g_siPresenceTotal==2&&g_siPresenceSmokers==1&&g_siPresenceHaveSample,"entity fallback excludes ghosts and dead slots");
+    require(g_siPresenceTotal==1&&g_siPresenceTanks==1&&g_siPresenceSmokers==1&&g_siPresenceHaveSample,"entity fallback excludes ghosts and dead slots");
     SiPresenceHudRequestReset();require(g_siPresenceHaveSample,"event publication does not touch the Paint snapshot");
     SiPresenceHudPumpReset();require(!g_siPresenceHaveSample&&!g_siPresenceHudSampleAt,"Paint consumes a pending reset");
     SiPresenceHudSampleImpl();SiPresenceHudPumpReset();

@@ -346,7 +346,10 @@ void IdlePersonRestorePump() {
 		s.deadline = now + 3000;
 	}
 	bool third = false, shoulder = false;
-	if (!SamplePlayingCamera(EntGet(EngLocal()), third, shoulder)) {
+	// A pin or get-up animation can keep the camera outside the pawn after
+	// its attacker and stagger flags clear. Only a requested shoulder view
+	// can establish or confirm third person. Keep the last sample meanwhile.
+	if (!SamplePlayingCamera(EntGet(EngLocal()), third, shoulder) || (third && !shoulder)) {
 		s.candidate = -1;
 		s.readyAt = s.verifyAt = 0;
 		return;

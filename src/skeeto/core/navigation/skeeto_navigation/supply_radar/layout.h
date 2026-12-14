@@ -124,7 +124,7 @@ inline void Pointer(int x,int y,unsigned message,bool freeMove=false){
     pointerHover=pointerDrag?pointerDrag:Hit(x,y);
 }
 // Return 1: handled, 2: exit, 4: item changed.
-inline int Key(unsigned key,bool shift,bool freeMove=false){
+inline int Key(unsigned key,bool shift,bool freeMove=false,int normalStep=1){
     if(!active)return 0;
     if(!options::EnabledId(selected)){Select(Next(0,false));if(!options::EnabledId(selected))return 2;}
     if(key==13||key==27)return 2;
@@ -135,7 +135,7 @@ inline int Key(unsigned key,bool shift,bool freeMove=false){
         if(cursorItem!=selected||cursorW!=b.w||cursorH!=b.h||cursorScreenW!=width||cursorScreenH!=height){
             cursorItem=selected;cursorX=b.x;cursorY=b.y;cursorW=b.w;cursorH=b.h;cursorScreenW=width;cursorScreenH=height;
         }
-        ClearGuides();int step=shift?10:1,x=b.x,y=b.y;bool horizontal=key==37||key==39;
+        ClearGuides();int step=shift?10:normalStep,x=b.x,y=b.y;bool horizontal=key==37||key==39;
         if(freeMove){cursorX=b.x;cursorY=b.y;}
         if(horizontal){cursorX=Limit(cursorX+(key==37?-step:step),4,width-b.w-4);x=freeMove?cursorX:Snap(cursorX,b,true,guideX);}
         else {cursorY=Limit(cursorY+(key==38?-step:step),4,height-b.h-4);y=freeMove?cursorY:Snap(cursorY,b,false,guideY);}
