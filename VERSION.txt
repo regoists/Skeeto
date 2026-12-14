@@ -1,5 +1,5 @@
-Skeeto 2.2.28
-released=2026-12-12
-semver=2.2.28
+Skeeto 2.2.29
+released=2026-12-15
+semver=2.2.29
 module=steam-bootstrap-transactional-update
-note=Smoker gate, scan throwables, shove HUD textures, melee timing, load-speed experiments, teammate FF tips, reverse-FF compat
+note=Infected counts, adjustable HUD movement, cumulative damage, minimap height, idle recovery and server status retries

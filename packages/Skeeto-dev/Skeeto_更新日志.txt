@@ -4,7 +4,7 @@
 欢迎提交 Issue 和 PR，和社区一起维护与开发 Skeeto。
 Issues and pull requests are welcome. Join the community in maintaining and developing Skeeto.
 
-## 未发布 / Unreleased
+## 2.2.29（2026-12-15）
 	Skeeto核心：
 新增：
 - 「战役完成度显示」新增独立的阶段提示音开关，默认开启。关闭后保留画面提示。
