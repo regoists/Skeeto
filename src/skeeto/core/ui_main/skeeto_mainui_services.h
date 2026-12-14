@@ -19,7 +19,8 @@ constexpr int kMainUiQueryPageMax=22;
 constexpr int kMainUiQueryMax=2*kMainUiQueryPageMax+kMainUiRecentMax;
 constexpr int kMainUiProfileBytes=1048576;
 struct MainUiServerRecord {char address[96]{},name[192]{},map[96]{}; uint64_t visited=0;};
-struct MainUiServerStatus {char address[96]{},name[192]{},map[96]{};int state=0,players=0,maxPlayers=0,bots=0,ping=0;uint64_t checked=0;};
+enum MainUiQueryState { QueryPending, QueryReady, QueryTimedOut, QueryInvalidAddress, QueryInFlight, QueryFailed };
+struct MainUiServerStatus {char address[96]{},name[192]{},map[96]{};MainUiQueryState state=QueryPending;int players=0,maxPlayers=0,bots=0,ping=0;uint64_t checked=0;};
 constexpr int kMainUiBattleMates=8;
 // One squad member (survivor, bots included) copied from the chapter stats rows at freeze.
 // Scores are chapter-stats hundredths (ChapStatsScoreTotal units): 1250 means 12.5 points.

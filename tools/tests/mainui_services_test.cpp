@@ -43,17 +43,58 @@ static void Network(int family,bool bracket=true,bool silentFirst=false){
  }
  if(family==AF_INET6)sprintf_s(targets[live],bracket?"[::1]:27015@%d":"::1@%d",port);else sprintf_s(targets[live],"127.0.0.1:27015@%d",port);
  assert(MainUiServicesQuery((char*)targets,live+1));MainUiServicesSetWanted(true,true);
- DWORD begin=GetTickCount();MainUiHubSnapshot state{};do{MainUiServicesWorkerPump();state=Snapshot();if(state.queries[live].state==1)break;Sleep(silentFirst?50:5);}while(GetTickCount()-begin<2000);
- assert(state.queryCount==live+1&&state.queries[live].state==1&&state.queries[live].players==3);responder.join();
+ DWORD begin=GetTickCount();MainUiHubSnapshot state{};do{MainUiServicesWorkerPump();state=Snapshot();if(state.queries[live].state==QueryReady)break;Sleep(silentFirst?50:5);}while(GetTickCount()-begin<2000);
+ assert(state.queryCount==live+1&&state.queries[live].state==QueryReady&&state.queries[live].players==3);responder.join();
  if(silentFirst){
   printf("Loopback server after silent target: %lu ms, first target state %d\n",GetTickCount()-begin,state.queries[0].state);fflush(stdout);
-  assert(state.queries[0].state==4); // The second server may reply while the first is still waiting.
+  assert(state.queries[0].state==QueryInFlight); // The second server may reply while the first is still waiting.
+  // A silent endpoint times out, retries independently and can recover.
+  char request[64]{};
+  sockaddr_storage peer{};
+  int peerSize=sizeof(peer);
+  DWORD receiveTimeout=1000;
+  setsockopt(silent,SOL_SOCKET,SO_RCVTIMEO,(char*)&receiveTimeout,sizeof(receiveTimeout));
+  assert(recvfrom(silent,request,sizeof(request),0,(sockaddr*)&peer,&peerSize)==25);
+  auto waitState=[&](MainUiQueryState expected,DWORD budget){
+   DWORD start=GetTickCount();
+   do{
+    MainUiServicesWorkerPump();
+    const auto& snapshot=Snapshot();
+    assert(snapshot.queries[1].state==QueryReady);
+    if(snapshot.queries[0].state==expected)return;
+    Sleep(10);
+   }while(GetTickCount()-start<budget);
+   assert(false);
+  };
+  waitState(QueryTimedOut,2000);
+  const DWORD timeoutAt=GetTickCount();
+  waitState(QueryInFlight,4000);
+  assert(GetTickCount()-timeoutAt>=2900);
+  peerSize=sizeof(peer);
+  assert(recvfrom(silent,request,sizeof(request),0,(sockaddr*)&peer,&peerSize)==25);
+  // A stray packet must not discard the subsequent valid reply.
+  const char malformed[]="bad";
+  assert(sendto(silent,malformed,3,0,(sockaddr*)&peer,peerSize)==3);
+  MainUiServicesWorkerPump();
+  assert(Snapshot().queries[0].state==QueryInFlight);
+  const auto answer=Packet();
+  assert(sendto(silent,(const char*)answer.data(),(int)answer.size(),0,(sockaddr*)&peer,peerSize)==(int)answer.size());
+  waitState(QueryReady,1000);
+  assert(Snapshot().queries[0].players==3);
+  u_long queued=0;
+  assert(ioctlsocket(server,FIONREAD,&queued)==0 && queued==0);
   // The responding server moves to the first row and starts refreshing. Its last result stays visible.
   assert(MainUiServicesQuery(targets[live],1));MainUiServicesWorkerPump();
-  const auto& refreshed=Snapshot();assert(refreshed.queryCount==1&&refreshed.queries[0].state==1);
+  const auto& refreshed=Snapshot();assert(refreshed.queryCount==1&&refreshed.queries[0].state==QueryReady);
   assert(!strcmp(refreshed.queries[0].address,targets[live])&&refreshed.queries[0].players==3);
-  // Consume that refresh request before checking that disabling the page stops new sends.
-  char packet[64]{};assert(recv(server,packet,sizeof(packet),0)==25);
+  // A malformed reply without a valid follow-up is a failure, not a timeout.
+  char packet[64]{};
+  peerSize=sizeof(peer);
+  assert(recvfrom(server,packet,sizeof(packet),0,(sockaddr*)&peer,&peerSize)==25);
+  assert(sendto(server,malformed,3,0,(sockaddr*)&peer,peerSize)==3);
+  const DWORD started=GetTickCount();
+  do{MainUiServicesWorkerPump();Sleep(10);}while(Snapshot().queries[0].state==QueryReady && GetTickCount()-started<2000);
+  assert(Snapshot().queries[0].state==QueryFailed);
   closesocket(silent);
  }
  MainUiServicesSetWanted(false,false);MainUiServicesWorkerPump();

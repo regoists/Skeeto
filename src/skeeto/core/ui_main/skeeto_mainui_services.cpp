@@ -64,13 +64,13 @@ bool loaded=false,network=false;
 std::atomic_bool currentInvalid{false};
 struct ServerQuery {
  SOCKET socket=INVALID_SOCKET;
- DWORD sentAt=0;
+ DWORD sentAt=0,waitMs=0;
  int challengePing=0;
- bool challenged=false;
+ bool challenged=false,invalidReply=false;
 };
 ServerQuery serverQueries[kMainUiQueryMax]{};
 int activeQueries=0;
-DWORD cycleAt=0;
+constexpr DWORD kQueryRefreshMs=15000, kQueryRetryMs=3000, kQueryTimeoutMs=1200;
 constexpr char kServerRequest[]="\xff\xff\xff\xff\x54" "Source Engine Query";
 uint64_t Now(){return (uint64_t)time(nullptr);}
 bool Utf8(const char* s,wchar_t* d,int n){return s&&MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,s,-1,d,n)>0;}
@@ -90,7 +90,6 @@ void CloseQuery(ServerQuery& query){
 void StopQueries(){
  if(!activeQueries)return;
  for(int i=0;i<data.queryCount;++i){auto& query=serverQueries[i];if(query.socket!=INVALID_SOCKET)CloseQuery(query);}
- cycleAt=GetTickCount();
 }
 bool DataPath(const wchar_t* name,wchar_t* path){return directory[0]&&swprintf_s(path,MAX_PATH,L"%s\\%s",directory,name)>0;}
 bool AtomicWrite(const wchar_t* path,const void* bytes,size_t size){
@@ -286,11 +285,12 @@ bool Endpoint(const char* text,sockaddr_storage* addr,int* length){
 }
 
 void SetQueryTargets(const char (*targets)[96],int targetCount){
- StopQueries();cycleAt=GetTickCount();
+ StopQueries();
  MainUiServerStatus previous[kMainUiQueryMax];
  const int previousCount=data.queryCount;
  memcpy(previous,data.queries,previousCount*sizeof(previous[0]));
  for(int i=0;i<targetCount;++i){
+  serverQueries[i]={}; // Retargeting starts a fresh pass, even after a row moves.
   char address[96]{};memcpy(address,targets[i],sizeof(address)-1);
   auto& status=data.queries[i];status={};
   for(int j=0;j<previousCount;++j){if(!_stricmp(previous[j].address,address)){status=previous[j];break;}}
@@ -298,47 +298,60 @@ void SetQueryTargets(const char (*targets)[96],int targetCount){
  }
  data.queryCount=targetCount;
 }
+bool FinishQuery(ServerQuery& query,MainUiServerStatus& status,DWORD now,MainUiQueryState result){
+ if(query.socket!=INVALID_SOCKET)CloseQuery(query);
+ query.sentAt=now;
+ query.waitMs=result==QueryReady?kQueryRefreshMs:kQueryRetryMs;
+ status.checked=Now();
+ status.state=result;
+ return true;
+}
 bool BeginQuery(ServerQuery& query,MainUiServerStatus& status,DWORD now){
- if(status.state==3)return false;
  sockaddr_storage addr{};int addressLength=0;
- if(!Endpoint(status.address,&addr,&addressLength)){status.state=3;return true;}
+ if(!Endpoint(status.address,&addr,&addressLength)){status.state=QueryInvalidAddress;return true;}
  query.socket=socket(addr.ss_family,SOCK_DGRAM,IPPROTO_UDP);
- if(query.socket==INVALID_SOCKET)return false;
+ if(query.socket==INVALID_SOCKET)return FinishQuery(query,status,now,QueryFailed);
  ++activeQueries;
  u_long nonblock=1;
  if(ioctlsocket(query.socket,FIONBIO,&nonblock)||connect(query.socket,(sockaddr*)&addr,addressLength)||
     send(query.socket,kServerRequest,sizeof(kServerRequest),0)!=sizeof(kServerRequest)){
-  CloseQuery(query);return false;
+  return FinishQuery(query,status,now,QueryFailed);
  }
  query.sentAt=now;
- if(status.state==1||status.state==4)return false;
- status.state=4;return true;
+ if(status.state==QueryReady||status.state==QueryInFlight)return false;
+ status.state=QueryInFlight;return true;
 }
 bool ReadQuery(ServerQuery& query,MainUiServerStatus& status,DWORD now){
- if(query.socket==INVALID_SOCKET)return false;
  unsigned char packet[4096];int n=recv(query.socket,(char*)packet,sizeof(packet),0);
  if(n>=9&&packet[0]==255&&packet[1]==255&&packet[2]==255&&packet[3]==255&&packet[4]==0x41&&!query.challenged){
   char reply[sizeof(kServerRequest)+4];
   memcpy(reply,kServerRequest,sizeof(kServerRequest));memcpy(reply+sizeof(kServerRequest),packet+5,4);
-  query.challenged=true;query.challengePing=(int)(now-query.sentAt);send(query.socket,reply,sizeof(reply),0);
+  query.challenged=true;query.challengePing=(int)(now-query.sentAt);
+  if(send(query.socket,reply,sizeof(reply),0)!=sizeof(reply))return FinishQuery(query,status,now,QueryFailed);
  }else if(n>0&&MainUiA2sParse(packet,n,&status)){
-  status.state=1;status.ping=query.challenged?query.challengePing:(int)(now-query.sentAt);
-  status.checked=Now();CloseQuery(query);return true;
+  status.ping=query.challenged?query.challengePing:(int)(now-query.sentAt);
+  return FinishQuery(query,status,now,QueryReady);
+ }else if(n!=SOCKET_ERROR){
+  // Ignore stray datagrams until the original deadline. A valid reply may follow.
+  query.invalidReply=true;
+ }else if(WSAGetLastError()!=WSAEWOULDBLOCK){
+  return FinishQuery(query,status,now,QueryFailed);
  }
- if((LONG)(now-query.sentAt)<1200)return false;
- status.state=2;status.checked=Now();CloseQuery(query);return true;
+ if(now-query.sentAt<kQueryTimeoutMs)return false;
+ return FinishQuery(query,status,now,query.invalidReply?QueryFailed:QueryTimedOut);
 }
 void QueryPump(){
  if(!data.queryCount)return;
- DWORD now=GetTickCount();bool changed=false;
- // All visible targets share a refresh cycle, but each response has its own deadline.
- if(activeQueries){
-  for(int i=0;i<data.queryCount;++i)changed|=ReadQuery(serverQueries[i],data.queries[i],now);
- }else{
-  if((LONG)(now-cycleAt)<0)return;
-  for(int i=0;i<data.queryCount;++i)changed|=BeginQuery(serverQueries[i],data.queries[i],now);
+ const DWORD now=GetTickCount();
+ bool changed=false;
+ // Retry only the affected endpoints. Keep good rows visible during refresh.
+ for(int i=0;i<data.queryCount;++i){
+  auto& query=serverQueries[i];
+  auto& status=data.queries[i];
+  if(query.socket!=INVALID_SOCKET)changed|=ReadQuery(query,status,now);
+  else if(status.state!=QueryInvalidAddress&&now-query.sentAt>=query.waitMs)
+   changed|=BeginQuery(query,status,now);
  }
- if(!activeQueries)cycleAt=now+15000;
  if(changed)Publish();
 }
 } // namespace

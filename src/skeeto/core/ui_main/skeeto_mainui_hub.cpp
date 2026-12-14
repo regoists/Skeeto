@@ -190,6 +190,17 @@ static const MainUiServerStatus* MainUiFindServerStatus(const char* address) {
  return nullptr;
 }
 
+static const wchar_t* MainUiQueryMessage(const MainUiServerStatus* status) {
+ if (!g_optMainUiServerQuery) return UiText(UiId::MainUiServerQueryOff, L"状态查询关闭");
+ switch (status ? status->state : QueryPending) {
+ case QueryInvalidAddress: return UiText(UiId::MainUiQueryIpOnly, L"查询需有效 IPv4 / IPv6 地址");
+ case QueryInFlight: return UiText(UiId::MainUiQueryRunning, L"查询中…");
+ case QueryTimedOut: return UiText(UiId::MainUiQueryTimeout, L"查询超时，稍后重试");
+ case QueryFailed: return UiText(UiId::MainUiQueryFailed, L"查询失败，稍后重试");
+ default: return UiText(UiId::MainUiQueryUnknown, L"等待查询");
+ }
+}
+
 void MainUiServerPresentation(const MainUiLayoutSlot& b,const wchar_t** name,const wchar_t** details,unsigned* version){
  struct Card{unsigned revision=0,layout=0;bool ready=false,query=false;wchar_t name[192]{},details[192]{};};static Card cards[kMainUiLayoutMax]{};
  uintptr_t offset=(uintptr_t)&b-(uintptr_t)g_mainUiAppliedLayout.slots;int index=offset<sizeof(g_mainUiAppliedLayout.slots)?(int)(offset/sizeof(b)):-1;
@@ -198,8 +209,8 @@ void MainUiServerPresentation(const MainUiLayoutSlot& b,const wchar_t** name,con
   const auto* status = MainUiFindServerStatus(b.parameter);
   wchar_t address[96]{},map[96]{};char connect[96]{};MainUiServerConnectParameter(b.parameter,connect,sizeof(connect));MultiByteToWideChar(CP_UTF8,0,connect,-1,address,96);
   if(status&&status->name[0])MultiByteToWideChar(CP_UTF8,0,status->name,-1,c.name,192);else wcscpy_s(c.name,b.text[0]?b.text:address);
-  if(g_optMainUiServerQuery&&status&&status->state==1){MultiByteToWideChar(CP_UTF8,0,status->map,-1,map,96);swprintf_s(c.details,L"%s | %d/%d | %s",address,status->players,status->maxPlayers,map);}
-  else swprintf_s(c.details,L"%s | %s",address,UiText(!g_optMainUiServerQuery?UiId::MainUiServerQueryOff:status&&status->state==3?UiId::MainUiQueryIpOnly:UiId::MainUiQueryUnknown,!g_optMainUiServerQuery?L"状态查询关闭":status&&status->state==3?L"查询需有效 IPv4 / IPv6 地址":L"状态未知 / 尚未查询"));
+  if(g_optMainUiServerQuery&&status&&status->state==QueryReady){MultiByteToWideChar(CP_UTF8,0,status->map,-1,map,96);swprintf_s(c.details,L"%s | %d/%d | %s",address,status->players,status->maxPlayers,map);}
+  else swprintf_s(c.details,L"%s | %s",address,MainUiQueryMessage(status));
   c.ready=true;c.revision=g_mainUiHub.revision;c.layout=g_mainUiTextRevision;c.query=g_optMainUiServerQuery;
  }
  *name=c.name;*details=c.details;*version=g_mainUiHub.revision+1;
@@ -234,8 +245,8 @@ void MainUiHubDraw(bool registration){
    if(g_mainUiPanel==5){const char* address=g_mainUiServerTab?g_mainUiAppliedLayout.slots[rows[at]].parameter:g_mainUiHub.recent[at].address;const char* name=g_mainUiServerTab?g_mainUiAppliedLayout.slots[rows[at]].title:g_mainUiHub.recent[at].name;
     const auto* status = MainUiFindServerStatus(address);
     if(status&&status->name[0])name=status->name;MultiByteToWideChar(CP_UTF8,0,name[0]?name:address,-1,g_mainUiHubRows[i],192);wchar_t addr[96]{},map[96]{};char connect[96]{};MainUiServerConnectParameter(address,connect,sizeof(connect));MultiByteToWideChar(CP_UTF8,0,connect,-1,addr,96);
-    if(status&&status->state==1){MultiByteToWideChar(CP_UTF8,0,status->map,-1,map,96);swprintf_s(g_mainUiHubDetails[i],L"%s | %d/%d | %s | %d ms",addr,status->players,status->maxPlayers,map,status->ping);}
-    else swprintf_s(g_mainUiHubDetails[i],L"%s | %s",addr,UiText(!g_optMainUiServerQuery?UiId::MainUiServerQueryOff:status&&status->state==3?UiId::MainUiQueryIpOnly:UiId::MainUiQueryUnknown,!g_optMainUiServerQuery?L"状态查询关闭":status&&status->state==3?L"查询需有效 IPv4 / IPv6 地址":L"状态未知 / 尚未查询"));
+    if(status&&status->state==QueryReady){MultiByteToWideChar(CP_UTF8,0,status->map,-1,map,96);swprintf_s(g_mainUiHubDetails[i],L"%s | %d/%d | %s | %d ms",addr,status->players,status->maxPlayers,map,status->ping);}
+    else swprintf_s(g_mainUiHubDetails[i],L"%s | %s",addr,MainUiQueryMessage(status));
    }else if(g_mainUiPanel==6){const auto& b=g_mainUiHub.battles[at];wchar_t map[96]{},date[32]{},score[48]{};MultiByteToWideChar(CP_UTF8,0,b.map,-1,map,96);time_t stamp=(time_t)b.time;tm when{};if(!localtime_s(&when,&stamp))wcsftime(date,_countof(date),L"%m-%d %H:%M",&when);swprintf_s(g_mainUiHubRows[i],L"%s | %s",date,map);if(b.scoreEnabled)swprintf_s(score,UiText(UiId::MainUiRecordedScore,L"评分 %d"),b.score/100);else wcscpy_s(score,UiText(UiId::MainUiScoreDisabled,L"评分关闭"));int si=0;for(int k=1;k<=6;++k)si+=b.stats[k];swprintf_s(g_mainUiHubDetails[i],L"%d:%02d | %s | CI %d / SI %d | %s",b.seconds/60,b.seconds%60,UiText(b.result==0?UiId::MainUiSettled:b.result==1?UiId::MainUiFailed:UiId::MainUiIncomplete,b.result==0?L"章节结算":b.result==1?L"失败":L"未完成"),b.stats[0],si,score);
    }else MultiByteToWideChar(CP_UTF8,0,g_mainUiHub.profiles[at],-1,g_mainUiHubRows[i],192);
   }g_mainUiHubRowsRevision=g_mainUiHub.revision;++g_mainUiTextRevision;
