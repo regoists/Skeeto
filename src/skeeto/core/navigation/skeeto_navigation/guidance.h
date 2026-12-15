@@ -302,16 +302,6 @@ struct Navigator {
         }
         Refresh(mesh);
     }
-    const WCHAR* Label()const{
-        switch(state){
-        case State::NoNav:return L"导航：无 NAV";case State::NoGoals:return L"未找到安全屋标记";
-        case State::NoRescue:return L"未找到撤离点";case State::Ambiguous:return L"安全屋：请切换候选";case State::InvalidGoal:return L"该候选不存在";
-        case State::Searching:return L"正在计算参考路线";case State::AtGoal:return L"已到候选区域";
-        case State::Route:if(routeUnusual)return L"参考路线 留意橙色路段";if(routeLadders)return L"参考路线 途经梯子";return selected>=0&&goals[selected].rescue?L"撤离点 参考路线":L"安全屋 参考路线";
-        case State::DirectionOnly:return source==nav::Invalid?L"候选方向 未定位地面":L"候选方向 无连通路径";case State::Unavailable:return L"导航暂不可用";
-        default:return L"";
-        }
-    }
 };
 }
 

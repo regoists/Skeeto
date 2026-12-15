@@ -17,21 +17,6 @@
     "L\"%.0f万\"": "User-selected Chinese numeric abbreviation style.",
     "L\"%.2f亿\"": "User-selected Chinese numeric abbreviation style."
   },
-  "navigation/skeeto_navigation/guidance.h": {
-    "L\"导航：无 NAV\"": "Navigation-module status label; selected by route state, outside the menu catalog.",
-    "L\"未找到安全屋标记\"": "Navigation-module status label.",
-    "L\"安全屋：请切换候选\"": "Navigation-module status label.",
-    "L\"该候选不存在\"": "Navigation-module status label.",
-    "L\"正在计算参考路线\"": "Navigation-module status label.",
-    "L\"已到候选区域\"": "Navigation-module status label.",
-    "L\"参考路线 留意橙色路段\"": "Navigation-module status label.",
-    "L\"参考路线 途经梯子\"": "Navigation-module status label.",
-    "L\"撤离点 参考路线\"": "Navigation-module status label.",
-    "L\"安全屋 参考路线\"": "Navigation-module status label.",
-    "L\"候选方向 未定位地面\"": "Navigation-module status label.",
-    "L\"候选方向 无连通路径\"": "Navigation-module status label.",
-    "L\"导航暂不可用\"": "Navigation-module status label."
-  },
   "navigation/skeeto_navigation/supply_radar/items.h": {
     "L\"包\"": "Supply-radar short item label owned by the navigation module.",
     "L\"电\"": "Supply-radar short item label.",
