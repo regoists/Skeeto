@@ -1,4 +1,5 @@
 #include "hud/ammo/skeeto_overlay_frame.h"
+#include "hud/signal/skeeto_signal_hud.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "view/skeeto_xhair_palette.h"
 #include "shared/skeeto_ui_text.h"
@@ -98,7 +99,7 @@ const wchar_t* TeamHudCapVerb(int cap, bool hanging);
 
 bool TeamHudEntityPaintWanted() {
 	if (IdleSwapHudQuietActive()) return false;
-	return NativeWorldNamesWanted() || TeamWorldNamesWanted() || HudWantsDraw(g_optTeamHud, 15)
+	return NativeWorldNamesWanted() || TeamWorldNamesWanted() || SignalHudWanted() || HudWantsDraw(g_optTeamHud, 15)
 		|| (!g_worldHudRealism && HudWantsDraw(g_optTeamWorldHud, kMenuPageWorldHud))
 		|| (!g_worldHudRealism && HudWantsDraw(g_optWorldBlackWhite, kMenuPageWorldHud))
 		|| (!g_worldHudRealism && SurvivorGlowWanted())
@@ -1021,6 +1022,7 @@ void TeamHudReadWeps(void* e, TeamHudSlot* s) {
 	s->sideClip = -1;
 	s->priWepIdx = 0;
 	s->sideWepIdx = 0;
+	s->nadeIdx = s->kitIdx = s->pillsIdx = 0;
 	s->nade = TW_None;
 	s->nadeValid = false;
 	s->kit = TW_None;
@@ -1054,9 +1056,9 @@ void TeamHudReadWeps(void* e, TeamHudSlot* s) {
 			}
 			int k = TeamHudWepKindCorrected(idx, wcn);
 			if (k == TW_None) continue;
-			if (TeamHudIsNade(k)) { s->nade = k; continue; }
-			if (TeamHudIsKit(k)) { s->kit = k; continue; }
-			if (TeamHudIsPills(k)) { s->pills = k; continue; }
+			if (TeamHudIsNade(k)) { s->nade = k; s->nadeIdx = idx; continue; }
+			if (TeamHudIsKit(k)) { s->kit = k; s->kitIdx = idx; continue; }
+			if (TeamHudIsPills(k)) { s->pills = k; s->pillsIdx = idx; continue; }
 			if (TeamHudIsSide(k)) {
 				side = k;
 				sideIdx = idx;
@@ -1094,6 +1096,9 @@ void TeamHudCopyGear(TeamHudSlot* dst, const TeamHudSlot& src) {
 	dst->sideClip = src.sideClip;
 	dst->priWepIdx = src.priWepIdx;
 	dst->sideWepIdx = src.sideWepIdx;
+	dst->nadeIdx = src.nadeIdx;
+	dst->kitIdx = src.kitIdx;
+	dst->pillsIdx = src.pillsIdx;
 	dst->nade = src.nade;
 	dst->nadeValid = src.nadeValid;
 	dst->kit = src.kit;
@@ -1494,12 +1499,12 @@ void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLoc
 	}
 	// During death/observer transitions weapon handles and model indices are the
 	// least stable part of the pawn. Keep names/HP/status, but omit gear reads.
-	// Weapon/model/ammo traversal is exclusive to the full left-side TeamHud.
+	// Both full squad displays use the same inventory cache.
 	// Captured/revive/world HUDs share survivor snapshots but never display gear.
 	if (!s.dead && !TeamHudLocalIsSpectating()
-		&& HudWantsDraw(g_optTeamHud, 15)
+		&& (HudWantsDraw(g_optTeamHud, 15) || SignalHudWanted())
 		&& TeamHudFullReady(HudMenuPage(15)))
-		TeamHudReadWepsCached(e, entIdx, &s);
+		TeamHudReadWepsCached(e, entIdx, &s, isLocal && SignalHudWanted() ? 100u : 250u);
 	const PlayerInfo* cachedPi = TeamHudPlayerInfoCached(entIdx);
 	TeamHudApplyName(s, entIdx, showIdleOwner);
 	if (g_optHudSteamAvatars && cachedPi)
@@ -1517,7 +1522,7 @@ void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLoc
 
 bool TeamHudSteamAvatarsWanted() {
 	return g_optHudSteamAvatars && !HudCustomHidden() && !IdleSwapHudQuietActive()
-		&& (HudWantsDraw(g_optTeamHud, 15) || HudWantsDraw(g_optCustomDirectorHud, 17)
+		&& (SignalHudWanted() || HudWantsDraw(g_optTeamHud, 15) || HudWantsDraw(g_optCustomDirectorHud, 17)
 			|| HudWantsDraw(g_capHudSettings.enabled, 23));
 }
 
@@ -1540,7 +1545,7 @@ void TeamHudGather() {
 	if (!g_engine || !EngInGame() || EngDrawingLoading())
 		return;
 	const DWORD nowTick = GetTickCount();
-	const bool entityHud = NativeWorldNamesWanted() || TeamWorldNamesWanted() || HudWantsDraw(g_optTeamHud, 15)
+	const bool entityHud = NativeWorldNamesWanted() || TeamWorldNamesWanted() || SignalHudWanted() || HudWantsDraw(g_optTeamHud, 15)
 		|| (!g_worldHudRealism && HudWantsDraw(g_optTeamWorldHud, kMenuPageWorldHud))
 		|| (!g_worldHudRealism && HudWantsDraw(g_optWorldBlackWhite, kMenuPageWorldHud))
 		|| g_optMateLastLife || g_optMateLowHp

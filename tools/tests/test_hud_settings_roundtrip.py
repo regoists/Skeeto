@@ -127,6 +127,7 @@ static void CheckValues() {
     assert(!stock.progress && !stock.tips && stock.script);
     assert(!g_optMemoryHud && g_memoryHudOffX == 19 && g_memoryHudFont == 72);
     assert(g_memoryHudStyle == 1 && g_memoryHudInfo == 1 && g_memoryHudScale == 50);
+    assert(g_optSignalHud);
     assert(HudPositionStep(false) == 5 && HudPositionStep(true) == 32 && HudPositionStep(true, 8) == 8);
     assert(g_bossPresence.tank && !g_bossPresence.witch && g_bossPresence.y == 220);
     assert(!g_optSiPresenceTotal && !g_optSiPresenceSmoker && !g_optSiPresenceCommon && g_siPresenceHudAlign == 5);
@@ -194,6 +195,7 @@ int main() {
     Load(path);
     assert(!g_optTankSpawnNotice && !g_optHordeNotice);
     assert(g_tankNoticeHudScale == 100 && g_tankNoticeHudLayoutFont == 22);
+    assert(!g_optSignalHud);
     assert(!HudHideOptions().master && !HudHideOptions().script);
     assert(!g_chapStatsSettings.enabled && g_chapStatsSettings.resScale);
     assert(g_chapStatsSettings.maxRows == 8 && g_chapStatsSettings.style.alpha == 91);
@@ -217,7 +219,7 @@ int main() {
         "memory_hud=0\nl4n_usage_hud_offset_x=81\nmemory_hud_offset_x=19\n"
         "l4n_usage_hud_offset_x=57\nl4n_usage_hud_info=0\n"
         "memory_hud_font=999\nmemory_hud_scale=1\nmemory_hud_style=-7\n"
-        "hud_nudge_step=5\n"
+        "hud_signal=1\r\nhud_nudge_step=5\n"
         "si_presence_hud_boss_tank=1\nsi_presence_hud_boss_y=220\n"
         "si_presence_hud_total=0\nsi_presence_hud_total=1\nsi_presence_hud_total=invalid\n"
         "si_presence_hud_common=0\nsi_presence_hud_align=7\nsi_presence_hud_offset_x=-500\n"

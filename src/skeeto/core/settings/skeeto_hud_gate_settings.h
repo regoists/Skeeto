@@ -4,6 +4,7 @@
 #include "hud/satellite/skeeto_hud.h"
 
 constexpr int kHudNudgeMax = 8;
+extern bool g_optSignalHud;
 extern int g_hudNudgeStep;
 inline int HudPositionStep(bool fast, int largeStep = 32) {
 	return fast ? largeStep : g_hudNudgeStep;

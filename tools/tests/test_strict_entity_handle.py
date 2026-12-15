@@ -29,7 +29,7 @@ void* VGet(void* entity, int slot) {
     return reinterpret_cast<void*>(&GetRef);
 }
 bool IsExec(void* fn) { return fn != nullptr; }
-bool EntRead(const unsigned long* value, int off, unsigned long* out) {
+bool EntRead(const unsigned long* value, int off, int* out) {
     assert(off == 0);
     if (!refReadable) return false;
     *out = *value;
@@ -63,6 +63,8 @@ int main() {
 """
 
 if __name__ == "__main__":
-    production = require_block(locate("skeeto_team_hud.cpp"), r"^void\* EntFromHandleStrict\(")
+    source = locate("skeeto_team_hud.cpp")
+    production = require_block(source, r"^int EntGetRefHandle\(") + "\n"
+    production += require_block(source, r"^void\* EntFromHandleStrict\(")
     with tempfile.TemporaryDirectory(prefix="skeeto-entity-handle-") as temp:
         compile_run(PREFIX + production + CHECKS, Path(temp))

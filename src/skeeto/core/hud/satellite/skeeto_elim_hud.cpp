@@ -295,7 +295,7 @@ static COLORREF ElimLineColor(int which) {
 	}
 }
 
-static float LocalHorizSpeed() {
+float LocalHorizSpeed() {
 	if (!g_entlist || g_offAbsVelocity < 0 || g_offAbsVelocity > 0x4000) return 0.f;
 	const int local = EngLocal();
 	if (local <= 0) return 0.f;

@@ -1,4 +1,5 @@
 #include "clientux/combat/skeeto_damage_kill_hud.h"
+#include "hud/signal/skeeto_signal_hud.h"
 #include "bus/skeeto_client_runtime.h"
 #include "tab/skeeto_tab_input.h"
 #include "tab/skeeto_tab_board_state.h"
@@ -1236,7 +1237,7 @@ static bool HudAnyCustomPaintWanted() {
 	}
 	if (LastMusicNoticeWanted()) return true;
 	if (CacheOffloadHudWanted()) return true;
-	if (skeeto_nav::PresentationActive() || g_optSupplyRadar || g_optElim || g_optClock || g_optSpeed || g_optTimer || g_optMapHud || g_optNetGraphHud || g_optMemoryHud
+	if (SignalHudWanted() || skeeto_nav::PresentationActive() || g_optSupplyRadar || g_optElim || g_optClock || g_optSpeed || g_optTimer || g_optMapHud || g_optNetGraphHud || g_optMemoryHud
 		|| g_optSiPresenceTotal || g_optSiPresenceSmoker || g_optSiPresenceCommon
 		|| g_bossPresence.tank || g_bossPresence.witch) return true;
 	if (g_overlayHudSettings.AnyEnabled()) return true;
@@ -1884,6 +1885,7 @@ static void LoadSettings() {
 	PerfGuardSettingsResetDefaults();
 	MemoryHudResetRuntime();
 	SiPresenceHudResetSample();
+	SignalHudReset();
 	KillStreakSettingsResetDefaults();
 	SatelliteHudSettingsResetDefaults();
 	TeamWorldHudSettingsResetDefaults();
@@ -2817,6 +2819,7 @@ static void PumpClientWorldExit(bool connected, bool playable, bool loading) {
 		HitFeedbackClearOnMapBoundary();
 		TeamHudResetSurvivorSetCache();
 		TeamHudResetRuntimeState();
+		SignalHudReset();
 	}
 }
 
@@ -2839,6 +2842,7 @@ void PumpGameThreadMapEnterReset() {
 		SiHealthResetCombatCache();
 		TeamHudResetSurvivorSetCache();
 		TeamHudResetRuntimeState();
+		SignalHudReset();
 		// Receiving round_start proves that this listener pod survived the map
 		// boundary. Avoid removing and re-adding the whole event set on the same
 		// Paint that releases HUDs; only repair a genuinely missing/stale binding.
@@ -3125,7 +3129,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		&& g_engine && EngInGame() && !EngDrawingLoading() && !EngGameUiVisible();
 	if (suppressStockTeamDuringIdleSwap)
 		originalPaintMode &= ~(kPaintUiPanels | kPaintInGamePanels);
-	const bool stockHudAvatars = StockHudSteamAvatarBeforePaint((originalPaintMode & kPaintInGamePanels) != 0);
+	const bool stockHudAvatars = StockHudSteamAvatarBeforePaint((originalPaintMode & kPaintInGamePanels) != 0 && !SignalHudReplacingStock());
 	// Never mask the engine's entire HUD on chapter boundaries.
 	// Submit Skeeto rects queued before the engine paint, then drop the color
 	// cache: EngineVGui::Paint replaces the surface color.
@@ -3162,7 +3166,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	AlarmCarGlowPump(); // SkeetoScript armed alarm-car outlines; closed path is O(1).
 	ClientPerfPump(); // SkeetoScript client perf preset ConVars; throttled pin/restore.
 	ListenLocalNoFallSync();
-	MapHudMissionPump((g_optMapHud || TabBoardEnabled() || g_chapStatsSettings.enabled || EscUiWantsMapInfo()) && SkeetoFeaturesOn() && g_paintInGame.load(std::memory_order_relaxed) ? ReadMpGamemode() : nullptr);
+	MapHudMissionPump((g_optMapHud || SignalHudWanted() || TabBoardEnabled() || g_chapStatsSettings.enabled || EscUiWantsMapInfo()) && SkeetoFeaturesOn() && g_paintInGame.load(std::memory_order_relaxed) ? ReadMpGamemode() : nullptr);
 	FastLoadGamePump(); // Main/Paint-only configuration; closed path is O(1).
 	SiPresenceHudPumpReset();
 	ThrowNoticeHudPump();
@@ -3330,9 +3334,11 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		if (customHudVisible && HudWantsDraw(g_optNetGraphHud, kMenuPageNetGraphHud)) NetGraphHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optMemoryHud, kMenuPageMemoryHud)) MemoryHudPaint();
 		if (customHudVisible && CacheOffloadHudWanted()) CacheOffloadHudPaint();
-		if (customHudVisible) SiPresenceHudPaint(kMenuPageSiPresenceHud, kMenuPageBossPresenceHud);
-		if (customHudVisible && HudWantsDraw(g_optSpeed, 13)) SpeedPaintHud();
-		if (customHudVisible && HudWantsDraw(g_optTimer, 14)) TimerPaintHud();
+		const bool signal = customHudVisible && playableWorld && SignalHudBegin();
+		if (customHudVisible) SiPresenceHudPaint(kMenuPageSiPresenceHud, kMenuPageBossPresenceHud, signal);
+		if (signal) SignalHudPaint();
+		if (customHudVisible && !signal && HudWantsDraw(g_optSpeed, 13)) SpeedPaintHud();
+		if (customHudVisible && !signal && HudWantsDraw(g_optTimer, 14)) TimerPaintHud();
 		if (customHudVisible && (HudWantsDraw(g_optFinaleRescueHud, 32) || FinaleRescueHudIsLive())) FinaleRescueHudPaint();
 		if (customHudVisible && HudWantsDraw(TankNoticeTankEnabled() || TankNoticeHordeEnabled(), kMenuPageTankSpawnNotice))
 			TankSpawnNoticePaint();
@@ -3348,7 +3354,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 			UpgradeAmmoHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optBwSelfHud, kMenuPageBwSelfHud))
 			BwSelfHudPaint();
-		if (customHudVisible && HudWantsDraw(g_optKillFeed, kMenuPageKillFeed))
+		if (customHudVisible && !signal && HudWantsDraw(g_optKillFeed, kMenuPageKillFeed))
 			KillFeedPaint();
 		if (customHudVisible && (HudWantsDraw(g_optMateLastLife, kMenuPageMateLast)
 			|| HudWantsDraw(g_optMateLowHp, kMenuPageMateLow)
@@ -3365,8 +3371,8 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		if (customHudVisible && HudWantsDraw(g_optRouteProgressHud, kMenuPageRouteProgressHud)) RouteProgressHudPaint();
 		if (customHudVisible && (g_optKillStreakHud || g_killStreakShowUntil || HudMenuPage(kMenuPageKillStreakHud)))
 			KillStreakHudPaint();
-		if (customHudVisible && HudWantsDraw(g_optMapHud, 22)) MapHudPaintHud();
-		if (customHudVisible && HudWantsDraw(g_optTeamHud, 15)) TeamHudPaintHud();
+		if (customHudVisible && !signal && HudWantsDraw(g_optMapHud, 22)) MapHudPaintHud();
+		if (customHudVisible && !signal && HudWantsDraw(g_optTeamHud, 15)) TeamHudPaintHud();
 		if (worldHudVisible && !g_worldHudRealism
 			&& (HudWantsDraw(g_optTeamWorldHud, kMenuPageWorldHud) || TeamWorldNamesWanted()))
 			TeamWorldHudPaint();
@@ -3386,7 +3392,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		if (customHudVisible && HudWantsDraw(g_optShoveHud, 28)) ShoveHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optFireGateHud, 29)) FireGateHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optHazMolotov || g_optHazBileJar || g_optHazSpitter, 30)) HazHudPaint();
-		if (customHudVisible && (g_optAmmoHud || g_optAmmoHudSecClip || HudMenuPage(21)
+		if (customHudVisible && !signal && (g_optAmmoHud || g_optAmmoHudSecClip || HudMenuPage(21)
 			|| (HudLayoutSubPage() && (g_optAmmoHud || g_optAmmoHudSecClip))))
 			AmmoHudPaintHud();
 		if (customHudVisible && (g_ammoGfxStyle != 0 || HudMenuPage(kMenuPageAmmoGfxHud)))
@@ -3396,7 +3402,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 			HudOverlayReloadRingPaint();
 			HudOverlayFireGatePaint();
 		}
-		if (customHudVisible && HudWantsDraw(g_optItemHud, kMenuPageItemHud)) ItemHudPaint();
+		if (customHudVisible && !signal && HudWantsDraw(g_optItemHud, kMenuPageItemHud)) ItemHudPaint();
 	if (g_optClientSilentSi) SilentSiTick();
 	if (customHudVisible && ((g_optClientSilentSi && (g_optClientSiSpawnHud || g_optClientSiProximityHud))
 		|| HudMenuPage(kMenuPageSiWarningHud)))
@@ -6280,6 +6286,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 					SiHealthResetCombatCache();
 					TeamHudResetSurvivorSetCache();
 					TeamHudResetRuntimeState();
+					SignalHudReset();
 					GameEventsEnsureListeners();
 				}
 				g_spawnQuietUntil.store(GetTickCount() + 3000, std::memory_order_relaxed);

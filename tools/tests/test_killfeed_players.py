@@ -145,6 +145,10 @@ int main() {
             KillFeedOnGoldEvent(&hit, event); // event after player_death
             checkGold(g_killFeed[0]);
 
+            g_optKillFeed = false; // SIGNAL is the sole consumer
+            KillFeedGoldFromDeathState(row);
+            assert(!row.hunterAirshot && !row.jockeyAirshot && !row.chargeBreak);
+            g_optKillFeed = true;
             KillFeedGoldFromDeathState(row); // no separate event
             checkGold(row);
             g_killFeedN = 0;
@@ -184,7 +188,7 @@ def main():
              r"static void KillFeedSettingsSave", r"static void KillFeedSettingsLoad")
     default_mode = next(line for line in source.splitlines() if line.startswith("bool g_killFeedCs2ModIcons = "))
     weapon_constants = source[source.index("static constexpr int kKfPistol"):source.index("struct KillFeedRow")]
-    death_state = block(source.split("// CS2 gold rows:", 1)[1], r"^\tif \(KillFeedStyleCs2", label=path)
+    death_state = block(source.split("// CS2 gold rows:", 1)[1], r"^\tif \(g_optKillFeed && KillFeedStyleCs2", label=path)
     production = weapon_constants + default_mode + "\n" + "\n".join(block(source, name) for name in names)
     with TemporaryDirectory(prefix="skeeto-killfeed-players-") as temp:
         compile_run(PRELUDE + production + "\nvoid KillFeedGoldFromDeathState(KillFeedRow& row) {\n"

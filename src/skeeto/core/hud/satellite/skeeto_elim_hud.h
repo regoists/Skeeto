@@ -8,6 +8,7 @@ void ElimPaintHud();
 // Paint-owned checkpoint baseline. A pause does not reset it.
 void ElimCkptPaintPump();
 void ElimCkptResetSample();
+float LocalHorizSpeed();
 void SpeedPaintHud();
 void TimerPaintHud();
 

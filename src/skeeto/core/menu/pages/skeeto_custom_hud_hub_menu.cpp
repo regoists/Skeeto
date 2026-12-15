@@ -42,6 +42,11 @@ bool CustomHudHubMenuKey(int digit) {
 		Log("menu: hideAllCustomHud=%d", g_optHideAllCustomHud ? 1 : 0);
 		EngClientCmd("play buttons/button14");
 		return true;
+	case CustomHudMenuAction::ToggleSignal:
+		g_optSignalHud = !g_optSignalHud;
+		SaveSettings();
+		EngClientCmd("play buttons/button14");
+		return true;
 	case CustomHudMenuAction::TogglePauseSampling:
 		g_optPauseSampling = !g_optPauseSampling;
 		SaveSettings();

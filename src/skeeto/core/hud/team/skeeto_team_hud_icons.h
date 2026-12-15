@@ -1,6 +1,7 @@
 #pragma once
 
 // Equipment slot categories shared with teammate inventory and icon fallback.
+const wchar_t* TeamHudWepLabel(int kind);
 bool TeamHudIsNade(int kind);
 bool TeamHudIsKit(int kind);
 bool TeamHudIsPills(int kind);

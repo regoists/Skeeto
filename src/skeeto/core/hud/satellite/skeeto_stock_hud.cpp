@@ -1,4 +1,5 @@
 #include "hud/satellite/skeeto_stock_hud.h"
+#include "hud/signal/skeeto_signal_hud.h"
 
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
@@ -12,6 +13,10 @@ extern int g_offHideHUD;
 bool TeamWorldNamesReady();
 
 static StockHudOptions g_stockHud{};
+// Paint-only override. Never serialize a temporary HUD replacement.
+static bool g_signalPanels = false;
+static bool HideTeam() { return g_stockHud.team || g_signalPanels; }
+static bool HideWeapon() { return g_stockHud.weapon || g_signalPanels; }
 static bool g_hudHideLoadHadParts = false;
 
 static constexpr int kHideHudStrip =
@@ -298,11 +303,11 @@ static void HudVguiConsider(unsigned int p) {
 		// Hide only stable CHud* containers. Player/voice child panels are rebuilt
 		// during joins and idle swaps; caching and touching them every Paint caused
 		// stale VPANEL dispatches while the VGUI tree was being reconstructed.
-		if (g_stockHud.team && (HudVguiIsStockTeamRoot(n) || HudVguiIsStockTeamRoot(cls)))
+		if (HideTeam() && (HudVguiIsStockTeamRoot(n) || HudVguiIsStockTeamRoot(cls)))
 			HudVguiBagAdd(&g_hvTeam, p);
 		return;
 	}
-	if (kind != kHudVguiKindWep || !g_stockHud.weapon) return;
+	if (kind != kHudVguiKindWep || !HideWeapon()) return;
 	if (HudVguiIsCrosshair(n) || HudVguiIsCrosshair(cls))
 		return;
 	// Do not park CHudWeapon: it is the parent of the engine spread ring.
@@ -405,8 +410,8 @@ static void HudVguiSearch() {
 	if (ingame && ingame != client && ingame != embedded)
 		HudVguiVisitViewportLeaves(ingame, HudVguiConsider);
 	if (g_hvPanelFaulted) return;
-	const bool stillEmpty = (g_stockHud.team && g_hvTeam.n <= 0)
-		|| (g_stockHud.weapon && g_hvWep.n <= 0)
+	const bool stillEmpty = (HideTeam() && g_hvTeam.n <= 0)
+		|| (HideWeapon() && g_hvWep.n <= 0)
 		|| (g_stockHud.pickup && g_hvPickup.n <= 0)
 		|| (g_stockHud.script && g_hvScript.n <= 0)
 		|| (g_stockHud.progress && g_hvProgress.n <= 0)
@@ -492,7 +497,7 @@ static void HudVguiInvalidate() {
 	g_hvIdentityCheckAt = 0;
 	g_hvIdentityBagCursor = 0;
 	memset(g_hvIdentityItemCursor, 0, sizeof(g_hvIdentityItemCursor));
-	g_hvRepairNeeded = owned || g_stockHud.team || g_stockHud.weapon
+	g_hvRepairNeeded = owned || HideTeam() || HideWeapon()
 		|| g_stockHud.pickup || g_stockHud.script
 		|| g_stockHud.progress || g_stockHud.tips || TeamWorldNamesReady();
 }
@@ -520,8 +525,8 @@ void HudHideInvalidate() {
 
 static void HudVguiApplyNow() {
 	const bool live = g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
-	const bool team = live && g_stockHud.team;
-	const bool wep = live && g_stockHud.weapon;
+	const bool team = live && HideTeam();
+	const bool wep = live && HideWeapon();
 	const bool pickup = live && g_stockHud.pickup;
 	const bool script = live && g_stockHud.script;
 	const bool progress = live && g_stockHud.progress;
@@ -574,9 +579,15 @@ static void HudVguiHandleFault() {
 }
 
 void HudHideTick() {
+	const bool replacing = SignalHudReplacingStock();
+	if (g_signalPanels != replacing) {
+		g_signalPanels = replacing;
+		g_hvSearchAt = 0;
+		g_hvSearchTries = 0;
+	}
 	const bool live = g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
-	const bool team = live && g_stockHud.team;
-	const bool wep = live && g_stockHud.weapon;
+	const bool team = live && HideTeam();
+	const bool wep = live && HideWeapon();
 	const bool pickup = live && g_stockHud.pickup;
 	const bool script = live && g_stockHud.script;
 	const bool progress = live && g_stockHud.progress;
@@ -639,7 +650,7 @@ void HudHideTick() {
 		g_hvFaultRetryAt = 0;
 	}
 
-	if (team || wep || pickup)
+	if (live && (g_stockHud.team || g_stockHud.weapon || pickup))
 		HudHideStripOnce();
 
 	if (!HudVguiApplyContextOk())

@@ -6,10 +6,14 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 
 ## 未发布 / Unreleased
 	Skeeto核心：
+新增：
+- 在「自定义 HUD」第一页按 8 开关 SIGNAL，默认关闭。生还者视角下统一显示队伍血条、五格装备栏、弹药、速度、关卡、回合时间、感染者数量和击杀广播。关闭后恢复原有 HUD 设置。
 修复：
 - 修复命中反馈 DIY 校验器漏报仅大小写不同的样式 ID、误算目录容量的问题。现在也会提示 off 和 follow 的特殊用途。
 
 	Skeeto Core:
+Added:
+- Press 8 on the first Custom HUD page to toggle SIGNAL (off by default). The survivor layout combines squad health, five inventory slots, ammo, speed, chapter, round time, infected counts and kill feed. Turn it off to restore your previous HUD setup.
 Fixed:
 - The Hit Feedback DIY validator now catches style IDs that differ only in letter case, counts distinct styles correctly and flags special uses of off and follow.
 

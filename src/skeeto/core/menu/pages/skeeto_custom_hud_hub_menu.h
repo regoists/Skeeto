@@ -20,6 +20,7 @@ enum class CustomHudMenuAction : unsigned char {
 	TogglePauseSampling,
 	ToggleHudResolutionScale,
 	AdjustNudgeStep,
+	ToggleSignal,
 	OpenSettings,
 	OpenTabBoard,
 	OpenChapterStats,
@@ -42,6 +43,7 @@ static constexpr CustomHudMenuItem kCustomHudMenu[] = {
 	{UiId::Text_aff809a6, L"HUD 分辨率自适应", UiId::Text_78af987e, L"    全局选项：以 1080p 为 100%，按屏幕高度统一缩放所有屏幕 HUD；保留各 HUD 自己的大小设置", CustomHudMenuAction::ToggleHudResolutionScale, -1},
 	{UiId::HudNudgeName, L"HUD 位置调节步长", UiId::HudNudgeDesc, L"    按数字键选中或取消，步长范围 1–8 像素。", CustomHudMenuAction::AdjustNudgeStep, -1},
 	{UiId::HudSteamAvatarsName, L"HUD 优先显示 Steam 头像", UiId::HudSteamAvatarsDesc, L"    分别设置 Skeeto 自定义 HUD 和游戏原版血条。", CustomHudMenuAction::OpenSettings, kMenuPageHudSteamAvatars},
+	{UiId::SignalName, L"SIGNAL 整套 HUD", UiId::SignalDesc, L"    生还者视角下接管血条、武器栏、关卡、计时、速度、特感计数和击杀广播。关闭后恢复原设置。", CustomHudMenuAction::ToggleSignal, -1},
 	{UiId::Text_ed2b25df, L"隐藏原版 HUD", UiId::Text_1cf2ae72, L"    按块藏原版：队友框、武器弹药、雷达/速度/计时", CustomHudMenuAction::OpenSettings, 16},
 	{UiId::Text_8a088766, L"隐藏 EMS 脚本 HUD", UiId::Text_e1c5a0b1, L"    藏改版服 EMS 白字（HudScriptedMode）；不含聊天/投票/原版/SKT", CustomHudMenuAction::OpenSettings, 26},
 	{UiId::Text_2cdb9a5f, L"队友血条", UiId::Text_76ad9ed6, L"    自己加最多 8 名队友，也可只显示自己。栏位按玩家槽摆放。", CustomHudMenuAction::OpenSettings, 15},
@@ -189,6 +191,10 @@ for (int i = start; i < end; ++i) {
 	case CustomHudMenuAction::ToggleHideAllCustomHud:
 		swprintf_s(buf, 192, L"[%d] %s %s", i - start + 1, name, onoff(g_optHideAllCustomHud));
 		line(y, col(g_optHideAllCustomHud), buf);
+		break;
+	case CustomHudMenuAction::ToggleSignal:
+		swprintf_s(buf, 192, L"[%d] %s %s", i - start + 1, name, onoff(g_optSignalHud));
+		line(y, col(g_optSignalHud), buf);
 		break;
 	case CustomHudMenuAction::TogglePauseSampling:
 		swprintf_s(buf, 192, L"[%d] %s %s", i - start + 1, name, onoff(g_optPauseSampling));

@@ -8,6 +8,15 @@
 void KillFeedSettingsResetDefaults();
 void KillFeedClear();
 void KillFeedPaint();
+// Newest first. Borrowed strings are only valid during this Paint.
+struct KillFeedEntry {
+	const wchar_t *attacker, *victim;
+	DWORD age;
+	int weapon;
+	bool local, headshot, infected;
+	char melee[40];
+};
+bool KillFeedRecent(int index, DWORD now, KillFeedEntry& out);
 void KillFeedOnPlayerDeath(void* ev);
 void KillFeedOnWitchKilled(void* ev);
 void KillFeedOnGoldEvent(void* ev, const char* name);

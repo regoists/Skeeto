@@ -4479,5 +4479,10 @@ SKEETO_UI(BossPresenceHint, L"Gray means zero. Colors intensify for multiple bos
 SKEETO_UI(BossPresenceTank, L"[1] Show Tank count %s")
 SKEETO_UI(BossPresenceWitch, L"[2] Show Witch count %s")
 
+SKEETO_UI(SignalName, L"SIGNAL HUD suite")
+SKEETO_UI(SignalDesc, L"    Replaces health, inventory, chapter, timer, speed, infected counts and kill feed while playing as a survivor. Disable to restore your setup.")
+SKEETO_UI(SignalHeadshot, L"HEADSHOT")
+SKEETO_UI(SignalKill, L"KILL")
+SKEETO_UI(SignalCritical, L"LAST LIFE")
 SKEETO_UI(HudNudgeName, L"HUD movement step")
 SKEETO_UI(HudNudgeDesc, L"    Press the number key to select or deselect. Range 1–8 pixels.")

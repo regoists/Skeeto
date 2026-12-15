@@ -81,6 +81,7 @@ struct TeamHudSlot {
 	int sideClip; // secondary gun magazine (-1 if none / melee)
 	int priWepIdx;
 	int sideWepIdx;
+	int nadeIdx, kitIdx, pillsIdx;
 	int nade;
 	bool nadeValid;
 	int kit;
