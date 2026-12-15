@@ -789,8 +789,10 @@ void GameEventsHandle(void* ev) {
 		if (TankNoticeHordeEnabled())
 			HordeNoticeTrigger();
 	}
-	else if (!strcmp(n, "finale_vehicle_ready"))
+	else if (!strcmp(n, "finale_vehicle_ready")) {
+		skeeto_nav::NavigationVehicleReady();
 		FinaleRescueHudOnVehicleReady();
+	}
 	else if (!strcmp(n, "finale_vehicle_leaving") || !strcmp(n, "finale_win")) {
 		FinaleRescueHudClear();
 		HudPostMissionQuietBegin(n);

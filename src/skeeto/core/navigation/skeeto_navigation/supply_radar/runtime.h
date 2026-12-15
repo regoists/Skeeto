@@ -708,12 +708,13 @@ static void StartMapNamed(const char* name){
     if(options::values[options::Enable])Log("Supply radar configure: %s (code %d)",radarReady?"ready":"rejected",configureFail);
     StartMap(name);
 }
-static void TickSupplyIdentity(unsigned now,bool minimapItems,bool minimapLaser){
-    if(!supplyScanReady||lastIdentityTick&&now-lastIdentityTick<25)return;
+static void TickSupplyIdentity(unsigned now,bool minimapItems,bool minimapLaser,bool routeGoals){
+    if((!supplyScanReady&&!routeGoals)||(lastIdentityTick&&now-lastIdentityTick<25))return;
     lastIdentityTick=now;
     const bool radarItems=radarReady&&options::values[options::Enable]&&options::AnyEnabled();
-    SyncMetadata(minimapItems,radarItems);
+    SyncMetadata(minimapItems,radarItems,routeGoals);
     ReadSupplyMap();
+    if(!supplyScanReady)return;
     PrepareLaserModel(now,minimapLaser||(radarItems&&options::Enabled(items::Label::Laser)));
     if(minimapItems||radarItems)PrepareUtilityModels(now,minimapItems);
 }

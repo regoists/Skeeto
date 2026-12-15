@@ -20,7 +20,7 @@ struct ParseJob {
     }
     Result Fail(const char* reason){Mesh* m=mesh;Cancel();if(m)m->Fail(reason);return Result::Failed;}
     Result Begin(Mesh& target,const unsigned char* bytes,unsigned size){
-        Cancel();target.Clear();target.error="Invalid NAV";mesh=&target;r={bytes,size};
+        Cancel();target.Clear();target.version=target.subversion=target.bspSize=0;target.error="Invalid NAV";mesh=&target;r={bytes,size};
         if(!bytes||size<32||size>MaxBytes)return Fail("Invalid NAV size");
         if(r.U32()!=0xfeedface)return Fail("Invalid NAV magic");
         target.version=r.U32();target.subversion=r.U32();target.bspSize=r.U32();
@@ -53,7 +53,7 @@ struct ParseJob {
                     if(areaDirection<4){
                         unsigned n=r.U32();
                         if(!r.ok||n>(r.size-r.pos)/4||n>MaxEdges-m.edgeCount||!m.ReserveEdges(m.edgeCount+n))return Fail("Invalid/excessive NAV connections");
-                        areaRemaining=n;++areaDirection;--workLeft;continue;
+                        areaRemaining=n;a.dirEnd[areaDirection]=m.edgeCount+n-a.firstEdge;++areaDirection;--workLeft;continue;
                     }
                     a.edgeCount=m.edgeCount-a.firstEdge;areaStage=2;continue;
                 }

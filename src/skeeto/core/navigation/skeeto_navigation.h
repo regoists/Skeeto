@@ -49,6 +49,7 @@ int ProgressPercent(); // cached 0..100, -1 without a valid playable route
 bool TakeProgressSound(); // one real threshold crossing, never HUD previews
 const wchar_t* ProgressStatus();
 unsigned ProgressStats(char* out, unsigned capacity); // on-demand console output
+void NavigationVehicleReady(); // Event publishes only; Paint owns route selection.
 void ProgressRoundBoundary(bool ended); // Event publishes a reset; Paint consumes it
 int Get(int index);
 const char* Key(int index);

@@ -1799,6 +1799,8 @@
     NavHud26,
     NavHud27,
     NavHud28,
+    NavFinaleTarget,
+    NavRescueUnknown,
     NavHud29,
     NavHud30,
     NavHud31,

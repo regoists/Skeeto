@@ -6,10 +6,14 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 
 ## 未发布 / Unreleased
 	Skeeto核心：
+修改：
+- 小地图与世界导航优先使用地图换图标记识别出口，区分救援区域与撤离点，并按距离和通行代价规划路线。底图和路线共用脚下楼层定位；NAV 加载失败时记录具体原因。
 修复：
 - 修复命中反馈 DIY 校验器漏报仅大小写不同的样式 ID、误算目录容量的问题。现在也会提示 off 和 follow 的特殊用途。
 
 	Skeeto Core:
+Changed:
+- Minimap and world navigation prefer map transition markers for exits, distinguish finale areas from rescue points, and account for distance and traversal cost. Terrain and navigation share floor detection, and NAV load failures log the specific reason.
 Fixed:
 - The Hit Feedback DIY validator now catches style IDs that differ only in letter case, counts distinct styles correctly and flags special uses of off and follow.
 

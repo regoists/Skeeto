@@ -20,10 +20,14 @@ struct Map {
     struct Transition {char landmark[128],map[240];unsigned flags;};
     Door doors[32]{};Landmark landmarks[64]{};Transition transitions[32]{};
     unsigned doorCount=0,landmarkCount=0,transitionCount=0;
-    bool overflow=false,valid=false;Vec point{};
-    void Clear(){doorCount=landmarkCount=transitionCount=0;overflow=valid=false;point={};}
+    bool overflow=false,valid=false,hasExit=false,hasRadio=false,hasFlowTarget=false;
+    unsigned radios=0,flowTargets=0;
+    Vec point{},exit{},radio{},flowTarget{};
+    void Clear(){doorCount=landmarkCount=transitionCount=0;overflow=valid=hasExit=hasRadio=hasFlowTarget=false;radios=flowTargets=0;point=exit=radio=flowTarget={};}
     void Add(const char* cls,const char* name,Vec origin,bool hasOrigin,const char* parent,const char* map,const char* landmark,unsigned flags){
         if(parent[0])return;
+        if(hasOrigin&&Equal(name,"nav_flow_target")){if(++flowTargets==1)flowTarget=origin;}
+        if(hasOrigin&&Equal(cls,"trigger_finale")){if(++radios==1)radio=origin;}
         if(Equal(cls,"prop_door_rotating_checkpoint")&&hasOrigin){if(doorCount==32){overflow=true;return;}doors[doorCount++]={origin};}
         else if(Equal(cls,"info_landmark")&&name[0]&&hasOrigin){if(landmarkCount==64){overflow=true;return;}auto& p=landmarks[landmarkCount++];CopyText(p.name,sizeof p.name,name);p.point=origin;}
         else if((Equal(cls,"info_changelevel")||Equal(cls,"trigger_changelevel"))&&landmark[0]){if(transitionCount==32){overflow=true;return;}auto& t=transitions[transitionCount++];CopyText(t.landmark,sizeof t.landmark,landmark);CopyText(t.map,sizeof t.map,map);t.flags=flags;}
@@ -31,7 +35,15 @@ struct Map {
     const Landmark* Find(const char* name)const{const Landmark* p=nullptr;for(unsigned i=0;i<landmarkCount;++i)if(Equal(name,landmarks[i].name)){if(p)return nullptr;p=&landmarks[i];}return p;}
     bool Forward(const Transition& t,const char* current)const{return !(t.flags&6)&&t.map[0]&&!SameMap(t.map,current);}
     bool Resolve(const char* current){
-        valid=false;point={};if(overflow||!current||!current[0])return false;
+        valid=hasExit=false;point=exit={};hasRadio=radios==1;hasFlowTarget=flowTargets==1;
+        if(overflow||!current||!current[0])return false;
+        const Landmark* only=nullptr;bool multiple=false;
+        for(unsigned t=0;t<transitionCount;++t){
+            if(!Forward(transitions[t],current))continue;
+            const auto* landmark=Find(transitions[t].landmark);if(!landmark)continue;
+            if(only&&only!=landmark)multiple=true;else only=landmark;
+        }
+        if(only&&!multiple){hasExit=true;exit=only->point;}
         unsigned chosen=32;
         // Bounded once per map (32 transitions, 64 landmarks, 32 doors).
         for(unsigned t=0;t<transitionCount;++t){const auto& transition=transitions[t];if(!Forward(transition,current))continue;

@@ -191,6 +191,88 @@ static bool RequiredLadderWorksFromFirstLocation() {
 static_assert(items::DefaultLabel(items::Kind::GasCan)==items::Label::GasCan);
 static_assert(items::DefaultLabel(items::Kind::IncendiaryAmmo)==items::Label::IncendiaryAmmo);
 
+static bool RouteCostUsesDistanceNotEdgeOrder() {
+	RoutingFixture f;
+	f.mesh.count=4; f.mesh.ladderLinkCount=0;
+	f.areas[0]={1,0,guidance::PlayerStart,0,0,0,100,100,0,0,0,0,2};
+	f.areas[1]={2,0,0,100,0,0,200,100,0,0,0,2,1};
+	f.areas[2]={3,0,0,100,-500,0,200,100,0,0,0,3,1};
+	f.areas[3]={4,0,guidance::Checkpoint,200,0,0,300,100,0,0,0,4,0};
+	f.edges[0]=1; f.edges[1]=2; f.edges[2]=3; f.edges[3]=3;
+	f.mesh.edgeCount=f.mesh.edgeCapacity=4;
+	if(!f.Prepare())return false;
+	f.navigator.Begin(f.mesh,{50,50,0});
+	return f.Finish()&&f.navigator.routeCount==3&&f.navigator.route[1]==1;
+}
+
+static bool GridAndPortalUseEngineGeometry() {
+	nav::Area areas[]{
+		{1,0,0,-300,-20,0,10,20,0,0,0},
+		{2,0,0,10,-20,0,300,20,0,0,0},
+		{3,0,0,-40,-20,16,40,20,16,16,16},
+		{4,0,0,-2000,-2000,-40,2000,2000,-40,-40,-40},
+		{5,0,0,30000,0,0,30200,100,0,0,0}
+	};
+	nav::Mesh m;m.areas=areas;m.count=_countof(areas);
+	if(m.grid.Step(areas,m.count,2)||m.grid.at!=2)return false;
+	while(!m.grid.ready&&!m.grid.failed)m.grid.Step(areas,m.count,2);
+	unsigned seen=0,count=0;
+	m.grid.Query(areas,m.count,-40,-5,30,5,[&](unsigned i){seen|=1u<<i;++count;});
+	float z;unsigned area;
+	bool floor=nav::FindGround(m,{0,0,0},z,&area)&&area==0&&z==0;
+	bool upstairs=nav::FindGround(m,{0,0,18},z,&area)&&area==2&&z==16;
+	auto p=guidance::Portal(areas[0],areas[1],1);
+	m.grid.Clear();
+	return seen==15&&count==4&&floor&&upstairs&&p.x==10&&p.y==0;
+}
+
+static bool ExplicitExitAndFinaleStageWin() {
+	RoutingFixture f;
+	f.areas[0].spawn=guidance::PlayerStart;
+	f.areas[1].spawn=guidance::Checkpoint;
+	f.areas[2].spawn=guidance::Finale;
+	f.areas[4].spawn=guidance::Rescue;
+	if(!f.Prepare())return false;
+	auto& n=f.navigator;
+	n.Select(0);
+	if(n.selected!=-1)return false; // two possible exits; don't guess the farther one
+	Vec exit{150,50,48},radio{150,150,96};
+	n.SetGoalHints(f.mesh,&exit,&radio,nullptr);n.Select(0);
+	if(n.targetArea!=1)return false;
+	n.vehicleReady=true;n.Select(0);
+	return n.selected>=0&&n.goals[n.selected].rescue;
+}
+
+static bool NoRescueDoesNotLeadBackToTheRadio() {
+	RoutingFixture f;f.areas[3].spawn=guidance::Finale;
+	if(!f.Prepare())return false;
+	auto& n=f.navigator;n.vehicleReady=false;n.Select(0);
+	if(n.selected<0||!n.goals[n.selected].finale)return false;
+	n.vehicleReady=true;n.Select(0);
+	return n.selected<0&&n.state==guidance::State::NoRescue;
+}
+
+static bool VehicleChoiceIgnoresAnIsolatedRescueRegion() {
+	RoutingFixture f;
+	f.areas[1].spawn=f.areas[2].spawn=f.areas[4].spawn=guidance::Rescue;
+	f.mesh.ladderLinkCount=0;
+	if(!f.Prepare())return false;
+	auto& n=f.navigator;n.vehicleReady=true;n.Select(0);
+	return n.rescueArea==1&&n.targetArea==1&&n.goals[n.selected].rescue;
+}
+
+static bool ExplicitExitWinsOverMidMapEntryAnchor() {
+	RoutingFixture f;
+	f.areas[0].spawn=0;
+	auto& n=f.navigator;
+	Vec exit{50,150,128};
+	if(!n.BeginPrepare(f.mesh,exit))return false;
+	while(n.preparePhase)n.PrepareStep(f.mesh);
+	if(n.startGoal<0)return false;
+	n.SetGoalHints(f.mesh,&exit,nullptr,nullptr);n.Select(0);
+	return n.selected==n.startGoal&&n.targetArea==3;
+}
+
 int main() {
 	const controls::Settings defaults{};
 	if (defaults.refreshFps != 10 || controls::specs[controls::RefreshIndex].maximum != 120) {
@@ -213,6 +295,12 @@ int main() {
 	if (!RequiredLadderWorksFromFirstLocation()) {
 		std::fprintf(stderr, "NAV must retain necessary ladders at the initial location\n"); return 5;
 	}
-	std::puts("NAV work budgets and ground-before-ladder routing passed");
+	if (!RouteCostUsesDistanceNotEdgeOrder()) {std::fprintf(stderr,"NAV chose a longer equal-hop route\n");return 7;}
+	if(!GridAndPortalUseEngineGeometry())return 8;
+	if(!ExplicitExitAndFinaleStageWin())return 9;
+	if(!VehicleChoiceIgnoresAnIsolatedRescueRegion())return 10;
+	if(!ExplicitExitWinsOverMidMapEntryAnchor())return 12;
+	if(!NoRescueDoesNotLeadBackToTheRadio())return 11;
+	std::puts("NAV budgets, routing, areas, exits and finale stages passed");
 	return 0;
 }

@@ -87,7 +87,12 @@ static void DrawWorldNavigation(int width,int height){
                 worldnav::Point diamond[4]={{p.x,p.y-8,0},{p.x+8,p.y,0},{p.x,p.y+8,0},{p.x-8,p.y,0}};
                 WorldStroke({p.x,p.y+8,0},q,arrowColor,180,0);
                 for(int j=0;j<4;++j)WorldStroke(diamond[j],diamond[(j+1)%4],arrowColor,230,1);
-                if(p.x+pixels*5<width-8&&p.y>pixels+8)Text(int(p.x)+14,int(p.y)-pixels/2,navigator.selected>=0&&navigator.goals[navigator.selected].rescue?UiText(UiId::NavHud27, L"撤离点"):UiText(UiId::NavHud28, L"安全屋"),arrowColor,worldFont);
+                if(p.x+pixels*5<width-8&&p.y>pixels+8){
+                    const auto& goal=navigator.goals[navigator.selected];
+                    const WCHAR* name=goal.rescue?UiText(UiId::NavHud27,L"撤离点"):
+                        goal.finale?UiText(UiId::NavFinaleTarget,L"救援区域"):UiText(UiId::NavHud28,L"安全屋");
+                    Text(int(p.x)+14,int(p.y)-pixels/2,name,arrowColor,worldFont);
+                }
             }
         }
     }

@@ -213,14 +213,18 @@ static void ScanItems(const minimap::View& v,unsigned budget=256){
     // Publish only a complete snapshot; partial scans must not flash icons.
     if(itemCursor>itemHighest){itemCursor=0;++itemSweeps;if(!itemSnapshot.Matches(itemScratch)){itemSnapshot=itemScratch;++overlaySerial;++itemChanges;}}
 }
+static void ApplyNavigationGoalHints();
+static std::atomic<bool> rescueVehicleReady{false};
 static void UpdateExtras(const minimap::View& v,unsigned now){
     if(!anchorValid){sessionAnchor=v.player;anchorValid=true;}
     if(settings.navigation||progressEnabled){
         if(!navigator.prepared&&!navigator.preparePhase)navigator.BeginPrepare(mesh,sessionAnchor);
         if(navigator.preparePhase)navigator.PrepareStep(mesh);
         if(navigator.prepared){
+            if(!navigator.hintsRead)ApplyNavigationGoalHints();
+            navigator.vehicleReady=rescueVehicleReady.load(std::memory_order_acquire);
             navigator.Select(settings.goal);
-            if(navigator.source==nav::Invalid||now-lastRoutePoll>=200){lastRoutePoll=now;navigator.Begin(mesh,v.player);}
+            if(navigator.source==nav::Invalid||now-lastRoutePoll>=200){lastRoutePoll=now;navigator.Begin(mesh,v.player,v.groundArea);}
             // Route expansion keeps the source plugin's 400 us game-thread budget.
             auto searchStart=performance::Now();unsigned batches=0;
             do{navigator.Step(mesh,512);}while(navigator.building&&++batches<16&&performance::Microseconds(performance::Now()-searchStart)<400);
@@ -250,6 +254,11 @@ static const WCHAR* MapNotice(){
 }
 
 #include "navigation/skeeto_navigation/supply_radar/runtime.h"
+static void ApplyNavigationGoalHints(){
+    if(!supplyradar::supplyHints.loaded||supplyradar::supplyParser.Active())return;
+    const auto& m=supplyradar::supplyHints.checkpoint;
+    navigator.SetGoalHints(mesh,m.valid?&m.point:m.hasExit?&m.exit:nullptr,m.hasRadio?&m.radio:nullptr,m.hasFlowTarget?&m.flowTarget:nullptr);
+}
 static bool MayInspectSupplementalSupply(ClientClass* cls){
     if(!supplyradar::supplyScanReady||!Readable(cls,sizeof *cls))return false;
     using namespace supplyradar;
@@ -286,25 +295,33 @@ static bool MapPath(const char* name){unsigned n=0;for(;n<sizeof(mapName)-1;++n)
 // The radar needs no NAV mesh (straight-line distance); NAV is only read for the minimap / world route.
 static bool NavWanted(){return settings.enabled!=0||(settings.navigation!=0&&settings.worldNavigation!=0)||progressEnabled||g_bug.enabled;}
 static bool navDeferred;
+static const char* navSearchPath="MOD";
 static void StartMap(const char* name){const bool keepAnchor=name&&mapName[0]&&!_stricmp(name,mapName)&&anchorValid;const Vec keptAnchor=sessionAnchor;navDeferred=false;BugOnMapCleared();supplyradar::ClearMap();EndPositionEdit();CancelRead();navigator.Clear();worldOverlay.Clear();itemCursor=0;modelCheckCount=0;itemClassCount=propertyCount=0;itemSnapshot.count=0;lastItemPoll=lastRoutePoll=0;anchorValid=false;++overlaySerial;mesh.Clear();floorTracker.Reset();sceneValid=terrainValid=false;++meshSerial;liveFrame=false;firstFrameReported=false;settings.goal=0;mapName[0]=0;navPath[0]=0;
     ResetProgress();progressRoundEnded=false;navigator.measureLength=progressEnabled;
     if(!name||!MapPath(name)){navStatus=L"地图名不可用";Log("Map path unavailable.");return;}
+    if(!keepAnchor)rescueVehicleReady.store(false,std::memory_order_release);
     if(keepAnchor){sessionAnchor=keptAnchor;anchorValid=true;}
-    if(supplyradar::options::values[supplyradar::options::Enable]||MinimapSuppliesWanted())supplyradar::StartMapNamed(mapName);
+    if(supplyradar::options::values[supplyradar::options::Enable]||MinimapSuppliesWanted()||settings.navigation||progressEnabled)supplyradar::StartMapNamed(mapName);
     if(!NavWanted()){navStatus=L"等待地图";navDeferred=true;return;} // radar only: no NAV read or parse
-    Log("Loading map NAV: %s",navPath);
     if(!filesystem){navStatus=L"无导航接口";return;}
-    navFile=VCall<void*(__thiscall*)(void*,const char*,const char*,const char*)>(filesystem,2)(filesystem,navPath,"rb","GAME");
-    if(!navFile){navStatus=L"无 NAV 地图";Log("NAV absent in mounted GAME search paths.");return;}
+    auto open=VCall<void*(__thiscall*)(void*,const char*,const char*,const char*)>(filesystem,2);
+    navSearchPath="MOD";navFile=open(filesystem,navPath,"rb",navSearchPath);
+    if(!navFile){navSearchPath="GAME";navFile=open(filesystem,navPath,"rb",navSearchPath);}
+    if(!navFile){navStatus=L"无 NAV 地图";Log("NAV absent: %s [MOD/GAME]",navPath);return;}
     unsigned n=VCall<unsigned(__thiscall*)(void*,void*)>(filesystem,7)(filesystem,navFile);
+    Log("Loading map NAV: %s [%s], bytes=%u",navPath,navSearchPath,n);
     if(!loading.Allocate(n)){navStatus=L"导航过大";CancelRead();Log("NAV size/allocation rejected.");return;}navStatus=L"正在读取地图";
+}
+static void LogParseFailure(){
+    Log("NAV rejected: %s [%s], bytes=%u, v%u/sub%u: %s",navPath,navSearchPath,loading.size,
+        mesh.version,mesh.subversion,mesh.error?mesh.error:"unknown parser error");
 }
 static void ReadStep(){if(!navFile)return;unsigned amount=loading.size-readAt;if(amount>1024*1024)amount=1024*1024;
     int got=VCall<int(__thiscall*)(void*,void*,int,void*)>(filesystem,0)(filesystem,loading.data+readAt,int(amount),navFile);
     if(got<=0||unsigned(got)>amount){CancelRead();navStatus=L"读取失败";Log("NAV read failed.");return;}readAt+=got;
     if(readAt==loading.size){VCall<void(__thiscall*)(void*,void*)>(filesystem,3)(filesystem,navFile);navFile=nullptr;
         auto result=parser.Begin(mesh,loading.data,loading.size);
-        if(result==nav::ParseJob::Result::Failed){navStatus=L"导航不兼容";loading.Clear();}
+        if(result==nav::ParseJob::Result::Failed){LogParseFailure();navStatus=L"导航不兼容";loading.Clear();}
         else navStatus=L"正在解析地图";
     }
 }
@@ -497,7 +514,8 @@ void SetProgressEnabled(bool enabled){
     if(enabled&&navDeferred&&inSession)Reload();
     else if(!enabled&&!Active())ResetSession();
 }
-void ProgressRoundBoundary(bool ended){progressBoundary.store(ended?2:1,std::memory_order_release);}
+void NavigationVehicleReady(){rescueVehicleReady.store(true,std::memory_order_release);}
+void ProgressRoundBoundary(bool ended){rescueVehicleReady.store(false,std::memory_order_release);progressBoundary.store(ended?2:1,std::memory_order_release);}
 int ProgressNotice(){
     return progressEnabled&&progressPlayable&&!progressRoundEnded&&progress.notice
         &&(progress.authoritative||navigator.state==guidance::State::Route||navigator.state==guidance::State::AtGoal)
@@ -642,20 +660,23 @@ void Pump(bool inGame,bool gameUiVisible,bool menuVisible){
         auto result=parser.Step();
         if(result==nav::ParseJob::Result::Ready||result==nav::ParseJob::Result::Failed){
             navStatus=result==nav::ParseJob::Result::Ready?L"通路":L"导航不兼容";
+            if(result==nav::ParseJob::Result::Failed)LogParseFailure();
             loading.Clear();++meshSerial;navigator.Clear();floorTracker.Reset();
             sceneValid=terrainValid=false;lastFrame=0;
         }
     }
+    if(mesh.grid.Step(mesh.areas,mesh.count,512)){terrainValid=false;sceneValid=false;}
     BugStep();
     if((settings.navigation||progressEnabled)&&navigator.preparePhase){
         auto began=performance::Now();unsigned batches=0;
         do{navigator.PrepareStep(mesh,512);}while(navigator.preparePhase&&++batches<8&&performance::Microseconds(performance::Now()-began)<400);
     }
     const bool minimapSupplies=MinimapSuppliesWanted();
-    if(RadarEnabled()||minimapSupplies){
+    const bool routeGoals=(settings.navigation||progressEnabled)&&NavWanted();
+    if(RadarEnabled()||minimapSupplies||routeGoals){
         if(supplyradar::mapPending||!Same(supplyradar::radarMap,mapName))supplyradar::StartMapNamed(mapName);
         if(!GameUiOrConsoleVisible())
-            supplyradar::TickSupplyIdentity(now,minimapSupplies,minimapSupplies&&settings.itemLaser);
+            supplyradar::TickSupplyIdentity(now,minimapSupplies,minimapSupplies&&settings.itemLaser,routeGoals);
     }else if(supplyradar::radarMap[0])supplyradar::ClearMap();
     if(RadarEnabled())supplyradar::Tick(now);
     if(MinimapIconsWanted())supplyradar::WarmArtwork();

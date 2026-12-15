@@ -237,6 +237,9 @@ static bool WalkableTerrainKeepsItsHeightContinuity() {
 	// The navigation overlay also reaches the upper ramp before the player moves.
 	guidance::Navigator route;
 	guidance::Node nodes[4]{};
+	guidance::BackLink links[3]{};
+	for(unsigned i=0;i<3;++i){nodes[i].edge=i;links[i].direction=1;}
+	route.links=links;route.linkCount=3;
 	route.nodes=nodes;route.selected=0;route.goalCount=1;route.state=guidance::State::Route;
 	route.goals[0].position={495,0,205};
 	route.route[0]=0;route.route[1]=1;route.route[2]=2;route.route[3]=3;route.routeCount=4;

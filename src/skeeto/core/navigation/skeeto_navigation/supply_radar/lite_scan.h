@@ -44,8 +44,8 @@ static void OpenSupplyMap(const char* path){
     if(valid&&supplyBytes.Allocate(unsigned(length))){VCall<void(__thiscall*)(void*,void*,int,int)>(filesystem,4)(filesystem,file,offset,0);valid=VCall<unsigned(__thiscall*)(void*,void*)>(filesystem,5)(filesystem,file)==unsigned(offset);if(valid){supplyFile=file;supplyRead=0;return;}}
     VCall<void(__thiscall*)(void*,void*)>(filesystem,3)(filesystem,file);supplyBytes.Clear();
 }
-static void SyncMetadata(bool minimapItems,bool radarItems){
-    const int mode=(minimapItems||(radarItems&&options::values[options::MapMetadata])?1:0)|(radarItems&&options::EnabledId(34)?2:0);if(metadataMode==mode)return;metadataMode=mode;
+static void SyncMetadata(bool minimapItems,bool radarItems,bool routeGoals){
+    const int mode=(minimapItems||(radarItems&&options::values[options::MapMetadata])?1:0)|(radarItems&&options::EnabledId(34)?2:0)|(routeGoals?4:0);if(metadataMode==mode)return;metadataMode=mode;
     CloseSupplyMap();ResetDisplay();
     if(!mode||!radarMap[0])return;char path[256];unsigned n=TextLength(radarMap),at=0;
     if(!(n>5&&radarMap[0]=='m'&&radarMap[1]=='a'&&radarMap[2]=='p'&&radarMap[3]=='s'&&radarMap[4]=='/')){CopyText(path,sizeof path,"maps/");at=5;}

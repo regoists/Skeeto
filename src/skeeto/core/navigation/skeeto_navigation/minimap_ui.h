@@ -17,6 +17,7 @@ inline NavPresentation NavigationStatus(const guidance::Navigator& n,bool compac
         if(n.nodes&&n.nodes[n.source].visit!=n.generation)return {compact?UiText(UiId::NavHud9, L"路线不通 仅示方向"):UiText(UiId::NavHud9, L"路线不通 仅示方向"),Failure};
         return {compact?UiText(UiId::NavHud10, L"路线未完整 示方向"):UiText(UiId::NavHud11, L"路线未完整 仅示方向"),Amber};
     }
+    if(n.state==S::NoRescue)return {UiText(UiId::NavRescueUnknown,L"未找到撤离点"),Amber};
     if(n.state==S::NoGoals)return {UiText(UiId::NavHud12, L"未找到安全屋标记"),Amber};
     if(n.state==S::Ambiguous)return {UiText(UiId::NavHud13, L"请选择安全屋候选"),Amber};
     if(n.state==S::InvalidGoal)return {UiText(UiId::NavHud14, L"该候选不存在"),Amber};

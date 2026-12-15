@@ -67,21 +67,21 @@ struct Path {
     void Build(const nav::Mesh& mesh,const guidance::Navigator& n,Vec player){
         count=0;hasTarget=hasNext=hasCue=false;cue=Cue::Forward;
         if(n.selected<0||unsigned(n.selected)>=n.goalCount)return;
-        target=n.goals[n.selected].position;hasTarget=Valid(target);
+        target=n.Target();hasTarget=Valid(target);
         if(!Routed(n)||!n.routeCount||!n.nodes)return;
         if(n.state==guidance::State::AtGoal){cue=Cue::Arrived;hasCue=true;cuePoint=target;return;}
         Vec entry{},previous{};float walked=0;bool entered=false,previousValid=false;
         for(unsigned i=0;i<n.routeCount&&i<guidance::MaxRoute&&walked<2200;++i){
             unsigned index=n.route[i];if(index>=mesh.count)break;const auto& area=mesh.areas[index];
-            if(!entered)entry=guidance::Center(area);
-            Vec exit=guidance::Center(area);bool stop=false;Cue special=Cue::Forward;
+            if(!entered){entry={Limit(player.x,area.x1,area.x2),Limit(player.y,area.y1,area.y2),0};entry.z=nav::Height(area,entry.x,entry.y); }
+            Vec exit=i+1==n.routeCount?target:guidance::Center(area);bool stop=false;Cue special=Cue::Forward;
             if(i+1<n.routeCount){
                 unsigned nextIndex=n.route[i+1];if(nextIndex>=mesh.count)break;
                 unsigned edge=index<n.capacity?n.nodes[index].edge:nav::Invalid;
                 const guidance::BackLink* link=edge<n.linkCount?&n.links[edge]:nullptr;
                 if(link&&link->ladder<mesh.ladderCount){exit=link->down?mesh.ladders[link->ladder].top:mesh.ladders[link->ladder].bottom;special=link->down?Cue::LadderDown:Cue::LadderUp;stop=true;}
-                else if(link&&link->unusual){special=Cue::Special;stop=true;}
-                else {exit=guidance::Portal(area,mesh.areas[nextIndex]);exit.z=nav::Height(area,exit.x,exit.y);}
+                else if(link&&link->unusual){exit=guidance::Portal(area,mesh.areas[nextIndex],link->direction);special=Cue::Special;stop=true;}
+                else {exit=guidance::Portal(area,mesh.areas[nextIndex],link?link->direction:nav::Invalid);exit.z=nav::Height(area,exit.x,exit.y);}
             }
             Vec d=exit-entry;float len=Length(d);if(!Finite(len)||len>100000)break;
             Vec horizontal{d.x,d.y,0};float flat=Length(horizontal);
@@ -94,7 +94,7 @@ struct Path {
             }
             Segment(area,entry,exit,player);walked+=len;
             if(stop){if(!hasCue&&walked<850){cue=special;cuePoint=exit;hasCue=true;}break;}
-            if(i+1<n.routeCount){entry=exit;entry.z=nav::Height(mesh.areas[n.route[i+1]],entry.x,entry.y);entered=true;}
+            if(i+1<n.routeCount){const auto& nextArea=mesh.areas[n.route[i+1]];entry={Limit(exit.x,nextArea.x1,nextArea.x2),Limit(exit.y,nextArea.y1,nextArea.y2),0};entry.z=nav::Height(nextArea,entry.x,entry.y);entered=true;}
         }
     }
 };

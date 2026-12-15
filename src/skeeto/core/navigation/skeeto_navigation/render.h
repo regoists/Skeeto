@@ -83,7 +83,7 @@ inline Point ClampShape(Point p,int shape,float limit,bool* clamped=nullptr){
     if(clamped)*clamped=outside;return outside?Point{Center+dx,Center+dy}:p;
 }
 inline Point TargetPoint(const View& v,const guidance::Navigator& n,bool* clamped=nullptr){
-    Vec target=n.goals[n.selected].position;return ClampShape(v.Project(target.x,target.y),v.shape,TargetRadius,clamped);
+    Vec target=n.Target();return ClampShape(v.Project(target.x,target.y),v.shape,TargetRadius,clamped);
 }
 inline Point TeamPoint(const View& v,Vec p,bool* clamped=nullptr){return ClampShape(v.Project(p.x,p.y),v.shape,TeamRadius,clamped);}
 inline float NorthBadge(float markerScale){return float(Limit(int(7*markerScale+.5f),5,13));}
@@ -345,7 +345,9 @@ struct RasterAt {
         const bool tactical=v.style!=0;
         activeAreas=pixelWork=0;budgetExceeded=false;for(int i=0;i<Size*Size;++i){coverage[i]=0;heightColor[i]=0;rgba[i]=tactical?Color(13,23,22):Color(15,24,34);}
         FindWalkableFloor(mesh,v);
-        for(unsigned i=0;i<mesh.count&&!budgetExceeded;++i)Area(mesh.areas[i],v,WalkConnected(i));
+        const float reach=v.range*1.5f;
+        mesh.grid.Query(mesh.areas,mesh.count,v.player.x-reach,v.player.y-reach,v.player.x+reach,v.player.y+reach,
+            [&](unsigned i){if(!budgetExceeded)Area(mesh.areas[i],v,WalkConnected(i));});
         ClassifyDetail(v);
         for(int y=2;y<Size-2;++y)for(int x=2;x<Size-2;++x){int at=y*Size+x;unsigned char level=coverage[at];
             if(level==2){bool edge=coverage[at-1]!=2||coverage[at+1]!=2||coverage[at-Size]!=2||coverage[at+Size]!=2;
@@ -444,18 +446,26 @@ struct RasterAt {
     }
     void Navigation(const nav::Mesh& mesh,const View& v,const guidance::Navigator& n){
         if(n.selected<0||unsigned(n.selected)>=n.goalCount)return;
-        for(unsigned i=1;(n.state==guidance::State::Route||n.state==guidance::State::AtGoal)&&i<n.routeCount;++i){unsigned from=n.route[i-1],to=n.route[i];if(from>=mesh.count||to>=mesh.count)continue;
-            const auto& a=mesh.areas[from];const auto& b=mesh.areas[to];unsigned edge=n.nodes[from].edge;
-            if(edge<n.linkCount){const auto& link=n.links[edge];
-                if(link.ladder<mesh.ladderCount){const auto& ladder=mesh.ladders[link.ladder];Vec entry=link.down?ladder.top:ladder.bottom,exit=link.down?ladder.bottom:ladder.top;
-                    RouteSegment(v,guidance::Center(a),entry);RouteSegment(v,entry,exit,Color(130,201,255));RouteSegment(v,exit,guidance::Center(b));LadderMarker(v,entry);LadderMarker(v,exit);continue;}
-                if(link.unusual){RouteSegment(v,guidance::Center(a),guidance::Center(b),Color(242,188,112),true);continue;}}
-            Vec portal=guidance::Portal(a,b);
-            const bool connected=WalkConnected(from)&&WalkConnected(to)&&WalkSeam(a,b);
-            const unsigned routeColor=Color(101,220,209);
-            RouteSegment(v,guidance::Center(a),portal,routeColor,false,connected);
-            portal.z=nav::Height(b,portal.x,portal.y);
-            RouteSegment(v,portal,guidance::Center(b),routeColor,false,connected);
+        Vec entry=v.player;
+        for(unsigned i=1;n.state==guidance::State::Route&&i<n.routeCount;++i){
+            unsigned from=n.route[i-1],to=n.route[i];if(from>=mesh.count||to>=mesh.count)break;
+            const auto& a=mesh.areas[from];const auto& b=mesh.areas[to];
+            entry={Limit(entry.x,a.x1,a.x2),Limit(entry.y,a.y1,a.y2),0};entry.z=nav::Height(a,entry.x,entry.y);
+            const unsigned edgeIndex=n.nodes[from].edge;if(edgeIndex>=n.linkCount)break;
+            const auto& link=n.links[edgeIndex];
+            if(link.ladder<mesh.ladderCount){
+                const auto& l=mesh.ladders[link.ladder];Vec bottom=link.down?l.top:l.bottom,top=link.down?l.bottom:l.top;
+                RouteSegment(v,entry,bottom);RouteSegment(v,bottom,top,Color(130,201,255));
+                LadderMarker(v,bottom);LadderMarker(v,top);entry=top;
+            }else{
+                Vec exit=guidance::Portal(a,b,link.direction);
+                const bool connected=WalkConnected(from)&&WalkConnected(to)&&WalkSeam(a,b);
+                RouteSegment(v,entry,exit,Color(101,220,209),false,connected);
+                entry={Limit(exit.x,b.x1,b.x2),Limit(exit.y,b.y1,b.y2),0};entry.z=nav::Height(b,entry.x,entry.y);
+                if(link.unusual){Vec d=entry-exit;if(d.Dot(d)<1)entry=guidance::Center(b);RouteSegment(v,exit,entry,Color(242,188,112),true); }
+                else RouteSegment(v,exit,entry,Color(101,220,209),false,connected);
+            }
+            if(i+1==n.routeCount)RouteSegment(v,entry,n.Target(),Color(101,220,209),false,WalkConnected(to));
         }
         bool edge=false;Point at=TargetPoint(v,n,&edge);
         float dx=at.x-Center,dy=at.y-Center;
