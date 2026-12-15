@@ -1,18 +1,18 @@
 ---
 name: reverse-engineer-anything
-description: Reverse engineer native, managed, Electron/JavaScript, packaged, firmware, and browser targets with REA. Use shipped-artifact or requested runtime evidence to explain features, compare versions, decompile code, or guide a reconstruction. For Skeeto Source/L4D2 x86 PE DLL questions use the Skeeto-specific reverse-engineering skill; use this general skill for other targets. Skip REA for ordinary source-repository architecture analysis.
+description: Use when shipped artifacts, packages, managed code, firmware or authorized runtime observations beyond available source are needed for a general REA investigation. Route Skeeto and Source/L4D2 x86 DLLs to skeeto-reverse-engineering.
 metadata:
   version: "37"
-  tool_count: 170
 ---
 
 # REA
 
-Use REA when a claim depends on a shipped binary or package, decompilation,
-passive application runtime evidence, or comparison with
-behavior not established by available source. For ordinary analysis of a
-complete source repository, use normal repository tools and do not run REA
-readiness or provider commands.
+Start with the unresolved question. For Skeeto, Source or L4D2 x86
+DLLs use [Skeeto binary analysis](../skeeto-reverse-engineering/SKILL.md).
+Source-only questions need neither REA nor a readiness check. For other
+targets choose the smallest supported evidence path. The version above
+describes the imported guide. Capabilities come from the installed provider.
+An inventory difference alone requires no setup or upgrade.
 
 ## Connect only when needed
 
@@ -32,12 +32,12 @@ Diagnose the observed blocker, continue useful supported work, and resume the
 original task after repair. Client approval, shell PATH, registration and engine
 availability have different remedies; avoid repeating setup for all of them.
 
-Prefer an existing `rea` CLI. When none is installed and REA package acquisition
-is within the authorized scope, use `npx -y rea-agents@6.4.0` in its place.
-Configuration repair starts with a read-only setup plan; show paths, backups and
-skill replacement before applying authorized changes. Preserve existing approval
-and target-execution boundaries. REA setup never installs or upgrades unrelated
-software, including Node.js, npm, Homebrew, Java, Ghidra, IDA, JADX, Binwalk or Unblob.
+Prefer the installed CLI when needed. If package acquisition is explicitly in
+scope, select a compatible version from the project or environment evidence.
+A historical command in this guide is not a request to install any version.
+Review a read-only setup plan before authorized configuration changes.
+Preserve the user's sessions, local skill edits, permissions and execution
+boundaries. Leave unrelated software and analysis engines alone.
 
 ## Route the target first
 
@@ -216,6 +216,5 @@ as complete while required questions remain open.
 ## Finish the task
 
 Explain findings in plain language and tie them to returned evidence. When the
-user asks to build something, use normal coding tools and separate observed
-behavior from design choices. Close an opened native session with
-`close_binary` when the investigation is complete.
+user asks for implementation, distinguish observed behavior from design
+choices. Close only sessions opened for this task. Preserve borrowed sessions.

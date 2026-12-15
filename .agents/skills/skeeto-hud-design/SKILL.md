@@ -1,6 +1,6 @@
 ---
 name: skeeto-hud-design
-description: Skeeto HUD and UI design entry. Use when designing, reviewing, or implementing custom in-game HUD, world HUD, independent overlay HUD, custom main-menu UI, or ESC-menu UI. Identify the module first and choose the branch for its data, coordinates, paint, input, config, and lifecycle. Do not mix design rules merely because several paths use Surface. Share lightweight paint, readability, and verification methods—do not impose one look.
+description: Use when designing, reviewing or changing Skeeto in-game HUD, world markers, overlay windows, the main menu, the ESC menu or related editors. Includes layout, readability, focus, rendering cost and lifecycle.
 ---
 
 # Skeeto HUD and UI design
@@ -9,7 +9,7 @@ Make the interface answer what the player must observe, operate, or decide first
 
 ## Identify the module, then choose rules
 
-This Skill is a shared entry, not one design template for every UI. Confirm the module, use case, and current implementation first. **Sharing Surface does not mean the same module, and an on-screen arc does not mean the overlay path is required.** Reusing data or paint resources does not authorize coupling switches, config, or input state.
+Start with what the player needs to see or do. Locate the actual producer, renderer and input owner. An arc can be drawn in Paint or in a separate window. Sharing Surface or a data source does not transfer ownership of switches, settings or input.
 
 | Task | Branch | Must distinguish |
 | --- | --- | --- |
@@ -17,20 +17,18 @@ This Skill is a shared entry, not one design template for every UI. Confirm the 
 | World names, nav arrows, entity markers | World HUD | World anchors, projection, distance, occlusion, multi-target density |
 | Ammo arcs / reload rings in an independent transparent window | Overlay HUD | Paint sampling vs UI paint thread, pixel clarity, snapshot and window lifecycle |
 | Custom main menu, buttons, sliders, schemes, editor | Main-menu UI | Mouse interaction, hierarchy and focus, native dialogs, independent schemes and background engine |
-| In-map Esc pause/feature menu | ESC-menu UI | Existing independent custom first cut; check live game, online, native actions, visible sliders, editor, and input release—do not reuse main-menu disconnect gating |
+| In-map pause/feature menu | ESC-menu UI | Live game and loading state, native actions, editor, focus and input release |
 
-After choosing, read the matching section in [Module design and implementation bounds](references/module-profiles.md) and verify current code with [Finished references and source entry points](references/design-map.md). For cross-module tasks, list each responsibility and shared boundary; do not move a main-menu editor, screen-position preview, or background thread into another module. When the user says only "overlay," "HUD," or "menu," judge from current entry points and call chains first; ask only when ambiguity would change the plan.
+Use [module profiles](references/module-profiles.md) for the affected branch and [design examples and source entry points](references/design-map.md) to locate the implementation. For mixed tasks trace the shared boundary and verify each affected owner. For a new surface, identify the coordinate space, data, thread, input, settings and cleanup it actually needs. Extend or create a domain when that improves cohesion, following the [feature checklist](../../../docs/agent-guides/feature-module-checklist.md). These examples are open to extension.
 
 Pure hit/kill feedback asset work uses `$skeeto-hit-feedback`. When changing only native VGUI/RES, scheme, or game menu resources, also follow `AGENTS.md` routing for technical material; native resource mods, custom main menus, and independent overlays are different implementations and do not share APIs. For code review, add project risk with `$skeeto-code-review`.
 
-## Design flow
+## Scale the design work to the request
 
-1. **Bound the module and deliverable.** Finish the routing above; name the current implementation, native collaboration boundary, and which config it owns. Separate whether the user wants visual direction, screenshot review, a layout spec, or C++ implementation. Complete the authorized part only; concept art is not live game evidence, and a layout suggestion does not auto-authorize DLL edits.
-2. **Find trustworthy design references, then verify current facts.** Priority: this round's explicit user requirements and references; then previously designed and shipped Skeeto HUD pieces plus user feedback on them (positive feedback helps continuity; explicit negatives are pitfalls); then other HUDs still in use (product continuity only—not universal templates). Code proves an implementation exists, not that the look was accepted; iterations with negative feedback are not positive exemplars. Use [HUD design references and source entry points](references/design-map.md) and the project module map; verify real Paint, data, sampling, cache, and menu wiring. Plans, learning reports, Git history, and external mods are on-demand only for a concrete technical fact, a past tradeoff, or when the user explicitly asks to compare them—they are not required to exist and are not default design standards.
-3. **Write a short design brief.** In a few sentences state primary user, most important information, when it appears, viewing distance, available screen space, occlusion risk, and desired mood/visual character. Separate confirmed data from assumptions; ask only about gaps that would change information meaning, data source, or critical layout; otherwise continue with explicit, adjustable assumptions.
-4. **Rank information before choosing style.** Decide primary signal, secondary information, supporting decoration, and reading order; then choose a compact strip, table, card, badge, edge cue, or custom composition. Use horizontal space evenly, align clearly, and group related fields—do not crush everything into the left edge. Color, weight, whitespace, borders, and motion serve recognition; keep Skeeto visual continuity or invent a new language for a new HUD.
-5. **Land the composition in verifiable space.** State anchors, target screen regions, relative stacking, max content width/height, and how long text and high density degrade. Check coexistence with crosshair, weapon/use prompts, chat, native HUD, minimap, and settle headers/footers. Do not design only for 16:9, short English labels, or a 4-player team.
-6. **Implement and verify for the actual task.** Design work may stop at art or a spec; implementation follows that module's cache, scheduling, input, and gating, and finishes under the performance, lifecycle, and verification requirements below.
+- **Local fix or screenshot review.** Reproduce the visible problem with the relevant input, geometry or state. Check the nearest affected layout and keep working behavior intact. A clipped label seldom needs a new composition.
+- **New layout or substantial redesign.** Identify the primary signal, reading order, available space and interactions. Use the user's references and accepted examples to inform the design. Choose the composition and visual language that best serve this case. Use a sketch or short brief if it resolves a real tradeoff.
+- **Implementation.** Trace the current data, refresh rate, rendering, hit testing and config. Define what remains visible when data is absent, stale, clipped, or a texture fails. Verify bounds with real text and the densest supported content. Keep layout, input and preview geometry consistent.
+- **Scope.** A concept, review, code change and live acceptance are distinct deliverables. Work from the facts available. Ask only when the answer would materially change meaning, ownership or layout.
 
 ## Visual decisions
 
@@ -49,7 +47,7 @@ Pure hit/kill feedback asset work uses `$skeeto-hit-feedback`. When changing onl
 HUD design aims for recognition on a lightweight implementation. Beauty comes first from information hierarchy, alignment, whitespace, type, restrained color, and a few meaningful geometric details—not from stacking effects or covering more screen.
 
 - Check real call frequency per module; do not equate overlay UI update rate with game FPS, and do not assume the main menu still samples after entering a map. Treat `EngineVGui::Paint` as a per-frame hot path. For each HUD, check stable off, on, and max visible load: per-frame CPU work, Surface submissions, visible entry count, texture/font use, and approximate transparent pixel coverage. List/teammate/world-marker costs multiply by their explicit ceilings; evaluate sampling and paint separately.
-- **Surface branch only:** Batching paint is valid only when order, color, alpha blending, and clip semantics stay intact. Prefer current wrappers such as `SurfFill` / `SurfColor` / `SurfTextAt` / `SurfLine`; the fill queue is bounded and flushes with native `DrawFilledRect` per item while reusing same-color cache. Verified retail `DrawFilledRectArray` does not check clip failure and must not be re-enabled to cut call count; evidence: `docs/troubleshooting/闲置观战矩形色条排查记录.md`. Queue ceilings and flush points are implementation facts—confirm from source every time. Caching does not reduce covered pixels and does not guarantee one GPU submit per frame. Do not bypass wrappers to invent another batcher; when calling VGUI directly is truly needed, state why and check for repeated color sets, broken caches, or disrupted draw order.
+- **Surface only.** Preserve clipping, draw order, color and alpha. Use the [Surface helpers](../../../src/skeeto/core/bus/helpers/skeeto_surf_helpers.cpp) for bounded fills and flush points. The retail `DrawFilledRectArray` path ignores failed clipping. Keep the safe per-item `DrawFilledRect` path. When a direct VGUI call is necessary, account for the queue and color cache. Batching alone proves neither lower pixel coverage nor fewer GPU submissions.
 - Evaluate pixel coverage and overdraw from large translucent plates, repeated shadows/outlines, sliced textures, fullscreen tint layers, and per-entry decoration. Avoid multi-layer translucency without information payoff, fake blur/glow, fullscreen scanlines, and constant blink/motion; large or persistent effects need a clear product reason and verified frame cost plus game-view occlusion/interference on the target machine. Do not sacrifice necessary text readability for an abstract "less is more."
 - On hot paths, avoid repeated text measure, string assembly, sorts, resource lookups, and font/texture state switches; confirm real cost, caching, and call ceilings of existing interfaces before caching or reordering—do not add complex state for tiny theoretical gains.
 - Performance conclusions use repeatable same-scene comparisons. Existing `skeeto_render_probe` / `skeeto_dump_render_state` only roughly compare whole `EnginePaint` CPU peaks; they cannot attribute a single HUD or measure GPU time/overdraw, so they alone do not prove batching or interference improvements. Report in-game observation, frame-time evidence, and static draw counts separately.
@@ -66,13 +64,13 @@ HUD design aims for recognition on a lightweight implementation. Beauty comes fi
 
 ## Verification and delivery
 
-First check the module reference's acceptance items. Shared acceptance does not replace specialized checks for world projection, overlay windows, main-menu focus, or ESC live state—list only verification actually run.
+Choose cases by risk from the module profile. A change to a shared layout engine warrants broader checks than an isolated text adjustment.
 
-- Before code, confirm information order, screen anchors, narrowest resolution, and max content with a written spec or wireframe. After implementation, test 4:3, 16:9, ultrawide, low resolution, Chinese/English, long names, missing/extreme data, concurrent appearance, and empty state.
-- Check occlusion against native UI and common Skeeto HUDs; test text, state colors, and numbers on high-contrast backgrounds. When the game cannot run, state clearly that only static layout/code validation was done—do not claim look-and-feel accepted.
+- For layout changes consider the narrowest width, 4:3, 16:9, ultrawide, Chinese and English strings, long names, absent or extreme values and concurrent displays. Test the cases that could expose the failure.
+- Check occlusion against the native UI, crosshair, use prompts and neighboring Skeeto panels. For input changes check focus, modal return and release. When the user runs the game, give the smallest useful live check and distinguish it from static evidence.
 - Code changes use `cmd /c src\skeeto\build.bat` (MSVC x86). New algorithms or layout helpers may use offline tests aimed at real risks. Report tests, build, performance measures, and in-game screenshots separately—they do not substitute for each other. Docs/Skill-only changes do not need a build.
 - When hot paths change, compare workload and frame-time spikes, especially max lists, widest text, multiple HUDs on, and off state; also check batch submits and pixel coverage. Without performance evidence, do not introduce threads, locks, or a general framework for tiny gains.
-- Delivery notes must let a maintainer re-check: design tradeoffs, whether data was confirmed, which HUD/entry changed, thread and sampling rate, adaptation bounds, tests run, and in-game verification not done.
+- Explain material tradeoffs and identify what was verified. For example, a layout fixture can prove that a label fits the measured bounds while contrast on moving scenery remains untested.
 
 ## Design freedom
 

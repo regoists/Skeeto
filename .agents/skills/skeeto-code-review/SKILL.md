@@ -1,11 +1,11 @@
 ---
 name: skeeto-code-review
-description: Use for Skeeto local code review, cumulative pre-release review, cross-module performance/crash/lifecycle/feature-isolation investigation, and authorized pre-commit defensive self-checks.
+description: Use when reviewing Skeeto changes or a release candidate, investigating cross-module performance, crash or isolation risks, or checking an authorized change before commit.
 ---
 
 # Skeeto code review
 
-Adds project risk and scope context. It does not replace an existing review tool, invent a mandatory report format, force multi-agent review, or require repeated review passes. Rules follow current `AGENTS.md` and the matching guides. Behavior is checked against current source, call chains, and matching live evidence.
+Use current [project rules](../../../AGENTS.md), the task's actual baseline and the affected call chain. Keep a small review small. Widen it when a shared contract or symptom crosses modules. Choose checks by risk without requiring a report template, review agent or second pass.
 
 ## Scope and evidence
 
@@ -17,7 +17,9 @@ Adds project risk and scope context. It does not replace an existing review tool
 
 ## Follow the call chain
 
-Check "entry → thread/frequency → data production → consumption → invalidation/cleanup" for items actually involved. Do not mechanically expand into unrelated matrices.
+Trace entry → thread and frequency → producer → consumers → invalidation and cleanup. Search in both directions when a helper, event, shared snapshot or setting changes. Follow only affected branches.
+
+- **Identity and transitions.** Separate the entity on screen, its controlling player and the population used for decisions. A takeover can affect HUD rows, counts and audio differently. Test the before, intermediate and settled states that matter, including a cleared association, duplicate event, return, team change or real disconnect. Check that suppression eventually ends. For engine semantics start with the [source guide](../../../docs/agent-guides/l4d2-source-reference.md).
 
 - **Hot paths:** Scans, Trace, loops, sorts, queues, resource creation, and retries have ceilings. Read shared-helper implementations; check syscalls, locks, allocation, IO, and expensive log arguments while off. Caches need correct fill gating, lifetime, ceiling, and cleanup. Default-off does not prove cheap when on.
 - **Defense:** Use the four questions in the performance guide section "Basis, cost, and bounds for defensive checks": failure scenario, existing guarantees, frequency × cost, and failure behavior. Keep real boundaries; change repeated expensive checks; note cheap cold-path redundancy. Ordinary no-target/off branches do not require new diagnostics; abnormal failures prefer existing fault counters. For memory access, Hooks, or query registration, run `python tools/check_memory_probes.py`.
@@ -30,10 +32,11 @@ Check "entry → thread/frequency → data production → consumption → invali
 
 ## Verification and delivery
 
-- Prefer tests that exercise production implementations or extract real functions. Doubles substitute only external boundaries such as the engine; they do not rewrite the decision under test. When a fixture's compile/deps are broken, fix the fixture—do not change correct product behavior to satisfy an old assert. Asserts cover the original defect, normal behavior, and side effects. Returning false does not prove there was no wrong call/write.
+- Use the [offline test guide](../../../tools/OFFLINE_TESTS.md) to choose fixtures. Search `tools/tests` for changed symbols and their extraction boundaries, including adjacent functions used as delimiters. A shared helper may break a fixture outside its own feature profile. Exercise production behavior, the original failure, the normal path and side effects. A missing block is a test failure. Repair stale fixtures only in an authorized change. Never change correct behavior to satisfy a stale assertion.
 - For performance symptoms, measure before judging a fix. Report static bounds, offline tests, build/deploy, live behavior, and performance data separately; state untested gaps. Do not treat a green compile as proof of no crash, and do not promise zero cost or safety in every environment.
-- Findings give concrete location, reachable conditions, impact, and evidence, ordered by real severity. Separate this-round regressions, pre-existing defects, design suggestions, and speculation. In-scope design defects do not automatically block every task; fix suggestions must keep necessary protection and normal behavior.
+- Lead with blockers, then reachable findings by severity. Give file and line, triggering conditions, impact and supporting evidence. Separate new regressions, pre-existing issues and optional suggestions. If nothing blocks, state actual coverage and any consequential gaps.
 - Before commit/release, run the defensive self-check above on this round's code, briefly state substantive conclusions, and do not invent per-null-check scorecards or extra proof files. Prefer a reviewer who did not implement the change when practical; multi-agent review is not required. At triage wrap-up, remove temporary diagnostics with no consumers; keep necessary abnormal observation and offline regressions.
-- Versions, packages, player docs, and user Skills follow `docs/agent-guides/release-and-updates.md`. Do not run unrelated update matrices when the update path was not changed. A review tool's default diff is not this round's scope; fill gaps and state actual coverage.
+- For delivery follow [release and updates](../../../docs/agent-guides/release-and-updates.md). Check the exact staged diff. Player-visible development changes need matching Chinese and English Unreleased entries. Internal-only work needs no release note. Reserve versions and dates for release. When CI matters verify the run for the actual pushed SHA. Keep local tests, remote CI, promotion, package verification and publication distinct.
+- For package changes compare the master, generated output and shipped content relevant to the request. Check the self-contained player Skill when its contract changes. Shared assets have their own Git history and VPK distribution. Neither a core push nor an asset commit establishes which assets players received.
 
 This Skill maintains review method and easy-to-miss risks only. Concrete rules, the module map, and release flow stay in their sources of truth—do not copy them into long tables or version ledgers here.

@@ -17,6 +17,7 @@ from pathlib import Path
 
 
 SCHEMA = 1
+ASSETS_SCHEMA = 2
 STORE = ".codex/handoffs"
 DEFAULT_FOCUS = ("AGENTS.md", "docs/START_HERE.txt", "VERSION.txt")
 MAX_JSON_BYTES = 2 * 1024 * 1024
@@ -162,11 +163,35 @@ def head(root):
     return git(root, "rev-parse", "--verify", "HEAD", allowed=(0, 128)).decode("utf-8").strip() or None
 
 
-def collect(root, focus=(), max_files=256, max_file_bytes=16 * 1024 * 1024, max_total_bytes=64 * 1024 * 1024):
+def assets_root(root):
+    # Never follow a saved root_hint or silently let Git select the parent.
+    path = root / "Skeeto-Assets"
+    if path.resolve() != path or not (path / ".git").exists():
+        raise ValueError("Expected a separate Skeeto-Assets checkout under the selected core root.")
+    top = git(path, "rev-parse", "--show-toplevel").decode("utf-8").strip()
+    if Path(top).resolve() != path:
+        raise ValueError("Skeeto-Assets is not its own Git worktree.")
+    return path
+
+
+def collect(root, focus=(), *, assets=False, **limits):
+    root = repo_root(root)
+    state = collect_repo(root, focus, **limits)
+    if assets:
+        child = collect_repo(assets_root(root), (), core=False, **limits)
+        state["schema_version"] = ASSETS_SCHEMA
+        state["assets"] = child
+        state["complete"] &= child["complete"]
+        state["warnings"].extend(f"Skeeto-Assets: {item}" for item in child["warnings"])
+    return state
+
+
+def collect_repo(root, focus, *, core=True, max_files=256, max_file_bytes=16 * 1024 * 1024,
+                 max_total_bytes=64 * 1024 * 1024):
     if not 1 <= max_files <= 512 or not 1 <= max_file_bytes <= 64 * 1024 * 1024 or not 1 <= max_total_bytes <= 256 * 1024 * 1024:
         raise ValueError("Evidence limits are outside the supported bounds.")
-    root = repo_root(root)
-    focus = sorted(set(relative_path(root, value) for value in (*DEFAULT_FOCUS, *focus)))
+    defaults = DEFAULT_FOCUS if core else ()
+    focus = sorted(set(relative_path(root, value) for value in (*defaults, *focus)))
     if len(focus) > max_files:
         raise ValueError("Too many focus files for the evidence budget.")
     old_head, old_changes = head(root), changes(root)
@@ -197,7 +222,7 @@ def collect(root, focus=(), max_files=256, max_file_bytes=16 * 1024 * 1024, max_
     # The version is descriptive. Content hashes remain the comparison evidence.
     version_file = root / "VERSION.txt"
     version = None
-    if version_file.is_file() and version_file.stat().st_size <= 1024:
+    if core and version_file.is_file() and version_file.stat().st_size <= 1024:
         version = version_file.read_text(encoding="utf-8-sig").strip()
     return {
         "schema_version": SCHEMA,
@@ -211,18 +236,48 @@ def collect(root, focus=(), max_files=256, max_file_bytes=16 * 1024 * 1024, max_
 
 
 def compare(saved, root):
-    if not isinstance(saved, dict) or saved.get("schema_version") != SCHEMA:
+    if not isinstance(saved, dict) or saved.get("schema_version") not in (SCHEMA, ASSETS_SCHEMA):
         raise ValueError("Unsupported snapshot schema; inspect manually instead of declaring a match.")
+    has_assets = saved["schema_version"] == ASSETS_SCHEMA
+    if has_assets != ("assets" in saved):
+        raise ValueError("Snapshot schema and Skeeto-Assets evidence disagree.")
+    root = repo_root(root)
+    result = compare_repo(saved, root)
+    if has_assets:
+        child = saved["assets"]
+        if not isinstance(child, dict) or child.get("schema_version") != SCHEMA or "assets" in child:
+            raise ValueError("Invalid Skeeto-Assets snapshot.")
+        try:
+            path = assets_root(root)
+        except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as exc:
+            result["result"] = "incomplete"
+            result["warnings"].append(f"Skeeto-Assets unavailable: {exc}")
+            return result
+        result["assets"] = compare_repo(child, path, core=False)
+        nested = result["assets"]["result"]
+        if result["result"] == "match" or nested == "incomplete":
+            result["result"] = nested
+    return result
+
+
+def compare_repo(saved, root, *, core=True):
     if not isinstance(saved.get("files"), list) or len(saved["files"]) > 512:
         raise ValueError("Invalid snapshot file evidence.")
-    root = repo_root(root)
     names = [relative_path(root, row["path"]) for row in saved["files"]]
     limits = saved.get("limits", {})
     if set(limits) != {"max_files", "max_file_bytes", "max_total_bytes"}:
         raise ValueError("Invalid snapshot limits.")
     if not isinstance(saved.get("complete"), bool) or not isinstance(saved.get("changes"), list):
         raise ValueError("Invalid snapshot consistency evidence.")
-    current = collect(root, focus=names, **limits)
+    if saved["complete"]:
+        expected = set(saved["focus"])
+        for row in saved["changes"]:
+            expected.add(row["path"])
+            if row.get("old_path"):
+                expected.add(row["old_path"])
+        if expected != set(names) or len(names) != len(expected):
+            raise ValueError("Inconsistent snapshot file evidence for focus or changed paths.")
+    current = collect_repo(root, names, core=core, **limits)
     old_files = {row["path"]: row for row in saved["files"]}
     new_files = {row["path"]: row for row in current["files"]}
     # Capture times, mtimes and root_hint are not evidence of changed content.
@@ -252,21 +307,23 @@ def read_state(path):
     return state
 
 
-def capture(root, topic, focus):
+def capture(root, topic, focus, *, assets=False):
     root = repo_root(root)
-    state = collect(root, focus=focus)
+    state = collect(root, focus=focus, assets=assets)
     # No user-controlled output path, replacement of existing notes, or deletion.
     slug = re.sub(r"[^\w-]+", "-", topic, flags=re.UNICODE).strip("-_")[:48] or "skeeto"
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     folder = root / STORE / f"{timestamp}-{slug}-{uuid.uuid4().hex[:8]}"
     if not folder.resolve().is_relative_to(root):
         raise ValueError("Handoff store resolves outside the workspace.")
-    folder.mkdir(parents=True, exist_ok=False)
     state["topic"] = topic[:256]
+    payload = (json.dumps(state, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    if len(payload) > MAX_JSON_BYTES:
+        raise ValueError("Snapshot exceeds the comparison size limit. Collect narrower evidence.")
+    folder.mkdir(parents=True, exist_ok=False)
     state_path = folder / "state.json"
-    with state_path.open("x", encoding="utf-8", newline="\n") as stream:
-        json.dump(state, stream, ensure_ascii=False, indent=2)
-        stream.write("\n")
+    with state_path.open("xb") as stream:
+        stream.write(payload)
     return {"state_path": str(state_path), "relative_folder": folder.relative_to(root).as_posix(),
             "complete": state["complete"], "warnings": state["warnings"]}
 
@@ -288,6 +345,7 @@ def list_states(root, limit):
             rows.append({"folder": path.parent.relative_to(root).as_posix(),
                          "topic": state.get("topic"), "captured_at": state.get("captured_at"),
                          "branch": state.get("branch"), "head": state.get("head"),
+                         "includes_assets": state.get("schema_version") == ASSETS_SCHEMA,
                          "has_handoff": (path.parent / "handoff.md").is_file(),
                          "complete": state.get("complete")})
         except (OSError, ValueError):
@@ -303,6 +361,7 @@ def main():
     cap = sub.add_parser("capture", help="Create only a new local state.json; fill handoff.md separately.")
     cap.add_argument("--root", default=".")
     cap.add_argument("--topic", required=True)
+    cap.add_argument("--assets", action="store_true", help="Also record the separate Skeeto-Assets Git checkout.")
     cap.add_argument("--focus", action="append", default=[], help="Exact task file; repeat as needed, including local evidence.")
     cmp = sub.add_parser("compare", help="Read-only content/status comparison against the selected current workspace.")
     cmp.add_argument("state")
@@ -313,7 +372,7 @@ def main():
     args = parser.parse_args()
     try:
         if args.command == "capture":
-            result = capture(args.root, args.topic, args.focus)
+            result = capture(args.root, args.topic, args.focus, assets=args.assets)
         elif args.command == "compare":
             result = compare(read_state(args.state), args.root)
         else:

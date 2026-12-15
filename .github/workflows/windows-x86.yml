@@ -24,9 +24,9 @@ jobs:
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
           persist-credentials: false
-      - name: Check tracked generators before building
+      - name: Check tracked generators and project skills before building
         run: |
-          python -X utf8 tools/verify_refactor.py --check core-sources --check catalog --check dependencies
+          python -X utf8 tools/verify_refactor.py --check core-sources --check catalog --check dependencies --check project-skills
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Install native build Python dependencies
         run: |

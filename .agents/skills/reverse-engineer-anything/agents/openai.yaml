@@ -1,10 +1,11 @@
 interface:
   display_name: "REA general reverse engineering"
-  short_description: "Analyze shipped files and runtime evidence other than Skeeto Source/L4D2 x86 DLLs"
+  short_description: "Investigate shipped artifacts with available REA tools"
+  default_prompt: "Use $reverse-engineer-anything to investigate the supplied artifact and explain what the evidence establishes."
 dependencies:
   tools:
     - type: "mcp"
       value: "rea"
-      description: "Local REA MCP; Source/L4D2 DLLs use read-only Ghidra analysis"
+      description: "Optional local REA capabilities for artifact analysis"
 policy:
   allow_implicit_invocation: true

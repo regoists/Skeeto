@@ -7,8 +7,9 @@ Skeeto 用户制作 Skill / User creation skill
 使用方法：
 1. 在支持 Skills 的 agent 中，按该工具的说明安装整个 skeeto-hit-feedback 文件夹。
    例如 Codex 可放入你的用户目录 .agents/skills/，重新打开会话后调用 $skeeto-hit-feedback。
-2. 也可以直接让 agent 阅读文件夹中的 SKILL.md，并按需读取 references 和 scripts。
-3. 提供你的目标、现有素材，以及 Skeeto 版本，例如：
+2. 也可以直接让 agent 阅读文件夹中的 SKILL.md。制作流程与格式参考已合并在文内，
+   离线校验脚本位于 scripts/validate_feedback.py。
+3. 提供目标、现有素材和已知的 Skeeto 版本。例如：
    “用这个 Skill 制作普感和特感的击杀反馈。图案放在准星右侧，动画约 0.6 秒，
     保持原素材清晰度，交付可安装素材包。”
 
@@ -20,8 +21,9 @@ Python 脚本只用于制作校验，游戏播放不依赖 Python。素材制作
 English:
 The skill is in DIY/Agent Skills/skeeto-hit-feedback/. It is an agent guide,
 not a game mod. Install the complete folder using your agent's skill instructions,
-or ask the agent to read SKILL.md and its linked resources. Provide your Skeeto
-version, source assets, and intended result. Skeeto source code is not required.
+or ask the agent to read the self-contained SKILL.md. The offline validator is
+scripts/validate_feedback.py. Provide the desired result, source assets and
+Skeeto version if known. Skeeto source code is not required.
 It covers images, animation, VMT/VTF, audio, particles, asset optimization,
 JSON configuration and validation. Python is only needed for the optional checker;
 offline checks do not replace in-game visual and audio verification.

@@ -14,6 +14,7 @@ from pathlib import Path
 
 
 CHANNELS = {"ci", "si", "ff", "fx"}
+ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
 EVENT_KEYS = {"hit", "hit_head", "kill", "headshot", "melee", "grenade", "streak_default"}
 EVENT_FIELDS = {
     "priority", "overlay", "overlay_sequence", "overlay_step_ms", "overlay_ms",
@@ -31,6 +32,10 @@ def no_duplicate_keys(pairs):
             raise ValueError("Duplicate JSON key: " + key)
         result[key] = value
     return result
+
+
+def channel_key(value):
+    return value.translate(ASCII_LOWER) if isinstance(value, str) else None
 
 
 def utf8_length(value):
@@ -239,7 +244,20 @@ class Validator:
             if count and isinstance(step, int) and not isinstance(step, bool) and count * max(16, step) > 5000:
                 self.warn(where, "Sequence interval will be shortened by Skeeto to fit within 5 seconds")
 
-    def style(self, path, dependency=False):
+    def register_id(self, path, style_id, channel, *, dependency=False):
+        # The runtime uses _stricmp across the entire catalog, including channels.
+        key = style_id.translate(ASCII_LOWER)
+        issue = self.warn if dependency else self.error
+        if key == "off":
+            issue(str(path), "Style ID 'off' is reserved for disabling feedback")
+        if key == "follow" and channel in ("ci", "si"):
+            self.warn(str(path), "Style ID 'follow' cannot be selected as an independent kill voice")
+        if key in self.ids:
+            issue(str(path), f"Style ID duplicates {self.ids[key]} ignoring ASCII case")
+        else:
+            self.ids[key] = path
+
+    def style(self, path):
         try:
             data = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=no_duplicate_keys)
         except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
@@ -249,15 +267,11 @@ class Validator:
             self.error(str(path), "Top level must be an object")
             return
         style_id = self.string(data.get("id"), str(path) + " id", 47, required=True)
-        channel = self.string(data.get("channel"), str(path) + " channel", 7, required=True)
+        channel = channel_key(self.string(data.get("channel"), str(path) + " channel", 7, required=True))
         if channel and channel not in CHANNELS:
             self.error(str(path), "channel must be ci/si/ff/fx")
         if style_id:
-            if style_id in self.ids:
-                message = f"Style ID duplicates {self.ids[style_id]}; later load will override"
-                (self.warn if dependency else self.error)(str(path), message)
-            else:
-                self.ids[style_id] = path
+            self.register_id(path, style_id, channel)
             if not re.fullmatch(r"[A-Za-z0-9_-]+", style_id):
                 self.warn(str(path), "Prefer ASCII letters, digits, _, or - for IDs")
         if "name" in data:
@@ -331,15 +345,21 @@ def main():
     styles = sorted((root / "skeeto").glob("skeeto_*.json"))
     if not styles:
         validator.error(str(root), "No skeeto/skeeto_*.json found")
-    if len(styles) > args.style_limit:
-        validator.error(str(root), f"This pack has more styles than selected Skeeto capacity {args.style_limit}; use --style-limit 64, 96, 128, 256, or 512")
     for path in styles:
         validator.style(path)
+    pack_count = len(validator.ids)
+    if pack_count > args.style_limit:
+        validator.error(str(root), f"This pack exceeds capacity {args.style_limit} with {pack_count} distinct style IDs")
     style_paths = {item.resolve() for item in styles}
     for dep in args.dependency_root:
+        if not dep.is_dir():
+            validator.warn(str(dep), "Dependency root unavailable, cannot check its styles or files")
+            continue
         for path in sorted((dep / "skeeto").glob("skeeto_*.json")):
-            if path.resolve() in style_paths:
+            resolved = path.resolve()
+            if resolved in style_paths:
                 continue
+            style_paths.add(resolved)
             try:
                 data = json.loads(path.read_text(encoding="utf-8-sig"))
             except (OSError, UnicodeError, json.JSONDecodeError):
@@ -347,11 +367,8 @@ def main():
                 continue
             style_id = data.get("id") if isinstance(data, dict) else None
             if isinstance(style_id, str) and style_id:
-                if style_id in validator.ids:
-                    validator.warn(str(path), f"Style ID duplicates {validator.ids[style_id]}; later load will override")
-                else:
-                    validator.ids[style_id] = path
-    if len(validator.ids) > args.style_limit:
+                validator.register_id(path, style_id, channel_key(data.get("channel")), dependency=True)
+    if pack_count <= args.style_limit < len(validator.ids):
         validator.warn(str(root), f"After merging dependencies, style count exceeds capacity {args.style_limit}; confirm the in-game capacity tier and that all styles loaded")
     if validator.particle_names:
         validator.warn(str(root), f"References {len(validator.particle_names)} particle effect name(s); {PARTICLE_WARNING}")

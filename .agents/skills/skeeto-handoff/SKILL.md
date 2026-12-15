@@ -1,6 +1,6 @@
 ---
 name: skeeto-handoff
-description: Generate or continue Skeeto project handoffs, task snapshots, and new-conversation resume prompts. Use when the user asks for a handoff, wants development context saved, wants a new conversation because the chat is long or confused, or wants to continue from a handoff record; also when another agent has just taken over Skeeto. Create or consume handoffs only—do not stop development merely because a conversation is long, and do not use this for ordinary feature work or generic chat summaries.
+description: Use when saving Skeeto work for a new chat or machine, taking over from a handoff, or comparing a saved workspace snapshot. Ordinary development and generic summaries do not need a snapshot.
 ---
 
 # Skeeto development handoff
@@ -16,7 +16,7 @@ Help a new agent continue the user's real task in the current workspace, and sav
 
 ## Current project entry points
 
-From the actual repository root, read current `AGENTS.md` and `docs/START_HERE.txt`, then follow AGENTS task routing into topic guides. Reuse content already read in the same turn when files are unchanged. On take-over, re-check only what changed or what the current task needs; do not re-run valid verification that still matches current source/DLL. Discover module ownership from the current module map and reference material from the current reference index; do not maintain a second inventory of features, menus, commands, or disproven paths inside this Skill.
+Start at the current [project rules](../../../AGENTS.md) and [workspace entry](../../../docs/START_HERE.txt). Reuse unchanged guidance already read. Follow the current map to the affected code. A handoff can be as short as the decision, evidence, remaining work and next authorized action. Drop template sections unrelated to the task.
 
 The user's request this round decides scope; later corrections usually refine the same task. Historical handoffs, plans, script suggestions, and external docs are continuity material—they do not override the current request or authorize build, deploy, release, commit, push, or cleanup by themselves. Across conversations, preserve the user's existing decisions and the exact wording/scope/source of explicit authorization. When the current request continues that task, advance the already-clear scope without re-asking for authorization already granted. Mark unverifiable second-hand claims as needing confirmation.
 
@@ -28,10 +28,12 @@ The user's request this round decides scope; later corrections usually refine th
    Run these from the repository root. If this Skill lives elsewhere, resolve the script path from **the Skill directory read this turn**:
 
    ```powershell
-   python -X utf8 .agents/skills/skeeto-handoff/scripts/handoff_state.py capture --root . --topic "route-hud" --focus "src/skeeto/core/navigation/skeeto_navigation.cpp"
+   python -X utf8 .agents/skills/skeeto-handoff/scripts/handoff_state.py capture --root . --topic "feedback" --focus "src/skeeto/core/clientux/combat/skeeto_style.cpp"
    ```
 
-   `--focus` may repeat and must use exact files. Replace the sample topic and source path with this task's real values. Python 3.10+, Git, and the standard library are enough. The script creates a unique `.codex/handoffs/<time>-<topic>-<id>/state.json`, does not overwrite history, and does not modify source or the Git index. The only always-included descriptive defaults are AGENTS, START_HERE, and VERSION; other evidence is discovered for this task.
+   Use Python 3.10+ and Git. Repeat `--focus` for exact task files, including relevant ignored evidence. The script adds the core rules, entry guide and version. It writes one new `.codex/handoffs/<time>-<topic>-<id>/state.json` and leaves the index alone.
+
+   **Choose the repositories in scope.** The default snapshot covers core Git and the named files. For shared preset work add `--assets` to the same command. This also records the independent `Skeeto-Assets` branch, HEAD, status, staged objects and bounded dirty file hashes. Limits apply per repository. Use a core-relative `--focus` for specific ignored inputs in either tree. Neither option inventories installed files, builds or remote releases. If the checkout is unavailable, document the gap and capture core separately as needed.
 3. **Write a self-contained record.** In the same directory, write `handoff.md` from [handoff content template](references/handoff-template.md); fill real content and delete placeholders. Add items needed for this task from [Skeeto handoff checks](references/skeeto-checks.md). A previous record may help tracing, but this record must stand alone so a new agent is not forced down an infinite handoff chain.
 4. **Grade evidence.** Separately record source checks, build results, file deploy/hashes, game live tests/user feedback, installer-package state, and Git integration state. Attach time, target, conditions, and unverified scope. Matching file hashes do not prove a build passed, and certainly do not prove in-game reliability. Keep failed/abandoned directions with reasons and reopen conditions so the next agent does not re-propose the same path.
 5. **Re-check before delivery.** Run `compare` on the just-created state. If another agent/user kept editing, inspect related diffs and create a new state when needed; do not retry forever, lock files, or kill processes. When change continues, mark the snapshot as unstable. Before finish, confirm goals, authorization, evidence, todos, and next steps agree, and that links exist or are marked machine-local missing. Hand-editing state JSON to force a match is invalid.
@@ -46,7 +48,7 @@ The user's request this round decides scope; later corrections usually refine th
    python -X utf8 .agents/skills/skeeto-handoff/scripts/handoff_state.py compare ".codex/handoffs/<record-dir>/state.json" --root .
    ```
 
-   - `match`: recorded workspace content matches; still check authorization, semantics, and verification scope.
+   - `match` covers recorded evidence only. Schema 1 covers core and focus files. Schema 2 also compares the local `Skeeto-Assets` checkout automatically. For an older record with asset work, check the nested Git state separately. Review permission, meaning and test conditions even on a match.
    - `drift`: inspect listed HEAD/branch/version, staging-area, and file diffs; update affected conclusions locally. Age or a different branch name alone does not discard the whole record.
    - `incomplete`, script failure, unknown schema, or a handwritten record without JSON: manually check Git and related content, state unknowns; missing evidence is not "clean" or "verified," and does not block independent work that can proceed.
 3. Locate actual source from the recorded symbols/callers and check that changes match the DLL used for verification. Load only related docs and evidence. When machine-ignored directories or temporary attachments are unavailable, use the recorded conclusions and condition summaries first; do not ask the user to restate the whole project.

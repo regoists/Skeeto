@@ -1,6 +1,7 @@
 interface:
-  display_name: "Stop That Shit"
-  short_description: "Keep Codex on task. Stop the rest."
+  display_name: "Skeeto scope review"
+  short_description: "Assess scope, necessary safeguards and verification"
+  default_prompt: "Use $stop-that-shit to review whether these safeguards and checks cover real failure paths without unrelated work."
   brand_color: "#D92D20"
   default_prompt: "$stop-that-shit review -- Review this diff. Report findings; do not edit."
 policy:

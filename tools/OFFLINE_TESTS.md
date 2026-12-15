@@ -6,6 +6,13 @@ Run a focused test directly from the repository root, for example:
     cmd /c tools\tests\test_mainui_services.bat
     python tools/verify_refactor.py --check test-harness --check test-mutations
 
+For project Skill maintenance, run `python -X utf8 tools/verify_refactor.py --check project-skills`
+before building. It checks local links and entry points, the standalone player
+validator against the authoring copy, style selection edge cases and handoff
+snapshots in temporary Git repositories. The build syncs the validator and
+could mask an outdated tracked copy. This check needs Python and Git only.
+It does not require a game installation or a real asset checkout.
+
 The Python fixtures use `test_support/harness.py` for production-block
 extraction and native fixture execution, and `test_support/msvc.py` for
 Windows x86 toolchain discovery. Install MSVC with the C++ workload

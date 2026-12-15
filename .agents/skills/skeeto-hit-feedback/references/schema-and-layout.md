@@ -20,9 +20,9 @@ When rebuilding the catalog, loose JSON is scanned first, then JSON under `GAME`
 
 | Field | Meaning |
 | --- | --- |
-| `id` | Required, unique across the catalog; saved into user settings—avoid changing after publish. At most 47 UTF-8 bytes. Duplicate IDs override a previously loaded style. |
+| `id` | Required, up to 47 UTF-8 bytes. ASCII case is ignored across all channels. Keep published IDs stable. `off` disables feedback. Avoid `follow` for CI/SI because the independent voice selector interprets it as following the visual style. |
 | `name` | Menu display name; at most 63 bytes (not 63 characters). Defaults to `id`. |
-| `channel` | Required: `ci`, `si`, `ff`, or `fx`. One JSON belongs to one channel. |
+| `channel` | Required. Use `ci`, `si`, `ff` or `fx`. ASCII case is ignored. One JSON belongs to one channel. |
 | `sort` | Menu sort order; smaller first. |
 | `streak` | `enabled`, `wrap`, `priority`; write only when streak tiers are truly needed. `wrap=0` does not wrap. |
 | `hit`, `kill`, `headshot`, `melee` | Ordinary event blocks. Only non-empty resources form an effective result. **Hit and kill are separate event blocks**—do not treat kill-feed icons or kill-only timing as Hit rules. |
@@ -32,17 +32,19 @@ When rebuilding the catalog, loose JSON is scanned first, then JSON under `GAME`
 | `grenade` | Optional blast-kill event for `ci` and `si`. It uses the existing kill tally and replaces the regular effect only at strictly higher priority. |
 | Other top-level event objects | Named events. Mainly for existing `fx` trigger names (such as `skeet`, `crown`); inventing a new name does not invent a trigger. |
 
-Skeeto builds with adjustable catalog capacity default to 64 styles and can switch between 64, 96, 128, 256 and 512 on hit-feedback page 3; returning to the main menu reloads. Older builds still hard-cap at 32; confirm the user's version and menu option first. Count distinct style IDs across all channels; styles over the ceiling may not appear. Assets themselves need no JSON format change. Current preset packs already contain multiple styles—on delivery, check count and ID conflicts against the user's installed combination.
+Count distinct IDs across all installed channels. For example, `Test` in `ci` and `test` in `si` collide. The validator rejects collisions in the pack and warns about overlapping dependencies. Check load order and rename the new style if necessary. Capacity defaults to 64, with 96, 128, 256 and 512 also available. Match the target setting and reload from the main menu. For older builds check the supported capacity before assuming a missing style is malformed.
 
 For common infected, the death event must carry `infected_death.blast`. The common headshot route keeps its existing behavior. Special infected use the `DMG_BLAST` bit in `player_death.type` and retain separate image and sound sources. Explosive ammo and other blast sources can qualify. When the server omits the relevant flag, ordinary kill/streak feedback still applies. Existing packs can omit the block.
 
-The client estimates head hits from local bullet impact traces. Special-infected head hits also require an attributed damage update for the same target. The regular hit mode and channel switches still apply. The selected source for each special-infected output, visual or sound, supplies its own `hit_head` or `hit`. Keep `headshot` for confirmed headshot kills. Nonlethal head hits do not advance the kill streak.
+Use `hit_head` for a head hit and `headshot` for a confirmed headshot kill. Where authoritative hit data is available, it takes precedence. The client can estimate hits from local impacts on remote servers. SI estimates need attributed damage to the same target. Check the channel and hit switches and each selected visual or sound source separately. Nonlethal hits do not advance kill streaks.
 
 ### Optional melee streak tiers
 
-CI and SI count consecutive melee kills separately. A non-melee kill or an expired kill window resets that channel's melee count; a nonlethal hit does not. Use `melee` on the first kill. From the second kill, use the exact tier, `melee_streak_default`, then ordinary `melee`. A separately selected voice pack skips tiers without audio. The chosen melee candidate still competes with ordinary kill/streak effects by priority (for example, 110 versus 10).
+CI and SI track consecutive melee kills separately. A melee headshot counts. A non-melee kill resets that channel, a nonlethal hit leaves it alone. From count two, try the exact `melee_streak_N` then `melee_streak_default` before ordinary `melee`. A candidate replaces the current winner only at strictly higher priority.
 
-These optional top-level event objects use the same fields as `melee` and do not require `streak.enabled`. No existing keys change and no migration is needed. `streak.wrap` bounds the reachable tiers; use 0 to allow the default beyond the highest exact tier.
+**CI headshot exception.** On the explicit CI headshot route, skip ordinary `melee` even as a fallback. Without a matching optional tier, an older pack keeps its headshot or regular kill/streak presentation. SI still permits ordinary `melee` to compete. An independently selected voice uses its own count and skips candidates without audio. Verify the picture and voice independently.
+
+Optional tiers use `melee` fields and work with `streak.enabled` off. A positive `streak.wrap` cycles the tier lookup. Zero disables wrapping. With a timed window the next qualifying kill starts over after expiry and consecutive kills hold the highest effective tier. To check a new tier, compare two consecutive melee kills with a headshot in the sequence, then a non-melee kill and a fresh melee kill.
 
 ### Event-block fields
 
@@ -61,7 +63,7 @@ Lengths above are UTF-8 **bytes**. Named-event keys are at most 39 bytes and at 
 
 ## Channel selection
 
-- `ci`: common-infected hit/kill; usually `hit`, `kill`, `headshot`, `melee`. Streaks, when enabled, use the same counter.
+- `ci` uses separate hit and kill events. Ordinary streaks and consecutive melee counts can differ.
 - `si`: special-infected hit/kill and streaks. Current Skeeto may assemble effects with the selected `ci` style, especially under SI image/audio per-item switches; record both selections when testing so shared visuals are not misread as content of the `si` JSON.
 - `ff`: friendly fire; current code picks `hit` when damage `<15` and `kill` when `>=15`—this does **not** mean a teammate was actually killed.
 - `fx`: named special-operation events. Reuse only event names the current implementation calls; `particle` is the real effect name; `overlay` may be empty. `SpriteCard` particle materials are not screen overlays—do not put their VMT paths in `overlay`.

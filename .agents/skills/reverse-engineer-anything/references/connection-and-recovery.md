@@ -43,12 +43,10 @@ rea doctor --client codex --json
 rea setup --client codex --dry-run --json
 ```
 
-Use the current supported client's ID: `claude_code`, `claude_desktop`, `codex`,
-`cursor`, `gemini_cli`, `windsurf`, `devin`, `opencode`, `antigravity`,
-`copilot_cli`, `commandcode`, `qwen_code`, `vscode`, `grok_build`, `omp`, `pi`,
-`hermes`, or `grok_bot`. If unknown, inspect `doctor --json` before choosing a
-scope. `grok_bot` uses a chat registration step rather than local `mcp.json`.
-For unsupported clients, use version-pinned manual stdio registration or CLI.
+Choose the client ID and flags supported by the installed CLI. The Codex
+commands above are examples. Check the local help when an option differs.
+If the client is unsupported, continue with an available CLI where possible.
+A different client list by itself requires no registration change.
 
 Show the plan's exact paths, backups, changes and bundled-skill replacement.
 Obtain approval for writes when that concrete scope is not already authorized,

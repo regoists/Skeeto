@@ -56,6 +56,7 @@ CHECKS.update({
 
 CURRENT_CHECKS = tuple(CHECKS)
 CHECKS.update({
+    "project-skills": ("test_project_skills.py",),
     "dependencies": ("check_core_dependencies.py", "--check"),
     "dependency-paths": ("test_core_dependencies.py",),
     "fast-load-menu": ("test_fast_load_menu.py",),

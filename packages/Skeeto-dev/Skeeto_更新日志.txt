@@ -4,6 +4,15 @@
 欢迎提交 Issue 和 PR，和社区一起维护与开发 Skeeto。
 Issues and pull requests are welcome. Join the community in maintaining and developing Skeeto.
 
+## 未发布 / Unreleased
+	Skeeto核心：
+修复：
+- 修复命中反馈 DIY 校验器漏报仅大小写不同的样式 ID、误算目录容量的问题。现在也会提示 off 和 follow 的特殊用途。
+
+	Skeeto Core:
+Fixed:
+- The Hit Feedback DIY validator now catches style IDs that differ only in letter case, counts distinct styles correctly and flags special uses of off and follow.
+
 ## 2.2.29（2026-12-15）
 	Skeeto核心：
 新增：

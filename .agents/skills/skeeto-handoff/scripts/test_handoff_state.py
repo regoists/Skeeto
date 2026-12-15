@@ -1,10 +1,13 @@
 """Exercise handoff evidence against real temporary Git worktrees."""
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 
@@ -21,6 +24,13 @@ def load_helper():
 class HandoffStateTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        # A hook may export a real repository's worktree or index. All fixture
+        # writes and the CLI subprocess must stay inside the temporary repos.
+        clean_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        clean_env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+        isolated = patch.dict(os.environ, clean_env, clear=True)
+        isolated.start()
+        cls.addClassCleanup(isolated.stop)
         cls.helper = load_helper()
 
     def setUp(self):
@@ -54,6 +64,65 @@ class HandoffStateTests(unittest.TestCase):
 
     def collect(self, **kwargs):
         return self.helper.collect(self.root, **kwargs)
+
+    def init_assets(self):
+        self.write(".gitignore", "/Skeeto-Assets/\n")
+        self.write("Skeeto-Assets/assets/style.json", "{}\n")
+        self.git("-C", "Skeeto-Assets", "init", "-q")
+        self.git("-C", "Skeeto-Assets", "add", ".")
+        self.git("-C", "Skeeto-Assets", "-c", "user.name=Fixture", "-c",
+                 "user.email=fixture@example.invalid", "commit", "-qm", "assets")
+
+    def test_assets_opt_in_tracks_nested_index_and_worktree(self):
+        self.init_assets()
+        core = self.collect()
+        self.assertEqual(core["schema_version"], 1)
+        self.write("Skeeto-Assets/assets/style.json", "first\n")
+        self.git("-C", "Skeeto-Assets", "add", ".")
+        self.write("Skeeto-Assets/assets/style.json", "second\n")
+        output = subprocess.check_output([
+            sys.executable, "-B", "-X", "utf8", str(SCRIPT), "capture", "--root", str(self.root),
+            "--topic", "asset work", "--assets"])
+        snapshot = self.helper.read_state(json.loads(output)["state_path"])
+        self.assertEqual(snapshot["schema_version"], 2)
+        self.assertEqual(self.helper.compare(snapshot, self.root)["result"], "match")
+        self.write("Skeeto-Assets/assets/style.json", "third\n")
+        self.git("-C", "Skeeto-Assets", "add", ".")
+        self.write("Skeeto-Assets/assets/style.json", "second\n")
+        result = self.helper.compare(snapshot, self.root)
+        self.assertEqual(result["result"], "drift")
+        self.assertEqual(result["assets"]["index_changed"], ["assets/style.json"])
+        self.assertFalse(result["assets"]["files_changed"])
+        self.write("Skeeto-Assets/assets/style.json", "fourth\n")
+        self.assertEqual(self.helper.compare(snapshot, self.root)["assets"]["files_changed"], ["assets/style.json"])
+        self.assertEqual(self.helper.compare(core, self.root)["result"], "match")
+
+    def test_assets_branch_and_missing_checkout(self):
+        self.init_assets()
+        state = self.collect(assets=True)
+        self.git("-C", "Skeeto-Assets", "checkout", "-qb", "other")
+        result = self.helper.compare(state, self.root)
+        self.assertIn("branch", result["assets"]["metadata_changed"])
+        (self.root / "Skeeto-Assets" / ".git").rename(self.root / "Skeeto-Assets" / "moved-git")
+        self.assertEqual(self.helper.compare(state, self.root)["result"], "incomplete")
+        with self.assertRaisesRegex(ValueError, "Skeeto-Assets"):
+            self.collect(assets=True)
+        del state["assets"]
+        with self.assertRaises(ValueError):
+            self.helper.compare(state, self.root)
+
+    def test_assets_incomplete_evidence_cannot_match(self):
+        self.init_assets()
+        self.write("Skeeto-Assets/assets/style.json", "x" * 100)
+        limited = self.collect(assets=True, max_file_bytes=64)
+        self.assertFalse(limited["complete"])
+        self.assertTrue(any("Skeeto-Assets" in w for w in limited["warnings"]))
+        self.assertEqual(self.helper.compare(limited, self.root)["result"], "incomplete")
+        state = self.collect(assets=True)
+        state["assets"]["files"] = []
+        self.write("Skeeto-Assets/assets/style.json", "new bytes, same status")
+        with self.assertRaisesRegex(ValueError, "file evidence"):
+            self.helper.compare(state, self.root)
 
     def test_dirty_content_changes_without_new_status_are_detected(self):
         self.write("src/skeeto/core/模块.cpp", "first dirty version\n")
@@ -163,7 +232,7 @@ class HandoffStateTests(unittest.TestCase):
     def test_capture_command_only_writes_its_new_snapshot(self):
         before = self.git("status", "--porcelain=v1", "-z")
         output = subprocess.check_output([
-            "python", str(SCRIPT), "capture", "--root", str(self.root),
+            sys.executable, "-B", "-X", "utf8", str(SCRIPT), "capture", "--root", str(self.root),
             "--topic", "route-hud", "--focus", "src/skeeto/core/模块.cpp",
         ])
         result = json.loads(output)

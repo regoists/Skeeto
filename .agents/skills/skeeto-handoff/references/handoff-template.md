@@ -25,6 +25,7 @@ First step: [one concrete action and the evidence/result it should produce; matc
 - Branch, HEAD, version: [from current files/Git; not bound to a machine path]
 - This round's changes: [file → role → done/undone → ownership basis]
 - Pre-existing or others' edits: [protect explicitly; mark unknown ownership as unknown—do not claim or revert]
+- Repositories covered [core, optional Skeeto-Assets, other evidence checked manually]. Record branch and HEAD for each relevant checkout.
 - Staged, unstaged, untracked, deleted/renamed: [point at the state detail list; body only highlights what affects later work]
 - In-progress work: [unfinished functions/config, on-disk patches/drafts, pending queues/debug state]
 

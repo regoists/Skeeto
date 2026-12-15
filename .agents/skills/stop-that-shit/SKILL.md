@@ -1,6 +1,6 @@
 ---
 name: stop-that-shit
-description: Complete requested work while preventing speculative defenses and scope creep. Use when considering extra hardening, reviewing possible overengineering, resolving repeated verification loops, following explicit task boundaries, or when the user invokes Stop That Shit. Ordinary use of validation, retries, or dependencies alone is not a trigger.
+description: Use when weighing a speculative safeguard, scope expansion, repeated verification, or possible overengineering in Skeeto. Advisory only. A routine task boundary, retry or validation step alone does not trigger it.
 license: MIT
 ---
 
@@ -8,15 +8,15 @@ license: MIT
 
 Meet the task's responsibilities in full. Let real needs drive complexity.
 
-This Skill is advisory and works without the Guard hooks. It cannot guarantee
-model behavior. When the Guard is installed, the same directives also provide
-machine-enforced boundaries on supported host action paths.
+Use the repository copy for Skeeto. This is advice, not a permission system.
+Follow the current task and [project rules](../../../AGENTS.md). A real
+failure boundary can justify more work, including a new module, a guard
+or broader regression coverage. Keep the decision proportional to the risk.
 
-## Follow the Stop Ladder
+## Decide how far to go
 
-Apply this ladder when choosing an implementation, adding a mechanism, or
-extending verification. These are engineering decisions within normal work;
-they do not require a new checklist, proof file, or reviewing agent.
+Use the prompts relevant to the decision. They require no extra checklist,
+proof file or review agent.
 
 1. **Understand the current responsibility.** Establish the requested result,
    explicit boundaries, and existing guarantees the change must preserve. Use
@@ -44,6 +44,16 @@ they do not require a new checklist, proof file, or reviewing agent.
    mandatory checks. Reuse evidence while it remains valid for the final state.
    Finish when the requested result exists, the required evidence supports it,
    and no known in-scope blocker remains.
+
+## Examples from Skeeto
+
+- A shared player identity helper changes. Following every real consumer,
+  including audio, can be necessary even when the report mentions one HUD.
+  An unrelated redesign can wait.
+- A new callback can outlive an entity. Revalidate identity on that boundary.
+  Repeating the same read inside an unchanged lifetime needs a separate reason.
+- A load-time optimization improves one microbenchmark. Check the entire
+  comparable interval, including the new work, before claiming a user benefit.
 
 ## Resolve uncertainty without inventing work
 
@@ -91,75 +101,7 @@ attribute uncertain claims instead of surrounding them with disclaimers.
 - Necessary work does not override an explicit file lock or a narrower action
   boundary. Explain a required boundary change before acting outside it.
 
-With Skill only, treat the mode as an instruction. With the Guard installed,
-use the host-native invocation form.
-
-Claude Code plugin:
-
-```text
-/stop-that-shit:stop-that-shit change -- Fix the failing config test.
-/stop-that-shit:stop-that-shit review -- Review this diff. Report findings; do not edit.
-```
-
-Codex plugin or host-neutral directive at the start of a prompt:
-
-```text
-$stop-that-shit change -- Fix the failing config test.
-$stop-that-shit review -- Review this diff. Report findings; do not edit.
-```
-
-Submit one directive on the first non-empty line, outside quotes and code
-blocks. Put task text after `--`, `: `, or a newline. Embedded examples do not
-set directive fields. Unknown fields or conflicting values leave the previous
-contract unchanged and require a corrected directive.
-
-An installed Guard begins in observation-only `unconfirmed` mode. Do not claim
-that an action was blocked unless an explicit mode armed the Guard and the Guard
-returned a host-specific denial. Even then, describe the host effect as
-unobserved.
-
-The following inspection commands do not change the current task contract. In
-Claude Code, pass the text after the namespaced slash command; in Codex, use the
-`$stop-that-shit` form shown below.
-
-```text
-$stop-that-shit status
-$stop-that-shit runtime
-$stop-that-shit explain evt_...
-$stop-that-shit label evt_... correct|incorrect|inconclusive
-```
-
-Use a hard file lock only when the complete boundary is already known:
-
-```text
-$stop-that-shit lock change files=src/config.cjs|test/config.test.cjs -- Fix this behavior.
-```
-
-The active delegation limit is a session control:
-
-```text
-$stop-that-shit change agents=N -- Run the task.
-```
-
-`agents=N` limits reserved concurrent capacity. It defaults to unlimited, and
-`0` forbids new delegation. A batch that exceeds the limit is rejected
-atomically. Request parameters do not prove completion: the host must confirm
-that a call did not execute, joined all its children, or ended an associated
-run. Unknown results keep their existing capacity; session-end alone does not
-prove completion. Permitted unbounded or unversioned resume calls remain
-unresolved until matching terminal evidence arrives. With unresolved activity,
-finite Guard requires that evidence or a new host session. Migration preserves
-valid budgets including `0`. Lifecycle association uses explicit host identities,
-never event arrival order.
-
-Claude Code equivalent:
-
-```text
-/stop-that-shit:stop-that-shit lock change files=src/config.cjs|test/config.test.cjs -- Fix this behavior.
-```
-
-Do not invent a file list to appear precise. Inspect proportionately and explain
-material expansion before acting.
+Use natural language for ordinary tasks. Consult [optional Guard integration](references/guard.md) only for an installed Guard or an explicit integration question. Do not install hooks, assume a session mode or impose a file list.
 
 ## Finish
 
