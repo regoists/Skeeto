@@ -1,3 +1,4 @@
+#include "settings/skeeto_hud_gate_settings.h"
 #include "hud/shared/skeeto_interaction_skin.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
@@ -269,7 +270,7 @@ void WorldNoticeOnControlStarted(void* ev, int kind) {
 
 bool WorldNoticeAirborneTrackingWanted() {
 	// CS2 kill-feed gold Airshot rows reuse the same verified airborne stamps.
-	return g_optWorldMeleeSkeet || g_optWorldSkeet || g_optElim || g_optKillFx
+	return g_optWorldMeleeSkeet || g_optWorldSkeet || (g_optElim || SignalEnabled(SigKills)) || g_optKillFx
 		|| ChapStatsSpecialTrackWanted()
 		|| (g_optKillFeed && g_optKillFeedStyle == 1);
 }

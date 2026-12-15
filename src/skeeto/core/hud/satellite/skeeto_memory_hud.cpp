@@ -1,3 +1,4 @@
+#include "settings/skeeto_hud_gate_settings.h"
 #include "hud/satellite/skeeto_memory_hud.h"
 
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -274,8 +275,15 @@ static void MemoryHudSample() {
 		g_memoryClearDcPending.store(true, std::memory_order_release);
 }
 
+void MemoryHudCompact(wchar_t (&out)[96]) {
+	wchar_t dc[32] = L"--", av[32] = L"--";
+	if (g_memoryHaveDc) swprintf_s(dc,L"%u/%u",g_memoryDcBytes >> 20,g_memoryDcLimitBytes >> 20);
+	if (g_memoryHaveAv) swprintf_s(av,L"%llu",static_cast<unsigned long long>(g_memoryAvailBytes >> 20));
+	swprintf_s(out,L"DC  %s    AV  %s MB",dc,av);
+}
+
 void MemoryHudTick() {
-	if (!g_optMemoryHud && !g_optClientAutoClearDatacache
+	if (!g_optMemoryHud && !SignalEnabled(SigMemory) && !g_optClientAutoClearDatacache
 		&& !g_memoryClearDcManual.load(std::memory_order_acquire)
 		&& !g_memoryHudHaveSample && !g_memoryHudSampleAt) {
 		MemoryHudSetScanWanted(false);
@@ -284,7 +292,7 @@ void MemoryHudTick() {
 	const bool valid = SkeetoFeaturesOn() && g_engine && EngInGame() && !EngDrawingLoading();
 	const bool detailed = valid && g_optMemoryHud && g_memoryHudInfo;
 	MemoryHudSetScanWanted(detailed);
-	if (!valid || (!g_optMemoryHud && !g_optClientAutoClearDatacache)) {
+	if (!valid || (!g_optMemoryHud && !SignalEnabled(SigMemory) && !g_optClientAutoClearDatacache)) {
 		g_memoryClearDcPending.store(false, std::memory_order_release);
 		if (!valid && g_memoryClearDcManual.exchange(false, std::memory_order_acq_rel))
 			ConEcho("datacache: unavailable while disconnected, loading or Skeeto is disabled");
@@ -663,7 +671,7 @@ bool MemoryHudMenuKey(int digit) {
 	case MemoryHudMenuAction::Toggle:
 		g_optMemoryHud = !g_optMemoryHud;
 		MemoryHudBumpSample();
-		if (!g_optMemoryHud && !g_optClientAutoClearDatacache) MemoryHudClearSample();
+		if (!g_optMemoryHud && !SignalEnabled(SigMemory) && !g_optClientAutoClearDatacache) MemoryHudClearSample();
 		break;
 	case MemoryHudMenuAction::AdjustScale:
 		g_memoryHudScale = MenuHudScaleCycle(g_memoryHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);

@@ -197,12 +197,17 @@ void NetGraphHudSample() {
 	g_netGraphHudHaveNet = true;
 }
 
+void NetGraphHudCompact(wchar_t (&out)[96]) {
+	if (g_netGraphHudHaveNet)
+		swprintf_s(out,L"FPS  %.0f    PING  %.0f ms    LERP  %.1f",g_netGraphHudFps,g_netGraphHudPingMs,g_netGraphHudLerpMs);
+	else swprintf_s(out,L"FPS  %.0f    PING  --    LERP  --",g_netGraphHudFps);
+}
+
 void NetGraphHudPaint() {
 	const bool preview = HudMenuPage(kMenuPageNetGraphHud);
 	if (!HudWantsDraw(g_optNetGraphHud, kMenuPageNetGraphHud)) return;
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || !MenuEnsureSurf()) return;
-	NetGraphHudSample();
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 	const int sc = HudClampScale(g_netGraphHudScale);

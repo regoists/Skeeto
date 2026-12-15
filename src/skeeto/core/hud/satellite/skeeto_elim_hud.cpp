@@ -1,3 +1,4 @@
+#include "settings/skeeto_hud_gate_settings.h"
 #include "hud/satellite/skeeto_elim_hud.h"
 #include "hud/satellite/skeeto_instrument_skin.h"
 #include "hud/satellite/skeeto_elim_hud_externs.h"
@@ -27,7 +28,7 @@ void ElimCkptResetSample() {
 
 // Paint: local m_checkpointZombieKills deltas drive elim CI/SI/Witch/Tank counts.
 void ElimCkptPaintPump() {
-	if (!g_optElim || !CkptZombieKillsReady()) {
+	if ((!g_optElim && !SignalEnabled(SigKills)) || !CkptZombieKillsReady()) {
 		g_elimCkptHaveSample = false;
 		return;
 	}
@@ -182,7 +183,7 @@ static const wchar_t* ElimLabel(int which) {
 	return UiHudLanguage(g_elimLang) ? kZh[which] : kEn[which];
 }
 
-static int ElimCountAt(int which) {
+int ElimCountAt(int which) {
 	switch (which) {
 	case 0: return g_elimSi.load(std::memory_order_relaxed);
 	case 1: return g_elimCi.load(std::memory_order_relaxed);
@@ -295,7 +296,7 @@ static COLORREF ElimLineColor(int which) {
 	}
 }
 
-static float LocalHorizSpeed() {
+float LocalHorizSpeed() {
 	if (!g_entlist || g_offAbsVelocity < 0 || g_offAbsVelocity > 0x4000) return 0.f;
 	const int local = EngLocal();
 	if (local <= 0) return 0.f;

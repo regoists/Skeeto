@@ -110,6 +110,73 @@ static_assert(kCustomHudMenu[2].action == CustomHudMenuAction::ToggleHideAllCust
 // from the current slot so moving an entry does not leave a stale number behind.
 
 
+struct HudSuiteMenuItem {
+	UiId id;
+	const wchar_t* text;
+	int targetPage;
+	int part;
+};
+static constexpr HudSuiteMenuItem kHudSuites[] = {
+	{UiId::SignalName, L"SIGNAL 整套 HUD", kMenuPageSignal, -1},
+};
+static constexpr HudSuiteMenuItem kSignalMenu[] = {
+	{UiId::SignalMaster, L"启用 SIGNAL", -1, -1},
+	{UiId::SignalParts, L"SIGNAL 组件", kMenuPageSignalParts, -1},
+};
+static constexpr HudSuiteMenuItem kSignalParts[] = {
+	{UiId::SignalPart1, L"击杀统计 · 前五类", -1, SigKills},
+	{UiId::SignalPart2, L"导演强度与阶段", -1, SigDirector},
+	{UiId::SignalPart3, L"内存 · 简洁", -1, SigMemory},
+	{UiId::SignalPart4, L"网络参数 · 简洁", -1, SigNetwork},
+	{UiId::SignalPart5, L"世界时间", -1, SigTime},
+	{UiId::SignalPart6, L"击杀列表", -1, SigFeed},
+	{UiId::SignalPart7, L"弹药弧", -1, SigAmmo},
+	{UiId::SignalPart8, L"击杀广播", -1, SigAnnouncement},
+};
+static_assert(_countof(kSignalParts) == SigCount && SigCount <= kMenuItemsPerPage);
+struct HudSuitePage {
+	const HudSuiteMenuItem* items;
+	int count, parent;
+};
+inline HudSuitePage HudSuiteLookup(int page) {
+	switch (page) {
+	case kMenuPageHudSuites: return {kHudSuites,_countof(kHudSuites),kMenuPageRoot};
+	case kMenuPageSignal: return {kSignalMenu,_countof(kSignalMenu),kMenuPageHudSuites};
+	case kMenuPageSignalParts: return {kSignalParts,_countof(kSignalParts),kMenuPageSignal};
+	default: return {};
+	}
+}
+
+template <class Line, class Rule, class Footer, class OnOff, class Col>
+void HudSuiteMenuPaint(Line line, Rule rule, Footer footerNav, COLORREF title, COLORREF text,
+	COLORREF muted, OnOff onoff, Col col) {
+	const auto page = HudSuiteLookup(g_menuPage);
+	line(10,title,g_menuPage == kMenuPageHudSuites ? UiText(UiId::HudSuitesTitle,L"整套 HUD")
+		: g_menuPage == kMenuPageSignal ? UiText(UiId::SignalName,L"SIGNAL 整套 HUD")
+		: UiText(UiId::SignalParts,L"SIGNAL 组件"));
+	rule();
+	int y = 48;
+	for (int i=0; i<page.count; ++i) {
+		const auto& item = page.items[i];
+		wchar_t buf[128]{};
+		const auto name = UiText(item.id,item.text);
+		if (item.targetPage >= 0) {
+			swprintf_s(buf,UiText(UiId::MenuEnterSettingsFmt,L"[%d] %s 【进入设置】"),i+1,name);
+			line(y,text,buf);
+		} else {
+			const bool active = item.part < 0 ? g_optSignalHud : (g_signalMask & (1 << item.part)) != 0;
+			swprintf_s(buf,L"[%d] %s %s",i+1,name,onoff(active));
+			line(y,col(active),buf);
+		}
+		y += MenuDesignLineH();
+	}
+	if (g_menuPage == kMenuPageSignalParts)
+		SurfWrapDesign(y,muted,UiText(UiId::SignalPartsHint,L"    右上角击杀列表和底部个人击杀广播可分别开关。"),MenuHintGap());
+	if (g_menuPage == kMenuPageSignal)
+		SurfWrapDesign(y,muted,UiText(UiId::SignalDesc,L"    生还者视角下接管血条、武器栏、关卡、计时、速度、特感计数和击杀广播。关闭后恢复原设置。"),MenuHintGap());
+	footerNav();
+}
+
 struct HudSteamAvatarMenuItem {
 	UiId id;
 	const wchar_t* text;

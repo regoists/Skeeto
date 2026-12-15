@@ -109,9 +109,10 @@ void check(int first, int second,int expected){
  if(expected==2) assert(idx[0]==3 && uids[0]==103 && idx[1]==5 && uids[1]==105);
 }
 void noOwner(){
+ int owner=0;
  wchar_t name[24]{};
  assert(TabPrIdleOwner(3,103)==0);
- assert(!TeamHudIdleOwnerName(3,103,name));
+ assert(!TeamHudIdleOwnerName(3,103,owner,name));
  check(2,3,3);
 }
 int main(){
@@ -121,8 +122,9 @@ int main(){
  teams[2]=teams[4]=1;teams[3]=teams[5]=2;
  owners[3]=102;
  check(2,3,2);check(3,2,2); // Same-name unrelated player stays; ordering does not matter.
+ int owner=0;
  wchar_t name[24]{};
- assert(TeamHudIdleOwnerName(3,103,name) && !wcscmp(name,L"SameName"));
+ assert(TeamHudIdleOwnerName(3,103,owner,name) && owner==102 && !wcscmp(name,L"SameName"));
  owners[3]=0; noOwner(); // Explicitly cleared association, human still connected; no cache reset.
  teams[2]=2; noOwner(); // Human has returned to play.
  teams[2]=1;owners[3]=102;check(2,3,2); // Idle again without relying on another event.
@@ -144,9 +146,10 @@ int main(){
  // Identity must not depend on a display name fitting in 24 wchar_t.
  memset(info[2].name,'A',31);info[2].name[31]=0;
  check(2,3,2);
- assert(TeamHudIdleOwnerName(3,103,name) && wcslen(name)==23);
+ assert(TeamHudIdleOwnerName(3,103,owner,name) && wcslen(name)==23);
  info[2].name[0]=0;check(2,3,2);
- assert(!TeamHudIdleOwnerName(3,103,name));
+ assert(!TeamHudIdleOwnerName(3,103,owner,name));
+ assert(owner==102);
  assert(TabPrIdleOwner(3,999)==0); // Reused bot identity.
  teams[3]=3;noOwner(); // SurvivorBot field cannot qualify an infected-team entity.
 }

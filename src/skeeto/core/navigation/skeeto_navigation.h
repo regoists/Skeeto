@@ -35,6 +35,8 @@ bool Active();
 bool PresentationActive();
 // The existing master setting controls minimap visibility only.
 bool Enabled();
+// Current visible disc in screen pixels. Read after minimap Paint.
+bool MinimapBounds(int& x, int& y, int& size);
 // Paint-owned optional consumer, sharing the NAV and current reference route.
 void SetProgressEnabled(bool enabled);
 // Listen-host NAV connectivity suspects. Off does no parse, scan, or drawing.

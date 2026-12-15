@@ -1,0 +1,276 @@
+"""Compile the actual SIGNAL renderer against a recording Surface."""
+import _fixture_paths
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from test_support.harness import compile_run
+
+
+FIXTURE = r"""
+#include "hud/signal/skeeto_signal_hud.cpp"
+#include "hud/signal/skeeto_signal_art.cpp"
+#include <cassert>
+
+const wchar_t* const g_uiEnglishText[] = {
+#define SKEETO_UI(key, value) value,
+#include "shared/skeeto_ui_en.inc"
+#undef SKEETO_UI
+};
+bool g_optSignalHud, g_hudPostMissionQuiet, hidden, preview, quiet, observer, fail;
+int width, height, active, magazineReads, atlasCreates, calls, epoch;
+int g_offActiveWeapon = 8;
+int g_localUserId=11, g_signalMask=kSignalAll;
+int elimLines=0, arcs=0, fillHeight=0, backgrounds=0;
+void MemoryHudCompact(wchar_t (&out)[96]) { wcscpy_s(out,L"DC  123/512    AV  320 MB"); }
+void NetGraphHudCompact(wchar_t (&out)[96]) { wcscpy_s(out,L"FPS  150    PING  40 ms"); }
+bool DirectorTempoRead(int* phase) { *phase=1; return true; }
+int lookups=0, portraits=0, feedIcons=0, killTitles=0, fallback=0, witchIcons=0;
+int victimKind=kKfVicHunter;
+bool missing=false;
+DWORD killAge=0;
+int KillFeedBindVictimPortrait(int kind) {
+    assert(kind==victimKind);
+    return missing || kind==kKfVicWitch ? -1 : 97;
+}
+int ElimCountAt(int i) { assert(i<5); ++elimLines; return 125; }
+std::atomic<int> g_dbgLocalTeam{2};
+TeamHudSlot g_teamHudLocal{}, g_teamHudSlots[kTeamHudMax]{};
+char g_elimLastMap[64]="streets";
+bool HudCustomHidden() { return hidden; }
+bool HudLayoutSubPage() { return preview; }
+bool IdleSwapHudQuietActive() { return quiet; }
+bool TeamHudLocalIsSpectating() { return observer; }
+int EngLocal() { return 1; }
+void* EntGet(int) { return &g_teamHudLocal; }
+bool MenuEnsureSurf() { return true; }
+bool SurfUiFontsHeld() { return false; }
+int SurfUiFontEpoch() { return epoch; }
+void* g_surf=&epoch;
+int textureW, textureH, uploads, legendDraws;
+void XhairGdiplusInit() {}
+XhairGdiBorrow::XhairGdiBorrow():live(true) {}
+XhairGdiBorrow::~XhairGdiBorrow() {}
+int __fastcall FakeCreate(void*,void*,bool procedural) {
+    assert(procedural);
+    return ++atlasCreates;
+}
+SurfRgbaTextureFactory SurfFindRgbaTextureFactory() {
+    return {reinterpret_cast<SurfRgbaTextureFactory::CreateId>(&FakeCreate),g_surf};
+}
+void SurfSetTextureRGBA(int,const unsigned char* rgba,int w,int h,int) {
+    ++uploads;
+    textureW=w; textureH=h;
+    Atlas check{};
+    check.width=w; check.height=h;
+    assert(Pack(check,ui.scale));
+    for (auto r : {check.marks[Edge],check.marks[Speed],check.marks[TankText],
+                   check.marks[ArcFill],check.marks[DirectorText],check.numbers[70][5],check.numbers[20][2]}) {
+        int partial=0;
+        for (int y=0;y<r.h;++y) for (int x=0;x<r.w;++x) {
+            const auto a=rgba[((r.y+y)*w+r.x+x)*4+3];
+            partial+=a>0 && a<255;
+        }
+        assert(partial>r.h/2);
+    }
+}
+bool SurfTryTextureSize(int,int* w,int* h) { *w=textureW; *h=textureH; return true; }
+bool skeeto_nav::MinimapBounds(int& x,int& y,int& size) {
+    x=width-440; y=20; size=420;
+    return width==2560 && height==1440;
+}
+bool SurfGetScreenSize(int* w, int* h) { *w=width; *h=height; return true; }
+unsigned long SurfAcquireOwnedHudFont(SurfOwnedHudFont& f,int px,int,int,const char*) {
+    f.linePx=std::max(12,px);
+    return f.handle=f.linePx;
+}
+int SurfTextWFont(unsigned long f,const wchar_t* s) { return int(f*wcslen(s)); }
+void SurfTextAt(unsigned long f,int x,int y,COLORREF color,const wchar_t* s) {
+    if (!wcscmp(s,L"HUNTER")) {
+        int red,green,blue;
+        KillFeedVicRgb(victimKind,&red,&green,&blue);
+        assert(color==RGB(red,green,blue));
+    }
+    assert(x>=0 && y>=0 && x+SurfTextWFont(f,s)<=width && y+int(f)<=height);
+}
+void SurfColor(int,int,int,int) {}
+void SurfFill(int,int,int,int) {}
+void SurfDrawTextured(int x,int y,int r,int b,int id) {
+    assert(id==97 && x<width/2 && y>height*3/4);
+    ++portraits;
+}
+bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,float t) {
+    ++calls;
+    assert(x>=0 && y>=0 && r<=width && b<=height && r>=x && b>=y);
+    for (float uv : {u,v,s,t}) assert(uv>=0 && uv<=1);
+    // Reconstruct the sampled span after the Source half-texel inset.
+    const int sx=int(.5f+u*(textureW-1)+.1f), sy=int(.5f+v*(textureH-1)+.1f);
+    const auto& map=*ui.atlas;
+    if (sx==map.marks[Shade].x && sy==map.marks[Shade].y && x==0 && y==0) ++backgrounds;
+    if (sx==map.marks[ArcFill].x && sy>=map.marks[ArcFill].y
+        && sy<map.marks[ArcFill].y+map.marks[ArcFill].h) {
+        ++arcs;
+        fillHeight=b-y;
+        assert(b==ui.px(ui.h/2)-map.marks[ArcFill].h/2+map.marks[ArcFill].h);
+    }
+    for (auto key : {Shade,Glow}) {
+        const auto area=map.marks[key];
+        if (sx>=area.x && sx<=area.x+area.w && sy>=area.y && sy<=area.y+area.h)
+            return !fail;
+    }
+    assert(fabsf(fabsf(s-u)*(textureW-1)-(r-x))<.01f);
+    assert(fabsf(fabsf(t-v)*(textureH-1)-(b-y))<.01f);
+    auto isMark=[&](Mark key){ return sx==map.marks[key].x && sy==map.marks[key].y; };
+    if (isMark(Feed)) ++feedIcons;
+    if (isMark(Toast)) ++fallback;
+    if (isMark(Witch) && y>height/2) ++witchIcons;
+    if (isMark(KillsText)) {
+        ++killTitles;
+        assert(x==ui.px(ui.w/2-221) && y<height/8);
+    }
+    if (sx==map.marks[TankText].x && sy==map.marks[TankText].y) ++legendDraws;
+    if (width==2560 && height==1440 && sx==map.marks[Feed].x && sy==map.marks[Feed].y)
+        assert(y>440);
+    return !fail;
+}
+int TeamHudBindPlayerFace(uint32_t,int,bool) { return -1; }
+const wchar_t* TeamHudCharName(int) { return L"Nick"; }
+const wchar_t* TeamHudWepLabel(int) { return L"Equipment"; }
+bool TeamHudTryDrawWepIconLetterbox(int,int,int,int,int,const char*) { return false; }
+int TeamHudReadHandleIdx(void*,int) { return active; }
+int TeamHudGunMaxClipKind(int k) { return k==TW_M16 || k==TW_Pistol ? 50 : 0; }
+void TeamHudReadGunAmmo(void*,int id,int,int* clip,int* reserve) {
+    ++magazineReads;
+    assert(id==active && (id==5 || id==6));
+    *clip=150;
+    if (reserve) *reserve=9999;
+}
+float LocalHorizSpeed() { return 218; }
+void MapHudStem(const char*,char*,int) {}
+bool MapHudChapterCounts(const char*,int* a,int* b) { *a=2; *b=5; return true; }
+void MapHudCopyDisplayNames(const char*,wchar_t*,int,wchar_t* s,int) {
+    wcscpy(s,L"An unusually long custom campaign chapter title");
+}
+void KillFeedCopyUtf8(wchar_t*,int,const char*) {}
+DWORD RoundElapsedMs() { return 12345678; }
+HudInfectedCounts SiPresenceHudCounts() { return {12,4,-1}; }
+bool KillFeedRecent(int i,DWORD,KillFeedEntry& row) {
+    ++lookups;
+    row={L"一位名字非常长的玩家",L"HUNTER",i==0?killAge:4999u,TW_M16,!i,true,true,victimKind};
+    return true;
+}
+
+int main() {
+    for (int step=500; step<=2250; ++step) {
+        Atlas packed{};
+        const float scale=step/1000.f;
+        packed.width=scale>1.6f ? 2048 : 1024;
+        packed.height=1024;
+        assert(Pack(packed,scale));
+    }
+    ULONG_PTR token;
+    Gdiplus::GdiplusStartupInput startup;
+    assert(Gdiplus::GdiplusStartup(&token,&startup,nullptr)==Gdiplus::Ok);
+    auto& m=g_teamHudLocal;
+    m.ent=1; m.present=m.nadeValid=true; m.sampledPawn=EntGet(1);
+    m.maxHp=100; m.hp=91; m.tempHp=8; m.revive=-1;
+    m.wep=TW_M16; m.priWepIdx=5; m.side=TW_Pistol; m.sideWepIdx=6;
+    m.nade=TW_Bile; m.nadeIdx=7; m.kit=TW_Kit; m.kitIdx=8; m.pills=TW_Pills; m.pillsIdx=9;
+    wcscpy(m.name,L"一位名字非常长的玩家");
+    for (auto& s : g_teamHudSlots) s=m;
+    g_teamHudSlots[0].third=true;
+    g_teamHudSlots[1].incap=true;
+    g_teamHudSlots[2].revive=.5f;
+    assert(!SignalHudBegin() && !SignalHudReplacingStock());
+    g_optSignalHud=true;
+    for (auto gate : {&hidden,&preview,&quiet,&observer,&g_hudPostMissionQuiet,&m.dead}) {
+        *gate=true;
+        assert(!SignalHudBegin());
+        *gate=false;
+    }
+    m.sampledPawn=nullptr;
+    assert(!SignalHudBegin() && !atlasCreates);
+    m.sampledPawn=EntGet(1);
+    for (auto size : {SIZE{1024,768},SIZE{1280,720},SIZE{1680,945},SIZE{2560,1080},SIZE{2560,1440},SIZE{3840,2160}}) {
+        width=size.cx; height=size.cy;
+        SignalHudReset();
+        g_uiEnglish=width==1024;
+        for (active=5; active<=10; ++active) {
+            magazineReads=calls=legendDraws=arcs=backgrounds=0;
+            assert(SignalHudBegin());
+            SignalHudPaint();
+            assert(SignalHudReplacingStock() && calls>0 && calls<270);
+            assert(magazineReads==int(active<=6));
+            assert(legendDraws==1 && backgrounds==1);
+            assert(arcs==(active<=6 ? 2 : 0));
+            const int h=ui.atlas->marks[ArcFill].h;
+            for (int clip : {0,1,15,25,50,80}) {
+                arcs=0;
+                ammoArc(clip,50);
+                assert(arcs==(clip ? 2 : 1));
+                if (clip>=15) assert(abs(fillHeight-h*std::min(clip,50)/50)<=1);
+            }
+        }
+    }
+    assert(uploads==6 && atlasCreates==2);
+    assert(elimLines==6*6*5 && arcs>0);
+    assert(killTitles==36 && portraits==36 && feedIcons==144);
+    arcs=elimLines=portraits=feedIcons=killTitles=lookups=0;
+    g_signalMask=0;
+    active=5;
+    assert(SignalHudBegin());
+    SignalHudPaint();
+    assert(!arcs && !elimLines && !killTitles);
+    assert(!SignalHudNeedsKillFeed() && !lookups && !feedIcons && !portraits);
+    g_signalMask=1<<SigAnnouncement;
+    dispatches();
+    assert(SignalHudNeedsKillFeed() && !feedIcons && portraits==1);
+    g_signalMask=1<<SigFeed;
+    dispatches();
+    assert(SignalHudNeedsKillFeed() && feedIcons==4 && portraits==1);
+    g_signalMask=kSignalAll;
+    dispatches();
+    assert(feedIcons==8 && portraits==2);
+    victimKind=kKfVicWitch;
+    dispatches();
+    assert(witchIcons==1 && portraits==2);
+    victimKind=kKfVicHunter;
+    missing=true;
+    dispatches();
+    assert(fallback==1);
+    missing=false;
+    killAge=1250;
+    dispatches();
+    assert(portraits==2);
+    killAge=0;
+    g_signalMask=kSignalAll;
+    assert(SignalHudBegin());
+    SignalHudPaint();
+    assert(arcs==2);
+    g_dbgLocalTeam=1;
+    assert(!SignalHudBegin());
+    g_teamHudSlots[1].idleOwnerUid=g_localUserId;
+    assert(SignalHudBegin() && ui.self==&g_teamHudSlots[1]);
+    SignalHudPaint();
+    g_dbgLocalTeam=2;
+    assert(SignalHudBegin() && ui.self==&m);
+    SignalHudPaint();
+    hidden=true;
+    assert(!SignalHudReplacingStock());
+    hidden=false;
+    fail=true;
+    assert(SignalHudBegin());
+    SignalHudPaint();
+    assert(!SignalHudReplacingStock() && !SignalHudBegin());
+    fail=false; ++epoch;
+    assert(SignalHudBegin());
+    SignalHudPaint();
+    SignalHudReset();
+    assert(!SignalHudReplacingStock());
+    assert(uploads==7 && atlasCreates==2);
+    Gdiplus::GdiplusShutdown(token);
+    puts("PASS SIGNAL layout, AA, gear, survivor ownership, independent feed, portrait fallback, victim colors and UI reload");
+}
+"""
+
+if __name__ == "__main__":
+    with TemporaryDirectory(prefix="skeeto-signal-") as folder:
+        compile_run(FIXTURE, Path(folder), libs=["gdiplus.lib"])

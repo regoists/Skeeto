@@ -62,6 +62,8 @@ TABLES = {
     "kRadarMainMenuItems": "kMenuPageSupplyRadar",
     "kSoundVolumeMenuItems": "kMenuPageSoundVolume",
     "kSoundVolumeAuxMenuItems": "kMenuPageSoundVolume",
+    "kHudSuites": "kMenuPageHudSuites", "kSignalMenu": "kMenuPageSignal",
+    "kSignalParts": "kMenuPageSignalParts",
     "kCustomHudMenu": "kMenuPageCustomHudHub",
     "kHudSteamAvatarMenuItems": "kMenuPageHudSteamAvatars",
     "kViewModelMenuItems": "kMenuPageViewModel",

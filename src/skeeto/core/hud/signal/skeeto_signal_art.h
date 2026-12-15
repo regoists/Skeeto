@@ -1,0 +1,32 @@
+#pragma once
+
+namespace signal_art {
+// Bake one copy of each outline at the size the player will actually see.
+// Only soft gradients are stretched. All dimensions below are design units.
+enum Mark {
+	Shade, Glow, Pulse, Clock, Cross, Skull, Tank, Witch, Toast, Feed, Dead,
+	Chevron, Pill, Slash, Divider, Tick, Badge, Unit, SpecialText, TankText, WitchText,
+	KillsText, DirectorText, BuildUp, SustainPeak, PeakFade, Relax,
+	Plate, Edge, Secondary, SecondaryEdge, Item, ItemEdge, Speed, Accent,
+	Bar, Stripes, Rail, Life, Buffer, Track, Dots, ArcBase, ArcFill, Rhythm, Count
+};
+struct Size { int w, h; };
+inline constexpr Size sizes[] = {
+	{256,128},{128,72},{54,32},{19,19},{41,41},{35,32},{42,32},{32,32},
+	{52,48},{32,30},{26,24},{29,28},{25,28},{18,43},{13,34},{10,22},{32,19},
+	{27,13},{18,16},{47,16},{56,16},
+	{48,13},{80,13},{76,14},{114,14},{93,14},{51,14},
+	{153,68},{153,68},{123,68},{123,68},{98,68},{98,68},{133,10},{43,7},
+	{239,11},{239,11},{239,11},{280,19},{280,19},{280,19},{172,106},{24,84},{24,84},{36,7}
+};
+static_assert(sizeof(sizes)/sizeof(Size) == Count);
+inline constexpr int heights[] = {70,55,42,38,35,30,22,20,16,13};
+struct Region { int x, y, w, h; };
+struct Atlas {
+	int width, height, id;
+	Region marks[Count];
+	Region numbers[71][10];
+	Region colon, dash;
+};
+const Atlas* Acquire(float scale);
+}

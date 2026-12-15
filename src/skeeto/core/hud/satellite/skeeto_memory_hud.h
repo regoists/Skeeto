@@ -2,6 +2,7 @@
 
 bool MemoryHudReadDc(unsigned* used, unsigned* limit);
 void MemoryHudTick();
+void MemoryHudCompact(wchar_t (&out)[96]);
 void MemoryHudWorkerPump();
 void MemoryDatacachePump();
 void MemoryHudPaint();

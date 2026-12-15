@@ -70,6 +70,8 @@ adjust = locate("skeeto_menu_input_runtime.cpp").read_text(encoding="utf-8-sig")
 assert "MenuChoiceDigit()" in adjust and "kCustomHudMenu[index].action != CustomHudMenuAction::AdjustNudgeStep" in adjust
 assert "ClampAdd(g_hudNudgeStep, dir, 1, kHudNudgeMax)" in adjust
 assert actions[6] == "OpenSettings" and rows[6].group("target") == "kMenuPageHudSteamAvatars"
+assert "ToggleSignal" not in actions and "kSignalParts" in source
+assert "g_optSignalHud = !g_optSignalHud;" in key
 steam_rows = array_rows(source, "kHudSteamAvatarMenuItems")
 assert [row[2] for row in steam_rows] == ["&g_optHudSteamAvatars", "&g_optStockHudSteamAvatars"]
 assert "g_menuPage == kMenuPageHudSteamAvatars" in key

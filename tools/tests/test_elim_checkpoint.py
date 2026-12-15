@@ -13,6 +13,9 @@ PRELUDE = r"""
 
 constexpr int kCkptZkN = 9;
 static int current[kCkptZkN]{};
+enum SignalPart { SigKills };
+static bool signalKills=false;
+bool SignalEnabled(SignalPart) { return signalKills; }
 static bool g_optElim=true, readOK=true, ready=true, active=true, inGame=true;
 static std::atomic_bool g_run{true};
 static std::atomic_int g_dbgLocalEnt{1};
@@ -84,9 +87,16 @@ int main() {
     const unsigned readsBeforeDisable=reads;
     ElimCkptPaintPump();
     assert(reads==readsBeforeDisable);
-    g_optElim=true;
+    signalKills=true;
     ElimCkptPaintPump();
     assert(g_elimCi==7 && persistenceCalls==5);
+    ++current[0];
+    ElimCkptPaintPump();
+    assert(g_elimCi==8 && persistenceCalls==6);
+    g_optElim=true;
+    ++current[0];
+    ElimCkptPaintPump();
+    assert(g_elimCi==9 && persistenceCalls==7);
     return 0;
 }
 """

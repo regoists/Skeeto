@@ -52,6 +52,7 @@ struct WorldBileNoticeState {
 struct TeamHudSlot {
 	bool present;
 	bool isLocal;
+	int idleOwnerUid;
 	int ent;
 	void* sampledPawn; // identity guard for nameplate projection until the next gather
 	int character;
@@ -81,6 +82,7 @@ struct TeamHudSlot {
 	int sideClip; // secondary gun magazine (-1 if none / melee)
 	int priWepIdx;
 	int sideWepIdx;
+	int nadeIdx, kitIdx, pillsIdx;
 	int nade;
 	bool nadeValid;
 	int kit;

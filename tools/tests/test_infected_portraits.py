@@ -41,6 +41,9 @@ int main() {
     assert(KillFeedBindVictimPortrait(kKfVicHunter) == 97 && strstr(loaded, "_hunter"));
     assert(KillFeedBindVictimPortrait(kKfVicSmoker) == 97 && strstr(loaded, "_smoker"));
     assert(KillFeedBindVictimPortrait(kKfVicBoomer) == 97 && strstr(loaded, "_boomer"));
+    assert(KillFeedBindVictimPortrait(kKfVicSpitter) == 97 && strstr(loaded, "_spitter"));
+    assert(KillFeedBindVictimPortrait(kKfVicJockey) == 97 && strstr(loaded, "_jockey"));
+    assert(KillFeedBindVictimPortrait(kKfVicCharger) == 97 && strstr(loaded, "_charger"));
     assert(KillFeedBindVictimPortrait(kKfVicTank) == 97 && strstr(loaded, "_tank"));
     SilentSiDrawWarningIcon(1, false, 100, 200, 100, 170, RGB(222, 158, 52));
     assert(draws == 1 && opacity == 170 && tint == RGB(222, 158, 52)); // Tongue ready
@@ -57,7 +60,7 @@ def main():
     path = ROOT / "src/skeeto/core/clientux/listen/skeeto_silent_si.cpp"
     warning = block(path.read_text(encoding="utf-8-sig"), "void SilentSiDrawWarningIcon")
     killfeed = ROOT / "src/skeeto/core/killfeed/skeeto_killfeed_mod.cpp"
-    victim = block(killfeed.read_text(encoding="utf-8-sig"), "static int KillFeedBindVictimPortrait")
+    victim = block(killfeed.read_text(encoding="utf-8-sig"), "int KillFeedBindVictimPortrait")
     with TemporaryDirectory(prefix="skeeto-infected-portraits-") as temp:
         compile_run(SOURCE + "#include <initializer_list>\n" + warning + "\n" + victim + "\n" + CASES, Path(temp))
     print("PASS stock infected portraits, unsupported classes, warning and tongue tint")

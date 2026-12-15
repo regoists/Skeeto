@@ -1,4 +1,5 @@
 #include "killfeed/skeeto_killfeed_mod.h"
+#include "hud/signal/skeeto_signal_hud.h"
 #include "killfeed/skeeto_killfeed_mod_externs.h"
 #include "killfeed/skeeto_killfeed_cs2.h"
 #include "killfeed/skeeto_killfeed_types.h"
@@ -136,7 +137,7 @@ static bool g_kfCvarsPinned = false;
 static int g_kfRecordLogLeft = 4;
 
 static bool KillFeedHideVanillaWanted() {
-	return g_optKillFeed && !HudCustomHidden()
+	return (g_optKillFeed || SignalHudNeedsKillFeed()) && !HudCustomHidden()
 		&& g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
 }
 
@@ -207,6 +208,7 @@ static void KillFeedRecordApply(bool hide) {
 }
 
 void KillFeedRecordTick() {
+	if (!g_optKillFeed && g_killFeedN && !SignalHudNeedsKillFeed()) KillFeedClear();
 	const bool want = KillFeedHideVanillaWanted();
 	if (!want) {
 		if (g_kfCvarsPinned) {
@@ -427,8 +429,10 @@ static void KillFeedPush(KillFeedRow row) {
 	row.seq = ++g_killFeedSeq;
 	if (!row.seq) row.seq = ++g_killFeedSeq;
 	row.y = -36.f * (float)(g_killFeedN + 1);
-	KillFeedApplyGoldPending(row);
-	KillFeedCreditStreak(row);
+	if (g_optKillFeed) {
+		KillFeedApplyGoldPending(row);
+		KillFeedCreditStreak(row);
+	}
 	if (g_killFeedN < kKillFeedMax)
 		++g_killFeedN;
 	for (int i = g_killFeedN - 1; i > 0; --i)
@@ -450,7 +454,7 @@ static bool KillFeedWitchRecent(int ent) {
 }
 
 void KillFeedOnPlayerDeath(void* ev) {
-	if (!g_optKillFeed || !ev) return;
+	if (!ev || (!g_optKillFeed && !SignalHudNeedsKillFeed())) return;
 	const char* vn = EvStr(ev, "victimname");
 	if (vn && !_stricmp(vn, "Infected")) return;
 	const int dmg = EvInt(ev, "type", 0);
@@ -508,7 +512,7 @@ void KillFeedOnPlayerDeath(void* ev) {
 	}
 	if (row.envOnly) row.atk[0] = 0;
 	// CS2 gold rows: reuse verified Skeeto skeet / charge windows (not L4N's sampler).
-	if (KillFeedStyleCs2() && KillFeedGoldWeapon(row) && KillFeedSurvivorKill(row)) {
+	if (g_optKillFeed && KillFeedStyleCs2() && KillFeedGoldWeapon(row) && KillFeedSurvivorKill(row)) {
 		const int ve = EngPlayerForUserID(vicUid);
 		if (vicKind == kKfVicHunter || vicKind == kKfVicJockey) {
 			if (VictimWasAirborne(ve, vicKind == kKfVicJockey, row.localAtk)) {
@@ -602,7 +606,7 @@ void KillFeedOnGoldEvent(void* ev, const char* name) {
 }
 
 void KillFeedOnWitchKilled(void* ev) {
-	if (!g_optKillFeed || !ev) return;
+	if (!ev || (!g_optKillFeed && !SignalHudNeedsKillFeed())) return;
 	const int witch = EvInt(ev, "witchid", 0);
 	const int eid = witch > 0 ? witch : EvInt(ev, "entityid", 0);
 	if (KillFeedWitchRecent(eid)) return;
@@ -696,7 +700,7 @@ static void KillFeedDrawPrismFrame(int x, int y, int w, int h, int a, int er, in
 	}
 }
 
-static int KillFeedBindVictimPortrait(int kind) {
+int KillFeedBindVictimPortrait(int kind) {
 	// Kill-feed victim kinds and engine zombie class IDs use different orders.
 	switch (kind) {
 	case kKfVicSmoker: return HudBindInfectedPortrait(1);
@@ -1105,6 +1109,19 @@ static void KillFeedResolveWitchWeapon(KillFeedRow& row) {
 // Keep combat labels legible even when L4N remaps the game Tahoma face.
 static constexpr char kKillFeedFontFace[] = "Microsoft YaHei";
 #include "killfeed/skeeto_killfeed_cs2_draw.inl"
+
+bool KillFeedRecent(int index, DWORD now, KillFeedEntry& out) {
+	if (index < 0 || index >= g_killFeedN) return false;
+	auto& row = g_killFeed[index];
+	const DWORD age = now - row.born;
+	if (age > 5000u) return false;
+	if (row.witchWeaponUid) KillFeedResolveWitchWeapon(row);
+	const char* key = row.wepKey[0] ? row.wepKey : KillFeedPreviewWepKey(row.wep);
+	out = {row.atk, KillFeedVicLabel(row.vicKind, row.vic), age, TeamHudWepKindFromDeathWeapon(key),
+		row.localAtk, row.hs, row.vicKind != kKfVicPlayer || row.vicTeam == 3, row.vicKind};
+	if (out.weapon == TW_Melee) KillFeedFillMeleeStem(key, out.melee, sizeof(out.melee));
+	return true;
+}
 
 void KillFeedPaint() {
 	bool preview = HudMenuPage(kMenuPageKillFeed);

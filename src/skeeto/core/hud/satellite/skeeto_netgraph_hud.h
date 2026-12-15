@@ -7,6 +7,8 @@
 void ClampNetGraphHud();
 void NetGraphSettingsLoadEnd();
 void NetGraphHudPaint();
+void NetGraphHudSample();
+void NetGraphHudCompact(wchar_t (&out)[96]);
 void NetGraphHudNudgeScreen(int dx, int dy);
 void NetGraphHudClearSample();
 void NetGraphSettingsResetDefaults();

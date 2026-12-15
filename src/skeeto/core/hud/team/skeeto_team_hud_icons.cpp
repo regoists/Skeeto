@@ -22,7 +22,7 @@ static bool TeamHudIsItemKind(int kind) {
 	return TeamHudIsNade(kind) || TeamHudIsKit(kind) || TeamHudIsPills(kind);
 }
 
-static const wchar_t* TeamHudWepLabel(int k) {
+const wchar_t* TeamHudWepLabel(int k) {
 	switch (k) {
 	case TW_Pistol: return UiText(UiId::Text_7f1448b1, L"手枪");
 	case TW_Magnum: return UiText(UiId::Text_a129e9f1, L"马格南");

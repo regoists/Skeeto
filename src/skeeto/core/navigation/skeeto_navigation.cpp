@@ -494,6 +494,14 @@ namespace skeeto_nav {
 bool PresentationActive(){return settings.enabled!=0||(settings.navigation!=0&&settings.worldNavigation!=0)||RadarEnabled();}
 bool Active(){return PresentationActive()||progressEnabled||g_bug.enabled;}
 bool Enabled(){return settings.enabled!=0;}
+bool MinimapBounds(int& x, int& y, int& size) {
+    if (!settings.enabled || !liveFrame || !ready || uiShown || !lastScreenW || !lastScreenH) return false;
+    const auto rect = minimap::Layout::Make(lastScreenW,lastScreenH,settings.size,settings.posX,settings.posY);
+    x=rect.x;
+    y=rect.y;
+    size=rect.size;
+    return true;
+}
 void Reload();
 void SetBugScan(bool on, bool boxes){
     g_bug.boxes=boxes;

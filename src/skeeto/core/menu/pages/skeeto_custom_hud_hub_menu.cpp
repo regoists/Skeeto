@@ -3,6 +3,25 @@
 #include "bus/skeeto_host.h"
 
 bool CustomHudHubMenuKey(int digit) {
+	const auto page = HudSuiteLookup(g_menuPage);
+	if (page.items) {
+		if (digit == 0) {
+			g_menuPage = page.parent;
+			g_menuSub = 0;
+			EngClientCmd("play buttons/button11");
+		} else if (digit > 0 && digit <= page.count) {
+			const auto& item = page.items[digit-1];
+			if (item.targetPage >= 0) g_menuPage = item.targetPage;
+			else {
+				if (item.part < 0) g_optSignalHud = !g_optSignalHud;
+				else g_signalMask ^= 1 << item.part;
+				SaveSettings();
+			}
+			MenuMarkDirty();
+			EngClientCmd("play buttons/button14");
+		}
+		return true;
+	}
 	if (g_menuPage == kMenuPageHudSteamAvatars) {
 		if (digit == 0) {
 			g_menuPage = kMenuPageCustomHudHub;
