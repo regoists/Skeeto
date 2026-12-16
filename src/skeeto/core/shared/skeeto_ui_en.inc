@@ -210,8 +210,8 @@ SKEETO_UI(Text_02a480fa, L"Excludes chat, votes, Admin menus, stock health/weapo
 SKEETO_UI(Text_02c5ec29, L"[7] Text color [%s]")
 // L"圆环+点"
 SKEETO_UI(Text_02ead771, L"Ring + Dot")
-// L"[3] 自定义 HUD"
-SKEETO_UI(Text_03a08d5f, L"[3] Custom HUD")
+// L"[4] 战斗信息可视化"
+SKEETO_UI(Text_03a08d5f, L"[4] Combat information")
 // L"    客户端视觉效果；本地服和联机服务器均可用，换图后会自动重设"
 SKEETO_UI(Text_04349a9b, L"    Client-side visual effect; works locally and online, and is reapplied after map changes.")
 // L"经典卡片"
@@ -281,7 +281,7 @@ SKEETO_UI(Text_0d802337, L"[2] Static crosshair [Open settings] %s")
 // L"[1] %s描边亮度 【%d%%】"
 SKEETO_UI(Text_0dbfc110, L"[1] %sGlow brightness [%d%%]")
 // L"在场特感数量 HUD  v%s"
-SKEETO_UI(Text_0dfdd98a, L"Active special infected count HUD  v%s")
+SKEETO_UI(Text_0dfdd98a, L"Active special and common infected count HUD  v%s")
 // L"原版 alert"
 SKEETO_UI(Text_0e079f78, L"Original Alert")
 // L"一"
@@ -303,8 +303,8 @@ SKEETO_UI(Text_10c14e0c, L"[4] Font size +2 (cycle)")
 // L"当前渲染后端：D3D9 持久双纹理（GPU路径）"
 // L"【开】"
 SKEETO_UI(Text_10ffed01, L"[ON]")
-// L"自定义 HUD (%d/%d)  v%s"
-SKEETO_UI(Text_11a743ec, L"Custom HUD (%d/%d)  v%s")
+// L"战斗信息可视化 (%d/%d)  v%s"
+SKEETO_UI(Text_11a743ec, L"Combat information (%d/%d)  v%s")
 // L"关闭所有 Skeeto 自定义 HUD"
 SKEETO_UI(Text_11db39f1, L"Hide all Skeeto custom HUDs")
 // L"Tank 击杀提示"
@@ -663,7 +663,7 @@ SKEETO_UI(Text_402e6a02, L"[0] Close")
 // L"方框"
 SKEETO_UI(Text_4073da1a, L"Square")
 // L"在场特感数量 HUD"
-SKEETO_UI(Text_40a4abe2, L"Active special infected count HUD")
+SKEETO_UI(Text_40a4abe2, L"Active special and common infected count HUD")
 // L"[4] 击中反馈(hit)单独开关 %s"
 SKEETO_UI(Text_40ba58f1, L"[7] Hit feedback toggle %s")
 // L"[8] Louis 路易斯"
@@ -3000,7 +3000,7 @@ SKEETO_UI(MemoryProcessExplain, L"    Working set: process pages currently resid
 SKEETO_UI(MemoryLargestExplain, L"    Max free block: largest contiguous free virtual address range. Small blocks may prevent large allocations; this differs from total available space.")
 
 SKEETO_UI(MemoryHudBrand, L"Skeeto")
-SKEETO_UI(OverlayHudEntry, L"[4] Overlay HUD")
+SKEETO_UI(OverlayHudEntry, L"Overlay HUD")
 SKEETO_UI(OverlayHudHint, L"Standalone transparent HUDs. Their switches, size and position are independent of the in-game HUD modules.")
 SKEETO_UI(OverlayHudAmmoTarget, L"Ammo arc")
 SKEETO_UI(OverlayHudReloadTarget, L"Reload ring")
@@ -4366,6 +4366,8 @@ SKEETO_UI(ScriptDamageKillRings, L"Special and boss health rings")
 SKEETO_UI(ScriptDamageKillHint, L"Requires the 3D Damage and Kills preset assets. Damage on remote servers is approximate.")
 SKEETO_UI(ScriptDamageKillModeAll, L"Damage and combos")
 SKEETO_UI(ScriptDamageKillModeKills, L"Combos only")
+SKEETO_UI(ScriptDamageKillDamageOnly, L"Damage only")
+SKEETO_UI(ScriptDamageKillSpecialOnly, L"Only show special infected damage")
 SKEETO_UI(ScriptDamageKillModeSkulls, L"Skulls only")
 SKEETO_UI(ScriptDamageKillStyle, L"Damage display")
 SKEETO_UI(ScriptDamageKillCumulative, L"Cumulative")
@@ -4481,7 +4483,7 @@ SKEETO_UI(BossPresenceHint, L"Gray means zero. Colors intensify for multiple bos
 SKEETO_UI(BossPresenceTank, L"[1] Show Tank count %s")
 SKEETO_UI(BossPresenceWitch, L"[2] Show Witch count %s")
 
-SKEETO_UI(HudSuites, L"[7] HUD suites")
+SKEETO_UI(HudSuites, L"[6] HUD suites")
 SKEETO_UI(HudSuitesAbout, L"Choose a HUD suite and toggle its components.")
 SKEETO_UI(HudSuitesTitle, L"HUD suites")
 SKEETO_UI(SignalMelee, L"MELEE")

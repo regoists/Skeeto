@@ -26,6 +26,8 @@
 
 DamageKillHudSettings g_damageKillHud;
 bool DamageKillHudWanted() { return g_damageKillHud.enabled; }
+// The impact trace also supplies special-infected headshots. Filter common
+// numbers at the consumers so special-only mode keeps that evidence.
 bool DamageKillHudNeedsCommonImpact() {
     return DamageKillHudWanted() && g_damageKillHud.ShowsDamage();
 }
@@ -331,7 +333,7 @@ void ApplyKill(Kill k, DWORD now) {
             havePoint = true;
         }
         if (p.kind == PopKind::CommonDamage && k.tier == DamageKillTier::Common
-            && g_damageKillHud.ShowsDamage() && (group || age <= kCommonKillPairMs)) {
+            && !g_damageKillHud.specialOnly && g_damageKillHud.ShowsDamage() && (group || age <= kCommonKillPairMs)) {
             p.lethal = true;
             p.deathAt = k.at;
             haveLethalDamage = true;
@@ -364,15 +366,16 @@ void ApplyKill(Kill k, DWORD now) {
         }
     }
     if (!havePoint) return;
-    if (k.tier == DamageKillTier::Common && !haveLethalDamage && g_damageKillHud.ShowsDamage()) {
+    if (k.tier == DamageKillTier::Common && !haveLethalDamage && !g_damageKillHud.specialOnly && g_damageKillHud.ShowsDamage()) {
         // Death can arrive before the hit consumer or after the client entity disappears.
         // Keep one provisional number during the existing CI display delay.
         Push({{point[0], point[1], point[2]}, now, k.entity, EstimateCommonDamage(k.headshot),
               k.headshot ? kRed : kWhite, PopKind::CommonDamage, k.headshot, true, true,
               k.handle, 0, now, 0, k.at});
     }
-    Push({{point[0], point[1], point[2]}, k.at, k.entity, combo.count, kTierColors[tier], PopKind::Combo,
-          k.tier != DamageKillTier::Common});
+    if (g_damageKillHud.mode != DamageKillPopupMode::DamageOnly)
+        Push({{point[0], point[1], point[2]}, k.at, k.entity, combo.count, kTierColors[tier], PopKind::Combo,
+              k.tier != DamageKillTier::Common});
     if (k.tier != DamageKillTier::Common && g_damageKillHud.rings) SetRing(k.entity, point, 0, k.at);
 }
 
@@ -410,6 +413,8 @@ void DrawGlyphs(int texture, const char* text, float x, float y, float size, int
 void PaintPop(const Popup& p, DWORD age, DWORD life, int glyphs, int sw, int sh, const float* eye, bool haveEye) {
     const bool damage = p.kind == PopKind::Damage || p.kind == PopKind::CommonDamage;
     if ((damage && !g_damageKillHud.ShowsDamage())
+        || (p.kind == PopKind::CommonDamage && g_damageKillHud.specialOnly)
+        || (p.kind == PopKind::Combo && g_damageKillHud.mode == DamageKillPopupMode::DamageOnly)
         || (p.kind == PopKind::Ring && !g_damageKillHud.rings)) return;
     float point[3]{p.point[0], p.point[1], p.point[2]};
     int scale = 1;
@@ -533,8 +538,9 @@ void PaintCounter(DWORD now, int glyphs, int sw, int sh, bool preview) {
 
 void Save(FILE* f) {
     fprintf(f, "script_damage_kills=%d\nscript_damage_kills_mode=%d\nscript_damage_kills_counter=%d\nscript_damage_kills_rings=%d\nscript_damage_kills_counter_mode=%d\nscript_damage_kills_counter_x=%d\nscript_damage_kills_counter_y=%d\n",
-        g_damageKillHud.enabled, static_cast<int>(g_damageKillHud.mode), g_damageKillHud.counter, g_damageKillHud.rings,
+        g_damageKillHud.enabled, g_damageKillHud.mode == DamageKillPopupMode::DamageOnly ? 4 : static_cast<int>(g_damageKillHud.mode), g_damageKillHud.counter, g_damageKillHud.rings,
         static_cast<int>(g_damageKillHud.counterMode), g_counterX, g_counterY);
+    fprintf(f, "script_damage_kills_special_only=%d\n", g_damageKillHud.specialOnly);
     fprintf(f, "script_damage_kills_cumulative=%d\n", g_damageKillHud.cumulative);
 }
 
@@ -542,13 +548,15 @@ void Load(const char* key, const char* value) {
     int v;
     if (strncmp(key, "script_damage_kills", 19) || sscanf(value, "%d", &v) != 1) return;
     if (!strcmp(key, "script_damage_kills")) g_damageKillHud.enabled = v != 0;
-    else if (!strcmp(key, "script_damage_kills_mode") && v >= 0 && v < static_cast<int>(DamageKillPopupMode::Count))
+    else if (!strcmp(key, "script_damage_kills_mode") && v >= 0 && v <= 2)
         g_damageKillHud.mode = static_cast<DamageKillPopupMode>(v);
     else if (!strcmp(key, "script_damage_kills_mode") && v == 3) {
         // The first development build saved cumulative damage as a fourth content choice.
         g_damageKillHud.mode = DamageKillPopupMode::All;
         g_damageKillHud.cumulative = true;
     }
+    else if (!strcmp(key, "script_damage_kills_mode") && v == 4) g_damageKillHud.mode = DamageKillPopupMode::DamageOnly;
+    else if (!strcmp(key, "script_damage_kills_special_only")) g_damageKillHud.specialOnly = v != 0;
     else if (!strcmp(key, "script_damage_kills_cumulative")) g_damageKillHud.cumulative = v != 0;
     else if (!strcmp(key, "script_damage_kills_counter")) g_damageKillHud.counter = v != 0;
     else if (!strcmp(key, "script_damage_kills_rings")) g_damageKillHud.rings = v != 0;
@@ -679,7 +687,7 @@ void DamageKillHudOnSpecialHeadImpact(int entity) {
 }
 
 void DamageKillHudOnCommonImpact(int entity, const float* point, bool headshot) {
-    if (!DamageKillHudNeedsCommonImpact() || !HasPoint(point)) return;
+    if (g_damageKillHud.specialOnly || !DamageKillHudNeedsCommonImpact() || !HasPoint(point)) return;
     SyncReset();
     const DWORD now = GetTickCount();
     void* target = nullptr;
@@ -693,7 +701,7 @@ void DamageKillHudOnCommonImpact(int entity, const float* point, bool headshot) 
 }
 
 bool DamageKillHudOnCommonDamage(int entity, const float* point, int damage, bool headshot) {
-    if (!DamageKillHudNeedsCommonImpact()) return false;
+    if (g_damageKillHud.specialOnly || !DamageKillHudNeedsCommonImpact()) return false;
     SyncReset();
     const DWORD now = GetTickCount();
     for (int i = g_paint.count - 1; i >= 0; --i) {
@@ -765,7 +773,9 @@ void DamageKillHudOnKill(DamageKillTier tier, int entity, const float* point, bo
         if (g_damageKillHud.counter && g_damageKillHud.counterMode != DamageKillCounterMode::Campaign)
             CollectKill(index);
     }
-    if (g_inboxCount < kMaxPops) g_inbox[g_inboxCount++] = k;
+    const bool skipPopup = tier == DamageKillTier::Common && g_damageKillHud.specialOnly
+        && g_damageKillHud.mode == DamageKillPopupMode::DamageOnly;
+    if (!skipPopup && g_inboxCount < kMaxPops) g_inbox[g_inboxCount++] = k;
     ReleaseSRWLockExclusive(&g_inboxLock);
 }
 

@@ -59,7 +59,7 @@ bool OverlayHudHubMenuAdjust(int direction) {
 bool OverlayHudHubMenuKey(int digit) {
 	if (g_menuPage != kMenuPageOverlayHud && !OverlayHudEditPage(g_menuPage)) return false;
 	if (digit == 0) {
-		g_menuPage = OverlayHudEditPage(g_menuPage) ? kMenuPageOverlayHud : 0;
+		g_menuPage = OverlayHudEditPage(g_menuPage) ? kMenuPageOverlayHud : kMenuPageCustomHudHub;
 		g_menuSub = 0;
 		EngClientCmd("play buttons/button11");
 		return true;

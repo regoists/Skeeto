@@ -248,7 +248,7 @@ static const WCHAR* MapNotice(){
     noticeColor=minimap::Amber;
     if(!mesh.count)return LocalizedLoadStatus();
     if(detailedFrame?detailedRaster.budgetExceeded:raster.budgetExceeded)return UiText(UiId::NavHud39, L"底图已简化");
-    if(settings.navigation){auto status=minimap::NavigationStatus(navigator);
+    if(settings.navigation&&navigator.state!=guidance::State::Ambiguous){auto status=minimap::NavigationStatus(navigator);
         if(status.color==minimap::Amber||status.color==minimap::Failure){noticeColor=status.color;return status.text;}}
     if(settings.items&&!itemSnapshot.available)return UiText(UiId::NavHud41, L"物品接口暂不可用");
     return nullptr;

@@ -20,7 +20,7 @@ int g_memoryHudLayoutFont = 18;
 BossPresenceSettings g_bossPresence;
 bool g_optSiPresenceTotal = false;
 bool g_optSiPresenceSmoker = false;
-bool g_optSiPresenceCommon = true;
+bool g_optSiPresenceCommon = false;
 bool g_siPresenceHudAbs = false;
 int g_siPresenceHudAlign = 4;
 int g_siPresenceHudOffX = 0;
@@ -70,7 +70,7 @@ void SiPresenceHudSettingsResetDefaults() {
 	g_bossPresence = {};
 	g_optSiPresenceTotal = false;
 	g_optSiPresenceSmoker = false;
-	g_optSiPresenceCommon = true;
+	g_optSiPresenceCommon = false;
 	g_siPresenceHudAlign = 4;
 	g_siPresenceHudAbs = false;
 	g_siPresenceHudOffX = 0;

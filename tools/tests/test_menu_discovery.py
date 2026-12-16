@@ -90,7 +90,7 @@ class DiscoveryCatalog(unittest.TestCase):
             "NavEdit": {(85, 1, 4)},
             "NavReload": {(86, 0, 4)},
             "NavWorldEdit": {(86, 0, 7)},
-            "RadarHomeChanges": {(0, 2, 5)},
+            "RadarHomeChanges": {(0, 2, 4)},
             "HudSuites": {(175, 0, 0)},
             "SignalMaster": {(176, 0, 1)},
             "SignalPart7": {(174, 0, 7)},

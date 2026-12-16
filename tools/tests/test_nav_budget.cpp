@@ -235,12 +235,30 @@ static bool ExplicitExitAndFinaleStageWin() {
 	if(!f.Prepare())return false;
 	auto& n=f.navigator;
 	n.Select(0);
-	if(n.selected!=-1)return false; // two possible exits; don't guess the farther one
+	n.Begin(f.mesh,{50,50,0},0);
+	if(!f.Finish()||n.selected!=n.nodes[1].group||n.state!=guidance::State::Route)return false;
+	const auto generation=n.generation;
+	n.Select(0);
+	if(n.generation!=generation)return false;
 	Vec exit{150,50,48},radio{150,150,96};
 	n.SetGoalHints(f.mesh,&exit,&radio,nullptr);n.Select(0);
 	if(n.targetArea!=1)return false;
 	n.vehicleReady=true;n.Select(0);
 	return n.selected>=0&&n.goals[n.selected].rescue;
+}
+
+static bool AutoSkipsUnreachableAndHonorsManual() {
+	RoutingFixture f;
+	f.areas[1].spawn=guidance::Checkpoint;
+	f.areas[0].edgeCount=0; // only the ladder to area 3 remains
+	if(!f.Prepare())return false;
+	auto& n=f.navigator;
+	n.Select(0);n.Begin(f.mesh,{50,50,0},0);
+	if(!f.Finish()||n.state!=guidance::State::Route||n.selected!=n.nodes[3].group)return false;
+	n.Select(n.nodes[1].group+1);n.Begin(f.mesh,{50,50,0},0);
+	if(!f.Finish()||n.selected!=n.nodes[1].group||n.state!=guidance::State::DirectionOnly)return false;
+	n.Select(0);n.Begin(f.mesh,{50,50,0},0);
+	return f.Finish()&&n.selected==n.nodes[3].group;
 }
 
 static bool NoRescueDoesNotLeadBackToTheRadio() {
@@ -274,6 +292,7 @@ static bool ExplicitExitWinsOverMidMapEntryAnchor() {
 }
 
 int main() {
+	if(!AutoSkipsUnreachableAndHonorsManual())return 13;
 	const controls::Settings defaults{};
 	if (defaults.refreshFps != 10 || controls::specs[controls::RefreshIndex].maximum != 120) {
 		std::fprintf(stderr, "NAV refresh default/range changed unexpectedly\n"); return 6;

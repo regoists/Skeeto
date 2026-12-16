@@ -435,7 +435,8 @@ void mission() {
 	const auto counter = [](Mark symbol, Mark text, int x, int value, int end) {
 		const auto c = value <= 0 ? Muted : symbol == Biohazard ? (value < 5 ? Paper : Gold)
 			: (value == 1 ? Gold : Coral);
-		stamp(symbol,x,133-sizes[symbol].h/2,c);
+		const auto identity = symbol == Biohazard ? Paper : symbol == Tank ? Gold : Coral;
+		stamp(symbol,x,133-sizes[symbol].h/2,identity,value > 0 ? 255 : 145);
 		stamp(text,x+sizes[symbol].w+8,125,value == 0 ? Muted : Paper);
 		number(end,133,value > 99 ? 16 : 22,value,c,true,true);
 	};

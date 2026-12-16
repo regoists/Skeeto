@@ -42,6 +42,7 @@ static constexpr CustomHudMenuItem kCustomHudMenu[] = {
 	{UiId::Text_aff809a6, L"HUD 分辨率自适应", UiId::Text_78af987e, L"    全局选项：以 1080p 为 100%，按屏幕高度统一缩放所有屏幕 HUD；保留各 HUD 自己的大小设置", CustomHudMenuAction::ToggleHudResolutionScale, -1},
 	{UiId::HudNudgeName, L"HUD 位置调节步长", UiId::HudNudgeDesc, L"    按数字键选中或取消，步长范围 1–8 像素。", CustomHudMenuAction::AdjustNudgeStep, -1},
 	{UiId::HudSteamAvatarsName, L"HUD 优先显示 Steam 头像", UiId::HudSteamAvatarsDesc, L"    分别设置 Skeeto 自定义 HUD 和游戏原版血条。", CustomHudMenuAction::OpenSettings, kMenuPageHudSteamAvatars},
+	{UiId::OverlayHudEntry, L"叠加层 HUD", UiId::FindAboutOverlay, L"以独立透明叠加层显示弹药、换弹和开火节奏。", CustomHudMenuAction::OpenSettings, kMenuPageOverlayHud},
 	{UiId::Text_ed2b25df, L"隐藏原版 HUD", UiId::Text_1cf2ae72, L"    按块藏原版：队友框、武器弹药、雷达/速度/计时", CustomHudMenuAction::OpenSettings, 16},
 	{UiId::Text_8a088766, L"隐藏 EMS 脚本 HUD", UiId::Text_e1c5a0b1, L"    藏改版服 EMS 白字（HudScriptedMode）；不含聊天/投票/原版/SKT", CustomHudMenuAction::OpenSettings, 26},
 	{UiId::Text_2cdb9a5f, L"队友血条", UiId::Text_76ad9ed6, L"    自己加最多 8 名队友，也可只显示自己。栏位按玩家槽摆放。", CustomHudMenuAction::OpenSettings, 15},
@@ -68,7 +69,7 @@ static constexpr CustomHudMenuItem kCustomHudMenu[] = {
 	{UiId::Text_b7484dd9, L"内存显示 HUD", UiId::Text_21274482, L"    显示游戏缓存用量、剩余虚拟地址空间和当前客户端实体数", CustomHudMenuAction::OpenSettings, kMenuPageMemoryHud},
 	{UiId::Text_2c861b8b, L"简洁版导演 HUD", UiId::Text_19647cf2, L"    阶段名与原版导演 HUD 相同；转阶段弹出或常驻，可在子页切换", CustomHudMenuAction::OpenSettings, kMenuPageDirectorPhaseHud},
 	{UiId::Text_8bcd254b, L"队友投掷物提示 HUD", UiId::Text_29b98d07, L"    确认队友的实际投射物及投掷者后显示约 5 秒；传递道具不触发，不依赖 weapon_fire，不扫描实体", CustomHudMenuAction::OpenSettings, kMenuPageThrowNoticeHud},
-	{UiId::Text_40a4abe2, L"在场特感数量 HUD", UiId::Text_cf296a7e, L"    显示普通特感、普感与 Smoker 数量，特感总数不含 Tank", CustomHudMenuAction::OpenSettings, kMenuPageSiPresenceHud},
+	{UiId::Text_40a4abe2, L"在场特感与普感数量 HUD", UiId::Text_cf296a7e, L"    显示普通特感、普感与 Smoker 数量，特感总数不含 Tank", CustomHudMenuAction::OpenSettings, kMenuPageSiPresenceHud},
 	{UiId::BossPresenceName, L"Tank / Witch 数量 HUD", UiId::BossPresenceDesc, L"    左侧显示存活 Tank，右侧显示客户端同步的存活 Witch，可分别开关。", CustomHudMenuAction::OpenSettings, kMenuPageBossPresenceHud},
 	{UiId::Text_7f020204, L"惊扰女巫提示 HUD", UiId::Text_2409db0a, L"    监听 witch_harasser_set，显示玩家名或人机角色名约 4.5 秒；不用 userid，不扫描实体", CustomHudMenuAction::OpenSettings, kMenuPageWitchStartleHud},
 	{UiId::Text_2e869c8b, L"Tank 举石预警 HUD", UiId::Text_3282f26d, L"    举石起手就闪，并标出 E砖 / 右键砖 / R砖；砸中或打碎提前灭；默认关", CustomHudMenuAction::OpenSettings, kMenuPageTankRockNotice},
@@ -117,7 +118,7 @@ struct HudSuiteMenuItem {
 	int part;
 };
 static constexpr HudSuiteMenuItem kHudSuites[] = {
-	{UiId::SignalName, L"SIGNAL 整套 HUD", kMenuPageSignal, -1},
+	{UiId::SignalName, L"SIGNAL HUD套件", kMenuPageSignal, -1},
 };
 static constexpr HudSuiteMenuItem kSignalMenu[] = {
 	{UiId::SignalMaster, L"启用 SIGNAL", -1, -1},
@@ -151,8 +152,8 @@ template <class Line, class Rule, class Footer, class OnOff, class Col>
 void HudSuiteMenuPaint(Line line, Rule rule, Footer footerNav, COLORREF title, COLORREF text,
 	COLORREF muted, OnOff onoff, Col col) {
 	const auto page = HudSuiteLookup(g_menuPage);
-	line(10,title,g_menuPage == kMenuPageHudSuites ? UiText(UiId::HudSuitesTitle,L"整套 HUD")
-		: g_menuPage == kMenuPageSignal ? UiText(UiId::SignalName,L"SIGNAL 整套 HUD")
+	line(10,title,g_menuPage == kMenuPageHudSuites ? UiText(UiId::HudSuitesTitle,L"HUD套件")
+		: g_menuPage == kMenuPageSignal ? UiText(UiId::SignalName,L"SIGNAL HUD套件")
 		: UiText(UiId::SignalParts,L"SIGNAL 组件"));
 	rule();
 	int y = 48;
@@ -222,7 +223,7 @@ void CustomHudHubMenuPaint(Line line, Rule rule, Footer footerNav, COLORREF cTit
 	wchar_t buf[192]{};
 
 	const int subN = MenuPageSubCount(kMenuPageCustomHudHub);
-swprintf_s(buf, 192, UiText(UiId::Text_11a743ec, L"自定义 HUD (%d/%d)  v%s"), g_menuSub + 1, subN, SKEETO_VERSION_W);
+swprintf_s(buf, 192, UiText(UiId::Text_11a743ec, L"战斗信息可视化 (%d/%d)  v%s"), g_menuSub + 1, subN, SKEETO_VERSION_W);
 line(10, cTitle, buf);
 rule();
 int y = 48;

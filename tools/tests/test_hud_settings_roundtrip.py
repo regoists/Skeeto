@@ -169,6 +169,7 @@ int main() {
     for (bool enabled : {true, false}) {
         const int parts = enabled ? (1 << SigAnnouncement) : (1 << SigFeed);
         g_signalMask = parts;
+        g_optSiPresenceCommon = enabled;
         TankRockPathSetEnabled(enabled);
         SettingsFileSave writer(path);
         assert(writer.Stream() && Save(writer));
@@ -178,7 +179,7 @@ int main() {
         TankRockPathSetEnabled(!enabled);
         Load(path);
         assert(TankRockPathEnabled() == enabled);
-        assert(g_signalMask == parts);
+        assert(g_signalMask == parts && g_optSiPresenceCommon == enabled);
     }
     Write(path, "");
     TankRockPathSetEnabled(true);
@@ -186,7 +187,7 @@ int main() {
     assert(!TankRockPathEnabled());
     assert(HudPositionStep(false) == 1);
     assert(!g_bossPresence.tank && !g_bossPresence.witch && g_bossPresence.y == 182);
-    assert(!g_optMemoryHud && !g_optSiPresenceTotal && !g_optSiPresenceSmoker && g_optSiPresenceCommon && !g_optVoiceHud);
+    assert(!g_optMemoryHud && !g_optSiPresenceTotal && !g_optSiPresenceSmoker && !g_optSiPresenceCommon && !g_optVoiceHud);
     assert(g_memoryHudOffX == 24 && g_siPresenceHudOffY == 86 && g_voiceHudFont == 16);
 
     assert(!g_capHudSettings.enabled && g_capHudSettings.offsetY == 72 && g_capHudSettings.layoutFont == 20);

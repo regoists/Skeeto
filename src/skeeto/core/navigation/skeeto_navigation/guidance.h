@@ -55,13 +55,16 @@ struct Navigator {
     // Optional progress consumer: length is accumulated in the existing bounded
     // route walk, never by another graph search or per-area distance array.
     bool measureLength=false;float routeLength=0;unsigned lengthVisits=0,locationQueries=0;
+    // Ambiguous automatic destinations share one bounded reverse search.
+    static_assert(MaxGoals<=32);
+    unsigned autoGroups=0,seedGroup=0;
     int selected=-1,exitGoal=-1,radioGoal=-1,flowGoal=-1;
     bool hintsRead=false,vehicleReady=false,singleSeed=false;
     unsigned rescueArea=nav::Invalid,exitArea=nav::Invalid,radioArea=nav::Invalid,flowArea=nav::Invalid,targetArea=nav::Invalid;
     Vec target{};bool targetSet=false;State state=State::Off;
     unsigned preparePhase=0,prepareAt=0,prepareEdgeAt=0;Vec prepareAnchor{},startHint{};float startHintDistance=0,startFloor=0;int startGoal=-1;bool findStart=false;float goalBest[MaxGoals]{};
     void Clear(){if(nodes)HeapFree(GetProcessHeap(),0,nodes);if(queue)HeapFree(GetProcessHeap(),0,queue);if(incoming)HeapFree(GetProcessHeap(),0,incoming);if(links)HeapFree(GetProcessHeap(),0,links);
-        nodes=nullptr;queue=incoming=nullptr;links=nullptr;capacity=goalCount=routeCount=head=tail=edgeCursor=generation=linkCount=searches=routeLadders=routeUnusual=lengthVisits=locationQueries=0;routeLength=0;selected=exitGoal=radioGoal=flowGoal=-1;hintsRead=singleSeed=false;rescueArea=exitArea=radioArea=flowArea=targetArea=nav::Invalid;targetSet=false;state=State::Off;prepared=overflow=building=false;seed=nav::Invalid;preparePhase=prepareAt=prepareEdgeAt=0;source=routeSource=nav::Invalid;++serial;}
+        autoGroups=seedGroup=0;nodes=nullptr;queue=incoming=nullptr;links=nullptr;capacity=goalCount=routeCount=head=tail=edgeCursor=generation=linkCount=searches=routeLadders=routeUnusual=lengthVisits=locationQueries=0;routeLength=0;selected=exitGoal=radioGoal=flowGoal=-1;hintsRead=singleSeed=false;rescueArea=exitArea=radioArea=flowArea=targetArea=nav::Invalid;targetSet=false;state=State::Off;prepared=overflow=building=false;seed=nav::Invalid;preparePhase=prepareAt=prepareEdgeAt=0;source=routeSource=nav::Invalid;++serial;}
     unsigned Root(unsigned index){while(nodes[index].parent!=index){nodes[index].parent=nodes[nodes[index].parent].parent;index=nodes[index].parent;}return index;}
     bool BeginPrepare(const nav::Mesh& mesh,Vec anchor){
         Clear();prepareAnchor=startHint=anchor;startHintDistance=1e30f;
@@ -197,21 +200,22 @@ struct Navigator {
     }
     void Select(int requested){
         if(state==State::NoNav||state==State::Unavailable)return;
-        int choice=-1;unsigned exact=nav::Invalid;
+        int choice=-1;unsigned exact=nav::Invalid,groups=0;
         if(requested){if(unsigned(requested)<=goalCount)choice=requested-1;}
         else {
-            auto unique=[&](unsigned kind){
-                if(overflow)return -1;int pick=-1;
+            auto candidates=[&](unsigned kind){
+                int pick=-1;
                 for(unsigned g=0;g<goalCount;++g){const auto& goal=goals[g];
                     unsigned type=goal.rescue?Rescue:goal.finale?Finale:Checkpoint;
                     if(goal.start||kind!=type)continue;
-                    if(pick>=0)return -1;pick=int(g);
+                    groups|=1u<<g;
+                    if(pick<0||goal.areas>goals[pick].areas)pick=int(g);
                 }
                 return pick;
             };
             if(vehicleReady){
                 if(rescueArea!=nav::Invalid){choice=nodes[rescueArea].group;exact=rescueArea;}
-                else choice=unique(Rescue);
+                else choice=candidates(Rescue);
             }
             else if(flowGoal>=0){choice=flowGoal;exact=flowArea;}
             else if(exitGoal>=0){choice=exitGoal;exact=exitArea;}
@@ -219,15 +223,31 @@ struct Navigator {
             else {
                 bool hasExit=false;
                 for(unsigned g=0;g<goalCount;++g)if(!goals[g].start&&!goals[g].rescue&&!goals[g].finale)hasExit=true;
-                choice=unique(hasExit?Checkpoint:Finale);
+                choice=candidates(hasExit?Checkpoint:Finale);
             }
         }
-        if(choice>=0&&exact==nav::Invalid&&goals[choice].finale)exact=goals[choice].area;
-        if(choice!=selected||exact!=targetArea){selected=choice;targetArea=exact;targetSet=false;source=routeSource=nav::Invalid;routeCount=head=tail=routeLadders=routeUnusual=0;edgeCursor=nav::Invalid;building=false;seed=nav::Invalid;state=State::Ambiguous;++serial;
+        if(groups&&(groups&(groups-1))){
+            // Refresh may already have resolved a different, cheaper group.
+            if(groups==autoGroups)return;
+        }else groups=0;
+        if(!groups&&choice>=0&&exact==nav::Invalid&&goals[choice].finale)exact=goals[choice].area;
+        if(choice!=selected||exact!=targetArea||groups!=autoGroups){autoGroups=groups;selected=choice;targetArea=exact;targetSet=false;source=routeSource=nav::Invalid;routeCount=head=tail=routeLadders=routeUnusual=0;edgeCursor=nav::Invalid;building=false;seed=nav::Invalid;state=State::Ambiguous;++serial;
             if(selected>=0){if(++generation==0){for(unsigned i=0;i<capacity;++i)nodes[i].visit=0;generation=1;}
-                singleSeed=exact!=nav::Invalid;seed=singleSeed?exact:goalHead[selected];head=edgeCursor=nav::Invalid;
+                singleSeed=exact!=nav::Invalid;seedGroup=0;
+                seed=autoGroups?NextGroupSeed():singleSeed?exact:goalHead[selected];
+                head=edgeCursor=nav::Invalid;
                 building=seed!=nav::Invalid;state=building?State::Searching:State::DirectionOnly;}}
         if(selected<0){State next=(!requested&&vehicleReady)?State::NoRescue:!goalCount?State::NoGoals:requested?State::InvalidGoal:State::Ambiguous;if(state!=next){state=next;++serial;}}
+    }
+    unsigned NextGroupSeed(){
+        while(seedGroup<goalCount){
+            const unsigned g=seedGroup++;
+            if(autoGroups&(1u<<g)){
+                singleSeed=goals[g].finale;
+                return singleSeed?goals[g].area:goalHead[g];
+            }
+        }
+        return nav::Invalid;
     }
     Vec Target()const{return targetSet?target:goals[selected].position;}
     unsigned Nearest(const nav::Mesh& mesh,Vec p)const{float ground;float best=256*256;
@@ -257,7 +277,9 @@ struct Navigator {
                 cursor=parent;}
             if(cursor!=nav::Invalid){routeCount=0;next=State::DirectionOnly;}
             else {
-                target=Center(mesh.areas[route[routeCount-1]]);
+                const unsigned end=route[routeCount-1];
+                if(autoGroups)selected=nodes[end].group;
+                target=Center(mesh.areas[end]);
                 next=routeCount==1?State::AtGoal:State::Route;
             }
             state=next;++serial;return;
@@ -286,6 +308,7 @@ struct Navigator {
         if(!building||capacity!=mesh.count)return;
         while(budget--){
             if(seed!=nav::Invalid){unsigned area=seed;auto& n=nodes[area];seed=singleSeed?nav::Invalid:n.goalNext;
+                if(seed==nav::Invalid&&autoGroups)seed=NextGroupSeed();
                 n.visit=generation;n.parent=n.edge=nav::Invalid;n.cost={};HeapRaise(area,tail++);continue;}
             if(edgeCursor==nav::Invalid){
                 if(!tail){building=false;break;}

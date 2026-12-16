@@ -213,14 +213,30 @@ int main(int,char** argv){
 
     char path[1024],key[100],value[100];
     sprintf_s(path,"%s/damage.ini",argv[1]);
-    for(int mode=0;mode<3;++mode)for(int style=0;style<2;++style){
+    g_paint={};g_damageKillHud.rings=false;
+    Load("script_damage_kills_mode","4");
+    Load("script_damage_kills_special_only","1");
+    assert(g_damageKillHud.mode==DamageKillPopupMode::DamageOnly && g_damageKillHud.ShowsDamage());
+    DamageKillHudOnCommonImpact(330,a,false);
+    assert(!DamageKillHudOnCommonDamage(330,a,40,false));
+    ApplyKill(Kill{{1,2,3},now,330,DamageKillTier::Common,false},now);
+    assert(!g_paint.count);
+    AddDamage(8,a,42,false,now,PopKind::Damage);
+    ApplyKill(Kill{{1,2,3},now,8,DamageKillTier::Special,false},now);
+    assert(g_paint.count==1 && g_paint.pops[0].kind==PopKind::Damage);
+    g_paint={};
+    Load("script_damage_kills_special_only","0");
+    ApplyKill(Kill{{1,2,3},now,330,DamageKillTier::Common,false},now);
+    assert(g_paint.count==1 && g_paint.pops[0].kind==PopKind::CommonDamage);
+    for(int mode=0;mode<4;++mode)for(int style=0;style<2;++style){
         g_damageKillHud.mode=static_cast<DamageKillPopupMode>(mode);
         g_damageKillHud.cumulative=style!=0;
+        g_damageKillHud.specialOnly=style!=0;
         FILE* file=fopen(path,"w+");assert(file);Save(file);rewind(file);
         g_damageKillHud={};
         while(fscanf(file," %99[^=]=%99s",key,value)==2)Load(key,value);
         fclose(file);
-        assert(int(g_damageKillHud.mode)==mode && g_damageKillHud.cumulative==bool(style));
+        assert(g_damageKillHud.specialOnly==bool(style) && int(g_damageKillHud.mode)==mode && g_damageKillHud.cumulative==bool(style));
     }
 }
 """

@@ -3243,6 +3243,8 @@
     ScriptDamageKillHint,
     ScriptDamageKillModeAll,
     ScriptDamageKillModeKills,
+    ScriptDamageKillDamageOnly,
+    ScriptDamageKillSpecialOnly,
     ScriptDamageKillModeSkulls,
     ScriptDamageKillStyle,
     ScriptDamageKillCumulative,

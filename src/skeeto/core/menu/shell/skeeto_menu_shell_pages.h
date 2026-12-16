@@ -30,10 +30,9 @@ static constexpr MenuRootItem kMenuRootItems[] = {
 	{UiId::FindRootSearch,L"[1] 搜索功能",MenuRootAction::OpenSearch,kMenuPageSearch,true},
 	{UiId::Text_bbdb9fb3, L"[1] 命中反馈", MenuRootAction::OpenPage, kMenuPageHitFeedback, false},
 	{UiId::Text_9882479e, L"[2] 准星设置", MenuRootAction::OpenPage, kMenuPageCrosshairHub, false},
-	{UiId::Text_03a08d5f, L"[3] 自定义 HUD", MenuRootAction::OpenPage, kMenuPageCustomHudHub, false},
-	{UiId::OverlayHudEntry, L"[4] 叠加层 HUD", MenuRootAction::OpenPage, kMenuPageOverlayHud, true},
+	{UiId::Text_03a08d5f, L"[4] 战斗信息可视化", MenuRootAction::OpenPage, kMenuPageCustomHudHub, false},
 	{UiId::Text_7f185ee6, L"[5] 世界 HUD", MenuRootAction::OpenPage, kMenuPageWorldHud, false},
-	{UiId::HudSuites, L"[7] 整套 HUD", MenuRootAction::OpenPage, kMenuPageHudSuites, true},
+	{UiId::HudSuites, L"[6] HUD套件", MenuRootAction::OpenPage, kMenuPageHudSuites, true},
 	{UiId::GameUiRootEntry,L"[6] 自定义游戏UI",MenuRootAction::OpenPage,kMenuPageGameUi,true},
 	{UiId::MainScriptEntry, L"[7] Vscript功能客户端化", MenuRootAction::OpenPage, kMenuPageSkeetoScript, false},
 	{UiId::FastLoadEntry, L"[8] 引擎资源加载提速", MenuRootAction::OpenPage, kMenuPageFastLoad, true},
@@ -71,7 +70,7 @@ static const MenuRootItem* MenuRootItemAt(int subpage, int digit) {
 	const int index = subpage * kMenuRootItemsPerPage + digit - 1;
 	return index >= 0 && index < MenuRootItemCount() ? &kMenuRootItems[index] : nullptr;
 }
-static_assert(MenuRootItemCount() == 25, "root menu item count changed; review pagination and key mapping");
+static_assert(MenuRootItemCount() == 24, "root menu item count changed; review pagination and key mapping");
 static_assert(MenuRootPageCount() == 3, "root menu pagination changed; review visible slots");
 ;
 

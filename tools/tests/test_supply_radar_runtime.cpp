@@ -385,4 +385,15 @@ static void GroundArrowDetail(){
     Check(selectedHue&&arrowLines==8,"foreshortened arrows collapse to a legible single chevron");
     surface=saved;
 }
-int main(){GroundArrowDetail();DefaultsAndIsolation();LaserPrecache();FilteredDiscovery();RequestedSupplyLabels();StockSupplyInspection();SavedLayoutSurvivesMapCleanup();LiveEditing();MenuDrivenEditStart();ArtworkAndFonts();StatsLine();std::printf("%d runtime checks, %d failures\n",checks,failures);return failures?1:0;}
+static void MapNoticeSelection(){
+    settings.navigation=1;
+    mesh.count=1;
+    navigator.state=guidance::State::Ambiguous;
+    Check(!MapNotice(),"automatic candidate ambiguity stays off the minimap");
+    navigator.state=guidance::State::InvalidGoal;
+    Check(MapNotice()!=nullptr,"invalid manual selections are still reported");
+    navigator.state=guidance::State::Off;
+    mesh.count=0;
+    settings.navigation=0;
+}
+int main(){MapNoticeSelection();GroundArrowDetail();DefaultsAndIsolation();LaserPrecache();FilteredDiscovery();RequestedSupplyLabels();StockSupplyInspection();SavedLayoutSurvivesMapCleanup();LiveEditing();MenuDrivenEditStart();ArtworkAndFonts();StatsLine();std::printf("%d runtime checks, %d failures\n",checks,failures);return failures?1:0;}

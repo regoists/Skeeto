@@ -526,7 +526,7 @@ void SiPresenceHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle
 	COLORREF cHint, COLORREF cMuted, COLORREF cHudOff, COLORREF cAdjust) {
 	if (g_menuPage != kMenuPageSiPresenceHud) return;
 	wchar_t buf[192]{};
-		swprintf_s(buf, 192, UiText(UiId::Text_0dfdd98a, L"在场特感数量 HUD  v%s"), SKEETO_VERSION_W);
+		swprintf_s(buf, 192, UiText(UiId::Text_0dfdd98a, L"在场特感与普感数量 HUD  v%s"), SKEETO_VERSION_W);
 		line(10, cTitle, buf);
 		rule();
 		int y = 48;

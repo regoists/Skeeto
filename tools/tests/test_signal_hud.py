@@ -92,7 +92,9 @@ void SurfTextAt(unsigned long f,int x,int y,COLORREF color,const wchar_t* s) {
     }
     assert(x>=0 && y>=0 && x+SurfTextWFont(f,s)<=width && y+int(f)<=height);
 }
-void SurfColor(int,int,int,int) {}
+COLORREF tintRgb;
+int tintOpacity;
+void SurfColor(int r,int g,int b,int a) { tintRgb=RGB(r,g,b);tintOpacity=a; }
 void SurfFill(int,int,int,int) {}
 void SurfDrawTextured(int x,int y,int r,int b,int id) {
     assert(id==97 && x<width/2 && y>height*3/4);
@@ -120,6 +122,9 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
     assert(fabsf(fabsf(s-u)*(textureW-1)-(r-x))<.01f);
     assert(fabsf(fabsf(t-v)*(textureH-1)-(b-y))<.01f);
     auto isMark=[&](Mark key){ return sx==map.marks[key].x && sy==map.marks[key].y; };
+    if (isMark(Biohazard)) assert(tintRgb==Paper && tintOpacity==255);
+    if (isMark(Tank)) assert(tintRgb==Gold && tintOpacity==255);
+    if (isMark(Claws)) assert(tintRgb==Coral && tintOpacity==145);
     if (isMark(Feed)) ++feedIcons;
     if (isMark(Toast)) ++fallback;
     if (isMark(Witch) && y>height/2) ++witchIcons;
@@ -152,7 +157,7 @@ void MapHudCopyDisplayNames(const char*,wchar_t*,int,wchar_t* s,int) {
 }
 void KillFeedCopyUtf8(wchar_t*,int,const char*) {}
 DWORD RoundElapsedMs() { return 12345678; }
-HudInfectedCounts SiPresenceHudCounts() { return {12,4,-1}; }
+HudInfectedCounts SiPresenceHudCounts() { return {12,4,0}; }
 bool KillFeedRecent(int i,DWORD,KillFeedEntry& row) {
     ++lookups;
     row={L"一位名字非常长的玩家",L"HUNTER",i==0?killAge:4999u,TW_M16,!i,true,true,victimKind};

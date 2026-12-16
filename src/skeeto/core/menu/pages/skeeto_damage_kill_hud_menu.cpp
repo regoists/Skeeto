@@ -24,6 +24,9 @@ bool DamageKillHudMenuKey(int digit) {
     case DamageKillHudAction::DamageStyle:
         g_damageKillHud.cumulative = !g_damageKillHud.cumulative;
         break;
+    case DamageKillHudAction::SpecialOnly:
+        g_damageKillHud.specialOnly = !g_damageKillHud.specialOnly;
+        break;
     case DamageKillHudAction::Counter:
         g_damageKillHud.counter = !g_damageKillHud.counter;
         break;

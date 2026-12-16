@@ -325,7 +325,7 @@ void SiPresenceHudPaint(int page, int bossPage, bool signal) {
 	if (!si) return;
 	const bool showTotal = g_optSiPresenceTotal || preview;
 	const bool showSmoker = g_optSiPresenceSmoker || preview;
-	const bool showCommon = g_optSiPresenceCommon || preview;
+	const bool showCommon = g_optSiPresenceCommon;
 	const int cells = int(showTotal) + int(showSmoker) + int(showCommon);
 	if (cells <= 0) return;
 	const int sc = HudClampScale(g_siPresenceHudScale);

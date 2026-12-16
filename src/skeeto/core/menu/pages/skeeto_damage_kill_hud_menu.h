@@ -6,7 +6,7 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_ui_text.h"
 
-enum class DamageKillHudAction { Toggle, Mode, DamageStyle, Counter, CounterMode, Rings, ResetPosition };
+enum class DamageKillHudAction { Toggle, Mode, DamageStyle, SpecialOnly, Counter, CounterMode, Rings, ResetPosition };
 struct DamageKillHudMenuItem {
     UiId id;
     const wchar_t* text;
@@ -17,6 +17,7 @@ inline constexpr DamageKillHudMenuItem kDamageKillHudMenuItems[] = {
     {UiId::ScriptDamageKillToggle, L"3D 伤害与击杀", DamageKillHudAction::Toggle},
     {UiId::ScriptDamageKillMode, L"飘字内容", DamageKillHudAction::Mode},
     {UiId::ScriptDamageKillStyle, L"伤害显示方式", DamageKillHudAction::DamageStyle},
+    {UiId::ScriptDamageKillSpecialOnly, L"仅显示特感伤害", DamageKillHudAction::SpecialOnly},
     {UiId::ScriptDamageKillCounter, L"击杀统计栏", DamageKillHudAction::Counter},
     {UiId::ScriptDamageKillCounterMode, L"击杀统计模式", DamageKillHudAction::CounterMode},
     {UiId::ScriptDamageKillRings, L"特感与 Boss 血量环", DamageKillHudAction::Rings},
@@ -42,6 +43,7 @@ void DamageKillHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF title,
                 UiText(UiId::ScriptDamageKillModeAll, L"伤害与连杀"),
                 UiText(UiId::ScriptDamageKillModeKills, L"仅连杀"),
                 UiText(UiId::ScriptDamageKillModeSkulls, L"仅骷髅"),
+                UiText(UiId::ScriptDamageKillDamageOnly, L"仅显示伤害"),
             };
             static_assert(_countof(modes) == static_cast<int>(DamageKillPopupMode::Count));
             swprintf_s(row, L"[%d] %s %s", i + 1, UiText(item.id, item.text),
@@ -78,6 +80,7 @@ void DamageKillHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF title,
             continue;
         } else {
             const bool on = item.action == DamageKillHudAction::Toggle ? g_damageKillHud.enabled
+                : item.action == DamageKillHudAction::SpecialOnly ? g_damageKillHud.specialOnly
                 : item.action == DamageKillHudAction::Counter ? g_damageKillHud.counter : g_damageKillHud.rings;
             swprintf_s(row, L"[%d] %s %s", i + 1, UiText(item.id, item.text), MenuOnOff(on));
             line(y, MenuToggleRgb(on), row);

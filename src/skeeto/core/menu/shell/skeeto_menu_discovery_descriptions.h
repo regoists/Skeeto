@@ -10,7 +10,7 @@ static constexpr MenuDiscoverySummary kMenuDiscoverySummaries[] = {
     {kMenuPageCustomHudHub,{UiId::FindAboutHud,L"选择屏幕上的信息组件，并调整显示位置与样式。"}},
     {kMenuPageOverlayHud,{UiId::FindAboutOverlay,L"以独立透明叠加层显示弹药、换弹和开火节奏。"}},
     {kMenuPageWorldHud,{UiId::FindAboutWorld,L"在人物或场景位置显示血条、名字、伤害与提醒。"}},
-    {kMenuPageHudSuites,{UiId::HudSuitesAbout,L"选择整套 HUD 并开关各套装的独立组件。"}},
+    {kMenuPageHudSuites,{UiId::HudSuitesAbout,L"选择 HUD套件，单独开关套件中的各个组件。"}},
     {kMenuPageGameUi,{UiId::FindAboutInterface,L"调整主菜单、ESC 菜单、聊天框和控制台等游戏界面。"}},
     {kMenuPageSkeetoScript,{UiId::FindAboutScript,L"通过客户端提供部分提示、音效和玩法辅助。"}},
     {kMenuPageFastLoad,{UiId::FindAboutLoading,L"配置资源加载方式和可选加载实验；实验项目默认关闭。"}},

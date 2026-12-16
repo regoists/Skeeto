@@ -21,15 +21,16 @@ void DamageKillHudPaint(bool worldVisible, bool screenVisible);
 void DamageKillHudNudgeCounter(int dx, int dy);
 void DamageKillHudResetCounterPosition();
 
-enum class DamageKillPopupMode { All, Kills, Skulls, Count };
+enum class DamageKillPopupMode { All, Kills, Skulls, DamageOnly, Count };
 enum class DamageKillCounterMode { Campaign, Chapter, ChapterWipe, Session, Persistent, Count };
 struct DamageKillHudSettings {
     bool enabled = false;
     DamageKillPopupMode mode = DamageKillPopupMode::All;
     bool cumulative = false;
+    bool specialOnly = false;
     bool counter = true;
     bool rings = true;
     DamageKillCounterMode counterMode = DamageKillCounterMode::Campaign;
-    bool ShowsDamage() const { return mode == DamageKillPopupMode::All; }
+    bool ShowsDamage() const { return mode == DamageKillPopupMode::All || mode == DamageKillPopupMode::DamageOnly; }
 };
 extern DamageKillHudSettings g_damageKillHud;
