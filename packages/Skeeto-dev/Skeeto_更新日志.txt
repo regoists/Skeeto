@@ -4,42 +4,33 @@
 欢迎提交 Issue 和 PR，和社区一起维护与开发 Skeeto。
 Issues and pull requests are welcome. Join the community in maintaining and developing Skeeto.
 
-## 未发布 / Unreleased
-目标版本 / Target version 2.3.0
-
-	HUD套件 / HUD Suites
-- 主菜单新增独立模块「HUD套件」。首套 HUD「SIGNAL」默认关闭，可与「战斗信息可视化」中的 HUD 同时使用。
-- SIGNAL 在操控生还者和闲置托管时显示队伍血条、装备、弹药、速度、关卡、回合时间和感染者数量。击杀统计、导演强度与阶段、内存、网络参数、世界时间、弹药弧、击杀列表和击杀广播均可单独开关。
-- SI、TANK、WITCH 图标分别使用米白、金黄和珊瑚红。数量为零时图标变暗，数字仍按数量变色。击杀列表用准星骷髅标记爆头，击杀广播沿用对抗特感头像和分类配色。
-
-- HUD Suites is a standalone module in the main menu. Its first suite, SIGNAL, is off by default and can run alongside individual Combat information HUDs.
-- SIGNAL shows squad health, equipment, ammo, speed, chapter, round time and infected counts while playing a survivor or idle. Toggle kill stats, Director intensity and phase, memory, network stats, local time, ammo arc, kill feed and kill announcements independently.
-- SI, TANK and WITCH icons stay ivory, gold and coral respectively. Icons dim at zero while numbers change color with the count. A skull in a reticle marks headshots in the feed. Announcements use Versus portraits and class colors.
-
+## 2.3.0（2026-12-16）
 	Skeeto核心：
 新增：
+- 新增独立模块「HUD套件」。首套 HUD「SIGNAL」默认关闭，可与「战斗信息可视化」中的 HUD 同时使用。
 - 命中反馈的 3D 伤害数字新增「仅显示特感伤害」，过滤普感伤害数字，保留普通特感、Tank 和 Witch 的伤害。
 - 「飘字内容」新增「仅显示伤害」，隐藏连击和骷髅飘字。两个选项可以同时开启，击杀统计栏和血量环仍由各自开关控制。
 修改：
-- 「自定义 HUD」更名为「战斗信息可视化」，「叠加层 HUD」移至该菜单首页。
 - 「在场特感与普感数量 HUD」中的普感数量默认关闭，已有配置保留原设置。
 - 小地图边框按显示尺寸绘制，密集物资图标缩小，近距离重合的同类物资显示数量。世界导航地面箭头根据视角简化细节，保留所选颜色。
 - 小地图与世界导航优先使用地图换图标记识别出口，区分救援区域与撤离点。底图和路线共用脚下楼层定位，NAV 加载失败时记录具体原因。
 - 存在多个安全屋候选时，自动模式优先选择可达且通行代价较低的目标，仍可手动切换。无法确定目标时，小地图不再常驻显示「请选择安全屋候选」。
+- 「自定义 HUD」更名为「战斗信息可视化」，「叠加层 HUD」移至该菜单首页。
 修复：
 - 修复关闭「显示普感数量」后设置页仍强制预览普感数量的问题。
 - 修复命中反馈 DIY 校验器漏报仅大小写不同的样式 ID、误算目录容量的问题。现在也会提示 off 和 follow 的特殊用途。
 
 	Skeeto Core:
 Added:
+- Added the HUD Suites module. Its first suite, SIGNAL, is off by default and can run alongside HUDs from Combat information.
 - Added “Only show special infected damage” to Hit Feedback’s 3D damage settings. It hides common infected damage while retaining damage to special infected, Tanks and Witches.
 - The new “Damage only” popup mode hides combo and skull popups. Both options work together. Kill counters and health rings retain their own switches.
 Changed:
-- Renamed Custom HUD to Combat information and moved Overlay HUD to its first page.
 - Common infected counts now default to off. Saved preferences are preserved.
 - Minimap borders adapt to display size. Crowded supply icons shrink and nearby stacks of the same item show a count. Ground arrows retain your color and simplify at shallow angles.
 - Minimap and world navigation prefer map transition markers for exits and distinguish finale areas from rescue points. Terrain and navigation share floor detection. NAV load failures log the specific reason.
 - Automatic navigation favors reachable, lower-cost routes when multiple saferooms qualify. Manual selection remains available. The minimap no longer keeps asking you to choose a saferoom when the destination is unclear.
+- Renamed Custom HUD to Combat information and moved Overlay HUD to its first page.
 Fixed:
 - Turning off common infected counts now hides them immediately in the settings preview.
 - The Hit Feedback DIY validator now catches style IDs that differ only in letter case, counts distinct styles correctly and flags special uses of off and follow.

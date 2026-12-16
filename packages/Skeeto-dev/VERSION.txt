@@ -1,5 +1,5 @@
-Skeeto 2.2.29
-released=2026-12-15
-semver=2.2.29
+Skeeto 2.3.0
+released=2026-12-16
+semver=2.3.0
 module=steam-bootstrap-transactional-update
-note=Infected counts, adjustable HUD movement, cumulative damage, minimap height, idle recovery and server status retries
+note=SIGNAL HUD suite, damage filters, minimap rendering and automatic saferoom selection

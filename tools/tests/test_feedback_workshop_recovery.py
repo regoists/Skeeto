@@ -79,6 +79,8 @@ static void HitFeedbackClearOnMapBoundary(){}
 static void SiHealthResetCombatCache(){}
 static void TeamHudResetSurvivorSetCache(){}
 static void TeamHudResetRuntimeState(){}
+static int signalResets=0;
+static void SignalHudReset(){++signalResets;}
 static void GameEventsEnsureListeners(){}
 static void SktCvarFlushPins(bool){}
 static bool SkeetoFeaturesOn(){return features;}
@@ -205,6 +207,7 @@ int main(int argc,char** argv){
   mountState=0;files={Json("other"),Json("wanted")};Frame();Frame(500);Frame();
   assert(g_feedbackCatalogRecoveryRunning && reads==1 && firsts==1);
   const int r=reads;g_mapEnterGameThreadResetPending=true;Frame(); // No loading Paint before this map boundary.
+  assert(signalResets==1);
   assert(!g_mapEnterGameThreadResetPending && closes==1 && reads==r && !g_feedbackCatalogRecoveryRunning);
   Frame();assert(firsts==1 && reads==r);Frame(500);assert(firsts==2 && reads==r);
   Finish();assert(DlcFindStyle("wanted") && closes==2 && precaches==1);return 0;
