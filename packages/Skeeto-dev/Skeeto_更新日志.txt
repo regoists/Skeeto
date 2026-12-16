@@ -23,23 +23,20 @@ Changed:
 	Skeeto核心：
 新增：
 - 新增独立模块「HUD套件」。首套 HUD「SIGNAL」默认关闭，可与「战斗信息可视化」中的 HUD 同时使用。
-- 命中反馈的 3D 伤害数字新增「仅显示特感伤害」，过滤普感伤害数字，保留普通特感、Tank 和 Witch 的伤害。
-- 「飘字内容」新增「仅显示伤害」，隐藏连击和骷髅飘字。两个选项可以同时开启，击杀统计栏和血量环仍由各自开关控制。
+- 命中反馈的 3D 伤害数字新增「仅显示特感伤害」，过滤普感伤害数字，保留普通特感、Tank 和 Witch 的伤害。「飘字内容」新增「仅显示伤害」，隐藏连击和骷髅飘字。两个选项可以同时开启，击杀统计栏和血量环仍由各自开关控制。
 修改：
 - 「在场特感与普感数量 HUD」中的普感数量默认关闭，已有配置保留原设置。
-- 小地图边框按显示尺寸绘制，密集物资图标缩小，近距离重合的同类物资显示数量。世界导航地面箭头根据视角简化细节，保留所选颜色。
+- 优化小地图的前端表现。小地图边框按显示尺寸绘制，密集物资图标缩小，近距离重合的同类物资显示数量。世界导航地面箭头根据视角简化细节，保留所选颜色。
 - 小地图与世界导航优先使用地图换图标记识别出口，区分救援区域与撤离点。底图和路线共用脚下楼层定位，NAV 加载失败时记录具体原因。
 - 存在多个安全屋候选时，自动模式优先选择可达且通行代价较低的目标，仍可手动切换。无法确定目标时，小地图不再常驻显示「请选择安全屋候选」。
 - 「自定义 HUD」更名为「战斗信息可视化」，「叠加层 HUD」移至该菜单首页。
 修复：
 - 修复关闭「显示普感数量」后设置页仍强制预览普感数量的问题。
 - 修复命中反馈 DIY 校验器漏报仅大小写不同的样式 ID、误算目录容量的问题。现在也会提示 off 和 follow 的特殊用途。
-
 	Skeeto Core:
 Added:
 - Added the HUD Suites module. Its first suite, SIGNAL, is off by default and can run alongside HUDs from Combat information.
-- Added “Only show special infected damage” to Hit Feedback’s 3D damage settings. It hides common infected damage while retaining damage to special infected, Tanks and Witches.
-- The new “Damage only” popup mode hides combo and skull popups. Both options work together. Kill counters and health rings retain their own switches.
+- Added “Only show special infected damage” to Hit Feedback’s 3D damage settings. It hides common infected damage while retaining damage to special infected, Tanks and Witches. The new “Damage only” popup mode hides combo and skull popups. Both options work together. Kill counters and health rings retain their own switches.
 Changed:
 - Common infected counts now default to off. Saved preferences are preserved.
 - Minimap borders adapt to display size. Crowded supply icons shrink and nearby stacks of the same item show a count. Ground arrows retain your color and simplify at shallow angles.
@@ -62,8 +59,6 @@ Fixed:
 - 收藏服务器和服务器游玩记录分别显示等待查询、查询中、超时或失败。超时或失败的服务器会在 3 秒后单独重试，正常服务器仍每 15 秒刷新。
 - 「在场特感数量 HUD」的特感总数只统计六种普通特感，不再计入 Tank。
 - 在自定义 HUD 首页按 6 选中「HUD 位置调节步长」，用 - / + 调节（1–8 像素，默认 1），再按 6 取消选中。步长也适用于小地图、导航提示和物资雷达。按住 Shift 仍可大步移动。
-- 「Vscript功能客户端化」菜单入口和标题去掉了括号内的英文后缀。
-- 赞助页面移至压缩包内的 Skeeto 文件夹。
 - 3D 伤害数字默认单独显示，与世界 HUD 一样，仅合并从首次命中起不足 50 毫秒内的伤害。
 - 小地图连续显示从脚下可直接走通的坡道和楼梯，导航线不再因坡道超出高度窗口而中途截断。
 - 酸液与燃烧瓶计时以真实地面实体为准起停；无准确到期时间时标注为估时。
@@ -72,7 +67,6 @@ Fixed:
 - 修复自己或队友闲置、返回时，人数短暂变化导致《雨爱》误播或突然停止的问题。
 - 修复闲置接管后偶尔丢失第三人称，以及把被控时的临时第三人称误当成玩家选择的问题。根据实际镜头位置判断人称，避免回到第一人称后 FPB 仍隐藏身体或第三人称弹道修正继续生效。
 - 改善远程服闲置接管时手电突然闪亮的问题。闲置前关闭手电时，等关灯状态稳定后再恢复亮度。
-
 	Skeeto Core:
 Added:
 - Campaign Completion Display now lets you mute milestone sounds while keeping visual notices. Sound is on by default.
@@ -84,8 +78,6 @@ Changed:
 - Favorites and server history now distinguish pending queries, queries in progress, timeouts and failures. Each server retries independently after 3 seconds on timeout or failure. Successful queries still refresh every 15 seconds.
 - The Special Infected Count HUD now counts only the six regular classes in its SI total, excluding Tanks.
 - On the first Custom HUD page, press 6 to select the HUD movement step, adjust it with - / + (1–8 pixels, default 1), and press 6 again to deselect. It also applies to the minimap, navigation prompts and supply radar. Shift retains the larger steps.
-- Shortened the Chinese menu entry and page title for client-side VScript features.
-- The support page now lives in the Skeeto folder inside the archive.
 - Separate 3D damage numbers remain the default and now use the same 50 ms grouping window as the World HUD, measured from the first hit.
 - The minimap now shows walk-connected ramps and stairs continuously, including the route across them beyond the height window.
 - Acid and Molotov timers start and stop based on observed ground hazards and label remaining time as an estimate.
