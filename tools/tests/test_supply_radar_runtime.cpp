@@ -22,6 +22,7 @@ void SurfColor(int,int,int,int){}
 void SurfFill(int,int,int,int){}
 void SurfTextAt(unsigned long,int,int,COLORREF,const wchar_t*){}
 void SurfDrawTextured(int,int,int,int,int){}
+bool SurfDrawTexturedUv(int,int,int,int,int,float,float,float,float){return true;}
 static int uploadWidth, uploadHeight, uploadCount;
 bool SkeetoNavUploadRgba(int,const unsigned char*,int width,int height){
     uploadWidth=width;uploadHeight=height;++uploadCount;return true;
@@ -363,4 +364,25 @@ static void StatsLine(){
     char text[400]{};unsigned n=skeeto_nav::RadarStats(text,sizeof text);
     Check(n>20&&n<sizeof text&&std::strstr(text,"radar ready=")&&std::strstr(text,"work avg/peak="),"diagnostic line reports state and cost");
 }
-int main(){DefaultsAndIsolation();LaserPrecache();FilteredDiscovery();RequestedSupplyLabels();StockSupplyInspection();SavedLayoutSurvivesMapCleanup();LiveEditing();MenuDrivenEditStart();ArtworkAndFonts();StatsLine();std::printf("%d runtime checks, %d failures\n",checks,failures);return failures?1:0;}
+static int arrowLines;
+static bool selectedHue;
+static void __fastcall ArrowInk(void*,void*,int r,int g,int b,int){
+    selectedHue|=r==0x60&&g==0xa5&&b==0xfa;
+}
+static void __fastcall ArrowLine(void*,void*,int,int,int,int){++arrowLines;}
+static void GroundArrowDetail(){
+    void* methods[16]{};
+    methods[11]=(void*)&ArrowInk;
+    methods[15]=(void*)&ArrowLine;
+    void** mock=methods;
+    auto saved=surface;
+    surface=&mock;
+    worldnav::Point mark[]={{100,50,200},{60,100,200},{140,100,200}};
+    GroundChevron(mark,80,WorldArrowColor(4));
+    Check(selectedHue&&arrowLines<=48,"ground facets preserve the configured color and line budget");
+    arrowLines=0;selectedHue=false;mark[0].y=99;
+    GroundChevron(mark,80,WorldArrowColor(4));
+    Check(selectedHue&&arrowLines==8,"foreshortened arrows collapse to a legible single chevron");
+    surface=saved;
+}
+int main(){GroundArrowDetail();DefaultsAndIsolation();LaserPrecache();FilteredDiscovery();RequestedSupplyLabels();StockSupplyInspection();SavedLayoutSurvivesMapCleanup();LiveEditing();MenuDrivenEditStart();ArtworkAndFonts();StatsLine();std::printf("%d runtime checks, %d failures\n",checks,failures);return failures?1:0;}

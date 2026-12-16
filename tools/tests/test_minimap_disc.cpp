@@ -19,17 +19,55 @@ static bool RootIsAccurate() {
 	return Root(0) == 0;
 }
 
+static minimap::Display screen;
+
 static bool MaskIsDisc() {
-	const DiscMask& mask = Disc();
-	for (int y = 0; y < Pixels; ++y)
-		for (int x = 0; x < Pixels; ++x) {
-			const int at = y * Pixels + x;
-			const float d = Distance({x + .5f, y + .5f});
-			if (d > Rim + EdgeAa * .5f + .75f && (mask.alpha[at] || mask.kind[at] != DiscMask::Outside)) return false;
-			if (d < Rim - EdgeAa * .5f - .75f && mask.alpha[at] != 255) return false;
-			if (d < Rim - RimFade - .75f && mask.kind[at] != DiscMask::Map) return false;
+	static unsigned white[DetailedPixels * DetailedPixels];
+	for(auto& pixel:white)pixel=Color(255,255,255);
+	for(int size : {160,299,320,321,419,420,480,481,640,641,960,1200}){
+		View v{};
+		screen.Resolve(white,WantsDetailedRaster(size)?DetailedPixels:Pixels,size,v);
+		const int side=screen.side,pitch=screen.tiers[screen.Tier(size)];
+		if(side!=Limit(size,1,960)||pitch<side)return false;
+		int partial=0;
+		for(int y=0;y<side;++y)for(int x=0;x<side;++x){
+			const float dx=x+.5f-side*.5f,dy=y+.5f-side*.5f;
+			const float depth=Rim*side/Pixels-Root(dx*dx+dy*dy);
+			const unsigned c=screen.rgba[y*pitch+x],a=c>>24;
+			if(depth<-.75f&&c)return false;
+			if(depth>.75f&&a!=255)return false;
+			if(a&&a<255)++partial;
+			if(c!=screen.rgba[y*pitch+side-1-x]||c!=screen.rgba[x*pitch+y])return false;
 		}
-	return mask.kind[0] == DiscMask::Outside && mask.kind[(Pixels / 2) * Pixels + Pixels / 2] == DiscMask::Map;
+		if(partial<side*2||screen.rgba[(side/2)*pitch+side/2]!=0xffffffffu)return false;
+	}
+	return true;
+}
+
+static bool DenseIconsKeepTheirAnchors() {
+	Scene scene;
+	scene.view.Prepare();
+	items::Snapshot s;
+	s.markers[0]={{0,0,0},items::Kind::Medical,1,0,items::Label::Medical};
+	s.markers[1]={{1,0,0},items::Kind::Medical,2,1,items::Label::Medical};
+	s.markers[2]={{40,0,0},items::Kind::Ammo,3,1600,items::Label::Ammo};
+	s.markers[3]={{500,0,0},items::Kind::Medical,4,250000,items::Label::Medical};
+	s.count=4;
+	LabelLayout icons;
+	icons.Build(scene,s,nullptr,320,14,true);
+	if(icons.count!=3||icons.labels[0].copies!=2||icons.labels[1].copies!=1)return false;
+	if(icons.labels[0].box.w>=icons.labels[2].box.w)return false;
+	for(int i=0;i<icons.count;++i){
+		const auto& l=icons.labels[i];
+		if(l.box.x+l.box.w/2!=l.anchorX||l.box.y+l.box.h/2!=l.anchorY)return false;
+	}
+	s.count=1;
+	icons.Build(scene,s,nullptr,320,14,true);
+	if(icons.count!=1||icons.labels[0].copies!=1||icons.labels[0].box.w!=20)return false;
+	s.count=2;
+	s.markers[1].position.z=90;
+	icons.Build(scene,s,nullptr,320,14,true);
+	return icons.count==2&&icons.labels[0].copies==1;
 }
 
 static bool ClampStaysInside() {
@@ -81,6 +119,56 @@ static bool NorthBadgeInsideTicks() {
 
 static Raster raster;
 
+static bool EdgeBearingsAndNorthClearance() {
+	for (int shape = 0; shape < 2; ++shape) {
+		View v = MakeView(false, 0, 0, shape);
+		bool edge = false;
+		const Point p = TeamPoint(v, v.player + Vec{6000, 3000, 0}, &edge);
+		if (!edge || nav::Abs((Center - p.y) * 2 - (p.x - Center)) > .01f) return false;
+		const Vec nearby = v.player + Vec{100, 100, 0};
+		const Point actual = TeamPoint(v, nearby, &edge), expected = v.Project(nearby.x, nearby.y);
+		if (edge || actual.x != expected.x || actual.y != expected.y) return false;
+		guidance::Navigator n;
+		n.selected = 0;
+		n.goals[0].position = v.player + Vec{0, 6000, 0};
+		for (float k : {2.f/3, 1.f, 2.f}) {
+			v.markerScale = k;
+			const Point north = NorthPoint(v), goal = TargetPoint(v, n, &edge);
+			if (!edge || goal.y - north.y < NorthBadge(k) + 18*k) return false;
+			const Point teammate = TeamPoint(v, n.Target(), &edge);
+			if (!edge || teammate.y - north.y < NorthBadge(k) + 11*k) return false;
+		}
+	}
+	return true;
+}
+
+static bool ShortRouteJoinsKeepTheirFill() {
+	nav::Area areas[8]{};
+	guidance::Node nodes[8]{};
+	guidance::BackLink links[7]{};
+	for (unsigned i=0; i<8; ++i) {
+		areas[i].x1=float(i)*2;
+		areas[i].x2=areas[i].x1+2;
+		areas[i].y1=-8; areas[i].y2=8;
+		nodes[i].edge=i;
+		if(i<7)links[i].direction=1;
+	}
+	nav::Mesh mesh;
+	mesh.areas=areas; mesh.count=8;
+	guidance::Navigator n;
+	n.selected=0; n.goalCount=1; n.nodes=nodes; n.links=links; n.linkCount=7;
+	n.state=guidance::State::Route; n.routeCount=8;
+	for(unsigned i=0;i<8;++i)n.route[i]=i;
+	n.goals[0].position={100,0,0};
+	View v{}; v.rotate=false; v.range=152; v.Prepare();
+	for(auto& pixel:raster.rgba)pixel=Color(0,0,0);
+	raster.Navigation(mesh,v,n);
+	const unsigned fill=raster.rgba[160*Pixels+190];
+	if ((fill&255)>=((fill>>8)&255) || ((fill>>8)&255)<128) return false;
+	for(int x=161;x<178;++x)if(raster.rgba[160*Pixels+x]!=fill)return false;
+	return true;
+}
+
 static bool ComposeHonoursMask() {
 	nav::Mesh mesh;
 	const Vec teammates[] = {{100, 200 + 5000, 0}, {100 + 200, 200, 0}};
@@ -89,12 +177,14 @@ static bool ComposeHonoursMask() {
 		for (int rotate = 0; rotate < 2; ++rotate) {
 			const View v = MakeView(rotate != 0, 37, style, shape);
 			raster.Build(mesh, v, teammates, 2);
-			const DiscMask& mask = Mask(shape);
-			for (int i = 0; i < Pixels * Pixels; ++i) {
-				const unsigned alpha = raster.rgba[i] >> 24;
-				if (mask.kind[i] == DiscMask::Outside && raster.rgba[i]) return false;
-				if (mask.kind[i] == DiscMask::Map && alpha != 255) return false;
-				if (mask.kind[i] == DiscMask::Casing && alpha != mask.alpha[i]) return false;
+			screen.Resolve(raster.rgba,Pixels,Pixels,v);
+			for(int y=0;y<Pixels;++y)for(int x=0;x<Pixels;++x){
+				const unsigned pixel=screen.rgba[y*Pixels+x];
+				bool outside=false;
+				ClampShape({x+.5f,y+.5f},shape,Rim+1,&outside);
+				if(outside&&pixel)return false;
+				ClampShape({x+.5f,y+.5f},shape,Rim-1,&outside);
+				if(!outside&&(pixel>>24)!=255)return false;
 			}
 		}
 	return true;
@@ -166,7 +256,8 @@ static bool TerrainContoursBlend() {
 		}
 		if (!softened || raster.terrain[0] != clear) return false;
 		raster.Compose(mesh, view);
-		if (raster.rgba[0] != 0) return false;
+		screen.Resolve(raster.rgba,Pixels,Pixels,view);
+		if (screen.rgba[0] != 0) return false;
 	}
 	return true;
 }
@@ -183,12 +274,15 @@ static bool HigherResolutionPreservesProjection() {
 		const View view = MakeView(true, 37, shape, shape);
 		raster.Build(mesh, view);
 		detailed.Build(mesh, view);
-		const auto& mask = Mask<DetailedPixels>(shape);
-		for (int i = 0; i < DetailedPixels * DetailedPixels; ++i)
-			if ((detailed.rgba[i] >> 24) != mask.alpha[i]) return false;
+		screen.Resolve(detailed.rgba,DetailedPixels,DetailedPixels,view);
+		for(int i=0;i<DetailedPixels*DetailedPixels;++i){
+			const int x=i%DetailedPixels,y=i/DetailedPixels;
+			const unsigned a=screen.rgba[i]>>24;
+			if(a!=(screen.rgba[(DetailedPixels-1-y)*DetailedPixels+x]>>24))return false;
+		}
 		if (detailed.activeAreas != raster.activeAreas || detailed.budgetExceeded) return false;
 		const int center = DetailedPixels / 2;
-		if (detailed.coverage[center * DetailedPixels + center] != 2 || detailed.rgba[0]) return false;
+		if (detailed.coverage[center * DetailedPixels + center] != 2 || screen.rgba[0]) return false;
 		// Real extra terrain samples while retaining about the same logical area.
 		if (detailed.pixelWork < raster.pixelWork * 21 / 10
 			|| detailed.pixelWork > raster.pixelWork * 24 / 10) return false;
@@ -255,7 +349,10 @@ static bool WalkableTerrainKeepsItsHeightContinuity() {
 }
 
 int main() {
+	if(!DenseIconsKeepTheirAnchors())return 14;
 	if (!WalkableTerrainKeepsItsHeightContinuity()) return 11;
+	if (!EdgeBearingsAndNorthClearance()) { std::fprintf(stderr, "Edge bearing or north clearance lost\n"); return 12; }
+	if (!ShortRouteJoinsKeepTheirFill()) { std::fprintf(stderr, "Route joins broke up\n"); return 13; }
 	if (!RootIsAccurate()) { std::fprintf(stderr, "Root lost precision\n"); return 1; }
 	if (!MaskIsDisc()) { std::fprintf(stderr, "Disc mask leaks outside the rim\n"); return 2; }
 	if (!ClampStaysInside()) { std::fprintf(stderr, "Disc clamp left the radius\n"); return 3; }

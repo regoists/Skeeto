@@ -62,7 +62,8 @@ void SurfSetTextureRGBA(int,const unsigned char* rgba,int w,int h,int) {
     Atlas check{};
     check.width=w; check.height=h;
     assert(Pack(check,ui.scale));
-    for (auto r : {check.marks[Edge],check.marks[Speed],check.marks[TankText],
+    for (auto r : {check.marks[Biohazard],check.marks[Tank],check.marks[Claws],check.marks[Feed],
+                   check.marks[Edge],check.marks[Speed],check.marks[TankText],
                    check.marks[ArcFill],check.marks[DirectorText],check.numbers[70][5],check.numbers[20][2]}) {
         int partial=0;
         for (int y=0;y<r.h;++y) for (int x=0;x<r.w;++x) {

@@ -4,7 +4,7 @@ namespace signal_art {
 // Bake one copy of each outline at the size the player will actually see.
 // Only soft gradients are stretched. All dimensions below are design units.
 enum Mark {
-	Shade, Glow, Pulse, Clock, Cross, Skull, Tank, Witch, Toast, Feed, Dead,
+	Shade, Glow, Pulse, Clock, Cross, Biohazard, Tank, Claws, Witch, Toast, Feed, Dead,
 	Chevron, Pill, Slash, Divider, Tick, Badge, Unit, SpecialText, TankText, WitchText,
 	KillsText, DirectorText, BuildUp, SustainPeak, PeakFade, Relax,
 	Plate, Edge, Secondary, SecondaryEdge, Item, ItemEdge, Speed, Accent,
@@ -12,7 +12,7 @@ enum Mark {
 };
 struct Size { int w, h; };
 inline constexpr Size sizes[] = {
-	{256,128},{128,72},{54,32},{19,19},{41,41},{35,32},{42,32},{32,32},
+	{256,128},{128,72},{54,32},{19,19},{41,41},{35,33},{34,30},{34,33},{32,32},
 	{52,48},{32,30},{26,24},{29,28},{25,28},{18,43},{13,34},{10,22},{32,19},
 	{27,13},{18,16},{47,16},{56,16},
 	{48,13},{80,13},{76,14},{114,14},{93,14},{51,14},

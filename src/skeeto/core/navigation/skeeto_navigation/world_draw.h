@@ -42,6 +42,39 @@ static void WorldLine(worldnav::Point a,worldnav::Point b,unsigned color,int alp
 static void WorldStroke(worldnav::Point a,worldnav::Point b,unsigned color,int alpha,int radius){
     WorldLine(a,b,0x08171d,alpha*3/4,radius+1);WorldLine(a,b,color,alpha,radius);
 }
+// Keep both facets and the trailing chevron inside the three traced anchors.
+// The projected depth of a mark controls detail at grazing view angles.
+static void GroundChevron(const worldnav::Point (&p)[3],float size,unsigned color){
+    using P=worldnav::Point;
+    const P tip=p[0],mid{(p[1].x+p[2].x)*.5f,(p[1].y+p[2].y)*.5f};
+    const float dx=mid.x-tip.x,dy=mid.y-tip.y;
+    const float rise=nav::Abs(dx*(p[1].y-p[2].y)-dy*(p[1].x-p[2].x))/size;
+    const int alpha=Limit(int(242-tip.depth*.08f),126,232);
+    if(size<14||rise<6){
+        WorldStroke(p[1],tip,color,alpha,0);
+        WorldStroke(p[2],tip,color,alpha,0);
+        return;
+    }
+    const int width=Limit(int(nav::Min(size*.053f,rise*.13f)),1,4);
+    const unsigned light=((color&0xfefefeu)>>1)+0x7f7f7fu;
+    auto inset=[&](float t){return P{tip.x+dx*t,tip.y+dy*t};};
+    auto wing=[&](int i,float t){
+        return P{p[i].x+(mid.x-p[i].x)*t,p[i].y+(mid.y-p[i].y)*t};
+    };
+    // A separated echo is visible only when the projection has room for it.
+    if(rise>width*5+9&&size>=30){
+        const P tail=inset(.56f);
+        WorldLine(wing(1,.56f),tail,color,alpha*2/3,0);
+        WorldLine(wing(2,.56f),tail,color,alpha*2/3,0);
+    }
+    for(int i=1;i<=2;++i)WorldLine(p[i],tip,0x05131c,alpha*3/4,width+1);
+    for(int i=1;i<=2;++i)WorldLine(p[i],tip,color,alpha,width);
+    // Specular seam converges at the nose without washing out the chosen hue.
+    for(int i=1;i<=2;++i){
+        P seam{tip.x+(p[i].x-tip.x)*.65f,tip.y+(p[i].y-tip.y)*.65f};
+        WorldLine(seam,tip,light,alpha,0);
+    }
+}
 static void DrawWorldNavigation(int width,int height){
     if(!settings.navigation||!settings.worldNavigation){worldOverlay.Clear();return;}
     // Navigation Pump already suppresses live paint for the native UI/console.
@@ -69,8 +102,8 @@ static void DrawWorldNavigation(int width,int height){
             if(!mark.grounded||!mark.visible||!worldOverlay.Fresh(mark,camera.eye,now))continue;
             worldnav::Point p[3];if(!camera.Project(mark.points[0],p[0])||!camera.Project(mark.points[1],p[1])||!camera.Project(mark.points[2],p[2]))continue;
             float size=nav::Max(nav::Abs(p[1].x-p[2].x),nav::Abs(p[1].y-p[2].y));if(size<4||size>150||p[0].y>height*.86f)continue;
-            int opacity=Limit(int(220-p[0].depth*.055f),120,220),stroke=size>28?2:1;
-            WorldStroke(p[1],p[0],arrowColor,opacity,stroke);WorldStroke(p[2],p[0],arrowColor,opacity,stroke);++worldOverlay.visibleCount;
+            GroundChevron(p,size,arrowColor);
+            ++worldOverlay.visibleCount;
         }
         // The destination is a world marker only when a route exists and both
         // its base and label position can be seen. Direction-only uses the card.

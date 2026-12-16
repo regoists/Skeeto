@@ -1,6 +1,6 @@
 ---
 name: skeeto-hud-design
-description: Use when designing, reviewing or changing Skeeto in-game HUD, world markers, overlay windows, the main menu, the ESC menu or related editors. Includes layout, readability, focus, rendering cost and lifecycle.
+description: Use when designing, reviewing or changing Skeeto in-game HUDs, HUD suites including SIGNAL, custom glyphs and texture atlases, world markers, overlay windows, the main menu, the ESC menu or related editors. Includes layout, readability, focus, rendering cost and lifecycle.
 ---
 
 # Skeeto HUD and UI design
@@ -14,6 +14,7 @@ Start with what the player needs to see or do. Locate the actual producer, rende
 | Task | Branch | Must distinguish |
 | --- | --- | --- |
 | In-game status, ammo, memory, TAB, chapter settle | Custom in-game HUD | Combat glance, screen layout, metric semantics, demo preview |
+| HUD suites, bespoke digits, textured instruments | [Suite design and rendering](references/hud-suites.md) | Art direction, output pixel size, shared data, safe replacement of stock HUD |
 | World names, nav arrows, entity markers | World HUD | World anchors, projection, distance, occlusion, multi-target density |
 | Ammo arcs / reload rings in an independent transparent window | Overlay HUD | Paint sampling vs UI paint thread, pixel clarity, snapshot and window lifecycle |
 | Custom main menu, buttons, sliders, schemes, editor | Main-menu UI | Mouse interaction, hierarchy and focus, native dialogs, independent schemes and background engine |

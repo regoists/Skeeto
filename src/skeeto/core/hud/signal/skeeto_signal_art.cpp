@@ -183,7 +183,7 @@ void Symbols(Graphics& g, const Atlas& a) {
 	at(Cross);
 	path({{38,4},{66,4},{61,34},{93,34},{88,62},{56,62},{51,92},{23,92},
 		{28,62},{1,62},{6,34},{33,34}});
-	for (Mark key : {Skull,Toast,Feed,Dead}) {
+	for (Mark key : {Toast,Dead}) {
 		at(key,104);
 		path({{11,32},{21,15},{42,7},{65,10},{78,21},{99,1},{83,31},{86,49},{79,67},
 			{66,69},{61,88},{53,91},{53,78},{48,93},{41,93},{40,78},{36,91},{28,87},
@@ -193,14 +193,69 @@ void Symbols(Graphics& g, const Atlas& a) {
 		path({{45,55},{38,69},{51,68}}, true);
 		path({{66,11},{55,29},{70,23},{52,40},{57,28}}, true);
 	}
-	at(Tank,124);
-	path({{1,75},{5,44},{22,19},{43,10},{52,21},{71,21},{82,10},{102,18},{119,43},
-		{123,77},{111,88},{96,86},{90,69},{95,55},{83,47},{78,73},{87,90},{68,89},
-		{62,75},{56,89},{37,90},{46,73},{41,47},{29,56},{34,69},{26,87},{11,88}});
-	path({{51,10},{57,4},{69,5},{73,11},{70,25},{62,29},{52,24}});
-	path({{43,21},{63,33},{82,21},{72,33},{60,37}}, true);
-	path({{18,36},{32,30},{20,44},{11,55}}, true);
-	path({{94,30},{110,40},{114,59}}, true);
+	// Headshot: a compact skull enclosed by four broken sight arcs.
+	at(Feed);
+	Pen sight(Color::White,6);
+	for (int angle=0; angle<360; angle+=90)
+		g.DrawArc(&sight,10,10,76,76,angle+13,64);
+	for (int i=0; i<4; ++i) {
+		g.FillRectangle(&ink,44,1,8,18);
+		g.TranslateTransform(96,0);
+		g.RotateTransform(90);
+	}
+	g.FillEllipse(&ink,25,24,46,41);
+	path({{31,49},{65,49},{60,69},{36,69}});
+	path({{31,40},{45,45},{43,53},{33,51}},true);
+	path({{65,40},{51,45},{53,53},{63,51}},true);
+	path({{48,51},{43,59},{53,59}},true);
+	g.FillRectangle(&hole,42,63,4,7);
+	g.FillRectangle(&hole,50,63,4,7);
+	// Keep the three threat silhouettes distinct from the kill/death stamps.
+	at(Biohazard,100);
+	g.TranslateTransform(50,53);
+	g.SetCompositingMode(CompositingModeSourceOver);
+	for (int i=0; i<3; ++i) {
+		g.FillEllipse(&ink,-24,-47,48,48);
+		g.RotateTransform(120);
+	}
+	g.SetCompositingMode(CompositingModeSourceCopy);
+	for (int i=0; i<3; ++i) {
+		g.FillEllipse(&hole,-18,-49,36,36);
+		g.FillRectangle(&hole,-2,-17,4,17);
+		g.RotateTransform(120);
+	}
+	g.FillEllipse(&hole,-8,-8,16,16);
+	Pen band(Color::White,8);
+	for (int i=0; i<3; ++i) {
+		g.DrawArc(&band,-26,-26,52,52,-117,54);
+		g.RotateTransform(120);
+	}
+
+	// Raised fist. The diagonal thumb folds across the knuckles.
+	at(Tank,108);
+	g.TranslateTransform(-7,0);
+	path({{18,36},{23,18},{38,15},{35,36}});
+	path({{40,34},{44,10},{60,7},{57,31}});
+	path({{62,30},{66,5},{83,4},{79,27}});
+	path({{84,26},{88,8},{103,11},{100,25}});
+	path({{17,41},{72,34},{62,48},{44,50},{52,55},{67,54},{82,32},{105,30},
+		{100,55},{80,74},{77,88},{31,92},{34,77},{17,59}});
+	path({{33,77},{69,68},{57,77}},true);
+
+	// Taper each slash to a different length, leaving daylight at small sizes.
+	at(Claws,101);
+	g.TranslateTransform(2,0);
+	for (int i=0; i<3; ++i) {
+		GraphicsPath claw;
+		claw.AddBezier(1,90,5,58,24,23,50,3);
+		claw.AddBezier(50,3,41,20,35,34,31,49);
+		claw.AddLine(31,49,28,45);
+		claw.AddBezier(28,45,18,57,6,78,1,90);
+		g.FillPath(&ink,&claw);
+		g.TranslateTransform(22,6);
+		g.ScaleTransform(1.f,.85f);
+	}
+
 	at(Witch);
 	path({{4,94},{14,59},{19,25},{30,9},{49,3},{65,10},{78,28},{81,56},{94,94},
 		{77,71},{72,53},{75,90},{62,66},{49,76},{34,65},{23,91},{26,54},{15,83}});

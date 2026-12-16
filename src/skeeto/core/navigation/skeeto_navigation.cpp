@@ -78,7 +78,8 @@ static void *engine,*engineVGui,*entities,*surface,*filesystem;
 static char mapName[240],navPath[256];static void* navFile;static unsigned readAt,lastMapCheck,lastFrame,lastRead;
 static bool inSession,liveFrame,textureDirty,firstFrameReported;
 // Each Surface texture ID always receives one size.
-static int minimapTextures[2]{};
+static minimap::Display mapDisplay;
+static int minimapTextures[_countof(minimap::Display::tiers)]{};
 static unsigned font,lastDependencyAttempt;static int fontSize,lastScreenW,lastScreenH;
 static const WCHAR* navStatus=L"等待地图";
 static const WCHAR* LocalizedLoadStatus(){
@@ -378,15 +379,23 @@ static void Draw(bool showMap,bool showWorld){performance::Measure timing(paintC
     int size=layout.size,x=layout.x,y=layout.y;
     int targetFont=layout.font;if(!font)font=VCall<unsigned(__thiscall*)(void*)>(surface,63)(surface);
     if(font&&fontSize!=targetFont){if(VCall<bool(__thiscall*)(void*,unsigned,const char*,int,int,int,int,int,int,int)>(surface,64)(surface,font,"Microsoft YaHei",targetFont,500,0,0,0x90,0,0xffff))fontSize=targetFont;}
-    // The disc texture carries its own rim; opacity is applied exactly once.
-    int& texture=minimapTextures[detailedFrame?1:0];
+    const int tier=minimap::Display::Tier(size),pitch=minimap::Display::tiers[tier];
+    int& texture=minimapTextures[tier];
     if(!texture){const int id=VCall<int(__thiscall*)(void*,bool)>(surface,34)(surface,true);texture=id>0?id:0;textureDirty=true;}
-    if(texture){if(textureDirty){
-            performance::Measure uploadTiming(uploadCost);
-            const auto* pixels=detailedFrame?detailedRaster.rgba:raster.rgba;
-            const int textureSize=detailedFrame?minimap::DetailedPixels:minimap::Pixels;
-            if(SkeetoNavUploadRgba(texture,reinterpret_cast<const unsigned char*>(pixels),textureSize,textureSize)){textureDirty=false;++textureUploads;}else texture=0;}
-        if(texture){VCall<void(__thiscall*)(void*,int,int,int,int)>(surface,11)(surface,255,255,255,settings.opacity);VCall<void(__thiscall*)(void*,int)>(surface,29)(surface,texture);VCall<void(__thiscall*)(void*,int,int,int,int)>(surface,31)(surface,x,y,x+size,y+size);}}
+    if(texture&&(textureDirty||mapDisplay.side!=Limit(size,1,minimap::Display::MaxSide))){
+        performance::Measure uploadTiming(uploadCost);
+        const auto* pixels=detailedFrame?detailedRaster.rgba:raster.rgba;
+        mapDisplay.Resolve(pixels,detailedFrame?minimap::DetailedPixels:minimap::Pixels,size,lastScene.view);
+        if(SkeetoNavUploadRgba(texture,reinterpret_cast<const unsigned char*>(mapDisplay.rgba),pitch,pitch)){
+            textureDirty=false;++textureUploads;
+        }else texture=0;
+    }
+    if(texture){
+        // Undo Surface's half-texel inset once, as in SIGNAL's atlas blit.
+        const float lo=-.5f/(pitch-1),hi=(mapDisplay.side-.5f)/(pitch-1);
+        VCall<void(__thiscall*)(void*,int,int,int,int)>(surface,11)(surface,255,255,255,settings.opacity);
+        SurfDrawTexturedUv(x,y,x+size,y+size,texture,lo,lo,hi,hi);
+    }
     if(!supplyFont)supplyFont=VCall<unsigned(__thiscall*)(void*)>(surface,63)(surface);
     int supplyPixels=minimap::SupplyFont(targetFont);
     if(supplyFont&&supplyFontSize!=supplyPixels){if(VCall<bool(__thiscall*)(void*,unsigned,const char*,int,int,int,int,int,int,int)>(surface,64)(surface,supplyFont,"Microsoft YaHei",supplyPixels,600,0,0,0x90,0,0xffff))supplyFontSize=supplyPixels;}
@@ -396,6 +405,12 @@ static void Draw(bool showMap,bool showWorld){performance::Measure timing(paintC
     if(labelRaster!=rasterBuilds||labelOverlay!=overlaySerial||labelSize!=size||labelFont!=targetFont||labelEnglish!=english||labelItemStyle!=settings.itemStyle){
         if(labelItemStyle!=settings.itemStyle)labelLayout.Clear();
         labelLayout.Build(lastScene,itemSnapshot,settings.navigation?&navigator:nullptr,size,targetFont,useIcons);
+        if(useIcons)for(int i=0;i<labelLayout.count;++i){
+            auto& l=labelLayout.labels[i];
+            if(l.copies<2)continue;
+            _itow_s(l.copies,l.number,_countof(l.number),10);
+            l.numberWidth=SurfTextWFont(font,l.number);
+        }
         labelRaster=rasterBuilds;labelOverlay=overlaySerial;labelSize=size;labelFont=targetFont;labelEnglish=english;labelItemStyle=settings.itemStyle;
     }
     if(settings.items&&!useIcons)for(int i=0;i<labelLayout.leaderCount;++i){const auto& b=labelLayout.leaders[i];
@@ -407,9 +422,15 @@ static void Draw(bool showMap,bool showWorld){performance::Measure timing(paintC
             const int ix=x+b.x,iy=y+b.y,iw=b.w,ih=b.h;
             if(iw<=0||ih<=0)continue;
             if(useIcons){
-                if(supplyradar::DrawMinimapIcon(unsigned(l.label),ix,iy,iw,ih,iconUploads))continue;
-                unsigned color=labelLayout.metrics.Get(l.label).color;
-                TextFit(ix,iy,items::Text(l.label),iw,iw>12?iw-4:12,color);
+                if(!supplyradar::DrawMinimapIcon(unsigned(l.label),ix,iy,iw,ih,iconUploads)){
+                    unsigned color=labelLayout.metrics.Get(l.label).color;
+                    TextFit(ix,iy,items::Text(l.label),iw,iw>12?iw-4:12,color);
+                }
+                if(l.copies>1){
+                    const int tx=l.anchorX<size/2?ix+iw-2:ix-l.numberWidth+2;
+                    const int ty=l.anchorY<size/2?iy+ih-targetFont/2:iy-targetFont/2;
+                    Text(tx,ty,l.number,0xffebaf);
+                }
                 continue;
             }
             // Pre-icon flat tag: dark plate, type-colour leading bar, full alias text.

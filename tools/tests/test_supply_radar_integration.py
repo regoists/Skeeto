@@ -247,17 +247,20 @@ int main() {
     for(int label=35;label<=total;++label)settings[kRadarItemBase+label]=0;
     assert(RadarMenuItemCount(true)==0);
     assert(RadarMenuItemLabel(0,0,true)==-1);
-    const int expected[]={kMenuPageBackgroundEngine,kMenuPageNavigation,kMenuPageSupplyRadar,kMenuPageViewModel,kMenuPageSoundVolume,kMenuPageCombatVisual,kMenuPageClientConvenience,kMenuPageCrashGuard,kMenuPageNecolaStartup};
-    for(int digit=1;digit<=9;++digit) {
-        g_menuPage=0; g_menuSub=1; HomeInput(digit);
-        assert(g_menuPage==expected[digit-1]);
+    // Check the navigation block across page boundaries even when a HUD
+    // entry is added before it. Two utility entries follow the changelog.
+    const int expected[]={kMenuPageFastLoad,kMenuPageBackgroundEngine,kMenuPageNavigation,kMenuPageSupplyRadar,
+        kMenuPageViewModel,kMenuPageSoundVolume,kMenuPageCombatVisual,kMenuPageClientConvenience,kMenuPageCrashGuard,
+        kMenuPageNecolaStartup,kMenuPageLocalListen,kMenuPageCareerArchive,kMenuPageMenuStyle};
+    const int length=int(sizeof(expected)/sizeof(expected[0]));
+    const int changes=MenuRootItemCount()-3;
+    for(int i=0;i<=length;++i){
+        const int index=changes-length+i;
+        g_menuPage=0; g_menuSub=index/kMenuRootItemsPerPage;
+        HomeInput(index%kMenuRootItemsPerPage+1);
+        if(i<length)assert(g_menuPage==expected[i]&&docsOpened==0);
+        else assert(docsOpened==1&&g_menuPage==0);
     }
-    assert(docsOpened==0);
-    g_menuPage=0; g_menuSub=2; HomeInput(1); assert(g_menuPage==kMenuPageLocalListen);
-    g_menuPage=0; g_menuSub=2; HomeInput(2); assert(g_menuPage==kMenuPageCareerArchive);
-    g_menuPage=0; g_menuSub=2; HomeInput(3); assert(g_menuPage==kMenuPageMenuStyle);
-    g_menuPage=0; g_menuSub=2; HomeInput(4); assert(docsOpened==1 && g_menuPage==0);
-    g_menuPage=0; g_menuSub=0; HomeInput(9); assert(g_menuPage==kMenuPageFastLoad);
     FILE* saved=std::fopen("radar-roundtrip.cfg","w+b"); assert(saved);
     for(int i=0;i<kRadarSettingCount;++i) settings[i]=i*17+1;
     SaveRadar(saved); std::rewind(saved); std::memset(settings,0,sizeof(settings));

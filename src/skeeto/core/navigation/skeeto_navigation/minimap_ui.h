@@ -66,7 +66,7 @@ inline bool InsideShape(const Box& b,int size,int shape,float limit){
     for(int i=0;i<4;++i){bool out=false;ClampShape({Center+((i&1?b.x+b.w:b.x)-c)*k,Center+((i&2?b.y+b.h:b.y)-c)*k},shape,limit,&out);if(out)return false;}
     return true;
 }
-struct LabelPlacement {Box box;items::Label label;items::Kind kind;int entity,slot,anchorX,anchorY;bool occluded=false;};
+struct LabelPlacement {Box box;items::Label label;items::Kind kind;int entity,slot,anchorX,anchorY;bool occluded=false;int copies=1,numberWidth=0;WCHAR number[5]{};};
 struct LabelLayout {
     LabelMetrics metrics;
     Box leaders[items::Capacity*3]{};int leaderCount=0;
@@ -98,12 +98,34 @@ struct LabelLayout {
         trackedCount=count=hidden=crowded=outside=protectedCount=leaderCount=0;
         float factor=float(size)/Pixels;const auto& v=scene.view;
         const float labelLimit=TickOuter-2;const int shape=v.shape;
+        bool compact[items::Capacity]{};
+        int source[items::Capacity];
         for(int i=0;i<snapshot.count;++i){const auto& m=snapshot.markers[i];Point at=v.Project(m.position.x,m.position.y);
             int ax=int(at.x*factor+.5f),ay=int(at.y*factor+.5f);
             const auto& style=metrics.Get(m.label);int w=style.width,h=style.height;
             if(!InsideShape({ax,ay,1,1},size,shape,labelLimit)){++outside;++hidden;continue;}
             Box b{ax-w/2,ay-h/2,w,h};
-            LabelPlacement fixed{b,m.label,m.kind,m.entity,0,ax,ay};labels[count++]=fixed;tracked[trackedCount++]=fixed;
+            // The snapshot is nearest first. Keep the nearest real anchor for a
+            // pile of the same item, never shift a marker to a neighboring room.
+            bool stacked=false;
+            for(int j=0;j<count;++j){
+                auto& other=labels[j];
+                if(other.label==m.label&&other.kind==m.kind&&
+                   std::abs(ax-other.anchorX)<=Limit(w/3,3,8)&&std::abs(ay-other.anchorY)<=Limit(h/3,3,8)){
+                    const Vec delta=m.position-snapshot.markers[source[j]].position;
+                    if(delta.Dot(delta)>64.f*64.f)continue;
+                    ++other.copies;stacked=true;break;
+                }
+            }
+            if(stacked)continue;
+            for(int j=0;j<count;++j)if(b.Overlaps(labels[j].box,1))compact[j]=compact[count]=true;
+            source[count]=i;
+            labels[count++]={b,m.label,m.kind,m.entity,0,ax,ay};
+        }
+        for(int i=0;i<count;++i)if(compact[i]){
+            auto& label=labels[i];auto& b=label.box;
+            b.w=(b.w*3+2)/4;b.h=(b.h*3+2)/4;
+            b.x=label.anchorX-b.w/2;b.y=label.anchorY-b.h/2;
         }
     }
     // Pre-icon text layout: pinned slots, occlusion memory, leader lines.

@@ -1,4 +1,5 @@
 #pragma once
+#include <initializer_list>
 #include "navigation/skeeto_navigation/nav.h"
 #include "navigation/skeeto_navigation/guidance.h"
 #include "navigation/skeeto_navigation/items.h"
@@ -82,66 +83,151 @@ inline Point ClampShape(Point p,int shape,float limit,bool* clamped=nullptr){
     if(ax>0&&ay>0){float d=Root(ax*ax+ay*ay);if(d>corner){float k=corner/d;ax*=k;ay*=k;dx=(dx<0?-1.f:1.f)*(inner+ax);dy=(dy<0?-1.f:1.f)*(inner+ay);outside=true;}}
     if(clamped)*clamped=outside;return outside?Point{Center+dx,Center+dy}:p;
 }
-inline Point TargetPoint(const View& v,const guidance::Navigator& n,bool* clamped=nullptr){
-    Vec target=n.Target();return ClampShape(v.Project(target.x,target.y),v.shape,TargetRadius,clamped);
-}
-inline Point TeamPoint(const View& v,Vec p,bool* clamped=nullptr){return ClampShape(v.Project(p.x,p.y),v.shape,TeamRadius,clamped);}
-inline float NorthBadge(float markerScale){return float(Limit(int(7*markerScale+.5f),5,13));}
+inline float NorthBadge(float markerScale){return float(Limit(int(8*markerScale+.5f),6,15));}
 inline Point NorthPoint(const View& v){
     Point north=v.Project(v.player.x,v.player.y+v.range);float dx=north.x-Center,dy=north.y-Center,d=Root(dx*dx+dy*dy);
     float r=TickOuter-NorthBadge(v.markerScale)-3;if(d<=.001f)return {Center,Center-r};
     if(!v.shape)return {Center+dx*r/d,Center+dy*r/d};
     float m=nav::Max(nav::Abs(dx),nav::Abs(dy));return ClampShape({Center+dx*r/m,Center+dy*r/m},1,r);
 }
-// Outer coverage and the bright rim both span several texture pixels. A one-pixel
-// colour step stays stair-stepped after the 320 map is scaled up.
-constexpr float EdgeAa=5.f,RimFade=8.f;
-// Built once per texture size and shape. Geometry stays in logical map pixels.
-template<int Size>
-struct DiscMaskAt {
-    static constexpr float LogicalStep=float(Pixels)/Size;
-    enum : unsigned char {Outside,Map,Casing,Accent};
-    unsigned char alpha[Size*Size],shade[Size*Size],frame[Size*Size],accent[Size*Size],kind[Size*Size];
-    explicit DiscMaskAt(int shape){
-        auto depthAt=[&](float px,float py){float dx=px-Center,dy=py-Center;
-            if(!shape)return Rim-Root(dx*dx+dy*dy);
-            float ax=nav::Abs(dx)-(Rim-SquareCorner),ay=nav::Abs(dy)-(Rim-SquareCorner);
-            float sdf=Root(nav::Max(ax,0.f)*nav::Max(ax,0.f)+nav::Max(ay,0.f)*nav::Max(ay,0.f))+nav::Min(nav::Max(ax,ay),0.f)-SquareCorner;
-            return -sdf;};
-        for(int y=0;y<Size;++y)for(int x=0;x<Size;++x){int at=y*Size+x;
-            float centerDepth=depthAt((x+.5f)*LogicalStep,(y+.5f)*LogicalStep),fade;
-            if(!shape){float d=Rim-centerDepth;fade=(d-RingInner*.78f)/(RingInner*.22f);}
-            else fade=(26-centerDepth)/26;
-            float cover=0,rim=0,band=0;
-            for(int sy=0;sy<2;++sy)for(int sx=0;sx<2;++sx){float depth=depthAt((x+.25f+sx*.5f)*LogicalStep,(y+.25f+sy*.5f)*LogicalStep);
-                float edge=(depth+EdgeAa*.5f)/EdgeAa;if(edge<0)edge=0;else if(edge>1)edge=1;cover+=edge;
-                float t=1.f-depth/RimFade;if(t<0)t=0;else if(t>1)t=1;rim+=t*t*(3.f-2.f*t);
-                float bump=1.f-nav::Abs(depth-3.f)/4.f;if(bump<0)bump=0;band+=bump*bump;}
-            cover*=.25f;rim*=.25f;band*=.25f;
-            alpha[at]=(unsigned char)(cover<=0?0:cover>=1?255:int(cover*255.f+.5f));
-            frame[at]=(unsigned char)(rim<=0?0:rim>=1?255:int(rim*255.f+.5f));
-            accent[at]=(unsigned char)(band<=0?0:int(band*154.f+.5f));
-            kind[at]=!alpha[at]?Outside:!frame[at]&&!accent[at]?Map:Casing;
-            shade[at]=(unsigned char)(fade<=0?255:255-int(nav::Min(fade,1.f)*58));
+// Project off-screen markers along their bearing. Independent X/Y clamping
+// would pile distant objectives into the square's corners.
+inline Point EdgePoint(const View& v,Vec world,float limit,float reach,bool* clamped){
+    const Point p=v.Project(world.x,world.y);
+    const float dx=p.x-Center,dy=p.y-Center;
+    const float extent=v.shape?nav::Max(nav::Abs(dx),nav::Abs(dy)):Root(dx*dx+dy*dy);
+    const float scale=extent>limit?limit/extent:1.f;
+    bool corner=false;
+    Point at{Center+dx*scale,Center+dy*scale};
+    if(v.shape)at=ClampShape(at,1,limit,&corner);
+    const bool edge=extent>limit||corner;
+    if(clamped)*clamped=edge;
+    if(!edge)return p;
+    // Only edge arrows can slide inward to make room for the north badge.
+    const Point north=NorthPoint(v);
+    const float clear=NorthBadge(v.markerScale)+2+reach;
+    const float x=at.x-north.x,y=at.y-north.y;
+    if(x*x+y*y<clear*clear){
+        const float nx=north.x-Center,ny=north.y-Center;
+        const float radius=Root(nx*nx+ny*ny)-clear;
+        const float ax=at.x-Center,ay=at.y-Center;
+        const float k=nav::Min(radius/Root(ax*ax+ay*ay),1.f);
+        at={Center+ax*k,Center+ay*k};
+    }
+    return at;
+}
+inline Point TargetPoint(const View& v,const guidance::Navigator& n,bool* clamped=nullptr){
+    const float reach=18*v.markerScale;
+    return EdgePoint(v,n.Target(),nav::Min(TargetRadius,TickOuter-reach),reach,clamped);
+}
+inline Point TeamPoint(const View& v,Vec p,bool* clamped=nullptr){
+    const float reach=12*v.markerScale;
+    return EdgePoint(v,p,nav::Min(TeamRadius,TickOuter-reach),reach,clamped);
+}
+struct DiscPalette {unsigned casing,accent,major,minor,badge;};
+inline DiscPalette Palette(int style){
+    return style?DiscPalette{Color(6,14,16),Color(227,181,104),Color(255,225,160),Color(183,164,124),Color(28,31,26)}
+                :DiscPalette{Color(5,11,21),Color(94,191,222),Color(176,240,255),Color(115,164,193),Color(12,28,44)};
+}
+// Source point-samples procedural textures. Resolve the moving map before
+// applying the static bezel, then submit the active square at 1:1 with Surface.
+struct Display {
+    static constexpr int MaxSide=960; // 480 design pixels at 2160p
+    static constexpr int tiers[]={320,480,640,MaxSide};
+    static int Tier(int size){
+        int i=0;
+        while(i+1<int(_countof(tiers))&&size>tiers[i])++i;
+        return i;
+    }
+    struct Sample {int lo,hi;unsigned weight;};
+    struct Finish {unsigned ink;unsigned keep;};
+    Sample axis[MaxSide]{};
+    // One quadrant is enough for both the disc and the rounded square.
+    Finish quadrant[MaxSide/2][MaxSide/2]{};
+    unsigned rgba[MaxSide*MaxSide]{};
+    int side=0,source=0,shape=0,style=0;
+    static unsigned Lerp(unsigned a,unsigned b,unsigned t){
+        const unsigned rb=0x00ff00ffu,g=0x0000ff00u;
+        const unsigned w=256-t;
+        return ((((a&rb)*w+(b&rb)*t+0x800080u)>>8)&rb)
+             | ((((a&g)*w+(b&g)*t+0x8000u)>>8)&g);
+    }
+    static float Sat(float x){return Limit(x,0.f,1.f);}
+    static float Stroke(float d,float width){return Sat(.5f+width*.5f-nav::Abs(d));}
+    Finish Bake(float x,float y)const{
+        const float scale=side/float(Pixels);
+        const float distance=Root(x*x+y*y);
+        const float radius=Rim*scale;
+        float depth=radius-distance;
+        if(shape){
+            const float corner=SquareCorner*scale;
+            const float ax=x-radius+corner,ay=y-radius+corner;
+            const float u=nav::Max(ax,0.f),v=nav::Max(ay,0.f);
+            depth=corner-Root(u*u+v*v)-nav::Min(nav::Max(ax,ay),0.f);
+        }
+        // Work in physical pixels. A dark outer lip, continuous hairline,
+        // four polished shoulders and a recessed inner edge share one mask.
+        const float alpha=Sat(.5f+depth*.7f);
+        if(!alpha)return {};
+        if(depth>44*scale&&nav::Abs(distance-(Pixels-16)*.25f*scale)>1.f)
+            return {0xff000000u,256};
+        const auto palette=Palette(style);
+        const float inset=nav::Max(1.65f,2.65f*scale);
+        const float rim=nav::Max(1.f,1.1f*scale);
+        const float along=nav::Min(x,y)/scale;
+        const float shoulder=Sat((along-5)*scale)*Sat((38-along)*scale);
+        const float edge=Stroke(depth-inset,rim+shoulder*scale*.65f);
+        const float thread=Stroke(depth-inset-2.4f*scale,1.f);
+        const float fade=Sat(1-depth/(44*scale));
+        const float backing=Sat(1-depth/(9*scale));
+        const float deep=nav::Max(.34f*fade*fade,backing);
+        const float guide=Stroke(distance-(Pixels-16)*.25f*scale,1.f)*Sat(nav::Min(x,y)-6*scale);
+        const float shine=Sat(edge*(.59f+.35f*shoulder)+.26f*thread+.14f*guide);
+        const unsigned metal=Lerp(palette.accent,palette.major,unsigned(shoulder*235));
+        const unsigned weight=unsigned(256*nav::Max(deep,shine)+.5f);
+        if(!weight)return {0xff000000u,256};
+        // Store the combined accent only where the metal covers the map.
+        const unsigned ink=shine>0 ? Lerp(palette.casing,metal,unsigned(Sat(shine*256/weight)*256)) : palette.casing;
+        return {(ink&0xffffffu)|(unsigned(alpha*255+.5f)<<24),256-weight};
+    }
+    void Prepare(int size,int input,const View& v){
+        if(side==size&&source==input&&shape==v.shape&&style==v.style)return;
+        side=size;source=input;shape=v.shape;style=v.style;
+        for(int i=0;i<side;++i){
+            const float p=Limit((i+.5f)*source/side-.5f,0.f,float(source-1));
+            const int lo=int(p);
+            axis[i]={lo,lo+1<source?lo+1:lo,unsigned((p-lo)*256+.5f)};
+        }
+        for(int y=0;y<(side+1)/2;++y)for(int x=0;x<(side+1)/2;++x)
+            quadrant[y][x]=Bake((side-1)*.5f-x,(side-1)*.5f-y);
+    }
+    void Resolve(const unsigned* pixels,int input,int requested,const View& v){
+        // One cached table per axis. Only dirty scenes and physical size
+        // changes reach this pass. No sampling work on a reused frame.
+        const int pitch=tiers[Tier(requested)];
+        Prepare(requested>MaxSide?MaxSide:requested,input,v);
+        for(int y=0;y<side;++y){
+            const auto row=axis[y];
+            const unsigned *a=pixels+row.lo*source,*b=pixels+row.hi*source;
+            const Finish* mask=quadrant[y<side/2?y:side-1-y];
+            auto* out=rgba+y*pitch;
+            for(int x=0;x<side;++x){
+                const auto& f=mask[x<side/2?x:side-1-x];
+                if(!f.keep){out[x]=f.ink;continue;}
+                unsigned c;
+                if(side==source)c=a[x];
+                else {
+                    const auto col=axis[x];
+                    const unsigned p=a[col.lo],q=a[col.hi],r=b[col.lo],s=b[col.hi];
+                    // Most flat terrain samples have four identical texels.
+                    c=(p==q&&p==r&&p==s)?p:Lerp(Lerp(p,q,col.weight),Lerp(r,s,col.weight),row.weight);
+                }
+                out[x]=(f.ink&0xff000000u)|(f.keep==256?(c&0xffffffu):Lerp(f.ink,c,f.keep));
+            }
         }
     }
 };
-using DiscMask=DiscMaskAt<Pixels>;
-template<int Size=Pixels>
-inline const DiscMaskAt<Size>& Mask(int shape){
-    if(shape){
-        static const DiscMaskAt<Size> square(1);
-        return square;
-    }
-    static const DiscMaskAt<Size> disc(0);
-    return disc;
-}
-inline const DiscMask& Disc(){return Mask(0);}
-struct DiscPalette {unsigned casing,accent,major,minor,letter,badge;};
-inline DiscPalette Palette(int style){
-    return style?DiscPalette{Color(6,14,9),Color(192,167,111),Color(217,191,135),Color(112,99,76),Color(240,214,154),Color(10,20,13)}
-                :DiscPalette{Color(9,16,21),Color(133,171,184),Color(161,200,211),Color(80,102,116),Color(226,240,238),Color(13,22,30)};
-}
+
 template<int Size>
 struct RasterAt {
     static constexpr int TextureSize=Size;
@@ -164,9 +250,14 @@ struct RasterAt {
         for(int i=0;i<4;++i){if(nav::Abs(p[i])<.00001f){if(q[i]<0)return false;continue;}float t=q[i]/p[i];if(p[i]<0){if(t>t1)return false;t0=nav::Max(t0,t);}else{if(t<t0)return false;t1=nav::Min(t1,t);}}
         Point origin=a;a={origin.x+dx*t0,origin.y+dy*t0};b={origin.x+dx*t1,origin.y+dy*t1};return true;
     }
+    static unsigned Mix(unsigned dst,unsigned src,unsigned w){
+        const unsigned inv=255-w;
+        return Color(((dst&255)*inv+(src&255)*w)/255,(((dst>>8)&255)*inv+((src>>8)&255)*w)/255,
+                     (((dst>>16)&255)*inv+((src>>16)&255)*w)/255);
+    }
     void Blend(int x,int y,unsigned color,unsigned alpha){
-        if(x<3||y<3||x>=Size-3||y>=Size-3)return;auto& dest=rgba[y*Size+x];unsigned inv=255-alpha;
-        dest=(dest&0xff000000u)|(Color(((dest&255)*inv+(color&255)*alpha)/255,(((dest>>8)&255)*inv+((color>>8)&255)*alpha)/255,(((dest>>16)&255)*inv+((color>>16)&255)*alpha)/255)&0xffffffu);
+        if(x<3||y<3||x>=Size-3||y>=Size-3)return;auto& dest=rgba[y*Size+x];
+        dest=(dest&0xff000000u)|(Mix(dest,color,alpha)&0xffffffu);
     }
     // Sweep along the major axis. Each column visits only a narrow band
     // around the capsule, even for routes crossing the whole map diagonally.
@@ -343,7 +434,7 @@ struct RasterAt {
     void BuildTerrain(const nav::Mesh& mesh,const View& v){
         ++terrainBuilds;
         const bool tactical=v.style!=0;
-        activeAreas=pixelWork=0;budgetExceeded=false;for(int i=0;i<Size*Size;++i){coverage[i]=0;heightColor[i]=0;rgba[i]=tactical?Color(13,23,22):Color(15,24,34);}
+        activeAreas=pixelWork=0;budgetExceeded=false;for(int i=0;i<Size*Size;++i){coverage[i]=0;heightColor[i]=0;rgba[i]=tactical?Color(14,24,24):Color(11,20,34);}
         FindWalkableFloor(mesh,v);
         const float reach=v.range*1.5f;
         mesh.grid.Query(mesh.areas,mesh.count,v.player.x-reach,v.player.y-reach,v.player.x+reach,v.player.y+reach,
@@ -353,13 +444,33 @@ struct RasterAt {
             if(level==2){bool edge=coverage[at-1]!=2||coverage[at+1]!=2||coverage[at-Size]!=2||coverage[at+Size]!=2;
                 bool major=(coverage[at-1]!=2&&detail[at-1]!=2)||(coverage[at+1]!=2&&detail[at+1]!=2)||(coverage[at-Size]!=2&&detail[at-Size]!=2)||(coverage[at+Size]!=2&&detail[at+Size]!=2);
                 unsigned h=heightColor[at];
+                // Light the upper and left banks. Keep the contour on the floor side
+                // so narrow passages and stacked floors retain their true footprint.
+                const bool lit=coverage[at-Size]!=2||coverage[at-1]!=2;
                 rgba[at]=tactical
-                    ? detail[at]==3?Color(46,73,58):edge?(major?Color(151,183,149):Color(87,118,96)):Color(49+h/20,78+h/22,67+h/24)
-                    : detail[at]==3?Color(53,75,91):edge?(major?Color(145,175,195):Color(91,117,134)):Color(61+h/21,88+h/21,108+h/20);}
-            else if(level==1)rgba[at]=tactical?Color(27,42,36):Color(29,44,57);
+                    ? detail[at]==3?Color(64,81,65):edge?(major?(lit?Color(214,230,198):Color(139,175,147)):Color(106,128,99)):Color(39+h/9,76+h/7,71+h/9)
+                    : detail[at]==3?Color(56,80,100):edge?(major?(lit?Color(207,233,248):Color(123,162,193)):Color(96,126,151)):Color(42+h/9,74+h/7,103+h/8);}
             else if(detail[at]==2)rgba[at]=tactical?Color(48,70,57):Color(48,69,84);
+            else if(coverage[at-Size]==2||coverage[at-2*Size]==2)
+                rgba[at]=tactical?Color(35,54,42):Color(26,49,71);
+            else if(level==1)rgba[at]=tactical?Color(30,47,41):Color(27,45,65);
         }
         FilterTerrain();
+        // Sparse registration marks stay behind the floor, route and actors.
+        constexpr int pitch=Size/8;
+        const unsigned grid=tactical?Color(165,178,133):Color(141,180,217);
+        for(int y=pitch;y<Size;y+=pitch)for(int x=pitch;x<Size;x+=pitch){
+            if(coverage[y*Size+x]||detail[y*Size+x]==2)continue;
+            const int arm=int(2*Scale);
+            for(int j=-arm;j<=arm;++j){
+                if(!j)continue;
+                const unsigned a=unsigned(48*(arm+1-std::abs(j))/arm);
+                for(int i : {y*Size+x+j,(y+j)*Size+x}){
+                    if(!coverage[i])terrain[i]=Mix(terrain[i],grid,a);
+                }
+            }
+            terrain[y*Size+x]=Mix(terrain[y*Size+x],grid,58);
+        }
     }
     // Filter the finished contour colors into the terrain cache. NAV coverage,
     // marker edges and the map silhouette have their own independent inputs.
@@ -372,8 +483,7 @@ struct RasterAt {
             if(c==l&&c==r&&c==u&&c==d)continue;
             const unsigned ul=rgba[i-Size-1],ur=rgba[i-Size+1],dl=rgba[i+Size-1],dr=rgba[i+Size+1];
             auto channel=[&](unsigned mask){
-                // Retain half the contour's center color so the filter smooths
-                // steps without washing out the one-pixel contour.
+                // Retain the contour through the second, display-size sampling pass.
                 const unsigned weighted=8*(c&mask)+(l&mask)+(r&mask)+(u&mask)+(d&mask)
                     +(ul&mask)+(ur&mask)+(dl&mask)+(dr&mask);
                 return (weighted>>4)&mask;
@@ -381,57 +491,100 @@ struct RasterAt {
             terrain[i]=(c&0xff000000u)|channel(rb)|channel(green);
         }
     }
+    void Heading(const View& v){
+        const float dx=v.rotate?0:v.c,dy=v.rotate?-1:-v.s,k=v.markerScale;
+        auto local=[&](float across,float forward){
+            return Point{Center+k*(dx*forward-dy*across),Center+k*(dy*forward+dx*across)};
+        };
+        // Feather out the heading fan in marker space, independent of the map range.
+        const float unit=Scale*k;
+        const Point a=TexturePoint(local(-24.6f,41)),b=TexturePoint(local(24.6f,41));
+        const int x0=int(nav::Min(Size*.5f,nav::Min(a.x,b.x))),x1=int(nav::Max(Size*.5f,nav::Max(a.x,b.x)));
+        const int y0=int(nav::Min(Size*.5f,nav::Min(a.y,b.y))),y1=int(nav::Max(Size*.5f,nav::Max(a.y,b.y)));
+        for(int y=y0;y<=y1;++y)for(int x=x0;x<=x1;++x){
+            const float u=x+.5f-Size/2,w=y+.5f-Size/2;
+            const float along=u*dx+w*dy;
+            if(along<=0||along>=41*unit)continue;
+            const float edge=along*.6f-nav::Abs(w*dx-u*dy);
+            if(edge>0){
+                const float fade=1-along/(41*unit);
+                const float glint=nav::Max(0.f,1-nav::Abs(edge-1.f));
+                Blend(x,y,Color(255,235,157),unsigned((143+glint*110)*fade*nav::Min(edge,1.f)));
+            }
+        }
+        // Two folded wings with a recessed heel. The world position stays
+        // in the bright central facet, even with a route directly underneath.
+        const unsigned ink=Color(4,13,25);
+        const Point tip=local(0,16),left=local(-10,-10),right=local(10,-10),heel=local(0,-5);
+        Triangle(tip,left,heel,ink);Triangle(tip,right,heel,ink);
+        Line(tip,heel,ink,1);
+        const Point nose=local(0,13),base=local(0,-2);
+        Triangle(nose,local(-8,-7),base,Color(255,253,233));
+        Triangle(nose,local(8,-7),base,Color(255,183,46));
+        Triangle(nose,local(-2,-3),local(1,-2),Color(255,238,166));
+    }
+    void Cardinal(Point at,int bearing,float scale,const DiscPalette& palette){
+        const float k=nav::Max(scale,.78f);
+        const int badge=int(NorthBadge(scale));
+        if(!bearing){
+            Dot(at,palette.badge,badge+2);
+            Dot(at,Color(255,102,76),badge);
+            Dot(at,Color(199,54,40),badge-2);
+        }else Dot(at,palette.badge,badge);
+        const int weight=k>=1.5f?1:0;
+        auto pen=[&](float x,float y,float u,float w){
+            Line({at.x+x*k,at.y+y*k},{at.x+u*k,at.y+w*k},bearing?palette.major:Color(255,255,244),weight);
+        };
+        switch(bearing){
+        case 0: pen(-3,4,-3,-4);pen(-3,-4,3,4);pen(3,4,3,-4);break;
+        case 1: pen(-2.5f,-4,-2.5f,4);pen(-2.5f,-4,3,-4);pen(-2.5f,0,2,0);pen(-2.5f,4,3,4);break;
+        case 2: pen(3,-4,-3,-4);pen(-3,-4,-3,0);pen(-3,0,3,0);pen(3,0,3,4);pen(3,4,-3,4);break;
+        case 3: pen(-5,-4,-3,4);pen(-3,4,0,-1);pen(0,-1,3,4);pen(3,4,5,-4);break;
+        }
+    }
     void Compose(const nav::Mesh& mesh,const View& v,const Vec* teammates=nullptr,int count=0,const guidance::Navigator* navigator=nullptr){
         for(int i=0;i<Size*Size;++i)rgba[i]=terrain[i];
-        if(navigator)Navigation(mesh,v,*navigator);
-        for(int i=0;i<count;++i)Teammate(v,teammates[i]);
-        // Heading marker is always drawn, even when NAV is missing.
-        float kMarker=v.markerScale;int casing=Limit(int(2*kMarker+.5f),1,4);
-        float dx=v.rotate?0:v.c,dy=v.rotate?-1:-v.s;Point center{Pixels*.5f,Pixels*.5f};
-        Point tip{center.x+dx*12*kMarker,center.y+dy*12*kMarker},left{center.x-dx*7*kMarker-dy*7*kMarker,center.y-dy*7*kMarker+dx*7*kMarker},right{center.x-dx*7*kMarker+dy*7*kMarker,center.y-dy*7*kMarker-dx*7*kMarker};
-        Triangle(center,{center.x+dx*39*kMarker-dy*21*kMarker,center.y+dy*39*kMarker+dx*21*kMarker},{center.x+dx*39*kMarker+dy*21*kMarker,center.y+dy*39*kMarker-dx*21*kMarker},Color(244,242,220),18);
-        Line(tip,left,Color(8,17,22),casing);Line(left,right,Color(8,17,22),casing);Line(right,tip,Color(8,17,22),casing);
-        Triangle(tip,left,right,Color(244,242,220));Triangle(center,left,right,Color(203,207,192));
-        // One pass over the existing texture: disc coverage, rim and inner shading.
-        const auto& mask=Mask<Size>(v.shape);const DiscPalette palette=Palette(v.style);
-        auto mix=[&](unsigned dst,unsigned src,unsigned w){unsigned inv=255-w;
-            return Color(((dst&255)*inv+(src&255)*w)/255,(((dst>>8)&255)*inv+((src>>8)&255)*w)/255,(((dst>>16)&255)*inv+((src>>16)&255)*w)/255);};
-        for(int i=0;i<Size*Size;++i){if(!mask.alpha[i]){rgba[i]=0;continue;}
-            unsigned c=rgba[i],s=mask.shade[i];c=Color((c&255)*s/255,((c>>8)&255)*s/255,((c>>16)&255)*s/255);
-            if(mask.frame[i])c=mix(c,palette.casing,mask.frame[i]);
-            if(mask.accent[i])c=mix(c,palette.accent,mask.accent[i]);
-            rgba[i]=(c&0xffffffu)|(unsigned(mask.alpha[i])<<24);}
+        const float kMarker=v.markerScale;
+        const DiscPalette palette=Palette(v.style);
         Point north=NorthPoint(v);
         if(!v.shape){
-            // Twelve bearings; cardinals are longer and north carries its own badge.
-            float nx=(north.x-Center)/(TickOuter-NorthBadge(kMarker)-3),ny=(north.y-Center)/(TickOuter-NorthBadge(kMarker)-3);
-            for(int i=1;i<12;++i){float s,c;SinCos(i*30.f,s,c);float tx=nx*c-ny*s,ty=nx*s+ny*c;
-                float length=i%3?5.f:9.f;Line({Center+tx*(TickOuter-length),Center+ty*(TickOuter-length)},{Center+tx*TickOuter,Center+ty*TickOuter},i%3?palette.minor:palette.major);}
-            if(v.style)for(int side=-1;side<=1;side+=2){float s,c;SinCos(side*9.f,s,c);float tx=nx*c-ny*s,ty=nx*s+ny*c;
-                Line({Center+tx*(TickOuter-4),Center+ty*(TickOuter-4)},{Center+tx*TickOuter,Center+ty*TickOuter},palette.major);}
+            // A graduated bezel rotates with north while the letter stays upright.
+            const float r=TickOuter-NorthBadge(kMarker)-3;
+            const float nx=(north.x-Center)/r,ny=(north.y-Center)/r;
+            for(int i=1;i<36;++i){
+                float s,c;SinCos(i*10.f,s,c);
+                const float tx=nx*c-ny*s,ty=nx*s+ny*c;
+                const float length=i%3?3.f:i%9?6.f:9.f;
+                if(i%9==0&&v.markerScale<=1.15f){
+                    Cardinal({Center+tx*(TickOuter-8),Center+ty*(TickOuter-8)},i/9,kMarker,palette);
+                    continue;
+                }
+                Line({Center+tx*(TickOuter-length),Center+ty*(TickOuter-length)},
+                     {Center+tx*TickOuter,Center+ty*TickOuter},i%3?palette.minor:palette.major,i%9?0:1);
+            }
         }else{
-            // Square: corner brackets frame the map; the tactical style adds edge-centre ticks.
-            const float corner=TickOuter-9,arm=18;
-            for(int sx=-1;sx<=1;sx+=2)for(int sy=-1;sy<=1;sy+=2){Point c{Center+sx*corner,Center+sy*corner};
-                Line(c,{c.x-sx*arm,c.y},palette.major);Line(c,{c.x,c.y-sy*arm},palette.major);}
-            if(v.style)for(int side=-1;side<=1;side+=2){
-                Line({Center+side*TickOuter,Center-5},{Center+side*(TickOuter-6),Center-5},palette.minor);Line({Center+side*TickOuter,Center+5},{Center+side*(TickOuter-6),Center+5},palette.minor);
-                Line({Center-5,Center+side*TickOuter},{Center-5,Center+side*(TickOuter-6)},palette.minor);Line({Center+5,Center+side*TickOuter},{Center+5,Center+side*(TickOuter-6)},palette.minor);}
+            // Paired rails leave the rounded corners open for edge markers.
+            for(int side=-1;side<=1;side+=2)for(int i=-4;i<=4;++i){
+                const float t=Center+30*i,outer=Center+side*TickOuter;
+                const float inner=outer-side*(i?4:8);
+                const unsigned color=i?palette.minor:palette.major;
+                Line({outer,t},{inner,t},color,i?0:1);
+                Line({t,outer},{t,inner},color,i?0:1);
+            }
         }
-        int badge=int(NorthBadge(kMarker));Dot(north,palette.accent,badge+1);Dot(north,palette.badge,badge);
-        float n=kMarker*.8f;
-        Line({north.x-3*n,north.y+4*n},{north.x-3*n,north.y-4*n},palette.letter);Line({north.x-3*n,north.y-4*n},{north.x+3*n,north.y+4*n},palette.letter);Line({north.x+3*n,north.y+4*n},{north.x+3*n,north.y-4*n},palette.letter);
-        // Keep the silhouette authoritative for final texture opacity.
-        for(int i=0;i<Size*Size;++i){unsigned a=mask.alpha[i];rgba[i]=a?(rgba[i]&0xffffffu)|(a<<24):0;}
+        if(navigator)Navigation(mesh,v,*navigator);
+        for(int i=0;i<count;++i)Teammate(v,teammates[i]);
+        Cardinal(north,0,kMarker,palette);
+        Heading(v);
     }
     void Build(const nav::Mesh& mesh,const View& v,const Vec* teammates=nullptr,int count=0,const guidance::Navigator* navigator=nullptr){
         BuildTerrain(mesh,v);Compose(mesh,v,teammates,count,navigator);
     }
-    void RouteSegment(const View& v,Vec from,Vec to,unsigned color=Color(101,220,209),bool dashed=false,bool connected=false){
+    void RouteSegment(const View& v,bool casing,Vec from,Vec to,unsigned color=Color(76,246,206),bool dashed=false,bool connected=false){
         if(v.layering&&!connected&&!ClipHeight(from,to,v.LayerZ(),v.band))return;
         Point a=v.Project(from.x,from.y),b=v.Project(to.x,to.y);if(!Clip(a,b))return;
         int stroke=Limit(int(v.markerScale+.5f),1,2);
-        Stroke(a,b,Color(8,17,22),stroke+1);
+        if(casing){Stroke(a,b,Color(6,22,29),stroke+1);return;}
         if(!dashed){Stroke(a,b,color,stroke);return;}
         const float dx=b.x-a.x,dy=b.y-a.y;
         const int steps=int(nav::Max(nav::Abs(dx),nav::Abs(dy)))+1;
@@ -446,8 +599,17 @@ struct RasterAt {
     }
     void Navigation(const nav::Mesh& mesh,const View& v,const guidance::Navigator& n){
         if(n.selected<0||unsigned(n.selected)>=n.goalCount)return;
+        // Complete the outline before coloring any segment. At short NAV portals
+        // a per-segment outline otherwise cuts holes through the previous fill.
+        if(n.state==guidance::State::Route){
+            Route(mesh,v,n,true);
+            Route(mesh,v,n,false);
+        }
+        DrawGoal(v,n);
+    }
+    void Route(const nav::Mesh& mesh,const View& v,const guidance::Navigator& n,bool casing){
         Vec entry=v.player;
-        for(unsigned i=1;n.state==guidance::State::Route&&i<n.routeCount;++i){
+        for(unsigned i=1;i<n.routeCount;++i){
             unsigned from=n.route[i-1],to=n.route[i];if(from>=mesh.count||to>=mesh.count)break;
             const auto& a=mesh.areas[from];const auto& b=mesh.areas[to];
             entry={Limit(entry.x,a.x1,a.x2),Limit(entry.y,a.y1,a.y2),0};entry.z=nav::Height(a,entry.x,entry.y);
@@ -455,34 +617,65 @@ struct RasterAt {
             const auto& link=n.links[edgeIndex];
             if(link.ladder<mesh.ladderCount){
                 const auto& l=mesh.ladders[link.ladder];Vec bottom=link.down?l.top:l.bottom,top=link.down?l.bottom:l.top;
-                RouteSegment(v,entry,bottom);RouteSegment(v,bottom,top,Color(130,201,255));
-                LadderMarker(v,bottom);LadderMarker(v,top);entry=top;
+                RouteSegment(v,casing,entry,bottom);RouteSegment(v,casing,bottom,top,Color(130,201,255));
+                if(!casing){LadderMarker(v,bottom);LadderMarker(v,top);}entry=top;
             }else{
                 Vec exit=guidance::Portal(a,b,link.direction);
                 const bool connected=WalkConnected(from)&&WalkConnected(to)&&WalkSeam(a,b);
-                RouteSegment(v,entry,exit,Color(101,220,209),false,connected);
+                RouteSegment(v,casing,entry,exit,Color(76,246,206),false,connected);
                 entry={Limit(exit.x,b.x1,b.x2),Limit(exit.y,b.y1,b.y2),0};entry.z=nav::Height(b,entry.x,entry.y);
-                if(link.unusual){Vec d=entry-exit;if(d.Dot(d)<1)entry=guidance::Center(b);RouteSegment(v,exit,entry,Color(242,188,112),true); }
-                else RouteSegment(v,exit,entry,Color(101,220,209),false,connected);
+                if(link.unusual){Vec d=entry-exit;if(d.Dot(d)<1)entry=guidance::Center(b);RouteSegment(v,casing,exit,entry,Color(242,188,112),true); }
+                else RouteSegment(v,casing,exit,entry,Color(76,246,206),false,connected);
             }
-            if(i+1==n.routeCount)RouteSegment(v,entry,n.Target(),Color(101,220,209),false,WalkConnected(to));
+            if(i+1==n.routeCount)RouteSegment(v,casing,entry,n.Target(),Color(76,246,206),false,WalkConnected(to));
         }
+    }
+    void DrawGoal(const View& v,const guidance::Navigator& n){
         bool edge=false;Point at=TargetPoint(v,n,&edge);
         float dx=at.x-Center,dy=at.y-Center;
         float k=v.markerScale;auto point=[&](float x,float y){return Point{at.x+x*k,at.y+y*k};};
-        unsigned color=(n.state==guidance::State::Route||n.state==guidance::State::AtGoal)?Color(101,220,209):n.state==guidance::State::Searching?Color(172,189,197):Color(242,188,112);
-        Dot(at,Color(8,17,22),Limit(int(9*k),6,18));
-        Line(point(-6,-1),point(0,-7),color,1);Line(point(0,-7),point(6,-1),color,1);
-        Line(point(-4,0),point(-4,6),color);Line(point(-4,6),point(4,6),color);Line(point(4,6),point(4,0),color);
-        if(edge){float scale=Root(dx*dx+dy*dy);dx/=scale;dy/=scale;Point tip=point(dx*13,dy*13);
-            Line(tip,{tip.x+(-dx*4-dy*3)*k,tip.y+(-dy*4+dx*3)*k},color);Line(tip,{tip.x+(-dx*4+dy*3)*k,tip.y+(-dy*4-dx*3)*k},color);}
+        unsigned color=(n.state==guidance::State::Route||n.state==guidance::State::AtGoal)?Color(76,246,206):n.state==guidance::State::Searching?Color(172,189,197):Color(242,188,112);
+        const unsigned ink=Color(6,19,28);
+        const int radius=Limit(int(10*k+.5f),7,20);
+        Dot(at,ink,radius+2);
+        if(edge){
+            const float length=Root(dx*dx+dy*dy);dx/=length;dy/=length;
+            auto pointer=[&](float tip,float half,unsigned tint){
+                Triangle(point(dx*tip,dy*tip),point(dx*7-dy*half,dy*7+dx*half),
+                         point(dx*7+dy*half,dy*7-dx*half),tint);
+            };
+            pointer(18,9,ink);pointer(16,7,color);
+        }
+        Dot(at,color,radius);
+        Triangle(point(-7,0),point(0,-7),point(7,0),ink);
+        const int wall=Limit(int(2*k+.5f),1,4);
+        Line(point(-2,0),point(-2,3),ink,wall);
+        Line(point(2,0),point(2,3),ink,wall);
+        Line(point(0,0),point(0,2),ink,wall);
+        Line(point(0,2),point(0,6),color,Limit(int(1.5f*k),1,3));
     }
-    void Teammate(const View& v,Vec p){bool edge=false;Point at=TeamPoint(v,p,&edge);float k=v.markerScale;
-        if(edge){float dx=at.x-Center,dy=at.y-Center,len=Root(dx*dx+dy*dy);dx/=len;dy/=len;
-            Point tip{at.x+dx*5*k,at.y+dy*5*k},left{at.x+(-dx*4-dy*4)*k,at.y+(-dy*4+dx*4)*k},right{at.x+(-dx*4+dy*4)*k,at.y+(-dy*4-dx*4)*k};
-            Line(tip,left,Color(8,17,22),2);Line(tip,right,Color(8,17,22),2);Triangle(tip,left,right,Color(137,183,255));return;}
-        Dot(at,Color(8,17,22),Limit(int(5*k+.5f),3,10));Dot(at,Color(137,183,255),Limit(int(3*k+.5f),2,6));
-        float dz=p.z-v.player.z;if(nav::Abs(dz)>100){float dir=dz>0?-1.f:1.f;Point a{at.x-3*k,at.y+dir*9*k},b{at.x,at.y+dir*12*k},c{at.x+3*k,at.y+dir*9*k};Line(a,b,Color(137,183,255));Line(b,c,Color(137,183,255));}
+    void Teammate(const View& v,Vec p){
+        bool edge=false;const Point at=TeamPoint(v,p,&edge);const float k=v.markerScale;
+        const unsigned ink=Color(5,16,35),blue=Color(66,157,255),ice=Color(197,235,255);
+        if(edge){
+            float dx=at.x-Center,dy=at.y-Center,len=Root(dx*dx+dy*dy);dx/=len;dy/=len;
+            auto arrow=[&](float tip,float half,unsigned color){
+                Triangle({at.x+dx*tip*k,at.y+dy*tip*k},
+                         {at.x+(-dx-dy)*half*k,at.y+(-dy+dx)*half*k},
+                         {at.x+(-dx+dy)*half*k,at.y+(-dy-dx)*half*k},color);
+            };
+            arrow(11,8,ink);arrow(7,5,blue);arrow(4,2,ice);
+            return;
+        }
+        const int r=Limit(int(5*k+.5f),3,10);
+        Dot(at,ink,r+2);Dot(at,ice,r);Dot(at,blue,r-1);
+        float dz=p.z-v.player.z;
+        if(nav::Abs(dz)>100){
+            const float dir=dz>0?-1.f:1.f;
+            const Point a{at.x-4*k,at.y+dir*9*k},b{at.x,at.y+dir*12*k},c{at.x+4*k,at.y+dir*9*k};
+            Line(a,b,ink,2);Line(b,c,ink,2);
+            Line(a,b,ice,1);Line(b,c,ice,1);
+        }
     }
 };
 using Raster=RasterAt<Pixels>;
