@@ -142,7 +142,7 @@ const wchar_t* TeamHudCharName(int) { return L"Nick"; }
 const wchar_t* TeamHudWepLabel(int) { return L"Equipment"; }
 bool TeamHudTryDrawWepIconLetterbox(int,int,int,int,int,const char*) { return false; }
 int TeamHudReadHandleIdx(void*,int) { return active; }
-int TeamHudGunMaxClipKind(int k) { return k==TW_M16 || k==TW_Pistol ? 50 : 0; }
+int WepClipCapResolve(int id, int kind) { return id==5 && kind==TW_M16 ? 80 : id==6 && kind==TW_Pistol ? 25 : 0; }
 void TeamHudReadGunAmmo(void*,int id,int,int* clip,int* reserve) {
     ++magazineReads;
     assert(id==active && (id==5 || id==6));

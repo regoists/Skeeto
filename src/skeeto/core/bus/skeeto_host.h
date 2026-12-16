@@ -168,8 +168,6 @@ void PlayHitSound(const char* relativePath);
 void StatusHudNameId(wchar_t* out, int outN, const wchar_t* name, int uid, bool showUid = true);
 void SurfEnsureSpeedTimerFonts();
 void* VGet(void* inst, int idx);
-int WepClipCapResolve(int wepIdx, int clip);
-bool WeaponEntHasDualPistols(int index);
 extern wchar_t g_clientBotNames[kBotNameCount][kBotNameMaxUnits + 1];
 extern std::atomic<int> g_dbgLifeState;
 extern std::atomic<int> g_dbgLocalTeam;

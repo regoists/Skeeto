@@ -149,16 +149,21 @@ assert initializer_count(setup_items) == 5
 assert_shared_menu_lookup('skeeto_ui_main_menu', 'kMainUiSetupItems[i]', 'kMainUiSetupItems[digit - 1]')
 assert "MainUiSetupItemCount() <= kMenuItemsPerPage" in source("skeeto_ui_main_menu.h")
 
-assert initializer_count(combat_items) == 13
+assert initializer_count(combat_items) == 15
 assert "CombatVisualMenuAction::OpenInteractScan" in combat_items
 assert "CombatVisualMenuAction::OpenInteractScan, kMenuPageInteractScan" in combat_items
 assert "CombatVisualMenuAction::OpenGunFeel, kMenuPageGunFeel" in combat_items
 assert "CombatVisualMenuAction::OpenFreeCam, kMenuPageFreeCam" in combat_items
+assert "CombatVisualMenuAction::ToggleSteady, -1" in combat_items
+assert "CombatVisualMenuAction::OpenLighting, kMenuPageSceneLighting" in combat_items
+combat_key = source("skeeto_combat_visual_menu.cpp")
+open_cases = combat_key.split("case CombatVisualMenuAction::OpenCampaignOutline:",1)[1].split("g_menuPage = item->targetPage;",1)[0]
+assert "ToggleSteady" not in open_cases and "OpenLighting" in open_cases and "OpenFreeCam" in open_cases
 assert "OpenFreeCam" not in script_items
 assert "CombatVisualMenuItemAt(g_menuSub, digit)" in source("skeeto_combat_visual_menu.cpp")
 assert_shared_menu_lookup('skeeto_combat_visual_menu', 'CombatVisualMenuItemAt(g_menuSub, digit)', 'CombatVisualMenuItemAt(g_menuSub, digit)')
 assert "&kCombatVisualMenuItems[index]" in source("skeeto_combat_visual_menu.h")
-assert "static_assert(CombatVisualMenuItemCount() == 13" in source("skeeto_combat_visual_menu.h")
+assert "static_assert(CombatVisualMenuItemCount() == 15" in source("skeeto_combat_visual_menu.h")
 
 assert initializer_count(nav_items) == 4
 assert_shared_menu_lookup('skeeto_navigation_menu', 'kNavCategoryItems[i]', 'kNavCategoryItems[digit - 1].targetPage')
@@ -631,7 +636,7 @@ assert "for (const auto& item : kMainUiActions) if (item.action == action) retur
 assert "static_assert(MainUiActionCatalogUnique()" in EDITOR
 
 print(
-    "menu registry wiring passed: root=24, main-menu setup=5, combat=13, "
+    "menu registry wiring passed: root=24, main-menu setup=5, combat=15, "
     f"navigation=4, world HUD={initializer_count(world_items)}, sound volume=17, serialized actions={len(action_ids)}"
 )
 

@@ -163,7 +163,7 @@ void ItemHudPaint() {
 		if (items[i]) {
 			const int ix = x + pad + (cell - icon) / 2;
 			const int iy = cy + (cell - icon) / 2;
-			TeamHudDrawIconEx(ix, iy, icon, icon, items[i], nullptr, -1, false);
+			TeamHudDrawIconEx(ix, iy, icon, icon, items[i], nullptr, false, false);
 		} else {
 			const int mid = cy + cell / 2;
 			SurfColor(150, 160, 170, 80);

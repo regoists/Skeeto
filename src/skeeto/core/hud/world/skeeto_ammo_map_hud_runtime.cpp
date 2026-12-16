@@ -1,3 +1,4 @@
+#include "hud/ammo/skeeto_weapon_capacity.h"
 #include "hud/world/skeeto_ammo_map_hud_runtime.h"
 
 #include "hud/satellite/skeeto_hud.h"
@@ -29,18 +30,6 @@ void AmmoHudNudgeScreen(int dx, int dy) {
 void UpgradeAmmoHudNudgeScreen(int dx, int dy) {
 	HudNudgeAbs(&g_upgradeAmmoHudAbs, &g_upgradeAmmoHudOffX, &g_upgradeAmmoHudOffY,
 		g_upgradeAmmoHudAlign, dx, dy);
-}
-
-static COLORREF AmmoHudClipColor(int clip, int maxClip, COLORREF healthy = RGB(72, 210, 88)) {
-	if (clip < 0) return healthy;
-	if (maxClip <= 0) maxClip = clip > 0 ? clip : 1;
-	int yellowTh = (maxClip * 20 + 99) / 100;
-	int redTh = (maxClip * 10 + 99) / 100;
-	if (yellowTh < 1) yellowTh = 1;
-	if (redTh < 1) redTh = 1;
-	if (clip <= redTh) return RGB(255, 72, 72);
-	if (clip <= yellowTh) return RGB(255, 196, 72);
-	return healthy;
 }
 
 void ClampAmmoSegHud() {
@@ -148,10 +137,10 @@ void AmmoHudPaintHud() {
 	if (drawSec)
 		swprintf_s(secBuf, 16, drawPri ? L"  %d" : L"%d", secClip);
 
-	const int maxClip = drawPri ? WepClipCapResolve(priWepIdx, clip) : 0;
+	const int maxClip = drawPri ? WepClipCapResolve(priWepIdx) : 0;
 	COLORREF clipCol = AmmoHudClipColor(drawPri ? clip : -1, maxClip);
 	COLORREF ammoCol = (ammo == 0) ? RGB(255, 150, 96) : RGB(168, 186, 198);
-	const int secMaxClip = drawSec ? (secWepIdx > 0 ? WepClipCapResolve(secWepIdx, secClip) : 15) : 0;
+	const int secMaxClip = drawSec ? (secWepIdx > 0 ? WepClipCapResolve(secWepIdx) : 15) : 0;
 	const COLORREF secCol = AmmoHudClipColor(secClip, secMaxClip, RGB(140, 190, 220));
 
 	const int clipW = (drawPri && clipBuf[0]) ? SurfTextWFont(mainFont, clipBuf) : 0;
@@ -349,7 +338,7 @@ static bool AmmoGfxSampleClip(int* outClip, int* outMax) {
 	int clip = -1;
 	TeamHudReadGunAmmo(me, wepIdx, kind, &clip, nullptr);
 	*outClip = clip;
-	*outMax = WepClipCapResolve(wepIdx, clip);
+	*outMax = WepClipCapResolve(wepIdx, kind);
 	if (*outMax < 1) *outMax = 1;
 	return clip >= 0;
 }

@@ -196,6 +196,7 @@ static void MenuAdjustCurrentPage(int dir) {
 	if (ClientUxScanMenuAdjust(dir)) return;
 	if (AudioClientMenuAdjust(dir)) return;
 	if (g_menuPage == kMenuPageParryFlash) return;
+	if (g_menuPage == kMenuPageSceneLighting) { SceneLightKey(MenuChoiceDigit(), dir); return; }
 	if (FreeCamMenuAdjust(dir)) return;
 	if (LocalListenHubMenuAdjust(dir)) return;
 }
@@ -585,6 +586,7 @@ static void MenuProcessKeyImpl(int digit) {
 	if (VisualClientMenuKey(digit)) return;
 	if (StockHudMenuKey(digit)) return;
 	if (ClientUxScanMenuKey(digit)) return;
+	if (SceneLightKey(digit)) return;
 	if (FreeCamMenuKey(digit)) return;
 	if (WorldHudPagesMenuKey(digit)) return;
 	if (RouteProgressHudMenuKey(digit)) return;

@@ -53,7 +53,7 @@ int main() {
 
     TeamHudSetIconAlpha(96);
     TeamHudSetIconMirror(true);
-    TeamHudDrawIconEx(10, 20, 80, 40, TW_M16, nullptr, -1, false);
+    TeamHudDrawIconEx(10, 20, 80, 40, TW_M16, nullptr, false, false);
     assert(draws == 2 && alpha == 96 && last.y0 == 20 && last.y1 == 60);
     assert(last.s0 == 0.5f && last.s1 == 0.0f); // mirrored, cropped fill path
     TeamHudSetIconAlpha(255);

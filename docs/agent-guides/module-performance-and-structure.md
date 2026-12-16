@@ -162,7 +162,8 @@ This table is the single maintained place for **responsibilities and search-entr
 | proxy / bus migration mechanics | `docs/agent-guides/proxy-decomposition.md` (move-out principles, bans, and deferred items; file responsibility still follows this table) | satellite TUs via narrow bridge + `*_externs.h` |
 | Damage numbers and damage event drain | `core/clientux/combat/skeeto_client_dmg_num.cpp` and `core/clientux/combat/skeeto_damage_events_queue.cpp`; the bus wires the drain and Paint. | `ClientUxPaintDmgNums` / `DrainDamageEventQueue` |
 | Jockey skeet | `core/clientux/combat/skeeto_hit_feedback.cpp` resolves airborne classification; `core/hud/world/skeeto_world_notice.cpp` owns Jockey height samples. | `VictimWasAirborne` / `kJockeyMinHeight` |
-| Weapon magazine capacity | `core/hud/team/skeeto_team_hud.cpp` | `WeaponClipCapacity` / `WepClipCapResolve` |
+| Camera shake and scene lighting | `core/view/skeeto_scene_view.cpp` validates the player view calls at startup, owns the visual-only shake slot and restores numeric overrides on live Paint. Lightmap edits use the native deferred rebuild callback. | `SceneViewResolve` / `SceneViewPump` |
+| Weapon magazine capacity | `core/hud/ammo/skeeto_weapon_capacity.cpp` owns host script values and remote per-handle observations. Recv forwards decoded deltas to a bounded inbox. Paint validates ownership and reloads. Only displays use unconfirmed peaks. | `WeaponCapacityPump` / `WeaponClipCapacity` / `WepClipCapResolve` |
 
 ## Code layering
 

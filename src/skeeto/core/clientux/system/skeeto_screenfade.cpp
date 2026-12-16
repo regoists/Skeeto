@@ -1,3 +1,4 @@
+#include "hud/ammo/skeeto_weapon_capacity.h"
 #include "clientux/system/skeeto_screenfade.h"
 #include "clientux/system/skeeto_netvars.h"
 #include "clientux/system/skeeto_screenfade_externs.h"
@@ -448,7 +449,7 @@ void ClientUxPlayLowAmmoClick() {
 
 static bool ClientUxLowAmmoShouldClick(int wepIdx, int clipAfterShot) {
 	if (wepIdx <= 0 || clipAfterShot <= 0) return false;
-	const int maxClip = WepClipCapResolve(wepIdx, clipAfterShot);
+	const int maxClip = WepClipCapResolve(wepIdx);
 	if (maxClip <= 0) return false;
 	int lowCap = (maxClip * 20 + 99) / 100;
 	if (lowCap < 3) lowCap = 3;

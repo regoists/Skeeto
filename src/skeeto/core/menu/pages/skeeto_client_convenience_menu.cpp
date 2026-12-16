@@ -136,6 +136,7 @@ bool ForceCvarMenuKey(int digit) {
 		break;
 	case ForceCvarMenuAction::ToggleFullbright:
 		g_optClientFullbright = !g_optClientFullbright;
+		if (g_optClientFullbright) g_sceneView.enabled = false;
 		ClientUxApplyForceCvars(true);
 		break;
 	default:

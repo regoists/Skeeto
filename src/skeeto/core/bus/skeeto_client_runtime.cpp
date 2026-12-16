@@ -1,3 +1,5 @@
+#include "hud/ammo/skeeto_weapon_capacity.h"
+#include "view/skeeto_scene_view.h"
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "hud/signal/skeeto_signal_hud.h"
 #include "bus/skeeto_client_runtime.h"
@@ -485,7 +487,6 @@ static void ClientUxBackItemsPump();
 void ConEcho(const char* s);
 static void RegisterSkeetoCvarCommands();
 
-void WeaponCapacityResolve();
 std::atomic<unsigned> g_campaignMapEpoch{1};
 std::atomic_bool g_campaignRoundReset{false};
 static void ClientUxApplyMapStableCvars();
@@ -3158,6 +3159,10 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		loadingWorld);
 	// Retire the old generation before any module samples the new world.
 	PumpGameThreadMapEnterReset();
+	WeaponCapacityPump(playableWorld && !loadingWorld && g_ready.load(std::memory_order_acquire) && SkeetoFeaturesOn()
+		&& ((!HudCustomHidden() && (g_optTeamHud || g_optSignalHud || g_optAmmoHud || g_optAmmoHudSecClip || g_ammoGfxStyle != 0))
+			|| g_overlayHudSettings.ammo.enabled || g_optClientLowAmmoSound
+			|| g_optShotgunReloadPump || g_optShotgunReloadAuto));
 	SiHealthHitArmTick(playableWorld && !loadingWorld);
 	PumpBoundaryOverlayClear();
 	CampaignOutlinePump(); // Native state owner: also release on UI-only/loading Paint.
@@ -3216,6 +3221,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	IdleViewRestorePump();
 	IdlePersonRestorePump();
 	TpsAimPaintPump(); // Shared CreateMove with FreeCam; cold path skips EngDrawingLoading.
+	SceneViewPump(playableWorld && !loadingWorld && g_ready.load(std::memory_order_acquire) && SkeetoFeaturesOn());
 	FreeCamPaintPump(); // Wanted() owns enable; off path is teardown-only (no scene probes).
 	FpbPaintPump(); // Wanted() owns enable; off path is teardown-only.
 	// Idle weapon-slot restore: no HUD, no scan. Must run before the in-game
@@ -6430,7 +6436,7 @@ BOOL APIENTRY ClientRuntimeDllMain(HMODULE hModule, DWORD reason, LPVOID lpReser
 	} else if (reason == DLL_PROCESS_DETACH) {
 		if (!SktBootstrapOwnsRuntime()) return TRUE;
 		if (!lpReserved) {
-			LaserRoundRestoreProxy(); ThrowNoticeRestoreProxy(); CrashGuardRestoreIndexEntry();
+			WeaponCapacityStop(); LaserRoundRestoreProxy(); ThrowNoticeRestoreProxy(); CrashGuardRestoreIndexEntry();
 		}
 		// Stop worker before CRT/engine teardown. Do not Wait here (DllMain deadlock risk).
 		g_run = false;

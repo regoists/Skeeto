@@ -131,7 +131,7 @@ static bool TeamHudMeleeSprite(const char* stem, TeamHudSprite* out) {
 	return false;
 }
 
-static bool TeamHudSpriteFor(int kind, const char* meleeStem, int pistolClipHint, TeamHudSprite* out) {
+static bool TeamHudSpriteFor(int kind, const char* meleeStem, bool dualPistols, TeamHudSprite* out) {
 	if (!out) return false;
 	if (kind == TW_Melee) {
 		// No stem → no sheet tile. Callers must use icon_melee / icon_<stem> mats.
@@ -140,7 +140,7 @@ static bool TeamHudSpriteFor(int kind, const char* meleeStem, int pistolClipHint
 	}
 	switch (kind) {
 	case TW_Pistol:
-		if (pistolClipHint >= 16)
+		if (dualPistols)
 			*out = { "vgui/hud/iconsheet", 192, 320, 64, 64 };
 		else
 			*out = { "vgui/hud/iconsheet", 256, 320, 64, 64 };
@@ -301,7 +301,7 @@ static float TeamHudSafeUvWidth(int kind, int tw, int th) {
 // used to crop to a barrel sliver or skip the mat entirely.
 bool TeamHudTryDrawWepIconLetterbox(int x, int y, int w, int h, int kind, const char* meleeStem) {
 	TeamHudSprite sp{};
-	const bool haveSp = TeamHudSpriteFor(kind, meleeStem, -1, &sp);
+	const bool haveSp = TeamHudSpriteFor(kind, meleeStem, false, &sp);
 
 	const char* mats[8]{};
 	char meleeMat[80]{};
@@ -355,9 +355,9 @@ static void TeamHudDrawIconFallback(int x, int y, int w, int h, int kind) {
 	SurfTextAt(g_teamFontSm, x + 2, y + (h > 16 ? 4 : 1), RGB(230, 230, 220), lab);
 }
 
-void TeamHudDrawIconEx(int x, int y, int w, int h, int kind, const char* meleeStem, int pistolClipHint, bool vanillaOnly) {
+void TeamHudDrawIconEx(int x, int y, int w, int h, int kind, const char* meleeStem, bool dualPistols, bool vanillaOnly) {
 	TeamHudSprite sp{};
-	const bool haveSp = TeamHudSpriteFor(kind, meleeStem, pistolClipHint, &sp);
+	const bool haveSp = TeamHudSpriteFor(kind, meleeStem, dualPistols, &sp);
 
 	if (vanillaOnly) {
 		if (haveSp && TeamHudBlitSpriteVanilla(x, y, w, h, sp))
@@ -408,5 +408,5 @@ void TeamHudDrawIconEx(int x, int y, int w, int h, int kind, const char* meleeSt
 }
 
 void TeamHudDrawIcon(int x, int y, int w, int h, int kind, const char* meleeStem) {
-	TeamHudDrawIconEx(x, y, w, h, kind, meleeStem, -1, false);
+	TeamHudDrawIconEx(x, y, w, h, kind, meleeStem, false, false);
 }

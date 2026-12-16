@@ -1,3 +1,4 @@
+#include "hud/ammo/skeeto_weapon_capacity.h"
 #include "hud/signal/skeeto_signal_hud.h"
 #include "hud/signal/skeeto_signal_art.h"
 #include "hud/satellite/skeeto_elim_hud.h"
@@ -317,7 +318,7 @@ void loadout() {
 	}
 
 	int clip = -1, reserve = -1;
-	const int capacity = TeamHudGunMaxClipKind(kind);
+	const int capacity = kind != TW_None ? WepClipCapResolve(active, kind) : 0;
 	if (capacity > 0) {
 		TeamHudReadGunAmmo(me.sampledPawn,active,kind,&clip,slot == 0 ? &reserve : nullptr);
 		if (slot == 0 && reserve < 0) reserve = gear.ammo;

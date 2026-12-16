@@ -90,6 +90,7 @@ TABLES = {
     "kAlarmCarGlowMenuItems": "kMenuPageAlarmCarGlow",
     "kClientPerfMenuItems": "kMenuPageClientPerf",
     "kFreeCamMenuItems": "kMenuPageFreeCam",
+    "kSceneLightItems": "kMenuPageSceneLighting",
     "kFpbMenuItems": "kMenuPageFpb",
     "kFpbDynamicMenuItems": "kMenuPageFpbDynamic",
     "kFpbPosMenuItems": "kMenuPageFpbPos",

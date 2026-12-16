@@ -11,6 +11,6 @@ bool TeamHudIsPills(int kind);
 bool TeamHudTryDrawWepIconLetterbox(int x, int y, int w, int h, int kind, const char* meleeStem);
 void TeamHudDrawWepIconLetterbox(int x, int y, int w, int h, int kind, const char* meleeStem);
 void TeamHudDrawIcon(int x, int y, int w, int h, int kind, const char* meleeStem);
-void TeamHudDrawIconEx(int x, int y, int w, int h, int kind, const char* meleeStem, int pistolClipHint, bool vanillaOnly);
+void TeamHudDrawIconEx(int x, int y, int w, int h, int kind, const char* meleeStem, bool dualPistols, bool vanillaOnly);
 void TeamHudSetIconAlpha(int a); // 0..255 until reset to 255
 void TeamHudSetIconMirror(bool on); // horizontal flip until reset to false

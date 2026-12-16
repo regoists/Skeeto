@@ -30,6 +30,11 @@ extern bool g_optClientForceMeleeSwing;
 extern bool g_optClientForceFlashlight;
 extern bool g_optClientDisableWeather;
 extern bool g_optClientFullbright;
+struct SceneViewSettings {
+	bool steady = false, enabled = false, automatic = true, low = false;
+	int floor = 4, exposure = 125, target = 55, rate = 100, bloom = 75;
+};
+extern SceneViewSettings g_sceneView;
 extern bool g_optClientNoGroundCorpses;
 extern bool g_optClientNoModelDecals;
 extern bool g_optClientDisableColorCorrection;

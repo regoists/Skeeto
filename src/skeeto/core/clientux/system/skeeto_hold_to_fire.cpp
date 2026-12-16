@@ -1,3 +1,4 @@
+#include "hud/ammo/skeeto_weapon_capacity.h"
 #include "clientux/system/skeeto_hold_to_fire.h"
 #include "menu/pages/skeeto_hold_to_fire_menu.h"
 #include "platform/skeeto_source_keys.h"

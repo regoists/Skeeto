@@ -79,6 +79,9 @@ CHECKS.update({
     "elim-checkpoint": ("test_elim_checkpoint.py",),
     "damage-routing": ("test_damage_event_routing.py",),
     "settings-save-schedule": ("test_settings_save_schedule.py",),
+    "scene-view": ("test_scene_view.py",),
+    "weapon-capacity": ("test_weapon_capacity.py",),
+    "signal-hud": ("test_signal_hud.py",),
     "team-hud-icons": ("test_team_hud_icons.py",),
     "director-hud-portrait": ("test_director_hud_portrait.py",),
     "tank-rock-path": ("test_tank_rock_path.py",),
@@ -98,13 +101,13 @@ CHECKS.update({
 PROFILES = {
     "feedback": ("catalog", "menu", "feedback-dispatch", "feedback-sources",
                  "cf-feedback", "throw-voice", "crosshair", "damage-routing"),
-    "hud": ("menu", "custom-hud-menu", "hud-settings", "tab-avatar", "world-lifecycle", "team-hud-icons", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players", "world-notice-style", "mate-alert-card", "instrument-hud-skin", "interaction-hud-skin", "killstreak-hud-skin", "shove-hud-skin", "status-hud-layout"),
+    "hud": ("menu", "custom-hud-menu", "hud-settings", "tab-avatar", "world-lifecycle", "team-hud-icons", "scene-view", "weapon-capacity", "signal-hud", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players", "world-notice-style", "mate-alert-card", "instrument-hud-skin", "interaction-hud-skin", "killstreak-hud-skin", "shove-hud-skin", "status-hud-layout"),
     "windows-ci": CURRENT_CHECKS + (
         "dependencies", "dependency-paths", "fast-load-menu", "local-transition-wait", "listen-slots", "local-melee-timing", "listen-smoker-gate", "tps-aim",
         "mainui-battle-events", "sound-volume-menu", "feedback-dispatch", "feedback-sources", "cf-feedback",
         "throw-voice", "tab-avatar", "custom-hud-menu", "world-lifecycle", "test-mutations",
         "feature-owner-settings", "elim-checkpoint", "damage-routing",
-        "settings-save-schedule", "team-hud-icons", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players", "world-notice-style", "mate-alert-card", "instrument-hud-skin", "interaction-hud-skin", "killstreak-hud-skin", "shove-hud-skin", "status-hud-layout",
+        "settings-save-schedule", "team-hud-icons", "scene-view", "weapon-capacity", "signal-hud", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players", "world-notice-style", "mate-alert-card", "instrument-hud-skin", "interaction-hud-skin", "killstreak-hud-skin", "shove-hud-skin", "status-hud-layout",
     ),
 }
 

@@ -4,6 +4,21 @@
 欢迎提交 Issue 和 PR，和社区一起维护与开发 Skeeto。
 Issues and pull requests are welcome. Join the community in maintaining and developing Skeeto.
 
+## 未发布 / Unreleased
+	Skeeto核心：
+新增：
+- 「战斗增强与视听优化」第二页新增「关闭屏幕抖动」，抑制开火、受击、爆炸和地图震动，关闭走路时的视角起伏。仅影响画面。
+- 同页新增「地图亮度与光照」，可调暗部补光、自动或固定曝光、明暗适应速度和泛光强度。低质量模式缩小测光区域并关闭泛光。曝光需要地图支持 HDR。两项新功能默认关闭。
+修改：
+- SIGNAL、队友血条、弹药 HUD、低弹量提示音和霰弹枪自动换弹统一判断弹匣容量。联机时根据服务器同步的弹量和换弹过程估算容量，自动换弹不采用未经确认的弹量峰值。
+
+	Skeeto Core:
+Added:
+- Disable screen shake on page 2 of Combat, audio and visuals reduces firing, damage, explosion and map shake and disables walking bob. Only the camera changes.
+- Map brightness and lighting on the same page controls shadow lift, automatic or fixed exposure, adaptation speed and bloom. Low quality narrows the metering area and disables bloom. Exposure requires an HDR map. Both new features default to off.
+Changed:
+- SIGNAL, teammate cards, ammo HUDs, low-ammo sounds and shotgun auto-reload share magazine capacity estimates. Online estimates use server ammo and reload updates. Auto-reload ignores unconfirmed peaks.
+
 ## 2.3.0（2026-12-16）
 	Skeeto核心：
 新增：

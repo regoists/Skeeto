@@ -22,6 +22,7 @@ bool g_optClientForceMeleeSwing = false;
 bool g_optClientForceFlashlight = false;
 bool g_optClientDisableWeather = false;
 bool g_optClientFullbright = false;
+SceneViewSettings g_sceneView;
 bool g_optClientNoGroundCorpses = false;
 bool g_optClientNoModelDecals = false;
 bool g_optClientDisableColorCorrection = false;
@@ -96,6 +97,7 @@ bool ClientDmgNumCycleSize(int dir) {
 static bool g_clientVisualDirectorHudLoaded = false;
 
 void ClientVisualSettingsResetDefaults() {
+	g_sceneView = {};
 	g_optClientBotNames = false;
 	memset(g_clientBotNames, 0, sizeof(g_clientBotNames));
 	memset(g_clientBotNamesUtf8, 0, sizeof(g_clientBotNamesUtf8));
@@ -134,6 +136,15 @@ void ClientVisualSettingsLoadBegin() {
 
 static void ClientVisualSettingsSave(FILE* f) {
 	if (!f) return;
+	fprintf(f, "scene_steady=%d\n", g_sceneView.steady);
+	fprintf(f, "scene_enabled=%d\n", g_sceneView.enabled);
+	fprintf(f, "scene_automatic=%d\n", g_sceneView.automatic);
+	fprintf(f, "scene_low=%d\n", g_sceneView.low);
+	fprintf(f, "scene_floor=%d\n", g_sceneView.floor);
+	fprintf(f, "scene_exposure=%d\n", g_sceneView.exposure);
+	fprintf(f, "scene_target=%d\n", g_sceneView.target);
+	fprintf(f, "scene_rate=%d\n", g_sceneView.rate);
+	fprintf(f, "scene_bloom=%d\n", g_sceneView.bloom);
 	ClientVisualSettingsClampDmgCrit();
 	fprintf(f,
 		"client_infected_hp=%d\n"
@@ -193,6 +204,18 @@ static void ClientVisualSettingsSave(FILE* f) {
 static void ClientVisualSettingsLoad(const char* key, const char* value) {
 	if (!key || !value) return;
 	int v = 0;
+	if (!_strnicmp(key,"scene_",6) && sscanf(value,"%d",&v) == 1) {
+		if (!_stricmp(key, "scene_steady")) g_sceneView.steady = v != 0;
+		if (!_stricmp(key, "scene_enabled")) g_sceneView.enabled = v != 0;
+		if (!_stricmp(key, "scene_automatic")) g_sceneView.automatic = v != 0;
+		if (!_stricmp(key, "scene_low")) g_sceneView.low = v != 0;
+		if (!_stricmp(key, "scene_floor")) g_sceneView.floor = v < 0 ? 0 : v > 64 ? 64 : v;
+		if (!_stricmp(key, "scene_exposure")) g_sceneView.exposure = v < 25 ? 25 : v > 400 ? 400 : v;
+		if (!_stricmp(key, "scene_target")) g_sceneView.target = v < 15 ? 15 : v > 90 ? 90 : v;
+		if (!_stricmp(key, "scene_rate")) g_sceneView.rate = v < 10 ? 10 : v > 400 ? 400 : v;
+		if (!_stricmp(key, "scene_bloom")) g_sceneView.bloom = v < 0 ? 0 : v > 200 ? 200 : v;
+		return;
+	}
 	if (!_stricmp(key, "client_bot_names") && sscanf(value, "%d", &v) == 1) {
 		g_optClientBotNames = v != 0;
 		return;

@@ -36,6 +36,11 @@ bool CombatVisualMenuKey(int digit) {
 		SaveSettings();
 		EngClientCmd("play buttons/button14");
 		return true;
+	case CombatVisualMenuAction::ToggleSteady:
+		g_sceneView.steady = !g_sceneView.steady;
+		SaveSettings();
+		EngClientCmd("play buttons/button14");
+		return true;
 	case CombatVisualMenuAction::OpenCampaignOutline:
 	case CombatVisualMenuAction::OpenSurvivorGlow:
 	case CombatVisualMenuAction::OpenSpotlight:
@@ -43,6 +48,7 @@ bool CombatVisualMenuKey(int digit) {
 	case CombatVisualMenuAction::OpenSafeMusic:
 	case CombatVisualMenuAction::OpenGunFeel:
 	case CombatVisualMenuAction::OpenInteractScan:
+	case CombatVisualMenuAction::OpenLighting:
 	case CombatVisualMenuAction::OpenFreeCam:
 		g_menuPage = item->targetPage;
 		if (item->action != CombatVisualMenuAction::OpenSpotlight) g_menuSub = 0;
@@ -114,3 +120,45 @@ bool FreeCamMenuKey(int digit) {
 	return true;
 }
 
+bool SceneLightKey(int digit, int dir) {
+	if (g_menuPage != kMenuPageSceneLighting) return false;
+	if (digit == 0) {
+		if (dir) return true;
+		g_menuPage = kMenuPageCombatVisual;
+		g_menuSub = 1;
+		EngClientCmd("play buttons/button11");
+		return true;
+	}
+	if (digit < 1 || digit > (int)_countof(kSceneLightItems)) return true;
+	auto& s = g_sceneView;
+	auto tune = [&](int& v, int step, int lo, int hi) {
+		if (!dir) { MenuSelectChoice(digit); return; }
+		v = ClampAdd(v,dir*step,lo,hi);
+		SaveSettings();
+		EngClientCmd("play buttons/button14");
+	};
+	switch (kSceneLightItems[digit-1].action) {
+	case SceneLightAction::Enable:
+		s.enabled = !s.enabled;
+		if (s.enabled && g_optClientFullbright) {
+			g_optClientFullbright = false;
+			ClientUxApplyForceCvars(true);
+		}
+		break;
+	case SceneLightAction::Auto: s.automatic = !s.automatic; break;
+	case SceneLightAction::Low: s.low = !s.low; break;
+	case SceneLightAction::Floor: tune(s.floor,1,0,64); return true;
+	case SceneLightAction::Target: if (s.automatic) tune(s.target,5,15,90); return true;
+	case SceneLightAction::Rate: if (s.automatic) tune(s.rate,10,10,400); return true;
+	case SceneLightAction::Exposure: if (!s.automatic) tune(s.exposure,5,25,400); return true;
+	case SceneLightAction::Bloom: if (!s.low) tune(s.bloom,5,0,200); return true;
+	case SceneLightAction::Reset: {
+		const bool enabled = s.enabled, steady = s.steady;
+		s = {}; s.enabled = enabled; s.steady = steady;
+		break;
+	}
+	}
+	SaveSettings();
+	EngClientCmd("play buttons/button14");
+	return true;
+}

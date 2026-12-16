@@ -1,4 +1,6 @@
+#include "hud/ammo/skeeto_weapon_capacity.h"
 #include "clientux/system/skeeto_netvars.h"
+#include "view/skeeto_scene_view.h"
 // Single writer storage for client RecvProp offsets (resolved in SkeetoResolveNetvars).
 int g_offFlags = -1;
 int g_offIsAttemptingToPounce = -1; // CTerrorPlayer::m_isAttemptingToPounce
@@ -154,6 +156,8 @@ void SkeetoResolveNetvars() {
 			LaserRoundResolveModelProxy(cc->table);
 		}
 		ThrowNoticeOnClientClass(cc);
+		WeaponCapacityOnClass(cc);
+		if (!strcmp(cc->name, "CTerrorPlayer")) SceneViewResolve(FindOffset(cc->table,"m_vecPunchAngle"));
 		if (g_offThrowTime < 0 && (!strcmp(cc->name, "CMolotov")
 			|| !strcmp(cc->name, "CPipeBomb") || !strcmp(cc->name, "CVomitJar"))) {
 			const int offset = FindOffset(cc->table, "m_fThrowTime");

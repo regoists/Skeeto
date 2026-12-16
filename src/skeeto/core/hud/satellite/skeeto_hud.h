@@ -298,7 +298,6 @@ int TeamHudWepKind(const char* cn);
 int TeamHudWepKindFromDeathWeapon(const char* weapon);
 bool TeamHudIsGun(int k);
 bool TeamHudIsPrimary(int k);
-int TeamHudGunMaxClipKind(int kind);
 const wchar_t* TeamHudPlayerSlotLabel(int slot);
 void TeamHudMatFlush();
 void TeamHudResetSurvivorSetCache();
