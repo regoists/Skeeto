@@ -3,7 +3,6 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
 #include <cmath>
-#include <cstdio>
 #include <intrin.h>
 
 namespace {
@@ -88,40 +87,7 @@ struct Pin {
         held = want;
     }
 };
-Pin bob{"cl_viewbob"}, scale{"mat_force_tonemap_scale"}, dynamic{"mat_dynamic_tonemapping"},
-    algorithm{"mat_tonemap_algorithm"}, target{"mat_force_tonemap_percent_target"},
-    rate{"mat_hdr_manual_tonemap_rate"}, bloom{"mat_bloom_scalefactor_scalar"},
-    disableBloom{"mat_disable_bloom"}, width{"mat_exposure_center_region_x"}, height{"mat_exposure_center_region_y"};
-
-// r_minlightmap is material-thread managed. Its native callback schedules
-// a lightmap rebuild. Never poke its numeric cache or rebuild on key repeat.
-struct LightFloor {
-    bool held = false, sent = false;
-    float before = 0;
-    int requested = -1, applied = -1;
-    DWORD changed = 0;
-    DWORD issued = 0;
-    void Set(bool want, int level, DWORD now) {
-        if (!want && !held) return;
-        auto* var = CvarFind("r_minlightmap");
-        float current = 0;
-        if (!var || !CvarReadPair(var,nullptr,&current) || !std::isfinite(current)) return;
-        if (!held) { before = current; held = true; }
-        if (want && requested != level) { requested = level; changed = now; }
-        if (want && (now - changed < 250 || (applied == level && current == level))) return;
-        if (want && applied == level && sent && now - issued < 1500) return;
-        const float next = want ? static_cast<float>(level) : before;
-        if ((want && current != next) || (!want && sent && (current == applied || current == before))) {
-            char command[64]{};
-            snprintf(command,sizeof(command),"r_minlightmap %.8g",static_cast<double>(next));
-            EngClientCmdUnrestricted(command);
-            sent = true;
-            issued = now;
-        }
-        if (want) applied = level;
-        else *this = {};
-    }
-} floorLight;
+Pin bob{"cl_viewbob"};
 } // namespace
 
 // Cold startup. Verify the getter and both player call sites before using
@@ -149,29 +115,14 @@ void SceneViewResolve(int punch) {
 bool SceneShakeAvailable() { return shakeSlot && !conflict; }
 
 void SceneViewPump(bool live) {
-    const auto& cfg = g_sceneView;
-    const bool light = live && cfg.enabled && !g_optClientFullbright;
-    const bool steady = live && cfg.steady;
-    static bool lastLight = false, lastSteady = false;
+    const bool steady = live && g_sceneView.steady;
+    static bool lastSteady = false;
     static DWORD last = 0;
-    if (!light && !steady && !lastLight && !lastSteady) return;
+    if (!steady && !lastSteady) return;
     const DWORD now = GetTickCount();
-    if (light == lastLight && steady == lastSteady && now-last < 100) return;
+    if (steady == lastSteady && now-last < 100) return;
     last = now;
-    lastLight = light;
     lastSteady = steady;
     Stabilize(steady);
     bob.Set(steady,0);
-    floorLight.Set(light,cfg.floor,now);
-    const bool automatic = light && cfg.automatic;
-    const bool low = light && cfg.low;
-    dynamic.Set(light,automatic ? 1.f : 0.f);
-    scale.Set(light,automatic ? 0.f : cfg.exposure * .01f);
-    algorithm.Set(automatic,1);
-    target.Set(automatic,static_cast<float>(cfg.target));
-    rate.Set(automatic,cfg.rate * .01f);
-    width.Set(automatic && low,.5f);
-    height.Set(automatic && low,.5f);
-    disableBloom.Set(low,1);
-    bloom.Set(light && !low,cfg.bloom * .01f);
 }

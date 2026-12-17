@@ -9,18 +9,15 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 新增：
 - SkeetoScript 新增「开镜与检视」：开镜把枪平滑移到可调的瞄准位置，叠加在持枪视角调整之上，原版模型可用；检视播放原版检视或伸手动作。分别绑定 +skeeto_ads 和 skeeto_inspect 使用，默认关闭。
 - 「HUD套件」新增 DEAD PRINT（末日铅印），采用油墨血条、纵向装备栏与弹壳计数。与 SIGNAL 互斥，分别保存八项组件开关。已开启的 TAB、章节统计、互动进度和特感连杀也会跟随铅印样式。
-- 「战斗增强与视听优化」第二页新增「关闭屏幕抖动」，抑制开火、受击、爆炸和地图震动，关闭走路时的视角起伏。仅影响画面。
-- 同页新增「地图亮度与光照」，可调暗部补光、自动或固定曝光、明暗适应速度和泛光强度。低质量模式缩小测光区域并关闭泛光。曝光需要地图支持 HDR。两项新功能默认关闭。
+- 「战斗增强与视听优化」第二页新增「关闭屏幕抖动」，抑制开火、受击、爆炸和地图震动，关闭走路时的视角起伏。仅影响画面，默认关闭。
 修改：
 - 缓存搬运 HUD 改为默认关闭，已保存的设置不受影响。
 - SIGNAL、队友血条、弹药 HUD、低弹量提示音和霰弹枪自动换弹统一判断弹匣容量。联机时根据服务器同步的弹量和换弹过程估算容量，自动换弹不采用未经确认的弹量峰值。
-
 	Skeeto Core:
 Added:
 - SkeetoScript adds ADS & Weapon Inspect. ADS eases the gun to an adjustable aiming position on top of Viewmodel Adjust and works on stock models; Inspect plays the stock inspect or reach animation. Bind +skeeto_ads and skeeto_inspect. Both default to off.
 - Added DEAD PRINT to HUD suites with ink health bars, vertical inventory and shell counters. Switch between SIGNAL and DEAD PRINT with eight independent component settings per suite. Enabled TAB, chapter stats, interaction bars and special infected streaks also use the print style.
-- Disable screen shake on page 2 of Combat, audio and visuals reduces firing, damage, explosion and map shake and disables walking bob. Only the camera changes.
-- Map brightness and lighting on the same page controls shadow lift, automatic or fixed exposure, adaptation speed and bloom. Low quality narrows the metering area and disables bloom. Exposure requires an HDR map. Both new features default to off.
+- Disable screen shake on page 2 of Combat, audio and visuals reduces firing, damage, explosion and map shake and disables walking bob. Only the camera changes. Off by default.
 Changed:
 - The cache offload HUD now defaults to off. Saved settings are unchanged.
 - SIGNAL, teammate cards, ammo HUDs, low-ammo sounds and shotgun auto-reload share magazine capacity estimates. Online estimates use server ammo and reload updates. Auto-reload ignores unconfirmed peaks.
@@ -52,6 +49,8 @@ Changed:
 Fixed:
 - Turning off common infected counts now hides them immediately in the settings preview.
 - The Hit Feedback DIY validator now catches style IDs that differ only in letter case, counts distinct styles correctly and flags special uses of off and follow.
+
+========================
 
 ## 2.2.29（2026-12-15）
 	Skeeto核心：

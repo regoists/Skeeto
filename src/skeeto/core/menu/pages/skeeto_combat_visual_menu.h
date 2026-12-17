@@ -30,7 +30,6 @@ enum class CombatVisualMenuAction : unsigned char {
 	OpenGunFeel,
 	OpenFreeCam,
 	ToggleSteady,
-	OpenLighting,
 };
 struct CombatVisualMenuItem {
 	UiId labelId;
@@ -57,7 +56,6 @@ inline constexpr CombatVisualMenuItem kCombatVisualMenuItems[] = {
 	{UiId::ScriptGunFeelEntry, L"[3] 枪声听感增强，即Gunshot Feel 【进入设置】", UiId::ScriptGunFeelEntryHint, L"    保留原版开火声，再叠一层明显变调的额外枪声。冲击更高，低频更沉，短尾会再跟一声，亮瞬态更尖。与「优化听声辨位」互斥。", UiId{}, L"", CombatVisualMenuAction::OpenGunFeel, kMenuPageGunFeel},
 	{UiId::FreeCamEntry, L"[4] 自由镜头，即Free Camera 【进入设置】", UiId::FreeCamHint, L"    镜头与身体脱钩：WASD 飞行，Space 上升，Ctrl/Shift 下降，鼠标转向。实验性纯客户端视角，默认关。键盘/鼠标里绑定 skeeto_freecam。", UiId{}, L"", CombatVisualMenuAction::OpenFreeCam, kMenuPageFreeCam},
 	{UiId::SceneSteady, L"[5] 关闭屏幕抖动 %s", UiId::SceneSteadyHint, L"    抑制开火、受击、爆炸和地图震动，关闭走路时的视角起伏。只影响画面，弹道和散布不变。", UiId{}, L"", CombatVisualMenuAction::ToggleSteady, -1},
-	{UiId::SceneLightEntry, L"[6] 地图亮度与光照 【进入设置】", UiId::SceneLightHint, L"    单独提亮暗处，保留明暗层次。支持自动测光、固定曝光和泛光调节。", UiId{}, L"", CombatVisualMenuAction::OpenLighting, kMenuPageSceneLighting},
 };
 
 inline constexpr int CombatVisualMenuItemCount() {
@@ -71,7 +69,7 @@ inline const CombatVisualMenuItem* CombatVisualMenuItemAt(int subpage, int digit
 	const int index = subpage * kMenuItemsPerPage + digit - 1;
 	return index >= 0 && index < CombatVisualMenuItemCount() ? &kCombatVisualMenuItems[index] : nullptr;
 }
-static_assert(CombatVisualMenuItemCount() == 15
+static_assert(CombatVisualMenuItemCount() == 14
 	&& CombatVisualMenuPageCount() == 2, "combat visual menu order/targets need review");
 
 bool CombatVisualMenuKey(int digit);
@@ -125,7 +123,6 @@ void CombatVisualMenuPaint(Line line, Rule rule, Footer footerNav, PageNav pageN
 				? UiText(UiId::SceneSteadyMissing, L"【仅关闭走路起伏】") : onoff(g_sceneView.steady));
 			color = col(g_sceneView.steady);
 			break;
-		case CombatVisualMenuAction::OpenLighting:
 		case CombatVisualMenuAction::OpenCampaignOutline:
 		case CombatVisualMenuAction::OpenSurvivorGlow:
 		case CombatVisualMenuAction::OpenForceCvar:
@@ -204,53 +201,3 @@ footerNav();
 
 bool FreeCamMenuKey(int digit);
 bool FreeCamMenuAdjust(int direction);
-
-enum class SceneLightAction { Enable, Floor, Auto, Target, Rate, Exposure, Bloom, Low, Reset };
-struct SceneLightItem { UiId id; const wchar_t* text; SceneLightAction action; };
-inline constexpr SceneLightItem kSceneLightItems[] = {
-	{UiId::SceneEnable, L"[1] 启用地图亮度与光照 %s", SceneLightAction::Enable},
-	{UiId::SceneFloor, L"[2] 暗部补光 【%d】", SceneLightAction::Floor},
-	{UiId::SceneAuto, L"[3] 自动曝光 %s", SceneLightAction::Auto},
-	{UiId::SceneTarget, L"[4] 自动测光目标 【%d%%】", SceneLightAction::Target},
-	{UiId::SceneRate, L"[5] 明暗适应速度 【%d%%】", SceneLightAction::Rate},
-	{UiId::SceneExposure, L"[6] 固定曝光 【%d%%】", SceneLightAction::Exposure},
-	{UiId::SceneBloom, L"[7] 泛光强度 【%d%%】", SceneLightAction::Bloom},
-	{UiId::SceneLow, L"[8] 低质量算法 %s", SceneLightAction::Low},
-	{UiId::SceneReset, L"[9] 恢复默认参数", SceneLightAction::Reset},
-};
-static_assert(_countof(kSceneLightItems) <= kMenuItemsPerPage);
-bool SceneLightKey(int digit, int dir = 0);
-
-template<class Line, class Rule, class Footer, class OnOff, class Col>
-void SceneLightPaint(Line line, Rule rule, Footer footer, COLORREF title, COLORREF text,
-	COLORREF hint, COLORREF muted, COLORREF adjust, OnOff onoff, Col col) {
-	line(10, title, UiText(UiId::SceneTitle, L"地图亮度与光照"));
-	rule();
-	const auto& s = g_sceneView;
-	int y = SurfWrapDesign(48, hint, UiText(UiId::SceneIntro, L"    与「强制地图全亮」互斥。暗部补光在停止调节后应用。曝光需要地图支持 HDR。"), MenuHintGap());
-	for (int i=0; i<(int)_countof(kSceneLightItems); ++i) {
-		const auto& row = kSceneLightItems[i];
-		const auto* fmt = UiText(row.id, row.text);
-		wchar_t buf[160]{};
-		COLORREF color = text;
-		auto toggle = [&](bool value) { swprintf_s(buf, fmt, onoff(value)); color = col(value); };
-		auto number = [&](int value, bool active) {
-			swprintf_s(buf, fmt, value);
-			color = active ? MenuChoiceLabel(buf, _countof(buf), i+1, adjust) : muted;
-		};
-		switch (row.action) {
-		case SceneLightAction::Enable: toggle(s.enabled); break;
-		case SceneLightAction::Floor: number(s.floor,true); break;
-		case SceneLightAction::Auto: toggle(s.automatic); break;
-		case SceneLightAction::Target: number(s.target,s.automatic); break;
-		case SceneLightAction::Rate: number(s.rate,s.automatic); break;
-		case SceneLightAction::Exposure: number(s.exposure,!s.automatic); break;
-		case SceneLightAction::Bloom: number(s.bloom,!s.low); break;
-		case SceneLightAction::Low: toggle(s.low); break;
-		case SceneLightAction::Reset: wcscpy_s(buf,fmt); break;
-		}
-		line(y,color,buf); y += MenuDesignLineH();
-	}
-	SurfWrapDesign(y, hint, UiText(UiId::SceneLowHint, L"    低质量模式仅测量画面中央区域，并关闭泛光。关闭自动曝光后可调固定曝光。"), MenuHintGap());
-	footer();
-}

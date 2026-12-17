@@ -540,9 +540,6 @@ void MenuPaintEngine() {
 		case kMenuPageShotgunReload:
 			ShotgunReloadMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 			break;
-		case kMenuPageSceneLighting:
-			SceneLightPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
 		case kMenuPageFreeCam:
 			FreeCamMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 			break;
