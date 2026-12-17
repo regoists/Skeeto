@@ -35,7 +35,7 @@ static void CheckExperiments(){
     require(!skload::ConfiguredMode(false,true,true,true,true,true,true,true,7),"master off gates all experiments");
 }
 '''
-assert native.FIXTURE.count('int main() {') == 1
-native.FIXTURE = native.FIXTURE.replace('int main() {', helpers+'\nint main() {\n    CheckExperiments();')
+assert native.BASE_FIXTURE.count('int main() {') == 1
 if __name__ == '__main__':
+    native.FIXTURE = native.BASE_FIXTURE.replace('int main() {', helpers+'\nint main() {\n    CheckExperiments();')
     native.main()

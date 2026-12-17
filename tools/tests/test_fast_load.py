@@ -574,6 +574,9 @@ int main() {
 '''
 
 
+BASE_FIXTURE = FIXTURE  # Pristine copy: variant tests derive from it, never from the shared global.
+
+
 def main():
     assert HEADER.exists(), "missing production loading redraw controller"
     with tempfile.TemporaryDirectory(prefix="skeeto-fast-load-") as tmp:

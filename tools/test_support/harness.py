@@ -95,8 +95,11 @@ def compile_cpp(sources, output: Path, *, flags=(), includes=(), libs=(),
                f"/Fo{obj}\\", f"/Fe{output}", *map(str, paths), *libs]
         if link_flags:
             cmd.extend(["/link", *link_flags])
+        # With /utf-8, cl writes UTF-8 diagnostics. Decoding them with the ANSI
+        # code page (GBK) swallows the ASCII byte after each quote and breaks
+        # assertions that match identifiers in compiler errors.
         result = subprocess.run(cmd, cwd=output.parent, env=env, capture_output=True,
-                                text=True, errors="replace", timeout=timeout)
+                                text=True, encoding="utf-8", errors="replace", timeout=timeout)
         if result.returncode:
             raise RuntimeError(f"MSVC failed for {output.name} ({result.returncode}):\n"
                                f"{result.stdout}{result.stderr}")

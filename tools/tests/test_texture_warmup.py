@@ -37,6 +37,7 @@ static void CheckTextureWarmup(){
     require(skload::ConfiguredMode(true,false,false,false,false,false,false,false,8)==8193,"independent texture mode encoding");
 }
 '''
-assert native.FIXTURE.count('int main() {') == 1
-native.FIXTURE=native.FIXTURE.replace('int main() {',helpers+'\nint main() {\n    CheckTextureWarmup();')
-if __name__=='__main__':native.main()
+assert native.BASE_FIXTURE.count('int main() {') == 1
+if __name__=='__main__':
+    native.FIXTURE=native.BASE_FIXTURE.replace('int main() {',helpers+'\nint main() {\n    CheckTextureWarmup();')
+    native.main()
