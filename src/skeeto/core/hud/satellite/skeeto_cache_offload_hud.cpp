@@ -10,16 +10,16 @@
 #include <Windows.h>
 #include <cstdio>
 
-// Independent screen HUD; default ON, gated by the master option.
+// Independent screen HUD; default OFF, gated by the master option.
 // This HUD never starts a host or installs cache hooks.
-bool g_optCacheOffloadHud = true;
+bool g_optCacheOffloadHud = false;
 int g_cacheHudFont = 16, g_cacheHudScale = 100, g_cacheHudAlign = 1;
 bool g_cacheHudAbs = false;
 int g_cacheHudOffX = 24, g_cacheHudOffY = 168;
 static bool g_cacheHudDirty = true;
 
 void CacheOffloadHudResetSettings() {
-	g_optCacheOffloadHud = true;
+	g_optCacheOffloadHud = false;
 	g_cacheHudFont = 16;
 	g_cacheHudScale = 100;
 	g_cacheHudAlign = 1;

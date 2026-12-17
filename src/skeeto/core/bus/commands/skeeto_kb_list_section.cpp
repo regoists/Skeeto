@@ -21,7 +21,7 @@ static bool g_kbSecFileReady = false; // mount retries never rewrite a ready fil
 static bool g_kbSecWaiting = false;   // worker write in flight
 static bool g_kbSecGaveUp = false;
 static bool g_kbSecCleanPosted = false;
-static constexpr int kKbListSectionRev = 3; // bump when Skeeto kb_act rows change
+static constexpr int kKbListSectionRev = 4; // bump when Skeeto kb_act rows change
 static int g_kbSecSig = -1;
 static int g_kbSecFails = 0;
 static int g_kbSecReaddLog = 4;
@@ -77,6 +77,8 @@ static void KbListSectionBuild(char* out, int cap) {
 		{ "skeeto_ems_hud_toggle", UiId::KbSecEmsHud, L"隐藏 / 显示 EMS 脚本 HUD" },
 		{ "skeeto_world_hud_toggle", UiId::KbSecWorldHud, L"隐藏 / 显示 Skeeto 世界 HUD" },
 		{ "skeeto_xhair_toggle", UiId::KbSecXhair, L"隐藏 / 显示 Skeeto 准星" },
+		{ "+skeeto_ads", UiId::KbSecAds, L"开镜（按住 / 切换，见开镜与检视设置）" },
+		{ "skeeto_inspect", UiId::KbSecInspect, L"检视当前武器" },
 		{ "skeeto_viewmodel_mirror", UiId::KbSecViewModelMirror, L"全局镜像反转 开 / 关" },
 		{ "skeeto_acid_outline_toggle", UiId::KbSecAcid, L"口水范围轮廓 开 / 关" },
 		{ "skeeto_supply_scan", UiId::KbSecSupplyScan, L"物资扫描，即Survivor Sense" },

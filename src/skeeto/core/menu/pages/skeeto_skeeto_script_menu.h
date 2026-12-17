@@ -38,6 +38,7 @@ enum class SkeetoScriptMenuAction : unsigned char {
 	OpenAlarmCarGlow,
 	OpenClientPerf,
 	OpenFpb,
+	OpenWeaponActions,
 };
 struct SkeetoScriptMenuItem {
 	UiId labelId;
@@ -73,6 +74,7 @@ static constexpr SkeetoScriptMenuItem kSkeetoScriptMenuItems[] = {
 	{UiId::AlarmCarGlowEntry, L"[6] 警报车武装描边，即Alarm Car Glow 【进入设置】", SkeetoScriptMenuAction::OpenAlarmCarGlow, kMenuPageAlarmCarGlow},
 	{UiId::ClientPerfEntry, L"[7] 客户端性能预设，即Client Perf Presets 【进入设置】", SkeetoScriptMenuAction::OpenClientPerf, kMenuPageClientPerf},
 	{UiId::FpbEntry, L"[8] 更好的第一人称身体，即Lux's Survivor Legs script(Advanced) 【进入设置】", SkeetoScriptMenuAction::OpenFpb, kMenuPageFpb},
+	{UiId::WeaponActionsEntry, L"[9] 开镜与检视，即ADS & Weapon Inspect 【进入设置】", SkeetoScriptMenuAction::OpenWeaponActions, kMenuPageWeaponActions},
 };
 static constexpr int SkeetoScriptMenuItemCount() {
 	return static_cast<int>(sizeof(kSkeetoScriptMenuItems) / sizeof(kSkeetoScriptMenuItems[0]));
@@ -97,10 +99,11 @@ static constexpr bool SkeetoScriptMenuItemsValid() {
 			|| item.action == SkeetoScriptMenuAction::OpenSupplyScan
 			|| item.action == SkeetoScriptMenuAction::OpenAlarmCarGlow
 			|| item.action == SkeetoScriptMenuAction::OpenClientPerf
-			|| item.action == SkeetoScriptMenuAction::OpenFpb;
+			|| item.action == SkeetoScriptMenuAction::OpenFpb
+			|| item.action == SkeetoScriptMenuAction::OpenWeaponActions;
 		if (opensPage != (item.targetPage >= 0)) return false;
 	}
-	return SkeetoScriptMenuItemCount() == 26 && SkeetoScriptMenuPageCount() == 3
+	return SkeetoScriptMenuItemCount() == 27 && SkeetoScriptMenuPageCount() == 3
 		&& kSkeetoScriptMenuItems[0].action == SkeetoScriptMenuAction::ToggleLowHealthCue
 		&& kSkeetoScriptMenuItems[1].action == SkeetoScriptMenuAction::ToggleHealFade
 		&& kSkeetoScriptMenuItems[2].action == SkeetoScriptMenuAction::ToggleEmptyMagSound
@@ -123,7 +126,8 @@ static constexpr bool SkeetoScriptMenuItemsValid() {
 		&& kSkeetoScriptMenuItems[22].action == SkeetoScriptMenuAction::OpenSupplyScan
 		&& kSkeetoScriptMenuItems[23].action == SkeetoScriptMenuAction::OpenAlarmCarGlow
 		&& kSkeetoScriptMenuItems[24].action == SkeetoScriptMenuAction::OpenClientPerf
-		&& kSkeetoScriptMenuItems[25].action == SkeetoScriptMenuAction::OpenFpb;
+		&& kSkeetoScriptMenuItems[25].action == SkeetoScriptMenuAction::OpenFpb
+		&& kSkeetoScriptMenuItems[26].action == SkeetoScriptMenuAction::OpenWeaponActions;
 }
 static_assert(SkeetoScriptMenuItemsValid(), "SkeetoScript menu order, targets, or pagination need review");
 static const SkeetoScriptMenuItem* SkeetoScriptMenuItemAt(int subpage, int digit) {
@@ -222,8 +226,11 @@ if (g_menuSub == 1) {
 			hint = UiText(UiId::ClientPerfEntryHint, L"    按组写入 ConVar；关闭还原本组。不含加载提速已管的 mod_load_*。收益因机而异，默认关。");
 		} else if (item->action == SkeetoScriptMenuAction::OpenFpb) {
 			hint = UiText(UiId::FpbEntryHint, L"    第一人称显示本机身体；可藏头/手臂并调节位置。仅本机渲染，默认关。");
+		} else if (item->action == SkeetoScriptMenuAction::OpenWeaponActions) {
+			hint = UiText(UiId::WeaponActionsEntryHint, L"    开镜：枪械平滑移到瞄准位；检视：播放原版检视动作。均绑定按键使用，默认关。");
 		}
 		const bool opens = item->action == SkeetoScriptMenuAction::OpenParry
+			|| item->action == SkeetoScriptMenuAction::OpenWeaponActions
 			|| item->action == SkeetoScriptMenuAction::OpenSupplyScan
 			|| item->action == SkeetoScriptMenuAction::OpenAlarmCarGlow
 			|| item->action == SkeetoScriptMenuAction::OpenClientPerf

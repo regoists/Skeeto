@@ -129,7 +129,7 @@ static constexpr int kMenuPageTpsAim=107,kMenuPageRouteProgressHud=108;
 static constexpr int kMenuPageBackItems=109;
 static constexpr int kMenuPageViewRollSetup=139,kMenuPageParryFlash=126;
 static constexpr int kMenuPageSupplyScan=140;
-static constexpr int kMenuPageAlarmCarGlow=147,kMenuPageClientPerf=148,kMenuPageFpb=153;
+static constexpr int kMenuPageAlarmCarGlow=147,kMenuPageClientPerf=148,kMenuPageFpb=153,kMenuPageWeaponActions=190;
 static constexpr int kMenuPageDamageKillHud=154;
 static int g_menuPage=31,g_menuSub=0,g_viewRollAdjSel=0;
 static void LastMusicBeginMenu(){}

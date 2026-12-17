@@ -15,10 +15,10 @@ const wchar_t* const g_uiEnglishText[] = {
 #include "shared/skeeto_ui_en.inc"
 #undef SKEETO_UI
 };
-bool g_optSignalHud, g_hudPostMissionQuiet, hidden, preview, quiet, observer, fail;
+bool g_optDeadPrint, g_optSignalHud, g_hudPostMissionQuiet, hidden, preview, quiet, observer, fail;
 int width, height, active, magazineReads, atlasCreates, calls, epoch;
 int g_offActiveWeapon = 8;
-int g_localUserId=11, g_signalMask=kSignalAll;
+int g_deadPrintMask=kSignalAll, g_localUserId=11, g_signalMask=kSignalAll;
 int elimLines=0, arcs=0, fillHeight=0, backgrounds=0;
 void MemoryHudCompact(wchar_t (&out)[96]) { wcscpy_s(out,L"DC  123/512    AV  320 MB"); }
 void NetGraphHudCompact(wchar_t (&out)[96]) { wcscpy_s(out,L"FPS  150    PING  40 ms"); }
@@ -114,7 +114,7 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
         fillHeight=b-y;
         assert(b==ui.px(ui.h/2)-map.marks[ArcFill].h/2+map.marks[ArcFill].h);
     }
-    for (auto key : {Shade,Glow}) {
+    for (auto key : {Shade,Glow,Dots}) {
         const auto area=map.marks[key];
         if (sx>=area.x && sx<=area.x+area.w && sy>=area.y && sy<=area.y+area.h)
             return !fail;
@@ -272,8 +272,48 @@ int main() {
     SignalHudReset();
     assert(!SignalHudReplacingStock());
     assert(uploads==7 && atlasCreates==2);
+    g_optSignalHud=false;
+    g_optDeadPrint=true;
+    g_signalMask=0;
+    assert(!SignalHudReplacingStock());
+    for (auto size : {SIZE{1024,768}, SIZE{1280,720}, SIZE{2560,1440}, SIZE{3840,2160}}) {
+        width=size.cx; height=size.cy;
+        for (active=5;active<=10;++active) {
+            g_deadPrintMask=kSignalAll;
+            calls=arcs=elimLines=feedIcons=portraits=magazineReads=0;
+            assert(SignalHudBegin() && ui.atlas->print);
+            const int before=uploads;
+            SignalHudPaint();
+            assert(SignalHudReplacingStock() && calls>0 && calls<280);
+            assert(arcs==(active<=6 ? 2 : 0) && magazineReads==int(active<=6));
+            assert(elimLines==5 && feedIcons==4 && portraits==1);
+            g_deadPrintMask=0;
+            calls=arcs=elimLines=feedIcons=portraits=lookups=0;
+            assert(SignalHudBegin());
+            SignalHudPaint();
+            assert(!SignalHudNeedsKillFeed() && !arcs && !elimLines && !lookups && !portraits);
+            assert(before==uploads);
+        }
+    }
+    g_deadPrintMask=1<<SigAnnouncement;
+    portraits=feedIcons=0;
+    dispatches();
+    assert(SignalHudNeedsKillFeed() && portraits==1 && !feedIcons);
+    g_deadPrintMask=1<<SigFeed;
+    dispatches();
+    assert(SignalHudNeedsKillFeed() && portraits==1 && feedIcons==4);
+    fail=true;
+    assert(SignalHudBegin());
+    SignalHudPaint();
+    assert(!SignalHudReplacingStock() && !SignalHudBegin());
+    fail=false;
+    g_optDeadPrint=false;
+    g_optSignalHud=true;
+    assert(SignalHudBegin() && !ui.atlas->print && atlasCreates==2);
+    SignalHudPaint();
+    assert(SignalHudReplacingStock() && !SignalHudNeedsKillFeed());
     Gdiplus::GdiplusShutdown(token);
-    puts("PASS SIGNAL layout, AA, gear, survivor ownership, independent feed, portrait fallback, victim colors and UI reload");
+    puts("PASS SIGNAL and DEAD PRINT layout, AA, gear, survivor ownership, independent feed, portrait fallback, victim colors and UI reload");
 }
 """
 

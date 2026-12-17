@@ -1059,6 +1059,15 @@ void WorldNoticeDrawActionProgress(int cx, int cy, float frac, float remain) {
 	if (frac > 1.f) frac = 1.f;
 	const int w = 86, h = 9, cut = 7;
 	const int x = cx - w / 2, y = cy - 72;
+	if (g_optDeadPrint && !HudCustomHidden()) {
+		interaction_hud::DrawPrint(x,y,w,h,frac);
+		if (g_teamWorldFont) {
+			wchar_t time[24]{};
+			swprintf_s(time,24,UiText(UiId::Text_e27703b2,L"行动受限中  %.1fs"),remain>0.f ? remain : 0.f);
+			SurfTextAt(g_teamWorldFont,cx-SurfTextWFont(g_teamWorldFont,time)/2,y-18,RGB(255,239,208),time);
+		}
+		return;
+	}
 	if (const auto skin = interaction_hud::Resolve(g_worldInteractionStyle)) {
 		constexpr int plateW = 112;
 		const int plateH = interaction_hud::Height(skin, plateW);

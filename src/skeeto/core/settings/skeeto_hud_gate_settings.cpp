@@ -4,6 +4,8 @@
 #include <cstdio>
 #include <cstring>
 
+bool g_optDeadPrint = false;
+int g_deadPrintMask = kSignalAll;
 bool g_optSignalHud = false;
 int g_signalMask = kSignalAll;
 // The original seven-bit mask has no broadcast preference. Store that
@@ -19,6 +21,8 @@ bool HudCustomHidden() {
 }
 
 void HudGateSettingsResetDefaults() {
+	g_optDeadPrint = false;
+	g_deadPrintMask = kSignalAll;
 	g_optSignalHud = false;
 	g_signalMask = kSignalAll;
 	g_hudNudgeStep = 1;
@@ -37,6 +41,7 @@ static void HudGateSettingsSave(FILE* f) {
 	if (!f) return;
 	fprintf(f,
 		"hud_signal=%d\nhud_signal_parts=%d\nhud_signal_announcement=%d\n"
+		"hud_dead_print=%d\nhud_dead_print_parts=%d\n"
 		"hud_nudge_step=%d\n"
 		"hud_resolution_scale=%d\n"
 		"hud_steam_avatars=%d\n"
@@ -44,6 +49,7 @@ static void HudGateSettingsSave(FILE* f) {
 		"hud_hide_all_custom=%d\n"
 		"hud_pause_sampling=%d\n",
 		g_optSignalHud ? 1 : 0, g_signalMask & ~kAnnouncement, (g_signalMask & kAnnouncement) != 0,
+		g_optDeadPrint ? 1 : 0, g_deadPrintMask,
 		g_hudNudgeStep,
 		g_optHudResolutionScale ? 1 : 0,
 		g_optHudSteamAvatars ? 1 : 0,
@@ -56,7 +62,12 @@ static void HudGateSettingsLoad(const char* key, const char* value) {
 	if (!key || !value) return;
 	int v = 0;
 	if (!_stricmp(key, "hud_signal") && sscanf(value, "%d", &v) == 1)
-		g_optSignalHud = v != 0;
+		g_optSignalHud = v != 0 && !g_optDeadPrint;
+	else if (!_stricmp(key, "hud_dead_print") && sscanf(value, "%d", &v) == 1) {
+		g_optDeadPrint = v != 0;
+		if (g_optDeadPrint) g_optSignalHud = false;
+	} else if (!_stricmp(key, "hud_dead_print_parts") && sscanf(value, "%d", &v) == 1)
+		g_deadPrintMask = v & kSignalAll;
 	else if (!_stricmp(key, "hud_signal_parts") && sscanf(value, "%d", &v) == 1)
 		g_signalMask = (g_signalMask & kAnnouncement) | (v & kSignalAll & ~kAnnouncement);
 	else if (!_stricmp(key, "hud_signal_announcement") && sscanf(value, "%d", &v) == 1)

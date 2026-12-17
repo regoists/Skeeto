@@ -1,5 +1,6 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "hud/shared/skeeto_interaction_skin.h"
+#include "settings/skeeto_hud_gate_settings.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "shared/skeeto_ui_text.h"
 #include "hud/satellite/skeeto_hud.h"
@@ -627,6 +628,15 @@ void InteractHudPaint() {
 	swprintf_s(text, 40, UiText(UiId::TextInteractHudLabel, L"互动进度  %.1fs"),
 		remain > 0.f ? remain : 0.f);
 	const int tw = SurfTextWFont(g_interactHudFontId, text);
+	if (g_optDeadPrint) {
+		const int width = (std::max)(tw+pad*2,HudScalePx(210,sc));
+		int x=0, y=0;
+		HudFinalizePos(&g_optInteractHudAbs,&g_interactHudOffX,&g_interactHudOffY,
+			g_optInteractHudAlign,sw,sh,width,fontPx+h+pad*3,&x,&y);
+		SurfTextAt(g_interactHudFontId,x+(width-tw)/2,y,RGB(255,239,208),text);
+		interaction_hud::DrawPrint(x+pad,y+fontPx+2*pad,width-pad*2,h,frac);
+		return;
+	}
 	if (const auto skin = interaction_hud::Resolve(g_selfInteractionStyle)) {
 		const int minimumW = HudScalePx(180, sc);
 		const int textW = tw + tw / 4 + HudScalePx(16, sc);

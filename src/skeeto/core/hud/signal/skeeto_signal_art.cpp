@@ -6,6 +6,8 @@
 #include <cmath>
 #include <initializer_list>
 #include <memory>
+#include <array>
+#include <optional>
 
 namespace signal_art {
 namespace {
@@ -67,6 +69,22 @@ bool Figures(Graphics& target, BYTE* data, const Atlas& a) {
 	auto poly = [&](std::initializer_list<Point> p, bool cut = false) {
 		g.FillPolygon(cut ? &hole : &ink, p.begin(), int(p.size()));
 	};
+	// Build the ten print masters once per bake, then resolve at each pixel size.
+	std::optional<std::array<GraphicsPath,10>> printDigits;
+	RectF bounds[10]{};
+	if (a.print) {
+		printDigits.emplace();
+		FontFamily impact(L"Impact"), arial(L"Arial");
+		const bool installed = impact.GetLastStatus()==Ok && impact.IsStyleAvailable(FontStyleRegular);
+		for (int i=0;i<10;++i) {
+			const wchar_t ch = wchar_t(L'0'+i);
+			if ((*printDigits)[i].AddString(&ch,1,installed ? &impact : &arial,
+				installed ? FontStyleRegular : FontStyleBold,96.f,PointF(0,0),
+				StringFormat::GenericTypographic()) != Ok ||
+				(*printDigits)[i].GetBounds(&bounds[i]) != Ok ||
+				bounds[i].Width<=0 || bounds[i].Height<=0) return false;
+		}
+	}
 	for (int h : heights) for (int i = 0; i < 10; ++i) {
 		const auto r = a.numbers[h][i];
 		const float sx = ss*r.w/72.f, sy = ss*r.h/96.f;
@@ -75,7 +93,14 @@ bool Figures(Graphics& target, BYTE* data, const Atlas& a) {
 		g.FillRectangle(&hole,0,0,ss*r.w,ss*r.h);
 		Matrix m(sx,0,-sx/6,sy,16*sx,0.f);
 		g.SetTransform(&m);
-		switch (i) {
+		if (a.print) {
+			const auto& b = bounds[i];
+			const float body = i==1 ? 40.f : 56.f;
+			const float dx = sx*body/b.Width, dy = sy*96/b.Height;
+			Matrix upright(dx,0,0,dy,(32-body/2)*sx-b.X*dx,-b.Y*dy);
+			g.SetTransform(&upright);
+			if (g.FillPath(&ink,&(*printDigits)[i]) != Ok) return false;
+		} else switch (i) {
 		case 0: case 8:
 			poly({{10,0},{46,0},{56,10},{56,86},{46,96},{10,96},{0,86},{0,10}});
 			if (i == 0) {
@@ -131,6 +156,10 @@ bool Figures(Graphics& target, BYTE* data, const Atlas& a) {
 			auto dst = data+4*((r.y+y)*a.width+r.x+x);
 			dst[0] = dst[1] = dst[2] = 255;
 			dst[3] = BYTE((sum+ss*ss/2)/(ss*ss));
+			if (a.print && h >= 30) {
+				const unsigned grain = unsigned(x+31*y+137*i)*2654435761u;
+				if ((grain>>24) < 10) dst[3] /= 2;
+			}
 		}
 	}
 	target.SetCompositingMode(CompositingModeSourceCopy);
@@ -152,7 +181,7 @@ bool Legends(Graphics& g, const Atlas& a) {
 	static_assert(_countof(names) == Relax-Unit+1);
 	for (int i=0; i<_countof(names); ++i) {
 		GraphicsPath path;
-		if (path.AddString(names[i],-1,&family,FontStyleBoldItalic,64.f,PointF(0,0),
+		if (path.AddString(names[i],-1,&family,a.print ? FontStyleBold : FontStyleBoldItalic,64.f,PointF(0,0),
 			StringFormat::GenericTypographic()) != Ok) return false;
 		RectF bounds{};
 		if (path.GetBounds(&bounds) != Ok || bounds.Width <= 0 || bounds.Height <= 0) return false;
@@ -284,6 +313,17 @@ void Symbols(Graphics& g, const Atlas& a) {
 // edge. Keep a constant rake and stroke across all five inventory slots.
 float coverage(float d) { return std::clamp(d+.5f,0.f,1.f); }
 
+// A dry brush mask lives in the unused corner-dot tile of the print atlas.
+float BrushCoverage(int x, int y, float u, float v) {
+	const unsigned row = unsigned(y)*2246822519u;
+	const unsigned grain = (row+unsigned(x)*3266489917u) ^ (row>>13);
+	const float lip = .012f + .086f*((row>>24)/255.f);
+	const float edge = (std::min)(u,1-u)-lip;
+	const float bristle = (std::min)(v,1-v)-.045f*((grain>>24)/255.f);
+	return std::clamp(48.f*(std::min)(edge,bristle)+.45f,0.f,1.f)
+		* ((grain&255)<13 ? .52f : 1.f);
+}
+
 void Finishes(BYTE* data, const Atlas& a, float scale) {
 	for (Mark key : {Shade,Glow,Plate,Edge,Secondary,SecondaryEdge,Item,ItemEdge,
 		Speed,Accent,Badge,Bar,Stripes,Rail,Life,Buffer,Track,Dots,ArcBase,ArcFill,Rhythm}) {
@@ -354,6 +394,17 @@ void Finishes(BYTE* data, const Atlas& a, float scale) {
 				}
 				default: break;
 				}
+				if (a.print) {
+					if (key == Dots) alpha = BrushCoverage(x,y,u,v);
+					if (key == Bar || key == Life || key == Track || key == Rail ||
+						key == Stripes || key == Buffer) {
+						// Keep all fills registered, even for a single point of health.
+						const float ink = BrushCoverage(x,y,.5f,v);
+						if (key == Stripes || key == Buffer) alpha *= ink;
+						else alpha = ink * (key == Track || key == Rail ? .28f : 1.f);
+						luma = 255;
+					}
+				}
 				p[0] = p[1] = p[2] = BYTE(luma);
 				p[3] = BYTE(255*alpha+.5f);
 			}
@@ -390,7 +441,7 @@ bool Upload(const Atlas& a, BYTE* data) {
 }
 } // namespace
 
-const Atlas* Acquire(float requested) {
+const Atlas* Acquire(float requested, bool print) {
 	static Atlas a{};
 	static int ids[] = {-1,-1};
 	static float lastScale = 0;
@@ -399,11 +450,12 @@ const Atlas* Acquire(float requested) {
 	static bool ready = false;
 	const float scale = std::clamp(requested,.5f,2.25f);
 	const int current = SurfUiFontEpoch();
-	if (surface == g_surf && epoch == current && scale == lastScale) return ready ? &a : nullptr;
+	if (surface == g_surf && epoch == current && scale == lastScale && a.print == print) return ready ? &a : nullptr;
 	if (surface != g_surf) ids[0] = ids[1] = -1;
 	surface = g_surf;
 	epoch = current;
 	lastScale = scale;
+	a.print = print;
 	ready = false;
 	const auto factory = SurfFindRgbaTextureFactory();
 	if (!factory.create) return nullptr;

@@ -2,6 +2,7 @@
 #include "hud/satellite/skeeto_killstreak_skin.h"
 #include "hud/satellite/skeeto_killstreak_hud_externs.h"
 #include "settings/skeeto_settings_registry.h"
+#include "settings/skeeto_hud_gate_settings.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
@@ -162,6 +163,27 @@ void KillStreakHudPaint() {
 	wchar_t countText[24]{};
 	swprintf_s(countText, UiText(UiId::Text_3d63bccd, L"%d连杀"), preview ? 5 : g_killStreakCount);
 	int x = 0, y = 0;
+	if (g_optDeadPrint) {
+		HudFinalizePos(&g_killStreakHudAbs,&g_killStreakHudOffX,&g_killStreakHudOffY,
+			g_killStreakHudAlign,sw,sh,panelW,panelH,&x,&y);
+		SurfColor(16,15,12,alpha*106/255);
+		SurfFill(x,y,x+panelW,y+panelH);
+		// Show the current group of five strokes. The label carries the full total.
+		const int tally = preview ? 5 : 1+(g_killStreakCount-1)%5;
+		SurfColor(255,80,57,alpha);
+		for (int i=0;i<tally && i<4;++i) {
+			const int tx=x+HudScalePx(25+15*i,sc);
+			SurfFill(tx,y+panelH/5,tx+HudScalePx(5,sc),y+panelH*4/5);
+		}
+		if (tally==5) for (int i=0;i<3;++i)
+			SurfLine(x+panelW/24,y+panelH*2/3+i,x+panelW/4,y+panelH/3+i);
+		static SurfOwnedHudFont titleFit, countFit;
+		PaintStreakPlateText(x,y,panelW,panelH,{26,16,66,84},g_killStreakTitleFont,
+			g_killStreakHudFontTitleTall,800,titleFit,RGB(255,239,208),L"SPECIAL INFECTED");
+		PaintStreakPlateText(x,y,panelW,panelH,{68,12,98,88},g_killStreakCountFont,
+			g_killStreakHudFontCountTall,900,countFit,RGB(255,196,82),countText);
+		return;
+	}
 	const auto skin = killstreak_hud::Resolve(g_killStreakHudStyle);
 	if (skin) {
 		const int plateH = killstreak_hud::Height(skin, panelW);

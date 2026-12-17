@@ -21,8 +21,13 @@
 
 namespace {
 using namespace signal_art;
-constexpr COLORREF Paper = RGB(255,246,220), Muted = RGB(178,192,191), Ink = RGB(8,17,21);
-constexpr COLORREF Mint = RGB(107,249,204), Gold = RGB(255,185,38), Coral = RGB(255,108,77);
+struct Palette { COLORREF paper, muted, ink, healthy, warning, danger; };
+constexpr Palette signalColors{RGB(255,246,220),RGB(178,192,191),RGB(8,17,21),
+	RGB(107,249,204),RGB(255,185,38),RGB(255,108,77)};
+constexpr Palette printColors{RGB(255,239,208),RGB(186,177,157),RGB(16,15,12),
+	RGB(184,223,148),RGB(255,196,82),RGB(255,80,57)};
+Palette colors = signalColors;
+const auto& [Paper,Muted,Ink,Mint,Gold,Coral] = colors;
 
 struct Layout {
 	float scale;
@@ -35,7 +40,7 @@ struct Layout {
 };
 Layout ui{};
 bool presented = false;
-int failedEpoch = -1;
+int failedEpoch[2] = {-1,-1};
 struct HealthTrail {
 	void* pawn;
 	int userid, capacity, last, peak;
@@ -73,7 +78,7 @@ void blit(Region r, int x, int y, int w, int h, COLORREF c, int alpha,
 	if (!SurfDrawTexturedUv(x,y,x+w,y+h,a.id,mirror ? u1 : u0,flip ? v1 : v0,
 		mirror ? u0 : u1,flip ? v0 : v1)) {
 		ui.atlas = nullptr;
-		failedEpoch = SurfUiFontEpoch();
+		failedEpoch[a.print] = SurfUiFontEpoch();
 	}
 }
 
@@ -82,6 +87,10 @@ void soft(Mark key, int x, int y, int w, int h, COLORREF c, int alpha,
 	if (!ui.atlas) return;
 	blit(ui.atlas->marks[key],ui.px(x),ui.px(y),ui.px(x+w)-ui.px(x),ui.px(y+h)-ui.px(y),
 		c,alpha,mirror,flip);
+}
+
+void brush(int x, int y, int w, int h, COLORREF color, int alpha=255) {
+	soft(Dots,x-w/16,y,w+w/8,h,color,alpha);
 }
 
 void corner(bool right, bool bottom, COLORREF color, int alpha) {
@@ -209,6 +218,68 @@ void healthRail(const TeamHudSlot& s, int index, int x, int y) {
 		box(x,y+h+2,int(w*s.revive),3,Paper);
 }
 
+void printFace(const TeamHudSlot& s, int x, int y, int size, int ordinal) {
+	const int id = TeamHudBindPlayerFace(s.steamAccount,s.character,s.incap);
+	brush(x-3,y-2,size+6,size+6,condition(s),216);
+	if (id >= 0) {
+		tint(s.dead ? Muted : Paper,s.dead ? 134 : 255);
+		SurfDrawTextured(ui.px(x),ui.px(y),ui.px(x+size),ui.px(y+size),id);
+	} else {
+		box(x,y,size,size,Ink,216);
+		if (!s.dead && !s.incap && !s.hanging && !s.cap) {
+			if (ordinal) number(x+size/2-8,y+size/2,22,ordinal,Paper);
+			else label(ui.caption,x+6,y+size/2,size-12,TeamHudCharName(s.character),Paper);
+		}
+	}
+	if (s.dead) stamp(Dead,x+size/2-13,y+size/2-12,Paper);
+	else if (s.incap || s.hanging || s.cap) {
+		box(x,y,size,size,Coral,82);
+		const int half = size/4;
+		box(x+size/2-half,y+size/2-4,half*2,8,Paper);
+		box(x+size/2-4,y+size/2-half,8,half*2,Paper);
+	}
+}
+
+void printSquad(const TeamHudSlot* const* rows, int n) {
+	const int base = ui.h-139;
+	const int step = (std::min)(88,(base-290)/(std::max)(1,n));
+	for (int i=0; i<n; ++i) {
+		const auto& s = *rows[i];
+		const int cy = base-(n-i)*step+step/2-6;
+		const int side = (std::min)(64,step-10);
+		const auto color = condition(s);
+		brush(42,cy-side/2,438,side,Ink,102);
+		printFace(s,36,cy-side/2,side,i+1);
+		const auto state = status(s);
+		const int hp = health(s);
+		int end = 346;
+		if (!s.dead) end -= number(end,cy-10,hp>999 ? 16 : 22,hp,color,true)+7;
+		if (state) {
+			const int w = (std::min)(96,int(SurfTextWFont(ui.caption.handle,state)/ui.scale)+4);
+			label(ui.caption,end-w,cy-10,w,state,color,true);
+			end -= w+5;
+		}
+		label(ui.name,109,cy-10,end-109,s.name,s.dead ? Muted : Paper);
+		healthRail(s,i,109,cy+8);
+		if (!s.dead) {
+			const int gear[] = {s.nade,s.kit,s.pills};
+			for (int k=0;k<3;++k) icon(362+36*k,cy-16,31,32,gear[k]);
+		}
+	}
+	const auto& me = *ui.self;
+	const auto color = condition(me);
+	const int hp = health(me);
+	brush(36,base,414,108,Ink,108);
+	printFace(me,36,base+2,98,0);
+	stamp(Cross,149,base+20,color);
+	const int tall = hp<100 ? 70 : hp<1000 ? 55 : hp<10000 ? 42 : 35;
+	const int nx = 205+number(198,base+39,tall,hp,color==Coral ? Coral : Paper);
+	label(ui.name,nx,base+24,437-nx,me.name,Paper,true);
+	label(ui.caption,nx,base+53,437-nx,status(me),color,true);
+	healthRail(me,kTeamHudCardMax,151,base+81);
+	if (me.tempHp>0 && !me.incap) stamp(Pill,438,base+76,Gold);
+}
+
 void squad() {
 	const TeamHudSlot* rows[kTeamHudCardMax]{};
 	int n = 0;
@@ -216,6 +287,7 @@ void squad() {
 		if (s.present && &s != ui.self) rows[n++] = &s;
 		if (n == kTeamHudCardMax) break;
 	}
+	if (g_optDeadPrint) return printSquad(rows,n);
 	const int base = ui.h-132, step = n > 4 ? 52 : 64;
 	const int top = base-n*step;
 	soft(Shade,0,top-72,618,ui.h-top+72,Ink,151,false,true);
@@ -293,6 +365,42 @@ void ammoArc(int clip, int capacity) {
 	blit(fill,x,y+skip,fill.w,fill.h,color,250);
 }
 
+void printWeapon(const int (&kinds)[5], int slot, int clip, int reserve, int capacity) {
+	const int right = ui.w-38, base = ui.h-192;
+	const auto& me = *ui.self;
+	brush(right-314,base,309,166,Ink,102);
+	for (int i=0;i<5;++i) {
+		const int y = base-280+54*i;
+		const bool current = i==slot;
+		brush(right-98,y,94,47,current ? Coral : Ink,current ? 210 : 92);
+		number(right-95,y+23,16,i+1,current ? Ink : kinds[i] ? Paper : Muted);
+		if (kinds[i]) icon(right-75,y+3,70,40,kinds[i],me.melee);
+		else box(right-44,y+22,11,2,Muted);
+	}
+	if (slot<0) return;
+	const int kind = kinds[slot];
+	icon(right-285,base+1,280,48,kind,me.melee);
+	label(ui.caption,right-290,base+71,156,TeamHudWepLabel(kind),Paper,true);
+	if (clip<0 || capacity<=0) return;
+	const auto color = clip*10<=capacity ? Coral : clip*5<=capacity ? Gold : Paper;
+	number(right,base+95,clip>999 ? 35 : clip>99 ? 55 : 70,clip,color,true,true);
+	if (slot==0) {
+		const int w = number(right-142,base+115,reserve>999 ? 30 : 38,reserve,Paper,true);
+		stamp(Slash,right-165-w,base+93,Gold);
+	}
+	// One case per round through twelve. Larger magazines use twelve segments.
+	const int cells = (std::min)(12,capacity);
+	const int filled = int((static_cast<long long>(std::min(clip,capacity))*cells+capacity-1)/capacity);
+	for (int i=0;i<cells;++i) {
+		const int x = right-280+i*280/cells;
+		const int w = (i+1)*280/cells-i*280/cells;
+		const auto tint = i<filled ? (color==Coral ? Coral : Gold) : Paper;
+		const int opacity = i<filled ? 255 : 57;
+		box(x,base+149,w-8,10,tint,opacity);
+		box(x+w-7,base+147,3,14,tint,opacity);
+	}
+}
+
 void loadout() {
 	const auto& me = *ui.self;
 	const int active = TeamHudReadHandleIdx(me.sampledPawn,g_offActiveWeapon);
@@ -306,15 +414,19 @@ void loadout() {
 	}
 	const int kind = slot >= 0 ? kinds[slot] : TW_None;
 	const int x = ui.w-546, y = ui.h-103;
-	soft(Shade,ui.w-713,ui.h-304,713,304,Ink,222,true,true);
-	corner(true,true,Gold,163);
+	if (!g_optDeadPrint) {
+		soft(Shade,ui.w-713,ui.h-304,713,304,Ink,222,true,true);
+		corner(true,true,Gold,163);
+	}
 	if (ui.self == &g_teamHudLocal) {
 		const int speed = int(std::clamp(LocalHorizSpeed(),0.f,9999.f)+.5f);
-		number(x+335,y-117,20,speed,Paper,true);
-		stamp(Unit,x+342,y-121,Paper);
-		stamp(Speed,x+380,y-121,Paper,76);
+		const int sx = g_optDeadPrint ? ui.w/2-93 : x+335;
+		const int sy = g_optDeadPrint ? ui.h-159 : y-117;
+		number(sx,sy,20,speed,Paper,true);
+		stamp(Unit,sx+7,sy-4,Paper);
+		stamp(Speed,sx+45,sy-4,Paper,76);
 		const int filled = (std::min)(speed,400);
-		stamp(Speed,x+380,y-121,speed>=300 ? Gold : Mint,255,0,sizes[Speed].w*filled/400);
+		stamp(Speed,sx+45,sy-4,speed>=300 ? Gold : Mint,255,0,sizes[Speed].w*filled/400);
 	}
 
 	int clip = -1, reserve = -1;
@@ -324,6 +436,7 @@ void loadout() {
 		if (slot == 0 && reserve < 0) reserve = gear.ammo;
 	}
 	ammoArc(clip,capacity);
+	if (g_optDeadPrint) return printWeapon(kinds,slot,clip,reserve,capacity);
 	if (clip >= 0) {
 		const auto c = clip*10 <= capacity ? Coral : clip*5 <= capacity ? Gold : Paper;
 		number(x+152,y-56,clip > 99 ? 55 : 70,clip,c,true);
@@ -374,12 +487,22 @@ void mission() {
 	}
 	// One continuous background for the complete mission group.
 	const int bottom = 151 + (SignalEnabled(SigDirector) ? 60 : 0);
-	soft(Shade,0,0,679,bottom+94,Ink,219);
-	corner(false,false,Mint,125);
-	stamp(Pulse,33,27,Gold);
-	int tx = 108;
+	if (g_optDeadPrint) {
+		brush(32,17,464,bottom-8,Ink,98);
+	} else {
+		soft(Shade,0,0,679,bottom+94,Ink,219);
+		corner(false,false,Mint,125);
+		stamp(Pulse,33,27,Gold);
+	}
+	int tx = g_optDeadPrint ? 44 : 108;
 	if (level.chapter > 0) {
-		tx += number(tx,43,35,level.chapter,Gold,false,true) + 9;
+		if (g_optDeadPrint) {
+			char chapter[24];
+			sprintf_s(chapter,"%02d",level.chapter);
+			const int w = int(strlen(chapter))*advance('0',35)+18;
+			brush(tx-9,18,w,53,Coral);
+		}
+		tx += number(tx,43,35,level.chapter,g_optDeadPrint ? Ink : Gold,false,true) + 9;
 		stamp(Divider,tx,26,Paper);
 		tx += 23;
 		tx += number(tx,43,35,level.total > 0 ? level.total : -1,Paper,false,true) + 20;
@@ -449,18 +572,24 @@ void mission() {
 void killStrip() {
 	const int center = ui.w/2;
 	const int y = 46;
-	soft(Glow,center-299,0,598,119,Ink,211);
+	if (g_optDeadPrint) brush(center-215,16,430,70,Ink,104);
+	else soft(Glow,center-299,0,598,119,Ink,211);
 	const wchar_t* captions[] = {
 		UiText(UiId::Text_b1024cf3,L"特感"), UiText(UiId::TabBoardColCi,L"普感"),
 		UiText(UiId::SignalMelee,L"刀杀"), UiText(UiId::SignalSkeet,L"空爆"),
 		UiText(UiId::SignalMeleeSkeet,L"刀爆")
 	};
-	stamp(KillsText,center-221,y-14,Paper);
-	stamp(Accent,center-221,y+9,Mint,202);
+	if (g_optDeadPrint) {
+		stamp(Dead,center-202,y-11,Paper);
+		brush(center-203,y+19,32,6,Coral);
+	} else {
+		stamp(KillsText,center-221,y-14,Paper);
+		stamp(Accent,center-221,y+9,Mint,202);
+	}
 	for (int i=0; i<5; ++i) {
 		const int x = center-152+i*75;
 		const int count = ElimCountAt(i);
-		const auto color = count == 0 ? Muted : i<3 ? Mint : Gold;
+		const auto color = count == 0 ? Muted : i<3 ? (g_optDeadPrint ? Paper : Mint) : Gold;
 		const int tall = count>99999 ? 13 : count>9999 ? 16 : 22;
 		number(x,y-10,tall,count,color,false,true);
 		label(ui.micro,x,y+15,i==4 ? 112 : 75,captions[i],Paper);
@@ -471,6 +600,7 @@ void directorStrip(int y) {
 	int phase = 0;
 	const bool known = DirectorTempoRead(&phase) && phase>=0 && phase<=3;
 	const COLORREF phases[] = {Gold,Coral,Paper,Mint};
+	if (g_optDeadPrint) brush(32,y-22,464,45,Ink,98);
 	stamp(DirectorText,34,y-16,Muted);
 	if (known) stamp(Mark(BuildUp+phase),34,y+5,phases[phase]);
 	else digits(34,y+12,22,"--",Muted);
@@ -512,7 +642,8 @@ void instruments() {
 	const int center = ui.w/2;
 	int line = ui.h-28;
 	auto telemetry = [&](const wchar_t* text, COLORREF color) {
-		soft(Glow,center-287,line-27,574,54,Ink,205);
+		if (g_optDeadPrint) brush(center-205,line-10,410,21,Ink,104);
+		else soft(Glow,center-287,line-27,574,54,Ink,205);
 		const int w = (std::min)(392,int(SurfTextWFont(ui.micro.handle,text)/ui.scale)+2);
 		label(ui.micro,center-w/2,line,w,text,color);
 		line -= 21;
@@ -531,7 +662,8 @@ void instruments() {
 		GetLocalTime(&t);
 		char clock[12];
 		sprintf_s(clock,"%02d:%02d:%02d",t.wHour,t.wMinute,t.wSecond);
-		digits(ui.w-513,ui.h-220,20,clock,Muted);
+		if (g_optDeadPrint) digits(ui.w-156,ui.h-228,20,clock,Paper,true);
+		else digits(ui.w-513,ui.h-220,20,clock,Muted);
 	}
 }
 
@@ -553,16 +685,17 @@ void dispatches() {
 				// Leave the minimap unobstructed if it occupies the feed corner.
 				int mx, my, size;
 				if (skeeto_nav::MinimapBounds(mx,my,size) && mx+size > ui.px(ui.w-530)
-					&& my < ui.px(top+152) && my+size < ui.px(ui.h-485))
+					&& my < ui.px(top+152) && my+size < ui.px(ui.h-(g_optDeadPrint ? 660 : 485)))
 					top = (std::max)(top,43+int((my+size)/ui.scale));
 			}
 			const int slide = row.age < 150u ? int(150u-row.age)/6 :
 				row.age > 4800u ? int(row.age-4800u)/9 : 0;
-			const int cy = top+41*i, right = ui.w-32+slide;
+			const int cy = top+41*i, right = ui.w-(g_optDeadPrint ? 57 : 32)+slide;
 			const int victim = (std::min)(164,int(SurfTextWFont(ui.name.handle,row.victim)/ui.scale)+3);
 			const int target = right-(row.headshot ? 39 : 0);
 			const int slash = target-victim-21;
-			soft(Shade,slash-351,cy-21,ui.w-(slash-351),44,Ink,172,true);
+			if (g_optDeadPrint) brush(slash-287,cy-18,right-slash+283,36,Ink,108);
+			else soft(Shade,slash-351,cy-21,ui.w-(slash-351),44,Ink,172,true);
 			if (row.headshot) stamp(Feed,right-30,cy-15,Gold);
 			label(ui.name,target-victim,cy,victim,row.victim,row.infected ? c : Mint,true);
 			stamp(Tick,slash,cy-11,row.local ? Gold : Mint);
@@ -574,11 +707,16 @@ void dispatches() {
 		if (!announce || toast || !row.local || !row.infected || row.age >= 1250u) continue;
 		toast = true;
 		const int cx = ui.w/2;
-		const int y = ui.h-104+int(row.age<150u ? (150u-row.age)/8 : 0);
+		const int y = ui.h-(g_optDeadPrint ? 107 : 104)+int(row.age<150u ? (150u-row.age)/(g_optDeadPrint ? 10 : 8) : 0);
 		const int portrait = KillFeedBindVictimPortrait(row.victimKind);
 		const int spread = (std::min)(39,int(row.age/5u));
-		soft(Glow,cx-185,y-61,370,122,Ink,220);
-		soft(Glow,cx-120,y-49,112,98,c,row.age<240u ? int(240u-row.age)/2 : 0);
+		if (g_optDeadPrint) {
+			brush(cx-122,y-29,244,58,Ink,109);
+			brush(cx-55,y-25,159,29,Coral);
+		} else {
+			soft(Glow,cx-185,y-61,370,122,Ink,220);
+			soft(Glow,cx-120,y-49,112,98,c,row.age<240u ? int(240u-row.age)/2 : 0);
+		}
 		if (portrait >= 0) {
 			tint(RGB(255,255,255),255);
 			SurfDrawTextured(ui.px(cx-109),ui.px(y-24),ui.px(cx-61),ui.px(y+24),portrait);
@@ -588,7 +726,7 @@ void dispatches() {
 			stamp(Toast,cx-111,y-24,c);
 		}
 		label(ui.name,cx-48,y-10,146,row.headshot ? UiText(UiId::SignalHeadshot,L"爆头")
-			: UiText(UiId::SignalKill,L"击杀"),Paper);
+			: UiText(UiId::SignalKill,L"击杀"),g_optDeadPrint ? Ink : Paper);
 		label(ui.caption,cx-48,y+14,146,row.victim,c);
 		box(cx-123-spread,y,spread,2,c);
 		box(cx+102,y,spread,2,c);
@@ -598,7 +736,7 @@ void dispatches() {
 } // namespace
 
 bool SignalHudWanted() {
-	return g_optSignalHud && !HudCustomHidden() && !g_hudPostMissionQuiet
+	return HudSuiteEnabled() && !HudCustomHidden() && !g_hudPostMissionQuiet
 		&& !HudLayoutSubPage()
 		&& (g_dbgLocalTeam.load(std::memory_order_relaxed) == 1
 			|| (g_dbgLocalTeam.load(std::memory_order_relaxed) == 2 && !TeamHudLocalIsSpectating()));
@@ -609,7 +747,7 @@ bool SignalHudNeedsKillFeed() {
 }
 
 bool SignalHudReplacingStock() {
-	return presented && SignalHudWanted();
+	return presented && ui.atlas && ui.atlas->print == g_optDeadPrint && SignalHudWanted();
 }
 
 void SignalHudReset() {
@@ -621,7 +759,7 @@ void SignalHudReset() {
 
 bool SignalHudBegin() {
 	presented = false;
-	if (!SignalHudWanted() || IdleSwapHudQuietActive() || failedEpoch == SurfUiFontEpoch()) return false;
+	if (!SignalHudWanted() || IdleSwapHudQuietActive() || failedEpoch[g_optDeadPrint] == SurfUiFontEpoch()) return false;
 	ui.self = &g_teamHudLocal;
 	if (g_dbgLocalTeam.load(std::memory_order_relaxed) == 1) {
 		ui.self = nullptr;
@@ -642,10 +780,11 @@ bool SignalHudBegin() {
 	ui.w = int(sw/ui.scale+.5f);
 	ui.h = int(sh/ui.scale+.5f);
 	ui.now = GetTickCount();
-	ui.atlas = signal_art::Acquire(ui.scale);
+	colors = g_optDeadPrint ? printColors : signalColors;
+	ui.atlas = signal_art::Acquire(ui.scale,g_optDeadPrint);
 	if (!ui.atlas) return false;
 	constexpr int flags = kFontFlagAntiAlias | kFontFlagDropShadow;
-	constexpr int italic = flags | 0x001; // vgui::ISurface::FONTFLAG_ITALIC
+	const int italic = g_optDeadPrint ? flags : flags | 0x001; // vgui::ISurface::FONTFLAG_ITALIC
 	if (!SurfAcquireOwnedHudFont(ui.name,ui.px(24),800,italic)
 		|| !SurfAcquireOwnedHudFont(ui.caption,ui.px(18),700,flags)
 		|| !SurfAcquireOwnedHudFont(ui.micro,ui.px(15),700,flags)

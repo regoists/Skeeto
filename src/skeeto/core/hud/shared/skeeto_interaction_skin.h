@@ -9,6 +9,22 @@ inline constexpr int kDefaultStyle = 2;
 constexpr int NormalizeStyle(int style) { return style >= 0 && style <= 2 ? style : kDefaultStyle; }
 constexpr int NextStyle(int style) { return (NormalizeStyle(style) + 1) % 3; }
 
+inline void DrawPrint(int x, int y, int w, int h, float frac) {
+    SurfColor(16,15,12,108);
+    SurfFill(x-2,y-2,x+w+2,y+h+2);
+    SurfColor(255,239,208,62);
+    SurfFill(x,y,x+w,y+h);
+    const int fill = int(frac*w+.5f);
+    if (fill > 0) {
+        SurfColor(255,239,208,255);
+        SurfFill(x,y,x+fill,y+h);
+        SurfColor(255,80,57,255);
+        SurfFill(x+fill-1,y-2,x+fill+1,y+h+2);
+    }
+    SurfColor(16,15,12,148);
+    for (int i=1;i<4;++i) SurfFill(x+w*i/4,y,x+w*i/4+1,y+h);
+}
+
 struct Plate {
     const char* material;
     int baseRows;

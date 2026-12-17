@@ -12,6 +12,7 @@
 #include "view/skeeto_xhair_surface.h"
 #include "view/skeeto_xhair_style.h"
 #include "view/skeeto_tps_aim.h"
+#include "view/skeeto_weapon_actions.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_memread.h"
@@ -508,7 +509,7 @@ static bool ReachAnimSeqInfo(void* vm, int seq, ReachSeqInfo* out) {
 }
 
 bool SkeetoXhairSuppressed() {
-	return g_reachAnimSuppress || g_reloadOverlaySuppressXhair;
+	return g_reachAnimSuppress || g_reloadOverlaySuppressXhair || WeaponActionsHidesXhair();
 }
 
 void ReachAnimRefreshSuppress() {

@@ -166,7 +166,7 @@ line(y,cText,UiText(UiId::CacheOffloadStatusAction,L"[3] 输出缓存状态到�
 y=SurfWrapDesign(y,cHint,UiText(UiId::CacheOffloadStatusHint,L"skeeto_cache_status 可查看各类接入、源缓存、锁定量及取回次数。"),MenuHintGap());y+=8;
 swprintf_s(buf,192,UiText(UiId::CacheHudToggle,L"[4] 缓存搬运 HUD %s"),onoff(g_optCacheOffloadHud));
 line(y,g_optCacheOffload?col(g_optCacheOffloadHud):cMuted,buf);y+=MenuDesignLineH()+4;
-y=SurfWrapDesign(y,cHint,UiText(UiId::CacheHudToggleHint,L"默认开启，依赖缓存搬运总开关。当前外置不等于 AV 净节省；设置页显示标为示例的演示数据。"),MenuHintGap());y+=8;
+y=SurfWrapDesign(y,cHint,UiText(UiId::CacheHudToggleHint,L"默认关闭，依赖缓存搬运总开关。当前外置不等于 AV 净节省；设置页显示标为示例的演示数据。"),MenuHintGap());y+=8;
 swprintf_s(buf,192,UiText(UiId::CacheHudSize,L"[5] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift+`-`/`=`"),g_cacheHudScale,g_cacheHudFont);
 line(y,g_optCacheOffload?cAdjust:cMuted,buf);y+=MenuDesignLineH()+4;
 y=SurfWrapDesign(y,cHint,UiText(UiId::CacheHudSizeHint,L"方向键全屏挪位置，Shift 大步。维护均/峰为最近窗口，取回峰为本次启动观测最高值；仅覆盖本模块计时范围。"),MenuHintGap());y+=8;

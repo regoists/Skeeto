@@ -24,9 +24,10 @@ inline constexpr int heights[] = {70,55,42,38,35,30,22,20,16,13};
 struct Region { int x, y, w, h; };
 struct Atlas {
 	int width, height, id;
+	bool print;
 	Region marks[Count];
 	Region numbers[71][10];
 	Region colon, dash;
 };
-const Atlas* Acquire(float scale);
+const Atlas* Acquire(float scale, bool print);
 }

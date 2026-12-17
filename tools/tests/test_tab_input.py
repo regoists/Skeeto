@@ -18,6 +18,7 @@ SOURCE = r'''
 struct SkeetoSettingsModule;
 bool SkeetoSettingsRegister(const SkeetoSettingsModule&) { return true; }
 
+bool g_optDeadPrint = false;
 void* g_engine = reinterpret_cast<void*>(1);
 std::atomic_bool g_paintGameUiVisible{false};
 static bool inGame = true, loading = false, hidden = false, features = true;

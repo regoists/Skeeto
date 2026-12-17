@@ -1,5 +1,6 @@
 #include "tab/skeeto_panel_draw.h"
 
+#include "settings/skeeto_hud_gate_settings.h"
 #include <cstring>
 
 // Presets: body + header band + alternate row, then accent/highlight/text.
@@ -25,6 +26,12 @@ static int PsClamp(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : 
 
 // Paint: table lookups on the cached struct only.
 void PanelStyleResolve(const PanelStyle& st, PanelStyleColors* o) {
+	// Only TAB and chapter panels consume this palette. Leave saved presets intact.
+	if (g_optDeadPrint && !HudCustomHidden()) {
+		*o = {16,15,12, 56,29,21, 69,59,47, PsClamp(st.alpha,60,100)*110/100,
+			255,102,69, 255,196,82, RGB(255,239,208), 0,0,st.zebra};
+		return;
+	}
 	const int bg = PsClamp(st.bg, 0, kPsBgCustom);
 	if (bg == kPsBgCustom) {
 		o->bodyR = PsClamp(st.cr, 0, 255);

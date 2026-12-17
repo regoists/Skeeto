@@ -401,7 +401,7 @@ assert "g_menuVisible && !g_menuParked" in cpp_body(
 
 
 script_item_count = initializer_count(script_items)
-assert script_item_count == 26
+assert script_item_count == 27
 _script_english = locate("skeeto_ui_en.inc").read_text(encoding="utf-8-sig")
 for ui_id, digit, mod_name in re.findall(r'\{UiId::(\w+), L"(\[\d+\] )[^"]+，即([^"]+)", SkeetoScriptMenuAction::', script_items):
     expected = digit + mod_name.replace("【进入设置】", "[Settings]")

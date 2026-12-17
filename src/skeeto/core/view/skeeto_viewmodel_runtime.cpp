@@ -9,6 +9,7 @@
 #include "view/skeeto_skviewmodel.h"
 #include "shared/skeeto_ui_text.h"
 #include "view/skeeto_viewmodel_io.h"
+#include "view/skeeto_weapon_actions.h"
 #include "settings/skeeto_viewmodel_settings.h"
 #include "view/skeeto_tps_aim_externs.h"
 
@@ -259,13 +260,18 @@ static void __fastcall Hooked_ViewModelCalc(void* self, void*, void* player,
     g_vmOriginal(self, player, eyeOrigin, eyeAngles);
     if (GetCurrentThreadId() != g_paintTid) return;
     ++g_vmCalcCalls;
-    if (!g_viewModelSettings.enabled || !g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()
-        || player != g_vmLocal || !g_vmReady || g_vmHookFailed) return;
+    if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()
+        || player != g_vmLocal || g_vmHookFailed) return;
+    const bool profileOn = g_viewModelSettings.enabled && g_vmReady;
+    const float ads = WeaponActionsAdsBlend(); // 0 unless ADS is enabled and aiming
+    if (!profileOn && ads <= 0.f) return;
     const ViewModelBinding* binding = nullptr;
     for (const auto& b : g_vmBindings) if (b.entity == self) { binding = &b; break; }
-    if (!binding || binding->profile < 0) return;
-    const auto& pose = g_vmStore.records[binding->profile].pose;
-    if (!pose.active) return;
+    if (!binding) return;
+    const skviewmodel::Pose* profilePose = nullptr;
+    if (profileOn && binding->profile >= 0 && g_vmStore.records[binding->profile].pose.active)
+        profilePose = &g_vmStore.records[binding->profile].pose;
+    if (!profilePose && ads <= 0.f) return;
     // A weapon/model can change between Paint and Calc. Never apply the old
     // model's profile during that frame; binding is refreshed on next Paint.
     short modelIndex = 0; void* header = nullptr; void* rawHeader = nullptr;
@@ -275,9 +281,21 @@ static void __fastcall Hooked_ViewModelCalc(void* self, void*, void* player,
     skviewmodel::Vec origin{}, angles{}, finalOrigin{}, finalAngles{};
     if (!EntReadBlock(self, 0xa0, &origin, sizeof(origin))
         || !EntReadBlock(self, 0xc4, &angles, sizeof(angles))) return;
-    skviewmodel::Apply(pose, eyeAngles, origin, angles, &finalOrigin, &finalAngles);
+    finalOrigin = origin; finalAngles = angles;
+    bool rotated = false;
+    if (profilePose) {
+        skviewmodel::Apply(*profilePose, eyeAngles, origin, angles, &finalOrigin, &finalAngles);
+        rotated = profilePose->rotated;
+    }
+    if (ads > 0.f) {
+        // ADS stacks on the profile pose, so a per-model hip position is kept as the starting point.
+        const skviewmodel::Pose adsPose = WeaponActionsAdsPose(ads);
+        const skviewmodel::Vec baseOrigin = finalOrigin, baseAngles = finalAngles;
+        skviewmodel::Apply(adsPose, eyeAngles, baseOrigin, baseAngles, &finalOrigin, &finalAngles);
+        rotated = rotated || adsPose.rotated;
+    }
     g_vmSetOrigin(self, finalOrigin);
-    if (pose.rotated) g_vmSetAngles(self, finalAngles);
+    if (rotated) g_vmSetAngles(self, finalAngles);
     ++g_vmApplied;
 }
 static bool ViewModelInstall(void* entity) {
@@ -709,7 +727,8 @@ void ViewModelGamePump() {
     // Disabled + closed + no pending IO: one flag check, no module work.
     const bool menu = g_menuVisible && !g_menuParked && g_menuPage == kMenuPageViewModel;
     const bool pendingSave = g_vmDirty && g_vmWritable && !g_vmSaveFailed;
-    if (!g_viewModelSettings.enabled && !menu && !g_vmIoBusy && !pendingSave && (!g_vmHooked || g_vmHookFailed) && !g_vmMirrorActive) return;
+    const bool adsWanted = WeaponActionsAdsWanted(); // ADS rides the same Calc hook without the profile feature
+    if (!g_viewModelSettings.enabled && !adsWanted && !menu && !g_vmIoBusy && !pendingSave && (!g_vmHooked || g_vmHookFailed) && !g_vmMirrorActive) return;
     const auto result = ViewModelIoTakeResult(g_vmStore);
     if (result != ViewModelIoResult::None) {
         g_vmIoBusy = false;
@@ -733,16 +752,17 @@ void ViewModelGamePump() {
     if (g_vmDirty && !g_vmSaveFailed && (int32_t)(GetTickCount() - g_vmSaveAt) >= 0)
         ViewModelRequestSave();
     const bool wanted = g_viewModelSettings.enabled && g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
+    const bool hookWanted = wanted || adsWanted;
     if (!wanted) {
         // Drop entity pointers before any scale/mirror teardown work.
-        g_vmLocal = nullptr; for (auto& b : g_vmBindings) { b = {}; b.profile = -1; }
+        if (!adsWanted) { g_vmLocal = nullptr; for (auto& b : g_vmBindings) { b = {}; b.profile = -1; } }
         ViewModelScaleFieldPump(false);
         ViewModelMirrorPump(false);
-        ViewModelRemove();
+        if (!adsWanted) ViewModelRemove();
     }
     // Live engine edge: g_paintInGame can lag one Paint behind disconnect/Free.
     const bool worldLive = g_engine && EngConnected() && EngInGame() && !EngDrawingLoading();
-    if ((!wanted && !menu) || !g_paintInGame.load(std::memory_order_relaxed) || !worldLive
+    if ((!hookWanted && !menu) || !g_paintInGame.load(std::memory_order_relaxed) || !worldLive
         || g_offViewModel < 0 || g_offModelIndex < 0) {
         g_vmLocal = nullptr; for (auto& b : g_vmBindings) { b = {}; b.profile = -1; }
         ViewModelScaleFieldPump(false);
@@ -762,7 +782,7 @@ void ViewModelGamePump() {
     }
     g_vmLocal = local;
     for (int i = 0; i < 2; ++i) ViewModelBind(i, EntFromHandle(handles[i]));
-    if (wanted && !g_vmHooked && !g_vmHookFailed && g_vmBindings[0].entity) {
+    if (hookWanted && !g_vmHooked && !g_vmHookFailed && g_vmBindings[0].entity) {
         if (!ViewModelInstall(g_vmBindings[0].entity)) {
             g_vmHookFailed = true; g_vmStatus = UiId::VmStatusHookError; MenuMarkDirty();
         }

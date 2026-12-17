@@ -169,6 +169,8 @@ int main() {
     for (bool enabled : {true, false}) {
         const int parts = enabled ? (1 << SigAnnouncement) : (1 << SigFeed);
         g_signalMask = parts;
+        g_optDeadPrint = enabled;
+        g_deadPrintMask = kSignalAll ^ parts;
         g_optSiPresenceCommon = enabled;
         TankRockPathSetEnabled(enabled);
         SettingsFileSave writer(path);
@@ -179,6 +181,7 @@ int main() {
         TankRockPathSetEnabled(!enabled);
         Load(path);
         assert(TankRockPathEnabled() == enabled);
+        assert(g_optDeadPrint == enabled && g_deadPrintMask == (kSignalAll ^ parts));
         assert(g_signalMask == parts && g_optSiPresenceCommon == enabled);
     }
     Write(path, "");
@@ -200,6 +203,7 @@ int main() {
     assert(!g_optTankSpawnNotice && !g_optHordeNotice);
     assert(g_tankNoticeHudScale == 100 && g_tankNoticeHudLayoutFont == 22);
     assert(!g_optSignalHud && g_signalMask == kSignalAll);
+    assert(!g_optDeadPrint && g_deadPrintMask == kSignalAll);
     assert(!HudHideOptions().master && !HudHideOptions().script);
     assert(!g_chapStatsSettings.enabled && g_chapStatsSettings.resScale);
     assert(g_chapStatsSettings.maxRows == 8 && g_chapStatsSettings.style.alpha == 91);

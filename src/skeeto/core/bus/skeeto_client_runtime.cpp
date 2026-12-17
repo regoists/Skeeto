@@ -42,6 +42,7 @@
 #include "clientux/system/skeeto_hold_to_fire.h"
 #include "clientux/system/skeeto_hold_to_fire_externs.h"
 #include "view/skeeto_tps_aim.h"
+#include "view/skeeto_weapon_actions.h"
 #include "view/skeeto_cf_xhair.h"
 #include "clientux/combat/skeeto_stagger_hud.h"
 #include "clientux/combat/skeeto_stagger_hud_externs.h"
@@ -3160,7 +3161,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	// Retire the old generation before any module samples the new world.
 	PumpGameThreadMapEnterReset();
 	WeaponCapacityPump(playableWorld && !loadingWorld && g_ready.load(std::memory_order_acquire) && SkeetoFeaturesOn()
-		&& ((!HudCustomHidden() && (g_optTeamHud || g_optSignalHud || g_optAmmoHud || g_optAmmoHudSecClip || g_ammoGfxStyle != 0))
+		&& ((!HudCustomHidden() && (g_optTeamHud || HudSuiteEnabled() || g_optAmmoHud || g_optAmmoHudSecClip || g_ammoGfxStyle != 0))
 			|| g_overlayHudSettings.ammo.enabled || g_optClientLowAmmoSound
 			|| g_optShotgunReloadPump || g_optShotgunReloadAuto));
 	SiHealthHitArmTick(playableWorld && !loadingWorld);
@@ -3178,6 +3179,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	FeedbackPickerPump();
 	FeedbackPickerPreviewPump();
 	MainUiQuickTestLoadoutPump();
+	WeaponActionsPump(); // ADS blend and inspect requests; disabled path is O(1). Runs before the viewmodel hook consumes it.
 	ViewModelGamePump();
 	WModelScaleGamePump();
 	LastMusicPaintPump(); // Driver-only: bounded roster sampling, no HUD or sound hook.

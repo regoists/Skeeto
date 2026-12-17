@@ -106,7 +106,7 @@ int main() {
     NetGraphSettingsLoadEnd();
     assert(g_netGraphHudFont == kHudFontMax && g_netGraphHudLayoutFont == kHudFontMax);
 
-    assert(g_optCacheOffloadHud && g_cacheHudDirty && g_cacheHudFont == 16
+    assert(!g_optCacheOffloadHud && g_cacheHudDirty && g_cacheHudFont == 16
            && g_cacheHudScale == 100 && g_cacheHudAlign == 1 && !g_cacheHudAbs
            && g_cacheHudOffX == 24 && g_cacheHudOffY == 168);
     g_cacheHudDirty = false;
@@ -119,9 +119,9 @@ int main() {
     g_cacheHudOffX = 9000; g_cacheHudOffY = 6000;
     ClampCacheOffloadHud();
     assert(g_cacheHudAlign == 3 && g_cacheHudOffX == 7680 && g_cacheHudOffY == 4320);
-    g_optCacheOffloadHud = false;
+    g_optCacheOffloadHud = true;
     CacheOffloadHudResetSettings();
-    assert(g_optCacheOffloadHud && g_cacheHudDirty && g_cacheHudFont == 16
+    assert(!g_optCacheOffloadHud && g_cacheHudDirty && g_cacheHudFont == 16
            && g_cacheHudScale == 100 && g_cacheHudAlign == 1 && !g_cacheHudAbs
            && g_cacheHudOffX == 24 && g_cacheHudOffY == 168);
 

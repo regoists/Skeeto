@@ -19,8 +19,11 @@ bool HudCustomHidden();
 enum SignalPart { SigKills, SigDirector, SigMemory, SigNetwork, SigTime, SigFeed, SigAmmo, SigAnnouncement, SigCount };
 constexpr int kSignalAll = (1 << SigCount) - 1;
 extern int g_signalMask;
+extern bool g_optDeadPrint;
+extern int g_deadPrintMask;
+inline bool HudSuiteEnabled() { return g_optSignalHud || g_optDeadPrint; }
 inline bool SignalEnabled(SignalPart part) {
-	return g_optSignalHud && (g_signalMask & (1 << part)) && !HudCustomHidden();
+	return HudSuiteEnabled() && ((g_optDeadPrint ? g_deadPrintMask : g_signalMask) & (1 << part)) && !HudCustomHidden();
 }
 void HudGateSettingsResetDefaults();
 void HudGateSettingsLoadBegin();
