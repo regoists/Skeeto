@@ -19,7 +19,7 @@ bool Pack(Atlas& a, float scale) {
 	struct Shelf { int y, h, used; };
 	Shelf rows[48]{};
 	int count = 0, nextY = 2;
-	auto place = [&](Region& r, int w, int h) {
+	auto pack = [&](Region& r, int w, int h) {
 		for (int i=0; i<count; ++i) {
 			auto& row = rows[i];
 			if (h > row.h || row.used+w+2 > a.width) continue;
@@ -33,17 +33,36 @@ bool Pack(Atlas& a, float scale) {
 		nextY += h+2;
 		return true;
 	};
+	// The taller print artwork needs height-ordered shelves to fit both existing texture sizes.
+	Region* queue[Count + 10*_countof(heights) + 2];
+	int pending=0;
+	auto place = [&](Region& r,int w,int h) {
+		if (!a.print) return pack(r,w,h);
+		r = {0,0,w,h};
+		queue[pending++]=&r;
+		return true;
+	};
 	auto px = [scale](int v) { return int(v*scale+.5f); };
 	for (int i=0; i<Count; ++i) {
+		if (!a.print && i>=Moth) break;
+		if (a.print && i>=Plate && i<=ItemEdge) continue;
 		const auto size = sizes[i];
 		const bool fixed = i == Shade || i == Glow;
-		if (!place(a.marks[i],fixed ? size.w : px(size.w),fixed ? size.h : px(size.h))) return false;
+		if (!place(a.marks[i],fixed ? size.w : px(Width(Mark(i),a.print)),fixed ? size.h : px(size.h))) return false;
 	}
 	for (int h : heights) {
 		for (auto& d : a.numbers[h])
 			if (!place(d,px((h*3+2)/4),px(h))) return false;
 	}
-	return place(a.colon,px(7),px(20)) && place(a.dash,px(13),px(22));
+	if (!place(a.colon,px(7),px(20)) || !place(a.dash,px(13),px(22))) return false;
+	if (a.print) {
+		std::sort(queue,queue+pending,[](const Region* a,const Region* b) {
+			return a->h!=b->h ? a->h>b->h : a->w>b->w;
+		});
+		for (int i=0;i<pending;++i)
+			if (!pack(*queue[i],queue[i]->w,queue[i]->h)) return false;
+	}
+	return true;
 }
 
 void Fit(Graphics& g, Region r, int w, int h) {
@@ -324,9 +343,61 @@ float BrushCoverage(int x, int y, float u, float v) {
 		* ((grain&255)<13 ? .52f : 1.f);
 }
 
+// Draw the wing engraving at the same resolution as the live type. Resolve
+// the mask once at bake time; no pixel loop or file access during play.
+void PrintArt(BYTE* data, const Atlas& a, float scale) {
+	static constexpr unsigned wings[] = {
+#include "dead_print_moth.inc"
+	};
+	static_assert(_countof(wings)==512*256/32);
+	for (int key=Moth;key<Count;++key) {
+		const auto r = a.marks[key];
+		const float angle = key<Card ? 0.f : ((key-Card)/2)*.10472f;
+		const float co=cosf(angle), si=sinf(angle);
+		for (int y=0;y<r.h;++y) for (int x=0;x<r.w;++x) {
+			const float dx=x+.5f-r.w*.5f, dy=y+.5f-r.h*.5f;
+			const unsigned grain = (x*7919u+y*51347u)*2246822519u;
+			float alpha=0;
+			if (key==Moth) {
+				int hits=0;
+				for (int j=0;j<4;++j) {
+					const int sy=(y*4+j)*256/(4*r.h);
+					for (int i=0;i<4;++i) {
+						const int sx=(x*4+i)*512/(4*r.w);
+						hits+=(wings[16*sy+sx/32]>>(sx%32))&1u;
+					}
+				}
+				alpha=hits/16.f;
+			} else if (key==Sun || key==Rays) {
+				const float radius=sqrtf(dx*dx+dy*dy)/scale;
+				if (key==Sun) {
+					alpha=coverage((47-radius)*scale)+coverage((1.f-fabsf(radius-50))*scale);
+				} else {
+					const float phase=atan2f(dy,dx)*24.f/3.14159265f;
+					const float ray=roundf(phase);
+					const float length=int(ray)%3 ? 61.f : 71.f;
+					const float side=(length-radius)*.125f-7.f*fabsf(phase-ray);
+					alpha=coverage((std::min)(side,radius-53)*scale);
+				}
+			} else {
+				const float u=fabsf(dx*co+dy*si)/scale, v=fabsf(dy*co-dx*si)/scale;
+				const float edge=(std::min)((std::min)(31-u,46-v),72-u-v);
+				const float pip=fabsf(u-23)+fabsf(v-38);
+				alpha=(key-Card)%2 ? coverage((1.f-fabsf(edge-2))*scale)
+					+coverage((3.f-pip)*scale) : coverage(edge*scale);
+			}
+			if ((grain>>24)<9) alpha*=.65f;
+			BYTE* pixel=data+4*((r.y+y)*a.width+r.x+x);
+			pixel[0]=pixel[1]=pixel[2]=255;
+			pixel[3]=BYTE((std::min)(1.f,alpha)*255+.5f);
+		}
+	}
+}
+
 void Finishes(BYTE* data, const Atlas& a, float scale) {
 	for (Mark key : {Shade,Glow,Plate,Edge,Secondary,SecondaryEdge,Item,ItemEdge,
 		Speed,Accent,Badge,Bar,Stripes,Rail,Life,Buffer,Track,Dots,ArcBase,ArcFill,Rhythm}) {
+		if (a.print && key>=Plate && key<=ItemEdge) continue;
 		const auto r = a.marks[key];
 		const float skew = key >= Speed || key == Badge ? .34f : .245f;
 		const float stroke = (std::max)(1.f,1.25f*scale);
@@ -399,7 +470,10 @@ void Finishes(BYTE* data, const Atlas& a, float scale) {
 					if (key == Bar || key == Life || key == Track || key == Rail ||
 						key == Stripes || key == Buffer) {
 						// Keep all fills registered, even for a single point of health.
-						const float ink = BrushCoverage(x,y,.5f,v);
+						const float bristle = .035f + .12f*((unsigned(x)*2654435761u)>>24)/255.f;
+						const float nick = (key>=Life && fabsf(fmodf(u*4+.5f,1.f)-.5f)<.014f) ? .34f : 1.f;
+						const float ink = BrushCoverage(x,y,.5f,v)*nick*
+							coverage(((std::min)(v,1-v)-bristle)*r.h);
 						if (key == Stripes || key == Buffer) alpha *= ink;
 						else alpha = ink * (key == Track || key == Rail ? .28f : 1.f);
 						luma = 255;
@@ -448,7 +522,7 @@ const Atlas* Acquire(float requested, bool print) {
 	static int epoch = -1;
 	static void* surface = nullptr;
 	static bool ready = false;
-	const float scale = std::clamp(requested,.5f,2.25f);
+	const float scale = std::clamp(requested,print ? .4f : .5f,2.25f);
 	const int current = SurfUiFontEpoch();
 	if (surface == g_surf && epoch == current && scale == lastScale && a.print == print) return ready ? &a : nullptr;
 	if (surface != g_surf) ids[0] = ids[1] = -1;
@@ -468,6 +542,7 @@ const Atlas* Acquire(float requested, bool print) {
 	std::unique_ptr<BYTE[]> pixels(new (std::nothrow) BYTE[a.width*a.height*4]);
 	if (!pixels || !Bake(pixels.get(),a)) return nullptr;
 	Finishes(pixels.get(),a,scale);
+	if (print) PrintArt(pixels.get(),a,scale);
 	if (ids[large] < 0) ids[large] = factory.create(factory.surface,true);
 	a.id = ids[large];
 	ready = a.id >= 0 && Upload(a,pixels.get());

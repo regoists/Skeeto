@@ -183,7 +183,7 @@ void HudSuiteMenuPaint(Line line, Rule rule, Footer footerNav, COLORREF title, C
 		y += MenuDesignLineH();
 	}
 	if (g_menuPage == kMenuPageDeadPrint)
-		SurfWrapDesign(y,muted,UiText(UiId::DeadPrintDesc,L"    末日铅印：纵向装备栏、弹壳计数和油墨血条。两个套件互斥，分别保存组件设置。"),MenuHintGap());
+		SurfWrapDesign(y,muted,UiText(UiId::DeadPrintDesc,L"    末日铅印：上方横排队友，下方蛾纹两侧显示血量与弹药，右下角为装备手牌。两个套件互斥，分别保存组件设置。"),MenuHintGap());
 	if (g_menuPage == kMenuPageSignalParts || g_menuPage == kMenuPageDeadPrintParts)
 		SurfWrapDesign(y,muted,UiText(UiId::SignalPartsHint,L"    右上角击杀列表和底部个人击杀广播可分别开关。"),MenuHintGap());
 	if (g_menuPage == kMenuPageSignal)

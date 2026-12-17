@@ -16,6 +16,7 @@ const wchar_t* const g_uiEnglishText[] = {
 #undef SKEETO_UI
 };
 bool g_optDeadPrint, g_optSignalHud, g_hudPostMissionQuiet, hidden, preview, quiet, observer, fail;
+int wingsDrawn, cardFrames;
 int width, height, active, magazineReads, atlasCreates, calls, epoch;
 int g_offActiveWeapon = 8;
 int g_deadPrintMask=kSignalAll, g_localUserId=11, g_signalMask=kSignalAll;
@@ -60,10 +61,11 @@ void SurfSetTextureRGBA(int,const unsigned char* rgba,int w,int h,int) {
     ++uploads;
     textureW=w; textureH=h;
     Atlas check{};
+    check.print=g_optDeadPrint;
     check.width=w; check.height=h;
     assert(Pack(check,ui.scale));
     for (auto r : {check.marks[Biohazard],check.marks[Tank],check.marks[Claws],check.marks[Feed],
-                   check.marks[Edge],check.marks[Speed],check.marks[TankText],
+                   check.marks[check.print ? Moth : Edge],check.marks[Speed],check.marks[TankText],
                    check.marks[ArcFill],check.marks[DirectorText],check.numbers[70][5],check.numbers[20][2]}) {
         int partial=0;
         for (int y=0;y<r.h;++y) for (int x=0;x<r.w;++x) {
@@ -75,6 +77,7 @@ void SurfSetTextureRGBA(int,const unsigned char* rgba,int w,int h,int) {
 }
 bool SurfTryTextureSize(int,int* w,int* h) { *w=textureW; *h=textureH; return true; }
 bool skeeto_nav::MinimapBounds(int& x,int& y,int& size) {
+    if (width==800) { x=8; y=10; size=180; return true; }
     x=width-440; y=20; size=420;
     return width==2560 && height==1440;
 }
@@ -114,6 +117,23 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
         fillHeight=b-y;
         assert(b==ui.px(ui.h/2)-map.marks[ArcFill].h/2+map.marks[ArcFill].h);
     }
+    if (g_optDeadPrint) {
+        const auto wing=map.marks[Moth];
+        if (sx==wing.x && sy==wing.y) {
+            assert(abs(x+r-width)<ui.px(6) && y>height*3/4);
+            ++wingsDrawn;
+        }
+        for (auto key : {Card,CardEdge,CardTilt,CardTiltEdge,CardFan,CardFanEdge}) {
+            const auto area=map.marks[key];
+            if ((sx==area.x || sx==area.x+area.w) && sy==area.y) {
+                assert(x>width/2 && y>height*3/4);
+                assert(fabsf(fabsf(s-u)*(textureW-1)-(r-x))<1.01f);
+                assert(fabsf(fabsf(t-v)*(textureH-1)-(b-y))<1.01f);
+                ++cardFrames;
+                return !fail;
+            }
+        }
+    }
     for (auto key : {Shade,Glow,Dots}) {
         const auto area=map.marks[key];
         if (sx>=area.x && sx<=area.x+area.w && sy>=area.y && sy<=area.y+area.h)
@@ -130,7 +150,9 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
     if (isMark(Witch) && y>height/2) ++witchIcons;
     if (isMark(KillsText)) {
         ++killTitles;
-        assert(x==ui.px(ui.w/2-221) && y<height/8);
+        assert(x==ui.px(g_optDeadPrint ? 84 : ui.w/2-221));
+        if (g_optDeadPrint && width==800) assert(y>190);
+        else assert(y<height/8);
     }
     if (sx==map.marks[TankText].x && sy==map.marks[TankText].y) ++legendDraws;
     if (width==2560 && height==1440 && sx==map.marks[Feed].x && sy==map.marks[Feed].y)
@@ -165,11 +187,13 @@ bool KillFeedRecent(int i,DWORD,KillFeedEntry& row) {
 }
 
 int main() {
-    for (int step=500; step<=2250; ++step) {
+    for (int step=400; step<=2250; ++step) {
         Atlas packed{};
         const float scale=step/1000.f;
         packed.width=scale>1.6f ? 2048 : 1024;
         packed.height=1024;
+        if (step>=500) assert(Pack(packed,scale));
+        packed.print=true;
         assert(Pack(packed,scale));
     }
     ULONG_PTR token;
@@ -276,17 +300,20 @@ int main() {
     g_optDeadPrint=true;
     g_signalMask=0;
     assert(!SignalHudReplacingStock());
-    for (auto size : {SIZE{1024,768}, SIZE{1280,720}, SIZE{2560,1440}, SIZE{3840,2160}}) {
+    for (auto size : {SIZE{640,480}, SIZE{800,600}, SIZE{1024,768}, SIZE{1280,720}, SIZE{2560,1440}, SIZE{3440,1440}, SIZE{3840,2160}}) {
         width=size.cx; height=size.cy;
         for (active=5;active<=10;++active) {
             g_deadPrintMask=kSignalAll;
-            calls=arcs=elimLines=feedIcons=portraits=magazineReads=0;
+            wingsDrawn=cardFrames=calls=arcs=elimLines=feedIcons=portraits=magazineReads=0;
             assert(SignalHudBegin() && ui.atlas->print);
             const int before=uploads;
             SignalHudPaint();
             assert(SignalHudReplacingStock() && calls>0 && calls<280);
             assert(arcs==(active<=6 ? 2 : 0) && magazineReads==int(active<=6));
             assert(elimLines==5 && feedIcons==4 && portraits==1);
+            assert(wingsDrawn==2 && cardFrames==10);
+            if (width==2560) assert(ui.px(ui.print.rightDrop)>=439 && ui.print.feedY>ui.print.rightDrop+150);
+            if (width==800) assert(ui.px(ui.print.leftDrop)>=189 && ui.print.directorY>220);
             g_deadPrintMask=0;
             calls=arcs=elimLines=feedIcons=portraits=lookups=0;
             assert(SignalHudBegin());
