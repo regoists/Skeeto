@@ -347,7 +347,7 @@ float BrushCoverage(int x, int y, float u, float v) {
 // the mask once at bake time; no pixel loop or file access during play.
 void PrintArt(BYTE* data, const Atlas& a, float scale) {
 	static constexpr unsigned wings[] = {
-#include "dead_print_moth.inc"
+#include "hud/signal/dead_print_moth.inc"
 	};
 	static_assert(_countof(wings)==512*256/32);
 	for (int key=Moth;key<Count;++key) {
