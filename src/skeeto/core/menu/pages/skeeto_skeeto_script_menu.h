@@ -11,6 +11,7 @@
 
 #include "clientux/system/skeeto_no_corpse.h"
 #include "clientux/system/skeeto_hold_to_fire.h"
+#include "view/skeeto_weapon_actions.h"
 enum class SkeetoScriptMenuAction : unsigned char {
 	ToggleLowHealthCue,
 	ToggleHealFade,
@@ -39,6 +40,7 @@ enum class SkeetoScriptMenuAction : unsigned char {
 	OpenClientPerf,
 	OpenFpb,
 	OpenWeaponActions,
+	ToggleInspect,
 };
 struct SkeetoScriptMenuItem {
 	UiId labelId;
@@ -74,7 +76,8 @@ static constexpr SkeetoScriptMenuItem kSkeetoScriptMenuItems[] = {
 	{UiId::AlarmCarGlowEntry, L"[6] 警报车武装描边，即Alarm Car Glow 【进入设置】", SkeetoScriptMenuAction::OpenAlarmCarGlow, kMenuPageAlarmCarGlow},
 	{UiId::ClientPerfEntry, L"[7] 客户端性能预设，即Client Perf Presets 【进入设置】", SkeetoScriptMenuAction::OpenClientPerf, kMenuPageClientPerf},
 	{UiId::FpbEntry, L"[8] 更好的第一人称身体，即Lux's Survivor Legs script(Advanced) 【进入设置】", SkeetoScriptMenuAction::OpenFpb, kMenuPageFpb},
-	{UiId::WeaponActionsEntry, L"[9] 开镜与检视，即ADS & Weapon Inspect 【进入设置】", SkeetoScriptMenuAction::OpenWeaponActions, kMenuPageWeaponActions},
+	{UiId::WeaponActionsEntry, L"[9] Aim Down Sight (ADS) 【进入设置】", SkeetoScriptMenuAction::OpenWeaponActions, kMenuPageWeaponActions},
+	{UiId::InspectItemEntry, L"[1] 检视物品 %s", SkeetoScriptMenuAction::ToggleInspect, -1},
 };
 static constexpr int SkeetoScriptMenuItemCount() {
 	return static_cast<int>(sizeof(kSkeetoScriptMenuItems) / sizeof(kSkeetoScriptMenuItems[0]));
@@ -103,7 +106,7 @@ static constexpr bool SkeetoScriptMenuItemsValid() {
 			|| item.action == SkeetoScriptMenuAction::OpenWeaponActions;
 		if (opensPage != (item.targetPage >= 0)) return false;
 	}
-	return SkeetoScriptMenuItemCount() == 27 && SkeetoScriptMenuPageCount() == 3
+	return SkeetoScriptMenuItemCount() == 28 && SkeetoScriptMenuPageCount() == 4
 		&& kSkeetoScriptMenuItems[0].action == SkeetoScriptMenuAction::ToggleLowHealthCue
 		&& kSkeetoScriptMenuItems[1].action == SkeetoScriptMenuAction::ToggleHealFade
 		&& kSkeetoScriptMenuItems[2].action == SkeetoScriptMenuAction::ToggleEmptyMagSound
@@ -127,7 +130,8 @@ static constexpr bool SkeetoScriptMenuItemsValid() {
 		&& kSkeetoScriptMenuItems[23].action == SkeetoScriptMenuAction::OpenAlarmCarGlow
 		&& kSkeetoScriptMenuItems[24].action == SkeetoScriptMenuAction::OpenClientPerf
 		&& kSkeetoScriptMenuItems[25].action == SkeetoScriptMenuAction::OpenFpb
-		&& kSkeetoScriptMenuItems[26].action == SkeetoScriptMenuAction::OpenWeaponActions;
+		&& kSkeetoScriptMenuItems[26].action == SkeetoScriptMenuAction::OpenWeaponActions
+		&& kSkeetoScriptMenuItems[27].action == SkeetoScriptMenuAction::ToggleInspect;
 }
 static_assert(SkeetoScriptMenuItemsValid(), "SkeetoScript menu order, targets, or pagination need review");
 static const SkeetoScriptMenuItem* SkeetoScriptMenuItemAt(int subpage, int digit) {
@@ -227,7 +231,11 @@ if (g_menuSub == 1) {
 		} else if (item->action == SkeetoScriptMenuAction::OpenFpb) {
 			hint = UiText(UiId::FpbEntryHint, L"    第一人称显示本机身体；可藏头/手臂并调节位置。仅本机渲染，默认关。");
 		} else if (item->action == SkeetoScriptMenuAction::OpenWeaponActions) {
-			hint = UiText(UiId::WeaponActionsEntryHint, L"    开镜：枪械平滑移到瞄准位；检视：播放原版检视动作。均绑定按键使用，默认关。");
+			hint = UiText(UiId::WeaponActionsEntryHint, L"    枪械平滑移到瞄准位，原版模型可用。绑定 +skeeto_ads 使用，默认关。");
+		} else if (item->action == SkeetoScriptMenuAction::ToggleInspect) {
+			enabled = g_weaponActions.inspect;
+			hint = UiText(UiId::InspectItemHint, L"    绑定 skeeto_inspect 到一个按键，按下播放原版检视或伸手动作；换弹、射击冷却中或手持不支持的物品时不触发。默认关。");
+			if (WeaponActionsStatusText()[0]) hint = WeaponActionsStatusText();
 		}
 		const bool opens = item->action == SkeetoScriptMenuAction::OpenParry
 			|| item->action == SkeetoScriptMenuAction::OpenWeaponActions

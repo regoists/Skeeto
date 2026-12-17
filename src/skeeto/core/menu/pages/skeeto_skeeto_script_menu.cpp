@@ -177,6 +177,12 @@ if (item->action == SkeetoScriptMenuAction::OpenClientPerf) {
 	EngClientCmd("play buttons/button14");
 	return true;
 }
+if (item->action == SkeetoScriptMenuAction::ToggleInspect) {
+	g_weaponActions.inspect = !g_weaponActions.inspect;
+	SaveSettings();
+	EngClientCmd("play buttons/button14");
+	return true;
+}
 if (item->action == SkeetoScriptMenuAction::OpenFpb
 	|| item->action == SkeetoScriptMenuAction::OpenWeaponActions) {
 	g_menuPage = item->targetPage;

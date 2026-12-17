@@ -99,9 +99,9 @@ skeeto_nav_goal [auto|1..N]
 +skeeto_chapterstats / -skeeto_chapterstats
     按住查看本章统计；需要开启章节结算面板。绑定时只写 +skeeto_chapterstats。
 +skeeto_ads / -skeeto_ads
-    开镜：默认按住，可在「开镜与检视」设置里改为按一下切换；需要开启开镜。绑定时只写 +skeeto_ads。
+    开镜：默认按住，可在「Aim Down Sight (ADS)」设置里改为按一下切换；需要开启开镜。绑定时只写 +skeeto_ads。
 skeeto_inspect
-    检视当前武器，播放原版检视或伸手动作；需要开启武器检视。
+    检视物品，播放原版检视或伸手动作；需要开启「检视物品」。
 skeeto_chapstats_score_reload
     从 DLL 同目录的 skeeto_chapstats_score.ini 重载评分权重。
 skeeto_tab_board_bg_rgb <R> <G> <B>

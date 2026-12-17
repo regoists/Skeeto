@@ -7,7 +7,8 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 ## 未发布 / Unreleased
 	Skeeto核心：
 新增：
-- SkeetoScript 新增「开镜与检视」：开镜把枪平滑移到可调的瞄准位置，叠加在持枪视角调整之上，原版模型可用；检视播放原版检视或伸手动作。分别绑定 +skeeto_ads 和 skeeto_inspect 使用，默认关闭。
+- SkeetoScript 新增「Aim Down Sight (ADS)」：把枪平滑移到可调的瞄准位置，叠加在持枪视角调整之上，原版模型可用。绑定 +skeeto_ads 使用，默认关闭。
+- SkeetoScript 新增「检视物品」：播放原版检视或伸手动作。绑定 skeeto_inspect 使用，默认关闭。
 - 「HUD套件」新增 DEAD PRINT（末日铅印），采用油墨血条、纵向装备栏与弹壳计数。与 SIGNAL 互斥，分别保存八项组件开关。已开启的 TAB、章节统计、互动进度和特感连杀也会跟随铅印样式。
 - 「战斗增强与视听优化」第二页新增「关闭屏幕抖动」，抑制开火、受击、爆炸和地图震动，关闭走路时的视角起伏。仅影响画面，默认关闭。
 修改：
@@ -15,7 +16,8 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 - SIGNAL、队友血条、弹药 HUD、低弹量提示音和霰弹枪自动换弹统一判断弹匣容量。联机时根据服务器同步的弹量和换弹过程估算容量，自动换弹不采用未经确认的弹量峰值。
 	Skeeto Core:
 Added:
-- SkeetoScript adds ADS & Weapon Inspect. ADS eases the gun to an adjustable aiming position on top of Viewmodel Adjust and works on stock models; Inspect plays the stock inspect or reach animation. Bind +skeeto_ads and skeeto_inspect. Both default to off.
+- SkeetoScript adds Aim Down Sight (ADS), which eases the gun to an adjustable aiming position on top of Viewmodel Adjust and works on stock models. Bind +skeeto_ads. Default off.
+- SkeetoScript adds Inspect Item, which plays the stock inspect or reach animation. Bind skeeto_inspect. Default off.
 - Added DEAD PRINT to HUD suites with ink health bars, vertical inventory and shell counters. Switch between SIGNAL and DEAD PRINT with eight independent component settings per suite. Enabled TAB, chapter stats, interaction bars and special infected streaks also use the print style.
 - Disable screen shake on page 2 of Combat, audio and visuals reduces firing, damage, explosion and map shake and disables walking bob. Only the camera changes. Off by default.
 Changed:

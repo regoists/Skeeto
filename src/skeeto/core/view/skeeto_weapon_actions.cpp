@@ -350,7 +350,7 @@ void SkCmd_Inspect(int*) {
 
 const wchar_t* WeaponActionsStatusText() {
 	if (g_inspectFailed && g_weaponActions.inspect)
-		return UiText(UiId::WeaponActionsInspectFailed, L"检视接口不匹配，本次游戏已停用检视。");
+		return UiText(UiId::InspectItemFailed, L"    检视接口不匹配，本次游戏已停用检视物品。");
 	return L"";
 }
 
@@ -363,21 +363,20 @@ bool WeaponActionsMenuKey(int digit) {
 		g_menuSub = 2;
 		MenuMarkDirty();
 		return true;
-	case 1: s.inspect = !s.inspect; break;
-	case 2: s.ads = !s.ads; if (!s.ads) AdsReset(); break;
-	case 3: s.adsToggle = !s.adsToggle; g_adsLatch = false; break;
-	case 4: s.adsHideXhair = !s.adsHideXhair; break;
-	case 5: {
+	case 1: s.ads = !s.ads; if (!s.ads) AdsReset(); break;
+	case 2: s.adsToggle = !s.adsToggle; g_adsLatch = false; break;
+	case 3: s.adsHideXhair = !s.adsHideXhair; break;
+	case 4: {
 		int next = 0;
 		for (int i = 0; i < int(sizeof(kBlendChoices) / sizeof(kBlendChoices[0])); ++i)
 			if (kBlendChoices[i] > s.adsBlendMs) { next = i; break; }
 		s.adsBlendMs = kBlendChoices[next];
 		break;
 	}
-	case 6: g_weaponActionsAxis = WeaponActionsAxis::X; MenuMarkDirty(); return true;
-	case 7: g_weaponActionsAxis = WeaponActionsAxis::Y; MenuMarkDirty(); return true;
-	case 8: g_weaponActionsAxis = WeaponActionsAxis::Z; MenuMarkDirty(); return true;
-	case 9: g_weaponActionsAxis = WeaponActionsAxis::Pitch; MenuMarkDirty(); return true;
+	case 5: g_weaponActionsAxis = WeaponActionsAxis::X; MenuMarkDirty(); return true;
+	case 6: g_weaponActionsAxis = WeaponActionsAxis::Y; MenuMarkDirty(); return true;
+	case 7: g_weaponActionsAxis = WeaponActionsAxis::Z; MenuMarkDirty(); return true;
+	case 8: g_weaponActionsAxis = WeaponActionsAxis::Pitch; MenuMarkDirty(); return true;
 	default: return false;
 	}
 	Changed();

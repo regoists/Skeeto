@@ -139,6 +139,7 @@ static bool g_optClientShellImpact=false,g_optClientClankReload=false;
 static bool g_optLocalViewRoll=false,g_optClientHideBackItems=false;
 static bool g_optIncapRoll=false,g_optLadderStep=false,g_optJockeyLeap=false;
 static bool g_optScorch=false,g_optGunReverb=false,g_optClientDspLock=false;
+struct WeaponActionsSettings{bool inspect=false;};static WeaponActionsSettings g_weaponActions;
 static int g_optLocalViewRollAngle=0,saves=0,sounds=0;
 static void SaveSettings(){++saves;}static void EngClientCmd(const char*){++sounds;}
 static void Log(const char*,...){}static void MenuMarkDirty(){}
@@ -179,6 +180,7 @@ int main(){
    case SkeetoScriptMenuAction::ToggleJockeyLeap:setting=&g_optJockeyLeap;break;
    case SkeetoScriptMenuAction::ToggleScorch:setting=&g_optScorch;break;
    case SkeetoScriptMenuAction::ToggleGunReverb:setting=&g_optGunReverb;break;
+   case SkeetoScriptMenuAction::ToggleInspect:setting=&g_weaponActions.inspect;break;
   }
   if(setting)*setting=false;
   const int before=saves;TestScriptDigit(index%9+1);
