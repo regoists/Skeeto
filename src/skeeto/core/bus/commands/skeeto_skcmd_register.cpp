@@ -6,7 +6,6 @@
 #include "menu/shell/skeeto_menu_shell_externs.h"
 #include "view/skeeto_freecam_fpb.h"
 #include "view/skeeto_tps_aim.h"
-#include "view/skeeto_weapon_actions.h"
 #include "ui_esc/skeeto_escui_editor.h"
 #include "nativeui/skeeto_nativeui_commands.h"
 #include "tab/skeeto_tab_input.h"
@@ -233,12 +232,6 @@ void RegisterSkeetoMenuCommand() {
 		"Vanilla-first TAB scoreboard; double tap shows Skeeto board (bind TAB +skeeto_tab_vanilla)");
 	RegisterEngineCommand("-skeeto_tab_vanilla", (void*)&SkCmd_TabVanillaUp,
 		"Release for +skeeto_tab_vanilla");
-	RegisterEngineCommand("+skeeto_ads", (void*)&SkCmd_AdsDown,
-		"Aim down sights (needs the ADS option); hold, or press to toggle in toggle mode (bind <key> +skeeto_ads)");
-	RegisterEngineCommand("-skeeto_ads", (void*)&SkCmd_AdsUp,
-		"Release for +skeeto_ads");
-	RegisterEngineCommand("skeeto_inspect", (void*)&SkCmd_Inspect,
-		"Play the weapon inspect animation (needs the inspect option; bindable)");
 	RegisterEngineCommand("+skeeto_chapterstats", (void*)&SkCmd_ChapStatsDown,
 		"Hold to show this chapter's Skeeto stats panel (needs the chapter stats option)");
 	RegisterEngineCommand("-skeeto_chapterstats", (void*)&SkCmd_ChapStatsUp,

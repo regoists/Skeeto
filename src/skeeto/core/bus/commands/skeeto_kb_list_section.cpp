@@ -77,8 +77,6 @@ static void KbListSectionBuild(char* out, int cap) {
 		{ "skeeto_ems_hud_toggle", UiId::KbSecEmsHud, L"隐藏 / 显示 EMS 脚本 HUD" },
 		{ "skeeto_world_hud_toggle", UiId::KbSecWorldHud, L"隐藏 / 显示 Skeeto 世界 HUD" },
 		{ "skeeto_xhair_toggle", UiId::KbSecXhair, L"隐藏 / 显示 Skeeto 准星" },
-		{ "+skeeto_ads", UiId::KbSecAds, L"Aim Down Sight (ADS)（按住 / 切换，见其设置页）" },
-		{ "skeeto_inspect", UiId::KbSecInspect, L"检视物品" },
 		{ "skeeto_viewmodel_mirror", UiId::KbSecViewModelMirror, L"全局镜像反转 开 / 关" },
 		{ "skeeto_acid_outline_toggle", UiId::KbSecAcid, L"口水范围轮廓 开 / 关" },
 		{ "skeeto_supply_scan", UiId::KbSecSupplyScan, L"物资扫描，即Survivor Sense" },

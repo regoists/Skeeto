@@ -129,7 +129,7 @@ static constexpr int kMenuPageTpsAim=107,kMenuPageRouteProgressHud=108;
 static constexpr int kMenuPageBackItems=109;
 static constexpr int kMenuPageViewRollSetup=139,kMenuPageParryFlash=126;
 static constexpr int kMenuPageSupplyScan=140;
-static constexpr int kMenuPageAlarmCarGlow=147,kMenuPageClientPerf=148,kMenuPageFpb=153,kMenuPageWeaponActions=190;
+static constexpr int kMenuPageAlarmCarGlow=147,kMenuPageClientPerf=148,kMenuPageFpb=153;
 static constexpr int kMenuPageDamageKillHud=154;
 static int g_menuPage=31,g_menuSub=0,g_viewRollAdjSel=0;
 static void LastMusicBeginMenu(){}
@@ -139,7 +139,6 @@ static bool g_optClientShellImpact=false,g_optClientClankReload=false;
 static bool g_optLocalViewRoll=false,g_optClientHideBackItems=false;
 static bool g_optIncapRoll=false,g_optLadderStep=false,g_optJockeyLeap=false;
 static bool g_optScorch=false,g_optGunReverb=false,g_optClientDspLock=false;
-struct WeaponActionsSettings{bool inspect=false;};static WeaponActionsSettings g_weaponActions;
 static int g_optLocalViewRollAngle=0,saves=0,sounds=0;
 static void SaveSettings(){++saves;}static void EngClientCmd(const char*){++sounds;}
 static void Log(const char*,...){}static void MenuMarkDirty(){}
@@ -180,7 +179,6 @@ int main(){
    case SkeetoScriptMenuAction::ToggleJockeyLeap:setting=&g_optJockeyLeap;break;
    case SkeetoScriptMenuAction::ToggleScorch:setting=&g_optScorch;break;
    case SkeetoScriptMenuAction::ToggleGunReverb:setting=&g_optGunReverb;break;
-   case SkeetoScriptMenuAction::ToggleInspect:setting=&g_weaponActions.inspect;break;
   }
   if(setting)*setting=false;
   const int before=saves;TestScriptDigit(index%9+1);

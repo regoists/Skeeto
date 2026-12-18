@@ -103,6 +103,9 @@ bool Figures(Graphics& target, BYTE* data, const Atlas& a) {
 		const bool installed = family.GetLastStatus()==Ok && family.IsStyleAvailable(style);
 		for (int i=0;i<10;++i) {
 			const wchar_t ch = wchar_t(L'0'+i);
+			// Winding keeps self-overlapping glyph strokes (Bahnschrift "4") solid;
+			// Alternate would punch a transparent hole at the cross.
+			(*uprightDigits)[i].SetFillMode(FillModeWinding);
 			if ((*uprightDigits)[i].AddString(&ch,1,installed ? &family : &arial,
 				installed ? style : FontStyleBold,96.f,PointF(0,0),
 				StringFormat::GenericTypographic()) != Ok ||

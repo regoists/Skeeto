@@ -84,7 +84,6 @@
 #include "menu/pages/skeeto_clock_hud_menu.h"
 #include "menu/pages/skeeto_hold_to_fire_menu.h"
 #include "menu/pages/skeeto_tps_aim_menu.h"
-#include "view/skeeto_weapon_actions.h"
 #include "menu/pages/skeeto_viewmodel_menu.h"
 #include "menu/pages/skeeto_fpb_menu.h"
 #include "menu/pages/skeeto_hit_feedback_menu.h"
@@ -519,7 +518,6 @@ static void MenuProcessKeyImpl(int digit) {
 	if (ClockHudMenuKey(digit)) return;
 	if (HoldSemiMenuKey(digit)) return;
 	if (TpsAimMenuKey(digit)) return;
-	if (WeaponActionsMenuKey(digit)) return;
 	if (FpbMenuKey(digit)) return;
 	if (ElimHudMenuKey(digit)) return;
 	if (ElimHudLinesMenuKey(digit)) return;

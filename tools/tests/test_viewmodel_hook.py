@@ -79,9 +79,6 @@ static bool ViewModelInstall(void*){assert(false);return false;}
 static unsigned char entity[0xa00],other[0xa00];
 static int playerStorage,rawHeaderStorage;
 static void* headerStorage=&rawHeaderStorage;
-static float WeaponActionsAdsBlend() { return 0.f; }
-static skviewmodel::Pose WeaponActionsAdsPose(float) { return {}; }
-static bool WeaponActionsAdsWanted() { return false; }
 static void __fastcall Upstream(void* self,void*,void* player,
         const skviewmodel::Vec& eyeOrigin,const skviewmodel::Vec& eyeAngles) {
     assert(self==entity&&player!=nullptr&&eyeOrigin.x==500&&eyeAngles.x==0);

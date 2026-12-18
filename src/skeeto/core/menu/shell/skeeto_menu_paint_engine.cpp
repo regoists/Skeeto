@@ -76,7 +76,6 @@ int UiBgA();
 #include "menu/pages/skeeto_clock_hud_menu.h"
 #include "menu/pages/skeeto_hold_to_fire_menu.h"
 #include "menu/pages/skeeto_tps_aim_menu.h"
-#include "menu/pages/skeeto_weapon_actions_menu.h"
 #include "menu/pages/skeeto_viewmodel_menu.h"
 #include "menu/pages/skeeto_fpb_menu.h"
 #include "menu/pages/skeeto_hit_feedback_menu.h"
@@ -392,9 +391,6 @@ void MenuPaintEngine() {
 			break;
 		case kMenuPageTpsAim:
 			TpsAimMenuPaint(line, rule, footerNav, cTitle, cHint);
-			break;
-		case kMenuPageWeaponActions:
-			WeaponActionsMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
 			break;
 		case kMenuPageBackItems:
 			BackItemsMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col);
