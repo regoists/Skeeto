@@ -636,8 +636,8 @@ void XhairTick() {
 		OverlayUiPostSync();
 	ReachAnimRefreshSuppress();
 	const bool reachHidesXhair = SkeetoXhairSuppressed();
-	// Suite reticle is owned by the HUD suite. Other Skeeto crosshair styles
-	// must not demote it; third-person / TPS aim markers still win via centerVisible.
+	// Suite reticle stays on from its own switch. Other Skeeto crosshairs keep
+	// their own Wanted paths and must not demote or be demoted by the suite.
 	const bool explicitStyle = g_xhairSettings.enabled || g_xhairSettings.ringEnabled || g_xhairSettings.textureEnabled;
 	const bool suite = SignalEnabled(SigReticle);
 	static bool s_allOffPosted = false;
@@ -697,16 +697,14 @@ void XhairTick() {
 	const bool centerVisible = feat && ingame && !hideScene && !loading && !transitionQuiet
 		&& !gameUiVisible && localAlive && !thirdFix && !tpsCenter && !reachHidesXhair;
 	const bool wantSuite = suite && centerVisible && SignalHudReplacingWeapon();
-	const bool wantOverlay = g_xhairSettings.enabled && centerVisible && !wantSuite;
+	const bool wantOverlay = g_xhairSettings.enabled && centerVisible;
 	const bool wantRing = feat && g_xhairSettings.ringEnabled && ingame && !hideScene && !loading
-		&& !transitionQuiet && !gameUiVisible && !thirdFix && !wantSuite
+		&& !transitionQuiet && !gameUiVisible && !thirdFix
 		&& !reachHidesXhair;
 	// The dynamic ring owns the stock crosshair continuously. The third-person marker owns it only
 	// while third person is active; first person restores the user's normal crosshair state.
-	// Suite ownership suppresses the ring so CF / overlay / texture cannot cover the suite sight.
 	const bool wantCustom = feat && ingame && !hideScene && !loading
-		&& !transitionQuiet && !gameUiVisible
-		&& ((g_xhairSettings.ringEnabled && !wantSuite) || thirdFix || tpsCenter)
+		&& !transitionQuiet && !gameUiVisible && (g_xhairSettings.ringEnabled || thirdFix || tpsCenter)
 		&& !reachHidesXhair;
 
 	HWND fg = GetForegroundWindow();

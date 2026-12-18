@@ -130,7 +130,7 @@ static void CheckEngineCvars() {
     XhairEngineSetCfOverride(&engine, false);
     assert(writes.size() == 1 && stockCrosshair == 1);
 
-    // The suite keeps owning the stock switch across a CF handoff; CF yields.
+    // The suite keeps owning the stock switch across a CF handoff.
     for (int original : {0,1}) {
         stockCrosshair = original;
         writes.clear();

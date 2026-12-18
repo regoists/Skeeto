@@ -136,8 +136,8 @@ void XhairEngineSetCfOverride(void* engine, bool active) {
 }
 
 bool XhairSuiteActive() {
-	// Suite paint must stay available even if CF previously hid the stock switch;
-	// CF yields when the suite owns the sight.
+	// Suite paint is independent of CF / other Skeeto sights; those keep drawing
+	// from their own switches while the suite reticle remains available.
 	return g_xhairSuite && g_xhairCvarsApplied;
 }
 
