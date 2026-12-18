@@ -136,7 +136,9 @@ void XhairEngineSetCfOverride(void* engine, bool active) {
 }
 
 bool XhairSuiteActive() {
-	return g_xhairSuite && g_xhairCvarsApplied && !g_xhairCfOverride;
+	// Suite paint must stay available even if CF previously hid the stock switch;
+	// CF yields when the suite owns the sight.
+	return g_xhairSuite && g_xhairCvarsApplied;
 }
 
 bool XhairEngineHasOverride() {

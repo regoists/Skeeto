@@ -276,7 +276,8 @@ int main() {
     assert(CrosshairAllOff()); // global visibility hides the reticle only
     g_xhairSettings.hideAll=false;assert(!CrosshairAllOff()); // TPS alone owns the reticle
     g_optClientTpsAim=false;assert(CrosshairAllOff());
-    assert(!CrosshairAllOff(true) && CrosshairAllOff(true,true));
+    // Suite reticle is not demoted by other Skeeto styles; suite alone keeps the path alive.
+    assert(!CrosshairAllOff(true));
     g_xhairSettings.hideAll=true;assert(CrosshairAllOff(true));
     g_xhairSettings.hideAll=false;g_optClientTpsAim=true;
     g_xhairSettings.enabled=true;g_xhairHideScene.store(false);
@@ -329,8 +330,8 @@ def run():
     texture_selection = surface.split("\tint textureSlot = 0;",1)[1].split("\tSurfSetTextureRGBA(g_hudXhairId",1)[0]
     source += "static bool SelectHudTexture(int pot) { int textureSlot = 0;" + texture_selection + "return true; }\n"
     styles = xhair_tick[xhair_tick.index("const bool explicitStyle"):xhair_tick.index("static bool s_allOffPosted")]
-    source += "static bool CrosshairAllOff(bool enabled=false, bool cf=false) { "
-    source += styles.replace("SignalEnabled(SigReticle)", "enabled").replace("CfXhairWanted()", "cf")
+    source += "static bool CrosshairAllOff(bool enabled=false) { "
+    source += styles.replace("SignalEnabled(SigReticle)", "enabled")
     source += "return " + all_off + "; }\n" + CASES
     # Validate the new UI against real calls, without inheriting unrelated catalog defects.
     catalog = dict(re.findall(r'SKEETO_UI\((TpsAim\w+),\s*('+check_ui_text.WIDE+r')\)',

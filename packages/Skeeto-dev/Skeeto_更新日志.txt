@@ -12,7 +12,7 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 - 「HUD套件」新增 ORBIT（轨道），顶部双弧显示血量，左下环形弹药表和装备栏，右侧队友状态。四套 HUD 可切换，分别保存九项组件开关，死亡后保留队伍、关卡与统计信息。
 - 「HUD套件」新增 DEAD PRINT（末日铅印），队友横排在屏幕上沿，血量和弹药分列骷髅蛾两侧，右下角用扇形手牌显示装备。与 SIGNAL 互斥，分别保存九项组件开关。自身和世界互动进度条可单独选择「末日铅印」样式。
 - 「战斗增强与视听优化」新增「彻底关闭屏幕抖动」，抑制开火、受击、爆炸和地图震动，关闭走路时的视角起伏。仅影响画面，默认关闭。
-- 四套 HUD 套件重新设计了弹药弧，并新增各自的专属准星。准星默认随套件启用，可在组件页单独关闭。独立准星和第三人称瞄点优先。
+- 四套 HUD 套件重新设计了弹药弧，并新增各自的专属准星。准星默认随套件启用，可在组件页单独关闭。
 - 四套 HUD 套件各自新增「仅显示自己」选项，隐藏队友栏和导演面板中的队友头像，保留个人血条、装备和其他组件。默认仍显示队友。
 - 自定义 HUD 与世界 HUD 里的互动进度与行动受限HUD新增一种末日铅印的样式
 修改：
@@ -33,7 +33,7 @@ Added:
 - "HUD Suite" adds ORBIT: dual arcs at the top show health, a ring-shaped ammo gauge and equipment bar at bottom-left, and teammate status on the right. Four HUDs can be switched, each saving nine component toggles separately, and team, level and stats information is retained after death.
 - "HUD Suite" adds DEAD PRINT: teammates are arranged horizontally along the top edge of the screen, health and ammo are listed on both sides of the skull moth, and equipment is shown at bottom-right as a fan of cards. Mutually exclusive with SIGNAL, each saving nine component toggles separately. Self and world interaction progress bars can independently select the "DEAD PRINT" style.
 - "Combat Enhancement & Audio-Visual Optimization" adds "Completely Disable Screen Shake", suppressing firing, hit, explosion and map shake, and turning off view bob while walking. Affects visuals only, disabled by default.
-- Each HUD suite has a redesigned ammo gauge and a matching crosshair. The crosshair follows the suite by default. You can turn it off for each suite under Components. Standalone crosshairs and third-person aim markers take priority.
+- Each HUD suite has a redesigned ammo gauge and a matching crosshair. The crosshair follows the suite by default. You can turn it off for each suite under Components.
 - Each of the four HUD suites adds a "Show Self Only" option, hiding the teammate bar and teammate avatars in the director panel, while retaining personal health bar, equipment and other components. Teammates are still shown by default.
 - Interaction progress and action-restricted HUD in Custom HUD and World HUD add a DEAD PRINT style.
 Changed:

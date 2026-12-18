@@ -271,7 +271,7 @@ static void CfDrawGeom(int cx, int cy, int drawH) {
 // is released when CF stops owning the drawable view.
 void CfXhairStatePump() {
 	if (!g_optCfXhair && !g_cfXhairHideApplied) return;
-	if (!CfXhairWanted() || !g_paintInGame.load(std::memory_order_relaxed)
+	if (XhairSuiteActive() || !CfXhairWanted() || !g_paintInGame.load(std::memory_order_relaxed)
 		|| g_paintLoading.load(std::memory_order_relaxed) || g_paintGameUiVisible.load(std::memory_order_relaxed)
 		|| g_hudPostMissionQuiet || g_xhairSettings.hideAll || SkeetoXhairSuppressed()
 		|| g_xhairHideScene.load(std::memory_order_relaxed)
@@ -283,6 +283,10 @@ void CfXhairStatePump() {
 }
 
 void CfXhairPaint() {
+	if (XhairSuiteActive()) {
+		if (g_cfXhairHideApplied) CfXhairBoundaryReset();
+		return;
+	}
 	if (!CfXhairWanted() || !g_paintInGame.load(std::memory_order_relaxed)
 		|| g_paintLoading.load(std::memory_order_relaxed) || g_paintGameUiVisible.load(std::memory_order_relaxed)
 		|| g_hudPostMissionQuiet || g_xhairSettings.hideAll || SkeetoXhairSuppressed()
