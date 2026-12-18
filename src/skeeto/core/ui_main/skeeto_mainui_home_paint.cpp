@@ -325,16 +325,18 @@ void MainUiDrawHome(bool registerButtons) {
 	if (g_mainUiFlyout>=0&&g_mainUiFlyout!=12&&g_mainUiFlyout!=13&&g_mainUiFlyout!=14) {
 		MainUiFlyItem items[16]{}; const int n=MainUiFlyoutItems(items);
 		const bool mode=g_mainUiFlyout<8;
-		const int x=mode ? ox+U(274) : rx,y=oy+U(mode ? 122+g_mainUiFlyout*40 : g_mainUiFlyout==8 ? 128 : g_mainUiFlyout==10 ? 246 : 282);
-		const int h=U(52+n*44),maxY=oy+U(g_mainUiFlyout==10||g_mainUiFlyout==11 ? 572 : 558),top=y+h>maxY ? maxY-h : y;
+		const bool testMaps=g_mainUiFlyout==10||g_mainUiFlyout==11;
+		const int row=testMaps?36:44;
+		const int x=mode ? ox+U(274) : rx,y=oy+U(mode ? 122+g_mainUiFlyout*40 : g_mainUiFlyout==8 ? 128 : testMaps ? 220 : 282);
+		const int h=U((testMaps?40:52)+n*row),maxY=oy+U(testMaps?568:558),top=y+h>maxY ? maxY-h : y;
 		if (!registerButtons) {
 			fill(x-U(4),top-U(4),U(360),h+U(8),MainUiBackdropColor(accent),MulDiv(255,g_mainUiBackdrop,100));
 			fill(x,top,U(352),h,MainUiBackdropColor(accent),MulDiv(255,g_mainUiBackdrop,100));
 			fill(x,top,U(3),h,accent,255);
 		}
 		const wchar_t* title=mode ? label(kMainUiModes[g_mainUiFlyout].title) : g_mainUiFlyout==8 ? UiText(UiId::MainUiGameOptions,L"游戏设置") : g_mainUiFlyout==9 ? UiText(UiId::MainUiExtras,L"更多内容") : g_mainUiFlyout==10 ? UiText(UiId::MainUiTestMaps,L"快速测试图") : UiText(UiId::MainUiMaldivesTitle,L"马尔代夫");
-		text(2,x+U(18),top+U(15),accent,title,U(316));
-		for (int i=0;i<n;++i) button(x+U(12),top+U(44+i*44),U(328),U(38),300+i,label(items[i].title));
+		text(2,x+U(18),top+U(testMaps?10:15),accent,title,U(316));
+		for (int i=0;i<n;++i) button(x+U(12),top+U((testMaps?36:44)+i*row),U(328),U(testMaps?32:38),300+i,label(items[i].title));
 	}
     if(g_mainUiFlyout==14){
         const int x=rx,y=oy+U(182),w=U(728),h=U(358);
