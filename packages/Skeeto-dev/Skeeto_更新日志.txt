@@ -11,7 +11,7 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 - 「HUD套件」新增 KOI（锦鲤），左上水纹显示生命值，右侧卷轴用朱红签标出当前装备，队友在底部横排。八项组件开关单独保存，默认关闭套件。
 - 「HUD套件」新增 ORBIT（轨道），顶部双弧显示血量，左下环形弹药表和装备栏，右侧队友状态。四套 HUD 可切换，分别保存八项组件开关，死亡后保留队伍、关卡与统计信息。
 - 「HUD套件」新增 DEAD PRINT（末日铅印），队友横排在屏幕上沿，血量和弹药分列骷髅蛾两侧，右下角用扇形手牌显示装备。与 SIGNAL 互斥，分别保存八项组件开关。自身和世界互动进度条可单独选择「末日铅印」样式。
-- 「战斗增强与视听优化」第二页新增「彻底关闭屏幕抖动」，抑制开火、受击、爆炸和地图震动，关闭走路时的视角起伏。仅影响画面，默认关闭。
+- 「战斗增强与视听优化」新增「彻底关闭屏幕抖动」，抑制开火、受击、爆炸和地图震动，关闭走路时的视角起伏。仅影响画面，默认关闭。
 - 四套 HUD 套件各自新增「仅显示自己」选项，隐藏队友栏和导演面板中的队友头像，保留个人血条、装备和其他组件。默认仍显示队友。
 - 自定义 HUD 与世界 HUD 里的互动进度与行动受限HUD新增一种末日铅印的样式
 修改：
@@ -22,9 +22,7 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 - SIGNAL、队友血条、弹药 HUD、低弹量提示音和霰弹枪自动换弹统一判断弹匣容量。联机时根据服务器同步的弹量和换弹过程估算容量，自动换弹不采用未经确认的弹量峰值。
 - Jockey 空爆离地阈值由 24 单位改为 15 单位；正在骑乘坐还者时打死不再计为空爆（命中反馈、世界提示、击杀列表与章节统计共用）。
 - 小地图默认视觉样式改为「测绘手稿」；文字物资标签改为半透明描边芯片，测绘手稿下用浅纸色底板。
-- 移除尚未正式发布的 SkeetoScript「Aim Down Sight (ADS)」与「检视物品」（源码已归档）。
 修复：
-- 修复 HUD 套件 ORBIT / KOI / DEAD PRINT 字体数字「4」交叉处被抠空的问题。
 - 修复补满实血后残留虚血导致血量数字偏高的问题。HUD 套件、队友血条和 TAB 按每名生还者的实际生命上限计算可显示的虚血，保留超过 100 的实血。
 	Skeeto Core:
 Added:
@@ -32,7 +30,7 @@ Added:
 - "HUD Suite" adds KOI (Koi): water ripples at top-left show health, a scroll on the right marks the current equipment with a vermilion tag, and teammates are arranged horizontally at the bottom. The eight component toggles are saved separately, and the suite is disabled by default.
 - "HUD Suite" adds ORBIT: dual arcs at the top show health, a ring-shaped ammo gauge and equipment bar at bottom-left, and teammate status on the right. Four HUDs can be switched, each saving eight component toggles separately, and team, level and stats information is retained after death.
 - "HUD Suite" adds DEAD PRINT: teammates are arranged horizontally along the top edge of the screen, health and ammo are listed on both sides of the skull moth, and equipment is shown at bottom-right as a fan of cards. Mutually exclusive with SIGNAL, each saving eight component toggles separately. Self and world interaction progress bars can independently select the "DEAD PRINT" style.
-- "Combat Enhancement & Audio-Visual Optimization" second page adds "Completely Disable Screen Shake", suppressing firing, hit, explosion and map shake, and turning off view bob while walking. Affects visuals only, disabled by default.
+- "Combat Enhancement & Audio-Visual Optimization" adds "Completely Disable Screen Shake", suppressing firing, hit, explosion and map shake, and turning off view bob while walking. Affects visuals only, disabled by default.
 - Each of the four HUD suites adds a "Show Self Only" option, hiding the teammate bar and teammate avatars in the director panel, while retaining personal health bar, equipment and other components. Teammates are still shown by default.
 - Interaction progress and action-restricted HUD in Custom HUD and World HUD add a DEAD PRINT style.
 Changed:
@@ -43,9 +41,7 @@ Changed:
 - SIGNAL, teammate health bar, ammo HUD, low ammo warning sound and shotgun auto-reload uniformly determine magazine capacity. In multiplayer, capacity is estimated from server-synchronized ammo and reload process, and auto-reload does not use unconfirmed ammo peaks.
 - Jockey airburst height threshold changes from 24 units to 15 units; killing a Jockey while it is riding a survivor no longer counts as an airburst (shared by hit feedback, world notices, kill feed and chapter stats).
 - Minimap default visual style is now Survey Manuscript; text supply tags use translucent outlined chips, with a parchment plate under Survey Manuscript.
-- Removed the unpublished SkeetoScript "Aim Down Sight (ADS)" and "Inspect Item" features (sources archived).
 Fixed:
-- Fixed hollow cross junctions on digit "4" in ORBIT / KOI / DEAD PRINT HUD suite fonts.
 - Fixed the issue where residual temporary health after fully restoring real health causes displayed health numbers to be too high. HUD suites, teammate health bar and TAB calculate displayable temporary health according to each survivor's actual health limit, retaining real health above 100.
 
 ## 2.3.0（2026-12-16）
