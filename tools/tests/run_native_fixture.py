@@ -25,6 +25,7 @@ FIXTURES = {
     "supply_radar_settings": ([], ["/W3", "/WX", CRT], [], []),
     "memread": ([], ["/O2", "/W4", "/WX"], [], []),
     "minimap_disc": ([UI_TEXT], ["/W3", "/WX"], [], []),
+    "freecam": ([], ["/W4", "/WX"], [], []),
     "nav_budget": ([], ["/W4", "/WX"], [], []),
     "ui_text": ([UI_TEXT], ["/W4", "/WX"], [], []),
 }

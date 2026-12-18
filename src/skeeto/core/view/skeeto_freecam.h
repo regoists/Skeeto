@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 
@@ -63,7 +64,22 @@ struct Camera {
 	float sensitivity = 1.f;
 	bool ready = false;
 
-	void Halt() { velocity = {}; }
+	using Clock = std::chrono::steady_clock;
+	Clock::time_point lastFrame{};
+	void Halt() { velocity = {}; lastFrame = {}; }
+	// Use the render interval, not the coarse Windows uptime tick. Mouse
+	// samples are displacements and need no frame-time scaling.
+	void Frame(const Input& in, MouseQueue& mouse, Clock::time_point now) {
+		const auto previous = lastFrame;
+		lastFrame = now;
+		if (previous == Clock::time_point{} || now <= previous) return;
+		const auto elapsed = now - previous;
+		if (elapsed > std::chrono::milliseconds(200)) return;
+		float dx = 0.f, dy = 0.f;
+		mouse.Take(4096, &dx, &dy);
+		Look(dx, dy);
+		Advance(in, std::chrono::duration<float>(elapsed).count());
+	}
 	void Start(const Vec3& p, const Vec3& a) {
 		ready = Finite(p) && Finite(a);
 		Halt();

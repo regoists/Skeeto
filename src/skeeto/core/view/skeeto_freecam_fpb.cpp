@@ -64,7 +64,6 @@ static float g_freeCamLockedAim[3]{};
 static skeeto_freecam::Camera g_freeCam{};
 static skeeto_freecam::Input g_freeCamInput{};
 static skeeto_freecam::MouseQueue g_freeCamMouse{};
-static DWORD g_freeCamAdvMs = 0;
 static void** g_freeCamViewSlot = nullptr;
 static void** g_freeCamVmSlot = nullptr;
 static std::atomic<void*> g_freeCamViewOriginal{nullptr};
@@ -115,7 +114,6 @@ static void FreeCamHaltMotion() {
 	g_freeCam.Halt();
 	g_freeCamInput = {};
 	g_freeCamMouse.Drop();
-	g_freeCamAdvMs = 0;
 }
 void FreeCamSetFlying(bool on) {
 	if (!on) {
@@ -745,19 +743,7 @@ static void __fastcall Hooked_FreeCamOverrideView(void* self, void*, void* setup
 	g_freeCam.speed = (float)skeeto_freecam::ClampSpeed(g_freeCamSpeed);
 	if (!g_freeCam.ready) g_freeCam.Start(origin, angles);
 	if (!g_freeCam.ready) return;
-	const DWORD now = GetTickCount();
-	float dt = 0.f;
-	if (g_freeCamAdvMs && now != g_freeCamAdvMs && now > g_freeCamAdvMs) {
-		dt = (float)(now - g_freeCamAdvMs) * 0.001f;
-		if (dt > 0.2f) dt = 0.f; // gap: keep pose, drop velocity step
-	}
-	g_freeCamAdvMs = now;
-	if (dt > 0.f) {
-		float mdx = 0.f, mdy = 0.f;
-		g_freeCamMouse.Take(4096, &mdx, &mdy);
-		g_freeCam.Look(mdx, mdy);
-		g_freeCam.Advance(g_freeCamInput, dt);
-	}
+	g_freeCam.Frame(g_freeCamInput, g_freeCamMouse, skeeto_freecam::Camera::Clock::now());
 	if (!FreeCamWriteView(setup, g_freeCam.origin, g_freeCam.angles)) {
 		FreeCamSetFlying(false);
 		g_freeCamState = FreeCamState::Conflict;
