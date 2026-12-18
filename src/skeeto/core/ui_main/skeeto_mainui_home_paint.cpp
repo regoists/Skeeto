@@ -100,6 +100,8 @@ int MainUiFlyoutItems(MainUiFlyItem* items) {
 		{{UiId::MainUiTumtaraL4d1,L"TUMTARA (L4D1)"},"z_difficulty Impossible; map tumtara_l4d1",nullptr,true,2},
 		{{UiId::MainUiRange,L"Gun Range"},"z_difficulty Impossible; map range_whitaker",nullptr,true,3},
 		{{UiId::MainUiRangeL4d1,L"Gun Range (L4D1)"},"z_difficulty Impossible; map range_whitaker_l4d1",nullptr,true,4},
+		{{UiId::MainUiShootingArea,L"Shooting Area"},"z_difficulty Impossible; map df_shootingarea",nullptr,true,15},
+		{{UiId::MainUiShootingAreaL4d1,L"Shooting Area (L4D1)"},"z_difficulty Impossible; map df_shootingarea_l4d1",nullptr,true,16},
 		{{UiId::MainUiCodmRange,L"CODM Range"},"z_difficulty Impossible; map range",nullptr,true,5},
 		{{UiId::MainUiTrainingDay,L"终极特感训练（白天）"},"z_difficulty Impossible; map tgxl",nullptr,true,6},
 		{{UiId::MainUiTrainingNight,L"终极特感训练（夜晚）"},"z_difficulty Impossible; map tgxl_night",nullptr,true,7},
@@ -117,7 +119,7 @@ int MainUiFlyoutItems(MainUiFlyItem* items) {
 	};
 	if (g_mainUiFlyout==10 || g_mainUiFlyout==11) {
 		const auto* source=g_mainUiFlyout==10 ? tests : maldives;
-		const int n=g_mainUiFlyout==10 ? 9 : 7;
+		const int n=g_mainUiFlyout==10 ? 11 : 7;
 		for (int i=0;i<n;++i) items[i]=source[i];
 		return n;
 	}
@@ -323,8 +325,8 @@ void MainUiDrawHome(bool registerButtons) {
 	if (g_mainUiFlyout>=0&&g_mainUiFlyout!=12&&g_mainUiFlyout!=13&&g_mainUiFlyout!=14) {
 		MainUiFlyItem items[16]{}; const int n=MainUiFlyoutItems(items);
 		const bool mode=g_mainUiFlyout<8;
-		const int x=mode ? ox+U(274) : rx,y=oy+U(mode ? 122+g_mainUiFlyout*40 : g_mainUiFlyout==8 ? 128 : 282);
-		const int h=U(52+n*44),maxY=oy+U(558),top=y+h>maxY ? maxY-h : y;
+		const int x=mode ? ox+U(274) : rx,y=oy+U(mode ? 122+g_mainUiFlyout*40 : g_mainUiFlyout==8 ? 128 : g_mainUiFlyout==10 ? 246 : 282);
+		const int h=U(52+n*44),maxY=oy+U(g_mainUiFlyout==10||g_mainUiFlyout==11 ? 572 : 558),top=y+h>maxY ? maxY-h : y;
 		if (!registerButtons) {
 			fill(x-U(4),top-U(4),U(360),h+U(8),MainUiBackdropColor(accent),MulDiv(255,g_mainUiBackdrop,100));
 			fill(x,top,U(352),h,MainUiBackdropColor(accent),MulDiv(255,g_mainUiBackdrop,100));

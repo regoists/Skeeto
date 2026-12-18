@@ -62,6 +62,8 @@ class MainUiReleaseRegressionTests(unittest.TestCase):
             '0resort_beach_day': maldives,
             '0resort_beach_night': maldives,
             '0resort_beach_sunset': maldives,
+            'df_shootingarea': tests,
+            'df_shootingarea_l4d1': tests,
         }
         for map_id, (map_name, table) in enumerate(expected.items(), 1):
             with self.subTest(map_name=map_name):

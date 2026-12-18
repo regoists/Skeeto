@@ -16,6 +16,7 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 - 四套 HUD 套件各自新增「仅显示自己」选项，隐藏队友栏和导演面板中的队友头像，保留个人血条、装备和其他组件。默认仍显示队友。
 - 自定义 HUD 与世界 HUD 里的互动进度与行动受限HUD新增一种末日铅印的样式
 修改：
+- 自定义主菜单「快速测试图」在 Gun Range (L4D1) 下新增 Shooting Area / Shooting Area (L4D1)，命令为 map df_shootingarea 与 map df_shootingarea_l4d1；行为与其他测试图入口一致（专家难度、本地出生配装），面板略加长。
 - 准星反馈、击杀列表、伤害飘字和多项 HUD 动画改用高精度计时，减少高帧率下的跳帧感。
 - 自由镜头改用高精度帧间计时，修复高帧率下移动和转向间歇停顿的问题。
 - 缓存搬运 HUD 改为默认关闭，已保存的设置不受影响。
@@ -36,6 +37,7 @@ Added:
 - Each of the four HUD suites adds a "Show Self Only" option, hiding the teammate bar and teammate avatars in the director panel, while retaining personal health bar, equipment and other components. Teammates are still shown by default.
 - Interaction progress and action-restricted HUD in Custom HUD and World HUD add a DEAD PRINT style.
 Changed:
+- Custom main-menu Quick test maps adds Shooting Area / Shooting Area (L4D1) under Gun Range (L4D1), using map df_shootingarea and map df_shootingarea_l4d1. Behavior matches the other test-map entries (Expert difficulty, local spawn loadout), and the panel is slightly taller.
 - Crosshair feedback, kill feeds, floating damage numbers and HUD animations now use high-resolution timing for smoother motion at high frame rates.
 - Free Camera uses high-precision inter-frame timing, fixing intermittent stuttering in movement and turning at high frame rates.
 - Cache carry HUD is changed to disabled by default, saved settings are unaffected.

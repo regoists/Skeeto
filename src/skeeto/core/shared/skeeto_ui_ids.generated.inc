@@ -2079,6 +2079,8 @@
     MainUiTumtaraL4d1,
     MainUiRange,
     MainUiRangeL4d1,
+    MainUiShootingArea,
+    MainUiShootingAreaL4d1,
     MainUiCodmRange,
     MainUiTrainingDay,
     MainUiTrainingNight,

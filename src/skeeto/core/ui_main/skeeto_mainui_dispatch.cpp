@@ -300,6 +300,8 @@ static const char* MainUiQuickTestMapName(int id) {
 	case 12: return "0resort_beach_day";
 	case 13: return "0resort_beach_night";
 	case 14: return "0resort_beach_sunset";
+	case 15: return "df_shootingarea";
+	case 16: return "df_shootingarea_l4d1";
 	default: return nullptr;
 	}
 }
