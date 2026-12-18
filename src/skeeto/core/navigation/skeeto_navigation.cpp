@@ -364,6 +364,13 @@ static void UpdateFrame(){performance::Measure timing(frameCost);int index=VCall
     liveFrame=true;
 }
 static void Text(int x,int y,const WCHAR* text,unsigned color=0xe5ecee,unsigned chosenFont=0){if(!chosenFont)chosenFont=font;if(!chosenFont)return;int n=0;while(text[n]&&n<250)++n;VCall<void(__thiscall*)(void*,unsigned)>(surface,17)(surface,chosenFont);VCall<void(__thiscall*)(void*,int,int,int,int)>(surface,19)(surface,(color>>16)&255,(color>>8)&255,color&255,255);VCall<void(__thiscall*)(void*,int,int)>(surface,20)(surface,x,y);VCall<void(__thiscall*)(void*,const WCHAR*,int,int)>(surface,22)(surface,text,n,0);}
+static void TextOutlined(int x,int y,const WCHAR* text,unsigned color,unsigned chosenFont=0){
+	// One-pixel ink silhouette keeps short Chinese aliases readable on parchment
+	// and night-vision fills without another opaque plate.
+	Text(x-1,y,text,0x101418,chosenFont);Text(x+1,y,text,0x101418,chosenFont);
+	Text(x,y-1,text,0x101418,chosenFont);Text(x,y+1,text,0x101418,chosenFont);
+	Text(x,y,text,color,chosenFont);
+}
 static void TextFit(int x,int y,const WCHAR* text,int width,int pixels,unsigned color){
     WCHAR clipped[64];minimap::FitText(clipped,64,text,width,pixels);Text(x,y,clipped,color);
 }
@@ -414,7 +421,9 @@ static void Draw(bool showMap,bool showWorld){performance::Measure timing(paintC
         labelRaster=rasterBuilds;labelOverlay=overlaySerial;labelSize=size;labelFont=targetFont;labelEnglish=english;labelItemStyle=settings.itemStyle;
     }
     if(settings.items&&!useIcons)for(int i=0;i<labelLayout.leaderCount;++i){const auto& b=labelLayout.leaders[i];
-        Rect(x+b.x,y+b.y,b.w,b.h,145,167,179,b.w==3&&b.h==3?205:135);
+        const bool surveyLeaders=settings.style==minimap::SurveyStyle;
+        const int lr=surveyLeaders?168:145,lg=surveyLeaders?128:167,lb=surveyLeaders?72:179;
+        Rect(x+b.x,y+b.y,b.w,b.h,lr,lg,lb,b.w==3&&b.h==3?190:110);
     }
     if(settings.items){
         unsigned iconUploads=1;
@@ -433,13 +442,24 @@ static void Draw(bool showMap,bool showWorld){performance::Measure timing(paintC
                 }
                 continue;
             }
-            // Pre-icon flat tag: dark plate, type-colour leading bar, full alias text.
+            // Manuscript chip: translucent plate, type-colour hairline, outlined alias.
             unsigned color=labelLayout.metrics.Get(l.label).color;
-            Rect(ix+1,iy,iw-2,ih,8,15,20,232);
-            Rect(ix,iy+1,1,ih-2,8,15,20,232);
-            Rect(ix+iw-1,iy+1,1,ih-2,8,15,20,232);
-            Rect(ix+1,iy+3,2,ih-6,(color>>16)&255,(color>>8)&255,color&255,215);
-            Text(ix+5,iy+1,items::Text(l.label),color,l.kind==items::Kind::Weapon?font:supplyFont);
+            const int cr=(color>>16)&255,cg=(color>>8)&255,cb=color&255;
+            const bool surveyChip=settings.style==minimap::SurveyStyle;
+            if(surveyChip){
+                Rect(ix+1,iy+1,iw-2,ih-2,248,236,204,158);
+                Rect(ix,iy,iw,1,cr,cg,cb,200);
+                Rect(ix,iy+ih-1,iw,1,cr,cg,cb,140);
+                Rect(ix,iy,1,ih,cr,cg,cb,180);
+                Rect(ix+iw-1,iy,1,ih,cr,cg,cb,140);
+            }else{
+                Rect(ix+1,iy+1,iw-2,ih-2,10,16,22,150);
+                Rect(ix,iy,iw,1,cr,cg,cb,185);
+                Rect(ix,iy+ih-1,iw,1,cr,cg,cb,120);
+                Rect(ix,iy,1,ih,cr,cg,cb,165);
+                Rect(ix+iw-1,iy,1,ih,cr,cg,cb,120);
+            }
+            TextOutlined(ix+5,iy+2,items::Text(l.label),color,l.kind==items::Kind::Weapon?font:supplyFont);
         }
     }
     if(const WCHAR* notice=MapNotice()){

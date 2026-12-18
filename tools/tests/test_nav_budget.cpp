@@ -295,7 +295,7 @@ int main() {
 	if(!AutoSkipsUnreachableAndHonorsManual())return 13;
 	const controls::Settings defaults{};
 	const auto& style=controls::specs[controls::StyleIndex];
-	if (defaults.style!=0 || style.minimum!=0 || style.maximum!=3) {
+	if (defaults.style!=2 || style.minimum!=0 || style.maximum!=3) {
 		std::fprintf(stderr, "Minimap style default or range changed\n"); return 14;
 	}
 	if (defaults.refreshFps != 10 || controls::specs[controls::RefreshIndex].maximum != 120) {

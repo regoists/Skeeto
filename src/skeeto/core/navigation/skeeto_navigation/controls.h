@@ -9,7 +9,8 @@ struct Settings {
     int itemAmmo=1,itemBile=1,itemMolotov=1,itemPills=1,itemMedkit=1,itemPipeBomb=1,itemAdrenaline=1,itemDefib=1,itemLaser=1,itemWeapons=1;
     int weapons[22]={1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1};
     // itemStyle: 0 icon (default), 1 text — minimap supply markers only.
-    int worldNavigation=1,refreshFps=10,style=0,worldArrowColor=0,worldHudX=5000,worldHudY=1400,shape=0,worldHud=1,itemStyle=0;
+    // style: 0 classic, 1 tactical night, 2 survey manuscript (default), 3 starbloom.
+    int worldNavigation=1,refreshFps=10,style=2,worldArrowColor=0,worldHudX=5000,worldHudY=1400,shape=0,worldHud=1,itemStyle=0;
     int extraSupplies[ExtraSupplyCount]={1,1,1,1,1,1};
     int heightWindow=96,edit=0,reload=0;
 };

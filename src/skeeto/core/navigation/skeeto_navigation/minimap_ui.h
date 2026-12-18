@@ -52,9 +52,10 @@ struct LabelMetrics {
                 int w=Limit(mapSize/16,12,20),h=w;if(i)supplyradar::MinimapIconSize(i,mapSize,w,h);
                 entries[i]={w,h,ItemColor(kind)};
             }else{
-                // Pre-icon text tags: weapon uses map font, supplies use SupplyFont.
+                // Text chips: weapon uses map font, supplies use SupplyFont.
+                // Extra padding covers the hairline rim and glyph outline.
                 int pixels=weapon?nextFont:SupplyFont(nextFont);
-                entries[i]={LabelWidth(label,pixels)+2,pixels+5,ItemColor(kind)};
+                entries[i]={LabelWidth(label,pixels)+10,pixels+6,ItemColor(kind)};
             }}
     }
     const LabelStyle& Get(items::Label label)const{return entries[unsigned(label)<unsigned(items::Label::Count)?unsigned(label):unsigned(items::Label::Weapon)];}
