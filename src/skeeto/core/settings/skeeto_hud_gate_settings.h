@@ -1,10 +1,11 @@
 #pragma once
+#include "hud/signal/skeeto_signal_hud.h"
 
 #include "bus/skeeto_host.h"
 #include "hud/satellite/skeeto_hud.h"
 
 constexpr int kHudNudgeMax = 8;
-extern bool g_optSignalHud;
+extern HudSuite g_hudSuite;
 extern int g_hudNudgeStep;
 inline int HudPositionStep(bool fast, int largeStep = 32) {
 	return fast ? largeStep : g_hudNudgeStep;
@@ -19,11 +20,14 @@ bool HudCustomHidden();
 enum SignalPart { SigKills, SigDirector, SigMemory, SigNetwork, SigTime, SigFeed, SigAmmo, SigAnnouncement, SigCount };
 constexpr int kSignalAll = (1 << SigCount) - 1;
 extern int g_signalMask;
-extern bool g_optDeadPrint;
+extern int g_orbitMask;
 extern int g_deadPrintMask;
-inline bool HudSuiteEnabled() { return g_optSignalHud || g_optDeadPrint; }
+inline int& HudSuiteMask(HudSuite suite) {
+	return suite == HudSuite::Orbit ? g_orbitMask : suite == HudSuite::DeadPrint ? g_deadPrintMask : g_signalMask;
+}
+inline bool HudSuiteEnabled() { return g_hudSuite != HudSuite::Off; }
 inline bool SignalEnabled(SignalPart part) {
-	return HudSuiteEnabled() && ((g_optDeadPrint ? g_deadPrintMask : g_signalMask) & (1 << part)) && !HudCustomHidden();
+	return HudSuiteEnabled() && (HudSuiteMask(g_hudSuite) & (1 << part)) && !HudCustomHidden();
 }
 void HudGateSettingsResetDefaults();
 void HudGateSettingsLoadBegin();

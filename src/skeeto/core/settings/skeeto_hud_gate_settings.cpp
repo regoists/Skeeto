@@ -4,9 +4,9 @@
 #include <cstdio>
 #include <cstring>
 
-bool g_optDeadPrint = false;
+HudSuite g_hudSuite = HudSuite::Off;
+int g_orbitMask = kSignalAll;
 int g_deadPrintMask = kSignalAll;
-bool g_optSignalHud = false;
 int g_signalMask = kSignalAll;
 // The original seven-bit mask has no broadcast preference. Store that
 // separately so an existing mask keeps the previously always-on toast.
@@ -21,9 +21,9 @@ bool HudCustomHidden() {
 }
 
 void HudGateSettingsResetDefaults() {
-	g_optDeadPrint = false;
+	g_hudSuite = HudSuite::Off;
+	g_orbitMask = kSignalAll;
 	g_deadPrintMask = kSignalAll;
-	g_optSignalHud = false;
 	g_signalMask = kSignalAll;
 	g_hudNudgeStep = 1;
 	g_optHudResolutionScale = false;
@@ -42,14 +42,16 @@ static void HudGateSettingsSave(FILE* f) {
 	fprintf(f,
 		"hud_signal=%d\nhud_signal_parts=%d\nhud_signal_announcement=%d\n"
 		"hud_dead_print=%d\nhud_dead_print_parts=%d\n"
+		"hud_orbit=%d\nhud_orbit_parts=%d\n"
 		"hud_nudge_step=%d\n"
 		"hud_resolution_scale=%d\n"
 		"hud_steam_avatars=%d\n"
 		"hud_stock_steam_avatars=%d\n"
 		"hud_hide_all_custom=%d\n"
 		"hud_pause_sampling=%d\n",
-		g_optSignalHud ? 1 : 0, g_signalMask & ~kAnnouncement, (g_signalMask & kAnnouncement) != 0,
-		g_optDeadPrint ? 1 : 0, g_deadPrintMask,
+		g_hudSuite == HudSuite::Signal ? 1 : 0, g_signalMask & ~kAnnouncement, (g_signalMask & kAnnouncement) != 0,
+		g_hudSuite == HudSuite::DeadPrint ? 1 : 0, g_deadPrintMask,
+		g_hudSuite == HudSuite::Orbit ? 1 : 0, g_orbitMask,
 		g_hudNudgeStep,
 		g_optHudResolutionScale ? 1 : 0,
 		g_optHudSteamAvatars ? 1 : 0,
@@ -61,12 +63,19 @@ static void HudGateSettingsSave(FILE* f) {
 static void HudGateSettingsLoad(const char* key, const char* value) {
 	if (!key || !value) return;
 	int v = 0;
+	const auto select = [](HudSuite suite, int enabled) {
+		if (enabled) g_hudSuite = suite;
+		else if (g_hudSuite == suite) g_hudSuite = HudSuite::Off;
+	};
 	if (!_stricmp(key, "hud_signal") && sscanf(value, "%d", &v) == 1)
-		g_optSignalHud = v != 0 && !g_optDeadPrint;
-	else if (!_stricmp(key, "hud_dead_print") && sscanf(value, "%d", &v) == 1) {
-		g_optDeadPrint = v != 0;
-		if (g_optDeadPrint) g_optSignalHud = false;
-	} else if (!_stricmp(key, "hud_dead_print_parts") && sscanf(value, "%d", &v) == 1)
+		select(HudSuite::Signal,v);
+	else if (!_stricmp(key, "hud_dead_print") && sscanf(value, "%d", &v) == 1)
+		select(HudSuite::DeadPrint,v);
+	else if (!_stricmp(key, "hud_orbit") && sscanf(value, "%d", &v) == 1)
+		select(HudSuite::Orbit,v);
+	else if (!_stricmp(key, "hud_orbit_parts") && sscanf(value, "%d", &v) == 1)
+		g_orbitMask = v & kSignalAll;
+	else if (!_stricmp(key, "hud_dead_print_parts") && sscanf(value, "%d", &v) == 1)
 		g_deadPrintMask = v & kSignalAll;
 	else if (!_stricmp(key, "hud_signal_parts") && sscanf(value, "%d", &v) == 1)
 		g_signalMask = (g_signalMask & kAnnouncement) | (v & kSignalAll & ~kAnnouncement);

@@ -1,4 +1,5 @@
 #pragma once
+#include "hud/signal/skeeto_signal_hud.h"
 
 namespace signal_art {
 // Bake one copy of each outline at the size the player will actually see.
@@ -9,7 +10,8 @@ enum Mark {
 	KillsText, DirectorText, BuildUp, SustainPeak, PeakFade, Relax,
 	Plate, Edge, Secondary, SecondaryEdge, Item, ItemEdge, Speed, Accent,
 	Bar, Stripes, Rail, Life, Buffer, Track, Dots, ArcBase, ArcFill, Rhythm,
-	Moth, Sun, Rays, Card, CardEdge, CardTilt, CardTiltEdge, CardFan, CardFanEdge, Count
+	Moth, Sun, Rays, Card, CardEdge, CardTilt, CardTiltEdge, CardFan, CardFanEdge,
+	OrbitDial, OrbitCharge, OrbitWing, OrbitScale, OrbitSocket, OrbitLogo, OrbitRail, Count
 };
 struct Size { int w, h; };
 inline constexpr Size sizes[] = {
@@ -19,7 +21,8 @@ inline constexpr Size sizes[] = {
 	{48,13},{80,13},{76,14},{114,14},{93,14},{51,14},
 	{153,68},{153,68},{123,68},{123,68},{98,68},{98,68},{133,10},{43,7},
 	{239,11},{239,11},{239,11},{280,19},{280,19},{280,19},{172,106},{24,84},{24,84},{36,7},
-	{168,84},{104,104},{144,144},{84,108},{84,108},{84,108},{84,108},{84,108},{84,108}
+	{168,84},{104,104},{144,144},{84,108},{84,108},{84,108},{84,108},{84,108},{84,108},
+	{206,206},{206,206},{236,34},{236,34},{66,66},{76,66},{218,8}
 };
 static_assert(sizeof(sizes)/sizeof(Size) == Count);
 constexpr int Width(Mark key, bool print) {
@@ -31,10 +34,10 @@ inline constexpr int heights[] = {70,55,42,38,35,30,22,20,16,13};
 struct Region { int x, y, w, h; };
 struct Atlas {
 	int width, height, id;
-	bool print;
+	HudSuite suite = HudSuite::Signal;
 	Region marks[Count];
 	Region numbers[71][10];
 	Region colon, dash;
 };
-const Atlas* Acquire(float scale, bool print);
+const Atlas* Acquire(float scale, HudSuite suite);
 }

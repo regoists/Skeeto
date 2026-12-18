@@ -15,11 +15,13 @@ const wchar_t* const g_uiEnglishText[] = {
 #include "shared/skeeto_ui_en.inc"
 #undef SKEETO_UI
 };
-bool g_optDeadPrint, g_optSignalHud, g_hudPostMissionQuiet, hidden, preview, quiet, observer, fail;
+HudSuite g_hudSuite=HudSuite::Off;
+bool g_hudPostMissionQuiet, hidden, preview, quiet, observer, fail;
+int dials, wings, sockets;
 int wingsDrawn, cardFrames;
 int width, height, active, magazineReads, atlasCreates, calls, epoch;
 int g_offActiveWeapon = 8;
-int g_deadPrintMask=kSignalAll, g_localUserId=11, g_signalMask=kSignalAll;
+int g_orbitMask=kSignalAll, g_deadPrintMask=kSignalAll, g_localUserId=11, g_signalMask=kSignalAll;
 int elimLines=0, arcs=0, fillHeight=0, backgrounds=0;
 void MemoryHudCompact(wchar_t (&out)[96]) { wcscpy_s(out,L"DC  123/512    AV  320 MB"); }
 void NetGraphHudCompact(wchar_t (&out)[96]) { wcscpy_s(out,L"FPS  150    PING  40 ms"); }
@@ -61,11 +63,11 @@ void SurfSetTextureRGBA(int,const unsigned char* rgba,int w,int h,int) {
     ++uploads;
     textureW=w; textureH=h;
     Atlas check{};
-    check.print=g_optDeadPrint;
+    check.suite=g_hudSuite;
     check.width=w; check.height=h;
     assert(Pack(check,ui.scale));
     for (auto r : {check.marks[Biohazard],check.marks[Tank],check.marks[Claws],check.marks[Feed],
-                   check.marks[check.print ? Moth : Edge],check.marks[Speed],check.marks[TankText],
+                   check.marks[isOrbit() ? OrbitDial : isPrint() ? Moth : Edge],check.marks[Speed],check.marks[TankText],
                    check.marks[ArcFill],check.marks[DirectorText],check.numbers[70][5],check.numbers[20][2]}) {
         int partial=0;
         for (int y=0;y<r.h;++y) for (int x=0;x<r.w;++x) {
@@ -117,7 +119,7 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
         fillHeight=b-y;
         assert(b==ui.px(ui.h/2)-map.marks[ArcFill].h/2+map.marks[ArcFill].h);
     }
-    if (g_optDeadPrint) {
+    if (isPrint()) {
         const auto wing=map.marks[Moth];
         if (sx==wing.x && sy==wing.y) {
             assert(abs(x+r-width)<ui.px(6) && y>height*3/4);
@@ -142,6 +144,12 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
     assert(fabsf(fabsf(s-u)*(textureW-1)-(r-x))<.01f);
     assert(fabsf(fabsf(t-v)*(textureH-1)-(b-y))<.01f);
     auto isMark=[&](Mark key){ return sx==map.marks[key].x && sy==map.marks[key].y; };
+    if (isOrbit()) {
+        if (isMark(OrbitDial)) { ++dials; assert(r<width/2 && y>height*3/4); }
+        if (isMark(OrbitSocket)) ++sockets;
+        if (sy==map.marks[OrbitScale].y && (sx==map.marks[OrbitScale].x ||
+            sx==map.marks[OrbitScale].x+map.marks[OrbitScale].w)) { ++wings; assert(b<height/8); }
+    }
     if (isMark(Biohazard)) assert(tintRgb==Paper && tintOpacity==255);
     if (isMark(Tank)) assert(tintRgb==Gold && tintOpacity==255);
     if (isMark(Claws)) assert(tintRgb==Coral && tintOpacity==145);
@@ -150,8 +158,8 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
     if (isMark(Witch) && y>height/2) ++witchIcons;
     if (isMark(KillsText)) {
         ++killTitles;
-        assert(x==ui.px(g_optDeadPrint ? 84 : ui.w/2-221));
-        if (g_optDeadPrint && width==800) assert(y>190);
+        assert(x==ui.px(isPrint() ? 84 : ui.w/2-221));
+        if (isPrint() && width==800) assert(y>190);
         else assert(y<height/8);
     }
     if (sx==map.marks[TankText].x && sy==map.marks[TankText].y) ++legendDraws;
@@ -193,7 +201,9 @@ int main() {
         packed.width=scale>1.6f ? 2048 : 1024;
         packed.height=1024;
         if (step>=500) assert(Pack(packed,scale));
-        packed.print=true;
+        packed.suite=HudSuite::DeadPrint;
+        assert(Pack(packed,scale));
+        packed.suite=HudSuite::Orbit;
         assert(Pack(packed,scale));
     }
     ULONG_PTR token;
@@ -210,7 +220,7 @@ int main() {
     g_teamHudSlots[1].incap=true;
     g_teamHudSlots[2].revive=.5f;
     assert(!SignalHudBegin() && !SignalHudReplacingStock());
-    g_optSignalHud=true;
+    g_hudSuite=HudSuite::Signal;
     for (auto gate : {&hidden,&preview,&quiet,&observer,&g_hudPostMissionQuiet,&m.dead}) {
         *gate=true;
         assert(!SignalHudBegin());
@@ -296,8 +306,7 @@ int main() {
     SignalHudReset();
     assert(!SignalHudReplacingStock());
     assert(uploads==7 && atlasCreates==2);
-    g_optSignalHud=false;
-    g_optDeadPrint=true;
+    g_hudSuite=HudSuite::DeadPrint;
     g_signalMask=0;
     assert(!SignalHudReplacingStock());
     for (auto size : {SIZE{640,480}, SIZE{800,600}, SIZE{1024,768}, SIZE{1280,720}, SIZE{2560,1440}, SIZE{3440,1440}, SIZE{3840,2160}}) {
@@ -305,7 +314,7 @@ int main() {
         for (active=5;active<=10;++active) {
             g_deadPrintMask=kSignalAll;
             wingsDrawn=cardFrames=calls=arcs=elimLines=feedIcons=portraits=magazineReads=0;
-            assert(SignalHudBegin() && ui.atlas->print);
+            assert(SignalHudBegin() && ui.atlas->suite==HudSuite::DeadPrint);
             const int before=uploads;
             SignalHudPaint();
             assert(SignalHudReplacingStock() && calls>0 && calls<280);
@@ -334,15 +343,37 @@ int main() {
     SignalHudPaint();
     assert(!SignalHudReplacingStock() && !SignalHudBegin());
     fail=false;
-    g_optDeadPrint=false;
-    g_optSignalHud=true;
-    assert(SignalHudBegin() && !ui.atlas->print && atlasCreates==2);
+    g_hudSuite=HudSuite::Signal;
+    assert(SignalHudBegin() && ui.atlas->suite==HudSuite::Signal && atlasCreates==2);
     SignalHudPaint();
     assert(SignalHudReplacingStock() && !SignalHudNeedsKillFeed());
     ++epoch; // Recover from the failed print upload above.
-    for (bool print : {false,true}) {
-        g_optDeadPrint=print;
-        g_optSignalHud=!print;
+    g_hudSuite=HudSuite::Orbit;
+    assert(!SignalHudReplacingStock());
+    for (auto size : {SIZE{640,480},SIZE{800,600},SIZE{1280,720},SIZE{2560,1440},SIZE{3440,1440},SIZE{3840,2160}}) {
+        width=size.cx; height=size.cy;
+        for (active=5;active<=10;++active) {
+            g_orbitMask=kSignalAll;
+            calls=arcs=elimLines=feedIcons=portraits=magazineReads=dials=wings=sockets=0;
+            assert(SignalHudBegin() && ui.atlas->suite==HudSuite::Orbit);
+            const int before=uploads;
+            SignalHudPaint();
+            assert(SignalHudReplacingStock() && calls>0 && calls<280);
+            assert(arcs==(active<=6 ? 2 : 0) && magazineReads==int(active<=6));
+            assert(elimLines==5 && feedIcons==4 && portraits==1);
+            assert(dials==1 && wings==2 && sockets==6);
+            if (width==800) assert(ui.px(ui.orbit.drop)>=189);
+            g_orbitMask=0;
+            arcs=elimLines=lookups=portraits=0;
+            assert(SignalHudBegin());
+            SignalHudPaint();
+            assert(!SignalHudNeedsKillFeed() && !arcs && !elimLines && !lookups && !portraits);
+            assert(before==uploads && atlasCreates==2);
+        }
+    }
+    for (auto suite : {HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit}) {
+        g_hudSuite=suite;
+        g_orbitMask=kSignalAll;
         g_deadPrintMask=g_signalMask=kSignalAll;
         observer=true;
         g_dbgLifeState=2;
@@ -362,7 +393,7 @@ int main() {
         assert(SignalHudReplacingWeapon());
     }
     Gdiplus::GdiplusShutdown(token);
-    puts("PASS SIGNAL and DEAD PRINT layout, AA, gear, survivor ownership, independent feed, portrait fallback, victim colors and UI reload");
+    puts("PASS SIGNAL, DEAD PRINT and ORBIT layout, AA, gear, survivor ownership, independent feed, portrait fallback, victim colors and UI reload");
 }
 """
 

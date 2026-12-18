@@ -16,6 +16,7 @@ using namespace Gdiplus;
 // The Source procedural material uses point sampling. Pack raster sizes
 // independently instead of resampling a single large glyph in the game.
 bool Pack(Atlas& a, float scale) {
+	for (auto& mark : a.marks) mark={};
 	struct Shelf { int y, h, used; };
 	Shelf rows[48]{};
 	int count = 0, nextY = 2;
@@ -33,29 +34,31 @@ bool Pack(Atlas& a, float scale) {
 		nextY += h+2;
 		return true;
 	};
-	// The taller print artwork needs height-ordered shelves to fit both existing texture sizes.
+	// The larger designs needs height-ordered shelves to fit both existing texture sizes.
 	Region* queue[Count + 10*_countof(heights) + 2];
 	int pending=0;
 	auto place = [&](Region& r,int w,int h) {
-		if (!a.print) return pack(r,w,h);
+		if (a.suite == HudSuite::Signal) return pack(r,w,h);
 		r = {0,0,w,h};
 		queue[pending++]=&r;
 		return true;
 	};
 	auto px = [scale](int v) { return int(v*scale+.5f); };
 	for (int i=0; i<Count; ++i) {
-		if (!a.print && i>=Moth) break;
-		if (a.print && i>=Plate && i<=ItemEdge) continue;
+		if (i>=OrbitDial && a.suite!=HudSuite::Orbit) break;
+		if (i>=Moth && i<OrbitDial && a.suite!=HudSuite::DeadPrint) continue;
+		if (a.suite != HudSuite::Signal && i>=Plate && i<=ItemEdge) continue;
+		if (a.suite==HudSuite::Orbit && i>=Bar && i<=Dots) continue;
 		const auto size = sizes[i];
 		const bool fixed = i == Shade || i == Glow;
-		if (!place(a.marks[i],fixed ? size.w : px(Width(Mark(i),a.print)),fixed ? size.h : px(size.h))) return false;
+		if (!place(a.marks[i],fixed ? size.w : px(Width(Mark(i),a.suite == HudSuite::DeadPrint)),fixed ? size.h : px(size.h))) return false;
 	}
 	for (int h : heights) {
 		for (auto& d : a.numbers[h])
 			if (!place(d,px((h*3+2)/4),px(h))) return false;
 	}
 	if (!place(a.colon,px(7),px(20)) || !place(a.dash,px(13),px(22))) return false;
-	if (a.print) {
+	if (a.suite != HudSuite::Signal) {
 		std::sort(queue,queue+pending,[](const Region* a,const Region* b) {
 			return a->h!=b->h ? a->h>b->h : a->w>b->w;
 		});
@@ -88,19 +91,19 @@ bool Figures(Graphics& target, BYTE* data, const Atlas& a) {
 	auto poly = [&](std::initializer_list<Point> p, bool cut = false) {
 		g.FillPolygon(cut ? &hole : &ink, p.begin(), int(p.size()));
 	};
-	// Build the ten print masters once per bake, then resolve at each pixel size.
-	std::optional<std::array<GraphicsPath,10>> printDigits;
+	// Build the ten upright masters once per bake, then resolve at each pixel size.
+	std::optional<std::array<GraphicsPath,10>> uprightDigits;
 	RectF bounds[10]{};
-	if (a.print) {
-		printDigits.emplace();
-		FontFamily impact(L"Impact"), arial(L"Arial");
-		const bool installed = impact.GetLastStatus()==Ok && impact.IsStyleAvailable(FontStyleRegular);
+	if (a.suite != HudSuite::Signal) {
+		uprightDigits.emplace();
+		FontFamily family(a.suite==HudSuite::Orbit ? L"Bahnschrift" : L"Impact"), arial(L"Arial");
+		const bool installed = family.GetLastStatus()==Ok && family.IsStyleAvailable(FontStyleRegular);
 		for (int i=0;i<10;++i) {
 			const wchar_t ch = wchar_t(L'0'+i);
-			if ((*printDigits)[i].AddString(&ch,1,installed ? &impact : &arial,
+			if ((*uprightDigits)[i].AddString(&ch,1,installed ? &family : &arial,
 				installed ? FontStyleRegular : FontStyleBold,96.f,PointF(0,0),
 				StringFormat::GenericTypographic()) != Ok ||
-				(*printDigits)[i].GetBounds(&bounds[i]) != Ok ||
+				(*uprightDigits)[i].GetBounds(&bounds[i]) != Ok ||
 				bounds[i].Width<=0 || bounds[i].Height<=0) return false;
 		}
 	}
@@ -112,13 +115,13 @@ bool Figures(Graphics& target, BYTE* data, const Atlas& a) {
 		g.FillRectangle(&hole,0,0,ss*r.w,ss*r.h);
 		Matrix m(sx,0,-sx/6,sy,16*sx,0.f);
 		g.SetTransform(&m);
-		if (a.print) {
+		if (a.suite != HudSuite::Signal) {
 			const auto& b = bounds[i];
 			const float body = i==1 ? 40.f : 56.f;
 			const float dx = sx*body/b.Width, dy = sy*96/b.Height;
 			Matrix upright(dx,0,0,dy,(32-body/2)*sx-b.X*dx,-b.Y*dy);
 			g.SetTransform(&upright);
-			if (g.FillPath(&ink,&(*printDigits)[i]) != Ok) return false;
+			if (g.FillPath(&ink,&(*uprightDigits)[i]) != Ok) return false;
 		} else switch (i) {
 		case 0: case 8:
 			poly({{10,0},{46,0},{56,10},{56,86},{46,96},{10,96},{0,86},{0,10}});
@@ -175,7 +178,7 @@ bool Figures(Graphics& target, BYTE* data, const Atlas& a) {
 			auto dst = data+4*((r.y+y)*a.width+r.x+x);
 			dst[0] = dst[1] = dst[2] = 255;
 			dst[3] = BYTE((sum+ss*ss/2)/(ss*ss));
-			if (a.print && h >= 30) {
+			if (a.suite == HudSuite::DeadPrint && h >= 30) {
 				const unsigned grain = unsigned(x+31*y+137*i)*2654435761u;
 				if ((grain>>24) < 10) dst[3] /= 2;
 			}
@@ -200,7 +203,7 @@ bool Legends(Graphics& g, const Atlas& a) {
 	static_assert(_countof(names) == Relax-Unit+1);
 	for (int i=0; i<_countof(names); ++i) {
 		GraphicsPath path;
-		if (path.AddString(names[i],-1,&family,a.print ? FontStyleBold : FontStyleBoldItalic,64.f,PointF(0,0),
+		if (path.AddString(names[i],-1,&family,a.suite != HudSuite::Signal ? FontStyleBold : FontStyleBoldItalic,64.f,PointF(0,0),
 			StringFormat::GenericTypographic()) != Ok) return false;
 		RectF bounds{};
 		if (path.GetBounds(&bounds) != Ok || bounds.Width <= 0 || bounds.Height <= 0) return false;
@@ -350,7 +353,7 @@ void PrintArt(BYTE* data, const Atlas& a, float scale) {
 #include "hud/signal/dead_print_moth.inc"
 	};
 	static_assert(_countof(wings)==512*256/32);
-	for (int key=Moth;key<Count;++key) {
+	for (int key=Moth;key<OrbitDial;++key) {
 		const auto r = a.marks[key];
 		const float angle = key<Card ? 0.f : ((key-Card)/2)*.10472f;
 		const float co=cosf(angle), si=sinf(angle);
@@ -394,10 +397,71 @@ void PrintArt(BYTE* data, const Atlas& a, float scale) {
 	}
 }
 
+// Static optical layers. The live gauges reveal slices of these masks without
+// tessellating curves or drawing individual ticks on the game thread.
+void OrbitArt(BYTE* data, const Atlas& a, float scale) {
+	for (int key=OrbitDial;key<Count;++key) {
+		const auto r=a.marks[key];
+		const auto size=sizes[key];
+		for (int j=0;j<r.h;++j) {
+			BYTE* p=data+4*((r.y+j)*a.width+r.x);
+			for (int i=0;i<r.w;++i,p+=4) {
+				const float x=((i+.5f)/r.w-.5f)*size.w, y=((j+.5f)/r.h-.5f)*size.h;
+				auto edge=[&](float d) { return coverage(d*scale); };
+				auto line=[&](float d,float w) { return edge(w*.5f-fabsf(d)); };
+				float v=0;
+				if (key==OrbitRail) {
+					const float u=x+109+.55f*y;
+					v=edge(u)*edge(218-u)*edge(fmodf(u,21.8f)-1.4f)*line(y,6);
+				} else if (key==OrbitLogo) {
+					// A suspended planet with an inclined, partially occulted orbit.
+					const float u=.91f*x-.415f*y, t=.415f*x+.91f*y;
+					const float planet=sqrtf(x*x+y*y);
+					const float orbit=sqrtf(u*u+13*t*t);
+					v=(std::max)({line(planet-21,2.6f)*edge(fabsf(t-6)-3),
+						edge(15-planet)*edge(fabsf(t-8)-3),
+						line(orbit-38,5)*edge((std::max)(t,planet-22)),
+						edge(3.6f-hypotf(x-18,y+21))});
+				} else if (key==OrbitWing || key==OrbitScale) {
+					const float u=x/236+.5f;
+					const float d=y-9+21*u*u;
+					const float width=10-5*u;
+					if (key==OrbitWing) {
+						const float notch=fmodf(x+118+.4f*d+24.f,23.6f);
+						v=line(d,width)*edge(notch-1.7f)*edge(227-x-118-d*1.35f);
+					} else {
+						const float tick=fmodf(x+118,5.9f);
+						v=(std::max)({line(d-width*.5f-4,1.35f)*.88f,
+							line(d+width*.5f+4,1.2f)*.45f,
+							line(tick-1,1.25f)*line(d+width*.5f+7,4)*.72f});
+					}
+				} else {
+					const float radius=sqrtf(x*x+y*y);
+					const float deg=atan2f(fabsf(x),-y)*57.29578f;
+					if (key==OrbitSocket) {
+						v=(std::max)(line(radius-28,1.5f)*.58f,
+							line(radius-31,3)*edge(28-fabsf(deg-90)));
+					} else if (key==OrbitCharge) {
+						v=line(radius-85,7)*edge(147-deg)*edge(4.25f-fabsf(fmodf(deg+5,10)-5));
+					} else {
+						const float step=fabsf(fmodf(deg+1.5f,3)-1.5f);
+						const float len=fmodf(deg+1.5f,15)<3 ? 8.f : 3.5f;
+						v=(std::max)({line(radius-75,1.3f)*.55f,line(radius-92,1.3f)*.62f,
+							edge(.48f-step)*line(radius-94-len/2,len)*edge(151-deg),
+							line(radius-85,2.5f)*edge(deg-156),
+							line(radius-69,2)*edge(17-fabsf(deg-90))});
+					}
+				}
+				p[3]=BYTE(255*v+.5f);
+			}
+		}
+	}
+}
+
 void Finishes(BYTE* data, const Atlas& a, float scale) {
 	for (Mark key : {Shade,Glow,Plate,Edge,Secondary,SecondaryEdge,Item,ItemEdge,
 		Speed,Accent,Badge,Bar,Stripes,Rail,Life,Buffer,Track,Dots,ArcBase,ArcFill,Rhythm}) {
-		if (a.print && key>=Plate && key<=ItemEdge) continue;
+		if (!a.marks[key].w) continue;
 		const auto r = a.marks[key];
 		const float skew = key >= Speed || key == Badge ? .34f : .245f;
 		const float stroke = (std::max)(1.f,1.25f*scale);
@@ -465,7 +529,7 @@ void Finishes(BYTE* data, const Atlas& a, float scale) {
 				}
 				default: break;
 				}
-				if (a.print) {
+				if (a.suite == HudSuite::DeadPrint) {
 					if (key == Dots) alpha = BrushCoverage(x,y,u,v);
 					if (key == Bar || key == Life || key == Track || key == Rail ||
 						key == Stripes || key == Buffer) {
@@ -515,21 +579,21 @@ bool Upload(const Atlas& a, BYTE* data) {
 }
 } // namespace
 
-const Atlas* Acquire(float requested, bool print) {
+const Atlas* Acquire(float requested, HudSuite suite) {
 	static Atlas a{};
 	static int ids[] = {-1,-1};
 	static float lastScale = 0;
 	static int epoch = -1;
 	static void* surface = nullptr;
 	static bool ready = false;
-	const float scale = std::clamp(requested,print ? .4f : .5f,2.25f);
+	const float scale = std::clamp(requested,suite != HudSuite::Signal ? .4f : .5f,2.25f);
 	const int current = SurfUiFontEpoch();
-	if (surface == g_surf && epoch == current && scale == lastScale && a.print == print) return ready ? &a : nullptr;
+	if (surface == g_surf && epoch == current && scale == lastScale && a.suite == suite) return ready ? &a : nullptr;
 	if (surface != g_surf) ids[0] = ids[1] = -1;
 	surface = g_surf;
 	epoch = current;
 	lastScale = scale;
-	a.print = print;
+	a.suite = suite;
 	ready = false;
 	const auto factory = SurfFindRgbaTextureFactory();
 	if (!factory.create) return nullptr;
@@ -542,7 +606,8 @@ const Atlas* Acquire(float requested, bool print) {
 	std::unique_ptr<BYTE[]> pixels(new (std::nothrow) BYTE[a.width*a.height*4]);
 	if (!pixels || !Bake(pixels.get(),a)) return nullptr;
 	Finishes(pixels.get(),a,scale);
-	if (print) PrintArt(pixels.get(),a,scale);
+	if (suite == HudSuite::Orbit) OrbitArt(pixels.get(),a,scale);
+	if (suite == HudSuite::DeadPrint) PrintArt(pixels.get(),a,scale);
 	if (ids[large] < 0) ids[large] = factory.create(factory.surface,true);
 	a.id = ids[large];
 	ready = a.id >= 0 && Upload(a,pixels.get());

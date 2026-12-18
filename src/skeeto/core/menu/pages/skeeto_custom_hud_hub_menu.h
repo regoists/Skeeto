@@ -120,6 +120,11 @@ struct HudSuiteMenuItem {
 static constexpr HudSuiteMenuItem kHudSuites[] = {
 	{UiId::SignalName, L"SIGNAL HUD套件", kMenuPageSignal, -1},
 	{UiId::DeadPrintName, L"DEAD PRINT HUD套件", kMenuPageDeadPrint, -1},
+	{UiId::OrbitName, L"ORBIT HUD套件", kMenuPageOrbit, -1},
+};
+static constexpr HudSuiteMenuItem kOrbitMenu[] = {
+	{UiId::OrbitMaster, L"启用 ORBIT", -1, -1},
+	{UiId::OrbitParts, L"ORBIT 组件", kMenuPageOrbitParts, -1},
 };
 static constexpr HudSuiteMenuItem kDeadPrintMenu[] = {
 	{UiId::DeadPrintMaster, L"启用 DEAD PRINT", -1, -1},
@@ -143,14 +148,17 @@ static_assert(_countof(kSignalParts) == SigCount && SigCount <= kMenuItemsPerPag
 struct HudSuitePage {
 	const HudSuiteMenuItem* items;
 	int count, parent;
+	HudSuite suite = HudSuite::Off;
 };
 inline HudSuitePage HudSuiteLookup(int page) {
 	switch (page) {
 	case kMenuPageHudSuites: return {kHudSuites,_countof(kHudSuites),kMenuPageRoot};
-	case kMenuPageDeadPrint: return {kDeadPrintMenu,_countof(kDeadPrintMenu),kMenuPageHudSuites};
-	case kMenuPageDeadPrintParts: return {kSignalParts,_countof(kSignalParts),kMenuPageDeadPrint};
-	case kMenuPageSignal: return {kSignalMenu,_countof(kSignalMenu),kMenuPageHudSuites};
-	case kMenuPageSignalParts: return {kSignalParts,_countof(kSignalParts),kMenuPageSignal};
+	case kMenuPageOrbit: return {kOrbitMenu,_countof(kOrbitMenu),kMenuPageHudSuites,HudSuite::Orbit};
+	case kMenuPageOrbitParts: return {kSignalParts,_countof(kSignalParts),kMenuPageOrbit,HudSuite::Orbit};
+	case kMenuPageDeadPrint: return {kDeadPrintMenu,_countof(kDeadPrintMenu),kMenuPageHudSuites,HudSuite::DeadPrint};
+	case kMenuPageDeadPrintParts: return {kSignalParts,_countof(kSignalParts),kMenuPageDeadPrint,HudSuite::DeadPrint};
+	case kMenuPageSignal: return {kSignalMenu,_countof(kSignalMenu),kMenuPageHudSuites,HudSuite::Signal};
+	case kMenuPageSignalParts: return {kSignalParts,_countof(kSignalParts),kMenuPageSignal,HudSuite::Signal};
 	default: return {};
 	}
 }
@@ -160,6 +168,8 @@ void HudSuiteMenuPaint(Line line, Rule rule, Footer footerNav, COLORREF title, C
 	COLORREF muted, OnOff onoff, Col col) {
 	const auto page = HudSuiteLookup(g_menuPage);
 	line(10,title,g_menuPage == kMenuPageHudSuites ? UiText(UiId::HudSuitesTitle,L"HUD套件")
+		: g_menuPage == kMenuPageOrbit ? UiText(UiId::OrbitName,L"ORBIT HUD套件")
+		: g_menuPage == kMenuPageOrbitParts ? UiText(UiId::OrbitParts,L"ORBIT 组件")
 		: g_menuPage == kMenuPageDeadPrint ? UiText(UiId::DeadPrintName,L"DEAD PRINT HUD套件")
 		: g_menuPage == kMenuPageDeadPrintParts ? UiText(UiId::DeadPrintParts,L"DEAD PRINT 组件")
 		: g_menuPage == kMenuPageSignal ? UiText(UiId::SignalName,L"SIGNAL HUD套件")
@@ -174,17 +184,18 @@ void HudSuiteMenuPaint(Line line, Rule rule, Footer footerNav, COLORREF title, C
 			swprintf_s(buf,UiText(UiId::MenuEnterSettingsFmt,L"[%d] %s 【进入设置】"),i+1,name);
 			line(y,text,buf);
 		} else {
-			const bool print = g_menuPage == kMenuPageDeadPrint || g_menuPage == kMenuPageDeadPrintParts;
-			const bool active = item.part < 0 ? (print ? g_optDeadPrint : g_optSignalHud)
-				: ((print ? g_deadPrintMask : g_signalMask) & (1 << item.part)) != 0;
+			const bool active = item.part < 0 ? page.suite == g_hudSuite
+				: (HudSuiteMask(page.suite) & (1 << item.part)) != 0;
 			swprintf_s(buf,L"[%d] %s %s",i+1,name,onoff(active));
 			line(y,col(active),buf);
 		}
 		y += MenuDesignLineH();
 	}
+	if (g_menuPage == kMenuPageOrbit)
+		SurfWrapDesign(y,muted,UiText(UiId::OrbitDesc,L"    轨道：顶部生命弧，左下弹药仪表，右侧队伍。套件互斥，分别保存组件设置。"),MenuHintGap());
 	if (g_menuPage == kMenuPageDeadPrint)
-		SurfWrapDesign(y,muted,UiText(UiId::DeadPrintDesc,L"    末日铅印：上方横排队友，下方蛾纹两侧显示血量与弹药，右下角为装备手牌。两个套件互斥，分别保存组件设置。"),MenuHintGap());
-	if (g_menuPage == kMenuPageSignalParts || g_menuPage == kMenuPageDeadPrintParts)
+		SurfWrapDesign(y,muted,UiText(UiId::DeadPrintDesc,L"    末日铅印：上方横排队友，下方蛾纹两侧显示血量与弹药，右下角为装备手牌。套件互斥，分别保存组件设置。"),MenuHintGap());
+	if (page.items == kSignalParts)
 		SurfWrapDesign(y,muted,UiText(UiId::SignalPartsHint,L"    右上角击杀列表和底部个人击杀广播可分别开关。"),MenuHintGap());
 	if (g_menuPage == kMenuPageSignal)
 		SurfWrapDesign(y,muted,UiText(UiId::SignalDesc,L"    生还者视角下接管血条、武器栏、关卡、计时、速度、特感计数和击杀广播。关闭后恢复原设置。"),MenuHintGap());

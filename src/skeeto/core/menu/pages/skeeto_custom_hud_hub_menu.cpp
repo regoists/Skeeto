@@ -13,18 +13,10 @@ bool CustomHudHubMenuKey(int digit) {
 			const auto& item = page.items[digit-1];
 			if (item.targetPage >= 0) g_menuPage = item.targetPage;
 			else {
-				if (item.part < 0) {
-					if (g_menuPage == kMenuPageDeadPrint) {
-						g_optSignalHud = false;
-						g_optDeadPrint = !g_optDeadPrint;
-					} else {
-						g_optDeadPrint = false;
-						g_optSignalHud = !g_optSignalHud;
-					}
-				} else {
-					int& mask = g_menuPage == kMenuPageDeadPrintParts ? g_deadPrintMask : g_signalMask;
-					mask ^= 1 << item.part;
-				}
+				if (item.part < 0)
+					g_hudSuite = g_hudSuite == page.suite ? HudSuite::Off : page.suite;
+				else
+					HudSuiteMask(page.suite) ^= 1 << item.part;
 				SaveSettings();
 			}
 			MenuMarkDirty();

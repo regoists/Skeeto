@@ -493,6 +493,8 @@ void MenuPaintEngine() {
 			CustomHudHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust, onoff, col);
 			break;
 		case kMenuPageHudSuites:
+		case kMenuPageOrbit:
+		case kMenuPageOrbitParts:
 		case kMenuPageDeadPrint:
 		case kMenuPageDeadPrintParts:
 		case kMenuPageSignal:

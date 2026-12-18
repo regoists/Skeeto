@@ -26,6 +26,10 @@ constexpr Palette signalColors{RGB(255,246,220),RGB(178,192,191),RGB(8,17,21),
 	RGB(107,249,204),RGB(255,185,38),RGB(255,108,77)};
 constexpr Palette printColors{RGB(255,239,208),RGB(186,177,157),RGB(16,15,12),
 	RGB(191,219,163),RGB(255,191,85),RGB(255,76,52)};
+constexpr Palette orbitColors{RGB(242,250,255),RGB(172,202,230),RGB(3,12,33),
+	RGB(78,237,255),RGB(255,197,87),RGB(255,77,108)};
+bool isPrint() { return g_hudSuite==HudSuite::DeadPrint; }
+bool isOrbit() { return g_hudSuite==HudSuite::Orbit; }
 Palette colors = signalColors;
 const auto& [Paper,Muted,Ink,Mint,Gold,Coral] = colors;
 
@@ -35,6 +39,7 @@ struct Layout {
 	struct {
 		int leftDrop, rightDrop, castCenter, directorY, feedY;
 	} print;
+	struct { int drop, feed; } orbit;
 	const Atlas* atlas;
 	DWORD now;
 	SurfOwnedHudFont name, caption, title, micro;
@@ -43,7 +48,7 @@ struct Layout {
 };
 Layout ui{};
 bool presented = false;
-int failedEpoch[2] = {-1,-1};
+int failedEpoch[4] = {-1,-1,-1,-1};
 struct HealthTrail {
 	void* pawn;
 	int userid, capacity, last, peak;
@@ -81,7 +86,7 @@ void blit(Region r, int x, int y, int w, int h, COLORREF c, int alpha,
 	if (!SurfDrawTexturedUv(x,y,x+w,y+h,a.id,mirror ? u1 : u0,flip ? v1 : v0,
 		mirror ? u0 : u1,flip ? v0 : v1)) {
 		ui.atlas = nullptr;
-		failedEpoch[a.print] = SurfUiFontEpoch();
+		failedEpoch[int(a.suite)] = SurfUiFontEpoch();
 	}
 }
 
@@ -190,7 +195,7 @@ int health(const TeamHudSlot& s) {
 void healthRail(const TeamHudSlot& s, int index, int x, int y) {
 	const bool self = index == kTeamHudCardMax;
 	const auto fill = self ? Life : Bar;
-	const auto w = Width(fill,g_optDeadPrint), h = sizes[fill].h;
+	const auto w = Width(fill,isPrint()), h = sizes[fill].h;
 	const int cap = s.incap ? 300 : (s.maxHp > 0 ? s.maxHp : 100);
 	const int solid = w*std::clamp(s.hp,0,cap)/cap;
 	const int hp = (std::min)(health(s),cap);
@@ -243,9 +248,7 @@ void printFace(const TeamHudSlot& s, int x, int y, int size, int ordinal) {
 	}
 }
 
-// The cast belongs above the action. Fold extended teams into two centered
-// rows and keep the director reading with its owner, including the idle bot.
-void printIntensity(const TeamHudSlot& s, int x, int y) {
+void intensity(const TeamHudSlot& s, int x, int y) {
 	const int value = std::clamp(s.intensity,0,100);
 	const auto c = s.dead ? Muted : value>=80 ? Coral : value>=50 ? Gold : Paper;
 	stamp(Rhythm,x,y-3,Paper,68);
@@ -253,6 +256,152 @@ void printIntensity(const TeamHudSlot& s, int x, int y) {
 	number(x+42,y,13,value,c);
 }
 
+constexpr COLORREF Ion = RGB(108,133,255);
+
+void centeredNumber(int x,int cy,int h,int value,COLORREF color,bool pad=false) {
+	char text[16];
+	if (value<0) strcpy_s(text,"--");
+	else sprintf_s(text,pad ? "%02d" : "%d",value);
+	digits(x-int(strlen(text))*advance('0',h)/2,cy,h,text,color);
+}
+
+void orbitVitals(const TeamHudSlot& me) {
+	const int cx=ui.w/2, hp=health(me);
+	const auto c=condition(me);
+	const int pulse=c==Coral ? 208-abs(int(ui.now%920)-460)/3 : 84;
+	soft(Glow,cx-397,0,794,121,Ink,242);
+	soft(Glow,cx-194,0,388,108,c==Coral ? Coral : Ion,pulse);
+	soft(Glow,cx-87,0,174,116,Ink,186);
+	const int cap=me.incap ? 300 : me.maxHp>0 ? me.maxHp : 100;
+	const int solid=226*std::clamp(me.hp,0,cap)/cap, total=226*(std::min)(hp,cap)/cap;
+	for (int side : {-1,1}) {
+		const int origin=ui.px(cx+side*59);
+		auto layer=[&](Mark key,int start,int end,COLORREF tint,int alpha) {
+			if (!ui.atlas || end<=start) return;
+			auto tile=ui.atlas->marks[key];
+			const int offset=ui.px(start);
+			tile.x+=offset;
+			tile.w=ui.px(end)-offset;
+			blit(tile,origin+(side>0 ? offset : -ui.px(end)),ui.px(29),tile.w,tile.h,tint,alpha,side<0);
+		};
+		layer(OrbitScale,0,236,c,203);
+		layer(OrbitWing,0,236,Paper,58);
+		layer(OrbitWing,0,solid,c,255);
+		layer(OrbitWing,solid,total,Paper,248);
+		soft(Glow,cx+side*(59+total)-42,39-21*total*total/(236*236),84,31,c,150);
+	}
+	centeredNumber(cx,48,hp<100 ? 55 : hp<1000 ? 42 : hp<10000 ? 35 : 30,hp,c==Mint ? Paper : c);
+	const auto state=status(me);
+	const auto title=state ? state : me.name;
+	const int w=(std::min)(220,int(SurfTextWFont(ui.caption.handle,title)/ui.scale)+3);
+	label(ui.caption,cx-w/2,91,w,title,c);
+	if (me.tempHp>0 && !me.incap) stamp(Pill,cx+w/2+8,77,Paper);
+	if (me.revive>=0 && me.revive<=1) box(cx-90,106,int(180*me.revive),4,Paper);
+}
+
+void orbitSquad(const TeamHudSlot* const* rows,int n) {
+	auto& page=ui.orbit;
+	page={0,43};
+	int mx,my,size;
+	if (skeeto_nav::MinimapBounds(mx,my,size)) {
+		const int bottom=int((my+size)/ui.scale);
+		if (mx<ui.px(379) && my<ui.px(276) && bottom<ui.h-535) page.drop=bottom;
+		if (mx+size>ui.px(ui.w-530) && my<ui.px(184) && bottom<=ui.h-212-62*n)
+			page.feed=bottom+32;
+	}
+	if (ui.self) orbitVitals(*ui.self);
+	const int pitch=n ? (std::min)(92,(ui.h-page.feed-180)/n) : 0;
+	const int faceSize=(std::min)(58,pitch-9);
+	const int left=ui.w-326, top=ui.h-36-n*pitch;
+	if (n) soft(Shade,ui.w-438,top-47,438,ui.h-top+47,Ink,145,true,true);
+	const bool director=SignalEnabled(SigDirector);
+	for (int i=0;i<n;++i) {
+		const auto& s=*rows[i];
+		const auto c=condition(s);
+		const int cy=top+pitch*i+pitch/2, face=ui.w-65;
+		const int x=face-faceSize/2, y=cy-faceSize/2;
+		soft(Glow,left-50,cy-44,372,88,Ink,180);
+		soft(Glow,face-62,cy-49,124,98,c,92);
+		const int id=TeamHudBindPlayerFace(s.steamAccount,s.character,s.incap);
+		if (id>=0) {
+			tint(s.dead ? Muted : Paper,s.dead ? 114 : 255);
+			SurfDrawTextured(ui.px(x),ui.px(y),ui.px(x+faceSize),ui.px(y+faceSize),id);
+		} else if (!s.dead) centeredNumber(face,cy,22,i+1,Paper,true);
+		if (s.dead) stamp(Dead,face-13,cy-12,Paper);
+		box(x+faceSize+4,y,3,faceSize,c);
+		box(x+faceSize-10,y,14,2,c);
+		box(x+faceSize-10,y+faceSize-2,14,2,c);
+		const auto state=status(s);
+		int end=left+218;
+		if (!s.dead) end-=number(end,cy-17,health(s)>999 ? 16 : 22,health(s),c,true)+10;
+		if (state) {
+			const int w=(std::min)(86,int(SurfTextWFont(ui.micro.handle,state)/ui.scale)+3);
+			label(ui.micro,end-w,cy-17,w,state,c,true);
+			end-=w+8;
+		}
+		label(ui.name,left,cy-17,end-left,s.name,s.dead ? Muted : Paper);
+		const int cap=s.incap ? 300 : s.maxHp>0 ? s.maxHp : 100;
+		const int total=218*(std::min)(health(s),cap)/cap;
+		stamp(OrbitRail,left,cy-1,Muted,95);
+		if (s.dead) continue;
+		const int solid=218*std::clamp(s.hp,0,cap)/cap;
+		stamp(OrbitRail,left,cy-1,c,255,0,solid);
+		stamp(OrbitRail,left,cy-1,Paper,255,solid,total);
+		soft(Glow,left+total-29,cy-11,58,26,c,141);
+		if (s.revive>=0 && s.revive<=1) box(left,cy+7,int(218*s.revive),2,Paper);
+		const int gear[]={s.nade,s.kit,s.pills};
+		for (int k=0;k<3;++k) icon(left+k*33,cy+9,27,23,gear[k]);
+		if (director) intensity(s,left+143,cy+21);
+	}
+}
+
+void orbitWeapon(const int (&kinds)[5],int slot,int clip,int reserve,int capacity) {
+	const auto& me=*ui.self;
+	const int cx=139, cy=ui.h-135;
+	const bool loaded=clip>=0 && capacity>0;
+	const float fraction=loaded ? (std::min)(1.f,float(clip)/capacity) : 1.f;
+	const auto c=fraction<=.15f ? Coral : fraction<=.33f ? Gold : Mint;
+	soft(Shade,0,ui.h-320,685,320,Ink,170,false,true);
+	if (ui.self==&g_teamHudLocal) {
+		const int speed=int(std::clamp(LocalHorizSpeed(),0.f,9999.f)+.5f);
+		number(512,cy-34,16,speed,speed>=300 ? Gold : Mint,true);
+		stamp(Unit,521,cy-40,Muted);
+	}
+	soft(Glow,0,cy-133,278,266,c==Mint ? Ion : c,c==Coral ? 224-abs(int(ui.now%920)-460)/3 : 145);
+	soft(Glow,cx-107,cy-108,214,216,Ink,249);
+	stamp(OrbitDial,cx-103,cy-103,Paper,217);
+	stamp(OrbitCharge,cx-103,cy-103,c,57);
+	if (ui.atlas && loaded && clip) {
+		// Reveal the symmetric sweep by angle, so every notch costs the same ammo.
+		auto r=ui.atlas->marks[OrbitCharge];
+		const int skip=fraction==1.f ? 0 : ui.px(int(103-85*std::cos(2.5656f*(1-fraction))));
+		r.y+=skip;
+		r.h-=skip;
+		blit(r,ui.px(cx-103),ui.px(cy-103)+skip,r.w,r.h,c,255);
+	}
+	if (loaded) {
+		const int h=clip<100 ? 55 : clip<1000 ? 42 : 30;
+		centeredNumber(cx,cy-3,h,clip,c==Mint ? Paper : c,true);
+		if (slot==0) centeredNumber(cx,cy+43,20,reserve,Muted);
+		icon(cx-45,cy-62,90,26,kinds[slot],me.melee);
+	} else if (slot>=0) icon(cx-45,cy-34,90,68,kinds[slot],me.melee);
+	else stamp(OrbitLogo,cx-38,cy-33,Muted);
+	if (slot>=0) label(ui.name,261,cy-34,195,TeamHudWepLabel(kinds[slot]),Paper);
+	box(254,cy-9,313,1,Muted,116);
+	box(254,cy-10,45,3,c);
+	for (int i=0;i<5;++i) {
+		const bool active=slot==i;
+		const int x=282+70*i, y=cy+45+(i-2)*(i-2)*3-(active ? 9 : 0);
+		soft(Glow,x-48,y-48,96,96,active ? Ion : Ink,active ? 218 : 190);
+		stamp(OrbitSocket,x-33,y-33,active ? c : Paper,active ? 255 : kinds[i] ? 135 : 57);
+		if (kinds[i]) icon(x-22,y-16,44,32,kinds[i],me.melee);
+		else box(x-6,y,12,2,Muted);
+		centeredNumber(x,y+39,13,i+1,active ? c : Muted);
+	}
+}
+
+// The cast belongs above the action. Fold extended teams into two centered
+// rows and keep the director reading with its owner, including the idle bot.
 void printSquad(const TeamHudSlot* const* rows, int n) {
 	const int center=ui.w/2;
 	// Share the same minimap reservation between the cast, margin notes and feed.
@@ -306,7 +455,7 @@ void printSquad(const TeamHudSlot* const* rows, int n) {
 				icon(l+shift+(state ? 24 : 31)*k,y+43,state ? 21 : 26,24,gear[k]);
 			}
 		}
-		if (director) printIntensity(s,l+103,y+55);
+		if (director) intensity(s,l+103,y+55);
 	}
 
 	if (!ui.self) return;
@@ -346,7 +495,8 @@ void squad() {
 		if (s.present && &s != ui.self) rows[n++] = &s;
 		if (n == kTeamHudCardMax) break;
 	}
-	if (g_optDeadPrint) return printSquad(rows,n);
+	if (isOrbit()) return orbitSquad(rows,n);
+	if (isPrint()) return printSquad(rows,n);
 	const int base = ui.h-132, step = n > 4 ? 52 : 64;
 	const int top = base-n*step;
 	soft(Shade,0,top-72,618,ui.h-top+72,Ink,151,false,true);
@@ -483,13 +633,13 @@ void loadout() {
 	}
 	const int kind = slot >= 0 ? kinds[slot] : TW_None;
 	const int x = ui.w-546, y = ui.h-103;
-	if (!g_optDeadPrint) {
+	if (g_hudSuite==HudSuite::Signal) {
 		soft(Shade,ui.w-713,ui.h-304,713,304,Ink,222,true,true);
 		corner(true,true,Gold,163);
 	}
-	if (ui.self == &g_teamHudLocal) {
+	if (!isOrbit() && ui.self == &g_teamHudLocal) {
 		const int speed = int(std::clamp(LocalHorizSpeed(),0.f,9999.f)+.5f);
-		if (g_optDeadPrint) {
+		if (isPrint()) {
 			number(ui.w/2+1,ui.h-20,16,speed,speed>=300 ? Gold : Paper,true);
 			stamp(Unit,ui.w/2+6,ui.h-26,Paper);
 		} else {
@@ -508,7 +658,8 @@ void loadout() {
 		if (slot == 0 && reserve < 0) reserve = gear.ammo;
 	}
 	ammoArc(clip,capacity);
-	if (g_optDeadPrint) return printWeapon(kinds,slot,clip,reserve,capacity);
+	if (isOrbit()) return orbitWeapon(kinds,slot,clip,reserve,capacity);
+	if (isPrint()) return printWeapon(kinds,slot,clip,reserve,capacity);
 	if (clip >= 0) {
 		const auto c = clip*10 <= capacity ? Coral : clip*5 <= capacity ? Gold : Paper;
 		number(x+152,y-56,clip > 99 ? 55 : 70,clip,c,true);
@@ -593,7 +744,32 @@ void mission() {
 	char time[20];
 	if (sec >= 3600) sprintf_s(time,"%lu:%02lu:%02lu",sec/3600,sec/60%60,sec%60);
 	else sprintf_s(time,"%02lu:%02lu",sec/60,sec%60);
-	if (g_optDeadPrint) {
+	if (isOrbit()) {
+		const int y=ui.orbit.drop;
+		soft(Shade,0,y,465,SignalEnabled(SigKills) ? 334 : 188,Ink,168);
+		soft(Glow,0,y,149,129,Ion,125);
+		stamp(OrbitLogo,32,y+20,Mint);
+		missionTitle(123,y+42,273);
+		int tx=123;
+		if (level.chapter>0) {
+			tx+=number(tx,y+84,20,level.chapter,Mint,false,true)+7;
+			if (level.total>0) {
+				box(tx,y+75,2,18,Muted,140);
+				tx+=number(tx+9,y+84,16,level.total,Muted,false,true)+16;
+			}
+		}
+		stamp(Clock,tx,y+74,Muted);
+		digits(tx+28,y+84,20,time,Paper);
+		box(40,y+108,302,1,Mint,126);
+		if (level.total>0 && level.chapter>0) {
+			const int cells=(std::min)(level.total,16);
+			for (int i=0;i<cells;++i) {
+				const int start=302*i/cells;
+				const bool reached=i*level.total<level.chapter*cells;
+				box(40+start,y+107,302/cells-5,3,reached ? Mint : Muted,reached ? 255 : 76);
+			}
+		}
+	} else if (isPrint()) {
 		const int y=ui.h-101;
 		soft(Shade,0,y-71,400,172,Ink,108,false,true);
 		int tx=32;
@@ -650,13 +826,20 @@ void mission() {
 			}
 		}
 	}
-	if (g_optDeadPrint) soft(Shade,ui.w-248,ui.print.rightDrop,248,208,Ink,106,true);
+	if (isPrint()) soft(Shade,ui.w-248,ui.print.rightDrop,248,208,Ink,106,true);
 	const auto counts = SiPresenceHudCounts();
 	const auto counter = [](Mark symbol, Mark text, int x, int value, int end) {
 		const auto c = value <= 0 ? Muted : symbol == Biohazard ? (value < 5 ? Paper : Gold)
 			: (value == 1 ? Gold : Coral);
 		const auto identity = symbol == Biohazard ? Paper : symbol == Tank ? Gold : Coral;
-		if (g_optDeadPrint) {
+		if (isOrbit()) {
+			const int left=symbol==Biohazard ? 42 : symbol==Tank ? 147 : 252;
+			const int y=ui.orbit.drop+143;
+			stamp(symbol,left,y-sizes[symbol].h/2,identity,value>0 ? 255 : 145);
+			number(left+45,y,value>99 ? 16 : 22,value,c,false,true);
+			return;
+		}
+		if (isPrint()) {
 			const int y=ui.print.rightDrop+(symbol==Biohazard ? 47 : symbol==Tank ? 91 : 135);
 			stamp(symbol,ui.w-67,y-sizes[symbol].h/2,identity,value>0 ? 255 : 145);
 			stamp(text,ui.w-145-sizes[text].w,y-8,value==0 ? Muted : Paper);
@@ -676,14 +859,23 @@ void killStrip() {
 	const int center = ui.w/2;
 	const int y = 46;
 	const int drop=ui.print.leftDrop;
-	if (g_optDeadPrint) soft(Shade,0,drop,251,269,Ink,108);
-	else soft(Glow,center-299,0,598,119,Ink,211);
+	if (isPrint()) soft(Shade,0,drop,251,269,Ink,108);
+	else if (!isOrbit()) soft(Glow,center-299,0,598,119,Ink,211);
 	const wchar_t* captions[] = {
 		UiText(UiId::Text_b1024cf3,L"特感"), UiText(UiId::TabBoardColCi,L"普感"),
 		UiText(UiId::SignalMelee,L"刀杀"), UiText(UiId::SignalSkeet,L"空爆"),
 		UiText(UiId::SignalMeleeSkeet,L"刀爆")
 	};
-	if (g_optDeadPrint) {
+	if (isOrbit()) {
+		const int y=ui.orbit.drop+193;
+		for (int i=0;i<5;++i) {
+			const int x=41+68*i, count=ElimCountAt(i);
+			label(ui.micro,x,y,i==4 ? 115 : 66,captions[i],Muted);
+			number(x,y+26,count>9999 ? 13 : count>999 ? 16 : 22,count,count ? Paper : Muted);
+		}
+		return;
+	}
+	if (isPrint()) {
 		brush(30,drop+25,42,35,Coral);
 		stamp(Dead,38,drop+30,Ink);
 		stamp(KillsText,84,drop+36,Paper);
@@ -695,9 +887,9 @@ void killStrip() {
 	for (int i=0; i<5; ++i) {
 		const int x = center-152+i*75;
 		const int count = ElimCountAt(i);
-		const auto color = count == 0 ? Muted : i<3 ? (g_optDeadPrint ? Paper : Mint) : Gold;
+		const auto color = count == 0 ? Muted : i<3 ? (isPrint() ? Paper : Mint) : Gold;
 		const int tall = count>99999 ? 13 : count>9999 ? 16 : 22;
-		if (g_optDeadPrint) {
+		if (isPrint()) {
 			const int row=drop+84+i*33;
 			label(ui.micro,33,row,104,captions[i],Paper);
 			number(200,row,tall,count,color,true,true);
@@ -712,7 +904,16 @@ void directorStrip(int y) {
 	int phase = 0;
 	const bool known = DirectorTempoRead(&phase) && phase>=0 && phase<=3;
 	const COLORREF phases[] = {Gold,Coral,Paper,Mint};
-	if (g_optDeadPrint) {
+	if (isOrbit()) {
+		const int cy=ui.orbit.drop+(SignalEnabled(SigKills) ? 260 : 201);
+		soft(Glow,0,cy-28,428,56,Ink,168);
+		stamp(DirectorText,41,cy-6,Muted);
+		if (known) stamp(Mark(BuildUp+phase),136,cy-7,phases[phase]);
+		else digits(136,cy,16,"--",Muted);
+		if (ui.self) intensity(*ui.self,267,cy);
+		return;
+	}
+	if (isPrint()) {
 		const int cx=ui.print.castCenter;
 		const int line=ui.print.directorY;
 		soft(Glow,cx-246,line-27,492,54,Ink,108);
@@ -721,7 +922,7 @@ void directorStrip(int y) {
 			const auto phaseMark=Mark(BuildUp+phase);
 			stamp(phaseMark,cx-sizes[phaseMark].w/2,line-7,phases[phase]);
 		} else digits(cx-14,line,16,"--",Muted);
-		if (ui.self) printIntensity(*ui.self,cx+77,line);
+		if (ui.self) intensity(*ui.self,cx+77,line);
 		return;
 	}
 	stamp(DirectorText,34,y-16,Muted);
@@ -763,9 +964,9 @@ void instruments() {
 	if (SignalEnabled(SigKills)) killStrip();
 	if (SignalEnabled(SigDirector)) directorStrip(185);
 	const int center = ui.w/2;
-	int line = g_optDeadPrint ? ui.h-173 : ui.h-28;
+	int line = isPrint() ? ui.h-173 : ui.h-28;
 	auto telemetry = [&](const wchar_t* text, COLORREF color) {
-		if (g_optDeadPrint) {
+		if (isPrint()) {
 			label(ui.micro,34,line,384,text,color);
 			line-=22;
 			return;
@@ -789,7 +990,8 @@ void instruments() {
 		GetLocalTime(&t);
 		char clock[12];
 		sprintf_s(clock,"%02d:%02d:%02d",t.wHour,t.wMinute,t.wSecond);
-		if (g_optDeadPrint) digits(34,line-5,20,clock,Muted);
+		if (isOrbit()) digits(ui.w-34,ui.h-20,16,clock,Muted,true);
+		else if (isPrint()) digits(34,line-5,20,clock,Muted);
 		else digits(ui.w-513,ui.h-220,20,clock,Muted);
 	}
 }
@@ -800,7 +1002,7 @@ void dispatches() {
 	if (!feed && !announce) return;
 	bool toast = false;
 	// At narrow aspect ratios a long attacker/victim pair can reach the counters.
-	int top = g_optDeadPrint ? ui.print.feedY : SignalEnabled(SigKills) && ui.w/2 < 818 ? 103 : 43;
+	int top = isOrbit() ? ui.orbit.feed : isPrint() ? ui.print.feedY : SignalEnabled(SigKills) && ui.w/2 < 818 ? 103 : 43;
 	for (int i=0; i<4; ++i) {
 		KillFeedEntry row{};
 		if (!KillFeedRecent(i,ui.now,row)) break;
@@ -808,7 +1010,7 @@ void dispatches() {
 		KillFeedVicRgb(row.victimKind,&red,&green,&blue);
 		const COLORREF c = RGB(red,green,blue);
 		if (feed) {
-			if (!i && !g_optDeadPrint) {
+			if (!i && g_hudSuite==HudSuite::Signal) {
 				// Leave the minimap unobstructed if it occupies the feed corner.
 				int mx, my, size;
 				if (skeeto_nav::MinimapBounds(mx,my,size) && mx+size > ui.px(ui.w-530)
@@ -817,28 +1019,35 @@ void dispatches() {
 			}
 			const int slide = row.age < 150u ? int(150u-row.age)/6 :
 				row.age > 4800u ? int(row.age-4800u)/9 : 0;
-			const int cy = top+41*i, right = ui.w-(g_optDeadPrint ? 57 : 32)+slide;
+			const int cy = top+41*i, right = ui.w-(isPrint() ? 57 : 32)+slide;
 			const int victim = (std::min)(164,int(SurfTextWFont(ui.name.handle,row.victim)/ui.scale)+3);
-			const int target = right-(row.headshot ? (g_optDeadPrint ? 48 : 39) : 0);
-			const int slash = target-victim-21;
-			if (g_optDeadPrint) brush(slash-287,cy-18,right-slash+283,36,Ink,105);
+			const int target = right-(row.headshot ? (g_hudSuite==HudSuite::Signal ? 39 : 48) : 0);
+			const int slash = target-victim-(isOrbit() ? 7 : 21);
+			if (isOrbit()) {
+				soft(Glow,slash-350,cy-26,ui.w-(slash-350),52,Ink,194);
+				box(right+4,cy-10,3,20,row.local ? Mint : Muted);
+			} else if (isPrint()) brush(slash-287,cy-18,right-slash+283,36,Ink,105);
 			else soft(Shade,slash-351,cy-21,ui.w-(slash-351),44,Ink,172,true);
 			if (row.headshot) stamp(Feed,right-30,cy-15,Gold);
 			label(ui.name,target-victim,cy,victim,row.victim,row.infected ? c : Mint,true);
-			stamp(Tick,slash,cy-11,row.local ? Gold : Mint);
+			if (!isOrbit()) stamp(Tick,slash,cy-11,row.local ? Gold : Mint);
 			if (row.weapon) icon(slash-78,cy-15,66,30,row.weapon,row.melee);
 			else stamp(Chevron,slash-57,cy-14,Paper);
-			label(ui.name,slash-285,cy,g_optDeadPrint ? 185 : 197,row.attacker,row.local ? Paper : Mint,true);
+			label(ui.name,slash-285,cy,g_hudSuite==HudSuite::Signal ? 197 : 185,row.attacker,row.local ? Paper : Mint,true);
 		}
 
 		if (!announce || toast || !row.local || !row.infected || row.age >= 1250u) continue;
 		toast = true;
 		const int cx = ui.w/2;
-		const int y = ui.h-(g_optDeadPrint ? 222 : 104)+int(row.age<150u ? (150u-row.age)/(g_optDeadPrint ? 10 : 8) : 0);
+		const int y = ui.h-(isPrint() ? 222 : 104)+int(row.age<150u ? (150u-row.age)/(isPrint() ? 10 : 8) : 0);
 		const int portrait = KillFeedBindVictimPortrait(row.victimKind);
 		const int spread = (std::min)(39,int(row.age/5u));
 		const auto headline=row.headshot ? UiText(UiId::SignalHeadshot,L"爆头") : UiText(UiId::SignalKill,L"击杀");
-		if (g_optDeadPrint) {
+		if (isOrbit()) {
+			soft(Glow,cx-204,y-44,408,88,Ink,239);
+			soft(Glow,cx-157,y-42,159,84,Ion,159);
+			stamp(OrbitSocket,cx-118,y-33,Mint);
+		} else if (isPrint()) {
 			brush(cx-122,y-29,244,58,Ink,109);
 			const int titleWidth=(std::min)(146,int(SurfTextWFont(ui.name.handle,headline)/ui.scale)+4);
 			brush(cx-56,y-25,titleWidth+16,30,Coral);
@@ -854,10 +1063,15 @@ void dispatches() {
 		} else {
 			stamp(Toast,cx-111,y-24,c);
 		}
-		label(ui.name,cx-48,y-10,146,headline,g_optDeadPrint ? Ink : Paper);
+		label(ui.name,cx-48,y-10,146,headline,isPrint() ? Ink : Paper);
 		label(ui.caption,cx-48,y+14,146,row.victim,c);
-		box(cx-123-spread,y,spread,2,c);
-		box(cx+102,y,spread,2,c);
+		if (isOrbit()) {
+			box(cx-125-spread,y,spread,2,Mint);
+			box(cx+62,y,spread,2,Mint);
+		} else {
+			box(cx-123-spread,y,spread,2,c);
+			box(cx+102,y,spread,2,c);
+		}
 		if (!feed) break;
 	}
 }
@@ -876,7 +1090,7 @@ bool SignalHudNeedsKillFeed() {
 }
 
 bool SignalHudReplacingStock() {
-	return presented && ui.atlas && ui.atlas->print == g_optDeadPrint && SignalHudWanted();
+	return presented && ui.atlas && ui.atlas->suite == g_hudSuite && SignalHudWanted();
 }
 
 bool SignalHudReplacingWeapon() {
@@ -892,7 +1106,7 @@ void SignalHudReset() {
 
 bool SignalHudBegin() {
 	presented = false;
-	if (!SignalHudWanted() || IdleSwapHudQuietActive() || failedEpoch[g_optDeadPrint] == SurfUiFontEpoch()) return false;
+	if (!SignalHudWanted() || IdleSwapHudQuietActive() || failedEpoch[int(g_hudSuite)] == SurfUiFontEpoch()) return false;
 	ui.self = &g_teamHudLocal;
 	const int team = g_dbgLocalTeam.load(std::memory_order_relaxed);
 	// Death camera can remove the local slot from the roster entirely.
@@ -915,16 +1129,16 @@ bool SignalHudBegin() {
 	if (!MenuEnsureSurf() || SurfUiFontsHeld()) return false;
 	int sw,sh;
 	if (!SurfGetScreenSize(&sw,&sh) || sw <= 0 || sh <= 0) return false;
-	ui.scale = std::clamp((std::min)(sw/1500.f,sh/1024.f),g_optDeadPrint ? .4f : .5f,2.25f);
+	ui.scale = std::clamp((std::min)(sw/1500.f,sh/1024.f),g_hudSuite != HudSuite::Signal ? .4f : .5f,2.25f);
 	ui.w = int(sw/ui.scale+.5f);
 	ui.h = int(sh/ui.scale+.5f);
-	if (g_optDeadPrint && (ui.w<1460 || ui.h<900)) return false;
+	if (g_hudSuite != HudSuite::Signal && (ui.w<1460 || ui.h<900)) return false;
 	ui.now = GetTickCount();
-	colors = g_optDeadPrint ? printColors : signalColors;
-	ui.atlas = signal_art::Acquire(ui.scale,g_optDeadPrint);
+	colors = isOrbit() ? orbitColors : isPrint() ? printColors : signalColors;
+	ui.atlas = signal_art::Acquire(ui.scale,g_hudSuite);
 	if (!ui.atlas) return false;
 	constexpr int flags = kFontFlagAntiAlias | kFontFlagDropShadow;
-	const int italic = g_optDeadPrint ? flags : flags | 0x001; // vgui::ISurface::FONTFLAG_ITALIC
+	const int italic = g_hudSuite != HudSuite::Signal ? flags : flags | 0x001; // vgui::ISurface::FONTFLAG_ITALIC
 	if (!SurfAcquireOwnedHudFont(ui.name,ui.px(24),800,italic)
 		|| !SurfAcquireOwnedHudFont(ui.caption,ui.px(18),700,flags)
 		|| !SurfAcquireOwnedHudFont(ui.micro,ui.px(15),700,flags)

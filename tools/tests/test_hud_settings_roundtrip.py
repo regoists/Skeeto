@@ -127,7 +127,7 @@ static void CheckValues() {
     assert(!stock.progress && !stock.tips && stock.script);
     assert(!g_optMemoryHud && g_memoryHudOffX == 19 && g_memoryHudFont == 72);
     assert(g_memoryHudStyle == 1 && g_memoryHudInfo == 1 && g_memoryHudScale == 50);
-    assert(g_optSignalHud && g_signalMask == (65 | (1 << SigAnnouncement)));
+    assert(g_hudSuite==HudSuite::Signal && g_signalMask == (65 | (1 << SigAnnouncement)));
     assert(HudPositionStep(false) == 5 && HudPositionStep(true) == 32 && HudPositionStep(true, 8) == 8);
     assert(g_bossPresence.tank && !g_bossPresence.witch && g_bossPresence.y == 220);
     assert(!g_optSiPresenceTotal && !g_optSiPresenceSmoker && !g_optSiPresenceCommon && g_siPresenceHudAlign == 5);
@@ -169,7 +169,8 @@ int main() {
     for (bool enabled : {true, false}) {
         const int parts = enabled ? (1 << SigAnnouncement) : (1 << SigFeed);
         g_signalMask = parts;
-        g_optDeadPrint = enabled;
+        g_hudSuite = enabled ? HudSuite::DeadPrint : HudSuite::Orbit;
+        g_orbitMask = 42;
         g_deadPrintMask = kSignalAll ^ parts;
         g_optSiPresenceCommon = enabled;
         TankRockPathSetEnabled(enabled);
@@ -181,7 +182,7 @@ int main() {
         TankRockPathSetEnabled(!enabled);
         Load(path);
         assert(TankRockPathEnabled() == enabled);
-        assert(g_optDeadPrint == enabled && g_deadPrintMask == (kSignalAll ^ parts));
+        assert(g_hudSuite == (enabled ? HudSuite::DeadPrint : HudSuite::Orbit) && g_orbitMask == 42 && g_deadPrintMask == (kSignalAll ^ parts));
         assert(g_signalMask == parts && g_optSiPresenceCommon == enabled);
     }
     Write(path, "");
@@ -202,8 +203,8 @@ int main() {
     Load(path);
     assert(!g_optTankSpawnNotice && !g_optHordeNotice);
     assert(g_tankNoticeHudScale == 100 && g_tankNoticeHudLayoutFont == 22);
-    assert(!g_optSignalHud && g_signalMask == kSignalAll);
-    assert(!g_optDeadPrint && g_deadPrintMask == kSignalAll);
+    assert(!HudSuiteEnabled() && g_signalMask == kSignalAll);
+    assert(g_orbitMask == kSignalAll && g_deadPrintMask == kSignalAll);
     assert(!HudHideOptions().master && !HudHideOptions().script);
     assert(!g_chapStatsSettings.enabled && g_chapStatsSettings.resScale);
     assert(g_chapStatsSettings.maxRows == 8 && g_chapStatsSettings.style.alpha == 91);
