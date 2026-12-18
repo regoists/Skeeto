@@ -130,6 +130,23 @@ static void CheckEngineCvars() {
     XhairEngineSetCfOverride(&engine, false);
     assert(writes.size() == 1 && stockCrosshair == 1);
 
+    // The suite only owns the stock switch, including across a CF handoff.
+    for (int original : {0,1}) {
+        stockCrosshair = original;
+        writes.clear();
+        XhairEngineSync(&engine, false, false, true);
+        assert(XhairSuiteActive() && !stockCrosshair && writes.size()==1);
+        XhairEngineSync(&engine, false, false, true);
+        assert(writes.size()==1);
+        XhairEngineSetCfOverride(&engine, true);
+        assert(!XhairSuiteActive() && !stockCrosshair);
+        XhairEngineSetCfOverride(&engine, false);
+        assert(XhairSuiteActive() && !stockCrosshair);
+        XhairEngineSync(&engine, false, false);
+        assert(!XhairSuiteActive() && !XhairEngineHasOverride() && stockCrosshair==original);
+        for (auto& entry : writes) assert(entry.first=="crosshair");
+    }
+
     // CF first, then the legacy ring, then CF releases before the ring.
     XhairEngineSetCfOverride(&engine, true);
     assert(stockCrosshair == 0);

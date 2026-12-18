@@ -10,6 +10,16 @@
 #include <optional>
 
 namespace signal_art {
+// Track center and marker share design coordinates, including the round stops.
+float GaugePointerX(HudSuite suite, float v) {
+	if (suite==HudSuite::Koi) return 15+6*sinf(4.8f*v-.4f)-2*v;
+	if (suite==HudSuite::Orbit) {
+		const float dy=std::clamp((v-.5f)*96,-44.f,44.f);
+		return sqrtf(66*66-dy*dy)-38;
+	}
+	return 3+(std::max)(0.f,13-fabsf(v*84-42))*.38f;
+}
+
 namespace {
 using namespace Gdiplus;
 
@@ -50,9 +60,16 @@ bool Pack(Atlas& a, float scale) {
 		if (i>=Moth && i<OrbitDial && a.suite!=HudSuite::DeadPrint) continue;
 		if (a.suite != HudSuite::Signal && i>=Plate && i<=ItemEdge) continue;
 		if ((a.suite==HudSuite::Orbit || a.suite==HudSuite::Koi) && i>=Bar && i<=Dots) continue;
-		const auto size = sizes[i];
+		if (i==Reticle) {
+			// Even dimensions keep the point on the exact screen axis at 1:1.
+			const int d=2*(std::max)(14,px(sizes[i].w/2));
+			if (!place(a.marks[i],d,d)) return false;
+			continue;
+		}
+		const bool gauge = i>=ArcBase && i<=ArcDetail;
+		const auto size = gauge ? GaugeSize(a.suite) : sizes[i];
 		const bool fixed = i == Shade || i == Glow || i == KoiWash;
-		if (!place(a.marks[i],fixed ? size.w : px(Width(Mark(i),a.suite == HudSuite::DeadPrint)),fixed ? size.h : px(size.h))) return false;
+		if (!place(a.marks[i],fixed ? size.w : px(gauge ? size.w : Width(Mark(i),a.suite == HudSuite::DeadPrint)),fixed ? size.h : px(size.h))) return false;
 	}
 	for (int h : heights) {
 		for (auto& d : a.numbers[h])
@@ -687,9 +704,182 @@ void KoiArt(BYTE* data,const Atlas& a,float scale) {
 	}
 }
 
+// Three aligned masks per gauge. Only the live mask is cropped at draw time.
+// DEAD PRINT stores one wing, mirrored about the center by the renderer.
+void AmmoArt(BYTE* data, const Atlas& a) {
+	const auto base=a.marks[ArcBase], fill=a.marks[ArcFill], detail=a.marks[ArcDetail];
+	const Size size=GaugeSize(a.suite);
+	const float scale=float(base.h)/size.h;
+	auto ink=[scale](float d){ return coverage(d*scale); };
+	auto mask=[&](Region r,int x,int y,float alpha) {
+		BYTE* p=data+4*((r.y+y)*a.width+r.x+x);
+		p[0]=p[1]=p[2]=255;
+		p[3]=BYTE(255*std::clamp(alpha,0.f,1.f)+.5f);
+	};
+	for (int j=0;j<base.h;++j) {
+		const float v=(j+.5f)/base.h, y=v*size.h;
+		const float cursor=GaugePointerX(a.suite,v);
+		for (int i=0;i<base.w;++i) {
+			const float u=(i+.5f)/base.w, x=u*size.w;
+			float bed=0,live=0,trim=0;
+			if (a.suite==HudSuite::DeadPrint) {
+				// Engraved forewing and scalloped hindwing, with a torn outer edge.
+				const float top=9-7*u-3*sinf(3.14f*u);
+				const float span=1-u;
+				const float rib=y-top;
+				const float bite=fabsf(fmodf(x+.9f*y,12.f)-6);
+				const float feather=(std::min)(rib,span*10+2-.65f*bite-rib);
+				const float lower=(std::min)(18+2*u-y, y-13+5*u);
+				const float tail=(std::min)(lower,29-x-.8f*(y-13)-3*fabsf(sinf(x*.38f)));
+				const float wing=(std::max)(feather,tail);
+				const float grain=BrushCoverage(i,j,.5f,.5f);
+				bed=ink(wing+1.4f);
+				live=ink(wing-.6f)*grain*(1-ink(.65f-bite)*ink(rib-1.8f));
+				trim=(ink(.55f-fabsf(rib-.6f))+ink(.8f-fabsf(rib-4))*ink(17-x))*grain;
+			} else if (a.suite==HudSuite::Orbit) {
+				const float dx=x+38, dy=y-48;
+				const float r=sqrtf(dx*dx+dy*dy);
+				const float angle=atan2f(dy,dx);
+				// Finish both ends with circular caps, not a clipped annulus.
+				const float delta=fabsf(dy)>44 ? hypotf(dx-sqrtf(66*66-44*44),fabsf(dy)-44) : fabsf(r-66);
+				const float ticks=fabsf(angle*12.f-roundf(angle*12.f))*6;
+				const float tick=ink(.72f-ticks)*ink(2-fabsf(r-73));
+				const float axis=ink(1-fabsf(dy))*ink(4-fabsf(r-74));
+				const float end=ink((.665f-fabsf(angle))*r);
+				bed=ink(4-delta)+.55f*ink(10-fabsf(r-69))*end;
+				live=ink(2.1f-delta)+.45f*expf(-.085f*delta*delta);
+				trim=end*((std::max)(axis,tick)+.65f*ink(.6f-fabsf(r-59)));
+			} else if (a.suite==HudSuite::Koi) {
+				// Ink wash, a broken gilded line and rising bubbles.
+				const float d=x-cursor;
+				const float belly=sinf(v*3.141593f);
+				const float width=.25f+4.05f*belly;
+				const float sweep=d+5+1.3f*sinf(9*v);
+				const float droplet=hypotf(x-27,y-40);
+				bed=ink(width+1.2f-fabsf(d))+.54f*ink(2.1f-fabsf(sweep))*ink(29-fabsf(y-52));
+				live=ink(width-fabsf(d))*(.72f+.28f*BrushCoverage(i,j,.5f,.5f));
+				trim=ink(1.f-fabsf(sweep))*ink(27-fabsf(y-52))
+					+ink(.8f-fabsf(droplet-2.6f))+ink(1.35f-hypotf(x-25,y-31))
+					+ink(.6f-fabsf(d-width-2))*ink(19-fabsf(y-60));
+			} else {
+				// Ten slanted cells on a dogleg spine. The long datum marks half.
+				const float d=x-cursor-9;
+				const float phase=fmodf(y+.32f*d+8.4f,8.4f);
+				const float cell=(std::min)(phase,8.4f-phase);
+				const float rail=fabsf(d-7);
+				const float half=ink(1.2f-fabsf(y-42))*ink(3.5f-fabsf(x-26));
+				bed=ink(6-fabsf(d))+.8f*ink(1.8f-rail)+half;
+				live=ink(4.3f-fabsf(d))*ink(cell-.95f);
+				trim=ink(.72f-rail)*ink(cell-.32f)+half;
+			}
+			mask(base,i,j,bed);
+			mask(fill,i,j,live);
+			mask(detail,i,j,trim);
+		}
+	}
+}
+
+// Resolve small multicolor silhouettes in straight RGBA, including the dark keyline.
+template<class Sample>
+void ColorMark(BYTE* data, const Atlas& a, Mark key, Sample sample) {
+	const Region r=a.marks[key];
+	const Size size=sizes[key];
+	for (int j=0;j<r.h;++j) for (int i=0;i<r.w;++i) {
+		int red=0,green=0,blue=0,count=0;
+		for (int sy=0;sy<4;++sy) for (int sx=0;sx<4;++sx) {
+			const float x=((i+.125f+.25f*sx)/r.w-.5f)*size.w;
+			const float y=((j+.125f+.25f*sy)/r.h-.5f)*size.h;
+			const unsigned c=sample(x,y);
+			if (c) { red+=c>>16; green+=(c>>8)&255; blue+=c&255; ++count; }
+		}
+		BYTE* p=data+4*((r.y+j)*a.width+r.x+i);
+		if (count) {
+			p[0]=BYTE(red/count); p[1]=BYTE(green/count); p[2]=BYTE(blue/count);
+		}
+		p[3]=BYTE((255*count+8)/16);
+	}
+}
+
+unsigned GaugePointer(HudSuite suite, float x, float y) {
+	constexpr unsigned dark=0x101821, white=0xffffff;
+	unsigned c=0;
+	if (suite==HudSuite::Koi) {
+		const float d=x-1.8f*sinf(.34f*y);
+		const float body=d*d/(y< -5 ? 20 : 18)+(y+5)*(y+5)/(y< -5 ? 31 : 99);
+		const float fluke=fabsf(fabsf(d)-.55f*(y-4))+.16f*y;
+		const float fin=fabsf(fabsf(x)-4.9f+.42f*y)+.38f*fabsf(y+1.5f);
+		if (body<1.5f || (y>2 && fluke<2.95f) || fin<2.52f) c=dark;
+		if (y>2 && fluke<2.06f) c=y>8 ? 0xfff1c2 : 0xff7030;
+		if (fin<1.7f) c=0xffbf53;
+		if (body<=1) {
+			c=0xfff5d8;
+			if (hypotf(d+.6f,y+7)<2.8f || hypotf(d-2,y+1.8f)<2.9f || y>2) c=0xf33c1a;
+			if (fabsf(d)>2.7f && fabsf(y+7)<.77f) c=dark;
+		}
+	} else {
+		const float d=suite==HudSuite::Orbit ? hypotf(x,y)-4.3f
+			: suite==HudSuite::DeadPrint ? fabsf(x)+.65f*fabsf(y)-6
+			: (std::max)(-3-x,x+1.4f*fabsf(y)-3);
+		if (d<1.65f) c=dark;
+		if (d<=0) c=white;
+		if (suite==HudSuite::Orbit && d < -1.35f) c=d<-3 ? white : dark;
+		if (suite==HudSuite::DeadPrint && d < -1.65f) c=d<-4.35f ? white : dark;
+	}
+	return c;
+}
+
+// Leave a clear aperture around the fixed aim point. Outer shapes identify
+// the suite without motion or a change of zero as the weapon fires.
+unsigned Sight(HudSuite suite,float x,float y) {
+	constexpr unsigned ink=0x0b141b, bone=0xfff6da, gold=0xffba36;
+	const float u=fabsf(x), v=fabsf(y);
+	if (suite==HudSuite::Signal) {
+		// Open top, cut-away jaws and a two-stage front post.
+		const float dot=(std::max)(u,v);
+		const float jaw=(std::max)({v-1.12f,5.6f-u-.55f*y,u+.55f*y-13.f});
+		const float stop=(std::max)(fabsf(u-15.7f)-.7f,v-2.7f);
+		const float post=(std::max)(u-1.1f,fabsf(y-9.2f)-3.4f);
+		if (dot<1.32f) return bone;
+		if (jaw<0 || post<0) return 0x61ffcd;
+		if (stop<0 || (u<1.1f && fabsf(y-15)<.9f)) return gold;
+		return dot<2.2f || (std::min)({jaw,stop,post})<1 || (u<2 && fabsf(y-15)<1.8f) ? ink : 0;
+	}
+	if (suite==HudSuite::DeadPrint) {
+		// Engraved spearheads around a small amber lozenge.
+		const float d=u+v;
+		const float along=(std::max)(u,v), across=(std::min)(u,v);
+		const float lance=across+.52f*fabsf(along-10.4f);
+		const float notch=across+fabsf(along-15.9f)*.65f;
+		if (d<1.85f || notch<1.2f) return gold;
+		if (lance<2.75f) return along>10 && across<.64f ? ink : bone;
+		return d<3.1f || lance<3.9f || notch<2.35f ? 0x27161a : 0;
+	}
+	const float r=hypotf(x,y);
+	if (suite==HudSuite::Orbit) {
+		// Split orbital track, radial range indices and paired satellites.
+		const float node=hypotf(u-10.1f,v-5.4f);
+		const float ring=(std::max)(fabsf(r-11.5f)-.85f,3.6f-(std::min)(u,v));
+		const float axis=(std::max)((std::min)(u,v)-.8f,fabsf((std::max)(u,v)-9.9f)-3.2f);
+		if (r<1.42f || axis<0) return 0xf0ffff;
+		if (x*y<0 && node<2.75f) return node<1.52f ? gold : ink;
+		if (ring<0) return 0x3eebff;
+		return r<2.5f || (std::min)(ring,axis)<1 ? ink : 0;
+	}
+	// Pinwheel of curved petals, with a vermilion seal and gilt edges.
+	if (r<1.45f) return 0xfff9cf;
+	if (r<2.52f) return ink;
+	if (u<v) { const float t=x; x=y; y=-t; }
+	if (x<0) { x=-x; y=-y; }
+	const float t=(x-5.6f)/10;
+	const float bend=y-2.5f+7*t*t;
+	const float leaf=fabsf(bend)+.52f*fabsf(x-10.4f);
+	if (leaf<2.65f) return bend<-.9f ? 0xffbe4a : u<v ? 0xff5933 : 0xfff5ce;
+	return leaf<3.9f ? ink : 0;
+}
+
 void Finishes(BYTE* data, const Atlas& a, float scale) {
 	for (Mark key : {Shade,Glow,Plate,Edge,Secondary,SecondaryEdge,Item,ItemEdge,
-		Speed,Accent,Badge,Bar,Stripes,Rail,Life,Buffer,Track,Dots,ArcBase,ArcFill,Rhythm}) {
+		Speed,Accent,Badge,Bar,Stripes,Rail,Life,Buffer,Track,Dots,Rhythm}) {
 		if (!a.marks[key].w) continue;
 		const auto r = a.marks[key];
 		const float skew = key >= Speed || key == Badge ? .34f : .245f;
@@ -710,22 +900,6 @@ void Finishes(BYTE* data, const Atlas& a, float scale) {
 					const float dx = fmodf(px,period)-period*.5f;
 					const float dy = fmodf(py,period)-period*.5f;
 					alpha = coverage(scale*1.32f-sqrtf(dx*dx+dy*dy))*(1-u)*(1-v);
-					break;
-				}
-				case ArcBase: case ArcFill: {
-					// Radius 68, centered on the reticle. Cut three narrow
-					// registration marks in the outer edge at quarter intervals.
-					const float dx = px+50*scale, dy = py-r.h*.5f;
-					const float radial = sqrtf(dx*dx+dy*dy)-68*scale;
-					const float end = r.h*.5f-fabsf(dy);
-					if (key == ArcBase) {
-						alpha = coverage(3.65f*scale-fabsf(radial));
-					} else {
-						const float notch = fabsf(fmodf(py+r.h/8.f,r.h/4.f)-r.h/8.f);
-						alpha = coverage(2.3f*scale-fabsf(radial))*coverage(end-scale);
-						alpha *= 1-coverage(scale-notch)*coverage(radial+.35f*scale);
-						luma = 255-34*v;
-					}
 					break;
 				}
 				case Shade: {
@@ -809,21 +983,22 @@ bool Upload(const Atlas& a, BYTE* data) {
 }
 } // namespace
 
-const Atlas* Acquire(float requested, HudSuite suite) {
+const Atlas* Acquire(float requested, HudSuite suite, bool reticle) {
 	static Atlas a{};
 	static int ids[] = {-1,-1};
 	static float lastScale = 0;
 	static int epoch = -1;
 	static void* surface = nullptr;
-	static bool ready = false;
+	static bool ready = false, hasReticle = false;
 	const float scale = std::clamp(requested,suite != HudSuite::Signal ? .4f : .5f,2.25f);
 	const int current = SurfUiFontEpoch();
-	if (surface == g_surf && epoch == current && scale == lastScale && a.suite == suite) return ready ? &a : nullptr;
+	if (surface == g_surf && epoch == current && scale == lastScale && a.suite == suite && (!reticle || hasReticle)) return ready ? &a : nullptr;
 	if (surface != g_surf) ids[0] = ids[1] = -1;
 	surface = g_surf;
 	epoch = current;
 	lastScale = scale;
 	a.suite = suite;
+	hasReticle = reticle;
 	ready = false;
 	const auto factory = SurfFindRgbaTextureFactory();
 	if (!factory.create) return nullptr;
@@ -836,6 +1011,9 @@ const Atlas* Acquire(float requested, HudSuite suite) {
 	std::unique_ptr<BYTE[]> pixels(new (std::nothrow) BYTE[a.width*a.height*4]);
 	if (!pixels || !Bake(pixels.get(),a)) return nullptr;
 	Finishes(pixels.get(),a,scale);
+	AmmoArt(pixels.get(),a);
+	ColorMark(pixels.get(),a,ArcTip,[suite](float x,float y){ return GaugePointer(suite,x,y); });
+	if (reticle) ColorMark(pixels.get(),a,Reticle,[suite](float x,float y){ return Sight(suite,x,y); });
 	if (suite == HudSuite::Koi) KoiArt(pixels.get(),a,scale);
 	if (suite == HudSuite::Orbit) OrbitArt(pixels.get(),a,scale);
 	if (suite == HudSuite::DeadPrint) PrintArt(pixels.get(),a,scale);

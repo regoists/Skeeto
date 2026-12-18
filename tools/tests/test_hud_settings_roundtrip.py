@@ -127,7 +127,7 @@ static void CheckValues() {
     assert(!stock.progress && !stock.tips && stock.script);
     assert(!g_optMemoryHud && g_memoryHudOffX == 19 && g_memoryHudFont == 72);
     assert(g_memoryHudStyle == 1 && g_memoryHudInfo == 1 && g_memoryHudScale == 50);
-    assert(g_hudSuite==HudSuite::Signal && g_signalMask == (65 | (1 << SigAnnouncement)));
+    assert(g_hudSuite==HudSuite::Signal && g_signalMask == (65 | (1 << SigAnnouncement) | (1 << SigReticle)));
     assert(HudPositionStep(false) == 5 && HudPositionStep(true) == 32 && HudPositionStep(true, 8) == 8);
     assert(g_bossPresence.tank && !g_bossPresence.witch && g_bossPresence.y == 220);
     assert(!g_optSiPresenceTotal && !g_optSiPresenceSmoker && !g_optSiPresenceCommon && g_siPresenceHudAlign == 5);
@@ -198,15 +198,23 @@ int main() {
     // A suite can be configured while another is active. Each flag must survive
     // reload without changing another suite or the separate SIGNAL announcement.
     for (auto suite : {HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi}) {
-        HudSuiteMask(suite) |= 1 << SigSelfOnly;
+        HudSuiteMask(suite) |= 1 << SigSelfOnly | 1 << SigReticle;
         SettingsFileSave writer(path);
         assert(writer.Stream() && Save(writer));
         HudSuiteMask(suite) = 0;
         Load(path);
         for (auto other : {HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi})
-            assert(bool(HudSuiteMask(other)&(1<<SigSelfOnly)) == (other==suite));
-        HudSuiteMask(suite) &= ~(1<<SigSelfOnly);
+            assert((HudSuiteMask(other) & ((1<<SigSelfOnly)|(1<<SigReticle))) == (other==suite ? (1<<SigSelfOnly)|(1<<SigReticle) : 0));
+        HudSuiteMask(suite) &= ~((1<<SigSelfOnly)|(1<<SigReticle));
     }
+    // Old files omit the crosshair key. The parent still owns visibility.
+    Write(path, "hud_orbit=1\nhud_orbit_parts=0\nhud_signal_crosshair=0\nhud_signal_parts=127\n");
+    Load(path);
+    assert(SignalEnabled(SigReticle) && !SignalEnabled(SigAmmo));
+    g_hudSuite = HudSuite::Signal;
+    assert(!SignalEnabled(SigReticle) && SignalEnabled(SigAmmo));
+    g_hudSuite = HudSuite::Off;
+    assert(!SignalEnabled(SigReticle) && !SignalEnabled(SigAmmo));
     Write(path, "");
     TankRockPathSetEnabled(true);
     Load(path);
@@ -225,8 +233,8 @@ int main() {
     Load(path);
     assert(!g_optTankSpawnNotice && !g_optHordeNotice);
     assert(g_tankNoticeHudScale == 100 && g_tankNoticeHudLayoutFont == 22);
-    assert(!HudSuiteEnabled() && g_signalMask == kSignalAll);
-    assert(g_koiMask == kSignalAll && g_orbitMask == kSignalAll && g_deadPrintMask == kSignalAll);
+    assert(!HudSuiteEnabled() && g_signalMask == kSuiteDefaults);
+    assert(g_koiMask == kSuiteDefaults && g_orbitMask == kSuiteDefaults && g_deadPrintMask == kSuiteDefaults);
     assert(!HudHideOptions().master && !HudHideOptions().script);
     assert(!g_chapStatsSettings.enabled && g_chapStatsSettings.resScale);
     assert(g_chapStatsSettings.maxRows == 8 && g_chapStatsSettings.style.alpha == 91);

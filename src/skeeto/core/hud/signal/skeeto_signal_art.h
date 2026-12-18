@@ -9,7 +9,7 @@ enum Mark {
 	Chevron, Pill, Slash, Divider, Tick, Badge, Unit, SpecialText, TankText, WitchText,
 	KillsText, DirectorText, BuildUp, SustainPeak, PeakFade, Relax,
 	Plate, Edge, Secondary, SecondaryEdge, Item, ItemEdge, Speed, Accent,
-	Bar, Stripes, Rail, Life, Buffer, Track, Dots, ArcBase, ArcFill, Rhythm,
+	Bar, Stripes, Rail, Life, Buffer, Track, Dots, ArcBase, ArcFill, ArcDetail, ArcTip, Rhythm, Reticle,
 	Moth, Sun, Rays, Card, CardEdge, CardTilt, CardTiltEdge, CardFan, CardFanEdge,
 	OrbitDial, OrbitCharge, OrbitWing, OrbitScale, OrbitSocket, OrbitLogo, OrbitRail, OrbitFrame, OrbitHeart, OrbitMeter,
 	KoiFish, KoiSurf, KoiKnot, KoiWake, KoiRail, KoiSeal, KoiWash, KoiPetal, KoiMount, KoiSash, KoiStar, Count
@@ -21,12 +21,17 @@ inline constexpr Size sizes[] = {
 	{27,13},{18,16},{47,16},{56,16},
 	{48,13},{80,13},{76,14},{114,14},{93,14},{51,14},
 	{153,68},{153,68},{123,68},{123,68},{98,68},{98,68},{133,10},{43,7},
-	{239,11},{239,11},{239,11},{280,19},{280,19},{280,19},{172,106},{24,84},{24,84},{36,7},
+	{239,11},{239,11},{239,11},{280,19},{280,19},{280,19},{172,106},{30,84},{30,84},{30,84},{18,26},{36,7},{40,40},
 	{168,84},{104,104},{144,144},{84,108},{84,108},{84,108},{84,108},{84,108},{84,108},
 	{206,206},{206,206},{236,34},{236,34},{66,66},{76,66},{218,10},{78,62},{116,24},{36,14},
 	{160,156},{312,54},{42,72},{288,32},{190,14},{86,86},{222,76},{36,20},{72,72},{120,68},{18,30}
 };
 static_assert(sizeof(sizes)/sizeof(Size) == Count);
+constexpr Size GaugeSize(HudSuite suite) {
+	return suite==HudSuite::DeadPrint ? Size{56,22} : suite==HudSuite::Orbit ? Size{46,96}
+		: suite==HudSuite::Koi ? Size{34,86} : sizes[ArcBase];
+}
+float GaugePointerX(HudSuite suite, float v);
 constexpr int Width(Mark key, bool print) {
 	if (print && key>=Bar && key<=Rail) return 174;
 	if (print && key>=Life && key<=Track) return 246;
@@ -41,5 +46,5 @@ struct Atlas {
 	Region numbers[71][10];
 	Region colon, dash;
 };
-const Atlas* Acquire(float scale, HudSuite suite);
+const Atlas* Acquire(float scale, HudSuite suite, bool reticle);
 }

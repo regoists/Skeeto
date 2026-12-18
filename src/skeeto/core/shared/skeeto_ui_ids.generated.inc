@@ -3370,6 +3370,7 @@
     SignalPart6,
     SignalPart7,
     SignalPart8,
+    SignalPart9,
     KoiName,
     KoiMaster,
     KoiParts,

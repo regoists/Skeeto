@@ -11,6 +11,7 @@ static bool g_xhairCvarsApplied = false;
 static bool g_xhairEngineRingActive = false;
 static bool g_xhairLegacyOwnedCvars = false;
 static bool g_xhairCfOverride = false;
+static bool g_xhairSuite = false;
 static bool g_xhairLegacyRing = false, g_xhairLegacyCustom = false;
 struct XhairUserCvars {
 	bool valid;
@@ -71,11 +72,12 @@ static void XhairRestoreUserCvars(bool restoreEnabled = true, bool restoreStyle 
 	Log("xhair restore user cvars");
 }
 
-void XhairEngineSync(void* engine, bool wantRing, bool wantCustom) {
+void XhairEngineSync(void* engine, bool wantRing, bool wantCustom, bool suite) {
+	g_xhairSuite = suite;
 	g_xhairLegacyRing = wantRing;
 	g_xhairLegacyCustom = wantCustom;
 	wantRing = wantRing && !g_xhairCfOverride;
-	wantCustom = wantCustom || g_xhairCfOverride;
+	wantCustom = wantCustom || g_xhairCfOverride || suite;
 	const DWORD now = GetTickCount();
 	const int oldMode = g_xhairHudMode;
 	const int mode = (wantRing ? 1 : 0) | (wantCustom ? 2 : 0)
@@ -130,7 +132,11 @@ void XhairEngineSetCfOverride(void* engine, bool active) {
 	if (g_xhairCfOverride == active) return;
 	g_xhairCfOverride = active;
 	XhairEngineInvalidate();
-	XhairEngineSync(engine, g_xhairLegacyRing, g_xhairLegacyCustom);
+	XhairEngineSync(engine, g_xhairLegacyRing, g_xhairLegacyCustom, g_xhairSuite);
+}
+
+bool XhairSuiteActive() {
+	return g_xhairSuite && g_xhairCvarsApplied && !g_xhairCfOverride;
 }
 
 bool XhairEngineHasOverride() {

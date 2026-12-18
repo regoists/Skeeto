@@ -17,13 +17,16 @@ const wchar_t* const g_uiEnglishText[] = {
 };
 HudSuite g_hudSuite=HudSuite::Off;
 bool g_hudPostMissionQuiet, hidden, preview, quiet, observer, fail;
+bool suiteSight;
+int sights;
+bool XhairSuiteActive() { return suiteSight; }
 int fishDraws, wakes, seals, mounts, tabs, waves;
 int dials, wings, sockets, cyanWings, cyanRails;
 int wingsDrawn, cardFrames;
 int width, height, active, magazineReads, atlasCreates, calls, epoch;
 int g_offActiveWeapon = 8;
 int g_koiMask=kSignalAll, g_orbitMask=kSignalAll, g_deadPrintMask=kSignalAll, g_localUserId=11, g_signalMask=kSignalAll;
-int elimLines=0, arcs=0, fillHeight=0, backgrounds=0;
+int elimLines=0, arcs=0, fillHeight=0, backgrounds=0, mirrorW=0, pointers=0;
 void MemoryHudCompact(wchar_t (&out)[96]) { wcscpy_s(out,L"DC  123/512    AV  320 MB"); }
 void NetGraphHudCompact(wchar_t (&out)[96]) { wcscpy_s(out,L"FPS  150    PING  40 ms"); }
 bool DirectorTempoRead(int* phase) { *phase=1; return true; }
@@ -67,6 +70,13 @@ void SurfSetTextureRGBA(int,const unsigned char* rgba,int w,int h,int) {
     check.suite=g_hudSuite;
     check.width=w; check.height=h;
     assert(Pack(check,ui.scale));
+    if (SignalEnabled(SigReticle)) {
+        const auto r=check.marks[Reticle];
+        assert(r.w==r.h && !(r.w%2) && r.w>=28);
+        const auto p=rgba+4*((r.y+r.h/2)*w+r.x+r.w/2);
+        assert(p[3]==255 && p[0]>170);
+        assert(!rgba[4*(r.y*w+r.x)+3]);
+    }
     // Surface multiplies its tint by the uploaded RGB. Alpha coverage alone
     // cannot distinguish a working gauge from a completely black one.
     if (isKoi()) {
@@ -141,11 +151,27 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
     const int sx=int(.5f+u*(textureW-1)+.1f), sy=int(.5f+v*(textureH-1)+.1f);
     const auto& map=*ui.atlas;
     if (sx==map.marks[Shade].x && sy==map.marks[Shade].y && x==0 && y==0) ++backgrounds;
+    const auto sight=map.marks[Reticle];
+    if (sx==sight.x && sy==sight.y) {
+        assert(x+r==2*(width/2) && y+b==2*(height/2));
+        assert(r-x==sight.w && b-y==sight.h && tintRgb==RGB(255,255,255) && tintOpacity==255);
+        ++sights;
+    }
+    const auto gauge=map.marks[ArcFill];
+    if (sx==map.marks[ArcTip].x && sy==map.marks[ArcTip].y) {
+        ++pointers;
+        assert(isPrint() ? y>ui.px(ui.h/2+35) : x>ui.px(ui.w/2+30));
+    }
+    if (isPrint() && u>s && sy==gauge.y && sx>gauge.x && sx<=gauge.x+gauge.w) {
+        mirrorW=r-x;
+        assert(r==ui.px(ui.w/2)-ui.px(4));
+    }
     if (sx==map.marks[ArcFill].x && sy>=map.marks[ArcFill].y
         && sy<map.marks[ArcFill].y+map.marks[ArcFill].h) {
         ++arcs;
-        fillHeight=b-y;
-        assert(b==ui.px(ui.h/2)-map.marks[ArcFill].h/2+map.marks[ArcFill].h);
+        fillHeight=isPrint() ? r-x : b-y;
+        if (isPrint()) assert(x==ui.px(ui.w/2)+ui.px(4) && y==ui.px(ui.h/2)+ui.px(48));
+        else assert(b==ui.px(ui.h/2)-map.marks[ArcFill].h/2+map.marks[ArcFill].h);
     }
     if (isPrint()) {
         const auto wing=map.marks[Moth];
@@ -246,6 +272,23 @@ bool KillFeedRecent(int i,DWORD,KillFeedEntry& row) {
     return true;
 }
 
+void checkGauge() {
+    const auto fill=ui.atlas->marks[ArcFill];
+    const int length=isPrint() ? fill.w : fill.h;
+    const int before=uploads;
+    for (int clip : {-1,0,1,6,15,25,50,80}) {
+        mirrorW=arcs=pointers=0;
+        const int start=calls;
+        ammoArc(clip,50);
+        if (clip<0) { assert(calls==start); continue; }
+        assert(pointers==1 && arcs==(clip ? 2 : 1));
+        assert(calls-start==(isPrint() ? 7 : 4)+(clip ? (isPrint() ? 2 : 1) : 0));
+        if (isPrint()) assert(mirrorW==fillHeight);
+        if (clip>=6) assert(abs(fillHeight-length*std::min(clip,50)/50)<=1);
+    }
+    assert(uploads==before);
+}
+
 int main() {
     for (int step=400; step<=2250; ++step) {
         Atlas packed{};
@@ -295,13 +338,7 @@ int main() {
             assert(magazineReads==int(active<=6));
             assert(legendDraws==1 && backgrounds==1);
             assert(arcs==(active<=6 ? 2 : 0));
-            const int h=ui.atlas->marks[ArcFill].h;
-            for (int clip : {0,1,15,25,50,80}) {
-                arcs=0;
-                ammoArc(clip,50);
-                assert(arcs==(clip ? 2 : 1));
-                if (clip>=15) assert(abs(fillHeight-h*std::min(clip,50)/50)<=1);
-            }
+            checkGauge();
         }
     }
     assert(uploads==6 && atlasCreates==2);
@@ -377,6 +414,7 @@ int main() {
             assert(wingsDrawn==2 && cardFrames==10);
             if (width==2560) assert(ui.px(ui.print.rightDrop)>=439 && ui.print.feedY>ui.print.rightDrop+150);
             if (width==800) assert(ui.px(ui.print.leftDrop)>=189 && ui.print.directorY>220);
+            checkGauge();
             g_deadPrintMask=0;
             calls=arcs=elimLines=feedIcons=portraits=lookups=0;
             assert(SignalHudBegin());
@@ -425,6 +463,7 @@ int main() {
                     assert(dials==1 && wings==2 && sockets==6);
                     if (width==800) assert(ui.px(ui.orbit.drop)>=189);
                 }
+                checkGauge();
                 HudSuiteMask(suite)=0;
                 arcs=elimLines=lookups=portraits=0;
                 assert(SignalHudBegin());
@@ -507,6 +546,30 @@ int main() {
         assert(SignalHudBegin());
         SignalHudPaint();
         assert(faceRequests>=3);
+    }
+    for (auto suite : {HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi}) {
+        g_hudSuite=suite;
+        HudSuiteMask(suite)=1<<SigReticle;
+        for (auto size : {SIZE{640,480},SIZE{1280,720},SIZE{1919,1079},SIZE{2560,1440},SIZE{3840,2160}}) {
+            width=size.cx; height=size.cy;
+            assert(SignalHudBegin());
+            const int before=uploads;
+            sights=0;
+            suiteSight=false;
+            reticle();
+            assert(!sights);
+            suiteSight=true;
+            reticle();
+            assert(sights==1);
+            HudSuiteMask(suite)=0;
+            assert(SignalHudBegin());
+            reticle();
+            assert(sights==1);
+            HudSuiteMask(suite)=1<<SigReticle;
+            assert(SignalHudBegin());
+            reticle();
+            assert(sights==2 && uploads==before);
+        }
     }
     Gdiplus::GdiplusShutdown(token);
     puts("PASS SIGNAL, DEAD PRINT, ORBIT and KOI layout, AA, gear, survivor ownership, independent feed, portrait fallback, victim colors and UI reload");

@@ -275,7 +275,10 @@ int main() {
     assert(g_tpsAimState==TpsAimState::Active && traceCalls==priorTraces+1);
     assert(CrosshairAllOff()); // global visibility hides the reticle only
     g_xhairSettings.hideAll=false;assert(!CrosshairAllOff()); // TPS alone owns the reticle
-    g_optClientTpsAim=false;assert(CrosshairAllOff());g_optClientTpsAim=true;
+    g_optClientTpsAim=false;assert(CrosshairAllOff());
+    assert(!CrosshairAllOff(true) && CrosshairAllOff(true,true));
+    g_xhairSettings.hideAll=true;assert(CrosshairAllOff(true));
+    g_xhairSettings.hideAll=false;g_optClientTpsAim=true;
     g_xhairSettings.enabled=true;g_xhairHideScene.store(false);
     for (int i=0;i<120;++i) SurfDrawHudXhair();
     assert(bakes==1 && fallbacks==120); // failed GDI bake is not retried every frame
@@ -325,7 +328,10 @@ def run():
     source += aac_header + geometry + HOOK_BOUNDARIES + primary_mode + scene_gate + aac_commit + hook + DRAW_BOUNDARIES + paint + draw
     texture_selection = surface.split("\tint textureSlot = 0;",1)[1].split("\tSurfSetTextureRGBA(g_hudXhairId",1)[0]
     source += "static bool SelectHudTexture(int pot) { int textureSlot = 0;" + texture_selection + "return true; }\n"
-    source += "static bool CrosshairAllOff() { return " + all_off + "; }\n" + CASES
+    styles = xhair_tick[xhair_tick.index("const bool explicitStyle"):xhair_tick.index("static bool s_allOffPosted")]
+    source += "static bool CrosshairAllOff(bool enabled=false, bool cf=false) { "
+    source += styles.replace("SignalEnabled(SigReticle)", "enabled").replace("CfXhairWanted()", "cf")
+    source += "return " + all_off + "; }\n" + CASES
     # Validate the new UI against real calls, without inheriting unrelated catalog defects.
     catalog = dict(re.findall(r'SKEETO_UI\((TpsAim\w+),\s*('+check_ui_text.WIDE+r')\)',
         locate("skeeto_ui_en.inc").read_text(encoding="utf-8-sig")))

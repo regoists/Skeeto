@@ -17,9 +17,10 @@ extern bool g_optStockHudSteamAvatars;
 extern int g_hudResolutionScaleRawPct;
 
 bool HudCustomHidden();
-enum SignalPart { SigKills, SigDirector, SigMemory, SigNetwork, SigTime, SigFeed, SigAmmo, SigAnnouncement, SigSelfOnly };
-// Self only is a suite mode, outside the eight component bits saved in *_parts.
-constexpr int kSignalAll = (1 << SigSelfOnly) - 1;
+enum SignalPart { SigKills, SigDirector, SigMemory, SigNetwork, SigTime, SigFeed, SigAmmo, SigAnnouncement, SigReticle, SigSelfOnly };
+// Preserve the eight-bit *_parts format. Reticle and self-only have separate keys.
+constexpr int kSignalAll = (1 << SigReticle) - 1;
+constexpr int kSuiteDefaults = kSignalAll | (1 << SigReticle);
 extern int g_signalMask;
 extern int g_orbitMask;
 extern int g_koiMask;

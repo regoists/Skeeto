@@ -10,6 +10,8 @@
 #include "view/skeeto_xhair_window.h"
 #include "hud/ammo/skeeto_overlay_window.h"
 #include "view/skeeto_xhair_engine.h"
+#include "view/skeeto_cf_xhair.h"
+#include "settings/skeeto_hud_gate_settings.h"
 #include "view/skeeto_xhair_surface.h"
 #include "view/skeeto_xhair_style.h"
 #include "view/skeeto_tps_aim.h"
@@ -106,13 +108,13 @@ void HudOverlayFrameCommit(bool allowVisible) {
 }
 
 
-static void XhairSyncEngineHud(bool wantRing, bool wantCustom) {
+static void XhairSyncEngineHud(bool wantRing, bool wantCustom, bool suite = false) {
 	if (!g_run.load(std::memory_order_relaxed) || !g_engine)
 		return;
 	if (g_paintTid && GetCurrentThreadId() != g_paintTid)
 		return;
 	CrashMark(5); // kBcXhair
-	XhairEngineSync(g_engine, wantRing, wantCustom);
+	XhairEngineSync(g_engine, wantRing, wantCustom, suite);
 }
 
 static bool XhairPushLayer(bool force) {
@@ -635,8 +637,12 @@ void XhairTick() {
 		OverlayUiPostSync();
 	ReachAnimRefreshSuppress();
 	const bool reachHidesXhair = SkeetoXhairSuppressed();
+	// Only replace stock after a successful personal HUD paint. Explicit
+	// crosshair styles and projected aim markers always take precedence.
+	const bool explicitStyle = g_xhairSettings.enabled || g_xhairSettings.ringEnabled || g_xhairSettings.textureEnabled;
+	const bool suite = SignalEnabled(SigReticle) && !explicitStyle && !CfXhairWanted();
 	static bool s_allOffPosted = false;
-	if (g_xhairSettings.hideAll || (!g_xhairSettings.enabled && !g_xhairSettings.ringEnabled && !g_xhairSettings.textureEnabled && !g_xhairSettings.thirdPersonEnabled && !g_optClientTpsAim)) {
+	if (g_xhairSettings.hideAll || (!suite && !explicitStyle && !g_xhairSettings.thirdPersonEnabled && !g_optClientTpsAim)) {
 		g_xhairWantShown.store(false, std::memory_order_relaxed);
 		if (OverlayUiHasThread() && !s_allOffPosted) {
 			s_allOffPosted = true;
@@ -655,6 +661,7 @@ void XhairTick() {
 		g_gameHwnd = FindGameWindow();
 	static bool s_noWndPosted = false;
 	if (!g_gameHwnd) {
+		if (XhairSuiteActive()) XhairSyncEngineHud(false, false);
 		g_xhairWantShown.store(false, std::memory_order_relaxed);
 		if (OverlayUiHasThread() && !s_noWndPosted) {
 			s_noWndPosted = true;
@@ -688,9 +695,10 @@ void XhairTick() {
 		&& g_dbgObsMode.load(std::memory_order_relaxed) == 0;
 	const bool thirdFix = g_xhairSettings.thirdPersonEnabled && XhairThirdPersonActive();
 	const bool tpsCenter=TpsAimCenterOverlayActive();
-	const bool wantOverlay = feat && g_xhairSettings.enabled && ingame && !hideScene && !loading
-		&& !transitionQuiet && !gameUiVisible && localAlive && !thirdFix
-		&& !reachHidesXhair && !tpsCenter; // TPS uses the same static style on the game Surface.
+	const bool centerVisible = feat && ingame && !hideScene && !loading && !transitionQuiet
+		&& !gameUiVisible && localAlive && !thirdFix && !tpsCenter && !reachHidesXhair;
+	const bool wantSuite = suite && centerVisible && SignalHudReplacingWeapon();
+	const bool wantOverlay = g_xhairSettings.enabled && centerVisible;
 	const bool wantRing = feat && g_xhairSettings.ringEnabled && ingame && !hideScene && !loading
 		&& !transitionQuiet && !gameUiVisible && !thirdFix
 		&& !reachHidesXhair;
@@ -762,7 +770,7 @@ void XhairTick() {
 			OverlayUiPostSync();
 		}
 	}
-	XhairSyncEngineHud(wantRing, wantCustom);
+	XhairSyncEngineHud(wantRing, wantCustom, wantSuite);
 }
 
 void XhairShutdown() {

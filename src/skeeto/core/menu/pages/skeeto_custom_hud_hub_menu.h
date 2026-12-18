@@ -152,6 +152,7 @@ static constexpr HudSuiteMenuItem kSignalParts[] = {
 	{UiId::SignalPart6, L"击杀列表", -1, SigFeed},
 	{UiId::SignalPart7, L"弹药弧", -1, SigAmmo},
 	{UiId::SignalPart8, L"击杀广播", -1, SigAnnouncement},
+	{UiId::SignalPart9, L"套件准星", -1, SigReticle},
 };
 static_assert(_countof(kSignalParts) == SigSelfOnly && _countof(kSignalParts) <= kMenuItemsPerPage);
 struct HudSuitePage {

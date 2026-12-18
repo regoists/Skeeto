@@ -2,6 +2,7 @@
 #include "shared/skeeto_animation_clock.h"
 #include "hud/signal/skeeto_signal_hud.h"
 #include "hud/signal/skeeto_signal_art.h"
+#include "view/skeeto_xhair_engine.h"
 #include "hud/satellite/skeeto_elim_hud.h"
 #include "hud/satellite/skeeto_si_presence_hud.h"
 #include "hud/team/skeeto_team_hud_icons.h"
@@ -39,7 +40,7 @@ const auto& [Paper,Muted,Ink,Mint,Gold,Coral] = colors;
 
 struct Layout {
 	float scale;
-	int w, h;
+	int w, h, centerX, centerY;
 	struct {
 		int leftDrop, rightDrop, castCenter, directorY, feedY;
 	} print;
@@ -732,22 +733,61 @@ void squad() {
 }
 
 
-// Clip the ribbon at native pixel boundaries so its track stays registered.
+// Keep the texture crop and pointer in the same physical pixels. No atlas
+// changes or texture uploads during firing, reloading or the empty pulse.
 void ammoArc(int clip, int capacity) {
 	if (!ui.atlas || !SignalEnabled(SigAmmo) || clip < 0 || capacity <= 0) return;
-	const auto base = ui.atlas->marks[ArcBase];
-	auto fill = ui.atlas->marks[ArcFill];
-	const int x = ui.px(ui.w/2+50), y = ui.px(ui.h/2)-fill.h/2;
-	blit(base,x,y,base.w,base.h,Ink,195);
-	blit(fill,x,y,fill.w,fill.h,Paper,65);
-	if (!clip) return;
-	const float fraction = (std::min)(1.f,float(clip)/capacity);
-	const int visible = (std::min)(fill.h,(std::max)(ui.px(3),int(fill.h*fraction+.5f)));
-	const int skip = fill.h-visible;
-	fill.y += skip;
-	fill.h = visible;
-	const auto color = fraction <= .15f ? Coral : fraction <= .33f ? Gold : Mint;
-	blit(fill,x,y+skip,fill.w,fill.h,color,250);
+	const auto& marks=ui.atlas->marks;
+	const Region base=marks[ArcBase], fill=marks[ArcFill], trim=marks[ArcDetail], tip=marks[ArcTip];
+	const int cx=ui.px(ui.w/2), cy=ui.px(ui.h/2);
+	const float fraction=(std::min)(1.f,float(clip)/capacity);
+	const int pulse=clip ? 255 : int(202+52*cosf(ui.now%900*6.283185f/900));
+	const auto color=fraction<=.15f ? Coral : fraction<=.33f ? Gold : isPrint() ? Paper : Mint;
+	const int ghost=clip ? 66 : pulse/2;
+	auto pointer=[&](int x,int y,COLORREF c) {
+		blit(tip,x-tip.w/2,y-tip.h/2,tip.w,tip.h,c,pulse);
+	};
+	if (isPrint()) {
+		// The spread closes symmetrically towards the central diamond.
+		const int y=cy+ui.px(48), gap=ui.px(4);
+		Region wing=fill;
+		wing.w=(std::min)(fill.w,(std::max)(ui.px(4),int(fill.w*fraction+.5f)));
+		for (bool left : {false,true}) {
+			const int x=left ? cx-gap-base.w : cx+gap;
+			blit(base,x,y,base.w,base.h,Ink,216,left);
+			blit(fill,x,y,fill.w,fill.h,clip ? Paper : Coral,ghost,left);
+			blit(trim,x,y,trim.w,trim.h,Gold,175,left);
+			if (clip) blit(wing,left ? cx-gap-wing.w : x,y,wing.w,wing.h,color,255,left);
+		}
+		pointer(cx,y+ui.px(13),fraction<=.33f ? color : Gold);
+		return;
+	}
+	const int x=cx+ui.px(isOrbit() ? 38 : 47), y=cy-base.h/2;
+	blit(base,x,y,base.w,base.h,Ink,205);
+	blit(fill,x,y,fill.w,fill.h,clip ? Paper : Coral,ghost);
+	blit(trim,x,y,trim.w,trim.h,isKoi() ? (clip ? Gold : Coral) : Paper,195);
+	const int visible=clip ? (std::min)(fill.h,(std::max)(ui.px(3),int(fill.h*fraction+.5f))) : 0;
+	const int skip=fill.h-visible;
+	if (clip) blit({fill.x,fill.y+skip,fill.w,visible},x,y+skip,fill.w,visible,color,250);
+	const auto suite=g_hudSuite;
+	const auto size=GaugeSize(suite);
+	const float v=float(skip)/fill.h;
+	const int markerX=x+int(GaugePointerX(suite,v)*fill.w/size.w+.5f);
+	if (isKoi()) {
+		// Put the tail over the waterline so the final sliver stays visible.
+		pointer(markerX,y+skip-ui.px(8),clip ? RGB(255,255,255) : Coral);
+	} else if (isOrbit()) {
+		const int cap=ui.px(4);
+		pointer(markerX,y+std::clamp(skip,cap,fill.h-cap),color);
+	} else {
+		pointer(markerX,y+skip,clip ? Paper : Coral);
+	}
+}
+
+void reticle() {
+	if (!ui.atlas || !ui.self || !SignalEnabled(SigReticle) || !XhairSuiteActive()) return;
+	const auto r=ui.atlas->marks[Reticle];
+	blit(r,ui.centerX-r.w/2,ui.centerY-r.h/2,r.w,r.h,RGB(255,255,255),255);
 }
 
 void printWeapon(const int (&kinds)[5], int slot, int clip, int reserve, int capacity) {
@@ -1374,12 +1414,14 @@ bool SignalHudBegin() {
 	int sw,sh;
 	if (!SurfGetScreenSize(&sw,&sh) || sw <= 0 || sh <= 0) return false;
 	ui.scale = std::clamp((std::min)(sw/1500.f,sh/1024.f),g_hudSuite != HudSuite::Signal ? .4f : .5f,2.25f);
+	ui.centerX = sw/2;
+	ui.centerY = sh/2;
 	ui.w = int(sw/ui.scale+.5f);
 	ui.h = int(sh/ui.scale+.5f);
 	if (g_hudSuite != HudSuite::Signal && (ui.w<1460 || ui.h<900)) return false;
 	ui.now = SkeetoAnimationMs();
 	colors = isKoi() ? koiColors : isOrbit() ? orbitColors : isPrint() ? printColors : signalColors;
-	ui.atlas = signal_art::Acquire(ui.scale,g_hudSuite);
+	ui.atlas = signal_art::Acquire(ui.scale,g_hudSuite,SignalEnabled(SigReticle));
 	if (!ui.atlas) return false;
 	constexpr int flags = kFontFlagAntiAlias | kFontFlagDropShadow;
 	const int italic = g_hudSuite != HudSuite::Signal ? flags : flags | 0x001; // vgui::ISurface::FONTFLAG_ITALIC
@@ -1397,5 +1439,6 @@ void SignalHudPaint() {
 	mission();
 	instruments();
 	dispatches();
+	reticle();
 	presented = ui.atlas != nullptr;
 }
