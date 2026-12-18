@@ -1,4 +1,5 @@
 #include "hud/world/skeeto_tank_notice_hud.h"
+#include "shared/skeeto_animation_clock.h"
 #include "settings/skeeto_settings_registry.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
@@ -42,13 +43,13 @@ void TankNoticeHudInvalidateFont() {
 }
 
 void TankSpawnNoticeTrigger() {
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	g_tankNoticeFlashT0 = now;
 	g_tankNoticeFlashUntil = now + 2200;
 }
 
 void HordeNoticeTrigger() {
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	g_hordeNoticeFlashT0 = now;
 	g_hordeNoticeFlashUntil = now + 2200;
 }
@@ -69,22 +70,18 @@ void TankSpawnNoticePaint() {
 	if (!HudWantsDraw(g_optTankSpawnNotice || g_optHordeNotice, kMenuPageTankSpawnNotice)) return;
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	bool show = preview;
-	DWORD t0 = now;
-	DWORD dur = 2200;
+	DWORD t0 = 0;
+	constexpr DWORD dur = 2200;
 	bool horde = preview && g_optHordeNotice && !g_optTankSpawnNotice;
 	if (!preview && g_tankNoticeFlashUntil && now < g_tankNoticeFlashUntil) {
 		show = true;
 		t0 = g_tankNoticeFlashT0;
-		dur = g_tankNoticeFlashUntil - t0;
-		if (dur < 400) dur = 400;
 	} else if (!preview && g_hordeNoticeFlashUntil && now < g_hordeNoticeFlashUntil) {
 		show = true;
 		horde = true;
 		t0 = g_hordeNoticeFlashT0;
-		dur = g_hordeNoticeFlashUntil - t0;
-		if (dur < 400) dur = 400;
 	}
 	const bool peerSnap = !show && HudLayoutPeer(g_optTankSpawnNotice || g_optHordeNotice, kMenuPageTankSpawnNotice);
 	if (peerSnap) {
@@ -100,13 +97,8 @@ void TankSpawnNoticePaint() {
 
 	int alpha = 255;
 	if (!preview && !peerSnap) {
-		const DWORD elapsed = now - t0;
-		if (elapsed < 100)
-			alpha = (int)(elapsed * 255 / 100);
-		else if (dur > 450 && elapsed > dur - 450)
-			alpha = (int)((dur - elapsed) * 255 / 450);
+		alpha = SkeetoNoticeAlpha(now - t0, dur);
 		if (alpha < 12) return;
-		if (alpha > 255) alpha = 255;
 	}
 
 	int sw = 0, sh = 0;

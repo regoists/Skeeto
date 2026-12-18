@@ -1,4 +1,5 @@
 #include "hud/ammo/skeeto_weapon_capacity.h"
+#include "shared/skeeto_animation_clock.h"
 #include "clientux/system/skeeto_screenfade.h"
 #include "clientux/system/skeeto_netvars.h"
 #include "clientux/system/skeeto_screenfade_externs.h"
@@ -50,7 +51,7 @@ void ClientUxScreenFadeTrigger(int kind, int r, int g, int b, int alpha, DWORD d
 	if (alpha < 1 || durationMs < 1) return;
 	g_clientUxFade.active = true;
 	g_clientUxFade.kind = kind;
-	g_clientUxFade.startMs = GetTickCount();
+	g_clientUxFade.startMs = SkeetoAnimationMs();
 	g_clientUxFade.durationMs = durationMs;
 	g_clientUxFade.r = r;
 	g_clientUxFade.g = g;
@@ -112,7 +113,7 @@ void ClientUxPaintScreenFade() {
 	}
 
 	if (!SkeetoFeaturesOn() || !MenuEnsureSurf()) return;
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	const DWORD elapsed = now - g_clientUxFade.startMs;
 	if (elapsed >= g_clientUxFade.durationMs) {
 		g_clientUxFade.active = false;

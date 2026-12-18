@@ -134,6 +134,7 @@ static std::atomic_bool g_ready{true},g_paintInGame{true},g_paintLoading{false},
 static DWORD tick=10000;static int configures=0,pumps=0,rosters=0,starts=0,upCount=1,totalCount=4,aliveCount=3;static bool selfPresent=true,rosterValid=true,enabled=false,active=false,allow=false;
 static DWORD TestTick(){return tick;}
 #define GetTickCount TestTick
+#define SkeetoAnimationMs TestTick
 static bool LastMusicMenuActive(){return g_menuVisible && !g_menuParked && g_menuPage == kMenuPageLastMusic;}
 static bool SkeetoFeaturesOn(){return features;}
 static void SkeetoLastMusicConfigure(bool e,int v){++configures;enabled=e;assert(v==100);}
@@ -244,6 +245,7 @@ def notice_draw():
 #include <cstdio>
 #include <cwchar>
 #include <algorithm>
+#include "shared/skeeto_animation_clock.h"
 static bool g_optLastMusic=true,g_lastMusicNotice=true,g_menuVisible=false,g_menuParked=false,g_lastMusicHudAbs=false,features=true;
 static int kMenuPageLastMusic=104,g_menuPage=104,g_lastMusicAdjustSel=0,g_lastMusicHudScale=100,g_lastMusicHudX=0,g_lastMusicHudY=120,g_lastMusicHudFontTall=0;
 static bool g_lastMusicAutoStop=true;
@@ -253,6 +255,7 @@ static std::atomic_bool g_run{true},g_paintInGame{true},g_paintLoading{false};st
 static int sw=1920,sh=1080,fontCalls=0,measureCalls=0,fillCalls=0,textCalls=0,blueCalls=0;static bool english=false;
 static DWORD TestTick(){return tick;}
 #define GetTickCount TestTick
+#define SkeetoAnimationMs TestTick
 static bool LastMusicMenuActive(){return g_menuVisible && !g_menuParked && g_menuPage == kMenuPageLastMusic;}
 static bool SkeetoFeaturesOn(){return features;}static bool MenuEnsureSurf(){return true;}
 static int HudClampScale(int s){return std::clamp(s,50,200);}static int HudFontPx(int s){return s;}

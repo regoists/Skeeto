@@ -1,4 +1,5 @@
 #include "hud/ammo/skeeto_weapon_capacity.h"
+#include "shared/skeeto_animation_clock.h"
 #include "hud/signal/skeeto_signal_hud.h"
 #include "hud/signal/skeeto_signal_art.h"
 #include "hud/satellite/skeeto_elim_hud.h"
@@ -1376,7 +1377,7 @@ bool SignalHudBegin() {
 	ui.w = int(sw/ui.scale+.5f);
 	ui.h = int(sh/ui.scale+.5f);
 	if (g_hudSuite != HudSuite::Signal && (ui.w<1460 || ui.h<900)) return false;
-	ui.now = GetTickCount();
+	ui.now = SkeetoAnimationMs();
 	colors = isKoi() ? koiColors : isOrbit() ? orbitColors : isPrint() ? printColors : signalColors;
 	ui.atlas = signal_art::Acquire(ui.scale,g_hudSuite);
 	if (!ui.atlas) return false;

@@ -1,4 +1,5 @@
 #include "clientux/music/skeeto_last_music.h"
+#include "shared/skeeto_animation_clock.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 
@@ -254,13 +255,9 @@ void LastMusicNoticePaint() {
 	    g_paintLoading.load(std::memory_order_relaxed))
 		return;
 	const bool preview = LastMusicMenuActive() && g_lastMusicAdjustSel != 0;
-	const DWORD now = GetTickCount(), elapsed = now - g_lastMusicNoticeBorn;
 	int alpha = 255;
 	if (!preview) {
-		if (elapsed < 100)
-			alpha = (int)(elapsed * 255 / 100);
-		else if (elapsed > 4550)
-			alpha = (int)((5000 - elapsed) * 255 / 450);
+		alpha = SkeetoNoticeAlpha(SkeetoAnimationMs() - g_lastMusicNoticeBorn, 5000u);
 		if (alpha < 12) return;
 	}
 	if (!MenuEnsureSurf()) return;
@@ -422,7 +419,7 @@ void LastMusicPaintPump() {
 	if (started != seenStart) {
 		seenStart = started;
 		if (started && inGame && !reset && g_lastMusicNotice) {
-			g_lastMusicNoticeBorn = now;
+			g_lastMusicNoticeBorn = SkeetoAnimationMs();
 			g_lastMusicNoticeUntil = now + 5000;
 		}
 	}

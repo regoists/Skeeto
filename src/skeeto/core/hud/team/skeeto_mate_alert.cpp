@@ -1,4 +1,5 @@
 #include "hud/team/skeeto_mate_alert.h"
+#include "shared/skeeto_animation_clock.h"
 #include "hud/team/skeeto_mate_alert_card.h"
 #include "hud/team/skeeto_mate_alert_externs.h"
 #include "settings/skeeto_settings_registry.h"
@@ -122,7 +123,7 @@ static void MateAlertPush(int kind, const wchar_t* name) {
 	if (!name || !name[0]) name = UiText(UiId::Text_5778ab6e, L"队友");
 	MateAlertRow row{};
 	row.kind = kind;
-	row.born = GetTickCount();
+	row.born = SkeetoAnimationMs();
 	wcsncpy(row.name, name, 23);
 	row.name[23] = 0;
 	if (g_mateAlertN < kMateAlertMax)
@@ -355,7 +356,7 @@ void MateAlertPaint() {
 	}
 	if (previewKind < 0 && !live) return;
 
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	int w = 0;
 	for (int i = 0; i < g_mateAlertN; ++i) {
 		const MateAlertRow& r = g_mateAlert[i];

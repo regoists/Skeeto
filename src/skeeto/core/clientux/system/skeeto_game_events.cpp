@@ -1,4 +1,5 @@
 #include "clientux/combat/skeeto_damage_kill_hud.h"
+#include "shared/skeeto_animation_clock.h"
 #include "clientux/system/skeeto_game_events.h"
 #include "ui_main/skeeto_mainui_battle_capture.h"
 #include "clientux/system/skeeto_game_events_bus_externs.h"
@@ -178,7 +179,7 @@ static void OnWitchKillFx(void* ev) {
 		// x/y/z already carries a +40 body lift. Keep the badge around upper torso
 		// rather than another 34 units above it, which disappeared at crown range.
 		g_worldCrownNotice.world[2] = z + 12.f;
-		const DWORD now = GetTickCount();
+		const DWORD now = SkeetoAnimationMs();
 		g_worldCrownNotice.born = now;
 		g_worldCrownNotice.until = now + 2200u;
 		g_worldCrownKind = melee ? 1 : (perfect ? 3 : 2);

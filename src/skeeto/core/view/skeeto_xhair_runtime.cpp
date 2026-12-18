@@ -1,4 +1,5 @@
 #include "view/skeeto_xhair_runtime.h"
+#include "shared/skeeto_animation_clock.h"
 #include "view/skeeto_xhair_runtime_state.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "menu/pages/skeeto_overlay_hud_menu.h"
@@ -527,7 +528,7 @@ void ReachAnimRefreshSuppress() {
 		return;
 	if (!g_engine || !EngInGame())
 		return;
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	const bool holding = g_reachAnimHoldUntil != 0 && (LONG)(g_reachAnimHoldUntil - now) > 0;
 
 	ReachAnimResolve();

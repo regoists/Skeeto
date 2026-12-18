@@ -1,4 +1,5 @@
 #include "hud/satellite/skeeto_adren_shove_hud.h"
+#include "shared/skeeto_animation_clock.h"
 #include "hud/satellite/skeeto_shove_hud_skin.h"
 #include "hud/satellite/skeeto_adren_shove_hud_bus_externs.h"
 #include "hud/satellite/skeeto_satellite_hud_externs.h"
@@ -142,8 +143,8 @@ void AdrenHudPaint() {
 	if (frac < 0.f) frac = 0.f;
 	if (frac > 1.f) frac = 1.f;
 	const bool urgent = remain < 4.f;
-	const DWORD tick = GetTickCount();
-	const float pulse = 0.55f + 0.45f * (0.5f + 0.5f * sinf((float)tick * 0.011f));
+	const DWORD tick = SkeetoAnimationMs();
+	const float pulse = 0.55f + 0.45f * (0.5f + 0.5f * float(sin(double(tick) * 0.011)));
 
 	const int padX = HudScalePx(10, sc);
 	const int padY = HudScalePx(8, sc);

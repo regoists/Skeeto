@@ -1,5 +1,6 @@
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "clientux/combat/skeeto_hit_feedback.h"
+#include "shared/skeeto_animation_clock.h"
 #include "clientux/listen/skeeto_listen_local_externs.h"
 #include "clientux/combat/skeeto_damage_events_queue.h"
 #include "clientux/combat/skeeto_cf_feedback_runtime.h"
@@ -560,7 +561,7 @@ void HitFeedbackPaintPump() {
 		RunDeferredCiTrace();
 		FlushPendingCommonHit();
 	}
-	DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	PumpFeedbackOverlaySequence(now);
 	if (g_overlayClearAt && (LONG)(now - g_overlayClearAt) >= 0)
 		HitFeedbackClearOverlay();
@@ -693,7 +694,7 @@ static void ApplyDlcFx(const DlcFx* fx, bool throttle, float wx, float wy, float
 
 	// overlay is always fullscreen (r_screenoverlay). world:true only affects particle
 	// spawn coords 鈥� do NOT gate overlay on worldSpace (SI hit can have both).
-	if (overlayAndSound) StartFeedbackOverlay(fx, defaultOverlayMs, now);
+	if (overlayAndSound) StartFeedbackOverlay(fx, defaultOverlayMs, SkeetoAnimationMs());
 	if (g_optIcon && fx->particle[0])
 		FireParticle(fx->particle, wx, wy, wz, fx->worldSpace);
 	if (g_optIcon) {
@@ -853,7 +854,7 @@ void FireFX(const char* name, float x, float y, float z) {
 			FireParticle(fx.particleExtra[i], x, y, z, true);
 	}
 
-	StartFeedbackOverlay(&fx, kOverlayClearMsFx, GetTickCount());
+	StartFeedbackOverlay(&fx, kOverlayClearMsFx, SkeetoAnimationMs());
 
 	if (haveSnd)
 		PlayHitSound(snd);

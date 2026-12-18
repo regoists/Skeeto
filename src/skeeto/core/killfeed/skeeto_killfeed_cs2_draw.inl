@@ -279,7 +279,7 @@ static void KillFeedPaintCs2(KillFeedRow* show, int n, bool preview, int sw, int
 	int ax = 0, ay = 0;
 	HudPlaceAbs(sw, sh, width, height, g_killFeedOffX, g_killFeedOffY, &ax, &ay);
 
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	int cursorY = ay;
 	for (int i = 0; i < n; ++i) {
 		KillFeedRow& row = show[i];

@@ -1,4 +1,5 @@
 #include "hud/world/skeeto_tank_rock_notice.h"
+#include "shared/skeeto_animation_clock.h"
 #include "hud/satellite/skeeto_notice_hud_externs.h"
 #include "clientux/combat/skeeto_stagger_hud.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -54,7 +55,7 @@ void TankRockNoticeClearUser(int userId) {
 }
 
 bool TankRockNoticeAnyLive() {
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	bool any = false;
 	for (int i = 0; i < kTankRockNoticeMax; ++i) {
 		if (!g_tankRockNotice[i].until) continue;
@@ -68,7 +69,7 @@ bool TankRockNoticeAnyLive() {
 }
 
 static int TankRockNoticeLiveCount() {
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	int n = 0;
 	for (int i = 0; i < kTankRockNoticeMax; ++i) {
 		if (g_tankRockNotice[i].until && now < g_tankRockNotice[i].until)
@@ -138,7 +139,7 @@ static void TankRockNoticeFill(TankRockNoticeSlot& s, int userId, DWORD now, DWO
 static void TankRockNoticeSampleKinds() {
 	if (g_offAnimSequence < 0 || g_offAnimSequence > 0x3FF0) return;
 	StaggerHudResolveActivityFn();
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	for (int i = 0; i < kTankRockNoticeMax; ++i) {
 		TankRockNoticeSlot& s = g_tankRockNotice[i];
 		if (!s.until || now >= s.until || s.kind) continue;
@@ -164,7 +165,7 @@ static void TankRockNoticeSampleKinds() {
 
 static void TankRockNoticeArmUser(int userId) {
 	if (!g_optTankRockNotice || !SkeetoFeaturesOn() || userId <= 0) return;
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	int ms = g_tankRockNoticeMs;
 	if (ms < 400) ms = 400;
 	if (ms > 10000) ms = 10000;
@@ -227,7 +228,7 @@ void TankRockNoticePaint() {
 	};
 	Row rows[kTankRockNoticeMax]{};
 	int rowN = 0;
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	if (preview) {
 		const float dur = (float)(g_tankRockNoticeMs < 400 ? 400 : g_tankRockNoticeMs) / 1000.f;
 		rows[0] = { 1.6f, dur, 2 };

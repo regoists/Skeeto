@@ -1,4 +1,5 @@
 #include "chapstats/skeeto_chapstats_events.h"
+#include "shared/skeeto_animation_clock.h"
 
 #include "chapstats/skeeto_chapstats_event_state.h"
 #include "chapstats/skeeto_chapstats_events_host.h"
@@ -13,10 +14,11 @@
 
 #include <cstring>
 
-static void ChapStatsScoreHudPush(int uid, int before, int after, int kind, int stat, int detail) {
-	if (before == after || !ChapStatsScoreHudCaptureWanted(uid)) return;
-	const DWORD now = GetTickCount();
+static DWORD ChapStatsScoreHudPush(int uid, int before, int after, int kind, int stat, int detail) {
+	if (before == after || !ChapStatsScoreHudCaptureWanted(uid)) return 0;
+	const DWORD now = SkeetoAnimationMs();
 	ChapStatsAppendScoreToast({ after - before, kind, stat, detail, now });
+	return now;
 }
 
 static void ChapStatsBump(int uid, int stat, int detail = kCsDetailNone) {
@@ -89,8 +91,8 @@ void ChapStatsOnEvent(const char* n, void* ev) {
 					++r->st[kCsCi];
 					if (headshot) ++r->st[kCsHs];
 				}
-				toastAt = GetTickCount();
-				ChapStatsScoreHudPush(atk, before, ChapStatsScoreTotal(*r),
+				// Undo must match the exact sample appended to the score HUD.
+				toastAt = ChapStatsScoreHudPush(atk, before, ChapStatsScoreTotal(*r),
 					headshot ? kCsToastHeadshot : kCsToastCommon, kCsCi, kCsDetailNone);
 				if (ckpt) {
 					--r->st[kCsCi];

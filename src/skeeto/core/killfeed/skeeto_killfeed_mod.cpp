@@ -1,4 +1,5 @@
 #include "killfeed/skeeto_killfeed_mod.h"
+#include "shared/skeeto_animation_clock.h"
 #include "hud/signal/skeeto_signal_hud.h"
 #include "killfeed/skeeto_killfeed_mod_externs.h"
 #include "killfeed/skeeto_killfeed_cs2.h"
@@ -425,7 +426,7 @@ static void KillFeedApplyGoldPending(KillFeedRow& row) {
 }
 
 static void KillFeedPush(KillFeedRow row) {
-	row.born = GetTickCount();
+	row.born = SkeetoAnimationMs();
 	row.seq = ++g_killFeedSeq;
 	if (!row.seq) row.seq = ++g_killFeedSeq;
 	row.y = -36.f * (float)(g_killFeedN + 1);
@@ -518,11 +519,11 @@ void KillFeedOnPlayerDeath(void* ev) {
 			if (VictimWasAirborne(ve, vicKind == kKfVicJockey, row.localAtk)) {
 				if (vicKind == kKfVicHunter) row.hunterAirshot = true;
 				else row.jockeyAirshot = true;
-				row.chargeBorn = GetTickCount();
+				row.chargeBorn = SkeetoAnimationMs();
 			}
 		} else if (vicKind == kKfVicCharger && WorldNoticeChargeWindow(ve)) {
 			row.chargeBreak = true;
-			row.chargeBorn = GetTickCount();
+			row.chargeBorn = SkeetoAnimationMs();
 		}
 	}
 	if (g_killFeedLogLeft > 0) {
@@ -536,7 +537,7 @@ void KillFeedOnPlayerDeath(void* ev) {
 
 void KillFeedMarkChargeBreak(int victimUid, int attackerUid) {
 	if (!g_optKillFeed || !KillFeedStyleCs2() || victimUid <= 0 || attackerUid <= 0) return;
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	for (int i = 0; i < g_killFeedN; ++i) {
 		KillFeedRow& row = g_killFeed[i];
 		if (row.vicKind == kKfVicCharger && KillFeedSurvivorKill(row)
@@ -553,7 +554,7 @@ void KillFeedMarkChargeBreak(int victimUid, int attackerUid) {
 
 void KillFeedMarkHunterHead(int victimUid, int attackerUid) {
 	if (!g_optKillFeed || !KillFeedStyleCs2() || victimUid <= 0 || attackerUid <= 0) return;
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	for (int i = 0; i < g_killFeedN; ++i) {
 		KillFeedRow& row = g_killFeed[i];
 		if (KillFeedIsHunterHeadRow(row) && row.vicUid == victimUid && row.atkUid == attackerUid
@@ -570,7 +571,7 @@ void KillFeedMarkHunterHead(int victimUid, int attackerUid) {
 
 void KillFeedMarkJockeyHead(int victimUid, int attackerUid) {
 	if (!g_optKillFeed || !KillFeedStyleCs2() || victimUid <= 0 || attackerUid <= 0) return;
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	for (int i = 0; i < g_killFeedN; ++i) {
 		KillFeedRow& row = g_killFeed[i];
 		if (KillFeedIsJockeyHeadRow(row) && row.vicUid == victimUid && row.atkUid == attackerUid
@@ -1074,7 +1075,7 @@ static void KillFeedDrawHs(int cx, int cy, int a, int sc) {
 static void KillFeedResolveWitchWeapon(KillFeedRow& row) {
 	const int uid=row.witchWeaponUid;
 	row.witchWeaponUid=0;
-	if(uid<=0 || GetTickCount()-row.born>250u) return;
+	if(uid<=0 || SkeetoAnimationMs()-row.born>250u) return;
 	const int ent=EngPlayerForUserID(uid);
 	if(ent<=0 || ent>64 || g_offActiveWeapon<0 || g_offActiveWeapon>0x4000) return;
 	void* pawn=EntGet(ent);
@@ -1140,7 +1141,7 @@ void KillFeedPaint() {
 	int n = 0;
 	const bool cs2 = KillFeedStyleCs2();
 	if (!preview) {
-		const DWORD now = GetTickCount();
+		const DWORD now = SkeetoAnimationMs();
 		const DWORD life = cs2
 			? (kKillFeedCs2HoldLocalMs + kKillFeedCs2OutMs)
 			: (kKillFeedLifeMs + kKillFeedOutMs);
@@ -1173,13 +1174,13 @@ void KillFeedPaint() {
 			r.wep = wep; r.vicKind = vk; r.hs = hs; r.localAtk = local;
 			r.atkTeam = 2; r.vicTeam = 3; r.atkSlot = 1; r.atkUid = 1;
 			r.streakOrdinal = streak; r.streakId = streak ? 1u : 0;
-			if (gold) { r.chargeBreak = true; r.chargeBorn = GetTickCount(); }
+			if (gold) { r.chargeBreak = true; r.chargeBorn = SkeetoAnimationMs(); }
 			const char* pk = KillFeedPreviewWepKey(wep);
 			if (pk && pk[0]) {
 				strncpy(r.wepKey, pk, sizeof(r.wepKey) - 1);
 				r.wepKey[sizeof(r.wepKey) - 1] = 0;
 			}
-			r.born = GetTickCount(); r.y = (float)(n * 40);
+			r.born = SkeetoAnimationMs(); r.y = (float)(n * 40);
 			show[n++] = r;
 		};
 		if (cs2) {
@@ -1193,8 +1194,8 @@ void KillFeedPaint() {
 				g_kfStreaks[1].uid = 1;
 				g_kfStreaks[1].id = 1;
 				g_kfStreaks[1].count = 5;
-				g_kfStreaks[1].lastKill = GetTickCount();
-				g_kfStreaks[1].comicBorn = GetTickCount();
+				g_kfStreaks[1].lastKill = SkeetoAnimationMs();
+				g_kfStreaks[1].comicBorn = SkeetoAnimationMs();
 				show[2].atkSlot = 1;
 				show[2].streakId = 1;
 			}
@@ -1239,7 +1240,7 @@ void KillFeedPaint() {
 	}
 	int ax = 0, ay = 0;
 	HudPlaceAbs(sw, sh, maxW, n * rowH + (n - 1) * gap, g_killFeedOffX, g_killFeedOffY, &ax, &ay);
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	for (int i = 0; i < n; ++i) {
 		const DWORD born = preview ? now : show[i].born;
 		const DWORD age = preview ? 400 : (now - born);

@@ -1,4 +1,5 @@
 #include "view/skeeto_cf_xhair.h"
+#include "shared/skeeto_animation_clock.h"
 
 #include "view/skeeto_cf_crosshair.h"
 #include "view/skeeto_cf_melee.h"
@@ -201,7 +202,7 @@ static void CfDrawGeom(int cx, int cy, int drawH) {
 	if (a < 16) a = 16;
 	if (a > 255) a = 255;
 	COLORREF rgb = kXhairColorRgb[(t.color >= 0 && t.color < kXhairColorCount) ? t.color : 2];
-	const float fade = skcfhair::hitFade(GetTickCount(), g_cfXhairHitAt.load(std::memory_order_relaxed), g_cfXhairHold);
+	const float fade = skcfhair::hitFade(SkeetoAnimationMs(), g_cfXhairHitAt.load(std::memory_order_relaxed), g_cfXhairHold);
 	rgb = RGB((int)(GetRValue(rgb) + (255 - GetRValue(rgb)) * fade),
 		(int)(GetGValue(rgb) * (1 - fade)), (int)(GetBValue(rgb) * (1 - fade)));
 	const COLORREF oc = RGB(0, 0, 0);
@@ -322,11 +323,12 @@ void CfXhairPaint() {
 	}
 	g_cfMeleeWeapon.store(g_cfXhairMotion.melee ? EntIndexFromHandle(handle) : 0, std::memory_order_relaxed);
 	g_cfMeleeReady.store(true, std::memory_order_release);
-	g_cfXhairMotion.update(GetTickCount(), handle, ammo,
+	const DWORD now = SkeetoAnimationMs();
+	g_cfXhairMotion.update(now, handle, ammo,
 		sqrtf(velocity[0] * velocity[0] + velocity[1] * velocity[1]));
-	auto visual = g_cfXhairTimeline.sample(GetTickCount(),
+	auto visual = g_cfXhairTimeline.sample(now,
 		g_cfXhairHitAt.load(std::memory_order_relaxed), g_cfXhairHold);
-	if (g_cfXhairArt && skcfhair::hitFade(GetTickCount(),
+	if (g_cfXhairArt && skcfhair::hitFade(now,
 		g_cfXhairHitAt.load(std::memory_order_relaxed), g_cfXhairHold) > 0) {
 		int tex = SurfHudMat("cf_skeeto/crosshair/hit");
 		if (tex >= 0) {
@@ -424,7 +426,7 @@ bool CfXhairWanted() {
 }
 void CfXhairNoteHit() {
 	if (CfXhairWanted())
-		g_cfXhairHitAt.store(GetTickCount(), std::memory_order_relaxed);
+		g_cfXhairHitAt.store(SkeetoAnimationMs(), std::memory_order_relaxed);
 }
 void CfXhairBoundaryReset() {
 	g_cfMeleeReady.store(false, std::memory_order_release);
@@ -449,7 +451,7 @@ void CfMeleeObserve(int source, const char* raw, int flags) {
 	if (!skcfmelee::owned(source, g_dbgLocalEnt.load(std::memory_order_relaxed),
 		g_cfMeleeWeapon.load(std::memory_order_relaxed), flags)) return;
 	if (skcfmelee::flesh(CfNormalizeSample(raw)))
-		g_cfXhairHitAt.store(GetTickCount(), std::memory_order_relaxed);
+		g_cfXhairHitAt.store(SkeetoAnimationMs(), std::memory_order_relaxed);
 }
 
 // ============================== 设置持久化 ==============================

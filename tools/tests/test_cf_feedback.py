@@ -14,6 +14,7 @@ PRE = r'''
 #include "clientux/combat/skeeto_cf_feedback.h"
 static DWORD fixtureNow=1000, g_cfHudDemoUntil=0, g_overlayClearAt=0;
 #define GetTickCount() fixtureNow
+#define SkeetoAnimationMs() fixtureNow
 static bool g_cfDefense=false,g_optIcon=true,g_optSound=true,g_hudPostMissionQuiet=false,
             g_optPauseSampling=false,g_menuVisible=false,g_features=true,haveCheckpoint=false;
 static int g_offCkptZombieKills=8, zombieKills=23;

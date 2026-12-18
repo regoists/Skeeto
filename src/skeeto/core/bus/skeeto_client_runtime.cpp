@@ -1,4 +1,5 @@
 #include "hud/ammo/skeeto_weapon_capacity.h"
+#include "shared/skeeto_animation_clock.h"
 #include "view/skeeto_scene_view.h"
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "hud/signal/skeeto_signal_hud.h"
@@ -1280,7 +1281,7 @@ static bool HudAnyCustomPaintWanted() {
 	if (TabBoardShowing()) return true;
 	if (g_chapStatsSettings.enabled || ChapStatsLiveWanted()) return true; // avatar prefetch + held/preview panel
 	if (g_optMateLastLife || g_optMateSave || g_optMateLowHp) return true;
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	if (g_optKillStreakHud && g_killStreakShowUntil > now) return true;
 	if ((g_optWorldWitchKill && g_worldWitchNotice.until > now)
 		|| (g_optWorldTankKill && g_worldTankNotice.until > now)

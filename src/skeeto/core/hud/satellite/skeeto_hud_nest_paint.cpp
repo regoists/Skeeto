@@ -1,4 +1,5 @@
 #include "clientux/listen/skeeto_listen_director.h"
+#include "shared/skeeto_animation_clock.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_ui_text.h"
@@ -362,7 +363,7 @@ void WitchStartleHudPaint() {
 		return;
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	const bool live = g_optWitchStartleHud && g_witchStartleUntil && now < g_witchStartleUntil;
 	if (!preview && !live) {
 		if (g_witchStartleUntil)
@@ -374,20 +375,10 @@ void WitchStartleHudPaint() {
 	WitchStartleHudEnsureFonts();
 	if (!g_witchStartleFontId) return;
 
-	DWORD t0 = preview ? now : g_witchStartleT0;
-	DWORD until = preview ? now + 4500u : g_witchStartleUntil;
-	if (!t0) t0 = now;
-	DWORD dur = until > t0 ? until - t0 : 4500u;
-	if (dur < 400) dur = 400;
 	int alpha = 255;
 	if (!preview) {
-		const DWORD elapsed = now - t0;
-		if (elapsed < 100)
-			alpha = (int)(elapsed * 255 / 100);
-		else if (dur > 450 && elapsed > dur - 450)
-			alpha = (int)((dur - elapsed) * 255 / 450);
+		alpha = SkeetoNoticeAlpha(now - g_witchStartleT0, 4500u);
 		if (alpha < 12) return;
-		if (alpha > 255) alpha = 255;
 	}
 
 	int sw = 0, sh = 0;
@@ -464,7 +455,7 @@ void WitchStartleOnEvent(void* ev) {
 
 	wchar_t name[24]{};
 	WitchStartleFillName(ent, e, name, 24);
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	if (g_optWitchStartleHud) {
 		g_witchStartleT0 = now;
 		g_witchStartleUntil = now + 4500u;

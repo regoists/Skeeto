@@ -13,6 +13,7 @@
 
 #include <Windows.h>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -44,7 +45,8 @@ bool g_adsLatch = false;
 bool g_adsWeaponGun = false;
 int g_adsWeaponIdx = 0;
 float g_adsRaw = 0.f;
-DWORD g_adsTick = 0;
+using AdsClock = std::chrono::steady_clock;
+AdsClock::time_point g_adsTick{};
 bool g_adsPreview = false;
 
 using SendWeaponAnimFn = bool(__thiscall*)(void*, int);
@@ -115,7 +117,7 @@ void AdsReset() {
 	g_adsPresses.store(0, std::memory_order_relaxed);
 	g_adsLatch = false;
 	g_adsRaw = 0.f;
-	g_adsTick = 0;
+	g_adsTick = {};
 	g_adsWeaponIdx = 0;
 	g_adsPreview = false;
 }
@@ -153,8 +155,9 @@ void AdsPump(bool scene) {
 	} else {
 		g_adsLatch = false;
 	}
-	const DWORD now = GetTickCount();
-	float dt = g_adsTick ? float(now - g_adsTick) : 0.f;
+	const auto now = AdsClock::now();
+	float dt = g_adsTick == AdsClock::time_point{} ? 0.f
+		: std::chrono::duration<float, std::milli>(now - g_adsTick).count();
 	g_adsTick = now;
 	if (dt > 100.f) dt = 100.f;
 	const float step = dt / float(g_weaponActions.adsBlendMs > 20 ? g_weaponActions.adsBlendMs : 20);
@@ -306,7 +309,7 @@ void WeaponActionsPump() {
 	const bool inspectOn = on && g_weaponActions.inspect;
 	if (!inspectOn) g_inspectRequests.store(0, std::memory_order_relaxed);
 	if (!adsOn) {
-		if (g_adsRaw > 0.f || g_adsLatch || g_adsTick) AdsReset();
+		if (g_adsRaw > 0.f || g_adsLatch || g_adsTick != AdsClock::time_point{}) AdsReset();
 	}
 	if (!adsOn && !inspectOn) return;
 	const bool scene = SceneReady();

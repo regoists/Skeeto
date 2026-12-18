@@ -1,4 +1,5 @@
 #include "clientux/system/skeeto_throw_land.h"
+#include "shared/skeeto_animation_clock.h"
 #include "clientux/system/skeeto_throw_land_externs.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "shared/skeeto_trace_types.h"
@@ -614,7 +615,7 @@ void ClientUxPaintThrowLand() {
 		if (g_throwLandOnAttack || g_optHideAllWorldHud || !MenuEnsureSurf()) return;
 		int sw = 0, sh = 0;
 		if (SurfGetScreenSize(&sw, &sh))
-			ClientUxDrawThrowOverlay(s_lockLand, s_lockPath, s_lockPathN, true, sw, sh, now);
+			ClientUxDrawThrowOverlay(s_lockLand, s_lockPath, s_lockPathN, true, sw, sh, SkeetoAnimationMs());
 	};
 	auto commitLockFromPreview = [&]() {
 		if (!s_have || !s_haveLand || now - s_lastSimAt > 300u || s_lockHave) return;
@@ -724,7 +725,7 @@ void ClientUxPaintThrowLand() {
 	if (!MenuEnsureSurf()) return;
 	int sw = 0, sh = 0;
 	if (SurfGetScreenSize(&sw, &sh))
-		ClientUxDrawThrowOverlay(s_land, s_path, s_pathN, false, sw, sh, now, s_haveLand);
+		ClientUxDrawThrowOverlay(s_land, s_path, s_pathN, false, sw, sh, SkeetoAnimationMs(), s_haveLand);
 }
 
 #include "settings/skeeto_settings_registry.h"

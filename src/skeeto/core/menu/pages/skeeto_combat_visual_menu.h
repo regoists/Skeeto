@@ -55,7 +55,7 @@ inline constexpr CombatVisualMenuItem kCombatVisualMenuItems[] = {
 	{UiId::InteractScanEntry, L"[2] 可交互物品扫描 【进入设置】", UiId::InteractScanEntryHint, L"    按下绑定键后，短暂描边周围按钮、门、动态模型和部分物理/可破坏道具。可误报。默认关闭。绑定 skeeto_interact_scan。音效与特效跟物资扫描开关一致。", UiId{}, L"", CombatVisualMenuAction::OpenInteractScan, kMenuPageInteractScan},
 	{UiId::ScriptGunFeelEntry, L"[3] 枪声听感增强，即Gunshot Feel 【进入设置】", UiId::ScriptGunFeelEntryHint, L"    保留原版开火声，再叠一层明显变调的额外枪声。冲击更高，低频更沉，短尾会再跟一声，亮瞬态更尖。与「优化听声辨位」互斥。", UiId{}, L"", CombatVisualMenuAction::OpenGunFeel, kMenuPageGunFeel},
 	{UiId::FreeCamEntry, L"[4] 自由镜头，即Free Camera 【进入设置】", UiId::FreeCamHint, L"    镜头与身体脱钩：WASD 飞行，Space 上升，Ctrl/Shift 下降，鼠标转向。实验性纯客户端视角，默认关。键盘/鼠标里绑定 skeeto_freecam。", UiId{}, L"", CombatVisualMenuAction::OpenFreeCam, kMenuPageFreeCam},
-	{UiId::SceneSteady, L"[5] 关闭屏幕抖动 %s", UiId::SceneSteadyHint, L"    抑制开火、受击、爆炸和地图震动，关闭走路时的视角起伏。只影响画面，弹道和散布不变。", UiId{}, L"", CombatVisualMenuAction::ToggleSteady, -1},
+	{UiId::SceneSteady, L"[5] 彻底关闭屏幕抖动 %s", UiId::SceneSteadyHint, L"    抑制开火、受击、爆炸和地图震动，关闭走路时的视角起伏。只影响画面，弹道和散布不变。", UiId{}, L"", CombatVisualMenuAction::ToggleSteady, -1},
 };
 
 inline constexpr int CombatVisualMenuItemCount() {

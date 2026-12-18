@@ -1,6 +1,7 @@
 // CF 生化/挑战击杀反馈 · 运行时实现（移植自旧 2.2.23-1 skeeto_cf_feedback_hud.h）。
 // 状态与绘制都在 Paint 线程；伤害事件生产者只追加一个有界小任务。
 #include "clientux/combat/skeeto_cf_feedback_runtime.h"
+#include "shared/skeeto_animation_clock.h"
 #include "settings/skeeto_settings_save_schedule.h"
 
 #include "bus/skeeto_proxy_bridge.h"
@@ -167,7 +168,7 @@ static void CfHudDraw(skcfhud::State& st, DWORD now, int sw, int sh, bool previe
 				skcfhud::smooth(t / .12f) * skcfhud::smooth((1.4f - t) / .5f));
 		}
 	} else if (st.mode == 2) {
-		float sec = now * .001f,
+		float sec = (now % 10000u) * .001f,
 			glow = st.charge >= 40 && st.shown >= 39.875f && !st.boosting
 				? std::fmod(sec * 18, 30.f) : -1;
 		if (st.boosting) {
@@ -260,7 +261,7 @@ static int CfCommonKillDelta(bool baseline) {
 void CfFeedbackPaint() {
 	static bool wasActive = false;
 	if (!g_cfFeedbackMode && !g_cfDefense && !g_cfHudDemoUntil && !wasActive) return;
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	const bool running = g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
 	const bool inGame = running && g_paintInGame.load(std::memory_order_relaxed)
 		&& !g_paintLoading.load(std::memory_order_relaxed) && !g_hudPostMissionQuiet && !g_optPauseSampling;
@@ -393,7 +394,7 @@ void CfFeedbackSetMode(int mode) {
 }
 
 void CfFeedbackPreview() {
-	DWORD now = GetTickCount();
+	DWORD now = SkeetoAnimationMs();
 	g_cfHudDemo.reset(g_cfFeedbackMode ? g_cfFeedbackMode : 2, g_cfFeedbackScope);
 	g_cfHudDemo.charge = 40; g_cfHudDemo.shown = 40;
 	bool special = g_cfFeedbackScope == 2;

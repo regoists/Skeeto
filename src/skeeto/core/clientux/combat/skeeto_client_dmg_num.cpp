@@ -1,4 +1,5 @@
 #include "clientux/combat/skeeto_client_dmg_num.h"
+#include "shared/skeeto_animation_clock.h"
 
 #include "clientux/combat/skeeto_client_dmg_num_externs.h"
 #include "settings/skeeto_client_visual_settings.h"
@@ -94,7 +95,7 @@ void ClientUxDmgConfirmDeath(int ent) {
 	death.received = true;
 	if (death.applied)
 		return;
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	int latest = -1;
 	DWORD age = kDmgLifeMs;
 	for (int i = 0; i < g_dmgN; ++i) {
@@ -164,7 +165,7 @@ static void ClientUxDmgPush(int ent, int dmg, const float* pos, float lift, bool
 	bool terminalSiDamage, unsigned siGeneration) {
 	if ((friendlyFire ? !g_optWorldFriendlyFireDmgNum : !g_optClientDmgNum) || dmg < 1 || dmg > 9999 || !pos)
 		return;
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	for (int i = 0; i < g_dmgN; ++i) {
 		if (g_dmg[i].ent == ent && g_dmg[i].friendlyFire == friendlyFire
 			&& (friendlyFire || g_dmg[i].siGeneration == siGeneration) && now - g_dmg[i].born < kDmgMergeMs) {
@@ -398,7 +399,7 @@ void ClientUxPaintDmgNums() {
 	if (sw < 80 || sh < 80)
 		return;
 
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	int w = 0;
 	for (int i = 0; i < g_dmgN; ++i) {
 		if ((g_dmg[i].friendlyFire ? !g_optWorldFriendlyFireDmgNum : !g_optClientDmgNum)
@@ -546,7 +547,7 @@ void ClientUxPaintDmgNums() {
 
 		const bool diagonal = !friendlyFire && g_dmgNumMotion == DmgNumMotion::Drift;
 		const bool left = cosf(ang) < 0.f;
-		if (g_optClientInfectedHp && g_hpTrackEnt == g_dmg[i].ent && g_hpTrackUntil && now <= g_hpTrackUntil) {
+		if (g_optClientInfectedHp && g_hpTrackEnt == g_dmg[i].ent && g_hpTrackUntil && GetTickCount() <= g_hpTrackUntil) {
 			const int barW = 78;
 			const int barH = 7;
 			const int barX0 = (int)(hsx - barW * 0.5f);

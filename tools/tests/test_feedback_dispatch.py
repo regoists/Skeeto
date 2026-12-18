@@ -31,6 +31,7 @@ PROVIDERS = r'''
 #include <cmath>
 static DWORD tickNow = 1000;
 #define GetTickCount() tickNow
+#define SkeetoAnimationMs() tickNow
 static bool enabled = true, lmb = false;
 static bool g_optPauseSampling = false;
 static short FakeKey(int) { return lmb ? (short)0x8000 : 0; }

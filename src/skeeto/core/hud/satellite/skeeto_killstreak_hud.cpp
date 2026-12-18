@@ -1,4 +1,5 @@
 #include "hud/satellite/skeeto_killstreak_hud.h"
+#include "shared/skeeto_animation_clock.h"
 #include "hud/satellite/skeeto_killstreak_skin.h"
 #include "hud/satellite/skeeto_killstreak_hud_externs.h"
 #include "settings/skeeto_settings_registry.h"
@@ -127,8 +128,8 @@ void KillStreakHudPaint() {
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
 
-	const DWORD now = GetTickCount();
-	if (!preview && g_killStreakSoundPlayAt && now >= g_killStreakSoundPlayAt) {
+	const DWORD now = SkeetoAnimationMs();
+	if (!preview && g_killStreakSoundPlayAt && GetTickCount() >= g_killStreakSoundPlayAt) {
 		g_killStreakSoundPlayAt = 0;
 		if (g_optKillStreakSound && g_killStreakPendingSound[0])
 			PlayHitSound(g_killStreakPendingSound);
@@ -253,8 +254,8 @@ void KillStreakHudOnSpecialDeath(const char* victimName) {
 		g_killStreakCount = 1;
 	g_killStreakLastKillAt = now;
 	if (g_killStreakCount >= 3) {
-		g_killStreakShowBorn = now;
-		g_killStreakShowUntil = now + 2000u;
+		g_killStreakShowBorn = SkeetoAnimationMs();
+		g_killStreakShowUntil = g_killStreakShowBorn + 2000u;
 		if (g_optKillStreakSound && g_killStreakSound[0]) {
 			strncpy(g_killStreakPendingSound, g_killStreakSound, sizeof(g_killStreakPendingSound) - 1);
 			g_killStreakPendingSound[sizeof(g_killStreakPendingSound) - 1] = 0;

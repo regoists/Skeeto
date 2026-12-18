@@ -1,4 +1,5 @@
 #include "hud/ammo/skeeto_weapon_capacity.h"
+#include "shared/skeeto_animation_clock.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "hud/signal/skeeto_signal_hud.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
@@ -1984,7 +1985,7 @@ void TeamHudPaintRevive(int barX, int hpY, int barW, float revive) {
 	if (revive < 0.f) return;
 	float frac = revive;
 	if (frac > 1.f) {
-		const DWORD t = GetTickCount() % 1100;
+		const DWORD t = SkeetoAnimationMs() % 1100;
 		frac = t / 1100.f;
 	}
 	if (frac < 0.f) frac = 0.f;
@@ -2104,7 +2105,7 @@ void TeamHudPaintCard(const TeamHudSlot& s, int layoutSlot, int x, int y, int w,
 
 	int stripeA = empty ? 90 : 220;
 	if (s.cap && !empty) {
-		const DWORD t = GetTickCount() % 900;
+		const DWORD t = SkeetoAnimationMs() % 900;
 		const DWORD ph = (t > 450) ? (900 - t) : t;
 		stripeA = 150 + (int)(ph * 105 / 450);
 	}

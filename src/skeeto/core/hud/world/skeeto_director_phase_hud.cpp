@@ -1,4 +1,5 @@
 #include "clientux/listen/skeeto_listen_director.h"
+#include "shared/skeeto_animation_clock.h"
 #include "hud/world/skeeto_director_phase_hud.h"
 #include "hud/world/skeeto_director_phase_hud_externs.h"
 #include "settings/skeeto_settings_registry.h"
@@ -33,7 +34,7 @@ void DirectorPhaseHudReset() {
 }
 
 bool DirectorPhaseHudFlashActive() {
-	return g_dirPhaseFlashUntil && GetTickCount() < g_dirPhaseFlashUntil;
+	return g_dirPhaseFlashUntil && SkeetoAnimationMs() < g_dirPhaseFlashUntil;
 }
 
 void ClampDirectorPhaseHud() {
@@ -49,7 +50,7 @@ void DirectorPhaseHudNudgeScreen(int dx, int dy) {
 
 void DirectorPhaseHudSample() {
 	if (!g_optDirectorPhaseHud || !g_engine || !EngInGame() || EngDrawingLoading()) return;
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	// Director tempo is a coarse state machine. Sampling it at 20 Hz keeps the
 	// transition HUD immediate while avoiding repeated pointer-chain reads at
 	// the monitor refresh rate.
@@ -75,7 +76,7 @@ void DirectorPhaseHudPaint() {
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
 	DirectorPhaseHudSample();
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	const bool always = g_dirPhaseHudMode == 2;
 	const bool flashing = g_dirPhaseFlashUntil && now < g_dirPhaseFlashUntil;
 	const bool peerSnap = HudLayoutPeer(g_optDirectorPhaseHud, kMenuPageDirectorPhaseHud)

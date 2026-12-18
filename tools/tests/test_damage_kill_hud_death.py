@@ -23,6 +23,7 @@ static bool g_optPauseSampling=false;
 static int local=3;
 static DWORD now=1000;
 #define GetTickCount() (::now)
+#define SkeetoAnimationMs() (::now)
 static int EngLocal(){return local;}
 struct Event { int infected, victim, attacker; bool headshot; };
 static int EvInt(void* ev,const char* key,int fallback){

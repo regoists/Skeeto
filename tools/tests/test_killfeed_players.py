@@ -9,6 +9,7 @@ from test_support.harness import ROOT, block, compile_run
 PRELUDE = r"""
 #include <Windows.h>
 #include <cassert>
+#include "shared/skeeto_animation_clock.h"
 #include <cstring>
 #include <cstdio>
 #include <initializer_list>
@@ -135,7 +136,7 @@ int main() {
             Event hit{row.atkUid, row.vicUid, true, special == kKfVicCharger};
             g_killFeedN = 0;
             KillFeedOnGoldEvent(&hit, event); // event before player_death
-            row.born = GetTickCount();
+            row.born = SkeetoAnimationMs();
             KillFeedRow pending = row;
             KillFeedApplyGoldPending(pending);
             checkGold(pending);
@@ -158,7 +159,7 @@ int main() {
     KillFeedRow low{};
     low.atkUid = 8; low.atkTeam = 2;
     low.vicUid = 30; low.vicTeam = 3; low.vicKind = kKfVicJockey;
-    low.hs = true; low.wep = kKfMelee; low.born = GetTickCount();
+    low.hs = true; low.wep = kKfMelee; low.born = SkeetoAnimationMs();
     g_killFeed[0] = low;
     g_killFeedN = 1;
     Event hit{8, 30, true, false};

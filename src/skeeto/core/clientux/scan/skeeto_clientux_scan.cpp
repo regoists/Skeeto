@@ -1,4 +1,5 @@
 #include "clientux/scan/skeeto_clientux_scan.h"
+#include "shared/skeeto_animation_clock.h"
 #include "clientux/scan/skeeto_outline_slots.h"
 #include "clientux/scan/skeeto_clientux_scan_externs.h"
 
@@ -99,6 +100,7 @@ static constexpr int kSupplyScanGlowRange = 8192;
 struct SupplyScanSlot { CampaignOutlineSlot glow; DWORD offAt = 0; float dist2 = 0.f; uint8_t group = 0; };
 static SupplyScanSlot g_supplyScanSlots[kSupplyScanSlotMax];
 static int g_supplyScanOwned = 0;
+static DWORD g_supplyScanGridStart = 0;
 static DWORD g_supplyScanPulseAt = 0, g_supplyScanReadyAt = 0, g_supplyScanNextAt = 0;
 static int g_supplyScanCursor = 33;
 static bool g_supplyScanCovering = false;
@@ -120,6 +122,7 @@ static unsigned g_campaignSeenEpoch = 0;
 static int g_campaignDiscoverCursor = 33;
 
 static constexpr int kInteractScanKind = 7;
+static DWORD g_interactScanGridStart = 0;
 static DWORD g_interactScanPulseAt = 0, g_interactScanReadyAt = 0, g_interactScanNextAt = 0;
 static int g_interactScanCursor = 33;
 static bool g_interactScanCovering = false;
@@ -328,6 +331,7 @@ void InteractScanPump() {
 			if (g_interactScanSlots.Size() || g_interactScanPulseAt)
 				InteractScanClear(true);
 			g_interactScanPulseAt = now;
+			g_interactScanGridStart = SkeetoAnimationMs();
 			g_interactScanReadyAt = now + 750;
 			g_interactScanCursor = 33;
 			g_interactScanCovering = false;
@@ -337,7 +341,7 @@ void InteractScanPump() {
 		}
 	}
 	if (g_optSupplyScanFx && g_interactScanPulseAt)
-		SupplyScanDrawGrid(local, now, g_interactScanPulseAt, g_interactScanRadius);
+		SupplyScanDrawGrid(local, SkeetoAnimationMs(), g_interactScanGridStart, g_interactScanRadius);
 	if (!g_interactScanPulseAt && !g_interactScanSlots.Size()) return;
 	if (g_interactScanNextAt && (LONG)(now - g_interactScanNextAt) < 0) return;
 	g_interactScanNextAt = now + 50;
@@ -888,6 +892,7 @@ void SupplyScanPump() {
 			if (g_supplyScanOwned || g_supplyScanPulseAt)
 				SupplyScanClear(true);
 			g_supplyScanPulseAt = now;
+			g_supplyScanGridStart = SkeetoAnimationMs();
 			g_supplyScanReadyAt = now + 750;
 			g_supplyScanCursor = 33;
 			g_supplyScanCovering = false;
@@ -900,7 +905,7 @@ void SupplyScanPump() {
 		}
 	}
 	if (g_optSupplyScanFx && g_supplyScanPulseAt)
-		SupplyScanDrawGrid(local, now, g_supplyScanPulseAt, g_supplyScanRadius);
+		SupplyScanDrawGrid(local, SkeetoAnimationMs(), g_supplyScanGridStart, g_supplyScanRadius);
 	if (!g_supplyScanPulseAt && !g_supplyScanOwned) { SupplyScanHudPublish(); return; }
 	if (g_supplyScanNextAt && (LONG)(now - g_supplyScanNextAt) < 0) { SupplyScanHudPublish(); return; }
 	g_supplyScanNextAt = now + 50;

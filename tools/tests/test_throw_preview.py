@@ -73,6 +73,7 @@ static int g_handleLookupState = 1;
 static int g_offActiveWeapon = offsetof(Pawn,weapon), g_offOrigin = offsetof(Pawn,origin);
 static int g_offViewOffset = offsetof(Pawn,view), g_offAbsVelocity = offsetof(Pawn,velocity);
 static unsigned GetTickCount() { return tick; }
+static unsigned SkeetoAnimationMs() { return tick; }
 static short GetAsyncKeyState(int) { ++calls.polls; return pressed ? (short)0x8000 : 0; }
 static bool IdleSwapHudQuietActive() { return quiet; }
 static bool SkeetoFeaturesOn() { return feature; }

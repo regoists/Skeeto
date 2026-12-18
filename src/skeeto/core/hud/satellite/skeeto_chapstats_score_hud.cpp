@@ -1,4 +1,5 @@
 #include "hud/satellite/skeeto_chapstats_score_hud.h"
+#include "shared/skeeto_animation_clock.h"
 
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "chapstats/skeeto_chapstats_event_state.h"
@@ -175,7 +176,7 @@ void ChapStatsScoreHudPaint() {
 	const int maxY = (sh - U(8) - stackH > minY) ? sh - U(8) - stackH : minY;
 	x = std::clamp(x, minX, maxX);
 	y = std::clamp(y, minY, maxY);
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	ChapStatsExpireScoreToasts(now);
 	int total = 0;
 	const ChapStatsSet& liveRecords = ChapStatsLiveRecords();

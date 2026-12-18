@@ -14,6 +14,7 @@ def run():
     header = (ROOT / "src/skeeto/core/settings/skeeto_client_visual_settings.h").read_text(encoding="utf-8")
     constants = header[header.index("constexpr int kDmgNumSizeN"):header.index("int ClientDmgNumFontPx()")]
     settings = header[header.index("enum class DmgNumMotion"):header.index("extern DmgNumMotion")] + constants + bus[bus.index("const int kDmgNumSizeVals"):bus.index("static bool g_clientVisualDirectorHudLoaded")]
+    settings = settings.replace("SceneViewSettings g_sceneView;", "")
     source = r'''
 #include <Windows.h>
 #include <atomic>
@@ -27,6 +28,7 @@ def run():
 #include "clientux/combat/skeeto_damage_events.h"
 static DWORD clockNow=1000;
 #define GetTickCount() clockNow
+#define SkeetoAnimationMs() clockNow
 static std::atomic_bool g_run{true};
 static void* g_engine=(void*)1;
 static void* g_surf=(void*)1;

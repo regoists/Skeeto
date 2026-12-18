@@ -1,4 +1,5 @@
 #include "clientux/combat/skeeto_throw_notice.h"
+#include "shared/skeeto_animation_clock.h"
 
 #include "clientux/combat/skeeto_throw_notice_externs.h"
 #include "clientux/combat/skeeto_throw_voice.h"
@@ -343,7 +344,7 @@ void ThrowNoticeHudPump() {
 			continue;
 		g_throwNoticeUserId = info.userid;
 		g_throwNoticeKind = kind;
-		g_throwNoticeUntil = now + 5000u;
+		g_throwNoticeUntil = SkeetoAnimationMs() + 5000u;
 		int chars = MultiByteToWideChar(CP_UTF8, 0, info.name, -1, g_throwNoticeName, _countof(g_throwNoticeName));
 		if (!chars) {
 			MultiByteToWideChar(CP_UTF8, 0, info.name, 23, g_throwNoticeName, 23);
@@ -357,7 +358,7 @@ void ThrowNoticeHudPaint() {
 	const bool peer = HudLayoutPeer(g_optThrowNoticeHud, kMenuPageThrowNoticeHud);
 	if (!g_optThrowNoticeHud && !own)
 		return;
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	const bool live = g_optThrowNoticeHud && now < g_throwNoticeUntil;
 	if (!own && !live) {
 		ThrowNoticeHudClear();

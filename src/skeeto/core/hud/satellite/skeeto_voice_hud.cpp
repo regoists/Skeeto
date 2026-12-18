@@ -1,4 +1,5 @@
 #include "hud/satellite/skeeto_voice_hud.h"
+#include "shared/skeeto_animation_clock.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "hud/satellite/skeeto_voice_hud_externs.h"
 #include "settings/skeeto_settings_registry.h"
@@ -107,7 +108,7 @@ void VoiceHudPaint() {
 	}
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh) || sw < 160 || sh < 120) return;
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	void* mgr = preview ? nullptr : VoiceHudMgr();
 	uint32_t bits = 0;
 	bool localTalk = false;

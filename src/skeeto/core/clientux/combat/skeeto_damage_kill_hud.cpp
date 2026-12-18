@@ -1,4 +1,5 @@
 #include "clientux/combat/skeeto_damage_kill_hud.h"
+#include "shared/skeeto_animation_clock.h"
 #include "clientux/combat/skeeto_client_dmg_num.h"
 #include "settings/skeeto_settings_save_schedule.h"
 
@@ -191,7 +192,7 @@ void Push(const Popup& pop) {
         int oldest = 0;
         if (g_paint.cumulative) {
             // A renewed group can be the first slot but the newest number.
-            const DWORD tick = GetTickCount();
+            const DWORD tick = SkeetoAnimationMs();
             for (int i = 1; i < kMaxPops; ++i)
                 if (tick - g_paint.pops[i].at > tick - g_paint.pops[oldest].at) oldest = i;
         }
@@ -673,7 +674,7 @@ void DamageKillHudResetDefaults() {
 
 void DamageKillHudOnSpecialHeadImpact(int entity) {
     SyncReset();
-    const DWORD now = GetTickCount();
+    const DWORD now = SkeetoAnimationMs();
     g_paint.headImpactAt = now;
     g_paint.headImpactEntity = entity;
     for (int i = g_paint.count - 1; i >= 0; --i) {
@@ -689,7 +690,7 @@ void DamageKillHudOnSpecialHeadImpact(int entity) {
 void DamageKillHudOnCommonImpact(int entity, const float* point, bool headshot) {
     if (g_damageKillHud.specialOnly || !DamageKillHudNeedsCommonImpact() || !HasPoint(point)) return;
     SyncReset();
-    const DWORD now = GetTickCount();
+    const DWORD now = SkeetoAnimationMs();
     void* target = nullptr;
     for (const Kill& kill : g_paint.recentKills) {
         if (kill.entity != entity || kill.tier != DamageKillTier::Common || now - kill.at >= kCommonImpactHoldMs) continue;
@@ -703,7 +704,7 @@ void DamageKillHudOnCommonImpact(int entity, const float* point, bool headshot) 
 bool DamageKillHudOnCommonDamage(int entity, const float* point, int damage, bool headshot) {
     if (g_damageKillHud.specialOnly || !DamageKillHudNeedsCommonImpact()) return false;
     SyncReset();
-    const DWORD now = GetTickCount();
+    const DWORD now = SkeetoAnimationMs();
     for (int i = g_paint.count - 1; i >= 0; --i) {
         Popup& p = g_paint.pops[i];
         if (p.entity != entity || p.kind != PopKind::CommonDamage || !p.lethal
@@ -726,7 +727,7 @@ bool DamageKillHudOnCommonDamage(int entity, const float* point, int damage, boo
 void DamageKillHudOnSpecialDamage(int entity, void* target, const float* point, int damage, int remainingHp, bool witch, int serverHitgroup) {
     if (!DamageKillHudNeedsSpecialDamage() || !HasPoint(point)) return;
     SyncReset();
-    const DWORD now = GetTickCount();
+    const DWORD now = SkeetoAnimationMs();
     if (g_damageKillHud.ShowsDamage()) {
         const bool headshot = serverHitgroup >= 0 ? serverHitgroup == 1
             : entity > 0 && g_paint.headImpactEntity == entity && now - g_paint.headImpactAt <= 80u;
@@ -750,7 +751,7 @@ void DamageKillHudOnSpecialDamage(int entity, void* target, const float* point, 
 void DamageKillHudOnKill(DamageKillTier tier, int entity, const float* point, bool headshot, bool witch) {
     if (!DamageKillHudWanted() || g_optPauseSampling) return;
     if (tier == DamageKillTier::Common && entity <= 0) return;
-    Kill k{{}, GetTickCount(), entity, tier, headshot, witch};
+    Kill k{{}, SkeetoAnimationMs(), entity, tier, headshot, witch};
     if (HasPoint(point)) memcpy(k.point, point, sizeof(k.point));
     AcquireSRWLockExclusive(&g_inboxLock);
     bool duplicate = false;
@@ -785,7 +786,7 @@ void DamageKillHudPaint(bool worldVisible, bool screenVisible) {
         || HudLayoutPeer(counterEnabled, kMenuPageDamageKillHud));
     const bool liveSession = DamageKillHudWanted() && !g_optPauseSampling && FeedbackLocalSurvivorActive();
     if (!liveSession && !preview) return;
-    const DWORD now = GetTickCount();
+    const DWORD now = SkeetoAnimationMs();
     if (liveSession) {
         Kill deaths[kMaxPops];
         const unsigned count = DrainKills(deaths);

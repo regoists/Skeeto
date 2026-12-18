@@ -1,4 +1,5 @@
 #include "settings/skeeto_hud_gate_settings.h"
+#include "shared/skeeto_animation_clock.h"
 #include "hud/shared/skeeto_interaction_skin.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
@@ -28,7 +29,7 @@ static WorldInfectedNoticeState g_worldRockSkeet{};
 static bool g_worldRockSkeetAnchored = false;
 
 void WorldNoticeSetRockSkeet(const float* world) {
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	g_worldRockSkeet.until = now + 2000u;
 	g_worldRockSkeetAnchored = world != nullptr;
 	if (world) memcpy(g_worldRockSkeet.world, world, sizeof(g_worldRockSkeet.world));
@@ -449,7 +450,7 @@ void WorldNoticeTriggerRescue(int helper) {
 	if (g_optMateSave)
 		MateAlertOnRescue(helper);
 	if (!g_optWorldRescue) return;
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	g_worldRescueNotice.ent = helper;
 	g_worldRescueNotice.born = now;
 	g_worldRescueNotice.until = now + 2000u;
@@ -647,7 +648,7 @@ void WorldNoticeOnBile(void* ev, bool active) {
 	}
 	if (freeSlot < 0) freeSlot = 0;
 	g_worldBileNotices[freeSlot].ent = ent;
-	g_worldBileNotices[freeSlot].born = GetTickCount();
+	g_worldBileNotices[freeSlot].born = SkeetoAnimationMs();
 	g_worldBileAnyActive = true;
 }
 
@@ -669,7 +670,7 @@ bool WorldNoticeSnapshotInfected(WorldInfectedNoticeState* out, int ent, float e
 	out->world[0] = x;
 	out->world[1] = y;
 	out->world[2] = z + LocalPlayHeadLift(zc) + 12.f;
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	out->born = now;
 	out->until = now + 2000u;
 	return true;
@@ -1317,10 +1318,10 @@ void WorldNoticePaint() {
 		&& !g_optWorldBlackWhite
 		&& !g_optWorldTankSlayer && !g_optWorldWitchStartle && !g_optWorldRockSkeet) || !SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || EngDrawingLoading() || g_hudPostMissionQuiet) return;
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	// Trophy options keep BossDmg baseline/settle alive even when the board HUD is off.
 	if (g_optWorldTankKill || g_optWorldWitchKill)
-		BossDmgBoardPump(now);
+		BossDmgBoardPump(GetTickCount());
 	WorldNoticeControlTick();
 	if (g_worldFfNotice.until && now >= g_worldFfNotice.until) g_worldFfNotice = {};
 	if (g_worldWitchNotice.until && now >= g_worldWitchNotice.until) g_worldWitchNotice = {};
@@ -1533,7 +1534,7 @@ void WorldNoticePaint() {
 
 void WorldNoticeSetFriendlyFire(int attackerEnt) {
 	if (!g_optWorldFriendlyFire || !WorldNoticeSurvivorEnt(attackerEnt)) return;
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	g_worldFfNotice.ent = attackerEnt;
 	g_worldFfNotice.born = now;
 	g_worldFfNotice.until = now + 2200u;
@@ -1552,7 +1553,7 @@ void WorldNoticeBossDmgApplyTrophy(bool tank, int topEnt) {
 	if (tank) g_worldTankTrophyFallback = 0;
 	else g_worldWitchTrophyFallback = 0;
 	if (!chosen) return;
-	const DWORD now = GetTickCount();
+	const DWORD now = SkeetoAnimationMs();
 	notice.ent = chosen;
 	notice.born = now;
 	notice.until = now + 5000u;
