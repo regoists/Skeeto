@@ -14,9 +14,9 @@ bool TeamWorldNamesReady();
 
 static StockHudOptions g_stockHud{};
 // Paint-only override. Never serialize a temporary HUD replacement.
-static bool g_signalPanels = false;
+static bool g_signalPanels = false, g_signalWeapon = false;
 static bool HideTeam() { return g_stockHud.team || g_signalPanels; }
-static bool HideWeapon() { return g_stockHud.weapon || g_signalPanels; }
+static bool HideWeapon() { return g_stockHud.weapon || g_signalWeapon; }
 static bool g_hudHideLoadHadParts = false;
 
 static constexpr int kHideHudStrip =
@@ -580,7 +580,9 @@ static void HudVguiHandleFault() {
 
 void HudHideTick() {
 	const bool replacing = SignalHudReplacingStock();
-	if (g_signalPanels != replacing) {
+	const bool weapon = SignalHudReplacingWeapon();
+	if (g_signalPanels != replacing || g_signalWeapon != weapon) {
+		g_signalWeapon = weapon;
 		g_signalPanels = replacing;
 		g_hvSearchAt = 0;
 		g_hvSearchTries = 0;

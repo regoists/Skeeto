@@ -33,7 +33,7 @@ int KillFeedBindVictimPortrait(int kind) {
     return missing || kind==kKfVicWitch ? -1 : 97;
 }
 int ElimCountAt(int i) { assert(i<5); ++elimLines; return 125; }
-std::atomic<int> g_dbgLocalTeam{2};
+std::atomic<int> g_dbgLocalTeam{2}, g_dbgLifeState{0};
 TeamHudSlot g_teamHudLocal{}, g_teamHudSlots[kTeamHudMax]{};
 char g_elimLastMap[64]="streets";
 bool HudCustomHidden() { return hidden; }
@@ -339,6 +339,28 @@ int main() {
     assert(SignalHudBegin() && !ui.atlas->print && atlasCreates==2);
     SignalHudPaint();
     assert(SignalHudReplacingStock() && !SignalHudNeedsKillFeed());
+    ++epoch; // Recover from the failed print upload above.
+    for (bool print : {false,true}) {
+        g_optDeadPrint=print;
+        g_optSignalHud=!print;
+        g_deadPrintMask=g_signalMask=kSignalAll;
+        observer=true;
+        g_dbgLifeState=2;
+        m.present=m.nadeValid=false;
+        m.sampledPawn=nullptr;
+        magazineReads=elimLines=0;
+        assert(SignalHudBegin() && !ui.self);
+        SignalHudPaint();
+        assert(SignalHudReplacingStock() && !SignalHudReplacingWeapon());
+        assert(!magazineReads && elimLines==5 && SignalHudNeedsKillFeed());
+        g_dbgLifeState=0;
+        observer=false;
+        m.present=m.nadeValid=true;
+        m.sampledPawn=EntGet(1);
+        assert(SignalHudBegin() && ui.self==&m);
+        SignalHudPaint();
+        assert(SignalHudReplacingWeapon());
+    }
     Gdiplus::GdiplusShutdown(token);
     puts("PASS SIGNAL and DEAD PRINT layout, AA, gear, survivor ownership, independent feed, portrait fallback, victim colors and UI reload");
 }

@@ -6,8 +6,9 @@ extern int g_selfInteractionStyle;
 
 namespace interaction_hud {
 inline constexpr int kDefaultStyle = 2;
-constexpr int NormalizeStyle(int style) { return style >= 0 && style <= 2 ? style : kDefaultStyle; }
-constexpr int NextStyle(int style) { return (NormalizeStyle(style) + 1) % 3; }
+inline constexpr int kPrintStyle = 3;
+constexpr int NormalizeStyle(int style) { return style >= 0 && style <= kPrintStyle ? style : kDefaultStyle; }
+constexpr int NextStyle(int style) { return (NormalizeStyle(style) + 1) % (kPrintStyle + 1); }
 
 inline void DrawPrint(int x, int y, int w, int h, float frac) {
     SurfColor(16,15,12,108);
@@ -41,7 +42,7 @@ struct Skin {
 };
 
 inline Skin Resolve(int style) {
-    if (style == 0) return {};
+    if (style == 0 || style == kPrintStyle) return {};
     const auto& plate = kPlates[NormalizeStyle(style) - 1];
     const int id = SurfHudMat(plate.material);
     int w = 0, h = 0;

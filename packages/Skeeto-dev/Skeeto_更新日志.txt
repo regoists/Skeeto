@@ -9,7 +9,7 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 新增：
 - SkeetoScript 新增「Aim Down Sight (ADS)」：把枪平滑移到可调的瞄准位置，叠加在持枪视角调整之上，原版模型可用。绑定 +skeeto_ads 使用，默认关闭。
 - SkeetoScript 新增「检视物品」：播放原版检视或伸手动作。绑定 skeeto_inspect 使用，默认关闭。
-- 「HUD套件」新增 DEAD PRINT（末日铅印），队友横排在屏幕上沿，血量和弹药分列骷髅蛾两侧，右下角用扇形手牌显示装备。与 SIGNAL 互斥，分别保存八项组件开关。已开启的 TAB、章节统计、互动进度和特感连杀也会跟随铅印样式。
+- 「HUD套件」新增 DEAD PRINT（末日铅印），队友横排在屏幕上沿，血量和弹药分列骷髅蛾两侧，右下角用扇形手牌显示装备。与 SIGNAL 互斥，分别保存八项组件开关。自身和世界互动进度条可单独选择「末日铅印」样式。两个套件在生还者死亡后保留队伍、关卡与统计信息。
 - 「战斗增强与视听优化」第二页新增「关闭屏幕抖动」，抑制开火、受击、爆炸和地图震动，关闭走路时的视角起伏。仅影响画面，默认关闭。
 修改：
 - 缓存搬运 HUD 改为默认关闭，已保存的设置不受影响。
@@ -18,7 +18,7 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 Added:
 - SkeetoScript adds Aim Down Sight (ADS), which eases the gun to an adjustable aiming position on top of Viewmodel Adjust and works on stock models. Bind +skeeto_ads. Default off.
 - SkeetoScript adds Inspect Item, which plays the stock inspect or reach animation. Bind skeeto_inspect. Default off.
-- Added DEAD PRINT to HUD suites with the squad across the top, health and ammo flanking a death’s-head moth and a fan of equipment cards. Switch between SIGNAL and DEAD PRINT with eight independent component settings per suite. Enabled TAB, chapter stats, interaction bars and special infected streaks also use the print style.
+- Added DEAD PRINT to HUD suites with the squad across the top, health and ammo flanking a death’s-head moth and a fan of equipment cards. Switch between SIGNAL and DEAD PRINT with eight independent component settings per suite. Personal and world interaction bars can each select DEAD PRINT independently. Both suites keep squad, chapter and stats visible after survivor death.
 - Disable screen shake on page 2 of Combat, audio and visuals reduces firing, damage, explosion and map shake and disables walking bob. Only the camera changes. Off by default.
 Changed:
 - The cache offload HUD now defaults to off. Saved settings are unchanged.

@@ -34,8 +34,9 @@ bool SurfDrawTexturedUv(int x0, int, int x1, int, int id, float, float t0, float
 int main() {
     using namespace interaction_hud;
     assert(kDefaultStyle == 2);
-    assert(NormalizeStyle(-1) == 2 && NormalizeStyle(3) == 2);
-    assert(NextStyle(1) == 2 && NextStyle(2) == 0 && NextStyle(0) == 1);
+    assert(NormalizeStyle(-1) == 2 && NormalizeStyle(3) == 3);
+    assert(NextStyle(1) == 2 && NextStyle(2) == 3 && NextStyle(3) == 0 && NextStyle(0) == 1);
+    assert(!Resolve(3) && lookups == 0);
     assert(!Resolve(0) && lookups == 0);
     available = false;
     assert(!Resolve(1) && draws == 0);
@@ -77,6 +78,7 @@ int main() {{
     assert({owner}HudKeyOwned("{key}"));
     assert({var} == 2 && Parse{owner}("{key}=0") && {var} == 0);
     assert(Parse{owner}("{key}=1") && {var} == 1);
+    assert(Parse{owner}("{key}=3") && {var} == 3);
     assert(Parse{owner}("{key}=99") && {var} == 2);
 """, 1)
 

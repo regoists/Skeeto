@@ -4469,6 +4469,7 @@ SKEETO_UI(WorldNoticeStylePerfect, L"Perfect Crown Icon Style")
 SKEETO_UI(WorldNoticeStyleTexture, L"Textures")
 SKEETO_UI(WorldNoticeStyleClassic, L"Original Drawing")
 SKEETO_UI(InteractionTexture1, L"Texture Style 1")
+SKEETO_UI(InteractionPrint, L"DEAD PRINT")
 SKEETO_UI(InteractionTexture2, L"Texture Style 2")
 SKEETO_UI(InteractionBarStyle, L"Progress Bar Style")
 

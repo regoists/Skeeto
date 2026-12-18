@@ -309,6 +309,7 @@ void printSquad(const TeamHudSlot* const* rows, int n) {
 		if (director) printIntensity(s,l+103,y+55);
 	}
 
+	if (!ui.self) return;
 	const auto& me=*ui.self;
 	const auto c=condition(me);
 	const int cy=ui.h-91;
@@ -387,6 +388,7 @@ void squad() {
 			}
 		}
 	}
+	if (!ui.self) return;
 	const auto& me = *ui.self;
 	const auto c = condition(me);
 	soft(Shade,0,base-15,652,147,Ink,227,false,true);
@@ -719,7 +721,7 @@ void directorStrip(int y) {
 			const auto phaseMark=Mark(BuildUp+phase);
 			stamp(phaseMark,cx-sizes[phaseMark].w/2,line-7,phases[phase]);
 		} else digits(cx-14,line,16,"--",Muted);
-		printIntensity(*ui.self,cx+77,line);
+		if (ui.self) printIntensity(*ui.self,cx+77,line);
 		return;
 	}
 	stamp(DirectorText,34,y-16,Muted);
@@ -729,7 +731,7 @@ void directorStrip(int y) {
 	// Keep portraits in the same order as the squad. Use a second row
 	// on expanded servers, with enough room for the local survivor + 8.
 	const TeamHudSlot* players[kTeamHudCardMax+1] = {ui.self};
-	int count = 1;
+	int count = ui.self ? 1 : 0;
 	for (const auto& s : g_teamHudSlots)
 		if (s.present && &s != ui.self && count <= kTeamHudCardMax) players[count++] = &s;
 	const int columns = count>8 ? 5 : 4;
@@ -745,7 +747,7 @@ void directorStrip(int y) {
 		if (id >= 0) {
 			tint(RGB(255,255,255),s.dead ? 92 : 255);
 			SurfDrawTextured(ui.px(x),ui.px(cy-face/2),ui.px(x+face),ui.px(cy+face/2),id);
-		} else if (!i) stamp(Cross,x-5,cy-20,Mint);
+		} else if (!i && ui.self) stamp(Cross,x-5,cy-20,Mint);
 		else {
 			stamp(Badge,x-3,cy-10,c);
 			number(x+8,cy,13,i,Ink);
@@ -865,7 +867,8 @@ bool SignalHudWanted() {
 	return HudSuiteEnabled() && !HudCustomHidden() && !g_hudPostMissionQuiet
 		&& !HudLayoutSubPage()
 		&& (g_dbgLocalTeam.load(std::memory_order_relaxed) == 1
-			|| (g_dbgLocalTeam.load(std::memory_order_relaxed) == 2 && !TeamHudLocalIsSpectating()));
+			|| (g_dbgLocalTeam.load(std::memory_order_relaxed) == 2
+				&& (g_dbgLifeState.load(std::memory_order_relaxed) > 0 || !TeamHudLocalIsSpectating())));
 }
 
 bool SignalHudNeedsKillFeed() {
@@ -874,6 +877,10 @@ bool SignalHudNeedsKillFeed() {
 
 bool SignalHudReplacingStock() {
 	return presented && ui.atlas && ui.atlas->print == g_optDeadPrint && SignalHudWanted();
+}
+
+bool SignalHudReplacingWeapon() {
+	return ui.self && SignalHudReplacingStock();
 }
 
 void SignalHudReset() {
@@ -887,7 +894,11 @@ bool SignalHudBegin() {
 	presented = false;
 	if (!SignalHudWanted() || IdleSwapHudQuietActive() || failedEpoch[g_optDeadPrint] == SurfUiFontEpoch()) return false;
 	ui.self = &g_teamHudLocal;
-	if (g_dbgLocalTeam.load(std::memory_order_relaxed) == 1) {
+	const int team = g_dbgLocalTeam.load(std::memory_order_relaxed);
+	// Death camera can remove the local slot from the roster entirely.
+	if (team == 2 && g_dbgLifeState.load(std::memory_order_relaxed) > 0) {
+		ui.self = nullptr;
+	} else if (team == 1) {
 		ui.self = nullptr;
 		for (const auto& slot : g_teamHudSlots)
 			if (slot.present && slot.idleOwnerUid > 0 && slot.idleOwnerUid == g_localUserId) {
@@ -896,10 +907,12 @@ bool SignalHudBegin() {
 			}
 		if (!ui.self) return false;
 	} else if (ui.self->ent != EngLocal()) return false;
-	const auto& me = *ui.self;
-	if (!me.present || me.dead || !me.sampledPawn || me.sampledPawn != EntGet(me.ent)
-		|| !me.nadeValid || g_offActiveWeapon < 0 || g_offActiveWeapon > 0x4000
-		|| !MenuEnsureSurf() || SurfUiFontsHeld()) return false;
+	if (ui.self) {
+		const auto& me = *ui.self;
+		if (!me.present || me.dead || !me.sampledPawn || me.sampledPawn != EntGet(me.ent)
+			|| !me.nadeValid || g_offActiveWeapon < 0 || g_offActiveWeapon > 0x4000) return false;
+	}
+	if (!MenuEnsureSurf() || SurfUiFontsHeld()) return false;
 	int sw,sh;
 	if (!SurfGetScreenSize(&sw,&sh) || sw <= 0 || sh <= 0) return false;
 	ui.scale = std::clamp((std::min)(sw/1500.f,sh/1024.f),g_optDeadPrint ? .4f : .5f,2.25f);
@@ -922,7 +935,7 @@ bool SignalHudBegin() {
 
 void SignalHudPaint() {
 	squad();
-	loadout();
+	if (ui.self) loadout();
 	mission();
 	instruments();
 	dispatches();

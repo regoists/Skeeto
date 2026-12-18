@@ -1059,7 +1059,7 @@ void WorldNoticeDrawActionProgress(int cx, int cy, float frac, float remain) {
 	if (frac > 1.f) frac = 1.f;
 	const int w = 86, h = 9, cut = 7;
 	const int x = cx - w / 2, y = cy - 72;
-	if (g_optDeadPrint && !HudCustomHidden()) {
+	if (g_worldInteractionStyle == interaction_hud::kPrintStyle) {
 		interaction_hud::DrawPrint(x,y,w,h,frac);
 		if (g_teamWorldFont) {
 			wchar_t time[24]{};

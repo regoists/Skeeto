@@ -3338,6 +3338,7 @@
     WorldNoticeStyleTexture,
     WorldNoticeStyleClassic,
     InteractionTexture1,
+    InteractionPrint,
     InteractionTexture2,
     InteractionBarStyle,
     KillStreakHudStyleRow,
