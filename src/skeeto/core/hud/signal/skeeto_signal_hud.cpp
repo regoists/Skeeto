@@ -28,6 +28,9 @@ constexpr Palette printColors{RGB(255,239,208),RGB(186,177,157),RGB(16,15,12),
 	RGB(191,219,163),RGB(255,191,85),RGB(255,76,52)};
 constexpr Palette orbitColors{RGB(242,250,255),RGB(172,202,230),RGB(3,12,33),
 	RGB(78,237,255),RGB(255,197,87),RGB(255,77,108)};
+constexpr Palette koiColors{RGB(255,248,221),RGB(206,197,175),RGB(19,16,17),
+	RGB(101,237,192),RGB(255,198,87),RGB(255,87,54)};
+bool isKoi() { return g_hudSuite==HudSuite::Koi; }
 bool isPrint() { return g_hudSuite==HudSuite::DeadPrint; }
 bool isOrbit() { return g_hudSuite==HudSuite::Orbit; }
 Palette colors = signalColors;
@@ -40,6 +43,7 @@ struct Layout {
 		int leftDrop, rightDrop, castCenter, directorY, feedY;
 	} print;
 	struct { int drop, feed; } orbit;
+	struct { int left, right, roster, margin; } koi;
 	const Atlas* atlas;
 	DWORD now;
 	SurfOwnedHudFont name, caption, title, micro;
@@ -48,7 +52,8 @@ struct Layout {
 };
 Layout ui{};
 bool presented = false;
-int failedEpoch[4] = {-1,-1,-1,-1};
+int failedEpoch[] = {-1,-1,-1,-1,-1};
+static_assert(_countof(failedEpoch)==int(HudSuite::Koi)+1);
 struct HealthTrail {
 	void* pawn;
 	int userid, capacity, last, peak;
@@ -502,15 +507,170 @@ void printSquad(const TeamHudSlot* const* rows, int n) {
 	stamp(Moth,center-84,cy-42,critical ? Coral : Paper);
 }
 
-void squad() {
-	const TeamHudSlot* rows[kTeamHudCardMax]{};
+// The koi and the squad use one health snapshot. The upper current and
+// the short strokes have separate native outlines with a common crop.
+void koiHealth(const TeamHudSlot& s,int index,int x,int y) {
+	const bool own=index==kTeamHudCardMax;
+	const auto key=own ? KoiWake : KoiRail;
+	const int width=sizes[key].w;
+	const auto [solid,total,peak,fade]=healthSpan(s,index,width);
+	stamp(key,x,y,Paper,s.dead ? 38 : 80);
+	if (s.dead) return;
+	if (fade) stamp(key,x,y,Coral,fade,total,peak);
+	stamp(key,x,y,condition(s),255,0,solid);
+	stamp(key,x,y,Paper,255,solid,total);
+	if (own && total>0) stamp(KoiStar,x+total-9,y+1,Gold);
+	if (s.revive>=0 && s.revive<=1) box(x,y+sizes[key].h,int(width*s.revive),3,Gold);
+}
+
+void koiSquad(const TeamHudSlot* const* rows,int n) {
+	auto& page=ui.koi;
+	page={};
+	int mx,my,size;
+	if (skeeto_nav::MinimapBounds(mx,my,size)) {
+		const int bottom=int((my+size)/ui.scale);
+		if (my<ui.px(280) && bottom<ui.h-542) {
+			if (mx<ui.px(456)) page.left=bottom;
+			if (mx+size>ui.px(ui.w-510)) page.right=bottom;
+		}
+	}
+	const int y=page.left;
+	if (ui.self) {
+		const auto& me=*ui.self;
+		const auto c=condition(me);
+		const int hp=health(me);
+		soft(Glow,0,y,538,214,Ink,226);
+		soft(KoiWash,36,y+1,480,173,Ink,186);
+		stamp(KoiSurf,137,y+102,RGB(255,255,255));
+		const int pulse=c==Coral ? 160-abs(int(ui.now%960)-480)/4 : 48;
+		soft(Glow,0,y,217,185,c==Coral ? Coral : Gold,pulse);
+		koiHealth(me,kTeamHudCardMax,151,y+90);
+		stamp(KoiFish,12,y+1,RGB(255,255,255));
+		const int h=hp<1000 ? 55 : hp<10000 ? 42 : 35;
+		const int start=175+number(160,y+62,h,hp,c==Mint ? Paper : c);
+		const auto state=status(me);
+		label(ui.name,start,y+51,440-start,me.name,Paper);
+		if (state) label(ui.caption,start,y+78,440-start,state,c);
+		else if (me.tempHp>0 && !me.incap) stamp(Pill,start,y+66,Gold);
+		else stamp(KoiPetal,start,y+67,Gold);
+		if (ui.self==&g_teamHudLocal) {
+			const int sy=y+(state || start>317 ? 136 : 79);
+			number(402,sy,16,int(std::clamp(LocalHorizSpeed(),0.f,9999.f)+.5f),Muted,true);
+			stamp(Unit,409,sy-6,Muted);
+		}
+	}
+
+	// Keep three teammates in one line. Extra survivors expand upwards,
+	// leaving both lower corners available for the optional instruments.
+	const int columns=n>4 ? (n+1)/2 : n;
+	const int pitch=std::clamp((ui.w-388)/4,266,305);
+	page.roster=n ? (n>4 ? 202 : 112) : 0;
+	page.margin=n ? (ui.w-columns*pitch)/2 : ui.w/2;
+	const bool director=SignalEnabled(SigDirector);
+	for (int i=0;i<n;++i) {
+		const auto& s=*rows[i];
+		const int count=i<columns ? columns : n-columns;
+		const int left=ui.w/2-count*pitch/2+(i%columns)*pitch+(pitch-260)/2;
+		const int top=ui.h-page.roster+(i/columns)*90+13;
+		const auto c=condition(s);
+		soft(KoiWash,left-26,top-25,325,118,Ink,213);
+		soft(Glow,left-19,top-13,298,103,Ink,160);
+		const auto state=status(s);
+		stamp(KoiMount,left-8,top-3,s.dead ? Muted : state ? c : Gold,state ? 255 : 206);
+		const int face=TeamHudBindPlayerFace(s.steamAccount,s.character,s.incap);
+		if (face>=0) {
+			tint(s.dead ? Muted : Paper,s.dead ? 112 : 255);
+			SurfDrawTextured(ui.px(left),ui.px(top+5),ui.px(left+56),ui.px(top+61),face);
+		} else if (!s.dead) centeredNumber(left+28,top+33,30,i+1,Paper,true);
+		if (s.dead) stamp(Dead,left+15,top+21,Paper);
+		const int x=left+68;
+		const int hp=health(s);
+		const int used=s.dead ? 0 : 6+number(x+190,top+14,hp>999 ? 16 : 22,hp,c,true);
+		label(ui.name,x,top+14,190-used,s.name,s.dead ? Muted : Paper);
+		koiHealth(s,i,x,top+27);
+		if (state) {
+			soft(KoiWash,left-12,top+41,97,34,Ink,247);
+			const int sw=(std::min)(78,int(SurfTextWFont(ui.micro.handle,state)/ui.scale)+3);
+			label(ui.micro,left+28-sw/2,top+57,sw,state,s.dead ? Paper : c);
+		}
+		if (s.dead) continue;
+		const int gear[]={s.nade,s.kit,s.pills};
+		for(int j=0;j<3;++j) icon(x+j*32,top+43,25,24,gear[j]);
+		if (director) intensity(s,x+113,top+55);
+	}
+}
+
+void koiWeapon(const int (&kinds)[5],int slot,int clip,int reserve,int capacity) {
+	const int y=ui.koi.right, right=ui.w-36;
+	const bool loaded=clip>=0 && capacity>0;
+	const auto c=loaded && clip*10<=capacity ? Coral : loaded && clip*4<=capacity ? Gold : Paper;
+	const auto& me=*ui.self;
+	if (slot>=0) {
+		const int wash=loaded ? 456 : 266;
+		soft(Glow,ui.w-wash-22,y,wash+22,164,Ink,222);
+		soft(KoiWash,ui.w-wash,y+2,wash,161,Ink,193,true);
+		const int h=clip>999 ? 35 : clip>99 ? 55 : 70;
+		int edge=right;
+		if (loaded) {
+			if (slot==0) {
+				edge-=number(right,y+78,reserve>999 ? 22 : 30,reserve,Gold,true)+11;
+				stamp(Slash,edge-18,y+51,Muted);
+				edge-=26;
+			}
+			edge-=number(edge,y+62,h,clip,c,true,true)+18;
+		}
+		if (loaded) icon(edge-142,y+28,140,42,kinds[slot],me.melee);
+		else icon(edge-73,y+28,72,58,kinds[slot],me.melee);
+		label(ui.caption,edge-182,y+(loaded ? 89 : 105),180,TeamHudWepLabel(kinds[slot]),Paper,true);
+		if (loaded) {
+			stamp(KoiRail,right-190,y+109,Paper,61);
+			const int run=int(190.f*std::clamp(float(clip)/capacity,0.f,1.f));
+			stamp(KoiRail,right-190,y+109,c==Paper ? Gold : c,255,190-run);
+		}
+	}
+	// One hanging strip. Only the active lacquer tab breaks the left edge.
+	const int pitch=(std::min)(82,(ui.h-y-292)/4);
+	const int axis=right-27,top=y+146,bottom=top+pitch*5;
+	soft(Glow,axis-102,top-30,165,bottom-top+74,Ink,188);
+	box(axis-38,top,76,bottom-top,RGB(15,25,32),188);
+	for (int side : {-1,1}) box(axis+side*35,top,1,bottom-top,Gold,137);
+	box(axis-44,top-2,88,3,Gold,226);
+	box(axis-40,bottom,80,2,Gold,214);
+	stamp(KoiKnot,axis-21,bottom,RGB(255,255,255));
+	for (int i=0;i<5;++i) {
+		const bool chosen=i==slot;
+		const int cx=axis-(chosen ? 23 : 6),cy=top+pitch*i+pitch/2;
+		if (chosen) {
+			stamp(KoiSash,axis-81,cy-34,Gold);
+			stamp(KoiSash,axis-81,cy-34,RGB(206,44,23));
+		}
+		const auto col=chosen ? Paper : kinds[i] ? Gold : Muted;
+		number(axis+31,cy-19,13,i+1,col,true);
+		if (kinds[i]) icon(cx-24,cy-17,48,38,kinds[i],me.melee);
+		else box(cx-7,cy,14,2,Muted,152);
+		if (i<4 && !chosen && slot!=i+1) stamp(KoiPetal,axis-18,cy+pitch/2-10,Gold,154);
+	}
+}
+
+// The squad panels and SIGNAL's director portraits follow the same visibility
+// rule. Resolve the local survivor (including an idle bot) before filtering.
+int teammates(const TeamHudSlot** rows) {
+	if (SignalEnabled(SigSelfOnly)) return 0;
 	int n = 0;
 	for (const auto& s : g_teamHudSlots) {
 		if (s.present && &s != ui.self) rows[n++] = &s;
 		if (n == kTeamHudCardMax) break;
 	}
+	return n;
+}
+
+void squad() {
+	const TeamHudSlot* rows[kTeamHudCardMax]{};
+	const int n=teammates(rows);
+	if (isKoi()) return koiSquad(rows,n);
 	if (isOrbit()) return orbitSquad(rows,n);
 	if (isPrint()) return printSquad(rows,n);
+	if (!n && !ui.self) return;
 	const int base = ui.h-132, step = n > 4 ? 52 : 64;
 	const int top = base-n*step;
 	soft(Shade,0,top-72,618,ui.h-top+72,Ink,151,false,true);
@@ -651,7 +811,7 @@ void loadout() {
 		soft(Shade,ui.w-713,ui.h-304,713,304,Ink,222,true,true);
 		corner(true,true,Gold,163);
 	}
-	if (!isOrbit() && ui.self == &g_teamHudLocal) {
+	if (!isKoi() && !isOrbit() && ui.self == &g_teamHudLocal) {
 		const int speed = int(std::clamp(LocalHorizSpeed(),0.f,9999.f)+.5f);
 		if (isPrint()) {
 			number(ui.w/2+1,ui.h-20,16,speed,speed>=300 ? Gold : Paper,true);
@@ -672,6 +832,7 @@ void loadout() {
 		if (slot == 0 && reserve < 0) reserve = gear.ammo;
 	}
 	ammoArc(clip,capacity);
+	if (isKoi()) return koiWeapon(kinds,slot,clip,reserve,capacity);
 	if (isOrbit()) return orbitWeapon(kinds,slot,clip,reserve,capacity);
 	if (isPrint()) return printWeapon(kinds,slot,clip,reserve,capacity);
 	if (clip >= 0) {
@@ -758,7 +919,21 @@ void mission() {
 	char time[20];
 	if (sec >= 3600) sprintf_s(time,"%lu:%02lu:%02lu",sec/3600,sec/60%60,sec%60);
 	else sprintf_s(time,"%02lu:%02lu",sec/60,sec%60);
-	if (isOrbit()) {
+	if (isKoi()) {
+		const int center=ui.w/2;
+		const int w=std::clamp(int(SurfTextWFont(ui.title.handle,level.name)/ui.scale)+4,151,351);
+		const int tx=center-w/2+(level.chapter>0 ? 47 : 0);
+		soft(Glow,center-306,0,612,157,Ink,228);
+		if (level.chapter>0) {
+			stamp(KoiSeal,tx-97,13,RGB(203,44,21));
+			centeredNumber(tx-54,level.total>0 ? 48 : 56,level.chapter>99 ? 20 : 30,level.chapter,Paper,true);
+			if (level.total>0) centeredNumber(tx-54,77,13,level.total,Gold,true);
+		}
+		missionTitle(tx,46,w);
+		soft(KoiWash,tx-8,64,w+43,4,Gold,227);
+		stamp(KoiPetal,tx,78,Gold);
+		digits(tx+46,87,20,time,Paper);
+	} else if (isOrbit()) {
 		const int y=ui.orbit.drop;
 		soft(Shade,0,y,465,SignalEnabled(SigKills) ? 334 : 188,Ink,168);
 		soft(Glow,0,y,149,129,Ion,125);
@@ -846,6 +1021,14 @@ void mission() {
 		const auto c = value <= 0 ? Muted : symbol == Biohazard ? (value < 5 ? Paper : Gold)
 			: (value == 1 ? Gold : Coral);
 		const auto identity = symbol == Biohazard ? Paper : symbol == Tank ? Gold : Coral;
+		if (isKoi()) {
+			const int left=symbol==Biohazard ? 40 : symbol==Tank ? 148 : 256;
+			const int y=ui.koi.left+(ui.self ? 170 : 57);
+			if (symbol==Biohazard) soft(Glow,0,y-48,416,106,Ink,195);
+			stamp(symbol,left,y-sizes[symbol].h/2,identity,value>0 ? 255 : 145);
+			number(left+44,y,value>99 ? 16 : 22,value,c,false,true);
+			return;
+		}
 		if (isOrbit()) {
 			const int left=symbol==Biohazard ? 42 : symbol==Tank ? 147 : 252;
 			const int y=ui.orbit.drop+143;
@@ -874,12 +1057,27 @@ void killStrip() {
 	const int y = 46;
 	const int drop=ui.print.leftDrop;
 	if (isPrint()) soft(Shade,0,drop,251,269,Ink,108);
-	else if (!isOrbit()) soft(Glow,center-299,0,598,119,Ink,211);
+	else if (!isOrbit() && !isKoi()) soft(Glow,center-299,0,598,119,Ink,211);
 	const wchar_t* captions[] = {
 		UiText(UiId::Text_b1024cf3,L"特感"), UiText(UiId::TabBoardColCi,L"普感"),
 		UiText(UiId::SignalMelee,L"刀杀"), UiText(UiId::SignalSkeet,L"空爆"),
 		UiText(UiId::SignalMeleeSkeet,L"刀爆")
 	};
+	if (isKoi()) {
+		const int top=ui.h-185;
+		soft(Shade,0,top-55,196,240,Ink,106,false,true);
+		soft(KoiWash,6,top-44,195,54,Ink,229);
+		soft(KoiWash,9,top-40,141,44,RGB(183,38,19),241);
+		stamp(KillsText,36,top-26,Paper);
+		stamp(KoiPetal,124,top-29,Gold);
+		box(24,top-1,1,164,Gold,159);
+		for (int i=0;i<5;++i) {
+			const int cy=top+13+34*i,count=ElimCountAt(i);
+			const int used=number(160,cy,count>999 ? 13 : 20,count,count ? Paper : Muted,true);
+			label(ui.micro,36,cy,115-used,captions[i],Muted);
+		}
+		return;
+	}
 	if (isOrbit()) {
 		const int y=ui.orbit.drop+193;
 		for (int i=0;i<5;++i) {
@@ -918,6 +1116,15 @@ void directorStrip(int y) {
 	int phase = 0;
 	const bool known = DirectorTempoRead(&phase) && phase>=0 && phase<=3;
 	const COLORREF phases[] = {Gold,Coral,Paper,Mint};
+	if (isKoi()) {
+		const int cy=ui.koi.left+(ui.self ? 219 : 105);
+		soft(KoiWash,6,cy-25,396,50,Ink,170);
+		stamp(DirectorText,39,cy-6,Muted);
+		if (known) stamp(Mark(BuildUp+phase),130,cy-7,phases[phase]);
+		else digits(130,cy,16,"--",Muted);
+		if (ui.self) intensity(*ui.self,264,cy);
+		return;
+	}
 	if (isOrbit()) {
 		const int cy=ui.orbit.drop+(SignalEnabled(SigKills) ? 260 : 201);
 		soft(Glow,0,cy-28,428,56,Ink,168);
@@ -946,9 +1153,8 @@ void directorStrip(int y) {
 	// Keep portraits in the same order as the squad. Use a second row
 	// on expanded servers, with enough room for the local survivor + 8.
 	const TeamHudSlot* players[kTeamHudCardMax+1] = {ui.self};
-	int count = ui.self ? 1 : 0;
-	for (const auto& s : g_teamHudSlots)
-		if (s.present && &s != ui.self && count <= kTeamHudCardMax) players[count++] = &s;
+	const int local = ui.self ? 1 : 0;
+	const int count = local + teammates(players+local);
 	const int columns = count>8 ? 5 : 4;
 	const int step = columns==5 ? 66 : 82;
 	const int face = columns==5 ? 24 : 32;
@@ -980,6 +1186,12 @@ void instruments() {
 	const int center = ui.w/2;
 	int line = isPrint() ? ui.h-173 : ui.h-28;
 	auto telemetry = [&](const wchar_t* text, COLORREF color) {
+		if (isKoi()) {
+			const int available=(std::min)(384,ui.koi.margin-52);
+			label(ui.micro,ui.w-32-available,line,available,text,color,true);
+			line-=23;
+			return;
+		}
 		if (isPrint()) {
 			label(ui.micro,34,line,384,text,color);
 			line-=22;
@@ -1004,7 +1216,8 @@ void instruments() {
 		GetLocalTime(&t);
 		char clock[12];
 		sprintf_s(clock,"%02d:%02d:%02d",t.wHour,t.wMinute,t.wSecond);
-		if (isOrbit()) digits(ui.w-34,ui.h-20,16,clock,Muted,true);
+		if (isKoi()) digits(ui.w-32,line-6,16,clock,Gold,true);
+		else if (isOrbit()) digits(ui.w-34,ui.h-20,16,clock,Muted,true);
 		else if (isPrint()) digits(34,line-5,20,clock,Muted);
 		else digits(ui.w-513,ui.h-220,20,clock,Muted);
 	}
@@ -1016,7 +1229,11 @@ void dispatches() {
 	if (!feed && !announce) return;
 	bool toast = false;
 	// At narrow aspect ratios a long attacker/victim pair can reach the counters.
-	int top = isOrbit() ? ui.orbit.feed : isPrint() ? ui.print.feedY : SignalEnabled(SigKills) && ui.w/2 < 818 ? 103 : 43;
+	int top=43;
+	if (isKoi()) top=ui.koi.right+(ui.self || ui.w<1660 ? 172 : 56);
+	else if (isOrbit()) top=ui.orbit.feed;
+	else if (isPrint()) top=ui.print.feedY;
+	else if (SignalEnabled(SigKills) && ui.w/2<818) top=103;
 	for (int i=0; i<4; ++i) {
 		KillFeedEntry row{};
 		if (!KillFeedRecent(i,ui.now,row)) break;
@@ -1033,11 +1250,15 @@ void dispatches() {
 			}
 			const int slide = row.age < 150u ? int(150u-row.age)/6 :
 				row.age > 4800u ? int(row.age-4800u)/9 : 0;
-			const int cy = top+41*i, right = ui.w-(isPrint() ? 57 : 32)+slide;
+			const int inset=isKoi() && ui.self ? 206 : isPrint() ? 57 : 32;
+			const int cy=top+41*i, right=ui.w-inset+slide;
 			const int victim = (std::min)(164,int(SurfTextWFont(ui.name.handle,row.victim)/ui.scale)+3);
 			const int target = right-(row.headshot ? (g_hudSuite==HudSuite::Signal ? 39 : 48) : 0);
 			const int slash = target-victim-(isOrbit() ? 7 : 21);
-			if (isOrbit()) {
+			// Reserve the reticle when a corner minimap pushes the feed down.
+			const int start=isKoi() ? (std::max)(slash-285,ui.w/2+100) : slash-285;
+			if (isKoi()) soft(KoiWash,start-30,cy-25,right-start+36,50,Ink,164,true);
+			else if (isOrbit()) {
 				soft(Glow,slash-350,cy-26,ui.w-(slash-350),52,Ink,194);
 				box(right+4,cy-10,3,20,row.local ? Mint : Muted);
 			} else if (isPrint()) brush(slash-287,cy-18,right-slash+283,36,Ink,105);
@@ -1047,17 +1268,22 @@ void dispatches() {
 			if (!isOrbit()) stamp(Tick,slash,cy-11,row.local ? Gold : Mint);
 			if (row.weapon) icon(slash-78,cy-15,66,30,row.weapon,row.melee);
 			else stamp(Chevron,slash-57,cy-14,Paper);
-			label(ui.name,slash-285,cy,g_hudSuite==HudSuite::Signal ? 197 : 185,row.attacker,row.local ? Paper : Mint,true);
+			const int end=slash-(g_hudSuite==HudSuite::Signal ? 88 : 100);
+			label(ui.name,start,cy,end-start,row.attacker,row.local ? Paper : Mint,true);
 		}
 
 		if (!announce || toast || !row.local || !row.infected || row.age >= 1250u) continue;
 		toast = true;
 		const int cx = ui.w/2;
-		const int y = ui.h-(isPrint() ? 222 : 104)+int(row.age<150u ? (150u-row.age)/(isPrint() ? 10 : 8) : 0);
+		const int aboveBottom=isKoi() ? (std::max)(ui.koi.roster+62,82) : isPrint() ? 222 : 104;
+		const int y=ui.h-aboveBottom+int(row.age<150u ? (150u-row.age)/(isPrint() ? 10 : 8) : 0);
 		const int portrait = KillFeedBindVictimPortrait(row.victimKind);
 		const int spread = (std::min)(39,int(row.age/5u));
 		const auto headline=row.headshot ? UiText(UiId::SignalHeadshot,L"爆头") : UiText(UiId::SignalKill,L"击杀");
-		if (isOrbit()) {
+		if (isKoi()) {
+			soft(KoiWash,cx-165,y-52,350,104,Ink,221);
+			stamp(KoiSeal,cx-128,y-43,RGB(200,43,22));
+		} else if (isOrbit()) {
 			soft(Glow,cx-204,y-44,408,88,Ink,239);
 			soft(Glow,cx-157,y-42,159,84,Ion,159);
 			stamp(OrbitSocket,cx-118,y-33,Mint);
@@ -1079,7 +1305,10 @@ void dispatches() {
 		}
 		label(ui.name,cx-48,y-10,146,headline,isPrint() ? Ink : Paper);
 		label(ui.caption,cx-48,y+14,146,row.victim,c);
-		if (isOrbit()) {
+		if (isKoi()) {
+			stamp(KoiPetal,cx-162-spread,y-10,Gold);
+			stamp(KoiPetal,cx+100+spread,y-10,Gold);
+		} else if (isOrbit()) {
 			box(cx-125-spread,y,spread,2,Mint);
 			box(cx+62,y,spread,2,Mint);
 		} else {
@@ -1148,7 +1377,7 @@ bool SignalHudBegin() {
 	ui.h = int(sh/ui.scale+.5f);
 	if (g_hudSuite != HudSuite::Signal && (ui.w<1460 || ui.h<900)) return false;
 	ui.now = GetTickCount();
-	colors = isOrbit() ? orbitColors : isPrint() ? printColors : signalColors;
+	colors = isKoi() ? koiColors : isOrbit() ? orbitColors : isPrint() ? printColors : signalColors;
 	ui.atlas = signal_art::Acquire(ui.scale,g_hudSuite);
 	if (!ui.atlas) return false;
 	constexpr int flags = kFontFlagAntiAlias | kFontFlagDropShadow;

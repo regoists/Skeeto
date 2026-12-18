@@ -171,6 +171,7 @@ int main() {
         g_signalMask = parts;
         g_hudSuite = enabled ? HudSuite::DeadPrint : HudSuite::Orbit;
         g_orbitMask = 42;
+        g_koiMask = 67;
         g_deadPrintMask = kSignalAll ^ parts;
         g_optSiPresenceCommon = enabled;
         TankRockPathSetEnabled(enabled);
@@ -182,8 +183,29 @@ int main() {
         TankRockPathSetEnabled(!enabled);
         Load(path);
         assert(TankRockPathEnabled() == enabled);
-        assert(g_hudSuite == (enabled ? HudSuite::DeadPrint : HudSuite::Orbit) && g_orbitMask == 42 && g_deadPrintMask == (kSignalAll ^ parts));
+        assert(g_hudSuite == (enabled ? HudSuite::DeadPrint : HudSuite::Orbit) && g_koiMask == 67 && g_orbitMask == 42 && g_deadPrintMask == (kSignalAll ^ parts));
         assert(g_signalMask == parts && g_optSiPresenceCommon == enabled);
+    }
+    g_hudSuite = HudSuite::Koi;
+    {
+        SettingsFileSave writer(path);
+        assert(writer.Stream() && Save(writer));
+    }
+    g_hudSuite = HudSuite::Off;
+    g_koiMask = 0;
+    Load(path);
+    assert(g_hudSuite == HudSuite::Koi && g_koiMask == 67 && g_orbitMask == 42);
+    // A suite can be configured while another is active. Each flag must survive
+    // reload without changing another suite or the separate SIGNAL announcement.
+    for (auto suite : {HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi}) {
+        HudSuiteMask(suite) |= 1 << SigSelfOnly;
+        SettingsFileSave writer(path);
+        assert(writer.Stream() && Save(writer));
+        HudSuiteMask(suite) = 0;
+        Load(path);
+        for (auto other : {HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi})
+            assert(bool(HudSuiteMask(other)&(1<<SigSelfOnly)) == (other==suite));
+        HudSuiteMask(suite) &= ~(1<<SigSelfOnly);
     }
     Write(path, "");
     TankRockPathSetEnabled(true);
@@ -204,7 +226,7 @@ int main() {
     assert(!g_optTankSpawnNotice && !g_optHordeNotice);
     assert(g_tankNoticeHudScale == 100 && g_tankNoticeHudLayoutFont == 22);
     assert(!HudSuiteEnabled() && g_signalMask == kSignalAll);
-    assert(g_orbitMask == kSignalAll && g_deadPrintMask == kSignalAll);
+    assert(g_koiMask == kSignalAll && g_orbitMask == kSignalAll && g_deadPrintMask == kSignalAll);
     assert(!HudHideOptions().master && !HudHideOptions().script);
     assert(!g_chapStatsSettings.enabled && g_chapStatsSettings.resScale);
     assert(g_chapStatsSettings.maxRows == 8 && g_chapStatsSettings.style.alpha == 91);

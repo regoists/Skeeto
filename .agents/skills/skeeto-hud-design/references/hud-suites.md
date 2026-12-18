@@ -1,6 +1,27 @@
 # HUD suites and custom artwork
 
-Use SIGNAL as a working example of how to deliver an art direction in Source. Start a new suite by deciding what players should recognize in peripheral vision and what they can read at leisure. Sketch the quiet state and the most crowded moment over gameplay. Choose the layout, type, materials, motion and even the rendering path for that idea. A fixed composition that adapts to the viewport can be a good fit. Independent positioning, a particular palette, angular cuts and a texture atlas are all optional.
+For a new suite, start with composition. For a visual pass on an accepted layout, start with [visual emphasis](#visual-emphasis). For a reported mismatch, compare [the displayed values](#component-ownership-and-player-state) or [the rendered pixels](#check-the-preview-against-the-renderer) as appropriate.
+
+## Find a distinct composition
+
+Start with a gameplay frame. Mark where the player aims, where the weapon and use prompts intrude, and where a teammate in trouble must be easy to find. Decide what the player should notice in peripheral vision, what needs an exact number, and what can wait for a deliberate glance.
+
+For a new visual identity, try different ways to group health, ammo, equipment and the roster as simple shapes over the same scene. Hide the theme name, color and decorative art. Can you still tell the proposals apart at thumbnail size? If the eye visits identical groups in identical places, try changing which information shares a focal point, how the roster expands, or how a value changes shape. Keep familiar placements where they aid play. A quick sketch is enough to make this decision.
+
+| Existing suite | What organizes the screen | What to learn from it |
+| --- | --- | --- |
+| SIGNAL | Health and squad on the lower left, weapon information on the lower right | Two stable groups let the player learn where to glance for each task. |
+| DEAD PRINT | A roster along the top, health and ammo flanking a moth, equipment fanned into a hand | An illustration can separate readings. The lift of a selected card makes the active slot legible even without color. |
+| ORBIT | Paired health arcs overhead, ammo dial at lower left, teammates down the right | A changing arc gives a quick estimate. The number inside gives precision. Both should report the same state. |
+
+These examples explain choices. A future suite can use a different structure, medium or rendering path. When drawing on a commercial game, identify a specific problem its UI solves and adapt that principle to Skeeto's combat pace, roster sizes and display constraints.
+
+## Visual emphasis
+
+- **Choose a recognizable element.** A gauge, illustration, type treatment or distinctive use of empty space can carry the theme. Echo it selectively in secondary details. Check whether a repeated effect around every portrait pulls attention away from the one teammate who needs help.
+- **Judge the quiet and urgent versions together.** Compare full health and a full magazine with recent damage, low ammo and a teammate being revived. Keep the live value immediate. Let a short trail show only the loss. Give urgency a second cue such as a shorter arc, a changed outline or a status label. Check the return to calm after healing or reloading.
+- **Refine at play size.** If the layout works, first try adjusting type weight, spacing, silhouette and contrast. For a glowing health rail, dim the halo and check that the fill edge, temporary segment and remaining track still read against both sky and shadow. Give the active item a clear shape or position even when the icon is missing.
+- **Stress the same composition.** Try a sparse loadout and a crowded roster with long names, a minimap and a kill feed. Reserve space for persistent information before placing transient notices. Check the real gaps between numbers, status text and icons when values cross from two digits to three.
 
 ## Choose a medium for each element
 
@@ -19,15 +40,23 @@ Read `src/skeeto/core/hud/signal/skeeto_signal_art.{h,cpp}` for artwork and `ske
 
 - **Crisp edges.** In this procedural path, point sampling can undo the benefits of a high-resolution source. Derive physical sizes from the viewport, pack sharp assets at those sizes with gutters and draw them 1:1. Stretch soft gradients separately. In `blit`, the half-texel correction belongs to this UV mapping. Check another renderer's sampling before carrying it over. Round the crop and screen displacement together as in `stamp`.
 - **Mask quality.** `Figures` reuses a supersampled tile and averages alpha into the final size. `Finishes` computes edge coverage directly. White RGB beneath transparent pixels keeps tintable masks clean. For overlapping antialiased solids, source-over avoids seams from replacing an opaque pixel with partial alpha. Use source-copy for transparent cutouts and restore the next pass's compositing mode. Check channel order when adding full color to a grayscale path.
-- **Resource lifetime.** Follow `Pack`, `Bake`, `Upload` and `Acquire`. Reuse completed art across frames. SIGNAL keys it by Surface identity, UI epoch and scale, with separate texture IDs for different storage sizes because these IDs cannot grow after upload. Verify packing across supported scales and measure rebuilds separately from steady drawing.
+- **Resource lifetime.** Follow `Pack`, `Bake`, `Upload` and `Acquire`. The shared atlas depends on the active suite, Surface identity, UI epoch and scale. Texture IDs cannot grow after upload, so each storage size has its own ID. Switch suites at the same resolution to catch stale regions. After adding art, sweep the supported scales. Rounding can break packing between common resolutions. Measure rebuilds separately from steady drawing.
 - **Shared artwork.** Trace each stamp to all consumers before redesigning it. An infection counter and a kill announcement may need different silhouettes even when both refer to Witch. Preserve unrelated portraits, thresholds and animation.
 
-## Keep presentation independent of data
+## Component ownership and player state
 
-Trace `SignalHudWanted`, `SignalHudBegin`, `SignalHudPaint`, `SignalHudReplacingStock` and `SignalHudReset` through the host and stock HUD. Distinguish user intent, a valid subject, available resources and successful drawing. Only suppress matching stock information when the replacement can present it. Check the idle owner's bot, takeover, ordinary spectators, death, missing textures and map changes. Other custom HUDs can coexist.
+Use the existing suites to check coverage. Trace selection through `HudSuite`, `HudSuiteMask` and `SignalEnabled`. Switch A → B → A with different component settings, then save and reload. The special infected kill streak, chapter statistics and TAB retain their own presentation. A matching interaction progress style belongs in its independent custom HUD selector. Changing suites should leave those choices intact.
+
+Trace `SignalHudWanted`, `SignalHudBegin`, `SignalHudPaint`, `SignalHudReplacingStock`, `SignalHudReplacingWeapon` and `SignalHudReset` through the host and stock HUD. Only suppress matching stock information when the replacement can present it.
+
+- **Subject changes.** On survivor death the local slot can disappear. Drop personal vitals and loadout while retaining the roster, mission and enabled statistics. Test the transition back to play. Check an idle owner's bot, takeover, ordinary spectators, post-mission quiet, missing textures and map changes separately. Reset damage trails when a slot changes owner or health capacity.
+- **Consistent values.** Compare the digits, filled region, temporary segment, pill indicator, overhead display and TAB for the same survivor. Follow `TeamHudSampleHealthBuffer` in [the team HUD](../../../../src/skeeto/core/hud/team/skeeto_team_hud.cpp). A full heal can leave temporary health behind. With 100 solid and 28 temporary, a known maximum of 100 gives 100 and a maximum of 140 gives 128. Preserve solid health above 100. An unknown maximum cannot justify discarding temporary health. Keep this policy in the shared snapshot.
 
 For optional components, follow `SignalEnabled` in `settings/skeeto_hud_gate_settings.h` to each producer. For example, `SignalHudNeedsKillFeed` keeps events available for either the list or the announcement. Test each alone, both and neither, including any other consumer outside the suite. Reuse data without coupling visibility.
 
-## Inspect actual pixels
+## Check the preview against the renderer
 
-`python tools/tests/test_signal_hud.py` runs the renderer against a recording Surface. For visual iteration, inspect the RGBA regions from the fixture's upload callback at their native sizes on contrasting backgrounds. Enlarging a crop helps diagnose seams. Return to 1:1 to judge weight and legibility. Verify bright and dark scenes, motion and interference with other UI in game when available. A successful fixture cannot establish those results.
+1. **Match the reported state.** Recreate the relevant names, health split, inventory, scale and optional panels. If a screenshot shows colored numbers and black bars, inspect the shared bar textures before changing the palette.
+2. **Inspect the upload.** [The recording Surface test](../../../../tools/tests/test_signal_hud.py) exercises layout, suite switches and atlas pixels. For a white tint mask, verify nonempty coverage and white RGB on visible texels, including antialiased edges. ORBIT once wrote only alpha into transparent black pixels. Alpha and geometry tests passed even though every tinted bar stayed black.
+3. **Replay the actual blend.** Multiply uploaded RGB by the draw tint and combine texture alpha with draw opacity. Replacing RGB with a flat preview color hides the black-mask failure. Preserve crop, mirroring, sampling and draw order. Inspect at 1:1 on light and dark backgrounds. Label mock scenes, substitute fonts, portraits and icons.
+4. **Report what was verified.** Run `python tools/tests/test_signal_hud.py` for suite rendering, `python tools/tests/test_temp_health.py` for health semantics and `python tools/tests/test_hud_settings_roundtrip.py` for persistence as relevant. Distinguish a concept, an offline replay and an in-game capture. Only live observation can establish readability in motion and interference with other active HUDs.

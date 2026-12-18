@@ -17,11 +17,12 @@ const wchar_t* const g_uiEnglishText[] = {
 };
 HudSuite g_hudSuite=HudSuite::Off;
 bool g_hudPostMissionQuiet, hidden, preview, quiet, observer, fail;
+int fishDraws, wakes, seals, mounts, tabs, waves;
 int dials, wings, sockets, cyanWings, cyanRails;
 int wingsDrawn, cardFrames;
 int width, height, active, magazineReads, atlasCreates, calls, epoch;
 int g_offActiveWeapon = 8;
-int g_orbitMask=kSignalAll, g_deadPrintMask=kSignalAll, g_localUserId=11, g_signalMask=kSignalAll;
+int g_koiMask=kSignalAll, g_orbitMask=kSignalAll, g_deadPrintMask=kSignalAll, g_localUserId=11, g_signalMask=kSignalAll;
 int elimLines=0, arcs=0, fillHeight=0, backgrounds=0;
 void MemoryHudCompact(wchar_t (&out)[96]) { wcscpy_s(out,L"DC  123/512    AV  320 MB"); }
 void NetGraphHudCompact(wchar_t (&out)[96]) { wcscpy_s(out,L"FPS  150    PING  40 ms"); }
@@ -68,7 +69,21 @@ void SurfSetTextureRGBA(int,const unsigned char* rgba,int w,int h,int) {
     assert(Pack(check,ui.scale));
     // Surface multiplies its tint by the uploaded RGB. Alpha coverage alone
     // cannot distinguish a working gauge from a completely black one.
-    if (isOrbit()) for (int key=OrbitDial;key<Count;++key) {
+    if (isKoi()) {
+        for (auto plate : {KoiFish,KoiSurf,KoiKnot}) {
+            const auto art=check.marks[plate];
+            int red=0, ivory=0;
+            for (int y=0;y<art.h;++y) for (int x=0;x<art.w;++x) {
+                const auto p=rgba+4*((art.y+y)*w+art.x+x);
+                if (p[3]<160) continue;
+                red+=p[0]>195 && p[1]<115 && p[2]<60;
+                ivory+=p[0]>240 && p[1]>230 && p[2]>190;
+            }
+            if (plate==KoiFish) assert(red>art.w && ivory>art.w);
+            else assert(red+ivory>art.w/3);
+        }
+    }
+    if (isOrbit() || isKoi()) for (int key=isKoi() ? KoiWake : OrbitDial; key<(isKoi() ? Count : KoiFish); ++key) {
         const auto r=check.marks[key];
         int visible=0;
         for (int y=0;y<r.h;++y) for (int x=0;x<r.w;++x) {
@@ -80,7 +95,7 @@ void SurfSetTextureRGBA(int,const unsigned char* rgba,int w,int h,int) {
         assert(visible>0);
     }
     for (auto r : {check.marks[Biohazard],check.marks[Tank],check.marks[Claws],check.marks[Feed],
-                   check.marks[isOrbit() ? OrbitDial : isPrint() ? Moth : Edge],check.marks[Speed],check.marks[TankText],
+                   check.marks[g_hudSuite==HudSuite::Koi ? KoiSeal : isOrbit() ? OrbitDial : isPrint() ? Moth : Edge],check.marks[Speed],check.marks[TankText],
                    check.marks[ArcFill],check.marks[DirectorText],check.numbers[70][5],check.numbers[20][2]}) {
         int partial=0;
         for (int y=0;y<r.h;++y) for (int x=0;x<r.w;++x) {
@@ -115,7 +130,7 @@ int tintOpacity;
 void SurfColor(int r,int g,int b,int a) { tintRgb=RGB(r,g,b);tintOpacity=a; }
 void SurfFill(int,int,int,int) {}
 void SurfDrawTextured(int x,int y,int r,int b,int id) {
-    assert(id==97 && x<width/2 && y>height*3/4);
+    assert(id==97 && x<width/2 && (isKoi() ? y>height*2/3 : y>height*3/4));
     ++portraits;
 }
 bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,float t) {
@@ -149,7 +164,7 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
             }
         }
     }
-    for (auto key : {Shade,Glow,Dots}) {
+    for (auto key : {Shade,Glow,Dots,KoiWash}) {
         const auto area=map.marks[key];
         if (sx>=area.x && sx<=area.x+area.w && sy>=area.y && sy<=area.y+area.h)
             return !fail;
@@ -157,6 +172,18 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
     assert(fabsf(fabsf(s-u)*(textureW-1)-(r-x))<.01f);
     assert(fabsf(fabsf(t-v)*(textureH-1)-(b-y))<.01f);
     auto isMark=[&](Mark key){ return sx==map.marks[key].x && sy==map.marks[key].y; };
+    if (isKoi()) {
+        if (isMark(KoiFish)) {
+            ++fishDraws;
+            assert(x<width/4 && tintRgb==RGB(255,255,255));
+            if (width==800) assert(y>=190);
+        }
+        if (isMark(KoiWake)) ++wakes;
+        if (isMark(KoiSeal)) ++seals;
+        if (isMark(KoiMount)) ++mounts;
+        if (isMark(KoiSash)) ++tabs;
+        if (isMark(KoiSurf)) ++waves;
+    }
     if (isOrbit()) {
         if (tintRgb==RGB(78,237,255) && tintOpacity==255) {
             if (isMark(OrbitRail) && r-x==map.marks[OrbitRail].w) ++cyanRails;
@@ -177,6 +204,7 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
     if (isMark(Witch) && y>height/2) ++witchIcons;
     if (isMark(KillsText)) {
         ++killTitles;
+        if (isKoi()) { assert(x==ui.px(36) && y>height*2/3); return !fail; }
         assert(x==ui.px(isPrint() ? 84 : ui.w/2-221));
         if (isPrint() && width==800) assert(y>190);
         else assert(y<height/8);
@@ -186,7 +214,12 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
         assert(y>440);
     return !fail;
 }
-int TeamHudBindPlayerFace(uint32_t,int,bool) { return -1; }
+int faceRequests;
+int TeamHudBindPlayerFace(uint32_t account,int,bool) {
+    if (SignalEnabled(SigSelfOnly)) assert(ui.self && account==ui.self->steamAccount);
+    ++faceRequests;
+    return -1;
+}
 const wchar_t* TeamHudCharName(int) { return L"Nick"; }
 const wchar_t* TeamHudWepLabel(int) { return L"Equipment"; }
 bool TeamHudTryDrawWepIconLetterbox(int,int,int,int,int,const char*) { return false; }
@@ -221,6 +254,8 @@ int main() {
         packed.height=1024;
         if (step>=500) assert(Pack(packed,scale));
         packed.suite=HudSuite::DeadPrint;
+        assert(Pack(packed,scale));
+        packed.suite=HudSuite::Koi;
         assert(Pack(packed,scale));
         packed.suite=HudSuite::Orbit;
         assert(Pack(packed,scale));
@@ -367,27 +402,36 @@ int main() {
     SignalHudPaint();
     assert(SignalHudReplacingStock() && !SignalHudNeedsKillFeed());
     ++epoch; // Recover from the failed print upload above.
-    g_hudSuite=HudSuite::Orbit;
-    assert(!SignalHudReplacingStock());
-    for (auto size : {SIZE{640,480},SIZE{800,600},SIZE{1280,720},SIZE{2560,1440},SIZE{3440,1440},SIZE{3840,2160}}) {
-        width=size.cx; height=size.cy;
-        for (active=5;active<=10;++active) {
-            g_orbitMask=kSignalAll;
-            calls=arcs=elimLines=feedIcons=portraits=magazineReads=dials=wings=sockets=0;
-            assert(SignalHudBegin() && ui.atlas->suite==HudSuite::Orbit);
-            const int before=uploads;
-            SignalHudPaint();
-            assert(SignalHudReplacingStock() && calls>0 && calls<280);
-            assert(arcs==(active<=6 ? 2 : 0) && magazineReads==int(active<=6));
-            assert(elimLines==5 && feedIcons==4 && portraits==1);
-            assert(dials==1 && wings==2 && sockets==6);
-            if (width==800) assert(ui.px(ui.orbit.drop)>=189);
-            g_orbitMask=0;
-            arcs=elimLines=lookups=portraits=0;
-            assert(SignalHudBegin());
-            SignalHudPaint();
-            assert(!SignalHudNeedsKillFeed() && !arcs && !elimLines && !lookups && !portraits);
-            assert(before==uploads && atlasCreates==2);
+    for (auto suite : {HudSuite::Koi,HudSuite::Orbit}) {
+        g_hudSuite=suite;
+        assert(!SignalHudReplacingStock());
+        for (auto size : {SIZE{640,480},SIZE{800,600},SIZE{1280,720},SIZE{2560,1440},SIZE{3440,1440},SIZE{3840,2160}}) {
+            width=size.cx; height=size.cy;
+            for (active=5;active<=10;++active) {
+                HudSuiteMask(suite)=kSignalAll;
+                fishDraws=wakes=seals=mounts=tabs=waves=0;
+                calls=arcs=elimLines=feedIcons=portraits=magazineReads=dials=wings=sockets=0;
+                assert(SignalHudBegin() && ui.atlas->suite==suite);
+                const int before=uploads;
+                SignalHudPaint();
+                assert(SignalHudReplacingStock() && calls>0 && calls<280);
+                assert(arcs==(active<=6 ? 2 : 0) && magazineReads==int(active<=6));
+                assert(elimLines==5 && feedIcons==4 && portraits==1);
+                if (isKoi()) {
+                    assert(fishDraws==1 && wakes==2 && waves==1 && seals==2);
+                    assert(mounts==kTeamHudCardMax && tabs==2*int(active<=9));
+                    assert(ui.koi.roster==202);
+                } else {
+                    assert(dials==1 && wings==2 && sockets==6);
+                    if (width==800) assert(ui.px(ui.orbit.drop)>=189);
+                }
+                HudSuiteMask(suite)=0;
+                arcs=elimLines=lookups=portraits=0;
+                assert(SignalHudBegin());
+                SignalHudPaint();
+                assert(!SignalHudNeedsKillFeed() && !arcs && !elimLines && !lookups && !portraits);
+                assert(before==uploads && atlasCreates==2);
+            }
         }
     }
     // Three full-health teammates plus the mirrored personal gauge.
@@ -416,19 +460,19 @@ int main() {
     sample.hp=40;
     ++sample.userid;
     assert(!healthSpan(sample,0,100).fade);
-    for (auto suite : {HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit}) {
+    for (auto suite : {HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi}) {
         g_hudSuite=suite;
-        g_orbitMask=kSignalAll;
+        g_koiMask=g_orbitMask=kSignalAll;
         g_deadPrintMask=g_signalMask=kSignalAll;
         observer=true;
         g_dbgLifeState=2;
         m.present=m.nadeValid=false;
         m.sampledPawn=nullptr;
-        magazineReads=elimLines=0;
+        fishDraws=wakes=magazineReads=elimLines=0;
         assert(SignalHudBegin() && !ui.self);
         SignalHudPaint();
         assert(SignalHudReplacingStock() && !SignalHudReplacingWeapon());
-        assert(!magazineReads && elimLines==5 && SignalHudNeedsKillFeed());
+        assert(!magazineReads && !fishDraws && !wakes && elimLines==5 && SignalHudNeedsKillFeed());
         g_dbgLifeState=0;
         observer=false;
         m.present=m.nadeValid=true;
@@ -436,9 +480,36 @@ int main() {
         assert(SignalHudBegin() && ui.self==&m);
         SignalHudPaint();
         assert(SignalHudReplacingWeapon());
+        m.steamAccount=42;
+        for (int i=0;i<3;++i) g_teamHudSlots[i].steamAccount=100+i;
+        HudSuiteMask(suite)|=1<<SigSelfOnly;
+        faceRequests=elimLines=mounts=fishDraws=0;
+        assert(SignalHudBegin() && ui.self==&m);
+        SignalHudPaint();
+        assert(SignalHudReplacingWeapon() && elimLines==5 && SignalHudNeedsKillFeed());
+        assert(faceRequests==int(suite==HudSuite::Signal || suite==HudSuite::DeadPrint));
+        if (isKoi()) assert(!mounts && fishDraws==1 && ui.koi.roster==0);
+        if (isPrint()) assert(ui.print.directorY==39);
+        faceRequests=elimLines=0;
+        g_dbgLifeState=2;
+        assert(SignalHudBegin() && !ui.self);
+        SignalHudPaint();
+        assert(!faceRequests && !SignalHudReplacingWeapon() && elimLines==5);
+        g_dbgLifeState=0;
+        g_dbgLocalTeam=1;
+        g_teamHudSlots[1].idleOwnerUid=g_localUserId;
+        assert(SignalHudBegin() && ui.self==&g_teamHudSlots[1]);
+        SignalHudPaint();
+        assert(faceRequests==int(suite==HudSuite::Signal || suite==HudSuite::DeadPrint));
+        g_dbgLocalTeam=2;
+        HudSuiteMask(suite)&=~(1<<SigSelfOnly);
+        faceRequests=0;
+        assert(SignalHudBegin());
+        SignalHudPaint();
+        assert(faceRequests>=3);
     }
     Gdiplus::GdiplusShutdown(token);
-    puts("PASS SIGNAL, DEAD PRINT and ORBIT layout, AA, gear, survivor ownership, independent feed, portrait fallback, victim colors and UI reload");
+    puts("PASS SIGNAL, DEAD PRINT, ORBIT and KOI layout, AA, gear, survivor ownership, independent feed, portrait fallback, victim colors and UI reload");
 }
 """
 

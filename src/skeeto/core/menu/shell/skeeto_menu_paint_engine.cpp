@@ -495,6 +495,8 @@ void MenuPaintEngine() {
 		case kMenuPageHudSuites:
 		case kMenuPageOrbit:
 		case kMenuPageOrbitParts:
+		case kMenuPageKoi:
+		case kMenuPageKoiParts:
 		case kMenuPageDeadPrint:
 		case kMenuPageDeadPrintParts:
 		case kMenuPageSignal:

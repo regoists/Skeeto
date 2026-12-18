@@ -11,7 +11,8 @@ enum Mark {
 	Plate, Edge, Secondary, SecondaryEdge, Item, ItemEdge, Speed, Accent,
 	Bar, Stripes, Rail, Life, Buffer, Track, Dots, ArcBase, ArcFill, Rhythm,
 	Moth, Sun, Rays, Card, CardEdge, CardTilt, CardTiltEdge, CardFan, CardFanEdge,
-	OrbitDial, OrbitCharge, OrbitWing, OrbitScale, OrbitSocket, OrbitLogo, OrbitRail, OrbitFrame, OrbitHeart, OrbitMeter, Count
+	OrbitDial, OrbitCharge, OrbitWing, OrbitScale, OrbitSocket, OrbitLogo, OrbitRail, OrbitFrame, OrbitHeart, OrbitMeter,
+	KoiFish, KoiSurf, KoiKnot, KoiWake, KoiRail, KoiSeal, KoiWash, KoiPetal, KoiMount, KoiSash, KoiStar, Count
 };
 struct Size { int w, h; };
 inline constexpr Size sizes[] = {
@@ -22,7 +23,8 @@ inline constexpr Size sizes[] = {
 	{153,68},{153,68},{123,68},{123,68},{98,68},{98,68},{133,10},{43,7},
 	{239,11},{239,11},{239,11},{280,19},{280,19},{280,19},{172,106},{24,84},{24,84},{36,7},
 	{168,84},{104,104},{144,144},{84,108},{84,108},{84,108},{84,108},{84,108},{84,108},
-	{206,206},{206,206},{236,34},{236,34},{66,66},{76,66},{218,10},{78,62},{116,24},{36,14}
+	{206,206},{206,206},{236,34},{236,34},{66,66},{76,66},{218,10},{78,62},{116,24},{36,14},
+	{160,156},{312,54},{42,72},{288,32},{190,14},{86,86},{222,76},{36,20},{72,72},{120,68},{18,30}
 };
 static_assert(sizeof(sizes)/sizeof(Size) == Count);
 constexpr int Width(Mark key, bool print) {

@@ -173,7 +173,7 @@ static bool ComposeHonoursMask() {
 	nav::Mesh mesh;
 	const Vec teammates[] = {{100, 200 + 5000, 0}, {100 + 200, 200, 0}};
 	for (int shape = 0; shape < 2; ++shape)
-	for (int style = 0; style < 2; ++style)
+	for (int style = 0; style < 4; ++style)
 		for (int rotate = 0; rotate < 2; ++rotate) {
 			const View v = MakeView(rotate != 0, 37, style, shape);
 			raster.Build(mesh, v, teammates, 2);
@@ -242,12 +242,15 @@ static bool TerrainContoursBlend() {
 	nav::Mesh mesh;
 	mesh.areas = &floor;
 	mesh.count = 1;
-	for (int style = 0; style < 2; ++style) {
+	for (int style = 0; style < 4; ++style) {
 		const View view = MakeView(true, 37, style);
 		raster.BuildTerrain(mesh, view);
 		if (raster.activeAreas != 1 || raster.budgetExceeded) return false;
 		const unsigned clear = raster.rgba[0];
 		const unsigned inside = raster.rgba[160 * Pixels + 160];
+		// Check the real terrain samples, before markers and the display mask.
+		if (style==SurveyStyle && ((inside&255)<220 || (inside&255)<=(clear&255))) return false;
+		if (style==BloomStyle && ((inside&255)<200 || (inside&255)<=((inside>>16)&255))) return false;
 		if (inside == clear || raster.terrain[160 * Pixels + 160] != inside) return false;
 		int softened = 0;
 		for (int i = 0; i < Pixels * Pixels; ++i) {
@@ -270,8 +273,9 @@ static bool HigherResolutionPreservesProjection() {
 	nav::Mesh mesh;
 	mesh.areas = &area;
 	mesh.count = 1;
-	for (int shape = 0; shape < 2; ++shape) {
-		const View view = MakeView(true, 37, shape, shape);
+	for (int shape = 0; shape < 2; ++shape)
+	for (int style = 0; style < 4; ++style) {
+		const View view = MakeView(true, 37, style, shape);
 		raster.Build(mesh, view);
 		detailed.Build(mesh, view);
 		screen.Resolve(detailed.rgba,DetailedPixels,DetailedPixels,view);

@@ -248,6 +248,8 @@ if (categoryRoot) {
 						value ? L"方形" : L"圆盘"));
 			else if (index == kNavStyleSetting)
 				swprintf_s(buf, 192, L"[%d] %s [%s]", row + 1, name,
+					value == 3 ? UiText(UiId::NavMapStyleBloom, L"星霓") :
+					value == 2 ? UiText(UiId::NavMapStyleSurvey, L"测绘手稿") :
 					UiText(value ? UiId::NavMapStyleTactical : UiId::NavMapStyleClassic,
 						value ? L"战术夜视" : L"经典"));
 			else if (index == kNavItemStyleSetting)

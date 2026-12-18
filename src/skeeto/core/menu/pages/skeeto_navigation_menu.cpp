@@ -22,6 +22,8 @@ void NavMenuAdjust(int direction) {
 		value = value ? 0 : 1;
 	else if (index == 9)
 		value = (value + direction + (int)skeeto_nav::GoalCount() + 1) % ((int)skeeto_nav::GoalCount() + 1);
+	else if (index == kNavStyleSetting)
+		value = (value + direction + 4) % 4;
 	else if (index == kNavArrowColorSetting)
 		value = (value + direction + 7) % 7;
 	else
@@ -58,7 +60,7 @@ bool NavigationMenuKey(int digit) {
 			NavMenuSetAndSave(0, skeeto_nav::Enabled() ? 0 : 1);
 		} else {
 			g_navMenuSel = index;
-			if (skeeto_nav::Maximum(index) == 1) NavMenuAdjust(+1);
+			if (skeeto_nav::Maximum(index) == 1 || index == kNavStyleSetting) NavMenuAdjust(+1);
 		}
 		EngClientCmd("play buttons/button14");
 		return true;

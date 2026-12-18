@@ -64,6 +64,7 @@ TABLES = {
     "kSoundVolumeAuxMenuItems": "kMenuPageSoundVolume",
     "kHudSuites": "kMenuPageHudSuites", "kSignalMenu": "kMenuPageSignal",
     "kDeadPrintMenu": "kMenuPageDeadPrint", "kOrbitMenu": "kMenuPageOrbit",
+    "kKoiMenu": "kMenuPageKoi",
     "kSignalParts": "kMenuPageSignalParts",
     "kCustomHudMenu": "kMenuPageCustomHudHub",
     "kHudSteamAvatarMenuItems": "kMenuPageHudSteamAvatars",
@@ -636,6 +637,7 @@ def build(*, table_targets=None):
                 table_targets.setdefault(table, []).append((ident, *destination))
             add(page,sub,row,ident,zh,hint,action,target,True)
             if table == "kSignalParts":
+                add(number("kMenuPageKoiParts"),sub,row,ident,zh,hint,action,target,True)
                 add(number("kMenuPageOrbitParts"),sub,row,ident,zh,hint,action,target,True)
                 add(number("kMenuPageDeadPrintParts"),sub,row,ident,zh,hint,action,target,True)
     # Native chat and console share one target-filtered source table.
@@ -737,6 +739,7 @@ def build(*, table_targets=None):
         aliases=[]
         if '镜像' in name:aliases+=['翻转','mirror','flip']
         if '持枪' in name+context and ('位置' in name or '视角' in name):aliases+=['枪的位置','枪模','viewmodel']
+        if r['id']=='NavLabel46':aliases+=['战术夜视','测绘手稿','星霓','粉色','tactical night','survey chart','starbloom']
         if '准星' in name:aliases+=['crosshair']
         if '雷达' in name:aliases+=['radar','找东西']
         if '命中反馈' in name:aliases+=['hitmarker','hit feedback']

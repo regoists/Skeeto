@@ -17,12 +17,15 @@ extern bool g_optStockHudSteamAvatars;
 extern int g_hudResolutionScaleRawPct;
 
 bool HudCustomHidden();
-enum SignalPart { SigKills, SigDirector, SigMemory, SigNetwork, SigTime, SigFeed, SigAmmo, SigAnnouncement, SigCount };
-constexpr int kSignalAll = (1 << SigCount) - 1;
+enum SignalPart { SigKills, SigDirector, SigMemory, SigNetwork, SigTime, SigFeed, SigAmmo, SigAnnouncement, SigSelfOnly };
+// Self only is a suite mode, outside the eight component bits saved in *_parts.
+constexpr int kSignalAll = (1 << SigSelfOnly) - 1;
 extern int g_signalMask;
 extern int g_orbitMask;
+extern int g_koiMask;
 extern int g_deadPrintMask;
 inline int& HudSuiteMask(HudSuite suite) {
+	if (suite == HudSuite::Koi) return g_koiMask;
 	return suite == HudSuite::Orbit ? g_orbitMask : suite == HudSuite::DeadPrint ? g_deadPrintMask : g_signalMask;
 }
 inline bool HudSuiteEnabled() { return g_hudSuite != HudSuite::Off; }

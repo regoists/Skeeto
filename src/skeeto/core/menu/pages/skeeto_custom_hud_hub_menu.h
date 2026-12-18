@@ -121,18 +121,27 @@ static constexpr HudSuiteMenuItem kHudSuites[] = {
 	{UiId::SignalName, L"SIGNAL HUD套件", kMenuPageSignal, -1},
 	{UiId::DeadPrintName, L"DEAD PRINT HUD套件", kMenuPageDeadPrint, -1},
 	{UiId::OrbitName, L"ORBIT HUD套件", kMenuPageOrbit, -1},
+	{UiId::KoiName, L"KOI HUD套件", kMenuPageKoi, -1},
 };
 static constexpr HudSuiteMenuItem kOrbitMenu[] = {
 	{UiId::OrbitMaster, L"启用 ORBIT", -1, -1},
 	{UiId::OrbitParts, L"ORBIT 组件", kMenuPageOrbitParts, -1},
+	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, SigSelfOnly},
+};
+static constexpr HudSuiteMenuItem kKoiMenu[] = {
+	{UiId::KoiMaster, L"启用 KOI", -1, -1},
+	{UiId::KoiParts, L"KOI 组件", kMenuPageKoiParts, -1},
+	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, SigSelfOnly},
 };
 static constexpr HudSuiteMenuItem kDeadPrintMenu[] = {
 	{UiId::DeadPrintMaster, L"启用 DEAD PRINT", -1, -1},
 	{UiId::DeadPrintParts, L"DEAD PRINT 组件", kMenuPageDeadPrintParts, -1},
+	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, SigSelfOnly},
 };
 static constexpr HudSuiteMenuItem kSignalMenu[] = {
 	{UiId::SignalMaster, L"启用 SIGNAL", -1, -1},
 	{UiId::SignalParts, L"SIGNAL 组件", kMenuPageSignalParts, -1},
+	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, SigSelfOnly},
 };
 static constexpr HudSuiteMenuItem kSignalParts[] = {
 	{UiId::SignalPart1, L"击杀统计 · 前五类", -1, SigKills},
@@ -144,7 +153,7 @@ static constexpr HudSuiteMenuItem kSignalParts[] = {
 	{UiId::SignalPart7, L"弹药弧", -1, SigAmmo},
 	{UiId::SignalPart8, L"击杀广播", -1, SigAnnouncement},
 };
-static_assert(_countof(kSignalParts) == SigCount && SigCount <= kMenuItemsPerPage);
+static_assert(_countof(kSignalParts) == SigSelfOnly && _countof(kSignalParts) <= kMenuItemsPerPage);
 struct HudSuitePage {
 	const HudSuiteMenuItem* items;
 	int count, parent;
@@ -155,6 +164,8 @@ inline HudSuitePage HudSuiteLookup(int page) {
 	case kMenuPageHudSuites: return {kHudSuites,_countof(kHudSuites),kMenuPageRoot};
 	case kMenuPageOrbit: return {kOrbitMenu,_countof(kOrbitMenu),kMenuPageHudSuites,HudSuite::Orbit};
 	case kMenuPageOrbitParts: return {kSignalParts,_countof(kSignalParts),kMenuPageOrbit,HudSuite::Orbit};
+	case kMenuPageKoi: return {kKoiMenu,_countof(kKoiMenu),kMenuPageHudSuites,HudSuite::Koi};
+	case kMenuPageKoiParts: return {kSignalParts,_countof(kSignalParts),kMenuPageKoi,HudSuite::Koi};
 	case kMenuPageDeadPrint: return {kDeadPrintMenu,_countof(kDeadPrintMenu),kMenuPageHudSuites,HudSuite::DeadPrint};
 	case kMenuPageDeadPrintParts: return {kSignalParts,_countof(kSignalParts),kMenuPageDeadPrint,HudSuite::DeadPrint};
 	case kMenuPageSignal: return {kSignalMenu,_countof(kSignalMenu),kMenuPageHudSuites,HudSuite::Signal};
@@ -170,6 +181,8 @@ void HudSuiteMenuPaint(Line line, Rule rule, Footer footerNav, COLORREF title, C
 	line(10,title,g_menuPage == kMenuPageHudSuites ? UiText(UiId::HudSuitesTitle,L"HUD套件")
 		: g_menuPage == kMenuPageOrbit ? UiText(UiId::OrbitName,L"ORBIT HUD套件")
 		: g_menuPage == kMenuPageOrbitParts ? UiText(UiId::OrbitParts,L"ORBIT 组件")
+		: g_menuPage == kMenuPageKoi ? UiText(UiId::KoiName,L"KOI HUD套件")
+		: g_menuPage == kMenuPageKoiParts ? UiText(UiId::KoiParts,L"KOI 组件")
 		: g_menuPage == kMenuPageDeadPrint ? UiText(UiId::DeadPrintName,L"DEAD PRINT HUD套件")
 		: g_menuPage == kMenuPageDeadPrintParts ? UiText(UiId::DeadPrintParts,L"DEAD PRINT 组件")
 		: g_menuPage == kMenuPageSignal ? UiText(UiId::SignalName,L"SIGNAL HUD套件")
@@ -193,6 +206,8 @@ void HudSuiteMenuPaint(Line line, Rule rule, Footer footerNav, COLORREF title, C
 	}
 	if (g_menuPage == kMenuPageOrbit)
 		SurfWrapDesign(y,muted,UiText(UiId::OrbitDesc,L"    轨道：顶部生命弧，左下弹药仪表，右侧队伍。套件互斥，分别保存组件设置。"),MenuHintGap());
+	if (g_menuPage == kMenuPageKoi)
+		SurfWrapDesign(y,muted,UiText(UiId::KoiDesc,L"    锦鲤：左上水纹显示血量，右侧朱红签标记装备，队友在底部横排。套件互斥，分别保存组件设置。"),MenuHintGap());
 	if (g_menuPage == kMenuPageDeadPrint)
 		SurfWrapDesign(y,muted,UiText(UiId::DeadPrintDesc,L"    末日铅印：上方横排队友，下方蛾纹两侧显示血量与弹药，右下角为装备手牌。套件互斥，分别保存组件设置。"),MenuHintGap());
 	if (page.items == kSignalParts)

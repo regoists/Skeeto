@@ -14,7 +14,7 @@ Start with what the player needs to see or do. Locate the actual producer, rende
 | Task | Branch | Must distinguish |
 | --- | --- | --- |
 | In-game status, ammo, memory, TAB, chapter settle | Custom in-game HUD | Combat glance, screen layout, metric semantics, demo preview |
-| HUD suites, bespoke digits, textured instruments | [Suite design and rendering](references/hud-suites.md) | Art direction, output pixel size, shared data, safe replacement of stock HUD |
+| HUD suites, bespoke digits, textured instruments | [Suite design and rendering](references/hud-suites.md) | Distinct compositions, combat states, component independence, texture color and preview fidelity |
 | World names, nav arrows, entity markers | World HUD | World anchors, projection, distance, occlusion, multi-target density |
 | Ammo arcs / reload rings in an independent transparent window | Overlay HUD | Paint sampling vs UI paint thread, pixel clarity, snapshot and window lifecycle |
 | Custom main menu, buttons, sliders, schemes, editor | Main-menu UI | Mouse interaction, hierarchy and focus, native dialogs, independent schemes and background engine |
@@ -28,6 +28,7 @@ Pure hit/kill feedback asset work uses `$skeeto-hit-feedback`. When changing onl
 
 - **Local fix or screenshot review.** Reproduce the visible problem with the relevant input, geometry or state. Check the nearest affected layout and keep working behavior intact. A clipped label seldom needs a new composition.
 - **New layout or substantial redesign.** Identify the primary signal, reading order, available space and interactions. Use the user's references and accepted examples to inform the design. Choose the composition and visual language that best serve this case. Use a sketch or short brief if it resolves a real tradeoff.
+- **New suite or visual refinement.** For a distinct theme, compare the silhouettes and reading order of plausible layouts before choosing a palette. For a design the user already likes, preserve the parts they value and refine the specific weak spots. See [the suite guide](references/hud-suites.md) for examples and ways to test a direction.
 - **Implementation.** Trace the current data, refresh rate, rendering, hit testing and config. Define what remains visible when data is absent, stale, clipped, or a texture fails. Verify bounds with real text and the densest supported content. Keep layout, input and preview geometry consistent.
 - **Scope.** A concept, review, code change and live acceptance are distinct deliverables. Work from the facts available. Ask only when the answer would materially change meaning, ownership or layout.
 

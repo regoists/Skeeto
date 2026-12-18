@@ -11,23 +11,23 @@ RESOURCE = locate("skeeto_player_resource.cpp")
 NAV_STUBS = r"""
 #include <cassert>
 constexpr int kMenuPageNavigation=1,kMenuPageNavDisplay=2,kMenuPageNavRoute=3,
- kMenuPageNavSupplies=4,kMenuPageNavWeapons=5,kNavArrowColorSetting=47,kNavWorldHudSetting=51;
+ kMenuPageNavSupplies=4,kMenuPageNavWeapons=5,kNavStyleSetting=46,kNavArrowColorSetting=47,kNavWorldHudSetting=51;
 int g_menuPage=kMenuPageNavDisplay,g_menuSub=0,g_navMenuSel=0,saveCount=0;
 namespace skeeto_nav {
 constexpr int kSettingCount=59; int values[59]={1,300,1200,1};
 int Get(int i){return values[i];}
 void Set(int i,int v){values[i]=v;}
-int Maximum(int i){return i==1?480:i==2?4200:1;}
+int Maximum(int i){return i==kNavStyleSetting?3:i==1?480:i==2?4200:1;}
 int Minimum(int i){return i==1?180:i==2?600:0;}
 unsigned GoalCount(){return 0;}
 bool Enabled(){return values[0]!=0;}
 bool Active(){return Enabled();}
 void BeginEdit(){} void Reload(){} void BeginWorldHudEdit(){}
 }
-bool NavMenuHasSettingSelection(){return g_navMenuSel>=0 && g_navMenuSel<9;}
+bool NavMenuHasSettingSelection(){return g_navMenuSel==kNavStyleSetting || (g_navMenuSel>=0 && g_navMenuSel<9);}
 int NavMenuStep(int i){return i==1?20:1;}
 int ClampAdd(int v,int d,int lo,int hi){v+=d;return v<lo?lo:v>hi?hi:v;}
-int NavMenuSettingIndexForRow(int,int,int row){return row>=0 && row<4?row:-1;}
+int NavMenuSettingIndexForRow(int,int,int row){return row==2?kNavStyleSetting:row==4?1:row==0?0:-1;}
 struct {int targetPage;} kNavCategoryItems[]={{kMenuPageNavDisplay}};
 int NavCategoryItemCount(){return 1;}
 void EngClientCmd(const char*){} void MenuToggle(){} void MenuMarkDirty(){}
@@ -91,8 +91,14 @@ int main(){
  assert(!skeeto_nav::Enabled() && saveCount==1);
  NavMenuAdjust(-1);
  assert(!skeeto_nav::Enabled() && saveCount==1);
- assert(NavigationMenuKey(2)); NavMenuAdjust(+1);
+ assert(NavigationMenuKey(5)); NavMenuAdjust(+1);
  assert(skeeto_nav::Get(1)==320 && !skeeto_nav::Enabled() && saveCount==2);
+ for(int i=1;i<=4;++i) {
+   assert(NavigationMenuKey(3));
+   assert(skeeto_nav::Get(kNavStyleSetting)==i%4);
+ }
+ NavMenuAdjust(-1);
+ assert(skeeto_nav::Get(kNavStyleSetting)==3 && !skeeto_nav::Enabled() && saveCount==7);
 }
 """, "nav_menu_toggle")
 

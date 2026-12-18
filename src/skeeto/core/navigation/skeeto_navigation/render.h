@@ -124,8 +124,14 @@ inline Point TeamPoint(const View& v,Vec p,bool* clamped=nullptr){
     const float reach=12*v.markerScale;
     return EdgePoint(v,p,nav::Min(TeamRadius,TickOuter-reach),reach,clamped);
 }
-struct DiscPalette {unsigned casing,accent,major,minor,badge;};
+constexpr int SurveyStyle=2,BloomStyle=3;
+struct DiscPalette {
+    unsigned casing,accent,major,minor,badge;
+    unsigned northEdge=Color(255,102,76),north=Color(199,54,40);
+};
 inline DiscPalette Palette(int style){
+    if(style==SurveyStyle)return {Color(29,48,54),Color(211,153,76),Color(34,50,52),Color(64,82,84),Color(255,240,200)};
+    if(style==BloomStyle)return {Color(26,9,52),Color(224,147,255),Color(255,214,249),Color(252,190,236),Color(66,23,94),Color(255,181,238),Color(179,30,132)};
     return style?DiscPalette{Color(6,14,16),Color(227,181,104),Color(255,225,160),Color(183,164,124),Color(28,31,26)}
                 :DiscPalette{Color(5,11,21),Color(94,191,222),Color(176,240,255),Color(115,164,193),Color(12,28,44)};
 }
@@ -172,6 +178,32 @@ struct Display {
         if(depth>44*scale&&nav::Abs(distance-(Pixels-16)*.25f*scale)>1.f)
             return {0xff000000u,256};
         const auto palette=Palette(style);
+        if(style==SurveyStyle){
+            // A paper margin with two ink rules and brass registration tabs.
+            // Cache the range circle with the bezel, above the terrain.
+            const float d=depth/scale;
+            if(d<5.8f){
+                const float ruled=nav::Max(Stroke(depth-3.9f*scale,scale),Sat(1.65f*scale-depth+.5f));
+                const unsigned paper=nav::Min(x,y)<4*scale?palette.accent:palette.badge;
+                return {Lerp(paper,palette.casing,unsigned(ruled*256))|(unsigned(alpha*255+.5f)<<24),0};
+            }
+            const float ring=Stroke(distance-76*scale,1);
+            const unsigned tone=unsigned(50*ring+72*Sat(1-d/23));
+            return {palette.casing,256-tone};
+        }
+        if(style==BloomStyle){
+            // Two luminous filaments meet at four white flares.
+            const float d=depth/scale,axis=nav::Min(x,y)/scale;
+            const float flare=Sat(1-axis/26);
+            const float wire=Stroke(depth-2*scale,nav::Max(1.f,1.4f*scale));
+            const float light=Sat(wire+.48f*Stroke(depth-4.7f*scale,1)+.48f*flare*flare);
+            const float glow=Sat(1-d/19);
+            const unsigned hue=Lerp(palette.accent,Color(255,149,190),unsigned(256*y/(x+y+1)));
+            const unsigned tint=Lerp(hue,palette.major,unsigned(256*flare));
+            const unsigned ink=Lerp(palette.casing,tint,unsigned(256*Sat(light+.32f*glow*glow)));
+            const float opacity=Sat(1.5f-d*.17f)+.32f*glow;
+            return {ink|(unsigned(alpha*255+.5f)<<24),256-unsigned(256*Sat(opacity))};
+        }
         const float inset=nav::Max(1.65f,2.65f*scale);
         const float rim=nav::Max(1.f,1.1f*scale);
         const float along=nav::Min(x,y)/scale;
@@ -433,8 +465,11 @@ struct RasterAt {
     }
     void BuildTerrain(const nav::Mesh& mesh,const View& v){
         ++terrainBuilds;
-        const bool tactical=v.style!=0;
-        activeAreas=pixelWork=0;budgetExceeded=false;for(int i=0;i<Size*Size;++i){coverage[i]=0;heightColor[i]=0;rgba[i]=tactical?Color(14,24,24):Color(11,20,34);}
+        const bool tactical=v.style==1,survey=v.style==SurveyStyle;
+        const bool bloom=v.style==BloomStyle;
+        const unsigned ground=bloom?Color(89,60,108):survey?Color(137,165,163):tactical?Color(14,24,24):Color(11,20,34);
+        activeAreas=pixelWork=0;budgetExceeded=false;
+        for(int i=0;i<Size*Size;++i){coverage[i]=0;heightColor[i]=0;rgba[i]=ground;}
         FindWalkableFloor(mesh,v);
         const float reach=v.range*1.5f;
         mesh.grid.Query(mesh.areas,mesh.count,v.player.x-reach,v.player.y-reach,v.player.x+reach,v.player.y+reach,
@@ -447,9 +482,40 @@ struct RasterAt {
                 // Light the upper and left banks. Keep the contour on the floor side
                 // so narrow passages and stacked floors retain their true footprint.
                 const bool lit=coverage[at-Size]!=2||coverage[at-1]!=2;
+                if(bloom){
+                    // Rose in the upper streets fades into violet in the foreground.
+                    const unsigned rose=((Size-y)*18+Size/2)/Size;
+                    rgba[at]=detail[at]==3?Color(205,132,179):
+                        edge?(major?(lit?Color(255,243,237):Color(255,198,235)):Color(247,177,214)):
+                        Color(192+h/8+rose*2,112+h/6+rose,193+h/8-rose);
+                    continue;
+                }
+                if(survey){
+                    rgba[at]=detail[at]==3?Color(209,188,148):
+                        edge?(major?(lit?Color(53,67,65):Color(33,49,50)):Color(161,143,105)):
+                        Color(235+h/13,210+h/7,164+h/5);
+                    continue;
+                }
                 rgba[at]=tactical
                     ? detail[at]==3?Color(64,81,65):edge?(major?(lit?Color(214,230,198):Color(139,175,147)):Color(106,128,99)):Color(39+h/9,76+h/7,71+h/9)
                     : detail[at]==3?Color(56,80,100):edge?(major?(lit?Color(207,233,248):Color(123,162,193)):Color(96,126,151)):Color(42+h/9,74+h/7,103+h/8);}
+            else if(bloom){
+                if(detail[at]==2)rgba[at]=Color(148,94,155);
+                else if(coverage[at-Size]==2||coverage[at+Size]==2||coverage[at-1]==2||coverage[at+1]==2)
+                    rgba[at]=Color(210,81,155);
+                else if(level==1)rgba[at]=Color(126,83,143);
+                else if(coverage[at-2*Size]==2||coverage[at+2*Size]==2||coverage[at-2]==2||coverage[at+2]==2)
+                    rgba[at]=Color(148,66,133);
+            }
+            else if(survey){
+                // Restrict engraving to negative space, leaving paths clean at small sizes.
+                constexpr int spacing=int(8*Scale),grid=Size/8;
+                if(detail[at]==2)rgba[at]=Color(182,182,150);
+                else if(coverage[at-Size]==2||coverage[at-2*Size]==2)rgba[at]=Color(68,94,95);
+                else if(level==1)rgba[at]=Color(166,184,168);
+                else if(x%grid==0||y%grid==0)rgba[at]=Color(100,130,131);
+                else if((x+y)%spacing<int(2*Scale))rgba[at]=Color(120,149,149);
+            }
             else if(detail[at]==2)rgba[at]=tactical?Color(48,70,57):Color(48,69,84);
             else if(coverage[at-Size]==2||coverage[at-2*Size]==2)
                 rgba[at]=tactical?Color(35,54,42):Color(26,49,71);
@@ -458,9 +524,19 @@ struct RasterAt {
         FilterTerrain();
         // Sparse registration marks stay behind the floor, route and actors.
         constexpr int pitch=Size/8;
-        const unsigned grid=tactical?Color(165,178,133):Color(141,180,217);
+        const unsigned grid=survey?Color(10,34,48):tactical?Color(165,178,133):Color(141,180,217);
         for(int y=pitch;y<Size;y+=pitch)for(int x=pitch;x<Size;x+=pitch){
             if(coverage[y*Size+x]||detail[y*Size+x]==2)continue;
+            if(bloom){
+                // Sparse, uneven starbursts in the voids only.
+                const unsigned seed=(x/pitch*37+y/pitch*11)%7;
+                const int radius=int((seed==0?4:seed<3?2:1)*Scale);
+                const unsigned star=seed%2?Color(235,201,255):Color(255,208,230);
+                for(int j=1;j<=radius;++j)for(int at:{y*Size+x+j,y*Size+x-j,(y+j)*Size+x,(y-j)*Size+x})
+                    if(!coverage[at])terrain[at]=Mix(terrain[at],star,140*(radius-j+1)/radius);
+                terrain[y*Size+x]=Mix(terrain[y*Size+x],star,seed<3?210:99);
+                continue;
+            }
             const int arm=int(2*Scale);
             for(int j=-arm;j<=arm;++j){
                 if(!j)continue;
@@ -496,6 +572,32 @@ struct RasterAt {
         auto local=[&](float across,float forward){
             return Point{Center+k*(dx*forward-dy*across),Center+k*(dy*forward+dx*across)};
         };
+        if(v.style==SurveyStyle){
+            // The two colours share a spine. The pivot marks the exact player location.
+            const unsigned ink=Color(43,39,38),paper=Color(255,246,214);
+            const Point tip=local(0,19),tail=local(0,-13),left=local(-8,0),right=local(8,0);
+            Triangle(tip,left,tail,ink);Triangle(tip,right,tail,ink);
+            Line(tip,tail,ink,1);
+            Triangle(local(0,15),local(-6,0),local(0,-9),Color(246,71,39));
+            Triangle(local(0,15),local(6,0),local(0,-9),Color(177,31,28));
+            Triangle(local(-6,0),local(6,0),local(0,-9),paper);
+            Dot(local(0,0),ink,int(3*k+.5f));Dot(local(0,0),paper,int(1.5f*k+.5f));
+            return;
+        }
+        if(v.style==BloomStyle){
+            const unsigned ink=Color(39,8,56),light=Color(255,246,255),pink=Color(255,61,172);
+            const Point top=local(0,18),heel=local(0,-5);
+            Line(top,heel,ink,1);
+            for(float side:{-1.f,1.f}){
+                Triangle(top,local(side*12,-11),heel,ink);
+                Triangle(local(0,14),local(side*9,-8),local(0,-3),light);
+            }
+            Line(local(0,13),local(0,-3),light,1);
+            Triangle(local(0,9),local(-5,-5),local(5,-5),pink);
+            const Point tail=local(0,-10);
+            Dot(tail,ink,int(4*k));Dot(tail,pink,int(2*k+.5f));
+            return;
+        }
         // Feather out the heading fan in marker space, independent of the map range.
         const float unit=Scale*k;
         const Point a=TexturePoint(local(-24.6f,41)),b=TexturePoint(local(24.6f,41));
@@ -528,8 +630,8 @@ struct RasterAt {
         const int badge=int(NorthBadge(scale));
         if(!bearing){
             Dot(at,palette.badge,badge+2);
-            Dot(at,Color(255,102,76),badge);
-            Dot(at,Color(199,54,40),badge-2);
+            Dot(at,palette.northEdge,badge);
+            Dot(at,palette.north,badge-2);
         }else Dot(at,palette.badge,badge);
         const int weight=k>=1.5f?1:0;
         auto pen=[&](float x,float y,float u,float w){
@@ -557,6 +659,10 @@ struct RasterAt {
                 const float length=i%3?3.f:i%9?6.f:9.f;
                 if(i%9==0&&v.markerScale<=1.15f){
                     Cardinal({Center+tx*(TickOuter-8),Center+ty*(TickOuter-8)},i/9,kMarker,palette);
+                    continue;
+                }
+                if(v.style==BloomStyle&&i%3) {
+                    Dot({Center+tx*(TickOuter-2),Center+ty*(TickOuter-2)},palette.minor,1);
                     continue;
                 }
                 Line({Center+tx*(TickOuter-length),Center+ty*(TickOuter-length)},

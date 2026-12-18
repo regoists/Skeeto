@@ -9,7 +9,10 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 新增：
 - SkeetoScript 新增「Aim Down Sight (ADS)」：把枪平滑移到可调的瞄准位置，叠加在持枪视角调整之上，原版模型可用。绑定 +skeeto_ads 使用，默认关闭。
 - SkeetoScript 新增「检视物品」：播放原版检视或伸手动作。绑定 skeeto_inspect 使用，默认关闭。
-- 「HUD套件」新增 ORBIT（轨道），顶部双弧显示血量，左下环形弹药表和装备栏，右侧队友状态。三套 HUD 可切换，分别保存八项组件开关，死亡后保留队伍、关卡与统计信息。
+- 四套 HUD 各自新增「仅显示自己」选项，隐藏队友栏和导演面板中的队友头像，保留个人血条、装备和其他组件。默认仍显示队友。
+- 小地图新增「测绘手稿」和「星霓」。前者用浅纸色通道与朱红罗盘，后者用紫粉色发光轮廓和星芒。两款都能独立选择，支持圆盘与方形。
+- 「HUD套件」新增 KOI（锦鲤），左上水纹显示生命值，右侧卷轴用朱红签标出当前装备，队友在底部横排。八项组件开关单独保存，默认关闭套件。
+- 「HUD套件」新增 ORBIT（轨道），顶部双弧显示血量，左下环形弹药表和装备栏，右侧队友状态。四套 HUD 可切换，分别保存八项组件开关，死亡后保留队伍、关卡与统计信息。
 - 「HUD套件」新增 DEAD PRINT（末日铅印），队友横排在屏幕上沿，血量和弹药分列骷髅蛾两侧，右下角用扇形手牌显示装备。与 SIGNAL 互斥，分别保存八项组件开关。自身和世界互动进度条可单独选择「末日铅印」样式。
 - 「战斗增强与视听优化」第二页新增「关闭屏幕抖动」，抑制开火、受击、爆炸和地图震动，关闭走路时的视角起伏。仅影响画面，默认关闭。
 修改：
@@ -21,7 +24,10 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 Added:
 - SkeetoScript adds Aim Down Sight (ADS), which eases the gun to an adjustable aiming position on top of Viewmodel Adjust and works on stock models. Bind +skeeto_ads. Default off.
 - SkeetoScript adds Inspect Item, which plays the stock inspect or reach animation. Bind skeeto_inspect. Default off.
-- Added ORBIT with twin health arcs overhead, a lower-left ammo dial and inventory, and squad status on the right. All three HUD suites save eight component settings independently and keep squad, chapter and stats visible after survivor death.
+- Each HUD suite can now hide teammate panels and teammate director portraits independently. Self only keeps personal health, equipment and other components visible and is off by default.
+- Added Survey chart (paper paths and a red compass needle) and Starbloom (pink and violet contours with starlight) for round and square minimaps, independent of the HUD suite.
+- Added KOI to HUD suites with a koi and rippling health gauge, a vermilion tab for the active item and the squad across the bottom. KOI is off by default.
+- Added ORBIT with twin health arcs overhead, a lower-left ammo dial and inventory, and squad status on the right. All four HUD suites save eight component settings independently and keep squad, chapter and stats visible after survivor death.
 - Added DEAD PRINT to HUD suites with the squad across the top, health and ammo flanking a death’s-head moth and a fan of equipment cards. Switch between SIGNAL and DEAD PRINT with eight independent component settings per suite. Personal and world interaction bars can each select DEAD PRINT independently.
 - Disable screen shake on page 2 of Combat, audio and visuals reduces firing, damage, explosion and map shake and disables walking bob. Only the camera changes. Off by default.
 Changed:
