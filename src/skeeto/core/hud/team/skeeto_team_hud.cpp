@@ -1327,6 +1327,25 @@ bool TeamHudEntQualifies(int entIdx, void* e, int* outProp) {
 	return true;
 }
 
+// A heal can leave a decaying buffer behind. Only the part that fits above
+// solid health belongs in the HUD snapshot shared by the suites, team and TAB.
+static void TeamHudSampleHealthBuffer(TeamHudSlot& s, void* e) {
+	s.maxHp = 0;
+	if (g_offMaxHealth >= 0 && g_offMaxHealth <= 0x4000) {
+		const int* pm = (const int*)((uint8_t*)e + g_offMaxHealth);
+		if (PtrCommitted(pm) && *pm > 0 && *pm <= 1000) s.maxHp = *pm;
+	}
+	s.tempHp = ClientReadTempHealth(e, s.hp);
+	if (s.maxHp > 0) {
+		if (s.hp >= s.maxHp) s.tempHp = 0;
+		else if (s.hp >= 0 && s.tempHp > s.maxHp - s.hp) s.tempHp = s.maxHp - s.hp;
+	} else {
+		// An unknown maximum is not evidence of a 100 HP server limit.
+		const int total = s.hp + s.tempHp;
+		s.maxHp = total > 100 && total <= 1000 ? total : 100;
+	}
+}
+
 void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLocal, bool showIdleOwner) {
 	memset(&s, 0, sizeof(s));
 	if (!e || !EntReadable(e) || entIdx <= 0 || entIdx >= 2048) return;
@@ -1336,8 +1355,6 @@ void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLoc
 	s.isLocal = isLocal;
 	s.character = (faceCh >= 0 && faceCh < kTeamHudCharMax) ? faceCh : 0;
 	s.hp = 0;
-	s.maxHp = 100;
-	s.tempHp = 0;
 	s.dead = false;
 	s.incap = false;
 	s.hanging = false;
@@ -1361,11 +1378,7 @@ void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLoc
 		return;
 	}
 	s.hp = *(int*)((uint8_t*)e + g_offHealth);
-	if (g_offMaxHealth >= 0 && g_offMaxHealth <= 0x4000) {
-		int* pm = (int*)((uint8_t*)e + g_offMaxHealth);
-		if (PtrCommitted(pm) && *pm > 0 && *pm <= 1000) s.maxHp = *pm;
-	}
-	s.tempHp = ClientReadTempHealth(e, s.hp);
+	TeamHudSampleHealthBuffer(s, e);
 	if (g_offIsIncapacitated >= 0 && g_offIsIncapacitated <= 0x4000) {
 		unsigned char* pi = (unsigned char*)e + g_offIsIncapacitated;
 		if (PtrCommitted(pi)) s.incap = (*pi != 0);
@@ -1851,7 +1864,7 @@ void TeamWorldHudPaint() {
 		SurfFill(barX + barW - 3, barY + barH - 1, barX + barW, barY + barH);
 
 		wchar_t hpText[12]{};
-		swprintf_s(hpText, 12, L"%d", shownHp);
+		swprintf_s(hpText, 12, L"%d", !s.incap && s.hp > shownHp ? s.hp : shownHp);
 		const COLORREF tc = s.incap ? RGB(255, 198, 118) : RGB(228, 244, 232);
 		SurfTextAt(g_teamWorldFont, barX + barW + 5, y0 - 1, tc, hpText);
 	}

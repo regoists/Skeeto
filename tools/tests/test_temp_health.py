@@ -18,6 +18,9 @@ def main():
     tab = locate("skeeto_tab_board.cpp").read_text(encoding="utf-8-sig")
     assert "r.tempHp = dead ? 0 : s.tempHp;" in tab
     impl = require_block(netvars, r"int ClientReadTempHealth\(")
+    team = locate("skeeto_team_hud.cpp")
+    assert "TeamHudSampleHealthBuffer(s, e);" in team.read_text(encoding="utf-8-sig")
+    sample = require_block(team, r"static void TeamHudSampleHealthBuffer\(")
     source = r"""
 #include <cassert>
 #include <cmath>
@@ -25,7 +28,9 @@ def main():
 #include <cstring>
 #include <cstddef>
 using DWORD = unsigned long;
-struct Sample { float buffer, updated; };
+struct Sample { float buffer, updated; int maximum; };
+struct TeamHudSlot { int hp, maxHp, tempHp; };
+static int g_offMaxHealth = offsetof(Sample, maximum);
 static int g_offHealthBuffer = offsetof(Sample, buffer);
 static int g_offHealthBufferTime = offsetof(Sample, updated);
 static float decay = 0.27f, now = 5.f;
@@ -37,7 +42,7 @@ static bool CvarReadPair(void* var, int*, float* out) { *out = *static_cast<floa
 static bool PtrCommitted(const void* ptr) { return ptr != nullptr; }
 static DWORD GetTickCount() { return 1000; }
 static float EngClientCurTime() { return now; }
-""" + impl + r"""
+""" + impl + sample + r"""
 int main() {
     Sample s{10.f, 0.f}; // zero is a valid game timestamp
     assert(ClientReadTempHealth(&s, 50) == 8);
@@ -54,6 +59,24 @@ int main() {
     s = {5.f, 101.f}; // same signed elapsed time as the native function
     decay = 1.f;
     assert(ClientReadTempHealth(&s, 50) == 6);
+    auto check = [](int hp, int maximum, int expected, int cap) {
+        Sample player{30.f, 90.f, maximum};
+        TeamHudSlot slot{hp};
+        TeamHudSampleHealthBuffer(slot, &player);
+        assert(slot.hp == hp && slot.maxHp == cap && slot.tempHp == expected);
+        assert(player.buffer == 30.f);
+    };
+    decay = .27f; // 27.3 temporary HP remain after ten seconds
+    check(100, 100, 0, 100);
+    check(80, 100, 20, 100);
+    check(100, 140, 27, 140);
+    check(120, 140, 20, 140);
+    check(140, 140, 0, 140);
+    check(150, 200, 27, 200);
+    check(140, 100, 0, 100);
+    check(140, 0, 27, 167);
+    g_offMaxHealth = -1;
+    check(100, 100, 27, 127);
     g_offHealthBufferTime = -1;
     assert(ClientReadTempHealth(&s, 50) == 5);
     g_offHealthBuffer = -1;
@@ -62,7 +85,7 @@ int main() {
 """
     with tempfile.TemporaryDirectory(prefix="skeeto-temp-health-") as tmp:
         compile_run(source, Path(tmp))
-    print("PASS original temporary-health decay, zero-rate configuration and HUD wiring")
+    print("PASS temporary-health decay, per-survivor HUD limits, overheal and unknown limits")
 
 
 if __name__ == "__main__":
