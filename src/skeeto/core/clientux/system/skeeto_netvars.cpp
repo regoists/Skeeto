@@ -72,6 +72,7 @@ int g_offClientIntensity = -1;
 int g_offTongueOwner = -1;
 int g_offPounceAttacker = -1;
 int g_offJockeyAttacker = -1;
+int g_offJockeyVictim = -1;
 int g_offCarryAttacker = -1;
 int g_offPummelAttacker = -1;
 int g_offHangingTongue = -1;
@@ -289,6 +290,8 @@ void SkeetoResolveNetvars() {
 				g_offPounceAttacker = FindOffset(cc->table, "m_pounceAttacker");
 			if (g_offJockeyAttacker < 0)
 				g_offJockeyAttacker = FindOffset(cc->table, "m_jockeyAttacker");
+			if (g_offJockeyVictim < 0)
+				g_offJockeyVictim = FindOffset(cc->table, "m_jockeyVictim");
 			if (g_offCarryAttacker < 0)
 				g_offCarryAttacker = FindOffset(cc->table, "m_carryAttacker");
 			if (g_offPummelAttacker < 0)
@@ -431,8 +434,8 @@ void SkeetoResolveNetvars() {
 		g_offCkptReviveOther, g_offCkptSurvivorDamage);
 	Log("skeet action netvars customAbility=%d hunterPounce=%d lunge=%d",
 		g_offCustomAbility, g_offIsAttemptingToPounce, g_offIsLunging);
-	Log("teamhud cap tongue=%d pounce=%d jockey=%d carry=%d pummel=%d hangT=%d revive=%d prog=%d/%d adrenActive=%d",
-		g_offTongueOwner, g_offPounceAttacker, g_offJockeyAttacker, g_offCarryAttacker,
+	Log("teamhud cap tongue=%d pounce=%d jockey=%d/%d carry=%d pummel=%d hangT=%d revive=%d prog=%d/%d adrenActive=%d",
+		g_offTongueOwner, g_offPounceAttacker, g_offJockeyAttacker, g_offJockeyVictim, g_offCarryAttacker,
 		g_offPummelAttacker, g_offHangingTongue, g_offReviveOwner, g_offProgStart, g_offProgDur,
 		g_offAdrenalineActive);
 	StaggerHudResolveActivityFn();

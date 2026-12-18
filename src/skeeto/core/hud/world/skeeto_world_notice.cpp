@@ -46,12 +46,15 @@ bool WorldNoticeRockSkeetActive(DWORD now) {
 }
 
 // One fresh, height-qualified Paint sample per slot, keyed to the player userid.
-struct JockeyHeightSample { DWORD at; int uid; float floorZ; };
+// rideUntil covers the brief window where death clears m_jockeyVictim before the
+// kill/feedback consumer reads airborne state.
+struct JockeyHeightSample { DWORD at; int uid; float floorZ; DWORD rideUntil; };
 static JockeyHeightSample g_jockeyHeightSamples[65]{};
 static SRWLOCK g_jockeyHeightLock = SRWLOCK_INIT;
 static constexpr DWORD kJockeySampleIntervalMs = 25;
 static constexpr DWORD kJockeySampleMaxAgeMs = 60;
-static constexpr float kJockeyMinHeight = 24.f;
+static constexpr DWORD kJockeyRideLatchMs = 200;
+static constexpr float kJockeyMinHeight = 15.f;
 
 void WorldNoticeClearJockeyHeight(int slot) {
 	if (slot <= 0 || slot >= 65) return;
@@ -316,6 +319,15 @@ bool WorldNoticeReadAttackLeap(void* ent, int zombieClass) {
 	return false;
 }
 
+// Riding a survivor keeps the Jockey off world geometry; that must not count as a skeet.
+static bool JockeyIsRidingSurvivor(void* jockey) {
+	if (!jockey || g_offJockeyVictim < 0 || g_offJockeyVictim > skmem::kEntFieldMaxOff) return false;
+	int handle = 0;
+	if (!skmem::Copy(&handle, static_cast<const uint8_t*>(jockey) + g_offJockeyVictim, sizeof(handle)))
+		return false;
+	return EntIndexFromHandle(handle) > 0;
+}
+
 static bool JockeyFootprintClearsGround(const float (&feet)[3], void* jockey, float& floorZ) {
 	constexpr float depth = 48.f;
 	floorZ = feet[2] - depth;
@@ -362,31 +374,50 @@ void WorldNoticeSampleJockeyHeight() {
 		// Death may already have arrived in the entity update; keep the last live
 		// sample briefly for the corresponding death event, not for a respawn.
 		if (life != 0) continue;
-		WorldNoticeClearJockeyHeight(slot);
 		float feet[3]{};
 		if (!skmem::Copy(&flags, bytes + g_offFlags, sizeof(flags)) || (flags & 1)
 			|| !skmem::Copy(feet, bytes + g_offOrigin, sizeof(feet))
-			|| !std::isfinite(feet[0]) || !std::isfinite(feet[1]) || !std::isfinite(feet[2]))
+			|| !std::isfinite(feet[0]) || !std::isfinite(feet[1]) || !std::isfinite(feet[2])) {
+			WorldNoticeClearJockeyHeight(slot);
 			continue;
+		}
 		PlayerInfo player{};
-		float floorZ = 0.f;
-		if (!EngPlayerInfo(slot, &player) || player.userid <= 0 || !JockeyFootprintClearsGround(feet, entity, floorZ))
+		if (!EngPlayerInfo(slot, &player) || player.userid <= 0) {
+			WorldNoticeClearJockeyHeight(slot);
 			continue;
+		}
+		// Drop any prior airborne sample while attached; ride kills are not skeets.
+		if (JockeyIsRidingSurvivor(entity)) {
+			AcquireSRWLockExclusive(&g_jockeyHeightLock);
+			g_jockeyHeightSamples[slot] = {0, player.userid, 0.f, now + kJockeyRideLatchMs};
+			ReleaseSRWLockExclusive(&g_jockeyHeightLock);
+			continue;
+		}
+		float floorZ = 0.f;
+		if (!JockeyFootprintClearsGround(feet, entity, floorZ)) {
+			WorldNoticeClearJockeyHeight(slot);
+			continue;
+		}
 		AcquireSRWLockExclusive(&g_jockeyHeightLock);
-		g_jockeyHeightSamples[slot] = {now, player.userid, floorZ};
+		g_jockeyHeightSamples[slot] = {now, player.userid, floorZ, 0};
 		ReleaseSRWLockExclusive(&g_jockeyHeightLock);
 	}
 }
 
 bool WorldNoticeJockeyHighEnough(int slot, int uid) {
 	if (slot <= 0 || slot >= 65) return false;
+	const DWORD now = GetTickCount();
 	AcquireSRWLockShared(&g_jockeyHeightLock);
 	const JockeyHeightSample sample = g_jockeyHeightSamples[slot];
 	ReleaseSRWLockShared(&g_jockeyHeightLock);
-	if (sample.uid <= 0 || GetTickCount() - sample.at > kJockeySampleMaxAgeMs) return false;
+	void* entityPtr = EntGet(slot);
+	if (JockeyIsRidingSurvivor(entityPtr)) return false;
+	if (sample.uid <= 0) return false;
+	if (sample.rideUntil && (LONG)(sample.rideUntil - now) > 0) return false;
+	if (!sample.at || now - sample.at > kJockeySampleMaxAgeMs) return false;
 	// If the entity is still live and has already landed, do not use a sample
 	// from the preceding Paint. Post-death flags are not reliable ground evidence.
-	const auto* entity = static_cast<const uint8_t*>(EntGet(slot));
+	const auto* entity = static_cast<const uint8_t*>(entityPtr);
 	unsigned char life = 0;
 	int flags = 0;
 	if (entity && g_offLifeState >= 0 && g_offLifeState <= skmem::kEntFieldMaxOff

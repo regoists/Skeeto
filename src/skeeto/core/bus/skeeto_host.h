@@ -28,7 +28,7 @@ extern int g_offZombieClass, g_offIsGhost, g_offTankLookAtPlayer;
 extern int g_offUpgradeBitVec, g_offUpgradedAmmo, g_offHasDualWeapons;
 extern int g_offAmmoType, g_offMyWeapons, g_offAmmo, g_offHanging, g_offThirdStrike;
 extern int g_offClientIntensity;
-extern int g_offTongueOwner, g_offPounceAttacker, g_offJockeyAttacker;
+extern int g_offTongueOwner, g_offPounceAttacker, g_offJockeyAttacker, g_offJockeyVictim;
 extern int g_offCarryAttacker, g_offPummelAttacker, g_offHangingTongue;
 extern int g_offReviveOwner, g_offProgStart, g_offProgDur, g_offModelIndex;
 extern int g_offEffects, g_offOwnerEntity;

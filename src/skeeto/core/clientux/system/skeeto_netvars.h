@@ -40,6 +40,7 @@ extern int g_offIsGhost;
 extern int g_offIsIncapacitated;
 extern int g_offIsLunging;
 extern int g_offJockeyAttacker;
+extern int g_offJockeyVictim;
 extern int g_offLifeState;
 extern int g_offLifeStateCommon;
 extern int g_offMaxHealth;

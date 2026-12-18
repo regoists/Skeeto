@@ -1,4 +1,4 @@
-"""Production regression for Jockey ground clearance and death-time reuse."""
+"""Production regression for Jockey ground clearance, ride exclusion, and death-time reuse."""
 import _fixture_paths
 from pathlib import Path
 import tempfile
@@ -17,10 +17,11 @@ PRELUDE = r"""
 #include <cstring>
 #include "shared/skeeto_trace_types.h"
 
-struct Pawn { int team=3, zombieClass=5, flags=0; unsigned char life=0; float feet[3]={0,0,0}; };
+struct Pawn { int team=3, zombieClass=5, flags=0, victim=0; unsigned char life=0; float feet[3]={0,0,0}; };
 static Pawn pawn;
 static int g_offTeam=offsetof(Pawn,team), g_offZombieClass=offsetof(Pawn,zombieClass);
 static int g_offFlags=offsetof(Pawn,flags), g_offLifeState=offsetof(Pawn,life), g_offOrigin=offsetof(Pawn,feet);
+static int g_offJockeyVictim=offsetof(Pawn,victim);
 static bool g_optParry=false, g_optParrySkeet=true, g_optParryMeleeSkeet=false;
 static std::atomic_bool g_paintInGame{true};
 static bool tracking=true, canTrace=true, embedded=false, dormant=false;
@@ -36,6 +37,7 @@ struct PlayerInfo {int userid;};
 static bool EngPlayerInfo(int slot, PlayerInfo* p){assert(slot==2); p->userid=userid; return true;}
 static void* EntGet(int slot){return slot==2?&pawn:nullptr;}
 static bool EntNetDormant(int slot){assert(slot==2);return dormant;}
+static int EntIndexFromHandle(int h){return h;}
 static bool SkeetoFeaturesOn(){return true;}
 static bool WorldNoticeAirborneTrackingWanted(){return tracking;}
 static bool EngTraceLine(const float* a,const float* b,unsigned mask,void* skip,TraceResultPod* out){
@@ -52,11 +54,11 @@ CASES = r"""
 int main() {
     auto sample=[](float z){ pawn.feet[2]=z; clockMs+=25; WorldNoticeSampleJockeyHeight(); };
     sample(3); assert(!WorldNoticeJockeyHighEnough(2,userid));
-    sample(23); assert(!WorldNoticeJockeyHighEnough(2,userid));
-    sample(24); assert(WorldNoticeJockeyHighEnough(2,userid));
+    sample(14); assert(!WorldNoticeJockeyHighEnough(2,userid));
+    sample(15); assert(WorldNoticeJockeyHighEnough(2,userid));
     sample(36); assert(WorldNoticeJockeyHighEnough(2,userid));
     assert(!WorldNoticeJockeyHighEnough(2,userid+1));
-    pawn.feet[2]=23; pawn.life=1; assert(!WorldNoticeJockeyHighEnough(2,userid));
+    pawn.feet[2]=14; pawn.life=1; assert(!WorldNoticeJockeyHighEnough(2,userid));
     pawn.feet[2]=33; assert(WorldNoticeJockeyHighEnough(2,userid));
     clockMs+=61; assert(!WorldNoticeJockeyHighEnough(2,userid));
     pawn.life=0; sample(36); pawn.flags=1; assert(!WorldNoticeJockeyHighEnough(2,userid));
@@ -64,6 +66,14 @@ int main() {
     edgeZ=0; embedded=true; sample(36); assert(!WorldNoticeJockeyHighEnough(2,userid));
     embedded=false; canTrace=false; sample(36); assert(!WorldNoticeJockeyHighEnough(2,userid));
     canTrace=true; sample(99); assert(WorldNoticeJockeyHighEnough(2,userid));
+    // Ride latch: attached jockeys are airborne but never count as skeets, even after
+    // m_jockeyVictim clears on death before the kill consumer reads the sample.
+    pawn.victim=3; sample(99); assert(!WorldNoticeJockeyHighEnough(2,userid));
+    pawn.victim=0; assert(!WorldNoticeJockeyHighEnough(2,userid));
+    clockMs+=201; assert(!WorldNoticeJockeyHighEnough(2,userid));
+    sample(99); assert(WorldNoticeJockeyHighEnough(2,userid));
+    pawn.victim=3; assert(!WorldNoticeJockeyHighEnough(2,userid));
+    pawn.victim=0;
     WorldNoticeClearJockeyHeight(2); assert(!WorldNoticeJockeyHighEnough(2,userid));
     pawn.zombieClass=3; calls=0; sample(70); assert(!calls && !WorldNoticeJockeyHighEnough(2,userid));
     pawn.zombieClass=5; tracking=false; sample(70); assert(!calls);
@@ -75,6 +85,7 @@ if __name__ == "__main__":
     source = locate("skeeto_world_notice.cpp").read_text(encoding="utf-8-sig")
     state = source[source.index("struct JockeyHeightSample"):source.index("WorldNoticeState g_worldFfNotice")]
     body = "\n".join(block(source, pattern) for pattern in (
+        r"^static bool JockeyIsRidingSurvivor\(",
         r"^static bool JockeyFootprintClearsGround\(",
         r"^void WorldNoticeSampleJockeyHeight\(",
         r"^bool WorldNoticeJockeyHighEnough\(",
@@ -84,4 +95,4 @@ if __name__ == "__main__":
     assert gold.index("WorldNoticeJockeyHighEnough(") < gold.index("KillFeedMarkJockeyHead(")
     with tempfile.TemporaryDirectory(prefix="skeeto-jockey-height-") as temp:
         compile_run(PRELUDE + state + body + CASES, Path(temp))
-    print("PASS Jockey airshot: threshold, ledges, landings, failed traces, expiry, and isolation")
+    print("PASS Jockey airshot: 15u threshold, ride exclusion, ledges, landings, failed traces, expiry, and isolation")
