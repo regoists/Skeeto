@@ -192,16 +192,15 @@ int health(const TeamHudSlot& s) {
 	return std::clamp(s.hp,0,9999) + (s.incap || s.dead ? 0 : std::clamp(s.tempHp,0,9999));
 }
 
-void healthRail(const TeamHudSlot& s, int index, int x, int y) {
-	const bool self = index == kTeamHudCardMax;
-	const auto fill = self ? Life : Bar;
-	const auto w = Width(fill,isPrint()), h = sizes[fill].h;
+struct HealthSpan {
+	int solid, total, peak, fade;
+};
+
+HealthSpan healthSpan(const TeamHudSlot& s,int index,int w) {
 	const int cap = s.incap ? 300 : (s.maxHp > 0 ? s.maxHp : 100);
 	const int solid = w*std::clamp(s.hp,0,cap)/cap;
 	const int hp = (std::min)(health(s),cap);
 	const int total = w*hp/cap;
-	const COLORREF c = condition(s);
-	stamp(self ? Track : Rail,x,y,Paper);
 	// The live bar never lags. Only the lost portion lingers. Ignore single
 	// points of pill decay and discard the trail on a roster or health-cap change.
 	auto& t = trails[index];
@@ -216,10 +215,18 @@ void healthRail(const TeamHudSlot& s, int index, int x, int y) {
 	}
 	t.last = hp;
 	t.seen = ui.now;
-	if (t.peak > hp) {
-		const int age = int(ui.now-t.hit);
-		stamp(fill,x,y,Coral,190-age*190/420,total,w*t.peak/cap);
-	}
+	const int fade=t.peak>hp ? 190-int(ui.now-t.hit)*190/420 : 0;
+	return {solid,total,w*t.peak/cap,fade};
+}
+
+void healthRail(const TeamHudSlot& s, int index, int x, int y) {
+	const bool self = index == kTeamHudCardMax;
+	const auto fill = self ? Life : Bar;
+	const auto w = Width(fill,isPrint()), h = sizes[fill].h;
+	const auto [solid,total,peak,fade]=healthSpan(s,index,w);
+	const COLORREF c = condition(s);
+	stamp(self ? Track : Rail,x,y,Paper);
+	if (fade) stamp(fill,x,y,Coral,fade,total,peak);
 	stamp(fill,x,y,c,255,0,solid);
 	stamp(self ? Buffer : Stripes,x,y,c,255,solid,total);
 	if (s.revive >= 0 && s.revive <= 1)
@@ -251,8 +258,10 @@ void printFace(const TeamHudSlot& s, int x, int y, int size, int ordinal) {
 void intensity(const TeamHudSlot& s, int x, int y) {
 	const int value = std::clamp(s.intensity,0,100);
 	const auto c = s.dead ? Muted : value>=80 ? Coral : value>=50 ? Gold : Paper;
-	stamp(Rhythm,x,y-3,Paper,68);
-	if (value) stamp(Rhythm,x,y-3,c,255,0,(std::max)(4,36*value/100));
+	const auto meter=isOrbit() ? OrbitMeter : Rhythm;
+	const int top=y-sizes[meter].h/2;
+	stamp(meter,x,top,Paper,isOrbit() ? 105 : 68);
+	if (value) stamp(meter,x,top,c,255,0,(std::max)(4,36*value/100));
 	number(x+42,y,13,value,c);
 }
 
@@ -272,8 +281,8 @@ void orbitVitals(const TeamHudSlot& me) {
 	soft(Glow,cx-397,0,794,121,Ink,242);
 	soft(Glow,cx-194,0,388,108,c==Coral ? Coral : Ion,pulse);
 	soft(Glow,cx-87,0,174,116,Ink,186);
-	const int cap=me.incap ? 300 : me.maxHp>0 ? me.maxHp : 100;
-	const int solid=226*std::clamp(me.hp,0,cap)/cap, total=226*(std::min)(hp,cap)/cap;
+	const auto [solid,total,peak,fade]=healthSpan(me,kTeamHudCardMax,226);
+	stamp(OrbitHeart,cx-58,2,c);
 	for (int side : {-1,1}) {
 		const int origin=ui.px(cx+side*59);
 		auto layer=[&](Mark key,int start,int end,COLORREF tint,int alpha) {
@@ -285,18 +294,19 @@ void orbitVitals(const TeamHudSlot& me) {
 			blit(tile,origin+(side>0 ? offset : -ui.px(end)),ui.px(29),tile.w,tile.h,tint,alpha,side<0);
 		};
 		layer(OrbitScale,0,236,c,203);
-		layer(OrbitWing,0,236,Paper,58);
+		layer(OrbitWing,0,236,Muted,72);
+		if (fade) layer(OrbitWing,total,peak,Coral,fade);
 		layer(OrbitWing,0,solid,c,255);
 		layer(OrbitWing,solid,total,Paper,248);
-		soft(Glow,cx+side*(59+total)-42,39-21*total*total/(236*236),84,31,c,150);
+		if (total) soft(Glow,cx+side*(59+total)-37,42-21*total*total/(236*236),74,26,c,124);
 	}
-	centeredNumber(cx,48,hp<100 ? 55 : hp<1000 ? 42 : hp<10000 ? 35 : 30,hp,c==Mint ? Paper : c);
+	centeredNumber(cx,53,hp<100 ? 55 : hp<1000 ? 42 : hp<10000 ? 35 : 30,hp,c==Mint ? Paper : c);
 	const auto state=status(me);
 	const auto title=state ? state : me.name;
 	const int w=(std::min)(220,int(SurfTextWFont(ui.caption.handle,title)/ui.scale)+3);
-	label(ui.caption,cx-w/2,91,w,title,c);
-	if (me.tempHp>0 && !me.incap) stamp(Pill,cx+w/2+8,77,Paper);
-	if (me.revive>=0 && me.revive<=1) box(cx-90,106,int(180*me.revive),4,Paper);
+	label(ui.caption,cx-w/2,97,w,title,c);
+	if (me.tempHp>0 && !me.incap) stamp(Pill,cx+w/2+8,83,Paper);
+	if (me.revive>=0 && me.revive<=1) box(cx-90,113,int(180*me.revive),4,Paper);
 }
 
 void orbitSquad(const TeamHudSlot* const* rows,int n) {
@@ -320,17 +330,15 @@ void orbitSquad(const TeamHudSlot* const* rows,int n) {
 		const auto c=condition(s);
 		const int cy=top+pitch*i+pitch/2, face=ui.w-65;
 		const int x=face-faceSize/2, y=cy-faceSize/2;
-		soft(Glow,left-50,cy-44,372,88,Ink,180);
-		soft(Glow,face-62,cy-49,124,98,c,92);
+		soft(Glow,left-56,cy-42,366,84,Ink,204);
+		soft(Glow,face-48,cy-39,96,78,c,s.dead ? 24 : 59);
 		const int id=TeamHudBindPlayerFace(s.steamAccount,s.character,s.incap);
 		if (id>=0) {
 			tint(s.dead ? Muted : Paper,s.dead ? 114 : 255);
 			SurfDrawTextured(ui.px(x),ui.px(y),ui.px(x+faceSize),ui.px(y+faceSize),id);
 		} else if (!s.dead) centeredNumber(face,cy,22,i+1,Paper,true);
 		if (s.dead) stamp(Dead,face-13,cy-12,Paper);
-		box(x+faceSize+4,y,3,faceSize,c);
-		box(x+faceSize-10,y,14,2,c);
-		box(x+faceSize-10,y+faceSize-2,14,2,c);
+		stamp(OrbitFrame,face-39,cy-31,c,s.dead ? 115 : 246);
 		const auto state=status(s);
 		int end=left+218;
 		if (!s.dead) end-=number(end,cy-17,health(s)>999 ? 16 : 22,health(s),c,true)+10;
@@ -340,17 +348,19 @@ void orbitSquad(const TeamHudSlot* const* rows,int n) {
 			end-=w+8;
 		}
 		label(ui.name,left,cy-17,end-left,s.name,s.dead ? Muted : Paper);
-		const int cap=s.incap ? 300 : s.maxHp>0 ? s.maxHp : 100;
-		const int total=218*(std::min)(health(s),cap)/cap;
-		stamp(OrbitRail,left,cy-1,Muted,95);
+		const auto [solid,total,peak,fade]=healthSpan(s,i,218);
+		stamp(OrbitRail,left,cy-2,Muted,s.dead ? 50 : 88);
 		if (s.dead) continue;
-		const int solid=218*std::clamp(s.hp,0,cap)/cap;
-		stamp(OrbitRail,left,cy-1,c,255,0,solid);
-		stamp(OrbitRail,left,cy-1,Paper,255,solid,total);
-		soft(Glow,left+total-29,cy-11,58,26,c,141);
-		if (s.revive>=0 && s.revive<=1) box(left,cy+7,int(218*s.revive),2,Paper);
+		if (fade) stamp(OrbitRail,left,cy-2,Coral,fade,total,peak);
+		stamp(OrbitRail,left,cy-2,c,255,0,solid);
+		stamp(OrbitRail,left,cy-2,Paper,255,solid,total);
+		if (total) {
+			soft(Glow,left+total-22,cy-6,40,18,c,88);
+			box(left+total-2,cy-2,2,10,Paper,227);
+		}
+		if (s.revive>=0 && s.revive<=1) box(left,cy+8,int(218*s.revive),2,Paper);
 		const int gear[]={s.nade,s.kit,s.pills};
-		for (int k=0;k<3;++k) icon(left+k*33,cy+9,27,23,gear[k]);
+		for (int k=0;k<3;++k) icon(left+k*33,cy+10,27,22,gear[k]);
 		if (director) intensity(s,left+143,cy+21);
 	}
 }
@@ -392,8 +402,12 @@ void orbitWeapon(const int (&kinds)[5],int slot,int clip,int reserve,int capacit
 	for (int i=0;i<5;++i) {
 		const bool active=slot==i;
 		const int x=282+70*i, y=cy+45+(i-2)*(i-2)*3-(active ? 9 : 0);
-		soft(Glow,x-48,y-48,96,96,active ? Ion : Ink,active ? 218 : 190);
+		soft(Glow,x-48,y-48,96,96,active ? Ion : Ink,active ? 173 : 190);
 		stamp(OrbitSocket,x-33,y-33,active ? c : Paper,active ? 255 : kinds[i] ? 135 : 57);
+		if (active) {
+			soft(Glow,x-32,y+4,64,37,c,138);
+			box(x-8,y+25,16,3,c);
+		}
 		if (kinds[i]) icon(x-22,y-16,44,32,kinds[i],me.melee);
 		else box(x-6,y,12,2,Muted);
 		centeredNumber(x,y+39,13,i+1,active ? c : Muted);

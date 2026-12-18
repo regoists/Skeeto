@@ -34,7 +34,7 @@ bool Pack(Atlas& a, float scale) {
 		nextY += h+2;
 		return true;
 	};
-	// The larger designs needs height-ordered shelves to fit both existing texture sizes.
+	// The larger designs need height-ordered shelves to fit both existing texture sizes.
 	Region* queue[Count + 10*_countof(heights) + 2];
 	int pending=0;
 	auto place = [&](Region& r,int w,int h) {
@@ -410,9 +410,30 @@ void OrbitArt(BYTE* data, const Atlas& a, float scale) {
 				auto edge=[&](float d) { return coverage(d*scale); };
 				auto line=[&](float d,float w) { return edge(w*.5f-fabsf(d)); };
 				float v=0;
-				if (key==OrbitRail) {
-					const float u=x+109+.55f*y;
-					v=edge(u)*edge(218-u)*edge(fmodf(u,21.8f)-1.4f)*line(y,6);
+				if (key==OrbitMeter) {
+					const int step=int((x+18)/4);
+					v=line(x+16-4*step,2.65f)*line(y,4+step*1.15f);
+				} else if (key==OrbitFrame) {
+					// Open frame around the portrait. Break the outer rim at its
+					// midpoint to leave room for three short registration marks.
+					const float t=fabsf(y);
+					const float rim=(std::max)({x-34,t-30,.7071f*(x+t-56)});
+					v=(std::max)({line(rim,2.2f)*edge(t-11)*edge(x+8),
+						line(rim+3.2f,1.f)*edge(x-20)*edge(t-13)*.54f,
+						line(x-35,6)*line(t,2.6f),
+						line(x-34,4)*line(t-6,2)*.78f,
+						line(t-30,1.6f)*edge(-x-18)*edge(x+29)});
+				} else if (key==OrbitHeart) {
+					const float u=fabsf(x), t=fabsf(y);
+					const float cross=edge((std::min)(7-(std::max)(u,t),2.1f-(std::min)(u,t)));
+					const float inset=fabsf(u-14)+t;
+					v=(std::max)({cross,line(inset-10,1.3f)*edge(u-14)*.82f,
+						line(y,1.4f)*edge(u-29)*(58-u)/29});
+				} else if (key==OrbitRail) {
+					const float u=x+109+.56f*y;
+					const float inset=fmodf(u,21.8f);
+					const float cell=edge(u)*edge(218-u)*edge(inset-1.65f);
+					v=cell*line(y,8)*std::clamp(1.f-.085f*(y+1),.62f,1.f);
 				} else if (key==OrbitLogo) {
 					// A suspended planet with an inclined, partially occulted orbit.
 					const float u=.91f*x-.415f*y, t=.415f*x+.91f*y;
@@ -428,7 +449,8 @@ void OrbitArt(BYTE* data, const Atlas& a, float scale) {
 					const float width=10-5*u;
 					if (key==OrbitWing) {
 						const float notch=fmodf(x+118+.4f*d+24.f,23.6f);
-						v=line(d,width)*edge(notch-1.7f)*edge(227-x-118-d*1.35f);
+						v=line(d,width)*edge(notch-1.7f)*edge(227-x-118-d*1.35f)
+							*std::clamp(1.f-.6f*d/width,.68f,1.f);
 					} else {
 						const float tick=fmodf(x+118,5.9f);
 						v=(std::max)({line(d-width*.5f-4,1.35f)*.88f,
@@ -442,7 +464,7 @@ void OrbitArt(BYTE* data, const Atlas& a, float scale) {
 						v=(std::max)(line(radius-28,1.5f)*.58f,
 							line(radius-31,3)*edge(28-fabsf(deg-90)));
 					} else if (key==OrbitCharge) {
-						v=line(radius-85,7)*edge(147-deg)*edge(4.25f-fabsf(fmodf(deg+5,10)-5));
+						v=line(radius-85,8)*std::clamp(1.f-.09f*(radius-84),.64f,1.f)*edge(147-deg)*edge(4.25f-fabsf(fmodf(deg+5,10)-5));
 					} else {
 						const float step=fabsf(fmodf(deg+1.5f,3)-1.5f);
 						const float len=fmodf(deg+1.5f,15)<3 ? 8.f : 3.5f;
@@ -452,6 +474,9 @@ void OrbitArt(BYTE* data, const Atlas& a, float scale) {
 							line(radius-69,2)*edge(17-fabsf(deg-90))});
 					}
 				}
+				// GDI+ can clear transparent pixels to black. Surface multiplies
+				// RGB by the draw color, so each tintable mask needs white texels.
+				p[0]=p[1]=p[2]=255;
 				p[3]=BYTE(255*v+.5f);
 			}
 		}

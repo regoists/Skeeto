@@ -13,6 +13,7 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 - 「HUD套件」新增 DEAD PRINT（末日铅印），队友横排在屏幕上沿，血量和弹药分列骷髅蛾两侧，右下角用扇形手牌显示装备。与 SIGNAL 互斥，分别保存八项组件开关。自身和世界互动进度条可单独选择「末日铅印」样式。
 - 「战斗增强与视听优化」第二页新增「关闭屏幕抖动」，抑制开火、受击、爆炸和地图震动，关闭走路时的视角起伏。仅影响画面，默认关闭。
 修改：
+- 修复 ORBIT 自身和队友血条、弹药环等图形显示为黑色的问题。细化头像边框、装备选中提示和导演强度刻度，受伤时短暂标出损失的血量。
 - 缓存搬运 HUD 改为默认关闭，已保存的设置不受影响。
 - SIGNAL、队友血条、弹药 HUD、低弹量提示音和霰弹枪自动换弹统一判断弹匣容量。联机时根据服务器同步的弹量和换弹过程估算容量，自动换弹不采用未经确认的弹量峰值。
 	Skeeto Core:
@@ -23,6 +24,7 @@ Added:
 - Added DEAD PRINT to HUD suites with the squad across the top, health and ammo flanking a death’s-head moth and a fan of equipment cards. Switch between SIGNAL and DEAD PRINT with eight independent component settings per suite. Personal and world interaction bars can each select DEAD PRINT independently.
 - Disable screen shake on page 2 of Combat, audio and visuals reduces firing, damage, explosion and map shake and disables walking bob. Only the camera changes. Off by default.
 Changed:
+- Fixed black health bars, ammo rings and other ORBIT graphics. Refined portrait frames, selected equipment and director intensity indicators. A short trail shows health just lost.
 - The cache offload HUD now defaults to off. Saved settings are unchanged.
 - SIGNAL, teammate cards, ammo HUDs, low-ammo sounds and shotgun auto-reload share magazine capacity estimates. Online estimates use server ammo and reload updates. Auto-reload ignores unconfirmed peaks.
 

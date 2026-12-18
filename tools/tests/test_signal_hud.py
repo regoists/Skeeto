@@ -17,7 +17,7 @@ const wchar_t* const g_uiEnglishText[] = {
 };
 HudSuite g_hudSuite=HudSuite::Off;
 bool g_hudPostMissionQuiet, hidden, preview, quiet, observer, fail;
-int dials, wings, sockets;
+int dials, wings, sockets, cyanWings, cyanRails;
 int wingsDrawn, cardFrames;
 int width, height, active, magazineReads, atlasCreates, calls, epoch;
 int g_offActiveWeapon = 8;
@@ -66,6 +66,19 @@ void SurfSetTextureRGBA(int,const unsigned char* rgba,int w,int h,int) {
     check.suite=g_hudSuite;
     check.width=w; check.height=h;
     assert(Pack(check,ui.scale));
+    // Surface multiplies its tint by the uploaded RGB. Alpha coverage alone
+    // cannot distinguish a working gauge from a completely black one.
+    if (isOrbit()) for (int key=OrbitDial;key<Count;++key) {
+        const auto r=check.marks[key];
+        int visible=0;
+        for (int y=0;y<r.h;++y) for (int x=0;x<r.w;++x) {
+            const auto pixel=rgba+4*((r.y+y)*w+r.x+x);
+            if (!pixel[3]) continue;
+            assert(pixel[0]==255 && pixel[1]==255 && pixel[2]==255);
+            ++visible;
+        }
+        assert(visible>0);
+    }
     for (auto r : {check.marks[Biohazard],check.marks[Tank],check.marks[Claws],check.marks[Feed],
                    check.marks[isOrbit() ? OrbitDial : isPrint() ? Moth : Edge],check.marks[Speed],check.marks[TankText],
                    check.marks[ArcFill],check.marks[DirectorText],check.numbers[70][5],check.numbers[20][2]}) {
@@ -145,6 +158,12 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
     assert(fabsf(fabsf(t-v)*(textureH-1)-(b-y))<.01f);
     auto isMark=[&](Mark key){ return sx==map.marks[key].x && sy==map.marks[key].y; };
     if (isOrbit()) {
+        if (tintRgb==RGB(78,237,255) && tintOpacity==255) {
+            if (isMark(OrbitRail) && r-x==map.marks[OrbitRail].w) ++cyanRails;
+            const auto wing=map.marks[OrbitWing];
+            if (sy==wing.y && std::min(sx,int(.5f+s*(textureW-1)+.1f))==wing.x && r-x==ui.px(226))
+                ++cyanWings;
+        }
         if (isMark(OrbitDial)) { ++dials; assert(r<width/2 && y>height*3/4); }
         if (isMark(OrbitSocket)) ++sockets;
         if (sy==map.marks[OrbitScale].y && (sx==map.marks[OrbitScale].x ||
@@ -371,6 +390,32 @@ int main() {
             assert(before==uploads && atlasCreates==2);
         }
     }
+    // Three full-health teammates plus the mirrored personal gauge.
+    width=1920; height=1080;
+    m.hp=100; m.tempHp=0;
+    for (auto& s : g_teamHudSlots) s={};
+    for (int i=0;i<3;++i) g_teamHudSlots[i]=m;
+    cyanWings=cyanRails=0;
+    assert(SignalHudBegin());
+    SignalHudPaint();
+    assert(cyanWings==2 && cyanRails==3);
+    // The live edge moves immediately. Damage afterglow expires or resets on slot changes.
+    auto sample=m;
+    ui.now=1000;
+    trails={};
+    auto span=healthSpan(sample,0,100);
+    assert(span.solid==100 && !span.fade);
+    sample.hp=65; sample.tempHp=10;
+    ui.now+=10;
+    span=healthSpan(sample,0,100);
+    assert(span.solid==65 && span.total==75 && span.peak==100 && span.fade==190);
+    ui.now+=210;
+    assert(healthSpan(sample,0,100).fade==95);
+    ui.now+=210;
+    assert(!healthSpan(sample,0,100).fade);
+    sample.hp=40;
+    ++sample.userid;
+    assert(!healthSpan(sample,0,100).fade);
     for (auto suite : {HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit}) {
         g_hudSuite=suite;
         g_orbitMask=kSignalAll;
