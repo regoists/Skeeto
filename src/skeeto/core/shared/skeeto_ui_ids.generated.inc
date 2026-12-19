@@ -392,6 +392,7 @@
     Text_37077535,
     Text_37102588,
     Text_3729920e,
+    ShoveHudStyleDrawn,
     Text_37fa1954,
     Text_38900053,
     Text_391e1347,

@@ -603,8 +603,10 @@ SKEETO_UI(Text_363934ad, L"[1] Show Director intensity HUD %s")
 SKEETO_UI(Text_37077535, L"Uses an omnidirectional dynamic light. Dynamic lighting is costly; recommended only for powerful PCs.")
 // L"[8] 数字显示 【%s】"
 SKEETO_UI(Text_37102588, L"[8] Number format [%s]")
-// L"有惩罚或冷却时才显示。钻石格=疲劳进度，灯芯=下次可推"
-SKEETO_UI(Text_3729920e, L"Visible during penalties or cooldowns. Diamonds: fatigue; wick: next shove")
+// L"有惩罚或冷却时才显示。仍在自定义 HUD 原位置。左边是剩余次数，右边刻度是疲劳，底线是冷却。"
+SKEETO_UI(Text_3729920e, L"Visible during penalties or cooldowns. Stays at the custom HUD position. Left: shoves left. Ticks: fatigue. Bar: cooldown.")
+// L"绘制"
+SKEETO_UI(ShoveHudStyleDrawn, L"Drawn")
 // L"[7] 空中加速 【1000】"
 SKEETO_UI(Text_37fa1954, L"[7] Air acceleration [1000]")
 // L"[1] 显示世界时间 %s"
@@ -855,8 +857,8 @@ SKEETO_UI(Text_567ea77b, L"    Molotov and bile require Throwable landing previe
 SKEETO_UI(Text_56aad20a, L"[1] Apply new name from clipboard")
 // L"教区"
 SKEETO_UI(Text_56f58412, L"The Parish")
-// L"    推击惩罚钻石格 + 冷却灯芯；还可推几下到疲劳"
-SKEETO_UI(Text_57732c5b, L"    Shove penalty diamonds and cooldown indicator; shows shoves left before fatigue")
+// L"    剩余次数、疲劳刻度和冷却条"
+SKEETO_UI(Text_57732c5b, L"    Shoves left, fatigue ticks and the cooldown bar")
 // L"队友"
 SKEETO_UI(Text_5778ab6e, L"Teammate")
 // L"找不到 Skeeto 更新日志。\n请重新运行安装程序，或将 Skeeto_更新日志.txt 放到游戏根目录。"
@@ -1044,8 +1046,8 @@ SKEETO_UI(Text_708a91b2, L"Overhead teammate health bars")
 SKEETO_UI(Text_709c923b, L"Carry Item")
 // L"[2] 特感近身提示 HUD %s"
 SKEETO_UI(Text_70c4b307, L"[2] SI proximity alert HUD %s")
-// L"    主武器带高爆弹、燃烧弹或激光瞄准器时显示对应图标；特殊弹药打完即消失，激光会一直留着。无底框、无文字。默认关。"
-SKEETO_UI(Text_70f12f4b, L"    Primary weapon upgrade icons; special ammo disappears when spent, laser stays. No text or background; off by default.")
+// L"    主武器带高爆弹、燃烧弹或激光瞄准器时显示对应图标，并在图标旁标出剩余特殊弹药。特殊弹药打完即消失，激光会一直留着。默认关。"
+SKEETO_UI(Text_70f12f4b, L"    Shows the primary weapon upgrade icon and the remaining special rounds beside it. Special ammo disappears when spent; laser stays. Off by default.")
 // L"关卡名 / 章节进度  v%s"
 SKEETO_UI(Text_720e5a20, L"Map name / chapter progress  v%s")
 // L"[1] 显示速度表 %s"
@@ -1712,8 +1714,8 @@ SKEETO_UI(Text_c487d4ab, L"Tactical Grid")
 SKEETO_UI(Text_c49176e4, L"    Plays another directional cue within about 300 units; disable this separately if unwanted.")
 // L"不改"
 SKEETO_UI(Text_c495bc74, L"Unchanged")
-// L"主武器带高爆弹、燃烧弹或激光瞄准器时显示图标。特殊弹药打完消失，激光会一直留着。无底框、无文字。"
-SKEETO_UI(Text_c4a7ca12, L"Primary weapon upgrade icons. Special ammo disappears when spent; laser stays. No text or background.")
+// L"主武器带高爆弹、燃烧弹或激光瞄准器时显示图标，并在图标旁标出剩余特殊弹药。特殊弹药打完消失，激光会一直留着。"
+SKEETO_UI(Text_c4a7ca12, L"Primary weapon upgrade icons, with the remaining special rounds beside each ammo icon. Special ammo disappears when spent; laser stays.")
 // L"    当前约 %d. 128 很吃 CPU"
 SKEETO_UI(Text_c4dfc6ff, L"    Current ~%d. 128 is CPU-intensive.")
 // L"被 Charger 带走"

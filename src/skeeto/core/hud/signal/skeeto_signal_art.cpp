@@ -260,16 +260,42 @@ void Symbols(Graphics& g, const Atlas& a) {
 	at(Cross);
 	path({{38,4},{66,4},{61,34},{93,34},{88,62},{56,62},{51,92},{23,92},
 		{28,62},{1,62},{6,34},{33,34}});
-	for (Mark key : {Toast,Dead}) {
-		at(key,104);
-		path({{11,32},{21,15},{42,7},{65,10},{78,21},{99,1},{83,31},{86,49},{79,67},
-			{66,69},{61,88},{53,91},{53,78},{48,93},{41,93},{40,78},{36,91},{28,87},
-			{26,70},{13,65},{6,51}});
-		path({{14,35},{40,46},{34,58},{21,56},{15,49}}, true);
-		path({{52,46},{77,34},{73,52},{61,58},{53,55}}, true);
-		path({{45,55},{38,69},{51,68}}, true);
-		path({{66,11},{55,29},{70,23},{52,40},{57,28}}, true);
+	at(Toast,104);
+	path({{11,32},{21,15},{42,7},{65,10},{78,21},{99,1},{83,31},{86,49},{79,67},
+		{66,69},{61,88},{53,91},{53,78},{48,93},{41,93},{40,78},{36,91},{28,87},
+		{26,70},{13,65},{6,51}});
+	path({{14,35},{40,46},{34,58},{21,56},{15,49}}, true);
+	path({{52,46},{77,34},{73,52},{61,58},{53,55}}, true);
+	path({{45,55},{38,69},{51,68}}, true);
+	path({{66,11},{55,29},{70,23},{52,40},{57,28}}, true);
+	// Death marks stay a readable "out" sign. Orbit already rings the
+	// portrait, so another ring reads as a spinner.
+	at(Dead,104);
+	g.SetCompositingMode(CompositingModeSourceCopy);
+	if (a.suite==HudSuite::DeadPrint) {
+		Pen stampPen(Color::White,16);
+		stampPen.SetStartCap(LineCapSquare);
+		stampPen.SetEndCap(LineCapSquare);
+		g.DrawLine(&stampPen,20,16,84,80);
+		g.DrawLine(&stampPen,84,16,20,80);
+		g.FillRectangle(&hole,44,40,16,16);
+	} else if (a.suite==HudSuite::Orbit) {
+		Pen cross(Color::White,11);
+		cross.SetStartCap(LineCapRound);
+		cross.SetEndCap(LineCapRound);
+		g.DrawLine(&cross,24,20,80,76);
+		g.DrawLine(&cross,80,20,24,76);
+	} else if (a.suite==HudSuite::Koi) {
+		path({{18,14},{32,10},{86,72},{74,86},{62,78},{16,24}});
+		path({{74,10},{88,16},{86,28},{32,86},{18,80},{16,68}});
+	} else {
+		g.FillRectangle(&ink,14,16,76,13);
+		g.FillRectangle(&ink,14,41,56,13);
+		g.FillRectangle(&ink,14,66,36,13);
+		path({{60,12},{80,12},{44,86},{24,86}}, true);
+		path({{74,14},{92,14},{56,84},{38,84}});
 	}
+	g.SetCompositingMode(CompositingModeSourceOver);
 	// A head in profile with a punched temple stays legible even when the
 	// entire mark is only 16 pixels wide. Each suite has its own silhouette.
 	at(Feed);
@@ -351,51 +377,41 @@ void Symbols(Graphics& g, const Atlas& a) {
 		path({{18,90},{46,6},{61,6},{33,90}});
 		path({{44,90},{72,6},{190,6},{162,90}});
 	}
-	// Keep the three threat silhouettes distinct from the kill/death stamps.
+	// All suites share the same threat silhouettes. Suite identity is color.
 	at(Biohazard,100);
-	g.TranslateTransform(50,53);
-	g.SetCompositingMode(CompositingModeSourceOver);
-	for (int i=0; i<3; ++i) {
-		g.FillEllipse(&ink,-24,-47,48,48);
-		g.RotateTransform(120);
-	}
-	g.SetCompositingMode(CompositingModeSourceCopy);
-	for (int i=0; i<3; ++i) {
-		g.FillEllipse(&hole,-18,-49,36,36);
-		g.FillRectangle(&hole,-2,-17,4,17);
-		g.RotateTransform(120);
-	}
-	g.FillEllipse(&hole,-8,-8,16,16);
-	Pen band(Color::White,8);
-	for (int i=0; i<3; ++i) {
-		g.DrawArc(&band,-26,-26,52,52,-117,54);
-		g.RotateTransform(120);
-	}
-
-	// Raised fist. The diagonal thumb folds across the knuckles.
+	Point hunter[]={{50,4},{52,8},{53,6},{54,7},{53,12},{49,22},{53,23},{56,25},
+		{61,21},{64,23},{66,24},{65,29},{61,33},{63,36},{63,39},{71,41},{78,37},
+		{76,39},{77,40},{79,40},{76,41},{77,44},{70,44},{64,45},{56,45},{54,46},
+		{51,50},{49,55},{52,56},{55,63},{57,64},{56,71},{52,74},{39,74},{37,76},
+		{35,81},{33,82},{32,79},{32,71},{42,69},{47,66},{39,60},{31,71},{23,74},
+		{21,78},{19,79},{18,85},{16,88},{14,86},{13,84},{16,76},{21,71},{22,68},
+		{28,64},{33,51},{33,48},{42,33},{47,28},{47,27},{44,25},{43,20},{51,12},{49,7}};
+	g.FillPolygon(&ink,hunter,_countof(hunter));
 	at(Tank,108);
-	g.TranslateTransform(-7,0);
-	path({{18,36},{23,18},{38,15},{35,36}});
-	path({{40,34},{44,10},{60,7},{57,31}});
-	path({{62,30},{66,5},{83,4},{79,27}});
-	path({{84,26},{88,8},{103,11},{100,25}});
-	path({{17,41},{72,34},{62,48},{44,50},{52,55},{67,54},{82,32},{105,30},
-		{100,55},{80,74},{77,88},{31,92},{34,77},{17,59}});
-	path({{33,77},{69,68},{57,77}},true);
-
-	// Taper each slash to a different length, leaving daylight at small sizes.
+	Point body[]={{49,24},{53,24},{59,33},{66,40},{57,52},{48,58},{45,62},{44,71},
+		{47,77},{47,80},{53,85},{54,91},{52,91},{51,88},{43,80},{41,77},{37,77},
+		{29,80},{25,86},{23,89},{19,91},{18,90},{20,88},{22,83},{27,76},{32,72},
+		{32,71},{30,69},{29,66},{28,64},{28,61},{25,56},{22,53},{18,53},{11,50},
+		{9,48},{7,46},{8,41},{16,34},{18,30},{23,26},{25,25},{28,28},{25,29},
+		{25,31},{18,41},{22,46},{25,47},{29,45},{33,47},{36,45},{40,47},{42,46},
+		{47,47},{50,42},{54,39},{54,35},{51,34},{46,29},{49,26},{46,24}};
+	Point rock[]={{60,4},{97,10},{100,14},{96,23},{90,28},{81,28},{54,12},{56,6}};
+	g.FillPolygon(&ink,body,_countof(body));
+	g.FillPolygon(&ink,rock,_countof(rock));
 	at(Claws,101);
-	g.TranslateTransform(2,0);
-	for (int i=0; i<3; ++i) {
-		GraphicsPath claw;
-		claw.AddBezier(1,90,5,58,24,23,50,3);
-		claw.AddBezier(50,3,41,20,35,34,31,49);
-		claw.AddLine(31,49,28,45);
-		claw.AddBezier(28,45,18,57,6,78,1,90);
-		g.FillPath(&ink,&claw);
-		g.TranslateTransform(22,6);
-		g.ScaleTransform(1.f,.85f);
-	}
+	Point witch[]={{38,4},{43,6},{58,6},{71,14},{73,24},{70,18},{69,25},{67,22},
+		{63,25},{63,28},{68,31},{74,26},{77,31},{78,39},{59,62},{64,68},
+		{72,85},{73,91},{58,90},{67,85},{63,77},{63,85},{49,87},{58,81},
+		{48,58},{60,39},{64,35},{63,25},{55,20},{53,24},{55,15},{56,18},
+		{59,18},{62,16},{62,13},{58,9},{49,8},{52,11},{47,11},{49,24},
+		{47,11},{42,11},{46,16},{38,11},{49,31},{44,25},{38,25},{34,21},
+		{37,26},{42,28},{35,27},{35,29},{41,30},{36,29},{36,31},{41,32},
+		{35,32},{32,29},{29,20},{31,17},{32,23},{33,17},{34,20},{35,19},
+		{35,16},{29,14},{26,11},{28,17},{22,11},{26,11},{24,5},{28,8},
+		{29,5},{35,8},{37,5},{32,5},{38,5}};
+	g.FillPolygon(&ink,witch,_countof(witch));
+	g.ResetTransform();
+	g.SetCompositingMode(CompositingModeSourceCopy);
 
 	at(Witch);
 	path({{4,94},{14,59},{19,25},{30,9},{49,3},{65,10},{78,28},{81,56},{94,94},
@@ -1082,7 +1098,7 @@ const Atlas* Acquire(float requested, HudSuite suite, bool reticle) {
 	if (!pixels || !Bake(pixels.get(),a)) return nullptr;
 	// Source multiplies the mask RGB by the live tint. Keep cutout edges
 	// white even when GDI+ rounded a low-alpha channel down.
-	for (Mark key : {Feed,FeedWing}) {
+	for (Mark key : {Feed,FeedWing,Dead,Biohazard,Tank,Claws}) {
 		const auto r=a.marks[key];
 		for (int y=0;y<r.h;++y) {
 			auto p=pixels.get()+4*((r.y+y)*a.width+r.x);

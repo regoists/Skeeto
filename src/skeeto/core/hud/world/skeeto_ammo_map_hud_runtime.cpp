@@ -613,6 +613,7 @@ void UpgradeAmmoHudPaint() {
 	bool inc = false;
 	bool exp = false;
 	bool laser = false;
+	int upgraded = -1;
 	const int local = EngLocal();
 	if (local > 0 && g_offUpgradeBitVec >= 0 && g_offUpgradeBitVec <= 0x4000) {
 		void* me = EntGet(local);
@@ -633,6 +634,11 @@ void UpgradeAmmoHudPaint() {
 						exp = (bits & 2) != 0;
 						laser = (bits & 4) != 0;
 					}
+					// Client RecvPropInt writes this unsigned char field as one byte.
+					if ((inc || exp) && g_offUpgradedAmmo >= 0 && g_offUpgradedAmmo <= 0x4000) {
+						unsigned char* pc = (unsigned char*)wep + g_offUpgradedAmmo;
+						if (PtrCommitted(pc)) upgraded = *pc;
+					}
 				}
 			}
 		}
@@ -642,6 +648,7 @@ void UpgradeAmmoHudPaint() {
 		inc = true;
 		exp = true;
 		laser = true;
+		upgraded = 15;
 	}
 	if (!inc && !exp && !laser) return;
 
@@ -650,11 +657,24 @@ void UpgradeAmmoHudPaint() {
 	const int sc = HudClampScale(g_upgradeAmmoHudScale);
 	const int icon = HudScalePx(28, sc);
 	const int gap = HudScalePx(8, sc);
-	int n = 0;
-	if (inc) ++n;
-	if (exp) ++n;
-	if (laser) ++n;
-	const int panelW = n * icon + (n > 1 ? (n - 1) * gap : 0);
+	const int countGap = HudScalePx(4, sc);
+	static SurfOwnedHudFont upgradeCountFont;
+	const int countPx = HudScalePx(16, sc);
+	const unsigned long countFont = upgraded >= 0
+		? SurfAcquireOwnedHudFont(upgradeCountFont, countPx, 700, kFontFlagAntiAlias | kFontFlagDropShadow) : 0;
+	wchar_t countBuf[8]{};
+	if (countFont) swprintf_s(countBuf, 8, L"%d", upgraded);
+	const int countW = countFont && countBuf[0] ? SurfTextWFont(countFont, countBuf) : 0;
+	const int countH = countFont ? upgradeCountFont.px : 0;
+	auto groupW = [&](bool on, bool counted) {
+		return on ? icon + (counted && countW ? countGap + countW : 0) : 0;
+	};
+	int groups = 0;
+	if (inc) ++groups;
+	if (exp) ++groups;
+	if (laser) ++groups;
+	const int panelW = groupW(inc, true) + groupW(exp, true) + groupW(laser, false)
+		+ (groups > 1 ? (groups - 1) * gap : 0);
 	const int panelH = icon;
 	if (!g_upgradeAmmoHudAbs) {
 		g_upgradeAmmoHudOffX = sw / 2 - panelW - HudScalePx(56, sc);
@@ -667,13 +687,22 @@ void UpgradeAmmoHudPaint() {
 	HudPlaceAbs(sw, sh, panelW, panelH, g_upgradeAmmoHudOffX, g_upgradeAmmoHudOffY, &x, &y);
 	int cx = x + icon / 2;
 	const int cy = y + icon / 2;
+	auto drawCount = [&](COLORREF color) {
+		if (!countFont || !countBuf[0]) return;
+		const int tx = cx + icon / 2 + countGap;
+		int ty = cy - countH / 2;
+		if (ty < y) ty = y;
+		SurfTextAt(countFont, tx, ty, color, countBuf);
+	};
 	if (inc) {
 		UpgradeAmmoDrawFlame(cx, cy, sc);
-		cx += icon + gap;
+		drawCount(RGB(255, 176, 72));
+		cx += groupW(true, true) + gap;
 	}
 	if (exp) {
 		UpgradeAmmoDrawBurst(cx, cy, sc);
-		cx += icon + gap;
+		drawCount(RGB(255, 220, 96));
+		cx += groupW(true, true) + gap;
 	}
 	if (laser)
 		UpgradeAmmoDrawLaser(cx, cy, sc);

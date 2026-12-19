@@ -307,7 +307,7 @@ void ShoveHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 		rule();
 		int y = 48;
 		const int lh = MenuDesignLineH();
-		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_3729920e, L"有惩罚或冷却时才显示。钻石格=疲劳进度，灯芯=下次可推"), MenuHintGap());
+		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_3729920e, L"有惩罚或冷却时才显示。仍在自定义 HUD 原位置。左边是剩余次数，右边刻度是疲劳，底线是冷却。"), MenuHintGap());
 		for (int i = 0; i < SinglePageMenuItemCount(kShoveHudMenuItems); ++i) {
 			const int digit = i + 1;
 			COLORREF rowColor = cText;
@@ -324,7 +324,7 @@ void ShoveHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 			case ShoveHudMenuAction::ToggleTexture:
 				swprintf_s(buf, _countof(buf), UiText(UiId::ShoveHudStyle, L"[4] 显示样式 %s"),
 					g_shoveHudTexture ? UiText(UiId::MateAlertStyleTexture, L"贴图")
-						: UiText(UiId::WorldNoticeStyleClassic, L"原版绘制"));
+						: UiText(UiId::ShoveHudStyleDrawn, L"绘制"));
 				break;
 			case ShoveHudMenuAction::ResetPosition:
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_f7cd8255, L"[3] 复位位置"), _TRUNCATE);

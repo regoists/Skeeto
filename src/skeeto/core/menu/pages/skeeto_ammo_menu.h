@@ -117,7 +117,7 @@ void UpgradeAmmoHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitl
 	int y = 48;
 	const int lh = MenuDesignLineH();
 	y = SurfWrapDesign(y, cHint,
-		UiText(UiId::Text_c4a7ca12, L"主武器带高爆弹、燃烧弹或激光瞄准器时显示图标。特殊弹药打完消失，激光会一直留着。无底框、无文字。"), MenuHintGap());
+		UiText(UiId::Text_c4a7ca12, L"主武器带高爆弹、燃烧弹或激光瞄准器时显示图标，并在图标旁标出剩余特殊弹药。特殊弹药打完消失，激光会一直留着。"), MenuHintGap());
 	for (int i = 0; i < SinglePageMenuItemCount(kUpgradeAmmoHudMenuItems); ++i) {
 		const int digit = i + 1;
 		COLORREF rowColor = cText;

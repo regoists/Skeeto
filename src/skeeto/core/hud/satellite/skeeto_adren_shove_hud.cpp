@@ -9,7 +9,6 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include <Windows.h>
-#include <cmath>
 #include <cstdio>
 
 static SurfOwnedHudFont adrenLayoutFontSlot;
@@ -429,15 +428,14 @@ void ShoveHudPaint() {
 
 	const int sc = g_shoveHudScale;
 
-	const int slot = HudScalePx(14, sc);
-	const int gap = HudScalePx(4, sc);
+	const int skin = shove_hud::Resolve(g_shoveHudTexture);
+	const int slot = HudScalePx(skin ? 14 : (maxP > 8 ? 8 : 11), sc);
+	const int gap = HudScalePx(skin ? 4 : 3, sc);
 	const int rowW = maxP * slot + (maxP - 1) * gap;
 	const int h1 = HudScalePx(g_shoveHudLayoutFont, sc) + 2;
 	const int padX = HudScalePx(10, sc), padY = HudScalePx(8, sc);
 	const bool fat = (pen >= maxP);
-	const int cr = fat ? 255 : 120;
-	const int cg = fat ? 90 : 190;
-	const int cb = fat ? 70 : 220;
+	const float cooldownFraction = cd > .02f ? (cd / 1.2f > 1.f ? 1.f : cd / 1.2f) : 0.f;
 
 	wchar_t title[40]{};
 	if (fat)
@@ -446,17 +444,27 @@ void ShoveHudPaint() {
 		swprintf_s(title, 40, UiText(UiId::Text_b0719d80, L"剩余推击：%d"), left);
 
 	const int labelInset = HudScalePx(16, sc);
-	const int textW = SurfTextWFont(g_shoveHudFontId, title) + 2 * labelInset;
-	const int trackPanelW = padX * 2 + (rowW > 120 ? rowW : 120);
-	const int panelW = textW > trackPanelW ? textW : trackPanelW;
-	const int panelH = padY * 2 + h1 + 6 + slot + 10 + 6;
+	const int captionW = SurfTextWFont(g_shoveHudFontId, title);
+	wchar_t count[8]{};
+	swprintf_s(count, 8, L"%d", fat ? 0 : left);
+	const int countW = SurfTextWFont(g_shoveHudFontId, count);
+	int panelW = 0, panelH = 0;
+	if (skin) {
+		const int textW = captionW + 2 * labelInset;
+		const int trackPanelW = padX * 2 + (rowW > 120 ? rowW : 120);
+		panelW = textW > trackPanelW ? textW : trackPanelW;
+		panelH = padY * 2 + h1 + 6 + slot + 10 + 6;
+	} else {
+		panelW = padX * 2 + countW + HudScalePx(12, sc) + rowW;
+		panelH = padY * 2 + HudScalePx(10, sc) + HudScalePx(6, sc) + HudScalePx(3, sc);
+		if (panelH < g_shoveHudFontTall + padY * 2) panelH = g_shoveHudFontTall + padY * 2;
+	}
 	int x = 0, y = 0;
 	HudFinalizePos(&g_shoveHudAbs, &g_shoveHudOffX, &g_shoveHudOffY, g_shoveHudAlign, sw, sh, panelW, panelH, &x, &y);
 
-	const int sx0 = x + (panelW - rowW) / 2;
-	const int sy0 = y + padY + h1 + 6;
-	const float cooldownFraction = cd > .02f ? cd / 1.2f : 0.f;
-	if (const int skin = shove_hud::Resolve(g_shoveHudTexture)) {
+	if (skin) {
+		const int sx0 = x + (panelW - rowW) / 2;
+		const int sy0 = y + padY + h1 + 6;
 		if (shove_hud::Draw(skin, x, y, panelW, panelH, HudScalePx(27, sc),
 			sx0, sy0, slot, gap, maxP, pen, cooldownFraction)) {
 			SurfTextAt(g_shoveHudFontId, x + labelInset, y + padY,
@@ -465,57 +473,36 @@ void ShoveHudPaint() {
 		}
 	}
 
-	// Punch-dial plate — diagonal cut corners, not glass stripe.
-	SurfColor(8, 12, 20, 155);
-	SurfFill(x + 4, y, x + panelW - 4, y + panelH);
-	SurfColor(cr, cg, cb, 200);
-	SurfLine(x + 4, y, x + panelW - 4, y);
-	SurfLine(x + panelW - 4, y, x + panelW, y + 4);
-	SurfLine(x + panelW, y + 4, x + panelW, y + panelH - 4);
-	SurfLine(x + panelW, y + panelH - 4, x + panelW - 4, y + panelH);
-	SurfLine(x + panelW - 4, y + panelH, x + 4, y + panelH);
-	SurfLine(x + 4, y + panelH, x, y + panelH - 4);
-	SurfLine(x, y + panelH - 4, x, y + 4);
-	SurfLine(x, y + 4, x + 4, y);
-
-	SurfTextAt(g_shoveHudFontId, x + padX, y + padY, RGB(cr, cg, cb), title);
-
+	// Custom shove meter stays on the original HUD anchor.
+	// Remaining count, fatigue ticks, cooldown rail.
+	const COLORREF ink = fat ? RGB(255, 132, 96) : RGB(236, 242, 238);
+	SurfColor(10, 14, 16, 100);
+	SurfFill(x, y, x + panelW, y + panelH);
+	SurfColor(fat ? 255 : 168, fat ? 120 : 196, fat ? 88 : 186, 210);
+	SurfFill(x, y, x + panelW, y + HudScalePx(2, sc));
+	const int numY = y + (panelH - g_shoveHudFontTall) / 2;
+	SurfTextAt(g_shoveHudFontId, x + padX, numY, ink, count);
+	const int railX = x + padX + countW + HudScalePx(12, sc);
+	const int tickH = HudScalePx(10, sc);
+	const int blockH = tickH + HudScalePx(6, sc) + HudScalePx(3, sc);
+	const int tickY = y + (panelH - blockH) / 2;
 	for (int i = 0; i < maxP; ++i) {
-		const int sx = sx0 + i * (slot + gap);
-		const bool filled = (i < pen);
-		// Diamond tick
-		const int mx = sx + slot / 2;
-		const int my = sy0 + slot / 2;
-		const int d = slot / 2 - 1;
-		if (filled) {
-			SurfColor(cr, cg, cb, 220);
-			SurfFill(mx - 1, my - d, mx + 2, my + d);
-			SurfFill(mx - d, my - 1, mx + d, my + 2);
-		} else {
-			SurfColor(80, 100, 130, 120);
-			SurfLine(mx, my - d, mx + d, my);
-			SurfLine(mx + d, my, mx, my + d);
-			SurfLine(mx, my + d, mx - d, my);
-			SurfLine(mx - d, my, mx, my - d);
-		}
+		const int sx = railX + i * (slot + gap);
+		if (i < pen) SurfColor(fat ? 255 : 232, fat ? 118 : 168, fat ? 86 : 78, 230);
+		else SurfColor(92, 108, 112, 120);
+		SurfFill(sx, tickY, sx + slot, tickY + tickH);
 	}
-
-	// Cooldown wick under diamonds
-	const int barY = sy0 + slot + 4;
-	const int barW = rowW;
-	SurfColor(255, 255, 255, 24);
-	SurfFill(sx0, barY, sx0 + barW, barY + 4);
-	if (cd > 0.02f) {
-		float frac = cd / 1.2f;
-		if (frac > 1.f) frac = 1.f;
-		const int fw = (int)(barW * frac + 0.5f);
-		SurfColor(200, 220, 255, 210);
-		if (fw > 0)
-			SurfFill(sx0, barY, sx0 + fw, barY + 4);
+	const int coolY = tickY + tickH + HudScalePx(6, sc);
+	SurfColor(255, 255, 255, 26);
+	SurfFill(railX, coolY, railX + rowW, coolY + HudScalePx(3, sc));
+	if (cooldownFraction > 0.f) {
+		const int fw = int(rowW * cooldownFraction + .5f);
+		SurfColor(126, 198, 214, 220);
+		if (fw > 0) SurfFill(railX, coolY, railX + fw, coolY + HudScalePx(3, sc));
 	}
 
 	if (preview) {
-		SurfColor(cr, cg, cb, 150);
+		SurfColor(80, 230, 255, 150);
 		SurfOutline(x, y, x + panelW, y + panelH);
 	}
 }

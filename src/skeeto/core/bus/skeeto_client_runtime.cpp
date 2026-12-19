@@ -5045,6 +5045,9 @@ int MenuPageSubCount(int page) {
 	case kMenuPageFpb: return FpbMenuPageCount(kMenuPageFpb);
 	case kMenuPageFpbDynamic: return FpbMenuPageCount(kMenuPageFpbDynamic);
 	case kMenuPageFpbPos: return FpbMenuPageCount(kMenuPageFpbPos);
+	case kMenuPageSignalParts: case kMenuPageDeadPrintParts:
+	case kMenuPageOrbitParts: case kMenuPageKoiParts:
+		return HudSuiteMenuPageCount(page);
 	default: return 1;   // 其余页都 ≤9（含 FPB 诊断页）
 	}
 }

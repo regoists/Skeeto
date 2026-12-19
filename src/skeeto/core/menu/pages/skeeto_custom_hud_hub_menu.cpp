@@ -9,8 +9,10 @@ bool CustomHudHubMenuKey(int digit) {
 			g_menuPage = page.parent;
 			g_menuSub = 0;
 			EngClientCmd("play buttons/button11");
-		} else if (digit > 0 && digit <= page.count) {
-			const auto& item = page.items[digit-1];
+		} else if (digit > 0 && digit <= kMenuItemsPerPage) {
+			const int index = g_menuSub * kMenuItemsPerPage + digit - 1;
+			if (index < 0 || index >= page.count) return true;
+			const auto& item = page.items[index];
 			if (item.targetPage >= 0) g_menuPage = item.targetPage;
 			else {
 				if (item.part == kHudSuiteSiCount)

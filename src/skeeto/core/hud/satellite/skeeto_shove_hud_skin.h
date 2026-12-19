@@ -2,7 +2,7 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 
 namespace shove_hud {
-inline constexpr bool kDefaultTexture = true;
+inline constexpr bool kDefaultTexture = false;
 
 inline int Resolve(bool textured) {
     if (!textured) return 0;

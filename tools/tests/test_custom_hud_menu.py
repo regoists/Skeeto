@@ -74,7 +74,10 @@ assert "ToggleSignal" not in actions and "kSignalParts" in source
 assert 'L"在场特感数量"' in source and 'L"地图和计时器"' in source
 assert "HudSuiteSiCountFlag(page.suite)" in key and "HudSuiteMissionFlag(page.suite)" in key
 assert "kHudSuiteSiCount" in source and "kHudSuites" in source
-assert source.index("kHudSuites[]") < source.index("在场特感数量")
+parts = source[source.index("kSignalParts[]"):source.index("static_assert(_countof(kSignalParts)")]
+assert 'L"在场特感数量"' in parts and 'L"地图和计时器"' in parts
+assert source.index("kSignalMenu[]") < source.index("kSignalParts[]")
+assert 'L"在场特感数量"' not in source[source.index("kSignalMenu[]"):source.index("kSignalParts[]")]
 assert "g_hudSuite = g_hudSuite == page.suite ? HudSuite::Off : page.suite;" in key
 steam_rows = array_rows(source, "kHudSteamAvatarMenuItems")
 assert [row[2] for row in steam_rows] == ["&g_optHudSteamAvatars", "&g_optStockHudSteamAvatars"]

@@ -11,8 +11,11 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 - 小地图和世界导航改进了安全屋与救援点选择，优先避开感染者专用梯子和大落差。支持识别电梯和提示上下楼，路线转弯更平滑，遇到持续阻挡时会尝试短距离绕行。
 - 可交互物品扫描改为按可交互字段筛选：按钮、可使用的门、脚本机关、未用医疗柜、可启动的终点装置、空闲机枪，以及油桶、氧气瓶等关卡搬运物。普通动态模型和不可搬运的物理道具不再整类描边。
 - 可交互物品扫描可为按钮、门、脚本机关、医疗柜、终点装置、机枪、关卡搬运物和道具使用点分别开关。默认开启按钮、脚本机关、终点装置和道具使用点。
-- 每套 HUD 套件各自增加「在场特感数量」和「地图和计时器」开关，默认开启。
+- 每套 HUD 套件的组件页各自增加「在场特感数量」和「地图和计时器」开关，默认开启。关闭在场特感后，导演显示会上移对齐。
 - 锦鲤、轨道和末日铅印的世界时间与关卡计时，冒号上下两点改为竖直对齐。
+- 高爆弹和燃烧弹图标旁显示剩余特殊弹药数量。
+- SIGNAL、末日铅印和锦鲤的击杀广播改成各自的样式。四套 HUD 的在场特感、Tank、Witch 使用同一套全身剪影：扑击的特感、举石的 Tank 和蹲伏的长发女巫。图标颜色跟随套件，SIGNAL 用青绿，末日铅印用纸色，ORBIT 用蓝色，锦鲤用金色。死亡队友头像上的标记也按套件分开。锦鲤击杀广播左侧莲花离开头像，右侧莲花落在朱红印中心。
+- 自定义 HUD 的推击疲劳改为剩余次数、疲劳刻度和冷却条，位置仍按原自定义 HUD 摆放。默认使用绘制样式，贴图仍可选用。
 修复：
 - 修复 FPB 在打包、救援等互动拉远镜头开始时人物模型短暂消失的问题。
 
@@ -22,8 +25,11 @@ Changed:
 - Minimap and world navigation now choose safer routes to checkpoints and rescue areas, avoiding infected-only ladders and steep drops when possible. They also show elevator directions, smooth turns and try short detours around persistent obstructions.
 - Interactable item scan now filters by usable fields: buttons, usable doors, scripted mechanisms, unused medical cabinets, ready finale devices, free mounted guns, and campaign carry items such as gas cans and oxygen tanks. Ordinary dynamic props and non-carryable physics props are no longer outlined as a class.
 - Interactable item scan can toggle buttons, doors, scripted mechanisms, medical cabinets, finale devices, mounted guns, campaign carry items and prop use points separately. Buttons, scripted mechanisms, finale devices and prop use points default on.
-- Each HUD suite now has its own switches for the special infected count and the map and timer. Both default on.
+- Each HUD suite component page now has its own switches for the special infected count and the map and timer. Both default on. Turning off the special infected count moves the director display up to close the gap.
 - KOI, ORBIT and DEAD PRINT now stack the two colon dots in world time and the round timer.
+- Explosive and incendiary ammo icons now show the remaining special rounds beside them.
+- SIGNAL, DEAD PRINT and KOI kill announcements now follow each suite's style. All four HUD suites use the same full-body silhouettes for the special infected, Tank and Witch counters: a leaping special infected, a Tank lifting a rock, and a crouching long-haired Witch. Icon color follows the suite: SIGNAL uses teal, DEAD PRINT uses paper, ORBIT uses blue, and KOI uses gold. Dead teammate portraits also use a suite-specific mark. The KOI announcement keeps the left lotus off the portrait and centers the right lotus on the vermilion seal.
+- The custom shove fatigue HUD now shows shoves left, fatigue ticks and a cooldown bar, and keeps its custom HUD position. The drawn style is the default; the texture style remains available.
 Fixed:
 - Fixed FPB briefly hiding the survivor model at the start of camera pull-back while healing, reviving, or performing similar interactions.
 

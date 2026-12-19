@@ -53,7 +53,7 @@ static constexpr CustomHudMenuItem kCustomHudMenu[] = {
 	{UiId::Text_6710b403, L"击杀统计 HUD", UiId::Text_62af49d9, L"    本地击杀计数，可调位置和显示项", CustomHudMenuAction::OpenSettings, 5},
 	{UiId::Text_db47d48d, L"导演压力 HUD", UiId::Text_b917fe6b, L"    压力柱按玩家槽；阶段名与原版导演 HUD 相同（BUILD_UP / SUSTAIN_PEAK / PEAK_FADE / RELAX）", CustomHudMenuAction::OpenSettings, 17},
 	{UiId::Text_9f478cd3, L"换弹 / 开火后摇环", UiId::Text_58bd6aaf, L"    紫=换弹进度（闲置换弹也能检测） 青=开火后摇/切枪前摇（喷推/狙推也能检测）。只读取当前武器。", CustomHudMenuAction::OpenSettings, 29},
-	{UiId::Text_120fd9e5, L"推击冷却 / 疲劳", UiId::Text_57732c5b, L"    推击惩罚钻石格 + 冷却灯芯；还可推几下到疲劳", CustomHudMenuAction::OpenSettings, 28},
+	{UiId::Text_120fd9e5, L"推击冷却 / 疲劳", UiId::Text_57732c5b, L"    剩余次数、疲劳刻度和冷却条", CustomHudMenuAction::OpenSettings, 28},
 	{UiId::Text_7caa2a18, L"肾上腺素持续", UiId::Text_99e44812, L"    打了肾上腺素才出现：安瓿液面 + 剩余秒数", CustomHudMenuAction::OpenSettings, 27},
 	{UiId::Text_89a367f4, L"地面危险持续时间", UiId::Text_794d7096, L"    燃烧瓶、胆汁瓶与 Spitter 酸液的地面剩余时间凭证条", CustomHudMenuAction::OpenSettings, 30},
 	{UiId::Text_1f530bec, L"关卡名 / 章节进度", UiId::Text_b5dc54f2, L"    上方战役名与关卡进度，下方章节名；名称缺失时回退原显示", CustomHudMenuAction::OpenSettings, 22},
@@ -75,7 +75,7 @@ static constexpr CustomHudMenuItem kCustomHudMenu[] = {
 	{UiId::Text_2e869c8b, L"Tank 举石预警 HUD", UiId::Text_3282f26d, L"    举石起手就闪，并标出 E砖 / 右键砖 / R砖；砸中或打碎提前灭；默认关", CustomHudMenuAction::OpenSettings, kMenuPageTankRockNotice},
 	{UiId::Text_fd83caec, L"特感预警 HUD", UiId::Text_650fc20b, L"    六种特感扁平图标的出生/近身提示；依赖“大幅降低无声特感发生的概率”，可单独调整位置与大小。", CustomHudMenuAction::OpenSettings, kMenuPageSiWarningHud},
 	{UiId::Text_da7bd7d8, L"开麦提示 HUD", UiId::Text_53e3626c, L"    有人按麦时在准星附近显示喇叭和真人玩家 ID，无底框；自己按麦也会显示。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageVoiceHud},
-	{UiId::Text_469fd89c, L"高爆弹 / 燃烧弹 / 激光 HUD", UiId::Text_70f12f4b, L"    主武器带高爆弹、燃烧弹或激光瞄准器时显示对应图标；特殊弹药打完即消失，激光会一直留着。无底框、无文字。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageUpgradeAmmoHud},
+	{UiId::Text_469fd89c, L"高爆弹 / 燃烧弹 / 激光 HUD", UiId::Text_70f12f4b, L"    主武器带高爆弹、燃烧弹或激光瞄准器时显示对应图标，并在图标旁标出剩余特殊弹药。特殊弹药打完即消失，激光会一直留着。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageUpgradeAmmoHud},
 	{UiId::Text_d627b7c0, L"击杀列表 HUD", UiId::Text_f929c287, L"    右上角击杀列表：只显示玩家、特感和女巫，不含普通感染者。开启后会关掉原版红色击杀记录。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageKillFeed},
 	{UiId::Text_c150da48, L"队友黑白状态提示HUD", UiId::Text_21743745, L"    队友进入黑白时，屏幕左侧提示约 5 秒。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageMateLast},
 	{UiId::Text_6a1dc3d0, L"队友低血量提示HUD", UiId::Text_257675b8, L"    队友血量持续在 39 及以下约 10 秒后提示约 5 秒。默认关。", CustomHudMenuAction::OpenSettings, kMenuPageMateLow},
@@ -130,29 +130,21 @@ static constexpr HudSuiteMenuItem kOrbitMenu[] = {
 	{UiId::OrbitMaster, L"启用 ORBIT", -1, -1},
 	{UiId::OrbitParts, L"ORBIT 组件", kMenuPageOrbitParts, -1},
 	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, SigSelfOnly},
-	{UiId::HudSuiteSiCount, L"在场特感数量", -1, kHudSuiteSiCount},
-	{UiId::HudSuiteMission, L"地图和计时器", -1, kHudSuiteMission},
 };
 static constexpr HudSuiteMenuItem kKoiMenu[] = {
 	{UiId::KoiMaster, L"启用 KOI", -1, -1},
 	{UiId::KoiParts, L"KOI 组件", kMenuPageKoiParts, -1},
 	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, SigSelfOnly},
-	{UiId::HudSuiteSiCount, L"在场特感数量", -1, kHudSuiteSiCount},
-	{UiId::HudSuiteMission, L"地图和计时器", -1, kHudSuiteMission},
 };
 static constexpr HudSuiteMenuItem kDeadPrintMenu[] = {
 	{UiId::DeadPrintMaster, L"启用 DEAD PRINT", -1, -1},
 	{UiId::DeadPrintParts, L"DEAD PRINT 组件", kMenuPageDeadPrintParts, -1},
 	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, SigSelfOnly},
-	{UiId::HudSuiteSiCount, L"在场特感数量", -1, kHudSuiteSiCount},
-	{UiId::HudSuiteMission, L"地图和计时器", -1, kHudSuiteMission},
 };
 static constexpr HudSuiteMenuItem kSignalMenu[] = {
 	{UiId::SignalMaster, L"启用 SIGNAL", -1, -1},
 	{UiId::SignalParts, L"SIGNAL 组件", kMenuPageSignalParts, -1},
 	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, SigSelfOnly},
-	{UiId::HudSuiteSiCount, L"在场特感数量", -1, kHudSuiteSiCount},
-	{UiId::HudSuiteMission, L"地图和计时器", -1, kHudSuiteMission},
 };
 static constexpr HudSuiteMenuItem kSignalParts[] = {
 	{UiId::SignalPart1, L"击杀统计 · 前五类", -1, SigKills},
@@ -164,8 +156,10 @@ static constexpr HudSuiteMenuItem kSignalParts[] = {
 	{UiId::SignalPart7, L"弹药弧", -1, SigAmmo},
 	{UiId::SignalPart8, L"击杀广播", -1, SigAnnouncement},
 	{UiId::SignalPart9, L"套件准星", -1, SigReticle},
+	{UiId::HudSuiteSiCount, L"在场特感数量", -1, kHudSuiteSiCount},
+	{UiId::HudSuiteMission, L"地图和计时器", -1, kHudSuiteMission},
 };
-static_assert(_countof(kSignalParts) == SigSelfOnly && _countof(kSignalParts) <= kMenuItemsPerPage);
+static_assert(_countof(kSignalParts) == SigSelfOnly + 2);
 struct HudSuitePage {
 	const HudSuiteMenuItem* items;
 	int count, parent;
@@ -185,12 +179,18 @@ inline HudSuitePage HudSuiteLookup(int page) {
 	default: return {};
 	}
 }
+inline int HudSuiteMenuPageCount(int page) {
+	const auto suite = HudSuiteLookup(page);
+	if (!suite.items || suite.count <= 0) return 1;
+	return (suite.count + kMenuItemsPerPage - 1) / kMenuItemsPerPage;
+}
 
 template <class Line, class Rule, class Footer, class OnOff, class Col>
 void HudSuiteMenuPaint(Line line, Rule rule, Footer footerNav, COLORREF title, COLORREF text,
 	COLORREF muted, OnOff onoff, Col col) {
 	const auto page = HudSuiteLookup(g_menuPage);
-	line(10,title,g_menuPage == kMenuPageHudSuites ? UiText(UiId::HudSuitesTitle,L"HUD套件")
+	const int pages = HudSuiteMenuPageCount(g_menuPage);
+	const wchar_t* heading = g_menuPage == kMenuPageHudSuites ? UiText(UiId::HudSuitesTitle,L"HUD套件")
 		: g_menuPage == kMenuPageOrbit ? UiText(UiId::OrbitName,L"ORBIT HUD套件")
 		: g_menuPage == kMenuPageOrbitParts ? UiText(UiId::OrbitParts,L"ORBIT 组件")
 		: g_menuPage == kMenuPageKoi ? UiText(UiId::KoiName,L"KOI HUD套件")
@@ -198,22 +198,28 @@ void HudSuiteMenuPaint(Line line, Rule rule, Footer footerNav, COLORREF title, C
 		: g_menuPage == kMenuPageDeadPrint ? UiText(UiId::DeadPrintName,L"DEAD PRINT HUD套件")
 		: g_menuPage == kMenuPageDeadPrintParts ? UiText(UiId::DeadPrintParts,L"DEAD PRINT 组件")
 		: g_menuPage == kMenuPageSignal ? UiText(UiId::SignalName,L"SIGNAL HUD套件")
-		: UiText(UiId::SignalParts,L"SIGNAL 组件"));
+		: UiText(UiId::SignalParts,L"SIGNAL 组件");
+	wchar_t titleBuf[96]{};
+	if (pages > 1) swprintf_s(titleBuf, L"%s (%d/%d)", heading, g_menuSub + 1, pages);
+	line(10,title,pages > 1 ? titleBuf : heading);
 	rule();
 	int y = 48;
-	for (int i=0; i<page.count; ++i) {
+	const int start = g_menuSub * kMenuItemsPerPage;
+	const int end = (start + kMenuItemsPerPage < page.count) ? start + kMenuItemsPerPage : page.count;
+	for (int i=start; i<end; ++i) {
 		const auto& item = page.items[i];
 		wchar_t buf[128]{};
 		const auto name = UiText(item.id,item.text);
+		const int digit = i - start + 1;
 		if (item.targetPage >= 0) {
-			swprintf_s(buf,UiText(UiId::MenuEnterSettingsFmt,L"[%d] %s 【进入设置】"),i+1,name);
+			swprintf_s(buf,UiText(UiId::MenuEnterSettingsFmt,L"[%d] %s 【进入设置】"),digit,name);
 			line(y,text,buf);
 		} else {
 			const bool active = item.part == kHudSuiteSiCount ? HudSuiteSiCountFlag(page.suite)
 				: item.part == kHudSuiteMission ? HudSuiteMissionFlag(page.suite)
 				: item.part < 0 ? page.suite == g_hudSuite
 				: (HudSuiteMask(page.suite) & (1 << item.part)) != 0;
-			swprintf_s(buf,L"[%d] %s %s",i+1,name,onoff(active));
+			swprintf_s(buf,L"[%d] %s %s",digit,name,onoff(active));
 			line(y,col(active),buf);
 		}
 		y += MenuDesignLineH();
@@ -224,10 +230,28 @@ void HudSuiteMenuPaint(Line line, Rule rule, Footer footerNav, COLORREF title, C
 		SurfWrapDesign(y,muted,UiText(UiId::KoiDesc,L"    锦鲤：左上水纹显示血量，右侧朱红签标记装备，队友在底部横排。套件互斥，分别保存组件设置。"),MenuHintGap());
 	if (g_menuPage == kMenuPageDeadPrint)
 		SurfWrapDesign(y,muted,UiText(UiId::DeadPrintDesc,L"    末日铅印：上方横排队友，下方蛾纹两侧显示血量与弹药，右下角为装备手牌。套件互斥，分别保存组件设置。"),MenuHintGap());
-	if (page.items == kSignalParts)
+	if (page.items == kSignalParts && g_menuSub == 0)
 		SurfWrapDesign(y,muted,UiText(UiId::SignalPartsHint,L"    右上角击杀列表和底部个人击杀广播可分别开关。"),MenuHintGap());
 	if (g_menuPage == kMenuPageSignal)
 		SurfWrapDesign(y,muted,UiText(UiId::SignalDesc,L"    生还者视角下接管血条、武器栏、关卡、计时、速度、特感计数和击杀广播。关闭后恢复原设置。"),MenuHintGap());
+	if (pages > 1) {
+		const wchar_t* tip = g_menuSub <= 0 ? UiText(UiId::Text_b825dd88, L"→ 下一页（→键）")
+			: UiText(UiId::Text_465c2dbc, L"← 上一页（←键）");
+		MenuNoteBottom(g_menuContentBottom + MenuDesignLineH() + 10);
+		if (!g_menuLayoutDry) {
+			static unsigned long tipFont = 0;
+			static int tipFontEpoch = 0;
+			const unsigned long useFont = MenuOutlineTipFont(&tipFont, &tipFontEpoch);
+			const int tipY = MenuSy(g_menuFrameDesignH - MenuFooterReserve() - MenuDesignLineH());
+			const int tipX = MenuSx(14);
+			const int tipMaxR = MenuSx(MenuFrameDesignW() - 14);
+			int drawX = tipX;
+			const int tipW = SurfTextWFont(useFont, tip);
+			if (drawX + tipW > tipMaxR) drawX = tipMaxR - tipW;
+			if (drawX < tipX) drawX = tipX;
+			SurfTextAt(useFont, drawX, tipY, RGB(255, 56, 56), tip);
+		}
+	}
 	footerNav();
 }
 

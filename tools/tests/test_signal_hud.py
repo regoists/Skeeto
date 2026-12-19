@@ -37,7 +37,7 @@ bool DirectorTempoRead(int* phase) { *phase=1; return true; }
 int lookups=0, portraits=0, feedIcons=0, killTitles=0, fallback=0, witchIcons=0;
 bool mixedFeed=false;
 int feedTrims=0, feedNodes=0, feedLabels=0;
-unsigned headMasks[5]{};
+unsigned headMasks[5]{}, deadMasks[5]{}, counterMasks[5]{};
 int victimKind=kKfVicHunter;
 bool missing=false;
 DWORD killAge=0;
@@ -59,7 +59,7 @@ bool MenuEnsureSurf() { return true; }
 bool SurfUiFontsHeld() { return false; }
 int SurfUiFontEpoch() { return epoch; }
 void* g_surf=&epoch;
-int textureW, textureH, uploads, legendDraws;
+int textureW, textureH, uploads, legendDraws, directorTextY=-1;
 void XhairGdiplusInit() {}
 XhairGdiBorrow::XhairGdiBorrow():live(true) {}
 XhairGdiBorrow::~XhairGdiBorrow() {}
@@ -101,6 +101,36 @@ void SurfSetTextureRGBA(int,const unsigned char* rgba,int w,int h,int) {
         assert(ink>r.w && ink<r.w*r.h);
     }
     if (mixedFeed && width==1920) headMasks[int(g_hudSuite)]=fingerprint;
+    {
+        const auto r=check.marks[Dead];
+        unsigned fingerprint=2166136261u;
+        int ink=0, holes=0;
+        for (int y=0;y<r.h;++y) for (int x=0;x<r.w;++x) {
+            const auto p=rgba+4*((r.y+y)*w+r.x+x);
+            fingerprint=(fingerprint^p[3])*16777619u;
+            if (p[3]) { assert(p[0]==255 && p[1]==255 && p[2]==255); ++ink; }
+            else ++holes;
+        }
+        assert(ink>0 && holes>0);
+        if (width==1920) {
+            assert(ink>r.w && holes>r.w && ink<r.w*r.h);
+            deadMasks[int(g_hudSuite)]=fingerprint;
+        }
+    }
+    if (width==1920) {
+        unsigned fingerprint=2166136261u;
+        for (auto key : {Biohazard,Tank,Claws}) {
+            const auto r=check.marks[key];
+            int ink=0;
+            for (int y=0;y<r.h;++y) for (int x=0;x<r.w;++x) {
+                const auto p=rgba+4*((r.y+y)*w+r.x+x);
+                fingerprint=(fingerprint^p[3])*16777619u;
+                if (p[3]) { assert(p[0]==255 && p[1]==255 && p[2]==255); ++ink; }
+            }
+            assert(ink>r.w && ink<r.w*r.h);
+        }
+        counterMasks[int(g_hudSuite)]=fingerprint;
+    }
     if (SignalEnabled(SigReticle)) {
         const auto r=check.marks[Reticle];
         assert(r.w==r.h && !(r.w%2) && r.w>=28);
@@ -230,6 +260,7 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
     assert(fabsf(fabsf(s-u)*(textureW-1)-(r-x))<.01f);
     assert(fabsf(fabsf(t-v)*(textureH-1)-(b-y))<.01f);
     auto isMark=[&](Mark key){ return sx==map.marks[key].x && sy==map.marks[key].y; };
+    if (isMark(DirectorText)) directorTextY=y;
     if (isKoi()) {
         if (isMark(KoiFish)) {
             ++fishDraws;
@@ -254,9 +285,9 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
         if (sy==map.marks[OrbitScale].y && (sx==map.marks[OrbitScale].x ||
             sx==map.marks[OrbitScale].x+map.marks[OrbitScale].w)) { ++wings; assert(b<height/8); }
     }
-    if (isMark(Biohazard)) assert(tintRgb==Paper && tintOpacity==255);
-    if (isMark(Tank)) assert(tintRgb==Gold && tintOpacity==255);
-    if (isMark(Claws)) assert(tintRgb==Coral && tintOpacity==145);
+    const COLORREF suiteIcon=isOrbit() ? Mint : isPrint() ? Paper : isKoi() ? Gold : Mint;
+    if (isMark(Biohazard) || isMark(Tank)) assert(tintRgb==suiteIcon && tintOpacity==255);
+    if (isMark(Claws)) assert(tintRgb==suiteIcon && tintOpacity==145);
     if (isMark(Feed)) ++feedIcons;
     if (isMark(FeedWing)) ++feedTrims;
     if (isOrbit() && isMark(FeedNode)) ++feedNodes;
@@ -383,11 +414,18 @@ int main() {
     assert(uploads==6 && atlasCreates==2);
     assert(elimLines==6*6*5 && arcs>0);
     assert(killTitles==36 && portraits==36 && feedIcons==144);
+    assert(SignalHudBegin());
+    directorTextY=-1;
+    SignalHudPaint();
+    const int signalDirectorY=directorTextY;
+    assert(signalDirectorY>=0);
     g_signalSiCount=false;
     legendDraws=0;
+    directorTextY=-1;
     assert(SignalHudBegin());
     SignalHudPaint();
     assert(!legendDraws);
+    assert(directorTextY>=0 && directorTextY<signalDirectorY);
     g_signalSiCount=true;
     g_signalMission=false;
     backgrounds=0;
@@ -597,6 +635,39 @@ int main() {
         SignalHudPaint();
         assert(faceRequests>=3);
     }
+    width=1920; height=1080;
+    for (auto suite : {HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi}) {
+        g_hudSuite=suite;
+        HudSuiteMask(suite)=kSignalAll;
+        HudSuiteSiCountFlag(suite)=true;
+        assert(SignalHudBegin());
+        directorTextY=-1;
+        SignalHudPaint();
+        const int directorOn=directorTextY;
+        assert(directorOn>=0);
+        HudSuiteSiCountFlag(suite)=false;
+        assert(SignalHudBegin());
+        directorTextY=-1;
+        SignalHudPaint();
+        if (suite==HudSuite::DeadPrint) assert(directorTextY==directorOn);
+        else assert(directorTextY>=0 && directorTextY<directorOn);
+        HudSuiteSiCountFlag(suite)=true;
+        if (suite==HudSuite::Orbit) {
+            HudSuiteMask(suite)=kSignalAll & ~(1<<SigKills);
+            assert(SignalHudBegin());
+            directorTextY=-1;
+            SignalHudPaint();
+            const int killsOff=directorTextY;
+            HudSuiteSiCountFlag(suite)=false;
+            assert(SignalHudBegin());
+            directorTextY=-1;
+            SignalHudPaint();
+            assert(directorTextY>=0 && directorTextY<killsOff);
+            assert(directorTextY==ui.px(ui.orbit.drop+143-6));
+            HudSuiteSiCountFlag(suite)=true;
+            HudSuiteMask(suite)=kSignalAll;
+        }
+    }
     for (auto suite : {HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi}) {
         g_hudSuite=suite;
         HudSuiteMask(suite)=1<<SigReticle;
@@ -644,8 +715,11 @@ int main() {
         }
     }
     for(int i=1;i<=4;++i) {
-        assert(headMasks[i]);
-        for(int j=1;j<i;++j) assert(headMasks[i]!=headMasks[j]);
+        assert(headMasks[i] && deadMasks[i] && counterMasks[i]);
+        for(int j=1;j<i;++j) {
+            assert(headMasks[i]!=headMasks[j] && deadMasks[i]!=deadMasks[j]);
+            assert(counterMasks[i]==counterMasks[j]);
+        }
     }
     Gdiplus::GdiplusShutdown(token);
     puts("PASS SIGNAL, DEAD PRINT, ORBIT and KOI layout, AA, gear, survivor ownership, independent feed, portrait fallback, victim colors and UI reload");

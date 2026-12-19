@@ -253,7 +253,7 @@ void printFace(const TeamHudSlot& s, int x, int y, int size, int ordinal) {
 			else label(ui.caption,x+6,y+size/2,size-12,TeamHudCharName(s.character),Paper);
 		}
 	}
-	if (s.dead) stamp(Dead,x+size/2-13,y+size/2-12,Paper);
+	if (s.dead) stamp(Dead,x+size/2-16,y+size/2-15,Paper);
 	else if (s.incap || s.hanging || s.cap) {
 		box(x,y,size,size,Coral,82);
 		const int half = size/4;
@@ -354,7 +354,7 @@ void orbitSquad(const TeamHudSlot* const* rows,int n) {
 			tint(s.dead ? Muted : Paper,s.dead ? 114 : 255);
 			SurfDrawTextured(ui.px(x),ui.px(y),ui.px(x+faceSize),ui.px(y+faceSize),id);
 		} else if (!s.dead) centeredNumber(face,cy,22,i+1,Paper,true);
-		if (s.dead) stamp(Dead,face-13,cy-12,Paper);
+		if (s.dead) stamp(Dead,face-16,cy-15,Paper);
 		stamp(OrbitFrame,face-39,cy-31,c,s.dead ? 115 : 246);
 		const auto state=status(s);
 		int end=left+218;
@@ -594,7 +594,7 @@ void koiSquad(const TeamHudSlot* const* rows,int n) {
 			tint(s.dead ? Muted : Paper,s.dead ? 112 : 255);
 			SurfDrawTextured(ui.px(left),ui.px(top+5),ui.px(left+56),ui.px(top+61),face);
 		} else if (!s.dead) centeredNumber(left+28,top+33,30,i+1,Paper,true);
-		if (s.dead) stamp(Dead,left+15,top+21,Paper);
+		if (s.dead) stamp(Dead,left+12,top+18,Gold);
 		const int x=left+68;
 		const int hp=health(s);
 		const int used=s.dead ? 0 : 6+number(x+190,top+14,hp>999 ? 16 : 22,hp,c,true);
@@ -701,7 +701,7 @@ void squad() {
 		}
 		box(x-2,y,2,size,c);
 		box(x,y,size/3,1,c);
-		if (s.dead) stamp(Dead,x+size/2-13,cy-12,Paper);
+		if (s.dead) stamp(Dead,x+size/2-16,cy-15,Paper);
 		stamp(Badge,102,cy-20,c);
 		number(113,cy-10,13,i+1,Ink);
 		const auto state = status(s);
@@ -987,7 +987,8 @@ void mission() {
 		digits(tx+46,87,20,time,Paper);
 	} else if (isOrbit()) {
 		const int y=ui.orbit.drop;
-		soft(Shade,0,y,465,SignalEnabled(SigKills) ? 334 : 188,Ink,168);
+		const int shade = SignalEnabled(SigKills) ? 334 : 188;
+		soft(Shade,0,y,465,HudSuiteSiCountOn() ? shade : shade - (SignalEnabled(SigKills) ? 50 : 0),Ink,168);
 		soft(Glow,0,y,149,129,Ion,125);
 		stamp(OrbitLogo,32,y+20,Mint);
 		missionTitle(123,y+42,273);
@@ -1039,7 +1040,7 @@ void mission() {
 			}
 		}
 	} else {
-		const int bottom = 151 + (SignalEnabled(SigDirector) ? 60 : 0);
+		const int bottom = (HudSuiteSiCountOn() ? 151 : 99) + (SignalEnabled(SigDirector) ? 60 : 0);
 		soft(Shade,0,0,679,bottom+94,Ink,219);
 		corner(false,false,Mint,125);
 		stamp(Pulse,33,27,Gold);
@@ -1076,7 +1077,7 @@ void mission() {
 	const auto counter = [](Mark symbol, Mark text, int x, int value, int end) {
 		const auto c = value <= 0 ? Muted : symbol == Biohazard ? (value < 5 ? Paper : Gold)
 			: (value == 1 ? Gold : Coral);
-		const auto identity = symbol == Biohazard ? Paper : symbol == Tank ? Gold : Coral;
+		const auto identity = isOrbit() ? Mint : isPrint() ? Paper : isKoi() ? Gold : Mint;
 		if (isKoi()) {
 			const int left=symbol==Biohazard ? 40 : symbol==Tank ? 148 : 256;
 			const int y=ui.koi.left+(ui.self ? 170 : 57);
@@ -1135,7 +1136,7 @@ void killStrip() {
 		return;
 	}
 	if (isOrbit()) {
-		const int y=ui.orbit.drop+193;
+		const int y=ui.orbit.drop+193-(HudSuiteSiCountOn() ? 0 : 50);
 		for (int i=0;i<5;++i) {
 			const int x=41+68*i, count=ElimCountAt(i);
 			label(ui.micro,x,y,i==4 ? 115 : 66,captions[i],Muted);
@@ -1144,8 +1145,8 @@ void killStrip() {
 		return;
 	}
 	if (isPrint()) {
-		brush(30,drop+25,42,35,Coral);
-		stamp(Dead,38,drop+30,Ink);
+		brush(28,drop+24,46,38,Coral);
+		stamp(Dead,35,drop+28,Ink);
 		stamp(KillsText,84,drop+36,Paper);
 		box(143,drop+41,56,1,Paper,170);
 	} else {
@@ -1173,7 +1174,7 @@ void directorStrip(int y) {
 	const bool known = DirectorTempoRead(&phase) && phase>=0 && phase<=3;
 	const COLORREF phases[] = {Gold,Coral,Paper,Mint};
 	if (isKoi()) {
-		const int cy=ui.koi.left+(ui.self ? 219 : 105);
+		const int cy=ui.koi.left+(HudSuiteSiCountOn() ? (ui.self ? 219 : 105) : (ui.self ? 170 : 57));
 		soft(KoiWash,6,cy-25,396,50,Ink,170);
 		stamp(DirectorText,39,cy-6,Muted);
 		if (known) stamp(Mark(BuildUp+phase),130,cy-7,phases[phase]);
@@ -1182,7 +1183,9 @@ void directorStrip(int y) {
 		return;
 	}
 	if (isOrbit()) {
-		const int cy=ui.orbit.drop+(SignalEnabled(SigKills) ? 260 : 201);
+		const int cy=ui.orbit.drop+(HudSuiteSiCountOn()
+			? (SignalEnabled(SigKills) ? 260 : 201)
+			: (SignalEnabled(SigKills) ? 210 : 143));
 		soft(Glow,0,cy-28,428,56,Ink,168);
 		stamp(DirectorText,41,cy-6,Muted);
 		if (known) stamp(Mark(BuildUp+phase),136,cy-7,phases[phase]);
@@ -1238,7 +1241,7 @@ void directorStrip(int y) {
 
 void instruments() {
 	if (SignalEnabled(SigKills)) killStrip();
-	if (SignalEnabled(SigDirector)) directorStrip(185);
+	if (SignalEnabled(SigDirector)) directorStrip(HudSuiteSiCountOn() || isKoi() || isOrbit() || isPrint() ? 185 : 133);
 	const int center = ui.w/2;
 	int line = isPrint() ? ui.h-173 : ui.h-28;
 	auto telemetry = [&](const wchar_t* text, COLORREF color) {
@@ -1417,40 +1420,70 @@ void dispatches() {
 		const int portrait = KillFeedBindVictimPortrait(row.victimKind);
 		const int spread = (std::min)(39,int(row.age/5u));
 		const auto headline=row.headshot ? UiText(UiId::SignalHeadshot,L"爆头") : UiText(UiId::SignalKill,L"击杀");
-		if (isKoi()) {
-			soft(KoiWash,cx-165,y-52,350,104,Ink,221);
-			stamp(KoiSeal,cx-128,y-43,RGB(200,43,22));
-		} else if (isOrbit()) {
+		if (isOrbit()) {
 			soft(Glow,cx-204,y-44,408,88,Ink,239);
 			soft(Glow,cx-157,y-42,159,84,Ion,159);
 			stamp(OrbitSocket,cx-118,y-33,Mint);
-		} else if (isPrint()) {
-			brush(cx-122,y-29,244,58,Ink,109);
-			const int titleWidth=(std::min)(146,int(SurfTextWFont(ui.name.handle,headline)/ui.scale)+4);
-			brush(cx-56,y-25,titleWidth+16,30,Coral);
-		} else {
-			soft(Glow,cx-185,y-61,370,122,Ink,220);
-			soft(Glow,cx-120,y-49,112,98,c,row.age<240u ? int(240u-row.age)/2 : 0);
-		}
-		if (portrait >= 0) {
-			tint(RGB(255,255,255),255);
-			SurfDrawTextured(ui.px(cx-109),ui.px(y-24),ui.px(cx-61),ui.px(y+24),portrait);
-		} else if (row.victimKind == kKfVicWitch) {
-			stamp(Witch,cx-101,y-16,c);
-		} else {
-			stamp(Toast,cx-111,y-24,c);
-		}
-		label(ui.name,cx-48,y-10,146,headline,isPrint() ? Ink : Paper);
-		label(ui.caption,cx-48,y+14,146,row.victim,c);
-		if (isKoi()) {
-			stamp(KoiPetal,cx-162-spread,y-10,Gold);
-			stamp(KoiPetal,cx+100+spread,y-10,Gold);
-		} else if (isOrbit()) {
+			if (portrait >= 0) {
+				tint(RGB(255,255,255),255);
+				SurfDrawTextured(ui.px(cx-109),ui.px(y-24),ui.px(cx-61),ui.px(y+24),portrait);
+			} else if (row.victimKind == kKfVicWitch) {
+				stamp(Witch,cx-101,y-16,c);
+			} else {
+				stamp(Toast,cx-111,y-24,c);
+			}
+			label(ui.name,cx-48,y-10,146,headline,Paper);
+			label(ui.caption,cx-48,y+14,146,row.victim,c);
 			box(cx-125-spread,y,spread,2,Mint);
 			box(cx+62,y,spread,2,Mint);
+		} else if (isKoi()) {
+			soft(KoiWash,cx-188,y-46,376,92,Ink,200);
+			stamp(KoiSeal,cx+102,y-40,RGB(200,43,22));
+			stamp(KoiPetal,cx-184,y-10,Gold);
+			if (portrait >= 0) {
+				tint(RGB(255,255,255),255);
+				SurfDrawTextured(ui.px(cx-142),ui.px(y-26),ui.px(cx-90),ui.px(y+26),portrait);
+			} else if (row.victimKind == kKfVicWitch) {
+				stamp(Witch,cx-132,y-16,c);
+			} else {
+				stamp(Toast,cx-142,y-24,c);
+			}
+			label(ui.caption,cx-82,y-22,120,headline,Gold);
+			label(ui.name,cx-82,y+6,176,row.victim,c);
+			stamp(KoiPetal,cx+127,y-7,Gold);
+		} else if (isPrint()) {
+			brush(cx-150,y-34,300,68,Paper,110);
+			for (int i=0;i<3;++i) {
+				tint(Ink,180);
+				SurfFill(ui.px(cx-138),ui.px(y-18+i*14),ui.px(cx-130),ui.px(y-12+i*14));
+			}
+			if (portrait >= 0) {
+				tint(RGB(255,255,255),255);
+				SurfDrawTextured(ui.px(cx-118),ui.px(y-24),ui.px(cx-70),ui.px(y+24),portrait);
+			} else if (row.victimKind == kKfVicWitch) {
+				stamp(Witch,cx-110,y-16,c);
+			} else {
+				stamp(Toast,cx-120,y-24,c);
+			}
+			const int titleWidth=(std::min)(120,int(SurfTextWFont(ui.name.handle,headline)/ui.scale)+4);
+			brush(cx-52,y-26,titleWidth+18,28,Coral);
+			label(ui.name,cx-44,y-12,120,headline,Ink);
+			label(ui.caption,cx-52,y+16,170,row.victim,c);
+			box(cx-52,y+8,150,2,Coral,200);
 		} else {
-			box(cx-123-spread,y,spread,2,c);
-			box(cx+102,y,spread,2,c);
+			soft(Glow,cx-196,y-40,392,80,Ink,210);
+			stamp(Pulse,cx-188,y-16,Mint);
+			if (portrait >= 0) {
+				tint(RGB(255,255,255),255);
+				SurfDrawTextured(ui.px(cx-118),ui.px(y-24),ui.px(cx-70),ui.px(y+24),portrait);
+			} else if (row.victimKind == kKfVicWitch) {
+				stamp(Witch,cx-110,y-16,c);
+			} else {
+				stamp(Toast,cx-120,y-24,c);
+			}
+			label(ui.caption,cx-56,y-20,150,headline,Mint);
+			label(ui.name,cx-56,y+8,170,row.victim,c);
+			box(cx-56,y+28,168,2,c,220);
 		}
 		if (!feed) break;
 	}
