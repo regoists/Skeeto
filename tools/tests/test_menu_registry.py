@@ -644,7 +644,7 @@ assert "kNavDisplaySettings[] = {0, 50, 46, 45, 1, 2, 3, 4, 5, 6, 7, 52, -1, 59}
 assert "g_menuPage == kMenuPageNavDisplay && g_menuSub == 1 && digit == 4" in source("skeeto_navigation_menu.cpp")
 assert "g_menuPage == kMenuPageNavRoute && digit == 4" in source("skeeto_navigation_menu.cpp")
 assert "g_menuPage == kMenuPageNavRoute && digit == 7" in source("skeeto_navigation_menu.cpp")
-assert 'MapHudMissionPump((g_optMapHud || (SignalHudWanted() && g_hudSuiteMission) || TabBoardEnabled() || g_chapStatsSettings.enabled || EscUiWantsMapInfo())' in _engine_paint
+assert 'MapHudMissionPump((g_optMapHud || (SignalHudWanted() && HudSuiteMissionOn()) || TabBoardEnabled() || g_chapStatsSettings.enabled || EscUiWantsMapInfo())' in _engine_paint
 
 # Read the declaration list directly; the header also checks numeric uniqueness in C++.
 _menu_page_ids = menu_page_ids()

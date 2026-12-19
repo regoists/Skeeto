@@ -3172,7 +3172,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	AlarmCarGlowPump(); // SkeetoScript armed alarm-car outlines; closed path is O(1).
 	ClientPerfPump(); // SkeetoScript client perf preset ConVars; throttled pin/restore.
 	ListenLocalNoFallSync();
-	MapHudMissionPump((g_optMapHud || (SignalHudWanted() && g_hudSuiteMission) || TabBoardEnabled() || g_chapStatsSettings.enabled || EscUiWantsMapInfo()) && SkeetoFeaturesOn() && g_paintInGame.load(std::memory_order_relaxed) ? ReadMpGamemode() : nullptr);
+	MapHudMissionPump((g_optMapHud || (SignalHudWanted() && HudSuiteMissionOn()) || TabBoardEnabled() || g_chapStatsSettings.enabled || EscUiWantsMapInfo()) && SkeetoFeaturesOn() && g_paintInGame.load(std::memory_order_relaxed) ? ReadMpGamemode() : nullptr);
 	FastLoadGamePump(); // Main/Paint-only configuration; closed path is O(1).
 	SiPresenceHudPumpReset();
 	ThrowNoticeHudPump();
@@ -3344,7 +3344,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		if (netGraph) NetGraphHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optMemoryHud, kMenuPageMemoryHud)) MemoryHudPaint();
 		if (customHudVisible && CacheOffloadHudWanted()) CacheOffloadHudPaint();
-		if (customHudVisible) SiPresenceHudPaint(kMenuPageSiPresenceHud, kMenuPageBossPresenceHud, signal && g_hudSuiteSiCount);
+		if (customHudVisible) SiPresenceHudPaint(kMenuPageSiPresenceHud, kMenuPageBossPresenceHud, signal && HudSuiteSiCountOn());
 		if (signal) SignalHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optSpeed, 13)) SpeedPaintHud();
 		if (customHudVisible && HudWantsDraw(g_optTimer, 14)) TimerPaintHud();

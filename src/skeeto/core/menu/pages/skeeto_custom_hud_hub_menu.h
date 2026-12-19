@@ -117,39 +117,42 @@ struct HudSuiteMenuItem {
 	int targetPage;
 	int part;
 };
-static constexpr int kHudSuiteSharedSi = -2;
-static constexpr int kHudSuiteSharedMission = -3;
+static constexpr int kHudSuiteSiCount = -2;
+static constexpr int kHudSuiteMission = -3;
 static constexpr HudSuiteMenuItem kHudSuites[] = {
 	{UiId::SignalName, L"SIGNAL HUD套件", kMenuPageSignal, -1},
 	{UiId::DeadPrintName, L"DEAD PRINT HUD套件", kMenuPageDeadPrint, -1},
 	{UiId::OrbitName, L"ORBIT HUD套件", kMenuPageOrbit, -1},
 	{UiId::KoiName, L"KOI HUD套件", kMenuPageKoi, -1},
-	{UiId::HudSuiteSiCount, L"在场特感数量", -1, kHudSuiteSharedSi},
-	{UiId::HudSuiteMission, L"地图和计时器", -1, kHudSuiteSharedMission},
 };
 static_assert(_countof(kHudSuites) <= kMenuItemsPerPage, "HUD suite list exceeds page");
-inline bool HudSuiteSharedOn(int part) {
-	return part == kHudSuiteSharedSi ? g_hudSuiteSiCount : g_hudSuiteMission;
-}
 static constexpr HudSuiteMenuItem kOrbitMenu[] = {
 	{UiId::OrbitMaster, L"启用 ORBIT", -1, -1},
 	{UiId::OrbitParts, L"ORBIT 组件", kMenuPageOrbitParts, -1},
 	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, SigSelfOnly},
+	{UiId::HudSuiteSiCount, L"在场特感数量", -1, kHudSuiteSiCount},
+	{UiId::HudSuiteMission, L"地图和计时器", -1, kHudSuiteMission},
 };
 static constexpr HudSuiteMenuItem kKoiMenu[] = {
 	{UiId::KoiMaster, L"启用 KOI", -1, -1},
 	{UiId::KoiParts, L"KOI 组件", kMenuPageKoiParts, -1},
 	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, SigSelfOnly},
+	{UiId::HudSuiteSiCount, L"在场特感数量", -1, kHudSuiteSiCount},
+	{UiId::HudSuiteMission, L"地图和计时器", -1, kHudSuiteMission},
 };
 static constexpr HudSuiteMenuItem kDeadPrintMenu[] = {
 	{UiId::DeadPrintMaster, L"启用 DEAD PRINT", -1, -1},
 	{UiId::DeadPrintParts, L"DEAD PRINT 组件", kMenuPageDeadPrintParts, -1},
 	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, SigSelfOnly},
+	{UiId::HudSuiteSiCount, L"在场特感数量", -1, kHudSuiteSiCount},
+	{UiId::HudSuiteMission, L"地图和计时器", -1, kHudSuiteMission},
 };
 static constexpr HudSuiteMenuItem kSignalMenu[] = {
 	{UiId::SignalMaster, L"启用 SIGNAL", -1, -1},
 	{UiId::SignalParts, L"SIGNAL 组件", kMenuPageSignalParts, -1},
 	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, SigSelfOnly},
+	{UiId::HudSuiteSiCount, L"在场特感数量", -1, kHudSuiteSiCount},
+	{UiId::HudSuiteMission, L"地图和计时器", -1, kHudSuiteMission},
 };
 static constexpr HudSuiteMenuItem kSignalParts[] = {
 	{UiId::SignalPart1, L"击杀统计 · 前五类", -1, SigKills},
@@ -206,7 +209,8 @@ void HudSuiteMenuPaint(Line line, Rule rule, Footer footerNav, COLORREF title, C
 			swprintf_s(buf,UiText(UiId::MenuEnterSettingsFmt,L"[%d] %s 【进入设置】"),i+1,name);
 			line(y,text,buf);
 		} else {
-			const bool active = item.part <= kHudSuiteSharedSi ? HudSuiteSharedOn(item.part)
+			const bool active = item.part == kHudSuiteSiCount ? HudSuiteSiCountFlag(page.suite)
+				: item.part == kHudSuiteMission ? HudSuiteMissionFlag(page.suite)
 				: item.part < 0 ? page.suite == g_hudSuite
 				: (HudSuiteMask(page.suite) & (1 << item.part)) != 0;
 			swprintf_s(buf,L"[%d] %s %s",i+1,name,onoff(active));

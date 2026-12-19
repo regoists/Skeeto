@@ -37,8 +37,9 @@ static skeeto_fpb::dynamic::Vec3 g_fpbMotionVelocity{};
 
 static int g_offTongueOwner=4,g_offPounceAttacker=8,g_offJockeyAttacker=12;
 static int g_offCarryAttacker=16,g_offPummelAttacker=20,g_offStaggerTimer=24,g_offOrigin=40,g_offViewOffset=52;
-static int g_offFlags=64,g_offAbsVelocity=68;
-static unsigned char pawn[80]{};
+static int g_offFlags=64,g_offAbsVelocity=68,g_offTeam=80;
+static int g_offUseAction=84,g_offUseActionOwner=88,g_offUseActionTarget=92,g_offReviveTarget=96;
+static unsigned char pawn[112]{}, mate[112]{}, world[112]{};
 static float clientTime=10.f;
 static uint64_t viewTick=1000;
 #define GetTickCount64() viewTick
@@ -46,10 +47,11 @@ static bool shoulder=false, cameraReady=true;
 static skeeto_fpb::dynamic::Vec3 cameraEye{0.f,0.f,64.f};
 static bool FpbWanted(){return true;}
 static bool FreeCamSceneReady(){return true;}
-static void* EntGet(int){return pawn;}
+static void* EntGet(int idx){return idx==1 ? pawn : idx==2 ? mate : idx==40 ? world : nullptr;}
 static bool TestEntReadBlock(const void* ent,int offset,void* out,size_t size){
-    if(ent!=pawn || offset<0 || size>sizeof(pawn) || (size_t)offset>sizeof(pawn)-size) return false;
-    memcpy(out,pawn+offset,size);
+    const size_t bytes=ent==pawn ? sizeof(pawn) : ent==mate ? sizeof(mate) : ent==world ? sizeof(world) : 0;
+    if(!bytes || offset<0 || size>bytes || (size_t)offset>bytes-size) return false;
+    memcpy(out,(const unsigned char*)ent+offset,size);
     return true;
 }
 template<class T> static bool TestEntRead(const void* ent,int offset,T* out){
@@ -57,7 +59,10 @@ template<class T> static bool TestEntRead(const void* ent,int offset,T* out){
 }
 #define EntRead TestEntRead
 #define EntReadBlock TestEntReadBlock
-static int EntIndexFromHandle(int handle){return handle==17 ? 17 : 0;}
+static int EntIndexFromHandle(int handle){
+    if(handle==17 || handle==1 || handle==2 || handle==40) return handle;
+    return 0;
+}
 static float EngClientCurTime(){return clientTime;}
 static bool ScriptExtrasLocalOnLadder(){return false;}
 static bool FpbShoulderThirdPerson(){return shoulder;}
@@ -141,6 +146,31 @@ int main(){
     memcpy(pawn+g_offStaggerTimer+sizeof(float),&expired,sizeof(expired));
     CheckBody();
     memcpy(pawn+g_offStaggerTimer+sizeof(float),&invalid,sizeof(invalid));
+    CheckBody();
+    const int survivorTeam=2, localHandle=1, mateHandle=2, worldHandle=40, healing=1;
+    memcpy(pawn+g_offTeam,&survivorTeam,sizeof(survivorTeam));
+    memcpy(mate+g_offTeam,&survivorTeam,sizeof(survivorTeam));
+    memcpy(pawn+g_offUseAction,&healing,sizeof(healing));
+    memcpy(pawn+g_offUseActionOwner,&localHandle,sizeof(localHandle));
+    memcpy(pawn+g_offUseActionTarget,&localHandle,sizeof(localHandle));
+    CheckNative(); // Self heal pulls the camera before the view leaves the eye.
+    memcpy(pawn+g_offUseActionTarget,&mateHandle,sizeof(mateHandle));
+    CheckNative(); // Healing a teammate uses the same pull-back.
+    memcpy(pawn+g_offUseActionTarget,&worldHandle,sizeof(worldHandle));
+    CheckBody(); // A world use target does not pull the survivor camera.
+    memcpy(pawn+g_offUseActionOwner,&mateHandle,sizeof(mateHandle));
+    memcpy(pawn+g_offUseActionTarget,&localHandle,sizeof(localHandle));
+    CheckBody(); // The player being healed stays in first person.
+    const int noneAction=0, noneHandle=0;
+    memcpy(pawn+g_offUseAction,&noneAction,sizeof(noneAction));
+    memcpy(pawn+g_offUseActionOwner,&noneHandle,sizeof(noneHandle));
+    memcpy(pawn+g_offUseActionTarget,&noneHandle,sizeof(noneHandle));
+    CheckBody();
+    memcpy(pawn+g_offReviveTarget,&mateHandle,sizeof(mateHandle));
+    CheckNative();
+    memcpy(pawn+g_offReviveTarget,&noneHandle,sizeof(noneHandle));
+    FpbPaintPump();
+    viewTick+=110;
     CheckBody();
     g_fpb.thirdPersonCompat=true;
     const float eyeOffset[]={0.f,0.f,64.f};
@@ -238,6 +268,9 @@ if __name__ == "__main__":
     impl = (ROOT / "src/skeeto/core/view/skeeto_freecam_fpb.cpp").read_text(encoding="utf-8")
     functions = ""
     if re.search(r"^static bool FpbForcedThirdPerson\(", impl, re.M):
+        functions += block(impl, r"^static bool FpbOffsetOk\(") + "\n"
+        functions += block(impl, r"^static bool FpbHandleIsLocal\(") + "\n"
+        functions += block(impl, r"^static bool FpbSurvivorHandle\(") + "\n"
         functions += block(impl, r"^static bool FpbForcedThirdPerson\(") + "\n"
     functions += block(impl, r"^static skeeto_fpb::viewcompat::Observation ObservePlayerView\(") + "\n"
     functions += block(impl, r"^void FpbPaintPump\(") + "\n"

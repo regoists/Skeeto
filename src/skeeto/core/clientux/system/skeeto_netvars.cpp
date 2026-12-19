@@ -77,6 +77,10 @@ int g_offCarryAttacker = -1;
 int g_offPummelAttacker = -1;
 int g_offHangingTongue = -1;
 int g_offReviveOwner = -1;
+int g_offReviveTarget = -1; // CTerrorPlayer::m_reviveTarget
+int g_offUseAction = -1; // CTerrorPlayer::m_iCurrentUseAction
+int g_offUseActionOwner = -1; // CTerrorPlayer::m_useActionOwner
+int g_offUseActionTarget = -1; // CTerrorPlayer::m_useActionTarget
 int g_offProgStart = -1;
 int g_offProgDur = -1;
 int g_offThrowTime = -1;
@@ -300,6 +304,14 @@ void SkeetoResolveNetvars() {
 				g_offHangingTongue = FindOffset(cc->table, "m_isHangingFromTongue");
 			if (g_offReviveOwner < 0)
 				g_offReviveOwner = FindOffset(cc->table, "m_reviveOwner");
+			if (g_offReviveTarget < 0)
+				g_offReviveTarget = FindOffset(cc->table, "m_reviveTarget");
+			if (g_offUseAction < 0)
+				g_offUseAction = FindOffset(cc->table, "m_iCurrentUseAction");
+			if (g_offUseActionOwner < 0)
+				g_offUseActionOwner = FindOffset(cc->table, "m_useActionOwner");
+			if (g_offUseActionTarget < 0)
+				g_offUseActionTarget = FindOffset(cc->table, "m_useActionTarget");
 			if (g_offProgStart < 0)
 				g_offProgStart = FindOffset(cc->table, "m_flProgressBarStartTime");
 			if (g_offProgDur < 0)

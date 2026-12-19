@@ -94,6 +94,8 @@ class DiscoveryCatalog(unittest.TestCase):
             "RadarHomeChanges": {(0, 2, 4)},
             "HudSuites": {(175, 0, 0)},
             "HudSuiteSelfOnly": {(176, 0, 3), (178, 0, 3), (191, 0, 3), (193, 0, 3)},
+            "HudSuiteSiCount": {(176, 0, 4), (178, 0, 4), (191, 0, 4), (193, 0, 4)},
+            "HudSuiteMission": {(176, 0, 5), (178, 0, 5), (191, 0, 5), (193, 0, 5)},
             "SignalMaster": {(176, 0, 1)},
             "KoiMaster": {(193, 0, 1)},
             "KoiParts": {(194, 0, 0)},

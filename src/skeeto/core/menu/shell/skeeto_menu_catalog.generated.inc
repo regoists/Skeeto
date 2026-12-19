@@ -79,20 +79,26 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"DEAD PRINT HUD套件", L"DEAD PRINT HUD suite", L"HUD套件", L"HUD suites", L"HUD套件 > DEAD PRINT HUD套件", L"HUD suites > DEAD PRINT HUD suite", L"", {178, 0, 0}, false, false}, // DeadPrintName
     {L"ORBIT HUD套件", L"ORBIT HUD suite", L"HUD套件", L"HUD suites", L"HUD套件 > ORBIT HUD套件", L"HUD suites > ORBIT HUD suite", L"", {191, 0, 0}, false, false}, // OrbitName
     {L"KOI HUD套件", L"KOI HUD suite", L"HUD套件", L"HUD suites", L"HUD套件 > KOI HUD套件", L"HUD suites > KOI HUD suite", L"", {193, 0, 0}, false, false}, // KoiName
-    {L"在场特感数量", L"Special infected count", kMenuDiscoverySummaries[5].text.chinese, L"Choose a HUD suite and toggle its components.", L"HUD套件", L"HUD suites", L"", {175, 0, 5}, false, false}, // HudSuiteSiCount
-    {L"地图和计时器", L"Map and timer", kMenuDiscoverySummaries[5].text.chinese, L"Choose a HUD suite and toggle its components.", L"HUD套件", L"HUD suites", L"", {175, 0, 6}, false, false}, // HudSuiteMission
     {L"启用 SIGNAL", L"Enable SIGNAL", L"SIGNAL HUD套件", L"SIGNAL HUD suite", L"HUD套件 > SIGNAL HUD套件", L"HUD suites > SIGNAL HUD suite", L"", {176, 0, 1}, false, false}, // SignalMaster
     {L"SIGNAL 组件", L"SIGNAL components", L"SIGNAL HUD套件", L"SIGNAL HUD suite", L"HUD套件 > SIGNAL HUD套件 > SIGNAL 组件", L"HUD suites > SIGNAL HUD suite > SIGNAL components", L"", {174, 0, 0}, false, false}, // SignalParts
     {L"仅显示自己（隐藏队友栏）", L"Self only (hide teammate panels)", L"SIGNAL HUD套件", L"SIGNAL HUD suite", L"HUD套件 > SIGNAL HUD套件", L"HUD suites > SIGNAL HUD suite", L"", {176, 0, 3}, false, false}, // HudSuiteSelfOnly
+    {L"在场特感数量", L"Special infected count", L"SIGNAL HUD套件", L"SIGNAL HUD suite", L"HUD套件 > SIGNAL HUD套件", L"HUD suites > SIGNAL HUD suite", L"", {176, 0, 4}, false, false}, // HudSuiteSiCount
+    {L"地图和计时器", L"Map and timer", L"SIGNAL HUD套件", L"SIGNAL HUD suite", L"HUD套件 > SIGNAL HUD套件", L"HUD suites > SIGNAL HUD suite", L"", {176, 0, 5}, false, false}, // HudSuiteMission
     {L"启用 DEAD PRINT", L"Enable DEAD PRINT", L"DEAD PRINT HUD套件", L"DEAD PRINT HUD suite", L"HUD套件 > DEAD PRINT HUD套件", L"HUD suites > DEAD PRINT HUD suite", L"", {178, 0, 1}, false, false}, // DeadPrintMaster
     {L"DEAD PRINT 组件", L"DEAD PRINT components", L"DEAD PRINT HUD套件", L"DEAD PRINT HUD suite", L"HUD套件 > DEAD PRINT HUD套件 > DEAD PRINT 组件", L"HUD suites > DEAD PRINT HUD suite > DEAD PRINT components", L"", {179, 0, 0}, false, false}, // DeadPrintParts
     {L"仅显示自己（隐藏队友栏）", L"Self only (hide teammate panels)", L"DEAD PRINT HUD套件", L"DEAD PRINT HUD suite", L"HUD套件 > DEAD PRINT HUD套件", L"HUD suites > DEAD PRINT HUD suite", L"", {178, 0, 3}, false, false}, // HudSuiteSelfOnly
+    {L"在场特感数量", L"Special infected count", L"DEAD PRINT HUD套件", L"DEAD PRINT HUD suite", L"HUD套件 > DEAD PRINT HUD套件", L"HUD suites > DEAD PRINT HUD suite", L"", {178, 0, 4}, false, false}, // HudSuiteSiCount
+    {L"地图和计时器", L"Map and timer", L"DEAD PRINT HUD套件", L"DEAD PRINT HUD suite", L"HUD套件 > DEAD PRINT HUD套件", L"HUD suites > DEAD PRINT HUD suite", L"", {178, 0, 5}, false, false}, // HudSuiteMission
     {L"启用 ORBIT", L"Enable ORBIT", L"ORBIT HUD套件", L"ORBIT HUD suite", L"HUD套件 > ORBIT HUD套件", L"HUD suites > ORBIT HUD suite", L"", {191, 0, 1}, false, false}, // OrbitMaster
     {L"ORBIT 组件", L"ORBIT components", L"ORBIT HUD套件", L"ORBIT HUD suite", L"HUD套件 > ORBIT HUD套件 > ORBIT 组件", L"HUD suites > ORBIT HUD suite > ORBIT components", L"", {192, 0, 0}, false, false}, // OrbitParts
     {L"仅显示自己（隐藏队友栏）", L"Self only (hide teammate panels)", L"ORBIT HUD套件", L"ORBIT HUD suite", L"HUD套件 > ORBIT HUD套件", L"HUD suites > ORBIT HUD suite", L"", {191, 0, 3}, false, false}, // HudSuiteSelfOnly
+    {L"在场特感数量", L"Special infected count", L"ORBIT HUD套件", L"ORBIT HUD suite", L"HUD套件 > ORBIT HUD套件", L"HUD suites > ORBIT HUD suite", L"", {191, 0, 4}, false, false}, // HudSuiteSiCount
+    {L"地图和计时器", L"Map and timer", L"ORBIT HUD套件", L"ORBIT HUD suite", L"HUD套件 > ORBIT HUD套件", L"HUD suites > ORBIT HUD suite", L"", {191, 0, 5}, false, false}, // HudSuiteMission
     {L"启用 KOI", L"Enable KOI", L"KOI HUD套件", L"KOI HUD suite", L"HUD套件 > KOI HUD套件", L"HUD suites > KOI HUD suite", L"", {193, 0, 1}, false, false}, // KoiMaster
     {L"KOI 组件", L"KOI components", L"KOI HUD套件", L"KOI HUD suite", L"HUD套件 > KOI HUD套件 > KOI 组件", L"HUD suites > KOI HUD suite > KOI components", L"", {194, 0, 0}, false, false}, // KoiParts
     {L"仅显示自己（隐藏队友栏）", L"Self only (hide teammate panels)", L"KOI HUD套件", L"KOI HUD suite", L"HUD套件 > KOI HUD套件", L"HUD suites > KOI HUD suite", L"", {193, 0, 3}, false, false}, // HudSuiteSelfOnly
+    {L"在场特感数量", L"Special infected count", L"KOI HUD套件", L"KOI HUD suite", L"HUD套件 > KOI HUD套件", L"HUD suites > KOI HUD suite", L"", {193, 0, 4}, false, false}, // HudSuiteSiCount
+    {L"地图和计时器", L"Map and timer", L"KOI HUD套件", L"KOI HUD suite", L"HUD套件 > KOI HUD套件", L"HUD suites > KOI HUD suite", L"", {193, 0, 5}, false, false}, // HudSuiteMission
     {L"击杀统计 · 前五类", L"Kill stats · first five", L"SIGNAL 组件", L"SIGNAL components", L"HUD套件 > SIGNAL HUD套件 > SIGNAL 组件", L"HUD suites > SIGNAL HUD suite > SIGNAL components", L"", {174, 0, 1}, false, false}, // SignalPart1
     {L"击杀统计 · 前五类", L"Kill stats · first five", L"KOI 组件", L"KOI components", L"HUD套件 > KOI HUD套件 > KOI 组件", L"HUD suites > KOI HUD suite > KOI components", L"", {194, 0, 1}, false, false}, // SignalPart1
     {L"击杀统计 · 前五类", L"Kill stats · first five", L"ORBIT 组件", L"ORBIT components", L"HUD套件 > ORBIT HUD套件 > ORBIT 组件", L"HUD suites > ORBIT HUD suite > ORBIT components", L"", {192, 0, 1}, false, false}, // SignalPart1

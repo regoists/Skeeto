@@ -207,23 +207,23 @@ int main() {
             assert((HudSuiteMask(other) & ((1<<SigSelfOnly)|(1<<SigReticle))) == (other==suite ? (1<<SigSelfOnly)|(1<<SigReticle) : 0));
         HudSuiteMask(suite) &= ~((1<<SigSelfOnly)|(1<<SigReticle));
     }
-    g_hudSuiteSiCount = false;
-    g_hudSuiteMission = false;
+    g_signalSiCount = false;
+    g_koiMission = false;
     {
         SettingsFileSave writer(path);
         assert(writer.Stream() && Save(writer));
     }
-    g_hudSuiteSiCount = true;
-    g_hudSuiteMission = true;
+    g_signalSiCount = true;
+    g_koiMission = true;
     Load(path);
-    assert(!g_hudSuiteSiCount && !g_hudSuiteMission);
-    g_hudSuiteSiCount = true;
-    g_hudSuiteMission = true;
+    assert(!g_signalSiCount && g_signalMission && g_deadPrintSiCount && !g_koiMission && g_orbitMission);
+    g_signalSiCount = true;
+    g_koiMission = true;
     // Old files omit the crosshair key. The parent still owns visibility.
     Write(path, "hud_orbit=1\nhud_orbit_parts=0\nhud_signal_crosshair=0\nhud_signal_parts=127\n");
     Load(path);
     assert(SignalEnabled(SigReticle) && !SignalEnabled(SigAmmo));
-    assert(g_hudSuiteSiCount && g_hudSuiteMission);
+    assert(g_signalSiCount && g_signalMission && g_koiSiCount && g_koiMission);
     g_hudSuite = HudSuite::Signal;
     assert(!SignalEnabled(SigReticle) && SignalEnabled(SigAmmo));
     g_hudSuite = HudSuite::Off;
@@ -248,7 +248,8 @@ int main() {
     assert(g_tankNoticeHudScale == 100 && g_tankNoticeHudLayoutFont == 22);
     assert(!HudSuiteEnabled() && g_signalMask == kSuiteDefaults);
     assert(g_koiMask == kSuiteDefaults && g_orbitMask == kSuiteDefaults && g_deadPrintMask == kSuiteDefaults);
-    assert(g_hudSuiteSiCount && g_hudSuiteMission);
+    assert(g_signalSiCount && g_signalMission && g_deadPrintSiCount && g_deadPrintMission);
+    assert(g_orbitSiCount && g_orbitMission && g_koiSiCount && g_koiMission);
     assert(!HudHideOptions().master && !HudHideOptions().script);
     assert(!g_chapStatsSettings.enabled && g_chapStatsSettings.resScale);
     assert(g_chapStatsSettings.maxRows == 8 && g_chapStatsSettings.style.alpha == 91);

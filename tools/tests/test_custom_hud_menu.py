@@ -72,7 +72,9 @@ assert "ClampAdd(g_hudNudgeStep, dir, 1, kHudNudgeMax)" in adjust
 assert actions[6] == "OpenSettings" and rows[6].group("target") == "kMenuPageHudSteamAvatars"
 assert "ToggleSignal" not in actions and "kSignalParts" in source
 assert 'L"在场特感数量"' in source and 'L"地图和计时器"' in source
-assert "g_hudSuiteSiCount" in key and "g_hudSuiteMission" in key
+assert "HudSuiteSiCountFlag(page.suite)" in key and "HudSuiteMissionFlag(page.suite)" in key
+assert "kHudSuiteSiCount" in source and "kHudSuites" in source
+assert source.index("kHudSuites[]") < source.index("在场特感数量")
 assert "g_hudSuite = g_hudSuite == page.suite ? HudSuite::Off : page.suite;" in key
 steam_rows = array_rows(source, "kHudSteamAvatarMenuItems")
 assert [row[2] for row in steam_rows] == ["&g_optHudSteamAvatars", "&g_optStockHudSteamAvatars"]

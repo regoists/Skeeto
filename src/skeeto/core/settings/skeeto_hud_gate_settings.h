@@ -25,8 +25,28 @@ extern int g_signalMask;
 extern int g_orbitMask;
 extern int g_koiMask;
 extern int g_deadPrintMask;
-extern bool g_hudSuiteSiCount;
-extern bool g_hudSuiteMission;
+extern bool g_signalSiCount, g_signalMission;
+extern bool g_deadPrintSiCount, g_deadPrintMission;
+extern bool g_orbitSiCount, g_orbitMission;
+extern bool g_koiSiCount, g_koiMission;
+inline bool& HudSuiteSiCountFlag(HudSuite suite) {
+	if (suite == HudSuite::Koi) return g_koiSiCount;
+	if (suite == HudSuite::Orbit) return g_orbitSiCount;
+	if (suite == HudSuite::DeadPrint) return g_deadPrintSiCount;
+	return g_signalSiCount;
+}
+inline bool& HudSuiteMissionFlag(HudSuite suite) {
+	if (suite == HudSuite::Koi) return g_koiMission;
+	if (suite == HudSuite::Orbit) return g_orbitMission;
+	if (suite == HudSuite::DeadPrint) return g_deadPrintMission;
+	return g_signalMission;
+}
+inline bool HudSuiteSiCountOn() {
+	return g_hudSuite != HudSuite::Off && HudSuiteSiCountFlag(g_hudSuite);
+}
+inline bool HudSuiteMissionOn() {
+	return g_hudSuite != HudSuite::Off && HudSuiteMissionFlag(g_hudSuite);
+}
 inline int& HudSuiteMask(HudSuite suite) {
 	if (suite == HudSuite::Koi) return g_koiMask;
 	return suite == HudSuite::Orbit ? g_orbitMask : suite == HudSuite::DeadPrint ? g_deadPrintMask : g_signalMask;

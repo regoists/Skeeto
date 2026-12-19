@@ -16,7 +16,10 @@ const wchar_t* const g_uiEnglishText[] = {
 #undef SKEETO_UI
 };
 HudSuite g_hudSuite=HudSuite::Off;
-bool g_hudSuiteSiCount=true, g_hudSuiteMission=true;
+bool g_signalSiCount=true, g_signalMission=true;
+bool g_deadPrintSiCount=true, g_deadPrintMission=true;
+bool g_orbitSiCount=true, g_orbitMission=true;
+bool g_koiSiCount=true, g_koiMission=true;
 bool g_hudPostMissionQuiet, hidden, preview, quiet, observer, fail;
 bool suiteSight;
 int sights;
@@ -380,17 +383,17 @@ int main() {
     assert(uploads==6 && atlasCreates==2);
     assert(elimLines==6*6*5 && arcs>0);
     assert(killTitles==36 && portraits==36 && feedIcons==144);
-    g_hudSuiteSiCount=false;
+    g_signalSiCount=false;
     legendDraws=0;
     assert(SignalHudBegin());
     SignalHudPaint();
     assert(!legendDraws);
-    g_hudSuiteSiCount=true;
-    g_hudSuiteMission=false;
+    g_signalSiCount=true;
+    g_signalMission=false;
     backgrounds=0;
     SignalHudPaint();
     assert(!backgrounds);
-    g_hudSuiteMission=true;
+    g_signalMission=true;
     arcs=elimLines=portraits=feedIcons=killTitles=lookups=0;
     g_signalMask=0;
     active=5;

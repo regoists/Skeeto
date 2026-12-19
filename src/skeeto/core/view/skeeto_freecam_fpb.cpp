@@ -521,6 +521,21 @@ void FpbEndSession() {
 	FpbSetGate(false);
 	FpbRemoveStudioHook();
 }
+static bool FpbOffsetOk(int offset) {
+	return offset >= 0 && offset <= skmem::kEntFieldMaxOff;
+}
+static bool FpbHandleIsLocal(int handle) {
+	const int idx = EntIndexFromHandle(handle);
+	const int local = g_dbgLocalEnt.load(std::memory_order_relaxed);
+	return idx > 0 && idx == local;
+}
+static bool FpbSurvivorHandle(int handle) {
+	const int idx = EntIndexFromHandle(handle);
+	if (idx <= 0 || !FpbOffsetOk(g_offTeam)) return false;
+	void* target = EntGet(idx);
+	int team = 0;
+	return target && EntRead(target, g_offTeam, &team) && team == 2;
+}
 static bool FpbForcedThirdPerson(const void* ent) {
 	const int attackerOffsets[] = {g_offTongueOwner, g_offPounceAttacker, g_offJockeyAttacker,
 		g_offCarryAttacker, g_offPummelAttacker};
@@ -530,9 +545,23 @@ static bool FpbForcedThirdPerson(const void* ent) {
 			return true;
 	}
 
+	// Survivor heal, revive and other player-targeted use actions pull the
+	// camera before the view matrix leaves first-person eye space.
+	int revive = 0;
+	if (FpbOffsetOk(g_offReviveTarget) && EntRead(ent, g_offReviveTarget, &revive)
+		&& FpbSurvivorHandle(revive))
+		return true;
+	int action = 0, owner = 0, target = 0;
+	if (FpbOffsetOk(g_offUseAction) && FpbOffsetOk(g_offUseActionOwner) && FpbOffsetOk(g_offUseActionTarget)
+		&& EntRead(ent, g_offUseAction, &action) && action > 0
+		&& EntRead(ent, g_offUseActionOwner, &owner) && FpbHandleIsLocal(owner)
+		&& EntRead(ent, g_offUseActionTarget, &target)
+		&& (FpbHandleIsLocal(target) || FpbSurvivorHandle(target)))
+		return true;
+
 	// The second float in m_staggerTimer is the end time on the client clock.
 	float end = 0.f;
-	if (g_offStaggerTimer < 0 || g_offStaggerTimer > skmem::kEntFieldMaxOff - 4
+	if (!FpbOffsetOk(g_offStaggerTimer) || g_offStaggerTimer > skmem::kEntFieldMaxOff - 4
 		|| !EntRead(ent, g_offStaggerTimer + 4, &end) || !(end > 0.f)) return false;
 	const float now = EngClientCurTime();
 	const float remaining = end - now;
@@ -626,7 +655,7 @@ void FpbPaintPump() {
 		g_fpbViewMode = g_fpbViewLatch.Update(
 			skeeto_fpb::viewcompat::Mode::Third, GetTickCount64(), g_fpbCamEpoch);
 		g_fpbViewHoriz = g_fpbViewEyeZ = -1.f;
-		std::snprintf(g_fpbStatus, sizeof(g_fpbStatus), "被控或硬直：恢复原生模型");
+		std::snprintf(g_fpbStatus, sizeof(g_fpbStatus), "被控、硬直或互动拉镜：恢复原生模型");
 		return;
 	}
 	if (g_fpb.hideOnLadder && ScriptExtrasLocalOnLadder()) {
