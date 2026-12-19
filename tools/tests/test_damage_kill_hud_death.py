@@ -45,8 +45,12 @@ static void ClientUxDmgPush(int id,int damage,const float*,float,bool,bool,unsig
     assert(id==700 && gen==0);worldWitchDamage+=damage;
 }
 static int g_offHealthCommon=3,g_offHealth=4,g_offMaxHealth=5;
-static bool ListenReadWitchHealth(int,int*,int*){assert(false);return false;}
-static int CvarGetIntRange(const char*,int,int,int){assert(false);return 0;}
+static bool witchHpOk=false;
+static int witchHp=0,witchMax=0;
+static bool WitchHpReadHealth(int,int* health,int* maximum){
+    if(!witchHpOk)return false;
+    *health=witchHp;*maximum=witchMax;return true;
+}
 static bool EntRead(void*,int,int*){assert(false);return false;}
 static const char* EntNetClassName(int){return nullptr;}
 static bool IsCommonInfectedClass(const char*){return false;}
@@ -211,6 +215,14 @@ int main(int,char** argv){
     now+=400;ApplyKill(Kill{{},now,700,DamageKillTier::Boss,false,true},now);
     now+=10;ClientUxDmgOnWitchEnt(700,b,18,2);
     assert(worldWitchDamage==138 && g_paint.count==2 && g_paint.pops[0].value==138);
+    g_damageKillHud.rings=true;witchHpOk=true;witchHp=800;witchMax=1000;
+    g_paint={};SyncReset();
+    DamageKillHudOnSpecialDamage(700,EntGet(700),a,50,-1,true,-1);
+    assert(g_paint.count==2 && g_paint.pops[1].kind==PopKind::Ring && g_paint.pops[1].value==16);
+    witchHpOk=false;g_paint={};SyncReset();
+    DamageKillHudOnSpecialDamage(700,EntGet(700),a,50,-1,true,-1);
+    assert(g_paint.count==1 && g_paint.pops[0].kind==PopKind::Damage);
+    g_damageKillHud.rings=false;
 
     char path[1024],key[100],value[100];
     sprintf_s(path,"%s/damage.ini",argv[1]);

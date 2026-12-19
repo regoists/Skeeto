@@ -925,7 +925,7 @@ void WitchHpHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, C
 		int y = 48;
 		const int lh = MenuDesignLineH();
 		y = SurfWrapDesign(y, cHint, UiText(UiId::WitchHpHudPageHint,
-			L"屏幕 HUD，不跟随 Witch 模型。客户端无 Witch 实体血量，用检查点伤害累计估算；受伤时显示。"), MenuHintGap());
+			L"屏幕 HUD，不跟随 Witch 模型。客户端无 Witch 实体血量，远程按官方默认 1000 减去检查点伤害估算；受伤时显示。主机读取实际血量。"), MenuHintGap());
 		for (int i = 0; i < SinglePageMenuItemCount(kWitchHpHudMenuItems); ++i) {
 			const int digit = i + 1;
 			COLORREF rowColor = cText;

@@ -2,6 +2,7 @@
 
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "hud/satellite/skeeto_hud.h"
 
 bool DamageKillHudMenuKey(int digit) {
     if (g_menuPage != kMenuPageDamageKillHud) return false;
@@ -17,6 +18,7 @@ bool DamageKillHudMenuKey(int digit) {
     case DamageKillHudAction::Toggle:
         g_damageKillHud.enabled = !g_damageKillHud.enabled;
         DamageKillHudReset();
+        WitchHpReleaseIfUnused();
         break;
     case DamageKillHudAction::Mode:
     case DamageKillHudAction::CounterMode:
@@ -35,6 +37,7 @@ bool DamageKillHudMenuKey(int digit) {
         break;
     case DamageKillHudAction::Rings:
         g_damageKillHud.rings = !g_damageKillHud.rings;
+        WitchHpReleaseIfUnused();
         break;
     }
     DamageKillHudSyncCounterSettings();

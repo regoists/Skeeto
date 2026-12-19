@@ -1,4 +1,6 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "shared/skeeto_animation_clock.h"
+#include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "hud/shared/skeeto_interaction_skin.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "shared/skeeto_ui_text.h"
@@ -776,9 +778,16 @@ void ReviveHudPaint() {
 			const TeamHudSlot& s = *rows[r].s;
 			StatusHudNameId(who, 40, s.name, s.userid, false);
 			frac = s.revive;
-			if (frac > 1.f) frac = 0.f;
-			if (frac < 0.f) frac = 0.f;
-			swprintf_s(pct, 16, L"%d%%", (int)(frac * 100.f + 0.5f));
+			const bool unknown = frac > 1.f;
+			if (unknown) {
+				frac = (SkeetoAnimationMs() % 1100u) / 1100.f;
+				wcsncpy(pct, L"--", 15);
+				pct[15] = 0;
+			} else {
+				if (frac < 0.f) frac = 0.f;
+				if (frac > 1.f) frac = 1.f;
+				swprintf_s(pct, 16, L"%d%%", (int)(frac * 100.f + 0.5f));
+			}
 			if (s.reviveByName[0] || s.reviveByUserId > 0) {
 				wchar_t bn[32]{};
 				StatusHudNameId(bn, 32, s.reviveByName, s.reviveByUserId, false);
@@ -1382,9 +1391,10 @@ void WitchRageHudPaint() {
 	}
 }
 
-// ---- WitchHp: screen bar from survivors' m_checkpointDamageToWitch ------------
-// Client DT_Witch has no networked m_iHealth (verified). Damage totals on each
-// survivor are networked; remaining HP = z_witch_health - delta since fight start.
+// ---- WitchHp: remaining HP from listen-host server health, else checkpoint ----
+// Client DT_Witch has no networked m_iHealth, and z_witch_health is not on the
+// client. Remote remaining HP uses the official default 1000 minus the summed
+// survivor checkpoint damage since the fight baseline.
 bool g_witchHpHudAbs = false;
 int g_witchHpHudAlign = 4;
 int g_witchHpHudOffX = 0;
@@ -1432,19 +1442,31 @@ void WitchHpHudClear() {
 	g_witchHpKillPending.store(false, std::memory_order_relaxed);
 }
 
+static bool WitchHpEstimateWanted() {
+	return g_optWitchHpHud || (DamageKillHudWanted() && g_damageKillHud.rings);
+}
+
 void WitchHpHudNoteSpawn(int ent) {
-	if (!g_optWitchHpHud) return;
+	if (!WitchHpEstimateWanted()) return;
 	(void)ent;
 	g_witchHpSpawnPending.store(true, std::memory_order_relaxed);
 }
 
 void WitchHpHudNoteKilled() {
-	if (!g_optWitchHpHud) return;
+	if (!WitchHpEstimateWanted()) return;
 	g_witchHpKillPending.store(true, std::memory_order_relaxed);
 }
 
+void WitchHpReleaseIfUnused() {
+	if (!WitchHpEstimateWanted()) WitchHpHudClear();
+}
+
 static int WitchHpMaxHp() {
-	return CvarGetIntRange("z_witch_health", 1, 100000, kWitchHpDefaultMax);
+	// Listen hosts can still see the server cheat cvar in-process. Remote clients
+	// cannot, so the official default is the only max available off the host.
+	if (ListenIsHost())
+		return CvarGetIntRange("z_witch_health", 1, 100000, kWitchHpDefaultMax);
+	return kWitchHpDefaultMax;
 }
 
 static int WitchHpSumCheckpointDmg() {
@@ -1473,22 +1495,16 @@ static void WitchHpCaptureBaseline() {
 	g_witchHpLastActiveAt = 0;
 }
 
-static void WitchHpHudSample(DWORD now) {
-	if (!g_optWitchHpHud || !g_engine || !g_entlist || !EngInGame() || EngDrawingLoading()) {
-		WitchHpHudClear();
-		return;
-	}
-	if (g_witchHpNextSampleAt && (LONG)(now - g_witchHpNextSampleAt) < 0) return;
-	g_witchHpNextSampleAt = now + 250u;
-
+static bool WitchHpRefreshEstimate(DWORD now) {
+	if (!g_engine || !g_entlist || !EngInGame() || EngDrawingLoading()) return false;
 	if (g_witchHpSpawnPending.exchange(false, std::memory_order_relaxed))
 		WitchHpCaptureBaseline();
 	if (g_witchHpKillPending.exchange(false, std::memory_order_relaxed)) {
 		g_witchHpRemain = 0;
 		g_witchHpLastDmg = g_witchHpMax;
-		g_witchHpLastActiveAt = now;
+		if (g_optWitchHpHud) g_witchHpLastActiveAt = now;
 		g_witchHpBaseValid = false; // next fight re-baselines on spawn or first sample
-		return;
+		return true;
 	}
 	if (ListenIsHost() && g_ckptWitchCachedId > 0) {
 		int health = 0, maximum = 0;
@@ -1496,19 +1512,19 @@ static void WitchHpHudSample(DWORD now) {
 			const bool changed = health < maximum && (health != g_witchHpRemain || maximum != g_witchHpMax);
 			g_witchHpRemain = health;
 			g_witchHpMax = maximum;
-			if (changed) g_witchHpLastActiveAt = now;
-			return;
+			if (g_optWitchHpHud && changed) g_witchHpLastActiveAt = now;
+			return true;
 		}
 	}
-	if (g_offCheckpointDamageToWitch < 0) return;
+	if (g_offCheckpointDamageToWitch < 0) return false;
 	if (!g_witchHpBaseValid) WitchHpCaptureBaseline();
-	if (!g_witchHpBaseValid) return;
+	if (!g_witchHpBaseValid) return false;
 
 	const int sum = WitchHpSumCheckpointDmg();
-	if (sum < 0) return;
+	if (sum < 0) return false;
 	if (sum < g_witchHpBaseSum) {
 		WitchHpCaptureBaseline();
-		return;
+		return g_witchHpBaseValid;
 	}
 	const int dmg = sum - g_witchHpBaseSum;
 	g_witchHpMax = WitchHpMaxHp();
@@ -1517,10 +1533,46 @@ static void WitchHpHudSample(DWORD now) {
 	if (dmg != g_witchHpLastDmg) {
 		g_witchHpLastDmg = dmg;
 		g_witchHpRemain = remain;
-		if (dmg > 0) g_witchHpLastActiveAt = now;
+		if (g_optWitchHpHud && dmg > 0) g_witchHpLastActiveAt = now;
 	} else {
 		g_witchHpRemain = remain;
 	}
+	return g_witchHpMax > 0;
+}
+
+void WitchHpApplyPending() {
+	if (!WitchHpEstimateWanted()) return;
+	if (!g_engine || !g_entlist || !EngInGame() || EngDrawingLoading()) return;
+	if (g_witchHpSpawnPending.exchange(false, std::memory_order_relaxed))
+		WitchHpCaptureBaseline();
+	if (g_witchHpKillPending.exchange(false, std::memory_order_relaxed)) {
+		g_witchHpRemain = 0;
+		g_witchHpLastDmg = g_witchHpMax;
+		if (g_optWitchHpHud) g_witchHpLastActiveAt = GetTickCount();
+		g_witchHpBaseValid = false;
+	}
+}
+
+bool WitchHpReadHealth(int ent, int* health, int* maximum) {
+	if (!health || !maximum) return false;
+	if (ent > 0 && ListenReadWitchHealth(ent, health, maximum)) return true;
+	if (!WitchHpEstimateWanted()) return false;
+	if (!WitchHpRefreshEstimate(GetTickCount())) return false;
+	if (g_witchHpMax <= 0) return false;
+	*health = g_witchHpRemain;
+	*maximum = g_witchHpMax;
+	return true;
+}
+
+static void WitchHpHudSample(DWORD now) {
+	if (!g_optWitchHpHud || !g_engine || !g_entlist || !EngInGame() || EngDrawingLoading()) {
+		if (!g_optWitchHpHud) return;
+		WitchHpHudClear();
+		return;
+	}
+	if (g_witchHpNextSampleAt && (LONG)(now - g_witchHpNextSampleAt) < 0) return;
+	g_witchHpNextSampleAt = now + 250u;
+	WitchHpRefreshEstimate(now);
 }
 
 void WitchHpHudPaint() {

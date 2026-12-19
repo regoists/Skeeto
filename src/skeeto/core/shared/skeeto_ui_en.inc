@@ -3520,7 +3520,7 @@ SKEETO_UI(WitchHpHudEnabled, L"[1] Witch HP HUD %s")
 SKEETO_UI(WitchHpHudSize, L"[2] Size [%d%%]  - / +; Shift changes font [%d]")
 SKEETO_UI(WitchHpHudReset, L"[3] Reset position")
 SKEETO_UI(WitchHpHudPositionHint, L"Arrow keys move this panel; hold Shift to move farther. While enabled it reads survivor checkpoint Witch damage every 250 ms.")
-SKEETO_UI(WitchHpHudPageHint, L"Screen HUD only; does not follow the Witch model. Client has no Witch entity health; estimated from checkpoint damage when she is hurt.")
+SKEETO_UI(WitchHpHudPageHint, L"Screen HUD only; does not follow the Witch model. The client has no Witch entity health. Remote play estimates from the official 1000 max minus checkpoint damage. Listen hosts read the real health. Shown when she is hurt.")
 
 SKEETO_UI(CrashGuardHomeNav, L"Left: previous page    Right: next page")
 SKEETO_UI(CrashGuardTitle, L"Crash prevention patches")

@@ -11,7 +11,7 @@
 #include "menu/shell/skeeto_menu_pages.h"
 #include "chapstats/skeeto_checkpoint_stats.h"
 #include "clientux/system/skeeto_netvars.h"
-#include "clientux/listen/skeeto_listen_local.h"
+#include "hud/satellite/skeeto_hud.h"
 #include "clientux/combat/skeeto_hit_feedback_runtime_externs.h"
 #include "settings/skeeto_settings_registry.h"
 #include "shared/skeeto_runtime.h"
@@ -736,11 +736,14 @@ void DamageKillHudOnSpecialDamage(int entity, void* target, const float* point, 
     }
     if (!g_damageKillHud.rings || !target) return;
     int maxHp = 0;
-    const bool serverWitchHp = witch && serverHitgroup >= 0 && ListenReadWitchHealth(entity, &remainingHp, &maxHp);
-    if (!serverWitchHp) {
-        if (remainingHp < 0 && !EntRead(target, witch ? g_offHealthCommon : g_offHealth, &remainingHp)) return;
-        if (witch) maxHp = CvarGetIntRange("z_witch_health", 1, 100000, 1000);
-        else EntRead(target, g_offMaxHealth, &maxHp);
+    if (witch) {
+        // Client Witch tables do not recv health. Listen hosts can read the
+        // server edict; remote rings use the same checkpoint estimate as the HUD.
+        if (!WitchHpReadHealth(entity, &remainingHp, &maxHp)) return;
+    } else if (remainingHp < 0 && !EntRead(target, g_offHealth, &remainingHp)) {
+        return;
+    } else {
+        EntRead(target, g_offMaxHealth, &maxHp);
     }
     if (remainingHp >= 0 && maxHp > 0) {
         const int step = remainingHp == 0 ? 0 : std::clamp(static_cast<int>(20.f * remainingHp / maxHp + .5f), 1, 20);

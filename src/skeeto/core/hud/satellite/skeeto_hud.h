@@ -258,6 +258,9 @@ void WitchHpHudClamp();
 void WitchHpHudClear();
 void WitchHpHudNoteSpawn(int ent); // witch_spawn; event thread, atomic only
 void WitchHpHudNoteKilled();       // witch_killed; event thread, atomic only
+void WitchHpApplyPending();        // Paint thread; capture fight baseline before damage
+bool WitchHpReadHealth(int ent, int* health, int* maximum); // listen host or remote estimate
+void WitchHpReleaseIfUnused();
 void WitchHpHudPaint();
 void BossDmgBoardResetPos();
 void BossDmgBoardNudgeScreen(int dx, int dy);

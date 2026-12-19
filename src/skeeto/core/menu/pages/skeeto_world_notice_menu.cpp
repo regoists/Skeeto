@@ -616,7 +616,7 @@ static bool WitchHpHudMenuKeyImpl(int digit) {
 		switch (item->action) {
 		case WitchHpHudMenuAction::Toggle:
 			g_optWitchHpHud = !g_optWitchHpHud;
-			if (!g_optWitchHpHud) WitchHpHudClear();
+			WitchHpReleaseIfUnused();
 			break;
 		case WitchHpHudMenuAction::AdjustScale:
 			g_witchHpHudScale = MenuCycleStep(g_witchHpHudScale,

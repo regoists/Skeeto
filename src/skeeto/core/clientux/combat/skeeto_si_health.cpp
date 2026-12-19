@@ -441,6 +441,7 @@ void SiHealthCheckpointDmgPaintPump() {
 	if (local <= 0) { CheckpointDmgReset(); return; }
 	void* me = EntGet(local);
 	if (!EntReadable(me)) { CheckpointDmgReset(); return; }
+	WitchHpApplyPending();
 
 	int tankDmg = -1, witchDmg = -1;
 	if (g_offCheckpointDamageToTank >= 0 && g_offCheckpointDamageToTank <= 0x4000) {
