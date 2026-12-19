@@ -15,6 +15,11 @@ inline bool SameMap(const char* a,const char* b){
     return Equal(x,y);
 }
 struct Map {
+    struct Lift {Vec origin,top,bottom;};
+    Vec infectedLadders[256]{};unsigned infectedCount=0;
+    Lift lifts[16]{};
+    Vec floors[48]{},cabinets[16]{};
+    unsigned liftCount=0,floorCount=0,cabinetCount=0;
     struct Door {Vec point;};
     struct Landmark {char name[128];Vec point;};
     struct Transition {char landmark[128],map[240];unsigned flags;};
@@ -23,9 +28,13 @@ struct Map {
     bool overflow=false,valid=false,hasExit=false,hasRadio=false,hasFlowTarget=false;
     unsigned radios=0,flowTargets=0;
     Vec point{},exit{},radio{},flowTarget{};
-    void Clear(){doorCount=landmarkCount=transitionCount=0;overflow=valid=hasExit=hasRadio=hasFlowTarget=false;radios=flowTargets=0;point=exit=radio=flowTarget={};}
-    void Add(const char* cls,const char* name,Vec origin,bool hasOrigin,const char* parent,const char* map,const char* landmark,unsigned flags){
+    void Clear(){infectedCount=liftCount=floorCount=cabinetCount=0;doorCount=landmarkCount=transitionCount=0;overflow=valid=hasExit=hasRadio=hasFlowTarget=false;radios=flowTargets=0;point=exit=radio=flowTarget={};}
+    void Add(const char* cls,const char* name,Vec origin,bool hasOrigin,const char* parent,const char* map,const char* landmark,unsigned flags,Vec top={},Vec bottom={}){
         if(parent[0])return;
+        if(hasOrigin&&Equal(cls,"func_elevator")&&liftCount<16&&top.z>bottom.z+48)
+            lifts[liftCount++]={origin,top,bottom};
+        if(hasOrigin&&Equal(cls,"info_elevator_floor")&&floorCount<48)floors[floorCount++]=origin;
+        if(hasOrigin&&Equal(cls,"prop_health_cabinet")&&cabinetCount<16)cabinets[cabinetCount++]=origin;
         if(hasOrigin&&Equal(name,"nav_flow_target")){if(++flowTargets==1)flowTarget=origin;}
         if(hasOrigin&&Equal(cls,"trigger_finale")){if(++radios==1)radio=origin;}
         if(Equal(cls,"prop_door_rotating_checkpoint")&&hasOrigin){if(doorCount==32){overflow=true;return;}doors[doorCount++]={origin};}

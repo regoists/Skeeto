@@ -40,7 +40,7 @@ static bool progressEnabled=false,progressPlayable=false,progressRoundEnded=fals
 static std::atomic_int progressBoundary{0}; // 1: start/reset, 2: ended/reset
 struct ProgressState {
     float baseline=0;unsigned generation=0,reached=0,samples=0,until=0,sampledAt=0;
-    int percent=0,notice=0;
+    int percent=0,notice=0;unsigned goal=0;bool rescue=false;
     bool soundPending=false,authoritative=false;
 };
 static ProgressState progress;
@@ -54,7 +54,12 @@ static void UpdateProgress(unsigned now){
     if(!progress.authoritative){
         if(navigator.state!=guidance::State::Route&&navigator.state!=guidance::State::AtGoal)return;
         if(progress.generation!=navigator.generation){
-            progress.generation=navigator.generation;progress.baseline=0;progress.notice=0;
+            // Late BSP hints refine the same destination. Preserve the estimate
+            // across that rebuild, but not a manual goal or stage change.
+            bool keep=progress.baseline>0&&progress.goal==navigator.manual&&progress.rescue==navigator.rescueStage&&progress.percent<100;
+            progress.generation=navigator.generation;progress.goal=navigator.manual;progress.rescue=navigator.rescueStage;
+            if(keep&&navigator.routeLength>0)progress.baseline=navigator.routeLength*100.f/(100-progress.percent);
+            else if(!keep){progress.baseline=0;progress.notice=0;progress.soundPending=false;}
         }
         if(progress.baseline<=0){
             if(navigator.routeLength>0){progress.baseline=navigator.routeLength;progress.percent=0;}
@@ -229,6 +234,13 @@ static void UpdateExtras(const minimap::View& v,unsigned now){
             // Route expansion keeps the source plugin's 400 us game-thread budget.
             auto searchStart=performance::Now();unsigned batches=0;
             do{navigator.Step(mesh,512);}while(navigator.building&&++batches<16&&performance::Microseconds(performance::Now()-searchStart)<400);
+            if(settings.navigation&&(settings.enabled||settings.worldNavigation)&&worldReady&&!navigator.building){
+                navigator.CheckPassage(mesh,now,[](Vec from,Vec to){
+                    worldnav::TraceContext ctx{worldTrace,nullptr};Trace t{};
+                    if(!worldnav::CastScene(&ctx,from,to,t)||t.startSolid||t.allSolid)return -1;
+                    return t.fraction<.98f&&nav::Abs(t.normal.z)<.5f?1:t.fraction>=.999f?0:-1;
+                });
+            }
         }
     }else if(navigator.prepared||navigator.preparePhase)navigator.Clear();
     UpdateProgress(now);
@@ -258,7 +270,11 @@ static const WCHAR* MapNotice(){
 static void ApplyNavigationGoalHints(){
     if(!supplyradar::supplyHints.loaded||supplyradar::supplyParser.Active())return;
     const auto& m=supplyradar::supplyHints.checkpoint;
-    navigator.SetGoalHints(mesh,m.valid?&m.point:m.hasExit?&m.exit:nullptr,m.hasRadio?&m.radio:nullptr,m.hasFlowTarget?&m.flowTarget:nullptr);
+    for(unsigned i=0;i<m.liftCount;++i){
+        const auto& lift=m.lifts[i];
+        navigator.ConnectLift(mesh,lift.origin,lift.top,lift.bottom,m.floors,m.floorCount);
+    }
+    navigator.SetGoalHints(mesh,m.valid?&m.point:m.hasExit?&m.exit:nullptr,m.hasRadio?&m.radio:nullptr,m.hasFlowTarget?&m.flowTarget:nullptr,m.cabinets,m.cabinetCount,m.infectedLadders,m.infectedCount);
 }
 static bool MayInspectSupplementalSupply(ClientClass* cls){
     if(!supplyradar::supplyScanReady||!Readable(cls,sizeof *cls))return false;
@@ -652,9 +668,11 @@ void ResetDefaults(){settings=controls::Settings{};}
 void Set(int index,int value){if(index<0||index>=kSettingCount)return;value=Limit(value,Minimum(index),Maximum(index));if(index==controls::RefreshIndex)value=10+5*((value-10+2)/5);int& slot=((int*)&settings)[index];if(slot==value)return;slot=value;
     // The map was loaded for the radar only; the minimap / world route now needs its NAV.
     if(navDeferred&&value&&inSession&&NavWanted()){Reload();return;}
-    if(index==0&&!value){if(Active())ResetMinimapPresentation();else ResetSession();ReleaseArtworkIfUnused();return;}
     if(index==10&&!value)ReleaseArtworkIfUnused();
     if(index==controls::ItemStyleIndex){labelRaster=~0u;ReleaseArtworkIfUnused();}
+    if((index==8||index==controls::WorldIndex||index==0)&&!value&&
+       (!settings.navigation||(!settings.enabled&&!settings.worldNavigation)))navigator.DisableProbes();
+    if(index==0&&!value){if(Active())ResetMinimapPresentation();else ResetSession();ReleaseArtworkIfUnused();return;}
     if(index==8&&!value){if(!progressEnabled)navigator.Clear();worldOverlay.Clear();}
     if((index==8||index==controls::WorldIndex)&&!Active()){ResetSession();return;}
     if(index==9){if(navigator.prepared)navigator.Select(value);}

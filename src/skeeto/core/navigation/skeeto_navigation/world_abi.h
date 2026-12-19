@@ -10,12 +10,19 @@ inline bool InterfaceProfile(void* engine,void* trace,void* surface){
     return MethodOK(engine,37)&&MethodOK(trace,5)&&MethodOK(surface,15);
 }
 struct TraceContext {void* engineTrace=nullptr;void* local=nullptr;};
-inline bool CastScene(void* context,Vec from,Vec to,Trace& result){
+inline bool CastMask(void* context,Vec from,Vec to,Trace& result,unsigned mask){
     auto& ctx=*(TraceContext*)context;if(!ctx.engineTrace)return false;
     const float a[]={from.x,from.y,from.z},b[]={to.x,to.y,to.z};
     // Reuse Skeeto's already guarded TraceRay path and its 512-byte engine
     // output buffer. The mask excludes monster/hitbox occlusion.
-    if(!SkeetoNavTraceLine(a,b,0x408b,ctx.local,&result,sizeof result))return false;
+    if(!SkeetoNavTraceLine(a,b,mask,ctx.local,&result,sizeof result))return false;
     return Finite(result.fraction)&&result.fraction>=0&&result.fraction<=1;
+}
+inline bool CastScene(void* context,Vec from,Vec to,Trace& result){
+    return CastMask(context,from,to,result,0x408b);
+}
+inline bool CastFloor(void* context,Vec from,Vec to,Trace& result){
+    // Shallow water and slime surfaces support markers, not occlusion.
+    return CastMask(context,from,to,result,0x408b|0x20|0x10);
 }
 }

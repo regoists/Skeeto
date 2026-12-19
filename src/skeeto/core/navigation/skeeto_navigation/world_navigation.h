@@ -32,11 +32,12 @@ struct Camera {
         Vec d=p-eye;right=matrix.m[0][0]*d.x+matrix.m[0][1]*d.y+matrix.m[0][2]*d.z;front=forward.Dot(d);
     }
 };
-enum class Cue {Forward,Left,Right,Up,Down,LadderUp,LadderDown,Special,Arrived};
+enum class Cue {Forward,Left,Right,Up,Down,LadderUp,LadderDown,LiftUp,LiftDown,Special,Arrived};
 inline const WCHAR* CueText(Cue cue){switch(cue){
     case Cue::Left:return UiText(UiId::NavHud18, L"前方左转");case Cue::Right:return UiText(UiId::NavHud19, L"前方右转");
     case Cue::Up:return UiText(UiId::NavHud20, L"前方向上");case Cue::Down:return UiText(UiId::NavHud21, L"前方向下");
     case Cue::LadderUp:return UiText(UiId::NavHud22, L"前方上梯");case Cue::LadderDown:return UiText(UiId::NavHud23, L"前方下梯");
+    case Cue::LiftUp:return UiText(UiId::NavLiftUp, L"乘电梯上楼");case Cue::LiftDown:return UiText(UiId::NavLiftDown, L"乘电梯下楼");
     case Cue::Special:return UiText(UiId::NavHud24, L"留意前方特殊路段");case Cue::Arrived:return UiText(UiId::NavHud25, L"已到目标区域");
     default:return UiText(UiId::NavHud26, L"沿地面箭头前进");}}
 inline bool Routed(const guidance::Navigator& n){return n.state==guidance::State::Route||n.state==guidance::State::AtGoal;}
@@ -47,6 +48,7 @@ struct Mark {
 inline bool SameMark(const Mark& a,const Mark& b){for(int i=0;i<3;++i){Vec d=a.anchor[i]-b.anchor[i];if(d.Dot(d)>.01f)return false;}return true;}
 struct Path {
     Mark marks[MaxMarks]{};unsigned count=0;
+    float cueDistance=0;
     Vec target{},next{},cuePoint{};bool hasTarget=false,hasNext=false,hasCue=false;Cue cue=Cue::Forward;
     void Segment(const nav::Area& area,Vec from,Vec to,Vec player){
         Vec d=to-from;float len=Sqrt(d.x*d.x+d.y*d.y);if(!Finite(len)||len<24||count>=MaxMarks)return;
@@ -65,7 +67,7 @@ struct Path {
         }
     }
     void Build(const nav::Mesh& mesh,const guidance::Navigator& n,Vec player){
-        count=0;hasTarget=hasNext=hasCue=false;cue=Cue::Forward;
+        count=0;cueDistance=0;hasTarget=hasNext=hasCue=false;cue=Cue::Forward;
         if(n.selected<0||unsigned(n.selected)>=n.goalCount)return;
         target=n.Target();hasTarget=Valid(target);
         if(!Routed(n)||!n.routeCount||!n.nodes)return;
@@ -77,23 +79,31 @@ struct Path {
             Vec exit=i+1==n.routeCount?target:guidance::Center(area);bool stop=false;Cue special=Cue::Forward;
             if(i+1<n.routeCount){
                 unsigned nextIndex=n.route[i+1];if(nextIndex>=mesh.count)break;
-                unsigned edge=index<n.capacity?n.nodes[index].edge:nav::Invalid;
+                unsigned edge=index<n.capacity?n.RouteEdge(i):nav::Invalid;
                 const guidance::BackLink* link=edge<n.linkCount?&n.links[edge]:nullptr;
                 if(link&&link->ladder<mesh.ladderCount){exit=link->down?mesh.ladders[link->ladder].top:mesh.ladders[link->ladder].bottom;special=link->down?Cue::LadderDown:Cue::LadderUp;stop=true;}
+                else if(link&&link->lift){special=link->down?Cue::LiftDown:Cue::LiftUp;stop=true;}
                 else if(link&&link->unusual){exit=guidance::Portal(area,mesh.areas[nextIndex],link->direction);special=Cue::Special;stop=true;}
-                else {exit=guidance::Portal(area,mesh.areas[nextIndex],link?link->direction:nav::Invalid);exit.z=nav::Height(area,exit.x,exit.y);}
+                else if(link){
+                    exit=n.Crossing(mesh,i);
+                    float dz=nav::Height(mesh.areas[nextIndex],exit.x,exit.y)-exit.z;
+                    if(nav::Abs(dz)>48){special=dz>0?Cue::Up:Cue::Down;stop=true;}
+                }
+                else exit=guidance::Portal(area,mesh.areas[nextIndex]);
             }
             Vec d=exit-entry;float len=Length(d);if(!Finite(len)||len>100000)break;
             Vec horizontal{d.x,d.y,0};float flat=Length(horizontal);
+            const bool riding=(special==Cue::LiftUp||special==Cue::LiftDown)&&i==0&&nav::Abs(player.z-exit.z)>56;
+            if(riding){cue=special;cuePoint=exit;hasCue=true;break;}
             if(!hasNext){Vec delta=exit-player;if(delta.Dot(delta)>60*60){next=exit;hasNext=true;}}
             if(flat>24){
                 Vec dir=horizontal*(1.f/flat);
-                if(!hasCue&&walked>60&&walked<850&&previousValid&&previous.Dot(dir)<.64f){cue=Cross(previous,dir).z>0?Cue::Left:Cue::Right;cuePoint=entry;hasCue=true;}
-                if(!hasCue&&walked<650&&nav::Abs(d.z)>48){cue=d.z>0?Cue::Up:Cue::Down;cuePoint=exit;hasCue=true;}
+                if(!hasCue&&walked>60&&walked<850&&previousValid&&previous.Dot(dir)<.64f){cue=Cross(previous,dir).z>0?Cue::Left:Cue::Right;cuePoint=entry;cueDistance=walked;hasCue=true;}
+                if(!stop&&!hasCue&&walked+len<650&&nav::Abs(d.z)>48){cue=d.z>0?Cue::Up:Cue::Down;cuePoint=exit;cueDistance=walked+len;hasCue=true;}
                 previous=dir;previousValid=true;
             }
             Segment(area,entry,exit,player);walked+=len;
-            if(stop){if(!hasCue&&walked<850){cue=special;cuePoint=exit;hasCue=true;}break;}
+            if(stop){if((!hasCue||walked<180)&&walked<850){cue=special;cuePoint=exit;cueDistance=walked;hasCue=true;}break;}
             if(i+1<n.routeCount){const auto& nextArea=mesh.areas[n.route[i+1]];entry={Limit(exit.x,nextArea.x1,nextArea.x2),Limit(exit.y,nextArea.y1,nextArea.y2),0};entry.z=nav::Height(nextArea,entry.x,entry.y);entered=true;}
         }
     }
@@ -102,7 +112,7 @@ struct Path {
 using Cast=bool(*)(void*,Vec,Vec,Trace&);
 inline bool ClearSight(Cast cast,void* context,Vec eye,Vec end){Trace t{};return cast&&cast(context,eye,end,t)&&!t.startSolid&&!t.allSolid&&Finite(t.fraction)&&t.fraction>=.999f;}
 inline bool Ground(Mark& m,Cast cast,void* context){
-    for(int i=0;i<3;++i){Vec a=m.anchor[i]+Vec{0,0,32},b=m.anchor[i]-Vec{0,0,56};Trace t{};
+    for(int i=0;i<3;++i){Vec a=m.anchor[i]+Vec{0,0,48},b=m.anchor[i]-Vec{0,0,56};Trace t{};
         if(!cast||!cast(context,a,b,t)||t.startSolid||t.allSolid||!Finite(t.fraction)||t.fraction<0||t.fraction>=1||!Valid(t.end)||!Finite(t.normal.z)||t.normal.z<.55f)return false;
         m.points[i]=t.end+Vec{0,0,3};}
     // Reject arrows straddling a tall step or hanging off an edge.

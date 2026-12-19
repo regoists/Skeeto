@@ -1796,6 +1796,8 @@
     NavHud21,
     NavHud22,
     NavHud23,
+    NavLiftUp,
+    NavLiftDown,
     NavHud24,
     NavHud25,
     NavHud26,

@@ -169,13 +169,17 @@ static bool GroundRouteWinsAndRequiredLadderSurvives() {
 	return f.Finish() && n.state == guidance::State::AtGoal && n.routeCount == 1 && !n.routeLadders;
 }
 
-static bool NonLadderSpecialConnectionWins() {
+static bool ValidLadderBeforeExtremeRise() {
 	RoutingFixture f;
 	f.areas[0].spawn = guidance::PlayerStart; // Keep the direct edge outside checkpoint grouping.
 	f.areas[0].firstEdge = 3; // Direct 128-unit rise is the existing unusual edge.
 	f.mesh.edgeCount = f.mesh.edgeCapacity = 4;
 	if (!f.Prepare()) return false;
 	f.navigator.Begin(f.mesh, {50, 50, 0});
+	if(!f.Finish()||f.navigator.routeLadders!=1||f.navigator.routeUnusual)return false;
+	Vec brush{50,100,64};
+	f.navigator.SetGoalHints(f.mesh,nullptr,nullptr,nullptr,nullptr,0,&brush,1);
+	f.navigator.Select(0);f.navigator.Begin(f.mesh,{50,50,0},0);
 	return f.Finish() && f.navigator.state == guidance::State::Route &&
 		f.navigator.routeLadders == 0 && f.navigator.routeUnusual == 1;
 }
@@ -291,7 +295,79 @@ static bool ExplicitExitWinsOverMidMapEntryAnchor() {
 	return n.selected==n.startGoal&&n.targetArea==3;
 }
 
+static bool LateLiftAndOrdinaryFlow() {
+	RoutingFixture f;
+	f.mesh.ladderLinkCount=0;f.areas[0].edgeCount=0;
+	f.areas[0].flags=f.areas[3].flags=guidance::Elevator;
+	if(!f.Prepare())return false;
+	auto& n=f.navigator;
+	n.Begin(f.mesh,{50,50,0},0);
+	if(!f.Finish()||n.routeCount)return false;
+	n.ConnectLift(f.mesh,{50,100,0},{50,100,128},{50,100,0},nullptr,0);
+	n.Select(0);n.Begin(f.mesh,{50,50,0},0);
+	if(!f.Finish()||n.routeCount!=2||!n.links[n.RouteEdge(0)].lift)return false;
+	RoutingFixture r;
+	if(!r.Prepare())return false;
+	Vec flow{150,50,48};
+	auto& v=r.navigator;v.SetGoalHints(r.mesh,nullptr,nullptr,&flow);
+	v.Select(0);v.Begin(r.mesh,{50,50,0},0);
+	return r.Finish()&&v.routeCount==2&&v.route[1]==1;
+}
+
+static bool AutoRecoversFromIsolatedExit() {
+	RoutingFixture f;
+	f.areas[1].spawn=guidance::Checkpoint;f.areas[0].edgeCount=0;
+	if(!f.Prepare())return false;
+	auto& n=f.navigator;Vec exit=guidance::Center(f.areas[1]);
+	n.SetGoalHints(f.mesh,&exit,nullptr,nullptr);n.Select(0);
+	n.Begin(f.mesh,{50,50,0},0);
+	if(!f.Finish()||n.routeCount!=2||n.selected!=n.nodes[3].group)return false;
+	auto generation=n.generation;
+	n.Select(0);n.Begin(f.mesh,{50,50,0},0);
+	return generation==n.generation&&!n.building;
+}
+
+static bool CorridorAndTemporaryBlock() {
+	RoutingFixture f;
+	f.mesh.ladderLinkCount=0;f.mesh.count=4;
+	for(auto& a:f.areas)a.z1=a.z2=a.zNE=a.zSW=0;
+	f.areas[0].dirEnd[1]=1;f.areas[0].dirEnd[2]=2;
+	f.areas[0].edgeCount=2;f.areas[0].spawn=guidance::PlayerStart;
+	f.edges[0]=1;f.edges[1]=3;f.edges[2]=2;f.edges[3]=2;
+	f.areas[1].firstEdge=2;f.areas[1].dirEnd[2]=1;
+	f.areas[2].edgeCount=0;f.areas[2].spawn=guidance::Checkpoint;
+	f.areas[3].firstEdge=3;f.areas[3].edgeCount=1;f.areas[3].dirEnd[1]=1;f.areas[3].spawn=0;
+	f.mesh.edgeCount=f.mesh.edgeCapacity=4;
+	if(!f.Prepare())return false;
+	auto& n=f.navigator;n.Select(0);n.Begin(f.mesh,{50,50,0},0);
+	if(!f.Finish()||n.routeCount!=3)return false;
+	const auto first=n.route[1],generation=n.generation;
+	unsigned rays=0;
+	auto wall=[&](Vec a,Vec b){++rays;return int(first==1?b.x>a.x:b.y>a.y);};
+	for(unsigned t=400;t<=1600;t+=400){
+		rays=0;n.CheckPassage(f.mesh,t,wall);
+		if(rays>2||(t<1600&&first!=n.route[1]))return false;
+	}
+	if(n.routeCount!=3||n.route[1]==first||n.route[2]!=2||generation!=n.generation)return false;
+	n.CheckPassage(f.mesh,2000,[](Vec,Vec){return 0;});
+	if(n.route[1]!=first||n.bypass!=nav::Invalid)return false;
+	// A straight corridor with two unequal portals.
+	RoutingFixture r;r.mesh.ladderLinkCount=0;
+	for(unsigned i=0;i<4;++i){
+		auto& a=r.areas[i];a.x1=100.f*i;a.x2=a.x1+100;a.y1=0;a.y2=100;
+		a.z1=a.z2=a.zNE=a.zSW=0;a.dirEnd[1]=1;
+	}
+	if(!r.Prepare())return false;
+	r.navigator.Begin(r.mesh,{50,20,0},0);
+	if(!r.Finish()||r.navigator.routeCount!=4)return false;
+	Vec p=r.navigator.Crossing(r.mesh,0);
+	return p.x==100&&p.y>=12&&p.y<40;
+}
+
 int main() {
+	if(!LateLiftAndOrdinaryFlow())return 21;
+	if(!AutoRecoversFromIsolatedExit())return 22;
+	if(!CorridorAndTemporaryBlock())return 23;
 	if(!AutoSkipsUnreachableAndHonorsManual())return 13;
 	const controls::Settings defaults{};
 	const auto& style=controls::specs[controls::StyleIndex];
@@ -312,8 +388,8 @@ int main() {
 	if (!GroundRouteWinsAndRequiredLadderSurvives()) {
 		std::fprintf(stderr, "NAV must prefer ground detours, retain required ladders and resume without repeated search\n"); return 3;
 	}
-	if (!NonLadderSpecialConnectionWins()) {
-		std::fprintf(stderr, "NAV unusual ground edges must precede ladder shortcuts\n"); return 4;
+	if (!ValidLadderBeforeExtremeRise()) {
+		std::fprintf(stderr, "NAV must avoid extreme rises and exclude infected ladders\n"); return 4;
 	}
 	if (!RequiredLadderWorksFromFirstLocation()) {
 		std::fprintf(stderr, "NAV must retain necessary ladders at the initial location\n"); return 5;

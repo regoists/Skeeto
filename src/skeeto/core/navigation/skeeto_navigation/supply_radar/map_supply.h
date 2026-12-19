@@ -50,7 +50,13 @@ struct Reader {
 };
 struct Entity {
     char classname[64]{},selection[64]{},parent[128]{},name[128]{},model[384]{},glow[128]{},nextMap[240]{},landmark[128]{};
-    Vec origin{},angles{};unsigned flags=0,laser=0,incendiary=0,explosive=0;unsigned long long giveMask=0;float wait=-1;bool hasOrigin=false,hasAngles=false;unsigned seen=0;
+    Vec origin{},angles{},top{},bottom{};
+    bool skip=false,hasTop=false,hasBottom=false,infectedLadder=false;
+    void Floor(const char* key,const char* text){
+        if(Equal(key,"top"))hasTop=Vector(text,top);
+        else hasBottom=Vector(text,bottom);
+    }
+    unsigned flags=0,laser=0,incendiary=0,explosive=0;unsigned long long giveMask=0;float wait=-1;bool hasOrigin=false,hasAngles=false;unsigned seen=0;
 };
 // Read this one known output as data. Never execute or infer arbitrary scripts.
 inline bool MatchOutput(Token token,const char* expected){
@@ -84,6 +90,10 @@ inline bool ReadEntity(Reader& r,Entity& e){
         else if(Equal(k,"targetname")){bit=8;out=e.name;cap=sizeof e.name;}
         else if(Equal(k,"model")){bit=16;out=e.model;cap=sizeof e.model;}
         else if(Equal(k,"origin"))bit=32;
+        else if(Equal(k,"top")||Equal(k,"bottom")){
+            char point[96]{};if(value.size<sizeof point&&r.Copy(value,point,sizeof point))e.Floor(k,point);
+            continue;
+        }
         else if(Equal(k,"angles"))bit=64;
         else if(Equal(k,"spawnflags"))bit=128;
         else if(Equal(k,"laser_sight"))bit=256;
@@ -95,7 +105,7 @@ inline bool ReadEntity(Reader& r,Entity& e){
         if(out){if(!r.Copy(value,out,cap))return false;}
         else {char text[96]{};if(!r.Copy(value,text,sizeof text))return false;
             if(bit==32){if(!Vector(text,e.origin)){r.ok=false;return false;}e.hasOrigin=true;}
-            else if(bit==64){if(!Vector(text,e.angles)){r.ok=false;return false;}e.hasAngles=true;}
+            else if(bit==64){e.hasAngles=Vector(text,e.angles);e.skip=!e.hasAngles&&!Equal(text,"0");}
             else if(bit==4096){const char* at=text;if(!Number(at,e.wait)){r.ok=false;return false;}}
             else {unsigned* destination=bit==128?&e.flags:bit==256?&e.laser:bit==512?&e.incendiary:&e.explosive;if(!Integer(text,*destination)){r.ok=false;return false;}}}
     }
@@ -143,6 +153,10 @@ struct Map {
         const Vec d=s.position-button.origin;
         if(d.Dot(d)<=limit*limit){s.verifiedButton=true;s.flags|=8;}
     }
+    void CollectNavigation(const Entity& e){
+        checkpoint.Add(e.classname,e.name,e.origin,e.hasOrigin,e.parent,e.nextMap,e.landmark,e.flags,
+                       e.hasTop&&e.hasBottom?e.top:Vec{},e.hasTop&&e.hasBottom?e.bottom:Vec{});
+    }
     void RecordUpgradeSite(const Entity& e){
         if(!Equal(e.classname,"upgrade_spawn")||!e.hasOrigin||e.parent[0]||(!e.laser&&!e.incendiary&&!e.explosive))return;
         if(upgradeSiteCount==sizeof upgradeSites/sizeof upgradeSites[0]){upgradeSiteOverflow=true;return;}
@@ -152,7 +166,8 @@ struct Map {
     bool Parse(const unsigned char* data,unsigned size){
         Clear();if(!data||!size||size>MaxBytes)return false;Reader r{data,size};
         while(true){r.Space();if(r.at>=r.size||r.data[r.at]==0)break;Entity e{};if(++entities>MaxEntities||!ReadEntity(r,e))return Fail();
-            checkpoint.Add(e.classname,e.name,e.origin,e.hasOrigin,e.parent,e.nextMap,e.landmark,e.flags);
+            if(e.skip)continue;
+            CollectNavigation(e);
             RecordUpgradeSite(e);
             unsigned label=Label(e);if(!label||!e.hasOrigin)continue;if(supplies>=MaxSupplies)return Fail();auto& s=records[supplies++];s={};
             s.label=label;s.flags=e.flags;s.position=e.origin;s.usable=!e.parent[0];CopyText(s.parent,sizeof s.parent,e.parent);CopyText(s.name,sizeof s.name,e.name);
@@ -160,6 +175,7 @@ struct Map {
         if(!r.End()||!entities)return Fail();
         // Resolve only names referenced by supply records, counting all matches.
         r={data,size};while(true){r.Space();if(r.at>=r.size||r.data[r.at]==0)break;Entity e{};if(!ReadEntity(r,e))return Fail();
+            if(e.skip)continue;
             if(Equal(e.classname,"func_button")&&e.giveMask&&e.hasOrigin&&(e.flags&1024)&&e.wait>=0&&!e.parent[0]&&e.glow[0]){
                 for(unsigned i=0;i<supplies;++i)MatchButton(records[i],e);
             }

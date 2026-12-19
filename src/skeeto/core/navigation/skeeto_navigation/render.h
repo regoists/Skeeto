@@ -687,7 +687,10 @@ struct RasterAt {
         BuildTerrain(mesh,v);Compose(mesh,v,teammates,count,navigator);
     }
     void RouteSegment(const View& v,bool casing,Vec from,Vec to,unsigned color=Color(76,246,206),bool dashed=false,bool connected=false){
-        if(v.layering&&!connected&&!ClipHeight(from,to,v.LayerZ(),v.band))return;
+        if(v.layering&&!connected){
+            if(!ClipHeight(from,to,v.LayerZ(),v.band))return;
+            if(!dashed&&nav::Abs((from.z+to.z)*.5f-v.LayerZ())>64){color=Color(134,195,193);dashed=true;}
+        }
         Point a=v.Project(from.x,from.y),b=v.Project(to.x,to.y);if(!Clip(a,b))return;
         int stroke=Limit(int(v.markerScale+.5f),1,2);
         if(casing){Stroke(a,b,Color(6,22,29),stroke+1);return;}
@@ -697,6 +700,16 @@ struct RasterAt {
         const int period=Limit(int(10*v.markerScale),6,20),dash=Limit(int(6*v.markerScale),4,12);
         auto at=[&](int i){const float t=float(i)/steps;return Point{a.x+dx*t,a.y+dy*t};};
         for(int i=0;i<=steps;i+=period)Stroke(at(i),at(Limit(i+dash-1,0,steps)),color,stroke);
+    }
+    void LiftMarker(const View& v,Vec at,bool down){
+        if(v.layering&&nav::Abs(at.z-v.LayerZ())>v.band)return;
+        Point p=v.Project(at.x,at.y);
+        if(p.x<10||p.x>Pixels-11||p.y<10||p.y>Pixels-11)return;
+        unsigned c=Color(255,202,112);float sign=down?1.f:-1.f;
+        Dot(p,Color(7,22,24),9);
+        for(float side:{-6.f,6.f})Line({p.x+side,p.y-5},{p.x+side,p.y+5},c);
+        Stroke({p.x,p.y-4*sign},{p.x,p.y+4*sign},c,1);
+        for(float side:{-3.f,3.f})Stroke({p.x+side,p.y},{p.x,p.y+4*sign},c,1);
     }
     void LadderMarker(const View& v,Vec at){
         if(v.layering&&nav::Abs(at.z-v.LayerZ())>v.band)return;Point p=v.Project(at.x,at.y);if(p.x<9||p.x>Pixels-10||p.y<9||p.y>Pixels-10)return;
@@ -719,14 +732,19 @@ struct RasterAt {
             unsigned from=n.route[i-1],to=n.route[i];if(from>=mesh.count||to>=mesh.count)break;
             const auto& a=mesh.areas[from];const auto& b=mesh.areas[to];
             entry={Limit(entry.x,a.x1,a.x2),Limit(entry.y,a.y1,a.y2),0};entry.z=nav::Height(a,entry.x,entry.y);
-            const unsigned edgeIndex=n.nodes[from].edge;if(edgeIndex>=n.linkCount)break;
+            const unsigned edgeIndex=n.RouteEdge(i-1);if(edgeIndex>=n.linkCount)break;
             const auto& link=n.links[edgeIndex];
             if(link.ladder<mesh.ladderCount){
                 const auto& l=mesh.ladders[link.ladder];Vec bottom=link.down?l.top:l.bottom,top=link.down?l.bottom:l.top;
                 RouteSegment(v,casing,entry,bottom);RouteSegment(v,casing,bottom,top,Color(130,201,255));
                 if(!casing){LadderMarker(v,bottom);LadderMarker(v,top);}entry=top;
+            }else if(link.lift){
+                Vec platform=guidance::Center(a);
+                RouteSegment(v,casing,entry,platform);
+                entry=guidance::Center(b);
+                if(!casing)LiftMarker(v,platform,link.down!=0);
             }else{
-                Vec exit=guidance::Portal(a,b,link.direction);
+                Vec exit=n.Crossing(mesh,i-1);
                 const bool connected=WalkConnected(from)&&WalkConnected(to)&&WalkSeam(a,b);
                 RouteSegment(v,casing,entry,exit,Color(76,246,206),false,connected);
                 entry={Limit(exit.x,b.x1,b.x2),Limit(exit.y,b.y1,b.y2),0};entry.z=nav::Height(b,entry.x,entry.y);

@@ -8,6 +8,7 @@ namespace map_supply {
 // can yield independently, so a giant script output cannot monopolize a tick.
 struct Parser {
     Map* map=nullptr;
+    const unsigned char* models=nullptr;unsigned modelCount=0;
     Reader reader{nullptr,0};
     Entity entity{};
     Token key{},value{};
@@ -15,11 +16,12 @@ struct Parser {
     unsigned reducedSize=0;unsigned char reduced[256]{};
     bool escaped=false,referenced=false,button=false,failed=false,suppliesEnabled=true;
 
-    void Cancel(){map=nullptr;reader={nullptr,0};phase=syntax=0;}
+    void Cancel(){models=nullptr;modelCount=0;map=nullptr;reader={nullptr,0};phase=syntax=0;}
     bool Active()const{return phase!=0;}
-    bool Begin(Map& output,const unsigned char* data,unsigned size,bool supplies=true){
+    bool Begin(Map& output,const unsigned char* data,unsigned size,bool supplies=true,const unsigned char* modelData=nullptr,unsigned modelBytes=0){
         Cancel();output.Clear();failed=false;
         if(!data||!size||size>MaxBytes){failed=true;return false;}
+        if(modelData){models=modelData;modelCount=modelBytes/48;}
         suppliesEnabled=supplies;map=&output;reader={data,size};phase=1;syntax=0;return true;
     }
     void Fail(){if(map)map->Clear();failed=true;phase=0;}
@@ -28,6 +30,7 @@ struct Parser {
         char name[64]{};
         if(key.size>=sizeof name)return true;
         if(!reader.Copy(key,name,sizeof name))return false;
+        if(Equal(name,"team")){entity.infectedLadder=value.size==1&&value.data[0]=='2';return true;}
         if(Equal(name,"OnPressed")){unsigned label=reducedSize<=sizeof reduced?GiveOutput({reduced,reducedSize}):0;if(label)entity.giveMask|=1ull<<label;return true;}
         unsigned bit=0,cap=0;char* out=nullptr;
         if(Equal(name,"map")){bit=8192;out=entity.nextMap;cap=sizeof entity.nextMap;}
@@ -38,6 +41,10 @@ struct Parser {
         else if(Equal(name,"targetname")){bit=8;out=entity.name;cap=sizeof entity.name;}
         else if(Equal(name,"model")){bit=16;out=entity.model;cap=sizeof entity.model;}
         else if(Equal(name,"origin"))bit=32;
+        else if(Equal(name,"top")||Equal(name,"bottom")){
+            char point[96]{};if(value.size<sizeof point&&reader.Copy(value,point,sizeof point))entity.Floor(name,point);
+            return true;
+        }
         else if(Equal(name,"angles"))bit=64;
         else if(Equal(name,"spawnflags"))bit=128;
         else if(Equal(name,"laser_sight"))bit=256;
@@ -51,7 +58,13 @@ struct Parser {
         if(out)return reader.Copy(value,out,cap);
         char text[96]{};if(!reader.Copy(value,text,sizeof text))return false;
         if(bit==32){entity.hasOrigin=Vector(text,entity.origin);return entity.hasOrigin;}
-        if(bit==64){entity.hasAngles=Vector(text,entity.angles);return entity.hasAngles;}
+        if(bit==64){
+            // Stock c13m2 has scalar "0" on several item spawns. Do not
+            // discard unrelated checkpoint hints for an optional rotation.
+            entity.hasAngles=Vector(text,entity.angles);
+            entity.skip=!entity.hasAngles&&!Equal(text,"0");
+            return true;
+        }
         if(bit==4096){const char* at=text;return Number(at,entity.wait);}
         unsigned* destination=bit==128?&entity.flags:bit==256?&entity.laser:bit==512?&entity.incendiary:&entity.explosive;
         return Integer(text,*destination);
@@ -85,7 +98,20 @@ struct Parser {
     }
     void Collected(){
         if(++map->entities>MaxEntities){Fail();return;}
-        map->checkpoint.Add(entity.classname,entity.name,entity.origin,entity.hasOrigin,entity.parent,entity.nextMap,entity.landmark,entity.flags);
+        if(entity.skip)return;
+        map->CollectNavigation(entity);
+        // func_simpleladder uses brush-model bounds, usually without an origin.
+        auto& hints=map->checkpoint;
+        if(modelCount&&entity.infectedLadder&&!entity.parent[0]&&Equal(entity.classname,"func_simpleladder")
+            &&entity.model[0]=='*'&&hints.infectedCount<_countof(hints.infectedLadders)){
+            unsigned index=0;
+            if(Integer(entity.model+1,index)&&index&&index<modelCount){
+                Vec lo,hi;
+                memcpy(&lo,models+index*48,sizeof lo);
+                memcpy(&hi,models+index*48+12,sizeof hi);
+                if(Position(lo)&&Position(hi)&&hi.z>lo.z)hints.infectedLadders[hints.infectedCount++]=(lo+hi)*.5f;
+            }
+        }
         if(!suppliesEnabled)return;
         map->RecordUpgradeSite(entity);
         unsigned label=Label(entity);if(!label||!entity.hasOrigin)return;
@@ -100,7 +126,7 @@ struct Parser {
             unsigned result=TokenStep();if(!phase)return;
             if(result==1){
                 if(phase==1)Collected();
-                else{button=Equal(entity.classname,"func_button")&&entity.giveMask&&entity.hasOrigin&&(entity.flags&1024)&&entity.wait>=0&&!entity.parent[0]&&entity.glow[0];i=0;referenced=false;phase=3;}
+                else if(!entity.skip){button=Equal(entity.classname,"func_button")&&entity.giveMask&&entity.hasOrigin&&(entity.flags&1024)&&entity.wait>=0&&!entity.parent[0]&&entity.glow[0];i=0;referenced=false;phase=3;}
             }else if(result==2){
                 if(phase==1){if(!map->entities){Fail();return;}if(!suppliesEnabled){map->loaded=true;phase=0;return;}reader.at=0;syntax=0;phase=2;}
                 else{i=0;j=1;phase=5;}

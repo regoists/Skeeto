@@ -396,4 +396,30 @@ static void MapNoticeSelection(){
     mesh.count=0;
     settings.navigation=0;
 }
-int main(){MapNoticeSelection();GroundArrowDetail();DefaultsAndIsolation();LaserPrecache();FilteredDiscovery();RequestedSupplyLabels();StockSupplyInspection();SavedLayoutSurvivesMapCleanup();LiveEditing();MenuDrivenEditStart();ArtworkAndFonts();StatsLine();std::printf("%d runtime checks, %d failures\n",checks,failures);return failures?1:0;}
+static void NavigationCuesAndProgress(){
+    nav::Area floors[3]={{1,guidance::Elevator,guidance::PlayerStart,0,0,0,100,100,0,0,0},
+                         {2,guidance::Elevator,guidance::Checkpoint,0,0,500,100,100,500,500,500},
+                         {3,0,0,80,0,240,130,100,240,240,240}};
+    nav::Mesh m{};m.areas=floors;m.count=3;
+    auto& n=navigator;
+    n.BeginPrepare(m,{50,50,0});while(n.preparePhase)n.PrepareStep(m);
+    n.ConnectLift(m,{50,50,0},{50,50,500},{50,50,0},nullptr,0);
+    n.Select(0);n.Begin(m,{50,50,0},0);while(n.building)n.Step(m);
+    worldnav::Path p;p.Build(m,n,{50,50,0});
+    Check(p.hasCue&&p.cue==worldnav::Cue::LiftUp&&!p.count,"stop ground arrows at a confirmed lift");
+    n.Begin(m,{50,50,200});p.Build(m,n,{50,50,200});
+    Check(p.cue==worldnav::Cue::LiftUp,"maintain lift guidance in empty shaft");
+    n.Begin(m,{50,50,250},2);p.Build(m,n,{50,50,250});
+    Check(p.hasCue&&p.cue==worldnav::Cue::LiftUp&&!p.hasNext,"mid-shaft cue never leads back downstairs");
+    n.Begin(m,{50,50,500},1);p.Build(m,n,{50,50,500});
+    Check(p.cue==worldnav::Cue::Arrived,"reacquire destination on landing");
+    n.Clear();
+    progressEnabled=true;ResetProgress();n.state=guidance::State::Route;
+    n.generation=1;n.routeLength=1000;UpdateProgress(300);
+    n.routeLength=700;UpdateProgress(600);
+    Check(progress.percent==30&&progress.notice==25,"physical distance drives remote progress");
+    progress.soundPending=false;n.generation=2;n.routeLength=1400;UpdateProgress(900);
+    Check(progress.percent==30&&!progress.soundPending,"late BSP hints preserve estimate and do not replay notices");
+    progressEnabled=false;ResetProgress();n.Clear();
+}
+int main(){NavigationCuesAndProgress();MapNoticeSelection();GroundArrowDetail();DefaultsAndIsolation();LaserPrecache();FilteredDiscovery();RequestedSupplyLabels();StockSupplyInspection();SavedLayoutSurvivesMapCleanup();LiveEditing();MenuDrivenEditStart();ArtworkAndFonts();StatsLine();std::printf("%d runtime checks, %d failures\n",checks,failures);return failures?1:0;}

@@ -49,7 +49,8 @@ static void GroundChevron(const worldnav::Point (&p)[3],float size,unsigned colo
     const P tip=p[0],mid{(p[1].x+p[2].x)*.5f,(p[1].y+p[2].y)*.5f};
     const float dx=mid.x-tip.x,dy=mid.y-tip.y;
     const float rise=nav::Abs(dx*(p[1].y-p[2].y)-dy*(p[1].x-p[2].x))/size;
-    const int alpha=Limit(int(242-tip.depth*.08f),126,232);
+    const float fade=Limit((worldnav::Reach-tip.depth)/400.f,.25f,1.f);
+    const int alpha=int(fade*Limit(int(242-tip.depth*.08f),126,232));
     if(size<14||rise<6){
         WorldStroke(p[1],tip,color,alpha,0);
         WorldStroke(p[2],tip,color,alpha,0);
@@ -95,7 +96,7 @@ static void DrawWorldNavigation(int width,int height){
         worldnav::TraceContext context{worldTrace,nullptr};int local=VCall<int(__thiscall*)(void*)>(engine,12)(engine);
         if(local>0&&local<=64)context.local=VCall<void*(__thiscall*)(void*,int)>(entities,3)(entities,local);
         auto started=performance::Now();unsigned rays=0;
-        if(routed){rays+=worldOverlay.CheckGround(camera,now,worldnav::CastScene,&context);
+        if(routed){rays+=worldOverlay.CheckGround(camera,now,worldnav::CastFloor,&context);
             for(int i=0;i<3&&performance::Microseconds(performance::Now()-started)<350;++i){unsigned used=worldOverlay.CheckOne(camera,now,worldnav::CastScene,&context);rays+=used;if(!used)break;}}
         worldOverlay.visibleCount=0;
         if(routed)for(unsigned i=0;i<worldOverlay.path.count;++i){const auto& mark=worldOverlay.path.marks[i];
@@ -131,18 +132,27 @@ static void DrawWorldNavigation(int width,int height){
     }
     if(settings.worldHud){
         const WCHAR* message=UiText(UiId::NavHud29, L"场景接口不可用");unsigned color=minimap::Amber;float right=0,front=1;
+        bool showDistance=false;
         if(!worldReady)message=UiText(UiId::NavHud30, L"场景导航接口不可用");
         else if(!routed){auto status=minimap::NavigationStatus(navigator,false);message=status.text;color=status.color;
             if(worldOverlay.path.hasTarget)camera.Bearing(worldOverlay.path.target,right,front);
         }else {
-            message=worldnav::CueText(worldOverlay.path.cue);color=0x65dcd1;
-            if(worldOverlay.path.cue==worldnav::Cue::Special||worldOverlay.path.cue==worldnav::Cue::LadderUp||worldOverlay.path.cue==worldnav::Cue::LadderDown)color=minimap::Amber;
+            message=worldnav::CueText(worldOverlay.path.cue);color=0x65dcd1;showDistance=true;
+            if(worldOverlay.path.cue==worldnav::Cue::LiftUp||worldOverlay.path.cue==worldnav::Cue::LiftDown||worldOverlay.path.cue==worldnav::Cue::Special||worldOverlay.path.cue==worldnav::Cue::LadderUp||worldOverlay.path.cue==worldnav::Cue::LadderDown)color=minimap::Amber;
             if(worldOverlay.path.hasNext&&navigator.state!=guidance::State::AtGoal){camera.Bearing(worldOverlay.path.next,right,front);
+                showDistance=front>=0&&nav::Abs(right)<=front*1.6f;
                 if(front<0)message=UiText(UiId::NavHud31, L"路线在身后 请转身");
                 else if(nav::Abs(right)>front*1.6f)message=right<0?UiText(UiId::NavHud32, L"路线在左侧"):UiText(UiId::NavHud33, L"路线在右侧");
                 else if(worldOverlay.path.cue==worldnav::Cue::Left){right=-2;front=1;}
                 else if(worldOverlay.path.cue==worldnav::Cue::Right){right=2;front=1;}
             }
+        }
+        WCHAR prompt[80]{};
+        const auto& path=worldOverlay.path;
+        if(showDistance&&path.hasCue&&path.cueDistance>=100){
+            // Along-route distance to the maneuver, not a line through walls.
+            swprintf_s(prompt,L"%ls  %d m",message,int(path.cueDistance*.0254f+.5f));
+            message=prompt;
         }
         int chars=0;while(message[chars]&&chars<30)++chars;
         int boxW=Limit((chars+3)*pixels+20,210,width/2),boxH=pixels+20,x=0,y=0;

@@ -4,6 +4,15 @@
 欢迎提交 Issue 和 PR，和社区一起维护与开发 Skeeto。
 Issues and pull requests are welcome. Join the community in maintaining and developing Skeeto.
 
+## 未发布 / Unreleased
+	Skeeto核心：
+修改：
+- 小地图和世界导航改进了安全屋与救援点选择，优先避开感染者专用梯子和大落差。支持识别电梯和提示上下楼，路线转弯更平滑，遇到持续阻挡时会尝试短距离绕行。
+
+	Skeeto Core:
+Changed:
+- Minimap and world navigation now choose safer routes to checkpoints and rescue areas, avoiding infected-only ladders and steep drops when possible. They also show elevator directions, smooth turns and try short detours around persistent obstructions.
+
 ## 2.3.1（2026-12-18）
 	Skeeto核心：
 新增：

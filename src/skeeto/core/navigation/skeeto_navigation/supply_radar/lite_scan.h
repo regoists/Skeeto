@@ -30,6 +30,7 @@ static void SetActiveSource(const RadarSource& next,unsigned now){
     activeSource=next;activeSourceAt=now;viewOrigin=next.position;
 }
 static map_supply::Parser supplyParser;
+static unsigned entityBytes,modelOffset,modelBytes;
 static void CloseSupplyMap(){supplyParser.Cancel();if(supplyFile&&filesystem)VCall<void(__thiscall*)(void*,void*)>(filesystem,3)(filesystem,supplyFile);supplyFile=nullptr;supplyBytes.Clear();supplyRead=0;supplyHints.Clear();}
 static void ClearMap(){ResetDisplay();lastIdentityTick=0;laserModelKey=0;nextLaserModelProbe=nextUtilityModelProbe=0;memset(utilityModelKeys,0,sizeof utilityModelKeys);scan_profile::Reset();propertyCount=0;CloseSupplyMap();radarMap[0]=0;metadataMode=-1;activeSource={};live=playerValid=false;layout::End();}
 static void OpenSupplyMap(const char* path){
@@ -39,9 +40,20 @@ static void OpenSupplyMap(const char* path){
     unsigned bytes=VCall<unsigned(__thiscall*)(void*,void*)>(filesystem,7)(filesystem,file);unsigned char header[1036]{};
     int got=VCall<int(__thiscall*)(void*,void*,int,void*)>(filesystem,0)(filesystem,header,sizeof header,file);
     bool valid=bytes>=sizeof header&&got==sizeof header&&*(unsigned*)header==0x50534256u&&(*(unsigned*)(header+4)==20||*(unsigned*)(header+4)==21);
-    int offset=*(int*)(header+8),length=*(int*)(header+12);if(offset<int(sizeof header)){offset=*(int*)(header+12);length=*(int*)(header+16);}
+    int offset=*(int*)(header+8),length=*(int*)(header+12);const bool reordered=offset<int(sizeof header);if(reordered){offset=*(int*)(header+12);length=*(int*)(header+16);}
     valid=valid&&offset>=int(sizeof header)&&length>0&&unsigned(length)<=map_supply::MaxBytes&&unsigned(offset)<=bytes&&unsigned(length)<=bytes-unsigned(offset)&&!*(unsigned*)(header+20);
-    if(valid&&supplyBytes.Allocate(unsigned(length))){VCall<void(__thiscall*)(void*,void*,int,int)>(filesystem,4)(filesystem,file,offset,0);valid=VCall<unsigned(__thiscall*)(void*,void*)>(filesystem,5)(filesystem,file)==unsigned(offset);if(valid){supplyFile=file;supplyRead=0;return;}}
+    // LUMP_MODELS (14). Read only for route consumers, using the same
+    // bounded file slices as the entity lump. Compressed models are optional.
+    entityBytes=unsigned(length);modelBytes=0;
+    if(valid&&(metadataMode&4)){
+        const unsigned char* lump=header+8+14*16;
+        unsigned start=*(const unsigned*)(lump+(reordered?4:0));
+        unsigned size=*(const unsigned*)(lump+(reordered?8:4));
+        if(start>=sizeof header&&start<=bytes&&size<=bytes-start&&size<=4096*48&&!(size%48)&&!*(const unsigned*)(lump+12)){
+            modelOffset=start;modelBytes=size;
+        }
+    }
+    if(valid&&supplyBytes.Allocate(entityBytes+modelBytes)){VCall<void(__thiscall*)(void*,void*,int,int)>(filesystem,4)(filesystem,file,offset,0);valid=VCall<unsigned(__thiscall*)(void*,void*)>(filesystem,5)(filesystem,file)==unsigned(offset);if(valid){supplyFile=file;supplyRead=0;return;}}
     VCall<void(__thiscall*)(void*,void*)>(filesystem,3)(filesystem,file);supplyBytes.Clear();
 }
 static void SyncMetadata(bool minimapItems,bool radarItems,bool routeGoals){
@@ -60,12 +72,21 @@ static void ReadSupplyMap(){
     if(!supplyFile&&!supplyParser.Active())return;
     
     if(supplyFile){
-        unsigned size=supplyBytes.size-supplyRead;if(size>64*1024)size=64*1024;
-        int got=VCall<int(__thiscall*)(void*,void*,int,void*)>(filesystem,0)(filesystem,supplyBytes.data+supplyRead,int(size),supplyFile);
-        if(got<=0||unsigned(got)>size){CloseSupplyMap();return;}
-        supplyRead+=unsigned(got);if(supplyRead<supplyBytes.size)return;
+        if(supplyRead==entityBytes){
+            VCall<void(__thiscall*)(void*,void*,int,int)>(filesystem,4)(filesystem,supplyFile,int(modelOffset),0);
+            if(VCall<unsigned(__thiscall*)(void*,void*)>(filesystem,5)(filesystem,supplyFile)!=modelOffset)modelBytes=0;
+        }
+        unsigned size=(supplyRead<entityBytes?entityBytes:entityBytes+modelBytes)-supplyRead;if(size>64*1024)size=64*1024;
+        if(size){
+            int got=VCall<int(__thiscall*)(void*,void*,int,void*)>(filesystem,0)(filesystem,supplyBytes.data+supplyRead,int(size),supplyFile);
+            if(got<=0||unsigned(got)>size){
+                if(supplyRead<entityBytes){CloseSupplyMap();return;}
+                modelBytes=0;
+            }else supplyRead+=unsigned(got);
+            if(supplyRead<entityBytes+modelBytes)return;
+        }
         VCall<void(__thiscall*)(void*,void*)>(filesystem,3)(filesystem,supplyFile);supplyFile=nullptr;
-        if(!supplyParser.Begin(supplyHints,supplyBytes.data,supplyBytes.size,(metadataMode&1)!=0)){CloseSupplyMap();return;}
+        if(!supplyParser.Begin(supplyHints,supplyBytes.data,entityBytes,(metadataMode&1)!=0,supplyBytes.data+entityBytes,modelBytes)){CloseSupplyMap();return;}
     }
     if(!supplyParser.Step())return;
     bool parsed=supplyHints.loaded;if(parsed){supplyHints.checkpoint.Resolve(radarMap);}supplyParser.Cancel();supplyBytes.Clear();

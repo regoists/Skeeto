@@ -116,4 +116,14 @@ static void SidearmAndFireworksLabels(){
     Check(items::WeaponLabel(1)==items::Label::Pistol&&items::WeaponLabel(32)==items::Label::Magnum&&items::WeaponLabel(29)==items::Label::Fireworks,"weapon IDs map sidearms and fireworks");
     Check(items::ClassLabel("CFireworkCrate")==items::Label::Fireworks&&!items::PhysicsClass("CFireworkCrate"),"networked fireworks use the weapon class path");
 }
-int main(){SupplyFlags();Parents();Laser();DroppedLaserSpawner();MalformedAndLimits();Buttons();UtilityDispensers();SidearmAndFireworksLabels();std::printf("%d algorithm checks, %d failures\n",checks,failures);return failures?1:0;}
+static void RouteMetadata(){
+    static map_supply::Map map;
+    std::string data=Entity("weapon_pain_pills_spawn","1 2 3","\"angles\" \"0\"")
+        +Entity("weapon_pain_pills_spawn","4 5 6","\"angles\" \"bad\"")
+        +Entity("func_elevator","50 50 20","\"bottom\" \"50 50 20\" \"top\" \"50 50 200\"")
+        +Entity("info_elevator_floor","50 50 120")+Entity("prop_health_cabinet","50 50 210");
+    Check(Increment(map,data,1)&&map.supplies==1,"scalar rotation accepted; malformed rotation isolated");
+    Check(map.checkpoint.liftCount==1&&map.checkpoint.lifts[0].top.z==200&&map.checkpoint.floorCount==1&&map.checkpoint.cabinetCount==1,"route metadata survives optional rotation");
+    map.Clear();Check(!map.checkpoint.liftCount&&!map.checkpoint.floorCount&&!map.checkpoint.cabinetCount,"clear route hints");
+}
+int main(){RouteMetadata();SupplyFlags();Parents();Laser();DroppedLaserSpawner();MalformedAndLimits();Buttons();UtilityDispensers();SidearmAndFireworksLabels();std::printf("%d algorithm checks, %d failures\n",checks,failures);return failures?1:0;}
