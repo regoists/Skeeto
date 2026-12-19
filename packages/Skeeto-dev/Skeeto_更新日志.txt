@@ -6,6 +6,9 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 
 ## 未发布 / Unreleased
 	Skeeto核心：
+新增：
+- 世界 HUD 新增「队友尸体标记」，默认关闭。队友普通死亡后，在尸体位置显示烘焙的躺姿图标和「xxx睡着了」，并给尸体描边。坠崖后的布娃娃尸体暂不标记。
+- 世界 HUD 新增「倒地队友位置」，默认关闭。倒地队友位置会显示烘焙的跪姿图标和「xxx：哥哥我摔倒了」，并避开已开启的队友名字和血条。
 修改：
 - 小地图和世界导航改进了安全屋与救援点选择，优先避开感染者专用梯子和大落差。支持识别电梯和提示上下楼，路线转弯更平滑，遇到持续阻挡时会尝试短距离绕行。
 - 可交互物品扫描改为按可交互字段筛选：按钮、可使用的门、脚本机关、未用医疗柜、可启动的终点装置、空闲机枪，以及油桶、氧气瓶等关卡搬运物，可分别开关，默认开启按钮、脚本机关、终点装置和道具使用点。普通动态模型和不可搬运的物理道具不再整类描边。
@@ -16,8 +19,12 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 - SIGNAL、末日铅印和锦鲤的击杀广播改成各自的样式。四套 HUD 的在场特感、Tank、Witch 使用同一套全身剪影。
 - 自定义 HUD 的推击疲劳绘制样式改为按显示尺寸烘焙后再原尺寸贴图。
 修复：
+- 修复队友尸体标记无法识别普通死亡模型、因而完全不显示的问题。
 - 修复 FPB 在打包、救援等互动拉远镜头开始时人物模型短暂消失的问题。
 	Skeeto Core:
+Added:
+- World HUD has a new default-off Teammate corpse marker. After a normal teammate death, it shows a baked prone icon, the line "xxx fell asleep", and an outline on the corpse. Ledge-fall ragdolls are not marked yet.
+- World HUD has a new default-off Downed teammate position marker. Each downed teammate gets a baked kneeling icon and the line "xxx: bro, I fell", placed above any enabled teammate name and health bar.
 Changed:
 - Minimap and world navigation now choose safer routes to checkpoints and rescue areas, avoiding infected-only ladders and steep drops when possible. They also show elevator directions, smooth turns and try short detours around persistent obstructions.
 - Interactable item scan now filters by usable fields: buttons, usable doors, scripted mechanisms, unused medical cabinets, ready finale devices, free mounted guns, and campaign carry items such as gas cans and oxygen tanks. These can be toggled separately. Buttons, scripted mechanisms, finale devices and prop use points default on. Ordinary dynamic props and non-carryable physics props are no longer outlined as a class.
@@ -28,6 +35,7 @@ Changed:
 - SIGNAL, DEAD PRINT and KOI kill announcements now follow each suite's style. All four HUD suites use the same full-body silhouettes for the special infected, Tank and Witch counters.
 - The custom shove fatigue drawn style now bakes its readout at display size and stamps it 1:1.
 Fixed:
+- Fixed the teammate corpse marker failing to recognize ordinary death models, so no marker appeared.
 - Fixed FPB briefly hiding the survivor model at the start of camera pull-back while healing, reviving, or performing similar interactions.
 
 ## 2.3.1（2026-12-18）

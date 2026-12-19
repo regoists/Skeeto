@@ -1989,6 +1989,12 @@ SKEETO_UI(ThrowLandTunnelHint, L"    Green cross-section rings and rails form a 
 SKEETO_UI(TankPredictEntry, L"Tank attack prediction")
 SKEETO_UI(TankRockPath, L"Tank rock trajectory")
 SKEETO_UI(TankRockPathHint, L"    Solid: observed trail. Dashed: short estimate. Works on dedicated servers.")
+SKEETO_UI(CorpseMark, L"Teammate corpse marker")
+SKEETO_UI(CorpseMarkHint, L"    After a teammate dies, mark the corpse with a prone icon, the line \"xxx fell asleep\", and an outline. Default off.")
+SKEETO_UI(CorpseMarkText, L"%s fell asleep")
+SKEETO_UI(DownedMark, L"Downed teammate position")
+SKEETO_UI(DownedMarkHint, L"    Shows a kneeling icon and the line \"xxx: bro, I fell\" at each downed teammate. Default off.")
+SKEETO_UI(DownedMarkText, L"%s: bro, I fell")
 // L"    跟随 Tank 画出拳计时、朝向、攻击范围和看向目标；估算值，不是命中判定"
 SKEETO_UI(TankPredictEntryDesc, L"    Follows Tank with punch timer, facing, attack range, and look-at target; estimates, not hit checks.")
 // L"Tank 行为预测  v%s"

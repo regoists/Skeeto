@@ -1,2 +1,4 @@
 // build.bat compiles our x86 host first; ship it inside both proxy DLL names.
 SKEETO_CACHE_HOST RCDATA "obj\\cache_host\\skeeto_cache_host.exe"
+SKEETO_MARK_DOWNED RCDATA "core\\hud\\world\\skeeto_mark_downed.png"
+SKEETO_MARK_CORPSE RCDATA "core\\hud\\world\\skeeto_mark_corpse.png"

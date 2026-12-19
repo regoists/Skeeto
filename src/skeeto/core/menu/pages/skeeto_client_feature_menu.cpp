@@ -240,6 +240,12 @@ bool WorldHudPagesMenuKey(int digit) {
 		case WorldHudMenuAction::ToggleTankRockPath:
 			TankRockPathSetEnabled(!TankRockPathEnabled());
 			break;
+		case WorldHudMenuAction::ToggleCorpseMark:
+			CorpseMarkSetEnabled(!CorpseMarkEnabled());
+			break;
+		case WorldHudMenuAction::ToggleDownedMark:
+			DownedMarkSetEnabled(!DownedMarkEnabled());
+			break;
 		case WorldHudMenuAction::ToggleTeamHud:
 			g_optTeamWorldHud = !g_optTeamWorldHud;
 			break;

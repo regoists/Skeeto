@@ -23,6 +23,8 @@
 #include "menu/pages/skeeto_local_listen_menu.h"
 #include "clientux/system/skeeto_tank_predict_externs.h"
 #include "hud/world/skeeto_tank_rock_path.h"
+#include "hud/world/skeeto_corpse_mark.h"
+#include "hud/world/skeeto_downed_mark.h"
 enum class SilentSiMenuAction : unsigned char { Toggle, ToggleProximity, CycleSource };
 struct SilentSiMenuItem { SilentSiMenuAction action; };
 inline constexpr SilentSiMenuItem kSilentSiMenuItems[] = {
@@ -63,6 +65,8 @@ enum class WorldHudMenuAction : unsigned char {
 	ToggleFriendlyFireDamage,
 	ToggleTankRockPath,
 	ToggleRockSkeet,
+	ToggleCorpseMark,
+	ToggleDownedMark,
 };
 struct WorldHudMenuItem {
 	UiId nameId;
@@ -99,6 +103,8 @@ inline constexpr WorldHudMenuItem kWorldHudMenu[] = {
 	{UiId::TankPredictEntry, L"Tank 行为预测", UiId::TankPredictEntryDesc, L"    跟随 Tank 画出拳计时、朝向、攻击范围和看向目标；估算值，不是命中判定", WorldHudMenuAction::OpenPage, kMenuPageWorldTankPredict},
 	{UiId::TankRockPath, L"Tank 石头轨迹", UiId::TankRockPathHint, L"    实线是已飞过的轨迹，虚线为短程估算；支持专服", WorldHudMenuAction::ToggleTankRockPath, -1},
 	{UiId::WorldNoticeRockSkeet, L"爆石（Rock Skeet）", UiId::WorldNoticeRockSkeetDesc, L"    自己打碎飞行中的 Tank 石头时显示约 2 秒；枪和近战均可触发", WorldHudMenuAction::ToggleRockSkeet, kMenuPageWorldNoticeRockSkeet},
+	{UiId::CorpseMark, L"队友尸体标记", UiId::CorpseMarkHint, L"    队友死亡后，在尸体位置显示躺姿图标和「xxx睡着了」，并给尸体描边。默认关闭。", WorldHudMenuAction::ToggleCorpseMark, -1},
+	{UiId::DownedMark, L"倒地队友位置", UiId::DownedMarkHint, L"    在倒地队友位置显示跪姿图标和「xxx：哥哥我摔倒了」。默认关闭。", WorldHudMenuAction::ToggleDownedMark, -1},
 };
 inline constexpr WorldNoticeBadge WorldNoticeMenuBadge(int page) {
 	switch (page) {
@@ -145,7 +151,7 @@ inline constexpr bool WorldHudMenuItemsValid() {
 		if ((item.action == WorldHudMenuAction::OpenPage || IsWorldNoticeSettingsPage(item.targetPage))
 			!= (item.targetPage >= 0)) return false;
 	}
-	return WorldHudMenuItemCount() == 26 && WorldHudMenuPageCount() == 3;
+	return WorldHudMenuItemCount() == 28 && WorldHudMenuPageCount() == 4;
 }
 static_assert(WorldHudMenuItemsValid(), "world HUD menu order, targets, or pagination need review");
 inline const WorldHudMenuItem* WorldHudMenuItemAt(int subpage, int digit) {
@@ -157,6 +163,8 @@ inline bool WorldHudMenuItemEnabled(WorldHudMenuAction action) {
 	switch (action) {
 	case WorldHudMenuAction::ToggleHideAll: return g_optHideAllWorldHud;
 	case WorldHudMenuAction::ToggleTankRockPath: return TankRockPathEnabled();
+	case WorldHudMenuAction::ToggleCorpseMark: return CorpseMarkEnabled();
+	case WorldHudMenuAction::ToggleDownedMark: return DownedMarkEnabled();
 	case WorldHudMenuAction::ToggleRockSkeet: return g_optWorldRockSkeet;
 	case WorldHudMenuAction::ToggleTeamHud: return g_optTeamWorldHud;
 	case WorldHudMenuAction::ToggleWitchKill: return g_optWorldWitchKill;

@@ -36,6 +36,7 @@
 #include "clientux/system/skeeto_tongue_cut.h"
 #include "clientux/system/skeeto_script_extras.h"
 #include "hud/world/skeeto_tank_rock_path.h"
+#include "hud/world/skeeto_corpse_mark.h"
 #include "clientux/system/skeeto_script_extras_externs.h"
 #include "settings/skeeto_elim_hud_settings.h"
 #include "clientux/combat/skeeto_client_dmg_num_externs.h"
@@ -522,6 +523,7 @@ void GameEventsHandle(void* ev) {
 		SilentSiOnPlayerSpawn(ev);
 	}
 	else if (!strcmp(n, "player_death")) {
+		CorpseMarkNoteDeath();
 		WorldNoticeOnTankKilled(ev);
 		WorldNoticeOnTankSlayer(ev);
 		StaggerHudOnPlayerDeath(ev);

@@ -33,6 +33,8 @@
 #include "clientux/system/skeeto_throw_land.h"
 #include "clientux/system/skeeto_tank_predict.h"
 #include "hud/world/skeeto_tank_rock_path.h"
+#include "hud/world/skeeto_corpse_mark.h"
+#include "hud/world/skeeto_downed_mark.h"
 #include "clientux/system/skeeto_no_corpse.h"
 #include "clientux/system/skeeto_screenfade.h"
 #include "clientux/system/skeeto_screenfade_externs.h"
@@ -1264,7 +1266,7 @@ static bool HudAnyCustomPaintWanted() {
 	if (g_optClientShellImpact || (g_optClientClankReload && ClientUxDelayedSfxPending())) return true;
 	if (g_optClientLowHealthCue || ClientUxScreenFadePending()) return true;
 	if (ScriptExtrasActive()) return true;
-	if (g_optClientThrowLand || TankRockPathEnabled()) return true;
+	if (g_optClientThrowLand || TankRockPathEnabled() || CorpseMarkEnabled() || DownedMarkEnabled()) return true;
 	if (g_optClientAcidOutline) return true;
 	if (g_optClientTongueCutHud) return true;
 	if (g_optClientNoCorpseSi || g_optClientNoCorpseCi) return true;
@@ -3189,6 +3191,11 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		&& !g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)
 		&& !g_hudPostMissionQuiet && !g_optHideAllWorldHud && !g_optPauseSampling && SkeetoFeaturesOn(),
 		g_campaignMapEpoch.load(std::memory_order_relaxed));
+	CorpseMarkPump(playableWorld && !gameUiVisibleNow
+		&& !g_paintLoading.load(std::memory_order_relaxed)
+		&& !g_mapEnterGameThreadResetPending.load(std::memory_order_acquire)
+		&& !g_hudPostMissionQuiet && !g_optHideAllWorldHud && !g_optPauseSampling && SkeetoFeaturesOn(),
+		g_campaignMapEpoch.load(std::memory_order_relaxed));
 	// Leave cfg restoration after the load pump. Early view can show the
 	// first Paint before the game actually releases the team.
 	if (playableWorld && g_mapEnterCvarReapplyPending.load(std::memory_order_acquire)) {
@@ -3449,6 +3456,8 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		if (worldHudVisible && (g_optClientInfectedHp || (g_hpTipUntil && g_hpTipLine[0]))) SiHealthInfectedHpPaint();
 		if (worldHudVisible && (g_optStaggerHud || StaggerHudHasTarget())) StaggerHudPaint();
 		if (worldHudVisible && TankRockPathEnabled()) TankRockPathPaint();
+		if (worldHudVisible && CorpseMarkEnabled()) CorpseMarkPaint();
+		if (worldHudVisible && DownedMarkEnabled()) DownedMarkPaint();
 		if (worldHudVisible && g_optWorldTankPredict) WorldTankPredictPaint();
 		else if (g_wtpSlotCount > 0) WorldTankPredictClear();
 		if (worldHudVisible && (g_optClientDmgNum || g_optWorldFriendlyFireDmgNum || ClientDmgNumHasActiveSlots()))
