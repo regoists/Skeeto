@@ -8,7 +8,10 @@ owner = (CORE / "hud/satellite/skeeto_adren_shove_hud.cpp").read_text(encoding="
 settings = (CORE / "settings/skeeto_satellite_hud_settings.cpp").read_text(encoding="utf-8-sig")
 menu = (CORE / "menu/pages/skeeto_satellite_menu.cpp").read_text(encoding="utf-8-sig")
 assert '"shovehud_texture=%d\\n"' in settings, "textured shove HUD must persist"
-assert "shove_hud::Draw" in block(owner, "void ShoveHudPaint")
+paint = block(owner, "void ShoveHudPaint")
+assert "shove_hud::Draw" in paint
+assert "shove_art::Acquire" in paint
+assert "SurfFill(sx, tickY" not in paint
 assert "ShoveHudMenuAction::ToggleTexture" in menu
 
 PROGRAM = """

@@ -1,6 +1,7 @@
 #include "hud/satellite/skeeto_adren_shove_hud.h"
 #include "shared/skeeto_animation_clock.h"
 #include "hud/satellite/skeeto_shove_hud_skin.h"
+#include "hud/satellite/skeeto_shove_hud_art.h"
 #include "hud/satellite/skeeto_adren_shove_hud_bus_externs.h"
 #include "hud/satellite/skeeto_satellite_hud_externs.h"
 #include "hud/satellite/skeeto_hud.h"
@@ -9,6 +10,7 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include <Windows.h>
+#include <algorithm>
 #include <cstdio>
 
 static SurfOwnedHudFont adrenLayoutFontSlot;
@@ -298,6 +300,7 @@ static float ShoveIntervalCvar() {
 void ShoveHudInvalidateFont() {
 	g_shoveHudFontId = 0;
 	g_shoveHudFontTall = 0;
+	shove_art::Invalidate();
 }
 static void ShoveHudEnsureFonts() {
 	ClampShoveHud();
@@ -406,8 +409,6 @@ void ShoveHudPaint() {
 	if (!SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || EngDrawingLoading()) return;
 	if (!MenuEnsureSurf()) return;
-	ShoveHudEnsureFonts();
-	if (!g_shoveHudFontId) return;
 
 	int pen = 0, maxP = 6;
 	float cd = 0.f;
@@ -419,6 +420,8 @@ void ShoveHudPaint() {
 		cd = 0.55f;
 	}
 	if (!on) return;
+	ShoveHudEnsureFonts();
+	const int skin = shove_hud::Resolve(g_shoveHudTexture);
 	if (maxP < 2) maxP = 6;
 	if (pen > maxP) pen = maxP;
 	const int left = maxP - pen; // shoves until full fatigue
@@ -427,42 +430,30 @@ void ShoveHudPaint() {
 	if (!SurfGetScreenSize(&sw, &sh)) return;
 
 	const int sc = g_shoveHudScale;
-
-	const int skin = shove_hud::Resolve(g_shoveHudTexture);
-	const int slot = HudScalePx(skin ? 14 : (maxP > 8 ? 8 : 11), sc);
-	const int gap = HudScalePx(skin ? 4 : 3, sc);
-	const int rowW = maxP * slot + (maxP - 1) * gap;
-	const int h1 = HudScalePx(g_shoveHudLayoutFont, sc) + 2;
 	const int padX = HudScalePx(10, sc), padY = HudScalePx(8, sc);
 	const bool fat = (pen >= maxP);
 	const float cooldownFraction = cd > .02f ? (cd / 1.2f > 1.f ? 1.f : cd / 1.2f) : 0.f;
+	const bool compact = maxP > 8;
 
-	wchar_t title[40]{};
-	if (fat)
-		wcsncpy(title, UiText(UiId::Text_90346e5e, L"推击疲劳"), 39);
-	else
-		swprintf_s(title, 40, UiText(UiId::Text_b0719d80, L"剩余推击：%d"), left);
-
-	const int labelInset = HudScalePx(16, sc);
-	const int captionW = SurfTextWFont(g_shoveHudFontId, title);
-	wchar_t count[8]{};
-	swprintf_s(count, 8, L"%d", fat ? 0 : left);
-	const int countW = SurfTextWFont(g_shoveHudFontId, count);
-	int panelW = 0, panelH = 0;
 	if (skin) {
+		if (!g_shoveHudFontId) return;
+		const int slot = HudScalePx(14, sc);
+		const int gap = HudScalePx(4, sc);
+		const int rowW = maxP * slot + (maxP - 1) * gap;
+		const int h1 = HudScalePx(g_shoveHudLayoutFont, sc) + 2;
+		wchar_t title[40]{};
+		if (fat)
+			wcsncpy(title, UiText(UiId::Text_90346e5e, L"推击疲劳"), 39);
+		else
+			swprintf_s(title, 40, UiText(UiId::Text_b0719d80, L"剩余推击：%d"), left);
+		const int labelInset = HudScalePx(16, sc);
+		const int captionW = SurfTextWFont(g_shoveHudFontId, title);
 		const int textW = captionW + 2 * labelInset;
 		const int trackPanelW = padX * 2 + (rowW > 120 ? rowW : 120);
-		panelW = textW > trackPanelW ? textW : trackPanelW;
-		panelH = padY * 2 + h1 + 6 + slot + 10 + 6;
-	} else {
-		panelW = padX * 2 + countW + HudScalePx(12, sc) + rowW;
-		panelH = padY * 2 + HudScalePx(10, sc) + HudScalePx(6, sc) + HudScalePx(3, sc);
-		if (panelH < g_shoveHudFontTall + padY * 2) panelH = g_shoveHudFontTall + padY * 2;
-	}
-	int x = 0, y = 0;
-	HudFinalizePos(&g_shoveHudAbs, &g_shoveHudOffX, &g_shoveHudOffY, g_shoveHudAlign, sw, sh, panelW, panelH, &x, &y);
-
-	if (skin) {
+		const int panelW = textW > trackPanelW ? textW : trackPanelW;
+		const int panelH = padY * 2 + h1 + 6 + slot + 10 + 6;
+		int x = 0, y = 0;
+		HudFinalizePos(&g_shoveHudAbs, &g_shoveHudOffX, &g_shoveHudOffY, g_shoveHudAlign, sw, sh, panelW, panelH, &x, &y);
 		const int sx0 = x + (panelW - rowW) / 2;
 		const int sy0 = y + padY + h1 + 6;
 		if (shove_hud::Draw(skin, x, y, panelW, panelH, HudScalePx(27, sc),
@@ -474,33 +465,148 @@ void ShoveHudPaint() {
 	}
 
 	// Custom shove meter stays on the original HUD anchor.
-	// Remaining count, fatigue ticks, cooldown rail.
-	const COLORREF ink = fat ? RGB(255, 132, 96) : RGB(236, 242, 238);
-	SurfColor(10, 14, 16, 100);
-	SurfFill(x, y, x + panelW, y + panelH);
-	SurfColor(fat ? 255 : 168, fat ? 120 : 196, fat ? 88 : 186, 210);
-	SurfFill(x, y, x + panelW, y + HudScalePx(2, sc));
-	const int numY = y + (panelH - g_shoveHudFontTall) / 2;
-	SurfTextAt(g_shoveHudFontId, x + padX, numY, ink, count);
-	const int railX = x + padX + countW + HudScalePx(12, sc);
-	const int tickH = HudScalePx(10, sc);
-	const int blockH = tickH + HudScalePx(6, sc) + HudScalePx(3, sc);
-	const int tickY = y + (panelH - blockH) / 2;
-	for (int i = 0; i < maxP; ++i) {
-		const int sx = railX + i * (slot + gap);
-		if (i < pen) SurfColor(fat ? 255 : 232, fat ? 118 : 168, fat ? 86 : 78, 230);
-		else SurfColor(92, 108, 112, 120);
-		SurfFill(sx, tickY, sx + slot, tickY + tickH);
+	// Remaining count, fatigue pips, cooldown rail.
+	const int digitH = HudScalePx(g_shoveHudFont, sc);
+	const int pipW = HudScalePx(compact ? 7 : 9, sc);
+	const int pipH = HudScalePx(compact ? 12 : 16, sc);
+	const int pipGap = HudScalePx(3, sc);
+	const int railH = HudScalePx(5, sc);
+	const int railGap = HudScalePx(5, sc);
+	const int colGap = HudScalePx(10, sc);
+	const shove_art::Atlas* art = shove_art::Acquire(digitH, pipW, pipH, railH);
+	const int shown = fat ? 0 : left;
+	const int digits = shown >= 10 ? 2 : 1;
+	wchar_t count[8]{};
+	swprintf_s(count, 8, L"%d", shown);
+	int useDigitH = digitH, usePipW = pipW, usePipH = pipH, useRailH = railH;
+	if (art) {
+		useDigitH = art->digitH;
+		usePipW = art->pipW;
+		usePipH = art->pipH;
+		useRailH = art->railH;
 	}
-	const int coolY = tickY + tickH + HudScalePx(6, sc);
-	SurfColor(255, 255, 255, 26);
-	SurfFill(railX, coolY, railX + rowW, coolY + HudScalePx(3, sc));
-	if (cooldownFraction > 0.f) {
-		const int fw = int(rowW * cooldownFraction + .5f);
-		SurfColor(126, 198, 214, 220);
-		if (fw > 0) SurfFill(railX, coolY, railX + fw, coolY + HudScalePx(3, sc));
+	const int countW = art ? digits * art->digitAdvance - (art->digitAdvance - art->digitW)
+		: (g_shoveHudFontId ? SurfTextWFont(g_shoveHudFontId, count) : useDigitH);
+	const int rowW = maxP * usePipW + (maxP - 1) * pipGap;
+	const int meterH = usePipH + railGap + useRailH;
+	const int panelW = padX * 2 + countW + colGap + rowW;
+	const int panelH = padY * 2 + ((useDigitH > meterH) ? useDigitH : meterH);
+	int x = 0, y = 0;
+	HudFinalizePos(&g_shoveHudAbs, &g_shoveHudOffX, &g_shoveHudOffY, g_shoveHudAlign, sw, sh, panelW, panelH, &x, &y);
+
+	const COLORREF paper = fat ? RGB(255, 168, 132) : RGB(236, 242, 238);
+	const COLORREF mint = fat ? RGB(255, 132, 96) : RGB(126, 198, 214);
+	const COLORREF mute = RGB(148, 162, 166);
+	const COLORREF ink = RGB(8, 12, 16);
+
+	if (art) {
+		auto blit = [&](shove_art::Region r, int dx, int dy, int dw, int dh, COLORREF c, int alpha) {
+			if (dw <= 0 || dh <= 0 || alpha <= 0 || r.w <= 0 || r.h <= 0) return true;
+			const float u0 = (r.x - .5f) / (art->width - 1), u1 = (r.x + r.w - .5f) / (art->width - 1);
+			const float v0 = (r.y - .5f) / (art->height - 1), v1 = (r.y + r.h - .5f) / (art->height - 1);
+			SurfColor(GetRValue(c), GetGValue(c), GetBValue(c), alpha);
+			return SurfDrawTexturedUv(dx, dy, dx + dw, dy + dh, art->id, u0, v0, u1, v1);
+		};
+		auto stamp = [&](shove_art::Mark key, int dx, int dy, COLORREF c, int alpha = 255) {
+			const auto r = art->marks[key];
+			return blit(r, dx, dy, r.w, r.h, c, alpha);
+		};
+		auto nine = [&](shove_art::Mark key, int dx, int dy, int dw, int dh, COLORREF c, int alpha) {
+			const auto r = art->marks[key];
+			const int cnr = art->corner;
+			if (dw < 2 * cnr || dh < 2 * cnr) return blit(r, dx, dy, dw, dh, c, alpha);
+			const shove_art::Region tl{r.x, r.y, cnr, cnr};
+			const shove_art::Region tr{r.x + r.w - cnr, r.y, cnr, cnr};
+			const shove_art::Region bl{r.x, r.y + r.h - cnr, cnr, cnr};
+			const shove_art::Region br{r.x + r.w - cnr, r.y + r.h - cnr, cnr, cnr};
+			const shove_art::Region top{r.x + cnr, r.y, r.w - 2 * cnr, cnr};
+			const shove_art::Region bot{r.x + cnr, r.y + r.h - cnr, r.w - 2 * cnr, cnr};
+			const shove_art::Region leftR{r.x, r.y + cnr, cnr, r.h - 2 * cnr};
+			const shove_art::Region rightR{r.x + r.w - cnr, r.y + cnr, cnr, r.h - 2 * cnr};
+			const shove_art::Region mid{r.x + cnr, r.y + cnr, r.w - 2 * cnr, r.h - 2 * cnr};
+			return blit(tl, dx, dy, cnr, cnr, c, alpha)
+				&& blit(tr, dx + dw - cnr, dy, cnr, cnr, c, alpha)
+				&& blit(bl, dx, dy + dh - cnr, cnr, cnr, c, alpha)
+				&& blit(br, dx + dw - cnr, dy + dh - cnr, cnr, cnr, c, alpha)
+				&& blit(top, dx + cnr, dy, dw - 2 * cnr, cnr, c, alpha)
+				&& blit(bot, dx + cnr, dy + dh - cnr, dw - 2 * cnr, cnr, c, alpha)
+				&& blit(leftR, dx, dy + cnr, cnr, dh - 2 * cnr, c, alpha)
+				&& blit(rightR, dx + dw - cnr, dy + cnr, cnr, dh - 2 * cnr, c, alpha)
+				&& blit(mid, dx + cnr, dy + cnr, dw - 2 * cnr, dh - 2 * cnr, c, alpha);
+		};
+		auto rail = [&](shove_art::Mark key, int dx, int dy, int dw, float part, COLORREF c, int alpha) {
+			const auto r = art->marks[key];
+			const int cap = r.h;
+			if (part <= 0.f || dw <= 0) return true;
+			if (part > 1.f) part = 1.f;
+			const int fillW = int(dw * part + .5f);
+			if (fillW <= 0) return true;
+			if (fillW <= cap || r.w <= 2 * cap)
+				return blit({r.x, r.y, (std::max)(1, int(r.w * part + .5f)), r.h}, dx, dy, fillW, r.h, c, alpha);
+			const shove_art::Region head{r.x, r.y, cap, r.h};
+			const shove_art::Region body{r.x + cap, r.y, r.w - 2 * cap, r.h};
+			const shove_art::Region tail{r.x + r.w - cap, r.y, cap, r.h};
+			if (fillW < dw) {
+				const int bodyW = fillW - cap;
+				return blit(head, dx, dy, cap, r.h, c, alpha)
+					&& (bodyW <= 0 || blit(body, dx + cap, dy, bodyW, r.h, c, alpha));
+			}
+			return blit(head, dx, dy, cap, r.h, c, alpha)
+				&& blit(body, dx + cap, dy, dw - 2 * cap, r.h, c, alpha)
+				&& blit(tail, dx + dw - cap, dy, cap, r.h, c, alpha);
+		};
+
+		bool ok = nine(shove_art::Plate, x, y, panelW, panelH, ink, 100);
+		ok = ok && nine(shove_art::Edge, x, y, panelW, panelH, mint, 210);
+		const int numY = y + (panelH - art->digitH) / 2;
+		int numX = x + padX;
+		if (shown >= 10) {
+			ok = ok && blit(art->digits[shown / 10], numX, numY, art->digitW, art->digitH, paper, 255);
+			numX += art->digitAdvance;
+		}
+		ok = ok && blit(art->digits[shown % 10], numX, numY, art->digitW, art->digitH, paper, 255);
+		const int railX = x + padX + countW + colGap;
+		const int pipY = y + (panelH - meterH) / 2;
+		for (int i = 0; i < maxP && ok; ++i) {
+			const int sx = railX + i * (usePipW + pipGap);
+			if (i < pen) ok = stamp(shove_art::PipSpent, sx, pipY, fat ? mint : mute, fat ? 230 : 170);
+			else ok = stamp(shove_art::Pip, sx, pipY, mint, 240);
+		}
+		const int coolY = pipY + usePipH + railGap;
+		ok = ok && rail(shove_art::Rail, railX, coolY, rowW, 1.f, mute, 160);
+		if (cooldownFraction > 0.f)
+			ok = ok && rail(shove_art::RailFill, railX, coolY, rowW, cooldownFraction, mint, 230);
+		if (!ok) shove_art::Invalidate();
+		else {
+			if (preview) {
+				SurfColor(80, 230, 255, 150);
+				SurfOutline(x, y, x + panelW, y + panelH);
+			}
+			return;
+		}
 	}
 
+	if (!g_shoveHudFontId) return;
+	SurfColor(10, 14, 16, 100);
+	SurfFill(x, y, x + panelW, y + panelH);
+	const int numY = y + (panelH - g_shoveHudFontTall) / 2;
+	SurfTextAt(g_shoveHudFontId, x + padX, numY, paper, count);
+	const int railX = x + padX + countW + colGap;
+	const int pipY = y + (panelH - meterH) / 2;
+	for (int i = 0; i < maxP; ++i) {
+		const int sx = railX + i * (usePipW + pipGap);
+		if (i < pen) SurfColor(fat ? 255 : 148, fat ? 132 : 162, fat ? 96 : 166, 180);
+		else SurfColor(GetRValue(mint), GetGValue(mint), GetBValue(mint), 220);
+		SurfFill(sx, pipY, sx + usePipW, pipY + usePipH);
+	}
+	const int coolY = pipY + usePipH + railGap;
+	SurfColor(255, 255, 255, 28);
+	SurfFill(railX, coolY, railX + rowW, coolY + useRailH);
+	if (cooldownFraction > 0.f) {
+		const int fw = int(rowW * cooldownFraction + .5f);
+		SurfColor(GetRValue(mint), GetGValue(mint), GetBValue(mint), 220);
+		if (fw > 0) SurfFill(railX, coolY, railX + fw, coolY + useRailH);
+	}
 	if (preview) {
 		SurfColor(80, 230, 255, 150);
 		SurfOutline(x, y, x + panelW, y + panelH);
