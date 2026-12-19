@@ -22,7 +22,6 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 修复：
 - 修复倒地救援 HUD 在读不到进度时显示 0% 的问题。进度未知时显示“--”，并用滚动条表示正在救援。
 - 修复远程对局中 3D 伤害环无法显示 Witch 剩余血量的问题。环改用与 Witch 血量 HUD 相同的检查点估算，且不依赖该 HUD 是否开启。
-- 修复队友尸体标记无法识别普通死亡模型、因而完全不显示的问题。
 - 修复 FPB 在打包、救援等互动拉远镜头开始时人物模型短暂消失的问题。
 	Skeeto Core:
 Added:
@@ -41,7 +40,6 @@ Changed:
 Fixed:
 - Fixed the downed-revive HUD showing 0% when the revive progress cannot be read. Unknown progress now shows "--" and a sweeping bar.
 - Fixed remote 3D damage rings skipping Witch remaining health. Rings now use the same checkpoint estimate as the Witch HP HUD, even when that HUD is off.
-- Fixed the teammate corpse marker failing to recognize ordinary death models, so no marker appeared.
 - Fixed FPB briefly hiding the survivor model at the start of camera pull-back while healing, reviving, or performing similar interactions.
 
 ## 2.3.1（2026-12-18）
