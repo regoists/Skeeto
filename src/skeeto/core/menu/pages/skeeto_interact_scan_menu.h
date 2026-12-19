@@ -29,13 +29,14 @@ static_assert(CampaignOutlineMenuCount() <= kMenuItemsPerPage, "campaign outline
 
 
 #include "shared/skeeto_client_perf_types.h"
-enum class InteractScanMenuAction : unsigned char { Toggle, AdjustRadius, AdjustHold, CycleColor };
+enum class InteractScanMenuAction : unsigned char { Toggle, AdjustRadius, AdjustHold, CycleColor, OpenFilter };
 struct InteractScanMenuItem { UiId id; const wchar_t* text; InteractScanMenuAction action; };
 static constexpr InteractScanMenuItem kInteractScanMenuItems[] = {
 	{UiId::InteractScanToggle, L"[1] 可交互物品扫描 %s", InteractScanMenuAction::Toggle},
 	{UiId::InteractScanRadius, L"[2] 扫描半径 【%d】", InteractScanMenuAction::AdjustRadius},
 	{UiId::InteractScanHold, L"[3] 描边持续 【%d 秒】", InteractScanMenuAction::AdjustHold},
 	{UiId::InteractScanColor, L"[4] 描边颜色 【%s】", InteractScanMenuAction::CycleColor},
+	{UiId::InteractScanFilterEntry, L"[5] 类别筛选 【进入设置】", InteractScanMenuAction::OpenFilter},
 };
 static constexpr int InteractScanMenuCount() { return (int)_countof(kInteractScanMenuItems); }
 static_assert(InteractScanMenuCount() <= kMenuItemsPerPage, "interact scan menu exceeds page");
@@ -44,6 +45,24 @@ static constexpr bool InteractScanAdjustable(InteractScanMenuAction action) {
 }
 static const InteractScanMenuItem* InteractScanMenuItemAt(int digit) {
 	return digit >= 1 && digit <= InteractScanMenuCount() ? &kInteractScanMenuItems[digit - 1] : nullptr;
+}
+enum class InteractScanFilterMenuAction : unsigned char { Toggle };
+struct InteractScanFilterMenuItem { UiId id; const wchar_t* text; InteractScanFilterMenuAction action; unsigned bit; };
+static constexpr InteractScanFilterMenuItem kInteractScanFilterMenuItems[] = {
+	{UiId::InteractScanFilterButton, L"[1] 按钮 %s", InteractScanFilterMenuAction::Toggle, kInteractScanCatButton},
+	{UiId::InteractScanFilterDoor, L"[2] 门 %s", InteractScanFilterMenuAction::Toggle, kInteractScanCatDoor},
+	{UiId::InteractScanFilterScript, L"[3] 脚本机关 %s", InteractScanFilterMenuAction::Toggle, kInteractScanCatScript},
+	{UiId::InteractScanFilterCabinet, L"[4] 医疗柜 %s", InteractScanFilterMenuAction::Toggle, kInteractScanCatCabinet},
+	{UiId::InteractScanFilterFinale, L"[5] 终点装置 %s", InteractScanFilterMenuAction::Toggle, kInteractScanCatFinale},
+	{UiId::InteractScanFilterMounted, L"[6] 机枪 %s", InteractScanFilterMenuAction::Toggle, kInteractScanCatMounted},
+	{UiId::InteractScanFilterCarry, L"[7] 关卡搬运物 %s", InteractScanFilterMenuAction::Toggle, kInteractScanCatCarry},
+	{UiId::InteractScanFilterUsePoint, L"[8] 道具使用点 %s", InteractScanFilterMenuAction::Toggle, kInteractScanCatUsePoint},
+};
+static constexpr int InteractScanFilterMenuCount() { return (int)_countof(kInteractScanFilterMenuItems); }
+static_assert(InteractScanFilterMenuCount() <= kMenuItemsPerPage, "interact scan filter exceeds page");
+static_assert(InteractScanFilterMenuCount() == kInteractScanCatCount, "interact scan filter covers every category");
+static const InteractScanFilterMenuItem* InteractScanFilterMenuItemAt(int digit) {
+	return digit >= 1 && digit <= InteractScanFilterMenuCount() ? &kInteractScanFilterMenuItems[digit - 1] : nullptr;
 }
 
 
@@ -250,8 +269,27 @@ bool InteractScanMenuAdjust(int direction);
 template <class Line, class Rule, class Footer, class OnOff, class Col>
 void InteractScanMenuPaint(Line line, Rule rule, Footer footerNav,
 	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust, OnOff onoff, Col col) {
-	if (g_menuPage != kMenuPageInteractScan) return;
+	if (g_menuPage != kMenuPageInteractScan && g_menuPage != kMenuPageInteractScanFilter) return;
 	wchar_t buf[192]{};
+	if (g_menuPage == kMenuPageInteractScanFilter) {
+		line(10, cTitle, UiText(UiId::InteractScanFilterTitle, L"可交互类别筛选"));
+		rule();
+		int y = 48;
+		const int lh = MenuDesignLineH();
+		y = SurfWrapDesign(y, cHint, UiText(UiId::InteractScanFilterHint,
+			L"    默认开启按钮、脚本机关、终点装置和道具使用点。关掉某一类后，扫描不再描边这类物体。脚本机关只包括本身没有专用类别、但挂了脚本交互的模型。"), MenuHintGap());
+		for (int digit = 1; digit <= InteractScanFilterMenuCount(); ++digit) {
+			const InteractScanFilterMenuItem* item = InteractScanFilterMenuItemAt(digit);
+			if (!item) break;
+			const bool on = (g_interactScanCat & item->bit) != 0;
+			swprintf_s(buf, 192, UiText(item->id, item->text), onoff(on));
+			MenuRenumberItem(buf, _countof(buf), digit);
+			line(y, col(on), buf);
+			y += lh;
+		}
+		footerNav();
+		return;
+	}
 
 line(10, cTitle, UiText(UiId::InteractScanTitle, L"可交互物品扫描"));
 rule();
@@ -279,6 +317,10 @@ for (int digit = 1; digit <= InteractScanMenuCount(); ++digit) {
 		swprintf_s(buf, 192, UiText(item->id, item->text), AcidOutlineColorName(g_interactScanColor));
 		color = AcidOutlineColorRgb(g_interactScanColor);
 		break;
+	case InteractScanMenuAction::OpenFilter:
+		wcsncpy_s(buf, _countof(buf), UiText(item->id, item->text), _TRUNCATE);
+		color = cText;
+		break;
 	default:
 		buf[0] = 0;
 		color = cMuted;
@@ -289,13 +331,16 @@ for (int digit = 1; digit <= InteractScanMenuCount(); ++digit) {
 	y += lh;
 	if (item->action == InteractScanMenuAction::Toggle)
 		y = SurfWrapDesign(y, cHint, UiText(UiId::InteractScanToggleHint,
-			L"    开启后按绑定键扫描。控制台：bind <按键> skeeto_interact_scan。描边按钮/门/动态模型/物理与可破坏道具，可误报。不含地上武器物资。音效与特效跟物资扫描开关一致。"), MenuHintGap());
+			L"    开启后按绑定键扫描。控制台：bind <按键> skeeto_interact_scan。按可交互字段筛选按钮、门、脚本机关、医疗柜、终点装置、机枪和油桶等搬运物，不再把普通动态/物理模型一律描边。不含地上枪械和常规物资。音效与特效跟物资扫描开关一致。"), MenuHintGap());
 	else if (item->action == InteractScanMenuAction::AdjustRadius)
 		y = SurfWrapDesign(y, cHint, UiText(UiId::InteractScanRadiusHint,
 			L"    扫描最远距离。默认 2000，可调 400-3200。"), MenuHintGap());
 	else if (item->action == InteractScanMenuAction::AdjustHold)
 		y = SurfWrapDesign(y, cHint, UiText(UiId::InteractScanHoldHint,
 			L"    描边保留多久。默认 6 秒，可调 1-15 秒。隔墙也可见。"), MenuHintGap());
+	else if (item->action == InteractScanMenuAction::OpenFilter)
+		y = SurfWrapDesign(y, cHint, UiText(UiId::InteractScanFilterEntryHint,
+			L"    分别开关按钮、门、脚本机关、医疗柜、终点装置、机枪、关卡搬运物和道具使用点。默认开启按钮、脚本机关、终点装置和道具使用点。"), MenuHintGap());
 }
 if (g_campaignOutlineRejected)
 	SurfWrapDesign(y, RGB(255, 56, 56), UiText(UiId::CampaignOutlineUnavailable,

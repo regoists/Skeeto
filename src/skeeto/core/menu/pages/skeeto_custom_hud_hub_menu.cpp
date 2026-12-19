@@ -13,7 +13,10 @@ bool CustomHudHubMenuKey(int digit) {
 			const auto& item = page.items[digit-1];
 			if (item.targetPage >= 0) g_menuPage = item.targetPage;
 			else {
-				if (item.part < 0)
+				if (item.part <= kHudSuiteSharedSi) {
+					if (item.part == kHudSuiteSharedSi) g_hudSuiteSiCount = !g_hudSuiteSiCount;
+					else g_hudSuiteMission = !g_hudSuiteMission;
+				} else if (item.part < 0)
 					g_hudSuite = g_hudSuite == page.suite ? HudSuite::Off : page.suite;
 				else
 					HudSuiteMask(page.suite) ^= 1 << item.part;

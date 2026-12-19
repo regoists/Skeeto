@@ -9,6 +9,8 @@ int g_orbitMask = kSuiteDefaults;
 int g_koiMask = kSuiteDefaults;
 int g_deadPrintMask = kSuiteDefaults;
 int g_signalMask = kSuiteDefaults;
+bool g_hudSuiteSiCount = true;
+bool g_hudSuiteMission = true;
 // The original seven-bit mask has no broadcast preference. Store that
 // separately so an existing mask keeps the previously always-on toast.
 static constexpr int kAnnouncement = 1 << SigAnnouncement;
@@ -29,6 +31,8 @@ void HudGateSettingsResetDefaults() {
 	g_koiMask = kSuiteDefaults;
 	g_deadPrintMask = kSuiteDefaults;
 	g_signalMask = kSuiteDefaults;
+	g_hudSuiteSiCount = true;
+	g_hudSuiteMission = true;
 	g_hudNudgeStep = 1;
 	g_optHudResolutionScale = false;
 	g_optHudSteamAvatars = false;
@@ -53,7 +57,9 @@ static void HudGateSettingsSave(FILE* f) {
 		"hud_steam_avatars=%d\n"
 		"hud_stock_steam_avatars=%d\n"
 		"hud_hide_all_custom=%d\n"
-		"hud_pause_sampling=%d\n",
+		"hud_pause_sampling=%d\n"
+		"hud_suite_si_count=%d\n"
+		"hud_suite_mission=%d\n",
 		g_hudSuite == HudSuite::Signal ? 1 : 0, g_signalMask & kSignalAll & ~kAnnouncement,
 		(g_signalMask & kAnnouncement) != 0, (g_signalMask & kSelfOnly) != 0, (g_signalMask & kReticle) != 0,
 		g_hudSuite == HudSuite::DeadPrint ? 1 : 0, g_deadPrintMask & kSignalAll, (g_deadPrintMask & kSelfOnly) != 0, (g_deadPrintMask & kReticle) != 0,
@@ -64,7 +70,9 @@ static void HudGateSettingsSave(FILE* f) {
 		g_optHudSteamAvatars ? 1 : 0,
 		g_optStockHudSteamAvatars ? 1 : 0,
 		g_optHideAllCustomHud ? 1 : 0,
-		g_optPauseSampling ? 1 : 0);
+		g_optPauseSampling ? 1 : 0,
+		g_hudSuiteSiCount ? 1 : 0,
+		g_hudSuiteMission ? 1 : 0);
 }
 
 static void HudGateSettingsLoad(const char* key, const char* value) {
@@ -123,6 +131,10 @@ static void HudGateSettingsLoad(const char* key, const char* value) {
 		g_optHideAllCustomHud = v != 0;
 	else if (!_stricmp(key, "hud_pause_sampling") && sscanf(value, "%d", &v) == 1)
 		g_optPauseSampling = v != 0;
+	else if (!_stricmp(key, "hud_suite_si_count") && sscanf(value, "%d", &v) == 1)
+		g_hudSuiteSiCount = v != 0;
+	else if (!_stricmp(key, "hud_suite_mission") && sscanf(value, "%d", &v) == 1)
+		g_hudSuiteMission = v != 0;
 }
 
 struct HudGateSettingsReg {

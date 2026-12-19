@@ -15,6 +15,7 @@ bool g_optInteractScan = false;
 int g_interactScanRadius = 2000;
 int g_interactScanHoldSec = 6;
 int g_interactScanColor = 3;
+unsigned g_interactScanCat = kInteractScanCatDefault;
 int g_campaignTankBodyColor = 5;
 int g_campaignTankPropColor = 4;
 int g_campaignWitchColor = 7;
@@ -54,6 +55,7 @@ static void ScanOutlineSettingsSave(FILE* f) {
 	fprintf(f, "interact_scan_radius=%d\n", g_interactScanRadius);
 	fprintf(f, "interact_scan_hold=%d\n", g_interactScanHoldSec);
 	fprintf(f, "interact_scan_color=%d\n", g_interactScanColor);
+	fprintf(f, "interact_scan_cat=%u\n", g_interactScanCat & kInteractScanCatAll);
 	fprintf(f, "client_alarm_car_glow=%d\n", g_optAlarmCarGlow ? 1 : 0);
 	fprintf(f, "client_alarm_car_glow_range=%d\n", g_optAlarmCarGlowRange);
 	fprintf(f, "client_alarm_car_glow_color=%d\n", g_optAlarmCarGlowColor);
@@ -95,6 +97,8 @@ static void ScanOutlineSettingsLoad(const char* key, const char* value) {
 		g_interactScanHoldSec = v < 1 ? 1 : v > 15 ? 15 : v;
 	else if (!_stricmp(key, "interact_scan_color") && sscanf(value, "%d", &v) == 1)
 		g_interactScanColor = AcidOutlineNormColor(v);
+	else if (!_stricmp(key, "interact_scan_cat") && sscanf(value, "%u", &g_interactScanCat) == 1)
+		g_interactScanCat &= kInteractScanCatAll;
 	else if (!_stricmp(key, "client_alarm_car_glow") && sscanf(value, "%d", &v) == 1)
 		g_optAlarmCarGlow = v != 0;
 	else if (!_stricmp(key, "client_alarm_car_glow_range") && sscanf(value, "%d", &v) == 1)
@@ -139,6 +143,7 @@ static void ScanOutlineSettingsLoad(const char* key, const char* value) {
 }
 
 void ScanOutlineSettingsResetDefaults() {
+	g_interactScanCat = kInteractScanCatDefault;
 	g_optAlarmCarGlow = false;
 	g_optAlarmCarGlowRange = 2000;
 	g_optAlarmCarGlowColor = 4;

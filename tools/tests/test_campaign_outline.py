@@ -39,13 +39,21 @@ def main():
     assert 'refresh(g_campaignTanks, campaign && g_optCampaignTankBodyOutline' in source
     assert 'bool g_optLaserSightOutline = false;' in settings
     assert 'bool g_optInteractScan = false;' in settings
+    assert 'unsigned g_interactScanCat = kInteractScanCatDefault;' in settings
+    assert 'g_interactScanCat = kInteractScanCatDefault;' in settings
+    header = locate('skeeto_scan_outline_settings.h').read_text(encoding='utf-8')
+    assert 'kInteractScanCatDefault = kInteractScanCatButton | kInteractScanCatScript' in header
+    assert 'kInteractScanCatFinale | kInteractScanCatUsePoint' in header
     assert 'kCampaignLaserCap = 8' in source
     assert 'kCampaignLaserRange' not in source
     assert 'kInteractScanCap' not in source
     assert 'skeeto_laser_outline' in registration
     assert 'skeeto_interact_scan' in registration
     assert 'InteractScanPump' in source
-    assert 'CDynamicProp' in source
+    assert 'm_hScriptUseTarget' in source
+    assert 'm_isCarryable' in source
+    assert 'm_usable' in source
+    assert 'CDynamicProp' not in source
     assert 'ToggleLaserOutline' not in menu.split('kCampaignOutlineMenuItems[]', 1)[1].split('};', 1)[0]
     assert 'g_optButtonOutline' not in source
     assert 'CampaignOutlineButton' not in source

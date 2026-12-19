@@ -25,6 +25,8 @@ extern int g_signalMask;
 extern int g_orbitMask;
 extern int g_koiMask;
 extern int g_deadPrintMask;
+extern bool g_hudSuiteSiCount;
+extern bool g_hudSuiteMission;
 inline int& HudSuiteMask(HudSuite suite) {
 	if (suite == HudSuite::Koi) return g_koiMask;
 	return suite == HudSuite::Orbit ? g_orbitMask : suite == HudSuite::DeadPrint ? g_deadPrintMask : g_signalMask;

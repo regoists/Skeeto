@@ -589,6 +589,7 @@ void MenuPaintEngine() {
 			FpbMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
 			break;
 		case kMenuPageInteractScan:
+		case kMenuPageInteractScanFilter:
 			InteractScanMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 			break;
 		case kMenuPageSurvivorGlow:

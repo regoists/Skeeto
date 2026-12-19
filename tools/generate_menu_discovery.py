@@ -77,6 +77,7 @@ TABLES = {
     "kCombatVisualMenuItems": "kMenuPageCombatVisual",
     "kCampaignOutlineMenuItems": "kMenuPageCampaignOutline",
     "kInteractScanMenuItems": "kMenuPageInteractScan",
+    "kInteractScanFilterMenuItems": "kMenuPageInteractScanFilter",
     "kViewRollMenuItems": "kMenuPageViewRollSetup",
     "kShotgunReloadMenuItems": "kMenuPageShotgunReload",
     "kXhairTpMenuItems": "kMenuPageXhairThirdPerson",

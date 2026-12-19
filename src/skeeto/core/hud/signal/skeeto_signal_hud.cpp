@@ -956,7 +956,8 @@ void missionTitle(int tx,int cy,int available) {
 }
 
 void mission() {
-	if (!level.sampled || ui.now-level.sampled >= 1000u) {
+	if (g_hudSuiteMission) {
+		if (!level.sampled || ui.now-level.sampled >= 1000u) {
 		level = {};
 		level.sampled = ui.now;
 		char stem[80]{};
@@ -1066,7 +1067,11 @@ void mission() {
 			}
 		}
 	}
+	}
+	if (!g_hudSuiteSiCount) return;
 	if (isPrint()) soft(Shade,ui.w-248,ui.print.rightDrop,248,208,Ink,106,true);
+	else if (!g_hudSuiteMission && !isKoi() && !isOrbit())
+		soft(Shade,0,110,520,50,Ink,219);
 	const auto counts = SiPresenceHudCounts();
 	const auto counter = [](Mark symbol, Mark text, int x, int value, int end) {
 		const auto c = value <= 0 ? Muted : symbol == Biohazard ? (value < 5 ? Paper : Gold)

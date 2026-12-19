@@ -9,11 +9,19 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 修改：
 - SIGNAL、末日铅印、ORBIT、锦鲤分别采用斜切快讯条、打孔票根、双行轨道和水墨横卷显示击杀列表。每套都有专属的爆头图标和入场动效。
 - 小地图和世界导航改进了安全屋与救援点选择，优先避开感染者专用梯子和大落差。支持识别电梯和提示上下楼，路线转弯更平滑，遇到持续阻挡时会尝试短距离绕行。
+- 可交互物品扫描改为按可交互字段筛选：按钮、可使用的门、脚本机关、未用医疗柜、可启动的终点装置、空闲机枪，以及油桶、氧气瓶等关卡搬运物。普通动态模型和不可搬运的物理道具不再整类描边。
+- 可交互物品扫描可为按钮、门、脚本机关、医疗柜、终点装置、机枪、关卡搬运物和道具使用点分别开关。默认开启按钮、脚本机关、终点装置和道具使用点。
+- HUD 套件新增「在场特感数量」和「地图和计时器」两个开关，四套共用，默认开启。
+- 锦鲤、轨道和末日铅印的世界时间与关卡计时，冒号上下两点改为竖直对齐。
 
 	Skeeto Core:
 Changed:
 - Each HUD suite now has its own kill feed, headshot icon and entrance animation. SIGNAL uses angled strips, DEAD PRINT uses punched tickets, ORBIT uses two lines with orbital markers, and KOI uses ink strokes and vermilion seals.
 - Minimap and world navigation now choose safer routes to checkpoints and rescue areas, avoiding infected-only ladders and steep drops when possible. They also show elevator directions, smooth turns and try short detours around persistent obstructions.
+- Interactable item scan now filters by usable fields: buttons, usable doors, scripted mechanisms, unused medical cabinets, ready finale devices, free mounted guns, and campaign carry items such as gas cans and oxygen tanks. Ordinary dynamic props and non-carryable physics props are no longer outlined as a class.
+- Interactable item scan can toggle buttons, doors, scripted mechanisms, medical cabinets, finale devices, mounted guns, campaign carry items and prop use points separately. Buttons, scripted mechanisms, finale devices and prop use points default on.
+- HUD suites add shared switches for the special infected count and the map and timer. Both default on.
+- KOI, ORBIT and DEAD PRINT now stack the two colon dots in world time and the round timer.
 
 ## 2.3.1（2026-12-18）
 	Skeeto核心：

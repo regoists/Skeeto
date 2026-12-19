@@ -8,10 +8,24 @@ extern bool g_optCampaignTankPropOutline;
 extern bool g_optCampaignWitchOutline;
 extern bool g_optCampaignTankBodyOutline;
 extern bool g_optLaserSightOutline;
+constexpr int kInteractScanCatCount = 8;
+constexpr unsigned kInteractScanCatAll = 0xFFu;
+constexpr unsigned kInteractScanCatButton = 1u << 0;
+constexpr unsigned kInteractScanCatDoor = 1u << 1;
+constexpr unsigned kInteractScanCatScript = 1u << 2;
+constexpr unsigned kInteractScanCatCabinet = 1u << 3;
+constexpr unsigned kInteractScanCatFinale = 1u << 4;
+constexpr unsigned kInteractScanCatMounted = 1u << 5;
+constexpr unsigned kInteractScanCatCarry = 1u << 6;
+constexpr unsigned kInteractScanCatUsePoint = 1u << 7;
+constexpr unsigned kInteractScanCatDefault = kInteractScanCatButton | kInteractScanCatScript
+	| kInteractScanCatFinale | kInteractScanCatUsePoint;
+
 extern bool g_optInteractScan;
 extern int g_interactScanRadius;
 extern int g_interactScanHoldSec;
 extern int g_interactScanColor;
+extern unsigned g_interactScanCat;
 extern int g_interactScanSel;
 extern int g_campaignTankBodyColor;
 extern int g_campaignTankPropColor;

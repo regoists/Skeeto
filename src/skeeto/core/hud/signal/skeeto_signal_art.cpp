@@ -209,8 +209,11 @@ bool Figures(Graphics& target, BYTE* data, const Atlas& a) {
 	}
 	target.SetCompositingMode(CompositingModeSourceCopy);
 	Fit(target,a.colon,34,96);
-	target.FillRectangle(&ink,12,20,20,20);
-	target.FillRectangle(&ink,2,60,20,20);
+	// SIGNAL digits rake 1:6, so the colon leans with them. Upright suites share one column.
+	const int colonTop = a.suite == HudSuite::Signal ? 12 : 7;
+	const int colonBot = a.suite == HudSuite::Signal ? 2 : 7;
+	target.FillRectangle(&ink,colonTop,20,20,20);
+	target.FillRectangle(&ink,colonBot,60,20,20);
 	target.ResetTransform();
 	target.FillRectangle(&ink,a.dash.x,a.dash.y+a.dash.h*2/5,a.dash.w,a.dash.h/5);
 	return true;

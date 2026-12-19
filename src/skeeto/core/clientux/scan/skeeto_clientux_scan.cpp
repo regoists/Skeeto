@@ -128,10 +128,19 @@ static int g_interactScanCursor = 33;
 static bool g_interactScanCovering = false;
 static int g_interactScanCoverLeft = 0;
 static unsigned g_interactScanClassEpoch = 0;
-static ClientClass* g_interactScanCc[16]{};
-static int g_interactScanCcN = 0;
+static bool g_interactScanBound = false;
+static int g_interactScriptUseOff = -1;
+static int g_interactButtonUsableOff = -1;
+static int g_interactDoorSpawnOff = -1;
+static int g_interactCarryableOff = -1;
+static int g_interactCabinetUsedOff = -1;
+static int g_interactFinaleDisabledOff = -1;
+static int g_interactFinaleStateOff = -1;
+static int g_interactMountedOwnerOff = -1;
+static int g_interactCarryOwnerOff = -1;
 struct InteractScanSlot { CampaignOutlineSlot glow; DWORD offAt = 0; };
 static OutlineSlots<InteractScanSlot> g_interactScanSlots;
+static int SupplyScanKindByClass(const char* name);
 
 int CampaignOutlineHandle(void* entity) {
 	using GetRef = const unsigned long*(__thiscall*)(void*);
@@ -266,36 +275,203 @@ static void InteractScanClear(bool restore) {
 	g_interactScanCoverLeft = 0;
 }
 
-static void InteractScanBindClasses() {
+static constexpr int kSfDoorIgnoreUse = 32768;
+static constexpr uint8_t kInteractSkip = 0;
+static constexpr uint8_t kInteractGeneric = 1;
+static constexpr uint8_t kInteractButton = 2;
+static constexpr uint8_t kInteractDoor = 3;
+static constexpr uint8_t kInteractBaseDoor = 4;
+static constexpr uint8_t kInteractPhysics = 5;
+static constexpr uint8_t kInteractCabinet = 6;
+static constexpr uint8_t kInteractFinale = 7;
+static constexpr uint8_t kInteractMounted = 8;
+static constexpr uint8_t kInteractCarry = 9;
+static constexpr uint8_t kInteractUsePoint = 10;
+
+static uint8_t InteractScanKindOf(const char* name) {
+	if (!name) return kInteractSkip;
+	if (!strcmp(name, "CTerrorPlayer") || !strcmp(name, "CBasePlayer")
+		|| !strcmp(name, "Infected") || !strcmp(name, "Witch") || !strcmp(name, "Tank")
+		|| !strcmp(name, "Hunter") || !strcmp(name, "Boomer") || !strcmp(name, "Smoker")
+		|| !strcmp(name, "Spitter") || !strcmp(name, "Jockey") || !strcmp(name, "Charger")
+		|| !strcmp(name, "CWorld") || !strcmp(name, "CPointScriptUseTarget"))
+		return kInteractSkip;
+	if (!strcmp(name, "CBaseButton") || !strcmp(name, "CScriptBaseButton")
+		|| !strcmp(name, "CButtonTimed"))
+		return kInteractButton;
+	if (!strcmp(name, "CPropDoorRotating") || !strcmp(name, "CPropDoorRotatingCheckpoint")
+		|| !strcmp(name, "CBasePropDoor"))
+		return kInteractDoor;
+	if (!strcmp(name, "CBaseDoor")) return kInteractBaseDoor;
+	if (!strcmp(name, "CPhysicsProp")) return kInteractPhysics;
+	if (!strcmp(name, "CPropHealthCabinet")) return kInteractCabinet;
+	if (!strcmp(name, "CFinaleTrigger")) return kInteractFinale;
+	if (!strcmp(name, "CPropMountedGun")) return kInteractMounted;
+	if (!strcmp(name, "CGasCan") || !strcmp(name, "COxygenTank")
+		|| !strcmp(name, "CPropaneTank") || !strcmp(name, "CFireworkCrate"))
+		return kInteractCarry;
+	if (!strcmp(name, "CPointPropUseTarget")) return kInteractUsePoint;
+	return kInteractGeneric;
+}
+
+static bool InteractScanHandleLive(unsigned handle) {
+	return handle && handle != ~0u && EntFromHandle((int)handle);
+}
+
+static bool InteractScanVisible(void* entity, int index) {
+	if (!entity) return false;
+	if (index > 0 && EntNetDormant(index)) return false;
+	if (g_offEffects >= 0) {
+		int effects = 0;
+		if (!EntRead(entity, g_offEffects, &effects) || (effects & kEfNoDraw)) return false;
+	}
+	if (g_offModelIndex >= 0) {
+		short model = 0;
+		if (!EntRead(entity, g_offModelIndex, &model) || model == 0 || model == -1) return false;
+	}
+	return true;
+}
+
+static bool InteractScanFlag(void* entity, int off, bool fallback) {
+	uint8_t value = 0;
+	if (off < 0) return fallback;
+	if (!EntRead(entity, off, &value)) return false;
+	return value != 0;
+}
+
+static bool InteractScanUnowned(void* entity, int off) {
+	unsigned owner = 0;
+	if (off < 0 || !EntRead(entity, off, &owner)) return false;
+	return owner == 0 || owner == ~0u;
+}
+
+static bool InteractScanDoorUsable(void* entity) {
+	int spawnflags = 0;
+	if (g_interactDoorSpawnOff < 0) return true;
+	if (!EntRead(entity, g_interactDoorSpawnOff, &spawnflags)) return false;
+	return (spawnflags & kSfDoorIgnoreUse) == 0;
+}
+
+static bool InteractScanFinaleReady(void* entity) {
+	int state = 0;
+	if (InteractScanFlag(entity, g_interactFinaleDisabledOff, false)) return false;
+	if (g_interactFinaleStateOff < 0) return true;
+	if (!EntRead(entity, g_interactFinaleStateOff, &state)) return false;
+	return state == 0 || state == 2;
+}
+
+static bool InteractScanEligible(void* entity, ClientClass* cc, int index) {
+	// RecvProp stand-in for +use: script targets, usable buttons, doors,
+	// carryable physics, cabinets, finale radios, mounted guns and key carries.
+	// Ordinary Dynamic/Physics/Breakable props stay out unless a script use
+	// target is networked onto them. Category switches follow the entity's own
+	// class; a script target only promotes otherwise ordinary models.
+	if (!entity || !cc || !cc->name) return false;
+	const uint8_t kind = InteractScanKindOf(cc->name);
+	if (kind == kInteractSkip || !InteractScanVisible(entity, index)) return false;
+	bool scripted = false;
+	if (g_interactScriptUseOff >= 0) {
+		unsigned script = ~0u;
+		scripted = EntRead(entity, g_interactScriptUseOff, &script) && InteractScanHandleLive(script);
+	}
+	unsigned cat = 0;
+	bool ok = false;
+	switch (kind) {
+	case kInteractButton:
+		cat = kInteractScanCatButton;
+		ok = InteractScanFlag(entity, g_interactButtonUsableOff, true) || scripted;
+		break;
+	case kInteractDoor:
+		cat = kInteractScanCatDoor;
+		ok = InteractScanDoorUsable(entity) || scripted;
+		break;
+	case kInteractBaseDoor:
+		cat = kInteractScanCatDoor;
+		ok = true;
+		break;
+	case kInteractPhysics:
+		if (InteractScanFlag(entity, g_interactCarryableOff, false)) {
+			cat = kInteractScanCatCarry;
+			ok = true;
+		} else if (scripted) {
+			cat = kInteractScanCatScript;
+			ok = true;
+		}
+		break;
+	case kInteractCabinet:
+		cat = kInteractScanCatCabinet;
+		ok = !InteractScanFlag(entity, g_interactCabinetUsedOff, false) || scripted;
+		break;
+	case kInteractFinale:
+		cat = kInteractScanCatFinale;
+		ok = InteractScanFinaleReady(entity) || scripted;
+		break;
+	case kInteractMounted:
+		cat = kInteractScanCatMounted;
+		ok = InteractScanUnowned(entity, g_interactMountedOwnerOff) || scripted;
+		break;
+	case kInteractCarry:
+		cat = kInteractScanCatCarry;
+		ok = InteractScanUnowned(entity, g_interactCarryOwnerOff) || scripted;
+		break;
+	case kInteractUsePoint:
+		cat = kInteractScanCatUsePoint;
+		ok = true;
+		break;
+	default:
+		if (scripted) {
+			cat = kInteractScanCatScript;
+			ok = true;
+		} else if (SupplyScanKindByClass(cc->name) >= 0) {
+			return false;
+		}
+		break;
+	}
+	return ok && cat && (g_interactScanCat & cat) != 0;
+}
+
+static void InteractScanBind() {
 	const unsigned epoch = g_campaignMapEpoch.load(std::memory_order_relaxed);
-	if (g_interactScanClassEpoch == epoch) return;
-	g_interactScanClassEpoch = epoch;
-	g_interactScanCcN = 0;
+	if (g_interactScanBound && g_interactScanClassEpoch == epoch) return;
+	g_interactScanBound = false;
+	g_interactScriptUseOff = g_interactButtonUsableOff = g_interactDoorSpawnOff = -1;
+	g_interactCarryableOff = g_interactCabinetUsedOff = -1;
+	g_interactFinaleDisabledOff = g_interactFinaleStateOff = -1;
+	g_interactMountedOwnerOff = g_interactCarryOwnerOff = -1;
 	void* client = GetIface("client.dll", "VClient016");
 	if (!client) return;
 	using GetClasses = ClientClass*(__thiscall*)(void*);
 	auto fn = (GetClasses)VGet(client, 7);
 	if (!fn || !IsExec((void*)fn)) return;
-	static const char* kNames[] = {
-		"CBaseButton", "CScriptBaseButton", "CButtonTimed",
-		"CBaseDoor", "CPropDoorRotating", "CPropDoorRotatingCheckpoint",
-		"CDynamicProp", "CPhysicsProp", "CBreakableProp",
-	};
-	for (auto* cc = fn(client); cc && g_interactScanCcN < (int)_countof(g_interactScanCc); cc = cc->next) {
-		if (!cc->name) continue;
-		for (const char* name : kNames) {
-			if (!strcmp(cc->name, name)) {
-				g_interactScanCc[g_interactScanCcN++] = cc;
-				break;
-			}
+	g_interactScanClassEpoch = epoch;
+	for (auto* cc = fn(client); cc; cc = cc->next) {
+		if (!cc->name || !cc->table) continue;
+		if (!strcmp(cc->name, "CBaseEntity") && g_interactScriptUseOff < 0)
+			g_interactScriptUseOff = FindOffset(cc->table, "m_hScriptUseTarget");
+		if ((!strcmp(cc->name, "CBaseButton") || !strcmp(cc->name, "CButtonTimed")
+			|| !strcmp(cc->name, "CScriptBaseButton")) && g_interactButtonUsableOff < 0)
+			g_interactButtonUsableOff = FindOffset(cc->table, "m_usable");
+		if ((!strcmp(cc->name, "CPropDoorRotating") || !strcmp(cc->name, "CBasePropDoor")
+			|| !strcmp(cc->name, "CPropDoorRotatingCheckpoint")) && g_interactDoorSpawnOff < 0)
+			g_interactDoorSpawnOff = FindOffset(cc->table, "m_spawnflags");
+		if (!strcmp(cc->name, "CPhysicsProp") && g_interactCarryableOff < 0)
+			g_interactCarryableOff = FindOffset(cc->table, "m_isCarryable");
+		if (!strcmp(cc->name, "CPropHealthCabinet") && g_interactCabinetUsedOff < 0)
+			g_interactCabinetUsedOff = FindOffset(cc->table, "m_isUsed");
+		if (!strcmp(cc->name, "CFinaleTrigger")) {
+			if (g_interactFinaleDisabledOff < 0)
+				g_interactFinaleDisabledOff = FindOffset(cc->table, "m_bDisabled");
+			if (g_interactFinaleStateOff < 0)
+				g_interactFinaleStateOff = FindOffset(cc->table, "m_triggerState");
 		}
+		if (!strcmp(cc->name, "CPropMountedGun") && g_interactMountedOwnerOff < 0)
+			g_interactMountedOwnerOff = FindOffset(cc->table, "m_owner");
+		if ((!strcmp(cc->name, "CGasCan") || !strcmp(cc->name, "COxygenTank")
+			|| !strcmp(cc->name, "CPropaneTank") || !strcmp(cc->name, "CFireworkCrate"))
+			&& g_interactCarryOwnerOff < 0)
+			g_interactCarryOwnerOff = FindOffset(cc->table, "m_hOwner");
 	}
-}
-
-static bool InteractScanIsClass(ClientClass* cc) {
-	for (int i = 0; i < g_interactScanCcN; ++i)
-		if (g_interactScanCc[i] == cc) return true;
-	return false;
+	g_interactScanBound = true;
 }
 
 static void SupplyScanDrawGrid(void* local, DWORD now, DWORD pulseAt, int radius);
@@ -379,12 +555,12 @@ void InteractScanPump() {
 		&& (LONG)(now - (g_interactScanPulseAt + holdMs)) < 0
 		&& !(g_interactScanCovering && g_interactScanCoverLeft <= 0);
 	if (discovering && HandleLookupUsable()) {
-		InteractScanBindClasses();
+		InteractScanBind();
 		float eye[3]{};
 		const bool haveEye = (g_campaignOriginOffset >= 0
 			&& EntReadBlock(local, g_campaignOriginOffset, eye, sizeof(eye)))
 			|| LocalEyePos(eye);
-		if (haveEye && g_interactScanCcN > 0) {
+		if (haveEye && g_interactScanBound) {
 			const int highest = EntHighestIndex();
 			const int hi = highest < 2047 ? highest : 2047;
 			if (!g_interactScanCovering) {
@@ -396,9 +572,9 @@ void InteractScanPump() {
 				const int index = g_interactScanCursor++;
 				--g_interactScanCoverLeft;
 				ClientClass* cc = EntClientClass(index);
-				if (!InteractScanIsClass(cc)) continue;
+				if (!cc || InteractScanKindOf(cc->name) == kInteractSkip) continue;
 				void* entity = EntGet(index);
-				if (!entity) continue;
+				if (!InteractScanEligible(entity, cc, index)) continue;
 				float origin[3]{};
 				if (g_campaignOriginOffset < 0
 					|| !EntReadBlock(entity, g_campaignOriginOffset, origin, sizeof(origin)))

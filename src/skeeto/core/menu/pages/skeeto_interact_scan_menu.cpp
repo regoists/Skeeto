@@ -29,6 +29,21 @@ bool InteractScanMenuAdjust(int direction) {
 }
 
 bool InteractScanMenuKey(int digit) {
+	if (g_menuPage == kMenuPageInteractScanFilter) {
+		if (digit == 0) {
+			g_menuPage = kMenuPageInteractScan;
+			g_menuSub = 0;
+			EngClientCmd("play buttons/button11");
+			return true;
+		}
+		const InteractScanFilterMenuItem* item = InteractScanFilterMenuItemAt(digit);
+		if (!item) return true;
+		g_interactScanCat ^= item->bit;
+		g_interactScanCat &= kInteractScanCatAll;
+		SaveSettings();
+		EngClientCmd("play buttons/button14");
+		return true;
+	}
 	if (g_menuPage != kMenuPageInteractScan) return false;
 
 	if (digit == 0) {
@@ -52,6 +67,11 @@ bool InteractScanMenuKey(int digit) {
 	case InteractScanMenuAction::CycleColor:
 		g_interactScanColor = (AcidOutlineNormColor(g_interactScanColor) + 1) % kAcidOutlineColorCount;
 		break;
+	case InteractScanMenuAction::OpenFilter:
+		g_menuPage = kMenuPageInteractScanFilter;
+		g_menuSub = 0;
+		EngClientCmd("play buttons/button14");
+		return true;
 	default:
 		return true;
 	}

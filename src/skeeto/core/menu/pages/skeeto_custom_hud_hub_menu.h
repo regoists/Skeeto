@@ -117,12 +117,20 @@ struct HudSuiteMenuItem {
 	int targetPage;
 	int part;
 };
+static constexpr int kHudSuiteSharedSi = -2;
+static constexpr int kHudSuiteSharedMission = -3;
 static constexpr HudSuiteMenuItem kHudSuites[] = {
 	{UiId::SignalName, L"SIGNAL HUD套件", kMenuPageSignal, -1},
 	{UiId::DeadPrintName, L"DEAD PRINT HUD套件", kMenuPageDeadPrint, -1},
 	{UiId::OrbitName, L"ORBIT HUD套件", kMenuPageOrbit, -1},
 	{UiId::KoiName, L"KOI HUD套件", kMenuPageKoi, -1},
+	{UiId::HudSuiteSiCount, L"在场特感数量", -1, kHudSuiteSharedSi},
+	{UiId::HudSuiteMission, L"地图和计时器", -1, kHudSuiteSharedMission},
 };
+static_assert(_countof(kHudSuites) <= kMenuItemsPerPage, "HUD suite list exceeds page");
+inline bool HudSuiteSharedOn(int part) {
+	return part == kHudSuiteSharedSi ? g_hudSuiteSiCount : g_hudSuiteMission;
+}
 static constexpr HudSuiteMenuItem kOrbitMenu[] = {
 	{UiId::OrbitMaster, L"启用 ORBIT", -1, -1},
 	{UiId::OrbitParts, L"ORBIT 组件", kMenuPageOrbitParts, -1},
@@ -198,7 +206,8 @@ void HudSuiteMenuPaint(Line line, Rule rule, Footer footerNav, COLORREF title, C
 			swprintf_s(buf,UiText(UiId::MenuEnterSettingsFmt,L"[%d] %s 【进入设置】"),i+1,name);
 			line(y,text,buf);
 		} else {
-			const bool active = item.part < 0 ? page.suite == g_hudSuite
+			const bool active = item.part <= kHudSuiteSharedSi ? HudSuiteSharedOn(item.part)
+				: item.part < 0 ? page.suite == g_hudSuite
 				: (HudSuiteMask(page.suite) & (1 << item.part)) != 0;
 			swprintf_s(buf,L"[%d] %s %s",i+1,name,onoff(active));
 			line(y,col(active),buf);
