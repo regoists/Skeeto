@@ -41,6 +41,8 @@ src/skeeto/build.local.bat
 /.codex/handoffs/
 /.agents/skills/**/__pycache__/
 /.agents/skills/**/*.pyc
+/.claude/skills/**/__pycache__/
+/.claude/skills/**/*.pyc
 
 # --- Local agent workspace state (do not commit) ---
 /.workbuddy/

@@ -1,0 +1,11 @@
+interface:
+  display_name: "REA general reverse engineering"
+  short_description: "Investigate shipped artifacts with available REA tools"
+  default_prompt: "Use $reverse-engineer-anything to investigate the supplied artifact and explain what the evidence establishes."
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "rea"
+      description: "Optional local REA capabilities for artifact analysis"
+policy:
+  allow_implicit_invocation: true

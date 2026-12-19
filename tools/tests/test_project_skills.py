@@ -49,6 +49,12 @@ class SkillFiles(unittest.TestCase):
         self.assertEqual((SKILLS / "skeeto-hit-feedback" / VALIDATOR).read_text(encoding="utf-8"),
                          (PLAYER / VALIDATOR).read_text(encoding="utf-8"))
 
+    def test_claude_skills_match_project_skills(self):
+        run = subprocess.run([sys.executable, "-B", "-X", "utf8",
+                              ROOT / "tools/sync_claude_skills.py", "--check"],
+                             capture_output=True, encoding="utf-8", timeout=20)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+
     def test_handoff_snapshots(self):
         subprocess.run([sys.executable, "-B", "-X", "utf8",
                         SKILLS / "skeeto-handoff/scripts/test_handoff_state.py"], check=True)

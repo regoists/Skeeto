@@ -1,0 +1,6 @@
+interface:
+  display_name: "Skeeto hit and kill feedback"
+  short_description: "Create and check Skeeto feedback assets and style JSON"
+  default_prompt: "Use $skeeto-hit-feedback to diagnose this pack, checking event selection, dependencies and independent voice playback."
+policy:
+  allow_implicit_invocation: true

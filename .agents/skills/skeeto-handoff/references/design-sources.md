@@ -6,7 +6,7 @@ Surveyed 2026-10-01 from fixed sources:
 
 - [lifang336/codex-session-handoff: SKILL.md](https://github.com/lifang336/codex-session-handoff/blob/67fbdbb35f4d0ffc37d1f71e3ee455d326861d65/SKILL.md): borrow generate/continue flows, on-disk state, and change checks on resume. Skeeto uses its own project entry points, does not create a second SESSION/TODO/DECISIONS rule set, and does not treat time-age as truth.
 - [jumpifequal/handoff-skill: SKILL.md](https://github.com/jumpifequal/handoff-skill/blob/0e6cb31a66ede5c4791e8fa077e23bee002bb698/SKILL.md): borrow short summaries, decision rationale, failure reasons, and authorization bounds for input material. Skeeto uses existing code references, keeps undropped drafts only when needed, does not stuff whole source/raw chat into a handoff, and does not install automatic lifecycle hooks.
-- [Codex local Skill discovery rules](https://learn.chatgpt.com/docs/build-skills): project-level `.agents/skills/` can travel with the repository. Keep one project source of truth; avoid a long-drift personal-directory duplicate of the same Skill name.
+- [Codex local Skill discovery rules](https://learn.chatgpt.com/docs/build-skills): project-level `.agents/skills/` can travel with the repository. Keep `.agents/skills/` as the project source of truth. The tracked `.claude/skills/` tree is a generated Claude Code mirror and must stay byte-identical. Avoid a long-drift personal-directory duplicate of the same Skill name.
 
 ## Why this layering
 

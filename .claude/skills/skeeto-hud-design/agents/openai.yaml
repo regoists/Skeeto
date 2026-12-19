@@ -1,0 +1,6 @@
+interface:
+  display_name: "Skeeto HUD and UI design"
+  short_description: "Design or review Skeeto HUD layouts, menus and input"
+  default_prompt: "Use $skeeto-hud-design to improve this interface for its actual display, interaction and performance needs."
+policy:
+  allow_implicit_invocation: true

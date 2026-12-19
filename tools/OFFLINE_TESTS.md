@@ -8,9 +8,11 @@ Run a focused test directly from the repository root, for example:
 
 For project Skill maintenance, run `python -X utf8 tools/verify_refactor.py --check project-skills`
 before building. It checks local links and entry points, the standalone player
-validator against the authoring copy, style selection edge cases and handoff
-snapshots in temporary Git repositories. The build syncs the validator and
-could mask an outdated tracked copy. This check needs Python and Git only.
+validator against the authoring copy, the Claude Code mirror in `.claude/skills/`
+against `.agents/skills/`, style selection edge cases and handoff snapshots in
+temporary Git repositories. After editing a project skill, refresh the mirror
+with `python -X utf8 tools/sync_claude_skills.py`. The build syncs the validator
+and could mask an outdated tracked copy. This check needs Python and Git only.
 It does not require a game installation or a real asset checkout.
 
 The Python fixtures use `test_support/harness.py` for production-block

@@ -9,6 +9,7 @@ Neither this page nor an old record grants permission to take new actions.
    path, use that record first. Otherwise use $skeeto-handoff to find a record
    that matches the task and workspace, not just the newest one. The Skill is
    at .agents/skills/skeeto-handoff/SKILL.md; open it directly if not discovered.
+   Claude Code loads the same files from .claude/skills/.
 
 2. Confirm the workspace. From the actual repository root, check
    git rev-parse --show-toplevel, git status --short --branch, and

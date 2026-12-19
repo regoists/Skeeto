@@ -63,7 +63,7 @@ Keep offline tests, build, deployed-file identity, and live results distinct. Do
 
 ## Project skills
 
-Read only the matching task skill. Use the repository copy in `.agents/skills/`; do not duplicate it in a personal directory. If discovery misses it, open the file directly. If the file is absent, say so and use the matching guide.
+Read only the matching task skill. Use the repository copy in `.agents/skills/`; do not duplicate it in a personal directory. `.claude/skills/` is the tracked Claude Code mirror of that tree and must stay byte-identical. Refresh it with `python -X utf8 tools/sync_claude_skills.py` after editing a project skill. If discovery misses it, open the file directly. If the file is absent, say so and use the matching guide.
 
 | Task | Skill |
 | --- | --- |
