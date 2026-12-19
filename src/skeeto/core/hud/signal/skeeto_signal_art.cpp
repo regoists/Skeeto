@@ -267,23 +267,87 @@ void Symbols(Graphics& g, const Atlas& a) {
 		path({{45,55},{38,69},{51,68}}, true);
 		path({{66,11},{55,29},{70,23},{52,40},{57,28}}, true);
 	}
-	// Headshot: a compact skull enclosed by four broken sight arcs.
+	// A head in profile with a punched temple stays legible even when the
+	// entire mark is only 16 pixels wide. Each suite has its own silhouette.
 	at(Feed);
-	Pen sight(Color::White,6);
-	for (int angle=0; angle<360; angle+=90)
-		g.DrawArc(&sight,10,10,76,76,angle+13,64);
-	for (int i=0; i<4; ++i) {
-		g.FillRectangle(&ink,44,1,8,18);
-		g.TranslateTransform(96,0);
-		g.RotateTransform(90);
+	auto profile = [&](bool reverse) {
+		GraphicsPath face;
+		face.AddBezier(29,63,5,32,26,9,48,10);
+		face.AddBezier(48,10,68,10,78,22,77,39);
+		face.AddLine(77,39,88,55);
+		face.AddLine(88,55,77,57);
+		face.AddLine(77,57,73,75);
+		face.AddLine(73,75,56,75);
+		face.AddLine(56,75,56,87);
+		face.AddLine(56,87,23,87);
+		face.CloseFigure();
+		g.FillPath(reverse ? &hole : &ink,&face);
+		g.FillEllipse(reverse ? &ink : &hole,46,22,23,23);
+	};
+	if (a.suite==HudSuite::DeadPrint) {
+		// A woodcut skull, the bullet hole opening into a fractured crown.
+		path({{14,52},{11,29},{23,15},{42,10},{39,25},{55,12},{73,18},{82,33},
+			{79,58},{68,65},{66,83},{54,88},{33,86},{25,65},{14,61}});
+		path({{18,41},{42,47},{37,60},{22,57}},true);
+		path({{74,41},{51,47},{55,60},{70,56}},true);
+		path({{46,56},{39,69},{53,69}},true);
+		g.FillEllipse(&hole,37,21,19,18);
+		for(int x:{36,47,58})g.FillRectangle(&hole,x,76,5,14);
+		path({{6,5},{21,11},{13,18}});
+		path({{71,11},{92,2},{81,16}});
+		g.FillEllipse(&ink,55,2,8,7);
+	} else if (a.suite==HudSuite::Koi) {
+		// Reverse-cut vermilion chop with a chipped corner.
+		path({{4,12},{15,5},{83,2},{93,10},{91,59},{85,64},{92,66},{90,88},
+			{69,92},{11,94},{3,83}});
+		g.TranslateTransform(6,5);
+		g.ScaleTransform(.87f,.87f);
+		profile(true);
+	} else if (a.suite==HudSuite::Orbit) {
+		profile(false);
+		g.FillEllipse(&ink,53,29,9,9);
+		g.DrawArc(&line,28,4,59,59,192,148);
+		g.FillRectangle(&hole,25,72,35,7);
+	} else {
+		profile(false);
+		// Supersonic cut across the temple.
+		path({{14,29},{59,29},{57,37},{12,43}},true);
+		path({{0,33},{40,30},{35,37},{2,39}});
+		path({{75,18},{93,4},{85,21}});
+		path({{81,28},{95,25},{88,34}});
 	}
-	g.FillEllipse(&ink,25,24,46,41);
-	path({{31,49},{65,49},{60,69},{36,69}});
-	path({{31,40},{45,45},{43,53},{33,51}},true);
-	path({{65,40},{51,45},{53,53},{63,51}},true);
-	path({{48,51},{43,59},{53,59}},true);
-	g.FillRectangle(&hole,42,63,4,7);
-	g.FillRectangle(&hole,50,63,4,7);
+
+	// Native-size terminal artwork. Only the flat interior of a rail is
+	// extended by the renderer, so the cut edges stay sharp.
+	at(FeedWing,192);
+	if (a.suite==HudSuite::DeadPrint) {
+		path({{4,6},{10,2},{24,4},{35,2},{49,5},{64,3},{188,3},{188,93},
+			{63,93},{45,90},{30,95},{8,92},{4,85}});
+		g.SetClip(Rect(0,0,192,96));
+		g.FillEllipse(&hole,-11,34,28,28);
+		g.ResetClip();
+		for(int y=9;y<90;y+=16)g.FillRectangle(&hole,52,y,4,9);
+		for (int x:{23,33,43})g.FillRectangle(&hole,x,15,x==33 ? 6 : 3,66);
+	} else if (a.suite==HudSuite::Orbit) {
+		Pen ring(Color::White,5),fine(Color::White,2);
+		g.DrawArc(&ring,98,5,86,86,-83,206);
+		g.DrawArc(&fine,98,5,86,86,145,108);
+		g.DrawArc(&fine,94,1,94,94,-42,89);
+		g.DrawLine(&fine,5,48,91,48);
+		g.FillEllipse(&ink,94,41,14,14);
+	} else if (a.suite==HudSuite::Koi) {
+		Pen silk(Color::White,4),hair(Color::White,2);
+		g.DrawBezier(&silk,3,65,63,76,94,13,145,33);
+		g.DrawBezier(&hair,17,75,84,69,109,13,178,52);
+		g.DrawBezier(&hair,1,56,42,68,94,19,112,20);
+		path({{66,42},{52,42},{38,23},{57,28}});
+		path({{93,58},{104,75},{124,79},{110,63}});
+		g.FillEllipse(&ink,151,23,9,9);
+	} else {
+		path({{1,90},{29,6},{37,6},{9,90}});
+		path({{18,90},{46,6},{61,6},{33,90}});
+		path({{44,90},{72,6},{190,6},{162,90}});
+	}
 	// Keep the three threat silhouettes distinct from the kill/death stamps.
 	at(Biohazard,100);
 	g.TranslateTransform(50,53);
@@ -433,7 +497,10 @@ void OrbitArt(BYTE* data, const Atlas& a, float scale) {
 				auto edge=[&](float d) { return coverage(d*scale); };
 				auto line=[&](float d,float w) { return edge(w*.5f-fabsf(d)); };
 				float v=0;
-				if (key==OrbitMeter) {
+				if (key==FeedNode) {
+					const float radius=sqrtf(x*x+y*y);
+					v=(std::max)(edge(3.7f-radius),line(radius-6.8f,1.3f));
+				} else if (key==OrbitMeter) {
 					const int step=int((x+18)/4);
 					v=line(x+16-4*step,2.65f)*line(y,4+step*1.15f);
 				} else if (key==OrbitFrame) {
@@ -1010,6 +1077,15 @@ const Atlas* Acquire(float requested, HudSuite suite, bool reticle) {
 	if (!Pack(a,scale)) return nullptr;
 	std::unique_ptr<BYTE[]> pixels(new (std::nothrow) BYTE[a.width*a.height*4]);
 	if (!pixels || !Bake(pixels.get(),a)) return nullptr;
+	// Source multiplies the mask RGB by the live tint. Keep cutout edges
+	// white even when GDI+ rounded a low-alpha channel down.
+	for (Mark key : {Feed,FeedWing}) {
+		const auto r=a.marks[key];
+		for (int y=0;y<r.h;++y) {
+			auto p=pixels.get()+4*((r.y+y)*a.width+r.x);
+			for (int x=0;x<r.w;++x,p+=4) p[0]=p[1]=p[2]=255;
+		}
+	}
 	Finishes(pixels.get(),a,scale);
 	AmmoArt(pixels.get(),a);
 	ColorMark(pixels.get(),a,ArcTip,[suite](float x,float y){ return GaugePointer(suite,x,y); });

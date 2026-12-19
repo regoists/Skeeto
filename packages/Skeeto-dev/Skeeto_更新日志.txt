@@ -7,10 +7,12 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 ## 未发布 / Unreleased
 	Skeeto核心：
 修改：
+- SIGNAL、末日铅印、ORBIT、锦鲤分别采用斜切快讯条、打孔票根、双行轨道和水墨横卷显示击杀列表。每套都有专属的爆头图标和入场动效。
 - 小地图和世界导航改进了安全屋与救援点选择，优先避开感染者专用梯子和大落差。支持识别电梯和提示上下楼，路线转弯更平滑，遇到持续阻挡时会尝试短距离绕行。
 
 	Skeeto Core:
 Changed:
+- Each HUD suite now has its own kill feed, headshot icon and entrance animation. SIGNAL uses angled strips, DEAD PRINT uses punched tickets, ORBIT uses two lines with orbital markers, and KOI uses ink strokes and vermilion seals.
 - Minimap and world navigation now choose safer routes to checkpoints and rescue areas, avoiding infected-only ladders and steep drops when possible. They also show elevator directions, smooth turns and try short detours around persistent obstructions.
 
 ## 2.3.1（2026-12-18）

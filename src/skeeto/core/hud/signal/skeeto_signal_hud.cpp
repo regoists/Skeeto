@@ -44,7 +44,7 @@ struct Layout {
 	struct {
 		int leftDrop, rightDrop, castCenter, directorY, feedY;
 	} print;
-	struct { int drop, feed; } orbit;
+	struct { int drop, feed; bool compact; } orbit;
 	struct { int left, right, roster, margin; } koi;
 	const Atlas* atlas;
 	DWORD now;
@@ -316,9 +316,14 @@ void orbitVitals(const TeamHudSlot& me) {
 	if (me.revive>=0 && me.revive<=1) box(cx-90,113,int(180*me.revive),4,Paper);
 }
 
+// VGUI can round both fonts up to its minimum height on small displays.
+int orbitLineGap() {
+	return (std::max)(24,int(ceilf((ui.caption.linePx+ui.name.linePx)*.5f/ui.scale)));
+}
+int orbitFeedPitch() { return 2*orbitLineGap()+8; }
 void orbitSquad(const TeamHudSlot* const* rows,int n) {
 	auto& page=ui.orbit;
-	page={0,43};
+	page={0,43,false};
 	int mx,my,size;
 	if (skeeto_nav::MinimapBounds(mx,my,size)) {
 		const int bottom=int((my+size)/ui.scale);
@@ -327,7 +332,12 @@ void orbitSquad(const TeamHudSlot* const* rows,int n) {
 			page.feed=bottom+32;
 	}
 	if (ui.self) orbitVitals(*ui.self);
-	const int pitch=n ? (std::min)(92,(ui.h-page.feed-180)/n) : 0;
+	// When a corner map and a large squad share this column, protect the
+	// 62-unit portrait frames by folding each orbit node onto a single line.
+	const int stack=4*orbitFeedPitch()+4;
+	page.compact=ui.h-page.feed-stack<62*n;
+	const int reserve=SignalEnabled(SigFeed) && !page.compact ? stack : 180;
+	const int pitch=n ? (std::min)(92,(ui.h-page.feed-reserve)/n) : 0;
 	const int faceSize=(std::min)(58,pitch-9);
 	const int left=ui.w-326, top=ui.h-36-n*pitch;
 	if (n) soft(Shade,ui.w-438,top-47,438,ui.h-top+47,Ink,145,true,true);
@@ -1264,6 +1274,101 @@ void instruments() {
 	}
 }
 
+// Feed entries borrow the kill recorder's strings for this Paint only.
+// Each suite keeps its own visual order and motion, with no second event queue.
+int feedWidth(const SurfOwnedHudFont& font,const wchar_t* text,int limit) {
+	return (std::min)(limit,int(SurfTextWFont(font.handle,text)/ui.scale)+4);
+}
+
+void feedWeapon(const KillFeedEntry& row,int cx,int cy,int width) {
+	if (row.weapon) icon(cx-width/2,cy-14,width,28,row.weapon,row.melee);
+	else stamp(Chevron,cx-14,cy-14,Paper);
+}
+
+void signalFeed(const KillFeedEntry& row,int y,COLORREF victim,float motion) {
+	// Keep the target on the finish line. The weapon rides a raked tab.
+	const int right=ui.w-32+int(22*motion);
+	const int end=right-(row.headshot ? 42 : 0);
+	const int vw=feedWidth(ui.name,row.victim,162);
+	const int tab=end-vw-89;
+	const int aw=feedWidth(ui.name,row.attacker,192);
+	const int left=tab-aw-10;
+	const auto accent=row.local ? Gold : Mint;
+	soft(Shade,left-108,y-19,right-left+116,48,Ink,202,true);
+	stamp(FeedWing,tab,y-20,accent,row.local ? 148 : 83);
+	box(tab+68,y+16,end-tab-68,2,victim,202);
+	label(ui.name,left,y,aw,row.attacker,row.local ? Paper : Mint,true);
+	feedWeapon(row,tab+48,y,52);
+	label(ui.name,end-vw,y,vw,row.victim,victim,true);
+	if (row.headshot) stamp(Feed,right-32,y-15,Gold);
+}
+
+void printFeed(const KillFeedEntry& row,int y,COLORREF victim,float motion) {
+	// A punched paper stub for the attacker, ink and a skull overprint on the tear.
+	const int right=ui.w-57;
+	const int end=right-(row.headshot ? 44 : 10);
+	const int vw=feedWidth(ui.name,row.victim,165);
+	const int split=end-vw-89;
+	const int aw=(std::max)(48,feedWidth(ui.name,row.attacker,183));
+	const int left=split-aw-38;
+	y-=int(8*motion);
+	brush(split-17,y-22,right-split+27,44,Ink,234);
+	const auto stock=row.local ? Gold : Paper;
+	stamp(FeedWing,left,y-20,stock);
+	box(left+77,y-19,split-left-77,38,stock);
+	label(ui.name,left+29,y,aw,row.attacker,Ink);
+	feedWeapon(row,split+44,y,68);
+	label(ui.name,end-vw,y,vw,row.victim,victim);
+	if (row.headshot) {
+		brush(end+2,y-16,40,33,Coral);
+		stamp(Feed,end+6,y-15,Paper);
+	}
+}
+
+void orbitFeed(const KillFeedEntry& row,int y,COLORREF victim,float motion) {
+	// Stack the callsign above the target. Orbit nodes share a fixed vertical axis.
+	const int edge=ui.w-30, end=edge-81;
+	const auto beam=row.local ? Mint : Ion;
+	const bool compact=ui.orbit.compact;
+	const int aw=feedWidth(ui.caption,row.attacker,compact ? 144 : 205);
+	const int vw=feedWidth(ui.name,row.victim,compact ? 136 : 205);
+	const int span=(std::max)(aw,vw);
+	const int weapon=end-(compact ? vw : span)-48-int(20*motion);
+	const int left=weapon-(compact ? aw+112 : 112);
+	soft(Glow,left,y-41,edge-left+27,82,Ink,241);
+	soft(Glow,weapon-79,y-34,158,68,Ink,164);
+	soft(Glow,edge-84,y-33,112,66,beam,65);
+	stamp(FeedWing,edge-80,y-20,beam);
+	if (row.headshot) stamp(Feed,edge-37,y-15,Gold);
+	else stamp(FeedNode,edge-29,y-8,victim);
+	const int gap=compact ? 0 : orbitLineGap();
+	const int upper=y-gap/2-1;
+	const int attackerEnd=compact ? weapon-46 : end;
+	label(ui.caption,attackerEnd-aw,upper,aw,row.attacker,row.local ? Mint : Muted,true);
+	label(ui.name,end-vw,upper+gap,vw,row.victim,victim,true);
+	feedWeapon(row,weapon,y,68);
+}
+
+void koiFeed(const KillFeedEntry& row,int y,COLORREF victim,float motion) {
+	// Read along a flowing wash. The red seal lands last, clear of the gear scroll.
+	const int right=ui.w-(ui.self ? 206 : 39);
+	const int end=right-48;
+	const int vw=feedWidth(ui.name,row.victim,(std::min)(161,right-ui.w/2-394));
+	const int center=end-vw-30;
+	const int aw=feedWidth(ui.name,row.attacker,(std::min)(183,center-ui.w/2-188));
+	const int start=center-27-aw;
+	const int weapon=start-46;
+	y+=int(9*motion);
+	soft(KoiWash,weapon-85,y-34,right-weapon+109,68,Ink,234,true);
+	stamp(FeedWing,weapon-55-int(14*motion),y-7,Gold,200);
+	feedWeapon(row,weapon,y-7,66);
+	label(ui.name,start,y,aw,row.attacker,row.local ? Gold : Paper,true);
+	stamp(KoiPetal,center-18,y-10,row.local ? Coral : Gold);
+	label(ui.name,end-vw,y,vw,row.victim,victim);
+	if (row.headshot) stamp(Feed,right-35,y-15-int(8*motion),Coral);
+	else stamp(KoiStar,right-28,y-15,Gold,171);
+}
+
 void dispatches() {
 	const bool feed = SignalEnabled(SigFeed);
 	const bool announce = SignalEnabled(SigAnnouncement);
@@ -1286,31 +1391,17 @@ void dispatches() {
 				// Leave the minimap unobstructed if it occupies the feed corner.
 				int mx, my, size;
 				if (skeeto_nav::MinimapBounds(mx,my,size) && mx+size > ui.px(ui.w-530)
-					&& my < ui.px(top+152) && my+size < ui.px(ui.h-485))
+					&& my < ui.px(top+158) && my+size < ui.px(ui.h-485))
 					top = (std::max)(top,43+int((my+size)/ui.scale));
 			}
-			const int slide = row.age < 150u ? int(150u-row.age)/6 :
-				row.age > 4800u ? int(row.age-4800u)/9 : 0;
-			const int inset=isKoi() && ui.self ? 206 : isPrint() ? 57 : 32;
-			const int cy=top+41*i, right=ui.w-inset+slide;
-			const int victim = (std::min)(164,int(SurfTextWFont(ui.name.handle,row.victim)/ui.scale)+3);
-			const int target = right-(row.headshot ? (g_hudSuite==HudSuite::Signal ? 39 : 48) : 0);
-			const int slash = target-victim-(isOrbit() ? 7 : 21);
-			// Reserve the reticle when a corner minimap pushes the feed down.
-			const int start=isKoi() ? (std::max)(slash-285,ui.w/2+100) : slash-285;
-			if (isKoi()) soft(KoiWash,start-30,cy-25,right-start+36,50,Ink,164,true);
-			else if (isOrbit()) {
-				soft(Glow,slash-350,cy-26,ui.w-(slash-350),52,Ink,194);
-				box(right+4,cy-10,3,20,row.local ? Mint : Muted);
-			} else if (isPrint()) brush(slash-287,cy-18,right-slash+283,36,Ink,105);
-			else soft(Shade,slash-351,cy-21,ui.w-(slash-351),44,Ink,172,true);
-			if (row.headshot) stamp(Feed,right-30,cy-15,Gold);
-			label(ui.name,target-victim,cy,victim,row.victim,row.infected ? c : Mint,true);
-			if (!isOrbit()) stamp(Tick,slash,cy-11,row.local ? Gold : Mint);
-			if (row.weapon) icon(slash-78,cy-15,66,30,row.weapon,row.melee);
-			else stamp(Chevron,slash-57,cy-14,Paper);
-			const int end=slash-(g_hudSuite==HudSuite::Signal ? 88 : 100);
-			label(ui.name,start,cy,end-start,row.attacker,row.local ? Paper : Mint,true);
+			const auto victim=row.infected ? c : Mint;
+			const float t=row.age<180u ? (180u-row.age)/180.f :
+				row.age>4800u ? (row.age-4800u)/200.f : 0.f;
+			const float motion=t*t;
+			if (isPrint()) printFeed(row,top+i*49,victim,motion);
+			else if (isOrbit()) orbitFeed(row,top+i*(ui.orbit.compact ? 41 : orbitFeedPitch()),victim,motion);
+			else if (isKoi()) koiFeed(row,top+i*56,victim,motion);
+			else signalFeed(row,top+i*44,victim,motion);
 		}
 
 		if (!announce || toast || !row.local || !row.infected || row.age >= 1250u) continue;

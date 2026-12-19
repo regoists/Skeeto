@@ -31,6 +31,9 @@ void MemoryHudCompact(wchar_t (&out)[96]) { wcscpy_s(out,L"DC  123/512    AV  32
 void NetGraphHudCompact(wchar_t (&out)[96]) { wcscpy_s(out,L"FPS  150    PING  40 ms"); }
 bool DirectorTempoRead(int* phase) { *phase=1; return true; }
 int lookups=0, portraits=0, feedIcons=0, killTitles=0, fallback=0, witchIcons=0;
+bool mixedFeed=false;
+int feedTrims=0, feedNodes=0, feedLabels=0;
+unsigned headMasks[5]{};
 int victimKind=kKfVicHunter;
 bool missing=false;
 DWORD killAge=0;
@@ -70,6 +73,18 @@ void SurfSetTextureRGBA(int,const unsigned char* rgba,int w,int h,int) {
     check.suite=g_hudSuite;
     check.width=w; check.height=h;
     assert(Pack(check,ui.scale));
+    unsigned fingerprint=2166136261u;
+    for (auto key : {Feed,FeedWing}) {
+        auto r=check.marks[key];
+        int ink=0;
+        for (int y=0;y<r.h;++y) for (int x=0;x<r.w;++x) {
+            auto p=rgba+4*((r.y+y)*w+r.x+x);
+            if (key==Feed) fingerprint=(fingerprint^p[3])*16777619u;
+            if (p[3]) { assert(p[0]==255 && p[1]==255 && p[2]==255); ++ink; }
+        }
+        assert(ink>r.w && ink<r.w*r.h);
+    }
+    if (mixedFeed && width==1920) headMasks[int(g_hudSuite)]=fingerprint;
     if (SignalEnabled(SigReticle)) {
         const auto r=check.marks[Reticle];
         assert(r.w==r.h && !(r.w%2) && r.w>=28);
@@ -128,6 +143,7 @@ unsigned long SurfAcquireOwnedHudFont(SurfOwnedHudFont& f,int px,int,int,const c
 }
 int SurfTextWFont(unsigned long f,const wchar_t* s) { return int(f*wcslen(s)); }
 void SurfTextAt(unsigned long f,int x,int y,COLORREF color,const wchar_t* s) {
+    if (mixedFeed && (s[0]=='A' || s[0]=='V')) ++feedLabels;
     if (!wcscmp(s,L"HUNTER")) {
         int red,green,blue;
         KillFeedVicRgb(victimKind,&red,&green,&blue);
@@ -226,6 +242,8 @@ bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,f
     if (isMark(Tank)) assert(tintRgb==Gold && tintOpacity==255);
     if (isMark(Claws)) assert(tintRgb==Coral && tintOpacity==145);
     if (isMark(Feed)) ++feedIcons;
+    if (isMark(FeedWing)) ++feedTrims;
+    if (isOrbit() && isMark(FeedNode)) ++feedNodes;
     if (isMark(Toast)) ++fallback;
     if (isMark(Witch) && y>height/2) ++witchIcons;
     if (isMark(KillsText)) {
@@ -268,6 +286,11 @@ DWORD RoundElapsedMs() { return 12345678; }
 HudInfectedCounts SiPresenceHudCounts() { return {12,4,0}; }
 bool KillFeedRecent(int i,DWORD,KillFeedEntry& row) {
     ++lookups;
+    if (mixedFeed) {
+        row={L"A very long attacker name",L"Very long victim name",killAge,
+             i==1 ? TW_None : TW_M16,!i,i%2==0,i!=3,victimKind};
+        return true;
+    }
     row={L"一位名字非常长的玩家",L"HUNTER",i==0?killAge:4999u,TW_M16,!i,true,true,victimKind};
     return true;
 }
@@ -570,6 +593,32 @@ int main() {
             reticle();
             assert(sights==2 && uploads==before);
         }
+    }
+    for (auto suite : {HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi}) {
+        g_hudSuite=suite;
+        HudSuiteMask(suite)=1<<SigFeed;
+        for (auto size : {SIZE{640,480},SIZE{1920,1080},SIZE{2560,1440}}) {
+            width=size.cx; height=size.cy;
+            mixedFeed=true;
+            assert(SignalHudBegin());
+            mixedFeed=false;
+            squad();
+            const int before=uploads;
+            mixedFeed=true;
+            for (DWORD age : {0u,180u,5000u}) {
+                killAge=age;
+                feedLabels=feedTrims=feedNodes=feedIcons=calls=portraits=0;
+                dispatches();
+                assert(feedLabels==8 && feedTrims==4 && feedIcons==2);
+                assert(feedNodes==(isOrbit()?2:0) && !portraits);
+                assert(uploads==before && calls<=26);
+            }
+            mixedFeed=false;
+        }
+    }
+    for(int i=1;i<=4;++i) {
+        assert(headMasks[i]);
+        for(int j=1;j<i;++j) assert(headMasks[i]!=headMasks[j]);
     }
     Gdiplus::GdiplusShutdown(token);
     puts("PASS SIGNAL, DEAD PRINT, ORBIT and KOI layout, AA, gear, survivor ownership, independent feed, portrait fallback, victim colors and UI reload");
