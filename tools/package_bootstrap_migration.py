@@ -56,7 +56,13 @@ def main():
         preview_document = PREVIEW / name
         source = (preview_document if relative.suffix.lower() in {".md", ".txt"} and preview_document.exists()
                   else ROOT / "src/skeeto/plugin_sdk" / relative)
-        shutil.copyfile(source, target)
+        if source == preview_document:
+            shutil.copyfile(source, target)
+        else:
+            # Source checkouts may be LF. The installer stores these Windows
+            # files as CRLF, so a raw copy dirties the package on every build.
+            text = source.read_text(encoding="utf-8-sig")
+            target.write_bytes(text.replace("\r\n", "\n").replace("\n", "\r\n").encode("utf-8"))
     shutil.copyfile(ROOT / "VERSION.txt", OUT / "VERSION.txt")
     engine = (SOURCE / "skeeto_lifecycle.ps1").read_text(encoding="utf-8-sig")
     import_line = "    . (Join-Path $PSScriptRoot 'skeeto_pe.ps1')"

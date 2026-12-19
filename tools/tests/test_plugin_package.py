@@ -51,7 +51,10 @@ def main():
     for relative in EXPECTED_SDK:
         suffix = relative.removeprefix('Skeeto/PluginSDK/')
         if Path(suffix).suffix.lower() not in package.DOCUMENT_SUFFIXES:
-            assert (preview/relative).read_bytes() == (ROOT/'src/skeeto/plugin_sdk'/suffix).read_bytes()
+            packaged = (preview/relative).read_bytes()
+            source = (ROOT/'src/skeeto/plugin_sdk'/suffix).read_bytes()
+            assert packaged.replace(b'\r\n', b'\n') == source.replace(b'\r\n', b'\n')
+            assert b'\r\n' in packaged and b'\n' not in packaged.replace(b'\r\n', b'')
     with tempfile.TemporaryDirectory(prefix='skeeto-plugin-package-') as directory:
         scratch = Path(directory).resolve()
         copy = scratch/'payload'
