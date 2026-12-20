@@ -4,7 +4,7 @@
 欢迎提交 Issue 和 PR，和社区一起维护与开发 Skeeto。
 Issues and pull requests are welcome. Join the community in maintaining and developing Skeeto.
 
-## 未发布 / Unreleased
+## 2.3.3（2026-12-20）
 	Skeeto核心：
 新增：
 - Skeeto 菜单首页新增「设计哲学与愿景」。
