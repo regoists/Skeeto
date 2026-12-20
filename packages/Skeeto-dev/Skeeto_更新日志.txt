@@ -7,11 +7,10 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 ## 未发布 / Unreleased
 	Skeeto核心：
 新增：
-- 世界 HUD 新增「队友尸体标记」，默认关闭。队友普通死亡后，在尸体位置显示烘焙的躺姿图标和「xxx睡着了」，并给尸体描边。坠崖后的布娃娃尸体暂不标记。
-- 世界 HUD 新增「倒地队友位置」，默认关闭。倒地队友位置会显示烘焙的跪姿图标和「xxx：哥哥我摔倒了」，并避开已开启的队友名字和血条。
+- 世界 HUD 新增「队友尸体标记」，默认关闭。队友普通死亡后，在尸体位置显示标记，并给尸体描边。坠崖后的布娃娃尸体暂不标记。
+- 世界 HUD 新增「倒地队友位置」，默认关闭。倒地队友位置会显示标记，并避开已开启的队友名字和血条。
 - 世界 HUD 新增「特感头部标记」，默认关闭。进入设置后可按特感分别开关，Tank 默认关闭。开启后在看得见的头部和颈部画红色准星。颈部打中也算爆头。隔墙不显示。
 修改：
-- Witch 血量 HUD 说明改为：远程按官方默认 1000 减去检查点伤害估算，主机读取实际血量。
 - 小地图和世界导航改进了安全屋与救援点选择，优先避开感染者专用梯子和大落差。支持识别电梯和提示上下楼，路线转弯更平滑，遇到持续阻挡时会尝试短距离绕行。
 - 可交互物品扫描改为按可交互字段筛选：按钮、可使用的门、脚本机关、未用医疗柜、可启动的终点装置、空闲机枪，以及油桶、氧气瓶等关卡搬运物，可分别开关，默认开启按钮、脚本机关、终点装置和道具使用点。普通动态模型和不可搬运的物理道具不再整类描边。
 - SIGNAL、末日铅印、ORBIT、锦鲤分别采用斜切快讯条、打孔票根、双行轨道和水墨横卷显示击杀列表。每套都有专属的爆头图标和入场动效。
@@ -24,16 +23,13 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 - 修复倒地救援 HUD 在读不到进度时显示 0% 的问题。进度未知时显示“--”，并用滚动条表示正在救援。
 - 修复远程对局中 3D 伤害环无法显示 Witch 剩余血量的问题。环改用与 Witch 血量 HUD 相同的检查点估算，且不依赖该 HUD 是否开启。
 - 修复 FPB 在打包、救援等互动拉远镜头开始时人物模型短暂消失的问题。
-- 修复特感头部标记开启后仍不显示的问题。标记改用模型已经算好的头部骨骼。
 - 特感头部标记不再穿墙显示，改为红色加粗准星，并同时标出头部和颈部。颈部打中也算爆头。
-- 修复 Witch 在关闭击杀特效时没有头部标记的问题。标记改为自己查找 Witch，不再依赖击杀特效的缓存。
 	Skeeto Core:
 Added:
-- World HUD has a new default-off Teammate corpse marker. After a normal teammate death, it shows a baked prone icon, the line "xxx fell asleep", and an outline on the corpse. Ledge-fall ragdolls are not marked yet.
-- World HUD has a new default-off Downed teammate position marker. Each downed teammate gets a baked kneeling icon and the line "xxx: bro, I fell", placed above any enabled teammate name and health bar.
+- World HUD has a new default-off Teammate corpse marker. After a normal teammate death, it shows a marker at the corpse and an outline on the corpse. Ledge-fall ragdolls are not marked yet.
+- World HUD has a new default-off Downed teammate position marker. Downed teammates show a marker, placed to avoid any enabled teammate name and health bar.
 - World HUD has a new default-off Special infected head mark. Open its settings to toggle each special infected; Tank defaults off. When enabled, it draws a red reticle on a visible head and neck. Neck hits also count as headshots. The mark is hidden through walls.
 Changed:
-- The Witch HP HUD hint now says remote play estimates from the official 1000 max minus checkpoint damage, and listen hosts read the real health.
 - Minimap and world navigation now choose safer routes to checkpoints and rescue areas, avoiding infected-only ladders and steep drops when possible. They also show elevator directions, smooth turns and try short detours around persistent obstructions.
 - Interactable item scan now filters by usable fields: buttons, usable doors, scripted mechanisms, unused medical cabinets, ready finale devices, free mounted guns, and campaign carry items such as gas cans and oxygen tanks. These can be toggled separately. Buttons, scripted mechanisms, finale devices and prop use points default on. Ordinary dynamic props and non-carryable physics props are no longer outlined as a class.
 - Each HUD suite now has its own kill feed, headshot icon and entrance animation. SIGNAL uses angled strips, DEAD PRINT uses punched tickets, ORBIT uses two lines with orbital markers, and KOI uses ink strokes and vermilion seals.
@@ -46,9 +42,7 @@ Fixed:
 - Fixed the downed-revive HUD showing 0% when the revive progress cannot be read. Unknown progress now shows "--" and a sweeping bar.
 - Fixed remote 3D damage rings skipping Witch remaining health. Rings now use the same checkpoint estimate as the Witch HP HUD, even when that HUD is off.
 - Fixed FPB briefly hiding the survivor model at the start of camera pull-back while healing, reviving, or performing similar interactions.
-- Fixed the special-infected head mark staying invisible after it was turned on. The mark now uses the model's already computed head bones.
 - The special-infected head mark no longer shows through walls. It now uses a thicker red reticle on both the head and the neck, because a neck hit also counts as a headshot.
-- Fixed the Witch head mark staying hidden when kill effects were off. The mark now finds Witches itself instead of using the kill-effect cache.
 
 ## 2.3.1（2026-12-18）
 	Skeeto核心：
