@@ -4,16 +4,22 @@
 欢迎提交 Issue 和 PR，和社区一起维护与开发 Skeeto。
 Issues and pull requests are welcome. Join the community in maintaining and developing Skeeto.
 
-## 未发布 / Unreleased
+## 2.3.3（2026-12-20）
 	Skeeto核心：
 新增：
 - Skeeto 菜单首页新增「设计哲学与愿景」。
+修改：
+- 「帮助与调试」改为「关于 Skeeto」。
+- Skeeto 菜单首页各页标题旁显示 Make L4D2 yours。
 修复：
 - 修复特感控人时头部标记消失的问题。
 - 修复开启第三人称弹道修正后，HUD 套件准星被默认小十字替换的问题。
 	Skeeto Core:
 Added:
 - The first item on the Skeeto home menu now opens Philosophy and Vision.
+Changed:
+- Help and Debug is now named About Skeeto.
+- Every Skeeto home menu page now shows Make L4D2 yours beside the title.
 Fixed:
 - Fixed the special-infected head mark disappearing while that infected is pinning a survivor.
 - Fixed the default cross replacing the HUD suite crosshair when third-person aim correction was active.
@@ -37,6 +43,7 @@ Fixed:
 - 修复倒地救援 HUD 在读不到进度时显示 0% 的问题。进度未知时显示“--”，并用滚动条表示正在救援。
 - 修复远程对局中 3D 伤害环无法显示 Witch 剩余血量的问题。环改用与 Witch 血量 HUD 相同的检查点估算，且不依赖该 HUD 是否开启。
 - 修复 FPB 在打包、救援等互动拉远镜头开始时人物模型短暂消失的问题。
+- 特感头部标记不再穿墙显示，改为红色加粗准星，并同时标出头部和颈部。颈部打中也算爆头。
 	Skeeto Core:
 Added:
 - World HUD has a new default-off Teammate corpse marker. After a normal teammate death, it shows a marker at the corpse and an outline on the corpse. Ledge-fall ragdolls are not marked yet.
@@ -55,6 +62,7 @@ Fixed:
 - Fixed the downed-revive HUD showing 0% when the revive progress cannot be read. Unknown progress now shows "--" and a sweeping bar.
 - Fixed remote 3D damage rings skipping Witch remaining health. Rings now use the same checkpoint estimate as the Witch HP HUD, even when that HUD is off.
 - Fixed FPB briefly hiding the survivor model at the start of camera pull-back while healing, reviving, or performing similar interactions.
+- The special-infected head mark no longer shows through walls. It now uses a thicker red reticle on both the head and the neck, because a neck hit also counts as a headshot.
 
 ## 2.3.1（2026-12-18）
 	Skeeto核心：
