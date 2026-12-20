@@ -214,11 +214,11 @@ if (g_menuSub == 0)
 	swprintf_s(buf, 192, L"Skeeto  v%s", SKEETO_VERSION_W);
 else
 	swprintf_s(buf, 192, L"Skeeto (%d/%d)  v%s", g_menuSub + 1, subN, SKEETO_VERSION_W);
+wcscat_s(buf, L" --- Make L4D2 yours.");
 line(10, cTitle, buf);
-const int mottoY = 10 + rh;
-line(mottoY, cTitle, L"Make L4D2 yours.");
+const int dividerY = 10 + rh;
 if (!g_menuLayoutDry) {
-	const int y = MenuSy(mottoY + rh);
+	const int y = MenuSy(dividerY);
 	SurfColor(GetRValue(cText), GetGValue(cText), GetBValue(cText), 140);
 	SurfLine(MenuSx(10), y, MenuSx(MenuFrameDesignW() - 10), y);
 }
@@ -228,7 +228,7 @@ for (int row = 0; row < kMenuRootItemsPerPage; ++row) {
 	wchar_t text[192]{};
 	wcsncpy_s(text, _countof(text), UiText(item->labelId, item->fallback), _TRUNCATE);
 	MenuRenumberItem(text, _countof(text), row + 1);
-	const int y = mottoY + rh + 10 + row * rh;
+	const int y = dividerY + 10 + row * rh;
 	if (item->targetPage == kMenuPageCustomHudHub && g_optPauseSampling) {
 		swprintf_s(buf, 192, L"%s %s", text, UiText(UiId::HudPausedSuffix, L"（已暂停）"));
 		line(y, RGB(255, 205, 72), buf);
