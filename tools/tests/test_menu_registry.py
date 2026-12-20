@@ -169,10 +169,11 @@ assert initializer_count(nav_items) == 4
 assert_shared_menu_lookup('skeeto_navigation_menu', 'kNavCategoryItems[i]', 'kNavCategoryItems[digit - 1].targetPage')
 assert "NavCategoryItemsUnique()" in source("skeeto_navigation_menu.h")
 
-assert initializer_count(world_items) == 28
+assert initializer_count(world_items) == 29
 assert "WorldHudMenuAction::ToggleTankRockPath, -1" in world_items
 assert "WorldHudMenuAction::ToggleCorpseMark, -1" in world_items
 assert "WorldHudMenuAction::ToggleDownedMark, -1" in world_items
+assert "WorldHudMenuAction::OpenPage, kMenuPageSiHeadMark" in world_items
 assert "case kMenuPageWorldHud: return WorldHudMenuPageCount();" in sub_count_body
 assert "WorldHudMenuItemAt(g_menuSub, row + 1)" in _world_paint
 assert "WorldHudMenuItemAt(g_menuSub, digit)" in function_body(source("skeeto_client_feature_menu.cpp"), "bool WorldHudPagesMenuKey("), "world HUD paint and input must share row lookup"

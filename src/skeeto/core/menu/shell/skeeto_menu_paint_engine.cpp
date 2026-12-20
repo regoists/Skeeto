@@ -564,6 +564,9 @@ void MenuPaintEngine() {
 		case kMenuPageStaggerHud:
 			StaggerHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 			break;
+		case kMenuPageSiHeadMark:
+			SiHeadMarkMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
+			break;
 		case kMenuPageWorldTankPredict:
 			WorldTankPredictMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
 			break;

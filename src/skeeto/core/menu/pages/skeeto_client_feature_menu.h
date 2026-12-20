@@ -25,6 +25,7 @@
 #include "hud/world/skeeto_tank_rock_path.h"
 #include "hud/world/skeeto_corpse_mark.h"
 #include "hud/world/skeeto_downed_mark.h"
+#include "hud/world/skeeto_si_head_mark.h"
 enum class SilentSiMenuAction : unsigned char { Toggle, ToggleProximity, CycleSource };
 struct SilentSiMenuItem { SilentSiMenuAction action; };
 inline constexpr SilentSiMenuItem kSilentSiMenuItems[] = {
@@ -105,6 +106,7 @@ inline constexpr WorldHudMenuItem kWorldHudMenu[] = {
 	{UiId::WorldNoticeRockSkeet, L"爆石（Rock Skeet）", UiId::WorldNoticeRockSkeetDesc, L"    自己打碎飞行中的 Tank 石头时显示约 2 秒；枪和近战均可触发", WorldHudMenuAction::ToggleRockSkeet, kMenuPageWorldNoticeRockSkeet},
 	{UiId::CorpseMark, L"队友尸体标记", UiId::CorpseMarkHint, L"    队友死亡后，在尸体位置显示躺姿图标和「xxx睡着了」，并给尸体描边。默认关闭。", WorldHudMenuAction::ToggleCorpseMark, -1},
 	{UiId::DownedMark, L"倒地队友位置", UiId::DownedMarkHint, L"    在倒地队友位置显示跪姿图标和「xxx：哥哥我摔倒了」。默认关闭。", WorldHudMenuAction::ToggleDownedMark, -1},
+	{UiId::SiHeadMark, L"特感头部标记", UiId::SiHeadMarkHint, L"    进入设置后可按特感分别开关。Tank 默认关闭。隔墙不显示。", WorldHudMenuAction::OpenPage, kMenuPageSiHeadMark},
 };
 inline constexpr WorldNoticeBadge WorldNoticeMenuBadge(int page) {
 	switch (page) {
@@ -151,7 +153,7 @@ inline constexpr bool WorldHudMenuItemsValid() {
 		if ((item.action == WorldHudMenuAction::OpenPage || IsWorldNoticeSettingsPage(item.targetPage))
 			!= (item.targetPage >= 0)) return false;
 	}
-	return WorldHudMenuItemCount() == 28 && WorldHudMenuPageCount() == 4;
+	return WorldHudMenuItemCount() == 29 && WorldHudMenuPageCount() == 4;
 }
 static_assert(WorldHudMenuItemsValid(), "world HUD menu order, targets, or pagination need review");
 inline const WorldHudMenuItem* WorldHudMenuItemAt(int subpage, int digit) {
@@ -201,6 +203,38 @@ inline constexpr int WorldTankPredictParentSubpage() {
 	return -1;
 }
 static_assert(WorldTankPredictParentSubpage() >= 0, "Tank attack prediction needs a world HUD entry");
+inline constexpr int SiHeadMarkParentSubpage() {
+	for (int i = 0; i < WorldHudMenuItemCount(); ++i)
+		if (kWorldHudMenu[i].targetPage == kMenuPageSiHeadMark) return i / kMenuItemsPerPage;
+	return -1;
+}
+static_assert(SiHeadMarkParentSubpage() >= 0, "special infected head mark needs a world HUD entry");
+
+enum class SiHeadMarkMenuAction : unsigned char {
+	ToggleMaster, ToggleSmoker, ToggleBoomer, ToggleHunter, ToggleSpitter,
+	ToggleJockey, ToggleCharger, ToggleWitch, ToggleTank
+};
+struct SiHeadMarkMenuItem {
+	UiId nameId;
+	const wchar_t* name;
+	UiId descId;
+	const wchar_t* desc;
+	SiHeadMarkMenuAction action;
+};
+inline constexpr SiHeadMarkMenuItem kSiHeadMarkMenuItems[] = {
+	{UiId::SiHeadMarkMaster, L"特感头部标记", UiId::SiHeadMarkMasterHint, L"    打开后，下面各项分别控制对应特感。默认关闭。", SiHeadMarkMenuAction::ToggleMaster},
+	{UiId::SiHeadMarkSmoker, L"Smoker", UiId::SiHeadMarkKindHint, L"    标记该特感看得见的头部和颈部。", SiHeadMarkMenuAction::ToggleSmoker},
+	{UiId::SiHeadMarkBoomer, L"Boomer", UiId::SiHeadMarkKindHint, L"    标记该特感看得见的头部和颈部。", SiHeadMarkMenuAction::ToggleBoomer},
+	{UiId::SiHeadMarkHunter, L"Hunter", UiId::SiHeadMarkKindHint, L"    标记该特感看得见的头部和颈部。", SiHeadMarkMenuAction::ToggleHunter},
+	{UiId::SiHeadMarkSpitter, L"Spitter", UiId::SiHeadMarkKindHint, L"    标记该特感看得见的头部和颈部。", SiHeadMarkMenuAction::ToggleSpitter},
+	{UiId::SiHeadMarkJockey, L"Jockey", UiId::SiHeadMarkKindHint, L"    标记该特感看得见的头部。", SiHeadMarkMenuAction::ToggleJockey},
+	{UiId::SiHeadMarkCharger, L"Charger", UiId::SiHeadMarkKindHint, L"    标记该特感看得见的头部。", SiHeadMarkMenuAction::ToggleCharger},
+	{UiId::SiHeadMarkWitch, L"Witch", UiId::SiHeadMarkKindHint, L"    标记看得见的 Witch 头部和颈部。", SiHeadMarkMenuAction::ToggleWitch},
+	{UiId::SiHeadMarkTank, L"Tank", UiId::SiHeadMarkTankHint, L"    标记看得见的 Tank 头部和颈部。默认关闭。", SiHeadMarkMenuAction::ToggleTank},
+};
+static_assert(_countof(kSiHeadMarkMenuItems) == 9
+	&& _countof(kSiHeadMarkMenuItems) <= kMenuItemsPerPage,
+	"special infected head mark settings must stay within one numbered page");
 enum class StaggerHudMenuAction : unsigned char { Toggle, CycleStyle };
 struct StaggerHudMenuItem { StaggerHudMenuAction action; };
 inline constexpr StaggerHudMenuItem kStaggerHudMenuItems[] = {
@@ -799,6 +833,42 @@ for (int i = 0; i < SinglePageMenuItemCount(kWorldTankPredictMenuItems); ++i) {
 	}
 }
 footerNav();
+}
+
+template <class Line, class Rule, class Footer, class OnOff, class Col>
+void SiHeadMarkMenuPaint(Line line, Rule rule, Footer footerNav,
+	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust, OnOff onoff, Col col) {
+	if (!(g_menuPage == kMenuPageSiHeadMark)) return;
+	wchar_t buf[192]{};
+	swprintf_s(buf, 192, UiText(UiId::SiHeadMarkTitle, L"特感头部标记  v%s"), SKEETO_VERSION_W);
+	line(10, cTitle, buf);
+	rule();
+	int y = 48;
+	const int lh = MenuDesignLineH();
+	y = SurfWrapDesign(y, cHint, UiText(UiId::SiHeadMarkPageHint,
+		L"在看得见的头部和颈部画红色准星。颈部打中也算爆头。隔墙不显示。"), MenuHintGap());
+	for (int i = 0; i < SinglePageMenuItemCount(kSiHeadMarkMenuItems); ++i) {
+		const int digit = i + 1;
+		const SiHeadMarkMenuItem& item = kSiHeadMarkMenuItems[i];
+		bool on = false;
+		switch (item.action) {
+		case SiHeadMarkMenuAction::ToggleMaster: on = SiHeadMarkEnabled(); break;
+		case SiHeadMarkMenuAction::ToggleSmoker: on = SiHeadMarkKindEnabled(kSiHeadMarkSmoker); break;
+		case SiHeadMarkMenuAction::ToggleBoomer: on = SiHeadMarkKindEnabled(kSiHeadMarkBoomer); break;
+		case SiHeadMarkMenuAction::ToggleHunter: on = SiHeadMarkKindEnabled(kSiHeadMarkHunter); break;
+		case SiHeadMarkMenuAction::ToggleSpitter: on = SiHeadMarkKindEnabled(kSiHeadMarkSpitter); break;
+		case SiHeadMarkMenuAction::ToggleJockey: on = SiHeadMarkKindEnabled(kSiHeadMarkJockey); break;
+		case SiHeadMarkMenuAction::ToggleCharger: on = SiHeadMarkKindEnabled(kSiHeadMarkCharger); break;
+		case SiHeadMarkMenuAction::ToggleWitch: on = SiHeadMarkKindEnabled(kSiHeadMarkWitch); break;
+		case SiHeadMarkMenuAction::ToggleTank: on = SiHeadMarkKindEnabled(kSiHeadMarkTank); break;
+		}
+		swprintf_s(buf, 192, L"[%d] %s %s", digit, UiText(item.nameId, item.name), onoff(on));
+		MenuRenumberItem(buf, _countof(buf), digit);
+		line(y, col(on), buf);
+		y += lh + 4;
+		y = SurfWrapDesign(y - 4, cMuted, UiText(item.descId, item.desc), MenuHintGap());
+	}
+	footerNav();
 }
 
 bool WorldHudPagesMenuKey(int digit);

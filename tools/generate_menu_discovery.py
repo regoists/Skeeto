@@ -87,6 +87,7 @@ TABLES = {
     "kWorldHudMenu": "kMenuPageWorldHud",
     "kThrowLandMenuItems": "kMenuPageThrowLand",
     "kWorldTankPredictMenuItems": "kMenuPageWorldTankPredict",
+    "kSiHeadMarkMenuItems": "kMenuPageSiHeadMark",
     "kNecolaStartupMenuItems": "kMenuPageNecolaStartup",
     "kHitFeedbackMenuItems": "kMenuPageHitFeedback",
     "kSkeetoScriptMenuItems": "kMenuPageSkeetoScript",

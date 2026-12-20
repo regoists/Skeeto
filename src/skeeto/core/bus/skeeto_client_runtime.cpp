@@ -35,6 +35,7 @@
 #include "hud/world/skeeto_tank_rock_path.h"
 #include "hud/world/skeeto_corpse_mark.h"
 #include "hud/world/skeeto_downed_mark.h"
+#include "hud/world/skeeto_si_head_mark.h"
 #include "clientux/system/skeeto_no_corpse.h"
 #include "clientux/system/skeeto_screenfade.h"
 #include "clientux/system/skeeto_screenfade_externs.h"
@@ -1266,7 +1267,8 @@ static bool HudAnyCustomPaintWanted() {
 	if (g_optClientShellImpact || (g_optClientClankReload && ClientUxDelayedSfxPending())) return true;
 	if (g_optClientLowHealthCue || ClientUxScreenFadePending()) return true;
 	if (ScriptExtrasActive()) return true;
-	if (g_optClientThrowLand || TankRockPathEnabled() || CorpseMarkEnabled() || DownedMarkEnabled()) return true;
+	if (g_optClientThrowLand || TankRockPathEnabled() || CorpseMarkEnabled() || DownedMarkEnabled()
+		|| SiHeadMarkWanted()) return true;
 	if (g_optClientAcidOutline) return true;
 	if (g_optClientTongueCutHud) return true;
 	if (g_optClientNoCorpseSi || g_optClientNoCorpseCi) return true;
@@ -3458,6 +3460,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		if (worldHudVisible && TankRockPathEnabled()) TankRockPathPaint();
 		if (worldHudVisible && CorpseMarkEnabled()) CorpseMarkPaint();
 		if (worldHudVisible && DownedMarkEnabled()) DownedMarkPaint();
+		if (worldHudVisible && SiHeadMarkWanted()) SiHeadMarkPaint();
 		if (worldHudVisible && g_optWorldTankPredict) WorldTankPredictPaint();
 		else if (g_wtpSlotCount > 0) WorldTankPredictClear();
 		if (worldHudVisible && (g_optClientDmgNum || g_optWorldFriendlyFireDmgNum || ClientDmgNumHasActiveSlots()))

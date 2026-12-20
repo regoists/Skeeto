@@ -390,6 +390,31 @@ bool WorldHudPagesMenuKey(int digit) {
 		EngClientCmd("play buttons/button14");
 		return true;
 	}
+	if (g_menuPage == kMenuPageSiHeadMark) {
+		if (digit == 0) {
+			g_menuPage = kMenuPageWorldHud;
+			g_menuSub = SiHeadMarkParentSubpage();
+			EngClientCmd("play buttons/button11");
+			return true;
+		}
+		const SiHeadMarkMenuItem* item = SinglePageMenuItemAt(kSiHeadMarkMenuItems, g_menuSub, digit);
+		if (!item) return true;
+		switch (item->action) {
+		case SiHeadMarkMenuAction::ToggleMaster: SiHeadMarkSetEnabled(!SiHeadMarkEnabled()); break;
+		case SiHeadMarkMenuAction::ToggleSmoker: SiHeadMarkSetKindEnabled(kSiHeadMarkSmoker, !SiHeadMarkKindEnabled(kSiHeadMarkSmoker)); break;
+		case SiHeadMarkMenuAction::ToggleBoomer: SiHeadMarkSetKindEnabled(kSiHeadMarkBoomer, !SiHeadMarkKindEnabled(kSiHeadMarkBoomer)); break;
+		case SiHeadMarkMenuAction::ToggleHunter: SiHeadMarkSetKindEnabled(kSiHeadMarkHunter, !SiHeadMarkKindEnabled(kSiHeadMarkHunter)); break;
+		case SiHeadMarkMenuAction::ToggleSpitter: SiHeadMarkSetKindEnabled(kSiHeadMarkSpitter, !SiHeadMarkKindEnabled(kSiHeadMarkSpitter)); break;
+		case SiHeadMarkMenuAction::ToggleJockey: SiHeadMarkSetKindEnabled(kSiHeadMarkJockey, !SiHeadMarkKindEnabled(kSiHeadMarkJockey)); break;
+		case SiHeadMarkMenuAction::ToggleCharger: SiHeadMarkSetKindEnabled(kSiHeadMarkCharger, !SiHeadMarkKindEnabled(kSiHeadMarkCharger)); break;
+		case SiHeadMarkMenuAction::ToggleWitch: SiHeadMarkSetKindEnabled(kSiHeadMarkWitch, !SiHeadMarkKindEnabled(kSiHeadMarkWitch)); break;
+		case SiHeadMarkMenuAction::ToggleTank: SiHeadMarkSetKindEnabled(kSiHeadMarkTank, !SiHeadMarkKindEnabled(kSiHeadMarkTank)); break;
+		default: return true;
+		}
+		SaveSettings();
+		EngClientCmd("play buttons/button14");
+		return true;
+	}
 	if (g_menuPage == kMenuPageWorldTankPredict) {
 		if (digit == 0) {
 			g_menuPage = kMenuPageWorldHud;

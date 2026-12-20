@@ -37,6 +37,7 @@
 #include "clientux/system/skeeto_script_extras.h"
 #include "hud/world/skeeto_tank_rock_path.h"
 #include "hud/world/skeeto_corpse_mark.h"
+#include "hud/world/skeeto_si_head_mark.h"
 #include "clientux/system/skeeto_script_extras_externs.h"
 #include "settings/skeeto_elim_hud_settings.h"
 #include "clientux/combat/skeeto_client_dmg_num_externs.h"
@@ -599,6 +600,7 @@ void GameEventsHandle(void* ev) {
 		if (wid > 0) g_ckptWitchCachedId = wid;
 		WitchRageHudNoteSpawn(wid); // atomic hint only; returns at once when the HUD is off
 		WitchHpHudNoteSpawn(wid);
+		SiHeadMarkNoteWitch(wid);
 	}
 	else if (!strcmp(n, "zombie_ignited")) {
 		IgniteHudOnEvent(ev); // bounded ring write; Paint resolves names
