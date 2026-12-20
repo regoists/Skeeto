@@ -49,7 +49,7 @@ static constexpr MenuRootItem kMenuRootItems[] = {
 	{UiId::RadarHomeCareer, L"[7] L4D2生涯档案", MenuRootAction::OpenCareerArchive, kMenuPageCareerArchive, false},
 	{UiId::RadarHomeStyle, L"[8] 菜单样式", MenuRootAction::OpenPage, kMenuPageMenuStyle, false},
 	{UiId::RadarHomeChanges, L"[9] 打开 Skeeto 更新日志", MenuRootAction::OpenChangelog, -1, false},
-	{UiId::RadarHomeHelp, L"[1] 帮助与调试", MenuRootAction::OpenPage, kMenuPageHelpDebug, true},
+	{UiId::RadarHomeHelp, L"[1] 关于 Skeeto", MenuRootAction::OpenPage, kMenuPageHelpDebug, true},
 	{UiId::PluginPlatformEntry,L"[5] Skeeto插件平台",MenuRootAction::OpenPage,kMenuPagePluginPlatform,true},
 };
 static constexpr int MenuRootItemCount() {
@@ -213,14 +213,20 @@ const int rh = MenuDesignLineH() + 6;
 if (g_menuSub == 0) {
 	swprintf_s(buf, 192, L"Skeeto  v%s", SKEETO_VERSION_W);
 	line(10, cTitle, buf);
-	rule();
+	const int mottoY = 10 + rh;
+	line(mottoY, cTitle, UiText(UiId::AboutMotto, L"把选择权交给玩家自己"));
+	if (!g_menuLayoutDry) {
+		const int y = MenuSy(mottoY + rh);
+		SurfColor(GetRValue(cText), GetGValue(cText), GetBValue(cText), 140);
+		SurfLine(MenuSx(10), y, MenuSx(MenuFrameDesignW() - 10), y);
+	}
 	for (int row = 0; row < kMenuRootItemsPerPage; ++row) {
 		const MenuRootItem* item = MenuRootItemAt(g_menuSub, row + 1);
 		if (!item) break;
 		wchar_t text[192]{};
 		wcsncpy_s(text, _countof(text), UiText(item->labelId, item->fallback), _TRUNCATE);
 		MenuRenumberItem(text, _countof(text), row + 1);
-		const int y = 52 + row * rh;
+		const int y = mottoY + rh + 10 + row * rh;
 		if (item->targetPage == kMenuPageCustomHudHub && g_optPauseSampling) {
 			swprintf_s(buf, 192, L"%s %s", text, UiText(UiId::HudPausedSuffix, L"（已暂停）"));
 			line(y, RGB(255, 205, 72), buf);

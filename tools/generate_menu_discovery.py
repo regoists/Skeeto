@@ -215,7 +215,7 @@ CATALOG_EXCLUDE = frozenset({
     "kFinaleHudMenuItems", "kItemHudMenuItems", "kDirectorHudMenuItems",
     "kHideVanillaHudMenuItems", "kExtraAmmoHudMenuItems",
     "kFireGateHudMenuItems", "kHazardHudMenuItems", "kEmsHudMenuItems",
-    "kCrosshairHubMenuItems", "kHelpDebugMenuItems",
+    "kCrosshairHubMenuItems",
     "kLocalCharacterHubMenuItems", "kStaticCrosshairMenuItems",
     "kRingCrosshairMenuItems", "kTextureCrosshairMenuItems",
     "kBackgroundEngineMenuItems", "kCfgOverrideMenuItems",

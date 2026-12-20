@@ -9,17 +9,19 @@
 #endif
 #include <Windows.h>
 
-enum class HelpDebugMenuAction : unsigned char { ToggleDebugLog, OpenDisclaimer, OpenDeveloperUrl, OpenOpenSourceUrl, OpenSponsorUrl };
-struct HelpDebugMenuItem { HelpDebugMenuAction action; };
+enum class HelpDebugMenuAction : unsigned char { ToggleDebugLog, OpenDisclaimer, OpenDeveloperUrl, OpenOpenSourceUrl, OpenSponsorUrl, OpenPhilosophy };
+struct HelpDebugMenuItem { HelpDebugMenuAction action; int targetPage; };
 static constexpr HelpDebugMenuItem kHelpDebugMenuItems[] = {
-	{HelpDebugMenuAction::ToggleDebugLog}, {HelpDebugMenuAction::OpenDisclaimer},
-	{HelpDebugMenuAction::OpenDeveloperUrl}, {HelpDebugMenuAction::OpenOpenSourceUrl},
-	{HelpDebugMenuAction::OpenSponsorUrl},
+	{HelpDebugMenuAction::ToggleDebugLog, -1}, {HelpDebugMenuAction::OpenDisclaimer, -1},
+	{HelpDebugMenuAction::OpenDeveloperUrl, -1}, {HelpDebugMenuAction::OpenOpenSourceUrl, -1},
+	{HelpDebugMenuAction::OpenSponsorUrl, -1}, {HelpDebugMenuAction::OpenPhilosophy, kMenuPagePhilosophy},
 };
-static_assert(_countof(kHelpDebugMenuItems) == 5 && _countof(kHelpDebugMenuItems) <= kMenuItemsPerPage,
+static_assert(_countof(kHelpDebugMenuItems) == 6 && _countof(kHelpDebugMenuItems) <= kMenuItemsPerPage,
 	"help/debug settings must stay within one numbered page");
 
 
+
+void PhilosophyPaint(COLORREF text);
 
 bool HelpDebugMenuKey(int digit);
 bool DisclaimerMenuKey(int digit);
@@ -51,7 +53,7 @@ void HelpDebugMenuPaint(Line line, Rule rule, Footer footerNav,
 	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, OnOff onoff, Col col) {
 	if (g_menuPage != kMenuPageHelpDebug) return;
 	wchar_t buf[192]{};
-	swprintf_s(buf, 192, UiText(UiId::Text_69680df0, L"帮助与调试  v%s"), SKEETO_VERSION_W);
+	swprintf_s(buf, 192, UiText(UiId::Text_69680df0, L"关于 Skeeto  v%s"), SKEETO_VERSION_W);
 line(10, cTitle, buf);
 rule();
 int y = 48;
@@ -72,6 +74,9 @@ for (int i = 0; i < SinglePageMenuItemCount(kHelpDebugMenuItems); ++i) {
 		break;
 	case HelpDebugMenuAction::OpenOpenSourceUrl:
 		wcsncpy_s(buf, _countof(buf), UiText(UiId::SkeetoOpenSourceEntry, L"[4] skeeto开源仓库"), _TRUNCATE);
+		break;
+	case HelpDebugMenuAction::OpenPhilosophy:
+		wcsncpy_s(buf, _countof(buf), UiText(UiId::AboutEntry, L"[6] 设计哲学与愿景 【进入说明】"), _TRUNCATE);
 		break;
 	case HelpDebugMenuAction::OpenSponsorUrl:
 		wcsncpy_s(buf, _countof(buf), UiText(UiId::SkeetoSponsorEntry, L"[5] 赞助 Skeeto"), _TRUNCATE);

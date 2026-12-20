@@ -1631,11 +1631,15 @@ static bool SurfEnsureTexXhair() {
 	return true;
 }
 int SurfWrapDesign(int designY, COLORREF rgb, const wchar_t* text, int afterPad) {
+	return SurfWrapDesignColumn(designY, rgb, text, afterPad, 14, 0);
+}
+
+int SurfWrapDesignColumn(int designY, COLORREF rgb, const wchar_t* text, int afterPad, int left, int right) {
 	if (!text || !text[0]) return designY;
 	if (g_uiFont >= 24 && afterPad > 4) afterPad = 4;
-	const int x0 = MenuSx(14);
+	const int x0 = MenuSx(left);
 	const int rightPad = g_uiOutline ? 26 : 22;
-	int maxW = MenuSx(MenuFrameDesignW() - rightPad) - x0;
+	int maxW = MenuSx(right > 0 ? right : MenuFrameDesignW() - rightPad) - x0;
 	if (maxW < 80) maxW = 80;
 	int indentN = 0;
 	while (text[indentN] == L' ' && indentN < 8)
@@ -1653,7 +1657,7 @@ int SurfWrapDesign(int designY, COLORREF rgb, const wchar_t* text, int afterPad)
 		if (n <= 0) return;
 		line[n] = 0;
 		if (g_menuLayoutDry)
-			MenuNoteTextDesign(14, line);
+			MenuNoteTextDesign(left, line);
 		else
 			SurfText(x0, y, rgb, line);
 		y += lineH;

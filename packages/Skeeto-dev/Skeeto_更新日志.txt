@@ -4,6 +4,14 @@
 欢迎提交 Issue 和 PR，和社区一起维护与开发 Skeeto。
 Issues and pull requests are welcome. Join the community in maintaining and developing Skeeto.
 
+## 未发布 / Unreleased
+	Skeeto核心：
+新增：
+- 新增设计哲学与愿景。
+	Skeeto Core:
+Added:
+- Added Philosophy and Vision.
+
 ## 2.3.2（2026-12-20）
 	Skeeto核心：
 新增：

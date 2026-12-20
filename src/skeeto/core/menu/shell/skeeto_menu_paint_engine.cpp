@@ -228,7 +228,8 @@ void MenuPaintEngine() {
 	MenuPaintCrashMark();
 
 	MenuUpdateScale();
-	SurfEnsureFont((int)(g_uiFont * g_menuScale + 0.5f));
+	const int fontSize = (g_menuPage == kMenuPagePhilosophy && g_uiFont > 20) ? 20 : g_uiFont;
+	SurfEnsureFont((int)(fontSize * g_menuScale + 0.5f));
 
 	const COLORREF cTitle = UiTitleRgb();
 	// Neutral numbered rows share one white, including the gray and warm-white themes.
@@ -382,6 +383,10 @@ void MenuPaintEngine() {
 			break;
 		case kMenuPageCfgOverride:
 			CfgOverrideMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cSection, cAdjust, onoff, col);
+			break;
+		case kMenuPagePhilosophy:
+			PhilosophyPaint(cText);
+			footerNav();
 			break;
 		case kMenuPageHelpDebug:
 			HelpDebugMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col);

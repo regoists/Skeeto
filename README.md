@@ -4,7 +4,14 @@
   <img src="docs/LOGO.png" alt="Skeeto" width="360">
 </p>
 
-Skeeto is a Left 4 Dead 2 client enhancement platform that adds a large set of functional extensions and improvements.
+<p align="center">
+  <strong>把选择权交给玩家。</strong><br>
+  <em>Give players the freedom to choose.</em>
+</p>
+
+Skeeto 是一个免费、开源的《求生之路 2》客户端增强平台。你可以选择自己需要的功能，按自己的习惯调整游戏体验。
+
+Skeeto is a free, open-source client enhancement platform for Left 4 Dead 2. Choose the features you want and tailor the game to the way you play.
 
 Copyright (C) 2026 regoists
 
@@ -14,10 +21,90 @@ Skeeto is an independent project and has no affiliation with or official partner
 
 The name "Skeeto" is reserved for the official version of this repository. Modified versions based on this project must comply with GPL-3.0 when distributed, but must not use the Skeeto name or marks to impersonate the official build.
 
-## Downloads
+<a id="downloads"></a>
+
+## 下载 / Downloads
 
 - **Skeeto Core:** [Download the installer and read the changelog](https://github.com/regoists/Skeeto/releases).
 - **Preset Asset Pack (optional):** [See availability and installation instructions](https://github.com/regoists/Skeeto-Assets). Preset assets are versioned and distributed separately from the core.
+
+## 设计哲学与愿景 / Philosophy & Vision
+
+<p align="center">
+  <strong>开源　·　免费　·　普惠　·　开放</strong><br>
+  Open source　·　Free of charge　·　Accessible to everyone　·　Open to all
+</p>
+
+<details>
+<summary><strong>中文 · 把选择权交给玩家</strong></summary>
+
+我们相信，每一位玩家都有权决定自己的游戏体验。
+
+Skeeto 致力于打破工具使用的门槛，让更多玩家能够自由地探索、定制和改善自己的游戏体验。我们提供可能性，而最终的选择始终属于玩家。
+
+### 设计哲学
+
+- **尊重玩家的选择。** 不替玩家定义什么是最好的游戏体验，尽可能赋予玩家自主选择的权利。
+- **让复杂的技术变得简单。** 将复杂的底层技术转化为直观、易用的功能，让普通玩家也能享受技术进步带来的便利。
+- **保持克制。** 尊重游戏原本的体验，尽量减少不必要的干预，让功能在需要时发挥作用，在关闭时安静地退出。
+- **追求极致。** 在功能、性能、稳定性与美学之间持续探索，让免费开源的产品同样拥有出色的品质。
+
+### 核心价值观
+
+| 价值观 | 我们的坚持 |
+| --- | --- |
+| **开源 · Open Source** | 让技术透明，让知识共享，让每一个人都有学习、修改与创造的机会。 |
+| **免费 · Free** | 不设置付费门槛，不以付费区分玩家享有的功能。 |
+| **普惠 · Accessible** | 降低技术与使用门槛，让不同水平、不同设备条件的玩家都能受益。 |
+| **开放 · Open** | 欢迎不同的声音、创意与贡献，鼓励自由探索和二次创作。 |
+
+### 我们的愿景
+
+让 Skeeto 成为一个由玩家创造、由社区共同开发与维护、持续演进的开放项目。
+
+我们希望每一位玩家都能够参与其中。无论是提交一行代码、提出一个想法、制作一份素材，还是反馈一个问题，都能成为推动 Skeeto 前进的力量。
+
+我们也希望 Skeeto 的生命力能够超越任何一位开发者，让它所积累的技术、经验与创造力，长久地留在社区之中。
+
+</details>
+
+<details>
+<summary><strong>English · Give players the freedom to choose</strong></summary>
+
+We believe every player has the right to decide how they experience the game.
+
+Skeeto aims to make these tools easier to use so more players can explore, customize and improve their experience. We offer possibilities. The final choice always belongs to the player.
+
+### Design philosophy
+
+- **Respect player choice.** Let players decide what makes a game enjoyable for them. Give them as much freedom as possible to make that choice.
+- **Make complex technology simple.** Turn complex technology into intuitive features so everyone can benefit from advances in technology.
+- **Show restraint.** Respect the original game. Keep interference to a minimum. Features should help when needed and quietly step aside when switched off.
+- **Strive for excellence.** Keep refining the balance between features, performance, stability and aesthetics. Free, open-source software deserves exceptional quality.
+
+### Core values
+
+| Value | Our commitment |
+| --- | --- |
+| **Open Source** | Make the technology transparent and share knowledge so everyone can learn, modify the code and create something new. |
+| **Free** | Keep Skeeto free to use. Everyone has access to the same features, regardless of whether they contribute financially. |
+| **Accessible** | Make Skeeto easy to set up and use so players of all skill levels can benefit across a wide range of hardware. |
+| **Open** | Welcome different perspectives, ideas and contributions. Encourage people to experiment and build on each other's work. |
+
+### Our vision
+
+We want Skeeto to be an open project created by players, developed and maintained by the community, and always evolving.
+
+We want every player to have a part in Skeeto. A single line of code, an idea, a piece of artwork or a bug report can move the project forward.
+
+We also want Skeeto to outlast any one developer, so the technology, experience and creativity we build together stay with the community for years to come.
+
+</details>
+
+<p align="center">
+  <strong>源于玩家，归于社区。</strong><br>
+  <em>Created by players. Sustained by the community.</em>
+</p>
 
 ## Build
 

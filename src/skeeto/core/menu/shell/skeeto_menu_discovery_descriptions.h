@@ -26,7 +26,7 @@ static constexpr MenuDiscoverySummary kMenuDiscoverySummaries[] = {
     {kMenuPageLocalListen,{UiId::FindAboutLocal,L"调整本地服务器玩法与测试功能；不作用于远端服务器。"}},
     {kMenuPageCareerArchive,{UiId::FindAboutCareer,L"查看 Steam 生涯统计、武器和模式等数据。"}},
     {kMenuPageMenuStyle,{UiId::FindAboutMenuStyle,L"调整 Skeeto 数字菜单的字体、配色、背景和尺寸。"}},
-    {kMenuPageHelpDebug,{UiId::FindAboutHelp,L"查看操作说明、免责声明与相关帮助。"}},
+    {kMenuPageHelpDebug,{UiId::FindAboutHelp,L"查看 Skeeto 的设计哲学与愿景、免责说明和调试选项。"}},
     {kMenuPagePluginPlatform,{UiId::FindAboutPlugins,L"查看插件平台开关、已加载插件和插件菜单入口。"}},
     {kMenuPageChatUi,{UiId::FindAboutChat,L"调整聊天文字、背景、位置与消息停留时间。"}},
     {kMenuPageConsoleUi,{UiId::FindAboutConsole,L"调整控制台文字、背景、边框与颜色。"}},
