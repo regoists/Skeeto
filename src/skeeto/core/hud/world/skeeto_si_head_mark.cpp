@@ -57,6 +57,9 @@ int g_witchMarkId[8]{};
 int g_witchScanCursor = 33;
 std::atomic<int> g_witchSpawnHint[4]{};
 std::atomic<unsigned> g_witchSpawnSeq{0};
+int g_offMoveParent = -1;
+int g_offControlVictim[5] = { -1, -1, -1, -1, -1 };
+bool g_controlOffReady = false;
 
 bool Finite3(const float* v) {
 	return v && v[0] == v[0] && v[1] == v[1] && v[2] == v[2];
@@ -219,14 +222,94 @@ void DrawRingThick(int cx, int cy, int radius, int thick) {
 	}
 }
 
-bool HeadVisible(void* target, const float* head) {
+void EnsureControlOffsets(int ent) {
+	if (g_controlOffReady || ent <= 0) return;
+	ClientClass* cc = EntClientClass(ent);
+	if (!cc || !cc->table) return;
+	g_offMoveParent = FindOffset(cc->table, "moveparent");
+	g_offControlVictim[0] = FindOffset(cc->table, "m_pounceVictim");
+	g_offControlVictim[1] = FindOffset(cc->table, "m_jockeyVictim");
+	g_offControlVictim[2] = FindOffset(cc->table, "m_carryVictim");
+	g_offControlVictim[3] = FindOffset(cc->table, "m_pummelVictim");
+	g_offControlVictim[4] = FindOffset(cc->table, "m_tongueVictim");
+	g_controlOffReady = true;
+}
+
+void* HandleEntity(void* entity, int off) {
+	int handle = -1;
+	if (!entity || off < 0 || off > skmem::kEntFieldMaxOff || !EntRead(entity, off, &handle))
+		return nullptr;
+	void* resolved = EntFromHandleStrict(handle);
+	return resolved && resolved != entity ? resolved : nullptr;
+}
+
+bool WorldOrigin(void* entity, float* out, int depth) {
+	if (!entity || !out || depth > 2 || g_offOrigin < 0) return false;
+	float local[3]{};
+	if (!EntReadBlock(entity, g_offOrigin, local, sizeof(local)) || !Finite3(local)) return false;
+	void* parent = HandleEntity(entity, g_offMoveParent);
+	if (parent) {
+		float parentWorld[3]{};
+		if (!WorldOrigin(parent, parentWorld, depth + 1)) return false;
+		// Pin attachment keeps the child near the parent origin, so the local offset is enough.
+		out[0] = parentWorld[0] + local[0];
+		out[1] = parentWorld[1] + local[1];
+		out[2] = parentWorld[2] + local[2];
+		return Finite3(out);
+	}
+	out[0] = local[0];
+	out[1] = local[1];
+	out[2] = local[2];
+	return true;
+}
+
+bool HeadMarkEye(float* eye) {
+	const int local = EngLocal();
+	void* me = local > 0 ? EntGet(local) : nullptr;
+	float origin[3]{}, view[3]{ 0.f, 0.f, 62.f };
+	if (!me || !WorldOrigin(me, origin, 0)) return LocalEyePos(eye);
+	if (g_offViewOffset >= 0 && g_offViewOffset <= skmem::kEntFieldMaxOff
+		&& !EntReadBlock(me, g_offViewOffset, view, sizeof(view)))
+		return false;
+	for (int i = 0; i < 3; ++i) eye[i] = origin[i] + view[i];
+	return Finite3(eye);
+}
+
+void* ControlVictim(void* si) {
+	if (!si) return nullptr;
+	for (int off : g_offControlVictim) {
+		void* victim = HandleEntity(si, off);
+		if (victim) return victim;
+	}
+	return nullptr;
+}
+
+bool TraceReachesHead(const float* eye, const float* head, void* skip0, void* skip1, void* target) {
+	TraceResultPod tr{};
+	const bool traced = skip1
+		? EngTraceLineSkip2(eye, head, kMaskShot, skip0, skip1, &tr)
+		: EngTraceLine(eye, head, kMaskShot, skip0, &tr);
+	if (!traced) return false;
+	if (tr.startsolid) return tr.ent == target;
+	return tr.ent == target || tr.fraction >= 0.99f;
+}
+
+bool HeadVisible(void* target, void* victim, const float* head) {
 	float eye[3]{};
-	if (!target || !head || !LocalEyePos(eye) || !Finite3(eye)) return false;
+	if (!target || !head || !HeadMarkEye(eye) || !Finite3(eye)) return false;
 	const int local = EngLocal();
 	void* skip = local > 0 ? EntGet(local) : nullptr;
 	TraceResultPod tr{};
-	if (!EngTraceLine(eye, head, kMaskShot, skip, &tr) || tr.startsolid) return false;
-	return tr.ent == target || tr.fraction >= 0.99f;
+	if (!EngTraceLine(eye, head, kMaskShot, skip, &tr)) return false;
+	if (tr.startsolid) {
+		void* solid = tr.ent;
+		if (solid != target && solid != victim) return false;
+		return TraceReachesHead(eye, head, skip, solid, target);
+	}
+	if (tr.ent == target || tr.fraction >= 0.99f) return true;
+	// The pinned survivor overlaps the attacker. A wall hit still hides the mark.
+	if (victim && tr.ent == victim) return TraceReachesHead(eye, head, skip, victim, target);
+	return false;
 }
 
 bool DrawHeadReticle(const float* bone, const float* bbmin, const float* bbmax, int sw, int sh) {
@@ -379,9 +462,16 @@ bool MarkEntity(int ent, int local, bool witch, int sw, int sh, float time) {
 	if (!SetupEntityBones(entity, time)) return false;
 	const int boneLimit = g_boneCopied > 0 ? g_boneCopied : bones;
 
+	if (!witch) EnsureControlOffsets(ent);
+	void* victim = witch ? nullptr : ControlVictim(entity);
 	float origin[3]{};
-	const int orgOff = witch && g_offOriginCommon >= 0 ? g_offOriginCommon : g_offOrigin;
-	const bool haveOrigin = orgOff >= 0 && EntReadBlock(entity, orgOff, origin, sizeof(origin)) && Finite3(origin);
+	bool haveOrigin = false;
+	if (witch) {
+		const int orgOff = g_offOriginCommon >= 0 ? g_offOriginCommon : g_offOrigin;
+		haveOrigin = orgOff >= 0 && EntReadBlock(entity, orgOff, origin, sizeof(origin)) && Finite3(origin);
+	} else {
+		haveOrigin = WorldOrigin(entity, origin, 0);
+	}
 
 	int drawn = 0;
 	for (int i = 0; i < hitboxCount && drawn < kMaxHeadshotMarks; ++i) {
@@ -416,7 +506,7 @@ bool MarkEntity(int ent, int local, bool witch, int sw, int sh, float time) {
 		};
 		float point[3]{};
 		Transform(g_bones[bone], localCenter, point);
-		if (!Finite3(point) || !HeadVisible(entity, point)) continue;
+		if (!Finite3(point) || !HeadVisible(entity, victim, point)) continue;
 		if (DrawHeadReticle(g_bones[bone], bbmin, bbmax, sw, sh)) ++drawn;
 	}
 	if (drawn > 0) SurfFillFlush();
@@ -439,6 +529,7 @@ void SiHeadMarkPaint() {
 	const float time = EngClientCurTime();
 	if (!(time == time) || time <= 0.f) return;
 	const int local = EngLocal();
+	if (local > 0) EnsureControlOffsets(local);
 	for (int ent = 1; ent <= 32; ++ent)
 		MarkEntity(ent, local, false, sw, sh, time);
 	if (!SiHeadMarkKindEnabled(kSiHeadMarkWitch)) return;
