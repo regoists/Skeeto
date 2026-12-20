@@ -695,9 +695,10 @@ void XhairTick() {
 	const bool thirdFix = g_xhairSettings.thirdPersonEnabled && XhairThirdPersonActive();
 	const bool tpsCenter=TpsAimCenterOverlayActive();
 	const bool centerVisible = feat && ingame && !hideScene && !loading && !transitionQuiet
-		&& !gameUiVisible && localAlive && !thirdFix && !tpsCenter && !reachHidesXhair;
+		&& !gameUiVisible && localAlive && !thirdFix && !reachHidesXhair;
 	const bool wantSuite = suite && centerVisible && SignalHudReplacingWeapon();
-	const bool wantOverlay = g_xhairSettings.enabled && centerVisible;
+	// TPS draws the static sight itself. Suite sights already use the same screen center in both views.
+	const bool wantOverlay = g_xhairSettings.enabled && centerVisible && !tpsCenter;
 	const bool wantRing = feat && g_xhairSettings.ringEnabled && ingame && !hideScene && !loading
 		&& !transitionQuiet && !gameUiVisible && !thirdFix
 		&& !reachHidesXhair;

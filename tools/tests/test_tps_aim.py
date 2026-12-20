@@ -84,6 +84,12 @@ void XhairSetDrawHeight(int h) { g_xhairDrawH=h; }
 int XhairStyleSig() { return style; }
 static bool XhairBakeHudTexture() { ++bakes;return bakeResult; }
 static void SurfColor(int,int,int,int) {}
+static int centerLines=0;
+static void SurfLine(int,int,int,int) { ++centerLines; }
+static std::atomic<bool> g_tpsAimCenterVisible{false};
+static bool suiteActive=false;
+static bool XhairSuiteActive() { return suiteActive; }
+static bool SignalHudReplacingWeapon() { return true; }
 static void SurfDrawTexturedUv(int,int,int,int,int,float,float,float,float) { ++textures; }
 static void XhairDrawHudFallback(int,int) { ++fallbacks; }
 static int g_hudXhairIds[5]={-1,-1,-1,-1,-1},allocatedIds=0;
@@ -276,6 +282,11 @@ int main() {
     assert(CrosshairAllOff()); // global visibility hides the reticle only
     g_xhairSettings.hideAll=false;assert(!CrosshairAllOff()); // TPS alone owns the reticle
     g_optClientTpsAim=false;assert(CrosshairAllOff());
+    // Switching views keeps the suite sight. TPS supplies a cross only without a sight.
+    SyncCenter(true,false); assert(suiteActive);
+    SyncCenter(true,true); SurfDrawTpsAimCenter(); assert(suiteActive && centerLines==0);
+    SyncCenter(false,true); SurfDrawTpsAimCenter(); assert(!suiteActive && centerLines>0);
+    SyncCenter(false,false);
     // Suite reticle is not demoted by other Skeeto styles; suite alone keeps the path alive.
     assert(!CrosshairAllOff(true));
     g_xhairSettings.hideAll=true;assert(CrosshairAllOff(true));
@@ -332,7 +343,17 @@ def run():
     styles = xhair_tick[xhair_tick.index("const bool explicitStyle"):xhair_tick.index("static bool s_allOffPosted")]
     source += "static bool CrosshairAllOff(bool enabled=false) { "
     source += styles.replace("SignalEnabled(SigReticle)", "enabled")
-    source += "return " + all_off + "; }\n" + CASES
+    source += "return " + all_off + "; }\n"
+    source += proxy[proxy.index("void SurfDrawTpsAimCenter() {"):proxy.index("bool XhairThirdPersonActive() {")]
+    source += """static void SyncCenter(bool suite, bool tpsCenter) {
+        const bool feat=true,ingame=true,hideScene=false,transitionQuiet=false;
+        const bool gameUiVisible=false,localAlive=true,thirdFix=false,reachHidesXhair=false;
+    """
+    source += xhair_tick[xhair_tick.index("const bool centerVisible"):xhair_tick.index("const bool wantRing")]
+    source += """suiteActive=wantSuite;
+        g_tpsAimCenterVisible.store(tpsCenter);
+        assert(!wantOverlay);
+    }""" + CASES
     # Validate the new UI against real calls, without inheriting unrelated catalog defects.
     catalog = dict(re.findall(r'SKEETO_UI\((TpsAim\w+),\s*('+check_ui_text.WIDE+r')\)',
         locate("skeeto_ui_en.inc").read_text(encoding="utf-8-sig")))

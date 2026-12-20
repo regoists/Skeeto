@@ -10,11 +10,13 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 - Skeeto 菜单首页新增「设计哲学与愿景」，主菜单每一页的版本号下方均显示「Make L4D2 yours.」。
 修复：
 - 修复特感控人时头部标记消失的问题。
+- 修复开启第三人称弹道修正后，HUD 套件准星被默认小十字替换的问题。
 	Skeeto Core:
 Added:
 - The first item on the Skeeto home menu now opens Philosophy and Vision. Every home menu page displays “Make L4D2 yours.” below the version number.
 Fixed:
 - Fixed the special-infected head mark disappearing while that infected is pinning a survivor.
+- Fixed the default cross replacing the HUD suite crosshair when third-person aim correction was active.
 
 ## 2.3.2（2026-12-20）
 	Skeeto核心：

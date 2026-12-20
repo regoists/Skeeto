@@ -15,6 +15,7 @@
 #include "shared/skeeto_trace_types.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "view/skeeto_xhair_style.h"
+#include "view/skeeto_xhair_engine.h"
 #include "view/skeeto_xhair_palette.h"
 #include "shared/skeeto_ui_text.h"
 #include "settings/skeeto_settings_registry.h"
@@ -677,10 +678,9 @@ void SurfDrawTpsAimCenter() {
 	if (!g_tpsAimCenterVisible.load(std::memory_order_acquire) || SkeetoXhairSuppressed()
 		|| g_xhairSettings.thirdPersonEnabled || !MenuEnsureSurf()) return;
 	// Reuse the chosen static style, so the screenshot and game rendering agree.
-	// Without a static/texture selection, native third person has no stock reticle:
-	// provide a small center cross. The global crosshair visibility switch still wins.
 	if (g_xhairSettings.enabled) { SurfDrawHudXhair(); return; }
-	if (g_xhairSettings.textureEnabled) return;
+	// Only supply the fallback cross when there is no selected center sight.
+	if (g_xhairSettings.textureEnabled || XhairSuiteActive()) return;
 	int sw=0,sh=0;
 	if (!SurfGetScreenSize(&sw,&sh) || sw<80 || sh<80) return;
 	const int x=sw/2,y=sh/2,arm=sh/180>3?sh/180:3;

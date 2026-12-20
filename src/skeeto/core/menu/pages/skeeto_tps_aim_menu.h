@@ -31,7 +31,7 @@ void TpsAimMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLOR
 	line(y, MenuToggleRgb(TpsAimAacEnabled()), buf);
 	y += MenuDesignLineH();
 	y = SurfWrapDesign(y, cHint, UiText(UiId::TpsAimAacHint, L"    AAC默认关闭。开启后视差变化平缓过渡，射线失效后短暂暂停。过渡期间瞄准可能偏离中心；不保证所有服务器放行。"), MenuHintGap());
-	y = SurfWrapDesign(y, cHint, UiText(UiId::TpsAimMarkerHint, L"    与「第三人称准星」独立。居中样式沿用静态或贴图准星，未选择时使用小十字；同时开启第三人称准星时，标记显示修正后的射线落点。"), MenuHintGap());
+	y = SurfWrapDesign(y, cHint, UiText(UiId::TpsAimMarkerHint, L"    与「第三人称准星」独立。沿用 HUD 套件、静态或贴图准星，均未启用时使用小十字；同时开启第三人称准星时，标记显示修正后的射线落点。"), MenuHintGap());
 	y = SurfWrapDesign(y, RGB(255, 220, 80), UiText(UiId::TpsAimCommandHint, L"    控制台：skeeto_tps_aim 0 关闭 / 1 开启 / status 查看状态；不带参数查看状态。"), MenuHintGap());
 	footer();
 }
