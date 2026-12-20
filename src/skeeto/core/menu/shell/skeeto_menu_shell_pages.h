@@ -193,9 +193,8 @@ bool MenuShellDiscoveryRequest(bool newSearch);
 bool MenuShellStyleAdjust(int dir);
 int MenuShellRootSubForTargetPage(int targetPage);
 
-template <class Line, class Rule, class Footer, class PageNav>
-void MenuShellRootPaint(Line line, Rule rule, Footer footerNav, PageNav pageNav,
-	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cAccent) {
+template <class Line>
+void MenuShellRootPaint(Line line, COLORREF cTitle, COLORREF cText, COLORREF cAccent) {
 	if (g_menuPage != kMenuPageRoot) return;
 	wchar_t buf[192]{};
 const int subN = MenuPageSubCount(0);
@@ -211,41 +210,30 @@ auto homeFooter = [&]() {
 	SurfText(MenuSx(14), MenuSy(fy), cAccent, ft);
 };
 const int rh = MenuDesignLineH() + 6;
-if (g_menuSub == 0) {
+if (g_menuSub == 0)
 	swprintf_s(buf, 192, L"Skeeto  v%s", SKEETO_VERSION_W);
-	line(10, cTitle, buf);
-	const int mottoY = 10 + rh;
-	line(mottoY, cTitle, L"Make L4D2 yours.");
-	if (!g_menuLayoutDry) {
-		const int y = MenuSy(mottoY + rh);
-		SurfColor(GetRValue(cText), GetGValue(cText), GetBValue(cText), 140);
-		SurfLine(MenuSx(10), y, MenuSx(MenuFrameDesignW() - 10), y);
-	}
-	for (int row = 0; row < kMenuRootItemsPerPage; ++row) {
-		const MenuRootItem* item = MenuRootItemAt(g_menuSub, row + 1);
-		if (!item) break;
-		wchar_t text[192]{};
-		wcsncpy_s(text, _countof(text), UiText(item->labelId, item->fallback), _TRUNCATE);
-		MenuRenumberItem(text, _countof(text), row + 1);
-		const int y = mottoY + rh + 10 + row * rh;
-		if (item->targetPage == kMenuPageCustomHudHub && g_optPauseSampling) {
-			swprintf_s(buf, 192, L"%s %s", text, UiText(UiId::HudPausedSuffix, L"（已暂停）"));
-			line(y, RGB(255, 205, 72), buf);
-		} else {
-			line(y, cText, text);
-		}
-	}
-} else {
+else
 	swprintf_s(buf, 192, L"Skeeto (%d/%d)  v%s", g_menuSub + 1, subN, SKEETO_VERSION_W);
-	line(10, cTitle, buf);
-	rule();
-	const int first = g_menuSub * kMenuRootItemsPerPage;
-	for (int row = 0; row < kMenuRootItemsPerPage && first + row < MenuRootItemCount(); ++row) {
-		const MenuRootItem& item = kMenuRootItems[first + row];
-		wchar_t text[192]{};
-		wcsncpy_s(text, _countof(text), UiText(item.labelId, item.fallback), _TRUNCATE);
-		MenuRenumberItem(text, _countof(text), row + 1);
-		line(52 + row * rh, cText, text);
+line(10, cTitle, buf);
+const int mottoY = 10 + rh;
+line(mottoY, cTitle, L"Make L4D2 yours.");
+if (!g_menuLayoutDry) {
+	const int y = MenuSy(mottoY + rh);
+	SurfColor(GetRValue(cText), GetGValue(cText), GetBValue(cText), 140);
+	SurfLine(MenuSx(10), y, MenuSx(MenuFrameDesignW() - 10), y);
+}
+for (int row = 0; row < kMenuRootItemsPerPage; ++row) {
+	const MenuRootItem* item = MenuRootItemAt(g_menuSub, row + 1);
+	if (!item) break;
+	wchar_t text[192]{};
+	wcsncpy_s(text, _countof(text), UiText(item->labelId, item->fallback), _TRUNCATE);
+	MenuRenumberItem(text, _countof(text), row + 1);
+	const int y = mottoY + rh + 10 + row * rh;
+	if (item->targetPage == kMenuPageCustomHudHub && g_optPauseSampling) {
+		swprintf_s(buf, 192, L"%s %s", text, UiText(UiId::HudPausedSuffix, L"（已暂停）"));
+		line(y, RGB(255, 205, 72), buf);
+	} else {
+		line(y, cText, text);
 	}
 }
 if (subN > 1) {

@@ -338,7 +338,7 @@ void MenuPaintEngine() {
 			MenuDiscoveryPaint(line,rule,footerNav,pageNav,cTitle,cText,cHint,cAccent);
 			break;
 		case kMenuPageRoot:
-			MenuShellRootPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cAccent);
+			MenuShellRootPaint(line, cTitle, cText, cAccent);
 			break;
 		case kMenuPageCrashGuard:
 		case kMenuPageClearDecals:
