@@ -721,6 +721,27 @@ int main() {
             assert(counterMasks[i]==counterMasks[j]);
         }
     }
+    // Replay a full announcement without the list, including the expiry frame.
+    for (auto suite : {HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi}) {
+        g_hudSuite=suite;
+        HudSuiteMask(suite)=1<<SigAnnouncement;
+        width=1280; height=720;
+        assert(SignalHudBegin());
+        squad();
+        victimKind=kKfVicHunter; missing=false;
+        const int before=uploads;
+        for (DWORD age : {0u,90u,180u,740u,1249u,1250u}) {
+            killAge=age; portraits=feedIcons=feedNodes=calls=0;
+            dispatches();
+            assert(portraits==int(age<1250) && !feedIcons && uploads==before);
+            assert(feedNodes==2*int(isOrbit() && age<1250));
+            assert(calls<=8);
+        }
+        killAge=300; victimKind=kKfVicWitch;
+        witchIcons=portraits=0;
+        dispatches();
+        assert(witchIcons==1 && !portraits);
+    }
     Gdiplus::GdiplusShutdown(token);
     puts("PASS SIGNAL, DEAD PRINT, ORBIT and KOI layout, AA, gear, survivor ownership, independent feed, portrait fallback, victim colors and UI reload");
 }

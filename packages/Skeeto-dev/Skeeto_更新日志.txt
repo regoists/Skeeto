@@ -4,7 +4,7 @@
 欢迎提交 Issue 和 PR，和社区一起维护与开发 Skeeto。
 Issues and pull requests are welcome. Join the community in maintaining and developing Skeeto.
 
-## 未发布 / Unreleased
+## 2.3.2（2026-12-20）
 	Skeeto核心：
 新增：
 - 世界 HUD 新增「队友尸体标记」，默认关闭。队友普通死亡后，在尸体位置显示标记，并给尸体描边。坠崖后的布娃娃尸体暂不标记。
@@ -17,7 +17,7 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 - 每套 HUD 套件的组件页各自增加「在场特感数量」和「地图和计时器」开关，默认开启。关闭在场特感后，导演显示会上移对齐。
 - 锦鲤、轨道和末日铅印的世界时间与关卡计时，冒号上下两点改为竖直对齐。
 - 高爆弹和燃烧弹图标旁显示剩余特殊弹药数量。
-- SIGNAL、末日铅印和锦鲤的击杀广播改成各自的样式。四套 HUD 的在场特感、Tank、Witch 使用同一套全身剪影。
+- 底部击杀广播按套件重新设计。SIGNAL 用双侧波形，末日铅印用撕边照片和套印，ORBIT 用环绕头像的双星，锦鲤用朱印和舒展的金色花瓣。四套 HUD 的在场特感、Tank、Witch 使用同一套全身剪影。
 - 自定义 HUD 的推击疲劳绘制样式改为按显示尺寸烘焙后再原尺寸贴图。
 修复：
 - 修复倒地救援 HUD 在读不到进度时显示 0% 的问题。进度未知时显示“--”，并用滚动条表示正在救援。
@@ -36,7 +36,7 @@ Changed:
 - Each HUD suite component page now has its own switches for the special infected count and the map and timer. Both default on. Turning off the special infected count moves the director display up to close the gap.
 - KOI, ORBIT and DEAD PRINT now stack the two colon dots in world time and the round timer.
 - Explosive and incendiary ammo icons now show the remaining special rounds beside them.
-- SIGNAL, DEAD PRINT and KOI kill announcements now follow each suite's style. All four HUD suites use the same full-body silhouettes for the special infected, Tank and Witch counters.
+- Kill announcements now feature twin waveforms in SIGNAL, a torn photo and overprint in DEAD PRINT, twin satellites circling the portrait in ORBIT, and a vermilion seal with gold petals in KOI. All four HUD suites use the same full-body silhouettes for the special infected, Tank and Witch counters.
 - The custom shove fatigue drawn style now bakes its readout at display size and stamps it 1:1.
 Fixed:
 - Fixed the downed-revive HUD showing 0% when the revive progress cannot be read. Unknown progress now shows "--" and a sweeping bar.

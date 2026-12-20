@@ -1377,6 +1377,72 @@ void koiFeed(const KillFeedEntry& row,int y,COLORREF victim,float motion) {
 	else stamp(KoiStar,right-28,y-15,Gold,171);
 }
 
+// One local event, one portrait lookup. Only the surrounding artwork moves
+// after entry, so a second kill can replace this one without inheriting motion.
+void announcement(const KillFeedEntry& row,COLORREF c) {
+	const int cx=ui.w/2;
+	const int margin=isKoi() ? (std::max)(ui.koi.roster+72,88) : isPrint() ? 222 : 104;
+	const float entering=1.f-(std::min)(1.f,row.age/180.f);
+	const float leaving=(std::max)(0.f,(float(row.age)-1080.f)/170.f);
+	const int lift=int(16*entering*entering+10*leaving*leaving);
+	const int y=ui.h-margin+lift;
+	const int reveal=int(39*(1-entering*entering)*(1-leaving));
+	const int portrait=KillFeedBindVictimPortrait(row.victimKind);
+	auto face=[&](int x) {
+		if (portrait>=0) {
+			tint(RGB(255,255,255),255);
+			SurfDrawTextured(ui.px(x-24),ui.px(y-24),ui.px(x+24),ui.px(y+24),portrait);
+		} else if (row.victimKind==kKfVicWitch) stamp(Witch,x-16,y-16,c);
+		else stamp(Toast,x-26,y-24,c);
+	};
+	const auto headline=row.headshot ? UiText(UiId::SignalHeadshot,L"爆头") : UiText(UiId::SignalKill,L"击杀");
+	if (isOrbit()) {
+		// The portrait anchors two readings. A pair of satellites converges on the socket.
+		const auto beam=row.headshot ? Gold : Mint;
+		soft(Glow,cx-278,y-44,556,88,Ink,244);
+		soft(Glow,cx-98,y-52,196,104,Ion,183);
+		stamp(OrbitSocket,cx-33,y-33,beam);
+		face(cx);
+		const float phase=entering*1.35f+.0016f*row.age;
+		const int dx=int(42*sinf(phase)),dy=int(42*cosf(phase));
+		stamp(FeedNode,cx+dx-8,y+dy-8,beam);
+		stamp(FeedNode,cx-dx-8,y-dy-8,c);
+		label(ui.name,cx-211,y,151,headline,beam,true);
+		label(ui.name,cx+60,y,151,row.victim,c);
+	} else if (isKoi()) {
+		// The seal holds the portrait while the ink and the petals travel outwards.
+		soft(KoiWash,cx-163,y-48,285+reveal,96,Ink,239);
+		stamp(KoiSeal,cx-131,y-43,RGB(200,43,22));
+		face(cx-88);
+		stamp(KoiPetal,cx-147-reveal,y-10+lift,Gold);
+		stamp(KoiPetal,cx+111+reveal,y-10-lift,Gold);
+		label(ui.caption,cx-36,y-15,145,headline,row.headshot ? Gold : Paper);
+		label(ui.name,cx-36,y+12,145,row.victim,c);
+	} else if (isPrint()) {
+		// A torn photo stub and a red overprint, kept above the moth.
+		brush(cx-148,y-37,300,74,Ink,246);
+		brush(cx-132,y-32,80,64,Paper);
+		face(cx-92);
+		for (int i=-2;i<=2;++i) box(cx-47,y+12*i-3,3,6,Muted,202);
+		const int w=feedWidth(ui.name,headline,146);
+		brush(cx-38,y-31,w+20,33,row.headshot ? Coral : Gold);
+		label(ui.name,cx-28,y-14,w,headline,Ink);
+		label(ui.caption,cx-28,y+15,155,row.victim,c);
+		stamp(Tick,cx+136+reveal/3,y-11,Paper);
+		stamp(Tick,cx+148+reveal/3,y-11,Coral);
+	} else {
+		// Twin waveforms open from the centre of the broadcast.
+		const auto beam=row.headshot ? Gold : Mint;
+		soft(Glow,cx-249,y-55,498,110,Ink,254);
+		for (int side : {-1,1})
+			stamp(Pulse,cx+side*(150+reveal)-27,y-16,beam,235,19-reveal/2,35+reveal/2);
+		face(cx-88);
+		stamp(Divider,cx-52,y-17,beam);
+		label(ui.caption,cx-28,y-14,154,headline,beam);
+		label(ui.name,cx-28,y+12,154,row.victim,c);
+	}
+}
+
 void dispatches() {
 	const bool feed = SignalEnabled(SigFeed);
 	const bool announce = SignalEnabled(SigAnnouncement);
@@ -1414,77 +1480,7 @@ void dispatches() {
 
 		if (!announce || toast || !row.local || !row.infected || row.age >= 1250u) continue;
 		toast = true;
-		const int cx = ui.w/2;
-		const int aboveBottom=isKoi() ? (std::max)(ui.koi.roster+62,82) : isPrint() ? 222 : 104;
-		const int y=ui.h-aboveBottom+int(row.age<150u ? (150u-row.age)/(isPrint() ? 10 : 8) : 0);
-		const int portrait = KillFeedBindVictimPortrait(row.victimKind);
-		const int spread = (std::min)(39,int(row.age/5u));
-		const auto headline=row.headshot ? UiText(UiId::SignalHeadshot,L"爆头") : UiText(UiId::SignalKill,L"击杀");
-		if (isOrbit()) {
-			soft(Glow,cx-204,y-44,408,88,Ink,239);
-			soft(Glow,cx-157,y-42,159,84,Ion,159);
-			stamp(OrbitSocket,cx-118,y-33,Mint);
-			if (portrait >= 0) {
-				tint(RGB(255,255,255),255);
-				SurfDrawTextured(ui.px(cx-109),ui.px(y-24),ui.px(cx-61),ui.px(y+24),portrait);
-			} else if (row.victimKind == kKfVicWitch) {
-				stamp(Witch,cx-101,y-16,c);
-			} else {
-				stamp(Toast,cx-111,y-24,c);
-			}
-			label(ui.name,cx-48,y-10,146,headline,Paper);
-			label(ui.caption,cx-48,y+14,146,row.victim,c);
-			box(cx-125-spread,y,spread,2,Mint);
-			box(cx+62,y,spread,2,Mint);
-		} else if (isKoi()) {
-			soft(KoiWash,cx-188,y-46,376,92,Ink,200);
-			stamp(KoiSeal,cx+102,y-40,RGB(200,43,22));
-			stamp(KoiPetal,cx-184,y-10,Gold);
-			if (portrait >= 0) {
-				tint(RGB(255,255,255),255);
-				SurfDrawTextured(ui.px(cx-142),ui.px(y-26),ui.px(cx-90),ui.px(y+26),portrait);
-			} else if (row.victimKind == kKfVicWitch) {
-				stamp(Witch,cx-132,y-16,c);
-			} else {
-				stamp(Toast,cx-142,y-24,c);
-			}
-			label(ui.caption,cx-82,y-22,120,headline,Gold);
-			label(ui.name,cx-82,y+6,176,row.victim,c);
-			stamp(KoiPetal,cx+127,y-7,Gold);
-		} else if (isPrint()) {
-			brush(cx-150,y-34,300,68,Paper,110);
-			for (int i=0;i<3;++i) {
-				tint(Ink,180);
-				SurfFill(ui.px(cx-138),ui.px(y-18+i*14),ui.px(cx-130),ui.px(y-12+i*14));
-			}
-			if (portrait >= 0) {
-				tint(RGB(255,255,255),255);
-				SurfDrawTextured(ui.px(cx-118),ui.px(y-24),ui.px(cx-70),ui.px(y+24),portrait);
-			} else if (row.victimKind == kKfVicWitch) {
-				stamp(Witch,cx-110,y-16,c);
-			} else {
-				stamp(Toast,cx-120,y-24,c);
-			}
-			const int titleWidth=(std::min)(120,int(SurfTextWFont(ui.name.handle,headline)/ui.scale)+4);
-			brush(cx-52,y-26,titleWidth+18,28,Coral);
-			label(ui.name,cx-44,y-12,120,headline,Ink);
-			label(ui.caption,cx-52,y+16,170,row.victim,c);
-			box(cx-52,y+8,150,2,Coral,200);
-		} else {
-			soft(Glow,cx-196,y-40,392,80,Ink,210);
-			stamp(Pulse,cx-188,y-16,Mint);
-			if (portrait >= 0) {
-				tint(RGB(255,255,255),255);
-				SurfDrawTextured(ui.px(cx-118),ui.px(y-24),ui.px(cx-70),ui.px(y+24),portrait);
-			} else if (row.victimKind == kKfVicWitch) {
-				stamp(Witch,cx-110,y-16,c);
-			} else {
-				stamp(Toast,cx-120,y-24,c);
-			}
-			label(ui.caption,cx-56,y-20,150,headline,Mint);
-			label(ui.name,cx-56,y+8,170,row.victim,c);
-			box(cx-56,y+28,168,2,c,220);
-		}
+		announcement(row,c);
 		if (!feed) break;
 	}
 }

@@ -13,8 +13,22 @@ For a new visual identity, try different ways to group health, ammo, equipment a
 | SIGNAL | Health and squad on the lower left, weapon information on the lower right | Two stable groups let the player learn where to glance for each task. |
 | DEAD PRINT | A roster along the top, health and ammo flanking a moth, equipment fanned into a hand | An illustration can separate readings. The lift of a selected card makes the active slot legible even without color. |
 | ORBIT | Paired health arcs overhead, ammo dial at lower left, teammates down the right | A changing arc gives a quick estimate. The number inside gives precision. Both should report the same state. |
+| KOI | A ripple at the upper left, an equipment scroll on the right and a low horizontal roster | Keep a clear space for temporary messages above the actual roster, including when the player hides it. |
 
 These examples explain choices. A future suite can use a different structure, medium or rendering path. When drawing on a commercial game, identify a specific problem its UI solves and adapt that principle to Skeeto's combat pace, roster sizes and display constraints.
+
+## Give related components different jobs
+
+For an established suite, pick one recognizable detail to carry across components. SIGNAL can echo its waveform while KOI can reuse a seal. Vary the reading order to suit the task. Preserve shared meanings such as victim colors, threat states and the point of aim. Treat the examples below as prompts for testing, not mandatory motifs.
+
+| Component | What the player needs | Useful stress case |
+| --- | --- | --- |
+| Kill feed | Scan who used which weapon against whom | Mix self and teammate kills, long names, melee and missing weapons. Check alignment across four rows with and without headshots. |
+| Personal announcement | Recognize the victim and the outcome in one glance | Let a newer teammate event precede the local kill. Replay rapid replacement, Witch and missing portraits. Keep the subject readable while secondary details move. |
+| Crosshair and ammo gauge | Keep a precise aim point and judge remaining shots peripherally | Compare empty, one shot, full, temporary extra rounds and unknown capacity. Check odd screen dimensions, overlapping independent sights and an unobstructed center. |
+| Roster and counters | Locate a teammate or threat without searching again | Pair the busiest roster with a corner map, then hide teammates or one component. Check the released space and surrounding labels. |
+
+For motion, compare first visible, settled, last visible and expired frames at actual scale. Include the full path of moving artwork in the layout budget. A panel can fit at rest and collide on entry. Use the event age for a short self-contained effect. Keep any borrowed label or portrait binding inside its valid paint lifetime. Verify that animation does not trigger an atlas upload every frame.
 
 ## Visual emphasis
 
