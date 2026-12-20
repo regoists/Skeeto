@@ -9,14 +9,14 @@
 #endif
 #include <Windows.h>
 
-enum class HelpDebugMenuAction : unsigned char { ToggleDebugLog, OpenDisclaimer, OpenDeveloperUrl, OpenOpenSourceUrl, OpenSponsorUrl, OpenPhilosophy };
-struct HelpDebugMenuItem { HelpDebugMenuAction action; int targetPage; };
+enum class HelpDebugMenuAction : unsigned char { ToggleDebugLog, OpenDisclaimer, OpenDeveloperUrl, OpenOpenSourceUrl, OpenSponsorUrl };
+struct HelpDebugMenuItem { HelpDebugMenuAction action; };
 static constexpr HelpDebugMenuItem kHelpDebugMenuItems[] = {
-	{HelpDebugMenuAction::ToggleDebugLog, -1}, {HelpDebugMenuAction::OpenDisclaimer, -1},
-	{HelpDebugMenuAction::OpenDeveloperUrl, -1}, {HelpDebugMenuAction::OpenOpenSourceUrl, -1},
-	{HelpDebugMenuAction::OpenSponsorUrl, -1}, {HelpDebugMenuAction::OpenPhilosophy, kMenuPagePhilosophy},
+	{HelpDebugMenuAction::ToggleDebugLog}, {HelpDebugMenuAction::OpenDisclaimer},
+	{HelpDebugMenuAction::OpenDeveloperUrl}, {HelpDebugMenuAction::OpenOpenSourceUrl},
+	{HelpDebugMenuAction::OpenSponsorUrl},
 };
-static_assert(_countof(kHelpDebugMenuItems) == 6 && _countof(kHelpDebugMenuItems) <= kMenuItemsPerPage,
+static_assert(_countof(kHelpDebugMenuItems) == 5 && _countof(kHelpDebugMenuItems) <= kMenuItemsPerPage,
 	"help/debug settings must stay within one numbered page");
 
 
@@ -74,9 +74,6 @@ for (int i = 0; i < SinglePageMenuItemCount(kHelpDebugMenuItems); ++i) {
 		break;
 	case HelpDebugMenuAction::OpenOpenSourceUrl:
 		wcsncpy_s(buf, _countof(buf), UiText(UiId::SkeetoOpenSourceEntry, L"[4] skeeto开源仓库"), _TRUNCATE);
-		break;
-	case HelpDebugMenuAction::OpenPhilosophy:
-		wcsncpy_s(buf, _countof(buf), UiText(UiId::AboutEntry, L"[6] 设计哲学与愿景 【进入说明】"), _TRUNCATE);
 		break;
 	case HelpDebugMenuAction::OpenSponsorUrl:
 		wcsncpy_s(buf, _countof(buf), UiText(UiId::SkeetoSponsorEntry, L"[5] 赞助 Skeeto"), _TRUNCATE);

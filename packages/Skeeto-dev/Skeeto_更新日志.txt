@@ -7,12 +7,12 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 ## 未发布 / Unreleased
 	Skeeto核心：
 新增：
-- Skeeto 菜单的「关于 Skeeto」页面新增了「设计哲学与愿景」。
+- Skeeto 菜单首页新增「设计哲学与愿景」。
 修复：
 - 修复特感控人时头部标记消失的问题。
 	Skeeto Core:
 Added:
-- The About Skeeto menu now includes a Philosophy and Vision page.
+- The first item on the Skeeto home menu now opens Philosophy and Vision.
 Fixed:
 - Fixed the special-infected head mark disappearing while that infected is pinning a survivor.
 

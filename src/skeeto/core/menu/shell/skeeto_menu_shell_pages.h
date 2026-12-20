@@ -27,7 +27,8 @@ struct MenuRootItem {
 };
 static constexpr int kMenuRootItemsPerPage = kMenuItemsPerPage;
 static constexpr MenuRootItem kMenuRootItems[] = {
-	{UiId::FindRootSearch,L"[1] 搜索功能",MenuRootAction::OpenSearch,kMenuPageSearch,true},
+	{UiId::AboutEntry, L"[1] 设计哲学与愿景", MenuRootAction::OpenPage, kMenuPagePhilosophy, true},
+	{UiId::FindRootSearch, L"[2] 搜索功能", MenuRootAction::OpenSearch, kMenuPageSearch, true},
 	{UiId::Text_bbdb9fb3, L"[1] 命中反馈", MenuRootAction::OpenPage, kMenuPageHitFeedback, false},
 	{UiId::Text_9882479e, L"[2] 准星设置", MenuRootAction::OpenPage, kMenuPageCrosshairHub, false},
 	{UiId::Text_03a08d5f, L"[4] 战斗信息可视化", MenuRootAction::OpenPage, kMenuPageCustomHudHub, false},
@@ -70,7 +71,7 @@ static const MenuRootItem* MenuRootItemAt(int subpage, int digit) {
 	const int index = subpage * kMenuRootItemsPerPage + digit - 1;
 	return index >= 0 && index < MenuRootItemCount() ? &kMenuRootItems[index] : nullptr;
 }
-static_assert(MenuRootItemCount() == 24, "root menu item count changed; review pagination and key mapping");
+static_assert(MenuRootItemCount() == 25, "root menu item count changed; review pagination and key mapping");
 static_assert(MenuRootPageCount() == 3, "root menu pagination changed; review visible slots");
 ;
 
@@ -214,7 +215,7 @@ if (g_menuSub == 0) {
 	swprintf_s(buf, 192, L"Skeeto  v%s", SKEETO_VERSION_W);
 	line(10, cTitle, buf);
 	const int mottoY = 10 + rh;
-	line(mottoY, cTitle, UiText(UiId::AboutMotto, L"把选择权交给玩家自己"));
+	line(mottoY, cTitle, L"Make L4D2 yours.");
 	if (!g_menuLayoutDry) {
 		const int y = MenuSy(mottoY + rh);
 		SurfColor(GetRValue(cText), GetGValue(cText), GetBValue(cText), 140);

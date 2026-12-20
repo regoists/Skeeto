@@ -11,7 +11,7 @@ bool HelpDebugMenuKey(int digit) {
 	if (!reading && g_menuPage != kMenuPageHelpDebug) return false;
 
 	if (digit == 0) {
-		g_menuPage = reading ? kMenuPageHelpDebug : kMenuPageRoot;
+		g_menuPage = kMenuPageRoot;
 		g_menuSub = reading ? 0 : 2;
 		EngClientCmd("play buttons/button11");
 		return true;
@@ -20,10 +20,6 @@ bool HelpDebugMenuKey(int digit) {
 	const auto* item = SinglePageMenuItemAt(kHelpDebugMenuItems, g_menuSub, digit);
 	if (!item) return true;
 	switch (item->action) {
-	case HelpDebugMenuAction::OpenPhilosophy:
-		g_menuPage = item->targetPage;
-		EngClientCmd("play buttons/button14");
-		return true;
 	case HelpDebugMenuAction::ToggleDebugLog:
 		if (g_debugLogLaunch) {
 			EngClientCmd("play buttons/button10");

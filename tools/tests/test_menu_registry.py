@@ -126,13 +126,13 @@ overlay_ammo_items = table_body(source("skeeto_overlay_hud_menu.h"), "static con
 overlay_reload_items = table_body(source("skeeto_overlay_hud_menu.h"), "static constexpr OverlayHudEditMenuItem kOverlayReloadEditItems[] = {")
 overlay_fire_items = table_body(source("skeeto_overlay_hud_menu.h"), "static constexpr OverlayHudEditMenuItem kOverlayFireEditItems[] = {")
 
-assert initializer_count(root_items) == 24
+assert initializer_count(root_items) == 25
 root_ids = re.findall(r'\{UiId::(\w+),', root_items)
-assert root_ids[0] == "FindRootSearch"
+assert root_ids[:2] == ["AboutEntry", "FindRootSearch"]
 assert "FindRootOverview" not in root_ids
-assert root_ids[5:7] == ["HudSuites", "GameUiRootEntry"]
-assert root_ids[8:10] == ["FastLoadEntry", "MainBackgroundEntry"]
-assert root_ids[10] == "NavRoot", "navigation stays on the second root page"
+assert root_ids[6:8] == ["HudSuites", "GameUiRootEntry"]
+assert root_ids[9:11] == ["FastLoadEntry", "MainBackgroundEntry"]
+assert root_ids[11] == "NavRoot", "navigation stays on the second root page"
 # Root rendering renumbers an existing prefix; absent prefixes lose the key hint.
 english = locate("skeeto_ui_en.inc").read_text(encoding="utf-8")
 for ui_id, chinese in re.findall(r'\{UiId::(\w+), L"([^"\n]*)"', root_items):
@@ -639,7 +639,7 @@ assert "for (const auto& item : kMainUiActions) if (item.action == action) retur
 assert "static_assert(MainUiActionCatalogUnique()" in EDITOR
 
 print(
-    "menu registry wiring passed: root=24, main-menu setup=5, combat=14, "
+    "menu registry wiring passed: root=25, main-menu setup=5, combat=14, "
     f"navigation=4, world HUD={initializer_count(world_items)}, sound volume=17, serialized actions={len(action_ids)}"
 )
 

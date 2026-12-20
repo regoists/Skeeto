@@ -2738,6 +2738,7 @@
     FindAboutLocal,
     FindAboutCareer,
     FindAboutMenuStyle,
+    FindAboutPhilosophy,
     FindAboutHelp,
     FindAboutPlugins,
     FindAboutChat,
