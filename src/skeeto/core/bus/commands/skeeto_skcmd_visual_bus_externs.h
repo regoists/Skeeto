@@ -1,6 +1,7 @@
 #pragma once
 #include <Windows.h>
 #include <cstdint>
+#include "clientux/system/skeeto_spotlight.h"
 
 int CmdArgC(const int* cmd);
 const char* CmdArg(const int* cmd, int i);
@@ -15,12 +16,6 @@ bool PluginMenuRefresh();
 
 extern bool g_optPluginPlatform;
 extern bool g_optClientBotNames;
-extern bool g_optSpotlightVision;
-extern int g_spotlightBrightnessPct;
-extern int g_spotlightRadius;
-extern int g_spotlightColorR;
-extern int g_spotlightColorG;
-extern int g_spotlightColorB;
 extern int g_teamWorldNamesColor;
 extern int g_teamWorldNamesSize;
 extern bool g_menuVisible;

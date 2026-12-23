@@ -4,6 +4,14 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include <atomic>
 
+bool g_optSpotlightVision = false;    // client-only keyed omni dlight
+int g_spotlightBrightnessPct = 115;   // 20–200%; default brighter than v1
+int g_spotlightRadius = 350;           // Source units, 250–1200; GPU cost scales sharply with lit area
+int g_spotlightColorR = 235;
+int g_spotlightColorG = 240;
+int g_spotlightColorB = 230;
+int g_spotlightMenuSel = 0;            // 0=brightness 1=radius 2/3/4=RGB
+
 float SpotlightClampedOffset(const float* eye);
 
 // SpotlightVision nest. Paint-thread Tick; dlight pointer dies on map change (Reset).

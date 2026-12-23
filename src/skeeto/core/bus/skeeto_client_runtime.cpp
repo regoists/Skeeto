@@ -915,13 +915,6 @@ int g_soundVolumeAuxSel = -1; // hit / background / safe / last, or none
 constexpr int kAudioMixerConVarCount = 21; // master + 17 categories + hit + safe + last-man music
 void* g_audioMixerVars[kAudioMixerConVarCount]{};
 DWORD g_audioMixerSyncAt = 0;
-bool g_optSpotlightVision = false;    // client-only keyed omni dlight
-int g_spotlightBrightnessPct = 115;   // 20–200%; default brighter than v1
-int g_spotlightRadius = 350;           // Source units, 250–1200; GPU cost scales sharply with lit area
-int g_spotlightColorR = 235;
-int g_spotlightColorG = 240;
-int g_spotlightColorB = 230;
-int g_spotlightMenuSel = 0;            // 0=brightness 1=radius 2/3/4=RGB
 // g_optLocalViewRoll → skeeto_listen_local_settings.*
 bool g_optParry = false;
 bool g_optParryWhiteFlash = true;
