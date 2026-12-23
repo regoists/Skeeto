@@ -47,7 +47,6 @@ static_assert(options::LabelCount==unsigned(skeeto_nav::kRadarLabelCount)&&optio
 using radar_nav::Distance;
 // ---- host state -----------------------------------------------------------
 static bool radarReady,configured,entitySerialReady,parentHandleReady,directionSurfaceReady;
-static char radarMap[240];
 static int laserModelKey;
 static unsigned nextLaserModelProbe;
 struct StockModels {
@@ -63,7 +62,8 @@ static StockModels stockModels;
 static int utilityModelKeys[sizeof items::utilityModels/sizeof items::utilityModels[0]];
 static unsigned nextUtilityModelProbe;
 static void ResetDisplay();
-#include "navigation/skeeto_navigation/map_metadata.h"
+// Read-only view of the navigation-owned parse result.
+static const map_supply::Map& supplyHints=mapmeta::data;
 // live: the HUD may be drawn this frame (false while any menu/console is open); playerValid: the last evaluation found a
 // valid survivor/spectator source and is kept while Tick pauses for a menu (used for the status line and edit start).
 static bool live,playerValid,mapPending;static unsigned lastTick;
@@ -708,13 +708,17 @@ static void RefreshRadar(){
     mapPending=false;Configure();
     if(options::values[options::Enable])Log("Supply radar configure: %s (code %d)",radarReady?"ready":"rejected",configureFail);
 }
-static void StartMapNamed(const char* name){RefreshRadar();StartMap(name);}
-static void TickSupplyIdentity(unsigned now,bool minimapItems,bool minimapLaser,bool routeGoals){
-    if((!supplyScanReady&&!routeGoals)||(lastIdentityTick&&now-lastIdentityTick<25))return;
-    lastIdentityTick=now;
-    const bool radarItems=radarReady&&options::values[options::Enable]&&options::AnyEnabled();
-    SyncMetadata(minimapItems,radarItems,routeGoals);
-    ReadSupplyMap();
+static void StartRadarMap(){RefreshRadar();ClearMap();}
+// Shared 25 ms budget for the metadata step and the model identity probes.
+static bool IdentityDue(unsigned now,bool routeGoals){
+    if((!supplyScanReady&&!routeGoals)||(lastIdentityTick&&now-lastIdentityTick<25))return false;
+    lastIdentityTick=now;return true;
+}
+static bool RadarItemsWanted(){return radarReady&&options::values[options::Enable]&&options::AnyEnabled();}
+static int MetadataModes(bool radarItems){
+    return (radarItems&&options::values[options::MapMetadata]?mapmeta::Supplies:0)|(radarItems&&options::EnabledId(34)?mapmeta::SafehouseTarget:0);
+}
+static void PrepareIdentity(unsigned now,bool minimapItems,bool minimapLaser,bool radarItems){
     if(!supplyScanReady)return;
     PrepareLaserModel(now,minimapLaser||(radarItems&&options::Enabled(items::Label::Laser)));
     if(minimapItems||radarItems)PrepareUtilityModels(now,minimapItems);

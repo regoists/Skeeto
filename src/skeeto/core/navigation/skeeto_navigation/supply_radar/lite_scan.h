@@ -28,11 +28,7 @@ static void SetActiveSource(const RadarSource& next,unsigned now){
     if(activeSource.object!=next.object||activeSource.index!=next.index||activeSource.roaming!=next.roaming||activeSource.spectating!=next.spectating){ResetDisplay();}
     activeSource=next;activeSourceAt=now;viewOrigin=next.position;
 }
-static void ClearMap(){ResetDisplay();lastIdentityTick=0;laserModelKey=0;nextLaserModelProbe=nextUtilityModelProbe=0;memset(utilityModelKeys,0,sizeof utilityModelKeys);scan_profile::Reset();propertyCount=0;CloseSupplyMap();radarMap[0]=0;metadataMode=-1;activeSource={};live=playerValid=false;layout::End();}
-static void StartMap(const char* name){
-    ClearMap();if(!CopySafe(radarMap,sizeof radarMap,name))return;
-    for(unsigned i=0;radarMap[i];++i){if(radarMap[i]=='\\')radarMap[i]='/';if(radarMap[i]==':'||(radarMap[i]=='.'&&radarMap[i+1]=='.')){radarMap[0]=0;return;}}
-}
+static void ClearMap(){ResetDisplay();lastIdentityTick=0;laserModelKey=0;nextLaserModelProbe=nextUtilityModelProbe=0;memset(utilityModelKeys,0,sizeof utilityModelKeys);scan_profile::Reset();propertyCount=0;activeSource={};live=playerValid=false;layout::End();}
 static void Aggregate(Vec player){
     
     L4N_OBSERVE(++aggregatePasses);

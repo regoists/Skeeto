@@ -25,8 +25,12 @@
 #include <cmath>
 #include <cwchar>
 
-// Teammate cards, gather, and world teammate HUD.
+// Gather and reset below are the only writers; other units see const views.
+static TeamHudSlot s_teamHudSlots[kTeamHudMax]{}, s_teamHudLocal{};
+const TeamHudSlot (&g_teamHudSlots)[kTeamHudMax] = s_teamHudSlots;
+const TeamHudSlot& g_teamHudLocal = s_teamHudLocal;
 
+// Teammate cards, gather, and world teammate HUD.
 
 // =============================================================================
 // TeamHudSlot nest. Teammate / world-notice / revive / cap / map / ammo / item /
@@ -1117,8 +1121,8 @@ void TeamHudResetRuntimeState() {
 	g_teamHudGatherPaintAt = 0;
 	TeamHudPlayerInfoCacheClear();
 	memset(g_teamHudGearCache, 0, sizeof(g_teamHudGearCache));
-	memset(g_teamHudSlots, 0, sizeof(g_teamHudSlots));
-	g_teamHudLocal = {};
+	memset(s_teamHudSlots, 0, sizeof(s_teamHudSlots));
+	s_teamHudLocal = {};
 }
 
 int TeamHudPropFromName(const char* n) {
@@ -1565,8 +1569,8 @@ void TeamHudGather() {
 	g_teamHudGatherPaintAt = nowTick;
 	TeamHudPlayerInfoCacheClear();
 	for (int i = 0; i < kTeamHudMax; ++i)
-		g_teamHudSlots[i].present = false;
-	g_teamHudLocal = {};
+		s_teamHudSlots[i].present = false;
+	s_teamHudLocal = {};
 	if (!g_entlist) return;
 	const int local = EngLocal();
 
@@ -1652,12 +1656,12 @@ void TeamHudGather() {
 		if (faceCh < 0) faceCh = 0;
 		const bool isLocal = (i == local);
 		if (isLocal) {
-			TeamHudFillSlot(g_teamHudLocal, e, i, faceCh, true, true);
+			TeamHudFillSlot(s_teamHudLocal, e, i, faceCh, true, true);
 			continue;
 		}
 		if (teammateSlot >= kTeamHudMax)
 			continue;
-		TeamHudFillSlot(g_teamHudSlots[teammateSlot], e, i, faceCh, false, true);
+		TeamHudFillSlot(s_teamHudSlots[teammateSlot], e, i, faceCh, false, true);
 		++teammateSlot;
 	}
 }
@@ -2322,8 +2326,6 @@ const wchar_t* TeamHudCapVerb(int cap, bool hanging) {
 // =============================================================================
 
 
-TeamHudSlot g_teamHudSlots[kTeamHudMax]{};
-TeamHudSlot g_teamHudLocal{};
 
 TeamHudNameCacheEntry g_teamHudNameCache[16]{};
 int g_teamHudNameCacheN = 0;

@@ -10,6 +10,7 @@ BOUNDARIES = r"""
 #include <atomic>
 #include <cassert>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <intrin.h>
 #include "shared/skeeto_recv_proxy.h"
@@ -23,15 +24,24 @@ static bool SkeetoFeaturesOn() { return true; }
 static float WModelScaleClamp(float v) { return v; }
 static void Log(const char*, ...) {}
 
-struct Ent { void** vt; float scale; unsigned long handle; const char* cls; };
+struct Ent { void** vt; float scale; unsigned long handle; const char* cls;
+    char pad[0x6c0 - 16]; float (*matrices)[3][4]; float origin[3]; };
 static Ent ents[2048];
 static void* table[200];
 static int highest = 700, classQueries = 0;
 static Ent* slotAt[2048];
+static int handleReads = 0, entLookups = 0, upstreamCalls = 0, boneScales = 0;
+static float boneScale = 0.f;
+static const void* unreadable = nullptr;
+static int g_offOrigin = offsetof(Ent, origin), g_offOriginCommon = offsetof(Ent, origin);
 static const unsigned long* __fastcall EntRef(void* self, void*) {
+    ++handleReads;
     return self ? &((Ent*)self)->handle : nullptr;
 }
-static void* EntGet(int i) { return i > 0 && i <= highest ? slotAt[i] : nullptr; }
+static void* EntGet(int i) { ++entLookups; return i > 0 && i <= highest ? slotAt[i] : nullptr; }
+static bool EntReadBlock(const void* e, int off, void* out, size_t n) { memcpy(out, (const char*)e + off, n); return true; }
+namespace skviewmodel { struct Vec { float x, y, z; }; }
+static void ViewModelScaleBones(float (*)[3][4], unsigned*, int, int, skviewmodel::Vec, float scale) { ++boneScales; boneScale = scale; }
 static bool EntReadable(void*) { return true; }
 static int EntHighestIndex() { return highest; }
 static const char* EntNetClassName(int i) {
@@ -54,12 +64,13 @@ template<class T> static void EntWrite(void* e, int off, T v) {
     memcpy((char*)e + off, &v, sizeof(T));
 }
 namespace skmem {
-static bool Copy(void* out, const void* in, size_t n) { memcpy(out, in, n); return true; }
+static bool Copy(void* out, const void* in, size_t n) { if (in == unreadable) return false; memcpy(out, in, n); return true; }
 static void NoteFault(uintptr_t) {}
 }
 static void OriginalScale(const void*, void*, void* out) { *static_cast<float*>(out) = 0.55f; }
-static void Hooked_WModelBuild() {}
-static void Upstream() {}
+static void __fastcall Hooked_WModelBuild(void* self, void* edx, void* header,
+    void* positions, void* rotations, const float* root, int mask, void* computed);
+static void __fastcall Upstream(void*, void*, void*, void*, void*, const float*, int, void*) { ++upstreamCalls; }
 static HMODULE TestModule(const char* name) {
     assert(!strcmp(name, "client.dll"));
     return GetModuleHandleW(nullptr); // Fixture code stands for the engine's own code.
@@ -202,6 +213,61 @@ int main() {
         slotAt[100] = &ents[100];
     }
 
+    // One Build reads the identity once: one handle read, one entity lookup.
+    {
+        static float matrices[2][3][4];
+        static unsigned flags[2];
+        struct { char pad[0x9c]; int count; } studio{ {}, 2 };
+        struct { void* raw; char pad[0x2c - 4]; unsigned* flags; } header{ &studio, {}, flags };
+        g_optWModelScale = true;
+        g_optWModelScaleSi = 1.5f;
+        g_optWModelScaleCommon = 2.f;
+        Pump(4);
+        assert(*slot == (void*)&Hooked_WModelBuild);
+        auto build = [&](Ent& ent) {
+            ent.matrices = matrices;
+            handleReads = entLookups = upstreamCalls = boneScales = 0;
+            writesOutsideEnts = 0;
+            Hooked_WModelBuild(&ent, nullptr, &header, nullptr, nullptr, nullptr, 0, nullptr);
+            assert(upstreamCalls == 1);
+        };
+        build(ents[100]);
+        assert(handleReads == 1 && entLookups == 1 && boneScales == 1 && boneScale == 2.f);
+        printf("managed bone draw: %d handle read, %d entity lookup\n", handleReads, entLookups);
+
+        // Same index, new serial: never draws with the old record; later takes its own.
+        static Ent next;
+        next = { table, 1.f, 100u | (4u << 12), "Infected" };
+        slotAt[100] = &next;
+        build(next);
+        assert(boneScales == 0 && handleReads == 1 && entLookups == 1);
+        build(ents[100]);   // the replaced pointer no longer owns the index
+        assert(boneScales == 0);
+        g_optWModelScaleCommon = 3.f;
+        Pump(4);
+        build(next);
+        assert(boneScales == 1 && boneScale == 3.f && g_wmsHandle[100] == (int)next.handle);
+
+        // Unmanaged entity, unreadable vtable slot, invalid handle and disabled feature.
+        WModelScaleClearSlot(100);
+        build(next);
+        assert(boneScales == 0 && handleReads == 1 && entLookups == 1);
+        Pump(4);
+        unreadable = table + 2;
+        build(next);
+        assert(boneScales == 0 && handleReads == 0 && entLookups == 0);
+        unreadable = nullptr;
+        next.handle = 0xFFFFFFFFul;
+        build(next);
+        assert(boneScales == 0 && entLookups == 0);
+        next.handle = 100u | (4u << 12);
+        g_optWModelScale = false;
+        build(next);
+        assert(boneScales == 0 && handleReads == 0 && entLookups == 0 && writesOutsideEnts == 0);
+        Pump(1);
+        slotAt[100] = &ents[100];
+    }
+
     // Empty slot and a failed handle read clear bookkeeping without a write.
     {
         g_optWModelScale = true;
@@ -241,9 +307,10 @@ if __name__ == "__main__":
                  "WModelScaleInstallBuildForEntity", "WModelScaleSlotBackToEngine",
                  "WModelScaleRemoveBuildHooks",
                  "WModelScaleWriteClientScale", "WModelScaleClearSlot", "WModelScaleApplyOne",
-                 "WModelScaleRestorePass"):
+                 "WModelScaleRestorePass", "WModelScaleFindBuildOriginal", "WModelScaleIndexOf"):
         functions += block(impl, rf"^static [\w ]+\b{name}\(") + "\n"
     functions += block(impl, r"^void WModelScaleGamePump\(") + "\n"
+    functions += block(impl, r"^static void __fastcall Hooked_WModelBuild\(void\* self, void\*, ") + "\n"
     with tempfile.TemporaryDirectory(prefix="skeeto-wmodel-scale-") as temp:
         compile_run(BOUNDARIES + functions + CASES, Path(temp))
     print("PASS world-model scale: full common restore, one class query, chained Build hook")

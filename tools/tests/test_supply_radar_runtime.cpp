@@ -210,8 +210,8 @@ static void StockSupplyInspection(){
     ClearMap();
     Check(!Inspect(40,unknown),"map change clears old utility precache indices");
     scanClass.name="CDynamicProp";data.model=40;
-    supplyHints.loaded=true;supplyHints.buttonDisplays=1;supplyHints.supplies=1;
-    auto& hint=supplyHints.records[0];hint={};
+    mapmeta::data.loaded=true;mapmeta::data.buttonDisplays=1;mapmeta::data.supplies=1;
+    auto& hint=mapmeta::data.records[0];hint={};
     hint.label=unsigned(Label::Fireworks);hint.position=data.origin;hint.usable=true;hint.displayItem=true;hint.verifiedButton=true;
     options::Set(options::MapMetadata,0);
     Check(!Inspect(40,unknown),"radar map metadata setting still disables dispenser matching for radar");
@@ -423,16 +423,18 @@ static void NavigationCuesAndProgress(){
     progressEnabled=false;ResetProgress();n.Clear();
 }
 // Minimal IFileSystem serving one in-memory BSP, so parses can be counted.
-static unsigned char fakeBsp[1100];static unsigned bspAt,bspOpens;
+static unsigned char fakeBsp[1100];static unsigned bspAt,bspOpens,bspCloses;
+static unsigned char* bspData=fakeBsp;static unsigned bspBytes=sizeof fakeBsp;static bool bspMissing=false;
 static int __fastcall BspRead(void*,void*,void* out,int n,void*){
-    if(bspAt+unsigned(n)>sizeof fakeBsp)n=int(sizeof fakeBsp-bspAt);
-    std::memcpy(out,fakeBsp+bspAt,unsigned(n));bspAt+=unsigned(n);return n;
+    if(bspAt+unsigned(n)>bspBytes)n=int(bspBytes-bspAt);
+    std::memcpy(out,bspData+bspAt,unsigned(n));bspAt+=unsigned(n);return n;
 }
-static void* __fastcall BspOpen(void*,void*,const char*,const char*,const char*){bspAt=0;++bspOpens;return fakeBsp;}
-static void __fastcall BspClose(void*,void*,void*){}
+static void* __fastcall BspOpen(void*,void*,const char* path,const char*,const char*){
+    bspAt=0;if(!std::strstr(path,".bsp"))return nullptr;if(bspMissing){++bspOpens;return nullptr;}++bspOpens;return bspData;}
+static void __fastcall BspClose(void*,void*,void*){++bspCloses;}
 static void __fastcall BspSeek(void*,void*,void*,int offset,int){bspAt=unsigned(offset);}
 static unsigned __fastcall BspTell(void*,void*,void*){return bspAt;}
-static unsigned __fastcall BspSize(void*,void*,void*){return sizeof fakeBsp;}
+static unsigned __fastcall BspSize(void*,void*,void*){return bspBytes;}
 static void SharedMapMetadata(){
     const char lump[]="{\"classname\" \"worldspawn\"}\n";
     auto put=[](unsigned at,int value){std::memcpy(fakeBsp+at,&value,4);};
@@ -441,7 +443,7 @@ static void SharedMapMetadata(){
     static void* methods[8]={(void*)&BspRead,nullptr,(void*)&BspOpen,(void*)&BspClose,(void*)&BspSeek,(void*)&BspTell,nullptr,(void*)&BspSize};
     static void** object=methods;
     auto savedFilesystem=filesystem;filesystem=&object;
-    skeeto_nav::RadarResetDefaults();ClearMap();settings=controls::Settings{};
+    skeeto_nav::RadarResetDefaults();ClearMap();mapmeta::Release();settings=controls::Settings{};
     progressEnabled=true;CopyText(mapName,sizeof mapName,"c1m1_hotel");
     unsigned now=1000;auto tick=[&now]{for(int i=0;i<8;++i)TickSharedMap(now+=100);};
     tick();
@@ -457,8 +459,41 @@ static void SharedMapMetadata(){
     CopyText(mapName,sizeof mapName,"c1m2_streets");TickSharedMap(now+=100);
     Check(bspOpens==3,"a new map starts its own parse");
     progressEnabled=false;tick();
-    Check(!supplyHints.loaded&&!radarMap[0],"the last consumer releases the shared map");
+    Check(!supplyHints.loaded&&!mapmeta::identity[0],"the last consumer releases the shared map");
     std::printf("shared map parses: %u\n",bspOpens);
-    mapName[0]=0;filesystem=savedFilesystem;ClearMap();skeeto_nav::RadarResetDefaults();
+    // Narrowing the radar's wish while data is kept resets the display once, not every tick.
+    progressEnabled=true;skeeto_nav::RadarSet(0,1);skeeto_nav::RadarSet(options::MapMetadata,1);radarReady=true;mapPending=false;tick();
+    skeeto_nav::RadarSet(options::MapMetadata,0);tick();
+    publishedCount=1;totalVisible=1;tick();
+    Check(publishedCount==1&&totalVisible==1,"a kept parse does not reset the radar on every tick");
+    publishedCount=totalVisible=0;skeeto_nav::RadarSet(0,0);progressEnabled=false;tick();
+
+    // A lump that needs several slices: consumers change while it is read.
+    static unsigned char big[1036+200*1024];std::memcpy(big,fakeBsp,1036);std::memset(big+1036,' ',200*1024);
+    std::memcpy(big+sizeof big-sizeof lump,lump,sizeof lump);
+    int bigLength=200*1024;std::memcpy(big+12,&bigLength,4);std::memset(big+8+14*16,0,16);
+    bspData=big;bspBytes=sizeof big;bspOpens=bspCloses=0;
+    progressEnabled=true;CopyText(mapName,sizeof mapName,"c2m1_highway");TickSharedMap(now+=100);
+    Check(bspOpens==1&&mapmeta::file&&!mapmeta::Checkpoint(),"route guidance sees nothing before the parse finishes");
+    skeeto_nav::RadarSet(options::MapMetadata,0);skeeto_nav::RadarSet(0,1);radarReady=true;TickSharedMap(now+=100);
+    skeeto_nav::RadarSet(0,0);TickSharedMap(now+=100);
+    Check(bspOpens==1&&bspCloses==0,"toggling the radar during a parse neither restarts nor cancels it");
+    for(int i=0;i<400&&!mapmeta::Checkpoint();++i)TickSharedMap(now+=100);
+    Check(mapmeta::Checkpoint()&&bspOpens==1&&bspCloses==1,"one incremental parse publishes and closes the file");
+    CopyText(mapName,sizeof mapName,"c2m2_fairgrounds");TickSharedMap(now+=100);
+    CopyText(mapName,sizeof mapName,"c2m3_coaster");TickSharedMap(now+=100);
+    Check(bspOpens==3&&bspCloses==2&&!mapmeta::Checkpoint(),"a map switch cancels the unfinished parse and drops old checkpoints");
+    StartMap("c2m3_coaster");TickSharedMap(now+=100);
+    Check(bspOpens==4&&bspCloses==3&&mapmeta::file,"a same-map restart reads again");
+    ResetSession();
+    Check(!mapmeta::identity[0]&&!mapmeta::file&&!mapmeta::Checkpoint()&&bspCloses==4,"disconnect releases the map");
+    bspMissing=true;bspOpens=0;progressEnabled=true;CopyText(mapName,sizeof mapName,"c3m1_plankcountry");
+    for(int i=0;i<8;++i)TickSharedMap(now+=100);
+    Check(bspOpens==1&&!mapmeta::Checkpoint(),"missing metadata is tried once");
+    progressEnabled=false;TickSharedMap(now+=100);bspOpens=0;
+    for(int i=0;i<8;++i)TickSharedMap(now+=100);
+    Check(bspOpens==0&&!mapmeta::identity[0],"with every consumer off nothing is read");
+    bspMissing=false;bspData=fakeBsp;bspBytes=sizeof fakeBsp;
+    mapName[0]=0;filesystem=savedFilesystem;ClearMap();mapmeta::Release();skeeto_nav::RadarResetDefaults();
 }
 int main(){SharedMapMetadata();NavigationCuesAndProgress();MapNoticeSelection();GroundArrowDetail();DefaultsAndIsolation();LaserPrecache();FilteredDiscovery();RequestedSupplyLabels();StockSupplyInspection();SavedLayoutSurvivesMapCleanup();LiveEditing();MenuDrivenEditStart();ArtworkAndFonts();StatsLine();std::printf("%d runtime checks, %d failures\n",checks,failures);return failures?1:0;}

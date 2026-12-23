@@ -84,7 +84,12 @@ static bool preview, quiet, observer, fail, sight=true;
 static int width=1920, height=1080, active=5, epoch, surfaceTag;
 int g_offActiveWeapon=8, g_localUserId=11;
 std::atomic<int> g_dbgLocalTeam{2}, g_dbgLifeState{0};
-TeamHudSlot g_teamHudLocal{}, g_teamHudSlots[kTeamHudMax]{};
+// Stands in for the gather owner: the fixture writes its storage, consumers see the const views.
+static TeamHudSlot s_teamHudLocal{}, s_teamHudSlots[kTeamHudMax]{};
+const TeamHudSlot& g_teamHudLocal = s_teamHudLocal;
+const TeamHudSlot (&g_teamHudSlots)[kTeamHudMax] = s_teamHudSlots;
+#define g_teamHudLocal s_teamHudLocal
+#define g_teamHudSlots s_teamHudSlots
 char g_elimLastMap[64]="streets";
 static int clipValue=150, reserveValue=9999, capValue=0, faceId=-1, portraitId=97;
 static float speed=218;

@@ -119,8 +119,8 @@ static int WModelScaleReadHandle(void* ent) {
 	void** vt = nullptr;
 	if (!EntRead(ent, 0, &vt) || !vt) return 0;
 	using Fn = const unsigned long*(__thiscall*)(void*);
-	auto fn = (Fn)vt[2];
-	if (!fn) return 0;
+	Fn fn = nullptr;
+	if (!skmem::Copy(&fn, vt + 2, sizeof(fn)) || !fn) return 0;
 	const unsigned long* ph = nullptr;
 	__try { ph = fn(ent); }
 	__except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
@@ -244,13 +244,14 @@ static WModelBuildFn WModelScaleFindBuildOriginal(void* self) {
 
 // Build hot path: resolve index without IsExec/VirtualQuery. Entity already entered
 // BuildTransformations, so trust vtable[2] GetRefEHandle and confirm via EntGet.
-static int WModelScaleIndexOf(void* ent) {
+// The handle and index describe this entity for the current Build call only.
+static int WModelScaleIndexOf(void* ent, int* handleOut) {
 	const int handle = WModelScaleReadHandle(ent);
 	if (!handle) return -1;
 	const int idx = handle & 0xFFF;
-	if (idx >= 1 && idx < 2048 && EntGet(idx) == ent)
-		return idx;
-	return -1;
+	if (idx < 1 || idx >= 2048 || EntGet(idx) != ent) return -1;
+	*handleOut = handle;
+	return idx;
 }
 
 static void __fastcall Hooked_WModelBuild(void* self, void*, void* header,
@@ -261,10 +262,11 @@ static void __fastcall Hooked_WModelBuild(void* self, void*, void* header,
 		return;
 	}
 	const bool featureOn = g_optWModelScale && g_wmsWasActive;
-	const int idx = featureOn ? WModelScaleIndexOf(self) : -1;
+	int handle = 0;
+	const int idx = featureOn ? WModelScaleIndexOf(self, &handle) : -1;
 	float want = 1.f;
 	bool bone = false;
-	if (idx >= 1 && idx < 2048 && g_wmsManaged[idx] == 2 && WModelScaleOwns(idx, self)) {
+	if (idx >= 1 && g_wmsManaged[idx] == 2 && g_wmsHandle[idx] == handle) {
 		want = g_wmsDesiredScale[idx];
 		bone = std::fabs(want - 1.f) > 0.0001f && (want == want);
 	}

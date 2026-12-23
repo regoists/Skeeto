@@ -9,7 +9,8 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 修复：
 - 修复重置队友 HUD 位置时可能打乱其他设置的问题。已经被打乱的项目需要重新重置一次。
 - 修复设置文件打不开或读到一半出错时被默认设置覆盖的问题。遇到这种情况时，本次运行的设置改动不会保存。
-- 修复菜单关闭时，单独开启本地服导演面板、枪感反馈、枪声房间混响、命中血溅或虫子方框不生效的问题。
+- 修复菜单关闭时，单独开启本地服导演面板、枪感反馈、枪声房间混响、命中血肉音效或本地服无敌 Bug 点粉框不生效的问题。
+- 修复过图或断开连接后，上一张地图的命中血肉音效仍会响一次的问题。
 - 修复移动 HUD 时重复保存设置的问题。
 - 修复设置文件用带 BOM 的 UTF-8 保存后第一项设置丢失，以及超长行的后半段被当成另一项设置的问题。
 - 修复模型缩放的实体消失后，占用同一位置的新实体可能被改回原始大小的问题。
@@ -32,7 +33,8 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 Fixed:
 - Fixed resetting teammate HUD positions possibly scrambling other settings. Settings already affected need to be reset once more.
 - Fixed settings being overwritten with defaults when the settings file could not be opened or failed partway through reading. Changes made during such a session are not saved.
-- Fixed the local director panel, gun feel, gun room reverb, hit blood splat and bug boxes not working when enabled on their own with the menu closed.
+- Fixed the local director panel, gun feel, gun room reverb, hit flesh sound and the pink markers for invulnerability spots on local servers not working when enabled on their own with the menu closed.
+- Fixed a hit flesh sound from the previous map still playing once after a map change or disconnect.
 - Fixed settings being saved repeatedly while moving a HUD element.
 - Fixed the first setting being lost when the settings file was saved as UTF-8 with a BOM, and the tail of an overlong line being read as another setting.
 - Fixed a new entity possibly being reset to normal size after taking the slot of a removed scaled model.

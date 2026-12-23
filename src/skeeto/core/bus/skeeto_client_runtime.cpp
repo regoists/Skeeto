@@ -2587,6 +2587,24 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	// CF 动态准星沿用旧版独立 Surf 绘制路径，内部自带完整门控（g_optCfXhair 等），
 	// 并在通过门控后自行发布近战观察就绪标志，无需再单独调用 PublishWanted。
 	CfXhairPaint();
+	// The director panel and bug boxes are their own consumers, not custom HUD.
+	// Decide once, draw once, always under the chapter panel, TAB and score.
+	const bool sceneVisible = !g_hudPostMissionQuiet && !gameUiVisible;
+	const bool directorPanel = sceneVisible && !HudCustomHidden()
+		&& HudWantsDraw(g_optLocalDirector, kMenuPageLocalDirector);
+	const bool bugBoxes = sceneVisible && skeeto_nav::BugBoxesWanted() && !g_optPauseSampling;
+	bool markersDrawn = false;
+	auto drawMarkers = [&] {
+		if (markersDrawn) return;
+		markersDrawn = true;
+		if (directorPanel) ListenDirectorPanelPaint();
+		if (bugBoxes && MenuEnsureSurf()) {
+			SurfFillFlush();
+			SurfDrawColorInvalidate();
+			skeeto_nav::PaintBug();
+			SurfDrawColorInvalidate();
+		}
+	};
 	// Static xhair is Win32 layered overlay (UI thread), not HUD bake. During a
 	// chapter transition the overlay is also suppressed by XhairTick below.
 	if (!g_hudPostMissionQuiet && !gameUiVisible && HudAnyCustomPaintWanted()) {
@@ -2607,6 +2625,8 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		// The large chapter/TAB panels otherwise cover smaller HUD previews while
 		// adjusting the score HUD. Put those panels behind their peers only on this
 		// settings page; normal gameplay keeps its existing draw order.
+		// That page draws the large panels early, so the markers go first.
+		if (scoreHudLayoutPreview) drawMarkers();
 		if (scoreHudLayoutPreview && customHudVisible) {
 			if (ChapStatsLiveWanted()) ChapStatsPaint(false);
 			if (tabBoardVisible) TabBoardPaint();
@@ -2706,6 +2726,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		if (ScriptExtrasActive()) ScriptExtrasPaint();
 		if (ClientUxScreenFadePending()) ClientUxPaintScreenFade();
 		if (customHudVisible && HudWantsDraw(g_optCustomDirectorHud, 17)) DirectorHudPaint();
+		drawMarkers();
 		// Throw-landing prediction (Trace) and the acid scan are paused with the HUDs.
 		if (g_optClientThrowLand && !g_optPauseSampling && (worldHudVisible || HazHudThrowNotifyWanted()))
 			ClientUxPaintThrowLand();
@@ -2754,20 +2775,14 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	} else if (stockHudAvatars && !gameUiVisible) {
 		ChapStatsAvatarPrefetch(false, true);
 	}
-	// These consumers are not HUD visibility. Keep them on this Paint phase even
-	// when no custom HUD opened the block above, and never tick them twice.
+	// No custom HUD opened the block above, so nothing there can cover these.
+	drawMarkers();
+	// Audio consumers are not HUD visibility. Keep them on this Paint phase even
+	// without a custom HUD, and never tick them twice.
 	if (!g_hudPostMissionQuiet && !gameUiVisible) {
 		if (g_optClientLowAmmoSound || g_optClientEmptyMagSound || g_optClientShellImpact || g_optGunReverb || g_optGunFeel)
 			ClientUxLowAmmoPaintTick();
 		HitFeedbackBloodSplatPaint();
-		if (!HudCustomHidden() && HudWantsDraw(g_optLocalDirector, kMenuPageLocalDirector))
-			ListenDirectorPanelPaint();
-		if (skeeto_nav::BugBoxesWanted() && !g_optPauseSampling && MenuEnsureSurf()) {
-			SurfFillFlush();
-			SurfDrawColorInvalidate();
-			skeeto_nav::PaintBug();
-			SurfDrawColorInvalidate();
-		}
 	}
 	// Rainie can start on mission_lost, which intentionally silences other HUDs.
 	// This short text notice owns its gate and must also draw during that quiet.

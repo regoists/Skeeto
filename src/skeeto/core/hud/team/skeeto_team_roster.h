@@ -87,5 +87,6 @@ struct TeamHudGearCache {
 	TeamHudSlot gear;
 };
 
-extern TeamHudSlot g_teamHudSlots[kTeamHudMax];
-extern TeamHudSlot g_teamHudLocal;
+// Read-only views of storage private to skeeto_team_hud.cpp; addresses are stable.
+extern const TeamHudSlot (&g_teamHudSlots)[kTeamHudMax];
+extern const TeamHudSlot& g_teamHudLocal;

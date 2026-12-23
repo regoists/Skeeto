@@ -408,6 +408,8 @@ void HitFeedbackClearOnMapBoundary() {
 	g_damageEventsPending.store(false, std::memory_order_release);
 	ClearCiImpactsLocked();
 	LeaveCriticalSection(&g_fxHpCs);
+	// The delayed flesh sound belongs to a hit on the old map.
+	HitFeedbackBloodSplatReset();
 	LocalPlayResetHpLives();
 	g_pendingCommonHit = false;
 	g_pendingCommonHitAt = 0;
@@ -441,6 +443,7 @@ static void DiscardFeedbackWork() {
 	g_damageEventsPending.store(false, std::memory_order_release);
 	ClearCiImpactsLocked();
 	LeaveCriticalSection(&g_fxHpCs);
+	HitFeedbackBloodSplatReset();
 	g_pendingCommonHit = false;
 	g_pendingCommonHitAt = 0;
 	ResetHeadHitRuntime();

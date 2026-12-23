@@ -155,6 +155,7 @@ static void ClientUxDmgConfirmDeath(int) {}
 static DWORD g_meleeKillAt = 0;
 static int g_meleeKillUid = 0;
 static void BloodSplatNoteHit() {}
+void HitFeedbackBloodSplatReset() {}
 static void FeedbackSiHit(float,float,float);
 static void FeedbackFf(int,float,float,float) { ++ffHits; }
 struct TraceResultPod { void* ent; };

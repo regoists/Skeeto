@@ -105,6 +105,8 @@ CHECKS.update({
     "wmodel-scale": ("test_wmodel_scale.py",),
     "menu-binding": ("test_menu_binding_ownership.py",),
     "independent-dispatch": ("test_independent_dispatch.py",),
+    "blood-splat-boundary": ("test_blood_splat_boundary.py",),
+    "team-roster-view": ("test_team_roster_view.py",),
     "hud-move-save": ("test_hud_move_save.py",),
     "radar-runtime": ("run_native_fixture.py", "supply_radar_runtime"),
 })
@@ -121,7 +123,8 @@ PROFILES = {
         "feature-owner-settings", "elim-checkpoint", "damage-routing",
         "settings-save-schedule", "team-hud-icons", "scene-view", "weapon-capacity", "hud-suites", "hud-suite-draws", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players", "world-notice-style", "mate-alert-card", "instrument-hud-skin", "interaction-hud-skin", "killstreak-hud-skin", "shove-hud-skin", "shove-hud-art", "status-hud-layout",
         "bus-regressions", "clientux-regressions", "hud-regressions", "fpb-profiles", "wmodel-scale", "menu-binding",
-        "independent-dispatch", "hud-move-save", "radar-runtime",
+        "independent-dispatch", "hud-move-save", "radar-runtime", "blood-splat-boundary",
+        "team-roster-view",
     ),
 }
 

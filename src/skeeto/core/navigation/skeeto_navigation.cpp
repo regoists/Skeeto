@@ -266,10 +266,12 @@ static const WCHAR* MapNotice(){
     return nullptr;
 }
 
+#include "navigation/skeeto_navigation/map_metadata.h"
 #include "navigation/skeeto_navigation/supply_radar/runtime.h"
 static void ApplyNavigationGoalHints(){
-    if(!supplyradar::supplyHints.loaded||supplyradar::supplyParser.Active())return;
-    const auto& m=supplyradar::supplyHints.checkpoint;
+    const auto* checkpoint=mapmeta::Checkpoint();
+    if(!checkpoint)return;
+    const auto& m=*checkpoint;
     for(unsigned i=0;i<m.liftCount;++i){
         const auto& lift=m.lifts[i];
         navigator.ConnectLift(mesh,lift.origin,lift.top,lift.bottom,m.floors,m.floorCount);
@@ -313,12 +315,12 @@ static bool MapPath(const char* name){unsigned n=0;for(;n<sizeof(mapName)-1;++n)
 static bool NavWanted(){return settings.enabled!=0||(settings.navigation!=0&&settings.worldNavigation!=0)||progressEnabled||g_bug.enabled;}
 static bool navDeferred;
 static const char* navSearchPath="MOD";
-static void StartMap(const char* name){const bool keepAnchor=name&&mapName[0]&&!_stricmp(name,mapName)&&anchorValid;const Vec keptAnchor=sessionAnchor;navDeferred=false;BugOnMapCleared();supplyradar::ClearMap();EndPositionEdit();CancelRead();navigator.Clear();worldOverlay.Clear();itemCursor=0;modelCheckCount=0;itemClassCount=propertyCount=0;itemSnapshot.count=0;lastItemPoll=lastRoutePoll=0;anchorValid=false;++overlaySerial;mesh.Clear();floorTracker.Reset();sceneValid=terrainValid=false;++meshSerial;liveFrame=false;firstFrameReported=false;settings.goal=0;mapName[0]=0;navPath[0]=0;
+static void StartMap(const char* name){const bool keepAnchor=name&&mapName[0]&&!_stricmp(name,mapName)&&anchorValid;const Vec keptAnchor=sessionAnchor;navDeferred=false;BugOnMapCleared();supplyradar::ClearMap();mapmeta::Release();EndPositionEdit();CancelRead();navigator.Clear();worldOverlay.Clear();itemCursor=0;modelCheckCount=0;itemClassCount=propertyCount=0;itemSnapshot.count=0;lastItemPoll=lastRoutePoll=0;anchorValid=false;++overlaySerial;mesh.Clear();floorTracker.Reset();sceneValid=terrainValid=false;++meshSerial;liveFrame=false;firstFrameReported=false;settings.goal=0;mapName[0]=0;navPath[0]=0;
     ResetProgress();progressRoundEnded=false;navigator.measureLength=progressEnabled;
     if(!name||!MapPath(name)){navStatus=L"地图名不可用";Log("Map path unavailable.");return;}
     if(!keepAnchor)rescueVehicleReady.store(false,std::memory_order_release);
     if(keepAnchor){sessionAnchor=keptAnchor;anchorValid=true;}
-    if(supplyradar::options::values[supplyradar::options::Enable]||MinimapSuppliesWanted()||settings.navigation||progressEnabled)supplyradar::StartMapNamed(mapName);
+    if(supplyradar::options::values[supplyradar::options::Enable]||MinimapSuppliesWanted()||settings.navigation||progressEnabled){supplyradar::StartRadarMap();mapmeta::Open(mapName);}
     if(!NavWanted()){navStatus=L"等待地图";navDeferred=true;return;} // radar only: no NAV read or parse
     if(!filesystem){navStatus=L"无导航接口";return;}
     auto open=VCall<void*(__thiscall*)(void*,const char*,const char*,const char*)>(filesystem,2);
@@ -335,11 +337,16 @@ static void TickSharedMap(unsigned now){
     const bool minimapSupplies=MinimapSuppliesWanted();
     const bool routeGoals=RouteGoalsWanted();
     if(supplyradar::options::values[supplyradar::options::Enable]||minimapSupplies||routeGoals){
-        if(!Same(supplyradar::radarMap,mapName))supplyradar::StartMapNamed(mapName);
+        if(!Same(mapmeta::identity,mapName)){supplyradar::StartRadarMap();mapmeta::Open(mapName);}
         else if(supplyradar::mapPending)supplyradar::RefreshRadar(); // same map: keep the parsed metadata
-        if(!GameUiOrConsoleVisible())
-            supplyradar::TickSupplyIdentity(now,minimapSupplies,minimapSupplies&&settings.itemLaser,routeGoals);
-    }else if(supplyradar::radarMap[0])supplyradar::ClearMap();
+        if(!GameUiOrConsoleVisible()&&supplyradar::IdentityDue(now,routeGoals)){
+            const bool radarItems=supplyradar::RadarItemsWanted();
+            const int mode=(minimapSupplies?mapmeta::Supplies:0)|supplyradar::MetadataModes(radarItems)|(routeGoals?mapmeta::RouteGoals:0);
+            if(mapmeta::Request(mode))supplyradar::ResetDisplay();
+            if(mapmeta::Step())supplyradar::ResetDisplay();
+            supplyradar::PrepareIdentity(now,minimapSupplies,minimapSupplies&&settings.itemLaser,radarItems);
+        }
+    }else if(mapmeta::identity[0]){supplyradar::ClearMap();mapmeta::Release();}
 }
 static void LogParseFailure(){
     Log("NAV rejected: %s [%s], bytes=%u, v%u/sub%u: %s",navPath,navSearchPath,loading.size,
@@ -546,7 +553,7 @@ static void ResetMinimapTextures(){
 }
 static void ResetSession(){
     ResetProgress();BugOnMapCleared();
-    supplyradar::ClearMap();CancelRead();navigator.Clear();worldOverlay.Clear();EndPositionEdit();
+    supplyradar::ClearMap();mapmeta::Release();CancelRead();navigator.Clear();worldOverlay.Clear();EndPositionEdit();
     ResetMinimapTextures();labelRaster=labelOverlay=~0u;
     itemCursor=0;modelCheckCount=0;itemClassCount=propertyCount=0;itemSnapshot.count=0;lastItemPoll=lastRoutePoll=0;
     anchorValid=false;++overlaySerial;mesh.Clear();floorTracker.Reset();
@@ -640,7 +647,7 @@ void RadarSet(int index,int value){
     if(index<0||index>=kRadarSettingCount)return;int old=RadarGet(index);supplyradar::options::Set(index,value);if(old==RadarGet(index))return;
     if(index==supplyradar::options::Enable){
         if(!RadarEnabled()){supplyradar::EndEdit();supplyradar::ResetDisplay();supplyradar::live=supplyradar::playerValid=false;
-            if(!MinimapSuppliesWanted()&&!RouteGoalsWanted())supplyradar::ClearMap();ReleaseArtworkIfUnused();supplyradar::mapPending=false;if(!Active())ResetSession();}
+            if(!MinimapSuppliesWanted()&&!RouteGoalsWanted()){supplyradar::ClearMap();mapmeta::Release();}ReleaseArtworkIfUnused();supplyradar::mapPending=false;if(!Active())ResetSession();}
         else supplyradar::mapPending=true;
     }
     else if(index>=supplyradar::options::LayoutBase){supplyradar::EndEdit();supplyradar::SyncLayoutFromSettings();}
