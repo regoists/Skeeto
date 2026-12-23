@@ -1,5 +1,7 @@
 #pragma once
 #include <initializer_list>
+#include <emmintrin.h>
+#include <intrin.h>
 #include "navigation/skeeto_navigation/nav.h"
 #include "navigation/skeeto_navigation/guidance.h"
 #include "navigation/skeeto_navigation/items.h"
@@ -406,6 +408,31 @@ struct RasterAt {
         lo=nav::Max(lo,0.f);hi=nav::Min(hi,1.f);if(lo>hi)return false;
         Vec start=a,delta=b-a;a=start+delta*lo;b=start+delta*hi;return true;
     }
+    // One bit per pixel, so ClassifyDetail tests up to 32 neighbours at once.
+    static constexpr int Words=(Size+31)/32;
+    unsigned floorBits[Size][Words]{},freeBits[Size][Words]{};
+    // First column at or above `from` whose pixel is (or is not) unvisited
+    // terrain of the requested kind. Columns outside the map are never free.
+    int NextColumn(int row,unsigned flip,bool open,int from)const{
+        for(int w=from/32;w<Words;++w){
+            unsigned m=freeBits[row][w]&(floorBits[row][w]^flip);
+            if(!open)m=~m;
+            if(w==from/32)m&=~0u<<(from%32);
+            unsigned long bit;
+            if(_BitScanForward(&bit,m))return w*32+int(bit);
+        }
+        return Size;
+    }
+    // Last column below `from` that ends a run; -1 cannot occur inside the map.
+    int PreviousClosed(int row,unsigned flip,int from)const{
+        for(int w=from/32;w>=0;--w){
+            unsigned m=~(freeBits[row][w]&(floorBits[row][w]^flip));
+            if(w==from/32)m&=(1u<<(from%32))-1;
+            unsigned long bit;
+            if(_BitScanReverse(&bit,m))return w*32+int(bit);
+        }
+        return -1;
+    }
     void ClassifyDetail(const View& v){
         softenedHoles=softenedIslands=0;for(auto& d:detail)d=0;
         const int holeSpan=int(Limit(int(20*v.markerScale+.5f),12,40)*Scale),islandSpan=int(Limit(int(10*v.markerScale+.5f),6,20)*Scale);
@@ -415,21 +442,37 @@ struct RasterAt {
         static_assert(Size<=512, "minimap flood runs use nine-bit coordinates");
         constexpr int low=2,high=Size-3;
         constexpr int playerLow=Size/2-int(16*Scale),playerHigh=Size/2+int(16*Scale);
-        for(int y=low;y<=high;++y)for(int x=low;x<=high;++x){
-            const int start=y*Size+x;
-            if(detail[start])continue;
-            const bool floor=coverage[start]==2;
+        const __m128i two=_mm_set1_epi8(2);
+        for(int y=low;y<=high;++y){
+            for(int w=0;w<Words;++w){floorBits[y][w]=0;freeBits[y][w]=~0u;}
+            static_assert(Size%16==0,"minimap rows are compared sixteen pixels at a time");
+            for(int x=0;x<Size;x+=16){
+                const __m128i cells=_mm_loadu_si128(reinterpret_cast<const __m128i*>(coverage+y*Size+x));
+                floorBits[y][x/32]|=unsigned(_mm_movemask_epi8(_mm_cmpeq_epi8(cells,two)))<<(x%32);
+            }
+            static_assert(low>0&&low<32&&high>=(Words-1)*32,"map margins stay inside the end words");
+            freeBits[y][0]&=~0u<<low;
+            freeBits[y][Words-1]&=~0u>>(31-high%32);
+        }
+        for(int y=low;y<=high;++y)for(int word=0;word<Words;){
+            unsigned long bit;
+            if(!_BitScanForward(&bit,freeBits[y][word])){++word;continue;}
+            const int x=word*32+int(bit);
+            const bool floor=coverage[y*Size+x]==2;
+            const unsigned flip=floor?0u:~0u;
             bool border=false,player=false;
             unsigned head=0,tail=0,area=0;
             int minX=x,maxX=x,minY=y,maxY=y;
-            auto open=[&](int at){return !detail[at]&&(coverage[at]==2)==floor;};
             auto addRun=[&](int row,int seed){
-                const int at=row*Size;
-                int left=seed,right=seed;
-                while(left>low&&open(at+left-1))--left;
-                while(right<high&&open(at+right+1))++right;
+                const int left=PreviousClosed(row,flip,seed)+1,right=NextColumn(row,flip,false,seed)-1;
                 const int width=right-left+1;
-                memset(detail+at+left,1,width);
+                for(int w=left/32;w<=right/32;++w){
+                    unsigned m=~0u;
+                    if(w==left/32)m&=~0u<<(left%32);
+                    if(w==right/32)m&=~0u>>(31-right%32);
+                    freeBits[row][w]&=~m;
+                }
+                memset(detail+row*Size+left,1,width);
                 area+=width;
                 flood[tail++]=(unsigned(row)<<18)|(unsigned(left)<<9)|unsigned(right);
                 if(left<minX)minX=left;
@@ -446,9 +489,8 @@ struct RasterAt {
                 const int row=int(run>>18),left=int((run>>9)&511u),right=int(run&511u);
                 for(int adjacent=row-1;adjacent<=row+1;adjacent+=2){
                     if(adjacent<low||adjacent>high)continue;
-                    const int at=adjacent*Size;
-                    for(int col=left;col<=right;++col)
-                        if(open(at+col))col=addRun(adjacent,col);
+                    for(int col=NextColumn(adjacent,flip,true,left);col<=right;col=NextColumn(adjacent,flip,true,col))
+                        col=addRun(adjacent,col)+1;
                 }
             }
             // Keep the identical outline policy: only enclosed small voids
@@ -552,19 +594,28 @@ struct RasterAt {
     // marker edges and the map silhouette have their own independent inputs.
     void FilterTerrain(){
         for(int i=0;i<Size*Size;++i)terrain[i]=rgba[i];
-        constexpr unsigned rb=0x00ff00ffu,green=0x0000ff00u;
-        for(int y=1;y<Size-1;++y)for(int x=1;x<Size-1;++x){
-            const int i=y*Size+x;
-            const unsigned c=rgba[i],l=rgba[i-1],r=rgba[i+1],u=rgba[i-Size],d=rgba[i+Size];
-            if(c==l&&c==r&&c==u&&c==d)continue;
-            const unsigned ul=rgba[i-Size-1],ur=rgba[i-Size+1],dl=rgba[i+Size-1],dr=rgba[i+Size+1];
-            auto channel=[&](unsigned mask){
-                // Retain the contour through the second, display-size sampling pass.
-                const unsigned weighted=8*(c&mask)+(l&mask)+(r&mask)+(u&mask)+(d&mask)
-                    +(ul&mask)+(ur&mask)+(dl&mask)+(dr&mask);
-                return (weighted>>4)&mask;
-            };
-            terrain[i]=(c&0xff000000u)|channel(rb)|channel(green);
+        const __m128i zero=_mm_setzero_si128(),alpha=_mm_set1_epi32(int(0xff000000u));
+        for(int y=1;y<Size-1;++y)for(int next=1;next<Size-1;next+=4){
+            // Four pixels per step; the last step overlaps to end at the margin.
+            const int x=next<Size-5?next:Size-5;
+            const unsigned* at=rgba+y*Size+x;
+            auto load=[at](int offset){return _mm_loadu_si128(reinterpret_cast<const __m128i*>(at+offset));};
+            const __m128i c=load(0),l=load(-1),r=load(1),u=load(-Size),d=load(Size);
+            const __m128i flat=_mm_and_si128(_mm_and_si128(_mm_cmpeq_epi32(c,l),_mm_cmpeq_epi32(c,r)),
+                                             _mm_and_si128(_mm_cmpeq_epi32(c,u),_mm_cmpeq_epi32(c,d)));
+            if(_mm_movemask_epi8(flat)==0xffff)continue;
+            const __m128i ul=load(-Size-1),ur=load(-Size+1),dl=load(Size-1),dr=load(Size+1);
+            // Retain the contour through the second, display-size sampling pass:
+            // (8*centre + eight neighbours)/16 in every 16-bit channel.
+#define SKEETO_WEIGHTED(part) _mm_srli_epi16(_mm_add_epi16(_mm_slli_epi16(part(c,zero),3), \
+    _mm_add_epi16(_mm_add_epi16(_mm_add_epi16(part(l,zero),part(r,zero)),_mm_add_epi16(part(u,zero),part(d,zero))), \
+                  _mm_add_epi16(_mm_add_epi16(part(ul,zero),part(ur,zero)),_mm_add_epi16(part(dl,zero),part(dr,zero))))),4)
+            __m128i out=_mm_packus_epi16(SKEETO_WEIGHTED(_mm_unpacklo_epi8),SKEETO_WEIGHTED(_mm_unpackhi_epi8));
+#undef SKEETO_WEIGHTED
+            // Alpha stays the centre's, and flat pixels keep their exact colour.
+            out=_mm_or_si128(_mm_and_si128(c,alpha),_mm_andnot_si128(alpha,out));
+            out=_mm_or_si128(_mm_and_si128(flat,c),_mm_andnot_si128(flat,out));
+            _mm_storeu_si128(reinterpret_cast<__m128i*>(terrain+y*Size+x),out);
         }
     }
     void Heading(const View& v){

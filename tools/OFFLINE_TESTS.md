@@ -27,6 +27,12 @@ pinned PE reader:
 
     python -m pip install --only-binary=:all: --require-hashes -r tools/requirements-build.txt
 
+`python tools/tests/bench_minimap.py time|digest [map.nav ...]` is a manual
+benchmark, not a pass/fail check. It drives the production minimap Pump/Paint
+path against stubbed engine and Surface calls. Compare `digest` lines between
+two trees to confirm identical drawn output; alternate `time` runs of kept
+executables to cancel machine drift.
+
 ## Where tools belong
 
 - `tools/tests/` holds runnable Python, PowerShell, and C++ regressions.
