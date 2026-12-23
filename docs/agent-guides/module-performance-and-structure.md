@@ -180,7 +180,7 @@ This table is the single maintained place for **responsibilities and search-entr
 | Local play and character change | `core/clientux/system/skeeto_local_play.cpp/.h` | `LocalPlay*` |
 | Client netvars and reload sampling | `core/clientux/system/skeeto_netvars.cpp/.h`, `skeeto_reload_progress.cpp/.h` | `SkeetoResolveNetvars` / `ReloadProgressSample` |
 | ConVar pins and cfg override | `core/clientux/system/skeeto_skt_cvar.cpp/.h`, `skeeto_cfg_override_impl.cpp/.h` | `SktCvar*` / `CfgOv*` |
-| Audio mixer and sound hooks | `core/clientux/system/skeeto_sound_volume_runtime.cpp/.h` | `AudioMixer*` / `Install*VolumeHook` |
+| Audio mixer and sound hooks | `core/clientux/system/skeeto_sound_volume_runtime.cpp/.h` + `skeeto_sound_volume_convars.cpp` (mixer ConVar registration and state) | `AudioMixer*` / `Install*VolumeHook` |
 | Bot names, catalog precache, memory probe | `core/clientux/system/skeeto_bot_names.cpp`, `skeeto_catalog_precache.cpp`, `skeeto_memprobe_runtime.cpp` | `BotNameRuntimePump` / `FeedbackCatalogPump` / `MemProbeGamePump` |
 | Campaign / interact / supply scan / alarm-car-glow / laser-sight-outline settings | `core/settings/skeeto_scan_outline_settings.cpp/.h` (`scan_outline` is registered; runtime is in `core/clientux/scan/`; menus are `core/menu/pages/skeeto_interact_scan_menu`, `skeeto_supply_scan_menu` and `skeeto_combat_visual_menu`) | `SkeetoSettingsLoadDispatch` / `CampaignOutline*` / `InteractScan*` |
 | SkeetoScript 3D Damage and Kills | `core/clientux/combat/skeeto_damage_kill_hud.cpp/.h` owns profile, event inbox, popups and campaign counter; existing combat samplers provide local hits, and Paint resolves death anchors and draws preset atlases | `DamageKillHud*` |

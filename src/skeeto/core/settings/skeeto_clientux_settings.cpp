@@ -5,6 +5,9 @@
 #include <cstdio>
 #include <cstring>
 
+int g_soundVolumeMenuSel = 0; // category index across the mixer pages
+int g_soundVolumeAuxSel = -1; // hit / background / safe / last, or none
+
 bool g_optBossHitActiveOnly = true;
 
 bool g_optClientSilentSi = false;

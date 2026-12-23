@@ -13,3 +13,4 @@ int* AudioMixerPercentPtr(int index);
 bool GunFeelCopyNoted(char* out, int cap, DWORD* atOut);
 void GunFeelStop();
 extern std::atomic_bool g_soundStartHooked;
+void RegisterSkeetoAudioMixerConVars();
