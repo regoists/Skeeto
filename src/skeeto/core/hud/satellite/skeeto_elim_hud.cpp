@@ -19,6 +19,16 @@
 #include <cstring>
 #include <cwchar>
 
+void ElimNudgeScreen(int dx, int dy) {
+	HudNudgeAbs(&g_elimAbs, &g_elimOffX, &g_elimOffY, g_elimAlign, dx, dy);
+}
+void SpeedNudgeScreen(int dx, int dy) {
+	HudNudgeAbs(&g_speedAbs, &g_speedOffX, &g_speedOffY, g_speedAlign, dx, dy);
+}
+void TimerNudgeScreen(int dx, int dy) {
+	HudNudgeAbs(&g_timerAbs, &g_timerOffX, &g_timerOffY, g_timerAlign, dx, dy);
+}
+
 static int g_elimCkptZk[kCkptZkN]{};
 static bool g_elimCkptHaveSample = false;
 

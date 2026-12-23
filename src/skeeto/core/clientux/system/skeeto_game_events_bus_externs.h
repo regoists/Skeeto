@@ -30,8 +30,6 @@ extern DWORD g_meleeKillAt;
 extern int g_meleeKillUid;
 
 extern GameEventsCiKillUndo g_ciKillUndo;
-extern ElimTankDedupSlot g_elimTankDedup[4];
-extern DWORD g_elimTankUnmatchedAt[2][4];
 
 void RefreshLocalUserId();
 void Log(const char* fmt, ...);

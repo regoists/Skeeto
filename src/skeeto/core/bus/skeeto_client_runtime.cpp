@@ -654,8 +654,6 @@ int g_meleeKillUid = 0;
 int g_meleeKillEnt = 0;
 // Witch death: infected_death miscounts as CI; witch_killed undoes the same attacker.
 GameEventsCiKillUndo g_ciKillUndo{};
-ElimTankDedupSlot g_elimTankDedup[4]{}; // overlapping multi-Tank deaths need more than one uid
-DWORD g_elimTankUnmatchedAt[2][4]{};    // id-less player_death / tank_killed pairing
 // Client UX auto datacache clear; pump and HUD runtime in skeeto_memory_hud.cpp
 bool g_optClientAutoClearDatacache = false;
 // Active SI counters. Only enabled metrics trigger a bounded 1..32 player-slot
@@ -1170,18 +1168,6 @@ void HudClampFont(int* font);
 
 // void ClockInvalidateFont → skeeto_clock_hud.cpp
 
-static void SpeedResetPos() {
-	g_speedAlign = 5;
-	g_speedOffX = 0;
-	g_speedOffY = 48;
-	g_speedAbs = false;
-}
-static void TimerResetPos() {
-	g_timerAlign = 4;
-	g_timerOffX = 0;
-	g_timerOffY = 10;
-	g_timerAbs = false;
-}
 
 
 void DirectorPhaseHudResetPos() {
@@ -1353,10 +1339,6 @@ void ElimInvalidateFont() {
 	ClientDmgNumInvalidateFonts();
 }
 
-void ElimTankDedupClear() {
-	memset(g_elimTankDedup, 0, sizeof(g_elimTankDedup));
-	memset(g_elimTankUnmatchedAt, 0, sizeof(g_elimTankUnmatchedAt));
-}
 
 void ElimHudMarkFontDirty() {
 	ElimInvalidateFont();
@@ -1528,21 +1510,12 @@ int ClampAdd(int v, int d, int lo, int hi) {
 }
 
 // dx/dy are screen-space (right/down positive).
-void ElimNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_elimAbs, &g_elimOffX, &g_elimOffY, g_elimAlign, dx, dy);
-}
 
 // void ClockNudgeScreen → skeeto_clock_hud.cpp
 
 // NetGraphHudNudgeScreen → skeeto_netgraph_hud.cpp
 
-void SpeedNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_speedAbs, &g_speedOffX, &g_speedOffY, g_speedAlign, dx, dy);
-}
 
-void TimerNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_timerAbs, &g_timerOffX, &g_timerOffY, g_timerAlign, dx, dy);
-}
 
 static const int kKillStreakWindows[] = { 3, 5, 8, 10, 20, 30, 60, 0 };
 static constexpr int kKillStreakWindowCount = sizeof(kKillStreakWindows) / sizeof(kKillStreakWindows[0]);

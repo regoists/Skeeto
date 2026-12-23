@@ -77,6 +77,14 @@
 #include <algorithm>
 #include <cstring>
 
+static ElimTankDedupSlot g_elimTankDedup[4]{}; // overlapping multi-Tank deaths need more than one uid
+static DWORD g_elimTankUnmatchedAt[2][4]{};    // id-less player_death / tank_killed pairing
+
+void ElimTankDedupClear() {
+	memset(g_elimTankDedup, 0, sizeof(g_elimTankDedup));
+	memset(g_elimTankUnmatchedAt, 0, sizeof(g_elimTankUnmatchedAt));
+}
+
 extern int g_witchId[8];
 extern float g_witchFxPos[8][3];
 extern bool g_witchFxPosValid[8];
