@@ -27,6 +27,23 @@ static bool g_vmReady=true,g_vmWritable=true,g_vmIoBusy=false,g_vmDirty=false,g_
 static DWORD g_vmSaveAt=0;
 static void RequestDeferredSettingsSave(DWORD) { g_settingsDirty=true; }
 #include "settings/skeeto_viewmodel_settings.cpp"
+// Registry behaviour for one owner: field rows first, then its custom parser.
+static void ViewModelSaveSettings(FILE* f) { SkeetoSettingsFieldsSave(f, kViewModelFields, static_cast<int>(sizeof(kViewModelFields) / sizeof(kViewModelFields[0]))); }
+static void ViewModelResetForTest() { SkeetoSettingsFieldsReset(kViewModelFields, static_cast<int>(sizeof(kViewModelFields) / sizeof(kViewModelFields[0]))); ViewModelSettingsReset(); }
+static bool ViewModelLoadSetting(const char* line) {
+    const char* eq = strchr(line, '=');
+    char key[64]{};
+    if (!eq || eq <= line || static_cast<size_t>(eq - line) >= sizeof(key)) return false;
+    memcpy(key, line, eq - line);
+    float step = 0.f;
+    bool known = (!strcmp(key, "viewmodel_move_step") || !strcmp(key, "viewmodel_angle_step"))
+        && sscanf(eq + 1, "%f", &step) == 1;
+    for (const SkeetoSettingsField& field : kViewModelFields)
+        if (field.key && !strcmp(field.key, key)) known = true;
+    SkeetoSettingsFieldsLoad(kViewModelFields, static_cast<int>(sizeof(kViewModelFields) / sizeof(kViewModelFields[0])), key, eq + 1, true);
+    ViewModelStepLoad(key, eq + 1);
+    return known;
+}
 static int g_vmEditSlot=0,g_menuSub=0,g_menuPage=kMenuPageViewModel;
 static int g_menuPagePrev=-1,g_navMenuSel=0,g_radarMenuSel=0;
 static int MenuPageSubCount(int page){return page==kMenuPageViewModel?3:1;}

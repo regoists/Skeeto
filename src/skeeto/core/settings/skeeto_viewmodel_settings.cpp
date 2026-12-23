@@ -34,54 +34,34 @@ void ViewModelSettings::CycleStep(bool angle) {
 	value = choices[next == count ? 0 : next];
 }
 
-static void ViewModelSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
+static void ViewModelStepSave(FILE* f) {
+	fprintf(f, "viewmodel_move_step=%.6g\nviewmodel_angle_step=%.6g\n", g_viewModelSettings.moveStep, g_viewModelSettings.angleStep);
+}
+
+static void ViewModelStepLoad(const char* key, const char* value) {
 	auto& s = g_viewModelSettings;
-	int v = 0;
 	float step = 0.f;
-	if (!strcmp(key, "viewmodel_enabled") && sscanf(value, "%d", &v) == 1)
-		s.enabled = v != 0;
-	else if (!strcmp(key, "viewmodel_mirror") && sscanf(value, "%d", &v) == 1)
-		s.mirrorEnabled = v != 0;
-	else if (!strcmp(key, "viewmodel_mirror_per_model") && sscanf(value, "%d", &v) == 1)
-		s.mirrorPerModel = v != 0;
-	else if (!strcmp(key, "viewmodel_move_step") && sscanf(value, "%f", &step) == 1) {
+	if (!strcmp(key, "viewmodel_move_step") && sscanf(value, "%f", &step) == 1) {
 		if (std::isfinite(step)) s.moveStep = ClampViewModelStep(step, false);
 	} else if (!strcmp(key, "viewmodel_angle_step") && sscanf(value, "%f", &step) == 1) {
 		if (std::isfinite(step)) s.angleStep = ClampViewModelStep(step, true);
 	}
 }
 
-void ViewModelSettingsResetDefaults() {
+static void ViewModelSettingsReset() {
 	g_viewModelSettings = {};
 }
 
-bool ViewModelLoadSetting(const char* line) {
-	auto& s = g_viewModelSettings;
-	int v = 0;
-	float step = 0.f;
-	if (sscanf(line, "viewmodel_enabled=%d", &v) == 1) { s.enabled = v != 0; return true; }
-	if (sscanf(line, "viewmodel_mirror=%d", &v) == 1) { s.mirrorEnabled = v != 0; return true; }
-	if (sscanf(line, "viewmodel_mirror_per_model=%d", &v) == 1) { s.mirrorPerModel = v != 0; return true; }
-	if (sscanf(line, "viewmodel_move_step=%f", &step) == 1) {
-		if (std::isfinite(step)) s.moveStep = ClampViewModelStep(step, false);
-		return true;
-	}
-	if (sscanf(line, "viewmodel_angle_step=%f", &step) == 1) {
-		if (std::isfinite(step)) s.angleStep = ClampViewModelStep(step, true);
-		return true;
-	}
-	return false;
-}
-
-void ViewModelSaveSettings(FILE* f) {
-	fprintf(f, "viewmodel_enabled=%d\nviewmodel_move_step=%.6g\nviewmodel_angle_step=%.6g\n", g_viewModelSettings.enabled ? 1 : 0, g_viewModelSettings.moveStep, g_viewModelSettings.angleStep);
-	fprintf(f, "viewmodel_mirror=%d\nviewmodel_mirror_per_model=%d\n", g_viewModelSettings.mirrorEnabled ? 1 : 0, g_viewModelSettings.mirrorPerModel ? 1 : 0);
-}
+static const SkeetoSettingsField kViewModelFields[] = {
+	SkeetoField("viewmodel_enabled", g_viewModelSettings.enabled),
+	SkeetoCustomLines(&ViewModelStepSave),
+	SkeetoField("viewmodel_mirror", g_viewModelSettings.mirrorEnabled),
+	SkeetoField("viewmodel_mirror_per_model", g_viewModelSettings.mirrorPerModel),
+};
 
 struct ViewModelSettingsReg {
 	ViewModelSettingsReg() {
-		SkeetoSettingsRegister({ "viewmodel", &ViewModelSaveSettings, &ViewModelSettingsLoad, &ViewModelSettingsResetDefaults });
+		SkeetoSettingsRegisterFields("viewmodel", kViewModelFields, &ViewModelStepLoad, &ViewModelSettingsReset, true);
 	}
 };
 static ViewModelSettingsReg g_viewModelSettingsReg;
