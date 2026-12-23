@@ -6,6 +6,35 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include <cmath>
 
+bool g_optFireGateHud = false;
+bool g_fireGateHudReload=true,g_fireGateHudFire=true;
+bool g_fireGateHudAbs = false;
+int g_fireGateHudOffX = 0; // from screen center
+int g_fireGateHudOffY = 0;
+int g_fireGateHudSize = 56; // radius px at 1080p-ish; clamped
+int g_fireGateHudSide = 0; // 0下 1上 2左 3右 — arc opens away from crosshair
+
+void FireGateHudResetPos() {
+	g_fireGateHudOffX = 0;
+	g_fireGateHudOffY = 0;
+	g_fireGateHudAbs = true; // always absolute from center after first place
+}
+void ClampFireGateHud() {
+	ClampHudAbsCoord(g_fireGateHudAbs, &g_fireGateHudOffX, &g_fireGateHudOffY, -2000, 2000);
+	if (g_fireGateHudSize < 36) g_fireGateHudSize = 36;
+	if (g_fireGateHudSize > 180) g_fireGateHudSize = 180;
+	if (g_fireGateHudSide < 0) g_fireGateHudSide = 0;
+	if (g_fireGateHudSide > 3) g_fireGateHudSide = 3;
+}
+void FireGateHudNudgeScreen(int dx, int dy) {
+	if (!dx && !dy) return;
+	g_fireGateHudAbs = true;
+	g_fireGateHudOffX += dx;
+	g_fireGateHudOffY += dy;
+	ClampFireGateHud();
+	RequestDeferredSettingsSave(GetTickCount() + 800);
+}
+
 static bool FireGateHudSample(bool* reloadOut, float* fireRemainOut, float* reloadFracOut) {
 	return ReloadProgressSample(reloadOut, reloadFracOut, fireRemainOut);
 }
