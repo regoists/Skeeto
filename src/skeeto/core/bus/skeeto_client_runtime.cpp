@@ -746,15 +746,6 @@ wchar_t g_clientBotNames[kBotNameCount][kBotNameMaxUnits + 1]{};
 char g_clientBotNamesUtf8[kBotNameCount][96]{};
 int g_botNameMenuRole = 0;
 wchar_t g_botNameMenuStatus[128]{};
-bool g_optClientThrowLand = false;    // throwable landing marker
-bool g_throwLandOnAttack = true;     // preview only while holding LMB by default
-int g_throwLandStyle = kThrowStyleBeam;
-int g_throwLandHz = 0; // 0 keeps the existing adaptive 20 Hz / 150 ms cadence
-static constexpr int kThrowRefreshRates[] = { 0, 10, 20, 30, 60 };
-std::atomic_bool g_throwLandReset{false};
-// Paint is the only producer. Explicit render diagnostics may read on the game
-// thread; timing is collected only while the existing render probe is enabled.
-ThrowPredictDiag g_throwPredictDiag{};
 bool g_optStaggerHud = false;         // local-interaction SI stagger window (single world target)
 int g_staggerHudStyle = 0;            // 0=yellow vertical strip (side), 1=hourglass above head
 bool g_optWorldTankPredict = false;   // world HUD: Tank punch timer / facing / range / look-at
@@ -3686,16 +3677,6 @@ bool MenuShiftHeldBridge() { return MenuShiftHeld(); }
 bool MenuCtrlHeldBridge() { return MenuCtrlHeld(); }
 int CycleWrapBridge(int v, int lo, int hi) { return CycleWrap(v, lo, hi); }
 
-int ThrowLandCycleRefreshHz(int currentHz) {
-	int next = 0;
-	for (const int rate : kThrowRefreshRates) {
-		if (rate > currentHz) {
-			next = rate;
-			break;
-		}
-	}
-	return next;
-}
 
 
 

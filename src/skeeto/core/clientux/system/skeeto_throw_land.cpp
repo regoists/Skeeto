@@ -14,6 +14,16 @@
 #include <cstring>
 #include <cstdint>
 
+bool g_optClientThrowLand = false;    // throwable landing marker
+bool g_throwLandOnAttack = true;     // preview only while holding LMB by default
+int g_throwLandStyle = kThrowStyleBeam;
+int g_throwLandHz = 0; // 0 keeps the existing adaptive 20 Hz / 150 ms cadence
+static constexpr int kThrowRefreshRates[] = { 0, 10, 20, 30, 60 };
+std::atomic_bool g_throwLandReset{false};
+// Paint is the only producer. Explicit render diagnostics may read on the game
+// thread; timing is collected only while the existing render probe is enabled.
+ThrowPredictDiag g_throwPredictDiag{};
+
 // =============================================================================
 // Client UX — throwable landing preview (molotov / pipe / bile).
 // Pure client draw. miuwiki_projectilepredict 1.25 (Miuwiki / TogawaSakiko):
@@ -729,6 +739,16 @@ void ClientUxPaintThrowLand() {
 }
 
 #include "settings/skeeto_settings_registry.h"
+int ThrowLandCycleRefreshHz(int currentHz) {
+	int next = 0;
+	for (const int rate : kThrowRefreshRates) {
+		if (rate > currentHz) {
+			next = rate;
+			break;
+		}
+	}
+	return next;
+}
 void ThrowLandSettingsResetDefaults() {
 	g_optClientThrowLand = false;
 	g_throwLandOnAttack = true;
