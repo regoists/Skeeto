@@ -13,7 +13,7 @@ bool MateAlertHudMenuKey(int digit) {
 	const int kind = g_menuPage == kMenuPageMateLast ? 0 : (g_menuPage == kMenuPageMateLow ? 1 : 2);
 	bool* opt = kind == 0 ? &g_optMateLastLife : (kind == 1 ? &g_optMateLowHp : &g_optMateSave);
 	if (digit == 0) {
-		g_menuPage = 11;
+		g_menuPage = kMenuPageCustomHudHub;
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

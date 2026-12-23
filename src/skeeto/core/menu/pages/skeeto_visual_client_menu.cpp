@@ -32,7 +32,7 @@ bool VisualClientMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageSpotlightVision) {
 		if (digit == 0) {
-			g_menuPage = 9;
+			g_menuPage = kMenuPageCombatVisual;
 			EngClientCmd("play buttons/button11");
 			return true;
 		}

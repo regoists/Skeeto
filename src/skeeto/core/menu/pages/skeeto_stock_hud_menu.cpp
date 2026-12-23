@@ -10,7 +10,7 @@
 bool StockHudMenuKey(int digit) {
 	if (g_menuPage == kMenuPageHideVanillaHud) {
 		if (digit == 0) {
-			g_menuPage = 11;
+			g_menuPage = kMenuPageCustomHudHub;
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -34,7 +34,7 @@ bool StockHudMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageEmsHud) {
 		if (digit == 0) {
-			g_menuPage = 11;
+			g_menuPage = kMenuPageCustomHudHub;
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -71,7 +71,7 @@ bool KillStreakHudMenuAdjust(int dir) {
 bool KillStreakHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageKillStreakHud) return false;
 	if (digit == 0) {
-		g_menuPage = 11;
+		g_menuPage = kMenuPageCustomHudHub;
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

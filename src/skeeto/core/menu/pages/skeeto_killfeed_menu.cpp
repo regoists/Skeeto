@@ -9,7 +9,7 @@ int KillFeedMenuPageCount() {
 static bool KillFeedHudMenuKeyImpl(int digit, int dir) {
 	if (g_menuPage != kMenuPageKillFeed) return false;
 	if (digit == 0) {
-		g_menuPage = 11;
+		g_menuPage = kMenuPageCustomHudHub;
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

@@ -50,7 +50,7 @@ const wchar_t* ElimHudMenuModeLabel() {
 bool ElimHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageElimHud) return false;
 	if (digit == 0) {
-		g_menuPage = 11;
+		g_menuPage = kMenuPageCustomHudHub;
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
@@ -136,7 +136,7 @@ bool ElimHudLinesMenuKey(int digit) {
 bool SpeedHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageSpeed) return false;
 	if (digit == 0) {
-		g_menuPage = 11;
+		g_menuPage = kMenuPageCustomHudHub;
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
@@ -170,7 +170,7 @@ bool SpeedHudMenuKey(int digit) {
 bool RoundTimerHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageRoundTimer) return false;
 	if (digit == 0) {
-		g_menuPage = 11;
+		g_menuPage = kMenuPageCustomHudHub;
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

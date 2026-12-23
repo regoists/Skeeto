@@ -288,7 +288,7 @@ static void ClockHudMenuAdjustFont(int delta) {
 bool ClockHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageWorldClock) return false;
 	if (digit == 0) {
-		g_menuPage = 11;
+		g_menuPage = kMenuPageCustomHudHub;
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

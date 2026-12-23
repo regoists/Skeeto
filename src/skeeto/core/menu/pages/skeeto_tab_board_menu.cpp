@@ -32,7 +32,7 @@ bool TabBoardHubMenuAdjust(int direction) {
 }
 
 static void TabBoardBackToCustomHudPage5() {
-	g_menuPage = 11;
+	g_menuPage = kMenuPageCustomHudHub;
 	g_menuSub = 4;
 	g_menuPagePrev = 11;
 }

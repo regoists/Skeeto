@@ -40,7 +40,7 @@ bool LocalListenHubMenuAdjust(int direction) {
 bool LocalListenHubMenuKey(int digit) {
 	if (g_menuPage == kMenuPageLocalDebugCvars) {
 		if (digit == 0) {
-			g_menuPage = 8;
+			g_menuPage = kMenuPageLocalListen;
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -251,7 +251,7 @@ bool LocalListenHubMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageLocalCharacterHub) {
 		if (digit == 0) {
-			g_menuPage = 8;
+			g_menuPage = kMenuPageLocalListen;
 			EngClientCmd("play buttons/button11");
 			return true;
 		}

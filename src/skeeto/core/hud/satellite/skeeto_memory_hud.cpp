@@ -661,7 +661,7 @@ int MemoryHudMenuPageCount() {
 bool MemoryHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageMemoryHud) return false;
 	if (digit == 0) {
-		g_menuPage = 11;
+		g_menuPage = kMenuPageCustomHudHub;
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
