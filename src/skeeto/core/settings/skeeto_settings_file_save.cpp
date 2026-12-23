@@ -1,5 +1,6 @@
 #include "settings/skeeto_settings_file_save.h"
 #include "settings/skeeto_settings_save_schedule.h"
+#include "settings/skeeto_settings_file_read.h"
 
 #include "shared/skeeto_runtime.h"
 
@@ -61,9 +62,7 @@ SettingsFileSave::SettingsFileSave(const char* path) {
 				if (c != EOF) line.push_back(static_cast<char>(c));
 				if (line.empty() || (c != EOF && c != '\n')) continue;
 				if (line.compare(0, 3, "\xEF\xBB\xBF") == 0) line.erase(0, 3);
-				size_t i = line.find_first_not_of(" \t");
-				if (i != std::string::npos && (line[i] == '#' || line[i] == ';'
-					|| line.compare(i, 2, "//") == 0)) {
+				if (SettingsLineIsComment(line.c_str())) {
 					notes_ += line;
 					if (notes_.back() != '\n') notes_ += '\n';
 				}

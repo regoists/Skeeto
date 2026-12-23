@@ -202,16 +202,16 @@ static int saves = 0;
 static void SaveSettings() { ++saves; }
 static bool ElimHudSettingsNeedsSaveRewrite() { return true; }
 static bool fault = false;
-static char* FaultFgets(char* buf, int n, FILE* f) {
-    if (!fault) return fgets(buf, n, f);
+static int FaultFgetc(FILE* f) {
+    if (!fault) return fgetc(f);
     _set_abort_behavior(0, _WRITE_ABORT_MSG);
     _set_invalid_parameter_handler([](const wchar_t*, const wchar_t*, const wchar_t*, unsigned, uintptr_t) {});
     _close(_fileno(f));
-    return fgets(buf, n, f);
+    return fgetc(f);
 }
-#define fgets FaultFgets
+#define fgetc FaultFgetc
 #include "settings/skeeto_settings_file_read.cpp"
-#undef fgets
+#undef fgetc
 
 static void LoadHead() {
 LOAD_HEAD

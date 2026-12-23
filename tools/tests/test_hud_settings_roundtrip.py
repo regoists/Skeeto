@@ -89,7 +89,7 @@ static void CheckReader() {
     assert(settings.Next() && !settings.IsDuplicate());
     assert(settings.Next() && !settings.IsDuplicate());
     assert(settings.Next() && settings.IsDuplicate());
-    assert(strlen(settings.Next()) == 191 && strlen(settings.Next()) == 4);
+    assert(strlen(settings.Next()) == 195);
     assert(!settings.Next() && !settings.ReadFailed());
     settings.Close();
     assert(!settings.ReadFailed());
@@ -139,6 +139,66 @@ static void CheckValues() {
     assert(g_optTankSpawnNotice && g_optHordeNotice);
     assert(g_tankNoticeHudAlign == 5 && g_tankNoticeHudOffY == 87);
     assert(g_tankNoticeHudScale == 200 && g_tankNoticeHudFont == 26 && g_tankNoticeHudLayoutFont == 28);
+}
+
+// Physical lines: a BOM only at byte zero, and one record per line at any length.
+static void CheckPhysicalLines() {
+    const char* path = "physical lines.ini";
+    const std::string bom = "\xEF\xBB\xBF";
+    auto records = [path](const std::string& content) {
+        Write(path, content.c_str());
+        SettingsFileRead settings;
+        assert(settings.Open(path));
+        std::string seen;
+        while (const char* line = settings.Next()) seen += std::string("[") + line + "]";
+        assert(!settings.ReadFailed());
+        return seen;
+    };
+    Load((Write(path, (bom + "hud_nudge_step=6\r\n").c_str()), path));
+    assert(HudPositionStep(false) == 6);
+    for (int padding : {185, 186, 190, 2000}) {
+        Write(path, ("note=" + std::string(padding, 'a') + "hud_nudge_step=6\n").c_str());
+        Load(path);
+        assert(HudPositionStep(false) == 1);
+    }
+    assert(records("").empty());
+    assert(records(bom).empty());
+    assert(records(bom + "# note\n; n\n  // n\nk=1\n") == "[k=1\n]");
+    assert(records("k=1\n" + bom + "k2=2\n") == "[k=1\n][" + bom + "k2=2\n]");
+    assert(records("k=a=b\r\n  x=2 \nlast=3") == "[k=a=b\n][  x=2 \n][last=3]");
+    for (int length : {190, 191, 192, 193, 400, 1023}) {
+        const std::string line = "k=" + std::string(length - 2, 'v');
+        assert(records(line + "\nz=1\n") == "[" + line + "\n][z=1\n]");
+        assert(records(line) == "[" + line + "]");
+    }
+    for (int length : {1024, 1025, 5000}) {
+        const std::string line = "k=" + std::string(length - 2, 'v');
+        assert(records(line + "hud_nudge_step=6\nz=1\n") == "[z=1\n]");
+        assert(records("#" + line + "\nz=1\n") == "[z=1\n]");
+    }
+    // An overlong key is rejected whole; its 127-byte prefix never dispatches.
+    static std::string dispatched;
+    assert(SkeetoSettingsRegister({"physical_probe", nullptr, [](const char* key, const char*) {
+        if (!strncmp(key, "probe", 5)) dispatched += std::string("[") + key + "]";
+    }}));
+    SkeetoSettingsLoadLine(("probe" + std::string(200, 'p') + "=1").c_str());
+    assert(dispatched.empty());
+    SkeetoSettingsLoadLine("probe_ok=1");
+    assert(dispatched == "[probe_ok]");
+    // The longest writer-produced value survives load and save.
+    const std::string track(255, 't');
+    assert(records("safe_music_selected=" + track + "\n") == "[safe_music_selected=" + track + "\n]");
+    // A BOM in front of a note must not hide it from the saver.
+    Write(path, (bom + "# first note\nhud_nudge_step=2\n").c_str());
+    Load(path);
+    {
+        SettingsFileSave writer(path);
+        assert(writer.Stream() && Save(writer));
+    }
+    assert(Read(path).find("# first note\r\n") == 0 || Read(path).find("# first note\r\n") != std::string::npos);
+    assert(Read(path).find(bom) == std::string::npos);
+    Load(path);
+    assert(HudPositionStep(false) == 2);
 }
 
 int main() {
@@ -354,6 +414,8 @@ int main() {
     assert(Read(path) == saved && GetFileAttributesA(pending) == INVALID_FILE_ATTRIBUTES);
 
     // Bad registration must preserve the original file on the next attempted save.
+    CheckPhysicalLines();
+
     assert(!SkeetoSettingsFirstRegistrationFailure().reason);
     assert(!SkeetoSettingsRegister({"MEMORY_HUD", [](FILE*) {}, nullptr}));
     assert(!strcmp(SkeetoSettingsFirstRegistrationFailure().reason, "duplicate name"));

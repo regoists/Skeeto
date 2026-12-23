@@ -12,9 +12,12 @@ bool SettingsFileRead::Open(const char* path) {
 	stream_ = fopen(path, "r");
 	unreadable_ = !stream_ && errno != ENOENT;
 	readFailed_ = false;
-	inComment_ = false;
 	seenCount_ = 0;
 	skippedDuplicates_ = false;
+	// A UTF-8 byte order mark is not part of the first key.
+	char mark[3]{};
+	if (stream_ && (fread(mark, 1, sizeof(mark), stream_) != sizeof(mark) || memcmp(mark, "\xEF\xBB\xBF", 3)))
+		fseek(stream_, 0, SEEK_SET);
 	return IsOpen();
 }
 
@@ -28,18 +31,29 @@ void SettingsFileRead::Close() {
 }
 
 char* SettingsFileRead::Next() {
-	while (fgets(line_, sizeof(line_), stream_)) {
-		// The tail of an over-long comment is still comment, never a setting.
-		const char* p = line_;
-		while (*p == ' ' || *p == '\t') ++p;
-		const bool comment = inComment_ || *p == '#' || *p == ';' || (p[0] == '/' && p[1] == '/');
-		inComment_ = comment && !strchr(line_, '\n');
-		if (comment || line_[0] == '\n' || line_[0] == '\r')
+	while (stream_) {
+		std::size_t length = 0;
+		bool overlong = false;
+		int c = 0;
+		while ((c = fgetc(stream_)) != EOF) {
+			if (c == '\n') {
+				line_[length++] = '\n';
+				break;
+			}
+			if (length < kSettingsMaxRecord) line_[length++] = static_cast<char>(c);
+			else overlong = true; // consume the rest: a suffix is never its own record
+		}
+		line_[length] = 0;
+		if (ferror(stream_)) {
+			readFailed_ = true; // the current record may be incomplete
+			return nullptr;
+		}
+		if (!length)
+			return nullptr;
+		if (overlong || line_[0] == '\n' || line_[0] == '\r' || SettingsLineIsComment(line_))
 			continue;
 		return line_;
 	}
-	if (stream_ && ferror(stream_))
-		readFailed_ = true;
 	return nullptr;
 }
 

@@ -61,8 +61,8 @@ void SkeetoSettingsLoadLine(const char* line) {
 	if (!equal || equal == line) return;
 	char key[128];
 	const auto length = static_cast<std::size_t>(equal - line);
-	const auto count = length < sizeof(key) ? length : sizeof(key) - 1;
-	memcpy(key, line, count);
-	key[count] = 0;
+	if (length >= sizeof(key)) return; // a truncated prefix could match another key
+	memcpy(key, line, length);
+	key[length] = 0;
 	SkeetoSettingsLoadDispatch(key, equal + 1);
 }

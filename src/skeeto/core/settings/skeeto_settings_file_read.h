@@ -1,6 +1,18 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdio>
+
+// Longest physical record that is parsed, excluding its line ending. The longest
+// writer-produced line is a 255-byte music track name; longer lines are skipped whole.
+constexpr std::size_t kSettingsMaxRecord = 1023;
+
+// Comment markers after optional blanks. The reader and the note-preserving
+// saver must agree on what a comment is.
+inline bool SettingsLineIsComment(const char* p) {
+	while (*p == ' ' || *p == '\t') ++p;
+	return *p == '#' || *p == ';' || (p[0] == '/' && p[1] == '/');
+}
 
 // One settings load. Early module parsers may consume a line before duplicate filtering.
 class SettingsFileRead {
@@ -24,11 +36,10 @@ public:
 
 private:
 	FILE* stream_ = nullptr;
-	char line_[192]{};
+	char line_[kSettingsMaxRecord + 2]{};
 	char seenKeys_[160][40]{};
 	int seenCount_ = 0;
 	bool skippedDuplicates_ = false;
 	bool unreadable_ = false;
 	bool readFailed_ = false;
-	bool inComment_ = false;
 };
