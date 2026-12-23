@@ -742,8 +742,6 @@ int g_survivorGlowSel = 0;
 // -1 means the game/other mods retain ownership of the corresponding RGB Cvars.
 int g_glowStateColor[kGlowStateCvarCount] = { -1, -1, -1, -1, -1 };
 int g_glowStateSel = 0;
-SurvivorGetGlowColorFn g_origSurvivorGetGlowColor = nullptr;
-void** g_survivorGlowVtable = nullptr;
 DWORD g_chargerChargeUntil[65]{}; // event-driven Level window; no entity polling
 int g_teamHudFont = 22;
 int g_teamHudSel = kTeamHudSelSelf; // 默认先挪自己的固定血条
@@ -1033,13 +1031,6 @@ int g_mainUiButtonLimit = 256;
 std::atomic_bool g_mainUiMenuContext{false}; // Published by Paint; worker only reads.
 std::atomic_bool g_mainUiInputReady{false};
 // Config Override: loose cfg/skeeto_*.cfg + vanilla exec each chapter. Default off.
-
-bool SurvivorGlowWanted() {
-	if (g_optSurvivorGlowAlways) return true;
-	for (int i = 0; i < kTeamHudCharMax; ++i)
-		if (g_survivorGlowColor[i] >= 0) return true;
-	return false;
-}
 
 // Fast gate: skip the whole custom HUD paint block when nothing is enabled (menu layout preview still runs).
 bool NativeWorldNamesWanted() {

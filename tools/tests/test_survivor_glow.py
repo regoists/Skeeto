@@ -8,7 +8,7 @@ from test_support.harness import block, compile_run
 
 
 def main():
-    hud = locate("skeeto_team_hud.cpp").read_text(encoding="utf-8-sig")
+    hud = locate("skeeto_survivor_glow.cpp").read_text(encoding="utf-8-sig")
     callback = hud[hud.index("struct SurvivorGlowTarget {"):hud.index("bool SurvivorGlowUnhook() {")]
     tick = block(hud, r"^void SurvivorGlowTick\(")
     source = r'''
