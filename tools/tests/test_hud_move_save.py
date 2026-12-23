@@ -92,6 +92,24 @@ static void Hold(int page, int ms) {
 }
 static void Settle() { now += 400; Pump(); now += 1; Pump(); }
 
+// Ticks 1000..1999 at 1 ms: one step on press, the next after 220 ms, then every 40 ms,
+// and the whole burst saves once after it settles.
+static void HoldOneSecond(int page, int* coordinate) {
+    Show(page); *coordinate = 10; now = 1000; saves = 0; held = 1;
+    int moves = 0, previous = 10;
+    for (; now < 2000; ++now) {
+        MenuTickHudMove(); Pump();
+        if (*coordinate == previous) continue;
+        const DWORD at = now - 1000;
+        assert(*coordinate == previous + 1 && at == (moves ? 220u + (moves - 1) * 40u : 0u));
+        previous = *coordinate; ++moves;
+    }
+    held = 0; MenuTickHudMove();
+    assert(moves == 21 && saves == 0);
+    Settle();
+    assert(saves == 1 && *coordinate == 31);
+}
+
 int main() {
     // One move, then wait past the deadline.
     Show(kMenuPageSpeed); overlayX = 10; now = 1000; saves = 0;
@@ -119,19 +137,11 @@ int main() {
     Settle();
     assert(saves == 1 && overlayX == 11);
 
-    // Hold for one second, then settle: still one save, and the coordinate moved.
-    overlayX = 10; now = 1000; saves = 0; Hold(kMenuPageSpeed, 1000); Settle();
-    assert(saves == 1);
-    assert(overlayX > 11);
-    const int speedX = overlayX;
-    g_ammoSegOffX = 10; now = 1000; saves = 0; Hold(kMenuPageAmmoGfxHud, 1000); Settle();
-    assert(saves == 1 && g_ammoSegOffX == speedX);
-    g_siWarnOffX = 10; now = 1000; saves = 0; Hold(kMenuPageSiWarningHud, 1000); Settle();
-    assert(saves == 1 && g_siWarnOffX == speedX);
-    g_tongueCutOffX = 10; now = 1000; saves = 0; Hold(kMenuPageTongueCutHud, 1000); Settle();
-    assert(saves == 1 && g_tongueCutOffX == speedX);
-    overlayX = 10; now = 1000; saves = 0; Hold(kMenuPageOverlayAmmo, 1000); Settle();
-    assert(saves == 1 && overlayX == speedX);
+    HoldOneSecond(kMenuPageSpeed, &overlayX);
+    HoldOneSecond(kMenuPageAmmoGfxHud, &g_ammoSegOffX);
+    HoldOneSecond(kMenuPageSiWarningHud, &g_siWarnOffX);
+    HoldOneSecond(kMenuPageTongueCutHud, &g_tongueCutOffX);
+    HoldOneSecond(kMenuPageOverlayAmmo, &overlayX);
 
     // A second move before the deadline still ends as one save.
     g_siWarnOffX = 10; now = 1000; saves = 0;
