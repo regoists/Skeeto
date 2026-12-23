@@ -1,0 +1,399 @@
+"""Drive the whole production numbered menu with synthetic keys, one process per action.
+
+Every core translation unit is linked (test_support/menu_app.py); only drawing,
+engine commands, logging and desktop side effects are replaced. Pages come from
+the route list, so a new page is covered without editing this file.
+
+Checked for every page, subpage, number-row digit, numpad digit and +/- follow-up,
+from default settings, a walked non-default state and with a delayed edit pending:
+  * no crash, painting never persists, one action persists at most once,
+    a changed setting is always persisted and the written file matches it;
+  * selecting a row or opening a page does not persist;
+  * painted digits are contiguous and the search catalog names the painted row;
+  * reversing every routed row table moves digits, search rows and actions together.
+Fixtures with a deliberately broken copy prove the checks fail, and three
+extension exercises in a mirrored tree prove the cost of adding rows, pages and keys.
+"""
+import _fixture_paths  # noqa: F401
+from collections import Counter, defaultdict
+import json
+from pathlib import Path
+import re
+import shutil
+import sys
+import tempfile
+
+from skeeto_core_paths import ROOT
+from test_support import menu_app, menu_reorder
+from test_support.menu_run import MenuApp
+
+DRIVER = ROOT / "tools/tests/menu_behavior_driver.cpp"
+CATALOG = menu_reorder.CATALOG
+# Row tables read through an adapter instead of a route's row list.
+ADAPTER_TABLES = ["kNativeUiMenuItems", "kNavDisplaySettings", "kNavRouteRows"]
+ROW = re.compile(r"(?:^|）|^> )\[([1-9])\] *")
+NOT_ACTIONS = ("page", "paint", "done", "claim")
+
+
+class Run:
+    def __init__(self, records: list[dict], pages: list[dict]):
+        self.ids = {p["page"]: p["id"] for p in pages}
+        self.subs = {p["page"]: p["subs"] for p in pages}
+        self.paint = {(r["page"], r["sub"]): r for r in records if r["op"] == "paint"}
+        self.actions = [r for r in records if r["op"] not in NOT_ACTIONS]
+        self.press = {(r["page"], r["sub"], r["digit"]): r for r in self.actions if r["op"] in ("press", "numpad")}
+
+    def rows(self, page: str, sub: int) -> dict[int, str]:
+        """Painted digit -> text following it."""
+        found = {}
+        for text in self.paint[(page, sub)]["rows"]:
+            for match in ROW.finditer(text):
+                found[int(match[1])] = text[match.end():]
+        return found
+
+
+def where(r: dict) -> tuple:
+    return (r["page"].removeprefix("kMenuPage"), r["sub"], r["op"], r["digit"])
+
+
+def persisted(r: dict) -> bool:
+    return bool(r["saves"] or r["deferred"])
+
+
+def save_violations(run: Run, outstanding: bool = False) -> list[str]:
+    bad = [f"crash {k}" for k, p in run.paint.items() if not p["ok"]]
+    bad += [f"paint persisted {k}" for k, p in run.paint.items() if p["saves"] or p["deferred"]]
+    # Digits whose -/+ follow-up changes a value that bare -/+ on the page does not:
+    # pressing such a digit selected that value.
+    bare = defaultdict(set)
+    for r in run.actions:
+        if r["op"].startswith("bare"):
+            bare[(r["page"], r["sub"])].update(r["changed"])
+    adjustable = {(r["page"], r["sub"], r["digit"]) for r in run.actions
+                  if r["op"] in ("adjust+", "adjust-", "after+", "after-") and set(r["changed"]) - bare[(r["page"], r["sub"])]}
+    for r in run.actions:
+        at = where(r)
+        if not r["ok"]:
+            bad.append(f"crash {at}")
+        if r["saves"] > 1:
+            bad.append(f"saved {r['saves']} times {at}")
+        if r["file"] == 0:
+            bad.append(f"file differs from state {at}")
+        if outstanding:
+            # The pending edit is either still scheduled or already in the written file.
+            if not r["saves"] and not r["deferred"]:
+                bad.append(f"outstanding edit dropped {at}")
+            if r["kept"] == 0 and "hud_nudge_step" not in r["changed"]:
+                bad.append(f"outstanding edit lost from file {at}")
+            continue
+        if r["saves"] and r["deferred"]:
+            bad.append(f"saved and deferred {at}")
+        if r["changed"] and not persisted(r):
+            bad.append(f"changed without persisting {at} {r['changed'][:3]}")
+        if persisted(r) and not r["changed"]:
+            # Re-applying a value (clamp, reset) keeps its immediate save. Moving the
+            # selection or leaving the page without changing anything must not save.
+            digit = str(r["digit"])
+            selected = r["op"] in ("press", "numpad") and r["marked"][0] != digit and (
+                r["marked"][1] == digit or (r["page"], r["sub"], r["digit"]) in adjustable)
+            opened = r["op"] in ("press", "numpad") and r["dest"][0] != run.ids[r["page"]]
+            if selected or opened:
+                bad.append(f"{'selection' if selected else 'opening a page'} persisted {at}")
+    return bad
+
+
+def layout_violations(run: Run) -> list[str]:
+    bad = []
+    for (page, sub) in run.paint:
+        digits = sorted(run.rows(page, sub))
+        if digits != list(range(1, len(digits) + 1)):
+            bad.append(f"digits not contiguous {page} {sub} {digits}")
+    return bad
+
+
+def catalog_entries(root: Path) -> list[tuple[str, int, int, int]]:
+    entries = []
+    for line in (root / CATALOG).read_text(encoding="utf-8-sig").splitlines():
+        match = re.match(r'\s*\{L"((?:[^"\\]|\\.)*)".*\{(\d+), (\d+), (\d+)\}', line)
+        if match:
+            entries.append((match[1], int(match[2]), int(match[3]), int(match[4])))
+    return entries
+
+
+def search_violations(run: Run, root: Path) -> tuple[list[str], int]:
+    pages = {v: k for k, v in run.ids.items()}
+    bad, checked = [], 0
+    for label, page, sub, row in catalog_entries(root):
+        if not row:
+            continue
+        checked += 1
+        painted = run.rows(pages[page], sub).get(row, "")
+        if label.split(" / ")[-1].split(" ")[0] not in painted:
+            bad.append(f"search '{label}' -> {pages[page]} {sub} row {row}, painted '{painted}'")
+    return bad, checked
+
+
+def numpad_violations(number_row: Run, numpad: Run) -> list[str]:
+    fields = ("changed", "dest", "saves", "deferred", "cmds", "choice", "visible", "marked")
+    return [f"numpad differs {where(r)} {[f for f in fields if r[f] != number_row.press[key][f]]}"
+            for key, r in numpad.press.items() if any(r[f] != number_row.press[key][f] for f in fields)]
+
+
+def effects(run: Run) -> dict:
+    """page -> visible label -> what pressing its digit does (independent of position)."""
+    out = defaultdict(lambda: defaultdict(list))
+    positions = defaultdict(list)
+    for page, sub in run.paint:
+        for digit, text in run.rows(page, sub).items():
+            r = run.press[(page, sub, digit)]
+            label = re.sub(r"[-0-9.]+", "", re.split(r"【|\[|  ", text)[0]).strip(" <>:")
+            destination = r["dest"][0] if r["dest"][0] != run.ids[page] else "same"
+            out[page][label].append(repr((destination, r["changed"], r["cmds"], r["saves"], r["deferred"])))
+            positions[(page, label)].append((sub, digit))
+    for labels in out.values():
+        for values in labels.values():
+            values.sort()
+    return {"effects": out, "positions": positions}
+
+
+def reorder_violations(before: Run, after: Run) -> tuple[list[str], int]:
+    a, b = effects(before), effects(after)
+    bad = []
+    for page, labels in a["effects"].items():
+        other = b["effects"].get(page, {})
+        for label in set(labels) | set(other):
+            if labels.get(label) != other.get(label):
+                bad.append(f"reorder changed {page} '{label}': {labels.get(label)} -> {other.get(label)}")
+    moved = sum(a["positions"][k] != b["positions"].get(k) for k in a["positions"])
+    return bad, moved
+
+
+def require(violations: list[str], what: str) -> None:
+    assert not violations, f"{what}: {len(violations)} violations\n" + "\n".join(violations[:25])
+
+
+class Tree:
+    """A source tree (the checkout or a mutated mirror) linked with the driver."""
+
+    def __init__(self, work: Path, name: str, root: Path = ROOT):
+        self.root = root
+        # Objects from the checkout build are reused when only a few .cpp files differ.
+        if name != "app" and (work / "app").is_dir() and not (work / name).exists():
+            shutil.copytree(work / "app", work / name, copy_function=shutil.copy2)
+        self.app = MenuApp(menu_app.build(work / name, DRIVER, root), work / f"{name}-run")
+        self.pages = self.app.pages()
+
+    def run(self, mode: str = "clean", state: str = "-", only: set[str] | None = None) -> Run:
+        pages = [p for p in self.pages if only is None or p["page"] in only]
+        return Run(self.app.scenarios(mode, state, pages), self.pages)
+
+
+def mirrored(work: Path, name: str, edits: list[tuple[str, str, str]]) -> Path:
+    root = menu_reorder.mirror(work / f"{name}-src")
+    for relative, old, new in edits:
+        path = root / relative
+        raw = path.read_bytes()
+        text = raw.decode("utf-8-sig").replace("\r\n", "\n")
+        assert text.count(old) >= 1, (name, relative, old)
+        path.write_text(text.replace(old, new, 1), encoding="utf-8-sig")
+    return root
+
+
+CORE = "src/skeeto/core/"
+PAGES = CORE + "menu/pages/"
+
+
+def negative_controls(work: Path) -> None:
+    """Each broken copy must be rejected by the check that guards that contract."""
+    scale = PAGES + "skeeto_client_convenience_menu.cpp"
+    root = mirrored(work, "selection", [(scale, "persist = false;", "persist = true;")])
+    bad = save_violations(Tree(work, "selection", root).run(only={"kMenuPageWModelScale"}))
+    assert any("selection persisted" in line for line in bad), ("selection save not detected", bad)
+
+    root = mirrored(work, "missing", [(CORE + "view/skeeto_tps_aim.cpp",
+                                       "\tSaveSettings();\n\tMenuMarkDirty();", "\tMenuMarkDirty();")])
+    bad = save_violations(Tree(work, "missing", root).run(only={"kMenuPageTpsAim"}))
+    assert any("changed without persisting" in line for line in bad), ("missing save not detected", bad)
+
+    # A painter that keeps a hard-coded digit no longer follows its table.
+    root = mirrored(work, "pinned", [(PAGES + "skeeto_platform_menu.h", "MenuRenumberItem(", "(void)sizeof(")])
+    menu_reorder.reverse_tables(root, ["kClientBackItemMenuItems"])
+    menu_reorder.regenerate_catalog(root)
+    broken = Tree(work, "pinned", root).run(only={"kMenuPageBackItems"})
+    good = Tree(work, "app").run(only={"kMenuPageBackItems"})
+    bad, _ = reorder_violations(good, broken)
+    assert bad, "a painter with fixed digits was not detected"
+
+    # Two modules claiming one key.
+    root = mirrored(work, "claim", [(CORE + "settings/skeeto_cf_feedback_settings.cpp",
+                                     "\tif (strcmp(key, \"cf_feedback_layout\") != 0) return;",
+                                     "\tif (!_stricmp(key, \"hud_nudge_step\")) g_cfFeedbackMode = atoi(value) % 3;\n"
+                                     "\tif (strcmp(key, \"cf_feedback_layout\") != 0) return;")])
+    bad = claim_violations(Tree(work, "claim", root).app.records("claims"))
+    assert any("'hud_nudge_step'" in line and "cf_feedback" in line for line in bad), ("foreign parser not detected", bad)
+
+
+def claim_violations(records: list[dict]) -> list[str]:
+    return [f"key '{r['key']}' written by {r['owner']} is also accepted by {r['others']}"
+            for r in records if r["others"]]
+
+
+def extension_exercises(work: Path) -> None:
+    """Three routine changes in a mirrored tree. Nothing here ships."""
+    feature = PAGES + "skeeto_client_feature_menu.h"
+    ids = CORE + "menu/shell/skeeto_menu_page_ids.inl"
+    routes = CORE + "menu/shell/skeeto_menu_routes.inl"
+    game_ui = CORE + "nativeui/skeeto_nativeui_game_menu.h"
+    gate = CORE + "settings/skeeto_hud_gate_settings.cpp"
+    master = "SiHeadMarkMenuAction::ToggleMaster},"
+    root = mirrored(work, "extend", [
+        # 1. A tenth row, placed second: one row definition with its text.
+        (feature, master, master + "\n\t{UiId::ExerciseRow, L\"练习行\", UiId::ExerciseRowHint, L\"练习\", "
+                                   "SiHeadMarkMenuAction::ToggleTank},"),
+        # 2. A movable HUD page: page ID, route, parent link and the feature page.
+        (ids, "SKEETO_MENU_PAGE(kMenuPagePhilosophy, 197)",
+         "SKEETO_MENU_PAGE(kMenuPagePhilosophy, 197)\nSKEETO_MENU_PAGE(kMenuPageExerciseHud, 198)"),
+        (routes, "SKEETO_MENU_ROUTE(kMenuPageMainMenuUi,",
+         "SKEETO_MENU_ROUTE(kMenuPageExerciseHud, (kExerciseHudMenuItems), ExerciseHudMenuKey, MenuIgnoreInput, "
+         "MenuRowPages(kExerciseHudMenuItems), &MenuMovePx<ExerciseHudNudge>, true,\n"
+         "\tExerciseHudMenuPaint(line, footerNav, cText, onoff))\n"
+         "SKEETO_MENU_ROUTE(kMenuPageMainMenuUi,"),
+        (game_ui, "kMenuPageConsoleUi},\n",
+         "kMenuPageConsoleUi},\n\t{UiId::ExerciseHudEntry, L\"[5] 练习 HUD 【进入设置】\", kMenuPageExerciseHud},\n"),
+        (game_ui, "static constexpr GameUiMenuItem", "#include \"menu/pages/skeeto_exercise_hud_menu.h\"\n"
+                                                     "static constexpr GameUiMenuItem"),
+        # 3. A persisted toggle and a bounded integer: owner storage and field rows.
+        (gate, "static const SkeetoSettingsField kHudGateFields[] = {",
+         "bool g_exerciseToggle = false;\nint g_exerciseCount = 3;\n"
+         "static const SkeetoSettingsField kHudGateFields[] = {\n"
+         "\tSkeetoField(\"exercise_toggle\", g_exerciseToggle),\n"
+         "\tSkeetoField(\"exercise_count\", g_exerciseCount).Clamp(1, 9),"),
+    ])
+    (root / PAGES / "skeeto_exercise_hud_menu.h").write_text('''#pragma once
+#include "bus/skeeto_proxy_bridge.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "shared/skeeto_ui_text.h"
+#include "settings/skeeto_settings_save_schedule.h"
+struct ExerciseHudMenuItem { UiId labelId; const wchar_t* label; };
+inline constexpr ExerciseHudMenuItem kExerciseHudMenuItems[] = { {UiId::ExerciseHudToggle, L"[1] 练习开关 %s"} };
+inline bool g_exerciseHud = false;
+inline int g_exerciseHudX = 0, g_exerciseHudY = 0;
+inline void ExerciseHudNudge(int dx, int dy) {
+	g_exerciseHudX += dx;
+	g_exerciseHudY += dy;
+	RequestDeferredSettingsSave(GetTickCount() + 400u);
+}
+inline bool ExerciseHudMenuKey(int digit) {
+	if (g_menuPage != kMenuPageExerciseHud) return false;
+	if (!digit) { MenuNavigate(kMenuPageGameUi); return true; }
+	if (!MenuRowAt(kExerciseHudMenuItems, g_menuSub, digit)) return false;
+	g_exerciseHud = !g_exerciseHud;
+	return true;
+}
+template <class Line, class Footer, class OnOff>
+void ExerciseHudMenuPaint(Line line, Footer footer, COLORREF color, OnOff onoff) {
+	wchar_t text[64]{};
+	swprintf_s(text, kExerciseHudMenuItems[0].label, onoff(g_exerciseHud));
+	line(52, color, text);
+	swprintf_s(text, L"    位置 %d,%d", g_exerciseHudX, g_exerciseHudY);
+	line(82, color, text);
+	footer();
+}
+''', encoding="utf-8-sig")
+    english = root / CORE / "shared/skeeto_ui_en.inc"
+    english.write_text(english.read_text(encoding="utf-8-sig") + "".join(
+        f'\nSKEETO_UI({name}, L"{text}")' for name, text in (
+            ("ExerciseRow", "Exercise row"), ("ExerciseRowHint", "Exercise"),
+            ("ExerciseHudEntry", "[5] Exercise HUD [Settings]"), ("ExerciseHudToggle", "[1] Exercise switch %s")))
+        + "\n", encoding="utf-8-sig")
+    for name in ("skeeto_menu_route_dispatch.cpp", "skeeto_menu_paint_engine.cpp"):
+        path = root / CORE / "menu/shell" / name
+        path.write_text('#include "menu/pages/skeeto_exercise_hud_menu.h"\n'
+                        + path.read_text(encoding="utf-8-sig"), encoding="utf-8-sig")
+    menu_reorder.regenerate_catalog(root)
+    tree = Tree(work, "extend", root)
+    run = tree.run(only={"kMenuPageSiHeadMark", "kMenuPageGameUi", "kMenuPageExerciseHud"})
+    require(save_violations(run) + layout_violations(run), "extended layout")
+
+    mark = "kMenuPageSiHeadMark"
+    assert run.subs[mark] == 2, "ten rows make two pages"
+    assert len(run.rows(mark, 0)) == 9 and run.rows(mark, 1)[1].startswith("Tank"), run.rows(mark, 1)
+    assert run.rows(mark, 0)[2].startswith("练习行"), run.rows(mark, 0)
+    assert run.press[(mark, 0, 2)]["changed"] == run.press[(mark, 1, 1)]["changed"] != [], "row 2 runs its own action"
+    assert run.press[(mark, 0, 3)]["changed"] != run.press[(mark, 0, 2)]["changed"]
+    assert run.press[(mark, 1, 0)]["dest"][0] != run.ids[mark], "return leaves the page"
+    assert ("练习行", run.ids[mark], 0, 2) in catalog_entries(root), "search follows the inserted row"
+    assert ("Tank", run.ids[mark], 1, 1) in catalog_entries(root), "search follows the moved row"
+
+    page = "kMenuPageExerciseHud"
+    assert run.press[("kMenuPageGameUi", 0, 5)]["dest"] == [run.ids[page], 0], "parent link opens the page"
+    assert run.press[(page, 0, 0)]["dest"][0] == run.ids["kMenuPageGameUi"]
+    assert run.press[(page, 0, 1)]["repainted"] == 1
+    assert any(e[1] == run.ids[page] for e in catalog_entries(root)), "the new page is searchable"
+    for vk, shift, expected in (("right", "0", "1,0"), ("down", "1", None)):
+        out = tree.app.records("move", "-", page, vk, shift)[0]
+        assert out["saves"] == 0 and out["deferred"] == 1, ("movement defers one save", out)
+        if expected:
+            assert any(expected in text for text in out["rows"]), ("one global step", out)
+        else:
+            assert any(re.search(r" 0,(?:[2-9]|\d\d)\b", text) for text in out["rows"]), ("Shift moves further", out)
+
+    fields = tree.app.records("fields")[0]
+    assert fields["defaults"] == ["exercise_toggle=0", "exercise_count=3"], fields
+    assert fields["clamped"] == ["exercise_toggle=1", "exercise_count=9"], fields
+    assert fields["reloaded"] == fields["clamped"] and fields["missing"] == fields["defaults"], fields
+
+
+def measured(run: Run) -> str:
+    return (f"{len(run.actions)} actions, {sum(r['saves'] for r in run.actions)} immediate saves, "
+            f"{sum(r['deferred'] for r in run.actions)} deferred")
+
+
+def main() -> None:
+    with tempfile.TemporaryDirectory(prefix="skm-", ignore_cleanup_errors=True) as temp:
+        work = Path(temp)
+        app = Tree(work, "app")
+        default = app.run()
+        require(save_violations(default) + layout_violations(default), "default settings")
+        bad, searched = search_violations(default, ROOT)
+        require(bad, "search rows")
+
+        assert {p["page"] for p in app.pages} == {page for page, _ in default.paint}, "every routed page is painted"
+        counts = Counter(len(default.rows(*key)) for key in default.paint)
+        assert {0, 1, 9} <= set(counts), ("empty, single and full pages are all present", counts)
+        assert any(app_page["subs"] >= 2 and len(default.rows(app_page["page"], 0)) == 9
+                   and len(default.rows(app_page["page"], 1)) == 9 for app_page in app.pages), "an 18-row family"
+
+        require(numpad_violations(default, app.run("numpad")), "numpad")
+
+        state = work / "walk.ini"
+        state.write_text(app.app.call("walk"), encoding="utf-8")
+        walked = app.run(state=str(state))
+        require(save_violations(walked) + layout_violations(walked), "walked settings")
+
+        pending = app.run("outstanding")
+        require(save_violations(pending, outstanding=True), "immediate save with a delayed edit pending")
+
+        root = menu_reorder.mirror(work / "reorder-src")
+        menu_reorder.reverse_tables(root, menu_reorder.table_names(root) + ADAPTER_TABLES)
+        menu_reorder.regenerate_catalog(root)
+        reordered = Tree(work, "reorder", root).run()
+        bad, moved = reorder_violations(default, reordered)
+        require(bad + save_violations(reordered) + layout_violations(reordered), "reversed row tables")
+        require(search_violations(reordered, root)[0], "search rows after reorder")
+        assert moved > 300, ("the fixture must really move rows", moved)
+
+        claims = app.app.records("claims")
+        require(claim_violations(claims), "settings key claimed by a second parser")
+
+        negative_controls(work)
+        extension_exercises(work)
+        print(f"PASS menu behavior: {len(app.pages)} pages, {len(default.paint)} painted subpages, "
+              f"row counts {dict(sorted(counts.items()))}")
+        print(f"  default: {measured(default)}; walked: {measured(walked)}; pending edit: {measured(pending)}")
+        print(f"  search rows checked {searched}; rows moved by reorder {moved}; written keys probed {len(claims)}")
+
+
+if __name__ == "__main__":
+    main()
+    sys.exit(0)

@@ -16,7 +16,8 @@ std::atomic_uint g_nativeUiBindings[2]{};
 static void NativeUiSettingsLoad(const char* key, const char* value) {
 	if (!key || !value) return;
 	char line[160];
-	if (snprintf(line, sizeof(line), "%s=%s", key, value) < 0) return;
+	const int n = snprintf(line, sizeof(line), "%s=%s", key, value);
+	if (n <= 0 || n >= (int)sizeof(line)) return;  // never apply a truncated record
 	NativeUiLoadLine(line);
 }
 
