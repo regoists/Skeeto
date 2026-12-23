@@ -713,16 +713,6 @@ int g_revHudFontSmTall = 0;
 // Reload / next-fire radial near crosshair — twin arc gate.
 bool g_reloadOverlaySuppressXhair = false; // Paint thread, refreshed before every crosshair dispatch
 // Hazard tags — ground molotov / bile jar / Spitter acid duration.
-bool g_optHazMolotov = false;
-bool g_optHazBileJar = false;
-bool g_optHazSpitter = false;
-int g_hazHudAlign = 3;
-bool g_hazHudAbs = false;
-int g_hazHudOffX = 0;
-int g_hazHudOffY = 300;
-int g_hazHudFont = 16;
-int g_hazHudScale = 100;
-int g_hazHudLayoutFont = 16;
 bool g_optTeamHud = false;
 int g_teamWorldNamesColor = RGB(210, 235, 255);
 int g_teamWorldNamesSize = 14;

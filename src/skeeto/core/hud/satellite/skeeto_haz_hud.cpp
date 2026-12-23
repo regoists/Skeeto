@@ -14,6 +14,17 @@
 #include <cstdio>
 #include <cstring>
 
+bool g_optHazMolotov = false;
+bool g_optHazBileJar = false;
+bool g_optHazSpitter = false;
+int g_hazHudAlign = 3;
+bool g_hazHudAbs = false;
+int g_hazHudOffX = 0;
+int g_hazHudOffY = 300;
+int g_hazHudFont = 16;
+int g_hazHudScale = 100;
+int g_hazHudLayoutFont = 16;
+
 static unsigned long g_hazHudFontId = 0;
 static int g_hazHudFontTall = 0;
 static constexpr int kHazZoneMax = 8;
