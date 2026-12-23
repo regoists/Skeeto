@@ -89,15 +89,35 @@ int main(){
     ammo_settings = locate("skeeto_ammo_map_hud_settings.cpp").read_text(encoding="utf-8-sig")
     migrate_source = r'''
 #include "settings/skeeto_overlay_hud_settings.h"
+#include "settings/skeeto_settings_fields.h"
 #include <cassert>
 #include <cstdio>
+#include <cstring>
 #include <initializer_list>
 static bool g_ammoSegAbs=false;
 static int g_ammoSegOffX=0,g_ammoSegOffY=0;
 static int g_ammoGfxStyle=0,g_ammoGfxPos=3,g_ammoGfxScale=100;
 '''
     migrate_source += "\n" + block(ammo_settings, r"^struct AmmoGfxLoadState \{") + ";\n"
-    migrate_source += block(ammo_settings, r"^static bool AmmoMapHudLoadGfxLine\(") + "\n"
+    # The production table rows and legacy loader, fed one line at a time.
+    first = ammo_settings.index('SkeetoField("ammo_gfx_style"')
+    last = ammo_settings.index("\n", ammo_settings.index('SkeetoField("ammo_seg_oy"'))
+    migrate_source += "static AmmoGfxLoadState g_ammoGfxLoad;\n"
+    migrate_source += block(ammo_settings, r"^static int NormalizeAmmoGfxStyle") + "\n"
+    migrate_source += "static const SkeetoSettingsField kGfxRows[] = {\n" + ammo_settings[first:last] + "\n};\n"
+    migrate_source += block(ammo_settings, r"^static void AmmoMapHudSettingsLoad") + "\n"
+    migrate_source += r'''
+static bool Load(const char* line, AmmoGfxLoadState& pending) {
+ const char* eq = strchr(line, '=');
+ char key[64]{};
+ memcpy(key, line, static_cast<size_t>(eq - line));
+ g_ammoGfxLoad = pending;
+ SkeetoSettingsFieldsLoad(kGfxRows, static_cast<int>(sizeof(kGfxRows) / sizeof(kGfxRows[0])), key, eq + 1, true);
+ AmmoMapHudSettingsLoad(key, eq + 1);
+ pending = g_ammoGfxLoad;
+ return true;
+}
+'''
     migrate_source += block(ammo_settings, r"^static bool ApplyAmmoGfxMigration\(") + "\n"
     migrate_source += r'''
 int main(){
@@ -170,26 +190,26 @@ int main(){
  for (bool modernFirst : {false, true}) {
     AmmoGfxLoadState load;
     const auto modern = [&] {
-       assert(AmmoMapHudLoadGfxLine("ammo_gfx_style=0", load));
-       assert(AmmoMapHudLoadGfxLine("ammo_gfx_pos=2", load));
-       assert(AmmoMapHudLoadGfxLine("ammo_gfx_scale=125", load));
+       assert(Load("ammo_gfx_style=0", load));
+       assert(Load("ammo_gfx_pos=2", load));
+       assert(Load("ammo_gfx_scale=125", load));
     };
     if (modernFirst) modern();
-    assert(AmmoMapHudLoadGfxLine("ammo_seg_on=1", load));
-    assert(AmmoMapHudLoadGfxLine("ammo_seg_scale=80", load));
-    assert(AmmoMapHudLoadGfxLine("ammo_arc_pos=1", load));
+    assert(Load("ammo_seg_on=1", load));
+    assert(Load("ammo_seg_scale=80", load));
+    assert(Load("ammo_arc_pos=1", load));
     if (!modernFirst) modern();
     assert(!ApplyAmmoGfxMigration(load));
     assert(g_ammoGfxStyle==0&&g_ammoGfxPos==2&&g_ammoGfxScale==125);
  }
  // Another file can select segmented mode and its scale without leftover explicit flags.
  AmmoGfxLoadState segments;
- assert(AmmoMapHudLoadGfxLine("ammo_seg_on=1", segments));
- assert(AmmoMapHudLoadGfxLine("ammo_seg_scale=80", segments));
- assert(AmmoMapHudLoadGfxLine("ammo_arc_scale=90", segments));
+ assert(Load("ammo_seg_on=1", segments));
+ assert(Load("ammo_seg_scale=80", segments));
+ assert(Load("ammo_arc_scale=90", segments));
  assert(ApplyAmmoGfxMigration(segments)&&g_ammoGfxStyle==1&&g_ammoGfxScale==80);
  // Retired mode takes priority over the old segment flag and remains off.
- assert(AmmoMapHudLoadGfxLine("ammo_gfx_mode=2", segments));
+ assert(Load("ammo_gfx_mode=2", segments));
  assert(ApplyAmmoGfxMigration(segments)&&g_ammoGfxStyle==0&&g_ammoGfxScale==90);
  assert(!ApplyAmmoGfxMigration(AmmoGfxLoadState{}));
  std::puts("PASS: overlay defaults, explicit settings, legacy anchor, bounds and 20-key round trip");

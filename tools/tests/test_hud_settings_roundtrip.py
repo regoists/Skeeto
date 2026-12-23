@@ -102,12 +102,12 @@ HOST_DISPATCH_LOOP
 
     Write(path, "caphud=0\ncaphud=1\ncaphud_font=29\n");
     assert(settings.Open(path));
-    CapHudResetSettingsForLoad();
-    bool hadLayoutFont = false;
+    SkeetoSettingsResetAll();
+    CapHudSettingsLoadBegin();
     while (char* line = settings.Next()) {
-        if (!settings.IsDuplicate()) assert(CapHudLoadSetting(line, hadLayoutFont));
+        if (!settings.IsDuplicate()) SkeetoSettingsLoadLine(line);
     }
-    CapHudFinishSettings(hadLayoutFont);
+    CapHudSettingsLoadEnd();
     assert(settings.SkippedDuplicates() && !g_capHudSettings.enabled);
     assert(g_capHudSettings.layoutFont == 29);
 }
@@ -473,7 +473,6 @@ def main():
     assert load.index("SkeetoSettingsLoadLine(line);") < load.index("settings.IsDuplicate();")
     assert "SkeetoSettingsResetAll();" in load
     assert not any("TankNoticeLoadLayoutSetting(" in line for line in load.splitlines())
-    assert not any("CapHudLoadSetting(" in line for line in load.splitlines())
     assert not any("TabBoardLoadSetting(" in line for line in load.splitlines())
     tank_line = "        { bool __tnLayout = false; if (TankNoticeLoadLayoutSetting(line, __tnLayout)) continue; }\n"
     calls = tank_line

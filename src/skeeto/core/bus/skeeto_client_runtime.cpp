@@ -1234,16 +1234,12 @@ static void LoadSettings() {
 	SiPresenceHudResetSample();
 	HudSuitesReset();
 	KillStreakSettingsResetDefaults();
-	SatelliteHudSettingsResetDefaults();
-	TeamWorldHudSettingsResetDefaults();
 	NoticeHudSettingsResetDefaults();
 	TankNoticeResetSettings();
 	TankNoticeResetFlashes();
 	VoiceHudResetForSettingsLoad();
 	KillFeedSettingsResetDefaults();
 	MateAlertSettingsResetDefaults();
-	ListenLocalSettingsResetDefaults();
-	ClientVisualSettingsResetDefaults();
 	DamageKillHudResetDefaults();
 	ThrowLandSettingsResetDefaults();
 	ScanOutlineSettingsResetDefaults();

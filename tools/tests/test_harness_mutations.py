@@ -39,8 +39,8 @@ class HarnessMutations(unittest.TestCase):
         self.assertEqual(good.returncode, 0, good.stdout + good.stderr)
         with tempfile.TemporaryDirectory(prefix="skeeto-addon-mutation-") as temp:
             bad = copy_with_edit(Path(temp), "skeeto_clientux_settings.cpp",
-                                 "g_optClientBackItemHidden[i] = v != 0;",
-                                 "if (v <= 1) g_optClientBackItemHidden[i] = v != 0;")
+                                 "g_optClientBackItemHidden[(int)ClientBackItemCategory::Medicine]),",
+                                 "g_optClientBackItemHidden[(int)ClientBackItemCategory::Medicine]).Reject(0, 1),")
             result = fixture.run_category_fixture(bad)
             self.assertEqual(result.returncode, 9, result.stdout + result.stderr)
 

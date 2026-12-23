@@ -271,13 +271,13 @@ class SurvivorAddons(unittest.TestCase):
         code += block(source, r'^static int ClientUxBackItemCategory') + '\n'
         code += block(source, r'^static unsigned ClientUxFilterAddonBits') + '\n'
         settings_cpp = (settings_path or locate('skeeto_clientux_settings.cpp')).read_text(encoding='utf-8-sig')
-        code += block(settings_cpp, r'^static constexpr const char\* kClientBackItemCategoryKeys') + ';\n'
-        code += 'static bool ClientUxSettingsLoadVolumeKey(const char*, int) { return false; }\n'
-        code += 'static void ClampWModelScaleFloat(float*) {}\n'
-        code += 'static bool g_optClientSilentSi=false, g_optClientSilentSiProximity=true, g_optWModelScale=false, g_optBossHitActiveOnly=true;\n'
-        code += 'static int g_optClientSilentSiSource=0, g_clientFlashlightBrightnessQ=0;\n'
-        code += 'static float g_optWModelScaleSi=1.f, g_optWModelScaleCommon=1.f;\n'
-        code += block(settings_cpp, r'^static void ClientUxSettingsLoad\(') + '\n'
+        # Compile the production table rows for the back-item switches alone.
+        rows = [line for line in settings_cpp.splitlines() if 'SkeetoField("client_hide_back_' in line]
+        self.assertEqual(len(rows), 5)
+        code += '#include <cstdio>\n#include "settings/skeeto_settings_fields.cpp"\n'
+        code += 'static const SkeetoSettingsField kRows[] = {\n' + '\n'.join(rows) + '\n};\n'
+        code += ('static void ClientUxSettingsLoad(const char* key, const char* value) {'
+                 ' SkeetoSettingsFieldsLoad(kRows, 5, key, value, false); }\n')
         return self.run_fixture(code + CATEGORY_FIXTURE, check=False)
 
     def test_both_script_pages_execute_their_actions(self):

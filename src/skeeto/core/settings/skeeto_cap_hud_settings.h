@@ -18,14 +18,9 @@ struct CapHudSettings {
 extern CapHudSettings g_capHudSettings;
 
 void CapHudResetPos();
-void CapHudResetSettingsForLoad();
 void CapHudSettingsLoadBegin();
 void CapHudSettingsLoadEnd();
 void ClampCapHud();
-bool CapHudLoadSetting(const char* line, bool& hadLayoutFont);
 void CapHudFinishSettings(bool hadLayoutFont);
 
 // Each group is written in its original position in the settings file.
-void CapHudSaveSettings(FILE* f);
-void CapHudSaveScale(FILE* f);
-void CapHudSaveLayoutFont(FILE* f);
