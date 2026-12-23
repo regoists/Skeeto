@@ -14,6 +14,29 @@ static SurfOwnedHudFont mapLayoutFontSmSlot;
 
 // Map / campaign chapter HUD + mission title pump.
 
+bool g_optMapHud = false;
+int g_mapHudAlign = 4;
+bool g_mapHudAbs = false;
+int g_mapHudOffX = 0;
+int g_mapHudOffY = 8;
+int g_mapHudFont = 22;
+int g_mapHudScale = 100;
+int g_mapHudLayoutFont = 22;
+unsigned long g_mapHudFontId = 0;
+int g_mapHudFontTall = 0;
+unsigned long g_mapHudFontSmId = 0;
+int g_mapHudFontSmTall = 0;
+char g_mapHudLayoutStem[80]{};
+wchar_t g_mapHudLayoutLine1[80]{};
+wchar_t g_mapHudLayoutLine2[80]{};
+int g_mapHudLayoutW1 = 0, g_mapHudLayoutW2 = 0;
+int g_mapHudLayoutH1 = 0, g_mapHudLayoutH2 = 0;
+int g_mapHudLayoutInner = 0, g_mapHudLayoutPanelW = 0, g_mapHudLayoutPanelH = 0;
+int g_mapHudLayoutChapPct = 0, g_mapHudLayoutGaugeSegs = 8;
+int g_mapHudLayoutScale = -1;
+int g_mapHudLayoutFontBase = -1;
+
+void ClampMapHud() { ClampHud6(&g_mapHudAlign, &g_mapHudOffX, &g_mapHudOffY, &g_mapHudFont, g_mapHudAbs); }
 void MapHudResetPos() {
 	g_mapHudAlign = 4;
 	g_mapHudOffX = 0;

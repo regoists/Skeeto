@@ -668,19 +668,7 @@ bool g_optClientAutoClearDatacache = false;
 bool g_optWorkshopUpdate = true;
 // Steam published file id — only probe addons\workshop\<id>.vpk (no folder scan).
 char g_workshopId[24] = "3787239937";
-bool g_optMapHud = false;
 bool g_optSupplyRadar = false;
-int g_mapHudAlign = 4;
-bool g_mapHudAbs = false;
-int g_mapHudOffX = 0;
-int g_mapHudOffY = 8;
-int g_mapHudFont = 22;
-int g_mapHudScale = 100;
-int g_mapHudLayoutFont = 22;
-unsigned long g_mapHudFontId = 0;
-int g_mapHudFontTall = 0;
-unsigned long g_mapHudFontSmId = 0;
-int g_mapHudFontSmTall = 0;
 bool g_optReviveHud = false;
 bool g_optInteractHud = false;   // screen HUD: local player's own interaction progress
 bool g_optTankTargetHud = false; // client-side Tank m_lookatPlayer target HUD
@@ -1076,15 +1064,6 @@ int g_hudFontLang = -1;
 static int g_hudLayoutFontTall = 0;
 // clock fonts → skeeto_clock_hud.cpp
 // speed/timer fonts → skeeto_elim_hud.cpp
-char g_mapHudLayoutStem[80]{};
-wchar_t g_mapHudLayoutLine1[80]{};
-wchar_t g_mapHudLayoutLine2[80]{};
-int g_mapHudLayoutW1 = 0, g_mapHudLayoutW2 = 0;
-int g_mapHudLayoutH1 = 0, g_mapHudLayoutH2 = 0;
-int g_mapHudLayoutInner = 0, g_mapHudLayoutPanelW = 0, g_mapHudLayoutPanelH = 0;
-int g_mapHudLayoutChapPct = 0, g_mapHudLayoutGaugeSegs = 8;
-int g_mapHudLayoutScale = -1;
-int g_mapHudLayoutFontBase = -1;
 unsigned long g_hudSubFont = 0;
 int g_hudSubFontTall = 0;
 unsigned long g_menuFont = 0;
@@ -1189,7 +1168,6 @@ void ClampHud6(int* align, int* ox, int* oy, int* font, bool abs) {
 	if (*font > kElimFontMax) *font = kElimFontMax;
 }
 
-void ClampMapHud() { ClampHud6(&g_mapHudAlign, &g_mapHudOffX, &g_mapHudOffY, &g_mapHudFont, g_mapHudAbs); }
 void ClampReviveHud() { ClampHud6(&g_revHudAlign, &g_revHudOffX, &g_revHudOffY, &g_revHudFont, g_revHudAbs); }
 void ClampInteractHud() {
 	ClampHud6(&g_optInteractHudAlign, &g_interactHudOffX, &g_interactHudOffY, &g_interactHudFont,
