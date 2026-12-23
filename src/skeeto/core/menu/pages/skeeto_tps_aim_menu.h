@@ -10,6 +10,10 @@
 #include "skeeto_version.generated.h"
 #include <Windows.h>
 
+enum class TpsAimMenuAction : unsigned char { Toggle, ToggleAac };
+struct TpsAimMenuItem { TpsAimMenuAction action; };
+static constexpr TpsAimMenuItem kTpsAimMenuItems[] = { {TpsAimMenuAction::Toggle}, {TpsAimMenuAction::ToggleAac} };
+
 template <class Line, class Rule, class Footer>
 void TpsAimMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF cHint) {
 	if (g_menuPage != kMenuPageTpsAim) return;
@@ -18,7 +22,11 @@ void TpsAimMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLOR
 	line(10, cTitle, buf);
 	rule();
 	int y = 48;
+	for (int i = 0; i < (int)_countof(kTpsAimMenuItems); ++i) {
+	switch (kTpsAimMenuItems[i].action) {
+	case TpsAimMenuAction::Toggle:
 	swprintf_s(buf, 192, UiText(UiId::TpsAimToggle, L"[1] 第三人称弹道修正 %s"), MenuOnOff(g_optClientTpsAim));
+	MenuRenumberItem(buf, _countof(buf), i + 1);
 	line(y, MenuToggleRgb(g_optClientTpsAim), buf);
 	y += MenuDesignLineH();
 	y = SurfWrapDesign(y, RGB(255, 100, 100), UiText(UiId::TpsAimWarning,
@@ -27,11 +35,19 @@ void TpsAimMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLOR
 	y = SurfWrapDesign(y, cHint, buf, MenuHintGap());
 	y = SurfWrapDesign(y, cHint, UiText(UiId::TpsAimHint, L"    在原生第三人称肩后视角中，让瞄准方向指向屏幕中心所指的位置；第一人称保持原样。"), MenuHintGap());
 	y = SurfWrapDesign(y, cHint, UiText(UiId::TpsAimScope, L"    所有手持物品统一修正瞄准方向，保留原有散布、后坐力与投射物运动。近处掩体仍会遮挡。"), MenuHintGap());
+	break;
+	case TpsAimMenuAction::ToggleAac:
 	swprintf_s(buf, 192, UiText(UiId::TpsAimAacToggle, L"[2] Anti-Anti-Cheat轻量反作弊对抗 %s"), MenuOnOff(TpsAimAacEnabled()));
+	MenuRenumberItem(buf, _countof(buf), i + 1);
 	line(y, MenuToggleRgb(TpsAimAacEnabled()), buf);
 	y += MenuDesignLineH();
 	y = SurfWrapDesign(y, cHint, UiText(UiId::TpsAimAacHint, L"    AAC默认关闭。开启后视差变化平缓过渡，射线失效后短暂暂停。过渡期间瞄准可能偏离中心；不保证所有服务器放行。"), MenuHintGap());
 	y = SurfWrapDesign(y, cHint, UiText(UiId::TpsAimMarkerHint, L"    与「第三人称准星」独立。沿用 HUD 套件、静态或贴图准星，均未启用时使用小十字；同时开启第三人称准星时，标记显示修正后的射线落点。"), MenuHintGap());
+	break;
+	default:
+	break;
+	}
+	}
 	y = SurfWrapDesign(y, RGB(255, 220, 80), UiText(UiId::TpsAimCommandHint, L"    控制台：skeeto_tps_aim 0 关闭 / 1 开启 / status 查看状态；不带参数查看状态。"), MenuHintGap());
 	footer();
 }

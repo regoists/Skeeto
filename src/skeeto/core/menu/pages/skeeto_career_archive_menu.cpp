@@ -5,6 +5,14 @@
 bool CareerArchiveMenuKey(int digit) {
 	if (g_menuPage != kMenuPageCareerArchive) return false;
 	if (digit == 0) { MenuNavigate(0); EngClientCmd("play buttons/button11"); return true; }
-	if (digit == 1) { CareerArchiveRefresh(); MenuMarkDirty(); EngClientCmd("play buttons/button14"); return true; }
-	return false;
+	const CareerArchiveMenuItem* item = MenuRowAt(kCareerArchiveMenuItems, 0, digit);
+	if (!item) return false;
+	switch (item->action) {
+	case CareerArchiveMenuAction::Refresh:
+		CareerArchiveRefresh();
+		break;
+	}
+	MenuMarkDirty();
+	EngClientCmd("play buttons/button14");
+	return true;
 }

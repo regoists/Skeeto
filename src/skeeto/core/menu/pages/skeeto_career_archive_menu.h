@@ -38,6 +38,11 @@ inline CareerArchiveSection CareerArchiveSectionAt(int subpage) {
 }
 
 
+// The same action rows close every section page.
+enum class CareerArchiveMenuAction : unsigned char { Refresh };
+struct CareerArchiveMenuItem { CareerArchiveMenuAction action; };
+static constexpr CareerArchiveMenuItem kCareerArchiveMenuItems[] = { {CareerArchiveMenuAction::Refresh} };
+
 bool CareerArchiveMenuKey(int digit);
 
 template <class Line, class Rule, class Footer, class PageNav>
@@ -173,7 +178,17 @@ void CareerArchiveMenuPaint(Line line, Rule rule, Footer footerNav, PageNav page
 		actionY = 462;
 		noteY = 488;
 	}
-	line(actionY, cText, UiText(UiId::Text_303c716f, L"[1] 刷新 Steam 生涯数据"));
+	for (int i = 0; i < (int)_countof(kCareerArchiveMenuItems); ++i) {
+		switch (kCareerArchiveMenuItems[i].action) {
+		case CareerArchiveMenuAction::Refresh:
+			wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_303c716f, L"[1] 刷新 Steam 生涯数据"), _TRUNCATE);
+			break;
+		default:
+			continue;
+		}
+		MenuRenumberItem(buf, _countof(buf), i + 1);
+		line(actionY, cText, buf);
+	}
 	line(noteY, cMuted, UiText(UiId::Text_82a6bd73, L"若显示 --，表示 Steam 当前未返回该项数据"));
 	MenuNoteBottom(noteY + 36);
 	if (!g_menuLayoutDry) {

@@ -33,9 +33,11 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 - 修复友伤提示的“反伤服兼容”开关重启游戏后不保留的问题。
 - 击杀统计 HUD 的“Tank 计数模式”移到“单独开关”页，按方向键左右不再同时翻页和移动 HUD。
 优化：
+- 菜单搜索现在能找到分类音量总开关和步进、生涯档案刷新、面板样式、缓存搬运和第三人称弹道修正页的设置项。
 - 重新设计「设计哲学与愿景」页面，加入 Skeeto 标志、图标和入场动画，全部内容仍在一页内展示。
 	Skeeto Core:
 Improved:
+- Menu search now finds the rows for the category volume switch and step, career data refresh, panel style, cache offload and third-person aim correction.
 - Redesigned the Philosophy and Vision page with the Skeeto logo, icons and an entrance animation. Everything still fits on one page.
 Fixed:
 - Fixed resetting teammate HUD positions possibly scrambling other settings. Settings already affected need to be reset once more.

@@ -20,6 +20,13 @@ extern std::atomic_bool g_cacheOffloadReportRequested;
 
 bool CrashGuardHubMenuKey(int digit);
 
+enum class CacheOffloadMenuAction : unsigned char { Toggle, Reclaim, Report, ToggleHud, CycleHudScale, ResetHudPosition };
+struct CacheOffloadMenuItem { CacheOffloadMenuAction action; };
+static constexpr CacheOffloadMenuItem kCacheOffloadMenuItems[] = {
+	{CacheOffloadMenuAction::Toggle}, {CacheOffloadMenuAction::Reclaim}, {CacheOffloadMenuAction::Report},
+	{CacheOffloadMenuAction::ToggleHud}, {CacheOffloadMenuAction::CycleHudScale}, {CacheOffloadMenuAction::ResetHudPosition},
+};
+
 template <class Line, class Rule, class Footer, class OnOff, class Col>
 void CrashGuardHubMenuPaint(Line line, Rule rule, Footer footerNav,
 	COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cMuted, COLORREF cAdjust, OnOff onoff, Col col) {
@@ -149,28 +156,62 @@ footerNav();
 line(10,cTitle,UiText(UiId::CacheOffloadTitle,L"缓存搬运")); rule();
 int y=52;
 y=SurfWrapDesign(y,RGB(255,205,55),UiText(UiId::CrashGuardPlatformHint,L"skeeto对l4d2常用的一些崩溃补丁做了集成，如果你已经使用了其他平台的对应功能，请不要再开启对应的选项。"),MenuHintGap());
+const auto s=skeeto_cache::ReadSnapshot();
+for (int i = 0; i < (int)_countof(kCacheOffloadMenuItems); ++i) {
+const int digit = i + 1;
+switch (kCacheOffloadMenuItems[i].action) {
+case CacheOffloadMenuAction::Toggle: {
 swprintf_s(buf,192,UiText(UiId::CacheOffloadToggle,L"[1] 缓存搬运 %s"),onoff(g_optCacheOffload));
+MenuRenumberItem(buf,_countof(buf),digit);
 line(y,col(g_optCacheOffload),buf);y+=MenuDesignLineH()+4;
 y=SurfWrapDesign(y,RGB(255,205,55),UiText(UiId::CacheOffloadRestart,L"默认关闭，改开关后须完全退出并重启游戏。"),MenuHintGap());
 y=SurfWrapDesign(y,cHint,UiText(UiId::CacheOffloadDescription,L"将部分闲置模型顶点、大动画块和完整声音缓存外置，访问时取回；小动画池、锁定项等仍留在游戏，不保证节省数百 MB。"),MenuHintGap());
-const auto s=skeeto_cache::ReadSnapshot();
 swprintf_s(buf,192,UiText(UiId::CacheOffloadStateRow,L"本次启动: %s"),CacheOffloadMenuStateName(s.status));
 y=SurfWrapDesign(y,cMuted,buf,MenuHintGap());
 swprintf_s(buf,192,UiText(UiId::CacheOffloadLiveRow,L"当前外置 %.2f MB / %u 项; 取回 %u 次"),(s.meshBytes+s.animationBytes+s.audioBytes)/1048576.0,s.coldItems,s.restores);
 y=SurfWrapDesign(y,cHint,buf,MenuHintGap());y+=8;
-line(y,s.status==skeeto_cache::Status::Ready||s.coldItems?cText:cMuted,s.reclaiming
-	?UiText(UiId::CacheOffloadReclaimBusy,L"[2] 回收已搬运缓存 【进行中】")
-	:UiText(UiId::CacheOffloadReclaim,L"[2] 回收已搬运缓存"));y+=MenuDesignLineH()+4;
+break;
+}
+case CacheOffloadMenuAction::Reclaim: {
+wcsncpy_s(buf,_countof(buf),!s.reclaiming
+	?UiText(UiId::CacheOffloadReclaim,L"[2] 回收已搬运缓存")
+	:UiText(UiId::CacheOffloadReclaimBusy,L"[2] 回收已搬运缓存 【进行中】"),_TRUNCATE);
+MenuRenumberItem(buf,_countof(buf),digit);
+line(y,s.status==skeeto_cache::Status::Ready||s.coldItems?cText:cMuted,buf);y+=MenuDesignLineH()+4;
 y=SurfWrapDesign(y,cHint,UiText(UiId::CacheOffloadReclaimHint,L"分批清理本模块的闲置外置缓存，再访问时由游戏重载。"),MenuHintGap());y+=8;
-line(y,cText,UiText(UiId::CacheOffloadStatusAction,L"[3] 输出缓存状态到控制台"));y+=MenuDesignLineH()+4;
+break;
+}
+case CacheOffloadMenuAction::Report: {
+wcsncpy_s(buf,_countof(buf),UiText(UiId::CacheOffloadStatusAction,L"[3] 输出缓存状态到控制台"),_TRUNCATE);
+MenuRenumberItem(buf,_countof(buf),digit);
+line(y,cText,buf);y+=MenuDesignLineH()+4;
 y=SurfWrapDesign(y,cHint,UiText(UiId::CacheOffloadStatusHint,L"skeeto_cache_status 可查看各类接入、源缓存、锁定量及取回次数。"),MenuHintGap());y+=8;
+break;
+}
+case CacheOffloadMenuAction::ToggleHud: {
 swprintf_s(buf,192,UiText(UiId::CacheHudToggle,L"[4] 缓存搬运 HUD %s"),onoff(g_optCacheOffloadHud));
+MenuRenumberItem(buf,_countof(buf),digit);
 line(y,g_optCacheOffload?col(g_optCacheOffloadHud):cMuted,buf);y+=MenuDesignLineH()+4;
 y=SurfWrapDesign(y,cHint,UiText(UiId::CacheHudToggleHint,L"默认关闭，依赖缓存搬运总开关。当前外置不等于 AV 净节省；设置页显示标为示例的演示数据。"),MenuHintGap());y+=8;
+break;
+}
+case CacheOffloadMenuAction::CycleHudScale: {
 swprintf_s(buf,192,UiText(UiId::CacheHudSize,L"[5] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift+`-`/`=`"),g_cacheHudScale,g_cacheHudFont);
+MenuRenumberItem(buf,_countof(buf),digit);
 line(y,g_optCacheOffload?cAdjust:cMuted,buf);y+=MenuDesignLineH()+4;
 y=SurfWrapDesign(y,cHint,UiText(UiId::CacheHudSizeHint,L"方向键全屏挪位置，Shift 大步。维护均/峰为最近窗口，取回峰为本次启动观测最高值；仅覆盖本模块计时范围。"),MenuHintGap());y+=8;
-line(y,g_optCacheOffload?cText:cMuted,UiText(UiId::CacheHudReset,L"[6] 复位 HUD 位置（右上）"));
+break;
+}
+case CacheOffloadMenuAction::ResetHudPosition: {
+wcsncpy_s(buf,_countof(buf),UiText(UiId::CacheHudReset,L"[6] 复位 HUD 位置（右上）"),_TRUNCATE);
+MenuRenumberItem(buf,_countof(buf),digit);
+line(y,g_optCacheOffload?cText:cMuted,buf);
+break;
+}
+default:
+break;
+}
+}
 footerNav();
 
 	}

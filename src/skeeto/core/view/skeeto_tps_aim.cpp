@@ -3,6 +3,8 @@
 #include "view/skeeto_tps_aim_externs.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "menu/shell/skeeto_menu_pages.h"
+#include "menu/shell/skeeto_menu_page.h"
+#include "menu/pages/skeeto_tps_aim_menu.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "view/skeeto_tps_aim_aac.h"
 #include "view/skeeto_freecam_fpb.h"
@@ -845,9 +847,12 @@ bool TpsAimMenuKey(int digit) {
 		MenuMarkDirty();
 		return true;
 	}
-	if (digit == 1) TpsAimToggleEnabled();
-	else if (digit == 2) TpsAimToggleAac();
-	else return false;
+	const TpsAimMenuItem* item = MenuRowAt(kTpsAimMenuItems, 0, digit);
+	if (!item) return false;
+	switch (item->action) {
+	case TpsAimMenuAction::Toggle: TpsAimToggleEnabled(); break;
+	case TpsAimMenuAction::ToggleAac: TpsAimToggleAac(); break;
+	}
 	SaveSettings();
 	MenuMarkDirty();
 	EngClientCmd("play buttons/button14");

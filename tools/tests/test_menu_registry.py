@@ -432,7 +432,8 @@ assert "ParryFlashMenuItemAt(g_menuSub, digit)" in _feature_key
 
 assert initializer_count(style_items) == 12
 assert "MenuStylePageCount()" in source("skeeto_menu_shell_pages.h")
-assert "MenuStyleMenuLabel(0, 1" in source("skeeto_menu_shell_pages.h") and "MenuStyleMenuLabel(1, 3" in source("skeeto_menu_shell_pages.h")
+_style_paint = source("skeeto_menu_shell_pages.h")
+assert "MenuStyleItemAt(g_menuSub, digit)" in _style_paint and "switch (row->action)" in _style_paint  # every painted row comes from the table
 assert "MenuStyleItemAt(g_menuSub, digit)" in source("skeeto_menu_shell_pages.cpp")
 
 assert initializer_count(local_debug_items) == 12
@@ -639,10 +640,10 @@ print(
     f"navigation=4, world HUD={initializer_count(world_items)}, sound volume=17, serialized actions={len(action_ids)}"
 )
 
-assert "kNavDisplaySettings[] = {0, 50, 46, 45, 1, 2, 3, 4, 5, 6, 7, 52, -1, 59}" in source("skeeto_navigation_menu.h")
-assert "g_menuPage == kMenuPageNavDisplay && g_menuSub == 1 && digit == 4" in source("skeeto_navigation_menu.cpp")
-assert "g_menuPage == kMenuPageNavRoute && digit == 4" in source("skeeto_navigation_menu.cpp")
-assert "g_menuPage == kMenuPageNavRoute && digit == 7" in source("skeeto_navigation_menu.cpp")
+_nav_h, _nav_cpp = source("skeeto_navigation_menu.h"), source("skeeto_navigation_menu.cpp")
+assert "kNavDisplaySettings[] = {0, 50, 46, 45, 1, 2, 3, 4, 5, 6, 7, 52, kNavRowEditMap, 59}" in _nav_h
+assert "kNavRouteRows[] = {8, 9, 44, kNavRowReload, kNavArrowColorSetting, kNavWorldHudSetting, kNavRowWorldEdit}" in _nav_h
+assert all(f"index == {row}" in _nav_cpp for row in ("kNavRowEditMap", "kNavRowReload", "kNavRowWorldEdit"))
 assert 'MapHudMissionPump((g_optMapHud || (HudSuitesWanted() && HudSuiteMissionOn()) || TabBoardEnabled() || g_chapStatsSettings.enabled || EscUiWantsMapInfo())' in _engine_paint
 
 # Read the declaration list directly; the header also checks numeric uniqueness in C++.
@@ -745,13 +746,8 @@ assert not _missing_discovery, (
     + ", ".join(_missing_discovery)
 )
 
-# Permanent dual-write / special-layout exceptions (must not grow without review).
-_DUAL_WRITE_EXCEPTIONS = frozenset(
-    {
-        "kMenuPageBotNameEdit",  # text editor flow
-        "kMenuPageCareerArchive",  # archive browser, not 1–9 settings rows
-    }
-)
+# Every fixed-row page reads its rows from a shared table; no literal-digit page remains.
+_DUAL_WRITE_EXCEPTIONS = frozenset()
 
 # MenuProcessKeyImpl now dispatches to *MenuKey. Literal digit rows that used to
 # sit in that function live in the owning key functions and must not grow.
@@ -767,19 +763,15 @@ _bot_key = _feature_key[
     _feature_key.index("if (g_menuPage == kMenuPageBotNameEdit)"):
     _feature_key.index("if (g_menuPage == kMenuPageParryFlash)")
 ]
-assert _digit_rows(_bot_key) >= 2 and "MenuItemAt(" not in _bot_key, (
-    "bot-name edit stays a literal-digit exception"
-)
+assert _digit_rows(_bot_key) == 0 and "MenuRowAt(kBotNameEditMenuItems" in _bot_key, "bot-name rows come from their table"
 _career_key = function_body(source("skeeto_career_archive_menu.cpp"), "bool CareerArchiveMenuKey(int digit) {")
-assert "kMenuPageCareerArchive" in _career_key and _digit_rows(_career_key) >= 1
-assert "MenuItemAt(" not in _career_key, "career archive stays a literal-digit exception"
+assert "kMenuPageCareerArchive" in _career_key and _digit_rows(_career_key) == 0
+assert "MenuRowAt(kCareerArchiveMenuItems" in _career_key, "career archive rows come from their table"
 _nav_key = function_body(source("skeeto_navigation_menu.cpp"), "bool NavigationMenuKey(int digit) {")
 _literal_digit_rows = (
     _digit_rows(_sound_key) + _digit_rows(_nav_key) + _digit_rows(_bot_key) + _digit_rows(_career_key)
 )
-assert _literal_digit_rows <= 8, (
-    f"new fixed rows must use tables ({_literal_digit_rows} literal digit tests)"
-)
+assert _literal_digit_rows == 0, f"new fixed rows must use tables ({_literal_digit_rows} literal digit tests)"
 
 # Action symmetry for dedicated setup tables (paint + key both switch on Action::).
 _SETUP_ACTION_TABLES = (

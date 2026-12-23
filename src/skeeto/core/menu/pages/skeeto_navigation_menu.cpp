@@ -63,19 +63,19 @@ bool NavigationMenuKey(int digit) {
 		EngClientCmd("play buttons/button14");
 		return true;
 	}
-	if (g_menuPage == kMenuPageNavDisplay && g_menuSub == 1 && digit == 4 && skeeto_nav::Enabled()) {
+	if (index == kNavRowEditMap && skeeto_nav::Enabled()) {
 		g_navMenuSel = -1;
 		MenuToggle();
 		skeeto_nav::BeginEdit();
 		return true;
 	}
-	if (g_menuPage == kMenuPageNavRoute && digit == 4 && skeeto_nav::Active()) {
+	if (index == kNavRowReload && skeeto_nav::Active()) {
 		g_navMenuSel = -1;
 		skeeto_nav::Reload();
 		EngClientCmd("play buttons/button14");
 		return true;
 	}
-	if (g_menuPage == kMenuPageNavRoute && digit == 7
+	if (index == kNavRowWorldEdit
 		&& skeeto_nav::Get(8) && skeeto_nav::Get(44) && skeeto_nav::Get(kNavWorldHudSetting)) {
 		g_navMenuSel = -1;
 		MenuToggle();
@@ -95,6 +95,7 @@ bool RouteProgressHudMenuKey(int digit) {
 	}
 	const RouteProgressHudMenuItem* item = MenuRowAt(kRouteProgressHudMenuItems, g_menuSub, digit);
 	if (!item) return true;
+	bool persist = true;
 	switch (item->action) {
 	case RouteProgressHudMenuAction::Toggle:
 		g_optRouteProgressHud = !g_optRouteProgressHud;
@@ -109,6 +110,7 @@ bool RouteProgressHudMenuKey(int digit) {
 		char diagnostic[512]{};
 		skeeto_nav::ProgressStats(diagnostic, sizeof diagnostic);
 		ConEcho(diagnostic);
+		persist = false;
 		break;
 	}
 	case RouteProgressHudMenuAction::ToggleSound:
@@ -120,7 +122,7 @@ bool RouteProgressHudMenuKey(int digit) {
 	default:
 		return true;
 	}
-	SaveSettings();
+	if (persist) SaveSettings();
 	EngClientCmd("play buttons/button14");
 	return true;
 }

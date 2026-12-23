@@ -29,18 +29,20 @@ if (digit == 0) {
 	EngClientCmd("play buttons/button11");
 	return true;
 }
-if (g_menuSub == 0 && digit == 1) {
-	g_optClientSoundVolume = !g_optClientSoundVolume;
-	AudioMixerPushConVars();
-	Log("menu: clientSoundVolume=%d", g_optClientSoundVolume ? 1 : 0);
-	SaveSettings();
-	EngClientCmd("play buttons/button14");
-	return true;
-}
-if (g_menuSub == 0 && digit == 2) {
-	CycleSoundVolStep(+1);
-	SaveSettings();
-	Log("menu: clientSoundVolStep=%d", g_optClientSoundVolStep);
+if (const SoundVolumeControlMenuItem* control = g_menuSub == 0 ? MenuRowAt(kSoundVolumeControlMenuItems, 0, digit) : nullptr) {
+	switch (control->action) {
+	case SoundVolumeControlAction::ToggleMaster:
+		g_optClientSoundVolume = !g_optClientSoundVolume;
+		AudioMixerPushConVars();
+		Log("menu: clientSoundVolume=%d", g_optClientSoundVolume ? 1 : 0);
+		SaveSettings();
+		break;
+	case SoundVolumeControlAction::CycleStep:
+		CycleSoundVolStep(+1);
+		SaveSettings();
+		Log("menu: clientSoundVolStep=%d", g_optClientSoundVolStep);
+		break;
+	}
 	EngClientCmd("play buttons/button14");
 	return true;
 }
@@ -96,8 +98,8 @@ case SoundVolumeAuxAction::AdjustSafeMusic:
 case SoundVolumeAuxAction::AdjustLastMusic:
 	if (g_soundVolumeAuxSel == item->selectionIndex) {
 		LastMusicResetVolume();
+		SaveSettings();
 	} else { g_soundVolumeAuxSel = item->selectionIndex; g_soundVolumeMenuSel = -1; }
-	SaveSettings();
 	MenuMarkDirty();
 	return true;
 }
@@ -122,17 +124,26 @@ int y = 48;
 const int lh = MenuDesignLineH();
 y = SurfWrapDesign(y, RGB(255, 220, 80),
 	UiText(UiId::SoundVolumeEngineCapNote, L"由于引擎限制暂无法做到100%以上的调节。但是可以通过拉高游戏音量并降低其他不想要的音量来达到提高某一项音量凸出感的效果。"), MenuHintGap());
-if (g_menuSub == 0) {
-	swprintf_s(buf, 192, UiText(UiId::SoundVolumeMaster, L"[1] 分类音量调节（总开关） %s"), onoff(g_optClientSoundVolume));
-	line(y, col(g_optClientSoundVolume), buf);
+for (int i = 0; g_menuSub == 0 && i < kSoundVolumeMainControlRows; ++i) {
+	COLORREF color = cText;
+	const wchar_t* note = L"";
+	switch (kSoundVolumeControlMenuItems[i].action) {
+	case SoundVolumeControlAction::ToggleMaster:
+		swprintf_s(buf, 192, UiText(UiId::SoundVolumeMaster, L"[1] 分类音量调节（总开关） %s"), onoff(g_optClientSoundVolume));
+		color = col(g_optClientSoundVolume);
+		note = UiText(UiId::SoundVolumeMasterHint, L"    只控制各页的分类音量。关闭后这些声音保持原样。不影响听声辨位、命中反馈、背景和音乐。");
+		break;
+	case SoundVolumeControlAction::CycleStep:
+		swprintf_s(buf, 192, UiText(UiId::SoundVolumeStep, L"[2] 音量调节步进 【%d%%】"), g_optClientSoundVolStep);
+		note = UiText(UiId::SoundVolumeStepHint, L"    按数字切换：1% / 5% / 10% / 20%，默认 1%。分类音量、主菜单 UI 音量与本模块内命中反馈音量共用。");
+		break;
+	default:
+		continue;
+	}
+	MenuRenumberItem(buf, _countof(buf), i + 1);
+	line(y, color, buf);
 	y += lh;
-	y = SurfWrapDesign(y, cHint,
-		UiText(UiId::SoundVolumeMasterHint, L"    只控制各页的分类音量。关闭后这些声音保持原样。不影响听声辨位、命中反馈、背景和音乐。"), MenuHintGap());
-	swprintf_s(buf, 192, UiText(UiId::SoundVolumeStep, L"[2] 音量调节步进 【%d%%】"), g_optClientSoundVolStep);
-	line(y, cText, buf);
-	y += lh;
-	y = SurfWrapDesign(y, cHint,
-		UiText(UiId::SoundVolumeStepHint, L"    按数字切换：1% / 5% / 10% / 20%，默认 1%。分类音量、主菜单 UI 音量与本模块内命中反馈音量共用。"), MenuHintGap());
+	y = SurfWrapDesign(y, cHint, note, MenuHintGap());
 }
 bool sawSlider = false;
 for (int row = g_menuSub == 0 ? kSoundVolumeMainControlRows : 0; row < kMenuItemsPerPage; ++row) {

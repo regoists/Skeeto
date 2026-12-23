@@ -134,10 +134,6 @@ static const MenuStyleItem* MenuStyleItemAt(int subpage, int digit) {
 	const int index = subpage * kMenuItemsPerPage + digit - 1;
 	return index >= 0 && index < MenuStyleItemCount() ? &kMenuStyleItems[index] : nullptr;
 }
-static const wchar_t* MenuStyleMenuLabel(int subpage, int digit) {
-	const MenuStyleItem* item = MenuStyleItemAt(subpage, digit);
-	return item ? UiText(item->labelId, item->label) : L"";
-}
 
 static constexpr UiTextList<3> kUiAlignXNames = {{
 	{UiId::Text_2e96fb4d, L"靠左"},
@@ -274,66 +270,68 @@ swprintf_s(buf, 192, UiText(UiId::Text_e519913f, L"菜单样式 (%d/%d)  v%s"), 
 	MenuPageSubCount(4), SKEETO_VERSION_W);
 line(10, cTitle, buf);
 rule();
-if (g_menuSub == 1) {
-	swprintf_s(buf, 192, MenuStyleMenuLabel(1, 1), onoff(g_optForceMenuBind));
-	MenuRenumberItem(buf, _countof(buf), 1);
-	line(72, col(g_optForceMenuBind), buf);
-	line(104, cHint, UiText(UiId::Text_90cb0481, L"    开启时首次启动会自动执行 bind [ skeeto_menu；关闭后不再占用 [ 键。仍可使用 skeeto_menu 指令或自行 bind。"));
-	swprintf_s(buf, 192, MenuStyleMenuLabel(1, 2), onoff(g_uiOutline != 0));
-	MenuRenumberItem(buf, _countof(buf), 2);
-	line(136, col(g_uiOutline != 0), buf);
-	swprintf_s(buf, 192, MenuStyleMenuLabel(1, 3),
-		onoff(g_optKbListSection));
-	MenuRenumberItem(buf, _countof(buf), 3);
-	line(168, col(g_optKbListSection), buf);
-	line(188, RGB(255, 86, 72), UiText(UiId::KbListSectionConflict, L"    与语音表单 MOD 的 kb_act.lst 冲突时，追加项可能不可见。"));
-	SurfWrapDesign(218, cHint, UiText(UiId::KbListSectionHint,
-		L"    在「选项 > 键盘/鼠标 > 编辑按键」列表里加入 Skeeto 常用指令（小地图导航、TAB 面板、聚光灯夜视仪、隐藏 HUD 等），排在 L4N 分区之后、原版条目之前，不改原版文件。重新打开选项窗口后生效；关闭即移除。"), MenuHintGap());
-} else {
-	swprintf_s(buf, 192, MenuStyleMenuLabel(0, 1),
-		g_uiLang == 1 ? UiText(UiId::LanguageChinese, L"中文") :
-		(g_uiLang == 2 ? UiText(UiId::LanguageEnglish, L"英文") : UiText(UiId::LanguageAuto, L"自动")));
-	MenuRenumberItem(buf, _countof(buf), 1);
-	line(48, MenuChoiceLabel(buf, _countof(buf), 1, cAdjust), buf);
+// Row slots and section titles are layout; each row's text, value and notes follow its table action.
+static constexpr int kChoiceRowY[kMenuItemsPerPage] = { 48, 92, 136, 156, 212, 232, 252, 272, 292 };
+static constexpr int kToggleRowY[kMenuItemsPerPage] = { 72, 136, 168, 200, 232, 264, 296, 328, 360 };
+if (g_menuSub == 0) {
 	line(68, cSection, UiText(UiId::Text_45346acf, L"—— 布局 ——"));
-	swprintf_s(buf, 192, MenuStyleMenuLabel(0, 2), g_uiSizePct);
-	MenuRenumberItem(buf, _countof(buf), 2);
-	line(92, MenuChoiceLabel(buf, _countof(buf), 2, cAdjust), buf);
-	line(112, cHint, UiText(UiId::Text_c435498d, L"    在分辨率自适应之后再缩放"));
-	swprintf_s(buf, 192, MenuStyleMenuLabel(0, 3), kUiAlignXNames[g_uiAlignX]);
-	MenuRenumberItem(buf, _countof(buf), 3);
-	line(136, MenuChoiceLabel(buf, _countof(buf), 3, cAdjust), buf);
-	swprintf_s(buf, 192, MenuStyleMenuLabel(0, 4), kUiAlignYNames[g_uiAlignY]);
-	MenuRenumberItem(buf, _countof(buf), 4);
-	line(156, MenuChoiceLabel(buf, _countof(buf), 4, cAdjust), buf);
 	line(188, cSection, UiText(UiId::Text_ea3973b9, L"—— 样式 ——"));
-	swprintf_s(buf, 192, MenuStyleMenuLabel(0, 5), g_uiBgAlpha);
-	MenuRenumberItem(buf, _countof(buf), 5);
-	line(212, MenuChoiceLabel(buf, _countof(buf), 5, cAdjust), buf);
-	swprintf_s(buf, 192, MenuStyleMenuLabel(0, 6), kUiBgNames[g_uiBg]);
-	MenuRenumberItem(buf, _countof(buf), 6);
-	line(232, MenuChoiceLabel(buf, _countof(buf), 6, cAdjust), buf);
-	{
-		const int tw = SurfTextW(buf);
-		const int fh = g_menuFontTall > 0 ? g_menuFontTall : 18;
-		const int box = (int)(28 * g_menuScale + 0.5f);
-		const int boxH = fh > 8 ? fh - 4 : fh;
+}
+for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
+	const MenuStyleItem* row = MenuStyleItemAt(g_menuSub, digit);
+	if (!row) break;
+	const int y = g_menuSub == 0 ? kChoiceRowY[digit - 1] : kToggleRowY[digit - 1];
+	const wchar_t* format = UiText(row->labelId, row->label);
+	int toggle = -1;
+	switch (row->action) {
+	case MenuStyleAction::SetLanguage:
+		swprintf_s(buf, 192, format,
+			g_uiLang == 1 ? UiText(UiId::LanguageChinese, L"中文") :
+			(g_uiLang == 2 ? UiText(UiId::LanguageEnglish, L"英文") : UiText(UiId::LanguageAuto, L"自动")));
+		break;
+	case MenuStyleAction::CycleSize: swprintf_s(buf, 192, format, g_uiSizePct); break;
+	case MenuStyleAction::CycleAlignX: swprintf_s(buf, 192, format, kUiAlignXNames[g_uiAlignX]); break;
+	case MenuStyleAction::CycleAlignY: swprintf_s(buf, 192, format, kUiAlignYNames[g_uiAlignY]); break;
+	case MenuStyleAction::CycleBackgroundAlpha: swprintf_s(buf, 192, format, g_uiBgAlpha); break;
+	case MenuStyleAction::CycleBackground: swprintf_s(buf, 192, format, kUiBgNames[g_uiBg]); break;
+	case MenuStyleAction::CycleTextColor: swprintf_s(buf, 192, format, kUiTextNames[g_uiText]); break;
+	case MenuStyleAction::CycleTitleColor: swprintf_s(buf, 192, format, kUiTitleNames[g_uiTitle]); break;
+	case MenuStyleAction::CycleFont: swprintf_s(buf, 192, format, g_uiFont); break;
+	case MenuStyleAction::ToggleForceBind: toggle = g_optForceMenuBind; break;
+	case MenuStyleAction::ToggleOutline: toggle = g_uiOutline != 0; break;
+	case MenuStyleAction::ToggleKbListSection: toggle = g_optKbListSection; break;
+	default: break;
+	}
+	if (toggle >= 0) swprintf_s(buf, 192, format, onoff(toggle != 0));
+	MenuRenumberItem(buf, _countof(buf), digit);
+	line(y, toggle >= 0 ? col(toggle != 0) : MenuChoiceLabel(buf, _countof(buf), digit, cAdjust), buf);
+	switch (row->action) {
+	case MenuStyleAction::CycleSize:
+		line(y + 20, cHint, UiText(UiId::Text_c435498d, L"    在分辨率自适应之后再缩放"));
+		break;
+	case MenuStyleAction::CycleBackground:
 		if (!g_menuLayoutDry) {
+			const int tw = SurfTextW(buf);
+			const int fh = g_menuFontTall > 0 ? g_menuFontTall : 18;
+			const int box = (int)(28 * g_menuScale + 0.5f);
+			const int boxH = fh > 8 ? fh - 4 : fh;
 			SurfColorSwatch(
 				MenuSx(14) + tw + (int)(10 * g_menuScale + 0.5f),
-				MenuSy(232) + 2,
+				MenuSy(y) + 2,
 				box, boxH, MenuShellUiBgRgb());
 		}
+		break;
+	case MenuStyleAction::ToggleForceBind:
+		line(y + 32, cHint, UiText(UiId::Text_90cb0481, L"    开启时首次启动会自动执行 bind [ skeeto_menu；关闭后不再占用 [ 键。仍可使用 skeeto_menu 指令或自行 bind。"));
+		break;
+	case MenuStyleAction::ToggleKbListSection:
+		line(y + 20, RGB(255, 86, 72), UiText(UiId::KbListSectionConflict, L"    与语音表单 MOD 的 kb_act.lst 冲突时，追加项可能不可见。"));
+		SurfWrapDesign(y + 50, cHint, UiText(UiId::KbListSectionHint,
+			L"    在「选项 > 键盘/鼠标 > 编辑按键」列表里加入 Skeeto 常用指令（小地图导航、TAB 面板、聚光灯夜视仪、隐藏 HUD 等），排在 L4N 分区之后、原版条目之前，不改原版文件。重新打开选项窗口后生效；关闭即移除。"), MenuHintGap());
+		break;
+	default:
+		break;
 	}
-	swprintf_s(buf, 192, MenuStyleMenuLabel(0, 7), kUiTextNames[g_uiText]);
-	MenuRenumberItem(buf, _countof(buf), 7);
-	line(252, MenuChoiceLabel(buf, _countof(buf), 7, cAdjust), buf);
-	swprintf_s(buf, 192, MenuStyleMenuLabel(0, 8), kUiTitleNames[g_uiTitle]);
-	MenuRenumberItem(buf, _countof(buf), 8);
-	line(272, MenuChoiceLabel(buf, _countof(buf), 8, cAdjust), buf);
-	swprintf_s(buf, 192, MenuStyleMenuLabel(0, 9), g_uiFont);
-	MenuRenumberItem(buf, _countof(buf), 9);
-	line(292, MenuChoiceLabel(buf, _countof(buf), 9, cAdjust), buf);
 }
 // 与自定义 HUD 分页保持一致：只在绘制阶段创建一次大红提示字体。
 if (MenuPageSubCount(4) > 1) {

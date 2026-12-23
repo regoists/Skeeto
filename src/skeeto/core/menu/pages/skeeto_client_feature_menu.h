@@ -27,6 +27,11 @@
 #include "hud/world/skeeto_corpse_mark.h"
 #include "hud/world/skeeto_downed_mark.h"
 #include "hud/world/skeeto_si_head_mark.h"
+enum class BotNameEditMenuAction : unsigned char { ApplyClipboard, ResetName };
+struct BotNameEditMenuItem { BotNameEditMenuAction action; };
+inline constexpr BotNameEditMenuItem kBotNameEditMenuItems[] = {
+	{BotNameEditMenuAction::ApplyClipboard}, {BotNameEditMenuAction::ResetName},
+};
 enum class SilentSiMenuAction : unsigned char { Toggle, ToggleProximity, CycleSource };
 struct SilentSiMenuItem { SilentSiMenuAction action; };
 inline constexpr SilentSiMenuItem kSilentSiMenuItems[] = {
@@ -546,8 +551,20 @@ const wchar_t* current = g_clientBotNames[g_botNameMenuRole][0]
 	? g_clientBotNames[g_botNameMenuRole] : UiText(UiId::Text_6f7a0baa, L"跟随原版或其它 Mod");
 swprintf_s(buf, 192, UiText(UiId::Text_974fb9b3, L"当前设置：%s"), current);
 y = SurfWrapDesign(y, cText, buf, MenuHintGap());
-line(y, cText, UiText(UiId::Text_56aad20a, L"[1] 从剪贴板应用新名字")); y += MenuDesignLineH();
-line(y, cText, UiText(UiId::Text_8845d13c, L"[2] 恢复该角色默认名字")); y += MenuDesignLineH();
+for (int i = 0; i < (int)_countof(kBotNameEditMenuItems); ++i) {
+	switch (kBotNameEditMenuItems[i].action) {
+	case BotNameEditMenuAction::ApplyClipboard:
+		wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_56aad20a, L"[1] 从剪贴板应用新名字"), _TRUNCATE);
+		break;
+	case BotNameEditMenuAction::ResetName:
+		wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_8845d13c, L"[2] 恢复该角色默认名字"), _TRUNCATE);
+		break;
+	default:
+		continue;
+	}
+	MenuRenumberItem(buf, _countof(buf), i + 1);
+	line(y, cText, buf); y += MenuDesignLineH();
+}
 y = SurfWrapDesign(y + 6, RGB(180, 220, 255),
 	UiText(UiId::Text_a2bf9333, L"方法一：从剪贴板应用"), MenuHintGap());
 y = SurfWrapDesign(y, cHint,

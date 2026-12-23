@@ -21,15 +21,16 @@ inline constexpr NecolaStartupMenuItem kNecolaStartupMenuItems[] = {
 
 struct ClientBackItemMenuItem {
 	const char* key;
+	int setting;  // ClientUxBackItemSetting index; independent of row order
 	UiId labelId;
 	const wchar_t* label;
 };
 inline constexpr ClientBackItemMenuItem kClientBackItemMenuItems[] = {
-	{"client_hide_back_items", UiId::HideBackMaster, L"[1] 隐藏背部物品总开关 %s"},
-	{"client_hide_back_medicine", UiId::HideBackMedicine, L"[2] 隐藏药品（药丸 / 针） %s"},
-	{"client_hide_back_medical", UiId::HideBackMedical, L"[3] 隐藏医疗包 / 电击器 %s"},
-	{"client_hide_back_throwables", UiId::HideBackThrowables, L"[4] 隐藏投掷物 %s"},
-	{"client_hide_back_tongue", UiId::HideBackTongue, L"[5] 隐藏 Smoker 舌头挂件 %s"},
+	{"client_hide_back_items", 0, UiId::HideBackMaster, L"[1] 隐藏背部物品总开关 %s"},
+	{"client_hide_back_medicine", 1, UiId::HideBackMedicine, L"[2] 隐藏药品（药丸 / 针） %s"},
+	{"client_hide_back_medical", 2, UiId::HideBackMedical, L"[3] 隐藏医疗包 / 电击器 %s"},
+	{"client_hide_back_throwables", 3, UiId::HideBackThrowables, L"[4] 隐藏投掷物 %s"},
+	{"client_hide_back_tongue", 4, UiId::HideBackTongue, L"[5] 隐藏 Smoker 舌头挂件 %s"},
 };
 inline constexpr int ClientBackItemMenuItemCount() {
 	return (int)(sizeof(kClientBackItemMenuItems) / sizeof(kClientBackItemMenuItems[0]));
@@ -56,9 +57,9 @@ void BackItemsMenuPaint(Line line, Rule rule, Footer footerNav,
 	const int lh = MenuDesignLineH();
 	for (int i = MenuRowBegin(kClientBackItemMenuItems, g_menuSub); i < MenuRowEnd(kClientBackItemMenuItems, g_menuSub); ++i) {
 		const auto& item = kClientBackItemMenuItems[i];
-		swprintf_s(buf, 192, UiText(item.labelId, item.label), onoff(ClientUxBackItemSetting(i)));
+		swprintf_s(buf, 192, UiText(item.labelId, item.label), onoff(ClientUxBackItemSetting(item.setting)));
 		MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
-		line(y, col(ClientUxBackItemSetting(i)), buf); y += lh;
+		line(y, col(ClientUxBackItemSetting(item.setting)), buf); y += lh;
 	}
 	y = SurfWrapDesign(y, cHint, UiText(UiId::HideBackTongueHint,
 		L"Smoker拉人之后缠在生还身上的舌头模型"), MenuHintGap());

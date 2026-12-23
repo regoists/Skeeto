@@ -63,11 +63,15 @@ ROUTES = MENU_SHELL / "skeeto_menu_routes.inl"
 # A literal page target in handler code (ternaries and computed pages are not catalog links).
 PAGE_TARGET = r'MenuNavigate\(\s*(kMenuPage\w+|\d+)\s*[,)]'
 
+# Label-less action tables that two pages with identical rows may both route.
+SHARED_ACTION_TABLES = {"kPanelStyleMenuItems"}
+
+
 def route_tables(text):
     tables = {}
     for page, rows in re.findall(r'^SKEETO_MENU_ROUTE\((\w+),\s*\(([^)]*)\)', text, re.M):
         for table in filter(None, (name.strip() for name in rows.split(','))):
-            if table in tables:
+            if table in tables and table not in SHARED_ACTION_TABLES:
                 raise ValueError('Row table routed twice: ' + table)
             tables[table] = page
     return tables
@@ -104,6 +108,7 @@ CATALOG_EXCLUDE = frozenset({
     "kBotNamesMenuItems", "kSpotlightVisionMenuItems",
     # Line toggles are named at runtime; ElimTankModeRow is added from the painter.
     "kElimLinesMenuItems",
+    "kBotNameEditMenuItems",  # page needs a chosen character; search skips it
 })
 ROOT_GROUPS = {
     "kMenuPageHitFeedback": "Visual", "kMenuPageCrosshairHub": "Combat",
@@ -534,9 +539,13 @@ def build(*, table_targets=None):
                 sub,row=divmod(index,9);add(number(page_name),sub,row+1,item[0][6:],wide(item[1]),primary=True);index+=1
     # Navigation setting IDs are the same indices used by drawing and input.
     nav_labels=array_rows(source,'kNavUiLabels')
-    display=re.search(r'kNavDisplaySettings\[\]\s*=\s*\{([^}]+)',source)[1]
-    nav = [('kMenuPageNavDisplay',i//9,i%9+1,int(value.strip())) for i,value in enumerate(display.split(','))]
-    nav += [('kMenuPageNavRoute',0,row,index) for row,index in ((1,8),(2,9),(3,44),(5,47),(6,51))]
+    constants_text={m[1]:int(m[2]) for m in re.finditer(r'constexpr int (kNav\w+)\s*=\s*(-?\d+)',source)}
+    def nav_rows(name):
+        values=re.search(name+r'\[\]\s*=\s*\{([^}]+)',source)[1].split(',')
+        return [constants_text.get(v.strip()) if v.strip().startswith('k') else int(v) for v in values if v.strip()]
+    display,route=nav_rows('kNavDisplaySettings'),nav_rows('kNavRouteRows')
+    nav = [('kMenuPageNavDisplay',i//9,i%9+1,value) for i,value in enumerate(display)]
+    nav += [('kMenuPageNavRoute',0,i+1,value) for i,value in enumerate(route)]
     ranges={m[1]:int(m[2]) for m in re.finditer(r'constexpr int (kNav\w+Setting)\s*=\s*(\d+)',source)}
     for prefix in ('Supplies','Weapons'):
         begin=ranges['kNav'+prefix+'FirstSetting'];end=ranges['kNav'+prefix+'EndSetting']
@@ -544,19 +553,12 @@ def build(*, table_targets=None):
     for page_name,sub,row,index in nav:
         if index>=0:
             item=nav_labels[index];add(number(page_name),sub,row,item[0][6:],wide(item[1]),primary=True)
-    # These three non-setting rows use compound page/sub/row guards, unlike the
-    # static page renderer. Read the guard and displayed key together rather
-    # than spreading their text over every page in the shared renderer.
-    for ident in ('NavEdit','NavReload','NavWorldEdit'):
+    # Action rows share the row arrays; their digit is their position.
+    for ident,page_name,rows,marker in (('NavEdit','kMenuPageNavDisplay',display,'kNavRowEditMap'),
+            ('NavReload','kMenuPageNavRoute',route,'kNavRowReload'),('NavWorldEdit','kMenuPageNavRoute',route,'kNavRowWorldEdit')):
         match=next(m for m in UI.finditer(paint) if m[1]==ident)
-        guards=list(re.finditer(r'if\s*\((g_menuPage\s*==\s*kMenuPageNav\w+[^)]*)\)',masked(paint[:match.start()])))
-        condition=guards[-1][1]
-        page=number(re.search(r'g_menuPage\s*==\s*(\w+)',condition)[1])
-        sub_match=re.search(r'g_menuSub\s*==\s*(\d+)',condition)
-        sub=int(sub_match[1]) if sub_match else 0
-        digit=int(re.match(r'\[(\d+)\]',wide(match[2]))[1])
-        if not re.search(r'row\s*==\s*'+str(digit-1)+r'\b',condition):raise ValueError('Navigation action key/guard mismatch: '+ident)
-        add(page,sub,digit,ident,wide(match[2]),primary=True)
+        sub,row=divmod(rows.index(constants_text[marker]),9)
+        add(number(page_name),sub,row+1,ident,wide(match[2]),primary=True)
     radar_source = (NAVIGATION / "skeeto_navigation/supply_radar/runtime.h").read_text(
         encoding="utf-8-sig"
     )
@@ -570,7 +572,7 @@ def build(*, table_targets=None):
     # the Tank count mode is the stable row after them.
     elim_source = resolve_core_asset('skeeto_elim_menu.h').read_text(encoding='utf-8-sig')
     elim_rows = array_rows(elim_source, 'kElimLinesMenuItems')
-    tank_row = [n for n, item in enumerate(elim_rows) if item[-1].endswith('::CycleTankMode')]
+    tank_row = [n for n, item in enumerate(elim_rows) if any(value.endswith('::CycleTankMode') for value in item)]
     if len(tank_row) != 1: raise ValueError('Kill HUD row settings must list the Tank count mode once')
     tank_label = next(m for m in UI.finditer(elim_source) if m[1] == 'ElimTankModeRow')
     sub, row = divmod(tank_row[0], 9)

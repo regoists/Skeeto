@@ -162,12 +162,11 @@ rule();
 int y = 48;
 const int lh = MenuDesignLineH();
 const XhairTune& xt = XhairT();
-if (g_menuSub == 0) {
-	for (int i = 0; i < kMenuItemsPerPage; ++i) {
-		const int digit = i + 1;
-		const StaticCrosshairMenuAction action = kStaticCrosshairMenuItems[i].action;
-		COLORREF rowColor = cText;
-		switch (action) {
+for (int i = MenuRowBegin(kStaticCrosshairMenuItems, g_menuSub); i < MenuRowEnd(kStaticCrosshairMenuItems, g_menuSub); ++i) {
+	const int digit = MenuRowDigit(i);
+	const StaticCrosshairMenuAction action = kStaticCrosshairMenuItems[i].action;
+	COLORREF rowColor = cText;
+	switch (action) {
 		case StaticCrosshairMenuAction::Toggle:
 			swprintf_s(buf, 192, UiText(UiId::Text_aed6a59e, L"[1] 静态准星 %s"), onoff(g_xhairSettings.enabled));
 			rowColor = col(g_xhairSettings.enabled);
@@ -200,6 +199,12 @@ if (g_menuSub == 0) {
 			swprintf_s(buf, 192, UiText(UiId::Text_bd3375ef, L"[9] 描边 【%s%d】"),
 				xt.outline <= 0 ? UiText(UiId::Text_e9ec4fe7, L"关 ") : L"", xt.outline);
 			break;
+		case StaticCrosshairMenuAction::AdjustAlpha:
+			swprintf_s(buf, 192, UiText(UiId::Text_7ebc9656, L"[1] 透明度 【%d%%】"), xt.alpha);
+			break;
+		case StaticCrosshairMenuAction::ResetStyle:
+			wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_5e98c394, L"[2] 重置静态准星参数（仅当前样式）"), _TRUNCATE);
+			break;
 		default:
 			buf[0] = L'\0';
 			rowColor = cMuted;
@@ -219,15 +224,6 @@ if (g_menuSub == 0) {
 			y = SurfWrapDesign(y, cHint, UiText(UiId::Text_7b43ffd4, L"    会根据游戏分辨率自适应大小"), MenuHintGap());
 		}
 	}
-} else if (g_menuSub == 1) {
-	swprintf_s(buf, 192, UiText(UiId::Text_7ebc9656, L"[1] 透明度 【%d%%】"), xt.alpha);
-	MenuRenumberItem(buf, _countof(buf), 1);
-	line(y, MenuChoiceLabel(buf, _countof(buf), 1, cAdjust), buf);
-	y += lh + 2;
-	wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_5e98c394, L"[2] 重置静态准星参数（仅当前样式）"), _TRUNCATE);
-	MenuRenumberItem(buf, _countof(buf), 2);
-	line(y, cText, buf);
-}
 footerNav();
 
 }

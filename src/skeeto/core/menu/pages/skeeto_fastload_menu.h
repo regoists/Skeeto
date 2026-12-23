@@ -119,8 +119,13 @@ for(int digit=1;digit<=kMenuItemsPerPage;++digit) {
 		const bool transitionLive = item.label == UiId::FastLoadLocalTransition
 			&& FastLoadLocalTransitionActive();
 		const bool showFailed = attachFailed && *item.value && item.label != UiId::FastLoadChatTime && !transitionLive;
+		MenuRenumberItem(buf, _countof(buf), digit);
 		line(y, showFailed ? RGB(255, 56, 56) : col(*item.value), buf);
-	} else line(y,cText,UiText(item.label,item.chinese));
+	} else {
+		wcsncpy_s(buf, _countof(buf), UiText(item.label,item.chinese), _TRUNCATE);
+		MenuRenumberItem(buf, _countof(buf), digit);
+		line(y,cText,buf);
+	}
 	y+=MenuDesignLineH();
 	y=SurfWrapDesign(y,RGB(255,220,80),UiText(item.hint,item.chineseHint),MenuHintGap());
 	if(item.label==UiId::FastLoadLocalTransition)

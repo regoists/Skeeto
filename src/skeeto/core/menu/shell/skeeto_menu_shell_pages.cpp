@@ -57,44 +57,36 @@ bool MenuShellStyleKey(int digit) {
 	}
 	const MenuStyleItem* item = MenuStyleItemAt(g_menuSub, digit);
 	if (!item) return false;
-	if (g_menuSub == 1) {
-		if (item->action == MenuStyleAction::ToggleForceBind) {
-			g_optForceMenuBind = !g_optForceMenuBind;
-			if (g_optForceMenuBind) {
-				g_needDefaultMenuBind = true;
-				g_menuDefaultBindDone = false;
-			} else {
-				g_needDefaultMenuBind = false;
-				g_menuDefaultBindDone = true;
-			}
-			SaveSettings();
-			Log("menu: forceMenuBind=%d", g_optForceMenuBind ? 1 : 0);
-			EngClientCmd("play buttons/button14");
-			return true;
-		}
-		if (item->action == MenuStyleAction::ToggleOutline) {
-			g_uiOutline = g_uiOutline ? 0 : 1;
-			MenuShellInvalidateFont();
-			SaveSettings();
-			Log("menu: uiOutline=%d", g_uiOutline);
-			EngClientCmd("play buttons/button14");
-			return true;
-		}
-		if (item->action == MenuStyleAction::ToggleKbListSection) {
-			g_optKbListSection = !g_optKbListSection;
-			SaveSettings();
-			Log("menu: kbListSection=%d", g_optKbListSection ? 1 : 0);
-			EngClientCmd("play buttons/button14");
-			return true;
-		}
+	switch (item->action) {
+	case MenuStyleAction::ToggleForceBind:
+		g_optForceMenuBind = !g_optForceMenuBind;
+		g_needDefaultMenuBind = g_optForceMenuBind;
+		g_menuDefaultBindDone = !g_optForceMenuBind;
+		SaveSettings();
+		Log("menu: forceMenuBind=%d", g_optForceMenuBind ? 1 : 0);
+		EngClientCmd("play buttons/button14");
 		return true;
+	case MenuStyleAction::ToggleOutline:
+		g_uiOutline = g_uiOutline ? 0 : 1;
+		MenuShellInvalidateFont();
+		SaveSettings();
+		Log("menu: uiOutline=%d", g_uiOutline);
+		EngClientCmd("play buttons/button14");
+		return true;
+	case MenuStyleAction::ToggleKbListSection:
+		g_optKbListSection = !g_optKbListSection;
+		SaveSettings();
+		Log("menu: kbListSection=%d", g_optKbListSection ? 1 : 0);
+		EngClientCmd("play buttons/button14");
+		return true;
+	default:
+		break;  // the other rows are -/+ choices
 	}
 	return MenuSelectChoice(digit);
 }
 
 bool MenuShellStyleAdjust(int dir) {
 	if (g_menuPage != kMenuPageMenuStyle) return false;
-	if (g_menuSub != 0) return true;
 	const auto* item = MenuStyleItemAt(g_menuSub, MenuChoiceDigit());
 	if (!item) return true;
 	switch (item->action) {

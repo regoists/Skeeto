@@ -34,6 +34,13 @@ inline constexpr TabBoardMenuItem kTabBoardMenuItems[] = {
 	{TabBoardMenuAction::BindTabVanilla, UiId::TabBoardBindVanillaTab, L"[9] TAB 单击原版、双击 Skeeto", -1, "+skeeto_tab_vanilla"},
 };
 
+struct PanelStyleMenuItem { PanelStyleMenuAction action; };
+inline constexpr PanelStyleMenuItem kPanelStyleMenuItems[] = {
+	{PanelStyleMenuAction::Background}, {PanelStyleMenuAction::Alpha}, {PanelStyleMenuAction::Accent},
+	{PanelStyleMenuAction::Text}, {PanelStyleMenuAction::Border}, {PanelStyleMenuAction::Zebra},
+	{PanelStyleMenuAction::Reset},
+};
+
 enum class ChapStatsMenuAction : unsigned char {
 	ToggleEnabled, ToggleScore, CycleLayout, OpenScoreHud, OpenStyle, OpenSize, OpenDisplay, CyclePageDuration,
 };
@@ -378,19 +385,37 @@ const int lh = MenuDesignLineH();
 y = SurfWrapDesign(y, cHint,
 	UiText(UiId::PanelStyleHint, L"改动立即保存。在游戏中打开本页时，屏幕中央用实时数据预览面板。"), MenuHintGap());
 y += 4;
-swprintf_s(buf, 192, UiText(UiId::PanelStyleBgRow, L"[1] 背景颜色 【%s】"), PanelStyleBgName(st.bg));
-line(y, cText, buf); y += lh;
-swprintf_s(buf, 192, UiText(UiId::PanelStyleAlphaRow, L"[2] 背景不透明度 【%d%%】"), st.alpha);
-line(y, cText, buf); y += lh;
-swprintf_s(buf, 192, UiText(UiId::PanelStyleAccentRow, L"[3] 强调 / 高亮色 【%s】"), PanelStyleAccentName(st.accent));
-line(y, cText, buf); y += lh;
-swprintf_s(buf, 192, UiText(UiId::PanelStyleTextRow, L"[4] 文字颜色 【%s】"), PanelStyleTextName(st.text));
-line(y, cText, buf); y += lh;
-swprintf_s(buf, 192, UiText(UiId::PanelStyleBorderRow, L"[5] 边框 【%s】"), PanelStyleBorderName(st.border));
-line(y, cText, buf); y += lh;
-swprintf_s(buf, 192, UiText(UiId::PanelStyleZebraRow, L"[6] 行斑马纹 %s"), onoff(st.zebra));
-line(y, col(st.zebra), buf); y += lh;
-line(y, cText, UiText(UiId::PanelStyleReset, L"[7] 恢复默认样式")); y += lh;
+for (int i = 0; i < (int)_countof(kPanelStyleMenuItems); ++i) {
+	COLORREF rowColor = cText;
+	switch (kPanelStyleMenuItems[i].action) {
+	case PanelStyleMenuAction::Background:
+		swprintf_s(buf, 192, UiText(UiId::PanelStyleBgRow, L"[1] 背景颜色 【%s】"), PanelStyleBgName(st.bg));
+		break;
+	case PanelStyleMenuAction::Alpha:
+		swprintf_s(buf, 192, UiText(UiId::PanelStyleAlphaRow, L"[2] 背景不透明度 【%d%%】"), st.alpha);
+		break;
+	case PanelStyleMenuAction::Accent:
+		swprintf_s(buf, 192, UiText(UiId::PanelStyleAccentRow, L"[3] 强调 / 高亮色 【%s】"), PanelStyleAccentName(st.accent));
+		break;
+	case PanelStyleMenuAction::Text:
+		swprintf_s(buf, 192, UiText(UiId::PanelStyleTextRow, L"[4] 文字颜色 【%s】"), PanelStyleTextName(st.text));
+		break;
+	case PanelStyleMenuAction::Border:
+		swprintf_s(buf, 192, UiText(UiId::PanelStyleBorderRow, L"[5] 边框 【%s】"), PanelStyleBorderName(st.border));
+		break;
+	case PanelStyleMenuAction::Zebra:
+		swprintf_s(buf, 192, UiText(UiId::PanelStyleZebraRow, L"[6] 行斑马纹 %s"), onoff(st.zebra));
+		rowColor = col(st.zebra);
+		break;
+	case PanelStyleMenuAction::Reset:
+		wcsncpy_s(buf, _countof(buf), UiText(UiId::PanelStyleReset, L"[7] 恢复默认样式"), _TRUNCATE);
+		break;
+	default:
+		continue;
+	}
+	MenuRenumberItem(buf, _countof(buf), i + 1);
+	line(y, rowColor, buf); y += lh;
+}
 {
 	wchar_t hint[320]{};
 	swprintf_s(hint, 320, UiText(UiId::PanelStyleCustomHint,

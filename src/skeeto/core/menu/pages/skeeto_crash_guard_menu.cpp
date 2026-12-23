@@ -99,19 +99,30 @@ bool CrashGuardHubMenuKey(int digit) {
 			MenuNavigate(kMenuPageCrashGuard);
 			return true;
 		}
-		if (digit == 1) {
+		const CacheOffloadMenuItem* item = MenuRowAt(kCacheOffloadMenuItems, 0, digit);
+		if (!item) return true;
+		bool changed = false;  // reclaim and report are actions, not settings
+		switch (item->action) {
+		case CacheOffloadMenuAction::Toggle:
 			g_optCacheOffload = !g_optCacheOffload;
-		} else if (digit == 2) {
+			changed = true;
+			break;
+		case CacheOffloadMenuAction::Reclaim: {
 			const auto s = skeeto_cache::ReadSnapshot();
 			if (s.reclaiming || (s.status != skeeto_cache::Status::Ready && !s.coldItems)) return true;
 			skeeto_cache::RequestReclaim();
-		} else if (digit == 3) {
+			break;
+		}
+		case CacheOffloadMenuAction::Report:
 			g_cacheOffloadReportRequested.store(true, std::memory_order_release);
-		} else if (digit >= 4 && digit <= 6) {
+			break;
+		case CacheOffloadMenuAction::ToggleHud:
+		case CacheOffloadMenuAction::CycleHudScale:
+		case CacheOffloadMenuAction::ResetHudPosition:
 			if (!g_optCacheOffload) return true;
-			if (digit == 4)
+			if (item->action == CacheOffloadMenuAction::ToggleHud)
 				g_optCacheOffloadHud = !g_optCacheOffloadHud;
-			else if (digit == 5)
+			else if (item->action == CacheOffloadMenuAction::CycleHudScale)
 				g_cacheHudScale = CycleStepBridge(g_cacheHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
 			else {
 				g_cacheHudAlign = 1;
@@ -120,10 +131,10 @@ bool CrashGuardHubMenuKey(int digit) {
 				g_cacheHudOffY = 168;
 			}
 			ClampCacheOffloadHud();
-		} else {
-			return true;
+			changed = true;
+			break;
 		}
-		if (digit == 1 || digit >= 4) {
+		if (changed) {
 			CacheOffloadHudInvalidateFont();
 			RequestDeferredSettingsSave(GetTickCount() + 400u);
 		}

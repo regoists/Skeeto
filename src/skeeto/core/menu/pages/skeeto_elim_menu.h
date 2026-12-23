@@ -23,12 +23,12 @@ inline constexpr ElimHudMenuItem kElimHudMenuItems[] = {
 };
 // Row-settings page: one toggle per HUD line, then the Tank count mode.
 enum class ElimLinesMenuAction : unsigned char { ToggleLine, CycleTankMode };
-struct ElimLinesMenuItem { ElimLinesMenuAction action; };
+struct ElimLinesMenuItem { ElimLinesMenuAction action; int line; };  // line: ElimLineOn index
 inline constexpr ElimLinesMenuItem kElimLinesMenuItems[] = {
-	{ElimLinesMenuAction::ToggleLine}, {ElimLinesMenuAction::ToggleLine}, {ElimLinesMenuAction::ToggleLine},
-	{ElimLinesMenuAction::ToggleLine}, {ElimLinesMenuAction::ToggleLine}, {ElimLinesMenuAction::ToggleLine},
-	{ElimLinesMenuAction::ToggleLine}, {ElimLinesMenuAction::ToggleLine},
-	{ElimLinesMenuAction::CycleTankMode},
+	{ElimLinesMenuAction::ToggleLine, 0}, {ElimLinesMenuAction::ToggleLine, 1}, {ElimLinesMenuAction::ToggleLine, 2},
+	{ElimLinesMenuAction::ToggleLine, 3}, {ElimLinesMenuAction::ToggleLine, 4}, {ElimLinesMenuAction::ToggleLine, 5},
+	{ElimLinesMenuAction::ToggleLine, 6}, {ElimLinesMenuAction::ToggleLine, 7},
+	{ElimLinesMenuAction::CycleTankMode, -1},
 };
 static_assert(_countof(kElimLinesMenuItems) == kElimLineCount + 1, "one row per HUD line plus the Tank count mode");
 
@@ -146,10 +146,11 @@ void ElimHudLinesMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle,
 			line(72 + i * (MenuDesignLineH() + 10), cHint, buf);
 			continue;
 		}
-		const bool on = ElimLineOn(i);
+		const int statLine = kElimLinesMenuItems[i].line;
+		const bool on = ElimLineOn(statLine);
 		wchar_t row[96]{};
-		ElimFormatLine(i, row, 96);
-		swprintf_s(buf, 192, L"[%d] %s  %s", i + 1, row, MenuOnOff(on));
+		ElimFormatLine(statLine, row, 96);
+		swprintf_s(buf, 192, L"[%d] %s  %s", MenuRowDigit(i), row, MenuOnOff(on));
 		line(72 + i * (MenuDesignLineH() + 10), MenuToggleRgb(on), buf);
 	}
 	line(72 + (int)_countof(kElimLinesMenuItems) * (MenuDesignLineH() + 10) + 8, cHint,

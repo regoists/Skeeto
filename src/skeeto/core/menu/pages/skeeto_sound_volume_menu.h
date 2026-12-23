@@ -82,7 +82,13 @@ static int SoundVolumeAuxSelectedStep(int selectionIndex) {
 	if (item && item->action == SoundVolumeAuxAction::AdjustLastMusic) return LastMusicMenuOptions().volumeStep;
 	return g_optClientSoundVolStep;
 }
-static constexpr int kSoundVolumeMainControlRows = 2;
+// The first page starts with these control rows; sliders and aux entries follow.
+enum class SoundVolumeControlAction : unsigned char { ToggleMaster, CycleStep };
+struct SoundVolumeControlMenuItem { SoundVolumeControlAction action; };
+static constexpr SoundVolumeControlMenuItem kSoundVolumeControlMenuItems[] = {
+	{SoundVolumeControlAction::ToggleMaster}, {SoundVolumeControlAction::CycleStep},
+};
+static constexpr int kSoundVolumeMainControlRows = (int)(sizeof(kSoundVolumeControlMenuItems) / sizeof(kSoundVolumeControlMenuItems[0]));
 static constexpr int kSoundVolumeFirstPageCount = kMenuItemsPerPage - kSoundVolumeMainControlRows;
 static constexpr SoundVolumeMenuItem kSoundVolumeMenuItems[] = {
 	{0, UiId::SoundVolumeGunfire, L"[3] 枪械开火声 【%d%%】", UiId::SoundVolumeGunfireHint, L"    各枪开火、榴弹炮发射、固定机枪。不含爆炸。"},

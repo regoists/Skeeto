@@ -83,21 +83,20 @@ bool PanelStyleLoadLine(const char* line, const char* pre, PanelStyle* st) {
 // the constant preset tables below. Defaults reproduce the pre-style look exactly.
 // Style page [1]..[7]; custom RGB is set by console command, and [7] resets the
 // style while retaining that RGB value.
-bool PanelStyleMenuDigit(PanelStyle* st, const PanelStyle& def, int digit) {
-	switch (digit) {
-	case 1: st->bg = (PsClamp(st->bg, 0, kPsBgCustom) + 1) % kPsBgN; return true;
-	case 2: st->alpha = st->alpha >= 100 ? 60 : PsClamp((st->alpha / 10 + 1) * 10, 60, 100); return true;
-	case 3: st->accent = (PsClamp(st->accent, 0, kPsAccentN - 1) + 1) % kPsAccentN; return true;
-	case 4: st->text = (PsClamp(st->text, 0, kPsTextN - 1) + 1) % kPsTextN; return true;
-	case 5: st->border = (PsClamp(st->border, 0, kPsBorderN - 1) + 1) % kPsBorderN; return true;
-	case 6: st->zebra = !st->zebra; return true;
-	case 7: {
+void PanelStyleMenuApply(PanelStyle* st, const PanelStyle& def, PanelStyleMenuAction action) {
+	switch (action) {
+	case PanelStyleMenuAction::Background: st->bg = (PsClamp(st->bg, 0, kPsBgCustom) + 1) % kPsBgN; break;
+	case PanelStyleMenuAction::Alpha: st->alpha = st->alpha >= 100 ? 60 : PsClamp((st->alpha / 10 + 1) * 10, 60, 100); break;
+	case PanelStyleMenuAction::Accent: st->accent = (PsClamp(st->accent, 0, kPsAccentN - 1) + 1) % kPsAccentN; break;
+	case PanelStyleMenuAction::Text: st->text = (PsClamp(st->text, 0, kPsTextN - 1) + 1) % kPsTextN; break;
+	case PanelStyleMenuAction::Border: st->border = (PsClamp(st->border, 0, kPsBorderN - 1) + 1) % kPsBorderN; break;
+	case PanelStyleMenuAction::Zebra: st->zebra = !st->zebra; break;
+	case PanelStyleMenuAction::Reset: {
 		const int cr = st->cr, cg = st->cg, cb = st->cb;
 		*st = def;
 		st->cr = cr; st->cg = cg; st->cb = cb;
-		return true;
+		break;
 	}
-	default: return false;
 	}
 }
 

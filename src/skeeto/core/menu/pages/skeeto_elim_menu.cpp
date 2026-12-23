@@ -126,7 +126,7 @@ bool ElimHudLinesMenuKey(int digit) {
 		EngClientCmd("play buttons/button14");
 		return true;
 	}
-	ElimSetLine(digit - 1, !ElimLineOn(digit - 1));
+	ElimSetLine(item->line, !ElimLineOn(item->line));
 	ClampElimHud();
 	SaveSettings();
 	Log("menu: elimShow=%d", g_elimShow);

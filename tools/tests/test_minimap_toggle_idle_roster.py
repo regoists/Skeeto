@@ -12,6 +12,7 @@ NAV_STUBS = r"""
 #include <cassert>
 constexpr int kMenuPageNavigation=1,kMenuPageNavDisplay=2,kMenuPageNavRoute=3,
  kMenuPageNavSupplies=4,kMenuPageNavWeapons=5,kNavStyleSetting=46,kNavArrowColorSetting=47,kNavWorldHudSetting=51;
+constexpr int kNavRowEditMap=-1,kNavRowReload=-2,kNavRowWorldEdit=-3;
 int g_menuPage=kMenuPageNavDisplay,g_menuSub=0,g_navMenuSel=0,saveCount=0;
 static void MenuNavigate(int page, int sub = 0, int = -1, int = -2) { g_menuPage = page; g_menuSub = sub; }
 namespace skeeto_nav {

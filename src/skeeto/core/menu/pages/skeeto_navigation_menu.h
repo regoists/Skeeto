@@ -97,7 +97,11 @@ static constexpr bool NavCategoryItemsUnique() {
 }
 static_assert(NavCategoryItemCount() == 4, "navigation root item count changed; review key mapping");
 static_assert(NavCategoryItemsUnique(), "duplicate navigation root target page");
-static constexpr int kNavDisplaySettings[] = {0, 50, 46, 45, 1, 2, 3, 4, 5, 6, 7, 52, -1, 59};
+// Row arrays hold a setting index, or one of these action rows.
+static constexpr int kNavRowEditMap = -1;
+static constexpr int kNavRowReload = -2;
+static constexpr int kNavRowWorldEdit = -3;
+static constexpr int kNavDisplaySettings[] = {0, 50, 46, 45, 1, 2, 3, 4, 5, 6, 7, 52, kNavRowEditMap, 59};
 static_assert(kNavDisplaySettings[13] == skeeto_nav::kHeightWindowSetting);
 static constexpr int kNavDisplayItemCount = (int)_countof(kNavDisplaySettings);
 static constexpr int kNavRefreshSetting = 45;
@@ -106,6 +110,7 @@ static constexpr int kNavShapeSetting = 50;
 static constexpr int kNavArrowColorSetting = 47;
 static constexpr int kNavWorldHudSetting = 51;
 static constexpr int kNavItemStyleSetting = 52;
+static constexpr int kNavRouteRows[] = {8, 9, 44, kNavRowReload, kNavArrowColorSetting, kNavWorldHudSetting, kNavRowWorldEdit};
 extern int g_navMenuSel;
 static const wchar_t* NavArrowColorName(int value) {
 	static const UiTextEntry names[] = {
@@ -142,12 +147,7 @@ static int NavMenuSettingIndexForRow(int page, int sub, int row) {
 		return item >= 0 && item < kNavDisplayItemCount ? kNavDisplaySettings[item] : -1;
 	}
 	case kMenuPageNavRoute:
-		if (row == 0) return 8;
-		if (row == 1) return 9;
-		if (row == 2) return 44;
-		if (row == 4) return kNavArrowColorSetting;
-		if (row == 5) return kNavWorldHudSetting;
-		return -1;
+		return row < (int)_countof(kNavRouteRows) ? kNavRouteRows[row] : -1;
 	case kMenuPageNavSupplies: {
 		const int item = sub * kMenuItemsPerPage + row;
 		if (item < 0 || item >= kNavSupplyCount) return -1;
@@ -163,7 +163,7 @@ static int NavMenuSettingIndexForRow(int page, int sub, int row) {
 }
 static int NavMenuPageRows(int page, int sub) {
 	if (page == kMenuPageNavDisplay) { const int remaining = kNavDisplayItemCount - sub * kMenuItemsPerPage; return remaining > 0 ? (remaining < kMenuItemsPerPage ? remaining : kMenuItemsPerPage) : 0; }
-	if (page == kMenuPageNavRoute) return 7;
+	if (page == kMenuPageNavRoute) return (int)_countof(kNavRouteRows);
 	const int pageCount = NavMenuPageCount(page);
 	if (sub < 0 || sub >= pageCount) return 0;
 	const int count = page == kMenuPageNavSupplies ? kNavSupplyCount
@@ -268,15 +268,18 @@ if (categoryRoot) {
 				? MenuAdjustLabel(buf, _countof(buf), g_navMenuSel == index, cAdjust)
 				: col(value != 0);
 			line(52 + row * rh, color, buf);
-		} else if (g_menuPage == kMenuPageNavDisplay && g_menuSub == 1 && row == 3) {
-			line(52 + row * rh, skeeto_nav::Enabled() ? cText : cMuted,
-				UiText(UiId::NavEdit, L"[4] 编辑小地图位置"));
-		} else if (g_menuPage == kMenuPageNavRoute && row == 3) {
-			line(52 + row * rh, skeeto_nav::Active() ? cText : cMuted,
-				UiText(UiId::NavReload, L"[4] 重新读取 NAV"));
-		} else if (g_menuPage == kMenuPageNavRoute && row == 6) {
-			line(52 + row * rh, skeeto_nav::Get(8) && skeeto_nav::Get(44) && skeeto_nav::Get(kNavWorldHudSetting) ? cText : cMuted,
-				UiText(UiId::NavWorldEdit, L"[7] 调整路线提示 HUD 位置"));
+		} else if (index == kNavRowEditMap) {
+			wcsncpy_s(buf, _countof(buf), UiText(UiId::NavEdit, L"[4] 编辑小地图位置"), _TRUNCATE);
+			MenuRenumberItem(buf, _countof(buf), row + 1);
+			line(52 + row * rh, skeeto_nav::Enabled() ? cText : cMuted, buf);
+		} else if (index == kNavRowReload) {
+			wcsncpy_s(buf, _countof(buf), UiText(UiId::NavReload, L"[4] 重新读取 NAV"), _TRUNCATE);
+			MenuRenumberItem(buf, _countof(buf), row + 1);
+			line(52 + row * rh, skeeto_nav::Active() ? cText : cMuted, buf);
+		} else if (index == kNavRowWorldEdit) {
+			wcsncpy_s(buf, _countof(buf), UiText(UiId::NavWorldEdit, L"[7] 调整路线提示 HUD 位置"), _TRUNCATE);
+			MenuRenumberItem(buf, _countof(buf), row + 1);
+			line(52 + row * rh, skeeto_nav::Get(8) && skeeto_nav::Get(44) && skeeto_nav::Get(kNavWorldHudSetting) ? cText : cMuted, buf);
 		}
 	}
 }

@@ -106,12 +106,14 @@ bool ClientFeatureHubMenuKey(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		if (digit == 1) {
+		const BotNameEditMenuItem* item = MenuRowAt(kBotNameEditMenuItems, 0, digit);
+		if (!item) return true;
+		if (item->action == BotNameEditMenuAction::ApplyClipboard) {
 			EngClientCmd(BotNameApplyClipboard(g_botNameMenuRole)
 				? "play buttons/button14" : "play buttons/button10");
 			return true;
 		}
-		if (digit == 2) {
+		if (item->action == BotNameEditMenuAction::ResetName) {
 			if (g_botNameMenuRole < 0 || g_botNameMenuRole >= kBotNameCount) return true;
 			BotNameResetValue(g_botNameMenuRole);
 			SaveSettings();

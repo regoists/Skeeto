@@ -253,8 +253,9 @@ static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 			return true;
 		}
 		PanelStyle* st = tab ? &TabBoardDisplay().style : &g_chapStatsSettings.style;
-		if (!PanelStyleMenuDigit(st, tab ? TabBoardDefaultStyle() : kChapStatsStyleDefault, digit))
-			return true;
+		const PanelStyleMenuItem* item = MenuRowAt(kPanelStyleMenuItems, 0, digit);
+		if (!item) return true;
+		PanelStyleMenuApply(st, tab ? TabBoardDefaultStyle() : kChapStatsStyleDefault, item->action);
 		SaveSettings();
 		Log("menu: %s style bg=%d alpha=%d accent=%d text=%d border=%d zebra=%d", tab ? "tabBoard" : "chapStats",
 			st->bg, st->alpha, st->accent, st->text, st->border, st->zebra ? 1 : 0);

@@ -8,10 +8,9 @@ bool PlatformMenuKey(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		if (digit < 1 || digit > kMenuItemsPerPage) return true;
-		const int item = digit - 1;
-		if (item < 0 || item >= ClientBackItemMenuItemCount()) return true;
-		bool& setting = ClientUxBackItemSetting(item);
+		const ClientBackItemMenuItem* item = MenuRowAt(kClientBackItemMenuItems, g_menuSub, digit);
+		if (!item) return true;
+		bool& setting = ClientUxBackItemSetting(item->setting);
 		setting = !setting;
 		SaveSettings();
 		EngClientCmd("play buttons/button14");
