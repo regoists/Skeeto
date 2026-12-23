@@ -1,5 +1,6 @@
 #include "clientux/system/skeeto_memprobe_runtime.h"
 #include "clientux/system/skeeto_memprobe_bus_externs.h"
+#include "clientux/system/skeeto_back_items.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "view/skeeto_viewmodel_runtime.h"
 #include <Windows.h>
@@ -28,9 +29,10 @@ void MemProbeReport() {
 	ConEcho(line);
 	Log("%s", line);
 	if (!started) ConEcho("[memprobe] first call opens the window; run it again after playing a while.");
+	const BackItemsStatus backItems = ClientUxBackItemsStatus();
 	sprintf_s(line, "[back items] enabled=%d hook=%d failed=%d calls=%u filtered=%u wrong-thread=%u (process totals)",
-		g_optClientHideBackItems ? 1 : 0, g_clientAddonHooked ? 1 : 0, g_clientAddonFailed ? 1 : 0,
-		g_clientAddonCalls, g_clientAddonFiltered, g_clientAddonWrongThread.load(std::memory_order_relaxed));
+		g_optClientHideBackItems ? 1 : 0, backItems.hooked ? 1 : 0, backItems.failed ? 1 : 0,
+		backItems.calls, backItems.filtered, backItems.wrongThread);
 	ConEcho(line);
 	constexpr int kTop = 24;
     ViewModelFormatProcessStats(line, sizeof(line));

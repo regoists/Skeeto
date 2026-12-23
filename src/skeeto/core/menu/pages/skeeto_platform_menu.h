@@ -11,6 +11,7 @@
 #include "settings/skeeto_listen_local_settings.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_hub_menu_externs.h"
+#include "clientux/system/skeeto_back_items.h"
 
 enum class NecolaStartupMenuAction : unsigned char { ToggleAutoload };
 struct NecolaStartupMenuItem { NecolaStartupMenuAction action; };
@@ -42,8 +43,6 @@ inline bool& ClientUxBackItemSetting(int item) {
 	return item == 0 ? g_optClientHideBackItems : g_optClientBackItemHidden[item - 1];
 }
 
-extern bool g_clientAddonFailed;
-
 bool PlatformMenuKey(int digit);
 
 template <class Line, class Rule, class Footer, class OnOff, class Col>
@@ -65,7 +64,7 @@ void BackItemsMenuPaint(Line line, Rule rule, Footer footerNav,
 	}
 	y = SurfWrapDesign(y, cHint, UiText(UiId::HideBackTongueHint,
 		L"Smoker拉人之后缠在生还身上的舌头模型"), MenuHintGap());
-	if (g_clientAddonFailed)
+	if (ClientUxBackItemsStatus().failed)
 		y = SurfWrapDesign(y, cMuted, UiText(UiId::HideBackItemsUnavailable,
 			L"    挂载模型接口不可用，当前保持原版显示。"), MenuHintGap());
 	footerNav();

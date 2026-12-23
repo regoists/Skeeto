@@ -266,7 +266,7 @@ class SurvivorAddons(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def run_category_fixture(self, settings_path=None):
-        source = locate('skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
+        source = locate('skeeto_back_items.cpp').read_text(encoding='utf-8-sig')
         code = MENU_HARNESS + self.settings_code(source)
         code += block(source, r'^static int ClientUxBackItemCategory') + '\n'
         code += block(source, r'^static unsigned ClientUxFilterAddonBits') + '\n'
@@ -304,12 +304,12 @@ class SurvivorAddons(unittest.TestCase):
         self.run_fixture(code + MENU_FIXTURE)
 
     def test_filter_and_native_call_restoration(self):
-        source = locate('skeeto_client_runtime.cpp').read_text(encoding='utf-8-sig')
+        source = locate('skeeto_back_items.cpp').read_text(encoding='utf-8-sig')
         functions = self.settings_code(source)
         functions += block(source, r'^static int ClientUxBackItemCategory') + '\n'
         functions += block(source, r'^static unsigned ClientUxFilterAddonBits\(')
         functions += block(source, r'^static void __fastcall Hooked_ClientUxUpdateAddons\(')
-        functions += block(source, r'^static void ClientUxBackItemsPump\(\) \{')
+        functions += block(source, r'^void ClientUxBackItemsPump\(\) \{')
         self.run_fixture(HARNESS + functions + FIXTURE)
 
     def run_fixture(self, code, *, check=True):
