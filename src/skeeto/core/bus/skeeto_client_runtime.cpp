@@ -746,8 +746,6 @@ wchar_t g_clientBotNames[kBotNameCount][kBotNameMaxUnits + 1]{};
 char g_clientBotNamesUtf8[kBotNameCount][96]{};
 int g_botNameMenuRole = 0;
 wchar_t g_botNameMenuStatus[128]{};
-bool g_optStaggerHud = false;         // local-interaction SI stagger window (single world target)
-int g_staggerHudStyle = 0;            // 0=yellow vertical strip (side), 1=hourglass above head
 bool g_optWorldTankPredict = false;   // world HUD: Tank punch timer / facing / range / look-at
 bool g_optWorldTankPredictTimer = true;
 bool g_optWorldTankPredictFacing = true;

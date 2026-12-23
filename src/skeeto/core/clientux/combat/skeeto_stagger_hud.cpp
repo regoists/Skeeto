@@ -10,6 +10,9 @@
 #include <cstdio>
 #include <cstdint>
 
+bool g_optStaggerHud = false;         // local-interaction SI stagger window (single world target)
+int g_staggerHudStyle = 0;            // 0=yellow vertical strip (side), 1=hourglass above head
+
 // =============================================================================
 // SI stagger window HUD. Event-selected single target from player_shoved;
 // Paint samples shove activity (621..643) + optional m_staggerTimer.
