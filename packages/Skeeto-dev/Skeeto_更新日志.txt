@@ -28,6 +28,7 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 - 修复主菜单编辑器把文字或装饰元素放进子菜单后，下次启动整套主菜单布局失效的问题。已经受影响的布局现在可以读回。
 - 修复继续编辑 ESC 菜单草稿时，覆盖掉之后改过的强调色、背景或字号的问题。
 - 修复角色光圈颜色指令输错时，把颜色存成黑色的问题。
+- 修复友伤提示的“反伤服兼容”开关重启游戏后不保留的问题。
 	Skeeto Core:
 Fixed:
 - Fixed resetting teammate HUD positions possibly scrambling other settings. Settings already affected need to be reset once more.
@@ -51,6 +52,7 @@ Fixed:
 - Fixed the whole main menu layout failing to load after the editor put a text or decoration element into a submenu. Affected layouts now load again.
 - Fixed resuming an ESC menu draft overwriting a newer accent color, backdrop or font size.
 - Fixed mistyped survivor glow color commands saving the color as black.
+- Fixed the friendly fire notice's reverse-damage server compatibility switch not being kept after restarting the game.
 
 ## 2.3.3（2026-12-20）
 	Skeeto核心：

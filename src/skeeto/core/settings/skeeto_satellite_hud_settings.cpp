@@ -44,15 +44,8 @@ static void SatelliteHudSettingsReset() {
 	BossDmgBoardClear();
 	IgniteHudClear();
 	HazHudClearZones();
-	g_optFriendlyFireReverseCompat = false;
 	g_itemHudNade = g_itemHudKit = g_itemHudPills = 0;
 	g_itemHudSampleAt = 0;
-}
-
-// Written but never read: the previous loader filtered owned keys by prefix and
-// none matched this one, so the menu switch has never survived a restart.
-static void SatelliteHudReverseCompatSave(FILE* f) {
-	fprintf(f, "friendly_fire_reverse_compat=%d\n", g_optFriendlyFireReverseCompat ? 1 : 0);
 }
 
 static const SkeetoSettingsField kSatelliteHudFields[] = {
@@ -131,7 +124,7 @@ static const SkeetoSettingsField kSatelliteHudFields[] = {
 	SkeetoField("world_ff_damage_num", g_optWorldFriendlyFireDmgNum),
 	SkeetoField("friendly_fire_hud", g_optFriendlyFireHud),
 	SkeetoField("friendly_fire_hud_all", g_friendlyFireHudAll),
-	SkeetoCustomLines(&SatelliteHudReverseCompatSave),
+	SkeetoField("friendly_fire_reverse_compat", g_optFriendlyFireReverseCompat),
 	SkeetoField("friendly_fire_hud_abs", g_friendlyFireHudAbs),
 	SkeetoField("friendly_fire_hud_align", g_friendlyFireHudAlign),
 	SkeetoField("friendly_fire_hud_offset_x", g_friendlyFireHudOffX),

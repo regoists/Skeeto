@@ -2676,7 +2676,7 @@ world_si_head_mark_tank=0
 +world_si_head_mark_jockey=0
 +world_si_head_mark_charger=0
 +world_si_head_mark_witch=0
-== one sha256=c0cc60d089680d1df1479321e777babd6d20198dfbe545a2ac8b6e9553348d61
+== one sha256=4aeb740de78c543dd5e4aa35c55eda33b44918ef93ae87113d102745fedc8aa9
 @@ -1,11 +1,11 @@
 -client_dsp_lock=0
 -client_dsp_off=0
@@ -3895,7 +3895,7 @@ world_si_head_mark_tank=0
 +damage_source_hud=1
 +damage_source_hud_mode=1
 +damage_source_hud_abs=1
-@@ -697,7 +698,7 @@
+@@ -697,9 +698,9 @@
 -damage_source_hud_offset_x=20
 -damage_source_hud_offset_y=64
 -damage_source_hud_font=18
@@ -3903,6 +3903,8 @@ world_si_head_mark_tank=0
 -world_ff_damage_num=0
 -friendly_fire_hud=0
 -friendly_fire_hud_all=0
+-friendly_fire_reverse_compat=0
+-friendly_fire_hud_abs=0
 +damage_source_hud_offset_x=1
 +damage_source_hud_offset_y=1
 +damage_source_hud_font=10
@@ -3910,8 +3912,7 @@ world_si_head_mark_tank=0
 +world_ff_damage_num=1
 +friendly_fire_hud=1
 +friendly_fire_hud_all=1
-@@ -705 +706 @@
--friendly_fire_hud_abs=0
++friendly_fire_reverse_compat=1
 +friendly_fire_hud_abs=1
 @@ -707,12 +708,12 @@
 -friendly_fire_hud_offset_x=20
@@ -4745,7 +4746,7 @@ world_si_head_mark_tank=0
 @@ -1235 +1236 @@
 -world_si_head_mark_tank=0
 +world_si_head_mark_tank=1
-== seven sha256=c3e9f4c8eb565b14810f64d4e50ed074ac3c11ef48de2fb64958088b89074730
+== seven sha256=33904409d67ef710741a36678d958ead3aa963afaf46a8b4eb9a86656fa2132c
 @@ -1,11 +1,11 @@
 -client_dsp_lock=0
 -client_dsp_off=0
@@ -5956,7 +5957,7 @@ world_si_head_mark_tank=0
 @@ -695 +696 @@
 -damage_source_hud_abs=0
 +damage_source_hud_abs=1
-@@ -697,7 +698,7 @@
+@@ -697,9 +698,9 @@
 -damage_source_hud_offset_x=20
 -damage_source_hud_offset_y=64
 -damage_source_hud_font=18
@@ -5964,6 +5965,8 @@ world_si_head_mark_tank=0
 -world_ff_damage_num=0
 -friendly_fire_hud=0
 -friendly_fire_hud_all=0
+-friendly_fire_reverse_compat=0
+-friendly_fire_hud_abs=0
 +damage_source_hud_offset_x=7
 +damage_source_hud_offset_y=7
 +damage_source_hud_font=10
@@ -5971,8 +5974,7 @@ world_si_head_mark_tank=0
 +world_ff_damage_num=1
 +friendly_fire_hud=1
 +friendly_fire_hud_all=1
-@@ -705 +706 @@
--friendly_fire_hud_abs=0
++friendly_fire_reverse_compat=1
 +friendly_fire_hud_abs=1
 @@ -707,6 +708,6 @@
 -friendly_fire_hud_offset_x=20
@@ -6797,7 +6799,7 @@ world_si_head_mark_tank=0
 @@ -1235 +1236 @@
 -world_si_head_mark_tank=0
 +world_si_head_mark_tank=1
-== huge sha256=b6dd5440def78ccba7864dd409a3b47651282a03170926c60430803ff0c47ba2
+== huge sha256=8e982c338ed7f9f4f2ea8f859f825d2089937a87a6debb979400dc6f6d7ada60
 @@ -1,11 +1,11 @@
 -client_dsp_lock=0
 -client_dsp_off=0
@@ -7964,7 +7966,7 @@ world_si_head_mark_tank=0
 @@ -695 +696 @@
 -damage_source_hud_abs=0
 +damage_source_hud_abs=1
-@@ -697,7 +698,7 @@
+@@ -697,9 +698,9 @@
 -damage_source_hud_offset_x=20
 -damage_source_hud_offset_y=64
 -damage_source_hud_font=18
@@ -7972,6 +7974,8 @@ world_si_head_mark_tank=0
 -world_ff_damage_num=0
 -friendly_fire_hud=0
 -friendly_fire_hud_all=0
+-friendly_fire_reverse_compat=0
+-friendly_fire_hud_abs=0
 +damage_source_hud_offset_x=7680
 +damage_source_hud_offset_y=4320
 +damage_source_hud_font=72
@@ -7979,8 +7983,7 @@ world_si_head_mark_tank=0
 +world_ff_damage_num=1
 +friendly_fire_hud=1
 +friendly_fire_hud_all=1
-@@ -705 +706 @@
--friendly_fire_hud_abs=0
++friendly_fire_reverse_compat=1
 +friendly_fire_hud_abs=1
 @@ -707,6 +708,6 @@
 -friendly_fire_hud_offset_x=20
@@ -8790,7 +8793,7 @@ world_si_head_mark_tank=0
 @@ -1235 +1236 @@
 -world_si_head_mark_tank=0
 +world_si_head_mark_tank=1
-== negative sha256=82ce84ee5e32b75ff851d096af0f157108adca8af0ef27c13323e20cfbfcc6d2
+== negative sha256=1253cafd1a49b816b09a783e45ba6680898d33a24734c6629373aa335bb028ae
 @@ -1,9 +1,9 @@
 -client_dsp_lock=0
 -client_dsp_off=0
@@ -9911,7 +9914,7 @@ world_si_head_mark_tank=0
 @@ -695 +696 @@
 -damage_source_hud_abs=0
 +damage_source_hud_abs=1
-@@ -697,7 +698,7 @@
+@@ -697,9 +698,9 @@
 -damage_source_hud_offset_x=20
 -damage_source_hud_offset_y=64
 -damage_source_hud_font=18
@@ -9919,6 +9922,8 @@ world_si_head_mark_tank=0
 -world_ff_damage_num=0
 -friendly_fire_hud=0
 -friendly_fire_hud_all=0
+-friendly_fire_reverse_compat=0
+-friendly_fire_hud_abs=0
 +damage_source_hud_offset_x=0
 +damage_source_hud_offset_y=0
 +damage_source_hud_font=10
@@ -9926,8 +9931,7 @@ world_si_head_mark_tank=0
 +world_ff_damage_num=1
 +friendly_fire_hud=1
 +friendly_fire_hud_all=1
-@@ -705 +706 @@
--friendly_fire_hud_abs=0
++friendly_fire_reverse_compat=1
 +friendly_fire_hud_abs=1
 @@ -707,6 +708,6 @@
 -friendly_fire_hud_offset_x=20
@@ -10688,7 +10692,7 @@ world_si_head_mark_tank=0
 @@ -581 +581 @@
 -supply_scan_kinds=3fffffffffff
 +supply_scan_kinds=0
-== tuple sha256=0ae762b8bfc1951214d07b96f299e4f7b75b7de37b962267550a40f8236539b7
+== tuple sha256=def0fef069dba110fc7bf93aa5a5fb9a5090376ecd036516a4bed2b7184bae3a
 @@ -1,8 +1,8 @@
 -client_dsp_lock=0
 -client_dsp_off=0
@@ -11875,7 +11879,7 @@ world_si_head_mark_tank=0
 +tank_target_hud_font=10
 +tank_target_hud_scale=50
 +damage_source_hud=1
-@@ -695,9 +696,9 @@
+@@ -695,24 +696,24 @@
 -damage_source_hud_abs=0
 -damage_source_hud_align=1
 -damage_source_hud_offset_x=20
@@ -11885,16 +11889,7 @@ world_si_head_mark_tank=0
 -world_ff_damage_num=0
 -friendly_fire_hud=0
 -friendly_fire_hud_all=0
-+damage_source_hud_abs=1
-+damage_source_hud_align=3
-+damage_source_hud_offset_x=3
-+damage_source_hud_offset_y=3
-+damage_source_hud_font=10
-+damage_source_hud_scale=50
-+world_ff_damage_num=1
-+friendly_fire_hud=1
-+friendly_fire_hud_all=1
-@@ -705,14 +706,14 @@
+-friendly_fire_reverse_compat=0
 -friendly_fire_hud_abs=0
 -friendly_fire_hud_align=1
 -friendly_fire_hud_offset_x=20
@@ -11909,6 +11904,16 @@ world_si_head_mark_tank=0
 -si_aggro_hud_font=20
 -si_aggro_hud_scale=100
 -witch_rage_hud=0
++damage_source_hud_abs=1
++damage_source_hud_align=3
++damage_source_hud_offset_x=3
++damage_source_hud_offset_y=3
++damage_source_hud_font=10
++damage_source_hud_scale=50
++world_ff_damage_num=1
++friendly_fire_hud=1
++friendly_fire_hud_all=1
++friendly_fire_reverse_compat=1
 +friendly_fire_hud_abs=1
 +friendly_fire_hud_align=3
 +friendly_fire_hud_offset_x=3
@@ -14224,7 +14229,7 @@ world_si_head_mark_tank=0
 +world_si_head_mark_jockey=0
 +world_si_head_mark_charger=0
 +world_si_head_mark_witch=0
-== duplicates-bad-last sha256=6cdfef7e927778c0812e626d2d3ab8fd3a2646c549a0141c0b0188496ebdeda8
+== duplicates-bad-last sha256=79b9b4bcaee8d4b4aca8484674e8a7f850722e7ce00556f6e0ba5313378dfdac
 @@ -1,11 +1,11 @@
 -client_dsp_lock=0
 -client_dsp_off=0
@@ -15439,7 +15444,7 @@ world_si_head_mark_tank=0
 +tank_target_hud_font=10
 +tank_target_hud_scale=50
 +damage_source_hud=1
-@@ -695,9 +696,9 @@
+@@ -695,24 +696,24 @@
 -damage_source_hud_abs=0
 -damage_source_hud_align=1
 -damage_source_hud_offset_x=20
@@ -15449,16 +15454,7 @@ world_si_head_mark_tank=0
 -world_ff_damage_num=0
 -friendly_fire_hud=0
 -friendly_fire_hud_all=0
-+damage_source_hud_abs=1
-+damage_source_hud_align=5
-+damage_source_hud_offset_x=5
-+damage_source_hud_offset_y=5
-+damage_source_hud_font=10
-+damage_source_hud_scale=50
-+world_ff_damage_num=1
-+friendly_fire_hud=1
-+friendly_fire_hud_all=1
-@@ -705,14 +706,14 @@
+-friendly_fire_reverse_compat=0
 -friendly_fire_hud_abs=0
 -friendly_fire_hud_align=1
 -friendly_fire_hud_offset_x=20
@@ -15473,6 +15469,16 @@ world_si_head_mark_tank=0
 -si_aggro_hud_font=20
 -si_aggro_hud_scale=100
 -witch_rage_hud=0
++damage_source_hud_abs=1
++damage_source_hud_align=5
++damage_source_hud_offset_x=5
++damage_source_hud_offset_y=5
++damage_source_hud_font=10
++damage_source_hud_scale=50
++world_ff_damage_num=1
++friendly_fire_hud=1
++friendly_fire_hud_all=1
++friendly_fire_reverse_compat=1
 +friendly_fire_hud_abs=1
 +friendly_fire_hud_align=5
 +friendly_fire_hud_offset_x=5
@@ -16289,7 +16295,7 @@ world_si_head_mark_tank=0
 @@ -1235 +1236 @@
 -world_si_head_mark_tank=0
 +world_si_head_mark_tank=1
-== reverse-order sha256=a0ea70c3b352ee06d4f2276d0f73348d94793450af64091ad3e32a2ad67ce435
+== reverse-order sha256=0bf4d9c368a710d1ed224ac821cb7edc76b80d27494495f7c392c7bd7bd45b7f
 @@ -1,12 +1,12 @@
 -client_dsp_lock=0
 -client_dsp_off=0
@@ -17511,7 +17517,7 @@ world_si_head_mark_tank=0
 +tank_target_hud_font=10
 +tank_target_hud_scale=50
 +damage_source_hud=1
-@@ -695,9 +696,9 @@
+@@ -695,24 +696,24 @@
 -damage_source_hud_abs=0
 -damage_source_hud_align=1
 -damage_source_hud_offset_x=20
@@ -17521,16 +17527,7 @@ world_si_head_mark_tank=0
 -world_ff_damage_num=0
 -friendly_fire_hud=0
 -friendly_fire_hud_all=0
-+damage_source_hud_abs=1
-+damage_source_hud_align=2
-+damage_source_hud_offset_x=2
-+damage_source_hud_offset_y=2
-+damage_source_hud_font=10
-+damage_source_hud_scale=50
-+world_ff_damage_num=1
-+friendly_fire_hud=1
-+friendly_fire_hud_all=1
-@@ -705,14 +706,14 @@
+-friendly_fire_reverse_compat=0
 -friendly_fire_hud_abs=0
 -friendly_fire_hud_align=1
 -friendly_fire_hud_offset_x=20
@@ -17545,6 +17542,16 @@ world_si_head_mark_tank=0
 -si_aggro_hud_font=20
 -si_aggro_hud_scale=100
 -witch_rage_hud=0
++damage_source_hud_abs=1
++damage_source_hud_align=2
++damage_source_hud_offset_x=2
++damage_source_hud_offset_y=2
++damage_source_hud_font=10
++damage_source_hud_scale=50
++world_ff_damage_num=1
++friendly_fire_hud=1
++friendly_fire_hud_all=1
++friendly_fire_reverse_compat=1
 +friendly_fire_hud_abs=1
 +friendly_fire_hud_align=2
 +friendly_fire_hud_offset_x=2
@@ -19675,3 +19682,8 @@ world_si_head_mark_tank=0
 @@ -223 +224 @@
 -xhair=0
 +xhair=1
+== reverse-compat-on sha256=e8c273a8ce330b9b054b73f1f775835a5f797fa67033814a9775659a21aa22f4
+@@ -704 +704 @@
+-friendly_fire_reverse_compat=0
++friendly_fire_reverse_compat=1
+== reverse-compat-off sha256=73636e72ee299c89cdc44696e7d3f27588d1adc343f7087a14450fc418f67553

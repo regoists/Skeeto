@@ -49,6 +49,12 @@ LEGACY = {
     "legacy-notes": "# user note\r\n\r\nplayer_note=keep\r\nxhair=1\r\n",
 }
 
+# Saved switches that must survive a load and save: scenario -> (input, line kept).
+ROUNDTRIP = {
+    "reverse-compat-on": ("friendly_fire_reverse_compat=1\n", "friendly_fire_reverse_compat=1"),
+    "reverse-compat-off": ("friendly_fire_reverse_compat=0\n", "friendly_fire_reverse_compat=0"),
+}
+
 
 def build_probe(source_root: Path, work: Path) -> Path:
     project = source_root / "src/skeeto"
@@ -99,6 +105,7 @@ def scenarios(default_lines: list[str]):
     cases["reverse-order"] = "".join(f"{key}=2\n" for key in reversed(keys))
     cases["upper-case"] = "".join(f"{key.upper()}=1\n" for key in keys)
     cases.update(LEGACY)
+    cases.update({name: content for name, (content, _) in ROUNDTRIP.items()})
     return cases
 
 
@@ -138,6 +145,8 @@ def main():
             outputs = dict(zip(cases, pool.map(
                 lambda item: run_probe(exe, work / item[0], item[1]), cases.items())))
         outputs = {"default": default, **outputs}
+    for name, (_, kept) in ROUNDTRIP.items():
+        assert kept in outputs[name].decode("utf-8").splitlines(), f"{name}: {kept} did not survive load and save"
     actual = {name: render(name, data, base) for name, data in outputs.items()}
     if args.write_golden:
         text = "".join(f"{line}\n" for block in actual.values() for line in block)

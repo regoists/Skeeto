@@ -30,7 +30,7 @@ This is the directory map for `src/skeeto/core/`. For specific owners and entry 
 | `nativeui/` | Adaptation and management of the game's native UI. |
 | `navigation/` | Minimap, route and supply radar orchestration; `navigation/skeeto_navigation/` holds the algorithms, domain internals, and artwork data. |
 | `platform/` | Source/Windows adapters and shared infrastructure for GAME/VPK files, media playback, plugins, Steam services and cache IPC. Keep feature policy and feature-only state in the owning domain. |
-| `settings/` | Registered module persistence, INI read/write, and deferred-save scheduling. Modules own their actual behavior and state. |
+| `settings/` | Settings registry and field tables, registered module persistence, INI read/write, and deferred-save scheduling. Each key has one owner, which declares it and its default; the host only orders reset, load and cross-module finalizers. Modules own their actual behavior and state. |
 | `shared/` | Thin cross-domain types and light infrastructure; no feature implementation. |
 | `tab/` | Enhanced TAB board, input, avatar cache, and panel presentation. |
 | `ui_esc/` | Custom ESC menu and editor. |
