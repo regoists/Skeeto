@@ -340,6 +340,7 @@ void ClientPerfPump() {
 			if (!_stricmp(e.name, "sv_client_min_interp_ratio") && g_optLocalAllow0Lerp)
 				on = false;
 		}
+		if (!on && !snap.have) continue;
 		void* var = CvarFind(e.name);
 		if (!on) {
 			if (snap.have && var) {

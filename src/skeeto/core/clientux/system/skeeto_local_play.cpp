@@ -167,6 +167,82 @@ static void* LocalPlayServerPlayer(int idx) {
 	return ent;
 }
 
+// Server SendTable layout, verified on the retail x86 server.dll (SendProp is 0x54 bytes).
+static int LocalPlaySendTableOffset(const void* table, const char* want, int depth) {
+	struct { const uint8_t* props; int count; } head{};
+	if (depth > 16 || !skmem::Copy(&head, table, sizeof(head))
+		|| !head.props || head.count <= 0 || head.count > 4096) return -1;
+	for (int i = 0; i < head.count; ++i) {
+		uint8_t prop[0x54];
+		if (!skmem::Copy(prop, head.props + i * sizeof(prop), sizeof(prop))) return -1;
+		int type = 0, flags = 0, offset = 0;
+		const char* name = nullptr;
+		const void* child = nullptr;
+		memcpy(&type, prop + 0x08, 4);
+		memcpy(&name, prop + 0x30, 4);
+		memcpy(&flags, prop + 0x3C, 4);
+		memcpy(&child, prop + 0x48, 4);
+		memcpy(&offset, prop + 0x4C, 4);
+		if ((flags & (1 << 6)) || offset < 0 || offset > skmem::kEntFieldMaxOff) continue; // SPROP_EXCLUDE
+		char text[64];
+		if (type == 0 && skmem::CopyCStr(text, sizeof(text), name) && !strcmp(text, want))
+			return offset;
+		if (type == 6 && child) { // DPT_DataTable
+			const int inner = LocalPlaySendTableOffset(child, want, depth + 1);
+			if (inner >= 0) return offset + inner;
+		}
+	}
+	return -1;
+}
+
+// -1 means unresolved: the caller must not write the server field.
+static int LocalPlayServerCharOffset() {
+	static HMODULE s_module = nullptr;
+	const HMODULE module = GetModuleHandleA("server.dll");
+	if (module && module == s_module && g_offSurvCharServer >= 0) return g_offSurvCharServer;
+	g_offSurvCharServer = -1;
+	s_module = module;
+	void* game = module ? GetIface("server.dll", "ServerGameDLL005") : nullptr;
+	if (!game || !IfaceAlive(game)) return -1;
+	// GetAllServerClasses (slot 10) is `mov eax,[g_pServerClassHead]; ret`.
+	// Read the head from those bytes instead of calling an unverified slot.
+	uint8_t code[6]{};
+	const void* fn = VGet(game, 10);
+	if (!fn || !skmem::Copy(code, fn, sizeof(code)) || code[0] != 0xA1 || code[5] != 0xC3) {
+		Log("localplay: server class list unavailable");
+		return -1;
+	}
+	const void* headAt = nullptr;
+	const void* node = nullptr;
+	memcpy(&headAt, code + 1, 4);
+	if (!skmem::Copy(&node, headAt, sizeof(node))) return -1;
+	for (int i = 0; node && i < 1024; ++i) {
+		struct { const char* name; const void* table; const void* next; } cls{};
+		if (!skmem::Copy(&cls, node, sizeof(cls))) break;
+		char name[32];
+		if (skmem::CopyCStr(name, sizeof(name), cls.name) && !strcmp(name, "CTerrorPlayer")) {
+			const int off = LocalPlaySendTableOffset(cls.table, "m_survivorCharacter", 0);
+			if (off > 0 && off <= skmem::kEntFieldMaxOff) g_offSurvCharServer = off;
+			break;
+		}
+		node = cls.next;
+	}
+	Log("localplay: server survChar off=%d", g_offSurvCharServer);
+	return g_offSurvCharServer;
+}
+
+// Only 0-3 reach the server. Retail server.dll (6c543884...) indexes 4-element
+// arrays by this field unchecked: PopulateActiveAreaSet at RVA 0x2E37A0 writes
+// this[character] into the 4-slot stack array of its caller at RVA 0x2F0D54.
+static void LocalPlayWriteServerChar(void* se, int prop) {
+	if (prop < 0 || prop > 3) return;
+	const int off = LocalPlayServerCharOffset();
+	if (off < 0 || !EntWrite(se, off, prop)) return;
+	// Full edict change so the direct write replicates.
+	if (void* ed = LocalPlayEntityToEdict(se))
+		*(uint32_t*)ed |= 0x101u;
+}
+
 static void* LocalPlayEngineServer() {
 	void* es = GetIface("engine.dll", "VEngineServer022");
 	if (!es) es = GetIface("engine.dll", "VEngineServer021");
@@ -275,45 +351,21 @@ static bool LocalPlayChangeSurvivorAt(int idx, int prop, const char* model, cons
 		return false;
 	}
 
+	if (model && model[0] && !LocalPlayPrecacheModel(model)) {
+		Log("localplay: model not precached '%s'", model);
+		if (tip) LocalPlayHpShow(UiText(UiId::Text_9a80a557, L"换人物失败：模型未预缓存（关功能重进图后再开）"));
+		return false;
+	}
+
 	// Client RecvProp offset works on CLIENT entity only (arms/icon prediction).
 	if (g_offSurvivorCharacter >= 0 && g_offSurvivorCharacter <= 0x4000) {
 		int* cslot = (int*)((uint8_t*)ce + g_offSurvivorCharacter);
-		if (PtrCommitted(cslot)) {
-			const int clientCur = *cslot;
+		if (PtrCommitted(cslot))
 			*cslot = useProp;
-			// Find matching field on SERVER entity (same value 0–7).
-			if (g_offSurvCharServer < 0 && clientCur >= 0 && clientCur <= 7) {
-				int best = -1, bestDist = 0x7fffffff;
-				for (int off = 0x800; off < 0x4800; off += 4) {
-					int* p = (int*)((uint8_t*)se + off);
-					if (!PtrCommitted(p)) continue;
-					if (*p != clientCur) continue;
-					int d = off - g_offSurvivorCharacter;
-					if (d < 0) d = -d;
-					if (d < bestDist) { bestDist = d; best = off; }
-				}
-				if (best >= 0) {
-					g_offSurvCharServer = best;
-					Log("localplay: server survChar off=%d (clientRecv=%d cur=%d)",
-						best, g_offSurvivorCharacter, clientCur);
-				} else {
-					Log("localplay: server survChar scan miss clientCur=%d", clientCur);
-				}
-			}
-		}
 	}
-	if (g_offSurvCharServer >= 0) {
-		int* sslot = (int*)((uint8_t*)se + g_offSurvCharServer);
-		if (PtrCommitted(sslot))
-			*sslot = useProp;
-	}
+	LocalPlayWriteServerChar(se, prop);
 
 	if (model && model[0]) {
-		if (!LocalPlayPrecacheModel(model)) {
-			Log("localplay: model not precached '%s'", model);
-			if (tip) LocalPlayHpShow(UiText(UiId::Text_9a80a557, L"换人物失败：模型未预缓存（关功能重进图后再开）"));
-			return false;
-		}
 		using SetModelFn = void(__thiscall*)(void*, const char*);
 		auto sm = (SetModelFn)VGet(se, kSetModelVmt);
 		if (sm && IsExec((void*)sm))

@@ -1140,6 +1140,9 @@ void KillFeedPaint() {
 	KillFeedRow show[kKillFeedMax]{};
 	int n = 0;
 	const bool cs2 = KillFeedStyleCs2();
+	// The CS2 preview borrows slot 1 (a real player's streak) for one paint.
+	KillFeedStreak keptStreak{};
+	bool borrowedStreak = false;
 	if (!preview) {
 		const DWORD now = SkeetoAnimationMs();
 		const DWORD life = cs2
@@ -1190,6 +1193,8 @@ void KillFeedPaint() {
 			fake(L"Coach", L"", kKfSniper, kKfVicCharger, true, true, 0, true);
 			fake(L"Rochelle", L"", kKfShotAuto, kKfVicSpitter, false, false, 0, false);
 			if (show[2].streakOrdinal == 5) {
+				keptStreak = g_kfStreaks[1];
+				borrowedStreak = true;
 				g_kfStreaks[1] = {};
 				g_kfStreaks[1].uid = 1;
 				g_kfStreaks[1].id = 1;
@@ -1210,6 +1215,7 @@ void KillFeedPaint() {
 	if (n <= 0) return;
 	if (cs2) {
 		KillFeedPaintCs2(show, n, preview, sw, sh, sc);
+		if (borrowedStreak) g_kfStreaks[1] = keptStreak;
 		return;
 	}
 	const int fontPx = HudScalePx(17, sc);

@@ -602,25 +602,28 @@ void CampaignOutlinePump() {
 	// Driver-only, Paint thread: off path is O(1). At 5 Hz: <=32 roster slots
 	// when Tank props or Tank bodies are enabled, current owners only, and
 	// 128 discovery indices; no worker/hook/new entity. Laser sights share this pump.
-	if (!g_optCampaignTankPropOutline && !g_optCampaignWitchOutline && !g_optCampaignTankBodyOutline
-		&& !g_optLaserSightOutline && !g_campaignOwnedCount) {
-		return;
-	}
+	// Consume map/round edges before any gate: scan and alarm-car slots share the
+	// owned list, so a late edge would clear the first slot acquired after it.
 	const unsigned epoch = g_campaignMapEpoch.load(std::memory_order_relaxed);
 	if (g_campaignSeenEpoch != epoch) {
 		CampaignOutlineClear(false); // Old map: never restore into a new map, even if handles repeat.
 		g_campaignSeenEpoch = epoch; g_campaignDiscoverCursor = 33; g_campaignNextAt = 0;
 		g_campaignLaserModelKey = -1; // Precache string index is per map.
 	}
+	if (g_campaignRoundReset.load(std::memory_order_relaxed)
+		&& g_campaignRoundReset.exchange(false, std::memory_order_acq_rel)) {
+		CampaignOutlineClear(g_engine && EngInGame() && !EngDrawingLoading() && HandleLookupUsable());
+		g_campaignDiscoverCursor = 33; g_campaignNextAt = 0;
+	}
+	if (!g_optCampaignTankPropOutline && !g_optCampaignWitchOutline && !g_optCampaignTankBodyOutline
+		&& !g_optLaserSightOutline && !g_campaignOwnedCount) {
+		return;
+	}
 	if (!g_engine || !EngInGame()) { if (g_campaignOwnedCount) CampaignOutlineClear(false); return; }
 	const DWORD now = GetTickCount();
 	if (g_campaignNextAt && (LONG)(now - g_campaignNextAt) < 0) return;
 	g_campaignNextAt = now + 200;
 	if (!HandleLookupUsable()) return; // No index-only fallback for ownership/restoration.
-	if (g_campaignRoundReset.exchange(false, std::memory_order_acq_rel)) {
-		CampaignOutlineClear(true);
-		g_campaignDiscoverCursor = 33; g_campaignNextAt = 0;
-	}
 	const char* mode = ReadMpGamemode();
 	void* local = EntGet(EngLocal()); int team = 0; uint8_t life = 1;
 	const bool loading = EngDrawingLoading();

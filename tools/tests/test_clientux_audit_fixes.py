@@ -1,0 +1,307 @@
+"""Compile production clientux/killfeed code against the failure cases from the audit."""
+import _fixture_paths
+import tempfile
+from pathlib import Path
+
+from skeeto_core_paths import locate
+from test_support.harness import CPP17, check_fixture, compile_cpp, write_cpp
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def read(name):
+    return locate(name).read_text(encoding='utf-8-sig').replace('\r\n', '\n')
+
+
+def function(source, signature):
+    start = source.index(signature)
+    end = source.index('{', start) + 1
+    depth = 1
+    while depth:
+        depth += (source[end] == '{') - (source[end] == '}')
+        end += 1
+    return source[start:end] + '\n'
+
+
+def between(source, first, last):
+    start = source.index(first)
+    return source[start:source.index(last, start)]
+
+
+def run(folder, name, code):
+    cpp = write_cpp(folder / f'{name}.cpp', code)
+    exe = folder / f'{name}.exe'
+    compile_cpp([cpp], exe, flags=('/O2', '/MT', *CPP17), includes=[ROOT / 'src/skeeto/core'])
+    check_fixture(exe)
+
+
+PRELUDE = r'''#include <Windows.h>
+#include <atomic>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include "bus/helpers/skeeto_memread.h"
+static void require(bool ok, const char* message) { if (!ok) { puts(message); exit(1); } }
+static void Log(const char*, ...) {}
+'''
+
+
+def server_character(folder):
+    source = read('skeeto_local_play.cpp')
+    assert 'scan miss' not in source and 'bestDist' not in source, 'value scan must be gone'
+    # The requested character, not the Zoey->Rochelle prop substitute, gates the write.
+    assert 'LocalPlayWriteServerChar(se, prop);' in source
+    assert 'LocalPlayWriteServerChar(se, useProp)' not in source
+    run(folder, 'server_character', PRELUDE + r'''
+int g_offSurvCharServer = -1;
+static uintptr_t module = 0x1000;
+static HMODULE MockModule(const char*) { return (HMODULE)module; }
+#define GetModuleHandleA MockModule
+static void* vtable[16];
+static void* game = vtable;
+static void* GetIface(const char*, const char*) { return &game; }
+static bool IfaceAlive(void*) { return true; }
+static void* VGet(void* p, int i) { return (*(void***)p)[i]; }
+struct Table { uint8_t* props; int count; };
+struct Class { const char* name; const void* table; const Class* next; };
+static void Prop(uint8_t* at, int type, const char* name, int flags, const void* child, int offset) {
+ memset(at, 0, 0x54); memcpy(at + 8, &type, 4); memcpy(at + 0x30, &name, 4);
+ memcpy(at + 0x3C, &flags, 4); memcpy(at + 0x48, &child, 4); memcpy(at + 0x4C, &offset, 4);
+}
+static uint32_t edictFlags;
+static void* LocalPlayEntityToEdict(void*) { return &edictFlags; }
+''' + function(source, 'static int LocalPlaySendTableOffset') + function(source, 'static int LocalPlayServerCharOffset') \
+        + function(source, 'static void LocalPlayWriteServerChar') + r'''
+static void CheckWrites() {
+ static uint8_t player[0x3000];
+ int* slot = (int*)(player + 0x2BB4);
+ for (int prop = 0; prop <= 3; ++prop) {
+  *slot = -1; edictFlags = 0; LocalPlayWriteServerChar(player, prop);
+  require(*slot == prop && edictFlags == 0x101, "0-3 are written and replicated");
+ }
+ const int rejected[] = { -1, 4, 5, 6, 7, 8 };
+ for (int prop : rejected) {
+  *slot = 2; edictFlags = 0; LocalPlayWriteServerChar(player, prop);
+  require(*slot == 2 && !edictFlags, "4-7 never reach the server field");
+ }
+}
+int main() {
+ static uint8_t inner[0x54], outer[2 * 0x54];
+ Prop(inner, 0, "m_survivorCharacter", 0, nullptr, 0x2BB0);
+ Table innerTable{ inner, 1 };
+ Prop(outer, 0, "m_survivorCharacter", 1 << 6, nullptr, 0); // exclude prop is not a field
+ Prop(outer + 0x54, 6, "local", 0, &innerTable, 4);
+ Table table{ outer, 2 };
+ Class terror{ "CTerrorPlayer", &table, nullptr }, first{ "CBaseEntity", nullptr, &terror };
+ static const Class* head = &first;
+ static uint8_t code[6] = { 0xA1, 0, 0, 0, 0, 0xC3 };
+ const void* headAt = &head; memcpy(code + 1, &headAt, 4);
+ vtable[10] = code;
+ require(LocalPlayServerCharOffset() == 0x2BB4, "nested SendTable offset");
+ require(LocalPlayServerCharOffset() == 0x2BB4, "cached");
+ CheckWrites();
+ module = 0x2000; code[0] = 0x55;
+ require(LocalPlayServerCharOffset() == -1, "module change drops the cache; unknown slot body is refused");
+ code[0] = 0xA1; terror.name = "CTerrorPlayerResource";
+ require(LocalPlayServerCharOffset() == -1, "missing class stays unresolved");
+ terror.name = "CTerrorPlayer"; module = 0;
+ require(LocalPlayServerCharOffset() == -1, "no server module");
+ puts("PASS server survivor character offset comes from the server SendTable");
+}
+''')
+
+
+def outline_edges(folder):
+    pump = function(read('skeeto_clientux_scan.cpp'), 'void CampaignOutlinePump() {')
+    head = pump[:pump.index('\tconst DWORD now = GetTickCount();')] + '}\n'
+    run(folder, 'outline_edges', PRELUDE + r'''
+static bool g_optCampaignTankPropOutline, g_optCampaignWitchOutline, g_optCampaignTankBodyOutline, g_optLaserSightOutline;
+static int g_campaignOwnedCount, g_campaignDiscoverCursor, g_campaignLaserModelKey, clears, restores;
+static DWORD g_campaignNextAt;
+static unsigned g_campaignSeenEpoch;
+static std::atomic<unsigned> g_campaignMapEpoch{ 1 };
+static std::atomic_bool g_campaignRoundReset{ false };
+static void* g_engine = &clears;
+static bool inGame = true, loading = false;
+static bool EngInGame() { return inGame; }
+static bool EngDrawingLoading() { return loading; }
+static bool HandleLookupUsable() { return true; }
+static void CampaignOutlineClear(bool restore) { ++clears; restores += restore; g_campaignOwnedCount = 0; }
+''' + head + r'''
+int main() {
+ g_campaignRoundReset = true;
+ CampaignOutlinePump(); // every campaign outline off, nothing owned
+ require(!g_campaignRoundReset && g_campaignSeenEpoch == 1, "edges consumed before the idle gate");
+ g_campaignOwnedCount = 1; clears = 0; // a supply or interact scan acquires its first slot
+ CampaignOutlinePump();
+ require(!clears && g_campaignOwnedCount == 1, "first slot of the new map survives");
+ g_campaignRoundReset = true; restores = 0; CampaignOutlinePump();
+ require(restores == 1, "a real round reset in game still restores");
+ loading = true; g_campaignOwnedCount = 1; g_campaignRoundReset = true; restores = 0; clears = 0;
+ CampaignOutlinePump();
+ require(clears == 1 && !restores, "no restore writes while loading");
+ puts("PASS outline map/round edges");
+}
+''')
+
+
+def listen_hooks(folder):
+    source = read('skeeto_listen_local.cpp')
+    production = ''.join(function(source, name) for name in (
+        'static int __fastcall Hooked_ServerOnTakeDamage', 'void LocalNoFallUnhook()',
+        'static bool LocalNoFallHookInstall()', 'void ListenLocalNoFallSync()',
+        'static void LocalMeleeScriptTimingSync()', 'static bool ListenApplyDue'))
+    run(folder, 'listen_hooks', PRELUDE + r'''
+static DWORD tick = 1000;
+static DWORD MockTick() { return tick; }
+static HMODULE MockModule(const char*) { return (HMODULE)0x1000; }
+#define GetTickCount MockTick
+#define GetModuleHandleA MockModule
+using ServerOnTakeDamageFn = int(__fastcall*)(void*, void*, void*);
+static constexpr int kServerOnTakeDamageVmt = 1, kSpawnVmt = 0, kTakeDamageTypeOff = 0, kDmgFall = 32;
+static std::atomic_bool g_localNoFallMapEdge{ false }, g_localNoFallHookActive{ false };
+static bool g_localNoFallWanted; static int g_localNoFallTries; static DWORD g_localNoFallNext;
+static void** g_localNoFallVt; static ServerOnTakeDamageFn g_origServerOnTakeDamage;
+static bool g_optLocalNoFall = true, g_optLocalMeleeScriptTiming = true;
+static std::atomic_bool g_localMeleeMapEdge{ false }, g_localMeleeHookActive{ false };
+static bool g_localMeleeWanted; static int g_localMeleeTries; static DWORD g_localMeleeNext;
+static uint8_t* g_localMeleeSwingFn;
+static bool host = true; static int hostChecks;
+static bool ListenDetectHost() { ++hostChecks; return host; }
+static void* g_engine = &tick;
+static bool EngInGame() { return true; }
+static bool EngDrawingLoading() { return false; }
+static int EngLocal() { return 1; }
+static bool PtrCommitted(const void* p) { return p != nullptr; }
+static bool IsExec(const void* p) { return p != nullptr; }
+static bool VtProtectWrite(void** slot, void* value, void** previous) {
+ if (previous) *previous = *slot; *slot = value; return true;
+}
+static int __fastcall Spawn(void*, void*, void*) { return 0; }
+static int __fastcall Original(void*, void*, void*) { return 7; }
+static void* vt[2] = { (void*)&Spawn, (void*)&Original };
+static void* entity = vt;
+static void* LocalPlayServerPlayer(int) { return &entity; }
+static void LocalMeleeScriptTimingUnhook() {}
+static bool LocalMeleeScriptTimingHookInstall() { return true; }
+static bool g_listenDirty, g_listenMutated;
+static int g_optLocalTick = 100, g_listenAppliedTick = 30;
+static bool optsWanted = true, writesTick = false;
+static bool ListenLocalOptsWanted() { return optsWanted; }
+static bool ListenWhyWritesTick(const char*) { return writesTick; }
+''' + production + r'''
+static ServerOnTakeDamageFn chained;
+static int __fastcall Overlay(void* self, void* edx, void* info) { return chained(self, edx, info); }
+static int Damage(int bits) { return ((ServerOnTakeDamageFn)vt[1])(&entity, nullptr, &bits); }
+int main() {
+ ListenLocalNoFallSync();
+ require(Damage(kDmgFall) == 1 && Damage(0) == 7, "hooked: blocks fall damage only");
+ chained = (ServerOnTakeDamageFn)vt[1]; vt[1] = (void*)&Overlay;
+ g_optLocalNoFall = false; ListenLocalNoFallSync();
+ require(Damage(kDmgFall) == 7 && Damage(0) == 7, "overlaid then disabled: damage passes to the original");
+ g_optLocalNoFall = true; ListenLocalNoFallSync();
+ require(vt[1] == (void*)&Overlay && g_origServerOnTakeDamage == &Original, "no reinstall over the chain");
+ require(Damage(kDmgFall) == 1 && Damage(0) == 7, "re-enabled through the existing chain");
+ g_localNoFallMapEdge = true; ListenLocalNoFallSync();
+ require(Damage(kDmgFall) == 1 && Damage(0) == 7, "map edge keeps the chain");
+ vt[1] = (void*)chained; g_optLocalNoFall = false; ListenLocalNoFallSync();
+ require(vt[1] == (void*)&Original && !g_localNoFallVt, "clean unhook once on top again");
+
+ host = false; g_optLocalNoFall = true; hostChecks = 0;
+ for (int i = 0; i < 100; ++i, tick += 5) ListenLocalNoFallSync();
+ require(hostChecks == 1, "non-host no-fall host check throttled");
+ hostChecks = 0;
+ for (int i = 0; i < 100; ++i, tick += 5) LocalMeleeScriptTimingSync();
+ require(hostChecks == 1, "non-host melee host check throttled");
+
+ int applies = 0;
+ for (int i = 0; i < 30; ++i, tick += 100) applies += ListenApplyDue(tick);
+ require(applies == 3, "queued tick change retries at 1 Hz");
+ g_listenDirty = true; require(ListenApplyDue(tick), "dirty is immediate");
+ g_listenDirty = false; writesTick = true;
+ require(ListenApplyDue(tick + 1), "map change window is not slowed");
+ writesTick = false; g_optLocalTick = 0;
+ require(ListenApplyDue(tick + 2), "other unapplied options keep the pump rate");
+ g_listenMutated = true; require(!ListenApplyDue(tick + 3), "applied state does not retry");
+ puts("PASS no-fall chain, host check throttle and tick retry rate");
+}
+''')
+
+
+def killfeed_preview(folder):
+    source = read('skeeto_killfeed_mod.cpp')
+    body = between(source, '\tconst bool cs2 = KillFeedStyleCs2();', '\tconst int fontPx = HudScalePx(17, sc);\n\tstatic SurfOwnedHudFont classicFont;')
+    run(folder, 'killfeed_preview', PRELUDE + r'''
+''' + function(source, 'struct KillFeedStreak') + r''';
+static KillFeedStreak g_kfStreaks[65]{};
+struct KillFeedRow { wchar_t atk[20], vic[20]; int wep, vicKind; bool hs, localAtk, chargeBreak;
+ int atkTeam, vicTeam, atkSlot, atkUid, streakOrdinal; unsigned streakId; DWORD chargeBorn, born; char wepKey[32]; float y; };
+static constexpr int kKillFeedMax = 8, kKfRifle = 1, kKfMelee = 2, kKfSmg = 3, kKfSniper = 4, kKfShotAuto = 5,
+ kKfShotPump = 6, kKfVicHunter = 1, kKfVicWitch = 2, kKfVicSmoker = 3, kKfVicCharger = 4, kKfVicSpitter = 5,
+ kMenuPageKillFeed = 1;
+static constexpr DWORD kKillFeedCs2HoldLocalMs = 1, kKillFeedCs2OutMs = 1, kKillFeedLifeMs = 1, kKillFeedOutMs = 1;
+static KillFeedRow g_killFeed[kKillFeedMax]; static int g_killFeedN; static bool g_optKillFeed = true;
+static bool KillFeedStyleCs2() { return true; }
+static DWORD SkeetoAnimationMs() { return 5000; }
+static int KillFeedCs2Alpha(const KillFeedRow&, DWORD) { return 0; }
+static bool HudLayoutPeer(bool, int) { return false; }
+static const char* KillFeedPreviewWepKey(int) { return ""; }
+static int painted;
+static void KillFeedPaintCs2(KillFeedRow*, int, bool, int, int, int) { painted = g_kfStreaks[1].count; }
+static void Paint() {
+ const bool preview0 = true; bool preview = preview0; KillFeedRow show[kKillFeedMax]{}; int n = 0, sw = 800, sh = 600, sc = 100;
+''' + body + r'''}
+int main() {
+ g_kfStreaks[1] = { 42, 17, 9, 123, 100, 0, false };
+ const KillFeedStreak before = g_kfStreaks[1];
+ Paint();
+ require(painted == 5, "preview still shows its sample streak");
+ require(!memcmp(&before, &g_kfStreaks[1], sizeof(before)), "live streak preserved");
+ puts("PASS killfeed preview keeps the listen host streak");
+}
+''')
+
+
+def client_perf(folder):
+    source = read('skeeto_no_corpse.cpp')
+    production = between(source, 'struct ClientPerfEntry {', 'static bool ClientUxMeleeSwingWritable()')
+    run(folder, 'client_perf', PRELUDE + r'''
+enum { kClientPerfParticles, kClientPerfBones, kClientPerfRender, kClientPerfSound, kClientPerfListenNet, kClientPerfGroupCount };
+static std::atomic_bool g_run{ true };
+static void* g_cvar = &g_run;
+static bool g_clientPerfDirty, g_optClientPerf[kClientPerfGroupCount], g_optLocalAllow0Lerp;
+static int finds, writes, hostChecks, value = 9;
+static bool SkeetoFeaturesOn() { return true; }
+static bool ListenDetectHost() { ++hostChecks; return true; }
+static void* CvarFind(const char*) { ++finds; return &value; }
+static bool CvarReadPair(void*, int* n, float* f) { *n = 9; *f = 9.f; return true; }
+static void ClientUxForceWriteInt(const char*, int) { ++writes; }
+static void ClientUxForceWriteFloat(const char*, float) { ++writes; }
+''' + production + r'''
+int main() {
+ g_clientPerfDirty = true; ClientPerfPump();
+ require(!finds && !writes && hostChecks == 1, "all off: no lookups, host detection still runs");
+ g_optClientPerf[kClientPerfSound] = true; g_clientPerfDirty = true; ClientPerfPump();
+ require(finds == 4 && writes == 4, "only the enabled group is looked up");
+ g_optClientPerf[kClientPerfSound] = false; finds = writes = 0; g_clientPerfDirty = true; ClientPerfPump();
+ require(finds == 4 && writes == 4, "snapshotted values are restored");
+ finds = writes = 0; g_clientPerfDirty = true; ClientPerfPump();
+ require(!finds && !writes, "idle again after restore");
+ puts("PASS client perf idle lookups and restore");
+}
+''')
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix='skeeto-clientux-audit-') as tmp:
+        folder = Path(tmp)
+        server_character(folder)
+        outline_edges(folder)
+        listen_hooks(folder)
+        killfeed_preview(folder)
+        client_perf(folder)
+
+
+if __name__ == '__main__':
+    main()

@@ -1185,6 +1185,18 @@ static void ListenApplyServerBoot(const char* why) {
 		g_optLocalPausable ? 1 : 0);
 }
 
+// A queued tick change mutates nothing until the map changes; retry that case at 1 Hz.
+static bool ListenApplyDue(DWORD now) {
+	static DWORD s_appliedAt = 0;
+	if (!g_listenDirty) {
+		if (!ListenLocalOptsWanted() || g_listenMutated) return false;
+		if (g_optLocalTick != 0 && g_listenAppliedTick != g_optLocalTick
+			&& !ListenWhyWritesTick("pump") && now - s_appliedAt < 1000) return false;
+	}
+	s_appliedAt = now;
+	return true;
+}
+
 void ListenPump() {
 	if (!g_run.load(std::memory_order_relaxed))
 		return;
@@ -1266,7 +1278,7 @@ void ListenPump() {
 		g_listenDirty = true;
 	if (!was)
 		ListenLogDetect("!entered");
-	if (g_listenDirty || (ListenLocalOptsWanted() && !g_listenMutated))
+	if (ListenApplyDue(now))
 		ListenApply(was ? "pump" : "entered-listen");
 	if (g_paintInGame.load(std::memory_order_relaxed))
 		ListenApplyAirAccel();
@@ -1371,13 +1383,20 @@ static int __fastcall Hooked_ServerOnTakeDamage(void* self, void* edx, void* inf
 
 void LocalNoFallUnhook() {
 	g_localNoFallHookActive.store(false, std::memory_order_relaxed);
+	g_localNoFallWanted = false;
 	if (!g_localNoFallVt || !g_origServerOnTakeDamage) return;
-	if (PtrCommitted(&g_localNoFallVt[kServerOnTakeDamageVmt])
-		&& g_localNoFallVt[kServerOnTakeDamageVmt] == (void*)&Hooked_ServerOnTakeDamage)
-		VtProtectWrite(&g_localNoFallVt[kServerOnTakeDamageVmt], (void*)g_origServerOnTakeDamage, nullptr);
+	if (PtrCommitted(&g_localNoFallVt[kServerOnTakeDamageVmt])) {
+		void* slot = g_localNoFallVt[kServerOnTakeDamageVmt];
+		if (slot == (void*)&Hooked_ServerOnTakeDamage) {
+			if (!VtProtectWrite(&g_localNoFallVt[kServerOnTakeDamageVmt],
+					(void*)g_origServerOnTakeDamage, nullptr))
+				return;
+		} else if (slot != (void*)g_origServerOnTakeDamage) {
+			return; // Overlaid: the third party may still call us, so stay a pass-through.
+		}
+	}
 	g_localNoFallVt = nullptr;
 	g_origServerOnTakeDamage = nullptr;
-	g_localNoFallWanted = false;
 }
 
 static bool LocalNoFallHookInstall() {
@@ -1394,8 +1413,13 @@ static bool LocalNoFallHookInstall() {
 		return g_origServerOnTakeDamage != nullptr;
 	}
 	if (!slot || !IsExec(slot)) return false;
-	if (g_localNoFallVt && g_localNoFallVt != vt)
+	// Still chained beneath an overlay: reinstalling on top would recurse.
+	if (g_localNoFallVt == vt && g_origServerOnTakeDamage && slot != (void*)g_origServerOnTakeDamage)
+		return true;
+	if (g_localNoFallVt && g_localNoFallVt != vt) {
 		LocalNoFallUnhook();
+		if (g_localNoFallVt) return false; // One saved original; never clobber a live chain.
+	}
 	void* prev = nullptr;
 	if (!VtProtectWrite(&vt[kServerOnTakeDamageVmt], (void*)&Hooked_ServerOnTakeDamage, &prev))
 		return false;
@@ -1421,7 +1445,8 @@ void ListenLocalNoFallSync() {
 		g_localNoFallNext = 0;
 	}
 	if (!g_optLocalNoFall) {
-		if (g_localNoFallWanted || g_localNoFallVt) LocalNoFallUnhook();
+		if (g_localNoFallWanted || g_localNoFallHookActive.load(std::memory_order_relaxed))
+			LocalNoFallUnhook();
 		return;
 	}
 	if (g_localNoFallHookActive.load(std::memory_order_relaxed) && g_localNoFallVt
@@ -1431,6 +1456,7 @@ void ListenLocalNoFallSync() {
 	if (g_localNoFallTries >= 8) return;
 	const DWORD now = GetTickCount();
 	if (g_localNoFallNext && (LONG)(now - g_localNoFallNext) < 0) return;
+	g_localNoFallNext = now + 500;
 	const bool host = ListenDetectHost() && g_engine && EngInGame() && !EngDrawingLoading()
 		&& GetModuleHandleA("server.dll");
 	if (!host) {
@@ -1439,7 +1465,6 @@ void ListenLocalNoFallSync() {
 		return;
 	}
 	++g_localNoFallTries;
-	g_localNoFallNext = now + 500;
 	if (!LocalNoFallHookInstall()) return;
 	g_localNoFallWanted = true;
 	g_localNoFallHookActive.store(true, std::memory_order_relaxed);
@@ -1709,6 +1734,7 @@ static void LocalMeleeScriptTimingSync() {
 	if (g_localMeleeTries >= 8) return;
 	const DWORD now = GetTickCount();
 	if (g_localMeleeNext && (LONG)(now - g_localMeleeNext) < 0) return;
+	g_localMeleeNext = now + 500;
 	const bool host = ListenDetectHost() && g_engine && EngInGame() && !EngDrawingLoading()
 		&& GetModuleHandleA("server.dll");
 	if (!host) {
@@ -1717,7 +1743,6 @@ static void LocalMeleeScriptTimingSync() {
 		return;
 	}
 	++g_localMeleeTries;
-	g_localMeleeNext = now + 500;
 	if (!LocalMeleeScriptTimingHookInstall()) return;
 	g_localMeleeWanted = true;
 	g_localMeleeHookActive.store(true, std::memory_order_relaxed);
