@@ -759,17 +759,6 @@ bool g_crashGuardClearDecalsImmediate = false;
 // client_silent_si* → skeeto_clientux_settings.*
 // wmodel_scale* → skeeto_clientux_settings.*
 int g_wmsMenuSel = 0; // 0 master, 1 si, 2 common
-bool g_optClientHoldSemiFire = false; // hold primary attack to keep a semi-auto firing
-bool g_optClientHoldSemiAac = false; // optional conservative synthetic cadence
-// Cadence step for that feature. Index -> base ms: 0=50, 1=90, 2=130, 3=160, 4=200, 5=250, each with the
-// listed jitter span. Server macro policies vary; jitter alone does not bound detection risk.
-// Optional AAC uses a slower press floor and a longer release without changing weapon logic.
-static constexpr int kHoldSemiRateCount = 6;
-static constexpr DWORD kHoldSemiRateBase[kHoldSemiRateCount] = { 50, 90, 130, 160, 200, 250 };
-static constexpr DWORD kHoldSemiRateSpan[kHoldSemiRateCount] = { 10, 20, 40, 40, 60, 50 };
-int g_holdSemiRate = kHoldSemiRateDefault;
-bool g_optShotgunReloadPump = false;  // auto reload while a pump shotgun is in hand
-bool g_optShotgunReloadAuto = false;  // auto reload while an auto shotgun is in hand
 // 砍舌提示 HUD（SkeetoScript 第 2 页 [3]，设置页 kMenuPageTongueCutHud）。默认关。
 bool g_optClientDspLock = false; // 听声辨位: block dsp_volume writes so it stays 0
 bool g_optClientDspOff = false;  // sub-option of it: also force dsp_off 1

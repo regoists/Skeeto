@@ -18,6 +18,12 @@
 #include <cstring>
 #include <cstdint>
 
+bool g_optClientHoldSemiFire = false; // hold primary attack to keep a semi-auto firing
+bool g_optClientHoldSemiAac = false; // optional conservative synthetic cadence
+int g_holdSemiRate = kHoldSemiRateDefault;
+bool g_optShotgunReloadPump = false;  // auto reload while a pump shotgun is in hand
+bool g_optShotgunReloadAuto = false;  // auto reload while an auto shotgun is in hand
+
 void HoldSemiSettingsResetDefaults() {
 	g_optClientHoldSemiFire = false;
 	g_optClientHoldSemiAac = false;
