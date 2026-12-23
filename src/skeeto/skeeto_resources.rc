@@ -2,3 +2,4 @@
 SKEETO_CACHE_HOST RCDATA "obj\\cache_host\\skeeto_cache_host.exe"
 SKEETO_MARK_DOWNED RCDATA "core\\hud\\world\\skeeto_mark_downed.png"
 SKEETO_MARK_CORPSE RCDATA "core\\hud\\world\\skeeto_mark_corpse.png"
+SKEETO_LOGO RCDATA "core\\menu\\pages\\skeeto_philosophy_logo.png"

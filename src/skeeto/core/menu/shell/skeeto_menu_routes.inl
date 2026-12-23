@@ -358,5 +358,5 @@ SKEETO_MENU_ROUTE(kMenuPageOrbitParts, (), CustomHudHubMenuKey, MenuIgnoreInput,
 	HudSuiteMenuPaint(line, rule, footerNav, cTitle, cText, cMuted, onoff, col))
 SKEETO_MENU_ROUTE(kMenuPageKoiParts, (), CustomHudHubMenuKey, MenuIgnoreInput, HudSuiteMenuPageCount(page), nullptr, false,
 	HudSuiteMenuPaint(line, rule, footerNav, cTitle, cText, cMuted, onoff, col))
-SKEETO_MENU_ROUTE(kMenuPagePhilosophy, (), HelpDebugMenuKey, MenuIgnoreInput, 1, nullptr, false,
+SKEETO_MENU_ROUTE(kMenuPagePhilosophy, (), PhilosophyMenuKey, MenuIgnoreInput, 1, nullptr, false,
 	PhilosophyPaint(cText); footerNav())

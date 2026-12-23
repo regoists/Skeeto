@@ -47,6 +47,7 @@ int UiBgA();
 #include "menu/pages/skeeto_supply_radar_menu.h"
 #include "menu/pages/skeeto_background_menu.h"
 #include "menu/pages/skeeto_help_debug_menu.h"
+#include "menu/pages/skeeto_philosophy_menu.h"
 #include "menu/pages/skeeto_skeeto_script_menu.h"
 #include "menu/pages/skeeto_sound_volume_menu.h"
 #include "menu/pages/skeeto_career_archive_menu.h"
@@ -233,8 +234,7 @@ void MenuPaintEngine() {
 	MenuPaintCrashMark();
 
 	MenuUpdateScale();
-	const int fontSize = (g_menuPage == kMenuPagePhilosophy && g_uiFont > 20) ? 20 : g_uiFont;
-	SurfEnsureFont((int)(fontSize * g_menuScale + 0.5f));
+	SurfEnsureFont((int)(g_uiFont * g_menuScale + 0.5f));
 
 	const COLORREF cTitle = UiTitleRgb();
 	// Neutral numbered rows share one white, including the gray and warm-white themes.

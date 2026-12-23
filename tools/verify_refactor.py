@@ -72,6 +72,7 @@ CHECKS.update({
     "listen-smoker-gate": ("test_listen_smoker_gate.py",),
     "mainui-battle-events": ("test_mainui_battle_events.py",),
     "sound-volume-menu": ("test_sound_volume_menu.py",),
+    "philosophy-page": ("test_philosophy_page.py",),
     "feedback-dispatch": ("test_feedback_dispatch.py",),
     "feedback-sources": ("test_feedback_sources.py",),
     "cf-feedback": ("test_cf_feedback.py",),

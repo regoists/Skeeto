@@ -52,6 +52,7 @@
 #include "menu/pages/skeeto_supply_radar_menu.h"
 #include "menu/pages/skeeto_background_menu.h"
 #include "menu/pages/skeeto_help_debug_menu.h"
+#include "menu/pages/skeeto_philosophy_menu.h"
 #include "menu/pages/skeeto_skeeto_script_menu.h"
 #include "menu/pages/skeeto_sound_volume_menu.h"
 #include "menu/pages/skeeto_career_archive_menu.h"

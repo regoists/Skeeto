@@ -19,8 +19,6 @@ static constexpr HelpDebugMenuItem kHelpDebugMenuItems[] = {
 
 
 
-void PhilosophyPaint(COLORREF text);
-
 bool HelpDebugMenuKey(int digit);
 bool DisclaimerMenuKey(int digit);
 
