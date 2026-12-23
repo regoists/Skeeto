@@ -104,7 +104,7 @@ class DiscoveryCatalog(unittest.TestCase):
             "OrbitParts": {(192, 0, 0)},
             "DeadPrintMaster": {(178, 0, 1)},
             "DeadPrintParts": {(179, 0, 0)},
-            **{f"SignalPart{i}": {(174, 0, i), (179, 0, i), (192, 0, i), (194, 0, i)} for i in range(1, 9)},
+            **{f"HudSuitePart{i}": {(174, 0, i), (179, 0, i), (192, 0, i), (194, 0, i)} for i in range(1, 9)},
             "PanelStyleEntry": {(82, 0, 0), (83, 0, 0)},
             "TabBoardRestoreTab": {(80, 0, 7)},
             "TabBoardBindTab": {(80, 0, 8)},

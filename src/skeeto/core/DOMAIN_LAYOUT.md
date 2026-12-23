@@ -20,7 +20,7 @@ This is the directory map for `src/skeeto/core/`. For specific owners and entry 
 | `hud/` | In-game presentation and its display-specific state. |
 | `hud/ammo/` | Ammo/map HUD settings consumers and the separate overlay window and renderer. |
 | `hud/satellite/` | HUD host and small HUDs, including elimination counters and persistence, clock, NetGraph, and Cache Offload HUD. |
-| `hud/signal/` | SIGNAL survivor HUD layout, procedural artwork, and presentation lifecycle. |
+| `hud/suites/` | Selectable survivor HUD suites: the registry and narrow public interface at the root, the shared runtime in `common/`, and one directory per suite. See [HUD suites](#hud-suites). |
 | `hud/team/` | Teammate data and cards, mate alerts, and equipment icon selection and rendering. Icon rendering does not own the teammate roster or inventory cache. |
 | `hud/world/` | Map, route, director, boss, and world notices. World notice badge rendering lives in `skeeto_world_notice.cpp`; preset materials are tracked in Skeeto-Assets under `assets/materials/skeeto/world_notice/`. |
 | `killfeed/` | Kill feed events, presentation, and configuration normalization. |
@@ -38,6 +38,20 @@ This is the directory map for `src/skeeto/core/`. For specific owners and entry 
 | `view/` | Viewmodel, TPS aim, first-person body/freecam, and crosshair runtime. |
 
 New features may need a new domain or a different boundary. Keep code with the module that owns its state and cleanup, not whichever directory has similar-looking files. Update this table when a first-level domain or a second-level directory with C++ implementations is added or moved.
+
+## HUD suites
+
+- `hud/suites/skeeto_hud_suites.h` is the host-facing lifecycle (`HudSuitesBegin`, `HudSuitesPaint`, `HudSuitesReset` and the takeover queries). `skeeto_hud_suite_ids.h` holds the persisted ids.
+- `common/` owns everything that does not differ by suite: gating and frame state (`skeeto_suite_host.cpp`), data reads and the fixed paint order (`skeeto_suite_paint.cpp`), design-unit drawing (`skeeto_suite_canvas.*`), the atlas cache (`skeeto_suite_atlas.*`) and shared mask painting (`skeeto_suite_glyphs.*`). It does not test for a particular suite.
+- Each suite directory owns its layout, palette, animation and artwork. It fills the `Suite` and `SuiteArt` descriptors declared in `common/`; suite-private atlas ids and per-frame layout state stay inside it.
+
+To add a suite:
+
+1. Append its id before `HudSuite::Count`.
+2. Add `hud/suites/<name>/` with `_suite.h`, `_layout.cpp` and `_art.cpp`, then add one case to `skeeto_hud_suite_registry.cpp`.
+3. Add its key to `kSuiteKeys` in `settings/skeeto_hud_gate_settings.cpp`.
+4. Add its menu entry: page ids, names, the tables and titles in `menu/pages/skeeto_custom_hud_hub_menu.h`, and the page cases in `menu/shell/skeeto_menu_paint_engine.cpp` and `bus/skeeto_client_runtime.cpp`. Regenerate with `tools/generate_menu_discovery.py`.
+5. Run `tools/generate_core_sources.py`, add it to the suite lists in `tools/tests/test_hud_suite_draws.py` and `test_hud_suites.py`, and accept the new cells with `--update`. Existing cells must not change.
 
 ## Includes and build registration
 

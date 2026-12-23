@@ -1,0 +1,455 @@
+"""Record every Surface call the HUD suites make and compare it with a golden.
+
+The production suite sources and the production suite settings are compiled
+against a recording Surface, a fixed clock and scripted game data. Each
+suite/resolution cell hashes the ordered stream of draw calls, data reads,
+font and texture requests across many player, feed and menu states.
+
+  python tools/tests/test_hud_suite_draws.py             compare with the golden
+  python tools/tests/test_hud_suite_draws.py --update    accept an intended visual change
+  python tools/tests/test_hud_suite_draws.py --capture DIR
+        also write the full streams and baked atlas hashes, for a local
+        before/after diff. Atlas pixels depend on installed fonts and GDI+, so
+        they are compared between two captures, not against the golden.
+"""
+import _fixture_paths
+import argparse
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from skeeto_core_paths import CORE
+from test_support.harness import CPP17, compile_cpp, run_fixture, write_cpp
+
+GOLDEN = Path(__file__).resolve().parent / "data" / "hud_suite_draws.txt"
+SETTINGS = "settings/skeeto_hud_gate_settings.cpp"
+
+
+def suite_sources():
+    """Every suite translation unit; a new suite directory is picked up as is."""
+    return sorted(p.relative_to(CORE).as_posix() for p in (CORE / "hud/suites").rglob("*.cpp"))
+
+
+PRELUDE = r"""
+#define NOMINMAX
+#include <Windows.h>
+#include <cstdint>
+#include "shared/skeeto_animation_clock.h"
+static DWORD g_clock=100000;
+static std::uint32_t FakeAnimationMs() { return g_clock; }
+static void FakeLocalTime(SYSTEMTIME* t) { *t={}; t->wHour=23; t->wMinute=7; t->wSecond=5; }
+#define SkeetoAnimationMs FakeAnimationMs
+#define GetLocalTime FakeLocalTime
+"""
+
+FIXTURE = r"""
+#include <cstdio>
+#include <string>
+#include <vector>
+
+const wchar_t* const g_uiEnglishText[] = {
+#define SKEETO_UI(key, value) value,
+#include "shared/skeeto_ui_en.inc"
+#undef SKEETO_UI
+};
+
+// ---- recording ------------------------------------------------------------
+static std::vector<std::string> g_atlasLines;
+static unsigned long long g_hash;
+static FILE* g_full=nullptr;
+static void Feed64(const char* p,size_t n) {
+    for (size_t i=0;i<n;++i) g_hash=(g_hash^(unsigned char)p[i])*1099511628211ull;
+}
+static void Rec(const char* format,...) {
+    char line[512];
+    va_list args;
+    va_start(args,format);
+    int n=vsnprintf(line,sizeof(line)-1,format,args);
+    va_end(args);
+    if (n<0 || n>(int)sizeof(line)-2) n=(int)sizeof(line)-2;
+    line[n++]='\n';
+    Feed64(line,n);
+    if (g_full) fwrite(line,1,n,g_full);
+}
+static unsigned HashW(const wchar_t* s) {
+    unsigned h=2166136261u;
+    for (;s && *s;++s) h=(h^*s)*16777619u;
+    return h;
+}
+
+// ---- host state the suites read --------------------------------------------
+bool g_hudPostMissionQuiet, g_optHideAllCustomHud, g_optPauseSampling;
+int g_hudResolutionScalePct=100, g_hudResolutionScaleRawPct=100;
+bool SkeetoSettingsRegister(const SkeetoSettingsModule&) { return true; }
+static bool preview, quiet, observer, fail, sight=true;
+static int width=1920, height=1080, active=5, epoch, surfaceTag;
+int g_offActiveWeapon=8, g_localUserId=11;
+std::atomic<int> g_dbgLocalTeam{2}, g_dbgLifeState{0};
+TeamHudSlot g_teamHudLocal{}, g_teamHudSlots[kTeamHudMax]{};
+char g_elimLastMap[64]="streets";
+static int clipValue=150, reserveValue=9999, capValue=0, faceId=-1, portraitId=97;
+static float speed=218;
+static int phase=1;
+static bool phaseKnown=true;
+static int kills[5]={125,0,4,120000,10000};
+static HudInfectedCounts infected{12,4,0};
+static int chapter=2, chapterTotal=5;
+static const wchar_t* title=L"An unusually long custom campaign chapter title";
+static DWORD roundMs=12345678;
+static int feedCount=4, feedKind=kKfVicHunter;
+static DWORD feedAge=0;
+static bool feedHeadshot=true, feedLocal=true, feedInfected=true;
+static int scriptedWeapon=TW_M16;
+static int mapX, mapY, mapSize;
+
+bool XhairSuiteActive() { return sight; }
+bool HudLayoutSubPage() { return preview; }
+bool IdleSwapHudQuietActive() { return quiet; }
+bool TeamHudLocalIsSpectating() { return observer; }
+int EngLocal() { return 1; }
+void* EntGet(int) { return &g_teamHudLocal; }
+bool MenuEnsureSurf() { return true; }
+bool SurfUiFontsHeld() { return false; }
+int SurfUiFontEpoch() { return epoch; }
+void* g_surf=&surfaceTag;
+void XhairGdiplusInit() {}
+XhairGdiBorrow::XhairGdiBorrow():live(true) {}
+XhairGdiBorrow::~XhairGdiBorrow() {}
+static int creates, textureW, textureH;
+static int __fastcall FakeCreate(void*,void*,bool procedural) { Rec("create %d",int(procedural)); return ++creates; }
+SurfRgbaTextureFactory SurfFindRgbaTextureFactory() {
+    return {reinterpret_cast<SurfRgbaTextureFactory::CreateId>(&FakeCreate),g_surf};
+}
+void SurfSetTextureRGBA(int id,const unsigned char* rgba,int w,int h,int filter) {
+    textureW=w; textureH=h;
+    Rec("upload %d %d %d %d",id,w,h,filter);
+    unsigned long long hash=1469598103934665603ull;
+    for (size_t i=0;i<size_t(w)*h*4;++i) hash=(hash^rgba[i])*1099511628211ull;
+    char line[160];
+    sprintf_s(line,"atlas suite=%d screen=%dx%d size=%dx%d rgba=%016llx",int(g_hudSuite),width,height,w,h,hash);
+    g_atlasLines.push_back(line);
+}
+bool SurfTryTextureSize(int,int* w,int* h) { *w=textureW; *h=textureH; return true; }
+bool skeeto_nav::MinimapBounds(int& x,int& y,int& size) { x=mapX; y=mapY; size=mapSize; return mapSize>0; }
+bool SurfGetScreenSize(int* w,int* h) { *w=width; *h=height; return true; }
+unsigned long SurfAcquireOwnedHudFont(SurfOwnedHudFont& f,int px,int weight,int flags,const char* face) {
+    f.linePx=px>12 ? px : 12;
+    Rec("font %d %d %d %d",px,weight,flags,int(face!=nullptr));
+    return f.handle=f.linePx*1000+weight/100+(flags&1)*10;
+}
+int SurfTextWFont(unsigned long f,const wchar_t* s) { Rec("measure %lu %08x",f,HashW(s)); return int(f/1000*wcslen(s)*3/5); }
+void SurfTextAt(unsigned long f,int x,int y,COLORREF color,const wchar_t* s) { Rec("text %lu %d %d %06lx %08x",f,x,y,color,HashW(s)); }
+void SurfColor(int r,int g,int b,int a) { Rec("color %d %d %d %d",r,g,b,a); }
+void SurfFill(int x,int y,int r,int b) { Rec("fill %d %d %d %d",x,y,r,b); }
+void SurfDrawTextured(int x,int y,int r,int b,int id) { Rec("tex %d %d %d %d %d",x,y,r,b,id); }
+bool SurfDrawTexturedUv(int x,int y,int r,int b,int id,float u,float v,float s,float t) {
+    Rec("uv %d %d %d %d %d %.9g %.9g %.9g %.9g",x,y,r,b,id,u,v,s,t);
+    return !fail;
+}
+int TeamHudBindPlayerFace(uint32_t account,int character,bool incap) {
+    Rec("face %u %d %d",account,character,int(incap));
+    return faceId<0 ? -1 : faceId+character;
+}
+const wchar_t* TeamHudCharName(int c) { return c&1 ? L"Rochelle" : L"Nick"; }
+const wchar_t* TeamHudWepLabel(int kind) { return kind==TW_M16 ? L"Assault Rifle M16" : L"Equipment"; }
+bool TeamHudTryDrawWepIconLetterbox(int x,int y,int w,int h,int kind,const char* melee) {
+    Rec("icon %d %d %d %d %d %s",x,y,w,h,kind,melee ? melee : "-");
+    return kind!=TW_Bile;
+}
+int TeamHudReadHandleIdx(void*,int offset) { Rec("handle %d",offset); return active; }
+int WepClipCapResolve(int id,int kind) { Rec("cap %d %d",id,kind); return capValue ? capValue : id==5 && kind==TW_M16 ? 80 : id==6 && kind==TW_Pistol ? 25 : 0; }
+void TeamHudReadGunAmmo(void*,int id,int kind,int* clip,int* reserve) {
+    Rec("ammo %d %d %d",id,kind,int(reserve!=nullptr));
+    *clip=clipValue;
+    if (reserve) *reserve=reserveValue;
+}
+float LocalHorizSpeed() { return speed; }
+void MemoryHudCompact(wchar_t (&out)[96]) { Rec("memory"); wcscpy_s(out,L"DC  123/512    AV  320 MB"); }
+void NetGraphHudCompact(wchar_t (&out)[96]) { Rec("net"); wcscpy_s(out,L"FPS  150    PING  40 ms"); }
+bool DirectorTempoRead(int* out) { Rec("tempo"); *out=phase; return phaseKnown; }
+int KillFeedBindVictimPortrait(int kind) { Rec("portrait %d",kind); return kind==kKfVicWitch ? -1 : portraitId; }
+int ElimCountAt(int i) { Rec("elim %d",i); return kills[i]; }
+void MapHudStem(const char* map,char* out,int size) { Rec("stem %s %d",map,size); strcpy_s(out,size,map); }
+bool MapHudChapterCounts(const char*,int* a,int* b) { Rec("chapters"); *a=chapter; *b=chapterTotal; return true; }
+void MapHudCopyDisplayNames(const char*,wchar_t*,int,wchar_t* chapterName,int size) { Rec("names"); wcsncpy_s(chapterName,size,title,_TRUNCATE); }
+void KillFeedCopyUtf8(wchar_t* out,int size,const char* text) { Rec("utf8"); swprintf_s(out,size,L"%hs",text); }
+DWORD RoundElapsedMs() { return roundMs; }
+HudInfectedCounts SiPresenceHudCounts() { Rec("counts"); return infected; }
+bool KillFeedRecent(int i,DWORD now,KillFeedEntry& row) {
+    Rec("feed %d %lu",i,now);
+    if (i>=feedCount) return false;
+    row={i&1 ? L"A very long attacker name" : L"\x4e00\x4f4d\x540d\x5b57\x975e\x5e38\x957f\x7684\x73a9\x5bb6",
+         i&1 ? L"Very long victim name" : L"HUNTER",feedAge+i*200,i==2 ? TW_None : scriptedWeapon,
+         feedLocal && !i,feedHeadshot && !(i&1),feedInfected && i!=3,feedKind};
+    return true;
+}
+
+// ---- scenarios --------------------------------------------------------------
+static void Step(const char* label) {
+    g_clock+=16;
+    Rec("== %s",label);
+    const bool begun=SKEETO_SUITE_BEGIN();
+    Rec("begin %d",int(begun));
+    if (begun) SKEETO_SUITE_PAINT();
+    Rec("replacing %d weapon %d feed %d wanted %d",int(SKEETO_SUITE_STOCK()),int(SKEETO_SUITE_WEAPON()),
+        int(SKEETO_SUITE_FEED()),int(SKEETO_SUITE_WANTED()));
+}
+
+static void Player(TeamHudSlot& s,int i) {
+    s={};
+    s.present=s.nadeValid=true; s.ent=1; s.sampledPawn=EntGet(1); s.character=i&7;
+    s.maxHp=100; s.hp=91; s.tempHp=8; s.revive=-1; s.userid=20+i; s.steamAccount=100+i;
+    s.wep=TW_M16; s.priWepIdx=5; s.side=TW_Pistol; s.sideWepIdx=6;
+    s.nade=TW_Bile; s.nadeIdx=7; s.kit=TW_Kit; s.kitIdx=8; s.pills=TW_Pills; s.pillsIdx=9;
+    s.ammo=360; s.intensity=(i*29)%101;
+    swprintf_s(s.name,L"Long survivor name %d",i);
+}
+
+static void Reset() {
+    g_hudSuite=HudSuite::Off;
+    g_optHideAllCustomHud=g_optPauseSampling=g_hudPostMissionQuiet=preview=quiet=observer=fail=false;
+    sight=true; g_uiEnglish=false;
+    g_dbgLocalTeam=2; g_dbgLifeState=0; g_offActiveWeapon=8; active=5;
+    clipValue=150; reserveValue=9999; capValue=0; faceId=-1; portraitId=97; speed=218;
+    phase=1; phaseKnown=true; infected={12,4,0}; chapter=2; chapterTotal=5; roundMs=12345678;
+    title=L"An unusually long custom campaign chapter title";
+    feedCount=4; feedKind=kKfVicHunter; feedAge=0; feedHeadshot=feedLocal=feedInfected=true; scriptedWeapon=TW_M16;
+    mapX=mapY=mapSize=0;
+    kills[0]=125; kills[1]=0; kills[2]=4; kills[3]=120000; kills[4]=10000;
+    Player(g_teamHudLocal,0);
+    for (auto& s : g_teamHudSlots) s={};
+    for (int i=0;i<3;++i) Player(g_teamHudSlots[i],i+1);
+    SKEETO_SUITE_RESET();
+}
+
+static void Defaults(HudSuite suite) {
+    HudSuiteMask(suite)=SKEETO_PARTS_DEFAULT;
+    HudSuiteSiCountFlag(suite)=true;
+    HudSuiteMissionFlag(suite)=true;
+}
+
+static void States(HudSuite suite) {
+    TeamHudSlot& me=g_teamHudLocal;
+    Reset(); Defaults(suite); g_hudSuite=suite;
+    Step("base");
+    for (active=5;active<=10;++active) Step("slot");
+    active=0; Step("no active weapon"); active=5;
+    // Magazine, reserve, speed and the empty pulse.
+    for (int clip : {-1,0,1,6,13,26,50,80,150,1000}) {
+        clipValue=clip; capValue=50; Step("clip"); g_clock+=113;
+    }
+    capValue=1000; clipValue=1000; reserveValue=-1; speed=320; Step("reserve fallback");
+    capValue=12; clipValue=3; reserveValue=0; speed=0; active=6; Step("pistol");
+    capValue=0; clipValue=150; reserveValue=9999; speed=218; active=5;
+    faceId=40; Step("faces"); faceId=-1;
+    g_uiEnglish=true; Step("english"); g_uiEnglish=false;
+    // Survivor conditions, own and teammate.
+    for (int hp : {1,24,25,39,100,150,999,10000}) { me.hp=hp; me.maxHp=hp>100 ? hp : 100; Step("hp"); }
+    Player(me,0);
+    me.incap=true; me.hp=240; Step("incap"); g_clock+=200; Step("incap later");
+    me.incap=false; me.hanging=true; Step("hanging"); me.hanging=false;
+    me.cap=2; Step("pinned"); me.cap=0;
+    me.third=true; me.hp=30; Step("third"); me.third=false;
+    me.revive=.5f; Step("revive"); me.revive=-1;
+    me.tempHp=0; me.nade=me.kit=me.pills=TW_None; Step("empty gear");
+    me.side=TW_Melee; strcpy_s(me.melee,"katana"); active=6; Step("melee"); active=5;
+    Player(me,0);
+    // Damage trail over time.
+    me.hp=100; me.tempHp=0; Step("trail full"); me.hp=65; me.tempHp=10; Step("trail hit");
+    g_clock+=200; Step("trail fading"); g_clock+=300; Step("trail gone");
+    me.userid=99; me.hp=30; Step("trail new player"); Player(me,0);
+    for (int count : {0,1,4,5,7,8}) {
+        for (auto& s : g_teamHudSlots) s={};
+        for (int i=0;i<count;++i) Player(g_teamHudSlots[i],i+1);
+        Step("squad size");
+    }
+    g_teamHudSlots[0].dead=true; g_teamHudSlots[0].hp=0;
+    g_teamHudSlots[1].incap=true; g_teamHudSlots[2].hanging=true; g_teamHudSlots[3].cap=1;
+    g_teamHudSlots[4].third=true; g_teamHudSlots[4].hp=20; g_teamHudSlots[5].revive=.25f;
+    g_teamHudSlots[6].hp=1200; g_teamHudSlots[6].maxHp=1500; g_teamHudSlots[7].nade=TW_None;
+    Step("squad conditions");
+    faceId=60; Step("squad faces"); faceId=-1;
+    // Components.
+    const int all=SKEETO_PARTS_DEFAULT | (1<<SKEETO_PART_SELF_ONLY);
+    for (int part=0;part<=SKEETO_PART_SELF_ONLY;++part) {
+        HudSuiteMask(suite)=1<<part; Step("only part");
+        HudSuiteMask(suite)=all & ~(1<<part) & ~(1<<SKEETO_PART_SELF_ONLY); Step("all but part");
+    }
+    HudSuiteMask(suite)=0; Step("no parts");
+    HudSuiteMask(suite)=all; Step("self only");
+    Defaults(suite);
+    for (int si=0;si<2;++si) for (int mission=0;mission<2;++mission) for (int killsOn=0;killsOn<2;++killsOn) {
+        HudSuiteSiCountFlag(suite)=si; HudSuiteMissionFlag(suite)=mission;
+        HudSuiteMask(suite)=killsOn ? SKEETO_PARTS_DEFAULT : SKEETO_PARTS_DEFAULT & ~1;
+        Step("si mission kills");
+    }
+    Defaults(suite);
+    // Mission, counters and director.
+    for (int p=0;p<4;++p) { phase=p; Step("tempo"); }
+    phaseKnown=false; Step("tempo unknown"); phaseKnown=true;
+    for (int n : {0,1,4,5,120}) { infected={n,n,n}; Step("counts"); }
+    infected={12,4,0};
+    SKEETO_SUITE_RESET(); chapter=0; title=L"Short"; roundMs=65000; Step("chapterless");
+    SKEETO_SUITE_RESET(); chapter=120; chapterTotal=0; title=L""; Step("totalless empty title");
+    SKEETO_SUITE_RESET(); chapter=18; chapterTotal=20;
+    title=L"Workshop campaign with an extraordinarily long chapter title that must page across several lines of the header \xd83d\xde00 and keep going until it cannot fit";
+    Step("paged title"); g_clock+=4000; Step("paged title next"); g_clock+=4000; Step("paged title third");
+    SKEETO_SUITE_RESET(); chapter=2; chapterTotal=5; title=L"Dead Center"; Step("after map change");
+    // Feed and announcement.
+    for (DWORD age : {0u,45u,90u,180u,740u,1080u,1200u,1249u,1250u,4800u,4999u}) { feedAge=age; Step("feed age"); }
+    feedAge=300;
+    for (int kind : {int(kKfVicHunter),int(kKfVicWitch),int(kKfVicTank)}) { feedKind=kind; Step("victim"); }
+    feedKind=kKfVicHunter; feedHeadshot=false; Step("body kill");
+    feedInfected=false; Step("friendly"); feedInfected=true;
+    feedLocal=false; Step("remote"); feedLocal=true;
+    scriptedWeapon=TW_None; Step("no weapon icon"); scriptedWeapon=TW_M16;
+    portraitId=-1; Step("no portrait"); portraitId=97;
+    for (int n : {0,1,2}) { feedCount=n; Step("feed count"); }
+    feedCount=4;
+    // Minimap reservations.
+    const int maps[][3]={{8,10,180},{8,10,420},{-1,20,420},{-1,8,150},{width/2-90,4,180},{8,height/2,200}};
+    for (const auto& m : maps) {
+        mapX=m[0]<0 ? width-m[2]-20 : m[0]; mapY=m[1]; mapSize=m[2];
+        for (auto& s : g_teamHudSlots) s={};
+        for (int i=0;i<3;++i) Player(g_teamHudSlots[i],i+1);
+        Step("minimap small squad");
+        for (int i=0;i<8;++i) Player(g_teamHudSlots[i],i+1);
+        Step("minimap large squad");
+    }
+    mapSize=0;
+    // Death camera, idle and gates.
+    g_dbgLifeState=2; observer=true; me.present=me.nadeValid=false; me.sampledPawn=nullptr; Step("death camera");
+    g_dbgLifeState=0; observer=false; Player(me,0);
+    me.dead=true; Step("dead local slot"); me.dead=false;
+    g_dbgLocalTeam=1; Step("idle without bot");
+    g_teamHudSlots[1].idleOwnerUid=g_localUserId; Step("idle bot");
+    HudSuiteMask(suite)=all; Step("idle self only"); Defaults(suite);
+    g_dbgLocalTeam=3; Step("infected team"); g_dbgLocalTeam=2;
+    g_optHideAllCustomHud=true; Step("hidden"); g_optHideAllCustomHud=false;
+    preview=true; Step("layout preview"); preview=false;
+    quiet=true; Step("idle swap quiet"); quiet=false;
+    g_hudPostMissionQuiet=true; Step("post mission"); g_hudPostMissionQuiet=false;
+    me.sampledPawn=nullptr; Step("stale pawn"); me.sampledPawn=EntGet(1);
+    g_offActiveWeapon=-1; Step("no offset"); g_offActiveWeapon=8;
+    Step("recovered");
+    SKEETO_SUITE_RESET(); Rec("after reset %d %d",int(SKEETO_SUITE_STOCK()),int(SKEETO_SUITE_WEAPON()));
+    // Crosshair ownership and texture reuse.
+    sight=false; Step("no suite sight"); sight=true;
+    HudSuiteMask(suite)=SKEETO_PARTS_DEFAULT & ~(1<<SKEETO_PART_RETICLE); Step("reticle off");
+    Defaults(suite); Step("reticle on");
+    // Upload failure holds off until the font epoch changes; surface changes rebuild ids.
+    fail=true; Step("blit fails"); Step("held"); fail=false; Step("still held");
+    ++epoch; Step("new epoch");
+    g_surf=&epoch; Step("new surface"); g_surf=&surfaceTag; Step("old surface");
+}
+
+static const HudSuite kSuites[]={HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi};
+static const char* kNames[]={"signal","dead_print","orbit","koi"};
+
+int main(int argc,char** argv) {
+    const std::string capture=argc>2 ? argv[2] : "";
+    Gdiplus::GdiplusStartupInput startup;
+    ULONG_PTR token;
+    if (Gdiplus::GdiplusStartup(&token,&startup,nullptr)!=Gdiplus::Ok) return 2;
+    const int sizes[][2]={{640,480},{800,600},{1024,768},{1280,720},{1366,768},{1600,900},
+        {1920,1080},{1920,1200},{2560,1080},{2560,1440},{3440,1440},{3840,2160}};
+    auto cell=[&](const std::string& name,auto&& run) {
+        g_hash=1469598103934665603ull;
+        if (!capture.empty()) fopen_s(&g_full,(capture+"/"+name+".log").c_str(),"wb");
+        run();
+        if (g_full) { fclose(g_full); g_full=nullptr; }
+        printf("%s %016llx\n",name.c_str(),g_hash);
+    };
+    for (int i=0;i<4;++i) for (const auto& size : sizes) {
+        width=size[0]; height=size[1];
+        cell(std::string(kNames[i])+"_"+std::to_string(width)+"x"+std::to_string(height),[&]{ States(kSuites[i]); });
+    }
+    // Every baked size the clamp allows, including both texture widths.
+    for (int i=0;i<4;++i) cell(std::string(kNames[i])+"_scales",[&]{
+        for (int step=14;step<=92;++step) {
+            const float scale=step*.025f;
+            width=int(1500*scale+.5f); height=int(1024*scale+.5f);
+            Reset(); Defaults(kSuites[i]); g_hudSuite=kSuites[i];
+            ++epoch; Step("scale");
+        }
+    });
+    // Live switching between suites without a map change.
+    cell("switching",[&]{
+        width=1920; height=1080;
+        Reset();
+        for (int round=0;round<3;++round) for (auto suite : kSuites) {
+            Defaults(suite); g_hudSuite=suite;
+            Rec("before begin %d %d",int(SKEETO_SUITE_STOCK()),int(SKEETO_SUITE_WEAPON()));
+            Step("switch");
+            feedAge+=70; Step("switch again");
+        }
+        g_hudSuite=HudSuite::Off; Step("off");
+    });
+    Gdiplus::GdiplusShutdown(token);
+    if (!capture.empty()) {
+        FILE* f=nullptr;
+        fopen_s(&f,(capture+"/atlas.txt").c_str(),"wb");
+        for (const auto& line : g_atlasLines) fprintf(f,"%s\n",line.c_str());
+        fclose(f);
+    }
+    fprintf(stderr,"atlas uploads %zu\n",g_atlasLines.size());
+    return 0;
+}
+"""
+
+# Names of the suite API under test.
+API = {
+    "SKEETO_SUITE_BEGIN": "HudSuitesBegin",
+    "SKEETO_SUITE_PAINT": "HudSuitesPaint",
+    "SKEETO_SUITE_RESET": "HudSuitesReset",
+    "SKEETO_SUITE_STOCK": "HudSuitesReplacingStock",
+    "SKEETO_SUITE_WEAPON": "HudSuitesReplacingWeapon",
+    "SKEETO_SUITE_FEED": "HudSuitesNeedKillFeed",
+    "SKEETO_SUITE_WANTED": "HudSuitesWanted",
+    "SKEETO_PARTS_DEFAULT": "kHudSuitePartsDefault",
+    "SKEETO_PART_SELF_ONLY": "HudPartSelfOnly",
+    "SKEETO_PART_RETICLE": "HudPartReticle",
+}
+
+
+def build_and_run(folder, sources, api, capture=None):
+    defines = "".join(f"#define {name} {value}\n" for name, value in api.items())
+    includes = "".join(f'#include "{source}"\n' for source in sources)
+    cpp = write_cpp(folder / "fixture.cpp", PRELUDE + includes + defines + FIXTURE)
+    exe = folder / "fixture.exe"
+    # Optimized like the release build, so float rounding matches the shipped DLL.
+    compile_cpp([cpp], exe, flags=(*CPP17, "/O2", "/MT", "/D_CRT_SECURE_NO_WARNINGS"),
+                includes=[CORE], libs=["gdiplus.lib"], timeout=180)
+    args = [folder]
+    if capture:
+        capture.mkdir(parents=True, exist_ok=True)
+        args.append(capture.resolve())
+    result = run_fixture(exe, *args, timeout=600)
+    if result.returncode:
+        raise RuntimeError(f"fixture failed ({result.returncode}):\n{result.stdout}{result.stderr}")
+    print(result.stderr.strip())
+    return result.stdout
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--update", action="store_true")
+    parser.add_argument("--capture", type=Path)
+    args = parser.parse_args()
+    with TemporaryDirectory(prefix="skeeto-suites-") as folder:
+        output = build_and_run(Path(folder), [*suite_sources(), SETTINGS], API, args.capture)
+    if args.update:
+        GOLDEN.parent.mkdir(exist_ok=True)
+        GOLDEN.write_text(output, encoding="utf-8", newline="\n")
+        print(f"updated {GOLDEN}")
+        return
+    expected = dict(line.split() for line in GOLDEN.read_text(encoding="utf-8").splitlines())
+    actual = dict(line.split() for line in output.splitlines())
+    changed = sorted(name for name in expected.keys() | actual.keys() if expected.get(name) != actual.get(name))
+    if changed:
+        raise SystemExit("HUD suite draw streams changed: " + ", ".join(changed)
+                         + "\nIf the change is intended, rerun with --update.")
+    print(f"PASS HUD suite draw streams: {len(actual)} suite/resolution cells unchanged")
+
+
+if __name__ == "__main__":
+    main()

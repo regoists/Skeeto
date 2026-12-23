@@ -9,7 +9,7 @@ owner = (CORE / "hud/satellite/skeeto_adren_shove_hud.cpp").read_text(encoding="
 art = (CORE / "hud/satellite/skeeto_shove_hud_art.cpp").read_text(encoding="utf-8-sig")
 assert "shove_art::Acquire" in owner
 assert "SurfSetTextureRGBA" in art
-assert "signal_art" not in art
+assert "hud/suites/" not in art
 
 FIXTURE = r"""
 #include "hud/satellite/skeeto_shove_hud_art.cpp"

@@ -129,37 +129,37 @@ static_assert(_countof(kHudSuites) <= kMenuItemsPerPage, "HUD suite list exceeds
 static constexpr HudSuiteMenuItem kOrbitMenu[] = {
 	{UiId::OrbitMaster, L"启用 ORBIT", -1, -1},
 	{UiId::OrbitParts, L"ORBIT 组件", kMenuPageOrbitParts, -1},
-	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, SigSelfOnly},
+	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, HudPartSelfOnly},
 };
 static constexpr HudSuiteMenuItem kKoiMenu[] = {
 	{UiId::KoiMaster, L"启用 KOI", -1, -1},
 	{UiId::KoiParts, L"KOI 组件", kMenuPageKoiParts, -1},
-	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, SigSelfOnly},
+	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, HudPartSelfOnly},
 };
 static constexpr HudSuiteMenuItem kDeadPrintMenu[] = {
 	{UiId::DeadPrintMaster, L"启用 DEAD PRINT", -1, -1},
 	{UiId::DeadPrintParts, L"DEAD PRINT 组件", kMenuPageDeadPrintParts, -1},
-	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, SigSelfOnly},
+	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, HudPartSelfOnly},
 };
 static constexpr HudSuiteMenuItem kSignalMenu[] = {
 	{UiId::SignalMaster, L"启用 SIGNAL", -1, -1},
 	{UiId::SignalParts, L"SIGNAL 组件", kMenuPageSignalParts, -1},
-	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, SigSelfOnly},
+	{UiId::HudSuiteSelfOnly, L"仅显示自己（隐藏队友栏）", -1, HudPartSelfOnly},
 };
-static constexpr HudSuiteMenuItem kSignalParts[] = {
-	{UiId::SignalPart1, L"击杀统计 · 前五类", -1, SigKills},
-	{UiId::SignalPart2, L"导演强度与阶段", -1, SigDirector},
-	{UiId::SignalPart3, L"内存 · 简洁", -1, SigMemory},
-	{UiId::SignalPart4, L"网络参数 · 简洁", -1, SigNetwork},
-	{UiId::SignalPart5, L"世界时间", -1, SigTime},
-	{UiId::SignalPart6, L"击杀列表", -1, SigFeed},
-	{UiId::SignalPart7, L"弹药弧", -1, SigAmmo},
-	{UiId::SignalPart8, L"击杀广播", -1, SigAnnouncement},
-	{UiId::SignalPart9, L"套件准星", -1, SigReticle},
+static constexpr HudSuiteMenuItem kHudSuiteParts[] = {
+	{UiId::HudSuitePart1, L"击杀统计 · 前五类", -1, HudPartKills},
+	{UiId::HudSuitePart2, L"导演强度与阶段", -1, HudPartDirector},
+	{UiId::HudSuitePart3, L"内存 · 简洁", -1, HudPartMemory},
+	{UiId::HudSuitePart4, L"网络参数 · 简洁", -1, HudPartNetwork},
+	{UiId::HudSuitePart5, L"世界时间", -1, HudPartTime},
+	{UiId::HudSuitePart6, L"击杀列表", -1, HudPartFeed},
+	{UiId::HudSuitePart7, L"弹药弧", -1, HudPartAmmo},
+	{UiId::HudSuitePart8, L"击杀广播", -1, HudPartAnnouncement},
+	{UiId::HudSuitePart9, L"套件准星", -1, HudPartReticle},
 	{UiId::HudSuiteSiCount, L"在场特感数量", -1, kHudSuiteSiCount},
 	{UiId::HudSuiteMission, L"地图和计时器", -1, kHudSuiteMission},
 };
-static_assert(_countof(kSignalParts) == SigSelfOnly + 2);
+static_assert(_countof(kHudSuiteParts) == HudPartSelfOnly + 2);
 struct HudSuitePage {
 	const HudSuiteMenuItem* items;
 	int count, parent;
@@ -169,13 +169,13 @@ inline HudSuitePage HudSuiteLookup(int page) {
 	switch (page) {
 	case kMenuPageHudSuites: return {kHudSuites,_countof(kHudSuites),kMenuPageRoot};
 	case kMenuPageOrbit: return {kOrbitMenu,_countof(kOrbitMenu),kMenuPageHudSuites,HudSuite::Orbit};
-	case kMenuPageOrbitParts: return {kSignalParts,_countof(kSignalParts),kMenuPageOrbit,HudSuite::Orbit};
+	case kMenuPageOrbitParts: return {kHudSuiteParts,_countof(kHudSuiteParts),kMenuPageOrbit,HudSuite::Orbit};
 	case kMenuPageKoi: return {kKoiMenu,_countof(kKoiMenu),kMenuPageHudSuites,HudSuite::Koi};
-	case kMenuPageKoiParts: return {kSignalParts,_countof(kSignalParts),kMenuPageKoi,HudSuite::Koi};
+	case kMenuPageKoiParts: return {kHudSuiteParts,_countof(kHudSuiteParts),kMenuPageKoi,HudSuite::Koi};
 	case kMenuPageDeadPrint: return {kDeadPrintMenu,_countof(kDeadPrintMenu),kMenuPageHudSuites,HudSuite::DeadPrint};
-	case kMenuPageDeadPrintParts: return {kSignalParts,_countof(kSignalParts),kMenuPageDeadPrint,HudSuite::DeadPrint};
+	case kMenuPageDeadPrintParts: return {kHudSuiteParts,_countof(kHudSuiteParts),kMenuPageDeadPrint,HudSuite::DeadPrint};
 	case kMenuPageSignal: return {kSignalMenu,_countof(kSignalMenu),kMenuPageHudSuites,HudSuite::Signal};
-	case kMenuPageSignalParts: return {kSignalParts,_countof(kSignalParts),kMenuPageSignal,HudSuite::Signal};
+	case kMenuPageSignalParts: return {kHudSuiteParts,_countof(kHudSuiteParts),kMenuPageSignal,HudSuite::Signal};
 	default: return {};
 	}
 }
@@ -230,8 +230,8 @@ void HudSuiteMenuPaint(Line line, Rule rule, Footer footerNav, COLORREF title, C
 		SurfWrapDesign(y,muted,UiText(UiId::KoiDesc,L"    锦鲤：左上水纹显示血量，右侧朱红签标记装备，队友在底部横排。套件互斥，分别保存组件设置。"),MenuHintGap());
 	if (g_menuPage == kMenuPageDeadPrint)
 		SurfWrapDesign(y,muted,UiText(UiId::DeadPrintDesc,L"    末日铅印：上方横排队友，下方蛾纹两侧显示血量与弹药，右下角为装备手牌。套件互斥，分别保存组件设置。"),MenuHintGap());
-	if (page.items == kSignalParts && g_menuSub == 0)
-		SurfWrapDesign(y,muted,UiText(UiId::SignalPartsHint,L"    右上角击杀列表和底部个人击杀广播可分别开关。"),MenuHintGap());
+	if (page.items == kHudSuiteParts && g_menuSub == 0)
+		SurfWrapDesign(y,muted,UiText(UiId::HudSuitePartsHint,L"    右上角击杀列表和底部个人击杀广播可分别开关。"),MenuHintGap());
 	if (g_menuPage == kMenuPageSignal)
 		SurfWrapDesign(y,muted,UiText(UiId::SignalDesc,L"    生还者视角下接管血条、武器栏、关卡、计时、速度、特感计数和击杀广播。关闭后恢复原设置。"),MenuHintGap());
 	if (pages > 1) {

@@ -1,7 +1,7 @@
 #include "hud/ammo/skeeto_weapon_capacity.h"
 #include "shared/skeeto_animation_clock.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
-#include "hud/signal/skeeto_signal_hud.h"
+#include "hud/suites/skeeto_hud_suites.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "view/skeeto_xhair_palette.h"
 #include "shared/skeeto_ui_text.h"
@@ -101,7 +101,7 @@ const wchar_t* TeamHudCapVerb(int cap, bool hanging);
 
 bool TeamHudEntityPaintWanted() {
 	if (IdleSwapHudQuietActive()) return false;
-	return NativeWorldNamesWanted() || TeamWorldNamesWanted() || SignalHudWanted() || HudWantsDraw(g_optTeamHud, 15)
+	return NativeWorldNamesWanted() || TeamWorldNamesWanted() || HudSuitesWanted() || HudWantsDraw(g_optTeamHud, 15)
 		|| (!g_worldHudRealism && HudWantsDraw(g_optTeamWorldHud, kMenuPageWorldHud))
 		|| (!g_worldHudRealism && HudWantsDraw(g_optWorldBlackWhite, kMenuPageWorldHud))
 		|| (!g_worldHudRealism && SurvivorGlowWanted())
@@ -1496,13 +1496,13 @@ void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLoc
 	// Both full squad displays use the same inventory cache.
 	// Captured/revive/world HUDs share survivor snapshots but never display gear.
 	if (!s.dead && !TeamHudLocalIsSpectating()
-		&& (HudWantsDraw(g_optTeamHud, 15) || SignalHudWanted())
+		&& (HudWantsDraw(g_optTeamHud, 15) || HudSuitesWanted())
 		&& TeamHudFullReady(HudMenuPage(15)))
-		TeamHudReadWepsCached(e, entIdx, &s, isLocal && SignalHudWanted() ? 100u : 250u);
+		TeamHudReadWepsCached(e, entIdx, &s, isLocal && HudSuitesWanted() ? 100u : 250u);
 	const PlayerInfo* cachedPi = TeamHudPlayerInfoCached(entIdx);
 	TeamHudApplyName(s, entIdx, showIdleOwner);
 	if (!s.dead && s.idleOwnerUid > 0 && s.idleOwnerUid == g_localUserId
-		&& g_dbgLocalTeam.load(std::memory_order_relaxed) == 1 && SignalHudWanted())
+		&& g_dbgLocalTeam.load(std::memory_order_relaxed) == 1 && HudSuitesWanted())
 		TeamHudReadWepsCached(e, entIdx, &s, 200u);
 	if (g_optHudSteamAvatars && cachedPi)
 		s.steamAccount = TabAvatarPlayerAccount(*cachedPi);
@@ -1519,7 +1519,7 @@ void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLoc
 
 bool TeamHudSteamAvatarsWanted() {
 	return g_optHudSteamAvatars && !HudCustomHidden() && !IdleSwapHudQuietActive()
-		&& (SignalHudWanted() || HudWantsDraw(g_optTeamHud, 15) || HudWantsDraw(g_optCustomDirectorHud, 17)
+		&& (HudSuitesWanted() || HudWantsDraw(g_optTeamHud, 15) || HudWantsDraw(g_optCustomDirectorHud, 17)
 			|| HudWantsDraw(g_capHudSettings.enabled, 23));
 }
 
@@ -1542,7 +1542,7 @@ void TeamHudGather() {
 	if (!g_engine || !EngInGame() || EngDrawingLoading())
 		return;
 	const DWORD nowTick = GetTickCount();
-	const bool entityHud = NativeWorldNamesWanted() || TeamWorldNamesWanted() || SignalHudWanted() || HudWantsDraw(g_optTeamHud, 15)
+	const bool entityHud = NativeWorldNamesWanted() || TeamWorldNamesWanted() || HudSuitesWanted() || HudWantsDraw(g_optTeamHud, 15)
 		|| (!g_worldHudRealism && HudWantsDraw(g_optTeamWorldHud, kMenuPageWorldHud))
 		|| (!g_worldHudRealism && HudWantsDraw(g_optWorldBlackWhite, kMenuPageWorldHud))
 		|| g_optMateLastLife || g_optMateLowHp

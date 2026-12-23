@@ -283,7 +283,7 @@ void MemoryHudCompact(wchar_t (&out)[96]) {
 }
 
 void MemoryHudTick() {
-	if (!g_optMemoryHud && !SignalEnabled(SigMemory) && !g_optClientAutoClearDatacache
+	if (!g_optMemoryHud && !HudSuitePartEnabled(HudPartMemory) && !g_optClientAutoClearDatacache
 		&& !g_memoryClearDcManual.load(std::memory_order_acquire)
 		&& !g_memoryHudHaveSample && !g_memoryHudSampleAt) {
 		MemoryHudSetScanWanted(false);
@@ -292,7 +292,7 @@ void MemoryHudTick() {
 	const bool valid = SkeetoFeaturesOn() && g_engine && EngInGame() && !EngDrawingLoading();
 	const bool detailed = valid && g_optMemoryHud && g_memoryHudInfo;
 	MemoryHudSetScanWanted(detailed);
-	if (!valid || (!g_optMemoryHud && !SignalEnabled(SigMemory) && !g_optClientAutoClearDatacache)) {
+	if (!valid || (!g_optMemoryHud && !HudSuitePartEnabled(HudPartMemory) && !g_optClientAutoClearDatacache)) {
 		g_memoryClearDcPending.store(false, std::memory_order_release);
 		if (!valid && g_memoryClearDcManual.exchange(false, std::memory_order_acq_rel))
 			ConEcho("datacache: unavailable while disconnected, loading or Skeeto is disabled");
@@ -671,7 +671,7 @@ bool MemoryHudMenuKey(int digit) {
 	case MemoryHudMenuAction::Toggle:
 		g_optMemoryHud = !g_optMemoryHud;
 		MemoryHudBumpSample();
-		if (!g_optMemoryHud && !SignalEnabled(SigMemory) && !g_optClientAutoClearDatacache) MemoryHudClearSample();
+		if (!g_optMemoryHud && !HudSuitePartEnabled(HudPartMemory) && !g_optClientAutoClearDatacache) MemoryHudClearSample();
 		break;
 	case MemoryHudMenuAction::AdjustScale:
 		g_memoryHudScale = MenuHudScaleCycle(g_memoryHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);

@@ -89,7 +89,7 @@ static void SurfLine(int,int,int,int) { ++centerLines; }
 static std::atomic<bool> g_tpsAimCenterVisible{false};
 static bool suiteActive=false;
 static bool XhairSuiteActive() { return suiteActive; }
-static bool SignalHudReplacingWeapon() { return true; }
+static bool HudSuitesReplacingWeapon() { return true; }
 static void SurfDrawTexturedUv(int,int,int,int,int,float,float,float,float) { ++textures; }
 static void XhairDrawHudFallback(int,int) { ++fallbacks; }
 static int g_hudXhairIds[5]={-1,-1,-1,-1,-1},allocatedIds=0;
@@ -342,7 +342,7 @@ def run():
     source += "static bool SelectHudTexture(int pot) { int textureSlot = 0;" + texture_selection + "return true; }\n"
     styles = xhair_tick[xhair_tick.index("const bool explicitStyle"):xhair_tick.index("static bool s_allOffPosted")]
     source += "static bool CrosshairAllOff(bool enabled=false) { "
-    source += styles.replace("SignalEnabled(SigReticle)", "enabled")
+    source += styles.replace("HudSuitePartEnabled(HudPartReticle)", "enabled")
     source += "return " + all_off + "; }\n"
     source += proxy[proxy.index("void SurfDrawTpsAimCenter() {"):proxy.index("bool XhairThirdPersonActive() {")]
     source += """static void SyncCenter(bool suite, bool tpsCenter) {

@@ -21,8 +21,8 @@ static void CfXhairBoundaryReset(){++crosshairClears;}
 static void HitFeedbackClearOnMapBoundary(){++feedbackClears;}
 static void DamageKillHudOnDisconnect(){++disconnects;}
 static void TeamHudResetSurvivorSetCache(){++survivorClears;}
-static unsigned signalClears=0;
-static void SignalHudReset(){++signalClears;}
+static unsigned suiteClears=0;
+static void HudSuitesReset(){++suiteClears;}
 static void TeamHudResetRuntimeState(){++teamClears;}
 static void SiHealthResetCombatCache(){++healthClears;}
 static void GameEventsEnsureListeners(){++bindingRepairs;}
@@ -37,7 +37,7 @@ static void Frame(bool connected,bool playable,bool loading) {
     g_paintLoading=loading;
     PumpClientWorldExit(connected,playable,loading);
     PumpGameThreadMapEnterReset();
-    assert(signalClears==teamClears);
+    assert(suiteClears==teamClears);
 }
 static void Arm(){
     g_mapEnterGameThreadResetPending=true;

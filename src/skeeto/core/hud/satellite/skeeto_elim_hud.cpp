@@ -38,7 +38,7 @@ void ElimCkptResetSample() {
 
 // Paint: local m_checkpointZombieKills deltas drive elim CI/SI/Witch/Tank counts.
 void ElimCkptPaintPump() {
-	if ((!g_optElim && !SignalEnabled(SigKills)) || !CkptZombieKillsReady()) {
+	if ((!g_optElim && !HudSuitePartEnabled(HudPartKills)) || !CkptZombieKillsReady()) {
 		g_elimCkptHaveSample = false;
 		return;
 	}

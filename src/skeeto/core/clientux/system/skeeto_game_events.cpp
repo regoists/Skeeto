@@ -103,7 +103,7 @@ static bool IsLocalWitchKiller(void* ev) {
 }
 
 static void ElimCreditWitch(void* ev, bool localKill) {
-	if (!(g_optElim || SignalEnabled(SigKills)) || !ev || !localKill) return;
+	if (!(g_optElim || HudSuitePartEnabled(HudPartKills)) || !ev || !localKill) return;
 	const bool ckptElim = CkptZombieKillsReady();
 	if (!ckptElim) {
 		g_elimWitch.fetch_add(1, std::memory_order_relaxed);
@@ -228,7 +228,7 @@ static void OnDeath(void* ev) {
 	// all-deaths mode. Both event paths share the same userid/time de-dup state.
 	// Checkpoint ledger owns Tank kills when ready (local path); all-deaths mode
 	// still needs the event for non-local Tank credits.
-	if ((g_optElim || SignalEnabled(SigKills)) && !strcmp(vn, "Tank") && (g_elimTankMode == 1 || localKill)
+	if ((g_optElim || HudSuitePartEnabled(HudPartKills)) && !strcmp(vn, "Tank") && (g_elimTankMode == 1 || localKill)
 		&& !ElimTankEventIsDup(EvInt(ev, "userid"), 0)) {
 		if (!(CkptZombieKillsReady() && localKill)) {
 			g_elimTank.fetch_add(1, std::memory_order_relaxed);
@@ -248,7 +248,7 @@ static void OnDeath(void* ev) {
     if (g_optClientDmgNum && (!strcmp(vn, "Hunter") || !strcmp(vn, "Jockey")
         || !strcmp(vn, "Smoker") || !strcmp(vn, "Boomer") || !strcmp(vn, "Spitter")
         || !strcmp(vn, "Charger") || !strcmp(vn, "Tank"))) EnqueueDamageEvent(ev, true);
-	const bool elimWanted = (g_optElim || SignalEnabled(SigKills));
+	const bool elimWanted = (g_optElim || HudSuitePartEnabled(HudPartKills));
 	const bool ckptElim = CkptZombieKillsReady();
 	if (elimWanted && !ckptElim)
 		g_elimSi.fetch_add(1, std::memory_order_relaxed);
@@ -363,7 +363,7 @@ static void OnInfectedDeath(void* ev) {
 	// Witch also arrives as infected_death; CI elim prefers checkpoint ledger when ready.
 	g_ciKillUndo = {};
 	const bool ckptElim = CkptZombieKillsReady();
-	if ((g_optElim || SignalEnabled(SigKills)) && IsLocalAttacker(ev)) {
+	if ((g_optElim || HudSuitePartEnabled(HudPartKills)) && IsLocalAttacker(ev)) {
 		g_ciKillUndo.uid = EvInt(ev, "attacker", 0);
 		g_ciKillUndo.valid = true;
 		if (!ckptElim) {
@@ -789,7 +789,7 @@ void GameEventsHandle(void* ev) {
 		BossDmgBoardOnTankKilled(EvInt(ev, "userid", 0));
 		// AI Tank often fires both player_death(Tank) and tank_killed. Credit once
 		// per userid in a 3s window; do not wait 1s in Paint.
-		if ((g_optElim || SignalEnabled(SigKills)) && (g_elimTankMode == 1 || IsLocalAttacker(ev))
+		if ((g_optElim || HudSuitePartEnabled(HudPartKills)) && (g_elimTankMode == 1 || IsLocalAttacker(ev))
 			&& !ElimTankEventIsDup(EvInt(ev, "userid"), 1)) {
 			const bool localKill = IsLocalAttacker(ev);
 			if (!(CkptZombieKillsReady() && localKill)) {
