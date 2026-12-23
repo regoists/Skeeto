@@ -331,6 +331,10 @@ static void Scenario(const char* name, int page, int sub, int digit) {
 		Record(name, sub, "bare+", 0, VK_OEM_PLUS);
 		Fresh(page, sub);
 		Record(name, sub, "bare-", 0, VK_OEM_MINUS);
+		Fresh(page, sub);
+		Record(name, sub, "left", 0, VK_LEFT);
+		Fresh(page, sub);
+		Record(name, sub, "right", 0, VK_RIGHT);
 		return;
 	}
 	if (g_numpad) {

@@ -34,8 +34,8 @@ class MenuApp:
     def records(self, *args) -> list[dict]:
         return [json.loads(line) for line in self.call(*args).splitlines() if line.startswith("{")]
 
-    def pages(self) -> list[dict]:
-        return self.records("list")
+    def pages(self, state: str = "-") -> list[dict]:
+        return self.records("list", state)
 
     def scenarios(self, mode: str, state: str, pages: list[dict]) -> list[dict]:
         jobs = [(page["page"], sub, digit) for page in pages

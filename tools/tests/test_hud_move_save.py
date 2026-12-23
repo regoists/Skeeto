@@ -36,10 +36,11 @@ static bool g_ammoSegAbs=true;
 static int overlayX=10, overlayY=10;
 static const int kOverlayHudOffsetLimit = 400;
 static int held = 0;
-static SHORT TestKey(int vk) { return (held && vk == VK_RIGHT) ? (SHORT)0x8000 : 0; }
+static bool shift = false;
+static SHORT TestKey(int vk) { return (held && vk == VK_RIGHT) || (shift && vk == VK_SHIFT) ? (SHORT)0x8000 : 0; }
 #define GetAsyncKeyState TestKey
 
-static int HudPositionStep(bool) { return 1; }
+static int HudPositionStep(bool fast) { return fast ? 32 : 1; }
 using MenuMoveOp = void (*)(int, int, bool);
 static int ClampAdd(int v, int d, int lo, int hi) { v += d; if (v < lo) v = lo; if (v > hi) v = hi; return v; }
 static void HudNudgeAbs(bool* abs, int* ox, int* oy, int, int dx, int dy) {
@@ -171,6 +172,46 @@ int main() {
     held = 1; MenuTickHudMove(); held = 0; MenuTickHudMove();
     now = 0xFFFFFFF0u + 400u; Pump();
     assert(saves == 1 && g_siWarnOffX == 11);
+
+    // Shift applies the large step exactly once, on press and on repeat.
+    shift = true;
+    Show(kMenuPageSpeed); overlayX = 10; now = 1000; saves = 0;
+    held = 1; MenuTickHudMove(); held = 0; MenuTickHudMove();
+    Settle();
+    assert(saves == 1 && overlayX == 42);
+    Show(kMenuPageSiWarningHud); g_siWarnOffX = 10; now = 1000; saves = 0;
+    Hold(kMenuPageSiWarningHud, 261);
+    Settle();
+    assert(saves == 1 && g_siWarnOffX == 10 + 3 * 32);
+    shift = false;
+
+    // Clamp: moving past the limit stops there and still settles into one save.
+    overlayX = kOverlayHudOffsetLimit - 1; shift = true;
+    Show(kMenuPageOverlayAmmo); now = 1000; saves = 0;
+    Hold(kMenuPageOverlayAmmo, 600);
+    Settle();
+    assert(saves == 1 && overlayX == kOverlayHudOffsetLimit);
+    shift = false;
+
+    // Re-entry: leaving and returning needs a fresh press and keeps the delay.
+    Show(kMenuPageSiWarningHud); g_siWarnOffX = 10; now = 1000; saves = 0;
+    held = 1; MenuTickHudMove(); held = 0; MenuTickHudMove();
+    Show(kMenuPageSpeed); Show(kMenuPageSiWarningHud);
+    held = 1; MenuTickHudMove(); held = 0; MenuTickHudMove();
+    Settle();
+    assert(saves == 1 && g_siWarnOffX == 12);
+
+    // Frames that only draw and pump neither move nor save again.
+    saves = 0;
+    for (int i = 0; i < 1000; ++i) { Pump(); ++now; }
+    assert(saves == 0 && g_siWarnOffX == 12);
+
+    // A hold that crosses the tick rollover keeps its cadence and saves once.
+    g_siWarnOffX = 10; now = 0xFFFFFF00u; saves = 0;
+    Show(kMenuPageSiWarningHud); now = 0xFFFFFF00u;
+    Hold(kMenuPageSiWarningHud, 1000);
+    Settle();
+    assert(saves == 1 && g_siWarnOffX == 31);
 }
 '''
 

@@ -111,6 +111,24 @@ def layout_violations(run: Run) -> list[str]:
     return bad
 
 
+def arrow_violations(run: Run) -> list[str]:
+    """Left/Right page a multi-page menu and never edit a setting; movement belongs to the tick."""
+    bad = []
+    for r in run.actions:
+        if r["op"] not in ("left", "right"):
+            continue
+        at, here = where(r), [run.ids[r["page"]], r["sub"]]
+        if r["changed"] or persisted(r):
+            bad.append(f"arrow edited or persisted {at}")
+        if r["page"] == "kMenuPageFeedbackPicker":  # its arrows move inside the picker
+            continue
+        count = run.subs[r["page"]]
+        turned = [here[0], (r["sub"] + (1 if r["op"] == "right" else -1)) % count]
+        if r["dest"] != turned:
+            bad.append(f"arrow paging {at} {r['dest']} expected {turned}")
+    return bad
+
+
 def catalog_entries(root: Path) -> list[tuple[str, int, int, int]]:
     entries = []
     for line in (root / CATALOG).read_text(encoding="utf-8-sig").splitlines():
@@ -184,8 +202,10 @@ class Tree:
         self.pages = self.app.pages()
 
     def run(self, mode: str = "clean", state: str = "-", only: set[str] | None = None) -> Run:
-        pages = [p for p in self.pages if only is None or p["page"] in only]
-        return Run(self.app.scenarios(mode, state, pages), self.pages)
+        # A loaded state can change a dynamic page count; only reachable subpages exist.
+        listed = self.pages if state == "-" else self.app.pages(state)
+        pages = [p for p in listed if only is None or p["page"] in only]
+        return Run(self.app.scenarios(mode, state, pages), listed)
 
 
 def mirrored(work: Path, name: str, edits: list[tuple[str, str, str]]) -> Path:
@@ -354,7 +374,7 @@ def main() -> None:
         work = Path(temp)
         app = Tree(work, "app")
         default = app.run()
-        require(save_violations(default) + layout_violations(default), "default settings")
+        require(save_violations(default) + layout_violations(default) + arrow_violations(default), "default settings")
         bad, searched = search_violations(default, ROOT)
         require(bad, "search rows")
 
@@ -369,7 +389,7 @@ def main() -> None:
         state = work / "walk.ini"
         state.write_text(app.app.call("walk"), encoding="utf-8")
         walked = app.run(state=str(state))
-        require(save_violations(walked) + layout_violations(walked), "walked settings")
+        require(save_violations(walked) + layout_violations(walked) + arrow_violations(walked), "walked settings")
 
         pending = app.run("outstanding")
         require(save_violations(pending, outstanding=True), "immediate save with a delayed edit pending")
