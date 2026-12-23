@@ -1,20 +1,8 @@
 #pragma once
 // Tongue-cut options / offsets owned by client_runtime.
 #include <Windows.h>
+#include "clientux/system/skeeto_tongue_cut.h"
 
-extern bool g_optClientTongueCutHud;
-extern int g_tongueCutStyle;
-extern bool g_tongueCutAbs;
-extern int g_tongueCutAlign;
-extern int g_tongueCutOffX;
-extern int g_tongueCutOffY;
-extern int g_tongueCutScale;
-extern bool g_tongueCutReady;
-extern bool g_tongueCutResult;
-extern bool g_tongueCutNetComp;
-extern int g_tongueCutOffsetMs;
-extern int g_tongueCutFlashMs;
-extern int g_tongueCutAdjSel;
 
 extern int g_offTonguePotentialTarget;
 extern int g_offTongueStateNv;

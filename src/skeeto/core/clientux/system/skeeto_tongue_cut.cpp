@@ -15,6 +15,20 @@
 #include <cstring>
 #include <cstdint>
 
+bool g_optClientTongueCutHud = false;
+int g_tongueCutStyle = 0; // 0 文字 1 透明图标（同特感预警）
+bool g_tongueCutAbs = false;
+int g_tongueCutAlign = 4;
+int g_tongueCutOffX = 0;
+int g_tongueCutOffY = 300;
+int g_tongueCutScale = 100;
+bool g_tongueCutReady = true;
+bool g_tongueCutResult = true;
+bool g_tongueCutNetComp = true;
+int g_tongueCutOffsetMs = 0;  // 正数 = 提前
+int g_tongueCutFlashMs = 250;
+int g_tongueCutAdjSel = 2;    // 菜单 -/+ 目标：0 偏移 1 时长 2 大小（不存 ini）
+
 static SurfOwnedHudFont tcFontLabelSmSlot;
 static SurfOwnedHudFont tcFontLabelSlot;
 static SurfOwnedHudFont tcFontCueBigSlot;
