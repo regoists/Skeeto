@@ -14,6 +14,8 @@
 #include "menu/shell/skeeto_menu_pages.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "menu/shell/skeeto_menu_route_dispatch.h"
+bool HudLayoutSubPage();
+bool HudMenuPage(int page);
 #include "menu/shell/skeeto_menu_paint_engine.h"
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "menu/shell/skeeto_menu_return.h"
@@ -461,6 +463,22 @@ int main(int argc, char** argv) {
 		for (const auto& p : kPages) {
 			Fresh(p.page, 0);
 			printf("{\"page\":\"%s\",\"op\":\"page\",\"id\":%d,\"subs\":%d}\n", p.name, p.page, MenuPageSubCount(p.page));
+		}
+	} else if (mode == "preview") {
+		// Layout preview follows the open page only, and changes no setting.
+		for (const auto& p : kPages) {
+			Fresh(p.page, 0);
+			const Lines before = Snapshot();
+			const bool open = HudLayoutSubPage(), own = HudMenuPage(p.page);
+			Guard(Paint);
+			g_menuParked = true;
+			const bool parked = HudLayoutSubPage() || HudMenuPage(p.page);
+			g_menuParked = false;
+			g_menuVisible = false;
+			const bool closed = HudLayoutSubPage() || HudMenuPage(p.page);
+			printf("{\"page\":\"%s\",\"op\":\"preview\",\"open\":%d,\"own\":%d,\"parked\":%d,\"closed\":%d,\"saves\":%d,\"deferred\":%d,\"changed\":%s}\n",
+				p.name, open ? 1 : 0, own ? 1 : 0, parked ? 1 : 0, closed ? 1 : 0, s_saves,
+				DeferredSettingsSavePending() ? 1 : 0, Changed(before, Snapshot()).c_str());
 		}
 	} else if (mode == "walk") {
 		// Press every digit once, keeping the state, then print it.

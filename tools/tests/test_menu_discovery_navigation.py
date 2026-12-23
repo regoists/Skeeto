@@ -152,6 +152,10 @@ int main(){
  MenuNavigate(kMenuPageRoot,2);reopen();assert(g_menuPage==0&&g_menuSub==0);
  MenuNavigate(kMenuPageHitFeedback,1);g_menuIgnoreOpenUntil=0;MenuOpenPage(kMenuPageHitFeedback);assert(!g_menuVisible);
  g_menuIgnoreOpenUntil=0;MenuOpenPage(kMenuPageHitFeedback);assert(g_menuVisible&&g_menuPage==kMenuPageHitFeedback&&g_menuSub==0);
+ // A full return stack is dropped rather than reused: back falls to the page's own target.
+ MenuReturnReset();MenuNavigate(kMenuPageRoot);g_menuReturnDepth=kMenuReturnStackCapacity;
+ MenuProcessKey(1);assert(g_menuPage==kMenuPagePhilosophy&&g_menuReturnDepth==0);
+ MenuProcessKey(0);assert(g_menuPage==kMenuPageRoot&&g_menuReturnDepth==0);
  puts("PASS: production navigation, passive jumps, row anchors, nested history, pagination, query cancel/busy/close and Paint cache");
 }
 '''

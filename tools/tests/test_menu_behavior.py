@@ -24,7 +24,7 @@ import sys
 import tempfile
 
 from skeeto_core_paths import ROOT
-from test_support import menu_app, menu_reorder
+from test_support import menu_app, menu_reorder, menu_routes
 from test_support.menu_run import MenuApp
 
 DRIVER = ROOT / "tools/tests/menu_behavior_driver.cpp"
@@ -126,6 +126,21 @@ def arrow_violations(run: Run) -> list[str]:
         turned = [here[0], (r["sub"] + (1 if r["op"] == "right" else -1)) % count]
         if r["dest"] != turned:
             bad.append(f"arrow paging {at} {r['dest']} expected {turned}")
+    return bad
+
+
+def preview_violations(records: list[dict], pages: list[dict]) -> list[str]:
+    routes = menu_routes.load()
+    bad = [] if len(records) == len(pages) else [f"previewed {len(records)} of {len(pages)} pages"]
+    for r in records:
+        declared = routes[r["page"]].preview
+        if not r["own"] or (declared in ("true", "false") and r["open"] != (declared == "true")):
+            bad.append(f"preview differs from the route {r['page']} {r}")
+        if r["parked"] or r["closed"]:
+            bad.append(f"preview survives park or close {r['page']}")
+        if r["saves"] or r["deferred"] or r["changed"]:
+            bad.append(f"preview changed settings {r['page']} {r}")
+    assert any(r["open"] for r in records), "no page previews"
     return bad
 
 
@@ -402,6 +417,9 @@ def main() -> None:
         require(bad + save_violations(reordered) + layout_violations(reordered), "reversed row tables")
         require(search_violations(reordered, root)[0], "search rows after reorder")
         assert moved > 300, ("the fixture must really move rows", moved)
+
+        previews = app.app.records("preview")
+        require(preview_violations(previews, app.pages), "layout preview")
 
         claims = app.app.records("claims")
         require(claim_violations(claims), "settings key claimed by a second parser")

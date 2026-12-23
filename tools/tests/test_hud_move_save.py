@@ -216,6 +216,68 @@ int main() {
 '''
 
 
+EDITORS = r'''
+#include <Windows.h>
+#include <atomic>
+#include <cassert>
+#include <initializer_list>
+#include "settings/skeeto_settings_save_schedule.h"
+
+static int saves = 0, closed = 0, down = 0;
+static void SaveSettings() { ++saves; }
+void Log(const char*, ...) {}
+static SHORT TestKey(int vk) { return vk == down ? (SHORT)0x8000 : 0; }
+#define GetAsyncKeyState TestKey
+static bool g_menuVisible = false, g_optForceMenuBind = false, radar = false, map = false;
+static std::atomic_bool g_paintGameUiVisible{ false }, g_paintInGame{ true };
+static bool HudCustomHidden() { return false; }
+namespace skeeto_nav {
+    static bool RadarEditing() { return radar; }
+    static bool Editing() { return map; }
+    static void RadarEndEdit() { radar = false; ++closed; }
+    static void EndEdit() { map = false; ++closed; }
+    static void RadarEditKey(unsigned, bool) {}
+    static void EditKey(unsigned, bool) {}
+}
+KEY_EDGE
+static void Poll() {
+EDITORS
+}
+static void Frame(int vk) { down = vk; Poll(); }
+
+// Leaves the editor with one key; returns how many saves were scheduled.
+static int Leave(bool& editor, int vk) {
+    editor = true; saves = 0; closed = 0; CancelDeferredSettingsSave();
+    Frame(0); Frame(VK_UP); Frame(0);
+    assert(editor && !saves && !DeferredSettingsSavePending());
+    Frame(vk); Frame(0);
+    assert(!editor && closed == 1 && saves == 0);
+    return DeferredSettingsSavePending() ? 1 : 0;
+}
+
+#include "settings/skeeto_settings_file_save.cpp"
+
+int main() {
+    // Radar edits persist as they are made; closing the editor saves nothing more.
+    for (int vk : { VK_RETURN, VK_ESCAPE, (int)'Y', (int)'U', VK_OEM_3 }) assert(Leave(radar, vk) == 0);
+    // The route point editor schedules one deferred save on any way out.
+    for (int vk : { VK_RETURN, VK_ESCAPE, (int)'2', (int)'Y', (int)'U', VK_OEM_3 }) assert(Leave(map, vk) == 1);
+}
+'''
+
+
+def editor_exit_saves(source: str) -> None:
+    poll = block(source, r"^void MenuPollPaintKeys\(")
+    editors = poll[poll.index("static bool radarWasEditing"):poll.index("static bool pOem4")]
+    text = EDITORS.replace("KEY_EDGE", block(source, r"^static bool MenuKeyEdge\(")).replace("EDITORS", editors)
+    with tempfile.TemporaryDirectory(prefix="skeeto-editor-exit-") as temp:
+        folder = Path(temp)
+        exe = folder / "editors.exe"
+        compile_cpp([write_cpp(folder / "editors.cpp", text)], exe,
+                    flags=("/nologo", "/EHsc", "/std:c++17", "/utf-8"), includes=[CORE])
+        check_fixture(exe)
+
+
 def main():
     source = locate("skeeto_menu_input_runtime.cpp").read_text(encoding="utf-8-sig")
     dispatch = locate("skeeto_menu_route_dispatch.cpp").read_text(encoding="utf-8-sig")
@@ -244,7 +306,8 @@ def main():
         compile_cpp([write_cpp(folder / "move.cpp", text)], exe,
                     flags=("/nologo", "/EHsc", "/std:c++17", "/utf-8"), includes=[CORE])
         check_fixture(exe)
-    print("PASS HUD move saves once for tap and hold")
+    editor_exit_saves(source)
+    print("PASS HUD move saves once for tap and hold; editor exits save once or not at all")
 
 
 if __name__ == "__main__":
