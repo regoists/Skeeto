@@ -1,4 +1,5 @@
 #include "tab/skeeto_panel_draw.h"
+#include "shared/skeeto_ui_text.h"
 
 #include <cstring>
 
@@ -75,4 +76,65 @@ bool PanelStyleLoadLine(const char* line, const char* pre, PanelStyle* st) {
 	else if (sscanf(k, "border=%d", &v) == 1) st->border = PsClamp(v, 0, kPsBorderN - 1);
 	else if (sscanf(k, "zebra=%d", &v) == 1) st->zebra = v != 0;
 	return true;
+}
+
+// Panel style shared by the TAB board and the chapter stats panel: one struct, one
+// menu page body / digit handler, separate INI keys. Paint only reads the struct and
+// the constant preset tables below. Defaults reproduce the pre-style look exactly.
+// Style page [1]..[7]; custom RGB is set by console command, and [7] resets the
+// style while retaining that RGB value.
+bool PanelStyleMenuDigit(PanelStyle* st, const PanelStyle& def, int digit) {
+	switch (digit) {
+	case 1: st->bg = (PsClamp(st->bg, 0, kPsBgCustom) + 1) % kPsBgN; return true;
+	case 2: st->alpha = st->alpha >= 100 ? 60 : PsClamp((st->alpha / 10 + 1) * 10, 60, 100); return true;
+	case 3: st->accent = (PsClamp(st->accent, 0, kPsAccentN - 1) + 1) % kPsAccentN; return true;
+	case 4: st->text = (PsClamp(st->text, 0, kPsTextN - 1) + 1) % kPsTextN; return true;
+	case 5: st->border = (PsClamp(st->border, 0, kPsBorderN - 1) + 1) % kPsBorderN; return true;
+	case 6: st->zebra = !st->zebra; return true;
+	case 7: {
+		const int cr = st->cr, cg = st->cg, cb = st->cb;
+		*st = def;
+		st->cr = cr; st->cg = cg; st->cb = cb;
+		return true;
+	}
+	default: return false;
+	}
+}
+
+const wchar_t* PanelStyleBgName(int i) {
+	switch (i) {
+	case 1: return UiText(UiId::PsBgBlack, L"纯黑");
+	case 2: return UiText(UiId::PsBgBlue, L"深蓝");
+	case 3: return UiText(UiId::PsBgPurple, L"深紫");
+	case 4: return UiText(UiId::PsBgGreen, L"墨绿");
+	case kPsBgCustom: return UiText(UiId::PsBgCustom, L"自定义");
+	default: return UiText(UiId::PsBgDefault, L"深灰蓝（默认）");
+	}
+}
+
+const wchar_t* PanelStyleAccentName(int i) {
+	switch (i) {
+	case 1: return UiText(UiId::PsAccBlue, L"天蓝 + 金");
+	case 2: return UiText(UiId::PsAccViolet, L"紫罗兰 + 粉");
+	case 3: return UiText(UiId::PsAccOrange, L"橙红 + 明黄");
+	case 4: return UiText(UiId::PsAccSilver, L"银白 + 青");
+	default: return UiText(UiId::PsAccTeal, L"青绿 + 琥珀（默认）");
+	}
+}
+
+const wchar_t* PanelStyleTextName(int i) {
+	switch (i) {
+	case 1: return UiText(UiId::PsTextWhite, L"纯白");
+	case 2: return UiText(UiId::PsTextWarm, L"暖白");
+	case 3: return UiText(UiId::PsTextGray, L"浅灰");
+	default: return UiText(UiId::PsTextCool, L"冷白（默认）");
+	}
+}
+
+const wchar_t* PanelStyleBorderName(int i) {
+	switch (i) {
+	case 0: return UiText(UiId::PsBorderNone, L"无");
+	case 2: return UiText(UiId::PsBorderThick, L"粗");
+	default: return UiText(UiId::PsBorderThin, L"细（默认）");
+	}
 }

@@ -446,7 +446,7 @@ def main():
         cpp = write_cpp(work / "fixture.cpp", source)
         exe = work / "fixture.exe"
         modules = ("skeeto_settings_file_read.cpp", "skeeto_cap_hud_settings.cpp",
-                   "skeeto_chapstats_settings.cpp", "skeeto_panel_style.cpp",
+                   "skeeto_chapstats_settings.cpp", "skeeto_panel_style.cpp", "skeeto_ui_text.cpp",
                    "skeeto_memory_si_settings.cpp", "skeeto_hud_gate_settings.cpp", "skeeto_elim_hud_settings.cpp",
                    "skeeto_settings_registry.cpp", "skeeto_settings_file_save.cpp",
                    "skeeto_tank_rock_path_settings.cpp")

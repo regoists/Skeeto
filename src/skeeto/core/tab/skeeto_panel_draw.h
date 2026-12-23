@@ -28,6 +28,11 @@ void PanelStyleSave(FILE* file, const char* prefix, const PanelStyle& style);
 bool PanelStyleLoadLine(const char* line, const char* prefix, PanelStyle* style);
 void PanelStyleResolve(const PanelStyle& style, PanelStyleColors* colors);
 void PanelStyleDrawFrame(const PanelStyleColors& style, int x0, int y0, int x1, int y1, int radius, int headBottom);
+bool PanelStyleMenuDigit(PanelStyle* style, const PanelStyle& defaults, int digit);
+const wchar_t* PanelStyleBgName(int i);
+const wchar_t* PanelStyleAccentName(int i);
+const wchar_t* PanelStyleTextName(int i);
+const wchar_t* PanelStyleBorderName(int i);
 void TbFill(int x0, int y0, int x1, int y1, int r, int g, int b, int a);
 void TbFillRound(int x0, int y0, int x1, int y1, int radius, int r, int g, int b, int a,
 	bool top = true, bool bottom = true);

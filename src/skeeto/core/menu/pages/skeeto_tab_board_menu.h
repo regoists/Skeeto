@@ -11,6 +11,7 @@
 
 #include "tab/skeeto_tab_board.h"
 #include "settings/skeeto_chapstats_settings.h"
+#include "tab/skeeto_panel_draw.h"
 #include "chapstats/skeeto_chapstats_lifecycle.h"
 #include "chapstats/skeeto_chapstats_event_state.h"
 #include "menu/pages/skeeto_tab_board_menu_externs.h"

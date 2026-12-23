@@ -196,7 +196,7 @@ def main():
         work = Path(temp)
         cpp = write_cpp(work / "fixture.cpp", SOURCE)
         exe = work / "fixture.exe"
-        compile_cpp([cpp, locate("skeeto_tab_board_state.cpp"), locate("skeeto_panel_style.cpp")], exe, flags=CPP17, includes=[CORE], libs=[])
+        compile_cpp([cpp, locate("skeeto_tab_board_state.cpp"), locate("skeeto_panel_style.cpp"), locate("skeeto_ui_text.cpp")], exe, flags=CPP17, includes=[CORE], libs=[])
         check_fixture(exe, timeout=10)
 
     print("PASS TAB bindings, native scoreboard release, settings round trip and checkpoint rebase")
