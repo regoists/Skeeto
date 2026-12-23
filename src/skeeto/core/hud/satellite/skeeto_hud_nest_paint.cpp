@@ -13,6 +13,25 @@
 #include <cstring>
 #include <cstdio>
 
+bool g_optWitchStartleHud = false;     // witch_harasser_set screen banner
+bool g_witchStartleHudAbs = false;
+int g_witchStartleHudAlign = 4;
+int g_witchStartleHudOffX = 0;
+int g_witchStartleHudOffY = 90;
+int g_witchStartleHudFont = 20;
+int g_witchStartleHudScale = 100;
+unsigned long g_witchStartleFontId = 0;
+int g_witchStartleFontTall = 0;
+DWORD g_witchStartleUntil = 0;
+DWORD g_witchStartleT0 = 0;
+wchar_t g_witchStartleName[24]{};
+
+void ClampWitchStartleHud() {
+	ClampHud6(&g_witchStartleHudAlign, &g_witchStartleHudOffX, &g_witchStartleHudOffY,
+		&g_witchStartleHudFont, g_witchStartleHudAbs);
+	g_witchStartleHudScale = HudClampScale(g_witchStartleHudScale);
+}
+
 bool g_optCustomDirectorHud = false;  // our 8-player intensity bars (no vanilla cvar)
 bool g_dirHudAbs = false;
 int g_dirHudX = 0;

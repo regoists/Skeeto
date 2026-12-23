@@ -477,3 +477,6 @@ int MapHudCampaignChapters(int camp);
 void MapHudParse(const char* stem, int* camp, int* chap);
 
 void DirHudNudgeScreen(int dx, int dy);
+
+extern bool g_optWitchStartleHud; // witch_harasser_set screen banner
+void ClampWitchStartleHud();

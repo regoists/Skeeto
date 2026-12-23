@@ -132,7 +132,6 @@ bool HudOverlayGetAmmoArcConfig(int* offX, int* offY, int* scalePct, int* side, 
 bool HudOverlayGetReloadRingConfig(int* offX, int* offY, int* radius, bool* preview);
 void ClampReviveHud();
 void ClampInteractHud();
-void ClampWitchStartleHud();
 int EngPlayerForUserID(int id);
 bool EvBool(void* ev, const char* k, bool def = false);
 float EvFloat(void* ev, const char* k, float def = 0.f);
@@ -189,7 +188,6 @@ extern bool g_optAmmoHudClipOnly;
 extern bool g_optAmmoHudSecClip;
 extern bool g_optElim;
 extern bool g_optKillFx;
-extern bool g_optWitchStartleHud;
 extern bool g_optWorldBileMark;
 extern bool g_optWorldCrown;
 extern bool g_optWorldLevel;

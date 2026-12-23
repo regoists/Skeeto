@@ -939,18 +939,6 @@ int g_tbCmdDone = 0;           // menu [7]/[8]/[9] digit after a verified TAB bi
 DWORD g_tbCmdDoneUntil = 0;
 // Edit-keys list Skeeto section (菜单样式第 2 页 [3])。特例：默认开（INI 无此键即开）。
 // g_optKbListSection -> skeeto_menu_shell_settings.*
-bool g_optWitchStartleHud = false;     // witch_harasser_set screen banner
-bool g_witchStartleHudAbs = false;
-int g_witchStartleHudAlign = 4;
-int g_witchStartleHudOffX = 0;
-int g_witchStartleHudOffY = 90;
-int g_witchStartleHudFont = 20;
-int g_witchStartleHudScale = 100;
-unsigned long g_witchStartleFontId = 0;
-int g_witchStartleFontTall = 0;
-DWORD g_witchStartleUntil = 0;
-DWORD g_witchStartleT0 = 0;
-wchar_t g_witchStartleName[24]{};
 // survivor_glow_* / glow_* → skeeto_glow_settings.*
 int g_survivorGlowRenderSel = 0;       // 0=brightness, 1=blur
 bool g_optTankRockNotice = false; // ability_use ability_throw ticket rail
@@ -1262,11 +1250,6 @@ static bool MenuShiftHeld() {
 }
 static bool MenuCtrlHeld() {
 	return (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
-}
-void ClampWitchStartleHud() {
-	ClampHud6(&g_witchStartleHudAlign, &g_witchStartleHudOffX, &g_witchStartleHudOffY,
-		&g_witchStartleHudFont, g_witchStartleHudAbs);
-	g_witchStartleHudScale = HudClampScale(g_witchStartleHudScale);
 }
 // ClampDirectorPhaseHud → skeeto_director_phase_hud.cpp
 
