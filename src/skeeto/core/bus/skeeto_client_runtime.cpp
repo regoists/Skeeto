@@ -669,7 +669,6 @@ bool g_optWorkshopUpdate = true;
 // Steam published file id — only probe addons\workshop\<id>.vpk (no folder scan).
 char g_workshopId[24] = "3787239937";
 bool g_optSupplyRadar = false;
-bool g_optReviveHud = false;
 bool g_optInteractHud = false;   // screen HUD: local player's own interaction progress
 bool g_optTankTargetHud = false; // client-side Tank m_lookatPlayer target HUD
 bool g_optDamageSourceHud = false;
@@ -681,23 +680,12 @@ bool g_optBossDmgBoardHud = false; // post tank_killed / witch_killed damage ran
 bool g_optIgniteHud = false;       // zombie_ignited on Witch / Tank toast
 int g_damageSourceHudMode = 0; // 0=teammates, 1=all sources
 bool g_optWorldFriendlyFireDmgNum = false;
-int g_revHudAlign = 4;
 bool g_optInteractHudAbs = false;
 int g_optInteractHudAlign = 4;
 int g_interactHudOffX = 0;
 int g_interactHudOffY = 168;
 int g_interactHudFont = 14;
 int g_interactHudScale = 100;
-bool g_revHudAbs = false;
-int g_revHudOffX = 0;
-int g_revHudOffY = 168;
-int g_revHudFont = 20;
-int g_revHudScale = 100;
-int g_revHudLayoutFont = 20;
-unsigned long g_revHudFontId = 0;
-int g_revHudFontTall = 0;
-unsigned long g_revHudFontSmId = 0;
-int g_revHudFontSmTall = 0;
 // Adrenaline duration HUD — ampule + ECG (not glass-stripe panels).
 // Shove fatigue / cooldown HUD — punch dial (not glass / not adren ampule).
 // Reload / next-fire radial near crosshair — twin arc gate.
@@ -898,7 +886,6 @@ int g_gunFeelPreset = 0;
 int g_gunFeelGain = 55;
 // local_view_roll_* → skeeto_listen_local_settings.*
 int g_viewRollAdjSel = 0;             // setup page -/+: 0 angle, 1 threshold
-bool g_optFinaleRescueHud = false;    // finale rescue countdown HUD
 bool g_optThrowNoticeHud = false;     // actual networked projectiles; bounded recv queue
 bool g_throwNoticeHudAbs = false;
 int g_throwNoticeHudAlign = 4;
@@ -1168,7 +1155,6 @@ void ClampHud6(int* align, int* ox, int* oy, int* font, bool abs) {
 	if (*font > kElimFontMax) *font = kElimFontMax;
 }
 
-void ClampReviveHud() { ClampHud6(&g_revHudAlign, &g_revHudOffX, &g_revHudOffY, &g_revHudFont, g_revHudAbs); }
 void ClampInteractHud() {
 	ClampHud6(&g_optInteractHudAlign, &g_interactHudOffX, &g_interactHudOffY, &g_interactHudFont,
 		g_optInteractHudAbs);

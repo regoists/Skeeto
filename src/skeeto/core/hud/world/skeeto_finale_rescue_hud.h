@@ -1,6 +1,7 @@
 #pragma once
 #include <Windows.h>
 
+extern bool g_optFinaleRescueHud; // finale rescue countdown HUD
 extern int g_finaleHudAlign;
 extern bool g_finaleHudAbs;
 extern int g_finaleHudOffX;

@@ -1,7 +1,7 @@
 #pragma once
 #include <Windows.h>
 #include <atomic>
-extern bool g_optFinaleRescueHud;
+#include "hud/world/skeeto_finale_rescue_hud.h"
 extern void* g_engine;
 extern std::atomic_bool g_run;
 bool SkeetoFeaturesOn();

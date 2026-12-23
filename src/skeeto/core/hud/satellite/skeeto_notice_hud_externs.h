@@ -1,6 +1,6 @@
 #pragma once
 
-extern bool g_optFinaleRescueHud;
+#include "hud/world/skeeto_finale_rescue_hud.h"
 extern bool g_optTankRockNotice;
 extern int g_tankRockNoticeMs;
 extern bool g_tankRockNoticeHudAbs;

@@ -15,6 +15,7 @@ static DWORD g_finaleRescueT0 = 0;
 static bool g_finaleRescueVehicleReady = false;
 static DWORD g_finaleRescueVehicleAt = 0;
 static int g_finaleTankNodeCount = 0;
+bool g_optFinaleRescueHud = false;    // finale rescue countdown HUD
 int g_finaleHudAlign = 4;
 bool g_finaleHudAbs = false;
 int g_finaleHudOffX = 0;

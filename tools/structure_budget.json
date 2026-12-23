@@ -41,7 +41,7 @@
       "reason": "existing debt at gate introduction"
     },
     "hud/satellite/skeeto_satellite_hud.cpp": {
-      "lines": 1850,
+      "lines": 1700,
       "reason": "existing debt at gate introduction"
     },
     "hud/signal/skeeto_signal_art.cpp": {
@@ -94,7 +94,7 @@
     }
   },
   "externs": {
-    "total": 1864,
+    "total": 1863,
     "reason": "existing debt at gate introduction"
   }
 }
