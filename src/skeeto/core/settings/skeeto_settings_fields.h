@@ -4,6 +4,7 @@
 // The default is the storage's static initializer, captured when the table is
 // built, so tables must live in the registering TU, above the registrar.
 // Strings, lists, masks, migrations and normalized groups stay in callbacks.
+#include <atomic>
 #include <cstdio>
 
 struct SkeetoSettingsField {
@@ -82,6 +83,27 @@ inline SkeetoSettingsField SkeetoField(const char* key, bool& storage) {
 	f.get = [](const void* p) { return *static_cast<const bool*>(p) ? 1 : 0; };
 	f.set = [](void* p, int v) { *static_cast<bool*>(p) = v != 0; };
 	f.fallback = f.get(f.storage);
+	return f;
+}
+
+inline SkeetoSettingsField SkeetoField(const char* key, std::atomic_bool& storage) {
+	SkeetoSettingsField f;
+	f.key = key;
+	f.storage = &storage;
+	f.get = [](const void* p) { return static_cast<const std::atomic_bool*>(p)->load(std::memory_order_relaxed) ? 1 : 0; };
+	f.set = [](void* p, int v) { static_cast<std::atomic_bool*>(p)->store(v != 0, std::memory_order_relaxed); };
+	f.fallback = f.get(f.storage);
+	return f;
+}
+
+// For a switch whose owner only exposes accessors.
+template <bool (*Get)(), void (*Set)(bool)>
+SkeetoSettingsField SkeetoAccessorField(const char* key) {
+	SkeetoSettingsField f;
+	f.key = key;
+	f.get = [](const void*) { return Get() ? 1 : 0; };
+	f.set = [](void*, int v) { Set(v != 0); };
+	f.fallback = f.get(nullptr);
 	return f;
 }
 

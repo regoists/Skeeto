@@ -7,32 +7,14 @@
 
 bool g_optSktCvarRemember = true;
 
-void EscMenuSettingsResetDefaults() {
-	EscUiLoadEnabled(false);
-	g_optSktCvarRemember = true;
-}
-
-static bool EscMenuKeyOwned(const char* key) {
-	return key && (!_stricmp(key, "escmenu_ui") || !_stricmp(key, "escmenu_cvar_remember"));
-}
-
-static void EscMenuSettingsSave(FILE* f) {
-	if (!f) return;
-	fprintf(f, "escmenu_ui=%d\nescmenu_cvar_remember=%d\n", EscUiEnabled() ? 1 : 0, g_optSktCvarRemember ? 1 : 0);
-}
-
-static void EscMenuSettingsLoad(const char* key, const char* value) {
-	if (!EscMenuKeyOwned(key) || !value) return;
-	int v = 0;
-	if (!_stricmp(key, "escmenu_ui") && sscanf(value, "%d", &v) == 1)
-		EscUiLoadEnabled(v != 0);
-	else if (!_stricmp(key, "escmenu_cvar_remember") && sscanf(value, "%d", &v) == 1)
-		g_optSktCvarRemember = v != 0;
-}
+static const SkeetoSettingsField kEscMenuFields[] = {
+	SkeetoAccessorField<&EscUiEnabled, &EscUiLoadEnabled>("escmenu_ui"),
+	SkeetoField("escmenu_cvar_remember", g_optSktCvarRemember),
+};
 
 struct EscMenuSettingsReg {
 	EscMenuSettingsReg() {
-		SkeetoSettingsRegister({ "escmenu", &EscMenuSettingsSave, &EscMenuSettingsLoad, &EscMenuSettingsResetDefaults });
+		SkeetoSettingsRegisterFields("escmenu", kEscMenuFields);
 	}
 };
 static EscMenuSettingsReg g_escMenuSettingsReg;

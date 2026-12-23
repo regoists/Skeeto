@@ -15,7 +15,7 @@ from test_support.harness import CORE, CPP17, ROOT, block, check_fixture, compil
 
 KEYS = ROOT / "tools/tests/settings_written_keys.txt"
 HOST = "bus/skeeto_client_runtime.cpp"
-ROW = re.compile(r'SkeetoField\("(\w+)",[^\n]*')
+ROW = re.compile(r'Skeeto(?:Accessor)?Field(?:<[^>\n]*>)?\("(\w+)"[^\n]*')
 REGISTRATION = re.compile(r'SkeetoSettingsRegister(?:Fields)?\(\s*\{?\s*"(\w+)"')
 STRING = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
 WRITTEN = re.compile(r'(?:^|\\n)([a-z][a-z0-9_]*)=%')

@@ -5,15 +5,11 @@
 
 namespace {
 std::atomic_bool enabled{false};
-void Save(FILE* f) { std::fprintf(f, "world_downed_mark=%d\n", DownedMarkEnabled() ? 1 : 0); }
-void Read(const char* key, const char* value) {
-	int v = 0;
-	if (std::strcmp(key, "world_downed_mark") == 0 && std::sscanf(value, "%d", &v) == 1)
-		DownedMarkSetEnabled(v != 0);
-}
-void Reset() { DownedMarkSetEnabled(false); }
+const SkeetoSettingsField kFields[] = {
+	SkeetoField("world_downed_mark", enabled),
+};
 struct Register {
-	Register() { SkeetoSettingsRegister({"downed_mark", Save, Read, Reset}); }
+	Register() { SkeetoSettingsRegisterFields("downed_mark", kFields, nullptr, nullptr, true); }
 } registration;
 }
 

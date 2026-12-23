@@ -5,15 +5,11 @@
 
 namespace {
 std::atomic_bool enabled{false};
-void Save(FILE* f) { std::fprintf(f, "world_tank_rock_path=%d\n", TankRockPathEnabled() ? 1 : 0); }
-void Read(const char* key, const char* value) {
-	int v = 0;
-	if (std::strcmp(key, "world_tank_rock_path") == 0 && std::sscanf(value, "%d", &v) == 1)
-		TankRockPathSetEnabled(v != 0);
-}
-void Reset() { TankRockPathSetEnabled(false); }
+const SkeetoSettingsField kFields[] = {
+	SkeetoField("world_tank_rock_path", enabled),
+};
 struct Register {
-	Register() { SkeetoSettingsRegister({"tank_rock_path", Save, Read, Reset}); }
+	Register() { SkeetoSettingsRegisterFields("tank_rock_path", kFields, nullptr, nullptr, true); }
 } registration;
 }
 
