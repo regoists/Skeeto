@@ -17,6 +17,7 @@ namespace {
 constexpr int kMaxMarks = 8;
 constexpr int kDiscoverBudget = 128;
 constexpr DWORD kDiscoverMs = 200;
+constexpr DWORD kNameRefreshMs = 1000;
 constexpr int kGlowRange = 32767;
 constexpr COLORREF kGlowColor = RGB(255, 196, 168);
 constexpr float kAnchorLift = 28.f;
@@ -33,7 +34,11 @@ struct Mark {
 	wchar_t name[24]{};
 	wchar_t text[48]{};
 	unsigned long font = 0;
+	int fontEpoch = 0;
 	int textW = 0;
+	const wchar_t* format = nullptr; // current language's template
+	int textCharacter = -1;
+	DWORD textAt = 0;
 	Glow glow;
 };
 struct State {
@@ -134,10 +139,18 @@ void FillName(int character, wchar_t* name, int nameN) {
 }
 
 void RefreshText(Mark& mark) {
+	const wchar_t* format = UiText(UiId::CorpseMarkText, L"%s睡着了");
+	const DWORD now = GetTickCount();
+	// The name lookup scans the player slots: redo it on change or once per interval.
+	if (mark.format == format && mark.textCharacter == mark.character
+		&& now - mark.textAt < kNameRefreshMs) return;
+	mark.format = format;
+	mark.textCharacter = mark.character;
+	mark.textAt = now;
 	wchar_t name[24]{};
 	wchar_t text[48]{};
 	FillName(mark.character, name, 24);
-	swprintf_s(text, UiText(UiId::CorpseMarkText, L"%s睡着了"), name);
+	swprintf_s(text, format, name);
 	if (wcscmp(mark.name, name) == 0 && wcscmp(mark.text, text) == 0) return;
 	wcsncpy_s(mark.name, name, _TRUNCATE);
 	wcsncpy_s(mark.text, text, _TRUNCATE);
@@ -262,9 +275,11 @@ void CorpseMarkPump(bool worldVisible, unsigned mapEpoch) {
 	const DWORD now = GetTickCount();
 	const bool pulse = deathPulse.exchange(false, std::memory_order_relaxed);
 	if (pulse) { state.coverLeft = 0; state.nextDiscover = 0; }
-	if (!pulse && state.coverLeft <= 0 && !AnyDeadSurvivor() && state.count == 0) return;
-	if (state.nextDiscover && (LONG)(now - state.nextDiscover) < 0 && state.coverLeft <= 0) return;
-	if (state.coverLeft <= 0) state.nextDiscover = now + kDiscoverMs;
+	if (state.coverLeft <= 0) {
+		if (state.nextDiscover && (LONG)(now - state.nextDiscover) < 0) return;
+		state.nextDiscover = now + kDiscoverMs;
+		if (!pulse && state.count == 0 && !AnyDeadSurvivor()) return;
+	}
 	Discover();
 	RefreshMarks(glow);
 }
@@ -277,6 +292,7 @@ void CorpseMarkPaint() {
 	int linePx = 16;
 	unsigned long font = SurfAcquireWorldNamesFont(16, &linePx);
 	if (!font) return;
+	const int fontEpoch = SurfUiFontEpoch();
 	int markH = sh / 34;
 	if (markH < 28) markH = 28;
 	if (markH > 40) markH = 40;
@@ -292,8 +308,9 @@ void CorpseMarkPaint() {
 		float sx = 0.f, sy = 0.f;
 		if (!LocalPlayWorldToScreen(world, &sx, &sy, sw, sh)) continue;
 		if (sx < 0.f || sy < 0.f || sx >= sw || sy >= sh) continue;
-		if (mark.font != font || mark.textW <= 0) {
+		if (mark.font != font || mark.fontEpoch != fontEpoch || mark.textW <= 0) {
 			mark.font = font;
+			mark.fontEpoch = fontEpoch;
 			mark.textW = SurfTextWFont(font, mark.text);
 		}
 		const int gap = 5;

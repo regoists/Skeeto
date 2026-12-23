@@ -187,7 +187,7 @@ void TeamHudResetPos() {
 	const int gap = TeamHudPx(12);
 	const int left = 16;
 	const int right = 16 + cw + TeamHudPx(8);
-	for (int i = 0; i < kTeamHudMax; ++i) {
+	for (int i = 0; i < kTeamHudCardMax; ++i) {
 		g_teamHudX[i] = (i < 4) ? left : right;
 		g_teamHudY[i] = 16 + (i % 4) * (ch + gap);
 	}

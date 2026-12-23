@@ -43,12 +43,15 @@ struct MateAlertRow {
 };
 static MateAlertRow g_mateAlert[kMateAlertMax]{};
 static int g_mateAlertN = 0;
-static int g_mateSeenEnt[kTeamHudMax]{};
-static bool g_mateSeenThird[kTeamHudMax]{};
-static int g_mateSeenHp[kTeamHudMax]{};
-static bool g_mateSeen[kTeamHudMax]{};
-static DWORD g_mateLowSince[kTeamHudMax]{};
-static bool g_mateLowTold[kTeamHudMax]{};
+// Follows the teammate, not the card slot: the roster compacts when anyone leaves.
+struct MateTrack {
+	int ent; // 0 = free
+	int userid;
+	bool third;
+	bool lowTold;
+	DWORD lowSince;
+};
+static MateTrack g_mateTrack[kTeamHudMax]{};
 static unsigned long g_mateFontMain[3]{};
 static unsigned long g_mateFontTag[3]{};
 static int g_mateFontMainPx[3]{};
@@ -85,12 +88,7 @@ void MateAlertInvalidateFont() {
 void MateAlertClear() {
 	memset(g_mateAlert, 0, sizeof(g_mateAlert));
 	g_mateAlertN = 0;
-	memset(g_mateSeenEnt, 0, sizeof(g_mateSeenEnt));
-	memset(g_mateSeenThird, 0, sizeof(g_mateSeenThird));
-	memset(g_mateSeenHp, 0, sizeof(g_mateSeenHp));
-	memset(g_mateSeen, 0, sizeof(g_mateSeen));
-	memset(g_mateLowSince, 0, sizeof(g_mateLowSince));
-	memset(g_mateLowTold, 0, sizeof(g_mateLowTold));
+	memset(g_mateTrack, 0, sizeof(g_mateTrack));
 }
 
 void MateAlertResetPos() {
@@ -164,56 +162,48 @@ void MateAlertOnRescue(int helper) {
 
 static void MateAlertSample() {
 	if (!g_optMateLastLife && !g_optMateLowHp) {
-		memset(g_mateSeen, 0, sizeof(g_mateSeen));
-		memset(g_mateLowSince, 0, sizeof(g_mateLowSince));
-		memset(g_mateLowTold, 0, sizeof(g_mateLowTold));
+		memset(g_mateTrack, 0, sizeof(g_mateTrack));
 		return;
 	}
-	static bool s_lowTrack = false;
-	if (!g_optMateLowHp) {
-		if (s_lowTrack) {
-			memset(g_mateLowSince, 0, sizeof(g_mateLowSince));
-			memset(g_mateLowTold, 0, sizeof(g_mateLowTold));
-			s_lowTrack = false;
-		}
-	} else {
-		s_lowTrack = true;
-	}
 	const DWORD now = GetTickCount();
+	MateTrack next[kTeamHudMax]{};
+	bool claimed[kTeamHudMax]{};
 	for (int i = 0; i < kTeamHudMax; ++i) {
 		const TeamHudSlot& s = g_teamHudSlots[i];
+		if (!s.present || s.isLocal || s.dead || s.ent <= 0) continue;
 		const bool low = g_optMateLowHp && !s.incap && s.hp > 0 && s.hp <= 39;
-		if (!s.present || s.isLocal || s.dead || s.ent <= 0) {
-			g_mateSeen[i] = false;
-			g_mateLowSince[i] = 0;
-			g_mateLowTold[i] = false;
+		int found = -1;
+		for (int j = 0; s.userid > 0 && j < kTeamHudMax; ++j)
+			if (!claimed[j] && g_mateTrack[j].ent && g_mateTrack[j].userid == s.userid) { found = j; break; }
+		// Entity index only bridges samples where either side has no userid.
+		for (int j = 0; found < 0 && j < kTeamHudMax; ++j)
+			if (!claimed[j] && g_mateTrack[j].ent == s.ent
+				&& (s.userid <= 0 || g_mateTrack[j].userid <= 0)) found = j;
+		MateTrack& t = next[i];
+		if (found < 0) {
+			t = { s.ent, s.userid, s.third, false, low ? now : 0 };
 			continue;
 		}
-		if (!g_mateSeen[i] || g_mateSeenEnt[i] != s.ent) {
-			g_mateSeen[i] = true;
-			g_mateSeenEnt[i] = s.ent;
-			g_mateSeenThird[i] = s.third;
-			g_mateSeenHp[i] = s.hp;
-			g_mateLowSince[i] = low ? now : 0;
-			g_mateLowTold[i] = false;
-			continue;
-		}
-		if (g_optMateLastLife && s.third && !g_mateSeenThird[i] && s.name[0])
+		claimed[found] = true;
+		t = g_mateTrack[found];
+		t.ent = s.ent;
+		if (s.userid > 0) t.userid = s.userid;
+		if (g_optMateLastLife && s.third && !t.third && s.name[0])
 			MateAlertPush(kMateLast, s.name);
 		if (!low) {
-			g_mateLowSince[i] = 0;
-			g_mateLowTold[i] = false;
-		} else if (!g_mateLowTold[i]) {
-			if (!g_mateLowSince[i])
-				g_mateLowSince[i] = now;
-			else if (s.name[0] && (LONG)(now - g_mateLowSince[i]) >= 10000) {
+			t.lowSince = 0;
+			t.lowTold = false;
+		} else if (!t.lowTold) {
+			if (!t.lowSince)
+				t.lowSince = now;
+			else if (s.name[0] && (LONG)(now - t.lowSince) >= 10000) {
 				MateAlertPush(kMateLow, s.name);
-				g_mateLowTold[i] = true;
+				t.lowTold = true;
 			}
 		}
-		g_mateSeenThird[i] = s.third;
-		g_mateSeenHp[i] = s.hp;
+		t.third = s.third;
 	}
+	memcpy(g_mateTrack, next, sizeof(g_mateTrack));
 }
 
 static void MateAlertTone(int kind, int* r, int* g, int* b) {

@@ -17,9 +17,16 @@ struct Mark {
 	int ent = 0;
 	float world[3]{};
 	wchar_t text[64]{};
-	int textW = 0;
-	unsigned long font = 0;
 };
+
+// Per entity slot. The formatted text already covers name, character and language.
+struct TextWidth {
+	wchar_t text[64];
+	unsigned long font;
+	int fontEpoch;
+	int width;
+};
+TextWidth widths[33]{};
 
 bool Finite3(const float* v) {
 	return v[0] == v[0] && v[1] == v[1] && v[2] == v[2];
@@ -108,6 +115,7 @@ void DownedMarkPaint() {
 	if (count <= 0) return;
 
 	const int clear = survivor_mark_art::StackClearance();
+	const int fontEpoch = SurfUiFontEpoch();
 	struct Placed { int l, t, r, b; };
 	Placed placed[kMaxMarks]{};
 	int placedN = 0;
@@ -116,12 +124,16 @@ void DownedMarkPaint() {
 		float sx = 0.f, sy = 0.f;
 		if (!LocalPlayWorldToScreen(mark.world, &sx, &sy, sw, sh)) continue;
 		if (sx < 0.f || sy < 0.f || sx >= sw || sy >= sh) continue;
-		if (mark.font != font) {
-			mark.font = font;
-			mark.textW = SurfTextWFont(font, mark.text);
+		TextWidth& cached = widths[mark.ent];
+		if (cached.font != font || cached.fontEpoch != fontEpoch || cached.width <= 0
+			|| wcscmp(cached.text, mark.text) != 0) {
+			wcscpy_s(cached.text, mark.text);
+			cached.font = font;
+			cached.fontEpoch = fontEpoch;
+			cached.width = SurfTextWFont(font, mark.text);
 		}
 		const int gap = 5;
-		const int boxW = (art ? iconW + gap : 0) + mark.textW;
+		const int boxW = (art ? iconW + gap : 0) + cached.width;
 		const int boxH = (art ? iconH : linePx) > linePx ? (art ? iconH : linePx) : linePx;
 		int x = (int)sx - boxW / 2;
 		int y = (int)sy - clear - boxH;
