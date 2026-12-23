@@ -1,0 +1,157 @@
+"""Byte-compare real LoadSettings/SaveSettings output with the committed golden.
+
+The probe links the production core objects, so run src/skeeto/build.bat first.
+Every scenario runs in its own temporary directory: the probe has no module
+handle, so the settings path is relative to that directory.
+
+After an intended change to saved bytes, rebuild, run with --write-golden and
+review the golden diff. --source-root compares another checkout that was built.
+"""
+import _fixture_paths
+import argparse
+import difflib
+import hashlib
+import re
+import subprocess
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from test_support.harness import ROOT, compile_cpp, write_cpp
+
+GOLDEN = ROOT / "tools/tests/settings_bytes_golden.txt"
+NAME = "skeeto_setting.ini"
+PROBE = r'''
+#include "bus/skeeto_client_runtime.cpp"
+int main() { LoadSettings(); SaveSettings(); return 0; }
+'''
+
+# Retired spellings and order-dependent migrations, each in isolation.
+LEGACY = {
+    "legacy-hud-suite": "hud_suite=2\nhud_suite_team=1\nhud_suite_weapon=1\nhud_suite_announcement=0\n",
+    "legacy-memory": "l4n_usage_hud=1\nl4n_usage_hud_offset_x=81\nl4n_usage_hud_offset_x=57\n"
+                     "l4n_usage_hud_style=4\nl4n_usage_hud_info=0\nl4n_usage_hud_texture=1\n",
+    "legacy-memory-current-wins": "memory_hud_offset_x=19\nl4n_usage_hud_offset_x=81\n"
+                                  "l4n_usage_hud_font=30\nmemory_hud_font=22\n",
+    "legacy-ammo": "ammo_seg_on=1\nammo_seg_scale=80\nammo_arc_scale=90\n",
+    "legacy-ammo-mode": "ammo_gfx_mode=2\nammo_seg_on=1\n",
+    "legacy-overlay-anchor": "ammo_arc_overlay_ox=100\n",
+    "current-overlay-anchor": "ammo_arc_overlay_ox=100\nammo_arc_overlay_side=1\n",
+    "legacy-xhair-shared": "xhair_color=3\nxhair_size=120\nxhair_length=16\nxhair_dot=11\n",
+    "legacy-xhair-vanilla": "xhair_tex_mat=vgui/gfx/vgui/crosshair\nxhair_tex_full=1\n",
+    "legacy-hit": "hit_feedback=1\nci_style=2\nsi_style=0\nsi_streak_window=8\npt_disp_warm=1\n",
+    "legacy-hit-mode-wins": "hit_mode=1\nhit_feedback=1\n",
+    "legacy-hud-hide": "hud_hide=1\n",
+    "legacy-hud-hide-parts": "hud_hide=1\nhud_hide_tips=0\n",
+    "legacy-fast-load": "fast_load_async=1\n",
+    "legacy-dissolve": "client_corpse_dissolve=1\nclient_no_corpse_ci=1\nclient_no_corpse_si=1\n",
+    "legacy-kill-icons": "icon_style=2\nicon=1\n",
+    "legacy-notes": "# user note\r\n\r\nplayer_note=keep\r\nxhair=1\r\n",
+}
+
+
+def build_probe(source_root: Path, work: Path) -> Path:
+    project = source_root / "src/skeeto"
+    core = project / "core"
+    vcxproj = (project / "Skeeto.Core.vcxproj").read_text(encoding="utf-8-sig")
+    objects = project / "obj/msbuild/core"
+    dll = objects / "skeeto.dll"
+    assert dll.is_file(), "build the core first: cmd /c src\\skeeto\\build.bat"
+    sources = [p for p in core.rglob("*") if p.suffix in (".cpp", ".h", ".inc", ".inl")]
+    newer = [p.name for p in sources if p.stat().st_mtime > dll.stat().st_mtime]
+    assert not newer, f"core objects are older than {newer[:5]}; rebuild before this check"
+
+    probe = write_cpp(work / "probe.cpp", PROBE)
+    # Object order is static initialization order, which is the order of the saved file.
+    units = []
+    for item in re.findall(r'<ClCompile Include="([^"]+\.cpp)"', vcxproj):
+        stem = Path(item.replace("\\", "/")).stem
+        units.append(probe if stem == "skeeto_client_runtime" else objects / f"{stem}.obj")
+    libs = re.search(r"<AdditionalDependencies>([^<%]+)", vcxproj)[1].strip(";").split(";")
+    exe = work / "probe.exe"
+    compile_cpp(units, exe, flags=("/O2", "/MT", "/EHsc", "/std:c++17", "/utf-8",
+                                   "/DWIN32", "/D_CRT_SECURE_NO_WARNINGS"),
+                includes=[core, project / "plugin_sdk/include"], libs=libs,
+                link_flags=("/SUBSYSTEM:CONSOLE",), timeout=300)
+    return exe
+
+
+def run_probe(exe: Path, folder: Path, content: str | None) -> bytes:
+    folder.mkdir()
+    ini = folder / NAME
+    if content is not None:
+        ini.write_bytes(content.encode("utf-8"))
+    result = subprocess.run([str(exe)], cwd=folder, capture_output=True, timeout=60)
+    assert result.returncode == 0, f"{folder.name}: probe exit {result.returncode}"
+    return ini.read_bytes()
+
+
+def scenarios(default_lines: list[str]):
+    keys = list(dict.fromkeys(line.split("=", 1)[0] for line in default_lines if "=" in line))
+    every = lambda value: "".join(f"{key}={value}\n" for key in keys)
+    cases = {"no-file": None, "empty": "", "saved-defaults": "\r\n".join(default_lines) + "\r\n"}
+    for name, value in (("zero", "0"), ("one", "1"), ("seven", "7"), ("huge", "999999"),
+                        ("negative", "-999999"), ("text", "abc"), ("blank", ""),
+                        ("tuple", "3,60,3,3,3,3,3,50"), ("path", "scope/test,100,1")):
+        cases[name] = every(value)
+    cases["duplicates-last-wins"] = every("1") + every("0")
+    cases["duplicates-bad-last"] = every("5") + every("abc")
+    cases["reverse-order"] = "".join(f"{key}=2\n" for key in reversed(keys))
+    cases["upper-case"] = "".join(f"{key.upper()}=1\n" for key in keys)
+    cases.update(LEGACY)
+    return cases
+
+
+def render(name: str, data: bytes, base: list[str]) -> list[str]:
+    lines = data.decode("utf-8", errors="backslashreplace").splitlines()
+    header = f"== {name} sha256={hashlib.sha256(data).hexdigest()}"
+    if name == "default":
+        return [header, *lines]
+    return [header, *list(difflib.unified_diff(base, lines, n=0, lineterm=""))[2:]]
+
+
+def sections(lines: list[str]) -> dict[str, list[str]]:
+    found, name = {}, None
+    for line in lines:
+        if line.startswith("== "):
+            name = line.split()[1]
+            found[name] = []
+        found[name].append(line)
+    return found
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--write-golden", action="store_true")
+    parser.add_argument("--source-root", type=Path, default=ROOT)
+    args = parser.parse_args()
+    with TemporaryDirectory(prefix="skeeto-settings-bytes-") as temp:
+        work = Path(temp)
+        exe = build_probe(args.source_root.resolve(), work)
+        default = run_probe(exe, work / "default", None)
+        golden = None
+        if not args.write_golden:
+            golden = sections(GOLDEN.read_text(encoding="utf-8").splitlines())
+        base = default.decode("utf-8").splitlines() if args.write_golden else golden["default"][1:]
+        cases = scenarios(base)
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            outputs = dict(zip(cases, pool.map(
+                lambda item: run_probe(exe, work / item[0], item[1]), cases.items())))
+        outputs = {"default": default, **outputs}
+    actual = {name: render(name, data, base) for name, data in outputs.items()}
+    if args.write_golden:
+        text = "".join(f"{line}\n" for block in actual.values() for line in block)
+        GOLDEN.write_text(text, encoding="utf-8", newline="\n")
+    else:
+        failures = []
+        for name in sorted(set(actual) | set(golden)):
+            if actual.get(name) != golden.get(name):
+                delta = difflib.unified_diff(golden.get(name, []), actual.get(name, []),
+                                             "golden", "actual", n=1, lineterm="")
+                failures.append(f"--- scenario {name}\n" + "\n".join(list(delta)[:30]))
+        assert not failures, f"{len(failures)} scenarios differ\n" + "\n".join(failures[:8])
+    print(f"PASS settings bytes: {len(actual)} scenarios, {len(base)} default lines, byte hashes match golden")
+
+
+if __name__ == "__main__":
+    main()
