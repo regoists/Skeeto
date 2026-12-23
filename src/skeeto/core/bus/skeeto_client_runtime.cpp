@@ -56,6 +56,7 @@
 #include "view/skeeto_freecam_fpb.h"
 #include "killfeed/skeeto_killfeed_mod.h"
 #include "hud/team/skeeto_mate_alert.h"
+#include "hud/team/skeeto_team_world_hud.h"
 #include "hud/team/skeeto_mate_alert_externs.h"
 #include "hud/satellite/skeeto_voice_hud.h"
 #include "hud/satellite/skeeto_voice_hud_externs.h"
@@ -756,8 +757,6 @@ int g_hazHudLayoutFont = 16;
 bool g_optTeamHud = false;
 int g_teamWorldNamesColor = RGB(210, 235, 255);
 int g_teamWorldNamesSize = 14;
-unsigned long g_teamWorldNamesFont = 0;
-int g_teamWorldNamesFontPx = 0;
 bool g_optNativeWorldNames = false; // stock style, bounded team cache, realism disabled
 bool g_optTeamWorldNames = false; // independent survivor nameplates, disabled in realism
 bool g_optTeamWorldHud = false; // compact always-on HP tag above remote survivors
@@ -2370,17 +2369,6 @@ bool CvarWriteValue(const char* name, const char* value);
 // see IdleFlashlightBrightWrite / floatCommandPin.
 
 
-bool TeamWorldNamesReady() {
-	return TeamWorldNamesWanted() && g_teamWorldNamesFont && g_teamWorldNamesFontPx == g_teamWorldNamesSize && g_surf && g_entlist
-		&& g_engine && EngInGame() && !EngDrawingLoading() && !EngGameUiVisible()
-		&& !g_hudPostMissionQuiet && !IdleSwapHudQuietActive()
-		&& g_offOrigin >= 0 && g_offOrigin <= 0x4000 && g_offTeam >= 0 && g_offTeam <= 0x4000
-		&& g_teamHudGatherPaintAt && GetTickCount() - g_teamHudGatherPaintAt <= 300u;
-}
-
-
-
-
 // =============================================================================
 // Local play extras (listen-host only) — SI HP bar / survivor model swap
 // =============================================================================
@@ -2871,88 +2859,6 @@ struct PaintRenderProbeScope {
 		if (skeetoUs > g_renderProbeMaxSkeetoUs) g_renderProbeMaxSkeetoUs = skeetoUs;
 	}
 };
-
-// CPlayerLabel draws stock overhead IDs independently of CTargetID. Never park
-// its transient player labels: intercept only the validated class Paint slot.
-using WorldNamesStockPaintFn = void(__thiscall*)(void*);
-using WorldNamesStockDrawFn = void(__thiscall*)(void*,void*,int,int);
-static WorldNamesStockDrawFn g_worldNamesStockDraw = nullptr;
-static bool g_worldNamesStockForce = false;
-static WorldNamesStockPaintFn g_worldNamesStockPaint = nullptr;
-static void** g_worldNamesStockSlot = nullptr;
-static bool g_worldNamesStockResolved = false;
-static bool g_worldNamesStockSuppress = false;
-// Called only from the native class Paint on the established game/Paint thread.
-// Reuse the at-most-eight survivor slots; keep native team checks and styling.
-static void WorldNamesStockDrawTeam(void* self) {
-	const int local = EngLocal();
-	for (int i = 0; i < kTeamHudMax; ++i) {
-		const auto& player = g_teamHudSlots[i];
-		if (!player.present || player.isLocal || player.dead || player.ent <= 0 || player.ent > 64 || player.ent == local) continue;
-		void* pawn = EntGet(player.ent);
-		if (!pawn || pawn != player.sampledPawn || !EntReadable(pawn) || !EntNetworkable(player.ent)) continue;
-		g_worldNamesStockDraw(self,pawn,255,0);
-	}
-}
-static void __fastcall Hooked_WorldNamesStockPaint(void* self, void*) {
-	if (GetCurrentThreadId() == g_paintTid && g_worldNamesStockSuppress
-		&& g_run.load(std::memory_order_relaxed)) { return; }
-	if (GetCurrentThreadId() == g_paintTid && g_worldNamesStockForce
-		&& g_run.load(std::memory_order_relaxed)) { WorldNamesStockDrawTeam(self); return; }
-	if (g_worldNamesStockPaint) g_worldNamesStockPaint(self);
-}
-void WorldNamesStockPaintTick() {
-	g_worldNamesStockSuppress = false;
-	g_worldNamesStockForce = false;
-	const bool wanted = TeamWorldNamesWanted() || NativeWorldNamesWanted();
-	if (wanted && !g_worldNamesStockResolved) {
-		const auto base = (const uint8_t*)GetModuleHandleA("client.dll");
-		if (!base) return;
-		g_worldNamesStockResolved = true;
-		// Verified x86 retail client after 2026-11-25: SHA256 4d01ed9f...c835d52d.
-		// Fail open on other builds or patched Paint implementations. No signature
-		// scan, entity pointer retention, inline detour or guess at a new ABI.
-		const auto dos = (const IMAGE_DOS_HEADER*)base;
-		if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew <= 0 || dos->e_lfanew > 4096) return;
-		const auto pe = (const IMAGE_NT_HEADERS32*)(base + dos->e_lfanew);
-		if (pe->Signature != IMAGE_NT_SIGNATURE || pe->FileHeader.Machine != IMAGE_FILE_MACHINE_I386
-			|| pe->FileHeader.TimeDateStamp != 0x6AFCCCABu || pe->OptionalHeader.SizeOfImage != 0x963000u) return;
-		static const uint8_t paintHead[] = {0x55,0x8B,0xEC,0x83,0xEC,0x64,0x53,0x56,0x57,0x83,0xCE,0xFF,0x56,0x89,0x4D,0xF8};
-		const auto slot = (void**)(base + 0x5D3374);
-		const auto col = *(const uint8_t* const*)(base + 0x5D3170);
-		if (col != base + 0x6A2C0C || *(const uint32_t*)col != 0) return;
-		const auto type = *(const uint8_t* const*)(col + 12);
-		static const char playerLabelType[] = ".?AVCPlayerLabel@@";
-		if (type < base || type > base + 0x962F00
-			|| memcmp((const char*)type + 8, playerLabelType, sizeof(playerLabelType))) return;
-		if (*slot != base + 0x2C75B0 || memcmp(*slot,paintHead,sizeof(paintHead))) return;
-		g_worldNamesStockSlot = slot;
-		g_worldNamesStockPaint = (WorldNamesStockPaintFn)*slot;
-		// DrawPlayerLabel(self, pawn, alpha, allowOtherTeam): ret 12, verified
-		// by the retail Paint call sites. Do not relax its friendly-team gate.
-		static const uint8_t drawHead[] = {0x55,0x8B,0xEC,0x81,0xEC,0x8C,0x03,0x00,0x00};
-		static const uint8_t drawRet[] = {0xC2,0x0C,0x00};
-		if (!memcmp(base+0x2C5EA0,drawHead,sizeof(drawHead))
-			&& !memcmp(base+0x2C6843,drawRet,sizeof(drawRet)))
-			g_worldNamesStockDraw = (WorldNamesStockDrawFn)(base+0x2C5EA0);
-	}
-	if (!g_worldNamesStockSlot) return;
-	if (wanted && *g_worldNamesStockSlot == (void*)g_worldNamesStockPaint)
-		VtProtectWrite(g_worldNamesStockSlot,(void*)&Hooked_WorldNamesStockPaint,nullptr);
-	else if (!wanted && *g_worldNamesStockSlot == (void*)&Hooked_WorldNamesStockPaint)
-		VtProtectWrite(g_worldNamesStockSlot,(void*)g_worldNamesStockPaint,nullptr);
-	const bool hookInstalled = *g_worldNamesStockSlot == (void*)&Hooked_WorldNamesStockPaint;
-	g_worldNamesStockSuppress = hookInstalled && wanted && TeamWorldNamesReady();
-	const int localTeam = g_dbgLocalTeam.load(std::memory_order_relaxed);
-	g_worldNamesStockForce = hookInstalled && !g_worldNamesStockSuppress && NativeWorldNamesWanted() && g_worldNamesStockDraw
-		&& (localTeam == 2 || localTeam == 1)
-		&& g_engine && g_entlist && EngInGame() && !EngDrawingLoading() && !EngGameUiVisible()
-		&& !g_hudPostMissionQuiet && !IdleSwapHudQuietActive()
-		&& g_teamHudGatherPaintAt && GetTickCount() - g_teamHudGatherPaintAt <= 300u;
-}
-
-
-
 
 struct SurfFillBatchScope {
 	~SurfFillBatchScope() { SurfFillFlush(); }

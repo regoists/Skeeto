@@ -13,7 +13,6 @@ struct PaintRenderProbeScope {
 	~PaintRenderProbeScope();
 };
 
-void WorldNamesStockPaintTick();
 void PaintCacheLocalPawn();
 void PumpGameThreadMapEnterReset();
 void PumpBoundaryOverlayClear();

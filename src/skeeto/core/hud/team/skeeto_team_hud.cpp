@@ -7,6 +7,7 @@
 #include "shared/skeeto_ui_text.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "hud/team/skeeto_team_hud_icons.h"
+#include "hud/team/skeeto_team_hud_slots.h"
 #include "settings/skeeto_cap_hud_settings.h"
 #include "settings/skeeto_hud_gate_settings.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -90,7 +91,6 @@ bool TeamHudEntQualifies(int entIdx, void* e, int* outProp);
 void TeamHudFillSlot(TeamHudSlot& s, void* e, int entIdx, int faceCh, bool isLocal, bool showIdleOwner);
 void TeamHudFillChamfer(int x, int y, int w, int h, int cut);
 void TeamHudStrokeChamfer(int x, int y, int w, int h, int cut);
-COLORREF TeamHudHpCol(const TeamHudSlot& s);
 void TeamHudPaintFaceAt(const TeamHudSlot& s, int layoutSlot, int fx, int fy, int face, bool empty);
 void TeamHudPaintSolidBar(int barX, int barY, int barW, int barH, int hp, int capHp, int tempHp, bool incap, COLORREF hc, int look);
 void TeamHudPaintPipsVert(int x, int y, int pw, int ph, int n, int hp, int tempHp, int capHp, COLORREF hc);
@@ -1693,185 +1693,6 @@ COLORREF TeamHudHpCol(const TeamHudSlot& s) {
 	return RGB(80, 220, 120);
 }
 
-void TeamWorldHudPaint() {
-	const bool preview = HudMenuPage(kMenuPageWorldHud);
-	if (IdleSwapDeferEntityHud(preview)) return;
-	const bool names = TeamWorldNamesWanted();
-	const bool health = HudWantsDraw(g_optTeamWorldHud, kMenuPageWorldHud);
-	if ((!names && !health) || g_worldHudRealism) return;
-	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
-	if (!g_engine || !EngInGame() || EngDrawingLoading() || g_hudPostMissionQuiet) return;
-	if (!MenuEnsureSurf()) return;
-	if (g_offOrigin < 0 || g_offOrigin > 0x4000 || g_offTeam < 0 || g_offTeam > 0x4000) return;
-	if (health && !g_teamWorldFont)
-		g_teamWorldFont = SurfAcquireFixedFont<14, 700, kFontFlagAntiAlias | kFontFlagDropShadow>();
-	if (health && !g_teamWorldFont) return;
-
-	int sw = 0, sh = 0;
-	if (!SurfGetScreenSize(&sw, &sh) || sw < 80 || sh < 80) return;
-	const int local = EngLocal();
-	struct NameLayout { wchar_t source[24]; wchar_t text[24]; unsigned long font; int limit, width; };
-	static NameLayout nameCache[kTeamHudMax]{};
-	static int nameCacheEpoch = 0;
-	const int epoch = SurfUiFontEpoch();
-	if (names && nameCacheEpoch != epoch) {
-		memset(nameCache, 0, sizeof(nameCache));
-		nameCacheEpoch = epoch;
-	}
-	struct NameRect { int left, top, right, bottom; };
-	NameRect placed[kTeamHudMax]{};
-	int placedCount = 0;
-	unsigned long nameFont=0;
-	int nameLinePx = 14;
-	if (names) {
-		nameFont = SurfAcquireWorldNamesFont(g_teamWorldNamesSize, &nameLinePx);
-		g_teamWorldNamesFont = nameFont;
-		g_teamWorldNamesFontPx = nameFont ? g_teamWorldNamesSize : 0;
-	}
-	const int nameHeight = nameLinePx + 2;
-	const int nameLimit = sw / 4 < 180 ? sw / 4 : 180;
-	// An old sample must not reappear after disabling/re-enabling or a stalled gather.
-	const bool freshNames = names && nameFont && g_teamHudGatherPaintAt
-		&& GetTickCount() - g_teamHudGatherPaintAt <= 300u;
-
-	// Reuse TeamHudGather's bounded survivor cache (up to kTeamHudMax remote slots)
-	// and never searches the entity table.
-	for (int i = 0; i < kTeamHudMax; ++i) {
-		const TeamHudSlot& s = g_teamHudSlots[i];
-		if (!s.present || s.isLocal || s.dead || s.ent <= 0 || s.ent > 64 || s.ent == local) continue;
-		if (!EntNetworkable(s.ent)) continue;
-		void* e = EntGet(s.ent);
-		if (!e) continue;
-		size_t need = (size_t)g_offOrigin + sizeof(float) * 3;
-		const size_t teamNeed = (size_t)g_offTeam + sizeof(int);
-		if (teamNeed > need) need = teamNeed;
-		if (g_offViewOffset >= 0 && g_offViewOffset <= 0x4000) {
-			const size_t viewNeed = (size_t)g_offViewOffset + sizeof(float) * 3;
-			if (viewNeed > need) need = viewNeed;
-		}
-		if (!skmem::SpanProbe(e, need)) continue;
-		int teamValue = 0;
-		if (!EntRead(e, g_offTeam, &teamValue) || teamValue != 2) continue;
-
-		const float* o = (const float*)((const uint8_t*)e + g_offOrigin);
-		float world[3] = { o[0], o[1], o[2] };
-		if (!(world[0] == world[0]) || !(world[1] == world[1]) || !(world[2] == world[2])) continue;
-		float lift = s.incap ? 42.f : 70.f;
-		if (g_offViewOffset >= 0 && g_offViewOffset <= 0x4000) {
-			const float* vo = (const float*)((const uint8_t*)e + g_offViewOffset);
-			if (vo[2] > 16.f && vo[2] < 120.f)
-				lift = vo[2] + 9.f;
-		}
-		world[2] += lift;
-
-		float sx = 0.f, sy = 0.f;
-		if (!LocalPlayWorldToScreen(world, &sx, &sy, sw, sh)) continue;
-
-		// Screen-space labels deliberately do not Trace or apply view-cone/distance fades.
-		if (freshNames && e == s.sampledPawn && s.name[0]
-			&& sx >= 0.f && sy >= 0.f && sx < sw && sy < sh) {
-			NameLayout& c = nameCache[i];
-			if (c.font != nameFont || c.limit != nameLimit || wcscmp(c.source, s.name)) {
-				wcscpy_s(c.source, s.name);
-				wcscpy_s(c.text, s.name);
-				for (int n = 0; c.text[n]; ++n)
-					if (c.text[n] < 32) c.text[n] = L' ';
-				c.font = nameFont;
-				c.limit = nameLimit;
-				c.width = SurfTextWFont(c.font, c.text);
-				int n = (int)wcslen(c.text);
-				while (c.width > nameLimit && n > 1) {
-					--n;
-					// Do not leave half of a UTF-16 surrogate pair before the ellipsis.
-					if (n > 0 && c.text[n - 1] >= 0xD800 && c.text[n - 1] <= 0xDBFF) --n;
-					c.text[n] = L'…'; c.text[n + 1] = 0;
-					c.width = SurfTextWFont(c.font, c.text);
-				}
-			}
-			int x = (int)sx - c.width / 2;
-			if (x < 2) x = 2;
-			if (x + c.width > sw - 2) x = sw - 2 - c.width;
-			int y = (int)sy - (health ? 38 + nameHeight : 12 + nameHeight);
-			if (y < 2) y = 2;
-			const int anchorY = y;
-			// At most eight deterministic upward moves; no unbounded layout search.
-			for (int attempt = 0; attempt < kTeamHudMax; ++attempt) {
-				bool overlap = false;
-				for (int r = 0; r < placedCount; ++r) {
-					const NameRect& p = placed[r];
-					if (x < p.right + 3 && x + c.width + 3 > p.left
-						&& y < p.bottom + 2 && y + nameHeight + 2 > p.top) {
-						y = p.top - nameHeight - 3;
-						overlap = true; break;
-					}
-				}
-				if (!overlap) break;
-			}
-			// At the top edge, retain the label rather than discard a teammate.
-			if (y < 2) y = anchorY;
-			if (y + nameHeight < sh) {
-				placed[placedCount++] = {x, y, x + c.width, y + nameHeight};
-				SurfTextAt(c.font, x - 1, y, RGB(12, 18, 24), c.text);
-				SurfTextAt(c.font, x + 1, y, RGB(12, 18, 24), c.text);
-				SurfTextAt(c.font, x, y, (COLORREF)g_teamWorldNamesColor, c.text);
-			}
-		}
-		if (!health) continue;
-
-		const int capHp = s.incap ? 300 : (s.maxHp > 0 ? s.maxHp : 100);
-		int solidHp = s.hp;
-		if (solidHp < 0) solidHp = 0;
-		if (solidHp > capHp) solidHp = capHp;
-		int shownHp = solidHp + (s.incap ? 0 : s.tempHp);
-		if (shownHp < 0) shownHp = 0;
-		if (shownHp > capHp) shownHp = capHp;
-
-		const int barW = 42;
-		const int barH = 5;
-		const int x0 = (int)(sx + 0.5f) - 39;
-		const int y0 = (int)(sy + 0.5f) - 34;
-		if (x0 < -50 || y0 < -30 || x0 > sw + 20 || y0 > sh + 20) continue;
-		const int markX = x0 + 3;
-		const int barX = x0 + 11;
-		const int barY = y0 + 6;
-		const COLORREF hc = (s.hanging && !s.incap) ? RGB(255, 176, 66) : TeamHudHpCol(s);
-		const int solidW = capHp > 0 ? (barW * solidHp + capHp / 2) / capHp : 0;
-		const int totalW = capHp > 0 ? (barW * shownHp + capHp / 2) / capHp : 0;
-
-		// Small asymmetric survivor marker: no enclosing panel, so clustered teammates
-		// occupy only a thin strip above their heads.
-		SurfColor(0, 0, 0, 145);
-		SurfFill(markX - 3, y0 + 4, markX + 4, y0 + 9);
-		SurfFill(markX - 1, y0 + 2, markX + 2, y0 + 11);
-		SurfColor(GetRValue(hc), GetGValue(hc), GetBValue(hc), 240);
-		SurfFill(markX - 2, y0 + 5, markX + 3, y0 + 8);
-		SurfFill(markX, y0 + 3, markX + 2, y0 + 10);
-
-		SurfColor(0, 0, 0, 155);
-		SurfFill(barX - 1, barY - 1, barX + barW + 1, barY + barH + 1);
-		SurfColor(24, 31, 28, 205);
-		SurfFill(barX, barY, barX + barW, barY + barH);
-		if (totalW > solidW) {
-			SurfColor(238, 190, 74, 225);
-			SurfFill(barX + solidW, barY, barX + totalW, barY + barH);
-		}
-		if (solidW > 0) {
-			SurfColor(GetRValue(hc), GetGValue(hc), GetBValue(hc), 238);
-			SurfFill(barX, barY, barX + solidW, barY + barH);
-		}
-		SurfColor(255, 255, 255, 55);
-		SurfFill(barX, barY, barX + barW - 3, barY + 1);
-		SurfColor(0, 0, 0, 205);
-		SurfFill(barX + barW - 3, barY + barH - 1, barX + barW, barY + barH);
-
-		wchar_t hpText[12]{};
-		swprintf_s(hpText, 12, L"%d", !s.incap && s.hp > shownHp ? s.hp : shownHp);
-		const COLORREF tc = s.incap ? RGB(255, 198, 118) : RGB(228, 244, 232);
-		SurfTextAt(g_teamWorldFont, barX + barW + 5, y0 - 1, tc, hpText);
-	}
-}
-
-
 void TeamHudPaintFaceAt(const TeamHudSlot& s, int layoutSlot, int fx, int fy, int face, bool empty) {
 	(void)layoutSlot;
 	const int faceCh = empty ? 0 : ((s.character >= 0 && s.character < 8) ? s.character : 0);
@@ -2490,6 +2311,7 @@ const wchar_t* TeamHudCapVerb(int cap, bool hanging) {
 
 TeamHudSlot g_teamHudSlots[kTeamHudMax]{};
 TeamHudSlot g_teamHudLocal{};
+const TeamHudSlot (&TeamHudRemoteSlots())[kTeamHudMax] { return g_teamHudSlots; }
 
 
 TeamHudNameCacheEntry g_teamHudNameCache[16]{};

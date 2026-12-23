@@ -5,7 +5,7 @@
       "reason": "existing debt at gate introduction"
     },
     "bus/skeeto_client_runtime.cpp": {
-      "lines": 5975,
+      "lines": 5875,
       "reason": "existing debt at gate introduction"
     },
     "chapstats/skeeto_chapstats_panel.cpp": {
@@ -57,7 +57,7 @@
       "reason": "existing debt at gate introduction"
     },
     "hud/team/skeeto_team_hud.cpp": {
-      "lines": 2925,
+      "lines": 2750,
       "reason": "existing debt at gate introduction"
     },
     "hud/world/skeeto_world_notice.cpp": {

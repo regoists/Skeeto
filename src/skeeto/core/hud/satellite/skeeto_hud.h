@@ -315,7 +315,6 @@ void TeamHudReadGunAmmo(void* owner, int wepIdx, int kind, int* clip, int* ammo)
 void TeamHudResetRuntimeState();
 void TeamHudGather();
 const wchar_t* TeamHudCharName(int ch);
-void TeamWorldHudPaint();
 enum class WorldNoticeBadge : unsigned { MeleeSkeet, Level, Skeet, TongueCut, MeleeCrown, Crown, PerfectCrown, RockSkeet, TankSlayer, BlackWhite, SelfBlackWhite, Count };
 constexpr unsigned kWorldNoticeAllTextures = (1u << static_cast<unsigned>(WorldNoticeBadge::Count)) - 1;
 constexpr unsigned WorldNoticeBadgeBit(WorldNoticeBadge badge) { return 1u << static_cast<unsigned>(badge); }

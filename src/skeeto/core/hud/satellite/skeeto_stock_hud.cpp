@@ -1,4 +1,5 @@
 #include "hud/satellite/skeeto_stock_hud.h"
+#include "hud/team/skeeto_team_world_hud.h"
 #include "hud/signal/skeeto_signal_hud.h"
 
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -10,7 +11,6 @@
 #include <cstring>
 
 extern int g_offHideHUD;
-bool TeamWorldNamesReady();
 
 static StockHudOptions g_stockHud{};
 // Paint-only override. Never serialize a temporary HUD replacement.
