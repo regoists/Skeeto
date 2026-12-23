@@ -14,9 +14,7 @@ static void SiWarningHudResetPos() {
 bool SiWarningHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageSiWarningHud) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageCustomHudHub;
-		g_menuSub = 3;
-		g_menuPagePrev = 11;
+		MenuNavigate(kMenuPageCustomHudHub, 3);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

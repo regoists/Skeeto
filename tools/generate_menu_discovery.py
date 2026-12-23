@@ -60,6 +60,9 @@ LEX = re.compile(r'//[^\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\
 ROUTES = MENU_SHELL / "skeeto_menu_routes.inl"
 
 
+# A literal page target in handler code (ternaries and computed pages are not catalog links).
+PAGE_TARGET = r'MenuNavigate\(\s*(kMenuPage\w+|\d+)\s*[,)]'
+
 def route_tables(text):
     tables = {}
     for page, rows in re.findall(r'^SKEETO_MENU_ROUTE\((\w+),\s*\(([^)]*)\)', text, re.M):
@@ -405,7 +408,7 @@ def build(*, table_targets=None):
                 while at<len(clean) and clean[at].isspace():at+=1
                 end=end_pair(clean,at) if clean[at]=='{' else clean.find(';',at)+1
                 if sub not in subpages(part,match.start(),condition) or not page_visible(part,match.start(),page,constants):continue
-                values=set(re.findall(r'g_menuPage\s*=\s*(kMenuPage\w+|\d+)\s*;',part[at:end]))
+                values=set(re.findall(PAGE_TARGET,part[at:end]))
                 if len(values)==1:targets.add(number(values.pop()))
         return targets.pop() if len(targets)==1 else -1
     page_info, graph, raw = {}, {}, []
@@ -443,7 +446,7 @@ def build(*, table_targets=None):
         # Only named navigation actions are eligible. This never interprets a
         # toggle, reset, preview or editor action as something safe to execute.
         if not re.search(r'::(?:Open|Select).*',match[1]):continue
-        targets=set(re.findall(r'g_menuPage\s*=\s*(kMenuPage\w+|\d+)\s*;',segment))
+        targets=set(re.findall(PAGE_TARGET,segment))
         if len(targets)==1:action_targets[match[1]]=number(targets.pop())
     # A table with action-only rows still gets its text from the real painter.
     cases = list(re.finditer(r'\bcase\s+(\w+::\w+)\s*:', source))
@@ -592,7 +595,7 @@ def build(*, table_targets=None):
                         target=numbered_target(*slot)
                         add(*slot,match[1],zh,target=target);occupied.add(slot)
     for pages,_,part in page_branches(key,constants):
-        for value in re.findall(r'g_menuPage\s*=\s*(kMenuPage\w+|\d+)\s*;',part):
+        for value in re.findall(PAGE_TARGET,part):
             target=number(value)
             if target>0 and target in page_info:
                 for page in pages:

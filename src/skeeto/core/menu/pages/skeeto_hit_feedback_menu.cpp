@@ -10,16 +10,14 @@
 bool HitFeedbackMenuKey(int digit) {
 	if (g_menuPage != kMenuPageHitFeedback) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageRoot;
-		g_menuSub = 0;
+		MenuNavigate(kMenuPageRoot);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
 	const HitFeedbackMenuItem* item = HitFeedbackMenuItemAt(g_menuSub, digit);
 	if (!item) return false;
 	if (item->targetPage >= 0) {
-		g_menuPage = item->targetPage;
-		g_menuSub = 0;
+		MenuNavigate(item->targetPage);
 		if (item->action == HitFeedbackMenuAction::OpenFeedbackPicker) FeedbackPickerCollect();
 		MenuMarkDirty();
 		return true;

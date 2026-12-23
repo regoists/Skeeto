@@ -467,7 +467,7 @@ static NetGraphSettingsReg g_netGraphSettingsReg;
 bool NetGraphHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageNetGraphHud) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageCustomHudHub;
+		MenuNavigate(kMenuPageCustomHudHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

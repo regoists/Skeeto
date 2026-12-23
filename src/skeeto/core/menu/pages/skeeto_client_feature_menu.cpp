@@ -29,8 +29,7 @@ bool ClientFeatureHubMenuKey(int digit) {
 
 	if (g_menuPage == kMenuPageSilentSi) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageClientConvenience;
-			g_menuSub = 0;
+			MenuNavigate(kMenuPageClientConvenience);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -68,9 +67,7 @@ bool ClientFeatureHubMenuKey(int digit) {
 
 	if (g_menuPage == kMenuPageBotNames) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageClientConvenience;
-			g_menuSub = 0;
-			g_menuPagePrev = kMenuPageClientConvenience;
+			MenuNavigate(kMenuPageClientConvenience);
 			g_botNameMenuStatus[0] = 0;
 			EngClientCmd("play buttons/button11");
 			return true;
@@ -94,7 +91,7 @@ bool ClientFeatureHubMenuKey(int digit) {
 		case BotNamesMenuAction::OpenEditRole7:
 			g_botNameMenuRole = (int)item->action - (int)BotNamesMenuAction::OpenEditRole0;
 			g_botNameMenuStatus[0] = 0;
-			g_menuPage = kMenuPageBotNameEdit;
+			MenuNavigate(kMenuPageBotNameEdit);
 			EngClientCmd("play buttons/button14");
 			return true;
 		default:
@@ -104,7 +101,7 @@ bool ClientFeatureHubMenuKey(int digit) {
 
 	if (g_menuPage == kMenuPageBotNameEdit) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageBotNames;
+			MenuNavigate(kMenuPageBotNames);
 			g_botNameMenuStatus[0] = 0;
 			EngClientCmd("play buttons/button11");
 			return true;
@@ -128,8 +125,7 @@ bool ClientFeatureHubMenuKey(int digit) {
 
 	if (g_menuPage == kMenuPageParryFlash) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageSkeetoScript;
-			g_menuSub = 2;
+			MenuNavigate(kMenuPageSkeetoScript);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -163,9 +159,7 @@ bool ClientFeatureHubMenuKey(int digit) {
 
 	if (g_menuPage == kMenuPageThrowLand) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageWorldHud;
-			MenuSubSync();
-			g_menuSub = ThrowLandParentSubpageForMenu();
+			MenuNavigate(kMenuPageWorldHud, ThrowLandParentSubpageForMenu());
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -201,8 +195,7 @@ bool WorldHudPagesMenuKey(int digit) {
 	const auto notice = WorldNoticeMenuTargetForPage(g_menuPage);
 	if (g_menuPage == kMenuPageWorldHud || notice.item) {
 		if (digit == 0) {
-			g_menuPage = notice.item ? kMenuPageWorldHud : 0;
-			if (notice.item) g_menuSub = notice.parentSub;
+			MenuNavigate(notice.item ? kMenuPageWorldHud : 0);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -224,8 +217,7 @@ bool WorldHudPagesMenuKey(int digit) {
 		const WorldHudMenuItem* item = notice.item ? notice.item : WorldHudMenuItemAt(g_menuSub, digit);
 		if (!item) return true;
 		if (!notice.item && item->targetPage >= 0) {
-			g_menuPage = item->targetPage;
-			g_menuSub = 0;
+			MenuNavigate(item->targetPage);
 			EngClientCmd("play buttons/button14");
 			return true;
 		}
@@ -343,8 +335,7 @@ bool WorldHudPagesMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageInfectedHp) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageWorldHud;
-			g_menuSub = 0;
+			MenuNavigate(kMenuPageWorldHud);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -367,8 +358,7 @@ bool WorldHudPagesMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageStaggerHud) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageWorldHud;
-			g_menuSub = 0;
+			MenuNavigate(kMenuPageWorldHud);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -392,8 +382,7 @@ bool WorldHudPagesMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageSiHeadMark) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageWorldHud;
-			g_menuSub = SiHeadMarkParentSubpage();
+			MenuNavigate(kMenuPageWorldHud);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -417,8 +406,7 @@ bool WorldHudPagesMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageWorldTankPredict) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageWorldHud;
-			g_menuSub = WorldTankPredictParentSubpage();
+			MenuNavigate(kMenuPageWorldHud);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}

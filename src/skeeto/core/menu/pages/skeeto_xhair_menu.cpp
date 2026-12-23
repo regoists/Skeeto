@@ -218,7 +218,7 @@ bool XhairMenuAdjust(int dir) {
 bool XhairMenuKey(int digit) {
 	if (g_menuPage == kMenuPageCrosshairHub) {
 	if (digit == 0) {
-		g_menuPage = 0;
+		MenuNavigate(0);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
@@ -234,19 +234,19 @@ bool XhairMenuKey(int digit) {
 		EngClientCmd("play buttons/button14");
 		return true;
 	case CrosshairHubMenuAction::OpenStatic:
-		g_menuPage = kMenuPageStaticCrosshair;
+		MenuNavigate(kMenuPageStaticCrosshair);
 		EngClientCmd("play buttons/button14");
 		return true;
 	case CrosshairHubMenuAction::OpenRing:
-		g_menuPage = kMenuPageRingCrosshair;
+		MenuNavigate(kMenuPageRingCrosshair);
 		EngClientCmd("play buttons/button14");
 		return true;
 	case CrosshairHubMenuAction::OpenTexture:
-		g_menuPage = kMenuPageTextureCrosshair;
+		MenuNavigate(kMenuPageTextureCrosshair);
 		EngClientCmd("play buttons/button14");
 		return true;
 	case CrosshairHubMenuAction::OpenThirdPerson:
-		g_menuPage = kMenuPageXhairThirdPerson;
+		MenuNavigate(kMenuPageXhairThirdPerson);
 		EngClientCmd("play buttons/button14");
 		return true;
 	case CrosshairHubMenuAction::ToggleHideOnReach:
@@ -260,7 +260,7 @@ bool XhairMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageStaticCrosshair) {
 	if (digit == 0) {
-		g_menuPage = kMenuPageCrosshairHub;
+		MenuNavigate(kMenuPageCrosshairHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
@@ -292,7 +292,7 @@ bool XhairMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageRingCrosshair) {
 	if (digit == 0) {
-		g_menuPage = kMenuPageCrosshairHub;
+		MenuNavigate(kMenuPageCrosshairHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
@@ -316,8 +316,7 @@ bool XhairMenuKey(int digit) {
 			g_optGunDebugSpread ? 1 : 0, EngLocal());
 		break;
 	case RingCrosshairMenuAction::OpenCf:
-		g_menuPage = kMenuPageCfCrosshair;
-		g_menuSub = 0;
+		MenuNavigate(kMenuPageCfCrosshair);
 		MenuMarkDirty();
 		EngClientCmd("play buttons/button14");
 		return true;
@@ -333,7 +332,7 @@ bool XhairMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageTextureCrosshair) {
 	if (digit == 0) {
-		g_menuPage = kMenuPageCrosshairHub;
+		MenuNavigate(kMenuPageCrosshairHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
@@ -369,7 +368,7 @@ bool XhairMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageXhairThirdPerson) {
 	if (digit == 0) {
-		g_menuPage = kMenuPageCrosshairHub;
+		MenuNavigate(kMenuPageCrosshairHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

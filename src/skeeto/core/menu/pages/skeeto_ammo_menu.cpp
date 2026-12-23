@@ -6,7 +6,7 @@
 static bool AmmoGfxHudMenuKeyImpl(int digit, int dir) {
 	if (g_menuPage != kMenuPageAmmoGfxHud) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageCustomHudHub;
+		MenuNavigate(kMenuPageCustomHudHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
@@ -44,7 +44,7 @@ static bool AmmoGfxHudMenuKeyImpl(int digit, int dir) {
 static bool UpgradeAmmoHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageUpgradeAmmoHud) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageCustomHudHub;
+		MenuNavigate(kMenuPageCustomHudHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
@@ -79,7 +79,7 @@ static bool UpgradeAmmoHudMenuKeyImpl(int digit) {
 static bool ExtraAmmoHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageExtraAmmoHud) return false;
 		if (digit == 0) {
-			g_menuPage = kMenuPageCustomHudHub;
+			MenuNavigate(kMenuPageCustomHudHub);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}

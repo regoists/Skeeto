@@ -12,8 +12,8 @@ bool SafeMusicMenuKey(int digit) {
 	if (g_menuPage != kMenuPageSafeMusic && g_menuPage != kMenuPageSafeMusicList) return false;
 
 	if (digit == 0) {
-		g_menuPage = g_menuPage == kMenuPageSafeMusicList ? kMenuPageSafeMusic : 9;
-		g_menuSub = 0;
+		MenuNavigate(g_menuPage == kMenuPageSafeMusicList ? kMenuPageSafeMusic : kMenuPageCombatVisual);
+		MenuNavigate(g_menuPage);
 		SafeMusicLeaveMenu();
 		EngClientCmd("play buttons/button11");
 		return true;
@@ -22,8 +22,7 @@ bool SafeMusicMenuKey(int digit) {
 		const int index = SafeMusicTrackIndexAt(g_menuSub, digit);
 		if (index >= 0) {
 			SafeMusicSelectTrack(index);
-			g_menuPage = kMenuPageSafeMusic;
-			g_menuSub = 0;
+			MenuNavigate(kMenuPageSafeMusic);
 			SaveSettings();
 			EngClientCmd("play buttons/button14");
 		}
@@ -33,8 +32,7 @@ bool SafeMusicMenuKey(int digit) {
 	if (!item) return false;
 	switch (item->action) {
 	case SafeMusicMenuAction::OpenTrackList:
-		g_menuPage = kMenuPageSafeMusicList;
-		g_menuSub = 0;
+		MenuNavigate(kMenuPageSafeMusicList);
 		break;
 	default:
 		break;

@@ -7,8 +7,7 @@
 static bool ClientDmgNumMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageClientDmgNum) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageWorldHud;
-		g_menuSub = 0;
+		MenuNavigate(kMenuPageWorldHud);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

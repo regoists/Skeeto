@@ -14,7 +14,7 @@ bool MenuShellRootKey(int digit) {
 	if (g_menuPage != kMenuPageRoot) return false;
 	if (digit == 0) {
 		if (g_menuSub > 0) {
-			g_menuSub = 0;
+			MenuNavigate(g_menuPage);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -27,17 +27,15 @@ bool MenuShellRootKey(int digit) {
 	case MenuRootAction::OpenSearch:
 		if (MenuShellDiscoveryRequest(true)) EngClientCmd("play buttons/button14"); return true;
 	case MenuRootAction::OpenPage:
-		g_menuPage = item->targetPage;
-		if (item->resetSubpage) g_menuSub = 0;
+		MenuNavigate(item->targetPage);
 		break;
 	case MenuRootAction::OpenSoundMixer:
-		g_menuPage = item->targetPage;
-		g_menuSub = 0;
+		MenuNavigate(item->targetPage);
 		g_soundVolumeMenuSel = 0;
 		g_soundVolumeAuxSel = -1;
 		break;
 	case MenuRootAction::OpenCareerArchive:
-		g_menuPage = item->targetPage;
+		MenuNavigate(item->targetPage);
 		CareerArchiveRefresh();
 		break;
 	case MenuRootAction::OpenChangelog:
@@ -53,7 +51,7 @@ bool MenuShellRootKey(int digit) {
 bool MenuShellStyleKey(int digit) {
 	if (g_menuPage != kMenuPageMenuStyle) return false;
 	if (digit == 0) {
-		g_menuPage = 0;
+		MenuNavigate(0);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

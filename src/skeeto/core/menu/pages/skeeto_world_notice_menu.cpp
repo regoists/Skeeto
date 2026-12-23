@@ -15,7 +15,7 @@
 bool FinaleHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageFinaleHud) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageCustomHudHub;
+		MenuNavigate(kMenuPageCustomHudHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
@@ -64,7 +64,7 @@ bool FinaleHudMenuAdjust(int dir) {
 static bool DirectorHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageDirectorHud) return false;
 		if (digit == 0) {
-			g_menuPage = kMenuPageCustomHudHub;
+			MenuNavigate(kMenuPageCustomHudHub);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -93,7 +93,7 @@ static bool DirectorHudMenuKeyImpl(int digit) {
 static bool DirectorPhaseHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageDirectorPhaseHud) return false;
 		if (digit == 0) {
-			g_menuPage = kMenuPageCustomHudHub;
+			MenuNavigate(kMenuPageCustomHudHub);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -130,7 +130,7 @@ static bool DirectorPhaseHudMenuKeyImpl(int digit) {
 
 static bool WitchStartleHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageWitchStartleHud) return false;
-		if (digit == 0) { g_menuPage = kMenuPageCustomHudHub; EngClientCmd("play buttons/button11"); return true; }
+		if (digit == 0) { MenuNavigate(kMenuPageCustomHudHub); EngClientCmd("play buttons/button11"); return true; }
 		const WitchStartleHudMenuItem* item = MenuRowAt(kWitchStartleHudMenuItems, g_menuSub, digit);
 		if (!item) return false;
 		switch (item->action) {
@@ -167,7 +167,7 @@ static bool WitchStartleHudMenuKeyImpl(int digit) {
 static bool TankSpawnNoticeMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageTankSpawnNotice) return false;
 		if (digit == 0) {
-			g_menuPage = kMenuPageCustomHudHub;
+			MenuNavigate(kMenuPageCustomHudHub);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -209,7 +209,7 @@ static bool TankSpawnNoticeMenuKeyImpl(int digit) {
 static bool TankRockNoticeMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageTankRockNotice) return false;
 		if (digit == 0) {
-			g_menuPage = kMenuPageCustomHudHub;
+			MenuNavigate(kMenuPageCustomHudHub);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -262,7 +262,7 @@ static void ResetUnusedPresenceSamples() {
 static bool SiPresenceHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageSiPresenceHud) return false;
 		if (digit == 0) {
-			g_menuPage = kMenuPageCustomHudHub;
+			MenuNavigate(kMenuPageCustomHudHub);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -307,7 +307,7 @@ static bool SiPresenceHudMenuKeyImpl(int digit) {
 static bool TankTargetHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageTankTargetHud) return false;
 		if (digit == 0) {
-			g_menuPage = kMenuPageCustomHudHub;
+			MenuNavigate(kMenuPageCustomHudHub);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -341,7 +341,7 @@ static bool TankTargetHudMenuKeyImpl(int digit) {
 static bool DamageSourceHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageDamageSourceHud) return false;
 		if (digit == 0) {
-			g_menuPage = kMenuPageCustomHudHub;
+			MenuNavigate(kMenuPageCustomHudHub);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -377,7 +377,7 @@ static bool DamageSourceHudMenuKeyImpl(int digit) {
 static bool FriendlyFireHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageFriendlyFireHud) return false;
 		if (digit == 0) {
-			g_menuPage = kMenuPageCustomHudHub;
+			MenuNavigate(kMenuPageCustomHudHub);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -416,7 +416,7 @@ static bool FriendlyFireHudMenuKeyImpl(int digit) {
 static bool SiAggroHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageSiAggroHud) return false;
 		if (digit == 0) {
-			g_menuPage = kMenuPageCustomHudHub;
+			MenuNavigate(kMenuPageCustomHudHub);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -448,7 +448,7 @@ static bool SiAggroHudMenuKeyImpl(int digit) {
 static bool WitchRageHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageWitchRageHud) return false;
 		if (digit == 0) {
-			g_menuPage = kMenuPageCustomHudHub;
+			MenuNavigate(kMenuPageCustomHudHub);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -483,7 +483,7 @@ static bool WitchRageHudMenuKeyImpl(int digit) {
 static bool BossDmgBoardHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageBossDmgBoardHud) return false;
 		if (digit == 0) {
-			g_menuPage = kMenuPageCustomHudHub;
+			MenuNavigate(kMenuPageCustomHudHub);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -515,7 +515,7 @@ static bool BossDmgBoardHudMenuKeyImpl(int digit) {
 static bool IgniteHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageIgniteHud) return false;
 		if (digit == 0) {
-			g_menuPage = kMenuPageCustomHudHub;
+			MenuNavigate(kMenuPageCustomHudHub);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -547,7 +547,7 @@ static bool IgniteHudMenuKeyImpl(int digit) {
 static bool WitchHpHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageWitchHpHud) return false;
 		if (digit == 0) {
-			g_menuPage = kMenuPageCustomHudHub;
+			MenuNavigate(kMenuPageCustomHudHub);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -585,7 +585,7 @@ bool WorldNoticeHudMenuKey(int digit) {
 	if (g_menuPage == kMenuPageBossPresenceHud) {
 		auto& boss = g_bossPresence;
 		if (!digit) {
-			g_menuPage = kMenuPageCustomHudHub;
+			MenuNavigate(kMenuPageCustomHudHub);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}

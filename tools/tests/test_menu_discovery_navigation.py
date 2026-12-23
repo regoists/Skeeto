@@ -21,10 +21,14 @@ PRELUDE = r'''
 #include <string>
 #include "shared/skeeto_ui_text.cpp"
 #include "ui_main/skeeto_mainui_services.h"
-int g_menuPage=0,g_menuPagePrev=0,g_menuSub=0,g_navMenuSel=0,g_radarMenuSel=0,g_vmSelected=0,g_soundVolumeMenuSel=0,g_soundVolumeAuxSel=-1;
+int g_menuPage=0,g_menuSub=0,g_navMenuSel=0,g_radarMenuSel=0,g_vmSelected=0,g_soundVolumeMenuSel=0,g_soundVolumeAuxSel=-1;
 bool g_menuVisible=true,g_menuParked=false;
 int g_menuChoiceDigit=0;
 int MenuChoiceDigit(){return g_menuChoiceDigit;}
+void MenuClearChoice(){g_menuChoiceDigit=0;}
+DWORD g_menuCmdStamp=0,g_menuIgnoreOpenUntil=0;void* g_engine=reinterpret_cast<void*>(1);
+bool EngInGame(){return true;}bool EngConnected(){return true;}bool SkeetoFeaturesOn(){return true;}
+void MenuShow(bool){}void Log(const char*,...){}
 int g_sktFontEpoch=1,g_menuFontFlags=0;int g_menuClientCw=1920,g_menuClientCh=1080;int g_uiFont=18;float g_menuScale=1;
 int dirty=0,actions=0,refresh=0,measurements=0,searchClicks=0;int g_menuDiscoveryAnchor=-1;
 std::atomic_bool g_mainUiMenuContext{false},g_mainUiInputReady{true};
@@ -71,7 +75,7 @@ int main(){
  MenuProcessKey(1);wcscpy_s(input,L"viewmodel 镜像");nextResult=MainUiTextResult::Accepted;
  WorkerGate();assert(g_menuSearchRequest);auto ready=nextResult;nextResult=MainUiTextResult::None;MenuDiscoveryPump();assert(g_menuSearchRequest);nextResult=ready;MenuDiscoveryPump();assert(!wcscmp(g_menuSearch.query,L"viewmodel 镜像"));g_menuParked=false;
  const int mirror=Find(L"全局镜像反转",kMenuPageViewModel);
- Select(mirror);assert(g_menuPage==kMenuPageViewModel&&g_menuSub==0&&g_menuPagePrev==g_menuPage);
+ Select(mirror);assert(g_menuPage==kMenuPageViewModel&&g_menuSub==0);
  assert(actions==0&&wcsstr(MenuDiscoveryHeading(L"title"),L"[2]"));
  MenuProcessKey(0);assert(g_menuPage==kMenuPageSearch&&!wcscmp(g_menuSearch.query,L"viewmodel 镜像"));
  // Reordered feedback rows still use their visible digits when located from search.
@@ -148,19 +152,21 @@ class Navigation(unittest.TestCase):
         fixture += '#include "menu/shell/skeeto_menu_shell_pages.h"\n'
         fixture += '#include "menu/shell/skeeto_menu_discovery_host.h"\n'
         fixture += 'MenuReturnFrame g_menuReturnStack[kMenuReturnStackCapacity]{};int g_menuReturnDepth=0;\n'
-        fixture += 'void MenuReturnReset(){g_menuReturnDepth=0;}\n'
+        fixture += 'void MenuReturnReset(){g_menuReturnDepth=0;g_menuDiscoveryAnchor=-1;}\n'
         fixture += 'int MenuDiscoveryAnchor(){return g_menuDiscoveryAnchor;}\n'
         fixture += 'void MenuDiscoverySetAnchor(int anchor){g_menuDiscoveryAnchor=anchor;}\n'
         fixture += 'MenuReturnFrame* MenuReturnStackSlot(int depth){return depth>=0&&depth<kMenuReturnStackCapacity?&g_menuReturnStack[depth]:nullptr;}\n'
         fixture += 'int MenuReturnDepth(){return g_menuReturnDepth;}void MenuReturnSetDepth(int d){g_menuReturnDepth=d;}\n'
-        fixture += 'void EngClientCmd(const char*){++searchClicks;}void MenuToggle(){MenuDiscoveryCancelInput();g_menuVisible=!g_menuVisible;}\n'
+        fixture += 'void EngClientCmd(const char*){++searchClicks;}\n'
+        fixture += 'void MenuToggle(){' + gen.body(input_runtime, r'^void MenuToggle\(\)\s*\{') + '}\n'
+        fixture += 'void MenuOpenPage(int target){' + gen.body(input_runtime, r'^void MenuOpenPage\(int target\)\s*\{') + '}\n'
         fixture += 'bool SkeetoOpenRootDoc(const char*,const wchar_t*){++actions;return true;}\n'
         fixture += 'bool MenuShellDiscoveryRequest(bool newSearch){' + gen.body(runtime, r'^bool MenuShellDiscoveryRequest\(bool newSearch\)\s*\{') + '}\n'
         fixture += 'bool MenuShellRootKey(int digit){' + gen.body(root_keys, r'^bool MenuShellRootKey\(int digit\)\s*\{') + '}\n'
         fixture += 'int MenuShellRootSubForTargetPage(int targetPage){' + gen.body(root_keys, r'^int MenuShellRootSubForTargetPage\(int targetPage\)\s*\{') + '}\n'
-        fixture += 'void MenuProcessKeyImpl(int digit){if(MenuDiscoveryPage(g_menuPage)){MenuDiscoveryKey(digit);return;}if(MenuShellRootKey(digit))return;else if(digit==0)g_menuPage=0;else ++actions;}\n'
+        fixture += 'void MenuProcessKeyImpl(int digit){if(MenuDiscoveryPage(g_menuPage)){MenuDiscoveryKey(digit);return;}if(MenuShellRootKey(digit))return;else if(digit==0)MenuNavigate(0);else ++actions;}\n'
         dispatch = locate("skeeto_menu_route_dispatch.cpp").read_text(encoding="utf-8-sig")
-        fixture += gen.body(dispatch, r"^void MenuShowSubpage\(int page, int sub\)\s*\{").join(("void MenuShowSubpage(int page, int sub) {", "}\n"))
+        fixture += 'void MenuNavigate(int page,int sub,int navSelection,int anchor){' + gen.body(dispatch, r"^void MenuNavigate\(int page, int sub, int navSelection, int anchor\)\s*\{") + '}\n'
         fixture += discovery_body
         fixture += 'void WorkerGate(){' + gen.body(input_runtime, r'if \(!ingame && g_mainUiMenuContext\.load') + '}\n'
         fixture += 'void MenuProcessKey(int digit){' + gen.body(input_runtime, r'^(?:static )?void MenuProcessKey\(int digit\)\s*\{') + '}\n' + TEST

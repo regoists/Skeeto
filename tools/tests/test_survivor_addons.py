@@ -122,6 +122,12 @@ MENU_HARNESS = r'''
 #include <initializer_list>
 #include "shared/skeeto_ui_text.cpp"
 static constexpr int kMenuItemsPerPage=9,kMenuPageSkeetoScript=31;
+template <typename Item, size_t N>
+static const Item* MenuRowAt(const Item (&items)[N], int subpage, int digit) {
+	if (subpage < 0 || digit < 1 || digit > kMenuItemsPerPage) return nullptr;
+	const int index = subpage * kMenuItemsPerPage + digit - 1;
+	return index < (int)N ? &items[index] : nullptr;
+}
 static constexpr int kMenuPageHoldSemiSetup=101,kMenuPageShotgunReload=102;
 static constexpr int kMenuPageDissolveSetup=103,kMenuPageAcidOutlineSetup=104;
 static constexpr int kMenuPageTongueCutHud=105,kMenuPageLastMusic=106;
@@ -132,6 +138,7 @@ static constexpr int kMenuPageSupplyScan=140;
 static constexpr int kMenuPageAlarmCarGlow=147,kMenuPageClientPerf=148,kMenuPageFpb=153;
 static constexpr int kMenuPageDamageKillHud=154;
 static int g_menuPage=31,g_menuSub=0,g_viewRollAdjSel=0;
+static void MenuNavigate(int page, int sub = 0, int = -1, int = -2) { g_menuPage = page; g_menuSub = sub; }
 static void LastMusicBeginMenu(){}
 static bool g_optClientLowHealthCue=false,g_optClientHealFade=false;
 static bool g_optClientEmptyMagSound=false,g_optClientLowAmmoSound=false;
@@ -162,7 +169,7 @@ int main(){
  }
  int written=saves;TestBackItemDigit(10);if(saves!=written)return 9;
  written=saves;for(int d=6;d<=9;++d)TestBackItemDigit(d);if(saves!=written)return 12;
- TestBackItemDigit(0);if(g_menuPage!=kMenuPageSkeetoScript||g_menuSub!=1)return 10;
+ TestBackItemDigit(0);if(g_menuPage!=kMenuPageSkeetoScript||g_menuSub!=0)return 10;
  for(int index=0;index<SkeetoScriptMenuItemCount();++index){
   const auto& item=kSkeetoScriptMenuItems[index];
   g_menuPage=kMenuPageSkeetoScript;g_menuSub=index/9;

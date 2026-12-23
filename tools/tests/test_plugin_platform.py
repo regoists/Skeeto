@@ -80,7 +80,7 @@ std::atomic_bool g_run{true};
 extern "C" __declspec(dllexport) void __cdecl StopHost(){g_run=false;}
 std::atomic_bool g_ready{true},g_uiEnglish{false};
 static bool g_menuVisible=true,g_menuParked=false,g_optPluginPlatform=false,g_optForceMenuBind=true;
-static int g_menuPage=134,g_menuSub=0,g_menuPagePrev=-1;
+static int g_menuPage=134,g_menuSub=0;
 static int g_navMenuSel=0,g_radarMenuSel=0,g_vmSelected=0;
 static constexpr int kMenuPageViewModel=999;
 static int NavMenuPageFirstSetting(int,int){return 0;}
@@ -91,6 +91,9 @@ static void RequestDeferredSettingsSave(DWORD) {}
 static constexpr int kMenuPagePluginPlatform=134,kMenuPagePluginPage=135,kMenuItemsPerPage=9,kPaintUiPanels=2;
 static void MenuMarkDirty(){}
 static int MenuPageCountForItems(int n){return n?(n+8)/9:1;}
+#include "menu/shell/skeeto_menu_navigate.h"
+void MenuClearChoice(){}
+static void MenuDiscoverySetAnchor(int){}
 #include "menu_adapter.inc"
 int wmain(int argc,wchar_t** argv){
  assert(argc==3);const int mode=_wtoi(argv[2]);
@@ -101,10 +104,10 @@ int wmain(int argc,wchar_t** argv){
  if(mode==103){assert(skplugins::Count()==2);assert(skplugins::At(1)->state==skplugins::State::DuplicateId);return 0;}
  if(mode==113){assert(skplugins::Count()==2);assert(skplugins::At(1)->state==skplugins::State::DuplicateId);return 0;}
  if(mode==118){
-  assert(skplugins::Count()==18);g_menuPagePrev=kMenuPagePluginPlatform;g_menuSub=2;
-  PluginMenuStep(1);MenuSubSync();assert(g_menuPage==kMenuPagePluginPage && g_pluginMenuSlot==17);
-  PluginMenuStep(0);MenuSubSync();assert(g_menuPage==kMenuPagePluginPlatform && g_menuSub==2);
-  PluginMenuStep(0);MenuSubSync();assert(g_menuPage==0 && g_menuSub==2);return 0;
+  assert(skplugins::Count()==18);g_menuSub=2;
+  PluginMenuStep(1);assert(g_menuPage==kMenuPagePluginPage && g_pluginMenuSlot==17);
+  PluginMenuStep(0);assert(g_menuPage==kMenuPagePluginPlatform && g_menuSub==2);
+  PluginMenuStep(0);assert(g_menuPage==0 && g_menuSub==2);return 0;
  }
  if(mode==109){assert(skplugins::Count()==1 && skplugins::Stats().loads==1 && !skplugins::NeedsPaint());assert(!GetModuleHandleW(L"zremaining.dll"));return 0;}
  assert(skplugins::Count()==1);const auto* r=skplugins::At(0);assert(r);
@@ -180,8 +183,8 @@ def main():
         helpers=['PluginMenuSnapshotReady','PluginMenuPageCount','PluginMenuRefresh','PluginMenuPaintPump','PluginMenuEnter','PluginMenuStep','PluginHubMenuAdjust']
         key_source = locate("skeeto_sound_volume_runtime.cpp").read_text(encoding="utf-8")
         key_handler = definition(key_source, 'MenuEatsButtonCode')
-        _runtime_for_sync=locate("skeeto_menu_route_dispatch.cpp").read_text(encoding="utf-8").replace('void MenuS','static void MenuS')
-        sub_sync=definition(_runtime_for_sync,'MenuShowSubpage')+'\n'+definition(_runtime_for_sync,'MenuSubSync')
+        _runtime_for_sync=locate("skeeto_menu_route_dispatch.cpp").read_text(encoding="utf-8")
+        sub_sync=definition_loose(_runtime_for_sync,'MenuNavigate')
         (tmp/"menu_adapter.inc").write_text(prefix+'\n'.join(definition_loose(menu,name) for name in helpers)+'\n'+key_handler+'\n'+sub_sync,encoding="utf-8")
         (tmp / "c_header.c").write_text('#include "skeeto_plugin_api.h"\n_Static_assert(sizeof(void*)==4,"x86");\n_Static_assert(sizeof(SktPluginInfo)==44,"ABI");\n_Static_assert(sizeof(SktMenuItem)==80,"ABI");\nint main(void){return 0;}\n', encoding="utf-8")
         flags = ("/MT", *CPP17, "/W3", "/WX", "/D_CRT_SECURE_NO_WARNINGS")

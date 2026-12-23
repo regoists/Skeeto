@@ -19,6 +19,7 @@ extern int g_localUserId;
 extern std::atomic_bool g_listenHost;
 extern bool g_optLocalCharChange;
 extern bool g_optKillFx;
+#include "menu/shell/skeeto_menu_navigate.h"
 extern int g_menuPage;
 extern int g_menuSub;
 extern bool g_menuVisible;

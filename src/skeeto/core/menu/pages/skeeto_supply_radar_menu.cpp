@@ -53,15 +53,10 @@ bool SupplyRadarMenuKey(int digit) {
 	if (!RadarMenuPage(g_menuPage)) return false;
 	if (digit == 0) {
 		if (g_menuPage == kMenuPageSupplyRadar) {
-			g_menuPage = 0;
-			g_menuSub = 1;
-			g_menuPagePrev = 0;
+			MenuNavigate(0, 1);
 		} else {
-			g_menuPage = kMenuPageSupplyRadar;
-			g_menuSub = 0; // filter and layout both open from the radar page
-			g_menuPagePrev = kMenuPageSupplyRadar;
+			MenuNavigate(kMenuPageSupplyRadar); // filter and layout both open from the radar page
 		}
-		g_radarMenuSel = RadarMenuSettingIndex(g_menuPage, g_menuSub, 0);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
@@ -77,13 +72,11 @@ bool SupplyRadarMenuKey(int digit) {
 		} else {
 			switch (item->action) {
 			case RadarMenuAction::OpenItemFilter:
-				g_menuPage = kMenuPageSupplyRadarItems;
-				g_menuSub = 0;
+				MenuNavigate(kMenuPageSupplyRadarItems);
 				break;
 			case RadarMenuAction::OpenLayout:
 				if (g_optSupplyRadar) {
-					g_menuPage = kMenuPageSupplyRadarLayout;
-					g_menuSub = 0;
+					MenuNavigate(kMenuPageSupplyRadarLayout);
 				}
 				break;
 			case RadarMenuAction::ResetLayout:

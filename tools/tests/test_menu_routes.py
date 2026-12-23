@@ -128,8 +128,8 @@ static int MenuHintGap() { return 2; }
 static int SurfWrapDesign(int y, COLORREF, const wchar_t*, int) { return y + 20; }
 static const wchar_t* SKEETO_VERSION_W = L"0";
 static int g_menuPage = 1, g_menuSub;
+static void MenuNavigate(int page, int sub = 0, int = -1, int = -2) { g_menuPage = page; g_menuSub = sub; }
 constexpr int kMenuPageSiHeadMark = 1, kMenuPageWorldHud = 2;
-static int SiHeadMarkParentSubpage() { return 0; }
 enum { kSiHeadMarkSmoker, kSiHeadMarkBoomer, kSiHeadMarkHunter, kSiHeadMarkSpitter, kSiHeadMarkJockey, kSiHeadMarkCharger, kSiHeadMarkWitch, kSiHeadMarkTank };
 static bool master, kinds[8];
 static bool SiHeadMarkEnabled() { return master; }

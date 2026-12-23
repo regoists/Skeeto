@@ -59,16 +59,14 @@ bool OverlayHudHubMenuAdjust(int direction) {
 bool OverlayHudHubMenuKey(int digit) {
 	if (g_menuPage != kMenuPageOverlayHud && !OverlayHudEditPage(g_menuPage)) return false;
 	if (digit == 0) {
-		g_menuPage = OverlayHudEditPage(g_menuPage) ? kMenuPageOverlayHud : kMenuPageCustomHudHub;
-		g_menuSub = 0;
+		MenuNavigate(OverlayHudEditPage(g_menuPage) ? kMenuPageOverlayHud : kMenuPageCustomHudHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
 	if (g_menuPage == kMenuPageOverlayHud) {
 		const OverlayHudRootMenuItem* item = OverlayHudRootMenuItemAt(g_menuSub, digit);
 		if (!item) return false;
-		g_menuPage = item->targetPage;
-		g_menuSub = 0;
+		MenuNavigate(item->targetPage);
 	} else {
 		const auto* editPage = OverlayHudRootMenuItemForPage(g_menuPage);
 		if (!editPage) return false;

@@ -48,7 +48,7 @@ void MenuDiscoveryLayout() {
 	if (g_menuSearchRows != rows) {
 		const int first = g_menuSub * g_menuSearchRows;
 		g_menuSearchRows = rows;
-		g_menuSub = first / rows;
+		MenuNavigate(g_menuPage, first / rows);
 		++g_menuDiscoveryRevision;
 	}
 }
@@ -66,7 +66,7 @@ bool MenuDiscoveryRequest(bool newSearch) {
 	if (!ticket) { MenuDiscoveryNotice(false); return false; }
 	g_menuSearchRequest = ticket;
 	g_menuSearchNewRequest = newSearch;
-	if (newSearch) MenuShowSubpage(kMenuPageSearch, 0);
+	if (newSearch) MenuNavigate(kMenuPageSearch);
 	MenuMarkDirty();
 	return true;
 }
@@ -75,7 +75,8 @@ void MenuDiscoveryRestore(const MenuReturnFrame& frame) {
 		g_menuSearch.Search(frame.discoveryQuery);
 		++g_menuDiscoveryRevision;
 	}
-	MenuDiscoverySetAnchor(MenuDiscoveryPage(frame.parentPage) ? -1 : frame.discoveryAnchor);
+	MenuNavigate(frame.parentPage, frame.parentSub, frame.parentNavSelection,
+		MenuDiscoveryPage(frame.parentPage) ? -1 : frame.discoveryAnchor);
 }
 bool MenuDiscoveryOwnsFocus(HWND foreground) {
 	return MainUiServicesTextOwnsWindow(g_menuSearchRequest.load(std::memory_order_relaxed), reinterpret_cast<std::uintptr_t>(foreground));
@@ -97,7 +98,7 @@ void MenuDiscoveryPump() {
 	g_menuSearchRequest = 0;
 	if (result == MainUiTextResult::Accepted) {
 		g_menuSearch.Search(text);
-		g_menuSub = 0;
+		MenuNavigate(g_menuPage);
 		++g_menuDiscoveryRevision;
 	} else {
 		if (g_menuSearchNewRequest) {
@@ -110,17 +111,15 @@ void MenuDiscoveryPump() {
 }
 static void MenuDiscoveryJump(int index) {
 	const auto& target = kMenuDiscoveryEntries[index].target;
-	MenuShowSubpage(target.page, target.sub);
+	MenuNavigate(target.page, target.sub, -1, index);
 	if (target.page == kMenuPageSoundVolume) g_soundVolumeMenuSel = 0;
 	if (target.page == kMenuPageCareerArchive) CareerArchiveRefresh();
-	MenuDiscoverySetAnchor(index);
 	MenuMarkDirty();
 }
 void MenuDiscoveryKey(int digit) {
 	if (digit == 0) {
 		if (g_menuSearchRequest) { MainUiServicesCancelText(g_menuSearchRequest); g_menuSearchRequest = 0; }
-		g_menuPage = kMenuPageRoot;
-		g_menuSub = 0;
+		MenuNavigate(kMenuPageRoot);
 		return;
 	}
 	if (digit == 1) { MenuDiscoveryRequest(false); return; }

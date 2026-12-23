@@ -26,6 +26,5 @@ extern DWORD g_menuCmdStamp;
 int UiBgA();
 void MenuUpdateScale();
 int MenuPageSubCount(int page);
-void MenuSubSync();
 void ElimInvalidateFont();
 HWND FindGameWindow();

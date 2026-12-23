@@ -6,7 +6,7 @@
 static bool LaserRoundNoticeMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageLaserRoundNotice) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageCustomHudHub;
+		MenuNavigate(kMenuPageCustomHudHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

@@ -11,17 +11,14 @@
 bool CrashGuardHubMenuKey(int digit) {
 	if (g_menuPage == kMenuPageCrashGuard) {
 		if (digit == 0) {
-			g_menuPage = 0;
-			g_menuSub = 1;
-			g_menuPagePrev = 0;
+			MenuNavigate(0, 1);
 			return true;
 		}
 		const CrashGuardMenuItem* item = CrashGuardMenuItemAt(g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case CrashGuardMenuAction::OpenCacheOffload:
-			g_menuPage = kMenuPageCacheOffload;
-			g_menuSub = 0;
+			MenuNavigate(kMenuPageCacheOffload);
 			EngClientCmd("play buttons/button14");
 			return true;
 		case CrashGuardMenuAction::ToggleNoModelDecals:
@@ -42,8 +39,7 @@ bool CrashGuardHubMenuKey(int digit) {
 			EngClientCmd("play buttons/button14");
 			return true;
 		case CrashGuardMenuAction::OpenClearDecals:
-			g_menuPage = kMenuPageClearDecals;
-			g_menuSub = 0;
+			MenuNavigate(kMenuPageClearDecals);
 			EngClientCmd("play buttons/button14");
 			return true;
 		case CrashGuardMenuAction::CycleCacheLimit:
@@ -68,8 +64,7 @@ bool CrashGuardHubMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageClearDecals) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageCrashGuard;
-			g_menuSub = 0;
+			MenuNavigate(kMenuPageCrashGuard);
 			return true;
 		}
 		const ClearDecalsMenuItem* item = ClearDecalsMenuItemAt(g_menuSub, digit);
@@ -101,8 +96,7 @@ bool CrashGuardHubMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageCacheOffload) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageCrashGuard;
-			g_menuSub = 0;
+			MenuNavigate(kMenuPageCrashGuard);
 			return true;
 		}
 		if (digit == 1) {

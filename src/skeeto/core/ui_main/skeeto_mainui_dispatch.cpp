@@ -181,7 +181,7 @@ void MainUiRestore() {
 static void MainUiOpenSettings(int page) {
 	if (!g_menuVisible) MenuToggle();
 	if (!g_menuVisible) return;
-	g_menuPage = page; g_menuSub = 0; g_menuPagePrev = -1;
+	MenuNavigate(page);
 	MenuMarkDirty();
 	g_mainUiInputSeed = true;
 }

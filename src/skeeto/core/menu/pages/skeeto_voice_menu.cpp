@@ -9,7 +9,7 @@
 
 static bool VoiceHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageVoiceHud) return false;
-		if (digit == 0) { g_menuPage = kMenuPageCustomHudHub; EngClientCmd("play buttons/button11"); return true; }
+		if (digit == 0) { MenuNavigate(kMenuPageCustomHudHub); EngClientCmd("play buttons/button11"); return true; }
 		const VoiceHudMenuItem* item = MenuRowAt(kVoiceHudMenuItems, g_menuSub, digit);
 		if (!item) return false;
 		switch (item->action) {
@@ -43,7 +43,7 @@ static bool VoiceHudMenuKeyImpl(int digit) {
 
 static bool BwSelfHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageBwSelfHud) return false;
-		if (digit == 0) { g_menuPage = kMenuPageCustomHudHub; EngClientCmd("play buttons/button11"); return true; }
+		if (digit == 0) { MenuNavigate(kMenuPageCustomHudHub); EngClientCmd("play buttons/button11"); return true; }
 		const BwSelfHudMenuItem* item = MenuRowAt(kBwSelfHudMenuItems, g_menuSub, digit);
 		if (!item) return false;
 		switch (item->action) {

@@ -18,8 +18,7 @@ bool AudioClientMenuKey(int digit) { return AudioClientMenuKeyImpl(digit, 0); }
 static bool AudioClientMenuKeyImpl(int digit, int dir) {
 	if (g_menuPage == kMenuPageGunFeel) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageCombatVisual;
-			g_menuSub = 1;
+			MenuNavigate(kMenuPageCombatVisual);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -48,8 +47,7 @@ static bool AudioClientMenuKeyImpl(int digit, int dir) {
 	}
 	if (g_menuPage == kMenuPageDspLock) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageSoundVolume;
-			g_menuSub = 0;
+			MenuNavigate(kMenuPageSoundVolume);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}

@@ -100,7 +100,7 @@ static void SurvivorGlowAdjustRender(int delta) {
 bool SurvivorGlowMenuKey(int digit) {
 	if (g_menuPage != kMenuPageSurvivorGlow) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageCombatVisual;
+		MenuNavigate(kMenuPageCombatVisual);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

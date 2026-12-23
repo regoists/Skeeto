@@ -6,8 +6,7 @@
 static bool CfgOverrideMenuKeyImpl(int digit, int dir) {
 	if (g_menuPage != kMenuPageCfgOverride) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageClientConvenience;
-		g_menuSub = 0;
+		MenuNavigate(kMenuPageClientConvenience);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

@@ -15,8 +15,7 @@ bool SkeetoScriptHubMenuKey(int digit) {
 	if (g_menuPage != kMenuPageSkeetoScript) return false;
 
 if (digit == 0) {
-	g_menuPage = 0;
-	g_menuSub = 0;
+	MenuNavigate(0);
 	EngClientCmd("play buttons/button11");
 	return true;
 }
@@ -25,26 +24,24 @@ if (!item) return true;
 if (item->action == SkeetoScriptMenuAction::OpenDissolve
 	|| item->action == SkeetoScriptMenuAction::OpenAcidOutline
 	|| item->action == SkeetoScriptMenuAction::OpenTongueCut) {
-	g_menuPage = item->targetPage;
+	MenuNavigate(item->targetPage);
 	EngClientCmd("play buttons/button14");
 	return true;
 }
 if (item->action == SkeetoScriptMenuAction::OpenLastMusic) {
-	g_menuPage = item->targetPage;
-	g_menuSub = 0;
+	MenuNavigate(item->targetPage);
 	LastMusicBeginMenu();
 	MenuMarkDirty();
 	return true;
 }
 if (item->action == SkeetoScriptMenuAction::OpenTpsAim) {
-	g_menuPage = item->targetPage;
-	g_menuSub = 0;
+	MenuNavigate(item->targetPage);
 	MenuMarkDirty();
 	EngClientCmd("play buttons/button14");
 	return true;
 }
 if (item->action == SkeetoScriptMenuAction::OpenCampaignCompletion) {
-	g_menuPage = item->targetPage; g_menuSub = 0;
+	MenuNavigate(item->targetPage);
 	MenuMarkDirty(); EngClientCmd("play buttons/button14"); return true;
 }
 if (item->action == SkeetoScriptMenuAction::ToggleLowHealthCue) {
@@ -98,25 +95,24 @@ if (item->action == SkeetoScriptMenuAction::ToggleClankReload) {
 	return true;
 }
 if (item->action == SkeetoScriptMenuAction::OpenHoldSemi) {
-	g_menuPage = item->targetPage;
+	MenuNavigate(item->targetPage);
 	EngClientCmd("play buttons/button14");
 	return true;
 }
 if (item->action == SkeetoScriptMenuAction::OpenShotgunReload) {
-	g_menuPage = item->targetPage;
+	MenuNavigate(item->targetPage);
 	EngClientCmd("play buttons/button14");
 	return true;
 }
 if (item->action == SkeetoScriptMenuAction::OpenViewRoll) {
-	g_menuPage = item->targetPage;
-	g_menuSub = 0;
+	MenuNavigate(item->targetPage);
 	g_viewRollAdjSel = 0;
 	MenuMarkDirty();
 	EngClientCmd("play buttons/button14");
 	return true;
 }
 if (item->action == SkeetoScriptMenuAction::OpenBackItems) {
-	g_menuPage = item->targetPage; g_menuSub = 0;
+	MenuNavigate(item->targetPage);
 	MenuMarkDirty();
 	EngClientCmd("play buttons/button14");
 	return true;
@@ -156,32 +152,27 @@ if (item->action == SkeetoScriptMenuAction::ToggleGunReverb) {
 }
 if (item->action == SkeetoScriptMenuAction::OpenParry) {
 	ParrySoundRefreshList();
-	g_menuPage = item->targetPage;
-	g_menuSub = 0;
+	MenuNavigate(item->targetPage);
 	EngClientCmd("play buttons/button14");
 	return true;
 }
 if (item->action == SkeetoScriptMenuAction::OpenSupplyScan) {
-	g_menuPage = item->targetPage;
-	g_menuSub = 0;
+	MenuNavigate(item->targetPage);
 	EngClientCmd("play buttons/button14");
 	return true;
 }
 if (item->action == SkeetoScriptMenuAction::OpenAlarmCarGlow) {
-	g_menuPage = item->targetPage;
-	g_menuSub = 0;
+	MenuNavigate(item->targetPage);
 	EngClientCmd("play buttons/button14");
 	return true;
 }
 if (item->action == SkeetoScriptMenuAction::OpenClientPerf) {
-	g_menuPage = item->targetPage;
-	g_menuSub = 0;
+	MenuNavigate(item->targetPage);
 	EngClientCmd("play buttons/button14");
 	return true;
 }
 if (item->action == SkeetoScriptMenuAction::OpenFpb) {
-	g_menuPage = item->targetPage;
-	g_menuSub = 0;
+	MenuNavigate(item->targetPage);
 	EngClientCmd("play buttons/button14");
 	return true;
 }

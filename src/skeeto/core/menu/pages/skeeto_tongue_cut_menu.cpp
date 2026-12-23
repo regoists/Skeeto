@@ -6,9 +6,7 @@
 static bool TongueCutHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageTongueCutHud) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageSkeetoScript;
-		g_menuSub = 1;
-		g_menuPagePrev = kMenuPageSkeetoScript;
+		MenuNavigate(kMenuPageSkeetoScript, 1);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

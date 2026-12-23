@@ -32,9 +32,7 @@ bool TabBoardHubMenuAdjust(int direction) {
 }
 
 static void TabBoardBackToCustomHudPage5() {
-	g_menuPage = kMenuPageCustomHudHub;
-	g_menuSub = 4;
-	g_menuPagePrev = 11;
+	MenuNavigate(kMenuPageCustomHudHub, 4);
 }
 
 bool TabBoardHubMenuKey(int digit) { return TabBoardHubMenuKeyImpl(digit, 0); }
@@ -60,7 +58,7 @@ static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 			TabBoardDisplay().scale = HudClampScale(TabBoardDisplay().scale);
 			break;
 		case TabBoardMenuAction::OpenStyle:
-			g_menuPage = item->targetPage;
+			MenuNavigate(item->targetPage);
 			EngClientCmd("play buttons/button14");
 			return true;
 		case TabBoardMenuAction::ToggleSiStatus:
@@ -133,7 +131,7 @@ static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 		case ChapStatsMenuAction::OpenStyle:
 		case ChapStatsMenuAction::OpenSize:
 		case ChapStatsMenuAction::OpenDisplay:
-			g_menuPage = item->targetPage;
+			MenuNavigate(item->targetPage);
 			EngClientCmd("play buttons/button14");
 			return true;
 		case ChapStatsMenuAction::CyclePageDuration:
@@ -154,7 +152,7 @@ static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 
 	if (g_menuPage == kMenuPageChapStatsSize) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageChapStats;
+			MenuNavigate(kMenuPageChapStats);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -178,7 +176,7 @@ static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 
 	if (g_menuPage == kMenuPageChapStatsDisplay) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageChapStats;
+			MenuNavigate(kMenuPageChapStats);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -214,7 +212,7 @@ static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 
 	if (g_menuPage == kMenuPageChapStatsScoreHud) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageChapStats;
+			MenuNavigate(kMenuPageChapStats);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -250,7 +248,7 @@ static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 	if (g_menuPage == kMenuPageTabBoardStyle || g_menuPage == kMenuPageChapStatsStyle) {
 		const bool tab = g_menuPage == kMenuPageTabBoardStyle;
 		if (digit == 0) {
-			g_menuPage = tab ? kMenuPageTabBoard : kMenuPageChapStats;
+			MenuNavigate(tab ? kMenuPageTabBoard : kMenuPageChapStats);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}

@@ -6,7 +6,7 @@
 static bool TeamHealthMenuKeyImpl(int digit, int dir) {
 	if (g_menuPage != kMenuPageTeamHealth) return false;
 		if (digit == 0) {
-			g_menuPage = kMenuPageCustomHudHub;
+			MenuNavigate(kMenuPageCustomHudHub);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}

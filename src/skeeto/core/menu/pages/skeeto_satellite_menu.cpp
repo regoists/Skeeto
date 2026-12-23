@@ -15,7 +15,7 @@ static int CycleWrapLocal(int v, int lo, int hi) {
 bool ControlHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageControlHud) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageCustomHudHub;
+		MenuNavigate(kMenuPageCustomHudHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
@@ -59,7 +59,7 @@ bool ControlHudMenuKey(int digit) {
 bool RescueProgressHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageRescueProgressHud) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageCustomHudHub;
+		MenuNavigate(kMenuPageCustomHudHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
@@ -91,7 +91,7 @@ bool RescueProgressHudMenuKey(int digit) {
 bool InteractHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageInteractHud) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageCustomHudHub;
+		MenuNavigate(kMenuPageCustomHudHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
@@ -129,7 +129,7 @@ bool InteractHudMenuKey(int digit) {
 static bool AdrenalineHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageAdrenalineHud) return false;
 		if (digit == 0) {
-			g_menuPage = kMenuPageCustomHudHub;
+			MenuNavigate(kMenuPageCustomHudHub);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -163,7 +163,7 @@ static bool AdrenalineHudMenuKeyImpl(int digit) {
 static bool ShoveHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageShoveHud) return false;
 		if (digit == 0) {
-			g_menuPage = kMenuPageCustomHudHub;
+			MenuNavigate(kMenuPageCustomHudHub);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -200,7 +200,7 @@ static bool ShoveHudMenuKeyImpl(int digit) {
 static bool HazardHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageHazardHud) return false;
 		if (digit == 0) {
-			g_menuPage = kMenuPageCustomHudHub;
+			MenuNavigate(kMenuPageCustomHudHub);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -296,7 +296,7 @@ static bool HazardHudMenuAdjustImpl(int dir) {
 static bool FireGateHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageFireGateHud) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageCustomHudHub;
+		MenuNavigate(kMenuPageCustomHudHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

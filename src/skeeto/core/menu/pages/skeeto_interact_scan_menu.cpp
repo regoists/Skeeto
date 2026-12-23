@@ -34,8 +34,7 @@ bool InteractScanMenuAdjust(int direction) {
 bool InteractScanMenuKey(int digit) {
 	if (g_menuPage == kMenuPageInteractScanFilter) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageInteractScan;
-			g_menuSub = 0;
+			MenuNavigate(kMenuPageInteractScan);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -50,8 +49,7 @@ bool InteractScanMenuKey(int digit) {
 	if (g_menuPage != kMenuPageInteractScan) return false;
 
 	if (digit == 0) {
-		g_menuPage = kMenuPageCombatVisual;
-		g_menuSub = 1;
+		MenuNavigate(kMenuPageCombatVisual);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
@@ -71,8 +69,7 @@ bool InteractScanMenuKey(int digit) {
 		g_interactScanColor = (AcidOutlineNormColor(g_interactScanColor) + 1) % kAcidOutlineColorCount;
 		break;
 	case InteractScanMenuAction::OpenFilter:
-		g_menuPage = kMenuPageInteractScanFilter;
-		g_menuSub = 0;
+		MenuNavigate(kMenuPageInteractScanFilter);
 		EngClientCmd("play buttons/button14");
 		return true;
 	default:
@@ -107,9 +104,7 @@ bool ClientUxScanMenuAdjust(int direction) {
 bool ClientUxScanMenuKey(int digit) {
 	if (g_menuPage == kMenuPageAlarmCarGlow) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageSkeetoScript;
-			g_menuSub = 2;
-			g_menuPagePrev = kMenuPageSkeetoScript;
+			MenuNavigate(kMenuPageSkeetoScript, 2);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -133,8 +128,7 @@ bool ClientUxScanMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageViewRollSetup) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageSkeetoScript;
-			g_menuSub = 0;
+			MenuNavigate(kMenuPageSkeetoScript);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -161,8 +155,7 @@ bool ClientUxScanMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageCampaignOutline) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageCombatVisual;
-			g_menuSub = 0;
+			MenuNavigate(kMenuPageCombatVisual);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -185,9 +178,7 @@ bool ClientUxScanMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageAcidOutlineSetup) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageSkeetoScript;
-			g_menuSub = 1;
-			g_menuPagePrev = kMenuPageSkeetoScript;
+			MenuNavigate(kMenuPageSkeetoScript, 1);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -214,9 +205,7 @@ bool ClientUxScanMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageDissolveSetup) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageSkeetoScript;
-			g_menuSub = 1;
-			g_menuPagePrev = kMenuPageSkeetoScript;
+			MenuNavigate(kMenuPageSkeetoScript, 1);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -261,7 +250,7 @@ bool ClientUxScanMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageShotgunReload) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageSkeetoScript;
+			MenuNavigate(kMenuPageSkeetoScript);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}

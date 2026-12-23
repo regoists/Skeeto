@@ -57,10 +57,10 @@ static int immediatePumps=0;
 static void FastLoadPumpIfOwner(){++immediatePumps;}
 static bool g_menuVisible=true;
 static int g_menuPage=kMenuPageFastLoad,g_menuSub=0;
+static void MenuNavigate(int page, int sub = 0, int = -1, int = -2) { g_menuPage = page; g_menuSub = sub; }
 static unsigned saves=0,sounds=0;
 static void SaveSettings(){++saves;}
 static void EngClientCmd(const char*){++sounds;}
-static void MenuSubSync(){}
 static bool MenuDiscoveryPage(int){return false;}
 static void MenuDiscoveryKey(int){}
 static void require(bool ok,const char* why) {
@@ -174,7 +174,7 @@ int main(){
     require(FastLoadLoadSetting("fast_load_async=1") && !g_fastLoadSettings.asyncMesh
         && !g_fastLoadSettings.asyncCollide && g_fastLoadSettings.asyncAnims,
         "later combined key cannot override any split setting");
-    MenuProcessKeyImpl(0);require(g_menuPage==0 && g_menuSub==2,"parent return remains unchanged");
+    MenuProcessKeyImpl(0);require(g_menuPage==0 && g_menuSub==0,"parent return lands on the root; the shell picks the subpage");
     g_menuPage=kMenuPageFastLoad;g_menuVisible=false;MenuProcessKeyImpl(1);require(!g_fastLoadSettings.enabled && saves==24,"hidden menu ignores numeric input");
     CheckChatTiming();
     std::puts("PASS loading menu and chat timing: main/experimental navigation, controls, master, settings round trip");

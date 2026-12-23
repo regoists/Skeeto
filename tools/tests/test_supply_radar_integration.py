@@ -75,7 +75,7 @@ class SupplyRadarIntegration(unittest.TestCase):
     def test_menu_paging_and_root(self):
         self.assertIn("static_assert(MenuRootPageCount() == 3", ROOT_MENU_HEADER)
         self.assertTrue(menu_routes.load()["kMenuPageSupplyRadar"].pages == "RadarMainMenuPageCount()")
-        self.assertRegex(ROOT_MENU_HEADER, r"\{UiId::RadarRootEntry,[^\n]+MenuRootAction::OpenPage, kMenuPageSupplyRadar, true\}")
+        self.assertRegex(ROOT_MENU_HEADER, r"\{UiId::RadarRootEntry,[^\n]+MenuRootAction::OpenPage, kMenuPageSupplyRadar\}")
         self.assertIn("UiText(UiId::RadarFilterEntry,", RADAR_MENU_HEADER)
 
     def test_filter_and_layout_paths(self):
@@ -144,7 +144,7 @@ class SupplyRadarIntegration(unittest.TestCase):
 
         table_decls = "\n".join([
             block(MENU_PAGES, r"^inline constexpr int MenuPageCountForItems\("),
-            span(ROOT_MENU_HEADER, "enum class MenuRootAction", "bool resetSubpage;\n};"),
+            span(ROOT_MENU_HEADER, "enum class MenuRootAction", "int targetPage;\n};"),
             span(ROOT_MENU_HEADER, "static constexpr MenuRootItem kMenuRootItems[] = {", "&kMenuRootItems[index] : nullptr;\n}"),
             "static_assert(MenuRootItemsValid(), \"root menu\");",
             span(RADAR_MENU_HEADER, "enum class RadarMenuAction", "&kRadarMainMenuItems[index] : nullptr;\n}"),
@@ -162,6 +162,7 @@ void MenuToggle() {}
 bool MenuDiscoveryRequest(bool) {return true;}
 bool MenuShellDiscoveryRequest(bool newSearch) {return MenuDiscoveryRequest(newSearch);}
 void CareerArchiveRefresh() {}
+void MenuNavigate(int page,int sub=0,int=-1,int=-2) {g_menuPage=page;g_menuSub=sub;}
 void SkeetoOpenRootDoc(const char*,const wchar_t*) {++docsOpened;}
 ''' + table_decls + "\n" + root_fn + r'''
 void HomeInput(int digit) {

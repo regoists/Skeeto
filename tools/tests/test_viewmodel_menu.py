@@ -28,7 +28,8 @@ static DWORD g_vmSaveAt=0;
 static void RequestDeferredSettingsSave(DWORD) { g_settingsDirty=true; }
 #include "settings/skeeto_viewmodel_settings.cpp"
 static int g_vmEditSlot=0,g_menuSub=0,g_menuPage=kMenuPageViewModel;
-static int g_menuPagePrev=-1,g_navMenuSel=0,g_radarMenuSel=0;
+static int g_navMenuSel=0,g_radarMenuSel=0;
+static void MenuDiscoverySetAnchor(int){}
 static int MenuPageSubCount(int page){return page==kMenuPageViewModel?3:1;}
 static int NavMenuPageFirstSetting(int,int){return 0;}
 static int RadarMenuSettingIndex(int,int,int){return 0;}
@@ -151,7 +152,7 @@ int main(int argc,char**argv) {
  if(g_menuSub!=1||g_vmSelected!=ViewModelMenuAction::PivotX)return 70;
  ViewModelMenuAdjust(1);if(!Near(ViewModelMenuPose()->pivot.x,.1f)||!Zero(ViewModelMenuPose()->rotation))return 71;
  MenuSubTurn(-1);if(g_menuSub||g_vmSelected!=ViewModelMenuAction::PosX)return 72;
- g_vmSelected=ViewModelMenuAction::AngleStep;g_menuPagePrev=-1;ViewModelMenuSyncSubPage(g_menuSub);
+ g_vmSelected=ViewModelMenuAction::AngleStep;ViewModelMenuSyncSubPage(g_menuSub);
  if(g_menuSub||g_vmSelected!=ViewModelMenuAction::PosX)return 73;
  } else if(test==8){
  testNow=1000;ViewModelMenuKey(4);ViewModelMenuAdjust(1);if(g_vmSaveAt!=1750)return 80;
@@ -196,7 +197,7 @@ class ViewmodelMenu(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         source = locate("skeeto_viewmodel_runtime.cpp").read_text(encoding="utf-8-sig")
-        chunks = ['#include <cmath>\n#include <cstring>\n#include <cwchar>\n#include <cstdio>\n#include <cstdlib>\n#include <cstdint>\n#include <atomic>\n#include "shared/skeeto_ui_text.cpp"\n#include "menu/shell/skeeto_menu_pages.h"\n#include "view/skeeto_viewmodel_runtime.h"\n#include "view/skeeto_skviewmodel.h"']
+        chunks = ['#include <cmath>\n#include <cstring>\n#include <cwchar>\n#include <cstdio>\n#include <cstdlib>\n#include <cstdint>\n#include <atomic>\n#include "shared/skeeto_ui_text.cpp"\n#include "menu/shell/skeeto_menu_pages.h"\n#include "menu/shell/skeeto_menu_navigate.h"\n#include "view/skeeto_viewmodel_runtime.h"\n#include "view/skeeto_skviewmodel.h"']
         chunks.append(STUBS)
         chunks.append('struct ViewModelBinding g_vmBindings[2]{};')
         chunks.append(block(source, r"^static constexpr ViewModelMenuItem kViewModelMenuItems\[\]\s*=\s*\{") + ';')
@@ -211,7 +212,8 @@ class ViewmodelMenu(unittest.TestCase):
         bus = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
         menu_input = locate("skeeto_menu_input_runtime.cpp").read_text(encoding="utf-8-sig")
         chunks.append(re.search(r"^static int g_menuChoiceDigit = [^;]+;", menu_input, re.M).group())
-        for name, owner in (('MenuShowSubpage', locate("skeeto_menu_route_dispatch.cpp").read_text(encoding="utf-8-sig")), ('MenuSubSync', locate("skeeto_menu_route_dispatch.cpp").read_text(encoding="utf-8-sig")), ('MenuSubTurn', menu_input)):
+        chunks.append("void MenuClearChoice(){g_menuChoiceDigit=0;}")
+        for name, owner in (('MenuNavigate', locate("skeeto_menu_route_dispatch.cpp").read_text(encoding="utf-8-sig")), ('MenuSubTurn', menu_input)):
             chunks.append(block(owner,rf"^(?:static )?[^;\n]*\b{name}\([^;]*?\)\s*\{{"))
         chunks.append(FIXTURES)
         cls.temp = tempfile.TemporaryDirectory(prefix="skeeto-viewmodel-menu-")

@@ -18,14 +18,12 @@ static constexpr GameUiMenuItem kGameUiMenuItems[] = {
 inline bool GameUiHubMenuKey(int digit) {
 	if (g_menuPage != kMenuPageGameUi) return false;
 	if (digit == 0) {
-		g_menuPage = 0;
-		g_menuSub = 0;
+		MenuNavigate(0);
 		MenuMarkDirty();
 		return true;
 	}
 	if (const auto* item = MenuRowAt(kGameUiMenuItems, g_menuSub, digit)) {
-		g_menuPage = item->page;
-		g_menuSub = 0;
+		MenuNavigate(item->page);
 		MenuMarkDirty();
 		return true;
 	}
@@ -35,8 +33,7 @@ inline bool GameUiHubMenuKey(int digit) {
 inline bool NativeUiPagesMenuKey(int digit) {
 	if (g_menuPage == kMenuPageChatUiPosition) {
 		if (digit == 0) {
-			g_menuPage = g_menuPagePrev = kMenuPageChatUi;
-			g_menuSub = g_nativeUiMenuSelection[0] / kMenuItemsPerPage;
+			MenuNavigate(kMenuPageChatUi, g_nativeUiMenuSelection[0] / kMenuItemsPerPage);
 			MenuMarkDirty();
 			return true;
 		}
@@ -49,8 +46,7 @@ inline bool NativeUiPagesMenuKey(int digit) {
 	const int target = NativeUiMenuTarget(g_menuPage);
 	if (target < 0) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageGameUi;
-		g_menuSub = 0;
+		MenuNavigate(kMenuPageGameUi);
 		return true;
 	}
 	if (digit >= 1 && digit <= kMenuItemsPerPage) {

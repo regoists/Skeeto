@@ -9,8 +9,7 @@
 bool CombatVisualMenuKey(int digit) {
 	if (g_menuPage != kMenuPageCombatVisual) return false;
 	if (digit == 0) {
-		g_menuPage = 0;
-		g_menuSub = 1;
+		MenuNavigate(0);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
@@ -50,8 +49,7 @@ bool CombatVisualMenuKey(int digit) {
 	case CombatVisualMenuAction::OpenGunFeel:
 	case CombatVisualMenuAction::OpenInteractScan:
 	case CombatVisualMenuAction::OpenFreeCam:
-		g_menuPage = item->targetPage;
-		if (item->action != CombatVisualMenuAction::OpenSpotlight) g_menuSub = 0;
+		MenuNavigate(item->targetPage);
 		EngClientCmd("play buttons/button14");
 		return true;
 	case CombatVisualMenuAction::ToggleFirstPersonTracers:
@@ -86,9 +84,7 @@ bool FreeCamMenuAdjust(int direction) {
 bool FreeCamMenuKey(int digit) {
 	if (g_menuPage != kMenuPageFreeCam) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageCombatVisual;
-		g_menuSub = 1;
-		g_menuPagePrev = kMenuPageCombatVisual;
+		MenuNavigate(kMenuPageCombatVisual, 1);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

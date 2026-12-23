@@ -95,7 +95,7 @@ if (g_menuPage == kMenuPageSafeMusic) {
 	else if (SafeMusicCatalog().truncated) line(y, cHint, UiText(UiId::SafeMusicTruncated, L"列表最多显示 128 首。"));
 } else {
 	const int pages = MenuPageSubCount(kMenuPageSafeMusicList);
-	if (g_menuSub >= pages) g_menuSub = pages - 1;
+	if (g_menuSub >= pages) MenuNavigate(g_menuPage, pages - 1);
 	for (int row = 0; row < kMenuItemsPerPage; ++row) {
 		const int index = SafeMusicTrackIndexAt(g_menuSub, row + 1);
 		if (index < 0) break;

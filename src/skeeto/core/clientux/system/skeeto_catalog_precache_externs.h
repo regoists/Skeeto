@@ -8,6 +8,7 @@ extern void* g_engine;
 extern std::atomic_bool g_run;
 extern bool g_menuVisible;
 extern bool g_menuParked;
+#include "menu/shell/skeeto_menu_navigate.h"
 extern int g_menuPage;
 extern bool g_feedbackCatalogRecoveryDone;
 extern bool g_feedbackCatalogRecoveryRunning;

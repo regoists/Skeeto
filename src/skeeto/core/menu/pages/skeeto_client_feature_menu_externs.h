@@ -14,7 +14,6 @@ extern std::atomic_bool g_throwLandReset;
 const wchar_t* ThrowLandStyleName();
 const wchar_t* ThrowLandStyleHint();
 
-void MenuSubSync();
 void SilentSiMenuInvalidatePrepared();
 void SilentSiMenuArmProximitySlots();
 void SilentSiMenuScheduleTestIfInGame();

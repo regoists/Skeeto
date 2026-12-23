@@ -21,8 +21,7 @@ void PluginMenuEnter(unsigned slot) {
 	g_pluginMenuDepth = 0;
 	g_pluginMenuSelection = -1;
 	g_pluginMenuRestoreSub = -1;
-	g_menuPage = kMenuPagePluginPage;
-	g_menuSub = 0;
+	MenuNavigate(kMenuPagePluginPage);
 	skplugins::RequestPage(slot, 0);
 	MenuMarkDirty();
 }
@@ -95,19 +94,19 @@ void PluginMenuPaintPump(int mode) {
 	skplugins::PaintPump(english);
 	if (PluginMenuSnapshotReady()) g_pluginMenuEnglish = english;
 	if (g_menuPage == kMenuPagePluginPage && PluginMenuSnapshotReady() && !skplugins::Pending() && g_pluginMenuRestoreSub >= 0) {
-		g_menuSub = g_pluginMenuRestoreSub;
+		MenuNavigate(g_menuPage, g_pluginMenuRestoreSub);
 		g_pluginMenuRestoreSub = -1;
 		MenuMarkDirty();
 	}
 	if (g_menuPage == kMenuPagePluginPage && PluginMenuSnapshotReady()) {
 		const int pages = PluginMenuPageCount(kMenuPagePluginPage);
-		if (g_menuSub >= pages) { g_menuSub = pages - 1; MenuMarkDirty(); }
+		if (g_menuSub >= pages) { MenuNavigate(g_menuPage, pages - 1); MenuMarkDirty(); }
 	}
 }
 
 void PluginMenuStep(int digit) {
 	if (g_menuPage == kMenuPagePluginPlatform) {
-		if (digit == 0) { g_menuPage = g_menuPagePrev = 0; g_menuSub = 2; return; }
+		if (digit == 0) { MenuNavigate(0, 2); return; }
 		const int index = g_menuSub * kMenuItemsPerPage + digit - 1;
 		if (index == 0) {
 			g_optPluginPlatform = !g_optPluginPlatform;
@@ -127,13 +126,12 @@ void PluginMenuStep(int digit) {
 			const auto frame = g_pluginMenuStack[g_pluginMenuDepth - 1];
 			if (skplugins::RequestPage(g_pluginMenuSlot, frame.page)) {
 				--g_pluginMenuDepth;
-				g_menuSub = 0;
+				MenuNavigate(g_menuPage);
 				g_pluginMenuRestoreSub = frame.sub;
 				g_pluginMenuSelection = frame.selection;
 			}
 		} else {
-			g_menuPage = g_menuPagePrev = kMenuPagePluginPlatform;
-			g_menuSub = (int)(g_pluginMenuSlot + 1) / kMenuItemsPerPage;
+			MenuNavigate(kMenuPagePluginPlatform, (int)(g_pluginMenuSlot + 1) / kMenuItemsPerPage);
 		}
 		MenuMarkDirty();
 		return;
@@ -151,7 +149,7 @@ void PluginMenuStep(int digit) {
 		const PluginMenuFrame frame{ page.page_id, g_menuSub, g_pluginMenuSelection };
 		if (skplugins::RequestPage(g_pluginMenuSlot, item.targetPage)) {
 			g_pluginMenuStack[g_pluginMenuDepth++] = frame;
-			g_menuSub = 0;
+			MenuNavigate(g_menuPage);
 			g_pluginMenuSelection = -1;
 		}
 	} else if (item.type == SKT_MENU_ACTION)

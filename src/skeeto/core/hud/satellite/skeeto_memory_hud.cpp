@@ -657,7 +657,7 @@ void MemoryHudBumpSample() {
 bool MemoryHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageMemoryHud) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageCustomHudHub;
+		MenuNavigate(kMenuPageCustomHudHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

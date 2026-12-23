@@ -207,14 +207,13 @@ bool HudLayoutSubPage() {
 	return false;
 }
 
-void MenuShowSubpage(int page, int sub) {
-	g_menuPage = g_menuPagePrev = page;
+// The only writer of g_menuPage / g_menuSub (tools/tests/test_menu_navigation_owner.py).
+void MenuNavigate(int page, int sub, int navSelection, int anchor) {
+	g_menuPage = page;
 	g_menuSub = sub;
-	g_navMenuSel = NavMenuPageFirstSetting(page, sub);
+	g_navMenuSel = navSelection >= 0 ? navSelection : NavMenuPageFirstSetting(page, sub);
 	g_radarMenuSel = RadarMenuSettingIndex(page, sub, 0);
+	MenuClearChoice();
+	if (anchor != kMenuAnchorKeep) MenuDiscoverySetAnchor(anchor);
 	if (page == kMenuPageViewModel) ViewModelMenuSyncSubPage(sub);
-}
-
-void MenuSubSync() {
-	if (g_menuPage != g_menuPagePrev) MenuShowSubpage(g_menuPage, 0);
 }

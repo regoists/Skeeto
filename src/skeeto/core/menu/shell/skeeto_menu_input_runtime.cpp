@@ -48,6 +48,7 @@ static int g_menuMemW = 0, g_menuMemH = 0;
 static const wchar_t* kMenuClass = L"SkeetoMenuWnd";
 
 static int g_menuChoiceDigit = 0;
+void MenuClearChoice() { g_menuChoiceDigit = 0; }
 static int g_menuChoicePage = 0, g_menuChoiceSub = 0;
 
 int MenuChoiceDigit() {
@@ -298,7 +299,7 @@ void MenuForceClose() {
 	}
 	g_menuVisible = false;
 	g_menuParked = false;
-	g_menuPage = 0;
+	MenuNavigate(0);
 	g_menuIgnoreOpenUntil = GetTickCount() + 300;
 	MenuShow(false);
 	if (g_menuHwnd) MenuDestroyWindow();
@@ -325,9 +326,7 @@ void MenuToggle() {
 	if (GetTickCount() < g_menuIgnoreOpenUntil) return;
 	MenuReturnReset();
 	g_menuVisible = true;
-	g_menuPage = 0;
-	g_menuSub = 0;
-	g_menuPagePrev = -1;
+	MenuNavigate(0);
 	g_menuIgnoreOpenUntil = GetTickCount() + 200; // ignore still-held [
 	MenuMarkDirty();
 	Log("necola-dlc menu open page=%d", g_menuPage);
@@ -357,9 +356,7 @@ void MenuOpenPage(int target) {
 	if (GetTickCount() < g_menuIgnoreOpenUntil) return;
 	MenuReturnReset();
 	g_menuVisible = true;
-	g_menuPage = target;
-	g_menuSub = 0;
-	g_menuPagePrev = -1;
+	MenuNavigate(target);
 	g_menuIgnoreOpenUntil = GetTickCount() + 200;
 	MenuMarkDirty();
 	Log("necola-dlc menu open page=%d", target);
@@ -369,7 +366,6 @@ void MenuOpenPage(int target) {
 
 static void MenuProcessKeyImpl(int digit) {
 	if (!g_menuVisible) return;
-	MenuSubSync();
 	// Paging arrows are handled in MenuPollPaintKeys; this path only carries number choices.
 	MenuRouteKey(digit);
 }
@@ -394,7 +390,7 @@ void MenuProcessKey(int digit) {
 	if (digit == 0 && MenuReturnDepth() > 0) {
 		const MenuReturnFrame* peek = MenuReturnStackSlot(MenuReturnDepth() - 1);
 		if (peek && peek->childPage == parentPage && peek->parentPage == kMenuPageSearch)
-			g_menuPage = peek->parentPage;
+			MenuNavigate(peek->parentPage);
 		else MenuProcessKeyImpl(digit);
 	} else MenuProcessKeyImpl(digit);
 	MenuReturnApplyPending();
@@ -407,15 +403,13 @@ void MenuProcessKey(int digit) {
 	if (digit == 0) {
 		if (MenuReturnDepth() == 0 && childPage == kMenuPageRoot) {
 			const int sub = MenuShellRootSubForTargetPage(parentPage);
-			if (sub >= 0) MenuShowSubpage(kMenuPageRoot, sub);
+			if (sub >= 0) MenuNavigate(kMenuPageRoot, sub);
 		}
 		if (MenuReturnDepth() > 0) {
 			const MenuReturnFrame* slot = MenuReturnStackSlot(MenuReturnDepth() - 1);
 			if (slot && slot->childPage == parentPage) {
 				const MenuReturnFrame frame = *slot;
 				MenuReturnSetDepth(MenuReturnDepth() - 1);
-				MenuShowSubpage(frame.parentPage, frame.parentSub);
-				g_navMenuSel = frame.parentNavSelection;
 				MenuDiscoveryRestore(frame);
 				MenuMarkDirty();
 			} else {
@@ -441,8 +435,7 @@ void MenuProcessKey(int digit) {
 static void MenuSubTurn(int delta) {
 	const int n = MenuPageSubCount(g_menuPage);
 	if (n <= 1) return;
-	MenuShowSubpage(g_menuPage, (g_menuSub + delta + n) % n);
-	g_menuChoiceDigit = 0;
+	MenuNavigate(g_menuPage, (g_menuSub + delta + n) % n);
 	MenuMarkDirty();
 	EngClientCmd("play buttons/button14");
 	Log("menu: page=%d sub=%d/%d", g_menuPage, g_menuSub, n);

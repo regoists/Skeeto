@@ -7,8 +7,7 @@
 bool DamageKillHudMenuKey(int digit) {
     if (g_menuPage != kMenuPageDamageKillHud) return false;
     if (digit == 0) {
-        g_menuPage = kMenuPageHitFeedback;
-        g_menuSub = 0;
+        MenuNavigate(kMenuPageHitFeedback);
         EngClientCmd("play buttons/button11");
         return true;
     }

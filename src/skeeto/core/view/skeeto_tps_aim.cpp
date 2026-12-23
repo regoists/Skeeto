@@ -855,8 +855,7 @@ void SkCmd_TpsAim(int* cmd) {
 bool TpsAimMenuKey(int digit) {
 	if (g_menuPage != kMenuPageTpsAim) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageSkeetoScript;
-		g_menuSub = 1;
+		MenuNavigate(kMenuPageSkeetoScript);
 		MenuMarkDirty();
 		return true;
 	}

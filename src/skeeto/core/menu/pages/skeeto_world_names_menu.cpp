@@ -12,8 +12,7 @@ static void TeamWorldNamesAdjustSize(int delta) {
 bool WorldNamesMenuKey(int digit) {
 	if (g_menuPage != kMenuPageWorldNamesColor) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageWorldHud;
-		g_menuSub = 2;
+		MenuNavigate(kMenuPageWorldHud);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

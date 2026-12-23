@@ -433,8 +433,7 @@ void LocalPlayPumpCharacterCommand() {
 	if (character == 8) {
 		MenuReturnReset();
 		g_menuVisible = true;
-		g_menuPage = kMenuPageLocalCharacterHub;
-		g_menuSub = 0;
+		MenuNavigate(kMenuPageLocalCharacterHub);
 		MenuMarkDirty();
 		EngClientCmd("play buttons/button14");
 		return;

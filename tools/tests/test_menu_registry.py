@@ -161,7 +161,7 @@ assert "CombatVisualMenuAction::OpenFreeCam, kMenuPageFreeCam" in combat_items
 assert "CombatVisualMenuAction::ToggleSteady, -1" in combat_items
 assert "OpenLighting" not in combat_items
 combat_key = source("skeeto_combat_visual_menu.cpp")
-open_cases = combat_key.split("case CombatVisualMenuAction::OpenCampaignOutline:",1)[1].split("g_menuPage = item->targetPage;",1)[0]
+open_cases = combat_key.split("case CombatVisualMenuAction::OpenCampaignOutline:",1)[1].split("MenuNavigate(item->targetPage);",1)[0]
 assert "ToggleSteady" not in open_cases and "OpenFreeCam" in open_cases
 assert "OpenFreeCam" not in script_items
 assert "CombatVisualMenuItemAt(g_menuSub, digit)" in source("skeeto_combat_visual_menu.cpp")
@@ -186,7 +186,7 @@ for feedback in ("MeleeSkeet", "Level", "Skeet", "TongueCut", "MeleeCrown", "Cro
     assert f"WorldHudMenuAction::Toggle{feedback}, kMenuPageWorldNotice{feedback}" in world_items
     assert ROUTES[f"kMenuPageWorldNotice{feedback}"].paint.startswith("WorldNoticeSettingsPaint(")
 world_key_fn = function_body(source("skeeto_client_feature_menu.cpp"), "bool WorldHudPagesMenuKey(int digit) {")
-assert "g_menuSub = notice.parentSub;" in world_key_fn
+assert "MenuNavigate(notice.item ? kMenuPageWorldHud : 0);" in world_key_fn
 assert "WorldNoticeMenuStyleBadge(g_menuPage, digit)" in world_key_fn
 assert "g_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(badge);" in world_key_fn
 assert "BwSelfHudMenuAction::ToggleStyle" in source("skeeto_voice_menu.h")
@@ -206,7 +206,7 @@ for action in ("ToggleEnabled", "CycleStyle", "CycleRefreshRate", "CycleShowMode
     assert f"case ThrowLandMenuAction::{action}:" in throw_paint
     assert f"case ThrowLandMenuAction::{action}:" in throw_keys
 assert "MenuRowAt(kThrowLandMenuItems, g_menuSub, digit)" in throw_keys
-assert "g_menuSub = ThrowLandParentSubpageForMenu();" in throw_keys, "return preserves the world HUD entry page"
+assert "MenuNavigate(kMenuPageWorldHud, ThrowLandParentSubpageForMenu());" in throw_keys, "return preserves the world HUD entry page"
 assert "return ThrowLandParentSubpage();" in source("skeeto_client_feature_menu.h")
 root_targets = re.findall(r"MenuRootAction::OpenPage, (kMenuPage\w+)", root_items)
 necola_index = root_targets.index("kMenuPageNecolaStartup")
@@ -369,14 +369,14 @@ assert re.findall(r'case HitFeedbackMenuAction::(\w+):\s*section = UiText\(UiId:
     ("ToggleParticlePlatform", "其他设置"),
 ]
 assert "HitFeedbackMenuPaint(line, rule, footerNav, pageNav," in _paint_engine
-assert "g_menuPage = item->targetPage;" in _hit_keys
+assert "MenuNavigate(item->targetPage);" in _hit_keys
 assert "'F', 'C', 'V'" in source("skeeto_menu_input_runtime.cpp")
 for parent, file in (
     ("kMenuPageHitFeedback", "skeeto_feedback_picker.cpp"),
     ("kMenuPageHitFeedback", "skeeto_cf_feedback_menu.cpp"),
     ("kMenuPageHitFeedback", "skeeto_damage_kill_hud_menu.cpp"),
 ):
-    assert re.search(fr"g_menuPage = {parent};\s*g_menuSub = 0;", source(file))
+    assert f"MenuNavigate({parent});" in source(file)
 _hit_catalog = source("skeeto_menu_catalog.generated.inc")
 for ident, dest in (("FeedbackPickerEnter", "159, 0, 0"), ("CfHudEntry", "160, 0, 0"),
                     ("ScriptDamageNumbersEntry", "157, 0, 0"), ("Text_952b51df", "1, 2, 2"),
@@ -534,7 +534,7 @@ assert re.findall(r"OverlayHudRootAction::(Open\w+)", overlay_root_items) == [
     "OpenAmmoArc", "OpenReloadRing", "OpenFireGate"
 ]
 assert_shared_menu_lookup('skeeto_overlay_hud_menu', 'OverlayHudRootMenuItemAt(g_menuSub, digit)', 'OverlayHudRootMenuItemAt(g_menuSub, digit)')
-assert "g_menuPage = item->targetPage;" in overlay_root_key
+assert "MenuNavigate(item->targetPage);" in overlay_root_key
 assert "case kMenuPageOverlayHud: return MenuPageCountForItems(OverlayHudRootMenuItemCount());" in sub_count_body
 assert re.findall(r"OverlayHudEditAction::(\w+)", overlay_ammo_items) == [
     "ToggleEnabled", "AdjustSize", "Reset", "CycleColor", "ToggleAmmoText", "CycleAmmoSide"

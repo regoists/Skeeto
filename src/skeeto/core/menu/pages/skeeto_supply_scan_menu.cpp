@@ -96,9 +96,7 @@ bool SupplyScanMenuAdjust(int direction) {
 bool SupplyScanMenuKey(int digit) {
 	if (g_menuPage == kMenuPageClientPerf) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageSkeetoScript;
-			g_menuSub = 2;
-			g_menuPagePrev = kMenuPageSkeetoScript;
+			MenuNavigate(kMenuPageSkeetoScript, 2);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -118,8 +116,7 @@ bool SupplyScanMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageSupplyScan) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageSkeetoScript;
-			g_menuSub = 2;
+			MenuNavigate(kMenuPageSkeetoScript);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -143,13 +140,11 @@ bool SupplyScanMenuKey(int digit) {
 			break;
 		case SupplyScanMenuAction::OpenFilter:
 			g_supplyScanFilterCat = -1;
-			g_menuPage = kMenuPageSupplyScanFilter;
-			g_menuSub = 0;
+			MenuNavigate(kMenuPageSupplyScanFilter);
 			EngClientCmd("play buttons/button14");
 			return true;
 		case SupplyScanMenuAction::OpenHud:
-			g_menuPage = kMenuPageSupplyScanHud;
-			g_menuSub = 0;
+			MenuNavigate(kMenuPageSupplyScanHud);
 			EngClientCmd("play buttons/button14");
 			return true;
 		default:
@@ -163,10 +158,9 @@ bool SupplyScanMenuKey(int digit) {
 		if (digit == 0) {
 			if (g_supplyScanFilterCat >= 0) {
 				g_supplyScanFilterCat = -1;
-				g_menuSub = 0;
+				MenuNavigate(g_menuPage);
 			} else {
-				g_menuPage = kMenuPageSupplyScan;
-				g_menuSub = 1;
+				MenuNavigate(kMenuPageSupplyScan);
 			}
 			EngClientCmd("play buttons/button11");
 			return true;
@@ -175,7 +169,7 @@ bool SupplyScanMenuKey(int digit) {
 			const auto* item = MenuRowAt(kSupplyScanFilterCatItems, g_menuSub, digit);
 			if (!item) return true;
 			g_supplyScanFilterCat = item->cat;
-			g_menuSub = 0;
+			MenuNavigate(g_menuPage);
 			EngClientCmd("play buttons/button14");
 			return true;
 		}
@@ -195,8 +189,7 @@ bool SupplyScanMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageSupplyScanHud) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageSupplyScan;
-			g_menuSub = 1;
+			MenuNavigate(kMenuPageSupplyScan);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}

@@ -46,7 +46,7 @@ const wchar_t* ElimHudMenuModeLabel() {
 bool ElimHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageElimHud) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageCustomHudHub;
+		MenuNavigate(kMenuPageCustomHudHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
@@ -83,7 +83,7 @@ bool ElimHudMenuKey(int digit) {
 		ElimApplyPreset(g_elimShow == kElimShowAll);
 		break;
 	case ElimHudMenuAction::OpenLineSettings:
-		g_menuPage = kMenuPageElimLines;
+		MenuNavigate(kMenuPageElimLines);
 		EngClientCmd("play buttons/button14");
 		return true;
 	case ElimHudMenuAction::ResetCounts:
@@ -112,7 +112,7 @@ bool ElimHudMenuKey(int digit) {
 bool ElimHudLinesMenuKey(int digit) {
 	if (g_menuPage != kMenuPageElimLines) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageElimHud;
+		MenuNavigate(kMenuPageElimHud);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
@@ -137,7 +137,7 @@ bool ElimHudLinesMenuKey(int digit) {
 bool SpeedHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageSpeed) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageCustomHudHub;
+		MenuNavigate(kMenuPageCustomHudHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
@@ -171,7 +171,7 @@ bool SpeedHudMenuKey(int digit) {
 bool RoundTimerHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageRoundTimer) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageCustomHudHub;
+		MenuNavigate(kMenuPageCustomHudHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

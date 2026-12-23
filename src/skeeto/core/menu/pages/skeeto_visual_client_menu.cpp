@@ -5,8 +5,7 @@
 bool VisualClientMenuKey(int digit) {
 	if (g_menuPage == kMenuPageColorCorrection) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageForceCvar;
-			g_menuSub = 0;
+			MenuNavigate(kMenuPageForceCvar);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -32,7 +31,7 @@ bool VisualClientMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageSpotlightVision) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageCombatVisual;
+			MenuNavigate(kMenuPageCombatVisual);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}

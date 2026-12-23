@@ -515,7 +515,6 @@ static bool NeedHealthProxyWork() {
 }
 // Menu page IDs: single source menu/shell/skeeto_menu_pages.h
 int g_menuPage = 0;
-int g_menuPagePrev = -1;
 int g_menuSub = 0;          // 当前页的子页索引（>9 项的页才用；每页序号从 1 起）
 bool g_menuVisible = false;
 bool g_menuParked = false;

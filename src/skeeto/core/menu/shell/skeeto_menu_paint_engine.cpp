@@ -230,7 +230,6 @@ void MenuPaintEngine() {
 	if (!g_menuVisible || g_menuParked) return;
 	if (!g_run.load(std::memory_order_relaxed)) return;
 	if (!MenuEnsureSurf()) return;
-	MenuSubSync();
 	MenuPaintCrashMark();
 
 	MenuUpdateScale();

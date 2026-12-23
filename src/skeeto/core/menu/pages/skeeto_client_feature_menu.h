@@ -122,14 +122,14 @@ inline constexpr WorldNoticeBadge WorldNoticeMenuBadge(int page) {
 	}
 }
 
-struct WorldNoticeMenuTarget { const WorldHudMenuItem* item; int parentSub; };
+struct WorldNoticeMenuTarget { const WorldHudMenuItem* item; };
 inline constexpr bool IsWorldNoticeSettingsPage(int page) {
 	return page == kMenuPageWorldInteraction || WorldNoticeMenuBadge(page) != WorldNoticeBadge::Count;
 }
 inline WorldNoticeMenuTarget WorldNoticeMenuTargetForPage(int page) {
 	if (IsWorldNoticeSettingsPage(page)) {
 		for (int i = 0; i < _countof(kWorldHudMenu); ++i)
-			if (kWorldHudMenu[i].targetPage == page) return { &kWorldHudMenu[i], i / kMenuItemsPerPage };
+			if (kWorldHudMenu[i].targetPage == page) return { &kWorldHudMenu[i] };
 	}
 	return {};
 }
@@ -194,18 +194,6 @@ inline constexpr int ThrowLandParentSubpage() {
 }
 static_assert(ThrowLandParentSubpage() >= 0, "throw preview needs a world HUD entry");
 inline int ThrowLandParentSubpageForMenu() { return ThrowLandParentSubpage(); }
-inline constexpr int WorldTankPredictParentSubpage() {
-	for (int i = 0; i < WorldHudMenuItemCount(); ++i)
-		if (kWorldHudMenu[i].targetPage == kMenuPageWorldTankPredict) return i / kMenuItemsPerPage;
-	return -1;
-}
-static_assert(WorldTankPredictParentSubpage() >= 0, "Tank attack prediction needs a world HUD entry");
-inline constexpr int SiHeadMarkParentSubpage() {
-	for (int i = 0; i < WorldHudMenuItemCount(); ++i)
-		if (kWorldHudMenu[i].targetPage == kMenuPageSiHeadMark) return i / kMenuItemsPerPage;
-	return -1;
-}
-static_assert(SiHeadMarkParentSubpage() >= 0, "special infected head mark needs a world HUD entry");
 
 enum class SiHeadMarkMenuAction : unsigned char {
 	ToggleMaster, ToggleSmoker, ToggleBoomer, ToggleHunter, ToggleSpitter,

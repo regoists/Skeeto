@@ -9,9 +9,9 @@
 
 extern bool g_menuVisible;
 extern bool g_menuParked;
+#include "menu/shell/skeeto_menu_navigate.h"
 extern int g_menuPage;
 extern int g_menuSub;
-extern int g_menuPagePrev;
 extern bool g_optPluginPlatform;
 extern bool g_optHideAllWorldHud;
 extern bool g_optPauseSampling;
