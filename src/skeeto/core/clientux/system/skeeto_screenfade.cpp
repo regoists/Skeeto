@@ -16,6 +16,13 @@
 #include <cstring>
 #include <cstdint>
 
+bool g_optClientLowAmmoSound = false; // low-ammo click on each shot below 20% mag
+bool g_optClientLowHealthCue = false; // red screen fade at 39% HP (once until healed)
+bool g_optClientHealFade = false;     // green screen fade on pills / adrenaline
+bool g_optClientEmptyMagSound = false;// dry-fire cue when mag empty / last round
+bool g_optClientShellImpact = false;  // shell casing impact (Shell Impact Sounds)
+bool g_optClientClankReload = false;  // mag drop on reload (Clank!)
+
 bool ClientUxWeaponLowAmmoExcluded(const char* cn) {
 	if (!cn || !cn[0]) return true;
 	if (strstr(cn, "minigun") || strstr(cn, "Minigun") || strstr(cn, "mounted"))

@@ -753,12 +753,6 @@ bool g_optClientDspOff = false;  // sub-option of it: also force dsp_off 1
 // Last EF_DIMLIGHT while we were actually playing. Remote idle events often
 // arrive after the bot already changed the pawn light — prefer this over the
 // Mute flashlight click (EmitSound) for the idle/restore window, plus a short tail.
-bool g_optClientLowAmmoSound = false; // low-ammo click on each shot below 20% mag
-bool g_optClientLowHealthCue = false; // red screen fade at 39% HP (once until healed)
-bool g_optClientHealFade = false;     // green screen fade on pills / adrenaline
-bool g_optClientEmptyMagSound = false;// dry-fire cue when mag empty / last round
-bool g_optClientShellImpact = false;  // shell casing impact (Shell Impact Sounds)
-bool g_optClientClankReload = false;  // mag drop on reload (Clank!)
 // client_*_volume matrix → skeeto_clientux_settings.*
 // g_optLocalViewRoll → skeeto_listen_local_settings.*
 // supply_scan_* settings → skeeto_scan_outline_settings.*
