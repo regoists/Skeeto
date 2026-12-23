@@ -20,15 +20,12 @@ struct PosScaleHudMenuItem { PosScaleHudMenuAction action; };
 inline constexpr PosScaleHudMenuItem kFinaleHudMenuItems[] = {
 	{PosScaleHudMenuAction::Toggle}, {PosScaleHudMenuAction::AdjustScale}, {PosScaleHudMenuAction::ResetPosition},
 };
-static_assert(_countof(kFinaleHudMenuItems) == 3 && _countof(kFinaleHudMenuItems) <= kMenuItemsPerPage,
-	"finale rescue HUD settings must stay within one numbered page");
 
 void FinaleHudResetPos();
 void ClampFinaleHud();
 void FinaleHudInvalidateFont();
 void FinaleRescueHudClear();
 
-int FinaleHudMenuPageCount();
 
 template <class Line, class Rule, class Footer>
 void FinaleHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF cText,
@@ -41,8 +38,8 @@ void FinaleHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, CO
 	int y = 48;
 	const int lh = MenuDesignLineH();
 	y = SurfWrapDesign(y, cHint, UiText(UiId::Text_f66a5bc2, L"终局阶段计时与已发生的坦克事件，平时不显示；不预测下一波"), MenuHintGap());
-	for (int i = 0; i < SinglePageMenuItemCount(kFinaleHudMenuItems); ++i) {
-		const int digit = i + 1;
+	for (int i = MenuRowBegin(kFinaleHudMenuItems, g_menuSub); i < MenuRowEnd(kFinaleHudMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		COLORREF rowColor = cText;
 		switch (kFinaleHudMenuItems[i].action) {
 		case PosScaleHudMenuAction::Toggle:
@@ -83,8 +80,6 @@ struct DirectorHudMenuItem { DirectorHudMenuAction action; };
 inline constexpr DirectorHudMenuItem kDirectorHudMenuItems[] = {
 	{DirectorHudMenuAction::Toggle}, {DirectorHudMenuAction::ResetPosition},
 };
-static_assert(_countof(kDirectorHudMenuItems) == 2 && _countof(kDirectorHudMenuItems) <= kMenuItemsPerPage,
-	"director HUD settings must stay within one numbered page");
 
 enum class DirectorPhaseHudMenuAction : unsigned char {
 	Toggle, CycleMode, AdjustScale, CycleFont, ResetPosition,
@@ -95,8 +90,6 @@ inline constexpr DirectorPhaseHudMenuItem kDirectorPhaseHudMenuItems[] = {
 	{DirectorPhaseHudMenuAction::AdjustScale}, {DirectorPhaseHudMenuAction::CycleFont},
 	{DirectorPhaseHudMenuAction::ResetPosition},
 };
-static_assert(_countof(kDirectorPhaseHudMenuItems) == 5 && _countof(kDirectorPhaseHudMenuItems) <= kMenuItemsPerPage,
-	"director phase HUD settings must stay within one numbered page");
 
 enum class WitchStartleHudMenuAction : unsigned char { Toggle, AdjustScale, CycleFont, ResetPosition };
 struct WitchStartleHudMenuItem { WitchStartleHudMenuAction action; };
@@ -104,8 +97,6 @@ inline constexpr WitchStartleHudMenuItem kWitchStartleHudMenuItems[] = {
 	{WitchStartleHudMenuAction::Toggle}, {WitchStartleHudMenuAction::AdjustScale},
 	{WitchStartleHudMenuAction::CycleFont}, {WitchStartleHudMenuAction::ResetPosition},
 };
-static_assert(_countof(kWitchStartleHudMenuItems) == 4 && _countof(kWitchStartleHudMenuItems) <= kMenuItemsPerPage,
-	"witch startle HUD settings must stay within one numbered page");
 
 enum class TankSpawnNoticeMenuAction : unsigned char {
 	ToggleTank, ToggleHorde, AdjustScale, CycleFont, ResetPosition,
@@ -116,8 +107,6 @@ inline constexpr TankSpawnNoticeMenuItem kTankSpawnNoticeMenuItems[] = {
 	{TankSpawnNoticeMenuAction::AdjustScale}, {TankSpawnNoticeMenuAction::CycleFont},
 	{TankSpawnNoticeMenuAction::ResetPosition},
 };
-static_assert(_countof(kTankSpawnNoticeMenuItems) == 5 && _countof(kTankSpawnNoticeMenuItems) <= kMenuItemsPerPage,
-	"tank spawn notice settings must stay within one numbered page");
 
 enum class TankRockNoticeMenuAction : unsigned char {
 	Toggle, CycleDuration, AdjustScale, CycleFont, ResetPosition,
@@ -128,8 +117,6 @@ inline constexpr TankRockNoticeMenuItem kTankRockNoticeMenuItems[] = {
 	{TankRockNoticeMenuAction::AdjustScale}, {TankRockNoticeMenuAction::CycleFont},
 	{TankRockNoticeMenuAction::ResetPosition},
 };
-static_assert(_countof(kTankRockNoticeMenuItems) == 5 && _countof(kTankRockNoticeMenuItems) <= kMenuItemsPerPage,
-	"tank rock notice settings must stay within one numbered page");
 
 enum class SiPresenceHudMenuAction : unsigned char { ToggleTotal, ToggleSmoker, AdjustScale, ResetPosition, ToggleCommon };
 struct SiPresenceHudMenuItem { SiPresenceHudMenuAction action; };
@@ -138,16 +125,12 @@ inline constexpr SiPresenceHudMenuItem kSiPresenceHudMenuItems[] = {
 	{SiPresenceHudMenuAction::AdjustScale}, {SiPresenceHudMenuAction::ResetPosition},
 	{SiPresenceHudMenuAction::ToggleCommon},
 };
-static_assert(_countof(kSiPresenceHudMenuItems) == 5 && _countof(kSiPresenceHudMenuItems) <= kMenuItemsPerPage,
-	"SI presence HUD settings must stay within one numbered page");
 
 enum class TankTargetHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
 struct TankTargetHudMenuItem { TankTargetHudMenuAction action; };
 inline constexpr TankTargetHudMenuItem kTankTargetHudMenuItems[] = {
 	{TankTargetHudMenuAction::Toggle}, {TankTargetHudMenuAction::AdjustScale}, {TankTargetHudMenuAction::ResetPosition},
 };
-static_assert(_countof(kTankTargetHudMenuItems) == 3 && _countof(kTankTargetHudMenuItems) <= kMenuItemsPerPage,
-	"tank target HUD settings must stay within one numbered page");
 
 enum class DamageSourceHudMenuAction : unsigned char { Toggle, CycleMode, AdjustScale, ResetPosition };
 struct DamageSourceHudMenuItem { DamageSourceHudMenuAction action; };
@@ -155,8 +138,6 @@ inline constexpr DamageSourceHudMenuItem kDamageSourceHudMenuItems[] = {
 	{DamageSourceHudMenuAction::Toggle}, {DamageSourceHudMenuAction::CycleMode},
 	{DamageSourceHudMenuAction::AdjustScale}, {DamageSourceHudMenuAction::ResetPosition},
 };
-static_assert(_countof(kDamageSourceHudMenuItems) == 4 && _countof(kDamageSourceHudMenuItems) <= kMenuItemsPerPage,
-	"damage source HUD settings must stay within one numbered page");
 
 enum class FriendlyFireHudMenuAction : unsigned char { Toggle, Scope, ReverseCompat, AdjustScale, ResetPosition };
 struct FriendlyFireHudMenuItem { FriendlyFireHudMenuAction action; };
@@ -165,16 +146,12 @@ inline constexpr FriendlyFireHudMenuItem kFriendlyFireHudMenuItems[] = {
 	{FriendlyFireHudMenuAction::ReverseCompat}, {FriendlyFireHudMenuAction::AdjustScale},
 	{FriendlyFireHudMenuAction::ResetPosition},
 };
-static_assert(_countof(kFriendlyFireHudMenuItems) == 5 && _countof(kFriendlyFireHudMenuItems) <= kMenuItemsPerPage,
-	"friendly fire HUD settings must stay within one numbered page");
 
 enum class SiAggroHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
 struct SiAggroHudMenuItem { SiAggroHudMenuAction action; };
 inline constexpr SiAggroHudMenuItem kSiAggroHudMenuItems[] = {
 	{SiAggroHudMenuAction::Toggle}, {SiAggroHudMenuAction::AdjustScale}, {SiAggroHudMenuAction::ResetPosition},
 };
-static_assert(_countof(kSiAggroHudMenuItems) == 3 && _countof(kSiAggroHudMenuItems) <= kMenuItemsPerPage,
-	"SI aggro HUD settings must stay within one numbered page");
 
 enum class WitchRageHudMenuAction : unsigned char { Toggle, ToggleWander, AdjustScale, ResetPosition };
 struct WitchRageHudMenuItem { WitchRageHudMenuAction action; };
@@ -182,8 +159,6 @@ inline constexpr WitchRageHudMenuItem kWitchRageHudMenuItems[] = {
 	{WitchRageHudMenuAction::Toggle}, {WitchRageHudMenuAction::ToggleWander},
 	{WitchRageHudMenuAction::AdjustScale}, {WitchRageHudMenuAction::ResetPosition},
 };
-static_assert(_countof(kWitchRageHudMenuItems) == 4 && _countof(kWitchRageHudMenuItems) <= kMenuItemsPerPage,
-	"witch rage HUD settings must stay within one numbered page");
 
 enum class BossDmgBoardHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
 struct BossDmgBoardHudMenuItem { BossDmgBoardHudMenuAction action; };
@@ -191,39 +166,19 @@ inline constexpr BossDmgBoardHudMenuItem kBossDmgBoardHudMenuItems[] = {
 	{BossDmgBoardHudMenuAction::Toggle}, {BossDmgBoardHudMenuAction::AdjustScale},
 	{BossDmgBoardHudMenuAction::ResetPosition},
 };
-static_assert(_countof(kBossDmgBoardHudMenuItems) == 3 && _countof(kBossDmgBoardHudMenuItems) <= kMenuItemsPerPage,
-	"boss damage board HUD settings must stay within one numbered page");
 
 enum class IgniteHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
 struct IgniteHudMenuItem { IgniteHudMenuAction action; };
 inline constexpr IgniteHudMenuItem kIgniteHudMenuItems[] = {
 	{IgniteHudMenuAction::Toggle}, {IgniteHudMenuAction::AdjustScale}, {IgniteHudMenuAction::ResetPosition},
 };
-static_assert(_countof(kIgniteHudMenuItems) == 3 && _countof(kIgniteHudMenuItems) <= kMenuItemsPerPage,
-	"ignite HUD settings must stay within one numbered page");
 
 enum class WitchHpHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
 struct WitchHpHudMenuItem { WitchHpHudMenuAction action; };
 inline constexpr WitchHpHudMenuItem kWitchHpHudMenuItems[] = {
 	{WitchHpHudMenuAction::Toggle}, {WitchHpHudMenuAction::AdjustScale}, {WitchHpHudMenuAction::ResetPosition},
 };
-static_assert(_countof(kWitchHpHudMenuItems) == 3 && _countof(kWitchHpHudMenuItems) <= kMenuItemsPerPage,
-	"witch HP HUD settings must stay within one numbered page");
 
-int DirectorHudMenuPageCount();
-int DirectorPhaseHudMenuPageCount();
-int WitchStartleHudMenuPageCount();
-int TankSpawnNoticeMenuPageCount();
-int TankRockNoticeMenuPageCount();
-int SiPresenceHudMenuPageCount();
-int TankTargetHudMenuPageCount();
-int DamageSourceHudMenuPageCount();
-int FriendlyFireHudMenuPageCount();
-int SiAggroHudMenuPageCount();
-int WitchRageHudMenuPageCount();
-int BossDmgBoardHudMenuPageCount();
-int IgniteHudMenuPageCount();
-int WitchHpHudMenuPageCount();
 bool WorldNoticeHudMenuKey(int digit);
 bool WorldNoticeHudMenuAdjust(int dir);
 
@@ -238,8 +193,8 @@ void DirectorHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, 
 		int y = 48;
 		const int lh = MenuDesignLineH();
 		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_d7d6edab, L"按玩家槽画压力柱。阶段名读取与原版导演 HUD 相同的导演节奏，不用压力值猜测"), MenuHintGap());
-		for (int i = 0; i < SinglePageMenuItemCount(kDirectorHudMenuItems); ++i) {
-			const int digit = i + 1;
+		for (int i = MenuRowBegin(kDirectorHudMenuItems, g_menuSub); i < MenuRowEnd(kDirectorHudMenuItems, g_menuSub); ++i) {
+			const int digit = MenuRowDigit(i);
 			COLORREF rowColor = cText;
 			switch (kDirectorHudMenuItems[i].action) {
 			case DirectorHudMenuAction::Toggle:
@@ -284,8 +239,8 @@ void DirectorPhaseHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTi
 		const int lh = MenuDesignLineH();
 		y = SurfWrapDesign(y, cHint,
 			UiText(UiId::Text_fc21c446, L"阶段名与原版导演 HUD 相同（BUILD_UP / SUSTAIN_PEAK / PEAK_FADE / RELAX），读不到则不显示。"), MenuHintGap());
-		for (int i = 0; i < SinglePageMenuItemCount(kDirectorPhaseHudMenuItems); ++i) {
-			const int digit = i + 1;
+		for (int i = MenuRowBegin(kDirectorPhaseHudMenuItems, g_menuSub); i < MenuRowEnd(kDirectorPhaseHudMenuItems, g_menuSub); ++i) {
+			const int digit = MenuRowDigit(i);
 			COLORREF rowColor = cText;
 			switch (kDirectorPhaseHudMenuItems[i].action) {
 			case DirectorPhaseHudMenuAction::Toggle:
@@ -336,8 +291,8 @@ void WitchStartleHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTit
 		const int lh = MenuDesignLineH();
 		y = SurfWrapDesign(y, cHint,
 			UiText(UiId::Text_8ec7c228, L"直接监听 witch_harasser_set，只提示首次惊扰。显示玩家名或人机角色名，不用 userid。"), MenuHintGap());
-		for (int i = 0; i < SinglePageMenuItemCount(kWitchStartleHudMenuItems); ++i) {
-			const int digit = i + 1;
+		for (int i = MenuRowBegin(kWitchStartleHudMenuItems, g_menuSub); i < MenuRowEnd(kWitchStartleHudMenuItems, g_menuSub); ++i) {
+			const int digit = MenuRowDigit(i);
 			COLORREF rowColor = cText;
 			switch (kWitchStartleHudMenuItems[i].action) {
 			case WitchStartleHudMenuAction::Toggle:
@@ -383,8 +338,8 @@ void TankSpawnNoticeMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTit
 		int y = 48;
 		const int lh = MenuDesignLineH();
 		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_ae84a3c5, L"直接监听 tank_spawn / create_panic_event，不轮询实体"), MenuHintGap());
-		for (int i = 0; i < SinglePageMenuItemCount(kTankSpawnNoticeMenuItems); ++i) {
-			const int digit = i + 1;
+		for (int i = MenuRowBegin(kTankSpawnNoticeMenuItems, g_menuSub); i < MenuRowEnd(kTankSpawnNoticeMenuItems, g_menuSub); ++i) {
+			const int digit = MenuRowDigit(i);
 			COLORREF rowColor = cText;
 			switch (kTankSpawnNoticeMenuItems[i].action) {
 			case TankSpawnNoticeMenuAction::ToggleTank:
@@ -439,8 +394,8 @@ void TankRockNoticeMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitl
 			UiText(UiId::Text_ab389b32, L"举石起手出凭证条；多 Tank 各一条。低抛为 E砖，单手快丢为 右键砖，双手慢丢为 R砖。"), MenuHintGap());
 		y = SurfWrapDesign(y, cMuted,
 			UiText(UiId::Text_28bf42c7, L"砸中按扔者灭；不扫石头实体。"), MenuHintGap());
-		for (int i = 0; i < SinglePageMenuItemCount(kTankRockNoticeMenuItems); ++i) {
-			const int digit = i + 1;
+		for (int i = MenuRowBegin(kTankRockNoticeMenuItems, g_menuSub); i < MenuRowEnd(kTankRockNoticeMenuItems, g_menuSub); ++i) {
+			const int digit = MenuRowDigit(i);
 			COLORREF rowColor = cText;
 			switch (kTankRockNoticeMenuItems[i].action) {
 			case TankRockNoticeMenuAction::Toggle:
@@ -487,7 +442,6 @@ inline constexpr BossPresenceMenuItem kBossPresenceMenuItems[] = {
 	{UiId::Text_97b80292, L"[3] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift+`-`/`=`", BossPresenceAction::Scale},
 	{UiId::Text_96a4811a, L"[4] 复位位置（上中）", BossPresenceAction::Reset},
 };
-static_assert(_countof(kBossPresenceMenuItems) <= kMenuItemsPerPage);
 
 template <class Line, class Rule, class Footer>
 void BossPresenceHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF title, COLORREF hint, COLORREF adjust) {
@@ -497,8 +451,8 @@ void BossPresenceHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF titl
 	rule();
 	int y = SurfWrapDesign(48, hint, UiText(UiId::BossPresenceHint, L"灰色表示零只，单只亮色，多只加深警示。Witch 只统计客户端已同步的存活个体，远处可能漏计。"), MenuHintGap());
 	const int step = MenuDesignLineH() + 10;
-	int digit = 0;
-	for (const auto& item : kBossPresenceMenuItems) {
+	for (int i = MenuRowBegin(kBossPresenceMenuItems, g_menuSub); i < MenuRowEnd(kBossPresenceMenuItems, g_menuSub); ++i) {
+		const auto& item = kBossPresenceMenuItems[i];
 		const auto text = UiText(item.id, item.text);
 		COLORREF color = adjust;
 		if (item.action == BossPresenceAction::Scale)
@@ -510,7 +464,7 @@ void BossPresenceHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF titl
 			swprintf_s(buf, text, MenuOnOff(enabled));
 			color = MenuToggleRgb(enabled);
 		}
-		MenuRenumberItem(buf, _countof(buf), ++digit);
+		MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
 		line(y, color, buf);
 		y += step;
 		if (item.action == BossPresenceAction::Scale) {
@@ -532,8 +486,8 @@ void SiPresenceHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle
 		int y = 48;
 		const int lh = MenuDesignLineH();
 		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_5bcb188a, L"特感总数只统计六种已生成且存活的普通特感，不含 Tank 和灵魂状态的特感。"), MenuHintGap());
-		for (int i = 0; i < SinglePageMenuItemCount(kSiPresenceHudMenuItems); ++i) {
-			const int digit = i + 1;
+		for (int i = MenuRowBegin(kSiPresenceHudMenuItems, g_menuSub); i < MenuRowEnd(kSiPresenceHudMenuItems, g_menuSub); ++i) {
+			const int digit = MenuRowDigit(i);
 			COLORREF rowColor = cText;
 			switch (kSiPresenceHudMenuItems[i].action) {
 			case SiPresenceHudMenuAction::ToggleTotal:
@@ -587,8 +541,8 @@ void TankTargetHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle
 		const int lh = MenuDesignLineH();
 		y = SurfWrapDesign(y, cHint, UiText(UiId::TankTargetHudPageHint,
 			L"已实机确认：这是 Tank 当前仇恨目标。目标为自己时显示红色提醒。"), MenuHintGap());
-		for (int i = 0; i < SinglePageMenuItemCount(kTankTargetHudMenuItems); ++i) {
-			const int digit = i + 1;
+		for (int i = MenuRowBegin(kTankTargetHudMenuItems, g_menuSub); i < MenuRowEnd(kTankTargetHudMenuItems, g_menuSub); ++i) {
+			const int digit = MenuRowDigit(i);
 			COLORREF rowColor = cText;
 			switch (kTankTargetHudMenuItems[i].action) {
 			case TankTargetHudMenuAction::Toggle:
@@ -633,8 +587,8 @@ void DamageSourceHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTit
 		const int lh = MenuDesignLineH();
 		y = SurfWrapDesign(y, cHint, UiText(UiId::DamageSourceHudPageHint,
 			L"使用客户端收到的 player_hurt_concise；按伤害事件显示攻击者与扣血量。"), MenuHintGap());
-		for (int i = 0; i < SinglePageMenuItemCount(kDamageSourceHudMenuItems); ++i) {
-			const int digit = i + 1;
+		for (int i = MenuRowBegin(kDamageSourceHudMenuItems, g_menuSub); i < MenuRowEnd(kDamageSourceHudMenuItems, g_menuSub); ++i) {
+			const int digit = MenuRowDigit(i);
 			COLORREF rowColor = cText;
 			switch (kDamageSourceHudMenuItems[i].action) {
 			case DamageSourceHudMenuAction::Toggle:
@@ -684,8 +638,8 @@ void FriendlyFireHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTit
 		const int lh = MenuDesignLineH();
 		y = SurfWrapDesign(y, cHint, UiText(UiId::FriendlyFireHudPageHint,
 			L"全队模式也显示队友之间的误伤。自己受到的伤害只在伤害来源 HUD 中显示。反伤服兼容只识别最常见的「队友假 1 血 + 开枪者自伤」实现。"), MenuHintGap());
-		for (int i = 0; i < SinglePageMenuItemCount(kFriendlyFireHudMenuItems); ++i) {
-			const int digit = i + 1;
+		for (int i = MenuRowBegin(kFriendlyFireHudMenuItems, g_menuSub); i < MenuRowEnd(kFriendlyFireHudMenuItems, g_menuSub); ++i) {
+			const int digit = MenuRowDigit(i);
 			COLORREF rowColor = cText;
 			switch (kFriendlyFireHudMenuItems[i].action) {
 			case FriendlyFireHudMenuAction::Toggle:
@@ -738,8 +692,8 @@ void SiAggroHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, C
 		const int lh = MenuDesignLineH();
 		y = SurfWrapDesign(y, cHint, UiText(UiId::SiAggroHudPageHint,
 			L"列出仇恨指向自己的特感（不含 Tank），读取与 Tank 仇恨目标相同的客户端字段。"), MenuHintGap());
-		for (int i = 0; i < SinglePageMenuItemCount(kSiAggroHudMenuItems); ++i) {
-			const int digit = i + 1;
+		for (int i = MenuRowBegin(kSiAggroHudMenuItems, g_menuSub); i < MenuRowEnd(kSiAggroHudMenuItems, g_menuSub); ++i) {
+			const int digit = MenuRowDigit(i);
 			COLORREF rowColor = cText;
 			switch (kSiAggroHudMenuItems[i].action) {
 			case SiAggroHudMenuAction::Toggle:
@@ -784,8 +738,8 @@ void WitchRageHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle,
 		const int lh = MenuDesignLineH();
 		y = SurfWrapDesign(y, cHint, UiText(UiId::WitchRageHudPageHint,
 			L"粗条为坐妹惊扰度，蓝色细条为游荡怒气；数值大于 0 或在变化时显示。"), MenuHintGap());
-		for (int i = 0; i < SinglePageMenuItemCount(kWitchRageHudMenuItems); ++i) {
-			const int digit = i + 1;
+		for (int i = MenuRowBegin(kWitchRageHudMenuItems, g_menuSub); i < MenuRowEnd(kWitchRageHudMenuItems, g_menuSub); ++i) {
+			const int digit = MenuRowDigit(i);
 			COLORREF rowColor = cText;
 			switch (kWitchRageHudMenuItems[i].action) {
 			case WitchRageHudMenuAction::Toggle:
@@ -834,8 +788,8 @@ void BossDmgBoardHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTit
 		const int lh = MenuDesignLineH();
 		y = SurfWrapDesign(y, cHint, UiText(UiId::BossDmgBoardPageHint,
 			L"伤害为检查点 Tank / Witch 伤害累计值相对上次 Boss 击杀或回合开始的增量。"), MenuHintGap());
-		for (int i = 0; i < SinglePageMenuItemCount(kBossDmgBoardHudMenuItems); ++i) {
-			const int digit = i + 1;
+		for (int i = MenuRowBegin(kBossDmgBoardHudMenuItems, g_menuSub); i < MenuRowEnd(kBossDmgBoardHudMenuItems, g_menuSub); ++i) {
+			const int digit = MenuRowDigit(i);
 			COLORREF rowColor = cText;
 			switch (kBossDmgBoardHudMenuItems[i].action) {
 			case BossDmgBoardHudMenuAction::Toggle:
@@ -880,8 +834,8 @@ void IgniteHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, CO
 		const int lh = MenuDesignLineH();
 		y = SurfWrapDesign(y, cHint, UiText(UiId::IgniteHudPageHint,
 			L"使用 zombie_ignited 事件，受害者为 Witch 或 Tank 时提示约 3 秒。"), MenuHintGap());
-		for (int i = 0; i < SinglePageMenuItemCount(kIgniteHudMenuItems); ++i) {
-			const int digit = i + 1;
+		for (int i = MenuRowBegin(kIgniteHudMenuItems, g_menuSub); i < MenuRowEnd(kIgniteHudMenuItems, g_menuSub); ++i) {
+			const int digit = MenuRowDigit(i);
 			COLORREF rowColor = cText;
 			switch (kIgniteHudMenuItems[i].action) {
 			case IgniteHudMenuAction::Toggle:
@@ -926,8 +880,8 @@ void WitchHpHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, C
 		const int lh = MenuDesignLineH();
 		y = SurfWrapDesign(y, cHint, UiText(UiId::WitchHpHudPageHint,
 			L"屏幕 HUD，不跟随 Witch 模型。客户端无 Witch 实体血量，远程按官方默认 1000 减去检查点伤害估算；受伤时显示。主机读取实际血量。"), MenuHintGap());
-		for (int i = 0; i < SinglePageMenuItemCount(kWitchHpHudMenuItems); ++i) {
-			const int digit = i + 1;
+		for (int i = MenuRowBegin(kWitchHpHudMenuItems, g_menuSub); i < MenuRowEnd(kWitchHpHudMenuItems, g_menuSub); ++i) {
+			const int digit = MenuRowDigit(i);
 			COLORREF rowColor = cText;
 			switch (kWitchHpHudMenuItems[i].action) {
 			case WitchHpHudMenuAction::Toggle:

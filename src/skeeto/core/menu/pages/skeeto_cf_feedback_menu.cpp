@@ -7,8 +7,7 @@
 bool CfFeedbackMenuKey(int digit) {
 	if (g_menuPage != kMenuPageCfFeedback) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageHitFeedback;
-		g_menuSub = 0;
+		MenuNavigate(kMenuPageHitFeedback);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

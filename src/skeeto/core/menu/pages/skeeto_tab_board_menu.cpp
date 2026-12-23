@@ -32,9 +32,7 @@ bool TabBoardHubMenuAdjust(int direction) {
 }
 
 static void TabBoardBackToCustomHudPage5() {
-	g_menuPage = 11;
-	g_menuSub = 4;
-	g_menuPagePrev = 11;
+	MenuNavigate(kMenuPageCustomHudHub, 4);
 }
 
 bool TabBoardHubMenuKey(int digit) { return TabBoardHubMenuKeyImpl(digit, 0); }
@@ -48,7 +46,7 @@ static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const TabBoardMenuItem* item = SinglePageMenuItemAt(kTabBoardMenuItems, g_menuSub, digit);
+		const TabBoardMenuItem* item = MenuRowAt(kTabBoardMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case TabBoardMenuAction::Toggle:
@@ -60,7 +58,7 @@ static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 			TabBoardDisplay().scale = HudClampScale(TabBoardDisplay().scale);
 			break;
 		case TabBoardMenuAction::OpenStyle:
-			g_menuPage = item->targetPage;
+			MenuNavigate(item->targetPage);
 			EngClientCmd("play buttons/button14");
 			return true;
 		case TabBoardMenuAction::ToggleSiStatus:
@@ -111,7 +109,7 @@ static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const ChapStatsMenuItem* item = SinglePageMenuItemAt(kChapStatsMenuItems, g_menuSub, digit);
+		const ChapStatsMenuItem* item = MenuRowAt(kChapStatsMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case ChapStatsMenuAction::ToggleEnabled:
@@ -133,7 +131,7 @@ static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 		case ChapStatsMenuAction::OpenStyle:
 		case ChapStatsMenuAction::OpenSize:
 		case ChapStatsMenuAction::OpenDisplay:
-			g_menuPage = item->targetPage;
+			MenuNavigate(item->targetPage);
 			EngClientCmd("play buttons/button14");
 			return true;
 		case ChapStatsMenuAction::CyclePageDuration:
@@ -154,11 +152,11 @@ static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 
 	if (g_menuPage == kMenuPageChapStatsSize) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageChapStats;
+			MenuNavigate(kMenuPageChapStats);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const ChapStatsSizeMenuItem* item = SinglePageMenuItemAt(kChapStatsSizeMenuItems, g_menuSub, digit);
+		const ChapStatsSizeMenuItem* item = MenuRowAt(kChapStatsSizeMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case ChapStatsSizeMenuAction::AdjustScale:
@@ -178,11 +176,11 @@ static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 
 	if (g_menuPage == kMenuPageChapStatsDisplay) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageChapStats;
+			MenuNavigate(kMenuPageChapStats);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const ChapStatsDisplayMenuItem* item = SinglePageMenuItemAt(kChapStatsDisplayMenuItems, g_menuSub, digit);
+		const ChapStatsDisplayMenuItem* item = MenuRowAt(kChapStatsDisplayMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		bool clearScorePages = false;
 		switch (item->action) {
@@ -214,11 +212,11 @@ static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 
 	if (g_menuPage == kMenuPageChapStatsScoreHud) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageChapStats;
+			MenuNavigate(kMenuPageChapStats);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const ChapStatsScoreHudMenuItem* item = SinglePageMenuItemAt(kChapStatsScoreHudMenuItems, g_menuSub, digit);
+		const ChapStatsScoreHudMenuItem* item = MenuRowAt(kChapStatsScoreHudMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case ChapStatsScoreHudMenuAction::ToggleEnabled:
@@ -250,7 +248,7 @@ static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 	if (g_menuPage == kMenuPageTabBoardStyle || g_menuPage == kMenuPageChapStatsStyle) {
 		const bool tab = g_menuPage == kMenuPageTabBoardStyle;
 		if (digit == 0) {
-			g_menuPage = tab ? kMenuPageTabBoard : kMenuPageChapStats;
+			MenuNavigate(tab ? kMenuPageTabBoard : kMenuPageChapStats);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}

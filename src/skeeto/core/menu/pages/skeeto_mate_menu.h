@@ -17,10 +17,7 @@ struct MateAlertMenuItem { MateAlertMenuAction action; };
 inline constexpr MateAlertMenuItem kMateAlertMenuItems[] = {
 	{MateAlertMenuAction::Toggle}, {MateAlertMenuAction::ToggleTexture}, {MateAlertMenuAction::AdjustScale}, {MateAlertMenuAction::ResetPosition},
 };
-static_assert(_countof(kMateAlertMenuItems) == 4 && _countof(kMateAlertMenuItems) <= kMenuItemsPerPage,
-	"mate alert HUD settings must stay within one numbered page");
 
-int MateAlertMenuPageCount();
 
 template <class Line, class Rule, class Footer>
 void MateAlertHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF cText,
@@ -43,8 +40,8 @@ void MateAlertHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle,
 	int y = 48;
 	const int lh = MenuDesignLineH();
 	y = SurfWrapDesign(y, cHint, hint, MenuHintGap());
-	for (int i = 0; i < SinglePageMenuItemCount(kMateAlertMenuItems); ++i) {
-		const int digit = i + 1;
+	for (int i = MenuRowBegin(kMateAlertMenuItems, g_menuSub); i < MenuRowEnd(kMateAlertMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		COLORREF rowColor = cText;
 		switch (kMateAlertMenuItems[i].action) {
 		case MateAlertMenuAction::Toggle:

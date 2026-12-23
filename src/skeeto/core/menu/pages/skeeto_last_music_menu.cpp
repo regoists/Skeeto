@@ -12,11 +12,10 @@ bool LastMusicMenuKey(int digit) {
 	if (g_menuPage != kMenuPageLastMusic) return false;
 
 	if (digit == 0) {
-		g_menuPage = kMenuPageSkeetoScript;
-		g_menuSub = 1;
+		MenuNavigate(kMenuPageSkeetoScript);
 		return true;
 	}
-	const LastMusicMenuItem* item = SinglePageMenuItemAt(kLastMusicMenuItems, g_menuSub, digit);
+	const LastMusicMenuItem* item = MenuRowAt(kLastMusicMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	LastMusicApplyMenuAction(item->action);
 	SaveSettings();

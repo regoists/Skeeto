@@ -19,10 +19,7 @@ struct PosScaleHudMenuItem { PosScaleHudMenuAction action; };
 inline constexpr PosScaleHudMenuItem kMapProgressHudMenuItems[] = {
 	{PosScaleHudMenuAction::Toggle}, {PosScaleHudMenuAction::AdjustScale}, {PosScaleHudMenuAction::ResetPosition},
 };
-static_assert(_countof(kMapProgressHudMenuItems) == 3 && _countof(kMapProgressHudMenuItems) <= kMenuItemsPerPage,
-	"map progress HUD settings must stay within one numbered page");
 
-int MapProgressHudMenuPageCount();
 
 template <class Line, class Rule, class Footer>
 void MapProgressHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF cText,
@@ -35,8 +32,8 @@ void MapProgressHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitl
 	int y = 48;
 	const int lh = MenuDesignLineH();
 	y = SurfWrapDesign(y, cHint, UiText(UiId::Text_902b3db1, L"只读当前地图名，不扫实体、不读任务文件"), MenuHintGap());
-	for (int i = 0; i < SinglePageMenuItemCount(kMapProgressHudMenuItems); ++i) {
-		const int digit = i + 1;
+	for (int i = MenuRowBegin(kMapProgressHudMenuItems, g_menuSub); i < MenuRowEnd(kMapProgressHudMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		COLORREF rowColor = cText;
 		switch (kMapProgressHudMenuItems[i].action) {
 		case PosScaleHudMenuAction::Toggle:

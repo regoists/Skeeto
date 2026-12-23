@@ -21,8 +21,6 @@ static constexpr BackgroundEngineMenuItem kBackgroundEngineMenuItems[] = {
 	{BackgroundEngineMenuAction::ToggleRandomStart}, {BackgroundEngineMenuAction::CycleMp4Advance},
 	{BackgroundEngineMenuAction::ReloadList},
 };
-static_assert(_countof(kBackgroundEngineMenuItems) == 7 && _countof(kBackgroundEngineMenuItems) <= kMenuItemsPerPage,
-	"background engine settings must stay within one numbered page");
 
 bool BackgroundEngineMenuKey(int digit);
 bool BackgroundEngineMenuAdjust(int dir);
@@ -42,8 +40,8 @@ y = SurfWrapDesign(y, RGB(255, 205, 55),
 		L"用法：将 PNG、JPG/JPEG、H.264 编码 MP4 或 BIK 放入 left4dead2/skeeto/backgrounds/；启用引擎后播放。新增文件按 [7] 重新扫描。MP4 播完可选循环本片、顺序下一支或随机下一支；图片与 BIK 不变。MP4 不建议用 4K：解码压力大、转换效率低，可能导致播放速度异常。"),
 	MenuHintGap());
 y += 4;
-for (int i = 0; i < SinglePageMenuItemCount(kBackgroundEngineMenuItems); ++i) {
-	const int digit = i + 1;
+for (int i = MenuRowBegin(kBackgroundEngineMenuItems, g_menuSub); i < MenuRowEnd(kBackgroundEngineMenuItems, g_menuSub); ++i) {
+	const int digit = MenuRowDigit(i);
 	COLORREF rowColor = cText;
 	switch (kBackgroundEngineMenuItems[i].action) {
 	case BackgroundEngineMenuAction::ToggleEnabled:

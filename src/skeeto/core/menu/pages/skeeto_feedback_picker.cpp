@@ -67,7 +67,8 @@ void FeedbackPickerCollect() {
 		}
 	}
 	g_feedbackPickerGeneration = DlcCatalogGeneration();
-	g_menuSub = (std::min)(g_menuSub, (std::max)(0, (g_feedbackPickerCount - 1) / 9));
+	const int lastSub = (std::max)(0, (g_feedbackPickerCount - 1) / 9);
+	if (g_menuSub > lastSub) MenuNavigate(g_menuPage, lastSub);
 }
 
 bool FeedbackPickerEditing() { return g_feedbackPickerText.load(std::memory_order_acquire) != 0; }
@@ -158,7 +159,7 @@ void FeedbackPickerPump() {
 	g_feedbackPickerText = 0;
 	if (result == MainUiTextResult::Accepted) {
 		wcsncpy_s(g_feedbackPickerQuery, query, _TRUNCATE);
-		g_menuSub = 0; FeedbackPickerCollect();
+		MenuNavigate(g_menuPage); FeedbackPickerCollect();
 	}
 	MenuMarkDirty();
 }
@@ -168,7 +169,7 @@ void FeedbackPickerDigit(int digit) {
 	if (g_feedbackPickerText) return;
 	if (digit == 0) {
 		FeedbackPickerCancelInput();
-		g_menuPage = kMenuPageHitFeedback; g_menuSub = 0; return;
+		MenuNavigate(kMenuPageHitFeedback); return;
 	}
 	if (g_feedbackPickerGeneration != DlcCatalogGeneration()) {
 		FeedbackPickerCollect();
@@ -197,17 +198,17 @@ bool FeedbackPickerKey(DWORD vk) {
 	if (FeedbackPickerEditing()) return true;
 	if (vk == VK_LEFT || vk == VK_RIGHT) {
 		const int next = g_menuSub + (vk == VK_RIGHT ? 1 : -1);
-		if (next >= 0 && next < FeedbackPickerPageCount()) g_menuSub = next;
+		if (next >= 0 && next < FeedbackPickerPageCount()) MenuNavigate(g_menuPage, next);
 	} else if (vk == VK_UP || vk == VK_DOWN) {
 		g_feedbackPickerRole = (g_feedbackPickerRole + (vk == VK_DOWN ? 1 : 3)) % 4;
 		g_feedbackPickerPreview.store(0, std::memory_order_relaxed);
-		g_menuSub = 0;
+		MenuNavigate(g_menuPage);
 		FeedbackPickerCollect();
 	} else if (vk == 'F') {
 		if (!g_feedbackPickerText)
 			g_feedbackPickerText = MainUiServicesText(g_feedbackPickerQuery, "Skeeto", 64);
 	} else if (vk == 'C') {
-		g_feedbackPickerQuery[0] = 0; g_menuSub = 0; FeedbackPickerCollect();
+		g_feedbackPickerQuery[0] = 0; MenuNavigate(g_menuPage); FeedbackPickerCollect();
 	} else if (vk == 'V') {
 		g_feedbackPickerPreview.store(g_feedbackPickerRole + 1, std::memory_order_release);
 	} else return false;

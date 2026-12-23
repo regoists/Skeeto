@@ -640,11 +640,10 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"整体", L"Scale", L"击杀统计 HUD", L"Kill counter HUD", L"战斗信息可视化 > 击杀统计 HUD", L"Combat information > Kill counter HUD", L"", {5, 0, 3}, false, false}, // Text_164c26c2
     {L"语言", L"Language", L"击杀统计 HUD", L"Kill counter HUD", L"战斗信息可视化 > 击杀统计 HUD", L"Combat information > Kill counter HUD", L"", {5, 0, 4}, false, false}, // Text_8787808f
     {L"显示", L"Display", L"击杀统计 HUD", L"Kill counter HUD", L"战斗信息可视化 > 击杀统计 HUD", L"Combat information > Kill counter HUD", L"", {5, 0, 5}, false, false}, // Text_d52dca2c
-    {L"单独开关", L"Individual toggles [Settings]", L"击杀统计 HUD", L"Kill counter HUD", L"战斗信息可视化 > 击杀统计 HUD", L"Combat information > Kill counter HUD", L"", {5, 0, 6}, false, false}, // Text_755ff728
+    {L"单独开关", L"Individual toggles [Settings]", L"击杀统计 HUD", L"Kill counter HUD", L"战斗信息可视化 > 击杀统计 HUD > 单独开关", L"Combat information > Kill counter HUD > Individual toggles [Settings]", L"", {6, 0, 0}, false, false}, // Text_755ff728
     {L"清零当前计数", L"Reset current counters", L"击杀统计 HUD", L"Kill counter HUD", L"战斗信息可视化 > 击杀统计 HUD", L"Combat information > Kill counter HUD", L"", {5, 0, 7}, false, false}, // Text_60bfbf12
     {L"数字显示", L"Number format", L"击杀统计 HUD", L"Kill counter HUD", L"战斗信息可视化 > 击杀统计 HUD", L"Combat information > Kill counter HUD", L"", {5, 0, 8}, false, false}, // Text_37102588
     {L"显示样式", L"Display style", L"击杀统计 HUD", L"Kill counter HUD", L"战斗信息可视化 > 击杀统计 HUD", L"Combat information > Kill counter HUD", L"", {5, 0, 9}, false, false}, // MateAlertStyle
-    {L"Tank计数模式", L"Tank count mode", L"击杀统计 HUD", L"Kill counter HUD", L"战斗信息可视化 > 击杀统计 HUD", L"Combat information > Kill counter HUD", L"", {5, 1, 1}, false, false}, // ElimTankModeRow
     {L"显示网络参数 HUD", L"Show network stats HUD", L"开启时隐藏原版 net_graph；关闭后恢复开启前的档位", L"Hides stock net_graph while enabled; restores its previous level when disabled", L"战斗信息可视化 > 网络参数 HUD", L"Combat information > Network stats HUD", L"", {39, 0, 1}, false, false}, // Text_8fe6b4be
     {L"信息显示", L"Detail mode", L"简洁：FPS / Ping / Lerp、SV Tick / CL Tick、Loss / Choke。完整：再加 IN/OUT 流量；SV 为服务器帧率，VAR 为帧时间抖动（msec）。", L"Compact: FPS / Ping / Lerp, SV Tick / CL Tick, Loss / Choke. Full: also IN/OUT throughput; SV is server frame rate, VAR is frame-time jitter (msec).", L"战斗信息可视化 > 网络参数 HUD", L"Combat information > Network stats HUD", L"", {39, 0, 2}, false, false}, // NetGraphHudDetailToggle
     {L"整体", L"Scale", L"方向键全屏挪位置（按住连移，Shift 大步）", L"Arrow keys move anywhere (hold to repeat,", L"战斗信息可视化 > 网络参数 HUD", L"Combat information > Network stats HUD", L"", {39, 0, 3}, false, false}, // Text_21a3e2e2
@@ -855,5 +854,6 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"侏儒", L"Gnome", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 3, 9}, false, false}, // RadarItem36
     {L"高爆弹", L"Explosive ammo", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 4, 1}, false, false}, // RadarItem37
     {L"燃烧弹", L"Incendiary ammo", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 4, 2}, false, false}, // RadarItem38
+    {L"Tank计数模式", L"Tank count mode", L"单独开关", L"Individual toggles [Settings]", L"战斗信息可视化 > 击杀统计 HUD > 单独开关", L"Combat information > Kill counter HUD > Individual toggles [Settings]", L"", {6, 0, 9}, false, false}, // ElimTankModeRow
     {L"复位聊天框位置", L"Reset chat position", L"复位聊天框位置", L"Reset chat position", L"Skeeto", L"Skeeto", L"", {133, 0, 1}, false, false}, // NativeUiPositionReset
 };

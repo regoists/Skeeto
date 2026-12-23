@@ -7,18 +7,10 @@
 #include "hud/satellite/skeeto_voice_hud.h"
 #include "hud/satellite/skeeto_voice_hud_externs.h"
 
-int VoiceHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kVoiceHudMenuItems));
-}
-
-int BwSelfHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kBwSelfHudMenuItems));
-}
-
 static bool VoiceHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageVoiceHud) return false;
-		if (digit == 0) { g_menuPage = 11; EngClientCmd("play buttons/button11"); return true; }
-		const VoiceHudMenuItem* item = SinglePageMenuItemAt(kVoiceHudMenuItems, g_menuSub, digit);
+		if (digit == 0) { MenuNavigate(kMenuPageCustomHudHub); EngClientCmd("play buttons/button11"); return true; }
+		const VoiceHudMenuItem* item = MenuRowAt(kVoiceHudMenuItems, g_menuSub, digit);
 		if (!item) return false;
 		switch (item->action) {
 		case VoiceHudMenuAction::Toggle:
@@ -51,8 +43,8 @@ static bool VoiceHudMenuKeyImpl(int digit) {
 
 static bool BwSelfHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageBwSelfHud) return false;
-		if (digit == 0) { g_menuPage = 11; EngClientCmd("play buttons/button11"); return true; }
-		const BwSelfHudMenuItem* item = SinglePageMenuItemAt(kBwSelfHudMenuItems, g_menuSub, digit);
+		if (digit == 0) { MenuNavigate(kMenuPageCustomHudHub); EngClientCmd("play buttons/button11"); return true; }
+		const BwSelfHudMenuItem* item = MenuRowAt(kBwSelfHudMenuItems, g_menuSub, digit);
 		if (!item) return false;
 		switch (item->action) {
 		case BwSelfHudMenuAction::Toggle:

@@ -48,7 +48,7 @@ inline constexpr FpbMenuItem kFpbPosMenuItems[] = {
 	{UiId::FpbResetPos, L"[5] 重置模型位置", FpbMenuAction::ResetPos},
 };
 
-const FpbMenuItem* FpbMenuItemAt(int page, int digit);
+const FpbMenuItem* FpbMenuItemAt(int page, int subpage, int digit);
 
 template <class Line, class Rule, class Footer>
 void FpbMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF cText, COLORREF cHint,
@@ -114,11 +114,8 @@ void FpbMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF
 		footer();
 		return;
 	}
-	const int itemCount = (g_menuPage == kMenuPageFpb) ? (int)_countof(kFpbMenuItems)
-		: (g_menuPage == kMenuPageFpbDynamic) ? (int)_countof(kFpbDynamicMenuItems)
-		: (int)_countof(kFpbPosMenuItems);
-	for (int digit = 1; digit <= itemCount; ++digit) {
-		const FpbMenuItem* item = FpbMenuItemAt(g_menuPage, digit);
+	for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
+		const FpbMenuItem* item = FpbMenuItemAt(g_menuPage, g_menuSub, digit);
 		if (!item) break;
 		COLORREF color = cText;
 		buf[0] = 0;

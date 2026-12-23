@@ -14,6 +14,7 @@ stubs = r"""
 #include <stdlib.h>
 constexpr int kMenuPageCfFeedback=160,kMenuPageHitFeedback=61;
 int g_menuPage=kMenuPageCfFeedback,g_menuSub=0,g_cfFeedbackMode=0,g_cfFeedbackScope=0;
+void MenuNavigate(int page, int sub = 0, int = -1, int = -2) { g_menuPage = page; g_menuSub = sub; }
 int g_cfBioStarSize,g_cfBioFlightSpeed,g_cfChallengeStarSize,g_cfChallengeFlightSpeed;
 int g_cfSideSize,g_cfSideX,g_cfSideY,g_cfEnergySize,g_cfEnergyX,g_cfEnergyY,g_cfBadgeSize,g_cfBadgeX,g_cfBadgeY;
 bool g_cfDefense=false,g_cfHudReset=false;
@@ -30,6 +31,12 @@ enum class UiId {
  CfHudBadgeSize,CfHudBadgeX,CfHudBadgeY,CfHudDefense,CfHudPreview,CfHudReset
 };
 constexpr int kMenuItemsPerPage=9;
+template <typename Item, size_t N>
+static const Item* MenuRowAt(const Item (&items)[N], int subpage, int digit) {
+	if (subpage < 0 || digit < 1 || digit > kMenuItemsPerPage) return nullptr;
+	const int index = subpage * kMenuItemsPerPage + digit - 1;
+	return index < (int)N ? &items[index] : nullptr;
+}
 """
 cases = r"""
 int main(){

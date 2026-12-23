@@ -14,10 +14,7 @@
 enum class ThrowNoticeHudMenuAction : unsigned char { Toggle };
 struct ThrowNoticeHudMenuItem { ThrowNoticeHudMenuAction action; };
 inline constexpr ThrowNoticeHudMenuItem kThrowNoticeHudMenuItems[] = { {ThrowNoticeHudMenuAction::Toggle} };
-static_assert(_countof(kThrowNoticeHudMenuItems) == 1 && _countof(kThrowNoticeHudMenuItems) <= kMenuItemsPerPage,
-	"throw notice HUD settings must stay within one numbered page");
 
-int ThrowNoticeHudMenuPageCount();
 bool ThrowNoticeHudMenuKey(int digit);
 
 template <class Line, class Rule, class Footer>
@@ -30,8 +27,8 @@ void ThrowNoticeHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitl
 		int y = 48;
 		const int lh = MenuDesignLineH();
 		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_46438e18, L"仅在队友真正投掷燃烧瓶、胆汁瓶或土质炸弹后显示玩家名字和投掷物类型，持续约 5 秒。"), MenuHintGap());
-		for (int i = 0; i < SinglePageMenuItemCount(kThrowNoticeHudMenuItems); ++i) {
-			const int digit = i + 1;
+		for (int i = MenuRowBegin(kThrowNoticeHudMenuItems, g_menuSub); i < MenuRowEnd(kThrowNoticeHudMenuItems, g_menuSub); ++i) {
+			const int digit = MenuRowDigit(i);
 			COLORREF rowColor = cText;
 			switch (kThrowNoticeHudMenuItems[i].action) {
 			case ThrowNoticeHudMenuAction::Toggle:

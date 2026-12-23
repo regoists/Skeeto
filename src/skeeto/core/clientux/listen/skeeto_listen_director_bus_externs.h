@@ -6,6 +6,7 @@
 
 extern void* g_engine;
 extern std::atomic_bool g_run;
+#include "menu/shell/skeeto_menu_navigate.h"
 extern int g_menuPage;
 
 bool SkeetoFeaturesOn();

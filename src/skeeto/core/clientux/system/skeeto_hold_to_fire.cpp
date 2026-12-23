@@ -695,7 +695,7 @@ static HoldToFireSettingsReg g_holdToFireSettingsReg;
 bool HoldSemiMenuKey(int digit) {
 	if (g_menuPage != kMenuPageHoldSemiSetup) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageSkeetoScript;
+		MenuNavigate(kMenuPageSkeetoScript);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

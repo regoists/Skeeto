@@ -49,6 +49,7 @@ def main():
 #include "settings/skeeto_nativeui_settings.h"
 struct NativeUiMenuItem {sknativeui::Field field;};
 static int g_nativeUiMenuSelection[2]{},g_menuPage=0,g_menuSub=2;
+static void MenuNavigate(int page, int sub = 0, int = -1, int = -2) { g_menuPage = page; g_menuSub = sub; }
 static constexpr int kMenuPageChatUiPosition=133;
 static sknativeui::Field testField=sknativeui::X;
 static const NativeUiMenuItem* NativeUiMenuItemAt(int,int){static NativeUiMenuItem item;item.field=testField;return &item;}

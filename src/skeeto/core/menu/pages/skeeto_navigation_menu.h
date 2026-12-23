@@ -315,8 +315,8 @@ swprintf_s(buf, 192, UiText(UiId::ProgressMenuTitle, L"战役完成度显示  v%
 line(10, cTitle, buf); rule();
 int y = 48;
 const int lh = MenuDesignLineH();
-for (int i = 0; i < SinglePageMenuItemCount(kRouteProgressHudMenuItems); ++i) {
-	const int digit = i + 1;
+for (int i = MenuRowBegin(kRouteProgressHudMenuItems, g_menuSub); i < MenuRowEnd(kRouteProgressHudMenuItems, g_menuSub); ++i) {
+	const int digit = MenuRowDigit(i);
 	COLORREF rowColor = cText;
 	switch (kRouteProgressHudMenuItems[i].action) {
 	case RouteProgressHudMenuAction::Toggle:

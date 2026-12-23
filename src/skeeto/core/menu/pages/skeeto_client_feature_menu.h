@@ -32,8 +32,6 @@ struct SilentSiMenuItem { SilentSiMenuAction action; };
 inline constexpr SilentSiMenuItem kSilentSiMenuItems[] = {
 	{SilentSiMenuAction::Toggle}, {SilentSiMenuAction::ToggleProximity}, {SilentSiMenuAction::CycleSource},
 };
-static_assert(_countof(kSilentSiMenuItems) == 3 && _countof(kSilentSiMenuItems) <= kMenuItemsPerPage,
-	"silent SI settings must stay within one numbered page");
 
 inline const wchar_t* SilentSiSourceName() {
 	return g_optClientSilentSiSource == 1 ? UiText(UiId::Text_eb05cb72, L"原版出场音乐")
@@ -124,14 +122,14 @@ inline constexpr WorldNoticeBadge WorldNoticeMenuBadge(int page) {
 	}
 }
 
-struct WorldNoticeMenuTarget { const WorldHudMenuItem* item; int parentSub; };
+struct WorldNoticeMenuTarget { const WorldHudMenuItem* item; };
 inline constexpr bool IsWorldNoticeSettingsPage(int page) {
 	return page == kMenuPageWorldInteraction || WorldNoticeMenuBadge(page) != WorldNoticeBadge::Count;
 }
 inline WorldNoticeMenuTarget WorldNoticeMenuTargetForPage(int page) {
 	if (IsWorldNoticeSettingsPage(page)) {
 		for (int i = 0; i < _countof(kWorldHudMenu); ++i)
-			if (kWorldHudMenu[i].targetPage == page) return { &kWorldHudMenu[i], i / kMenuItemsPerPage };
+			if (kWorldHudMenu[i].targetPage == page) return { &kWorldHudMenu[i] };
 	}
 	return {};
 }
@@ -158,9 +156,7 @@ inline constexpr bool WorldHudMenuItemsValid() {
 }
 static_assert(WorldHudMenuItemsValid(), "world HUD menu order, targets, or pagination need review");
 inline const WorldHudMenuItem* WorldHudMenuItemAt(int subpage, int digit) {
-	if (subpage < 0 || digit < 1 || digit > kMenuItemsPerPage) return nullptr;
-	const int index = subpage * kMenuItemsPerPage + digit - 1;
-	return index >= 0 && index < WorldHudMenuItemCount() ? &kWorldHudMenu[index] : nullptr;
+	return MenuRowAt(kWorldHudMenu, subpage, digit);
 }
 inline bool WorldHudMenuItemEnabled(WorldHudMenuAction action) {
 	switch (action) {
@@ -198,18 +194,6 @@ inline constexpr int ThrowLandParentSubpage() {
 }
 static_assert(ThrowLandParentSubpage() >= 0, "throw preview needs a world HUD entry");
 inline int ThrowLandParentSubpageForMenu() { return ThrowLandParentSubpage(); }
-inline constexpr int WorldTankPredictParentSubpage() {
-	for (int i = 0; i < WorldHudMenuItemCount(); ++i)
-		if (kWorldHudMenu[i].targetPage == kMenuPageWorldTankPredict) return i / kMenuItemsPerPage;
-	return -1;
-}
-static_assert(WorldTankPredictParentSubpage() >= 0, "Tank attack prediction needs a world HUD entry");
-inline constexpr int SiHeadMarkParentSubpage() {
-	for (int i = 0; i < WorldHudMenuItemCount(); ++i)
-		if (kWorldHudMenu[i].targetPage == kMenuPageSiHeadMark) return i / kMenuItemsPerPage;
-	return -1;
-}
-static_assert(SiHeadMarkParentSubpage() >= 0, "special infected head mark needs a world HUD entry");
 
 enum class SiHeadMarkMenuAction : unsigned char {
 	ToggleMaster, ToggleSmoker, ToggleBoomer, ToggleHunter, ToggleSpitter,
@@ -233,16 +217,11 @@ inline constexpr SiHeadMarkMenuItem kSiHeadMarkMenuItems[] = {
 	{UiId::SiHeadMarkWitch, L"Witch", UiId::SiHeadMarkKindHint, L"    标记看得见的 Witch 头部和颈部。", SiHeadMarkMenuAction::ToggleWitch},
 	{UiId::SiHeadMarkTank, L"Tank", UiId::SiHeadMarkTankHint, L"    标记看得见的 Tank 头部和颈部。默认关闭。", SiHeadMarkMenuAction::ToggleTank},
 };
-static_assert(_countof(kSiHeadMarkMenuItems) == 9
-	&& _countof(kSiHeadMarkMenuItems) <= kMenuItemsPerPage,
-	"special infected head mark settings must stay within one numbered page");
 enum class StaggerHudMenuAction : unsigned char { Toggle, CycleStyle };
 struct StaggerHudMenuItem { StaggerHudMenuAction action; };
 inline constexpr StaggerHudMenuItem kStaggerHudMenuItems[] = {
 	{StaggerHudMenuAction::Toggle}, {StaggerHudMenuAction::CycleStyle},
 };
-static_assert(_countof(kStaggerHudMenuItems) == 2 && _countof(kStaggerHudMenuItems) <= kMenuItemsPerPage,
-	"stagger HUD settings must stay within one numbered page");
 
 enum class WorldTankPredictMenuAction : unsigned char {
 	ToggleMaster, ToggleTimer, ToggleFacing, ToggleRange, ToggleTarget
@@ -255,9 +234,6 @@ inline constexpr WorldTankPredictMenuItem kWorldTankPredictMenuItems[] = {
 	{WorldTankPredictMenuAction::ToggleRange},
 	{WorldTankPredictMenuAction::ToggleTarget},
 };
-static_assert(_countof(kWorldTankPredictMenuItems) == 5
-	&& _countof(kWorldTankPredictMenuItems) <= kMenuItemsPerPage,
-	"Tank attack prediction settings must stay within one numbered page");
 
 
 enum class BotNamesMenuAction : unsigned char {
@@ -269,8 +245,6 @@ inline constexpr BotNamesMenuItem kBotNamesMenuItems[] = {
 	{BotNamesMenuAction::OpenEditRole2}, {BotNamesMenuAction::OpenEditRole3}, {BotNamesMenuAction::OpenEditRole4},
 	{BotNamesMenuAction::OpenEditRole5}, {BotNamesMenuAction::OpenEditRole6}, {BotNamesMenuAction::OpenEditRole7},
 };
-static_assert(_countof(kBotNamesMenuItems) == 9 && _countof(kBotNamesMenuItems) <= kMenuItemsPerPage,
-	"bot names menu must stay within one numbered page");
 
 enum class SpotlightVisionMenuAction : unsigned char {
 	Toggle, SelectBrightness, SelectRadius, SelectColorR, SelectColorG, SelectColorB,
@@ -284,8 +258,6 @@ inline constexpr SpotlightVisionMenuItem kSpotlightVisionMenuItems[] = {
 	{SpotlightVisionMenuAction::PresetNatural}, {SpotlightVisionMenuAction::PresetWarm},
 	{SpotlightVisionMenuAction::PresetCool},
 };
-static_assert(_countof(kSpotlightVisionMenuItems) == 9 && _countof(kSpotlightVisionMenuItems) <= kMenuItemsPerPage,
-	"spotlight vision settings must stay within one numbered page");
 
 
 enum class ThrowLandMenuAction : unsigned char { ToggleEnabled, CycleStyle, CycleRefreshRate, CycleShowMode };
@@ -345,9 +317,7 @@ inline constexpr bool ParryFlashMenuItemsValid() {
 }
 static_assert(ParryFlashMenuItemsValid(), "parry flash menu order or pagination needs review");
 inline const ParryFlashMenuItem* ParryFlashMenuItemAt(int subpage, int digit) {
-	if (subpage < 0 || digit < 1 || digit > kMenuItemsPerPage) return nullptr;
-	const int index = subpage * kMenuItemsPerPage + digit - 1;
-	return index >= 0 && index < ParryFlashMenuItemCount() ? &kParryFlashMenuItems[index] : nullptr;
+	return MenuRowAt(kParryFlashMenuItems, subpage, digit);
 }
 inline bool* ParryFlashMenuValue(ParryFlashMenuAction action) {
 	switch (action) {
@@ -384,8 +354,8 @@ line(10, cTitle, buf);
 rule();
 int y = 48;
 const int lh = MenuDesignLineH();
-for (int i = 0; i < SinglePageMenuItemCount(kSilentSiMenuItems); ++i) {
-	const int digit = i + 1;
+for (int i = MenuRowBegin(kSilentSiMenuItems, g_menuSub); i < MenuRowEnd(kSilentSiMenuItems, g_menuSub); ++i) {
+	const int digit = MenuRowDigit(i);
 	COLORREF rowColor = cText;
 	switch (kSilentSiMenuItems[i].action) {
 	case SilentSiMenuAction::Toggle:
@@ -441,8 +411,8 @@ y = SurfWrapDesign(y, cHint,
 	UiText(UiId::Text_4a822f28, L"只覆盖生还者 BOT 的角色名称；真人占用同一角色时仍显示真人自己的玩家名。"), MenuHintGap());
 y = SurfWrapDesign(y, cHint,
 	UiText(UiId::Text_ed20fcec, L"控制台总开关：skeeto_bot_names 1 或 0。关闭后由游戏或其它 Mod 提供名字。"), MenuHintGap());
-for (int i = 0; i < SinglePageMenuItemCount(kBotNamesMenuItems); ++i) {
-	const int digit = i + 1;
+for (int i = MenuRowBegin(kBotNamesMenuItems, g_menuSub); i < MenuRowEnd(kBotNamesMenuItems, g_menuSub); ++i) {
+	const int digit = MenuRowDigit(i);
 	COLORREF rowColor = cText;
 	switch (kBotNamesMenuItems[i].action) {
 	case BotNamesMenuAction::Toggle:
@@ -527,7 +497,7 @@ line(10, cTitle, buf); rule();
 int y = SurfWrapDesign(48, cHint, UiText(UiId::Text_62a83e9f,
 	L"    预览燃烧瓶/土制炸弹/胆汁的轨迹与落点；默认按住左键时显示"), MenuHintGap());
 y += MenuDesignLineH();
-for (int i = 0; i < SinglePageMenuItemCount(kThrowLandMenuItems); ++i) {
+for (int i = MenuRowBegin(kThrowLandMenuItems, g_menuSub); i < MenuRowEnd(kThrowLandMenuItems, g_menuSub); ++i) {
 	COLORREF rowColor = cText;
 	switch (kThrowLandMenuItems[i].action) {
 	case ThrowLandMenuAction::ToggleEnabled:
@@ -553,7 +523,7 @@ for (int i = 0; i < SinglePageMenuItemCount(kThrowLandMenuItems); ++i) {
 		buf[0] = L'\0'; rowColor = cMuted;
 		break;
 	}
-	MenuRenumberItem(buf, _countof(buf), i + 1);
+	MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
 	line(y, rowColor, buf); y += MenuDesignLineH();
 	if (kThrowLandMenuItems[i].action == ThrowLandMenuAction::CycleStyle)
 		y = SurfWrapDesign(y, cMuted, ThrowLandStyleHint(), MenuHintGap());
@@ -713,8 +683,8 @@ rule();
 int y = 48;
 const int lh = MenuDesignLineH();
 y = SurfWrapDesign(y, cHint, UiText(UiId::Text_ff5c57cc, L"受到自己伤害后显示，死亡立即消失"), MenuHintGap());
-for (int i = 0; i < SinglePageMenuItemCount(kInfectedHpMenuItems); ++i) {
-	const int digit = i + 1;
+for (int i = MenuRowBegin(kInfectedHpMenuItems, g_menuSub); i < MenuRowEnd(kInfectedHpMenuItems, g_menuSub); ++i) {
+	const int digit = MenuRowDigit(i);
 	COLORREF rowColor = cText;
 	switch (kInfectedHpMenuItems[i].action) {
 	case InfectedHpMenuAction::Toggle:
@@ -751,8 +721,8 @@ rule();
 int y = 48;
 const int lh = MenuDesignLineH();
 y = SurfWrapDesign(y, cHint, UiText(UiId::Text_aa843d42, L"跟踪自己刚推击或命中的一个特感，按实际踉跄动画显示在模型侧边。"), MenuHintGap());
-for (int i = 0; i < SinglePageMenuItemCount(kStaggerHudMenuItems); ++i) {
-	const int digit = i + 1;
+for (int i = MenuRowBegin(kStaggerHudMenuItems, g_menuSub); i < MenuRowEnd(kStaggerHudMenuItems, g_menuSub); ++i) {
+	const int digit = MenuRowDigit(i);
 	COLORREF rowColor = cText;
 	switch (kStaggerHudMenuItems[i].action) {
 	case StaggerHudMenuAction::Toggle:
@@ -796,8 +766,8 @@ int y = 48;
 const int lh = MenuDesignLineH();
 y = SurfWrapDesign(y, cHint, UiText(UiId::TankPredictPageHint,
 	L"跟随 Tank 的世界空间提示。出拳计时是估算，不是命中或安全窗口。Mod 可能误判。"), MenuHintGap());
-for (int i = 0; i < SinglePageMenuItemCount(kWorldTankPredictMenuItems); ++i) {
-	const int digit = i + 1;
+for (int i = MenuRowBegin(kWorldTankPredictMenuItems, g_menuSub); i < MenuRowEnd(kWorldTankPredictMenuItems, g_menuSub); ++i) {
+	const int digit = MenuRowDigit(i);
 	COLORREF rowColor = cText;
 	switch (kWorldTankPredictMenuItems[i].action) {
 	case WorldTankPredictMenuAction::ToggleMaster:
@@ -848,8 +818,8 @@ void SiHeadMarkMenuPaint(Line line, Rule rule, Footer footerNav,
 	const int lh = MenuDesignLineH();
 	y = SurfWrapDesign(y, cHint, UiText(UiId::SiHeadMarkPageHint,
 		L"在看得见的头部和颈部画红色准星。颈部打中也算爆头。隔墙不显示。"), MenuHintGap());
-	for (int i = 0; i < SinglePageMenuItemCount(kSiHeadMarkMenuItems); ++i) {
-		const int digit = i + 1;
+	for (int i = MenuRowBegin(kSiHeadMarkMenuItems, g_menuSub); i < MenuRowEnd(kSiHeadMarkMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		const SiHeadMarkMenuItem& item = kSiHeadMarkMenuItems[i];
 		bool on = false;
 		switch (item.action) {

@@ -422,18 +422,15 @@ struct NetgraphHudSettingsReg {
 	}
 };
 static NetgraphHudSettingsReg g_netgraphHudSettingsReg;
-int NetGraphHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kNetGraphHudMenuItems));
-}
 
 bool NetGraphHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageNetGraphHud) return false;
 	if (digit == 0) {
-		g_menuPage = 11;
+		MenuNavigate(kMenuPageCustomHudHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const NetGraphHudMenuItem* item = SinglePageMenuItemAt(kNetGraphHudMenuItems, g_menuSub, digit);
+	const NetGraphHudMenuItem* item = MenuRowAt(kNetGraphHudMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case NetGraphHudMenuAction::Toggle:

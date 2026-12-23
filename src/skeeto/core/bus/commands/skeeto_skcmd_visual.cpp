@@ -92,7 +92,7 @@ void SkCmd_Plugins(int* cmd) {
     if(argc==2 && !_stricmp(action,"refresh")){PluginMenuRefresh();return;}
     if(argc==1 || (argc==2 && !_stricmp(action,"open"))){
         if(!g_menuVisible)MenuToggle();
-        if(g_menuVisible){MenuReturnReset();g_menuPage=kMenuPagePluginPlatform;g_menuSub=0;MenuMarkDirty();}
+        if(g_menuVisible){MenuReturnReset();MenuNavigate(kMenuPagePluginPlatform);MenuMarkDirty();}
         return;
     }
     ConEcho("skeeto_plugins: open | status | on | off | refresh (on/off apply next process)");

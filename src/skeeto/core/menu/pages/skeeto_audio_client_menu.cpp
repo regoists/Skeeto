@@ -18,12 +18,11 @@ bool AudioClientMenuKey(int digit) { return AudioClientMenuKeyImpl(digit, 0); }
 static bool AudioClientMenuKeyImpl(int digit, int dir) {
 	if (g_menuPage == kMenuPageGunFeel) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageCombatVisual;
-			g_menuSub = 1;
+			MenuNavigate(kMenuPageCombatVisual);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const GunFeelMenuItem* item = SinglePageMenuItemAt(kGunFeelMenuItems, g_menuSub, digit);
+		const GunFeelMenuItem* item = MenuRowAt(kGunFeelMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case GunFeelMenuAction::ToggleEnabled:
@@ -48,12 +47,11 @@ static bool AudioClientMenuKeyImpl(int digit, int dir) {
 	}
 	if (g_menuPage == kMenuPageDspLock) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageSoundVolume;
-			g_menuSub = 0;
+			MenuNavigate(kMenuPageSoundVolume);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const DspLockMenuItem* item = SinglePageMenuItemAt(kDspLockMenuItems, g_menuSub, digit);
+		const DspLockMenuItem* item = MenuRowAt(kDspLockMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case DspLockMenuAction::ToggleLock:

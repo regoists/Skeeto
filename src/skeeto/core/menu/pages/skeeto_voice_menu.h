@@ -15,8 +15,6 @@ struct VoiceHudMenuItem { VoiceHudMenuAction action; };
 inline constexpr VoiceHudMenuItem kVoiceHudMenuItems[] = {
 	{VoiceHudMenuAction::Toggle}, {VoiceHudMenuAction::AdjustScale}, {VoiceHudMenuAction::ResetPosition},
 };
-static_assert(_countof(kVoiceHudMenuItems) == 3 && _countof(kVoiceHudMenuItems) <= kMenuItemsPerPage,
-	"voice HUD settings must stay within one numbered page");
 
 enum class BwSelfHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition, ToggleStyle };
 struct BwSelfHudMenuItem { BwSelfHudMenuAction action; };
@@ -24,11 +22,7 @@ inline constexpr BwSelfHudMenuItem kBwSelfHudMenuItems[] = {
 	{BwSelfHudMenuAction::Toggle}, {BwSelfHudMenuAction::AdjustScale}, {BwSelfHudMenuAction::ResetPosition},
 	{BwSelfHudMenuAction::ToggleStyle},
 };
-static_assert(_countof(kBwSelfHudMenuItems) == 4 && _countof(kBwSelfHudMenuItems) <= kMenuItemsPerPage,
-	"bw self HUD settings must stay within one numbered page");
 
-int VoiceHudMenuPageCount();
-int BwSelfHudMenuPageCount();
 bool VoiceHudMenuKey(int digit);
 bool VoiceHudMenuAdjust(int dir);
 
@@ -43,8 +37,8 @@ void VoiceHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 		const int lh = MenuDesignLineH();
 		y = SurfWrapDesign(y, cHint,
 			UiText(UiId::Text_3b5bcc7a, L"自己按麦、队友按麦都会显示。原版同一套开麦状态，喇叭 + 玩家 ID，没有底框。"), MenuHintGap());
-		for (int i = 0; i < SinglePageMenuItemCount(kVoiceHudMenuItems); ++i) {
-			const int digit = i + 1;
+		for (int i = MenuRowBegin(kVoiceHudMenuItems, g_menuSub); i < MenuRowEnd(kVoiceHudMenuItems, g_menuSub); ++i) {
+			const int digit = MenuRowDigit(i);
 			COLORREF rowColor = cText;
 			switch (kVoiceHudMenuItems[i].action) {
 			case VoiceHudMenuAction::Toggle:
@@ -87,8 +81,8 @@ void BwSelfHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, CO
 		const int lh = MenuDesignLineH();
 		y = SurfWrapDesign(y, cHint,
 			UiText(UiId::BwSelfHudHint, L"    自己处于二倒黑白时显示裂心，恢复后消失；图标样式不影响队友提示。"), MenuHintGap());
-		for (int i = 0; i < SinglePageMenuItemCount(kBwSelfHudMenuItems); ++i) {
-			const int digit = i + 1;
+		for (int i = MenuRowBegin(kBwSelfHudMenuItems, g_menuSub); i < MenuRowEnd(kBwSelfHudMenuItems, g_menuSub); ++i) {
+			const int digit = MenuRowDigit(i);
 			COLORREF rowColor = cText;
 			switch (kBwSelfHudMenuItems[i].action) {
 			case BwSelfHudMenuAction::Toggle:

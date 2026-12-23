@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import _fixture_paths
+from test_support.harness import block
+from test_support import menu_routes
 import re
 from generate_menu_discovery import array_rows
 from skeeto_core_paths import CLIENT_RUNTIME, locate
@@ -66,7 +68,9 @@ assert actions.count("ToggleHudResolutionScale") == 1
 assert actions[5] == "AdjustNudgeStep"
 assert "case CustomHudMenuAction::AdjustNudgeStep:\n\t\treturn MenuSelectChoice(digit);" in key
 assert "MenuChoiceLabel(buf, _countof(buf), i - start + 1, cAdjust)" in source
-adjust = locate("skeeto_menu_input_runtime.cpp").read_text(encoding="utf-8-sig").split("static void MenuAdjustCurrentPage(int dir) {", 1)[1].split("if (HitFeedbackMenuAdjust", 1)[0]
+routes = menu_routes.load()
+assert routes["kMenuPageCustomHudHub"].adjust == "CustomHudHubMenuAdjust"
+adjust = block(locate("skeeto_custom_hud_hub_menu.cpp").read_text(encoding="utf-8-sig"), r"^void CustomHudHubMenuAdjust\(")
 assert "MenuChoiceDigit()" in adjust and "kCustomHudMenu[index].action != CustomHudMenuAction::AdjustNudgeStep" in adjust
 assert "ClampAdd(g_hudNudgeStep, dir, 1, kHudNudgeMax)" in adjust
 assert actions[6] == "OpenSettings" and rows[6].group("target") == "kMenuPageHudSteamAvatars"
@@ -82,7 +86,7 @@ assert "g_hudSuite = g_hudSuite == page.suite ? HudSuite::Off : page.suite;" in 
 steam_rows = array_rows(source, "kHudSteamAvatarMenuItems")
 assert [row[2] for row in steam_rows] == ["&g_optHudSteamAvatars", "&g_optStockHudSteamAvatars"]
 assert "g_menuPage == kMenuPageHudSteamAvatars" in key
-assert "kHudSteamAvatarMenuItems[digit - 1].enabled" in key
+assert "MenuRowAt(kHudSteamAvatarMenuItems, g_menuSub, digit)" in key
 assert "!g_optStockHudSteamAvatars" in locate("skeeto_stock_hud_avatar.cpp").read_text(encoding="utf-8-sig")
 assert actions.count("ReloadUi") == 1
 assert actions.count("ReloadVideoMode") == 1
@@ -99,7 +103,7 @@ for row in rows:
     else:
         assert target == "-1", f"{action} row must not have a page destination"
 
-assert "case kMenuPageCustomHudHub: return CustomHudMenuPageCount();" in bus, (
+assert routes["kMenuPageCustomHudHub"].pages == "CustomHudMenuPageCount()", (
     "custom HUD page count must derive from descriptor count"
 )
 assert "constexpr int kMenuItemsPerPage = 9;" in pages

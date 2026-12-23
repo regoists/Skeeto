@@ -36,10 +36,6 @@ static void ElimHudMenuCycleMode() {
 	}
 }
 
-int ElimHudMenuPageCount() {
-	return MenuPageCountForItems((int)_countof(kElimHudMenuItems));
-}
-
 const wchar_t* ElimHudMenuModeLabel() {
 	if (g_elimMode == 3) return UiText(UiId::Text_84853399, L"持久化存储");
 	if (g_elimMode == 1) return UiText(UiId::Text_1e490c45, L"章节不重置");
@@ -50,14 +46,13 @@ const wchar_t* ElimHudMenuModeLabel() {
 bool ElimHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageElimHud) return false;
 	if (digit == 0) {
-		g_menuPage = 11;
+		MenuNavigate(kMenuPageCustomHudHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	if (digit < 1 || digit > kMenuItemsPerPage) return false;
-	const unsigned index = g_menuSub * kMenuItemsPerPage + digit - 1;
-	if (index >= _countof(kElimHudMenuItems)) return false;
-	switch (kElimHudMenuItems[index].action) {
+	const ElimHudMenuItem* item = MenuRowAt(kElimHudMenuItems, g_menuSub, digit);
+	if (!item) return false;
+	switch (item->action) {
 	case ElimHudMenuAction::Toggle:
 		g_optElim = !g_optElim;
 		if (g_elimMode == 3) {
@@ -88,7 +83,7 @@ bool ElimHudMenuKey(int digit) {
 		ElimApplyPreset(g_elimShow == kElimShowAll);
 		break;
 	case ElimHudMenuAction::OpenLineSettings:
-		g_menuPage = kMenuPageElimLines;
+		MenuNavigate(kMenuPageElimLines);
 		EngClientCmd("play buttons/button14");
 		return true;
 	case ElimHudMenuAction::ResetCounts:
@@ -98,9 +93,6 @@ bool ElimHudMenuKey(int digit) {
 		return true;
 	case ElimHudMenuAction::CycleNumStyle:
 		g_elimNumStyle = (g_elimNumStyle + 1) % 3;
-		break;
-	case ElimHudMenuAction::CycleTankMode:
-		g_elimTankMode = g_elimTankMode == 0 ? 1 : 0;
 		break;
 	case ElimHudMenuAction::ToggleTexture:
 		g_elimTexture = !g_elimTexture;
@@ -120,11 +112,20 @@ bool ElimHudMenuKey(int digit) {
 bool ElimHudLinesMenuKey(int digit) {
 	if (g_menuPage != kMenuPageElimLines) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageElimHud;
+		MenuNavigate(kMenuPageElimHud);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	if (digit < 1 || digit > kElimLineCount) return false;
+	const ElimLinesMenuItem* item = MenuRowAt(kElimLinesMenuItems, g_menuSub, digit);
+	if (!item) return false;
+	if (item->action == ElimLinesMenuAction::CycleTankMode) {
+		g_elimTankMode = g_elimTankMode == 0 ? 1 : 0;
+		ClampElimHud();
+		SaveSettings();
+		Log("menu: elim tankMode=%d", g_elimTankMode);
+		EngClientCmd("play buttons/button14");
+		return true;
+	}
 	ElimSetLine(digit - 1, !ElimLineOn(digit - 1));
 	ClampElimHud();
 	SaveSettings();
@@ -136,11 +137,11 @@ bool ElimHudLinesMenuKey(int digit) {
 bool SpeedHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageSpeed) return false;
 	if (digit == 0) {
-		g_menuPage = 11;
+		MenuNavigate(kMenuPageCustomHudHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const InstrumentHudMenuItem* item = SinglePageMenuItemAt(kSpeedMenuItems, g_menuSub, digit);
+	const InstrumentHudMenuItem* item = MenuRowAt(kSpeedMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case InstrumentHudMenuAction::Toggle:
@@ -170,11 +171,11 @@ bool SpeedHudMenuKey(int digit) {
 bool RoundTimerHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageRoundTimer) return false;
 	if (digit == 0) {
-		g_menuPage = 11;
+		MenuNavigate(kMenuPageCustomHudHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const InstrumentHudMenuItem* item = SinglePageMenuItemAt(kRoundTimerMenuItems, g_menuSub, digit);
+	const InstrumentHudMenuItem* item = MenuRowAt(kRoundTimerMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case InstrumentHudMenuAction::Toggle:

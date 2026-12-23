@@ -12,6 +12,5 @@ void ClockResetPos();
 void ClockSettingsLoadBegin();
 void ClockSettingsLoadEnd();
 
-int ClockHudMenuPageCount();
 bool ClockHudMenuKey(int digit);
 bool ClockHudMenuAdjust(int dir);

@@ -24,8 +24,6 @@ inline constexpr CampaignOutlineMenuItem kCampaignOutlineMenuItems[] = {
 	{UiId::CampaignOutlineTankBodyColor, L"[6] Tank 本体颜色 【%s】", CampaignOutlineMenuAction::TankBodyColor},
 	{UiId::CampaignOutlineRange, L"[7] 显示距离 【%d 游戏单位】", CampaignOutlineMenuAction::Range},
 };
-inline constexpr int CampaignOutlineMenuCount() { return (int)_countof(kCampaignOutlineMenuItems); }
-static_assert(CampaignOutlineMenuCount() <= kMenuItemsPerPage, "campaign outline menu exceeds page");
 
 
 #include "shared/skeeto_client_perf_types.h"
@@ -38,13 +36,11 @@ static constexpr InteractScanMenuItem kInteractScanMenuItems[] = {
 	{UiId::InteractScanColor, L"[4] 描边颜色 【%s】", InteractScanMenuAction::CycleColor},
 	{UiId::InteractScanFilterEntry, L"[5] 类别筛选 【进入设置】", InteractScanMenuAction::OpenFilter},
 };
-static constexpr int InteractScanMenuCount() { return (int)_countof(kInteractScanMenuItems); }
-static_assert(InteractScanMenuCount() <= kMenuItemsPerPage, "interact scan menu exceeds page");
 static constexpr bool InteractScanAdjustable(InteractScanMenuAction action) {
 	return action == InteractScanMenuAction::AdjustRadius || action == InteractScanMenuAction::AdjustHold;
 }
-static const InteractScanMenuItem* InteractScanMenuItemAt(int digit) {
-	return digit >= 1 && digit <= InteractScanMenuCount() ? &kInteractScanMenuItems[digit - 1] : nullptr;
+static const InteractScanMenuItem* InteractScanMenuItemAt(int subpage, int digit) {
+	return MenuRowAt(kInteractScanMenuItems, subpage, digit);
 }
 enum class InteractScanFilterMenuAction : unsigned char { Toggle };
 struct InteractScanFilterMenuItem { UiId id; const wchar_t* text; InteractScanFilterMenuAction action; unsigned bit; };
@@ -59,10 +55,9 @@ static constexpr InteractScanFilterMenuItem kInteractScanFilterMenuItems[] = {
 	{UiId::InteractScanFilterUsePoint, L"[8] 道具使用点 %s", InteractScanFilterMenuAction::Toggle, kInteractScanCatUsePoint},
 };
 static constexpr int InteractScanFilterMenuCount() { return (int)_countof(kInteractScanFilterMenuItems); }
-static_assert(InteractScanFilterMenuCount() <= kMenuItemsPerPage, "interact scan filter exceeds page");
 static_assert(InteractScanFilterMenuCount() == kInteractScanCatCount, "interact scan filter covers every category");
-static const InteractScanFilterMenuItem* InteractScanFilterMenuItemAt(int digit) {
-	return digit >= 1 && digit <= InteractScanFilterMenuCount() ? &kInteractScanFilterMenuItems[digit - 1] : nullptr;
+static const InteractScanFilterMenuItem* InteractScanFilterMenuItemAt(int subpage, int digit) {
+	return MenuRowAt(kInteractScanFilterMenuItems, subpage, digit);
 }
 
 
@@ -74,11 +69,8 @@ static constexpr ViewRollMenuItem kViewRollMenuItems[] = {
 	{UiId::ViewRollSetupAngle, L"[2] %s倾斜角度 【%d 度】", ViewRollMenuAction::SelectAngle},
 	{UiId::ViewRollSetupSpeed, L"[3] %s侧移阈值 【%d】", ViewRollMenuAction::SelectSpeed},
 };
-static constexpr int ViewRollMenuCount() { return (int)_countof(kViewRollMenuItems); }
-static_assert(ViewRollMenuCount() == 3 && ViewRollMenuCount() <= kMenuItemsPerPage,
-	"view roll setup must stay one page");
-static const ViewRollMenuItem* ViewRollMenuItemAt(int digit) {
-	return digit >= 1 && digit <= ViewRollMenuCount() ? &kViewRollMenuItems[digit - 1] : nullptr;
+static const ViewRollMenuItem* ViewRollMenuItemAt(int subpage, int digit) {
+	return MenuRowAt(kViewRollMenuItems, subpage, digit);
 }
 
 enum class ShotgunReloadMenuAction : unsigned char { TogglePump, ToggleAuto };
@@ -87,11 +79,8 @@ static constexpr ShotgunReloadMenuItem kShotgunReloadMenuItems[] = {
 	{UiId::TextShotgunReloadPump, L"[1] 单喷自动换弹 %s", UiId::TextShotgunReloadPumpHint, L"    pumpshotgun / shotgun_chrome", ShotgunReloadMenuAction::TogglePump},
 	{UiId::TextShotgunReloadAuto, L"[2] 连喷自动换弹 %s", UiId::TextShotgunReloadAutoHint, L"    autoshotgun / shotgun_spas", ShotgunReloadMenuAction::ToggleAuto},
 };
-static constexpr int ShotgunReloadMenuCount() { return (int)_countof(kShotgunReloadMenuItems); }
-static_assert(ShotgunReloadMenuCount() == 2 && ShotgunReloadMenuCount() <= kMenuItemsPerPage,
-	"shotgun reload setup must stay one page");
-static const ShotgunReloadMenuItem* ShotgunReloadMenuItemAt(int digit) {
-	return digit >= 1 && digit <= ShotgunReloadMenuCount() ? &kShotgunReloadMenuItems[digit - 1] : nullptr;
+static const ShotgunReloadMenuItem* ShotgunReloadMenuItemAt(int subpage, int digit) {
+	return MenuRowAt(kShotgunReloadMenuItems, subpage, digit);
 }
 
 enum class DissolveMenuAction : unsigned char { ToggleSi, ToggleCi, CycleType, AdjustMs, ToggleRagClean };
@@ -103,11 +92,8 @@ static constexpr DissolveMenuItem kDissolveMenuItems[] = {
 	{UiId::DissolveSetupMs, L"[4] 消散时长 【%d ms】", DissolveMenuAction::AdjustMs},
 	{UiId::DissolveSetupRagClean, L"[5] 粒子消散兼容型清理布偶 %s", DissolveMenuAction::ToggleRagClean},
 };
-static constexpr int DissolveMenuCount() { return (int)_countof(kDissolveMenuItems); }
-static_assert(DissolveMenuCount() == 5 && DissolveMenuCount() <= kMenuItemsPerPage,
-	"dissolve setup must stay one page");
-static const DissolveMenuItem* DissolveMenuItemAt(int digit) {
-	return digit >= 1 && digit <= DissolveMenuCount() ? &kDissolveMenuItems[digit - 1] : nullptr;
+static const DissolveMenuItem* DissolveMenuItemAt(int subpage, int digit) {
+	return MenuRowAt(kDissolveMenuItems, subpage, digit);
 }
 
 enum class AcidOutlineMenuAction : unsigned char { Toggle, CycleRadius, CycleWidth, CycleColor };
@@ -118,11 +104,8 @@ static constexpr AcidOutlineMenuItem kAcidOutlineMenuItems[] = {
 	{UiId::AcidOutlineSetupWidth, L"[3] 轮廓线宽 【%d px】", AcidOutlineMenuAction::CycleWidth},
 	{UiId::AcidOutlineColorOption, L"[4] 轮廓颜色 【%s】", AcidOutlineMenuAction::CycleColor},
 };
-static constexpr int AcidOutlineMenuCount() { return (int)_countof(kAcidOutlineMenuItems); }
-static_assert(AcidOutlineMenuCount() == 4 && AcidOutlineMenuCount() <= kMenuItemsPerPage,
-	"acid outline setup must stay one page");
-static const AcidOutlineMenuItem* AcidOutlineMenuItemAt(int digit) {
-	return digit >= 1 && digit <= AcidOutlineMenuCount() ? &kAcidOutlineMenuItems[digit - 1] : nullptr;
+static const AcidOutlineMenuItem* AcidOutlineMenuItemAt(int subpage, int digit) {
+	return MenuRowAt(kAcidOutlineMenuItems, subpage, digit);
 }
 
 enum class AlarmCarGlowMenuAction : unsigned char { Toggle, CycleRange, CycleColor };
@@ -133,10 +116,8 @@ static constexpr AlarmCarGlowMenuItem kAlarmCarGlowMenuItems[] = {
 	{UiId::AlarmCarGlowColor, L"[3] 描边颜色 【%s】", AlarmCarGlowMenuAction::CycleColor},
 };
 static constexpr int AlarmCarGlowMenuCount() { return (int)_countof(kAlarmCarGlowMenuItems); }
-static_assert(AlarmCarGlowMenuCount() == 3 && AlarmCarGlowMenuCount() <= kMenuItemsPerPage,
-	"alarm car glow setup must stay one page");
-static const AlarmCarGlowMenuItem* AlarmCarGlowMenuItemAt(int digit) {
-	return digit >= 1 && digit <= AlarmCarGlowMenuCount() ? &kAlarmCarGlowMenuItems[digit - 1] : nullptr;
+static const AlarmCarGlowMenuItem* AlarmCarGlowMenuItemAt(int subpage, int digit) {
+	return MenuRowAt(kAlarmCarGlowMenuItems, subpage, digit);
 }
 static int AlarmCarGlowNormRange(int range) {
 	static constexpr int kRanges[] = { 1000, 1500, 2000, 2500, 3000 };
@@ -175,8 +156,8 @@ static constexpr ClientPerfMenuItem kClientPerfMenuItems[] = {
 static constexpr int ClientPerfMenuCount() { return (int)_countof(kClientPerfMenuItems); }
 static_assert(ClientPerfMenuCount() == kClientPerfGroupCount && ClientPerfMenuCount() <= kMenuItemsPerPage,
 	"client perf menu must match group count");
-static const ClientPerfMenuItem* ClientPerfMenuItemAt(int digit) {
-	return digit >= 1 && digit <= ClientPerfMenuCount() ? &kClientPerfMenuItems[digit - 1] : nullptr;
+static const ClientPerfMenuItem* ClientPerfMenuItemAt(int subpage, int digit) {
+	return MenuRowAt(kClientPerfMenuItems, subpage, digit);
 }
 static int ClientPerfGroupFromAction(ClientPerfMenuAction action) {
 	switch (action) {
@@ -199,9 +180,8 @@ static constexpr FreeCamMenuItem kFreeCamMenuItems[] = {
 	{UiId::FreeCamSpeed, L"[3] 飞行速度 【%d】  - / + 调节", FreeCamMenuAction::Speed},
 	{UiId::FreeCamFlip, L"[4] 立即切换自由镜头", FreeCamMenuAction::Flip},
 };
-static_assert(_countof(kFreeCamMenuItems) <= kMenuItemsPerPage, "free cam settings stay on one page");
-static const FreeCamMenuItem* FreeCamMenuItemAt(int digit) {
-	return digit >= 1 && digit <= (int)_countof(kFreeCamMenuItems) ? &kFreeCamMenuItems[digit - 1] : nullptr;
+static const FreeCamMenuItem* FreeCamMenuItemAt(int subpage, int digit) {
+	return MenuRowAt(kFreeCamMenuItems, subpage, digit);
 }
 
 
@@ -211,8 +191,6 @@ static constexpr SupplyScanHudMenuItem kSupplyScanHudMenuItems[] = {
 	{SupplyScanHudMenuAction::Toggle}, {SupplyScanHudMenuAction::AdjustScale},
 	{SupplyScanHudMenuAction::ResetPosition},
 };
-static_assert(_countof(kSupplyScanHudMenuItems) == 3 && _countof(kSupplyScanHudMenuItems) <= kMenuItemsPerPage,
-	"supply scan result HUD settings must stay within one numbered page");
 
 
 enum class RouteProgressHudMenuAction : unsigned char { Toggle, ResetPosition, Diagnostic, CycleMode, ToggleSound };
@@ -222,8 +200,6 @@ static constexpr RouteProgressHudMenuItem kRouteProgressHudMenuItems[] = {
 	{RouteProgressHudMenuAction::Diagnostic}, {RouteProgressHudMenuAction::CycleMode},
 	{RouteProgressHudMenuAction::ToggleSound},
 };
-static_assert(_countof(kRouteProgressHudMenuItems) == 5 && _countof(kRouteProgressHudMenuItems) <= kMenuItemsPerPage,
-	"route progress HUD settings must stay within one numbered page");
 
 
 enum class KillStreakHudMenuAction : unsigned char {
@@ -236,8 +212,6 @@ static constexpr KillStreakHudMenuItem kKillStreakHudMenuItems[] = {
 	{KillStreakHudMenuAction::ResetPosition}, {KillStreakHudMenuAction::AdjustScale},
 	{KillStreakHudMenuAction::CycleStyle},
 };
-static_assert(_countof(kKillStreakHudMenuItems) == 7 && _countof(kKillStreakHudMenuItems) <= kMenuItemsPerPage,
-	"kill streak HUD settings must stay within one numbered page");
 
 
 
@@ -250,16 +224,12 @@ static constexpr HideVanillaHudMenuItem kHideVanillaHudMenuItems[] = {
 	{HideVanillaHudMenuAction::TogglePickup}, {HideVanillaHudMenuAction::ToggleProgress},
 	{HideVanillaHudMenuAction::ToggleTips}, {HideVanillaHudMenuAction::ToggleAllCore},
 };
-static_assert(_countof(kHideVanillaHudMenuItems) == 6 && _countof(kHideVanillaHudMenuItems) <= kMenuItemsPerPage,
-	"hide vanilla HUD settings must stay within one numbered page");
 
 
 
 enum class EmsHudMenuAction : unsigned char { ToggleHideScript };
 struct EmsHudMenuItem { EmsHudMenuAction action; };
 static constexpr EmsHudMenuItem kEmsHudMenuItems[] = { {EmsHudMenuAction::ToggleHideScript} };
-static_assert(_countof(kEmsHudMenuItems) == 1 && _countof(kEmsHudMenuItems) <= kMenuItemsPerPage,
-	"EMS HUD hide settings must stay within one numbered page");
 
 
 
@@ -278,8 +248,8 @@ void InteractScanMenuPaint(Line line, Rule rule, Footer footerNav,
 		const int lh = MenuDesignLineH();
 		y = SurfWrapDesign(y, cHint, UiText(UiId::InteractScanFilterHint,
 			L"    默认开启按钮、脚本机关、终点装置和道具使用点。关掉某一类后，扫描不再描边这类物体。脚本机关只包括本身没有专用类别、但挂了脚本交互的模型。"), MenuHintGap());
-		for (int digit = 1; digit <= InteractScanFilterMenuCount(); ++digit) {
-			const InteractScanFilterMenuItem* item = InteractScanFilterMenuItemAt(digit);
+		for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
+			const InteractScanFilterMenuItem* item = InteractScanFilterMenuItemAt(g_menuSub, digit);
 			if (!item) break;
 			const bool on = (g_interactScanCat & item->bit) != 0;
 			swprintf_s(buf, 192, UiText(item->id, item->text), onoff(on));
@@ -295,8 +265,8 @@ line(10, cTitle, UiText(UiId::InteractScanTitle, L"可交互物品扫描"));
 rule();
 int y = 48;
 const int lh = MenuDesignLineH();
-for (int digit = 1; digit <= InteractScanMenuCount(); ++digit) {
-	const InteractScanMenuItem* item = InteractScanMenuItemAt(digit);
+for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
+	const InteractScanMenuItem* item = InteractScanMenuItemAt(g_menuSub, digit);
 	if (!item) break;
 	COLORREF color = cText;
 	buf[0] = 0;
@@ -307,11 +277,11 @@ for (int digit = 1; digit <= InteractScanMenuCount(); ++digit) {
 		break;
 	case InteractScanMenuAction::AdjustRadius:
 		swprintf_s(buf, 192, UiText(item->id, item->text), g_interactScanRadius);
-		color = g_interactScanSel == digit - 1 ? cAdjust : RGB(180, 220, 255);
+		color = g_interactScanSel == g_menuSub * kMenuItemsPerPage + digit - 1 ? cAdjust : RGB(180, 220, 255);
 		break;
 	case InteractScanMenuAction::AdjustHold:
 		swprintf_s(buf, 192, UiText(item->id, item->text), g_interactScanHoldSec);
-		color = g_interactScanSel == digit - 1 ? cAdjust : RGB(180, 220, 255);
+		color = g_interactScanSel == g_menuSub * kMenuItemsPerPage + digit - 1 ? cAdjust : RGB(180, 220, 255);
 		break;
 	case InteractScanMenuAction::CycleColor:
 		swprintf_s(buf, 192, UiText(item->id, item->text), AcidOutlineColorName(g_interactScanColor));
@@ -362,8 +332,8 @@ int y = 48;
 const int lh = MenuDesignLineH();
 y = SurfWrapDesign(y, cHint, UiText(UiId::AlarmCarGlowHint,
 	L"    只提示仍可触发的警报车；不改触发距离。默认关。"), MenuHintGap());
-for (int digit = 1; digit <= AlarmCarGlowMenuCount(); ++digit) {
-	const AlarmCarGlowMenuItem* item = AlarmCarGlowMenuItemAt(digit);
+for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
+	const AlarmCarGlowMenuItem* item = AlarmCarGlowMenuItemAt(g_menuSub, digit);
 	if (!item) break;
 	COLORREF color = cText;
 	buf[0] = 0;
@@ -420,7 +390,7 @@ int y = 52;
 const int lh = MenuDesignLineH();
 y = SurfWrapDesign(y, cHint,
 	UiText(UiId::Text_9d21937e, L"    左右移动时视角轻微倾斜（sv_rollangle / sv_rollspeed；对应工坊 Black Mesa View Tilt）"), MenuHintGap());
-for (int i = 0; i < ViewRollMenuCount(); ++i) {
+for (int i = MenuRowBegin(kViewRollMenuItems, g_menuSub); i < MenuRowEnd(kViewRollMenuItems, g_menuSub); ++i) {
 	const ViewRollMenuItem& item = kViewRollMenuItems[i];
 	COLORREF color = cMuted;
 	buf[0] = 0;
@@ -442,6 +412,7 @@ for (int i = 0; i < ViewRollMenuCount(); ++i) {
 	default:
 		break;
 	}
+	MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
 	line(y, color, buf); y += lh;
 	if (item.action == ViewRollMenuAction::SelectAngle)
 		y = SurfWrapDesign(y, cHint,
@@ -466,7 +437,7 @@ line(10, cTitle, buf);
 rule();
 int y = 52;
 const int lh = MenuDesignLineH();
-for (int i = 0; i < DissolveMenuCount(); ++i) {
+for (int i = MenuRowBegin(kDissolveMenuItems, g_menuSub); i < MenuRowEnd(kDissolveMenuItems, g_menuSub); ++i) {
 	const DissolveMenuItem& item = kDissolveMenuItems[i];
 	COLORREF color = cMuted;
 	buf[0] = 0;
@@ -502,6 +473,7 @@ for (int i = 0; i < DissolveMenuCount(); ++i) {
 	default:
 		break;
 	}
+	MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
 	line(y, color, buf); y += lh;
 	if (item.action == DissolveMenuAction::CycleType) {
 		y = SurfWrapDesign(y, cHint,
@@ -538,7 +510,8 @@ void CampaignOutlineMenuPaint(Line line, Rule rule, Footer footerNav,
 
 line(10, cTitle, UiText(UiId::CampaignOutlineTitle, L"战役危险描边")); rule();
 int y = 52; const int lh = MenuDesignLineH();
-for (const auto& item : kCampaignOutlineMenuItems) {
+for (int i = MenuRowBegin(kCampaignOutlineMenuItems, g_menuSub); i < MenuRowEnd(kCampaignOutlineMenuItems, g_menuSub); ++i) {
+	const auto& item = kCampaignOutlineMenuItems[i];
 	const wchar_t* value = L""; COLORREF color = cText;
 	switch (item.action) {
 	case CampaignOutlineMenuAction::Car: value = onoff(g_optCampaignTankPropOutline); color = col(g_optCampaignTankPropOutline); break;
@@ -551,6 +524,7 @@ for (const auto& item : kCampaignOutlineMenuItems) {
 	}
 	if (item.action == CampaignOutlineMenuAction::Range) swprintf_s(buf, 192, UiText(item.id, item.text), g_campaignOutlineRange);
 	else swprintf_s(buf, 192, UiText(item.id, item.text), value);
+	MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
 	line(y, color, buf); y += lh;
 }
 y = SurfWrapDesign(y, cHint, UiText(UiId::CampaignOutlineHint,
@@ -572,7 +546,7 @@ line(10, cTitle, buf);
 rule();
 int y = 52;
 const int lh = MenuDesignLineH();
-for (int i = 0; i < AcidOutlineMenuCount(); ++i) {
+for (int i = MenuRowBegin(kAcidOutlineMenuItems, g_menuSub); i < MenuRowEnd(kAcidOutlineMenuItems, g_menuSub); ++i) {
 	const AcidOutlineMenuItem& item = kAcidOutlineMenuItems[i];
 	COLORREF color = cMuted;
 	buf[0] = 0;
@@ -598,6 +572,7 @@ for (int i = 0; i < AcidOutlineMenuCount(); ++i) {
 	default:
 		break;
 	}
+	MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
 	line(y, color, buf); y += lh;
 	if (item.action == AcidOutlineMenuAction::Toggle) {
 		y = SurfWrapDesign(y, cHint,
@@ -633,11 +608,12 @@ line(10, cTitle, buf);
 rule();
 int y = 48;
 y = SurfWrapDesign(y, cHint, UiText(UiId::TextShotgunReloadHint, L"    手持霰弹枪时按 200-300ms 随机间隔合成换弹键边沿；弹匣满时按键被忽略，无副作用"), MenuHintGap());
-for (int i = 0; i < ShotgunReloadMenuCount(); ++i) {
+for (int i = MenuRowBegin(kShotgunReloadMenuItems, g_menuSub); i < MenuRowEnd(kShotgunReloadMenuItems, g_menuSub); ++i) {
 	const ShotgunReloadMenuItem& item = kShotgunReloadMenuItems[i];
 	const bool on = item.action == ShotgunReloadMenuAction::TogglePump
 		? g_optShotgunReloadPump : g_optShotgunReloadAuto;
 	swprintf_s(buf, 192, UiText(item.id, item.text), onoff(on));
+	MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
 	line(y, col(on), buf); y += MenuDesignLineH();
 	line(y, cHint, UiText(item.hintId, item.hint)); y += MenuDesignLineH();
 }

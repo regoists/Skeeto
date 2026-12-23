@@ -4,7 +4,7 @@
 bool PlatformMenuKey(int digit) {
 	if (g_menuPage == kMenuPageBackItems) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageSkeetoScript; g_menuSub = 1;
+			MenuNavigate(kMenuPageSkeetoScript);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -19,12 +19,11 @@ bool PlatformMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageNecolaStartup) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageRoot; g_menuSub = 1;
-			g_menuPagePrev = kMenuPageRoot;
+			MenuNavigate(kMenuPageRoot, 1);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const NecolaStartupMenuItem* item = SinglePageMenuItemAt(kNecolaStartupMenuItems, g_menuSub, digit);
+		const NecolaStartupMenuItem* item = MenuRowAt(kNecolaStartupMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case NecolaStartupMenuAction::ToggleAutoload:

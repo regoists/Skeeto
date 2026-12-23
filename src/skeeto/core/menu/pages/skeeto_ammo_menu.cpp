@@ -3,22 +3,14 @@
 #include "bus/skeeto_host.h"
 #include "shared/skeeto_runtime.h"
 
-int AmmoGfxHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kAmmoGfxHudMenuItems));
-}
-
-int UpgradeAmmoHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kUpgradeAmmoHudMenuItems));
-}
-
 static bool AmmoGfxHudMenuKeyImpl(int digit, int dir) {
 	if (g_menuPage != kMenuPageAmmoGfxHud) return false;
 	if (digit == 0) {
-		g_menuPage = 11;
+		MenuNavigate(kMenuPageCustomHudHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const AmmoGfxHudMenuItem* item = SinglePageMenuItemAt(kAmmoGfxHudMenuItems, g_menuSub, digit);
+	const AmmoGfxHudMenuItem* item = MenuRowAt(kAmmoGfxHudMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case AmmoGfxHudMenuAction::CycleStyle:
@@ -52,11 +44,11 @@ static bool AmmoGfxHudMenuKeyImpl(int digit, int dir) {
 static bool UpgradeAmmoHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageUpgradeAmmoHud) return false;
 	if (digit == 0) {
-		g_menuPage = 11;
+		MenuNavigate(kMenuPageCustomHudHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const UpgradeAmmoHudMenuItem* item = SinglePageMenuItemAt(kUpgradeAmmoHudMenuItems, g_menuSub, digit);
+	const UpgradeAmmoHudMenuItem* item = MenuRowAt(kUpgradeAmmoHudMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case UpgradeAmmoHudMenuAction::Toggle:
@@ -84,18 +76,14 @@ static bool UpgradeAmmoHudMenuKeyImpl(int digit) {
 
 
 // WAVE4_CPP
-int ExtraAmmoHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kExtraAmmoHudMenuItems));
-}
-
 static bool ExtraAmmoHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageExtraAmmoHud) return false;
 		if (digit == 0) {
-			g_menuPage = 11;
+			MenuNavigate(kMenuPageCustomHudHub);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const ExtraAmmoHudMenuItem* item = SinglePageMenuItemAt(kExtraAmmoHudMenuItems, g_menuSub, digit);
+		const ExtraAmmoHudMenuItem* item = MenuRowAt(kExtraAmmoHudMenuItems, g_menuSub, digit);
 		if (!item) return false;
 		switch (item->action) {
 		case ExtraAmmoHudMenuAction::Toggle:

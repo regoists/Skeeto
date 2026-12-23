@@ -28,6 +28,9 @@ CHECKS = {
     "ui-text": ("check_ui_text.py",),
     "menu-discovery": ("test_menu_discovery.py",),
     "menu-navigation": ("test_menu_discovery_navigation.py",),
+    "menu-routes": ("test_menu_routes.py",),
+    "menu-page-actions": ("test_menu_page_actions.py",),
+    "menu-navigation-owner": ("test_menu_navigation_owner.py",),
     "startup": ("test_core_failure_paths.py",),
     "threads": ("test_client_thread_shutdown.py",),
     "hud": ("test_p0_hud_lifecycle.py",),
@@ -125,8 +128,8 @@ PROFILES = {
         "feature-owner-settings", "elim-checkpoint", "damage-routing",
         "settings-save-schedule", "team-hud-icons", "scene-view", "weapon-capacity", "hud-suites", "hud-suite-draws", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players", "world-notice-style", "mate-alert-card", "instrument-hud-skin", "interaction-hud-skin", "killstreak-hud-skin", "shove-hud-skin", "shove-hud-art", "status-hud-layout",
         "bus-regressions", "clientux-regressions", "hud-regressions", "fpb-profiles", "wmodel-scale", "menu-binding",
-        "independent-dispatch", "hud-move-save", "radar-runtime", "blood-splat-boundary",
-        "team-roster-view",
+        "independent-dispatch", "hud-move-save", "menu-routes", "menu-page-actions", "menu-navigation-owner", "radar-runtime",
+        "blood-splat-boundary", "team-roster-view",
     ),
 }
 

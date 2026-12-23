@@ -14,13 +14,11 @@ static void SiWarningHudResetPos() {
 bool SiWarningHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageSiWarningHud) return false;
 	if (digit == 0) {
-		g_menuPage = 11;
-		g_menuSub = 3;
-		g_menuPagePrev = 11;
+		MenuNavigate(kMenuPageCustomHudHub, 3);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const SiWarningMenuItem* item = SinglePageMenuItemAt(kSiWarningMenuItems, g_menuSub, digit);
+	const SiWarningMenuItem* item = MenuRowAt(kSiWarningMenuItems, g_menuSub, digit);
 	if (!item) return true;
 	switch (item->action) {
 	case SiWarningMenuAction::ToggleSpawn:

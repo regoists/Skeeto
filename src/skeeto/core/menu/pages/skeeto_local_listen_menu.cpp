@@ -40,7 +40,7 @@ bool LocalListenHubMenuAdjust(int direction) {
 bool LocalListenHubMenuKey(int digit) {
 	if (g_menuPage == kMenuPageLocalDebugCvars) {
 		if (digit == 0) {
-			g_menuPage = 8;
+			MenuNavigate(kMenuPageLocalListen);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -71,9 +71,7 @@ bool LocalListenHubMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageLocalListen) {
 		if (digit == 0) {
-			g_menuPage = 0;
-			g_menuSub = 1;
-			g_menuPagePrev = 0;
+			MenuNavigate(0, 1);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -114,23 +112,19 @@ bool LocalListenHubMenuKey(int digit) {
 			Log("menu: localAa=%d", g_optLocalAa);
 			break;
 		case LocalListenMenuAction::OpenCharacterSettings:
-			g_menuPage = kMenuPageLocalCharacterHub;
-			g_menuSub = 0;
+			MenuNavigate(kMenuPageLocalCharacterHub);
 			EngClientCmd("play buttons/button14");
 			return true;
 		case LocalListenMenuAction::OpenDebugCvars:
-			g_menuPage = kMenuPageLocalDebugCvars;
-			g_menuSub = 0;
+			MenuNavigate(kMenuPageLocalDebugCvars);
 			EngClientCmd("play buttons/button14");
 			return true;
 		case LocalListenMenuAction::OpenBugTool:
-			g_menuPage = kMenuPageLocalBug;
-			g_menuSub = 0;
+			MenuNavigate(kMenuPageLocalBug);
 			EngClientCmd("play buttons/button14");
 			return true;
 		case LocalListenMenuAction::OpenListenDirector:
-			g_menuPage = kMenuPageLocalDirector;
-			g_menuSub = 0;
+			MenuNavigate(kMenuPageLocalDirector);
 			EngClientCmd("play buttons/button14");
 			return true;
 		case LocalListenMenuAction::ToggleNoFall:
@@ -151,8 +145,7 @@ bool LocalListenHubMenuKey(int digit) {
 			g_optLocalBlockSmoker = !g_optLocalBlockSmoker;
 			break;
 		case LocalListenMenuAction::OpenSlots:
-			g_menuPage = item->targetPage;
-			g_menuSub = 0;
+			MenuNavigate(item->targetPage);
 			EngClientCmd("play buttons/button14");
 			return true;
 		}
@@ -164,12 +157,11 @@ bool LocalListenHubMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageLocalSlots) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageLocalListen;
-			g_menuSub = 1;
+			MenuNavigate(kMenuPageLocalListen);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const auto* item = SinglePageMenuItemAt(kLocalSlotsMenuItems, g_menuSub, digit);
+		const auto* item = MenuRowAt(kLocalSlotsMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		if (!ListenDetectHost()) {
 			EngClientCmd("play buttons/button10");
@@ -186,8 +178,7 @@ bool LocalListenHubMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageLocalBug) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageLocalListen;
-			g_menuSub = 1;
+			MenuNavigate(kMenuPageLocalListen);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -195,7 +186,7 @@ bool LocalListenHubMenuKey(int digit) {
 			EngClientCmd("play buttons/button10");
 			return true;
 		}
-		const LocalBugMenuItem* item = SinglePageMenuItemAt(kLocalBugMenuItems, g_menuSub, digit);
+		const LocalBugMenuItem* item = MenuRowAt(kLocalBugMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case LocalBugMenuAction::Toggle:
@@ -220,12 +211,11 @@ bool LocalListenHubMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageLocalDirector) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageLocalListen;
-			g_menuSub = 1;
+			MenuNavigate(kMenuPageLocalListen);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const LocalDirectorMenuItem* item = SinglePageMenuItemAt(kLocalDirectorMenuItems, g_menuSub, digit);
+		const LocalDirectorMenuItem* item = MenuRowAt(kLocalDirectorMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case LocalDirectorMenuAction::Toggle:
@@ -251,7 +241,7 @@ bool LocalListenHubMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageLocalCharacterHub) {
 		if (digit == 0) {
-			g_menuPage = 8;
+			MenuNavigate(kMenuPageLocalListen);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
@@ -259,7 +249,7 @@ bool LocalListenHubMenuKey(int digit) {
 			EngClientCmd("play buttons/button10");
 			return true;
 		}
-		const LocalCharacterHubMenuItem* item = SinglePageMenuItemAt(kLocalCharacterHubMenuItems, g_menuSub, digit);
+		const LocalCharacterHubMenuItem* item = MenuRowAt(kLocalCharacterHubMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case LocalCharacterHubMenuAction::ToggleCharChange: {
@@ -272,7 +262,7 @@ bool LocalListenHubMenuKey(int digit) {
 		}
 		case LocalCharacterHubMenuAction::OpenPick:
 			if (g_optLocalCharChange) {
-				g_menuPage = kMenuPageLocalCharacterPick;
+				MenuNavigate(kMenuPageLocalCharacterPick);
 				EngClientCmd("play buttons/button14");
 			} else {
 				EngClientCmd("play buttons/button10");
@@ -284,7 +274,7 @@ bool LocalListenHubMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageLocalCharacterPick) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageLocalCharacterHub;
+			MenuNavigate(kMenuPageLocalCharacterHub);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}

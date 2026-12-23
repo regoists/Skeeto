@@ -33,8 +33,6 @@ inline constexpr ControlHudMenuItem kControlHudMenuItems[] = {
 	{ControlHudMenuAction::CycleCapHunter}, {ControlHudMenuAction::CycleCapJockey},
 	{ControlHudMenuAction::CycleCapSmoker}, {ControlHudMenuAction::CycleCapCharger},
 };
-static_assert(_countof(kControlHudMenuItems) == 7 && _countof(kControlHudMenuItems) <= kMenuItemsPerPage,
-	"control HUD settings must stay within one numbered page");
 
 enum class InteractHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition, CycleStyle };
 struct InteractHudMenuItem { InteractHudMenuAction action; };
@@ -42,12 +40,7 @@ inline constexpr InteractHudMenuItem kInteractHudMenuItems[] = {
 	{InteractHudMenuAction::Toggle}, {InteractHudMenuAction::AdjustScale}, {InteractHudMenuAction::ResetPosition},
 	{InteractHudMenuAction::CycleStyle},
 };
-static_assert(_countof(kInteractHudMenuItems) == 4 && _countof(kInteractHudMenuItems) <= kMenuItemsPerPage,
-	"interact HUD settings must stay within one numbered page");
 
-int ControlHudMenuPageCount();
-int RescueProgressHudMenuPageCount();
-int InteractHudMenuPageCount();
 
 template <class Line, class Rule, class Footer>
 void ControlHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF cText,
@@ -61,8 +54,8 @@ void ControlHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, C
 	const int lh = MenuDesignLineH();
 	y = SurfWrapDesign(y, cHint, UiText(UiId::Text_64ef1a27, L"有人被特感控住才显示。例：Ellis（2）被 Hunter 扑倒"), MenuHintGap());
 	static const wchar_t* kCapMenuNames[4] = { L"Hunter", L"Jockey", L"Smoker", L"Charger" };
-	for (int i = 0; i < SinglePageMenuItemCount(kControlHudMenuItems); ++i) {
-		const int digit = i + 1;
+	for (int i = MenuRowBegin(kControlHudMenuItems, g_menuSub); i < MenuRowEnd(kControlHudMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		COLORREF rowColor = cText;
 		switch (kControlHudMenuItems[i].action) {
 		case ControlHudMenuAction::Toggle:
@@ -121,8 +114,8 @@ void RescueProgressHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cT
 	int y = 48;
 	const int lh = MenuDesignLineH();
 	y = SurfWrapDesign(y, cHint, UiText(UiId::Text_b9874f05, L"有人倒地正在被救才显示，和队友血条里那条互不影响"), MenuHintGap());
-	for (int i = 0; i < SinglePageMenuItemCount(kRescueProgressHudMenuItems); ++i) {
-		const int digit = i + 1;
+	for (int i = MenuRowBegin(kRescueProgressHudMenuItems, g_menuSub); i < MenuRowEnd(kRescueProgressHudMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		COLORREF rowColor = cText;
 		switch (kRescueProgressHudMenuItems[i].action) {
 		case PosScaleHudMenuAction::Toggle:
@@ -165,8 +158,8 @@ void InteractHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, 
 	int y = 48;
 	const int lh = MenuDesignLineH();
 	y = SurfWrapDesign(y, cHint, UiText(UiId::TextInteractHudHint, L"    自己正在救人、治疗、灌油等互动时显示进度条与剩余秒数；未在互动时不显示"), MenuHintGap());
-	for (int i = 0; i < SinglePageMenuItemCount(kInteractHudMenuItems); ++i) {
-		const int digit = i + 1;
+	for (int i = MenuRowBegin(kInteractHudMenuItems, g_menuSub); i < MenuRowEnd(kInteractHudMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		COLORREF rowColor = cText;
 		switch (kInteractHudMenuItems[i].action) {
 		case InteractHudMenuAction::Toggle:
@@ -217,8 +210,6 @@ struct AdrenalineHudMenuItem { AdrenalineHudMenuAction action; };
 inline constexpr AdrenalineHudMenuItem kAdrenalineHudMenuItems[] = {
 	{AdrenalineHudMenuAction::Toggle}, {AdrenalineHudMenuAction::AdjustScale}, {AdrenalineHudMenuAction::ResetPosition},
 };
-static_assert(_countof(kAdrenalineHudMenuItems) == 3 && _countof(kAdrenalineHudMenuItems) <= kMenuItemsPerPage,
-	"adrenaline HUD settings must stay within one numbered page");
 
 enum class ShoveHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition, ToggleTexture };
 struct ShoveHudMenuItem { ShoveHudMenuAction action; };
@@ -226,8 +217,6 @@ inline constexpr ShoveHudMenuItem kShoveHudMenuItems[] = {
 	{ShoveHudMenuAction::Toggle}, {ShoveHudMenuAction::AdjustScale}, {ShoveHudMenuAction::ResetPosition},
 	{ShoveHudMenuAction::ToggleTexture},
 };
-static_assert(_countof(kShoveHudMenuItems) == 4 && _countof(kShoveHudMenuItems) <= kMenuItemsPerPage,
-	"shove HUD settings must stay within one numbered page");
 
 enum class HazardHudMenuAction : unsigned char {
 	ToggleMolotov, ToggleBile, ToggleSpitter, AdjustScale, ResetPosition,
@@ -237,12 +226,7 @@ inline constexpr HazardHudMenuItem kHazardHudMenuItems[] = {
 	{HazardHudMenuAction::ToggleMolotov}, {HazardHudMenuAction::ToggleBile}, {HazardHudMenuAction::ToggleSpitter},
 	{HazardHudMenuAction::AdjustScale}, {HazardHudMenuAction::ResetPosition},
 };
-static_assert(_countof(kHazardHudMenuItems) == 5 && _countof(kHazardHudMenuItems) <= kMenuItemsPerPage,
-	"hazard HUD settings must stay within one numbered page");
 
-int AdrenalineHudMenuPageCount();
-int ShoveHudMenuPageCount();
-int HazardHudMenuPageCount();
 bool AdrenalineHudMenuKey(int digit);
 bool ShoveHudMenuKey(int digit);
 bool HazardHudMenuKey(int digit);
@@ -259,8 +243,8 @@ void AdrenalineHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle
 		int y = 48;
 		const int lh = MenuDesignLineH();
 		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_f8a671d1, L"效果生效时才显示。安瓿液面跟剩余时间走"), MenuHintGap());
-		for (int i = 0; i < SinglePageMenuItemCount(kAdrenalineHudMenuItems); ++i) {
-			const int digit = i + 1;
+		for (int i = MenuRowBegin(kAdrenalineHudMenuItems, g_menuSub); i < MenuRowEnd(kAdrenalineHudMenuItems, g_menuSub); ++i) {
+			const int digit = MenuRowDigit(i);
 			COLORREF rowColor = cText;
 			switch (kAdrenalineHudMenuItems[i].action) {
 			case AdrenalineHudMenuAction::Toggle:
@@ -308,8 +292,8 @@ void ShoveHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 		int y = 48;
 		const int lh = MenuDesignLineH();
 		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_3729920e, L"有惩罚或冷却时才显示。仍在自定义 HUD 原位置。左边是剩余次数，右边刻度是疲劳，底线是冷却。"), MenuHintGap());
-		for (int i = 0; i < SinglePageMenuItemCount(kShoveHudMenuItems); ++i) {
-			const int digit = i + 1;
+		for (int i = MenuRowBegin(kShoveHudMenuItems, g_menuSub); i < MenuRowEnd(kShoveHudMenuItems, g_menuSub); ++i) {
+			const int digit = MenuRowDigit(i);
 			COLORREF rowColor = cText;
 			switch (kShoveHudMenuItems[i].action) {
 			case ShoveHudMenuAction::Toggle:
@@ -363,8 +347,8 @@ void HazardHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, CO
 		const int lh = MenuDesignLineH();
 		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_0ce9617f, L"现场凭证条：地面危险生成后开始倒计时"), MenuHintGap());
 		y = SurfWrapDesign(y, RGB(255, 220, 80), UiText(UiId::Text_567ea77b, L"    燃烧瓶和胆汁瓶须同时开启「投掷物落点预览」；酸液直接监听落地事件"), MenuHintGap());
-		for (int i = 0; i < SinglePageMenuItemCount(kHazardHudMenuItems); ++i) {
-			const int digit = i + 1;
+		for (int i = MenuRowBegin(kHazardHudMenuItems, g_menuSub); i < MenuRowEnd(kHazardHudMenuItems, g_menuSub); ++i) {
+			const int digit = MenuRowDigit(i);
 			COLORREF rowColor = cText;
 			switch (kHazardHudMenuItems[i].action) {
 			case HazardHudMenuAction::ToggleMolotov:
@@ -425,10 +409,7 @@ inline constexpr FireGateHudMenuItem kFireGateHudMenuItems[] = {
 	{FireGateHudMenuAction::Toggle}, {FireGateHudMenuAction::CycleSize}, {FireGateHudMenuAction::ResetPosition},
 	{FireGateHudMenuAction::CycleSide}, {FireGateHudMenuAction::ToggleReload}, {FireGateHudMenuAction::ToggleFire},
 };
-static_assert(_countof(kFireGateHudMenuItems) == 6 && _countof(kFireGateHudMenuItems) <= kMenuItemsPerPage,
-	"fire gate HUD settings must stay within one numbered page");
 
-int FireGateHudMenuPageCount();
 bool FireGateHudMenuKey(int digit);
 
 template <class Line, class Rule, class Footer>
@@ -442,8 +423,8 @@ void FireGateHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, 
 		int y = 48;
 		const int lh = MenuDesignLineH();
 		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_8983866a, L"换弹或较长开火间隔时出现在准星旁。紫环=换弹，青环=下次开火"), MenuHintGap());
-		for (int i = 0; i < SinglePageMenuItemCount(kFireGateHudMenuItems); ++i) {
-			const int digit = i + 1;
+		for (int i = MenuRowBegin(kFireGateHudMenuItems, g_menuSub); i < MenuRowEnd(kFireGateHudMenuItems, g_menuSub); ++i) {
+			const int digit = MenuRowDigit(i);
 			COLORREF rowColor = cText;
 			switch (kFireGateHudMenuItems[i].action) {
 			case FireGateHudMenuAction::Toggle:

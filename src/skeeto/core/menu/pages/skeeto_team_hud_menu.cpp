@@ -3,18 +3,14 @@
 #include "bus/skeeto_host.h"
 #include "shared/skeeto_runtime.h"
 
-int TeamHealthMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kTeamHealthMenuItems));
-}
-
 static bool TeamHealthMenuKeyImpl(int digit, int dir) {
 	if (g_menuPage != kMenuPageTeamHealth) return false;
 		if (digit == 0) {
-			g_menuPage = 11;
+			MenuNavigate(kMenuPageCustomHudHub);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const TeamHealthMenuItem* item = SinglePageMenuItemAt(kTeamHealthMenuItems, g_menuSub, digit);
+		const TeamHealthMenuItem* item = MenuRowAt(kTeamHealthMenuItems, g_menuSub, digit);
 		if (!item) return false;
 		switch (item->action) {
 		case TeamHealthMenuAction::Toggle:

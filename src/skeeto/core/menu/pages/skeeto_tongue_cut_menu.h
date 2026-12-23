@@ -22,10 +22,7 @@ inline constexpr TongueCutHudMenuItem kTongueCutHudMenuItems[] = {
 	{TongueCutHudMenuAction::SelectAdjFlash}, {TongueCutHudMenuAction::CycleStyle},
 	{TongueCutHudMenuAction::SelectAdjScale}, {TongueCutHudMenuAction::ResetPosition},
 };
-static_assert(_countof(kTongueCutHudMenuItems) == 9 && _countof(kTongueCutHudMenuItems) <= kMenuItemsPerPage,
-	"tongue cut HUD settings must stay within one numbered page");
 
-int TongueCutHudMenuPageCount();
 bool TongueCutHudMenuKey(int digit);
 bool TongueCutHudMenuAdjust(int dir);
 
@@ -42,8 +39,8 @@ void TongueCutHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle,
 		y = SurfWrapDesign(y, cHint,
 			UiText(UiId::TongueCutSetupHint, L"打开本页时循环预览「准备 → 砍！/躲！ → 结果」。文字随手持武器自动切换。"), MenuHintGap());
 		y += 4;
-		for (int i = 0; i < SinglePageMenuItemCount(kTongueCutHudMenuItems); ++i) {
-			const int digit = i + 1;
+		for (int i = MenuRowBegin(kTongueCutHudMenuItems, g_menuSub); i < MenuRowEnd(kTongueCutHudMenuItems, g_menuSub); ++i) {
+			const int digit = MenuRowDigit(i);
 			COLORREF rowColor = cText;
 			switch (kTongueCutHudMenuItems[i].action) {
 			case TongueCutHudMenuAction::Toggle:

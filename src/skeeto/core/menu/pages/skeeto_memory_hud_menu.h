@@ -30,8 +30,8 @@ void MemoryHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, CO
 	int y = 48;
 	const int lh = MenuDesignLineH();
 	y = SurfWrapDesign(y, cHint, UiText(UiId::Text_9c4a19c1, L"每秒读取游戏缓存、Windows 可用虚拟内存和客户端实体数"), MenuHintGap());
-	for (int i = 0; i < SinglePageMenuItemCount(kMemoryHudMenuItems); ++i) {
-		const int digit = i + 1;
+	for (int i = MenuRowBegin(kMemoryHudMenuItems, g_menuSub); i < MenuRowEnd(kMemoryHudMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		COLORREF rowColor = cText;
 		switch (kMemoryHudMenuItems[i].action) {
 		case MemoryHudMenuAction::Toggle:

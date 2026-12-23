@@ -20,10 +20,7 @@ inline constexpr ClientDmgNumMenuItem kClientDmgNumMenuItems[] = {
 	{ClientDmgNumMenuAction::CycleCritThresh}, {ClientDmgNumMenuAction::CycleCritThresh2},
 	{ClientDmgNumMenuAction::CycleMotion},
 };
-static_assert(_countof(kClientDmgNumMenuItems) == 5 && _countof(kClientDmgNumMenuItems) <= kMenuItemsPerPage,
-	"client damage number settings must stay within one numbered page");
 
-int ClientDmgNumMenuPageCount();
 bool ClientDmgNumMenuKey(int digit);
 bool ClientDmgNumMenuAdjust(int dir);
 
@@ -38,8 +35,8 @@ void ClientDmgNumMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle,
 		int y = 48;
 		const int lh = MenuDesignLineH();
 		y = SurfWrapDesign(y, cHint, UiText(UiId::ClientDmgNumPageHint, L"在特感和 Boss 模型旁显示伤害"), MenuHintGap());
-		for (int i = 0; i < SinglePageMenuItemCount(kClientDmgNumMenuItems); ++i) {
-			const int digit = i + 1;
+		for (int i = MenuRowBegin(kClientDmgNumMenuItems, g_menuSub); i < MenuRowEnd(kClientDmgNumMenuItems, g_menuSub); ++i) {
+			const int digit = MenuRowDigit(i);
 			COLORREF rowColor = cText;
 			switch (kClientDmgNumMenuItems[i].action) {
 			case ClientDmgNumMenuAction::Toggle:

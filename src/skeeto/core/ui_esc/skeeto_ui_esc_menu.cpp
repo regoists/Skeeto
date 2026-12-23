@@ -5,8 +5,7 @@
 bool EscUiSetupMenuKey(int digit) {
 	if (g_menuPage != kMenuPageEscMenuUi) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageGameUi;
-		g_menuSub = 0;
+		MenuNavigate(kMenuPageGameUi);
 		return true;
 	}
 	const int escIndex = g_menuSub * kMenuItemsPerPage + digit - 1;

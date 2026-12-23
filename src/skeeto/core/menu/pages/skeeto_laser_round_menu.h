@@ -17,10 +17,7 @@ inline constexpr LaserRoundNoticeMenuItem kLaserRoundNoticeMenuItems[] = {
 	{LaserRoundNoticeMenuAction::Toggle}, {LaserRoundNoticeMenuAction::AdjustScale},
 	{LaserRoundNoticeMenuAction::ResetPosition},
 };
-static_assert(_countof(kLaserRoundNoticeMenuItems) == 3 && _countof(kLaserRoundNoticeMenuItems) <= kMenuItemsPerPage,
-	"laser round notice settings must stay within one numbered page");
 
-int LaserRoundNoticeMenuPageCount();
 bool LaserRoundNoticeMenuKey(int digit);
 bool LaserRoundNoticeMenuAdjust(int dir);
 
@@ -35,8 +32,8 @@ void LaserRoundNoticeMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTi
 		const int lh = MenuDesignLineH();
 		y = SurfWrapDesign(y, cHint, UiText(UiId::LaserRoundNoticePageHint,
 			L"本章节首次确认可拾取激光瞄准器时提示 10 秒；允许延后，仅看客户端已同步的实体。"), MenuHintGap());
-		for (int i = 0; i < SinglePageMenuItemCount(kLaserRoundNoticeMenuItems); ++i) {
-			const int digit = i + 1;
+		for (int i = MenuRowBegin(kLaserRoundNoticeMenuItems, g_menuSub); i < MenuRowEnd(kLaserRoundNoticeMenuItems, g_menuSub); ++i) {
+			const int digit = MenuRowDigit(i);
 			COLORREF rowColor = cText;
 			switch (kLaserRoundNoticeMenuItems[i].action) {
 			case LaserRoundNoticeMenuAction::Toggle:

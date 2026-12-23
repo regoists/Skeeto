@@ -28,11 +28,9 @@ bool FastLoadMenuKey(int digit) {
 	if (g_menuPage != kMenuPageFastLoad && g_menuPage != kMenuPageFastLoadExperiments) return false;
 	if (digit == 0) {
 		if (g_menuPage == kMenuPageFastLoadExperiments) {
-			g_menuPage = kMenuPageFastLoad;
-			g_menuSub = 0;
+			MenuNavigate(kMenuPageFastLoad);
 		} else {
-			g_menuPage = 0;
-			g_menuSub = 2;
+			MenuNavigate(0);
 		}
 		return true;
 	}
@@ -50,8 +48,7 @@ bool FastLoadMenuKey(int digit) {
 		FastLoadRequestProbe(FastLoadProbeRequest::Reset, false);
 		break;
 	case FastLoadMenuAction::OpenExperiments:
-		g_menuPage = kMenuPageFastLoadExperiments;
-		g_menuSub = 0;
+		MenuNavigate(kMenuPageFastLoadExperiments);
 		break;
 	default:
 		return false;

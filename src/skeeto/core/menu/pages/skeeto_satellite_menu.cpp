@@ -12,26 +12,14 @@ static int CycleWrapLocal(int v, int lo, int hi) {
 	return v;
 }
 
-int ControlHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kControlHudMenuItems));
-}
-
-int RescueProgressHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kRescueProgressHudMenuItems));
-}
-
-int InteractHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kInteractHudMenuItems));
-}
-
 bool ControlHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageControlHud) return false;
 	if (digit == 0) {
-		g_menuPage = 11;
+		MenuNavigate(kMenuPageCustomHudHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const ControlHudMenuItem* item = SinglePageMenuItemAt(kControlHudMenuItems, g_menuSub, digit);
+	const ControlHudMenuItem* item = MenuRowAt(kControlHudMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case ControlHudMenuAction::Toggle:
@@ -71,11 +59,11 @@ bool ControlHudMenuKey(int digit) {
 bool RescueProgressHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageRescueProgressHud) return false;
 	if (digit == 0) {
-		g_menuPage = 11;
+		MenuNavigate(kMenuPageCustomHudHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const PosScaleHudMenuItem* item = SinglePageMenuItemAt(kRescueProgressHudMenuItems, g_menuSub, digit);
+	const PosScaleHudMenuItem* item = MenuRowAt(kRescueProgressHudMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case PosScaleHudMenuAction::Toggle:
@@ -103,11 +91,11 @@ bool RescueProgressHudMenuKey(int digit) {
 bool InteractHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageInteractHud) return false;
 	if (digit == 0) {
-		g_menuPage = 11;
+		MenuNavigate(kMenuPageCustomHudHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const InteractHudMenuItem* item = SinglePageMenuItemAt(kInteractHudMenuItems, g_menuSub, digit);
+	const InteractHudMenuItem* item = MenuRowAt(kInteractHudMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case InteractHudMenuAction::Toggle:
@@ -138,26 +126,14 @@ bool InteractHudMenuKey(int digit) {
 
 
 // WAVE4_CPP
-int AdrenalineHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kAdrenalineHudMenuItems));
-}
-
-int ShoveHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kShoveHudMenuItems));
-}
-
-int HazardHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kHazardHudMenuItems));
-}
-
 static bool AdrenalineHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageAdrenalineHud) return false;
 		if (digit == 0) {
-			g_menuPage = 11;
+			MenuNavigate(kMenuPageCustomHudHub);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const AdrenalineHudMenuItem* item = SinglePageMenuItemAt(kAdrenalineHudMenuItems, g_menuSub, digit);
+		const AdrenalineHudMenuItem* item = MenuRowAt(kAdrenalineHudMenuItems, g_menuSub, digit);
 		if (!item) return false;
 		switch (item->action) {
 		case AdrenalineHudMenuAction::Toggle:
@@ -187,11 +163,11 @@ static bool AdrenalineHudMenuKeyImpl(int digit) {
 static bool ShoveHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageShoveHud) return false;
 		if (digit == 0) {
-			g_menuPage = 11;
+			MenuNavigate(kMenuPageCustomHudHub);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const ShoveHudMenuItem* item = SinglePageMenuItemAt(kShoveHudMenuItems, g_menuSub, digit);
+		const ShoveHudMenuItem* item = MenuRowAt(kShoveHudMenuItems, g_menuSub, digit);
 		if (!item) return false;
 		switch (item->action) {
 		case ShoveHudMenuAction::Toggle:
@@ -224,11 +200,11 @@ static bool ShoveHudMenuKeyImpl(int digit) {
 static bool HazardHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageHazardHud) return false;
 		if (digit == 0) {
-			g_menuPage = 11;
+			MenuNavigate(kMenuPageCustomHudHub);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const HazardHudMenuItem* item = SinglePageMenuItemAt(kHazardHudMenuItems, g_menuSub, digit);
+		const HazardHudMenuItem* item = MenuRowAt(kHazardHudMenuItems, g_menuSub, digit);
 		if (!item) return false;
 		switch (item->action) {
 		case HazardHudMenuAction::ToggleMolotov:
@@ -317,18 +293,14 @@ static bool HazardHudMenuAdjustImpl(int dir) {
 
 
 // WAVE5_CPP
-int FireGateHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kFireGateHudMenuItems));
-}
-
 static bool FireGateHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageFireGateHud) return false;
 	if (digit == 0) {
-		g_menuPage = 11;
+		MenuNavigate(kMenuPageCustomHudHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const FireGateHudMenuItem* item = SinglePageMenuItemAt(kFireGateHudMenuItems, g_menuSub, digit);
+	const FireGateHudMenuItem* item = MenuRowAt(kFireGateHudMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case FireGateHudMenuAction::Toggle:

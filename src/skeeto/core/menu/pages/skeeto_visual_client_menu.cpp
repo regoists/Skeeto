@@ -5,12 +5,11 @@
 bool VisualClientMenuKey(int digit) {
 	if (g_menuPage == kMenuPageColorCorrection) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageForceCvar;
-			g_menuSub = 0;
+			MenuNavigate(kMenuPageForceCvar);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const ColorCorrectionMenuItem* item = SinglePageMenuItemAt(kColorCorrectionMenuItems, g_menuSub, digit);
+		const ColorCorrectionMenuItem* item = MenuRowAt(kColorCorrectionMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case ColorCorrectionMenuAction::ToggleAll:
@@ -32,11 +31,11 @@ bool VisualClientMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageSpotlightVision) {
 		if (digit == 0) {
-			g_menuPage = 9;
+			MenuNavigate(kMenuPageCombatVisual);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const SpotlightVisionMenuItem* item = SinglePageMenuItemAt(kSpotlightVisionMenuItems, g_menuSub, digit);
+		const SpotlightVisionMenuItem* item = MenuRowAt(kSpotlightVisionMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case SpotlightVisionMenuAction::Toggle:

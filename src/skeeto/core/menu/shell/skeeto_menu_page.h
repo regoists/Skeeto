@@ -1,6 +1,7 @@
 #pragma once
 #include <Windows.h>
 #include <cwchar>
+#include "menu/shell/skeeto_menu_pages.h"
 #include "shared/skeeto_ui_text.h"
 
 // Shared menu list/paint helpers for feature-owned settings pages.
@@ -27,14 +28,31 @@ inline void MenuRenumberItem(wchar_t* text, size_t capacity, int number) {
 	swprintf_s(text, capacity, L"[%d] %s", number, label);
 }
 
-template <typename Item, size_t N>
-constexpr int SinglePageMenuItemCount(const Item (&)[N]) {
-	return (int)N;
+// One ordered row table drives paint, digits, paging and search. Visible digit = position in page.
+constexpr int MenuRowPagesFor(int count) {
+	return count > 0 ? (count + kMenuItemsPerPage - 1) / kMenuItemsPerPage : 1;
 }
-
 template <typename Item, size_t N>
-const Item* SinglePageMenuItemAt(const Item (&items)[N], int subpage, int digit) {
-	return subpage == 0 && digit >= 1 && digit <= SinglePageMenuItemCount(items) ? &items[digit - 1] : nullptr;
+constexpr int MenuRowPages(const Item (&)[N]) {
+	return MenuRowPagesFor((int)N);
+}
+// Painters iterate [MenuRowBegin, MenuRowEnd); a subpage outside the table yields no rows.
+template <typename Item, size_t N>
+constexpr int MenuRowBegin(const Item (&)[N], int subpage) {
+	return subpage * kMenuItemsPerPage;
+}
+template <typename Item, size_t N>
+constexpr int MenuRowEnd(const Item (&)[N], int subpage) {
+	return (subpage + 1) * kMenuItemsPerPage < (int)N ? (subpage + 1) * kMenuItemsPerPage : (int)N;
+}
+constexpr int MenuRowDigit(int index) {
+	return index % kMenuItemsPerPage + 1;
+}
+template <typename Item, size_t N>
+constexpr const Item* MenuRowAt(const Item (&items)[N], int subpage, int digit) {
+	if (subpage < 0 || digit < 1 || digit > kMenuItemsPerPage) return nullptr;
+	const int index = subpage * kMenuItemsPerPage + digit - 1;
+	return index < (int)N ? &items[index] : nullptr;
 }
 
 inline const wchar_t* MenuOnOff(bool v) {

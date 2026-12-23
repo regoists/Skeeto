@@ -6,14 +6,13 @@ bool CustomHudHubMenuKey(int digit) {
 	const auto page = HudSuiteLookup(g_menuPage);
 	if (page.items) {
 		if (digit == 0) {
-			g_menuPage = page.parent;
-			g_menuSub = 0;
+			MenuNavigate(page.parent);
 			EngClientCmd("play buttons/button11");
 		} else if (digit > 0 && digit <= kMenuItemsPerPage) {
 			const int index = g_menuSub * kMenuItemsPerPage + digit - 1;
 			if (index < 0 || index >= page.count) return true;
 			const auto& item = page.items[index];
-			if (item.targetPage >= 0) g_menuPage = item.targetPage;
+			if (item.targetPage >= 0) MenuNavigate(item.targetPage);
 			else {
 				if (item.part == kHudSuiteSiCount)
 					HudSuiteSiCountFlag(page.suite) = !HudSuiteSiCountFlag(page.suite);
@@ -32,12 +31,10 @@ bool CustomHudHubMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageHudSteamAvatars) {
 		if (digit == 0) {
-			g_menuPage = kMenuPageCustomHudHub;
-			g_menuSub = 0;
+			MenuNavigate(kMenuPageCustomHudHub);
 			EngClientCmd("play buttons/button11");
-		} else if (digit >= 1 && digit <= (int)_countof(kHudSteamAvatarMenuItems)) {
-			bool& enabled = *kHudSteamAvatarMenuItems[digit - 1].enabled;
-			enabled = !enabled;
+		} else if (const auto* row = MenuRowAt(kHudSteamAvatarMenuItems, g_menuSub, digit)) {
+			*row->enabled = !*row->enabled;
 			SaveSettings();
 			MenuMarkDirty();
 			EngClientCmd("play buttons/button14");
@@ -46,7 +43,7 @@ bool CustomHudHubMenuKey(int digit) {
 	}
 	if (g_menuPage != kMenuPageCustomHudHub) return false;
 	if (digit == 0) {
-		g_menuPage = 0;
+		MenuNavigate(0);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
@@ -87,10 +84,22 @@ bool CustomHudHubMenuKey(int digit) {
 	case CustomHudMenuAction::OpenSettings:
 	case CustomHudMenuAction::OpenTabBoard:
 	case CustomHudMenuAction::OpenChapterStats:
-		g_menuPage = item.targetPage;
+		MenuNavigate(item.targetPage);
 		EngClientCmd("play buttons/button14");
 		return true;
 	default:
 		return false;
+	}
+}
+
+void CustomHudHubMenuAdjust(int dir) {
+	const int digit = MenuChoiceDigit();
+	const int index = g_menuSub * kCustomHudMenuItemsPerPage + digit - 1;
+	if (!digit || index < 0 || index >= CustomHudMenuItemCount()
+		|| kCustomHudMenu[index].action != CustomHudMenuAction::AdjustNudgeStep) return;
+	const int step = ClampAdd(g_hudNudgeStep, dir, 1, kHudNudgeMax);
+	if (step != g_hudNudgeStep) {
+		g_hudNudgeStep = step;
+		SaveSettings();
 	}
 }

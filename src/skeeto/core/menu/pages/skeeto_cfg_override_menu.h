@@ -22,8 +22,6 @@ static constexpr CfgOverrideMenuItem kCfgOverrideMenuItems[] = {
 	{CfgOverrideMenuAction::RescanPresets}, {CfgOverrideMenuAction::ApplyNow},
 	{CfgOverrideMenuAction::ToggleRestore},
 };
-static_assert(_countof(kCfgOverrideMenuItems) == 5 && _countof(kCfgOverrideMenuItems) <= kMenuItemsPerPage,
-	"cfg override settings must stay within one numbered page");
 
 
 
@@ -45,8 +43,8 @@ if (g_cfgOverridePreset[0] && !g_cfgOvLoaded)
 	CfgOvMenuLoadCurrent();
 const int lh = MenuDesignLineH() + 4;
 int y = 52;
-for (int i = 0; i < SinglePageMenuItemCount(kCfgOverrideMenuItems); ++i) {
-	const int digit = i + 1;
+for (int i = MenuRowBegin(kCfgOverrideMenuItems, g_menuSub); i < MenuRowEnd(kCfgOverrideMenuItems, g_menuSub); ++i) {
+	const int digit = MenuRowDigit(i);
 	COLORREF rowColor = cText;
 	switch (kCfgOverrideMenuItems[i].action) {
 	case CfgOverrideMenuAction::ToggleEnabled:

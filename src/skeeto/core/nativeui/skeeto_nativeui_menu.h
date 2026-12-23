@@ -50,7 +50,7 @@ static void NativeUiMenuStep(int target,int index,int delta,bool clicked) {
     const auto* item=NativeUiMenuItemAt(target,index);if(!item)return;
     g_nativeUiMenuSelection[target]=index;const Field f=item->field;
     Config c=NativeUiConfig(target);
-    if(f==X){if(clicked){g_menuPage=kMenuPageChatUiPosition;g_menuSub=0;MenuMarkDirty();}return;}
+    if(f==X){if(clicked){MenuNavigate(kMenuPageChatUiPosition);MenuMarkDirty();}return;}
     if(f==Count){if(clicked){const int on=c.v[Enabled];c=Defaults(target);c.v[Enabled]=on;NativeUiChanged(target,c);}return;}
     if(clicked && !Toggle(f) && !Color(f) && f!=FontFace){MenuMarkDirty();return;}
     if(Toggle(f))c.v[f]=!c.v[f];

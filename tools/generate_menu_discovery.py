@@ -54,147 +54,26 @@ LITERAL = r'L"(?:\\.|[^"\\])*"(?:\s*L"(?:\\.|[^"\\])*")*'
 UI = re.compile(r'UiText\(UiId::(\w+),\s*(' + LITERAL + r')')
 LEX = re.compile(r'//[^\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
 
-# Only source-family metadata belongs here. Names, help and item order stay in
-# their existing menu tables. Rows without labels resolve their action's painter.
-TABLES = {
-    "kMenuRootItems": "0", "kNavCategoryItems": "kMenuPageNavigation",
-    "kClientBackItemMenuItems": "kMenuPageBackItems",
-    "kRadarMainMenuItems": "kMenuPageSupplyRadar",
-    "kSoundVolumeMenuItems": "kMenuPageSoundVolume",
-    "kSoundVolumeAuxMenuItems": "kMenuPageSoundVolume",
-    "kHudSuites": "kMenuPageHudSuites", "kSignalMenu": "kMenuPageSignal",
-    "kDeadPrintMenu": "kMenuPageDeadPrint", "kOrbitMenu": "kMenuPageOrbit",
-    "kKoiMenu": "kMenuPageKoi",
-    "kHudSuiteParts": "kMenuPageSignalParts",
-    "kCustomHudMenu": "kMenuPageCustomHudHub",
-    "kHudSteamAvatarMenuItems": "kMenuPageHudSteamAvatars",
-    "kViewModelMenuItems": "kMenuPageViewModel",
-    "kFastLoadMenuItems": "kMenuPageFastLoad",
-    "kFastLoadExperimentItems": "kMenuPageFastLoadExperiments",
-    "kGameUiMenuItems": "kMenuPageGameUi",
-    "kMainUiSetupItems": "kMenuPageMainMenuUi",
-    "kEscUiSetupItems": "kMenuPageEscMenuUi",
-    "kCombatVisualMenuItems": "kMenuPageCombatVisual",
-    "kCampaignOutlineMenuItems": "kMenuPageCampaignOutline",
-    "kInteractScanMenuItems": "kMenuPageInteractScan",
-    "kInteractScanFilterMenuItems": "kMenuPageInteractScanFilter",
-    "kViewRollMenuItems": "kMenuPageViewRollSetup",
-    "kShotgunReloadMenuItems": "kMenuPageShotgunReload",
-    "kXhairTpMenuItems": "kMenuPageXhairThirdPerson",
-    "kHoldSemiMenuItems": "kMenuPageHoldSemiSetup",
-    "kDissolveMenuItems": "kMenuPageDissolveSetup",
-    "kAcidOutlineMenuItems": "kMenuPageAcidOutlineSetup",
-    "kWorldHudMenu": "kMenuPageWorldHud",
-    "kThrowLandMenuItems": "kMenuPageThrowLand",
-    "kWorldTankPredictMenuItems": "kMenuPageWorldTankPredict",
-    "kSiHeadMarkMenuItems": "kMenuPageSiHeadMark",
-    "kNecolaStartupMenuItems": "kMenuPageNecolaStartup",
-    "kHitFeedbackMenuItems": "kMenuPageHitFeedback",
-    "kSkeetoScriptMenuItems": "kMenuPageSkeetoScript",
-    "kAlarmCarGlowMenuItems": "kMenuPageAlarmCarGlow",
-    "kClientPerfMenuItems": "kMenuPageClientPerf",
-    "kFreeCamMenuItems": "kMenuPageFreeCam",
-    "kFpbMenuItems": "kMenuPageFpb",
-    "kFpbDynamicMenuItems": "kMenuPageFpbDynamic",
-    "kFpbPosMenuItems": "kMenuPageFpbPos",
-    "kParryFlashMenuItems": "kMenuPageParryFlash",
-    "kSupplyScanMenuItems": "kMenuPageSupplyScan",
-    "kSupplyScanHudMenuItems": "kMenuPageSupplyScanHud",
-    "kSupplyScanFilterCatItems": "kMenuPageSupplyScanFilter",
-    "kMenuStyleItems": "kMenuPageMenuStyle",
-    "kLocalDebugMenuItems": "kMenuPageLocalDebugCvars",
-    "kSurvivorGlowMenuItems": "kMenuPageSurvivorGlow",
-    "kClientConvenienceMenuItems": "kMenuPageClientConvenience",
-    "kForceCvarMenuItems": "kMenuPageForceCvar",
-    "kCrashGuardMenuItems": "kMenuPageCrashGuard",
-    "kClearDecalsMenuItems": "kMenuPageClearDecals",
-    "kWModelScaleMenuItems": "kMenuPageWModelScale",
-    "kOverlayHudRootMenuItems": "kMenuPageOverlayHud",
-    "kOverlayAmmoEditItems": "kMenuPageOverlayAmmo",
-    "kOverlayReloadEditItems": "kMenuPageOverlayReload",
-    "kOverlayFireEditItems": "kMenuPageOverlayFireGate",
-    "kLocalListenMenuItems": "kMenuPageLocalListen",
-    "kLocalListenExtraMenuItems": "kMenuPageLocalListen",
-    "kLocalBugMenuItems": "kMenuPageLocalBug",
-    "kLocalDirectorMenuItems": "kMenuPageLocalDirector",
-    "kLocalSlotsMenuItems": "kMenuPageLocalSlots",
-    "kLastMusicMenuItems": "kMenuPageLastMusic",
-    "kSafeMusicMenuItems": "kMenuPageSafeMusic",
-    "kSiWarningMenuItems": "kMenuPageSiWarningHud",
-    "kWorldNamesMenuItems": "kMenuPageWorldNamesColor",
-    "kChapStatsMenuItems": "kMenuPageChapStats",
-    "kChapStatsSizeMenuItems": "kMenuPageChapStatsSize",
-    "kChapStatsDisplayMenuItems": "kMenuPageChapStatsDisplay",
-    "kChapStatsScoreHudMenuItems": "kMenuPageChapStatsScoreHud",
-    # WAVE A–C setup / HUD leaves (table-driven)
-    "kElimHudMenuItems": "kMenuPageElimHud",
-    "kTeamHealthMenuItems": "kMenuPageTeamHealth",
-    "kKillFeedMenuItems": "kMenuPageKillFeed",
-    "kNetGraphHudMenuItems": "kMenuPageNetGraphHud",
-    "kMemoryHudMenuItems": "kMenuPageMemoryHud",
-    "kAdrenalineHudMenuItems": "kMenuPageAdrenalineHud",
-    "kTongueCutHudMenuItems": "kMenuPageTongueCutHud",
-    "kTabBoardMenuItems": "kMenuPageTabBoard",
-    "kVoiceHudMenuItems": "kMenuPageVoiceHud",
-    "kUpgradeAmmoHudMenuItems": "kMenuPageUpgradeAmmoHud",
-    "kBwSelfHudMenuItems": "kMenuPageBwSelfHud",
-    "kMateAlertMenuItems": "kMenuPageMateLast",
-    "kWitchStartleHudMenuItems": "kMenuPageWitchStartleHud",
-    "kLaserRoundNoticeMenuItems": "kMenuPageLaserRoundNotice",
-    "kTankSpawnNoticeMenuItems": "kMenuPageTankSpawnNotice",
-    "kTankRockNoticeMenuItems": "kMenuPageTankRockNotice",
-    "kRouteProgressHudMenuItems": "kMenuPageRouteProgressHud",
-    "kDirectorPhaseHudMenuItems": "kMenuPageDirectorPhaseHud",
-    "kKillStreakHudMenuItems": "kMenuPageKillStreakHud",
-    "kBossPresenceMenuItems": "kMenuPageBossPresenceHud",
-    "kSiPresenceHudMenuItems": "kMenuPageSiPresenceHud",
-    "kTankTargetHudMenuItems": "kMenuPageTankTargetHud",
-    "kDamageSourceHudMenuItems": "kMenuPageDamageSourceHud",
-    "kFriendlyFireHudMenuItems": "kMenuPageFriendlyFireHud",
-    "kSiAggroHudMenuItems": "kMenuPageSiAggroHud",
-    "kWitchRageHudMenuItems": "kMenuPageWitchRageHud",
-    "kBossDmgBoardHudMenuItems": "kMenuPageBossDmgBoardHud",
-    "kIgniteHudMenuItems": "kMenuPageIgniteHud",
-    "kWitchHpHudMenuItems": "kMenuPageWitchHpHud",
-    "kInteractHudMenuItems": "kMenuPageInteractHud",
-    "kShoveHudMenuItems": "kMenuPageShoveHud",
-    "kClockHudMenuItems": "kMenuPageWorldClock",
-    "kSpeedMenuItems": "kMenuPageSpeed",
-    "kRoundTimerMenuItems": "kMenuPageRoundTimer",
-    "kMapProgressHudMenuItems": "kMenuPageMapProgressHud",
-    "kRescueProgressHudMenuItems": "kMenuPageRescueProgressHud",
-    "kFinaleHudMenuItems": "kMenuPageFinaleHud",
-    "kItemHudMenuItems": "kMenuPageItemHud",
-    "kDirectorHudMenuItems": "kMenuPageDirectorHud",
-    "kHideVanillaHudMenuItems": "kMenuPageHideVanillaHud",
-    "kExtraAmmoHudMenuItems": "kMenuPageExtraAmmoHud",
-    "kControlHudMenuItems": "kMenuPageControlHud",
-    "kFireGateHudMenuItems": "kMenuPageFireGateHud",
-    "kHazardHudMenuItems": "kMenuPageHazardHud",
-    "kEmsHudMenuItems": "kMenuPageEmsHud",
-    "kCrosshairHubMenuItems": "kMenuPageCrosshairHub",
-    "kHelpDebugMenuItems": "kMenuPageHelpDebug",
-    "kLocalCharacterHubMenuItems": "kMenuPageLocalCharacterHub",
-    "kStaticCrosshairMenuItems": "kMenuPageStaticCrosshair",
-    "kRingCrosshairMenuItems": "kMenuPageRingCrosshair",
-    "kCfXhairMenuItems": "kMenuPageCfCrosshair",
-    "kCfFeedbackMenuItems": "kMenuPageCfFeedback",
-    "kTextureCrosshairMenuItems": "kMenuPageTextureCrosshair",
-    "kBackgroundEngineMenuItems": "kMenuPageBackgroundEngine",
-    "kCfgOverrideMenuItems": "kMenuPageCfgOverride",
-    "kClientDmgNumMenuItems": "kMenuPageClientDmgNum",
-    "kDamageKillHudMenuItems": "kMenuPageDamageKillHud",
-    "kColorCorrectionMenuItems": "kMenuPageColorCorrection",
-    "kDspLockMenuItems": "kMenuPageDspLock",
-    "kGunFeelMenuItems": "kMenuPageGunFeel",
-    "kInfectedHpMenuItems": "kMenuPageInfectedHp",
-    "kSilentSiMenuItems": "kMenuPageSilentSi",
-    "kStaggerHudMenuItems": "kMenuPageStaggerHud",
-    "kAmmoGfxHudMenuItems": "kMenuPageAmmoGfxHud",
-    "kThrowNoticeHudMenuItems": "kMenuPageThrowNoticeHud",
-    "kBotNamesMenuItems": "kMenuPageBotNames",
-    "kSpotlightVisionMenuItems": "kMenuPageSpotlightVision",
-}
+# Table -> page comes from the route list's row field, so a page is declared once.
+# Route order is catalog order. Names, help and item order stay in the row tables;
+# rows without labels resolve their action's painter.
+ROUTES = MENU_SHELL / "skeeto_menu_routes.inl"
+
+
+# A literal page target in handler code (ternaries and computed pages are not catalog links).
+PAGE_TARGET = r'MenuNavigate\(\s*(kMenuPage\w+|\d+)\s*[,)]'
+
+def route_tables(text):
+    tables = {}
+    for page, rows in re.findall(r'^SKEETO_MENU_ROUTE\((\w+),\s*\(([^)]*)\)', text, re.M):
+        for table in filter(None, (name.strip() for name in rows.split(','))):
+            if table in tables:
+                raise ValueError('Row table routed twice: ' + table)
+            tables[table] = page
+    return tables
+
+
+TABLES = route_tables(ROUTES.read_text(encoding="utf-8-sig"))
 # Action-only HUD/setup tables: registered for page wiring, but row labels are
 # painted dynamically (no UiId/text members). Skip bilingual catalog rows.
 CATALOG_EXCLUDE = frozenset({
@@ -223,6 +102,8 @@ CATALOG_EXCLUDE = frozenset({
     "kGunFeelMenuItems", "kInfectedHpMenuItems", "kSilentSiMenuItems",
     "kStaggerHudMenuItems", "kWorldTankPredictMenuItems", "kAmmoGfxHudMenuItems", "kThrowNoticeHudMenuItems",
     "kBotNamesMenuItems", "kSpotlightVisionMenuItems",
+    # Line toggles are named at runtime; ElimTankModeRow is added from the painter.
+    "kElimLinesMenuItems",
 })
 ROOT_GROUPS = {
     "kMenuPageHitFeedback": "Visual", "kMenuPageCrosshairHub": "Combat",
@@ -499,6 +380,7 @@ def build(*, table_targets=None):
         "skeeto_custom_hud_hub_menu.h",
         "skeeto_fastload_menu.h",
         "skeeto_nativeui_game_menu.h",
+        "skeeto_elim_menu.h",
     ):
         path = resolve_core_asset(aux)
         if path.exists():
@@ -509,6 +391,7 @@ def build(*, table_targets=None):
         "skeeto_custom_hud_hub_menu.cpp",
         "skeeto_fastload_menu.cpp",
         "skeeto_nativeui_game_menu.cpp",
+        "skeeto_elim_menu.cpp",
     ):
         path = resolve_core_asset(aux)
         if path.exists():
@@ -525,7 +408,7 @@ def build(*, table_targets=None):
                 while at<len(clean) and clean[at].isspace():at+=1
                 end=end_pair(clean,at) if clean[at]=='{' else clean.find(';',at)+1
                 if sub not in subpages(part,match.start(),condition) or not page_visible(part,match.start(),page,constants):continue
-                values=set(re.findall(r'g_menuPage\s*=\s*(kMenuPage\w+|\d+)\s*;',part[at:end]))
+                values=set(re.findall(PAGE_TARGET,part[at:end]))
                 if len(values)==1:targets.add(number(values.pop()))
         return targets.pop() if len(targets)==1 else -1
     page_info, graph, raw = {}, {}, []
@@ -563,7 +446,7 @@ def build(*, table_targets=None):
         # Only named navigation actions are eligible. This never interprets a
         # toggle, reset, preview or editor action as something safe to execute.
         if not re.search(r'::(?:Open|Select).*',match[1]):continue
-        targets=set(re.findall(r'g_menuPage\s*=\s*(kMenuPage\w+|\d+)\s*;',segment))
+        targets=set(re.findall(PAGE_TARGET,segment))
         if len(targets)==1:action_targets[match[1]]=number(targets.pop())
     # A table with action-only rows still gets its text from the real painter.
     cases = list(re.finditer(r'\bcase\s+(\w+::\w+)\s*:', source))
@@ -683,6 +566,15 @@ def build(*, table_targets=None):
     for label,(ident,text) in enumerate(radar_names[1:],1):
         sub,row=divmod(label-1,9)
         add(number('kMenuPageSupplyRadarItems'),sub,row+1,ident,wide(text),primary=True)
+    # The kill HUD row-settings page: line toggles get their names at runtime;
+    # the Tank count mode is the stable row after them.
+    elim_source = resolve_core_asset('skeeto_elim_menu.h').read_text(encoding='utf-8-sig')
+    elim_rows = array_rows(elim_source, 'kElimLinesMenuItems')
+    tank_row = [n for n, item in enumerate(elim_rows) if item[-1].endswith('::CycleTankMode')]
+    if len(tank_row) != 1: raise ValueError('Kill HUD row settings must list the Tank count mode once')
+    tank_label = next(m for m in UI.finditer(elim_source) if m[1] == 'ElimTankModeRow')
+    sub, row = divmod(tank_row[0], 9)
+    add(number('kMenuPageElimLines'), sub, row + 1, 'ElimTankModeRow', wide(tank_label[2]), primary=True)
     occupied={(r['page'],r['sub'],r['row']) for r in raw}
     for pages,condition,part in branches:
         if 'OverlayHudEditPage(g_menuPage)' in condition:continue # Fully described by the three edit tables.
@@ -703,7 +595,7 @@ def build(*, table_targets=None):
                         target=numbered_target(*slot)
                         add(*slot,match[1],zh,target=target);occupied.add(slot)
     for pages,_,part in page_branches(key,constants):
-        for value in re.findall(r'g_menuPage\s*=\s*(kMenuPage\w+|\d+)\s*;',part):
+        for value in re.findall(PAGE_TARGET,part):
             target=number(value)
             if target>0 and target in page_info:
                 for page in pages:

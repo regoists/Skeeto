@@ -300,6 +300,8 @@ def verify_frame_publication():
     pages = menu_h[menu_h.index("enum class OverlayHudEditAction"):menu_h.index("bool OverlayHudHubMenuKey")]
     impl = menu_cpp.index("static const OverlayHudRootMenuItem kOverlayHudRootMenuItems[]")
     pages += "\n" + menu_cpp[impl:menu_cpp.index("bool OverlayHudHubMenuAdjust", impl)]
+    page_h = locate("skeeto_menu_page.h").read_text(encoding="utf-8-sig")
+    row_lookup = block(page_h, r"^template <typename Item, size_t N>\r?\nconstexpr const Item\* MenuRowAt\(") + "\n"
     retry = block(xhair, r"^static void HudLayerTryStartUiThread\(DWORD now\) ")
     source = r'''
 #include <Windows.h>
@@ -320,7 +322,7 @@ static bool OverlayUiStart() { ++startAttempts; return startSucceeds; }
 enum class UiId { OverlayHudAmmoEntry, OverlayHudReloadEntry, OverlayHudFireEntry };
 constexpr int kMenuItemsPerPage = 9;
 constexpr int kMenuPageOverlayAmmo = 99, kMenuPageOverlayReload = 100, kMenuPageOverlayFireGate = 101;
-''' + pages + r'''
+''' + row_lookup + pages + r'''
 
 int main() {
     std::atomic_bool wantShown{true};
@@ -403,9 +405,9 @@ int main() {
         && firePage->targetPage == kMenuPageOverlayFireGate);
     assert(OverlayHudRootMenuItemForPage(kMenuPageOverlayReload) == reloadPage && !OverlayHudEditPage(0));
     assert(ammoPage->placement.range.step == 10 && reloadPage->placement.range.step == 4 && firePage->placement.range.step == 4);
-    assert(OverlayHudEditMenuItemAt(*reloadPage, 5)->action == OverlayHudEditAction::ToggleReloadHideXhair);
-    assert(!OverlayHudEditMenuItemAt(*reloadPage, 6) && !OverlayHudEditMenuItemAt(*ammoPage, 0));
-    assert(OverlayHudEditMenuItemAt(*firePage, 6)->action == OverlayHudEditAction::ToggleFireRecovery);
+    assert(OverlayHudEditMenuItemAt(*reloadPage, 0, 5)->action == OverlayHudEditAction::ToggleReloadHideXhair);
+    assert(!OverlayHudEditMenuItemAt(*reloadPage, 0, 6) && !OverlayHudEditMenuItemAt(*ammoPage, 0, 0));
+    assert(OverlayHudEditMenuItemAt(*firePage, 0, 6)->action == OverlayHudEditAction::ToggleFireRecovery);
     ammoPage->placement.size = 160;
     reloadPage->placement.offsetX = -24;
     firePage->placement.offsetY = 32;

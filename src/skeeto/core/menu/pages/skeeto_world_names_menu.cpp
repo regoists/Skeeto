@@ -12,12 +12,11 @@ static void TeamWorldNamesAdjustSize(int delta) {
 bool WorldNamesMenuKey(int digit) {
 	if (g_menuPage != kMenuPageWorldNamesColor) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageWorldHud;
-		g_menuSub = 2;
+		MenuNavigate(kMenuPageWorldHud);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const WorldNamesMenuItem* item = SinglePageMenuItemAt(kWorldNamesMenuItems, g_menuSub, digit);
+	const WorldNamesMenuItem* item = MenuRowAt(kWorldNamesMenuItems, g_menuSub, digit);
 	if (!item) return true;
 	switch (item->action) {
 	case WorldNamesMenuAction::ToggleVisible:

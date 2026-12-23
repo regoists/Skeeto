@@ -14,19 +14,16 @@ static constexpr GameUiMenuItem kGameUiMenuItems[] = {
 	{UiId::GameUiChatEntry, L"[3] 自定义聊天框 【进入设置】", kMenuPageChatUi},
 	{UiId::GameUiConsoleEntry, L"[4] 自定义控制台面板 【进入设置】", kMenuPageConsoleUi},
 };
-static_assert(_countof(kGameUiMenuItems) <= kMenuItemsPerPage, "game UI hub exceeds one page");
 
 inline bool GameUiHubMenuKey(int digit) {
 	if (g_menuPage != kMenuPageGameUi) return false;
 	if (digit == 0) {
-		g_menuPage = 0;
-		g_menuSub = 0;
+		MenuNavigate(0);
 		MenuMarkDirty();
 		return true;
 	}
-	if (digit >= 1 && digit <= (int)_countof(kGameUiMenuItems)) {
-		g_menuPage = kGameUiMenuItems[digit - 1].page;
-		g_menuSub = 0;
+	if (const auto* item = MenuRowAt(kGameUiMenuItems, g_menuSub, digit)) {
+		MenuNavigate(item->page);
 		MenuMarkDirty();
 		return true;
 	}
@@ -36,8 +33,7 @@ inline bool GameUiHubMenuKey(int digit) {
 inline bool NativeUiPagesMenuKey(int digit) {
 	if (g_menuPage == kMenuPageChatUiPosition) {
 		if (digit == 0) {
-			g_menuPage = g_menuPagePrev = kMenuPageChatUi;
-			g_menuSub = g_nativeUiMenuSelection[0] / kMenuItemsPerPage;
+			MenuNavigate(kMenuPageChatUi, g_nativeUiMenuSelection[0] / kMenuItemsPerPage);
 			MenuMarkDirty();
 			return true;
 		}
@@ -50,8 +46,7 @@ inline bool NativeUiPagesMenuKey(int digit) {
 	const int target = NativeUiMenuTarget(g_menuPage);
 	if (target < 0) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageGameUi;
-		g_menuSub = 0;
+		MenuNavigate(kMenuPageGameUi);
 		return true;
 	}
 	if (digit >= 1 && digit <= kMenuItemsPerPage) {
@@ -66,9 +61,12 @@ void GameUiHubMenuPaint(Line line, Rule rule, Footer footerNav, COLORREF cTitle,
 	if (g_menuPage != kMenuPageGameUi) return;
 	line(10, cTitle, UiText(UiId::GameUiTitle, L"自定义游戏UI"));
 	rule();
-	for (int i = 0; i < (int)_countof(kGameUiMenuItems); ++i) {
+	for (int i = MenuRowBegin(kGameUiMenuItems, g_menuSub); i < MenuRowEnd(kGameUiMenuItems, g_menuSub); ++i) {
 		const auto& item = kGameUiMenuItems[i];
-		line(52 + i * 30, cText, UiText(item.label, item.chinese));
+		wchar_t row[192]{};
+		wcsncpy_s(row, UiText(item.label, item.chinese), _TRUNCATE);
+		MenuRenumberItem(row, _countof(row), MenuRowDigit(i));
+		line(52 + (MenuRowDigit(i) - 1) * 30, cText, row);
 	}
 	footerNav();
 }

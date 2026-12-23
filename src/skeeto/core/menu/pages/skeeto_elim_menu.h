@@ -13,16 +13,24 @@
 #include <Windows.h>
 
 enum class ElimHudMenuAction : unsigned char {
-	Toggle, CycleMode, AdjustScale, CycleLang, CyclePreset, OpenLineSettings, ResetCounts, CycleNumStyle, CycleTankMode,
-	ToggleTexture,
+	Toggle, CycleMode, AdjustScale, CycleLang, CyclePreset, OpenLineSettings, ResetCounts, CycleNumStyle, ToggleTexture,
 };
 struct ElimHudMenuItem { ElimHudMenuAction action; };
 inline constexpr ElimHudMenuItem kElimHudMenuItems[] = {
 	{ElimHudMenuAction::Toggle}, {ElimHudMenuAction::CycleMode}, {ElimHudMenuAction::AdjustScale},
 	{ElimHudMenuAction::CycleLang}, {ElimHudMenuAction::CyclePreset}, {ElimHudMenuAction::OpenLineSettings},
 	{ElimHudMenuAction::ResetCounts}, {ElimHudMenuAction::CycleNumStyle}, {ElimHudMenuAction::ToggleTexture},
-	{ElimHudMenuAction::CycleTankMode},
 };
+// Row-settings page: one toggle per HUD line, then the Tank count mode.
+enum class ElimLinesMenuAction : unsigned char { ToggleLine, CycleTankMode };
+struct ElimLinesMenuItem { ElimLinesMenuAction action; };
+inline constexpr ElimLinesMenuItem kElimLinesMenuItems[] = {
+	{ElimLinesMenuAction::ToggleLine}, {ElimLinesMenuAction::ToggleLine}, {ElimLinesMenuAction::ToggleLine},
+	{ElimLinesMenuAction::ToggleLine}, {ElimLinesMenuAction::ToggleLine}, {ElimLinesMenuAction::ToggleLine},
+	{ElimLinesMenuAction::ToggleLine}, {ElimLinesMenuAction::ToggleLine},
+	{ElimLinesMenuAction::CycleTankMode},
+};
+static_assert(_countof(kElimLinesMenuItems) == kElimLineCount + 1, "one row per HUD line plus the Tank count mode");
 
 enum class InstrumentHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition, ToggleTexture };
 struct InstrumentHudMenuItem { InstrumentHudMenuAction action; };
@@ -34,10 +42,7 @@ inline constexpr InstrumentHudMenuItem kRoundTimerMenuItems[] = {
 	{InstrumentHudMenuAction::Toggle}, {InstrumentHudMenuAction::AdjustScale}, {InstrumentHudMenuAction::ResetPosition},
 	{InstrumentHudMenuAction::ToggleTexture},
 };
-static_assert(_countof(kSpeedMenuItems) == 4 && _countof(kRoundTimerMenuItems) == 4,
-	"speed/timer HUD pages must stay within one numbered page");
 
-int ElimHudMenuPageCount();
 const wchar_t* ElimHudMenuModeLabel();
 
 bool ElimHudMenuKey(int digit);
@@ -48,8 +53,8 @@ bool ElimHudMenuAdjust(int dir);
 bool SpeedHudMenuAdjust(int dir);
 bool RoundTimerHudMenuAdjust(int dir);
 
-template <class Line, class Rule, class Footer, class PageNav>
-void ElimHudMenuPaint(Line line, Rule rule, Footer footer, PageNav pageNav, COLORREF cTitle, COLORREF cText,
+template <class Line, class Rule, class Footer>
+void ElimHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF cText,
 	COLORREF cHint, COLORREF cMuted, COLORREF cHudOff, COLORREF cAdjust) {
 	if (g_menuPage != kMenuPageElimHud) return;
 	wchar_t buf[192]{};
@@ -58,9 +63,8 @@ void ElimHudMenuPaint(Line line, Rule rule, Footer footer, PageNav pageNav, COLO
 	rule();
 	int y = 52;
 	const int lh = MenuDesignLineH();
-	const int begin = g_menuSub * kMenuItemsPerPage;
-	for (int i = begin; i < begin + kMenuItemsPerPage && i < (int)_countof(kElimHudMenuItems); ++i) {
-		const int digit = i - begin + 1;
+	for (int i = MenuRowBegin(kElimHudMenuItems, g_menuSub); i < MenuRowEnd(kElimHudMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		COLORREF rowColor = cText;
 		switch (kElimHudMenuItems[i].action) {
 		case ElimHudMenuAction::Toggle:
@@ -91,9 +95,6 @@ void ElimHudMenuPaint(Line line, Rule rule, Footer footer, PageNav pageNav, COLO
 			break;
 		case ElimHudMenuAction::CycleNumStyle:
 			swprintf_s(buf, 192, UiText(UiId::Text_37102588, L"[8] 数字显示 【%s】"), ElimNumStyleName());
-			break;
-		case ElimHudMenuAction::CycleTankMode:
-			swprintf_s(buf, 192, UiText(UiId::ElimTankModeRow, L"[9] Tank计数模式 【%s】"), ElimTankModeName());
 			break;
 		case ElimHudMenuAction::ToggleTexture:
 			swprintf_s(buf, 192, UiText(UiId::MateAlertStyle, L"[2] 显示样式 【%s】"),
@@ -127,7 +128,6 @@ void ElimHudMenuPaint(Line line, Rule rule, Footer footer, PageNav pageNav, COLO
 			break;
 		}
 	}
-	pageNav(ElimHudMenuPageCount());
 	footer();
 }
 
@@ -139,14 +139,20 @@ void ElimHudLinesMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle,
 	line(10, cTitle, buf);
 	rule();
 	line(48, cHint, UiText(UiId::Text_8feedcb0, L"关掉的项不画在 HUD 上，计数仍累计。"));
-	for (int i = 0; i < kElimLineCount; ++i) {
+	for (int i = MenuRowBegin(kElimLinesMenuItems, g_menuSub); i < MenuRowEnd(kElimLinesMenuItems, g_menuSub); ++i) {
+		if (kElimLinesMenuItems[i].action == ElimLinesMenuAction::CycleTankMode) {
+			swprintf_s(buf, 192, UiText(UiId::ElimTankModeRow, L"[9] Tank计数模式 【%s】"), ElimTankModeName());
+			MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
+			line(72 + i * (MenuDesignLineH() + 10), cHint, buf);
+			continue;
+		}
 		const bool on = ElimLineOn(i);
 		wchar_t row[96]{};
 		ElimFormatLine(i, row, 96);
 		swprintf_s(buf, 192, L"[%d] %s  %s", i + 1, row, MenuOnOff(on));
 		line(72 + i * (MenuDesignLineH() + 10), MenuToggleRgb(on), buf);
 	}
-	line(72 + kElimLineCount * (MenuDesignLineH() + 10) + 8, cHint,
+	line(72 + (int)_countof(kElimLinesMenuItems) * (MenuDesignLineH() + 10) + 8, cHint,
 		UiText(UiId::Text_ed168d08, L"    完整/精简预设仍在上一页 [5]"));
 	footer();
 }
@@ -162,8 +168,8 @@ void SpeedHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 	int y = 48;
 	const int lh = MenuDesignLineH();
 	y = SurfWrapDesign(y, cHint, UiText(UiId::Text_cbbcf735, L"本机水平速度，不是垂直速度"), MenuHintGap());
-	for (int i = 0; i < SinglePageMenuItemCount(kSpeedMenuItems); ++i) {
-		const int digit = i + 1;
+	for (int i = MenuRowBegin(kSpeedMenuItems, g_menuSub); i < MenuRowEnd(kSpeedMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		COLORREF rowColor = cText;
 		switch (kSpeedMenuItems[i].action) {
 		case InstrumentHudMenuAction::Toggle:
@@ -211,8 +217,8 @@ void RoundTimerHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle
 	int y = 48;
 	const int lh = MenuDesignLineH();
 	y = SurfWrapDesign(y, cHint, UiText(UiId::Text_e17f576e, L"从回合开始计时，不是本机时钟"), MenuHintGap());
-	for (int i = 0; i < SinglePageMenuItemCount(kRoundTimerMenuItems); ++i) {
-		const int digit = i + 1;
+	for (int i = MenuRowBegin(kRoundTimerMenuItems, g_menuSub); i < MenuRowEnd(kRoundTimerMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		COLORREF rowColor = cText;
 		switch (kRoundTimerMenuItems[i].action) {
 		case InstrumentHudMenuAction::Toggle:

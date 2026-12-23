@@ -12,9 +12,7 @@ bool ClientConvenienceMenuKey(int digit) {
 	if (g_menuPage != kMenuPageClientConvenience) return false;
 
 	if (digit == 0) {
-		g_menuPage = 0;
-		g_menuSub = 1;
-		g_menuPagePrev = 0;
+		MenuNavigate(0, 1);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
@@ -22,7 +20,7 @@ bool ClientConvenienceMenuKey(int digit) {
 	if (!item) return false;
 	switch (item->action) {
 	case ClientConvenienceMenuAction::OpenBotNames:
-		g_menuPage = kMenuPageBotNames;
+		MenuNavigate(kMenuPageBotNames);
 		g_botNameMenuStatus[0] = 0;
 		EngClientCmd("play buttons/button14");
 		return true;
@@ -57,20 +55,18 @@ bool ClientConvenienceMenuKey(int digit) {
 		EngClientCmd("play buttons/button14");
 		return true;
 	case ClientConvenienceMenuAction::OpenCfgOverride:
-		g_menuPage = kMenuPageCfgOverride;
-		g_menuSub = 0;
+		MenuNavigate(kMenuPageCfgOverride);
 		if (g_cfgOvNeedScan) CfgOvMenuScanPresets();
 		if (g_cfgOverridePreset[0] && !g_cfgOvLoaded)
 			CfgOvMenuLoadCurrent();
 		EngClientCmd("play buttons/button14");
 		return true;
 	case ClientConvenienceMenuAction::OpenSilentSi:
-		g_menuPage = kMenuPageSilentSi;
+		MenuNavigate(kMenuPageSilentSi);
 		EngClientCmd("play buttons/button14");
 		return true;
 	case ClientConvenienceMenuAction::OpenWModelScale:
-		g_menuPage = kMenuPageWModelScale;
-		g_menuSub = 0;
+		MenuNavigate(kMenuPageWModelScale);
 		EngClientCmd("play buttons/button14");
 		return true;
 	}
@@ -90,8 +86,7 @@ bool ForceCvarMenuKey(int digit) {
 	if (g_menuPage != kMenuPageForceCvar) return false;
 
 	if (digit == 0) {
-		g_menuPage = 9;
-		g_menuSub = 0;
+		MenuNavigate(kMenuPageCombatVisual);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
@@ -127,8 +122,7 @@ bool ForceCvarMenuKey(int digit) {
 		ClientUxApplyForceCvars(true);
 		break;
 	case ForceCvarMenuAction::OpenColorCorrection:
-		g_menuPage = kMenuPageColorCorrection;
-		g_menuSub = 0;
+		MenuNavigate(kMenuPageColorCorrection);
 		EngClientCmd("play buttons/button14");
 		return true;
 	case ForceCvarMenuAction::ToggleWeather:
@@ -167,9 +161,7 @@ bool WModelScaleMenuKey(int digit) {
 	if (g_menuPage != kMenuPageWModelScale) return false;
 
 	if (digit == 0) {
-		g_menuPage = kMenuPageClientConvenience;
-		g_menuSub = 1;
-		g_menuPagePrev = kMenuPageClientConvenience;
+		MenuNavigate(kMenuPageClientConvenience, 1);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

@@ -23,7 +23,6 @@ inline constexpr DamageKillHudMenuItem kDamageKillHudMenuItems[] = {
     {UiId::ScriptDamageKillRings, L"特感与 Boss 血量环", DamageKillHudAction::Rings},
     {UiId::ScriptDamageKillResetPosition, L"重置击杀栏位置", DamageKillHudAction::ResetPosition},
 };
-static_assert(_countof(kDamageKillHudMenuItems) <= kMenuItemsPerPage);
 
 bool DamageKillHudMenuKey(int digit);
 bool DamageKillHudMenuAdjust(int dir);
@@ -35,7 +34,7 @@ void DamageKillHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF title,
     rule();
     int y = SurfWrapDesign(48, hint, UiText(UiId::ScriptDamageKillHint,
         L"需要预设素材包中的 3D 伤害与击杀素材。远程服务器上的伤害数字为估算。"), MenuHintGap());
-    for (int i = 0; i < SinglePageMenuItemCount(kDamageKillHudMenuItems); ++i) {
+    for (int i = MenuRowBegin(kDamageKillHudMenuItems, g_menuSub); i < MenuRowEnd(kDamageKillHudMenuItems, g_menuSub); ++i) {
         const auto& item = kDamageKillHudMenuItems[i];
         wchar_t row[192]{};
         if (item.action == DamageKillHudAction::Mode) {
@@ -46,14 +45,16 @@ void DamageKillHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF title,
                 UiText(UiId::ScriptDamageKillDamageOnly, L"仅显示伤害"),
             };
             static_assert(_countof(modes) == static_cast<int>(DamageKillPopupMode::Count));
-            swprintf_s(row, L"[%d] %s %s", i + 1, UiText(item.id, item.text),
+            swprintf_s(row, L"[%d] %s %s", MenuRowDigit(i), UiText(item.id, item.text),
                 modes[static_cast<int>(g_damageKillHud.mode)]);
-            line(y, MenuChoiceLabel(row, _countof(row), i + 1, adjust), row);
+            MenuRenumberItem(row, _countof(row), MenuRowDigit(i));
+            line(y, MenuChoiceLabel(row, _countof(row), MenuRowDigit(i), adjust), row);
         } else if (item.action == DamageKillHudAction::DamageStyle) {
             const wchar_t* style = g_damageKillHud.cumulative
                 ? UiText(UiId::ScriptDamageKillCumulative, L"累计显示")
                 : UiText(UiId::ScriptDamageKillSeparate, L"单独显示");
-            swprintf_s(row, L"[%d] %s %s", i + 1, UiText(item.id, item.text), style);
+            swprintf_s(row, L"[%d] %s %s", MenuRowDigit(i), UiText(item.id, item.text), style);
+            MenuRenumberItem(row, _countof(row), MenuRowDigit(i));
             line(y, text, row);
             if (g_damageKillHud.cumulative) {
                 y = SurfWrapDesign(y + MenuDesignLineH(), hint, UiText(UiId::ScriptDamageKillCumulativeHint,
@@ -69,11 +70,12 @@ void DamageKillHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF title,
                 UiText(UiId::Text_84853399, L"持久化存储"),
             };
             static_assert(_countof(modes) == static_cast<int>(DamageKillCounterMode::Count));
-            swprintf_s(row, L"[%d] %s %s", i + 1, UiText(item.id, item.text),
+            swprintf_s(row, L"[%d] %s %s", MenuRowDigit(i), UiText(item.id, item.text),
                 modes[static_cast<int>(g_damageKillHud.counterMode)]);
-            line(y, MenuChoiceLabel(row, _countof(row), i + 1, adjust), row);
+            MenuRenumberItem(row, _countof(row), MenuRowDigit(i));
+            line(y, MenuChoiceLabel(row, _countof(row), MenuRowDigit(i), adjust), row);
         } else if (item.action == DamageKillHudAction::ResetPosition) {
-            swprintf_s(row, L"[%d] %s", i + 1, UiText(item.id, item.text));
+            swprintf_s(row, L"[%d] %s", MenuRowDigit(i), UiText(item.id, item.text));
             line(y, text, row);
             y = SurfWrapDesign(y + MenuDesignLineH(), hint,
                 UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"), MenuHintGap());
@@ -82,7 +84,8 @@ void DamageKillHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF title,
             const bool on = item.action == DamageKillHudAction::Toggle ? g_damageKillHud.enabled
                 : item.action == DamageKillHudAction::SpecialOnly ? g_damageKillHud.specialOnly
                 : item.action == DamageKillHudAction::Counter ? g_damageKillHud.counter : g_damageKillHud.rings;
-            swprintf_s(row, L"[%d] %s %s", i + 1, UiText(item.id, item.text), MenuOnOff(on));
+            swprintf_s(row, L"[%d] %s %s", MenuRowDigit(i), UiText(item.id, item.text), MenuOnOff(on));
+            MenuRenumberItem(row, _countof(row), MenuRowDigit(i));
             line(y, MenuToggleRgb(on), row);
         }
         y += MenuDesignLineH();

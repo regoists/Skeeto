@@ -19,8 +19,7 @@ static CfXhairField CfXhairFieldForAction(CfXhairMenuAction action) {
 bool CfXhairMenuKey(int digit) {
 	if (g_menuPage != kMenuPageCfCrosshair) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageCrosshairHub;
-		g_menuSub = 0;
+		MenuNavigate(kMenuPageCrosshairHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

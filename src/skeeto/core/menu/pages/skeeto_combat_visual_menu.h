@@ -67,9 +67,7 @@ inline constexpr int CombatVisualMenuPageCount() {
 	return MenuPageCountForItems(CombatVisualMenuItemCount());
 }
 inline const CombatVisualMenuItem* CombatVisualMenuItemAt(int subpage, int digit) {
-	if (subpage < 0 || digit < 1 || digit > kMenuItemsPerPage) return nullptr;
-	const int index = subpage * kMenuItemsPerPage + digit - 1;
-	return index >= 0 && index < CombatVisualMenuItemCount() ? &kCombatVisualMenuItems[index] : nullptr;
+	return MenuRowAt(kCombatVisualMenuItems, subpage, digit);
 }
 static_assert(CombatVisualMenuItemCount() == 14
 	&& CombatVisualMenuPageCount() == 2, "combat visual menu order/targets need review");
@@ -167,8 +165,8 @@ y = SurfWrapDesign(y, cHint, UiText(UiId::FreeCamHint,
 	L"    镜头与身体脱钩：WASD 飞行，Space 上升，Ctrl/Shift 下降，鼠标转向。实验性纯客户端视角，默认关。"), MenuHintGap());
 y = SurfWrapDesign(y, cHint, UiText(UiId::FreeCamBindHint,
 	L"    在「选项 > 键盘/鼠标」的 Skeeto 分区绑定 skeeto_freecam 切换飞行。"), MenuHintGap());
-for (int digit = 1; digit <= (int)_countof(kFreeCamMenuItems); ++digit) {
-	const FreeCamMenuItem* item = FreeCamMenuItemAt(digit);
+for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
+	const FreeCamMenuItem* item = FreeCamMenuItemAt(g_menuSub, digit);
 	if (!item) break;
 	COLORREF color = cText;
 	buf[0] = 0;

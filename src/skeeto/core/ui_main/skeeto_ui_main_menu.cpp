@@ -6,8 +6,7 @@ bool MainUiSetupMenuKey(int digit) {
 	if (g_menuPage != kMenuPageMainMenuUi) return false;
 
 	if (digit == 0) {
-		g_menuPage = kMenuPageGameUi;
-		g_menuSub = 0;
+		MenuNavigate(kMenuPageGameUi);
 		return true;
 	}
 	if (digit >= 1 && digit <= MainUiSetupItemCount()) {

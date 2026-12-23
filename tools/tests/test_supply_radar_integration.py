@@ -1,5 +1,6 @@
 """Supply radar wiring checks; no game, DLL build or user settings are touched."""
 import _fixture_paths
+from test_support import menu_routes
 from pathlib import Path
 from test_support.harness import CPP17, block, compile_cpp
 import os
@@ -73,9 +74,8 @@ class SupplyRadarIntegration(unittest.TestCase):
 
     def test_menu_paging_and_root(self):
         self.assertIn("static_assert(MenuRootPageCount() == 3", ROOT_MENU_HEADER)
-        pages = block(RUNTIME, r"^int MenuPageSubCount\(")
-        self.assertIn("case kMenuPageSupplyRadar: return RadarMainMenuPageCount();", pages)
-        self.assertRegex(ROOT_MENU_HEADER, r"\{UiId::RadarRootEntry,[^\n]+MenuRootAction::OpenPage, kMenuPageSupplyRadar, true\}")
+        self.assertTrue(menu_routes.load()["kMenuPageSupplyRadar"].pages == "RadarMainMenuPageCount()")
+        self.assertRegex(ROOT_MENU_HEADER, r"\{UiId::RadarRootEntry,[^\n]+MenuRootAction::OpenPage, kMenuPageSupplyRadar\}")
         self.assertIn("UiText(UiId::RadarFilterEntry,", RADAR_MENU_HEADER)
 
     def test_filter_and_layout_paths(self):
@@ -89,10 +89,11 @@ class SupplyRadarIntegration(unittest.TestCase):
         self.assertIn("skeeto_nav::RadarBeginEdit", poll)
 
     def test_input_and_exit_paths(self):
-        adjust = block(MENU_INPUT, r"^static void MenuAdjustCurrentPage\(")
         menu_key = block(RADAR_MENU, r"^bool SupplyRadarMenuKey\(")
         poll = block(MENU_INPUT, r"^void MenuPollPaintKeys\(")
-        self.assertIn("RadarMenuAdjust(dir)", adjust)
+        routes = menu_routes.load()
+        for page in ("kMenuPageSupplyRadar", "kMenuPageSupplyRadarItems", "kMenuPageSupplyRadarLayout"):
+            self.assertTrue(routes[page].adjust == "RadarMenuAdjust")
         self.assertIn("RadarMenuAdjust(+1)", menu_key)
         self.assertIn("skeeto_nav::RadarEditKey", poll)
         self.assertIn("if (confirmEdge || cancelEdge) skeeto_nav::RadarEndEdit();", poll)
@@ -143,7 +144,7 @@ class SupplyRadarIntegration(unittest.TestCase):
 
         table_decls = "\n".join([
             block(MENU_PAGES, r"^inline constexpr int MenuPageCountForItems\("),
-            span(ROOT_MENU_HEADER, "enum class MenuRootAction", "bool resetSubpage;\n};"),
+            span(ROOT_MENU_HEADER, "enum class MenuRootAction", "int targetPage;\n};"),
             span(ROOT_MENU_HEADER, "static constexpr MenuRootItem kMenuRootItems[] = {", "&kMenuRootItems[index] : nullptr;\n}"),
             "static_assert(MenuRootItemsValid(), \"root menu\");",
             span(RADAR_MENU_HEADER, "enum class RadarMenuAction", "&kRadarMainMenuItems[index] : nullptr;\n}"),
@@ -161,6 +162,7 @@ void MenuToggle() {}
 bool MenuDiscoveryRequest(bool) {return true;}
 bool MenuShellDiscoveryRequest(bool newSearch) {return MenuDiscoveryRequest(newSearch);}
 void CareerArchiveRefresh() {}
+void MenuNavigate(int page,int sub=0,int=-1,int=-2) {g_menuPage=page;g_menuSub=sub;}
 void SkeetoOpenRootDoc(const char*,const wchar_t*) {++docsOpened;}
 ''' + table_decls + "\n" + root_fn + r'''
 void HomeInput(int digit) {

@@ -125,7 +125,6 @@ static constexpr HudSuiteMenuItem kHudSuites[] = {
 	{UiId::OrbitName, L"ORBIT HUD套件", kMenuPageOrbit, -1},
 	{UiId::KoiName, L"KOI HUD套件", kMenuPageKoi, -1},
 };
-static_assert(_countof(kHudSuites) <= kMenuItemsPerPage, "HUD suite list exceeds page");
 static constexpr HudSuiteMenuItem kOrbitMenu[] = {
 	{UiId::OrbitMaster, L"启用 ORBIT", -1, -1},
 	{UiId::OrbitParts, L"ORBIT 组件", kMenuPageOrbitParts, -1},
@@ -266,6 +265,7 @@ static constexpr HudSteamAvatarMenuItem kHudSteamAvatarMenuItems[] = {
 };
 
 bool CustomHudHubMenuKey(int digit);
+void CustomHudHubMenuAdjust(int dir);
 
 template <class Line, class Rule, class Footer, class OnOff, class Col>
 void HudSteamAvatarMenuPaint(Line line, Rule rule, Footer footerNav, COLORREF cTitle,
@@ -273,9 +273,11 @@ void HudSteamAvatarMenuPaint(Line line, Rule rule, Footer footerNav, COLORREF cT
 	line(10, cTitle, UiText(UiId::HudSteamAvatarsName, L"HUD 优先显示 Steam 头像"));
 	rule();
 	int y = 48;
-	for (const auto& item : kHudSteamAvatarMenuItems) {
+	for (int i = MenuRowBegin(kHudSteamAvatarMenuItems, g_menuSub); i < MenuRowEnd(kHudSteamAvatarMenuItems, g_menuSub); ++i) {
+		const auto& item = kHudSteamAvatarMenuItems[i];
 		wchar_t buf[192]{};
 		swprintf_s(buf, _countof(buf), UiText(item.id, item.text), onoff(*item.enabled));
+		MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
 		line(y, col(*item.enabled), buf);
 		y += MenuDesignLineH();
 	}

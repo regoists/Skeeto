@@ -16,6 +16,7 @@ FIXTURE = r"""
 #include <cstring>
 
 int g_menuPage=kMenuPageSoundVolume,g_menuSub=0;
+void MenuNavigate(int page,int sub,int,int){g_menuPage=page;g_menuSub=sub;}
 bool g_optClientSoundVolume=false,g_optClientDspLock=false;
 int g_optClientSoundVolStep=1,g_soundVolumeMenuSel=-1,g_soundVolumeAuxSel=-1;
 int g_optSfxVol=61,g_backgroundVolume=62;
@@ -109,7 +110,7 @@ int main(){
  assert(SoundVolumeMenuKey(2)&&g_menuPage==kMenuPageDspLock&&g_menuSub==0);
  g_menuPage=kMenuPageSoundVolume;
  Draw(2);
- assert(SoundVolumeMenuKey(0)&&g_menuPage==0&&g_menuSub==1&&strcmp(cmd,"play buttons/button11")==0);
+ assert(SoundVolumeMenuKey(0)&&g_menuPage==0&&g_menuSub==0&&strcmp(cmd,"play buttons/button11")==0);
 }
 """
 

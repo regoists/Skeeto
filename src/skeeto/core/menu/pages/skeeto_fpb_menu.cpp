@@ -6,14 +6,15 @@ int g_fpbAdjustSel = 0;
 int g_fpbDynAdjustSel = 0;
 wchar_t g_fpbMenuNote[160]{};
 
-const FpbMenuItem* FpbMenuItemAt(int page, int digit) {
+const FpbMenuItem* FpbMenuItemAt(int page, int subpage, int digit) {
 	const FpbMenuItem* table = nullptr;
 	int n = 0;
 	if (page == kMenuPageFpb) { table = kFpbMenuItems; n = (int)_countof(kFpbMenuItems); }
 	else if (page == kMenuPageFpbDynamic) { table = kFpbDynamicMenuItems; n = (int)_countof(kFpbDynamicMenuItems); }
 	else if (page == kMenuPageFpbPos) { table = kFpbPosMenuItems; n = (int)_countof(kFpbPosMenuItems); }
 	else return nullptr;
-	return digit >= 1 && digit <= n ? &table[digit - 1] : nullptr;
+	const int index = subpage * kMenuItemsPerPage + digit - 1;
+	return subpage >= 0 && digit >= 1 && digit <= kMenuItemsPerPage && index < n ? &table[index] : nullptr;
 }
 
 int FpbMenuPageCount(int page) {
@@ -29,20 +30,16 @@ bool FpbMenuKey(int digit) {
 		return false;
 	if (digit == 0) {
 		if (g_menuPage == kMenuPageFpb) {
-			g_menuPage = kMenuPageSkeetoScript;
-			g_menuSub = 2;
-			g_menuPagePrev = kMenuPageSkeetoScript;
+			MenuNavigate(kMenuPageSkeetoScript, 2);
 		} else {
-			g_menuPage = kMenuPageFpb;
-			g_menuSub = 0;
-			g_menuPagePrev = kMenuPageFpb;
+			MenuNavigate(kMenuPageFpb);
 		}
 		g_fpbMenuNote[0] = 0;
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
 	if (g_menuPage == kMenuPageFpbDiag) return false;
-	const FpbMenuItem* item = FpbMenuItemAt(g_menuPage, digit);
+	const FpbMenuItem* item = FpbMenuItemAt(g_menuPage, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case FpbMenuAction::Toggle:
@@ -63,24 +60,18 @@ bool FpbMenuKey(int digit) {
 		g_fpb.hideOnLadder = !g_fpb.hideOnLadder;
 		break;
 	case FpbMenuAction::OpenDynamic:
-		g_menuPage = kMenuPageFpbDynamic;
-		g_menuSub = 0;
-		g_menuPagePrev = kMenuPageFpbDynamic;
+		MenuNavigate(kMenuPageFpbDynamic);
 		g_fpbMenuNote[0] = 0;
 		EngClientCmd("play buttons/button14");
 		MenuMarkDirty();
 		return true;
 	case FpbMenuAction::OpenPos:
-		g_menuPage = kMenuPageFpbPos;
-		g_menuSub = 0;
-		g_menuPagePrev = kMenuPageFpbPos;
+		MenuNavigate(kMenuPageFpbPos);
 		EngClientCmd("play buttons/button14");
 		MenuMarkDirty();
 		return true;
 	case FpbMenuAction::OpenDiag:
-		g_menuPage = kMenuPageFpbDiag;
-		g_menuSub = 0;
-		g_menuPagePrev = kMenuPageFpbDiag;
+		MenuNavigate(kMenuPageFpbDiag);
 		EngClientCmd("play buttons/button14");
 		MenuMarkDirty();
 		return true;

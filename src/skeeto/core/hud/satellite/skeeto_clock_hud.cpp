@@ -234,9 +234,6 @@ struct ClockHudSettingsReg {
 	}
 };
 static ClockHudSettingsReg g_clockHudSettingsReg;
-int ClockHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kClockHudMenuItems));
-}
 
 static void ClockHudMenuAdjustFont(int delta) {
 	g_clockFont += delta;
@@ -250,11 +247,11 @@ static void ClockHudMenuAdjustFont(int delta) {
 bool ClockHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageWorldClock) return false;
 	if (digit == 0) {
-		g_menuPage = 11;
+		MenuNavigate(kMenuPageCustomHudHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const ClockHudMenuItem* item = SinglePageMenuItemAt(kClockHudMenuItems, g_menuSub, digit);
+	const ClockHudMenuItem* item = MenuRowAt(kClockHudMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case ClockHudMenuAction::Toggle:

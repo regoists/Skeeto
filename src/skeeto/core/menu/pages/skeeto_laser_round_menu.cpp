@@ -3,18 +3,14 @@
 #include "bus/skeeto_host.h"
 #include "shared/skeeto_runtime.h"
 
-int LaserRoundNoticeMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kLaserRoundNoticeMenuItems));
-}
-
 static bool LaserRoundNoticeMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageLaserRoundNotice) return false;
 	if (digit == 0) {
-		g_menuPage = 11;
+		MenuNavigate(kMenuPageCustomHudHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const LaserRoundNoticeMenuItem* item = SinglePageMenuItemAt(kLaserRoundNoticeMenuItems, g_menuSub, digit);
+	const LaserRoundNoticeMenuItem* item = MenuRowAt(kLaserRoundNoticeMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case LaserRoundNoticeMenuAction::Toggle:

@@ -17,6 +17,5 @@ void MemoryHudCancelAutoClearPending();
 void MemoryHudRequestManualClear();
 void MemoryHudBumpSample();
 
-int MemoryHudMenuPageCount();
 bool MemoryHudMenuKey(int digit);
 bool MemoryHudMenuAdjust(int dir);

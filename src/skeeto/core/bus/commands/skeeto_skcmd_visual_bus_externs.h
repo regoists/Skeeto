@@ -19,6 +19,7 @@ extern bool g_optClientBotNames;
 extern int g_teamWorldNamesColor;
 extern int g_teamWorldNamesSize;
 extern bool g_menuVisible;
+#include "menu/shell/skeeto_menu_navigate.h"
 extern int g_menuPage;
 extern int g_menuSub;
 

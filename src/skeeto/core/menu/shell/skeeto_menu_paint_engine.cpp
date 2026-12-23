@@ -25,8 +25,7 @@
 #include "hud/world/skeeto_director_phase_hud_externs.h"
 #include "view/skeeto_freecam.h"
 
-int MenuPageSubCount(int page);
-void MenuSubSync();
+#include "menu/shell/skeeto_menu_route_dispatch.h"
 void MenuUpdateScale();
 void MenuPaintCrashMark();
 int UiBgA();
@@ -219,12 +218,18 @@ static void MenuPaintNumberedLine(int x, int y, COLORREF color,
 	}
 }
 
+// True for routes whose page count comes straight from a row table (MenuRowPages).
+static constexpr bool MenuRouteUsesRowPages(const char* pages) {
+	for (const char* prefix = "MenuRowPages("; *prefix; ++prefix, ++pages)
+		if (*pages != *prefix) return false;
+	return true;
+}
+
 void MenuPaintEngine() {
 	MenuDiscoveryPump();
 	if (!g_menuVisible || g_menuParked) return;
 	if (!g_run.load(std::memory_order_relaxed)) return;
 	if (!MenuEnsureSurf()) return;
-	MenuSubSync();
 	MenuPaintCrashMark();
 
 	MenuUpdateScale();
@@ -271,8 +276,10 @@ void MenuPaintEngine() {
 	};
 	// 新增多页功能必须绘制独立的红色描边翻页提示，不能只写进灰色说明。
 	// 同时参加测量预留高度；复用 epoch 字体，禁止在逐帧路径反复创建字体。
+	bool pageNavDrawn = false;
 	auto pageNav = [&](int pages) {
 		if (pages <= 1) return;
+		pageNavDrawn = true;
 		MenuNoteBottom(g_menuContentBottom + MenuDesignLineH() + 10);
 		if (g_menuLayoutDry) return;
 		const wchar_t* tip = g_menuSub <= 0 ? UiText(UiId::Text_b825dd88, L"→ 下一页（→键）")
@@ -330,428 +337,17 @@ void MenuPaintEngine() {
 
 	// Each numbered page selects one painter before the shared layout tail.
 	auto paintPage = [&]() {
-		switch (g_menuPage) {
-		case kMenuPageHitFeedback:
-			HitFeedbackMenuPaint(line, rule, footerNav, pageNav, cTitle, cSection, cText, cHint, cMuted, cAdjust);
-			break;
-		case kMenuPageSearch:
-			MenuDiscoveryPaint(line,rule,footerNav,pageNav,cTitle,cText,cHint,cAccent);
-			break;
-		case kMenuPageRoot:
-			MenuShellRootPaint(line, cTitle, cText, cAccent);
-			break;
-		case kMenuPageCrashGuard:
-		case kMenuPageClearDecals:
-		case kMenuPageCacheOffload:
-			CrashGuardHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageGameUi:
-			GameUiHubMenuPaint(line, rule, footerNav, cTitle, cText);
-			break;
-		case kMenuPagePluginPlatform:
-		case kMenuPagePluginPage:
-			PluginHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust);
-			break;
-		case kMenuPageChatUiPosition:
-		case kMenuPageChatUi:
-		case kMenuPageConsoleUi:
-			NativeUiPagesMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, col, cAdjust);
-			break;
-		case kMenuPageEscMenuUi:
-			EscUiSetupMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, onoff, col);
-			break;
-		case kMenuPageMainMenuUi:
-			MainUiSetupMenuPaint(line, rule, footerNav, cTitle, cText, cHint, onoff, col);
-			break;
-		case kMenuPageSupplyRadar:
-		case kMenuPageSupplyRadarItems:
-		case kMenuPageSupplyRadarLayout:
-			SupplyRadarMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageNavigation:
-		case kMenuPageNavDisplay:
-		case kMenuPageNavRoute:
-		case kMenuPageNavSupplies:
-		case kMenuPageNavWeapons:
-			NavigationMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageBackgroundEngine:
-			BackgroundEngineMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageCareerArchive:
-			CareerArchiveMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cSection);
-			break;
-		case kMenuPageCfgOverride:
-			CfgOverrideMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cSection, cAdjust, onoff, col);
-			break;
-		case kMenuPagePhilosophy:
-			PhilosophyPaint(cText);
-			footerNav();
-			break;
-		case kMenuPageHelpDebug:
-			HelpDebugMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col);
-			break;
-		case kMenuPageDisclaimer:
-			DisclaimerMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted);
-			break;
-		case kMenuPageTpsAim:
-			TpsAimMenuPaint(line, rule, footerNav, cTitle, cHint);
-			break;
-		case kMenuPageBackItems:
-			BackItemsMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col);
-			break;
-		case kMenuPageGunFeel:
-			GunFeelMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageParryFlash:
-		case kMenuPageThrowLand:
-		case kMenuPageSilentSi:
-		case kMenuPageBotNames:
-		case kMenuPageBotNameEdit:
-			ClientFeatureHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cSection, cAdjust, onoff, col);
-			break;
-		case kMenuPageSkeetoScript:
-			SkeetoScriptHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageCombatVisual:
-			CombatVisualMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, onoff, col);
-			break;
-		case kMenuPageFastLoad:
-		case kMenuPageFastLoadExperiments:
-			FastLoadMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, onoff, col);
-			break;
-		case kMenuPageViewModel:
-			ViewModelMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust);
-			break;
-		case kMenuPageNecolaStartup:
-			NecolaStartupMenuPaint(line, rule, footerNav, cTitle, onoff, col);
-			break;
-		case kMenuPageLastMusic:
-			LastMusicMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col, cAdjust);
-			break;
-		case kMenuPageSafeMusic:
-		case kMenuPageSafeMusicList:
-			SafeMusicMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col, cAdjust);
-			break;
-		case kMenuPageClientConvenience:
-			ClientConvenienceMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, onoff, col, cHint);
-			break;
-		case kMenuPageOverlayHud:
-			OverlayHudHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col, cAdjust);
-			break;
-		case kMenuPageSoundVolume:
-			SoundVolumeMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageForceCvar:
-			ForceCvarMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cAdjust, onoff, col);
-			break;
-		case kMenuPageDspLock:
-			DspLockMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col);
-			break;
-		case kMenuPageColorCorrection:
-			ColorCorrectionMenuPaint(line, rule, footerNav, cTitle, cText, cHint, onoff, col);
-			break;
-		case kMenuPageLocalListen:
-		case kMenuPageLocalBug:
-		case kMenuPageLocalDirector:
-		case kMenuPageLocalSlots:
-		case kMenuPageLocalDebugCvars:
-		case kMenuPageLocalCharacterHub:
-		case kMenuPageLocalCharacterPick:
-			LocalListenHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageCrosshairHub:
-			XhairHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col);
-			break;
-		case kMenuPageStaticCrosshair:
-			XhairStaticMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageRingCrosshair:
-			XhairRingMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageCfCrosshair:
-			CfXhairMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageFeedbackPicker:
-			FeedbackPickerPaint(line, rule, footerNav, pageNav, cTitle, cText, cAccent, cAdjust);
-			break;
-		case kMenuPageCfFeedback:
-			CfFeedbackMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageTextureCrosshair:
-			XhairTextureMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageMenuStyle:
-			MenuShellStylePaint(line, rule, footerNav, cTitle, cText, cHint, cSection, cAdjust, onoff, col);
-			break;
-		case kMenuPageElimHud:
-			ElimHudMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageElimLines:
-			ElimHudLinesMenuPaint(line, rule, footerNav, cTitle, cHint);
-			break;
-		case kMenuPageCustomHudHub:
-			CustomHudHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust, onoff, col);
-			break;
-		case kMenuPageHudSuites:
-		case kMenuPageOrbit:
-		case kMenuPageOrbitParts:
-		case kMenuPageKoi:
-		case kMenuPageKoiParts:
-		case kMenuPageDeadPrint:
-		case kMenuPageDeadPrintParts:
-		case kMenuPageSignal:
-		case kMenuPageSignalParts:
-			HudSuiteMenuPaint(line, rule, footerNav, cTitle, cText, cMuted, onoff, col);
-			break;
-		case kMenuPageHudSteamAvatars:
-			HudSteamAvatarMenuPaint(line, rule, footerNav, cTitle, cMuted, onoff, col);
-			break;
-		case kMenuPageSiWarningHud:
-			SiWarningHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageTabBoard:
-		case kMenuPageChapStats:
-		case kMenuPageChapStatsSize:
-		case kMenuPageChapStatsDisplay:
-		case kMenuPageChapStatsScoreHud:
-		case kMenuPageTabBoardStyle:
-		case kMenuPageChapStatsStyle:
-			TabBoardHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageSupplyScan:
-		case kMenuPageSupplyScanFilter:
-		case kMenuPageSupplyScanHud:
-			SupplyScanMenuPaintBundle(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageClientPerf:
-			ClientPerfMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col);
-			break;
-		case kMenuPageAlarmCarGlow:
-			AlarmCarGlowMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageViewRollSetup:
-			ViewRollSetupMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageDissolveSetup:
-			DissolveSetupMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageCampaignOutline:
-			CampaignOutlineMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageAcidOutlineSetup:
-			AcidOutlineSetupMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageShotgunReload:
-			ShotgunReloadMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageFreeCam:
-			FreeCamMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageWorldNoticeMeleeSkeet:
-		case kMenuPageWorldNoticeLevel:
-		case kMenuPageWorldNoticeSkeet:
-		case kMenuPageWorldNoticeTongueCut:
-		case kMenuPageWorldNoticeMeleeCrown:
-		case kMenuPageWorldNoticeCrown:
-		case kMenuPageWorldNoticeRockSkeet:
-		case kMenuPageWorldNoticeTankSlayer:
-		case kMenuPageWorldInteraction:
-		case kMenuPageWorldNoticeBlackWhite:
-			WorldNoticeSettingsPaint(line, rule, footerNav, cTitle, cText, cMuted, cAdjust, onoff);
-			break;
-		case kMenuPageWorldHud:
-			WorldHudHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageInfectedHp:
-			InfectedHpMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageStaggerHud:
-			StaggerHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageSiHeadMark:
-			SiHeadMarkMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageWorldTankPredict:
-			WorldTankPredictMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageRouteProgressHud:
-			RouteProgressHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageKillStreakHud:
-			KillStreakHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageSpotlightVision:
-			SpotlightVisionMenuPaint(line, rule, footerNav, cTitle, cText, cMuted, onoff, col);
-			break;
-		case kMenuPageHideVanillaHud:
-			HideVanillaHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col);
-			break;
-		case kMenuPageEmsHud:
-			EmsHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cHudOff, onoff, col);
-			break;
-		case kMenuPageFpb:
-		case kMenuPageFpbDynamic:
-		case kMenuPageFpbPos:
-		case kMenuPageFpbDiag:
-			FpbMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
-			break;
-		case kMenuPageInteractScan:
-		case kMenuPageInteractScanFilter:
-			InteractScanMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageSurvivorGlow:
-			SurvivorGlowMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageWorldClock:
-			ClockHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cHudOff, cAdjust);
-			break;
-		case kMenuPageSpeed:
-			SpeedHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageRoundTimer:
-			RoundTimerHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageMapProgressHud:
-			MapProgressHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageItemHud:
-			ItemHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageControlHud:
-			ControlHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageRescueProgressHud:
-			RescueProgressHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageInteractHud:
-			InteractHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageFinaleHud:
-			FinaleHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageAmmoGfxHud:
-			AmmoGfxHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
-			break;
-		case kMenuPageUpgradeAmmoHud:
-			UpgradeAmmoHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cAdjust);
-			break;
-		case kMenuPageKillFeed:
-			KillFeedMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
-			break;
-		case kMenuPageMateLast:
-		case kMenuPageMateLow:
-		case kMenuPageMateSave:
-			MateAlertHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cAdjust);
-			break;
-		case kMenuPageTeamHealth:
-			TeamHealthMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageExtraAmmoHud:
-			ExtraAmmoHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageAdrenalineHud:
-			AdrenalineHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageShoveHud:
-			ShoveHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageHazardHud:
-			HazardHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageDirectorHud:
-			DirectorHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageDirectorPhaseHud:
-			DirectorPhaseHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageVoiceHud:
-			VoiceHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageBwSelfHud:
-			BwSelfHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageWitchStartleHud:
-			WitchStartleHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageTankSpawnNotice:
-			TankSpawnNoticeMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageTankRockNotice:
-			TankRockNoticeMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageBossPresenceHud:
-			BossPresenceHudMenuPaint(line, rule, footerNav, cTitle, cHint, cAdjust);
-			break;
-		case kMenuPageSiPresenceHud:
-			SiPresenceHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageTankTargetHud:
-			TankTargetHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageDamageSourceHud:
-			DamageSourceHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageFriendlyFireHud:
-			FriendlyFireHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageSiAggroHud:
-			SiAggroHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageWitchRageHud:
-			WitchRageHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageBossDmgBoardHud:
-			BossDmgBoardHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageIgniteHud:
-			IgniteHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageWitchHpHud:
-			WitchHpHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageTongueCutHud:
-			TongueCutHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageFireGateHud:
-			FireGateHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageDamageKillHud:
-			DamageKillHudMenuPaint(line, rule, footerNav, cTitle, cText, RGB(255, 222, 80), cAdjust);
-			break;
-		case kMenuPageClientDmgNum:
-			ClientDmgNumMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageNetGraphHud:
-			NetGraphHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
-			break;
-		case kMenuPageMemoryHud:
-			MemoryHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust);
-			break;
-		case kMenuPageWorldNamesColor:
-			WorldNamesMenuPaint(line, rule, footerNav, cTitle, cText, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageThrowNoticeHud:
-			ThrowNoticeHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageLaserRoundNotice:
-			LaserRoundNoticeMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust);
-			break;
-		case kMenuPageXhairThirdPerson:
-			XhairTpMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		case kMenuPageHoldSemiSetup:
-			HoldSemiMenuPaint(line, rule, footerNav, cTitle, cText, cHint);
-			break;
-		case kMenuPageWModelScale:
-			WModelScaleMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col);
-			break;
-		default:
-			// Edit pages are owned by the overlay descriptor table.
-			if (OverlayHudEditPage(g_menuPage))
-				OverlayHudHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col, cAdjust);
-			break;
+		const int page = g_menuPage;
+		int rowPages = 1;
+		pageNavDrawn = false;
+		switch (page) {
+#define SKEETO_MENU_ROUTE(id, rows, key, adjust, pages, move, preview, ...) \
+		case id: __VA_ARGS__; if constexpr (MenuRouteUsesRowPages(#pages)) rowPages = pages; break;
+#include "menu/shell/skeeto_menu_routes.inl"
+#undef SKEETO_MENU_ROUTE
 		}
+		// Row tables page by size; painters without their own tip still get one.
+		if (!pageNavDrawn) pageNav(rowPages);
 	};
 	paintPage();
 

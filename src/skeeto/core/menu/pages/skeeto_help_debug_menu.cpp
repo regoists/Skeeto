@@ -11,13 +11,12 @@ bool HelpDebugMenuKey(int digit) {
 	if (!reading && g_menuPage != kMenuPageHelpDebug) return false;
 
 	if (digit == 0) {
-		g_menuPage = kMenuPageRoot;
-		g_menuSub = reading ? 0 : 2;
+		MenuNavigate(kMenuPageRoot);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
 	if (reading) return true;
-	const auto* item = SinglePageMenuItemAt(kHelpDebugMenuItems, g_menuSub, digit);
+	const auto* item = MenuRowAt(kHelpDebugMenuItems, g_menuSub, digit);
 	if (!item) return true;
 	switch (item->action) {
 	case HelpDebugMenuAction::ToggleDebugLog:
@@ -37,7 +36,7 @@ bool HelpDebugMenuKey(int digit) {
 		EngClientCmd("play buttons/button14");
 		return true;
 	case HelpDebugMenuAction::OpenDisclaimer:
-		g_menuPage = kMenuPageDisclaimer;
+		MenuNavigate(kMenuPageDisclaimer);
 		EngClientCmd("play buttons/button14");
 		return true;
 	case HelpDebugMenuAction::OpenDeveloperUrl:
@@ -58,7 +57,7 @@ bool DisclaimerMenuKey(int digit) {
 	if (g_menuPage != kMenuPageDisclaimer) return false;
 
 	if (digit == 0) {
-		g_menuPage = kMenuPageHelpDebug;
+		MenuNavigate(kMenuPageHelpDebug);
 		EngClientCmd("play buttons/button11");
 	}
 	return true;

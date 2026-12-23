@@ -1,0 +1,166 @@
+"""One route per page, one row order, and a pinned list of routing exceptions."""
+import _fixture_paths  # noqa: F401
+from pathlib import Path
+import re
+import tempfile
+
+from skeeto_core_paths import menu_page_ids
+from test_support import menu_routes
+from test_support.harness import CORE, block, compile_run
+
+routes = menu_routes.load()
+pages = set(menu_page_ids())
+assert set(routes) == pages, ("every page id needs exactly one route", pages ^ set(routes))
+
+
+def names(predicate) -> set[str]:
+    return {page.removeprefix("kMenuPage") for page, route in routes.items() if predicate(route)}
+
+
+movable = names(lambda r: r.move != "nullptr")
+previewed = names(lambda r: r.preview != "false")
+assert names(lambda r: r.key == "MenuIgnoreInput") == {"LegacyRedirect", "AmmoSegHud"}
+assert names(lambda r: r.paint == "(void)0") == {"LegacyRedirect", "AmmoSegHud"}
+assert movable - previewed == {
+    "ThrowNoticeHud", "OverlayAmmo", "OverlayReload", "OverlayFireGate", "LastMusic", "ChatUiPosition",
+}, "a movable page normally previews its layout; justify a new exception here"
+assert previewed - movable == {"ClientDmgNum", "AmmoSegHud"}
+
+fixed_single = names(lambda r: r.rows != () and r.pages == "1")
+assert fixed_single == {"HudSuites", "Signal", "DeadPrint", "Orbit", "Koi"}, (
+    "a row table must supply its own page count", fixed_single)
+
+declared = {table for route in routes.values() for table in route.rows}
+for page, route in routes.items():
+    counted = re.fullmatch(r"MenuRowPages\((\w+)\)", route.pages)
+    if counted:
+        # A family sharing one table declares it on its first page only.
+        assert route.rows == (counted[1],) or (not route.rows and counted[1] in declared), (
+            page, "page count and discovery must name the same table")
+
+# Left/Right both page a menu and move a HUD, so a movable page must be a single page.
+# ElimHud's tenth row moved to its row-settings page for this reason.
+from generate_menu_discovery import array_rows
+headers = [f.read_text(encoding="utf-8-sig", errors="replace") for f in CORE.rglob("*.h")]
+def rows_of(table: str) -> int:
+    for text in headers:
+        if re.search(r"\b" + table + r"\[\]\s*=\s*\{", text):
+            return len(array_rows(text, table))
+    raise AssertionError("missing table " + table)
+overlap = []
+for page, route in routes.items():
+    if route.move == "nullptr" or not route.rows:
+        continue
+    for table in route.rows:
+        if rows_of(table) > 9:
+            overlap.append((page, table))
+    # The overlay editors count their pages from the same rows checked above.
+    if route.pages != "1" and not route.pages.startswith("MenuRowPages(") and not page.startswith("kMenuPageOverlay"):
+        overlap.append((page, route.pages))
+assert not overlap, ("a movable page must keep Left/Right for moving", overlap)
+assert "CycleTankMode" not in "".join(headers[headers.index(next(h for h in headers if "kElimHudMenuItems[]" in h))].split("kElimLinesMenuItems")[0].split("kElimHudMenuItems[]")[1].split("};")[0])
+
+
+numeric = []
+for path in CORE.rglob("*"):
+    if path.suffix not in (".cpp", ".h", ".inl") or "ui_main" in path.parts:
+        continue
+    text = path.read_text(encoding="utf-8-sig", errors="replace")
+    numeric += [(path.name, m[0]) for m in re.finditer(r"g_menuPage\s*(?:=|==|!=)\s*[1-9]\d*", text)]
+assert not numeric, ("page destinations must use kMenuPage* names", numeric)
+
+# Row helpers: the digit a player sees selects exactly the row at that position.
+header = (CORE / "menu/shell/skeeto_menu_page.h").read_text(encoding="utf-8-sig")
+helpers = header[header.index("constexpr int MenuRowPagesFor(int count)"):header.index("inline const wchar_t* MenuOnOff(")]
+pages_h = (CORE / "menu/shell/skeeto_menu_pages.h").read_text(encoding="utf-8-sig")
+fixture = r'''
+#include <cassert>
+#include <cstddef>
+constexpr int kMenuItemsPerPage = 9;
+''' + block(pages_h, r"^inline constexpr int MenuPageCountForItems\(int itemCount\) \{") + "\n" + helpers + r'''
+struct Row { int action; };
+template <size_t N>
+void Check() {
+    Row rows[N]{};
+    for (size_t i = 0; i < N; ++i) rows[i].action = (int)i;
+    assert(MenuRowPages(rows) == MenuPageCountForItems((int)N));
+    int visited = 0;
+    for (int sub = 0; sub < MenuRowPages(rows); ++sub) {
+        for (int i = MenuRowBegin(rows, sub); i < MenuRowEnd(rows, sub); ++i, ++visited)
+            assert(MenuRowAt(rows, sub, MenuRowDigit(i)) == &rows[i]);
+        assert(!MenuRowAt(rows, sub, 0) && !MenuRowAt(rows, sub, 10) && !MenuRowAt(rows, sub, -1));
+    }
+    assert(visited == (int)N);
+    assert(!MenuRowAt(rows, -1, 1) && !MenuRowAt(rows, MenuRowPages(rows), 1));
+    assert(MenuRowBegin(rows, MenuRowPages(rows)) >= MenuRowEnd(rows, MenuRowPages(rows)));
+}
+int main() {
+    static_assert(MenuRowPagesFor(0) == 1, "an empty page still exists");
+    Check<1>(); Check<9>(); Check<10>(); Check<18>(); Check<19>();
+}
+'''
+with tempfile.TemporaryDirectory(prefix="skeeto-menu-routes-") as temp:
+    compile_run(fixture, Path(temp))
+print(f"PASS menu routes: {len(routes)} pages, {len(movable)} movable, row digits for 1/9/10/18/19 rows")
+
+# Drive one production page: painted digit, key handler and save count must agree.
+head = (CORE / "menu/pages/skeeto_client_feature_menu.h").read_text(encoding="utf-8-sig")
+impl = (CORE / "menu/pages/skeeto_client_feature_menu.cpp").read_text(encoding="utf-8-sig")
+page_h = (CORE / "menu/shell/skeeto_menu_page.h").read_text(encoding="utf-8-sig")
+renumber = block(page_h, r"^inline void MenuRenumberItem\(")
+table = head[head.index("enum class SiHeadMarkMenuAction"):head.index("enum class StaggerHudMenuAction")]
+at = head.index("void SiHeadMarkMenuPaint(")
+paint = "template <class Line, class Rule, class Footer, class OnOff, class Col>\n" + block(head[at:], r"^void SiHeadMarkMenuPaint\(")
+branch = block(impl, r"^\s*if \(g_menuPage == kMenuPageSiHeadMark\) \{")
+ids = sorted(set(re.findall(r"UiId::(\w+)", table + paint)))
+digits = r'''
+#include <Windows.h>
+#include <cassert>
+#include <string>
+#include <vector>
+constexpr int kMenuItemsPerPage = 9;
+enum class UiId { ''' + ",".join(ids) + r''' };
+static const wchar_t* UiText(UiId, const wchar_t* t) { return t; }
+static int MenuDesignLineH() { return 20; }
+static int MenuHintGap() { return 2; }
+static int SurfWrapDesign(int y, COLORREF, const wchar_t*, int) { return y + 20; }
+static const wchar_t* SKEETO_VERSION_W = L"0";
+static int g_menuPage = 1, g_menuSub;
+static void MenuNavigate(int page, int sub = 0, int = -1, int = -2) { g_menuPage = page; g_menuSub = sub; }
+constexpr int kMenuPageSiHeadMark = 1, kMenuPageWorldHud = 2;
+enum { kSiHeadMarkSmoker, kSiHeadMarkBoomer, kSiHeadMarkHunter, kSiHeadMarkSpitter, kSiHeadMarkJockey, kSiHeadMarkCharger, kSiHeadMarkWitch, kSiHeadMarkTank };
+static bool master, kinds[8];
+static bool SiHeadMarkEnabled() { return master; }
+static void SiHeadMarkSetEnabled(bool v) { master = v; }
+static bool SiHeadMarkKindEnabled(int k) { return kinds[k]; }
+static void SiHeadMarkSetKindEnabled(int k, bool v) { kinds[k] = v; }
+static int saves;
+static void SaveSettings() { ++saves; }
+static void EngClientCmd(const char*) {}
+''' + renumber + "\n" + helpers + table + paint + "\nstatic bool Key(int digit) {\n" + branch + "\n    return false;\n}\n" + r'''
+int main() {
+    int total = 0, expectedSaves = 0;
+    for (g_menuSub = 0; g_menuSub < MenuRowPages(kSiHeadMarkMenuItems); ++g_menuSub) {
+        std::vector<std::wstring> rows;
+        SiHeadMarkMenuPaint([&](int, COLORREF, const wchar_t* t) { if (t[0] == L'[') rows.push_back(t); },
+            [] {}, [] {}, 0, 0, 0, 0, 0, [](bool) { return L""; }, [](bool) { return COLORREF(0); });
+        for (size_t i = 0; i < rows.size(); ++i) {
+            const int digit = (int)i + 1;
+            assert(rows[i].compare(0, 3, L"[" + std::to_wstring(digit) + L"]") == 0);
+            const auto* row = MenuRowAt(kSiHeadMarkMenuItems, g_menuSub, digit);
+            // The visible digit must run the action of the row drawn there, saving once.
+            bool before[9]{ master };
+            for (int k = 0; k < 8; ++k) before[k + 1] = kinds[k];
+            assert(Key(digit) && saves == ++expectedSaves);
+            bool after[9]{ master };
+            for (int k = 0; k < 8; ++k) after[k + 1] = kinds[k];
+            for (int k = 0; k < 9; ++k) assert((before[k] != after[k]) == (k == (int)row->action));
+            ++total;
+        }
+    }
+    assert(total == (int)_countof(kSiHeadMarkMenuItems));
+}
+'''
+with tempfile.TemporaryDirectory(prefix="skeeto-menu-digits-") as temp:
+    compile_run(digits, Path(temp))
+print("PASS menu digits: painted row, action and save count agree")

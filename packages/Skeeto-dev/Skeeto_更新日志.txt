@@ -31,6 +31,7 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 - 修复继续编辑 ESC 菜单草稿时，覆盖掉之后改过的强调色、背景或字号的问题。
 - 修复角色光圈颜色指令输错时，把颜色存成黑色的问题。
 - 修复友伤提示的“反伤服兼容”开关重启游戏后不保留的问题。
+- 击杀统计 HUD 的“Tank 计数模式”移到“单独开关”页，按方向键左右不再同时翻页和移动 HUD。
 	Skeeto Core:
 Fixed:
 - Fixed resetting teammate HUD positions possibly scrambling other settings. Settings already affected need to be reset once more.
@@ -57,6 +58,7 @@ Fixed:
 - Fixed resuming an ESC menu draft overwriting a newer accent color, backdrop or font size.
 - Fixed mistyped survivor glow color commands saving the color as black.
 - Fixed the friendly fire notice's reverse-damage server compatibility switch not being kept after restarting the game.
+- Moved the kill stats HUD's Tank count mode to its Individual toggles page, so Left/Right no longer turns the page and moves the HUD at once.
 
 ## 2.3.3（2026-12-20）
 	Skeeto核心：

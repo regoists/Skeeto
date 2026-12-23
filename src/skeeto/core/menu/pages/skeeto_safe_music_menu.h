@@ -24,8 +24,6 @@ static constexpr SafeMusicMenuItem kSafeMusicMenuItems[] = {
 	{SafeMusicMenuAction::CycleVolumeStep}, {SafeMusicMenuAction::RescanTracks},
 	{SafeMusicMenuAction::Preview}, {SafeMusicMenuAction::Stop},
 };
-static_assert(_countof(kSafeMusicMenuItems) == 8 && _countof(kSafeMusicMenuItems) <= kMenuItemsPerPage,
-	"safe music settings must stay within one numbered page");
 
 
 
@@ -50,8 +48,8 @@ swprintf_s(buf, 192, UiText(UiId::SafeMusicCurrent, L"当前选中：%.120s"),
 	selected[0] ? selected : UiText(UiId::SafeMusicFirstTrack, L"列表第一首"));
 line(y, cHint, buf); y += lh;
 if (g_menuPage == kMenuPageSafeMusic) {
-	for (int i = 0; i < SinglePageMenuItemCount(kSafeMusicMenuItems); ++i) {
-		const int digit = i + 1;
+	for (int i = MenuRowBegin(kSafeMusicMenuItems, g_menuSub); i < MenuRowEnd(kSafeMusicMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		COLORREF rowColor = cText;
 		switch (kSafeMusicMenuItems[i].action) {
 		case SafeMusicMenuAction::ToggleEnabled:
@@ -97,7 +95,7 @@ if (g_menuPage == kMenuPageSafeMusic) {
 	else if (SafeMusicCatalog().truncated) line(y, cHint, UiText(UiId::SafeMusicTruncated, L"列表最多显示 128 首。"));
 } else {
 	const int pages = MenuPageSubCount(kMenuPageSafeMusicList);
-	if (g_menuSub >= pages) g_menuSub = pages - 1;
+	if (g_menuSub >= pages) MenuNavigate(g_menuPage, pages - 1);
 	for (int row = 0; row < kMenuItemsPerPage; ++row) {
 		const int index = SafeMusicTrackIndexAt(g_menuSub, row + 1);
 		if (index < 0) break;

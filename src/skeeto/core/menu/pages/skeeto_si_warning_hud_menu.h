@@ -17,8 +17,6 @@ inline constexpr SiWarningMenuItem kSiWarningMenuItems[] = {
 	{SiWarningMenuAction::CycleStyle}, {SiWarningMenuAction::AdjustSize},
 	{SiWarningMenuAction::ResetPosition},
 };
-static_assert(_countof(kSiWarningMenuItems) == 5 && _countof(kSiWarningMenuItems) <= kMenuItemsPerPage,
-	"special infected warning menu must stay within one numbered page");
 
 template <class Line, class Rule, class Footer, class OnOff, class Col>
 void SiWarningHudMenuPaint(Line line, Rule rule, Footer footerNav,
@@ -29,8 +27,8 @@ void SiWarningHudMenuPaint(Line line, Rule rule, Footer footerNav,
 	line(10, cTitle, buf);
 	rule();
 	line(48, cHint, UiText(UiId::Text_f06d5041, L"必须先开启“大幅降低无声特感发生的概率”；本 HUD 才会工作。可调整整体位置和大小。"));
-	for (int i = 0; i < SinglePageMenuItemCount(kSiWarningMenuItems); ++i) {
-		const int digit = i + 1;
+	for (int i = MenuRowBegin(kSiWarningMenuItems, g_menuSub); i < MenuRowEnd(kSiWarningMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		const SiWarningMenuAction action = kSiWarningMenuItems[i].action;
 		const int y = action == SiWarningMenuAction::ResetPosition ? 242 : 82 + i * 32;
 		COLORREF rowColor = cText;

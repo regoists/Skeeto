@@ -25,8 +25,7 @@ bool SoundVolumeMenuKey(int digit) {
 	if (g_menuPage != kMenuPageSoundVolume) return false;
 
 if (digit == 0) {
-	g_menuPage = 0;
-	g_menuSub = 1;
+	MenuNavigate(0);
 	EngClientCmd("play buttons/button11");
 	return true;
 }
@@ -67,8 +66,7 @@ const SoundVolumeAuxMenuItem* item = SoundVolumeAuxMenuItemAt(g_menuSub, digit -
 if (!item) return true;
 switch (item->action) {
 case SoundVolumeAuxAction::OpenDspLock:
-	g_menuPage = kMenuPageDspLock;
-	g_menuSub = 0;
+	MenuNavigate(kMenuPageDspLock);
 	EngClientCmd("play buttons/button14");
 	return true;
 case SoundVolumeAuxAction::AdjustHitFeedback:

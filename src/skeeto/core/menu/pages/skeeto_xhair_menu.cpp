@@ -104,7 +104,7 @@ static void MenuAdjustStaticCrosshair(int dir) {
 
 static void MenuAdjustRingCrosshair(int dir) {
 	if (!g_menuVisible || g_menuPage != kMenuPageRingCrosshair) return;
-	const auto* item = SinglePageMenuItemAt(kRingCrosshairMenuItems, g_menuSub, MenuChoiceDigit());
+	const auto* item = MenuRowAt(kRingCrosshairMenuItems, g_menuSub, MenuChoiceDigit());
 	if (!item) return;
 	const int step = dir < 0 ? -1 : 1;
 	switch (item->action) {
@@ -132,7 +132,7 @@ static void MenuAdjustRingCrosshair(int dir) {
 
 static void MenuAdjustTextureCrosshair(int dir) {
 	if (!g_menuVisible || g_menuPage != kMenuPageTextureCrosshair) return;
-	const auto* item = SinglePageMenuItemAt(kTextureCrosshairMenuItems, g_menuSub, MenuChoiceDigit());
+	const auto* item = MenuRowAt(kTextureCrosshairMenuItems, g_menuSub, MenuChoiceDigit());
 	if (!item) return;
 	const int step = dir < 0 ? -1 : 1;
 	switch (item->action) {
@@ -176,7 +176,7 @@ static void MenuAdjustTextureCrosshair(int dir) {
 
 static void MenuAdjustThirdPersonCrosshair(int dir) {
 	if (!g_menuVisible || g_menuPage != kMenuPageXhairThirdPerson) return;
-	const auto* item = XhairTpMenuItemAt(MenuChoiceDigit());
+	const auto* item = XhairTpMenuItemAt(g_menuSub, MenuChoiceDigit());
 	if (!item) return;
 	const int step = dir < 0 ? -1 : 1;
 	switch (item->action) {
@@ -218,11 +218,11 @@ bool XhairMenuAdjust(int dir) {
 bool XhairMenuKey(int digit) {
 	if (g_menuPage == kMenuPageCrosshairHub) {
 	if (digit == 0) {
-		g_menuPage = 0;
+		MenuNavigate(0);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const CrosshairHubMenuItem* item = SinglePageMenuItemAt(kCrosshairHubMenuItems, g_menuSub, digit);
+	const CrosshairHubMenuItem* item = MenuRowAt(kCrosshairHubMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case CrosshairHubMenuAction::ToggleHideAll:
@@ -234,19 +234,19 @@ bool XhairMenuKey(int digit) {
 		EngClientCmd("play buttons/button14");
 		return true;
 	case CrosshairHubMenuAction::OpenStatic:
-		g_menuPage = kMenuPageStaticCrosshair;
+		MenuNavigate(kMenuPageStaticCrosshair);
 		EngClientCmd("play buttons/button14");
 		return true;
 	case CrosshairHubMenuAction::OpenRing:
-		g_menuPage = kMenuPageRingCrosshair;
+		MenuNavigate(kMenuPageRingCrosshair);
 		EngClientCmd("play buttons/button14");
 		return true;
 	case CrosshairHubMenuAction::OpenTexture:
-		g_menuPage = kMenuPageTextureCrosshair;
+		MenuNavigate(kMenuPageTextureCrosshair);
 		EngClientCmd("play buttons/button14");
 		return true;
 	case CrosshairHubMenuAction::OpenThirdPerson:
-		g_menuPage = kMenuPageXhairThirdPerson;
+		MenuNavigate(kMenuPageXhairThirdPerson);
 		EngClientCmd("play buttons/button14");
 		return true;
 	case CrosshairHubMenuAction::ToggleHideOnReach:
@@ -260,7 +260,7 @@ bool XhairMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageStaticCrosshair) {
 	if (digit == 0) {
-		g_menuPage = kMenuPageCrosshairHub;
+		MenuNavigate(kMenuPageCrosshairHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
@@ -292,11 +292,11 @@ bool XhairMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageRingCrosshair) {
 	if (digit == 0) {
-		g_menuPage = kMenuPageCrosshairHub;
+		MenuNavigate(kMenuPageCrosshairHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const RingCrosshairMenuItem* item = SinglePageMenuItemAt(kRingCrosshairMenuItems, g_menuSub, digit);
+	const RingCrosshairMenuItem* item = MenuRowAt(kRingCrosshairMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	if (item->action == RingCrosshairMenuAction::CycleColor
 		|| item->action == RingCrosshairMenuAction::CycleMode
@@ -316,8 +316,7 @@ bool XhairMenuKey(int digit) {
 			g_optGunDebugSpread ? 1 : 0, EngLocal());
 		break;
 	case RingCrosshairMenuAction::OpenCf:
-		g_menuPage = kMenuPageCfCrosshair;
-		g_menuSub = 0;
+		MenuNavigate(kMenuPageCfCrosshair);
 		MenuMarkDirty();
 		EngClientCmd("play buttons/button14");
 		return true;
@@ -333,11 +332,11 @@ bool XhairMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageTextureCrosshair) {
 	if (digit == 0) {
-		g_menuPage = kMenuPageCrosshairHub;
+		MenuNavigate(kMenuPageCrosshairHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const TextureCrosshairMenuItem* item = SinglePageMenuItemAt(kTextureCrosshairMenuItems, g_menuSub, digit);
+	const TextureCrosshairMenuItem* item = MenuRowAt(kTextureCrosshairMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case TextureCrosshairMenuAction::Toggle:
@@ -369,11 +368,11 @@ bool XhairMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageXhairThirdPerson) {
 	if (digit == 0) {
-		g_menuPage = kMenuPageCrosshairHub;
+		MenuNavigate(kMenuPageCrosshairHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const XhairTpMenuItem* item = XhairTpMenuItemAt(digit);
+	const XhairTpMenuItem* item = XhairTpMenuItemAt(g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case XhairTpMenuAction::Toggle:

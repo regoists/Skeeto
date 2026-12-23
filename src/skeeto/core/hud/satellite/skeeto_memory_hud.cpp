@@ -654,18 +654,14 @@ void MemoryHudBumpSample() {
 	g_memoryHudSampleAt = 0;
 }
 
-int MemoryHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kMemoryHudMenuItems));
-}
-
 bool MemoryHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageMemoryHud) return false;
 	if (digit == 0) {
-		g_menuPage = 11;
+		MenuNavigate(kMenuPageCustomHudHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const MemoryHudMenuItem* item = SinglePageMenuItemAt(kMemoryHudMenuItems, g_menuSub, digit);
+	const MemoryHudMenuItem* item = MenuRowAt(kMemoryHudMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case MemoryHudMenuAction::Toggle:

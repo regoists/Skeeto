@@ -33,8 +33,6 @@ inline constexpr TabBoardMenuItem kTabBoardMenuItems[] = {
 	{TabBoardMenuAction::BindTabSkeeto, UiId::TabBoardBindTab, L"[8] TAB 单击 Skeeto、双击原版", -1, "+skeeto_tab"},
 	{TabBoardMenuAction::BindTabVanilla, UiId::TabBoardBindVanillaTab, L"[9] TAB 单击原版、双击 Skeeto", -1, "+skeeto_tab_vanilla"},
 };
-static_assert(_countof(kTabBoardMenuItems) == 9 && _countof(kTabBoardMenuItems) <= kMenuItemsPerPage,
-	"TAB board HUD settings must stay within one numbered page");
 
 enum class ChapStatsMenuAction : unsigned char {
 	ToggleEnabled, ToggleScore, CycleLayout, OpenScoreHud, OpenStyle, OpenSize, OpenDisplay, CyclePageDuration,
@@ -50,8 +48,6 @@ inline constexpr ChapStatsMenuItem kChapStatsMenuItems[] = {
 	{ChapStatsMenuAction::OpenDisplay, UiId::ChapStatsDisplayEntry, L"[7] 统计页、显示人数与过图显示 【进入设置】", kMenuPageChapStatsDisplay},
 	{ChapStatsMenuAction::CyclePageDuration, UiId::ChapStatsPageSecRow, L"[8] 轮播时长 【%d 秒】", -1},
 };
-static_assert(_countof(kChapStatsMenuItems) == 8 && _countof(kChapStatsMenuItems) <= kMenuItemsPerPage,
-	"chapter stats settings must stay within one numbered page");
 
 enum class ChapStatsSizeMenuAction : unsigned char { AdjustScale, ToggleResolutionScale };
 struct ChapStatsSizeMenuItem { ChapStatsSizeMenuAction action; UiId label; const wchar_t* chinese; };
@@ -59,8 +55,6 @@ inline constexpr ChapStatsSizeMenuItem kChapStatsSizeMenuItems[] = {
 	{ChapStatsSizeMenuAction::AdjustScale, UiId::ChapStatsScaleRow, L"[1] 整体大小 【%d%%】  `-`/`=`"},
 	{ChapStatsSizeMenuAction::ToggleResolutionScale, UiId::ChapStatsResScaleRow, L"[2] 分辨率自适应 %s"},
 };
-static_assert(_countof(kChapStatsSizeMenuItems) == 2 && _countof(kChapStatsSizeMenuItems) <= kMenuItemsPerPage,
-	"chapter stats size settings must stay within one numbered page");
 
 enum class ChapStatsDisplayMenuAction : unsigned char {
 	CycleRows, CycleView, ToggleOverview, ToggleKills, ToggleDamage,
@@ -77,8 +71,6 @@ inline constexpr ChapStatsDisplayMenuItem kChapStatsDisplayMenuItems[] = {
 	{ChapStatsDisplayMenuAction::ToggleTeam, UiId::ChapStatsTeamRow, L"[7] 团队贡献页 %s"},
 	{ChapStatsDisplayMenuAction::ToggleSpecial, UiId::ChapStatsSpecDisplayRow, L"[8] 特殊操作页 %s"},
 };
-static_assert(_countof(kChapStatsDisplayMenuItems) == 8 && _countof(kChapStatsDisplayMenuItems) <= kMenuItemsPerPage,
-	"chapter stats display settings must stay within one numbered page");
 
 enum class ChapStatsScoreHudMenuAction : unsigned char { ToggleEnabled, AdjustScale, ResetPosition };
 struct ChapStatsScoreHudMenuItem { ChapStatsScoreHudMenuAction action; UiId label; const wchar_t* chinese; };
@@ -87,8 +79,6 @@ inline constexpr ChapStatsScoreHudMenuItem kChapStatsScoreHudMenuItems[] = {
 	{ChapStatsScoreHudMenuAction::AdjustScale, UiId::ChapStatsScoreHudScaleRow, L"[2] 整体大小 【%d%%】  `-`/`=`"},
 	{ChapStatsScoreHudMenuAction::ResetPosition, UiId::ChapStatsScoreHudReset, L"[3] 复位位置（原始位置）"},
 };
-static_assert(_countof(kChapStatsScoreHudMenuItems) == 3 && _countof(kChapStatsScoreHudMenuItems) <= kMenuItemsPerPage,
-	"chapter score HUD settings must stay within one numbered page");
 
 
 
@@ -119,8 +109,8 @@ const wchar_t* done = UiText(UiId::TabBoardCmdDone, L"【已执行】");
 y = SurfWrapDesign(y, cHint,
 	UiText(UiId::TabBoardSetupHint, L"在游戏中打开本页时，屏幕中央会用本局实时数据预览面板。"), MenuHintGap());
 y += 4;
-for (int i = 0; i < SinglePageMenuItemCount(kTabBoardMenuItems); ++i) {
-	const int digit = i + 1;
+for (int i = MenuRowBegin(kTabBoardMenuItems, g_menuSub); i < MenuRowEnd(kTabBoardMenuItems, g_menuSub); ++i) {
+	const int digit = MenuRowDigit(i);
 	const auto& row = kTabBoardMenuItems[i];
 	COLORREF rowColor = cText;
 	switch (row.action) {
@@ -195,8 +185,8 @@ const int lh = MenuDesignLineH();
 y = SurfWrapDesign(y, cHint,
 	UiText(UiId::ChapStatsSetupHint, L"普通章节过关时冻结本章统计，在过图画面显示；新章节开始后自动关闭。终章、救援离开和团灭重开的那次尝试不结算。在游戏中打开本页可预览。"), MenuHintGap());
 y += 2;
-for (int i = 0; i < SinglePageMenuItemCount(kChapStatsMenuItems); ++i) {
-	const int digit = i + 1;
+for (int i = MenuRowBegin(kChapStatsMenuItems, g_menuSub); i < MenuRowEnd(kChapStatsMenuItems, g_menuSub); ++i) {
+	const int digit = MenuRowDigit(i);
 	const auto& row = kChapStatsMenuItems[i];
 	COLORREF rowColor = cText;
 	switch (row.action) {
@@ -249,8 +239,8 @@ swprintf_s(buf, 192, UiText(UiId::ChapStatsSizeTitle, L"章节结算面板 · �
 line(10, cTitle, buf); rule();
 int y = 48;
 const int lh = MenuDesignLineH();
-for (int i = 0; i < SinglePageMenuItemCount(kChapStatsSizeMenuItems); ++i) {
-	const int digit = i + 1;
+for (int i = MenuRowBegin(kChapStatsSizeMenuItems, g_menuSub); i < MenuRowEnd(kChapStatsSizeMenuItems, g_menuSub); ++i) {
+	const int digit = MenuRowDigit(i);
 	const auto& row = kChapStatsSizeMenuItems[i];
 	COLORREF rowColor = cAdjust;
 	switch (row.action) {
@@ -277,8 +267,8 @@ swprintf_s(buf, 192, UiText(UiId::ChapStatsDisplayTitle, L"章节结算面板 ·
 line(10, cTitle, buf); rule();
 int y = 48;
 const int lh = MenuDesignLineH();
-for (int i = 0; i < SinglePageMenuItemCount(kChapStatsDisplayMenuItems); ++i) {
-	const int digit = i + 1;
+for (int i = MenuRowBegin(kChapStatsDisplayMenuItems, g_menuSub); i < MenuRowEnd(kChapStatsDisplayMenuItems, g_menuSub); ++i) {
+	const int digit = MenuRowDigit(i);
 	const auto& row = kChapStatsDisplayMenuItems[i];
 	bool* setting = nullptr;
 	const wchar_t* label = nullptr;
@@ -341,8 +331,8 @@ y = SurfWrapDesign(y, cHint,
 	UiText(UiId::ChapStatsScoreHudHint, L"逐次显示加减分原因，包括特感种类和击杀附加分；本章总分使用章节评分规则。"), MenuHintGap());
 const bool prereq = g_chapStatsSettings.enabled && g_chapStatsSettings.score;
 const COLORREF toggleColor = prereq ? col(g_chapStatsSettings.scoreHud) : cMuted;
-for (int i = 0; i < SinglePageMenuItemCount(kChapStatsScoreHudMenuItems); ++i) {
-	const int digit = i + 1;
+for (int i = MenuRowBegin(kChapStatsScoreHudMenuItems, g_menuSub); i < MenuRowEnd(kChapStatsScoreHudMenuItems, g_menuSub); ++i) {
+	const int digit = MenuRowDigit(i);
 	const auto& row = kChapStatsScoreHudMenuItems[i];
 	COLORREF rowColor = cText;
 	switch (row.action) {

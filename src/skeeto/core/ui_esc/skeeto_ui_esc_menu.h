@@ -24,7 +24,6 @@ static constexpr EscUiSetupItem kEscUiSetupItems[]={
     {UiId::EscUiCvarRemember,L"[9] 会话钉跨启动记忆 %s",EscUiSetupAction::Remember},
     {UiId::EscUiCvarClear,L"[1] 清除已记忆的会话钉",EscUiSetupAction::Clear},
 };
-static_assert(_countof(kEscUiSetupItems)==10,"ESC settings page count");
 
 
 

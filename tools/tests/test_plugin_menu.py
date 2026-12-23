@@ -1,5 +1,6 @@
 """Guard the optional host's integration and keep callbacks outside render passes."""
 import _fixture_paths
+from test_support import menu_routes
 import re
 from skeeto_core_paths import CLIENT_RUNTIME, locate
 
@@ -10,7 +11,7 @@ render = locate("skeeto_menu_paint_engine.cpp").read_text(encoding="utf-8-sig")
 menu = locate("skeeto_plugins_menu.cpp").read_text(encoding="utf-8-sig")
 host = locate("skeeto_plugins.cpp").read_text(encoding="utf-8-sig")
 
-assert "kMenuPagePluginPlatform" in render, "platform root page missing"
+assert "kMenuPagePluginPlatform" in menu_routes.load(), "platform root page missing"
 assert 'plugin_platform=%d\\n' in settings and '"plugin_platform"' in settings
 assert 'bool g_optPluginPlatform = false;' in settings
 assert 'const bool pluginPlatformAtLaunch = LaunchOverrideEnabled(g_pluginPlatformCmdOverride, g_optPluginPlatform);' in bus

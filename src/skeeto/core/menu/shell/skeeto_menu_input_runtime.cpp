@@ -1,4 +1,5 @@
 #include "menu/shell/skeeto_menu_input_runtime.h"
+#include "menu/shell/skeeto_menu_route_dispatch.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "clientux/system/skeeto_sound_volume_runtime.h"
 #include "menu/shell/skeeto_menu_input_bus_externs.h"
@@ -6,7 +7,6 @@
 #include "menu/shell/skeeto_menu_discovery_runtime.h"
 #include "menu/shell/skeeto_menu_shell_pages.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
-#include "menu/pages/skeeto_client_feature_menu_externs.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "bus/skeeto_hub_menu_externs.h"
 #include "shared/skeeto_runtime.h"
@@ -17,92 +17,24 @@
 #include "nativeui/skeeto_nativeui_game_menu.h"
 #include "ui_main/skeeto_mainui_paint_state.h"
 #include "ui_main/skeeto_mainui_shell_state.h"
-#include "ui_main/skeeto_ui_main_menu.h"
-#include "ui_esc/skeeto_ui_esc_menu.h"
-#include "ui_esc/skeeto_escui_platform.h"
 #include "navigation/skeeto_navigation.h"
 #include "view/skeeto_viewmodel_runtime.h"
-#include "view/skeeto_xhair_runtime_state.h"
-#include "clientux/system/skeeto_spotlight.h"
 #include "clientux/system/skeeto_force_cvars.h"
-#include "clientux/system/skeeto_no_corpse_externs.h"
 #include "clientux/system/skeeto_corpse_dissolve.h"
 #include "settings/skeeto_overlay_hud_settings.h"
 #include "settings/skeeto_elim_hud_settings.h"
 #include "platform/skeeto_background.h"
-#include "hud/satellite/skeeto_hud.h"
-#include "hud/satellite/skeeto_cache_offload_hud.h"
-#include "hud/satellite/skeeto_elim_hud.h"
 #include "hud/satellite/skeeto_clock_hud.h"
-#include "hud/satellite/skeeto_netgraph_hud.h"
-#include "hud/satellite/skeeto_si_presence_hud.h"
-#include "hud/satellite/skeeto_voice_hud.h"
-#include "hud/satellite/skeeto_killstreak_hud.h"
-#include "hud/satellite/skeeto_haz_hud.h"
-#include "hud/satellite/skeeto_supply_scan_hud.h"
-#include "hud/satellite/skeeto_chapstats_score_hud.h"
-#include "hud/world/skeeto_finale_rescue_hud.h"
-#include "hud/world/skeeto_tank_notice_hud.h"
-#include "hud/world/skeeto_tank_rock_notice.h"
-#include "hud/world/skeeto_director_phase_hud.h"
-#include "clientux/listen/skeeto_silent_si.h"
-#include "clientux/listen/skeeto_listen_director.h"
-#include "menu/pages/skeeto_combat_visual_menu.h"
-#include "menu/pages/skeeto_xhair_menu.h"
-#include "menu/pages/skeeto_cf_xhair_menu.h"
 #include "menu/pages/skeeto_feedback_picker.h"
-#include "menu/pages/skeeto_cf_feedback_menu.h"
-#include "menu/pages/skeeto_custom_hud_hub_menu.h"
-#include "menu/pages/skeeto_fastload_menu.h"
 #include "menu/pages/skeeto_navigation_menu.h"
 #include "menu/pages/skeeto_supply_radar_menu.h"
-#include "menu/pages/skeeto_background_menu.h"
-#include "menu/pages/skeeto_help_debug_menu.h"
 #include "menu/pages/skeeto_skeeto_script_menu.h"
 #include "menu/pages/skeeto_sound_volume_menu.h"
-#include "menu/pages/skeeto_career_archive_menu.h"
-#include "menu/pages/skeeto_cfg_override_menu.h"
-#include "menu/pages/skeeto_last_music_menu.h"
-#include "menu/pages/skeeto_safe_music_menu.h"
 #include "menu/pages/skeeto_client_convenience_menu.h"
 #include "menu/pages/skeeto_local_listen_menu.h"
-#include "menu/pages/skeeto_crash_guard_menu.h"
 #include "menu/pages/skeeto_interact_scan_menu.h"
-#include "menu/pages/skeeto_supply_scan_menu.h"
-#include "menu/pages/skeeto_audio_client_menu.h"
-#include "menu/pages/skeeto_visual_client_menu.h"
-#include "menu/pages/skeeto_stock_hud_menu.h"
-#include "menu/pages/skeeto_platform_menu.h"
-#include "menu/pages/skeeto_client_feature_menu.h"
-#include "menu/pages/skeeto_si_warning_hud_menu.h"
-#include "menu/pages/skeeto_world_names_menu.h"
-#include "menu/pages/skeeto_survivor_glow_menu.h"
-#include "menu/pages/skeeto_tab_board_menu.h"
-#include "menu/pages/skeeto_overlay_hud_menu.h"
 #include "menu/pages/skeeto_plugins_menu.h"
-#include "menu/pages/skeeto_netgraph_hud_menu.h"
-#include "menu/pages/skeeto_memory_hud_menu.h"
 #include "menu/pages/skeeto_clock_hud_menu.h"
-#include "menu/pages/skeeto_hold_to_fire_menu.h"
-#include "menu/pages/skeeto_tps_aim_menu.h"
-#include "menu/pages/skeeto_viewmodel_menu.h"
-#include "menu/pages/skeeto_fpb_menu.h"
-#include "menu/pages/skeeto_hit_feedback_menu.h"
-#include "menu/pages/skeeto_elim_menu.h"
-#include "menu/pages/skeeto_map_hud_menu.h"
-#include "menu/pages/skeeto_hud_nest_menu.h"
-#include "menu/pages/skeeto_satellite_menu.h"
-#include "menu/pages/skeeto_world_notice_menu.h"
-#include "menu/pages/skeeto_ammo_menu.h"
-#include "menu/pages/skeeto_killfeed_menu.h"
-#include "menu/pages/skeeto_mate_menu.h"
-#include "menu/pages/skeeto_voice_menu.h"
-#include "menu/pages/skeeto_team_hud_menu.h"
-#include "menu/pages/skeeto_throw_notice_menu.h"
-#include "menu/pages/skeeto_laser_round_menu.h"
-#include "menu/pages/skeeto_client_dmg_num_menu.h"
-#include "menu/pages/skeeto_damage_kill_hud_menu.h"
-#include "menu/pages/skeeto_tongue_cut_menu.h"
 
 static HWND g_menuHwnd = nullptr;
 static DWORD g_menuWndTid = 0;
@@ -116,6 +48,7 @@ static int g_menuMemW = 0, g_menuMemH = 0;
 static const wchar_t* kMenuClass = L"SkeetoMenuWnd";
 
 static int g_menuChoiceDigit = 0;
+void MenuClearChoice() { g_menuChoiceDigit = 0; }
 static int g_menuChoicePage = 0, g_menuChoiceSub = 0;
 
 int MenuChoiceDigit() {
@@ -127,77 +60,6 @@ bool MenuSelectChoice(int digit) {
 	g_menuChoiceSub = g_menuSub;
 	EngClientCmd("play buttons/button14");
 	return true;
-}
-
-static void MenuAdjustCurrentPage(int dir) {
-	if (g_menuPage == kMenuPageCustomHudHub) {
-		const int digit = MenuChoiceDigit();
-		const int index = g_menuSub * kCustomHudMenuItemsPerPage + digit - 1;
-		if (!digit || index < 0 || index >= CustomHudMenuItemCount()
-			|| kCustomHudMenu[index].action != CustomHudMenuAction::AdjustNudgeStep) return;
-		const int step = ClampAdd(g_hudNudgeStep, dir, 1, kHudNudgeMax);
-		if (step != g_hudNudgeStep) {
-			g_hudNudgeStep = step;
-			SaveSettings();
-		}
-		return;
-	}
-	if (HitFeedbackMenuAdjust(dir)) return;
-	if (CfgOverrideMenuAdjust(dir)) return;
-	if (BackgroundEngineMenuAdjust(dir)) return;
-	if (WModelScaleMenuAdjust(dir)) return;
-	if (PluginHubMenuAdjust(dir)) return;
-	if (NativeUiMenuTarget(g_menuPage)>=0) {NativeUiMenuAdjust(NativeUiMenuTarget(g_menuPage),dir);return;}
-	if (g_menuPage == kMenuPageViewModel) { ViewModelMenuAdjust(dir); return; }
-	if (NetGraphHudMenuAdjust(dir)) return;
-	if (MemoryHudMenuAdjust(dir)) return;
-	if (ClockHudMenuAdjust(dir)) return;
-	if (FpbMenuAdjust(dir)) return;
-	if (RadarMenuAdjust(dir)) return;
-	if (g_menuPage == kMenuPageNavigation || g_menuPage == kMenuPageNavDisplay
-		|| g_menuPage == kMenuPageNavRoute || g_menuPage == kMenuPageNavSupplies
-		|| g_menuPage == kMenuPageNavWeapons) { NavMenuAdjust(dir); return; }
-	if (WorldNamesMenuAdjust(dir)) return;
-	if (g_menuPage == kMenuPageSpotlightVision) { SpotlightVisionAdjustSelected(dir); return; }
-	if (SurvivorGlowMenuAdjust(dir)) return;
-	if (ForceCvarMenuAdjust(dir)) return;
-	if (SoundVolumeMenuAdjust(dir)) return;
-	if (g_menuPage == kMenuPageLastMusic) { LastMusicMenuAdjust(dir); return; }
-	if (SafeMusicMenuAdjust(dir)) return;
-
-	if (InteractScanMenuAdjust(dir)) return;
-	if (SupplyScanMenuAdjust(dir)) return;
-	if (XhairMenuAdjust(dir)) return;
-	if (CfXhairMenuAdjust(dir)) return;
-	if (CfFeedbackMenuAdjust(dir)) return;
-	if (MenuShellStyleAdjust(dir)) return;
-	if (OverlayHudHubMenuAdjust(dir)) return;
-	if (ElimHudMenuAdjust(dir)) return;
-	if (SpeedHudMenuAdjust(dir)) return;
-	if (RoundTimerHudMenuAdjust(dir)) return;
-	if (MapProgressHudMenuAdjust(dir)) return;
-	if (ItemHudMenuAdjust(dir)) return;
-	if (FinaleHudMenuAdjust(dir)) return;
-	if (AmmoHudMenuAdjust(dir)) return;
-	if (KillFeedHudMenuAdjust(dir)) return;
-	if (MateAlertHudMenuAdjust(dir)) return;
-	if (TeamHudMenuAdjust(dir)) return;
-	if (SatelliteHudMenuAdjust(dir)) return;
-	if (WorldNoticeHudMenuAdjust(dir)) return;
-	if (VoiceHudMenuAdjust(dir)) return;
-	if (TongueCutHudMenuAdjust(dir)) return;
-	if (DamageKillHudMenuAdjust(dir)) return;
-	if (ClientDmgNumMenuAdjust(dir)) return;
-	if (LaserRoundNoticeMenuAdjust(dir)) return;
-	if (LocalListenHubMenuAdjust(dir)) return;
-
-	if (KillStreakHudMenuAdjust(dir)) return;
-	if (SiWarningHudMenuAdjust(dir)) return;
-	if (TabBoardHubMenuAdjust(dir)) return;
-	if (ClientUxScanMenuAdjust(dir)) return;
-	if (AudioClientMenuAdjust(dir)) return;
-	if (g_menuPage == kMenuPageParryFlash) return;
-	if (FreeCamMenuAdjust(dir)) return;
 }
 
 static void MenuOnVk(DWORD vk) {
@@ -215,11 +77,11 @@ static void MenuOnVk(DWORD vk) {
 		return;
 	}
 	if (vk == VK_OEM_MINUS || vk == VK_SUBTRACT) {
-		MenuAdjustCurrentPage(-1);
+		MenuRouteAdjust(-1);
 		return;
 	}
 	if (vk == VK_OEM_PLUS || vk == VK_ADD) {
-		MenuAdjustCurrentPage(1);
+		MenuRouteAdjust(1);
 		return;
 	}
 	if (vk >= '0' && vk <= '9')
@@ -437,7 +299,7 @@ void MenuForceClose() {
 	}
 	g_menuVisible = false;
 	g_menuParked = false;
-	g_menuPage = 0;
+	MenuNavigate(0);
 	g_menuIgnoreOpenUntil = GetTickCount() + 300;
 	MenuShow(false);
 	if (g_menuHwnd) MenuDestroyWindow();
@@ -464,9 +326,7 @@ void MenuToggle() {
 	if (GetTickCount() < g_menuIgnoreOpenUntil) return;
 	MenuReturnReset();
 	g_menuVisible = true;
-	g_menuPage = 0;
-	g_menuSub = 0;
-	g_menuPagePrev = -1;
+	MenuNavigate(0);
 	g_menuIgnoreOpenUntil = GetTickCount() + 200; // ignore still-held [
 	MenuMarkDirty();
 	Log("necola-dlc menu open page=%d", g_menuPage);
@@ -496,9 +356,7 @@ void MenuOpenPage(int target) {
 	if (GetTickCount() < g_menuIgnoreOpenUntil) return;
 	MenuReturnReset();
 	g_menuVisible = true;
-	g_menuPage = target;
-	g_menuSub = 0;
-	g_menuPagePrev = -1;
+	MenuNavigate(target);
 	g_menuIgnoreOpenUntil = GetTickCount() + 200;
 	MenuMarkDirty();
 	Log("necola-dlc menu open page=%d", target);
@@ -508,89 +366,8 @@ void MenuOpenPage(int target) {
 
 static void MenuProcessKeyImpl(int digit) {
 	if (!g_menuVisible) return;
-	MenuSubSync();
-	if (MenuDiscoveryPage(g_menuPage)) { MenuDiscoveryKey(digit); return; }
-	if (FastLoadMenuKey(digit)) return;
-	if (CustomHudHubMenuKey(digit)) return;
-	if (g_menuPage == kMenuPageViewModel) { ViewModelMenuKey(digit); return; }
-	if (NetGraphHudMenuKey(digit)) return;
-	if (MemoryHudMenuKey(digit)) return;
-	if (ClockHudMenuKey(digit)) return;
-	if (HoldSemiMenuKey(digit)) return;
-	if (TpsAimMenuKey(digit)) return;
-	if (FpbMenuKey(digit)) return;
-	if (ElimHudMenuKey(digit)) return;
-	if (ElimHudLinesMenuKey(digit)) return;
-	if (SpeedHudMenuKey(digit)) return;
-	if (RoundTimerHudMenuKey(digit)) return;
-	if (HitFeedbackMenuKey(digit)) return;
-	if (CombatVisualMenuKey(digit)) return;
-	if (NavigationMenuKey(digit)) return;
-	if (GameUiHubMenuKey(digit)) return;
-	if (EscUiSetupMenuKey(digit)) return;
-	if (MainUiSetupMenuKey(digit)) return;
-	if (SupplyRadarMenuKey(digit)) return;
-	if (BackgroundEngineMenuKey(digit)) return;
-	if (SkeetoScriptHubMenuKey(digit)) return;
-	if (SoundVolumeMenuKey(digit)) return;
-	if (HelpDebugMenuKey(digit)) return;
-	if (CrashGuardHubMenuKey(digit)) return;
-	if (LocalListenHubMenuKey(digit)) return;
-	if (InteractScanMenuKey(digit)) return;
-	if (ForceCvarMenuKey(digit)) return;
-	if (WModelScaleMenuKey(digit)) return;
-	if (ClientFeatureHubMenuKey(digit)) return;
-	if (SiWarningHudMenuKey(digit)) return;
-	if (WorldNamesMenuKey(digit)) return;
-	if (SurvivorGlowMenuKey(digit)) return;
-	if (TabBoardHubMenuKey(digit)) return;
-	if (DisclaimerMenuKey(digit)) return;
-	if (CareerArchiveMenuKey(digit)) return;
-	if (CfgOverrideMenuKey(digit)) return;
-	if (LastMusicMenuKey(digit)) return;
-	if (SafeMusicMenuKey(digit)) return;
-	if (ClientConvenienceMenuKey(digit)) return;
-	if (OverlayHudHubMenuKey(digit)) return;
-	if (PluginHubMenuKey(digit)) return;
-	if (NativeUiPagesMenuKey(digit)) return;
-	if (MenuShellRootKey(digit)) return;
-	if (XhairMenuKey(digit)) return;
-	if (CfXhairMenuKey(digit)) return;
-	if (CfFeedbackMenuKey(digit)) return;
-	if (g_menuPage == kMenuPageFeedbackPicker) { FeedbackPickerDigit(digit); return; }
-	if (MenuShellStyleKey(digit)) return;
-	if (MapProgressHudMenuKey(digit)) return;
-	if (ItemHudMenuKey(digit)) return;
-	if (ControlHudMenuKey(digit)) return;
-	if (RescueProgressHudMenuKey(digit)) return;
-	if (InteractHudMenuKey(digit)) return;
-	if (FinaleHudMenuKey(digit)) return;
-	if (AmmoHudMenuKey(digit)) return;
-	if (KillFeedHudMenuKey(digit)) return;
-	if (MateAlertHudMenuKey(digit)) return;
-	if (TeamHudMenuKey(digit)) return;
-	if (AdrenalineHudMenuKey(digit)) return;
-	if (ShoveHudMenuKey(digit)) return;
-	if (HazardHudMenuKey(digit)) return;
-	if (WorldNoticeHudMenuKey(digit)) return;
-	if (VoiceHudMenuKey(digit)) return;
-	if (TongueCutHudMenuKey(digit)) return;
-	if (FireGateHudMenuKey(digit)) return;
-	if (DamageKillHudMenuKey(digit)) return;
-	if (ClientDmgNumMenuKey(digit)) return;
-	if (LaserRoundNoticeMenuKey(digit)) return;
-	if (ThrowNoticeHudMenuKey(digit)) return;
-	if (SupplyScanMenuKey(digit)) return;
-	if (AudioClientMenuKey(digit)) return;
-	if (VisualClientMenuKey(digit)) return;
-	if (StockHudMenuKey(digit)) return;
-	if (ClientUxScanMenuKey(digit)) return;
-	if (FreeCamMenuKey(digit)) return;
-	if (WorldHudPagesMenuKey(digit)) return;
-	if (RouteProgressHudMenuKey(digit)) return;
-	if (KillStreakHudMenuKey(digit)) return;
-	if (PlatformMenuKey(digit)) return;
-	// 翻页用 </>（在 MenuPollPaintKeys 处理），这里只处理数字选项
+	// Paging arrows are handled in MenuPollPaintKeys; this path only carries number choices.
+	MenuRouteKey(digit);
 }
 void MenuProcessKey(int digit) {
 	MenuReturnApplyPending();
@@ -613,7 +390,7 @@ void MenuProcessKey(int digit) {
 	if (digit == 0 && MenuReturnDepth() > 0) {
 		const MenuReturnFrame* peek = MenuReturnStackSlot(MenuReturnDepth() - 1);
 		if (peek && peek->childPage == parentPage && peek->parentPage == kMenuPageSearch)
-			g_menuPage = peek->parentPage;
+			MenuNavigate(peek->parentPage);
 		else MenuProcessKeyImpl(digit);
 	} else MenuProcessKeyImpl(digit);
 	MenuReturnApplyPending();
@@ -626,17 +403,13 @@ void MenuProcessKey(int digit) {
 	if (digit == 0) {
 		if (MenuReturnDepth() == 0 && childPage == kMenuPageRoot) {
 			const int sub = MenuShellRootSubForTargetPage(parentPage);
-			if (sub >= 0) { g_menuSub = sub; g_menuPagePrev = kMenuPageRoot; }
+			if (sub >= 0) MenuNavigate(kMenuPageRoot, sub);
 		}
 		if (MenuReturnDepth() > 0) {
 			const MenuReturnFrame* slot = MenuReturnStackSlot(MenuReturnDepth() - 1);
 			if (slot && slot->childPage == parentPage) {
 				const MenuReturnFrame frame = *slot;
 				MenuReturnSetDepth(MenuReturnDepth() - 1);
-				g_menuPage = frame.parentPage;
-				g_menuSub = frame.parentSub;
-				g_menuPagePrev = frame.parentPage;
-				g_navMenuSel = frame.parentNavSelection;
 				MenuDiscoveryRestore(frame);
 				MenuMarkDirty();
 			} else {
@@ -662,11 +435,7 @@ void MenuProcessKey(int digit) {
 static void MenuSubTurn(int delta) {
 	const int n = MenuPageSubCount(g_menuPage);
 	if (n <= 1) return;
-	g_menuSub = (g_menuSub + delta + n) % n;
-	g_menuChoiceDigit = 0;
-	g_navMenuSel = NavMenuPageFirstSetting(g_menuPage, g_menuSub);
-	g_radarMenuSel = RadarMenuSettingIndex(g_menuPage, g_menuSub, 0);
-	if (g_menuPage == kMenuPageViewModel) ViewModelMenuSyncSubPage(g_menuSub);
+	MenuNavigate(g_menuPage, (g_menuSub + delta + n) % n);
 	MenuMarkDirty();
 	EngClientCmd("play buttons/button14");
 	Log("menu: page=%d sub=%d/%d", g_menuPage, g_menuSub, n);
@@ -966,76 +735,25 @@ void MenuPollPaintKeys() {
 	}
 }
 
-static void (*MenuHudMoveNudge(int page))(int, int) {
-	struct Route { int page; void (*nudge)(int, int); };
-	static const Route kRoutes[] = {
-		{kMenuPageElimHud, ElimNudgeScreen},
-		{kMenuPageWorldClock, ClockNudgeScreen},
-		{kMenuPageSpeed, SpeedNudgeScreen},
-		{kMenuPageRoundTimer, TimerNudgeScreen},
-		{kMenuPageTeamHealth, TeamHudNudgeScreen},
-		{kMenuPageDirectorHud, DirHudNudgeScreen},
-		{kMenuPageExtraAmmoHud, AmmoHudNudgeScreen},
-		{kMenuPageItemHud, ItemHudNudgeScreen},
-		{kMenuPageMapProgressHud, MapHudNudgeScreen},
-		{kMenuPageControlHud, CapHudNudgeScreen},
-		{kMenuPageRescueProgressHud, ReviveHudNudgeScreen},
-		{kMenuPageTankTargetHud, TankTargetHudNudgeScreen},
-		{kMenuPageDamageSourceHud, DamageSourceHudNudgeScreen},
-		{kMenuPageDamageKillHud, DamageKillHudNudgeCounter},
-		{kMenuPageFriendlyFireHud, FriendlyFireHudNudgeScreen},
-		{kMenuPageSiAggroHud, SiAggroHudNudgeScreen},
-		{kMenuPageWitchRageHud, WitchRageHudNudgeScreen},
-		{kMenuPageBossDmgBoardHud, BossDmgBoardNudgeScreen},
-		{kMenuPageIgniteHud, IgniteHudNudgeScreen},
-		{kMenuPageWitchHpHud, WitchHpHudNudgeScreen},
-		{kMenuPageInteractHud, InteractHudNudgeScreen},
-		{kMenuPageAdrenalineHud, AdrenHudNudgeScreen},
-		{kMenuPageShoveHud, ShoveHudNudgeScreen},
-		{kMenuPageFireGateHud, FireGateHudNudgeScreen},
-		{kMenuPageHazardHud, HazHudNudgeScreen},
-		{kMenuPageFinaleHud, FinaleHudNudgeScreen},
-		{kMenuPageTankSpawnNotice, TankNoticeHudNudgeScreen},
-		{kMenuPageDirectorPhaseHud, DirectorPhaseHudNudgeScreen},
-		{kMenuPageLocalDirector, LocalDirectorNudgeScreen},
-		{kMenuPageKillStreakHud, KillStreakHudNudgeScreen},
-		{kMenuPageNetGraphHud, NetGraphHudNudgeScreen},
-		{kMenuPageMemoryHud, MemoryHudNudgeScreen},
-		{kMenuPageSiPresenceHud, SiPresenceHudNudgeScreen},
-		{kMenuPageBossPresenceHud, BossPresenceHudNudgeScreen},
-		{kMenuPageThrowNoticeHud, ThrowNoticeHudNudgeScreen},
-		{kMenuPageVoiceHud, VoiceHudNudgeScreen},
-		{kMenuPageUpgradeAmmoHud, UpgradeAmmoHudNudgeScreen},
-		{kMenuPageBwSelfHud, BwSelfHudNudgeScreen},
-		{kMenuPageKillFeed, KillFeedNudgeScreen},
-		{kMenuPageWitchStartleHud, WitchStartleHudNudgeScreen},
-		{kMenuPageLaserRoundNotice, LaserRoundHudNudgeScreen},
-		{kMenuPageSupplyScanHud, SupplyScanHudNudgeScreen},
-		{kMenuPageTankRockNotice, TankRockNoticeHudNudgeScreen},
-	};
-	for (const Route& route : kRoutes)
-		if (route.page == page) return route.nudge;
-	return nullptr;
-}
-
-static void MenuTickElimNudge() {
+// Holds move the current page's HUD: immediately, then every 40 ms after 220 ms.
+// A hold belongs to the page it started on: after a page change, park or close,
+// arrows are ignored until all of them have been released.
+static void MenuTickHudMove() {
 	static DWORD start = 0;
 	static DWORD last = 0;
-	const bool chatPosition = g_menuPage == kMenuPageChatUiPosition;
-	const bool ammoseg = g_menuPage == kMenuPageAmmoGfxHud && g_ammoGfxStyle == 1;
-	const bool lastnotice = g_menuPage == kMenuPageLastMusic && LastMusicMenuOptions().adjustSelection==2;
-	const bool routeprogress = g_menuPage == kMenuPageRouteProgressHud;
-	const bool cachehud = g_optCacheOffload && g_menuPage == kMenuPageCacheOffload;
-	const bool matealert = g_menuPage == kMenuPageMateLast || g_menuPage == kMenuPageMateLow || g_menuPage == kMenuPageMateSave;
-	const bool siwarn = g_menuPage == kMenuPageSiWarningHud;
-	const bool tonguecut = g_menuPage == kMenuPageTongueCutHud;
-	const bool scorehud = g_menuPage == kMenuPageChapStatsScoreHud;
-	const auto* overlayhud = OverlayHudRootMenuItemForPage(g_menuPage);
-	void (*conventional)(int, int) = MenuHudMoveNudge(g_menuPage);
-	if (!g_menuVisible || g_menuParked || (!conventional && !chatPosition && !lastnotice && !routeprogress && !cachehud && !matealert && !siwarn && !tonguecut && !ammoseg && !scorehud && !overlayhud)) {
-		start = 0;
+	static int heldPage = -1;
+	static bool waitRelease = false;
+	if (!g_menuVisible || g_menuParked) {
+		heldPage = -1;
 		return;
 	}
+	if (heldPage != g_menuPage) {
+		heldPage = g_menuPage;
+		start = 0;
+		waitRelease = true;
+	}
+	const MenuMoveOp move = MenuRouteMove(g_menuPage);
+	if (!move) return;
 	int dx = 0, dy = 0;
 	if (GetAsyncKeyState(VK_UP) & 0x8000) dy -= 1;
 	if (GetAsyncKeyState(VK_DOWN) & 0x8000) dy += 1;
@@ -1043,47 +761,22 @@ static void MenuTickElimNudge() {
 	if (GetAsyncKeyState(VK_RIGHT) & 0x8000) dx += 1;
 	if (!dx && !dy) {
 		start = 0;
+		waitRelease = false;
 		return;
 	}
+	if (waitRelease) return;
 	const bool fast = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
-	const int step = HudPositionStep(fast);
 	const DWORD now = GetTickCount();
-	auto apply = [&]() {
-		if (chatPosition) NativeUiMenuNudge(dx,dy,fast);
-		else if (conventional) conventional(dx * step, dy * step);
-		else if (ammoseg) { AmmoSegHudNudgeScreen(dx * step, dy * step); ClampAmmoSegHud(); }
-		else if (overlayhud) {
-			const auto& placement = overlayhud->placement;
-			placement.offsetX = ClampAdd(placement.offsetX, dx * step, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
-			placement.offsetY = ClampAdd(placement.offsetY, dy * step, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
-			RequestDeferredSettingsSave(GetTickCount() + 400u);
-		}
-		else if (lastnotice) LastMusicNudgeNotice(dx * step, dy * step);
-		else if (routeprogress) HudNudgeAbs(&g_routeProgressAbs, &g_routeProgressX, &g_routeProgressY, 4, dx * step, dy * step);
-		else if (cachehud) HudNudgeAbs(&g_cacheHudAbs, &g_cacheHudOffX, &g_cacheHudOffY,
-			g_cacheHudAlign, dx * step, dy * step);
-		else if (matealert) {
-			const int kind = g_menuPage == kMenuPageMateLast ? 0 : (g_menuPage == kMenuPageMateLow ? 1 : 2);
-			MateAlertNudgeScreen(kind, dx * step, dy * step);
-		}
-		else if (siwarn) { HudNudgeAbs(&g_siWarnAbs, &g_siWarnOffX, &g_siWarnOffY, g_siWarnAlign, dx * step, dy * step); ClampSiWarningHud(); }
-		else if (tonguecut) { HudNudgeAbs(&g_tongueCutAbs, &g_tongueCutOffX, &g_tongueCutOffY, g_tongueCutAlign, dx * step, dy * step); ClampTongueCutHud(); }
-		else if (scorehud) {
-			if (ChapStatsScoreHudNudgeScreen(dx * step, dy * step)) {
-				RequestDeferredSettingsSave(GetTickCount() + 400u);
-			}
-		}
-	};
 	if (!start) {
 		start = now;
 		last = now;
-		apply();
+		move(dx, dy, fast);
 		return;
 	}
 	if (now - start < 220) return;
 	if (now - last < 40) return;
 	last = now;
-	apply();
+	move(dx, dy, fast);
 }
 
 void MenuTick() {
@@ -1125,8 +818,7 @@ void MenuTick() {
 		g_menuParked = false;
 		Log("menu unparked");
 	}
-	if (g_menuVisible && !g_menuParked)
-		MenuTickElimNudge();
+	MenuTickHudMove();
 	// Destroy any leftover 1.4.5 Win32 menu HWND (engine draw needs none).
 	if (g_menuHwnd)
 		MenuDestroyWindow();

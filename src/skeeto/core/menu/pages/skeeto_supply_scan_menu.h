@@ -43,9 +43,7 @@ inline constexpr bool SupplyScanAdjustable(SupplyScanMenuAction action) {
 		|| action == SupplyScanMenuAction::ColorThrow || action == SupplyScanMenuAction::ColorWeapon;
 }
 inline const SupplyScanMenuItem* SupplyScanMenuItemAt(int subpage, int digit) {
-	if (subpage < 0 || digit < 1 || digit > kMenuItemsPerPage) return nullptr;
-	const int index = subpage * kMenuItemsPerPage + digit - 1;
-	return index >= 0 && index < SupplyScanMenuCount() ? &kSupplyScanMenuItems[index] : nullptr;
+	return MenuRowAt(kSupplyScanMenuItems, subpage, digit);
 }
 
 struct SupplyScanFilterCatItem { UiId id; const wchar_t* text; int cat; };
@@ -83,8 +81,8 @@ void ClientPerfMenuPaint(Line line, Rule rule, Footer footerNav,
 	y = SurfWrapDesign(y, cHint, UiText(UiId::ClientPerfHint,
 		L"    按组写入 ConVar；关闭还原本组。不含加载提速已管的 mod_load_*。收益因机而异，默认关。"), MenuHintGap());
 	const bool host = ListenDetectHost();
-	for (int digit = 1; digit <= ClientPerfMenuCount(); ++digit) {
-		const ClientPerfMenuItem* item = ClientPerfMenuItemAt(digit);
+	for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
+		const ClientPerfMenuItem* item = ClientPerfMenuItemAt(g_menuSub, digit);
 		if (!item) break;
 		const int group = ClientPerfGroupFromAction(item->action);
 		const bool locked = item->action == ClientPerfMenuAction::ToggleListenNet && !host;
@@ -259,8 +257,8 @@ void SupplyScanMenuPaintBundle(Line line, Rule rule, Footer footerNav, PageNav p
 		const int lh = MenuDesignLineH();
 		y = SurfWrapDesign(y, cHint, UiText(UiId::SupplyScanHudToggleHint,
 			L"    显示这一次扫描到的物资和数量。方向键挪位置，Shift 大步。"), MenuHintGap());
-		for (int i = 0; i < SinglePageMenuItemCount(kSupplyScanHudMenuItems); ++i) {
-			const int digit = i + 1;
+		for (int i = MenuRowBegin(kSupplyScanHudMenuItems, g_menuSub); i < MenuRowEnd(kSupplyScanHudMenuItems, g_menuSub); ++i) {
+			const int digit = MenuRowDigit(i);
 			COLORREF rowColor = cText;
 			switch (kSupplyScanHudMenuItems[i].action) {
 			case SupplyScanHudMenuAction::Toggle:

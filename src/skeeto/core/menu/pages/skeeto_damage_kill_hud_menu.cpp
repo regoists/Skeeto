@@ -7,12 +7,11 @@
 bool DamageKillHudMenuKey(int digit) {
     if (g_menuPage != kMenuPageDamageKillHud) return false;
     if (digit == 0) {
-        g_menuPage = kMenuPageHitFeedback;
-        g_menuSub = 0;
+        MenuNavigate(kMenuPageHitFeedback);
         EngClientCmd("play buttons/button11");
         return true;
     }
-    const auto* item = SinglePageMenuItemAt(kDamageKillHudMenuItems, g_menuSub, digit);
+    const auto* item = MenuRowAt(kDamageKillHudMenuItems, g_menuSub, digit);
     if (!item) return false;
     switch (item->action) {
     case DamageKillHudAction::Toggle:
@@ -48,7 +47,7 @@ bool DamageKillHudMenuKey(int digit) {
 
 bool DamageKillHudMenuAdjust(int dir) {
     if (g_menuPage != kMenuPageDamageKillHud) return false;
-    const auto* item = SinglePageMenuItemAt(kDamageKillHudMenuItems, g_menuSub, MenuChoiceDigit());
+    const auto* item = MenuRowAt(kDamageKillHudMenuItems, g_menuSub, MenuChoiceDigit());
     if (!item) return true;
     if (item->action == DamageKillHudAction::Mode) {
         g_damageKillHud.mode = static_cast<DamageKillPopupMode>(MenuCycleWrap(static_cast<int>(g_damageKillHud.mode),

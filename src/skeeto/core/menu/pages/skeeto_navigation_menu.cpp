@@ -37,15 +37,13 @@ bool NavigationMenuKey(int digit) {
 		|| g_menuPage == kMenuPageNavWeapons)) return false;
 	const bool categoryRoot = g_menuPage == kMenuPageNavigation;
 	if (digit == 0) {
-		g_menuPage = categoryRoot ? 0 : kMenuPageNavigation;
-		g_menuSub = 0;
+		MenuNavigate(categoryRoot ? 0 : kMenuPageNavigation);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
 	if (categoryRoot) {
 		if (digit >= 1 && digit <= NavCategoryItemCount()) {
-			g_menuPage = kNavCategoryItems[digit - 1].targetPage;
-			g_menuSub = 0;
+			MenuNavigate(kNavCategoryItems[digit - 1].targetPage);
 			EngClientCmd("play buttons/button14");
 			return true;
 		}
@@ -90,13 +88,12 @@ bool NavigationMenuKey(int digit) {
 bool RouteProgressHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageRouteProgressHud) return false;
 	if (digit == 0) {
-		g_menuPage = kMenuPageSkeetoScript;
-		g_menuSub = 1;
+		MenuNavigate(kMenuPageSkeetoScript);
 		MenuMarkDirty();
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const RouteProgressHudMenuItem* item = SinglePageMenuItemAt(kRouteProgressHudMenuItems, g_menuSub, digit);
+	const RouteProgressHudMenuItem* item = MenuRowAt(kRouteProgressHudMenuItems, g_menuSub, digit);
 	if (!item) return true;
 	switch (item->action) {
 	case RouteProgressHudMenuAction::Toggle:

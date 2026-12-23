@@ -50,7 +50,7 @@ To add a suite:
 1. Append its id before `HudSuite::Count`.
 2. Add `hud/suites/<name>/` with `_suite.h`, `_layout.cpp` and `_art.cpp`, then add one case to `skeeto_hud_suite_registry.cpp`.
 3. Add its key to `kSuiteKeys` in `settings/skeeto_hud_gate_settings.cpp`.
-4. Add its menu entry: page ids, names, the tables and titles in `menu/pages/skeeto_custom_hud_hub_menu.h`, and the page cases in `menu/shell/skeeto_menu_paint_engine.cpp` and `bus/skeeto_client_runtime.cpp`. Regenerate with `tools/generate_menu_discovery.py`.
+4. Add its menu entry: page ids, names, the tables and titles in `menu/pages/skeeto_custom_hud_hub_menu.h`, and one row per page in `menu/shell/skeeto_menu_routes.inl`. Regenerate with `tools/generate_menu_discovery.py`.
 5. Run `tools/generate_core_sources.py`, add it to the suite lists in `tools/tests/test_hud_suite_draws.py` and `test_hud_suites.py`, and accept the new cells with `--update`. Existing cells must not change.
 
 ## Includes and build registration
