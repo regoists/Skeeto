@@ -45,7 +45,7 @@
       "reason": "existing debt at gate introduction"
     },
     "hud/satellite/skeeto_satellite_hud.cpp": {
-      "lines": 2250,
+      "lines": 1850,
       "reason": "existing debt at gate introduction"
     },
     "hud/signal/skeeto_signal_art.cpp": {
