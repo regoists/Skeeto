@@ -41,7 +41,6 @@ bool SamplePlayingCamera(const void* ent, bool& third, bool& shoulder);
 void FpbPaintPump();
 void FpbEndSession();
 void FpbResetTrack();
-void FreecamFpbSettingsResetDefaults();
 bool FpbLoadProfiles();
 bool FpbEnsureProfilesLoaded(); // Retries a failed load; false means do not modify.
 bool FpbSaveProfiles();

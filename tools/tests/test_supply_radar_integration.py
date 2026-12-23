@@ -48,8 +48,8 @@ class SupplyRadarIntegration(unittest.TestCase):
 
     def test_default_off(self):
         self.assertIn("bool g_optSupplyRadar = false;", RUNTIME)
-        load = block(RUNTIME, r"^static void LoadSettings\(")
-        self.assertIn("skeeto_nav::RadarResetDefaults();", load)
+        reset = block(NAV_SETTINGS, r"^void NavigationSettingsResetDefaults\(")
+        self.assertIn("skeeto_nav::RadarResetDefaults();", reset)
 
     def test_all_settings_save_and_load(self):
         save = block(NAV_SETTINGS, r"^(?:static )?void NavigationSettingsSave\(")

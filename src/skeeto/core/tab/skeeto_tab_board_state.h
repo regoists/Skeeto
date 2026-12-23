@@ -12,9 +12,6 @@ struct TabBoardDisplaySettings {
 
 TabBoardDisplaySettings& TabBoardDisplay();
 const PanelStyle& TabBoardDefaultStyle();
-void TabBoardResetSettings();
-bool TabBoardLoadSetting(const char* line);
-void TabBoardSaveSettings(FILE* file);
 
 // The event and Paint callers resolve player identity before updating the ledger.
 void TabBoardRecordKill(int creditedUserId, int kind);

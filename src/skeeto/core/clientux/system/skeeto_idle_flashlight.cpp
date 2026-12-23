@@ -25,13 +25,6 @@ constexpr int kFCvarHidden = (1 << 4);
 constexpr int kFCvarCheat = (1 << 14);
 constexpr int kFCvarClientCmdCanExecute = (1 << 30);
 
-void IdleFlashlightSettingsResetDefaults() {
-	g_optClientIdleFlashlight = false;
-	g_optClientIdleViewRestore = false;
-	g_optClientIdlePersonRestore = false;
-	g_optClientIdleWepRestore = false;
-}
-
 DWORD g_idleSwapHudQuietUntil = 0; // remote listen=0: brief HUD/vgui defer after server idle-swap
 int g_idleFlashWantOn = -1;
 bool g_idleFlashArmed = false;
@@ -812,28 +805,16 @@ void IdleFlashlightPump() {
 	Log("idle-flashlight: one toggle want=%d have=%d", g_idleFlashWantOn, on);
 }
 
-static void IdleSettingsSave(FILE* f) {
-	if (!f) return;
-	fprintf(f, "client_idle_flashlight=%d\n", g_optClientIdleFlashlight ? 1 : 0);
-	fprintf(f, "client_idle_view_restore=%d\n", g_optClientIdleViewRestore ? 1 : 0);
-	fprintf(f, "client_idle_person_restore=%d\n", g_optClientIdlePersonRestore ? 1 : 0);
-	fprintf(f, "client_idle_weapon_restore=%d\n", g_optClientIdleWepRestore ? 1 : 0);
-}
-static void IdleSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	int v = 0;
-	if (!_stricmp(key, "client_idle_flashlight") && sscanf(value, "%d", &v) == 1)
-		g_optClientIdleFlashlight = v != 0;
-	else if (!_stricmp(key, "client_idle_view_restore") && sscanf(value, "%d", &v) == 1)
-		g_optClientIdleViewRestore = v != 0;
-	else if (!_stricmp(key, "client_idle_person_restore") && sscanf(value, "%d", &v) == 1)
-		g_optClientIdlePersonRestore = v != 0;
-	else if (!_stricmp(key, "client_idle_weapon_restore") && sscanf(value, "%d", &v) == 1)
-		g_optClientIdleWepRestore = v != 0;
-}
-struct IdleSettingsReg {
-	IdleSettingsReg() {
-		SkeetoSettingsRegister({ "idle_flashlight", &IdleSettingsSave, &IdleSettingsLoad, &IdleFlashlightSettingsResetDefaults });
+static const SkeetoSettingsField kIdleFlashlightFields[] = {
+	SkeetoField("client_idle_flashlight", g_optClientIdleFlashlight),
+	SkeetoField("client_idle_view_restore", g_optClientIdleViewRestore),
+	SkeetoField("client_idle_person_restore", g_optClientIdlePersonRestore),
+	SkeetoField("client_idle_weapon_restore", g_optClientIdleWepRestore),
+};
+
+struct IdleFlashlightSettingsReg {
+	IdleFlashlightSettingsReg() {
+		SkeetoSettingsRegisterFields("idle_flashlight", kIdleFlashlightFields);
 	}
 };
-static IdleSettingsReg g_idleSettingsReg;
+static IdleFlashlightSettingsReg g_idleFlashlightSettingsReg;

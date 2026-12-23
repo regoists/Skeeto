@@ -912,63 +912,24 @@ void TongueCutHudPaint() {
 	TongueCutHudDraw(now, preview);
 }
 
-void TongueCutSettingsResetDefaults() {
-	g_optClientTongueCutHud = false;
-	g_tongueCutStyle = 0;
-	g_tongueCutAbs = false;
-	g_tongueCutAlign = 4;
-	g_tongueCutOffX = 0;
-	g_tongueCutOffY = 300;
-	g_tongueCutScale = 100;
-	g_tongueCutReady = true;
-	g_tongueCutResult = true;
-	g_tongueCutNetComp = true;
-	g_tongueCutOffsetMs = 0;
-	g_tongueCutFlashMs = 250;
-}
+static const SkeetoSettingsField kTongueCutFields[] = {
+	SkeetoField("client_tongue_cut_hud", g_optClientTongueCutHud),
+	SkeetoField("tongue_cut_hud_style", g_tongueCutStyle),
+	SkeetoField("tongue_cut_hud_abs", g_tongueCutAbs),
+	SkeetoField("tongue_cut_hud_align", g_tongueCutAlign),
+	SkeetoField("tongue_cut_hud_off_x", g_tongueCutOffX),
+	SkeetoField("tongue_cut_hud_off_y", g_tongueCutOffY),
+	SkeetoField("tongue_cut_hud_scale", g_tongueCutScale),
+	SkeetoField("tongue_cut_ready", g_tongueCutReady),
+	SkeetoField("tongue_cut_result", g_tongueCutResult),
+	SkeetoField("tongue_cut_net_comp", g_tongueCutNetComp),
+	SkeetoField("tongue_cut_offset_ms", g_tongueCutOffsetMs),
+	SkeetoField("tongue_cut_flash_ms", g_tongueCutFlashMs),
+};
 
-static void TongueCutSettingsSave(FILE* f) {
-	if (!f) return;
-	fprintf(f, "client_tongue_cut_hud=%d\n", g_optClientTongueCutHud ? 1 : 0);
-	fprintf(f, "tongue_cut_hud_style=%d\ntongue_cut_hud_abs=%d\ntongue_cut_hud_align=%d\n",
-		g_tongueCutStyle, g_tongueCutAbs ? 1 : 0, g_tongueCutAlign);
-	fprintf(f, "tongue_cut_hud_off_x=%d\ntongue_cut_hud_off_y=%d\ntongue_cut_hud_scale=%d\n",
-		g_tongueCutOffX, g_tongueCutOffY, g_tongueCutScale);
-	fprintf(f, "tongue_cut_ready=%d\ntongue_cut_result=%d\ntongue_cut_net_comp=%d\n",
-		g_tongueCutReady ? 1 : 0, g_tongueCutResult ? 1 : 0, g_tongueCutNetComp ? 1 : 0);
-	fprintf(f, "tongue_cut_offset_ms=%d\ntongue_cut_flash_ms=%d\n", g_tongueCutOffsetMs, g_tongueCutFlashMs);
-}
-static void TongueCutSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	int v = 0;
-	if (!_stricmp(key, "client_tongue_cut_hud") && sscanf(value, "%d", &v) == 1)
-		g_optClientTongueCutHud = v != 0;
-	else if (!_stricmp(key, "tongue_cut_hud_style") && sscanf(value, "%d", &v) == 1)
-		g_tongueCutStyle = v;
-	else if (!_stricmp(key, "tongue_cut_hud_abs") && sscanf(value, "%d", &v) == 1)
-		g_tongueCutAbs = v != 0;
-	else if (!_stricmp(key, "tongue_cut_hud_align") && sscanf(value, "%d", &v) == 1)
-		g_tongueCutAlign = v;
-	else if (!_stricmp(key, "tongue_cut_hud_off_x") && sscanf(value, "%d", &v) == 1)
-		g_tongueCutOffX = v;
-	else if (!_stricmp(key, "tongue_cut_hud_off_y") && sscanf(value, "%d", &v) == 1)
-		g_tongueCutOffY = v;
-	else if (!_stricmp(key, "tongue_cut_hud_scale") && sscanf(value, "%d", &v) == 1)
-		g_tongueCutScale = v;
-	else if (!_stricmp(key, "tongue_cut_ready") && sscanf(value, "%d", &v) == 1)
-		g_tongueCutReady = v != 0;
-	else if (!_stricmp(key, "tongue_cut_result") && sscanf(value, "%d", &v) == 1)
-		g_tongueCutResult = v != 0;
-	else if (!_stricmp(key, "tongue_cut_net_comp") && sscanf(value, "%d", &v) == 1)
-		g_tongueCutNetComp = v != 0;
-	else if (!_stricmp(key, "tongue_cut_offset_ms") && sscanf(value, "%d", &v) == 1)
-		g_tongueCutOffsetMs = v;
-	else if (!_stricmp(key, "tongue_cut_flash_ms") && sscanf(value, "%d", &v) == 1)
-		g_tongueCutFlashMs = v;
-}
 struct TongueCutSettingsReg {
 	TongueCutSettingsReg() {
-		SkeetoSettingsRegister({ "tongue_cut", &TongueCutSettingsSave, &TongueCutSettingsLoad, &TongueCutSettingsResetDefaults });
+		SkeetoSettingsRegisterFields("tongue_cut", kTongueCutFields);
 	}
 };
 static TongueCutSettingsReg g_tongueCutSettingsReg;

@@ -31,46 +31,11 @@ void FireGateOverlaySettings::ResetPlacement() {
 	side = defaults.side;
 }
 
-void OverlayHudResetSettings() {
-	g_overlayHudSettings = {};
-}
-
 void OverlayHudSettingsLoadBegin() {
 	g_overlayHudLoadPending = {};
 }
 
-bool OverlayHudLoadSetting(const char* line, OverlayHudLoadState& pending) {
-	auto& ammo = g_overlayHudSettings.ammo;
-	auto& reload = g_overlayHudSettings.reload;
-	auto& fire = g_overlayHudSettings.fire;
-	int v;
-	if (sscanf(line, "ammo_arc_overlay=%d", &v) == 1) { ammo.enabled = v != 0; return true; }
-	if (sscanf(line, "ammo_arc_overlay_ox=%d", &v) == 1) { ammo.offsetX = v; pending.sawAmmoOffsetX = true; return true; }
-	if (sscanf(line, "ammo_arc_overlay_oy=%d", &v) == 1) { ammo.offsetY = v; return true; }
-	if (sscanf(line, "ammo_arc_overlay_scale=%d", &v) == 1) { ammo.scale = v; return true; }
-	if (sscanf(line, "ammo_arc_overlay_side=%d", &v) == 1) { ammo.side = v; pending.sawAmmoSide = true; return true; }
-	if (sscanf(line, "ammo_arc_overlay_text=%d", &v) == 1) { ammo.showText = v != 0; return true; }
-	if (sscanf(line, "ammo_arc_overlay_cursor_color=%d", &v) == 1) { ammo.cursorColor = v; return true; }
-
-	if (sscanf(line, "reload_ring_overlay_color=%d", &v) == 1) { reload.color = v; return true; }
-	if (sscanf(line, "reload_ring_overlay_hide_xhair=%d", &v) == 1) { reload.hideCrosshair = v != 0; return true; }
-	if (sscanf(line, "reload_ring_overlay=%d", &v) == 1) { reload.enabled = v != 0; return true; }
-	if (sscanf(line, "reload_ring_overlay_ox=%d", &v) == 1) { reload.offsetX = v; return true; }
-	if (sscanf(line, "reload_ring_overlay_oy=%d", &v) == 1) { reload.offsetY = v; return true; }
-	if (sscanf(line, "reload_ring_overlay_size=%d", &v) == 1) { reload.size = v; return true; }
-
-	if (sscanf(line, "fire_gate_overlay_reload=%d", &v) == 1) { fire.showReload = v != 0; return true; }
-	if (sscanf(line, "fire_gate_overlay_fire=%d", &v) == 1) { fire.showFire = v != 0; return true; }
-	if (sscanf(line, "fire_gate_overlay=%d", &v) == 1) { fire.enabled = v != 0; return true; }
-	if (sscanf(line, "fire_gate_overlay_ox=%d", &v) == 1) { fire.offsetX = v; return true; }
-	if (sscanf(line, "fire_gate_overlay_oy=%d", &v) == 1) { fire.offsetY = v; return true; }
-	if (sscanf(line, "fire_gate_overlay_size=%d", &v) == 1) { fire.size = v; return true; }
-	if (sscanf(line, "fire_gate_overlay_side=%d", &v) == 1) { fire.side = v; return true; }
-
-	return false;
-}
-
-bool OverlayHudMigrateAmmoAnchor(const OverlayHudLoadState& pending) {
+static bool OverlayHudMigrateAmmoAnchor(const OverlayHudLoadState& pending) {
 	// Before four-way positioning, X stored the circle's absolute crosshair offset.
 	// The new layout adds its 76px side anchor, so remove that anchor once for
 	// released configs that have the old X key but no side key.
@@ -102,42 +67,42 @@ void OverlayHudClampSettings() {
 	reload.color = std::clamp(reload.color, 0, kOverlayHudColorCount - 1);
 }
 
-void OverlayHudSaveSettings(FILE* f) {
-	const auto& ammo = g_overlayHudSettings.ammo;
-	const auto& reload = g_overlayHudSettings.reload;
-	const auto& fire = g_overlayHudSettings.fire;
-	fprintf(f,
-		"ammo_arc_overlay=%d\nammo_arc_overlay_ox=%d\nammo_arc_overlay_oy=%d\nammo_arc_overlay_scale=%d\n"
-		"reload_ring_overlay=%d\nreload_ring_overlay_ox=%d\nreload_ring_overlay_oy=%d\nreload_ring_overlay_size=%d\n",
-		ammo.enabled ? 1 : 0, ammo.offsetX, ammo.offsetY, ammo.scale,
-		reload.enabled ? 1 : 0, reload.offsetX, reload.offsetY, reload.size);
-	fprintf(f, "ammo_arc_overlay_text=%d\nammo_arc_overlay_side=%d\n", ammo.showText ? 1 : 0, ammo.side);
-	fprintf(f, "reload_ring_overlay_hide_xhair=%d\n", reload.hideCrosshair ? 1 : 0);
-	fprintf(f, "ammo_arc_overlay_cursor_color=%d\nreload_ring_overlay_color=%d\n", ammo.cursorColor, reload.color);
-	fprintf(f, "fire_gate_overlay=%d\nfire_gate_overlay_ox=%d\nfire_gate_overlay_oy=%d\nfire_gate_overlay_size=%d\nfire_gate_overlay_side=%d\n",
-		fire.enabled ? 1 : 0, fire.offsetX, fire.offsetY, fire.size, fire.side);
-	fprintf(f, "fire_gate_overlay_reload=%d\nfire_gate_overlay_fire=%d\n",
-		fire.showReload, fire.showFire);
-}
-
-static void OverlayHudSettingsLoad(const char* key, const char* value) {
-	if (!key || !key[0] || !value) return;
-	if (strncmp(key, "ammo_arc_overlay", 16) != 0 && strncmp(key, "reload_ring_overlay", 19) != 0
-		&& strncmp(key, "fire_gate_overlay", 17) != 0)
-		return;
-	char line[192];
-	const int n = snprintf(line, sizeof(line), "%s=%s", key, value);
-	if (n <= 0 || n >= (int)sizeof(line)) return;
-	OverlayHudLoadSetting(line, g_overlayHudLoadPending);
-}
-
 bool OverlayHudSettingsLoadEnd() {
 	return OverlayHudMigrateAmmoAnchor(g_overlayHudLoadPending);
 }
 
+#define AMMO g_overlayHudSettings.ammo
+#define RELOAD g_overlayHudSettings.reload
+#define FIRE g_overlayHudSettings.fire
+static const SkeetoSettingsField kOverlayHudFields[] = {
+	SkeetoField("ammo_arc_overlay", AMMO.enabled),
+	SkeetoField("ammo_arc_overlay_ox", AMMO.offsetX).OnSet([] { g_overlayHudLoadPending.sawAmmoOffsetX = true; }),
+	SkeetoField("ammo_arc_overlay_oy", AMMO.offsetY),
+	SkeetoField("ammo_arc_overlay_scale", AMMO.scale),
+	SkeetoField("reload_ring_overlay", RELOAD.enabled),
+	SkeetoField("reload_ring_overlay_ox", RELOAD.offsetX),
+	SkeetoField("reload_ring_overlay_oy", RELOAD.offsetY),
+	SkeetoField("reload_ring_overlay_size", RELOAD.size),
+	SkeetoField("ammo_arc_overlay_text", AMMO.showText),
+	SkeetoField("ammo_arc_overlay_side", AMMO.side).OnSet([] { g_overlayHudLoadPending.sawAmmoSide = true; }),
+	SkeetoField("reload_ring_overlay_hide_xhair", RELOAD.hideCrosshair),
+	SkeetoField("ammo_arc_overlay_cursor_color", AMMO.cursorColor),
+	SkeetoField("reload_ring_overlay_color", RELOAD.color),
+	SkeetoField("fire_gate_overlay", FIRE.enabled),
+	SkeetoField("fire_gate_overlay_ox", FIRE.offsetX),
+	SkeetoField("fire_gate_overlay_oy", FIRE.offsetY),
+	SkeetoField("fire_gate_overlay_size", FIRE.size),
+	SkeetoField("fire_gate_overlay_side", FIRE.side),
+	SkeetoField("fire_gate_overlay_reload", FIRE.showReload),
+	SkeetoField("fire_gate_overlay_fire", FIRE.showFire),
+};
+#undef AMMO
+#undef RELOAD
+#undef FIRE
+
 struct OverlayHudSettingsReg {
 	OverlayHudSettingsReg() {
-		SkeetoSettingsRegister({ "overlay_hud", &OverlayHudSaveSettings, &OverlayHudSettingsLoad, &OverlayHudResetSettings });
+		SkeetoSettingsRegisterFields("overlay_hud", kOverlayHudFields, nullptr, nullptr, true);
 	}
 };
 static OverlayHudSettingsReg g_overlayHudSettingsReg;

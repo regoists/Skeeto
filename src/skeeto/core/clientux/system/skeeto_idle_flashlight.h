@@ -1,7 +1,6 @@
 #pragma once
 // Idle flashlight / view / person / weapon restore — true TU
 #include <Windows.h>
-void IdleFlashlightSettingsResetDefaults();
 void IdleFlashlightPump();
 void IdleFlashlightRoundBoundary();
 bool IdleFlashlightDeferredBrightness(float& value);

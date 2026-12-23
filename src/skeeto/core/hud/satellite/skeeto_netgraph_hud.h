@@ -11,7 +11,6 @@ void NetGraphHudSample();
 void NetGraphHudCompact(wchar_t (&out)[96]);
 void NetGraphHudNudgeScreen(int dx, int dy);
 void NetGraphHudClearSample();
-void NetGraphSettingsResetDefaults();
 void NetGraphHudApplyVanilla(bool enable);
 float NetGraphHudLerpMsFrom(void* interpVar, void* ratioVar, void* rateVar);
 

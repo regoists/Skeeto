@@ -13,6 +13,8 @@ DWORD TestTick() { return tick; }
 #define GetTickCount TestTick
 #include "hud/world/skeeto_tank_rock_path.cpp"
 #undef GetTickCount
+#include "settings/skeeto_settings_registry.cpp"
+#include "settings/skeeto_settings_fields.cpp"
 #include "settings/skeeto_tank_rock_path_settings.cpp"
 #include <cassert>
 #include <limits>
@@ -25,6 +27,7 @@ struct Ent {
 	float sim = 0;
 	Vec origin{}, launch{}, vel{};
 };
+void Log(const char*, ...) {}
 Ent tank, rock, prop;
 bool dormant = false, haveTrace = true, removed = false;
 bool g_optWorldRockSkeet = false;
@@ -44,8 +47,6 @@ RecvTable tbl{nullptr, 0, nullptr, "DT_BaseCSGrenadeProjectile"};
 RecvTable other{nullptr, 0, nullptr, "DT_MolotovProjectile"};
 ClientClass cls{nullptr, nullptr, "CBaseCSGrenadeProjectile", &tbl};
 ClientClass nonRock{nullptr, nullptr, "CMolotovProjectile", &other};
-SkeetoSettingsModule opts{};
-bool SkeetoSettingsRegister(const SkeetoSettingsModule& mod) { opts = mod; return true; }
 
 const unsigned* __fastcall Ref(void* object, void*) { return &static_cast<Ent*>(object)->handle; }
 int __fastcall Model(void*, void*, const char* name) { return std::strstr(name,"concrete") ? 55 : 56; }
@@ -102,15 +103,14 @@ void frame(bool visible = true, unsigned map = 1) {
 	TankRockPathPaint();
 }
 int main() {
-	assert(opts.reset && opts.load && opts.save);
 	assert(!TankRockPathEnabled());
 	frame();
 	assert(lookups == 0 && traces == 0 && lines == 0);
-	opts.load("world_tank_rock_path","1");
+	SkeetoSettingsLoadLine("world_tank_rock_path=1");
 	assert(TankRockPathEnabled());
 	FILE* temp = nullptr;
 	assert(tmpfile_s(&temp) == 0 && temp);
-	opts.save(temp);
+	assert(SkeetoSettingsSaveAll(temp));
 	rewind(temp);
 	char text[40]{};
 	assert(fgets(text, sizeof text, temp) && std::strcmp(text,"world_tank_rock_path=1\n") == 0);
@@ -165,7 +165,7 @@ int main() {
 	assert(state.map == 2 && state.tracks[0].trailCount == 1);
 	frame(false,2);
 	assert(!state.active && state.tracks[0].index == 0);
-	opts.reset();
+	SkeetoSettingsResetAll();
 	assert(!TankRockPathEnabled());
 	frame();
 	assert(!state.active);

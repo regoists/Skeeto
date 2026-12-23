@@ -8,7 +8,7 @@
 
 bool g_optFireGateHud = false;
 bool g_fireGateHudReload=true,g_fireGateHudFire=true;
-bool g_fireGateHudAbs = false;
+bool g_fireGateHudAbs = true; // always absolute from center after first place
 int g_fireGateHudOffX = 0; // from screen center
 int g_fireGateHudOffY = 0;
 int g_fireGateHudSize = 56; // radius px at 1080p-ish; clamped

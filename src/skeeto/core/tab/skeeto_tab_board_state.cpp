@@ -15,50 +15,46 @@ static bool g_tbCkptSubtractBase = false;
 TabBoardDisplaySettings& TabBoardDisplay() { return g_display; }
 const PanelStyle& TabBoardDefaultStyle() { return kDisplayDefaults.style; }
 
-void TabBoardResetSettings() {
-	TabBoardResetInputDefaults();
-	g_display = kDisplayDefaults;
+static void TabBoardEnabledSave(FILE* f) {
+	fprintf(f, "tab_board=%d\n", TabBoardEnabled() ? 1 : 0);
 }
 
-bool TabBoardLoadSetting(const char* line) {
-	int v = 0;
-	if (TabBoardLoadInputSetting(line)) return true;
-	if (sscanf(line, "tab_board_scale=%d", &v) == 1) { g_display.scale = HudClampScale(v); return true; }
-	if (sscanf(line, "tab_board_res_scale=%d", &v) == 1) { g_display.resolutionScale = v != 0; return true; }
-	if (sscanf(line, "tab_board_alpha=%d", &v) == 1) { g_display.style.alpha = v < 60 ? 60 : (v > 100 ? 100 : (v / 10) * 10); return true; }
-	if (PanelStyleLoadLine(line, "tab_board_style_", &g_display.style)) return true;
-	if (sscanf(line, "tab_board_si_status=%d", &v) == 1) { g_display.showSpecialStatus = v != 0; return true; }
-	if (sscanf(line, "tab_board_max_rows=%d", &v) == 1) {
-		g_display.maxRows = v <= 8 ? 8 : (v <= 12 ? 12 : (v <= 16 ? 16 : (v <= 24 ? 24 : 32)));
-		return true;
-	}
-	return false;
+static void TabBoardDoubleTapSave(FILE* f) {
+	fprintf(f, "tab_board_double_ms=%d\n", TabBoardDoubleTapMs());
 }
 
-void TabBoardSaveSettings(FILE* f) {
-	fprintf(f, "tab_board=%d\ntab_board_scale=%d\ntab_board_res_scale=%d\ntab_board_alpha=%d\ntab_board_double_ms=%d\n",
-		TabBoardEnabled() ? 1 : 0, g_display.scale, g_display.resolutionScale ? 1 : 0,
-		g_display.style.alpha, TabBoardDoubleTapMs());
-	fprintf(f, "tab_board_si_status=%d\ntab_board_max_rows=%d\n", g_display.showSpecialStatus ? 1 : 0, g_display.maxRows);
-	PanelStyleSave(f, "tab_board_style_", g_display.style);
-}
-
-static void TabBoardSettingsLoad(const char* key, const char* value) {
-	if (!key || !key[0] || !value) return;
+// Input bindings and the shared panel style keep their own parsers.
+static void TabBoardCustomLoad(const char* key, const char* value) {
 	if (strncmp(key, "tab_board", 9) != 0) return;
 	char line[384];
 	const int n = snprintf(line, sizeof(line), "%s=%s", key, value);
 	if (n <= 0 || n >= (int)sizeof(line)) return;
-	TabBoardLoadSetting(line);
+	if (!TabBoardLoadInputSetting(line))
+		PanelStyleLoadLine(line, "tab_board_style_", &g_display.style);
 }
+
+static void TabBoardSettingsReset() {
+	TabBoardResetInputDefaults();
+	g_display = kDisplayDefaults;
+}
+
+static const SkeetoSettingsField kTabBoardFields[] = {
+	SkeetoCustomLines(&TabBoardEnabledSave),
+	SkeetoField("tab_board_scale", g_display.scale).Normalize([](int v) -> int { return HudClampScale(v); }),
+	SkeetoField("tab_board_res_scale", g_display.resolutionScale),
+	SkeetoField("tab_board_alpha", g_display.style.alpha).Normalize([](int v) -> int { return v < 60 ? 60 : (v > 100 ? 100 : (v / 10) * 10); }),
+	SkeetoCustomLines(&TabBoardDoubleTapSave),
+	SkeetoField("tab_board_si_status", g_display.showSpecialStatus),
+	SkeetoField("tab_board_max_rows", g_display.maxRows).Normalize([](int v) -> int { return v <= 8 ? 8 : (v <= 12 ? 12 : (v <= 16 ? 16 : (v <= 24 ? 24 : 32))); }),
+	SkeetoCustomLines([](FILE* f) { PanelStyleSave(f, "tab_board_style_", g_display.style); }),
+};
 
 struct TabBoardSettingsReg {
 	TabBoardSettingsReg() {
-		SkeetoSettingsRegister({ "tab_board", &TabBoardSaveSettings, &TabBoardSettingsLoad, &TabBoardResetSettings });
+		SkeetoSettingsRegisterFields("tab_board", kTabBoardFields, &TabBoardCustomLoad, &TabBoardSettingsReset, true);
 	}
 };
 static TabBoardSettingsReg g_tabBoardSettingsReg;
-
 struct TabKillRec { int userid; int ci; int si; int sk; int ciBase; int siBase; bool ckptArmed; };
 static TabKillRec g_tbKills[64];
 static int g_tbKillN = 0;

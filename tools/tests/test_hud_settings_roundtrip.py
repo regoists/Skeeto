@@ -102,12 +102,12 @@ HOST_DISPATCH_LOOP
 
     Write(path, "caphud=0\ncaphud=1\ncaphud_font=29\n");
     assert(settings.Open(path));
-    CapHudResetSettingsForLoad();
-    bool hadLayoutFont = false;
+    SkeetoSettingsResetAll();
+    CapHudSettingsLoadBegin();
     while (char* line = settings.Next()) {
-        if (!settings.IsDuplicate()) assert(CapHudLoadSetting(line, hadLayoutFont));
+        if (!settings.IsDuplicate()) SkeetoSettingsLoadLine(line);
     }
-    CapHudFinishSettings(hadLayoutFont);
+    CapHudSettingsLoadEnd();
     assert(settings.SkippedDuplicates() && !g_capHudSettings.enabled);
     assert(g_capHudSettings.layoutFont == 29);
 }
@@ -432,10 +432,10 @@ def main():
     bus = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
     stock = locate("skeeto_stock_hud.cpp").read_text(encoding="utf-8")
     stock_settings = "static bool g_hudHideLoadHadParts = false;\n"
-    stock_functions = ["HudHideOptions", "HudHideResetSettings", "HudHideSettingsLoadBegin"]
+    stock_functions = ["HudHideOptions", "HudHideSettingsLoadBegin"]
     stock_settings += "\n".join(block(stock, rf"^(?:const StockHudOptions&|void) {name}\([^\n]*\) \{{")
                                 for name in stock_functions)
-    stock_tail = stock[stock.index("static void HudHideSettingsLoad("):stock.index("void HudHideToggle")]
+    stock_tail = stock[stock.index("void HudHideFinishSettings()"):stock.index("void HudHideToggle")]
     stock_settings += "\n" + stock_tail
     tank = locate("skeeto_tank_notice_hud.cpp").read_text(encoding="utf-8")
     voice = locate("skeeto_voice_hud.cpp").read_text(encoding="utf-8-sig")
@@ -444,19 +444,19 @@ def main():
     tank_defs = re.findall(
         r"^static (?:bool|int) g_(?:optTankSpawnNotice|optHordeNotice|tankNoticeHud\w+|tankNoticeHadLayoutFont) = [^\n]+",
         tank, re.M)
-    tank_functions = ["ClampTankNoticeHud", "TankNoticeHudResetPos", "TankNoticeResetSettings",
-                      "TankNoticeLoadLayoutSetting", "TankNoticeFinishSettings", "TankNoticeSettingsLoadEnd"]
+    tank_functions = ["ClampTankNoticeHud", "TankNoticeHudResetPos", "TankNoticeResetSettings", "TankNoticeResetFlashes",
+                      "TankNoticeFinishSettings", "TankNoticeSettingsLoadEnd"]
     tank_settings = "\n".join(block(tank, rf"^(?:void|bool) {name}\([^\n]*\) \{{")
                                for name in tank_functions)
-    tank_settings += "\n" + tank[tank.index("static void TankNoticeSettingsSave("):]
+    tank_settings += "\n" + tank[tank.index("static const SkeetoSettingsField kTankNoticeHudFields[]"):]
     voice_defs = re.findall(r"^(?:bool|int) g_\w+ = [^\n]+", voice, re.M)
-    script_settings = script[script.index("void ScriptExtrasSettingsResetDefaults("):]
+    script_settings = script[script.index("static void ParrySoundSave("):]
     script_parry_defs = re.findall(
         r"^static (?:char|bool) g_parrySound(?:Selected|Scanned)\b[^\n]+", script, re.M)
     assert len(script_parry_defs) == 2
     script_parry_state = "\n".join(script_parry_defs)
-    script_names = sorted(set(re.findall(r"\bg_opt\w+\b", script_settings)))
-    script_defs = "".join(f"static bool {name};\n" for name in script_names)
+    script_defs = "".join(f"static {line}\n" for line in re.findall(
+        r"^(?:bool|int) g_(?:opt\w+|parryFlashDurationTenths) = [^\n]+", script, re.M))
     surf = locate("skeeto_surf_helpers.cpp").read_text(encoding="utf-8-sig")
     clamp_owner = {
         "ClampHudAbsCoord": surf,
@@ -473,10 +473,8 @@ def main():
     assert load.index("SkeetoSettingsLoadLine(line);") < load.index("settings.IsDuplicate();")
     assert "SkeetoSettingsResetAll();" in load
     assert not any("TankNoticeLoadLayoutSetting(" in line for line in load.splitlines())
-    assert not any("CapHudLoadSetting(" in line for line in load.splitlines())
     assert not any("TabBoardLoadSetting(" in line for line in load.splitlines())
-    tank_line = "        { bool __tnLayout = false; if (TankNoticeLoadLayoutSetting(line, __tnLayout)) continue; }\n"
-    calls = tank_line
+    calls = ""
     stock_save = ""
     assert "HudHideSaveSettings(f);" not in bus
     assert "ChapStatsSaveSettings(f);" not in bus
@@ -501,7 +499,7 @@ def main():
         "static StockHudOptions g_stockHud{};", stock_settings,
         clamp, "\n".join(voice_defs), "static void VoiceHudClear() {}",
         block(voice, r"^void ClampVoiceHud\("), voice_settings,
-        script_defs, "static int g_parryFlashDurationTenths;", script_parry_state,
+        script_defs, script_parry_state, "static DWORD g_tankNoticeFlashUntil, g_tankNoticeFlashT0, g_hordeNoticeFlashUntil, g_hordeNoticeFlashT0;",
         "\n".join(tank_defs), tank_settings, script_settings, body,
     ))
     with tempfile.TemporaryDirectory(prefix="skeeto-hud-settings-") as temp:
@@ -511,7 +509,8 @@ def main():
         modules = ("skeeto_settings_file_read.cpp", "skeeto_cap_hud_settings.cpp",
                    "skeeto_chapstats_settings.cpp", "skeeto_panel_style.cpp", "skeeto_ui_text.cpp",
                    "skeeto_memory_si_settings.cpp", "skeeto_hud_gate_settings.cpp", "skeeto_elim_hud_settings.cpp",
-                   "skeeto_settings_registry.cpp", "skeeto_settings_file_save.cpp",
+                   "skeeto_settings_registry.cpp", "skeeto_settings_fields.cpp",
+                   "skeeto_settings_file_save.cpp",
                    "skeeto_tank_rock_path_settings.cpp")
         compile_cpp([cpp, *map(locate, modules)], exe, flags=CPP17, includes=[CORE])
         check_fixture(exe)

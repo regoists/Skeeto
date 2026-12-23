@@ -4,7 +4,7 @@ import re
 from tempfile import TemporaryDirectory
 from pathlib import Path
 
-from test_support.harness import CPP17, compile_cpp, check_fixture, locate, require_block, write_cpp
+from test_support.harness import CORE, CPP17, compile_cpp, check_fixture, locate, require_block, write_cpp
 
 
 def definitions(file, pattern, count):
@@ -12,6 +12,17 @@ def definitions(file, pattern, count):
     lines = re.findall(pattern, source, re.MULTILINE)
     assert len(lines) == count, (file, lines)
     return "\n".join(lines)
+
+
+def field_owner(file, prefix, table):
+    """Compile the production field table behind the owner's old load/save names."""
+    rows = require_block(locate(file), rf"^static const SkeetoSettingsField {table}\[\] = \{{") + ";"
+    count = f"static_cast<int>(sizeof({table}) / sizeof({table}[0]))"
+    return rows + f"""
+static void {prefix}SettingsLoad(const char* k, const char* v) {{ SkeetoSettingsFieldsLoad({table}, {count}, k, v, false); }}
+static void {prefix}SettingsSave(FILE* f) {{ SkeetoSettingsFieldsSave(f, {table}, {count}); }}
+static void {prefix}FieldsReset() {{ SkeetoSettingsFieldsReset({table}, {count}); }}
+"""
 
 
 def main():
@@ -25,6 +36,7 @@ def main():
 #include <cassert>
 #include <cstdio>
 #include <cstring>
+#include "settings/skeeto_settings_fields.cpp"
 static DWORD fakeNow = 1000;
 static bool g_optBloodSplat = true, g_optSound = true, g_optFeedbackInterruptSound = false;
 static bool featuresOn = true, inGame = true, loading = false;
@@ -49,13 +61,16 @@ static void EngEmitLocalSfxBus(const char*, float, SfxEmitBus) { ++emits; }
     # Some callers are above their implementations in production.
     parts.append("void ClampClockHud(); void ClampNetGraphHud(); static void NetGraphHudClearSample() {}")
     for file, functions in (
-        (clock, ("ClockSettingsLoadBegin", "ClockSettingsLoadEnd", "ClockSettingsLoad", "ClockSettingsSave", "ClockSettingsResetDefaults", "ClampClockHud")),
-        (netgraph, ("NetGraphSettingsLoadEnd", "ClampNetGraphHud", "NetGraphSettingsLoad", "NetGraphSettingsResetDefaults", "NetGraphSettingsSave")),
+        (clock, ("ClockSettingsLoadBegin", "ClockSettingsLoadEnd", "ClampClockHud")),
+        (netgraph, ("NetGraphSettingsLoadEnd", "ClampNetGraphHud")),
         (cache_hud, ("CacheOffloadHudInvalidateFont", "CacheOffloadHudResetSettings", "ClampCacheOffloadHud")),
         (feedback, ("HitFeedbackMenuOnBloodSplatDisabled", "HitFeedbackBloodSplatReset",
                     "BloodSplatNoteHit", "HitFeedbackBloodSplatPaint")),
     ):
         parts.extend(require_block(locate(file), rf"^(?:static )?void {name}\(") for name in functions)
+    parts.append(field_owner(clock, "Clock", "kClockHudFields"))
+    parts.append(field_owner(netgraph, "NetGraph", "kNetgraphHudFields"))
+    parts.append(require_block(locate(netgraph), r"^static void NetgraphHudSettingsReset\("))
     parts.append(r"""
 int main() {
     assert(!g_optClock && g_clockFont == 26 && g_clockLayoutFont == 26 && !g_clockTexture);
@@ -69,7 +84,7 @@ int main() {
     fread(ini, 1, sizeof(ini) - 1, saved);
     fclose(saved);
     assert(strstr(ini, "clock_texture=1"));
-    ClockSettingsResetDefaults();
+    ClockFieldsReset();
     assert(!g_clockTexture);
     ClockSettingsLoadBegin();
     ClockSettingsLoad("clock_font", "40");
@@ -100,7 +115,8 @@ int main() {
     fread(ini, 1, sizeof(ini) - 1, saved);
     fclose(saved);
     assert(strstr(ini, "netgraphhud_texture=1"));
-    NetGraphSettingsResetDefaults();
+    NetGraphFieldsReset();
+    NetgraphHudSettingsReset();
     assert(!g_netGraphHudTexture);
     NetGraphSettingsLoad("netgraphhud_font", "999");
     NetGraphSettingsLoadEnd();
@@ -155,7 +171,7 @@ int main() {
         folder = Path(temp)
         cpp = write_cpp(folder / "case.cpp", "\n".join(parts))
         exe = folder / "case.exe"
-        compile_cpp([cpp], exe, flags=CPP17)
+        compile_cpp([cpp], exe, flags=CPP17, includes=[CORE])
         check_fixture(exe)
     print("PASS feature-owned Clock, NetGraph, Cache Offload HUD and Blood Splat settings and lifecycle")
 

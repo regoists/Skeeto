@@ -1224,31 +1224,11 @@ int ClampAdd(int v, int d, int lo, int hi) {
 
 static void LoadSettings() {
 	SkeetoSettingsResetAll();
-	// Ordered load preparation also clears live state and initializes adjacent config owners.
-	skeeto_nav::ResetDefaults();
-	skeeto_nav::RadarResetDefaults();
-	HitFeedbackSettingsResetDefaults();
-	XhairResetSettingsDefaults();
-	PerfGuardSettingsResetDefaults();
+	// Settings defaults belong to each registration. What stays here is live state that
+	// is not persisted and the main-menu UI, which has its own file.
 	MemoryHudResetRuntime();
 	SiPresenceHudResetSample();
 	HudSuitesReset();
-	KillStreakSettingsResetDefaults();
-	SatelliteHudSettingsResetDefaults();
-	TeamWorldHudSettingsResetDefaults();
-	NoticeHudSettingsResetDefaults();
-	TankNoticeResetSettings();
-	TankNoticeResetFlashes();
-	VoiceHudResetForSettingsLoad();
-	KillFeedSettingsResetDefaults();
-	MateAlertSettingsResetDefaults();
-	ListenLocalSettingsResetDefaults();
-	ClientVisualSettingsResetDefaults();
-	DamageKillHudResetDefaults();
-	ThrowLandSettingsResetDefaults();
-	ScanOutlineSettingsResetDefaults();
-	EscMenuSettingsResetDefaults();
-	NativeUiLoadDefaults();
 	g_optMainMenuUi = false;
 	g_optMainUiRememberServers = g_optMainUiServerQuery = g_optMainUiBattleArchive = false;
 	g_mainUiQuickMode = 0;
@@ -1256,7 +1236,6 @@ static void LoadSettings() {
 	g_mainUiAccent = 0;
 	g_mainUiBackdrop = 0;
 	MainUiLayoutReset();
-	DirectorPhaseSettingsResetDefaults();
 
 	char path[MAX_PATH]{};
 	SettingsFilePath(path, sizeof(path));
@@ -1297,11 +1276,7 @@ static void LoadSettings() {
 	ElimHudSettingsLoadBegin();
 	TeamWorldHudSettingsLoadBegin();
 	SatelliteHudSettingsLoadBegin();
-	NoticeHudSettingsLoadBegin();
-	PerfGuardSettingsLoadBegin();
 	ClientVisualSettingsLoadBegin();
-	GlowSettingsLoadBegin();
-	HudGateSettingsLoadBegin();
 	ClockSettingsLoadBegin();
 	OverlayHudSettingsLoadBegin();
 	AmmoMapHudSettingsLoadBegin();

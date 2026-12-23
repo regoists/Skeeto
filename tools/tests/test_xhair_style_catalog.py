@@ -16,6 +16,7 @@ FIXTURE = r'''
 #include <Windows.h>
 #include <gdiplus.h>
 #include "view/skeeto_xhair_style.h"
+#include "settings/skeeto_settings_registry.h"
 #include <cassert>
 #include <cstring>
 #include <algorithm>
@@ -26,11 +27,11 @@ FIXTURE = r'''
 HWND g_gameHwnd = nullptr;
 
 static void Load(FILE* f) {
-    XhairResetSettingsDefaults();
-    XhairLoadContext ctx;
+    SkeetoSettingsResetAll();
+    XhairSettingsLoadBegin();
     char line[256];
-    while (fgets(line, sizeof(line), f)) XhairLoadSetting(line, ctx);
-    XhairFinishLoading(ctx);
+    while (fgets(line, sizeof(line), f)) SkeetoSettingsLoadLine(line);
+    XhairSettingsLoadEnd();
     ClampXhair();
 }
 
@@ -190,10 +191,7 @@ int main() {
     FILE* f = fopen("settings.ini", "w+");
     assert(f);
     TexXhairRememberCurrent();
-    XhairSavePrimarySettings(f);
-    XhairSaveDebugSpreadSetting(f);
-    XhairSaveVisibilitySettings(f);
-    XhairSaveStyleSettings(f);
+    assert(SkeetoSettingsSaveAll(f));
     rewind(f);
     Load(f);
     assert(fclose(f) == 0);
@@ -288,7 +286,7 @@ class XhairStyleCatalogChecks(unittest.TestCase):
             xhair_engine = locate("skeeto_xhair_engine.cpp")
             extra_flags = ("/DSKEETO_TEST_XHAIR_ENGINE",) if xhair_engine.is_file() else ()
             settings = locate("skeeto_settings_registry.cpp")
-            extra = [settings] if settings.is_file() else []
+            extra = [settings, locate("skeeto_settings_fields.cpp")] if settings.is_file() else []
             ui_text = locate("skeeto_ui_text.cpp")
             compile_cpp([cpp, STYLE, *extra, ui_text], exe, flags=(*CPP17, *extra_flags),
                         includes=[CORE], libs=["user32.lib", "gdi32.lib", "gdiplus.lib"])

@@ -36,7 +36,6 @@ static bool EnsureDirectory(const wchar_t* path) {
 	return attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0;
 }
 
-
 bool g_optFreeCam = false;
 bool g_optFreeCamHideVm = true;
 int g_freeCamSpeed = 1000;
@@ -958,19 +957,7 @@ void SkCmd_FreeCam(int* cmd) {
 	ConEcho(line);
 }
 
-static void FreeCamFpbSettingsSave(FILE* f) {
-	if (!f) return;
-	skeeto_fpb::Normalize(g_fpb);
-	fprintf(f, "client_freecam=%d\n", g_optFreeCam ? 1 : 0);
-	fprintf(f, "client_freecam_hide_vm=%d\n", g_optFreeCamHideVm ? 1 : 0);
-	fprintf(f, "client_freecam_speed=%d\n", skeeto_freecam::ClampSpeed(g_freeCamSpeed));
-	fprintf(f, "script_fpb=%d\n", g_fpb.enabled ? 1 : 0);
-	fprintf(f, "script_fpb_hide_head=%d\n", g_fpb.hideHead ? 1 : 0);
-	fprintf(f, "script_fpb_hide_arms=%d\n", g_fpb.hideArms ? 1 : 0);
-	fprintf(f, "script_fpb_tp_compat=%d\n", g_fpb.thirdPersonCompat ? 1 : 0);
-	fprintf(f, "script_fpb_hide_ladder=%d\n", g_fpb.hideOnLadder ? 1 : 0);
-	fprintf(f, "script_fpb_dynamic=%d\n", g_fpb.dynamicAnchor ? 1 : 0);
-	fprintf(f, "script_fpb_follow_yaw=%d\n", g_fpb.followCameraYaw ? 1 : 0);
+static void FpbOffsetSave(FILE* f) {
 	fprintf(f, "script_fpb_forward=%.3f\n", g_fpb.forward);
 	fprintf(f, "script_fpb_right=%.3f\n", g_fpb.right);
 	fprintf(f, "script_fpb_up=%.3f\n", g_fpb.up);
@@ -979,56 +966,43 @@ static void FreeCamFpbSettingsSave(FILE* f) {
 	fprintf(f, "script_fpb_yaw_trim=%.3f\n", g_fpb.yawTrim);
 }
 
-static void FreeCamFpbSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	int v = 0;
+static void FpbOffsetLoad(const char* key, const char* value) {
 	float fv = 0.f;
-	if (!_stricmp(key, "client_freecam") && sscanf(value, "%d", &v) == 1) {
-		g_optFreeCam = v != 0;
-		return;
-	}
-	if (!_stricmp(key, "client_freecam_hide_vm") && sscanf(value, "%d", &v) == 1) {
-		g_optFreeCamHideVm = v != 0;
-		return;
-	}
-	if (!_stricmp(key, "client_freecam_speed") && sscanf(value, "%d", &v) == 1) {
-		g_freeCamSpeed = skeeto_freecam::ClampSpeed(v);
-		return;
-	}
-	if (!_stricmp(key, "script_fpb") && sscanf(value, "%d", &v) == 1) { g_fpb.enabled = v != 0; return; }
-	if (!_stricmp(key, "script_fpb_hide_head") && sscanf(value, "%d", &v) == 1) { g_fpb.hideHead = v != 0; return; }
-	if (!_stricmp(key, "script_fpb_hide_arms") && sscanf(value, "%d", &v) == 1) { g_fpb.hideArms = v != 0; return; }
-	if (!_stricmp(key, "script_fpb_tp_compat") && sscanf(value, "%d", &v) == 1) { g_fpb.thirdPersonCompat = v != 0; return; }
-	if (!_stricmp(key, "script_fpb_hide_ladder") && sscanf(value, "%d", &v) == 1) { g_fpb.hideOnLadder = v != 0; return; }
-	if (!_stricmp(key, "script_fpb_dynamic") && sscanf(value, "%d", &v) == 1) { g_fpb.dynamicAnchor = v != 0; return; }
-	if (!_stricmp(key, "script_fpb_follow_yaw") && sscanf(value, "%d", &v) == 1) { g_fpb.followCameraYaw = v != 0; return; }
-	if (!_stricmp(key, "script_fpb_forward") && sscanf(value, "%f", &fv) == 1) { g_fpb.forward = skeeto_fpb::ClampAxis(fv); return; }
-	if (!_stricmp(key, "script_fpb_right") && sscanf(value, "%f", &fv) == 1) { g_fpb.right = skeeto_fpb::ClampAxis(fv); return; }
-	if (!_stricmp(key, "script_fpb_up") && sscanf(value, "%f", &fv) == 1) { g_fpb.up = skeeto_fpb::ClampAxis(fv); return; }
-	if (!_stricmp(key, "script_fpb_step") && sscanf(value, "%f", &fv) == 1) {
-		g_fpb.step = fv;
+	if (_strnicmp(key, "script_fpb_", 11) || sscanf(value, "%f", &fv) != 1) return;
+	if (!_stricmp(key, "script_fpb_forward")) g_fpb.forward = skeeto_fpb::ClampAxis(fv);
+	else if (!_stricmp(key, "script_fpb_right")) g_fpb.right = skeeto_fpb::ClampAxis(fv);
+	else if (!_stricmp(key, "script_fpb_up")) g_fpb.up = skeeto_fpb::ClampAxis(fv);
+	else {
+		if (!_stricmp(key, "script_fpb_step")) g_fpb.step = fv;
+		else if (!_stricmp(key, "script_fpb_eye_fallback")) g_fpb.fallbackEyeHeight = fv;
+		else if (!_stricmp(key, "script_fpb_yaw_trim")) g_fpb.yawTrim = fv;
+		else return;
 		skeeto_fpb::Normalize(g_fpb);
-		return;
-	}
-	if (!_stricmp(key, "script_fpb_eye_fallback") && sscanf(value, "%f", &fv) == 1) {
-		g_fpb.fallbackEyeHeight = fv;
-		skeeto_fpb::Normalize(g_fpb);
-		return;
-	}
-	if (!_stricmp(key, "script_fpb_yaw_trim") && sscanf(value, "%f", &fv) == 1) {
-		g_fpb.yawTrim = fv;
-		skeeto_fpb::Normalize(g_fpb);
-		return;
 	}
 }
 
-void FreecamFpbSettingsResetDefaults() {
+static void FreecamFpbSettingsReset() {
 	g_fpb = {};
 }
 
-struct FreeCamFpbSettingsRegistrar {
-	FreeCamFpbSettingsRegistrar() {
-		SkeetoSettingsRegister({ "freecam_fpb", FreeCamFpbSettingsSave, FreeCamFpbSettingsLoad, &FreecamFpbSettingsResetDefaults });
+static const SkeetoSettingsField kFreecamFpbFields[] = {
+	SkeetoCustomLines([](FILE*) { skeeto_fpb::Normalize(g_fpb); }),
+	SkeetoField("client_freecam", g_optFreeCam),
+	SkeetoField("client_freecam_hide_vm", g_optFreeCamHideVm),
+	SkeetoField("client_freecam_speed", g_freeCamSpeed).Normalize([](int v) -> int { return skeeto_freecam::ClampSpeed(v); }, true),
+	SkeetoField("script_fpb", g_fpb.enabled),
+	SkeetoField("script_fpb_hide_head", g_fpb.hideHead),
+	SkeetoField("script_fpb_hide_arms", g_fpb.hideArms),
+	SkeetoField("script_fpb_tp_compat", g_fpb.thirdPersonCompat),
+	SkeetoField("script_fpb_hide_ladder", g_fpb.hideOnLadder),
+	SkeetoField("script_fpb_dynamic", g_fpb.dynamicAnchor),
+	SkeetoField("script_fpb_follow_yaw", g_fpb.followCameraYaw),
+	SkeetoCustomLines(&FpbOffsetSave),
+};
+
+struct FreecamFpbSettingsReg {
+	FreecamFpbSettingsReg() {
+		SkeetoSettingsRegisterFields("freecam_fpb", kFreecamFpbFields, &FpbOffsetLoad, &FreecamFpbSettingsReset);
 	}
 };
-static FreeCamFpbSettingsRegistrar g_freeCamFpbSettingsRegistrar;
+static FreecamFpbSettingsReg g_freecamFpbSettingsReg;

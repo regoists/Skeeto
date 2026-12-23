@@ -455,72 +455,49 @@ void CfMeleeObserve(int source, const char* raw, int flags) {
 }
 
 // ============================== 设置持久化 ==============================
-static void CfXhairSettingsSave(FILE* f) {
-	fprintf(f, "cf_xhair=%d\n", g_optCfXhair ? 1 : 0);
-	fprintf(f, "cf_xhair_art=%d\n", g_cfXhairArt ? 1 : 0);
-	fprintf(f, "cf_xhair_hold=%d\n", g_cfXhairHold);
-	fprintf(f, "cf_xhair_style=%d\n", g_cfXhairStyle);
-	fprintf(f, "cf_xhair_shotgun_gap=%d\n", g_cfXhairShotgunGap);
-	fprintf(f, "cf_xhair_shotgun_ring=%d\n", g_cfXhairShotgunRing);
+namespace {
+static void CfXhairTuneSave(FILE* f) {
 	fprintf(f, "cf_xhair_tune=%d,%d,%d,%d,%d\n",
 		g_cfXhairTune.color, g_cfXhairTune.size, g_cfXhairTune.length,
 		g_cfXhairTune.gap, g_cfXhairTune.thick);
 }
-static void CfXhairSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	char line[128];
-	const int n = snprintf(line, sizeof(line), "%s=%s", key, value);
-	if (n <= 0 || n >= (int)sizeof(line)) return;
-	int cf = 0;
-	if (sscanf(line, "cf_xhair_style=%d", &cf) == 1) {
-		if (cf < 0) cf = 0;
-		if (cf > 5) cf = 5;
-		g_cfXhairStyle = cf;
-	} else if (sscanf(line, "cf_xhair_shotgun_gap=%d", &cf) == 1) {
-		if (cf < 0) cf = 0;
-		if (cf > 32) cf = 32;
-		g_cfXhairShotgunGap = cf;
-	} else if (sscanf(line, "cf_xhair_shotgun_ring=%d", &cf) == 1) {
-		if (cf < 50) cf = 50;
-		if (cf > 250) cf = 250;
-		g_cfXhairShotgunRing = cf;
-	} else if (sscanf(line, "cf_xhair_tune=%d,%d,%d,%d,%d",
+
+static void CfXhairTuneLoad(const char* key, const char* value) {
+	if (strcmp(key, "cf_xhair_tune") || sscanf(value, "%d,%d,%d,%d,%d",
 		&g_cfXhairTune.color, &g_cfXhairTune.size, &g_cfXhairTune.length,
-		&g_cfXhairTune.gap, &g_cfXhairTune.thick) == 5) {
-		if (g_cfXhairTune.color < 0) g_cfXhairTune.color = 0;
-		if (g_cfXhairTune.color >= kXhairColorCount) g_cfXhairTune.color = kXhairColorCount - 1;
-		if (g_cfXhairTune.size < 25) g_cfXhairTune.size = 25;
-		if (g_cfXhairTune.size > 250) g_cfXhairTune.size = 250;
-		if (g_cfXhairTune.length < 1) g_cfXhairTune.length = 1;
-		if (g_cfXhairTune.length > 30) g_cfXhairTune.length = 30;
-		if (g_cfXhairTune.gap < 0) g_cfXhairTune.gap = 0;
-		if (g_cfXhairTune.gap > 24) g_cfXhairTune.gap = 24;
-		if (g_cfXhairTune.thick < 1) g_cfXhairTune.thick = 1;
-		if (g_cfXhairTune.thick > 6) g_cfXhairTune.thick = 6;
-	} else if (sscanf(line, "cf_xhair=%d", &cf) == 1) {
-		g_optCfXhair = cf != 0;
-	} else if (sscanf(line, "cf_xhair_art=%d", &cf) == 1) {
-		g_cfXhairArt = cf != 0;
-	} else if (sscanf(line, "cf_xhair_hold=%d", &cf) == 1) {
-		g_cfXhairHold = (cf == 100 || cf == 150 || cf == 200 || cf == 300) ? cf : 150;
-	}
+		&g_cfXhairTune.gap, &g_cfXhairTune.thick) != 5) return;
+	if (g_cfXhairTune.color < 0) g_cfXhairTune.color = 0;
+	if (g_cfXhairTune.color >= kXhairColorCount) g_cfXhairTune.color = kXhairColorCount - 1;
+	if (g_cfXhairTune.size < 25) g_cfXhairTune.size = 25;
+	if (g_cfXhairTune.size > 250) g_cfXhairTune.size = 250;
+	if (g_cfXhairTune.length < 1) g_cfXhairTune.length = 1;
+	if (g_cfXhairTune.length > 30) g_cfXhairTune.length = 30;
+	if (g_cfXhairTune.gap < 0) g_cfXhairTune.gap = 0;
+	if (g_cfXhairTune.gap > 24) g_cfXhairTune.gap = 24;
+	if (g_cfXhairTune.thick < 1) g_cfXhairTune.thick = 1;
+	if (g_cfXhairTune.thick > 6) g_cfXhairTune.thick = 6;
 }
+
 static void CfXhairSettingsReset() {
-	g_optCfXhair = false;
-	g_cfXhairArt = kCfXhairArtDefault;
-	g_cfXhairHold = 150;
 	g_cfXhairTune = {1, 100, 8, 4, 2, 0, 1, 100};
-	g_cfXhairStyle = 0;
-	g_cfXhairShotgunGap = 12;
-	g_cfXhairShotgunRing = 100;
 	g_cfXhairMotion = {};
 	g_cfXhairHitAt = 0;
 	g_cfXhairTimeline = {};
 }
-namespace {
+
+static const SkeetoSettingsField kCfXhairFields[] = {
+	SkeetoField("cf_xhair", g_optCfXhair),
+	SkeetoField("cf_xhair_art", g_cfXhairArt),
+	SkeetoField("cf_xhair_hold", g_cfXhairHold).Normalize([](int v) -> int { return (v == 100 || v == 150 || v == 200 || v == 300) ? v : 150; }),
+	SkeetoField("cf_xhair_style", g_cfXhairStyle).Clamp(0, 5),
+	SkeetoField("cf_xhair_shotgun_gap", g_cfXhairShotgunGap).Clamp(0, 32),
+	SkeetoField("cf_xhair_shotgun_ring", g_cfXhairShotgunRing).Clamp(50, 250),
+	SkeetoCustomLines(&CfXhairTuneSave),
+};
+
 struct CfXhairSettingsReg {
 	CfXhairSettingsReg() {
-		SkeetoSettingsRegister({ "cf_xhair", &CfXhairSettingsSave, &CfXhairSettingsLoad, &CfXhairSettingsReset });
+		SkeetoSettingsRegisterFields("cf_xhair", kCfXhairFields, &CfXhairTuneLoad, &CfXhairSettingsReset, true);
 	}
 };
 static CfXhairSettingsReg g_cfXhairSettingsReg;

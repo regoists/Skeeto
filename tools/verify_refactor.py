@@ -45,6 +45,8 @@ CHECKS = {
 REFERENCE_CHECKS = tuple(CHECKS)
 CHECKS.update({
     "hud-settings": ("test_hud_settings_roundtrip.py",),
+    "settings-ownership": ("test_settings_ownership.py",),
+    "settings-bytes": ("test_settings_bytes.py",),
     "memory-hud": ("test_memory_hud.py",),
     "overlay-hud": ("test_overlay_ammo_geometry.py",),
     "crosshair": ("test_xhair_style_catalog.py",),

@@ -5,7 +5,6 @@
 #endif
 #include <Windows.h>
 constexpr int kAcidOutlineColorCount = 12;
-void AcidSettingsResetDefaults();
 bool AcidOutlineWanted();
 // Single runtime write entry: updates the option and clears cache on disable.
 // Menu / console / future hotkeys only call this (they keep their own feedback/save).

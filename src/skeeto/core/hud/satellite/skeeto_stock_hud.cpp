@@ -705,60 +705,8 @@ void HudHideTick() {
 
 const StockHudOptions& HudHideOptions() { return g_stockHud; }
 
-void HudHideResetSettings() {
-	g_stockHud.master = false;
-	g_stockHud.team = false;
-	g_stockHud.weapon = false;
-	g_stockHud.pickup = false;
-	g_stockHud.progress = false;
-	g_stockHud.tips = false;
-	g_stockHud.script = false;
-}
-
 void HudHideSettingsLoadBegin() {
 	g_hudHideLoadHadParts = false;
-}
-
-static void HudHideSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	int v = 0;
-	if (!strcmp(key, "hud_hide") && sscanf(value, "%d", &v) == 1)
-		g_stockHud.master = v != 0;
-	else if (!strcmp(key, "hud_hide_team") && sscanf(value, "%d", &v) == 1) {
-		g_stockHud.team = v != 0;
-		g_hudHideLoadHadParts = true;
-	} else if (!strcmp(key, "hud_hide_wep") && sscanf(value, "%d", &v) == 1) {
-		g_stockHud.weapon = v != 0;
-		g_hudHideLoadHadParts = true;
-	} else if (!strcmp(key, "hud_hide_pickup") && sscanf(value, "%d", &v) == 1) {
-		g_stockHud.pickup = v != 0;
-		g_hudHideLoadHadParts = true;
-	} else if (!strcmp(key, "hud_hide_progress") && sscanf(value, "%d", &v) == 1) {
-		g_stockHud.progress = v != 0;
-		g_hudHideLoadHadParts = true;
-	} else if (!strcmp(key, "hud_hide_tips") && sscanf(value, "%d", &v) == 1) {
-		g_stockHud.tips = v != 0;
-		g_hudHideLoadHadParts = true;
-	} else if (!strcmp(key, "hud_hide_script") && sscanf(value, "%d", &v) == 1)
-		g_stockHud.script = v != 0;
-}
-
-bool HudHideLoadSetting(const char* line, bool& hadHudHideParts) {
-	const char* eq = strchr(line, '=');
-	if (!eq || eq <= line) return false;
-	char key[64];
-	const size_t n = (size_t)(eq - line);
-	if (n >= sizeof(key)) return false;
-	memcpy(key, line, n);
-	key[n] = 0;
-	if (strcmp(key, "hud_hide") && strcmp(key, "hud_hide_team") && strcmp(key, "hud_hide_wep")
-		&& strcmp(key, "hud_hide_pickup") && strcmp(key, "hud_hide_progress")
-		&& strcmp(key, "hud_hide_tips") && strcmp(key, "hud_hide_script"))
-		return false;
-	HudHideSettingsLoad(key, eq + 1);
-	if (g_hudHideLoadHadParts)
-		hadHudHideParts = true;
-	return true;
 }
 
 void HudHideFinishSettings() {
@@ -772,28 +720,34 @@ void HudHideFinishSettings() {
 		|| g_stockHud.progress || g_stockHud.tips;
 }
 
-void HudHideSaveSettings(FILE* f) {
-	fprintf(f,
-		"hud_hide=%d\n"
-		"hud_hide_team=%d\n"
-		"hud_hide_wep=%d\n"
-		"hud_hide_pickup=%d\n"
-		"hud_hide_progress=%d\n"
-		"hud_hide_tips=%d\n"
-		"hud_hide_script=%d\n",
-		(g_stockHud.team || g_stockHud.weapon || g_stockHud.pickup
-			|| g_stockHud.progress || g_stockHud.tips) ? 1 : 0,
-		g_stockHud.team ? 1 : 0,
-		g_stockHud.weapon ? 1 : 0,
-		g_stockHud.pickup ? 1 : 0,
-		g_stockHud.progress ? 1 : 0,
-		g_stockHud.tips ? 1 : 0,
-		g_stockHud.script ? 1 : 0);
+// The master is derived from the parts on save and only migrated on load.
+static void HudHideMasterSave(FILE* f) {
+	fprintf(f, "hud_hide=%d\n", (g_stockHud.team || g_stockHud.weapon || g_stockHud.pickup
+		|| g_stockHud.progress || g_stockHud.tips) ? 1 : 0);
 }
+
+static void HudHideResetMaster() {
+	g_stockHud.master = false;
+}
+
+static void HudHideNoteParts() {
+	g_hudHideLoadHadParts = true;
+}
+
+static const SkeetoSettingsField kStockHudFields[] = {
+	SkeetoCustomLines(&HudHideMasterSave),
+	SkeetoField("hud_hide", g_stockHud.master).Alias(),
+	SkeetoField("hud_hide_team", g_stockHud.team).OnSet(&HudHideNoteParts),
+	SkeetoField("hud_hide_wep", g_stockHud.weapon).OnSet(&HudHideNoteParts),
+	SkeetoField("hud_hide_pickup", g_stockHud.pickup).OnSet(&HudHideNoteParts),
+	SkeetoField("hud_hide_progress", g_stockHud.progress).OnSet(&HudHideNoteParts),
+	SkeetoField("hud_hide_tips", g_stockHud.tips).OnSet(&HudHideNoteParts),
+	SkeetoField("hud_hide_script", g_stockHud.script),
+};
 
 struct StockHudSettingsReg {
 	StockHudSettingsReg() {
-		SkeetoSettingsRegister({ "stock_hud", &HudHideSaveSettings, &HudHideSettingsLoad, &HudHideResetSettings });
+		SkeetoSettingsRegisterFields("stock_hud", kStockHudFields, nullptr, &HudHideResetMaster, true);
 	}
 };
 static StockHudSettingsReg g_stockHudSettingsReg;

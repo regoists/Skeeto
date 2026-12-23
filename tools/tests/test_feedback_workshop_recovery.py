@@ -116,9 +116,9 @@ static void Log(const char*,...){}
     # Keep the scheduler isolated from unrelated hooks declared after it.
     assert "void FeedbackCatalogPump()" in state
     setting = re.search(r"bool g_optFeedbackWorkshopRecovery = .*?;", settings).group()
-    assert settings.count("g_optFeedbackWorkshopRecovery = false;") == 2
-    assert 'fprintf(f, "feedback_workshop_recovery=%d\\n", g_optFeedbackWorkshopRecovery ? 1 : 0);' in settings
-    assert 'sscanf(value, "%d", &v)' in settings
+    # Off by default; the table row is its only save, load and reset definition.
+    assert setting.endswith("= false;")
+    assert 'SkeetoField("feedback_workshop_recovery", g_optFeedbackWorkshopRecovery),' in settings
     map_reset = block(proxy, r"^void PumpGameThreadMapEnterReset\(\) \{")
     suffix = r'''
 static File Json(const char* id){return {std::string("skeeto_")+id+".json",std::string("{\"id\":\"")+id+"\",\"name\":\""+id+"\",\"channel\":\"ci\",\"kill\":{\"sound\":\"test.wav\"}}"};}

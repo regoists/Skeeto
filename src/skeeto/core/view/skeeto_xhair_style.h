@@ -38,16 +38,9 @@ struct XhairLoadContext {
 	bool hadXhairOldShare = false;
 };
 
-void XhairResetSettingsDefaults();
 void XhairSettingsLoadBegin();
 void XhairSettingsLoadEnd();
-bool XhairLoadSetting(const char* line, XhairLoadContext& ctx);
-void XhairFinishLoading(const XhairLoadContext& ctx);
 void ClampXhair();
-void XhairSavePrimarySettings(FILE* f);
-void XhairSaveDebugSpreadSetting(FILE* f);
-void XhairSaveVisibilitySettings(FILE* f);
-void XhairSaveStyleSettings(FILE* f);
 
 XhairTune& XhairT();
 const wchar_t* XhairStyleName();

@@ -46,7 +46,6 @@ extern bool g_optLocalDebugTongue;
 extern bool g_optLocalDebugTankRock;
 extern bool g_optLocalDebugVomit;
 
-void ListenLocalSettingsResetDefaults();
 void ClampListenOpts();
 int ListenCycleTick(int cur);
 int ListenCycleLerp(int cur);

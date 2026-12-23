@@ -45,7 +45,6 @@ extern int g_timerScale;
 extern bool g_timerTexture;
 extern int g_timerLayoutFont;
 
-void ElimHudSettingsResetDefaults();
 void ElimHudSettingsLoadBegin();
 void ElimHudSettingsLoadEnd();
 bool ElimHudSettingsNeedsSaveRewrite();

@@ -58,29 +58,27 @@ int main() {
 }
 """
 
-# Exercise the real registry predicates and parsers, not just the enum.
-for owner, file, key, var in [
-    ("TeamWorld", "skeeto_team_world_hud_settings.cpp", "world_action_progress_style", "g_worldInteractionStyle"),
-    ("Satellite", "skeeto_satellite_hud_settings.cpp", "interacthud_style", "g_selfInteractionStyle"),
+# Exercise the production table rows, not just the enum.
+for file, key, var in [
+    ("skeeto_team_world_hud_settings.cpp", "world_action_progress_style", "g_worldInteractionStyle"),
+    ("skeeto_satellite_hud_settings.cpp", "interacthud_style", "g_selfInteractionStyle"),
 ]:
     settings = (CORE / "settings" / file).read_text(encoding="utf-8-sig")
-    owned = block(settings, f"static bool {owner}HudKeyOwned")
-    load = next(line for line in settings.splitlines() if f'"{key}=%d"' in line)
-    save = block(settings, f"static void {owner}HudSettingsSave")
-    reset = block(settings, f"void {owner}HudSettingsResetDefaults")
-    assert f'"{key}=%d\\n"' in save and f"{var}," in save
-    assert f"{var} = interaction_hud::kDefaultStyle;" in reset
+    row = next(line for line in settings.splitlines() if f'SkeetoField("{key}", {var})' in line)
     PROGRAM = PROGRAM.replace("int main() {", f"""
-{owned}
 int {var} = interaction_hud::kDefaultStyle;
-static bool Parse{owner}(const char* line) {{ int v = 0; {load} return false; }}
+static const SkeetoSettingsField k_{var}[] = {{ {row.strip()} }};
+static int Parse_{var}(const char* value) {{
+    SkeetoSettingsFieldsLoad(k_{var}, 1, "{key}", value, true);
+    return {var};
+}}
 int main() {{
-    assert({owner}HudKeyOwned("{key}"));
-    assert({var} == 2 && Parse{owner}("{key}=0") && {var} == 0);
-    assert(Parse{owner}("{key}=1") && {var} == 1);
-    assert(Parse{owner}("{key}=3") && {var} == 3);
-    assert(Parse{owner}("{key}=99") && {var} == 2);
+    assert({var} == 2 && Parse_{var}("0") == 0);
+    assert(Parse_{var}("1") == 1);
+    assert(Parse_{var}("3") == 3);
+    assert(Parse_{var}("99") == 2);
 """, 1)
+PROGRAM = '#include "settings/skeeto_settings_fields.cpp"\n' + PROGRAM
 
 with TemporaryDirectory(prefix="skeeto-interaction-hud-") as tmp:
     folder = Path(tmp)

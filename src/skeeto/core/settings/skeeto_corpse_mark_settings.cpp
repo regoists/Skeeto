@@ -5,15 +5,11 @@
 
 namespace {
 std::atomic_bool enabled{false};
-void Save(FILE* f) { std::fprintf(f, "world_corpse_mark=%d\n", CorpseMarkEnabled() ? 1 : 0); }
-void Read(const char* key, const char* value) {
-	int v = 0;
-	if (std::strcmp(key, "world_corpse_mark") == 0 && std::sscanf(value, "%d", &v) == 1)
-		CorpseMarkSetEnabled(v != 0);
-}
-void Reset() { CorpseMarkSetEnabled(false); }
+const SkeetoSettingsField kFields[] = {
+	SkeetoField("world_corpse_mark", enabled),
+};
 struct Register {
-	Register() { SkeetoSettingsRegister({"corpse_mark", Save, Read, Reset}); }
+	Register() { SkeetoSettingsRegisterFields("corpse_mark", kFields, nullptr, nullptr, true); }
 } registration;
 }
 

@@ -218,7 +218,6 @@ void VoiceHudPaint() {
 	}
 }
 
-
 void ClampVoiceHud() {
 	if (g_voiceHudAlign < 0) g_voiceHudAlign = 0;
 	if (g_voiceHudAlign > 5) g_voiceHudAlign = 5;
@@ -228,17 +227,14 @@ void ClampVoiceHud() {
 	g_voiceHudLayoutFont = g_voiceHudFont;
 }
 
-
 void VoiceHudInvalidateFont() {
 	g_voiceHudFontId = 0;
 	g_voiceHudFontTall = 0;
 }
 
-
 void VoiceHudNudgeScreen(int dx, int dy) {
 	HudNudgeAbs(&g_voiceHudAbs, &g_voiceHudOffX, &g_voiceHudOffY, g_voiceHudAlign, dx, dy);
 }
-
 
 void VoiceHudResetPos() {
 	g_voiceHudAbs = false;
@@ -256,62 +252,19 @@ void VoiceHudResetForSettingsLoad() {
 	VoiceHudResetPos();
 }
 
-static void VoiceHudSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	int v = 0;
-	if (!strcmp(key, "voice_hud") && sscanf(value, "%d", &v) == 1)
-		g_optVoiceHud = v != 0;
-	else if (!strcmp(key, "voice_hud_abs") && sscanf(value, "%d", &v) == 1)
-		g_voiceHudAbs = v != 0;
-	else if (!strcmp(key, "voice_hud_align") && sscanf(value, "%d", &v) == 1)
-		g_voiceHudAlign = v;
-	else if (!strcmp(key, "voice_hud_offset_x") && sscanf(value, "%d", &v) == 1)
-		g_voiceHudOffX = v;
-	else if (!strcmp(key, "voice_hud_offset_y") && sscanf(value, "%d", &v) == 1)
-		g_voiceHudOffY = v;
-	else if (!strcmp(key, "voice_hud_font") && sscanf(value, "%d", &v) == 1)
-		g_voiceHudFont = v;
-	else if (!strcmp(key, "voice_hud_scale") && sscanf(value, "%d", &v) == 1)
-		g_voiceHudScale = v;
-}
+static const SkeetoSettingsField kVoiceHudFields[] = {
+	SkeetoField("voice_hud", g_optVoiceHud),
+	SkeetoField("voice_hud_abs", g_voiceHudAbs),
+	SkeetoField("voice_hud_align", g_voiceHudAlign),
+	SkeetoField("voice_hud_offset_x", g_voiceHudOffX),
+	SkeetoField("voice_hud_offset_y", g_voiceHudOffY),
+	SkeetoField("voice_hud_font", g_voiceHudFont),
+	SkeetoField("voice_hud_scale", g_voiceHudScale),
+};
 
-bool VoiceHudLoadSetting(const char* line) {
-	const char* eq = strchr(line, '=');
-	if (!eq || eq <= line) return false;
-	char key[64];
-	const size_t n = (size_t)(eq - line);
-	if (n >= sizeof(key)) return false;
-	memcpy(key, line, n);
-	key[n] = 0;
-	if (strcmp(key, "voice_hud") && strcmp(key, "voice_hud_abs") && strcmp(key, "voice_hud_align")
-		&& strcmp(key, "voice_hud_offset_x") && strcmp(key, "voice_hud_offset_y")
-		&& strcmp(key, "voice_hud_font") && strcmp(key, "voice_hud_scale"))
-		return false;
-	VoiceHudSettingsLoad(key, eq + 1);
-	return true;
-}
-
-static void VoiceHudSettingsSave(FILE* f) {
-	if (!f) return;
-	fprintf(f,
-		"voice_hud=%d\n"
-		"voice_hud_abs=%d\n"
-		"voice_hud_align=%d\n"
-		"voice_hud_offset_x=%d\n"
-		"voice_hud_offset_y=%d\n"
-		"voice_hud_font=%d\n"
-		"voice_hud_scale=%d\n",
-		g_optVoiceHud ? 1 : 0,
-		g_voiceHudAbs ? 1 : 0,
-		g_voiceHudAlign,
-		g_voiceHudOffX,
-		g_voiceHudOffY,
-		g_voiceHudFont,
-		g_voiceHudScale);
-}
 struct VoiceHudSettingsReg {
 	VoiceHudSettingsReg() {
-		SkeetoSettingsRegister({ "voice_hud", &VoiceHudSettingsSave, &VoiceHudSettingsLoad });
+		SkeetoSettingsRegisterFields("voice_hud", kVoiceHudFields, nullptr, &VoiceHudResetForSettingsLoad, true);
 	}
 };
 static VoiceHudSettingsReg g_voiceHudSettingsReg;

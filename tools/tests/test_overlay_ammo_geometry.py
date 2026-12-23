@@ -89,60 +89,83 @@ int main(){
     ammo_settings = locate("skeeto_ammo_map_hud_settings.cpp").read_text(encoding="utf-8-sig")
     migrate_source = r'''
 #include "settings/skeeto_overlay_hud_settings.h"
+#include "settings/skeeto_settings_fields.h"
 #include <cassert>
 #include <cstdio>
+#include <cstring>
+#include "settings/skeeto_settings_registry.h"
 #include <initializer_list>
 static bool g_ammoSegAbs=false;
 static int g_ammoSegOffX=0,g_ammoSegOffY=0;
 static int g_ammoGfxStyle=0,g_ammoGfxPos=3,g_ammoGfxScale=100;
 '''
     migrate_source += "\n" + block(ammo_settings, r"^struct AmmoGfxLoadState \{") + ";\n"
-    migrate_source += block(ammo_settings, r"^static bool AmmoMapHudLoadGfxLine\(") + "\n"
+    # The production table rows and legacy loader, fed one line at a time.
+    first = ammo_settings.index('SkeetoField("ammo_gfx_style"')
+    last = ammo_settings.index("\n", ammo_settings.index('SkeetoField("ammo_seg_oy"'))
+    migrate_source += "static AmmoGfxLoadState g_ammoGfxLoad;\n"
+    migrate_source += block(ammo_settings, r"^static int NormalizeAmmoGfxStyle") + "\n"
+    migrate_source += "static const SkeetoSettingsField kGfxRows[] = {\n" + ammo_settings[first:last] + "\n};\n"
+    migrate_source += block(ammo_settings, r"^static void AmmoMapHudSettingsLoad") + "\n"
+    migrate_source += r'''
+static bool Load(const char* line, AmmoGfxLoadState& pending) {
+ const char* eq = strchr(line, '=');
+ char key[64]{};
+ memcpy(key, line, static_cast<size_t>(eq - line));
+ g_ammoGfxLoad = pending;
+ SkeetoSettingsFieldsLoad(kGfxRows, static_cast<int>(sizeof(kGfxRows) / sizeof(kGfxRows[0])), key, eq + 1, true);
+ AmmoMapHudSettingsLoad(key, eq + 1);
+ pending = g_ammoGfxLoad;
+ return true;
+}
+'''
     migrate_source += block(ammo_settings, r"^static bool ApplyAmmoGfxMigration\(") + "\n"
     migrate_source += r'''
 int main(){
- OverlayHudResetSettings();
+ SkeetoSettingsResetAll();
  assert(!g_overlayHudSettings.ammo.enabled && !g_overlayHudSettings.reload.enabled && !g_overlayHudSettings.fire.enabled);
  assert(g_overlayHudSettings.ammo.side==3 && g_overlayHudSettings.reload.hideCrosshair);
  assert(g_overlayHudSettings.fire.showReload && g_overlayHudSettings.fire.showFire);
- OverlayHudLoadState legacy;
- assert(OverlayHudLoadSetting("ammo_arc_overlay_ox=76", legacy));
- assert(OverlayHudMigrateAmmoAnchor(legacy) && g_overlayHudSettings.ammo.offsetX==0);
- assert(OverlayHudLoadSetting("ammo_arc_overlay_ox=100", legacy));
- assert(OverlayHudMigrateAmmoAnchor(legacy) && g_overlayHudSettings.ammo.offsetX==24);
- OverlayHudLoadState current;
- assert(OverlayHudLoadSetting("ammo_arc_overlay_side=1", current));
- assert(OverlayHudLoadSetting("ammo_arc_overlay_ox=100", current));
- assert(!OverlayHudMigrateAmmoAnchor(current) && g_overlayHudSettings.ammo.offsetX==100 && g_overlayHudSettings.ammo.side==1);
- assert(OverlayHudLoadSetting("ammo_arc_overlay=1", current));
- assert(!OverlayHudLoadSetting("AMMO_ARC_OVERLAY=0", current));
- assert(OverlayHudLoadSetting("ammo_arc_overlay=0", current));
- assert(!OverlayHudLoadSetting("ammo_arc_overlay=bad", current));
+ auto feed = [](const char* line) { SkeetoSettingsLoadLine(line); };
+ OverlayHudSettingsLoadBegin();
+ feed("ammo_arc_overlay_ox=76");
+ assert(OverlayHudSettingsLoadEnd() && g_overlayHudSettings.ammo.offsetX==0);
+ OverlayHudSettingsLoadBegin();
+ feed("ammo_arc_overlay_ox=100");
+ assert(OverlayHudSettingsLoadEnd() && g_overlayHudSettings.ammo.offsetX==24);
+ OverlayHudSettingsLoadBegin();
+ feed("ammo_arc_overlay_side=1");
+ feed("ammo_arc_overlay_ox=100");
+ assert(!OverlayHudSettingsLoadEnd() && g_overlayHudSettings.ammo.offsetX==100 && g_overlayHudSettings.ammo.side==1);
+ feed("ammo_arc_overlay=1");
+ feed("AMMO_ARC_OVERLAY=0");
+ assert(g_overlayHudSettings.ammo.enabled);
+ feed("ammo_arc_overlay=0");
+ feed("ammo_arc_overlay=bad");
  assert(!g_overlayHudSettings.ammo.enabled);
- assert(OverlayHudLoadSetting("ammo_arc_overlay_scale=700", current));
- assert(OverlayHudLoadSetting("reload_ring_overlay=1", current));
- assert(OverlayHudLoadSetting("reload_ring_overlay_hide_xhair=0", current));
- assert(OverlayHudLoadSetting("reload_ring_overlay_size=2", current));
- assert(OverlayHudLoadSetting("fire_gate_overlay=1", current));
- assert(OverlayHudLoadSetting("fire_gate_overlay_reload=0", current));
- assert(OverlayHudLoadSetting("fire_gate_overlay_oy=-9999", current));
+ feed("ammo_arc_overlay_scale=700");
+ feed("reload_ring_overlay=1");
+ feed("reload_ring_overlay_hide_xhair=0");
+ feed("reload_ring_overlay_size=2");
+ feed("fire_gate_overlay=1");
+ feed("fire_gate_overlay_reload=0");
+ feed("fire_gate_overlay_oy=-9999");
  OverlayHudClampSettings();
  assert(g_overlayHudSettings.ammo.scale==200 && g_overlayHudSettings.reload.size==28);
  assert(g_overlayHudSettings.fire.offsetY==-4096);
  FILE* out = tmpfile();
- assert(out);
- OverlayHudSaveSettings(out);
+ assert(out && SkeetoSettingsSaveAll(out));
  rewind(out);
- OverlayHudResetSettings();
- OverlayHudLoadState roundTrip;
+ g_overlayHudSettings = {};
+ OverlayHudSettingsLoadBegin();
  char line[128];
  int lines = 0;
  while (fgets(line, sizeof(line), out)) {
-    assert(OverlayHudLoadSetting(line, roundTrip));
+    feed(line);
     ++lines;
  }
  assert(!ferror(out) && fclose(out)==0 && lines==20);
- assert(!OverlayHudMigrateAmmoAnchor(roundTrip));
+ assert(!OverlayHudSettingsLoadEnd());
  assert(g_overlayHudSettings.ammo.offsetX==100 && g_overlayHudSettings.ammo.side==1);
  assert(g_overlayHudSettings.reload.enabled && !g_overlayHudSettings.reload.hideCrosshair);
  assert(g_overlayHudSettings.fire.enabled && !g_overlayHudSettings.fire.showReload && g_overlayHudSettings.fire.showFire);
@@ -170,26 +193,26 @@ int main(){
  for (bool modernFirst : {false, true}) {
     AmmoGfxLoadState load;
     const auto modern = [&] {
-       assert(AmmoMapHudLoadGfxLine("ammo_gfx_style=0", load));
-       assert(AmmoMapHudLoadGfxLine("ammo_gfx_pos=2", load));
-       assert(AmmoMapHudLoadGfxLine("ammo_gfx_scale=125", load));
+       assert(Load("ammo_gfx_style=0", load));
+       assert(Load("ammo_gfx_pos=2", load));
+       assert(Load("ammo_gfx_scale=125", load));
     };
     if (modernFirst) modern();
-    assert(AmmoMapHudLoadGfxLine("ammo_seg_on=1", load));
-    assert(AmmoMapHudLoadGfxLine("ammo_seg_scale=80", load));
-    assert(AmmoMapHudLoadGfxLine("ammo_arc_pos=1", load));
+    assert(Load("ammo_seg_on=1", load));
+    assert(Load("ammo_seg_scale=80", load));
+    assert(Load("ammo_arc_pos=1", load));
     if (!modernFirst) modern();
     assert(!ApplyAmmoGfxMigration(load));
     assert(g_ammoGfxStyle==0&&g_ammoGfxPos==2&&g_ammoGfxScale==125);
  }
  // Another file can select segmented mode and its scale without leftover explicit flags.
  AmmoGfxLoadState segments;
- assert(AmmoMapHudLoadGfxLine("ammo_seg_on=1", segments));
- assert(AmmoMapHudLoadGfxLine("ammo_seg_scale=80", segments));
- assert(AmmoMapHudLoadGfxLine("ammo_arc_scale=90", segments));
+ assert(Load("ammo_seg_on=1", segments));
+ assert(Load("ammo_seg_scale=80", segments));
+ assert(Load("ammo_arc_scale=90", segments));
  assert(ApplyAmmoGfxMigration(segments)&&g_ammoGfxStyle==1&&g_ammoGfxScale==80);
  // Retired mode takes priority over the old segment flag and remains off.
- assert(AmmoMapHudLoadGfxLine("ammo_gfx_mode=2", segments));
+ assert(Load("ammo_gfx_mode=2", segments));
  assert(ApplyAmmoGfxMigration(segments)&&g_ammoGfxStyle==0&&g_ammoGfxScale==90);
  assert(!ApplyAmmoGfxMigration(AmmoGfxLoadState{}));
  std::puts("PASS: overlay defaults, explicit settings, legacy anchor, bounds and 20-key round trip");
@@ -199,7 +222,8 @@ int main(){
         folder = Path(temp)
         cpp = write_cpp(folder / "fixture.cpp", migrate_source)
         exe = folder / "fixture.exe"
-        compile_cpp([cpp, locate("skeeto_overlay_hud_settings.cpp"), locate("skeeto_settings_registry.cpp")],
+        compile_cpp([cpp, locate("skeeto_overlay_hud_settings.cpp"), locate("skeeto_settings_registry.cpp"),
+                     locate("skeeto_settings_fields.cpp")],
                     exe, flags=(*CPP17, "/W4", "/WX", "/D_CRT_SECURE_NO_WARNINGS"), includes=[CORE])
         check_fixture(exe)
 

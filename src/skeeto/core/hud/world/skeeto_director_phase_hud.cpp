@@ -178,7 +178,6 @@ bool DirectorTempoRead(int* outTempo) {
 	return true;
 }
 
-
 void DirectorPhaseHudInvalidateFont() {
 	g_dirPhaseFontId = 0;
 	g_dirPhaseFontTall = 0;
@@ -191,49 +190,20 @@ void DirectorPhaseSettingsResetDefaults() {
 	DirectorPhaseHudReset();
 }
 
-static void DirectorPhaseSettingsSave(FILE* f) {
-	if (!f) return;
-	fprintf(f,
-		"director_phase_hud=%d\n"
-		"director_phase_hud_abs=%d\n"
-		"director_phase_hud_align=%d\n"
-		"director_phase_hud_offset_x=%d\n"
-		"director_phase_hud_offset_y=%d\n"
-		"director_phase_hud_font=%d\n"
-		"director_phase_hud_scale=%d\n"
-		"director_phase_hud_mode=%d\n",
-		g_optDirectorPhaseHud ? 1 : 0,
-		g_dirPhaseHudAbs ? 1 : 0,
-		g_dirPhaseHudAlign,
-		g_dirPhaseHudOffX,
-		g_dirPhaseHudOffY,
-		g_dirPhaseHudFont,
-		g_dirPhaseHudScale,
-		g_dirPhaseHudMode);
-}
-static void DirectorPhaseSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	int v = 0;
-	if (!_stricmp(key, "director_phase_hud") && sscanf(value, "%d", &v) == 1)
-		g_optDirectorPhaseHud = v != 0;
-	else if (!_stricmp(key, "director_phase_hud_mode") && sscanf(value, "%d", &v) == 1)
-		g_dirPhaseHudMode = (v == 2) ? 2 : 1;
-	else if (!_stricmp(key, "director_phase_hud_abs") && sscanf(value, "%d", &v) == 1)
-		g_dirPhaseHudAbs = v != 0;
-	else if (!_stricmp(key, "director_phase_hud_align") && sscanf(value, "%d", &v) == 1)
-		g_dirPhaseHudAlign = v;
-	else if (!_stricmp(key, "director_phase_hud_offset_x") && sscanf(value, "%d", &v) == 1)
-		g_dirPhaseHudOffX = v;
-	else if (!_stricmp(key, "director_phase_hud_offset_y") && sscanf(value, "%d", &v) == 1)
-		g_dirPhaseHudOffY = v;
-	else if (!_stricmp(key, "director_phase_hud_font") && sscanf(value, "%d", &v) == 1)
-		g_dirPhaseHudFont = v;
-	else if (!_stricmp(key, "director_phase_hud_scale") && sscanf(value, "%d", &v) == 1)
-		g_dirPhaseHudScale = v;
-}
-struct DirectorPhaseSettingsReg {
-	DirectorPhaseSettingsReg() {
-		SkeetoSettingsRegister({ "director_phase_hud", &DirectorPhaseSettingsSave, &DirectorPhaseSettingsLoad });
+static const SkeetoSettingsField kDirectorPhaseHudFields[] = {
+	SkeetoField("director_phase_hud", g_optDirectorPhaseHud),
+	SkeetoField("director_phase_hud_abs", g_dirPhaseHudAbs),
+	SkeetoField("director_phase_hud_align", g_dirPhaseHudAlign),
+	SkeetoField("director_phase_hud_offset_x", g_dirPhaseHudOffX),
+	SkeetoField("director_phase_hud_offset_y", g_dirPhaseHudOffY),
+	SkeetoField("director_phase_hud_font", g_dirPhaseHudFont),
+	SkeetoField("director_phase_hud_scale", g_dirPhaseHudScale),
+	SkeetoField("director_phase_hud_mode", g_dirPhaseHudMode).Normalize([](int v) -> int { return (v == 2) ? 2 : 1; }),
+};
+
+struct DirectorPhaseHudSettingsReg {
+	DirectorPhaseHudSettingsReg() {
+		SkeetoSettingsRegisterFields("director_phase_hud", kDirectorPhaseHudFields, nullptr, &DirectorPhaseSettingsResetDefaults);
 	}
 };
-static DirectorPhaseSettingsReg g_directorPhaseSettingsReg;
+static DirectorPhaseHudSettingsReg g_directorPhaseHudSettingsReg;

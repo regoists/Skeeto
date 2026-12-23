@@ -215,8 +215,7 @@ assert "case NecolaStartupMenuAction::ToggleAutoload:" in necola_key
 assert "SinglePageMenuItemAt(kNecolaStartupMenuItems, g_menuSub, digit)" in necola_key
 assert "const COLORREF yellow = RGB(255, 220, 80);" in necola_paint
 assert re.search(r"(?m)^(?:static )?bool g_optNecolaAutoload = true;", source("skeeto_listen_local_settings.cpp"))
-assert "ListenLocalSettingsResetDefaults();" in function_body(source("skeeto_client_runtime.cpp"), "static void LoadSettings() {")
-assert "g_optNecolaAutoload = true;" in function_body(source("skeeto_listen_local_settings.cpp"), "void ListenLocalSettingsResetDefaults()")
+assert 'SkeetoField("necola_autoload", g_optNecolaAutoload)' in source("skeeto_listen_local_settings.cpp")
 world_action_body = table_body(source("skeeto_client_feature_menu.h"), "enum class WorldHudMenuAction : unsigned char {")
 world_actions = re.findall(r"^\s*(\w+),?\s*$", world_action_body, re.MULTILINE)
 world_enabled = function_body(source("skeeto_client_feature_menu.h"), "inline bool WorldHudMenuItemEnabled(WorldHudMenuAction action) {")

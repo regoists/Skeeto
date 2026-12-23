@@ -80,42 +80,6 @@ void ClampTimerHud() {
 	ClampHud6(&g_timerAlign, &g_timerOffX, &g_timerOffY, &g_timerFont, g_timerAbs);
 }
 
-void ElimHudSettingsResetDefaults() {
-	g_optElim = false;
-	g_elimTexture = false;
-	g_elimMode = 0;
-	g_elimAlign = 0;
-	g_elimAbs = false;
-	g_elimOffX = 16;
-	g_elimOffY = 16;
-	g_elimFont = 22;
-	g_elimLang = 2;
-	g_elimCompact = 0;
-	g_elimShow = kElimShowAll;
-	g_elimNumStyle = 0;
-	g_elimTankMode = 0;
-	g_elimScale = 100;
-	g_elimLayoutFont = 22;
-	g_optSpeed = false;
-	g_speedAlign = 5;
-	g_speedAbs = false;
-	g_speedOffX = 0;
-	g_speedOffY = 48;
-	g_speedFont = 36;
-	g_speedScale = 100;
-	g_speedTexture = false;
-	g_speedLayoutFont = 36;
-	g_optTimer = false;
-	g_timerAlign = 4;
-	g_timerAbs = false;
-	g_timerOffX = 0;
-	g_timerOffY = 10;
-	g_timerFont = 28;
-	g_timerScale = 100;
-	g_timerTexture = false;
-	g_timerLayoutFont = 28;
-}
-
 void ElimHudSettingsLoadBegin() {
 	g_elimHudHadKeys = false;
 	g_elimHudHadShow = false;
@@ -149,162 +113,45 @@ void ElimHudSettingsLoadEnd() {
 	HudClampFont(&g_timerLayoutFont);
 }
 
-static void ElimHudSettingsSave(FILE* f) {
-	if (!f) return;
-	fprintf(f,
-		"elim=%d\n"
-		"elim_mode=%d\n"
-		"elim_align=%d\n"
-		"elim_abs=%d\n"
-		"elim_offset_x=%d\n"
-		"elim_offset_y=%d\n"
-		"elim_font=%d\n"
-		"elim_lang=%d\n"
-		"elim_compact=%d\n"
-		"elim_show=%d\n"
-		"elim_num_style=%d\n"
-		"elim_tank_mode=%d\n"
-		"elim_scale=%d\n"
-		"elim_layout_font=%d\n"
-		"elim_texture=%d\n",
-		g_optElim ? 1 : 0,
-		g_elimMode,
-		g_elimAlign,
-		g_elimAbs ? 1 : 0,
-		g_elimOffX,
-		g_elimOffY,
-		g_elimFont,
-		g_elimLang,
-		g_elimCompact,
-		g_elimShow,
-		g_elimNumStyle,
-		g_elimTankMode,
-		g_elimScale,
-		g_elimLayoutFont, g_elimTexture ? 1 : 0);
-	fprintf(f,
-		"speed=%d\n"
-		"speed_align=%d\n"
-		"speed_abs=%d\n"
-		"speed_offset_x=%d\n"
-		"speed_offset_y=%d\n"
-		"speed_font=%d\n"
-		"speed_scale=%d\n"
-		"speed_layout_font=%d\nspeed_texture=%d\n",
-		g_optSpeed ? 1 : 0,
-		g_speedAlign,
-		g_speedAbs ? 1 : 0,
-		g_speedOffX,
-		g_speedOffY,
-		g_speedFont,
-		g_speedScale,
-		g_speedLayoutFont, g_speedTexture ? 1 : 0);
-	fprintf(f,
-		"timer=%d\n"
-		"timer_align=%d\n"
-		"timer_abs=%d\n"
-		"timer_offset_x=%d\n"
-		"timer_offset_y=%d\n"
-		"timer_font=%d\n"
-		"timer_scale=%d\n"
-		"timer_layout_font=%d\ntimer_texture=%d\n",
-		g_optTimer ? 1 : 0,
-		g_timerAlign,
-		g_timerAbs ? 1 : 0,
-		g_timerOffX,
-		g_timerOffY,
-		g_timerFont,
-		g_timerScale,
-		g_timerLayoutFont, g_timerTexture ? 1 : 0);
-}
-
-static void ElimHudSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	int v = 0;
-	if (!_stricmp(key, "elim") && sscanf(value, "%d", &v) == 1) {
-		g_optElim = v != 0;
-		g_elimHudHadKeys = true;
-	} else if (!_stricmp(key, "elim_texture") && sscanf(value, "%d", &v) == 1) {
-		g_elimTexture = v != 0;
-	} else if (!_stricmp(key, "elim_mode") && sscanf(value, "%d", &v) == 1) {
-		g_elimMode = v;
-		g_elimHudHadKeys = true;
-	} else if (!_stricmp(key, "elim_align") && sscanf(value, "%d", &v) == 1) {
-		g_elimAlign = v;
-		g_elimHudHadKeys = true;
-	} else if (!_stricmp(key, "elim_abs") && sscanf(value, "%d", &v) == 1) {
-		g_elimAbs = v != 0;
-	} else if (!_stricmp(key, "elim_offset_x") && sscanf(value, "%d", &v) == 1) {
-		g_elimOffX = v;
-		g_elimHudHadKeys = true;
-	} else if (!_stricmp(key, "elim_offset_y") && sscanf(value, "%d", &v) == 1) {
-		g_elimOffY = v;
-		g_elimHudHadKeys = true;
-	} else if (!_stricmp(key, "elim_font") && sscanf(value, "%d", &v) == 1) {
-		g_elimFont = v;
-		g_elimHudHadKeys = true;
-	} else if (!_stricmp(key, "elim_scale") && sscanf(value, "%d", &v) == 1) {
-		g_elimScale = v;
-	} else if (!_stricmp(key, "elim_lang") && sscanf(value, "%d", &v) == 1) {
-		g_elimLang = v;
-		g_elimHudHadKeys = true;
-	} else if (!_stricmp(key, "elim_compact") && sscanf(value, "%d", &v) == 1) {
-		g_elimCompact = v;
-		g_elimHudHadKeys = true;
-	} else if (!_stricmp(key, "elim_show") && sscanf(value, "%d", &v) == 1) {
-		g_elimShow = v;
-		g_elimHudHadKeys = true;
-		g_elimHudHadShow = true;
-	} else if (!_stricmp(key, "elim_num_style") && sscanf(value, "%d", &v) == 1) {
-		g_elimNumStyle = v;
-	} else if (!_stricmp(key, "elim_tank_mode") && sscanf(value, "%d", &v) == 1) {
-		g_elimTankMode = v;
-	} else if (!_stricmp(key, "elim_layout_font") && sscanf(value, "%d", &v) == 1) {
-		g_elimLayoutFont = v;
-		g_elimHudSawLayoutFont = true;
-	} else if (!_stricmp(key, "speed") && sscanf(value, "%d", &v) == 1) {
-		g_optSpeed = v != 0;
-	} else if (!_stricmp(key, "speed_align") && sscanf(value, "%d", &v) == 1) {
-		g_speedAlign = v;
-	} else if (!_stricmp(key, "speed_abs") && sscanf(value, "%d", &v) == 1) {
-		g_speedAbs = v != 0;
-	} else if (!_stricmp(key, "speed_offset_x") && sscanf(value, "%d", &v) == 1) {
-		g_speedOffX = v;
-	} else if (!_stricmp(key, "speed_offset_y") && sscanf(value, "%d", &v) == 1) {
-		g_speedOffY = v;
-	} else if (!_stricmp(key, "speed_font") && sscanf(value, "%d", &v) == 1) {
-		g_speedFont = v;
-	} else if (!_stricmp(key, "speed_texture") && sscanf(value, "%d", &v) == 1) {
-		g_speedTexture = v != 0;
-	} else if (!_stricmp(key, "speed_scale") && sscanf(value, "%d", &v) == 1) {
-		g_speedScale = v;
-	} else if (!_stricmp(key, "speed_layout_font") && sscanf(value, "%d", &v) == 1) {
-		g_speedLayoutFont = v;
-		g_speedHudSawLayoutFont = true;
-	} else if (!_stricmp(key, "timer") && sscanf(value, "%d", &v) == 1) {
-		g_optTimer = v != 0;
-	} else if (!_stricmp(key, "timer_align") && sscanf(value, "%d", &v) == 1) {
-		g_timerAlign = v;
-	} else if (!_stricmp(key, "timer_abs") && sscanf(value, "%d", &v) == 1) {
-		g_timerAbs = v != 0;
-	} else if (!_stricmp(key, "timer_offset_x") && sscanf(value, "%d", &v) == 1) {
-		g_timerOffX = v;
-	} else if (!_stricmp(key, "timer_offset_y") && sscanf(value, "%d", &v) == 1) {
-		g_timerOffY = v;
-	} else if (!_stricmp(key, "timer_font") && sscanf(value, "%d", &v) == 1) {
-		g_timerFont = v;
-	} else if (!_stricmp(key, "timer_texture") && sscanf(value, "%d", &v) == 1) {
-		g_timerTexture = v != 0;
-	} else if (!_stricmp(key, "timer_scale") && sscanf(value, "%d", &v) == 1) {
-		g_timerScale = v;
-	} else if (!_stricmp(key, "timer_layout_font") && sscanf(value, "%d", &v) == 1) {
-		g_timerLayoutFont = v;
-		g_timerHudSawLayoutFont = true;
-	}
-}
+static const SkeetoSettingsField kElimHudFields[] = {
+	SkeetoField("elim", g_optElim).OnSet([] { g_elimHudHadKeys = true; }),
+	SkeetoField("elim_mode", g_elimMode).OnSet([] { g_elimHudHadKeys = true; }),
+	SkeetoField("elim_align", g_elimAlign).OnSet([] { g_elimHudHadKeys = true; }),
+	SkeetoField("elim_abs", g_elimAbs),
+	SkeetoField("elim_offset_x", g_elimOffX).OnSet([] { g_elimHudHadKeys = true; }),
+	SkeetoField("elim_offset_y", g_elimOffY).OnSet([] { g_elimHudHadKeys = true; }),
+	SkeetoField("elim_font", g_elimFont).OnSet([] { g_elimHudHadKeys = true; }),
+	SkeetoField("elim_lang", g_elimLang).OnSet([] { g_elimHudHadKeys = true; }),
+	SkeetoField("elim_compact", g_elimCompact).OnSet([] { g_elimHudHadKeys = true; }),
+	SkeetoField("elim_show", g_elimShow).OnSet([] { g_elimHudHadKeys = true; g_elimHudHadShow = true; }),
+	SkeetoField("elim_num_style", g_elimNumStyle),
+	SkeetoField("elim_tank_mode", g_elimTankMode),
+	SkeetoField("elim_scale", g_elimScale),
+	SkeetoField("elim_layout_font", g_elimLayoutFont).OnSet([] { g_elimHudSawLayoutFont = true; }),
+	SkeetoField("elim_texture", g_elimTexture),
+	SkeetoField("speed", g_optSpeed),
+	SkeetoField("speed_align", g_speedAlign),
+	SkeetoField("speed_abs", g_speedAbs),
+	SkeetoField("speed_offset_x", g_speedOffX),
+	SkeetoField("speed_offset_y", g_speedOffY),
+	SkeetoField("speed_font", g_speedFont),
+	SkeetoField("speed_scale", g_speedScale),
+	SkeetoField("speed_layout_font", g_speedLayoutFont).OnSet([] { g_speedHudSawLayoutFont = true; }),
+	SkeetoField("speed_texture", g_speedTexture),
+	SkeetoField("timer", g_optTimer),
+	SkeetoField("timer_align", g_timerAlign),
+	SkeetoField("timer_abs", g_timerAbs),
+	SkeetoField("timer_offset_x", g_timerOffX),
+	SkeetoField("timer_offset_y", g_timerOffY),
+	SkeetoField("timer_font", g_timerFont),
+	SkeetoField("timer_scale", g_timerScale),
+	SkeetoField("timer_layout_font", g_timerLayoutFont).OnSet([] { g_timerHudSawLayoutFont = true; }),
+	SkeetoField("timer_texture", g_timerTexture),
+};
 
 struct ElimHudSettingsReg {
 	ElimHudSettingsReg() {
-		SkeetoSettingsRegister({ "elim_speed_timer_hud", &ElimHudSettingsSave, &ElimHudSettingsLoad, &ElimHudSettingsResetDefaults });
+		SkeetoSettingsRegisterFields("elim_speed_timer_hud", kElimHudFields);
 	}
 };
 static ElimHudSettingsReg g_elimHudSettingsReg;

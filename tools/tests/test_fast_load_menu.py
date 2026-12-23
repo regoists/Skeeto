@@ -45,7 +45,23 @@ native.FIXTURE = r'''
 #include <cstring>
 #include <initializer_list>
 #include "settings/skeeto_settings_registry.cpp"
+#include "settings/skeeto_settings_fields.cpp"
 #include "settings/skeeto_fast_load_settings.cpp"
+// Registry behaviour for one owner: field rows first, then its custom parser.
+static void FastLoadSaveSettings(FILE* f) { SkeetoSettingsFieldsSave(f, kFastLoadFields, static_cast<int>(sizeof(kFastLoadFields) / sizeof(kFastLoadFields[0]))); }
+static void FastLoadResetSettings() { SkeetoSettingsFieldsReset(kFastLoadFields, static_cast<int>(sizeof(kFastLoadFields) / sizeof(kFastLoadFields[0]))); FastLoadSettingsReset(); }
+static bool FastLoadLoadSetting(const char* line) {
+    const char* eq = strchr(line, '=');
+    char key[64]{};
+    if (!eq || eq <= line || static_cast<size_t>(eq - line) >= sizeof(key)) return false;
+    memcpy(key, line, eq - line);
+    bool known = !strcmp(key, "fast_load_master") || !strcmp(key, "fast_load_async");
+    for (const SkeetoSettingsField& field : kFastLoadFields)
+        if (field.key && !strcmp(field.key, key)) known = true;
+    SkeetoSettingsFieldsLoad(kFastLoadFields, static_cast<int>(sizeof(kFastLoadFields) / sizeof(kFastLoadFields[0])), key, eq + 1, false);
+    FastLoadCustomLoad(key, eq + 1);
+    return known;
+}
 static std::atomic_bool g_fastLoadReport{false},g_fastLoadReset{false},g_fastLoadLocalLevel{false};
 static int immediatePumps=0;
 static void FastLoadPumpIfOwner(){++immediatePumps;}

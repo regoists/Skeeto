@@ -35,6 +35,3 @@ struct ChapStatsSettings {
 
 extern ChapStatsSettings g_chapStatsSettings;
 
-void ChapStatsResetSettings();
-bool ChapStatsLoadSetting(const char* line);
-void ChapStatsSaveSettings(FILE* f);

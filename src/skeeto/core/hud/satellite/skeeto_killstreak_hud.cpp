@@ -264,7 +264,6 @@ void KillStreakHudOnSpecialDeath(const char* victimName) {
 	}
 }
 
-
 void KillStreakHudInvalidateFont() {
 	g_killStreakTitleFont = 0;
 	g_killStreakCountFont = 0;
@@ -348,64 +347,32 @@ void KillStreakSettingsResetDefaults() {
 	KillStreakHudClear();
 }
 
-static void KillStreakSettingsSave(FILE* f) {
-	if (!f) return;
-	fprintf(f,
-		"killstreakhud=%d\n"
-		"killstreakhud_window=%d\n"
-		"killstreakhud_style=%d\n"
-		"killstreakhud_sound=%d\n"
-		"killstreakhud_sound_file=%s\n"
-		"killstreakhud_abs=%d\n"
-		"killstreakhud_align=%d\n"
-		"killstreakhud_offset_x=%d\n"
-		"killstreakhud_offset_y=%d\n",
-		g_optKillStreakHud ? 1 : 0,
-		g_killStreakWindowSec,
-		g_killStreakHudStyle,
-		g_optKillStreakSound ? 1 : 0,
-		g_killStreakSound,
-		g_killStreakHudAbs ? 1 : 0,
-		g_killStreakHudAlign,
-		g_killStreakHudOffX,
-		g_killStreakHudOffY);
-	fprintf(f,
-		"killstreakhud_scale=%d\n"
-		"killstreakhud_font_title=%d\n"
-		"killstreakhud_font_count=%d\n",
-		g_killStreakHudScale, g_killStreakHudFontTitle, g_killStreakHudFontCount);
+static void KillStreakSoundFileSave(FILE* f) {
+	fprintf(f, "killstreakhud_sound_file=%s\n", g_killStreakSound);
 }
-static void KillStreakSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	int v = 0;
-	if (!_stricmp(key, "killstreakhud") && sscanf(value, "%d", &v) == 1)
-		g_optKillStreakHud = v != 0;
-	else if (!_stricmp(key, "killstreakhud_window") && sscanf(value, "%d", &v) == 1)
-		g_killStreakWindowSec = v;
-	else if (!_stricmp(key, "killstreakhud_style") && sscanf(value, "%d", &v) == 1)
-		g_killStreakHudStyle = killstreak_hud::NormalizeStyle(v);
-	else if (!_stricmp(key, "killstreakhud_sound") && sscanf(value, "%d", &v) == 1)
-		g_optKillStreakSound = v != 0;
-	else if (!_stricmp(key, "killstreakhud_sound_file")) {
-		sscanf(value, "%127[^\r\n]", g_killStreakSound);
-	} else if (!_stricmp(key, "killstreakhud_abs") && sscanf(value, "%d", &v) == 1)
-		g_killStreakHudAbs = v != 0;
-	else if (!_stricmp(key, "killstreakhud_align") && sscanf(value, "%d", &v) == 1)
-		g_killStreakHudAlign = v;
-	else if (!_stricmp(key, "killstreakhud_offset_x") && sscanf(value, "%d", &v) == 1)
-		g_killStreakHudOffX = v;
-	else if (!_stricmp(key, "killstreakhud_offset_y") && sscanf(value, "%d", &v) == 1)
-		g_killStreakHudOffY = v;
-	else if (!_stricmp(key, "killstreakhud_scale") && sscanf(value, "%d", &v) == 1)
-		g_killStreakHudScale = v;
-	else if (!_stricmp(key, "killstreakhud_font_title") && sscanf(value, "%d", &v) == 1)
-		g_killStreakHudFontTitle = v;
-	else if (!_stricmp(key, "killstreakhud_font_count") && sscanf(value, "%d", &v) == 1)
-		g_killStreakHudFontCount = v;
+
+static void KillStreakSoundFileLoad(const char* key, const char* value) {
+	if (!_stricmp(key, "killstreakhud_sound_file")) sscanf(value, "%127[^\r\n]", g_killStreakSound);
 }
+
+static const SkeetoSettingsField kKillStreakFields[] = {
+	SkeetoField("killstreakhud", g_optKillStreakHud),
+	SkeetoField("killstreakhud_window", g_killStreakWindowSec),
+	SkeetoField("killstreakhud_style", g_killStreakHudStyle).Normalize([](int v) -> int { return killstreak_hud::NormalizeStyle(v); }),
+	SkeetoField("killstreakhud_sound", g_optKillStreakSound),
+	SkeetoCustomLines(&KillStreakSoundFileSave),
+	SkeetoField("killstreakhud_abs", g_killStreakHudAbs),
+	SkeetoField("killstreakhud_align", g_killStreakHudAlign),
+	SkeetoField("killstreakhud_offset_x", g_killStreakHudOffX),
+	SkeetoField("killstreakhud_offset_y", g_killStreakHudOffY),
+	SkeetoField("killstreakhud_scale", g_killStreakHudScale),
+	SkeetoField("killstreakhud_font_title", g_killStreakHudFontTitle),
+	SkeetoField("killstreakhud_font_count", g_killStreakHudFontCount),
+};
+
 struct KillStreakSettingsReg {
 	KillStreakSettingsReg() {
-		SkeetoSettingsRegister({ "killstreak_hud", &KillStreakSettingsSave, &KillStreakSettingsLoad });
+		SkeetoSettingsRegisterFields("killstreak_hud", kKillStreakFields, &KillStreakSoundFileLoad, &KillStreakSettingsResetDefaults);
 	}
 };
 static KillStreakSettingsReg g_killStreakSettingsReg;

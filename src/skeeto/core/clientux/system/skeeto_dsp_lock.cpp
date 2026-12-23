@@ -19,7 +19,6 @@ enum : int {
 	kFCvarCheat = (1 << 14),
 };
 
-
 // DSP lock / hearing optimization.
 // Included once from skeeto_proxy.cpp. Same TU; see proxy-decomposition.md.
 
@@ -375,28 +374,14 @@ void DspLockPump() {
 		DspLockApplyOff(true);  // warns once by itself when dsp_off did not resolve
 }
 
+static const SkeetoSettingsField kDspLockFields[] = {
+	SkeetoField("client_dsp_lock", g_optClientDspLock),
+	SkeetoField("client_dsp_off", g_optClientDspOff),
+};
 
-void DspLockSettingsResetDefaults() {
-	g_optClientDspLock = false;
-	g_optClientDspOff = false;
-}
-
-static void DspLockSettingsSave(FILE* f) {
-	if (!f) return;
-	fprintf(f, "client_dsp_lock=%d\n", g_optClientDspLock ? 1 : 0);
-	fprintf(f, "client_dsp_off=%d\n", g_optClientDspOff ? 1 : 0);
-}
-static void DspLockSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	int v = 0;
-	if (!_stricmp(key, "client_dsp_lock") && sscanf(value, "%d", &v) == 1)
-		g_optClientDspLock = v != 0;
-	else if (!_stricmp(key, "client_dsp_off") && sscanf(value, "%d", &v) == 1)
-		g_optClientDspOff = v != 0;
-}
 struct DspLockSettingsReg {
 	DspLockSettingsReg() {
-		SkeetoSettingsRegister({ "dsp_lock", &DspLockSettingsSave, &DspLockSettingsLoad, &DspLockSettingsResetDefaults });
+		SkeetoSettingsRegisterFields("dsp_lock", kDspLockFields);
 	}
 };
 static DspLockSettingsReg g_dspLockSettingsReg;

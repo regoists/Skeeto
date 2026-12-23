@@ -43,6 +43,5 @@ extern int g_optClientScriptCueVol;
 extern int g_soundVolumeMenuSel;
 extern int g_soundVolumeAuxSel;
 
-void ClientUxSettingsResetDefaults();
 void ClientUxSettingsClampVolumes();
 void ClientUxSettingsClampVolStep();

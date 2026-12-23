@@ -12,7 +12,6 @@ void ClientUxClearNoCorpseTracks();
 void ClientUxReleaseNoCorpseTracks();
 void ClientUxDropNoCorpseKind(bool si);
 void ClientUxTrackCorpse(int ent, DWORD holdMs, bool si);
-void NoCorpseSettingsResetDefaults();
 void NoCorpseSettingsLoadBegin();
 bool NoCorpseHadDissolveCiKey();
 // True while the shared global corpse limit holds a captured value to restore.

@@ -45,5 +45,3 @@ inline bool HudSuiteEnabled() { return g_hudSuite != HudSuite::Off; }
 inline bool HudSuitePartEnabled(HudSuitePart part) {
 	return HudSuiteEnabled() && (HudSuiteMask(g_hudSuite) & (1 << part)) && !HudCustomHidden();
 }
-void HudGateSettingsResetDefaults();
-void HudGateSettingsLoadBegin();

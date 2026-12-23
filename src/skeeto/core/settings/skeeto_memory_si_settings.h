@@ -23,10 +23,6 @@ extern int g_siPresenceHudFont;
 extern int g_siPresenceHudScale;
 extern int g_siPresenceHudLayoutFont;
 
-void MemoryHudSettingsResetDefaults();
-void SiPresenceHudSettingsResetDefaults();
-bool MemoryHudLoadSetting(const char* line, unsigned* currentKeys);
-bool SiPresenceHudLoadSetting(const char* line);
 void ClampMemoryHud();
 void ClampSiPresenceHud();
 

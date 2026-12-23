@@ -96,112 +96,89 @@ bool ClientDmgNumCycleSize(int dir) {
 
 static bool g_clientVisualDirectorHudLoaded = false;
 
-void ClientVisualSettingsResetDefaults() {
-	g_sceneView = {};
-	g_optClientBotNames = false;
-	memset(g_clientBotNames, 0, sizeof(g_clientBotNames));
-	memset(g_clientBotNamesUtf8, 0, sizeof(g_clientBotNamesUtf8));
-	BotNameResetLocalizationCaches();
-	g_optClientInfectedHp = false;
-	g_optClientInfectedHpCompact = false;
-	g_optClientDmgNum = false;
-	g_optClientDmgNumSize = 24;
-	g_dmgNumMotion = DmgNumMotion::Scatter;
-	g_optClientDmgCritThresh = 3;
-	g_optClientDmgCritThresh2 = 2;
-	g_optClientDirectorHud = false;
-	g_optClientForceFog = false;
-	g_optClientForceFarZ = false;
-	g_optClientForceMeleeSwing = false;
-	g_optClientForceFlashlight = false;
-	g_optClientDisableWeather = false;
-	g_optClientFullbright = false;
-	g_optClientDisableFirstPersonTracers = false;
-	g_optClientNoGroundCorpses = false;
-	g_optClientNoModelDecals = false;
-	g_optClientDisableColorCorrection = false;
-	g_optClientDisableColorCorrectionEntities = false;
-	g_optSpotlightVision = false;
-	g_spotlightBrightnessPct = 115;
-	g_spotlightRadius = 350;
-	g_spotlightColorR = 235;
-	g_spotlightColorG = 240;
-	g_spotlightColorB = 230;
-	g_spotlightMenuSel = 0;
-}
-
 void ClientVisualSettingsLoadBegin() {
 	g_clientVisualDirectorHudLoaded = false;
 }
 
-static void ClientVisualSettingsSave(FILE* f) {
-	if (!f) return;
-	fprintf(f, "scene_steady=%d\n", g_sceneView.steady);
+static int ClientVisualNormalizeDmgNumSize(int v) {
+	int best = kDmgNumSizeVals[2];
+	int bestDelta = 1000;
+	for (int i = 0; i < kDmgNumSizeN; ++i) {
+		const int d = v < kDmgNumSizeVals[i] ? kDmgNumSizeVals[i] - v : v - kDmgNumSizeVals[i];
+		if (d < bestDelta) { bestDelta = d; best = kDmgNumSizeVals[i]; }
+	}
+	return best;
+}
+
+static void ClientVisualCritClampSave(FILE*) {
 	ClientVisualSettingsClampDmgCrit();
-	fprintf(f,
-		"client_infected_hp=%d\n"
-		"client_infected_hp_compact=%d\n"
-		"client_dmg_num=%d\n"
-		"client_dmg_num_size=%d\n"
-		"client_dmg_num_motion=%d\n"
-		"client_dmg_crit_thresh=%d\n"
-		"client_dmg_crit_thresh2=%d\n"
-		"client_director_hud=%d\n"
-		"client_force_fog=%d\n"
-		"client_force_farz=%d\n"
-		"client_force_melee_swing=%d\n"
-		"client_force_flashlight=%d\n"
-		"client_no_model_decals=%d\n"
-		"client_disable_colorcorrection=%d\n"
-		"client_disable_colorcorrection_entities=%d\n"
-		"client_spotlight_vision=%d\n"
-		"client_spotlight_brightness=%d\n"
-		"client_spotlight_radius=%d\n"
-		"client_spotlight_color=%d,%d,%d\n",
-		g_optClientInfectedHp ? 1 : 0,
-		g_optClientInfectedHpCompact ? 1 : 0,
-		g_optClientDmgNum ? 1 : 0,
-		ClientDmgNumFontPx(),
-		static_cast<int>(g_dmgNumMotion),
-		g_optClientDmgCritThresh,
-		g_optClientDmgCritThresh2,
-		g_optClientDirectorHud ? 1 : 0,
-		g_optClientForceFog ? 1 : 0,
-		g_optClientForceFarZ ? 1 : 0,
-		g_optClientForceMeleeSwing ? 1 : 0,
-		g_optClientForceFlashlight ? 1 : 0,
-		g_optClientNoModelDecals ? 1 : 0,
-		g_optClientDisableColorCorrection ? 1 : 0,
-		g_optClientDisableColorCorrectionEntities ? 1 : 0,
-		g_optSpotlightVision ? 1 : 0,
-		g_spotlightBrightnessPct,
-		g_spotlightRadius,
-		g_spotlightColorR, g_spotlightColorG, g_spotlightColorB);
-	fprintf(f, "client_bot_names=%d\n", g_optClientBotNames ? 1 : 0);
+}
+
+// First occurrence wins, unlike every other key.
+static void ClientVisualDirectorSave(FILE* f) {
+	fprintf(f, "client_director_hud=%d\n", g_optClientDirectorHud ? 1 : 0);
+}
+
+static void ClientVisualSpotlightColorSave(FILE* f) {
+	fprintf(f, "client_spotlight_color=%d,%d,%d\n", g_spotlightColorR, g_spotlightColorG, g_spotlightColorB);
+}
+
+static void ClientVisualBotNamesSave(FILE* f) {
 	for (int i = 0; i < kBotNameCount; ++i) {
 		char utf8[96]{};
 		BotNameToUtf8(i, utf8, (int)sizeof(utf8));
 		fprintf(f, "client_bot_name_%s=%s\n", kBotNameDefs[i].setting, utf8);
 	}
-	fprintf(f, "client_no_ground_corpses=%d\n", g_optClientNoGroundCorpses ? 1 : 0);
-	fprintf(f,
-		"client_disable_firstperson_tracers=%d\n"
-		"client_disable_weather=%d\n"
-		"client_fullbright=%d\n",
-		g_optClientDisableFirstPersonTracers ? 1 : 0,
-		g_optClientDisableWeather ? 1 : 0,
-		g_optClientFullbright ? 1 : 0);
 }
+
+static const SkeetoSettingsField kClientVisualFields[] = {
+	SkeetoField("scene_steady", g_sceneView.steady).Flag(),
+	SkeetoCustomLines(&ClientVisualCritClampSave),
+	SkeetoField("client_infected_hp", g_optClientInfectedHp),
+	SkeetoField("client_infected_hp_compact", g_optClientInfectedHpCompact),
+	SkeetoField("client_dmg_num", g_optClientDmgNum),
+	SkeetoField("client_dmg_num_size", g_optClientDmgNumSize).Normalize(&ClientVisualNormalizeDmgNumSize, true),
+	SkeetoField("client_dmg_num_motion", g_dmgNumMotion).Reject(0, static_cast<int>(DmgNumMotion::Count) - 1),
+	SkeetoField("client_dmg_crit_thresh", g_optClientDmgCritThresh).Clamp(0, kDmgCritThreshN - 1),
+	SkeetoField("client_dmg_crit_thresh2", g_optClientDmgCritThresh2).Clamp(0, kDmgCritThresh2N - 1),
+	SkeetoCustomLines(&ClientVisualDirectorSave),
+	SkeetoField("client_force_fog", g_optClientForceFog),
+	SkeetoField("client_force_farz", g_optClientForceFarZ),
+	SkeetoField("client_force_melee_swing", g_optClientForceMeleeSwing),
+	SkeetoField("client_force_flashlight", g_optClientForceFlashlight),
+	SkeetoField("client_no_model_decals", g_optClientNoModelDecals),
+	SkeetoField("client_disable_colorcorrection", g_optClientDisableColorCorrection),
+	SkeetoField("client_disable_colorcorrection_entities", g_optClientDisableColorCorrectionEntities),
+	SkeetoField("client_spotlight_vision", g_optSpotlightVision),
+	SkeetoField("client_spotlight_brightness", g_spotlightBrightnessPct).Clamp(kSpotlightBrightnessMin, kSpotlightBrightnessMax),
+	SkeetoField("client_spotlight_radius", g_spotlightRadius).Clamp(kSpotlightRadiusMin, kSpotlightRadiusMax),
+	SkeetoCustomLines(&ClientVisualSpotlightColorSave),
+	SkeetoField("client_bot_names", g_optClientBotNames),
+	SkeetoCustomLines(&ClientVisualBotNamesSave),
+	SkeetoField("client_no_ground_corpses", g_optClientNoGroundCorpses),
+	SkeetoField("client_disable_firstperson_tracers", g_optClientDisableFirstPersonTracers),
+	SkeetoField("client_disable_weather", g_optClientDisableWeather),
+	SkeetoField("client_fullbright", g_optClientFullbright),
+	SkeetoField("local_infected_hp", g_optClientInfectedHp).Alias(),
+};
 
 static void ClientVisualSettingsLoad(const char* key, const char* value) {
 	if (!key || !value) return;
 	int v = 0;
-	if (!_stricmp(key, "scene_steady") && sscanf(value, "%d", &v) == 1) {
-		g_sceneView.steady = v != 0;
+	if (!_stricmp(key, "client_director_hud")) {
+		if (sscanf(value, "%d", &v) == 1 && !g_clientVisualDirectorHudLoaded) {
+			g_clientVisualDirectorHudLoaded = true;
+			g_optClientDirectorHud = v != 0;
+		}
 		return;
 	}
-	if (!_stricmp(key, "client_bot_names") && sscanf(value, "%d", &v) == 1) {
-		g_optClientBotNames = v != 0;
+	if (!_stricmp(key, "client_spotlight_color")) {
+		int r = 0, g = 0, b = 0;
+		if (sscanf(value, "%d,%d,%d", &r, &g, &b) == 3) {
+			g_spotlightColorR = r < 0 ? 0 : (r > 255 ? 255 : r);
+			g_spotlightColorG = g < 0 ? 0 : (g > 255 ? 255 : g);
+			g_spotlightColorB = b < 0 ? 0 : (b > 255 ? 255 : b);
+		}
 		return;
 	}
 	for (int i = 0; i < kBotNameCount; ++i) {
@@ -212,126 +189,23 @@ static void ClientVisualSettingsLoad(const char* key, const char* value) {
 			return;
 		}
 	}
-	if (!_stricmp(key, "client_infected_hp") && sscanf(value, "%d", &v) == 1) {
-		g_optClientInfectedHp = v != 0;
-		return;
-	}
-	if (!_stricmp(key, "client_infected_hp_compact") && sscanf(value, "%d", &v) == 1) {
-		g_optClientInfectedHpCompact = v != 0;
-		return;
-	}
-	if (!_stricmp(key, "local_infected_hp") && sscanf(value, "%d", &v) == 1) {
-		g_optClientInfectedHp = v != 0;
-		return;
-	}
-	if (!_stricmp(key, "client_dmg_num") && sscanf(value, "%d", &v) == 1) {
-		g_optClientDmgNum = v != 0;
-		return;
-	}
-	if (!_stricmp(key, "client_dmg_num_size") && sscanf(value, "%d", &v) == 1) {
-		g_optClientDmgNumSize = v;
-		g_optClientDmgNumSize = ClientDmgNumFontPx();
-		return;
-	}
-	if (!_stricmp(key, "client_dmg_num_motion") && sscanf(value, "%d", &v) == 1) {
-		if (v >= 0 && v < static_cast<int>(DmgNumMotion::Count))
-			g_dmgNumMotion = static_cast<DmgNumMotion>(v);
-		return;
-	}
-	if (!_stricmp(key, "client_dmg_crit_thresh") && sscanf(value, "%d", &v) == 1) {
-		if (v < 0) v = 0;
-		if (v >= kDmgCritThreshN) v = kDmgCritThreshN - 1;
-		g_optClientDmgCritThresh = v;
-		return;
-	}
-	if (!_stricmp(key, "client_dmg_crit_thresh2") && sscanf(value, "%d", &v) == 1) {
-		if (v < 0) v = 0;
-		if (v >= kDmgCritThresh2N) v = kDmgCritThresh2N - 1;
-		g_optClientDmgCritThresh2 = v;
-		return;
-	}
-	if (!_stricmp(key, "client_director_hud") && sscanf(value, "%d", &v) == 1) {
-		if (!g_clientVisualDirectorHudLoaded) {
-			g_clientVisualDirectorHudLoaded = true;
-			g_optClientDirectorHud = v != 0;
-		}
-		return;
-	}
-	if (!_stricmp(key, "client_force_fog") && sscanf(value, "%d", &v) == 1) {
-		g_optClientForceFog = v != 0;
-		return;
-	}
-	if (!_stricmp(key, "client_force_farz") && sscanf(value, "%d", &v) == 1) {
-		g_optClientForceFarZ = v != 0;
-		return;
-	}
-	if (!_stricmp(key, "client_force_melee_swing") && sscanf(value, "%d", &v) == 1) {
-		g_optClientForceMeleeSwing = v != 0;
-		return;
-	}
-	if (!_stricmp(key, "client_force_flashlight") && sscanf(value, "%d", &v) == 1) {
-		g_optClientForceFlashlight = v != 0;
-		return;
-	}
-	if (!_stricmp(key, "client_disable_weather") && sscanf(value, "%d", &v) == 1) {
-		g_optClientDisableWeather = v != 0;
-		return;
-	}
-	if (!_stricmp(key, "client_fullbright") && sscanf(value, "%d", &v) == 1) {
-		g_optClientFullbright = v != 0;
-		return;
-	}
-	if (!_stricmp(key, "client_disable_firstperson_tracers") && sscanf(value, "%d", &v) == 1) {
-		g_optClientDisableFirstPersonTracers = v != 0;
-		return;
-	}
-	if (!_stricmp(key, "client_no_ground_corpses") && sscanf(value, "%d", &v) == 1) {
-		g_optClientNoGroundCorpses = v != 0;
-		return;
-	}
-	if (!_stricmp(key, "client_no_model_decals") && sscanf(value, "%d", &v) == 1) {
-		g_optClientNoModelDecals = v != 0;
-		return;
-	}
-	if (!_stricmp(key, "client_disable_colorcorrection") && sscanf(value, "%d", &v) == 1) {
-		g_optClientDisableColorCorrection = v != 0;
-		return;
-	}
-	if (!_stricmp(key, "client_disable_colorcorrection_entities") && sscanf(value, "%d", &v) == 1) {
-		g_optClientDisableColorCorrectionEntities = v != 0;
-		return;
-	}
-	if (!_stricmp(key, "client_spotlight_vision") && sscanf(value, "%d", &v) == 1) {
-		g_optSpotlightVision = v != 0;
-		return;
-	}
-	if (!_stricmp(key, "client_spotlight_brightness") && sscanf(value, "%d", &v) == 1) {
-		g_spotlightBrightnessPct = v;
-		if (g_spotlightBrightnessPct < kSpotlightBrightnessMin)
-			g_spotlightBrightnessPct = kSpotlightBrightnessMin;
-		if (g_spotlightBrightnessPct > kSpotlightBrightnessMax)
-			g_spotlightBrightnessPct = kSpotlightBrightnessMax;
-		return;
-	}
-	if (!_stricmp(key, "client_spotlight_radius") && sscanf(value, "%d", &v) == 1) {
-		g_spotlightRadius = v;
-		if (g_spotlightRadius < kSpotlightRadiusMin) g_spotlightRadius = kSpotlightRadiusMin;
-		if (g_spotlightRadius > kSpotlightRadiusMax) g_spotlightRadius = kSpotlightRadiusMax;
-		return;
-	}
-	if (!_stricmp(key, "client_spotlight_color")) {
-		int r = 0, g = 0, b = 0;
-		if (sscanf(value, "%d,%d,%d", &r, &g, &b) == 3) {
-			g_spotlightColorR = r < 0 ? 0 : (r > 255 ? 255 : r);
-			g_spotlightColorG = g < 0 ? 0 : (g > 255 ? 255 : g);
-			g_spotlightColorB = b < 0 ? 0 : (b > 255 ? 255 : b);
-		}
-	}
+}
+
+static void ClientVisualSettingsReset() {
+	g_sceneView = {};
+	memset(g_clientBotNames, 0, sizeof(g_clientBotNames));
+	memset(g_clientBotNamesUtf8, 0, sizeof(g_clientBotNamesUtf8));
+	BotNameResetLocalizationCaches();
+	g_optClientDirectorHud = false;
+	g_spotlightColorR = 235;
+	g_spotlightColorG = 240;
+	g_spotlightColorB = 230;
+	g_spotlightMenuSel = 0;
 }
 
 struct ClientVisualSettingsReg {
 	ClientVisualSettingsReg() {
-		SkeetoSettingsRegister({ "client_visual", &ClientVisualSettingsSave, &ClientVisualSettingsLoad });
+		SkeetoSettingsRegisterFields("client_visual", kClientVisualFields, &ClientVisualSettingsLoad, &ClientVisualSettingsReset);
 	}
 };
 static ClientVisualSettingsReg g_clientVisualSettingsReg;

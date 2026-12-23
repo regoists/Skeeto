@@ -228,7 +228,6 @@ void ClientUxThrowClipVelocity(const float* input, const float* normal,
 	if (output[2] > 150.f) output[2] = 150.f;
 }
 
-
 bool ClientUxPredictThrowLand(int kind, void* thrower, const float* eye,
 	const float* ang, const float* playerVel, float* outLand,
 	float path[][3], int* pathN, float* outFlightSec) {
@@ -757,28 +756,16 @@ void ThrowLandSettingsResetDefaults() {
 	g_throwLandReset.store(true, std::memory_order_relaxed);
 }
 
-static void ThrowLandSettingsSave(FILE* f) {
-	if (!f) return;
-	fprintf(f, "client_throw_land=%d\n", g_optClientThrowLand ? 1 : 0);
-	fprintf(f, "client_throw_land_style=%d\n", g_throwLandStyle);
-	fprintf(f, "client_throw_land_hz=%d\n", g_throwLandHz);
-	fprintf(f, "client_throw_land_on_attack=%d\n", g_throwLandOnAttack ? 1 : 0);
-}
-static void ThrowLandSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	int v = 0;
-	if (!_stricmp(key, "client_throw_land") && sscanf(value, "%d", &v) == 1)
-		g_optClientThrowLand = v != 0;
-	else if (!_stricmp(key, "client_throw_land_style") && sscanf(value, "%d", &v) == 1)
-		g_throwLandStyle = v >= 0 && v < kThrowStyleCount ? v : kThrowStyleBeam;
-	else if (!_stricmp(key, "client_throw_land_hz") && sscanf(value, "%d", &v) == 1)
-		g_throwLandHz = v >= 10 && v <= 60 ? v : 0;
-	else if (!_stricmp(key, "client_throw_land_on_attack") && sscanf(value, "%d", &v) == 1)
-		g_throwLandOnAttack = v != 0;
-}
+static const SkeetoSettingsField kThrowLandFields[] = {
+	SkeetoField("client_throw_land", g_optClientThrowLand),
+	SkeetoField("client_throw_land_style", g_throwLandStyle).Normalize([](int v) -> int { return v >= 0 && v < kThrowStyleCount ? v : kThrowStyleBeam; }),
+	SkeetoField("client_throw_land_hz", g_throwLandHz).Normalize([](int v) -> int { return v >= 10 && v <= 60 ? v : 0; }),
+	SkeetoField("client_throw_land_on_attack", g_throwLandOnAttack),
+};
+
 struct ThrowLandSettingsReg {
 	ThrowLandSettingsReg() {
-		SkeetoSettingsRegister({ "throw_land", &ThrowLandSettingsSave, &ThrowLandSettingsLoad });
+		SkeetoSettingsRegisterFields("throw_land", kThrowLandFields, nullptr, &ThrowLandSettingsResetDefaults);
 	}
 };
 static ThrowLandSettingsReg g_throwLandSettingsReg;

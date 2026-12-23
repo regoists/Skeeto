@@ -31,6 +31,3 @@ struct FastLoadSettings {
 // The numbered menu and Paint-side controller share the same option storage.
 extern FastLoadSettings g_fastLoadSettings;
 
-void FastLoadResetSettings();
-bool FastLoadLoadSetting(const char* line);
-void FastLoadSaveSettings(FILE* file);

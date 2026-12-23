@@ -53,46 +53,6 @@ bool g_optLocalDebugTongue = false;
 bool g_optLocalDebugTankRock = false;
 bool g_optLocalDebugVomit = false;
 
-void ListenLocalSettingsResetDefaults() {
-	g_optNecolaAutoload = true;
-	g_optLocalTick = 0;
-	g_optLocalNb = 0;
-	g_optLocalAllow0Lerp = false;
-	g_optLocalLerp = -1;
-	g_optLocalIdleSolo = false;
-	g_optLocalIdleNoDelay = false;
-	g_optLocalAa = 10;
-	g_optLocalCharChange = false;
-	g_optLocalBug = false;
-	g_optLocalBugBox = true;
-	g_optLocalDirector = false;
-	g_optLocalNoFall = false;
-	g_optLocalMeleeScriptTiming = false;
-	g_optLocalPausable = false;
-	g_optLocalBlockSmoker = false;
-	g_optLocalExpandedSlots = false;
-	g_optLocalSlotCapacity = listen_slots::kDefaultExpandedCapacity;
-	ListenLocalSettingsResetHooks();
-	g_localDirectorFont = 18;
-	g_localDirectorScale = 100;
-	LocalDirectorResetPos();
-	g_optLocalDebugNoise = false;
-	g_optLocalDebugSpawnAreas = false;
-	g_optLocalDebugHitboxes = false;
-	g_optLocalDebugFootsteps = 0;
-	g_optLocalDebugInferno = false;
-	g_optLocalDebugChainsaw = false;
-	g_optLocalDebugShowSwings = false;
-	g_optLocalDebugExplosiveRadius = false;
-	g_optLocalDebugTongue = false;
-	g_optLocalDebugTankRock = false;
-	g_optLocalDebugVomit = false;
-	g_optLocalViewRoll = false;
-	g_optLocalViewRollAngle = 4;
-	g_optLocalViewRollSpeed = 200;
-	g_viewRollAdjSel = 0;
-}
-
 void ClampLocalViewRollAngle() {
 	if (g_optLocalViewRollAngle < 0) g_optLocalViewRollAngle = 0;
 	if (g_optLocalViewRollAngle > 12) g_optLocalViewRollAngle = 12;
@@ -156,180 +116,56 @@ void ClampListenOpts() {
 	ClampLocalDirectorHud();
 }
 
-static void ListenLocalSettingsSave(FILE* f) {
-	if (!f) return;
-	fprintf(f,
-		"local_tick=%d\n"
-		"local_nb=%d\n"
-		"local_allow0lerp=%d\n"
-		"local_lerp=%d\n"
-		"local_idle_solo=%d\n"
-		"local_idle_nodelay=%d\n"
-		"local_aa=%d\n"
-		"local_char_change=%d\n"
-		"local_bug=%d\n"
-		"local_bug_box=%d\n"
-		"local_director=%d\n"
-		"local_nofall=%d\n"
-		"local_melee_script_timing=%d\n"
-		"local_pausable=%d\n"
-		"local_block_smoker=%d\n"
-		"local_slots31=%d\n"
-		"local_slot_capacity=%d\n"
-		"local_director_abs=%d\n"
-		"local_director_align=%d\n"
-		"local_director_offset_x=%d\n"
-		"local_director_offset_y=%d\n"
-		"local_director_font=%d\n"
-		"local_director_scale=%d\n"
-		"local_view_roll=%d\n"
-		"local_view_roll_angle=%d\n"
-		"local_view_roll_speed=%d\n"
-		"necola_autoload=%d\n",
-		g_optLocalTick,
-		g_optLocalNb,
-		g_optLocalAllow0Lerp ? 1 : 0,
-		g_optLocalLerp,
-		g_optLocalIdleSolo ? 1 : 0,
-		g_optLocalIdleNoDelay ? 1 : 0,
-		g_optLocalAa,
-		g_optLocalCharChange ? 1 : 0,
-		g_optLocalBug ? 1 : 0,
-		g_optLocalBugBox ? 1 : 0,
-		g_optLocalDirector ? 1 : 0,
-		g_optLocalNoFall ? 1 : 0,
-		g_optLocalMeleeScriptTiming ? 1 : 0,
-		g_optLocalPausable ? 1 : 0,
-		g_optLocalBlockSmoker ? 1 : 0,
-		g_optLocalExpandedSlots ? 1 : 0,
-		g_optLocalSlotCapacity,
-		g_localDirectorAbs ? 1 : 0,
-		g_localDirectorAlign,
-		g_localDirectorOffX,
-		g_localDirectorOffY,
-		g_localDirectorFont,
-		g_localDirectorScale,
-		g_optLocalViewRoll ? 1 : 0,
-		g_optLocalViewRollAngle,
-		g_optLocalViewRollSpeed,
-		g_optNecolaAutoload ? 1 : 0);
-	fprintf(f,
-		"local_debug_noise=%d\n"
-		"local_debug_spawn_areas=%d\n"
-		"local_debug_hitboxes=%d\n"
-		"local_debug_footsteps=%d\n"
-		"local_debug_inferno=%d\n"
-		"local_debug_chainsaw=%d\n"
-		"local_debug_show_swings=%d\n"
-		"local_debug_explosive_radius=%d\n"
-		"local_debug_tongue=%d\n"
-		"local_debug_tank_rock=%d\n"
-		"local_debug_vomit=%d\n",
-		g_optLocalDebugNoise ? 1 : 0,
-		g_optLocalDebugSpawnAreas ? 1 : 0,
-		g_optLocalDebugHitboxes ? 1 : 0,
-		g_optLocalDebugFootsteps,
-		g_optLocalDebugInferno ? 1 : 0,
-		g_optLocalDebugChainsaw ? 1 : 0,
-		g_optLocalDebugShowSwings ? 1 : 0,
-		g_optLocalDebugExplosiveRadius ? 1 : 0,
-		g_optLocalDebugTongue ? 1 : 0,
-		g_optLocalDebugTankRock ? 1 : 0,
-		g_optLocalDebugVomit ? 1 : 0);
-}
+static const SkeetoSettingsField kListenLocalFields[] = {
+	SkeetoField("local_tick", g_optLocalTick),
+	SkeetoField("local_nb", g_optLocalNb),
+	SkeetoField("local_allow0lerp", g_optLocalAllow0Lerp).Flag(),
+	SkeetoField("local_lerp", g_optLocalLerp),
+	SkeetoField("local_idle_solo", g_optLocalIdleSolo),
+	SkeetoField("local_idle_nodelay", g_optLocalIdleNoDelay),
+	SkeetoField("local_aa", g_optLocalAa),
+	SkeetoField("local_char_change", g_optLocalCharChange).Flag(),
+	SkeetoField("local_bug", g_optLocalBug),
+	SkeetoField("local_bug_box", g_optLocalBugBox),
+	SkeetoField("local_director", g_optLocalDirector),
+	SkeetoField("local_nofall", g_optLocalNoFall),
+	SkeetoField("local_melee_script_timing", g_optLocalMeleeScriptTiming),
+	SkeetoField("local_pausable", g_optLocalPausable),
+	SkeetoField("local_block_smoker", g_optLocalBlockSmoker),
+	SkeetoField("local_slots31", g_optLocalExpandedSlots),
+	SkeetoField("local_slot_capacity", g_optLocalSlotCapacity).Normalize(&listen_slots::NormalizeExpandedCapacity),
+	SkeetoField("local_director_abs", g_localDirectorAbs),
+	SkeetoField("local_director_align", g_localDirectorAlign),
+	SkeetoField("local_director_offset_x", g_localDirectorOffX),
+	SkeetoField("local_director_offset_y", g_localDirectorOffY),
+	SkeetoField("local_director_font", g_localDirectorFont),
+	SkeetoField("local_director_scale", g_localDirectorScale),
+	SkeetoField("local_view_roll", g_optLocalViewRoll),
+	SkeetoField("local_view_roll_angle", g_optLocalViewRollAngle).Clamp(0, 12),
+	SkeetoField("local_view_roll_speed", g_optLocalViewRollSpeed).Clamp(0, 500),
+	SkeetoField("necola_autoload", g_optNecolaAutoload),
+	SkeetoField("local_debug_noise", g_optLocalDebugNoise),
+	SkeetoField("local_debug_spawn_areas", g_optLocalDebugSpawnAreas),
+	SkeetoField("local_debug_hitboxes", g_optLocalDebugHitboxes),
+	SkeetoField("local_debug_footsteps", g_optLocalDebugFootsteps).Clamp(0, 3),
+	SkeetoField("local_debug_inferno", g_optLocalDebugInferno),
+	SkeetoField("local_debug_chainsaw", g_optLocalDebugChainsaw),
+	SkeetoField("local_debug_show_swings", g_optLocalDebugShowSwings),
+	SkeetoField("local_debug_explosive_radius", g_optLocalDebugExplosiveRadius),
+	SkeetoField("local_debug_tongue", g_optLocalDebugTongue),
+	SkeetoField("local_debug_tank_rock", g_optLocalDebugTankRock),
+	SkeetoField("local_debug_vomit", g_optLocalDebugVomit),
+	SkeetoField("client_view_roll", g_optLocalViewRoll).Alias(),
+};
 
-static void ListenLocalSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	if (!_stricmp(key, "local_kill_heal") || !_stricmp(key, "local_ai_dmg")
-		|| !_stricmp(key, "local_melee_unlock") || !_stricmp(key, "local_saferoom_melee"))
-		return;
-	int v = 0;
-	if (!_stricmp(key, "necola_autoload") && sscanf(value, "%d", &v) == 1)
-		g_optNecolaAutoload = v != 0;
-	else if (!_stricmp(key, "local_tick") && sscanf(value, "%d", &v) == 1)
-		g_optLocalTick = v;
-	else if (!_stricmp(key, "local_nb") && sscanf(value, "%d", &v) == 1)
-		g_optLocalNb = v;
-	else if (!_stricmp(key, "local_allow0lerp") && sscanf(value, "%d", &v) == 1)
-		g_optLocalAllow0Lerp = v != 0;
-	else if (!_stricmp(key, "local_lerp") && sscanf(value, "%d", &v) == 1)
-		g_optLocalLerp = v;
-	else if (!_stricmp(key, "local_idle_solo") && sscanf(value, "%d", &v) == 1)
-		g_optLocalIdleSolo = v != 0;
-	else if (!_stricmp(key, "local_idle_nodelay") && sscanf(value, "%d", &v) == 1)
-		g_optLocalIdleNoDelay = v != 0;
-	else if (!_stricmp(key, "local_aa") && sscanf(value, "%d", &v) == 1)
-		g_optLocalAa = v;
-	else if (!_stricmp(key, "local_char_change") && sscanf(value, "%d", &v) == 1)
-		g_optLocalCharChange = v != 0;
-	else if (!_stricmp(key, "local_bug") && sscanf(value, "%d", &v) == 1)
-		g_optLocalBug = v != 0;
-	else if (!_stricmp(key, "local_bug_box") && sscanf(value, "%d", &v) == 1)
-		g_optLocalBugBox = v != 0;
-	else if (!_stricmp(key, "local_director") && sscanf(value, "%d", &v) == 1)
-		g_optLocalDirector = v != 0;
-	else if (!_stricmp(key, "local_nofall") && sscanf(value, "%d", &v) == 1)
-		g_optLocalNoFall = v != 0;
-	else if (!_stricmp(key, "local_melee_script_timing") && sscanf(value, "%d", &v) == 1)
-		g_optLocalMeleeScriptTiming = v != 0;
-	else if (!_stricmp(key, "local_pausable") && sscanf(value, "%d", &v) == 1)
-		g_optLocalPausable = v != 0;
-	else if (!_stricmp(key, "local_block_smoker") && sscanf(value, "%d", &v) == 1)
-		g_optLocalBlockSmoker = v != 0;
-	else if (!_stricmp(key, "local_slots31") && sscanf(value, "%d", &v) == 1)
-		g_optLocalExpandedSlots = v != 0;
-	else if (!_stricmp(key, "local_slot_capacity") && sscanf(value, "%d", &v) == 1)
-		g_optLocalSlotCapacity = listen_slots::NormalizeExpandedCapacity(v);
-	else if (!_stricmp(key, "local_director_abs") && sscanf(value, "%d", &v) == 1)
-		g_localDirectorAbs = v != 0;
-	else if (!_stricmp(key, "local_director_align") && sscanf(value, "%d", &v) == 1)
-		g_localDirectorAlign = v;
-	else if (!_stricmp(key, "local_director_offset_x") && sscanf(value, "%d", &v) == 1)
-		g_localDirectorOffX = v;
-	else if (!_stricmp(key, "local_director_offset_y") && sscanf(value, "%d", &v) == 1)
-		g_localDirectorOffY = v;
-	else if (!_stricmp(key, "local_director_font") && sscanf(value, "%d", &v) == 1)
-		g_localDirectorFont = v;
-	else if (!_stricmp(key, "local_director_scale") && sscanf(value, "%d", &v) == 1)
-		g_localDirectorScale = v;
-	else if (!_stricmp(key, "local_debug_noise") && sscanf(value, "%d", &v) == 1)
-		g_optLocalDebugNoise = v != 0;
-	else if (!_stricmp(key, "local_debug_spawn_areas") && sscanf(value, "%d", &v) == 1)
-		g_optLocalDebugSpawnAreas = v != 0;
-	else if (!_stricmp(key, "local_debug_hitboxes") && sscanf(value, "%d", &v) == 1)
-		g_optLocalDebugHitboxes = v != 0;
-	else if (!_stricmp(key, "local_debug_footsteps") && sscanf(value, "%d", &v) == 1)
-		g_optLocalDebugFootsteps = v < 0 ? 0 : (v > 3 ? 3 : v);
-	else if (!_stricmp(key, "local_debug_inferno") && sscanf(value, "%d", &v) == 1)
-		g_optLocalDebugInferno = v != 0;
-	else if (!_stricmp(key, "local_debug_chainsaw") && sscanf(value, "%d", &v) == 1)
-		g_optLocalDebugChainsaw = v != 0;
-	else if (!_stricmp(key, "local_debug_show_swings") && sscanf(value, "%d", &v) == 1)
-		g_optLocalDebugShowSwings = v != 0;
-	else if (!_stricmp(key, "local_debug_explosive_radius") && sscanf(value, "%d", &v) == 1)
-		g_optLocalDebugExplosiveRadius = v != 0;
-	else if (!_stricmp(key, "local_debug_tongue") && sscanf(value, "%d", &v) == 1)
-		g_optLocalDebugTongue = v != 0;
-	else if (!_stricmp(key, "local_debug_tank_rock") && sscanf(value, "%d", &v) == 1)
-		g_optLocalDebugTankRock = v != 0;
-	else if (!_stricmp(key, "local_debug_vomit") && sscanf(value, "%d", &v) == 1)
-		g_optLocalDebugVomit = v != 0;
-	else if (!_stricmp(key, "local_view_roll") && sscanf(value, "%d", &v) == 1)
-		g_optLocalViewRoll = v != 0;
-	else if (!_stricmp(key, "client_view_roll") && sscanf(value, "%d", &v) == 1)
-		g_optLocalViewRoll = v != 0;
-	else if (!_stricmp(key, "local_view_roll_angle") && sscanf(value, "%d", &v) == 1) {
-		g_optLocalViewRollAngle = v;
-		ClampLocalViewRollAngle();
-	} else if (!_stricmp(key, "local_view_roll_speed") && sscanf(value, "%d", &v) == 1) {
-		g_optLocalViewRollSpeed = v;
-		ClampLocalViewRollSpeed();
-	}
+static void ListenLocalSettingsReset() {
+	ListenLocalSettingsResetHooks();
+	g_viewRollAdjSel = 0;
 }
 
 struct ListenLocalSettingsReg {
 	ListenLocalSettingsReg() {
-		SkeetoSettingsRegister({ "listen_local", &ListenLocalSettingsSave, &ListenLocalSettingsLoad });
+		SkeetoSettingsRegisterFields("listen_local", kListenLocalFields, nullptr, &ListenLocalSettingsReset);
 	}
 };
 static ListenLocalSettingsReg g_listenLocalSettingsReg;

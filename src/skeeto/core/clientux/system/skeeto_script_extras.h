@@ -5,7 +5,6 @@
 #endif
 #include <Windows.h>
 
-void ScriptExtrasSettingsResetDefaults();
 bool ScriptExtrasActive();
 void ScriptExtrasPaint();
 void ScriptExtrasParrySlowPump();

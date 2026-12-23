@@ -39,6 +39,8 @@ static void NavigationSettingsLoad(const char* key, const char* value) {
 
 void NavigationSettingsResetDefaults() {
 	g_optSupplyRadar = false;
+	skeeto_nav::ResetDefaults();
+	skeeto_nav::RadarResetDefaults();
 }
 
 void NavigationSettingsLoadEnd() {

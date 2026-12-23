@@ -9,42 +9,20 @@ std::atomic_bool enabled{false};
 std::atomic_bool kinds[kSiHeadMarkKindCount] = {
 	true, true, true, true, true, true, true, false
 };
-const char* const kKindKeys[kSiHeadMarkKindCount] = {
-	"world_si_head_mark_smoker",
-	"world_si_head_mark_boomer",
-	"world_si_head_mark_hunter",
-	"world_si_head_mark_spitter",
-	"world_si_head_mark_jockey",
-	"world_si_head_mark_charger",
-	"world_si_head_mark_witch",
-	"world_si_head_mark_tank",
+const SkeetoSettingsField kFields[] = {
+	SkeetoField("world_si_head_mark", enabled),
+	SkeetoField("world_si_head_mark_smoker", kinds[0]),
+	SkeetoField("world_si_head_mark_boomer", kinds[1]),
+	SkeetoField("world_si_head_mark_hunter", kinds[2]),
+	SkeetoField("world_si_head_mark_spitter", kinds[3]),
+	SkeetoField("world_si_head_mark_jockey", kinds[4]),
+	SkeetoField("world_si_head_mark_charger", kinds[5]),
+	SkeetoField("world_si_head_mark_witch", kinds[6]),
+	SkeetoField("world_si_head_mark_tank", kinds[7]),
 };
-
-void Save(FILE* f) {
-	std::fprintf(f, "world_si_head_mark=%d\n", SiHeadMarkEnabled() ? 1 : 0);
-	for (int i = 0; i < kSiHeadMarkKindCount; ++i)
-		std::fprintf(f, "%s=%d\n", kKindKeys[i], SiHeadMarkKindEnabled(i) ? 1 : 0);
-}
-void Read(const char* key, const char* value) {
-	int v = 0;
-	if (std::strcmp(key, "world_si_head_mark") == 0 && std::sscanf(value, "%d", &v) == 1) {
-		SiHeadMarkSetEnabled(v != 0);
-		return;
-	}
-	for (int i = 0; i < kSiHeadMarkKindCount; ++i) {
-		if (std::strcmp(key, kKindKeys[i]) == 0 && std::sscanf(value, "%d", &v) == 1) {
-			SiHeadMarkSetKindEnabled(i, v != 0);
-			return;
-		}
-	}
-}
-void Reset() {
-	SiHeadMarkSetEnabled(false);
-	for (int i = 0; i < kSiHeadMarkKindCount; ++i)
-		SiHeadMarkSetKindEnabled(i, i != kSiHeadMarkTank);
-}
+static_assert(sizeof(kFields) / sizeof(kFields[0]) == kSiHeadMarkKindCount + 1, "one row per marked kind");
 struct Register {
-	Register() { SkeetoSettingsRegister({"si_head_mark", Save, Read, Reset}); }
+	Register() { SkeetoSettingsRegisterFields("si_head_mark", kFields, nullptr, nullptr, true); }
 } registration;
 }
 

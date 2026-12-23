@@ -56,7 +56,6 @@ void ClientDmgNumOnSizeChanged();
 
 extern char g_clientBotNamesUtf8[kBotNameCount][96];
 
-void ClientVisualSettingsResetDefaults();
 void ClientVisualSettingsLoadBegin();
 void BotNameLoadUtf8Value(int role, const char* value);
 void BotNameToUtf8(int role, char* out, int outN);

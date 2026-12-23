@@ -281,29 +281,14 @@ void StaggerHudPaint() {
 	StaggerHudDrawHourglass(x0 + widgetW / 2, y0, widgetW, widgetH, frac, seconds, 235);
 }
 
-void StaggerHudSettingsResetDefaults() {
-	g_optStaggerHud = false;
-	g_staggerHudStyle = 0;
-}
+static const SkeetoSettingsField kStaggerHudFields[] = {
+	SkeetoField("staggerhud", g_optStaggerHud),
+	SkeetoField("staggerhud_style", g_staggerHudStyle).Normalize([](int v) -> int { return v < 0 || v > 1 ? 0 : v; }),
+};
 
-static void StaggerHudSettingsSave(FILE* f) {
-	if (!f) return;
-	fprintf(f, "staggerhud=%d\n", g_optStaggerHud ? 1 : 0);
-	fprintf(f, "staggerhud_style=%d\n", g_staggerHudStyle);
-}
-static void StaggerHudSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	int v = 0;
-	if (!_stricmp(key, "staggerhud") && sscanf(value, "%d", &v) == 1)
-		g_optStaggerHud = v != 0;
-	else if (!_stricmp(key, "staggerhud_style") && sscanf(value, "%d", &v) == 1) {
-		g_staggerHudStyle = v;
-		if (g_staggerHudStyle < 0 || g_staggerHudStyle > 1) g_staggerHudStyle = 0;
-	}
-}
 struct StaggerHudSettingsReg {
 	StaggerHudSettingsReg() {
-		SkeetoSettingsRegister({ "stagger_hud", &StaggerHudSettingsSave, &StaggerHudSettingsLoad, &StaggerHudSettingsResetDefaults });
+		SkeetoSettingsRegisterFields("stagger_hud", kStaggerHudFields);
 	}
 };
 static StaggerHudSettingsReg g_staggerHudSettingsReg;

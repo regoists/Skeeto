@@ -20,17 +20,14 @@ def main():
                       for name, value in re.findall(
                           r"SKEETO_MENU_PAGE\((kMenuPageWorldNotice\w+), (\d+)\)",
                           (base / "menu/shell/skeeto_menu_page_ids.inl").read_text()))
-    assert '"world_notice_texture_styles"'  in block(settings, "static bool TeamWorldHudKeyOwned")
-    assert '"world_notice_texture_styles=%d"' in block(settings, "bool TeamWorldHudLoadSetting")
-    save = block(settings, "static void TeamWorldHudSettingsSave")
-    assert '"world_notice_texture_styles=%u\\n"' in save and "g_worldNoticeTextureStyles" in save
-    assert "g_worldNoticeTextureStyles = kWorldNoticeAllTextures;" in block(settings, "void TeamWorldHudSettingsResetDefaults")
+    assert '"world_notice_texture_styles=%u\\n"' in block(settings, "static void WorldNoticeOriginalStylesSave")
+    assert "g_worldNoticeTextureStyles = kWorldNoticeAllTextures;" in block(settings, "static void TeamWorldHudSettingsReset")
 
-    load = block(settings, "bool TeamWorldHudLoadSetting")
-    start = load.index('if (sscanf(line, "world_notice_texture_styles=%d"')
-    end = load.index('if (sscanf(line, "world_rock_skeet_notice=%d"')
-    load_styles = ("bool loadStyles(const char* line) { int v = 0;\n"
-                   + load[start:end] + "return false; }\n")
+    # The production mask loader, behind the line splitting the registry performs.
+    load_styles = ("static int g_teamHudX[8], g_teamHudY[8];\n"
+                   + block(settings, "static void TeamWorldHudSettingsLoad") + "\n"
+                   + "bool loadStyles(const char* line) { const char* eq = strchr(line, '=');\n"
+                   + " char key[64]{}; memcpy(key, line, eq - line); TeamWorldHudSettingsLoad(key, eq + 1); return true; }\n")
 
     names = ("static bool WorldNoticeTryDrawBadge", "void WorldNoticeDrawMeleeSkeet",
              "void WorldNoticeDrawLevel", "void WorldNoticeDrawSkeet", "void WorldNoticeDrawTongueCut",

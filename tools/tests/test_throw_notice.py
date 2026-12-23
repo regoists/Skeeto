@@ -1,7 +1,7 @@
 """Exercise production RecvProxy queue and patch ownership in an MSVC x86 fixture."""
 import _fixture_paths
 from pathlib import Path
-from test_support.harness import CPP17, compile_cpp, write_cpp, check_fixture
+from test_support.harness import CORE, CPP17, compile_cpp, write_cpp, check_fixture
 import os, subprocess, sys, tempfile
 ROOT=Path(__file__).resolve().parents[2]
 from skeeto_core_paths import locate
@@ -27,6 +27,7 @@ def main():
 #include <cstdlib>
 #include <cstring>
 #include <intrin.h>
+#include "settings/skeeto_settings_fields.cpp"
 namespace skmem { static unsigned faults=0; static void NoteFault(uintptr_t) { ++faults; } }
 struct ClientClass {};
 '''+f'#include "{recv_header}"\n'+globals+function(source,"static void ThrowNoticeRecv(const void* data,")+"\n"+function(source,"static void ThrowNoticePatch(bool wanted)")+r'''
@@ -72,12 +73,21 @@ static int LaserRoundModelKey(){return 274;}
 '''+laser_globals+function(laser_source,"static void LaserRoundPost(int op) {")+"\n"+function(laser_source,"static void LaserRoundModelRecv(const void* data,")+"\n"+function(laser_source,"static void LaserRoundPatch(bool wanted) {")+"\n"+function(laser_source,"static void LaserRoundApplyCommand() {")+"\n"+function(laser_source,"void LaserRoundNoticeTick() {")
     for marker in (
         "void LaserRoundRequestArm()", "void LaserRoundRequestClear()",
-        "void LaserRoundHudResetPos()", "void LaserRoundResetSettings()",
-        "void LaserRoundSaveSettings(", "static void LaserRoundSettingsLoad(",
-        "bool LaserRoundLoadSetting(",
+        "void LaserRoundHudResetPos()", "static void LaserRoundSettingsReset()",
     ):
         fixture+="\n"+function(laser_source,marker)+"\n"
-    fixture+=r'''
+    table=laser_source.index("static const SkeetoSettingsField kLaserRoundFields[]")
+    fixture+="\n"+laser_source[table:laser_source.index("};",table)+2]+r'''
+static constexpr int kLaserRows=static_cast<int>(sizeof(kLaserRoundFields)/sizeof(kLaserRoundFields[0]));
+static void LaserRoundResetSettings() { SkeetoSettingsFieldsReset(kLaserRoundFields,kLaserRows); LaserRoundSettingsReset(); }
+static void LaserRoundSaveSettings(FILE* f) { SkeetoSettingsFieldsSave(f,kLaserRoundFields,kLaserRows); }
+static void LaserRoundLoadSetting(const char* line) {
+    char key[64]{};
+    const char* eq=strchr(line,'=');
+    require(eq && static_cast<size_t>(eq-line)<sizeof(key),"well formed laser line");
+    memcpy(key,line,eq-line);
+    SkeetoSettingsFieldsLoad(kLaserRoundFields,kLaserRows,key,eq+1,true);
+}
 static void LaserSettingsTests() {
     LaserRoundResetSettings();
     require(!g_optLaserRoundNotice && g_laserRoundHudAlign==4 && g_laserRoundHudOffY==68,
@@ -87,8 +97,9 @@ static void LaserSettingsTests() {
         "laser_round_hud_offset_x=-20\n", "laser_round_hud_offset_y=95\n",
         "laser_round_hud_font=26\n", "laser_round_hud_scale=110\n"
     };
-    for (const char* line : keys) require(LaserRoundLoadSetting(line),"each published laser key parses");
-    require(!LaserRoundLoadSetting("LASER_ROUND_NOTICE=0"),"laser casing matches the baseline parser");
+    for (const char* line : keys) LaserRoundLoadSetting(line);
+    LaserRoundLoadSetting("LASER_ROUND_NOTICE=0");
+    require(g_optLaserRoundNotice,"laser casing matches the baseline parser");
     require(g_laserRoundGen==0,"config load does not post a Paint command");
     FILE* f=nullptr;
     require(fopen_s(&f,"laser-round.ini","w+")==0 && f,"temporary laser settings file");
@@ -292,6 +303,6 @@ int main(){
         folder = Path(temp)
         cpp = write_cpp(folder / "fixture.cpp", fixture)
         exe = folder / "fixture.exe"
-        compile_cpp([cpp], exe, flags=('/O2', '/MT', *CPP17, '/W3', '/WX', '/D_CRT_SECURE_NO_WARNINGS'))
+        compile_cpp([cpp], exe, flags=('/O2', '/MT', *CPP17, '/W3', '/WX', '/D_CRT_SECURE_NO_WARNINGS'), includes=[CORE])
         check_fixture(exe)
 if __name__=="__main__":main()

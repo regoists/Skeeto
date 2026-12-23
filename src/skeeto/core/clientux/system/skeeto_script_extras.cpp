@@ -480,98 +480,54 @@ void ScriptExtrasOnLocalShot() {
 	EngEmitLocalSfxBus(kRooms[band], 0.85f, SfxEmitBus::ClientUx);
 }
 
-void ScriptExtrasSettingsResetDefaults() {
-	g_optParry = false;
-	g_optParryWhiteFlash = true;
-	g_parryFlashDurationTenths = 2;
-	g_optParryHunter = true;
-	g_optParryJockey = true;
-	g_optParryLevel = true;
-	g_optParryRock = true;
-	g_optParryTongue = false;
-	g_optParryBoomer = false;
-	g_optParryWitch = false;
-	g_optParrySkeet = true;
-	g_optParryMeleeSkeet = true;
+static void ParrySoundSave(FILE* f) {
+	fprintf(f, "script_parry_sound=%s\n", g_parrySoundSelected);
+}
+
+static void ParrySoundLoad(const char* key, const char* value) {
+	if (_stricmp(key, "script_parry_sound")) return;
+	char sound[96]{};
+	if (sscanf(value, "%95[^\r\n]", sound) != 1) return;
+	const char* base = sound + 13;
+	const size_t n = strlen(sound) > 13 ? strlen(base) : 0;
+	const bool ext = n >= 5 && (_stricmp(base + n - 4, ".wav") == 0 || _stricmp(base + n - 4, ".mp3") == 0);
+	const bool ok = _strnicmp(sound, "skeeto/parry/", 13) == 0 && ext
+		&& !strchr(base, '/') && !strchr(base, '\\') && !strpbrk(base, "\";\r\n");
+	if (ok) {
+		strncpy(g_parrySoundSelected, sound, sizeof(g_parrySoundSelected) - 1);
+		g_parrySoundSelected[sizeof(g_parrySoundSelected) - 1] = 0;
+	} else {
+		g_parrySoundSelected[0] = 0;
+	}
+}
+
+static void ScriptExtrasSettingsReset() {
 	g_parrySoundSelected[0] = 0;
 	g_parrySoundScanned = false;
-	g_optLadderStep = false;
-	g_optJockeyLeap = false;
-	g_optGunReverb = false;
 }
 
-static void ScriptExtrasSettingsSave(FILE* f) {
-	if (!f) return;
-	fprintf(f, "script_parry=%d\n", g_optParry ? 1 : 0);
-	fprintf(f, "script_parry_white_flash=%d\n", g_optParryWhiteFlash ? 1 : 0);
-	fprintf(f, "script_parry_flash_tenths=%d\n", g_parryFlashDurationTenths);
-	fprintf(f, "script_parry_hunter=%d\n", g_optParryHunter ? 1 : 0);
-	fprintf(f, "script_parry_jockey=%d\n", g_optParryJockey ? 1 : 0);
-	fprintf(f, "script_parry_level=%d\n", g_optParryLevel ? 1 : 0);
-	fprintf(f, "script_parry_rock=%d\n", g_optParryRock ? 1 : 0);
-	fprintf(f, "script_parry_tongue=%d\n", g_optParryTongue ? 1 : 0);
-	fprintf(f, "script_parry_boomer=%d\n", g_optParryBoomer ? 1 : 0);
-	fprintf(f, "script_parry_witch=%d\n", g_optParryWitch ? 1 : 0);
-	fprintf(f, "script_parry_skeet=%d\n", g_optParrySkeet ? 1 : 0);
-	fprintf(f, "script_parry_melee_skeet=%d\n", g_optParryMeleeSkeet ? 1 : 0);
-	fprintf(f, "script_parry_sound=%s\n", g_parrySoundSelected);
-	fprintf(f, "script_ladder_step=%d\n", g_optLadderStep ? 1 : 0);
-	fprintf(f, "script_jockey_leap=%d\n", g_optJockeyLeap ? 1 : 0);
-	fprintf(f, "script_gun_reverb=%d\n", g_optGunReverb ? 1 : 0);
-}
-
-static void ScriptExtrasSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	int v = 0;
-	if (!_stricmp(key, "script_parry") && sscanf(value, "%d", &v) == 1)
-		g_optParry = v != 0;
-	else if (!_stricmp(key, "script_parry_white_flash") && sscanf(value, "%d", &v) == 1)
-		g_optParryWhiteFlash = v != 0;
-	else if (!_stricmp(key, "script_parry_flash_tenths") && sscanf(value, "%d", &v) == 1)
-		g_parryFlashDurationTenths = v >= 1 && v <= 6 ? v : 2;
-	else if (!_stricmp(key, "script_parry_hunter") && sscanf(value, "%d", &v) == 1)
-		g_optParryHunter = v != 0;
-	else if (!_stricmp(key, "script_parry_jockey") && sscanf(value, "%d", &v) == 1)
-		g_optParryJockey = v != 0;
-	else if (!_stricmp(key, "script_parry_level") && sscanf(value, "%d", &v) == 1)
-		g_optParryLevel = v != 0;
-	else if (!_stricmp(key, "script_parry_rock") && sscanf(value, "%d", &v) == 1)
-		g_optParryRock = v != 0;
-	else if (!_stricmp(key, "script_parry_tongue") && sscanf(value, "%d", &v) == 1)
-		g_optParryTongue = v != 0;
-	else if (!_stricmp(key, "script_parry_boomer") && sscanf(value, "%d", &v) == 1)
-		g_optParryBoomer = v != 0;
-	else if (!_stricmp(key, "script_parry_witch") && sscanf(value, "%d", &v) == 1)
-		g_optParryWitch = v != 0;
-	else if (!_stricmp(key, "script_parry_skeet") && sscanf(value, "%d", &v) == 1)
-		g_optParrySkeet = v != 0;
-	else if (!_stricmp(key, "script_parry_melee_skeet") && sscanf(value, "%d", &v) == 1)
-		g_optParryMeleeSkeet = v != 0;
-	else if (!_stricmp(key, "script_parry_sound")) {
-		char sound[96]{};
-		if (sscanf(value, "%95[^\r\n]", sound) != 1) return;
-		const char* base = sound + 13;
-		const size_t n = strlen(sound) > 13 ? strlen(base) : 0;
-		const bool ext = n >= 5 && (_stricmp(base + n - 4, ".wav") == 0 || _stricmp(base + n - 4, ".mp3") == 0);
-		const bool ok = _strnicmp(sound, "skeeto/parry/", 13) == 0 && ext
-			&& !strchr(base, '/') && !strchr(base, '\\') && !strpbrk(base, "\";\r\n");
-		if (ok) {
-			strncpy(g_parrySoundSelected, sound, sizeof(g_parrySoundSelected) - 1);
-			g_parrySoundSelected[sizeof(g_parrySoundSelected) - 1] = 0;
-		} else {
-			g_parrySoundSelected[0] = 0;
-		}
-	} else if (!_stricmp(key, "script_ladder_step") && sscanf(value, "%d", &v) == 1)
-		g_optLadderStep = v != 0;
-	else if (!_stricmp(key, "script_jockey_leap") && sscanf(value, "%d", &v) == 1)
-		g_optJockeyLeap = v != 0;
-	else if (!_stricmp(key, "script_gun_reverb") && sscanf(value, "%d", &v) == 1)
-		g_optGunReverb = v != 0;
-}
+static const SkeetoSettingsField kScriptExtrasFields[] = {
+	SkeetoField("script_parry", g_optParry),
+	SkeetoField("script_parry_white_flash", g_optParryWhiteFlash),
+	SkeetoField("script_parry_flash_tenths", g_parryFlashDurationTenths).Normalize([](int v) -> int { return v >= 1 && v <= 6 ? v : 2; }),
+	SkeetoField("script_parry_hunter", g_optParryHunter),
+	SkeetoField("script_parry_jockey", g_optParryJockey),
+	SkeetoField("script_parry_level", g_optParryLevel),
+	SkeetoField("script_parry_rock", g_optParryRock),
+	SkeetoField("script_parry_tongue", g_optParryTongue),
+	SkeetoField("script_parry_boomer", g_optParryBoomer),
+	SkeetoField("script_parry_witch", g_optParryWitch),
+	SkeetoField("script_parry_skeet", g_optParrySkeet),
+	SkeetoField("script_parry_melee_skeet", g_optParryMeleeSkeet),
+	SkeetoCustomLines(&ParrySoundSave),
+	SkeetoField("script_ladder_step", g_optLadderStep),
+	SkeetoField("script_jockey_leap", g_optJockeyLeap),
+	SkeetoField("script_gun_reverb", g_optGunReverb),
+};
 
 struct ScriptExtrasSettingsReg {
 	ScriptExtrasSettingsReg() {
-		SkeetoSettingsRegister({ "script_extras", &ScriptExtrasSettingsSave, &ScriptExtrasSettingsLoad, &ScriptExtrasSettingsResetDefaults });
+		SkeetoSettingsRegisterFields("script_extras", kScriptExtrasFields, &ParrySoundLoad, &ScriptExtrasSettingsReset);
 	}
 };
 static ScriptExtrasSettingsReg g_scriptExtrasSettingsReg;

@@ -273,9 +273,6 @@ static void KillFeedCopyPlayer(wchar_t* dst, int cap, int uid, const char* fallb
 	KillFeedCopyUtf8(dst, cap, fallback);
 }
 
-
-
-
 static int KillFeedWepFromName(const char* w, int dmg) {
 	if (dmg & 32) return kKfFall;
 	if (dmg & 8) return kKfFire;
@@ -643,7 +640,6 @@ static float KillFeedEaseOut(float t) {
 	const float u = 1.f - t;
 	return 1.f - u * u * u;
 }
-
 
 static void KillFeedPrismTone(float t, int er, int eg, int eb, int mix, int* r, int* g, int* b) {
 	if (t < 0.f) t = 0.f;
@@ -1348,53 +1344,30 @@ void KillFeedSettingsResetDefaults() {
 	g_killFeedCs2ModIcons = false;
 }
 
-static void KillFeedSettingsSave(FILE* f) {
-	if (!f) return;
-	fprintf(f, "killfeed_hud=%d\n", g_optKillFeed ? 1 : 0);
-	fprintf(f, "killfeed_style=%d\n", g_optKillFeedStyle);
-	fprintf(f, "killfeed_hud_abs=%d\n", g_killFeedAbs ? 1 : 0);
-	fprintf(f, "killfeed_hud_align=%d\n", g_killFeedAlign);
-	fprintf(f, "killfeed_hud_offset_x=%d\n", g_killFeedOffX);
-	fprintf(f, "killfeed_hud_offset_y=%d\n", g_killFeedOffY);
-	fprintf(f, "killfeed_hud_scale=%d\n", g_killFeedScale);
-	fprintf(f, "killfeed_si_lang=%d\n", g_killFeedSiLang);
-	fprintf(f, "killfeed_hud_side=%d\n", g_killFeedSide);
-	fprintf(f, "killfeed_icon_mode=%d\n", g_killFeedIconStyle);
-	fprintf(f, "killfeed_cs2_mod_icons=%d\n", g_killFeedCs2ModIcons ? 1 : 0);
-}
-static void KillFeedSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
+// Read-only legacy key: only applies while killfeed_icon_mode has not been seen.
+static void KillFeedLegacyLoad(const char* key, const char* value) {
 	int v = 0;
-	if (!_stricmp(key, "killfeed_hud") && sscanf(value, "%d", &v) == 1)
-		g_optKillFeed = v != 0;
-	else if (!_stricmp(key, "killfeed_style") && sscanf(value, "%d", &v) == 1)
-		g_optKillFeedStyle = v;
-	else if (!_stricmp(key, "killfeed_hud_abs") && sscanf(value, "%d", &v) == 1)
-		g_killFeedAbs = v != 0;
-	else if (!_stricmp(key, "killfeed_hud_align") && sscanf(value, "%d", &v) == 1)
-		g_killFeedAlign = v;
-	else if (!_stricmp(key, "killfeed_hud_offset_x") && sscanf(value, "%d", &v) == 1)
-		g_killFeedOffX = v;
-	else if (!_stricmp(key, "killfeed_hud_offset_y") && sscanf(value, "%d", &v) == 1)
-		g_killFeedOffY = v;
-	else if (!_stricmp(key, "killfeed_hud_scale") && sscanf(value, "%d", &v) == 1)
-		g_killFeedScale = v;
-	else if (!_stricmp(key, "killfeed_si_lang") && sscanf(value, "%d", &v) == 1)
-		g_killFeedSiLang = UiNormalizeHudLanguage(v);
-	else if (!_stricmp(key, "killfeed_hud_side") && sscanf(value, "%d", &v) == 1)
-		g_killFeedSide = v ? 1 : 0;
-	else if (!_stricmp(key, "killfeed_cs2_mod_icons") && sscanf(value, "%d", &v) == 1)
-		g_killFeedCs2ModIcons = v != 0;
-	else if (!_stricmp(key, "killfeed_icon_mode") && sscanf(value, "%d", &v) == 1) {
-		g_killFeedIconStyle = (v <= 0) ? 0 : (v >= 2 ? 2 : 1);
-		g_killFeedIconModeLoaded = true;
-	} else if (!_stricmp(key, "killfeed_icon_style") && sscanf(value, "%d", &v) == 1) {
-		if (!g_killFeedIconModeLoaded) g_killFeedIconStyle = (v <= 0) ? 0 : 2;
-	}
+	if (!_stricmp(key, "killfeed_icon_style") && sscanf(value, "%d", &v) == 1 && !g_killFeedIconModeLoaded)
+		g_killFeedIconStyle = (v <= 0) ? 0 : 2;
 }
+
+static const SkeetoSettingsField kKillFeedFields[] = {
+	SkeetoField("killfeed_hud", g_optKillFeed),
+	SkeetoField("killfeed_style", g_optKillFeedStyle),
+	SkeetoField("killfeed_hud_abs", g_killFeedAbs),
+	SkeetoField("killfeed_hud_align", g_killFeedAlign),
+	SkeetoField("killfeed_hud_offset_x", g_killFeedOffX),
+	SkeetoField("killfeed_hud_offset_y", g_killFeedOffY),
+	SkeetoField("killfeed_hud_scale", g_killFeedScale),
+	SkeetoField("killfeed_si_lang", g_killFeedSiLang).Normalize([](int v) -> int { return UiNormalizeHudLanguage(v); }),
+	SkeetoField("killfeed_hud_side", g_killFeedSide).Flag(),
+	SkeetoField("killfeed_icon_mode", g_killFeedIconStyle).Normalize([](int v) -> int { return (v <= 0) ? 0 : (v >= 2 ? 2 : 1); }).OnSet([] { g_killFeedIconModeLoaded = true; }),
+	SkeetoField("killfeed_cs2_mod_icons", g_killFeedCs2ModIcons),
+};
+
 struct KillFeedSettingsReg {
 	KillFeedSettingsReg() {
-		SkeetoSettingsRegister({ "killfeed", &KillFeedSettingsSave, &KillFeedSettingsLoad });
+		SkeetoSettingsRegisterFields("killfeed", kKillFeedFields, &KillFeedLegacyLoad, &KillFeedSettingsResetDefaults);
 	}
 };
 static KillFeedSettingsReg g_killFeedSettingsReg;

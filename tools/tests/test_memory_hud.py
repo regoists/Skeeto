@@ -4,7 +4,7 @@ These tests validate policy and dispatch, not the game's cache implementation.
 """
 import _fixture_paths
 from pathlib import Path
-from test_support.harness import CPP17, compile_cpp
+from test_support.harness import CORE, CPP17, compile_cpp
 import subprocess
 import tempfile
 import unittest
@@ -197,19 +197,24 @@ int main(int argc, char** argv) {
         malformedRegion = true; g_memoryFreeScanWanted = true; MemoryHudWorkerPump();
         ok &= Check(g_memoryFreeScanValid, 0, "zero-size region rejected");
     } else if (test == 7) {
-        unsigned mask = 0;
-        ok &= Check(MemoryHudLoadSetting("l4n_usage_hud_offset_x=57", &mask), 1, "legacy own setting consumed");
+        g_memoryHudLoadKeys = 0;
+        Feed("l4n_usage_hud_offset_x=57");
         ok &= Check(g_memoryHudOffX, 57, "legacy position preserved");
-        MemoryHudLoadSetting("memory_hud_offset_x=19", &mask);
-        MemoryHudLoadSetting("l4n_usage_hud_offset_x=81", &mask);
+        Feed("l4n_usage_hud_offset_x=58");
+        ok &= Check(g_memoryHudOffX, 58, "retired lines stay last-wins");
+        Feed("memory_hud_offset_x=19");
+        Feed("l4n_usage_hud_offset_x=81");
         ok &= Check(g_memoryHudOffX, 19, "new key wins independent of legacy order");
-        MemoryHudLoadSetting("memory_hud_info=0", &mask);
+        Feed("memory_hud_info=0");
         ok &= Check(g_memoryHudInfo, 0, "information mode persisted");
-        MemoryHudLoadSetting("memory_hud_texture=1", &mask);
+        Feed("l4n_usage_hud_info=1");
+        ok &= Check(g_memoryHudInfo, 0, "information mode has no retired spelling");
+        Feed("memory_hud_texture=1");
         ok &= Check(g_memoryHudTexture, 1, "explicit texture opt-in loaded");
-        MemoryHudLoadSetting("memory_hud_texture=0", &mask);
+        Feed("l4n_usage_hud_texture=0");
+        ok &= Check(g_memoryHudTexture, 1, "texture has no retired spelling");
+        Feed("memory_hud_texture=0");
         ok &= Check(g_memoryHudTexture, 0, "drawing opt-out persisted");
-        ok &= Check(MemoryHudLoadSetting("l4n_game_usage=1", &mask), 0, "no L4N option access");
     } else if (test == 6) {
         g_optClientAutoClearDatacache = true;
         const unsigned limits[] = {512u, 1024u, 2048u};
@@ -238,6 +243,18 @@ int main(int argc, char** argv) {
 }
 '''
 
+SHIM = r'''
+// One settings line through the production rows and retired-prefix loader.
+static void Feed(const char* line) {
+    const char* eq = strchr(line, '=');
+    char key[64]{};
+    memcpy(key, line, static_cast<size_t>(eq - line));
+    SkeetoSettingsFieldsLoad(kMemoryHudFields,
+        static_cast<int>(sizeof(kMemoryHudFields) / sizeof(kMemoryHudFields[0])), key, eq + 1, true);
+    MemoryHudLegacyLoad(key, eq + 1);
+}
+'''
+
 
 class MemoryHud(unittest.TestCase):
     @classmethod
@@ -246,7 +263,9 @@ class MemoryHud(unittest.TestCase):
         policy = block(source, r'^static bool MemoryHudPressure\(')
         pump = block(source, r'^void MemoryDatacachePump\(\) \{')
         settings_source = locate('skeeto_memory_si_settings.cpp').read_text(encoding='utf-8')
-        settings = block(settings_source, r'^bool MemoryHudLoadSetting\(')
+        first = settings_source.index('// One bit per current key')
+        settings = 'static unsigned g_memoryHudLoadKeys = 0;\n' + settings_source[first:settings_source.index('static const SkeetoSettingsField kSiPresenceFields[]')]
+        settings += SHIM
         worker = block(source, r'^void MemoryHudWorkerPump\(\) \{')
         lifecycle = block(source, r'^void MemoryHudSetScanWanted\(')
         lifecycle += block(source, r'^static bool MemoryHudHaveFreeSnapshot\(')
@@ -259,10 +278,10 @@ class MemoryHud(unittest.TestCase):
         ui += 'static const wchar_t* UiText(UiId, const wchar_t* fallback) { return fallback; }\n'
         cls.temp = tempfile.TemporaryDirectory(prefix='skeeto-memory-')
         out = Path(cls.temp.name); cpp = out / 'test.cpp'
-        cpp.write_text(HARNESS + '\n' + lifecycle + ui + row_struct + color + row_builder
+        cpp.write_text('#include "settings/skeeto_settings_fields.h"\n' + HARNESS + '\n' + lifecycle + ui + row_struct + color + row_builder
                        + settings + worker + policy + pump + FIXTURES, encoding='utf-8')
         cls.exe = out / 'test.exe'
-        compile_cpp([cpp], cls.exe, flags=(*CPP17, '/W3'))
+        compile_cpp([cpp, locate('skeeto_settings_fields.cpp')], cls.exe, flags=(*CPP17, '/W3'), includes=[CORE])
 
     @classmethod
     def tearDownClass(cls): cls.temp.cleanup()
