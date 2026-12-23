@@ -1,5 +1,5 @@
 #pragma once
-// No-corpse / dissolve / force-cvar / director / viewroll — true TU
+// No-corpse / dissolve — true TU
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -7,10 +7,6 @@
 void ClientUxPaintNoCorpse();
 void ClientUxNoCorpseDestroyPump();
 void ClientUxApplyNoCorpseCvars(bool force);
-void ClientUxApplyForceCvars(bool force);
-void ClientUxApplyDirectorHud(bool force);
-void ClientUxApplyViewRoll(bool force);
-void ClientUxViewRollPump();
 void ClientUxDissolvePump();
 void ClientUxDissolveRagCleanPump();
 void ClientUxDissolveDrop();
@@ -30,4 +26,8 @@ void NoCorpseSettingsResetDefaults();
 void NoCorpseSettingsLoadBegin();
 bool NoCorpseHadDissolveCiKey();
 void DissCiHurtNote(int ent, void* ptr);
-void ClientPerfPump();
+// True while the shared global corpse limit holds a captured value to restore.
+bool ClientUxCorpseLimitOwned();
+// Persisted in the no_corpse settings section; applied by the force-cvar pins.
+extern bool g_optIncapRoll;
+extern bool g_optScorch;

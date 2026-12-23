@@ -3,6 +3,7 @@
 #include "bus/skeeto_host.h"
 #include "clientux/scan/skeeto_clientux_scan.h"
 #include "clientux/system/skeeto_no_corpse.h"
+#include "clientux/system/skeeto_force_cvars.h"
 #include "settings/skeeto_listen_local_settings.h"
 #include "bus/skeeto_hub_menu_externs.h"
 #include "settings/skeeto_scan_outline_settings.h"

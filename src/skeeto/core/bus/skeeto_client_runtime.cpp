@@ -37,6 +37,7 @@
 #include "hud/world/skeeto_downed_mark.h"
 #include "hud/world/skeeto_si_head_mark.h"
 #include "clientux/system/skeeto_no_corpse.h"
+#include "clientux/system/skeeto_force_cvars.h"
 #include "clientux/system/skeeto_screenfade.h"
 #include "clientux/system/skeeto_screenfade_externs.h"
 #include "clientux/system/skeeto_script_extras.h"
@@ -739,8 +740,6 @@ bool g_worldHudRealism = false;
 // Character order matches Team HUD: Nick, Rochelle, Coach, Ellis, Bill, Zoey, Francis, Louis.
 int g_survivorGlowSel = 0;
 #include "shared/skeeto_client_perf_types.h"
-// -1 means the game/other mods retain ownership of the corresponding RGB Cvars.
-int g_glowStateColor[kGlowStateCvarCount] = { -1, -1, -1, -1, -1 };
 int g_glowStateSel = 0;
 SurvivorGetGlowColorFn g_origSurvivorGetGlowColor = nullptr;
 void** g_survivorGlowVtable = nullptr;
@@ -804,7 +803,6 @@ DWORD g_itemHudSampleAt = 0;
 // Dedicated-like: keep normal playback rate; allow the next swing to interrupt mid-anim.
 // local_melee_script_timing / local_pausable → skeeto_listen_local_settings.*
 // local_director_* / local_debug_* → skeeto_listen_local_settings.*
-bool g_localDebugHitboxesApplied = false;
 // Client UX (works on listen + remote; pure client draw).
 // Client-only survivor BOT display names. Empty entries follow the effective
 // game/mod localization. No network player name or server state is changed.
@@ -852,8 +850,6 @@ int g_optClientDissolveType = 2;        // 0 Normal / 1 Electrical / 2 Electrica
 int g_optClientDissolveMs = 550;        // effect lifetime + timing scale basis
 // campaign_*_outline* / interact_scan_* / client_alarm_car_glow_* → skeeto_scan_outline_settings.*
 int g_interactScanSel = 0;
-bool g_optClientPerf[kClientPerfGroupCount] = {}; // SkeetoScript Client Perf Presets; all default off
-bool g_clientPerfDirty = false;
 bool g_optClientAcidOutline = false;       // Skeetoscript spit acid range estimate (default off)
 int g_optClientAcidOutlineRadius = 75;     // UNVERIFIED; cycle 60/75/90/105
 int g_optClientAcidOutlineWidth = 3;       // outline stroke px 1..4 (default 3)
@@ -936,14 +932,12 @@ bool g_optParryWitch = false;
 bool g_optParrySkeet = true;
 bool g_optParryMeleeSkeet = true;
 // supply_scan_* settings → skeeto_scan_outline_settings.*
-bool g_optIncapRoll = false;
 bool g_optLadderStep = false;
 bool g_optJockeyLeap = false;
 bool g_optGunReverb = false;
 bool g_optGunFeel = false;
 int g_gunFeelPreset = 0;
 int g_gunFeelGain = 55;
-bool g_optScorch = false;
 // local_view_roll_* → skeeto_listen_local_settings.*
 int g_viewRollAdjSel = 0;             // setup page -/+: 0 angle, 1 threshold
 bool g_optFinaleRescueHud = false;    // finale rescue countdown HUD

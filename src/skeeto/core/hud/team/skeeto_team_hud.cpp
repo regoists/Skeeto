@@ -2302,6 +2302,7 @@ const wchar_t* TeamHudCapVerb(int cap, bool hanging) {
 #include "settings/skeeto_team_world_hud_settings.h"
 #include "clientux/system/skeeto_netvars.h"
 #include "clientux/system/skeeto_no_corpse.h"
+#include "clientux/system/skeeto_force_cvars.h"
 
 // TeamHud — teammate cards / gather / name cache.
 // Game-thread gather. Paint reads slots. Closed: TeamHudEntityPaintWanted + total gate.

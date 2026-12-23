@@ -4,6 +4,7 @@
 #include "bus/skeeto_proxy_bridge.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
+#include "clientux/system/skeeto_force_cvars.h"
 
 static int CycleWrapDir(int v, int lo, int hi, int dir) {
 	if (hi < lo) return v;

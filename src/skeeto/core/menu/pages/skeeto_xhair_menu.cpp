@@ -2,6 +2,7 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "shared/skeeto_tex_xhair_externs.h"
 #include "view/skeeto_xhair_engine.h"
+#include "clientux/system/skeeto_force_cvars.h"
 
 extern void XhairNotifyChanged();
 extern void XhairTick();

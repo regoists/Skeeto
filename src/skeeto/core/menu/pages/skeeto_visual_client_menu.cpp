@@ -1,5 +1,6 @@
 #include "menu/pages/skeeto_visual_client_menu.h"
 #include "bus/skeeto_proxy_bridge.h"
+#include "clientux/system/skeeto_force_cvars.h"
 
 bool VisualClientMenuKey(int digit) {
 	if (g_menuPage == kMenuPageColorCorrection) {
