@@ -3,14 +3,17 @@
 Each isolated consumer must run without an unrelated HUD opening the gate, and
 the director panel and bug boxes must stay under the chapter panel, TAB and the
 score overlay. The dispatch is compiled verbatim; every other call is a stub.
+
+A second build also compiles the host detection, both host gates and both draw
+functions, so a remote client is decided by production code, not by a stub.
 """
 import _fixture_paths
 from pathlib import Path
 import re
 import tempfile
 
-from skeeto_core_paths import CLIENT_RUNTIME
-from test_support.harness import CPP17, check_fixture, compile_cpp, write_cpp
+from skeeto_core_paths import CLIENT_RUNTIME, locate
+from test_support.harness import CPP17, block, check_fixture, compile_cpp, write_cpp
 
 PRELUDE = r'''
 #include <cassert>
@@ -103,35 +106,240 @@ int main() {
 '''
 
 
-def main():
-    runtime = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
+HOST_STUBS = r'''
+#include <atomic>
+#include <cwchar>
+typedef unsigned long COLORREF;
+typedef wchar_t WCHAR;
+#define RGB(r,g,b) ((COLORREF)((r)|((g)<<8)|((b)<<16)))
+#define GetRValue(c) ((c)&255)
+#define GetGValue(c) (((c)>>8)&255)
+#define GetBValue(c) (((c)>>16)&255)
+#define _TRUNCATE 0
+// Host identity comes from the net channel address, read by production code.
+static std::atomic<bool> g_run{true}, g_listenMapHost{false}, g_listenServerSimLive{false};
+static int engineObject, netChannel;
+static void* g_engine = &engineObject;
+static const char* channelAddress = "loopback";
+static bool IfaceAlive(void*) { return true; }
+static bool EngConnected() { return true; }
+static void ListenNoteServerSim() {}
+static void* EngNetChan() { return &netChannel; }
+static const char* ListenChanAddr(void*) { return channelAddress; }
+static bool ListenAddrIsLoopback(const char* a) { return !std::strcmp(a, "loopback"); }
+static bool ListenChanCallIsLoopback(void*) { return false; }
+static bool ListenAddrLooksRemote(const char*) { return true; }
+static bool SkeetoFeaturesOn() { return true; }
+static bool g_menuVisible = false, g_menuParked = false, layoutPage = false;
+static int g_menuPage = 0;
+static bool g_optLocalBug = false, g_optLocalBugBox = false;
+static bool HudLayoutSubPage() { return layoutPage; }
+
+// Director panel drawing sink.
+static int directorText = 0, directorSamples = 0;
+static bool liveRows = false;
+static bool EngDrawingLoading() { return false; }
+static bool EngInGame() { return true; }
+struct SurfOwnedHudFont { int linePx = 14; };
+static constexpr int kFontFlagAntiAlias = 1, kFontFlagDropShadow = 2;
+static unsigned long SurfAcquireOwnedHudFont(SurfOwnedHudFont&, int, int, int) { return 1; }
+struct UiId { enum { UI_IDS }; };
+static const wchar_t* UiText(int, const wchar_t* text) { return text; }
+static const wchar_t* DirectorTempoName(int) { return L"LIVE_TEMPO"; }
+static int g_localDirectorFont, g_localDirectorScale = 100, g_localDirectorOffX, g_localDirectorOffY, g_localDirectorAlign;
+static bool g_localDirectorAbs;
+static void ClampLocalDirectorHud() {}
+static int HudFontPx(int v) { return v; }
+static int HudScalePx(int v, int) { return v; }
+static bool SurfGetScreenSize(int* w, int* h) { *w = 1280; *h = 720; return true; }
+static int SurfTextWFont(unsigned long, const wchar_t*) { return 100; }
+template<class... A> static void HudFinalizePos(A&&...) {}
+template<class... A> static void HudPanelShadow(A&&...) {}
+template<class... A> static void HudGlassBody(A&&...) {}
+template<class... A> static void HudTopAccent(A&&...) {}
+template<class... A> static void HudCornerBrackets(A&&...) {}
+template<class... A> static void SurfColor(A&&...) {}
+template<class... A> static void SurfFill(A&&...) {}
+static void SurfTextAt(unsigned long, int, int, COLORREF, const wchar_t* text) {
+    ++directorText;
+    if (std::wcsstr(text, L"LIVE_TEMPO")) liveRows = true;
+}
+
+// Bug box drawing sink: pink lines that reach the surface.
+static int pinkLines = 0;
+static bool pink = false;
+struct Vec {
+    float x, y, z;
+    Vec operator-(const Vec& o) const { return {x - o.x, y - o.y, z - o.z}; }
+    float Dot(const Vec& o) const { return x * o.x + y * o.y + z * o.z; }
+};
+namespace nav { struct Area { float x1, y1, x2, y2; }; static float Height(const Area&, float, float) { return 0.f; } }
+namespace guidance { static Vec Center(const nav::Area&) { return {0.f, 0.f, 0.f}; } }
+struct Matrix { float m[16]; };
+namespace worldnav {
+struct Point { float x, y; };
+struct Camera {
+    bool Set(const Matrix&, int, int) { return true; }
+    bool Project(const Vec&, Point& p) const { p = {10.f, 10.f}; return true; }
+};
+}
+struct BugState {
+    bool enabled = false, boxes = false, nearReady = true, havePlayer = false;
+    unsigned seenSerial = 1, nearest[4] = {0};
+    int nearestN = 1;
+    Vec player{};
+    wchar_t line[8] = {0};
+};
+static BugState g_bug;
+static nav::Area areas[1] = {{0.f, 0.f, 1.f, 1.f}};
+static struct { unsigned count; nav::Area* areas; } mesh = {1, areas};
+static unsigned meshSerial = 1;
+static bool uiShown = false;
+static constexpr float kBugDrawReach = 1000.f;
+static bool Readable(const void*, size_t) { return true; }
+static Matrix matrix{};
+static void __fastcall ScreenSize(void*, void*, int& w, int& h) { w = 1280; h = 720; }
+static const Matrix& __fastcall WorldToScreen(void*, void*) { return matrix; }
+static void __fastcall DrawColor(void*, void*, int r, int g, int b, int) { pink = r == 255 && g == 105 && b == 180; }
+static void __fastcall DrawLine(void*, void*, int, int, int, int) { if (pink) ++pinkLines; }
+static unsigned __fastcall CreateFontId(void*, void*) { return 0; }
+static void* engineMethods[38];
+static void* surfaceMethods[65];
+static void** engineTable = engineMethods;
+static void** surfaceTable = surfaceMethods;
+static void* engine = &engineTable;
+static void* surface = &surfaceTable;
+template<class F> static F VCall(void* object, int slot) { return (F)(*(void***)object)[slot]; }
+static void BugOnMapCleared() {}
+static void LoadDeferredNav() {}
+static bool Active() { return true; }
+static void ResetSession() {}
+'''
+
+HOST_CASES = r'''
+static void Frame() {
+    directorText = directorSamples = pinkLines = 0;
+    liveRows = false;
+    SCAN
+    Dispatch();
+}
+int main() {
+    engineMethods[5] = (void*)&ScreenSize;
+    engineMethods[37] = (void*)&WorldToScreen;
+    surfaceMethods[11] = (void*)&DrawColor;
+    surfaceMethods[15] = (void*)&DrawLine;
+    surfaceMethods[63] = (void*)&CreateFontId;
+    auto setup = [](bool host, bool clock) {
+        Reset();
+        channelAddress = host ? "loopback" : "203.0.113.7:27015";
+        kMenuPageLocalDirector = 7;
+        g_menuVisible = layoutPage = false;
+        g_menuPage = 0;
+        g_optLocalDirector = 1;
+        g_optLocalBug = g_optLocalBugBox = true;
+        on["HudAnyCustomPaintWanted"] = clock;
+        g_bug = {};
+    };
+    for (int clock = 0; clock < 2; ++clock) {
+        setup(true, clock); Frame();
+        assert(directorText > 0 && liveRows && pinkLines == 4);
+        setup(false, clock); Frame();
+        assert(directorText == 0 && directorSamples == 0 && pinkLines == 0);
+    }
+    // The panel's own settings page previews demo rows for anyone, never server data.
+    setup(false, true); g_menuVisible = true; g_menuPage = 7; Frame();
+    assert(directorText > 0 && !liveRows && directorSamples == 0 && pinkLines == 0);
+    // Another HUD layout page previews enabled peers on the host only.
+    setup(false, true); g_menuVisible = layoutPage = true; g_menuPage = 8; Frame();
+    assert(directorText == 0 && directorSamples == 0);
+    setup(true, true); g_menuVisible = layoutPage = true; g_menuPage = 8; Frame();
+    assert(directorText > 0 && pinkLines == 4);
+    // Becoming a remote client stops an already enabled scan.
+    setup(true, false); Frame(); channelAddress = "203.0.113.7:27015"; Frame();
+    assert(!g_bug.enabled && pinkLines == 0);
+    setup(true, false); g_optLocalBugBox = false; Frame(); assert(pinkLines == 0);
+    setup(true, false); g_optPauseSampling = 1; Frame(); assert(pinkLines == 0);
+    std::puts("host isolation: director panel and pink markers draw on the listen host only");
+}
+'''
+
+
+def dispatch_source(runtime):
     start = runtime.index("\tconst bool gameUiVisible = g_paintGameUiVisible")
     end = runtime.index("\t// Rainie can start on mission_lost", start)
     dispatch = re.sub(r"//[^\n]*", "", runtime[start:end])
     dispatch = dispatch.replace("skeeto_nav::", "").replace("std::memory_order_relaxed", "0")
     # The score preview page is the only menu page the order cases select.
-    dispatch = dispatch.replace("HudMenuPage(kMenuPageChapStatsScoreHud)", "(previewPage != 0)")
-    keywords = {"if", "for", "while", "switch", "sizeof", "return", "drawMarkers"}
-    functions = sorted(set(re.findall(r"\b([A-Za-z_]\w*)\s*\(", dispatch)) - keywords - {"load"})
-    variables = sorted(set(re.findall(r"(?<![\w.])(g_\w+|k[A-Z]\w+|HudPart\w+)\b(?!\s*\()", dispatch))
-                       | {"g_optPauseSampling", "g_hudPostMissionQuiet", "g_optClock"})
-    settings = sorted(name for name in variables if name.endswith("Settings"))
-    plain = [name for name in variables if name not in settings]
+    return dispatch.replace("HudMenuPage(kMenuPageChapStatsScoreHud)", "(previewPage != 0)")
+
+
+def stubbed(dispatch, production=()):
+    """Stub every name the dispatch uses, except those compiled from production."""
+    keywords = {"if", "for", "while", "switch", "sizeof", "return", "drawMarkers", "load"}
+    functions = sorted(set(re.findall(r"\b([A-Za-z_]\w*)\s*\(", dispatch)) - keywords - set(production))
+    variables = sorted((set(re.findall(r"(?<![\w.])(g_\w+|k[A-Z]\w+|HudPart\w+)\b(?!\s*\()", dispatch))
+                        | {"g_optPauseSampling", "g_hudPostMissionQuiet", "g_optClock"}))
+    settings = [name for name in variables if name.endswith("Settings")]
+    plain = [name for name in variables if name not in settings and name not in production]
     stubs = [f"static Any {name};" for name in plain]
     stubs += [f"static Settings {name};" for name in settings]
     stubs.append("static int previewPage = 0;")
     stubs += [f'template<class... A> static int {name}(A&&...) {{ return Call("{name}"); }}'
               for name in functions if name != "HudWantsDraw"]
-    # Same contract as production: an enabled option draws (no menu preview here).
-    stubs.append("static bool HudWantsDraw(int option, int) { return option != 0; }")
     reset = " ".join(f"{name} = 0;" for name in plain) + " " + " ".join(f"{name} = {{}};" for name in settings)
-    source = PRELUDE.replace("STUBS", "\n".join(stubs)).replace("RESET", reset).replace("DISPATCH", dispatch)
+    return "\n".join(stubs), reset
+
+
+def build(folder, name, source):
+    exe = folder / f"{name}.exe"
+    compile_cpp([write_cpp(folder / f"{name}.cpp", source)], exe, flags=CPP17)
+    check_fixture(exe)
+
+
+def host_source(runtime):
+    director = locate("skeeto_listen_director.cpp").read_text(encoding="utf-8-sig")
+    local = locate("skeeto_listen_local.cpp").read_text(encoding="utf-8-sig")
+    navigation = locate("skeeto_navigation.cpp").read_text(encoding="utf-8-sig")
+    bug = locate("bug_scan.h").read_text(encoding="utf-8-sig")
+    panel = block(director, r"^void ListenDirectorPanelPaint\(")
+    info = block(director, r"^struct ListenDirectorInfo") + ";"
+    production = [
+        block(local, r"^bool ListenDetectHost\("),
+        block(runtime, r"^bool HudMenuPage\("),
+        block(runtime, r"^bool HudWantsDraw\("),
+        block(runtime, r"^bool HudLayoutPeer\("),
+        block(director, r"^COLORREF DirectorTempoColor\("),
+        info,
+        "static bool ListenDirectorSample(ListenDirectorInfo* out) { ++directorSamples; out->tempo = 1; return true; }",
+        panel,
+        block(navigation, r"^void SetBugScan\("),
+        block(navigation, r"^bool BugBoxesWanted\("),
+        block(bug, r"^static void BugPaint\("),
+        "static void PaintBug() { calls.push_back(\"PaintBug\"); BugPaint(); }",
+    ]
+    scan = re.search(r"skeeto_nav::SetBugScan\(.*?\);", runtime, re.S).group(0).replace("skeeto_nav::", "")
+    dispatch = dispatch_source(runtime)
+    names = ("HudMenuPage", "HudWantsDraw", "HudLayoutPeer", "HudLayoutSubPage", "ListenDirectorPanelPaint",
+             "BugBoxesWanted", "PaintBug", "SkeetoFeaturesOn", "EngInGame", "EngDrawingLoading", "SurfColor",
+             "g_menuVisible", "g_menuPage")
+    stubs, reset = stubbed(dispatch, names)
+    ui_ids = ", ".join(sorted(set(re.findall(r"UiId::(\w+)", panel))))
+    prelude = PRELUDE[:PRELUDE.index("int main()")]
+    prelude = prelude.replace("STUBS", stubs + "\n" + HOST_STUBS.replace("UI_IDS", ui_ids) + "\n".join(production))
+    return prelude.replace("RESET", reset).replace("DISPATCH", dispatch) + HOST_CASES.replace("SCAN", scan)
+
+
+def main():
+    runtime = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
+    dispatch = dispatch_source(runtime)
+    stubs, reset = stubbed(dispatch)
+    # Same contract as production: an enabled option draws (no menu preview here).
+    stubs += "\nstatic bool HudWantsDraw(int option, int) { return option != 0; }"
+    order = PRELUDE.replace("STUBS", stubs).replace("RESET", reset).replace("DISPATCH", dispatch)
     with tempfile.TemporaryDirectory(prefix="skeeto-independent-dispatch-") as temp:
-        folder = Path(temp)
-        exe = folder / "dispatch.exe"
-        compile_cpp([write_cpp(folder / "dispatch.cpp", source)], exe, flags=CPP17)
-        check_fixture(exe)
-    print("PASS isolated consumers and marker paint order on the production dispatch")
+        build(Path(temp), "dispatch", order)
+        build(Path(temp), "host", host_source(runtime))
+    print("PASS isolated consumers, marker paint order and listen-host isolation on production code")
 
 
 if __name__ == "__main__":

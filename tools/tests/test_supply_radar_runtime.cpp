@@ -425,24 +425,28 @@ static void NavigationCuesAndProgress(){
 // Minimal IFileSystem serving one in-memory BSP, so parses can be counted.
 static unsigned char fakeBsp[1100];static unsigned bspAt,bspOpens,bspCloses;
 static unsigned char* bspData=fakeBsp;static unsigned bspBytes=sizeof fakeBsp;static bool bspMissing=false;
+static unsigned char fakeNav[64];static unsigned navOpens,navCloses,bspCancels;
 static int __fastcall BspRead(void*,void*,void* out,int n,void*){
     if(bspAt+unsigned(n)>bspBytes)n=int(bspBytes-bspAt);
     std::memcpy(out,bspData+bspAt,unsigned(n));bspAt+=unsigned(n);return n;
 }
 static void* __fastcall BspOpen(void*,void*,const char* path,const char*,const char*){
-    bspAt=0;if(!std::strstr(path,".bsp"))return nullptr;if(bspMissing){++bspOpens;return nullptr;}++bspOpens;return bspData;}
-static void __fastcall BspClose(void*,void*,void*){++bspCloses;}
+    if(std::strstr(path,".nav")){++navOpens;return fakeNav;}
+    bspAt=0;if(bspMissing){++bspOpens;return nullptr;}++bspOpens;return bspData;}
+static void __fastcall BspClose(void*,void*,void* handle){
+    if(handle==fakeNav){++navCloses;return;}
+    ++bspCloses;if(mapmeta::readBytes<mapmeta::entityBytes+mapmeta::modelBytes)++bspCancels;}
 static void __fastcall BspSeek(void*,void*,void*,int offset,int){bspAt=unsigned(offset);}
 static unsigned __fastcall BspTell(void*,void*,void*){return bspAt;}
-static unsigned __fastcall BspSize(void*,void*,void*){return bspBytes;}
+static unsigned __fastcall BspSize(void*,void*,void* handle){return handle==fakeNav?sizeof fakeNav:bspBytes;}
+static void* bspMethods[8]={(void*)&BspRead,nullptr,(void*)&BspOpen,(void*)&BspClose,(void*)&BspSeek,(void*)&BspTell,nullptr,(void*)&BspSize};
+static void** bspFilesystem=bspMethods;
 static void SharedMapMetadata(){
     const char lump[]="{\"classname\" \"worldspawn\"}\n";
     auto put=[](unsigned at,int value){std::memcpy(fakeBsp+at,&value,4);};
     std::memcpy(fakeBsp,"VBSP",4);put(4,21);put(8,1036);put(12,int(sizeof lump));
     put(8+14*16,1036);std::memcpy(fakeBsp+1036,lump,sizeof lump);
-    static void* methods[8]={(void*)&BspRead,nullptr,(void*)&BspOpen,(void*)&BspClose,(void*)&BspSeek,(void*)&BspTell,nullptr,(void*)&BspSize};
-    static void** object=methods;
-    auto savedFilesystem=filesystem;filesystem=&object;
+    auto savedFilesystem=filesystem;filesystem=&bspFilesystem;
     skeeto_nav::RadarResetDefaults();ClearMap();mapmeta::Release();settings=controls::Settings{};
     progressEnabled=true;CopyText(mapName,sizeof mapName,"c1m1_hotel");
     unsigned now=1000;auto tick=[&now]{for(int i=0;i<8;++i)TickSharedMap(now+=100);};
@@ -496,4 +500,74 @@ static void SharedMapMetadata(){
     bspMissing=false;bspData=fakeBsp;bspBytes=sizeof fakeBsp;
     mapName[0]=0;filesystem=savedFilesystem;ClearMap();mapmeta::Release();skeeto_nav::RadarResetDefaults();
 }
-int main(){SharedMapMetadata();NavigationCuesAndProgress();MapNoticeSelection();GroundArrowDetail();DefaultsAndIsolation();LaserPrecache();FilteredDiscovery();RequestedSupplyLabels();StockSupplyInspection();SavedLayoutSurvivesMapCleanup();LiveEditing();MenuDrivenEditStart();ArtworkAndFonts();StatsLine();std::printf("%d runtime checks, %d failures\n",checks,failures);return failures?1:0;}
+// Enabling a NAV consumer on the loaded map must not reload the map.
+static void DeferredNav(){
+    auto savedFilesystem=filesystem;filesystem=&bspFilesystem;
+    unsigned now=100000;auto ticks=[&now](int n){for(int i=0;i<n;++i)TickSharedMap(now+=100);};
+    auto reset=[]{
+        skeeto_nav::SetBugScan(false,false);skeeto_nav::SetProgressEnabled(false);ResetSession();
+        skeeto_nav::RadarResetDefaults();settings=controls::Settings{};
+    };
+    // Radar only on a running map: metadata parsed, NAV not read yet.
+    auto radarOnly=[&](bool parsed){
+        reset();skeeto_nav::RadarSet(options::MapMetadata,1);skeeto_nav::RadarSet(0,1);
+        inSession=true;StartMap("c1m1_hotel");radarReady=supplyScanReady=true;mapPending=false;
+        ticks(parsed?8:1);
+        Check(navDeferred&&!navFile&&(mapmeta::Checkpoint()!=nullptr)==parsed,"radar-only map defers NAV");
+        publishedCount=totalVisible=1;
+    };
+    auto count=[]{bspOpens=bspCloses=bspCancels=navOpens=navCloses=0;};
+    auto report=[](const char* name){std::printf("%-24s bsp_opens=%u cancels=%u nav_opens=%u ready=%d\n",
+        name,bspOpens,bspCancels,navOpens,mapmeta::Checkpoint()!=nullptr);};
+    auto keeps=[&](const char* name){
+        report(name);
+        Check(bspOpens==1&&bspCancels==0&&navOpens==1&&navFile&&!navDeferred,name);
+        Check(mapmeta::Checkpoint()&&publishedCount==1&&totalVisible==1,"radar metadata and rows survive the NAV load");
+        ticks(8);Check(bspOpens==1&&bspCancels==0&&navOpens==1,"later ticks neither reparse nor reopen NAV");
+    };
+
+    count();radarOnly(true);skeeto_nav::SetBugScan(true,true);keeps("bug scan");
+    skeeto_nav::SetBugScan(false,false);
+    Check(mapmeta::Checkpoint()&&navFile,"disabling one consumer keeps data the radar uses");
+    skeeto_nav::SetBugScan(true,true);Check(bspOpens==1&&navOpens==1,"re-enabling reads nothing again");
+
+    count();radarOnly(true);skeeto_nav::Set(0,1);keeps("minimap enable");
+
+    // A parse still in flight keeps running.
+    static unsigned char big[1036+200*1024];std::memcpy(big,fakeBsp,1036);std::memset(big+1036,' ',200*1024);
+    int bigLength=200*1024;std::memcpy(big+12,&bigLength,4);std::memset(big+8+14*16,0,16);
+    std::memcpy(big+sizeof big-28,fakeBsp+1036,28);
+    bspData=big;bspBytes=sizeof big;
+    count();radarOnly(false);skeeto_nav::SetBugScan(true,true);
+    Check(bspOpens==1&&bspCloses==0&&mapmeta::file&&navOpens==1,"NAV load leaves a running parse alone");
+    for(int i=0;i<400&&!mapmeta::Checkpoint();++i)ticks(1);
+    report("bug scan mid-parse");
+    Check(mapmeta::Checkpoint()&&bspOpens==1&&bspCloses==1&&bspCancels==0,"the running parse completes once");
+    bspData=fakeBsp;bspBytes=sizeof fakeBsp;
+
+    // Route consumers need the models lump too, so exactly one more parse is right.
+    for(int route=0;route<2;++route){
+        count();radarOnly(true);
+        if(route)skeeto_nav::Set(8,1);else skeeto_nav::SetProgressEnabled(true);
+        Check(bspOpens==1&&navOpens==1&&mapmeta::Checkpoint(),"the NAV load itself does not release metadata");
+        radarReady=supplyScanReady=true;ticks(8);
+        report(route?"navigation enable":"progress enable");
+        Check(bspOpens==2&&navOpens==1&&mapmeta::Checkpoint()&&(mapmeta::covered&mapmeta::RouteGoals),"a wider need parses once more");
+    }
+
+    // Real reloads still start over.
+    count();radarOnly(true);skeeto_nav::SetBugScan(true,true);navCloses=0;
+    skeeto_nav::Reload();radarReady=supplyScanReady=true;ticks(8);
+    Check(bspOpens==2&&navOpens==2&&navCloses==1,"a manual reload rereads map and NAV");
+    StartMap("c1m1_hotel");radarReady=supplyScanReady=true;ticks(8);
+    Check(bspOpens==3&&navOpens==3&&navCloses==2,"a same-name map restart rereads");
+    StartMap("c1m2_streets");radarReady=supplyScanReady=true;ticks(8);
+    Check(bspOpens==4&&navOpens==4&&navCloses==3,"a new map rereads");
+    ResetSession();
+    Check(!mapmeta::identity[0]&&!navFile&&navCloses==4&&!inSession,"disconnect releases both");
+    count();radarOnly(true);skeeto_nav::SetBugScan(true,true);skeeto_nav::RadarSet(0,0);ticks(1);
+    skeeto_nav::SetBugScan(false,false);
+    Check(!mapmeta::identity[0]&&!mapmeta::Checkpoint()&&!navFile&&navCloses==1&&!inSession,"the last consumer releases both");
+    reset();supplyScanReady=false;radarReady=false;laserModelCalls=0;filesystem=savedFilesystem;
+}
+int main(){SharedMapMetadata();DeferredNav();NavigationCuesAndProgress();MapNoticeSelection();GroundArrowDetail();DefaultsAndIsolation();LaserPrecache();FilteredDiscovery();RequestedSupplyLabels();StockSupplyInspection();SavedLayoutSurvivesMapCleanup();LiveEditing();MenuDrivenEditStart();ArtworkAndFonts();StatsLine();std::printf("%d runtime checks, %d failures\n",checks,failures);return failures?1:0;}

@@ -315,13 +315,10 @@ static bool MapPath(const char* name){unsigned n=0;for(;n<sizeof(mapName)-1;++n)
 static bool NavWanted(){return settings.enabled!=0||(settings.navigation!=0&&settings.worldNavigation!=0)||progressEnabled||g_bug.enabled;}
 static bool navDeferred;
 static const char* navSearchPath="MOD";
-static void StartMap(const char* name){const bool keepAnchor=name&&mapName[0]&&!_stricmp(name,mapName)&&anchorValid;const Vec keptAnchor=sessionAnchor;navDeferred=false;BugOnMapCleared();supplyradar::ClearMap();mapmeta::Release();EndPositionEdit();CancelRead();navigator.Clear();worldOverlay.Clear();itemCursor=0;modelCheckCount=0;itemClassCount=propertyCount=0;itemSnapshot.count=0;lastItemPoll=lastRoutePoll=0;anchorValid=false;++overlaySerial;mesh.Clear();floorTracker.Reset();sceneValid=terrainValid=false;++meshSerial;liveFrame=false;firstFrameReported=false;settings.goal=0;mapName[0]=0;navPath[0]=0;
-    ResetProgress();progressRoundEnded=false;navigator.measureLength=progressEnabled;
-    if(!name||!MapPath(name)){navStatus=L"地图名不可用";Log("Map path unavailable.");return;}
-    if(!keepAnchor)rescueVehicleReady.store(false,std::memory_order_release);
-    if(keepAnchor){sessionAnchor=keptAnchor;anchorValid=true;}
-    if(supplyradar::options::values[supplyradar::options::Enable]||MinimapSuppliesWanted()||settings.navigation||progressEnabled){supplyradar::StartRadarMap();mapmeta::Open(mapName);}
-    if(!NavWanted()){navStatus=L"等待地图";navDeferred=true;return;} // radar only: no NAV read or parse
+// Reads the NAV of the map named by navPath. It owns nothing else, so a consumer
+// that appears later loads it without disturbing the map's other data.
+static void OpenNav(){
+    navDeferred=false;
     if(!filesystem){navStatus=L"无导航接口";return;}
     auto open=VCall<void*(__thiscall*)(void*,const char*,const char*,const char*)>(filesystem,2);
     navSearchPath="MOD";navFile=open(filesystem,navPath,"rb",navSearchPath);
@@ -330,6 +327,16 @@ static void StartMap(const char* name){const bool keepAnchor=name&&mapName[0]&&!
     unsigned n=VCall<unsigned(__thiscall*)(void*,void*)>(filesystem,7)(filesystem,navFile);
     Log("Loading map NAV: %s [%s], bytes=%u",navPath,navSearchPath,n);
     if(!loading.Allocate(n)){navStatus=L"导航过大";CancelRead();Log("NAV size/allocation rejected.");return;}navStatus=L"正在读取地图";
+}
+static void LoadDeferredNav(){if(navDeferred&&inSession&&NavWanted())OpenNav();}
+static void StartMap(const char* name){const bool keepAnchor=name&&mapName[0]&&!_stricmp(name,mapName)&&anchorValid;const Vec keptAnchor=sessionAnchor;navDeferred=false;BugOnMapCleared();supplyradar::ClearMap();mapmeta::Release();EndPositionEdit();CancelRead();navigator.Clear();worldOverlay.Clear();itemCursor=0;modelCheckCount=0;itemClassCount=propertyCount=0;itemSnapshot.count=0;lastItemPoll=lastRoutePoll=0;anchorValid=false;++overlaySerial;mesh.Clear();floorTracker.Reset();sceneValid=terrainValid=false;++meshSerial;liveFrame=false;firstFrameReported=false;settings.goal=0;mapName[0]=0;navPath[0]=0;
+    ResetProgress();progressRoundEnded=false;navigator.measureLength=progressEnabled;
+    if(!name||!MapPath(name)){navStatus=L"地图名不可用";Log("Map path unavailable.");return;}
+    if(!keepAnchor)rescueVehicleReady.store(false,std::memory_order_release);
+    if(keepAnchor){sessionAnchor=keptAnchor;anchorValid=true;}
+    if(supplyradar::options::values[supplyradar::options::Enable]||MinimapSuppliesWanted()||settings.navigation||progressEnabled){supplyradar::StartRadarMap();mapmeta::Open(mapName);}
+    if(!NavWanted()){navStatus=L"等待地图";navDeferred=true;return;} // radar only: no NAV read or parse
+    OpenNav();
 }
 static bool RouteGoalsWanted(){return (settings.navigation||progressEnabled)&&NavWanted();}
 // One map copy and metadata parse serve the radar, minimap items and route goals.
@@ -578,12 +585,11 @@ bool MinimapBounds(int& x, int& y, int& size) {
     size=rect.size;
     return true;
 }
-void Reload();
 void SetBugScan(bool on, bool boxes){
     g_bug.boxes=boxes;
     if(g_bug.enabled==on)return;
     g_bug.enabled=on;BugOnMapCleared();
-    if(on&&navDeferred&&inSession)Reload();
+    if(on)LoadDeferredNav();
     else if(!on&&!Active())ResetSession();
 }
 bool BugBoxesWanted(){return g_bug.enabled&&g_bug.boxes;}
@@ -595,7 +601,7 @@ void SetProgressEnabled(bool enabled){
     progressEnabled=enabled;navigator.measureLength=enabled&&!progressRoundEnded;ResetProgress();
     // Enabling on an already cached route must initialize its length once.
     navigator.routeSource=nav::Invalid;lastFrame=0;
-    if(enabled&&navDeferred&&inSession)Reload();
+    if(enabled)LoadDeferredNav();
     else if(!enabled&&!Active())ResetSession();
 }
 void NavigationVehicleReady(){rescueVehicleReady.store(true,std::memory_order_release);}
@@ -687,7 +693,7 @@ int Maximum(int index){return index>=0&&index<kSettingCount?controls::specs[inde
 void ResetDefaults(){settings=controls::Settings{};}
 void Set(int index,int value){if(index<0||index>=kSettingCount)return;value=Limit(value,Minimum(index),Maximum(index));if(index==controls::RefreshIndex)value=10+5*((value-10+2)/5);int& slot=((int*)&settings)[index];if(slot==value)return;slot=value;
     // The map was loaded for the radar only; the minimap / world route now needs its NAV.
-    if(navDeferred&&value&&inSession&&NavWanted()){Reload();return;}
+    if(value)LoadDeferredNav();
     if(index==10&&!value)ReleaseArtworkIfUnused();
     if(index==controls::ItemStyleIndex){labelRaster=~0u;ReleaseArtworkIfUnused();}
     if((index==8||index==controls::WorldIndex||index==0)&&!value&&
