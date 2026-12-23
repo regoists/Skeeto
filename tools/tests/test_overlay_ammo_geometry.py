@@ -93,6 +93,7 @@ int main(){
 #include <cassert>
 #include <cstdio>
 #include <cstring>
+#include "settings/skeeto_settings_registry.h"
 #include <initializer_list>
 static bool g_ammoSegAbs=false;
 static int g_ammoSegOffX=0,g_ammoSegOffY=0;
@@ -121,48 +122,50 @@ static bool Load(const char* line, AmmoGfxLoadState& pending) {
     migrate_source += block(ammo_settings, r"^static bool ApplyAmmoGfxMigration\(") + "\n"
     migrate_source += r'''
 int main(){
- OverlayHudResetSettings();
+ SkeetoSettingsResetAll();
  assert(!g_overlayHudSettings.ammo.enabled && !g_overlayHudSettings.reload.enabled && !g_overlayHudSettings.fire.enabled);
  assert(g_overlayHudSettings.ammo.side==3 && g_overlayHudSettings.reload.hideCrosshair);
  assert(g_overlayHudSettings.fire.showReload && g_overlayHudSettings.fire.showFire);
- OverlayHudLoadState legacy;
- assert(OverlayHudLoadSetting("ammo_arc_overlay_ox=76", legacy));
- assert(OverlayHudMigrateAmmoAnchor(legacy) && g_overlayHudSettings.ammo.offsetX==0);
- assert(OverlayHudLoadSetting("ammo_arc_overlay_ox=100", legacy));
- assert(OverlayHudMigrateAmmoAnchor(legacy) && g_overlayHudSettings.ammo.offsetX==24);
- OverlayHudLoadState current;
- assert(OverlayHudLoadSetting("ammo_arc_overlay_side=1", current));
- assert(OverlayHudLoadSetting("ammo_arc_overlay_ox=100", current));
- assert(!OverlayHudMigrateAmmoAnchor(current) && g_overlayHudSettings.ammo.offsetX==100 && g_overlayHudSettings.ammo.side==1);
- assert(OverlayHudLoadSetting("ammo_arc_overlay=1", current));
- assert(!OverlayHudLoadSetting("AMMO_ARC_OVERLAY=0", current));
- assert(OverlayHudLoadSetting("ammo_arc_overlay=0", current));
- assert(!OverlayHudLoadSetting("ammo_arc_overlay=bad", current));
+ auto feed = [](const char* line) { SkeetoSettingsLoadLine(line); };
+ OverlayHudSettingsLoadBegin();
+ feed("ammo_arc_overlay_ox=76");
+ assert(OverlayHudSettingsLoadEnd() && g_overlayHudSettings.ammo.offsetX==0);
+ OverlayHudSettingsLoadBegin();
+ feed("ammo_arc_overlay_ox=100");
+ assert(OverlayHudSettingsLoadEnd() && g_overlayHudSettings.ammo.offsetX==24);
+ OverlayHudSettingsLoadBegin();
+ feed("ammo_arc_overlay_side=1");
+ feed("ammo_arc_overlay_ox=100");
+ assert(!OverlayHudSettingsLoadEnd() && g_overlayHudSettings.ammo.offsetX==100 && g_overlayHudSettings.ammo.side==1);
+ feed("ammo_arc_overlay=1");
+ feed("AMMO_ARC_OVERLAY=0");
+ assert(g_overlayHudSettings.ammo.enabled);
+ feed("ammo_arc_overlay=0");
+ feed("ammo_arc_overlay=bad");
  assert(!g_overlayHudSettings.ammo.enabled);
- assert(OverlayHudLoadSetting("ammo_arc_overlay_scale=700", current));
- assert(OverlayHudLoadSetting("reload_ring_overlay=1", current));
- assert(OverlayHudLoadSetting("reload_ring_overlay_hide_xhair=0", current));
- assert(OverlayHudLoadSetting("reload_ring_overlay_size=2", current));
- assert(OverlayHudLoadSetting("fire_gate_overlay=1", current));
- assert(OverlayHudLoadSetting("fire_gate_overlay_reload=0", current));
- assert(OverlayHudLoadSetting("fire_gate_overlay_oy=-9999", current));
+ feed("ammo_arc_overlay_scale=700");
+ feed("reload_ring_overlay=1");
+ feed("reload_ring_overlay_hide_xhair=0");
+ feed("reload_ring_overlay_size=2");
+ feed("fire_gate_overlay=1");
+ feed("fire_gate_overlay_reload=0");
+ feed("fire_gate_overlay_oy=-9999");
  OverlayHudClampSettings();
  assert(g_overlayHudSettings.ammo.scale==200 && g_overlayHudSettings.reload.size==28);
  assert(g_overlayHudSettings.fire.offsetY==-4096);
  FILE* out = tmpfile();
- assert(out);
- OverlayHudSaveSettings(out);
+ assert(out && SkeetoSettingsSaveAll(out));
  rewind(out);
- OverlayHudResetSettings();
- OverlayHudLoadState roundTrip;
+ g_overlayHudSettings = {};
+ OverlayHudSettingsLoadBegin();
  char line[128];
  int lines = 0;
  while (fgets(line, sizeof(line), out)) {
-    assert(OverlayHudLoadSetting(line, roundTrip));
+    feed(line);
     ++lines;
  }
  assert(!ferror(out) && fclose(out)==0 && lines==20);
- assert(!OverlayHudMigrateAmmoAnchor(roundTrip));
+ assert(!OverlayHudSettingsLoadEnd());
  assert(g_overlayHudSettings.ammo.offsetX==100 && g_overlayHudSettings.ammo.side==1);
  assert(g_overlayHudSettings.reload.enabled && !g_overlayHudSettings.reload.hideCrosshair);
  assert(g_overlayHudSettings.fire.enabled && !g_overlayHudSettings.fire.showReload && g_overlayHudSettings.fire.showFire);

@@ -16,11 +16,8 @@ struct StockHudOptions {
 enum class HudHidePart { Team, Weapon, Pickup, Progress, Tips, Core };
 
 const StockHudOptions& HudHideOptions();
-void HudHideResetSettings();
 void HudHideSettingsLoadBegin();
-bool HudHideLoadSetting(const char* line, bool& hadHudHideParts);
 void HudHideFinishSettings();
-void HudHideSaveSettings(FILE* file);
 
 void HudHideToggle(HudHidePart part);
 bool HudHideSetScriptHidden(bool hidden);

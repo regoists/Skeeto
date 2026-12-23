@@ -432,10 +432,10 @@ def main():
     bus = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
     stock = locate("skeeto_stock_hud.cpp").read_text(encoding="utf-8")
     stock_settings = "static bool g_hudHideLoadHadParts = false;\n"
-    stock_functions = ["HudHideOptions", "HudHideResetSettings", "HudHideSettingsLoadBegin"]
+    stock_functions = ["HudHideOptions", "HudHideSettingsLoadBegin"]
     stock_settings += "\n".join(block(stock, rf"^(?:const StockHudOptions&|void) {name}\([^\n]*\) \{{")
                                 for name in stock_functions)
-    stock_tail = stock[stock.index("static void HudHideSettingsLoad("):stock.index("void HudHideToggle")]
+    stock_tail = stock[stock.index("void HudHideFinishSettings()"):stock.index("void HudHideToggle")]
     stock_settings += "\n" + stock_tail
     tank = locate("skeeto_tank_notice_hud.cpp").read_text(encoding="utf-8")
     voice = locate("skeeto_voice_hud.cpp").read_text(encoding="utf-8-sig")
