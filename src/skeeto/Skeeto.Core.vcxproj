@@ -298,8 +298,6 @@
     <ClCompile Include="core\clientux\loading\skeeto_load_chat.cpp" />
     <ClCompile Include="core\clientux\listen\skeeto_listen_slots.cpp" />
     <ClCompile Include="core\clientux\listen\skeeto_listen_smoker_gate.cpp" />
-    <ClCompile Include="core\hud\signal\skeeto_signal_art.cpp" />
-    <ClCompile Include="core\hud\signal\skeeto_signal_hud.cpp" />
     <ClCompile Include="core\hud\ammo\skeeto_weapon_capacity.cpp" />
     <ClCompile Include="core\view\skeeto_scene_view.cpp" />
     <ClCompile Include="core\hud\satellite\skeeto_shove_hud_art.cpp" />
@@ -319,6 +317,20 @@
     <ClCompile Include="core\bus\helpers\skeeto_entity_handle.cpp" />
     <ClCompile Include="core\hud\satellite\skeeto_boss_dmg_hud.cpp" />
     <ClCompile Include="core\hud\team\skeeto_survivor_glow.cpp" />
+    <ClCompile Include="core\hud\suites\common\skeeto_suite_atlas.cpp" />
+    <ClCompile Include="core\hud\suites\common\skeeto_suite_canvas.cpp" />
+    <ClCompile Include="core\hud\suites\common\skeeto_suite_glyphs.cpp" />
+    <ClCompile Include="core\hud\suites\common\skeeto_suite_host.cpp" />
+    <ClCompile Include="core\hud\suites\common\skeeto_suite_paint.cpp" />
+    <ClCompile Include="core\hud\suites\dead_print\skeeto_dead_print_art.cpp" />
+    <ClCompile Include="core\hud\suites\dead_print\skeeto_dead_print_layout.cpp" />
+    <ClCompile Include="core\hud\suites\koi\skeeto_koi_art.cpp" />
+    <ClCompile Include="core\hud\suites\koi\skeeto_koi_layout.cpp" />
+    <ClCompile Include="core\hud\suites\orbit\skeeto_orbit_art.cpp" />
+    <ClCompile Include="core\hud\suites\orbit\skeeto_orbit_layout.cpp" />
+    <ClCompile Include="core\hud\suites\signal\skeeto_signal_art.cpp" />
+    <ClCompile Include="core\hud\suites\signal\skeeto_signal_layout.cpp" />
+    <ClCompile Include="core\hud\suites\skeeto_hud_suite_registry.cpp" />
     <!-- skeeto-core-clcompile:end -->
     <Resource Include="$(IntDir)skeeto_resources.res" />
     <MenuSource Include="core\shared\skeeto_ui_en.inc;core\*.h;core\*.inc;core\menu\shell\*.h;core\menu\shell\*.inc;core\menu\pages\*.h;core\menu\pages\*.inl;core\hud\team\*.h;core\hud\world\*.h;core\hud\ammo\*.h;core\hud\satellite\*.h;core\clientux\combat\*.h;core\clientux\scan\*.h;core\clientux\listen\*.h;core\clientux\system\*.h;core\view\*.h;core\killfeed\*.h;core\killfeed\*.inl;core\tab\*.h;core\nativeui\*.h;core\ui_main\*.h;core\ui_esc\*.h;core\navigation\*.h;core\bus\*.h;core\bus\helpers\*.h;core\bus\commands\*.h;core\bus\skeeto_proxy.cpp;core\bus\skeeto_client_runtime.cpp"

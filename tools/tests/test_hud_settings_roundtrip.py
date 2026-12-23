@@ -127,7 +127,7 @@ static void CheckValues() {
     assert(!stock.progress && !stock.tips && stock.script);
     assert(!g_optMemoryHud && g_memoryHudOffX == 19 && g_memoryHudFont == 72);
     assert(g_memoryHudStyle == 1 && g_memoryHudInfo == 1 && g_memoryHudScale == 50);
-    assert(g_hudSuite==HudSuite::Signal && g_signalMask == (65 | (1 << SigAnnouncement) | (1 << SigReticle)));
+    assert(g_hudSuite==HudSuite::Signal && HudSuiteMask(HudSuite::Signal) == (65 | (1 << HudPartAnnouncement) | (1 << HudPartReticle)));
     assert(HudPositionStep(false) == 5 && HudPositionStep(true) == 32 && HudPositionStep(true, 8) == 8);
     assert(g_bossPresence.tank && !g_bossPresence.witch && g_bossPresence.y == 220);
     assert(!g_optSiPresenceTotal && !g_optSiPresenceSmoker && !g_optSiPresenceCommon && g_siPresenceHudAlign == 5);
@@ -167,12 +167,12 @@ int main() {
     assert(!g_memoryHudTexture && !g_elimTexture);
     assert(!g_speedTexture && !g_timerTexture);
     for (bool enabled : {true, false}) {
-        const int parts = enabled ? (1 << SigAnnouncement) : (1 << SigFeed);
-        g_signalMask = parts;
+        const int parts = enabled ? (1 << HudPartAnnouncement) : (1 << HudPartFeed);
+        HudSuiteMask(HudSuite::Signal) = parts;
         g_hudSuite = enabled ? HudSuite::DeadPrint : HudSuite::Orbit;
-        g_orbitMask = 42;
-        g_koiMask = 67;
-        g_deadPrintMask = kSignalAll ^ parts;
+        HudSuiteMask(HudSuite::Orbit) = 42;
+        HudSuiteMask(HudSuite::Koi) = 67;
+        HudSuiteMask(HudSuite::DeadPrint) = kHudSuitePartsAll ^ parts;
         g_optSiPresenceCommon = enabled;
         TankRockPathSetEnabled(enabled);
         SettingsFileSave writer(path);
@@ -183,8 +183,8 @@ int main() {
         TankRockPathSetEnabled(!enabled);
         Load(path);
         assert(TankRockPathEnabled() == enabled);
-        assert(g_hudSuite == (enabled ? HudSuite::DeadPrint : HudSuite::Orbit) && g_koiMask == 67 && g_orbitMask == 42 && g_deadPrintMask == (kSignalAll ^ parts));
-        assert(g_signalMask == parts && g_optSiPresenceCommon == enabled);
+        assert(g_hudSuite == (enabled ? HudSuite::DeadPrint : HudSuite::Orbit) && HudSuiteMask(HudSuite::Koi) == 67 && HudSuiteMask(HudSuite::Orbit) == 42 && HudSuiteMask(HudSuite::DeadPrint) == (kHudSuitePartsAll ^ parts));
+        assert(HudSuiteMask(HudSuite::Signal) == parts && g_optSiPresenceCommon == enabled);
     }
     g_hudSuite = HudSuite::Koi;
     {
@@ -192,42 +192,42 @@ int main() {
         assert(writer.Stream() && Save(writer));
     }
     g_hudSuite = HudSuite::Off;
-    g_koiMask = 0;
+    HudSuiteMask(HudSuite::Koi) = 0;
     Load(path);
-    assert(g_hudSuite == HudSuite::Koi && g_koiMask == 67 && g_orbitMask == 42);
+    assert(g_hudSuite == HudSuite::Koi && HudSuiteMask(HudSuite::Koi) == 67 && HudSuiteMask(HudSuite::Orbit) == 42);
     // A suite can be configured while another is active. Each flag must survive
     // reload without changing another suite or the separate SIGNAL announcement.
     for (auto suite : {HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi}) {
-        HudSuiteMask(suite) |= 1 << SigSelfOnly | 1 << SigReticle;
+        HudSuiteMask(suite) |= 1 << HudPartSelfOnly | 1 << HudPartReticle;
         SettingsFileSave writer(path);
         assert(writer.Stream() && Save(writer));
         HudSuiteMask(suite) = 0;
         Load(path);
         for (auto other : {HudSuite::Signal,HudSuite::DeadPrint,HudSuite::Orbit,HudSuite::Koi})
-            assert((HudSuiteMask(other) & ((1<<SigSelfOnly)|(1<<SigReticle))) == (other==suite ? (1<<SigSelfOnly)|(1<<SigReticle) : 0));
-        HudSuiteMask(suite) &= ~((1<<SigSelfOnly)|(1<<SigReticle));
+            assert((HudSuiteMask(other) & ((1<<HudPartSelfOnly)|(1<<HudPartReticle))) == (other==suite ? (1<<HudPartSelfOnly)|(1<<HudPartReticle) : 0));
+        HudSuiteMask(suite) &= ~((1<<HudPartSelfOnly)|(1<<HudPartReticle));
     }
-    g_signalSiCount = false;
-    g_koiMission = false;
+    HudSuiteSiCountFlag(HudSuite::Signal) = false;
+    HudSuiteMissionFlag(HudSuite::Koi) = false;
     {
         SettingsFileSave writer(path);
         assert(writer.Stream() && Save(writer));
     }
-    g_signalSiCount = true;
-    g_koiMission = true;
+    HudSuiteSiCountFlag(HudSuite::Signal) = true;
+    HudSuiteMissionFlag(HudSuite::Koi) = true;
     Load(path);
-    assert(!g_signalSiCount && g_signalMission && g_deadPrintSiCount && !g_koiMission && g_orbitMission);
-    g_signalSiCount = true;
-    g_koiMission = true;
+    assert(!HudSuiteSiCountFlag(HudSuite::Signal) && HudSuiteMissionFlag(HudSuite::Signal) && HudSuiteSiCountFlag(HudSuite::DeadPrint) && !HudSuiteMissionFlag(HudSuite::Koi) && HudSuiteMissionFlag(HudSuite::Orbit));
+    HudSuiteSiCountFlag(HudSuite::Signal) = true;
+    HudSuiteMissionFlag(HudSuite::Koi) = true;
     // Old files omit the crosshair key. The parent still owns visibility.
     Write(path, "hud_orbit=1\nhud_orbit_parts=0\nhud_signal_crosshair=0\nhud_signal_parts=127\n");
     Load(path);
-    assert(SignalEnabled(SigReticle) && !SignalEnabled(SigAmmo));
-    assert(g_signalSiCount && g_signalMission && g_koiSiCount && g_koiMission);
+    assert(HudSuitePartEnabled(HudPartReticle) && !HudSuitePartEnabled(HudPartAmmo));
+    assert(HudSuiteSiCountFlag(HudSuite::Signal) && HudSuiteMissionFlag(HudSuite::Signal) && HudSuiteSiCountFlag(HudSuite::Koi) && HudSuiteMissionFlag(HudSuite::Koi));
     g_hudSuite = HudSuite::Signal;
-    assert(!SignalEnabled(SigReticle) && SignalEnabled(SigAmmo));
+    assert(!HudSuitePartEnabled(HudPartReticle) && HudSuitePartEnabled(HudPartAmmo));
     g_hudSuite = HudSuite::Off;
-    assert(!SignalEnabled(SigReticle) && !SignalEnabled(SigAmmo));
+    assert(!HudSuitePartEnabled(HudPartReticle) && !HudSuitePartEnabled(HudPartAmmo));
     Write(path, "");
     TankRockPathSetEnabled(true);
     Load(path);
@@ -246,10 +246,10 @@ int main() {
     Load(path);
     assert(!g_optTankSpawnNotice && !g_optHordeNotice);
     assert(g_tankNoticeHudScale == 100 && g_tankNoticeHudLayoutFont == 22);
-    assert(!HudSuiteEnabled() && g_signalMask == kSuiteDefaults);
-    assert(g_koiMask == kSuiteDefaults && g_orbitMask == kSuiteDefaults && g_deadPrintMask == kSuiteDefaults);
-    assert(g_signalSiCount && g_signalMission && g_deadPrintSiCount && g_deadPrintMission);
-    assert(g_orbitSiCount && g_orbitMission && g_koiSiCount && g_koiMission);
+    assert(!HudSuiteEnabled() && HudSuiteMask(HudSuite::Signal) == kHudSuitePartsDefault);
+    assert(HudSuiteMask(HudSuite::Koi) == kHudSuitePartsDefault && HudSuiteMask(HudSuite::Orbit) == kHudSuitePartsDefault && HudSuiteMask(HudSuite::DeadPrint) == kHudSuitePartsDefault);
+    assert(HudSuiteSiCountFlag(HudSuite::Signal) && HudSuiteMissionFlag(HudSuite::Signal) && HudSuiteSiCountFlag(HudSuite::DeadPrint) && HudSuiteMissionFlag(HudSuite::DeadPrint));
+    assert(HudSuiteSiCountFlag(HudSuite::Orbit) && HudSuiteMissionFlag(HudSuite::Orbit) && HudSuiteSiCountFlag(HudSuite::Koi) && HudSuiteMissionFlag(HudSuite::Koi));
     assert(!HudHideOptions().master && !HudHideOptions().script);
     assert(!g_chapStatsSettings.enabled && g_chapStatsSettings.resScale);
     assert(g_chapStatsSettings.maxRows == 8 && g_chapStatsSettings.style.alpha == 91);

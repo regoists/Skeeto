@@ -65,7 +65,7 @@ TABLES = {
     "kHudSuites": "kMenuPageHudSuites", "kSignalMenu": "kMenuPageSignal",
     "kDeadPrintMenu": "kMenuPageDeadPrint", "kOrbitMenu": "kMenuPageOrbit",
     "kKoiMenu": "kMenuPageKoi",
-    "kSignalParts": "kMenuPageSignalParts",
+    "kHudSuiteParts": "kMenuPageSignalParts",
     "kCustomHudMenu": "kMenuPageCustomHudHub",
     "kHudSteamAvatarMenuItems": "kMenuPageHudSteamAvatars",
     "kViewModelMenuItems": "kMenuPageViewModel",
@@ -638,7 +638,7 @@ def build(*, table_targets=None):
                 destination = (target, 0, 0) if target >= 0 else (page, sub, row)
                 table_targets.setdefault(table, []).append((ident, *destination))
             add(page,sub,row,ident,zh,hint,action,target,True)
-            if table == "kSignalParts":
+            if table == "kHudSuiteParts":
                 add(number("kMenuPageKoiParts"),sub,row,ident,zh,hint,action,target,True)
                 add(number("kMenuPageOrbitParts"),sub,row,ident,zh,hint,action,target,True)
                 add(number("kMenuPageDeadPrintParts"),sub,row,ident,zh,hint,action,target,True)

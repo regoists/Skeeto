@@ -307,17 +307,17 @@ HudInfectedCounts SiPresenceHudCounts() {
 		g_siPresenceHaveSample ? g_siPresenceTanks : -1, commonPresence.witchValue};
 }
 
-void SiPresenceHudPaint(int page, int bossPage, bool signal) {
+void SiPresenceHudPaint(int page, int bossPage, bool suiteCounts) {
 	const bool preview = HudMenuPage(page);
 	const bool si = HudWantsDraw(g_optSiPresenceTotal || g_optSiPresenceSmoker || g_optSiPresenceCommon, page);
 	const bool boss = HudWantsDraw(g_bossPresence.tank || g_bossPresence.witch, bossPage);
-	if (!signal && !si && !boss) return;
+	if (!suiteCounts && !si && !boss) return;
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return;
 	if (!g_engine || !EngInGame() || !MenuEnsureSurf()) return;
-	if (signal || (si && (g_optSiPresenceTotal || g_optSiPresenceSmoker)) || (boss && g_bossPresence.tank))
+	if (suiteCounts || (si && (g_optSiPresenceTotal || g_optSiPresenceSmoker)) || (boss && g_bossPresence.tank))
 		SiPresenceHudSampleImpl();
 	const bool commons = si && g_optSiPresenceCommon;
-	SiPresenceCommonSample(commons, commons && ListenIsHost(), GetTickCount(), signal || (boss && g_bossPresence.witch));
+	SiPresenceCommonSample(commons, commons && ListenIsHost(), GetTickCount(), suiteCounts || (boss && g_bossPresence.witch));
 	if (!si && !boss) return;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh)) return;

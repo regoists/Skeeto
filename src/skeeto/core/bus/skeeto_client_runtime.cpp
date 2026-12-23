@@ -2,7 +2,7 @@
 #include "shared/skeeto_animation_clock.h"
 #include "view/skeeto_scene_view.h"
 #include "clientux/combat/skeeto_damage_kill_hud.h"
-#include "hud/signal/skeeto_signal_hud.h"
+#include "hud/suites/skeeto_hud_suites.h"
 #include "bus/skeeto_client_runtime.h"
 #include "tab/skeeto_tab_input.h"
 #include "tab/skeeto_tab_board_state.h"
@@ -1015,7 +1015,7 @@ static bool HudAnyCustomPaintWanted() {
 	}
 	if (LastMusicNoticeWanted()) return true;
 	if (CacheOffloadHudWanted()) return true;
-	if (SignalHudWanted() || skeeto_nav::PresentationActive() || g_optSupplyRadar || g_optElim || g_optClock || g_optSpeed || g_optTimer || g_optMapHud || g_optNetGraphHud || g_optMemoryHud
+	if (HudSuitesWanted() || skeeto_nav::PresentationActive() || g_optSupplyRadar || g_optElim || g_optClock || g_optSpeed || g_optTimer || g_optMapHud || g_optNetGraphHud || g_optMemoryHud
 		|| g_optSiPresenceTotal || g_optSiPresenceSmoker || g_optSiPresenceCommon
 		|| g_bossPresence.tank || g_bossPresence.witch) return true;
 	if (g_overlayHudSettings.AnyEnabled()) return true;
@@ -1484,7 +1484,7 @@ static void LoadSettings() {
 	PerfGuardSettingsResetDefaults();
 	MemoryHudResetRuntime();
 	SiPresenceHudResetSample();
-	SignalHudReset();
+	HudSuitesReset();
 	KillStreakSettingsResetDefaults();
 	SatelliteHudSettingsResetDefaults();
 	TeamWorldHudSettingsResetDefaults();
@@ -2424,7 +2424,7 @@ static void PumpClientWorldExit(bool connected, bool playable, bool loading) {
 		HitFeedbackClearOnMapBoundary();
 		TeamHudResetSurvivorSetCache();
 		TeamHudResetRuntimeState();
-		SignalHudReset();
+		HudSuitesReset();
 	}
 }
 
@@ -2447,7 +2447,7 @@ void PumpGameThreadMapEnterReset() {
 		SiHealthResetCombatCache();
 		TeamHudResetSurvivorSetCache();
 		TeamHudResetRuntimeState();
-		SignalHudReset();
+		HudSuitesReset();
 		// Receiving round_start proves that this listener pod survived the map
 		// boundary. Avoid removing and re-adding the whole event set on the same
 		// Paint that releases HUDs; only repair a genuinely missing/stale binding.
@@ -2652,7 +2652,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		&& g_engine && EngInGame() && !EngDrawingLoading() && !EngGameUiVisible();
 	if (suppressStockTeamDuringIdleSwap)
 		originalPaintMode &= ~(kPaintUiPanels | kPaintInGamePanels);
-	const bool stockHudAvatars = StockHudSteamAvatarBeforePaint((originalPaintMode & kPaintInGamePanels) != 0 && !SignalHudReplacingStock());
+	const bool stockHudAvatars = StockHudSteamAvatarBeforePaint((originalPaintMode & kPaintInGamePanels) != 0 && !HudSuitesReplacingStock());
 	// Never mask the engine's entire HUD on chapter boundaries.
 	// Submit Skeeto rects queued before the engine paint, then drop the color
 	// cache: EngineVGui::Paint replaces the surface color.
@@ -2693,7 +2693,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	AlarmCarGlowPump(); // SkeetoScript armed alarm-car outlines; closed path is O(1).
 	ClientPerfPump(); // SkeetoScript client perf preset ConVars; throttled pin/restore.
 	ListenLocalNoFallSync();
-	MapHudMissionPump((g_optMapHud || (SignalHudWanted() && HudSuiteMissionOn()) || TabBoardEnabled() || g_chapStatsSettings.enabled || EscUiWantsMapInfo()) && SkeetoFeaturesOn() && g_paintInGame.load(std::memory_order_relaxed) ? ReadMpGamemode() : nullptr);
+	MapHudMissionPump((g_optMapHud || (HudSuitesWanted() && HudSuiteMissionOn()) || TabBoardEnabled() || g_chapStatsSettings.enabled || EscUiWantsMapInfo()) && SkeetoFeaturesOn() && g_paintInGame.load(std::memory_order_relaxed) ? ReadMpGamemode() : nullptr);
 	FastLoadGamePump(); // Main/Paint-only configuration; closed path is O(1).
 	SiPresenceHudPumpReset();
 	ThrowNoticeHudPump();
@@ -2865,14 +2865,14 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		}
 		if (customHudVisible && HudWantsDraw(g_optElim, 5)) ElimPaintHud();
 		if (customHudVisible && HudWantsDraw(g_optClock, kMenuPageWorldClock)) ClockPaintHud();
-		const bool signal = customHudVisible && playableWorld && SignalHudBegin();
+		const bool suiteFrame = customHudVisible && playableWorld && HudSuitesBegin();
 		const bool netGraph = customHudVisible && HudWantsDraw(g_optNetGraphHud, kMenuPageNetGraphHud);
-		if (netGraph || (signal && SignalEnabled(SigNetwork))) NetGraphHudSample();
+		if (netGraph || (suiteFrame && HudSuitePartEnabled(HudPartNetwork))) NetGraphHudSample();
 		if (netGraph) NetGraphHudPaint();
 		if (customHudVisible && HudWantsDraw(g_optMemoryHud, kMenuPageMemoryHud)) MemoryHudPaint();
 		if (customHudVisible && CacheOffloadHudWanted()) CacheOffloadHudPaint();
-		if (customHudVisible) SiPresenceHudPaint(kMenuPageSiPresenceHud, kMenuPageBossPresenceHud, signal && HudSuiteSiCountOn());
-		if (signal) SignalHudPaint();
+		if (customHudVisible) SiPresenceHudPaint(kMenuPageSiPresenceHud, kMenuPageBossPresenceHud, suiteFrame && HudSuiteSiCountOn());
+		if (suiteFrame) HudSuitesPaint();
 		if (customHudVisible && HudWantsDraw(g_optSpeed, 13)) SpeedPaintHud();
 		if (customHudVisible && HudWantsDraw(g_optTimer, 14)) TimerPaintHud();
 		if (customHudVisible && (HudWantsDraw(g_optFinaleRescueHud, 32) || FinaleRescueHudIsLive())) FinaleRescueHudPaint();
@@ -4624,7 +4624,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 					SiHealthResetCombatCache();
 					TeamHudResetSurvivorSetCache();
 					TeamHudResetRuntimeState();
-					SignalHudReset();
+					HudSuitesReset();
 					GameEventsEnsureListeners();
 				}
 				g_spawnQuietUntil.store(GetTickCount() + 3000, std::memory_order_relaxed);

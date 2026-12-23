@@ -1,6 +1,6 @@
 #include "hud/satellite/skeeto_stock_hud.h"
 #include "hud/team/skeeto_team_world_hud.h"
-#include "hud/signal/skeeto_signal_hud.h"
+#include "hud/suites/skeeto_hud_suites.h"
 
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
@@ -14,9 +14,9 @@ extern int g_offHideHUD;
 
 static StockHudOptions g_stockHud{};
 // Paint-only override. Never serialize a temporary HUD replacement.
-static bool g_signalPanels = false, g_signalWeapon = false;
-static bool HideTeam() { return g_stockHud.team || g_signalPanels; }
-static bool HideWeapon() { return g_stockHud.weapon || g_signalWeapon; }
+static bool g_suitePanels = false, g_suiteWeapon = false;
+static bool HideTeam() { return g_stockHud.team || g_suitePanels; }
+static bool HideWeapon() { return g_stockHud.weapon || g_suiteWeapon; }
 static bool g_hudHideLoadHadParts = false;
 
 static constexpr int kHideHudStrip =
@@ -579,11 +579,11 @@ static void HudVguiHandleFault() {
 }
 
 void HudHideTick() {
-	const bool replacing = SignalHudReplacingStock();
-	const bool weapon = SignalHudReplacingWeapon();
-	if (g_signalPanels != replacing || g_signalWeapon != weapon) {
-		g_signalWeapon = weapon;
-		g_signalPanels = replacing;
+	const bool replacing = HudSuitesReplacingStock();
+	const bool weapon = HudSuitesReplacingWeapon();
+	if (g_suitePanels != replacing || g_suiteWeapon != weapon) {
+		g_suiteWeapon = weapon;
+		g_suitePanels = replacing;
 		g_hvSearchAt = 0;
 		g_hvSearchTries = 0;
 	}

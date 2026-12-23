@@ -275,7 +275,7 @@ void WorldNoticeOnControlStarted(void* ev, int kind) {
 
 bool WorldNoticeAirborneTrackingWanted() {
 	// CS2 kill-feed gold Airshot rows reuse the same verified airborne stamps.
-	return g_optWorldMeleeSkeet || g_optWorldSkeet || (g_optElim || SignalEnabled(SigKills)) || g_optKillFx
+	return g_optWorldMeleeSkeet || g_optWorldSkeet || (g_optElim || HudSuitePartEnabled(HudPartKills)) || g_optKillFx
 		|| ChapStatsSpecialTrackWanted()
 		|| (g_optKillFeed && g_optKillFeedStyle == 1);
 }

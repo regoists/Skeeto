@@ -11,6 +11,7 @@
 #include "hud/ammo/skeeto_overlay_window.h"
 #include "view/skeeto_xhair_engine.h"
 #include "settings/skeeto_hud_gate_settings.h"
+#include "hud/suites/skeeto_hud_suites.h"
 #include "view/skeeto_xhair_surface.h"
 #include "view/skeeto_xhair_style.h"
 #include "view/skeeto_tps_aim.h"
@@ -648,7 +649,7 @@ void XhairTick() {
 	// Suite reticle stays on from its own switch. Other Skeeto crosshairs keep
 	// their own Wanted paths and must not demote or be demoted by the suite.
 	const bool explicitStyle = g_xhairSettings.enabled || g_xhairSettings.ringEnabled || g_xhairSettings.textureEnabled;
-	const bool suite = SignalEnabled(SigReticle);
+	const bool suite = HudSuitePartEnabled(HudPartReticle);
 	static bool s_allOffPosted = false;
 	if (g_xhairSettings.hideAll || (!suite && !explicitStyle && !g_xhairSettings.thirdPersonEnabled && !g_optClientTpsAim)) {
 		g_xhairWantShown.store(false, std::memory_order_relaxed);
@@ -705,7 +706,7 @@ void XhairTick() {
 	const bool tpsCenter=TpsAimCenterOverlayActive();
 	const bool centerVisible = feat && ingame && !hideScene && !loading && !transitionQuiet
 		&& !gameUiVisible && localAlive && !thirdFix && !reachHidesXhair;
-	const bool wantSuite = suite && centerVisible && SignalHudReplacingWeapon();
+	const bool wantSuite = suite && centerVisible && HudSuitesReplacingWeapon();
 	// TPS draws the static sight itself. Suite sights already use the same screen center in both views.
 	const bool wantOverlay = g_xhairSettings.enabled && centerVisible && !tpsCenter;
 	const bool wantRing = feat && g_xhairSettings.ringEnabled && ingame && !hideScene && !loading

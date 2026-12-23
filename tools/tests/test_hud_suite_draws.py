@@ -26,7 +26,7 @@ SETTINGS = "settings/skeeto_hud_gate_settings.cpp"
 
 def suite_sources():
     """Every suite translation unit; a new suite directory is picked up as is."""
-    return ["hud/signal/skeeto_signal_hud.cpp", "hud/signal/skeeto_signal_art.cpp"]
+    return sorted(p.relative_to(CORE).as_posix() for p in (CORE / "hud/suites").rglob("*.cpp"))
 
 
 PRELUDE = r"""
@@ -398,16 +398,16 @@ int main(int argc,char** argv) {
 
 # Names of the suite API under test.
 API = {
-    "SKEETO_SUITE_BEGIN": "SignalHudBegin",
-    "SKEETO_SUITE_PAINT": "SignalHudPaint",
-    "SKEETO_SUITE_RESET": "SignalHudReset",
-    "SKEETO_SUITE_STOCK": "SignalHudReplacingStock",
-    "SKEETO_SUITE_WEAPON": "SignalHudReplacingWeapon",
-    "SKEETO_SUITE_FEED": "SignalHudNeedsKillFeed",
-    "SKEETO_SUITE_WANTED": "SignalHudWanted",
-    "SKEETO_PARTS_DEFAULT": "kSuiteDefaults",
-    "SKEETO_PART_SELF_ONLY": "SigSelfOnly",
-    "SKEETO_PART_RETICLE": "SigReticle",
+    "SKEETO_SUITE_BEGIN": "HudSuitesBegin",
+    "SKEETO_SUITE_PAINT": "HudSuitesPaint",
+    "SKEETO_SUITE_RESET": "HudSuitesReset",
+    "SKEETO_SUITE_STOCK": "HudSuitesReplacingStock",
+    "SKEETO_SUITE_WEAPON": "HudSuitesReplacingWeapon",
+    "SKEETO_SUITE_FEED": "HudSuitesNeedKillFeed",
+    "SKEETO_SUITE_WANTED": "HudSuitesWanted",
+    "SKEETO_PARTS_DEFAULT": "kHudSuitePartsDefault",
+    "SKEETO_PART_SELF_ONLY": "HudPartSelfOnly",
+    "SKEETO_PART_RETICLE": "HudPartReticle",
 }
 
 

@@ -1,6 +1,6 @@
 #include "killfeed/skeeto_killfeed_mod.h"
 #include "shared/skeeto_animation_clock.h"
-#include "hud/signal/skeeto_signal_hud.h"
+#include "hud/suites/skeeto_hud_suites.h"
 #include "killfeed/skeeto_killfeed_mod_externs.h"
 #include "killfeed/skeeto_killfeed_cs2.h"
 #include "killfeed/skeeto_killfeed_types.h"
@@ -138,7 +138,7 @@ static bool g_kfCvarsPinned = false;
 static int g_kfRecordLogLeft = 4;
 
 static bool KillFeedHideVanillaWanted() {
-	return (g_optKillFeed || SignalHudNeedsKillFeed()) && !HudCustomHidden()
+	return (g_optKillFeed || HudSuitesNeedKillFeed()) && !HudCustomHidden()
 		&& g_run.load(std::memory_order_relaxed) && SkeetoFeaturesOn();
 }
 
@@ -209,7 +209,7 @@ static void KillFeedRecordApply(bool hide) {
 }
 
 void KillFeedRecordTick() {
-	if (!g_optKillFeed && g_killFeedN && !SignalHudNeedsKillFeed()) KillFeedClear();
+	if (!g_optKillFeed && g_killFeedN && !HudSuitesNeedKillFeed()) KillFeedClear();
 	const bool want = KillFeedHideVanillaWanted();
 	if (!want) {
 		if (g_kfCvarsPinned) {
@@ -455,7 +455,7 @@ static bool KillFeedWitchRecent(int ent) {
 }
 
 void KillFeedOnPlayerDeath(void* ev) {
-	if (!ev || (!g_optKillFeed && !SignalHudNeedsKillFeed())) return;
+	if (!ev || (!g_optKillFeed && !HudSuitesNeedKillFeed())) return;
 	const char* vn = EvStr(ev, "victimname");
 	if (vn && !_stricmp(vn, "Infected")) return;
 	const int dmg = EvInt(ev, "type", 0);
@@ -607,7 +607,7 @@ void KillFeedOnGoldEvent(void* ev, const char* name) {
 }
 
 void KillFeedOnWitchKilled(void* ev) {
-	if (!ev || (!g_optKillFeed && !SignalHudNeedsKillFeed())) return;
+	if (!ev || (!g_optKillFeed && !HudSuitesNeedKillFeed())) return;
 	const int witch = EvInt(ev, "witchid", 0);
 	const int eid = witch > 0 ? witch : EvInt(ev, "entityid", 0);
 	if (KillFeedWitchRecent(eid)) return;
