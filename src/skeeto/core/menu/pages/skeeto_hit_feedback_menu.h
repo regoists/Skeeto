@@ -90,4 +90,5 @@ bool HitFeedbackMenuKey(int digit);
 bool HitFeedbackMenuAdjust(int dir);
 
 // Paint body is large; see skeeto_hit_feedback_menu_paint.inl included below.
+#include "clientux/combat/skeeto_particle_manifest.h"
 #include "menu/pages/skeeto_hit_feedback_menu_paint.inl"

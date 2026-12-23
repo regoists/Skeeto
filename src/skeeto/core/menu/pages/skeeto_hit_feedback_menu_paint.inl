@@ -141,8 +141,8 @@ void HitFeedbackMenuPaint(Line line, Rule rule, Footer footer, PageNav pageNav,
 			hint = UiText(UiId::Text_09e31d65, L"    空爆 / 断舌 / Crown 等");
 			break;
 		case HitFeedbackMenuAction::ToggleParticlePlatform: {
-			const bool effective = HitFeedbackMenuParticlePlatformEffective();
-			if (HitFeedbackMenuParticlePlatformCmdOverride() >= 0)
+			const bool effective = SkeetoParticlePlatformEffectiveEnabled();
+			if (SkeetoParticlePlatformCmdOverride() >= 0)
 				swprintf_s(buf, _countof(buf), UiText(item->alternateLabelId, item->alternateLabel),
 					MenuOnOff(effective), MenuOnOff(g_optSkeetoParticlePlatform));
 			else

@@ -68,8 +68,8 @@ bool HitFeedbackMenuKey(int digit) {
 		g_optSkeetoParticlePlatform = !g_optSkeetoParticlePlatform;
 		Log("menu: skeetoParticlePlatform saved=%d effective=%d cmdOverride=%d (restart required)",
 			g_optSkeetoParticlePlatform ? 1 : 0,
-			HitFeedbackMenuParticlePlatformEffective() ? 1 : 0,
-			HitFeedbackMenuParticlePlatformCmdOverride());
+			SkeetoParticlePlatformEffectiveEnabled() ? 1 : 0,
+			SkeetoParticlePlatformCmdOverride());
 		break;
 	case HitFeedbackMenuAction::ToggleSound:
 		g_optSound = !g_optSound;

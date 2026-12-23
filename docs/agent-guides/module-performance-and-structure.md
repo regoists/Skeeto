@@ -64,6 +64,7 @@ This table is the single maintained place for **responsibilities and search-entr
 | Crosshair settings and styles | `core/view/skeeto_xhair_style.cpp/.h` owns crosshair config, material tuning, and the style table, and implements read/write, validation, and GDI drawing | `XhairLoadSetting` / `XhairSaveStyleSettings` / `XhairDrawAll` |
 | Static crosshair on Surface | `core/view/skeeto_xhair_surface.cpp/.h` owns the texture bake cache and geometry fallback; Paint calls it | `XhairSurfacePaint` / `XhairSurfaceInvalidate` |
 | Throwable trajectory and landing preview | `core/clientux/system/skeeto_throw_land.cpp/.h` + `core/clientux/system/skeeto_throw_land_externs.h` | `ClientUxPaintThrowLand` / `ThrowLand*` |
+| Particle manifest hook | `core/clientux/combat/skeeto_particle_manifest.cpp/.h` owns the launch override, detour, Necola chain and manifest append; the bus parses the command line and keeps install timing | `InstallSkeetoParticleManifestHook` / `SkeetoParticlePlatform*` |
 | Damage-event classification strategy | `core/clientux/combat/skeeto_damage_events.h` | `skeeto_damage::*` |
 | Third-person aim correction (Skeetoscript) | `core/view/skeeto_tps_aim.cpp/.h` + `core/view/skeeto_tps_aim_externs.h`, `core/view/skeeto_tps_aim_aac.h` | `TpsAim*` / `SurfDrawTpsAimCenter` |
 | Free camera (Combat / Visual) | `core/view/skeeto_freecam_fpb.cpp/.h`, `core/view/skeeto_freecam.h`; menu in `core/menu/pages/skeeto_combat_visual_menu.h/.cpp` | `FreeCam*` |
