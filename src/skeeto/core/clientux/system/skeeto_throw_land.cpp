@@ -765,7 +765,7 @@ static const SkeetoSettingsField kThrowLandFields[] = {
 
 struct ThrowLandSettingsReg {
 	ThrowLandSettingsReg() {
-		SkeetoSettingsRegisterFields("throw_land", kThrowLandFields);
+		SkeetoSettingsRegisterFields("throw_land", kThrowLandFields, nullptr, &ThrowLandSettingsResetDefaults);
 	}
 };
 static ThrowLandSettingsReg g_throwLandSettingsReg;

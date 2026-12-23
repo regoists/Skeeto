@@ -567,7 +567,7 @@ static const SkeetoSettingsField kDamageKillHudFields[] = {
 
 struct DamageKillHudSettingsReg {
 	DamageKillHudSettingsReg() {
-		SkeetoSettingsRegisterFields("damage_kill_hud", kDamageKillHudFields, &LoadMode, nullptr, true);
+		SkeetoSettingsRegisterFields("damage_kill_hud", kDamageKillHudFields, &LoadMode, &DamageKillHudResetDefaults, true);
 	}
 };
 static DamageKillHudSettingsReg g_damageKillHudSettingsReg;

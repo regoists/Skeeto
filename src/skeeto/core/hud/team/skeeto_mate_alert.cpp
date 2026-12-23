@@ -528,7 +528,7 @@ static const SkeetoSettingsField kMateAlertFields[] = {
 
 struct MateAlertSettingsReg {
 	MateAlertSettingsReg() {
-		SkeetoSettingsRegisterFields("mate_alert", kMateAlertFields);
+		SkeetoSettingsRegisterFields("mate_alert", kMateAlertFields, nullptr, &MateAlertSettingsResetDefaults);
 	}
 };
 static MateAlertSettingsReg g_mateAlertSettingsReg;

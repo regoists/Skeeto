@@ -22,7 +22,7 @@ static void NativeUiSettingsLoad(const char* key, const char* value) {
 
 struct NativeUiSettingsReg {
 	NativeUiSettingsReg() {
-		SkeetoSettingsRegister({ "native_ui", &NativeUiSave, &NativeUiSettingsLoad });
+		SkeetoSettingsRegister({ "native_ui", &NativeUiSave, &NativeUiSettingsLoad, &NativeUiLoadDefaults });
 	}
 };
 static NativeUiSettingsReg g_nativeUiSettingsReg;

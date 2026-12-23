@@ -224,7 +224,7 @@ static void HitFeedbackSettingsLoad(const char* key, const char* value) {
 
 struct HitFeedbackSettingsReg {
 	HitFeedbackSettingsReg() {
-		SkeetoSettingsRegister({ "hit_feedback", &HitFeedbackSettingsSave, &HitFeedbackSettingsLoad });
+		SkeetoSettingsRegister({ "hit_feedback", &HitFeedbackSettingsSave, &HitFeedbackSettingsLoad, &HitFeedbackSettingsResetDefaults });
 	}
 };
 static HitFeedbackSettingsReg g_hitFeedbackSettingsReg;

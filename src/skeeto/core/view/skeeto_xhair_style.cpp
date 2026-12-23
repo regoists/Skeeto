@@ -710,7 +710,7 @@ static void XhairSettingsLoad(const char* key, const char* value) {
 
 struct XhairSettingsReg {
 	XhairSettingsReg() {
-		SkeetoSettingsRegister({ "xhair", &XhairSettingsSave, &XhairSettingsLoad });
+		SkeetoSettingsRegister({ "xhair", &XhairSettingsSave, &XhairSettingsLoad, &XhairResetSettingsDefaults });
 	}
 };
 static XhairSettingsReg g_xhairSettingsReg;

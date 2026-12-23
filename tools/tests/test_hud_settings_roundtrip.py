@@ -444,7 +444,7 @@ def main():
     tank_defs = re.findall(
         r"^static (?:bool|int) g_(?:optTankSpawnNotice|optHordeNotice|tankNoticeHud\w+|tankNoticeHadLayoutFont) = [^\n]+",
         tank, re.M)
-    tank_functions = ["ClampTankNoticeHud", "TankNoticeHudResetPos", "TankNoticeResetSettings",
+    tank_functions = ["ClampTankNoticeHud", "TankNoticeHudResetPos", "TankNoticeResetSettings", "TankNoticeResetFlashes",
                       "TankNoticeFinishSettings", "TankNoticeSettingsLoadEnd"]
     tank_settings = "\n".join(block(tank, rf"^(?:void|bool) {name}\([^\n]*\) \{{")
                                for name in tank_functions)
@@ -499,7 +499,7 @@ def main():
         "static StockHudOptions g_stockHud{};", stock_settings,
         clamp, "\n".join(voice_defs), "static void VoiceHudClear() {}",
         block(voice, r"^void ClampVoiceHud\("), voice_settings,
-        script_defs, script_parry_state,
+        script_defs, script_parry_state, "static DWORD g_tankNoticeFlashUntil, g_tankNoticeFlashT0, g_hordeNoticeFlashUntil, g_hordeNoticeFlashT0;",
         "\n".join(tank_defs), tank_settings, script_settings, body,
     ))
     with tempfile.TemporaryDirectory(prefix="skeeto-hud-settings-") as temp:

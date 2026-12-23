@@ -207,9 +207,14 @@ static const SkeetoSettingsField kTankNoticeHudFields[] = {
 	SkeetoField("tanknoticehud_layout_font", g_tankNoticeHudLayoutFont).OnSet([] { g_tankNoticeHadLayoutFont = true; }),
 };
 
+static void TankNoticeSettingsReset() {
+	TankNoticeResetSettings();
+	TankNoticeResetFlashes();
+}
+
 struct TankNoticeHudSettingsReg {
 	TankNoticeHudSettingsReg() {
-		SkeetoSettingsRegisterFields("tank_notice_hud", kTankNoticeHudFields);
+		SkeetoSettingsRegisterFields("tank_notice_hud", kTankNoticeHudFields, nullptr, &TankNoticeSettingsReset);
 	}
 };
 static TankNoticeHudSettingsReg g_tankNoticeHudSettingsReg;

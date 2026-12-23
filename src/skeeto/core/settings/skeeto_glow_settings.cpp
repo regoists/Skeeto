@@ -10,7 +10,6 @@ int g_survivorGlowBrightnessPct = 100;
 int g_survivorGlowBlurPct = 100;
 int g_glowStateColor[kGlowStateCvarCount] = { -1, -1, -1, -1, -1 };
 
-void GlowSettingsLoadBegin() {}
 
 static int GlowClampColorValue(int v) {
 	return (v >= -1 && v <= 0xFFFFFF) ? v : -1;

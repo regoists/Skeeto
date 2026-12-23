@@ -203,7 +203,7 @@ static const SkeetoSettingsField kDirectorPhaseHudFields[] = {
 
 struct DirectorPhaseHudSettingsReg {
 	DirectorPhaseHudSettingsReg() {
-		SkeetoSettingsRegisterFields("director_phase_hud", kDirectorPhaseHudFields);
+		SkeetoSettingsRegisterFields("director_phase_hud", kDirectorPhaseHudFields, nullptr, &DirectorPhaseSettingsResetDefaults);
 	}
 };
 static DirectorPhaseHudSettingsReg g_directorPhaseHudSettingsReg;

@@ -65,7 +65,7 @@ static const SkeetoSettingsField kNoticeHudFields[] = {
 
 struct NoticeHudSettingsReg {
 	NoticeHudSettingsReg() {
-		SkeetoSettingsRegisterFields("notice_hud", kNoticeHudFields, nullptr, nullptr, true);
+		SkeetoSettingsRegisterFields("notice_hud", kNoticeHudFields, nullptr, &NoticeHudSettingsResetDefaults, true);
 	}
 };
 static NoticeHudSettingsReg g_noticeHudSettingsReg;

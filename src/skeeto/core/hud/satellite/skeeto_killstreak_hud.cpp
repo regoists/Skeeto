@@ -372,7 +372,7 @@ static const SkeetoSettingsField kKillStreakFields[] = {
 
 struct KillStreakSettingsReg {
 	KillStreakSettingsReg() {
-		SkeetoSettingsRegisterFields("killstreak_hud", kKillStreakFields, &KillStreakSoundFileLoad, nullptr);
+		SkeetoSettingsRegisterFields("killstreak_hud", kKillStreakFields, &KillStreakSoundFileLoad, &KillStreakSettingsResetDefaults);
 	}
 };
 static KillStreakSettingsReg g_killStreakSettingsReg;

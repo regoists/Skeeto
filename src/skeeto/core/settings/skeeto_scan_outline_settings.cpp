@@ -113,7 +113,7 @@ static const SkeetoSettingsField kScanOutlineFields[] = {
 
 struct ScanOutlineSettingsReg {
 	ScanOutlineSettingsReg() {
-		SkeetoSettingsRegisterFields("scan_outline", kScanOutlineFields, &ScanOutlineCustomLoad, nullptr);
+		SkeetoSettingsRegisterFields("scan_outline", kScanOutlineFields, &ScanOutlineCustomLoad, &ScanOutlineSettingsResetDefaults);
 	}
 };
 static ScanOutlineSettingsReg g_scanOutlineSettingsReg;

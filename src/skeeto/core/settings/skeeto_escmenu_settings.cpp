@@ -32,7 +32,7 @@ static void EscMenuSettingsLoad(const char* key, const char* value) {
 
 struct EscMenuSettingsReg {
 	EscMenuSettingsReg() {
-		SkeetoSettingsRegister({ "escmenu", &EscMenuSettingsSave, &EscMenuSettingsLoad });
+		SkeetoSettingsRegister({ "escmenu", &EscMenuSettingsSave, &EscMenuSettingsLoad, &EscMenuSettingsResetDefaults });
 	}
 };
 static EscMenuSettingsReg g_escMenuSettingsReg;

@@ -264,7 +264,7 @@ static const SkeetoSettingsField kVoiceHudFields[] = {
 
 struct VoiceHudSettingsReg {
 	VoiceHudSettingsReg() {
-		SkeetoSettingsRegisterFields("voice_hud", kVoiceHudFields, nullptr, nullptr, true);
+		SkeetoSettingsRegisterFields("voice_hud", kVoiceHudFields, nullptr, &VoiceHudResetForSettingsLoad, true);
 	}
 };
 static VoiceHudSettingsReg g_voiceHudSettingsReg;

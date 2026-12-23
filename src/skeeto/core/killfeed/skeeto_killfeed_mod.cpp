@@ -1367,7 +1367,7 @@ static const SkeetoSettingsField kKillFeedFields[] = {
 
 struct KillFeedSettingsReg {
 	KillFeedSettingsReg() {
-		SkeetoSettingsRegisterFields("killfeed", kKillFeedFields, &KillFeedLegacyLoad, nullptr);
+		SkeetoSettingsRegisterFields("killfeed", kKillFeedFields, &KillFeedLegacyLoad, &KillFeedSettingsResetDefaults);
 	}
 };
 static KillFeedSettingsReg g_killFeedSettingsReg;

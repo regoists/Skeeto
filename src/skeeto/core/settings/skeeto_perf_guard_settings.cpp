@@ -28,7 +28,6 @@ void PerfGuardSettingsResetDefaults() {
 	g_clientPerfDirty = true;
 }
 
-void PerfGuardSettingsLoadBegin() {}
 
 static const SkeetoSettingsField kPerfGuardFields[] = {
 	SkeetoField("client_perf_particles", g_optClientPerf[0]),
@@ -53,7 +52,7 @@ static const SkeetoSettingsField kPerfGuardFields[] = {
 
 struct PerfGuardSettingsReg {
 	PerfGuardSettingsReg() {
-		SkeetoSettingsRegisterFields("perf_guard", kPerfGuardFields, nullptr, nullptr, true);
+		SkeetoSettingsRegisterFields("perf_guard", kPerfGuardFields, nullptr, &PerfGuardSettingsResetDefaults, true);
 	}
 };
 static PerfGuardSettingsReg g_perfGuardSettingsReg;
