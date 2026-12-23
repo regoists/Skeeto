@@ -48,10 +48,9 @@ void SkCmd_SurvivorGlow(int* cmd, int character, const char* commandName) {
 			color = kSurvivorGlowPreset[character];
 			changed = true;
 		} else if (CmdArgC(cmd) >= 4) {
-			const int r = atoi(CmdArg(cmd, 1));
-			const int g = atoi(CmdArg(cmd, 2));
-			const int b = atoi(CmdArg(cmd, 3));
-			if (r >= 0 && r <= 255 && g >= 0 && g <= 255 && b >= 0 && b <= 255) {
+			int r = 0, g = 0, b = 0;
+			if (SkCmdParseBoundedAt(cmd, 1, 0, 255, &r) && SkCmdParseBoundedAt(cmd, 2, 0, 255, &g)
+				&& SkCmdParseBoundedAt(cmd, 3, 0, 255, &b)) {
 				color = RGB(r, g, b);
 				changed = true;
 			}

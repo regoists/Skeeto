@@ -47,7 +47,7 @@ unsigned long HudAcquireLayoutFont(int, SurfOwnedHudFont&, int) { return 0; }
 void SurfColor(int, int, int, int) {}
 void SurfFill(int, int, int, int) {}
 void SurfLine(int, int, int, int) {}
-bool MainUiExternalValid(int, const char*) { return false; }
+bool MainUiExternalValid(int, const char*) { return true; }
 void MainUiServicesCancelText(MainUiTextRequest) {}
 MainUiTextRequest MainUiServicesText(const wchar_t*, const char*, int) { return 1; }
 MainUiTextResult MainUiServicesTakeText(MainUiTextRequest, wchar_t*, int) { return MainUiTextResult::None; }
@@ -95,6 +95,29 @@ int main() {
     MainUiEditorAction(724);
     assert(!MainUiEditorActive() && saves == 2 && g_mainUiBackdrop == 0);
     assert(g_mainUiAppliedLayout.slots[0].w == savedWidth);
+    // A text/decor element must never be parented under a submenu.
+    int element = -1, button = -1;
+    for (int i = 0; i < g_mainUiAppliedLayout.count; ++i) {
+        if (MainUiIsElement(g_mainUiAppliedLayout.slots[i].action)) element = i;
+        else button = i;
+    }
+    assert(element >= 0 && button >= 0);
+    g_mainUiAppliedLayout.slots[button].action = 903;
+    g_mainUiAppliedLayout.slots[button].parameter[0] = 0;
+    MainUiEditorBegin();
+    MainUiEditorAction(kMainUiEditorHitBase + element);
+    MainUiEditorAction(717);
+    MainUiEditorAction(724);
+    assert(g_mainUiAppliedLayout.slots[element].parent == -1);
+
+    // A file already saved with a parented element still loads, detached.
+    g_mainUiAppliedLayout.slots[element].parent = g_mainUiAppliedLayout.slots[button].id;
+    static char profile[kMainUiProfileBytes];
+    MainUiConfigValues values{};
+    assert(MainUiConfigWriteProfile(profile, values));
+    MainUiConfigValues restored{};
+    assert(MainUiConfigReadProfile(profile, restored));
+    assert(g_mainUiAppliedLayout.slots[element].parent == -1);
     puts("PASS: linked editor readiness, hit regions, picker/text input gates, cancel, apply and default layout");
 }
 """

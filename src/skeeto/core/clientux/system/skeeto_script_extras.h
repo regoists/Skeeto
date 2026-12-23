@@ -8,6 +8,7 @@
 void ScriptExtrasSettingsResetDefaults();
 bool ScriptExtrasActive();
 void ScriptExtrasPaint();
+void ScriptExtrasParrySlowPump();
 void ScriptExtrasClearParry();
 void ScriptExtrasOnLocalKill(const char* vn, bool melee, bool airborne,
 	bool chargerLevel, bool hunterOrJockey);

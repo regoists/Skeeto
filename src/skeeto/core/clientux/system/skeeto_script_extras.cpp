@@ -60,7 +60,8 @@ static void ScriptExtrasStartParrySlow() {
 	g_parrySlowUntil = GetTickCount() + kParryEffectMs;
 }
 
-static void ScriptExtrasPaintParrySlow() {
+// Also runs on UI-only, game-UI and mission-quiet Paints, where ScriptExtrasPaint does not.
+void ScriptExtrasParrySlowPump() {
 	if (!g_parrySlowActive) return;
 	if (!g_optParry || !SkeetoFeaturesOn() || !EngInGame() || EngDrawingLoading()
 		|| (LONG)(GetTickCount() - g_parrySlowUntil) >= 0)
@@ -302,7 +303,6 @@ void ScriptExtrasPaint() {
 	}
 	ScriptExtrasPaintShove();
 	ScriptExtrasPaintParry();
-	ScriptExtrasPaintParrySlow();
 	if (g_optPauseSampling) return;
 	ScriptExtrasPaintLadder();
 	ScriptExtrasPaintJockey();

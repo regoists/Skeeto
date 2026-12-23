@@ -3223,8 +3223,8 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	// first Paint before the game actually releases the team.
 	if (playableWorld && g_mapEnterCvarReapplyPending.load(std::memory_order_acquire)) {
 		ClientUxApplyMapStableCvars();
-		SktCvarFlushPins(false);
 	}
+	SktCvarFlushPins(false); // Debounced; also saves values remembered mid-map or in the menu.
 	HitFeedbackPauseSamplingEdgePump();
 	// Navigation owns no hook or timer; its closed path is one settings check.
 	skeeto_nav::SetProgressEnabled(g_optRouteProgressHud && SkeetoFeaturesOn());
@@ -3263,6 +3263,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	// 所以挂不进 HudAnyCustomPaintWanted，按驱动型模块在 Paint 里无条件调用。稳态开销：
 	// 关闭时几次比较；开启时每帧一次指针比较 + 每 250ms 一次读回自检（见 DspLockVerify）。
 	DspLockPump();
+	ScriptExtrasParrySlowPump(); // Restores host_timescale; a no-op unless slow motion is active.
 	// Client view roll can be overwritten by FCVAR_REPLICATED updates after a
 	// remote connection. Keep the disabled path O(1); while enabled, verify at
 	// 1 Hz and write only when the client-side value actually changed.

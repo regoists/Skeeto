@@ -297,7 +297,7 @@ void MainUiEditorAction(int action) {
 	case 716:g_mainUiEditSnap=!g_mainUiEditSnap;break;
 	case 717:{int parents[kMainUiLayoutMax+1]{-1},n=1,at=0;
 		bool descendants[kMainUiLayoutMax]{};MainUiEditorMarkTree(g_mainUiEditSelected,descendants);
-		for(int i=0;i<g_mainUiDraftCount;++i)if(g_mainUiDraft[i].action==903&&!descendants[i])parents[n++]=g_mainUiDraft[i].id;
+		for(int i=0;i<g_mainUiDraftCount;++i)if(g_mainUiDraft[i].action==903&&!descendants[i]&&MainUiEditorParentAllowed(g_mainUiDraft[i].id,b.id))parents[n++]=g_mainUiDraft[i].id;
 		for(int i=0;i<n;++i)if(parents[i]==b.parent)at=i;b.parent=parents[(at+1)%n];break;}
 	case 720:case 721: {
 		if(g_mainUiDraftCount>=MainUiEditorButtonLimit()){g_mainUiEditStatus=1;return;}

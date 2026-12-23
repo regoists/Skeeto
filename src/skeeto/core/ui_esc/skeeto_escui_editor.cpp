@@ -1063,10 +1063,12 @@ void EscUiApplySetup(EscUiSetupAction action) {
         break;
     case EscUiSetupAction::Accent:
         g_escUiLayout.accent = (g_escUiLayout.accent + 1) % 7;
+        if (g_escUiDraftAvailable) g_escUiDraft.accent = g_escUiLayout.accent;
         EscUiLayoutChanged();
         break;
     case EscUiSetupAction::Backdrop:
         g_escUiLayout.backdrop = (g_escUiLayout.backdrop + 5) % 105;
+        if (g_escUiDraftAvailable) g_escUiDraft.backdrop = g_escUiLayout.backdrop;
         EscUiLayoutChanged();
         break;
     case EscUiSetupAction::TitleFont:
@@ -1076,6 +1078,10 @@ void EscUiApplySetup(EscUiSetupAction action) {
         px += title ? 4 : 2;
         if (px > (title ? 72 : 42)) px = title ? 24 : 18;
         for (int i = 0; i < g_escUiLayout.count; ++i) skesc::ClampItem(g_escUiLayout, i);
+        if (g_escUiDraftAvailable) {
+            (title ? g_escUiDraft.titlePx : g_escUiDraft.bodyPx) = px;
+            for (int i = 0; i < g_escUiDraft.count; ++i) skesc::ClampItem(g_escUiDraft, i);
+        }
         EscUiLayoutChanged();
         break;
     }

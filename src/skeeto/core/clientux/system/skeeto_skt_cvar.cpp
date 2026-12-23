@@ -437,12 +437,12 @@ void SktCvarApplyLoaded() {
 }
 
 void SktCvarFlushPins(bool force) {
-	if (!EscUiConfigDirectory()[0]) return;
 	if (!force) {
 		if (!g_sktCvarSaveAt || (LONG)(GetTickCount() - g_sktCvarSaveAt) < 0) return;
 	} else if (!g_sktCvarSaveAt && !g_sktCvarJobPending.load(std::memory_order_acquire)) {
 		return;
 	}
+	if (!EscUiConfigDirectory()[0]) return;
 	if (g_sktCvarJobPending.load(std::memory_order_acquire)) return;
 	g_sktCvarSaveAt = 0;
 	if (!g_optSktCvarRemember) return;

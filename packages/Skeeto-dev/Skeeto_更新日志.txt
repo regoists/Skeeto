@@ -18,6 +18,11 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 - 修复普通感染者缩放调回 1.00 后，部分感染者仍保持缩放的问题。
 - 修复打开击杀列表预览会打乱房主当前连杀的问题。
 - 修复队友离开、队友栏移位后，低血量提醒重复弹出的问题。
+- 修复弹反慢动作期间打开菜单或过图时，游戏速度停在慢速的问题。
+- 修复对局中记住的控制台变量没有及时保存，游戏异常退出后丢失的问题。
+- 修复主菜单编辑器把文字或装饰元素放进子菜单后，下次启动整套主菜单布局失效的问题。已经受影响的布局现在可以读回。
+- 修复继续编辑 ESC 菜单草稿时，覆盖掉之后改过的强调色、背景或字号的问题。
+- 修复角色光圈颜色指令输错时，把颜色存成黑色的问题。
 	Skeeto Core:
 Fixed:
 - Fixed resetting teammate HUD positions possibly scrambling other settings. Settings already affected need to be reset once more.
@@ -31,6 +36,11 @@ Fixed:
 - Fixed some common infected staying resized after their scale was set back to 1.00.
 - Fixed the kill feed preview disrupting the host's current killstreak.
 - Fixed low-health alerts repeating when teammate cards shifted after someone left.
+- Fixed the game staying in slow motion when a menu opened or the map changed during parry slow motion.
+- Fixed console variables remembered during a match not being saved promptly and being lost after a crash.
+- Fixed the whole main menu layout failing to load after the editor put a text or decoration element into a submenu. Affected layouts now load again.
+- Fixed resuming an ESC menu draft overwriting a newer accent color, backdrop or font size.
+- Fixed mistyped survivor glow color commands saving the color as black.
 
 ## 2.3.3（2026-12-20）
 	Skeeto核心：

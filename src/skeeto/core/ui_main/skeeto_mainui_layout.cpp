@@ -93,8 +93,10 @@ static bool MainUiLayoutFinalize(LayoutDraft& draft) {
 	if(!draft.read)return true;
 	bool good=!draft.bad&&draft.version==1;
 	for(int i=0;i<draft.layout.count && good;++i) {
-		auto& b=draft.layout.slots[i];good=draft.seen[i]&&MainUiActionKnown(b.action)
-			&& (!MainUiIsElement(b.action)||b.parent<0)
+		auto& b=draft.layout.slots[i];
+		// Older editor builds could save a parented element; detach it instead of rejecting the layout.
+		if(MainUiIsElement(b.action))b.parent=-1;
+		good=draft.seen[i]&&MainUiActionKnown(b.action)
 			&& (MainUiActionKnown(b.id)||b.id>=600&&b.id<600+kMainUiLayoutMax);
 		for(int j=0;j<i;++j) if(draft.layout.slots[j].id==b.id)good=false;
 		if(b.title[0]&&!MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,b.title,-1,b.text,64))good=false;
