@@ -63,7 +63,7 @@ private:
 	}
 };
 
-// Works for bool, integer and enum storage, including std::atomic of those.
+// Works for bool, integer and enum storage.
 template <class T>
 SkeetoSettingsField SkeetoField(const char* key, T& storage) {
 	SkeetoSettingsField f;
