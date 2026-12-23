@@ -264,7 +264,7 @@ int main() {
 
 
 def client_perf(folder):
-    source = read('skeeto_no_corpse.cpp')
+    source = read('skeeto_force_cvars.cpp')
     production = between(source, 'struct ClientPerfEntry {', 'static bool ClientUxMeleeSwingWritable()')
     run(folder, 'client_perf', PRELUDE + r'''
 enum { kClientPerfParticles, kClientPerfBones, kClientPerfRender, kClientPerfSound, kClientPerfListenNet, kClientPerfGroupCount };

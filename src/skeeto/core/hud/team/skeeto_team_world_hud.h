@@ -7,3 +7,4 @@ bool TeamWorldNamesReady();
 void TeamWorldHudPaint();
 // Game/Paint thread: installs, removes and gates the stock player-label hook.
 void WorldNamesStockPaintTick();
+void TeamWorldNamesInvalidateFont();

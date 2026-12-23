@@ -4,6 +4,8 @@
 #include "view/skeeto_scene_view.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "clientux/system/skeeto_no_corpse_externs.h"
+#include "clientux/system/skeeto_corpse_common.h"
+#include "clientux/system/skeeto_corpse_dissolve.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "settings/skeeto_scan_outline_settings.h"
 #include "clientux/system/skeeto_spotlight.h"

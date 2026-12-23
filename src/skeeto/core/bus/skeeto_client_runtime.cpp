@@ -37,6 +37,9 @@
 #include "hud/world/skeeto_downed_mark.h"
 #include "hud/world/skeeto_si_head_mark.h"
 #include "clientux/system/skeeto_no_corpse.h"
+#include "clientux/system/skeeto_force_cvars.h"
+#include "clientux/system/skeeto_corpse_common.h"
+#include "clientux/system/skeeto_corpse_dissolve.h"
 #include "clientux/system/skeeto_screenfade.h"
 #include "clientux/system/skeeto_screenfade_externs.h"
 #include "clientux/system/skeeto_script_extras.h"
@@ -140,6 +143,7 @@
 #include "clientux/combat/skeeto_style.h"
 #include "platform/skeeto_game_files.h"
 #include "platform/skeeto_background.h"
+#include "platform/skeeto_music_playback.h"
 #include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
@@ -737,8 +741,6 @@ bool g_worldHudRealism = false;
 // Character order matches Team HUD: Nick, Rochelle, Coach, Ellis, Bill, Zoey, Francis, Louis.
 int g_survivorGlowSel = 0;
 #include "shared/skeeto_client_perf_types.h"
-// -1 means the game/other mods retain ownership of the corresponding RGB Cvars.
-int g_glowStateColor[kGlowStateCvarCount] = { -1, -1, -1, -1, -1 };
 int g_glowStateSel = 0;
 DWORD g_chargerChargeUntil[65]{}; // event-driven Level window; no entity polling
 int g_teamHudFont = 22;
@@ -794,7 +796,6 @@ DWORD g_itemHudSampleAt = 0;
 // Dedicated-like: keep normal playback rate; allow the next swing to interrupt mid-anim.
 // local_melee_script_timing / local_pausable → skeeto_listen_local_settings.*
 // local_director_* / local_debug_* → skeeto_listen_local_settings.*
-bool g_localDebugHitboxesApplied = false;
 // Client UX (works on listen + remote; pure client draw).
 // Client-only survivor BOT display names. Empty entries follow the effective
 // game/mod localization. No network player name or server state is changed.
@@ -829,27 +830,14 @@ bool g_optWorldTankPredictTimer = true;
 bool g_optWorldTankPredictFacing = true;
 bool g_optWorldTankPredictRange = true;
 bool g_optWorldTankPredictTarget = true;
-bool g_optClientNoCorpseSi = false;   // zero SI/Tank ragdoll cvars; never hide pawn slots
-bool g_optClientNoCorpseCi = false;   // zombie_death exact CI/Witch hide + maxcount cvars
-bool g_optClientCorpseDissolve = false;   // SI/Tank particle dissolve (remote OK)
-bool g_optClientCorpseDissolveCi = false; // Common + Witch particle dissolve (remote OK)
-// Periodic cl_destroy_ragdolls. Standalone OK; also compatible with dissolve (unlike no-corpse
-// cvar zeroing, does not fight particle parenting).
-bool g_optClientDissolveRagClean = false;
-DWORD g_dissRagCleanNextAt = 0;
-// kDissRagCleanIntervalMs — see skeeto_render_effects.h
-int g_optClientDissolveType = 2;        // 0 Normal / 1 Electrical / 2 Electrical Light / 3 Core
-int g_optClientDissolveMs = 550;        // effect lifetime + timing scale basis
 // campaign_*_outline* / interact_scan_* / client_alarm_car_glow_* → skeeto_scan_outline_settings.*
 int g_interactScanSel = 0;
-bool g_optClientPerf[kClientPerfGroupCount] = {}; // SkeetoScript Client Perf Presets; all default off
-bool g_clientPerfDirty = false;
 bool g_optClientAcidOutline = false;       // Skeetoscript spit acid range estimate (default off)
 int g_optClientAcidOutlineRadius = 75;     // UNVERIFIED; cycle 60/75/90/105
 int g_optClientAcidOutlineWidth = 3;       // outline stroke px 1..4 (default 3)
 int g_optClientAcidOutlineColor = 0;       // 0 green (original)
 #include "shared/skeeto_render_effects.h"
-// DissCiHurtNote — skeeto_no_corpse.h
+// DissCiHurtNote — skeeto_corpse_dissolve.h
 // client_infected_hp / client_dmg_* / client_force_* / client_disable_* → skeeto_client_visual_settings.*
 int g_clientFlashlightBrightnessQ = 1; // 0..12 quarter steps; applied only with force flashlight
 bool g_optCrashGuardAutoClearDecals = false; // periodic r_cleardecals; default off
@@ -914,14 +902,12 @@ bool g_optParryWitch = false;
 bool g_optParrySkeet = true;
 bool g_optParryMeleeSkeet = true;
 // supply_scan_* settings → skeeto_scan_outline_settings.*
-bool g_optIncapRoll = false;
 bool g_optLadderStep = false;
 bool g_optJockeyLeap = false;
 bool g_optGunReverb = false;
 bool g_optGunFeel = false;
 int g_gunFeelPreset = 0;
 int g_gunFeelGain = 55;
-bool g_optScorch = false;
 // local_view_roll_* → skeeto_listen_local_settings.*
 int g_viewRollAdjSel = 0;             // setup page -/+: 0 angle, 1 threshold
 bool g_optFinaleRescueHud = false;    // finale rescue countdown HUD

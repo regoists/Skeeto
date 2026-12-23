@@ -321,6 +321,9 @@ def media():
     source = next(node.value.value for node in ast.walk(tree) if isinstance(node, ast.Assign)
                   and any(isinstance(t, ast.Name) and t.id == 'source' for t in node.targets))
     source = source[:source.index('int main(int argc,char** argv){')]
+    background = '#include "platform/skeeto_background.cpp"'
+    assert background in source
+    source = source.replace(background, background + '\n#include "platform/skeeto_music_playback.cpp"')
     source = source.replace('#define waveOutPause TestPause', r'''
 static std::atomic_int writes{0},peak{0};
 static MMRESULT TestWrite(HWAVEOUT output,LPWAVEHDR header,UINT size){

@@ -5,7 +5,7 @@
       "reason": "existing debt at gate introduction"
     },
     "bus/skeeto_client_runtime.cpp": {
-      "lines": 4800,
+      "lines": 4775,
       "reason": "existing debt at gate introduction"
     },
     "chapstats/skeeto_chapstats_panel.cpp": {
@@ -34,10 +34,6 @@
     },
     "clientux/scan/skeeto_clientux_scan.cpp": {
       "lines": 1250,
-      "reason": "existing debt at gate introduction"
-    },
-    "clientux/system/skeeto_no_corpse.cpp": {
-      "lines": 2400,
       "reason": "existing debt at gate introduction"
     },
     "clientux/system/skeeto_sound_volume_runtime.cpp": {
@@ -73,7 +69,7 @@
       "reason": "existing debt at gate introduction"
     },
     "platform/skeeto_background.cpp": {
-      "lines": 2450,
+      "lines": 1775,
       "reason": "existing debt at gate introduction"
     },
     "platform/skeeto_cache_offload.cpp": {
@@ -98,7 +94,7 @@
     }
   },
   "externs": {
-    "total": 1885,
+    "total": 1864,
     "reason": "existing debt at gate introduction"
   }
 }

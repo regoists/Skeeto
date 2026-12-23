@@ -6,6 +6,7 @@
 #include "bus/skeeto_host.h"
 #include "bus/skeeto_hub_menu_externs.h"
 #include "clientux/system/skeeto_no_corpse.h"
+#include "clientux/system/skeeto_force_cvars.h"
 
 bool ClientConvenienceMenuKey(int digit) {
 	if (g_menuPage != kMenuPageClientConvenience) return false;

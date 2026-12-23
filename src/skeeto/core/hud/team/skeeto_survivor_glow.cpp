@@ -2,10 +2,10 @@
 #include "bus/skeeto_survivor_glow_bus.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
+#include "clientux/system/skeeto_force_cvars.h"
 #include "clientux/system/skeeto_netvars.h"
 #include "clientux/system/skeeto_no_corpse.h"
 #include "hud/satellite/skeeto_hud.h"
-#include "hud/team/skeeto_team_hud_slots.h"
 #include "settings/skeeto_glow_settings.h"
 #include <cstring>
 

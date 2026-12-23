@@ -4,14 +4,17 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "clientux/system/skeeto_netvars.h"
 #include "hud/satellite/skeeto_hud.h"
-#include "hud/team/skeeto_team_hud_slots.h"
 
 #include <cstring>
 #include <cwchar>
 
-// Name-font cache; bus/skeeto_ui_reload.cpp drops it on a UI reload.
-unsigned long g_teamWorldNamesFont = 0;
-int g_teamWorldNamesFontPx = 0;
+static unsigned long g_teamWorldNamesFont = 0;
+static int g_teamWorldNamesFontPx = 0;
+
+void TeamWorldNamesInvalidateFont() {
+	g_teamWorldNamesFont = 0;
+	g_teamWorldNamesFontPx = 0;
+}
 
 bool TeamWorldNamesReady() {
 	return TeamWorldNamesWanted() && g_teamWorldNamesFont && g_teamWorldNamesFontPx == g_teamWorldNamesSize && g_surf && g_entlist
@@ -36,7 +39,7 @@ static bool g_worldNamesStockSuppress = false;
 static void WorldNamesStockDrawTeam(void* self) {
 	const int local = EngLocal();
 	for (int i = 0; i < kTeamHudMax; ++i) {
-		const auto& player = TeamHudRemoteSlots()[i];
+		const auto& player = g_teamHudSlots[i];
 		if (!player.present || player.isLocal || player.dead || player.ent <= 0 || player.ent > 64 || player.ent == local) continue;
 		void* pawn = EntGet(player.ent);
 		if (!pawn || pawn != player.sampledPawn || !EntReadable(pawn) || !EntNetworkable(player.ent)) continue;
@@ -144,7 +147,7 @@ void TeamWorldHudPaint() {
 	// Reuse TeamHudGather's bounded survivor cache (up to kTeamHudMax remote slots)
 	// and never searches the entity table.
 	for (int i = 0; i < kTeamHudMax; ++i) {
-		const TeamHudSlot& s = TeamHudRemoteSlots()[i];
+		const TeamHudSlot& s = g_teamHudSlots[i];
 		if (!s.present || s.isLocal || s.dead || s.ent <= 0 || s.ent > 64 || s.ent == local) continue;
 		if (!EntNetworkable(s.ent)) continue;
 		void* e = EntGet(s.ent);

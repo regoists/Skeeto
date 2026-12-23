@@ -27,6 +27,7 @@
 #include "hud/world/skeeto_tank_rock_notice.h"
 #include "clientux/music/skeeto_last_music.h"
 #include "hud/team/skeeto_mate_alert.h"
+#include "hud/team/skeeto_team_world_hud.h"
 #include "clientux/combat/skeeto_stagger_hud.h"
 
 static DWORD g_sktUiReloadAt = 0;
@@ -173,8 +174,7 @@ static void SktUiDropAllFonts() {
 	g_teamFontSm = 0;
 	g_teamFontLg = 0;
 	g_dirFont = 0;
-	g_teamWorldNamesFont = 0;
-	g_teamWorldNamesFontPx = 0;
+	TeamWorldNamesInvalidateFont();
 	g_teamWorldFont = 0;
 	g_worldKillFont = 0;
 	MateAlertInvalidateFont();

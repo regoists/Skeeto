@@ -17,8 +17,6 @@ extern unsigned long g_teamFont;
 extern unsigned long g_teamFontSm;
 extern unsigned long g_teamFontLg;
 extern unsigned long g_dirFont;
-extern unsigned long g_teamWorldNamesFont;
-extern int g_teamWorldNamesFontPx;
 extern unsigned long g_teamWorldFont;
 extern HFONT g_menuGdiFont;
 extern int g_menuGdiFontTall;

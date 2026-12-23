@@ -5,7 +5,7 @@
 #include "bus/skeeto_host.h"
 #include "settings/skeeto_clientux_settings.h"
 #include "menu/pages/skeeto_tab_board_menu_externs.h"
-#include "clientux/system/skeeto_no_corpse.h"
+#include "clientux/system/skeeto_force_cvars.h"
 #include "settings/skeeto_client_visual_settings.h"
 
 static void LocalListenMenuAdjustFootsteps(int delta) {

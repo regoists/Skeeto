@@ -114,6 +114,7 @@ extern int g_teamHudY[kTeamHudCardMax];
 extern int g_selfHudX, g_selfHudY;
 extern TeamHudSlot g_teamHudSlots[kTeamHudMax];
 extern TeamHudSlot g_teamHudLocal;
+COLORREF TeamHudHpCol(const TeamHudSlot& s);
 extern WorldNoticeState g_worldFfNotice, g_worldWitchNotice, g_worldTankNotice, g_worldRescueNotice;
 extern WorldInfectedNoticeState g_worldMeleeSkeetNotice, g_worldLevelNotice, g_worldSkeetNotice;
 extern WorldInfectedNoticeState g_worldTongueCutNotice, g_worldCrownNotice, g_worldTankSlayerNotice;
