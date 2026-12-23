@@ -49,7 +49,7 @@ Use the repo code-review skill. Select tests by impact; skip unchanged update pi
 
 ## Repository docs and Git
 
-Follow the [root authorization rules](../../AGENTS.md); review the staged list/diff and verify HEAD/status after Git operations. Include relevant tracked docs, Skills, and manifest changes only. Do not commit machine config, caches, handoffs, or unrelated assets. `docs/START_HERE.txt` is a handoff, not release notes; only it and `docs/agent-guides/` are maintained as tracked docs under `docs/`.
+Follow the [root authorization rules](../../AGENTS.md); review the staged list/diff and verify HEAD/status after Git operations. Include relevant tracked docs, Skills, and manifest changes only. Do not commit machine config, caches, handoffs, or unrelated assets. `docs/START_HERE.txt` is a handoff, not release notes; only it and `docs/agent-guides/` are maintained as tracked docs under `docs/`; `docs/LOGO.png` is also tracked.
 
 ## Game root
 

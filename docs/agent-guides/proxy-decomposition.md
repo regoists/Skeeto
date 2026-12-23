@@ -22,4 +22,4 @@ Run `python tools/check_core_dependencies.py` for cross-domain file-edge counts 
 
 Select checks from [Offline tests](../../tools/OFFLINE_TESTS.md); `python tools/verify_refactor.py --list` shows available checks and profiles. CI does not substitute for in-game acceptance.
 
-When changing a fixture that uses `verify_proxy_bundle()`, move its assertions to the actual owning file where practical. Text found somewhere in a concatenated tree does not prove that the correct module still owns it.
+When changing a fixture that searches a concatenation of several source files, move its assertions to the actual owning file where practical. Text found somewhere in a concatenated tree does not prove that the correct module still owns it.
