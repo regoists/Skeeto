@@ -748,14 +748,24 @@ void MenuPollPaintKeys() {
 }
 
 // Holds move the current page's HUD: immediately, then every 40 ms after 220 ms.
+// A hold belongs to the page it started on: after a page change, park or close,
+// arrows are ignored until all of them have been released.
 static void MenuTickHudMove() {
 	static DWORD start = 0;
 	static DWORD last = 0;
-	const MenuMoveOp move = MenuRouteMove(g_menuPage);
-	if (!g_menuVisible || g_menuParked || !move) {
-		start = 0;
+	static int heldPage = -1;
+	static bool waitRelease = false;
+	if (!g_menuVisible || g_menuParked) {
+		heldPage = -1;
 		return;
 	}
+	if (heldPage != g_menuPage) {
+		heldPage = g_menuPage;
+		start = 0;
+		waitRelease = true;
+	}
+	const MenuMoveOp move = MenuRouteMove(g_menuPage);
+	if (!move) return;
 	int dx = 0, dy = 0;
 	if (GetAsyncKeyState(VK_UP) & 0x8000) dy -= 1;
 	if (GetAsyncKeyState(VK_DOWN) & 0x8000) dy += 1;
@@ -763,8 +773,10 @@ static void MenuTickHudMove() {
 	if (GetAsyncKeyState(VK_RIGHT) & 0x8000) dx += 1;
 	if (!dx && !dy) {
 		start = 0;
+		waitRelease = false;
 		return;
 	}
+	if (waitRelease) return;
 	const bool fast = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
 	const DWORD now = GetTickCount();
 	if (!start) {
@@ -818,8 +830,7 @@ void MenuTick() {
 		g_menuParked = false;
 		Log("menu unparked");
 	}
-	if (g_menuVisible && !g_menuParked)
-		MenuTickHudMove();
+	MenuTickHudMove();
 	// Destroy any leftover 1.4.5 Win32 menu HWND (engine draw needs none).
 	if (g_menuHwnd)
 		MenuDestroyWindow();

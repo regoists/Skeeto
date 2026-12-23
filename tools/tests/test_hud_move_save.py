@@ -79,8 +79,11 @@ static LastMusicOptions LastMusicMenuOptions() { return {0}; }
 
 PRODUCTION
 
+static void Tick(bool down) { held = down ? 1 : 0; MenuTickHudMove(); Pump(); ++now; }
+static void Show(int page) { g_menuPage = page; Tick(false); }
+
 static void Hold(int page, int ms) {
-    g_menuPage = page;
+    Show(page);
     held = 1;
     const DWORD start = now;
     while (now - start < (DWORD)ms) { MenuTickHudMove(); Pump(); ++now; }
@@ -91,28 +94,28 @@ static void Settle() { now += 400; Pump(); now += 1; Pump(); }
 
 int main() {
     // One move, then wait past the deadline.
-    g_menuPage = kMenuPageSpeed; overlayX = 10; now = 1000; saves = 0;
+    Show(kMenuPageSpeed); overlayX = 10; now = 1000; saves = 0;
     held = 1; MenuTickHudMove(); held = 0; MenuTickHudMove();
     Settle();
     assert(saves == 1 && overlayX == 11);
 
-    g_menuPage = kMenuPageAmmoGfxHud; g_ammoSegOffX = 10; now = 1000; saves = 0;
+    Show(kMenuPageAmmoGfxHud); g_ammoSegOffX = 10; now = 1000; saves = 0;
     held = 1; MenuTickHudMove(); held = 0; MenuTickHudMove();
     Settle();
     assert(saves == 1 && g_ammoSegOffX == 11);
 
-    g_menuPage = kMenuPageSiWarningHud; g_siWarnOffX = 10; now = 1000; saves = 0;
+    Show(kMenuPageSiWarningHud); g_siWarnOffX = 10; now = 1000; saves = 0;
     held = 1; MenuTickHudMove(); held = 0; MenuTickHudMove();
     Settle();
     assert(saves == 1 && g_siWarnOffX == 11);
 
-    g_menuPage = kMenuPageTongueCutHud; g_tongueCutOffX = 10; now = 1000; saves = 0;
+    Show(kMenuPageTongueCutHud); g_tongueCutOffX = 10; now = 1000; saves = 0;
     held = 1; MenuTickHudMove(); held = 0; MenuTickHudMove();
     Settle();
     assert(saves == 1 && g_tongueCutOffX == 11);
 
     overlayX = 10; now = 1000; saves = 0;
-    held = 1; g_menuPage = kMenuPageOverlayAmmo; MenuTickHudMove(); held = 0; MenuTickHudMove();
+    Show(kMenuPageOverlayAmmo); held = 1; MenuTickHudMove(); held = 0; MenuTickHudMove();
     Settle();
     assert(saves == 1 && overlayX == 11);
 
@@ -132,11 +135,27 @@ int main() {
 
     // A second move before the deadline still ends as one save.
     g_siWarnOffX = 10; now = 1000; saves = 0;
-    held = 1; g_menuPage = kMenuPageSiWarningHud; MenuTickHudMove();
+    Show(kMenuPageSiWarningHud); held = 1; MenuTickHudMove();
     held = 0; MenuTickHudMove();
     now = 1100; held = 1; MenuTickHudMove(); held = 0; MenuTickHudMove();
     Settle();
     assert(saves == 1 && g_siWarnOffX == 12);
+    // A hold belongs to the page it started on: it does not carry into another page.
+    Show(kMenuPageSpeed); Tick(true);
+    g_siWarnOffX = 10; g_menuPage = kMenuPageSiWarningHud;
+    for (int i = 0; i < 600; ++i) Tick(true);
+    assert(g_siWarnOffX == 10);
+    Tick(false); Tick(true);
+    assert(g_siWarnOffX == 11);
+    // Park (or close) and resume: still held does nothing; a new press keeps the 220 ms delay.
+    g_menuParked = true; Tick(true); g_menuParked = false;
+    for (int i = 0; i < 600; ++i) Tick(true);
+    assert(g_siWarnOffX == 11);
+    Tick(false); Tick(true);
+    for (int i = 0; i < 200; ++i) Tick(true);
+    assert(g_siWarnOffX == 12);
+    Tick(false);
+    Settle();
     // Tick rollover still schedules one save and keeps the new coordinate.
     g_siWarnOffX = 10; now = 0xFFFFFFF0u; saves = 0;
     held = 1; MenuTickHudMove(); held = 0; MenuTickHudMove();
