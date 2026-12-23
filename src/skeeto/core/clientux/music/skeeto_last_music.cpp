@@ -3,7 +3,7 @@
 #include "settings/skeeto_settings_save_schedule.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 
-#include "platform/skeeto_background.h"
+#include "platform/skeeto_music_playback.h"
 #include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "platform/skeeto_player_resource.h"

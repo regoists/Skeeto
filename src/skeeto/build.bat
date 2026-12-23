@@ -62,6 +62,9 @@ copy /y "%~dp0core\clientux\combat\skeeto_style.cpp" "%ROOT%packages\Skeeto\sour
 copy /y "%~dp0core\clientux\combat\skeeto_style.h" "%ROOT%packages\Skeeto\source\skeeto_style.h" >nul
 copy /y "%~dp0core\platform\skeeto_background.cpp" "%ROOT%packages\Skeeto\source\skeeto_background.cpp" >nul
 copy /y "%~dp0core\platform\skeeto_background.h" "%ROOT%packages\Skeeto\source\skeeto_background.h" >nul
+copy /y "%~dp0core\platform\skeeto_music_playback.cpp" "%ROOT%packages\Skeeto\source\skeeto_music_playback.cpp" >nul
+copy /y "%~dp0core\platform\skeeto_music_playback.h" "%ROOT%packages\Skeeto\source\skeeto_music_playback.h" >nul
+copy /y "%~dp0core\platform\skeeto_audio_pcm.h" "%ROOT%packages\Skeeto\source\skeeto_audio_pcm.h" >nul
 copy /y "%~dp0core\shared\skeeto_runtime.h" "%ROOT%packages\Skeeto\source\skeeto_runtime.h" >nul
 copy /y "%~dp0core\bus\helpers\skeeto_memread.h" "%ROOT%packages\Skeeto\source\skeeto_memread.h" >nul
 copy /y "%~dp0core\clientux\loading\skeeto_fast_load.h" "%ROOT%packages\Skeeto\source\skeeto_fast_load.h" >nul

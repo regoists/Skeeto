@@ -12,7 +12,7 @@ from skeeto_core_paths import locate
 class Resources(unittest.TestCase):
     def test_game_domain_budget_and_shared_catalog(self):
         style = locate('skeeto_game_files.cpp').read_text(encoding='utf-8-sig')
-        music = (ROOT / 'src/skeeto/core/platform/skeeto_background.cpp').read_text(encoding='utf-8-sig')
+        music = (ROOT / 'src/skeeto/core/platform/skeeto_music_playback.cpp').read_text(encoding='utf-8-sig')
         extracted = block(style, r'^struct DlcGameGlobScan \{') + ';\n'
         for name in ['DlcGameGlobScanCancel', 'DlcGameGlobScanAbandon', 'DlcGameGlobScanBegin', 'DlcGameGlobScanPump']:
             extracted += block(style, r'^(?:void|int|DlcGameGlobScan\*) ' + name + r'\(') + '\n'
@@ -75,7 +75,7 @@ int main() {
 
 
     def test_selected_file_staging_loading_and_generation(self):
-        music = (ROOT / 'src/skeeto/core/platform/skeeto_background.cpp').read_text(encoding='utf-8-sig')
+        music = (ROOT / 'src/skeeto/core/platform/skeeto_music_playback.cpp').read_text(encoding='utf-8-sig')
         declarations = music[music.index('static SRWLOCK g_safeResourceLock'):music.index('static void SafeMusicCatalogAddName')]
         extracted = declarations + block(music, r'^static void SafeMusicCatalogAddName\(')
         extracted += block(music, r'^static void SafeMusicPublishCatalog\(')

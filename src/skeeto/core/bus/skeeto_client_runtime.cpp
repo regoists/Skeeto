@@ -143,6 +143,7 @@
 #include "clientux/combat/skeeto_style.h"
 #include "platform/skeeto_game_files.h"
 #include "platform/skeeto_background.h"
+#include "platform/skeeto_music_playback.h"
 #include "shared/skeeto_runtime.h"
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_engine_helpers.h"

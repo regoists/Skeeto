@@ -10,6 +10,7 @@
 #include <Windows.h>
 
 #include "clientux/music/skeeto_last_music.h"
+#include "platform/skeeto_music_playback.h"
 struct LastMusicMenuItem { LastMusicMenuAction action; };
 static constexpr LastMusicMenuItem kLastMusicMenuItems[] = {
 	{LastMusicMenuAction::ToggleEnabled}, {LastMusicMenuAction::CycleMode},

@@ -69,7 +69,7 @@
       "reason": "existing debt at gate introduction"
     },
     "platform/skeeto_background.cpp": {
-      "lines": 2450,
+      "lines": 1775,
       "reason": "existing debt at gate introduction"
     },
     "platform/skeeto_cache_offload.cpp": {

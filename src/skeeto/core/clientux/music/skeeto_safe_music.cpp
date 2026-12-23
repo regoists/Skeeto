@@ -1,7 +1,7 @@
 #include "clientux/music/skeeto_safe_music.h"
 #include "settings/skeeto_settings_save_schedule.h"
 
-#include "platform/skeeto_background.h"
+#include "platform/skeeto_music_playback.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "settings/skeeto_settings_registry.h"
 
