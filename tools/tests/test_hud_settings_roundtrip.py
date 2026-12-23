@@ -511,7 +511,8 @@ def main():
         modules = ("skeeto_settings_file_read.cpp", "skeeto_cap_hud_settings.cpp",
                    "skeeto_chapstats_settings.cpp", "skeeto_panel_style.cpp", "skeeto_ui_text.cpp",
                    "skeeto_memory_si_settings.cpp", "skeeto_hud_gate_settings.cpp", "skeeto_elim_hud_settings.cpp",
-                   "skeeto_settings_registry.cpp", "skeeto_settings_file_save.cpp",
+                   "skeeto_settings_registry.cpp", "skeeto_settings_fields.cpp",
+                   "skeeto_settings_file_save.cpp",
                    "skeeto_tank_rock_path_settings.cpp")
         compile_cpp([cpp, *map(locate, modules)], exe, flags=CPP17, includes=[CORE])
         check_fixture(exe)

@@ -288,7 +288,7 @@ class XhairStyleCatalogChecks(unittest.TestCase):
             xhair_engine = locate("skeeto_xhair_engine.cpp")
             extra_flags = ("/DSKEETO_TEST_XHAIR_ENGINE",) if xhair_engine.is_file() else ()
             settings = locate("skeeto_settings_registry.cpp")
-            extra = [settings] if settings.is_file() else []
+            extra = [settings, locate("skeeto_settings_fields.cpp")] if settings.is_file() else []
             ui_text = locate("skeeto_ui_text.cpp")
             compile_cpp([cpp, STYLE, *extra, ui_text], exe, flags=(*CPP17, *extra_flags),
                         includes=[CORE], libs=["user32.lib", "gdi32.lib", "gdiplus.lib"])

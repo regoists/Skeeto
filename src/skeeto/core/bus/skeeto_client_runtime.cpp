@@ -1301,7 +1301,6 @@ static void LoadSettings() {
 	PerfGuardSettingsLoadBegin();
 	ClientVisualSettingsLoadBegin();
 	GlowSettingsLoadBegin();
-	HudGateSettingsLoadBegin();
 	ClockSettingsLoadBegin();
 	OverlayHudSettingsLoadBegin();
 	AmmoMapHudSettingsLoadBegin();

@@ -20,6 +20,7 @@ native.FIXTURE = r'''
 #include "clientux/loading/skeeto_fastload_game_pump.h"
 #include "bus/commands/skeeto_skcmd_helpers.h"
 #include "settings/skeeto_settings_registry.cpp"
+#include "settings/skeeto_settings_fields.cpp"
 #include "settings/skeeto_fast_load_settings.cpp"
 #include <Windows.h>
 #include <atomic>

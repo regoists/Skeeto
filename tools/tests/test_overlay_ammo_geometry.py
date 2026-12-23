@@ -199,7 +199,8 @@ int main(){
         folder = Path(temp)
         cpp = write_cpp(folder / "fixture.cpp", migrate_source)
         exe = folder / "fixture.exe"
-        compile_cpp([cpp, locate("skeeto_overlay_hud_settings.cpp"), locate("skeeto_settings_registry.cpp")],
+        compile_cpp([cpp, locate("skeeto_overlay_hud_settings.cpp"), locate("skeeto_settings_registry.cpp"),
+                     locate("skeeto_settings_fields.cpp")],
                     exe, flags=(*CPP17, "/W4", "/WX", "/D_CRT_SECURE_NO_WARNINGS"), includes=[CORE])
         check_fixture(exe)
 

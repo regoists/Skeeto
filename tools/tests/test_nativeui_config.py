@@ -170,7 +170,7 @@ int main() {
         registry = locate("skeeto_settings_registry.cpp")
         state = locate("skeeto_nativeui_state.cpp")
         if os.name == "nt":
-            compile_cpp([cpp, state, registry], exe, flags=CPP17, includes=[CORE])
+            compile_cpp([cpp, state, registry, locate("skeeto_settings_fields.cpp")], exe, flags=CPP17, includes=[CORE])
         else:
             compiler = shutil.which("g++") or shutil.which("clang++")
             assert compiler, "C++ compiler required"

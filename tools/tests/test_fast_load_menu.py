@@ -45,6 +45,7 @@ native.FIXTURE = r'''
 #include <cstring>
 #include <initializer_list>
 #include "settings/skeeto_settings_registry.cpp"
+#include "settings/skeeto_settings_fields.cpp"
 #include "settings/skeeto_fast_load_settings.cpp"
 static std::atomic_bool g_fastLoadReport{false},g_fastLoadReset{false},g_fastLoadLocalLevel{false};
 static int immediatePumps=0;

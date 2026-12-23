@@ -218,7 +218,7 @@ class ViewmodelMenu(unittest.TestCase):
         out = Path(cls.temp.name)
         cpp = write_cpp(out / "test.cpp", "\n".join(chunks))
         cls.exe = out / "test.exe"
-        compile_cpp([cpp, locate("skeeto_settings_registry.cpp")], cls.exe,
+        compile_cpp([cpp, locate("skeeto_settings_registry.cpp"), locate("skeeto_settings_fields.cpp")], cls.exe,
                     flags=(*CPP17, "/W4"), includes=[CORE])
 
     @classmethod
