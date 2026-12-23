@@ -159,6 +159,8 @@ class Navigation(unittest.TestCase):
         fixture += 'bool MenuShellRootKey(int digit){' + gen.body(root_keys, r'^bool MenuShellRootKey\(int digit\)\s*\{') + '}\n'
         fixture += 'int MenuShellRootSubForTargetPage(int targetPage){' + gen.body(root_keys, r'^int MenuShellRootSubForTargetPage\(int targetPage\)\s*\{') + '}\n'
         fixture += 'void MenuProcessKeyImpl(int digit){if(MenuDiscoveryPage(g_menuPage)){MenuDiscoveryKey(digit);return;}if(MenuShellRootKey(digit))return;else if(digit==0)g_menuPage=0;else ++actions;}\n'
+        dispatch = locate("skeeto_menu_route_dispatch.cpp").read_text(encoding="utf-8-sig")
+        fixture += gen.body(dispatch, r"^void MenuShowSubpage\(int page, int sub\)\s*\{").join(("void MenuShowSubpage(int page, int sub) {", "}\n"))
         fixture += discovery_body
         fixture += 'void WorkerGate(){' + gen.body(input_runtime, r'if \(!ingame && g_mainUiMenuContext\.load') + '}\n'
         fixture += 'void MenuProcessKey(int digit){' + gen.body(input_runtime, r'^(?:static )?void MenuProcessKey\(int digit\)\s*\{') + '}\n' + TEST

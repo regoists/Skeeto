@@ -407,16 +407,14 @@ void MenuProcessKey(int digit) {
 	if (digit == 0) {
 		if (MenuReturnDepth() == 0 && childPage == kMenuPageRoot) {
 			const int sub = MenuShellRootSubForTargetPage(parentPage);
-			if (sub >= 0) { g_menuSub = sub; g_menuPagePrev = kMenuPageRoot; }
+			if (sub >= 0) MenuShowSubpage(kMenuPageRoot, sub);
 		}
 		if (MenuReturnDepth() > 0) {
 			const MenuReturnFrame* slot = MenuReturnStackSlot(MenuReturnDepth() - 1);
 			if (slot && slot->childPage == parentPage) {
 				const MenuReturnFrame frame = *slot;
 				MenuReturnSetDepth(MenuReturnDepth() - 1);
-				g_menuPage = frame.parentPage;
-				g_menuSub = frame.parentSub;
-				g_menuPagePrev = frame.parentPage;
+				MenuShowSubpage(frame.parentPage, frame.parentSub);
 				g_navMenuSel = frame.parentNavSelection;
 				MenuDiscoveryRestore(frame);
 				MenuMarkDirty();
@@ -443,11 +441,8 @@ void MenuProcessKey(int digit) {
 static void MenuSubTurn(int delta) {
 	const int n = MenuPageSubCount(g_menuPage);
 	if (n <= 1) return;
-	g_menuSub = (g_menuSub + delta + n) % n;
+	MenuShowSubpage(g_menuPage, (g_menuSub + delta + n) % n);
 	g_menuChoiceDigit = 0;
-	g_navMenuSel = NavMenuPageFirstSetting(g_menuPage, g_menuSub);
-	g_radarMenuSel = RadarMenuSettingIndex(g_menuPage, g_menuSub, 0);
-	if (g_menuPage == kMenuPageViewModel) ViewModelMenuSyncSubPage(g_menuSub);
 	MenuMarkDirty();
 	EngClientCmd("play buttons/button14");
 	Log("menu: page=%d sub=%d/%d", g_menuPage, g_menuSub, n);

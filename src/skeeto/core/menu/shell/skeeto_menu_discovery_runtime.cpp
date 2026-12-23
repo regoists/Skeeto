@@ -1,3 +1,4 @@
+#include "menu/shell/skeeto_menu_route_dispatch.h"
 #include "bus/skeeto_host.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "menu/shell/skeeto_menu_discovery_host.h"
@@ -65,7 +66,7 @@ bool MenuDiscoveryRequest(bool newSearch) {
 	if (!ticket) { MenuDiscoveryNotice(false); return false; }
 	g_menuSearchRequest = ticket;
 	g_menuSearchNewRequest = newSearch;
-	if (newSearch) { g_menuPage = kMenuPageSearch; g_menuSub = 0; g_menuPagePrev = g_menuPage; }
+	if (newSearch) MenuShowSubpage(kMenuPageSearch, 0);
 	MenuMarkDirty();
 	return true;
 }
@@ -109,12 +110,7 @@ void MenuDiscoveryPump() {
 }
 static void MenuDiscoveryJump(int index) {
 	const auto& target = kMenuDiscoveryEntries[index].target;
-	g_menuPage = target.page;
-	g_menuPagePrev = target.page;
-	g_menuSub = target.sub;
-	g_navMenuSel = NavMenuPageFirstSetting(target.page, target.sub);
-	g_radarMenuSel = RadarMenuSettingIndex(target.page, target.sub, 0);
-	if (target.page == kMenuPageViewModel) ViewModelMenuSyncSubPage(target.sub);
+	MenuShowSubpage(target.page, target.sub);
 	if (target.page == kMenuPageSoundVolume) g_soundVolumeMenuSel = 0;
 	if (target.page == kMenuPageCareerArchive) CareerArchiveRefresh();
 	MenuDiscoverySetAnchor(index);

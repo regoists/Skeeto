@@ -207,12 +207,14 @@ bool HudLayoutSubPage() {
 	return false;
 }
 
+void MenuShowSubpage(int page, int sub) {
+	g_menuPage = g_menuPagePrev = page;
+	g_menuSub = sub;
+	g_navMenuSel = NavMenuPageFirstSetting(page, sub);
+	g_radarMenuSel = RadarMenuSettingIndex(page, sub, 0);
+	if (page == kMenuPageViewModel) ViewModelMenuSyncSubPage(sub);
+}
+
 void MenuSubSync() {
-	if (g_menuPage != g_menuPagePrev) {
-		g_menuPagePrev = g_menuPage;
-		g_menuSub = 0;
-		g_navMenuSel = NavMenuPageFirstSetting(g_menuPage, 0);
-		g_radarMenuSel = RadarMenuSettingIndex(g_menuPage, 0, 0);
-		if (g_menuPage == kMenuPageViewModel) ViewModelMenuSyncSubPage(g_menuSub);
-	}
+	if (g_menuPage != g_menuPagePrev) MenuShowSubpage(g_menuPage, 0);
 }

@@ -180,8 +180,8 @@ def main():
         helpers=['PluginMenuSnapshotReady','PluginMenuPageCount','PluginMenuRefresh','PluginMenuPaintPump','PluginMenuEnter','PluginMenuStep','PluginHubMenuAdjust']
         key_source = locate("skeeto_sound_volume_runtime.cpp").read_text(encoding="utf-8")
         key_handler = definition(key_source, 'MenuEatsButtonCode')
-        _runtime_for_sync=locate("skeeto_client_runtime.cpp").read_text(encoding="utf-8").replace('void MenuSubSync() {','static void MenuSubSync() {')
-        sub_sync=definition(_runtime_for_sync,'MenuSubSync')
+        _runtime_for_sync=locate("skeeto_menu_route_dispatch.cpp").read_text(encoding="utf-8").replace('void MenuS','static void MenuS')
+        sub_sync=definition(_runtime_for_sync,'MenuShowSubpage')+'\n'+definition(_runtime_for_sync,'MenuSubSync')
         (tmp/"menu_adapter.inc").write_text(prefix+'\n'.join(definition_loose(menu,name) for name in helpers)+'\n'+key_handler+'\n'+sub_sync,encoding="utf-8")
         (tmp / "c_header.c").write_text('#include "skeeto_plugin_api.h"\n_Static_assert(sizeof(void*)==4,"x86");\n_Static_assert(sizeof(SktPluginInfo)==44,"ABI");\n_Static_assert(sizeof(SktMenuItem)==80,"ABI");\nint main(void){return 0;}\n', encoding="utf-8")
         flags = ("/MT", *CPP17, "/W3", "/WX", "/D_CRT_SECURE_NO_WARNINGS")
