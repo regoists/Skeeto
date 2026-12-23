@@ -6,73 +6,45 @@
 
 ChapStatsSettings g_chapStatsSettings;
 
-void ChapStatsResetSettings() {
-	g_chapStatsSettings = {};
-}
-
-bool ChapStatsLoadSetting(const char* line) {
-	int v;
-	if (sscanf(line, "chapter_stats=%d", &v) == 1) { g_chapStatsSettings.enabled = v != 0; return true; }
-	if (sscanf(line, "chapter_stats_rows=%d", &v) == 1) {
-		g_chapStatsSettings.maxRows = v <= 4 ? 4 : (v <= 8 ? 8 : (v <= 12 ? 12 : 16));
-		return true;
-	}
-	if (sscanf(line, "chapter_stats_scale=%d", &v) == 1) { g_chapStatsSettings.scale = HudClampScale(v); return true; }
-	if (sscanf(line, "chapter_stats_res_scale=%d", &v) == 1) { g_chapStatsSettings.resScale = v != 0; return true; }
-	if (sscanf(line, "chapter_stats_view=%d", &v) == 1) {
-		g_chapStatsSettings.view = (v <= 0) ? 0 : (v >= 2 ? 2 : 1);
-		return true;
-	}
-	if (sscanf(line, "chapter_stats_layout=%d", &v) == 1) {
-		g_chapStatsSettings.layout = (v >= 0 && v <= 4) ? v : 1;
-		return true;
-	}
-	if (sscanf(line, "chapter_stats_page_sec=%d", &v) == 1) {
-		g_chapStatsSettings.pageSec = (v <= 3) ? 3 : (v <= 4 ? 4 : (v <= 5 ? 5 : (v <= 6 ? 6 : 8)));
-		return true;
-	}
-	if (sscanf(line, "chapter_stats_score=%d", &v) == 1) { g_chapStatsSettings.score = v != 0; return true; }
-	if (sscanf(line, "chapter_stats_page_overview=%d", &v) == 1) { g_chapStatsSettings.overview = v != 0; return true; }
-	if (sscanf(line, "chapter_stats_page_kills=%d", &v) == 1) { g_chapStatsSettings.kills = v != 0; return true; }
-	if (sscanf(line, "chapter_stats_page_dmg=%d", &v) == 1) { g_chapStatsSettings.damage = v != 0; return true; }
-	if (sscanf(line, "chapter_stats_page_si=%d", &v) == 1) { g_chapStatsSettings.specialInfected = v != 0; return true; }
-	if (sscanf(line, "chapter_stats_page_team=%d", &v) == 1) { g_chapStatsSettings.team = v != 0; return true; }
-	if (sscanf(line, "chapter_stats_score_hud=%d", &v) == 1) { g_chapStatsSettings.scoreHud = v != 0; return true; }
-	if (sscanf(line, "chapter_stats_score_hud_abs=%d", &v) == 1) { g_chapStatsSettings.scoreHudAbs = v != 0; return true; }
-	if (sscanf(line, "chapter_stats_score_hud_offset_x=%d", &v) == 1) { g_chapStatsSettings.scoreHudOffX = v; return true; }
-	if (sscanf(line, "chapter_stats_score_hud_offset_y=%d", &v) == 1) { g_chapStatsSettings.scoreHudOffY = v; return true; }
-	if (sscanf(line, "chapter_stats_score_hud_scale=%d", &v) == 1) { g_chapStatsSettings.scoreHudScale = HudClampScale(v); return true; }
-	if (sscanf(line, "chapter_stats_special=%d", &v) == 1) { g_chapStatsSettings.special = v != 0; return true; }
-	if (sscanf(line, "chapter_stats_alpha=%d", &v) == 1) { g_chapStatsSettings.style.alpha = v < 60 ? 60 : (v > 100 ? 100 : v); return true; }
-	if (PanelStyleLoadLine(line, "chapter_stats_style_", &g_chapStatsSettings.style)) return true;
-	return false;
-}
-
-void ChapStatsSaveSettings(FILE* f) {
-	fprintf(f, "chapter_stats=%d\nchapter_stats_rows=%d\nchapter_stats_scale=%d\nchapter_stats_res_scale=%d\nchapter_stats_view=%d\nchapter_stats_layout=%d\nchapter_stats_page_sec=%d\nchapter_stats_score=%d\nchapter_stats_score_hud=%d\nchapter_stats_special=%d\nchapter_stats_alpha=%d\n",
-		g_chapStatsSettings.enabled ? 1 : 0, g_chapStatsSettings.maxRows, g_chapStatsSettings.scale, g_chapStatsSettings.resScale ? 1 : 0, g_chapStatsSettings.view, g_chapStatsSettings.layout,
-		g_chapStatsSettings.pageSec, g_chapStatsSettings.score ? 1 : 0, g_chapStatsSettings.scoreHud ? 1 : 0,
-		g_chapStatsSettings.special ? 1 : 0, g_chapStatsSettings.style.alpha);
-	fprintf(f, "chapter_stats_page_overview=%d\nchapter_stats_page_kills=%d\nchapter_stats_page_dmg=%d\nchapter_stats_page_si=%d\nchapter_stats_page_team=%d\n",
-		g_chapStatsSettings.overview ? 1 : 0, g_chapStatsSettings.kills ? 1 : 0, g_chapStatsSettings.damage ? 1 : 0,
-		g_chapStatsSettings.specialInfected ? 1 : 0, g_chapStatsSettings.team ? 1 : 0);
-	fprintf(f, "chapter_stats_score_hud_abs=%d\nchapter_stats_score_hud_offset_x=%d\nchapter_stats_score_hud_offset_y=%d\nchapter_stats_score_hud_scale=%d\n",
-		g_chapStatsSettings.scoreHudAbs ? 1 : 0, g_chapStatsSettings.scoreHudOffX, g_chapStatsSettings.scoreHudOffY, g_chapStatsSettings.scoreHudScale);
-	PanelStyleSave(f, "chapter_stats_style_", g_chapStatsSettings.style);
-}
-
-static void ChapStatsSettingsLoad(const char* key, const char* value) {
-	if (!key || !key[0] || !value) return;
-	if (strncmp(key, "chapter_stats", 13) != 0) return;
+static void ChapStatsStyleLoad(const char* key, const char* value) {
+	if (strncmp(key, "chapter_stats_style_", 20) != 0) return;
 	char line[384];
 	const int n = snprintf(line, sizeof(line), "%s=%s", key, value);
 	if (n <= 0 || n >= (int)sizeof(line)) return;
-	ChapStatsLoadSetting(line);
+	PanelStyleLoadLine(line, "chapter_stats_style_", &g_chapStatsSettings.style);
 }
+
+static void ChapStatsSettingsReset() {
+	g_chapStatsSettings = {};
+}
+
+static const SkeetoSettingsField kChapStatsFields[] = {
+	SkeetoField("chapter_stats", g_chapStatsSettings.enabled),
+	SkeetoField("chapter_stats_rows", g_chapStatsSettings.maxRows).Normalize([](int v) -> int { return v <= 4 ? 4 : (v <= 8 ? 8 : (v <= 12 ? 12 : 16)); }),
+	SkeetoField("chapter_stats_scale", g_chapStatsSettings.scale).Normalize([](int v) -> int { return HudClampScale(v); }),
+	SkeetoField("chapter_stats_res_scale", g_chapStatsSettings.resScale),
+	SkeetoField("chapter_stats_view", g_chapStatsSettings.view).Normalize([](int v) -> int { return (v <= 0) ? 0 : (v >= 2 ? 2 : 1); }),
+	SkeetoField("chapter_stats_layout", g_chapStatsSettings.layout).Normalize([](int v) -> int { return (v >= 0 && v <= 4) ? v : 1; }),
+	SkeetoField("chapter_stats_page_sec", g_chapStatsSettings.pageSec).Normalize([](int v) -> int { return (v <= 3) ? 3 : (v <= 4 ? 4 : (v <= 5 ? 5 : (v <= 6 ? 6 : 8))); }),
+	SkeetoField("chapter_stats_score", g_chapStatsSettings.score),
+	SkeetoField("chapter_stats_score_hud", g_chapStatsSettings.scoreHud),
+	SkeetoField("chapter_stats_special", g_chapStatsSettings.special),
+	SkeetoField("chapter_stats_alpha", g_chapStatsSettings.style.alpha).Clamp(60, 100),
+	SkeetoField("chapter_stats_page_overview", g_chapStatsSettings.overview),
+	SkeetoField("chapter_stats_page_kills", g_chapStatsSettings.kills),
+	SkeetoField("chapter_stats_page_dmg", g_chapStatsSettings.damage),
+	SkeetoField("chapter_stats_page_si", g_chapStatsSettings.specialInfected),
+	SkeetoField("chapter_stats_page_team", g_chapStatsSettings.team),
+	SkeetoField("chapter_stats_score_hud_abs", g_chapStatsSettings.scoreHudAbs),
+	SkeetoField("chapter_stats_score_hud_offset_x", g_chapStatsSettings.scoreHudOffX),
+	SkeetoField("chapter_stats_score_hud_offset_y", g_chapStatsSettings.scoreHudOffY),
+	SkeetoField("chapter_stats_score_hud_scale", g_chapStatsSettings.scoreHudScale).Normalize([](int v) -> int { return HudClampScale(v); }),
+	SkeetoCustomLines([](FILE* f) { PanelStyleSave(f, "chapter_stats_style_", g_chapStatsSettings.style); }),
+};
 
 struct ChapStatsSettingsReg {
 	ChapStatsSettingsReg() {
-		SkeetoSettingsRegister({ "chap_stats", &ChapStatsSaveSettings, &ChapStatsSettingsLoad, &ChapStatsResetSettings });
+		SkeetoSettingsRegisterFields("chap_stats", kChapStatsFields, &ChapStatsStyleLoad, &ChapStatsSettingsReset, true);
 	}
 };
 static ChapStatsSettingsReg g_chapStatsSettingsReg;

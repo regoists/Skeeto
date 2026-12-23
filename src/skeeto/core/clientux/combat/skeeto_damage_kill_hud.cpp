@@ -537,39 +537,40 @@ void PaintCounter(DWORD now, int glyphs, int sw, int sh, bool preview) {
     }
 }
 
-void Save(FILE* f) {
-    fprintf(f, "script_damage_kills=%d\nscript_damage_kills_mode=%d\nscript_damage_kills_counter=%d\nscript_damage_kills_rings=%d\nscript_damage_kills_counter_mode=%d\nscript_damage_kills_counter_x=%d\nscript_damage_kills_counter_y=%d\n",
-        g_damageKillHud.enabled, g_damageKillHud.mode == DamageKillPopupMode::DamageOnly ? 4 : static_cast<int>(g_damageKillHud.mode), g_damageKillHud.counter, g_damageKillHud.rings,
-        static_cast<int>(g_damageKillHud.counterMode), g_counterX, g_counterY);
-    fprintf(f, "script_damage_kills_special_only=%d\n", g_damageKillHud.specialOnly);
-    fprintf(f, "script_damage_kills_cumulative=%d\n", g_damageKillHud.cumulative);
+// The stored mode keeps the historical values: 3 meant "All, cumulative", 4 is DamageOnly.
+void SaveMode(FILE* f) {
+    fprintf(f, "script_damage_kills_mode=%d\n",
+        g_damageKillHud.mode == DamageKillPopupMode::DamageOnly ? 4 : static_cast<int>(g_damageKillHud.mode));
 }
-
-void Load(const char* key, const char* value) {
+void LoadMode(const char* key, const char* value) {
     int v;
-    if (strncmp(key, "script_damage_kills", 19) || sscanf(value, "%d", &v) != 1) return;
-    if (!strcmp(key, "script_damage_kills")) g_damageKillHud.enabled = v != 0;
-    else if (!strcmp(key, "script_damage_kills_mode") && v >= 0 && v <= 2)
-        g_damageKillHud.mode = static_cast<DamageKillPopupMode>(v);
-    else if (!strcmp(key, "script_damage_kills_mode") && v == 3) {
-        // The first development build saved cumulative damage as a fourth content choice.
+    if (strcmp(key, "script_damage_kills_mode") || sscanf(value, "%d", &v) != 1) return;
+    if (v >= 0 && v <= 2) g_damageKillHud.mode = static_cast<DamageKillPopupMode>(v);
+    else if (v == 3) {
         g_damageKillHud.mode = DamageKillPopupMode::All;
         g_damageKillHud.cumulative = true;
     }
-    else if (!strcmp(key, "script_damage_kills_mode") && v == 4) g_damageKillHud.mode = DamageKillPopupMode::DamageOnly;
-    else if (!strcmp(key, "script_damage_kills_special_only")) g_damageKillHud.specialOnly = v != 0;
-    else if (!strcmp(key, "script_damage_kills_cumulative")) g_damageKillHud.cumulative = v != 0;
-    else if (!strcmp(key, "script_damage_kills_counter")) g_damageKillHud.counter = v != 0;
-    else if (!strcmp(key, "script_damage_kills_rings")) g_damageKillHud.rings = v != 0;
-    else if (!strcmp(key, "script_damage_kills_counter_x")) g_counterX = std::clamp(v, 0, kPositionUnits);
-    else if (!strcmp(key, "script_damage_kills_counter_y")) g_counterY = std::clamp(v, 0, kPositionUnits);
-    else if (!strcmp(key, "script_damage_kills_counter_mode") && v >= 0 && v < static_cast<int>(DamageKillCounterMode::Count))
-        g_damageKillHud.counterMode = static_cast<DamageKillCounterMode>(v);
+    else if (v == 4) g_damageKillHud.mode = DamageKillPopupMode::DamageOnly;
 }
 
-struct SettingsRegistration {
-    SettingsRegistration() { SkeetoSettingsRegister({"damage_kill_hud", Save, Load}); }
-} g_registration;
+static const SkeetoSettingsField kDamageKillHudFields[] = {
+	SkeetoField("script_damage_kills", g_damageKillHud.enabled),
+	SkeetoCustomLines(&SaveMode),
+	SkeetoField("script_damage_kills_counter", g_damageKillHud.counter),
+	SkeetoField("script_damage_kills_rings", g_damageKillHud.rings),
+	SkeetoField("script_damage_kills_counter_mode", g_damageKillHud.counterMode).Reject(0, static_cast<int>(DamageKillCounterMode::Count) - 1),
+	SkeetoField("script_damage_kills_counter_x", g_counterX).Clamp(0, kPositionUnits),
+	SkeetoField("script_damage_kills_counter_y", g_counterY).Clamp(0, kPositionUnits),
+	SkeetoField("script_damage_kills_special_only", g_damageKillHud.specialOnly),
+	SkeetoField("script_damage_kills_cumulative", g_damageKillHud.cumulative),
+};
+
+struct DamageKillHudSettingsReg {
+	DamageKillHudSettingsReg() {
+		SkeetoSettingsRegisterFields("damage_kill_hud", kDamageKillHudFields, &LoadMode, nullptr, true);
+	}
+};
+static DamageKillHudSettingsReg g_damageKillHudSettingsReg;
 } // namespace
 
 void DamageKillHudReset() {

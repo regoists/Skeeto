@@ -1293,7 +1293,6 @@ static void LoadSettings() {
 	ElimHudSettingsLoadBegin();
 	TeamWorldHudSettingsLoadBegin();
 	SatelliteHudSettingsLoadBegin();
-	NoticeHudSettingsLoadBegin();
 	PerfGuardSettingsLoadBegin();
 	ClientVisualSettingsLoadBegin();
 	GlowSettingsLoadBegin();

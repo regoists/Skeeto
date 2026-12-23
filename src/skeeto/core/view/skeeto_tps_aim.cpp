@@ -806,38 +806,24 @@ void SurfDrawThirdPersonAimMarker() {
 	drawMarker(0);
 }
 
+static void TpsAimSettingsReset() {
+	g_tpsAimResetRequested.store(true, std::memory_order_release);
+}
 
-static void TpsAimSettingsSave(FILE* f) {
-    if (!f) return;
-    fprintf(f, "client_thirdperson_aim_aac=%d\n", g_optClientTpsAimAac ? 1 : 0);
-    fprintf(f, "client_thirdperson_aim_fix=%d\n", g_optClientTpsAim ? 1 : 0);
-}
-static void TpsAimSettingsLoad(const char* key, const char* value) {
-    if (!key || !value) return;
-    int v = 0;
-    if (!_stricmp(key, "client_thirdperson_aim_aac") && sscanf(value, "%d", &v) == 1) {
-        if (g_optClientTpsAimAac != (v != 0))
-            g_tpsAimResetRequested.store(true, std::memory_order_release);
-        g_optClientTpsAimAac = v != 0;
-        return;
-    }
-    if (!_stricmp(key, "client_thirdperson_aim_fix") && sscanf(value, "%d", &v) == 1) {
-        g_optClientTpsAim = v != 0;
-    }
-}
+static const SkeetoSettingsField kTpsAimFields[] = {
+	SkeetoField("client_thirdperson_aim_aac", g_optClientTpsAimAac).Normalize([](int v) -> int {
+		if (g_optClientTpsAimAac != (v != 0)) g_tpsAimResetRequested.store(true, std::memory_order_release);
+		return v;
+	}),
+	SkeetoField("client_thirdperson_aim_fix", g_optClientTpsAim),
+};
+
 struct TpsAimSettingsReg {
-    TpsAimSettingsReg() {
-        SkeetoSettingsRegister({ "tps_aim", &TpsAimSettingsSave, &TpsAimSettingsLoad, &TpsAimSettingsResetDefaults });
-    }
+	TpsAimSettingsReg() {
+		SkeetoSettingsRegisterFields("tps_aim", kTpsAimFields, nullptr, &TpsAimSettingsReset);
+	}
 };
 static TpsAimSettingsReg g_tpsAimSettingsReg;
-
-void TpsAimSettingsResetDefaults() {
-    g_optClientTpsAim = false;
-    g_optClientTpsAimAac = false;
-    g_tpsAimResetRequested.store(true, std::memory_order_release);
-}
-
 void SkCmd_TpsAim(int* cmd) {
     const char* arg = CmdArg(cmd, 1);
     if (CmdArgC(cmd) > 2 || (arg[0] && strcmp(arg, "0") && strcmp(arg, "1") && _stricmp(arg, "status"))) {
