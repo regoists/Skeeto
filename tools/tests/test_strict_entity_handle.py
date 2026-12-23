@@ -63,7 +63,7 @@ int main() {
 """
 
 if __name__ == "__main__":
-    source = locate("skeeto_team_hud.cpp")
+    source = locate("skeeto_entity_handle.cpp")
     production = require_block(source, r"^int EntGetRefHandle\(") + "\n"
     production += require_block(source, r"^void\* EntFromHandleStrict\(")
     with tempfile.TemporaryDirectory(prefix="skeeto-entity-handle-") as temp:
