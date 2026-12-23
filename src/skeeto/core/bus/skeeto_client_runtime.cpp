@@ -743,12 +743,6 @@ int g_upgradeAmmoHudAlign = 4;
 int g_upgradeAmmoHudOffX = 0;
 int g_upgradeAmmoHudOffY = 0;
 int g_upgradeAmmoHudScale = 100;
-bool g_optBwSelfHud = false;
-bool g_bwSelfHudAbs = false;
-int g_bwSelfHudAlign = 4;
-int g_bwSelfHudOffX = 0;
-int g_bwSelfHudOffY = 0;
-int g_bwSelfHudScale = 100;
 bool g_optItemHud = false;
 int g_itemHudAlign = 4;
 bool g_itemHudAbs = false;
@@ -1096,12 +1090,6 @@ void ClampAmmoHud() {
 	if (g_ammoHudFont > kElimFontMax) g_ammoHudFont = kElimFontMax;
 }
 
-void ClampBwSelfHud() {
-	if (g_bwSelfHudAlign < 0) g_bwSelfHudAlign = 0;
-	if (g_bwSelfHudAlign > 5) g_bwSelfHudAlign = 5;
-	ClampHudAbsCoord(g_bwSelfHudAbs, &g_bwSelfHudOffX, &g_bwSelfHudOffY, -400, 600);
-	g_bwSelfHudScale = HudClampScale(g_bwSelfHudScale);
-}
 
 
 

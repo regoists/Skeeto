@@ -32,6 +32,19 @@ void ClampWitchStartleHud() {
 	g_witchStartleHudScale = HudClampScale(g_witchStartleHudScale);
 }
 
+bool g_optBwSelfHud = false;
+bool g_bwSelfHudAbs = false;
+int g_bwSelfHudAlign = 4;
+int g_bwSelfHudOffX = 0;
+int g_bwSelfHudOffY = 0;
+int g_bwSelfHudScale = 100;
+
+void ClampBwSelfHud() {
+	if (g_bwSelfHudAlign < 0) g_bwSelfHudAlign = 0;
+	if (g_bwSelfHudAlign > 5) g_bwSelfHudAlign = 5;
+	ClampHudAbsCoord(g_bwSelfHudAbs, &g_bwSelfHudOffX, &g_bwSelfHudOffY, -400, 600);
+	g_bwSelfHudScale = HudClampScale(g_bwSelfHudScale);
+}
 bool g_optCustomDirectorHud = false;  // our 8-player intensity bars (no vanilla cvar)
 bool g_dirHudAbs = false;
 int g_dirHudX = 0;
