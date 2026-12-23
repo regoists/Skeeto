@@ -13,6 +13,11 @@
 #include <cstring>
 #include <cstdint>
 
+bool g_optClientAcidOutline = false;       // Skeetoscript spit acid range estimate (default off)
+int g_optClientAcidOutlineRadius = 75;     // UNVERIFIED; cycle 60/75/90/105
+int g_optClientAcidOutlineWidth = 3;       // outline stroke px 1..4 (default 3)
+int g_optClientAcidOutlineColor = 0;       // 0 green (original)
+
 // =============================================================================
 // Skeetoscript: client-side spit acid range estimate (insect_swarm / DT_Inferno)
 // Scan+Paint on Paint thread only. Feature OFF => O(1) early-out, no scan/draw.

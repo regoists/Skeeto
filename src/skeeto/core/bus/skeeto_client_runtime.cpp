@@ -748,10 +748,6 @@ int g_botNameMenuRole = 0;
 wchar_t g_botNameMenuStatus[128]{};
 // campaign_*_outline* / interact_scan_* / client_alarm_car_glow_* → skeeto_scan_outline_settings.*
 int g_interactScanSel = 0;
-bool g_optClientAcidOutline = false;       // Skeetoscript spit acid range estimate (default off)
-int g_optClientAcidOutlineRadius = 75;     // UNVERIFIED; cycle 60/75/90/105
-int g_optClientAcidOutlineWidth = 3;       // outline stroke px 1..4 (default 3)
-int g_optClientAcidOutlineColor = 0;       // 0 green (original)
 #include "shared/skeeto_render_effects.h"
 // DissCiHurtNote — skeeto_corpse_dissolve.h
 // client_infected_hp / client_dmg_* / client_force_* / client_disable_* → skeeto_client_visual_settings.*
