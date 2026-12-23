@@ -9,6 +9,24 @@
 #include <atomic>
 #include <cstring>
 
+// Client-only survivor BOT display names. Empty entries follow the effective
+// game/mod localization. No network player name or server state is changed.
+const BotNameDef kBotNameDefs[kBotNameCount] = {
+	{ "nick",     L"Nick",     "L4D360UI_Gambler" },
+	{ "rochelle", L"Rochelle", "L4D360UI_Producer" },
+	{ "coach",    L"Coach",    "L4D360UI_Coach" },
+	{ "ellis",    L"Ellis",    "L4D360UI_Mechanic" },
+	{ "bill",     L"Bill",     "L4D360UI_NamVet" },
+	{ "zoey",     L"Zoey",     "L4D360UI_TeenGirl" },
+	{ "francis",  L"Francis",  "L4D360UI_Biker" },
+	{ "louis",    L"Louis",    "L4D360UI_Manager" },
+};
+bool g_optClientBotNames = false;
+wchar_t g_clientBotNames[kBotNameCount][kBotNameMaxUnits + 1]{};
+char g_clientBotNamesUtf8[kBotNameCount][96]{};
+int g_botNameMenuRole = 0;
+wchar_t g_botNameMenuStatus[128]{};
+
 extern HWND g_gameHwnd;
 
 static std::atomic_uint32_t g_botNameLocalizeHitMask{0};

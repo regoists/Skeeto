@@ -729,23 +729,6 @@ int g_teamHudY[kTeamHudCardMax] = { 16, 124, 232, 340, 16, 124, 232, 340 };
 // local_melee_script_timing / local_pausable → skeeto_listen_local_settings.*
 // local_director_* / local_debug_* → skeeto_listen_local_settings.*
 // Client UX (works on listen + remote; pure client draw).
-// Client-only survivor BOT display names. Empty entries follow the effective
-// game/mod localization. No network player name or server state is changed.
-const BotNameDef kBotNameDefs[kBotNameCount] = {
-	{ "nick",     L"Nick",     "L4D360UI_Gambler" },
-	{ "rochelle", L"Rochelle", "L4D360UI_Producer" },
-	{ "coach",    L"Coach",    "L4D360UI_Coach" },
-	{ "ellis",    L"Ellis",    "L4D360UI_Mechanic" },
-	{ "bill",     L"Bill",     "L4D360UI_NamVet" },
-	{ "zoey",     L"Zoey",     "L4D360UI_TeenGirl" },
-	{ "francis",  L"Francis",  "L4D360UI_Biker" },
-	{ "louis",    L"Louis",    "L4D360UI_Manager" },
-};
-bool g_optClientBotNames = false;
-wchar_t g_clientBotNames[kBotNameCount][kBotNameMaxUnits + 1]{};
-char g_clientBotNamesUtf8[kBotNameCount][96]{};
-int g_botNameMenuRole = 0;
-wchar_t g_botNameMenuStatus[128]{};
 // campaign_*_outline* / interact_scan_* / client_alarm_car_glow_* → skeeto_scan_outline_settings.*
 int g_interactScanSel = 0;
 #include "shared/skeeto_render_effects.h"
