@@ -1,22 +1,7 @@
 #pragma once
 #include <Windows.h>
 #include <atomic>
-extern bool g_optAdrenHud;
-extern int g_adrenHudAlign;
-extern bool g_adrenHudAbs;
-extern int g_adrenHudOffX;
-extern int g_adrenHudOffY;
-extern int g_adrenHudFont;
-extern int g_adrenHudScale;
-extern int g_adrenHudLayoutFont;
-extern bool g_optShoveHud;
-extern int g_shoveHudAlign;
-extern bool g_shoveHudAbs;
-extern int g_shoveHudOffX;
-extern int g_shoveHudOffY;
-extern int g_shoveHudFont;
-extern int g_shoveHudScale;
-extern int g_shoveHudLayoutFont;
+#include "hud/satellite/skeeto_adren_shove_hud.h"
 extern int g_offAdrenalineActive;
 extern int g_offShovePenalty;
 extern int g_offNextShoveTime;
@@ -41,7 +26,5 @@ bool CvarReadPair(void* var, int* n, float* f);
 int CvarGetIntRange(const char* name, int lo, int hi, int def);
 int ConVarReadIntBounded(void* var, int lo, int hi);
 const char* ReadMpGamemode();
-void ClampAdrenHud();
-void ClampShoveHud();
 void AdrenHudInvalidateFont();
 void ShoveHudInvalidateFont();

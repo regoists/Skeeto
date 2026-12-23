@@ -12,6 +12,45 @@
 #include <Windows.h>
 #include <algorithm>
 #include <cstdio>
+#include "settings/skeeto_settings_save_schedule.h"
+
+bool g_optAdrenHud = false;
+int g_adrenHudAlign = 5;
+bool g_adrenHudAbs = false;
+int g_adrenHudOffX = 0;
+int g_adrenHudOffY = 140;
+int g_adrenHudFont = 28;
+int g_adrenHudScale = 100;
+int g_adrenHudLayoutFont = 28;
+bool g_optShoveHud = false;
+int g_shoveHudAlign = 5;
+bool g_shoveHudAbs = false;
+int g_shoveHudOffX = 0;
+int g_shoveHudOffY = 220;
+int g_shoveHudFont = 18;
+int g_shoveHudScale = 100;
+int g_shoveHudLayoutFont = 18;
+
+void AdrenHudResetPos() {
+	g_adrenHudAlign = 5;
+	g_adrenHudOffX = 0;
+	g_adrenHudOffY = 140;
+	g_adrenHudAbs = false;
+}
+void ShoveHudResetPos() {
+	g_shoveHudAlign = 5;
+	g_shoveHudOffX = 0;
+	g_shoveHudOffY = 220;
+	g_shoveHudAbs = false;
+}
+void ClampAdrenHud() { ClampHud6(&g_adrenHudAlign, &g_adrenHudOffX, &g_adrenHudOffY, &g_adrenHudFont, g_adrenHudAbs); }
+void ClampShoveHud() { ClampHud6(&g_shoveHudAlign, &g_shoveHudOffX, &g_shoveHudOffY, &g_shoveHudFont, g_shoveHudAbs); }
+void AdrenHudNudgeScreen(int dx, int dy) {
+	HudNudgeAbs(&g_adrenHudAbs, &g_adrenHudOffX, &g_adrenHudOffY, g_adrenHudAlign, dx, dy);
+}
+void ShoveHudNudgeScreen(int dx, int dy) {
+	HudNudgeAbs(&g_shoveHudAbs, &g_shoveHudOffX, &g_shoveHudOffY, g_shoveHudAlign, dx, dy);
+}
 
 static SurfOwnedHudFont adrenLayoutFontSlot;
 static SurfOwnedHudFont adrenLayoutFontSmSlot;

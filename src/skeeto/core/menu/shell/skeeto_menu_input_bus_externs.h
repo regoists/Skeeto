@@ -2,6 +2,7 @@
 // Symbols still owned by the bus. Included only by the bus and the menu input TU.
 #include <Windows.h>
 #include <atomic>
+#include "hud/satellite/skeeto_adren_shove_hud.h"
 
 extern int g_menuW;
 extern int g_menuH;
@@ -28,7 +29,5 @@ HWND FindGameWindow();
 void ElimNudgeScreen(int dx, int dy);
 void SpeedNudgeScreen(int dx, int dy);
 void TimerNudgeScreen(int dx, int dy);
-void AdrenHudNudgeScreen(int dx, int dy);
-void ShoveHudNudgeScreen(int dx, int dy);
 void FireGateHudNudgeScreen(int dx, int dy);
 void DirHudNudgeScreen(int dx, int dy);

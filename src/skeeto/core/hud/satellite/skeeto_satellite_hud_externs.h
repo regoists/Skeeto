@@ -1,23 +1,8 @@
 #pragma once
+#include "hud/satellite/skeeto_adren_shove_hud.h"
 
 extern bool g_optWorldFriendlyFireDmgNum;
-extern bool g_optAdrenHud;
-extern int g_adrenHudAlign;
-extern bool g_adrenHudAbs;
-extern int g_adrenHudOffX;
-extern int g_adrenHudOffY;
-extern int g_adrenHudFont;
-extern int g_adrenHudScale;
-extern int g_adrenHudLayoutFont;
-extern bool g_optShoveHud;
 extern bool g_shoveHudTexture;
-extern int g_shoveHudAlign;
-extern bool g_shoveHudAbs;
-extern int g_shoveHudOffX;
-extern int g_shoveHudOffY;
-extern int g_shoveHudFont;
-extern int g_shoveHudScale;
-extern int g_shoveHudLayoutFont;
 extern bool g_optFireGateHud;
 extern bool g_fireGateHudReload;
 extern bool g_fireGateHudFire;
@@ -48,11 +33,7 @@ extern int g_finaleHudScale;
 extern int g_finaleHudLayoutFont;
 
 void ClampInteractHud();
-void AdrenHudResetPos();
-void ShoveHudResetPos();
 void HazHudResetPos();
-void ClampAdrenHud();
-void ClampShoveHud();
 void ClampHazHud();
 void AdrenHudInvalidateFont();
 void ShoveHudInvalidateFont();

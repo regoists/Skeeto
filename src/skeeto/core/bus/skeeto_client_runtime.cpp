@@ -709,23 +709,7 @@ int g_revHudFontTall = 0;
 unsigned long g_revHudFontSmId = 0;
 int g_revHudFontSmTall = 0;
 // Adrenaline duration HUD — ampule + ECG (not glass-stripe panels).
-bool g_optAdrenHud = false;
-int g_adrenHudAlign = 5;
-bool g_adrenHudAbs = false;
-int g_adrenHudOffX = 0;
-int g_adrenHudOffY = 140;
-int g_adrenHudFont = 28;
-int g_adrenHudScale = 100;
-int g_adrenHudLayoutFont = 28;
 // Shove fatigue / cooldown HUD — punch dial (not glass / not adren ampule).
-bool g_optShoveHud = false;
-int g_shoveHudAlign = 5;
-bool g_shoveHudAbs = false;
-int g_shoveHudOffX = 0;
-int g_shoveHudOffY = 220;
-int g_shoveHudFont = 18;
-int g_shoveHudScale = 100;
-int g_shoveHudLayoutFont = 18;
 // Reload / next-fire radial near crosshair — twin arc gate.
 bool g_optFireGateHud = false;
 bool g_fireGateHudReload=true,g_fireGateHudFire=true;
@@ -1251,18 +1235,6 @@ static void TimerResetPos() {
 	g_timerOffY = 10;
 	g_timerAbs = false;
 }
-void AdrenHudResetPos() {
-	g_adrenHudAlign = 5;
-	g_adrenHudOffX = 0;
-	g_adrenHudOffY = 140;
-	g_adrenHudAbs = false;
-}
-void ShoveHudResetPos() {
-	g_shoveHudAlign = 5;
-	g_shoveHudOffX = 0;
-	g_shoveHudOffY = 220;
-	g_shoveHudAbs = false;
-}
 void FireGateHudResetPos() {
 	g_fireGateHudOffX = 0;
 	g_fireGateHudOffY = 0;
@@ -1359,8 +1331,6 @@ void ClampInteractHud() {
 		g_optInteractHudAbs);
 	g_interactHudScale = HudClampScale(g_interactHudScale);
 }
-void ClampAdrenHud() { ClampHud6(&g_adrenHudAlign, &g_adrenHudOffX, &g_adrenHudOffY, &g_adrenHudFont, g_adrenHudAbs); }
-void ClampShoveHud() { ClampHud6(&g_shoveHudAlign, &g_shoveHudOffX, &g_shoveHudOffY, &g_shoveHudFont, g_shoveHudAbs); }
 void ClampFireGateHud() {
 	ClampHudAbsCoord(g_fireGateHudAbs, &g_fireGateHudOffX, &g_fireGateHudOffY, -2000, 2000);
 	if (g_fireGateHudSize < 36) g_fireGateHudSize = 36;
@@ -1661,12 +1631,6 @@ static void ClampKillStreakWindow() {
 // CycleKillStreakWindow → skeeto_killstreak_hud.cpp
 // KillStreakHudNudgeScreen → skeeto_killstreak_hud.cpp
 
-void AdrenHudNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_adrenHudAbs, &g_adrenHudOffX, &g_adrenHudOffY, g_adrenHudAlign, dx, dy);
-}
-void ShoveHudNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_shoveHudAbs, &g_shoveHudOffX, &g_shoveHudOffY, g_shoveHudAlign, dx, dy);
-}
 void FireGateHudNudgeScreen(int dx, int dy) {
 	if (!dx && !dy) return;
 	g_fireGateHudAbs = true;
