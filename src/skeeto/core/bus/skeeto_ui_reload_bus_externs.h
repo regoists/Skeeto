@@ -1,6 +1,7 @@
 #pragma once
 // Symbols still owned by the bus. Included only by the bus and skeeto_ui_reload.cpp.
 #include <Windows.h>
+#include "hud/world/skeeto_director_phase_hud.h"
 
 bool CmdLineHasFlag(const char* flag);
 HWND FindGameWindow();
@@ -8,7 +9,6 @@ extern HWND g_gameHwnd;
 void ElimInvalidateFont();
 void MenuShellInvalidateFont();
 
-extern unsigned long g_dirPhaseFontId;
 extern unsigned long g_hudFont;
 extern unsigned long g_hudSubFont;
 extern unsigned long g_menuFont;

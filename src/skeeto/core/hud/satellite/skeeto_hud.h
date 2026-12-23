@@ -475,3 +475,5 @@ void MapHudStem(const char* map, char* out, int outN);
 const wchar_t* MapHudCampaignName(int camp);
 int MapHudCampaignChapters(int camp);
 void MapHudParse(const char* stem, int* camp, int* chap);
+
+void DirHudNudgeScreen(int dx, int dy);

@@ -8,7 +8,6 @@
 
 extern bool g_optTeamWorldNames;
 extern bool g_optNativeWorldNames;
-extern int g_dirHudLayoutFont;
 
 #include <cstdio>
 #include <cstring>

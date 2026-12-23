@@ -5,6 +5,7 @@
 #include "hud/satellite/skeeto_adren_shove_hud.h"
 #include "hud/satellite/skeeto_fire_gate_hud.h"
 #include "hud/satellite/skeeto_elim_hud.h"
+#include "hud/satellite/skeeto_hud.h"
 
 extern int g_menuW;
 extern int g_menuH;
@@ -28,4 +29,3 @@ int MenuPageSubCount(int page);
 void MenuSubSync();
 void ElimInvalidateFont();
 HWND FindGameWindow();
-void DirHudNudgeScreen(int dx, int dy);

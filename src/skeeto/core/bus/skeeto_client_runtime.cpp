@@ -753,12 +753,6 @@ int g_teamHudPxOverride = 0; // paint-only scale (self card); avoids mutating g_
 int g_teamHudX[kTeamHudCardMax] = { 16, 16, 16, 16, 392, 392, 392, 392 };
 int g_teamHudY[kTeamHudCardMax] = { 16, 124, 232, 340, 16, 124, 232, 340 };
 // 自己的血条：与角色栏位脱钩，位置固定，不随本局角色变化
-bool g_dirHudAbs = false;
-int g_dirHudX = 0;
-int g_dirHudY = 14;
-int g_dirHudScale = 100;
-int g_dirHudFont = 24;
-int g_dirHudLayoutFont = 24;
 bool g_optAmmoHud = false;
 bool g_optAmmoHudClipOnly = false;
 bool g_optAmmoHudSecClip = false; // show secondary (pistol/magnum/saw) magazine
@@ -967,22 +961,11 @@ struct TankRockNoticeSlot {
 	DWORD until = 0;
 	int kind = 0; // 0 unknown, 1 右键砖, 2 E砖, 3 R砖
 };
-bool g_optDirectorPhaseHud = false;
 bool g_optRouteProgressHud = false;
 int g_routeProgressMode = 0; // 0: threshold notices (default), 1: live percentage
 // Event 只留下最近一次命令。1=查这一章，2=停止并收起提示。Paint 再消费。
 bool g_routeProgressAbs = false;
 int g_routeProgressX = 0, g_routeProgressY = 120;
-int g_dirPhaseHudAlign = 4;
-bool g_dirPhaseHudAbs = false;
-int g_dirPhaseHudOffX = 0;
-int g_dirPhaseHudOffY = 122;
-int g_dirPhaseHudFont = 24;
-int g_dirPhaseHudScale = 100;
-int g_dirPhaseHudMode = 1;           // 1 = flash 5s on change, 2 = always on
-unsigned long g_dirPhaseFontId = 0;
-int g_dirPhaseFontTall = 0;
-bool g_optCustomDirectorHud = false;  // our 8-player intensity bars (no vanilla cvar)
 // Main-menu-only Background Engine. Missing config key stays disabled.
 // g_optBackgroundEngine -> skeeto_background_settings.*
 bool g_optMainMenuUi = false;
@@ -1170,12 +1153,6 @@ void HudClampFont(int* font);
 
 
 
-void DirectorPhaseHudResetPos() {
-	g_dirPhaseHudAlign = 4;
-	g_dirPhaseHudOffX = 0;
-	g_dirPhaseHudOffY = 122;
-	g_dirPhaseHudAbs = false;
-}
 
 // KillStreakHudResetPos → skeeto_killstreak_hud.cpp
 // KillStreakHudClear → skeeto_killstreak_hud.cpp
@@ -1187,11 +1164,6 @@ void DirectorPhaseHudResetPos() {
 
 
 
-void DirHudResetPos() {
-	g_dirHudAbs = false;
-	g_dirHudX = 0;
-	g_dirHudY = 14;
-}
 
 
 void ClampAmmoHud() {
@@ -1534,9 +1506,6 @@ static void ClampKillStreakWindow() {
 // DirectorPhaseHudNudgeScreen → skeeto_director_phase_hud.cpp
 
 
-void DirHudNudgeScreen(int dx, int dy) {
-	HudNudgeAbs(&g_dirHudAbs, &g_dirHudX, &g_dirHudY, 4, dx, dy);
-}
 
 
 static void LoadSettings() {

@@ -16,6 +16,24 @@
 #include <cstring>
 #include <cstdint>
 
+bool g_optDirectorPhaseHud = false;
+int g_dirPhaseHudAlign = 4;
+bool g_dirPhaseHudAbs = false;
+int g_dirPhaseHudOffX = 0;
+int g_dirPhaseHudOffY = 122;
+int g_dirPhaseHudFont = 24;
+int g_dirPhaseHudScale = 100;
+int g_dirPhaseHudMode = 1;           // 1 = flash 5s on change, 2 = always on
+unsigned long g_dirPhaseFontId = 0;
+int g_dirPhaseFontTall = 0;
+
+void DirectorPhaseHudResetPos() {
+	g_dirPhaseHudAlign = 4;
+	g_dirPhaseHudOffX = 0;
+	g_dirPhaseHudOffY = 122;
+	g_dirPhaseHudAbs = false;
+}
+
 static void** g_dirTempoSlot = nullptr;
 static bool g_dirTempoTried = false;
 static int g_dirPhaseState = -1;

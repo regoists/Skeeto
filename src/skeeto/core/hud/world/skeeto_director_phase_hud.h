@@ -13,3 +13,14 @@ void DirectorPhaseSettingsResetDefaults();
 void DirectorPhaseHudInvalidateFont();
 bool DirectorPhaseHudFlashActive();
 bool DirectorTempoRead(int* outTempo);
+
+extern bool g_optDirectorPhaseHud;
+extern int g_dirPhaseHudAlign;
+extern bool g_dirPhaseHudAbs;
+extern int g_dirPhaseHudOffX;
+extern int g_dirPhaseHudOffY;
+extern int g_dirPhaseHudFont;
+extern int g_dirPhaseHudScale;
+extern int g_dirPhaseHudMode; // 1 = flash 5s on change, 2 = always on
+extern unsigned long g_dirPhaseFontId;
+extern int g_dirPhaseFontTall;

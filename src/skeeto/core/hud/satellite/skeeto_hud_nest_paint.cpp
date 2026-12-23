@@ -13,6 +13,23 @@
 #include <cstring>
 #include <cstdio>
 
+bool g_optCustomDirectorHud = false;  // our 8-player intensity bars (no vanilla cvar)
+bool g_dirHudAbs = false;
+int g_dirHudX = 0;
+int g_dirHudY = 14;
+int g_dirHudScale = 100;
+int g_dirHudFont = 24;
+int g_dirHudLayoutFont = 24;
+
+void DirHudResetPos() {
+	g_dirHudAbs = false;
+	g_dirHudX = 0;
+	g_dirHudY = 14;
+}
+void DirHudNudgeScreen(int dx, int dy) {
+	HudNudgeAbs(&g_dirHudAbs, &g_dirHudX, &g_dirHudY, 4, dx, dy);
+}
+
 // Nest screen HUD leftovers: BwSelf / Item / Director / WitchStartle. Settings: team_world + satellite + ammo_map.
 
 void WitchStartleHudResetPos() {
