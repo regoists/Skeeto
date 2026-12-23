@@ -99,29 +99,34 @@ bool FpbMenuKey(int digit) {
 		g_fpbDynAdjustSel = 1;
 		break;
 	case FpbMenuAction::BindModel:
-		if (g_fpbStudio.modelName[0]
-			&& skeeto_fpb::StoreForModel(g_fpbProfiles, g_fpb, g_fpbStudio.modelName, g_fpbStudio.checksum)) {
-			FpbSaveProfiles();
-			wcsncpy_s(g_fpbMenuNote, _countof(g_fpbMenuNote),
-				UiText(UiId::FpbBindOk, L"已绑定到本 MOD，并写入 skeeto/fpb/profiles.ini"), _TRUNCATE);
-			FpbResetTrack();
+	case FpbMenuAction::EraseModel: {
+		const bool bind = item->action == FpbMenuAction::BindModel;
+		const wchar_t* note = nullptr;
+		if (g_fpbStudio.modelName[0] && !FpbEnsureProfilesLoaded()) {
+			note = UiText(UiId::FpbLoadBlocked, L"无法读取 skeeto/fpb/profiles.ini（被占用或内容有误），原文件未改动");
 		} else {
-			wcsncpy_s(g_fpbMenuNote, _countof(g_fpbMenuNote),
-				UiText(UiId::FpbBindFail, L"未识别到本机 MOD，或校准槽已满"), _TRUNCATE);
+			// Kept so a failed write leaves both the calibration and the live offsets as they were.
+			const skeeto_fpb::ProfileStore oldProfiles = g_fpbProfiles;
+			const skeeto_fpb::Settings oldSettings = g_fpb;
+			const bool changed = g_fpbStudio.modelName[0] && (bind
+				? skeeto_fpb::StoreForModel(g_fpbProfiles, g_fpb, g_fpbStudio.modelName, g_fpbStudio.checksum)
+				: skeeto_fpb::EraseForModel(g_fpbProfiles, g_fpbStudio.modelName, g_fpbStudio.checksum));
+			if (!changed) {
+				note = bind ? UiText(UiId::FpbBindFail, L"未识别到本机 MOD，或校准槽已满")
+					: UiText(UiId::FpbEraseFail, L"本 MOD 没有独立校准");
+			} else if (!FpbSaveProfiles()) {
+				g_fpbProfiles = oldProfiles;
+				g_fpb = oldSettings;
+				note = UiText(UiId::FpbSaveFail, L"写入 skeeto/fpb/profiles.ini 失败，本次改动未保存");
+			} else {
+				note = bind ? UiText(UiId::FpbBindOk, L"已绑定到本 MOD，并写入 skeeto/fpb/profiles.ini")
+					: UiText(UiId::FpbEraseOk, L"已从 skeeto/fpb/profiles.ini 清除本 MOD 校准");
+				FpbResetTrack();
+			}
 		}
+		wcsncpy_s(g_fpbMenuNote, _countof(g_fpbMenuNote), note, _TRUNCATE);
 		break;
-	case FpbMenuAction::EraseModel:
-		if (g_fpbStudio.modelName[0]
-			&& skeeto_fpb::EraseForModel(g_fpbProfiles, g_fpbStudio.modelName, g_fpbStudio.checksum)) {
-			FpbSaveProfiles();
-			wcsncpy_s(g_fpbMenuNote, _countof(g_fpbMenuNote),
-				UiText(UiId::FpbEraseOk, L"已从 skeeto/fpb/profiles.ini 清除本 MOD 校准"), _TRUNCATE);
-			FpbResetTrack();
-		} else {
-			wcsncpy_s(g_fpbMenuNote, _countof(g_fpbMenuNote),
-				UiText(UiId::FpbEraseFail, L"本 MOD 没有独立校准"), _TRUNCATE);
-		}
-		break;
+	}
 	case FpbMenuAction::Forward:
 		g_fpbAdjustSel = 0;
 		break;

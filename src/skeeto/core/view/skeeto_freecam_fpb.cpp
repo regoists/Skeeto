@@ -245,13 +245,18 @@ void FpbResetTrack() {
 	g_fpbTrack.Reset();
 	g_fpbCamEpoch++;
 }
+// Saving stays blocked until the file was read (or confirmed absent): after a failed
+// load memory is empty, and writing it back would erase every stored calibration.
+static bool g_fpbProfilesLoaded = false;
 bool FpbLoadProfiles() {
+	g_fpbProfilesLoaded = false;
 	g_fpbProfiles.Clear();
 	if (!g_fpbPath[0]) return false;
 	HANDLE file = CreateFileW(g_fpbPath, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 	if (file == INVALID_HANDLE_VALUE) {
 		const DWORD err = GetLastError();
-		return err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND;
+		g_fpbProfilesLoaded = err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND;
+		return g_fpbProfilesLoaded;
 	}
 	LARGE_INTEGER size{};
 	DWORD read = 0;
@@ -261,13 +266,19 @@ bool FpbLoadProfiles() {
 	CloseHandle(file);
 	if (!ok) return false;
 	buf[read] = 0;
+	// Editors such as Notepad may prepend a UTF-8 BOM; an empty file holds nothing to protect.
+	const size_t skip = read >= 3 && !std::memcmp(buf, "\xEF\xBB\xBF", 3) ? 3 : 0;
 	skeeto_fpb::ProfileStore parsed{};
-	if (!skeeto_fpb::ParseProfiles(buf, read, &parsed)) return false;
+	if (read > skip && !skeeto_fpb::ParseProfiles(buf + skip, read - skip, &parsed)) return false;
 	g_fpbProfiles = parsed;
+	g_fpbProfilesLoaded = true;
 	return true;
 }
+bool FpbEnsureProfilesLoaded() {
+	return g_fpbProfilesLoaded || FpbLoadProfiles();
+}
 bool FpbSaveProfiles() {
-	if (!g_fpbPath[0]) return false;
+	if (!g_fpbProfilesLoaded || !g_fpbPath[0]) return false;
 	char buf[256 * 1024];
 	size_t length = 0;
 	if (!skeeto_fpb::FormatProfiles(g_fpbProfiles, buf, sizeof(buf), &length) || !length)
@@ -322,14 +333,28 @@ static bool FpbStudioPeOk(HMODULE mod) {
 	const DWORD image = pe->OptionalHeader.SizeOfImage;
 	return stamp == 0x6AF27334u && (image == 0x453000u || image == 0x653000u);
 }
+// Cold teardown check: studiorender's own code in the slot means the whole hook chain was written off.
+static bool FpbSlotBackToEngine(void* current) {
+	HMODULE owner = nullptr;
+	const HMODULE engine = GetModuleHandleA("studiorender.dll");
+	return engine && IsExec(current) && GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
+		| GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)current, &owner) && owner == engine;
+}
 static void FpbRemoveStudioHook() {
 	if (!g_fpbStudioHooked || !g_fpbStudioSlot) return;
 	void* cur = nullptr;
-	if (skmem::Copy(&cur, g_fpbStudioSlot, sizeof(cur)) && cur == (void*)&Hooked_FpbStudio)
-		VtProtectWrite(g_fpbStudioSlot, (void*)g_fpbStudioOriginal, nullptr);
+	if (!skmem::Copy(&cur, g_fpbStudioSlot, sizeof(cur))) return;
+	if (cur == (void*)&Hooked_FpbStudio) {
+		if (!VtProtectWrite(g_fpbStudioSlot, (void*)g_fpbStudioOriginal, nullptr)) return;
+	} else {
+		// A later hook may still call ours. Stay marked installed and keep the upstream,
+		// so its chain keeps drawing and we never stack a second hook on top of it.
+		static void* overlay = nullptr; // Paint retries while off; look each foreign value up once.
+		if (cur == overlay) return;
+		if (!FpbSlotBackToEngine(cur)) { overlay = cur; return; }
+	}
 	g_fpbStudioHooked = false;
 	g_fpbStudioSlot = nullptr;
-	g_fpbStudioOriginal = nullptr;
 }
 static bool FpbInstallStudioHook() {
 	if (g_fpbStudioFailed || g_fpbStudioHooked) return g_fpbStudioHooked;

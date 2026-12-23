@@ -52,8 +52,7 @@ static bool WModelScaleIsBoneClass(const char* cn) {
 	return WModelScaleIsDedicatedSiClass(cn);
 }
 
-static WModelScaleKind WModelScaleClassify(int idx, void* ent) {
-	const char* cn = EntNetClassName(idx);
+static WModelScaleKind WModelScaleClassify(const char* cn, void* ent) {
 	if (!cn || !cn[0]) return WModelScaleKind::None;
 	if (strstr(cn, "ViewModel")) return WModelScaleKind::None;
 	if (IsWitchClass(cn)) return WModelScaleKind::Si;
@@ -102,7 +101,6 @@ static int g_wmsBuildHookN = 0;
 static bool g_wmsBuildFailed = false;
 static bool g_wmsWasActive = false;
 static bool g_wmsHadNonDefault = false;
-static bool g_wmsNeedCommonRestore = false;
 static int g_wmsCommonCursor = 1;
 static bool g_wmsLoggedOnce = false;
 static float g_wmsDesiredScale[2048];
@@ -312,16 +310,31 @@ static bool WModelScaleInstallBuildForEntity(void* ent, const char* cn) {
 	return true;
 }
 
+// Cold teardown check: client's own code in the slot means the whole hook chain was written off.
+static bool WModelScaleSlotBackToEngine(void* current) {
+	HMODULE owner = nullptr;
+	const HMODULE engine = GetModuleHandleA("client.dll");
+	return engine && IsExec(current) && GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
+		| GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)current, &owner) && owner == engine;
+}
+
 static void WModelScaleRemoveBuildHooks() {
+	int kept = 0;
 	for (int i = 0; i < g_wmsBuildHookN; ++i) {
-		void** slot = g_wmsBuildHooks[i].slot;
-		if (!slot) continue;
-		void* current = nullptr;
-		if (skmem::Copy(&current, slot, sizeof(current)) && current == (void*)&Hooked_WModelBuild)
-			VtProtectWrite(slot, (void*)g_wmsBuildHooks[i].original, nullptr);
+		const WmsBuildHook hook = g_wmsBuildHooks[i];
 		g_wmsBuildHooks[i] = {};
+		if (!hook.slot) continue;
+		void* current = nullptr;
+		// A later hook may still call ours. Keep its entry: the chain keeps its upstream,
+		// and the install path sees the slot as taken instead of stacking a second hook.
+		bool removed = false;
+		if (skmem::Copy(&current, hook.slot, sizeof(current)))
+			removed = current == (void*)&Hooked_WModelBuild
+				? VtProtectWrite(hook.slot, (void*)hook.original, nullptr)
+				: WModelScaleSlotBackToEngine(current);
+		if (!removed) g_wmsBuildHooks[kept++] = hook;
 	}
-	g_wmsBuildHookN = 0;
+	g_wmsBuildHookN = kept;
 	g_wmsBuildFailed = false;
 }
 
@@ -351,15 +364,18 @@ static void WModelScaleApplyOne(int idx, bool restore) {
 		return;
 	}
 	const char* cn = EntNetClassName(idx);
-	const WModelScaleKind kind = WModelScaleClassify(idx, ent);
+	const WModelScaleKind kind = WModelScaleClassify(cn, ent);
 	if (kind == WModelScaleKind::None) {
 		// Slot reused as survivor/other: force field back so sticky SI scale cannot linger.
 		WModelScaleClearSlot(idx);
 		return;
 	}
 	const float scale = restore ? 1.f : WModelScaleClamp(WModelScaleForKind(kind));
-	if (!restore && std::fabs(scale - 1.f) < 0.0001f && kind == WModelScaleKind::Common && !g_wmsNeedCommonRestore)
+	// Commons at 1.00 stay unmanaged; one we scaled earlier is restored whenever the scan reaches it.
+	if (!restore && std::fabs(scale - 1.f) < 0.0001f && kind == WModelScaleKind::Common) {
+		WModelScaleClearSlot(idx);
 		return;
+	}
 
 	const bool bones = WModelScaleIsBoneClass(cn);
 	if (idx > 0 && idx < 2048) {
@@ -380,7 +396,6 @@ static void WModelScaleRestorePass() {
 	for (int i = 1; i < 2048; ++i)
 		WModelScaleClearSlot(i);
 	g_wmsCommonCursor = 1;
-	g_wmsNeedCommonRestore = false;
 	WModelScaleClearManaged();
 	WModelScaleRemoveBuildHooks();
 }
@@ -415,12 +430,14 @@ void WModelScaleGamePump() {
 	const bool siActive = std::fabs(g_optWModelScaleSi - 1.f) > 0.0001f;
 	const bool commonActive = std::fabs(g_optWModelScaleCommon - 1.f) > 0.0001f;
 	if (!siActive && !commonActive) {
-		if (g_wmsHadNonDefault || g_wmsNeedCommonRestore) {
+		if (g_wmsHadNonDefault) {
 			WModelScaleRestorePass();
 			g_wmsHadNonDefault = false;
 		}
 		return;
 	}
+	// A kept record may have been written off since the last restore; recheck before reinstalling.
+	if (!g_wmsHadNonDefault) WModelScaleRemoveBuildHooks();
 	g_wmsHadNonDefault = true;
 
 	// Player SI occupy 1..64; AI SI / commons are usually higher.
@@ -432,27 +449,21 @@ void WModelScaleGamePump() {
 			WModelScaleClearSlot(i);
 	}
 
-	const bool scanHigh = commonActive || g_wmsNeedCommonRestore || siActive;
-	if (scanHigh) {
-		const int highest = EntHighestIndex();
-		const int maxIdx = (highest > 64 && highest < 2048) ? highest : 64;
-		constexpr int kBudget = 256;
-		int scanned = 0;
-		int i = g_wmsCommonCursor;
-		if (i < 65) i = 65;
-		while (scanned < kBudget && maxIdx >= 65) {
-			if (i > maxIdx) i = 65;
-			WModelScaleApplyOne(i, false);
-			++i;
-			++scanned;
-			if (i > maxIdx) {
-				i = 65;
-				if (g_wmsNeedCommonRestore && !commonActive)
-					g_wmsNeedCommonRestore = false;
-				break;
-			}
+	const int highest = EntHighestIndex();
+	const int maxIdx = (highest > 64 && highest < 2048) ? highest : 64;
+	constexpr int kBudget = 256;
+	int scanned = 0;
+	int i = g_wmsCommonCursor;
+	if (i < 65) i = 65;
+	while (scanned < kBudget && maxIdx >= 65) {
+		if (i > maxIdx) i = 65;
+		WModelScaleApplyOne(i, false);
+		++i;
+		++scanned;
+		if (i > maxIdx) {
+			i = 65;
+			break;
 		}
-		g_wmsCommonCursor = i;
 	}
-	if (commonActive) g_wmsNeedCommonRestore = true;
+	g_wmsCommonCursor = i;
 }

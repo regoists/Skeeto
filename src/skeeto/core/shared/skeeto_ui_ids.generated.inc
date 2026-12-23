@@ -79,6 +79,8 @@
     FpbBindFail,
     FpbEraseOk,
     FpbEraseFail,
+    FpbLoadBlocked,
+    FpbSaveFail,
     FpbForward,
     FpbRight,
     FpbUp,
