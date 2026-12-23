@@ -17,9 +17,23 @@ These rules apply to the numbered in-game settings menu. Custom main-menu UI, ES
 - Use up to nine numbered items per page, filling preceding pages first. Group titles do not count. Reordering changes the descriptor, not separate paint and key lists. A parent has one white settings entry (`【进入设置】`); put toggles in the subpage, normally first. Use `【进入说明】` for read-only pages and no marker in the root. Localize both.
 - Digits toggle booleans or run actions directly. For editable values, a digit selects/deselects the row; `- / +` wraps choices and clamps numbers. Enter with no selection and clear it on another action, page turn, back, or close. A one-value page can adjust directly if it advertises the keys. Use `MenuSelectChoice`, `MenuChoiceDigit`, `MenuChoiceLabel` / `MenuAdjustLabel` and the route's `adjust(int dir)` operation; keyboard equals and numpad plus use the same increment path.
 - Keep the number, label, value, and action together. Reuse shared on/off and unavailable colors; normal option text uses `cText`. The shared renderer highlights the localized adjustment hint and active `<` in orange. Keep left/right paging in the shared footer and do not advertise competing shortcuts. Free Mix shows a four-channel summary above a plain numbered list, shows a red up/down category hint as its first content row, and V for explicit preview or audition; keep icon, audio, volume, and throw settings on the Hit Feedback parent menu rather than duplicating them in Free Mix.
-- Preserve save timing, click sounds, target page and subpage, and dirty marks. If common trailing save logic only runs on subpage 0, later pages save themselves. Empty/unknown actions do not fall through; unavailable paint clears any previous row text. Compare deadline deltas with `(LONG)(now - deadline)` for tick wrap.
+- Preserve save timing, click sounds, target page and subpage, and dirty marks. Empty/unknown actions do not fall through; unavailable paint clears any previous row text. Compare deadline deltas with `(LONG)(now - deadline)` for tick wrap.
 - Prefer short, visible labels and grouped shortcuts to repeated hints. Explain only non-obvious results, irreversible effects, file placement, or real local-server limits. Do not use “本地” to mean client-side. Verify glyphs; avoid `±`, which renders as `?` in game.
 - For engine commands without `CLIENTCMD_CAN_EXECUTE`, use the existing `UnlockConCommand` / `EngClientCmdUnrestricted` route where appropriate; basic `EngClientCmd` can silently drop them.
+
+### Rows that do not come from a route table
+
+These keep their own digit mapping because the row set is not a fixed descriptor list. Key handler and painter must read the same source.
+
+| Pages | Required behavior |
+| --- | --- |
+| Root, main-menu setup, ESC setup, custom HUD hub, FPB, overlay editors, hit-feedback | Own item tables with their own paging size; digit is the table position. |
+| Navigation display and route pages | Row arrays hold a navigation setting index or an action row (`kNavRow*`). |
+| Chat UI, console UI | Rows are the native UI descriptors of the current target; the step between categories skips hidden entries. |
+| Safe music, supply radar, plugin pages, feedback picker, search results | Rows come from a runtime list (catalog, plugins, query). Search keeps `[1] 修改关键词`. |
+| World notice settings | `[1]` enables the entry that opened the page; style rows depend on the page variant (`WorldNoticeMenuStyleBadge`, interaction bar style), and the crown page has two. |
+| Local character pick | `1`–`8` are the survivor character slots. |
+| Disclaimer, philosophy, FPB diagnostics | Read-only; only `0` acts. |
 
 ## Search and localization
 
@@ -29,6 +43,7 @@ These rules apply to the numbered in-game settings menu. Custom main-menu UI, ES
 
 ## Persistence
 
+- Route dispatch holds saves for one key or adjust (`MenuActionSave`), so a handler may call `SaveSettings()` wherever an action changes a setting and the file is written once, after the handler returns. A deferred edit calls `RequestDeferredSettingsSave` or its owner's schedule instead. Selecting a row, opening a page, searching and painting never save. An immediate save writes all current values, including an outstanding deferred edit.
 - Ordinary settings use `skeeto_setting.ini`; main-menu layout, appearance, and switches use `left4dead2/skeeto/mainmenu/current.hud`. Main-menu schemes do not include other modules. Installers never ship a user INI.
 - Each supported key has one owner. Declare a plain bool or int as one row in that owner's `SkeetoSettingsField` table (`settings/skeeto_settings_fields.h`): the row is its key, storage, range and place in the file, and the storage's initializer is its default. Keep a custom load or save callback only for strings, lists, masks, derived values, retired keys and generated groups. After changing keys or saved bytes, run `test_settings_ownership.py --write-keys`, then build and run `test_settings_bytes.py --write-golden`, and review both diffs.
 - Register one module owner for save/load; independent defaults run before keys, ordered initialization and runtime cleanup remain in LoadBegin/End or existing preparation. A rejected registration disables INI replacement. Preserve values for existing supported keys and use defaults for missing keys. Test round trips through the actual file reader, including line endings, not only direct callbacks with clean tokens.
@@ -44,4 +59,5 @@ These rules apply to the numbered in-game settings menu. Custom main-menu UI, ES
 ## Verify
 
 - Regenerate with `python tools/generate_menu_discovery.py` (also part of the build). Run `tools/tests/test_menu_registry.py`, `tools/tests/test_menu_discovery.py`, and `tools/check_ui_text.py` through Python for menu, copy, or catalog changes.
+- For rows, digits, `- / +`, movement or save timing, run `tools/tests/test_menu_behavior.py`. It drives every route through the production lookup, painter and handlers, and derives its pages from the route list.
 - For search/navigation or text input changes, also select `tools/tests/test_menu_discovery_navigation.py` and the `tools/tests/test_mainui_services.bat` batch fixture as applicable; for custom HUD use `tools/tests/test_custom_hud_menu.py`. Live focus, IME, readability, and binding behavior need separate authorized verification.

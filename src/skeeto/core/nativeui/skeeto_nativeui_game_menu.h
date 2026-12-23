@@ -30,6 +30,10 @@ inline bool GameUiHubMenuKey(int digit) {
 	return false;
 }
 
+enum class ChatUiPositionMenuAction : unsigned char { ResetPosition };
+struct ChatUiPositionMenuItem { ChatUiPositionMenuAction action; };
+static constexpr ChatUiPositionMenuItem kChatUiPositionMenuItems[] = { {ChatUiPositionMenuAction::ResetPosition} };
+
 inline bool NativeUiPagesMenuKey(int digit) {
 	if (g_menuPage == kMenuPageChatUiPosition) {
 		if (digit == 0) {
@@ -37,11 +41,14 @@ inline bool NativeUiPagesMenuKey(int digit) {
 			MenuMarkDirty();
 			return true;
 		}
-		if (digit == 1) {
+		const auto* item = MenuRowAt(kChatUiPositionMenuItems, 0, digit);
+		if (!item) return false;
+		switch (item->action) {
+		case ChatUiPositionMenuAction::ResetPosition:
 			NativeUiMenuResetPosition();
-			return true;
+			break;
 		}
-		return false;
+		return true;
 	}
 	const int target = NativeUiMenuTarget(g_menuPage);
 	if (target < 0) return false;
@@ -82,7 +89,17 @@ void NativeUiPagesMenuPaint(Line line, Rule rule, Footer footerNav, PageNav page
 		swprintf_s(buf, L"X %d%%   Y %d%%", c.v[sknativeui::X], c.v[sknativeui::Y]);
 		line(52, cText, buf);
 		line(92, cHint, UiText(UiId::NativeUiPositionHint, L"方向键移动，Shift 大步；移动后启用布局覆盖。蓝框为目标位置。"));
-		line(142, cText, UiText(UiId::NativeUiPositionReset, L"[1] 复位聊天框位置"));
+		for (int i = 0; i < (int)_countof(kChatUiPositionMenuItems); ++i) {
+			switch (kChatUiPositionMenuItems[i].action) {
+			case ChatUiPositionMenuAction::ResetPosition:
+				wcsncpy_s(buf, _countof(buf), UiText(UiId::NativeUiPositionReset, L"[1] 复位聊天框位置"), _TRUNCATE);
+				break;
+			default:
+				continue;
+			}
+			MenuRenumberItem(buf, _countof(buf), i + 1);
+			line(142, cText, buf);
+		}
 		int screenW = 0, screenH = 0;
 		if (SurfGetScreenSize(&screenW, &screenH)) {
 			const auto r = sknativeui::Bounds(c, screenW, screenH);

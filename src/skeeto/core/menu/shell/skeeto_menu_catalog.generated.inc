@@ -735,6 +735,7 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"复位 HUD 位置（右上）", L"Reset HUD position (top right)", L"缓存搬运", L"Cache offload", L"缓存搬运", L"Cache offload", L"", {114, 0, 6}, false, false}, // CacheHudReset
     {L"第三人称弹道修正", L"Third-person aim correction", L"第三人称弹道修正，即Third Person Aim Fix", L"Third Person Aim Fix [Settings]", L"Vscript功能客户端化 > 第三人称弹道修正，即Third Person Aim Fix", L"Skeetoscript > Third Person Aim Fix [Settings]", L"", {115, 0, 1}, false, false}, // TpsAimToggle
     {L"Anti-Anti-Cheat轻量反作弊对抗", L"Anti-Anti-Cheat lightweight countermeasures", L"第三人称弹道修正，即Third Person Aim Fix", L"Third Person Aim Fix [Settings]", L"Vscript功能客户端化 > 第三人称弹道修正，即Third Person Aim Fix", L"Skeetoscript > Third Person Aim Fix [Settings]", L"", {115, 0, 2}, false, false}, // TpsAimAacToggle
+    {L"复位聊天框位置", L"Reset chat position", L"复位聊天框位置", L"Reset chat position", L"Skeeto", L"Skeeto", L"", {133, 0, 1}, false, false}, // NativeUiPositionReset
     {L"自定义聊天框 / 自定义样式", L"Custom chat box / Custom style", kMenuDiscoverySummaries[23].text.chinese, L"Adjust chat text, background, placement and message lifetime.", L"自定义游戏UI > 自定义聊天框", L"Custom game UI > Custom chat box", L"", {131, 0, 1}, false, false}, // NativeUiEnabled
     {L"消息停留秒数", L"Message duration (seconds)", kMenuDiscoverySummaries[23].text.chinese, L"Adjust chat text, background, placement and message lifetime.", L"自定义游戏UI > 自定义聊天框", L"Custom game UI > Custom chat box", L"", {131, 0, 2}, false, false}, // NativeUiSayTime
     {L"覆盖原生字体", L"Override native font", kMenuDiscoverySummaries[23].text.chinese, L"Adjust chat text, background, placement and message lifetime.", L"自定义游戏UI > 自定义聊天框", L"Custom game UI > Custom chat box", L"", {131, 0, 3}, false, false}, // NativeUiFontOverride
@@ -873,5 +874,4 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"高爆弹", L"Explosive ammo", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 4, 1}, false, false}, // RadarItem37
     {L"燃烧弹", L"Incendiary ammo", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 4, 2}, false, false}, // RadarItem38
     {L"Tank计数模式", L"Tank count mode", L"单独开关", L"Individual toggles [Settings]", L"战斗信息可视化 > 击杀统计 HUD > 单独开关", L"Combat information > Kill counter HUD > Individual toggles [Settings]", L"", {6, 0, 9}, false, false}, // ElimTankModeRow
-    {L"复位聊天框位置", L"Reset chat position", L"复位聊天框位置", L"Reset chat position", L"Skeeto", L"Skeeto", L"", {133, 0, 1}, false, false}, // NativeUiPositionReset
 };
