@@ -389,16 +389,28 @@ static void Claims() {
 			if (eq != std::string::npos && eq < end && eq > at) owners.emplace(text.substr(at, eq - at), i);
 		}
 	}
+	// A case variant still belongs to the writer; an index far past the range belongs to nobody.
+	std::map<std::string, int> variants;
+	for (const auto& [key, owner] : owners) {
+		std::string upper = key;
+		for (char& c : upper) c = (char)toupper((unsigned char)c);
+		if (!owners.count(upper)) variants.emplace(upper, owner);
+		const size_t stem = key.find_last_not_of("0123456789") + 1;
+		if (stem < key.size() && !owners.count(key.substr(0, stem) + "999"))
+			variants.emplace(key.substr(0, stem) + "999", -1);
+	}
+	std::map<std::string, int> probes = owners;
+	probes.insert(variants.begin(), variants.end());
 	std::map<std::string, std::set<std::string>> claimed;
 	for (int j = 0; j < count; ++j) {
 		const SkeetoSettingsModule& m = *SkeetoSettingsModuleAt(j);
 		for (const char* value : { "1\n", "0\n", "7\n" }) {
 			SkeetoSettingsResetAll();
 			const Lines base = Snapshot();
-			for (const auto& [key, owner] : owners)
+			for (const auto& [key, owner] : probes)
 				if (owner != j) Feed(m, key, value);
 			if (Snapshot() == base) continue;
-			for (const auto& [key, owner] : owners) {  // rare: find which keys did it
+			for (const auto& [key, owner] : probes) {  // rare: find which keys did it
 				if (owner == j) continue;
 				SkeetoSettingsResetAll();
 				const Lines before = Snapshot();
@@ -407,11 +419,11 @@ static void Claims() {
 			}
 		}
 	}
-	for (const auto& [key, owner] : owners) {
+	for (const auto& [key, owner] : probes) {
 		std::string others;
 		for (const auto& name : claimed[key]) others += (others.empty() ? "" : ",") + Json(name);
 		printf("{\"op\":\"claim\",\"key\":%s,\"owner\":%s,\"others\":[%s]}\n",
-			Json(key).c_str(), Json(SkeetoSettingsModuleAt(owner)->name).c_str(), others.c_str());
+			Json(key).c_str(), Json(owner < 0 ? "none" : SkeetoSettingsModuleAt(owner)->name).c_str(), others.c_str());
 	}
 }
 

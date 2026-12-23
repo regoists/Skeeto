@@ -429,7 +429,7 @@ def main() -> None:
         print(f"PASS menu behavior: {len(app.pages)} pages, {len(default.paint)} painted subpages, "
               f"row counts {dict(sorted(counts.items()))}")
         print(f"  default: {measured(default)}; walked: {measured(walked)}; pending edit: {measured(pending)}")
-        print(f"  search rows checked {searched}; rows moved by reorder {moved}; written keys probed {len(claims)}")
+        print(f"  search rows checked {searched}; rows moved by reorder {moved}; keys and case or range variants probed {len(claims)}")
 
 
 if __name__ == "__main__":
