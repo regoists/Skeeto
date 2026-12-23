@@ -247,56 +247,24 @@ static void LoadSettingsTexTuneLine(const char* line) {
 	}
 }
 
-bool XhairLoadSetting(const char* line, XhairLoadContext& ctx) {
-	int v = 0;
-	if (sscanf(line, "xhair=%d", &v) == 1) { g_xhairSettings.enabled = v != 0; return true; }
-	if (sscanf(line, "xhair_hide_all=%d", &v) == 1) { g_xhairSettings.hideAll = v != 0; return true; }
-	if (sscanf(line, "xhair_hide_on_reach=%d", &v) == 1) { g_xhairSettings.hideOnReach = v != 0; return true; }
-	if (sscanf(line, "xhair_ring=%d", &v) == 1) { g_xhairSettings.ringEnabled = v != 0; return true; }
-	if (sscanf(line, "xhair_ring_color=%d", &v) == 1) { g_xhairSettings.ringColor = v; return true; }
-	if (sscanf(line, "xhair_ring_mode=%d", &v) == 1) { g_xhairSettings.ringMode = v; return true; }
-	if (sscanf(line, "xhair_ring_alpha=%d", &v) == 1) { g_xhairSettings.ringAlpha = v; return true; }
-	if (sscanf(line, "xhair_thirdperson_fix=%d", &v) == 1) { g_xhairSettings.thirdPersonEnabled = v != 0; return true; }
-	if (sscanf(line, "xhair_tp_style=%d", &v) == 1) { g_xhairSettings.thirdPersonStyle = v; return true; }
-	if (sscanf(line, "xhair_tp_color=%d", &v) == 1) { g_xhairSettings.thirdPersonColor = v; return true; }
-	if (sscanf(line, "xhair_tp_size=%d", &v) == 1) { g_xhairSettings.thirdPersonSize = v; return true; }
-	if (sscanf(line, "xhair_gun_debug_spread=%d", &v) == 1) { g_optGunDebugSpread = v != 0; return true; }
-	if (sscanf(line, "xhair_style=%d", &v) == 1) { g_xhairSettings.style = v; return true; }
-	if (sscanf(line, "xhair_tex=%d", &v) == 1) { g_xhairSettings.textureEnabled = v != 0; return true; }
-	if (sscanf(line, "xhair_tex_full=%d", &v) == 1) { g_xhairSettings.textureFullscreen = v != 0; return true; }
-	if (sscanf(line, "xhair_tex_size=%d", &v) == 1) { g_xhairSettings.textureSize = v; return true; }
-	if (sscanf(line, "xhair_tex_mat=%79s", g_xhairSettings.textureMaterial) == 1) return true;
-	if (strncmp(line, "xhair_tex_t", 11) == 0) { LoadSettingsTexTuneLine(line); return true; }
-	if (strncmp(line, "xhair_", 6) == 0) { LoadSettingsXhairLine(line, v, ctx); return true; }
-	return false;
+// Strings, tune tuples and the retired shared-tune keys.
+static void XhairLoadCustomLine(const char* line, XhairLoadContext& ctx) {
+	if (sscanf(line, "xhair_tex_mat=%79s", g_xhairSettings.textureMaterial) == 1) return;
+	if (strncmp(line, "xhair_tex_t", 11) == 0) { LoadSettingsTexTuneLine(line); return; }
+	if (strncmp(line, "xhair_", 6) == 0) LoadSettingsXhairLine(line, 0, ctx);
 }
 
 XhairLoadContext::XhairLoadContext() : xhairOldShare(kXhairFactory[1]) {}
 
-void XhairResetSettingsDefaults() {
-	g_xhairSettings.enabled = false;
-	g_xhairSettings.ringEnabled = false;
-	g_xhairSettings.hideAll = false;
-	g_xhairSettings.hideOnReach = false;
-	g_xhairSettings.thirdPersonEnabled = false;
-	g_xhairSettings.thirdPersonStyle = 0;
-	g_xhairSettings.thirdPersonColor = 2;
-	g_xhairSettings.thirdPersonSize = 100;
-	g_optGunDebugSpread = false;
-	g_xhairSettings.textureEnabled = false;
-	g_xhairSettings.textureFullscreen = false;
-	g_xhairSettings.textureSize = 80;
+// Strings and tune tables; the plain settings reset from the table.
+static void XhairSettingsReset() {
 	g_xhairSettings.textureMaterial[0] = 0;
 	g_texXhairTuneCount = 0;
 	memset(g_texXhairTune, 0, sizeof(g_texXhairTune));
-	g_xhairSettings.ringColor = 1;
-	g_xhairSettings.ringMode = 2;
-	g_xhairSettings.ringAlpha = 70;
-	g_xhairSettings.style = 1;
 	XhairLoadFactoryAll();
 }
 
-void XhairFinishLoading(const XhairLoadContext& ctx) {
+static void XhairFinishLoading(const XhairLoadContext& ctx) {
 	if (!ctx.hadXhairPer && ctx.hadXhairOldShare) {
 		for (int i = 0; i < kXhairStyleCount; ++i) {
 			g_xhairTune[i] = ctx.xhairOldShare;
@@ -312,51 +280,11 @@ void XhairFinishLoading(const XhairLoadContext& ctx) {
 	}
 }
 
-void XhairSavePrimarySettings(FILE* f) {
-	fprintf(f,
-		"xhair=%d\n"
-		"xhair_ring=%d\n"
-		"xhair_ring_color=%d\n"
-		"xhair_ring_mode=%d\n"
-		"xhair_ring_alpha=%d\n"
-		"xhair_thirdperson_fix=%d\n"
-		"xhair_tp_style=%d\n"
-		"xhair_tp_color=%d\n"
-		"xhair_tp_size=%d\n"
-		"xhair_style=%d\n"
-		"xhair_tex=%d\n"
-		"xhair_tex_full=%d\n"
-		"xhair_tex_size=%d\n"
-		"xhair_tex_mat=%s\n",
-		g_xhairSettings.enabled ? 1 : 0,
-		g_xhairSettings.ringEnabled ? 1 : 0,
-		g_xhairSettings.ringColor,
-		g_xhairSettings.ringMode,
-		g_xhairSettings.ringAlpha,
-		g_xhairSettings.thirdPersonEnabled ? 1 : 0,
-		g_xhairSettings.thirdPersonStyle,
-		g_xhairSettings.thirdPersonColor,
-		g_xhairSettings.thirdPersonSize,
-		g_xhairSettings.style,
-		g_xhairSettings.textureEnabled ? 1 : 0,
-		g_xhairSettings.textureFullscreen ? 1 : 0,
-		g_xhairSettings.textureSize,
-		g_xhairSettings.textureMaterial[0] ? g_xhairSettings.textureMaterial : "");
+static void XhairSaveTextureMaterial(FILE* f) {
+	fprintf(f, "xhair_tex_mat=%s\n", g_xhairSettings.textureMaterial);
 }
 
-void XhairSaveDebugSpreadSetting(FILE* f) {
-	fprintf(f, "xhair_gun_debug_spread=%d\n", g_optGunDebugSpread ? 1 : 0);
-}
-
-void XhairSaveVisibilitySettings(FILE* f) {
-	fprintf(f,
-		"xhair_hide_all=%d\n"
-		"xhair_hide_on_reach=%d\n",
-		g_xhairSettings.hideAll ? 1 : 0,
-		g_xhairSettings.hideOnReach ? 1 : 0);
-}
-
-void XhairSaveStyleSettings(FILE* f) {
+static void XhairSaveStyleSettings(FILE* f) {
 	for (int i = 0; i < kXhairStyleCount; ++i) {
 		const XhairTune& t = g_xhairTune[i];
 		fprintf(f, "xhair_p%d=%d,%d,%d,%d,%d,%d,%d,%d\n",
@@ -692,25 +620,38 @@ void XhairSettingsLoadEnd() {
 	XhairFinishLoading(g_xhairSettingsLoadCtx);
 }
 
-static void XhairSettingsSave(FILE* f) {
-	XhairSavePrimarySettings(f);
-	XhairSaveDebugSpreadSetting(f);
-	XhairSaveVisibilitySettings(f);
-	XhairSaveStyleSettings(f);
-}
+static const SkeetoSettingsField kXhairFields[] = {
+	SkeetoField("xhair", g_xhairSettings.enabled),
+	SkeetoField("xhair_ring", g_xhairSettings.ringEnabled),
+	SkeetoField("xhair_ring_color", g_xhairSettings.ringColor),
+	SkeetoField("xhair_ring_mode", g_xhairSettings.ringMode),
+	SkeetoField("xhair_ring_alpha", g_xhairSettings.ringAlpha),
+	SkeetoField("xhair_thirdperson_fix", g_xhairSettings.thirdPersonEnabled),
+	SkeetoField("xhair_tp_style", g_xhairSettings.thirdPersonStyle),
+	SkeetoField("xhair_tp_color", g_xhairSettings.thirdPersonColor),
+	SkeetoField("xhair_tp_size", g_xhairSettings.thirdPersonSize),
+	SkeetoField("xhair_style", g_xhairSettings.style),
+	SkeetoField("xhair_tex", g_xhairSettings.textureEnabled),
+	SkeetoField("xhair_tex_full", g_xhairSettings.textureFullscreen),
+	SkeetoField("xhair_tex_size", g_xhairSettings.textureSize),
+	SkeetoCustomLines(&XhairSaveTextureMaterial),
+	SkeetoField("xhair_gun_debug_spread", g_optGunDebugSpread),
+	SkeetoField("xhair_hide_all", g_xhairSettings.hideAll),
+	SkeetoField("xhair_hide_on_reach", g_xhairSettings.hideOnReach),
+	SkeetoCustomLines(&XhairSaveStyleSettings),
+};
 
 static void XhairSettingsLoad(const char* key, const char* value) {
-	if (!key || !key[0] || !value) return;
 	if (strncmp(key, "xhair", 5) != 0) return;
 	char line[512];
 	const int n = snprintf(line, sizeof(line), "%s=%s", key, value);
 	if (n <= 0 || n >= (int)sizeof(line)) return;
-	XhairLoadSetting(line, g_xhairSettingsLoadCtx);
+	XhairLoadCustomLine(line, g_xhairSettingsLoadCtx);
 }
 
 struct XhairSettingsReg {
 	XhairSettingsReg() {
-		SkeetoSettingsRegister({ "xhair", &XhairSettingsSave, &XhairSettingsLoad, &XhairResetSettingsDefaults });
+		SkeetoSettingsRegisterFields("xhair", kXhairFields, &XhairSettingsLoad, &XhairSettingsReset, true);
 	}
 };
 static XhairSettingsReg g_xhairSettingsReg;

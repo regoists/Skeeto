@@ -16,6 +16,7 @@ FIXTURE = r'''
 #include <Windows.h>
 #include <gdiplus.h>
 #include "view/skeeto_xhair_style.h"
+#include "settings/skeeto_settings_registry.h"
 #include <cassert>
 #include <cstring>
 #include <algorithm>
@@ -26,11 +27,11 @@ FIXTURE = r'''
 HWND g_gameHwnd = nullptr;
 
 static void Load(FILE* f) {
-    XhairResetSettingsDefaults();
-    XhairLoadContext ctx;
+    SkeetoSettingsResetAll();
+    XhairSettingsLoadBegin();
     char line[256];
-    while (fgets(line, sizeof(line), f)) XhairLoadSetting(line, ctx);
-    XhairFinishLoading(ctx);
+    while (fgets(line, sizeof(line), f)) SkeetoSettingsLoadLine(line);
+    XhairSettingsLoadEnd();
     ClampXhair();
 }
 
@@ -190,10 +191,7 @@ int main() {
     FILE* f = fopen("settings.ini", "w+");
     assert(f);
     TexXhairRememberCurrent();
-    XhairSavePrimarySettings(f);
-    XhairSaveDebugSpreadSetting(f);
-    XhairSaveVisibilitySettings(f);
-    XhairSaveStyleSettings(f);
+    assert(SkeetoSettingsSaveAll(f));
     rewind(f);
     Load(f);
     assert(fclose(f) == 0);
