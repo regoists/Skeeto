@@ -342,7 +342,6 @@ void CrashGuardMenuFormatState(int state, bool protectionWarning, wchar_t* outpu
 bool LocalListenMenuTeleportBug() { return LocalBugTeleport(); }
 void LocalListenMenuPickCharacter(int digit) { LocalPlayMenuPickCharacter(digit); }
 void LocalListenMenuSetCharChange(bool enabled) { LocalPlaySetCharChangeEnabled(enabled, "char-menu"); }
-const char* ParrySoundMenuDisplayName() { return ParrySoundDisplayName(); }
 const wchar_t* CacheOffloadMenuStateName(skeeto_cache::Status status) { return CacheOffloadStateName(status); }
 static void CrashGuardFormatState(int state, bool protectionWarning, wchar_t* output, size_t capacity) {
 	const wchar_t* name = CrashGuardStateName(state);

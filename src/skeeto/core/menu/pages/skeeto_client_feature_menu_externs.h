@@ -2,7 +2,6 @@
 #include <Windows.h>
 #include <atomic>
 
-const char* ParrySoundMenuDisplayName();
 int ThrowLandParentSubpageForMenu();
 
 extern int g_botNameMenuRole;
@@ -14,10 +13,7 @@ extern std::atomic_bool g_throwLandReset;
 
 const wchar_t* ThrowLandStyleName();
 const wchar_t* ThrowLandStyleHint();
-extern bool g_parrySoundScanned;
-extern int g_parrySoundCount;
 
-void ParrySoundCycle();
 void MenuSubSync();
 void SilentSiMenuInvalidatePrepared();
 void SilentSiMenuArmProximitySlots();

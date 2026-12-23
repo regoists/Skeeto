@@ -5,7 +5,7 @@
       "reason": "existing debt at gate introduction"
     },
     "bus/skeeto_client_runtime.cpp": {
-      "lines": 6500,
+      "lines": 6425,
       "reason": "existing debt at gate introduction"
     },
     "chapstats/skeeto_chapstats_panel.cpp": {
@@ -98,7 +98,7 @@
     }
   },
   "externs": {
-    "total": 1944,
+    "total": 1941,
     "reason": "existing debt at gate introduction"
   }
 }

@@ -1026,8 +1026,6 @@ bool g_optParryWitch = false;
 bool g_optParrySkeet = true;
 bool g_optParryMeleeSkeet = true;
 // supply_scan_* settings → skeeto_scan_outline_settings.*
-char g_parrySoundSelected[96]{}; // empty = random; sound-relative skeeto/parry/name
-bool g_parrySoundScanned = false;
 bool g_optIncapRoll = false;
 bool g_optLadderStep = false;
 bool g_optJockeyLeap = false;
@@ -3784,95 +3782,6 @@ static void InputFocusTick() {
 
 
 
-
-// Parry cues. Loose files plus mounted GAME/VPK. Scan on the menu key and, for
-// random mode, once before the first play. Not on every parry.
-static constexpr int kParrySoundMax = 64;
-static char g_parrySoundList[kParrySoundMax][96]{};
-int g_parrySoundCount = 0;
-
-static void ParrySoundAddFile(const char* filename, void*) {
-	if (!filename || !filename[0] || g_parrySoundCount >= kParrySoundMax) return;
-	const char* base = filename;
-	for (const char* p = filename; *p; ++p)
-		if (*p == '/' || *p == '\\') base = p + 1;
-	const size_t n = strlen(base);
-	if (n < 5 || n > 80 || strpbrk(base, "\";\r\n")) return;
-	if (_stricmp(base + n - 4, ".wav") != 0 && _stricmp(base + n - 4, ".mp3") != 0) return;
-	char path[96]{};
-	snprintf(path, sizeof(path), "skeeto/parry/%s", base);
-	for (int i = 0; i < g_parrySoundCount; ++i)
-		if (!_stricmp(g_parrySoundList[i], path)) return;
-	strncpy(g_parrySoundList[g_parrySoundCount], path, 95);
-	g_parrySoundList[g_parrySoundCount][95] = 0;
-	++g_parrySoundCount;
-}
-
-static void ParrySoundScanGlob(const char* pattern) {
-	if (!g_gameL4d2Dir[0] || !pattern) return;
-	char pat[MAX_PATH]{};
-	snprintf(pat, sizeof(pat), "%s\\%s", g_gameL4d2Dir, pattern);
-	for (char* p = pat; *p; ++p)
-		if (*p == '/') *p = '\\';
-	WIN32_FIND_DATAA fd{};
-	HANDLE h = FindFirstFileA(pat, &fd);
-	if (h == INVALID_HANDLE_VALUE) return;
-	do {
-		if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
-			ParrySoundAddFile(fd.cFileName, nullptr);
-	} while (FindNextFileA(h, &fd));
-	FindClose(h);
-}
-
-void ParrySoundRefreshList() {
-	g_parrySoundCount = 0;
-	g_parrySoundScanned = true;
-	ParrySoundScanGlob("sound\\skeeto\\parry\\*.wav");
-	ParrySoundScanGlob("sound\\skeeto\\parry\\*.mp3");
-	DlcForEachGameGlob("sound/skeeto/parry/*.wav", &ParrySoundAddFile, nullptr);
-	DlcForEachGameGlob("sound/skeeto/parry/*.mp3", &ParrySoundAddFile, nullptr);
-	Log("parry sound list n=%d", g_parrySoundCount);
-}
-
-const char* ParrySoundDisplayName() {
-	const char* p = strrchr(g_parrySoundSelected, '/');
-	return (p && p[1]) ? p + 1 : g_parrySoundSelected;
-}
-
-void ParrySoundCycle() {
-	ParrySoundRefreshList();
-	if (g_parrySoundCount <= 0) {
-		g_parrySoundSelected[0] = 0;
-		return;
-	}
-	if (!g_parrySoundSelected[0]) {
-		strncpy(g_parrySoundSelected, g_parrySoundList[0], sizeof(g_parrySoundSelected) - 1);
-		g_parrySoundSelected[sizeof(g_parrySoundSelected) - 1] = 0;
-		return;
-	}
-	int idx = -1;
-	for (int i = 0; i < g_parrySoundCount; ++i)
-		if (!_stricmp(g_parrySoundList[i], g_parrySoundSelected)) { idx = i; break; }
-	if (idx < 0 || idx + 1 >= g_parrySoundCount) {
-		g_parrySoundSelected[0] = 0;
-		return;
-	}
-	strncpy(g_parrySoundSelected, g_parrySoundList[idx + 1], sizeof(g_parrySoundSelected) - 1);
-	g_parrySoundSelected[sizeof(g_parrySoundSelected) - 1] = 0;
-}
-
-const char* ParrySoundSample() {
-	if (g_parrySoundSelected[0]) return g_parrySoundSelected;
-	if (!g_parrySoundScanned) ParrySoundRefreshList();
-	if (g_parrySoundCount <= 0) return nullptr;
-	static unsigned s_rng = 0x27BB2EE6u;
-	static int s_last = -1;
-	s_rng = s_rng * 1664525u + 1013904223u;
-	int pick = (int)((s_rng >> 16) % (unsigned)g_parrySoundCount);
-	if (g_parrySoundCount > 1 && pick == s_last) pick = (pick + 1) % g_parrySoundCount;
-	s_last = pick;
-	return g_parrySoundList[pick];
-}
 
 // Engine HUD texture crosshair. Does not touch itempickup.res / r_screenoverlay.
 // Material list + refresh: skeeto_surf_helpers.cpp (skeeto_tex_xhair_externs.h).

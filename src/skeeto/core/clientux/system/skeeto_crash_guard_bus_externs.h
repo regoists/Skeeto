@@ -12,7 +12,6 @@ extern DWORD g_crashGuardClearDecalsLastAt;
 extern bool g_crashGuardClearDecalsImmediate;
 
 bool CmdLineHasFlag(const char* flag);
-const char* ParrySoundDisplayName();
 bool MemoryHudReadDc(unsigned* used, unsigned* limit);
 bool UnlockConCommand(const char* name, int clearFlags, int setFlags);
 void EngClientCmdUnrestricted(const char* cmd);

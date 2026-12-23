@@ -24,7 +24,5 @@ extern int g_offLifeState;
 extern int g_offAbsVelocity;
 extern int g_offCustomAbility;
 
-// Menu-owned parry sample picker (def in client_runtime).
-extern char g_parrySoundSelected[96];
-extern bool g_parrySoundScanned;
-const char* ParrySoundSample();
+// Loose parry cues are scanned under the game directory (def in client_runtime).
+extern char g_gameL4d2Dir[];

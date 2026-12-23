@@ -12,7 +12,6 @@ void LogClose();
 extern bool g_debugLogLaunch;
 extern bool g_optDebugLog;
 
-void ParrySoundRefreshList();
 extern int g_viewRollAdjSel;
 void MenuAdjustViewRoll(int delta);
 void MenuAdjustDissolveMs(int delta);

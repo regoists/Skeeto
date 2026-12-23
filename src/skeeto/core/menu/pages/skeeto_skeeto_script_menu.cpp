@@ -6,6 +6,7 @@
 #include "clientux/system/skeeto_no_corpse_externs.h"
 #include "clientux/system/skeeto_no_corpse.h"
 #include "clientux/system/skeeto_script_extras_externs.h"
+#include "clientux/system/skeeto_script_extras.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
 

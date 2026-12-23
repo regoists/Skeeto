@@ -16,6 +16,7 @@
 #include "bus/skeeto_hub_menu_externs.h"
 #include "menu/pages/skeeto_client_feature_menu_externs.h"
 #include "clientux/system/skeeto_script_extras_externs.h"
+#include "clientux/system/skeeto_script_extras.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "settings/skeeto_client_visual_settings.h"
 #include "clientux/combat/skeeto_client_dmg_num_externs.h"
@@ -490,8 +491,8 @@ for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 	if (!item) break;
 	if (item->action == ParryFlashMenuAction::CycleSound) {
 		wchar_t soundW[96]{};
-		if (g_parrySoundSelected[0])
-			MultiByteToWideChar(CP_UTF8, 0, ParrySoundMenuDisplayName(), -1, soundW, 96);
+		if (ParrySoundHasSelection())
+			MultiByteToWideChar(CP_UTF8, 0, ParrySoundDisplayName(), -1, soundW, 96);
 		swprintf_s(buf, 192, UiText(item->labelId, item->label),
 			soundW[0] ? soundW : UiText(UiId::ScriptParrySoundRandom, L"随机"));
 		MenuRenumberItem(buf, _countof(buf), digit);
@@ -513,7 +514,7 @@ for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 	line(y, col(enabled), buf);
 	y += lh;
 }
-if (g_parrySoundScanned && g_parrySoundCount <= 0)
+if (ParrySoundListEmpty())
 	y = SurfWrapDesign(y, cMuted, UiText(UiId::ScriptParrySoundEmpty,
 		L"    sound\\skeeto\\parry\\ 里还没有 WAV 或 MP3。"), MenuHintGap());
 footerNav(); pageNav(pages);
