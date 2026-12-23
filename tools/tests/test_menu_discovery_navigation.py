@@ -133,6 +133,25 @@ int main(){
  assert(paintedBottom+MenuFooterReserve()+MenuDesignLineH()+10<=(g_menuClientCh-2*kMenuMargin)/g_menuScale);
  g_menuClientCh=1080;g_menuScale=1;g_uiFont=18;Paint();
  MenuProcessKey(0);g_menuSub=0;MenuProcessKey(2);assert(active);g_menuVisible=false;MenuDiscoveryPump();assert(!active&&!g_menuSearchRequest);
+ // Back from a search result restores the query and the result page, even after the
+ // target turned a subpage and the live query changed.
+ g_menuClientCh=1080;g_menuScale=1;g_menuVisible=false;g_menuParked=false;g_menuIgnoreOpenUntil=0;MenuReturnReset();
+ MenuOpenPage(kMenuPageSearch);assert(g_menuPage==kMenuPageSearch&&g_menuSub==0);
+ wcscpy_s(input,L"HUD");g_menuSearchRequest=active=++nextTicket;g_menuSearchNewRequest=false;nextResult=MainUiTextResult::Accepted;MenuDiscoveryPump();
+ assert(g_menuSearch.count>kMenuDiscoveryPerPage&&!wcscmp(g_menuSearch.query,L"HUD"));
+ MenuNavigate(kMenuPageSearch,1);const int hits=g_menuSearch.count;
+ const auto picked=kMenuDiscoveryEntries[g_menuSearch.results[kMenuDiscoveryPerPage].index].target;
+ MenuProcessKey(2);assert(g_menuPage==picked.page&&g_menuSub==picked.sub&&MenuDiscoveryAnchor()>=0);
+ g_menuChoiceDigit=3;MenuNavigate(g_menuPage,g_menuSub+1);assert(g_menuChoiceDigit==0);
+ g_menuSearch.Search(L"viewmodel");
+ MenuProcessKey(0);assert(g_menuPage==kMenuPageSearch&&g_menuSub==1&&g_menuSearch.count==hits&&!wcscmp(g_menuSearch.query,L"HUD"));
+ // Reopening starts at subpage 0 with no highlight, whatever the last visit left behind.
+ auto reopen=[](){g_menuIgnoreOpenUntil=0;MenuToggle();assert(!g_menuVisible);g_menuIgnoreOpenUntil=0;MenuToggle();assert(g_menuVisible);};
+ MenuProcessKey(2);MenuNavigate(g_menuPage,2);reopen();
+ assert(g_menuPage==0&&g_menuSub==0&&g_menuReturnDepth==0&&MenuDiscoveryAnchor()==-1);
+ MenuNavigate(kMenuPageRoot,2);reopen();assert(g_menuPage==0&&g_menuSub==0);
+ MenuNavigate(kMenuPageHitFeedback,1);g_menuIgnoreOpenUntil=0;MenuOpenPage(kMenuPageHitFeedback);assert(!g_menuVisible);
+ g_menuIgnoreOpenUntil=0;MenuOpenPage(kMenuPageHitFeedback);assert(g_menuVisible&&g_menuPage==kMenuPageHitFeedback&&g_menuSub==0);
  puts("PASS: production navigation, passive jumps, row anchors, nested history, pagination, query cancel/busy/close and Paint cache");
 }
 '''
