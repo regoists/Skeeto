@@ -757,12 +757,8 @@ int g_optCrashGuardClearDecalsInterval = 60; // 30/60/90/120 seconds
 DWORD g_crashGuardClearDecalsLastAt = 0;
 bool g_crashGuardClearDecalsImmediate = false;
 // client_silent_si* → skeeto_clientux_settings.*
-bool g_optClientIdleFlashlight = false; // remember own flashlight state, undo the idle bot's change
-bool g_optClientIdleViewRestore = false; // restore view after idle takeover
-bool g_optClientIdlePersonRestore = false; // restore native first/third-person camera
 // wmodel_scale* → skeeto_clientux_settings.*
 int g_wmsMenuSel = 0; // 0 master, 1 si, 2 common
-bool g_optClientIdleWepRestore = false; // restore weapon slot after idle takeover
 bool g_optClientHoldSemiFire = false; // hold primary attack to keep a semi-auto firing
 bool g_optClientHoldSemiAac = false; // optional conservative synthetic cadence
 // Cadence step for that feature. Index -> base ms: 0=50, 1=90, 2=130, 3=160, 4=200, 5=250, each with the

@@ -15,6 +15,11 @@
 #include <cstring>
 #include <cstdint>
 
+bool g_optClientIdleFlashlight = false; // remember own flashlight state, undo the idle bot's change
+bool g_optClientIdleViewRestore = false; // restore view after idle takeover
+bool g_optClientIdlePersonRestore = false; // restore native first/third-person camera
+bool g_optClientIdleWepRestore = false; // restore weapon slot after idle takeover
+
 constexpr int kFCvarDevOnly = (1 << 1);
 constexpr int kFCvarHidden = (1 << 4);
 constexpr int kFCvarCheat = (1 << 14);
