@@ -41,8 +41,8 @@
       "reason": "existing debt at gate introduction"
     },
     "hud/satellite/skeeto_satellite_hud.cpp": {
-      "lines": 1575,
-      "reason": "existing debt at gate introduction"
+      "lines": 1600,
+      "reason": "existing debt at gate introduction; +25 to receive its own HUD toggles from the bus (file was 1837 before interact/revive moved out)"
     },
     "hud/signal/skeeto_signal_art.cpp": {
       "lines": 1125,

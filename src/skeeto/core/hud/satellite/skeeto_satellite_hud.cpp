@@ -34,6 +34,14 @@ static SurfOwnedHudFont igniteHudFontSlot;
 
 // Screen satellite HUDs (default off).
 
+bool g_optTankTargetHud = false; // client-side Tank m_lookatPlayer target HUD
+bool g_optDamageSourceHud = false;
+bool g_optFriendlyFireHud = false;
+bool g_optSiAggroHud = false;      // SI m_lookatPlayer == local player
+bool g_optWitchRageHud = false;    // Witch m_rage / m_wanderRage
+bool g_optWitchHpHud = false;      // Witch checkpoint damage estimate HUD
+bool g_optIgniteHud = false;       // zombie_ignited on Witch / Tank toast
+int g_damageSourceHudMode = 0; // 0=teammates, 1=all sources
 int g_tankTargetHudAlign = 4;
 int g_tankTargetHudOffX = 0;
 int g_tankTargetHudOffY = 48;

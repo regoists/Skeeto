@@ -669,15 +669,6 @@ bool g_optWorkshopUpdate = true;
 // Steam published file id — only probe addons\workshop\<id>.vpk (no folder scan).
 char g_workshopId[24] = "3787239937";
 bool g_optSupplyRadar = false;
-bool g_optTankTargetHud = false; // client-side Tank m_lookatPlayer target HUD
-bool g_optDamageSourceHud = false;
-bool g_optFriendlyFireHud = false;
-bool g_optSiAggroHud = false;      // SI m_lookatPlayer == local player
-bool g_optWitchRageHud = false;    // Witch m_rage / m_wanderRage
-bool g_optWitchHpHud = false;      // Witch checkpoint damage estimate HUD
-bool g_optBossDmgBoardHud = false; // post tank_killed / witch_killed damage ranking
-bool g_optIgniteHud = false;       // zombie_ignited on Witch / Tank toast
-int g_damageSourceHudMode = 0; // 0=teammates, 1=all sources
 bool g_optWorldFriendlyFireDmgNum = false;
 // Adrenaline duration HUD — ampule + ECG (not glass-stripe panels).
 // Shove fatigue / cooldown HUD — punch dial (not glass / not adren ampule).

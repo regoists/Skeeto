@@ -20,6 +20,8 @@
 #include <cstring>
 #include <cwchar>
 
+bool g_optBossDmgBoardHud = false; // post tank_killed / witch_killed damage ranking
+
 // Boss damage board: owns Tank/Witch damage baselines, listen-host
 // contributions, the board rows, its layout state and Paint.
 
