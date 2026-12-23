@@ -82,3 +82,65 @@ int main() {
 with tempfile.TemporaryDirectory(prefix="skeeto-menu-routes-") as temp:
     compile_run(fixture, Path(temp))
 print(f"PASS menu routes: {len(routes)} pages, {len(movable)} movable, row digits for 1/9/10/18/19 rows")
+
+# Drive one production page: painted digit, key handler and save count must agree.
+head = (CORE / "menu/pages/skeeto_client_feature_menu.h").read_text(encoding="utf-8-sig")
+impl = (CORE / "menu/pages/skeeto_client_feature_menu.cpp").read_text(encoding="utf-8-sig")
+page_h = (CORE / "menu/shell/skeeto_menu_page.h").read_text(encoding="utf-8-sig")
+renumber = block(page_h, r"^inline void MenuRenumberItem\(")
+table = head[head.index("enum class SiHeadMarkMenuAction"):head.index("enum class StaggerHudMenuAction")]
+at = head.index("void SiHeadMarkMenuPaint(")
+paint = "template <class Line, class Rule, class Footer, class OnOff, class Col>\n" + block(head[at:], r"^void SiHeadMarkMenuPaint\(")
+branch = block(impl, r"^\s*if \(g_menuPage == kMenuPageSiHeadMark\) \{")
+ids = sorted(set(re.findall(r"UiId::(\w+)", table + paint)))
+digits = r'''
+#include <Windows.h>
+#include <cassert>
+#include <string>
+#include <vector>
+constexpr int kMenuItemsPerPage = 9;
+enum class UiId { ''' + ",".join(ids) + r''' };
+static const wchar_t* UiText(UiId, const wchar_t* t) { return t; }
+static int MenuDesignLineH() { return 20; }
+static int MenuHintGap() { return 2; }
+static int SurfWrapDesign(int y, COLORREF, const wchar_t*, int) { return y + 20; }
+static const wchar_t* SKEETO_VERSION_W = L"0";
+static int g_menuPage = 1, g_menuSub;
+constexpr int kMenuPageSiHeadMark = 1, kMenuPageWorldHud = 2;
+static int SiHeadMarkParentSubpage() { return 0; }
+enum { kSiHeadMarkSmoker, kSiHeadMarkBoomer, kSiHeadMarkHunter, kSiHeadMarkSpitter, kSiHeadMarkJockey, kSiHeadMarkCharger, kSiHeadMarkWitch, kSiHeadMarkTank };
+static bool master, kinds[8];
+static bool SiHeadMarkEnabled() { return master; }
+static void SiHeadMarkSetEnabled(bool v) { master = v; }
+static bool SiHeadMarkKindEnabled(int k) { return kinds[k]; }
+static void SiHeadMarkSetKindEnabled(int k, bool v) { kinds[k] = v; }
+static int saves;
+static void SaveSettings() { ++saves; }
+static void EngClientCmd(const char*) {}
+''' + renumber + "\n" + helpers + table + paint + "\nstatic bool Key(int digit) {\n" + branch + "\n    return false;\n}\n" + r'''
+int main() {
+    int total = 0, expectedSaves = 0;
+    for (g_menuSub = 0; g_menuSub < MenuRowPages(kSiHeadMarkMenuItems); ++g_menuSub) {
+        std::vector<std::wstring> rows;
+        SiHeadMarkMenuPaint([&](int, COLORREF, const wchar_t* t) { if (t[0] == L'[') rows.push_back(t); },
+            [] {}, [] {}, 0, 0, 0, 0, 0, [](bool) { return L""; }, [](bool) { return COLORREF(0); });
+        for (size_t i = 0; i < rows.size(); ++i) {
+            const int digit = (int)i + 1;
+            assert(rows[i].compare(0, 3, L"[" + std::to_wstring(digit) + L"]") == 0);
+            const auto* row = MenuRowAt(kSiHeadMarkMenuItems, g_menuSub, digit);
+            // The visible digit must run the action of the row drawn there, saving once.
+            bool before[9]{ master };
+            for (int k = 0; k < 8; ++k) before[k + 1] = kinds[k];
+            assert(Key(digit) && saves == ++expectedSaves);
+            bool after[9]{ master };
+            for (int k = 0; k < 8; ++k) after[k + 1] = kinds[k];
+            for (int k = 0; k < 9; ++k) assert((before[k] != after[k]) == (k == (int)row->action));
+            ++total;
+        }
+    }
+    assert(total == (int)_countof(kSiHeadMarkMenuItems));
+}
+'''
+with tempfile.TemporaryDirectory(prefix="skeeto-menu-digits-") as temp:
+    compile_run(digits, Path(temp))
+print("PASS menu digits: painted row, action and save count agree")
