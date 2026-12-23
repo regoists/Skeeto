@@ -445,10 +445,10 @@ def main():
         r"^static (?:bool|int) g_(?:optTankSpawnNotice|optHordeNotice|tankNoticeHud\w+|tankNoticeHadLayoutFont) = [^\n]+",
         tank, re.M)
     tank_functions = ["ClampTankNoticeHud", "TankNoticeHudResetPos", "TankNoticeResetSettings",
-                      "TankNoticeLoadLayoutSetting", "TankNoticeFinishSettings", "TankNoticeSettingsLoadEnd"]
+                      "TankNoticeFinishSettings", "TankNoticeSettingsLoadEnd"]
     tank_settings = "\n".join(block(tank, rf"^(?:void|bool) {name}\([^\n]*\) \{{")
                                for name in tank_functions)
-    tank_settings += "\n" + tank[tank.index("static void TankNoticeSettingsSave("):]
+    tank_settings += "\n" + tank[tank.index("static const SkeetoSettingsField kTankNoticeHudFields[]"):]
     voice_defs = re.findall(r"^(?:bool|int) g_\w+ = [^\n]+", voice, re.M)
     script_settings = script[script.index("void ScriptExtrasSettingsResetDefaults("):]
     script_parry_defs = re.findall(
@@ -474,8 +474,7 @@ def main():
     assert "SkeetoSettingsResetAll();" in load
     assert not any("TankNoticeLoadLayoutSetting(" in line for line in load.splitlines())
     assert not any("TabBoardLoadSetting(" in line for line in load.splitlines())
-    tank_line = "        { bool __tnLayout = false; if (TankNoticeLoadLayoutSetting(line, __tnLayout)) continue; }\n"
-    calls = tank_line
+    calls = ""
     stock_save = ""
     assert "HudHideSaveSettings(f);" not in bus
     assert "ChapStatsSaveSettings(f);" not in bus

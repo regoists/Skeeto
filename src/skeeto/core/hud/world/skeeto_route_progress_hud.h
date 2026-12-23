@@ -10,5 +10,4 @@ extern bool g_routeProgressAbs;
 extern int g_routeProgressX;
 extern int g_routeProgressY;
 extern bool g_routeProgressSound;
-void RouteProgressSettingsResetDefaults();
 void RouteProgressHudPaint();

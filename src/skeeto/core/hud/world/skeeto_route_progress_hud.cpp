@@ -66,44 +66,20 @@ void RouteProgressHudPaint() {
 	SurfFill(trackX, trackY, trackX + filled, trackY + trackH);
 }
 
-
 bool g_routeProgressSound = true;
 
-void RouteProgressSettingsResetDefaults() {
-	g_routeProgressSound = true;
-	g_optRouteProgressHud = false;
-	g_routeProgressMode = 0;
-	g_routeProgressAbs = false;
-	g_routeProgressX = 0;
-	g_routeProgressY = 120;
-}
+static const SkeetoSettingsField kRouteProgressHudFields[] = {
+	SkeetoField("route_progress_hud", g_optRouteProgressHud),
+	SkeetoField("route_progress_abs", g_routeProgressAbs),
+	SkeetoField("route_progress_x", g_routeProgressX),
+	SkeetoField("route_progress_y", g_routeProgressY),
+	SkeetoField("route_progress_mode", g_routeProgressMode).Normalize([](int v) -> int { return v == 1 ? 1 : 0; }),
+	SkeetoField("route_progress_sound", g_routeProgressSound),
+};
 
-static void RouteProgressSettingsSave(FILE* f) {
-	if (!f) return;
-	fprintf(f, "route_progress_hud=%d\nroute_progress_abs=%d\nroute_progress_x=%d\nroute_progress_y=%d\n",
-		g_optRouteProgressHud ? 1 : 0, g_routeProgressAbs ? 1 : 0, g_routeProgressX, g_routeProgressY);
-	fprintf(f, "route_progress_mode=%d\n", g_routeProgressMode);
-	fprintf(f, "route_progress_sound=%d\n", g_routeProgressSound ? 1 : 0);
-}
-static void RouteProgressSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	int v = 0;
-	if (!_stricmp(key, "route_progress_sound") && sscanf(value, "%d", &v) == 1)
-		g_routeProgressSound = v != 0;
-	else if (!_stricmp(key, "route_progress_hud") && sscanf(value, "%d", &v) == 1)
-		g_optRouteProgressHud = v != 0;
-	else if (!_stricmp(key, "route_progress_mode") && sscanf(value, "%d", &v) == 1)
-		g_routeProgressMode = v == 1 ? 1 : 0;
-	else if (!_stricmp(key, "route_progress_abs") && sscanf(value, "%d", &v) == 1)
-		g_routeProgressAbs = v != 0;
-	else if (!_stricmp(key, "route_progress_x") && sscanf(value, "%d", &v) == 1)
-		g_routeProgressX = v;
-	else if (!_stricmp(key, "route_progress_y") && sscanf(value, "%d", &v) == 1)
-		g_routeProgressY = v;
-}
-struct RouteProgressSettingsReg {
-	RouteProgressSettingsReg() {
-		SkeetoSettingsRegister({ "route_progress_hud", &RouteProgressSettingsSave, &RouteProgressSettingsLoad, &RouteProgressSettingsResetDefaults });
+struct RouteProgressHudSettingsReg {
+	RouteProgressHudSettingsReg() {
+		SkeetoSettingsRegisterFields("route_progress_hud", kRouteProgressHudFields);
 	}
 };
-static RouteProgressSettingsReg g_routeProgressSettingsReg;
+static RouteProgressHudSettingsReg g_routeProgressHudSettingsReg;

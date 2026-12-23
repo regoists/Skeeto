@@ -309,17 +309,16 @@ def run() -> None:
     style = re.search(r"^(?:static )?int g_throwLandStyle = [^;]+;", source, re.M)
     if not args.source_ref:
         assert style and style.group().removeprefix("static ") == "int g_throwLandStyle = kThrowStyleBeam;", "initial style must be beam"
-        assert "g_throwLandStyle = v >= 0 && v < kThrowStyleCount ? v : kThrowStyleBeam;" in source, "valid saved styles must be retained"
-        throw_defaults = function(source, "ThrowLandSettingsResetDefaults")
-        assert "ThrowLandSettingsResetDefaults();" in function(source, "LoadSettings"), "missing-key baseline must run before the ini is read"
-        assert "g_throwLandStyle = kThrowStyleBeam;" in throw_defaults, "missing style setting must default to beam"
+        assert "v >= 0 && v < kThrowStyleCount ? v : kThrowStyleBeam;" in owner, "valid saved styles must be retained"
         assert "bool g_optClientThrowLand = false;" in owner, "feature stays off by default"
         assert "int g_throwLandHz = 0;" in owner, "refresh rate must default to the original adaptive cadence"
-        assert "g_throwLandHz = 0;" in throw_defaults, "missing refresh setting must restore adaptive cadence"
         assert "bool g_throwLandOnAttack = true;" in owner, "attack-only display must be the initial default"
-        assert "g_throwLandOnAttack = true;" in throw_defaults, "existing ini without the new key uses attack-only display"
-        assert 'fprintf(f, "client_throw_land_on_attack=%d\\n", g_throwLandOnAttack ? 1 : 0);' in source, "display mode must persist"
-        assert '_stricmp(key, "client_throw_land_on_attack") && sscanf(value, "%d", &v) == 1' in function(source, "ThrowLandSettingsLoad"), "saved display mode must load"
+        # The field table restores those initializers before the ini is read.
+        for row in ('SkeetoField("client_throw_land", g_optClientThrowLand)',
+                    'SkeetoField("client_throw_land_style", g_throwLandStyle)',
+                    'SkeetoField("client_throw_land_hz", g_throwLandHz)',
+                    'SkeetoField("client_throw_land_on_attack", g_throwLandOnAttack)'):
+            assert row in owner, f"missing persisted setting: {row}"
         print("PASS defaults: beam, saved selection preserved, feature disabled", flush=True)
     code += style.group() + "\n" if style else "static int g_throwLandStyle = kThrowStyleClassic;\n"
     for name in ("ClientUxLocalThrowableKind", "ClientUxThrowAccepted", "ClientUxSvGravity", "HazHudThrowableKind", "ClientUxDrawStyledThrowPath", "ClientUxDrawThrowOverlay", "ClientUxPaintThrowLand"):

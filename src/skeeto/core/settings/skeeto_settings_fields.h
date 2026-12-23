@@ -22,6 +22,7 @@ struct SkeetoSettingsField {
 	Range range = Range::Any;
 	bool alias = false;          // accepted on load only; not reset or written
 	bool normalizeOnSave = false;
+	bool keepOnReset = false;    // a reload without the key keeps the current value
 
 	// Saturate into [low, high].
 	SkeetoSettingsField Clamp(int low, int high) const { return Ranged(Range::Clamp, low, high); }
@@ -39,6 +40,11 @@ struct SkeetoSettingsField {
 	SkeetoSettingsField OnSet(void (*fn)()) const {
 		SkeetoSettingsField f = *this;
 		f.onSet = fn;
+		return f;
+	}
+	SkeetoSettingsField KeepOnReset() const {
+		SkeetoSettingsField f = *this;
+		f.keepOnReset = true;
 		return f;
 	}
 	SkeetoSettingsField Alias() const {

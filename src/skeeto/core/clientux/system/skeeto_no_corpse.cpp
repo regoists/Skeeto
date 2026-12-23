@@ -455,19 +455,6 @@ void ClientUxPaintNoCorpse() {
 
 static bool g_loadHadDissolveCiKey = false;
 
-void NoCorpseSettingsResetDefaults() {
-	g_optClientNoCorpseSi = false;
-	g_optClientNoCorpseCi = false;
-	g_optClientCorpseDissolve = false;
-	g_optClientCorpseDissolveCi = false;
-	g_optClientDissolveRagClean = false;
-	g_dissRagCleanNextAt = 0;
-	g_optClientDissolveType = 2;
-	g_optClientDissolveMs = 550;
-	g_optIncapRoll = false;
-	g_optScorch = false;
-}
-
 void NoCorpseSettingsLoadBegin() {
 	g_loadHadDissolveCiKey = false;
 }
@@ -475,48 +462,25 @@ bool NoCorpseHadDissolveCiKey() {
 	return g_loadHadDissolveCiKey;
 }
 
-static void NoCorpseSettingsSave(FILE* f) {
-	if (!f) return;
-	fprintf(f, "client_no_corpse_si=%d\n", g_optClientNoCorpseSi ? 1 : 0);
-	fprintf(f, "client_no_corpse_ci=%d\n", g_optClientNoCorpseCi ? 1 : 0);
-	fprintf(f, "client_corpse_dissolve=%d\n", g_optClientCorpseDissolve ? 1 : 0);
-	fprintf(f, "client_corpse_dissolve_ci=%d\n", g_optClientCorpseDissolveCi ? 1 : 0);
-	fprintf(f, "client_corpse_dissolve_type=%d\n", g_optClientDissolveType);
-	fprintf(f, "client_corpse_dissolve_ms=%d\n", g_optClientDissolveMs);
-	fprintf(f, "client_dissolve_rag_clean=%d\n", g_optClientDissolveRagClean ? 1 : 0);
-	fprintf(f, "script_incap_roll=%d\n", g_optIncapRoll ? 1 : 0);
-	fprintf(f, "script_scorch=%d\n", g_optScorch ? 1 : 0);
+static const SkeetoSettingsField kNoCorpseFields[] = {
+	SkeetoField("client_no_corpse_si", g_optClientNoCorpseSi),
+	SkeetoField("client_no_corpse_ci", g_optClientNoCorpseCi),
+	SkeetoField("client_corpse_dissolve", g_optClientCorpseDissolve),
+	SkeetoField("client_corpse_dissolve_ci", g_optClientCorpseDissolveCi).OnSet([] { g_loadHadDissolveCiKey = true; }),
+	SkeetoField("client_corpse_dissolve_type", g_optClientDissolveType).Clamp(0, 3),
+	SkeetoField("client_corpse_dissolve_ms", g_optClientDissolveMs).Clamp(kDissMsMin, kDissMsMax),
+	SkeetoField("client_dissolve_rag_clean", g_optClientDissolveRagClean),
+	SkeetoField("script_incap_roll", g_optIncapRoll),
+	SkeetoField("script_scorch", g_optScorch),
+};
+
+static void NoCorpseSettingsReset() {
+	g_dissRagCleanNextAt = 0;
 }
-static void NoCorpseSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	int v = 0;
-	if (!_stricmp(key, "client_no_corpse_si") && sscanf(value, "%d", &v) == 1)
-		g_optClientNoCorpseSi = v != 0;
-	else if (!_stricmp(key, "client_no_corpse_ci") && sscanf(value, "%d", &v) == 1)
-		g_optClientNoCorpseCi = v != 0;
-	else if (!_stricmp(key, "client_corpse_dissolve") && sscanf(value, "%d", &v) == 1)
-		g_optClientCorpseDissolve = v != 0;
-	else if (!_stricmp(key, "client_corpse_dissolve_ci") && sscanf(value, "%d", &v) == 1) {
-		g_optClientCorpseDissolveCi = v != 0;
-		g_loadHadDissolveCiKey = true;
-	} else if (!_stricmp(key, "client_corpse_dissolve_type") && sscanf(value, "%d", &v) == 1) {
-		if (v < 0) v = 0;
-		if (v > 3) v = 3;
-		g_optClientDissolveType = v;
-	} else if (!_stricmp(key, "client_corpse_dissolve_ms") && sscanf(value, "%d", &v) == 1) {
-		if (v < kDissMsMin) v = kDissMsMin;
-		if (v > kDissMsMax) v = kDissMsMax;
-		g_optClientDissolveMs = v;
-	} else if (!_stricmp(key, "client_dissolve_rag_clean") && sscanf(value, "%d", &v) == 1)
-		g_optClientDissolveRagClean = v != 0;
-	else if (!_stricmp(key, "script_incap_roll") && sscanf(value, "%d", &v) == 1)
-		g_optIncapRoll = v != 0;
-	else if (!_stricmp(key, "script_scorch") && sscanf(value, "%d", &v) == 1)
-		g_optScorch = v != 0;
-}
+
 struct NoCorpseSettingsReg {
 	NoCorpseSettingsReg() {
-		SkeetoSettingsRegister({ "no_corpse", &NoCorpseSettingsSave, &NoCorpseSettingsLoad, &NoCorpseSettingsResetDefaults });
+		SkeetoSettingsRegisterFields("no_corpse", kNoCorpseFields, nullptr, &NoCorpseSettingsReset);
 	}
 };
 static NoCorpseSettingsReg g_noCorpseSettingsReg;

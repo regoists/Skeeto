@@ -57,7 +57,6 @@ static unsigned long g_mateFontTag[3]{};
 static int g_mateFontMainPx[3]{};
 static int g_mateFontTagPx[3]{};
 
-
 void ClampMateAlert() {
 	for (int i = 0; i < 3; ++i) {
 		MatePlace& p = g_matePlace[i];
@@ -76,7 +75,6 @@ void MateAlertResetKind(int kind) {
 	p.ox = 18;
 	p.oy = kMateDefY[kind];
 }
-
 
 void MateAlertInvalidateFont() {
 	for (int i = 0; i < 3; ++i) {
@@ -495,7 +493,6 @@ void MateAlertPaint() {
 	}
 }
 
-
 void MateAlertSettingsResetDefaults() {
 	g_optMateLastLife = false;
 	g_optMateSave = false;
@@ -505,85 +502,33 @@ void MateAlertSettingsResetDefaults() {
 	MateAlertResetPos();
 }
 
-static void MateAlertSettingsSave(FILE* f) {
-	if (!f) return;
-	fprintf(f,
-		"mate_alert_last=%d\n"
-		"mate_alert_save=%d\n"
-		"mate_alert_lowhp=%d\n"
-		"mate_last_texture=%d\nmate_low_texture=%d\nmate_save_texture=%d\n"
-		"mate_last_abs=%d\n"
-		"mate_last_align=%d\n"
-		"mate_last_offset_x=%d\n"
-		"mate_last_offset_y=%d\n"
-		"mate_last_scale=%d\n"
-		"mate_low_abs=%d\n"
-		"mate_low_align=%d\n"
-		"mate_low_offset_x=%d\n"
-		"mate_low_offset_y=%d\n"
-		"mate_low_scale=%d\n"
-		"mate_save_abs=%d\n"
-		"mate_save_align=%d\n"
-		"mate_save_offset_x=%d\n"
-		"mate_save_offset_y=%d\n"
-		"mate_save_scale=%d\n",
-		g_optMateLastLife ? 1 : 0,
-		g_optMateSave ? 1 : 0,
-		g_optMateLowHp ? 1 : 0,
-		g_mateAlertTexture[0] ? 1 : 0, g_mateAlertTexture[1] ? 1 : 0, g_mateAlertTexture[2] ? 1 : 0,
-		g_matePlace[0].abs ? 1 : 0, g_matePlace[0].align, g_matePlace[0].ox, g_matePlace[0].oy, g_matePlace[0].scale,
-		g_matePlace[1].abs ? 1 : 0, g_matePlace[1].align, g_matePlace[1].ox, g_matePlace[1].oy, g_matePlace[1].scale,
-		g_matePlace[2].abs ? 1 : 0, g_matePlace[2].align, g_matePlace[2].ox, g_matePlace[2].oy, g_matePlace[2].scale);
-}
-static void MateAlertSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	int v = 0;
-	if (!_stricmp(key, "mate_alert_last") && sscanf(value, "%d", &v) == 1)
-		g_optMateLastLife = v != 0;
-	else if (!_stricmp(key, "mate_alert_save") && sscanf(value, "%d", &v) == 1)
-		g_optMateSave = v != 0;
-	else if (!_stricmp(key, "mate_alert_lowhp") && sscanf(value, "%d", &v) == 1)
-		g_optMateLowHp = v != 0;
-	else if (!_stricmp(key, "mate_last_texture") && sscanf(value, "%d", &v) == 1)
-		g_mateAlertTexture[0] = v != 0;
-	else if (!_stricmp(key, "mate_low_texture") && sscanf(value, "%d", &v) == 1)
-		g_mateAlertTexture[1] = v != 0;
-	else if (!_stricmp(key, "mate_save_texture") && sscanf(value, "%d", &v) == 1)
-		g_mateAlertTexture[2] = v != 0;
-	else if (!_stricmp(key, "mate_last_abs") && sscanf(value, "%d", &v) == 1)
-		g_matePlace[0].abs = v != 0;
-	else if (!_stricmp(key, "mate_last_align") && sscanf(value, "%d", &v) == 1)
-		g_matePlace[0].align = v;
-	else if (!_stricmp(key, "mate_last_offset_x") && sscanf(value, "%d", &v) == 1)
-		g_matePlace[0].ox = v;
-	else if (!_stricmp(key, "mate_last_offset_y") && sscanf(value, "%d", &v) == 1)
-		g_matePlace[0].oy = v;
-	else if (!_stricmp(key, "mate_last_scale") && sscanf(value, "%d", &v) == 1)
-		g_matePlace[0].scale = v;
-	else if (!_stricmp(key, "mate_low_abs") && sscanf(value, "%d", &v) == 1)
-		g_matePlace[1].abs = v != 0;
-	else if (!_stricmp(key, "mate_low_align") && sscanf(value, "%d", &v) == 1)
-		g_matePlace[1].align = v;
-	else if (!_stricmp(key, "mate_low_offset_x") && sscanf(value, "%d", &v) == 1)
-		g_matePlace[1].ox = v;
-	else if (!_stricmp(key, "mate_low_offset_y") && sscanf(value, "%d", &v) == 1)
-		g_matePlace[1].oy = v;
-	else if (!_stricmp(key, "mate_low_scale") && sscanf(value, "%d", &v) == 1)
-		g_matePlace[1].scale = v;
-	else if (!_stricmp(key, "mate_save_abs") && sscanf(value, "%d", &v) == 1)
-		g_matePlace[2].abs = v != 0;
-	else if (!_stricmp(key, "mate_save_align") && sscanf(value, "%d", &v) == 1)
-		g_matePlace[2].align = v;
-	else if (!_stricmp(key, "mate_save_offset_x") && sscanf(value, "%d", &v) == 1)
-		g_matePlace[2].ox = v;
-	else if (!_stricmp(key, "mate_save_offset_y") && sscanf(value, "%d", &v) == 1)
-		g_matePlace[2].oy = v;
-	else if (!_stricmp(key, "mate_save_scale") && sscanf(value, "%d", &v) == 1)
-		g_matePlace[2].scale = v;
-}
+static const SkeetoSettingsField kMateAlertFields[] = {
+	SkeetoField("mate_alert_last", g_optMateLastLife),
+	SkeetoField("mate_alert_save", g_optMateSave),
+	SkeetoField("mate_alert_lowhp", g_optMateLowHp),
+	SkeetoField("mate_last_texture", g_mateAlertTexture[0]),
+	SkeetoField("mate_low_texture", g_mateAlertTexture[1]),
+	SkeetoField("mate_save_texture", g_mateAlertTexture[2]),
+	SkeetoField("mate_last_abs", g_matePlace[0].abs).Flag(),
+	SkeetoField("mate_last_align", g_matePlace[0].align),
+	SkeetoField("mate_last_offset_x", g_matePlace[0].ox),
+	SkeetoField("mate_last_offset_y", g_matePlace[0].oy),
+	SkeetoField("mate_last_scale", g_matePlace[0].scale),
+	SkeetoField("mate_low_abs", g_matePlace[1].abs).Flag(),
+	SkeetoField("mate_low_align", g_matePlace[1].align),
+	SkeetoField("mate_low_offset_x", g_matePlace[1].ox),
+	SkeetoField("mate_low_offset_y", g_matePlace[1].oy),
+	SkeetoField("mate_low_scale", g_matePlace[1].scale),
+	SkeetoField("mate_save_abs", g_matePlace[2].abs).Flag(),
+	SkeetoField("mate_save_align", g_matePlace[2].align),
+	SkeetoField("mate_save_offset_x", g_matePlace[2].ox),
+	SkeetoField("mate_save_offset_y", g_matePlace[2].oy),
+	SkeetoField("mate_save_scale", g_matePlace[2].scale),
+};
+
 struct MateAlertSettingsReg {
 	MateAlertSettingsReg() {
-		SkeetoSettingsRegister({ "mate_alert", &MateAlertSettingsSave, &MateAlertSettingsLoad });
+		SkeetoSettingsRegisterFields("mate_alert", kMateAlertFields);
 	}
 };
 static MateAlertSettingsReg g_mateAlertSettingsReg;

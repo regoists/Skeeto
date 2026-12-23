@@ -13,4 +13,3 @@ void VoiceHudInvalidateFont();
 void VoiceHudResetPos();
 
 void VoiceHudResetForSettingsLoad();
-bool VoiceHudLoadSetting(const char* line);

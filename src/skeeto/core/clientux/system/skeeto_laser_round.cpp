@@ -67,74 +67,26 @@ LaserRoundHudMenuState LaserRoundMenuState() {
 void LaserRoundSetHudFont(int font) { g_laserRoundHudFont = font; }
 void LaserRoundSetHudScale(int scale) { g_laserRoundHudScale = scale; }
 
-void LaserRoundResetSettings() {
-	g_optLaserRoundNotice = false;
+static const SkeetoSettingsField kLaserRoundFields[] = {
+	SkeetoField("laser_round_notice", g_optLaserRoundNotice),
+	SkeetoField("laser_round_hud_abs", g_laserRoundHudAbs),
+	SkeetoField("laser_round_hud_align", g_laserRoundHudAlign),
+	SkeetoField("laser_round_hud_offset_x", g_laserRoundHudOffX),
+	SkeetoField("laser_round_hud_offset_y", g_laserRoundHudOffY),
+	SkeetoField("laser_round_hud_font", g_laserRoundHudFont),
+	SkeetoField("laser_round_hud_scale", g_laserRoundHudScale),
+};
+
+static void LaserRoundSettingsReset() {
 	LaserRoundHudResetPos();
-	g_laserRoundHudFont = 22;
-	g_laserRoundHudScale = 100;
-}
-
-void LaserRoundSaveSettings(FILE* f) {
-	fprintf(f,
-		"laser_round_notice=%d\n"
-		"laser_round_hud_abs=%d\n"
-		"laser_round_hud_align=%d\n"
-		"laser_round_hud_offset_x=%d\n"
-		"laser_round_hud_offset_y=%d\n"
-		"laser_round_hud_font=%d\n"
-		"laser_round_hud_scale=%d\n",
-		g_optLaserRoundNotice ? 1 : 0,
-		g_laserRoundHudAbs ? 1 : 0,
-		g_laserRoundHudAlign,
-		g_laserRoundHudOffX,
-		g_laserRoundHudOffY,
-		g_laserRoundHudFont,
-		g_laserRoundHudScale);
-}
-
-static void LaserRoundSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	int v = 0;
-	if (!strcmp(key, "laser_round_notice") && sscanf(value, "%d", &v) == 1)
-		g_optLaserRoundNotice = v != 0;
-	else if (!strcmp(key, "laser_round_hud_abs") && sscanf(value, "%d", &v) == 1)
-		g_laserRoundHudAbs = v != 0;
-	else if (!strcmp(key, "laser_round_hud_align") && sscanf(value, "%d", &v) == 1)
-		g_laserRoundHudAlign = v;
-	else if (!strcmp(key, "laser_round_hud_offset_x") && sscanf(value, "%d", &v) == 1)
-		g_laserRoundHudOffX = v;
-	else if (!strcmp(key, "laser_round_hud_offset_y") && sscanf(value, "%d", &v) == 1)
-		g_laserRoundHudOffY = v;
-	else if (!strcmp(key, "laser_round_hud_font") && sscanf(value, "%d", &v) == 1)
-		g_laserRoundHudFont = v;
-	else if (!strcmp(key, "laser_round_hud_scale") && sscanf(value, "%d", &v) == 1)
-		g_laserRoundHudScale = v;
-}
-
-bool LaserRoundLoadSetting(const char* line) {
-	const char* eq = strchr(line, '=');
-	if (!eq || eq <= line) return false;
-	char key[64];
-	const size_t n = (size_t)(eq - line);
-	if (n >= sizeof(key)) return false;
-	memcpy(key, line, n);
-	key[n] = 0;
-	if (strcmp(key, "laser_round_notice") && strcmp(key, "laser_round_hud_abs")
-		&& strcmp(key, "laser_round_hud_align") && strcmp(key, "laser_round_hud_offset_x")
-		&& strcmp(key, "laser_round_hud_offset_y") && strcmp(key, "laser_round_hud_font")
-		&& strcmp(key, "laser_round_hud_scale"))
-		return false;
-	LaserRoundSettingsLoad(key, eq + 1);
-	return true;
 }
 
 struct LaserRoundSettingsReg {
 	LaserRoundSettingsReg() {
-		SkeetoSettingsRegister({ "laser_round", &LaserRoundSaveSettings, &LaserRoundSettingsLoad, &LaserRoundResetSettings });
+		SkeetoSettingsRegisterFields("laser_round", kLaserRoundFields, nullptr, &LaserRoundSettingsReset, true);
 	}
 };
 static LaserRoundSettingsReg g_laserRoundSettingsReg;
-
 // Model Recv calls the native proxy first and publishes only a candidate index.
 // Paint owns the chapter scan, title cache, and hook installation/restoration.
 int LaserRoundModelKey() {

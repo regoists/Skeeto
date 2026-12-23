@@ -52,92 +52,30 @@ void LastMusicInvalidateFont() {
 	g_lastMusicHudFontTall = 0;
 }
 
-void LastMusicResetSettings() {
-	g_optLastMusic = false;
-	g_lastMusicAutoStop = true;
-	g_lastMusicNotice = true;
-	g_lastMusicHudScale = 100;
-	g_lastMusicHudX = 0;
-	g_lastMusicHudY = 120;
-	g_lastMusicHudAbs = false;
+static const SkeetoSettingsField kLastMusicFields[] = {
+	SkeetoField("last_music_enabled", g_optLastMusic),
+	SkeetoField("last_music_mode", g_lastMusicMode).Normalize([](int v) -> int { return v >= 0 && v < 5 ? v : 2; }),
+	SkeetoField("last_music_volume", g_lastMusicVolume).Clamp(0, 100),
+	SkeetoField("last_music_volume_step", g_lastMusicVolumeStep).Normalize([](int v) -> int { return v == 1 || v == 5 || v == 10 || v == 20 ? v : 5; }),
+	SkeetoField("last_music_auto_stop", g_lastMusicAutoStop),
+	SkeetoField("last_music_notice", g_lastMusicNotice),
+	SkeetoField("last_music_hud_scale", g_lastMusicHudScale).Normalize(&HudClampScale),
+	SkeetoField("last_music_hud_x", g_lastMusicHudX).Normalize([](int v) -> int { return ClampAdd(v, 0, -4096, 7680); }),
+	SkeetoField("last_music_hud_y", g_lastMusicHudY).Normalize([](int v) -> int { return ClampAdd(v, 0, -4096, 4320); }),
+	SkeetoField("last_music_hud_abs", g_lastMusicHudAbs).Flag(),
+};
+
+static void LastMusicSettingsReset() {
 	g_lastMusicAdjustSel = 0;
 	g_lastMusicNoticeUntil = 0;
-	g_lastMusicMode = 2;
-	g_lastMusicVolume = 100;
-	g_lastMusicVolumeStep = 5;
-}
-
-bool LastMusicLoadSetting(const char* line) {
-	int v = 0;
-	if (sscanf(line, "last_music_enabled=%d", &v) == 1) {
-		g_optLastMusic = v != 0;
-		return true;
-	}
-	if (sscanf(line, "last_music_notice=%d", &v) == 1) {
-		g_lastMusicNotice = v != 0;
-		return true;
-	}
-	if (sscanf(line, "last_music_hud_scale=%d", &v) == 1) {
-		g_lastMusicHudScale = HudClampScale(v);
-		return true;
-	}
-	if (sscanf(line, "last_music_hud_x=%d", &v) == 1) {
-		g_lastMusicHudX = ClampAdd(v, 0, -4096, 7680);
-		return true;
-	}
-	if (sscanf(line, "last_music_hud_y=%d", &v) == 1) {
-		g_lastMusicHudY = ClampAdd(v, 0, -4096, 4320);
-		return true;
-	}
-	if (sscanf(line, "last_music_hud_abs=%d", &v) == 1) {
-		g_lastMusicHudAbs = v != 0;
-		return true;
-	}
-	if (sscanf(line, "last_music_auto_stop=%d", &v) == 1) {
-		g_lastMusicAutoStop = v != 0;
-		return true;
-	}
-	if (sscanf(line, "last_music_mode=%d", &v) == 1) {
-		g_lastMusicMode = v >= 0 && v < 5 ? v : 2;
-		return true;
-	}
-	if (sscanf(line, "last_music_volume=%d", &v) == 1) {
-		g_lastMusicVolume = v < 0 ? 0 : v > 100 ? 100 : v;
-		return true;
-	}
-	if (sscanf(line, "last_music_volume_step=%d", &v) == 1) {
-		g_lastMusicVolumeStep = v == 1 || v == 5 || v == 10 || v == 20 ? v : 5;
-		return true;
-	}
-	return false;
-}
-
-void LastMusicSaveSettings(FILE* f) {
-	fprintf(f,
-	        "last_music_enabled=%d\nlast_music_mode=%d\nlast_music_volume=%d\nlast_music_volume_step=%d\nlast_music_"
-	        "auto_stop=%d\nlast_music_notice=%d\nlast_music_hud_scale=%d\nlast_music_hud_x=%d\nlast_music_hud_y=%"
-	        "d\nlast_music_hud_abs=%d\n",
-	        g_optLastMusic ? 1 : 0, g_lastMusicMode, g_lastMusicVolume, g_lastMusicVolumeStep,
-	        g_lastMusicAutoStop ? 1 : 0, g_lastMusicNotice ? 1 : 0, g_lastMusicHudScale, g_lastMusicHudX,
-	        g_lastMusicHudY, g_lastMusicHudAbs ? 1 : 0);
-}
-
-static void LastMusicSettingsLoad(const char* key, const char* value) {
-	if (!key || !key[0] || !value) return;
-	if (strncmp(key, "last_music_", 11) != 0) return;
-	char line[256];
-	const int n = snprintf(line, sizeof(line), "%s=%s", key, value);
-	if (n <= 0 || n >= (int)sizeof(line)) return;
-	LastMusicLoadSetting(line);
 }
 
 struct LastMusicSettingsReg {
 	LastMusicSettingsReg() {
-		SkeetoSettingsRegister({ "last_music", &LastMusicSaveSettings, &LastMusicSettingsLoad, &LastMusicResetSettings });
+		SkeetoSettingsRegisterFields("last_music", kLastMusicFields, nullptr, &LastMusicSettingsReset, true);
 	}
 };
 static LastMusicSettingsReg g_lastMusicSettingsReg;
-
 void LastMusicApplyMenuAction(LastMusicMenuAction action) {
 	switch (action) {
 	case LastMusicMenuAction::ToggleEnabled:

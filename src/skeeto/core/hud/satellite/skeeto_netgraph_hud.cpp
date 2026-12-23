@@ -399,71 +399,29 @@ void NetGraphHudPaint() {
 	SurfTextAt(mainFont, rightX, ty, qualityColor(choke), right);
 }
 
+static const SkeetoSettingsField kNetgraphHudFields[] = {
+	SkeetoField("netgraphhud", g_optNetGraphHud),
+	SkeetoField("netgraphhud_detail", g_netGraphHudDetail),
+	SkeetoField("netgraphhud_abs", g_netGraphHudAbs),
+	SkeetoField("netgraphhud_align", g_netGraphHudAlign),
+	SkeetoField("netgraphhud_offset_x", g_netGraphHudOffX),
+	SkeetoField("netgraphhud_offset_y", g_netGraphHudOffY),
+	SkeetoField("netgraphhud_font", g_netGraphHudFont),
+	SkeetoField("netgraphhud_scale", g_netGraphHudScale),
+	SkeetoField("netgraphhud_texture", g_netGraphHudTexture),
+};
 
-static void NetGraphSettingsSave(FILE* f) {
-	if (!f) return;
-	fprintf(f,
-		"netgraphhud=%d\n"
-		"netgraphhud_detail=%d\n"
-		"netgraphhud_abs=%d\n"
-		"netgraphhud_align=%d\n"
-		"netgraphhud_offset_x=%d\n"
-		"netgraphhud_offset_y=%d\n"
-		"netgraphhud_font=%d\n"
-		"netgraphhud_scale=%d\n"
-		"netgraphhud_texture=%d\n",
-		g_optNetGraphHud ? 1 : 0,
-		g_netGraphHudDetail,
-		g_netGraphHudAbs ? 1 : 0,
-		g_netGraphHudAlign,
-		g_netGraphHudOffX,
-		g_netGraphHudOffY,
-		g_netGraphHudFont,
-		g_netGraphHudScale, g_netGraphHudTexture ? 1 : 0);
-}
-static void NetGraphSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	int v = 0;
-	if (!_stricmp(key, "netgraphhud") && sscanf(value, "%d", &v) == 1)
-		g_optNetGraphHud = v != 0;
-	else if (!_stricmp(key, "netgraphhud_texture") && sscanf(value, "%d", &v) == 1)
-		g_netGraphHudTexture = v != 0;
-	else if (!_stricmp(key, "netgraphhud_detail") && sscanf(value, "%d", &v) == 1)
-		g_netGraphHudDetail = v;
-	else if (!_stricmp(key, "netgraphhud_abs") && sscanf(value, "%d", &v) == 1)
-		g_netGraphHudAbs = v != 0;
-	else if (!_stricmp(key, "netgraphhud_align") && sscanf(value, "%d", &v) == 1)
-		g_netGraphHudAlign = v;
-	else if (!_stricmp(key, "netgraphhud_offset_x") && sscanf(value, "%d", &v) == 1)
-		g_netGraphHudOffX = v;
-	else if (!_stricmp(key, "netgraphhud_offset_y") && sscanf(value, "%d", &v) == 1)
-		g_netGraphHudOffY = v;
-	else if (!_stricmp(key, "netgraphhud_font") && sscanf(value, "%d", &v) == 1)
-		g_netGraphHudFont = v;
-	else if (!_stricmp(key, "netgraphhud_scale") && sscanf(value, "%d", &v) == 1)
-		g_netGraphHudScale = v;
-}
-void NetGraphSettingsResetDefaults() {
-	g_netGraphHudTexture = false;
-	g_optNetGraphHud = false;
-	g_netGraphHudDetail = 0;
-	g_netGraphHudAlign = 0;
-	g_netGraphHudAbs = false;
-	g_netGraphHudOffX = 24;
-	g_netGraphHudOffY = 72;
-	g_netGraphHudFont = 18;
-	g_netGraphHudScale = 100;
+static void NetgraphHudSettingsReset() {
 	g_netGraphHudLayoutFont = 18;
 	NetGraphHudClearSample();
 }
 
-struct NetGraphSettingsReg {
-	NetGraphSettingsReg() {
-		SkeetoSettingsRegister({ "netgraph_hud", &NetGraphSettingsSave, &NetGraphSettingsLoad, &NetGraphSettingsResetDefaults });
+struct NetgraphHudSettingsReg {
+	NetgraphHudSettingsReg() {
+		SkeetoSettingsRegisterFields("netgraph_hud", kNetgraphHudFields, nullptr, &NetgraphHudSettingsReset);
 	}
 };
-static NetGraphSettingsReg g_netGraphSettingsReg;
-
+static NetgraphHudSettingsReg g_netgraphHudSettingsReg;
 int NetGraphHudMenuPageCount() {
 	return MenuPageCountForItems(SinglePageMenuItemCount(kNetGraphHudMenuItems));
 }

@@ -140,7 +140,6 @@ void TankSpawnNoticePaint() {
 	}
 }
 
-
 void TankNoticeHudResetPos() {
 	g_tankNoticeHudAlign = 4;
 	g_tankNoticeHudOffX = 0;
@@ -190,72 +189,27 @@ void TankNoticeSettingsLoadEnd() {
 	TankNoticeFinishSettings(g_tankNoticeHadLayoutFont);
 }
 
-bool TankNoticeLoadLayoutSetting(const char* line, bool& hadLayoutFont) {
-	int v = 0;
-	if (sscanf(line, "tanknoticehud_layout_font=%d", &v) == 1) { g_tankNoticeHudLayoutFont = v; hadLayoutFont = true; g_tankNoticeHadLayoutFont = true; return true; }
-	if (sscanf(line, "tanknoticehud_abs=%d", &v) == 1) { g_tankNoticeHudAbs = v != 0; return true; }
-	if (sscanf(line, "tanknoticehud_align=%d", &v) == 1) { g_tankNoticeHudAlign = v; return true; }
-	if (sscanf(line, "tanknoticehud_offset_x=%d", &v) == 1) { g_tankNoticeHudOffX = v; return true; }
-	if (sscanf(line, "tanknoticehud_offset_y=%d", &v) == 1) { g_tankNoticeHudOffY = v; return true; }
-	if (sscanf(line, "tanknoticehud_font=%d", &v) == 1) { g_tankNoticeHudFont = v; return true; }
-	if (sscanf(line, "tanknoticehud_scale=%d", &v) == 1) { g_tankNoticeHudScale = v; return true; }
-	return false;
-}
-
 void TankNoticeFinishSettings(bool hadLayoutFont) {
 	g_tankNoticeHudScale = HudClampScale(g_tankNoticeHudScale);
 	if (!hadLayoutFont) g_tankNoticeHudLayoutFont = g_tankNoticeHudFont;
 	HudClampFont(&g_tankNoticeHudLayoutFont);
 }
 
-static void TankNoticeSettingsSave(FILE* f) {
-	if (!f) return;
-	fprintf(f,
-		"tank_spawn_notice=%d\n"
-		"horde_notice=%d\n"
-		"tanknoticehud_abs=%d\n"
-		"tanknoticehud_align=%d\n"
-		"tanknoticehud_offset_x=%d\n"
-		"tanknoticehud_offset_y=%d\n"
-		"tanknoticehud_font=%d\n"
-		"tanknoticehud_scale=%d\n"
-		"tanknoticehud_layout_font=%d\n",
-		g_optTankSpawnNotice ? 1 : 0,
-		g_optHordeNotice ? 1 : 0,
-		g_tankNoticeHudAbs ? 1 : 0,
-		g_tankNoticeHudAlign,
-		g_tankNoticeHudOffX,
-		g_tankNoticeHudOffY,
-		g_tankNoticeHudFont,
-		g_tankNoticeHudScale,
-		g_tankNoticeHudLayoutFont);
-}
-static void TankNoticeSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	int v = 0;
-	if (!_stricmp(key, "tank_spawn_notice") && sscanf(value, "%d", &v) == 1)
-		g_optTankSpawnNotice = v != 0;
-	else if (!_stricmp(key, "horde_notice") && sscanf(value, "%d", &v) == 1)
-		g_optHordeNotice = v != 0;
-	else if (!_stricmp(key, "tanknoticehud_layout_font") && sscanf(value, "%d", &v) == 1) {
-		g_tankNoticeHudLayoutFont = v;
-		g_tankNoticeHadLayoutFont = true;
-	} else if (!_stricmp(key, "tanknoticehud_abs") && sscanf(value, "%d", &v) == 1)
-		g_tankNoticeHudAbs = v != 0;
-	else if (!_stricmp(key, "tanknoticehud_align") && sscanf(value, "%d", &v) == 1)
-		g_tankNoticeHudAlign = v;
-	else if (!_stricmp(key, "tanknoticehud_offset_x") && sscanf(value, "%d", &v) == 1)
-		g_tankNoticeHudOffX = v;
-	else if (!_stricmp(key, "tanknoticehud_offset_y") && sscanf(value, "%d", &v) == 1)
-		g_tankNoticeHudOffY = v;
-	else if (!_stricmp(key, "tanknoticehud_font") && sscanf(value, "%d", &v) == 1)
-		g_tankNoticeHudFont = v;
-	else if (!_stricmp(key, "tanknoticehud_scale") && sscanf(value, "%d", &v) == 1)
-		g_tankNoticeHudScale = v;
-}
-struct TankNoticeSettingsReg {
-	TankNoticeSettingsReg() {
-		SkeetoSettingsRegister({ "tank_notice_hud", &TankNoticeSettingsSave, &TankNoticeSettingsLoad });
+static const SkeetoSettingsField kTankNoticeHudFields[] = {
+	SkeetoField("tank_spawn_notice", g_optTankSpawnNotice),
+	SkeetoField("horde_notice", g_optHordeNotice),
+	SkeetoField("tanknoticehud_abs", g_tankNoticeHudAbs),
+	SkeetoField("tanknoticehud_align", g_tankNoticeHudAlign),
+	SkeetoField("tanknoticehud_offset_x", g_tankNoticeHudOffX),
+	SkeetoField("tanknoticehud_offset_y", g_tankNoticeHudOffY),
+	SkeetoField("tanknoticehud_font", g_tankNoticeHudFont),
+	SkeetoField("tanknoticehud_scale", g_tankNoticeHudScale).KeepOnReset(),
+	SkeetoField("tanknoticehud_layout_font", g_tankNoticeHudLayoutFont).OnSet([] { g_tankNoticeHadLayoutFont = true; }),
+};
+
+struct TankNoticeHudSettingsReg {
+	TankNoticeHudSettingsReg() {
+		SkeetoSettingsRegisterFields("tank_notice_hud", kTankNoticeHudFields);
 	}
 };
-static TankNoticeSettingsReg g_tankNoticeSettingsReg;
+static TankNoticeHudSettingsReg g_tankNoticeHudSettingsReg;

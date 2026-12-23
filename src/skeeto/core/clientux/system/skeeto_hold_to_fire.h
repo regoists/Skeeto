@@ -1,11 +1,11 @@
 #pragma once
+bool HoldSemiMenuKey(int digit);
 // Hold-to-fire for semi-autos + shotgun auto-reload — true TU API.
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
 #include <Windows.h>
 
-void HoldSemiSettingsResetDefaults();
 void ClientUxHoldSemiPump();
 void ClampHoldSemiRate();
 void HoldSemiShutdownHookThread();

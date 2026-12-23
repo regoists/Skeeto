@@ -59,7 +59,6 @@ void ClockInvalidateFont() {
 	g_clockDateFontTall = 0;
 }
 
-
 void ClockResetPos() {
 	g_clockAlign = 1;
 	g_clockOffX = 16;
@@ -217,61 +216,24 @@ void ClockPaintHud() {
 	}
 }
 
-static void ClockSettingsSave(FILE* f) {
-	if (!f) return;
-	fprintf(f,
-		"clock=%d\n"
-		"clock_align=%d\n"
-		"clock_abs=%d\n"
-		"clock_offset_x=%d\n"
-		"clock_offset_y=%d\n"
-		"clock_font=%d\n"
-		"clock_scale=%d\n"
-		"clock_layout_font=%d\nclock_texture=%d\n",
-		g_optClock ? 1 : 0, g_clockAlign, g_clockAbs ? 1 : 0,
-		g_clockOffX, g_clockOffY, g_clockFont, g_clockScale, g_clockLayoutFont, g_clockTexture ? 1 : 0);
-}
-static void ClockSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	int v = 0;
-	if (!_stricmp(key, "clock") && sscanf(value, "%d", &v) == 1)
-		g_optClock = v != 0;
-	else if (!_stricmp(key, "clock_texture") && sscanf(value, "%d", &v) == 1)
-		g_clockTexture = v != 0;
-	else if (!_stricmp(key, "clock_align") && sscanf(value, "%d", &v) == 1)
-		g_clockAlign = v;
-	else if (!_stricmp(key, "clock_abs") && sscanf(value, "%d", &v) == 1)
-		g_clockAbs = v != 0;
-	else if (!_stricmp(key, "clock_offset_x") && sscanf(value, "%d", &v) == 1)
-		g_clockOffX = v;
-	else if (!_stricmp(key, "clock_offset_y") && sscanf(value, "%d", &v) == 1)
-		g_clockOffY = v;
-	else if (!_stricmp(key, "clock_font") && sscanf(value, "%d", &v) == 1)
-		g_clockFont = v;
-	else if (!_stricmp(key, "clock_scale") && sscanf(value, "%d", &v) == 1)
-		g_clockScale = v;
-	else if (!_stricmp(key, "clock_layout_font") && sscanf(value, "%d", &v) == 1) {
-		g_clockLayoutFont = v;
-		g_clockHudSawLayoutFont = true;
-	}
-}
-void ClockSettingsResetDefaults() {
-	g_optClock = false;
-	g_clockTexture = false;
-	g_clockAlign = 1;
-	g_clockAbs = false;
-	g_clockOffX = 16;
-	g_clockOffY = 16;
-	g_clockFont = 26;
-}
+static const SkeetoSettingsField kClockHudFields[] = {
+	SkeetoField("clock", g_optClock),
+	SkeetoField("clock_align", g_clockAlign),
+	SkeetoField("clock_abs", g_clockAbs),
+	SkeetoField("clock_offset_x", g_clockOffX),
+	SkeetoField("clock_offset_y", g_clockOffY),
+	SkeetoField("clock_font", g_clockFont),
+	SkeetoField("clock_scale", g_clockScale),
+	SkeetoField("clock_layout_font", g_clockLayoutFont).OnSet([] { g_clockHudSawLayoutFont = true; }),
+	SkeetoField("clock_texture", g_clockTexture),
+};
 
-struct ClockSettingsReg {
-	ClockSettingsReg() {
-		SkeetoSettingsRegister({ "clock_hud", &ClockSettingsSave, &ClockSettingsLoad, &ClockSettingsResetDefaults });
+struct ClockHudSettingsReg {
+	ClockHudSettingsReg() {
+		SkeetoSettingsRegisterFields("clock_hud", kClockHudFields);
 	}
 };
-static ClockSettingsReg g_clockSettingsReg;
-
+static ClockHudSettingsReg g_clockHudSettingsReg;
 int ClockHudMenuPageCount() {
 	return MenuPageCountForItems(SinglePageMenuItemCount(kClockHudMenuItems));
 }

@@ -13,5 +13,4 @@ extern int g_glowStateColor[kGlowStateCvarCount];
 extern int g_glowStateSel;
 extern int g_survivorGlowRenderSel;
 
-void GlowSettingsResetDefaults();
 void GlowSettingsLoadBegin();

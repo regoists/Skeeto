@@ -24,14 +24,6 @@ int g_holdSemiRate = kHoldSemiRateDefault;
 bool g_optShotgunReloadPump = false;  // auto reload while a pump shotgun is in hand
 bool g_optShotgunReloadAuto = false;  // auto reload while an auto shotgun is in hand
 
-void HoldSemiSettingsResetDefaults() {
-	g_optClientHoldSemiFire = false;
-	g_optClientHoldSemiAac = false;
-	g_holdSemiRate = kHoldSemiRateDefault;
-	g_optShotgunReloadPump = false;
-	g_optShotgunReloadAuto = false;
-}
-
 static constexpr int kHoldSemiRateCount = 6;
 static constexpr DWORD kHoldSemiRateBase[kHoldSemiRateCount] = { 50, 90, 130, 160, 200, 250 };
 static constexpr DWORD kHoldSemiRateSpan[kHoldSemiRateCount] = { 10, 20, 40, 40, 60, 50 };
@@ -253,7 +245,6 @@ static bool HoldSemiReloadMouseInput(const char* key, INPUT* out) {
 	} else return false;
 	return true;
 }
-
 
 static bool HoldSemiBindingDown(const char* command, WORD fallback) {
 	const char* key = EngLookupBinding(command);
@@ -674,7 +665,6 @@ void ClientUxHoldSemiPump() {
 	}
 }
 
-
 const wchar_t* HoldSemiStatusText() {
 	return g_holdSemiStatus;
 }
@@ -687,33 +677,20 @@ DWORD HoldSemiCycleSpanMs() {
 unsigned HoldSemiClickCount() { return g_holdSemiClicks; }
 unsigned HoldSemiClickFailCount() { return g_holdSemiClickFails; }
 
-static void HoldSemiSettingsSave(FILE* f) {
-	if (!f) return;
-	fprintf(f, "client_hold_semiauto_fire=%d\n", g_optClientHoldSemiFire ? 1 : 0);
-	fprintf(f, "client_hold_semiauto_aac=%d\n", g_optClientHoldSemiAac ? 1 : 0);
-	fprintf(f, "client_hold_semiauto_rate=%d\n", g_holdSemiRate);
-	fprintf(f, "shotgun_autoreload_pump=%d\n", g_optShotgunReloadPump ? 1 : 0);
-	fprintf(f, "shotgun_autoreload_auto=%d\n", g_optShotgunReloadAuto ? 1 : 0);
-}
-static void HoldSemiSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	int v = 0;
-	if (!_stricmp(key, "client_hold_semiauto_fire") && sscanf(value, "%d", &v) == 1)
-		g_optClientHoldSemiFire = v != 0;
-	else if (!_stricmp(key, "client_hold_semiauto_aac") && sscanf(value, "%d", &v) == 1)
-		g_optClientHoldSemiAac = v != 0;
-	else if (!_stricmp(key, "client_hold_semiauto_rate") && sscanf(value, "%d", &v) == 1) {
-		g_holdSemiRate = (v < 0) ? 0 : ((v >= kHoldSemiRateCount) ? kHoldSemiRateCount - 1 : v);
-	} else if (!_stricmp(key, "shotgun_autoreload_pump") && sscanf(value, "%d", &v) == 1)
-		g_optShotgunReloadPump = v != 0;
-	else if (!_stricmp(key, "shotgun_autoreload_auto") && sscanf(value, "%d", &v) == 1)
-		g_optShotgunReloadAuto = v != 0;
-}
-struct HoldSemiSettingsReg {
-	HoldSemiSettingsReg() {
-		SkeetoSettingsRegister({ "hold_to_fire", &HoldSemiSettingsSave, &HoldSemiSettingsLoad, &HoldSemiSettingsResetDefaults });
+static const SkeetoSettingsField kHoldToFireFields[] = {
+	SkeetoField("client_hold_semiauto_fire", g_optClientHoldSemiFire),
+	SkeetoField("client_hold_semiauto_aac", g_optClientHoldSemiAac),
+	SkeetoField("client_hold_semiauto_rate", g_holdSemiRate).Normalize([](int v) -> int { return (v < 0) ? 0 : ((v >= kHoldSemiRateCount) ? kHoldSemiRateCount - 1 : v); }),
+	SkeetoField("shotgun_autoreload_pump", g_optShotgunReloadPump),
+	SkeetoField("shotgun_autoreload_auto", g_optShotgunReloadAuto),
+};
+
+struct HoldToFireSettingsReg {
+	HoldToFireSettingsReg() {
+		SkeetoSettingsRegisterFields("hold_to_fire", kHoldToFireFields);
 	}
 };
+static HoldToFireSettingsReg g_holdToFireSettingsReg;
 
 bool HoldSemiMenuKey(int digit) {
 	if (g_menuPage != kMenuPageHoldSemiSetup) return false;
@@ -745,4 +722,3 @@ bool HoldSemiMenuKey(int digit) {
 	EngClientCmd("play buttons/button14");
 	return true;
 }
-static HoldSemiSettingsReg g_holdSemiSettingsReg;

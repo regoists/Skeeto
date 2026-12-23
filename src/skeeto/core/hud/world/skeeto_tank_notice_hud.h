@@ -30,6 +30,5 @@ void TankNoticeSetFont(int font);
 void TankNoticeSetScale(int scale);
 void TankNoticeHudResetPos();
 void TankNoticeResetSettings();
-bool TankNoticeLoadLayoutSetting(const char* line, bool& hadLayoutFont);
 void TankNoticeFinishSettings(bool hadLayoutFont);
 void TankNoticeSettingsLoadEnd();

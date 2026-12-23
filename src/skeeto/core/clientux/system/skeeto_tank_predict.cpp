@@ -494,7 +494,6 @@ void WorldTankPredictDrawBar(float sx, float syBot, float remainFrac) {
 	SurfFill(x0 - 3, y0, x0, y0 + trackH);
 }
 
-
 // Thin ground sector (first-draw style): 12-seg outer arc + two side rays,
 // 1px SurfLine, z+4, modest alpha. Only when live range+arc and facing exist.
 void WorldTankPredictDrawSector(int sw, int sh, const float* origin, float yawDeg,
@@ -628,39 +627,17 @@ void WorldTankPredictPaint() {
 }
 
 #include "settings/skeeto_settings_registry.h"
-void TankPredictSettingsResetDefaults() {
-	g_optWorldTankPredict = false;
-	g_optWorldTankPredictTimer = true;
-	g_optWorldTankPredictFacing = true;
-	g_optWorldTankPredictRange = true;
-	g_optWorldTankPredictTarget = true;
-}
+static const SkeetoSettingsField kTankPredictFields[] = {
+	SkeetoField("world_tank_predict", g_optWorldTankPredict),
+	SkeetoField("world_tank_predict_timer", g_optWorldTankPredictTimer),
+	SkeetoField("world_tank_predict_facing", g_optWorldTankPredictFacing),
+	SkeetoField("world_tank_predict_range", g_optWorldTankPredictRange),
+	SkeetoField("world_tank_predict_target", g_optWorldTankPredictTarget),
+};
 
-static void TankPredictSettingsSave(FILE* f) {
-	if (!f) return;
-	fprintf(f, "world_tank_predict=%d\n", g_optWorldTankPredict ? 1 : 0);
-	fprintf(f, "world_tank_predict_timer=%d\n", g_optWorldTankPredictTimer ? 1 : 0);
-	fprintf(f, "world_tank_predict_facing=%d\n", g_optWorldTankPredictFacing ? 1 : 0);
-	fprintf(f, "world_tank_predict_range=%d\n", g_optWorldTankPredictRange ? 1 : 0);
-	fprintf(f, "world_tank_predict_target=%d\n", g_optWorldTankPredictTarget ? 1 : 0);
-}
-static void TankPredictSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	int v = 0;
-	if (!_stricmp(key, "world_tank_predict") && sscanf(value, "%d", &v) == 1)
-		g_optWorldTankPredict = v != 0;
-	else if (!_stricmp(key, "world_tank_predict_timer") && sscanf(value, "%d", &v) == 1)
-		g_optWorldTankPredictTimer = v != 0;
-	else if (!_stricmp(key, "world_tank_predict_facing") && sscanf(value, "%d", &v) == 1)
-		g_optWorldTankPredictFacing = v != 0;
-	else if (!_stricmp(key, "world_tank_predict_range") && sscanf(value, "%d", &v) == 1)
-		g_optWorldTankPredictRange = v != 0;
-	else if (!_stricmp(key, "world_tank_predict_target") && sscanf(value, "%d", &v) == 1)
-		g_optWorldTankPredictTarget = v != 0;
-}
 struct TankPredictSettingsReg {
 	TankPredictSettingsReg() {
-		SkeetoSettingsRegister({ "tank_predict", &TankPredictSettingsSave, &TankPredictSettingsLoad, &TankPredictSettingsResetDefaults });
+		SkeetoSettingsRegisterFields("tank_predict", kTankPredictFields);
 	}
 };
 static TankPredictSettingsReg g_tankPredictSettingsReg;

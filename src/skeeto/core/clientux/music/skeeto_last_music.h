@@ -28,9 +28,6 @@ void LastMusicResetVolume();
 int* LastMusicVolumePtr();
 void LastMusicNudgeNotice(int dx, int dy);
 
-void LastMusicResetSettings();
-bool LastMusicLoadSetting(const char* line);
-void LastMusicSaveSettings(FILE* file);
 
 void LastMusicRequestReset();
 void LastMusicOnLevelInit();

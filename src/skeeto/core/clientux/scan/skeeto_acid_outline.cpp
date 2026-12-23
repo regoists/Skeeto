@@ -537,35 +537,16 @@ void ClientUxAcidOutlinePaint() {
 	}
 }
 
-void AcidSettingsResetDefaults() {
-	g_optClientAcidOutline = false;
-	g_optClientAcidOutlineRadius = 75;
-	g_optClientAcidOutlineWidth = 3;
-	g_optClientAcidOutlineColor = 0;
-}
+static const SkeetoSettingsField kAcidOutlineFields[] = {
+	SkeetoField("client_acid_outline", g_optClientAcidOutline),
+	SkeetoField("client_acid_outline_radius", g_optClientAcidOutlineRadius).Normalize(&AcidOutlineNormRadius),
+	SkeetoField("client_acid_outline_width", g_optClientAcidOutlineWidth).Clamp(1, 4),
+	SkeetoField("client_acid_outline_color", g_optClientAcidOutlineColor).Normalize(&AcidOutlineNormColor),
+};
 
-static void AcidSettingsSave(FILE* f) {
-	if (!f) return;
-	fprintf(f, "client_acid_outline=%d\n", g_optClientAcidOutline ? 1 : 0);
-	fprintf(f, "client_acid_outline_radius=%d\n", g_optClientAcidOutlineRadius);
-	fprintf(f, "client_acid_outline_width=%d\n", g_optClientAcidOutlineWidth);
-	fprintf(f, "client_acid_outline_color=%d\n", g_optClientAcidOutlineColor);
-}
-static void AcidSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	int v = 0;
-	if (!_stricmp(key, "client_acid_outline") && sscanf(value, "%d", &v) == 1)
-		g_optClientAcidOutline = v != 0;
-	else if (!_stricmp(key, "client_acid_outline_radius") && sscanf(value, "%d", &v) == 1)
-		g_optClientAcidOutlineRadius = AcidOutlineNormRadius(v);
-	else if (!_stricmp(key, "client_acid_outline_width") && sscanf(value, "%d", &v) == 1)
-		g_optClientAcidOutlineWidth = v < 1 ? 1 : (v > 4 ? 4 : v);
-	else if (!_stricmp(key, "client_acid_outline_color") && sscanf(value, "%d", &v) == 1)
-		g_optClientAcidOutlineColor = AcidOutlineNormColor(v);
-}
-struct AcidSettingsReg {
-	AcidSettingsReg() {
-		SkeetoSettingsRegister({ "acid_outline", &AcidSettingsSave, &AcidSettingsLoad, &AcidSettingsResetDefaults });
+struct AcidOutlineSettingsReg {
+	AcidOutlineSettingsReg() {
+		SkeetoSettingsRegisterFields("acid_outline", kAcidOutlineFields);
 	}
 };
-static AcidSettingsReg g_acidSettingsReg;
+static AcidOutlineSettingsReg g_acidOutlineSettingsReg;

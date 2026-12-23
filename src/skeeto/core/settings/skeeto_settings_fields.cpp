@@ -12,7 +12,7 @@ static int FieldValue(const SkeetoSettingsField& field, int v) {
 void SkeetoSettingsFieldsReset(const SkeetoSettingsField* fields, int count) {
 	for (int i = 0; i < count; ++i) {
 		const SkeetoSettingsField& field = fields[i];
-		if (field.key && !field.alias) field.set(field.storage, field.fallback);
+		if (field.key && !field.alias && !field.keepOnReset) field.set(field.storage, field.fallback);
 	}
 }
 

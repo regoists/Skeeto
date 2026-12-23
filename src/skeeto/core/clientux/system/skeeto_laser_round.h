@@ -26,9 +26,6 @@ void LaserRoundSetHudScale(int scale);
 void LaserRoundHudResetPos();
 void LaserRoundHudNudgeScreen(int dx, int dy);
 void ClampLaserRoundHud();
-void LaserRoundResetSettings();
-void LaserRoundSaveSettings(FILE* file);
-bool LaserRoundLoadSetting(const char* line);
 
 void LaserRoundRequestArm();
 void LaserRoundRequestClear();

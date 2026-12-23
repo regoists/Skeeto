@@ -449,7 +449,6 @@ void ClientUxOnWeaponReloadClank(void* ev) {
 	}
 }
 
-
 void ClientUxPlayLowAmmoClick() {
 	if (!SkeetoFeaturesOn() || !g_optClientLowAmmoSound) return;
 	ClientUxPlayGamesound("lasc/click.mp3");
@@ -636,55 +635,21 @@ void ClientUxLowAmmoPaintTick() {
 }
 
 #include "settings/skeeto_settings_registry.h"
-void ScreenFadeSettingsResetDefaults() {
-	g_optClientLowAmmoSound = false;
-	g_optClientLowHealthCue = false;
-	g_optClientHealFade = false;
-	g_optClientEmptyMagSound = false;
-	g_optClientShellImpact = false;
-	g_optClientClankReload = false;
-	g_optGunFeel = false;
-	g_gunFeelPreset = 0;
-	g_gunFeelGain = 55;
-}
+static const SkeetoSettingsField kScreenfadeFields[] = {
+	SkeetoField("client_heal_fade", g_optClientHealFade),
+	SkeetoField("client_low_ammo_sound", g_optClientLowAmmoSound),
+	SkeetoField("client_low_health_cue", g_optClientLowHealthCue),
+	SkeetoField("client_empty_mag_sound", g_optClientEmptyMagSound),
+	SkeetoField("client_shell_impact", g_optClientShellImpact),
+	SkeetoField("client_clank_reload", g_optClientClankReload),
+	SkeetoField("gun_feel", g_optGunFeel),
+	SkeetoField("gun_feel_preset", g_gunFeelPreset).Normalize([](int v) -> int { return v >= 0 && v <= 3 ? v : 0; }),
+	SkeetoField("gun_feel_gain", g_gunFeelGain).Clamp(0, 100),
+};
 
-static void ScreenFadeSettingsSave(FILE* f) {
-	if (!f) return;
-	fprintf(f, "client_heal_fade=%d\n", g_optClientHealFade ? 1 : 0);
-	fprintf(f, "client_low_ammo_sound=%d\n", g_optClientLowAmmoSound ? 1 : 0);
-	fprintf(f, "client_low_health_cue=%d\n", g_optClientLowHealthCue ? 1 : 0);
-	fprintf(f, "client_empty_mag_sound=%d\n", g_optClientEmptyMagSound ? 1 : 0);
-	fprintf(f, "client_shell_impact=%d\n", g_optClientShellImpact ? 1 : 0);
-	fprintf(f, "client_clank_reload=%d\n", g_optClientClankReload ? 1 : 0);
-	fprintf(f, "gun_feel=%d\n", g_optGunFeel ? 1 : 0);
-	fprintf(f, "gun_feel_preset=%d\n", g_gunFeelPreset);
-	fprintf(f, "gun_feel_gain=%d\n", g_gunFeelGain);
-}
-static void ScreenFadeSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	int v = 0;
-	if (!_stricmp(key, "client_heal_fade") && sscanf(value, "%d", &v) == 1)
-		g_optClientHealFade = v != 0;
-	else if (!_stricmp(key, "client_low_ammo_sound") && sscanf(value, "%d", &v) == 1)
-		g_optClientLowAmmoSound = v != 0;
-	else if (!_stricmp(key, "client_low_health_cue") && sscanf(value, "%d", &v) == 1)
-		g_optClientLowHealthCue = v != 0;
-	else if (!_stricmp(key, "client_empty_mag_sound") && sscanf(value, "%d", &v) == 1)
-		g_optClientEmptyMagSound = v != 0;
-	else if (!_stricmp(key, "client_shell_impact") && sscanf(value, "%d", &v) == 1)
-		g_optClientShellImpact = v != 0;
-	else if (!_stricmp(key, "client_clank_reload") && sscanf(value, "%d", &v) == 1)
-		g_optClientClankReload = v != 0;
-	else if (!_stricmp(key, "gun_feel") && sscanf(value, "%d", &v) == 1)
-		g_optGunFeel = v != 0;
-	else if (!_stricmp(key, "gun_feel_preset") && sscanf(value, "%d", &v) == 1)
-		g_gunFeelPreset = v >= 0 && v <= 3 ? v : 0;
-	else if (!_stricmp(key, "gun_feel_gain") && sscanf(value, "%d", &v) == 1)
-		g_gunFeelGain = v < 0 ? 0 : (v > 100 ? 100 : v);
-}
-struct ScreenFadeSettingsReg {
-	ScreenFadeSettingsReg() {
-		SkeetoSettingsRegister({ "screenfade", &ScreenFadeSettingsSave, &ScreenFadeSettingsLoad, &ScreenFadeSettingsResetDefaults });
+struct ScreenfadeSettingsReg {
+	ScreenfadeSettingsReg() {
+		SkeetoSettingsRegisterFields("screenfade", kScreenfadeFields);
 	}
 };
-static ScreenFadeSettingsReg g_screenFadeSettingsReg;
+static ScreenfadeSettingsReg g_screenfadeSettingsReg;
