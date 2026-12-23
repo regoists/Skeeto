@@ -45,6 +45,16 @@ void ClampBwSelfHud() {
 	ClampHudAbsCoord(g_bwSelfHudAbs, &g_bwSelfHudOffX, &g_bwSelfHudOffY, -400, 600);
 	g_bwSelfHudScale = HudClampScale(g_bwSelfHudScale);
 }
+bool g_optItemHud = false;
+int g_itemHudAlign = 4;
+bool g_itemHudAbs = false;
+int g_itemHudOffX = 150;
+int g_itemHudOffY = 90;
+int g_itemHudScale = 100;
+int g_itemHudNade = 0;
+int g_itemHudKit = 0;
+int g_itemHudPills = 0;
+DWORD g_itemHudSampleAt = 0;
 bool g_optCustomDirectorHud = false;  // our 8-player intensity bars (no vanilla cvar)
 bool g_dirHudAbs = false;
 int g_dirHudX = 0;

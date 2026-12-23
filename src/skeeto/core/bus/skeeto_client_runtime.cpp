@@ -743,16 +743,6 @@ int g_upgradeAmmoHudAlign = 4;
 int g_upgradeAmmoHudOffX = 0;
 int g_upgradeAmmoHudOffY = 0;
 int g_upgradeAmmoHudScale = 100;
-bool g_optItemHud = false;
-int g_itemHudAlign = 4;
-bool g_itemHudAbs = false;
-int g_itemHudOffX = 150;
-int g_itemHudOffY = 90;
-int g_itemHudScale = 100;
-int g_itemHudNade = 0;
-int g_itemHudKit = 0;
-int g_itemHudPills = 0;
-DWORD g_itemHudSampleAt = 0;
 // local_* INI / necola_autoload → skeeto_listen_local_settings.*
 // Listen-host only: post-hook StartMeleeSwing so cooldown follows scripts/melee
 // stock primary cooldown limits. Default off; remote untouched.
