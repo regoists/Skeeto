@@ -1,4 +1,5 @@
 #include "clientux/system/skeeto_sound_volume_runtime.h"
+#include "ui_main/skeeto_mainui_background.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "clientux/system/skeeto_sound_volume_bus_externs.h"
 #include "settings/skeeto_clientux_settings.h"
@@ -33,7 +34,6 @@ uint8_t* g_soundStartTrampoline = nullptr;
 static constexpr int kVmtEngineSoundEmitLevel = 5;
 static constexpr int kVmtEngineSoundEmitAtten = 6;
 extern void* g_audioMixerVars[];
-extern void* g_backgroundVolumeVar;
 extern DWORD g_audioMixerSyncAt;
 #include "shared/skeeto_idle_externs.h"
 

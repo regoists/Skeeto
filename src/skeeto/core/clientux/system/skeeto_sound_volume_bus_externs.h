@@ -31,7 +31,6 @@ bool VtProtectWrite(void** slot, void* neu, void** prevOut);
 bool SafeMusicHookWanted();
 bool SafeMusicReplaceStockSample(const char* name);
 int ConVarReadIntBounded(void* var, int lo, int hi);
-void BackgroundSyncVolumeFromConVar();
 int* SafeMusicVolumePtr();
 int* LastMusicVolumePtr();
 void Log(const char* fmt, ...);

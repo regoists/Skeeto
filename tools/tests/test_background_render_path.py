@@ -11,7 +11,7 @@ def function(text, signature):
         depth+=(text[end]=='{')-(text[end]=='}');end+=1
     return text[start:end]
 def main():
-    text=locate('skeeto_client_runtime.cpp').read_text(encoding='utf-8')
+    text=locate('skeeto_mainui_background.cpp').read_text(encoding='utf-8')
     fixture=r'''
 #include <windows.h>
 #include <cassert>

@@ -3,6 +3,7 @@
 #include <Windows.h>
 #include <atomic>
 #include <cstdint>
+#include "ui_main/skeeto_mainui_background.h"
 
 void MainUiShortcutRequest(int which);
 void MainUiSetEnabled(bool on);
@@ -40,12 +41,10 @@ extern int g_mainUiFlyout;
 extern char g_mainUiLastCommand[64];
 extern int g_mainUiNotice;
 extern std::atomic_bool g_mainUiUnderlay;
-extern bool g_backgroundGameUiHooked;
 extern int g_mainUiBackdrop;
 extern int g_mainUiAddonsState;
 extern DWORD g_mainUiAddonsReadAt;
 extern bool g_optBackgroundEngine;
-extern bool g_backgroundWasMenuActive;
 extern std::atomic_int g_mainUiRequest;
 extern std::atomic_bool g_mainUiBackgroundOnly;
 extern int g_mainUiBackdropRgb;

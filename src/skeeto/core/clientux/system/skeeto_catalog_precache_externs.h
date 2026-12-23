@@ -2,6 +2,7 @@
 #include "clientux/combat/skeeto_hit_feedback.h"
 #include <Windows.h>
 #include <atomic>
+#include "ui_main/skeeto_mainui_background.h"
 
 extern void* g_engine;
 extern std::atomic_bool g_run;
@@ -20,7 +21,6 @@ extern char g_gameL4d2Dir[];
 extern bool g_optFeedbackWorkshopRecovery;
 using PrecacheParticleFn = int(__cdecl*)(const char*);
 extern PrecacheParticleFn g_precache;
-bool BackgroundPtrInModule(const void* p, HMODULE mod);
 
 bool SkeetoFeaturesOn();
 bool DlcEngineGlobTried();

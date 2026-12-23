@@ -203,10 +203,13 @@ def run(work, name, source, extra=()):
 
 def main():
     bus = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
+    bridge = locate("skeeto_mainui_background.cpp").read_text(encoding="utf-8-sig")
     xhair = locate("skeeto_xhair_runtime.cpp").read_text(encoding="utf-8-sig")
-    background = "\n".join(block(bus, pattern) for pattern in (
+    background = "\n".join(block(bridge, pattern) for pattern in (
         r"^static bool BackgroundCoreWanted\(\) \{", r"^static bool BackgroundEnsureInitialized\(\) \{",
-        r"^void BackgroundApplyConfig\(\) \{", r"^static void BackgroundLifecyclePump\(\) \{"))
+        r"^void BackgroundApplyConfig\(\) \{", r"^void BackgroundLifecyclePump\(\) \{"))
+    # The host worker still drains the music lifecycles ahead of the background handoff.
+    assert ("SkeetoSafeMusicLifecyclePump();\n\t\t\tSkeetoLastMusicLifecyclePump();\n\t\t\tBackgroundLifecyclePump();") in bus
     hooks = "\n".join(block(bus, pattern) for pattern in (
         r"^bool VtProtectWrite\([^;\n]+\) \{", r"^void EnsureServerGameHooks\(\) \{"))
     load = block(bus, r"^static void LoadSettings\(\) \{")
