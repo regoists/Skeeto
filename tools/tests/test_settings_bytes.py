@@ -23,7 +23,8 @@ GOLDEN = ROOT / "tools/tests/settings_bytes_golden.txt"
 NAME = "skeeto_setting.ini"
 PROBE = r'''
 #include "bus/skeeto_client_runtime.cpp"
-int main() { LoadSettings(); SaveSettings(); return 0; }
+// "again" repeats initialization in one process before saving.
+int main(int argc, char**) { LoadSettings(); if (argc > 1) LoadSettings(); SaveSettings(); return 0; }
 '''
 
 # Retired spellings and order-dependent migrations, each in isolation.
@@ -82,12 +83,13 @@ def build_probe(source_root: Path, work: Path) -> Path:
     return exe
 
 
-def run_probe(exe: Path, folder: Path, content: str | None) -> bytes:
-    folder.mkdir()
+def run_probe(exe: Path, folder: Path, content: str | None, *args: str) -> bytes:
+    """Run in folder; a second run on the same folder is a restart."""
+    folder.mkdir(exist_ok=True)
     ini = folder / NAME
     if content is not None:
         ini.write_bytes(content.encode("utf-8"))
-    result = subprocess.run([str(exe)], cwd=folder, capture_output=True, timeout=60)
+    result = subprocess.run([str(exe), *args], cwd=folder, capture_output=True, timeout=60)
     assert result.returncode == 0, f"{folder.name}: probe exit {result.returncode}"
     return ini.read_bytes()
 
@@ -146,6 +148,17 @@ def main():
         with ThreadPoolExecutor(max_workers=8) as pool:
             outputs = dict(zip(cases, pool.map(
                 lambda item: run_probe(exe, work / item[0], item[1]), cases.items())))
+            repeated = dict(zip(cases, pool.map(
+                lambda item: run_probe(exe, work / ("again-" + item[0]), item[1], "again"), cases.items())))
+            # A second load in one process reads either the untouched input or the file the
+            # first load rewrote. Anything else is state leaking between loads.
+            def restarted(item):
+                folder = work / ("restart-" + item[0])
+                run_probe(exe, folder, item[1])
+                return run_probe(exe, folder, None)
+            restarts = dict(zip(cases, pool.map(restarted, cases.items())))
+        differs = [name for name in cases if repeated[name] not in (outputs[name], restarts[name])]
+        assert not differs, f"repeated initialization leaks state: {differs}"
         outputs = {"default": default, **outputs}
     for name, (_, kept) in ROUNDTRIP.items():
         assert kept in outputs[name].decode("utf-8").splitlines(), f"{name}: {kept} did not survive load and save"
