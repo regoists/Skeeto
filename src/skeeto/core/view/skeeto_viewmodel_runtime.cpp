@@ -196,7 +196,7 @@ void ViewModelMenuAdjust(int direction) {
     ViewModelEdited(*pose);
 }
 void ViewModelMenuKey(int digit) {
-    if (digit == 0) { ViewModelRequestSave(); MenuNavigate(0); return; }
+    if (digit == 0) { ViewModelRequestSave(); MenuNavigate(kMenuPageRoot); return; }
     const auto* item = ViewModelMenuItemAt(g_menuSub, digit); if (!item) return;
     switch (item->action) {
     case ViewModelMenuAction::Enabled:

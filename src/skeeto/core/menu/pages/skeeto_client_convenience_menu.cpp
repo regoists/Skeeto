@@ -12,7 +12,7 @@ bool ClientConvenienceMenuKey(int digit) {
 	if (g_menuPage != kMenuPageClientConvenience) return false;
 
 	if (digit == 0) {
-		MenuNavigate(0, 1);
+		MenuNavigate(kMenuPageRoot, 1);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

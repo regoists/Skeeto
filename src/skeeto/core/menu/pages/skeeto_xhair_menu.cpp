@@ -218,7 +218,7 @@ bool XhairMenuAdjust(int dir) {
 bool XhairMenuKey(int digit) {
 	if (g_menuPage == kMenuPageCrosshairHub) {
 	if (digit == 0) {
-		MenuNavigate(0);
+		MenuNavigate(kMenuPageRoot);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

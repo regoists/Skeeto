@@ -82,7 +82,7 @@ std::atomic_bool g_ready{true},g_uiEnglish{false};
 static bool g_menuVisible=true,g_menuParked=false,g_optPluginPlatform=false,g_optForceMenuBind=true;
 static int g_menuPage=134,g_menuSub=0;
 static int g_navMenuSel=0,g_radarMenuSel=0,g_vmSelected=0;
-static constexpr int kMenuPageViewModel=999;
+static constexpr int kMenuPageRoot=0,kMenuPageViewModel=999;
 static int NavMenuPageFirstSetting(int,int){return 0;}
 static int RadarMenuSettingIndex(int,int,int){return 0;}
 static int ViewModelMenuPageSelection(int){return 0;}

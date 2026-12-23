@@ -30,7 +30,7 @@ bool FastLoadMenuKey(int digit) {
 		if (g_menuPage == kMenuPageFastLoadExperiments) {
 			MenuNavigate(kMenuPageFastLoad);
 		} else {
-			MenuNavigate(0);
+			MenuNavigate(kMenuPageRoot);
 		}
 		return true;
 	}

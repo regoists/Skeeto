@@ -186,7 +186,7 @@ for feedback in ("MeleeSkeet", "Level", "Skeet", "TongueCut", "MeleeCrown", "Cro
     assert f"WorldHudMenuAction::Toggle{feedback}, kMenuPageWorldNotice{feedback}" in world_items
     assert ROUTES[f"kMenuPageWorldNotice{feedback}"].paint.startswith("WorldNoticeSettingsPaint(")
 world_key_fn = function_body(source("skeeto_client_feature_menu.cpp"), "bool WorldHudPagesMenuKey(int digit) {")
-assert "MenuNavigate(notice.item ? kMenuPageWorldHud : 0);" in world_key_fn
+assert "MenuNavigate(notice.item ? kMenuPageWorldHud : kMenuPageRoot);" in world_key_fn
 assert "WorldNoticeMenuStyleBadge(g_menuPage, digit)" in world_key_fn
 assert "g_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(badge);" in world_key_fn
 assert "BwSelfHudMenuAction::ToggleStyle" in source("skeeto_voice_menu.h")

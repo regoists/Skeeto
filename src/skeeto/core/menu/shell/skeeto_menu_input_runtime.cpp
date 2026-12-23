@@ -299,7 +299,7 @@ void MenuForceClose() {
 	}
 	g_menuVisible = false;
 	g_menuParked = false;
-	MenuNavigate(0);
+	MenuNavigate(kMenuPageRoot);
 	g_menuIgnoreOpenUntil = GetTickCount() + 300;
 	MenuShow(false);
 	if (g_menuHwnd) MenuDestroyWindow();
@@ -326,7 +326,7 @@ void MenuToggle() {
 	if (GetTickCount() < g_menuIgnoreOpenUntil) return;
 	MenuReturnReset();
 	g_menuVisible = true;
-	MenuNavigate(0);
+	MenuNavigate(kMenuPageRoot);
 	g_menuIgnoreOpenUntil = GetTickCount() + 200; // ignore still-held [
 	MenuMarkDirty();
 	Log("necola-dlc menu open page=%d", g_menuPage);

@@ -18,7 +18,7 @@ static constexpr GameUiMenuItem kGameUiMenuItems[] = {
 inline bool GameUiHubMenuKey(int digit) {
 	if (g_menuPage != kMenuPageGameUi) return false;
 	if (digit == 0) {
-		MenuNavigate(0);
+		MenuNavigate(kMenuPageRoot);
 		MenuMarkDirty();
 		return true;
 	}

@@ -11,7 +11,7 @@
 bool CrashGuardHubMenuKey(int digit) {
 	if (g_menuPage == kMenuPageCrashGuard) {
 		if (digit == 0) {
-			MenuNavigate(0, 1);
+			MenuNavigate(kMenuPageRoot, 1);
 			return true;
 		}
 		const CrashGuardMenuItem* item = CrashGuardMenuItemAt(g_menuSub, digit);

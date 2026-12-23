@@ -197,7 +197,7 @@ bool WorldHudPagesMenuKey(int digit) {
 	const auto notice = WorldNoticeMenuTargetForPage(g_menuPage);
 	if (g_menuPage == kMenuPageWorldHud || notice.item) {
 		if (digit == 0) {
-			MenuNavigate(notice.item ? kMenuPageWorldHud : 0);
+			MenuNavigate(notice.item ? kMenuPageWorldHud : kMenuPageRoot);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}

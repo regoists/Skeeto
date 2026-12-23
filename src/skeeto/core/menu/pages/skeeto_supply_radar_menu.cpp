@@ -53,7 +53,7 @@ bool SupplyRadarMenuKey(int digit) {
 	if (!RadarMenuPage(g_menuPage)) return false;
 	if (digit == 0) {
 		if (g_menuPage == kMenuPageSupplyRadar) {
-			MenuNavigate(0, 1);
+			MenuNavigate(kMenuPageRoot, 1);
 		} else {
 			MenuNavigate(kMenuPageSupplyRadar); // filter and layout both open from the radar page
 		}

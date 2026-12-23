@@ -71,7 +71,7 @@ bool LocalListenHubMenuKey(int digit) {
 	}
 	if (g_menuPage == kMenuPageLocalListen) {
 		if (digit == 0) {
-			MenuNavigate(0, 1);
+			MenuNavigate(kMenuPageRoot, 1);
 			EngClientCmd("play buttons/button11");
 			return true;
 		}

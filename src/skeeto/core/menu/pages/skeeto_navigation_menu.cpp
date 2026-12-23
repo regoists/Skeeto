@@ -37,7 +37,7 @@ bool NavigationMenuKey(int digit) {
 		|| g_menuPage == kMenuPageNavWeapons)) return false;
 	const bool categoryRoot = g_menuPage == kMenuPageNavigation;
 	if (digit == 0) {
-		MenuNavigate(categoryRoot ? 0 : kMenuPageNavigation);
+		MenuNavigate(categoryRoot ? kMenuPageRoot : kMenuPageNavigation);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

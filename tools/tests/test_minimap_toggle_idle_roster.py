@@ -10,7 +10,7 @@ RESOURCE = locate("skeeto_player_resource.cpp")
 
 NAV_STUBS = r"""
 #include <cassert>
-constexpr int kMenuPageNavigation=1,kMenuPageNavDisplay=2,kMenuPageNavRoute=3,
+constexpr int kMenuPageRoot=0,kMenuPageNavigation=1,kMenuPageNavDisplay=2,kMenuPageNavRoute=3,
  kMenuPageNavSupplies=4,kMenuPageNavWeapons=5,kNavStyleSetting=46,kNavArrowColorSetting=47,kNavWorldHudSetting=51;
 constexpr int kNavRowEditMap=-1,kNavRowReload=-2,kNavRowWorldEdit=-3;
 int g_menuPage=kMenuPageNavDisplay,g_menuSub=0,g_navMenuSel=0,saveCount=0;

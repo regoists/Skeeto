@@ -4,7 +4,7 @@
 
 bool CareerArchiveMenuKey(int digit) {
 	if (g_menuPage != kMenuPageCareerArchive) return false;
-	if (digit == 0) { MenuNavigate(0); EngClientCmd("play buttons/button11"); return true; }
+	if (digit == 0) { MenuNavigate(kMenuPageRoot); EngClientCmd("play buttons/button11"); return true; }
 	const CareerArchiveMenuItem* item = MenuRowAt(kCareerArchiveMenuItems, 0, digit);
 	if (!item) return false;
 	switch (item->action) {

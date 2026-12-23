@@ -9,7 +9,7 @@
 bool CombatVisualMenuKey(int digit) {
 	if (g_menuPage != kMenuPageCombatVisual) return false;
 	if (digit == 0) {
-		MenuNavigate(0);
+		MenuNavigate(kMenuPageRoot);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

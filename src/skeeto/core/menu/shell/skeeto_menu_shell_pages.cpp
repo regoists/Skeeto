@@ -51,7 +51,7 @@ bool MenuShellRootKey(int digit) {
 bool MenuShellStyleKey(int digit) {
 	if (g_menuPage != kMenuPageMenuStyle) return false;
 	if (digit == 0) {
-		MenuNavigate(0);
+		MenuNavigate(kMenuPageRoot);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

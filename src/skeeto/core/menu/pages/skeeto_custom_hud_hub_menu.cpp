@@ -43,7 +43,7 @@ bool CustomHudHubMenuKey(int digit) {
 	}
 	if (g_menuPage != kMenuPageCustomHudHub) return false;
 	if (digit == 0) {
-		MenuNavigate(0);
+		MenuNavigate(kMenuPageRoot);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}

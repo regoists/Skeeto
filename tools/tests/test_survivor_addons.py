@@ -121,7 +121,7 @@ MENU_HARNESS = r'''
 #include <cstring>
 #include <initializer_list>
 #include "shared/skeeto_ui_text.cpp"
-static constexpr int kMenuItemsPerPage=9,kMenuPageSkeetoScript=31;
+static constexpr int kMenuPageRoot=0,kMenuItemsPerPage=9,kMenuPageSkeetoScript=31;
 template <typename Item, size_t N>
 static const Item* MenuRowAt(const Item (&items)[N], int subpage, int digit) {
 	if (subpage < 0 || digit < 1 || digit > kMenuItemsPerPage) return nullptr;

@@ -106,7 +106,7 @@ void PluginMenuPaintPump(int mode) {
 
 void PluginMenuStep(int digit) {
 	if (g_menuPage == kMenuPagePluginPlatform) {
-		if (digit == 0) { MenuNavigate(0, 2); return; }
+		if (digit == 0) { MenuNavigate(kMenuPageRoot, 2); return; }
 		const int index = g_menuSub * kMenuItemsPerPage + digit - 1;
 		if (index == 0) {
 			g_optPluginPlatform = !g_optPluginPlatform;

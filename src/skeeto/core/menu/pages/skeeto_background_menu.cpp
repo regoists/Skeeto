@@ -10,7 +10,7 @@ static bool BackgroundEngineMenuKeyImpl(int digit, int dir) {
 	if (g_menuPage != kMenuPageBackgroundEngine) return false;
 
 if (digit == 0) {
-	MenuNavigate(0);
+	MenuNavigate(kMenuPageRoot);
 	EngClientCmd("play buttons/button11");
 	return true;
 }
