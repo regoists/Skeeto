@@ -21,7 +21,8 @@ const SkeetoSafeMusicCatalog& SafeMusicCatalog();
 int SafeMusicCatalogEntryCount();
 const char* SafeMusicSelectedTrack();
 void SafeMusicSelectTrack(int index);
-void SafeMusicApplyMenuAction(SafeMusicMenuAction action);
+// True when the action changed a saved setting.
+bool SafeMusicApplyMenuAction(SafeMusicMenuAction action);
 void SafeMusicLeaveMenu();
 int* SafeMusicVolumePtr();
 void SafeMusicAdjustVolume(int delta);

@@ -12,6 +12,7 @@ static bool TongueCutHudMenuKeyImpl(int digit) {
 	}
 	const TongueCutHudMenuItem* item = MenuRowAt(kTongueCutHudMenuItems, g_menuSub, digit);
 	if (!item) return false;
+	bool persist = true;  // picking a -/+ row changes nothing
 	switch (item->action) {
 	case TongueCutHudMenuAction::Toggle:
 		g_optClientTongueCutHud = !g_optClientTongueCutHud;
@@ -29,15 +30,18 @@ static bool TongueCutHudMenuKeyImpl(int digit) {
 		break;
 	case TongueCutHudMenuAction::SelectAdjOffset:
 		g_tongueCutAdjSel = 0;
+		persist = false;
 		break;
 	case TongueCutHudMenuAction::SelectAdjFlash:
 		g_tongueCutAdjSel = 1;
+		persist = false;
 		break;
 	case TongueCutHudMenuAction::CycleStyle:
 		g_tongueCutStyle = g_tongueCutStyle ? 0 : 1;
 		break;
 	case TongueCutHudMenuAction::SelectAdjScale:
 		g_tongueCutAdjSel = 2;
+		persist = false;
 		break;
 	case TongueCutHudMenuAction::ResetPosition:
 		TongueCutHudResetPos();
@@ -46,7 +50,7 @@ static bool TongueCutHudMenuKeyImpl(int digit) {
 		return false;
 	}
 	ClampTongueCutHud();
-	SaveSettings();
+	if (persist) SaveSettings();
 	Log("menu: tongueCut on=%d ready=%d result=%d netComp=%d sel=%d style=%d",
 		g_optClientTongueCutHud ? 1 : 0, g_tongueCutReady ? 1 : 0, g_tongueCutResult ? 1 : 0,
 		g_tongueCutNetComp ? 1 : 0, g_tongueCutAdjSel, g_tongueCutStyle);

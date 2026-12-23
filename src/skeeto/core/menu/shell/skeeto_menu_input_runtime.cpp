@@ -730,8 +730,10 @@ void MenuPollPaintKeys() {
 		static bool pPicker[7]{};
 		const int pickerVk[7] = {VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, 'F', 'C', 'V'};
 		for (int k = 0; k < _countof(pickerVk); ++k)
-			if (MenuKeyEdge(pickerVk[k], &pPicker[k]))
+			if (MenuKeyEdge(pickerVk[k], &pPicker[k])) {
+				const MenuActionSave save;
 				FeedbackPickerKey(pickerVk[k]);
+			}
 	}
 }
 

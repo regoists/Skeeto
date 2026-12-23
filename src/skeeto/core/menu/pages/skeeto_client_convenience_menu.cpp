@@ -167,6 +167,7 @@ bool WModelScaleMenuKey(int digit) {
 	}
 	const WModelScaleMenuItem* item = WModelScaleMenuItemAt(g_menuSub, digit);
 	if (!item) return true;
+	bool persist = true;  // picking the -/+ row changes nothing
 	switch (item->action) {
 	case WModelScaleMenuAction::ToggleEnabled:
 		g_optWModelScale = !g_optWModelScale;
@@ -175,14 +176,16 @@ bool WModelScaleMenuKey(int digit) {
 		break;
 	case WModelScaleMenuAction::Si:
 		g_wmsMenuSel = 1;
+		persist = false;
 		break;
 	case WModelScaleMenuAction::Common:
 		g_wmsMenuSel = 2;
+		persist = false;
 		break;
 	default:
 		return true;
 	}
-	SaveSettings();
+	if (persist) SaveSettings();
 	EngClientCmd("play buttons/button14");
 	return true;
 }

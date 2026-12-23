@@ -21,7 +21,8 @@ struct LastMusicMenuState {
 LastMusicMenuState LastMusicMenuOptions();
 const wchar_t* LastMusicModeName(int mode);
 void LastMusicBeginMenu();
-void LastMusicApplyMenuAction(LastMusicMenuAction action);
+// True when the action changed a saved setting.
+bool LastMusicApplyMenuAction(LastMusicMenuAction action);
 void LastMusicAdjustSelected(int direction);
 void LastMusicAdjustVolume(int delta);
 void LastMusicResetVolume();

@@ -1128,6 +1128,7 @@ static void ResolveGameDir() {
 // batches (debounced); keep atomic file replace on the game/Paint thread.
 // =============================================================================
 void SaveSettings() {
+	if (HoldSettingsSave()) return;
 	if (SkeetoSettingsFirstRegistrationFailure().reason) return;
 	CrashMark(kBcSettings);
 	ClientVisualSettingsClampDmgCrit();
@@ -1145,6 +1146,7 @@ void SaveSettings() {
 	save.WritePreservedNotes();
 	if (!SkeetoSettingsSaveAll(f)) return;
 	if (!save.Commit()) return;
+	CancelDeferredSettingsSave();
 	Log("settings: saved ci=%s si=%s ff=%d/%s sound=%d sfxVol=%d icon=%d hitMode=%d siVis=%d siSnd=%d killFx=%d fx=%s xhair=%d ring=%d",
 		(ci && ci[0]) ? ci : "off", (si && si[0]) ? si : "off",
 		g_optFf ? 1 : 0, (ff && ff[0]) ? ff : "off",

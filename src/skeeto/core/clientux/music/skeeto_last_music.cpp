@@ -76,7 +76,8 @@ struct LastMusicSettingsReg {
 	}
 };
 static LastMusicSettingsReg g_lastMusicSettingsReg;
-void LastMusicApplyMenuAction(LastMusicMenuAction action) {
+bool LastMusicApplyMenuAction(LastMusicMenuAction action) {
+	bool persist = true;
 	switch (action) {
 	case LastMusicMenuAction::ToggleEnabled:
 		g_optLastMusic = !g_optLastMusic;
@@ -86,7 +87,8 @@ void LastMusicApplyMenuAction(LastMusicMenuAction action) {
 		break;
 	case LastMusicMenuAction::AdjustVolume:
 		g_lastMusicAdjustSel = 0;
-		LastMusicAdjustVolume(0);
+		AudioMixerPushConVars();
+		persist = false;
 		break;
 	case LastMusicMenuAction::CycleVolumeStep: {
 		const int steps[] = {1, 5, 10, 20};
@@ -98,6 +100,7 @@ void LastMusicApplyMenuAction(LastMusicMenuAction action) {
 	}
 	case LastMusicMenuAction::RescanTrack:
 		SkeetoLastMusicReload();
+		persist = false;
 		break;
 	case LastMusicMenuAction::ToggleAutoStop:
 		g_lastMusicAutoStop = !g_lastMusicAutoStop;
@@ -108,9 +111,11 @@ void LastMusicApplyMenuAction(LastMusicMenuAction action) {
 		break;
 	case LastMusicMenuAction::SelectNoticeSize:
 		g_lastMusicAdjustSel = 1;
+		persist = false;
 		break;
 	case LastMusicMenuAction::SelectNoticePosition:
-		if (g_lastMusicAdjustSel == 2) {
+		persist = g_lastMusicAdjustSel == 2;  // the second press resets the position
+		if (persist) {
 			g_lastMusicHudAbs = false;
 			g_lastMusicHudX = 0;
 			g_lastMusicHudY = 120;
@@ -118,6 +123,7 @@ void LastMusicApplyMenuAction(LastMusicMenuAction action) {
 		g_lastMusicAdjustSel = 2;
 		break;
 	}
+	return persist;
 }
 
 // Event and connection edges only publish state. Paint owns the sample and the trigger edge.

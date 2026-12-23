@@ -10,6 +10,22 @@
 static bool g_deferredSavePending = false;
 static DWORD g_deferredSaveAt = 0;
 static bool g_settingsSavesBlocked = false;
+static thread_local int t_saveHolds = 0;
+static thread_local bool t_saveHeld = false;
+
+bool DeferredSettingsSavePending() { return g_deferredSavePending; }
+void CancelDeferredSettingsSave() { g_deferredSavePending = false; }
+void BeginSettingsSaveHold() { ++t_saveHolds; }
+bool HoldSettingsSave() {
+	if (t_saveHolds <= 0) return false;
+	t_saveHeld = true;
+	return true;
+}
+bool EndSettingsSaveHold() {
+	if (t_saveHolds <= 0 || --t_saveHolds > 0 || !t_saveHeld) return false;
+	t_saveHeld = false;
+	return true;
+}
 
 void BlockSettingsSaves() { g_settingsSavesBlocked = true; }
 bool SettingsSavesBlocked() { return g_settingsSavesBlocked; }

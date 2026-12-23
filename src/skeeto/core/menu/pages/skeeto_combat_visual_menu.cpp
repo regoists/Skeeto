@@ -90,6 +90,7 @@ bool FreeCamMenuKey(int digit) {
 	}
 	const FreeCamMenuItem* item = FreeCamMenuItemAt(g_menuSub, digit);
 	if (!item) return true;
+	bool persist = true;  // the speed row and flight itself are not saved settings
 	switch (item->action) {
 	case FreeCamMenuAction::Toggle:
 		g_optFreeCam = !g_optFreeCam;
@@ -99,6 +100,7 @@ bool FreeCamMenuKey(int digit) {
 		g_optFreeCamHideVm = !g_optFreeCamHideVm;
 		break;
 	case FreeCamMenuAction::Speed:
+		persist = false;
 		break;
 	case FreeCamMenuAction::Flip:
 		if (!g_optFreeCam) {
@@ -106,11 +108,12 @@ bool FreeCamMenuKey(int digit) {
 			return true;
 		}
 		FreeCamToggleFlying();
+		persist = false;
 		break;
 	default:
 		return true;
 	}
-	SaveSettings();
+	if (persist) SaveSettings();
 	MenuMarkDirty();
 	EngClientCmd("play buttons/button14");
 	return true;

@@ -37,8 +37,7 @@ bool SafeMusicMenuKey(int digit) {
 	default:
 		break;
 	}
-	SafeMusicApplyMenuAction(item->action);
-	SaveSettings();
+	if (SafeMusicApplyMenuAction(item->action)) SaveSettings();
 	EngClientCmd("play buttons/button14");
 	return true;
 }

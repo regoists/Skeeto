@@ -162,8 +162,12 @@ void MenuNudgeScoreHud(int dx, int dy) {
 }
 } // namespace
 
+MenuActionSave::MenuActionSave() { BeginSettingsSaveHold(); }
+MenuActionSave::~MenuActionSave() { if (EndSettingsSaveHold()) SaveSettings(); }
+
 // One route per event: an unhandled digit is ignored and never reaches another page.
 void MenuRouteKey(int digit) {
+	const MenuActionSave save;
 	switch (g_menuPage) {
 #define SKEETO_MENU_ROUTE(page, rows, key, adjust, pages, move, preview, ...) case page: key(digit); break;
 #include "menu/shell/skeeto_menu_routes.inl"
@@ -172,6 +176,7 @@ void MenuRouteKey(int digit) {
 }
 
 void MenuRouteAdjust(int dir) {
+	const MenuActionSave save;
 	switch (g_menuPage) {
 #define SKEETO_MENU_ROUTE(page, rows, key, adjust, pages, move, preview, ...) case page: adjust(dir); break;
 #include "menu/shell/skeeto_menu_routes.inl"

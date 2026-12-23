@@ -38,7 +38,8 @@ void SafeMusicLeaveMenu() {
 	if (!g_optSafeMusic) SkeetoSafeMusicCancel();
 }
 
-void SafeMusicApplyMenuAction(SafeMusicMenuAction action) {
+bool SafeMusicApplyMenuAction(SafeMusicMenuAction action) {
+	bool persist = true;
 	switch (action) {
 	case SafeMusicMenuAction::ToggleEnabled:
 		g_optSafeMusic = !g_optSafeMusic;
@@ -48,8 +49,8 @@ void SafeMusicApplyMenuAction(SafeMusicMenuAction action) {
 		}
 		break;
 	case SafeMusicMenuAction::ToggleRandom: g_safeMusicRandom = !g_safeMusicRandom; break;
-	case SafeMusicMenuAction::OpenTrackList: break;
-	case SafeMusicMenuAction::AdjustVolume: SafeMusicAdjustVolume(0); break;
+	case SafeMusicMenuAction::OpenTrackList: persist = false; break;
+	case SafeMusicMenuAction::AdjustVolume: AudioMixerPushConVars(); persist = false; break;
 	case SafeMusicMenuAction::CycleVolumeStep: {
 		const int steps[] = {1, 5, 10, 20};
 		int index = 0;
@@ -58,10 +59,11 @@ void SafeMusicApplyMenuAction(SafeMusicMenuAction action) {
 		break;
 	}
 	case SafeMusicMenuAction::RescanTracks: SkeetoSafeMusicReload(); break;
-	case SafeMusicMenuAction::Preview: SkeetoSafeMusicCancel(); g_safeMusicPreviewPending = true; break;
-	case SafeMusicMenuAction::Stop: g_safeMusicPreviewPending = false; SkeetoSafeMusicCancel(); break;
+	case SafeMusicMenuAction::Preview: SkeetoSafeMusicCancel(); g_safeMusicPreviewPending = true; persist = false; break;
+	case SafeMusicMenuAction::Stop: g_safeMusicPreviewPending = false; SkeetoSafeMusicCancel(); persist = false; break;
 	}
 	g_safeMusicConfigDirty = true;
+	return persist;
 }
 
 static void SafeMusicSelectedSave(FILE* f) {

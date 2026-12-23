@@ -17,8 +17,7 @@ bool LastMusicMenuKey(int digit) {
 	}
 	const LastMusicMenuItem* item = MenuRowAt(kLastMusicMenuItems, g_menuSub, digit);
 	if (!item) return false;
-	LastMusicApplyMenuAction(item->action);
-	SaveSettings();
+	if (LastMusicApplyMenuAction(item->action)) SaveSettings();
 	MenuMarkDirty();
 	return true;
 }

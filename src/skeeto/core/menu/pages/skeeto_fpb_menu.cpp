@@ -41,6 +41,7 @@ bool FpbMenuKey(int digit) {
 	if (g_menuPage == kMenuPageFpbDiag) return false;
 	const FpbMenuItem* item = FpbMenuItemAt(g_menuPage, g_menuSub, digit);
 	if (!item) return false;
+	bool persist = true;  // picking a -/+ row changes nothing
 	switch (item->action) {
 	case FpbMenuAction::Toggle:
 		g_fpb.enabled = !g_fpb.enabled;
@@ -85,9 +86,11 @@ bool FpbMenuKey(int digit) {
 		break;
 	case FpbMenuAction::FallbackEye:
 		g_fpbDynAdjustSel = 0;
+		persist = false;
 		break;
 	case FpbMenuAction::YawTrim:
 		g_fpbDynAdjustSel = 1;
+		persist = false;
 		break;
 	case FpbMenuAction::BindModel:
 	case FpbMenuAction::EraseModel: {
@@ -120,12 +123,15 @@ bool FpbMenuKey(int digit) {
 	}
 	case FpbMenuAction::Forward:
 		g_fpbAdjustSel = 0;
+		persist = false;
 		break;
 	case FpbMenuAction::Right:
 		g_fpbAdjustSel = 1;
+		persist = false;
 		break;
 	case FpbMenuAction::Up:
 		g_fpbAdjustSel = 2;
+		persist = false;
 		break;
 	case FpbMenuAction::Step:
 		g_fpb.step = (g_fpb.step == 0.5f) ? 1.f : (g_fpb.step == 1.f ? 5.f : 0.5f);
@@ -139,7 +145,7 @@ bool FpbMenuKey(int digit) {
 	default:
 		return false;
 	}
-	SaveSettings();
+	if (persist) SaveSettings();
 	MenuMarkDirty();
 	EngClientCmd("play buttons/button14");
 	return true;
