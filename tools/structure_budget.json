@@ -36,10 +36,6 @@
       "lines": 1250,
       "reason": "existing debt at gate introduction"
     },
-    "clientux/system/skeeto_no_corpse.cpp": {
-      "lines": 1875,
-      "reason": "existing debt at gate introduction"
-    },
     "clientux/system/skeeto_sound_volume_runtime.cpp": {
       "lines": 1050,
       "reason": "existing debt at gate introduction"
@@ -98,7 +94,7 @@
     }
   },
   "externs": {
-    "total": 1880,
+    "total": 1879,
     "reason": "existing debt at gate introduction"
   }
 }

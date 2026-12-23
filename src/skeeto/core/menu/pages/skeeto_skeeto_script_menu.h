@@ -10,6 +10,7 @@
 #include <Windows.h>
 
 #include "clientux/system/skeeto_no_corpse.h"
+#include "clientux/system/skeeto_corpse_dissolve.h"
 #include "clientux/system/skeeto_hold_to_fire.h"
 enum class SkeetoScriptMenuAction : unsigned char {
 	ToggleLowHealthCue,

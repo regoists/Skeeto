@@ -26,6 +26,7 @@
 #include "clientux/system/skeeto_spotlight.h"
 #include "clientux/system/skeeto_force_cvars.h"
 #include "clientux/system/skeeto_no_corpse_externs.h"
+#include "clientux/system/skeeto_corpse_dissolve.h"
 #include "settings/skeeto_overlay_hud_settings.h"
 #include "settings/skeeto_elim_hud_settings.h"
 #include "platform/skeeto_background.h"

@@ -8,6 +8,8 @@
 #include "bus/skeeto_hub_menu_externs.h"
 #include "settings/skeeto_scan_outline_settings.h"
 #include "clientux/system/skeeto_no_corpse_externs.h"
+#include "clientux/system/skeeto_corpse_common.h"
+#include "clientux/system/skeeto_corpse_dissolve.h"
 #include "shared/skeeto_acid_externs.h"
 #include "clientux/scan/skeeto_acid_outline.h"
 #include "clientux/system/skeeto_hold_to_fire_externs.h"

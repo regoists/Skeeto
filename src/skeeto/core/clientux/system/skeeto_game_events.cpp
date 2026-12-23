@@ -69,6 +69,8 @@
 #include "settings/skeeto_listen_local_settings.h"
 #include "navigation/skeeto_navigation.h"
 #include "clientux/system/skeeto_no_corpse.h"
+#include "clientux/system/skeeto_corpse_common.h"
+#include "clientux/system/skeeto_corpse_dissolve.h"
 #include "hud/satellite/skeeto_voice_hud.h"
 #include "clientux/system/skeeto_tank_predict.h"
 #include "hud/world/skeeto_tank_notice_hud.h"

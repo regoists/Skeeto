@@ -38,6 +38,8 @@
 #include "hud/world/skeeto_si_head_mark.h"
 #include "clientux/system/skeeto_no_corpse.h"
 #include "clientux/system/skeeto_force_cvars.h"
+#include "clientux/system/skeeto_corpse_common.h"
+#include "clientux/system/skeeto_corpse_dissolve.h"
 #include "clientux/system/skeeto_screenfade.h"
 #include "clientux/system/skeeto_screenfade_externs.h"
 #include "clientux/system/skeeto_script_extras.h"
@@ -837,17 +839,6 @@ bool g_optWorldTankPredictTimer = true;
 bool g_optWorldTankPredictFacing = true;
 bool g_optWorldTankPredictRange = true;
 bool g_optWorldTankPredictTarget = true;
-bool g_optClientNoCorpseSi = false;   // zero SI/Tank ragdoll cvars; never hide pawn slots
-bool g_optClientNoCorpseCi = false;   // zombie_death exact CI/Witch hide + maxcount cvars
-bool g_optClientCorpseDissolve = false;   // SI/Tank particle dissolve (remote OK)
-bool g_optClientCorpseDissolveCi = false; // Common + Witch particle dissolve (remote OK)
-// Periodic cl_destroy_ragdolls. Standalone OK; also compatible with dissolve (unlike no-corpse
-// cvar zeroing, does not fight particle parenting).
-bool g_optClientDissolveRagClean = false;
-DWORD g_dissRagCleanNextAt = 0;
-// kDissRagCleanIntervalMs — see skeeto_render_effects.h
-int g_optClientDissolveType = 2;        // 0 Normal / 1 Electrical / 2 Electrical Light / 3 Core
-int g_optClientDissolveMs = 550;        // effect lifetime + timing scale basis
 // campaign_*_outline* / interact_scan_* / client_alarm_car_glow_* → skeeto_scan_outline_settings.*
 int g_interactScanSel = 0;
 bool g_optClientAcidOutline = false;       // Skeetoscript spit acid range estimate (default off)
@@ -855,7 +846,7 @@ int g_optClientAcidOutlineRadius = 75;     // UNVERIFIED; cycle 60/75/90/105
 int g_optClientAcidOutlineWidth = 3;       // outline stroke px 1..4 (default 3)
 int g_optClientAcidOutlineColor = 0;       // 0 green (original)
 #include "shared/skeeto_render_effects.h"
-// DissCiHurtNote — skeeto_no_corpse.h
+// DissCiHurtNote — skeeto_corpse_dissolve.h
 // client_infected_hp / client_dmg_* / client_force_* / client_disable_* → skeeto_client_visual_settings.*
 int g_clientFlashlightBrightnessQ = 1; // 0..12 quarter steps; applied only with force flashlight
 bool g_optCrashGuardAutoClearDecals = false; // periodic r_cleardecals; default off
