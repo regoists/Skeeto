@@ -959,17 +959,6 @@ int g_tbCmdDone = 0;           // menu [7]/[8]/[9] digit after a verified TAB bi
 DWORD g_tbCmdDoneUntil = 0;
 // Edit-keys list Skeeto section (菜单样式第 2 页 [3])。特例：默认开（INI 无此键即开）。
 // g_optKbListSection -> skeeto_menu_shell_settings.*
-bool g_optKillFeed = false; // kill list HUD; event ingest only
-int g_optKillFeedStyle = 0; // 0 classic glass / 1 CS2 comic
-bool g_killFeedAbs = false;
-int g_killFeedAlign = 2;
-int g_killFeedOffX = 0;
-int g_killFeedOffY = 0;
-int g_killFeedScale = 100;
-int g_killFeedSiLang = 2; // 0=English, 1=Chinese, 2=follow UI.
-int g_killFeedSide = 0; // 0 right, 1 left. Default matches the current right edge.
-int g_killFeedIconStyle = 2; // 0=clear silhouette, 1=game/mod HUD icons, 2=game/mod mirrored (default; matches pre-3-way look)
-bool g_killFeedIconModeLoaded = false; // INI had killfeed_icon_mode: ignore legacy killfeed_icon_style
 bool g_optWitchStartleHud = false;     // witch_harasser_set screen banner
 bool g_witchStartleHudAbs = false;
 int g_witchStartleHudAlign = 4;

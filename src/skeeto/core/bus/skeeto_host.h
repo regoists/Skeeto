@@ -188,8 +188,6 @@ extern int g_offZombieClass;
 extern bool g_optAmmoHudClipOnly;
 extern bool g_optAmmoHudSecClip;
 extern bool g_optElim;
-extern bool g_optKillFeed;
-extern int g_optKillFeedStyle; // 0 classic / 1 CS2
 extern bool g_optKillFx;
 extern bool g_optWitchStartleHud;
 extern bool g_optWorldBileMark;

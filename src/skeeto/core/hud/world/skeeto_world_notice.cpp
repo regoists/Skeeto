@@ -16,6 +16,7 @@
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_trace_types.h"
 #include "clientux/system/skeeto_script_extras_externs.h"
+#include "killfeed/skeeto_killfeed_mod.h"
 #include <atomic>
 #include <cmath>
 #include <cstring>
