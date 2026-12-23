@@ -8,6 +8,12 @@
 
 struct ClientClass;
 
+extern bool g_optThrowNoticeHud; // actual networked projectiles; bounded recv queue
+extern bool g_throwNoticeHudAbs;
+extern int g_throwNoticeHudAlign;
+extern int g_throwNoticeHudOffX;
+extern int g_throwNoticeHudOffY;
+
 void ThrowNoticeOnClientClass(ClientClass* clientClass);
 void ThrowNoticeHudPump();
 void ThrowNoticeHudPaint();

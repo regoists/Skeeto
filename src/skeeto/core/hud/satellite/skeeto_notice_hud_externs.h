@@ -1,6 +1,7 @@
 #pragma once
 
 #include "hud/world/skeeto_finale_rescue_hud.h"
+#include "clientux/combat/skeeto_throw_notice.h"
 extern bool g_optTankRockNotice;
 extern int g_tankRockNoticeMs;
 extern bool g_tankRockNoticeHudAbs;
@@ -9,11 +10,6 @@ extern int g_tankRockNoticeHudOffX;
 extern int g_tankRockNoticeHudOffY;
 extern int g_tankRockNoticeHudFont;
 extern int g_tankRockNoticeHudScale;
-extern bool g_optThrowNoticeHud;
-extern bool g_throwNoticeHudAbs;
-extern int g_throwNoticeHudAlign;
-extern int g_throwNoticeHudOffX;
-extern int g_throwNoticeHudOffY;
 extern bool g_optClientSiSpawnHud;
 extern bool g_optClientSiProximityHud;
 extern int g_siWarnStyle;

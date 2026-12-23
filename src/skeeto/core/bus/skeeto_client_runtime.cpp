@@ -842,11 +842,6 @@ int g_gunFeelPreset = 0;
 int g_gunFeelGain = 55;
 // local_view_roll_* → skeeto_listen_local_settings.*
 int g_viewRollAdjSel = 0;             // setup page -/+: 0 angle, 1 threshold
-bool g_optThrowNoticeHud = false;     // actual networked projectiles; bounded recv queue
-bool g_throwNoticeHudAbs = false;
-int g_throwNoticeHudAlign = 4;
-int g_throwNoticeHudOffX = 0;
-int g_throwNoticeHudOffY = 108;
 unsigned long g_voiceHudFontId = 0;
 int g_voiceHudFontTall = 0;
 // Edit-keys list Skeeto section (菜单样式第 2 页 [3])。特例：默认开（INI 无此键即开）。

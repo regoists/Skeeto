@@ -32,6 +32,11 @@
 // Settings/INI → notice_hud_settings; menu stays on the bus.
 // =============================================================================
 
+bool g_optThrowNoticeHud = false;     // actual networked projectiles; bounded recv queue
+bool g_throwNoticeHudAbs = false;
+int g_throwNoticeHudAlign = 4;
+int g_throwNoticeHudOffX = 0;
+int g_throwNoticeHudOffY = 108;
 struct ThrowNoticeProp { uint8_t* prop = nullptr; RecvVarProxyFn original = nullptr; };
 static ThrowNoticeProp g_throwNoticeProps[3]{};
 static unsigned g_throwNoticePropCount = 0;
