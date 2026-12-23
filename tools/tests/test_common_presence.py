@@ -4,9 +4,9 @@ from test_support.harness import CORE
 
 hud = (CORE / "hud/satellite/skeeto_si_presence_hud.cpp").read_text(encoding="utf-8-sig")
 settings = (CORE / "settings/skeeto_memory_si_settings.cpp").read_text(encoding="utf-8-sig")
-assert settings.count("g_optSiPresenceCommon = false") == 2
+assert "bool g_optSiPresenceCommon = false;" in settings
 assert "const bool showCommon = g_optSiPresenceCommon;" in hud
-assert "si_presence_hud_common=" in settings
+assert 'SkeetoField("si_presence_hud_common", g_optSiPresenceCommon)' in settings
 assert 'DT_Infected' in hud
 assert hud.index('if (showCommon) cell(') < hud.index('if (showSmoker) cell(')
 

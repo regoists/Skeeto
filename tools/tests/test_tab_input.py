@@ -15,8 +15,27 @@ SOURCE = r'''
 #include <cassert>
 #include <string>
 #include <vector>
-struct SkeetoSettingsModule;
-bool SkeetoSettingsRegister(const SkeetoSettingsModule&) { return true; }
+#include "settings/skeeto_settings_registry.h"
+static void TabBoardResetSettings() { SkeetoSettingsResetAll(); }
+static void TabBoardSaveSettings(FILE* f) { assert(SkeetoSettingsSaveAll(f)); }
+static bool TabBoardLoadSetting(const char* line) {
+    const char* eq = strchr(line, '=');
+    if (!eq || eq <= line || (size_t)(eq - line) >= 64) return false;
+    char key[64]{}; memcpy(key, line, (size_t)(eq - line));
+    const auto* mod = SkeetoSettingsModuleAt(0);
+    if (!mod) return false;
+    bool known = !strncmp(key, "tab_board", 9);
+    if (!known) return false;
+    for (int i = 0; i < mod->fieldCount; ++i)
+        if (mod->fields[i].key && !strcmp(mod->fields[i].key, key)) {
+            int v = 0;
+            if (sscanf(eq + 1, "%d", &v) != 1) return false;
+            SkeetoSettingsLoadLine(line);
+            return true;
+        }
+    SkeetoSettingsLoadLine(line);
+    return true;
+}
 
 void* g_engine = reinterpret_cast<void*>(1);
 std::atomic_bool g_paintGameUiVisible{false};
@@ -196,7 +215,7 @@ def main():
         work = Path(temp)
         cpp = write_cpp(work / "fixture.cpp", SOURCE)
         exe = work / "fixture.exe"
-        compile_cpp([cpp, locate("skeeto_tab_board_state.cpp"), locate("skeeto_panel_style.cpp"), locate("skeeto_ui_text.cpp")], exe, flags=CPP17, includes=[CORE], libs=[])
+        compile_cpp([cpp, locate("skeeto_tab_board_state.cpp"), locate("skeeto_panel_style.cpp"), locate("skeeto_ui_text.cpp"), locate("skeeto_settings_registry.cpp"), locate("skeeto_settings_fields.cpp")], exe, flags=CPP17, includes=[CORE], libs=[])
         check_fixture(exe, timeout=10)
 
     print("PASS TAB bindings, native scoreboard release, settings round trip and checkpoint rebase")

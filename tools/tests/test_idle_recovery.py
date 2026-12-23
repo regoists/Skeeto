@@ -50,11 +50,11 @@ CvarTextResult CvarSetNativeClientText(void*,const char* v,char*,size_t){
 }
 '''
 for start,end in [
-    ('constexpr int kFCvarDevOnly','void IdleFlashlightSettingsResetDefaults'),
+    ('constexpr int kFCvarDevOnly','DWORD g_idleSwapHudQuietUntil'),
     ('int g_idleFlashWantOn','float g_idleViewAngles'),
     ('static constexpr int kEfDimLight','static int IdleFlashlightReadOwn'),
     ('void IdleFlashlightOnSwap','void IdleViewRestoreReset'),
-    ('static void ApplyFlashBrightness','static void IdleSettingsSave'),
+    ('static void ApplyFlashBrightness','static const SkeetoSettingsField kIdleFlashlightFields'),
     ('static std::atomic_int g_idlePersonRequest','static bool IdleViewLocalObserving'),
 ]:
     code += source[source.index(start):source.index(end,source.index(start))] + '\n'

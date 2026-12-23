@@ -246,7 +246,7 @@ def notice_draw():
 #include <cwchar>
 #include <algorithm>
 #include "shared/skeeto_animation_clock.h"
-static bool g_optLastMusic=true,g_lastMusicNotice=true,g_menuVisible=false,g_menuParked=false,g_lastMusicHudAbs=false,features=true;
+static bool g_optLastMusic=false,g_lastMusicNotice=true,g_menuVisible=false,g_menuParked=false,g_lastMusicHudAbs=false,features=true;
 static int kMenuPageLastMusic=104,g_menuPage=104,g_lastMusicAdjustSel=0,g_lastMusicHudScale=100,g_lastMusicHudX=0,g_lastMusicHudY=120,g_lastMusicHudFontTall=0;
 static bool g_lastMusicAutoStop=true;
 static int g_lastMusicMode=2,g_lastMusicVolume=100,g_lastMusicVolumeStep=5;
@@ -276,12 +276,31 @@ static void HudCornerBrackets(int,int,int,int,int,COLORREF c,int){assert(c==RGB(
 static void SurfTextAt(unsigned long,int x,int y,COLORREF,const wchar_t*){assert(x>=0&&y>=0&&x<sw&&y<sh);++textCalls;}
 static void SurfOutline(int,int,int,int){}
 '''
-    source += block(music, r'^bool LastMusicNoticeWanted\(')
-    source += block(music, r'^void LastMusicNoticePaint\(')
-    for name in ('LastMusicResetSettings', 'LastMusicLoadSetting', 'LastMusicSaveSettings'):
-        source += block(music, rf'^(?:bool|void) {name}\(')
+    source += block(music, r'^bool LastMusicNoticeWanted\(') + '\n'
+    source += block(music, r'^void LastMusicNoticePaint\(') + '\n'
+    source += '#include "settings/skeeto_settings_fields.cpp"\n'
+    source += block(music, r'^static const SkeetoSettingsField kLastMusicFields\[\]') + ';\n'
+    source += block(music, r'^static void LastMusicSettingsReset\(')
+    source += r'''
+static void LastMusicResetSettings() { SkeetoSettingsFieldsReset(kLastMusicFields, (int)_countof(kLastMusicFields)); LastMusicSettingsReset(); }
+static void LastMusicSaveSettings(FILE* f) { SkeetoSettingsFieldsSave(f, kLastMusicFields, (int)_countof(kLastMusicFields)); }
+static bool LastMusicLoadSetting(const char* line) {
+    const char* eq = strchr(line, '=');
+    if (!eq || eq <= line || (size_t)(eq - line) >= 64) return false;
+    char key[64]{}; memcpy(key, line, (size_t)(eq - line));
+    int v = 0;
+    for (const auto& f : kLastMusicFields)
+        if (f.key && !strcmp(f.key, key)) {
+            if (sscanf(eq + 1, "%d", &v) != 1) return false;
+            SkeetoSettingsFieldsLoad(kLastMusicFields, (int)_countof(kLastMusicFields), key, eq + 1, true);
+            return true;
+        }
+    return false;
+}
+'''
     source += r'''
 int main(){
+ g_optLastMusic=true;
  for(int i=0;i<100;++i)LastMusicNoticePaint();assert(fontCalls==1&&measureCalls==1&&fillCalls==300&&textCalls==100&&blueCalls==100);
  english=true;LastMusicNoticePaint();assert(measureCalls==2&&fontCalls==1);
  const int widths[]={640,1280,1920,2560},heights[]={480,720,1080,1080},scales[]={50,100,200};

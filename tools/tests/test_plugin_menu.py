@@ -12,7 +12,7 @@ menu = locate("skeeto_plugins_menu.cpp").read_text(encoding="utf-8-sig")
 host = locate("skeeto_plugins.cpp").read_text(encoding="utf-8-sig")
 
 assert "kMenuPagePluginPlatform" in menu_routes.load(), "platform root page missing"
-assert 'plugin_platform=%d\\n' in settings and '"plugin_platform"' in settings
+assert 'SkeetoField("plugin_platform", g_optPluginPlatform)' in settings
 assert 'bool g_optPluginPlatform = false;' in settings
 assert 'const bool pluginPlatformAtLaunch = LaunchOverrideEnabled(g_pluginPlatformCmdOverride, g_optPluginPlatform);' in bus
 assert 'CmdLineOverride01(L"-skeeto_plugin_platform")' in bus

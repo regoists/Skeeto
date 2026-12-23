@@ -22,10 +22,30 @@ class SafeMusic(unittest.TestCase):
             r'^bool SafeMusicHookWanted\(',
             r'^bool SafeMusicReplaceStockSample\(',
             r'^void SafeMusicRequestTransition\(',
-            r'^void SafeMusicResetSettings\(',
-            r'^bool SafeMusicLoadSetting\(',
-            r'^void SafeMusicSaveSettings\(',
+            r'^static void SafeMusicSelectedSave\(',
+            r'^static void SafeMusicSelectedLoad\(',
+            r'^static void SafeMusicSettingsReset\(',
         ])
+        extracted += '\n#include "settings/skeeto_settings_fields.cpp"\n'
+        extracted += block(music, r'^static const SkeetoSettingsField kSafeMusicFields\[\]') + ';\n'
+        extracted += r'''
+static void SafeMusicResetSettings() { SkeetoSettingsFieldsReset(kSafeMusicFields, (int)_countof(kSafeMusicFields)); SafeMusicSettingsReset(); }
+static void SafeMusicSaveSettings(FILE* f) { SkeetoSettingsFieldsSave(f, kSafeMusicFields, (int)_countof(kSafeMusicFields)); }
+static bool SafeMusicLoadSetting(const char* line) {
+    const char* eq = strchr(line, '=');
+    if (!eq || eq <= line || (size_t)(eq - line) >= 64) return false;
+    char key[64]{}; memcpy(key, line, (size_t)(eq - line));
+    if (!strcmp(key, "safe_music_selected")) { SafeMusicSelectedLoad(key, eq + 1); return true; }
+    int v = 0;
+    for (const auto& f : kSafeMusicFields)
+        if (f.key && !strcmp(f.key, key)) {
+            if (sscanf(eq + 1, "%d", &v) != 1) return false;
+            SkeetoSettingsFieldsLoad(kSafeMusicFields, (int)_countof(kSafeMusicFields), key, eq + 1, true);
+            return true;
+        }
+    return false;
+}
+'''
         extracted += '\n' + block(source, r'^int\* AudioMixerPercentPtr\(')
         harness = r'''
 #include <atomic>
@@ -40,7 +60,7 @@ static bool ready = false;
 static int calls = 0;
 static bool SkeetoSafeMusicQueuePlay() { ++calls; return ready; }
 static constexpr int kAudioMixerConVarCount = 21, kSoundVolumeSliderCount = 17;
-static int g_optSfxVol = 51, g_safeMusicVolume = 77, g_safeMusicVolumeStep = 5, g_lastMusicVolume = 64, sliders[17]{};
+static int g_optSfxVol = 51, g_safeMusicVolume = 100, g_safeMusicVolumeStep = 5, g_lastMusicVolume = 64, sliders[17]{};
 static int* LastMusicVolumePtr() { return &g_lastMusicVolume; }
 static int* SoundVolumePercentPtr(int i) { return i >= 0 && i < 17 ? &sliders[i] : nullptr; }
 static bool g_optSafeMusic=false;
@@ -119,7 +139,7 @@ int main() {
         with tempfile.TemporaryDirectory(prefix='skeeto-safe-') as directory:
             out = Path(directory); cpp = out / 'test.cpp'; exe = out / 'test.exe'
             cpp.write_text(harness + extracted + fixture, encoding='utf-8')
-            compile_cpp([cpp], exe, flags=(*CPP17, "/W3"))
+            compile_cpp([cpp], exe, flags=(*CPP17, "/W3"), includes=[locate('skeeto_settings_fields.h').parents[1]])
             result = subprocess.run([str(exe)], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 

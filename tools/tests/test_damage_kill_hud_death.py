@@ -268,7 +268,7 @@ if __name__ == "__main__":
         block(hud, rx) for rx in (
             r"^bool DamageKillHudWanted\(", r"^bool HasPoint\(", r"^void Push\(",
             r"^bool DamageKillHudNeedsCommonImpact\(", r"^bool DamageKillHudNeedsSpecialDamage\(",
-            r"^int DamageSum\(", r"^void AddDamage\(", r"^void Load\(", r"^void Save\(",
+            r"^int DamageSum\(", r"^void AddDamage\(", r"^void SaveMode\(", r"^void LoadMode\(",
             r"^void SetRing\(", r"^bool ReadKillPoint\(", r"^void ApplyKill\(",
             r"^void SyncPaintGeneration\(", r"^void SyncReset\(", r"^unsigned DrainKills\(",
             r"^void DamageKillHudOnCommonImpact\(", r"^bool DamageKillHudOnCommonDamage\(",
@@ -277,9 +277,12 @@ if __name__ == "__main__":
             r"^void DamageKillHudReset\(", r"^void DamageKillHudOnKill\(",
         )
     )
+    fields = '#include "settings/skeeto_settings_fields.cpp"\n' + block(hud, r"^static const SkeetoSettingsField kDamageKillHudFields\[\]") + ";\n"
+    fields += "static void Save(FILE* f) { SkeetoSettingsFieldsSave(f, kDamageKillHudFields, (int)_countof(kDamageKillHudFields)); }\n"
+    fields += "static void Load(const char* k, const char* v) { SkeetoSettingsFieldsLoad(kDamageKillHudFields, (int)_countof(kDamageKillHudFields), k, v, true); LoadMode(k, v); }\n"
     event = block(events, r"^static void OnZombieDeathHud\(")
     world = locate("skeeto_client_dmg_num.cpp").read_text(encoding="utf-8")
-    implementation += "\n" + block(world, r"^void ClientUxDmgOnWitchEnt\(")
+    implementation += "\n" + fields + "\n" + block(world, r"^void ClientUxDmgOnWitchEnt\(")
     with tempfile.TemporaryDirectory(prefix="skeeto-remote-kill-hud-") as temp:
         compile_run("#include <atomic>\n#include <initializer_list>\n" + BOUNDARIES
                     + state + implementation + "\n" + event + "\n" + CASES, Path(temp))

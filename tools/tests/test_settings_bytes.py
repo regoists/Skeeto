@@ -140,6 +140,8 @@ def main():
         if not args.write_golden:
             golden = sections(GOLDEN.read_text(encoding="utf-8").splitlines())
         base = default.decode("utf-8").splitlines() if args.write_golden else golden["default"][1:]
+        emitted = [line.split("=", 1)[0].lower() for line in default.decode("utf-8").splitlines() if "=" in line]
+        assert len(emitted) == len(set(emitted)), "duplicate emitted settings key in SaveAll output"
         cases = scenarios(base)
         with ThreadPoolExecutor(max_workers=8) as pool:
             outputs = dict(zip(cases, pool.map(

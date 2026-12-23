@@ -55,7 +55,11 @@ int main(){
 
 with TemporaryDirectory(prefix="skeeto-cf-switch-") as tmp:
     root = Path(tmp)
-    parts = [stubs, require_block(settings, r"^void CfFeedbackSettingsResetDefaults\(")]
+    parts = [stubs, '#include "settings/skeeto_settings_fields.cpp"',
+             require_block(settings, r"^static void CfFeedbackLayoutSave\("),
+             require_block(settings, r"^static void CfFeedbackSettingsReset\("),
+             require_block(settings, r"^static const SkeetoSettingsField kCfFeedbackFields\[\]") + ";",
+             "static void CfFeedbackSettingsResetDefaults() { SkeetoSettingsFieldsReset(kCfFeedbackFields, (int)_countof(kCfFeedbackFields)); CfFeedbackSettingsReset(); }"]
     for pattern in (r"^enum class CfFeedbackMenuAction", r"^struct CfFeedbackMenuItem",
                     r"^static constexpr CfFeedbackMenuItem kCfFeedbackMenuItems", r"^static constexpr bool CfFeedbackImmediateAction",
                     r"^static const CfFeedbackMenuItem\* CfFeedbackMenuItemAt"):
@@ -63,5 +67,5 @@ with TemporaryDirectory(prefix="skeeto-cf-switch-") as tmp:
     parts += [require_block(runtime, r"^void CfFeedbackSetMode\("),
               require_block(menu, r"^bool CfFeedbackMenuKey\("), cases]
     exe = root / "cf_switch.exe"
-    compile_cpp([write_cpp(root / "fixture.cpp", "\n".join(parts))], exe, flags=CPP17)
+    compile_cpp([write_cpp(root / "fixture.cpp", "\n".join(parts))], exe, flags=CPP17, includes=[locate("skeeto_settings_fields.h").parents[1]])
     check_fixture(exe)

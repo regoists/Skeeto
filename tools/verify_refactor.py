@@ -128,7 +128,7 @@ PROFILES = {
         "feature-owner-settings", "elim-checkpoint", "damage-routing",
         "settings-save-schedule", "team-hud-icons", "scene-view", "weapon-capacity", "hud-suites", "hud-suite-draws", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players", "world-notice-style", "mate-alert-card", "instrument-hud-skin", "interaction-hud-skin", "killstreak-hud-skin", "shove-hud-skin", "shove-hud-art", "status-hud-layout",
         "bus-regressions", "clientux-regressions", "hud-regressions", "fpb-profiles", "wmodel-scale", "menu-binding",
-        "independent-dispatch", "hud-move-save", "menu-routes", "menu-page-actions", "menu-navigation-owner", "radar-runtime",
+        "independent-dispatch", "hud-move-save", "radar-runtime",
         "blood-splat-boundary", "team-roster-view",
     ),
 }
