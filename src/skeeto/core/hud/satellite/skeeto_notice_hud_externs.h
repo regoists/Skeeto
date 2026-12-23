@@ -2,7 +2,7 @@
 
 #include "hud/world/skeeto_finale_rescue_hud.h"
 #include "clientux/combat/skeeto_throw_notice.h"
-extern bool g_optTankRockNotice;
+#include "hud/world/skeeto_tank_rock_notice.h"
 extern int g_tankRockNoticeMs;
 extern bool g_tankRockNoticeHudAbs;
 extern int g_tankRockNoticeHudAlign;

@@ -848,14 +848,6 @@ int g_voiceHudFontTall = 0;
 // g_optKbListSection -> skeeto_menu_shell_settings.*
 // survivor_glow_* / glow_* → skeeto_glow_settings.*
 int g_survivorGlowRenderSel = 0;       // 0=brightness, 1=blur
-bool g_optTankRockNotice = false; // ability_use ability_throw ticket rail
-static constexpr int kTankRockNoticeMax = 4;
-struct TankRockNoticeSlot {
-	int userId = 0;
-	DWORD t0 = 0;
-	DWORD until = 0;
-	int kind = 0; // 0 unknown, 1 右键砖, 2 E砖, 3 R砖
-};
 // Main-menu-only Background Engine. Missing config key stays disabled.
 // g_optBackgroundEngine -> skeeto_background_settings.*
 bool g_optMainMenuUi = false;

@@ -25,6 +25,7 @@ static int g_tankRockNoticeFontTall = 0;
 static int g_tankRockActByKind[4]{};
 static int g_tankRockKindLogLeft = 8;
 
+bool g_optTankRockNotice = false; // ability_use ability_throw ticket rail
 int g_tankRockNoticeMs = 2200;
 int g_tankRockNoticeHudAlign = 4;
 bool g_tankRockNoticeHudAbs = false;
