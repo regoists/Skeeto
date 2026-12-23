@@ -13,6 +13,7 @@ void KillStreakHudOnSpecialDeath(const char* victimName);
 void KillStreakHudInvalidateFont();
 bool KillStreakSoundPick(bool advance);
 const char* KillStreakSoundDisplayName();
+void ClampKillStreakWindow();
 void CycleKillStreakWindow();
 void CycleKillStreakHudStyle();
 int KillStreakHudStyle();

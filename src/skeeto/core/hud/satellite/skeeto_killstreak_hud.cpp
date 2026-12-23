@@ -43,7 +43,7 @@ int g_killStreakHudFontCountTall = 0;
 static const int kKillStreakWindows[] = { 3, 5, 8, 10, 20, 30, 60, 0 };
 static constexpr int kKillStreakWindowCount = sizeof(kKillStreakWindows) / sizeof(kKillStreakWindows[0]);
 
-static void ClampKillStreakWindow() {
+void ClampKillStreakWindow() {
 	for (int i = 0; i < kKillStreakWindowCount; ++i)
 		if (g_killStreakWindowSec == kKillStreakWindows[i]) return;
 	g_killStreakWindowSec = 8;
