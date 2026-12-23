@@ -746,11 +746,6 @@ wchar_t g_clientBotNames[kBotNameCount][kBotNameMaxUnits + 1]{};
 char g_clientBotNamesUtf8[kBotNameCount][96]{};
 int g_botNameMenuRole = 0;
 wchar_t g_botNameMenuStatus[128]{};
-bool g_optWorldTankPredict = false;   // world HUD: Tank punch timer / facing / range / look-at
-bool g_optWorldTankPredictTimer = true;
-bool g_optWorldTankPredictFacing = true;
-bool g_optWorldTankPredictRange = true;
-bool g_optWorldTankPredictTarget = true;
 // campaign_*_outline* / interact_scan_* / client_alarm_car_glow_* → skeeto_scan_outline_settings.*
 int g_interactScanSel = 0;
 bool g_optClientAcidOutline = false;       // Skeetoscript spit acid range estimate (default off)

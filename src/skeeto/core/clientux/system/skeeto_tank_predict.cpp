@@ -13,6 +13,12 @@
 #include <cstring>
 #include <cstdint>
 
+bool g_optWorldTankPredict = false;   // world HUD: Tank punch timer / facing / range / look-at
+bool g_optWorldTankPredictTimer = true;
+bool g_optWorldTankPredictFacing = true;
+bool g_optWorldTankPredictRange = true;
+bool g_optWorldTankPredictTarget = true;
+
 // =============================================================================
 static constexpr int kWorldTankPredictMax = 4;
 static constexpr int kWorldTankPredictPunchActCap = 8;
