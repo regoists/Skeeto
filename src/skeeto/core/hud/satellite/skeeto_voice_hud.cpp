@@ -16,6 +16,9 @@
 #include <cstring>
 #include <cstdint>
 
+unsigned long g_voiceHudFontId = 0;
+int g_voiceHudFontTall = 0;
+
 bool g_optVoiceHud = false;     // speaking-player chips; CVoiceStatus bits, no ent scan
 bool g_voiceHudAbs = false;
 int g_voiceHudAlign = 4;

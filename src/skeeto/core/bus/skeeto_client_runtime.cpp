@@ -758,8 +758,6 @@ bool g_optClientDspOff = false;  // sub-option of it: also force dsp_off 1
 // supply_scan_* settings → skeeto_scan_outline_settings.*
 // local_view_roll_* → skeeto_listen_local_settings.*
 int g_viewRollAdjSel = 0;             // setup page -/+: 0 angle, 1 threshold
-unsigned long g_voiceHudFontId = 0;
-int g_voiceHudFontTall = 0;
 // Edit-keys list Skeeto section (菜单样式第 2 页 [3])。特例：默认开（INI 无此键即开）。
 // g_optKbListSection -> skeeto_menu_shell_settings.*
 // survivor_glow_* / glow_* → skeeto_glow_settings.*
