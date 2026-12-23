@@ -450,13 +450,13 @@ def main():
                                for name in tank_functions)
     tank_settings += "\n" + tank[tank.index("static const SkeetoSettingsField kTankNoticeHudFields[]"):]
     voice_defs = re.findall(r"^(?:bool|int) g_\w+ = [^\n]+", voice, re.M)
-    script_settings = script[script.index("void ScriptExtrasSettingsResetDefaults("):]
+    script_settings = script[script.index("static void ParrySoundSave("):]
     script_parry_defs = re.findall(
         r"^static (?:char|bool) g_parrySound(?:Selected|Scanned)\b[^\n]+", script, re.M)
     assert len(script_parry_defs) == 2
     script_parry_state = "\n".join(script_parry_defs)
-    script_names = sorted(set(re.findall(r"\bg_opt\w+\b", script_settings)))
-    script_defs = "".join(f"static bool {name};\n" for name in script_names)
+    script_defs = "".join(f"static {line}\n" for line in re.findall(
+        r"^(?:bool|int) g_(?:opt\w+|parryFlashDurationTenths) = [^\n]+", script, re.M))
     surf = locate("skeeto_surf_helpers.cpp").read_text(encoding="utf-8-sig")
     clamp_owner = {
         "ClampHudAbsCoord": surf,
@@ -499,7 +499,7 @@ def main():
         "static StockHudOptions g_stockHud{};", stock_settings,
         clamp, "\n".join(voice_defs), "static void VoiceHudClear() {}",
         block(voice, r"^void ClampVoiceHud\("), voice_settings,
-        script_defs, "static int g_parryFlashDurationTenths;", script_parry_state,
+        script_defs, script_parry_state,
         "\n".join(tank_defs), tank_settings, script_settings, body,
     ))
     with tempfile.TemporaryDirectory(prefix="skeeto-hud-settings-") as temp:

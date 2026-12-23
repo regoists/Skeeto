@@ -64,55 +64,35 @@ void SafeMusicApplyMenuAction(SafeMusicMenuAction action) {
 	g_safeMusicConfigDirty = true;
 }
 
-void SafeMusicResetSettings() {
-	g_optSafeMusic = false;
-	g_safeMusicRandom = false;
-	g_safeMusicVolume = 100;
-	g_safeMusicVolumeStep = 5;
+static void SafeMusicSelectedSave(FILE* f) {
+	fprintf(f, "safe_music_selected=%s\n", g_safeMusicSelected);
+}
+
+static void SafeMusicSelectedLoad(const char* key, const char* value) {
+	if (strcmp(key, "safe_music_selected") != 0) return;
+	strncpy_s(g_safeMusicSelected, value, _TRUNCATE);
+	g_safeMusicSelected[strcspn(g_safeMusicSelected, "\r\n")] = 0;
+	if (strpbrk(g_safeMusicSelected, "/\\")) g_safeMusicSelected[0] = 0;
+}
+
+static void SafeMusicSettingsReset() {
 	g_safeMusicSelected[0] = 0;
 }
 
-bool SafeMusicLoadSetting(const char* line) {
-	int v = 0;
-	if (sscanf(line, "safe_music_enabled=%d", &v) == 1) { g_optSafeMusic = v != 0; return true; }
-	if (sscanf(line, "safe_music_random=%d", &v) == 1) { g_safeMusicRandom = v != 0; return true; }
-	if (sscanf(line, "safe_music_volume=%d", &v) == 1) { g_safeMusicVolume = v < 0 ? 0 : v > 100 ? 100 : v; return true; }
-	if (sscanf(line, "safe_music_volume_step=%d", &v) == 1) {
-		g_safeMusicVolumeStep = (v == 1 || v == 5 || v == 10 || v == 20) ? v : 5;
-		return true;
-	}
-	if (!strncmp(line, "safe_music_selected=", 20)) {
-		strncpy_s(g_safeMusicSelected, line + 20, _TRUNCATE);
-		g_safeMusicSelected[strcspn(g_safeMusicSelected, "\r\n")] = 0;
-		if (strpbrk(g_safeMusicSelected, "/\\")) g_safeMusicSelected[0] = 0;
-		return true;
-	}
-	return false;
-}
-
-void SafeMusicSaveSettings(FILE* f) {
-	fprintf(f, "safe_music_enabled=%d\nsafe_music_random=%d\nsafe_music_volume=%d\n"
-		"safe_music_volume_step=%d\nsafe_music_selected=%s\n",
-		g_optSafeMusic ? 1 : 0, g_safeMusicRandom ? 1 : 0, g_safeMusicVolume,
-		g_safeMusicVolumeStep, g_safeMusicSelected);
-}
-
-static void SafeMusicSettingsLoad(const char* key, const char* value) {
-	if (!key || !key[0] || !value) return;
-	if (strncmp(key, "safe_music_", 11) != 0) return;
-	char line[512];
-	const int n = snprintf(line, sizeof(line), "%s=%s", key, value);
-	if (n <= 0 || n >= (int)sizeof(line)) return;
-	SafeMusicLoadSetting(line);
-}
+static const SkeetoSettingsField kSafeMusicFields[] = {
+	SkeetoField("safe_music_enabled", g_optSafeMusic),
+	SkeetoField("safe_music_random", g_safeMusicRandom),
+	SkeetoField("safe_music_volume", g_safeMusicVolume).Clamp(0, 100),
+	SkeetoField("safe_music_volume_step", g_safeMusicVolumeStep).Normalize([](int v) -> int { return (v == 1 || v == 5 || v == 10 || v == 20) ? v : 5; }),
+	SkeetoCustomLines(&SafeMusicSelectedSave),
+};
 
 struct SafeMusicSettingsReg {
 	SafeMusicSettingsReg() {
-		SkeetoSettingsRegister({ "safe_music", &SafeMusicSaveSettings, &SafeMusicSettingsLoad, &SafeMusicResetSettings });
+		SkeetoSettingsRegisterFields("safe_music", kSafeMusicFields, &SafeMusicSelectedLoad, &SafeMusicSettingsReset, true);
 	}
 };
 static SafeMusicSettingsReg g_safeMusicSettingsReg;
-
 static bool SafeMusicSampleMatches(const char* sample) {
 	if (!sample) return false;
 	int prefix = 0;

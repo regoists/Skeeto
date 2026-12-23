@@ -5,12 +5,11 @@ from tempfile import TemporaryDirectory
 from test_support.harness import CORE, CPP17, block, compile_cpp, check_fixture, write_cpp
 
 owner = (CORE / "hud/satellite/skeeto_killstreak_hud.cpp").read_text(encoding="utf-8-sig")
-save = block(owner, "static void KillStreakSettingsSave")
-load = block(owner, "static void KillStreakSettingsLoad")
-reset = block(owner, "void KillStreakSettingsResetDefaults")
-assert '"killstreakhud_style=%d\\n"' in save and "g_killStreakHudStyle" in save
-assert '"killstreakhud_style"' in load and "killstreak_hud::NormalizeStyle" in load
-assert "g_killStreakHudStyle = killstreak_hud::kDefaultStyle;" in reset
+table = block(owner, "static const SkeetoSettingsField kKillStreakFields")
+# The field table restores the storage initializer, saves the row and normalizes on load.
+assert 'SkeetoField("killstreakhud_style", g_killStreakHudStyle)' in table and "killstreak_hud::NormalizeStyle(v)" in table
+assert "int g_killStreakHudStyle = killstreak_hud::kDefaultStyle;" in owner
+assert "g_killStreakHudStyle = killstreak_hud::kDefaultStyle;" in block(owner, "void KillStreakSettingsResetDefaults")
 paint = block(owner, "void KillStreakHudPaint")
 assert paint.index("killstreak_hud::Resolve") < paint.index("killstreak_hud::Draw") < paint.index("HudPanelShadow")
 menu = (CORE / "menu/pages/skeeto_stock_hud_menu.cpp").read_text(encoding="utf-8-sig")

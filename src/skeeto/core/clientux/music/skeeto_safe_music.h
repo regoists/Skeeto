@@ -26,9 +26,6 @@ void SafeMusicLeaveMenu();
 int* SafeMusicVolumePtr();
 void SafeMusicAdjustVolume(int delta);
 
-void SafeMusicResetSettings();
-bool SafeMusicLoadSetting(const char* line);
-void SafeMusicSaveSettings(FILE* file);
 
 void SafeMusicPaintPump(bool menu, const char* gameDirectory, const std::atomic_bool& connected,
 	const std::atomic_bool& soundHookInstalled);
