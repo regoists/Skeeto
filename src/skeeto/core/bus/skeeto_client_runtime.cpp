@@ -669,7 +669,6 @@ bool g_optWorkshopUpdate = true;
 // Steam published file id — only probe addons\workshop\<id>.vpk (no folder scan).
 char g_workshopId[24] = "3787239937";
 bool g_optSupplyRadar = false;
-bool g_optInteractHud = false;   // screen HUD: local player's own interaction progress
 bool g_optTankTargetHud = false; // client-side Tank m_lookatPlayer target HUD
 bool g_optDamageSourceHud = false;
 bool g_optFriendlyFireHud = false;
@@ -680,12 +679,6 @@ bool g_optBossDmgBoardHud = false; // post tank_killed / witch_killed damage ran
 bool g_optIgniteHud = false;       // zombie_ignited on Witch / Tank toast
 int g_damageSourceHudMode = 0; // 0=teammates, 1=all sources
 bool g_optWorldFriendlyFireDmgNum = false;
-bool g_optInteractHudAbs = false;
-int g_optInteractHudAlign = 4;
-int g_interactHudOffX = 0;
-int g_interactHudOffY = 168;
-int g_interactHudFont = 14;
-int g_interactHudScale = 100;
 // Adrenaline duration HUD — ampule + ECG (not glass-stripe panels).
 // Shove fatigue / cooldown HUD — punch dial (not glass / not adren ampule).
 // Reload / next-fire radial near crosshair — twin arc gate.
@@ -1155,11 +1148,6 @@ void ClampHud6(int* align, int* ox, int* oy, int* font, bool abs) {
 	if (*font > kElimFontMax) *font = kElimFontMax;
 }
 
-void ClampInteractHud() {
-	ClampHud6(&g_optInteractHudAlign, &g_interactHudOffX, &g_interactHudOffY, &g_interactHudFont,
-		g_optInteractHudAbs);
-	g_interactHudScale = HudClampScale(g_interactHudScale);
-}
 
 
 
