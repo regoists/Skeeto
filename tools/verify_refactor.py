@@ -96,6 +96,12 @@ CHECKS.update({
     "shove-hud-art": ("test_shove_hud_art.py",),
     "status-hud-layout": ("test_status_hud_layout.py",),
     "tps-aim": ("test_tps_aim.py",),
+    "bus-regressions": ("test_bus_audit_regressions.py",),
+    "clientux-regressions": ("test_clientux_audit_fixes.py",),
+    "hud-regressions": ("test_hud_audit_regressions.py",),
+    "fpb-profiles": ("test_fpb_profiles.py",),
+    "wmodel-scale": ("test_wmodel_scale.py",),
+    "menu-binding": ("test_menu_binding_ownership.py",),
 })
 
 
@@ -109,6 +115,7 @@ PROFILES = {
         "throw-voice", "tab-avatar", "custom-hud-menu", "world-lifecycle", "test-mutations",
         "feature-owner-settings", "elim-checkpoint", "damage-routing",
         "settings-save-schedule", "team-hud-icons", "scene-view", "weapon-capacity", "signal-hud", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players", "world-notice-style", "mate-alert-card", "instrument-hud-skin", "interaction-hud-skin", "killstreak-hud-skin", "shove-hud-skin", "shove-hud-art", "status-hud-layout",
+        "bus-regressions", "clientux-regressions", "hud-regressions", "fpb-profiles", "wmodel-scale", "menu-binding",
     ),
 }
 

@@ -4,6 +4,34 @@
 欢迎提交 Issue 和 PR，和社区一起维护与开发 Skeeto。
 Issues and pull requests are welcome. Join the community in maintaining and developing Skeeto.
 
+## 未发布 / Unreleased
+	Skeeto核心：
+修复：
+- 修复重置队友 HUD 位置时可能打乱其他设置的问题。已经被打乱的项目需要重新重置一次。
+- 修复设置文件暂时无法读取时被默认设置覆盖的问题。遇到这种情况时，本次运行的设置改动不会保存。
+- 修复保存设置时，长注释或大量注释被截断、丢失的问题。
+- 修复第一人称身体的校准文件读取出错时，下次绑定会清掉全部校准的问题。保存失败现在会如实提示。
+- 修复本地服换人物时改错服务器数据的问题。服务器角色身份现在只在选择 Nick、Rochelle、Coach、Ellis 时更新。
+- 修复与其他插件共用钩子时，换图、开关免摔伤、第一人称身体或模型缩放可能导致的异常或崩溃。
+- 修复快速关闭再打开主菜单背景后，背景可能失效或出错的问题。
+- 修复换图或新回合后，第一个扫描或警报车描边可能立刻消失的问题。
+- 修复普通感染者缩放调回 1.00 后，部分感染者仍保持缩放的问题。
+- 修复打开击杀列表预览会打乱房主当前连杀的问题。
+- 修复队友离开、队友栏移位后，低血量提醒重复弹出的问题。
+	Skeeto Core:
+Fixed:
+- Fixed resetting teammate HUD positions possibly scrambling other settings. Settings already affected need to be reset once more.
+- Fixed settings being overwritten with defaults when the settings file could not be opened. Changes made during such a session are not saved.
+- Fixed long or numerous comments in the settings file being cut off or lost when saving.
+- Fixed first-person body calibrations being wiped by the next bind after their file failed to load. Save failures are now reported.
+- Fixed character switching on a local server writing to the wrong server data. The server-side character is now updated only for Nick, Rochelle, Coach and Ellis.
+- Fixed possible glitches or crashes on map changes or when toggling No Fall Damage, first-person body or model scaling while another plugin shares the same hook.
+- Fixed the main menu background possibly breaking after being turned off and on quickly.
+- Fixed the first scan or alarm-car outline sometimes vanishing right after a new map or round.
+- Fixed some common infected staying resized after their scale was set back to 1.00.
+- Fixed the kill feed preview disrupting the host's current killstreak.
+- Fixed low-health alerts repeating when teammate cards shifted after someone left.
+
 ## 2.3.3（2026-12-20）
 	Skeeto核心：
 新增：
