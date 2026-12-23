@@ -129,6 +129,18 @@ int TeamHudFontPx() {
 	return f < 1 ? 1 : f;
 }
 
+bool g_optTeamHud = false;
+bool g_optTeamWorldHud = false; // compact always-on HP tag above remote survivors
+int g_teamHudFont = 22;
+int g_teamHudSel = kTeamHudSelSelf; // 默认先挪自己的固定血条
+int g_teamHudStyle = 0; // 0经典 1竞技条 2极简 3战术格 4大数字 5角色色 6切角框
+int g_teamHudScale = 100;
+int g_teamHudShow = kTeamHudShowAll; // 0全队 1仅自己
+int g_teamHudMaxOthers = kTeamHudCardMax; // 1..kTeamHudCardMax teammate cards when not self-only
+int g_teamHudPxOverride = 0; // paint-only scale (self card); avoids mutating g_teamHudScale mid-frame
+int g_teamHudX[kTeamHudCardMax] = { 16, 16, 16, 16, 392, 392, 392, 392 };
+int g_teamHudY[kTeamHudCardMax] = { 16, 124, 232, 340, 16, 124, 232, 340 };
+// 自己的血条：与角色栏位脱钩，位置固定，不随本局角色变化
 void TeamHudClampStyleScale() {
 	if (g_teamHudStyle < 0) g_teamHudStyle = 0;
 	if (g_teamHudStyle >= kTeamHudStyleCount) g_teamHudStyle = kTeamHudStyleCount - 1;
