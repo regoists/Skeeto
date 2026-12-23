@@ -38,8 +38,30 @@ for page, route in routes.items():
         assert route.rows == (counted[1],) or (not route.rows and counted[1] in declared), (
             page, "page count and discovery must name the same table")
 
-# Left/Right both pages and moves on a movable multi-page page. ElimHud already did; add no more.
-assert {p for p, r in routes.items() if r.move != "nullptr" and r.rows and "ElimHud" in p} == {"kMenuPageElimHud"}
+# Left/Right both page a menu and move a HUD, so a movable page must be a single page.
+# ElimHud's tenth row moved to its row-settings page for this reason.
+from generate_menu_discovery import array_rows
+headers = [f.read_text(encoding="utf-8-sig", errors="replace") for f in CORE.rglob("*.h")]
+def rows_of(table: str) -> int:
+    for text in headers:
+        if re.search(r"\b" + table + r"\[\]\s*=\s*\{", text):
+            return len(array_rows(text, table))
+    raise AssertionError("missing table " + table)
+dynamic = {"kOverlayAmmoEditItems", "kOverlayReloadEditItems", "kOverlayFireEditItems"}
+overlap = []
+for page, route in routes.items():
+    if route.move == "nullptr" or not route.rows or page.startswith("kMenuPageOverlay"):
+        continue  # overlay editors paginate by design; whether they overlap is listed below
+    for table in route.rows:
+        if table in dynamic:
+            continue
+        if rows_of(table) > 9:
+            overlap.append((page, table))
+    if route.pages not in ("1",) and not route.pages.startswith("MenuRowPages("):
+        overlap.append((page, route.pages))
+assert not overlap, ("a movable page must keep Left/Right for moving", overlap)
+assert "CycleTankMode" not in "".join(headers[headers.index(next(h for h in headers if "kElimHudMenuItems[]" in h))].split("kElimLinesMenuItems")[0].split("kElimHudMenuItems[]")[1].split("};")[0])
+
 
 numeric = []
 for path in CORE.rglob("*"):

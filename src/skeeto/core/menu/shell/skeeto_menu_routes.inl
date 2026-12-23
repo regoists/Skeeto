@@ -143,7 +143,7 @@ SKEETO_MENU_ROUTE(kMenuPageChapStatsDisplay, (kChapStatsDisplayMenuItems), TabBo
 SKEETO_MENU_ROUTE(kMenuPageChapStatsScoreHud, (kChapStatsScoreHudMenuItems), TabBoardHubMenuKey, TabBoardHubMenuAdjust, MenuRowPages(kChapStatsScoreHudMenuItems), &MenuMovePx<MenuNudgeScoreHud>, true,
 	TabBoardHubMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
 SKEETO_MENU_ROUTE(kMenuPageElimHud, (kElimHudMenuItems), ElimHudMenuKey, ElimHudMenuAdjust, MenuRowPages(kElimHudMenuItems), &MenuMovePx<ElimNudgeScreen>, true,
-	ElimHudMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
+	ElimHudMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
 SKEETO_MENU_ROUTE(kMenuPageTeamHealth, (kTeamHealthMenuItems), TeamHudMenuKey, TeamHudMenuAdjust, MenuRowPages(kTeamHealthMenuItems), &MenuMovePx<TeamHudNudgeScreen>, true,
 	TeamHealthMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cHudOff, cAdjust))
 SKEETO_MENU_ROUTE(kMenuPageKillFeed, (kKillFeedMenuItems), KillFeedHudMenuKey, KillFeedHudMenuAdjust, MenuRowPages(kKillFeedMenuItems), &MenuMovePx<KillFeedNudgeScreen>, true,
@@ -278,7 +278,7 @@ SKEETO_MENU_ROUTE(kMenuPageSpotlightVision, (kSpotlightVisionMenuItems), VisualC
 	SpotlightVisionMenuPaint(line, rule, footerNav, cTitle, cText, cMuted, onoff, col))
 SKEETO_MENU_ROUTE(kMenuPageLegacyRedirect, (), MenuIgnoreInput, MenuIgnoreInput, 1, nullptr, false,
 	(void)0)
-SKEETO_MENU_ROUTE(kMenuPageElimLines, (), ElimHudLinesMenuKey, MenuIgnoreInput, 1, nullptr, false,
+SKEETO_MENU_ROUTE(kMenuPageElimLines, (kElimLinesMenuItems), ElimHudLinesMenuKey, MenuIgnoreInput, MenuRowPages(kElimLinesMenuItems), nullptr, false,
 	ElimHudLinesMenuPaint(line, rule, footerNav, cTitle, cHint))
 SKEETO_MENU_ROUTE(kMenuPageBotNameEdit, (), ClientFeatureHubMenuKey, MenuIgnoreInput, 1, nullptr, false,
 	ClientFeatureHubMenuPaint(line, rule, footerNav, pageNav, cTitle, cText, cHint, cMuted, cSection, cAdjust, onoff, col))

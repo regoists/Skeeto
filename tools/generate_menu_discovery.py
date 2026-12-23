@@ -99,6 +99,8 @@ CATALOG_EXCLUDE = frozenset({
     "kGunFeelMenuItems", "kInfectedHpMenuItems", "kSilentSiMenuItems",
     "kStaggerHudMenuItems", "kWorldTankPredictMenuItems", "kAmmoGfxHudMenuItems", "kThrowNoticeHudMenuItems",
     "kBotNamesMenuItems", "kSpotlightVisionMenuItems",
+    # Line toggles are named at runtime; ElimTankModeRow is added from the painter.
+    "kElimLinesMenuItems",
 })
 ROOT_GROUPS = {
     "kMenuPageHitFeedback": "Visual", "kMenuPageCrosshairHub": "Combat",
@@ -375,6 +377,7 @@ def build(*, table_targets=None):
         "skeeto_custom_hud_hub_menu.h",
         "skeeto_fastload_menu.h",
         "skeeto_nativeui_game_menu.h",
+        "skeeto_elim_menu.h",
     ):
         path = resolve_core_asset(aux)
         if path.exists():
@@ -385,6 +388,7 @@ def build(*, table_targets=None):
         "skeeto_custom_hud_hub_menu.cpp",
         "skeeto_fastload_menu.cpp",
         "skeeto_nativeui_game_menu.cpp",
+        "skeeto_elim_menu.cpp",
     ):
         path = resolve_core_asset(aux)
         if path.exists():
@@ -559,6 +563,15 @@ def build(*, table_targets=None):
     for label,(ident,text) in enumerate(radar_names[1:],1):
         sub,row=divmod(label-1,9)
         add(number('kMenuPageSupplyRadarItems'),sub,row+1,ident,wide(text),primary=True)
+    # The kill HUD row-settings page: line toggles get their names at runtime;
+    # the Tank count mode is the stable row after them.
+    elim_source = resolve_core_asset('skeeto_elim_menu.h').read_text(encoding='utf-8-sig')
+    elim_rows = array_rows(elim_source, 'kElimLinesMenuItems')
+    tank_row = [n for n, item in enumerate(elim_rows) if item[-1].endswith('::CycleTankMode')]
+    if len(tank_row) != 1: raise ValueError('Kill HUD row settings must list the Tank count mode once')
+    tank_label = next(m for m in UI.finditer(elim_source) if m[1] == 'ElimTankModeRow')
+    sub, row = divmod(tank_row[0], 9)
+    add(number('kMenuPageElimLines'), sub, row + 1, 'ElimTankModeRow', wide(tank_label[2]), primary=True)
     occupied={(r['page'],r['sub'],r['row']) for r in raw}
     for pages,condition,part in branches:
         if 'OverlayHudEditPage(g_menuPage)' in condition:continue # Fully described by the three edit tables.

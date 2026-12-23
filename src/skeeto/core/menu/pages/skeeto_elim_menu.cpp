@@ -50,10 +50,9 @@ bool ElimHudMenuKey(int digit) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	if (digit < 1 || digit > kMenuItemsPerPage) return false;
-	const unsigned index = g_menuSub * kMenuItemsPerPage + digit - 1;
-	if (index >= _countof(kElimHudMenuItems)) return false;
-	switch (kElimHudMenuItems[index].action) {
+	const ElimHudMenuItem* item = MenuRowAt(kElimHudMenuItems, g_menuSub, digit);
+	if (!item) return false;
+	switch (item->action) {
 	case ElimHudMenuAction::Toggle:
 		g_optElim = !g_optElim;
 		if (g_elimMode == 3) {
@@ -95,9 +94,6 @@ bool ElimHudMenuKey(int digit) {
 	case ElimHudMenuAction::CycleNumStyle:
 		g_elimNumStyle = (g_elimNumStyle + 1) % 3;
 		break;
-	case ElimHudMenuAction::CycleTankMode:
-		g_elimTankMode = g_elimTankMode == 0 ? 1 : 0;
-		break;
 	case ElimHudMenuAction::ToggleTexture:
 		g_elimTexture = !g_elimTexture;
 		break;
@@ -120,7 +116,16 @@ bool ElimHudLinesMenuKey(int digit) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	if (digit < 1 || digit > kElimLineCount) return false;
+	const ElimLinesMenuItem* item = MenuRowAt(kElimLinesMenuItems, g_menuSub, digit);
+	if (!item) return false;
+	if (item->action == ElimLinesMenuAction::CycleTankMode) {
+		g_elimTankMode = g_elimTankMode == 0 ? 1 : 0;
+		ClampElimHud();
+		SaveSettings();
+		Log("menu: elim tankMode=%d", g_elimTankMode);
+		EngClientCmd("play buttons/button14");
+		return true;
+	}
 	ElimSetLine(digit - 1, !ElimLineOn(digit - 1));
 	ClampElimHud();
 	SaveSettings();
