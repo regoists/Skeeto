@@ -9,6 +9,10 @@
 #include "tab/skeeto_panel_draw.h"
 #include "menu/pages/skeeto_tab_board_menu_externs.h"
 
+// Transient menu feedback after a verified TAB bind.
+int g_tbCmdDone = 0;           // menu [7]/[8]/[9] digit after a verified TAB bind
+DWORD g_tbCmdDoneUntil = 0;
+
 static bool TabBoardHubMenuKeyImpl(int digit, int dir);
 
 bool TabBoardHubMenuAdjust(int direction) {

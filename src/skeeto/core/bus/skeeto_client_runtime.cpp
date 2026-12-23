@@ -849,9 +849,6 @@ int g_throwNoticeHudOffX = 0;
 int g_throwNoticeHudOffY = 108;
 unsigned long g_voiceHudFontId = 0;
 int g_voiceHudFontTall = 0;
-// Skeeto TAB board (自定义 HUD 第 5 页 [7]，设置页 kMenuPageTabBoard)。默认关。
-int g_tbCmdDone = 0;           // menu [7]/[8]/[9] digit after a verified TAB bind
-DWORD g_tbCmdDoneUntil = 0;
 // Edit-keys list Skeeto section (菜单样式第 2 页 [3])。特例：默认开（INI 无此键即开）。
 // g_optKbListSection -> skeeto_menu_shell_settings.*
 // survivor_glow_* / glow_* → skeeto_glow_settings.*
