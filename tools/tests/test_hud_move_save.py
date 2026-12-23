@@ -2,6 +2,7 @@
 import _fixture_paths
 from test_support import menu_routes
 from pathlib import Path
+import re
 import tempfile
 
 from skeeto_core_paths import locate
@@ -160,7 +161,11 @@ def main():
     ids = "enum {\n" + "".join(f"    {page} = {index},\n" for index, page in enumerate(routes, 1)) + "};"
     nudge = block(source, r"^static void MenuTickHudMove\(\) \{")
     production = "\n".join((wrappers, move_switch, nudge))
-    text = FIXTURE.replace("PAGE_IDS", ids).replace("PRODUCTION", production)
+    # A new movable page needs no edit here: stub any owner operation the fixture does not model.
+    owners = sorted(set(re.findall(r"MenuMovePx<(\w+)>", move_switch)))
+    extra = "".join(f"STUB({name}) " for name in owners
+                    if not re.search(rf"\b{name}\b", FIXTURE + wrappers))
+    text = FIXTURE.replace("PAGE_IDS", ids).replace("PRODUCTION", extra + "\n" + production)
     # NativeUiMenuNudge is called with three arguments.
     text = text.replace("STUB(NativeUiMenuNudge)", "static void NativeUiMenuNudge(int, int, bool) {}")
     with tempfile.TemporaryDirectory(prefix="skeeto-hud-move-") as temp:
