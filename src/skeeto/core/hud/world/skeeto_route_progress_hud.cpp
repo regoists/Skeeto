@@ -12,6 +12,10 @@
 #include <cstdio>
 #include <cstring>
 
+bool g_optRouteProgressHud = false;
+int g_routeProgressMode = 0; // 0: threshold notices (default), 1: live percentage
+bool g_routeProgressAbs = false;
+int g_routeProgressX = 0, g_routeProgressY = 120;
 void RouteProgressHudPaint() {
 	const bool preview = HudMenuPage(kMenuPageRouteProgressHud)
 		|| HudLayoutPeer(g_optRouteProgressHud, kMenuPageRouteProgressHud);

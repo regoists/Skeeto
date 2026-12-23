@@ -861,11 +861,6 @@ struct TankRockNoticeSlot {
 	DWORD until = 0;
 	int kind = 0; // 0 unknown, 1 右键砖, 2 E砖, 3 R砖
 };
-bool g_optRouteProgressHud = false;
-int g_routeProgressMode = 0; // 0: threshold notices (default), 1: live percentage
-// Event 只留下最近一次命令。1=查这一章，2=停止并收起提示。Paint 再消费。
-bool g_routeProgressAbs = false;
-int g_routeProgressX = 0, g_routeProgressY = 120;
 // Main-menu-only Background Engine. Missing config key stays disabled.
 // g_optBackgroundEngine -> skeeto_background_settings.*
 bool g_optMainMenuUi = false;
