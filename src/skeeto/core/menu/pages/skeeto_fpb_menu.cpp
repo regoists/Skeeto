@@ -6,14 +6,15 @@ int g_fpbAdjustSel = 0;
 int g_fpbDynAdjustSel = 0;
 wchar_t g_fpbMenuNote[160]{};
 
-const FpbMenuItem* FpbMenuItemAt(int page, int digit) {
+const FpbMenuItem* FpbMenuItemAt(int page, int subpage, int digit) {
 	const FpbMenuItem* table = nullptr;
 	int n = 0;
 	if (page == kMenuPageFpb) { table = kFpbMenuItems; n = (int)_countof(kFpbMenuItems); }
 	else if (page == kMenuPageFpbDynamic) { table = kFpbDynamicMenuItems; n = (int)_countof(kFpbDynamicMenuItems); }
 	else if (page == kMenuPageFpbPos) { table = kFpbPosMenuItems; n = (int)_countof(kFpbPosMenuItems); }
 	else return nullptr;
-	return digit >= 1 && digit <= n ? &table[digit - 1] : nullptr;
+	const int index = subpage * kMenuItemsPerPage + digit - 1;
+	return subpage >= 0 && digit >= 1 && digit <= kMenuItemsPerPage && index < n ? &table[index] : nullptr;
 }
 
 int FpbMenuPageCount(int page) {
@@ -42,7 +43,7 @@ bool FpbMenuKey(int digit) {
 		return true;
 	}
 	if (g_menuPage == kMenuPageFpbDiag) return false;
-	const FpbMenuItem* item = FpbMenuItemAt(g_menuPage, digit);
+	const FpbMenuItem* item = FpbMenuItemAt(g_menuPage, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case FpbMenuAction::Toggle:

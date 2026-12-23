@@ -34,7 +34,7 @@ bool ClientFeatureHubMenuKey(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const SilentSiMenuItem* item = SinglePageMenuItemAt(kSilentSiMenuItems, g_menuSub, digit);
+		const SilentSiMenuItem* item = MenuRowAt(kSilentSiMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case SilentSiMenuAction::Toggle:
@@ -75,7 +75,7 @@ bool ClientFeatureHubMenuKey(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const BotNamesMenuItem* item = SinglePageMenuItemAt(kBotNamesMenuItems, g_menuSub, digit);
+		const BotNamesMenuItem* item = MenuRowAt(kBotNamesMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case BotNamesMenuAction::Toggle:
@@ -169,7 +169,7 @@ bool ClientFeatureHubMenuKey(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const ThrowLandMenuItem* item = SinglePageMenuItemAt(kThrowLandMenuItems, g_menuSub, digit);
+		const ThrowLandMenuItem* item = MenuRowAt(kThrowLandMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case ThrowLandMenuAction::ToggleEnabled:
@@ -348,7 +348,7 @@ bool WorldHudPagesMenuKey(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const InfectedHpMenuItem* item = SinglePageMenuItemAt(kInfectedHpMenuItems, g_menuSub, digit);
+		const InfectedHpMenuItem* item = MenuRowAt(kInfectedHpMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case InfectedHpMenuAction::Toggle:
@@ -372,7 +372,7 @@ bool WorldHudPagesMenuKey(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const StaggerHudMenuItem* item = SinglePageMenuItemAt(kStaggerHudMenuItems, g_menuSub, digit);
+		const StaggerHudMenuItem* item = MenuRowAt(kStaggerHudMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case StaggerHudMenuAction::Toggle:
@@ -397,7 +397,7 @@ bool WorldHudPagesMenuKey(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const SiHeadMarkMenuItem* item = SinglePageMenuItemAt(kSiHeadMarkMenuItems, g_menuSub, digit);
+		const SiHeadMarkMenuItem* item = MenuRowAt(kSiHeadMarkMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case SiHeadMarkMenuAction::ToggleMaster: SiHeadMarkSetEnabled(!SiHeadMarkEnabled()); break;
@@ -422,7 +422,7 @@ bool WorldHudPagesMenuKey(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const WorldTankPredictMenuItem* item = SinglePageMenuItemAt(kWorldTankPredictMenuItems, g_menuSub, digit);
+		const WorldTankPredictMenuItem* item = MenuRowAt(kWorldTankPredictMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case WorldTankPredictMenuAction::ToggleMaster: g_optWorldTankPredict = !g_optWorldTankPredict; break;

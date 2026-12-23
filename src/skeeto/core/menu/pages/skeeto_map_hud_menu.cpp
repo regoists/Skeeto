@@ -3,10 +3,6 @@
 #include "bus/skeeto_host.h"
 #include "shared/skeeto_runtime.h"
 
-int MapProgressHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kMapProgressHudMenuItems));
-}
-
 bool MapProgressHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageMapProgressHud) return false;
 	if (digit == 0) {
@@ -14,7 +10,7 @@ bool MapProgressHudMenuKey(int digit) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const PosScaleHudMenuItem* item = SinglePageMenuItemAt(kMapProgressHudMenuItems, g_menuSub, digit);
+	const PosScaleHudMenuItem* item = MenuRowAt(kMapProgressHudMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case PosScaleHudMenuAction::Toggle:

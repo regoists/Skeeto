@@ -6,9 +6,6 @@
 #include "clientux/combat/skeeto_style.h"
 #include "shared/skeeto_runtime.h"
 
-int HitFeedbackMenuPageCount() {
-	return kHitFeedbackMenuPageCount;
-}
 
 bool HitFeedbackMenuKey(int digit) {
 	if (g_menuPage != kMenuPageHitFeedback) return false;

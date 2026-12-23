@@ -48,7 +48,7 @@ static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const TabBoardMenuItem* item = SinglePageMenuItemAt(kTabBoardMenuItems, g_menuSub, digit);
+		const TabBoardMenuItem* item = MenuRowAt(kTabBoardMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case TabBoardMenuAction::Toggle:
@@ -111,7 +111,7 @@ static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const ChapStatsMenuItem* item = SinglePageMenuItemAt(kChapStatsMenuItems, g_menuSub, digit);
+		const ChapStatsMenuItem* item = MenuRowAt(kChapStatsMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case ChapStatsMenuAction::ToggleEnabled:
@@ -158,7 +158,7 @@ static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const ChapStatsSizeMenuItem* item = SinglePageMenuItemAt(kChapStatsSizeMenuItems, g_menuSub, digit);
+		const ChapStatsSizeMenuItem* item = MenuRowAt(kChapStatsSizeMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case ChapStatsSizeMenuAction::AdjustScale:
@@ -182,7 +182,7 @@ static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const ChapStatsDisplayMenuItem* item = SinglePageMenuItemAt(kChapStatsDisplayMenuItems, g_menuSub, digit);
+		const ChapStatsDisplayMenuItem* item = MenuRowAt(kChapStatsDisplayMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		bool clearScorePages = false;
 		switch (item->action) {
@@ -218,7 +218,7 @@ static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const ChapStatsScoreHudMenuItem* item = SinglePageMenuItemAt(kChapStatsScoreHudMenuItems, g_menuSub, digit);
+		const ChapStatsScoreHudMenuItem* item = MenuRowAt(kChapStatsScoreHudMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case ChapStatsScoreHudMenuAction::ToggleEnabled:

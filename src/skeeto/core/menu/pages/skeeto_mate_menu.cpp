@@ -3,10 +3,6 @@
 #include "bus/skeeto_host.h"
 #include "shared/skeeto_runtime.h"
 
-int MateAlertMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kMateAlertMenuItems));
-}
-
 bool MateAlertHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageMateLast && g_menuPage != kMenuPageMateLow && g_menuPage != kMenuPageMateSave)
 		return false;
@@ -17,7 +13,7 @@ bool MateAlertHudMenuKey(int digit) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const MateAlertMenuItem* item = SinglePageMenuItemAt(kMateAlertMenuItems, g_menuSub, digit);
+	const MateAlertMenuItem* item = MenuRowAt(kMateAlertMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case MateAlertMenuAction::Toggle:

@@ -14,7 +14,7 @@ bool StockHudMenuKey(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const HideVanillaHudMenuItem* item = SinglePageMenuItemAt(kHideVanillaHudMenuItems, g_menuSub, digit);
+		const HideVanillaHudMenuItem* item = MenuRowAt(kHideVanillaHudMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case HideVanillaHudMenuAction::ToggleTeam: HudHideToggle(HudHidePart::Team); break;
@@ -38,7 +38,7 @@ bool StockHudMenuKey(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const EmsHudMenuItem* item = SinglePageMenuItemAt(kEmsHudMenuItems, g_menuSub, digit);
+		const EmsHudMenuItem* item = MenuRowAt(kEmsHudMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		if (item->action != EmsHudMenuAction::ToggleHideScript) return true;
 		HudHideSetScriptHidden(!HudHideOptions().script);
@@ -75,7 +75,7 @@ bool KillStreakHudMenuKey(int digit) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const KillStreakHudMenuItem* item = SinglePageMenuItemAt(kKillStreakHudMenuItems, g_menuSub, digit);
+	const KillStreakHudMenuItem* item = MenuRowAt(kKillStreakHudMenuItems, g_menuSub, digit);
 	if (!item) return true;
 	switch (item->action) {
 	case KillStreakHudMenuAction::Toggle:

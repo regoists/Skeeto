@@ -96,7 +96,7 @@ bool RouteProgressHudMenuKey(int digit) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const RouteProgressHudMenuItem* item = SinglePageMenuItemAt(kRouteProgressHudMenuItems, g_menuSub, digit);
+	const RouteProgressHudMenuItem* item = MenuRowAt(kRouteProgressHudMenuItems, g_menuSub, digit);
 	if (!item) return true;
 	switch (item->action) {
 	case RouteProgressHudMenuAction::Toggle:

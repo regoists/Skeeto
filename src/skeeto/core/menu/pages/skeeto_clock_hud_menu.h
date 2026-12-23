@@ -28,8 +28,8 @@ void ClockHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 	int y = 48;
 	const int lh = MenuDesignLineH();
 	y = SurfWrapDesign(y, cHint, UiText(UiId::Text_adffff69, L"本机本地时间，不是游戏内时间"), MenuHintGap());
-	for (int i = 0; i < SinglePageMenuItemCount(kClockHudMenuItems); ++i) {
-		const int digit = i + 1;
+	for (int i = MenuRowBegin(kClockHudMenuItems, g_menuSub); i < MenuRowEnd(kClockHudMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		COLORREF rowColor = cText;
 		switch (kClockHudMenuItems[i].action) {
 		case ClockHudMenuAction::Toggle:

@@ -128,9 +128,7 @@ static constexpr bool SkeetoScriptMenuItemsValid() {
 }
 static_assert(SkeetoScriptMenuItemsValid(), "SkeetoScript menu order, targets, or pagination need review");
 static const SkeetoScriptMenuItem* SkeetoScriptMenuItemAt(int subpage, int digit) {
-	if (subpage < 0 || digit < 1 || digit > kMenuItemsPerPage) return nullptr;
-	const int index = subpage * kMenuItemsPerPage + digit - 1;
-	return index >= 0 && index < SkeetoScriptMenuItemCount() ? &kSkeetoScriptMenuItems[index] : nullptr;
+	return MenuRowAt(kSkeetoScriptMenuItems, subpage, digit);
 }
 static const wchar_t* SkeetoScriptMenuLabel(int subpage, int digit) {
 	const SkeetoScriptMenuItem* item = SkeetoScriptMenuItemAt(subpage, digit);

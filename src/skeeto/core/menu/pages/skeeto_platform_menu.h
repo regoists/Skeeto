@@ -18,8 +18,6 @@ struct NecolaStartupMenuItem { NecolaStartupMenuAction action; };
 inline constexpr NecolaStartupMenuItem kNecolaStartupMenuItems[] = {
 	{NecolaStartupMenuAction::ToggleAutoload},
 };
-static_assert(_countof(kNecolaStartupMenuItems) == 1 && _countof(kNecolaStartupMenuItems) <= kMenuItemsPerPage,
-	"necola startup settings must stay within one numbered page");
 
 struct ClientBackItemMenuItem {
 	const char* key;
@@ -56,10 +54,10 @@ void BackItemsMenuPaint(Line line, Rule rule, Footer footerNav,
 		L"总开关关闭时保留原版显示。分类项开启表示隐藏该类挂载模型；手持和地面模型仍保留。"), MenuHintGap());
 	y += 4;
 	const int lh = MenuDesignLineH();
-	for (int i = 0; i < ClientBackItemMenuItemCount(); ++i) {
+	for (int i = MenuRowBegin(kClientBackItemMenuItems, g_menuSub); i < MenuRowEnd(kClientBackItemMenuItems, g_menuSub); ++i) {
 		const auto& item = kClientBackItemMenuItems[i];
 		swprintf_s(buf, 192, UiText(item.labelId, item.label), onoff(ClientUxBackItemSetting(i)));
-		MenuRenumberItem(buf, _countof(buf), i + 1);
+		MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
 		line(y, col(ClientUxBackItemSetting(i)), buf); y += lh;
 	}
 	y = SurfWrapDesign(y, cHint, UiText(UiId::HideBackTongueHint,
@@ -77,10 +75,11 @@ void NecolaStartupMenuPaint(Line line, Rule rule, Footer footerNav,
 	wchar_t buf[192]{};
 	line(10, cTitle, UiText(UiId::NecolaStartupTitle, L"Necola 启动联动")); rule();
 	int y = 48;
-	for (int i = 0; i < SinglePageMenuItemCount(kNecolaStartupMenuItems); ++i) {
+	for (int i = MenuRowBegin(kNecolaStartupMenuItems, g_menuSub); i < MenuRowEnd(kNecolaStartupMenuItems, g_menuSub); ++i) {
 		switch (kNecolaStartupMenuItems[i].action) {
 		case NecolaStartupMenuAction::ToggleAutoload:
 			swprintf_s(buf, _countof(buf), UiText(UiId::NecolaStartupToggle, L"[1] 启动时自动加载 Necola %s"), onoff(g_optNecolaAutoload));
+			MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
 			line(y, col(g_optNecolaAutoload), buf);
 			break;
 		default:

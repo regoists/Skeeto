@@ -4,10 +4,6 @@
 #include "bus/skeeto_host.h"
 #include "shared/skeeto_runtime.h"
 
-int ClientDmgNumMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kClientDmgNumMenuItems));
-}
-
 static bool ClientDmgNumMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageClientDmgNum) return false;
 	if (digit == 0) {
@@ -16,7 +12,7 @@ static bool ClientDmgNumMenuKeyImpl(int digit) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const ClientDmgNumMenuItem* item = SinglePageMenuItemAt(kClientDmgNumMenuItems, g_menuSub, digit);
+	const ClientDmgNumMenuItem* item = MenuRowAt(kClientDmgNumMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case ClientDmgNumMenuAction::Toggle:
@@ -42,7 +38,7 @@ static bool ClientDmgNumMenuKeyImpl(int digit) {
 
 static bool ClientDmgNumMenuAdjustImpl(int dir) {
 	if (g_menuPage != kMenuPageClientDmgNum) return false;
-	const auto* item = SinglePageMenuItemAt(kClientDmgNumMenuItems, g_menuSub, MenuChoiceDigit());
+	const auto* item = MenuRowAt(kClientDmgNumMenuItems, g_menuSub, MenuChoiceDigit());
 	if (!item) return true;
 	if (item->action == ClientDmgNumMenuAction::CycleSize) {
 		if (ClientDmgNumCycleSize(dir)) SaveSettings();

@@ -34,10 +34,7 @@ inline constexpr InstrumentHudMenuItem kRoundTimerMenuItems[] = {
 	{InstrumentHudMenuAction::Toggle}, {InstrumentHudMenuAction::AdjustScale}, {InstrumentHudMenuAction::ResetPosition},
 	{InstrumentHudMenuAction::ToggleTexture},
 };
-static_assert(_countof(kSpeedMenuItems) == 4 && _countof(kRoundTimerMenuItems) == 4,
-	"speed/timer HUD pages must stay within one numbered page");
 
-int ElimHudMenuPageCount();
 const wchar_t* ElimHudMenuModeLabel();
 
 bool ElimHudMenuKey(int digit);
@@ -127,7 +124,7 @@ void ElimHudMenuPaint(Line line, Rule rule, Footer footer, PageNav pageNav, COLO
 			break;
 		}
 	}
-	pageNav(ElimHudMenuPageCount());
+	pageNav(MenuRowPages(kElimHudMenuItems));
 	footer();
 }
 
@@ -162,8 +159,8 @@ void SpeedHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 	int y = 48;
 	const int lh = MenuDesignLineH();
 	y = SurfWrapDesign(y, cHint, UiText(UiId::Text_cbbcf735, L"本机水平速度，不是垂直速度"), MenuHintGap());
-	for (int i = 0; i < SinglePageMenuItemCount(kSpeedMenuItems); ++i) {
-		const int digit = i + 1;
+	for (int i = MenuRowBegin(kSpeedMenuItems, g_menuSub); i < MenuRowEnd(kSpeedMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		COLORREF rowColor = cText;
 		switch (kSpeedMenuItems[i].action) {
 		case InstrumentHudMenuAction::Toggle:
@@ -211,8 +208,8 @@ void RoundTimerHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle
 	int y = 48;
 	const int lh = MenuDesignLineH();
 	y = SurfWrapDesign(y, cHint, UiText(UiId::Text_e17f576e, L"从回合开始计时，不是本机时钟"), MenuHintGap());
-	for (int i = 0; i < SinglePageMenuItemCount(kRoundTimerMenuItems); ++i) {
-		const int digit = i + 1;
+	for (int i = MenuRowBegin(kRoundTimerMenuItems, g_menuSub); i < MenuRowEnd(kRoundTimerMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		COLORREF rowColor = cText;
 		switch (kRoundTimerMenuItems[i].action) {
 		case InstrumentHudMenuAction::Toggle:

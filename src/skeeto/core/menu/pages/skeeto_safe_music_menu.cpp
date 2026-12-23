@@ -29,7 +29,7 @@ bool SafeMusicMenuKey(int digit) {
 		}
 		return true;
 	}
-	const SafeMusicMenuItem* item = SinglePageMenuItemAt(kSafeMusicMenuItems, g_menuSub, digit);
+	const SafeMusicMenuItem* item = MenuRowAt(kSafeMusicMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case SafeMusicMenuAction::OpenTrackList:

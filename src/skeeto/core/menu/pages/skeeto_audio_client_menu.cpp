@@ -23,7 +23,7 @@ static bool AudioClientMenuKeyImpl(int digit, int dir) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const GunFeelMenuItem* item = SinglePageMenuItemAt(kGunFeelMenuItems, g_menuSub, digit);
+		const GunFeelMenuItem* item = MenuRowAt(kGunFeelMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case GunFeelMenuAction::ToggleEnabled:
@@ -53,7 +53,7 @@ static bool AudioClientMenuKeyImpl(int digit, int dir) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const DspLockMenuItem* item = SinglePageMenuItemAt(kDspLockMenuItems, g_menuSub, digit);
+		const DspLockMenuItem* item = MenuRowAt(kDspLockMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case DspLockMenuAction::ToggleLock:

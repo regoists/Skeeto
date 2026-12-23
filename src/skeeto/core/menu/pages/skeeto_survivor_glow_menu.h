@@ -73,9 +73,7 @@ inline constexpr bool SurvivorGlowMenuItemsValid() {
 }
 static_assert(SurvivorGlowMenuItemsValid(), "survivor glow menu order or pagination needs review");
 inline const SurvivorGlowMenuItem* SurvivorGlowMenuItemAt(int subpage, int digit) {
-	if (subpage < 0 || digit < 1 || digit > kMenuItemsPerPage) return nullptr;
-	const int index = subpage * kMenuItemsPerPage + digit - 1;
-	return index >= 0 && index < SurvivorGlowMenuItemCount() ? &kSurvivorGlowMenuItems[index] : nullptr;
+	return MenuRowAt(kSurvivorGlowMenuItems, subpage, digit);
 }
 inline bool SurvivorGlowMenuCharacterPage(int subpage) {
 	const SurvivorGlowMenuItem* first = SurvivorGlowMenuItemAt(subpage, 1);
@@ -91,26 +89,63 @@ void SurvivorGlowMenuPaint(Line line, Rule rule, Footer footerNav,
 	line(10, cTitle, buf);
 	rule();
 	int y = 82;
-	if (SurvivorGlowMenuCharacterPage(g_menuSub)) {
-		line(48, cAdjust, UiText(UiId::Text_b2d70d11, L"按数字选择角色，再用 - / + 实时切换；服务器默认表示完全不覆盖。"));
-		for (int i = 0; i < kTeamHudCharMax; ++i) {
-			const SurvivorGlowMenuItem& item = kSurvivorGlowMenuItems[i];
+	const bool characters = SurvivorGlowMenuCharacterPage(g_menuSub);
+	line(48, cAdjust, characters
+		? UiText(UiId::Text_b2d70d11, L"按数字选择角色，再用 - / + 实时切换；服务器默认表示完全不覆盖。")
+		: UiText(UiId::Text_a101ed16, L"按数字选择项目，再用 - / + 调节；原值表示完全不接管该项。"));
+	for (int i = MenuRowBegin(kSurvivorGlowMenuItems, g_menuSub); i < MenuRowEnd(kSurvivorGlowMenuItems, g_menuSub); ++i) {
+		const SurvivorGlowMenuItem& item = kSurvivorGlowMenuItems[i];
+		const int digit = MenuRowDigit(i);
+		const wchar_t* label = UiText(item.labelId, item.label);
+		COLORREF row = cText;
+		switch (item.action) {
+		case SurvivorGlowMenuAction::SelectSurvivor: {
 			wchar_t value[80]{};
 			SurvivorGlowDescribeW(item.valueIndex, value, 80);
-			swprintf_s(buf, 192, L"[%d] %s%s 【%s】", i + 1,
-				item.valueIndex == g_survivorGlowSel ? L"> " : L"",
-				UiText(item.labelId, item.label), value);
+			swprintf_s(buf, 192, L"[%d] %s%s 【%s】", digit,
+				item.valueIndex == g_survivorGlowSel ? L"> " : L"", label, value);
 			const int color = g_survivorGlowColor[item.valueIndex];
-			const COLORREF row = color >= 0 ? RGB(color & 0xFF, (color >> 8) & 0xFF, (color >> 16) & 0xFF) : cMuted;
-			line(y, row, buf);
-			y += MenuDesignLineH() + MenuHintGap();
+			row = color >= 0 ? RGB(color & 0xFF, (color >> 8) & 0xFF, (color >> 16) & 0xFF) : cMuted;
+			break;
 		}
-		y += 2;
-		const SurvivorGlowMenuItem* toggleItem = SurvivorGlowMenuItemAt(0, 9);
-		swprintf_s(buf, 192, UiText(toggleItem->labelId, toggleItem->label), onoff(g_optSurvivorGlowAlways));
-		MenuRenumberItem(buf, _countof(buf), 9);
-		line(y, col(g_optSurvivorGlowAlways), buf);
+		case SurvivorGlowMenuAction::ToggleAlways:
+			y += 2;
+			swprintf_s(buf, 192, label, onoff(g_optSurvivorGlowAlways));
+			row = col(g_optSurvivorGlowAlways);
+			break;
+		case SurvivorGlowMenuAction::SelectBrightness:
+			swprintf_s(buf, 192, label, g_survivorGlowRenderSel == item.valueIndex ? L"> " : L"", g_survivorGlowBrightnessPct);
+			break;
+		case SurvivorGlowMenuAction::SelectBlur:
+			swprintf_s(buf, 192, label, g_survivorGlowRenderSel == item.valueIndex ? L"> " : L"", g_survivorGlowBlurPct);
+			break;
+		case SurvivorGlowMenuAction::SelectStateColor: {
+			wchar_t value[72]{};
+			GlowStateDescribeW(item.valueIndex, value, 72);
+			swprintf_s(buf, 192, L"[%d] %s%s 【%s】", digit,
+				g_survivorGlowRenderSel == item.valueIndex + 2 ? L"> " : L"", label, value);
+			const int color = g_glowStateColor[item.valueIndex];
+			row = color >= 0 ? RGB(color & 0xFF, (color >> 8) & 0xFF, (color >> 16) & 0xFF) : cMuted;
+			break;
+		}
+		case SurvivorGlowMenuAction::ResetRenderValues:
+		case SurvivorGlowMenuAction::ResetStateColors:
+			wcsncpy_s(buf, _countof(buf), label, _TRUNCATE);
+			break;
+		default:
+			buf[0] = L'\0';
+			break;
+		}
+		MenuRenumberItem(buf, _countof(buf), digit);
+		if (item.action == SurvivorGlowMenuAction::ResetStateColors) {
+			line(y + 2, row, buf);
+			y += MenuDesignLineH() + 8;
+			continue;
+		}
+		line(y, row, buf);
 		y += MenuDesignLineH() + MenuHintGap();
+	}
+	if (characters) {
 		y = SurfWrapDesign(y, cMuted,
 			UiText(UiId::Text_4fa0bd38, L"复用原版描边，只固定队友描边透明度；不创建模型轮廓、不写实体。"), MenuHintGap());
 		y = SurfWrapDesign(y, RGB(255, 205, 55),
@@ -119,43 +154,7 @@ void SurvivorGlowMenuPaint(Line line, Rule rule, Footer footerNav,
 			UiText(UiId::Text_74feaabf, L"控制台精确调色示例：skeeto_glow_bill 111 175 69；输入 default 恢复服务器默认。"),
 			MenuHintGap());
 	} else {
-		line(48, cAdjust, UiText(UiId::Text_a101ed16, L"按数字选择项目，再用 - / + 调节；原值表示完全不接管该项。"));
-		const SurvivorGlowMenuItem* brightnessItem = SurvivorGlowMenuItemAt(1, 1);
-		swprintf_s(buf, 192, UiText(brightnessItem->labelId, brightnessItem->label),
-			g_survivorGlowRenderSel == brightnessItem->valueIndex ? L"> " : L"", g_survivorGlowBrightnessPct);
-		MenuRenumberItem(buf, _countof(buf), 1);
-		line(y, cText, buf);
-		y += MenuDesignLineH() + MenuHintGap();
-		const SurvivorGlowMenuItem* blurItem = SurvivorGlowMenuItemAt(1, 2);
-		swprintf_s(buf, 192, UiText(blurItem->labelId, blurItem->label),
-			g_survivorGlowRenderSel == blurItem->valueIndex ? L"> " : L"", g_survivorGlowBlurPct);
-		MenuRenumberItem(buf, _countof(buf), 2);
-		line(y, cText, buf);
-		y += MenuDesignLineH() + MenuHintGap();
-		const SurvivorGlowMenuItem* resetRenderItem = SurvivorGlowMenuItemAt(1, 3);
-		wcsncpy_s(buf, _countof(buf), UiText(resetRenderItem->labelId, resetRenderItem->label), _TRUNCATE);
-		MenuRenumberItem(buf, _countof(buf), 3);
-		line(y, cText, buf);
-		y += MenuDesignLineH() + MenuHintGap();
-		for (int i = 0; i < kGlowStateCvarCount; ++i) {
-			const SurvivorGlowMenuItem& item = *SurvivorGlowMenuItemAt(1, i + 4);
-			wchar_t value[72]{};
-			GlowStateDescribeW(item.valueIndex, value, 72);
-			swprintf_s(buf, 192, L"[%d] %s%s 【%s】", i + 4,
-				g_survivorGlowRenderSel == item.valueIndex + 2 ? L"> " : L"",
-				UiText(item.labelId, item.label), value);
-			MenuRenumberItem(buf, _countof(buf), i + 4);
-			const int color = g_glowStateColor[item.valueIndex];
-			const COLORREF row = color >= 0
-				? RGB(color & 0xFF, (color >> 8) & 0xFF, (color >> 16) & 0xFF) : cMuted;
-			line(y, row, buf);
-			y += MenuDesignLineH() + MenuHintGap();
-		}
-		const SurvivorGlowMenuItem* resetColorsItem = SurvivorGlowMenuItemAt(1, 9);
-		wcsncpy_s(buf, _countof(buf), UiText(resetColorsItem->labelId, resetColorsItem->label), _TRUNCATE);
-		MenuRenumberItem(buf, _countof(buf), 9);
-		line(y + 2, cText, buf);
-		y = SurfWrapDesign(y + MenuDesignLineH() + 8, cMuted,
+		y = SurfWrapDesign(y, cMuted,
 			UiText(UiId::Text_2c679ba6, L"直接使用原版颜色 CVar；不改描边距离、透视规则或实体状态。"), MenuHintGap());
 		y = SurfWrapDesign(y, cMuted,
 			UiText(UiId::Text_27c0c340, L"各项独立于常态角色描边；关闭接管后立即恢复启用前的数值。"), MenuHintGap());

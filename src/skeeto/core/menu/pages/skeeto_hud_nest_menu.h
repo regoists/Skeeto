@@ -19,10 +19,7 @@ struct PosScaleHudMenuItem { PosScaleHudMenuAction action; };
 inline constexpr PosScaleHudMenuItem kItemHudMenuItems[] = {
 	{PosScaleHudMenuAction::Toggle}, {PosScaleHudMenuAction::AdjustScale}, {PosScaleHudMenuAction::ResetPosition},
 };
-static_assert(_countof(kItemHudMenuItems) == 3 && _countof(kItemHudMenuItems) <= kMenuItemsPerPage,
-	"item HUD settings must stay within one numbered page");
 
-int ItemHudMenuPageCount();
 
 template <class Line, class Rule, class Footer>
 void ItemHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF cText,
@@ -35,8 +32,8 @@ void ItemHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLO
 	int y = 48;
 	const int lh = MenuDesignLineH();
 	y = SurfWrapDesign(y, cHint, UiText(UiId::Text_f4b82c72, L"竖排显示自己的3/4/5号槽位，方便摆到准星附近观察"), MenuHintGap());
-	for (int i = 0; i < SinglePageMenuItemCount(kItemHudMenuItems); ++i) {
-		const int digit = i + 1;
+	for (int i = MenuRowBegin(kItemHudMenuItems, g_menuSub); i < MenuRowEnd(kItemHudMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		COLORREF rowColor = cText;
 		switch (kItemHudMenuItems[i].action) {
 		case PosScaleHudMenuAction::Toggle:

@@ -2,10 +2,6 @@
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "shared/skeeto_runtime.h"
 
-int KillFeedMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kKillFeedMenuItems));
-}
-
 static bool KillFeedHudMenuKeyImpl(int digit, int dir) {
 	if (g_menuPage != kMenuPageKillFeed) return false;
 	if (digit == 0) {
@@ -13,7 +9,7 @@ static bool KillFeedHudMenuKeyImpl(int digit, int dir) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const KillFeedMenuItem* item = SinglePageMenuItemAt(kKillFeedMenuItems, g_menuSub, digit);
+	const KillFeedMenuItem* item = MenuRowAt(kKillFeedMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case KillFeedMenuAction::Toggle:

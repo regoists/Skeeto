@@ -19,8 +19,6 @@ inline constexpr WorldNamesMenuItem kWorldNamesMenuItems[] = {
 	{WorldNamesMenuAction::ToggleVisible}, {WorldNamesMenuAction::CycleColor},
 	{WorldNamesMenuAction::AdjustSize}, {WorldNamesMenuAction::ResetStyle},
 };
-static_assert(_countof(kWorldNamesMenuItems) == 4 && _countof(kWorldNamesMenuItems) <= kMenuItemsPerPage,
-	"world names style menu must stay within one numbered page");
 
 template <class Line, class Rule, class Footer, class OnOff, class Col>
 void WorldNamesMenuPaint(Line line, Rule rule, Footer footerNav,
@@ -31,8 +29,8 @@ void WorldNamesMenuPaint(Line line, Rule rule, Footer footerNav,
 	rule();
 	int y = 80;
 	const int rowStep = MenuDesignLineH() + MenuHintGap();
-	for (int i = 0; i < SinglePageMenuItemCount(kWorldNamesMenuItems); ++i) {
-		const int digit = i + 1;
+	for (int i = MenuRowBegin(kWorldNamesMenuItems, g_menuSub); i < MenuRowEnd(kWorldNamesMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		COLORREF rowColor = cText;
 		switch (kWorldNamesMenuItems[i].action) {
 		case WorldNamesMenuAction::ToggleVisible:

@@ -17,7 +17,7 @@ bool WorldNamesMenuKey(int digit) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const WorldNamesMenuItem* item = SinglePageMenuItemAt(kWorldNamesMenuItems, g_menuSub, digit);
+	const WorldNamesMenuItem* item = MenuRowAt(kWorldNamesMenuItems, g_menuSub, digit);
 	if (!item) return true;
 	switch (item->action) {
 	case WorldNamesMenuAction::ToggleVisible:

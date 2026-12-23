@@ -1,5 +1,6 @@
 """Supply radar wiring checks; no game, DLL build or user settings are touched."""
 import _fixture_paths
+from test_support import menu_routes
 from pathlib import Path
 from test_support.harness import CPP17, block, compile_cpp
 import os
@@ -73,8 +74,7 @@ class SupplyRadarIntegration(unittest.TestCase):
 
     def test_menu_paging_and_root(self):
         self.assertIn("static_assert(MenuRootPageCount() == 3", ROOT_MENU_HEADER)
-        pages = block(RUNTIME, r"^int MenuPageSubCount\(")
-        self.assertIn("case kMenuPageSupplyRadar: return RadarMainMenuPageCount();", pages)
+        self.assertTrue(menu_routes.load()["kMenuPageSupplyRadar"].pages == "RadarMainMenuPageCount()")
         self.assertRegex(ROOT_MENU_HEADER, r"\{UiId::RadarRootEntry,[^\n]+MenuRootAction::OpenPage, kMenuPageSupplyRadar, true\}")
         self.assertIn("UiText(UiId::RadarFilterEntry,", RADAR_MENU_HEADER)
 
@@ -89,10 +89,11 @@ class SupplyRadarIntegration(unittest.TestCase):
         self.assertIn("skeeto_nav::RadarBeginEdit", poll)
 
     def test_input_and_exit_paths(self):
-        adjust = block(MENU_INPUT, r"^static void MenuAdjustCurrentPage\(")
         menu_key = block(RADAR_MENU, r"^bool SupplyRadarMenuKey\(")
         poll = block(MENU_INPUT, r"^void MenuPollPaintKeys\(")
-        self.assertIn("RadarMenuAdjust(dir)", adjust)
+        routes = menu_routes.load()
+        for page in ("kMenuPageSupplyRadar", "kMenuPageSupplyRadarItems", "kMenuPageSupplyRadarLayout"):
+            self.assertTrue(routes[page].adjust == "RadarMenuAdjust")
         self.assertIn("RadarMenuAdjust(+1)", menu_key)
         self.assertIn("skeeto_nav::RadarEditKey", poll)
         self.assertIn("if (confirmEdge || cancelEdge) skeeto_nav::RadarEndEdit();", poll)

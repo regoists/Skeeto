@@ -28,7 +28,7 @@ void HoldSemiMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 	line(10, cTitle, buf);
 	rule();
 	int y = 60;
-	for (int i = 0; i < HoldSemiMenuCount(); ++i) {
+	for (int i = MenuRowBegin(kHoldSemiMenuItems, g_menuSub); i < MenuRowEnd(kHoldSemiMenuItems, g_menuSub); ++i) {
 		const HoldSemiMenuItem& item = kHoldSemiMenuItems[i];
 		COLORREF color = cHint;
 		buf[0] = 0;
@@ -50,6 +50,7 @@ void HoldSemiMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 		default:
 			break;
 		}
+		MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
 		line(y, color, buf);
 		y += MenuDesignLineH();
 		if (item.action == HoldSemiMenuAction::Toggle)

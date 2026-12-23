@@ -23,8 +23,7 @@ int OverlayHudRootMenuItemCount() {
 }
 
 const OverlayHudRootMenuItem* OverlayHudRootMenuItemAt(int subpage, int digit) {
-	return subpage == 0 && digit >= 1 && digit <= OverlayHudRootMenuItemCount()
-		? &kOverlayHudRootMenuItems[digit - 1] : nullptr;
+	return MenuRowAt(kOverlayHudRootMenuItems, subpage, digit);
 }
 
 const OverlayHudRootMenuItem* OverlayHudRootMenuItemForPage(int page) {
@@ -42,8 +41,9 @@ int OverlayHudEditMenuItemCountForPage(int page) {
 	return item ? item->editCount : 0;
 }
 
-const OverlayHudEditMenuItem* OverlayHudEditMenuItemAt(const OverlayHudRootMenuItem& page, int digit) {
-	return digit >= 1 && digit <= page.editCount ? &page.editItems[digit - 1] : nullptr;
+const OverlayHudEditMenuItem* OverlayHudEditMenuItemAt(const OverlayHudRootMenuItem& page, int subpage, int digit) {
+	const int index = subpage * kMenuItemsPerPage + digit - 1;
+	return subpage >= 0 && digit >= 1 && digit <= kMenuItemsPerPage && index < page.editCount ? &page.editItems[index] : nullptr;
 }
 
 bool OverlayHudHubMenuAdjust(int direction) {
@@ -72,7 +72,7 @@ bool OverlayHudHubMenuKey(int digit) {
 	} else {
 		const auto* editPage = OverlayHudRootMenuItemForPage(g_menuPage);
 		if (!editPage) return false;
-		const OverlayHudEditMenuItem* item = OverlayHudEditMenuItemAt(*editPage, digit);
+		const OverlayHudEditMenuItem* item = OverlayHudEditMenuItemAt(*editPage, g_menuSub, digit);
 		if (!item) return false;
 		const bool ammo = g_menuPage == kMenuPageOverlayAmmo;
 		const bool reload = g_menuPage == kMenuPageOverlayReload;

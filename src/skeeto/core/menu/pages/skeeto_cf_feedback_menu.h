@@ -42,7 +42,6 @@ static constexpr CfFeedbackMenuItem kCfFeedbackMenuItems[] = {
 	{UiId::CfHudPreview,          L"[8] 预览位置与动画",         CfFeedbackMenuAction::Preview},
 	{UiId::CfHudReset,            L"[9] 重置 CF HUD 布局",       CfFeedbackMenuAction::Reset},
 };
-static_assert(_countof(kCfFeedbackMenuItems) == 19, "CF feedback menu item count");
 static_assert((18 + kMenuItemsPerPage - 1) / kMenuItemsPerPage == 2, "CF feedback menu must be 2 pages");
 
 // 数字键直接触发：模式/目标循环、防化服开关、预览、重置；其余数值项选中后左右键调整。
@@ -55,9 +54,7 @@ static constexpr bool CfFeedbackImmediateAction(CfFeedbackMenuAction action) {
 		|| action == CfFeedbackMenuAction::Reset;
 }
 static const CfFeedbackMenuItem* CfFeedbackMenuItemAt(int subpage, int digit) {
-	const int index = subpage * kMenuItemsPerPage + digit - 1;
-	if (digit < 1 || index < 0 || index >= (int)_countof(kCfFeedbackMenuItems)) return nullptr;
-	return &kCfFeedbackMenuItems[index];
+	return MenuRowAt(kCfFeedbackMenuItems, subpage, digit);
 }
 // 位置字段（横向/纵向）步长 1、范围 0-100；大小/速度字段步长 5、范围 30-250。
 static bool CfFeedbackIsPosition(CfFeedbackMenuAction action) {

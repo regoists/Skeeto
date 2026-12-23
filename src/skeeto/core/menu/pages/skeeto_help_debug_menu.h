@@ -16,8 +16,6 @@ static constexpr HelpDebugMenuItem kHelpDebugMenuItems[] = {
 	{HelpDebugMenuAction::OpenDeveloperUrl}, {HelpDebugMenuAction::OpenOpenSourceUrl},
 	{HelpDebugMenuAction::OpenSponsorUrl},
 };
-static_assert(_countof(kHelpDebugMenuItems) == 5 && _countof(kHelpDebugMenuItems) <= kMenuItemsPerPage,
-	"help/debug settings must stay within one numbered page");
 
 
 
@@ -58,8 +56,8 @@ line(10, cTitle, buf);
 rule();
 int y = 48;
 const int lh = MenuDesignLineH();
-for (int i = 0; i < SinglePageMenuItemCount(kHelpDebugMenuItems); ++i) {
-	const int digit = i + 1;
+for (int i = MenuRowBegin(kHelpDebugMenuItems, g_menuSub); i < MenuRowEnd(kHelpDebugMenuItems, g_menuSub); ++i) {
+	const int digit = MenuRowDigit(i);
 	COLORREF rowColor = cText;
 	switch (kHelpDebugMenuItems[i].action) {
 	case HelpDebugMenuAction::ToggleDebugLog:

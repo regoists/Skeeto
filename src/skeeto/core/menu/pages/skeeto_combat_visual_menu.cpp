@@ -92,7 +92,7 @@ bool FreeCamMenuKey(int digit) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const FreeCamMenuItem* item = FreeCamMenuItemAt(digit);
+	const FreeCamMenuItem* item = FreeCamMenuItemAt(g_menuSub, digit);
 	if (!item) return true;
 	switch (item->action) {
 	case FreeCamMenuAction::Toggle:

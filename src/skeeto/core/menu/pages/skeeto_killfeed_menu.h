@@ -22,10 +22,7 @@ inline constexpr KillFeedMenuItem kKillFeedMenuItems[] = {
 	{KillFeedMenuAction::CycleSiLang}, {KillFeedMenuAction::CycleSide}, {KillFeedMenuAction::CycleStyle},
 	{KillFeedMenuAction::CycleIconStyle},
 };
-static_assert(_countof(kKillFeedMenuItems) == 7 && _countof(kKillFeedMenuItems) <= kMenuItemsPerPage,
-	"kill feed HUD settings must stay within one numbered page");
 
-int KillFeedMenuPageCount();
 
 template <class Line, class Rule, class Footer>
 void KillFeedMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF cText,
@@ -39,8 +36,8 @@ void KillFeedMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 	const int lh = MenuDesignLineH();
 	y = SurfWrapDesign(y, cHint,
 		UiText(UiId::Text_b762874f, L"最多同时 5 条，默认右对齐。只记玩家、特感、女巫，不刷普通感染者。开启后关掉原版红色击杀记录，关掉后还原。"), MenuHintGap());
-	for (int i = 0; i < SinglePageMenuItemCount(kKillFeedMenuItems); ++i) {
-		const int digit = i + 1;
+	for (int i = MenuRowBegin(kKillFeedMenuItems, g_menuSub); i < MenuRowEnd(kKillFeedMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		COLORREF rowColor = cText;
 		switch (kKillFeedMenuItems[i].action) {
 		case KillFeedMenuAction::Toggle:

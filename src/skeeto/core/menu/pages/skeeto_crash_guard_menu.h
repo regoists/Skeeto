@@ -42,7 +42,7 @@ else wcscpy_s(cache, UiText(UiId::CrashGuardNoChange, L"不改"));
 if (g_optCrashGuardIndexCount) swprintf_s(indices, L"%d", g_optCrashGuardIndexCount);
 else wcscpy_s(indices, UiText(UiId::CrashGuardNoChange, L"不改"));
 const int crashGuardLh = MenuDesignLineH();
-for (int digit = 1; digit <= CrashGuardMenuItemCount(); ++digit) {
+for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 	const CrashGuardMenuItem* item = CrashGuardMenuItemAt(g_menuSub, digit);
 	if (!item) break;
 	switch (item->action) {
@@ -122,7 +122,7 @@ y = SurfWrapDesign(y, cHint, UiText(UiId::CrashGuardAutoClearDecalsHint,
 	L"    周期性执行 r_cleardecals，清除世界上的弹孔和血迹；可能有一闪。与「禁止生成贴花」独立，可同时开。"), MenuHintGap());
 y += 8;
 const int lh = MenuDesignLineH();
-for (int digit = 1; digit <= ClearDecalsMenuItemCount(); ++digit) {
+for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 	const ClearDecalsMenuItem* item = ClearDecalsMenuItemAt(g_menuSub, digit);
 	if (!item) break;
 	switch (item->action) {

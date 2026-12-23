@@ -102,7 +102,7 @@ bool SupplyScanMenuKey(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const ClientPerfMenuItem* item = ClientPerfMenuItemAt(digit);
+		const ClientPerfMenuItem* item = ClientPerfMenuItemAt(g_menuSub, digit);
 		if (!item) return true;
 		const int group = ClientPerfGroupFromAction(item->action);
 		if (item->action == ClientPerfMenuAction::ToggleListenNet && !ListenDetectHost()) {
@@ -172,8 +172,9 @@ bool SupplyScanMenuKey(int digit) {
 			return true;
 		}
 		if (g_supplyScanFilterCat < 0) {
-			if (digit < 1 || digit > (int)_countof(kSupplyScanFilterCatItems)) return true;
-			g_supplyScanFilterCat = kSupplyScanFilterCatItems[digit - 1].cat;
+			const auto* item = MenuRowAt(kSupplyScanFilterCatItems, g_menuSub, digit);
+			if (!item) return true;
+			g_supplyScanFilterCat = item->cat;
 			g_menuSub = 0;
 			EngClientCmd("play buttons/button14");
 			return true;
@@ -199,7 +200,7 @@ bool SupplyScanMenuKey(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const SupplyScanHudMenuItem* item = SinglePageMenuItemAt(kSupplyScanHudMenuItems, g_menuSub, digit);
+		const SupplyScanHudMenuItem* item = MenuRowAt(kSupplyScanHudMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case SupplyScanHudMenuAction::Toggle:

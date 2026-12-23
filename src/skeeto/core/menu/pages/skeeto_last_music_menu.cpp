@@ -16,7 +16,7 @@ bool LastMusicMenuKey(int digit) {
 		g_menuSub = 1;
 		return true;
 	}
-	const LastMusicMenuItem* item = SinglePageMenuItemAt(kLastMusicMenuItems, g_menuSub, digit);
+	const LastMusicMenuItem* item = MenuRowAt(kLastMusicMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	LastMusicApplyMenuAction(item->action);
 	SaveSettings();

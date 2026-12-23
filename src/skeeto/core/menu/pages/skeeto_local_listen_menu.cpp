@@ -169,7 +169,7 @@ bool LocalListenHubMenuKey(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const auto* item = SinglePageMenuItemAt(kLocalSlotsMenuItems, g_menuSub, digit);
+		const auto* item = MenuRowAt(kLocalSlotsMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		if (!ListenDetectHost()) {
 			EngClientCmd("play buttons/button10");
@@ -195,7 +195,7 @@ bool LocalListenHubMenuKey(int digit) {
 			EngClientCmd("play buttons/button10");
 			return true;
 		}
-		const LocalBugMenuItem* item = SinglePageMenuItemAt(kLocalBugMenuItems, g_menuSub, digit);
+		const LocalBugMenuItem* item = MenuRowAt(kLocalBugMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case LocalBugMenuAction::Toggle:
@@ -225,7 +225,7 @@ bool LocalListenHubMenuKey(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const LocalDirectorMenuItem* item = SinglePageMenuItemAt(kLocalDirectorMenuItems, g_menuSub, digit);
+		const LocalDirectorMenuItem* item = MenuRowAt(kLocalDirectorMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case LocalDirectorMenuAction::Toggle:
@@ -259,7 +259,7 @@ bool LocalListenHubMenuKey(int digit) {
 			EngClientCmd("play buttons/button10");
 			return true;
 		}
-		const LocalCharacterHubMenuItem* item = SinglePageMenuItemAt(kLocalCharacterHubMenuItems, g_menuSub, digit);
+		const LocalCharacterHubMenuItem* item = MenuRowAt(kLocalCharacterHubMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case LocalCharacterHubMenuAction::ToggleCharChange: {

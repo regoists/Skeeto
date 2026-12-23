@@ -15,8 +15,6 @@ struct AmmoGfxHudMenuItem { AmmoGfxHudMenuAction action; };
 inline constexpr AmmoGfxHudMenuItem kAmmoGfxHudMenuItems[] = {
 	{AmmoGfxHudMenuAction::CycleStyle}, {AmmoGfxHudMenuAction::AdjustScale}, {AmmoGfxHudMenuAction::PosOrReset},
 };
-static_assert(_countof(kAmmoGfxHudMenuItems) == 3 && _countof(kAmmoGfxHudMenuItems) <= kMenuItemsPerPage,
-	"ammo gfx HUD settings must stay within one numbered page");
 
 enum class UpgradeAmmoHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
 struct UpgradeAmmoHudMenuItem { UpgradeAmmoHudMenuAction action; };
@@ -24,13 +22,9 @@ inline constexpr UpgradeAmmoHudMenuItem kUpgradeAmmoHudMenuItems[] = {
 	{UpgradeAmmoHudMenuAction::Toggle}, {UpgradeAmmoHudMenuAction::AdjustScale},
 	{UpgradeAmmoHudMenuAction::ResetPosition},
 };
-static_assert(_countof(kUpgradeAmmoHudMenuItems) == 3 && _countof(kUpgradeAmmoHudMenuItems) <= kMenuItemsPerPage,
-	"upgrade ammo HUD settings must stay within one numbered page");
 
 #include "hud/world/skeeto_ammo_map_hud_runtime.h"
 
-int AmmoGfxHudMenuPageCount();
-int UpgradeAmmoHudMenuPageCount();
 
 template <class Line, class Rule, class Footer>
 void AmmoGfxHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF cText,
@@ -43,8 +37,8 @@ void AmmoGfxHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, C
 	int y = 48;
 	const int lh = MenuDesignLineH();
 	y = SurfWrapDesign(y, cHint, UiText(UiId::AmmoGfxHudHint, L"分段格 / 直线条；与额外弹药数字 HUD 互不影响"), MenuHintGap());
-	for (int i = 0; i < SinglePageMenuItemCount(kAmmoGfxHudMenuItems); ++i) {
-		const int digit = i + 1;
+	for (int i = MenuRowBegin(kAmmoGfxHudMenuItems, g_menuSub); i < MenuRowEnd(kAmmoGfxHudMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		COLORREF rowColor = cText;
 		switch (kAmmoGfxHudMenuItems[i].action) {
 		case AmmoGfxHudMenuAction::CycleStyle: {
@@ -118,8 +112,8 @@ void UpgradeAmmoHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitl
 	const int lh = MenuDesignLineH();
 	y = SurfWrapDesign(y, cHint,
 		UiText(UiId::Text_c4a7ca12, L"主武器带高爆弹、燃烧弹或激光瞄准器时显示图标，并在图标旁标出剩余特殊弹药。特殊弹药打完消失，激光会一直留着。"), MenuHintGap());
-	for (int i = 0; i < SinglePageMenuItemCount(kUpgradeAmmoHudMenuItems); ++i) {
-		const int digit = i + 1;
+	for (int i = MenuRowBegin(kUpgradeAmmoHudMenuItems, g_menuSub); i < MenuRowEnd(kUpgradeAmmoHudMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		COLORREF rowColor = cText;
 		switch (kUpgradeAmmoHudMenuItems[i].action) {
 		case UpgradeAmmoHudMenuAction::Toggle:
@@ -161,10 +155,7 @@ inline constexpr ExtraAmmoHudMenuItem kExtraAmmoHudMenuItems[] = {
 	{ExtraAmmoHudMenuAction::ToggleSecClip}, {ExtraAmmoHudMenuAction::AdjustScale},
 	{ExtraAmmoHudMenuAction::ResetPosition},
 };
-static_assert(_countof(kExtraAmmoHudMenuItems) == 5 && _countof(kExtraAmmoHudMenuItems) <= kMenuItemsPerPage,
-	"extra ammo HUD settings must stay within one numbered page");
 
-int ExtraAmmoHudMenuPageCount();
 
 template <class Line, class Rule, class Footer>
 void ExtraAmmoHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLORREF cText,
@@ -177,8 +168,8 @@ void ExtraAmmoHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle,
 		int y = 48;
 		const int lh = MenuDesignLineH();
 		y = SurfWrapDesign(y, cHint, UiText(UiId::Text_8a9973fd, L"实战盯屏幕边缘看弹药成本高，把弹匣/备弹数字摆到准星旁"), MenuHintGap());
-		for (int i = 0; i < SinglePageMenuItemCount(kExtraAmmoHudMenuItems); ++i) {
-			const int digit = i + 1;
+		for (int i = MenuRowBegin(kExtraAmmoHudMenuItems, g_menuSub); i < MenuRowEnd(kExtraAmmoHudMenuItems, g_menuSub); ++i) {
+			const int digit = MenuRowDigit(i);
 			COLORREF rowColor = cText;
 			switch (kExtraAmmoHudMenuItems[i].action) {
 			case ExtraAmmoHudMenuAction::Toggle:

@@ -43,13 +43,6 @@ template <size_t N>
 inline constexpr int OverlayHudEditItemCount(const OverlayHudEditMenuItem (&items)[N]) {
 	return static_cast<int>(N);
 }
-static_assert(OverlayHudEditItemCount(kOverlayAmmoEditItems) == 6
-	&& OverlayHudEditItemCount(kOverlayReloadEditItems) == 5
-	&& OverlayHudEditItemCount(kOverlayFireEditItems) == 6
-	&& OverlayHudEditItemCount(kOverlayAmmoEditItems) <= kMenuItemsPerPage
-	&& OverlayHudEditItemCount(kOverlayReloadEditItems) <= kMenuItemsPerPage
-	&& OverlayHudEditItemCount(kOverlayFireEditItems) <= kMenuItemsPerPage,
-	"overlay HUD edit rows must stay within one numbered page");
 enum class OverlayHudRootAction : unsigned char { OpenAmmoArc, OpenReloadRing, OpenFireGate };
 struct OverlayHudMenuPlacement {
 	bool& enabled;
@@ -72,7 +65,7 @@ const OverlayHudRootMenuItem* OverlayHudRootMenuItemAt(int subpage, int digit);
 const OverlayHudRootMenuItem* OverlayHudRootMenuItemForPage(int page);
 bool OverlayHudEditPage(int page);
 int OverlayHudEditMenuItemCountForPage(int page);
-const OverlayHudEditMenuItem* OverlayHudEditMenuItemAt(const OverlayHudRootMenuItem& page, int digit);
+const OverlayHudEditMenuItem* OverlayHudEditMenuItemAt(const OverlayHudRootMenuItem& page, int subpage, int digit);
 
 
 
@@ -99,7 +92,7 @@ const int lh = MenuDesignLineH();
 y = SurfWrapDesign(y, cHint, UiText(UiId::OverlayHudHint,
     L"独立透明窗口绘制，与游戏内 HUD 模块的开关、大小和位置分别设置。"), MenuHintGap());
 if (!editPage) {
-    for (int digit = 1; digit <= OverlayHudRootMenuItemCount(); ++digit) {
+    for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
         const OverlayHudRootMenuItem* item = OverlayHudRootMenuItemAt(g_menuSub, digit);
         if (!item) break;
         wcsncpy_s(buf, _countof(buf), UiText(item->labelId, item->label), _TRUNCATE);
@@ -107,8 +100,8 @@ if (!editPage) {
         line(y, cText, buf); y += lh;
     }
 } else {
-    for (int digit = 1; digit <= editPage->editCount; ++digit) {
-        const OverlayHudEditMenuItem* item = OverlayHudEditMenuItemAt(*editPage, digit);
+    for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
+        const OverlayHudEditMenuItem* item = OverlayHudEditMenuItemAt(*editPage, g_menuSub, digit);
         if (!item) break;
         switch (item->action) {
         case OverlayHudEditAction::ToggleEnabled: {

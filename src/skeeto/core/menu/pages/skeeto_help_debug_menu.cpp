@@ -17,7 +17,7 @@ bool HelpDebugMenuKey(int digit) {
 		return true;
 	}
 	if (reading) return true;
-	const auto* item = SinglePageMenuItemAt(kHelpDebugMenuItems, g_menuSub, digit);
+	const auto* item = MenuRowAt(kHelpDebugMenuItems, g_menuSub, digit);
 	if (!item) return true;
 	switch (item->action) {
 	case HelpDebugMenuAction::ToggleDebugLog:

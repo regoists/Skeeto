@@ -20,7 +20,7 @@ bool SiWarningHudMenuKey(int digit) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const SiWarningMenuItem* item = SinglePageMenuItemAt(kSiWarningMenuItems, g_menuSub, digit);
+	const SiWarningMenuItem* item = MenuRowAt(kSiWarningMenuItems, g_menuSub, digit);
 	if (!item) return true;
 	switch (item->action) {
 	case SiWarningMenuAction::ToggleSpawn:

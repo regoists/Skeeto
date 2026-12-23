@@ -547,20 +547,6 @@ bool LastMusicMenuActive() { return HudMenuPage(kMenuPageLastMusic); }
 //    they only preview on their own pages (or held-key live view).
 // 4) Chapter score toast HUD (93) is in the list; when that page is open the
 //    Paint path may draw the big chapter/TAB panel underneath first.
-bool HudLayoutSubPage() {
-	if (!g_menuVisible || g_menuParked) return false;
-	switch (g_menuPage) {
-	case kMenuPageCacheOffload: return g_optCacheOffload;
-	case kMenuPageRouteProgressHud: return true;
-	case 5: case 12: case 13: case 14: case 15: case 17: case kMenuPageSiWarningHud:
-	case 21: case 22: case 23: case 24: case 27: case 28: case 29: case 30: case 32: case 33: case 36: case 39: case 40: case 41: case kMenuPageMemoryHud: case kMenuPageBossPresenceHud: case kMenuPageSiPresenceHud: case kMenuPageWitchStartleHud: case kMenuPageTankRockNotice: case kMenuPageVoiceHud: case kMenuPageAmmoGfxHud: case kMenuPageAmmoSegHud: case kMenuPageBwSelfHud: case kMenuPageClientDmgNum: case kMenuPageDamageKillHud: case kMenuPageUpgradeAmmoHud: case kMenuPageKillFeed: case kMenuPageMateLast: case kMenuPageMateLow: case kMenuPageMateSave: case kMenuPageInteractHud: case kMenuPageTongueCutHud: case kMenuPageChapStatsScoreHud: case kMenuPageTankTargetHud: case kMenuPageDamageSourceHud: case kMenuPageFriendlyFireHud: case kMenuPageSiAggroHud: case kMenuPageWitchRageHud: case kMenuPageBossDmgBoardHud: case kMenuPageIgniteHud: case kMenuPageWitchHpHud: 	case kMenuPageLaserRoundNotice:
-	case kMenuPageLocalDirector:
-	case kMenuPageSupplyScanHud:
-		return true;
-	default: return false;
-	}
-}
-
 bool HudWantsDraw(bool opt, int page) {
 	if (HudMenuPage(page)) return true;
 	if (HudLayoutSubPage() && opt) return true;
@@ -3355,39 +3341,6 @@ const wchar_t* ThrowLandStyleHint() {
 }
 
 #include "clientux/scan/skeeto_clientux_scan_kinds.h"
-int ElimHudMenuPageCount();
-int HitFeedbackMenuPageCount();
-int HitFeedbackMenuPageCount();
-int KillFeedMenuPageCount();
-int UpgradeAmmoHudMenuPageCount();
-int MateAlertMenuPageCount();
-int InteractHudMenuPageCount();
-int TeamHealthMenuPageCount();
-int ExtraAmmoHudMenuPageCount();
-int AdrenalineHudMenuPageCount();
-int ShoveHudMenuPageCount();
-int HazardHudMenuPageCount();
-int DirectorHudMenuPageCount();
-int DirectorPhaseHudMenuPageCount();
-int VoiceHudMenuPageCount();
-int BwSelfHudMenuPageCount();
-int WitchStartleHudMenuPageCount();
-int TankSpawnNoticeMenuPageCount();
-int TankRockNoticeMenuPageCount();
-int SiPresenceHudMenuPageCount();
-int TankTargetHudMenuPageCount();
-int DamageSourceHudMenuPageCount();
-int FriendlyFireHudMenuPageCount();
-int SiAggroHudMenuPageCount();
-int WitchRageHudMenuPageCount();
-int BossDmgBoardHudMenuPageCount();
-int IgniteHudMenuPageCount();
-int WitchHpHudMenuPageCount();
-int TongueCutHudMenuPageCount();
-int LaserRoundNoticeMenuPageCount();
-int ClientDmgNumMenuPageCount();
-int ThrowNoticeHudMenuPageCount();
-int FireGateHudMenuPageCount();
 
 #define SKEETO_CLIENT_RUNTIME_MENU_IDS 1
 #include "menu/pages/skeeto_combat_visual_menu.h"
@@ -3431,122 +3384,6 @@ int FireGateHudMenuPageCount();
 #include "menu/pages/skeeto_plugins_menu.h"
 #include "menu/pages/skeeto_cf_feedback_menu.h"
 #undef SKEETO_CLIENT_RUNTIME_MENU_IDS
-
-int MenuPageSubCount(int page) {
-	switch (page) {
-	case kMenuPageSearch: return MenuDiscoveryPageCount(page);
-	case kMenuPagePluginPlatform: case kMenuPagePluginPage:return PluginMenuPageCount(page);
-	case kMenuPageChatUi: case kMenuPageConsoleUi: return MenuPageCountForItems(NativeUiMenuCount(NativeUiMenuTarget(page)));
-	case kMenuPageViewModel: return ViewModelMenuPageCount();
-	case kMenuPageFastLoad: case kMenuPageFastLoadExperiments: return FastLoadMenuPageCount(page);
-	case kMenuPageRoot: return MenuShellRootPageCount();
-	case kMenuPageNavigation: return MenuPageCountForItems(NavCategoryItemCount());
-	case kMenuPageNavDisplay: return NavMenuPageCount(page);
-	case kMenuPageNavRoute: return MenuPageCountForItems(NavMenuPageRows(page, 0));
-	case kMenuPageCombatVisual: return CombatVisualMenuPageCount();
-	case kMenuPageSupplyRadar: return RadarMainMenuPageCount();
-	case kMenuPageSupplyRadarItems: return MenuPageCountForItems(RadarMenuItemCount(false));
-	case kMenuPageSupplyRadarLayout: return MenuPageCountForItems(RadarMenuItemCount(true));
-	case kMenuPageOverlayHud: return MenuPageCountForItems(OverlayHudRootMenuItemCount());
-	case kMenuPageOverlayAmmo: case kMenuPageOverlayReload: case kMenuPageOverlayFireGate:
-		return MenuPageCountForItems(OverlayHudEditMenuItemCountForPage(page));
-
-	case kMenuPageHitFeedback: return HitFeedbackMenuPageCount();
-	case kMenuPageCfCrosshair: return MenuPageCountForItems((int)_countof(kCfXhairMenuItems)); // 9+2
-	case kMenuPageFeedbackPicker: return FeedbackPickerPageCount(); // 动态列表页数
-	case kMenuPageCfFeedback: return MenuPageCountForItems((int)_countof(kCfFeedbackMenuItems)); // 18 项 2 页
-	case kMenuPageMenuStyle: return MenuShellStylePageCount();
-	case kMenuPageSafeMusicList: return MenuPageCountForItems(SafeMusicCatalog().count);
-	case kMenuPageLastMusic: return MenuPageCountForItems(SinglePageMenuItemCount(kLastMusicMenuItems));
-	case kMenuPageSafeMusic: return MenuPageCountForItems(SinglePageMenuItemCount(kSafeMusicMenuItems));
-	case kMenuPageSiWarningHud: return MenuPageCountForItems(SinglePageMenuItemCount(kSiWarningMenuItems));
-	case kMenuPageWorldNamesColor: return MenuPageCountForItems(SinglePageMenuItemCount(kWorldNamesMenuItems));
-	case kMenuPageChapStats: return MenuPageCountForItems(SinglePageMenuItemCount(kChapStatsMenuItems));
-	case kMenuPageChapStatsSize: return MenuPageCountForItems(SinglePageMenuItemCount(kChapStatsSizeMenuItems));
-	case kMenuPageChapStatsDisplay: return MenuPageCountForItems(SinglePageMenuItemCount(kChapStatsDisplayMenuItems));
-	case kMenuPageChapStatsScoreHud: return MenuPageCountForItems(SinglePageMenuItemCount(kChapStatsScoreHudMenuItems));
-	case kMenuPageElimHud: return ElimHudMenuPageCount();
-	case kMenuPageTeamHealth: return TeamHealthMenuPageCount();
-	case kMenuPageKillFeed: return KillFeedMenuPageCount();
-	case kMenuPageNetGraphHud: return NetGraphHudMenuPageCount();
-	case kMenuPageMemoryHud: return MemoryHudMenuPageCount();
-	case kMenuPageAdrenalineHud: return AdrenalineHudMenuPageCount();
-	case kMenuPageVoiceHud: return VoiceHudMenuPageCount();
-	case kMenuPageUpgradeAmmoHud: return UpgradeAmmoHudMenuPageCount();
-	case kMenuPageBwSelfHud: return BwSelfHudMenuPageCount();
-	case kMenuPageMateLast: case kMenuPageMateLow: case kMenuPageMateSave:
-		return MateAlertMenuPageCount();
-	case kMenuPageWitchStartleHud: return WitchStartleHudMenuPageCount();
-	case kMenuPageLaserRoundNotice: return LaserRoundNoticeMenuPageCount();
-	case kMenuPageTankSpawnNotice: return TankSpawnNoticeMenuPageCount();
-	case kMenuPageTankRockNotice: return TankRockNoticeMenuPageCount();
-	case kMenuPageRouteProgressHud: return MenuPageCountForItems(SinglePageMenuItemCount(kRouteProgressHudMenuItems));
-	case kMenuPageDirectorPhaseHud: return DirectorPhaseHudMenuPageCount();
-	case kMenuPageKillStreakHud: return MenuPageCountForItems(SinglePageMenuItemCount(kKillStreakHudMenuItems));
-	case kMenuPageSiPresenceHud: return SiPresenceHudMenuPageCount();
-	case kMenuPageTankTargetHud: return TankTargetHudMenuPageCount();
-	case kMenuPageDamageSourceHud: return DamageSourceHudMenuPageCount();
-	case kMenuPageFriendlyFireHud: return FriendlyFireHudMenuPageCount();
-	case kMenuPageSiAggroHud: return SiAggroHudMenuPageCount();
-	case kMenuPageWitchRageHud: return WitchRageHudMenuPageCount();
-	case kMenuPageBossDmgBoardHud: return BossDmgBoardHudMenuPageCount();
-	case kMenuPageIgniteHud: return IgniteHudMenuPageCount();
-	case kMenuPageWitchHpHud: return WitchHpHudMenuPageCount();
-	case kMenuPageInteractHud: return InteractHudMenuPageCount();
-	case kMenuPageDirectorHud: return DirectorHudMenuPageCount();
-	case kMenuPageExtraAmmoHud: return ExtraAmmoHudMenuPageCount();
-	case kMenuPageHazardHud: return HazardHudMenuPageCount();
-	case kMenuPageShoveHud: return ShoveHudMenuPageCount();
-	case kMenuPageTongueCutHud: return TongueCutHudMenuPageCount();
-	case kMenuPageTabBoard: return MenuPageCountForItems(SinglePageMenuItemCount(kTabBoardMenuItems));
-	case kMenuPageClientConvenience: return MenuPageCountForItems(ClientConvenienceMenuItemCount());
-	case kMenuPageLocalListen: return MenuPageCountForItems(LocalListenMenuItemCount());
-	case kMenuPageLocalBug: return MenuPageCountForItems((int)_countof(kLocalBugMenuItems));
-	case kMenuPageLocalDirector: return MenuPageCountForItems((int)_countof(kLocalDirectorMenuItems));
-	case kMenuPageSupplyScanHud: return MenuPageCountForItems(SinglePageMenuItemCount(kSupplyScanHudMenuItems));
-	case kMenuPageForceCvar: return MenuPageCountForItems(ForceCvarMenuItemCount());
-	case kMenuPageCrashGuard: return MenuPageCountForItems(CrashGuardMenuItemCount());
-	case kMenuPageClearDecals: return MenuPageCountForItems(ClearDecalsMenuItemCount());
-	case kMenuPageWModelScale: return MenuPageCountForItems(WModelScaleMenuItemCount());
-	case kMenuPageSoundVolume: return SoundVolumeMenuPageCount();
-	case kMenuPageLocalDebugCvars: return LocalDebugMenuPageCount(); // 由 9+3 描述表推导
-	case kMenuPageSkeetoScript: return SkeetoScriptMenuPageCount();
-	case kMenuPageParryFlash: return ParryFlashMenuPageCount();
-	case kMenuPageSupplyScan: return SupplyScanMenuPageCount();
-	case kMenuPageEscMenuUi: return MenuPageCountForItems((int)_countof(kEscUiSetupItems));
-	case kMenuPageSupplyScanFilter: return SupplyScanFilterPageCount();
-	case kMenuPageBackItems: return MenuPageCountForItems(ClientBackItemMenuItemCount());
-	case kMenuPageCustomHudHub: return CustomHudMenuPageCount(); // 自定义 HUD 页数由顺序描述表推导
-	case kMenuPageWorldHud: return WorldHudMenuPageCount(); // 世界 HUD 顺序、目标与分页共用 kWorldHudMenu
-	case kMenuPageThrowLand: return MenuPageCountForItems(SinglePageMenuItemCount(kThrowLandMenuItems));
-	case kMenuPageWorldTankPredict: return MenuPageCountForItems(SinglePageMenuItemCount(kWorldTankPredictMenuItems));
-	case kMenuPageNecolaStartup: return MenuPageCountForItems(SinglePageMenuItemCount(kNecolaStartupMenuItems));
-	case kMenuPageSurvivorGlow: return SurvivorGlowMenuPageCount(); // 人物与渲染项共用 9+9 描述表
-	case kMenuPageCareerArchive: return CareerArchiveSectionCount();
-	case kMenuPageStaticCrosshair: return MenuPageCountForItems((int)_countof(kStaticCrosshairMenuItems));
-	case kMenuPageNavSupplies: case kMenuPageNavWeapons: return NavMenuPageCount(page);
-	case kMenuPageAlarmCarGlow: return MenuPageCountForItems(AlarmCarGlowMenuCount());
-	case kMenuPageClientPerf: return MenuPageCountForItems(ClientPerfMenuCount());
-	case kMenuPageFreeCam: return MenuPageCountForItems((int)_countof(kFreeCamMenuItems));
-	case kMenuPageFpb: return FpbMenuPageCount(kMenuPageFpb);
-	case kMenuPageFpbDynamic: return FpbMenuPageCount(kMenuPageFpbDynamic);
-	case kMenuPageFpbPos: return FpbMenuPageCount(kMenuPageFpbPos);
-	case kMenuPageSignalParts: case kMenuPageDeadPrintParts:
-	case kMenuPageOrbitParts: case kMenuPageKoiParts:
-		return HudSuiteMenuPageCount(page);
-	default: return 1;   // 其余页都 ≤9（含 FPB 诊断页）
-	}
-}
-void MenuSubSync() {
-	if (g_menuPage != g_menuPagePrev) {
-		g_menuPagePrev = g_menuPage;
-		g_menuSub = 0;
-		g_navMenuSel = NavMenuPageFirstSetting(g_menuPage, 0);
-		g_radarMenuSel = RadarMenuSettingIndex(g_menuPage, 0, 0);
-		if (g_menuPage == kMenuPageViewModel) ViewModelMenuSyncSubPage(g_menuSub);
-	}
-}
-
 
 bool MainUiMenuDiscoveryOwnsFocus(HWND fg) { return MenuDiscoveryOwnsFocus(fg); }
 

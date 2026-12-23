@@ -10,7 +10,7 @@ bool VisualClientMenuKey(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const ColorCorrectionMenuItem* item = SinglePageMenuItemAt(kColorCorrectionMenuItems, g_menuSub, digit);
+		const ColorCorrectionMenuItem* item = MenuRowAt(kColorCorrectionMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case ColorCorrectionMenuAction::ToggleAll:
@@ -36,7 +36,7 @@ bool VisualClientMenuKey(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const SpotlightVisionMenuItem* item = SinglePageMenuItemAt(kSpotlightVisionMenuItems, g_menuSub, digit);
+		const SpotlightVisionMenuItem* item = MenuRowAt(kSpotlightVisionMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case SpotlightVisionMenuAction::Toggle:

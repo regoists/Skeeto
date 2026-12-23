@@ -2,6 +2,7 @@
 No VGUI/input rendering is reproduced here; runtime UI remains separate.
 """
 import _fixture_paths
+from test_support import menu_routes
 import test_fast_load as native
 from skeeto_core_paths import locate
 from test_support.harness import block
@@ -19,11 +20,16 @@ assert "RGB(255, 56, 56)" in draw and "FastLoadLocalTransitionBug" in draw
 english = locate("skeeto_ui_en.inc").read_text(encoding="utf-8-sig")
 assert 'L"[5] Skip local chapter transition wait (Beta) %s"' in english
 assert "This feature currently has a bug and may trigger an unexpected load after leaving the safe room." in english
+routes = menu_routes.load()
+assert all(routes[page].key == "FastLoadMenuKey" for page in ("kMenuPageFastLoad", "kMenuPageFastLoadExperiments"))
 keys = locate("skeeto_menu_input_runtime.cpp").read_text(encoding="utf-8-sig")
-start = keys.index('static void MenuProcessKeyImpl(int digit) {')
-end = keys.index('if (FastLoadMenuKey(digit)) return;', start) + len('if (FastLoadMenuKey(digit)) return;')
 menu = locate("skeeto_fastload_menu.cpp").read_text(encoding="utf-8-sig")
-key = menu[menu.index("bool FastLoadMenuKey("):] + keys[start:end] + '\n}'
+# Production dispatcher body; the route switch is narrowed to the loading pages.
+key = menu[menu.index("bool FastLoadMenuKey("):] + '''
+static void MenuRouteKey(int digit) {
+    if (g_menuPage == kMenuPageFastLoad || g_menuPage == kMenuPageFastLoadExperiments) FastLoadMenuKey(digit);
+}
+''' + block(keys, r"^static void MenuProcessKeyImpl\(int digit\) \{")
 owner = locate("skeeto_fastload_game_pump.cpp").read_text(encoding="utf-8-sig")
 status = "\n".join(block(owner, r"^(?:skload::Status|bool) " + name + r"\(") for name in (
     "FastLoadAttachStatus", "FastLoadDisplayStatus", "FastLoadLocalTransitionActive",

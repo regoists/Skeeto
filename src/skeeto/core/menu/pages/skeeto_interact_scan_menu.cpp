@@ -16,7 +16,7 @@
 
 bool InteractScanMenuAdjust(int direction) {
 	if (g_menuPage != kMenuPageInteractScan) return false;
-	const InteractScanMenuItem* item = InteractScanMenuItemAt(g_interactScanSel + 1);
+	const InteractScanMenuItem* item = InteractScanMenuItemAt(g_interactScanSel / kMenuItemsPerPage, g_interactScanSel % kMenuItemsPerPage + 1);
 	if (!item || !InteractScanAdjustable(item->action)) return true;
 	if (item->action == InteractScanMenuAction::AdjustRadius) {
 		const int next = ClampAdd(g_interactScanRadius, direction * 200, 400, 3200);
@@ -39,7 +39,7 @@ bool InteractScanMenuKey(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const InteractScanFilterMenuItem* item = InteractScanFilterMenuItemAt(digit);
+		const InteractScanFilterMenuItem* item = InteractScanFilterMenuItemAt(g_menuSub, digit);
 		if (!item) return true;
 		g_interactScanCat ^= item->bit;
 		g_interactScanCat &= kInteractScanCatAll;
@@ -55,10 +55,10 @@ bool InteractScanMenuKey(int digit) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const InteractScanMenuItem* item = InteractScanMenuItemAt(digit);
+	const InteractScanMenuItem* item = InteractScanMenuItemAt(g_menuSub, digit);
 	if (!item) return true;
 	if (InteractScanAdjustable(item->action)) {
-		g_interactScanSel = digit - 1;
+		g_interactScanSel = g_menuSub * kMenuItemsPerPage + digit - 1;
 		EngClientCmd("play buttons/button14");
 		return true;
 	}
@@ -113,7 +113,7 @@ bool ClientUxScanMenuKey(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const AlarmCarGlowMenuItem* item = AlarmCarGlowMenuItemAt(digit);
+		const AlarmCarGlowMenuItem* item = AlarmCarGlowMenuItemAt(g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case AlarmCarGlowMenuAction::Toggle:
@@ -138,7 +138,7 @@ bool ClientUxScanMenuKey(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const ViewRollMenuItem* item = ViewRollMenuItemAt(digit);
+		const ViewRollMenuItem* item = ViewRollMenuItemAt(g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case ViewRollMenuAction::Toggle:
@@ -166,8 +166,9 @@ bool ClientUxScanMenuKey(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		if (digit < 1 || digit > CampaignOutlineMenuCount()) return true;
-		switch (kCampaignOutlineMenuItems[digit - 1].action) {
+		const auto* item = MenuRowAt(kCampaignOutlineMenuItems, g_menuSub, digit);
+		if (!item) return true;
+		switch (item->action) {
 		case CampaignOutlineMenuAction::Car: g_optCampaignTankPropOutline = !g_optCampaignTankPropOutline; break;
 		case CampaignOutlineMenuAction::Witch: g_optCampaignWitchOutline = !g_optCampaignWitchOutline; break;
 		case CampaignOutlineMenuAction::TankBody: g_optCampaignTankBodyOutline = !g_optCampaignTankBodyOutline; break;
@@ -190,7 +191,7 @@ bool ClientUxScanMenuKey(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const AcidOutlineMenuItem* item = AcidOutlineMenuItemAt(digit);
+		const AcidOutlineMenuItem* item = AcidOutlineMenuItemAt(g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case AcidOutlineMenuAction::Toggle:
@@ -219,7 +220,7 @@ bool ClientUxScanMenuKey(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const DissolveMenuItem* item = DissolveMenuItemAt(digit);
+		const DissolveMenuItem* item = DissolveMenuItemAt(g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case DissolveMenuAction::ToggleSi:
@@ -264,7 +265,7 @@ bool ClientUxScanMenuKey(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const ShotgunReloadMenuItem* item = ShotgunReloadMenuItemAt(digit);
+		const ShotgunReloadMenuItem* item = ShotgunReloadMenuItemAt(g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case ShotgunReloadMenuAction::TogglePump: g_optShotgunReloadPump = !g_optShotgunReloadPump; break;

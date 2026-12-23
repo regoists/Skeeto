@@ -272,10 +272,6 @@ struct ClockSettingsReg {
 };
 static ClockSettingsReg g_clockSettingsReg;
 
-int ClockHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kClockHudMenuItems));
-}
-
 static void ClockHudMenuAdjustFont(int delta) {
 	g_clockFont += delta;
 	ClampClockHud();
@@ -292,7 +288,7 @@ bool ClockHudMenuKey(int digit) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const ClockHudMenuItem* item = SinglePageMenuItemAt(kClockHudMenuItems, g_menuSub, digit);
+	const ClockHudMenuItem* item = MenuRowAt(kClockHudMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case ClockHudMenuAction::Toggle:

@@ -36,10 +36,6 @@ static void ElimHudMenuCycleMode() {
 	}
 }
 
-int ElimHudMenuPageCount() {
-	return MenuPageCountForItems((int)_countof(kElimHudMenuItems));
-}
-
 const wchar_t* ElimHudMenuModeLabel() {
 	if (g_elimMode == 3) return UiText(UiId::Text_84853399, L"持久化存储");
 	if (g_elimMode == 1) return UiText(UiId::Text_1e490c45, L"章节不重置");
@@ -140,7 +136,7 @@ bool SpeedHudMenuKey(int digit) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const InstrumentHudMenuItem* item = SinglePageMenuItemAt(kSpeedMenuItems, g_menuSub, digit);
+	const InstrumentHudMenuItem* item = MenuRowAt(kSpeedMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case InstrumentHudMenuAction::Toggle:
@@ -174,7 +170,7 @@ bool RoundTimerHudMenuKey(int digit) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const InstrumentHudMenuItem* item = SinglePageMenuItemAt(kRoundTimerMenuItems, g_menuSub, digit);
+	const InstrumentHudMenuItem* item = MenuRowAt(kRoundTimerMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case InstrumentHudMenuAction::Toggle:

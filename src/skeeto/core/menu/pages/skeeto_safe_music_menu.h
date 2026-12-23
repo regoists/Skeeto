@@ -24,8 +24,6 @@ static constexpr SafeMusicMenuItem kSafeMusicMenuItems[] = {
 	{SafeMusicMenuAction::CycleVolumeStep}, {SafeMusicMenuAction::RescanTracks},
 	{SafeMusicMenuAction::Preview}, {SafeMusicMenuAction::Stop},
 };
-static_assert(_countof(kSafeMusicMenuItems) == 8 && _countof(kSafeMusicMenuItems) <= kMenuItemsPerPage,
-	"safe music settings must stay within one numbered page");
 
 
 
@@ -50,8 +48,8 @@ swprintf_s(buf, 192, UiText(UiId::SafeMusicCurrent, L"当前选中：%.120s"),
 	selected[0] ? selected : UiText(UiId::SafeMusicFirstTrack, L"列表第一首"));
 line(y, cHint, buf); y += lh;
 if (g_menuPage == kMenuPageSafeMusic) {
-	for (int i = 0; i < SinglePageMenuItemCount(kSafeMusicMenuItems); ++i) {
-		const int digit = i + 1;
+	for (int i = MenuRowBegin(kSafeMusicMenuItems, g_menuSub); i < MenuRowEnd(kSafeMusicMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		COLORREF rowColor = cText;
 		switch (kSafeMusicMenuItems[i].action) {
 		case SafeMusicMenuAction::ToggleEnabled:

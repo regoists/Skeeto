@@ -19,40 +19,30 @@ struct LocalCharacterHubMenuItem { LocalCharacterHubMenuAction action; };
 inline constexpr LocalCharacterHubMenuItem kLocalCharacterHubMenuItems[] = {
 	{LocalCharacterHubMenuAction::ToggleCharChange}, {LocalCharacterHubMenuAction::OpenPick},
 };
-static_assert(_countof(kLocalCharacterHubMenuItems) == 2 && _countof(kLocalCharacterHubMenuItems) <= kMenuItemsPerPage,
-	"local character hub settings must stay within one numbered page");
 
 enum class ColorCorrectionMenuAction : unsigned char { ToggleAll, ToggleEntities };
 struct ColorCorrectionMenuItem { ColorCorrectionMenuAction action; };
 inline constexpr ColorCorrectionMenuItem kColorCorrectionMenuItems[] = {
 	{ColorCorrectionMenuAction::ToggleAll}, {ColorCorrectionMenuAction::ToggleEntities},
 };
-static_assert(_countof(kColorCorrectionMenuItems) == 2 && _countof(kColorCorrectionMenuItems) <= kMenuItemsPerPage,
-	"color correction settings must stay within one numbered page");
 
 enum class DspLockMenuAction : unsigned char { ToggleLock, ToggleOff };
 struct DspLockMenuItem { DspLockMenuAction action; };
 inline constexpr DspLockMenuItem kDspLockMenuItems[] = {
 	{DspLockMenuAction::ToggleLock}, {DspLockMenuAction::ToggleOff},
 };
-static_assert(_countof(kDspLockMenuItems) == 2 && _countof(kDspLockMenuItems) <= kMenuItemsPerPage,
-	"dsp lock settings must stay within one numbered page");
 
 enum class GunFeelMenuAction : unsigned char { ToggleEnabled, CyclePreset, AdjustGain };
 struct GunFeelMenuItem { GunFeelMenuAction action; };
 inline constexpr GunFeelMenuItem kGunFeelMenuItems[] = {
 	{GunFeelMenuAction::ToggleEnabled}, {GunFeelMenuAction::CyclePreset}, {GunFeelMenuAction::AdjustGain},
 };
-static_assert(_countof(kGunFeelMenuItems) == 3 && _countof(kGunFeelMenuItems) <= kMenuItemsPerPage,
-	"gun feel settings must stay within one numbered page");
 
 enum class InfectedHpMenuAction : unsigned char { Toggle, ToggleCompact };
 struct InfectedHpMenuItem { InfectedHpMenuAction action; };
 inline constexpr InfectedHpMenuItem kInfectedHpMenuItems[] = {
 	{InfectedHpMenuAction::Toggle}, {InfectedHpMenuAction::ToggleCompact},
 };
-static_assert(_countof(kInfectedHpMenuItems) == 2 && _countof(kInfectedHpMenuItems) <= kMenuItemsPerPage,
-	"infected HP settings must stay within one numbered page");
 
 enum class LocalDebugMenuAction : unsigned char {
 	ToggleNoise,
@@ -106,9 +96,7 @@ inline constexpr bool LocalDebugMenuItemsValid() {
 }
 static_assert(LocalDebugMenuItemsValid(), "local debug Cvar menu order or pagination needs review");
 inline const LocalDebugMenuItem* LocalDebugMenuItemAt(int subpage, int digit) {
-	if (subpage < 0 || digit < 1 || digit > kMenuItemsPerPage) return nullptr;
-	const int index = subpage * kMenuItemsPerPage + digit - 1;
-	return index >= 0 && index < LocalDebugMenuItemCount() ? &kLocalDebugMenuItems[index] : nullptr;
+	return MenuRowAt(kLocalDebugMenuItems, subpage, digit);
 }
 
 enum class LocalListenMenuAction : unsigned char {
@@ -153,7 +141,6 @@ inline constexpr LocalListenMenuItem kLocalListenExtraMenuItems[] = {
 inline constexpr int LocalListenMenuItemCount() {
 	return static_cast<int>(_countof(kLocalListenMenuItems) + _countof(kLocalListenExtraMenuItems));
 }
-static_assert(LocalListenMenuItemCount() == 16, "local listen page item count");
 inline const LocalListenMenuItem* LocalListenMenuItemAt(int subpage, int digit) {
 	if (subpage < 0 || digit < 1 || digit > kMenuItemsPerPage) return nullptr;
 	const int index = subpage * kMenuItemsPerPage + digit - 1;
@@ -178,8 +165,6 @@ inline constexpr LocalBugMenuItem kLocalBugMenuItems[] = {
 	{LocalBugMenuAction::ToggleBoxes},
 	{LocalBugMenuAction::Teleport},
 };
-static_assert(_countof(kLocalBugMenuItems) == 3 && _countof(kLocalBugMenuItems) <= kMenuItemsPerPage,
-	"bug-point tool stays on one page");
 
 enum class LocalDirectorMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition };
 struct LocalDirectorMenuItem { LocalDirectorMenuAction action; };
@@ -188,8 +173,6 @@ inline constexpr LocalDirectorMenuItem kLocalDirectorMenuItems[] = {
 	{LocalDirectorMenuAction::AdjustScale},
 	{LocalDirectorMenuAction::ResetPosition},
 };
-static_assert(_countof(kLocalDirectorMenuItems) == 3 && _countof(kLocalDirectorMenuItems) <= kMenuItemsPerPage,
-	"listen director panel stays on one page");
 
 
 
@@ -222,7 +205,7 @@ else
 int y = 88;
 const int lh = MenuDesignLineH();
 if (g_menuSub == 0 || g_menuSub == 1) {
-	for (int digit = 1; digit <= LocalListenMenuItemCount(); ++digit) {
+	for (int digit = 1; digit <= kMenuItemsPerPage; ++digit) {
 		const LocalListenMenuItem* item = LocalListenMenuItemAt(g_menuSub, digit);
 		if (!item) break;
 		switch (item->action) {
@@ -421,8 +404,8 @@ line(48, host ? cText : RGB(255, 80, 80),
 	host ? UiText(UiId::Text_5454e9d0, L"状态 【本地听服主机 - 可改】") : UiText(UiId::Text_97e432ea, L"状态 【未在本地主机 - 已锁定】"));
 int y = 72;
 const int lh = MenuDesignLineH();
-for (int i = 0; i < (int)_countof(kLocalBugMenuItems); ++i) {
-	const int digit = i + 1;
+for (int i = MenuRowBegin(kLocalBugMenuItems, g_menuSub); i < MenuRowEnd(kLocalBugMenuItems, g_menuSub); ++i) {
+	const int digit = MenuRowDigit(i);
 	COLORREF row = host ? cText : cMuted;
 	switch (kLocalBugMenuItems[i].action) {
 	case LocalBugMenuAction::Toggle:
@@ -456,7 +439,7 @@ footerNav();
 		rule();
 		int y = 48;
 		const int lh = MenuDesignLineH();
-		for (int i = 0; i < SinglePageMenuItemCount(kLocalSlotsMenuItems); ++i) {
+		for (int i = MenuRowBegin(kLocalSlotsMenuItems, g_menuSub); i < MenuRowEnd(kLocalSlotsMenuItems, g_menuSub); ++i) {
 			const auto& item = kLocalSlotsMenuItems[i];
 			const wchar_t* label = UiText(item.labelId, item.label);
 			const bool toggle = item.action == LocalSlotsMenuAction::Toggle;
@@ -464,6 +447,7 @@ footerNav();
 				swprintf_s(buf, _countof(buf), label, onoff(g_optLocalExpandedSlots));
 			else
 				swprintf_s(buf, _countof(buf), label, g_optLocalSlotCapacity);
+			MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
 			line(y, host ? (toggle ? col(g_optLocalExpandedSlots) : cText) : cMuted, buf);
 			y += lh;
 		}
@@ -483,7 +467,7 @@ line(48, host ? cText : RGB(255, 80, 80),
 	host ? UiText(UiId::Text_5454e9d0, L"状态 【本地听服主机 - 可改】") : UiText(UiId::Text_97e432ea, L"状态 【未在本地主机 - 已锁定】"));
 int y = 72;
 const int lh = MenuDesignLineH();
-for (int i = 0; i < (int)_countof(kLocalDirectorMenuItems); ++i) {
+for (int i = MenuRowBegin(kLocalDirectorMenuItems, g_menuSub); i < MenuRowEnd(kLocalDirectorMenuItems, g_menuSub); ++i) {
 	COLORREF row = host ? cText : cMuted;
 	switch (kLocalDirectorMenuItems[i].action) {
 	case LocalDirectorMenuAction::Toggle:
@@ -502,7 +486,7 @@ for (int i = 0; i < (int)_countof(kLocalDirectorMenuItems); ++i) {
 		buf[0] = 0;
 		break;
 	}
-	MenuRenumberItem(buf, _countof(buf), i + 1);
+	MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
 	line(y, row, buf);
 	y += lh;
 	if (kLocalDirectorMenuItems[i].action == LocalDirectorMenuAction::AdjustScale)
@@ -586,8 +570,8 @@ y += lh;
 y = SurfWrapDesign(y, cHint, UiText(UiId::Text_e2b43d12, L"需在生还者队。一代/二代图都会预缓存全套模型。"), MenuHintGap());
 y = SurfWrapDesign(y, cHint, UiText(UiId::Text_98ae4020, L"控制台：skeeto_character 人物英文名；支持单字母缩写。"), MenuHintGap());
 y += 2;
-for (int i = 0; i < SinglePageMenuItemCount(kLocalCharacterHubMenuItems); ++i) {
-	const int digit = i + 1;
+for (int i = MenuRowBegin(kLocalCharacterHubMenuItems, g_menuSub); i < MenuRowEnd(kLocalCharacterHubMenuItems, g_menuSub); ++i) {
+	const int digit = MenuRowDigit(i);
 	COLORREF rowColor = cText;
 	switch (kLocalCharacterHubMenuItems[i].action) {
 	case LocalCharacterHubMenuAction::ToggleCharChange:

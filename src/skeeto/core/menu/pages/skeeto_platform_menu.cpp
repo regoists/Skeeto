@@ -24,7 +24,7 @@ bool PlatformMenuKey(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const NecolaStartupMenuItem* item = SinglePageMenuItemAt(kNecolaStartupMenuItems, g_menuSub, digit);
+		const NecolaStartupMenuItem* item = MenuRowAt(kNecolaStartupMenuItems, g_menuSub, digit);
 		if (!item) return true;
 		switch (item->action) {
 		case NecolaStartupMenuAction::ToggleAutoload:

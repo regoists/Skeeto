@@ -19,8 +19,6 @@ static constexpr LastMusicMenuItem kLastMusicMenuItems[] = {
 	{LastMusicMenuAction::ToggleNotice}, {LastMusicMenuAction::SelectNoticeSize},
 	{LastMusicMenuAction::SelectNoticePosition},
 };
-static_assert(_countof(kLastMusicMenuItems) == 9 && _countof(kLastMusicMenuItems) <= kMenuItemsPerPage,
-	"last-player music settings must stay within one numbered page");
 
 
 
@@ -36,8 +34,8 @@ void LastMusicMenuPaint(Line line, Rule rule, Footer footerNav,
 const auto music = LastMusicMenuOptions();
 swprintf_s(buf,192,UiText(UiId::LastMusicTitle,L"检测到场上只剩一人自动播放雨爱  v%s"),SKEETO_VERSION_W);line(10,cTitle,buf);rule();
 int y=48,lh=MenuDesignLineH();
-for (int i = 0; i < SinglePageMenuItemCount(kLastMusicMenuItems); ++i) {
-	const int digit = i + 1;
+for (int i = MenuRowBegin(kLastMusicMenuItems, g_menuSub); i < MenuRowEnd(kLastMusicMenuItems, g_menuSub); ++i) {
+	const int digit = MenuRowDigit(i);
 	COLORREF rowColor = cText;
 	switch (kLastMusicMenuItems[i].action) {
 	case LastMusicMenuAction::ToggleEnabled:

@@ -11,7 +11,7 @@ static bool CfgOverrideMenuKeyImpl(int digit, int dir) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const CfgOverrideMenuItem* item = SinglePageMenuItemAt(kCfgOverrideMenuItems, g_menuSub, digit);
+	const CfgOverrideMenuItem* item = MenuRowAt(kCfgOverrideMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case CfgOverrideMenuAction::ToggleEnabled:

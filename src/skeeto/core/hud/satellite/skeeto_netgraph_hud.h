@@ -15,6 +15,5 @@ void NetGraphSettingsResetDefaults();
 void NetGraphHudApplyVanilla(bool enable);
 float NetGraphHudLerpMsFrom(void* interpVar, void* ratioVar, void* rateVar);
 
-int NetGraphHudMenuPageCount();
 bool NetGraphHudMenuKey(int digit);
 bool NetGraphHudMenuAdjust(int dir);

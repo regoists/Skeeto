@@ -15,7 +15,7 @@ if (digit == 0) {
 	EngClientCmd("play buttons/button11");
 	return true;
 }
-const BackgroundEngineMenuItem* item = SinglePageMenuItemAt(kBackgroundEngineMenuItems, g_menuSub, digit);
+const BackgroundEngineMenuItem* item = MenuRowAt(kBackgroundEngineMenuItems, g_menuSub, digit);
 if (!item) return true;
 switch (item->action) {
 case BackgroundEngineMenuAction::ToggleEnabled:

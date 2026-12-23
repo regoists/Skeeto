@@ -23,8 +23,6 @@ static constexpr CrosshairHubMenuItem kCrosshairHubMenuItems[] = {
 	{CrosshairHubMenuAction::OpenRing}, {CrosshairHubMenuAction::OpenTexture},
 	{CrosshairHubMenuAction::OpenThirdPerson}, {CrosshairHubMenuAction::ToggleHideOnReach},
 };
-static_assert(_countof(kCrosshairHubMenuItems) == 6 && _countof(kCrosshairHubMenuItems) <= kMenuItemsPerPage,
-	"crosshair hub settings must stay within one numbered page");
 enum class StaticCrosshairMenuAction : unsigned char {
 	Toggle, CycleStyle, CycleColor, CycleSize, CycleLength, CycleGap, CycleThick, CycleDot, CycleOutline,
 	ResetStyle, AdjustAlpha,
@@ -38,7 +36,6 @@ static constexpr StaticCrosshairMenuItem kStaticCrosshairMenuItems[] = {
 	{StaticCrosshairMenuAction::CycleOutline},
 	{StaticCrosshairMenuAction::AdjustAlpha}, {StaticCrosshairMenuAction::ResetStyle},
 };
-static_assert(_countof(kStaticCrosshairMenuItems) == 11, "static crosshair is a full page plus opacity and reset");
 static_assert(kStaticCrosshairMenuItems[9].action == StaticCrosshairMenuAction::AdjustAlpha
 	&& kStaticCrosshairMenuItems[10].action == StaticCrosshairMenuAction::ResetStyle,
 	"static crosshair page 2 is opacity then reset");
@@ -46,9 +43,7 @@ static constexpr bool StaticCrosshairAdjustable(StaticCrosshairMenuAction action
 	return action != StaticCrosshairMenuAction::Toggle && action != StaticCrosshairMenuAction::ResetStyle;
 }
 static const StaticCrosshairMenuItem* StaticCrosshairMenuItemAt(int subpage, int digit) {
-	const int index = subpage * kMenuItemsPerPage + digit - 1;
-	if (digit < 1 || index < 0 || index >= (int)_countof(kStaticCrosshairMenuItems)) return nullptr;
-	return &kStaticCrosshairMenuItems[index];
+	return MenuRowAt(kStaticCrosshairMenuItems, subpage, digit);
 }
 enum class RingCrosshairMenuAction : unsigned char {
 	Toggle, CycleColor, CycleMode, CycleAlpha, ToggleGunDebugSpread, OpenCf,
@@ -59,16 +54,12 @@ static constexpr RingCrosshairMenuItem kRingCrosshairMenuItems[] = {
 	{RingCrosshairMenuAction::CycleColor}, {RingCrosshairMenuAction::CycleMode},
 	{RingCrosshairMenuAction::CycleAlpha}, {RingCrosshairMenuAction::ToggleGunDebugSpread},
 };
-static_assert(_countof(kRingCrosshairMenuItems) == 6 && _countof(kRingCrosshairMenuItems) <= kMenuItemsPerPage,
-	"ring crosshair settings must stay within one numbered page");
 enum class TextureCrosshairMenuAction : unsigned char { Toggle, CycleMaterial, ToggleFullScreen, CycleSize };
 struct TextureCrosshairMenuItem { TextureCrosshairMenuAction action; };
 static constexpr TextureCrosshairMenuItem kTextureCrosshairMenuItems[] = {
 	{TextureCrosshairMenuAction::Toggle}, {TextureCrosshairMenuAction::CycleMaterial},
 	{TextureCrosshairMenuAction::ToggleFullScreen}, {TextureCrosshairMenuAction::CycleSize},
 };
-static_assert(_countof(kTextureCrosshairMenuItems) == 4 && _countof(kTextureCrosshairMenuItems) <= kMenuItemsPerPage,
-	"texture crosshair settings must stay within one numbered page");
 enum class XhairTpMenuAction : unsigned char { Toggle, CycleStyle, CycleColor, CycleSize };
 struct XhairTpMenuItem { UiId id; const wchar_t* text; XhairTpMenuAction action; };
 static constexpr XhairTpMenuItem kXhairTpMenuItems[] = {
@@ -77,11 +68,8 @@ static constexpr XhairTpMenuItem kXhairTpMenuItems[] = {
 	{UiId::TextXhairTpColorSub, L"[3] 颜色 【%s】", XhairTpMenuAction::CycleColor},
 	{UiId::TextXhairTpSizeSub, L"[4] 大小 【%d%%】", XhairTpMenuAction::CycleSize},
 };
-static constexpr int XhairTpMenuCount() { return (int)_countof(kXhairTpMenuItems); }
-static_assert(XhairTpMenuCount() == 4 && XhairTpMenuCount() <= kMenuItemsPerPage,
-	"third-person crosshair setup must stay one page");
-static const XhairTpMenuItem* XhairTpMenuItemAt(int digit) {
-	return digit >= 1 && digit <= XhairTpMenuCount() ? &kXhairTpMenuItems[digit - 1] : nullptr;
+static const XhairTpMenuItem* XhairTpMenuItemAt(int subpage, int digit) {
+	return MenuRowAt(kXhairTpMenuItems, subpage, digit);
 }
 
 void XhairToggleHideOnReachFromMenu();
@@ -98,8 +86,8 @@ line(10, cTitle, buf);
 rule();
 int y = 48;
 const int lh = MenuDesignLineH();
-for (int i = 0; i < SinglePageMenuItemCount(kCrosshairHubMenuItems); ++i) {
-	const int digit = i + 1;
+for (int i = MenuRowBegin(kCrosshairHubMenuItems, g_menuSub); i < MenuRowEnd(kCrosshairHubMenuItems, g_menuSub); ++i) {
+	const int digit = MenuRowDigit(i);
 	COLORREF rowColor = cText;
 	switch (kCrosshairHubMenuItems[i].action) {
 	case CrosshairHubMenuAction::ToggleHideAll:
@@ -255,8 +243,8 @@ line(10, cTitle, buf);
 rule();
 int y = 48;
 const int lh = MenuDesignLineH();
-for (int i = 0; i < SinglePageMenuItemCount(kRingCrosshairMenuItems); ++i) {
-	const int digit = i + 1;
+for (int i = MenuRowBegin(kRingCrosshairMenuItems, g_menuSub); i < MenuRowEnd(kRingCrosshairMenuItems, g_menuSub); ++i) {
+	const int digit = MenuRowDigit(i);
 	COLORREF rowColor = cText;
 	switch (kRingCrosshairMenuItems[i].action) {
 	case RingCrosshairMenuAction::Toggle:
@@ -329,8 +317,8 @@ rule();
 int y = 48;
 const int lh = MenuDesignLineH();
 y = SurfWrapDesign(y, cHint, UiText(UiId::Text_266fd4b0, L"    与工坊现有所有准星mod都兼容，也可自行DIY新增"), MenuHintGap());
-for (int i = 0; i < SinglePageMenuItemCount(kTextureCrosshairMenuItems); ++i) {
-	const int digit = i + 1;
+for (int i = MenuRowBegin(kTextureCrosshairMenuItems, g_menuSub); i < MenuRowEnd(kTextureCrosshairMenuItems, g_menuSub); ++i) {
+	const int digit = MenuRowDigit(i);
 	COLORREF rowColor = cText;
 	switch (kTextureCrosshairMenuItems[i].action) {
 	case TextureCrosshairMenuAction::Toggle:
@@ -392,8 +380,8 @@ line(10, cTitle, buf);
 rule();
 int y = 48;
 y = SurfWrapDesign(y, cHint, UiText(UiId::TextXhairTpPageHint, L"    第三人称改用轻量射线静态瞄点，第一人称仍显示散布圈；与动态准星互相独立"), MenuHintGap());
-for (int i = 0; i < XhairTpMenuCount(); ++i) {
-	const int digit = i + 1;
+for (int i = MenuRowBegin(kXhairTpMenuItems, g_menuSub); i < MenuRowEnd(kXhairTpMenuItems, g_menuSub); ++i) {
+	const int digit = MenuRowDigit(i);
 	const XhairTpMenuItem& item = kXhairTpMenuItems[i];
 	COLORREF color = cMuted;
 	buf[0] = 0;
@@ -423,6 +411,7 @@ for (int i = 0; i < XhairTpMenuCount(); ++i) {
 		color = MenuChoiceLabel(buf, _countof(buf), digit,
 			item.action == XhairTpMenuAction::CycleColor ? color : cAdjust);
 	}
+	MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
 	line(y, color, buf);
 	y += MenuDesignLineH();
 }

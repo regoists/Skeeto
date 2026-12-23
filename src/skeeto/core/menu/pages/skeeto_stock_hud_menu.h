@@ -21,8 +21,8 @@ void HideVanillaHudMenuPaint(Line line, Rule rule, Footer footerNav,
 	y = SurfWrapDesign(y, cMuted,
 		UiText(UiId::Text_66542e2f, L"    纯原版 HUD 也能藏；若仍看得见，进图后关菜单等几秒再试"), MenuHintGap());
 	const int lh = MenuDesignLineH();
-	for (int i = 0; i < SinglePageMenuItemCount(kHideVanillaHudMenuItems); ++i) {
-		const int digit = i + 1;
+	for (int i = MenuRowBegin(kHideVanillaHudMenuItems, g_menuSub); i < MenuRowEnd(kHideVanillaHudMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		COLORREF rowColor = cText;
 		switch (kHideVanillaHudMenuItems[i].action) {
 		case HideVanillaHudMenuAction::ToggleTeam:
@@ -100,8 +100,8 @@ void EmsHudMenuPaint(Line line, Rule rule, Footer footerNav,
 	const int lh = MenuDesignLineH();
 	y = SurfWrapDesign(y, cHint, UiText(UiId::Text_da71bd51, L"改版服用 EMS 脚本 HUD 强制画的白字（HudScriptedMode）"), MenuHintGap());
 	y = SurfWrapDesign(y, RGB(128, 128, 128), UiText(UiId::Text_02a480fa, L"不含：聊天、投票、Admin 菜单、原版血条/武器、SKT 自绘 HUD"), MenuHintGap());
-	for (int i = 0; i < SinglePageMenuItemCount(kEmsHudMenuItems); ++i) {
-		const int digit = i + 1;
+	for (int i = MenuRowBegin(kEmsHudMenuItems, g_menuSub); i < MenuRowEnd(kEmsHudMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		COLORREF rowColor = cText;
 		switch (kEmsHudMenuItems[i].action) {
 		case EmsHudMenuAction::ToggleHideScript:
@@ -134,8 +134,8 @@ rule();
 int y = 48;
 const int lh = MenuDesignLineH();
 y = SurfWrapDesign(y, cHint, UiText(UiId::Text_50dac82e, L"两次特感击杀在设定窗口内视为连杀，第 3 杀起显示约 2 秒"), MenuHintGap());
-for (int i = 0; i < SinglePageMenuItemCount(kKillStreakHudMenuItems); ++i) {
-	const int digit = i + 1;
+for (int i = MenuRowBegin(kKillStreakHudMenuItems, g_menuSub); i < MenuRowEnd(kKillStreakHudMenuItems, g_menuSub); ++i) {
+	const int digit = MenuRowDigit(i);
 	COLORREF rowColor = cText;
 	switch (kKillStreakHudMenuItems[i].action) {
 	case KillStreakHudMenuAction::Toggle:

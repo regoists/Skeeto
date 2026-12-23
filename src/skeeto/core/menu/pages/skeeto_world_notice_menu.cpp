@@ -12,10 +12,6 @@
 #include "hud/satellite/skeeto_si_presence_hud.h"
 #include "hud/world/skeeto_tank_notice_hud.h"
 
-int FinaleHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kFinaleHudMenuItems));
-}
-
 bool FinaleHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageFinaleHud) return false;
 	if (digit == 0) {
@@ -23,7 +19,7 @@ bool FinaleHudMenuKey(int digit) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const PosScaleHudMenuItem* item = SinglePageMenuItemAt(kFinaleHudMenuItems, g_menuSub, digit);
+	const PosScaleHudMenuItem* item = MenuRowAt(kFinaleHudMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case PosScaleHudMenuAction::Toggle:
@@ -65,62 +61,6 @@ bool FinaleHudMenuAdjust(int dir) {
 }
 
 // WAVE4_CPP
-int DirectorHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kDirectorHudMenuItems));
-}
-
-int DirectorPhaseHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kDirectorPhaseHudMenuItems));
-}
-
-int WitchStartleHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kWitchStartleHudMenuItems));
-}
-
-int TankSpawnNoticeMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kTankSpawnNoticeMenuItems));
-}
-
-int TankRockNoticeMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kTankRockNoticeMenuItems));
-}
-
-int SiPresenceHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kSiPresenceHudMenuItems));
-}
-
-int TankTargetHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kTankTargetHudMenuItems));
-}
-
-int DamageSourceHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kDamageSourceHudMenuItems));
-}
-
-int FriendlyFireHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kFriendlyFireHudMenuItems));
-}
-
-int SiAggroHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kSiAggroHudMenuItems));
-}
-
-int WitchRageHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kWitchRageHudMenuItems));
-}
-
-int BossDmgBoardHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kBossDmgBoardHudMenuItems));
-}
-
-int IgniteHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kIgniteHudMenuItems));
-}
-
-int WitchHpHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kWitchHpHudMenuItems));
-}
-
 static bool DirectorHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageDirectorHud) return false;
 		if (digit == 0) {
@@ -128,7 +68,7 @@ static bool DirectorHudMenuKeyImpl(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const DirectorHudMenuItem* item = SinglePageMenuItemAt(kDirectorHudMenuItems, g_menuSub, digit);
+		const DirectorHudMenuItem* item = MenuRowAt(kDirectorHudMenuItems, g_menuSub, digit);
 		if (!item) return false;
 		switch (item->action) {
 		case DirectorHudMenuAction::Toggle:
@@ -157,7 +97,7 @@ static bool DirectorPhaseHudMenuKeyImpl(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const DirectorPhaseHudMenuItem* item = SinglePageMenuItemAt(kDirectorPhaseHudMenuItems, g_menuSub, digit);
+		const DirectorPhaseHudMenuItem* item = MenuRowAt(kDirectorPhaseHudMenuItems, g_menuSub, digit);
 		if (!item) return false;
 		switch (item->action) {
 		case DirectorPhaseHudMenuAction::Toggle:
@@ -191,7 +131,7 @@ static bool DirectorPhaseHudMenuKeyImpl(int digit) {
 static bool WitchStartleHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageWitchStartleHud) return false;
 		if (digit == 0) { g_menuPage = kMenuPageCustomHudHub; EngClientCmd("play buttons/button11"); return true; }
-		const WitchStartleHudMenuItem* item = SinglePageMenuItemAt(kWitchStartleHudMenuItems, g_menuSub, digit);
+		const WitchStartleHudMenuItem* item = MenuRowAt(kWitchStartleHudMenuItems, g_menuSub, digit);
 		if (!item) return false;
 		switch (item->action) {
 		case WitchStartleHudMenuAction::Toggle:
@@ -231,7 +171,7 @@ static bool TankSpawnNoticeMenuKeyImpl(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const TankSpawnNoticeMenuItem* item = SinglePageMenuItemAt(kTankSpawnNoticeMenuItems, g_menuSub, digit);
+		const TankSpawnNoticeMenuItem* item = MenuRowAt(kTankSpawnNoticeMenuItems, g_menuSub, digit);
 		if (!item) return false;
 		switch (item->action) {
 		case TankSpawnNoticeMenuAction::ToggleTank:
@@ -273,7 +213,7 @@ static bool TankRockNoticeMenuKeyImpl(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const TankRockNoticeMenuItem* item = SinglePageMenuItemAt(kTankRockNoticeMenuItems, g_menuSub, digit);
+		const TankRockNoticeMenuItem* item = MenuRowAt(kTankRockNoticeMenuItems, g_menuSub, digit);
 		if (!item) return false;
 		switch (item->action) {
 		case TankRockNoticeMenuAction::Toggle:
@@ -326,7 +266,7 @@ static bool SiPresenceHudMenuKeyImpl(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const SiPresenceHudMenuItem* item = SinglePageMenuItemAt(kSiPresenceHudMenuItems, g_menuSub, digit);
+		const SiPresenceHudMenuItem* item = MenuRowAt(kSiPresenceHudMenuItems, g_menuSub, digit);
 		if (!item) return false;
 		switch (item->action) {
 		case SiPresenceHudMenuAction::ToggleTotal:
@@ -371,7 +311,7 @@ static bool TankTargetHudMenuKeyImpl(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const TankTargetHudMenuItem* item = SinglePageMenuItemAt(kTankTargetHudMenuItems, g_menuSub, digit);
+		const TankTargetHudMenuItem* item = MenuRowAt(kTankTargetHudMenuItems, g_menuSub, digit);
 		if (!item) return false;
 		switch (item->action) {
 		case TankTargetHudMenuAction::Toggle:
@@ -405,7 +345,7 @@ static bool DamageSourceHudMenuKeyImpl(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const DamageSourceHudMenuItem* item = SinglePageMenuItemAt(kDamageSourceHudMenuItems, g_menuSub, digit);
+		const DamageSourceHudMenuItem* item = MenuRowAt(kDamageSourceHudMenuItems, g_menuSub, digit);
 		if (!item) return false;
 		switch (item->action) {
 		case DamageSourceHudMenuAction::Toggle:
@@ -441,7 +381,7 @@ static bool FriendlyFireHudMenuKeyImpl(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const FriendlyFireHudMenuItem* item = SinglePageMenuItemAt(kFriendlyFireHudMenuItems, g_menuSub, digit);
+		const FriendlyFireHudMenuItem* item = MenuRowAt(kFriendlyFireHudMenuItems, g_menuSub, digit);
 		if (!item) return false;
 		switch (item->action) {
 		case FriendlyFireHudMenuAction::Toggle:
@@ -480,7 +420,7 @@ static bool SiAggroHudMenuKeyImpl(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const SiAggroHudMenuItem* item = SinglePageMenuItemAt(kSiAggroHudMenuItems, g_menuSub, digit);
+		const SiAggroHudMenuItem* item = MenuRowAt(kSiAggroHudMenuItems, g_menuSub, digit);
 		if (!item) return false;
 		switch (item->action) {
 		case SiAggroHudMenuAction::Toggle:
@@ -512,7 +452,7 @@ static bool WitchRageHudMenuKeyImpl(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const WitchRageHudMenuItem* item = SinglePageMenuItemAt(kWitchRageHudMenuItems, g_menuSub, digit);
+		const WitchRageHudMenuItem* item = MenuRowAt(kWitchRageHudMenuItems, g_menuSub, digit);
 		if (!item) return false;
 		switch (item->action) {
 		case WitchRageHudMenuAction::Toggle:
@@ -547,7 +487,7 @@ static bool BossDmgBoardHudMenuKeyImpl(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const BossDmgBoardHudMenuItem* item = SinglePageMenuItemAt(kBossDmgBoardHudMenuItems, g_menuSub, digit);
+		const BossDmgBoardHudMenuItem* item = MenuRowAt(kBossDmgBoardHudMenuItems, g_menuSub, digit);
 		if (!item) return false;
 		switch (item->action) {
 		case BossDmgBoardHudMenuAction::Toggle:
@@ -579,7 +519,7 @@ static bool IgniteHudMenuKeyImpl(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const IgniteHudMenuItem* item = SinglePageMenuItemAt(kIgniteHudMenuItems, g_menuSub, digit);
+		const IgniteHudMenuItem* item = MenuRowAt(kIgniteHudMenuItems, g_menuSub, digit);
 		if (!item) return false;
 		switch (item->action) {
 		case IgniteHudMenuAction::Toggle:
@@ -611,7 +551,7 @@ static bool WitchHpHudMenuKeyImpl(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const WitchHpHudMenuItem* item = SinglePageMenuItemAt(kWitchHpHudMenuItems, g_menuSub, digit);
+		const WitchHpHudMenuItem* item = MenuRowAt(kWitchHpHudMenuItems, g_menuSub, digit);
 		if (!item) return false;
 		switch (item->action) {
 		case WitchHpHudMenuAction::Toggle:
@@ -649,7 +589,7 @@ bool WorldNoticeHudMenuKey(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		const auto* item = SinglePageMenuItemAt(kBossPresenceMenuItems, g_menuSub, digit);
+		const auto* item = MenuRowAt(kBossPresenceMenuItems, g_menuSub, digit);
 		if (!item) return false;
 		switch (item->action) {
 		case BossPresenceAction::Tank: boss.tank = !boss.tank; break;

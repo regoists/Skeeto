@@ -104,7 +104,7 @@ static void MenuAdjustStaticCrosshair(int dir) {
 
 static void MenuAdjustRingCrosshair(int dir) {
 	if (!g_menuVisible || g_menuPage != kMenuPageRingCrosshair) return;
-	const auto* item = SinglePageMenuItemAt(kRingCrosshairMenuItems, g_menuSub, MenuChoiceDigit());
+	const auto* item = MenuRowAt(kRingCrosshairMenuItems, g_menuSub, MenuChoiceDigit());
 	if (!item) return;
 	const int step = dir < 0 ? -1 : 1;
 	switch (item->action) {
@@ -132,7 +132,7 @@ static void MenuAdjustRingCrosshair(int dir) {
 
 static void MenuAdjustTextureCrosshair(int dir) {
 	if (!g_menuVisible || g_menuPage != kMenuPageTextureCrosshair) return;
-	const auto* item = SinglePageMenuItemAt(kTextureCrosshairMenuItems, g_menuSub, MenuChoiceDigit());
+	const auto* item = MenuRowAt(kTextureCrosshairMenuItems, g_menuSub, MenuChoiceDigit());
 	if (!item) return;
 	const int step = dir < 0 ? -1 : 1;
 	switch (item->action) {
@@ -176,7 +176,7 @@ static void MenuAdjustTextureCrosshair(int dir) {
 
 static void MenuAdjustThirdPersonCrosshair(int dir) {
 	if (!g_menuVisible || g_menuPage != kMenuPageXhairThirdPerson) return;
-	const auto* item = XhairTpMenuItemAt(MenuChoiceDigit());
+	const auto* item = XhairTpMenuItemAt(g_menuSub, MenuChoiceDigit());
 	if (!item) return;
 	const int step = dir < 0 ? -1 : 1;
 	switch (item->action) {
@@ -222,7 +222,7 @@ bool XhairMenuKey(int digit) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const CrosshairHubMenuItem* item = SinglePageMenuItemAt(kCrosshairHubMenuItems, g_menuSub, digit);
+	const CrosshairHubMenuItem* item = MenuRowAt(kCrosshairHubMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case CrosshairHubMenuAction::ToggleHideAll:
@@ -296,7 +296,7 @@ bool XhairMenuKey(int digit) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const RingCrosshairMenuItem* item = SinglePageMenuItemAt(kRingCrosshairMenuItems, g_menuSub, digit);
+	const RingCrosshairMenuItem* item = MenuRowAt(kRingCrosshairMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	if (item->action == RingCrosshairMenuAction::CycleColor
 		|| item->action == RingCrosshairMenuAction::CycleMode
@@ -337,7 +337,7 @@ bool XhairMenuKey(int digit) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const TextureCrosshairMenuItem* item = SinglePageMenuItemAt(kTextureCrosshairMenuItems, g_menuSub, digit);
+	const TextureCrosshairMenuItem* item = MenuRowAt(kTextureCrosshairMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case TextureCrosshairMenuAction::Toggle:
@@ -373,7 +373,7 @@ bool XhairMenuKey(int digit) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const XhairTpMenuItem* item = XhairTpMenuItemAt(digit);
+	const XhairTpMenuItem* item = XhairTpMenuItemAt(g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case XhairTpMenuAction::Toggle:

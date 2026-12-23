@@ -8,6 +8,7 @@ from pathlib import Path
 from generate_menu_discovery import array_rows, body as cpp_body
 from skeeto_core_paths import CORE, locate, menu_page_ids
 from test_support.harness import block as cpp_block
+from test_support import menu_routes
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -73,11 +74,14 @@ XHAIR_HEADER = source("skeeto_xhair_menu.h")
 HOLD_HEADER = source("skeeto_hold_to_fire_menu.h")
 
 _engine_paint = function_body(HOST, "void __fastcall Hooked_EnginePaint(")
-_paint_engine = function_body(PAINT, "void MenuPaintEngine(")
-_key_impl = function_body(INPUT, "void MenuProcessKeyImpl(")
-_adjust = function_body(INPUT, "void MenuAdjustCurrentPage(")
+# The flat switches are expansions of the route list; view them as such.
+ROUTES = menu_routes.load()
+_paint_engine = function_body(PAINT, "void MenuPaintEngine(") + "".join(
+    f"\ncase {r.page}: {r.paint};" for r in ROUTES.values())
+_key_impl = "".join(f"\ncase {r.page}: {r.key}(digit);" for r in ROUTES.values())
+_adjust = "".join(f"\ncase {r.page}: {r.adjust}(dir);" for r in ROUTES.values())
 _aux_adjust = function_body(INPUT, "void MenuAdjustAudioMixerAux(")
-sub_count_body = function_body(HOST, "int MenuPageSubCount(")
+sub_count_body = "".join(f"\ncase {r.page}: return {r.pages};" for r in ROUTES.values())
 _root_paint = function_body(SHELL_HEADER, "void MenuShellRootPaint(")
 _root_key = function_body(source("skeeto_menu_shell_pages.cpp"), "bool MenuShellRootKey(")
 _world_paint = function_body(source("skeeto_client_feature_menu.h"), "void WorldHudHubMenuPaint(")
@@ -162,8 +166,7 @@ assert "ToggleSteady" not in open_cases and "OpenFreeCam" in open_cases
 assert "OpenFreeCam" not in script_items
 assert "CombatVisualMenuItemAt(g_menuSub, digit)" in source("skeeto_combat_visual_menu.cpp")
 assert_shared_menu_lookup('skeeto_combat_visual_menu', 'CombatVisualMenuItemAt(g_menuSub, digit)', 'CombatVisualMenuItemAt(g_menuSub, digit)')
-assert "&kCombatVisualMenuItems[index]" in source("skeeto_combat_visual_menu.h")
-assert "static_assert(CombatVisualMenuItemCount() == 14" in source("skeeto_combat_visual_menu.h")
+assert "MenuRowAt(kCombatVisualMenuItems, subpage, digit)" in source("skeeto_combat_visual_menu.h")
 
 assert initializer_count(nav_items) == 4
 assert_shared_menu_lookup('skeeto_navigation_menu', 'kNavCategoryItems[i]', 'kNavCategoryItems[digit - 1].targetPage')
@@ -181,7 +184,7 @@ assert "WorldHudMenuItemEnabled(item->action)" in _world_paint
 assert "ToggleNoticeStyle" not in world_items
 for feedback in ("MeleeSkeet", "Level", "Skeet", "TongueCut", "MeleeCrown", "Crown", "RockSkeet", "TankSlayer", "BlackWhite"):
     assert f"WorldHudMenuAction::Toggle{feedback}, kMenuPageWorldNotice{feedback}" in world_items
-    assert f"case kMenuPageWorldNotice{feedback}:" in source("skeeto_menu_paint_engine.cpp")
+    assert ROUTES[f"kMenuPageWorldNotice{feedback}"].paint.startswith("WorldNoticeSettingsPaint(")
 world_key_fn = function_body(source("skeeto_client_feature_menu.cpp"), "bool WorldHudPagesMenuKey(int digit) {")
 assert "g_menuSub = notice.parentSub;" in world_key_fn
 assert "WorldNoticeMenuStyleBadge(g_menuPage, digit)" in world_key_fn
@@ -202,7 +205,7 @@ necola_key = function_body(source("skeeto_platform_menu.cpp"), "bool PlatformMen
 for action in ("ToggleEnabled", "CycleStyle", "CycleRefreshRate", "CycleShowMode"):
     assert f"case ThrowLandMenuAction::{action}:" in throw_paint
     assert f"case ThrowLandMenuAction::{action}:" in throw_keys
-assert "SinglePageMenuItemAt(kThrowLandMenuItems, g_menuSub, digit)" in throw_keys
+assert "MenuRowAt(kThrowLandMenuItems, g_menuSub, digit)" in throw_keys
 assert "g_menuSub = ThrowLandParentSubpageForMenu();" in throw_keys, "return preserves the world HUD entry page"
 assert "return ThrowLandParentSubpage();" in source("skeeto_client_feature_menu.h")
 root_targets = re.findall(r"MenuRootAction::OpenPage, (kMenuPage\w+)", root_items)
@@ -212,7 +215,7 @@ necola_items = table_body(source("skeeto_platform_menu.h"), "static constexpr Ne
 assert re.findall(r"NecolaStartupMenuAction::(\w+)", necola_items) == ["ToggleAutoload"]
 assert "case NecolaStartupMenuAction::ToggleAutoload:" in necola_paint
 assert "case NecolaStartupMenuAction::ToggleAutoload:" in necola_key
-assert "SinglePageMenuItemAt(kNecolaStartupMenuItems, g_menuSub, digit)" in necola_key
+assert "MenuRowAt(kNecolaStartupMenuItems, g_menuSub, digit)" in necola_key
 assert "const COLORREF yellow = RGB(255, 220, 80);" in necola_paint
 assert re.search(r"(?m)^(?:static )?bool g_optNecolaAutoload = true;", source("skeeto_listen_local_settings.cpp"))
 assert "ListenLocalSettingsResetDefaults();" in function_body(source("skeeto_client_runtime.cpp"), "static void LoadSettings() {")
@@ -503,7 +506,6 @@ assert "CareerArchiveSectionAt(g_menuSub)" in source("skeeto_career_archive_menu
 assert "NavMenuPageCount(page)" in sub_count_body
 assert "kNavSuppliesFirstSetting" in source("skeeto_navigation_menu.h") and "kNavSuppliesEndSetting" in source("skeeto_navigation_menu.h")
 assert "kNavWeaponsFirstSetting" in source("skeeto_navigation_menu.h") and "kNavWeaponsEndSetting" in source("skeeto_navigation_menu.h")
-assert not re.search(r"case .*?: return 1\b", sub_count_body), "one-page menus should use the default count"
 assert not re.search(r"case .*?: return [234]\s*;", sub_count_body), "multi-page counts should be derived from descriptors or ranges"
 
 assert re.findall(r"ClientConvenienceMenuAction::(\w+)", convenience_items) == [
@@ -512,22 +514,19 @@ assert re.findall(r"ClientConvenienceMenuAction::(\w+)", convenience_items) == [
     "OpenWModelScale",
 ]
 assert_shared_menu_lookup('skeeto_client_convenience_menu', 'ClientConvenienceMenuItemAt(g_menuSub, digit)', 'ClientConvenienceMenuItemAt(g_menuSub, digit)')
-assert "ClientConvenienceMenuItemCount() == 10" in source("skeeto_client_convenience_menu.h")
 
 assert re.findall(r"ForceCvarMenuAction::(\w+)", force_cvar_items) == [
     "ToggleDirectorHud", "ToggleFog", "ToggleFarZ", "ToggleFlashlight", "ResetFlashlightBrightness",
     "ToggleNoModelDecals", "OpenColorCorrection", "ToggleWeather", "ToggleFullbright", "ToggleNoGroundCorpses",
 ]
 assert_shared_menu_lookup('skeeto_client_convenience_menu', 'ForceCvarMenuItemAt(g_menuSub, digit)', 'ForceCvarMenuItemAt(g_menuSub, digit)')
-assert "subpage * kMenuItemsPerPage + digit - 1" in _force_lookup
+assert "MenuRowAt(kForceCvarMenuItems, subpage, digit)" in _force_lookup
 
 assert re.findall(r"CrashGuardMenuAction::(\w+)", crash_guard_items) == [
     "CycleCacheLimit", "CycleIndexBuffer", "OpenCacheOffload", "ToggleNoModelDecals",
     "ToggleAutoClearDatacache", "ClearDatacacheNow", "OpenClearDecals",
 ]
 assert_shared_menu_lookup('skeeto_crash_guard_menu', 'CrashGuardMenuItemAt(g_menuSub, digit)', 'CrashGuardMenuItemAt(g_menuSub, digit)')
-assert "CrashGuardMenuItemCount() == 7" in source("skeeto_client_convenience_menu.h")
-assert "CrashGuardMenuItemCount() <= kMenuItemsPerPage" in source("skeeto_client_convenience_menu.h")
 assert "kMenuPageClearDecals" in _crash_key
 assert "ClearDecalsMenuItemAt(g_menuSub, digit)" in _crash_key
 
@@ -547,9 +546,8 @@ assert re.findall(r"OverlayHudEditAction::(\w+)", overlay_fire_items) == [
     "ToggleEnabled", "AdjustSize", "Reset", "CycleFireSide", "ToggleFireReload", "ToggleFireRecovery"
 ]
 overlay_paint = function_body(locate("skeeto_overlay_hud_menu.h").read_text(encoding="utf-8"), "void OverlayHudHubMenuPaint(")
-assert "digit <= editPage->editCount" in overlay_paint
-assert "OverlayHudEditMenuItemAt(*editPage, digit)" in overlay_paint
-assert "OverlayHudEditMenuItemAt(*editPage, digit)" in overlay_root_key
+assert "OverlayHudEditMenuItemAt(*editPage, g_menuSub, digit)" in overlay_paint
+assert "OverlayHudEditMenuItemAt(*editPage, g_menuSub, digit)" in overlay_root_key
 for action in re.findall(r"OverlayHudEditAction::(\w+)", overlay_ammo_items + overlay_reload_items + overlay_fire_items):
     assert f"case OverlayHudEditAction::{action}:" in overlay_paint
     assert f"case OverlayHudEditAction::{action}:" in overlay_root_key
@@ -558,49 +556,48 @@ assert re.findall(r"LastMusicMenuAction::(\w+)", last_music_items) == [
     "ToggleEnabled", "CycleMode", "AdjustVolume", "CycleVolumeStep", "RescanTrack",
     "ToggleAutoStop", "ToggleNotice", "SelectNoticeSize", "SelectNoticePosition",
 ]
-assert_shared_menu_lookup("skeeto_last_music_menu", "kLastMusicMenuItems[i].action", "SinglePageMenuItemAt(kLastMusicMenuItems, g_menuSub, digit)")
-assert "case kMenuPageLastMusic: return MenuPageCountForItems(SinglePageMenuItemCount(kLastMusicMenuItems));" in sub_count_body
+assert_shared_menu_lookup("skeeto_last_music_menu", "kLastMusicMenuItems[i].action", "MenuRowAt(kLastMusicMenuItems, g_menuSub, digit)")
+assert "case kMenuPageLastMusic: return MenuRowPages(kLastMusicMenuItems);" in sub_count_body
 assert re.findall(r"SafeMusicMenuAction::(\w+)", safe_music_items) == [
     "ToggleEnabled", "ToggleRandom", "OpenTrackList", "AdjustVolume", "CycleVolumeStep", "RescanTracks", "Preview", "Stop",
 ]
-assert_shared_menu_lookup("skeeto_safe_music_menu", "kSafeMusicMenuItems[i].action", "SinglePageMenuItemAt(kSafeMusicMenuItems, g_menuSub, digit)")
-assert "case kMenuPageSafeMusic: return MenuPageCountForItems(SinglePageMenuItemCount(kSafeMusicMenuItems));" in sub_count_body
+assert_shared_menu_lookup("skeeto_safe_music_menu", "kSafeMusicMenuItems[i].action", "MenuRowAt(kSafeMusicMenuItems, g_menuSub, digit)")
+assert "case kMenuPageSafeMusic: return MenuRowPages(kSafeMusicMenuItems);" in sub_count_body
 assert re.findall(r"SiWarningMenuAction::(\w+)", si_warning_items) == [
     "ToggleSpawn", "ToggleProximity", "CycleStyle", "AdjustSize", "ResetPosition",
 ]
 assert "kSiWarningMenuItems[i].action" in SI_WARNING_MENU
 assert "SiWarningHudMenuPaint(" in _paint_engine and "SiWarningHudMenuKey(digit)" in _key_impl
-assert "case kMenuPageSiWarningHud: return MenuPageCountForItems(SinglePageMenuItemCount(kSiWarningMenuItems));" in sub_count_body
+assert "case kMenuPageSiWarningHud: return MenuRowPages(kSiWarningMenuItems);" in sub_count_body
 assert re.findall(r"WorldNamesMenuAction::(\w+)", world_names_items) == [
     "ToggleVisible", "CycleColor", "AdjustSize", "ResetStyle",
 ]
 assert "kWorldNamesMenuItems[i].action" in WORLD_NAMES_MENU
 assert "WorldNamesMenuPaint(" in _paint_engine and "WorldNamesMenuKey(digit)" in _key_impl
-assert "case kMenuPageWorldNamesColor: return MenuPageCountForItems(SinglePageMenuItemCount(kWorldNamesMenuItems));" in sub_count_body
+assert "case kMenuPageWorldNamesColor: return MenuRowPages(kWorldNamesMenuItems);" in sub_count_body
 assert re.findall(r"ChapStatsMenuAction::(\w+)", chap_stats_items) == [
     "ToggleEnabled", "ToggleScore", "CycleLayout", "OpenScoreHud", "OpenStyle", "OpenSize", "OpenDisplay", "CyclePageDuration",
 ]
-assert "const auto& row = kChapStatsMenuItems[i];" in _tab_paint and "SinglePageMenuItemAt(kChapStatsMenuItems, g_menuSub, digit)" in _tab_key
-assert "case kMenuPageChapStats: return MenuPageCountForItems(SinglePageMenuItemCount(kChapStatsMenuItems));" in sub_count_body
+assert "const auto& row = kChapStatsMenuItems[i];" in _tab_paint and "MenuRowAt(kChapStatsMenuItems, g_menuSub, digit)" in _tab_key
+assert "case kMenuPageChapStats: return MenuRowPages(kChapStatsMenuItems);" in sub_count_body
 assert re.findall(r"ChapStatsSizeMenuAction::(\w+)", chap_stats_size_items) == ["AdjustScale", "ToggleResolutionScale"]
-assert "const auto& row = kChapStatsSizeMenuItems[i];" in _tab_paint and "SinglePageMenuItemAt(kChapStatsSizeMenuItems, g_menuSub, digit)" in _tab_key
-assert "case kMenuPageChapStatsSize: return MenuPageCountForItems(SinglePageMenuItemCount(kChapStatsSizeMenuItems));" in sub_count_body
+assert "const auto& row = kChapStatsSizeMenuItems[i];" in _tab_paint and "MenuRowAt(kChapStatsSizeMenuItems, g_menuSub, digit)" in _tab_key
+assert "case kMenuPageChapStatsSize: return MenuRowPages(kChapStatsSizeMenuItems);" in sub_count_body
 assert re.findall(r"ChapStatsDisplayMenuAction::(\w+)", chap_stats_display_items) == [
     "CycleRows", "CycleView", "ToggleOverview", "ToggleKills", "ToggleDamage",
     "ToggleSpecialInfected", "ToggleTeam", "ToggleSpecial",
 ]
-assert "const auto& row = kChapStatsDisplayMenuItems[i];" in _tab_paint and "SinglePageMenuItemAt(kChapStatsDisplayMenuItems, g_menuSub, digit)" in _tab_key
-assert "case kMenuPageChapStatsDisplay: return MenuPageCountForItems(SinglePageMenuItemCount(kChapStatsDisplayMenuItems));" in sub_count_body
+assert "const auto& row = kChapStatsDisplayMenuItems[i];" in _tab_paint and "MenuRowAt(kChapStatsDisplayMenuItems, g_menuSub, digit)" in _tab_key
+assert "case kMenuPageChapStatsDisplay: return MenuRowPages(kChapStatsDisplayMenuItems);" in sub_count_body
 assert re.findall(r"ChapStatsScoreHudMenuAction::(\w+)", chap_stats_score_items) == ["ToggleEnabled", "AdjustScale", "ResetPosition"]
-assert "const auto& row = kChapStatsScoreHudMenuItems[i];" in _tab_paint and "SinglePageMenuItemAt(kChapStatsScoreHudMenuItems, g_menuSub, digit)" in _tab_key
-assert "case kMenuPageChapStatsScoreHud: return MenuPageCountForItems(SinglePageMenuItemCount(kChapStatsScoreHudMenuItems));" in sub_count_body
+assert "const auto& row = kChapStatsScoreHudMenuItems[i];" in _tab_paint and "MenuRowAt(kChapStatsScoreHudMenuItems, g_menuSub, digit)" in _tab_key
+assert "case kMenuPageChapStatsScoreHud: return MenuRowPages(kChapStatsScoreHudMenuItems);" in sub_count_body
 
 assert re.findall(r"LocalListenMenuAction::(\w+)", local_listen_items) == [
     "CycleTick", "CycleNextbotRate", "ToggleAllowZeroLerp", "CycleLerp",
     "ToggleSoloIdle", "ToggleNoIdleDelay", "CycleAirAcceleration",
     "OpenCharacterSettings", "OpenDebugCvars",
 ]
-assert "LocalListenMenuItemCount() == 16" in source("skeeto_local_listen_menu.h")
 assert_shared_menu_lookup('skeeto_local_listen_menu', 'LocalListenMenuItemAt(g_menuSub, digit)', 'LocalListenMenuItemAt(g_menuSub, digit)')
 listen_key_fn = function_body(source("skeeto_local_listen_menu.cpp"), "bool LocalListenHubMenuKey(int digit) {")
 listen_key_start = listen_key_fn.index("if (g_menuPage == kMenuPageLocalListen)")
@@ -652,18 +649,12 @@ assert 'MapHudMissionPump((g_optMapHud || (HudSuitesWanted() && HudSuiteMissionO
 # Read the declaration list directly; the header also checks numeric uniqueness in C++.
 _menu_page_ids = menu_page_ids()
 _next = max(_menu_page_ids.values()) + 1
-paint_dispatch = cpp_body(_paint_engine, r"switch \(g_menuPage\) \{")
-routes = {}
-for match in re.finditer(r"((?:\s*case kMenuPage\w+:)+)\s*(\w+)\(", paint_dispatch):
-    for page in re.findall(r"case (kMenuPage\w+):", match[1]):
-        assert page not in routes, f"duplicate painter for {page}"
-        routes[page] = match[2]
-overlay = array_rows(source("skeeto_overlay_hud_menu.cpp"), "kOverlayHudRootMenuItems")
-overlay_pages = {row[1] for row in overlay}
-assert len(overlay_pages) == len(overlay) and not routes.keys() & overlay_pages
-assert "if (OverlayHudEditPage(g_menuPage))" in paint_dispatch
+routes = {page: route.paint.split("(", 1)[0] for page, route in ROUTES.items() if route.paint != "(void)0"}
 retired_pages = {"kMenuPageLegacyRedirect", "kMenuPageAmmoSegHud"}
-assert routes.keys() | overlay_pages == _menu_page_ids.keys() - retired_pages
+assert ROUTES.keys() == _menu_page_ids.keys(), "every page id has exactly one route"
+assert routes.keys() == _menu_page_ids.keys() - retired_pages
+overlay_pages = {row[1] for row in array_rows(source("skeeto_overlay_hud_menu.cpp"), "kOverlayHudRootMenuItems")}
+assert all(routes[page] == "OverlayHudHubMenuPaint" for page in overlay_pages)
 assert routes["kMenuPageCfFeedback"] == "CfFeedbackMenuPaint"
 assert routes["kMenuPageCfCrosshair"] == "CfXhairMenuPaint"
 cf_rows = array_rows(source("skeeto_cf_xhair_menu.h"), "kCfXhairMenuItems")
@@ -692,12 +683,12 @@ for page, painter in {
 }.items():
     assert routes["kMenuPage" + page] == painter
 assert "kViewRollMenuItems[]" in INTERACT_HEADER
-assert "ViewRollMenuItemAt(digit)" in _interact_key
+assert "ViewRollMenuItemAt(g_menuSub, digit)" in _interact_key
 for _owner_header, _owner_key, _table, _at in (
-    (INTERACT_HEADER, _interact_key, "kShotgunReloadMenuItems[]", "ShotgunReloadMenuItemAt(digit)"),
-    (XHAIR_HEADER, _xhair_key, "kXhairTpMenuItems[]", "XhairTpMenuItemAt(digit)"),
-    (INTERACT_HEADER, _interact_key, "kDissolveMenuItems[]", "DissolveMenuItemAt(digit)"),
-    (INTERACT_HEADER, _interact_key, "kAcidOutlineMenuItems[]", "AcidOutlineMenuItemAt(digit)"),
+    (INTERACT_HEADER, _interact_key, "kShotgunReloadMenuItems[]", "ShotgunReloadMenuItemAt(g_menuSub, digit)"),
+    (XHAIR_HEADER, _xhair_key, "kXhairTpMenuItems[]", "XhairTpMenuItemAt(g_menuSub, digit)"),
+    (INTERACT_HEADER, _interact_key, "kDissolveMenuItems[]", "DissolveMenuItemAt(g_menuSub, digit)"),
+    (INTERACT_HEADER, _interact_key, "kAcidOutlineMenuItems[]", "AcidOutlineMenuItemAt(g_menuSub, digit)"),
 ):
     assert _table in _owner_header, f"missing {_table}"
     assert _at in _owner_key, f"missing {_at}"
@@ -708,7 +699,7 @@ assert "kHoldSemiMenuItems[i]" in _hold_paint and "kHoldSemiMenuItems[digit - 1]
 assert "} else if (g_menuPage == kMenuPageRouteProgressHud)" not in _feature_key
 print(
     f"menu page ids: {len(_menu_page_ids)} unique, next={_next}, "
-    f"{len(routes) + len(overlay_pages)} pages routed to painters; setup tables=5"
+    f"{len(routes)} pages routed to painters; setup tables=5"
 )
 
 # ---------------------------------------------------------------------------
@@ -716,10 +707,8 @@ print(
 # ---------------------------------------------------------------------------
 
 def _load_discovery_tables() -> dict[str, str]:
-    gen = (ROOT / "tools/generate_menu_discovery.py").read_text(encoding="utf-8")
-    body = re.search(r"TABLES = \{([\s\S]*?)\n\}", gen)
-    assert body, "generate_menu_discovery.py TABLES missing"
-    return dict(re.findall(r'"(k\w+)":\s*("(?:kMenuPage\w+|\d+)")', body.group(1)))
+    from generate_menu_discovery import TABLES
+    return TABLES
 
 
 def _enumerate_menu_tables(source: str) -> set[str]:
@@ -840,9 +829,6 @@ for filename, text in MENU_SOURCES.items():
     assert not re.search(r"g_menuPage\s*(?:==|!=)\s*\d", text), (filename, "compare against named menu page ids")
 assert not re.search(r"g_menuPage\s*(?:==|!=)\s*\d", HOST), "host must compare named menu page ids"
 _vk_body = function_body(source("skeeto_menu_input_runtime.cpp"), "static void MenuOnVk(DWORD vk) {")
-assert _vk_body.count("MenuAdjustCurrentPage(-1)") == 1 and _vk_body.count("MenuAdjustCurrentPage(1)") == 1
+assert _vk_body.count("MenuRouteAdjust(-1)") == 1 and _vk_body.count("MenuRouteAdjust(1)") == 1
 assert "MenuAdjustSfxVol" not in _vk_body and "MenuBumpHudScale" not in _vk_body, \
-    "-/= adjustment belongs in MenuAdjustCurrentPage(dir)"
-
-assert not re.search(r"(?m)^\telse", function_body(source("skeeto_menu_input_runtime.cpp"), "static void MenuAdjustCurrentPage(int dir) {")), \
-    "MenuAdjustCurrentPage uses sibling early-return ifs, not an else-if chain"
+    "-/= adjustment belongs in the routed page handler"

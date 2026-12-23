@@ -21,8 +21,8 @@ void ColorCorrectionMenuPaint(Line line, Rule rule, Footer footerNav,
 	const int lh = MenuDesignLineH();
 	y = SurfWrapDesign(y, cHint, UiText(UiId::Text_f1a7ad42, L"以下项目可分别启用，关闭后恢复启用前的设置。过关时会重新应用。"), MenuHintGap());
 	y += 4;
-	for (int i = 0; i < SinglePageMenuItemCount(kColorCorrectionMenuItems); ++i) {
-		const int digit = i + 1;
+	for (int i = MenuRowBegin(kColorCorrectionMenuItems, g_menuSub); i < MenuRowEnd(kColorCorrectionMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		COLORREF rowColor = cText;
 		switch (kColorCorrectionMenuItems[i].action) {
 		case ColorCorrectionMenuAction::ToggleAll:
@@ -63,8 +63,8 @@ void SpotlightVisionMenuPaint(Line line, Rule rule, Footer footerNav,
 		UiText(UiId::Text_fa7a650b, L"选择参数后用 - / + 实时调节；所有数值均有安全上下限。"), MenuHintGap());
 	y += 4;
 	const int lh = MenuDesignLineH();
-	for (int i = 0; i < SinglePageMenuItemCount(kSpotlightVisionMenuItems); ++i) {
-		const int digit = i + 1;
+	for (int i = MenuRowBegin(kSpotlightVisionMenuItems, g_menuSub); i < MenuRowEnd(kSpotlightVisionMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		COLORREF rowColor = cText;
 		switch (kSpotlightVisionMenuItems[i].action) {
 		case SpotlightVisionMenuAction::Toggle:

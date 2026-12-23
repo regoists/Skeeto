@@ -26,8 +26,8 @@ void GunFeelMenuPaint(Line line, Rule rule, Footer footerNav,
 	const int preset = g_gunFeelPreset >= 0 && g_gunFeelPreset <= 3 ? g_gunFeelPreset : 0;
 	y = SurfWrapDesign(y, cHint, UiText(UiId::ScriptGunFeelHint,
 		L"    保留原版开火声，再叠一层明显变调的额外枪声。冲击更高，低频更沉，短尾会再跟一声，亮瞬态更尖。四种处理对所有枪相同。与「优化听声辨位」互斥，可与枪声房间混响同时开。默认关闭。"), MenuHintGap());
-	for (int i = 0; i < SinglePageMenuItemCount(kGunFeelMenuItems); ++i) {
-		const int digit = i + 1;
+	for (int i = MenuRowBegin(kGunFeelMenuItems, g_menuSub); i < MenuRowEnd(kGunFeelMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		COLORREF rowColor = cText;
 		switch (kGunFeelMenuItems[i].action) {
 		case GunFeelMenuAction::ToggleEnabled:
@@ -67,8 +67,8 @@ void DspLockMenuPaint(Line line, Rule rule, Footer footerNav,
 	const int lh = MenuDesignLineH();
 	y = SurfWrapDesign(y, cHint, UiText(UiId::Text_30e4c247, L"关闭空间混响与回声等环境音效果；关闭选项后恢复启用前的值。"), MenuHintGap());
 	y += 4;
-	for (int i = 0; i < SinglePageMenuItemCount(kDspLockMenuItems); ++i) {
-		const int digit = i + 1;
+	for (int i = MenuRowBegin(kDspLockMenuItems, g_menuSub); i < MenuRowEnd(kDspLockMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		COLORREF rowColor = cText;
 		switch (kDspLockMenuItems[i].action) {
 		case DspLockMenuAction::ToggleLock:

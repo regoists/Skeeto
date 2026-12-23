@@ -41,14 +41,8 @@ static constexpr ClientConvenienceMenuItem kClientConvenienceMenuItems[] = {
 	{ClientConvenienceMenuAction::ToggleIdlePersonRestore, UiId::IdlePersonRestoreName, L"[9] 闲置接管后恢复人称 %s"},
 	{ClientConvenienceMenuAction::OpenWModelScale, UiId::WModelScaleEntry, L"[1] W模缩放 【进入设置】"},
 };
-static constexpr int ClientConvenienceMenuItemCount() {
-	return static_cast<int>(sizeof(kClientConvenienceMenuItems) / sizeof(kClientConvenienceMenuItems[0]));
-}
-static_assert(ClientConvenienceMenuItemCount() == 10, "client convenience menu item count");
 static const ClientConvenienceMenuItem* ClientConvenienceMenuItemAt(int subpage, int digit) {
-	const int index = subpage * kMenuItemsPerPage + digit - 1;
-	return subpage >= 0 && digit >= 1 && digit <= kMenuItemsPerPage && index < ClientConvenienceMenuItemCount()
-		? &kClientConvenienceMenuItems[index] : nullptr;
+	return MenuRowAt(kClientConvenienceMenuItems, subpage, digit);
 }
 
 enum class ForceCvarMenuAction : unsigned char {
@@ -82,14 +76,8 @@ static constexpr ForceCvarMenuItem kForceCvarMenuItems[] = {
 	{ForceCvarMenuAction::ToggleFullbright, UiId::Text_d6b53c68, L"[9] 强制地图全亮 %s", UiId::Text_594951d9, L"    强制使用全亮渲染；部分服务器或地图可能限制该效果。"},
 	{ForceCvarMenuAction::ToggleNoGroundCorpses, UiId::NoGroundCorpses, L"[1] 禁止产生地面尸体 %s", UiId::NoGroundCorpsesHint, L"    写入 cl_ragdoll_maxcount 0，不关闭布偶生成；尸体保留时间由引擎处理。关闭恢复原值。"},
 };
-static constexpr int ForceCvarMenuItemCount() {
-	return static_cast<int>(sizeof(kForceCvarMenuItems) / sizeof(kForceCvarMenuItems[0]));
-}
-static_assert(ForceCvarMenuItemCount() == 10, "force CVar menu item count");
 static const ForceCvarMenuItem* ForceCvarMenuItemAt(int subpage, int digit) {
-	const int index = subpage * kMenuItemsPerPage + digit - 1;
-	return subpage >= 0 && digit >= 1 && digit <= kMenuItemsPerPage && index < ForceCvarMenuItemCount()
-		? &kForceCvarMenuItems[index] : nullptr;
+	return MenuRowAt(kForceCvarMenuItems, subpage, digit);
 }
 
 enum class CrashGuardMenuAction : unsigned char {
@@ -115,14 +103,8 @@ static constexpr CrashGuardMenuItem kCrashGuardMenuItems[] = {
 	{CrashGuardMenuAction::ClearDatacacheNow, UiId::MemoryClearNow, L"[6] 手动清理 datacache"},
 	{CrashGuardMenuAction::OpenClearDecals, UiId::CrashGuardClearDecalsEntry, L"[7] 自动清理弹孔血迹 【进入设置】 %s"},
 };
-static constexpr int CrashGuardMenuItemCount() {
-	return static_cast<int>(sizeof(kCrashGuardMenuItems) / sizeof(kCrashGuardMenuItems[0]));
-}
-static_assert(CrashGuardMenuItemCount() == 7 && CrashGuardMenuItemCount() <= kMenuItemsPerPage,
-	"crash guard menu must stay one page until its renderer gains pagination");
 static const CrashGuardMenuItem* CrashGuardMenuItemAt(int subpage, int digit) {
-	return subpage == 0 && digit >= 1 && digit <= CrashGuardMenuItemCount()
-		? &kCrashGuardMenuItems[digit - 1] : nullptr;
+	return MenuRowAt(kCrashGuardMenuItems, subpage, digit);
 }
 
 enum class ClearDecalsMenuAction : unsigned char { ToggleEnabled, CycleInterval };
@@ -135,14 +117,8 @@ static constexpr ClearDecalsMenuItem kClearDecalsMenuItems[] = {
 	{ClearDecalsMenuAction::ToggleEnabled, UiId::CrashGuardAutoClearDecalsRow, L"[1] 自动清理弹孔血迹 %s"},
 	{ClearDecalsMenuAction::CycleInterval, UiId::CrashGuardClearDecalsIntervalRow, L"[2] 清理间隔 [%d 秒]"},
 };
-static constexpr int ClearDecalsMenuItemCount() {
-	return static_cast<int>(sizeof(kClearDecalsMenuItems) / sizeof(kClearDecalsMenuItems[0]));
-}
-static_assert(ClearDecalsMenuItemCount() == 2 && ClearDecalsMenuItemCount() <= kMenuItemsPerPage,
-	"clear-decals settings must stay one page");
 static const ClearDecalsMenuItem* ClearDecalsMenuItemAt(int subpage, int digit) {
-	return subpage == 0 && digit >= 1 && digit <= ClearDecalsMenuItemCount()
-		? &kClearDecalsMenuItems[digit - 1] : nullptr;
+	return MenuRowAt(kClearDecalsMenuItems, subpage, digit);
 }
 
 enum class WModelScaleMenuAction : unsigned char {
@@ -160,14 +136,8 @@ static constexpr WModelScaleMenuItem kWModelScaleMenuItems[] = {
 	{WModelScaleMenuAction::Si, UiId::WModelScaleSi, L"[2] 特感缩放 %.2f  -/+ 调节"},
 	{WModelScaleMenuAction::Common, UiId::WModelScaleCommon, L"[3] 普感缩放 %.2f  -/+ 调节"},
 };
-static constexpr int WModelScaleMenuItemCount() {
-	return static_cast<int>(sizeof(kWModelScaleMenuItems) / sizeof(kWModelScaleMenuItems[0]));
-}
-static_assert(WModelScaleMenuItemCount() == 3 && WModelScaleMenuItemCount() <= kMenuItemsPerPage,
-	"wmodel scale menu item count");
 static const WModelScaleMenuItem* WModelScaleMenuItemAt(int subpage, int digit) {
-	return subpage == 0 && digit >= 1 && digit <= WModelScaleMenuItemCount()
-		? &kWModelScaleMenuItems[digit - 1] : nullptr;
+	return MenuRowAt(kWModelScaleMenuItems, subpage, digit);
 }
 static float WModelScaleClamp(float v) {
 	if (!(v == v)) return 1.f;
@@ -392,9 +362,9 @@ y = SurfWrapDesign(y, cHint, UiText(UiId::WModelScaleHint,
 y = SurfWrapDesign(y, RGB(255, 220, 80), UiText(UiId::WModelScaleHostHint,
 	L"    普感与 AI 特感：骨骼构建时等比缩放（字段保持 1，避免模组局部拉伸）。玩家特感：写客户端 m_flModelScale + RecvProxy。不碰 V 模、生还者与碰撞盒。"), MenuHintGap());
 y += 6;
-for (int i = 0; i < WModelScaleMenuItemCount(); ++i) {
+for (int i = MenuRowBegin(kWModelScaleMenuItems, g_menuSub); i < MenuRowEnd(kWModelScaleMenuItems, g_menuSub); ++i) {
 	const WModelScaleMenuItem& item = kWModelScaleMenuItems[i];
-	const int digit = i + 1;
+	const int digit = MenuRowDigit(i);
 	COLORREF color = cText;
 	switch (item.action) {
 	case WModelScaleMenuAction::ToggleEnabled:

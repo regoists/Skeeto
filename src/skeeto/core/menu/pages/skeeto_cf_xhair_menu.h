@@ -44,7 +44,6 @@ static constexpr CfXhairMenuItem kCfXhairMenuItems[] = {
 	{UiId::CfXhairHitTime,   L"[2] 命中变红保持【%d 毫秒】", CfXhairMenuAction::HitTime},
 	{UiId::CfXhairReset,     L"[3] 重置 CF 动态准星参数",   CfXhairMenuAction::Reset},
 };
-static_assert(_countof(kCfXhairMenuItems) == 12, "CF xhair menu must keep 9+3 layout");
 
 // 数字键直接触发的动作（开关/循环/重置）；其余项进入选中后用左右键调整。
 static constexpr bool CfXhairImmediateAction(CfXhairMenuAction action) {
@@ -55,9 +54,7 @@ static constexpr bool CfXhairImmediateAction(CfXhairMenuAction action) {
 		|| action == CfXhairMenuAction::Reset;
 }
 static const CfXhairMenuItem* CfXhairMenuItemAt(int subpage, int digit) {
-	const int index = subpage * kMenuItemsPerPage + digit - 1;
-	if (digit < 1 || index < 0 || index >= (int)_countof(kCfXhairMenuItems)) return nullptr;
-	return &kCfXhairMenuItems[index];
+	return MenuRowAt(kCfXhairMenuItems, subpage, digit);
 }
 
 bool CfXhairMenuKey(int digit);

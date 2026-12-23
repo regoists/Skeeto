@@ -31,7 +31,6 @@ inline constexpr NetGraphHudMenuItem kNetGraphHudMenuItems[] = {
 	{UiId::MateAlertStyle, L"[2] 显示样式 【%s】", UiId::NetGraphHudTextureHint,
 		L"    未安装新素材包时使用游戏内绘制", NetGraphHudMenuAction::ToggleTexture},
 };
-static_assert(_countof(kNetGraphHudMenuItems) <= kMenuItemsPerPage);
 
 inline const wchar_t* NetGraphHudDetailLabel() {
 	return g_netGraphHudDetail
@@ -51,8 +50,8 @@ void NetGraphHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, 
 	const int lh = MenuDesignLineH();
 	y = SurfWrapDesign(y, cHint, UiText(UiId::NetGraphHudHint,
 		L"显示 FPS、Ping、Loss、Choke、Lerp、SV Tick / CL Tick；完整模式另含 IN/OUT、SV（服务器帧率）、VAR（抖动 msec）。"), MenuHintGap());
-	for (int i = 0; i < SinglePageMenuItemCount(kNetGraphHudMenuItems); ++i) {
-		const int digit = i + 1;
+	for (int i = MenuRowBegin(kNetGraphHudMenuItems, g_menuSub); i < MenuRowEnd(kNetGraphHudMenuItems, g_menuSub); ++i) {
+		const int digit = MenuRowDigit(i);
 		COLORREF rowColor = cText;
 		const auto& item = kNetGraphHudMenuItems[i];
 		const wchar_t* label = UiText(item.labelId, item.label);

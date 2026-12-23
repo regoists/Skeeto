@@ -29,7 +29,7 @@ enum class FpbMenuAction : unsigned char {
 };
 struct FpbMenuItem { FpbMenuAction action; };
 static FpbMenuItem item{};
-static const FpbMenuItem* FpbMenuItemAt(int, int) { return &item; }
+static const FpbMenuItem* FpbMenuItemAt(int, int, int) { return &item; }
 enum { kMenuPageFpb = 1, kMenuPageFpbDynamic, kMenuPageFpbPos, kMenuPageFpbDiag, kMenuPageSkeetoScript };
 static int g_menuPage = kMenuPageFpbDynamic, g_menuSub, g_menuPagePrev;
 static int g_fpbAdjustSel, g_fpbDynAdjustSel;

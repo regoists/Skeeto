@@ -211,7 +211,7 @@ class ViewmodelMenu(unittest.TestCase):
         bus = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
         menu_input = locate("skeeto_menu_input_runtime.cpp").read_text(encoding="utf-8-sig")
         chunks.append(re.search(r"^static int g_menuChoiceDigit = [^;]+;", menu_input, re.M).group())
-        for name, owner in (('MenuSubSync', bus), ('MenuSubTurn', menu_input)):
+        for name, owner in (('MenuSubSync', locate("skeeto_menu_route_dispatch.cpp").read_text(encoding="utf-8-sig")), ('MenuSubTurn', menu_input)):
             chunks.append(block(owner,rf"^(?:static )?[^;\n]*\b{name}\([^;]*?\)\s*\{{"))
         chunks.append(FIXTURES)
         cls.temp = tempfile.TemporaryDirectory(prefix="skeeto-viewmodel-menu-")

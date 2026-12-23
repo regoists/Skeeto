@@ -3,10 +3,6 @@
 #include "bus/skeeto_host.h"
 #include "shared/skeeto_runtime.h"
 
-int TongueCutHudMenuPageCount() {
-	return MenuPageCountForItems(SinglePageMenuItemCount(kTongueCutHudMenuItems));
-}
-
 static bool TongueCutHudMenuKeyImpl(int digit) {
 	if (g_menuPage != kMenuPageTongueCutHud) return false;
 	if (digit == 0) {
@@ -16,7 +12,7 @@ static bool TongueCutHudMenuKeyImpl(int digit) {
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
-	const TongueCutHudMenuItem* item = SinglePageMenuItemAt(kTongueCutHudMenuItems, g_menuSub, digit);
+	const TongueCutHudMenuItem* item = MenuRowAt(kTongueCutHudMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
 	case TongueCutHudMenuAction::Toggle:

@@ -1,7 +1,7 @@
 """Continuous HUD moves schedule one deferred save, matching the speed control."""
 import _fixture_paths
+from test_support import menu_routes
 from pathlib import Path
-import re
 import tempfile
 
 from skeeto_core_paths import locate
@@ -23,20 +23,7 @@ static void Pump() { if (ConsumeDeferredSettingsSaveIfDue()) SaveSettings(); }
 
 static bool g_menuVisible = true, g_menuParked = false;
 static int g_menuPage = 0;
-static const int kMenuPageElimHud=1, kMenuPageWorldClock=2, kMenuPageChatUiPosition=3, kMenuPageSpeed=4;
-static const int kMenuPageRoundTimer=5, kMenuPageTeamHealth=6, kMenuPageDirectorHud=7, kMenuPageExtraAmmoHud=8;
-static const int kMenuPageItemHud=9, kMenuPageMapProgressHud=10, kMenuPageControlHud=11, kMenuPageRescueProgressHud=12;
-static const int kMenuPageTankTargetHud=13, kMenuPageDamageSourceHud=14, kMenuPageFriendlyFireHud=15, kMenuPageSiAggroHud=16;
-static const int kMenuPageWitchRageHud=17, kMenuPageBossDmgBoardHud=18, kMenuPageDamageKillHud=19, kMenuPageIgniteHud=20;
-static const int kMenuPageWitchHpHud=21, kMenuPageInteractHud=22, kMenuPageAmmoGfxHud=23, kMenuPageAdrenalineHud=24;
-static const int kMenuPageShoveHud=25, kMenuPageFireGateHud=26, kMenuPageHazardHud=27, kMenuPageFinaleHud=28;
-static const int kMenuPageLastMusic=29, kMenuPageTankSpawnNotice=30, kMenuPageDirectorPhaseHud=31, kMenuPageRouteProgressHud=32;
-static const int kMenuPageKillStreakHud=33, kMenuPageNetGraphHud=34, kMenuPageMemoryHud=35, kMenuPageCacheOffload=36;
-static const int kMenuPageSiPresenceHud=37, kMenuPageBossPresenceHud=38, kMenuPageThrowNoticeHud=39, kMenuPageVoiceHud=40;
-static const int kMenuPageUpgradeAmmoHud=41, kMenuPageBwSelfHud=42, kMenuPageKillFeed=43, kMenuPageMateLast=44;
-static const int kMenuPageMateLow=45, kMenuPageMateSave=46, kMenuPageWitchStartleHud=47, kMenuPageLaserRoundNotice=48;
-static const int kMenuPageSupplyScanHud=49, kMenuPageLocalDirector=50, kMenuPageTankRockNotice=51, kMenuPageSiWarningHud=52;
-static const int kMenuPageTongueCutHud=53, kMenuPageChapStatsScoreHud=54;
+PAGE_IDS
 static int g_ammoGfxStyle = 1;
 static bool g_optCacheOffload = false;
 static bool g_routeProgressAbs=false, g_cacheHudAbs=false, g_siWarnAbs=true, g_tongueCutAbs=true;
@@ -52,6 +39,7 @@ static SHORT TestKey(int vk) { return (held && vk == VK_RIGHT) ? (SHORT)0x8000 :
 #define GetAsyncKeyState TestKey
 
 static int HudPositionStep(bool) { return 1; }
+using MenuMoveOp = void (*)(int, int, bool);
 static int ClampAdd(int v, int d, int lo, int hi) { v += d; if (v < lo) v = lo; if (v > hi) v = hi; return v; }
 static void HudNudgeAbs(bool* abs, int* ox, int* oy, int, int dx, int dy) {
     if (abs) *abs = true;
@@ -67,7 +55,7 @@ static void SpeedNudgeScreen(int dx, int dy) { HudNudgeAbs(nullptr, &overlayX, &
 struct Placement { int& offsetX; int& offsetY; };
 struct Item { Placement placement; };
 static Item overlayItem{{overlayX, overlayY}};
-static const Item* OverlayHudRootMenuItemForPage(int page) { return page == 90 ? &overlayItem : nullptr; }
+static const Item* OverlayHudRootMenuItemForPage(int page) { return page == kMenuPageOverlayAmmo ? &overlayItem : nullptr; }
 static bool ChapStatsScoreHudNudgeScreen(int, int) { return false; }
 static void ElimNudgeScreen(int, int) {}
 #define STUB(name) static void name(int, int) {}
@@ -83,7 +71,8 @@ STUB(BossPresenceHudNudgeScreen) STUB(SiPresenceHudNudgeScreen) STUB(ThrowNotice
 STUB(UpgradeAmmoHudNudgeScreen) STUB(BwSelfHudNudgeScreen) STUB(KillFeedNudgeScreen) STUB(WitchStartleHudNudgeScreen)
 STUB(LaserRoundHudNudgeScreen) STUB(SupplyScanHudNudgeScreen) STUB(TankRockNoticeHudNudgeScreen)
 static void MateAlertNudgeScreen(int, int, int) {}
-static struct { int adjustSelection; } LastMusicMenuOptions() { return {0}; }
+struct LastMusicOptions { int adjustSelection; };
+static LastMusicOptions LastMusicMenuOptions() { return {0}; }
 
 #include "settings/skeeto_settings_file_save.cpp"
 
@@ -93,36 +82,36 @@ static void Hold(int page, int ms) {
     g_menuPage = page;
     held = 1;
     const DWORD start = now;
-    while (now - start < (DWORD)ms) { MenuTickElimNudge(); Pump(); ++now; }
+    while (now - start < (DWORD)ms) { MenuTickHudMove(); Pump(); ++now; }
     held = 0;
-    MenuTickElimNudge();
+    MenuTickHudMove();
 }
 static void Settle() { now += 400; Pump(); now += 1; Pump(); }
 
 int main() {
     // One move, then wait past the deadline.
     g_menuPage = kMenuPageSpeed; overlayX = 10; now = 1000; saves = 0;
-    held = 1; MenuTickElimNudge(); held = 0; MenuTickElimNudge();
+    held = 1; MenuTickHudMove(); held = 0; MenuTickHudMove();
     Settle();
     assert(saves == 1 && overlayX == 11);
 
     g_menuPage = kMenuPageAmmoGfxHud; g_ammoSegOffX = 10; now = 1000; saves = 0;
-    held = 1; MenuTickElimNudge(); held = 0; MenuTickElimNudge();
+    held = 1; MenuTickHudMove(); held = 0; MenuTickHudMove();
     Settle();
     assert(saves == 1 && g_ammoSegOffX == 11);
 
     g_menuPage = kMenuPageSiWarningHud; g_siWarnOffX = 10; now = 1000; saves = 0;
-    held = 1; MenuTickElimNudge(); held = 0; MenuTickElimNudge();
+    held = 1; MenuTickHudMove(); held = 0; MenuTickHudMove();
     Settle();
     assert(saves == 1 && g_siWarnOffX == 11);
 
     g_menuPage = kMenuPageTongueCutHud; g_tongueCutOffX = 10; now = 1000; saves = 0;
-    held = 1; MenuTickElimNudge(); held = 0; MenuTickElimNudge();
+    held = 1; MenuTickHudMove(); held = 0; MenuTickHudMove();
     Settle();
     assert(saves == 1 && g_tongueCutOffX == 11);
 
     overlayX = 10; now = 1000; saves = 0;
-    held = 1; g_menuPage = 90; MenuTickElimNudge(); held = 0; MenuTickElimNudge();
+    held = 1; g_menuPage = kMenuPageOverlayAmmo; MenuTickHudMove(); held = 0; MenuTickHudMove();
     Settle();
     assert(saves == 1 && overlayX == 11);
 
@@ -137,19 +126,19 @@ int main() {
     assert(saves == 1 && g_siWarnOffX == speedX);
     g_tongueCutOffX = 10; now = 1000; saves = 0; Hold(kMenuPageTongueCutHud, 1000); Settle();
     assert(saves == 1 && g_tongueCutOffX == speedX);
-    overlayX = 10; now = 1000; saves = 0; Hold(90, 1000); Settle();
+    overlayX = 10; now = 1000; saves = 0; Hold(kMenuPageOverlayAmmo, 1000); Settle();
     assert(saves == 1 && overlayX == speedX);
 
     // A second move before the deadline still ends as one save.
     g_siWarnOffX = 10; now = 1000; saves = 0;
-    held = 1; g_menuPage = kMenuPageSiWarningHud; MenuTickElimNudge();
-    held = 0; MenuTickElimNudge();
-    now = 1100; held = 1; MenuTickElimNudge(); held = 0; MenuTickElimNudge();
+    held = 1; g_menuPage = kMenuPageSiWarningHud; MenuTickHudMove();
+    held = 0; MenuTickHudMove();
+    now = 1100; held = 1; MenuTickHudMove(); held = 0; MenuTickHudMove();
     Settle();
     assert(saves == 1 && g_siWarnOffX == 12);
     // Tick rollover still schedules one save and keeps the new coordinate.
     g_siWarnOffX = 10; now = 0xFFFFFFF0u; saves = 0;
-    held = 1; MenuTickElimNudge(); held = 0; MenuTickElimNudge();
+    held = 1; MenuTickHudMove(); held = 0; MenuTickHudMove();
     now = 0xFFFFFFF0u + 400u; Pump();
     assert(saves == 1 && g_siWarnOffX == 11);
 }
@@ -158,14 +147,20 @@ int main() {
 
 def main():
     source = locate("skeeto_menu_input_runtime.cpp").read_text(encoding="utf-8-sig")
-    routes = block(source, r"^static void \(\*MenuHudMoveNudge\(int page\)\)\(int, int\) \{")
-    nudge = block(source, r"^static void MenuTickElimNudge\(\) \{")
-    for branch in ("ammoseg", "siwarn", "tonguecut"):
-        line = next(line for line in nudge.splitlines() if f"else if ({branch})" in line or f"if ({branch})" in line)
-        assert "SaveSettings" not in line, line
-    overlay = nudge[nudge.index("else if (overlayhud)"):nudge.index("else if (lastnotice)")]
-    assert "SaveSettings" not in overlay and "RequestDeferredSettingsSave" in overlay
-    text = FIXTURE.replace("PRODUCTION", routes + "\n" + nudge)
+    dispatch = locate("skeeto_menu_route_dispatch.cpp").read_text(encoding="utf-8-sig")
+    wrappers = dispatch[dispatch.index("// Movement operations"):dispatch.index("} // namespace")]
+    for name in ("MenuNudgeAmmoSeg", "MenuNudgeSiWarning", "MenuNudgeTongueCut", "MenuNudgeOverlayHud"):
+        body = block(wrappers, rf"^void {name}\(")
+        assert "SaveSettings" not in body, body
+    assert "RequestDeferredSettingsSave" in block(wrappers, r"^void MenuNudgeOverlayHud\(")
+    routes = menu_routes.load()
+    move_switch = "static MenuMoveOp MenuRouteMove(int page) {\n    switch (page) {\n" + "".join(
+        f"    case {page}: return {route.move};\n" for page, route in routes.items() if route.move != "nullptr"
+    ) + "    }\n    return nullptr;\n}\n"
+    ids = "enum {\n" + "".join(f"    {page} = {index},\n" for index, page in enumerate(routes, 1)) + "};"
+    nudge = block(source, r"^static void MenuTickHudMove\(\) \{")
+    production = "\n".join((wrappers, move_switch, nudge))
+    text = FIXTURE.replace("PAGE_IDS", ids).replace("PRODUCTION", production)
     # NativeUiMenuNudge is called with three arguments.
     text = text.replace("STUB(NativeUiMenuNudge)", "static void NativeUiMenuNudge(int, int, bool) {}")
     with tempfile.TemporaryDirectory(prefix="skeeto-hud-move-") as temp:

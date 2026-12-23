@@ -19,10 +19,7 @@ inline constexpr TeamHealthMenuItem kTeamHealthMenuItems[] = {
 	{TeamHealthMenuAction::AdjustScale}, {TeamHealthMenuAction::AdjustFont}, {TeamHealthMenuAction::ResetAllPositions},
 	{TeamHealthMenuAction::CycleShow}, {TeamHealthMenuAction::CycleMaxOthers},
 };
-static_assert(_countof(kTeamHealthMenuItems) == 8 && _countof(kTeamHealthMenuItems) <= kMenuItemsPerPage,
-	"team health HUD settings must stay within one numbered page");
 
-int TeamHealthMenuPageCount();
 bool TeamHudMenuKey(int digit);
 bool TeamHudMenuAdjust(int dir);
 
@@ -39,8 +36,8 @@ void TeamHealthMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, C
 			UiText(UiId::Text_79610678, L"生还者血量、倒地、被控等；栏位按玩家槽（自己+最多8名队友），不跟角色模型走"), MenuHintGap());
 		y += 4;
 		const int lh = MenuDesignLineH();
-		for (int i = 0; i < SinglePageMenuItemCount(kTeamHealthMenuItems); ++i) {
-			const int digit = i + 1;
+		for (int i = MenuRowBegin(kTeamHealthMenuItems, g_menuSub); i < MenuRowEnd(kTeamHealthMenuItems, g_menuSub); ++i) {
+			const int digit = MenuRowDigit(i);
 			COLORREF rowColor = cText;
 			switch (kTeamHealthMenuItems[i].action) {
 			case TeamHealthMenuAction::Toggle:
