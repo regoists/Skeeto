@@ -56,6 +56,7 @@ CHECKS.update({
 
 CURRENT_CHECKS = tuple(CHECKS)
 CHECKS.update({
+    "structure": ("check_structure.py", "--self-test"),
     "project-skills": ("test_project_skills.py",),
     "dependencies": ("check_core_dependencies.py", "--check"),
     "dependency-paths": ("test_core_dependencies.py",),
@@ -110,7 +111,7 @@ PROFILES = {
                  "cf-feedback", "throw-voice", "crosshair", "damage-routing"),
     "hud": ("menu", "custom-hud-menu", "hud-settings", "tab-avatar", "world-lifecycle", "team-hud-icons", "scene-view", "weapon-capacity", "signal-hud", "director-hud-portrait", "tank-rock-path", "infected-portraits", "killfeed-players", "world-notice-style", "mate-alert-card", "instrument-hud-skin", "interaction-hud-skin", "killstreak-hud-skin", "shove-hud-skin", "shove-hud-art", "status-hud-layout"),
     "windows-ci": CURRENT_CHECKS + (
-        "dependencies", "dependency-paths", "fast-load-menu", "local-transition-wait", "listen-slots", "local-melee-timing", "listen-smoker-gate", "tps-aim",
+        "structure", "dependencies", "dependency-paths", "fast-load-menu", "local-transition-wait", "listen-slots", "local-melee-timing", "listen-smoker-gate", "tps-aim",
         "mainui-battle-events", "sound-volume-menu", "feedback-dispatch", "feedback-sources", "cf-feedback",
         "throw-voice", "tab-avatar", "custom-hud-menu", "world-lifecycle", "test-mutations",
         "feature-owner-settings", "elim-checkpoint", "damage-routing",

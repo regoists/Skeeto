@@ -20,6 +20,17 @@ These constraints apply to every task. Topic guides explain how to apply them; t
 - **Keep one-off artifacts out of the workspace.** `tools/` is for tracked scripts and local tools used by builds or tests; keep Ghidra/REA in `tools/local/reverse/`, migrations in `tools/local/bootstrap/`, and retained inputs in `tools/local/analysis/viewmodel/` or `tools/local/feedback-sources/` as appropriate. Do not install IDA or Dependencies. Use system temp for tests and remove task files afterward. Do not leave installers, decompilation dumps, or evidence under `tools/local/`; use `archive/` for material worth keeping.
 - **Prove refactor equivalence before optimizing or committing.** Compare settings, entry points, side effects, and lifecycle against the accepted baseline under matching conditions. Investigate reported regressions before calling a checkpoint ready. A verified deploy establishes artifact identity and readiness for live testing, not live correctness; a skipped deploy does neither. Compare `skeeto.dll` SHA-256 to that build's output; separate MSVC full relinks can change PE timestamps and need not be byte-identical unless required.
 
+## Placement before code
+
+Existing code shows where things are, not where new things belong. Before adding behavior, state, a setting or a variant:
+
+- **Name the owner first.** Say which module owns its state and cleanup. "The similar code is already here", "it compiles with fewer externs" and "smallest diff" are not reasons.
+- **Treat local patterns as evidence, not a template.** A large file, a bridge header, a `switch` on style or mode, or a copied helper may be debt. Do not extend it just because it is there.
+- **Stop at the next variant.** When adding another style, suite, mode or kind would touch several shared functions, give variants their own units behind a small table or interface first, or report the cost to the user before adding branches.
+- **Leave names true.** A shared unit must not keep the name of its first consumer.
+- **Keep the gate green honestly.** `python tools/check_structure.py` ratchets oversized files and `extern` counts. Fix placement; do not split by line count, minify, or move code into unchecked file types. Raising a budget needs a written reason and a mention in the delivery report.
+- **Report debt you cannot fix in scope** in one or two lines, rather than silently adding to it or expanding the task.
+
 ## Primary L4D2 engine reference
 
 **`reference/l4d2_src/` is Skeeto's most important reference for understanding the L4D2 engine.** Consult it first for engine behavior, client/server data flow, entity replication, game events, and map lifecycle. Use the [L4D2 source reference guide](docs/agent-guides/l4d2-source-reference.md) to find the relevant code; routine Skeeto-only UI, localization, and settings work does not require it.

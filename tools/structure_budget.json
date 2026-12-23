@@ -1,0 +1,104 @@
+{
+  "files": {
+    "bus/helpers/skeeto_surf_helpers.cpp": {
+      "lines": 1825,
+      "reason": "existing debt at gate introduction"
+    },
+    "bus/skeeto_client_runtime.cpp": {
+      "lines": 6500,
+      "reason": "existing debt at gate introduction"
+    },
+    "chapstats/skeeto_chapstats_panel.cpp": {
+      "lines": 1100,
+      "reason": "existing debt at gate introduction"
+    },
+    "clientux/combat/skeeto_hit_feedback.cpp": {
+      "lines": 1450,
+      "reason": "existing debt at gate introduction"
+    },
+    "clientux/combat/skeeto_si_health.cpp": {
+      "lines": 1025,
+      "reason": "existing debt at gate introduction"
+    },
+    "clientux/combat/skeeto_style.cpp": {
+      "lines": 1050,
+      "reason": "existing debt at gate introduction"
+    },
+    "clientux/listen/skeeto_listen_local.cpp": {
+      "lines": 1825,
+      "reason": "existing debt at gate introduction"
+    },
+    "clientux/loading/skeeto_fast_load.h": {
+      "lines": 1550,
+      "reason": "existing debt at gate introduction"
+    },
+    "clientux/scan/skeeto_clientux_scan.cpp": {
+      "lines": 1250,
+      "reason": "existing debt at gate introduction"
+    },
+    "clientux/system/skeeto_no_corpse.cpp": {
+      "lines": 2400,
+      "reason": "existing debt at gate introduction"
+    },
+    "clientux/system/skeeto_sound_volume_runtime.cpp": {
+      "lines": 1050,
+      "reason": "existing debt at gate introduction"
+    },
+    "hud/satellite/skeeto_satellite_hud.cpp": {
+      "lines": 2250,
+      "reason": "existing debt at gate introduction"
+    },
+    "hud/signal/skeeto_signal_art.cpp": {
+      "lines": 1125,
+      "reason": "existing debt at gate introduction"
+    },
+    "hud/signal/skeeto_signal_hud.cpp": {
+      "lines": 1575,
+      "reason": "existing debt at gate introduction"
+    },
+    "hud/team/skeeto_team_hud.cpp": {
+      "lines": 2925,
+      "reason": "existing debt at gate introduction"
+    },
+    "hud/world/skeeto_world_notice.cpp": {
+      "lines": 1600,
+      "reason": "existing debt at gate introduction"
+    },
+    "killfeed/skeeto_killfeed_mod.cpp": {
+      "lines": 1400,
+      "reason": "existing debt at gate introduction"
+    },
+    "menu/shell/skeeto_menu_input_runtime.cpp": {
+      "lines": 1175,
+      "reason": "existing debt at gate introduction"
+    },
+    "platform/skeeto_background.cpp": {
+      "lines": 2450,
+      "reason": "existing debt at gate introduction"
+    },
+    "platform/skeeto_cache_offload.cpp": {
+      "lines": 1425,
+      "reason": "existing debt at gate introduction"
+    },
+    "platform/skeeto_workshop.cpp": {
+      "lines": 1100,
+      "reason": "existing debt at gate introduction"
+    },
+    "tab/skeeto_tab_board.cpp": {
+      "lines": 1125,
+      "reason": "existing debt at gate introduction"
+    },
+    "ui_esc/skeeto_escui_editor.cpp": {
+      "lines": 1125,
+      "reason": "existing debt at gate introduction"
+    },
+    "view/skeeto_freecam_fpb.cpp": {
+      "lines": 1050,
+      "reason": "existing debt at gate introduction"
+    }
+  },
+  "externs": {
+    "total": 1944,
+    "reason": "existing debt at gate introduction"
+  }
+}

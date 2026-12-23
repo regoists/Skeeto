@@ -1,6 +1,6 @@
 ---
 name: skeeto-code-review
-description: Use when reviewing Skeeto changes or a release candidate, investigating cross-module performance, crash or isolation risks, or checking an authorized change before commit.
+description: Use when reviewing Skeeto changes or a release candidate, investigating cross-module performance, crash, isolation or code-structure risks, or checking an authorized change before commit.
 ---
 
 # Skeeto code review
@@ -29,6 +29,21 @@ Trace entry → thread and frequency → producer → consumers → invalidation
 - **Fallback semantics:** Distinguish user-off, explicit empty config, missing resources, and execution failure. Fallback must not bypass an explicit channel switch or resource source. Existing contracts such as same-package inheritance or send-path degradation are confirmed along the call chain; do not delete them just because the name contains "fallback."
 - **Client and wiring:** Remote-server data/event coverage cannot be inferred from a server plugin. Check related modes, human/bot, spectate/idle, spawn, and entity reuse. Settings/menus check paint/input, page count/return, save/load, defaults, and localization. Resources check GAME/VPK/loose files, missing assets, and MOD coexistence. HUD visuals may additionally use `$skeeto-hud-design` when needed.
 - **New or moved core TUs:** Resolve paths with `tools/skeeto_core_paths.locate` / DOMAIN_LAYOUT. Confirm `python tools/generate_core_sources.py --check` still matches disk (do not hand-edit the generated ClCompile block; the curated `packages/Skeeto/source` mirror is not the full compile set).
+
+## Structure
+
+Review placement for every change that adds code, not only for refactors. A correct patch in the wrong owner is a finding. Apply [placement before code](../../../AGENTS.md#placement-before-code) and run `python tools/check_structure.py` plus `python tools/check_core_dependencies.py --check`; a green gate only proves nothing got numerically worse.
+
+Judge the diff as if the surrounding code did not already look that way:
+
+- **Owner:** Would someone looking for this feature open this file first? New state or settings in the bus, a legacy `system/` directory or another feature's file need a stated reason.
+- **Growth:** Did the change add a branch on style, mode or kind to shared code? How many places must the next variant touch? Two or more shared dispatch points call for a per-variant unit or table.
+- **Imitation:** Did it copy a nearby pattern (bus `extern`, accessor added only to reach a global, duplicated helper, header-only implementation, catch-all bridge) without checking that the pattern is still wanted?
+- **Truthful names:** Do file, directory and symbol names still describe their consumers after this change?
+- **Budget edits:** Treat any raised value in `tools/structure_budget.json` as a finding until its reason shows one cohesive responsibility. Check that code was not moved to unmeasured file types or compressed to pass.
+- **Moves:** A refactor must delete the old path, carry state and cleanup with the callers, add no extern or include cycle, and prove behavior equivalence. A file split that keeps shared mutable globals is not an ownership change.
+
+Report structural findings separately from runtime defects, with the cheaper placement. Out-of-scope debt is one or two lines, not a silent rewrite.
 
 ## Verification and delivery
 
