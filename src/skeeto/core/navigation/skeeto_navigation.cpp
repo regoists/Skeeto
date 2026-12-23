@@ -311,8 +311,9 @@ static bool MapPath(const char* name){unsigned n=0;for(;n<sizeof(mapName)-1;++n)
     for(unsigned i=0;i<n;++i)if(mapName[i]==':'||(mapName[i]=='.'&&mapName[i+1]=='.'))return false;
     bool prefix=n>5&&mapName[0]=='m'&&mapName[1]=='a'&&mapName[2]=='p'&&mapName[3]=='s'&&mapName[4]=='/';
     unsigned at=0;if(!prefix){const char* p="maps/";while(*p)navPath[at++]=*p++;}for(unsigned i=0;i<n;++i)navPath[at++]=mapName[i];const char* ext=".nav";while(*ext)navPath[at++]=*ext++;navPath[at]=0;return true;}
-// The radar needs no NAV mesh (straight-line distance); NAV is only read for the minimap / world route.
-static bool NavWanted(){return settings.enabled!=0||(settings.navigation!=0&&settings.worldNavigation!=0)||progressEnabled||g_bug.enabled;}
+// Radar uses straight-line distance. Bug scans need the NAV mesh but no BSP route hints.
+static bool RouteGoalsWanted(){return progressEnabled||(settings.navigation&&(settings.enabled||settings.worldNavigation));}
+static bool NavWanted(){return settings.enabled||RouteGoalsWanted()||g_bug.enabled;}
 static bool navDeferred;
 static const char* navSearchPath="MOD";
 // Reads the NAV of the map named by navPath. It owns nothing else, so a consumer
@@ -334,11 +335,10 @@ static void StartMap(const char* name){const bool keepAnchor=name&&mapName[0]&&!
     if(!name||!MapPath(name)){navStatus=L"地图名不可用";Log("Map path unavailable.");return;}
     if(!keepAnchor)rescueVehicleReady.store(false,std::memory_order_release);
     if(keepAnchor){sessionAnchor=keptAnchor;anchorValid=true;}
-    if(supplyradar::options::values[supplyradar::options::Enable]||MinimapSuppliesWanted()||settings.navigation||progressEnabled){supplyradar::StartRadarMap();mapmeta::Open(mapName);}
+    if(supplyradar::options::values[supplyradar::options::Enable]||MinimapSuppliesWanted()||RouteGoalsWanted()){supplyradar::StartRadarMap();mapmeta::Open(mapName);}
     if(!NavWanted()){navStatus=L"等待地图";navDeferred=true;return;} // radar only: no NAV read or parse
     OpenNav();
 }
-static bool RouteGoalsWanted(){return (settings.navigation||progressEnabled)&&NavWanted();}
 // One map copy and metadata parse serve the radar, minimap items and route goals.
 static void TickSharedMap(unsigned now){
     const bool minimapSupplies=MinimapSuppliesWanted();
@@ -760,7 +760,7 @@ void Pump(bool inGame,bool gameUiVisible,bool menuVisible){
     }
     if(mesh.grid.Step(mesh.areas,mesh.count,512)){terrainValid=false;sceneValid=false;}
     BugStep();
-    if((settings.navigation||progressEnabled)&&navigator.preparePhase){
+    if(RouteGoalsWanted()&&navigator.preparePhase){
         auto began=performance::Now();unsigned batches=0;
         do{navigator.PrepareStep(mesh,512);}while(navigator.preparePhase&&++batches<8&&performance::Microseconds(performance::Now()-began)<400);
     }

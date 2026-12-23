@@ -533,6 +533,21 @@ static void DeferredNav(){
 
     count();radarOnly(true);skeeto_nav::Set(0,1);keeps("minimap enable");
 
+    // A saved route toggle has no consumer while both route displays are off.
+    for(int display : {0,controls::WorldIndex}){
+        count();radarOnly(true);
+        skeeto_nav::Set(controls::WorldIndex,0);
+        skeeto_nav::Set(8,1);
+        skeeto_nav::SetBugScan(true,true);
+        ticks(8);
+        Check(bspOpens==1&&navOpens==1&&bspCancels==0&&mapmeta::Checkpoint()
+            &&!(mapmeta::covered&mapmeta::RouteGoals)&&publishedCount==1&&totalVisible==1,
+            "bug scan with hidden routes keeps radar data without reading route metadata");
+        skeeto_nav::Set(display,1);ticks(8);
+        Check(bspOpens==2&&navOpens==1&&mapmeta::Checkpoint()&&(mapmeta::covered&mapmeta::RouteGoals),
+            "showing either route display adds route metadata once and reuses NAV");
+    }
+
     // A parse still in flight keeps running.
     static unsigned char big[1036+200*1024];std::memcpy(big,fakeBsp,1036);std::memset(big+1036,' ',200*1024);
     int bigLength=200*1024;std::memcpy(big+12,&bigLength,4);std::memset(big+8+14*16,0,16);

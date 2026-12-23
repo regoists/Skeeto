@@ -15,7 +15,7 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 - 修复移动 HUD 时重复保存设置的问题。
 - 修复设置文件用带 BOM 的 UTF-8 保存后第一项设置丢失，以及超长行的后半段被当成另一项设置的问题。
 - 修复模型缩放的实体消失后，占用同一位置的新实体可能被改回原始大小的问题。
-- 修复开关物资雷达时重复读取地图数据，并可能清掉路线引导目标的问题。
+- 修复开关物资雷达时重复读取地图数据，并可能清掉路线引导目标的问题。小地图和世界导航都关闭时，开启本地服无敌 Bug 点扫描也不会再额外读取路线数据。
 - 修复保存设置时，长注释或大量注释被截断、丢失的问题。
 - 修复第一人称身体的校准文件读取出错时，下次绑定会清掉全部校准的问题。保存失败现在会如实提示。
 - 修复本地服换人物时改错服务器数据的问题。服务器角色身份现在只在选择 Nick、Rochelle、Coach、Ellis 时更新。
@@ -40,7 +40,7 @@ Fixed:
 - Fixed settings being saved repeatedly while moving a HUD element.
 - Fixed the first setting being lost when the settings file was saved as UTF-8 with a BOM, and the tail of an overlong line being read as another setting.
 - Fixed a new entity possibly being reset to normal size after taking the slot of a removed scaled model.
-- Fixed toggling the supply radar rereading map data and possibly clearing route guidance goals.
+- Fixed toggling the supply radar rereading map data and possibly clearing route guidance goals. Enabling the local invulnerability spot scan no longer reloads route data when both the minimap and world navigation are off.
 - Fixed long or numerous comments in the settings file being cut off or lost when saving.
 - Fixed first-person body calibrations being wiped by the next bind after their file failed to load. Save failures are now reported.
 - Fixed character switching on a local server writing to the wrong server data. The server-side character is now updated only for Nick, Rochelle, Coach and Ellis.
