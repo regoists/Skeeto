@@ -821,25 +821,7 @@ bool g_optClientShellImpact = false;  // shell casing impact (Shell Impact Sound
 bool g_optClientClankReload = false;  // mag drop on reload (Clank!)
 // client_*_volume matrix → skeeto_clientux_settings.*
 // g_optLocalViewRoll → skeeto_listen_local_settings.*
-bool g_optParry = false;
-bool g_optParryWhiteFlash = true;
-int g_parryFlashDurationTenths = 2;
-bool g_optParryHunter = true;
-bool g_optParryJockey = true;
-bool g_optParryLevel = true;
-bool g_optParryRock = true;
-bool g_optParryTongue = false;
-bool g_optParryBoomer = false;
-bool g_optParryWitch = false;
-bool g_optParrySkeet = true;
-bool g_optParryMeleeSkeet = true;
 // supply_scan_* settings → skeeto_scan_outline_settings.*
-bool g_optLadderStep = false;
-bool g_optJockeyLeap = false;
-bool g_optGunReverb = false;
-bool g_optGunFeel = false;
-int g_gunFeelPreset = 0;
-int g_gunFeelGain = 55;
 // local_view_roll_* → skeeto_listen_local_settings.*
 int g_viewRollAdjSel = 0;             // setup page -/+: 0 angle, 1 threshold
 unsigned long g_voiceHudFontId = 0;
