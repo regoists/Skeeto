@@ -172,6 +172,7 @@
 #include "hud/satellite/skeeto_cache_offload_hud.h"
 #include "hud/satellite/skeeto_adren_shove_hud.h"
 #include "hud/world/skeeto_finale_rescue_hud.h"
+#include "hud/world/skeeto_ammo_map_hud_runtime.h"
 #include "bus/commands/skeeto_skcmd_helpers.h"
 #include "bus/commands/skeeto_skcmd_decls.h"
 #include "bus/commands/skeeto_kb_list_section.h"
@@ -431,7 +432,6 @@ static bool InputFocusSample(HWND* fg, HWND* focus, HWND* cap);
 static void InputFocusTick();
 static void EnsureClientLevelHooks();
 static bool InstallBackgroundEarlyPaintHook();
-void ClampUpgradeAmmoHud();
 void MainUiHubParameterized(int action,const char* parameter);
 std::atomic_bool g_mainUiBackgroundOnly{false}; // Temporary display mode; never persisted.
 bool g_mainUiQuitting=false; // Paint-owned exit presentation.
@@ -722,27 +722,6 @@ int g_teamHudPxOverride = 0; // paint-only scale (self card); avoids mutating g_
 int g_teamHudX[kTeamHudCardMax] = { 16, 16, 16, 16, 392, 392, 392, 392 };
 int g_teamHudY[kTeamHudCardMax] = { 16, 124, 232, 340, 16, 124, 232, 340 };
 // 自己的血条：与角色栏位脱钩，位置固定，不随本局角色变化
-bool g_optAmmoHud = false;
-bool g_optAmmoHudClipOnly = false;
-bool g_optAmmoHudSecClip = false; // show secondary (pistol/magnum/saw) magazine
-int g_ammoGfxStyle = 0;     // 0 off / 1 segments / 3 straight bar; 2 is retired
-int g_ammoGfxPos = 3;       // bar: 0 up / 1 down / 2 left / 3 right; default right
-int g_ammoGfxScale = 100;   // 50-200 shared
-bool g_ammoSegAbs = false;  // segment free XY
-int g_ammoSegOffX = 0;
-int g_ammoSegOffY = 0;
-bool g_ammoHudAbs = false;
-int g_ammoHudOffX = 0;
-int g_ammoHudOffY = 0;
-int g_ammoHudFont = 36;
-int g_ammoHudScale = 100;
-int g_ammoHudLayoutFont = 36;
-bool g_optUpgradeAmmoHud = false;
-bool g_upgradeAmmoHudAbs = false;
-int g_upgradeAmmoHudAlign = 4;
-int g_upgradeAmmoHudOffX = 0;
-int g_upgradeAmmoHudOffY = 0;
-int g_upgradeAmmoHudScale = 100;
 // local_* INI / necola_autoload → skeeto_listen_local_settings.*
 // Listen-host only: post-hook StartMeleeSwing so cooldown follows scripts/melee
 // stock primary cooldown limits. Default off; remote untouched.
@@ -1074,11 +1053,6 @@ void HudClampFont(int* font);
 
 
 
-void ClampAmmoHud() {
-	ClampHudAbsCoord(g_ammoHudAbs, &g_ammoHudOffX, &g_ammoHudOffY, 0, 7680);
-	if (g_ammoHudFont < kElimFontMin) g_ammoHudFont = kElimFontMin;
-	if (g_ammoHudFont > kElimFontMax) g_ammoHudFont = kElimFontMax;
-}
 
 
 
@@ -3556,7 +3530,6 @@ int LaserRoundNoticeMenuPageCount();
 int ClientDmgNumMenuPageCount();
 int ThrowNoticeHudMenuPageCount();
 int FireGateHudMenuPageCount();
-void ClampUpgradeAmmoHud();
 
 #define SKEETO_CLIENT_RUNTIME_MENU_IDS 1
 #include "menu/pages/skeeto_combat_visual_menu.h"

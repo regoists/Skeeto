@@ -3,13 +3,6 @@
 #include "bus/skeeto_host.h"
 #include "shared/skeeto_runtime.h"
 
-void ClampUpgradeAmmoHud() {
-	if (g_upgradeAmmoHudAlign < 0) g_upgradeAmmoHudAlign = 0;
-	if (g_upgradeAmmoHudAlign > 5) g_upgradeAmmoHudAlign = 5;
-	ClampHudAbsCoord(g_upgradeAmmoHudAbs, &g_upgradeAmmoHudOffX, &g_upgradeAmmoHudOffY, -400, 600);
-	g_upgradeAmmoHudScale = HudClampScale(g_upgradeAmmoHudScale);
-}
-
 int AmmoGfxHudMenuPageCount() {
 	return MenuPageCountForItems(SinglePageMenuItemCount(kAmmoGfxHudMenuItems));
 }

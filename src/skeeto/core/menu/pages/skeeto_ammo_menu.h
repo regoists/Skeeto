@@ -27,7 +27,7 @@ inline constexpr UpgradeAmmoHudMenuItem kUpgradeAmmoHudMenuItems[] = {
 static_assert(_countof(kUpgradeAmmoHudMenuItems) == 3 && _countof(kUpgradeAmmoHudMenuItems) <= kMenuItemsPerPage,
 	"upgrade ammo HUD settings must stay within one numbered page");
 
-void ClampUpgradeAmmoHud();
+#include "hud/world/skeeto_ammo_map_hud_runtime.h"
 
 int AmmoGfxHudMenuPageCount();
 int UpgradeAmmoHudMenuPageCount();

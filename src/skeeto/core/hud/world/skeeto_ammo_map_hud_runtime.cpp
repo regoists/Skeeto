@@ -5,11 +5,46 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 
+#include "settings/skeeto_elim_hud_settings.h"
 #include <cstdio>
 
 // Ammo / ammo-gfx / upgrade-ammo HUD paint. Settings + clamp live here; bus calls paint entry points only.
 
 
+bool g_optAmmoHud = false;
+bool g_optAmmoHudClipOnly = false;
+bool g_optAmmoHudSecClip = false; // show secondary (pistol/magnum/saw) magazine
+int g_ammoGfxStyle = 0;     // 0 off / 1 segments / 3 straight bar; 2 is retired
+int g_ammoGfxPos = 3;       // bar: 0 up / 1 down / 2 left / 3 right; default right
+int g_ammoGfxScale = 100;   // 50-200 shared
+bool g_ammoSegAbs = false;  // segment free XY
+int g_ammoSegOffX = 0;
+int g_ammoSegOffY = 0;
+bool g_ammoHudAbs = false;
+int g_ammoHudOffX = 0;
+int g_ammoHudOffY = 0;
+int g_ammoHudFont = 36;
+int g_ammoHudScale = 100;
+int g_ammoHudLayoutFont = 36;
+bool g_optUpgradeAmmoHud = false;
+bool g_upgradeAmmoHudAbs = false;
+int g_upgradeAmmoHudAlign = 4;
+int g_upgradeAmmoHudOffX = 0;
+int g_upgradeAmmoHudOffY = 0;
+int g_upgradeAmmoHudScale = 100;
+
+void ClampAmmoHud() {
+	ClampHudAbsCoord(g_ammoHudAbs, &g_ammoHudOffX, &g_ammoHudOffY, 0, 7680);
+	if (g_ammoHudFont < kElimFontMin) g_ammoHudFont = kElimFontMin;
+	if (g_ammoHudFont > kElimFontMax) g_ammoHudFont = kElimFontMax;
+}
+
+void ClampUpgradeAmmoHud() {
+	if (g_upgradeAmmoHudAlign < 0) g_upgradeAmmoHudAlign = 0;
+	if (g_upgradeAmmoHudAlign > 5) g_upgradeAmmoHudAlign = 5;
+	ClampHudAbsCoord(g_upgradeAmmoHudAbs, &g_upgradeAmmoHudOffX, &g_upgradeAmmoHudOffY, -400, 600);
+	g_upgradeAmmoHudScale = HudClampScale(g_upgradeAmmoHudScale);
+}
 // Position / font helpers (hud.cpp split).
 void AmmoHudResetPos() {
 	g_ammoHudAbs = false;
