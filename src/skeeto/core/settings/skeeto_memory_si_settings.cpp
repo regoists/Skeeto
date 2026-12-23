@@ -52,190 +52,72 @@ void ClampSiPresenceHud() {
 
 static unsigned g_memoryHudLoadKeys = 0;
 
-void MemoryHudSettingsResetDefaults() {
-	g_memoryHudTexture = false;
-	g_optMemoryHud = false;
-	g_memoryHudInfo = 1;
-	g_memoryHudAlign = 0;
-	g_memoryHudAbs = false;
-	g_memoryHudOffX = 24;
-	g_memoryHudOffY = 168;
-	g_memoryHudFont = 18;
-	g_memoryHudScale = 100;
-	g_memoryHudStyle = 1;
+static void MemoryHudSettingsReset() {
 	g_memoryHudLoadKeys = 0;
 }
 
-void SiPresenceHudSettingsResetDefaults() {
-	g_bossPresence = {};
-	g_optSiPresenceTotal = false;
-	g_optSiPresenceSmoker = false;
-	g_optSiPresenceCommon = false;
-	g_siPresenceHudAlign = 4;
-	g_siPresenceHudAbs = false;
-	g_siPresenceHudOffX = 0;
-	g_siPresenceHudOffY = 86;
-	g_siPresenceHudFont = 18;
-	g_siPresenceHudScale = 100;
-	g_siPresenceHudLayoutFont = 18;
+static void SiPresenceSettingsReset() {
+	g_siPresenceHudLayoutFont = 18; // derived from the font after load
 }
 
-static void MemoryHudSettingsSave(FILE* f) {
-	if (!f) return;
-	fprintf(f,
-		"memory_hud=%d\n"
-		"memory_hud_abs=%d\n"
-		"memory_hud_align=%d\n"
-		"memory_hud_offset_x=%d\n"
-		"memory_hud_offset_y=%d\n"
-		"memory_hud_font=%d\n"
-		"memory_hud_scale=%d\n"
-		"memory_hud_style=%d\n"
-		"memory_hud_info=%d\n"
-		"memory_hud_texture=%d\n",
-		g_optMemoryHud ? 1 : 0,
-		g_memoryHudAbs ? 1 : 0,
-		g_memoryHudAlign,
-		g_memoryHudOffX,
-		g_memoryHudOffY,
-		g_memoryHudFont,
-		g_memoryHudScale,
-		g_memoryHudStyle,
-		g_memoryHudInfo ? 1 : 0, g_memoryHudTexture ? 1 : 0);
-}
-bool MemoryHudLoadSetting(const char* line, unsigned* currentKeys) {
-	char key[64]{};
-	int value = 0;
-	if (sscanf(line, "%63[^=]=%d", key, &value) != 2) return false;
-	if (!strcmp(key, "memory_hud_texture")) {
-		g_memoryHudTexture = value != 0;
-		return true;
-	}
-	const bool legacy = !strncmp(key, "l4n_usage_hud", 13);
-	char normalized[64]{};
-	if (legacy) snprintf(normalized, sizeof(normalized), "memory_hud%s", key + 13);
-	else strcpy_s(normalized, key);
-	static const char* keys[] = { "memory_hud", "memory_hud_abs", "memory_hud_align",
-		"memory_hud_offset_x", "memory_hud_offset_y", "memory_hud_font",
-		"memory_hud_scale", "memory_hud_style", "memory_hud_info" };
-	for (unsigned i = 0; i < sizeof(keys) / sizeof(keys[0]); ++i) {
-		if (strcmp(normalized, keys[i]) || (legacy && i == 8)) continue;
-		const unsigned bit = 1u << i;
-		if (legacy && (*currentKeys & bit)) return true;
-		if (!legacy) *currentKeys |= bit;
-		switch (i) {
-		case 0: g_optMemoryHud = value != 0; break;
-		case 1: g_memoryHudAbs = value != 0; break;
-		case 2: g_memoryHudAlign = value; break;
-		case 3: g_memoryHudOffX = value; break;
-		case 4: g_memoryHudOffY = value; break;
-		case 5: g_memoryHudFont = value; break;
-		case 6: g_memoryHudScale = value; break;
-		case 7: g_memoryHudStyle = value != 0; break;
-		case 8: g_memoryHudInfo = value != 0; break;
-		}
-		return true;
-	}
-	return false;
+// One bit per current key, so a retired l4n_usage_hud_* line never overrides it.
+template <unsigned Bit>
+static void MemoryHudNoteCurrent() {
+	g_memoryHudLoadKeys |= 1u << Bit;
 }
 
-static void MemoryHudSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	char line[128];
-	snprintf(line, sizeof(line), "%s=%s", key, value);
-	MemoryHudLoadSetting(line, &g_memoryHudLoadKeys);
+static const SkeetoSettingsField kMemoryHudFields[] = {
+	SkeetoField("memory_hud", g_optMemoryHud).OnSet(&MemoryHudNoteCurrent<0>),
+	SkeetoField("memory_hud_abs", g_memoryHudAbs).OnSet(&MemoryHudNoteCurrent<1>),
+	SkeetoField("memory_hud_align", g_memoryHudAlign).OnSet(&MemoryHudNoteCurrent<2>),
+	SkeetoField("memory_hud_offset_x", g_memoryHudOffX).OnSet(&MemoryHudNoteCurrent<3>),
+	SkeetoField("memory_hud_offset_y", g_memoryHudOffY).OnSet(&MemoryHudNoteCurrent<4>),
+	SkeetoField("memory_hud_font", g_memoryHudFont).OnSet(&MemoryHudNoteCurrent<5>),
+	SkeetoField("memory_hud_scale", g_memoryHudScale).OnSet(&MemoryHudNoteCurrent<6>),
+	SkeetoField("memory_hud_style", g_memoryHudStyle).Flag().OnSet(&MemoryHudNoteCurrent<7>),
+	SkeetoField("memory_hud_info", g_memoryHudInfo).Flag().OnSet(&MemoryHudNoteCurrent<8>),
+	SkeetoField("memory_hud_texture", g_memoryHudTexture),
+};
+
+// The retired prefix covered every row except info and texture.
+static void MemoryHudLegacyLoad(const char* key, const char* value) {
+	if (strncmp(key, "l4n_usage_hud", 13)) return;
+	char current[64]{};
+	const int n = snprintf(current, sizeof(current), "memory_hud%s", key + 13);
+	if (n <= 0 || n >= (int)sizeof(current)) return;
+	const int count = static_cast<int>(sizeof(kMemoryHudFields) / sizeof(kMemoryHudFields[0])) - 2;
+	for (int i = 0; i < count; ++i) {
+		if (strcmp(current, kMemoryHudFields[i].key) || (g_memoryHudLoadKeys & (1u << i))) continue;
+		const unsigned seen = g_memoryHudLoadKeys;
+		SkeetoSettingsFieldsLoad(&kMemoryHudFields[i], 1, current, value, true);
+		g_memoryHudLoadKeys = seen; // retired lines stay last-wins among themselves
+		return;
+	}
 }
 
-static void SiPresenceSettingsSave(FILE* f) {
-	if (!f) return;
-	fprintf(f,
-		"si_presence_hud_boss_tank=%d\n"
-		"si_presence_hud_boss_witch=%d\n"
-		"si_presence_hud_boss_absolute=%d\n"
-		"si_presence_hud_boss_x=%d\n"
-		"si_presence_hud_boss_y=%d\n"
-		"si_presence_hud_boss_font=%d\n"
-		"si_presence_hud_boss_scale=%d\n"
-		"si_presence_hud_total=%d\n"
-		"si_presence_hud_smoker=%d\n"
-		"si_presence_hud_common=%d\n"
-		"si_presence_hud_abs=%d\n"
-		"si_presence_hud_align=%d\n"
-		"si_presence_hud_offset_x=%d\n"
-		"si_presence_hud_offset_y=%d\n"
-		"si_presence_hud_font=%d\n"
-		"si_presence_hud_scale=%d\n",
-		g_bossPresence.tank, g_bossPresence.witch, g_bossPresence.absolute,
-		g_bossPresence.x, g_bossPresence.y, g_bossPresence.font, g_bossPresence.scale,
-		g_optSiPresenceTotal ? 1 : 0,
-		g_optSiPresenceSmoker ? 1 : 0,
-		g_optSiPresenceCommon ? 1 : 0,
-		g_siPresenceHudAbs ? 1 : 0,
-		g_siPresenceHudAlign,
-		g_siPresenceHudOffX,
-		g_siPresenceHudOffY,
-		g_siPresenceHudFont,
-		g_siPresenceHudScale);
-}
-bool SiPresenceHudLoadSetting(const char* line) {
-	int v = 0;
-	if (sscanf(line, "si_presence_hud_boss_tank=%d", &v) == 1) { g_bossPresence.tank = v != 0; return true; }
-	if (sscanf(line, "si_presence_hud_boss_witch=%d", &v) == 1) { g_bossPresence.witch = v != 0; return true; }
-	if (sscanf(line, "si_presence_hud_boss_absolute=%d", &v) == 1) { g_bossPresence.absolute = v != 0; return true; }
-	if (sscanf(line, "si_presence_hud_boss_x=%d", &v) == 1) { g_bossPresence.x = v; return true; }
-	if (sscanf(line, "si_presence_hud_boss_y=%d", &v) == 1) { g_bossPresence.y = v; return true; }
-	if (sscanf(line, "si_presence_hud_boss_font=%d", &v) == 1) { g_bossPresence.font = v; return true; }
-	if (sscanf(line, "si_presence_hud_boss_scale=%d", &v) == 1) { g_bossPresence.scale = v; return true; }
-	if (sscanf(line, "si_presence_hud_total=%d", &v) == 1) {
-		g_optSiPresenceTotal = v != 0;
-		return true;
-	}
-	if (sscanf(line, "si_presence_hud_smoker=%d", &v) == 1) {
-		g_optSiPresenceSmoker = v != 0;
-		return true;
-	}
-	if (sscanf(line, "si_presence_hud_common=%d", &v) == 1) {
-		g_optSiPresenceCommon = v != 0;
-		return true;
-	}
-	if (sscanf(line, "si_presence_hud_abs=%d", &v) == 1) {
-		g_siPresenceHudAbs = v != 0;
-		return true;
-	}
-	if (sscanf(line, "si_presence_hud_align=%d", &v) == 1) {
-		g_siPresenceHudAlign = v;
-		return true;
-	}
-	if (sscanf(line, "si_presence_hud_offset_x=%d", &v) == 1) {
-		g_siPresenceHudOffX = v;
-		return true;
-	}
-	if (sscanf(line, "si_presence_hud_offset_y=%d", &v) == 1) {
-		g_siPresenceHudOffY = v;
-		return true;
-	}
-	if (sscanf(line, "si_presence_hud_font=%d", &v) == 1) {
-		g_siPresenceHudFont = v;
-		return true;
-	}
-	if (sscanf(line, "si_presence_hud_scale=%d", &v) == 1) {
-		g_siPresenceHudScale = v;
-		return true;
-	}
-	return false;
-}
-
-static void SiPresenceSettingsLoad(const char* key, const char* value) {
-	if (!key || !value) return;
-	char line[160];
-	snprintf(line, sizeof(line), "%s=%s", key, value);
-	SiPresenceHudLoadSetting(line);
-}
+static const SkeetoSettingsField kSiPresenceFields[] = {
+	SkeetoField("si_presence_hud_boss_tank", g_bossPresence.tank),
+	SkeetoField("si_presence_hud_boss_witch", g_bossPresence.witch),
+	SkeetoField("si_presence_hud_boss_absolute", g_bossPresence.absolute),
+	SkeetoField("si_presence_hud_boss_x", g_bossPresence.x),
+	SkeetoField("si_presence_hud_boss_y", g_bossPresence.y),
+	SkeetoField("si_presence_hud_boss_font", g_bossPresence.font),
+	SkeetoField("si_presence_hud_boss_scale", g_bossPresence.scale),
+	SkeetoField("si_presence_hud_total", g_optSiPresenceTotal),
+	SkeetoField("si_presence_hud_smoker", g_optSiPresenceSmoker),
+	SkeetoField("si_presence_hud_common", g_optSiPresenceCommon),
+	SkeetoField("si_presence_hud_abs", g_siPresenceHudAbs),
+	SkeetoField("si_presence_hud_align", g_siPresenceHudAlign),
+	SkeetoField("si_presence_hud_offset_x", g_siPresenceHudOffX),
+	SkeetoField("si_presence_hud_offset_y", g_siPresenceHudOffY),
+	SkeetoField("si_presence_hud_font", g_siPresenceHudFont),
+	SkeetoField("si_presence_hud_scale", g_siPresenceHudScale),
+};
 
 struct MemorySiPresenceSettingsReg {
 	MemorySiPresenceSettingsReg() {
-		SkeetoSettingsRegister({ "memory_hud", &MemoryHudSettingsSave, &MemoryHudSettingsLoad, &MemoryHudSettingsResetDefaults });
-		SkeetoSettingsRegister({ "si_presence_hud", &SiPresenceSettingsSave, &SiPresenceSettingsLoad, &SiPresenceHudSettingsResetDefaults });
+		SkeetoSettingsRegisterFields("memory_hud", kMemoryHudFields, &MemoryHudLegacyLoad, &MemoryHudSettingsReset, true);
+		SkeetoSettingsRegisterFields("si_presence_hud", kSiPresenceFields, nullptr, &SiPresenceSettingsReset, true);
 	}
 };
 static MemorySiPresenceSettingsReg g_memorySiPresenceSettingsReg;
