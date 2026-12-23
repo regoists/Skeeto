@@ -685,10 +685,6 @@ bool g_optWorldFriendlyFireDmgNum = false;
 bool g_reloadOverlaySuppressXhair = false; // Paint thread, refreshed before every crosshair dispatch
 // Hazard tags — ground molotov / bile jar / Spitter acid duration.
 bool g_optTeamHud = false;
-int g_teamWorldNamesColor = RGB(210, 235, 255);
-int g_teamWorldNamesSize = 14;
-bool g_optNativeWorldNames = false; // stock style, bounded team cache, realism disabled
-bool g_optTeamWorldNames = false; // independent survivor nameplates, disabled in realism
 bool g_optTeamWorldHud = false; // compact always-on HP tag above remote survivors
 bool g_optWorldFriendlyFire = false;
 bool g_optWorldWitchKill = false;

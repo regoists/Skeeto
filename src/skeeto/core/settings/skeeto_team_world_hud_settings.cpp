@@ -6,7 +6,7 @@
 #include "bus/skeeto_proxy_bridge.h"
 #include "settings/skeeto_settings_registry.h"
 
-extern bool g_optTeamWorldNames;
+#include "hud/team/skeeto_team_world_hud.h"
 extern bool g_optNativeWorldNames;
 
 #include <cstdio>

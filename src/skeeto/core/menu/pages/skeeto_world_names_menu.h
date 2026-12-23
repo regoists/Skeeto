@@ -11,7 +11,7 @@
 #endif
 #include <Windows.h>
 
-extern bool g_optTeamWorldNames;
+#include "hud/team/skeeto_team_world_hud.h"
 
 enum class WorldNamesMenuAction : unsigned char { ToggleVisible, CycleColor, AdjustSize, ResetStyle };
 struct WorldNamesMenuItem { WorldNamesMenuAction action; };

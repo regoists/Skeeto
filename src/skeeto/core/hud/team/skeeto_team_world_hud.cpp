@@ -8,6 +8,11 @@
 #include <cstring>
 #include <cwchar>
 
+int g_teamWorldNamesColor = RGB(210, 235, 255);
+int g_teamWorldNamesSize = 14;
+bool g_optNativeWorldNames = false; // stock style, bounded team cache, realism disabled
+bool g_optTeamWorldNames = false; // independent survivor nameplates, disabled in realism
+
 static unsigned long g_teamWorldNamesFont = 0;
 static int g_teamWorldNamesFontPx = 0;
 
