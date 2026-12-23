@@ -9,6 +9,15 @@
 #include <cstdio>
 #include <cstring>
 
+bool g_optClientSiSpawnHud = false;
+bool g_optClientSiProximityHud = false;
+int g_siWarnStyle = 0; // 0=text, 1=transparent SI icon
+bool g_siWarnAbs = false;
+int g_siWarnAlign = 4; // 上中，与其它 HUD 的标准布局语义一致
+int g_siWarnOffX = 0;
+int g_siWarnOffY = 72;
+int g_siWarnScale = 100;
+
 static SurfOwnedHudFont hudLayoutFontSlot;
 static SurfOwnedHudFont siWarnIconFontSlot;
 

@@ -774,14 +774,6 @@ static constexpr DWORD kHoldSemiRateSpan[kHoldSemiRateCount] = { 10, 20, 40, 40,
 int g_holdSemiRate = kHoldSemiRateDefault;
 bool g_optShotgunReloadPump = false;  // auto reload while a pump shotgun is in hand
 bool g_optShotgunReloadAuto = false;  // auto reload while an auto shotgun is in hand
-bool g_optClientSiSpawnHud = false;
-bool g_optClientSiProximityHud = false;
-int g_siWarnStyle = 0; // 0=text, 1=transparent SI icon
-bool g_siWarnAbs = false;
-int g_siWarnAlign = 4; // 上中，与其它 HUD 的标准布局语义一致
-int g_siWarnOffX = 0;
-int g_siWarnOffY = 72;
-int g_siWarnScale = 100;
 // 砍舌提示 HUD（SkeetoScript 第 2 页 [3]，设置页 kMenuPageTongueCutHud）。默认关。
 bool g_optClientDspLock = false; // 听声辨位: block dsp_volume writes so it stays 0
 bool g_optClientDspOff = false;  // sub-option of it: also force dsp_off 1
