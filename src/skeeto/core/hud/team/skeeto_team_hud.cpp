@@ -3,9 +3,12 @@
 #include "hud/ammo/skeeto_overlay_frame.h"
 #include "hud/suites/skeeto_hud_suites.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_hud_mat_cache.h"
 #include "view/skeeto_xhair_palette.h"
 #include "shared/skeeto_ui_text.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "hud/team/skeeto_team_roster.h"
+#include "menu/shell/skeeto_menu_page_ids.h"
 #include "hud/team/skeeto_team_hud_icons.h"
 #include "settings/skeeto_cap_hud_settings.h"
 #include "settings/skeeto_hud_gate_settings.h"
@@ -2357,28 +2360,7 @@ bool WeaponEntIsHuntRifle(int wepIdx);
 
 
 
-// Never wipe+recreate when full: that leaked CreateNewTextureID calls in Paint and
-// matched "teamhud on > multiplayer play a while > crash" (solo sees fewer unique mats).
-HudMatCache g_hudMat[kHudMatMax]{};
-int g_hudMatN = 0;
-DWORD g_hudMatHealthAt = 0;
-int g_hudMatHealthCursor = 0;
-// SurfHudMat/SurfHudMatSize are called many times per rendered TeamHud frame.
-// A plain linear lookup therefore became progressively more expensive as new
-// weapon/mod materials accumulated across chapters. These direct-mapped hints
-// keep the common path O(1); collisions safely fall back to the bounded table.
-int g_hudMatNameHot[kHudMatMax]{}; // cache index + 1
-int g_hudMatIdHot[kHudMatMax]{};   // cache index + 1
 
-static unsigned HudMatNameHash(const char* s) {
-	unsigned h = 2166136261u;
-	for (; s && *s; ++s) {
-		unsigned char c = (unsigned char)*s;
-		if (c >= 'A' && c <= 'Z') c = (unsigned char)(c - 'A' + 'a');
-		h = (h ^ c) * 16777619u;
-	}
-	return h;
-}
 
 
 // Crashguard: verified x86 startup patches, immutable launch choices, explicit diagnostics.

@@ -8,7 +8,11 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 	Skeeto核心：
 修复：
 - 修复重置队友 HUD 位置时可能打乱其他设置的问题。已经被打乱的项目需要重新重置一次。
-- 修复设置文件暂时无法读取时被默认设置覆盖的问题。遇到这种情况时，本次运行的设置改动不会保存。
+- 修复设置文件打不开或读到一半出错时被默认设置覆盖的问题。遇到这种情况时，本次运行的设置改动不会保存。
+- 修复菜单关闭时，单独开启本地服导演面板、枪感反馈、枪声房间混响、命中血溅或虫子方框不生效的问题。
+- 修复移动 HUD 时重复保存设置的问题。
+- 修复模型缩放的实体消失后，占用同一位置的新实体可能被改回原始大小的问题。
+- 修复开关物资雷达时重复读取地图数据，并可能清掉路线引导目标的问题。
 - 修复保存设置时，长注释或大量注释被截断、丢失的问题。
 - 修复第一人称身体的校准文件读取出错时，下次绑定会清掉全部校准的问题。保存失败现在会如实提示。
 - 修复本地服换人物时改错服务器数据的问题。服务器角色身份现在只在选择 Nick、Rochelle、Coach、Ellis 时更新。
@@ -26,7 +30,11 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 	Skeeto Core:
 Fixed:
 - Fixed resetting teammate HUD positions possibly scrambling other settings. Settings already affected need to be reset once more.
-- Fixed settings being overwritten with defaults when the settings file could not be opened. Changes made during such a session are not saved.
+- Fixed settings being overwritten with defaults when the settings file could not be opened or failed partway through reading. Changes made during such a session are not saved.
+- Fixed the local director panel, gun feel, gun room reverb, hit blood splat and bug boxes not working when enabled on their own with the menu closed.
+- Fixed settings being saved repeatedly while moving a HUD element.
+- Fixed a new entity possibly being reset to normal size after taking the slot of a removed scaled model.
+- Fixed toggling the supply radar rereading map data and possibly clearing route guidance goals.
 - Fixed long or numerous comments in the settings file being cut off or lost when saving.
 - Fixed first-person body calibrations being wiped by the next bind after their file failed to load. Save failures are now reported.
 - Fixed character switching on a local server writing to the wrong server data. The server-side character is now updated only for Nick, Rochelle, Coach and Ellis.

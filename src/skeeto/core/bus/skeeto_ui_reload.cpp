@@ -3,11 +3,12 @@
 #include "bus/skeeto_host.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_hud_mat_cache.h"
 #include "bus/skeeto_proxy_bridge.h"
 #include "menu/shell/skeeto_menu_layout.h"
 #include "shared/skeeto_ui_text.h"
 #include "shared/skeeto_runtime.h"
-#include "shared/skeeto_tex_xhair_externs.h"
+#include "view/skeeto_xhair_texture.h"
 #include "navigation/skeeto_navigation.h"
 #include "clientux/combat/skeeto_client_dmg_num.h"
 #include "hud/satellite/skeeto_clock_hud.h"
@@ -63,22 +64,6 @@ static void SktUiRebindHudMats() {
 	HudMatRebuildHot();
 }
 
-static void SktUiRebindTexXhair() {
-	if (!g_surf || g_texXhairId < 0 || !g_texXhairBound[0]) return;
-	using SetFileFn = void(__thiscall*)(void*, int, const char*, int, bool);
-	auto setFile = (SetFileFn)VGet(g_surf, kVmtSurfDrawSetTextureFile);
-	if (!setFile || !IsExec((void*)setFile)) return;
-	__try {
-		setFile(g_surf, g_texXhairId, g_texXhairBound, 0, false);
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		g_texXhairId = -1;
-		g_texXhairBound[0] = 0;
-		g_texXhairW = g_texXhairH = 0;
-	}
-	g_texXhairMissingUntil = 0;
-	g_texXhairProbeMisses = 0;
-	g_texXhairProbeAt = 0;
-}
 
 // 0 fullscreen, 1 windowed, 2 borderless.
 static int SktUiWindowedFlag() {
@@ -192,7 +177,7 @@ static bool SktUiSoftReload(bool force) {
 	g_sktUiFontsHold = false;
 	SktUiDropAllFonts();
 	SktUiRebindHudMats();
-	SktUiRebindTexXhair();
+	TexXhairRebind();
 	ConEcho("[Skeeto] SKT UI fonts/textures rebuilt");
 	Log("ui soft reload epoch=%d", g_sktFontEpoch);
 	return true;

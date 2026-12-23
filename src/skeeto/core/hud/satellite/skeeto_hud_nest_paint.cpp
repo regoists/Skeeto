@@ -4,6 +4,7 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "shared/skeeto_ui_text.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "menu/shell/skeeto_menu_page_ids.h"
 #include "hud/team/skeeto_team_hud_icons.h"
 #include "settings/skeeto_cap_hud_settings.h"
 #include "bus/helpers/skeeto_memread.h"

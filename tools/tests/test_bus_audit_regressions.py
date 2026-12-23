@@ -102,6 +102,7 @@ SETTINGS = r'''
 #include <Windows.h>
 #include <cassert>
 #include <cstring>
+#include <io.h>
 #include <string>
 #include "settings/skeeto_settings_file_read.h"
 #include "settings/skeeto_settings_file_save.h"
@@ -153,7 +154,15 @@ int main() {
         assert(reader.Open(path) && !reader.Unreadable());
         const char* line = reader.Next();
         assert(line && !strcmp(line, "key=1\n") && !reader.Next());
+        assert(!reader.ReadFailed());
     }
+    // A last line without a newline is a clean end of file.
+    Write(path, "key=1");
+    {
+        SettingsFileRead reader;
+        assert(reader.Open(path) && reader.Next() && !reader.Next() && !reader.ReadFailed());
+    }
+    DeleteFileA(path);
     // Missing is first run; neither file is treated as unreadable.
     DeleteFileA(path);
     LoadHead();
@@ -170,6 +179,91 @@ int main() {
         assert(!later.Stream() && Read(locked) == "key=1\n");
         DeleteFileA(locked);
     }
+}
+'''
+
+PARTIAL = r'''
+#include <Windows.h>
+#include <cassert>
+#include <cstdio>
+#include <cstring>
+#include <io.h>
+#include <string>
+#include "settings/skeeto_settings_file_read.h"
+#include "settings/skeeto_settings_file_save.h"
+
+void Log(const char*, ...) {}
+static bool g_needDefaultMenuBind, g_menuDefaultBindDone, g_optForceMenuBind;
+static struct { bool enabled, score; } g_chapStatsSettings;
+static void ChapStatsScoreLoad() {}
+static void SkeetoGameRoot(char* out, size_t n) { strcpy_s(out, n, "."); }
+static void SettingsFilePath(char* out, size_t n) { strcpy_s(out, n, "skeeto_setting.ini"); }
+static int saves = 0;
+static void SaveSettings() { ++saves; }
+static bool ElimHudSettingsNeedsSaveRewrite() { return true; }
+static bool fault = false;
+static char* FaultFgets(char* buf, int n, FILE* f) {
+    if (!fault) return fgets(buf, n, f);
+    _set_abort_behavior(0, _WRITE_ABORT_MSG);
+    _set_invalid_parameter_handler([](const wchar_t*, const wchar_t*, const wchar_t*, unsigned, uintptr_t) {});
+    _close(_fileno(f));
+    return fgets(buf, n, f);
+}
+#define fgets FaultFgets
+#include "settings/skeeto_settings_file_read.cpp"
+#undef fgets
+
+static void LoadHead() {
+LOAD_HEAD
+}
+static void FinishFailedRead(SettingsFileRead& settings, const char* path, bool migratedLegacySettings) {
+    (void)migratedLegacySettings;
+LOAD_PARTIAL
+}
+
+static void Write(const char* path, const std::string& text) {
+    FILE* f = fopen(path, "wb");
+    assert(f && fwrite(text.data(), 1, text.size(), f) == text.size() && fclose(f) == 0);
+}
+static std::string Read(const char* path) {
+    FILE* f = fopen(path, "rb"); assert(f);
+    std::string text; int c;
+    while ((c = fgetc(f)) != EOF) text += static_cast<char>(c);
+    fclose(f); return text;
+}
+
+static void FailAfterFirstKey(const char* name, const std::string& body) {
+    Write(name, body);
+    fault = false;
+    SettingsFileRead settings;
+    assert(settings.Open(name));
+    assert(settings.Next() && !settings.ReadFailed());
+    fault = true;
+    while (settings.Next()) {}
+    assert(settings.ReadFailed());
+    const bool migratedLegacySettings = strcmp(name, "skeeto_setting.ini") != 0;
+    FinishFailedRead(settings, name, migratedLegacySettings);
+    assert(SettingsSavesBlocked());
+    // Filesystem recovers; this session still must not rewrite.
+    fault = false;
+    SettingsFileSave later("skeeto_setting.ini");
+    assert(!later.Stream());
+    assert(Read(name) == body);
+    if (migratedLegacySettings)
+        assert(GetFileAttributesA("skeeto_setting.ini") == INVALID_FILE_ATTRIBUTES);
+    DeleteFileA(name);
+}
+
+int main() {
+    std::string body = "clock=1\n";
+    while (body.size() < 20000) body += "pad=" + std::to_string(body.size()) + "\n";
+    body += "clock_scale=125\n";
+    FailAfterFirstKey("skeeto_setting.ini", body);
+    // A fresh process would clear the latch; this fixture exits after one case
+    // group only if the latch is process-wide. Legacy runs in the same process
+    // after the primary case, which already blocked saves. Check the legacy
+    // bytes and the absent primary before any save.
+    FailAfterFirstKey("hstm_killfeed_settings.ini", body);
 }
 '''
 
@@ -214,6 +308,8 @@ def main():
         r"^bool VtProtectWrite\([^;\n]+\) \{", r"^void EnsureServerGameHooks\(\) \{"))
     load = block(bus, r"^static void LoadSettings\(\) \{")
     load_head = load[load.index("\tchar path[MAX_PATH]{};"):load.index("\tHitFeedbackSettingsLoadBegin();")]
+    partial = load[load.index("\tsettings.Close();"):load.index("\tif (OverlayHudSettingsLoadEnd())")]
+    rewrite = load[load.index("\tif (!settings.ReadFailed()"):load.index("\tif (g_chapStatsSettings.enabled")]
     wrapper = block(xhair, r"^void XhairTickAfterReachSample\(\) \{")
     tick = xhair[xhair.index("void XhairTick() {"):]
     tick = tick[:tick.index("\tconst bool reachHidesXhair")] + "}\n"
@@ -226,6 +322,9 @@ def main():
         run(work, "hooks", SERVER_HOOKS.replace("PRODUCTION", hooks))
         run(work, "settings", SETTINGS.replace("LOAD_HEAD", load_head),
             [locate("skeeto_settings_file_read.cpp"), locate("skeeto_settings_file_save.cpp")])
+        run(work, "partial", PARTIAL.replace("LOAD_HEAD", load_head).replace(
+            "LOAD_PARTIAL", partial + rewrite),
+            [locate("skeeto_settings_file_save.cpp")])
         run(work, "xhair", XHAIR.replace(
             "PRODUCTION", "static bool s_reachSampledForTick=false;\n" + wrapper + "\n" + tick))
     print("PASS background handoff, server hook ownership, settings preservation, single reach sample")

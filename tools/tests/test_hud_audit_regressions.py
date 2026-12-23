@@ -10,13 +10,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from skeeto_core_paths import locate
 from test_support.harness import block, compile_run, required_match
 
-HUD_H = locate("skeeto_hud.h").read_text(encoding="utf-8-sig")
+HUD_H = locate("skeeto_team_roster.h").read_text(encoding="utf-8-sig")
 TEAM = locate("skeeto_team_hud.cpp").read_text(encoding="utf-8-sig")
 ALERT = locate("skeeto_mate_alert.cpp").read_text(encoding="utf-8-sig")
 
 
 def constant(name: str) -> str:
-    return required_match(HUD_H, rf"^constexpr int {name} = \d+;", label="skeeto_hud.h")
+    return required_match(HUD_H, rf"^constexpr int {name} = \d+;", label="skeeto_team_roster.h")
 
 
 def production_unit(name: str) -> str:

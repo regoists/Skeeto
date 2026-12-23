@@ -3,6 +3,7 @@
 #include "hud/ammo/skeeto_overlay_ui.h"
 #include "clientux/system/skeeto_throw_land_externs.h"
 #include "bus/skeeto_host.h"
+#include "bus/helpers/skeeto_hud_mat_cache.h"
 #include <Windows.h>
 #include <atomic>
 #include <cstdio>

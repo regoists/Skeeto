@@ -329,6 +329,18 @@ static void StartMap(const char* name){const bool keepAnchor=name&&mapName[0]&&!
     Log("Loading map NAV: %s [%s], bytes=%u",navPath,navSearchPath,n);
     if(!loading.Allocate(n)){navStatus=L"导航过大";CancelRead();Log("NAV size/allocation rejected.");return;}navStatus=L"正在读取地图";
 }
+static bool RouteGoalsWanted(){return (settings.navigation||progressEnabled)&&NavWanted();}
+// One map copy and metadata parse serve the radar, minimap items and route goals.
+static void TickSharedMap(unsigned now){
+    const bool minimapSupplies=MinimapSuppliesWanted();
+    const bool routeGoals=RouteGoalsWanted();
+    if(supplyradar::options::values[supplyradar::options::Enable]||minimapSupplies||routeGoals){
+        if(!Same(supplyradar::radarMap,mapName))supplyradar::StartMapNamed(mapName);
+        else if(supplyradar::mapPending)supplyradar::RefreshRadar(); // same map: keep the parsed metadata
+        if(!GameUiOrConsoleVisible())
+            supplyradar::TickSupplyIdentity(now,minimapSupplies,minimapSupplies&&settings.itemLaser,routeGoals);
+    }else if(supplyradar::radarMap[0])supplyradar::ClearMap();
+}
 static void LogParseFailure(){
     Log("NAV rejected: %s [%s], bytes=%u, v%u/sub%u: %s",navPath,navSearchPath,loading.size,
         mesh.version,mesh.subversion,mesh.error?mesh.error:"unknown parser error");
@@ -627,7 +639,8 @@ int RadarMaximum(int index){return supplyradar::options::Maximum(index);}
 void RadarSet(int index,int value){
     if(index<0||index>=kRadarSettingCount)return;int old=RadarGet(index);supplyradar::options::Set(index,value);if(old==RadarGet(index))return;
     if(index==supplyradar::options::Enable){
-        if(!RadarEnabled()){supplyradar::EndEdit();supplyradar::ResetDisplay();if(!MinimapSuppliesWanted())supplyradar::ClearMap();ReleaseArtworkIfUnused();supplyradar::mapPending=false;if(!Active())ResetSession();}
+        if(!RadarEnabled()){supplyradar::EndEdit();supplyradar::ResetDisplay();supplyradar::live=supplyradar::playerValid=false;
+            if(!MinimapSuppliesWanted()&&!RouteGoalsWanted())supplyradar::ClearMap();ReleaseArtworkIfUnused();supplyradar::mapPending=false;if(!Active())ResetSession();}
         else supplyradar::mapPending=true;
     }
     else if(index>=supplyradar::options::LayoutBase){supplyradar::EndEdit();supplyradar::SyncLayoutFromSettings();}
@@ -738,13 +751,7 @@ void Pump(bool inGame,bool gameUiVisible,bool menuVisible){
         auto began=performance::Now();unsigned batches=0;
         do{navigator.PrepareStep(mesh,512);}while(navigator.preparePhase&&++batches<8&&performance::Microseconds(performance::Now()-began)<400);
     }
-    const bool minimapSupplies=MinimapSuppliesWanted();
-    const bool routeGoals=(settings.navigation||progressEnabled)&&NavWanted();
-    if(RadarEnabled()||minimapSupplies||routeGoals){
-        if(supplyradar::mapPending||!Same(supplyradar::radarMap,mapName))supplyradar::StartMapNamed(mapName);
-        if(!GameUiOrConsoleVisible())
-            supplyradar::TickSupplyIdentity(now,minimapSupplies,minimapSupplies&&settings.itemLaser,routeGoals);
-    }else if(supplyradar::radarMap[0])supplyradar::ClearMap();
+    TickSharedMap(now);
     if(RadarEnabled())supplyradar::Tick(now);
     if(MinimapIconsWanted())supplyradar::WarmArtwork();
     const bool consoleVisible=MethodOK(engine,11)&&VCall<bool(__thiscall*)(void*)>(engine,11)(engine);

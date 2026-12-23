@@ -4,9 +4,11 @@
 
 extern char g_texXhairList[kTexXhairMax][80];
 extern int g_texXhairCount;
-extern DWORD g_texXhairMissingUntil;
-extern char g_texXhairMissingMat[80];
 
 void TexXhairRefreshList();
 int TexXhairIndexOf(const char* mat);
 const char* TexXhairPickCurrent();
+void TexXhairForgetBinding();
+void TexXhairClearRetry();
+void TexXhairRebind();
+void SurfDrawTexXhair();

@@ -4,6 +4,8 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "clientux/system/skeeto_netvars.h"
 #include "hud/satellite/skeeto_hud.h"
+#include "hud/team/skeeto_team_roster.h"
+#include "menu/shell/skeeto_menu_page_ids.h"
 
 #include <cstring>
 #include <cwchar>

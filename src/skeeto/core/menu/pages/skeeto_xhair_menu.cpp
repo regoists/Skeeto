@@ -1,21 +1,15 @@
 #include "menu/pages/skeeto_xhair_menu.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
-#include "shared/skeeto_tex_xhair_externs.h"
+#include "view/skeeto_xhair_texture.h"
 #include "view/skeeto_xhair_engine.h"
 #include "clientux/system/skeeto_force_cvars.h"
 
 extern void XhairNotifyChanged();
 extern void XhairTick();
 extern bool g_optGunDebugSpread;
-extern char g_texXhairRecoveryBlockedMat[80];
-extern int g_texXhairRecoveryCount;
-extern DWORD g_texXhairCreateRetryAt;
-extern int g_texXhairCreateFailures;
-
 extern bool g_reachAnimSuppress;
 extern DWORD g_reachAnimHoldUntil;
 extern int g_reachLogLeft;
-extern char g_texXhairBound[80];
 static constexpr int kSfxVolStep = 10;
 
 void XhairToggleHideOnReachFromMenu() {
@@ -155,11 +149,7 @@ static void MenuAdjustTextureCrosshair(int dir) {
 		else idx = (idx + (step < 0 ? g_texXhairCount - 1 : 1)) % g_texXhairCount;
 		strncpy(g_xhairSettings.textureMaterial, g_texXhairList[idx], sizeof(g_xhairSettings.textureMaterial) - 1);
 		g_xhairSettings.textureMaterial[sizeof(g_xhairSettings.textureMaterial) - 1] = 0;
-		g_texXhairBound[0] = 0;
-		g_texXhairRecoveryBlockedMat[0] = 0;
-		g_texXhairRecoveryCount = 0;
-		g_texXhairCreateRetryAt = 0;
-		g_texXhairCreateFailures = 0;
+		TexXhairForgetBinding();
 		TexXhairApplyCurrentOrDefault();
 		ClampXhair();
 		SaveSettings();
@@ -353,10 +343,7 @@ bool XhairMenuKey(int digit) {
 	case TextureCrosshairMenuAction::Toggle:
 		g_xhairSettings.textureEnabled = !g_xhairSettings.textureEnabled;
 		if (g_xhairSettings.textureEnabled) {
-			g_texXhairRecoveryBlockedMat[0] = 0;
-			g_texXhairRecoveryCount = 0;
-			g_texXhairCreateRetryAt = 0;
-			g_texXhairCreateFailures = 0;
+			TexXhairClearRetry();
 			TexXhairRefreshList();
 			TexXhairPickCurrent();
 		}

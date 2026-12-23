@@ -3,6 +3,7 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "menu/shell/skeeto_menu_page_ids.h"
 #include "hud/satellite/skeeto_hud.h"
 #include "hud/shared/skeeto_interaction_skin.h"
 #include "shared/skeeto_runtime.h"

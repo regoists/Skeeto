@@ -90,8 +90,9 @@ static void CheckReader() {
     assert(settings.Next() && !settings.IsDuplicate());
     assert(settings.Next() && settings.IsDuplicate());
     assert(strlen(settings.Next()) == 191 && strlen(settings.Next()) == 4);
-    assert(!settings.Next());
+    assert(!settings.Next() && !settings.ReadFailed());
     settings.Close();
+    assert(!settings.ReadFailed());
 
     Write(path, "chapter_stats_alpha=79\r\nchapter_stats_alpha=87\r\n");
     assert(settings.Open(path));

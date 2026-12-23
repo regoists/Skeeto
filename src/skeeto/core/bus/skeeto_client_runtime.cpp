@@ -119,6 +119,7 @@
 #include "view/skeeto_xhair_palette.h"
 #include "view/skeeto_xhair_surface.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
+#include "bus/helpers/skeeto_hud_mat_cache.h"
 #ifdef _MSC_VER
 #pragma comment(lib, "gdiplus.lib")
 #pragma comment(lib, "ole32.lib")
@@ -590,14 +591,6 @@ std::atomic<int> g_dbgObsMode{ -1 };
 static std::atomic<int> g_dbgIncap{ -1 };
 // Post-mission / transition: skip TeamHud + entity HUD that hit vgui surface hard while stats UI is up.
 bool g_hudPostMissionQuiet = false;
-int g_hudMatCreatesThisPaint = 0;
-int g_hudMatCreateTotal = 0; // lifetime CreateNewTextureID (TeamHud / SurfHudMat)
-bool g_hudMatTouchedThisPaint = false;
-unsigned int g_surfTextureDrawFaults = 0;
-unsigned int g_surfTextureQueryFaults = 0;
-unsigned int g_surfTextureCreateFaults = 0;
-int g_hudMatInvalidations = 0;
-unsigned int g_texXhairInvalidations = 0;
 std::atomic<DWORD> g_renderProbeUntil{0};
 unsigned int g_renderProbeFrames = 0;
 unsigned int g_renderProbeSlowFrames = 0;
@@ -605,9 +598,6 @@ unsigned long long g_renderProbeMaxTotalUs = 0;
 unsigned long long g_renderProbeMaxOrigUs = 0;
 unsigned long long g_renderProbeMaxSkeetoUs = 0;
 LONGLONG g_renderProbeQpcFreq = 0;
-static constexpr int kHudMatCreateBudgetPerPaint = 2;
-static constexpr int kHudMatCreateLifeMax = 64; // faces+sheets+few icon_* only; was unbounded
-static constexpr unsigned int kHudMatSoftInvalidationLifeMax = 8;
 std::atomic<bool> g_paintInGame{ false };
 std::atomic<bool> g_paintConnected{ false };
 std::atomic<bool> g_paintLoading{ false };
@@ -1322,6 +1312,13 @@ static void LoadSettings() {
 		settings.IsDuplicate(); // Track legacy duplicates for rewrite; dispatch still sees every line.
 	}
 	settings.Close();
+	if (settings.ReadFailed()) {
+		// A key may already have been applied. Finish the usual finalizers, but
+		// never rewrite or migrate from this incomplete read.
+		BlockSettingsSaves();
+		OutputDebugStringA("skeeto: settings read failed; saving disabled for this session");
+		Log("settings: read failed; saving disabled for this session (%s)", path);
+	}
 	if (OverlayHudSettingsLoadEnd()) {
 		RequestDeferredSettingsSave(GetTickCount());
 	}
@@ -1447,7 +1444,8 @@ static void LoadSettings() {
 		g_optClientNoCorpseCi = false;
 	if (g_optClientDspLock && g_optGunFeel)
 		g_optGunFeel = false;
-	if (migratedLegacySettings || ElimHudSettingsNeedsSaveRewrite() || settings.SkippedDuplicates())
+	if (!settings.ReadFailed()
+		&& (migratedLegacySettings || ElimHudSettingsNeedsSaveRewrite() || settings.SkippedDuplicates()))
 		SaveSettings();
 	if (g_chapStatsSettings.enabled && g_chapStatsSettings.score)
 		ChapStatsScoreLoad();
@@ -2703,22 +2701,11 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		SilentSiWarningHudPaint();
 		if (customHudVisible && (g_optClientTongueCutHud || HudMenuPage(kMenuPageTongueCutHud)))
 			TongueCutHudPaint();
-		if (g_optClientLowAmmoSound || g_optClientEmptyMagSound || g_optClientShellImpact || g_optGunReverb || g_optGunFeel)
-			ClientUxLowAmmoPaintTick();
 		if (ClientUxDelayedSfxPending()) ClientUxPumpDelayedSfx();
 		if (g_optClientLowHealthCue) ClientUxHealthCuePaintTick();
 		if (ScriptExtrasActive()) ScriptExtrasPaint();
-		HitFeedbackBloodSplatPaint();
 		if (ClientUxScreenFadePending()) ClientUxPaintScreenFade();
 		if (customHudVisible && HudWantsDraw(g_optCustomDirectorHud, 17)) DirectorHudPaint();
-		if (customHudVisible && HudWantsDraw(g_optLocalDirector, kMenuPageLocalDirector))
-			ListenDirectorPanelPaint();
-		if (skeeto_nav::BugBoxesWanted() && !g_optPauseSampling && MenuEnsureSurf()) {
-			SurfFillFlush();
-			SurfDrawColorInvalidate();
-			skeeto_nav::PaintBug();
-			SurfDrawColorInvalidate();
-		}
 		// Throw-landing prediction (Trace) and the acid scan are paused with the HUDs.
 		if (g_optClientThrowLand && !g_optPauseSampling && (worldHudVisible || HazHudThrowNotifyWanted()))
 			ClientUxPaintThrowLand();
@@ -2766,6 +2753,21 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 		TabBoardPaint(true);
 	} else if (stockHudAvatars && !gameUiVisible) {
 		ChapStatsAvatarPrefetch(false, true);
+	}
+	// These consumers are not HUD visibility. Keep them on this Paint phase even
+	// when no custom HUD opened the block above, and never tick them twice.
+	if (!g_hudPostMissionQuiet && !gameUiVisible) {
+		if (g_optClientLowAmmoSound || g_optClientEmptyMagSound || g_optClientShellImpact || g_optGunReverb || g_optGunFeel)
+			ClientUxLowAmmoPaintTick();
+		HitFeedbackBloodSplatPaint();
+		if (!HudCustomHidden() && HudWantsDraw(g_optLocalDirector, kMenuPageLocalDirector))
+			ListenDirectorPanelPaint();
+		if (skeeto_nav::BugBoxesWanted() && !g_optPauseSampling && MenuEnsureSurf()) {
+			SurfFillFlush();
+			SurfDrawColorInvalidate();
+			skeeto_nav::PaintBug();
+			SurfDrawColorInvalidate();
+		}
 	}
 	// Rainie can start on mission_lost, which intentionally silences other HUDs.
 	// This short text notice owns its gate and must also draw during that quiet.
@@ -3039,18 +3041,6 @@ static void InputFocusTick() {
 
 
 
-// Engine HUD texture crosshair. Does not touch itempickup.res / r_screenoverlay.
-// Material list + refresh: skeeto_surf_helpers.cpp (skeeto_tex_xhair_externs.h).
-int g_texXhairId = -1;
-char g_texXhairBound[80]{};
-int g_texXhairW = 0;
-int g_texXhairH = 0;
-int g_texXhairProbeMisses = 0;
-DWORD g_texXhairProbeAt = 0;
-int g_texXhairRecoveryCount = 0;
-char g_texXhairRecoveryBlockedMat[80]{};
-DWORD g_texXhairCreateRetryAt = 0;
-int g_texXhairCreateFailures = 0;
 // Resolution-aware menu scale. 100% means the established 1080p size; higher
 // resolutions grow proportionally, while the design fit remains a hard cap for
 // small/windowed clients.

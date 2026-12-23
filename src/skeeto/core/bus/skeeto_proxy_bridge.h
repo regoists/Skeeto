@@ -2,7 +2,7 @@
 // Cross-TU bridge for satellite modules.
 // Engine/Surf helpers: skeeto_engine_helpers.h / skeeto_surf_helpers.h
 // Feature options: each module's *_externs.h — do not pile business g_opt* here.
-// HUD tex-xhair list: skeeto_tex_xhair_externs.h (defs in skeeto_surf_helpers.cpp).
+// Texture crosshair list and binding: view/skeeto_xhair_texture.h
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "menu/shell/skeeto_menu_layout.h"

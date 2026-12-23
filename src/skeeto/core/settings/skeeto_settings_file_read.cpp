@@ -11,6 +11,7 @@ bool SettingsFileRead::Open(const char* path) {
 	Close();
 	stream_ = fopen(path, "r");
 	unreadable_ = !stream_ && errno != ENOENT;
+	readFailed_ = false;
 	inComment_ = false;
 	seenCount_ = 0;
 	skippedDuplicates_ = false;
@@ -19,6 +20,8 @@ bool SettingsFileRead::Open(const char* path) {
 
 void SettingsFileRead::Close() {
 	if (stream_) {
+		if (ferror(stream_))
+			readFailed_ = true;
 		fclose(stream_);
 		stream_ = nullptr;
 	}
@@ -35,6 +38,8 @@ char* SettingsFileRead::Next() {
 			continue;
 		return line_;
 	}
+	if (stream_ && ferror(stream_))
+		readFailed_ = true;
 	return nullptr;
 }
 

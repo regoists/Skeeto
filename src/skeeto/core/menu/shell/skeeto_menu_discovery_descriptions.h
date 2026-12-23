@@ -1,4 +1,5 @@
 #pragma once
+#include "menu/shell/skeeto_menu_page_ids.h"
 #include "shared/skeeto_ui_text.h"
 // Build-time catalog descriptions; names/order/targets remain in the menus.
 // Generated catalog references these immutable Chinese strings, with English

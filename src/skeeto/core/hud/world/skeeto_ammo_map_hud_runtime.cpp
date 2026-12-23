@@ -2,6 +2,7 @@
 #include "hud/world/skeeto_ammo_map_hud_runtime.h"
 
 #include "hud/satellite/skeeto_hud.h"
+#include "menu/shell/skeeto_menu_page_ids.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "hud/ammo/skeeto_overlay_frame.h"
 

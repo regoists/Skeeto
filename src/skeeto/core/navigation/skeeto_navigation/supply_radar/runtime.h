@@ -62,7 +62,8 @@ struct StockModels {
 static StockModels stockModels;
 static int utilityModelKeys[sizeof items::utilityModels/sizeof items::utilityModels[0]];
 static unsigned nextUtilityModelProbe;
-static map_supply::Map supplyHints;static Blob supplyBytes;static void* supplyFile;static unsigned supplyRead;
+static void ResetDisplay();
+#include "navigation/skeeto_navigation/map_metadata.h"
 // live: the HUD may be drawn this frame (false while any menu/console is open); playerValid: the last evaluation found a
 // valid survivor/spectator source and is kept while Tick pauses for a menu (used for the status line and edit start).
 static bool live,playerValid,mapPending;static unsigned lastTick;
@@ -703,11 +704,11 @@ static bool Configure(){
     camera_origin::Configure(engine);directionSurfaceReady=DirectionPolygonABI(surface);
     radarReady=true;return true;
 }
-static void StartMapNamed(const char* name){
+static void RefreshRadar(){
     mapPending=false;Configure();
     if(options::values[options::Enable])Log("Supply radar configure: %s (code %d)",radarReady?"ready":"rejected",configureFail);
-    StartMap(name);
 }
+static void StartMapNamed(const char* name){RefreshRadar();StartMap(name);}
 static void TickSupplyIdentity(unsigned now,bool minimapItems,bool minimapLaser,bool routeGoals){
     if((!supplyScanReady&&!routeGoals)||(lastIdentityTick&&now-lastIdentityTick<25))return;
     lastIdentityTick=now;

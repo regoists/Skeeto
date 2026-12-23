@@ -17,6 +17,7 @@
 #include "bus/helpers/skeeto_memread.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/skeeto_host.h"
+#include "menu/shell/skeeto_menu_page_ids.h"
 #include "shared/skeeto_runtime.h"
 #include <Windows.h>
 #include <atomic>

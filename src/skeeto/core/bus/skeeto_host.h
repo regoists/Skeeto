@@ -1,5 +1,5 @@
 #pragma once
-#include "menu/shell/skeeto_menu_page_ids.h"
+#include "clientux/system/skeeto_netvars.h"
 #include "shared/skeeto_ui_text.h"
 #include "shared/skeeto_runtime.h"
 #include <Windows.h>
@@ -23,16 +23,6 @@ inline bool PlayerInfoIsBot(const PlayerInfo& pi) {
 
 extern void* g_engine;
 extern void* g_entlist;
-extern int g_offTeam, g_offHealth, g_offMaxHealth, g_offLifeState, g_offClip1;
-extern int g_offZombieClass, g_offIsGhost, g_offTankLookAtPlayer;
-extern int g_offUpgradeBitVec, g_offUpgradedAmmo, g_offHasDualWeapons;
-extern int g_offAmmoType, g_offMyWeapons, g_offAmmo, g_offHanging, g_offThirdStrike;
-extern int g_offClientIntensity;
-extern int g_offTongueOwner, g_offPounceAttacker, g_offJockeyAttacker, g_offJockeyVictim;
-extern int g_offCarryAttacker, g_offPummelAttacker, g_offHangingTongue;
-extern int g_offReviveOwner, g_offProgStart, g_offProgDur, g_offModelIndex;
-extern int g_offEffects, g_offOwnerEntity;
-extern int g_offSurvivorCharacter, g_offObserverMode, g_offIsIncapacitated;
 extern bool g_menuVisible, g_menuParked;
 extern bool g_optPauseSampling;
 extern int g_hudResolutionScalePct;
@@ -100,20 +90,6 @@ constexpr int kFontFlagOutline = 0x200;
 
 constexpr int kBotNameCount = 8;
 constexpr int kBotNameMaxUnits = 23;
-constexpr int kHudMatMax = 256;
-struct HudMatCache {
-	char name[72];
-	int id;
-	int tw;
-	int th;
-	uint8_t probeMisses;
-	bool retry;
-	// Unused: LevelInit drops every id. Kept so cache records stay POD-stable.
-	bool rebind;
-};
-
-void HudMatOnLevelInit();
-
 extern bool g_worldHudRealism;
 extern bool g_optWitchStartle;
 extern bool g_optWorldRescue;
@@ -172,18 +148,8 @@ extern std::atomic<int> g_dbgLifeState;
 extern std::atomic<int> g_dbgLocalTeam;
 extern std::atomic<int> g_dbgObsMode;
 extern char g_elimLastMap[64];
-extern HudMatCache g_hudMat[kHudMatMax];
-extern int g_hudMatN;
 extern unsigned long g_hudSubFont;
 extern int g_hudSubFontTall;
-extern int g_offActiveWeapon;
-extern int g_offCustomAbility;
-extern int g_offFlags;
-extern int g_offIsAttemptingToPounce;
-extern int g_offIsLunging;
-extern int g_offOrigin;
-extern int g_offViewOffset;
-extern int g_offZombieClass;
 extern bool g_optAmmoHudClipOnly;
 extern bool g_optAmmoHudSecClip;
 extern bool g_optElim;

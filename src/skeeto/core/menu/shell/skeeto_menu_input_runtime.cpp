@@ -198,7 +198,6 @@ static void MenuAdjustCurrentPage(int dir) {
 	if (AudioClientMenuAdjust(dir)) return;
 	if (g_menuPage == kMenuPageParryFlash) return;
 	if (FreeCamMenuAdjust(dir)) return;
-	if (LocalListenHubMenuAdjust(dir)) return;
 }
 
 static void MenuOnVk(DWORD vk) {
@@ -967,62 +966,73 @@ void MenuPollPaintKeys() {
 	}
 }
 
+static void (*MenuHudMoveNudge(int page))(int, int) {
+	struct Route { int page; void (*nudge)(int, int); };
+	static const Route kRoutes[] = {
+		{kMenuPageElimHud, ElimNudgeScreen},
+		{kMenuPageWorldClock, ClockNudgeScreen},
+		{kMenuPageSpeed, SpeedNudgeScreen},
+		{kMenuPageRoundTimer, TimerNudgeScreen},
+		{kMenuPageTeamHealth, TeamHudNudgeScreen},
+		{kMenuPageDirectorHud, DirHudNudgeScreen},
+		{kMenuPageExtraAmmoHud, AmmoHudNudgeScreen},
+		{kMenuPageItemHud, ItemHudNudgeScreen},
+		{kMenuPageMapProgressHud, MapHudNudgeScreen},
+		{kMenuPageControlHud, CapHudNudgeScreen},
+		{kMenuPageRescueProgressHud, ReviveHudNudgeScreen},
+		{kMenuPageTankTargetHud, TankTargetHudNudgeScreen},
+		{kMenuPageDamageSourceHud, DamageSourceHudNudgeScreen},
+		{kMenuPageDamageKillHud, DamageKillHudNudgeCounter},
+		{kMenuPageFriendlyFireHud, FriendlyFireHudNudgeScreen},
+		{kMenuPageSiAggroHud, SiAggroHudNudgeScreen},
+		{kMenuPageWitchRageHud, WitchRageHudNudgeScreen},
+		{kMenuPageBossDmgBoardHud, BossDmgBoardNudgeScreen},
+		{kMenuPageIgniteHud, IgniteHudNudgeScreen},
+		{kMenuPageWitchHpHud, WitchHpHudNudgeScreen},
+		{kMenuPageInteractHud, InteractHudNudgeScreen},
+		{kMenuPageAdrenalineHud, AdrenHudNudgeScreen},
+		{kMenuPageShoveHud, ShoveHudNudgeScreen},
+		{kMenuPageFireGateHud, FireGateHudNudgeScreen},
+		{kMenuPageHazardHud, HazHudNudgeScreen},
+		{kMenuPageFinaleHud, FinaleHudNudgeScreen},
+		{kMenuPageTankSpawnNotice, TankNoticeHudNudgeScreen},
+		{kMenuPageDirectorPhaseHud, DirectorPhaseHudNudgeScreen},
+		{kMenuPageLocalDirector, LocalDirectorNudgeScreen},
+		{kMenuPageKillStreakHud, KillStreakHudNudgeScreen},
+		{kMenuPageNetGraphHud, NetGraphHudNudgeScreen},
+		{kMenuPageMemoryHud, MemoryHudNudgeScreen},
+		{kMenuPageSiPresenceHud, SiPresenceHudNudgeScreen},
+		{kMenuPageBossPresenceHud, BossPresenceHudNudgeScreen},
+		{kMenuPageThrowNoticeHud, ThrowNoticeHudNudgeScreen},
+		{kMenuPageVoiceHud, VoiceHudNudgeScreen},
+		{kMenuPageUpgradeAmmoHud, UpgradeAmmoHudNudgeScreen},
+		{kMenuPageBwSelfHud, BwSelfHudNudgeScreen},
+		{kMenuPageKillFeed, KillFeedNudgeScreen},
+		{kMenuPageWitchStartleHud, WitchStartleHudNudgeScreen},
+		{kMenuPageLaserRoundNotice, LaserRoundHudNudgeScreen},
+		{kMenuPageSupplyScanHud, SupplyScanHudNudgeScreen},
+		{kMenuPageTankRockNotice, TankRockNoticeHudNudgeScreen},
+	};
+	for (const Route& route : kRoutes)
+		if (route.page == page) return route.nudge;
+	return nullptr;
+}
+
 static void MenuTickElimNudge() {
 	static DWORD start = 0;
 	static DWORD last = 0;
-	const bool elim = g_menuPage == kMenuPageElimHud;
-	const bool clock = g_menuPage == kMenuPageWorldClock;
 	const bool chatPosition = g_menuPage == kMenuPageChatUiPosition;
-	const bool speed = g_menuPage == kMenuPageSpeed;
-	const bool timer = g_menuPage == kMenuPageRoundTimer;
-	const bool team = g_menuPage == kMenuPageTeamHealth;
-	const bool dirhud = g_menuPage == kMenuPageDirectorHud;
-	const bool ammo = g_menuPage == kMenuPageExtraAmmoHud;
-	const bool itemhud = g_menuPage == kMenuPageItemHud;
-	const bool maphud = g_menuPage == kMenuPageMapProgressHud;
-	const bool caphud = g_menuPage == kMenuPageControlHud;
-	const bool revhud = g_menuPage == kMenuPageRescueProgressHud;
-	const bool tanktargethud = g_menuPage == kMenuPageTankTargetHud;
-	const bool damageSourceHud = g_menuPage == kMenuPageDamageSourceHud;
-	const bool friendlyFireHud = g_menuPage == kMenuPageFriendlyFireHud;
-	const bool siAggroHud = g_menuPage == kMenuPageSiAggroHud;
-	const bool witchRageHud = g_menuPage == kMenuPageWitchRageHud;
-	const bool bossDmgBoardHud = g_menuPage == kMenuPageBossDmgBoardHud;
-	const bool damageKillHud = g_menuPage == kMenuPageDamageKillHud;
-	const bool igniteHud = g_menuPage == kMenuPageIgniteHud;
-	const bool witchHpHud = g_menuPage == kMenuPageWitchHpHud;
-	const bool interacthud = g_menuPage == kMenuPageInteractHud;
 	const bool ammoseg = g_menuPage == kMenuPageAmmoGfxHud && g_ammoGfxStyle == 1;
-	const bool adrenhud = g_menuPage == kMenuPageAdrenalineHud;
-	const bool shovehud = g_menuPage == kMenuPageShoveHud;
-	const bool firegate = g_menuPage == kMenuPageFireGateHud;
-	const bool hazhud = g_menuPage == kMenuPageHazardHud;
-	const bool finale = g_menuPage == kMenuPageFinaleHud;
 	const bool lastnotice = g_menuPage == kMenuPageLastMusic && LastMusicMenuOptions().adjustSelection==2;
-	const bool tanknotice = g_menuPage == kMenuPageTankSpawnNotice;
-	const bool dirphase = g_menuPage == kMenuPageDirectorPhaseHud;
 	const bool routeprogress = g_menuPage == kMenuPageRouteProgressHud;
-	const bool killstreak = g_menuPage == kMenuPageKillStreakHud;
-	const bool netgraphhud = g_menuPage == kMenuPageNetGraphHud;
-	const bool memoryhud = g_menuPage == kMenuPageMemoryHud;
 	const bool cachehud = g_optCacheOffload && g_menuPage == kMenuPageCacheOffload;
-	const bool sipresencehud = g_menuPage == kMenuPageSiPresenceHud || g_menuPage == kMenuPageBossPresenceHud;
-	const bool throwhud = g_menuPage == kMenuPageThrowNoticeHud;
-	const bool voicehud = g_menuPage == kMenuPageVoiceHud;
-	const bool upgradeammohud = g_menuPage == kMenuPageUpgradeAmmoHud;
-	const bool bwselfhud = g_menuPage == kMenuPageBwSelfHud;
-	const bool killfeed = g_menuPage == kMenuPageKillFeed;
 	const bool matealert = g_menuPage == kMenuPageMateLast || g_menuPage == kMenuPageMateLow || g_menuPage == kMenuPageMateSave;
-	const bool witchstartle = g_menuPage == kMenuPageWitchStartleHud;
-	const bool laserround = g_menuPage == kMenuPageLaserRoundNotice;
-	const bool supplyhud = g_menuPage == kMenuPageSupplyScanHud;
-	const bool localdirector = g_menuPage == kMenuPageLocalDirector;
-	const bool tankrock = g_menuPage == kMenuPageTankRockNotice;
 	const bool siwarn = g_menuPage == kMenuPageSiWarningHud;
 	const bool tonguecut = g_menuPage == kMenuPageTongueCutHud;
 	const bool scorehud = g_menuPage == kMenuPageChapStatsScoreHud;
 	const auto* overlayhud = OverlayHudRootMenuItemForPage(g_menuPage);
-	if (!g_menuVisible || g_menuParked || (!elim && !clock && !chatPosition && !speed && !timer && !team && !dirhud && !ammo && !itemhud && !maphud && !caphud && !revhud && !tanktargethud && !damageSourceHud && !friendlyFireHud && !siAggroHud && !witchRageHud && !bossDmgBoardHud && !damageKillHud && !igniteHud && !witchHpHud && !adrenhud && !shovehud && !firegate && !hazhud && !finale && !tanknotice && !lastnotice && !dirphase && !routeprogress && !killstreak && !netgraphhud && !memoryhud && !cachehud && !sipresencehud && !throwhud && !voicehud && !upgradeammohud && !bwselfhud && !killfeed && !matealert && !witchstartle && !laserround && !supplyhud && !tankrock && !siwarn && !tonguecut && !interacthud && !ammoseg && !scorehud && !overlayhud && !localdirector)) {
+	void (*conventional)(int, int) = MenuHudMoveNudge(g_menuPage);
+	if (!g_menuVisible || g_menuParked || (!conventional && !chatPosition && !lastnotice && !routeprogress && !cachehud && !matealert && !siwarn && !tonguecut && !ammoseg && !scorehud && !overlayhud)) {
 		start = 0;
 		return;
 	}
@@ -1040,71 +1050,29 @@ static void MenuTickElimNudge() {
 	const DWORD now = GetTickCount();
 	auto apply = [&]() {
 		if (chatPosition) NativeUiMenuNudge(dx,dy,fast);
-		else if (clock) ClockNudgeScreen(dx * step, dy * step);
-		else if (speed) SpeedNudgeScreen(dx * step, dy * step);
-		else if (timer) TimerNudgeScreen(dx * step, dy * step);
-		else if (team) TeamHudNudgeScreen(dx * step, dy * step);
-		else if (dirhud) DirHudNudgeScreen(dx * step, dy * step);
-		else if (ammo) AmmoHudNudgeScreen(dx * step, dy * step);
-		else if (itemhud) ItemHudNudgeScreen(dx * step, dy * step);
-		else if (maphud) MapHudNudgeScreen(dx * step, dy * step);
-		else if (caphud) CapHudNudgeScreen(dx * step, dy * step);
-		else if (revhud) ReviveHudNudgeScreen(dx * step, dy * step);
-		else if (tanktargethud) TankTargetHudNudgeScreen(dx * step, dy * step);
-		else if (damageSourceHud) DamageSourceHudNudgeScreen(dx * step, dy * step);
-		else if (damageKillHud) DamageKillHudNudgeCounter(dx * step, dy * step);
-		else if (friendlyFireHud) FriendlyFireHudNudgeScreen(dx * step, dy * step);
-		else if (siAggroHud) SiAggroHudNudgeScreen(dx * step, dy * step);
-		else if (witchRageHud) WitchRageHudNudgeScreen(dx * step, dy * step);
-		else if (bossDmgBoardHud) BossDmgBoardNudgeScreen(dx * step, dy * step);
-		else if (igniteHud) IgniteHudNudgeScreen(dx * step, dy * step);
-		else if (witchHpHud) WitchHpHudNudgeScreen(dx * step, dy * step);
-		else if (interacthud) InteractHudNudgeScreen(dx * step, dy * step);
-		else if (ammoseg) { AmmoSegHudNudgeScreen(dx * step, dy * step); ClampAmmoSegHud(); SaveSettings(); }
+		else if (conventional) conventional(dx * step, dy * step);
+		else if (ammoseg) { AmmoSegHudNudgeScreen(dx * step, dy * step); ClampAmmoSegHud(); }
 		else if (overlayhud) {
 			const auto& placement = overlayhud->placement;
 			placement.offsetX = ClampAdd(placement.offsetX, dx * step, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
 			placement.offsetY = ClampAdd(placement.offsetY, dy * step, -kOverlayHudOffsetLimit, kOverlayHudOffsetLimit);
-			SaveSettings();
+			RequestDeferredSettingsSave(GetTickCount() + 400u);
 		}
-		else if (adrenhud) AdrenHudNudgeScreen(dx * step, dy * step);
-		else if (shovehud) ShoveHudNudgeScreen(dx * step, dy * step);
-		else if (firegate) FireGateHudNudgeScreen(dx * step, dy * step);
-		else if (hazhud) HazHudNudgeScreen(dx * step, dy * step);
-		else if (finale) FinaleHudNudgeScreen(dx * step, dy * step);
-		else if (tanknotice) TankNoticeHudNudgeScreen(dx * step, dy * step);
 		else if (lastnotice) LastMusicNudgeNotice(dx * step, dy * step);
-		else if (dirphase) DirectorPhaseHudNudgeScreen(dx * step, dy * step);
-		else if (localdirector) LocalDirectorNudgeScreen(dx * step, dy * step);
 		else if (routeprogress) HudNudgeAbs(&g_routeProgressAbs, &g_routeProgressX, &g_routeProgressY, 4, dx * step, dy * step);
-		else if (killstreak) KillStreakHudNudgeScreen(dx * step, dy * step);
-		else if (netgraphhud) NetGraphHudNudgeScreen(dx * step, dy * step);
-		else if (memoryhud) MemoryHudNudgeScreen(dx * step, dy * step);
 		else if (cachehud) HudNudgeAbs(&g_cacheHudAbs, &g_cacheHudOffX, &g_cacheHudOffY,
 			g_cacheHudAlign, dx * step, dy * step);
-		else if (g_menuPage == kMenuPageBossPresenceHud) BossPresenceHudNudgeScreen(dx * step, dy * step);
-		else if (sipresencehud) SiPresenceHudNudgeScreen(dx * step, dy * step);
-		else if (throwhud) ThrowNoticeHudNudgeScreen(dx * step, dy * step);
-		else if (voicehud) VoiceHudNudgeScreen(dx * step, dy * step);
-		else if (upgradeammohud) UpgradeAmmoHudNudgeScreen(dx * step, dy * step);
-		else if (bwselfhud) BwSelfHudNudgeScreen(dx * step, dy * step);
-		else if (killfeed) KillFeedNudgeScreen(dx * step, dy * step);
 		else if (matealert) {
 			const int kind = g_menuPage == kMenuPageMateLast ? 0 : (g_menuPage == kMenuPageMateLow ? 1 : 2);
 			MateAlertNudgeScreen(kind, dx * step, dy * step);
 		}
-		else if (witchstartle) WitchStartleHudNudgeScreen(dx * step, dy * step);
-		else if (laserround) LaserRoundHudNudgeScreen(dx * step, dy * step);
-		else if (supplyhud) SupplyScanHudNudgeScreen(dx * step, dy * step);
-		else if (tankrock) TankRockNoticeHudNudgeScreen(dx * step, dy * step);
-		else if (siwarn) { HudNudgeAbs(&g_siWarnAbs, &g_siWarnOffX, &g_siWarnOffY, g_siWarnAlign, dx * step, dy * step); ClampSiWarningHud(); SaveSettings(); }
-		else if (tonguecut) { HudNudgeAbs(&g_tongueCutAbs, &g_tongueCutOffX, &g_tongueCutOffY, g_tongueCutAlign, dx * step, dy * step); ClampTongueCutHud(); SaveSettings(); }
+		else if (siwarn) { HudNudgeAbs(&g_siWarnAbs, &g_siWarnOffX, &g_siWarnOffY, g_siWarnAlign, dx * step, dy * step); ClampSiWarningHud(); }
+		else if (tonguecut) { HudNudgeAbs(&g_tongueCutAbs, &g_tongueCutOffX, &g_tongueCutOffY, g_tongueCutAlign, dx * step, dy * step); ClampTongueCutHud(); }
 		else if (scorehud) {
 			if (ChapStatsScoreHudNudgeScreen(dx * step, dy * step)) {
 				RequestDeferredSettingsSave(GetTickCount() + 400u);
 			}
 		}
-		else ElimNudgeScreen(dx * step, dy * step);
 	};
 	if (!start) {
 		start = now;

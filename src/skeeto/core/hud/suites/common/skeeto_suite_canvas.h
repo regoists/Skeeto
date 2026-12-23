@@ -1,6 +1,7 @@
 #pragma once
 // Frame state and design-unit drawing shared by the suite layouts.
 #include "hud/suites/common/skeeto_suite_def.h"
+#include "hud/satellite/skeeto_hud.h"
 #include "hud/team/skeeto_team_hud_icons.h"
 #include "settings/skeeto_hud_gate_settings.h"
 #include "shared/skeeto_ui_text.h"

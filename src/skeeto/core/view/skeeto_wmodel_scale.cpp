@@ -105,10 +105,34 @@ static int g_wmsCommonCursor = 1;
 static bool g_wmsLoggedOnce = false;
 static float g_wmsDesiredScale[2048];
 static uint8_t g_wmsManaged[2048]; // 0 none, 1 field (player SI), 2 bone (AI SI/common)
+static int g_wmsHandle[2048]; // full GetRefEHandle of the entity we scaled
 
 static void WModelScaleClearManaged() {
 	memset(g_wmsManaged, 0, sizeof(g_wmsManaged));
+	memset(g_wmsHandle, 0, sizeof(g_wmsHandle));
 	for (int i = 0; i < 2048; ++i) g_wmsDesiredScale[i] = 1.f;
+}
+
+// Same accessor as the Build index lookup: vtable[2] GetRefEHandle, no IsExec.
+static int WModelScaleReadHandle(void* ent) {
+	if (!ent) return 0;
+	void** vt = nullptr;
+	if (!EntRead(ent, 0, &vt) || !vt) return 0;
+	using Fn = const unsigned long*(__thiscall*)(void*);
+	auto fn = (Fn)vt[2];
+	if (!fn) return 0;
+	const unsigned long* ph = nullptr;
+	__try { ph = fn(ent); }
+	__except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
+	unsigned long handle = 0;
+	if (!ph || !skmem::Copy(&handle, ph, sizeof(handle)) || handle == 0xFFFFFFFFul)
+		return 0;
+	return (int)handle;
+}
+
+static bool WModelScaleOwns(int idx, void* ent) {
+	return idx >= 1 && idx < 2048 && ent && g_wmsHandle[idx]
+		&& EntGet(idx) == ent && WModelScaleReadHandle(ent) == g_wmsHandle[idx];
 }
 
 static void HookedModelScaleProxy(const void* data, void* entity, void* out) {
@@ -127,7 +151,7 @@ static void HookedModelScaleProxy(const void* data, void* entity, void* out) {
 	original(data, entity, out);
 	if (!g_wmsProxyArmed || !g_optWModelScale) return;
 	const int id = value->objectId;
-	if (id < 1 || id >= 2048 || !g_wmsManaged[id]) return;
+	if (id < 1 || id >= 2048 || !g_wmsManaged[id] || !WModelScaleOwns(id, entity)) return;
 	if (g_wmsManaged[id] == 2) {
 		*static_cast<float*>(out) = 1.f;
 		return;
@@ -221,19 +245,9 @@ static WModelBuildFn WModelScaleFindBuildOriginal(void* self) {
 // Build hot path: resolve index without IsExec/VirtualQuery. Entity already entered
 // BuildTransformations, so trust vtable[2] GetRefEHandle and confirm via EntGet.
 static int WModelScaleIndexOf(void* ent) {
-	if (!ent) return -1;
-	void** vt = nullptr;
-	if (!EntRead(ent, 0, &vt) || !vt) return -1;
-	using Fn = const unsigned long*(__thiscall*)(void*);
-	auto fn = (Fn)vt[2];
-	if (!fn) return -1;
-	const unsigned long* ph = nullptr;
-	__try { ph = fn(ent); }
-	__except (EXCEPTION_EXECUTE_HANDLER) { return -1; }
-	if (!ph) return -1;
-	unsigned long handle = 0;
-	if (!skmem::Copy(&handle, ph, sizeof(handle))) return -1;
-	const int idx = (int)(handle & 0xFFF);
+	const int handle = WModelScaleReadHandle(ent);
+	if (!handle) return -1;
+	const int idx = handle & 0xFFF;
 	if (idx >= 1 && idx < 2048 && EntGet(idx) == ent)
 		return idx;
 	return -1;
@@ -250,7 +264,7 @@ static void __fastcall Hooked_WModelBuild(void* self, void*, void* header,
 	const int idx = featureOn ? WModelScaleIndexOf(self) : -1;
 	float want = 1.f;
 	bool bone = false;
-	if (idx >= 1 && idx < 2048 && g_wmsManaged[idx] == 2) {
+	if (idx >= 1 && idx < 2048 && g_wmsManaged[idx] == 2 && WModelScaleOwns(idx, self)) {
 		want = g_wmsDesiredScale[idx];
 		bone = std::fabs(want - 1.f) > 0.0001f && (want == want);
 	}
@@ -348,10 +362,12 @@ static void WModelScaleWriteClientScale(void* ent, float scale) {
 static void WModelScaleClearSlot(int idx) {
 	if (idx < 1 || idx >= 2048 || !g_wmsManaged[idx]) return;
 	void* ent = EntGet(idx);
-	if (ent && EntReadable(ent))
+	// A reused slot belongs to a different handle. Drop our record and leave that entity alone.
+	if (ent && EntReadable(ent) && WModelScaleOwns(idx, ent))
 		WModelScaleWriteClientScale(ent, 1.f);
 	g_wmsManaged[idx] = 0;
 	g_wmsDesiredScale[idx] = 1.f;
+	g_wmsHandle[idx] = 0;
 }
 
 static void WModelScaleApplyOne(int idx, bool restore) {
@@ -360,13 +376,14 @@ static void WModelScaleApplyOne(int idx, bool restore) {
 		if (idx > 0 && idx < 2048) {
 			g_wmsManaged[idx] = 0;
 			g_wmsDesiredScale[idx] = 1.f;
+			g_wmsHandle[idx] = 0;
 		}
 		return;
 	}
 	const char* cn = EntNetClassName(idx);
 	const WModelScaleKind kind = WModelScaleClassify(cn, ent);
 	if (kind == WModelScaleKind::None) {
-		// Slot reused as survivor/other: force field back so sticky SI scale cannot linger.
+		// Slot reused as survivor/other: restore only the entity we scaled.
 		WModelScaleClearSlot(idx);
 		return;
 	}
@@ -378,8 +395,12 @@ static void WModelScaleApplyOne(int idx, bool restore) {
 	}
 
 	const bool bones = WModelScaleIsBoneClass(cn);
+	const int handle = WModelScaleReadHandle(ent);
+	if (!handle || (handle & 0xFFF) != idx)
+		return;
 	if (idx > 0 && idx < 2048) {
 		g_wmsDesiredScale[idx] = scale;
+		g_wmsHandle[idx] = restore ? 0 : handle;
 		g_wmsManaged[idx] = restore ? 0 : (bones ? 2 : 1);
 	}
 	if (bones) {

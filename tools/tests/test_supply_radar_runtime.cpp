@@ -422,4 +422,43 @@ static void NavigationCuesAndProgress(){
     Check(progress.percent==30&&!progress.soundPending,"late BSP hints preserve estimate and do not replay notices");
     progressEnabled=false;ResetProgress();n.Clear();
 }
-int main(){NavigationCuesAndProgress();MapNoticeSelection();GroundArrowDetail();DefaultsAndIsolation();LaserPrecache();FilteredDiscovery();RequestedSupplyLabels();StockSupplyInspection();SavedLayoutSurvivesMapCleanup();LiveEditing();MenuDrivenEditStart();ArtworkAndFonts();StatsLine();std::printf("%d runtime checks, %d failures\n",checks,failures);return failures?1:0;}
+// Minimal IFileSystem serving one in-memory BSP, so parses can be counted.
+static unsigned char fakeBsp[1100];static unsigned bspAt,bspOpens;
+static int __fastcall BspRead(void*,void*,void* out,int n,void*){
+    if(bspAt+unsigned(n)>sizeof fakeBsp)n=int(sizeof fakeBsp-bspAt);
+    std::memcpy(out,fakeBsp+bspAt,unsigned(n));bspAt+=unsigned(n);return n;
+}
+static void* __fastcall BspOpen(void*,void*,const char*,const char*,const char*){bspAt=0;++bspOpens;return fakeBsp;}
+static void __fastcall BspClose(void*,void*,void*){}
+static void __fastcall BspSeek(void*,void*,void*,int offset,int){bspAt=unsigned(offset);}
+static unsigned __fastcall BspTell(void*,void*,void*){return bspAt;}
+static unsigned __fastcall BspSize(void*,void*,void*){return sizeof fakeBsp;}
+static void SharedMapMetadata(){
+    const char lump[]="{\"classname\" \"worldspawn\"}\n";
+    auto put=[](unsigned at,int value){std::memcpy(fakeBsp+at,&value,4);};
+    std::memcpy(fakeBsp,"VBSP",4);put(4,21);put(8,1036);put(12,int(sizeof lump));
+    put(8+14*16,1036);std::memcpy(fakeBsp+1036,lump,sizeof lump);
+    static void* methods[8]={(void*)&BspRead,nullptr,(void*)&BspOpen,(void*)&BspClose,(void*)&BspSeek,(void*)&BspTell,nullptr,(void*)&BspSize};
+    static void** object=methods;
+    auto savedFilesystem=filesystem;filesystem=&object;
+    skeeto_nav::RadarResetDefaults();ClearMap();settings=controls::Settings{};
+    progressEnabled=true;CopyText(mapName,sizeof mapName,"c1m1_hotel");
+    unsigned now=1000;auto tick=[&now]{for(int i=0;i<8;++i)TickSharedMap(now+=100);};
+    tick();
+    Check(bspOpens==1&&supplyHints.loaded,"route goals parse the map once without the radar");
+    skeeto_nav::RadarSet(options::MapMetadata,0);skeeto_nav::RadarSet(0,1);tick();
+    Check(bspOpens==1&&supplyHints.loaded,"enabling the radar keeps the map already parsed for the route");
+    skeeto_nav::RadarSet(options::MapMetadata,1);radarReady=true;tick();
+    Check(bspOpens==2&&supplyHints.loaded,"radar supplies add exactly one parse");
+    skeeto_nav::RadarSet(0,0);
+    Check(supplyHints.loaded&&!live,"disabling the radar keeps route goals loaded");
+    tick();
+    Check(bspOpens==2&&supplyHints.loaded,"removing a consumer never reparses");
+    CopyText(mapName,sizeof mapName,"c1m2_streets");TickSharedMap(now+=100);
+    Check(bspOpens==3,"a new map starts its own parse");
+    progressEnabled=false;tick();
+    Check(!supplyHints.loaded&&!radarMap[0],"the last consumer releases the shared map");
+    std::printf("shared map parses: %u\n",bspOpens);
+    mapName[0]=0;filesystem=savedFilesystem;ClearMap();skeeto_nav::RadarResetDefaults();
+}
+int main(){SharedMapMetadata();NavigationCuesAndProgress();MapNoticeSelection();GroundArrowDetail();DefaultsAndIsolation();LaserPrecache();FilteredDiscovery();RequestedSupplyLabels();StockSupplyInspection();SavedLayoutSurvivesMapCleanup();LiveEditing();MenuDrivenEditStart();ArtworkAndFonts();StatsLine();std::printf("%d runtime checks, %d failures\n",checks,failures);return failures?1:0;}

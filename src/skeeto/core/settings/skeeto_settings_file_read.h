@@ -14,6 +14,9 @@ public:
 	bool IsOpen() const { return stream_ != nullptr; }
 	// The last Open failed for a reason other than the file not existing.
 	bool Unreadable() const { return unreadable_; }
+	// A read failed after Open. Distinct from a clean end of file, including a
+	// last line without a newline. Stays set after Close.
+	bool ReadFailed() const { return readFailed_; }
 	void Close();
 	char* Next();
 	bool IsDuplicate();
@@ -26,5 +29,6 @@ private:
 	int seenCount_ = 0;
 	bool skippedDuplicates_ = false;
 	bool unreadable_ = false;
+	bool readFailed_ = false;
 	bool inComment_ = false;
 };

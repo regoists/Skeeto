@@ -1,4 +1,5 @@
 #pragma once
+#include "menu/shell/skeeto_menu_page_ids.h"
 #include "settings/skeeto_settings_save_schedule.h"
 struct NativeUiMenuItem { UiId label; const wchar_t* chinese; sknativeui::Field field; int targets; };
 static constexpr NativeUiMenuItem kNativeUiMenuItems[]={
