@@ -12,6 +12,8 @@ public:
 
 	bool Open(const char* path);
 	bool IsOpen() const { return stream_ != nullptr; }
+	// The last Open failed for a reason other than the file not existing.
+	bool Unreadable() const { return unreadable_; }
 	void Close();
 	char* Next();
 	bool IsDuplicate();
@@ -23,4 +25,6 @@ private:
 	char seenKeys_[160][40]{};
 	int seenCount_ = 0;
 	bool skippedDuplicates_ = false;
+	bool unreadable_ = false;
+	bool inComment_ = false;
 };

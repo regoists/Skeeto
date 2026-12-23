@@ -1652,9 +1652,10 @@ static bool BackgroundCoreWanted() {
 }
 
 static bool BackgroundEnsureInitialized() {
+	// Pending means the lifecycle pump still owns teardown; do not touch the old engine.
+	if (g_backgroundShutdownPending.load(std::memory_order_acquire)) return false;
 	if (g_backgroundCoreInitialized.load(std::memory_order_acquire)) return true;
-	if (!BackgroundCoreWanted() || g_backgroundShutdownPending.load(std::memory_order_acquire))
-		return false;
+	if (!BackgroundCoreWanted()) return false;
 	SkeetoBackgroundInitialize(g_gameL4d2Dir, &BackgroundLogBridge);
 	g_backgroundCoreInitialized.store(true, std::memory_order_release);
 	return true;
@@ -1677,7 +1678,8 @@ static void BackgroundUseAssets() {
 void BackgroundApplyConfig() {
 	BackgroundSyncVolumeFromConVar();
 	if (!BackgroundCoreWanted()) {
-		if (g_backgroundCoreInitialized.load(std::memory_order_acquire)) {
+		if (g_backgroundCoreInitialized.load(std::memory_order_acquire)
+			&& !g_backgroundShutdownPending.load(std::memory_order_acquire)) {
 			SkeetoBackgroundSetMenuActive(false);
 			SkeetoBackgroundSetEnabled(false);
 			SkeetoBackgroundSignalStop();
@@ -1707,11 +1709,13 @@ void BackgroundSyncVolumeFromConVar() {
 static void BackgroundLifecyclePump() {
 	SkeetoSafeMusicLifecyclePump();
 	SkeetoLastMusicLifecyclePump();
-	if (!g_backgroundShutdownPending.exchange(false, std::memory_order_acq_rel)) return;
+	if (!g_backgroundShutdownPending.load(std::memory_order_acquire)) return;
 	if (g_backgroundCoreInitialized.exchange(false, std::memory_order_acq_rel)) {
 		SkeetoBackgroundShutdown();
 	}
 	g_backgroundScanAttempted = false;
+	// Release only after teardown; the Wanted() read below sees any newer off request.
+	g_backgroundShutdownPending.store(false, std::memory_order_release);
 	if (!BackgroundCoreWanted()) return;
 	BackgroundApplyConfig();
 	if (g_backgroundCoreInitialized.load(std::memory_order_acquire)) {
@@ -1922,7 +1926,7 @@ static void LoadSettings() {
 	SettingsFileRead settings;
 	bool migratedLegacySettings = false;
 	// Migrate legacy Necola DLC / HSTM settings filename once.
-	if (!settings.Open(path)) {
+	if (!settings.Open(path) && !settings.Unreadable()) {
 		char dir[MAX_PATH]{};
 		SkeetoGameRoot(dir, sizeof(dir));
 		char legacy[MAX_PATH]{};
@@ -1931,6 +1935,13 @@ static void LoadSettings() {
 			migratedLegacySettings = true;
 			Log("settings: migrating from %s", legacy);
 		}
+	}
+	if (settings.Unreadable()) {
+		// The user's file exists but cannot be opened: run on defaults, never overwrite it.
+		BlockSettingsSaves();
+		OutputDebugStringA("skeeto: settings file unreadable; saving disabled for this session");
+		Log("settings: unreadable; saving disabled for this session (%s)", path);
+		return;
 	}
 	if (!settings.IsOpen()) {
 		Log("settings: no file, styles off -> %s", path);
@@ -2565,7 +2576,8 @@ void __fastcall Hooked_ServerLevelShutdown(void* ecx, void* edx) {
 
 void EnsureServerGameHooks() {
 	if (!g_run.load(std::memory_order_relaxed)) return;
-	if (!GetModuleHandleA("server.dll")) return;
+	const HMODULE module = GetModuleHandleA("server.dll");
+	if (!module) return;
 	if (!g_hookServerLevelInit)
 		g_hookServerLevelInit = (void*)&Hooked_ServerLevelInit;
 	if (!g_hookServerLevelShutdown)
@@ -2574,19 +2586,28 @@ void EnsureServerGameHooks() {
 	if (!sg || !IfaceAlive(sg)) return;
 	void** vt = *(void***)sg;
 	if (!vt) return;
-	if (vt[2] != g_hookServerLevelInit) {
-		void* prev = nullptr;
-		if (VtProtectWrite(&vt[2], g_hookServerLevelInit, &prev)) {
-			if (prev && prev != (void*)g_origServerLevelInit)
-				g_origServerLevelInit = (ServerLevelInitFn)prev;
-		}
+	// A foreign hook installed over ours chains back to us. Adopting it as the
+	// original would recurse, so rewrite only a new module/vtable or a slot that
+	// was put back to the captured original.
+	static HMODULE s_module = nullptr;
+	static void** s_vtable = nullptr;
+	if (module != s_module || vt != s_vtable) {
+		s_module = module;
+		s_vtable = vt;
+		if (vt[2] != g_hookServerLevelInit) g_origServerLevelInit = nullptr;
+		if (vt[6] != g_hookServerLevelShutdown) g_origServerLevelShutdown = nullptr;
 	}
-	if (vt[6] != g_hookServerLevelShutdown) {
+	if (vt[2] != g_hookServerLevelInit
+		&& (!g_origServerLevelInit || vt[2] == (void*)g_origServerLevelInit)) {
 		void* prev = nullptr;
-		if (VtProtectWrite(&vt[6], g_hookServerLevelShutdown, &prev)) {
-			if (prev && prev != (void*)g_origServerLevelShutdown)
-				g_origServerLevelShutdown = (ServerLevelShutdownFn)prev;
-		}
+		if (VtProtectWrite(&vt[2], g_hookServerLevelInit, &prev))
+			g_origServerLevelInit = (ServerLevelInitFn)prev;
+	}
+	if (vt[6] != g_hookServerLevelShutdown
+		&& (!g_origServerLevelShutdown || vt[6] == (void*)g_origServerLevelShutdown)) {
+		void* prev = nullptr;
+		if (VtProtectWrite(&vt[6], g_hookServerLevelShutdown, &prev))
+			g_origServerLevelShutdown = (ServerLevelShutdownFn)prev;
 	}
 	if (!g_serverLevelHookLogged && g_origServerLevelInit) {
 		g_serverLevelHookLogged = true;
@@ -3258,7 +3279,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	ReachAnimRefreshSuppress();
 	ReloadOverlayRefreshXhairSuppress();
 	CfXhairStatePump();
-	XhairTick();
+	XhairTickAfterReachSample();
 	// Let XhairTick perform any existing synchronous UI-thread initialization
 	// before the overlay-only path starts that shared thread asynchronously.
 	HudLayerTick();
@@ -6047,6 +6068,8 @@ static DWORD WINAPI MainThread(LPVOID) {
 	EscUiConfigStartupLoad(bootRoot); // Win32-only, before ready; missing document creates no directory.
 	ResolveGameDir();
 	LoadSettings(); // Read the saved startup policy before native Necola can run.
+	if (SettingsSavesBlocked())
+		SktProbe(bootRoot, "core", "settings-save-disabled: settings file unreadable");
 	const auto settingsFailure = SkeetoSettingsFirstRegistrationFailure();
 	if (settingsFailure.reason) {
 		char event[160]{};
@@ -6349,7 +6372,7 @@ static DWORD WINAPI MainThread(LPVOID) {
 				++tick;
 				if (!paintOwns && (tick % 40) == 0)
 					RefreshLocalUserId();
-				if ((tick % 200) == 0) {
+				if ((tick % 200) == 0 && DebugLogWanted()) {
 					HWND hFg = nullptr, hFocus = nullptr, hCap = nullptr;
 					InputFocusSample(&hFg, &hFocus, &hCap);
 					char fgc[64]{}, foc[64]{}, capc[64]{};

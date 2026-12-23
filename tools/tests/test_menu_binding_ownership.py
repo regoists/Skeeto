@@ -61,7 +61,7 @@ int main(){
  Expect(46,0,false);
  Expect(46,0,false); // release for a key pressed before hook installation
 
- const char* letters="CFIOTV";
+ const char* letters="CFV";
  for(const char* c=letters;*c;++c){
   int key=11+*c-'A';
   Expect(key,1,false);
@@ -71,6 +71,10 @@ int main(){
   g_menuPage=0;
   Expect(key,0,true);
  }
+ // The picker dropped its I/O/T hotkeys; those keys belong to the game again.
+ g_menuVisible=true;g_menuPage=kMenuPageFeedbackPicker;
+ for(const char* c="IOT";*c;++c){Expect(11+*c-'A',1,false);Expect(11+*c-'A',0,false);}
+ g_menuPage=0;
  Expect(11+'W'-'A',1,false);
  Expect(11+'W'-'A',0,false);
 

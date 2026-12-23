@@ -8,6 +8,10 @@
 
 static bool g_deferredSavePending = false;
 static DWORD g_deferredSaveAt = 0;
+static bool g_settingsSavesBlocked = false;
+
+void BlockSettingsSaves() { g_settingsSavesBlocked = true; }
+bool SettingsSavesBlocked() { return g_settingsSavesBlocked; }
 
 void RequestDeferredSettingsSave(std::uint32_t deadline) {
 	g_deferredSavePending = true;
@@ -22,6 +26,7 @@ bool ConsumeDeferredSettingsSaveIfDue() {
 }
 
 SettingsFileSave::SettingsFileSave(const char* path) {
+	if (g_settingsSavesBlocked) return;
 	char staleBackup[MAX_PATH]{};
 	if (snprintf(pending_, sizeof(pending_), "%s.tmp", path) >= (int)sizeof(pending_)) {
 		Log("settings: path too long for safe save");
@@ -46,20 +51,24 @@ SettingsFileSave::SettingsFileSave(const char* path) {
 			return;
 		}
 		if (old) {
-			char line[192]{};
-			size_t used = 0;
-			while (fgets(line, sizeof(line), old.get())) {
-				// Retain user notes; unknown assignments have no effect in this build
-				// and must not be copied into the canonical settings file.
-				const char* p = line;
-				while (*p == ' ' || *p == '\t') ++p;
-				if (*p != '#' && *p != ';' && !(p[0] == '/' && p[1] == '/')) continue;
-				size_t n = strlen(line);
-				if (used + n + 1 >= sizeof(notes_)) break;
-				memcpy(notes_ + used, line, n);
-				used += n;
-				notes_[used] = 0;
-			}
+			// Retain user notes as whole physical lines, whatever their length;
+			// unknown assignments have no effect in this build and must not be
+			// copied into the canonical settings file.
+			std::string line;
+			int c = 0;
+			do {
+				c = fgetc(old.get());
+				if (c != EOF) line.push_back(static_cast<char>(c));
+				if (line.empty() || (c != EOF && c != '\n')) continue;
+				if (line.compare(0, 3, "\xEF\xBB\xBF") == 0) line.erase(0, 3);
+				size_t i = line.find_first_not_of(" \t");
+				if (i != std::string::npos && (line[i] == '#' || line[i] == ';'
+					|| line.compare(i, 2, "//") == 0)) {
+					notes_ += line;
+					if (notes_.back() != '\n') notes_ += '\n';
+				}
+				line.clear();
+			} while (c != EOF);
 			const bool readFailed = ferror(old.get()) != 0;
 			if (readFailed) {
 				Log("settings: original read failed; save cancelled (%s)", path);
@@ -81,8 +90,8 @@ SettingsFileSave::~SettingsFileSave() {
 }
 
 void SettingsFileSave::WritePreservedNotes() const {
-	if (notes_[0])
-		fputs(notes_, stream_);
+	if (!notes_.empty())
+		fwrite(notes_.data(), 1, notes_.size(), stream_);
 }
 
 bool SettingsFileSave::Commit() {

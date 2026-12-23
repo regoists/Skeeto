@@ -1,5 +1,6 @@
 #include "settings/skeeto_settings_file_read.h"
 
+#include <cerrno>
 #include <cstring>
 
 SettingsFileRead::~SettingsFileRead() {
@@ -9,6 +10,8 @@ SettingsFileRead::~SettingsFileRead() {
 bool SettingsFileRead::Open(const char* path) {
 	Close();
 	stream_ = fopen(path, "r");
+	unreadable_ = !stream_ && errno != ENOENT;
+	inComment_ = false;
 	seenCount_ = 0;
 	skippedDuplicates_ = false;
 	return IsOpen();
@@ -23,7 +26,12 @@ void SettingsFileRead::Close() {
 
 char* SettingsFileRead::Next() {
 	while (fgets(line_, sizeof(line_), stream_)) {
-		if (line_[0] == '#' || line_[0] == ';' || line_[0] == '\n' || line_[0] == '\r')
+		// The tail of an over-long comment is still comment, never a setting.
+		const char* p = line_;
+		while (*p == ' ' || *p == '\t') ++p;
+		const bool comment = inComment_ || *p == '#' || *p == ';' || (p[0] == '/' && p[1] == '/');
+		inComment_ = comment && !strchr(line_, '\n');
+		if (comment || line_[0] == '\n' || line_[0] == '\r')
 			continue;
 		return line_;
 	}

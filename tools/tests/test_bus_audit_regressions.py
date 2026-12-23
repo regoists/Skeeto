@@ -1,0 +1,232 @@
+"""Background handoff, server hooks, settings safety and Paint sampling regressions."""
+import _fixture_paths
+from pathlib import Path
+import tempfile
+
+from skeeto_core_paths import CLIENT_RUNTIME, locate
+from test_support.harness import CPP17, CORE, block, check_fixture, compile_cpp, write_cpp
+
+
+BACKGROUND = r'''
+#include <Windows.h>
+#include <atomic>
+#include <cassert>
+static std::atomic_bool g_backgroundCoreInitialized{false}, g_backgroundShutdownPending{false};
+static bool g_backgroundScanAttempted=false, g_optBackgroundEngine=true, alive=false, enabled=false;
+static int inits=0, shutdowns=0, staleCalls=0;
+static bool tearingDown=false;
+static void (*duringShutdown)()=nullptr;
+static char g_gameL4d2Dir[8]{};
+static void BackgroundLogBridge(const char*) {}
+static void SkeetoSafeMusicLifecyclePump() {}
+static void SkeetoLastMusicLifecyclePump() {}
+static void Touch() { if (tearingDown || !alive) ++staleCalls; }
+static void SkeetoBackgroundInitialize(const char*, void (*)(const char*)) { if (!alive) { alive=true; ++inits; } }
+static void SkeetoBackgroundShutdown() {
+    tearingDown=true;
+    if (duringShutdown) { auto run=duringShutdown; duringShutdown=nullptr; run(); }
+    tearingDown=false; alive=false; enabled=false; ++shutdowns;
+}
+static void SkeetoBackgroundSetMenuActive(bool) { Touch(); }
+static void SkeetoBackgroundSetEnabled(bool on) { Touch(); enabled=on; }
+static void SkeetoBackgroundSignalStop() { Touch(); }
+static void SkeetoBackgroundPreloadLoose() { Touch(); }
+static void BackgroundUseAssets();
+static void BackgroundSyncVolumeFromConVar() {}
+static void BackgroundRestoreOriginal() {}
+PRODUCTION
+static void BackgroundUseAssets() { if (BackgroundEnsureInitialized()) SkeetoBackgroundSetEnabled(true); }
+static void Toggle(bool on) { g_optBackgroundEngine=on; BackgroundApplyConfig(); }
+static void Off() { Toggle(false); BackgroundLifecyclePump(); }
+int main() {
+    Toggle(true); assert(alive && enabled);
+    // Fast off -> on while the blocking shutdown is still running.
+    duringShutdown=[] { Toggle(true); };
+    Toggle(false); Toggle(true); BackgroundLifecyclePump();
+    assert(shutdowns==1 && inits==2 && alive && enabled && g_backgroundCoreInitialized && !g_backgroundShutdownPending);
+    Off(); assert(!alive && !g_backgroundCoreInitialized && !g_backgroundShutdownPending);
+    Toggle(true);
+    // on, then a newer off, both during shutdown: the off wins.
+    duringShutdown=[] { Toggle(true); Toggle(false); };
+    Off();
+    assert(!alive && !enabled && !g_backgroundCoreInitialized && !g_backgroundShutdownPending);
+    assert(!staleCalls);
+}
+'''
+
+SERVER_HOOKS = r'''
+#include <Windows.h>
+#include <atomic>
+#include <cassert>
+static HMODULE module=(HMODULE)1;
+static HMODULE TestModule(const char*) { return module; }
+#define GetModuleHandleA TestModule
+static std::atomic_bool g_run{true};
+static void* table[8]; static void** object=table;
+static void* GetIface(const char*, const char*) { return &object; }
+static bool IfaceAlive(void*) { return true; }
+static void Log(const char*, ...) {}
+using ServerLevelInitFn=void(*)(); using ServerLevelShutdownFn=void(*)();
+static ServerLevelInitFn g_origServerLevelInit; static ServerLevelShutdownFn g_origServerLevelShutdown;
+static void* g_hookServerLevelInit; static void* g_hookServerLevelShutdown; static bool g_serverLevelHookLogged;
+static void Hooked_ServerLevelInit() {} static void Hooked_ServerLevelShutdown() {}
+PRODUCTION
+static char trueInit, trueShutdown, foreignInit, foreignShutdown, newInit, newShutdown;
+static void* table2[8];
+int main() {
+    table[2]=&trueInit; table[6]=&trueShutdown;
+    EnsureServerGameHooks();
+    void* ours2=table[2]; void* ours6=table[6];
+    assert(ours2!=&trueInit && (void*)g_origServerLevelInit==&trueInit && (void*)g_origServerLevelShutdown==&trueShutdown);
+    // A third party chains over us: leave it alone, never adopt it as our original.
+    table[2]=&foreignInit; table[6]=&foreignShutdown;
+    EnsureServerGameHooks(); EnsureServerGameHooks();
+    assert(table[2]==&foreignInit && table[6]==&foreignShutdown);
+    assert((void*)g_origServerLevelInit==&trueInit && (void*)g_origServerLevelShutdown==&trueShutdown);
+    // Restored to the true original: install again.
+    table[2]=&trueInit; table[6]=&trueShutdown;
+    EnsureServerGameHooks();
+    assert(table[2]==ours2 && table[6]==ours6 && (void*)g_origServerLevelInit==&trueInit);
+    // New module, same vtable address, our hook still present: keep the original.
+    module=(HMODULE)2; EnsureServerGameHooks();
+    assert(table[2]==ours2 && (void*)g_origServerLevelInit==&trueInit);
+    // New vtable: install and capture its original.
+    table2[2]=&newInit; table2[6]=&newShutdown; object=table2;
+    EnsureServerGameHooks();
+    assert(table2[2]==ours2 && table2[6]==ours6);
+    assert((void*)g_origServerLevelInit==&newInit && (void*)g_origServerLevelShutdown==&newShutdown);
+}
+'''
+
+SETTINGS = r'''
+#include <Windows.h>
+#include <cassert>
+#include <cstring>
+#include <string>
+#include "settings/skeeto_settings_file_read.h"
+#include "settings/skeeto_settings_file_save.h"
+
+void Log(const char*, ...) {}
+static int defaultSaves=0, loaded=0;
+static bool g_needDefaultMenuBind, g_menuDefaultBindDone, g_optForceMenuBind;
+static struct { bool enabled, score; } g_chapStatsSettings;
+static void ChapStatsScoreLoad() {}
+static void SkeetoGameRoot(char* out, size_t n) { strcpy_s(out, n, "."); }
+static void SettingsFilePath(char* out, size_t n) { strcpy_s(out, n, "skeeto_setting.ini"); }
+static void SaveSettings() { ++defaultSaves; }
+static void LoadHead() {
+LOAD_HEAD
+    ++loaded;
+}
+static void Write(const char* path, const std::string& text) {
+    FILE* f = fopen(path, "wb");
+    assert(f && fwrite(text.data(), 1, text.size(), f) == text.size() && fclose(f) == 0);
+}
+static std::string Read(const char* path) {
+    FILE* f = fopen(path, "rb"); assert(f);
+    std::string text; int c;
+    while ((c = fgetc(f)) != EOF) text += static_cast<char>(c);
+    fclose(f); return text;
+}
+static HANDLE Lock(const char* path) {
+    HANDLE h = CreateFileA(path, GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    assert(h != INVALID_HANDLE_VALUE); return h;
+}
+int main() {
+    const char* path = "skeeto_setting.ini";
+    // Comment lines longer than the read buffer and notes beyond 4 KB survive whole.
+    std::string notes = "# " + std::string(189, 'x') + "injected=1\r\n";
+    notes += "  ; " + std::string(9000, 'y') + "\r\n";
+    for (int i = 0; i < 200; ++i) notes += "// note " + std::to_string(i) + " " + std::string(30, 'z') + "\r\n";
+    Write(path, "\xEF\xBB\xBF" + notes + "removed=1\r\n" + std::string(400, 'k') + "=1\r\n# last");
+    notes += "# last\r\n";
+    for (int round = 0; round < 2; ++round) {
+        SettingsFileSave save(path);
+        assert(save.Stream());
+        save.WritePreservedNotes();
+        assert(fputs("key=1\n", save.Stream()) >= 0 && save.Commit());
+        assert(Read(path) == notes + "key=1\r\n");
+    }
+    // The loader never treats the tail of a long comment as a setting.
+    {
+        SettingsFileRead reader;
+        assert(reader.Open(path) && !reader.Unreadable());
+        const char* line = reader.Next();
+        assert(line && !strcmp(line, "key=1\n") && !reader.Next());
+    }
+    // Missing is first run; neither file is treated as unreadable.
+    DeleteFileA(path);
+    LoadHead();
+    assert(defaultSaves == 1 && !SettingsSavesBlocked() && !loaded);
+    // An unreadable legacy file must not be replaced by defaults either.
+    for (const char* locked : {"hstm_killfeed_settings.ini", "skeeto_setting.ini"}) {
+        Write(locked, "key=1\n");
+        HANDLE h = Lock(locked);
+        LoadHead();
+        assert(defaultSaves == 1 && SettingsSavesBlocked() && !loaded);
+        CloseHandle(h);
+        // Readable again: the session latch still protects the user's file.
+        SettingsFileSave later(path);
+        assert(!later.Stream() && Read(locked) == "key=1\n");
+        DeleteFileA(locked);
+    }
+}
+'''
+
+XHAIR = r'''
+#include <Windows.h>
+#include <atomic>
+#include <cassert>
+static std::atomic_bool g_run{true}, g_xhairBoundaryReset{false};
+static DWORD g_paintTid=0; static int samples=0;
+static void OverlayUiPostSync() {}
+static void ReachAnimRefreshSuppress() { ++samples; }
+static bool SkeetoXhairSuppressed() { return false; }
+void XhairTick();
+PRODUCTION
+int main() {
+    g_paintTid=GetCurrentThreadId();
+    ReachAnimRefreshSuppress(); XhairTickAfterReachSample(); assert(samples==1); // Paint
+    XhairTick(); assert(samples==2); // menu / command callers still refresh
+}
+'''
+
+
+def run(work, name, source, extra=()):
+    folder = work / name
+    folder.mkdir()
+    exe = folder / f"{name}.exe"
+    cpp = write_cpp(folder / f"{name}.cpp", source)
+    compile_cpp([cpp, *extra], exe, flags=CPP17, includes=[CORE])
+    check_fixture(exe)
+
+
+def main():
+    bus = CLIENT_RUNTIME.read_text(encoding="utf-8-sig")
+    xhair = locate("skeeto_xhair_runtime.cpp").read_text(encoding="utf-8-sig")
+    background = "\n".join(block(bus, pattern) for pattern in (
+        r"^static bool BackgroundCoreWanted\(\) \{", r"^static bool BackgroundEnsureInitialized\(\) \{",
+        r"^void BackgroundApplyConfig\(\) \{", r"^static void BackgroundLifecyclePump\(\) \{"))
+    hooks = "\n".join(block(bus, pattern) for pattern in (
+        r"^bool VtProtectWrite\([^;\n]+\) \{", r"^void EnsureServerGameHooks\(\) \{"))
+    load = block(bus, r"^static void LoadSettings\(\) \{")
+    load_head = load[load.index("\tchar path[MAX_PATH]{};"):load.index("\tHitFeedbackSettingsLoadBegin();")]
+    wrapper = block(xhair, r"^void XhairTickAfterReachSample\(\) \{")
+    tick = xhair[xhair.index("void XhairTick() {"):]
+    tick = tick[:tick.index("\tconst bool reachHidesXhair")] + "}\n"
+    paint = bus[bus.index("\tFeedbackCatalogPump();\n\tReachAnimRefreshSuppress();"):]
+    assert "\n\tXhairTickAfterReachSample();" in paint[:500] and "\n\tXhairTick();" not in paint[:500]
+    assert "if ((tick % 200) == 0 && DebugLogWanted()) {" in bus
+    with tempfile.TemporaryDirectory(prefix="skeeto-bus-audit-") as temp:
+        work = Path(temp)
+        run(work, "background", BACKGROUND.replace("PRODUCTION", background))
+        run(work, "hooks", SERVER_HOOKS.replace("PRODUCTION", hooks))
+        run(work, "settings", SETTINGS.replace("LOAD_HEAD", load_head),
+            [locate("skeeto_settings_file_read.cpp"), locate("skeeto_settings_file_save.cpp")])
+        run(work, "xhair", XHAIR.replace(
+            "PRODUCTION", "static bool s_reachSampledForTick=false;\n" + wrapper + "\n" + tick))
+    print("PASS background handoff, server hook ownership, settings preservation, single reach sample")
+
+
+if __name__ == "__main__":
+    main()

@@ -627,14 +627,23 @@ void ReachAnimRefreshSuppress() {
 	}
 }
 
+static bool s_reachSampledForTick = false; // Paint thread only.
+
+void XhairTickAfterReachSample() {
+	s_reachSampledForTick = true;
+	XhairTick();
+}
+
 void XhairTick() {
 	if (!g_run.load(std::memory_order_relaxed)) return;
 	// fable5/1.4.6: XhairTick may ClientCmd/cvar — Paint thread only after hook is up.
 	if (g_paintTid && GetCurrentThreadId() != g_paintTid)
 		return;
+	const bool reachSampled = s_reachSampledForTick;
+	s_reachSampledForTick = false;
 	if (g_xhairBoundaryReset.load(std::memory_order_acquire))
 		OverlayUiPostSync();
-	ReachAnimRefreshSuppress();
+	if (!reachSampled) ReachAnimRefreshSuppress();
 	const bool reachHidesXhair = SkeetoXhairSuppressed();
 	// Suite reticle stays on from its own switch. Other Skeeto crosshairs keep
 	// their own Wanted paths and must not demote or be demoted by the suite.

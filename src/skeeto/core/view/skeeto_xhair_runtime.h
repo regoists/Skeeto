@@ -3,6 +3,8 @@
 #include <Windows.h>
 
 void XhairTick();
+// Paint already ran ReachAnimRefreshSuppress this frame; do not sample it again.
+void XhairTickAfterReachSample();
 void XhairHideNow();
 void XhairNotifyChanged();
 void XhairShutdown();
