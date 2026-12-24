@@ -107,13 +107,26 @@ float ClientUxSvGravity() {
 	return 800.f;
 }
 
+// reference/l4d2_src: terror/weapons/pipebombprojectile.cpp uses the
+// server's timer at spawn. A remote server may not expose this cvar.
+static float ThrowPipeFuseSeconds() {
+	void* cv = CvarFind("pipe_bomb_timer_duration");
+	int unused = 0;
+	float seconds = 0.f;
+	if (cv && CvarReadPair(cv, &unused, &seconds) && seconds >= 0.f && std::isfinite(seconds))
+		return seconds;
+	return 6.f;
+}
+
 static constexpr int kThrowPathMax = 128;
 static constexpr DWORD kThrowLingerMs = 4000;
 static constexpr float kThrowGravityScale = 0.4f;
-static constexpr float kThrowStepSec = 0.016666f;
+static constexpr float kThrowStepSec = 1.f / 60.f;
 static constexpr float kThrowHullSize = 1.25f;
 static constexpr int kThrowBatchSteps = 6;
-static constexpr int kThrowSegmentSteps = 200;
+// A vertical throw at 750 u/s with normal gravity takes about 4.7 s to
+// return to eye height. Keep headroom for a jump or a landing below the player.
+static constexpr int kThrowSegmentSteps = 360;
 static constexpr int kThrowMaxSegments = 12;
 static constexpr unsigned kThrowTraceBudget = 192;
 static constexpr unsigned kThrowCandidateBudget = 4096;
@@ -143,6 +156,7 @@ struct ClientUxThrowFilter {
 	void* skip = nullptr;
 	void* ignore = nullptr;
 	bool projectile = false;
+	bool pipe = false;
 	bool limited = false;
 	unsigned candidates = 0;
 	// One simulation owns this fixed direct-mapped cache. Repeated hulls reuse
@@ -184,7 +198,11 @@ struct ClientUxThrowFilter {
 			limited = true;
 			return true; // caller discards this hull result and stops the simulation
 		}
-		return !(Describe(ent).flags & kThrowEntityIgnore);
+		// CPipeBombProjectile::BounceTouch and ResolveFlyCollisionCustom
+		// both skip combat characters. Ignore them on coarse AND fine sweeps,
+		// otherwise the same actor hides the wall or floor behind it.
+		const unsigned flags = Describe(ent).flags;
+		return !(flags & kThrowEntityIgnore) && !(pipe && (flags & kThrowEntityCombat));
 	}
 	virtual int GetTraceType() const { return 0; }
 };
@@ -279,6 +297,8 @@ bool ClientUxPredictThrowLand(int kind, void* thrower, const float* eye,
 	trace.filter.projectile = true;
 	const float gravity = ClientUxSvGravity() * kThrowGravityScale;
 	const bool bottle = kind != 2;
+	trace.filter.pipe = !bottle;
+	const float fuse = bottle ? 0.f : ThrowPipeFuseSeconds();
 	float flightAcc = 0.f;
 	void* lastHit = nullptr;
 	auto landedAt = [&](const float* p) {
@@ -288,9 +308,13 @@ bool ClientUxPredictThrowLand(int kind, void* thrower, const float* eye,
 	};
 
 	for (int segment = 0; segment < kThrowMaxSegments; ++segment) {
-		// Exact constant-gravity points, rather than accumulating Euler error.
-		auto pointAt = [&](int step, float* point) {
-			const float t = (float)step * kThrowStepSec;
+		// Source physics_main_shared.cpp: PhysicsToss integrates gravity
+		// using the mean vertical velocity. Sample that same free-flight arc.
+		const float horizon = kThrowSegmentSteps * kThrowStepSec;
+		const bool fuseEndsHere = !bottle && fuse - flightAcc <= horizon;
+		const float remaining = fuseEndsHere ? fuse - flightAcc : horizon;
+		if (remaining <= 0.f) return finish(false);
+		auto pointAt = [&](float t, float* point) {
 			point[0] = pos[0] + vel[0] * t;
 			point[1] = pos[1] + vel[1] * t;
 			point[2] = pos[2] + vel[2] * t - 0.5f * gravity * t * t;
@@ -299,9 +323,12 @@ bool ClientUxPredictThrowLand(int kind, void* thrower, const float* eye,
 		bool bounced = false;
 		while (step < kThrowSegmentSteps) {
 			float from[3]{}, to[3]{};
-			pointAt(step, from);
-			if (step >= fineUntil && step + kThrowBatchSteps <= kThrowSegmentSteps) {
-				pointAt(step + kThrowBatchSteps, to);
+			const float start = step * kThrowStepSec;
+			if (start >= remaining) break;
+			pointAt(start, from);
+			const float batchEnd = (step + kThrowBatchSteps) * kThrowStepSec;
+			if (step >= fineUntil && batchEnd <= remaining) {
+				pointAt(batchEnd, to);
 				const float batchTime = (float)kThrowBatchSteps * kThrowStepSec;
 				// Conservative Z envelope contains the whole parabola: no missed
 				// obstacle can be hidden between the batch's endpoints.
@@ -316,18 +343,20 @@ bool ClientUxPredictThrowLand(int kind, void* thrower, const float* eye,
 				}
 				fineUntil = step + kThrowBatchSteps;
 			}
-			pointAt(step + 1, to);
+			const float next = (step + 1) * kThrowStepSec;
+			const float end = next < remaining ? next : remaining;
+			pointAt(end, to);
 			TraceResultPod hit{};
 			trace.filter.ignore = step == 0 ? lastHit : nullptr;
 			if (!trace.Hull(from, to, kThrowHullSize, 0.f, kMaskThrowLand, hit)) return finish(false, true);
 			if (hit.fraction >= 1.f && !hit.startsolid && !hit.allsolid) {
 				++step;
-				if ((step % kThrowBatchSteps == 0 || step == kThrowSegmentSteps) && !pushPath(to))
+				if ((step % kThrowBatchSteps == 0 || end >= remaining) && !pushPath(to))
 					return finish(false, true);
 				continue;
 			}
 
-			const float impactTime = ((float)step + hit.fraction) * kThrowStepSec;
+			const float impactTime = start + hit.fraction * (end - start);
 			flightAcc += impactTime;
 			float impactVel[3] = { vel[0], vel[1], vel[2] - gravity * impactTime };
 			if (!pushPath(hit.endpos)) return finish(false, true);
@@ -376,7 +405,7 @@ bool ClientUxPredictThrowLand(int kind, void* thrower, const float* eye,
 			}
 			const bool settleAndFall = dampen && normal[2] <= 0.7f && speed2 < 900.f;
 			if (settleAndFall) reflected[0] = reflected[1] = reflected[2] = 0.f;
-			if (kind == 2 && normal[2] > 0.7f && speed2 < 900.f) return landedAt(hit.endpos);
+			if (!bottle && normal[2] > 0.7f && speed2 < 900.f) return landedAt(hit.endpos);
 			if (!settleAndFall && reflectedSpeed2() < 1.f) return landedAt(hit.endpos);
 
 			bool clear = false;
@@ -394,9 +423,8 @@ bool ClientUxPredictThrowLand(int kind, void* thrower, const float* eye,
 			bounced = true;
 			break;
 		}
-		// No impact within the reference plugin's time horizon: draw the known
-		// arc only. Neither a horizon nor a work limit is a landing point.
-		if (!bounced) return finish(false, true);
+		// End of the fuse in mid-air is a path endpoint, never a floor marker.
+		if (!bounced) return finish(false, !fuseEndsHere);
 	}
 	return finish(false, true);
 }
@@ -709,9 +737,10 @@ void ClientUxPaintThrowLand() {
 		const float velD2 = (curVel[0] - s_simVel[0]) * (curVel[0] - s_simVel[0])
 			+ (curVel[1] - s_simVel[1]) * (curVel[1] - s_simVel[1])
 			+ (curVel[2] - s_simVel[2]) * (curVel[2] - s_simVel[2]);
+		// A 0.35 degree yaw error moves a distant marker by over 12 units at 2000 units.
 		const bool inputMoved = !s_simInputValid || weaponHandle != s_simWeaponHandle
-			|| angleDelta(ang[1], s_simAng[1]) >= 0.35f
-			|| fabsf(ang[0] - s_simAng[0]) >= 0.35f || eyeD2 >= 1.f || velD2 >= 4.f;
+			|| angleDelta(ang[1], s_simAng[1]) >= 0.06f
+			|| fabsf(ang[0] - s_simAng[0]) >= 0.06f || eyeD2 >= 1.f || velD2 >= 1.f;
 		// Explicit rates refresh even stable aim; only the default retains the
 		// adaptive cadence. Round up so a selected rate is an upper bound.
 		const DWORD gap = g_throwLandHz ? (1000u + g_throwLandHz - 1u) / g_throwLandHz

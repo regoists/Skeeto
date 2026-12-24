@@ -12,6 +12,7 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 - 菜单搜索现在能找到分类音量总开关和步进、生涯档案刷新、TAB 与章节统计的面板样式、击杀列表、静态准星、缓存搬运和第三人称弹道修正页的设置项。
 - 菜单搜索支持更多 HUD、准星和视听设置。搜索人机角色名可定位到对应的改名选项。
 - 统一菜单中的数值和多值选项。按数字键选中，再用 - / + 调节数值或双向切换样式、颜色和模式。再按同一数字键取消选中。
+- 投掷物轨迹线现在能跟上小幅瞄准调整，高抛时也能显示更完整的下落轨迹。土制炸弹的预测轨迹会穿过角色，若引信到期时仍在空中，轨迹会在预计爆炸处结束。
 - 重新设计「设计哲学与愿景」页面，加入 Skeeto 标志、图标和入场动画，全部内容仍在一页内展示。
 - 击杀统计 HUD 的「显示样式」仍在第一页，「Tank 计数模式」回到第二页。左右方向键用于翻页；要移动位置时，进入「调整位置」。
 修复：
@@ -50,6 +51,7 @@ Changed:
 - Menu search now finds the rows for the category volume switch and step, career data refresh, TAB and chapter-stats panel style, the kill feed, the static crosshair, cache offload and third-person aim correction.
 - Search now covers more HUD, crosshair and audiovisual settings. Search for a survivor by name to locate the corresponding bot rename option.
 - Press a number to select a value, then use - / + to adjust it or cycle through styles, colors and modes in either direction. Press the same number again to deselect.
+- Throwable previews now follow small aim corrections and longer high arcs. Pipe bombs pass through characters and the preview ends at the estimated fuse time if still airborne.
 - Redesigned the Philosophy and Vision page with the Skeeto logo, icons and an entrance animation. Everything still fits on one page.
 - The kill stats HUD keeps Display style on the first page and returns Tank count mode to the second page. Left/Right turns the page; enter Adjust position to move the HUD.
 Fixed:

@@ -1,7 +1,8 @@
 """MSVC x86 fixtures for production throwable gates, cache and drawing bounds.
 
 Extract the actual functions; engine/input/draw boundaries are counted stubs.
-This checks work and lifecycle, not native TraceRay cost or in-game FPS.
+Analytic sweeps exercise the real predictor separately from the Paint lifecycle.
+This does not measure native TraceRay cost or in-game FPS.
 """
 import _fixture_paths
 from pathlib import Path
@@ -95,7 +96,7 @@ static int EntIndexFromHandle(int handle) { return handle & 0xFFF; }
 static const char* EntNetClassName(int index) {
     ++calls.classes;
     if (!classReady) return nullptr;
-    switch(index) { case 3:return "CMolotov";case 4:return "CVomitJar";case 5:return "CPipeBomb";default:return "CRifle"; }
+    switch(index) { case 1:return "CTerrorPlayer";case 3:return "CMolotov";case 4:return "CVomitJar";case 5:return "CPipeBomb";default:return "CRifle"; }
 }
 static void EngGetViewAngles(float* a) { ++calls.views; a[0]=0;a[1]=angle;a[2]=0; }
 static bool LocalEyePos(float* eye) { ++calls.inputs;std::memcpy(eye,pawn.view,12);return eyeReady; }
@@ -122,6 +123,106 @@ static void* CvarFind(const char*) { return (void*)1; }
 static bool CvarReadPair(void*,int* n,float* f) { *f=nativeGravity;*n=(int)nativeGravity;return true; }
 '''
 
+# Replace engine lookups and the actual sweep, but exercise the production filter,
+# broad phase, substeps, impact response, and flight clock together.
+PREDICT_STUBS = r'''
+static float fuseSeconds, wallX;
+static bool fuseVisible, playerInPath;
+static void* CvarFind(const char* key) {
+    return fuseVisible && !strcmp(key,"pipe_bomb_timer_duration") ? &fuseSeconds : nullptr;
+}
+static bool CvarReadPair(void* cv,int*,float* out) { *out=*(float*)cv; return true; }
+
+static const int g_offThrowCollisionGroup = -1;
+static bool IsCommonInfectedClass(const char* name) { return !strcmp(name,"Infected"); }
+static int ClientUxThrowEntityIndex(void* ent) { return ent == EntGet(1) ? 1 : 0; }
+static void* VGet(void*,int) { return g_trace; }
+static bool IsExec(void*) { return true; }
+static void AngleVectors(float pitch,float,float* forward) {
+    pitch*=3.14159265f/180.f;
+    forward[0]=cosf(pitch);forward[1]=0;forward[2]=-sinf(pitch);
+}
+static std::atomic<DWORD> g_renderProbeUntil{0};
+static int g_renderProbeQpcFreq=0;
+struct LARGE_INTEGER { long long QuadPart; };
+static void QueryPerformanceCounter(LARGE_INTEGER*) {}
+static struct { std::atomic<unsigned> simulations{},lastTraces{},maxTraces{},lastCandidates{},limited{},probeMaxUs{}; } g_throwPredictDiag;
+struct TraceResultPod {
+    float fraction=1.f,endpos[3]{},planeNormal[3]{};
+    bool startsolid=false,allsolid=false;
+    void* ent=nullptr;
+};
+'''
+
+PREDICT_TRACE = r'''
+struct ClientUxThrowTrace {
+    using Fn = void*;
+    Fn fn=nullptr;
+    ClientUxThrowFilter filter{};
+    unsigned traces=0;
+    bool Hull(const float* from,const float* to,float radius,float extra,unsigned mask,TraceResultPod& hit) {
+        if (traces >= kThrowTraceBudget) return false;
+        ++traces;
+        auto plane=[&](int axis,float surface,float normal,void* ent) {
+            float delta=to[axis]-from[axis];
+            if (delta*normal>=0) return;
+            float t=(surface-from[axis])/delta;
+            if (t<0 || t>=hit.fraction) return;
+            hit.fraction=t;hit.ent=ent;
+            hit.planeNormal[0]=hit.planeNormal[2]=0.f;hit.planeNormal[axis]=normal;
+        };
+        if (mask==kMaskThrowLand) {
+            // An expanded broad-phase hull may already overlap the floor.
+            hit.startsolid = from[2] < radius + extra;
+            if (playerInPath && from[0]<=110 && to[0]>=110 && filter.ShouldHitEntity(EntGet(1),0))
+                plane(0,110,-1,EntGet(1));
+            plane(0,wallX-radius,-1,nullptr);
+            plane(2,radius+extra,1,nullptr);
+        }
+        for(int i=0;i<3;++i) hit.endpos[i]=from[i]+(to[i]-from[i])*hit.fraction;
+        return true;
+    }
+};
+'''
+
+PREDICT_CASES = r'''
+    run("ballistics",[] {
+        using namespace physics;
+        float eye[]={0,0,64},ang[3]{},vel[3]{},land[3]{},points[kThrowPathMax][3]{},time=0;
+        int n=0;
+        auto predict=[&](int kind) {
+            return physics::ClientUxPredictThrowLand(kind,nullptr,eye,ang,vel,land,points,&n,&time);
+        };
+        nativeGravity=800;wallX=1e6f;fuseVisible=true;fuseSeconds=6;
+        ang[0]=-90.f;
+        require(predict(1) && time>4.7f && time<4.9f && fabsf(land[2]-1.25f)<.01f,
+                "vertical molotov descends to the floor beyond the old horizon");
+        require(g_throwPredictDiag.lastTraces<64 && n<kThrowPathMax,"high arc uses bounded coarse sweeps");
+        ang[0]=0;vel[0]=50;playerInPath=true;
+        require(predict(3) && fabsf(land[0]-110.f)<.01f,"bile still impacts a player");
+        require(predict(2) && land[0]>500.f,"pipe passes through a player and settles on the floor");
+        require(predict(1) && land[0]<110.f && land[2]<2.f,"molotov does not break on player contact");
+        nativeGravity=0;fuseSeconds=.237f;
+        require(!predict(2) && n>1 && fabsf(points[n-1][0]-(16.f+800.f*fuseSeconds))<.01f,
+                "fuse cuts a partial batch without inventing a landing");
+        require(!g_throwPredictDiag.limited.load(),"normal fuse expiration is not budget exhaustion");
+        wallX=145.f;
+        require(!predict(2) && points[n-1][0]<140.f && points[n-1][0]>100.f,
+                "wall behind player still bounces the pipe and does not restart its fuse");
+        wallX=1e6f;fuseSeconds=0;
+        require(!predict(2) && n==1,"an instant fuse leaves no flight path");
+        fuseVisible=false;
+        require(!predict(2) && fabsf(points[n-1][0]-4816.f)<.1f,"missing timer uses six-second fallback");
+        fuseVisible=true;nativeGravity=800;fuseSeconds=6;
+        playerInPath=false;vel[0]=0;eye[2]=96;ang[0]=-60.f;
+        require(predict(3) && time>4.f && fabsf(land[0]-(8.f+375.f*time))<.1f,
+                "high bile throw preserves horizontal speed and fractional impact time");
+    });
+    run("fine-aim",[] {
+        frame();calls={};angle+=.1f;frame(49);require(!calls.sims,"fine aim respects the adaptive rate");
+        frame(1);require(calls.sims==1,"fine corrections update before the idle timeout");
+    });
+'''
 CASES = r'''
 static unsigned failures = 0;
 static void require(bool ok,const char* message) {
@@ -330,7 +431,18 @@ def run() -> None:
     overlay = function(source, "ClientUxDrawThrowOverlay")
     has_now = "DWORD now" in overlay.split("{", 1)[0]
     code += "static void DrawFixture(const float path[][3],int n,bool landed) { float land[3]={100,100,1};ClientUxDrawThrowOverlay(land,path,n,false,1280,1080," + ("tick," if has_now else "") + "landed); }\n"
-    code += CASES
+    if not args.source_ref:
+        constants = owner[owner.index("static constexpr float kThrowGravityScale"):owner.index("int ClientUxThrowEntityIndex(")]
+        filter_code = owner[owner.index("enum : unsigned {", owner.index("int ClientUxThrowEntityIndex(")):
+                            owner.index("struct ClientUxThrowTrace {")]
+        masks = "enum : unsigned { kMaskThrowSpawn=1, kMaskThrowLand=2 };\n"
+        fixture = PREDICT_STUBS + masks + constants + filter_code + PREDICT_TRACE
+        for func in ("ThrowPipeFuseSeconds", "ClientUxThrowClipVelocity", "ClientUxPredictThrowLand"):
+            fixture += function(owner, func)
+        code += "\nnamespace physics {\n" + fixture + "\n}\n"
+        code += CASES.replace('    run("gravity"', PREDICT_CASES + '    run("gravity"')
+    else:
+        code += CASES
     with tempfile.TemporaryDirectory(prefix="skeeto-throw-preview-") as temp:
         folder = Path(temp)
         cpp = write_cpp(folder / "fixture.cpp", code)
