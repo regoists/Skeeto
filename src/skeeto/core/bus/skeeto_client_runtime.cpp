@@ -1,6 +1,7 @@
 #include "hud/ammo/skeeto_weapon_capacity.h"
 #include "shared/skeeto_animation_clock.h"
 #include "view/skeeto_scene_view.h"
+#include "view/skeeto_explosion_flash.h"
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "hud/suites/skeeto_hud_suites.h"
 #include "bus/skeeto_client_runtime.h"
@@ -2359,6 +2360,7 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	if (backgroundPaint)
 		BackgroundPaintAfterOriginal();
 	if (!g_run.load(std::memory_order_relaxed)) {
+		ExplosionFlashPump(false, 0);
 		return;
 	}
 	CrashMark(kBcPaint);
@@ -2436,7 +2438,9 @@ static void __fastcall Hooked_EnginePaint(void* ecx, void* edx, int mode) {
 	IdleViewRestorePump();
 	IdlePersonRestorePump();
 	TpsAimPaintPump(); // Shared CreateMove with FreeCam; cold path skips EngDrawingLoading.
-	SceneViewPump(playableWorld && !loadingWorld && g_ready.load(std::memory_order_acquire) && SkeetoFeaturesOn());
+	const bool sceneLive = playableWorld && !loadingWorld && g_ready.load(std::memory_order_acquire) && SkeetoFeaturesOn();
+	SceneViewPump(sceneLive);
+	ExplosionFlashPump(sceneLive, g_campaignMapEpoch.load(std::memory_order_relaxed));
 	FreeCamPaintPump(); // Wanted() owns enable; off path is teardown-only (no scene probes).
 	FpbPaintPump(); // Wanted() owns enable; off path is teardown-only.
 	// Idle weapon-slot restore: no HUD, no scan. Must run before the in-game

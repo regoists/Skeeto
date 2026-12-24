@@ -260,6 +260,8 @@ SKEETO_MENU_ROUTE(kMenuPageColorCorrection, (kColorCorrectionMenuItems), VisualC
 	ColorCorrectionMenuPaint(line, rule, footerNav, cTitle, cText, cHint, onoff, col))
 SKEETO_MENU_ROUTE(kMenuPageDspLock, (kDspLockMenuItems), AudioClientMenuKey, MenuIgnoreInput, MenuRowPages(kDspLockMenuItems), nullptr, false, false,
 	DspLockMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, onoff, col))
+SKEETO_MENU_ROUTE(kMenuPageExplosionFlash, (kExplosionFlashMenuItems), ExplosionFlashKey, ExplosionFlashAdjust, MenuRowPages(kExplosionFlashMenuItems), nullptr, false, false,
+	ExplosionFlashPaint(line, rule, footerNav, cTitle, cText, cHint, cAdjust))
 SKEETO_MENU_ROUTE(kMenuPageGunFeel, (kGunFeelMenuItems), AudioClientMenuKey, AudioClientMenuAdjust, MenuRowPages(kGunFeelMenuItems), nullptr, false, false,
 	GunFeelMenuPaint(line, rule, footerNav, cTitle, cText, cHint, cMuted, cAdjust, onoff, col))
 SKEETO_MENU_ROUTE(kMenuPageInfectedHp, (kInfectedHpMenuItems), WorldHudPagesMenuKey, MenuIgnoreInput, MenuRowPages(kInfectedHpMenuItems), nullptr, false, true,

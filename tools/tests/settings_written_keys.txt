@@ -321,6 +321,12 @@ firegatehud_offset_y
 firegatehud_reload
 firegatehud_side
 firegatehud_size
+flash_barrel
+flash_gas
+flash_launcher
+flash_oxygen
+flash_pipe
+flash_propane
 friendly_fire_hud
 friendly_fire_hud_abs
 friendly_fire_hud_align

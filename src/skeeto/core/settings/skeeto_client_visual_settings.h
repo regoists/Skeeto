@@ -32,6 +32,7 @@ extern bool g_optClientDisableWeather;
 extern bool g_optClientFullbright;
 struct SceneViewSettings {
 	bool steady = false;
+	int flash[6] = {100, 100, 100, 100, 100, 100};
 };
 extern SceneViewSettings g_sceneView;
 extern bool g_optClientNoGroundCorpses;

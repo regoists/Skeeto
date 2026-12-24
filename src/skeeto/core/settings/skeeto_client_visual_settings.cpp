@@ -134,6 +134,12 @@ static void ClientVisualBotNamesSave(FILE* f) {
 
 static const SkeetoSettingsField kClientVisualFields[] = {
 	SkeetoField("scene_steady", g_sceneView.steady).Flag(),
+	SkeetoField("flash_launcher", g_sceneView.flash[0]).Clamp(0, 100),
+	SkeetoField("flash_pipe", g_sceneView.flash[1]).Clamp(0, 100),
+	SkeetoField("flash_propane", g_sceneView.flash[2]).Clamp(0, 100),
+	SkeetoField("flash_oxygen", g_sceneView.flash[3]).Clamp(0, 100),
+	SkeetoField("flash_barrel", g_sceneView.flash[4]).Clamp(0, 100),
+	SkeetoField("flash_gas", g_sceneView.flash[5]).Clamp(0, 100),
 	SkeetoCustomLines(&ClientVisualCritClampSave),
 	SkeetoField("client_infected_hp", g_optClientInfectedHp),
 	SkeetoField("client_infected_hp_compact", g_optClientInfectedHpCompact),

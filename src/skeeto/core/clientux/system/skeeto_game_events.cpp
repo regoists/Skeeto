@@ -1,3 +1,4 @@
+#include "view/skeeto_explosion_flash.h"
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "shared/skeeto_animation_clock.h"
 #include "clientux/system/skeeto_game_events.h"
@@ -472,6 +473,7 @@ static void MainUiHubServerSpawn(void* ev) {
 void GameEventsHandle(void* ev) {
 	if (!ev || !g_ready.load() || !g_run.load(std::memory_order_relaxed)) return;
 	const char* n = EvName(ev);
+	if (n && !strcmp(n,"break_prop")) ExplosionFlashBreak(EvInt(ev, "entindex"));
 	if (n && (!strcmp(n,"round_start") || !strcmp(n,"round_end")
 		|| !strcmp(n,"game_newmap") || !strcmp(n,"map_transition") || !strcmp(n,"mission_lost")))
 		TpsAimRequestReset(); // No engine access on Event thread.
@@ -921,6 +923,7 @@ void GameEventsEnsureListeners() {
 	bool h = GameEventsAddListener("witch_spawn");
 	bool i = GameEventsAddListener("witch_killed");
 	bool j = GameEventsAddListener("round_start");
+	GameEventsAddListener("break_prop");
 	GameEventsAddListener("game_newmap");
 	bool k = GameEventsAddListener("round_end");
 	bool l = GameEventsAddListener("bot_player_replace");

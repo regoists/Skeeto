@@ -317,8 +317,8 @@ def extension_exercises(work: Path) -> None:
         (feature, master, master + "\n\t{UiId::ExerciseRow, L\"练习行\", UiId::ExerciseRowHint, L\"练习\", "
                                    "SiHeadMarkMenuAction::ToggleTank},"),
         # 2. A movable HUD page: page ID, route, parent link and the feature page.
-        (ids, "SKEETO_MENU_PAGE(kMenuPagePhilosophy, 197)",
-         "SKEETO_MENU_PAGE(kMenuPagePhilosophy, 197)\nSKEETO_MENU_PAGE(kMenuPageExerciseHud, 198)"),
+        (ids, "SKEETO_MENU_PAGE(kMenuPageExplosionFlash, 198)",
+         "SKEETO_MENU_PAGE(kMenuPageExplosionFlash, 198)\nSKEETO_MENU_PAGE(kMenuPageExerciseHud, 199)"),
         (routes, "SKEETO_MENU_ROUTE(kMenuPageMainMenuUi,",
          "SKEETO_MENU_ROUTE(kMenuPageExerciseHud, (kExerciseHudMenuItems), ExerciseHudMenuKey, MenuIgnoreInput, "
          "MenuRowPages(kExerciseHudMenuItems), &MenuMovePx<ExerciseHudNudge>, true, true,\n"

@@ -152,7 +152,8 @@ assert initializer_count(setup_items) == 5
 assert_shared_menu_lookup('skeeto_ui_main_menu', 'kMainUiSetupItems[i]', 'kMainUiSetupItems[digit - 1]')
 assert "MainUiSetupItemCount() <= kMenuItemsPerPage" in source("skeeto_ui_main_menu.h")
 
-assert initializer_count(combat_items) == 14
+assert initializer_count(combat_items) == 15
+assert "CombatVisualMenuAction::OpenExplosionFlash, kMenuPageExplosionFlash" in combat_items
 assert "CombatVisualMenuAction::OpenInteractScan" in combat_items
 assert "CombatVisualMenuAction::OpenInteractScan, kMenuPageInteractScan" in combat_items
 assert "CombatVisualMenuAction::OpenGunFeel, kMenuPageGunFeel" in combat_items

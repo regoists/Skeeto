@@ -6,6 +6,32 @@
 #include "view/skeeto_freecam_fpb.h"
 #include "menu/pages/skeeto_interact_scan_menu.h"
 
+bool ExplosionFlashKey(int digit) {
+    if (g_menuPage != kMenuPageExplosionFlash) return false;
+    if (!digit) {
+        MenuNavigate(kMenuPageCombatVisual, 1);
+        EngClientCmd("play buttons/button11");
+        return true;
+    }
+    if (!MenuRowAt(kExplosionFlashMenuItems, g_menuSub, digit)) return true;
+    return MenuSelectChoice(digit);
+}
+
+bool ExplosionFlashAdjust(int direction) {
+    if (g_menuPage != kMenuPageExplosionFlash) return false;
+    const int digit = MenuChoiceDigit();
+    const auto* item = MenuRowAt(kExplosionFlashMenuItems, g_menuSub, digit);
+    if (!item) return true;
+    int& value = g_sceneView.flash[item->source];
+    const int next = ClampAdd(value, direction * 5, 0, 100);
+    if (next != value) {
+        value = next;
+        SaveSettings();
+        EngClientCmd("play buttons/button14");
+    }
+    return true;
+}
+
 bool CombatVisualMenuKey(int digit) {
 	if (g_menuPage != kMenuPageCombatVisual) return false;
 	if (digit == 0) {
@@ -46,6 +72,7 @@ bool CombatVisualMenuKey(int digit) {
 	case CombatVisualMenuAction::OpenSpotlight:
 	case CombatVisualMenuAction::OpenForceCvar:
 	case CombatVisualMenuAction::OpenSafeMusic:
+	case CombatVisualMenuAction::OpenExplosionFlash:
 	case CombatVisualMenuAction::OpenGunFeel:
 	case CombatVisualMenuAction::OpenInteractScan:
 	case CombatVisualMenuAction::OpenFreeCam:

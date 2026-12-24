@@ -2,6 +2,7 @@
 #include "clientux/scan/skeeto_clientux_scan.h"
 #include "settings/skeeto_client_visual_settings.h"
 #include "view/skeeto_scene_view.h"
+#include "view/skeeto_explosion_flash.h"
 #include "menu/shell/skeeto_menu_page.h"
 #include "clientux/system/skeeto_no_corpse_externs.h"
 #include "clientux/system/skeeto_corpse_common.h"
@@ -32,6 +33,7 @@ enum class CombatVisualMenuAction : unsigned char {
 	OpenGunFeel,
 	OpenFreeCam,
 	ToggleSteady,
+	OpenExplosionFlash,
 };
 struct CombatVisualMenuItem {
 	UiId labelId;
@@ -58,6 +60,7 @@ inline constexpr CombatVisualMenuItem kCombatVisualMenuItems[] = {
 	{UiId::ScriptGunFeelEntry, L"[3] 枪声听感增强，即Gunshot Feel 【进入设置】", UiId::ScriptGunFeelEntryHint, L"    保留原版开火声，再叠一层明显变调的额外枪声。冲击更高，低频更沉，短尾会再跟一声，亮瞬态更尖。与「优化听声辨位」互斥。", UiId{}, L"", CombatVisualMenuAction::OpenGunFeel, kMenuPageGunFeel},
 	{UiId::FreeCamEntry, L"[4] 自由镜头，即Free Camera 【进入设置】", UiId::FreeCamHint, L"    镜头与身体脱钩：WASD 飞行，Space 上升，Ctrl/Shift 下降，鼠标转向。实验性纯客户端视角，默认关。键盘/鼠标里绑定 skeeto_freecam。", UiId{}, L"", CombatVisualMenuAction::OpenFreeCam, kMenuPageFreeCam},
 	{UiId::SceneSteady, L"[5] 彻底关闭屏幕抖动 %s", UiId::SceneSteadyHint, L"    抑制开火、受击、爆炸和地图震动，关闭走路时的视角起伏。只影响画面，弹道和散布不变。", UiId{}, L"", CombatVisualMenuAction::ToggleSteady, -1},
+	{UiId::ExplosionFlashEntry, L"[6] 爆炸闪光强度 【进入设置】", UiId::ExplosionFlashHint, L"    分别调节六种爆炸的闪光，保留烟雾、碎片和土制炸弹指示灯。", UiId{}, L"", CombatVisualMenuAction::OpenExplosionFlash, kMenuPageExplosionFlash},
 };
 
 inline constexpr int CombatVisualMenuItemCount() {
@@ -69,10 +72,44 @@ inline constexpr int CombatVisualMenuPageCount() {
 inline const CombatVisualMenuItem* CombatVisualMenuItemAt(int subpage, int digit) {
 	return MenuRowAt(kCombatVisualMenuItems, subpage, digit);
 }
-static_assert(CombatVisualMenuItemCount() == 14
+static_assert(CombatVisualMenuItemCount() == 15
 	&& CombatVisualMenuPageCount() == 2, "combat visual menu order/targets need review");
 
 bool CombatVisualMenuKey(int digit);
+
+struct ExplosionFlashMenuItem { UiId id; const wchar_t* text; int source; };
+inline constexpr ExplosionFlashMenuItem kExplosionFlashMenuItems[] = {
+    {UiId::ExplosionFlashLauncher, L"[1] 榴弹发射器 【%d%%】", 0},
+    {UiId::ExplosionFlashPipe, L"[2] 土制炸弹 【%d%%】", 1},
+    {UiId::ExplosionFlashPropane, L"[3] 丙烷罐 【%d%%】", 2},
+    {UiId::ExplosionFlashOxygen, L"[4] 氧气瓶 【%d%%】", 3},
+    {UiId::ExplosionFlashBarrel, L"[5] 爆炸油桶 【%d%%】", 4},
+    {UiId::ExplosionFlashGas, L"[6] 汽油桶 【%d%%】", 5},
+};
+bool ExplosionFlashKey(int digit);
+bool ExplosionFlashAdjust(int direction);
+
+template<class Line, class Rule, class Footer>
+void ExplosionFlashPaint(Line line, Rule rule, Footer footerNav, COLORREF cTitle, COLORREF cText, COLORREF cHint, COLORREF cAdjust) {
+    if (g_menuPage != kMenuPageExplosionFlash) return;
+    line(10, cTitle, UiText(UiId::ExplosionFlashTitle, L"爆炸闪光强度"));
+    rule();
+    int y = 48;
+    for (int i = MenuRowBegin(kExplosionFlashMenuItems, g_menuSub); i < MenuRowEnd(kExplosionFlashMenuItems, g_menuSub); ++i) {
+        const auto& item = kExplosionFlashMenuItems[i];
+        wchar_t buf[128]{};
+        swprintf_s(buf, UiText(item.id, item.text), g_sceneView.flash[item.source]);
+        MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
+        MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
+        line(y, cText, buf);
+        y += MenuDesignLineH();
+    }
+    y = SurfWrapDesign(y, cHint, UiText(UiId::ExplosionFlashRange, L"选中后用 - / + 调节，每次 5%。100% 保留原版，0% 隐藏闪光。"), MenuHintGap());
+    y = SurfWrapDesign(y, cHint, UiText(UiId::ExplosionFlashShared, L"部分爆炸共用特效。来源不明时保留原版，汽油桶只调节点燃瞬间的光晕。"), MenuHintGap());
+    if (ExplosionFlashUnsupported())
+        SurfWrapDesign(y, RGB(255,56,56), UiText(UiId::ExplosionFlashUnavailable, L"当前客户端粒子渲染接口不可用，设置暂未生效。"), MenuHintGap());
+    footerNav();
+}
 
 template <class Line, class Rule, class Footer, class PageNav, class OnOff, class Col>
 void CombatVisualMenuPaint(Line line, Rule rule, Footer footerNav, PageNav pageNav,
@@ -127,6 +164,7 @@ void CombatVisualMenuPaint(Line line, Rule rule, Footer footerNav, PageNav pageN
 		case CombatVisualMenuAction::OpenSurvivorGlow:
 		case CombatVisualMenuAction::OpenForceCvar:
 		case CombatVisualMenuAction::OpenSafeMusic:
+		case CombatVisualMenuAction::OpenExplosionFlash:
 		case CombatVisualMenuAction::OpenGunFeel:
 		case CombatVisualMenuAction::OpenInteractScan:
 		case CombatVisualMenuAction::OpenFreeCam:

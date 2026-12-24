@@ -6,6 +6,8 @@ Issues and pull requests are welcome. Join the community in maintaining and deve
 
 ## 未发布 / Unreleased
 	Skeeto核心：
+新增：
+- 战斗增强与视听优化新增「爆炸闪光强度」，可分别调节榴弹、土制炸弹、丙烷罐、氧气瓶、爆炸油桶和汽油桶。默认均为 100%，无法区分来源时保留原版效果。
 修复：
 - 修复自定义 ESC 菜单在原版面板销毁后恢复键盘输入时可能导致的闪退。
 - 修复重置队友 HUD 位置时可能打乱其他设置的问题。已经被打乱的项目需要重新重置一次。
@@ -47,6 +49,8 @@ Improved:
 - Search now covers more HUD, crosshair and audiovisual settings. Search for a survivor by name to locate the corresponding bot rename option.
 - For HUD size, font size, kill counter mode and minimap style, press the number to select, then use - / + to adjust. Press the same number again to deselect.
 - Redesigned the Philosophy and Vision page with the Skeeto logo, icons and an entrance animation. Everything still fits on one page.
+Added:
+- Added Explosion Flash Intensity under Combat, audio and visuals. Adjust grenade launcher, pipe bomb, propane tank, oxygen tank, explosive barrel and gas can flashes separately. All default to 100%. Unidentified effects retain their original intensity.
 Fixed:
 - Fixed a possible crash when the custom ESC menu restored keyboard input after the original panel was destroyed.
 - Fixed resetting teammate HUD positions possibly scrambling other settings. Settings already affected need to be reset once more.
