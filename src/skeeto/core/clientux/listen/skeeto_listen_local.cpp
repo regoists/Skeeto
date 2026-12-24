@@ -105,6 +105,7 @@ static ListenCvarSnap g_listenSnaps[] = {
 	{ "sv_airaccelerate", false, false, false, 0, 0, 0.f, 0 },
 	{ "sv_airaccelerate_raycast", false, false, false, 0, 0, 0.f, 0 },
 	{ "sv_pausable", false, false, false, 0, 0, 0.f, 0 },
+	{ "survivor_damage_speed_factor", false, false, false, 0, 0, 0.f, 0 },
 };
 static constexpr int kListenSnapCount = (int)(sizeof(g_listenSnaps) / sizeof(g_listenSnaps[0]));
 
@@ -565,11 +566,23 @@ static void ListenApplyAllow0Lerp() {
 	ListenLocalCvarWriteInt("sv_client_max_interp_ratio", 1);
 }
 
-static void ListenApplyPausable() {
+// CTerrorPlayer::OnTakeDamage_Alive reads this multiplier when an infected
+// hit slows a survivor. Keep the original server value until the option is off.
+static void ListenApplyDamageSlow(bool restoreUnused) {
+	static const char* const names[] = { "survivor_damage_speed_factor", nullptr };
+	if (g_optLocalNoDamageSlow) {
+		auto* snap = ListenSnapFind(names[0]);
+		ListenSnapCapture(snap);
+		if (snap && snap->saved) ListenCvarWriteFloat(names[0], 1.f);
+	} else if (restoreUnused) ListenLocalRestoreNamed(names);
+}
+
+static void ListenApplyPausable(bool restoreUnused) {
 	if (g_optLocalPausable) {
 		ListenLocalCvarWriteInt("sv_pausable", 1);
 		return;
 	}
+	if (!restoreUnused) return;
 	ListenCvarSnap* s = ListenSnapFind("sv_pausable");
 	if (s && s->wrote)
 		EngClientCmdUnrestricted("unpause");
@@ -1038,7 +1051,7 @@ static void ListenRestore(const char* why) {
 
 bool ListenLocalOptsWanted() {
 	return g_optLocalTick != 0 || g_optLocalNb != 0 || g_optLocalAllow0Lerp || g_optLocalLerp >= 0
-		|| g_optLocalIdleSolo || g_optLocalIdleNoDelay
+		|| g_optLocalIdleSolo || g_optLocalIdleNoDelay || g_optLocalNoDamageSlow
 		|| g_optLocalAa != 10
 		|| g_optLocalCharChange
 		|| g_optLocalPausable;
@@ -1056,6 +1069,26 @@ static bool ListenWhyWritesTick(const char* why) {
 static bool ListenWriteTickNow(int tick, const char* why) {
 	(void)why;
 	return ListenWriteHostTick(tick, true);
+}
+
+static void ListenApplyHostOptions(bool restoreUnused) {
+	if (g_optLocalAllow0Lerp) ListenApplyAllow0Lerp();
+	else if (restoreUnused) {
+		static const char* kAllow[] = { "sv_client_min_interp_ratio", "sv_client_max_interp_ratio", nullptr };
+		ListenLocalRestoreNamed(kAllow);
+	}
+	if (g_optLocalLerp >= 0) ListenApplyLerp();
+	else if (restoreUnused) {
+		static const char* kLerp[] = { "cl_interp", "cl_interp_ratio", nullptr };
+		ListenLocalRestoreNamed(kLerp);
+	}
+	if (g_optLocalIdleSolo) ListenApplyIdleBotAllow();
+	else if (restoreUnused) {
+		static const char* kIdleBot[] = { "sb_all_bot_game", "allow_all_bot_survivor_team", nullptr };
+		ListenLocalRestoreNamed(kIdleBot);
+	}
+	ListenApplyDamageSlow(restoreUnused);
+	ListenApplyPausable(restoreUnused);
 }
 
 static void ListenApply(const char* why) {
@@ -1118,27 +1151,7 @@ static void ListenApply(const char* why) {
 		static const char* kNb[] = { "nb_update_frequency", "nb_update_framelimit", nullptr };
 		ListenLocalRestoreNamed(kNb);
 	}
-	if (g_optLocalAllow0Lerp)
-		ListenApplyAllow0Lerp();
-	else {
-		static const char* kAllow[] = {
-			"sv_client_min_interp_ratio", "sv_client_max_interp_ratio", nullptr
-		};
-		ListenLocalRestoreNamed(kAllow);
-	}
-	if (g_optLocalLerp >= 0)
-		ListenApplyLerp();
-	else {
-		static const char* kLerp[] = { "cl_interp", "cl_interp_ratio", nullptr };
-		ListenLocalRestoreNamed(kLerp);
-	}
-	if (g_optLocalIdleSolo)
-		ListenApplyIdleBotAllow();
-	else {
-		static const char* kIdleBot[] = { "sb_all_bot_game", "allow_all_bot_survivor_team", nullptr };
-		ListenLocalRestoreNamed(kIdleBot);
-	}
-	ListenApplyPausable();
+	ListenApplyHostOptions(true);
 	ListenApplyAirAccel();
 	ListenMuteDirectorFlowSpam(g_optLocalIdleSolo);
 	ListenAfkSyncUnlocked();
@@ -1165,14 +1178,7 @@ static void ListenApplyServerBoot(const char* why) {
 	float nbFreq = 0.f;
 	if (ListenNbWantedFreq(&nbFreq))
 		ListenApplyNb();
-	if (g_optLocalAllow0Lerp)
-		ListenApplyAllow0Lerp();
-	if (g_optLocalLerp >= 0)
-		ListenApplyLerp();
-	if (g_optLocalIdleSolo)
-		ListenApplyIdleBotAllow();
-	if (g_optLocalPausable)
-		ListenLocalCvarWriteInt("sv_pausable", 1);
+	ListenApplyHostOptions(false);
 	ListenAfkSyncUnlocked();
 	ListenMuteDirectorFlowSpam(g_optLocalIdleSolo);
 	g_listenDirty = false;

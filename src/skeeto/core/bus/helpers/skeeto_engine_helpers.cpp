@@ -1,4 +1,5 @@
 // Platform engine / cvar helpers (Phase F wave 1 + 2). Decls in skeeto_engine_helpers.h.
+#include "hud/shared/skeeto_world_hud_scale.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "shared/skeeto_fcvar_bits.h"
 #include "bus/skeeto_host.h"
@@ -645,7 +646,7 @@ void AngleVectors(float pitch, float yaw, float* forward) {
 	forward[1] = cp * sy;
 	forward[2] = -sp;
 }
-bool LocalPlayWorldToScreen(const float* world, float* outSx, float* outSy, int sw, int sh) {
+static bool ProjectWorldPoint(const float* world, float* outSx, float* outSy, int sw, int sh, WorldHudScale* scale) {
 	if (!g_engine || !world || !outSx || !outSy || sw < 8 || sh < 8) return false;
 	using MatFn = const float*(__thiscall*)(void*);
 	static MatFn s_getM = nullptr;
@@ -658,15 +659,15 @@ bool LocalPlayWorldToScreen(const float* world, float* outSx, float* outSy, int 
 	}
 	const float* m = s_getM(g_engine);
 	if (!m) return false;
-	const float x = world[0], y = world[1], z = world[2];
-	const float w = m[12] * x + m[13] * y + m[14] * z + m[15];
-	if (w < 0.001f) return false;
-	const float inv = 1.f / w;
-	const float nx = (m[0] * x + m[1] * y + m[2] * z + m[3]) * inv;
-	const float ny = (m[4] * x + m[5] * y + m[6] * z + m[7]) * inv;
-	*outSx = (sw * 0.5f) + (0.5f * nx * sw) + 0.5f;
-	*outSy = (sh * 0.5f) - (0.5f * ny * sh) + 0.5f;
-	return *outSx > -80.f && *outSx < sw + 80.f && *outSy > -80.f && *outSy < sh + 80.f;
+	return ProjectWorldHudPoint(m, world, outSx, outSy, sw, sh, scale);
+}
+
+bool LocalPlayWorldToScreen(const float* world, float* outSx, float* outSy, int sw, int sh) {
+	return ProjectWorldPoint(world, outSx, outSy, sw, sh, nullptr);
+}
+
+bool WorldHudProject(const float* world, float* x, float* y, int sw, int sh, WorldHudScale& scale) {
+	return ProjectWorldPoint(world, x, y, sw, sh, &scale);
 }
 // IRecipientFilter (MSVC vtable[0]=dtor) — local player only.
 struct SkRcptFilter {

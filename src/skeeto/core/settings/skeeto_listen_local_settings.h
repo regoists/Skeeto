@@ -10,6 +10,7 @@ extern bool g_optLocalAllow0Lerp;
 extern int g_optLocalLerp;
 extern bool g_optLocalIdleSolo;
 extern bool g_optLocalIdleNoDelay;
+extern bool g_optLocalNoDamageSlow;
 extern int g_optLocalAa;
 extern bool g_optLocalCharChange;
 extern bool g_optLocalBug;

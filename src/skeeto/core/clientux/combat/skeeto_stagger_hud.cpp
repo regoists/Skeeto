@@ -1,3 +1,4 @@
+#include "hud/shared/skeeto_world_hud_scale.h"
 #include "clientux/combat/skeeto_stagger_hud.h"
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "clientux/combat/skeeto_stagger_hud_externs.h"
@@ -225,24 +226,25 @@ void StaggerHudPaint() {
 	}
 	world[2] += lift;
 	float sx = 0.f, sy = 0.f;
-	if (!LocalPlayWorldToScreen(world, &sx, &sy, sw, sh)) return;
+	WorldHudScale scale;
+	if (!WorldHudProject(world, &sx, &sy, sw, sh, scale)) return;
 
-	const int widgetW = g_staggerHudStyle == 0 ? 10 : 36;
-	const int widgetH = g_staggerHudStyle == 0 ? 58 : 46;
+	const int widgetW = scale.Px(g_staggerHudStyle == 0 ? 10 : 36);
+	const int widgetH = scale.Px(g_staggerHudStyle == 0 ? 58 : 46);
 	int x0 = 0, y0 = 0;
 	if (g_staggerHudStyle == 0) {
-		const int sideGap = 34;
+		const int sideGap = scale.Px(34);
 		const bool placeRight = (int)sx + sideGap + widgetW <= sw - 4;
 		x0 = placeRight ? (int)sx + sideGap : (int)sx - sideGap - widgetW;
-		y0 = (int)sy - widgetH / 2 - 10;
+		y0 = (int)sy - widgetH / 2 - scale.Px(10);
 	} else {
 		// Head-centered, above the SI HP world HUD: bar at sy-14, optional
 		// name/value text above the bar. Extra gap keeps the two from touching.
 		// Tank/Charger HP uses extra world lift; keep the same classes higher here.
-		const int hpBarAbove = 16;
+		const int hpBarAbove = scale.Px(16);
 		const int hpName = (g_hudFontTall > 0 ? g_hudFontTall : 16) + 4;
-		const int extra = 12;
-		const int classExtra = g_staggerTrackZc == 8 ? 22 : (g_staggerTrackZc == 6 ? 10 : 0);
+		const int extra = scale.Px(12);
+		const int classExtra = scale.Px(g_staggerTrackZc == 8 ? 22 : (g_staggerTrackZc == 6 ? 10 : 0));
 		x0 = (int)(sx + 0.5f) - widgetW / 2;
 		y0 = (int)(sy + 0.5f) - hpBarAbove - hpName - extra - classExtra - widgetH;
 	}
@@ -251,7 +253,7 @@ void StaggerHudPaint() {
 	if (g_staggerHudStyle == 0) {
 		const int trackX = x0 + 1;
 		const int trackY = y0;
-		const int trackW = 7;
+		const int trackW = scale.Px(7);
 		const int trackH = widgetH;
 		int fillH = (int)(trackH * frac + 0.5f);
 		if (fillH < 0) fillH = 0;

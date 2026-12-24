@@ -1,3 +1,4 @@
+#include "hud/shared/skeeto_world_hud_scale.h"
 #include "hud/team/skeeto_team_world_hud.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "bus/helpers/skeeto_memread.h"
@@ -145,8 +146,6 @@ void TeamWorldHudPaint() {
 		g_teamWorldNamesFont = nameFont;
 		g_teamWorldNamesFontPx = nameFont ? g_teamWorldNamesSize : 0;
 	}
-	const int nameHeight = nameLinePx + 2;
-	const int nameLimit = sw / 4 < 180 ? sw / 4 : 180;
 	// An old sample must not reappear after disabling/re-enabling or a stalled gather.
 	const bool freshNames = names && nameFont && g_teamHudGatherPaintAt
 		&& GetTickCount() - g_teamHudGatherPaintAt <= 300u;
@@ -182,18 +181,30 @@ void TeamWorldHudPaint() {
 		world[2] += lift;
 
 		float sx = 0.f, sy = 0.f;
-		if (!LocalPlayWorldToScreen(world, &sx, &sy, sw, sh)) continue;
+		WorldHudScale scale;
+		if (!WorldHudProject(world, &sx, &sy, sw, sh, scale)) continue;
 
 		// Screen-space labels deliberately do not Trace or apply view-cone/distance fades.
 		if (freshNames && e == s.sampledPawn && s.name[0]
 			&& sx >= 0.f && sy >= 0.f && sx < sw && sy < sh) {
+			int textHeight = nameLinePx;
+			unsigned long textFont = nameFont;
+			if (scale.factor != 1.f) {
+				int line = 0;
+				if (auto scaled = SurfAcquireWorldNamesFont(scale.NamePx(g_teamWorldNamesSize), &line)) {
+					textFont = scaled;
+					textHeight = line;
+				}
+			}
+			const int nameHeight = textHeight + 2;
+			const int nameLimit = sw / 4 < 180 ? sw / 4 : 180;
 			NameLayout& c = nameCache[i];
-			if (c.font != nameFont || c.limit != nameLimit || wcscmp(c.source, s.name)) {
+			if (c.font != textFont || c.limit != nameLimit || wcscmp(c.source, s.name)) {
 				wcscpy_s(c.source, s.name);
 				wcscpy_s(c.text, s.name);
 				for (int n = 0; c.text[n]; ++n)
 					if (c.text[n] < 32) c.text[n] = L' ';
-				c.font = nameFont;
+				c.font = textFont;
 				c.limit = nameLimit;
 				c.width = SurfTextWFont(c.font, c.text);
 				int n = (int)wcslen(c.text);
@@ -208,7 +219,7 @@ void TeamWorldHudPaint() {
 			int x = (int)sx - c.width / 2;
 			if (x < 2) x = 2;
 			if (x + c.width > sw - 2) x = sw - 2 - c.width;
-			int y = (int)sy - (health ? 38 + nameHeight : 12 + nameHeight);
+			int y = (int)sy - (scale.Px(health ? 38 : 12) + nameHeight);
 			if (y < 2) y = 2;
 			const int anchorY = y;
 			// At most eight deterministic upward moves; no unbounded layout search.
@@ -243,14 +254,14 @@ void TeamWorldHudPaint() {
 		if (shownHp < 0) shownHp = 0;
 		if (shownHp > capHp) shownHp = capHp;
 
-		const int barW = 42;
-		const int barH = 5;
-		const int x0 = (int)(sx + 0.5f) - 39;
-		const int y0 = (int)(sy + 0.5f) - 34;
+		const int barW = scale.Px(42);
+		const int barH = scale.Px(5);
+		const int x0 = (int)(sx + 0.5f) - scale.Px(39);
+		const int y0 = (int)(sy + 0.5f) - scale.Px(34);
 		if (x0 < -50 || y0 < -30 || x0 > sw + 20 || y0 > sh + 20) continue;
-		const int markX = x0 + 3;
-		const int barX = x0 + 11;
-		const int barY = y0 + 6;
+		const int markX = x0 + scale.Px(3);
+		const int barX = x0 + scale.Px(11);
+		const int barY = y0 + scale.Px(6);
 		const COLORREF hc = (s.hanging && !s.incap) ? RGB(255, 176, 66) : TeamHudHpCol(s);
 		const int solidW = capHp > 0 ? (barW * solidHp + capHp / 2) / capHp : 0;
 		const int totalW = capHp > 0 ? (barW * shownHp + capHp / 2) / capHp : 0;
@@ -258,11 +269,11 @@ void TeamWorldHudPaint() {
 		// Small asymmetric survivor marker: no enclosing panel, so clustered teammates
 		// occupy only a thin strip above their heads.
 		SurfColor(0, 0, 0, 145);
-		SurfFill(markX - 3, y0 + 4, markX + 4, y0 + 9);
-		SurfFill(markX - 1, y0 + 2, markX + 2, y0 + 11);
+		SurfFill(markX - scale.Px(3), y0 + scale.Px(4), markX + scale.Px(4), y0 + scale.Px(9));
+		SurfFill(markX - scale.Px(1), y0 + scale.Px(2), markX + scale.Px(2), y0 + scale.Px(11));
 		SurfColor(GetRValue(hc), GetGValue(hc), GetBValue(hc), 240);
-		SurfFill(markX - 2, y0 + 5, markX + 3, y0 + 8);
-		SurfFill(markX, y0 + 3, markX + 2, y0 + 10);
+		SurfFill(markX - scale.Px(2), y0 + scale.Px(5), markX + scale.Px(3), y0 + scale.Px(8));
+		SurfFill(markX, y0 + scale.Px(3), markX + scale.Px(2), y0 + scale.Px(10));
 
 		SurfColor(0, 0, 0, 155);
 		SurfFill(barX - 1, barY - 1, barX + barW + 1, barY + barH + 1);
@@ -284,6 +295,11 @@ void TeamWorldHudPaint() {
 		wchar_t hpText[12]{};
 		swprintf_s(hpText, 12, L"%d", !s.incap && s.hp > shownHp ? s.hp : shownHp);
 		const COLORREF tc = s.incap ? RGB(255, 198, 118) : RGB(228, 244, 232);
-		SurfTextAt(g_teamWorldFont, barX + barW + 5, y0 - 1, tc, hpText);
+		unsigned long hpFont = g_teamWorldFont;
+		if (scale.factor != 1.f) {
+			int line = 0;
+			if (auto scaled = SurfAcquireWorldNamesFont(scale.NamePx(14), &line)) hpFont = scaled;
+		}
+		SurfTextAt(hpFont, barX + barW + scale.Px(5), y0 - 1, tc, hpText);
 	}
 }

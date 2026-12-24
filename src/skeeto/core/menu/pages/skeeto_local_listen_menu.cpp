@@ -127,6 +127,9 @@ bool LocalListenHubMenuKey(int digit) {
 			MenuNavigate(kMenuPageLocalDirector);
 			EngClientCmd("play buttons/button14");
 			return true;
+		case LocalListenMenuAction::ToggleNoDamageSlow:
+			g_optLocalNoDamageSlow = !g_optLocalNoDamageSlow;
+			break;
 		case LocalListenMenuAction::ToggleNoFall:
 			g_optLocalNoFall = !g_optLocalNoFall;
 			ListenLocalOnNoFallMenuToggle();

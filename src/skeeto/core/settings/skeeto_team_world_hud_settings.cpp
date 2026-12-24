@@ -1,3 +1,4 @@
+#include "hud/shared/skeeto_world_hud_scale.h"
 #include "settings/skeeto_team_world_hud_settings.h"
 #include "hud/shared/skeeto_interaction_skin.h"
 #include "hud/satellite/skeeto_hud.h"
@@ -7,6 +8,7 @@
 #include "settings/skeeto_settings_registry.h"
 
 #include "hud/team/skeeto_team_world_hud.h"
+bool g_optWorldHudPerspective = false;
 extern bool g_optNativeWorldNames;
 
 #include <cstdio>
@@ -79,6 +81,7 @@ static const SkeetoSettingsField kTeamWorldHudFields[] = {
 	SkeetoField("teamhud_max_others", g_teamHudMaxOthers),
 	SkeetoCustomLines(&TeamHudCardPositionSave),
 	SkeetoField("world_hud_hide_all", g_optHideAllWorldHud),
+	SkeetoField("world_hud_perspective", g_optWorldHudPerspective),
 	SkeetoField("native_world_names", g_optNativeWorldNames),
 	SkeetoField("selfhud_x", g_selfHudX),
 	SkeetoField("selfhud_y", g_selfHudY),

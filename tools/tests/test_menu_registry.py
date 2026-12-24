@@ -172,7 +172,8 @@ assert initializer_count(nav_items) == 4
 assert_shared_menu_lookup('skeeto_navigation_menu', 'kNavCategoryItems[i]', 'kNavCategoryItems[digit - 1].targetPage')
 assert "NavCategoryItemsUnique()" in source("skeeto_navigation_menu.h")
 
-assert initializer_count(world_items) == 29
+assert initializer_count(world_items) == 30
+assert "WorldHudMenuAction::TogglePerspective, -1" in world_items
 assert "WorldHudMenuAction::ToggleTankRockPath, -1" in world_items
 assert "WorldHudMenuAction::ToggleCorpseMark, -1" in world_items
 assert "WorldHudMenuAction::ToggleDownedMark, -1" in world_items

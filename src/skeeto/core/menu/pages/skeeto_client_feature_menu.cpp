@@ -211,6 +211,9 @@ bool WorldHudPagesMenuKey(int digit) {
 		case WorldHudMenuAction::ToggleDownedMark:
 			DownedMarkSetEnabled(!DownedMarkEnabled());
 			break;
+		case WorldHudMenuAction::TogglePerspective:
+			g_optWorldHudPerspective = !g_optWorldHudPerspective;
+			break;
 		case WorldHudMenuAction::ToggleTeamHud:
 			g_optTeamWorldHud = !g_optTeamWorldHud;
 			break;

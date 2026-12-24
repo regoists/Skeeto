@@ -1,4 +1,5 @@
 #pragma once
+#include "hud/shared/skeeto_world_hud_scale.h"
 #include "hud/shared/skeeto_interaction_skin.h"
 #include "menu/pages/skeeto_interaction_style_menu.h"
 #include "menu/shell/skeeto_menu_page.h"
@@ -50,6 +51,7 @@ inline const wchar_t* SilentSiSourceHint() {
 
 enum class WorldHudMenuAction : unsigned char {
 	ToggleHideAll,
+	TogglePerspective,
 	OpenPage,
 	ToggleTeamHud,
 	ToggleWitchKill,
@@ -83,6 +85,7 @@ struct WorldHudMenuItem {
 };
 inline constexpr WorldHudMenuItem kWorldHudMenu[] = {
 	{UiId::Text_4d197a17, L"关闭所有 Skeeto 世界 HUD", UiId::Text_49a6b371, L"    不改变各世界 HUD 的开关状态；控制台指令：skeeto_world_hud_toggle", WorldHudMenuAction::ToggleHideAll, -1},
+	{UiId::WorldHudPerspective, L"世界 HUD 距离衰减", UiId::WorldHudPerspectiveHint, L"    头顶血条和标记近大远小，远处文字保留可读下限。屏幕面板和三维轨迹保持原有比例。", WorldHudMenuAction::TogglePerspective, -1},
 	{UiId::Text_be3a68e7, L"特感血条", UiId::Text_0652ed96, L"    受到自己伤害后显示，死亡立即消失", WorldHudMenuAction::OpenPage, kMenuPageInfectedHp},
 	{UiId::Text_691e55bd, L"伤害数字", UiId::Text_1ebb416d, L"    只对特感/Tank，在模型外侧显示", WorldHudMenuAction::OpenPage, kMenuPageClientDmgNum},
 	{UiId::Text_708a91b2, L"队友头顶血条", UiId::Text_6dbf7f91, L"    常驻显示远端队友当前可用血量，不显示最大值；写实模式禁用", WorldHudMenuAction::ToggleTeamHud, -1},
@@ -157,7 +160,7 @@ inline constexpr bool WorldHudMenuItemsValid() {
 		if ((item.action == WorldHudMenuAction::OpenPage || IsWorldNoticeSettingsPage(item.targetPage))
 			!= (item.targetPage >= 0)) return false;
 	}
-	return WorldHudMenuItemCount() == 29 && WorldHudMenuPageCount() == 4;
+	return WorldHudMenuItemCount() == 30 && WorldHudMenuPageCount() == 4;
 }
 static_assert(WorldHudMenuItemsValid(), "world HUD menu order, targets, or pagination need review");
 inline const WorldHudMenuItem* WorldHudMenuItemAt(int subpage, int digit) {
@@ -165,6 +168,7 @@ inline const WorldHudMenuItem* WorldHudMenuItemAt(int subpage, int digit) {
 }
 inline bool WorldHudMenuItemEnabled(WorldHudMenuAction action) {
 	switch (action) {
+	case WorldHudMenuAction::TogglePerspective: return g_optWorldHudPerspective;
 	case WorldHudMenuAction::ToggleHideAll: return g_optHideAllWorldHud;
 	case WorldHudMenuAction::ToggleTankRockPath: return TankRockPathEnabled();
 	case WorldHudMenuAction::ToggleCorpseMark: return CorpseMarkEnabled();

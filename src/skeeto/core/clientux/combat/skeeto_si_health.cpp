@@ -1,3 +1,4 @@
+#include "hud/shared/skeeto_world_hud_scale.h"
 #include "clientux/combat/skeeto_damage_kill_hud.h"
 #include "clientux/combat/skeeto_si_health.h"
 #include "clientux/combat/skeeto_damage_events_queue.h"
@@ -971,12 +972,13 @@ void SiHealthInfectedHpPaint() {
 	if (!have) return;
 
 	float sx = 0.f, sy = 0.f;
-	if (!LocalPlayWorldToScreen(world, &sx, &sy, sw, sh)) return;
+	WorldHudScale scale;
+	if (!WorldHudProject(world, &sx, &sy, sw, sh, scale)) return;
 
-	const int barW = 78;
-	const int barH = 7;
+	const int barW = scale.Px(78);
+	const int barH = scale.Px(7);
 	const int x0 = (int)(sx - barW * 0.5f);
-	const int y0 = (int)(sy - 14.f);
+	const int y0 = (int)(sy - scale.Px(14));
 	if (x0 < -40 || y0 < -40 || x0 > sw || y0 > sh) return;
 
 	int maxHp = g_hpTrackMax > 0 ? g_hpTrackMax : 1;
@@ -1006,9 +1008,18 @@ void SiHealthInfectedHpPaint() {
 	if (!g_optClientInfectedHpCompact) {
 		wchar_t label[64]{};
 		swprintf_s(label, 64, L"%s  %d/%d", g_hpTrackName, nowHp, maxHp);
-		const int tw = SurfTextWFont(g_hudFont, label);
+		int height = g_hudFontTall > 0 ? g_hudFontTall : 12;
+		unsigned long font = g_hudFont;
+		if (scale.factor != 1.f) {
+			int line = 0;
+			if (auto scaled = SurfAcquireWorldNamesFont(scale.NamePx(height), &line)) {
+				font = scaled;
+				height = line;
+			}
+		}
+		const int tw = SurfTextWFont(font, label);
 		const int tx = (int)(sx - tw * 0.5f);
-		const int ty = y0 - (g_hudFontTall > 0 ? g_hudFontTall + 2 : 14);
-		SurfTextAt(g_hudFont, tx, ty, RGB(255, 245, 220), label);
+		const int ty = y0 - (height + 2);
+		SurfTextAt(font, tx, ty, RGB(255, 245, 220), label);
 	}
 }

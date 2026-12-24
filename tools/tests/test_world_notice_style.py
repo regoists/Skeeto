@@ -148,7 +148,8 @@ int main() {
 }
 """
     with TemporaryDirectory(prefix="skeeto-world-notice-style-") as temp:
-        compile_run(prelude + enum + style_line + "\n" + load_styles + pages + "\n"
+        scale = (base / "hud/shared/skeeto_world_hud_scale.h").read_text(encoding="utf-8").replace("#pragma once", "")
+        compile_run(scale + prelude + enum + style_line + "\n" + load_styles + pages + "\n"
                     + block(menu, "inline constexpr WorldNoticeBadge WorldNoticeMenuBadge") + "\n"
                     + block(menu, "inline WorldNoticeBadge WorldNoticeMenuStyleBadge") + "\n"
                     + "\n".join(block(source, name) for name in names)

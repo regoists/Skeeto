@@ -110,6 +110,7 @@ enum class LocalListenMenuAction : unsigned char {
 	OpenDebugCvars,
 	OpenBugTool,
 	OpenListenDirector,
+	ToggleNoDamageSlow,
 	ToggleNoFall,
 	ToggleMeleeScriptTiming,
 	TogglePausable,
@@ -132,6 +133,7 @@ inline constexpr LocalListenMenuItem kLocalListenExtraMenuItems[] = {
 	{LocalListenMenuAction::OpenBugTool},
 	{LocalListenMenuAction::OpenListenDirector},
 	{LocalListenMenuAction::ToggleNoFall},
+	{LocalListenMenuAction::ToggleNoDamageSlow},
 	{LocalListenMenuAction::ToggleMeleeScriptTiming},
 	{LocalListenMenuAction::TogglePausable},
 	{LocalListenMenuAction::OpenSlots, kMenuPageLocalSlots},
@@ -326,6 +328,13 @@ if (g_menuSub == 0 || g_menuSub == 1) {
 			line(y, host ? col(g_optLocalNoFall) : cMuted, buf); y += lh;
 			y = SurfWrapDesign(y, host ? cHint : cMuted, UiText(UiId::LocalNoFallHint,
 				L"    仅本地服。打开后这一局的跌落伤害不再结算，远程服务器不受影响。"), MenuHintGap());
+			break;
+		case LocalListenMenuAction::ToggleNoDamageSlow:
+			swprintf_s(buf, 192, UiText(UiId::LocalNoDamageSlow, L"[4] 受击不减速 %s"), onoff(g_optLocalNoDamageSlow));
+			MenuRenumberItem(buf, _countof(buf), digit);
+			line(y, host ? col(g_optLocalNoDamageSlow) : cMuted, buf); y += lh;
+			y = SurfWrapDesign(y, host ? cHint : cMuted, UiText(UiId::LocalNoDamageSlowHint,
+				L"    本地服全体生还者被感染者击中时不减速。仍会受伤，保留残血跛行、被控和击退。"), MenuHintGap());
 			break;
 		case LocalListenMenuAction::ToggleMeleeScriptTiming:
 			swprintf_s(buf, 192, UiText(UiId::LocalMeleeScriptTiming,

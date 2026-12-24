@@ -468,6 +468,7 @@ local_idle_solo
 local_lerp
 local_melee_script_timing
 local_nb
+local_no_damage_slow
 local_nofall
 local_pausable
 local_slot_capacity
@@ -818,6 +819,7 @@ world_extra_notice_texture_styles
 world_ff_damage_num
 world_ff_notice
 world_hud_hide_all
+world_hud_perspective
 world_level_notice
 world_melee_crown_notice
 world_melee_skeet_notice

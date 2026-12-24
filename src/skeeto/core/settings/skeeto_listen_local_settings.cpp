@@ -18,6 +18,7 @@ bool g_optLocalAllow0Lerp = false;
 int g_optLocalLerp = -1;
 bool g_optLocalIdleSolo = false;
 bool g_optLocalIdleNoDelay = false;
+bool g_optLocalNoDamageSlow = false;
 int g_optLocalAa = 10;
 bool g_optLocalCharChange = false;
 bool g_optLocalBug = false;
@@ -123,6 +124,7 @@ static const SkeetoSettingsField kListenLocalFields[] = {
 	SkeetoField("local_lerp", g_optLocalLerp),
 	SkeetoField("local_idle_solo", g_optLocalIdleSolo),
 	SkeetoField("local_idle_nodelay", g_optLocalIdleNoDelay),
+	SkeetoField("local_no_damage_slow", g_optLocalNoDamageSlow),
 	SkeetoField("local_aa", g_optLocalAa),
 	SkeetoField("local_char_change", g_optLocalCharChange).Flag(),
 	SkeetoField("local_bug", g_optLocalBug),

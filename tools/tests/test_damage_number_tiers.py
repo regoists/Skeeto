@@ -51,7 +51,13 @@ static void SurfEnsureFriendlyFireDmgFont(){++friendlyFireFontRequests;}
 static void ClientDmgNumOnSizeChanged(){}
 static void* EntGet(int){return nullptr;}
 static bool IsExec(void*){return true;}
-static bool LocalPlayWorldToScreen(const float* p,float* x,float* y,int,int){
+bool g_optWorldHudPerspective=false;
+#include "hud/shared/skeeto_world_hud_scale.h"
+struct SurfOwnedHudFont {};
+static constexpr int kFontFlagAntiAlias=1,kFontFlagDropShadow=2,kFontFlagOutline=4;
+static unsigned long SurfAcquireOwnedHudFont(SurfOwnedHudFont&,int px,int,int,const char*){return 100+px;}
+bool WorldHudProject(const float* p,float* x,float* y,int,int,WorldHudScale& scale){
+    scale.FromDepth(640);
  *x=400;*y=300-p[2];return true;
 }
 struct DmgNumSlot {int ent,dmg;float x,y,z,lift,ang;DWORD born;unsigned char pal;bool friendlyFire;};

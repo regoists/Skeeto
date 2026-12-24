@@ -149,12 +149,16 @@ static unsigned long SurfAcquireWorldNamesFont(int, int* px) { *px = 18; return 
 static int SurfUiFontEpoch() { return fontEpoch; }
 static int SurfTextWFont(unsigned long, const wchar_t* t) { ++widthReads; return (int)wcslen(t) * 10; }
 static void SurfTextAt(unsigned long, int, int, COLORREF, const wchar_t*) {}
-static bool LocalPlayWorldToScreen(const float*, float* x, float* y, int, int) { *x = 900; *y = 500; return true; }
+bool g_optWorldHudPerspective = false;
+WORLD_HUD_SCALE_HEADER
+bool WorldHudProject(const float*, float* x, float* y, int, int, WorldHudScale& scale) {
+    *x = 900; *y = 500; scale.FromDepth(640); return true;
+}
 namespace survivor_mark_art {
 constexpr int Corpse = 0, Downed = 1;
-struct Atlas { struct { int w, h; } marks[2]; };
+struct Atlas { struct Mark { int w, h; } marks[2]; };
 static const Atlas* Acquire(int) { return nullptr; }
-static void Stamp(const Atlas&, int, int, int, COLORREF, int) {}
+static bool Blit(const Atlas&, const Atlas::Mark&, int,int,int,int,COLORREF,int) { return true; }
 static int StackClearance() { return 40; }
 }
 static bool CorpseMarkEnabled() { return true; }
@@ -166,6 +170,24 @@ static int Frame(DWORD ms) {
     fakeNow += ms; const int before = slotReads; CorpseMarkPump(true, 1); return slotReads - before;
 }
 int main() {
+    float matrix[16]{};
+    matrix[0] = matrix[5] = matrix[14] = 1.f;
+    float point[] = {32.f, 0.f, 640.f};
+    float x, y;
+    WorldHudScale fixed;
+    assert(ProjectWorldHudPoint(matrix, point, &x, &y, 1000, 600, &fixed));
+    assert(fixed.Px(20) == 20);
+    g_optWorldHudPerspective = true;
+    WorldHudScale farScale;
+    float x2, y2;
+    assert(ProjectWorldHudPoint(matrix, point, &x2, &y2, 1000, 600, &farScale));
+    assert(x == x2 && y == y2 && farScale.Px(-20) == -10 && farScale.NamePx(14) == 12);
+    WorldHudScale nearScale;
+    nearScale.FromDepth(160);
+    assert(nearScale.Px(20) == 25);
+    point[2] = -1;
+    assert(!ProjectWorldHudPoint(matrix, point, &x, &y, 1000, 600, &nearScale));
+    g_optWorldHudPerspective = false;
     // Nobody dead: after the first check, frames inside the interval cost only the local team read.
     Frame(0);
     for (int i = 0; i < 10; ++i) assert(Frame(10) == 1);
@@ -229,5 +251,5 @@ if __name__ == "__main__":
     }
     for name, source in cases.items():
         with tempfile.TemporaryDirectory(prefix=f"skeeto-hud-{name}-") as temp:
-            compile_run(source, Path(temp))
+            compile_run(source.replace("WORLD_HUD_SCALE_HEADER", production_unit("skeeto_world_hud_scale.h")), Path(temp))
         print(f"PASS {name}")

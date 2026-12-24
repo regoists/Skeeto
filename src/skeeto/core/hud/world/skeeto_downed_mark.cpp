@@ -1,3 +1,4 @@
+#include "hud/shared/skeeto_world_hud_scale.h"
 #include "hud/world/skeeto_downed_mark.h"
 #include "hud/world/skeeto_survivor_mark_art.h"
 #include "bus/skeeto_host.h"
@@ -96,15 +97,15 @@ void DownedMarkPaint() {
 	if (!MenuEnsureSurf()) return;
 	int sw = 0, sh = 0;
 	if (!SurfGetScreenSize(&sw, &sh) || sw < 32 || sh < 32) return;
-	int linePx = 16;
-	unsigned long font = SurfAcquireWorldNamesFont(16, &linePx);
-	if (!font) return;
+	int baseLine = 16;
+	const auto baseFont = SurfAcquireWorldNamesFont(16, &baseLine);
+	if (!baseFont) return;
 	int markH = sh / 34;
 	if (markH < 28) markH = 28;
 	if (markH > 40) markH = 40;
 	const survivor_mark_art::Atlas* art = survivor_mark_art::Acquire(markH);
-	const int iconW = art ? art->marks[survivor_mark_art::Downed].w : 0;
-	const int iconH = art ? art->marks[survivor_mark_art::Downed].h : 0;
+	const int baseW = art ? art->marks[survivor_mark_art::Downed].w : 0;
+	const int baseH = art ? art->marks[survivor_mark_art::Downed].h : 0;
 
 	const int local = EngLocal();
 	Mark marks[kMaxMarks]{};
@@ -122,7 +123,20 @@ void DownedMarkPaint() {
 	for (int i = 0; i < count; ++i) {
 		Mark& mark = marks[i];
 		float sx = 0.f, sy = 0.f;
-		if (!LocalPlayWorldToScreen(mark.world, &sx, &sy, sw, sh)) continue;
+		WorldHudScale scale;
+		if (!WorldHudProject(mark.world, &sx, &sy, sw, sh, scale)) continue;
+		int linePx = baseLine;
+		unsigned long font = baseFont;
+		const int tall = scale.NamePx(16);
+		if (tall != 16) {
+			int line = 0;
+			if (auto scaled = SurfAcquireWorldNamesFont(tall, &line)) {
+				font = scaled;
+				linePx = line;
+			}
+		}
+		const int iconW = scale.Px(baseW);
+		const int iconH = scale.Px(baseH);
 		if (sx < 0.f || sy < 0.f || sx >= sw || sy >= sh) continue;
 		TextWidth& cached = widths[mark.ent];
 		if (cached.font != font || cached.fontEpoch != fontEpoch || cached.width <= 0
@@ -132,11 +146,11 @@ void DownedMarkPaint() {
 			cached.fontEpoch = fontEpoch;
 			cached.width = SurfTextWFont(font, mark.text);
 		}
-		const int gap = 5;
+		const int gap = scale.Px(5);
 		const int boxW = (art ? iconW + gap : 0) + cached.width;
 		const int boxH = (art ? iconH : linePx) > linePx ? (art ? iconH : linePx) : linePx;
 		int x = (int)sx - boxW / 2;
-		int y = (int)sy - clear - boxH;
+		int y = (int)sy - scale.Px(clear) - boxH;
 		if (x < 2) x = 2;
 		if (x + boxW > sw - 2) x = sw - 2 - boxW;
 		if (y < 2) y = 2;
@@ -155,7 +169,7 @@ void DownedMarkPaint() {
 		if (y < 2) y = 2;
 		if (art) {
 			const int ix = x, iy = y + (boxH - iconH) / 2;
-			survivor_mark_art::Stamp(*art, survivor_mark_art::Downed, ix, iy, RGB(255, 255, 255), 245);
+			survivor_mark_art::Blit(*art, art->marks[survivor_mark_art::Downed], ix, iy, iconW, iconH, RGB(255, 255, 255), 245);
 		}
 		const int tx = x + (art ? iconW + gap : 0);
 		const int ty = y + (boxH - linePx) / 2;

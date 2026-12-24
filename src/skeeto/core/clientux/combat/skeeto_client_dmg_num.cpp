@@ -1,3 +1,4 @@
+#include "hud/shared/skeeto_world_hud_scale.h"
 #include "clientux/combat/skeeto_client_dmg_num.h"
 #include "shared/skeeto_animation_clock.h"
 
@@ -455,8 +456,9 @@ void ClientUxPaintDmgNums() {
 		float feet[3] = {g_dmg[i].x, g_dmg[i].y, g_dmg[i].z};
 		float head[3] = {g_dmg[i].x, g_dmg[i].y, g_dmg[i].z + g_dmg[i].lift};
 		float fsx = 0.f, fsy = 0.f, hsx = 0.f, hsy = 0.f;
-		const bool gotF = LocalPlayWorldToScreen(feet, &fsx, &fsy, sw, sh);
-		const bool gotH = LocalPlayWorldToScreen(head, &hsx, &hsy, sw, sh);
+		WorldHudScale distance;
+		const bool gotF = WorldHudProject(feet, &fsx, &fsy, sw, sh, distance);
+		const bool gotH = WorldHudProject(head, &hsx, &hsy, sw, sh, distance);
 		if (!gotF && !gotH)
 			continue;
 		if (!gotF) {
@@ -485,11 +487,11 @@ void ClientUxPaintDmgNums() {
 			: skeeto_damage::kFriendlyFireDamageNone;
 
 		const float ang = g_dmg[i].ang;
-		const float rx = bw * 0.5f + 20.f;
-		const float ry = bh * 0.5f + 14.f;
+		const float rx = bw * 0.5f + 20.f * distance.factor;
+		const float ry = bh * 0.5f + 14.f * distance.factor;
 		const float floatY = isCrit ? (-18.f * t) : (-10.f * t);
 		float sx = friendlyFire ? hsx : cx + cosf(ang) * rx;
-		float sy = friendlyFire ? hsy - 30.f - 20.f * t : cy + sinf(ang) * ry + floatY;
+		float sy = friendlyFire ? hsy - (30.f + 20.f * t) * distance.factor : cy + sinf(ang) * ry + floatY;
 		if (!friendlyFire) {
 			switch (g_dmgNumMotion) {
 			case DmgNumMotion::Rise: {
@@ -533,14 +535,29 @@ void ClientUxPaintDmgNums() {
 		else
 			swprintf_s(txt, 16, L"%d", g_dmg[i].dmg);
 		const int len = (int)wcslen(txt);
-		const unsigned long useFont = friendlyFire && g_dmgFriendlyFireFont
+		unsigned long useFont = friendlyFire && g_dmgFriendlyFireFont
 			? g_dmgFriendlyFireFont
 			: ((isCrit && g_dmgCritFont) ? g_dmgCritFont : font);
-		const int th = friendlyFire
+		int th = friendlyFire
 			? (g_dmgFriendlyFireFontTall > 0 ? g_dmgFriendlyFireFontTall
 											   : skeeto_damage::FriendlyFireDamageFontPx(g_dmgFontTall > 0 ? g_dmgFontTall : 24))
 			: (isCrit ? (g_dmgCritFontTall > 0 ? g_dmgCritFontTall : ClientDmgNumCritFontPx())
 					  : (g_dmgFontTall > 0 ? g_dmgFontTall : ClientDmgNumFontPx()));
+		if (distance.factor != 1.f) {
+			// Fixed buckets shared across normal, critical and friendly-fire digits.
+			// Never retune a Surface handle already used earlier in this frame.
+			static constexpr int sizes[] = {12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40, 48, 56, 64};
+			static SurfOwnedHudFont digits[_countof(sizes)];
+			const int target = distance.Px(th);
+			int slot = 0;
+			while (slot + 1 < (int)_countof(sizes) && target * 2 >= sizes[slot] + sizes[slot + 1]) ++slot;
+			const auto scaled = SurfAcquireOwnedHudFont(digits[slot], sizes[slot], 800,
+				kFontFlagAntiAlias | kFontFlagDropShadow | kFontFlagOutline, "Tahoma");
+			if (scaled) {
+				useFont = scaled;
+				th = sizes[slot];
+			}
+		}
 		const int tw = len * (th * 3 / 5);
 		int tx = (int)(sx + 0.5f) - tw / 2;
 		int ty = (int)(sy + 0.5f);

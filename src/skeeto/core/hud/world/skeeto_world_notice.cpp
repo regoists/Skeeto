@@ -1,3 +1,4 @@
+#include "hud/shared/skeeto_world_hud_scale.h"
 #include "settings/skeeto_hud_gate_settings.h"
 #include "shared/skeeto_animation_clock.h"
 #include "hud/shared/skeeto_interaction_skin.h"
@@ -743,7 +744,7 @@ void WorldNoticeOnTankSlayer(void* ev) {
 	}
 }
 
-bool WorldNoticeHeadScreen(int ent, float* sx, float* sy, int sw, int sh) {
+bool WorldNoticeHeadScreen(int ent, float* sx, float* sy, int sw, int sh, WorldHudScale& scale) {
 	if (!sx || !sy || !WorldNoticeSurvivorEnt(ent)) return false;
 	void* e = EntGet(ent);
 	if (!e || g_offOrigin < 0 || g_offOrigin > 0x4000) return false;
@@ -757,72 +758,72 @@ bool WorldNoticeHeadScreen(int ent, float* sx, float* sy, int sw, int sh) {
 			lift = vo[2] + 9.f;
 	}
 	world[2] += lift;
-	return LocalPlayWorldToScreen(world, sx, sy, sw, sh);
+	return WorldHudProject(world, sx, sy, sw, sh, scale);
 }
 
-void WorldNoticeDrawTrophy(int cx, int cy, int alpha, const wchar_t* text) {
+void WorldNoticeDrawTrophy(int cx, int cy, int alpha, const wchar_t* text, WorldHudScale scale = {}) {
 	// Tiny trophy silhouette: two handles, tapered cup, stem and base.
 	SurfColor(0, 0, 0, alpha * 2 / 3);
-	SurfFill(cx - 15, cy - 13, cx + 16, cy - 8);
-	SurfFill(cx - 12, cy - 10, cx + 13, cy + 7);
-	SurfFill(cx - 3, cy + 6, cx + 4, cy + 16);
-	SurfFill(cx - 10, cy + 15, cx + 11, cy + 20);
+	SurfFill(cx - scale.Px(15), cy - scale.Px(13), cx + scale.Px(16), cy - scale.Px(8));
+	SurfFill(cx - scale.Px(12), cy - scale.Px(10), cx + scale.Px(13), cy + scale.Px(7));
+	SurfFill(cx - scale.Px(3), cy + scale.Px(6), cx + scale.Px(4), cy + scale.Px(16));
+	SurfFill(cx - scale.Px(10), cy + scale.Px(15), cx + scale.Px(11), cy + scale.Px(20));
 	SurfColor(255, 188, 46, alpha);
-	SurfFill(cx - 12, cy - 12, cx + 13, cy - 9);
+	SurfFill(cx - scale.Px(12), cy - scale.Px(12), cx + scale.Px(13), cy - scale.Px(9));
 	for (int r = 0; r < 12; ++r) {
-		const int inset = r / 4;
-		SurfFill(cx - 10 + inset, cy - 9 + r, cx + 11 - inset, cy - 8 + r);
+		const int inset = scale.Px(r / 4);
+		SurfFill(cx - scale.Px(10) + inset, cy + scale.Px(r - 9), cx + scale.Px(11) - inset, cy + scale.Px(r - 8));
 	}
-	SurfLine(cx - 10, cy - 8, cx - 17, cy - 8);
-	SurfLine(cx - 17, cy - 8, cx - 14, cy + 2);
-	SurfLine(cx - 14, cy + 2, cx - 7, cy + 4);
-	SurfLine(cx + 10, cy - 8, cx + 17, cy - 8);
-	SurfLine(cx + 17, cy - 8, cx + 14, cy + 2);
-	SurfLine(cx + 14, cy + 2, cx + 7, cy + 4);
-	SurfFill(cx - 2, cy + 3, cx + 3, cy + 15);
-	SurfFill(cx - 9, cy + 14, cx + 10, cy + 18);
+	SurfLine(cx - scale.Px(10), cy - scale.Px(8), cx - scale.Px(17), cy - scale.Px(8));
+	SurfLine(cx - scale.Px(17), cy - scale.Px(8), cx - scale.Px(14), cy + scale.Px(2));
+	SurfLine(cx - scale.Px(14), cy + scale.Px(2), cx - scale.Px(7), cy + scale.Px(4));
+	SurfLine(cx + scale.Px(10), cy - scale.Px(8), cx + scale.Px(17), cy - scale.Px(8));
+	SurfLine(cx + scale.Px(17), cy - scale.Px(8), cx + scale.Px(14), cy + scale.Px(2));
+	SurfLine(cx + scale.Px(14), cy + scale.Px(2), cx + scale.Px(7), cy + scale.Px(4));
+	SurfFill(cx - scale.Px(2), cy + scale.Px(3), cx + scale.Px(3), cy + scale.Px(15));
+	SurfFill(cx - scale.Px(9), cy + scale.Px(14), cx + scale.Px(10), cy + scale.Px(18));
 	SurfColor(255, 236, 145, alpha * 3 / 4);
-	SurfLine(cx - 8, cy - 9, cx + 8, cy - 9);
+	SurfLine(cx - scale.Px(8), cy - scale.Px(9), cx + scale.Px(8), cy - scale.Px(9));
 	if (g_teamWorldFont) {
 		const int tw = SurfTextWFont(g_teamWorldFont, text);
-		SurfTextAt(g_teamWorldFont, cx - tw / 2, cy + 20, RGB(255, 210, 92), text);
+		SurfTextAt(g_teamWorldFont, cx - tw / 2, cy + scale.Px(20), RGB(255, 210, 92), text);
 	}
 }
 
-void WorldNoticeDrawRescue(int cx, int cy, int alpha) {
+void WorldNoticeDrawRescue(int cx, int cy, int alpha, WorldHudScale scale = {}) {
 	// Cyan shield + medical cross, deliberately compact and texture-free.
 	SurfColor(8, 20, 24, alpha * 3 / 4);
-	SurfFill(cx - 17, cy - 15, cx + 18, cy + 9);
+	SurfFill(cx - scale.Px(17), cy - scale.Px(15), cx + scale.Px(18), cy + scale.Px(9));
 	SurfColor(92, 232, 238, alpha);
-	SurfLine(cx - 16, cy - 14, cx + 16, cy - 14);
-	SurfLine(cx - 16, cy - 14, cx - 13, cy + 8);
-	SurfLine(cx + 16, cy - 14, cx + 13, cy + 8);
-	SurfLine(cx - 13, cy + 8, cx, cy + 18);
-	SurfLine(cx + 13, cy + 8, cx, cy + 18);
-	SurfFill(cx - 3, cy - 10, cx + 4, cy + 11);
-	SurfFill(cx - 10, cy - 3, cx + 11, cy + 4);
+	SurfLine(cx - scale.Px(16), cy - scale.Px(14), cx + scale.Px(16), cy - scale.Px(14));
+	SurfLine(cx - scale.Px(16), cy - scale.Px(14), cx - scale.Px(13), cy + scale.Px(8));
+	SurfLine(cx + scale.Px(16), cy - scale.Px(14), cx + scale.Px(13), cy + scale.Px(8));
+	SurfLine(cx - scale.Px(13), cy + scale.Px(8), cx, cy + scale.Px(18));
+	SurfLine(cx + scale.Px(13), cy + scale.Px(8), cx, cy + scale.Px(18));
+	SurfFill(cx - scale.Px(3), cy - scale.Px(10), cx + scale.Px(4), cy + scale.Px(11));
+	SurfFill(cx - scale.Px(10), cy - scale.Px(3), cx + scale.Px(11), cy + scale.Px(4));
 }
 
-static void WorldNoticeDrawFriendlyFire(int cx, int cy, int alpha) {
+static void WorldNoticeDrawFriendlyFire(int cx, int cy, int alpha, WorldHudScale scale = {}) {
 	// Restored original compact warning diamond; primitive-only, no material allocation.
 	SurfColor(0, 0, 0, alpha * 3 / 4);
 	for (int d = 0; d < 3; ++d) {
-		SurfLine(cx, cy - 18 - d, cx + 18 + d, cy);
-		SurfLine(cx + 18 + d, cy, cx, cy + 18 + d);
-		SurfLine(cx, cy + 18 + d, cx - 18 - d, cy);
-		SurfLine(cx - 18 - d, cy, cx, cy - 18 - d);
+		SurfLine(cx, cy - scale.Px(18) - d, cx + scale.Px(18) + d, cy);
+		SurfLine(cx + scale.Px(18) + d, cy, cx, cy + scale.Px(18) + d);
+		SurfLine(cx, cy + scale.Px(18) + d, cx - scale.Px(18) - d, cy);
+		SurfLine(cx - scale.Px(18) - d, cy, cx, cy - scale.Px(18) - d);
 	}
 	SurfColor(255, 54, 46, alpha);
-	SurfLine(cx, cy - 17, cx + 17, cy);
-	SurfLine(cx + 17, cy, cx, cy + 17);
-	SurfLine(cx, cy + 17, cx - 17, cy);
-	SurfLine(cx - 17, cy, cx, cy - 17);
-	SurfFill(cx - 2, cy - 10, cx + 3, cy + 5);
-	SurfFill(cx - 2, cy + 9, cx + 3, cy + 14);
+	SurfLine(cx, cy - scale.Px(17), cx + scale.Px(17), cy);
+	SurfLine(cx + scale.Px(17), cy, cx, cy + scale.Px(17));
+	SurfLine(cx, cy + scale.Px(17), cx - scale.Px(17), cy);
+	SurfLine(cx - scale.Px(17), cy, cx, cy - scale.Px(17));
+	SurfFill(cx - scale.Px(2), cy - scale.Px(10), cx + scale.Px(3), cy + scale.Px(5));
+	SurfFill(cx - scale.Px(2), cy + scale.Px(9), cx + scale.Px(3), cy + scale.Px(14));
 	if (g_teamWorldFont) {
 		const wchar_t* text = UiText(UiId::WorldFriendlyFireLabel, L"友伤");
 		const int tw = SurfTextWFont(g_teamWorldFont, text);
-		SurfTextAt(g_teamWorldFont, cx - tw / 2, cy + 20, RGB(255, 105, 92), text);
+		SurfTextAt(g_teamWorldFont, cx - tw / 2, cy + scale.Px(20), RGB(255, 105, 92), text);
 	}
 }
 
@@ -866,9 +867,9 @@ int WorldNoticeKillPx(int v) {
 	return v < 0 ? -mag : mag;
 }
 
-bool WorldNoticeProjectCloseKill(const float* world, float* sx, float* sy, int sw, int sh) {
+bool WorldNoticeProjectCloseKill(const float* world, float* sx, float* sy, int sw, int sh, WorldHudScale& scale) {
 	if (!world || !sx || !sy) return false;
-	if (!LocalPlayWorldToScreen(world, sx, sy, sw, sh)) {
+	if (!WorldHudProject(world, sx, sy, sw, sh, scale)) {
 		// At melee distance the victim anchor can cross the camera near plane. Keep
 		// this short-lived local achievement visible near the upper crosshair only
 		// when the stored world point is genuinely close; far off-screen targets
@@ -882,9 +883,9 @@ bool WorldNoticeProjectCloseKill(const float* world, float* sx, float* sy, int s
 		*sx = sw * 0.5f;
 		*sy = sh * 0.40f;
 	}
-	const int marginX = WorldNoticeKillPx(48);
-	const int marginTop = WorldNoticeKillPx(52);
-	const int marginBottom = WorldNoticeKillPx(64);
+	const int marginX = scale.Px(WorldNoticeKillPx(48));
+	const int marginTop = scale.Px(WorldNoticeKillPx(52));
+	const int marginBottom = scale.Px(WorldNoticeKillPx(64));
 	if (*sx < marginX) *sx = (float)marginX;
 	if (*sx > sw - marginX) *sx = (float)(sw - marginX);
 	if (*sy < marginTop) *sy = (float)marginTop;
@@ -903,8 +904,8 @@ static bool WorldNoticeTryDrawBadge(WorldNoticeBadge badge, const char* material
 		id, 0.f, 0.f, 1.f, 1.f);
 }
 
-void WorldNoticeDrawRockSkeet(int cx, int cy, int alpha) {
-	auto p = [](int v) { return WorldNoticeKillPx(v); };
+void WorldNoticeDrawRockSkeet(int cx, int cy, int alpha, WorldHudScale scale = {}) {
+	auto p = [scale](int v) { return scale.Px(WorldNoticeKillPx(v)); };
 	if (!WorldNoticeTryDrawBadge(WorldNoticeBadge::RockSkeet, "skeeto/world_notice/rock_skeet", cx, cy, p(34), alpha)) {
 		// Two offset stone silhouettes, separated by a diagonal fissure.
 		constexpr int left[][2] = {{-25, 9}, {-27, -4}, {-18, -18}, {-5, -24},
@@ -937,8 +938,8 @@ void WorldNoticeDrawRockSkeet(int cx, int cy, int alpha) {
 	}
 }
 
-void WorldNoticeDrawMeleeSkeet(int cx, int cy, int alpha) {
-	auto p = [](int v) { return WorldNoticeKillPx(v); };
+void WorldNoticeDrawMeleeSkeet(int cx, int cy, int alpha, WorldHudScale scale = {}) {
+	auto p = [scale](int v) { return scale.Px(WorldNoticeKillPx(v)); };
 	if (!WorldNoticeTryDrawBadge(WorldNoticeBadge::MeleeSkeet, "skeeto/world_notice/melee_skeet", cx, cy, p(34), alpha)) {
 		WorldNoticeDrawTechDiamond(cx, cy, p(29), 42, 178, 255, alpha);
 		// Ice wings / impact shards.
@@ -961,8 +962,8 @@ void WorldNoticeDrawMeleeSkeet(int cx, int cy, int alpha) {
 	}
 }
 
-void WorldNoticeDrawLevel(int cx, int cy, int alpha) {
-	auto p = [](int v) { return WorldNoticeKillPx(v); };
+void WorldNoticeDrawLevel(int cx, int cy, int alpha, WorldHudScale scale = {}) {
+	auto p = [scale](int v) { return scale.Px(WorldNoticeKillPx(v)); };
 	if (!WorldNoticeTryDrawBadge(WorldNoticeBadge::Level, "skeeto/world_notice/level", cx, cy, p(34), alpha)) {
 		WorldNoticeDrawTechDiamond(cx, cy, p(30), 255, 116, 22, alpha);
 		// Twin forward chevrons make the charging direction readable at a glance.
@@ -985,66 +986,66 @@ void WorldNoticeDrawLevel(int cx, int cy, int alpha) {
 	}
 }
 
-void WorldNoticeDrawSkeet(int cx, int cy, int alpha) {
-	if (!WorldNoticeTryDrawBadge(WorldNoticeBadge::Skeet, "skeeto/world_notice/skeet", cx, cy, WorldNoticeKillPx(33), alpha)) {
-		WorldNoticeDrawTechDiamond(cx, cy, 29, 255, 48, 42, alpha);
+void WorldNoticeDrawSkeet(int cx, int cy, int alpha, WorldHudScale scale = {}) {
+	if (!WorldNoticeTryDrawBadge(WorldNoticeBadge::Skeet, "skeeto/world_notice/skeet", cx, cy, scale.Px(WorldNoticeKillPx(33)), alpha)) {
+		WorldNoticeDrawTechDiamond(cx, cy, scale.Px(29), 255, 48, 42, alpha);
 		// Ballistic seal: concentric broken rails + white-hot tracer into a dark impact core.
 		SurfColor(255, 70, 58, alpha);
 		for (int d = 0; d < 2; ++d) {
-			const int r = 21 - d * 4;
-			SurfLine(cx - r, cy - 7, cx - 12, cy - r);
-			SurfLine(cx + 7, cy - r, cx + r, cy - 10);
-			SurfLine(cx + r, cy + 7, cx + 11, cy + r);
-			SurfLine(cx - 7, cy + r, cx - r, cy + 10);
+			const int r = scale.Px(21 - d * 4);
+			SurfLine(cx - r, cy - scale.Px(7), cx - scale.Px(12), cy - r);
+			SurfLine(cx + scale.Px(7), cy - r, cx + r, cy - scale.Px(10));
+			SurfLine(cx + r, cy + scale.Px(7), cx + scale.Px(11), cy + r);
+			SurfLine(cx - scale.Px(7), cy + r, cx - r, cy + scale.Px(10));
 		}
-		WorldNoticeThickLine(cx - 25, cy + 18, cx + 17, cy - 14, 7, 18, 2, 2, alpha);
-		WorldNoticeThickLine(cx - 23, cy + 16, cx + 18, cy - 15, 4, 255, 88, 68, alpha);
-		WorldNoticeThickLine(cx - 19, cy + 13, cx + 16, cy - 13, 1, 255, 246, 224, alpha);
+		WorldNoticeThickLine(cx - scale.Px(25), cy + scale.Px(18), cx + scale.Px(17), cy - scale.Px(14), 7, 18, 2, 2, alpha);
+		WorldNoticeThickLine(cx - scale.Px(23), cy + scale.Px(16), cx + scale.Px(18), cy - scale.Px(15), 4, 255, 88, 68, alpha);
+		WorldNoticeThickLine(cx - scale.Px(19), cy + scale.Px(13), cx + scale.Px(16), cy - scale.Px(13), 1, 255, 246, 224, alpha);
 		// Impact crack, deliberately asymmetric so it reads as a shot rather than a generic star.
-		WorldNoticeThickLine(cx, cy, cx - 4, cy - 23, 3, 255, 58, 48, alpha);
-		WorldNoticeThickLine(cx, cy, cx + 23, cy + 4, 3, 255, 58, 48, alpha);
-		WorldNoticeThickLine(cx, cy, cx + 9, cy + 22, 2, 255, 120, 80, alpha);
-		WorldNoticeThickLine(cx, cy, cx - 21, cy - 5, 2, 255, 120, 80, alpha);
+		WorldNoticeThickLine(cx, cy, cx - scale.Px(4), cy - scale.Px(23), 3, 255, 58, 48, alpha);
+		WorldNoticeThickLine(cx, cy, cx + scale.Px(23), cy + scale.Px(4), 3, 255, 58, 48, alpha);
+		WorldNoticeThickLine(cx, cy, cx + scale.Px(9), cy + scale.Px(22), 2, 255, 120, 80, alpha);
+		WorldNoticeThickLine(cx, cy, cx - scale.Px(21), cy - scale.Px(5), 2, 255, 120, 80, alpha);
 		SurfColor(2, 2, 3, alpha);
-		SurfFill(cx - 6, cy - 6, cx + 7, cy + 7);
+		SurfFill(cx - scale.Px(6), cy - scale.Px(6), cx + scale.Px(7), cy + scale.Px(7));
 		SurfColor(255, 218, 186, alpha);
-		SurfOutline(cx - 7, cy - 7, cx + 8, cy + 8);
+		SurfOutline(cx - scale.Px(7), cy - scale.Px(7), cx + scale.Px(8), cy + scale.Px(8));
 	}
 	if (g_teamWorldFont) {
 		const wchar_t* text = L"SKEET";
 		const int tw = SurfTextWFont(g_teamWorldFont, text);
-		SurfTextAt(g_teamWorldFont, cx - tw / 2, cy + 33, RGB(255, 106, 84), text);
+		SurfTextAt(g_teamWorldFont, cx - tw / 2, cy + scale.Px(33), RGB(255, 106, 84), text);
 	}
 }
 
-void WorldNoticeDrawTongueCut(int cx, int cy, int alpha) {
-	if (!WorldNoticeTryDrawBadge(WorldNoticeBadge::TongueCut, "skeeto/world_notice/tongue_cut", cx, cy, WorldNoticeKillPx(28), alpha)) {
-		WorldNoticeDrawTechDiamond(cx, cy, 23, 156, 236, 32, alpha);
+void WorldNoticeDrawTongueCut(int cx, int cy, int alpha, WorldHudScale scale = {}) {
+	if (!WorldNoticeTryDrawBadge(WorldNoticeBadge::TongueCut, "skeeto/world_notice/tongue_cut", cx, cy, scale.Px(WorldNoticeKillPx(28)), alpha)) {
+		WorldNoticeDrawTechDiamond(cx, cy, scale.Px(23), 156, 236, 32, alpha);
 		// Two severed tongue segments, curled away from a bright cutting slash.
-		WorldNoticeThickLine(cx - 18, cy - 6, cx - 9, cy - 10, 6, 62, 90, 18, alpha);
-		WorldNoticeThickLine(cx - 10, cy - 10, cx - 3, cy - 4, 5, 128, 190, 30, alpha);
-		WorldNoticeThickLine(cx + 4, cy + 5, cx + 10, cy + 11, 5, 128, 190, 30, alpha);
-		WorldNoticeThickLine(cx + 10, cy + 11, cx + 18, cy + 6, 6, 62, 90, 18, alpha);
+		WorldNoticeThickLine(cx - scale.Px(18), cy - scale.Px(6), cx - scale.Px(9), cy - scale.Px(10), 6, 62, 90, 18, alpha);
+		WorldNoticeThickLine(cx - scale.Px(10), cy - scale.Px(10), cx - scale.Px(3), cy - scale.Px(4), 5, 128, 190, 30, alpha);
+		WorldNoticeThickLine(cx + scale.Px(4), cy + scale.Px(5), cx + scale.Px(10), cy + scale.Px(11), 5, 128, 190, 30, alpha);
+		WorldNoticeThickLine(cx + scale.Px(10), cy + scale.Px(11), cx + scale.Px(18), cy + scale.Px(6), 6, 62, 90, 18, alpha);
 		SurfColor(220, 255, 92, alpha);
-		SurfFill(cx - 5, cy - 7, cx - 2, cy - 4);
-		SurfFill(cx + 2, cy + 2, cx + 6, cy + 6);
+		SurfFill(cx - scale.Px(5), cy - scale.Px(7), cx - scale.Px(2), cy - scale.Px(4));
+		SurfFill(cx + scale.Px(2), cy + scale.Px(2), cx + scale.Px(6), cy + scale.Px(6));
 		// Neon sever line and two small fragments.
-		WorldNoticeThickLine(cx - 18, cy + 18, cx + 18, cy - 18, 6, 4, 12, 2, alpha);
-		WorldNoticeThickLine(cx - 17, cy + 17, cx + 17, cy - 17, 3, 202, 255, 62, alpha);
-		WorldNoticeThickLine(cx - 14, cy + 14, cx + 15, cy - 15, 1, 248, 255, 190, alpha);
+		WorldNoticeThickLine(cx - scale.Px(18), cy + scale.Px(18), cx + scale.Px(18), cy - scale.Px(18), 6, 4, 12, 2, alpha);
+		WorldNoticeThickLine(cx - scale.Px(17), cy + scale.Px(17), cx + scale.Px(17), cy - scale.Px(17), 3, 202, 255, 62, alpha);
+		WorldNoticeThickLine(cx - scale.Px(14), cy + scale.Px(14), cx + scale.Px(15), cy - scale.Px(15), 1, 248, 255, 190, alpha);
 		SurfColor(174, 248, 42, alpha);
-		SurfFill(cx - 21, cy + 4, cx - 17, cy + 8);
-		SurfFill(cx + 17, cy - 9, cx + 22, cy - 5);
+		SurfFill(cx - scale.Px(21), cy + scale.Px(4), cx - scale.Px(17), cy + scale.Px(8));
+		SurfFill(cx + scale.Px(17), cy - scale.Px(9), cx + scale.Px(22), cy - scale.Px(5));
 	}
 	if (g_teamWorldFont) {
 		const wchar_t* text = L"CUT";
 		const int tw = SurfTextWFont(g_teamWorldFont, text);
-		SurfTextAt(g_teamWorldFont, cx - tw / 2, cy + 27, RGB(180, 245, 58), text);
+		SurfTextAt(g_teamWorldFont, cx - tw / 2, cy + scale.Px(27), RGB(180, 245, 58), text);
 	}
 }
 
-void WorldNoticeDrawCrown(int cx, int cy, int alpha, int kind) {
-	auto p = [](int v) { return WorldNoticeKillPx(v); };
+void WorldNoticeDrawCrown(int cx, int cy, int alpha, int kind, WorldHudScale scale = {}) {
+	auto p = [scale](int v) { return scale.Px(WorldNoticeKillPx(v)); };
 	const bool melee = kind == 1;
 	const bool perfect = kind == 3;
 	const int r = melee ? 72 : 255;
@@ -1087,11 +1088,11 @@ void WorldNoticeDrawCrown(int cx, int cy, int alpha, int kind) {
 	}
 }
 
-void WorldNoticeDrawActionProgress(int cx, int cy, float frac, float remain) {
+void WorldNoticeDrawActionProgress(int cx, int cy, float frac, float remain, WorldHudScale scale = {}) {
 	if (frac < 0.f) return;
 	if (frac > 1.f) frac = 1.f;
-	const int w = 86, h = 9, cut = 7;
-	const int x = cx - w / 2, y = cy - 72;
+	const int w = scale.Px(86), h = scale.Px(9), cut = scale.Px(7);
+	const int x = cx - w / 2, y = cy - scale.Px(72);
 	if (g_worldInteractionStyle == interaction_hud::kPrintStyle) {
 		interaction_hud::DrawPrint(x,y,w,h,frac);
 		if (g_teamWorldFont) {
@@ -1102,7 +1103,7 @@ void WorldNoticeDrawActionProgress(int cx, int cy, float frac, float remain) {
 		return;
 	}
 	if (const auto skin = interaction_hud::Resolve(g_worldInteractionStyle)) {
-		constexpr int plateW = 112;
+		const int plateW = scale.Px(112);
 		const int plateH = interaction_hud::Height(skin, plateW);
 		const int top = y + h + 3 - plateH;
 		if (interaction_hud::Draw(skin, cx - plateW / 2, top, plateW, plateH, frac)) {
@@ -1138,97 +1139,97 @@ void WorldNoticeDrawActionProgress(int cx, int cy, float frac, float remain) {
 	}
 }
 
-void WorldNoticeDrawBile(int cx, int cy, int alpha) {
-	WorldNoticeDrawTechDiamond(cx, cy, 25, 184, 235, 36, alpha);
+void WorldNoticeDrawBile(int cx, int cy, int alpha, WorldHudScale scale = {}) {
+	WorldNoticeDrawTechDiamond(cx, cy, scale.Px(25), 184, 235, 36, alpha);
 	// Acid droplet plus warning slash: bright enough to survive green/brown maps.
 	SurfColor(10, 16, 2, alpha * 3 / 4);
-	SurfFill(cx - 10, cy - 7, cx + 11, cy + 13);
+	SurfFill(cx - scale.Px(10), cy - scale.Px(7), cx + scale.Px(11), cy + scale.Px(13));
 	SurfColor(190, 246, 42, alpha);
 	for (int y = -16; y <= 8; ++y) {
 		const int half = y < 0 ? (y + 16) / 2 : 12 - y / 2;
-		SurfFill(cx - half, cy + y, cx + half + 1, cy + y + 1);
+		SurfFill(cx - scale.Px(half), cy + scale.Px(y), cx + scale.Px(half) + 1, cy + scale.Px(y + 1));
 	}
 	SurfColor(248, 255, 196, alpha);
-	SurfFill(cx - 3, cy - 7, cx + 1, cy + 5);
+	SurfFill(cx - scale.Px(3), cy - scale.Px(7), cx + scale.Px(1), cy + scale.Px(5));
 	SurfColor(24, 30, 5, alpha);
-	SurfFill(cx - 2, cy + 13, cx + 3, cy + 18);
+	SurfFill(cx - scale.Px(2), cy + scale.Px(13), cx + scale.Px(3), cy + scale.Px(18));
 	if (g_teamWorldFont) {
 		const wchar_t* text = UiText(UiId::Text_df334bd4, L"胆汁危险");
 		const int tw = SurfTextWFont(g_teamWorldFont, text);
-		SurfTextAt(g_teamWorldFont, cx - tw / 2, cy + 28, RGB(202, 247, 58), text);
+		SurfTextAt(g_teamWorldFont, cx - tw / 2, cy + scale.Px(28), RGB(202, 247, 58), text);
 	}
 }
 
-void WorldNoticeDrawTankSlayer(int cx, int cy, int alpha) {
-	if (!WorldNoticeTryDrawBadge(WorldNoticeBadge::TankSlayer, "skeeto/world_notice/tank_slayer", cx, cy, 36, alpha)) {
+void WorldNoticeDrawTankSlayer(int cx, int cy, int alpha, WorldHudScale scale = {}) {
+	if (!WorldNoticeTryDrawBadge(WorldNoticeBadge::TankSlayer, "skeeto/world_notice/tank_slayer", cx, cy, scale.Px(36), alpha)) {
 		// Heavy crimson hunter crest: fractured outer diamond, horned skull and kill slash.
-		WorldNoticeDrawTechDiamond(cx, cy, 34, 255, 52, 34, alpha);
+		WorldNoticeDrawTechDiamond(cx, cy, scale.Px(34), 255, 52, 34, alpha);
 		SurfColor(8, 2, 2, alpha * 4 / 5);
-		TeamHudFillChamfer(cx - 25, cy - 22, 50, 47, 9);
+		TeamHudFillChamfer(cx - scale.Px(25), cy - scale.Px(22), 50, 47, 9);
 		SurfColor(255, 66, 38, alpha);
-		WorldNoticeThickLine(cx - 31, cy - 22, cx - 17, cy - 8, 4, 255, 66, 38, alpha);
-		WorldNoticeThickLine(cx + 31, cy - 22, cx + 17, cy - 8, 4, 255, 66, 38, alpha);
+		WorldNoticeThickLine(cx - scale.Px(31), cy - scale.Px(22), cx - scale.Px(17), cy - scale.Px(8), 4, 255, 66, 38, alpha);
+		WorldNoticeThickLine(cx + scale.Px(31), cy - scale.Px(22), cx + scale.Px(17), cy - scale.Px(8), 4, 255, 66, 38, alpha);
 		// Broad skull silhouette and two angular horns.
 		SurfColor(224, 226, 212, alpha);
 		for (int y = -15; y <= 9; ++y) {
 			const int half = y < -7 ? 13 + (y + 15) : (y > 3 ? 14 - (y - 3) : 20);
-			SurfFill(cx - half, cy + y, cx + half + 1, cy + y + 1);
+			SurfFill(cx - scale.Px(half), cy + scale.Px(y), cx + scale.Px(half) + 1, cy + scale.Px(y + 1));
 		}
-		WorldNoticeThickLine(cx - 15, cy - 10, cx - 28, cy - 24, 6, 224, 226, 212, alpha);
-		WorldNoticeThickLine(cx + 15, cy - 10, cx + 28, cy - 24, 6, 224, 226, 212, alpha);
+		WorldNoticeThickLine(cx - scale.Px(15), cy - scale.Px(10), cx - scale.Px(28), cy - scale.Px(24), 6, 224, 226, 212, alpha);
+		WorldNoticeThickLine(cx + scale.Px(15), cy - scale.Px(10), cx + scale.Px(28), cy - scale.Px(24), 6, 224, 226, 212, alpha);
 		SurfColor(14, 2, 2, alpha);
-		SurfFill(cx - 13, cy - 3, cx - 4, cy + 5);
-		SurfFill(cx + 4, cy - 3, cx + 13, cy + 5);
-		SurfFill(cx - 3, cy + 6, cx + 4, cy + 13);
+		SurfFill(cx - scale.Px(13), cy - scale.Px(3), cx - scale.Px(4), cy + scale.Px(5));
+		SurfFill(cx + scale.Px(4), cy - scale.Px(3), cx + scale.Px(13), cy + scale.Px(5));
+		SurfFill(cx - scale.Px(3), cy + scale.Px(6), cx + scale.Px(4), cy + scale.Px(13));
 		SurfColor(255, 57, 35, alpha);
-		SurfFill(cx - 10, cy, cx - 6, cy + 3);
-		SurfFill(cx + 6, cy, cx + 10, cy + 3);
+		SurfFill(cx - scale.Px(10), cy, cx - scale.Px(6), cy + scale.Px(3));
+		SurfFill(cx + scale.Px(6), cy, cx + scale.Px(10), cy + scale.Px(3));
 		// White-hot diagonal execution slash keeps the badge readable at distance.
-		WorldNoticeThickLine(cx - 28, cy + 25, cx + 27, cy - 27, 7, 20, 2, 2, alpha);
-		WorldNoticeThickLine(cx - 27, cy + 24, cx + 26, cy - 26, 3, 255, 96, 58, alpha);
-		WorldNoticeThickLine(cx - 24, cy + 21, cx + 23, cy - 23, 1, 255, 244, 210, alpha);
+		WorldNoticeThickLine(cx - scale.Px(28), cy + scale.Px(25), cx + scale.Px(27), cy - scale.Px(27), 7, 20, 2, 2, alpha);
+		WorldNoticeThickLine(cx - scale.Px(27), cy + scale.Px(24), cx + scale.Px(26), cy - scale.Px(26), 3, 255, 96, 58, alpha);
+		WorldNoticeThickLine(cx - scale.Px(24), cy + scale.Px(21), cx + scale.Px(23), cy - scale.Px(23), 1, 255, 244, 210, alpha);
 	}
 	if (g_teamWorldFont) {
 		const wchar_t* text = L"TANK SLAYER";
 		const int tw = SurfTextWFont(g_teamWorldFont, text);
-		SurfTextAt(g_teamWorldFont, cx - tw / 2, cy + 39, RGB(255, 92, 58), text);
+		SurfTextAt(g_teamWorldFont, cx - tw / 2, cy + scale.Px(39), RGB(255, 92, 58), text);
 	}
 }
 
-void WorldNoticeDrawWitchStartle(int cx, int cy, int alpha) {
+void WorldNoticeDrawWitchStartle(int cx, int cy, int alpha, WorldHudScale scale = {}) {
 	// Warning triangle + claw slashes: readable at teammate-head scale without textures.
-	const int h = 36, half = 18;
+	const int h = scale.Px(36), half = scale.Px(18);
 	for (int y = 0; y < h; ++y) {
 		const int span = (half * y + h / 2) / h;
 		SurfColor(18, 6, 6, alpha * 4 / 5);
-		SurfFill(cx - span - 1, cy - 18 + y, cx + span + 2, cy - 17 + y);
+		SurfFill(cx - span - 1, cy - scale.Px(18) + y, cx + span + 2, cy - scale.Px(18) + y + 1);
 	}
 	for (int y = 2; y < h - 2; ++y) {
 		int span = (half * y + h / 2) / h - 2;
 		if (span < 1) continue;
 		SurfColor(40, 8, 8, alpha);
-		SurfFill(cx - span, cy - 18 + y, cx + span + 1, cy - 17 + y);
+		SurfFill(cx - span, cy - scale.Px(18) + y, cx + span + 1, cy - scale.Px(18) + y + 1);
 	}
 	SurfColor(255, 56, 48, alpha);
 	for (int y = 0; y < h; ++y) {
 		const int span = (half * y + h / 2) / h;
-		SurfFill(cx - span, cy - 18 + y, cx - span + 2, cy - 17 + y);
-		SurfFill(cx + span - 1, cy - 18 + y, cx + span + 1, cy - 17 + y);
+		SurfFill(cx - span, cy - scale.Px(18) + y, cx - span + 2, cy - scale.Px(18) + y + 1);
+		SurfFill(cx + span - 1, cy - scale.Px(18) + y, cx + span + 1, cy - scale.Px(18) + y + 1);
 	}
-	SurfFill(cx - half, cy + 17, cx + half + 1, cy + 19);
+	SurfFill(cx - half, cy + scale.Px(17), cx + half + 1, cy + scale.Px(19));
 	// Three silver claw marks across the body.
-	WorldNoticeThickLine(cx - 8, cy - 2, cx + 10, cy + 8, 3, 236, 228, 214, alpha);
-	WorldNoticeThickLine(cx - 10, cy + 3, cx + 8, cy + 13, 3, 236, 228, 214, alpha);
-	WorldNoticeThickLine(cx - 6, cy - 7, cx + 11, cy + 3, 3, 236, 228, 214, alpha);
-	WorldNoticeThickLine(cx - 7, cy - 2, cx + 9, cy + 8, 1, 255, 80, 70, alpha);
+	WorldNoticeThickLine(cx - scale.Px(8), cy - scale.Px(2), cx + scale.Px(10), cy + scale.Px(8), 3, 236, 228, 214, alpha);
+	WorldNoticeThickLine(cx - scale.Px(10), cy + scale.Px(3), cx + scale.Px(8), cy + scale.Px(13), 3, 236, 228, 214, alpha);
+	WorldNoticeThickLine(cx - scale.Px(6), cy - scale.Px(7), cx + scale.Px(11), cy + scale.Px(3), 3, 236, 228, 214, alpha);
+	WorldNoticeThickLine(cx - scale.Px(7), cy - scale.Px(2), cx + scale.Px(9), cy + scale.Px(8), 1, 255, 80, 70, alpha);
 	// Bang at the apex.
 	SurfColor(255, 236, 220, alpha);
-	SurfFill(cx - 1, cy - 14, cx + 2, cy - 6);
-	SurfFill(cx - 1, cy - 4, cx + 2, cy - 2);
+	SurfFill(cx - scale.Px(1), cy - scale.Px(14), cx + scale.Px(2), cy - scale.Px(6));
+	SurfFill(cx - scale.Px(1), cy - scale.Px(4), cx + scale.Px(2), cy - scale.Px(2));
 	if (g_teamWorldFont) {
 		const wchar_t* text = UiText(UiId::Text_284d8661, L"惊扰女巫");
 		const int tw = SurfTextWFont(g_teamWorldFont, text);
-		SurfTextAt(g_teamWorldFont, cx - tw / 2, cy + 24, RGB(255, 92, 72), text);
+		SurfTextAt(g_teamWorldFont, cx - tw / 2, cy + scale.Px(24), RGB(255, 92, 72), text);
 	}
 }
 
@@ -1409,17 +1410,18 @@ void WorldNoticePaint() {
 			n = {};
 			continue;
 		}
+		WorldHudScale scale;
 		float sx = 0.f, sy = 0.f;
-		if (!WorldNoticeHeadScreen(n.ent, &sx, &sy, sw, sh)) continue;
+		if (!WorldNoticeHeadScreen(n.ent, &sx, &sy, sw, sh, scale)) continue;
 		const DWORD life = n.until - n.born;
 		const DWORD left = n.until - now;
 		int alpha = 245;
 		if (life && left < 350u) alpha = 80 + (int)(165u * left / 350u);
 		const int cx = (int)(sx + 0.5f);
-		const int cy = (int)(sy + 0.5f) - (kind == 0 ? 72 : (kind == 3 ? 82 : 104));
-		if (kind == 0) WorldNoticeDrawFriendlyFire(cx, cy, alpha);
-		else if (kind == 3) WorldNoticeDrawRescue(cx, cy, alpha);
-		else WorldNoticeDrawTrophy(cx, cy, alpha, kind == 1 ? L"WITCH" : L"TANK");
+		const int cy = (int)(sy + 0.5f) - scale.Px(kind == 0 ? 72 : (kind == 3 ? 82 : 104));
+		if (kind == 0) WorldNoticeDrawFriendlyFire(cx, cy, alpha, scale);
+		else if (kind == 3) WorldNoticeDrawRescue(cx, cy, alpha, scale);
+		else WorldNoticeDrawTrophy(cx, cy, alpha, kind == 1 ? L"WITCH" : L"TANK", scale);
 	}
 	WorldInfectedNoticeState* infected[4] = { &g_worldMeleeSkeetNotice, &g_worldLevelNotice,
 		&g_worldSkeetNotice, &g_worldTongueCutNotice };
@@ -1428,77 +1430,79 @@ void WorldNoticePaint() {
 		WorldInfectedNoticeState& n = *infected[kind];
 		if (!enabled[kind]) { n = {}; continue; }
 		if (!n.until || now >= n.until) continue;
+		WorldHudScale scale;
 		float sx = 0.f, sy = 0.f;
 		const bool closeKill = kind == 0 || kind == 1;
 		if (closeKill) {
-			if (!WorldNoticeProjectCloseKill(n.world, &sx, &sy, sw, sh)) continue;
-		} else if (!LocalPlayWorldToScreen(n.world, &sx, &sy, sw, sh)) continue;
+			if (!WorldNoticeProjectCloseKill(n.world, &sx, &sy, sw, sh, scale)) continue;
+		} else if (!WorldHudProject(n.world, &sx, &sy, sw, sh, scale)) continue;
 		// These achievements are earned at point-blank range. Keep them below the
 		// upper-crosshair fallback/kill anchor so the badge does not sit too high.
 		if (kind == 0)
-			sy += (float)WorldNoticeKillPx(52);
+			sy += (float)scale.Px(WorldNoticeKillPx(52));
 		else if (kind == 1)
-			sy += (float)WorldNoticeKillPx(46);
+			sy += (float)scale.Px(WorldNoticeKillPx(46));
 		const DWORD left = n.until - now;
 		int alpha = left < 350u ? 80 + (int)(165u * left / 350u) : 245;
 		const int cx = (int)(sx + 0.5f);
 		const int cy = (int)(sy + 0.5f);
-		if (kind == 0) WorldNoticeDrawMeleeSkeet(cx, cy, alpha);
-		else if (kind == 1) WorldNoticeDrawLevel(cx, cy, alpha);
-		else if (kind == 2) WorldNoticeDrawSkeet(cx, cy, alpha);
-		else WorldNoticeDrawTongueCut(cx, cy, alpha);
+		if (kind == 0) WorldNoticeDrawMeleeSkeet(cx, cy, alpha, scale);
+		else if (kind == 1) WorldNoticeDrawLevel(cx, cy, alpha, scale);
+		else if (kind == 2) WorldNoticeDrawSkeet(cx, cy, alpha, scale);
+		else WorldNoticeDrawTongueCut(cx, cy, alpha, scale);
 	}
 	if (g_worldCrownNotice.until && now < g_worldCrownNotice.until) {
 		const bool enabled = (g_worldCrownKind == 1) ? g_optWorldMeleeCrown : g_optWorldCrown;
 		if (!enabled) { g_worldCrownNotice = {}; g_worldCrownKind = 0; }
 		else {
+			WorldHudScale scale;
 			float sx = 0.f, sy = 0.f;
-			if (WorldNoticeProjectCloseKill(g_worldCrownNotice.world, &sx, &sy, sw, sh)) {
+			if (WorldNoticeProjectCloseKill(g_worldCrownNotice.world, &sx, &sy, sw, sh, scale)) {
 				const DWORD left = g_worldCrownNotice.until - now;
 				const int alpha = left < 350u ? 80 + (int)(165u * left / 350u) : 245;
-				WorldNoticeDrawCrown((int)(sx + 0.5f), (int)(sy + 0.5f), alpha, g_worldCrownKind);
+				WorldNoticeDrawCrown((int)(sx + 0.5f), (int)(sy + 0.5f), alpha, g_worldCrownKind, scale);
 			}
 		}
 	}
 	if (rockSkeet) {
+		WorldHudScale scale;
 		float sx = 0.f, sy = 0.f;
-		if (!g_worldRockSkeetAnchored || !LocalPlayWorldToScreen(g_worldRockSkeet.world, &sx, &sy, sw, sh)) {
+		if (!g_worldRockSkeetAnchored || !WorldHudProject(g_worldRockSkeet.world, &sx, &sy, sw, sh, scale)) {
 			sx = sw * .5f;
 			sy = sh * .5f + WorldNoticeKillPx(76);
 		}
 		const DWORD left = g_worldRockSkeet.until - now;
 		const int alpha = left < 350u ? 80 + int(165u * left / 350u) : 245;
-		WorldNoticeDrawRockSkeet(int(sx + .5f), int(sy + .5f), alpha);
+		WorldNoticeDrawRockSkeet(int(sx + .5f), int(sy + .5f), alpha, scale);
 	}
 	if (g_optWorldTankSlayer && g_worldTankSlayerNotice.until && now < g_worldTankSlayerNotice.until) {
+		WorldHudScale scale;
 		float sx = 0.f, sy = 0.f;
-		if (LocalPlayWorldToScreen(g_worldTankSlayerNotice.world, &sx, &sy, sw, sh)) {
+		if (WorldHudProject(g_worldTankSlayerNotice.world, &sx, &sy, sw, sh, scale)) {
 			const DWORD left = g_worldTankSlayerNotice.until - now;
 			const int alpha = left < 400u ? 70 + (int)(175u * left / 400u) : 245;
-			WorldNoticeDrawTankSlayer((int)(sx + 0.5f), (int)(sy + 0.5f), alpha);
+			WorldNoticeDrawTankSlayer((int)(sx + 0.5f), (int)(sy + 0.5f), alpha, scale);
 		}
 	}
 	if (g_optWorldActionProgress) {
 		for (int i = 0; i < kTeamHudMax; ++i) {
 			const TeamHudSlot& s = g_teamHudSlots[i];
 			if (!s.present || s.dead || s.actionProgress < 0.f) continue;
+			WorldHudScale scale;
 			float sx = 0.f, sy = 0.f;
-			if (WorldNoticeHeadScreen(s.ent, &sx, &sy, sw, sh))
-				WorldNoticeDrawActionProgress((int)(sx + 0.5f), (int)(sy + 0.5f), s.actionProgress, s.actionRemain);
+			if (WorldNoticeHeadScreen(s.ent, &sx, &sy, sw, sh, scale))
+				WorldNoticeDrawActionProgress((int)(sx + 0.5f), (int)(sy + 0.5f), s.actionProgress, s.actionRemain, scale);
 		}
 	}
 	if (g_optWorldBlackWhite) {
 		// State-driven, so the badge lives as long as the state does. Black and white is the
 		// second-revive state, i.e. exactly m_bIsOnThirdStrike — the same netprop the team
 		// card already renders as its 「危」 label. It sits directly above the teammate's
-		// world bar: that cluster's top row is sy-35 (HP text), so the badge bottom stays at
-		// sy-38 and it is centred on the bar, whose own centre is sx-7.
+		// Keep the badge above the HP text and centred on the scaled bar.
 		static DWORD s_bwSince[kTeamHudMax]{};
 		static DWORD s_bwUntil[kTeamHudMax]{};
 		static int s_bwLogs = 0;
 		const DWORD holdMs = 260;
-		const int halfW = WorldNoticeKillPx(10);
-		const int halfH = WorldNoticeKillPx(11);
 		for (int i = 0; i < kTeamHudMax; ++i) {
 			const TeamHudSlot& s = g_teamHudSlots[i];
 			if (s.present && !s.dead && !s.incap && s.third) {
@@ -1516,18 +1520,20 @@ void WorldNoticePaint() {
 				continue;
 			}
 			if (s.isLocal) continue;
+			WorldHudScale scale;
 			float sx = 0.f, sy = 0.f;
-			if (!WorldNoticeHeadScreen(s.ent, &sx, &sy, sw, sh)) continue;
+			if (!WorldNoticeHeadScreen(s.ent, &sx, &sy, sw, sh, scale)) continue;
 			const DWORD age = now - s_bwSince[i];
 			const DWORD left = (s_bwUntil[i] > now) ? (s_bwUntil[i] - now) : 0u;
 			int alpha = 240;
 			if (age < 180u) alpha = 40 + (int)(200u * age / 180u);
 			else if (left < 220u) alpha = 40 + (int)(200u * left / 220u);
-			const int cx = (int)(sx + 0.5f) - 7;
-			const int cy = (int)(sy + 0.5f) - 53;
+			const int cx = (int)(sx + 0.5f) - scale.Px(7);
+			const int cy = (int)(sy + 0.5f) - scale.Px(53);
+			const int halfW = scale.Px(WorldNoticeKillPx(10)), halfH = scale.Px(WorldNoticeKillPx(11));
 			if (cx + halfW + 4 < 0 || cx - halfW - 4 > sw
 				|| cy + halfH + 4 < 0 || cy - halfH - 4 > sh) continue;
-			WorldNoticeDrawBlackWhite(cx, cy, alpha, 140, WorldNoticeBadge::BlackWhite);
+			WorldNoticeDrawBlackWhite(cx, cy, alpha, scale.Px(140), WorldNoticeBadge::BlackWhite);
 		}
 	}
 	if (g_optWorldBileMark) {
@@ -1537,11 +1543,12 @@ void WorldNoticePaint() {
 			if (!bile.ent) continue;
 			if (!WorldNoticeSurvivorEnt(bile.ent)) { bile = {}; continue; }
 			anyBile = true;
+			WorldHudScale scale;
 			float sx = 0.f, sy = 0.f;
-			if (!WorldNoticeHeadScreen(bile.ent, &sx, &sy, sw, sh)) continue;
+			if (!WorldNoticeHeadScreen(bile.ent, &sx, &sy, sw, sh, scale)) continue;
 			const DWORD age = now - bile.born;
 			const int pulse = 210 + (int)((age / 90u) % 2u) * 35;
-			WorldNoticeDrawBile((int)(sx + 0.5f), (int)(sy + 0.5f) - 88, pulse);
+			WorldNoticeDrawBile((int)(sx + 0.5f), (int)(sy + 0.5f) - scale.Px(88), pulse, scale);
 		}
 		g_worldBileAnyActive = anyBile;
 	}
@@ -1552,13 +1559,14 @@ void WorldNoticePaint() {
 			if (!n.until || now >= n.until) { n = {}; continue; }
 			if (!WorldNoticeSurvivorEnt(n.ent)) { n = {}; continue; }
 			anyStartle = true;
+			WorldHudScale scale;
 			float sx = 0.f, sy = 0.f;
-			if (!WorldNoticeHeadScreen(n.ent, &sx, &sy, sw, sh)) continue;
+			if (!WorldNoticeHeadScreen(n.ent, &sx, &sy, sw, sh, scale)) continue;
 			const DWORD life = n.until - n.born;
 			const DWORD left = n.until - now;
 			int alpha = 245;
 			if (life && left < 400u) alpha = 70 + (int)(175u * left / 400u);
-			WorldNoticeDrawWitchStartle((int)(sx + 0.5f), (int)(sy + 0.5f) - 96, alpha);
+			WorldNoticeDrawWitchStartle((int)(sx + 0.5f), (int)(sy + 0.5f) - scale.Px(96), alpha, scale);
 		}
 		g_worldWitchStartleAny = anyStartle;
 	}
