@@ -41,7 +41,7 @@ void MemoryHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, CO
 		case MemoryHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::Text_21a3e2e2, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift+`-`/`=`"),
 				g_memoryHudScale, g_memoryHudFont);
-			rowColor = cAdjust;
+			rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 			break;
 		case MemoryHudMenuAction::ResetPosition:
 			wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_7fee52ab, L"[3] 复位位置（左上）"), _TRUNCATE);

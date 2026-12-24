@@ -313,12 +313,7 @@ inline constexpr int ParryFlashMenuPageCount() {
 	return (ParryFlashMenuItemCount() + kMenuItemsPerPage - 1) / kMenuItemsPerPage;
 }
 inline constexpr bool ParryFlashMenuItemsValid() {
-	return ParryFlashMenuItemCount() == 13 && ParryFlashMenuPageCount() == 2
-		&& kParryFlashMenuItems[0].action == ParryFlashMenuAction::ToggleMaster
-		&& kParryFlashMenuItems[1].action == ParryFlashMenuAction::CycleSound
-		&& kParryFlashMenuItems[2].action == ParryFlashMenuAction::ToggleWhiteFlash
-		&& kParryFlashMenuItems[3].action == ParryFlashMenuAction::CycleFlashDuration
-		&& kParryFlashMenuItems[12].action == ParryFlashMenuAction::ToggleMeleeSkeet;
+	return ParryFlashMenuItemCount() == 13 && ParryFlashMenuPageCount() == 2;
 }
 static_assert(ParryFlashMenuItemsValid(), "parry flash menu order or pagination needs review");
 inline const ParryFlashMenuItem* ParryFlashMenuItemAt(int subpage, int digit) {

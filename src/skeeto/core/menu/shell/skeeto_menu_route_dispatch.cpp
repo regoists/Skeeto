@@ -1,4 +1,5 @@
 #include "menu/shell/skeeto_menu_route_dispatch.h"
+#include "menu/shell/skeeto_menu_input_runtime.h"
 #include "settings/skeeto_settings_save_schedule.h"
 #include "menu/shell/skeeto_menu_input_bus_externs.h"
 #include "menu/shell/skeeto_menu_discovery_runtime.h"
@@ -169,7 +170,7 @@ MenuActionSave::~MenuActionSave() { if (EndSettingsSaveHold()) SaveSettings(); }
 void MenuRouteKey(int digit) {
 	const MenuActionSave save;
 	switch (g_menuPage) {
-#define SKEETO_MENU_ROUTE(page, rows, key, adjust, pages, move, preview, ...) case page: key(digit); break;
+#define SKEETO_MENU_ROUTE(page, rows, key, adjust, pages, move, preview, menuPaint, ...) case page: key(digit); break;
 #include "menu/shell/skeeto_menu_routes.inl"
 #undef SKEETO_MENU_ROUTE
 	}
@@ -178,24 +179,38 @@ void MenuRouteKey(int digit) {
 void MenuRouteAdjust(int dir) {
 	const MenuActionSave save;
 	switch (g_menuPage) {
-#define SKEETO_MENU_ROUTE(page, rows, key, adjust, pages, move, preview, ...) case page: adjust(dir); break;
+#define SKEETO_MENU_ROUTE(page, rows, key, adjust, pages, move, preview, menuPaint, ...) case page: adjust(dir); break;
 #include "menu/shell/skeeto_menu_routes.inl"
 #undef SKEETO_MENU_ROUTE
 	}
 }
 
+// Multi-page HUDs temporarily give the paging keys to the position editor.
+static bool g_menuPositionEditing = false;
+
+bool MenuPositionEditing() { return g_menuPositionEditing; }
+
+void MenuSetPositionEditing(bool active) {
+	MenuCancelHudHold();
+	g_menuPositionEditing = active;
+}
+
 MenuMoveOp MenuRouteMove(int routePage) {
+	MenuMoveOp op = nullptr;
 	switch (routePage) {
-#define SKEETO_MENU_ROUTE(page, rows, key, adjust, pages, move, preview, ...) case page: return move;
+#define SKEETO_MENU_ROUTE(page, rows, key, adjust, pages, move, preview, menuPaint, ...) case page: op = move; break;
 #include "menu/shell/skeeto_menu_routes.inl"
 #undef SKEETO_MENU_ROUTE
 	}
-	return nullptr;
+	// A multi-page movable page keeps Left/Right for paging until position edit.
+	if (op && MenuPageSubCount(routePage) > 1 && !MenuPositionEditing())
+		return nullptr;
+	return op;
 }
 
 int MenuPageSubCount(int page) {
 	switch (page) {
-#define SKEETO_MENU_ROUTE(id, rows, key, adjust, pages, move, preview, ...) case id: return pages;
+#define SKEETO_MENU_ROUTE(id, rows, key, adjust, pages, move, preview, menuPaint, ...) case id: return pages;
 #include "menu/shell/skeeto_menu_routes.inl"
 #undef SKEETO_MENU_ROUTE
 	}
@@ -206,7 +221,19 @@ int MenuPageSubCount(int page) {
 bool HudLayoutSubPage() {
 	if (!g_menuVisible || g_menuParked) return false;
 	switch (g_menuPage) {
-#define SKEETO_MENU_ROUTE(page, rows, key, adjust, pages, move, preview, ...) case page: return preview;
+#define SKEETO_MENU_ROUTE(page, rows, key, adjust, pages, move, preview, menuPaint, ...) case page: return preview;
+#include "menu/shell/skeeto_menu_routes.inl"
+#undef SKEETO_MENU_ROUTE
+	}
+	return false;
+}
+
+// Menu-only custom paint demand. Layout preview stays a separate route flag so
+// large TAB and chapter panels do not join peer layout.
+bool HudMenuCustomPaintPage() {
+	if (!g_menuVisible || g_menuParked) return false;
+	switch (g_menuPage) {
+#define SKEETO_MENU_ROUTE(page, rows, key, adjust, pages, move, preview, menuPaint, ...) case page: return menuPaint;
 #include "menu/shell/skeeto_menu_routes.inl"
 #undef SKEETO_MENU_ROUTE
 	}
@@ -215,10 +242,14 @@ bool HudLayoutSubPage() {
 
 // The only writer of g_menuPage / g_menuSub (tools/tests/test_menu_navigation_owner.py).
 void MenuNavigate(int page, int sub, int navSelection, int anchor) {
+	const int previous = g_menuPage;
 	g_menuPage = page;
 	g_menuSub = sub;
 	g_navMenuSel = navSelection >= 0 ? navSelection : NavMenuPageFirstSetting(page, sub);
 	g_radarMenuSel = RadarMenuSettingIndex(page, sub, 0);
+	if (page == kMenuPageSupplyScanFilter && previous != page)
+		SupplyScanFilterFreshEntry();
+	if (MenuPositionEditing()) MenuSetPositionEditing(false);
 	MenuClearChoice();
 	if (anchor != kMenuAnchorKeep) MenuDiscoverySetAnchor(anchor);
 	if (page == kMenuPageViewModel) ViewModelMenuSyncSubPage(sub);

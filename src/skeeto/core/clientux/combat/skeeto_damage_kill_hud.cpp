@@ -565,9 +565,11 @@ static const SkeetoSettingsField kDamageKillHudFields[] = {
 	SkeetoField("script_damage_kills_cumulative", g_damageKillHud.cumulative),
 };
 
+static void DamageKillClaims(void* ctx, SkeetoSettingsVisitFn visit) { visit(ctx, "script_damage_kills_mode"); }
+
 struct DamageKillHudSettingsReg {
 	DamageKillHudSettingsReg() {
-		SkeetoSettingsRegisterFields("damage_kill_hud", kDamageKillHudFields, &LoadMode, &DamageKillHudResetDefaults, true);
+		SkeetoSettingsRegisterFields("damage_kill_hud", kDamageKillHudFields, &LoadMode, &DamageKillHudResetDefaults, true, &DamageKillClaims);
 	}
 };
 static DamageKillHudSettingsReg g_damageKillHudSettingsReg;

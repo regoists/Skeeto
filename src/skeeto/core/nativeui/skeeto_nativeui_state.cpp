@@ -21,9 +21,20 @@ static void NativeUiSettingsLoad(const char* key, const char* value) {
 	NativeUiLoadLine(line);
 }
 
+static void NativeUiClaims(void* ctx, SkeetoSettingsVisitFn visit) {
+	char key[48]{};
+	for (int target = 0; target < 2; ++target) {
+		for (int i = 0; i < sknativeui::Count; ++i) {
+			if (!sknativeui::Applies((sknativeui::Field)i, target)) continue;
+			snprintf(key, sizeof(key), "%s%s", sknativeui::Prefix(target), sknativeui::kFields[i].key);
+			visit(ctx, key);
+		}
+	}
+}
+
 struct NativeUiSettingsReg {
 	NativeUiSettingsReg() {
-		SkeetoSettingsRegister({ "native_ui", &NativeUiSave, &NativeUiSettingsLoad, &NativeUiLoadDefaults });
+		SkeetoSettingsRegister({ "native_ui", &NativeUiSave, &NativeUiSettingsLoad, &NativeUiLoadDefaults, nullptr, 0, false, &NativeUiClaims });
 	}
 };
 static NativeUiSettingsReg g_nativeUiSettingsReg;

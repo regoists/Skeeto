@@ -1,6 +1,7 @@
 #include "tab/skeeto_panel_draw.h"
 #include "shared/skeeto_ui_text.h"
 
+#include <cstdio>
 #include <cstring>
 
 // Presets: body + header band + alternate row, then accent/highlight/text.
@@ -53,6 +54,16 @@ void PanelStyleResolve(const PanelStyle& st, PanelStyleColors* o) {
 	o->edge = PsClamp(st.border, 0, kPsBorderN - 1);
 	o->edgeA = o->edge == 2 ? o->bgA / 5 : o->bgA / 10;
 	o->zebra = st.zebra;
+}
+
+
+void PanelStyleVisitKeys(const char* prefix, void* ctx, void (*visit)(void*, const char*)) {
+	static const char* const suffixes[] = { "bg", "bg_rgb", "accent", "text", "border", "zebra" };
+	char key[64]{};
+	for (const char* suffix : suffixes) {
+		snprintf(key, sizeof(key), "%s%s", prefix, suffix);
+		visit(ctx, key);
+	}
 }
 
 void PanelStyleSave(FILE* f, const char* pre, const PanelStyle& st) {

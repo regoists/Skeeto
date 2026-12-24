@@ -27,9 +27,7 @@ bool FinaleHudMenuKey(int digit) {
 		if (!g_optFinaleRescueHud) FinaleRescueHudClear();
 		break;
 	case PosScaleHudMenuAction::AdjustScale:
-		g_finaleHudScale = MenuHudScaleCycle(g_finaleHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-		g_finaleHudScale = HudClampScale(g_finaleHudScale);
-		break;
+		return MenuSelectChoice(digit);
 	case PosScaleHudMenuAction::ResetPosition:
 		FinaleHudResetPos();
 		break;
@@ -108,12 +106,9 @@ static bool DirectorPhaseHudMenuKeyImpl(int digit) {
 			g_dirPhaseHudMode = (g_dirPhaseHudMode == 2) ? 1 : 2;
 			break;
 		case DirectorPhaseHudMenuAction::AdjustScale:
-			g_dirPhaseHudScale = MenuCycleStep(g_dirPhaseHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			break;
+			return MenuSelectChoice(digit);
 		case DirectorPhaseHudMenuAction::CycleFont:
-			g_dirPhaseHudFont = MenuCycleStep(g_dirPhaseHudFont, kHudFontMin, kHudFontMax, kHudFontStep);
-			g_dirPhaseFontId = 0;
-			break;
+			return MenuSelectChoice(digit);
 		case DirectorPhaseHudMenuAction::ResetPosition:
 			DirectorPhaseHudResetPos();
 			break;
@@ -139,13 +134,9 @@ static bool WitchStartleHudMenuKeyImpl(int digit) {
 			if (!g_optWitchStartleHud) WitchStartleHudClear();
 			break;
 		case WitchStartleHudMenuAction::AdjustScale:
-			g_witchStartleHudScale = MenuCycleStep(g_witchStartleHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			g_witchStartleHudScale = HudClampScale(g_witchStartleHudScale);
-			break;
+			return MenuSelectChoice(digit);
 		case WitchStartleHudMenuAction::CycleFont:
-			g_witchStartleHudFont = MenuCycleStep(g_witchStartleHudFont, kHudFontMin, kHudFontMax, kHudFontStep);
-			WitchStartleHudInvalidateFont();
-			break;
+			return MenuSelectChoice(digit);
 		case WitchStartleHudMenuAction::ResetPosition:
 			WitchStartleHudResetPos();
 			Log("menu: witch startle pos reset");
@@ -181,12 +172,9 @@ static bool TankSpawnNoticeMenuKeyImpl(int digit) {
 			TankNoticeToggleHorde();
 			break;
 		case TankSpawnNoticeMenuAction::AdjustScale:
-			TankNoticeSetScale(HudClampScale(MenuCycleStep(TankNoticeMenuState().scale, kHudScaleMin, kHudScaleMax, kHudScaleStep)));
-			break;
+			return MenuSelectChoice(digit);
 		case TankSpawnNoticeMenuAction::CycleFont:
-			TankNoticeSetFont(MenuCycleStep(TankNoticeMenuState().font, kHudFontMin, kHudFontMax, kHudFontStep));
-			TankNoticeHudInvalidateFont();
-			break;
+			return MenuSelectChoice(digit);
 		case TankSpawnNoticeMenuAction::ResetPosition:
 			TankNoticeHudResetPos();
 			Log("menu: tank notice pos reset");
@@ -220,21 +208,12 @@ static bool TankRockNoticeMenuKeyImpl(int digit) {
 			g_optTankRockNotice = !g_optTankRockNotice;
 			if (!g_optTankRockNotice) TankRockNoticeClear();
 			break;
-		case TankRockNoticeMenuAction::CycleDuration: {
-			static const int kMs[] = { 1200, 1800, 2200, 2800, 3500 };
-			int cur = 2;
-			for (int i = 0; i < 5; ++i) if (kMs[i] == g_tankRockNoticeMs) { cur = i; break; }
-			g_tankRockNoticeMs = kMs[(cur + 1) % 5];
-			break;
-		}
+		case TankRockNoticeMenuAction::CycleDuration:
+			return MenuSelectChoice(digit);
 		case TankRockNoticeMenuAction::AdjustScale:
-			g_tankRockNoticeHudScale = MenuCycleStep(g_tankRockNoticeHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			g_tankRockNoticeHudScale = HudClampScale(g_tankRockNoticeHudScale);
-			break;
+			return MenuSelectChoice(digit);
 		case TankRockNoticeMenuAction::CycleFont:
-			g_tankRockNoticeHudFont = MenuCycleStep(g_tankRockNoticeHudFont, kHudFontMin, kHudFontMax, kHudFontStep);
-			TankRockNoticeHudInvalidateFont();
-			break;
+			return MenuSelectChoice(digit);
 		case TankRockNoticeMenuAction::ResetPosition:
 			TankRockNoticeHudResetPos();
 			Log("menu: tank rock notice pos reset");
@@ -279,9 +258,7 @@ static bool SiPresenceHudMenuKeyImpl(int digit) {
 			g_optSiPresenceCommon = !g_optSiPresenceCommon;
 			break;
 		case SiPresenceHudMenuAction::AdjustScale:
-			g_siPresenceHudScale = MenuCycleStep(g_siPresenceHudScale,
-				kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			break;
+			return MenuSelectChoice(digit);
 		case SiPresenceHudMenuAction::ResetPosition:
 			g_siPresenceHudAlign = 4;
 			g_siPresenceHudAbs = false;
@@ -318,9 +295,7 @@ static bool TankTargetHudMenuKeyImpl(int digit) {
 			g_optTankTargetHud = !g_optTankTargetHud;
 			break;
 		case TankTargetHudMenuAction::AdjustScale:
-			g_tankTargetHudScale = MenuCycleStep(g_tankTargetHudScale,
-				kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			break;
+			return MenuSelectChoice(digit);
 		case TankTargetHudMenuAction::ResetPosition:
 			TankTargetHudResetPos();
 			break;
@@ -357,9 +332,7 @@ static bool DamageSourceHudMenuKeyImpl(int digit) {
 			DamageSourceHudClear();
 			break;
 		case DamageSourceHudMenuAction::AdjustScale:
-			g_damageSourceHudScale = MenuCycleStep(g_damageSourceHudScale,
-				kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			break;
+			return MenuSelectChoice(digit);
 		case DamageSourceHudMenuAction::ResetPosition:
 			DamageSourceHudResetPos();
 			break;
@@ -396,9 +369,7 @@ static bool FriendlyFireHudMenuKeyImpl(int digit) {
 			g_optFriendlyFireReverseCompat = !g_optFriendlyFireReverseCompat;
 			break;
 		case FriendlyFireHudMenuAction::AdjustScale:
-			g_friendlyFireHudScale = MenuCycleStep(g_friendlyFireHudScale,
-				kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			break;
+			return MenuSelectChoice(digit);
 		case FriendlyFireHudMenuAction::ResetPosition:
 			FriendlyFireHudResetPos();
 			break;
@@ -428,9 +399,7 @@ static bool SiAggroHudMenuKeyImpl(int digit) {
 			if (!g_optSiAggroHud) SiAggroHudClear();
 			break;
 		case SiAggroHudMenuAction::AdjustScale:
-			g_siAggroHudScale = MenuCycleStep(g_siAggroHudScale,
-				kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			break;
+			return MenuSelectChoice(digit);
 		case SiAggroHudMenuAction::ResetPosition:
 			SiAggroHudResetPos();
 			break;
@@ -463,9 +432,7 @@ static bool WitchRageHudMenuKeyImpl(int digit) {
 			g_witchRageHudWander = !g_witchRageHudWander;
 			break;
 		case WitchRageHudMenuAction::AdjustScale:
-			g_witchRageHudScale = MenuCycleStep(g_witchRageHudScale,
-				kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			break;
+			return MenuSelectChoice(digit);
 		case WitchRageHudMenuAction::ResetPosition:
 			WitchRageHudResetPos();
 			break;
@@ -495,9 +462,7 @@ static bool BossDmgBoardHudMenuKeyImpl(int digit) {
 			BossDmgBoardClear(); // re-baseline on the next Paint after toggling
 			break;
 		case BossDmgBoardHudMenuAction::AdjustScale:
-			g_bossDmgBoardHudScale = MenuCycleStep(g_bossDmgBoardHudScale,
-				kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			break;
+			return MenuSelectChoice(digit);
 		case BossDmgBoardHudMenuAction::ResetPosition:
 			BossDmgBoardResetPos();
 			break;
@@ -527,9 +492,7 @@ static bool IgniteHudMenuKeyImpl(int digit) {
 			if (!g_optIgniteHud) IgniteHudClear();
 			break;
 		case IgniteHudMenuAction::AdjustScale:
-			g_igniteHudScale = MenuCycleStep(g_igniteHudScale,
-				kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			break;
+			return MenuSelectChoice(digit);
 		case IgniteHudMenuAction::ResetPosition:
 			IgniteHudResetPos();
 			break;
@@ -559,9 +522,7 @@ static bool WitchHpHudMenuKeyImpl(int digit) {
 			WitchHpReleaseIfUnused();
 			break;
 		case WitchHpHudMenuAction::AdjustScale:
-			g_witchHpHudScale = MenuCycleStep(g_witchHpHudScale,
-				kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			break;
+			return MenuSelectChoice(digit);
 		case WitchHpHudMenuAction::ResetPosition:
 			WitchHpHudResetPos();
 			break;
@@ -595,8 +556,7 @@ bool WorldNoticeHudMenuKey(int digit) {
 		case BossPresenceAction::Tank: boss.tank = !boss.tank; break;
 		case BossPresenceAction::Witch: boss.witch = !boss.witch; break;
 		case BossPresenceAction::Scale:
-			boss.scale = MenuCycleStep(boss.scale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			break;
+			return MenuSelectChoice(digit);
 		case BossPresenceAction::Reset:
 			boss.absolute = false;
 			boss.x = 0;
@@ -643,7 +603,8 @@ static bool DirectorHudMenuAdjustImpl(int dir) {
 static bool DirectorPhaseHudMenuAdjustImpl(int dir) {
 	if (g_menuPage != kMenuPageDirectorPhaseHud) return false;
 
-		if (MenuFontAdjustHeld()) {
+		const auto* selected = MenuRowAt(kDirectorPhaseHudMenuItems, g_menuSub, MenuChoiceDigit());
+		if ((selected && selected->action == DirectorPhaseHudMenuAction::CycleFont) || MenuFontAdjustHeld()) {
 			g_dirPhaseHudFont = ClampAdd(g_dirPhaseHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
 			DirectorPhaseHudInvalidateFont();
 			ClampDirectorPhaseHud();
@@ -655,7 +616,8 @@ static bool DirectorPhaseHudMenuAdjustImpl(int dir) {
 static bool WitchStartleHudMenuAdjustImpl(int dir) {
 	if (g_menuPage != kMenuPageWitchStartleHud) return false;
 
-		if (MenuFontAdjustHeld()) {
+		const auto* selected = MenuRowAt(kWitchStartleHudMenuItems, g_menuSub, MenuChoiceDigit());
+		if ((selected && selected->action == WitchStartleHudMenuAction::CycleFont) || MenuFontAdjustHeld()) {
 			g_witchStartleHudFont = ClampAdd(g_witchStartleHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
 			WitchStartleHudInvalidateFont();
 			ClampWitchStartleHud();
@@ -667,7 +629,8 @@ static bool WitchStartleHudMenuAdjustImpl(int dir) {
 static bool TankSpawnNoticeMenuAdjustImpl(int dir) {
 	if (g_menuPage != kMenuPageTankSpawnNotice) return false;
 
-		if (MenuFontAdjustHeld()) {
+		const auto* selected = MenuRowAt(kTankSpawnNoticeMenuItems, g_menuSub, MenuChoiceDigit());
+		if ((selected && selected->action == TankSpawnNoticeMenuAction::CycleFont) || MenuFontAdjustHeld()) {
 			TankNoticeSetFont(ClampAdd(TankNoticeMenuState().font, dir * kHudFontStep, kHudFontMin, kHudFontMax));
 			TankNoticeHudInvalidateFont();
 			ClampTankNoticeHud();
@@ -682,7 +645,15 @@ static bool TankSpawnNoticeMenuAdjustImpl(int dir) {
 static bool TankRockNoticeMenuAdjustImpl(int dir) {
 	if (g_menuPage != kMenuPageTankRockNotice) return false;
 
-		if (MenuFontAdjustHeld()) {
+		const auto* selected = MenuRowAt(kTankRockNoticeMenuItems, g_menuSub, MenuChoiceDigit());
+		if (selected && selected->action == TankRockNoticeMenuAction::CycleDuration) {
+			constexpr int durations[] = {1200, 1800, 2200, 2800, 3500};
+			int index = 2;
+			for (int i = 0; i < (int)_countof(durations); ++i)
+				if (durations[i] == g_tankRockNoticeMs) index = i;
+			g_tankRockNoticeMs = durations[MenuCycleWrap(index, 0, (int)_countof(durations) - 1, dir)];
+			SaveSettings();
+		} else if ((selected && selected->action == TankRockNoticeMenuAction::CycleFont) || MenuFontAdjustHeld()) {
 			g_tankRockNoticeHudFont = ClampAdd(g_tankRockNoticeHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
 			TankRockNoticeHudInvalidateFont();
 			ClampTankRockNoticeHud();

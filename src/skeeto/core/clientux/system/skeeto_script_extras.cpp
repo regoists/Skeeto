@@ -525,9 +525,11 @@ static const SkeetoSettingsField kScriptExtrasFields[] = {
 	SkeetoField("script_gun_reverb", g_optGunReverb),
 };
 
+static void ScriptExtrasClaims(void* ctx, SkeetoSettingsVisitFn visit) { visit(ctx, "script_parry_sound"); }
+
 struct ScriptExtrasSettingsReg {
 	ScriptExtrasSettingsReg() {
-		SkeetoSettingsRegisterFields("script_extras", kScriptExtrasFields, &ParrySoundLoad, &ScriptExtrasSettingsReset);
+		SkeetoSettingsRegisterFields("script_extras", kScriptExtrasFields, &ParrySoundLoad, &ScriptExtrasSettingsReset, false, &ScriptExtrasClaims);
 	}
 };
 static ScriptExtrasSettingsReg g_scriptExtrasSettingsReg;

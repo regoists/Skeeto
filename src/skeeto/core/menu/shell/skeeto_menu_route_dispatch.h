@@ -15,6 +15,9 @@ struct MenuActionSave {
 void MenuRouteKey(int digit);
 void MenuRouteAdjust(int dir);
 MenuMoveOp MenuRouteMove(int page);
+bool MenuPositionEditing();
+void MenuSetPositionEditing(bool active);
 int MenuPageSubCount(int page);
 #include "menu/shell/skeeto_menu_navigate.h"
 bool HudLayoutSubPage();
+bool HudMenuCustomPaintPage();

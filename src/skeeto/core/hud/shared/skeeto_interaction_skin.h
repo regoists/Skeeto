@@ -8,7 +8,7 @@ namespace interaction_hud {
 inline constexpr int kDefaultStyle = 2;
 inline constexpr int kPrintStyle = 3;
 constexpr int NormalizeStyle(int style) { return style >= 0 && style <= kPrintStyle ? style : kDefaultStyle; }
-constexpr int NextStyle(int style) { return (NormalizeStyle(style) + 1) % (kPrintStyle + 1); }
+constexpr int NextStyle(int style, int dir = 1) { return (NormalizeStyle(style) + dir + kPrintStyle + 1) % (kPrintStyle + 1); }
 
 inline void DrawPrint(int x, int y, int w, int h, float frac) {
     SurfColor(16,15,12,108);

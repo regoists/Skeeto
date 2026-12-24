@@ -19,6 +19,12 @@ inline COLORREF MenuChoiceLabel(wchar_t* text, size_t capacity, int digit, COLOR
 	return MenuAdjustLabel(text, capacity, digit == MenuChoiceDigit(), adjust);
 }
 
+// Scale/font rows already describe their modifier shortcuts in both languages.
+inline COLORREF MenuShortcutLabel(wchar_t* text, size_t capacity, int digit, COLORREF adjust) {
+	if (digit == MenuChoiceDigit()) wcsncat_s(text, capacity, L"  <", _TRUNCATE);
+	return adjust;
+}
+
 inline void MenuRenumberItem(wchar_t* text, size_t capacity, int number) {
 	if (!text || capacity < 8 || text[0] != L'[') return;
 	wchar_t* close = wcschr(text, L']');
@@ -72,11 +78,6 @@ inline bool MenuFontAdjustHeld() {
 		|| (GetAsyncKeyState(VK_RCONTROL) & 0x8000) != 0;
 }
 
-inline int MenuHudScaleCycle(int v, int lo, int hi, int step) {
-	int n = v + step;
-	if (n > hi) n = lo;
-	return n;
-}
 
 inline int MenuCycleWrap(int v, int lo, int hi, int dir = 1) {
 	const int n = v + dir;
@@ -90,10 +91,4 @@ int MenuCycleValue(const int (&values)[N], int current, int dir) {
 	for (int i = 0; i < (int)N; ++i)
 		if (values[i] == current) return values[(i + dir + (int)N) % (int)N];
 	return values[0];
-}
-
-inline int MenuCycleStep(int v, int lo, int hi, int step) {
-	int n = v + step;
-	if (n > hi) n = lo;
-	return n;
 }

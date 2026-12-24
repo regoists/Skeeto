@@ -751,28 +751,7 @@ bool TeamWorldNamesWanted() {
 
 static bool HudAnyCustomPaintWanted() {
 	if (!g_run.load(std::memory_order_relaxed) || !SkeetoFeaturesOn()) return false;
-	if (g_menuVisible && !g_menuParked) {
-		if (HudLayoutSubPage()) return true;
-		switch (g_menuPage) {
-		case 5: case 12: case 13: case 14: case 15: case 17:
-		case 21: case 22: case 23: case 24: case 27: case 28: case 29: case 30: case 32: case 33: case 35: case 36: case 39: case 40: case 41: case kMenuPageBwSelfHud: case 43: case kMenuPageMemoryHud: case kMenuPageBossPresenceHud: case kMenuPageSiPresenceHud: case kMenuPageWitchStartleHud: case kMenuPageThrowNoticeHud: case kMenuPageVoiceHud: case kMenuPageUpgradeAmmoHud: case kMenuPageKillFeed: case kMenuPageMateLast: case kMenuPageMateLow: case kMenuPageMateSave: case kMenuPageForceCvar: case kMenuPageColorCorrection: case kMenuPageBotNames: case kMenuPageBotNameEdit: case kMenuPageTankRockNotice: case kMenuPageSilentSi: case kMenuPageTabBoard: case kMenuPageChapStats:
-		case kMenuPageTabBoardStyle: case kMenuPageChapStatsStyle: case kMenuPageChapStatsScoreHud:
-		case kMenuPageOverlayAmmo: case kMenuPageOverlayReload: case kMenuPageOverlayFireGate:
-	case kMenuPageOverlayHud:
-		case kMenuPageChapStatsSize: case kMenuPageChapStatsDisplay:
-		case kMenuPageRouteProgressHud:
-		case kMenuPageDamageSourceHud:
-		case kMenuPageFriendlyFireHud:
-		case kMenuPageSiAggroHud:
-		case kMenuPageWitchRageHud:
-		case kMenuPageBossDmgBoardHud:
-		case kMenuPageIgniteHud:
-		case kMenuPageWitchHpHud:
-		case kMenuPageLaserRoundNotice:
-		case kMenuPageWorldTankPredict:
-			return true;
-		}
-	}
+	if (HudMenuCustomPaintPage()) return true;
 	if (LastMusicNoticeWanted()) return true;
 	if (CacheOffloadHudWanted()) return true;
 	if (HudSuitesWanted() || skeeto_nav::PresentationActive() || g_optSupplyRadar || g_optElim || g_optClock || g_optSpeed || g_optTimer || g_optMapHud || g_optNetGraphHud || g_optMemoryHud
@@ -1173,15 +1152,6 @@ static int CycleWrapDir(int v, int lo, int hi, int dir) {
 	return v >= hi ? lo : v + 1;
 }
 
-static int CycleStep(int v, int lo, int hi, int step) {
-	int n = v + step;
-	if (n > hi) n = lo;
-	return n;
-}
-
-int CycleStepBridge(int v, int lo, int hi, int step) {
-	return CycleStep(v, lo, hi, step);
-}
 
 int ClampAdd(int v, int d, int lo, int hi) {
 	v += d;

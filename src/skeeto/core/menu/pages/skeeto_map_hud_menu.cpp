@@ -17,10 +17,7 @@ bool MapProgressHudMenuKey(int digit) {
 		g_optMapHud = !g_optMapHud;
 		break;
 	case PosScaleHudMenuAction::AdjustScale:
-		g_mapHudScale = MenuHudScaleCycle(g_mapHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-		g_mapHudScale = HudClampScale(g_mapHudScale);
-		MapHudInvalidateFont();
-		break;
+		return MenuSelectChoice(digit);
 	case PosScaleHudMenuAction::ResetPosition:
 		MapHudResetPos();
 		break;

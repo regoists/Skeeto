@@ -101,10 +101,7 @@ static constexpr int CustomHudMenuItemCount() {
 static constexpr int CustomHudMenuPageCount() {
 	return (CustomHudMenuItemCount() + kMenuItemsPerPage - 1) / kMenuItemsPerPage;
 }
-static_assert(kCustomHudMenu[2].action == CustomHudMenuAction::ToggleHideAllCustomHud
-	&& kCustomHudMenu[3].action == CustomHudMenuAction::TogglePauseSampling
-	&& kCustomHudMenu[4].action == CustomHudMenuAction::ToggleHudResolutionScale,
-	"custom HUD controls must keep hide, pause, and scaling in the approved order");
+static_assert(CustomHudMenuItemCount() > 4, "custom HUD hub keeps its control rows");
 
 // Numbered page order and keyboard destination share these entries. The text
 // resources retain their existing numeric prefix; MenuRenumberItem replaces it

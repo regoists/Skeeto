@@ -121,6 +121,7 @@ void HudGlassBody(int x, int y, int w, int h);
 void HudIntensityColor(int iv, int* r, int* g, int* b);
 bool HudLayoutPeer(bool opt, int page);
 bool HudLayoutSubPage();
+bool HudMenuCustomPaintPage();
 void HudPanelShadow(int x, int y, int w, int h);
 void HudSideAccent(int x, int y, int h, COLORREF c, int w = 4);
 bool ListenPtrLooksObject(void* inst);

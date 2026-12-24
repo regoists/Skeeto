@@ -114,9 +114,18 @@ static const SkeetoSettingsField kSiPresenceFields[] = {
 	SkeetoField("si_presence_hud_scale", g_siPresenceHudScale),
 };
 
+static void MemoryHudClaims(void* ctx, SkeetoSettingsVisitFn visit) {
+	char key[48]{};
+	const int count = static_cast<int>(sizeof(kMemoryHudFields) / sizeof(kMemoryHudFields[0])) - 2;
+	for (int i = 0; i < count; ++i) {
+		snprintf(key, sizeof(key), "l4n_usage_hud%s", kMemoryHudFields[i].key + 10);
+		visit(ctx, key);
+	}
+}
+
 struct MemorySiPresenceSettingsReg {
 	MemorySiPresenceSettingsReg() {
-		SkeetoSettingsRegisterFields("memory_hud", kMemoryHudFields, &MemoryHudLegacyLoad, &MemoryHudSettingsReset, true);
+		SkeetoSettingsRegisterFields("memory_hud", kMemoryHudFields, &MemoryHudLegacyLoad, &MemoryHudSettingsReset, true, &MemoryHudClaims);
 		SkeetoSettingsRegisterFields("si_presence_hud", kSiPresenceFields, nullptr, &SiPresenceSettingsReset, true);
 	}
 };

@@ -107,9 +107,16 @@ static void AmmoMapHudSettingsLoad(const char* key, const char* value) {
 	*target = target == &pending.arcOn || target == &pending.segmentsOn ? v != 0 : v;
 }
 
+static void AmmoMapHudClaims(void* ctx, SkeetoSettingsVisitFn visit) {
+	static const char* const keys[] = {
+		"ammo_arc_on", "ammo_arc_pos", "ammo_arc_scale", "ammo_seg_on", "ammo_seg_scale", "ammo_gfx_mode"
+	};
+	SkeetoSettingsVisitLiteral(ctx, visit, keys, 6);
+}
+
 struct AmmoMapHudSettingsReg {
 	AmmoMapHudSettingsReg() {
-		SkeetoSettingsRegisterFields("ammo_map_hud", kAmmoMapHudFields, &AmmoMapHudSettingsLoad, nullptr, true);
+		SkeetoSettingsRegisterFields("ammo_map_hud", kAmmoMapHudFields, &AmmoMapHudSettingsLoad, nullptr, true, &AmmoMapHudClaims);
 	}
 };
 static AmmoMapHudSettingsReg g_ammoMapHudSettingsReg;

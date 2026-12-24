@@ -166,7 +166,7 @@ static void MenuPaintNumberedLine(int x, int y, COLORREF color,
 		SurfText(x, y, color, text);
 		return;
 	}
-	constexpr const wchar_t* shortcuts[] = { L"- / +", L"-/+", L"`-`/`=`" };
+	constexpr const wchar_t* shortcuts[] = { L"- / +", L"-/+", L"`-`/`=`", L"`-`/`+`" };
 	const wchar_t* cursor = text;
 	bool split = false;
 	for (;;) {
@@ -180,7 +180,13 @@ static void MenuPaintNumberedLine(int x, int y, COLORREF color,
 			}
 		}
 		if (!key) {
-			SurfText(x, y, split || color == adjustColor ? bodyColor : color, cursor);
+			const wchar_t* marker = split ? wcsstr(cursor, L"  <") : nullptr;
+			if (marker && !marker[3]) {
+				wchar_t tail[192]{};
+				wcsncpy_s(tail, _countof(tail), cursor, marker - cursor);
+				SurfText(x, y, bodyColor, tail);
+				SurfText(x + SurfTextW(tail), y, adjustColor, marker);
+			} else SurfText(x, y, split || color == adjustColor ? bodyColor : color, cursor);
 			return;
 		}
 		const wchar_t* end = key + length;
@@ -341,13 +347,13 @@ void MenuPaintEngine() {
 		int rowPages = 1;
 		pageNavDrawn = false;
 		switch (page) {
-#define SKEETO_MENU_ROUTE(id, rows, key, adjust, pages, move, preview, ...) \
+#define SKEETO_MENU_ROUTE(id, rows, key, adjust, pages, move, preview, menuPaint, ...) \
 		case id: __VA_ARGS__; if constexpr (MenuRouteUsesRowPages(#pages)) rowPages = pages; break;
 #include "menu/shell/skeeto_menu_routes.inl"
 #undef SKEETO_MENU_ROUTE
 		}
 		// Row tables page by size; painters without their own tip still get one.
-		if (!pageNavDrawn) pageNav(rowPages);
+		if (!pageNavDrawn && !MenuPositionEditing()) pageNav(rowPages);
 	};
 	paintPage();
 

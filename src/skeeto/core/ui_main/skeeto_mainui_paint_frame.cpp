@@ -16,6 +16,7 @@
 #include "ui_main/skeeto_mainui_home_paint.h"
 #include "ui_main/skeeto_mainui_home_view.h"
 #include "ui_main/skeeto_mainui_shortcuts.h"
+#include "menu/shell/skeeto_menu_input_runtime.h"
 
 #include <cstring>
 
@@ -311,7 +312,7 @@ void MainUiAfterPaint(int mode) {
 	SurfDrawingLease drawing;
 	if (!drawing.ready) return;
 	SurfDrawColorInvalidate();
-	if(!g_mainUiInputReady.load(std::memory_order_acquire)){if(g_menuVisible&&!g_menuParked)MainUiMenuPaintEngine();else MainUiDrawHome(false);++g_mainUiDrawCount;SurfFillFlush();SurfDrawColorInvalidate();return;}
+	if(!g_mainUiInputReady.load(std::memory_order_acquire)){MenuCancelHudHold();if(g_menuVisible&&!g_menuParked)MainUiMenuPaintEngine();else MainUiDrawHome(false);++g_mainUiDrawCount;SurfFillFlush();SurfDrawColorInvalidate();return;}
 	MainUiMenuPollPaintKeys(); MainUiMenuTick();
 	if (g_menuVisible && !g_menuParked) {
 		g_mainUiInputSeed = true; g_mainUiPressed = -1;

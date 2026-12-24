@@ -18,9 +18,7 @@ static bool VoiceHudMenuKeyImpl(int digit) {
 			if (!g_optVoiceHud) VoiceHudClear();
 			break;
 		case VoiceHudMenuAction::AdjustScale:
-			g_voiceHudScale = MenuCycleStep(g_voiceHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			g_voiceHudScale = HudClampScale(g_voiceHudScale);
-			break;
+			return MenuSelectChoice(digit);
 		case VoiceHudMenuAction::ResetPosition:
 			g_voiceHudAbs = false;
 			g_voiceHudAlign = 4;
@@ -51,9 +49,7 @@ static bool BwSelfHudMenuKeyImpl(int digit) {
 			g_optBwSelfHud = !g_optBwSelfHud;
 			break;
 		case BwSelfHudMenuAction::AdjustScale:
-			g_bwSelfHudScale = MenuCycleStep(g_bwSelfHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			g_bwSelfHudScale = HudClampScale(g_bwSelfHudScale);
-			break;
+			return MenuSelectChoice(digit);
 		case BwSelfHudMenuAction::ToggleStyle:
 			g_worldNoticeTextureStyles ^= WorldNoticeBadgeBit(WorldNoticeBadge::SelfBlackWhite);
 			break;

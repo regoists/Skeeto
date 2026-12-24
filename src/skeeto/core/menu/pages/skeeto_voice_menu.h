@@ -48,7 +48,7 @@ void VoiceHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 			case VoiceHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::Text_21a3e2e2, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift+`-`/`=`"),
 					g_voiceHudScale, g_voiceHudFont);
-				rowColor = cAdjust;
+				rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 				break;
 			case VoiceHudMenuAction::ResetPosition:
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_3b22a7a9, L"[3] 复位位置（准星下方）"), _TRUNCATE);
@@ -91,7 +91,7 @@ void BwSelfHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, CO
 				break;
 			case BwSelfHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::BwSelfHudScale, L"[2] 整体 【%d%%】  `-`/`=`"), g_bwSelfHudScale);
-				rowColor = cAdjust;
+				rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 				break;
 			case BwSelfHudMenuAction::ToggleStyle: {
 				const bool texture = (g_worldNoticeTextureStyles & WorldNoticeBadgeBit(WorldNoticeBadge::SelfBlackWhite)) != 0;

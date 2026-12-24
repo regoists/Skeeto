@@ -495,9 +495,11 @@ static const SkeetoSettingsField kCfXhairFields[] = {
 	SkeetoCustomLines(&CfXhairTuneSave),
 };
 
+static void CfXhairClaims(void* ctx, SkeetoSettingsVisitFn visit) { visit(ctx, "cf_xhair_tune"); }
+
 struct CfXhairSettingsReg {
 	CfXhairSettingsReg() {
-		SkeetoSettingsRegisterFields("cf_xhair", kCfXhairFields, &CfXhairTuneLoad, &CfXhairSettingsReset, true);
+		SkeetoSettingsRegisterFields("cf_xhair", kCfXhairFields, &CfXhairTuneLoad, &CfXhairSettingsReset, true, &CfXhairClaims);
 	}
 };
 static CfXhairSettingsReg g_cfXhairSettingsReg;

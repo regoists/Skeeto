@@ -87,9 +87,11 @@ static const SkeetoSettingsField kCfFeedbackFields[] = {
 	SkeetoField("cf_defense", g_cfDefense),
 };
 
+static void CfFeedbackClaims(void* ctx, SkeetoSettingsVisitFn visit) { visit(ctx, "cf_feedback_layout"); }
+
 struct CfFeedbackSettingsReg {
 	CfFeedbackSettingsReg() {
-		SkeetoSettingsRegisterFields("cf_feedback", kCfFeedbackFields, &CfFeedbackLayoutLoad, &CfFeedbackSettingsReset, true);
+		SkeetoSettingsRegisterFields("cf_feedback", kCfFeedbackFields, &CfFeedbackLayoutLoad, &CfFeedbackSettingsReset, true, &CfFeedbackClaims);
 	}
 };
 static CfFeedbackSettingsReg g_cfFeedbackSettingsReg;

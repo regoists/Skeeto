@@ -43,7 +43,7 @@ void LaserRoundNoticeMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTi
 			case LaserRoundNoticeMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::LaserRoundNoticeSize, L"[2] 整体 【%d%%】  `-`/`=`；Shift 调字号 【%d】"),
 					LaserRoundMenuState().scale, LaserRoundMenuState().font);
-				rowColor = cAdjust;
+				rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 				break;
 			case LaserRoundNoticeMenuAction::ResetPosition:
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::LaserRoundNoticeReset, L"[3] 复位位置（上中）"), _TRUNCATE);

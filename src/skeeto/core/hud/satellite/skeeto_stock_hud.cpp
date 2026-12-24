@@ -745,9 +745,11 @@ static const SkeetoSettingsField kStockHudFields[] = {
 	SkeetoField("hud_hide_script", g_stockHud.script),
 };
 
+static void StockHudClaims(void* ctx, SkeetoSettingsVisitFn visit) { visit(ctx, "hud_hide"); }
+
 struct StockHudSettingsReg {
 	StockHudSettingsReg() {
-		SkeetoSettingsRegisterFields("stock_hud", kStockHudFields, nullptr, &HudHideResetMaster, true);
+		SkeetoSettingsRegisterFields("stock_hud", kStockHudFields, nullptr, &HudHideResetMaster, true, &StockHudClaims);
 	}
 };
 static StockHudSettingsReg g_stockHudSettingsReg;

@@ -226,8 +226,7 @@ bool LocalListenHubMenuKey(int digit) {
 			g_optLocalDirector = !g_optLocalDirector;
 			break;
 		case LocalDirectorMenuAction::AdjustScale:
-			g_localDirectorScale = CycleStepBridge(g_localDirectorScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			break;
+			return MenuSelectChoice(digit);
 		case LocalDirectorMenuAction::ResetPosition:
 			LocalDirectorResetPos();
 			break;

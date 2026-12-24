@@ -62,6 +62,9 @@ int SupplyScanFilterPageCount();
 extern int g_supplyScanFilterCat;
 extern int g_supplyScanSel;
 
+// A visit that did not stay on this page starts at the category list.
+void SupplyScanFilterFreshEntry();
+
 void SupplyScanHudResetPos();
 void ClampSupplyScanHud();
 
@@ -268,7 +271,7 @@ void SupplyScanMenuPaintBundle(Line line, Rule rule, Footer footerNav, PageNav p
 			case SupplyScanHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::SupplyScanHudSize, L"[2] 整体 【%d%%】  `-`/`=`；Shift 调字号 【%d】"),
 					g_supplyScanHudScale, g_supplyScanHudFont);
-				rowColor = cAdjust;
+				rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 				break;
 			case SupplyScanHudMenuAction::ResetPosition:
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::SupplyScanHudReset, L"[3] 复位位置（右侧）"), _TRUNCATE);

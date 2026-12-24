@@ -129,6 +129,25 @@ class DiscoveryCatalog(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
+GUNS_PATH = ("Vscript功能客户端化 > 物资扫描，即Survivor Sense > 物资过滤",
+             "Skeetoscript > Survivor Sense [Settings] > Item filter")
+
+
+def catalog_problems(catalog):
+    problems = []
+    if len([r for r in catalog if r["page"] == 82 and r["row"] > 0]) != 7:
+        problems.append("TAB style rows")
+    if len([r for r in catalog if r["page"] == 83 and r["row"] > 0]) != 7:
+        problems.append("chapter style rows")
+    guns = next((r for r in catalog if r["id"] == "SupplyScanFilterGun"), None)
+    if not guns or (guns["path_zh"], guns["path_en"]) != GUNS_PATH:
+        problems.append("Guns path")
+    targets = [(r["page"], r["sub"], r["row"]) for r in catalog]
+    if len(targets) != len(set(targets)):
+        problems.append("duplicate destination")
+    return problems
+
+
 class DiscoveryCoverage(unittest.TestCase):
     def test_table_rows_stay_searchable(self):
         spec = importlib.util.spec_from_file_location("menu_catalog_cov", ROOT / "tools/generate_menu_discovery.py")
@@ -138,18 +157,54 @@ class DiscoveryCoverage(unittest.TestCase):
         expected = {}
         catalog = generator.build(table_targets=expected)
         actual = {(r["id"], r["page"], r["sub"], r["row"]) for r in catalog}
-        self.assertLessEqual(len(generator.CATALOG_EXCLUDE), 61, "keep automatic catalog coverage from regressing")
+        self.assertLessEqual(len(generator.CATALOG_EXCLUDE), 2, "keep automatic catalog coverage from regressing")
         self.assertEqual(set(expected), generator.TABLES.keys() - generator.CATALOG_EXCLUDE)
+        roles = [r for r in catalog if r["page"] == 47 and r["id"] == "Text_6930b354"]
+        self.assertEqual(len(roles), 8)
+        self.assertTrue(all(r["zh"] == r["en"] and r["row"] > 0 for r in roles))
+        self.assertFalse(any(r["page"] == 48 for r in catalog))
+        self.assertEqual({r["zh"] for r in catalog if r["id"] == "Text_8429ffc1"},
+                         {"Hunter 背景", "Jockey 背景", "Smoker 背景", "Charger 背景"})
+        self.assertEqual(next(r["path_zh"] for r in catalog if r["id"] == "RadarItem1"), "物资雷达 > 物品")
+        style = [r for r in catalog if r["id"] == "PanelStyleBgRow"]
+        self.assertEqual({r["page"] for r in style}, {82, 83})
+        self.assertEqual(len([r for r in catalog if r["page"] == 82 and r["row"] > 0]), 7)
+        self.assertEqual(len([r for r in catalog if r["page"] == 83 and r["row"] > 0]), 7)
+        guns = next(r for r in catalog if r["id"] == "SupplyScanFilterGun")
+        self.assertEqual((guns["path_zh"], guns["path_en"], guns["page"], guns["row"]), (*GUNS_PATH, 141, 3))
+        feed = [r for r in catalog if r["page"] == 61 and r["row"] > 0]
+        cross = [r for r in catalog if r["page"] == 18 and r["row"] > 0]
+        self.assertGreaterEqual(len(feed), 7)
+        self.assertGreaterEqual(len(cross), 11)
+        tank = next(r for r in catalog if r["id"] == "ElimTankModeRow")
+        self.assertEqual((tank["page"], tank["sub"], tank["row"]), (5, 1, 1))
         for table, targets in expected.items():
             with self.subTest(table=table):
                 rows = generator.array_rows(source, table)
                 hidden = sum(any(
                     re.search(r"::(?:OpenSearch|PrintStatus|Diagnostic)$", field)
+                    or field == "AmmoGfxHudMenuAction::PosOrReset"
                     or (field.startswith("UiId::") and generator.is_diagnostic_label(field[6:]))
                     for field in row
                 ) for row in rows)
-                self.assertEqual(len(targets), len(rows) - hidden, "registered rows omitted before indexing")
+                pages = len(generator.TABLES[table])
+                self.assertEqual(len(targets), pages * (len(rows) - hidden), "registered rows omitted before indexing")
                 self.assertTrue(set(targets) <= actual, f"missing catalog entries: {set(targets) - actual}")
+        self.assertEqual(catalog_problems(catalog), [])
+        missing = [r for r in catalog if not (r["id"] == "PanelStyleBgRow" and r["page"] == 82)]
+        self.assertIn("TAB style rows", catalog_problems(missing))
+        wrong_parent = [dict(r) for r in catalog]
+        next(r for r in wrong_parent if r["id"] == "SupplyScanFilterGun")["path_zh"] = "医疗道具"
+        self.assertIn("Guns path", catalog_problems(wrong_parent))
+        wrong_action = [dict(r) for r in catalog]
+        tab = next(r for r in wrong_action if r["id"] == "PanelStyleBgRow" and r["page"] == 82)
+        tab["page"], tab["row"] = 83, 1
+        self.assertTrue(catalog_problems(wrong_action))
+        same_label = [r for r in catalog if r["zh"] == "背景颜色" and r["page"] in (82, 83)]
+        self.assertEqual({(r["page"], r["path_zh"]) for r in same_label}, {
+            (82, "战斗信息可视化 > TAB 计分面板 HUD > 面板样式"),
+            (83, "战斗信息可视化 > 章节结算面板 HUD > 面板样式"),
+        })
 
 
 if __name__ == "__main__":

@@ -301,7 +301,7 @@ SKEETO_UI(Text_109694c3, L"Exact Spread")
 // L"[1] 启用过关自动执行 %s"
 SKEETO_UI(Text_10b4b817, L"[1] Auto-run after chapter changes %s")
 // L"[4] 字号 +2（循环）"
-SKEETO_UI(Text_10c14e0c, L"[4] Font size +2 (cycle)")
+SKEETO_UI(Text_10c14e0c, L"[4] Font size [%d]")
 // L"当前渲染后端：D3D9 持久双纹理（GPU路径）"
 // L"【开】"
 SKEETO_UI(Text_10ffed01, L"[ON]")
@@ -1519,7 +1519,7 @@ SKEETO_UI(Text_aa439ead, L"Chat commands are sent as normal messages; they do no
 // L"跟踪自己刚推击或命中的一个特感，按实际踉跄动画显示在模型侧边。"
 SKEETO_UI(Text_aa843d42, L"Tracks one SI you just shoved or hit; displays beside its model during the actual stagger animation.")
 // L"[2] 半径 【%d】  也可按 - / = 调节"
-SKEETO_UI(Text_aad393ab, L"[2] Radius [%d]  Also adjustable with - / =")
+SKEETO_UI(Text_aad393ab, L"[2] Radius [%d]")
 // Memory HUD / independent datacache cleanup.
 SKEETO_UI(Text_aadd0ea4, L"N/A")
 // L"举石起手出凭证条；多 Tank 各一条。低抛为 E砖，单手快丢为 右键砖，双手慢丢为 R砖。"
@@ -1945,7 +1945,7 @@ SKEETO_UI(Text_de783107, L"Electric Guitar")
 // L"浅黄"
 SKEETO_UI(Text_de7eac77, L"Light Yellow")
 // L"[3] 字号 +2（循环）"
-SKEETO_UI(Text_de91b2a4, L"[3] Font size +2 (cycle)")
+SKEETO_UI(Text_de91b2a4, L"[3] Font size [%d]")
 // L"    Tank 死亡后，在本次伤害贡献最高的队友头顶显示约 5 秒金色奖杯（不画在自己头上）"
 SKEETO_UI(Text_ded4bbd3, L"    After a Tank dies, a gold trophy for about 5 seconds above the teammate with the highest damage this fight (never above you)")
 // L"三"
@@ -2378,7 +2378,11 @@ SKEETO_UI(SoundVolumeScriptCue, L"[1] Ammo cues [%d%%]")
 SKEETO_UI(SoundVolumeScriptCueHint, L"    Shared by dry fire, low ammo and magazine drops. Not shots, shell impacts or hit feedback.")
 SKEETO_UI(SoundVolumeHint, L"Volume ranges from 0% to 100%. Press the selected number again to return to 100%. Turn on the category master first.")
 SKEETO_UI(SoundVolumeModHint, L"Workshop sounds that replace the same path change with it. A new directory does not.")
-SKEETO_UI(ElimTankModeRow, L"[9] Tank count mode [%s]")
+SKEETO_UI(ElimTankModeRow, L"[1] Tank count mode [%s]")
+SKEETO_UI(ElimPositionEditRow, L"[2] Adjust position [%s]")
+SKEETO_UI(ElimPositionEditOn, L"Arrows to move, 0 to finish")
+SKEETO_UI(ElimPositionEditOff, L"enter")
+SKEETO_UI(ElimPositionEditHint, L"    Left/Right turns the page. After Adjust position, arrow keys only move the HUD.")
 SKEETO_UI(ElimTankModeOwn, L"Own kills only")
 SKEETO_UI(ElimTankModeAll, L"Any Tank death")
 SKEETO_UI(DissolveEntry, L"[1] Dissolve Infected [Settings] %s")

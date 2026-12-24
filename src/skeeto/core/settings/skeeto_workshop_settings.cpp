@@ -35,9 +35,11 @@ static const SkeetoSettingsField kWorkshopFields[] = {
 	SkeetoCustomLines(&WorkshopIdSave),
 };
 
+static void WorkshopClaims(void* ctx, SkeetoSettingsVisitFn visit) { visit(ctx, "workshop_id"); }
+
 struct WorkshopSettingsReg {
 	WorkshopSettingsReg() {
-		SkeetoSettingsRegisterFields("workshop", kWorkshopFields, &WorkshopIdLoad, &WorkshopSettingsReset);
+		SkeetoSettingsRegisterFields("workshop", kWorkshopFields, &WorkshopIdLoad, &WorkshopSettingsReset, false, &WorkshopClaims);
 	}
 };
 static WorkshopSettingsReg g_workshopSettingsReg;

@@ -50,9 +50,11 @@ static const SkeetoSettingsField kCfgOverrideFields[] = {
 	SkeetoField("cfg_override_restore", g_optCfgOverrideRestore),
 };
 
+static void CfgOverrideClaims(void* ctx, SkeetoSettingsVisitFn visit) { visit(ctx, "cfg_override_preset"); }
+
 struct CfgOverrideSettingsReg {
 	CfgOverrideSettingsReg() {
-		SkeetoSettingsRegisterFields("cfg_override", kCfgOverrideFields, &CfgOverridePresetLoad, &CfgOverrideSettingsReset);
+		SkeetoSettingsRegisterFields("cfg_override", kCfgOverrideFields, &CfgOverridePresetLoad, &CfgOverrideSettingsReset, false, &CfgOverrideClaims);
 	}
 };
 static CfgOverrideSettingsReg g_cfgOverrideSettingsReg;

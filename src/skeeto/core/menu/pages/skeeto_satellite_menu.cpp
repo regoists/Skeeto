@@ -5,13 +5,6 @@
 #include "shared/skeeto_runtime.h"
 #include "view/skeeto_xhair_palette.h"
 
-static int CycleWrapLocal(int v, int lo, int hi) {
-	if (hi <= lo) return lo;
-	++v;
-	if (v >= hi) v = lo;
-	return v;
-}
-
 bool ControlHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageControlHud) return false;
 	if (digit == 0) {
@@ -26,24 +19,15 @@ bool ControlHudMenuKey(int digit) {
 		g_capHudSettings.enabled = !g_capHudSettings.enabled;
 		break;
 	case ControlHudMenuAction::AdjustScale:
-		g_capHudSettings.scale = MenuHudScaleCycle(g_capHudSettings.scale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-		g_capHudSettings.scale = HudClampScale(g_capHudSettings.scale);
-		break;
+		return MenuSelectChoice(digit);
 	case ControlHudMenuAction::ResetPosition:
 		CapHudResetPos();
 		break;
 	case ControlHudMenuAction::CycleCapHunter:
-		g_capHudSettings.colors[0] = CycleWrapLocal(g_capHudSettings.colors[0], 0, kXhairColorCount);
-		break;
 	case ControlHudMenuAction::CycleCapJockey:
-		g_capHudSettings.colors[1] = CycleWrapLocal(g_capHudSettings.colors[1], 0, kXhairColorCount);
-		break;
 	case ControlHudMenuAction::CycleCapSmoker:
-		g_capHudSettings.colors[2] = CycleWrapLocal(g_capHudSettings.colors[2], 0, kXhairColorCount);
-		break;
 	case ControlHudMenuAction::CycleCapCharger:
-		g_capHudSettings.colors[3] = CycleWrapLocal(g_capHudSettings.colors[3], 0, kXhairColorCount);
-		break;
+		return MenuSelectChoice(digit);
 	default:
 		return false;
 		break;
@@ -70,9 +54,7 @@ bool RescueProgressHudMenuKey(int digit) {
 		g_optReviveHud = !g_optReviveHud;
 		break;
 	case PosScaleHudMenuAction::AdjustScale:
-		g_revHudScale = MenuHudScaleCycle(g_revHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-		g_revHudScale = HudClampScale(g_revHudScale);
-		break;
+		return MenuSelectChoice(digit);
 	case PosScaleHudMenuAction::ResetPosition:
 		ReviveHudResetPos();
 		break;
@@ -102,12 +84,9 @@ bool InteractHudMenuKey(int digit) {
 		g_optInteractHud = !g_optInteractHud;
 		break;
 	case InteractHudMenuAction::AdjustScale:
-		g_interactHudScale = MenuHudScaleCycle(g_interactHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-		g_interactHudScale = HudClampScale(g_interactHudScale);
-		break;
+		return MenuSelectChoice(digit);
 	case InteractHudMenuAction::CycleStyle:
-		g_selfInteractionStyle = interaction_hud::NextStyle(g_selfInteractionStyle);
-		break;
+		return MenuSelectChoice(digit);
 	case InteractHudMenuAction::ResetPosition:
 		InteractHudResetPos();
 		break;
@@ -140,9 +119,7 @@ static bool AdrenalineHudMenuKeyImpl(int digit) {
 			g_optAdrenHud = !g_optAdrenHud;
 			break;
 		case AdrenalineHudMenuAction::AdjustScale:
-			g_adrenHudScale = MenuCycleStep(g_adrenHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			g_adrenHudScale = HudClampScale(g_adrenHudScale);
-			break;
+			return MenuSelectChoice(digit);
 		case AdrenalineHudMenuAction::ResetPosition:
 			AdrenHudResetPos();
 			Log("menu: adrenhud pos reset");
@@ -174,9 +151,7 @@ static bool ShoveHudMenuKeyImpl(int digit) {
 			g_optShoveHud = !g_optShoveHud;
 			break;
 		case ShoveHudMenuAction::AdjustScale:
-			g_shoveHudScale = MenuCycleStep(g_shoveHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			g_shoveHudScale = HudClampScale(g_shoveHudScale);
-			break;
+			return MenuSelectChoice(digit);
 		case ShoveHudMenuAction::ToggleTexture:
 			g_shoveHudTexture = !g_shoveHudTexture;
 			break;
@@ -220,9 +195,7 @@ static bool HazardHudMenuKeyImpl(int digit) {
 			if (!g_optHazSpitter) HazHudClearKind(kHazSpitGround);
 			break;
 		case HazardHudMenuAction::AdjustScale:
-			g_hazHudScale = MenuCycleStep(g_hazHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			g_hazHudScale = HudClampScale(g_hazHudScale);
-			break;
+			return MenuSelectChoice(digit);
 		case HazardHudMenuAction::ResetPosition:
 			HazHudResetPos();
 			break;
@@ -307,14 +280,12 @@ static bool FireGateHudMenuKeyImpl(int digit) {
 		g_optFireGateHud = !g_optFireGateHud;
 		break;
 	case FireGateHudMenuAction::CycleSize:
-		g_fireGateHudSize = MenuCycleStep(g_fireGateHudSize, 36, 180, 4);
-		break;
+		return MenuSelectChoice(digit);
 	case FireGateHudMenuAction::ResetPosition:
 		FireGateHudResetPos();
 		break;
 	case FireGateHudMenuAction::CycleSide:
-		g_fireGateHudSide = (g_fireGateHudSide + 1) % 4;
-		break;
+		return MenuSelectChoice(digit);
 	case FireGateHudMenuAction::ToggleReload:
 		g_fireGateHudReload = !g_fireGateHudReload;
 		break;
@@ -335,7 +306,11 @@ static bool FireGateHudMenuKeyImpl(int digit) {
 
 static bool FireGateHudMenuAdjustImpl(int dir) {
 	if (g_menuPage != kMenuPageFireGateHud) return false;
-	g_fireGateHudSize = ClampAdd(g_fireGateHudSize, dir * 4, 36, 180);
+	const auto* selected = MenuRowAt(kFireGateHudMenuItems, g_menuSub, MenuChoiceDigit());
+	if (selected && selected->action == FireGateHudMenuAction::CycleSide)
+		g_fireGateHudSide = MenuCycleWrap(g_fireGateHudSide, 0, 3, dir);
+	else
+		g_fireGateHudSize = ClampAdd(g_fireGateHudSize, dir * 4, 36, 180);
 	ClampFireGateHud();
 	SaveSettings();
 	return true;
@@ -349,7 +324,15 @@ bool SatelliteHudMenuAdjust(int dir) {
 	if (HazardHudMenuAdjustImpl(dir)) return true;
 	if (FireGateHudMenuAdjustImpl(dir)) return true;
 	if (g_menuPage == kMenuPageControlHud) {
-		if (MenuFontAdjustHeld()) {
+		const auto* selected = MenuRowAt(kControlHudMenuItems, g_menuSub, MenuChoiceDigit());
+		if (selected && selected->action >= ControlHudMenuAction::CycleCapHunter
+			&& selected->action <= ControlHudMenuAction::CycleCapCharger) {
+			const int slot = static_cast<int>(selected->action) - static_cast<int>(ControlHudMenuAction::CycleCapHunter);
+			auto& color = g_capHudSettings.colors[slot];
+			color = MenuCycleWrap(color, 0, kXhairColorCount - 1, dir);
+			ClampCapHud();
+			SaveSettings();
+		} else if (MenuFontAdjustHeld()) {
 			g_capHudSettings.font = ClampAdd(g_capHudSettings.font, dir * kHudFontStep, kHudFontMin, kHudFontMax);
 			CapHudInvalidateFont();
 			ClampCapHud();
@@ -375,8 +358,11 @@ bool SatelliteHudMenuAdjust(int dir) {
 		return true;
 	}
 	if (g_menuPage == kMenuPageInteractHud) {
-		g_interactHudScale = ClampAdd(g_interactHudScale, dir * kHudScaleStep, kHudScaleMin, kHudScaleMax);
-		g_interactHudScale = HudClampScale(g_interactHudScale);
+		const auto* selected = MenuRowAt(kInteractHudMenuItems, g_menuSub, MenuChoiceDigit());
+		if (selected && selected->action == InteractHudMenuAction::CycleStyle)
+			g_selfInteractionStyle = interaction_hud::NextStyle(g_selfInteractionStyle, dir);
+		else
+			g_interactHudScale = ClampAdd(g_interactHudScale, dir * kHudScaleStep, kHudScaleMin, kHudScaleMax);
 		SaveSettings();
 		return true;
 	}

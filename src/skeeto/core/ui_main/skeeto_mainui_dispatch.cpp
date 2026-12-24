@@ -18,6 +18,7 @@
 #include "clientux/system/skeeto_game_events_shared.h"
 #include "clientux/system/skeeto_skt_cvar.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
+#include "menu/shell/skeeto_menu_input_runtime.h"
 #include "platform/skeeto_background.h"
 #include "platform/skeeto_background_externs.h"
 #include "platform/skeeto_career.h"
@@ -172,8 +173,10 @@ void MainUiRestore() {
 	g_mainUiUnderlay.store(false, std::memory_order_release);
 	g_mainUiInputReady.store(false, std::memory_order_release);
 	if (g_menuVisible && g_mainUiMenuContext.load(std::memory_order_relaxed)
-		&& !MainUiMenuDiscoveryOwnsFocus(GetForegroundWindow()))
+		&& !MainUiMenuDiscoveryOwnsFocus(GetForegroundWindow())) {
 		g_menuParked = true;
+		MenuCancelHudHold();
+	}
 	g_mainUiInputSeed = true;
 	g_mainUiPressed = -1;
 	MainUiEditorSuspendInput();

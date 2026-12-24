@@ -1365,9 +1365,11 @@ static const SkeetoSettingsField kKillFeedFields[] = {
 	SkeetoField("killfeed_cs2_mod_icons", g_killFeedCs2ModIcons),
 };
 
+static void KillFeedClaims(void* ctx, SkeetoSettingsVisitFn visit) { visit(ctx, "killfeed_icon_style"); }
+
 struct KillFeedSettingsReg {
 	KillFeedSettingsReg() {
-		SkeetoSettingsRegisterFields("killfeed", kKillFeedFields, &KillFeedLegacyLoad, &KillFeedSettingsResetDefaults);
+		SkeetoSettingsRegisterFields("killfeed", kKillFeedFields, &KillFeedLegacyLoad, &KillFeedSettingsResetDefaults, false, &KillFeedClaims);
 	}
 };
 static KillFeedSettingsReg g_killFeedSettingsReg;

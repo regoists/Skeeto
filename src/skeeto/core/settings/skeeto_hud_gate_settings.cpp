@@ -105,9 +105,25 @@ static void HudGateSettingsLoad(const char* key, const char* value) {
 		for (auto& options : g_hudSuiteOptions) options.mission = v != 0;
 }
 
+static void HudGateClaims(void* ctx, SkeetoSettingsVisitFn visit) {
+	static const char* const suffixes[] = {
+		"", "_parts", "_self_only", "_crosshair", "_si_count", "_mission", "_announcement"
+	};
+	char key[48]{};
+	for (const auto& suite : kSuiteKeys) {
+		for (const char* suffix : suffixes) {
+			if (suffix[0] && !strcmp(suffix, "_announcement") && !suite.separateAnnouncement) continue;
+			snprintf(key, sizeof(key), "%s%s", suite.key, suffix);
+			visit(ctx, key);
+		}
+	}
+	visit(ctx, "hud_suite_si_count");
+	visit(ctx, "hud_suite_mission");
+}
+
 struct HudGateSettingsReg {
 	HudGateSettingsReg() {
-		SkeetoSettingsRegisterFields("hud_gate", kHudGateFields, &HudGateSettingsLoad, &HudGateSettingsResetDefaults);
+		SkeetoSettingsRegisterFields("hud_gate", kHudGateFields, &HudGateSettingsLoad, &HudGateSettingsResetDefaults, false, &HudGateClaims);
 	}
 };
 static HudGateSettingsReg g_hudGateSettingsReg;

@@ -1,7 +1,6 @@
 #include "menu/shell/skeeto_menu_input_runtime.h"
 #include "menu/shell/skeeto_menu_route_dispatch.h"
 #include "settings/skeeto_settings_save_schedule.h"
-#include "clientux/system/skeeto_sound_volume_runtime.h"
 #include "menu/shell/skeeto_menu_input_bus_externs.h"
 #include "menu/shell/skeeto_menu_paint_engine.h"
 #include "menu/shell/skeeto_menu_discovery_runtime.h"
@@ -11,7 +10,6 @@
 #include "bus/skeeto_hub_menu_externs.h"
 #include "shared/skeeto_runtime.h"
 #include "shared/skeeto_ui_text.h"
-#include "shared/skeeto_render_effects.h"
 #include "menu/shell/skeeto_menu_pages.h"
 #include "settings/skeeto_nativeui_settings.h"
 #include "nativeui/skeeto_nativeui_game_menu.h"
@@ -19,22 +17,18 @@
 #include "ui_main/skeeto_mainui_shell_state.h"
 #include "navigation/skeeto_navigation.h"
 #include "view/skeeto_viewmodel_runtime.h"
-#include "clientux/system/skeeto_force_cvars.h"
-#include "clientux/system/skeeto_corpse_dissolve.h"
 #include "settings/skeeto_overlay_hud_settings.h"
-#include "settings/skeeto_elim_hud_settings.h"
-#include "platform/skeeto_background.h"
-#include "hud/satellite/skeeto_clock_hud.h"
 #include "menu/pages/skeeto_feedback_picker.h"
 #include "menu/pages/skeeto_navigation_menu.h"
 #include "menu/pages/skeeto_supply_radar_menu.h"
 #include "menu/pages/skeeto_skeeto_script_menu.h"
-#include "menu/pages/skeeto_sound_volume_menu.h"
-#include "menu/pages/skeeto_client_convenience_menu.h"
-#include "menu/pages/skeeto_local_listen_menu.h"
-#include "menu/pages/skeeto_interact_scan_menu.h"
 #include "menu/pages/skeeto_plugins_menu.h"
-#include "menu/pages/skeeto_clock_hud_menu.h"
+
+static std::atomic_bool g_menuHoldReset{false};
+
+void MenuCancelHudHold() {
+	g_menuHoldReset.store(true, std::memory_order_release);
+}
 
 static HWND g_menuHwnd = nullptr;
 static DWORD g_menuWndTid = 0;
@@ -291,6 +285,7 @@ static void MenuShow(bool show) {
 }
 
 void MenuForceClose() {
+	MenuCancelHudHold();
 	MenuDiscoveryCancelInput();
 	MenuReturnReset();
 	if (!g_menuVisible && !g_menuParked) {
@@ -386,8 +381,9 @@ void MenuProcessKey(int digit) {
 	const int parentPage = g_menuPage;
 	const int parentSub = g_menuSub;
 	const int parentNavSelection = g_navMenuSel;
+	const int parentRadarSelection = g_radarMenuSel;
 	const int parentAnchor = MenuDiscoveryAnchor();
-	if (digit == 0 && MenuReturnDepth() > 0) {
+	if (digit == 0 && MenuReturnDepth() > 0 && !MenuPositionEditing()) {
 		const MenuReturnFrame* peek = MenuReturnStackSlot(MenuReturnDepth() - 1);
 		if (peek && peek->childPage == parentPage && peek->parentPage == kMenuPageSearch)
 			MenuNavigate(peek->parentPage);
@@ -421,7 +417,7 @@ void MenuProcessKey(int digit) {
 	if (MenuReturnDepth() < kMenuReturnStackCapacity) {
 		MenuReturnFrame* frame = MenuReturnStackSlot(MenuReturnDepth());
 		if (frame) {
-			*frame = {parentPage, parentSub, parentNavSelection, childPage, parentAnchor, {}};
+			*frame = {parentPage, parentSub, parentNavSelection, parentRadarSelection, childPage, parentAnchor, {}};
 			if (parentPage == kMenuPageSearch)
 				MenuDiscoveryCopyQuery(frame->discoveryQuery, _countof(frame->discoveryQuery));
 			MenuReturnSetDepth(MenuReturnDepth() + 1);
@@ -439,159 +435,6 @@ static void MenuSubTurn(int delta) {
 	MenuMarkDirty();
 	EngClientCmd("play buttons/button14");
 	Log("menu: page=%d sub=%d/%d", g_menuPage, g_menuSub, n);
-}
-
-void MenuAdjustSoundVolume(int delta) {
-	if (!g_menuVisible || g_menuPage != kMenuPageSoundVolume) return;
-	if (!SoundVolumeSelectionVisible(g_menuSub, g_soundVolumeMenuSel)) return;
-	int* value = SoundVolumePercentPtr(g_soundVolumeMenuSel);
-	if (!value) return;
-	*value += delta;
-	ClientUxSettingsClampVolumes();
-	AudioMixerPushConVars();
-	SaveSettings();
-	Log("menu: classifiedSoundVolume selection=%d value=%d", g_soundVolumeMenuSel, *value);
-	EngClientCmd("play buttons/button14");
-}
-
-void MenuAdjustAudioMixerAux(int delta) {
-	if (!g_menuVisible || g_menuPage != kMenuPageSoundVolume) return;
-	if (!SoundVolumeAuxSelectionVisible(g_menuSub, g_soundVolumeAuxSel)) return;
-	const SoundVolumeAuxMenuItem* item = SoundVolumeAuxItemForSelection(g_soundVolumeAuxSel);
-	if (!item || item->action == SoundVolumeAuxAction::OpenDspLock) return;
-	const SoundVolumeAuxAction action = item->action;
-	if (action == SoundVolumeAuxAction::AdjustHitFeedback) {
-		g_optSfxVol += delta;
-		MenuShellClampSfxVol();
-		AudioMixerPushConVars();
-	} else if (action == SoundVolumeAuxAction::AdjustLastMusic) {
-		LastMusicAdjustVolume(delta);
-	} else if (action == SoundVolumeAuxAction::AdjustSafeMusic) {
-		SafeMusicAdjustVolume(delta);
-	} else {
-		g_backgroundVolume += delta;
-		if (g_backgroundVolume < 0) g_backgroundVolume = 0;
-		if (g_backgroundVolume > 100) g_backgroundVolume = 100;
-		SkeetoBackgroundSetVolume(g_backgroundVolume);
-		BackgroundPushVolumeConVar(g_backgroundVolume);
-	}
-	SaveSettings();
-	EngClientCmd("play buttons/button14");
-}
-
-static void MenuAdjustFlashlightBrightness(int delta);
-
-void MenuAdjustFlashlightBrightnessForMenu(int delta) {
-	MenuAdjustFlashlightBrightness(delta);
-}
-
-static void MenuAdjustFlashlightBrightness(int delta) {
-	if (!g_menuVisible || g_menuPage != kMenuPageForceCvar || g_menuSub != 0) return;
-	g_clientFlashlightBrightnessQ += delta;
-	if (g_clientFlashlightBrightnessQ < 0) g_clientFlashlightBrightnessQ = 0;
-	if (g_clientFlashlightBrightnessQ > 12) g_clientFlashlightBrightnessQ = 12;
-	ClientUxApplyForceCvars(true);
-	SaveSettings();
-	Log("menu: flashlightBrightness=%.2f", (double)g_clientFlashlightBrightnessQ * 0.25);
-	EngClientCmd("play buttons/button14");
-}
-
-void MenuAdjustViewRoll(int delta) {
-	if (!g_menuVisible || g_menuPage != kMenuPageViewRollSetup) return;
-	if (g_viewRollAdjSel == 1) {
-		g_optLocalViewRollSpeed += delta * 10;
-		ClampLocalViewRollSpeed();
-		Log("menu: localViewRollSpeed=%d on=%d", g_optLocalViewRollSpeed, g_optLocalViewRoll ? 1 : 0);
-	} else {
-		g_optLocalViewRollAngle += delta;
-		ClampLocalViewRollAngle();
-		Log("menu: localViewRollAngle=%d on=%d", g_optLocalViewRollAngle, g_optLocalViewRoll ? 1 : 0);
-	}
-	ClientUxApplyViewRoll(true);
-	SaveSettings();
-	EngClientCmd("play buttons/button14");
-}
-
-void MenuAdjustDissolveMs(int delta) {
-	if (!g_menuVisible || g_menuPage != kMenuPageDissolveSetup) return;
-	int v = g_optClientDissolveMs + delta;
-	if (v < kDissMsMin) v = kDissMsMin;
-	if (v > kDissMsMax) v = kDissMsMax;
-	if (v == g_optClientDissolveMs) return;
-	g_optClientDissolveMs = v;
-	SaveSettings();
-	Log("menu: clientDissolveMs=%d", g_optClientDissolveMs);
-	EngClientCmd("play buttons/button14");
-}
-
-static void MenuAdjustLocalDebugFootsteps(int delta) {
-	if (!ListenDetectHost()) return;
-	int level = g_optLocalDebugFootsteps;
-	if (level < 1 || level > 3) level = 1;
-	else level = 1 + ((level - 1 + (delta < 0 ? 2 : 1)) % 3);
-	g_optLocalDebugFootsteps = level;
-	ClientUxApplyForceCvars(true);
-	SaveSettings();
-	EngClientCmd("play buttons/button14");
-}
-
-static void MenuAdjustUiBgAlpha(int delta) {
-	if (!g_menuVisible || g_menuPage != kMenuPageMenuStyle) return;
-	g_uiBgAlpha += delta;
-	MenuShellClampStyle();
-	SaveSettings();
-	Log("menu: uiBgAlpha=%d", g_uiBgAlpha);
-	MenuShellApplyLayeredAlpha();
-	EngClientCmd("play buttons/button14");
-}
-
-static void MenuAdjustElimOffset(int delta) {
-	if (!g_menuVisible || g_menuPage != kMenuPageElimHud) return;
-	g_elimOffX += delta;
-	ClampElimHud();
-	SaveSettings();
-	Log("menu: elimOffX=%d", g_elimOffX);
-	EngClientCmd("play buttons/button14");
-}
-
-static void MenuAdjustElimFont(int delta) {
-	if (!g_menuVisible || g_menuPage != kMenuPageElimHud) return;
-	g_elimFont += delta;
-	ClampElimHud();
-	ElimInvalidateFont();
-	SaveSettings();
-	Log("menu: elimFont=%d", g_elimFont);
-	EngClientCmd("play buttons/button14");
-}
-
-static void MenuAdjustClockFont(int delta) {
-	if (!g_menuVisible || g_menuPage != kMenuPageWorldClock) return;
-	g_clockFont += delta;
-	ClampClockHud();
-	ClockInvalidateFont();
-	SaveSettings();
-	Log("menu: clockFont=%d", g_clockFont);
-	EngClientCmd("play buttons/button14");
-}
-
-static void MenuAdjustSpeedFont(int delta) {
-	if (!g_menuVisible || g_menuPage != kMenuPageSpeed) return;
-	g_speedFont += delta;
-	ClampSpeedHud();
-	ElimHudInvalidateSpeedTimerFonts();
-	SaveSettings();
-	Log("menu: speedFont=%d", g_speedFont);
-	EngClientCmd("play buttons/button14");
-}
-
-static void MenuAdjustTimerFont(int delta) {
-	if (!g_menuVisible || g_menuPage != kMenuPageRoundTimer) return;
-	g_timerFont += delta;
-	ClampTimerHud();
-	ElimHudInvalidateSpeedTimerFonts();
-	SaveSettings();
-	Log("menu: timerFont=%d", g_timerFont);
-	EngClientCmd("play buttons/button14");
 }
 
 static bool MenuKeyEdge(int vk, bool* prev) {
@@ -617,6 +460,7 @@ void MenuPollPaintKeys() {
 	HWND fg = GetForegroundWindow();
 	if (!fg || !g_gameHwnd || fg != g_gameHwnd) {
 		g_radarEditRequest.store(-1, std::memory_order_release);
+		MenuCancelHudHold();
 		if (skeeto_nav::RadarEditing()) skeeto_nav::RadarEndEdit();
 		if (skeeto_nav::Editing()) {
 			skeeto_nav::EndEdit();
@@ -714,7 +558,7 @@ void MenuPollPaintKeys() {
 	if (MenuKeyEdge(VK_ADD, &pAdd) && !vmHeld) MenuOnVk(VK_ADD);
 	// </> 翻页：仅多子页页生效。HUD 编辑页方向键留给挪 HUD。
 	// 自由组合页方向键单独用于切换角色/翻素材页，不在此通用路径处理。
-	if (g_menuPage != kMenuPageFeedbackPicker && MenuPageSubCount(g_menuPage) > 1) {
+	if (g_menuPage != kMenuPageFeedbackPicker && MenuPageSubCount(g_menuPage) > 1 && !MenuPositionEditing()) {
 		if (MenuKeyEdge(VK_LEFT, &pLeft))  MenuSubTurn(-1);
 		if (MenuKeyEdge(VK_RIGHT, &pRight)) MenuSubTurn(+1);
 	} else {
@@ -738,15 +582,21 @@ void MenuPollPaintKeys() {
 }
 
 // Holds move the current page's HUD: immediately, then every 40 ms after 220 ms.
-// A hold belongs to the page it started on: after a page change, park or close,
-// arrows are ignored until all of them have been released.
+// A hold belongs to the page it started on: after a page change, park, close or
+// lost focus, arrows are ignored until every arrow has been released.
 static void MenuTickHudMove() {
 	static DWORD start = 0;
 	static DWORD last = 0;
 	static int heldPage = -1;
 	static bool waitRelease = false;
+	if (g_menuHoldReset.exchange(false, std::memory_order_acq_rel)) {
+		start = 0;
+		waitRelease = true;
+	}
 	if (!g_menuVisible || g_menuParked) {
 		heldPage = -1;
+		start = 0;
+		waitRelease = true;
 		return;
 	}
 	if (heldPage != g_menuPage) {
@@ -756,17 +606,17 @@ static void MenuTickHudMove() {
 	}
 	const MenuMoveOp move = MenuRouteMove(g_menuPage);
 	if (!move) return;
-	int dx = 0, dy = 0;
-	if (GetAsyncKeyState(VK_UP) & 0x8000) dy -= 1;
-	if (GetAsyncKeyState(VK_DOWN) & 0x8000) dy += 1;
-	if (GetAsyncKeyState(VK_LEFT) & 0x8000) dx -= 1;
-	if (GetAsyncKeyState(VK_RIGHT) & 0x8000) dx += 1;
-	if (!dx && !dy) {
+	const bool up = (GetAsyncKeyState(VK_UP) & 0x8000) != 0;
+	const bool down = (GetAsyncKeyState(VK_DOWN) & 0x8000) != 0;
+	const bool left = (GetAsyncKeyState(VK_LEFT) & 0x8000) != 0;
+	const bool right = (GetAsyncKeyState(VK_RIGHT) & 0x8000) != 0;
+	const int dx = right - left, dy = down - up;
+	if (!up && !down && !left && !right) {
 		start = 0;
 		waitRelease = false;
 		return;
 	}
-	if (waitRelease) return;
+	if (waitRelease || (!dx && !dy)) return;
 	const bool fast = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
 	const DWORD now = GetTickCount();
 	if (!start) {
@@ -783,6 +633,7 @@ static void MenuTickHudMove() {
 
 void MenuTick() {
 	if (!g_run.load(std::memory_order_relaxed)) {
+		MenuCancelHudHold();
 		MenuForceClose();
 		return;
 	}
@@ -791,20 +642,26 @@ void MenuTick() {
 		? g_paintInGame.load(std::memory_order_relaxed)
 		: (g_engine && EngInGame());
 	if (!g_engine || (!ingame && !g_mainUiMenuContext.load(std::memory_order_acquire))) {
+		MenuCancelHudHold();
 		MenuForceClose();
 		return;
 	}
 	if (!SkeetoFeaturesOn()) {
+		MenuCancelHudHold();
 		MenuForceClose();
 		return;
 	}
-	if (!g_menuVisible)
+	if (!g_menuVisible) {
+		MenuCancelHudHold();
 		return;
+	}
 	// While stock dialogs/console own the main menu, park our settings too.
 	// Worker reads only Paint-published flags and cannot unpark over a dialog.
 	if (!ingame && g_mainUiMenuContext.load(std::memory_order_acquire)
 		&& !g_mainUiInputReady.load(std::memory_order_acquire) && !MenuDiscoveryOwnsFocus(GetForegroundWindow())) {
-		g_menuParked = true; return;
+		g_menuParked = true;
+		MenuCancelHudHold();
+		return;
 	}
 
 	if (!g_gameHwnd || !IsWindow(g_gameHwnd))
@@ -816,11 +673,14 @@ void MenuTick() {
 			g_menuParked = true;
 			Log("menu parked (other app focused)");
 		}
+		MenuCancelHudHold();
 	} else if (g_menuParked) {
 		g_menuParked = false;
 		Log("menu unparked");
 	}
-	MenuTickHudMove();
+	// Only the Paint/game thread writes hold state, positions and move saves.
+	if (GetCurrentThreadId() == g_paintTid)
+		MenuTickHudMove();
 	// Destroy any leftover 1.4.5 Win32 menu HWND (engine draw needs none).
 	if (g_menuHwnd)
 		MenuDestroyWindow();

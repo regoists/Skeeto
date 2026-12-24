@@ -4,7 +4,7 @@
 namespace killstreak_hud {
 inline constexpr int kDefaultStyle = 1;
 constexpr int NormalizeStyle(int style) { return style >= 0 && style <= 2 ? style : kDefaultStyle; }
-constexpr int NextStyle(int style) { return (NormalizeStyle(style) + 1) % 3; }
+constexpr int NextStyle(int style, int dir = 1) { return (NormalizeStyle(style) + dir + 3) % 3; }
 
 struct Area { int left, top, right, bottom; }; // Percent of the visible plate.
 struct Plate {

@@ -670,9 +670,7 @@ bool MemoryHudMenuKey(int digit) {
 		if (!g_optMemoryHud && !HudSuitePartEnabled(HudPartMemory) && !g_optClientAutoClearDatacache) MemoryHudClearSample();
 		break;
 	case MemoryHudMenuAction::AdjustScale:
-		g_memoryHudScale = MenuHudScaleCycle(g_memoryHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-		g_memoryHudScale = HudClampScale(g_memoryHudScale);
-		break;
+		return MenuSelectChoice(digit);
 	case MemoryHudMenuAction::ResetPosition:
 		g_memoryHudAlign = 0;
 		g_memoryHudAbs = false;

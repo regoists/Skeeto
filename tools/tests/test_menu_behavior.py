@@ -102,6 +102,37 @@ def save_violations(run: Run, outstanding: bool = False) -> list[str]:
     return bad
 
 
+def hud_choice_violations(run: Run) -> list[str]:
+    """Check actual painted rows before and after reversal, including the selected -/+ target."""
+    checks = {
+        "kMenuPageElimHud": {"统计模式": "elim_mode", "数字显示": "elim_num_style", "整体": "elim_scale"},
+        "kMenuPageSpeed": {"整体": "speed_scale"},
+        "kMenuPageTankRockNotice": {"显示时长": "tank_rock_notice_ms", "字号": "tankrocknoticehud_font"},
+    }
+    actions = {(r["page"], r["sub"], r["digit"], r["op"]): r for r in run.actions}
+    bad = []
+    for page, labels in checks.items():
+        for label, field in labels.items():
+            matches = [(page, sub, digit) for sub in range(run.subs[page])
+                       for digit, text in run.rows(page, sub).items() if text.startswith(label)]
+            if len(matches) != 1:
+                bad.append(f"{page} {label}: {matches}")
+                continue
+            key = matches[0]
+            press = run.press[key]
+            if press["choice"] != key[2] or press["changed"] or persisted(press) or press["marked"][1] != str(key[2]):
+                bad.append(f"select {key}: {press}")
+                continue
+            for op in ("adjust+", "adjust-"):
+                step = actions[key + (op,)]
+                if field not in step["changed"] or not persisted(step):
+                    bad.append(f"{op} {field}: {step}")
+            clear = actions[key + ("deselect",)]
+            if clear["choice"] or clear["marked"][1] or clear["changed"] or persisted(clear):
+                bad.append(f"deselect {key}: {clear}")
+    return bad
+
+
 def layout_violations(run: Run) -> list[str]:
     bad = []
     for (page, sub) in run.paint:
@@ -290,7 +321,7 @@ def extension_exercises(work: Path) -> None:
          "SKEETO_MENU_PAGE(kMenuPagePhilosophy, 197)\nSKEETO_MENU_PAGE(kMenuPageExerciseHud, 198)"),
         (routes, "SKEETO_MENU_ROUTE(kMenuPageMainMenuUi,",
          "SKEETO_MENU_ROUTE(kMenuPageExerciseHud, (kExerciseHudMenuItems), ExerciseHudMenuKey, MenuIgnoreInput, "
-         "MenuRowPages(kExerciseHudMenuItems), &MenuMovePx<ExerciseHudNudge>, true,\n"
+         "MenuRowPages(kExerciseHudMenuItems), &MenuMovePx<ExerciseHudNudge>, true, true,\n"
          "\tExerciseHudMenuPaint(line, footerNav, cText, onoff))\n"
          "SKEETO_MENU_ROUTE(kMenuPageMainMenuUi,"),
         (game_ui, "kMenuPageConsoleUi},\n",
@@ -390,6 +421,7 @@ def main() -> None:
         app = Tree(work, "app")
         default = app.run()
         require(save_violations(default) + layout_violations(default) + arrow_violations(default), "default settings")
+        require(hud_choice_violations(default), "HUD choices")
         bad, searched = search_violations(default, ROOT)
         require(bad, "search rows")
 
@@ -415,6 +447,7 @@ def main() -> None:
         reordered = Tree(work, "reorder", root).run()
         bad, moved = reorder_violations(default, reordered)
         require(bad + save_violations(reordered) + layout_violations(reordered), "reversed row tables")
+        require(hud_choice_violations(reordered), "HUD choices after reorder")
         require(search_violations(reordered, root)[0], "search rows after reorder")
         assert moved > 300, ("the fixture must really move rows", moved)
 
@@ -423,6 +456,67 @@ def main() -> None:
 
         claims = app.app.records("claims")
         require(claim_violations(claims), "settings key claimed by a second parser")
+
+        rows = app.app.records("remediate")
+        remediate = {row["op"]: row for row in rows}
+        search = remediate["search"]
+        require([] if search["guns"] and search["catEnter"] == -1 and search["catGuns"] == 2
+                and search["openSame"] and search["savesOpen"] == 0 and search["pageBack"] == default.ids["kMenuPageSearch"]
+                and search["queryKept"] and search["catAgain"] == -1 and search["againSame"] and search["savesAgain"] == 0
+                else [f"search re-entry {search}"], "search re-entry")
+        require([] if remediate["toggle"]["saves"] == 1 and remediate["toggle"]["changed"] else [f"deliberate toggle {remediate['toggle']}"],
+                "deliberate filter toggle")
+        reopen = remediate["reopen"]
+        require([] if reopen["opened"] and reopen["cat"] == -1 and reopen["same"] and reopen["saves"] == 1
+                else [f"search reopen {reopen}"], "search reopen")
+        cats = [row for row in rows if row["op"] == "category"]
+        require([] if len(cats) == 5 and all(row["found"] and row["enter"] == -1 and row["opened"] == row["row"] - 1
+                                            and row["againEnter"] == -1 and row["again"] == row["row"] - 1 and row["same"]
+                                            for row in cats)
+                else [f"category re-entry {cats}"], "category re-entry")
+        detail = remediate["detail"]
+        require([] if detail["pages"] > 1 and detail["cat"] == 2 and detail["changed"] and detail["again"] == -1 and detail["same"]
+                else [f"detail subpage {detail}"], "later detail subpage")
+        require([] if remediate["second"]["found"] and remediate["second"]["cat"] == -1 else [f"second query {remediate['second']}"],
+                "second search query")
+        language = remediate["language"]
+        require([] if language["en"] and language["zh"] and language["tab"] and language["tabPage"] == 82
+                and language["chapter"] and language["chapterPage"] == 83 else [f"language {language}"],
+                "bilingual search")
+        require([] if remediate["style"]["tab"] and not remediate["style"]["chap"] else [f"shared style {remediate['style']}"],
+                "TAB style leaves chapter style unchanged")
+        parent = remediate["parent"]
+        require([] if parent["page"] == default.ids["kMenuPageSupplyScanFilter"] and parent["enter"] == -1
+                and parent["opened"] == 2 and parent["back"] == -1 and parent["backPage"] == default.ids["kMenuPageSupplyScanFilter"]
+                else [f"parent filter {parent}"], "normal parent filter")
+        radar = remediate["radar"]
+        require([] if radar["sel"] == 1 and radar["child"] == default.ids["kMenuPageSupplyRadarItems"]
+                and radar["back"] == default.ids["kMenuPageSupplyRadar"] and radar["restored"] == radar["sel"]
+                else [f"radar return {radar}"], "radar selection return")
+        focus = remediate["focus"]
+        require([] if focus["x1"] != focus["x0"] and focus["resume"] == focus["x1"] and focus["repress"] != focus["resume"]
+                else [f"focus hold {focus}"], "focus hold")
+        require([] if remediate["park"]["before"] == remediate["park"]["resume"] else [f"park {remediate['park']}"],
+                "parked hold")
+        require([] if remediate["opposed"]["held"] == remediate["opposed"]["after"] else [f"opposed {remediate['opposed']}"],
+                "opposed arrows")
+        require([] if remediate["reopenmove"]["before"] == remediate["reopenmove"]["after"] else [f"reopen move {remediate['reopenmove']}"],
+                "reopen hold")
+        require([] if remediate["switch"]["before"] == remediate["switch"]["after"] else [f"page switch {remediate['switch']}"],
+                "movable page switch")
+        require([] if remediate["worker"]["before"] == remediate["worker"]["after"] else [f"worker {remediate['worker']}"],
+                "worker movement")
+        require([] if remediate["master"]["before"] == remediate["master"]["after"] and not remediate["master"]["visible"]
+                else [f"master off {remediate['master']}"], "master off")
+        elim = remediate["elim"]
+        require([] if elim["held"] == elim["start"] and elim["sub"] != 0 and elim["editing"] and elim["moved"] != elim["held"]
+                and elim["editSub"] == 1 and not elim["editOff"]
+                else [f"elim edit {elim}"], "kill stats position edit")
+        require([] if remediate["safemusic"]["saves"] == 0 and remediate["safemusic"]["volume"] == 0
+                else [f"safe music {remediate['safemusic']}"], "safe music digits")
+        paint = remediate["paint"]
+        require([] if paint["open"] and not paint["preview"] and not paint["parked"] and not paint["closed"]
+                else [f"menu paint {paint}"], "menu-only paint demand")
 
         negative_controls(work)
         extension_exercises(work)

@@ -82,18 +82,19 @@ static constexpr int RadarMainMenuPageCount() {
 	return MenuPageCountForItems(RadarMainMenuItemCount());
 }
 static constexpr bool RadarMainMenuItemsValid() {
-	if (RadarMainMenuItemCount() != 21
-		|| RadarMainMenuPageCount() != 3
-		|| kRadarMainMenuItems[0].settingIndex != 0
-		|| kRadarMainMenuItems[1].action != RadarMenuAction::OpenLayout
-		|| kRadarMainMenuItems[8].action != RadarMenuAction::OpenItemFilter
-		|| kRadarMainMenuItems[11].settingIndex != 15
-		|| kRadarMainMenuItems[18].action != RadarMenuAction::ResetLayout
-		|| kRadarMainMenuItems[19].action != RadarMenuAction::ResetAll
-		|| kRadarMainMenuItems[20].action != RadarMenuAction::PrintStatus) return false;
+	bool seen[skeeto_nav::kRadarItemBase + static_cast<int>(RadarMenuAction::PrintStatus)]{};
+	if (RadarMainMenuItemCount() != static_cast<int>(sizeof(seen) / sizeof(seen[0]))) return false;
+	for (const auto& row : kRadarMainMenuItems) {
+		const bool setting = row.action == RadarMenuAction::None;
+		if (setting ? (row.settingIndex < 0 || row.settingIndex >= skeeto_nav::kRadarItemBase)
+		            : row.settingIndex != -1) return false;
+		const int id = setting ? row.settingIndex : skeeto_nav::kRadarItemBase + static_cast<int>(row.action) - 1;
+		if (seen[id]) return false;
+		seen[id] = true;
+	}
 	return true;
 }
-static_assert(RadarMainMenuItemsValid(), "radar main menu order and actions must stay aligned");
+static_assert(RadarMainMenuItemsValid(), "radar settings and actions must occur exactly once");
 inline const RadarMainMenuItem* RadarMainMenuItemAt(int subpage, int row) {
 	if (subpage < 0 || row < 0 || row >= kMenuItemsPerPage) return nullptr;
 	const int index = subpage * kMenuItemsPerPage + row;
@@ -115,6 +116,13 @@ inline int RadarMenuSettingIndex(int page, int sub, int row) {
 		return label > 0 && skeeto_nav::RadarItemSupported((unsigned)label) ? skeeto_nav::kRadarItemBase + label : -1;
 	}
 	return -1;
+}
+inline bool RadarMenuSelectionValid(int page, int sub, int selection) {
+	if (selection < 0) return true;
+	if (!RadarMenuPage(page)) return false;
+	for (int row = 0; row < kMenuItemsPerPage; ++row)
+		if (RadarMenuSettingIndex(page, sub, row) == selection) return true;
+	return false;
 }
 void RadarMenuChanged();
 bool RadarMenuAdjust(int direction);

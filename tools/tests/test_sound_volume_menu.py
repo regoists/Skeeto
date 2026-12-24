@@ -23,12 +23,13 @@ int g_optSfxVol=61,g_backgroundVolume=62;
 bool g_menuLayoutDry=false;
 int g_menuContentBottom=200,g_menuFrameDesignH=300;
 static int volumes[17]{},safe=63,last=64,saves=0,pushes=0,dirty=0,clamps=0;
-static int footers,rules,notes,tipDraws,adjusted=0,mixAdjusted=0;
+static int footers,rules,notes,tipDraws;
 static const char* cmd;
 
 int* SoundVolumePercentPtr(int i){return &volumes[i];}
-void MenuAdjustSoundVolume(int delta){adjusted+=delta;}
-void MenuAdjustAudioMixerAux(int delta){mixAdjusted+=delta;}
+void MenuShellClampSfxVol(){}
+void SafeMusicAdjustVolume(int delta){safe+=delta;}
+void LastMusicAdjustVolume(int delta){last+=delta;}
 void CycleSoundVolStep(int dir){g_optClientSoundVolStep+=dir*4;}
 void ClientUxSettingsClampVolumes(){++clamps;}
 void AudioMixerPushConVars(){++pushes;}
@@ -90,10 +91,10 @@ int main(){
  assert(SoundVolumeMenuKey(1)&&g_optClientSoundVolume&&saves==1&&pushes==1);
  assert(SoundVolumeMenuKey(2)&&g_optClientSoundVolStep==5&&saves==2);
  assert(SoundVolumeMenuKey(3)&&g_soundVolumeMenuSel==0&&saves==2);
- assert(SoundVolumeMenuAdjust(-1)&&adjusted==-5);
+ assert(SoundVolumeMenuAdjust(-1)&&volumes[0]==15&&saves==3&&pushes==2&&clamps==1);
  first=Draw(0,true);
  assert(first[1].color==99&&Contains(first[1],L"TEST_ON")&&Contains(first[3],L"  <"));
- assert(SoundVolumeMenuKey(3)&&volumes[0]==100&&saves==3&&pushes==2&&clamps==1);
+ assert(SoundVolumeMenuKey(3)&&volumes[0]==100&&saves==4&&pushes==3&&clamps==2);
  const auto second=Draw(1);
  assert(second.size()==10&&Contains(second[0],L"(2/3)")&&Contains(second[1],L"27%"));
  const auto third=Draw(2);
@@ -101,11 +102,11 @@ int main(){
  assert(Contains(third[2],L"TEST_OFF")&&third[2].color==12);
  assert(Contains(third[3],L"61%")&&Contains(third[4],L"62%")&&Contains(third[5],L"63%")&&Contains(third[6],L"64%"));
  assert(SoundVolumeMenuKey(5)&&g_soundVolumeAuxSel==2&&g_soundVolumeMenuSel==-1);
- assert(SoundVolumeMenuAdjust(1)&&mixAdjusted==5);
- assert(SoundVolumeMenuKey(5)&&safe==100&&saves==4);
+ assert(SoundVolumeMenuAdjust(1)&&safe==68&&saves==5);
+ assert(SoundVolumeMenuKey(5)&&safe==100&&saves==6);
  assert(Contains(Draw(2)[5],L"100%"));
  assert(SoundVolumeMenuKey(6)&&g_soundVolumeAuxSel==3);
- assert(SoundVolumeMenuAdjust(1)&&mixAdjusted==15);
+ assert(SoundVolumeMenuAdjust(1)&&last==74&&saves==7);
  assert(SoundVolumeMenuKey(6)&&last==100&&dirty==2);
  assert(SoundVolumeMenuKey(2)&&g_menuPage==kMenuPageDspLock&&g_menuSub==0);
  g_menuPage=kMenuPageSoundVolume;

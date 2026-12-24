@@ -55,7 +55,7 @@ void MateAlertHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle,
 			break;
 		case MateAlertMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::Text_be32b066, L"[2] 整体 【%d%%】  `-`/`=`"), sc);
-			rowColor = cAdjust;
+			rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 			break;
 		case MateAlertMenuAction::ResetPosition:
 			wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_f7cd8255, L"[3] 复位位置"), _TRUNCATE);

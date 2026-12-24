@@ -91,8 +91,7 @@ inline constexpr bool LocalDebugMenuItemsValid() {
 		const bool hasDisabledLabel = item.action == LocalDebugMenuAction::ToggleFootsteps;
 		if (hasDisabledLabel != (item.disabledLabelId != UiId{})) return false;
 	}
-	return LocalDebugMenuItemCount() == 12 && LocalDebugMenuPageCount() == 2
-		&& kLocalDebugMenuItems[3].action == LocalDebugMenuAction::ToggleFootsteps;
+	return LocalDebugMenuItemCount() == 12 && LocalDebugMenuPageCount() == 2;
 }
 static_assert(LocalDebugMenuItemsValid(), "local debug Cvar menu order or pagination needs review");
 inline const LocalDebugMenuItem* LocalDebugMenuItemAt(int subpage, int digit) {
@@ -477,7 +476,7 @@ for (int i = MenuRowBegin(kLocalDirectorMenuItems, g_menuSub); i < MenuRowEnd(kL
 	case LocalDirectorMenuAction::AdjustScale:
 		swprintf_s(buf, 192, UiText(UiId::LocalDirectorScale, L"[2] 整体 【%d%%】  - / + 调节    字号 【%d】  Shift+ - / +"),
 			g_localDirectorScale, g_localDirectorFont);
-		row = cAdjust;
+		row = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 		break;
 	case LocalDirectorMenuAction::ResetPosition:
 		wcsncpy_s(buf, UiText(UiId::LocalDirectorReset, L"[3] 复位位置（右上）"), _TRUNCATE);

@@ -48,7 +48,7 @@ void SiWarningHudMenuPaint(Line line, Rule rule, Footer footerNav,
 			break;
 		case SiWarningMenuAction::AdjustSize:
 			swprintf_s(buf, 192, UiText(UiId::Text_4b2413bb, L"[4] 整体大小 【%d%%】  `-`/`=`"), g_siWarnScale);
-			rowColor = cAdjust;
+			rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 			break;
 		case SiWarningMenuAction::ResetPosition:
 			wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_96a4811a, L"[5] 复位位置（上中）"), _TRUNCATE);

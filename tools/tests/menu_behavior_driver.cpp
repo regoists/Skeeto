@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <map>
 #include <set>
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -24,6 +25,18 @@ bool HudMenuPage(int page);
 #include "shared/skeeto_runtime.h"
 #include "menu/shell/skeeto_menu_shell_externs.h"
 #include "menu/shell/skeeto_menu_input_bus_externs.h"
+#include "menu/shell/skeeto_menu_discovery_host.h"
+#include "menu/pages/skeeto_supply_scan_menu.h"
+#include "settings/skeeto_scan_outline_settings.h"
+#include "settings/skeeto_elim_hud_settings.h"
+#include "hud/satellite/skeeto_notice_hud_externs.h"
+#include "ui_main/skeeto_mainui_paint_state.h"
+#include "ui_main/skeeto_mainui_shell_state.h"
+#include "menu/shell/skeeto_menu_shell_externs.h"
+#include "menu/pages/skeeto_elim_menu.h"
+#include "menu/pages/skeeto_supply_radar_menu.h"
+#include "clientux/system/skeeto_tongue_cut.h"
+#include "clientux/system/skeeto_skt_cvar_bus_externs.h"
 #include <atomic>
 extern std::atomic_bool g_paintInGame;
 
@@ -381,12 +394,25 @@ static void Claims() {
 	FILE* f = nullptr;
 	tmpfile_s(&f);
 	for (int i = 0; i < count; ++i) {
-		const std::string text = Output(*SkeetoSettingsModuleAt(i), f);
+		const auto& module = *SkeetoSettingsModuleAt(i);
+		std::set<std::string> declared;
+		for (int j = 0; j < module.fieldCount; ++j)
+			if (module.fields[j].key) declared.insert(module.fields[j].key);
+		if (module.claims) module.claims(&declared, [](void* ctx, const char* key) {
+			static_cast<std::set<std::string>*>(ctx)->insert(key);
+		});
+		const std::string text = Output(module, f);
 		for (size_t at = 0, end; at < text.size(); at = end + 1) {
 			end = text.find('\n', at);
 			if (end == std::string::npos) end = text.size();
 			const size_t eq = text.find('=', at);
-			if (eq != std::string::npos && eq < end && eq > at) owners.emplace(text.substr(at, eq - at), i);
+			if (eq == std::string::npos || eq >= end || eq == at) continue;
+			const auto key = text.substr(at, eq - at);
+			if (!declared.count(key)) {
+				printf("Undeclared settings key %s emitted by %s\n", key.c_str(), module.name);
+				exit(1);
+			}
+			owners.emplace(key, i);
 		}
 	}
 	// A case variant still belongs to the writer; an index far past the range belongs to nobody.
@@ -433,6 +459,307 @@ static const struct { const char* name; int page; } kPages[] = {
 #undef SKEETO_MENU_ROUTE
 };
 
+static bool OpenSearchTarget(const wchar_t* query, int page, int sub, int row) {
+	MenuNavigate(kMenuPageSearch);
+	g_menuSearch.Search(query);
+	int found = -1;
+	for (int i = 0; i < g_menuSearch.count; ++i) {
+		const auto& target = kMenuDiscoveryEntries[g_menuSearch.results[i].index].target;
+		if (target.page == page && target.sub == sub && target.row == row) { found = i; break; }
+	}
+	if (found < 0) return false;
+	const int rows = MenuDiscoveryRows(kMenuPageSearch);
+	if (rows <= 0) return false;
+	MenuNavigate(kMenuPageSearch, found / rows);
+	MenuProcessKey(2 + found % rows);
+	return g_menuPage == page;
+}
+
+static void Remediate() {
+	g_engine = reinterpret_cast<decltype(g_engine)>(1);
+	g_paintTid = GetCurrentThreadId();
+	g_gameHwnd = kGameWindow;
+	g_paintInGame = true;
+	g_menuVisible = true;
+	g_menuParked = false;
+	g_mainUiMenuContext = false;
+	g_mainUiInputReady = true;
+	s_saves = 0;
+	const unsigned long long filter0 = g_supplyScanFilter;
+	const unsigned gate0 = g_supplyScanCatGate;
+	MenuNavigate(kMenuPageRoot);
+	const int guns = OpenSearchTarget(L"Guns", kMenuPageSupplyScanFilter, 0, 3) ? 1 : 0;
+	const int catEnter = g_supplyScanFilterCat;
+	MenuProcessKey(3);
+	const int catGuns = g_supplyScanFilterCat;
+	const int openSame = g_supplyScanFilter == filter0 && g_supplyScanCatGate == gate0 ? 1 : 0;
+	const int savesOpen = s_saves;
+	MenuProcessKey(0);
+	const int pageBack = g_menuPage;
+	const int queryKept = !wcscmp(g_menuSearch.query, L"Guns") ? 1 : 0;
+	OpenSearchTarget(L"Guns", kMenuPageSupplyScanFilter, 0, 3);
+	const int catAgain = g_supplyScanFilterCat;
+	MenuProcessKey(3);
+	const int againSame = g_supplyScanFilter == filter0 && g_supplyScanCatGate == gate0 ? 1 : 0;
+	const int savesAgain = s_saves;
+	printf("{\"op\":\"search\",\"guns\":%d,\"catEnter\":%d,\"catGuns\":%d,\"openSame\":%d,\"savesOpen\":%d,"
+		"\"pageBack\":%d,\"queryKept\":%d,\"catAgain\":%d,\"againSame\":%d,\"savesAgain\":%d}\n",
+		guns, catEnter, catGuns, openSame, savesOpen, pageBack, queryKept, catAgain, againSame, savesAgain);
+
+	MenuProcessKey(3);
+	const int savesToggle = s_saves;
+	const unsigned long long filterToggle = g_supplyScanFilter;
+	printf("{\"op\":\"toggle\",\"saves\":%d,\"changed\":%d}\n", savesToggle, filterToggle != filter0 ? 1 : 0);
+
+	MenuProcessKey(0);
+	MenuForceClose();
+	g_menuVisible = true;
+	g_menuParked = false;
+	const int reopen = OpenSearchTarget(L"Guns", kMenuPageSupplyScanFilter, 0, 3) ? 1 : 0;
+	const int catReopen = g_supplyScanFilterCat;
+	MenuProcessKey(3);
+	const int reopenSame = g_supplyScanFilter == filterToggle ? 1 : 0;
+	printf("{\"op\":\"reopen\",\"opened\":%d,\"cat\":%d,\"same\":%d,\"saves\":%d}\n",
+		reopen, catReopen, reopenSame, s_saves);
+
+	MenuProcessKey(0);
+	const wchar_t* queries[] = { L"Medical", L"Throwables", L"Guns", L"Melee", L"Ammo" };
+	for (int row = 1; row <= 5; ++row) {
+		const unsigned long long before = g_supplyScanFilter;
+		const int openedOk = OpenSearchTarget(queries[row - 1], kMenuPageSupplyScanFilter, 0, row) ? 1 : 0;
+		const int enter = g_supplyScanFilterCat;
+		MenuProcessKey(row);
+		const int opened = g_supplyScanFilterCat;
+		MenuProcessKey(0);
+		OpenSearchTarget(queries[row - 1], kMenuPageSupplyScanFilter, 0, row);
+		const int againEnter = g_supplyScanFilterCat;
+		MenuProcessKey(row);
+		printf("{\"op\":\"category\",\"row\":%d,\"found\":%d,\"enter\":%d,\"opened\":%d,\"againEnter\":%d,\"again\":%d,\"same\":%d}\n",
+			row, openedOk, enter, opened, againEnter, g_supplyScanFilterCat, g_supplyScanFilter == before ? 1 : 0);
+	}
+
+	MenuProcessKey(0);
+	OpenSearchTarget(L"Guns", kMenuPageSupplyScanFilter, 0, 3);
+	MenuProcessKey(3);
+	const int detailPages = SupplyScanFilterPageCount();
+	unsigned long long beforeDetail = g_supplyScanFilter;
+	int detailCat = g_supplyScanFilterCat;
+	if (detailPages > 1) {
+		MenuNavigate(kMenuPageSupplyScanFilter, 1);
+		detailCat = g_supplyScanFilterCat;
+		MenuProcessKey(1);
+	}
+	const unsigned long long afterDetail = g_supplyScanFilter;
+	MenuProcessKey(0);
+	OpenSearchTarget(L"Guns", kMenuPageSupplyScanFilter, 0, 3);
+	const int detailAgain = g_supplyScanFilterCat;
+	MenuProcessKey(3);
+	printf("{\"op\":\"detail\",\"pages\":%d,\"cat\":%d,\"changed\":%d,\"again\":%d,\"same\":%d}\n",
+		detailPages, detailCat, afterDetail != beforeDetail ? 1 : 0, detailAgain,
+		g_supplyScanFilter == afterDetail ? 1 : 0);
+
+	const int medical = OpenSearchTarget(L"Medical", kMenuPageSupplyScanFilter, 0, 1) ? 1 : 0;
+	const int medicalEnter = g_supplyScanFilterCat;
+	printf("{\"op\":\"second\",\"found\":%d,\"cat\":%d}\n", medical, medicalEnter);
+
+	g_uiLang = 2;
+	const int en = OpenSearchTarget(L"Guns", kMenuPageSupplyScanFilter, 0, 3) ? 1 : 0;
+	g_uiLang = 1;
+	const int zh = OpenSearchTarget(L"枪械", kMenuPageSupplyScanFilter, 0, 3) ? 1 : 0;
+	g_uiLang = 2;
+	const int tab = OpenSearchTarget(L"Background color", kMenuPageTabBoardStyle, 0, 1) ? 1 : 0;
+	const int tabPage = g_menuPage;
+	g_uiLang = 1;
+	const int chapter = OpenSearchTarget(L"背景颜色", kMenuPageChapStatsStyle, 0, 1) ? 1 : 0;
+	const int chapterPage = g_menuPage;
+	g_uiLang = 0;
+	printf("{\"op\":\"language\",\"en\":%d,\"zh\":%d,\"tab\":%d,\"tabPage\":%d,\"chapter\":%d,\"chapterPage\":%d}\n",
+		en, zh, tab, tabPage, chapter, chapterPage);
+
+	const Lines beforeStyle = Snapshot();
+	MenuNavigate(kMenuPageTabBoardStyle);
+	MenuProcessKey(1);
+	const Lines afterStyle = Snapshot();
+	int tabChanged = 0, chapChanged = 0;
+	for (const auto& line : afterStyle) {
+		const bool inBefore = std::find(beforeStyle.begin(), beforeStyle.end(), line) != beforeStyle.end();
+		if (inBefore) continue;
+		if (!line.rfind("tab_board_style_", 0)) tabChanged = 1;
+		if (!line.rfind("chapter_stats_style_", 0)) chapChanged = 1;
+	}
+	printf("{\"op\":\"style\",\"tab\":%d,\"chap\":%d}\n", tabChanged, chapChanged);
+
+	MenuNavigate(kMenuPageSupplyScan, 1);
+	const int parentEnterPage = g_menuPage;
+	MenuProcessKey(2);
+	const int parentCat = g_supplyScanFilterCat;
+	const int parentPage = g_menuPage;
+	MenuProcessKey(3);
+	const int parentOpened = g_supplyScanFilterCat;
+	MenuProcessKey(0);
+	const int parentBack = g_supplyScanFilterCat;
+	printf("{\"op\":\"parent\",\"from\":%d,\"enter\":%d,\"page\":%d,\"opened\":%d,\"back\":%d,\"backPage\":%d}\n",
+		parentEnterPage, parentCat, parentPage, parentOpened, parentBack, g_menuPage);
+
+	MenuNavigate(kMenuPageSupplyRadar);
+	MenuProcessKey(3);
+	const int radarSel = g_radarMenuSel;
+	MenuProcessKey(9);
+	const int radarChild = g_menuPage;
+	MenuProcessKey(0);
+	printf("{\"op\":\"radar\",\"sel\":%d,\"child\":%d,\"back\":%d,\"restored\":%d}\n",
+		radarSel, radarChild, g_menuPage, g_radarMenuSel);
+
+	MenuForceClose();
+	g_menuVisible = true;
+	g_menuParked = false;
+	g_paintInGame = false;
+	g_mainUiMenuContext = true;
+	g_mainUiInputReady = true;
+	MenuNavigate(kMenuPageSiWarningHud);
+	Guard(MenuTick);
+	const int x0 = g_siWarnOffX;
+	s_down.insert(VK_RIGHT);
+	Guard(MenuTick);
+	const int x1 = g_siWarnOffX;
+	g_mainUiInputReady = false;
+	MenuCancelHudHold();
+	Sleep(600);
+	g_mainUiInputReady = true;
+	Guard(MenuTick);
+	const int xResume = g_siWarnOffX;
+	s_down.clear();
+	Guard(MenuTick);
+	s_down.insert(VK_RIGHT);
+	Guard(MenuTick);
+	const int xRepress = g_siWarnOffX;
+	s_down.clear();
+	Guard(MenuTick);
+	printf("{\"op\":\"focus\",\"x0\":%d,\"x1\":%d,\"resume\":%d,\"repress\":%d}\n", x0, x1, xResume, xRepress);
+
+	s_down.insert(VK_RIGHT);
+	Guard(MenuTick);
+	const int beforePark = g_siWarnOffX;
+	g_mainUiInputReady = false;
+	Guard(MenuTick);
+	Sleep(600);
+	g_mainUiInputReady = true;
+	Guard(MenuTick);
+	const int parkedResume = g_siWarnOffX;
+	s_down.clear();
+	Guard(MenuTick);
+	printf("{\"op\":\"park\",\"before\":%d,\"resume\":%d}\n", beforePark, parkedResume);
+
+	const int held = g_siWarnOffX;
+	s_down.insert(VK_LEFT);
+	s_down.insert(VK_RIGHT);
+	MenuCancelHudHold();
+	Guard(MenuTick);
+	const int opposed = g_siWarnOffX;
+	s_down.clear();
+	Guard(MenuTick);
+	printf("{\"op\":\"opposed\",\"held\":%d,\"after\":%d}\n", held, opposed);
+
+	s_down.insert(VK_RIGHT);
+	Guard(MenuTick);
+	MenuForceClose();
+	g_menuVisible = true;
+	MenuNavigate(kMenuPageSiWarningHud);
+	const int beforeReopen = g_siWarnOffX;
+	Guard(MenuTick);
+	const int reopenMove = g_siWarnOffX;
+	s_down.clear();
+	Guard(MenuTick);
+	printf("{\"op\":\"reopenmove\",\"before\":%d,\"after\":%d}\n", beforeReopen, reopenMove);
+
+	s_down.insert(VK_RIGHT);
+	Guard(MenuTick);
+	MenuNavigate(kMenuPageTongueCutHud);
+	const int tongue0 = g_tongueCutOffX;
+	Guard(MenuTick);
+	const int tongueHeld = g_tongueCutOffX;
+	s_down.clear();
+	Guard(MenuTick);
+	printf("{\"op\":\"switch\",\"before\":%d,\"after\":%d}\n", tongue0, tongueHeld);
+
+	const DWORD self = GetCurrentThreadId();
+	MenuNavigate(kMenuPageSiWarningHud);
+	g_paintTid = self + 1;
+	s_down.insert(VK_RIGHT);
+	const int beforeWorker = g_siWarnOffX;
+	Guard(MenuTick);
+	const int afterWorker = g_siWarnOffX;
+	s_down.clear();
+	g_paintTid = self;
+	Guard(MenuTick);
+	printf("{\"op\":\"worker\",\"before\":%d,\"after\":%d}\n", beforeWorker, afterWorker);
+
+	g_pureSuppress.store(true, std::memory_order_relaxed);
+	s_down.insert(VK_RIGHT);
+	const int beforeMaster = g_siWarnOffX;
+	Guard(MenuTick);
+	const int afterMaster = g_siWarnOffX;
+	const int masterVisible = g_menuVisible ? 1 : 0;
+	s_down.clear();
+	g_pureSuppress.store(false, std::memory_order_relaxed);
+	g_menuVisible = true;
+	g_menuParked = false;
+	printf("{\"op\":\"master\",\"before\":%d,\"after\":%d,\"visible\":%d}\n",
+		beforeMaster, afterMaster, masterVisible);
+
+	g_paintInGame = true;
+	g_mainUiMenuContext = false;
+	MenuNavigate(kMenuPageElimHud);
+	s_down.clear();
+	Guard(MenuTick);
+	const int elim0 = g_elimOffX;
+	Tap(VK_RIGHT, false);
+	const int elimPaged = g_menuSub;
+	const int elimHeld = g_elimOffX;
+	MenuNavigate(kMenuPageElimHud, 1);
+	MenuProcessKey(2);
+	const bool editing = MenuPositionEditing();
+	s_down.clear();
+	Guard(MenuTick);
+	s_down.insert(VK_RIGHT);
+	Guard(MenuTick);
+	const int elimMoved = g_elimOffX;
+	const int elimSub = g_menuSub;
+	s_down.clear();
+	MenuProcessKey(0);
+	// A search parent must not consume the first 0 while editing position.
+	if (!OpenSearchTarget(L"Adjust position", kMenuPageElimHud, 1, 2)) abort();
+	MenuProcessKey(2);
+	if (!MenuPositionEditing()) abort();
+	MenuProcessKey(0);
+	if (g_menuPage != kMenuPageElimHud || g_menuSub != 1 || MenuPositionEditing()) abort();
+	MenuProcessKey(0);
+	if (g_menuPage != kMenuPageSearch) abort();
+	printf("{\"op\":\"elim\",\"sub\":%d,\"held\":%d,\"editing\":%d,\"moved\":%d,\"editSub\":%d,\"start\":%d,\"editOff\":%d}\n",
+		elimPaged, elimHeld, editing ? 1 : 0, elimMoved, elimSub, elim0, MenuPositionEditing() ? 1 : 0);
+
+	MenuNavigate(kMenuPageSafeMusic);
+	s_saves = 0;
+	MenuProcessKey(4);
+	const int volumeSaves = s_saves;
+	MenuNavigate(kMenuPageSafeMusic);
+	s_saves = 0;
+	MenuProcessKey(3);
+	printf("{\"op\":\"safemusic\",\"saves\":%d,\"volume\":%d,\"page\":%d}\n", s_saves, volumeSaves, g_menuPage);
+
+	MenuNavigate(kMenuPageTabBoardStyle);
+	const int stylePaint = HudMenuCustomPaintPage() ? 1 : 0;
+	const int stylePreview = HudLayoutSubPage() ? 1 : 0;
+	g_menuParked = true;
+	const int styleParked = HudMenuCustomPaintPage() ? 1 : 0;
+	g_menuParked = false;
+	g_menuVisible = false;
+	const int styleClosed = HudMenuCustomPaintPage() ? 1 : 0;
+	g_menuVisible = true;
+	printf("{\"op\":\"paint\",\"open\":%d,\"preview\":%d,\"parked\":%d,\"closed\":%d}\n",
+		stylePaint, stylePreview, styleParked, styleClosed);
+}
+
 int main(int argc, char** argv) {
 	Replace("MessageBoxW", NoMessageBoxW);
 	Replace("MessageBoxA", NoMessageBoxA);
@@ -464,7 +791,9 @@ int main(int argc, char** argv) {
 	s_outstanding = { "hud_nudge_step=7\n" };
 	g_withOutstanding = mode == "outstanding";
 	g_numpad = mode == "numpad";
-	if (mode == "claims") {
+	if (mode == "remediate") {
+		Remediate();
+	} else if (mode == "claims") {
 		Claims();
 	} else if (mode == "fields") {
 		Fields();

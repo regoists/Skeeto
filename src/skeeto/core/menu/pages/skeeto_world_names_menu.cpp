@@ -23,18 +23,9 @@ bool WorldNamesMenuKey(int digit) {
 		g_optTeamWorldNames = !g_optTeamWorldNames;
 		SaveSettings();
 		break;
-	case WorldNamesMenuAction::CycleColor: {
-		int next = 0;
-		if (g_teamWorldNamesColor == RGB(210, 235, 255)) next = 1;
-		else for (int i = 0; i < kSurvivorGlowPaletteCount; ++i)
-			if (g_teamWorldNamesColor == kSurvivorGlowPalette[i]) { next = (i + 2) % (kSurvivorGlowPaletteCount + 1); break; }
-		g_teamWorldNamesColor = next == 0 ? RGB(210, 235, 255) : kSurvivorGlowPalette[next - 1];
-		SaveSettings();
-		break;
-	}
+	case WorldNamesMenuAction::CycleColor:
 	case WorldNamesMenuAction::AdjustSize:
-		TeamWorldNamesAdjustSize(1);
-		break;
+		return MenuSelectChoice(digit);
 	case WorldNamesMenuAction::ResetStyle:
 		g_teamWorldNamesColor = RGB(210, 235, 255);
 		g_teamWorldNamesSize = 14;
@@ -49,6 +40,14 @@ bool WorldNamesMenuKey(int digit) {
 
 bool WorldNamesMenuAdjust(int dir) {
 	if (g_menuPage != kMenuPageWorldNamesColor) return false;
-	TeamWorldNamesAdjustSize(dir);
+	const auto* selected = MenuRowAt(kWorldNamesMenuItems, g_menuSub, MenuChoiceDigit());
+	if (selected && selected->action == WorldNamesMenuAction::CycleColor) {
+		int current = 0;
+		for (int i = 0; i < kSurvivorGlowPaletteCount; ++i)
+			if (g_teamWorldNamesColor == kSurvivorGlowPalette[i]) { current = i + 1; break; }
+		const int next = MenuCycleWrap(current, 0, kSurvivorGlowPaletteCount, dir);
+		g_teamWorldNamesColor = next ? kSurvivorGlowPalette[next - 1] : RGB(210, 235, 255);
+		SaveSettings();
+	} else TeamWorldNamesAdjustSize(dir);
 	return true;
 }

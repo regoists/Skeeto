@@ -147,7 +147,7 @@ for (int i = MenuRowBegin(kKillStreakHudMenuItems, g_menuSub); i < MenuRowEnd(kK
 			swprintf_s(buf, 192, UiText(UiId::Text_daec7718, L"[2] 连杀判定时间 【%d 秒】"), g_killStreakWindowSec);
 		else
 			wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_2e314c4b, L"[2] 连杀判定时间 【无】"), _TRUNCATE);
-		rowColor = RGB(180, 220, 255);
+		rowColor = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 		break;
 	case KillStreakHudMenuAction::ToggleSound:
 		swprintf_s(buf, 192, UiText(UiId::Text_f11ffb66, L"[3] 同步播放连杀音效 %s"), onoff(g_optKillStreakSound));
@@ -163,7 +163,7 @@ for (int i = MenuRowBegin(kKillStreakHudMenuItems, g_menuSub); i < MenuRowEnd(kK
 	}
 	case KillStreakHudMenuAction::AdjustScale:
 		swprintf_s(buf, 192, UiText(UiId::Text_0b10195e, L"[5] 整体 【%d%%】  `-`/`=`"), g_killStreakHudScale);
-		rowColor = cAdjust;
+		rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 		break;
 	case KillStreakHudMenuAction::CycleStyle: {
 		const int style = KillStreakHudStyle();
@@ -171,6 +171,7 @@ for (int i = MenuRowBegin(kKillStreakHudMenuItems, g_menuSub); i < MenuRowEnd(kK
 			: style == 2 ? UiText(UiId::InteractionTexture2, L"贴图样式 2")
 			: UiText(UiId::WorldNoticeStyleClassic, L"原版绘制");
 		swprintf_s(buf, 192, UiText(UiId::KillStreakHudStyleRow, L"[7] 显示样式 【%s】"), name);
+		rowColor = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 		break;
 	}
 	case KillStreakHudMenuAction::ResetPosition:

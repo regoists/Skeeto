@@ -10,6 +10,7 @@
 #include "clientux/system/skeeto_no_corpse_externs.h"
 #include "clientux/system/skeeto_corpse_common.h"
 #include "clientux/system/skeeto_corpse_dissolve.h"
+#include "shared/skeeto_render_effects.h"
 #include "shared/skeeto_acid_externs.h"
 #include "clientux/scan/skeeto_acid_outline.h"
 #include "clientux/system/skeeto_hold_to_fire_externs.h"
@@ -78,6 +79,34 @@ bool InteractScanMenuKey(int digit) {
 	SaveSettings();
 	EngClientCmd("play buttons/button14");
 	return true;
+}
+
+static void MenuAdjustViewRoll(int delta) {
+	if (!g_menuVisible || g_menuPage != kMenuPageViewRollSetup) return;
+	if (g_viewRollAdjSel == 1) {
+		g_optLocalViewRollSpeed += delta * 10;
+		ClampLocalViewRollSpeed();
+		Log("menu: localViewRollSpeed=%d on=%d", g_optLocalViewRollSpeed, g_optLocalViewRoll ? 1 : 0);
+	} else {
+		g_optLocalViewRollAngle += delta;
+		ClampLocalViewRollAngle();
+		Log("menu: localViewRollAngle=%d on=%d", g_optLocalViewRollAngle, g_optLocalViewRoll ? 1 : 0);
+	}
+	ClientUxApplyViewRoll(true);
+	SaveSettings();
+	EngClientCmd("play buttons/button14");
+}
+
+static void MenuAdjustDissolveMs(int delta) {
+	if (!g_menuVisible || g_menuPage != kMenuPageDissolveSetup) return;
+	int v = g_optClientDissolveMs + delta;
+	if (v < kDissMsMin) v = kDissMsMin;
+	if (v > kDissMsMax) v = kDissMsMax;
+	if (v == g_optClientDissolveMs) return;
+	g_optClientDissolveMs = v;
+	SaveSettings();
+	Log("menu: clientDissolveMs=%d", g_optClientDissolveMs);
+	EngClientCmd("play buttons/button14");
 }
 
 bool ClientUxScanMenuAdjust(int direction) {

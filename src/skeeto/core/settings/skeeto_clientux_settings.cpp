@@ -130,9 +130,14 @@ static void ClientUxSettingsReset() {
 	g_soundVolumeAuxSel = -1;
 }
 
+static void ClientUxClaims(void* ctx, SkeetoSettingsVisitFn visit) {
+	visit(ctx, "wmodel_scale_si");
+	visit(ctx, "wmodel_scale_common");
+}
+
 struct ClientUxSettingsReg {
 	ClientUxSettingsReg() {
-		SkeetoSettingsRegisterFields("client_ux", kClientUxFields, &ClientUxSettingsLoad, &ClientUxSettingsReset);
+		SkeetoSettingsRegisterFields("client_ux", kClientUxFields, &ClientUxSettingsLoad, &ClientUxSettingsReset, false, &ClientUxClaims);
 	}
 };
 static ClientUxSettingsReg g_clientUxSettingsReg;

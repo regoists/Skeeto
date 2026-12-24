@@ -57,8 +57,12 @@ bool NavigationMenuKey(int digit) {
 			g_navMenuSel = -1;
 			NavMenuSetAndSave(0, skeeto_nav::Enabled() ? 0 : 1);
 		} else {
-			g_navMenuSel = index;
-			if (skeeto_nav::Maximum(index) == 1 || index == kNavStyleSetting) NavMenuAdjust(+1);
+			if (NavMenuAdjustable(index)) {
+				g_navMenuSel = g_navMenuSel == index ? -1 : index;
+			} else {
+				g_navMenuSel = -1;
+				NavMenuSetAndSave(index, skeeto_nav::Get(index) ? 0 : 1);
+			}
 		}
 		EngClientCmd("play buttons/button14");
 		return true;

@@ -253,6 +253,7 @@ for (int i = MenuRowBegin(kChapStatsSizeMenuItems, g_menuSub); i < MenuRowEnd(kC
 	switch (row.action) {
 	case ChapStatsSizeMenuAction::AdjustScale:
 		swprintf_s(buf, 192, UiText(row.label, row.chinese), g_chapStatsSettings.scale);
+		rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 		break;
 	case ChapStatsSizeMenuAction::ToggleResolutionScale:
 		swprintf_s(buf, 192, UiText(row.label, row.chinese), onoff(g_chapStatsSettings.resScale));
@@ -349,7 +350,7 @@ for (int i = MenuRowBegin(kChapStatsScoreHudMenuItems, g_menuSub); i < MenuRowEn
 		break;
 	case ChapStatsScoreHudMenuAction::AdjustScale:
 		swprintf_s(buf, 192, UiText(row.label, row.chinese), g_chapStatsSettings.scoreHudScale);
-		rowColor = cAdjust;
+		rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 		break;
 	case ChapStatsScoreHudMenuAction::ResetPosition:
 		line(y, RGB(180, 220, 255), UiText(UiId::ChapStatsScoreHudMoveHint,

@@ -16,8 +16,6 @@
 #include "clientux/system/skeeto_sound_volume_defs.h"
 
 int* SoundVolumePercentPtr(int menuSelection);
-void MenuAdjustSoundVolume(int delta);
-void MenuAdjustAudioMixerAux(int delta);
 void CycleSoundVolStep(int dir);
 struct SoundVolumeMenuItem {
 	int settingIndex;
@@ -52,20 +50,16 @@ static constexpr int SoundVolumeAuxMenuItemCount() {
 	return static_cast<int>(sizeof(kSoundVolumeAuxMenuItems) / sizeof(kSoundVolumeAuxMenuItems[0]));
 }
 static constexpr bool SoundVolumeAuxMenuItemsValid() {
-	if (SoundVolumeAuxMenuItemCount() != 5
-		|| kSoundVolumeAuxMenuItems[0].action != SoundVolumeAuxAction::OpenDspLock
-		|| kSoundVolumeAuxMenuItems[1].action != SoundVolumeAuxAction::AdjustHitFeedback
-		|| kSoundVolumeAuxMenuItems[2].action != SoundVolumeAuxAction::AdjustBackground
-		|| kSoundVolumeAuxMenuItems[3].action != SoundVolumeAuxAction::AdjustSafeMusic
-		|| kSoundVolumeAuxMenuItems[4].action != SoundVolumeAuxAction::AdjustLastMusic
-		|| kSoundVolumeAuxMenuItems[0].selectionIndex != -1
-		|| kSoundVolumeAuxMenuItems[1].selectionIndex != 0
-		|| kSoundVolumeAuxMenuItems[2].selectionIndex != 1
-		|| kSoundVolumeAuxMenuItems[3].selectionIndex != 2
-		|| kSoundVolumeAuxMenuItems[4].selectionIndex != 3) return false;
+	bool seen[static_cast<int>(SoundVolumeAuxAction::AdjustLastMusic) + 1]{};
+	if (SoundVolumeAuxMenuItemCount() != (int)_countof(seen)) return false;
+	for (const auto& row : kSoundVolumeAuxMenuItems) {
+		const int id = static_cast<int>(row.action);
+		if (row.selectionIndex != id - 1 || seen[id]) return false;
+		seen[id] = true;
+	}
 	return true;
 }
-static_assert(SoundVolumeAuxMenuItemsValid(), "sound auxiliary row order and selection mapping must stay aligned");
+static_assert(SoundVolumeAuxMenuItemsValid(), "invalid auxiliary sound selection");
 static const SoundVolumeAuxMenuItem* SoundVolumeAuxMenuItemAt(int row) {
 	return row >= 0 && row < SoundVolumeAuxMenuItemCount() ? &kSoundVolumeAuxMenuItems[row] : nullptr;
 }
@@ -130,8 +124,11 @@ static constexpr int SoundVolumeContentIndex(int subpage, int row) {
 static constexpr bool SoundVolumeMenuItemsValid() {
 	if (SoundVolumeMenuItemCount() != kSoundVolumeSliderCount) return false;
 	if (kSoundVolumeMainControlRows + kSoundVolumeFirstPageCount != kMenuItemsPerPage) return false;
-	for (int i = 0; i < SoundVolumeMenuItemCount(); ++i)
-		if (kSoundVolumeMenuItems[i].settingIndex != i) return false;
+	bool seen[kSoundVolumeSliderCount]{};
+	for (const auto& row : kSoundVolumeMenuItems) {
+		if (row.settingIndex < 0 || row.settingIndex >= kSoundVolumeSliderCount || seen[row.settingIndex]) return false;
+		seen[row.settingIndex] = true;
+	}
 	const int pages = SoundVolumeMenuPageCount();
 	if (pages < 1) return false;
 	for (int page = 0; page < pages - 1; ++page) {
@@ -144,7 +141,7 @@ static constexpr bool SoundVolumeMenuItemsValid() {
 		if (SoundVolumeContentIndex(pages - 1, row) >= 0) lastHasRow = true;
 	return lastHasRow;
 }
-static_assert(SoundVolumeMenuItemsValid(), "sound volume menu setting order needs review");
+static_assert(SoundVolumeMenuItemsValid(), "invalid sound volume settings or paging");
 static const SoundVolumeMenuItem* SoundVolumeMenuItemAt(int subpage, int row) {
 	const int index = SoundVolumeContentIndex(subpage, row);
 	return index >= 0 && index < SoundVolumeMenuItemCount() ? &kSoundVolumeMenuItems[index] : nullptr;

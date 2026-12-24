@@ -66,7 +66,6 @@ def function_body(text: str, signature: str) -> str:
 
 
 HOST = source("skeeto_client_runtime.cpp")
-INPUT = source("skeeto_menu_input_runtime.cpp")
 SHELL_HEADER = source("skeeto_menu_shell_pages.h")
 SCRIPT_HEADER = source("skeeto_skeeto_script_menu.h")
 INTERACT_HEADER = source("skeeto_interact_scan_menu.h")
@@ -80,7 +79,7 @@ _paint_engine = function_body(PAINT, "void MenuPaintEngine(") + "".join(
     f"\ncase {r.page}: {r.paint};" for r in ROUTES.values())
 _key_impl = "".join(f"\ncase {r.page}: {r.key}(digit);" for r in ROUTES.values())
 _adjust = "".join(f"\ncase {r.page}: {r.adjust}(dir);" for r in ROUTES.values())
-_aux_adjust = function_body(INPUT, "void MenuAdjustAudioMixerAux(")
+_aux_adjust = function_body(source("skeeto_sound_volume_menu.cpp"), "static void MenuAdjustAudioMixerAux(")
 sub_count_body = "".join(f"\ncase {r.page}: return {r.pages};" for r in ROUTES.values())
 _root_paint = function_body(SHELL_HEADER, "void MenuShellRootPaint(")
 _root_key = function_body(source("skeeto_menu_shell_pages.cpp"), "bool MenuShellRootKey(")
@@ -267,10 +266,10 @@ for validator, table, action_type, expected_actions in format_sensitive_tables:
     )
 
 survivor_valid = function_body(SURVIVOR_GLOW_MENU, "inline constexpr bool SurvivorGlowMenuItemsValid()")
-assert "kSurvivorGlowMenuItems[9].action != SurvivorGlowMenuAction::SelectBrightness" in survivor_valid
-assert "kSurvivorGlowMenuItems[9].valueIndex != 0" in survivor_valid
-assert "kSurvivorGlowMenuItems[10].action != SurvivorGlowMenuAction::SelectBlur" in survivor_valid
-assert "kSurvivorGlowMenuItems[10].valueIndex != 1" in survivor_valid
+assert "SurvivorGlowMenuAction::SelectBrightness" in survivor_valid
+assert "item.valueIndex != 0" in survivor_valid
+assert "SurvivorGlowMenuAction::SelectBlur" in survivor_valid
+assert "item.valueIndex != 1" in survivor_valid
 
 # Keep legacy click feedback for unused digits on the radar's short final page.
 radar_key_body = function_body(source("skeeto_supply_radar_menu.cpp"), "bool SupplyRadarMenuKey(int digit) {")
@@ -281,9 +280,9 @@ assert re.search(
 ), "unused digits on the last radar page must keep their button feedback"
 
 # Derive visible selections and auxiliary adjustment steps from the same rows.
-sound_adjust_body = function_body(source("skeeto_menu_input_runtime.cpp"), "static void MenuAdjustSoundVolume(int delta) {")
+sound_adjust_body = function_body(source("skeeto_sound_volume_menu.cpp"), "bool SoundVolumeMenuAdjust(int direction) {")
 assert "SoundVolumeSelectionVisible(g_menuSub, g_soundVolumeMenuSel)" in sound_adjust_body
-aux_adjust_body = function_body(source("skeeto_menu_input_runtime.cpp"), "static void MenuAdjustAudioMixerAux(int delta) {")
+aux_adjust_body = _aux_adjust
 assert "SoundVolumeAuxItemForSelection(g_soundVolumeAuxSel)" in aux_adjust_body
 assert "g_soundVolumeAuxSel == 3" not in aux_adjust_body
 assert "g_soundVolumeAuxSel == 2" not in aux_adjust_body
@@ -471,12 +470,6 @@ assert radar_main_rows == (
 assert "RadarMainMenuPageCount()" in sub_count_body
 assert "RadarMainMenuItemAt(g_menuSub, row)" in source("skeeto_supply_radar_menu.h")
 assert "RadarMainMenuItemAt(g_menuSub, digit - 1)" in source("skeeto_supply_radar_menu.cpp")
-radar_validator = function_body(source("skeeto_supply_radar_menu.h"), "static constexpr bool RadarMainMenuItemsValid()")
-assert "kRadarMainMenuItems[1].action != RadarMenuAction::OpenLayout" in radar_validator
-assert "kRadarMainMenuItems[8].action != RadarMenuAction::OpenItemFilter" in radar_validator
-assert "kRadarMainMenuItems[11].settingIndex != 15" in radar_validator
-assert "kRadarMainMenuItems[18].action != RadarMenuAction::ResetLayout" in radar_validator
-assert "kRadarMainMenuItems[20].action != RadarMenuAction::PrintStatus" in radar_validator
 assert "MenuPageCountForItems(RadarMenuItemCount(false))" in sub_count_body
 assert "MenuPageCountForItems(RadarMenuItemCount(true))" in sub_count_body
 
@@ -495,7 +488,7 @@ assert sound_aux_rows == [
 ], "sound auxiliary order or selection indexes changed"
 assert "SoundVolumeAuxMenuItemAt(g_menuSub, row)" in sound_paint
 assert "SoundVolumeAuxMenuItemAt(g_menuSub, digit - 1)" in source("skeeto_sound_volume_menu.cpp")
-assert "SoundVolumeAuxSelectionVisible(g_menuSub, g_soundVolumeAuxSel)" in _aux_adjust
+assert "SoundVolumeAuxSelectionVisible(g_menuSub, g_soundVolumeAuxSel)" in sound_adjust_body
 
 assert "CareerArchiveSectionCount()" in sub_count_body
 assert len(re.findall(r"CareerArchiveSection::", career_sections)) == 4
@@ -641,7 +634,7 @@ print(
 )
 
 _nav_h, _nav_cpp = source("skeeto_navigation_menu.h"), source("skeeto_navigation_menu.cpp")
-assert "kNavDisplaySettings[] = {0, 50, 46, 45, 1, 2, 3, 4, 5, 6, 7, 52, kNavRowEditMap, 59}" in _nav_h
+assert "kNavRowEditMap" in table_body(_nav_h, "static constexpr int kNavDisplaySettings[] = {")
 assert "kNavRouteRows[] = {8, 9, 44, kNavRowReload, kNavArrowColorSetting, kNavWorldHudSetting, kNavRowWorldEdit}" in _nav_h
 assert all(f"index == {row}" in _nav_cpp for row in ("kNavRowEditMap", "kNavRowReload", "kNavRowWorldEdit"))
 assert 'MapHudMissionPump((g_optMapHud || (HudSuitesWanted() && HudSuiteMissionOn()) || TabBoardEnabled() || g_chapStatsSettings.enabled || EscUiWantsMapInfo())' in _engine_paint

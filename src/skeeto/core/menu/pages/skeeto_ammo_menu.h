@@ -122,7 +122,7 @@ void UpgradeAmmoHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitl
 			break;
 		case UpgradeAmmoHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::Text_be32b066, L"[2] 整体 【%d%%】  `-`/`=`"), g_upgradeAmmoHudScale);
-			rowColor = cAdjust;
+			rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 			break;
 		case UpgradeAmmoHudMenuAction::ResetPosition:
 			wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_93260568, L"[3] 复位位置（准星左下方）"), _TRUNCATE);
@@ -187,7 +187,7 @@ void ExtraAmmoHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle,
 			case ExtraAmmoHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::Text_026b97c8, L"[4] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
 					g_ammoHudScale, g_ammoHudFont);
-				rowColor = cAdjust;
+				rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 				break;
 			case ExtraAmmoHudMenuAction::ResetPosition:
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_ea6053db, L"[5] 复位位置（准星右下方）"), _TRUNCATE);

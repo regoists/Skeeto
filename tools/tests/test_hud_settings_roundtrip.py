@@ -180,7 +180,7 @@ static void CheckPhysicalLines() {
     static std::string dispatched;
     assert(SkeetoSettingsRegister({"physical_probe", nullptr, [](const char* key, const char*) {
         if (!strncmp(key, "probe", 5)) dispatched += std::string("[") + key + "]";
-    }}));
+    }, nullptr, nullptr, 0, false, [](void* ctx, SkeetoSettingsVisitFn visit) { visit(ctx, "probe_ok"); }}));
     SkeetoSettingsLoadLine(("probe" + std::string(200, 'p') + "=1").c_str());
     assert(dispatched.empty());
     SkeetoSettingsLoadLine("probe_ok=1");

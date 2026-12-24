@@ -47,9 +47,16 @@ void NavigationSettingsLoadEnd() {
 	g_optSupplyRadar = skeeto_nav::RadarEnabled();
 }
 
+static void NavigationClaims(void* ctx, SkeetoSettingsVisitFn visit) {
+	for (int i = 0; i < skeeto_nav::kSettingCount; ++i)
+		visit(ctx, skeeto_nav::Key(i));
+	for (int i = 0; i < skeeto_nav::kRadarSettingCount; ++i)
+		visit(ctx, skeeto_nav::RadarKey(i));
+}
+
 struct NavigationSettingsReg {
 	NavigationSettingsReg() {
-		SkeetoSettingsRegister({ "navigation", &NavigationSettingsSave, &NavigationSettingsLoad, &NavigationSettingsResetDefaults });
+		SkeetoSettingsRegister({ "navigation", &NavigationSettingsSave, &NavigationSettingsLoad, &NavigationSettingsResetDefaults, nullptr, 0, false, &NavigationClaims });
 	}
 };
 static NavigationSettingsReg g_navigationSettingsReg;

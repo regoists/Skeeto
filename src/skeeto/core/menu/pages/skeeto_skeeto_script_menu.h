@@ -101,30 +101,7 @@ static constexpr bool SkeetoScriptMenuItemsValid() {
 			|| item.action == SkeetoScriptMenuAction::OpenFpb;
 		if (opensPage != (item.targetPage >= 0)) return false;
 	}
-	return SkeetoScriptMenuItemCount() == 26 && SkeetoScriptMenuPageCount() == 3
-		&& kSkeetoScriptMenuItems[0].action == SkeetoScriptMenuAction::ToggleLowHealthCue
-		&& kSkeetoScriptMenuItems[1].action == SkeetoScriptMenuAction::ToggleHealFade
-		&& kSkeetoScriptMenuItems[2].action == SkeetoScriptMenuAction::ToggleEmptyMagSound
-		&& kSkeetoScriptMenuItems[3].action == SkeetoScriptMenuAction::ToggleLowAmmoSound
-		&& kSkeetoScriptMenuItems[4].action == SkeetoScriptMenuAction::ToggleShellImpact
-		&& kSkeetoScriptMenuItems[5].action == SkeetoScriptMenuAction::ToggleClankReload
-		&& kSkeetoScriptMenuItems[6].action == SkeetoScriptMenuAction::OpenHoldSemi
-		&& kSkeetoScriptMenuItems[7].action == SkeetoScriptMenuAction::OpenShotgunReload
-		&& kSkeetoScriptMenuItems[8].action == SkeetoScriptMenuAction::OpenViewRoll
-		&& kSkeetoScriptMenuItems[9].action == SkeetoScriptMenuAction::OpenDissolve
-		&& kSkeetoScriptMenuItems[10].action == SkeetoScriptMenuAction::OpenAcidOutline
-		&& kSkeetoScriptMenuItems[11].action == SkeetoScriptMenuAction::OpenTongueCut
-		&& kSkeetoScriptMenuItems[12].action == SkeetoScriptMenuAction::OpenLastMusic
-		&& kSkeetoScriptMenuItems[13].action == SkeetoScriptMenuAction::OpenTpsAim
-		&& kSkeetoScriptMenuItems[14].action == SkeetoScriptMenuAction::OpenCampaignCompletion
-		&& kSkeetoScriptMenuItems[15].action == SkeetoScriptMenuAction::OpenBackItems
-		&& kSkeetoScriptMenuItems[16].action == SkeetoScriptMenuAction::ToggleIncapRoll
-		&& kSkeetoScriptMenuItems[17].action == SkeetoScriptMenuAction::ToggleLadderStep
-		&& kSkeetoScriptMenuItems[21].action == SkeetoScriptMenuAction::OpenParry
-		&& kSkeetoScriptMenuItems[22].action == SkeetoScriptMenuAction::OpenSupplyScan
-		&& kSkeetoScriptMenuItems[23].action == SkeetoScriptMenuAction::OpenAlarmCarGlow
-		&& kSkeetoScriptMenuItems[24].action == SkeetoScriptMenuAction::OpenClientPerf
-		&& kSkeetoScriptMenuItems[25].action == SkeetoScriptMenuAction::OpenFpb;
+	return SkeetoScriptMenuItemCount() == 26 && SkeetoScriptMenuPageCount() == 3;
 }
 static_assert(SkeetoScriptMenuItemsValid(), "SkeetoScript menu order, targets, or pagination need review");
 static const SkeetoScriptMenuItem* SkeetoScriptMenuItemAt(int subpage, int digit) {

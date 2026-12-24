@@ -72,7 +72,7 @@ void NetGraphHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, 
 		case NetGraphHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192, label,
 				g_netGraphHudScale, g_netGraphHudFont);
-			rowColor = cAdjust;
+			rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 			break;
 		case NetGraphHudMenuAction::ResetPosition:
 			wcsncpy_s(buf, _countof(buf), label, _TRUNCATE);

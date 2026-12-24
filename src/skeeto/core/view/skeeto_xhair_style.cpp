@@ -649,9 +649,26 @@ static void XhairSettingsLoad(const char* key, const char* value) {
 	XhairLoadCustomLine(line, g_xhairSettingsLoadCtx);
 }
 
+static void XhairClaims(void* ctx, SkeetoSettingsVisitFn visit) {
+	static const char* const keys[] = {
+		"xhair_tex_mat", "xhair_color", "xhair_size", "xhair_length", "xhair_gap",
+		"xhair_thick", "xhair_dot", "xhair_outline", "xhair_alpha"
+	};
+	SkeetoSettingsVisitLiteral(ctx, visit, keys, 9);
+	char key[32]{};
+	for (int i = 0; i < kXhairStyleCount; ++i) {
+		snprintf(key, sizeof(key), "xhair_p%d", i);
+		visit(ctx, key);
+	}
+	for (int i = 0; i < kTexXhairMax; ++i) {
+		snprintf(key, sizeof(key), "xhair_tex_t%d", i);
+		visit(ctx, key);
+	}
+}
+
 struct XhairSettingsReg {
 	XhairSettingsReg() {
-		SkeetoSettingsRegisterFields("xhair", kXhairFields, &XhairSettingsLoad, &XhairSettingsReset, true);
+		SkeetoSettingsRegisterFields("xhair", kXhairFields, &XhairSettingsLoad, &XhairSettingsReset, true, &XhairClaims);
 	}
 };
 static XhairSettingsReg g_xhairSettingsReg;

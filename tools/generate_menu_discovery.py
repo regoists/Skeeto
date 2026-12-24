@@ -63,53 +63,22 @@ ROUTES = MENU_SHELL / "skeeto_menu_routes.inl"
 # A literal page target in handler code (ternaries and computed pages are not catalog links).
 PAGE_TARGET = r'MenuNavigate\(\s*(kMenuPage\w+|\d+)\s*[,)]'
 
-# Label-less action tables that two pages with identical rows may both route.
-SHARED_ACTION_TABLES = {"kPanelStyleMenuItems"}
-
-
 def route_tables(text):
     tables = {}
     for page, rows in re.findall(r'^SKEETO_MENU_ROUTE\((\w+),\s*\(([^)]*)\)', text, re.M):
+        seen = set()
         for table in filter(None, (name.strip() for name in rows.split(','))):
-            if table in tables and table not in SHARED_ACTION_TABLES:
-                raise ValueError('Row table routed twice: ' + table)
-            tables[table] = page
+            if table in seen:
+                raise ValueError('Row table routed twice on one page: ' + table)
+            seen.add(table)
+            tables.setdefault(table, []).append(page)
     return tables
 
 
 TABLES = route_tables(ROUTES.read_text(encoding="utf-8-sig"))
-# Action-only HUD/setup tables: registered for page wiring, but row labels are
-# painted dynamically (no UiId/text members). Skip bilingual catalog rows.
-CATALOG_EXCLUDE = frozenset({
-    "kTeamHealthMenuItems", "kKillFeedMenuItems",
-    "kMemoryHudMenuItems", "kAdrenalineHudMenuItems",
-    "kTongueCutHudMenuItems", "kVoiceHudMenuItems",
-    "kUpgradeAmmoHudMenuItems", "kBwSelfHudMenuItems", "kMateAlertMenuItems",
-    "kWitchStartleHudMenuItems", "kLaserRoundNoticeMenuItems",
-    "kTankSpawnNoticeMenuItems", "kTankRockNoticeMenuItems",
-    "kDirectorPhaseHudMenuItems",
-    "kKillStreakHudMenuItems", "kSiPresenceHudMenuItems",
-    "kTankTargetHudMenuItems", "kDamageSourceHudMenuItems",
-    "kFriendlyFireHudMenuItems", "kSiAggroHudMenuItems",
-    "kWitchRageHudMenuItems", "kBossDmgBoardHudMenuItems", "kIgniteHudMenuItems",
-    "kWitchHpHudMenuItems", "kInteractHudMenuItems", "kShoveHudMenuItems",
-    "kClockHudMenuItems", "kSpeedMenuItems", "kRoundTimerMenuItems",
-    "kMapProgressHudMenuItems", "kRescueProgressHudMenuItems",
-    "kFinaleHudMenuItems", "kItemHudMenuItems", "kDirectorHudMenuItems",
-    "kHideVanillaHudMenuItems", "kExtraAmmoHudMenuItems",
-    "kFireGateHudMenuItems", "kHazardHudMenuItems", "kEmsHudMenuItems",
-    "kCrosshairHubMenuItems",
-    "kLocalCharacterHubMenuItems", "kStaticCrosshairMenuItems",
-    "kRingCrosshairMenuItems", "kTextureCrosshairMenuItems",
-    "kBackgroundEngineMenuItems", "kCfgOverrideMenuItems",
-    "kClientDmgNumMenuItems", "kColorCorrectionMenuItems", "kDspLockMenuItems",
-    "kGunFeelMenuItems", "kInfectedHpMenuItems", "kSilentSiMenuItems",
-    "kStaggerHudMenuItems", "kWorldTankPredictMenuItems", "kAmmoGfxHudMenuItems", "kThrowNoticeHudMenuItems",
-    "kBotNamesMenuItems", "kSpotlightVisionMenuItems",
-    # Line toggles are named at runtime; ElimTankModeRow is added from the painter.
-    "kElimLinesMenuItems",
-    "kBotNameEditMenuItems",  # page needs a chosen character; search skips it
-})
+# These rows need a chosen role or a runtime line name. Other action-only
+# tables use the localized labels of their own painter.
+CATALOG_EXCLUDE = frozenset({"kBotNameEditMenuItems", "kElimLinesMenuItems"})
 ROOT_GROUPS = {
     "kMenuPageHitFeedback": "Visual", "kMenuPageCrosshairHub": "Combat",
     "kMenuPageCustomHudHub": "Hud", "kMenuPageOverlayHud": "Hud",
@@ -423,6 +392,13 @@ def build(*, table_targets=None):
         help_text = next(((m[1], wide(m[2]).strip()) for m in calls if len(wide(m[2]).strip()) > 12 and not wide(m[2]).lstrip().startswith('[') and '%' not in wide(m[2]) and m[1] != heading[0] and not re.search(r'源代码|授权|上一页|下一页',wide(m[2]))), ('Count', ''))
         for page in pages:
             page_info.setdefault(page, {'id': heading[0], 'zh': heading[1], 'en': clean_label(english.get(heading[0], heading[1])), 'help': help_text})
+    # The filter page is painted inside the supply-scan painter, so its heading is
+    # not a top-level MenuPaintEngine branch. Use the page title, not the first row.
+    filter_title = next((m for m in UI.finditer(source) if m[1] == 'SupplyScanFilterTitle'), None)
+    if filter_title:
+        page = number('kMenuPageSupplyScanFilter')
+        zh = clean_label(wide(filter_title[2]))
+        page_info[page] = {'id': 'SupplyScanFilterTitle', 'zh': zh, 'en': clean_label(english.get('SupplyScanFilterTitle', zh)), 'help': ('Count', '')}
     def add(page, sub, row, ident, zh, hint=None, action='', target=-1, primary=False):
         if not zh or ident == 'Count' or 'Discovery' in ident:
             return
@@ -432,6 +408,15 @@ def build(*, table_targets=None):
         if not name:
             return
         en = clean_label(english.get(ident, zh))
+        if action.startswith('BotNamesMenuAction::OpenEditRole'):
+            en = name
+        if action.startswith('ControlHudMenuAction::CycleCap'):
+            infected = action.removeprefix('ControlHudMenuAction::CycleCap')
+            name, en = infected + ' ' + name, infected + ' ' + en
+        if target < 0 and action in links:
+            linked = number(links[action])
+            graph.setdefault(page, []).append((linked, name, en))
+            page_info[linked] = {'id': ident, 'zh': name, 'en': en, 'help': ('Count', '')}
         if target >= 0:
             graph.setdefault(page, []).append((target, name, en))
             if target not in page_info or not page_info[target]['zh']:
@@ -443,6 +428,14 @@ def build(*, table_targets=None):
     }
     unmapped={name for name,kind in declarations.items() if kind.endswith('MenuItem') and name not in TABLES}
     if unmapped:raise ValueError('Register new numbered-menu tables: '+', '.join(sorted(unmapped)))
+    # Only infer breadcrumbs from unconditional links. Do not turn these
+    # into navigation targets: a menu action may also initialize feature state.
+    links = dict(re.findall(r'\bcase\s+(\w+::Open\w+)\s*:\s*' + PAGE_TARGET, source))
+    # A bot name editor needs a role. Highlight the role on its parent page
+    # and leave activation to the user, even when its rows have been moved.
+    bot_defs = body((CLIENTUX / 'system/skeeto_bot_names.cpp').read_text(encoding='utf-8-sig'),
+                    r'\bkBotNameDefs\[kBotNameCount\]\s*=\s*\{')
+    roles = [wide(s) for s in re.findall(LITERAL, bot_defs)]
     actions = {}
     action_targets = {}
     key_cases = list(re.finditer(r'\bcase\s+(\w+::\w+)\s*:', key))
@@ -454,12 +447,27 @@ def build(*, table_targets=None):
         targets=set(re.findall(PAGE_TARGET,segment))
         if len(targets)==1:action_targets[match[1]]=number(targets.pop())
     # A table with action-only rows still gets its text from the real painter.
+    scoped = {}
+    switches = list(re.finditer(r'switch\s*\(\s*(k\w+)\[\w+\]\.action\s*\)\s*\{', source))
+    clean_source = masked(source)
+    switch_index = switch_end = 0
+    table_name = ''
     cases = list(re.finditer(r'\bcase\s+(\w+::\w+)\s*:', source))
     for n, match in enumerate(cases):
         segment = source[match.end():cases[n+1].start() if n+1<len(cases) else len(source)]
+        while switch_index < len(switches) and switches[switch_index].start() < match.start():
+            table_name = switches[switch_index][1]
+            switch_end = end_pair(clean_source, switches[switch_index].end() - 1)
+            switch_index += 1
         candidates = list(UI.finditer(segment))
         label = next((m for m in candidates if re.match(r'\[(?:[1-9]|%d)\]', wide(m[2]))), None)
-        if label is not None: actions.setdefault(match[1], (label[1], wide(label[2])))
+        if label is None and 'L"[%d] %s [%s]"' in segment and candidates:
+            label = candidates[0]
+        if label is not None:
+            pair = label[1], wide(label[2])
+            actions.setdefault(match[1], pair)
+            if match.start() < switch_end:
+                scoped.setdefault((table_name, match[1]), pair)
         else:
             assigned=re.search(r'label\s*=\s*UiText\(UiId::(\w+),\s*('+LITERAL+r')\)',segment)
             if assigned:actions.setdefault(match[1],(assigned[1],wide(assigned[2])))
@@ -469,67 +477,72 @@ def build(*, table_targets=None):
     default_label=re.search(r'label\s*=\s*UiText\(UiId::(RadarFilterEntry),\s*('+LITERAL+r')\)',source)
     if not default_label:raise ValueError('Radar filter default label moved; update its catalog adapter')
     actions['RadarMenuAction::OpenItemFilter']=(default_label[1],wide(default_label[2]))
-    for table, page_name in TABLES.items():
+    for table, page_names in TABLES.items():
         if table not in declarations:
             raise ValueError('Missing registered table: ' + table)
         if table in CATALOG_EXCLUDE:
             continue
-        page = number(page_name)
         definition = body(source, r'^struct\s+'+declarations[table]+r'\s*\{')
         member_names = [re.findall(r'(\w+)\s*$', item.strip())[0] for item in definition.split(';') if item.strip()]
         rows = array_rows(source, table)
-        for index, values in enumerate(rows):
-            item = dict(zip(member_names, values))
-            action = item.get('action','')
-            if action.endswith('::PrintStatus'):continue
-            title_pair = None
-            for a,b in zip(member_names,member_names[1:]):
-                if item.get(a,'').startswith('UiId::') and item.get(b,'').startswith('L"'):
-                    title_pair = (item[a][6:],wide(item[b])); break
-            if table == 'kRadarMainMenuItems' and int(item['settingIndex']) >= 0:
-                labels = array_rows(source,'kRadarUiLabels'); label = labels[int(item['settingIndex'])]
-                title_pair=(label[0][6:],wide(label[1]))
-            if title_pair is None: title_pair = actions.get(action)
-            if title_pair is None:
-                if action.endswith('::PrintStatus'):continue  # Internal diagnostic action.
-                raise ValueError('Missing action label: '+table+' '+action)
-            ident,zh = title_pair
-            if table == 'kOverlayReloadEditItems' and action.endswith('::CycleColor'):
-                label = next(m for m in UI.finditer(source) if m[1]=='OverlayProgressColor')
-                ident,zh=label[1],wide(label[2])
-            if table == 'kMenuRootItems' and 'OpenSearch' in action: continue
-            hint = None
-            for a,b in zip(member_names,member_names[1:]):
-                if ('hint' in a.lower() or 'desc' in a.lower()) and item.get(a,'').startswith('UiId::') and item.get(b,'').startswith('L"'):
-                    hint=(item[a][6:],wide(item[b]));break
-            target = item.get('targetPage',item.get('page','-1'))
-            try: target = number(target)
-            except ValueError: target = -1
-            if target < 0: target=action_targets.get(action,-1)
-            sub,row = divmod(index,9);row += 1
-            if table == 'kSoundVolumeMenuItems':
-                if index < 7: sub,row=0,index+3
-                else:
-                    rest=index-7
-                    sub,row=1+rest//9,rest%9+1
-            if table == 'kSoundVolumeAuxMenuItems':
-                content=len(array_rows(source,'kSoundVolumeMenuItems'))+index
-                if content < 7: sub,row=0,content+3
-                else:
-                    rest=content-7
-                    sub,row=1+rest//9,rest%9+1
-            # Extra listen rows continue after the first full page of main items.
-            if table == 'kLocalListenExtraMenuItems':
-                content=len(array_rows(source,'kLocalListenMenuItems'))+index
-                sub,row=divmod(content,9);row += 1
-            if table_targets is not None and not is_diagnostic_label(ident):
-                destination = (target, 0, 0) if target >= 0 else (page, sub, row)
-                table_targets.setdefault(table, []).append((ident, *destination))
-            add(page,sub,row,ident,zh,hint,action,target,True)
-            if table == "kHudSuiteParts":
-                add(number("kMenuPageKoiParts"),sub,row,ident,zh,hint,action,target,True)
-                add(number("kMenuPageOrbitParts"),sub,row,ident,zh,hint,action,target,True)
-                add(number("kMenuPageDeadPrintParts"),sub,row,ident,zh,hint,action,target,True)
+        for page_name in page_names:
+            page = number(page_name)
+            for index, values in enumerate(rows):
+                item = dict(zip(member_names, values))
+                action = item.get('action','')
+                # Position/reset changes meaning with ammo style and may be disabled.
+                if action.endswith('::PrintStatus') or action == 'AmmoGfxHudMenuAction::PosOrReset': continue
+                title_pair = None
+                for a,b in zip(member_names,member_names[1:]):
+                    if item.get(a,'').startswith('UiId::') and item.get(b,'').startswith('L"'):
+                        title_pair = (item[a][6:],wide(item[b])); break
+                if table == 'kRadarMainMenuItems' and int(item['settingIndex']) >= 0:
+                    labels = array_rows(source,'kRadarUiLabels'); label = labels[int(item['settingIndex'])]
+                    title_pair=(label[0][6:],wide(label[1]))
+                role = re.fullmatch(r'BotNamesMenuAction::OpenEditRole(\d+)', action)
+                if role:
+                    title_pair = ('Text_6930b354', roles[int(role[1])])
+                if title_pair is None: title_pair = scoped.get((table, action), actions.get(action))
+                if title_pair is None:
+                    if action.endswith('::PrintStatus'):continue  # Internal diagnostic action.
+                    raise ValueError('Missing action label: '+table+' '+action)
+                ident,zh = title_pair
+                if table == 'kOverlayReloadEditItems' and action.endswith('::CycleColor'):
+                    label = next(m for m in UI.finditer(source) if m[1]=='OverlayProgressColor')
+                    ident,zh=label[1],wide(label[2])
+                if table == 'kMenuRootItems' and 'OpenSearch' in action: continue
+                hint = None
+                for a,b in zip(member_names,member_names[1:]):
+                    if ('hint' in a.lower() or 'desc' in a.lower()) and item.get(a,'').startswith('UiId::') and item.get(b,'').startswith('L"'):
+                        hint=(item[a][6:],wide(item[b]));break
+                target = item.get('targetPage',item.get('page','-1'))
+                try: target = number(target)
+                except ValueError: target = -1
+                if target < 0: target=action_targets.get(action,-1)
+                sub,row = divmod(index,9);row += 1
+                if table == 'kSoundVolumeMenuItems':
+                    if index < 7: sub,row=0,index+3
+                    else:
+                        rest=index-7
+                        sub,row=1+rest//9,rest%9+1
+                if table == 'kSoundVolumeAuxMenuItems':
+                    content=len(array_rows(source,'kSoundVolumeMenuItems'))+index
+                    if content < 7: sub,row=0,content+3
+                    else:
+                        rest=content-7
+                        sub,row=1+rest//9,rest%9+1
+                # Extra listen rows continue after the first full page of main items.
+                if table == 'kLocalListenExtraMenuItems':
+                    content=len(array_rows(source,'kLocalListenMenuItems'))+index
+                    sub,row=divmod(content,9);row += 1
+                if table_targets is not None and not is_diagnostic_label(ident):
+                    destination = (target, 0, 0) if target >= 0 else (page, sub, row)
+                    table_targets.setdefault(table, []).append((ident, *destination))
+                add(page,sub,row,ident,zh,hint,action,target,True)
+                if table == "kHudSuiteParts" and page_name == "kMenuPageSignalParts":
+                    add(number("kMenuPageKoiParts"),sub,row,ident,zh,hint,action,target,True)
+                    add(number("kMenuPageOrbitParts"),sub,row,ident,zh,hint,action,target,True)
+                    add(number("kMenuPageDeadPrintParts"),sub,row,ident,zh,hint,action,target,True)
     # Native chat and console share one target-filtered source table.
     native = resolve_core_asset('skeeto_nativeui_menu.h').read_text(encoding='utf-8-sig')
     for target,page_name in enumerate(('kMenuPageChatUi','kMenuPageConsoleUi')):
@@ -568,15 +581,7 @@ def build(*, table_targets=None):
     for label,(ident,text) in enumerate(radar_names[1:],1):
         sub,row=divmod(label-1,9)
         add(number('kMenuPageSupplyRadarItems'),sub,row+1,ident,wide(text),primary=True)
-    # The kill HUD row-settings page: line toggles get their names at runtime;
-    # the Tank count mode is the stable row after them.
-    elim_source = resolve_core_asset('skeeto_elim_menu.h').read_text(encoding='utf-8-sig')
-    elim_rows = array_rows(elim_source, 'kElimLinesMenuItems')
-    tank_row = [n for n, item in enumerate(elim_rows) if any(value.endswith('::CycleTankMode') for value in item)]
-    if len(tank_row) != 1: raise ValueError('Kill HUD row settings must list the Tank count mode once')
-    tank_label = next(m for m in UI.finditer(elim_source) if m[1] == 'ElimTankModeRow')
-    sub, row = divmod(tank_row[0], 9)
-    add(number('kMenuPageElimLines'), sub, row + 1, 'ElimTankModeRow', wide(tank_label[2]), primary=True)
+    # Kill HUD line toggles are named at runtime and stay out of the catalog.
     occupied={(r['page'],r['sub'],r['row']) for r in raw}
     for pages,condition,part in branches:
         if 'OverlayHudEditPage(g_menuPage)' in condition:continue # Fully described by the three edit tables.

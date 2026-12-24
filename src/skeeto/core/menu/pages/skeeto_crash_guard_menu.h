@@ -19,12 +19,13 @@
 extern std::atomic_bool g_cacheOffloadReportRequested;
 
 bool CrashGuardHubMenuKey(int digit);
+bool CacheHudMenuAdjust(int dir);
 
-enum class CacheOffloadMenuAction : unsigned char { Toggle, Reclaim, Report, ToggleHud, CycleHudScale, ResetHudPosition };
+enum class CacheOffloadMenuAction : unsigned char { Toggle, Reclaim, Report, ToggleHud, AdjustHudScale, ResetHudPosition };
 struct CacheOffloadMenuItem { CacheOffloadMenuAction action; };
 static constexpr CacheOffloadMenuItem kCacheOffloadMenuItems[] = {
 	{CacheOffloadMenuAction::Toggle}, {CacheOffloadMenuAction::Reclaim}, {CacheOffloadMenuAction::Report},
-	{CacheOffloadMenuAction::ToggleHud}, {CacheOffloadMenuAction::CycleHudScale}, {CacheOffloadMenuAction::ResetHudPosition},
+	{CacheOffloadMenuAction::ToggleHud}, {CacheOffloadMenuAction::AdjustHudScale}, {CacheOffloadMenuAction::ResetHudPosition},
 };
 
 template <class Line, class Rule, class Footer, class OnOff, class Col>
@@ -195,10 +196,10 @@ line(y,g_optCacheOffload?col(g_optCacheOffloadHud):cMuted,buf);y+=MenuDesignLine
 y=SurfWrapDesign(y,cHint,UiText(UiId::CacheHudToggleHint,L"默认关闭，依赖缓存搬运总开关。当前外置不等于 AV 净节省；设置页显示标为示例的演示数据。"),MenuHintGap());y+=8;
 break;
 }
-case CacheOffloadMenuAction::CycleHudScale: {
+case CacheOffloadMenuAction::AdjustHudScale: {
 swprintf_s(buf,192,UiText(UiId::CacheHudSize,L"[5] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift+`-`/`=`"),g_cacheHudScale,g_cacheHudFont);
 MenuRenumberItem(buf,_countof(buf),digit);
-line(y,g_optCacheOffload?cAdjust:cMuted,buf);y+=MenuDesignLineH()+4;
+line(y,g_optCacheOffload?MenuShortcutLabel(buf,_countof(buf),digit,cAdjust):cMuted,buf);y+=MenuDesignLineH()+4;
 y=SurfWrapDesign(y,cHint,UiText(UiId::CacheHudSizeHint,L"方向键全屏挪位置，Shift 大步。维护均/峰为最近窗口，取回峰为本次启动观测最高值；仅覆盖本模块计时范围。"),MenuHintGap());y+=8;
 break;
 }

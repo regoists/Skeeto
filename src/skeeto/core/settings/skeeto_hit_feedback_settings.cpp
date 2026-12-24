@@ -159,9 +159,17 @@ static void HitFeedbackSettingsLoad(const char* key, const char* value) {
 	}
 }
 
+static void HitFeedbackClaims(void* ctx, SkeetoSettingsVisitFn visit) {
+	static const char* const keys[] = {
+		"ci_kill_voice_id", "si_kill_voice_id", "ci_style_id", "si_style_id", "ff_style_id", "fx_style_id",
+		"feedback_json_limit", "hit_feedback", "ci_style", "si_style", "pt_disp_warm"
+	};
+	SkeetoSettingsVisitLiteral(ctx, visit, keys, 11);
+}
+
 struct HitFeedbackSettingsReg {
 	HitFeedbackSettingsReg() {
-		SkeetoSettingsRegisterFields("hit_feedback", kHitFeedbackFields, &HitFeedbackSettingsLoad, &HitFeedbackSettingsReset);
+		SkeetoSettingsRegisterFields("hit_feedback", kHitFeedbackFields, &HitFeedbackSettingsLoad, &HitFeedbackSettingsReset, false, &HitFeedbackClaims);
 	}
 };
 static HitFeedbackSettingsReg g_hitFeedbackSettingsReg;

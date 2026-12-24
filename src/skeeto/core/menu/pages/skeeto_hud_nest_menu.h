@@ -42,7 +42,7 @@ void ItemHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLO
 			break;
 		case PosScaleHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::Text_de54c72e, L"[2] 整体大小 【%d%%】  `-`/`=`"), g_itemHudScale);
-			rowColor = cAdjust;
+			rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 			break;
 		case PosScaleHudMenuAction::ResetPosition:
 			wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_6b2896d5, L"[3] 复位位置（准星右侧）"), _TRUNCATE);

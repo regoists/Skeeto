@@ -52,7 +52,15 @@ bool StockHudMenuKey(int digit) {
 
 bool KillStreakHudMenuAdjust(int dir) {
 	if (g_menuPage != kMenuPageKillStreakHud) return false;
-	if (MenuCtrlHeldBridge()) {
+	const auto* selected = MenuRowAt(kKillStreakHudMenuItems, g_menuSub, MenuChoiceDigit());
+	if (selected && selected->action == KillStreakHudMenuAction::CycleWindow) {
+		CycleKillStreakWindow(dir);
+		KillStreakHudClear();
+		SaveSettings();
+	} else if (selected && selected->action == KillStreakHudMenuAction::CycleStyle) {
+		CycleKillStreakHudStyle(dir);
+		SaveSettings();
+	} else if (MenuCtrlHeldBridge()) {
 		g_killStreakHudFontCount = ClampAdd(g_killStreakHudFontCount, dir * kHudFontStep, kHudFontMin, kHudFontMax);
 		g_killStreakCountFont = 0;
 		HudClampFont(&g_killStreakHudFontCount);
@@ -83,9 +91,7 @@ bool KillStreakHudMenuKey(int digit) {
 		if (!g_optKillStreakHud) KillStreakHudClear();
 		break;
 	case KillStreakHudMenuAction::CycleWindow:
-		CycleKillStreakWindow();
-		KillStreakHudClear();
-		break;
+		return MenuSelectChoice(digit);
 	case KillStreakHudMenuAction::ToggleSound:
 		if (!g_optKillStreakSound) {
 			if (!KillStreakSoundPick(false)) {
@@ -107,16 +113,13 @@ bool KillStreakHudMenuKey(int digit) {
 		if (g_optKillStreakSound) PlayHitSound(g_killStreakSound);
 		break;
 	case KillStreakHudMenuAction::CycleStyle:
-		CycleKillStreakHudStyle();
-		break;
+		return MenuSelectChoice(digit);
 	case KillStreakHudMenuAction::ResetPosition:
 		KillStreakHudResetPos();
 		Log("menu: kill streak hud pos reset");
 		break;
 	case KillStreakHudMenuAction::AdjustScale:
-		g_killStreakHudScale = CycleStepBridge(g_killStreakHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-		g_killStreakHudScale = HudClampScale(g_killStreakHudScale);
-		break;
+		return MenuSelectChoice(digit);
 	default:
 		return true;
 	}

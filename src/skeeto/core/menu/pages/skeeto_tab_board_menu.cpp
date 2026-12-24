@@ -160,9 +160,7 @@ static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 		if (!item) return true;
 		switch (item->action) {
 		case ChapStatsSizeMenuAction::AdjustScale:
-			g_chapStatsSettings.scale = HudClampScale(CycleStepBridge(
-				g_chapStatsSettings.scale, kHudScaleMin, kHudScaleMax, kHudScaleStep));
-			break;
+			return MenuSelectChoice(digit);
 		case ChapStatsSizeMenuAction::ToggleResolutionScale:
 			g_chapStatsSettings.resScale = !g_chapStatsSettings.resScale;
 			break;
@@ -228,10 +226,7 @@ static bool TabBoardHubMenuKeyImpl(int digit, int dir) {
 			if (!g_chapStatsSettings.scoreHud) ChapStatsClearScoreToasts();
 			break;
 		case ChapStatsScoreHudMenuAction::AdjustScale:
-			g_chapStatsSettings.scoreHudScale = CycleStepBridge(
-				g_chapStatsSettings.scoreHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			g_chapStatsSettings.scoreHudScale = HudClampScale(g_chapStatsSettings.scoreHudScale);
-			break;
+			return MenuSelectChoice(digit);
 		case ChapStatsScoreHudMenuAction::ResetPosition:
 			g_chapStatsSettings.scoreHudAbs = false;
 			g_chapStatsSettings.scoreHudOffX = 0;

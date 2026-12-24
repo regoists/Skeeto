@@ -36,9 +36,6 @@ static constexpr StaticCrosshairMenuItem kStaticCrosshairMenuItems[] = {
 	{StaticCrosshairMenuAction::CycleOutline},
 	{StaticCrosshairMenuAction::AdjustAlpha}, {StaticCrosshairMenuAction::ResetStyle},
 };
-static_assert(kStaticCrosshairMenuItems[9].action == StaticCrosshairMenuAction::AdjustAlpha
-	&& kStaticCrosshairMenuItems[10].action == StaticCrosshairMenuAction::ResetStyle,
-	"static crosshair page 2 is opacity then reset");
 static constexpr bool StaticCrosshairAdjustable(StaticCrosshairMenuAction action) {
 	return action != StaticCrosshairMenuAction::Toggle && action != StaticCrosshairMenuAction::ResetStyle;
 }

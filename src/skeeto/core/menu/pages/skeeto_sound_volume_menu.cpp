@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_sound_volume_menu.h"
+#include "menu/shell/skeeto_menu_shell_externs.h"
 #include "clientux/system/skeeto_sound_volume_runtime.h"
 #include "bus/skeeto_hub_menu_externs.h"
 #include "platform/skeeto_background.h"
@@ -9,6 +10,40 @@
 #include "bus/skeeto_host.h"
 
 unsigned long MenuOutlineTipFont(unsigned long* slot, int* epoch);
+
+static void MenuAdjustSoundVolume(int delta) {
+	int* value = SoundVolumePercentPtr(g_soundVolumeMenuSel);
+	if (!value) return;
+	*value += delta;
+	ClientUxSettingsClampVolumes();
+	AudioMixerPushConVars();
+	SaveSettings();
+	Log("menu: classifiedSoundVolume selection=%d value=%d", g_soundVolumeMenuSel, *value);
+	EngClientCmd("play buttons/button14");
+}
+
+static void MenuAdjustAudioMixerAux(int delta) {
+	const SoundVolumeAuxMenuItem* item = SoundVolumeAuxItemForSelection(g_soundVolumeAuxSel);
+	if (!item || item->action == SoundVolumeAuxAction::OpenDspLock) return;
+	const SoundVolumeAuxAction action = item->action;
+	if (action == SoundVolumeAuxAction::AdjustHitFeedback) {
+		g_optSfxVol += delta;
+		MenuShellClampSfxVol();
+		AudioMixerPushConVars();
+	} else if (action == SoundVolumeAuxAction::AdjustLastMusic) {
+		LastMusicAdjustVolume(delta);
+	} else if (action == SoundVolumeAuxAction::AdjustSafeMusic) {
+		SafeMusicAdjustVolume(delta);
+	} else {
+		g_backgroundVolume += delta;
+		if (g_backgroundVolume < 0) g_backgroundVolume = 0;
+		if (g_backgroundVolume > 100) g_backgroundVolume = 100;
+		SkeetoBackgroundSetVolume(g_backgroundVolume);
+		BackgroundPushVolumeConVar(g_backgroundVolume);
+	}
+	SaveSettings();
+	EngClientCmd("play buttons/button14");
+}
 
 bool SoundVolumeMenuAdjust(int direction) {
 	if (g_menuPage != kMenuPageSoundVolume) return false;

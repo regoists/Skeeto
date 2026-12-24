@@ -445,9 +445,7 @@ bool NetGraphHudMenuKey(int digit) {
 		g_netGraphHudDetail = g_netGraphHudDetail ? 0 : 1;
 		break;
 	case NetGraphHudMenuAction::AdjustScale:
-		g_netGraphHudScale = MenuHudScaleCycle(g_netGraphHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-		g_netGraphHudScale = HudClampScale(g_netGraphHudScale);
-		break;
+		return MenuSelectChoice(digit);
 	case NetGraphHudMenuAction::ResetPosition:
 		g_netGraphHudAlign = 0;
 		g_netGraphHudAbs = false;

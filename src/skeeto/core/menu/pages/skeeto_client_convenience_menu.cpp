@@ -77,8 +77,14 @@ bool ClientConvenienceMenuKey(int digit) {
 
 bool ForceCvarMenuAdjust(int direction) {
 	if (g_menuPage != kMenuPageForceCvar) return false;
-	if (g_menuSub == 0)
-		MenuAdjustFlashlightBrightnessForMenu(direction);
+	if (g_menuSub != 0) return false;
+g_clientFlashlightBrightnessQ += direction;
+	if (g_clientFlashlightBrightnessQ < 0) g_clientFlashlightBrightnessQ = 0;
+	if (g_clientFlashlightBrightnessQ > 12) g_clientFlashlightBrightnessQ = 12;
+	ClientUxApplyForceCvars(true);
+	SaveSettings();
+	Log("menu: flashlightBrightness=%.2f", (double)g_clientFlashlightBrightnessQ * 0.25);
+	EngClientCmd("play buttons/button14");
 	return true;
 }
 

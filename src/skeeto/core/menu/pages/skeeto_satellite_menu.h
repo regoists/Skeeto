@@ -65,26 +65,26 @@ void ControlHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, C
 		case ControlHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
 				g_capHudSettings.scale, g_capHudSettings.font);
-			rowColor = cAdjust;
+			rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 			break;
 		case ControlHudMenuAction::ResetPosition:
 			wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_f7cd8255, L"[3] 复位位置"), _TRUNCATE);
 			break;
 		case ControlHudMenuAction::CycleCapHunter:
 			swprintf_s(buf, 192, UiText(UiId::Text_8429ffc1, L"[%d] %s 背景 【%s】"), digit, kCapMenuNames[0], CapHudColorName(0));
-			rowColor = CapHudColor(kTeamCapHunter);
+			rowColor = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 			break;
 		case ControlHudMenuAction::CycleCapJockey:
 			swprintf_s(buf, 192, UiText(UiId::Text_8429ffc1, L"[%d] %s 背景 【%s】"), digit, kCapMenuNames[1], CapHudColorName(1));
-			rowColor = CapHudColor(kTeamCapJockey);
+			rowColor = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 			break;
 		case ControlHudMenuAction::CycleCapSmoker:
 			swprintf_s(buf, 192, UiText(UiId::Text_8429ffc1, L"[%d] %s 背景 【%s】"), digit, kCapMenuNames[2], CapHudColorName(2));
-			rowColor = CapHudColor(kTeamCapSmoker);
+			rowColor = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 			break;
 		case ControlHudMenuAction::CycleCapCharger:
 			swprintf_s(buf, 192, UiText(UiId::Text_8429ffc1, L"[%d] %s 背景 【%s】"), digit, kCapMenuNames[3], CapHudColorName(3));
-			rowColor = CapHudColor(kTeamCapCharger);
+			rowColor = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 			break;
 		default:
 			buf[0] = L'\0';
@@ -125,7 +125,7 @@ void RescueProgressHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cT
 		case PosScaleHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
 				g_revHudScale, g_revHudFont);
-			rowColor = cAdjust;
+			rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 			break;
 		case PosScaleHudMenuAction::ResetPosition:
 			wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_f7cd8255, L"[3] 复位位置"), _TRUNCATE);
@@ -168,12 +168,12 @@ void InteractHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, 
 			break;
 		case InteractHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::TextInteractHudScale, L"[2] 整体大小 【%d%%】  `-`/`=`"), g_interactHudScale);
-			rowColor = cAdjust;
+			rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 			break;
 		case InteractHudMenuAction::CycleStyle:
 			swprintf_s(buf, 192, L"[%d] %s [%s]", digit,
 				UiText(UiId::InteractionBarStyle, L"进度条样式"), InteractionStyleName(g_selfInteractionStyle));
-			rowColor = cAdjust;
+			rowColor = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 			break;
 		case InteractHudMenuAction::ResetPosition:
 			wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_f7cd8255, L"[3] 复位位置"), _TRUNCATE);
@@ -254,7 +254,7 @@ void AdrenalineHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle
 			case AdrenalineHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
 					g_adrenHudScale, g_adrenHudFont);
-				rowColor = cAdjust;
+				rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 				break;
 			case AdrenalineHudMenuAction::ResetPosition:
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_f7cd8255, L"[3] 复位位置"), _TRUNCATE);
@@ -303,7 +303,7 @@ void ShoveHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 			case ShoveHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
 					g_shoveHudScale, g_shoveHudFont);
-				rowColor = cAdjust;
+				rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 				break;
 			case ShoveHudMenuAction::ToggleTexture:
 				swprintf_s(buf, _countof(buf), UiText(UiId::ShoveHudStyle, L"[4] 显示样式 %s"),
@@ -366,7 +366,7 @@ void HazardHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, CO
 			case HazardHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::Text_026b97c8, L"[4] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
 					g_hazHudScale, g_hazHudFont);
-				rowColor = cAdjust;
+				rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 				break;
 			case HazardHudMenuAction::ResetPosition:
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_a45cebb1, L"[5] 复位位置"), _TRUNCATE);
@@ -432,15 +432,15 @@ void FireGateHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, 
 				rowColor = MenuToggleRgb(g_optFireGateHud);
 				break;
 			case FireGateHudMenuAction::CycleSize:
-				swprintf_s(buf, 192, UiText(UiId::Text_aad393ab, L"[2] 半径 【%d】  也可按 - / = 调节"), g_fireGateHudSize);
-				rowColor = cAdjust;
+				swprintf_s(buf, 192, UiText(UiId::Text_aad393ab, L"[2] 半径 【%d】"), g_fireGateHudSize);
+				rowColor = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 				break;
 			case FireGateHudMenuAction::ResetPosition:
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_f7cd8255, L"[3] 复位位置"), _TRUNCATE);
 				break;
 			case FireGateHudMenuAction::CycleSide:
 				swprintf_s(buf, 192, UiText(UiId::Text_2283d23c, L"[4] 环位置 【%s】  下→上→左→右"), FireGateHudSideLabel());
-				rowColor = RGB(180, 220, 255);
+				rowColor = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 				break;
 			case FireGateHudMenuAction::ToggleReload:
 				swprintf_s(buf, 192, UiText(UiId::FireGateReloadToggle, L"[5] 换弹进度 %s"), MenuOnOff(g_fireGateHudReload));

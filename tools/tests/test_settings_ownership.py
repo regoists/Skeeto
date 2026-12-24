@@ -143,6 +143,7 @@ static const SkeetoSettingsField kFirst[] = {
     SkeetoField("atomic", g_atomic),
 };
 static const SkeetoSettingsField kSecond[] = { SkeetoField("STEP", g_other) };
+static void FirstClaims(void* ctx, SkeetoSettingsVisitFn visit) { visit(ctx, "name"); }
 
 static std::string Saved() {
     FILE* f = nullptr;
@@ -164,8 +165,111 @@ static std::string Read(const char* path) {
     return text;
 }
 
-int main() {
-    assert(SkeetoSettingsRegisterFields("first", kFirst));
+static void WriteOriginal(const char* path, std::string& original) {
+    FILE* f = nullptr;
+    assert(!fopen_s(&f, path, "wb") && f);
+    fputs("step=4\r\nplayer_note=keep\r\n", f);
+    fclose(f);
+    original = Read(path);
+}
+
+static bool SaveBlocked(const char* path, const std::string& original) {
+    {
+        SettingsFileSave save(path);
+        if (!save.Stream() || SkeetoSettingsSaveAll(save.Stream())) return false;
+    }
+    return Read(path) == original;
+}
+
+static bool g_suite = false, g_suiteOther = true;
+static int g_alias = 3;
+static void SuiteSave(FILE* f) { fprintf(f, "hud_signal_crosshair=%d\n", g_suite ? 1 : 0); }
+static void SuiteLoad(const char* key, const char* value) {
+    if (!_stricmp(key, "hud_signal_crosshair")) g_suite = atoi(value) != 0;
+}
+static void SuiteClaims(void* ctx, SkeetoSettingsVisitFn visit) { char key[48] = "hud_signal_crosshair";
+    visit(ctx, key);
+    strcpy_s(key, "hud_signal_mission");
+    visit(ctx, key); }
+static void SuiteClaimsCase(void* ctx, SkeetoSettingsVisitFn visit) { visit(ctx, "HUD_SIGNAL_CROSSHAIR"); }
+static void OtherSuiteSave(FILE* f) { fprintf(f, "hud_signal_crosshair=%d\n", g_suiteOther ? 1 : 0); }
+static void OtherSuiteLoad(const char* key, const char* value) {
+    if (!_stricmp(key, "hud_signal_crosshair")) g_suiteOther = atoi(value) != 0;
+}
+static void OptionalSave(FILE*) {}
+static void OptionalLoad(const char*, const char*) {}
+static void OptionalClaims(void* ctx, SkeetoSettingsVisitFn visit) { visit(ctx, "optional_suite_key"); }
+static void PanelClaims(void* ctx, SkeetoSettingsVisitFn visit) { visit(ctx, "panel_bg"); }
+static void PanelSave(FILE* f) { fputs("panel_bg=1\n", f); }
+static void PanelLoad(const char*, const char*) {}
+static void NoClaimsSave(FILE* f) { fputs("orphan=1\n", f); }
+static void NoClaimsLoad(const char*, const char*) {}
+
+static const SkeetoSettingsField kCross[] = { SkeetoField("hud_signal_crosshair", g_toggle) };
+static const SkeetoSettingsField kAliasOwner[] = { SkeetoField("step", g_step), SkeetoField("old_step", g_alias).Alias() };
+static const SkeetoSettingsField kAliasClash[] = { SkeetoField("old_step", g_other) };
+static const SkeetoSettingsField kOptional[] = { SkeetoField("optional_suite_key", g_toggle) };
+static const SkeetoSettingsField kPanelField[] = { SkeetoField("panel_extra", g_toggle) };
+
+static int Collide(const char* mode) {
+    const char* path = "ownership.ini";
+    std::string original;
+    WriteOriginal(path, original);
+    const bool customFirst = !strcmp(mode, "custom-then-field") || !strcmp(mode, "custom-then-custom")
+        || !strcmp(mode, "case-custom-first") || !strcmp(mode, "agree");
+    if (!strcmp(mode, "missing-claims")) {
+        assert(!SkeetoSettingsRegister({ "orphan", &NoClaimsSave, &NoClaimsLoad, nullptr, nullptr, 0, false, nullptr }));
+    } else if (!strcmp(mode, "absent")) {
+        assert(SkeetoSettingsRegister({ "optional", &OptionalSave, &OptionalLoad, nullptr, nullptr, 0, false, &OptionalClaims }));
+        assert(!SkeetoSettingsRegisterFields("field", kOptional));
+    } else if (!strcmp(mode, "field-then-custom") || customFirst) {
+        if (!strcmp(mode, "agree")) g_suite = g_toggle = true;
+        if (customFirst)
+            assert(SkeetoSettingsRegister({ "suite", &SuiteSave, &SuiteLoad, nullptr, nullptr, 0, false,
+                !strcmp(mode, "case-custom-first") ? &SuiteClaimsCase : &SuiteClaims }));
+        else
+            assert(SkeetoSettingsRegisterFields("field", kCross));
+        if (!strcmp(mode, "custom-then-custom"))
+            assert(!SkeetoSettingsRegister({ "other", &OtherSuiteSave, &OtherSuiteLoad, nullptr, nullptr, 0, false, &SuiteClaims }));
+        else if (customFirst)
+            assert(!SkeetoSettingsRegisterFields("field", kCross));
+        else
+            assert(!SkeetoSettingsRegister({ "suite", &SuiteSave, &SuiteLoad, nullptr, nullptr, 0, false, &SuiteClaims }));
+    } else if (!strcmp(mode, "alias")) {
+        assert(SkeetoSettingsRegisterFields("alias", kAliasOwner));
+        assert(!SkeetoSettingsRegisterFields("clash", kAliasClash));
+    } else if (!strcmp(mode, "owns")) {
+        assert(SkeetoSettingsRegister({ "panel", &PanelSave, &PanelLoad, nullptr, nullptr, 0, false, &PanelClaims }));
+        assert(SkeetoSettingsRegisterFields("extra", kPanelField));
+        return 0;
+    } else if (!strcmp(mode, "clean")) {
+        assert(SkeetoSettingsRegister({ "suite", &SuiteSave, &SuiteLoad, nullptr, nullptr, 0, false, &SuiteClaims }));
+        SkeetoSettingsLoadLine("hud_signal_crosshair=1\n");
+        assert(g_suite);
+        FILE* f = nullptr;
+        assert(!fopen_s(&f, path, "wb") && f);
+        assert(SkeetoSettingsSaveAll(f));
+        fclose(f);
+        const std::string saved = Read(path);
+        int hits = 0;
+        for (size_t at = 0; (at = saved.find("hud_signal_crosshair=", at)) != std::string::npos; ++at) ++hits;
+        assert(hits == 1);
+        return 0;
+    } else {
+        return 2;
+    }
+    const auto failure = SkeetoSettingsFirstRegistrationFailure();
+    assert(failure.reason && (!strcmp(failure.reason, "duplicate key") || !strcmp(failure.reason, "missing key claims")));
+    SkeetoSettingsLoadLine("hud_signal_crosshair=1\n");
+    if (!strcmp(mode, "field-then-custom") || !strcmp(mode, "custom-then-custom"))
+        assert(failure.key && !strcmp(failure.key, "hud_signal_crosshair"));
+    assert(SaveBlocked(path, original));
+    return 0;
+}
+
+int main(int argc, char** argv) {
+    if (argc > 1) return Collide(argv[1]);
+    assert(SkeetoSettingsRegisterFields("first", kFirst, nullptr, nullptr, false, &FirstClaims));
     const std::string defaults = Saved();
     // Table order is file order; aliases are never written.
     assert(defaults == "toggle=1\nstep=3\nname=x\nstrict=5\nkept=7\natomic=2\n");
@@ -223,7 +327,14 @@ def runtime_checks():
         modules = ("skeeto_settings_registry.cpp", "skeeto_settings_fields.cpp", "skeeto_settings_file_save.cpp")
         compile_cpp([write_cpp(work / "fixture.cpp", PROGRAM), *(CORE / "settings" / m for m in modules)],
                     exe, flags=CPP17, includes=[CORE])
-        check_fixture(exe, work)
+        check_fixture(exe)
+        for mode in ("field-then-custom", "custom-then-field", "custom-then-custom", "case-custom-first",
+                     "agree", "alias", "absent", "owns", "missing-claims", "clean"):
+            case = work / mode
+            case.mkdir()
+            copied = case / exe.name
+            copied.write_bytes(exe.read_bytes())
+            check_fixture(copied, mode)
 
 
 def main():

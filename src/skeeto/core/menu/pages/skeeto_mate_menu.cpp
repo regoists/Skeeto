@@ -25,9 +25,7 @@ bool MateAlertHudMenuKey(int digit) {
 		g_mateAlertTexture[kind] = !g_mateAlertTexture[kind];
 		break;
 	case MateAlertMenuAction::AdjustScale:
-		g_matePlace[kind].scale = MenuHudScaleCycle(g_matePlace[kind].scale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-		g_matePlace[kind].scale = HudClampScale(g_matePlace[kind].scale);
-		break;
+		return MenuSelectChoice(digit);
 	case MateAlertMenuAction::ResetPosition:
 		MateAlertResetKind(kind);
 		break;

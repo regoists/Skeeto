@@ -10,8 +10,12 @@ from test_support.harness import CORE, block, check_fixture, compile_cpp, write_
 
 FIXTURE = r'''
 #include <Windows.h>
+#include <atomic>
 #include <cassert>
 #include "settings/skeeto_settings_save_schedule.h"
+
+static std::atomic_bool g_menuHoldReset{false};
+void MenuCancelHudHold() { g_menuHoldReset.store(true, std::memory_order_release); }
 
 static DWORD now = 1000;
 static DWORD TestTick() { return now; }
@@ -39,7 +43,6 @@ static int held = 0;
 static bool shift = false;
 static SHORT TestKey(int vk) { return (held && vk == VK_RIGHT) || (shift && vk == VK_SHIFT) ? (SHORT)0x8000 : 0; }
 #define GetAsyncKeyState TestKey
-
 static int HudPositionStep(bool fast) { return fast ? 32 : 1; }
 using MenuMoveOp = void (*)(int, int, bool);
 static int ClampAdd(int v, int d, int lo, int hi) { v += d; if (v < lo) v = lo; if (v > hi) v = hi; return v; }

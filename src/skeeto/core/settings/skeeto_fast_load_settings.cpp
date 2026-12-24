@@ -54,9 +54,14 @@ static const SkeetoSettingsField kFastLoadFields[] = {
 	SkeetoField("fast_load_read_ahead", g_fastLoadSettings.readAhead),
 };
 
+static void FastLoadClaims(void* ctx, SkeetoSettingsVisitFn visit) {
+	visit(ctx, "fast_load_master");
+	visit(ctx, "fast_load_async");
+}
+
 struct FastLoadSettingsReg {
 	FastLoadSettingsReg() {
-		SkeetoSettingsRegisterFields("fast_load", kFastLoadFields, &FastLoadCustomLoad, &FastLoadSettingsReset);
+		SkeetoSettingsRegisterFields("fast_load", kFastLoadFields, &FastLoadCustomLoad, &FastLoadSettingsReset, false, &FastLoadClaims);
 	}
 };
 static FastLoadSettingsReg g_fastLoadSettingsReg;

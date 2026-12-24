@@ -137,9 +137,17 @@ static void TeamWorldHudSettingsReset() {
 	TeamHudResetPos();
 }
 
+static void TeamWorldHudClaims(void* ctx, SkeetoSettingsVisitFn visit) {
+	static const char* const keys[] = {
+		"world_notice_texture_styles", "world_rock_skeet_texture", "world_extra_notice_texture_styles",
+		"teamhud_x", "teamhud_y"
+	};
+	SkeetoSettingsVisitLiteral(ctx, visit, keys, 5);
+}
+
 struct TeamWorldHudSettingsReg {
 	TeamWorldHudSettingsReg() {
-		SkeetoSettingsRegisterFields("team_world_hud", kTeamWorldHudFields, &TeamWorldHudSettingsLoad, &TeamWorldHudSettingsReset, true);
+		SkeetoSettingsRegisterFields("team_world_hud", kTeamWorldHudFields, &TeamWorldHudSettingsLoad, &TeamWorldHudSettingsReset, true, &TeamWorldHudClaims);
 	}
 };
 static TeamWorldHudSettingsReg g_teamWorldHudSettingsReg;

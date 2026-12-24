@@ -1,4 +1,5 @@
 #pragma once
+#include "menu/shell/skeeto_menu_route_dispatch.h"
 #include "hud/satellite/skeeto_elim_hud.h"
 #include "settings/skeeto_elim_hud_settings.h"
 #include "menu/shell/skeeto_menu_page.h"
@@ -14,23 +15,24 @@
 
 enum class ElimHudMenuAction : unsigned char {
 	Toggle, CycleMode, AdjustScale, CycleLang, CyclePreset, OpenLineSettings, ResetCounts, CycleNumStyle, ToggleTexture,
+	CycleTankMode, TogglePositionEdit,
 };
 struct ElimHudMenuItem { ElimHudMenuAction action; };
 inline constexpr ElimHudMenuItem kElimHudMenuItems[] = {
 	{ElimHudMenuAction::Toggle}, {ElimHudMenuAction::CycleMode}, {ElimHudMenuAction::AdjustScale},
 	{ElimHudMenuAction::CycleLang}, {ElimHudMenuAction::CyclePreset}, {ElimHudMenuAction::OpenLineSettings},
 	{ElimHudMenuAction::ResetCounts}, {ElimHudMenuAction::CycleNumStyle}, {ElimHudMenuAction::ToggleTexture},
+	{ElimHudMenuAction::CycleTankMode}, {ElimHudMenuAction::TogglePositionEdit},
 };
-// Row-settings page: one toggle per HUD line, then the Tank count mode.
-enum class ElimLinesMenuAction : unsigned char { ToggleLine, CycleTankMode };
+// Row-settings page: one toggle per HUD line.
+enum class ElimLinesMenuAction : unsigned char { ToggleLine };
 struct ElimLinesMenuItem { ElimLinesMenuAction action; int line; };  // line: ElimLineOn index
 inline constexpr ElimLinesMenuItem kElimLinesMenuItems[] = {
 	{ElimLinesMenuAction::ToggleLine, 0}, {ElimLinesMenuAction::ToggleLine, 1}, {ElimLinesMenuAction::ToggleLine, 2},
 	{ElimLinesMenuAction::ToggleLine, 3}, {ElimLinesMenuAction::ToggleLine, 4}, {ElimLinesMenuAction::ToggleLine, 5},
 	{ElimLinesMenuAction::ToggleLine, 6}, {ElimLinesMenuAction::ToggleLine, 7},
-	{ElimLinesMenuAction::CycleTankMode, -1},
 };
-static_assert(_countof(kElimLinesMenuItems) == kElimLineCount + 1, "one row per HUD line plus the Tank count mode");
+static_assert(_countof(kElimLinesMenuItems) == kElimLineCount, "one row per HUD line");
 
 enum class InstrumentHudMenuAction : unsigned char { Toggle, AdjustScale, ResetPosition, ToggleTexture };
 struct InstrumentHudMenuItem { InstrumentHudMenuAction action; };
@@ -73,16 +75,18 @@ void ElimHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLO
 			break;
 		case ElimHudMenuAction::CycleMode:
 			swprintf_s(buf, 192, UiText(UiId::Text_32ae4c6e, L"[2] 统计模式 【%s】"), ElimHudMenuModeLabel());
+			rowColor = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 			break;
 		case ElimHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::Text_164c26c2, L"[3] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
 				g_elimScale, g_elimFont);
-			rowColor = cAdjust;
+			rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 			break;
 		case ElimHudMenuAction::CycleLang:
 			swprintf_s(buf, 192, UiText(UiId::Text_8787808f, L"[4] 语言 【%s】"),
 				g_elimLang == 2 ? UiText(UiId::LanguageFollow, L"跟随界面") :
 				(g_elimLang == 1 ? UiText(UiId::LanguageChinese, L"中文") : UiText(UiId::LanguageEnglish, L"英文")));
+			rowColor = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 			break;
 		case ElimHudMenuAction::CyclePreset:
 			swprintf_s(buf, 192, UiText(UiId::Text_d52dca2c, L"[5] 显示 【%s】"), ElimPresetName());
@@ -95,11 +99,21 @@ void ElimHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLO
 			break;
 		case ElimHudMenuAction::CycleNumStyle:
 			swprintf_s(buf, 192, UiText(UiId::Text_37102588, L"[8] 数字显示 【%s】"), ElimNumStyleName());
+			rowColor = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 			break;
 		case ElimHudMenuAction::ToggleTexture:
 			swprintf_s(buf, 192, UiText(UiId::MateAlertStyle, L"[2] 显示样式 【%s】"),
 				g_elimTexture ? UiText(UiId::MateAlertStyleTexture, L"贴图")
 					: UiText(UiId::MateAlertStyleDraw, L"游戏内绘制"));
+			break;
+		case ElimHudMenuAction::CycleTankMode:
+			swprintf_s(buf, 192, UiText(UiId::ElimTankModeRow, L"[1] Tank计数模式 【%s】"), ElimTankModeName());
+			break;
+		case ElimHudMenuAction::TogglePositionEdit:
+			swprintf_s(buf, 192, UiText(UiId::ElimPositionEditRow, L"[2] 调整位置 【%s】"),
+				MenuPositionEditing()
+					? UiText(UiId::ElimPositionEditOn, L"方向键移动，按 0 结束")
+					: UiText(UiId::ElimPositionEditOff, L"进入"));
 			break;
 		default:
 			buf[0] = L'\0';
@@ -116,7 +130,8 @@ void ElimHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COLO
 		case ElimHudMenuAction::CycleMode:
 			y = SurfWrapDesign(y, cHint, UiText(UiId::Text_efb06600, L"    章节不重置：回大厅清零"), MenuHintGap());
 			y = SurfWrapDesign(y, cHint, UiText(UiId::Text_0894695c, L"    持久化存储：跨地图和游戏重启保留，仅由 [7] 手动清零"), MenuHintGap());
-			y = SurfWrapDesign(y, RGB(180, 220, 255), UiText(UiId::Text_5e126387, L"    方向键全屏挪位置（按住连移，Shift 大步）"), MenuHintGap());
+			y = SurfWrapDesign(y, cHint, UiText(UiId::ElimPositionEditHint,
+				L"    左右翻页。进入「调整位置」后，方向键只移动 HUD。"), MenuHintGap());
 			break;
 		case ElimHudMenuAction::OpenLineSettings:
 			y = SurfWrapDesign(y, cHint, UiText(UiId::Text_918d713b, L"    精简/完整是快捷预设；单独开关可只留某几项"), MenuHintGap());
@@ -140,12 +155,6 @@ void ElimHudLinesMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle,
 	rule();
 	line(48, cHint, UiText(UiId::Text_8feedcb0, L"关掉的项不画在 HUD 上，计数仍累计。"));
 	for (int i = MenuRowBegin(kElimLinesMenuItems, g_menuSub); i < MenuRowEnd(kElimLinesMenuItems, g_menuSub); ++i) {
-		if (kElimLinesMenuItems[i].action == ElimLinesMenuAction::CycleTankMode) {
-			swprintf_s(buf, 192, UiText(UiId::ElimTankModeRow, L"[9] Tank计数模式 【%s】"), ElimTankModeName());
-			MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
-			line(72 + i * (MenuDesignLineH() + 10), cHint, buf);
-			continue;
-		}
 		const int statLine = kElimLinesMenuItems[i].line;
 		const bool on = ElimLineOn(statLine);
 		wchar_t row[96]{};
@@ -180,7 +189,7 @@ void SpeedHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 		case InstrumentHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
 				g_speedScale, g_speedFont);
-			rowColor = cAdjust;
+			rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 			break;
 		case InstrumentHudMenuAction::ToggleTexture:
 			swprintf_s(buf, _countof(buf), UiText(UiId::MateAlertStyle, L"[2] 显示样式 【%s】"),
@@ -229,7 +238,7 @@ void RoundTimerHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle
 		case InstrumentHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
 				g_timerScale, g_timerFont);
-			rowColor = cAdjust;
+			rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 			break;
 		case InstrumentHudMenuAction::ToggleTexture:
 			swprintf_s(buf, _countof(buf), UiText(UiId::MateAlertStyle, L"[2] 显示样式 【%s】"),

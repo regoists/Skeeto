@@ -8,8 +8,6 @@ extern bool g_debugLogLaunch;
 extern bool g_optDebugLog;
 
 extern int g_viewRollAdjSel;
-void MenuAdjustViewRoll(int delta);
-void MenuAdjustDissolveMs(int delta);
 inline constexpr int kDissMsStep = 50;
 
 void MemoryHudRequestManualClear();

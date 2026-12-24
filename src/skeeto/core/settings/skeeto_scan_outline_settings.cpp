@@ -111,9 +111,16 @@ static const SkeetoSettingsField kScanOutlineFields[] = {
 	SkeetoCustomLines(&SupplyScanColorSave),
 };
 
+static void ScanOutlineClaims(void* ctx, SkeetoSettingsVisitFn visit) {
+	static const char* const keys[] = {
+		"interact_scan_cat", "supply_scan_kinds", "supply_scan_cat", "supply_scan_color"
+	};
+	SkeetoSettingsVisitLiteral(ctx, visit, keys, 4);
+}
+
 struct ScanOutlineSettingsReg {
 	ScanOutlineSettingsReg() {
-		SkeetoSettingsRegisterFields("scan_outline", kScanOutlineFields, &ScanOutlineCustomLoad, &ScanOutlineSettingsResetDefaults);
+		SkeetoSettingsRegisterFields("scan_outline", kScanOutlineFields, &ScanOutlineCustomLoad, &ScanOutlineSettingsResetDefaults, false, &ScanOutlineClaims);
 	}
 };
 static ScanOutlineSettingsReg g_scanOutlineSettingsReg;

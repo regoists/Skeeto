@@ -31,9 +31,7 @@ bool SiWarningHudMenuKey(int digit) {
 		g_siWarnStyle = g_siWarnStyle ? 0 : 1;
 		break;
 	case SiWarningMenuAction::AdjustSize:
-		g_siWarnScale = CycleStepBridge(g_siWarnScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-		g_siWarnScale = HudClampScale(g_siWarnScale);
-		break;
+		return MenuSelectChoice(digit);
 	case SiWarningMenuAction::ResetPosition:
 		SiWarningHudResetPos();
 		break;

@@ -35,6 +35,7 @@ int main() {
     using namespace interaction_hud;
     assert(kDefaultStyle == 2);
     assert(NormalizeStyle(-1) == 2 && NormalizeStyle(3) == 3);
+    assert(NextStyle(0, -1) == 3 && NextStyle(3, -1) == 2);
     assert(NextStyle(1) == 2 && NextStyle(2) == 3 && NextStyle(3) == 0 && NextStyle(0) == 1);
     assert(!Resolve(3) && lookups == 0);
     assert(!Resolve(0) && lookups == 0);

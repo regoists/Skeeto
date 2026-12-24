@@ -26,6 +26,7 @@ struct PanelStyleColors {
 int HudScalePxPanel(int base, int scalePct, bool resScale);
 void PanelStyleSave(FILE* file, const char* prefix, const PanelStyle& style);
 bool PanelStyleLoadLine(const char* line, const char* prefix, PanelStyle* style);
+void PanelStyleVisitKeys(const char* prefix, void* ctx, void (*visit)(void*, const char*));
 void PanelStyleResolve(const PanelStyle& style, PanelStyleColors* colors);
 void PanelStyleDrawFrame(const PanelStyleColors& style, int x0, int y0, int x1, int y1, int radius, int headBottom);
 enum class PanelStyleMenuAction : unsigned char { Background, Alpha, Accent, Text, Border, Zebra, Reset };

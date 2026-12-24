@@ -59,9 +59,14 @@ static const SkeetoSettingsField kViewModelFields[] = {
 	SkeetoField("viewmodel_mirror_per_model", g_viewModelSettings.mirrorPerModel),
 };
 
+static void ViewModelClaims(void* ctx, SkeetoSettingsVisitFn visit) {
+	visit(ctx, "viewmodel_move_step");
+	visit(ctx, "viewmodel_angle_step");
+}
+
 struct ViewModelSettingsReg {
 	ViewModelSettingsReg() {
-		SkeetoSettingsRegisterFields("viewmodel", kViewModelFields, &ViewModelStepLoad, &ViewModelSettingsReset, true);
+		SkeetoSettingsRegisterFields("viewmodel", kViewModelFields, &ViewModelStepLoad, &ViewModelSettingsReset, true, &ViewModelClaims);
 	}
 };
 static ViewModelSettingsReg g_viewModelSettingsReg;

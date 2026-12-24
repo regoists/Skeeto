@@ -106,7 +106,7 @@ int main() {
 }
 ''')
 
-# Specialized page: runtime-named line toggles, then the Tank count mode that moved here.
+# Specialized page: runtime-named line toggles only. Tank mode lives on the settings page.
 elim_h = locate("skeeto_elim_menu.h").read_text(encoding="utf-8-sig")
 elim = locate("skeeto_elim_menu.cpp").read_text(encoding="utf-8-sig")
 elim_table = elim_h[elim_h.index("// Row-settings page"):elim_h.index("static_assert(_countof(kElimLinesMenuItems)")]
@@ -119,21 +119,18 @@ static int g_elimTankMode, g_elimShow = 0xFF;
 static bool ElimLineOn(int i) { return (g_elimShow & (1 << i)) != 0; }
 static void ElimSetLine(int i, bool on) { g_elimShow = on ? g_elimShow | (1 << i) : g_elimShow & ~(1 << i); }
 static void ElimFormatLine(int i, wchar_t* buf, int) { swprintf_s(buf, 96, L"line%d", i); }
-static const wchar_t* ElimTankModeName() { return g_elimTankMode ? L"all" : L"own"; }
 static void ClampElimHud() {}
 ''' + elim_table + elim_paint + block(elim, r"^bool ElimHudLinesMenuKey\(int digit\) \{") + r'''
 int main() {
     g_menuPage = kMenuPageElimLines;
     ElimHudLinesMenuPaint(Line, Nothing, Footer, 0, 0);
-    CheckDigits(kElimLineCount + 1);
+    CheckDigits(kElimLineCount);
     for (int digit = 1; digit <= kElimLineCount; ++digit) {
         assert(ElimHudLinesMenuKey(digit) && !ElimLineOn(digit - 1) && saves == digit && g_elimTankMode == 0);
     }
-    assert(ElimHudLinesMenuKey(9) && g_elimTankMode == 1 && saves == 9);
-    assert(painted.rows[8].find(L"Tank") != std::wstring::npos);
-    assert(!ElimHudLinesMenuKey(10) && saves == 9);
+    assert(!ElimHudLinesMenuKey(9) && saves == 8 && g_elimTankMode == 0);
     ElimHudLinesMenuKey(0);
-    assert(g_menuPage == kMenuPageElimHud && saves == 9);
+    assert(g_menuPage == kMenuPageElimHud && saves == 8);
 }
 ''')
 

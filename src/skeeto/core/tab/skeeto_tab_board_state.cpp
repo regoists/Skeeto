@@ -49,9 +49,15 @@ static const SkeetoSettingsField kTabBoardFields[] = {
 	SkeetoCustomLines([](FILE* f) { PanelStyleSave(f, "tab_board_style_", g_display.style); }),
 };
 
+static void TabBoardClaims(void* ctx, SkeetoSettingsVisitFn visit) {
+	visit(ctx, "tab_board");
+	visit(ctx, "tab_board_double_ms");
+	PanelStyleVisitKeys("tab_board_style_", ctx, visit);
+}
+
 struct TabBoardSettingsReg {
 	TabBoardSettingsReg() {
-		SkeetoSettingsRegisterFields("tab_board", kTabBoardFields, &TabBoardCustomLoad, &TabBoardSettingsReset, true);
+		SkeetoSettingsRegisterFields("tab_board", kTabBoardFields, &TabBoardCustomLoad, &TabBoardSettingsReset, true, &TabBoardClaims);
 	}
 };
 static TabBoardSettingsReg g_tabBoardSettingsReg;

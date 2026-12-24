@@ -3,6 +3,7 @@
 #include "settings/skeeto_settings_registry.h"
 #include "clientux/system/skeeto_bot_names.h"
 
+#include <cstdio>
 #include <cstring>
 
 bool g_optClientInfectedHp = false;
@@ -203,9 +204,19 @@ static void ClientVisualSettingsReset() {
 	g_spotlightMenuSel = 0;
 }
 
+static void ClientVisualClaims(void* ctx, SkeetoSettingsVisitFn visit) {
+	visit(ctx, "client_director_hud");
+	visit(ctx, "client_spotlight_color");
+	char key[48]{};
+	for (int i = 0; i < kBotNameCount; ++i) {
+		snprintf(key, sizeof(key), "client_bot_name_%s", kBotNameDefs[i].setting);
+		visit(ctx, key);
+	}
+}
+
 struct ClientVisualSettingsReg {
 	ClientVisualSettingsReg() {
-		SkeetoSettingsRegisterFields("client_visual", kClientVisualFields, &ClientVisualSettingsLoad, &ClientVisualSettingsReset);
+		SkeetoSettingsRegisterFields("client_visual", kClientVisualFields, &ClientVisualSettingsLoad, &ClientVisualSettingsReset, false, &ClientVisualClaims);
 	}
 };
 static ClientVisualSettingsReg g_clientVisualSettingsReg;

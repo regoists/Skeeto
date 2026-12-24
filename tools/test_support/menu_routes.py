@@ -14,6 +14,7 @@ class Route(NamedTuple):
     pages: str
     move: str
     preview: str
+    menu_paint: str
     paint: str
 
 
@@ -30,16 +31,16 @@ def parse(text: str) -> dict[str, Route]:
                 depth += 1
             elif char in ")]}":
                 depth -= 1
-            elif char == "," and depth == 1 and len(args) < 7:
+            elif char == "," and depth == 1 and len(args) < 8:
                 args.append(text[last:i].strip())
                 last = i + 1
             i += 1
         args.append(text[last:i - 1].strip())
-        page, rows, key, adjust, pages, move, preview, paint = args
+        page, rows, key, adjust, pages, move, preview, menu_paint, paint = args
         if page in routes:
             raise ValueError("duplicate menu route: " + page)
         tables = tuple(name.strip() for name in rows[1:-1].split(",") if name.strip())
-        routes[page] = Route(page, tables, key, adjust, pages, move, preview, paint)
+        routes[page] = Route(page, tables, key, adjust, pages, move, preview, menu_paint, paint)
         at = text.find(marker, i)
     return routes
 

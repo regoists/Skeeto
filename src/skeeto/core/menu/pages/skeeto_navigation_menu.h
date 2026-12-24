@@ -98,11 +98,21 @@ static constexpr bool NavCategoryItemsUnique() {
 static_assert(NavCategoryItemCount() == 4, "navigation root item count changed; review key mapping");
 static_assert(NavCategoryItemsUnique(), "duplicate navigation root target page");
 // Row arrays hold a setting index, or one of these action rows.
-static constexpr int kNavRowEditMap = -1;
+static constexpr int kNavRowEditMap = -4; // -1 is an empty digit slot.
 static constexpr int kNavRowReload = -2;
 static constexpr int kNavRowWorldEdit = -3;
 static constexpr int kNavDisplaySettings[] = {0, 50, 46, 45, 1, 2, 3, 4, 5, 6, 7, 52, kNavRowEditMap, 59};
-static_assert(kNavDisplaySettings[13] == skeeto_nav::kHeightWindowSetting);
+static_assert([]() constexpr {
+	bool height = false, edit = false;
+	for (int i = 0; i < (int)_countof(kNavDisplaySettings); ++i) {
+		const int id = kNavDisplaySettings[i];
+		if (id == kNavRowEditMap) edit = true;
+		else if (id < 0 || id >= (int)_countof(kNavUiLabels)) return false;
+		if (id == skeeto_nav::kHeightWindowSetting) height = true;
+		for (int j = 0; j < i; ++j) if (id == kNavDisplaySettings[j]) return false;
+	}
+	return height && edit;
+}(), "invalid navigation display settings");
 static constexpr int kNavDisplayItemCount = (int)_countof(kNavDisplaySettings);
 static constexpr int kNavRefreshSetting = 45;
 static constexpr int kNavStyleSetting = 46;
@@ -170,6 +180,10 @@ static int NavMenuPageRows(int page, int sub) {
 		: page == kMenuPageNavWeapons ? kNavWeaponsEndSetting - kNavWeaponsFirstSetting : 0;
 	const int remaining = count - sub * kMenuItemsPerPage;
 	return remaining < kMenuItemsPerPage ? remaining : kMenuItemsPerPage;
+}
+static bool NavMenuAdjustable(int index) {
+	return index == kNavArrowColorSetting || index == kNavShapeSetting || index == kNavStyleSetting
+		|| index == kNavItemStyleSetting || skeeto_nav::Maximum(index) != 1;
 }
 static int NavMenuPageFirstSetting(int page, int sub) {
 	if (page == kMenuPageNavDisplay) return -1;
@@ -262,9 +276,7 @@ if (categoryRoot) {
 				swprintf_s(buf, 192, UiText(UiId::NavAdjustAutoRow, L"[%d] %s [%s]"), row + 1, name, UiText(UiId::LanguageAuto, L"自动"));
 			else
 				swprintf_s(buf, 192, UiText(UiId::NavRefreshRow, L"[%d] %s [%d]"), row + 1, name, value);
-			const bool choice = index == kNavArrowColorSetting || index == kNavShapeSetting
-				|| index == kNavStyleSetting || index == kNavItemStyleSetting;
-			const auto color = choice || skeeto_nav::Maximum(index) != 1
+			const auto color = NavMenuAdjustable(index)
 				? MenuAdjustLabel(buf, _countof(buf), g_navMenuSel == index, cAdjust)
 				: col(value != 0);
 			line(52 + row * rh, color, buf);

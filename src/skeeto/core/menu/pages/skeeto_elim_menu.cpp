@@ -1,4 +1,5 @@
 #include "menu/pages/skeeto_elim_menu.h"
+#include "menu/shell/skeeto_menu_input_runtime.h"
 #include "hud/satellite/skeeto_elim_persist.h"
 #include "bus/helpers/skeeto_engine_helpers.h"
 #include "hud/satellite/skeeto_hud.h"
@@ -21,17 +22,18 @@ static void RoundTimerHudResetPos() {
 	g_timerAbs = false;
 }
 
-static void ElimHudMenuCycleMode() {
-	if (g_elimMode == 0) g_elimMode = 2;
-	else if (g_elimMode == 2) g_elimMode = 1;
-	else if (g_elimMode == 1) {
-		g_elimMode = 3;
+static void ElimHudMenuCycleMode(int dir) {
+	constexpr int modes[] = {0, 2, 1, 3};
+	int index = 0;
+	while (index < 3 && modes[index] != g_elimMode) ++index;
+	const int previous = g_elimMode;
+	g_elimMode = modes[MenuCycleWrap(index, 0, 3, dir)];
+	if (g_elimMode == 3) {
 		g_elimPersistLoaded.store(true, std::memory_order_release);
 		const bool active = g_optElim;
 		g_elimPersistActive.store(active, std::memory_order_release);
 		g_elimPersistDirty.store(active, std::memory_order_release);
-	} else {
-		g_elimMode = 0;
+	} else if (previous == 3) {
 		ElimPersistDeactivate();
 	}
 }
@@ -46,10 +48,16 @@ const wchar_t* ElimHudMenuModeLabel() {
 bool ElimHudMenuKey(int digit) {
 	if (g_menuPage != kMenuPageElimHud) return false;
 	if (digit == 0) {
+		if (MenuPositionEditing()) {
+			MenuSetPositionEditing(false);
+			EngClientCmd("play buttons/button11");
+			return true;
+		}
 		MenuNavigate(kMenuPageCustomHudHub);
 		EngClientCmd("play buttons/button11");
 		return true;
 	}
+	if (MenuPositionEditing()) return true;
 	const ElimHudMenuItem* item = MenuRowAt(kElimHudMenuItems, g_menuSub, digit);
 	if (!item) return false;
 	switch (item->action) {
@@ -69,16 +77,11 @@ bool ElimHudMenuKey(int digit) {
 		WorldNoticeClearUnusedTrackers();
 		break;
 	case ElimHudMenuAction::CycleMode:
-		ElimHudMenuCycleMode();
-		break;
+		return MenuSelectChoice(digit);
 	case ElimHudMenuAction::AdjustScale:
-		g_elimScale = MenuHudScaleCycle(g_elimScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-		g_elimScale = HudClampScale(g_elimScale);
-		break;
+		return MenuSelectChoice(digit);
 	case ElimHudMenuAction::CycleLang:
-		g_elimLang = (g_elimLang + 1) % 3;
-		ElimHudMarkFontDirty();
-		break;
+		return MenuSelectChoice(digit);
 	case ElimHudMenuAction::CyclePreset:
 		ElimApplyPreset(g_elimShow == kElimShowAll);
 		break;
@@ -92,11 +95,17 @@ bool ElimHudMenuKey(int digit) {
 		EngClientCmd("play buttons/button14");
 		return true;
 	case ElimHudMenuAction::CycleNumStyle:
-		g_elimNumStyle = (g_elimNumStyle + 1) % 3;
-		break;
+		return MenuSelectChoice(digit);
 	case ElimHudMenuAction::ToggleTexture:
 		g_elimTexture = !g_elimTexture;
 		break;
+	case ElimHudMenuAction::CycleTankMode:
+		g_elimTankMode = g_elimTankMode == 0 ? 1 : 0;
+		break;
+	case ElimHudMenuAction::TogglePositionEdit:
+		MenuSetPositionEditing(true);
+		EngClientCmd("play buttons/button14");
+		return true;
 	default:
 		return false;
 	}
@@ -118,14 +127,6 @@ bool ElimHudLinesMenuKey(int digit) {
 	}
 	const ElimLinesMenuItem* item = MenuRowAt(kElimLinesMenuItems, g_menuSub, digit);
 	if (!item) return false;
-	if (item->action == ElimLinesMenuAction::CycleTankMode) {
-		g_elimTankMode = g_elimTankMode == 0 ? 1 : 0;
-		ClampElimHud();
-		SaveSettings();
-		Log("menu: elim tankMode=%d", g_elimTankMode);
-		EngClientCmd("play buttons/button14");
-		return true;
-	}
 	ElimSetLine(item->line, !ElimLineOn(item->line));
 	ClampElimHud();
 	SaveSettings();
@@ -148,9 +149,7 @@ bool SpeedHudMenuKey(int digit) {
 		g_optSpeed = !g_optSpeed;
 		break;
 	case InstrumentHudMenuAction::AdjustScale:
-		g_speedScale = MenuHudScaleCycle(g_speedScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-		g_speedScale = HudClampScale(g_speedScale);
-		break;
+		return MenuSelectChoice(digit);
 	case InstrumentHudMenuAction::ToggleTexture:
 		g_speedTexture = !g_speedTexture;
 		break;
@@ -182,9 +181,7 @@ bool RoundTimerHudMenuKey(int digit) {
 		g_optTimer = !g_optTimer;
 		break;
 	case InstrumentHudMenuAction::AdjustScale:
-		g_timerScale = MenuHudScaleCycle(g_timerScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-		g_timerScale = HudClampScale(g_timerScale);
-		break;
+		return MenuSelectChoice(digit);
 	case InstrumentHudMenuAction::ToggleTexture:
 		g_timerTexture = !g_timerTexture;
 		break;
@@ -203,7 +200,22 @@ bool RoundTimerHudMenuKey(int digit) {
 }
 
 bool ElimHudMenuAdjust(int dir) {
-	if (g_menuPage != kMenuPageElimHud) return false;
+	if (g_menuPage != kMenuPageElimHud || MenuPositionEditing()) return false;
+	const auto* selected = MenuRowAt(kElimHudMenuItems, g_menuSub, MenuChoiceDigit());
+	if (selected && selected->action != ElimHudMenuAction::AdjustScale) {
+		switch (selected->action) {
+		case ElimHudMenuAction::CycleMode: ElimHudMenuCycleMode(dir); break;
+		case ElimHudMenuAction::CycleLang:
+			g_elimLang = MenuCycleWrap(g_elimLang, 0, 2, dir);
+			ElimHudMarkFontDirty();
+			break;
+		case ElimHudMenuAction::CycleNumStyle: g_elimNumStyle = MenuCycleWrap(g_elimNumStyle, 0, 2, dir); break;
+		default: return false;
+		}
+		ClampElimHud();
+		SaveSettings();
+		return true;
+	}
 	if (MenuFontAdjustHeld()) {
 		g_elimFont = ClampAdd(g_elimFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
 		ClampElimHud();

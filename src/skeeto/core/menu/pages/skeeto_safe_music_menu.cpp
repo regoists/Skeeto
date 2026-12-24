@@ -13,7 +13,6 @@ bool SafeMusicMenuKey(int digit) {
 
 	if (digit == 0) {
 		MenuNavigate(g_menuPage == kMenuPageSafeMusicList ? kMenuPageSafeMusic : kMenuPageCombatVisual);
-		MenuNavigate(g_menuPage);
 		SafeMusicLeaveMenu();
 		EngClientCmd("play buttons/button11");
 		return true;

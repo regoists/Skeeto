@@ -55,9 +55,7 @@ static bool UpgradeAmmoHudMenuKeyImpl(int digit) {
 		g_optUpgradeAmmoHud = !g_optUpgradeAmmoHud;
 		break;
 	case UpgradeAmmoHudMenuAction::AdjustScale:
-		g_upgradeAmmoHudScale = MenuHudScaleCycle(g_upgradeAmmoHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-		g_upgradeAmmoHudScale = HudClampScale(g_upgradeAmmoHudScale);
-		break;
+		return MenuSelectChoice(digit);
 	case UpgradeAmmoHudMenuAction::ResetPosition:
 		UpgradeAmmoHudResetPos();
 		break;
@@ -96,9 +94,7 @@ static bool ExtraAmmoHudMenuKeyImpl(int digit) {
 			g_optAmmoHudSecClip = !g_optAmmoHudSecClip;
 			break;
 		case ExtraAmmoHudMenuAction::AdjustScale:
-			g_ammoHudScale = MenuCycleStep(g_ammoHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			g_ammoHudScale = HudClampScale(g_ammoHudScale);
-			break;
+			return MenuSelectChoice(digit);
 		case ExtraAmmoHudMenuAction::ResetPosition:
 			AmmoHudResetPos();
 			break;

@@ -51,6 +51,11 @@ MainUiTextResult MainUiServicesTakeText(MainUiTextRequest request,wchar_t* out,i
 }
 void MenuProcessKey(int);
 void MenuReturnReset();
+void SupplyScanFilterFreshEntry(){}
+void MenuSetPositionEditing(bool){}
+bool MenuPositionEditing(){return false;}
+void MenuCancelHudHold(){}
+bool RadarMenuSelectionValid(int,int,int selection){return selection<0||selection>=0;}
 void MenuReturnApplyPending(){}
 '''
 

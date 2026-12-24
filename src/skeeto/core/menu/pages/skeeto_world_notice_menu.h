@@ -49,7 +49,7 @@ void FinaleHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, CO
 		case PosScaleHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
 				g_finaleHudScale, g_finaleHudFont);
-			rowColor = cAdjust;
+			rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 			break;
 		case PosScaleHudMenuAction::ResetPosition:
 			wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_92ad7249, L"[3] 复位位置（上中）"), _TRUNCATE);
@@ -255,10 +255,11 @@ void DirectorPhaseHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTi
 			case DirectorPhaseHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::Text_164c26c2, L"[3] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
 					g_dirPhaseHudScale, g_dirPhaseHudFont);
-				rowColor = cAdjust;
+				rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 				break;
 			case DirectorPhaseHudMenuAction::CycleFont:
-				wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_10c14e0c, L"[4] 字号 +2（循环）"), _TRUNCATE);
+				swprintf_s(buf, _countof(buf), UiText(UiId::Text_10c14e0c, L"[4] 字号 【%d】"), g_dirPhaseHudFont);
+				rowColor = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 				break;
 			case DirectorPhaseHudMenuAction::ResetPosition:
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_97117c07, L"[5] 复位位置（上中）"), _TRUNCATE);
@@ -302,10 +303,11 @@ void WitchStartleHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTit
 			case WitchStartleHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
 					g_witchStartleHudScale, g_witchStartleHudFont);
-				rowColor = cAdjust;
+				rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 				break;
 			case WitchStartleHudMenuAction::CycleFont:
-				wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_de91b2a4, L"[3] 字号 +2（循环）"), _TRUNCATE);
+				swprintf_s(buf, _countof(buf), UiText(UiId::Text_de91b2a4, L"[3] 字号 【%d】"), g_witchStartleHudFont);
+				rowColor = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 				break;
 			case WitchStartleHudMenuAction::ResetPosition:
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_96a4811a, L"[4] 复位位置（上中）"), _TRUNCATE);
@@ -353,10 +355,11 @@ void TankSpawnNoticeMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTit
 			case TankSpawnNoticeMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::Text_164c26c2, L"[3] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
 					TankNoticeMenuState().scale, TankNoticeMenuState().font);
-				rowColor = cAdjust;
+				rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 				break;
 			case TankSpawnNoticeMenuAction::CycleFont:
-				wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_10c14e0c, L"[4] 字号 +2（循环）"), _TRUNCATE);
+				swprintf_s(buf, _countof(buf), UiText(UiId::Text_10c14e0c, L"[4] 字号 【%d】"), TankNoticeMenuState().font);
+				rowColor = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 				break;
 			case TankSpawnNoticeMenuAction::ResetPosition:
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_97117c07, L"[5] 复位位置（上中）"), _TRUNCATE);
@@ -404,15 +407,16 @@ void TankRockNoticeMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitl
 				break;
 			case TankRockNoticeMenuAction::CycleDuration:
 				swprintf_s(buf, 192, UiText(UiId::Text_24c6e28a, L"[2] 显示时长 【%d ms】"), g_tankRockNoticeMs);
-				rowColor = RGB(180, 220, 255);
+				rowColor = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 				break;
 			case TankRockNoticeMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::Text_164c26c2, L"[3] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift/Ctrl+`-`/`=`"),
 					g_tankRockNoticeHudScale, g_tankRockNoticeHudFont);
-				rowColor = cAdjust;
+				rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 				break;
 			case TankRockNoticeMenuAction::CycleFont:
-				wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_10c14e0c, L"[4] 字号 +2（循环）"), _TRUNCATE);
+				swprintf_s(buf, _countof(buf), UiText(UiId::Text_10c14e0c, L"[4] 字号 【%d】"), g_tankRockNoticeHudFont);
+				rowColor = MenuChoiceLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 				break;
 			case TankRockNoticeMenuAction::ResetPosition:
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_97117c07, L"[5] 复位位置（上中）"), _TRUNCATE);
@@ -465,6 +469,8 @@ void BossPresenceHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF titl
 			color = MenuToggleRgb(enabled);
 		}
 		MenuRenumberItem(buf, _countof(buf), MenuRowDigit(i));
+		if (item.action == BossPresenceAction::Scale)
+			color = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), adjust);
 		line(y, color, buf);
 		y += step;
 		if (item.action == BossPresenceAction::Scale) {
@@ -505,7 +511,7 @@ void SiPresenceHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle
 			case SiPresenceHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::Text_97b80292, L"[3] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift+`-`/`=`"),
 					g_siPresenceHudScale, g_siPresenceHudFont);
-				rowColor = cAdjust;
+				rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 				break;
 			case SiPresenceHudMenuAction::ResetPosition:
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::Text_96a4811a, L"[4] 复位位置（上中）"), _TRUNCATE);
@@ -552,7 +558,7 @@ void TankTargetHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle
 			case TankTargetHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::TankTargetHudSize, L"[2] 整体 【%d%%】  `-`/`=`；Shift 调字号 【%d】"),
 					g_tankTargetHudScale, g_tankTargetHudFont);
-				rowColor = cAdjust;
+				rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 				break;
 			case TankTargetHudMenuAction::ResetPosition:
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::TankTargetHudReset, L"[3] 复位位置（上中）"), _TRUNCATE);
@@ -603,7 +609,7 @@ void DamageSourceHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTit
 			case DamageSourceHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::DamageSourceHudSize, L"[3] 整体 【%d%%】  `-`/`=`；Shift 调字号 【%d】"),
 					g_damageSourceHudScale, g_damageSourceHudFont);
-				rowColor = cAdjust;
+				rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 				break;
 			case DamageSourceHudMenuAction::ResetPosition:
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::DamageSourceHudReset, L"[4] 复位位置（右上）"), _TRUNCATE);
@@ -657,7 +663,7 @@ void FriendlyFireHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTit
 				break;
 			case FriendlyFireHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::FriendlyFireHudSize, L"[4] 整体 【%d%%】  `-`/`+`"), g_friendlyFireHudScale);
-				rowColor = cAdjust;
+				rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 				break;
 			case FriendlyFireHudMenuAction::ResetPosition:
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::FriendlyFireHudReset, L"[5] 复位位置（右上）"), _TRUNCATE);
@@ -703,7 +709,7 @@ void SiAggroHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, C
 			case SiAggroHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::SiAggroHudSize, L"[2] 整体 【%d%%】  `-`/`=`；Shift 调字号 【%d】"),
 					g_siAggroHudScale, g_siAggroHudFont);
-				rowColor = cAdjust;
+				rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 				break;
 			case SiAggroHudMenuAction::ResetPosition:
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::SiAggroHudReset, L"[3] 复位位置（上中）"), _TRUNCATE);
@@ -753,7 +759,7 @@ void WitchRageHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle,
 			case WitchRageHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::WitchRageHudSize, L"[3] 整体 【%d%%】  `-`/`=`；Shift 调字号 【%d】"),
 					g_witchRageHudScale, g_witchRageHudFont);
-				rowColor = cAdjust;
+				rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 				break;
 			case WitchRageHudMenuAction::ResetPosition:
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::WitchRageHudReset, L"[4] 复位位置（上中）"), _TRUNCATE);
@@ -799,7 +805,7 @@ void BossDmgBoardHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTit
 			case BossDmgBoardHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::BossDmgBoardSize, L"[2] 整体 【%d%%】  `-`/`=`；Shift 调字号 【%d】"),
 					g_bossDmgBoardHudScale, g_bossDmgBoardHudFont);
-				rowColor = cAdjust;
+				rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 				break;
 			case BossDmgBoardHudMenuAction::ResetPosition:
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::BossDmgBoardReset, L"[3] 复位位置（右上）"), _TRUNCATE);
@@ -845,7 +851,7 @@ void IgniteHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, CO
 			case IgniteHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::IgniteHudSize, L"[2] 整体 【%d%%】  `-`/`=`；Shift 调字号 【%d】"),
 					g_igniteHudScale, g_igniteHudFont);
-				rowColor = cAdjust;
+				rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 				break;
 			case IgniteHudMenuAction::ResetPosition:
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::IgniteHudReset, L"[3] 复位位置（上中）"), _TRUNCATE);
@@ -891,7 +897,7 @@ void WitchHpHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, C
 			case WitchHpHudMenuAction::AdjustScale:
 				swprintf_s(buf, 192, UiText(UiId::WitchHpHudSize, L"[2] 整体 【%d%%】  `-`/`=`；Shift 调字号 【%d】"),
 					g_witchHpHudScale, g_witchHpHudFont);
-				rowColor = cAdjust;
+				rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 				break;
 			case WitchHpHudMenuAction::ResetPosition:
 				wcsncpy_s(buf, _countof(buf), UiText(UiId::WitchHpHudReset, L"[3] 复位位置"), _TRUNCATE);

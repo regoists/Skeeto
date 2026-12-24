@@ -8,6 +8,8 @@
 using SkeetoSettingsResetFn = void (*)();
 using SkeetoSettingsSaveFn = void (*)(FILE* f);
 using SkeetoSettingsLoadFn = void (*)(const char* key, const char* value);
+using SkeetoSettingsVisitFn = void (*)(void* ctx, const char* key);
+using SkeetoSettingsClaimsFn = void (*)(void* ctx, SkeetoSettingsVisitFn visit);
 
 struct SkeetoSettingsModule {
 	const char* name;
@@ -19,6 +21,8 @@ struct SkeetoSettingsModule {
 	const SkeetoSettingsField* fields = nullptr;
 	int fieldCount = 0;
 	bool exactKeys = false; // table keys match case-sensitively
+	// Custom writers and load-only keys. Field keys are claimed from the table.
+	SkeetoSettingsClaimsFn claims = nullptr;
 };
 
 // Bounded table; modules register at process init (before first LoadSettings).
@@ -42,6 +46,12 @@ const SkeetoSettingsModule* SkeetoSettingsModuleAt(int index);
 
 template <std::size_t N>
 bool SkeetoSettingsRegisterFields(const char* name, const SkeetoSettingsField (&fields)[N],
-	SkeetoSettingsLoadFn load = nullptr, SkeetoSettingsResetFn reset = nullptr, bool exactKeys = false) {
-	return SkeetoSettingsRegister({ name, nullptr, load, reset, fields, static_cast<int>(N), exactKeys });
+	SkeetoSettingsLoadFn load = nullptr, SkeetoSettingsResetFn reset = nullptr, bool exactKeys = false,
+	SkeetoSettingsClaimsFn claims = nullptr) {
+	return SkeetoSettingsRegister({ name, nullptr, load, reset, fields, static_cast<int>(N), exactKeys, claims });
+}
+
+inline void SkeetoSettingsVisitLiteral(void* ctx, SkeetoSettingsVisitFn visit, const char* const* keys, int count) {
+	for (int i = 0; i < count; ++i)
+		if (keys[i]) visit(ctx, keys[i]);
 }

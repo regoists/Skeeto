@@ -89,9 +89,11 @@ static const SkeetoSettingsField kSafeMusicFields[] = {
 	SkeetoCustomLines(&SafeMusicSelectedSave),
 };
 
+static void SafeMusicClaims(void* ctx, SkeetoSettingsVisitFn visit) { visit(ctx, "safe_music_selected"); }
+
 struct SafeMusicSettingsReg {
 	SafeMusicSettingsReg() {
-		SkeetoSettingsRegisterFields("safe_music", kSafeMusicFields, &SafeMusicSelectedLoad, &SafeMusicSettingsReset, true);
+		SkeetoSettingsRegisterFields("safe_music", kSafeMusicFields, &SafeMusicSelectedLoad, &SafeMusicSettingsReset, true, &SafeMusicClaims);
 	}
 };
 static SafeMusicSettingsReg g_safeMusicSettingsReg;

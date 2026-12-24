@@ -13,7 +13,7 @@ assert "g_killStreakHudStyle = killstreak_hud::kDefaultStyle;" in block(owner, "
 paint = block(owner, "void KillStreakHudPaint")
 assert paint.index("killstreak_hud::Resolve") < paint.index("killstreak_hud::Draw") < paint.index("HudPanelShadow")
 menu = (CORE / "menu/pages/skeeto_stock_hud_menu.cpp").read_text(encoding="utf-8-sig")
-assert "KillStreakHudMenuAction::CycleStyle" in menu and "CycleKillStreakHudStyle();" in menu
+assert "KillStreakHudMenuAction::CycleStyle" in menu and "CycleKillStreakHudStyle(dir);" in menu
 
 PROGRAM = r"""
 #include "hud/satellite/skeeto_killstreak_skin.h"
@@ -40,6 +40,7 @@ bool SurfDrawTexturedUv(int x, int y, int x1, int y1, int id, float s, float t, 
 int main() {
     using namespace killstreak_hud;
     static_assert(kDefaultStyle == 1);
+    static_assert(NextStyle(0, -1) == 2 && NextStyle(2, -1) == 1);
     static_assert(NextStyle(1) == 2 && NextStyle(2) == 0 && NextStyle(0) == 1);
     static_assert(NormalizeStyle(-1) == 1 && NormalizeStyle(9) == 1);
     assert(!Resolve(0) && lookups == 0);

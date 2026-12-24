@@ -230,6 +230,8 @@ class ViewmodelMenu(unittest.TestCase):
         menu_input = locate("skeeto_menu_input_runtime.cpp").read_text(encoding="utf-8-sig")
         chunks.append(re.search(r"^static int g_menuChoiceDigit = [^;]+;", menu_input, re.M).group())
         chunks.append("void MenuClearChoice(){g_menuChoiceDigit=0;}")
+        # Viewmodel navigation must never enter the filter or leave the kill HUD.
+        chunks.append("void SupplyScanFilterFreshEntry(){abort();} bool MenuPositionEditing(){return false;} void MenuSetPositionEditing(bool){abort();}")
         for name, owner in (('MenuNavigate', locate("skeeto_menu_route_dispatch.cpp").read_text(encoding="utf-8-sig")), ('MenuSubTurn', menu_input)):
             chunks.append(block(owner,rf"^(?:static )?[^;\n]*\b{name}\([^;]*?\)\s*\{{"))
         chunks.append(FIXTURES)

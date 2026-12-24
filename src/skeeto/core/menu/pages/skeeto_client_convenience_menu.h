@@ -271,7 +271,6 @@ footerNav(); pageNav(MenuPageSubCount(g_menuPage));
 
 }
 
-void MenuAdjustFlashlightBrightnessForMenu(int delta);
 bool ForceCvarMenuKey(int digit);
 bool ForceCvarMenuAdjust(int direction);
 bool WModelScaleMenuKey(int digit);

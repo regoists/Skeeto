@@ -21,9 +21,7 @@ bool ItemHudMenuKey(int digit) {
 		}
 		break;
 	case PosScaleHudMenuAction::AdjustScale:
-		g_itemHudScale = MenuHudScaleCycle(g_itemHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-		g_itemHudScale = HudClampScale(g_itemHudScale);
-		break;
+		return MenuSelectChoice(digit);
 	case PosScaleHudMenuAction::ResetPosition:
 		ItemHudResetPos();
 		break;

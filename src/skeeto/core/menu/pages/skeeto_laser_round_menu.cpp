@@ -17,8 +17,7 @@ static bool LaserRoundNoticeMenuKeyImpl(int digit) {
 		LaserRoundSetEnabled(!LaserRoundNoticeEnabled());
 		break;
 	case LaserRoundNoticeMenuAction::AdjustScale:
-		LaserRoundSetHudScale(MenuCycleStep(LaserRoundMenuState().scale, kHudScaleMin, kHudScaleMax, kHudScaleStep));
-		break;
+		return MenuSelectChoice(digit);
 	case LaserRoundNoticeMenuAction::ResetPosition:
 		LaserRoundHudResetPos();
 		break;

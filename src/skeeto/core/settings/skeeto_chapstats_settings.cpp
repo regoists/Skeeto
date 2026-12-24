@@ -1,6 +1,7 @@
 #include "bus/helpers/skeeto_surf_helpers.h"
 #include "settings/skeeto_chapstats_settings.h"
 #include "settings/skeeto_settings_registry.h"
+#include "tab/skeeto_panel_draw.h"
 
 #include <cstdio>
 
@@ -42,9 +43,13 @@ static const SkeetoSettingsField kChapStatsFields[] = {
 	SkeetoCustomLines([](FILE* f) { PanelStyleSave(f, "chapter_stats_style_", g_chapStatsSettings.style); }),
 };
 
+static void ChapStatsClaims(void* ctx, SkeetoSettingsVisitFn visit) {
+	PanelStyleVisitKeys("chapter_stats_style_", ctx, visit);
+}
+
 struct ChapStatsSettingsReg {
 	ChapStatsSettingsReg() {
-		SkeetoSettingsRegisterFields("chap_stats", kChapStatsFields, &ChapStatsStyleLoad, &ChapStatsSettingsReset, true);
+		SkeetoSettingsRegisterFields("chap_stats", kChapStatsFields, &ChapStatsStyleLoad, &ChapStatsSettingsReset, true, &ChapStatsClaims);
 	}
 };
 static ChapStatsSettingsReg g_chapStatsSettingsReg;

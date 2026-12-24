@@ -18,6 +18,10 @@ static int CycleWrapDir(int v, int lo, int hi, int dir) {
 int g_supplyScanFilterCat = -1;
 int g_supplyScanSel = 1;
 
+void SupplyScanFilterFreshEntry() {
+	g_supplyScanFilterCat = -1;
+}
+
 int SupplyScanCatKindCount(int cat) {
 	int count = 0;
 	for (const auto& kind : kSupplyScanKinds)
@@ -139,7 +143,6 @@ bool SupplyScanMenuKey(int digit) {
 			g_optSupplyScanFx = !g_optSupplyScanFx;
 			break;
 		case SupplyScanMenuAction::OpenFilter:
-			g_supplyScanFilterCat = -1;
 			MenuNavigate(kMenuPageSupplyScanFilter);
 			EngClientCmd("play buttons/button14");
 			return true;
@@ -165,7 +168,8 @@ bool SupplyScanMenuKey(int digit) {
 			EngClientCmd("play buttons/button11");
 			return true;
 		}
-		if (g_supplyScanFilterCat < 0) {
+		if (g_supplyScanFilterCat < 0 || g_supplyScanFilterCat > 4) {
+			if (g_supplyScanFilterCat > 4) SupplyScanFilterFreshEntry();
 			const auto* item = MenuRowAt(kSupplyScanFilterCatItems, g_menuSub, digit);
 			if (!item) return true;
 			g_supplyScanFilterCat = item->cat;
@@ -201,8 +205,7 @@ bool SupplyScanMenuKey(int digit) {
 			if (!g_optSupplyScanHud) g_supplyScanHudLive = false;
 			break;
 		case SupplyScanHudMenuAction::AdjustScale:
-			g_supplyScanHudScale = CycleStepBridge(g_supplyScanHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-			break;
+			return MenuSelectChoice(digit);
 		case SupplyScanHudMenuAction::ResetPosition:
 			SupplyScanHudResetPos();
 			break;

@@ -31,6 +31,7 @@ void MenuForceClose();
 void MenuToggle();
 bool HudMenuPage(int page);
 bool HudLayoutSubPage();
+bool HudMenuCustomPaintPage();
 bool HudWantsDraw(bool opt, int page);
 bool HudLayoutPeer(bool opt, int page);
 bool HudCustomHidden();

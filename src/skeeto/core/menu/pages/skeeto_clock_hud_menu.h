@@ -39,7 +39,7 @@ void ClockHudMenuPaint(Line line, Rule rule, Footer footer, COLORREF cTitle, COL
 		case ClockHudMenuAction::AdjustScale:
 			swprintf_s(buf, 192, UiText(UiId::Text_9b0dc29a, L"[2] 整体 【%d%%】  `-`/`=`  字号 【%d】  Shift+Ctrl+`-`/`=`"),
 				g_clockScale, g_clockFont);
-			rowColor = cAdjust;
+			rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 			break;
 		case ClockHudMenuAction::ToggleTexture:
 			swprintf_s(buf, _countof(buf), UiText(UiId::MateAlertStyle, L"[2] 显示样式 【%s】"),

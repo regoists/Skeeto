@@ -1000,9 +1000,17 @@ static const SkeetoSettingsField kFreecamFpbFields[] = {
 	SkeetoCustomLines(&FpbOffsetSave),
 };
 
+static void FreecamFpbClaims(void* ctx, SkeetoSettingsVisitFn visit) {
+	static const char* const keys[] = {
+		"script_fpb_forward", "script_fpb_right", "script_fpb_up",
+		"script_fpb_step", "script_fpb_eye_fallback", "script_fpb_yaw_trim"
+	};
+	SkeetoSettingsVisitLiteral(ctx, visit, keys, 6);
+}
+
 struct FreecamFpbSettingsReg {
 	FreecamFpbSettingsReg() {
-		SkeetoSettingsRegisterFields("freecam_fpb", kFreecamFpbFields, &FpbOffsetLoad, &FreecamFpbSettingsReset);
+		SkeetoSettingsRegisterFields("freecam_fpb", kFreecamFpbFields, &FpbOffsetLoad, &FreecamFpbSettingsReset, false, &FreecamFpbClaims);
 	}
 };
 static FreecamFpbSettingsReg g_freecamFpbSettingsReg;

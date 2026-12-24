@@ -63,8 +63,6 @@ def reverse_tables(root: Path, names: list[str]) -> None:
         if path.suffix not in (".h", ".cpp", ".inl"):
             continue
         text = original = path.read_text(encoding="utf-8-sig")
-        if "menu" in path.parts:
-            text = _ORDER_PINS.sub("", text)  # production pins today's order; the fixture moves it
         for name in names:
             changed = reverse_table(text, name)
             if changed is not None:

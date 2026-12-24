@@ -48,7 +48,7 @@ void WorldNamesMenuPaint(Line line, Rule rule, Footer footerNav,
 		}
 		case WorldNamesMenuAction::AdjustSize:
 			swprintf_s(buf, 192, UiText(UiId::WorldNamesSizeRow, L"[%d] 文字大小 【%d】  - / + 调节"), 3, g_teamWorldNamesSize);
-			rowColor = cAdjust;
+			rowColor = MenuShortcutLabel(buf, _countof(buf), MenuRowDigit(i), cAdjust);
 			break;
 		case WorldNamesMenuAction::ResetStyle:
 			wcsncpy_s(buf, _countof(buf), UiText(UiId::WorldNamesStyleReset, L"[4] 恢复默认颜色与大小"), _TRUNCATE);

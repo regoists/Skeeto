@@ -38,8 +38,8 @@ for page, route in routes.items():
         assert route.rows == (counted[1],) or (not route.rows and counted[1] in declared), (
             page, "page count and discovery must name the same table")
 
-# Left/Right both page a menu and move a HUD, so a movable page must be a single page.
-# ElimHud's tenth row moved to its row-settings page for this reason.
+# Left/Right page a multi-page menu. A movable multi-page HUD must declare position
+# edit; single-page movable pages keep the existing arrow shortcuts.
 from generate_menu_discovery import array_rows
 headers = [f.read_text(encoding="utf-8-sig", errors="replace") for f in CORE.rglob("*.h")]
 def rows_of(table: str) -> int:
@@ -47,18 +47,24 @@ def rows_of(table: str) -> int:
         if re.search(r"\b" + table + r"\[\]\s*=\s*\{", text):
             return len(array_rows(text, table))
     raise AssertionError("missing table " + table)
+elim = next(text for text in headers if "kElimHudMenuItems[]" in text)
+elim_hud = elim.split("kElimHudMenuItems[]")[1].split("};")[0]
+elim_lines = elim.split("kElimLinesMenuItems[]")[1].split("};")[0]
+assert "CycleTankMode" in elim_hud and "ToggleTexture" in elim_hud
+assert elim_hud.index("ToggleTexture") < elim_hud.index("CycleTankMode")
+assert "CycleTankMode" not in elim_lines
+assert "TogglePositionEdit" in elim_hud
 overlap = []
 for page, route in routes.items():
     if route.move == "nullptr" or not route.rows:
         continue
-    for table in route.rows:
-        if rows_of(table) > 9:
-            overlap.append((page, table))
-    # The overlay editors count their pages from the same rows checked above.
+    multi = any(rows_of(table) > 9 for table in route.rows)
     if route.pages != "1" and not route.pages.startswith("MenuRowPages(") and not page.startswith("kMenuPageOverlay"):
-        overlap.append((page, route.pages))
-assert not overlap, ("a movable page must keep Left/Right for moving", overlap)
-assert "CycleTankMode" not in "".join(headers[headers.index(next(h for h in headers if "kElimHudMenuItems[]" in h))].split("kElimLinesMenuItems")[0].split("kElimHudMenuItems[]")[1].split("};")[0])
+        multi = True
+    if multi and not any("TogglePositionEdit" in str(array_rows(text, table))
+                         for table in route.rows for text in headers if table + "[]" in text):
+        overlap.append((page, route.rows))
+assert not overlap, ("a movable multi-page HUD needs an explicit position-edit mode", overlap)
 
 
 numeric = []

@@ -85,9 +85,11 @@ static const SkeetoSettingsField kMenuShellFields[] = {
 	SkeetoField("plugin_platform", g_optPluginPlatform),
 };
 
+static void MenuShellClaims(void* ctx, SkeetoSettingsVisitFn visit) { visit(ctx, "ui_lang"); }
+
 struct MenuShellSettingsReg {
 	MenuShellSettingsReg() {
-		SkeetoSettingsRegisterFields("menu_shell", kMenuShellFields, &MenuShellLanguageLoad, &MenuShellSettingsReset);
+		SkeetoSettingsRegisterFields("menu_shell", kMenuShellFields, &MenuShellLanguageLoad, &MenuShellSettingsReset, false, &MenuShellClaims);
 	}
 };
 static MenuShellSettingsReg g_menuShellSettingsReg;

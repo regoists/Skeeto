@@ -114,19 +114,14 @@ static constexpr int MenuStylePageCount() {
 	return (MenuStyleItemCount() + kMenuItemsPerPage - 1) / kMenuItemsPerPage;
 }
 static constexpr bool MenuStyleMenuItemsValid() {
-	return MenuStyleItemCount() == 12 && MenuStylePageCount() == 2
-		&& kMenuStyleItems[0].action == MenuStyleAction::SetLanguage
-		&& kMenuStyleItems[1].action == MenuStyleAction::CycleSize
-		&& kMenuStyleItems[2].action == MenuStyleAction::CycleAlignX
-		&& kMenuStyleItems[3].action == MenuStyleAction::CycleAlignY
-		&& kMenuStyleItems[4].action == MenuStyleAction::CycleBackgroundAlpha
-		&& kMenuStyleItems[5].action == MenuStyleAction::CycleBackground
-		&& kMenuStyleItems[6].action == MenuStyleAction::CycleTextColor
-		&& kMenuStyleItems[7].action == MenuStyleAction::CycleTitleColor
-		&& kMenuStyleItems[8].action == MenuStyleAction::CycleFont
-		&& kMenuStyleItems[9].action == MenuStyleAction::ToggleForceBind
-		&& kMenuStyleItems[10].action == MenuStyleAction::ToggleOutline
-		&& kMenuStyleItems[11].action == MenuStyleAction::ToggleKbListSection;
+	if (MenuStyleItemCount() != 12 || MenuStylePageCount() != 2) return false;
+	unsigned seen = 0;
+	for (int i = 0; i < MenuStyleItemCount(); ++i) {
+		const unsigned bit = 1u << static_cast<unsigned>(kMenuStyleItems[i].action);
+		if (seen & bit) return false;
+		seen |= bit;
+	}
+	return seen == ((1u << 12) - 1u);
 }
 static_assert(MenuStyleMenuItemsValid(), "menu style row order or pagination needs review");
 static const MenuStyleItem* MenuStyleItemAt(int subpage, int digit) {

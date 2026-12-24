@@ -55,21 +55,25 @@ inline constexpr int SurvivorGlowMenuPageCount() {
 	return (SurvivorGlowMenuItemCount() + kMenuItemsPerPage - 1) / kMenuItemsPerPage;
 }
 inline constexpr bool SurvivorGlowMenuItemsValid() {
-	if (SurvivorGlowMenuItemCount() != 18 || SurvivorGlowMenuPageCount() != 2
-		|| kSurvivorGlowMenuItems[8].action != SurvivorGlowMenuAction::ToggleAlways
-		|| kSurvivorGlowMenuItems[9].action != SurvivorGlowMenuAction::SelectBrightness
-		|| kSurvivorGlowMenuItems[9].valueIndex != 0
-		|| kSurvivorGlowMenuItems[10].action != SurvivorGlowMenuAction::SelectBlur
-		|| kSurvivorGlowMenuItems[10].valueIndex != 1
-		|| kSurvivorGlowMenuItems[11].action != SurvivorGlowMenuAction::ResetRenderValues
-		|| kSurvivorGlowMenuItems[17].action != SurvivorGlowMenuAction::ResetStateColors) return false;
-	for (int i = 0; i < 8; ++i)
-		if (kSurvivorGlowMenuItems[i].action != SurvivorGlowMenuAction::SelectSurvivor
-			|| kSurvivorGlowMenuItems[i].valueIndex != i) return false;
-	for (int i = 0; i < kGlowStateCvarCount; ++i)
-		if (kSurvivorGlowMenuItems[i + 12].action != SurvivorGlowMenuAction::SelectStateColor
-			|| kSurvivorGlowMenuItems[i + 12].valueIndex != i) return false;
-	return true;
+	if (SurvivorGlowMenuItemCount() != 18 || SurvivorGlowMenuPageCount() != 2) return false;
+	int survivors = 0, states = 0, brightness = 0, blur = 0;
+	for (int i = 0; i < SurvivorGlowMenuItemCount(); ++i) {
+		const SurvivorGlowMenuItem& item = kSurvivorGlowMenuItems[i];
+		if (item.action == SurvivorGlowMenuAction::SelectSurvivor) {
+			if (item.valueIndex < 0 || item.valueIndex >= 8) return false;
+			++survivors;
+		} else if (item.action == SurvivorGlowMenuAction::SelectStateColor) {
+			if (item.valueIndex < 0 || item.valueIndex >= kGlowStateCvarCount) return false;
+			++states;
+		} else if (item.action == SurvivorGlowMenuAction::SelectBrightness) {
+			if (item.valueIndex != 0) return false;
+			++brightness;
+		} else if (item.action == SurvivorGlowMenuAction::SelectBlur) {
+			if (item.valueIndex != 1) return false;
+			++blur;
+		}
+	}
+	return survivors == 8 && states == kGlowStateCvarCount && brightness == 1 && blur == 1;
 }
 static_assert(SurvivorGlowMenuItemsValid(), "survivor glow menu order or pagination needs review");
 inline const SurvivorGlowMenuItem* SurvivorGlowMenuItemAt(int subpage, int digit) {

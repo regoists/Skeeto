@@ -117,13 +117,13 @@ bool CrashGuardHubMenuKey(int digit) {
 			g_cacheOffloadReportRequested.store(true, std::memory_order_release);
 			break;
 		case CacheOffloadMenuAction::ToggleHud:
-		case CacheOffloadMenuAction::CycleHudScale:
+		case CacheOffloadMenuAction::AdjustHudScale:
 		case CacheOffloadMenuAction::ResetHudPosition:
 			if (!g_optCacheOffload) return true;
 			if (item->action == CacheOffloadMenuAction::ToggleHud)
 				g_optCacheOffloadHud = !g_optCacheOffloadHud;
-			else if (item->action == CacheOffloadMenuAction::CycleHudScale)
-				g_cacheHudScale = CycleStepBridge(g_cacheHudScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
+			else if (item->action == CacheOffloadMenuAction::AdjustHudScale)
+				return MenuSelectChoice(digit);
 			else {
 				g_cacheHudAlign = 1;
 				g_cacheHudAbs = false;
@@ -143,4 +143,17 @@ bool CrashGuardHubMenuKey(int digit) {
 		return true;
 	}
 	return false;
+}
+
+bool CacheHudMenuAdjust(int dir) {
+	const auto* item = MenuRowAt(kCacheOffloadMenuItems, g_menuSub, MenuChoiceDigit());
+	if (!g_optCacheOffload || !item || item->action != CacheOffloadMenuAction::AdjustHudScale) return false;
+	if (MenuFontAdjustHeld())
+		g_cacheHudFont = ClampAdd(g_cacheHudFont, dir * kHudFontStep, kHudFontMin, kHudFontMax);
+	else
+		g_cacheHudScale = ClampAdd(g_cacheHudScale, dir * kHudScaleStep, kHudScaleMin, kHudScaleMax);
+	ClampCacheOffloadHud();
+	CacheOffloadHudInvalidateFont();
+	RequestDeferredSettingsSave(GetTickCount() + 400u);
+	return true;
 }

@@ -47,9 +47,11 @@ static const SkeetoSettingsField kBackgroundFields[] = {
 	SkeetoField("background_volume", g_backgroundVolume).Clamp(0, 100),
 };
 
+static void BackgroundClaims(void* ctx, SkeetoSettingsVisitFn visit) { visit(ctx, "background_id"); }
+
 struct BackgroundSettingsReg {
 	BackgroundSettingsReg() {
-		SkeetoSettingsRegisterFields("background", kBackgroundFields, &BackgroundIdLoad, &BackgroundSettingsReset);
+		SkeetoSettingsRegisterFields("background", kBackgroundFields, &BackgroundIdLoad, &BackgroundSettingsReset, false, &BackgroundClaims);
 	}
 };
 static BackgroundSettingsReg g_backgroundSettingsReg;

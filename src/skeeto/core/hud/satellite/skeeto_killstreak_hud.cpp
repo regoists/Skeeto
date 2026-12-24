@@ -49,19 +49,19 @@ void ClampKillStreakWindow() {
 	g_killStreakWindowSec = 8;
 }
 
-void CycleKillStreakWindow() {
+void CycleKillStreakWindow(int dir) {
 	ClampKillStreakWindow();
 	for (int i = 0; i < kKillStreakWindowCount; ++i) {
 		if (g_killStreakWindowSec != kKillStreakWindows[i]) continue;
-		g_killStreakWindowSec = kKillStreakWindows[(i + 1) % kKillStreakWindowCount];
+		g_killStreakWindowSec = kKillStreakWindows[(i + dir + kKillStreakWindowCount) % kKillStreakWindowCount];
 		return;
 	}
 }
 
 int KillStreakHudStyle() { return g_killStreakHudStyle; }
 
-void CycleKillStreakHudStyle() {
-	g_killStreakHudStyle = killstreak_hud::NextStyle(g_killStreakHudStyle);
+void CycleKillStreakHudStyle(int dir) {
+	g_killStreakHudStyle = killstreak_hud::NextStyle(g_killStreakHudStyle, dir);
 }
 
 void KillStreakHudResetPos() {
@@ -370,9 +370,11 @@ static const SkeetoSettingsField kKillStreakFields[] = {
 	SkeetoField("killstreakhud_font_count", g_killStreakHudFontCount),
 };
 
+static void KillStreakClaims(void* ctx, SkeetoSettingsVisitFn visit) { visit(ctx, "killstreakhud_sound_file"); }
+
 struct KillStreakSettingsReg {
 	KillStreakSettingsReg() {
-		SkeetoSettingsRegisterFields("killstreak_hud", kKillStreakFields, &KillStreakSoundFileLoad, &KillStreakSettingsResetDefaults);
+		SkeetoSettingsRegisterFields("killstreak_hud", kKillStreakFields, &KillStreakSoundFileLoad, &KillStreakSettingsResetDefaults, false, &KillStreakClaims);
 	}
 };
 static KillStreakSettingsReg g_killStreakSettingsReg;

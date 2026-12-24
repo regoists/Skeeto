@@ -287,23 +287,23 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"描边持续", L"Outline duration", L"可交互物品扫描", L"Interactable item scan", L"战斗增强与视听优化 > 可交互物品扫描", L"Combat, audio and visuals > Interactable item scan", L"", {145, 0, 3}, false, false}, // InteractScanHold
     {L"描边颜色", L"Outline color", L"可交互物品扫描", L"Interactable item scan", L"战斗增强与视听优化 > 可交互物品扫描", L"Combat, audio and visuals > Interactable item scan", L"", {145, 0, 4}, false, false}, // InteractScanColor
     {L"类别筛选", L"Category filter", L"可交互物品扫描", L"Interactable item scan", L"战斗增强与视听优化 > 可交互物品扫描", L"Combat, audio and visuals > Interactable item scan", L"", {145, 0, 5}, false, false}, // InteractScanFilterEntry
-    {L"按钮", L"Buttons", L"按钮", L"Buttons", L"按钮", L"Buttons", L"", {195, 0, 1}, false, false}, // InteractScanFilterButton
-    {L"门", L"Doors", L"按钮", L"Buttons", L"按钮", L"Buttons", L"", {195, 0, 2}, false, false}, // InteractScanFilterDoor
-    {L"脚本机关", L"Scripted mechanisms", L"按钮", L"Buttons", L"按钮", L"Buttons", L"", {195, 0, 3}, false, false}, // InteractScanFilterScript
-    {L"医疗柜", L"Medical cabinets", L"按钮", L"Buttons", L"按钮", L"Buttons", L"", {195, 0, 4}, false, false}, // InteractScanFilterCabinet
-    {L"终点装置", L"Finale devices", L"按钮", L"Buttons", L"按钮", L"Buttons", L"", {195, 0, 5}, false, false}, // InteractScanFilterFinale
-    {L"机枪", L"Mounted guns", L"按钮", L"Buttons", L"按钮", L"Buttons", L"", {195, 0, 6}, false, false}, // InteractScanFilterMounted
-    {L"关卡搬运物", L"Campaign carry items", L"按钮", L"Buttons", L"按钮", L"Buttons", L"", {195, 0, 7}, false, false}, // InteractScanFilterCarry
-    {L"道具使用点", L"Prop use points", L"按钮", L"Buttons", L"按钮", L"Buttons", L"", {195, 0, 8}, false, false}, // InteractScanFilterUsePoint
+    {L"按钮", L"Buttons", L"类别筛选", L"Category filter", L"战斗增强与视听优化 > 可交互物品扫描 > 类别筛选", L"Combat, audio and visuals > Interactable item scan > Category filter", L"", {195, 0, 1}, false, false}, // InteractScanFilterButton
+    {L"门", L"Doors", L"类别筛选", L"Category filter", L"战斗增强与视听优化 > 可交互物品扫描 > 类别筛选", L"Combat, audio and visuals > Interactable item scan > Category filter", L"", {195, 0, 2}, false, false}, // InteractScanFilterDoor
+    {L"脚本机关", L"Scripted mechanisms", L"类别筛选", L"Category filter", L"战斗增强与视听优化 > 可交互物品扫描 > 类别筛选", L"Combat, audio and visuals > Interactable item scan > Category filter", L"", {195, 0, 3}, false, false}, // InteractScanFilterScript
+    {L"医疗柜", L"Medical cabinets", L"类别筛选", L"Category filter", L"战斗增强与视听优化 > 可交互物品扫描 > 类别筛选", L"Combat, audio and visuals > Interactable item scan > Category filter", L"", {195, 0, 4}, false, false}, // InteractScanFilterCabinet
+    {L"终点装置", L"Finale devices", L"类别筛选", L"Category filter", L"战斗增强与视听优化 > 可交互物品扫描 > 类别筛选", L"Combat, audio and visuals > Interactable item scan > Category filter", L"", {195, 0, 5}, false, false}, // InteractScanFilterFinale
+    {L"机枪", L"Mounted guns", L"类别筛选", L"Category filter", L"战斗增强与视听优化 > 可交互物品扫描 > 类别筛选", L"Combat, audio and visuals > Interactable item scan > Category filter", L"", {195, 0, 6}, false, false}, // InteractScanFilterMounted
+    {L"关卡搬运物", L"Campaign carry items", L"类别筛选", L"Category filter", L"战斗增强与视听优化 > 可交互物品扫描 > 类别筛选", L"Combat, audio and visuals > Interactable item scan > Category filter", L"", {195, 0, 7}, false, false}, // InteractScanFilterCarry
+    {L"道具使用点", L"Prop use points", L"类别筛选", L"Category filter", L"战斗增强与视听优化 > 可交互物品扫描 > 类别筛选", L"Combat, audio and visuals > Interactable item scan > Category filter", L"", {195, 0, 8}, false, false}, // InteractScanFilterUsePoint
     {L"视角倾斜", L"View tilt", L"视角倾斜", L"View tilt", L"Vscript功能客户端化 > 视角倾斜，即Black Mesa View Tilt", L"Skeetoscript > Black Mesa View Tilt [Settings]", L"", {139, 0, 1}, false, false}, // ViewRollSetupToggle
     {L"倾斜角度", L"Tilt angle", L"视角倾斜", L"View tilt", L"Vscript功能客户端化 > 视角倾斜，即Black Mesa View Tilt", L"Skeetoscript > Black Mesa View Tilt [Settings]", L"", {139, 0, 2}, false, false}, // ViewRollSetupAngle
     {L"侧移阈值", L"Strafe threshold", L"视角倾斜", L"View tilt", L"Vscript功能客户端化 > 视角倾斜，即Black Mesa View Tilt", L"Skeetoscript > Black Mesa View Tilt [Settings]", L"", {139, 0, 3}, false, false}, // ViewRollSetupSpeed
     {L"单喷自动换弹", L"Auto reload for pump shotguns", L"pumpshotgun / shotgun_chrome", L"pumpshotgun / shotgun_chrome", L"Vscript功能客户端化 > 霰弹枪自动换弹，即Shotgun Auto Reload", L"Skeetoscript > Shotgun Auto Reload [Settings]", L"", {68, 0, 1}, false, false}, // TextShotgunReloadPump
     {L"连喷自动换弹", L"Auto reload for auto shotguns", L"autoshotgun / shotgun_spas", L"autoshotgun / shotgun_spas", L"Vscript功能客户端化 > 霰弹枪自动换弹，即Shotgun Auto Reload", L"Skeetoscript > Shotgun Auto Reload [Settings]", L"", {68, 0, 2}, false, false}, // TextShotgunReloadAuto
-    {L"第三人称准星", L"Third-person crosshair", L"第三人称准星", L"Third-person crosshair", L"第三人称准星", L"Third-person crosshair", L"crosshair", {69, 0, 1}, false, false}, // TextXhairTpToggle
-    {L"样式", L"Style", L"第三人称准星", L"Third-person crosshair", L"第三人称准星", L"Third-person crosshair", L"", {69, 0, 2}, false, false}, // TextXhairTpStyleSub
-    {L"颜色", L"Colour", L"第三人称准星", L"Third-person crosshair", L"第三人称准星", L"Third-person crosshair", L"", {69, 0, 3}, false, false}, // TextXhairTpColorSub
-    {L"大小", L"Size", L"第三人称准星", L"Third-person crosshair", L"第三人称准星", L"Third-person crosshair", L"", {69, 0, 4}, false, false}, // TextXhairTpSizeSub
+    {L"第三人称准星", L"Third-person crosshair", L"第三人称准星", L"Third-person crosshair [Settings]", L"准星设置 > 第三人称准星", L"Crosshairs > Third-person crosshair [Settings]", L"crosshair", {69, 0, 1}, false, false}, // TextXhairTpToggle
+    {L"样式", L"Style", L"第三人称准星", L"Third-person crosshair [Settings]", L"准星设置 > 第三人称准星", L"Crosshairs > Third-person crosshair [Settings]", L"", {69, 0, 2}, false, false}, // TextXhairTpStyleSub
+    {L"颜色", L"Colour", L"第三人称准星", L"Third-person crosshair [Settings]", L"准星设置 > 第三人称准星", L"Crosshairs > Third-person crosshair [Settings]", L"", {69, 0, 3}, false, false}, // TextXhairTpColorSub
+    {L"大小", L"Size", L"第三人称准星", L"Third-person crosshair [Settings]", L"准星设置 > 第三人称准星", L"Crosshairs > Third-person crosshair [Settings]", L"", {69, 0, 4}, false, false}, // TextXhairTpSizeSub
     {L"半自动武器按住连发", L"Hold-to-fire for semi-auto weapons", L"半自动武器按住连发", L"Hold-to-fire for semi-auto weapons", L"Vscript功能客户端化 > 半自动武器按住连发，即Automatic Guns", L"Skeetoscript > Automatic Guns [Settings]", L"", {67, 0, 1}, false, false}, // TextHoldSemiSetupToggle
     {L"合成频率档位", L"Edge cadence step", L"半自动武器按住连发", L"Hold-to-fire for semi-auto weapons", L"Vscript功能客户端化 > 半自动武器按住连发，即Automatic Guns", L"Skeetoscript > Automatic Guns [Settings]", L"", {67, 0, 2}, false, false}, // TextHoldSemiRateSub
     {L"Anti-Anti-Cheat轻量反作弊对抗", L"Anti-Anti-Cheat lightweight countermeasures", L"半自动武器按住连发", L"Hold-to-fire for semi-auto weapons", L"Vscript功能客户端化 > 半自动武器按住连发，即Automatic Guns", L"Skeetoscript > Automatic Guns [Settings]", L"", {67, 0, 3}, false, false}, // TextHoldSemiAacToggle
@@ -349,6 +349,11 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"轨迹样式", L"Trajectory style", L"投掷物落点预览", L"Throwable landing preview", L"世界 HUD > 投掷物落点预览", L"World HUD > Throwable landing preview", L"", {119, 0, 2}, false, false}, // ThrowLandStyleRow
     {L"预测刷新频率", L"Prediction refresh rate", L"投掷物落点预览", L"Throwable landing preview", L"世界 HUD > 投掷物落点预览", L"World HUD > Throwable landing preview", L"", {119, 0, 3}, false, false}, // ThrowLandRefreshRow
     {L"显示模式", L"Display mode", L"投掷物落点预览", L"Throwable landing preview", L"世界 HUD > 投掷物落点预览", L"World HUD > Throwable landing preview", L"", {119, 0, 4}, false, false}, // ThrowLandShowModeRow
+    {L"Tank 行为预测", L"Tank attack prediction", L"Tank 行为预测", L"Tank attack prediction", L"世界 HUD > Tank 行为预测", L"World HUD > Tank attack prediction", L"", {151, 0, 1}, false, false}, // TankPredictMaster
+    {L"出拳计时", L"Punch timer", L"Tank 行为预测", L"Tank attack prediction", L"世界 HUD > Tank 行为预测", L"World HUD > Tank attack prediction", L"", {151, 0, 2}, false, false}, // TankPredictTimer
+    {L"朝向箭头", L"Facing arrow", L"Tank 行为预测", L"Tank attack prediction", L"世界 HUD > Tank 行为预测", L"World HUD > Tank attack prediction", L"", {151, 0, 3}, false, false}, // TankPredictFacing
+    {L"攻击范围", L"Attack range", L"Tank 行为预测", L"Tank attack prediction", L"世界 HUD > Tank 行为预测", L"World HUD > Tank attack prediction", L"", {151, 0, 4}, false, false}, // TankPredictRange
+    {L"目标连线", L"Target line", L"Tank 行为预测", L"Tank attack prediction", L"世界 HUD > Tank 行为预测", L"World HUD > Tank attack prediction", L"", {151, 0, 5}, false, false}, // TankPredictTarget
     {L"特感头部标记", L"Special infected head mark", L"打开后，下面各项分别控制对应特感。默认关闭。", L"After enabling, the items below control each special infected. Default off.", L"世界 HUD > 特感头部标记", L"World HUD > Special infected head mark", L"", {196, 0, 1}, false, false}, // SiHeadMarkMaster
     {L"Smoker", L"Smoker", L"标记该特感看得见的头部和颈部。", L"Marks this special infected's visible head and neck.", L"世界 HUD > 特感头部标记", L"World HUD > Special infected head mark", L"", {196, 0, 2}, false, false}, // SiHeadMarkSmoker
     {L"Boomer", L"Boomer", L"标记该特感看得见的头部和颈部。", L"Marks this special infected's visible head and neck.", L"世界 HUD > 特感头部标记", L"World HUD > Special infected head mark", L"", {196, 0, 3}, false, false}, // SiHeadMarkBoomer
@@ -428,17 +433,17 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"动态身体定位 / 校准", L"Dynamic body anchor / calibrate [Settings]", L"更好的第一人称身体，即Lux's Survivor Legs script(Advanced)", L"Lux's Survivor Legs script(Advanced) [Settings]", L"Vscript功能客户端化 > 更好的第一人称身体，即Lux's Survivor Legs script(Advanced)", L"Skeetoscript > Lux's Survivor Legs script(Advanced) [Settings]", L"", {153, 0, 6}, false, false}, // FpbOpenDynamic
     {L"模型位置 / 前后/左右/高度", L"Model position / XYZ [Settings]", L"更好的第一人称身体，即Lux's Survivor Legs script(Advanced)", L"Lux's Survivor Legs script(Advanced) [Settings]", L"Vscript功能客户端化 > 更好的第一人称身体，即Lux's Survivor Legs script(Advanced)", L"Skeetoscript > Lux's Survivor Legs script(Advanced) [Settings]", L"", {153, 0, 7}, false, false}, // FpbOpenPos
     {L"运行状态与诊断", L"Status and diagnostics [Settings]", L"更好的第一人称身体，即Lux's Survivor Legs script(Advanced)", L"Lux's Survivor Legs script(Advanced) [Settings]", L"Vscript功能客户端化 > 更好的第一人称身体，即Lux's Survivor Legs script(Advanced)", L"Skeetoscript > Lux's Survivor Legs script(Advanced) [Settings]", L"", {153, 0, 8}, false, false}, // FpbOpenDiag
-    {L"动态身体定位", L"Dynamic body anchor", L"动态身体定位", L"Dynamic body anchor", L"动态身体定位", L"Dynamic body anchor", L"", {154, 0, 1}, false, false}, // FpbDynamic
-    {L"胸肩朝向跟随视角", L"Chest/shoulder follow view yaw", L"动态身体定位", L"Dynamic body anchor", L"动态身体定位", L"Dynamic body anchor", L"", {154, 0, 2}, false, false}, // FpbFollowYaw
-    {L"眼位失效回退高度", L"Eye fallback height", L"动态身体定位", L"Dynamic body anchor", L"动态身体定位", L"Dynamic body anchor", L"", {154, 0, 3}, false, false}, // FpbFallbackEye
-    {L"手动朝向补偿 度", L"Manual yaw trim deg", L"动态身体定位", L"Dynamic body anchor", L"动态身体定位", L"Dynamic body anchor", L"", {154, 0, 4}, false, false}, // FpbYawTrim
-    {L"绑定当前 XYZ/朝向到本 MOD", L"Bind current XYZ/yaw to this MOD", L"动态身体定位", L"Dynamic body anchor", L"动态身体定位", L"Dynamic body anchor", L"", {154, 0, 5}, false, false}, // FpbBindModel
-    {L"重置当前 MOD 独立校准", L"Reset this MOD's calibration", L"动态身体定位", L"Dynamic body anchor", L"动态身体定位", L"Dynamic body anchor", L"", {154, 0, 6}, false, false}, // FpbEraseModel
-    {L"前后偏移", L"Forward / back", L"前后偏移", L"Forward / back", L"前后偏移", L"Forward / back", L"", {155, 0, 1}, false, false}, // FpbForward
-    {L"左右偏移", L"Right / left", L"前后偏移", L"Forward / back", L"前后偏移", L"Forward / back", L"", {155, 0, 2}, false, false}, // FpbRight
-    {L"高度偏移", L"Height", L"前后偏移", L"Forward / back", L"前后偏移", L"Forward / back", L"", {155, 0, 3}, false, false}, // FpbUp
-    {L"调节步长", L"Adjust step", L"前后偏移", L"Forward / back", L"前后偏移", L"Forward / back", L"", {155, 0, 4}, false, false}, // FpbStep
-    {L"重置模型位置", L"Reset model position", L"前后偏移", L"Forward / back", L"前后偏移", L"Forward / back", L"", {155, 0, 5}, false, false}, // FpbResetPos
+    {L"动态身体定位", L"Dynamic body anchor", L"动态身体定位 / 校准", L"Dynamic body anchor / calibrate [Settings]", L"Vscript功能客户端化 > 更好的第一人称身体，即Lux's Survivor Legs script(Advanced) > 动态身体定位 / 校准", L"Skeetoscript > Lux's Survivor Legs script(Advanced) [Settings] > Dynamic body anchor / calibrate [Settings]", L"", {154, 0, 1}, false, false}, // FpbDynamic
+    {L"胸肩朝向跟随视角", L"Chest/shoulder follow view yaw", L"动态身体定位 / 校准", L"Dynamic body anchor / calibrate [Settings]", L"Vscript功能客户端化 > 更好的第一人称身体，即Lux's Survivor Legs script(Advanced) > 动态身体定位 / 校准", L"Skeetoscript > Lux's Survivor Legs script(Advanced) [Settings] > Dynamic body anchor / calibrate [Settings]", L"", {154, 0, 2}, false, false}, // FpbFollowYaw
+    {L"眼位失效回退高度", L"Eye fallback height", L"动态身体定位 / 校准", L"Dynamic body anchor / calibrate [Settings]", L"Vscript功能客户端化 > 更好的第一人称身体，即Lux's Survivor Legs script(Advanced) > 动态身体定位 / 校准", L"Skeetoscript > Lux's Survivor Legs script(Advanced) [Settings] > Dynamic body anchor / calibrate [Settings]", L"", {154, 0, 3}, false, false}, // FpbFallbackEye
+    {L"手动朝向补偿 度", L"Manual yaw trim deg", L"动态身体定位 / 校准", L"Dynamic body anchor / calibrate [Settings]", L"Vscript功能客户端化 > 更好的第一人称身体，即Lux's Survivor Legs script(Advanced) > 动态身体定位 / 校准", L"Skeetoscript > Lux's Survivor Legs script(Advanced) [Settings] > Dynamic body anchor / calibrate [Settings]", L"", {154, 0, 4}, false, false}, // FpbYawTrim
+    {L"绑定当前 XYZ/朝向到本 MOD", L"Bind current XYZ/yaw to this MOD", L"动态身体定位 / 校准", L"Dynamic body anchor / calibrate [Settings]", L"Vscript功能客户端化 > 更好的第一人称身体，即Lux's Survivor Legs script(Advanced) > 动态身体定位 / 校准", L"Skeetoscript > Lux's Survivor Legs script(Advanced) [Settings] > Dynamic body anchor / calibrate [Settings]", L"", {154, 0, 5}, false, false}, // FpbBindModel
+    {L"重置当前 MOD 独立校准", L"Reset this MOD's calibration", L"动态身体定位 / 校准", L"Dynamic body anchor / calibrate [Settings]", L"Vscript功能客户端化 > 更好的第一人称身体，即Lux's Survivor Legs script(Advanced) > 动态身体定位 / 校准", L"Skeetoscript > Lux's Survivor Legs script(Advanced) [Settings] > Dynamic body anchor / calibrate [Settings]", L"", {154, 0, 6}, false, false}, // FpbEraseModel
+    {L"前后偏移", L"Forward / back", L"模型位置 / 前后/左右/高度", L"Model position / XYZ [Settings]", L"Vscript功能客户端化 > 更好的第一人称身体，即Lux's Survivor Legs script(Advanced) > 模型位置 / 前后/左右/高度", L"Skeetoscript > Lux's Survivor Legs script(Advanced) [Settings] > Model position / XYZ [Settings]", L"", {155, 0, 1}, false, false}, // FpbForward
+    {L"左右偏移", L"Right / left", L"模型位置 / 前后/左右/高度", L"Model position / XYZ [Settings]", L"Vscript功能客户端化 > 更好的第一人称身体，即Lux's Survivor Legs script(Advanced) > 模型位置 / 前后/左右/高度", L"Skeetoscript > Lux's Survivor Legs script(Advanced) [Settings] > Model position / XYZ [Settings]", L"", {155, 0, 2}, false, false}, // FpbRight
+    {L"高度偏移", L"Height", L"模型位置 / 前后/左右/高度", L"Model position / XYZ [Settings]", L"Vscript功能客户端化 > 更好的第一人称身体，即Lux's Survivor Legs script(Advanced) > 模型位置 / 前后/左右/高度", L"Skeetoscript > Lux's Survivor Legs script(Advanced) [Settings] > Model position / XYZ [Settings]", L"", {155, 0, 3}, false, false}, // FpbUp
+    {L"调节步长", L"Adjust step", L"模型位置 / 前后/左右/高度", L"Model position / XYZ [Settings]", L"Vscript功能客户端化 > 更好的第一人称身体，即Lux's Survivor Legs script(Advanced) > 模型位置 / 前后/左右/高度", L"Skeetoscript > Lux's Survivor Legs script(Advanced) [Settings] > Model position / XYZ [Settings]", L"", {155, 0, 4}, false, false}, // FpbStep
+    {L"重置模型位置", L"Reset model position", L"模型位置 / 前后/左右/高度", L"Model position / XYZ [Settings]", L"Vscript功能客户端化 > 更好的第一人称身体，即Lux's Survivor Legs script(Advanced) > 模型位置 / 前后/左右/高度", L"Skeetoscript > Lux's Survivor Legs script(Advanced) [Settings] > Model position / XYZ [Settings]", L"", {155, 0, 5}, false, false}, // FpbResetPos
     {L"弹反短闪，即PARRY", L"Parry flash, PARRY", L"弹反短闪，即PARRY", L"PARRY [Settings]", L"Vscript功能客户端化 > 弹反短闪，即PARRY", L"Skeetoscript > PARRY [Settings]", L"", {126, 0, 1}, false, false}, // ScriptParryMaster
     {L"提示音", L"Cue", L"弹反短闪，即PARRY", L"PARRY [Settings]", L"Vscript功能客户端化 > 弹反短闪，即PARRY", L"Skeetoscript > PARRY [Settings]", L"", {126, 0, 2}, false, false}, // ScriptParrySound
     {L"白光显示", L"White flash", L"弹反短闪，即PARRY", L"PARRY [Settings]", L"Vscript功能客户端化 > 弹反短闪，即PARRY", L"Skeetoscript > PARRY [Settings]", L"", {126, 0, 3}, false, false}, // ScriptParryWhiteFlash
@@ -464,14 +469,14 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"最多保留", L"Outlines kept", L"物资扫描，即Survivor Sense", L"Survivor Sense [Settings]", L"Vscript功能客户端化 > 物资扫描，即Survivor Sense", L"Skeetoscript > Survivor Sense [Settings]", L"", {140, 1, 1}, false, false}, // SupplyScanLimit
     {L"物资过滤", L"Item filter", L"物资扫描，即Survivor Sense", L"Survivor Sense [Settings]", L"Vscript功能客户端化 > 物资扫描，即Survivor Sense", L"Skeetoscript > Survivor Sense [Settings]", L"", {140, 1, 2}, false, false}, // SupplyScanFilterEntry
     {L"扫描结果 HUD", L"Scan result HUD [Settings]", L"物资扫描，即Survivor Sense", L"Survivor Sense [Settings]", L"Vscript功能客户端化 > 物资扫描，即Survivor Sense", L"Skeetoscript > Survivor Sense [Settings]", L"", {140, 1, 3}, false, false}, // SupplyScanHudEntry
-    {L"扫描结果", L"Scan result", L"扫描结果", L"Scan result", L"扫描结果", L"Scan result", L"", {144, 0, 1}, false, false}, // SupplyScanHudToggle
-    {L"整体", L"Size", L"扫描结果", L"Scan result", L"扫描结果", L"Scan result", L"", {144, 0, 2}, false, false}, // SupplyScanHudSize
-    {L"复位位置（右侧）", L"Reset position (right)", L"扫描结果", L"Scan result", L"扫描结果", L"Scan result", L"", {144, 0, 3}, false, false}, // SupplyScanHudReset
-    {L"医疗道具", L"Medical", L"医疗道具", L"Medical", L"医疗道具", L"Medical", L"", {141, 0, 1}, false, false}, // SupplyScanFilterMedical
-    {L"投掷物", L"Throwables", L"医疗道具", L"Medical", L"医疗道具", L"Medical", L"", {141, 0, 2}, false, false}, // SupplyScanFilterThrow
-    {L"枪械", L"Guns", L"医疗道具", L"Medical", L"医疗道具", L"Medical", L"", {141, 0, 3}, false, false}, // SupplyScanFilterGun
-    {L"近战", L"Melee", L"医疗道具", L"Medical", L"医疗道具", L"Medical", L"", {141, 0, 4}, false, false}, // SupplyScanFilterMelee
-    {L"弹药与升级", L"Ammo and upgrades", L"医疗道具", L"Medical", L"医疗道具", L"Medical", L"", {141, 0, 5}, false, false}, // SupplyScanFilterAmmo
+    {L"扫描结果", L"Scan result", L"扫描结果 HUD", L"Scan result HUD [Settings]", L"Vscript功能客户端化 > 物资扫描，即Survivor Sense > 扫描结果 HUD", L"Skeetoscript > Survivor Sense [Settings] > Scan result HUD [Settings]", L"", {144, 0, 1}, false, false}, // SupplyScanHudToggle
+    {L"整体", L"Size", L"扫描结果 HUD", L"Scan result HUD [Settings]", L"Vscript功能客户端化 > 物资扫描，即Survivor Sense > 扫描结果 HUD", L"Skeetoscript > Survivor Sense [Settings] > Scan result HUD [Settings]", L"", {144, 0, 2}, false, false}, // SupplyScanHudSize
+    {L"复位位置（右侧）", L"Reset position (right)", L"扫描结果 HUD", L"Scan result HUD [Settings]", L"Vscript功能客户端化 > 物资扫描，即Survivor Sense > 扫描结果 HUD", L"Skeetoscript > Survivor Sense [Settings] > Scan result HUD [Settings]", L"", {144, 0, 3}, false, false}, // SupplyScanHudReset
+    {L"医疗道具", L"Medical", L"物资过滤", L"Item filter", L"Vscript功能客户端化 > 物资扫描，即Survivor Sense > 物资过滤", L"Skeetoscript > Survivor Sense [Settings] > Item filter", L"", {141, 0, 1}, false, false}, // SupplyScanFilterMedical
+    {L"投掷物", L"Throwables", L"物资过滤", L"Item filter", L"Vscript功能客户端化 > 物资扫描，即Survivor Sense > 物资过滤", L"Skeetoscript > Survivor Sense [Settings] > Item filter", L"", {141, 0, 2}, false, false}, // SupplyScanFilterThrow
+    {L"枪械", L"Guns", L"物资过滤", L"Item filter", L"Vscript功能客户端化 > 物资扫描，即Survivor Sense > 物资过滤", L"Skeetoscript > Survivor Sense [Settings] > Item filter", L"", {141, 0, 3}, false, false}, // SupplyScanFilterGun
+    {L"近战", L"Melee", L"物资过滤", L"Item filter", L"Vscript功能客户端化 > 物资扫描，即Survivor Sense > 物资过滤", L"Skeetoscript > Survivor Sense [Settings] > Item filter", L"", {141, 0, 4}, false, false}, // SupplyScanFilterMelee
+    {L"弹药与升级", L"Ammo and upgrades", L"物资过滤", L"Item filter", L"Vscript功能客户端化 > 物资扫描，即Survivor Sense > 物资过滤", L"Skeetoscript > Survivor Sense [Settings] > Item filter", L"", {141, 0, 5}, false, false}, // SupplyScanFilterAmmo
     {L"语言", L"Language", kMenuDiscoverySummaries[20].text.chinese, L"Adjust the Skeeto numbered menu's font, colors, background and size.", L"菜单样式", L"Menu appearance", L"", {4, 0, 1}, false, false}, // LanguageMenuLabel
     {L"整体大小", L"Overall size", kMenuDiscoverySummaries[20].text.chinese, L"Adjust the Skeeto numbered menu's font, colors, background and size.", L"菜单样式", L"Menu appearance", L"", {4, 0, 2}, false, false}, // Text_545dbefe
     {L"左右位置", L"Horizontal position", kMenuDiscoverySummaries[20].text.chinese, L"Adjust the Skeeto numbered menu's font, colors, background and size.", L"菜单样式", L"Menu appearance", L"", {4, 0, 3}, false, false}, // Text_c41e4dcc
@@ -484,18 +489,18 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"强制绑定 Skeeto 菜单到 [", L"Force Skeeto menu binding to [", kMenuDiscoverySummaries[20].text.chinese, L"Adjust the Skeeto numbered menu's font, colors, background and size.", L"菜单样式", L"Menu appearance", L"", {4, 1, 1}, false, false}, // Text_8fc84c54
     {L"文字描边", L"Text outline", kMenuDiscoverySummaries[20].text.chinese, L"Adjust the Skeeto numbered menu's font, colors, background and size.", L"菜单样式", L"Menu appearance", L"", {4, 1, 2}, false, false}, // Text_a7bced81
     {L"编辑按键列表加入 Skeeto 分区", L"Skeeto section in the key bindings list", kMenuDiscoverySummaries[20].text.chinese, L"Adjust the Skeeto numbered menu's font, colors, background and size.", L"菜单样式", L"Menu appearance", L"", {4, 1, 3}, false, false}, // KbListSectionToggle
-    {L"显示玩家噪声等级", L"Show player noise levels", L"显示玩家噪声等级", L"Show player noise levels", L"显示玩家噪声等级", L"Show player noise levels", L"", {55, 0, 1}, false, false}, // Text_ae9c33a3
-    {L"显示特感可生成区域", L"Show special infected spawn areas", L"显示玩家噪声等级", L"Show player noise levels", L"显示玩家噪声等级", L"Show player noise levels", L"", {55, 0, 2}, false, false}, // Text_534e0aac
-    {L"显示准星所指实体碰撞箱", L"Show targeted entity collision box", L"显示玩家噪声等级", L"Show player noise levels", L"显示玩家噪声等级", L"Show player noise levels", L"crosshair", {55, 0, 3}, false, false}, // Text_8d17363c
-    {L"显示生还与特感移动路线", L"Show survivor/infected movement paths", L"显示玩家噪声等级", L"Show player noise levels", L"显示玩家噪声等级", L"Show player noise levels", L"", {55, 0, 4}, false, false}, // Text_f3232cb3
-    {L"显示地面危险区域碰撞箱（火焰/胆汁等）", L"Show ground hazard collision boxes (fire/acid, etc.)", L"显示玩家噪声等级", L"Show player noise levels", L"显示玩家噪声等级", L"Show player noise levels", L"", {55, 0, 5}, false, false}, // Text_5d989f75
-    {L"显示电锯调试信息", L"Show chainsaw debug info", L"显示玩家噪声等级", L"Show player noise levels", L"显示玩家噪声等级", L"Show player noise levels", L"", {55, 0, 6}, false, false}, // Text_9fb8893c
-    {L"显示近战轨迹线", L"Show melee trace lines", L"显示玩家噪声等级", L"Show player noise levels", L"显示玩家噪声等级", L"Show player noise levels", L"", {55, 0, 7}, false, false}, // Text_2c0e5c0b
-    {L"显示推击与特感爪击判定线", L"Show shove and infected claw traces", L"显示玩家噪声等级", L"Show player noise levels", L"显示玩家噪声等级", L"Show player noise levels", L"", {55, 0, 8}, false, false}, // Text_68edbde5
-    {L"显示高爆弹药爆炸范围", L"Show explosive ammo blast radius", L"显示玩家噪声等级", L"Show player noise levels", L"显示玩家噪声等级", L"Show player noise levels", L"", {55, 0, 9}, false, false}, // Text_a0275a62
-    {L"显示舌头判定调试", L"Show tongue hit-detection debug", L"显示玩家噪声等级", L"Show player noise levels", L"显示玩家噪声等级", L"Show player noise levels", L"", {55, 1, 1}, false, false}, // Text_4f6f31c8
-    {L"显示Tank石头飞行轨迹线", L"Show Tank rock trajectory", L"显示玩家噪声等级", L"Show player noise levels", L"显示玩家噪声等级", L"Show player noise levels", L"", {55, 1, 2}, false, false}, // Text_4a10cb8f
-    {L"显示呕吐判定调试（极其容易掉帧）", L"Show vomit hit-detection debug (severe FPS impact)", L"显示玩家噪声等级", L"Show player noise levels", L"显示玩家噪声等级", L"Show player noise levels", L"", {55, 1, 3}, false, false}, // Text_3ff9ef59
+    {L"显示玩家噪声等级", L"Show player noise levels", L"有趣的调试 Cvar", L"Debug Cvar options [Settings]", L"本地服体验优化 > 有趣的调试 Cvar", L"Local server improvements > Debug Cvar options [Settings]", L"", {55, 0, 1}, true, false}, // Text_ae9c33a3
+    {L"显示特感可生成区域", L"Show special infected spawn areas", L"有趣的调试 Cvar", L"Debug Cvar options [Settings]", L"本地服体验优化 > 有趣的调试 Cvar", L"Local server improvements > Debug Cvar options [Settings]", L"", {55, 0, 2}, true, false}, // Text_534e0aac
+    {L"显示准星所指实体碰撞箱", L"Show targeted entity collision box", L"有趣的调试 Cvar", L"Debug Cvar options [Settings]", L"本地服体验优化 > 有趣的调试 Cvar", L"Local server improvements > Debug Cvar options [Settings]", L"crosshair", {55, 0, 3}, true, false}, // Text_8d17363c
+    {L"显示生还与特感移动路线", L"Show survivor/infected movement paths", L"有趣的调试 Cvar", L"Debug Cvar options [Settings]", L"本地服体验优化 > 有趣的调试 Cvar", L"Local server improvements > Debug Cvar options [Settings]", L"", {55, 0, 4}, true, false}, // Text_f3232cb3
+    {L"显示地面危险区域碰撞箱（火焰/胆汁等）", L"Show ground hazard collision boxes (fire/acid, etc.)", L"有趣的调试 Cvar", L"Debug Cvar options [Settings]", L"本地服体验优化 > 有趣的调试 Cvar", L"Local server improvements > Debug Cvar options [Settings]", L"", {55, 0, 5}, true, false}, // Text_5d989f75
+    {L"显示电锯调试信息", L"Show chainsaw debug info", L"有趣的调试 Cvar", L"Debug Cvar options [Settings]", L"本地服体验优化 > 有趣的调试 Cvar", L"Local server improvements > Debug Cvar options [Settings]", L"", {55, 0, 6}, true, false}, // Text_9fb8893c
+    {L"显示近战轨迹线", L"Show melee trace lines", L"有趣的调试 Cvar", L"Debug Cvar options [Settings]", L"本地服体验优化 > 有趣的调试 Cvar", L"Local server improvements > Debug Cvar options [Settings]", L"", {55, 0, 7}, true, false}, // Text_2c0e5c0b
+    {L"显示推击与特感爪击判定线", L"Show shove and infected claw traces", L"有趣的调试 Cvar", L"Debug Cvar options [Settings]", L"本地服体验优化 > 有趣的调试 Cvar", L"Local server improvements > Debug Cvar options [Settings]", L"", {55, 0, 8}, true, false}, // Text_68edbde5
+    {L"显示高爆弹药爆炸范围", L"Show explosive ammo blast radius", L"有趣的调试 Cvar", L"Debug Cvar options [Settings]", L"本地服体验优化 > 有趣的调试 Cvar", L"Local server improvements > Debug Cvar options [Settings]", L"", {55, 0, 9}, true, false}, // Text_a0275a62
+    {L"显示舌头判定调试", L"Show tongue hit-detection debug", L"有趣的调试 Cvar", L"Debug Cvar options [Settings]", L"本地服体验优化 > 有趣的调试 Cvar", L"Local server improvements > Debug Cvar options [Settings]", L"", {55, 1, 1}, true, false}, // Text_4f6f31c8
+    {L"显示Tank石头飞行轨迹线", L"Show Tank rock trajectory", L"有趣的调试 Cvar", L"Debug Cvar options [Settings]", L"本地服体验优化 > 有趣的调试 Cvar", L"Local server improvements > Debug Cvar options [Settings]", L"", {55, 1, 2}, true, false}, // Text_4a10cb8f
+    {L"显示呕吐判定调试（极其容易掉帧）", L"Show vomit hit-detection debug (severe FPS impact)", L"有趣的调试 Cvar", L"Debug Cvar options [Settings]", L"本地服体验优化 > 有趣的调试 Cvar", L"Local server improvements > Debug Cvar options [Settings]", L"", {55, 1, 3}, true, false}, // Text_3ff9ef59
     {L"Nick 尼克", L"Nick", L"描边颜色与渲染", L"Glow colors and rendering [Settings]", L"战斗增强与视听优化 > 描边颜色与渲染", L"Combat, audio and visuals > Glow colors and rendering [Settings]", L"", {37, 0, 1}, false, false}, // Text_13a3f87f
     {L"Rochelle 罗谢尔", L"Rochelle", L"描边颜色与渲染", L"Glow colors and rendering [Settings]", L"战斗增强与视听优化 > 描边颜色与渲染", L"Combat, audio and visuals > Glow colors and rendering [Settings]", L"", {37, 0, 2}, false, false}, // Text_fb8ee8a6
     {L"Coach 教练", L"Coach", L"描边颜色与渲染", L"Glow colors and rendering [Settings]", L"战斗增强与视听优化 > 描边颜色与渲染", L"Combat, audio and visuals > Glow colors and rendering [Settings]", L"", {37, 0, 3}, false, false}, // Text_2db167d6
@@ -541,11 +546,11 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"自动清理 datacache", L"Automatically clear datacache", kMenuDiscoverySummaries[16].text.chinese, L"Choose crash-prevention measures and read their applicability notes.", L"防闪退功能集成", L"Crash prevention", L"", {113, 0, 5}, false, false}, // Text_e6066de5
     {L"手动清理 datacache", L"Clear datacache manually", kMenuDiscoverySummaries[16].text.chinese, L"Choose crash-prevention measures and read their applicability notes.", L"防闪退功能集成", L"Crash prevention", L"", {113, 0, 6}, false, false}, // MemoryClearNow
     {L"自动清理弹孔血迹", L"Auto-clear bullet holes & blood", kMenuDiscoverySummaries[16].text.chinese, L"Choose crash-prevention measures and read their applicability notes.", L"防闪退功能集成", L"Crash prevention", L"", {113, 0, 7}, false, false}, // CrashGuardClearDecalsEntry
-    {L"自动清理弹孔血迹", L"Auto-clear bullet holes & blood", L"自动清理弹孔血迹", L"Auto-clear bullet holes & blood", L"自动清理弹孔血迹", L"Auto-clear bullet holes & blood", L"", {149, 0, 1}, false, false}, // CrashGuardAutoClearDecalsRow
-    {L"清理间隔", L"Clear interval", L"自动清理弹孔血迹", L"Auto-clear bullet holes & blood", L"自动清理弹孔血迹", L"Auto-clear bullet holes & blood", L"", {149, 0, 2}, false, false}, // CrashGuardClearDecalsIntervalRow
-    {L"W模缩放", L"World-model scale", L"W模缩放", L"World-model scale", L"W模缩放", L"World-model scale", L"", {150, 0, 1}, false, false}, // WModelScaleToggle
-    {L"特感缩放", L"Special infected scale", L"W模缩放", L"World-model scale", L"W模缩放", L"World-model scale", L"", {150, 0, 2}, false, false}, // WModelScaleSi
-    {L"普感缩放", L"Common infected scale", L"W模缩放", L"World-model scale", L"W模缩放", L"World-model scale", L"", {150, 0, 3}, false, false}, // WModelScaleCommon
+    {L"自动清理弹孔血迹", L"Auto-clear bullet holes & blood", L"自动清理弹孔血迹", L"Auto-clear bullet holes & blood", L"防闪退功能集成 > 自动清理弹孔血迹", L"Crash prevention > Auto-clear bullet holes & blood", L"", {149, 0, 1}, false, false}, // CrashGuardAutoClearDecalsRow
+    {L"清理间隔", L"Clear interval", L"自动清理弹孔血迹", L"Auto-clear bullet holes & blood", L"防闪退功能集成 > 自动清理弹孔血迹", L"Crash prevention > Auto-clear bullet holes & blood", L"", {149, 0, 2}, false, false}, // CrashGuardClearDecalsIntervalRow
+    {L"W模缩放", L"World-model scale", L"W模缩放", L"World-model scale", L"缺陷修复与功能便利 > W模缩放", L"Fixes and conveniences > World-model scale", L"", {150, 0, 1}, false, false}, // WModelScaleToggle
+    {L"特感缩放", L"Special infected scale", L"W模缩放", L"World-model scale", L"缺陷修复与功能便利 > W模缩放", L"Fixes and conveniences > World-model scale", L"", {150, 0, 2}, false, false}, // WModelScaleSi
+    {L"普感缩放", L"Common infected scale", L"W模缩放", L"World-model scale", L"缺陷修复与功能便利 > W模缩放", L"Fixes and conveniences > World-model scale", L"", {150, 0, 3}, false, false}, // WModelScaleCommon
     {L"弹药弧", L"Ammo arc [Settings]", L"叠加层 HUD", L"Overlay HUD", L"战斗信息可视化 > 叠加层 HUD > 弹药弧", L"Combat information > Overlay HUD > Ammo arc [Settings]", L"", {99, 0, 0}, false, false}, // OverlayHudAmmoEntry
     {L"换弹环", L"Reload ring [Settings]", L"叠加层 HUD", L"Overlay HUD", L"战斗信息可视化 > 叠加层 HUD > 换弹环", L"Combat information > Overlay HUD > Reload ring [Settings]", L"", {100, 0, 0}, false, false}, // OverlayHudReloadEntry
     {L"换弹 / 开火后摇环", L"Reload / fire cooldown ring [Settings]", L"叠加层 HUD", L"Overlay HUD", L"战斗信息可视化 > 叠加层 HUD > 换弹 / 开火后摇环", L"Combat information > Overlay HUD > Reload / fire cooldown ring [Settings]", L"", {101, 0, 0}, false, false}, // OverlayHudFireEntry
@@ -582,12 +587,12 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"允许本地服无条件暂停游戏", L"Allow unconditional local-server pause", kMenuDiscoverySummaries[18].text.chinese, L"Adjust local-server gameplay and testing options; these do not affect remote servers.", L"本地服体验优化", L"Local server improvements", L"", {8, 1, 5}, true, false}, // LocalPausable
     {L"玩家槽位数量", L"Player Slot Count", kMenuDiscoverySummaries[18].text.chinese, L"Adjust local-server gameplay and testing options; these do not affect remote servers.", L"本地服体验优化", L"Local server improvements", L"", {8, 1, 6}, true, false}, // LocalSlotsEntry
     {L"删除 Smoker", L"Remove Smoker", kMenuDiscoverySummaries[18].text.chinese, L"Adjust local-server gameplay and testing options; these do not affect remote servers.", L"本地服体验优化", L"Local server improvements", L"", {8, 1, 7}, true, false}, // LocalBlockSmoker
-    {L"显示无敌Bug点", L"Show invincible bug spots", L"显示无敌Bug点", L"Show invincible bug spots", L"显示无敌Bug点", L"Show invincible bug spots", L"", {142, 0, 1}, false, false}, // LocalBugToggle
-    {L"粉框", L"Pink quads", L"显示无敌Bug点", L"Show invincible bug spots", L"显示无敌Bug点", L"Show invincible bug spots", L"", {142, 0, 2}, false, false}, // LocalBugBoxes
-    {L"传送到最近无敌Bug点（仅本地服）", L"Teleport to the nearest invincible bug spot (local server only)", L"显示无敌Bug点", L"Show invincible bug spots", L"显示无敌Bug点", L"Show invincible bug spots", L"", {142, 0, 3}, false, false}, // LocalBugTeleport
-    {L"听服导演面板", L"Listen director panel", L"听服导演面板", L"Listen director panel", L"听服导演面板", L"Listen director panel", L"", {143, 0, 1}, false, false}, // LocalDirectorToggle
-    {L"整体", L"Size", L"听服导演面板", L"Listen director panel", L"听服导演面板", L"Listen director panel", L"", {143, 0, 2}, false, false}, // LocalDirectorScale
-    {L"复位位置（右上）", L"Reset position (top right)", L"听服导演面板", L"Listen director panel", L"听服导演面板", L"Listen director panel", L"", {143, 0, 3}, false, false}, // LocalDirectorReset
+    {L"显示无敌Bug点", L"Show invincible bug spots", L"显示无敌Bug点", L"Show invincible bug spots [Settings]", L"本地服体验优化 > 显示无敌Bug点", L"Local server improvements > Show invincible bug spots [Settings]", L"", {142, 0, 1}, true, false}, // LocalBugToggle
+    {L"粉框", L"Pink quads", L"显示无敌Bug点", L"Show invincible bug spots [Settings]", L"本地服体验优化 > 显示无敌Bug点", L"Local server improvements > Show invincible bug spots [Settings]", L"", {142, 0, 2}, true, false}, // LocalBugBoxes
+    {L"传送到最近无敌Bug点（仅本地服）", L"Teleport to the nearest invincible bug spot (local server only)", L"显示无敌Bug点", L"Show invincible bug spots [Settings]", L"本地服体验优化 > 显示无敌Bug点", L"Local server improvements > Show invincible bug spots [Settings]", L"", {142, 0, 3}, true, false}, // LocalBugTeleport
+    {L"听服导演面板", L"Listen director panel", L"完整导演 HUD", L"Full director HUD [Settings]", L"本地服体验优化 > 完整导演 HUD", L"Local server improvements > Full director HUD [Settings]", L"", {143, 0, 1}, true, false}, // LocalDirectorToggle
+    {L"整体", L"Size", L"完整导演 HUD", L"Full director HUD [Settings]", L"本地服体验优化 > 完整导演 HUD", L"Local server improvements > Full director HUD [Settings]", L"", {143, 0, 2}, true, false}, // LocalDirectorScale
+    {L"复位位置（右上）", L"Reset position (top right)", L"完整导演 HUD", L"Full director HUD [Settings]", L"本地服体验优化 > 完整导演 HUD", L"Local server improvements > Full director HUD [Settings]", L"", {143, 0, 3}, true, false}, // LocalDirectorReset
     {L"扩展槽位", L"Expand slots", L"扩展槽位", L"Expand slots", L"扩展槽位", L"Expand slots", L"", {171, 0, 1}, false, false}, // LocalSlotsToggle
     {L"槽位数", L"Slot capacity", L"扩展槽位", L"Expand slots", L"扩展槽位", L"Expand slots", L"", {171, 0, 2}, false, false}, // LocalSlotsCapacity
     {L"自动播放雨爱", L"Auto-play Rainie Love", L"检测到场上只剩一人自动播放雨爱", L"Auto-play Rainie Love when only one survivor remains [Settings]", L"Vscript功能客户端化 > 检测到场上只剩一人自动播放雨爱", L"Skeetoscript > Auto-play Rainie Love when only one survivor remains [Settings]", L"", {104, 0, 1}, false, false}, // LastMusicEnabled
@@ -646,11 +651,46 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"清零当前计数", L"Reset current counters", L"击杀统计 HUD", L"Kill counter HUD", L"战斗信息可视化 > 击杀统计 HUD", L"Combat information > Kill counter HUD", L"", {5, 0, 7}, false, false}, // Text_60bfbf12
     {L"数字显示", L"Number format", L"击杀统计 HUD", L"Kill counter HUD", L"战斗信息可视化 > 击杀统计 HUD", L"Combat information > Kill counter HUD", L"", {5, 0, 8}, false, false}, // Text_37102588
     {L"显示样式", L"Display style", L"击杀统计 HUD", L"Kill counter HUD", L"战斗信息可视化 > 击杀统计 HUD", L"Combat information > Kill counter HUD", L"", {5, 0, 9}, false, false}, // MateAlertStyle
+    {L"Tank计数模式", L"Tank count mode", L"击杀统计 HUD", L"Kill counter HUD", L"战斗信息可视化 > 击杀统计 HUD", L"Combat information > Kill counter HUD", L"", {5, 1, 1}, false, false}, // ElimTankModeRow
+    {L"调整位置", L"Adjust position", L"击杀统计 HUD", L"Kill counter HUD", L"战斗信息可视化 > 击杀统计 HUD", L"Combat information > Kill counter HUD", L"", {5, 1, 2}, false, false}, // ElimPositionEditRow
+    {L"显示队友血条", L"Show teammate health bars", L"队友血条", L"Teammate health bars", L"战斗信息可视化 > 队友血条", L"Combat information > Teammate health bars", L"", {15, 0, 1}, false, false}, // Text_4792beed
+    {L"正在移动", L"Moving [Self]", L"队友血条", L"Teammate health bars", L"战斗信息可视化 > 队友血条", L"Combat information > Teammate health bars", L"", {15, 0, 2}, false, false}, // Text_668d8680
+    {L"样式", L"Style", L"队友血条", L"Teammate health bars", L"战斗信息可视化 > 队友血条", L"Combat information > Teammate health bars", L"", {15, 0, 3}, false, false}, // Text_d6fc9a3e
+    {L"整体大小", L"Overall size", L"队友血条", L"Teammate health bars", L"战斗信息可视化 > 队友血条", L"Combat information > Teammate health bars", L"", {15, 0, 4}, false, false}, // Text_179430d2
+    {L"字号", L"Font", L"队友血条", L"Teammate health bars", L"战斗信息可视化 > 队友血条", L"Combat information > Teammate health bars", L"", {15, 0, 5}, false, false}, // Text_48cbefdc
+    {L"复位全部位置", L"Reset all positions", L"队友血条", L"Teammate health bars", L"战斗信息可视化 > 队友血条", L"Combat information > Teammate health bars", L"", {15, 0, 6}, false, false}, // Text_7c8afdbd
+    {L"显示", L"Display", L"队友血条", L"Teammate health bars", L"战斗信息可视化 > 队友血条", L"Combat information > Teammate health bars", L"", {15, 0, 7}, false, false}, // Text_a199ccdd
+    {L"队友血条最多", L"Maximum teammate bars [--]", L"队友血条", L"Teammate health bars", L"战斗信息可视化 > 队友血条", L"Combat information > Teammate health bars", L"", {15, 0, 8}, false, false}, // Text_f306313f
+    {L"显示击杀列表 HUD", L"Show kill feed HUD", L"击杀列表 HUD", L"Kill feed HUD", L"战斗信息可视化 > 击杀列表 HUD", L"Combat information > Kill feed HUD", L"", {61, 0, 1}, false, false}, // Text_4d19730f
+    {L"整体", L"Scale", L"击杀列表 HUD", L"Kill feed HUD", L"战斗信息可视化 > 击杀列表 HUD", L"Combat information > Kill feed HUD", L"", {61, 0, 2}, false, false}, // KillFeedScaleRow
+    {L"复位位置（右上）", L"Reset position (top right)", L"击杀列表 HUD", L"Kill feed HUD", L"战斗信息可视化 > 击杀列表 HUD", L"Combat information > Kill feed HUD", L"", {61, 0, 3}, false, false}, // Text_de5c0f2e
+    {L"特感 / 导演标签语言", L"SI / Director label language", L"击杀列表 HUD", L"Kill feed HUD", L"战斗信息可视化 > 击杀列表 HUD", L"Combat information > Kill feed HUD", L"", {61, 0, 4}, false, false}, // Text_12d5572b
+    {L"对齐", L"Alignment", L"击杀列表 HUD", L"Kill feed HUD", L"战斗信息可视化 > 击杀列表 HUD", L"Combat information > Kill feed HUD", L"", {61, 0, 5}, false, false}, // Text_c1ea765b
+    {L"外观样式", L"Appearance", L"击杀列表 HUD", L"Kill feed HUD", L"战斗信息可视化 > 击杀列表 HUD", L"Combat information > Kill feed HUD", L"", {61, 0, 6}, false, false}, // KillFeedStyle
+    {L"武器图标样式", L"Weapon icon style", L"击杀列表 HUD", L"Kill feed HUD", L"战斗信息可视化 > 击杀列表 HUD", L"Combat information > Kill feed HUD", L"", {61, 0, 7}, false, false}, // KillFeedIconStyle
     {L"显示网络参数 HUD", L"Show network stats HUD", L"开启时隐藏原版 net_graph；关闭后恢复开启前的档位", L"Hides stock net_graph while enabled; restores its previous level when disabled", L"战斗信息可视化 > 网络参数 HUD", L"Combat information > Network stats HUD", L"", {39, 0, 1}, false, false}, // Text_8fe6b4be
     {L"信息显示", L"Detail mode", L"简洁：FPS / Ping / Lerp、SV Tick / CL Tick、Loss / Choke。完整：再加 IN/OUT 流量；SV 为服务器帧率，VAR 为帧时间抖动（msec）。", L"Compact: FPS / Ping / Lerp, SV Tick / CL Tick, Loss / Choke. Full: also IN/OUT throughput; SV is server frame rate, VAR is frame-time jitter (msec).", L"战斗信息可视化 > 网络参数 HUD", L"Combat information > Network stats HUD", L"", {39, 0, 2}, false, false}, // NetGraphHudDetailToggle
     {L"整体", L"Scale", L"方向键全屏挪位置（按住连移，Shift 大步）", L"Arrow keys move anywhere (hold to repeat,", L"战斗信息可视化 > 网络参数 HUD", L"Combat information > Network stats HUD", L"", {39, 0, 3}, false, false}, // Text_21a3e2e2
     {L"复位位置（左上）", L"Reset position (top left)", L"SERVER / CLIENT 对应原版 net_graph 的实际收包与发包频率", L"SERVER / CLIENT are actual receive/send packet rates, as in stock net_graph", L"战斗信息可视化 > 网络参数 HUD", L"Combat information > Network stats HUD", L"", {39, 0, 4}, false, false}, // Text_7fee52ab
     {L"显示样式", L"Display style", L"未安装新素材包时使用游戏内绘制", L"Uses in-game drawing if the new asset pack is not installed", L"战斗信息可视化 > 网络参数 HUD", L"Combat information > Network stats HUD", L"", {39, 0, 5}, false, false}, // MateAlertStyle
+    {L"内存显示 HUD", L"Memory HUD", L"内存显示 HUD", L"Memory HUD", L"战斗信息可视化 > 内存显示 HUD", L"Combat information > Memory HUD", L"", {49, 0, 1}, false, false}, // Text_25df8613
+    {L"整体", L"Scale", L"内存显示 HUD", L"Memory HUD", L"战斗信息可视化 > 内存显示 HUD", L"Combat information > Memory HUD", L"", {49, 0, 2}, false, false}, // Text_21a3e2e2
+    {L"复位位置（左上）", L"Reset position (top left)", L"内存显示 HUD", L"Memory HUD", L"战斗信息可视化 > 内存显示 HUD", L"Combat information > Memory HUD", L"", {49, 0, 3}, false, false}, // Text_7fee52ab
+    {L"样式", L"Style", L"内存显示 HUD", L"Memory HUD", L"战斗信息可视化 > 内存显示 HUD", L"Combat information > Memory HUD", L"", {49, 0, 4}, false, false}, // Text_9cc21175
+    {L"信息", L"Information", L"内存显示 HUD", L"Memory HUD", L"战斗信息可视化 > 内存显示 HUD", L"Combat information > Memory HUD", L"", {49, 0, 5}, false, false}, // MemoryInfoMode
+    {L"显示样式", L"Display style", L"内存显示 HUD", L"Memory HUD", L"战斗信息可视化 > 内存显示 HUD", L"Combat information > Memory HUD", L"", {49, 0, 6}, false, false}, // MateAlertStyle
+    {L"显示肾上腺素 HUD", L"Show adrenaline HUD", L"肾上腺素持续", L"Adrenaline duration", L"战斗信息可视化 > 肾上腺素持续", L"Combat information > Adrenaline duration", L"", {27, 0, 1}, false, false}, // Text_60820404
+    {L"整体", L"Scale", L"肾上腺素持续", L"Adrenaline duration", L"战斗信息可视化 > 肾上腺素持续", L"Combat information > Adrenaline duration", L"", {27, 0, 2}, false, false}, // Text_9b0dc29a
+    {L"复位位置", L"Reset position", L"肾上腺素持续", L"Adrenaline duration", L"战斗信息可视化 > 肾上腺素持续", L"Combat information > Adrenaline duration", L"", {27, 0, 3}, false, false}, // Text_f7cd8255
+    {L"砍舌提示 HUD", L"Tongue Cut Trainer HUD", L"砍舌提示 HUD，即Tongue Cut Trainer", L"Tongue Cut Trainer [Settings]", L"Vscript功能客户端化 > 砍舌提示 HUD，即Tongue Cut Trainer", L"Skeetoscript > Tongue Cut Trainer [Settings]", L"", {79, 0, 1}, false, false}, // TongueCutToggle
+    {L"准备提示与倒计时条", L"Ready cue + countdown bar", L"砍舌提示 HUD，即Tongue Cut Trainer", L"Tongue Cut Trainer [Settings]", L"Vscript功能客户端化 > 砍舌提示 HUD，即Tongue Cut Trainer", L"Skeetoscript > Tongue Cut Trainer [Settings]", L"", {79, 0, 2}, false, false}, // TongueCutReadyRow
+    {L"结果反馈（砍断 / 被拉 / 躲开了）", L"Result feedback (Cut / Pulled / Dodged)", L"砍舌提示 HUD，即Tongue Cut Trainer", L"Tongue Cut Trainer [Settings]", L"Vscript功能客户端化 > 砍舌提示 HUD，即Tongue Cut Trainer", L"Skeetoscript > Tongue Cut Trainer [Settings]", L"", {79, 0, 3}, false, false}, // TongueCutResultRow
+    {L"自动延迟补偿", L"Auto latency compensation", L"砍舌提示 HUD，即Tongue Cut Trainer", L"Tongue Cut Trainer [Settings]", L"Vscript功能客户端化 > 砍舌提示 HUD，即Tongue Cut Trainer", L"Skeetoscript > Tongue Cut Trainer [Settings]", L"", {79, 0, 4}, false, false}, // TongueCutNetCompRow
+    {L"手动偏移", L"Manual offset", L"砍舌提示 HUD，即Tongue Cut Trainer", L"Tongue Cut Trainer [Settings]", L"Vscript功能客户端化 > 砍舌提示 HUD，即Tongue Cut Trainer", L"Skeetoscript > Tongue Cut Trainer [Settings]", L"", {79, 0, 5}, false, false}, // TongueCutOffsetRow
+    {L"「砍！」/「躲！」显示时长", L"CUT! / DODGE! flash duration", L"砍舌提示 HUD，即Tongue Cut Trainer", L"Tongue Cut Trainer [Settings]", L"Vscript功能客户端化 > 砍舌提示 HUD，即Tongue Cut Trainer", L"Skeetoscript > Tongue Cut Trainer [Settings]", L"", {79, 0, 6}, false, false}, // TongueCutFlashRow
+    {L"样式", L"Style", L"砍舌提示 HUD，即Tongue Cut Trainer", L"Tongue Cut Trainer [Settings]", L"Vscript功能客户端化 > 砍舌提示 HUD，即Tongue Cut Trainer", L"Skeetoscript > Tongue Cut Trainer [Settings]", L"", {79, 0, 7}, false, false}, // TongueCutStyleRow
+    {L"整体大小", L"Scale", L"砍舌提示 HUD，即Tongue Cut Trainer", L"Tongue Cut Trainer [Settings]", L"Vscript功能客户端化 > 砍舌提示 HUD，即Tongue Cut Trainer", L"Skeetoscript > Tongue Cut Trainer [Settings]", L"", {79, 0, 8}, false, false}, // TongueCutScaleRow
+    {L"复位位置（上中）", L"Reset position (top center)", L"砍舌提示 HUD，即Tongue Cut Trainer", L"Tongue Cut Trainer [Settings]", L"Vscript功能客户端化 > 砍舌提示 HUD，即Tongue Cut Trainer", L"Skeetoscript > Tongue Cut Trainer [Settings]", L"", {79, 0, 9}, false, false}, // TongueCutResetRow
     {L"TAB 计分面板 HUD", L"Skeeto TAB Board HUD", L"TAB 计分面板 HUD", L"Skeeto TAB Board HUD", L"战斗信息可视化 > TAB 计分面板 HUD", L"Combat information > Skeeto TAB Board HUD", L"", {80, 0, 1}, false, false}, // TabBoardToggle
     {L"整体大小", L"Overall size", L"TAB 计分面板 HUD", L"Skeeto TAB Board HUD", L"战斗信息可视化 > TAB 计分面板 HUD", L"Combat information > Skeeto TAB Board HUD", L"", {80, 0, 2}, false, false}, // TabBoardScaleRow
     {L"面板样式", L"Panel style [Settings]", L"TAB 计分面板 HUD", L"Skeeto TAB Board HUD", L"战斗信息可视化 > TAB 计分面板 HUD > 面板样式", L"Combat information > Skeeto TAB Board HUD > Panel style [Settings]", L"", {82, 0, 0}, false, false}, // PanelStyleEntry
@@ -660,38 +700,204 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"恢复 TAB 为原版计分板", L"Restore TAB to the vanilla scoreboard", L"TAB 计分面板 HUD", L"Skeeto TAB Board HUD", L"战斗信息可视化 > TAB 计分面板 HUD", L"Combat information > Skeeto TAB Board HUD", L"", {80, 0, 7}, false, false}, // TabBoardRestoreTab
     {L"TAB 单击 Skeeto、双击原版", L"TAB single: Skeeto, double: vanilla", L"TAB 计分面板 HUD", L"Skeeto TAB Board HUD", L"战斗信息可视化 > TAB 计分面板 HUD", L"Combat information > Skeeto TAB Board HUD", L"", {80, 0, 8}, false, false}, // TabBoardBindTab
     {L"TAB 单击原版、双击 Skeeto", L"TAB single: vanilla, double: Skeeto", L"TAB 计分面板 HUD", L"Skeeto TAB Board HUD", L"战斗信息可视化 > TAB 计分面板 HUD", L"Combat information > Skeeto TAB Board HUD", L"", {80, 0, 9}, false, false}, // TabBoardBindVanillaTab
+    {L"显示开麦提示 HUD", L"Show voice activity HUD", L"开麦提示 HUD", L"Voice activity HUD", L"战斗信息可视化 > 开麦提示 HUD", L"Combat information > Voice activity HUD", L"", {59, 0, 1}, false, false}, // Text_580cf7b3
+    {L"整体", L"Scale", L"开麦提示 HUD", L"Voice activity HUD", L"战斗信息可视化 > 开麦提示 HUD", L"Combat information > Voice activity HUD", L"", {59, 0, 2}, false, false}, // Text_21a3e2e2
+    {L"复位位置（准星下方）", L"Reset position (below crosshair)", L"开麦提示 HUD", L"Voice activity HUD", L"战斗信息可视化 > 开麦提示 HUD", L"Combat information > Voice activity HUD", L"crosshair", {59, 0, 3}, false, false}, // Text_3b22a7a9
+    {L"显示高爆弹 / 燃烧弹 / 激光 HUD", L"Show explosive / incendiary / laser HUD", L"高爆弹 / 燃烧弹 / 激光 HUD", L"Explosive / incendiary ammo / laser HUD", L"战斗信息可视化 > 高爆弹 / 燃烧弹 / 激光 HUD", L"Combat information > Explosive / incendiary ammo / laser HUD", L"", {60, 0, 1}, false, false}, // Text_65bd37b1
+    {L"整体", L"Scale", L"高爆弹 / 燃烧弹 / 激光 HUD", L"Explosive / incendiary ammo / laser HUD", L"战斗信息可视化 > 高爆弹 / 燃烧弹 / 激光 HUD", L"Combat information > Explosive / incendiary ammo / laser HUD", L"", {60, 0, 2}, false, false}, // Text_be32b066
+    {L"复位位置（准星左下方）", L"Reset position (below-left of crosshair)", L"高爆弹 / 燃烧弹 / 激光 HUD", L"Explosive / incendiary ammo / laser HUD", L"战斗信息可视化 > 高爆弹 / 燃烧弹 / 激光 HUD", L"Combat information > Explosive / incendiary ammo / laser HUD", L"crosshair", {60, 0, 3}, false, false}, // Text_93260568
+    {L"显示自己二倒黑白提示 HUD", L"Show own black-and-white HUD", L"自己二倒黑白提示 HUD", L"Own black-and-white HUD", L"战斗信息可视化 > 自己二倒黑白提示 HUD", L"Combat information > Own black-and-white HUD", L"", {76, 0, 1}, false, false}, // BwSelfHudToggle
+    {L"整体", L"Overall size", L"自己二倒黑白提示 HUD", L"Own black-and-white HUD", L"战斗信息可视化 > 自己二倒黑白提示 HUD", L"Combat information > Own black-and-white HUD", L"", {76, 0, 2}, false, false}, // BwSelfHudScale
+    {L"复位位置（准星下方）", L"Reset position (below crosshair)", L"自己二倒黑白提示 HUD", L"Own black-and-white HUD", L"战斗信息可视化 > 自己二倒黑白提示 HUD", L"Combat information > Own black-and-white HUD", L"crosshair", {76, 0, 3}, false, false}, // BwSelfHudResetPos
+    {L"图标样式", L"Icon style", L"自己二倒黑白提示 HUD", L"Own black-and-white HUD", L"战斗信息可视化 > 自己二倒黑白提示 HUD", L"Combat information > Own black-and-white HUD", L"", {76, 0, 4}, false, false}, // BwSelfHudIconStyle
+    {L"显示", L"Show", L"队友黑白状态提示HUD", L"Teammate black-and-white alert HUD", L"战斗信息可视化 > 队友黑白状态提示HUD", L"Combat information > Teammate black-and-white alert HUD", L"", {63, 0, 1}, false, false}, // Text_f9625b9e
+    {L"显示样式", L"Display style", L"队友黑白状态提示HUD", L"Teammate black-and-white alert HUD", L"战斗信息可视化 > 队友黑白状态提示HUD", L"Combat information > Teammate black-and-white alert HUD", L"", {63, 0, 2}, false, false}, // MateAlertStyle
+    {L"整体", L"Scale", L"队友黑白状态提示HUD", L"Teammate black-and-white alert HUD", L"战斗信息可视化 > 队友黑白状态提示HUD", L"Combat information > Teammate black-and-white alert HUD", L"", {63, 0, 3}, false, false}, // Text_be32b066
+    {L"复位位置", L"Reset position", L"队友黑白状态提示HUD", L"Teammate black-and-white alert HUD", L"战斗信息可视化 > 队友黑白状态提示HUD", L"Combat information > Teammate black-and-white alert HUD", L"", {63, 0, 4}, false, false}, // Text_f7cd8255
+    {L"显示", L"Show", L"队友低血量提示HUD", L"Teammate low-health alert HUD", L"战斗信息可视化 > 队友低血量提示HUD", L"Combat information > Teammate low-health alert HUD", L"", {64, 0, 1}, false, false}, // Text_f9625b9e
+    {L"显示样式", L"Display style", L"队友低血量提示HUD", L"Teammate low-health alert HUD", L"战斗信息可视化 > 队友低血量提示HUD", L"Combat information > Teammate low-health alert HUD", L"", {64, 0, 2}, false, false}, // MateAlertStyle
+    {L"整体", L"Scale", L"队友低血量提示HUD", L"Teammate low-health alert HUD", L"战斗信息可视化 > 队友低血量提示HUD", L"Combat information > Teammate low-health alert HUD", L"", {64, 0, 3}, false, false}, // Text_be32b066
+    {L"复位位置", L"Reset position", L"队友低血量提示HUD", L"Teammate low-health alert HUD", L"战斗信息可视化 > 队友低血量提示HUD", L"Combat information > Teammate low-health alert HUD", L"", {64, 0, 4}, false, false}, // Text_f7cd8255
+    {L"显示", L"Show", L"关键保护提示HUD", L"Critical rescue alert HUD", L"战斗信息可视化 > 关键保护提示HUD", L"Combat information > Critical rescue alert HUD", L"", {65, 0, 1}, false, false}, // Text_f9625b9e
+    {L"显示样式", L"Display style", L"关键保护提示HUD", L"Critical rescue alert HUD", L"战斗信息可视化 > 关键保护提示HUD", L"Combat information > Critical rescue alert HUD", L"", {65, 0, 2}, false, false}, // MateAlertStyle
+    {L"整体", L"Scale", L"关键保护提示HUD", L"Critical rescue alert HUD", L"战斗信息可视化 > 关键保护提示HUD", L"Combat information > Critical rescue alert HUD", L"", {65, 0, 3}, false, false}, // Text_be32b066
+    {L"复位位置", L"Reset position", L"关键保护提示HUD", L"Critical rescue alert HUD", L"战斗信息可视化 > 关键保护提示HUD", L"Combat information > Critical rescue alert HUD", L"", {65, 0, 4}, false, false}, // Text_f7cd8255
+    {L"显示惊扰女巫提示 HUD", L"Show Witch startled alert HUD", L"惊扰女巫提示 HUD", L"Witch startled alert HUD", L"战斗信息可视化 > 惊扰女巫提示 HUD", L"Combat information > Witch startled alert HUD", L"", {52, 0, 1}, false, false}, // Text_30d643ce
+    {L"整体", L"Scale", L"惊扰女巫提示 HUD", L"Witch startled alert HUD", L"战斗信息可视化 > 惊扰女巫提示 HUD", L"Combat information > Witch startled alert HUD", L"", {52, 0, 2}, false, false}, // Text_9b0dc29a
+    {L"字号", L"Font size", L"惊扰女巫提示 HUD", L"Witch startled alert HUD", L"战斗信息可视化 > 惊扰女巫提示 HUD", L"Combat information > Witch startled alert HUD", L"", {52, 0, 3}, false, false}, // Text_de91b2a4
+    {L"复位位置（上中）", L"Reset position (top center)", L"惊扰女巫提示 HUD", L"Witch startled alert HUD", L"战斗信息可视化 > 惊扰女巫提示 HUD", L"Combat information > Witch startled alert HUD", L"", {52, 0, 4}, false, false}, // Text_96a4811a
+    {L"显示红点局提示", L"Show laser round notice", L"红点局提示", L"Laser round notice", L"战斗信息可视化 > 红点局提示", L"Combat information > Laser round notice", L"", {123, 0, 1}, false, false}, // LaserRoundNoticeEnabled
+    {L"整体", L"Overall", L"红点局提示", L"Laser round notice", L"战斗信息可视化 > 红点局提示", L"Combat information > Laser round notice", L"", {123, 0, 2}, false, false}, // LaserRoundNoticeSize
+    {L"复位位置（上中）", L"Reset position (top center)", L"红点局提示", L"Laser round notice", L"战斗信息可视化 > 红点局提示", L"Combat information > Laser round notice", L"", {123, 0, 3}, false, false}, // LaserRoundNoticeReset
+    {L"显示坦克出现提示", L"Show Tank spawn alerts", L"坦克 / 尸潮出现提示", L"Tank / horde spawn alerts", L"战斗信息可视化 > 坦克 / 尸潮出现提示", L"Combat information > Tank / horde spawn alerts", L"", {33, 0, 1}, false, false}, // Text_bd20609b
+    {L"显示尸潮出现提示", L"Show horde spawn alerts", L"坦克 / 尸潮出现提示", L"Tank / horde spawn alerts", L"战斗信息可视化 > 坦克 / 尸潮出现提示", L"Combat information > Tank / horde spawn alerts", L"", {33, 0, 2}, false, false}, // Text_75c000da
+    {L"整体", L"Scale", L"坦克 / 尸潮出现提示", L"Tank / horde spawn alerts", L"战斗信息可视化 > 坦克 / 尸潮出现提示", L"Combat information > Tank / horde spawn alerts", L"", {33, 0, 3}, false, false}, // Text_164c26c2
+    {L"字号", L"Font size", L"坦克 / 尸潮出现提示", L"Tank / horde spawn alerts", L"战斗信息可视化 > 坦克 / 尸潮出现提示", L"Combat information > Tank / horde spawn alerts", L"", {33, 0, 4}, false, false}, // Text_10c14e0c
+    {L"复位位置（上中）", L"Reset position (top center)", L"坦克 / 尸潮出现提示", L"Tank / horde spawn alerts", L"战斗信息可视化 > 坦克 / 尸潮出现提示", L"Combat information > Tank / horde spawn alerts", L"", {33, 0, 5}, false, false}, // Text_97117c07
+    {L"显示 Tank 举石预警", L"Show Tank rock windup alerts", L"Tank 举石预警 HUD", L"Tank rock windup alert HUD", L"战斗信息可视化 > Tank 举石预警 HUD", L"Combat information > Tank rock windup alert HUD", L"", {54, 0, 1}, false, false}, // Text_de549a32
+    {L"显示时长", L"Display duration", L"Tank 举石预警 HUD", L"Tank rock windup alert HUD", L"战斗信息可视化 > Tank 举石预警 HUD", L"Combat information > Tank rock windup alert HUD", L"", {54, 0, 2}, false, false}, // Text_24c6e28a
+    {L"整体", L"Scale", L"Tank 举石预警 HUD", L"Tank rock windup alert HUD", L"战斗信息可视化 > Tank 举石预警 HUD", L"Combat information > Tank rock windup alert HUD", L"", {54, 0, 3}, false, false}, // Text_164c26c2
+    {L"字号", L"Font size", L"Tank 举石预警 HUD", L"Tank rock windup alert HUD", L"战斗信息可视化 > Tank 举石预警 HUD", L"Combat information > Tank rock windup alert HUD", L"", {54, 0, 4}, false, false}, // Text_10c14e0c
+    {L"复位位置（上中）", L"Reset position (top center)", L"Tank 举石预警 HUD", L"Tank rock windup alert HUD", L"战斗信息可视化 > Tank 举石预警 HUD", L"Combat information > Tank rock windup alert HUD", L"", {54, 0, 5}, false, false}, // Text_97117c07
     {L"战役完成度显示", L"Campaign Completion Display", L"战役完成度显示，即Campaign Completion Display", L"Campaign Completion Display [Settings]", L"Vscript功能客户端化 > 战役完成度显示，即Campaign Completion Display", L"Skeetoscript > Campaign Completion Display [Settings]", L"", {78, 0, 1}, false, false}, // ProgressMenuToggle
     {L"复位位置", L"Reset position", L"战役完成度显示，即Campaign Completion Display", L"Campaign Completion Display [Settings]", L"Vscript功能客户端化 > 战役完成度显示，即Campaign Completion Display", L"Skeetoscript > Campaign Completion Display [Settings]", L"", {78, 0, 2}, false, false}, // ProgressResetPosition
     {L"显示模式", L"Display mode", L"战役完成度显示，即Campaign Completion Display", L"Campaign Completion Display [Settings]", L"Vscript功能客户端化 > 战役完成度显示，即Campaign Completion Display", L"Skeetoscript > Campaign Completion Display [Settings]", L"", {78, 0, 4}, false, false}, // ProgressDisplayMode
     {L"阶段提示音", L"Milestone sound", L"战役完成度显示，即Campaign Completion Display", L"Campaign Completion Display [Settings]", L"Vscript功能客户端化 > 战役完成度显示，即Campaign Completion Display", L"Skeetoscript > Campaign Completion Display [Settings]", L"", {78, 0, 5}, false, false}, // ProgressSound
+    {L"显示简洁版导演 HUD", L"Show compact Director HUD", L"简洁版导演 HUD", L"Compact Director HUD", L"战斗信息可视化 > 简洁版导演 HUD", L"Combat information > Compact Director HUD", L"", {41, 0, 1}, false, false}, // Text_acce3606
+    {L"显示模式", L"Display mode", L"简洁版导演 HUD", L"Compact Director HUD", L"战斗信息可视化 > 简洁版导演 HUD", L"Combat information > Compact Director HUD", L"", {41, 0, 2}, false, false}, // Text_450a3afe
+    {L"整体", L"Scale", L"简洁版导演 HUD", L"Compact Director HUD", L"战斗信息可视化 > 简洁版导演 HUD", L"Combat information > Compact Director HUD", L"", {41, 0, 3}, false, false}, // Text_164c26c2
+    {L"字号", L"Font size", L"简洁版导演 HUD", L"Compact Director HUD", L"战斗信息可视化 > 简洁版导演 HUD", L"Combat information > Compact Director HUD", L"", {41, 0, 4}, false, false}, // Text_10c14e0c
+    {L"复位位置（上中）", L"Reset position (top center)", L"简洁版导演 HUD", L"Compact Director HUD", L"战斗信息可视化 > 简洁版导演 HUD", L"Combat information > Compact Director HUD", L"", {41, 0, 5}, false, false}, // Text_97117c07
+    {L"显示特感连杀 HUD", L"Show SI streak HUD", L"特感连杀 HUD", L"Special infected streak HUD", L"战斗信息可视化 > 特感连杀 HUD", L"Combat information > Special infected streak HUD", L"", {36, 0, 1}, false, false}, // Text_7401dcb2
+    {L"连杀判定时间", L"Streak window", L"特感连杀 HUD", L"Special infected streak HUD", L"战斗信息可视化 > 特感连杀 HUD", L"Combat information > Special infected streak HUD", L"", {36, 0, 2}, false, false}, // Text_daec7718
+    {L"同步播放连杀音效", L"Play streak sounds", L"特感连杀 HUD", L"Special infected streak HUD", L"战斗信息可视化 > 特感连杀 HUD", L"Combat information > Special infected streak HUD", L"", {36, 0, 3}, false, false}, // Text_f11ffb66
+    {L"连杀音效", L"Streak sound", L"特感连杀 HUD", L"Special infected streak HUD", L"战斗信息可视化 > 特感连杀 HUD", L"Combat information > Special infected streak HUD", L"", {36, 0, 4}, false, false}, // Text_19937804
+    {L"复位位置（上中）", L"Reset position (top center)", L"特感连杀 HUD", L"Special infected streak HUD", L"战斗信息可视化 > 特感连杀 HUD", L"Combat information > Special infected streak HUD", L"", {36, 0, 5}, false, false}, // Text_95cf7b20
+    {L"整体", L"Scale", L"特感连杀 HUD", L"Special infected streak HUD", L"战斗信息可视化 > 特感连杀 HUD", L"Combat information > Special infected streak HUD", L"", {36, 0, 6}, false, false}, // Text_0b10195e
+    {L"显示样式", L"Display Style", L"特感连杀 HUD", L"Special infected streak HUD", L"战斗信息可视化 > 特感连杀 HUD", L"Combat information > Special infected streak HUD", L"", {36, 0, 7}, false, false}, // KillStreakHudStyleRow
     {L"显示 Tank 数量", L"Show Tank count", L"Tank / Witch 数量 HUD", L"Tank / Witch count HUD", L"战斗信息可视化 > Tank / Witch 数量 HUD", L"Combat information > Tank / Witch count HUD", L"", {173, 0, 1}, false, false}, // BossPresenceTank
     {L"显示 Witch 数量", L"Show Witch count", L"Tank / Witch 数量 HUD", L"Tank / Witch count HUD", L"战斗信息可视化 > Tank / Witch 数量 HUD", L"Combat information > Tank / Witch count HUD", L"", {173, 0, 2}, false, false}, // BossPresenceWitch
     {L"整体", L"Scale", L"Tank / Witch 数量 HUD", L"Tank / Witch count HUD", L"战斗信息可视化 > Tank / Witch 数量 HUD", L"Combat information > Tank / Witch count HUD", L"", {173, 0, 3}, false, false}, // Text_97b80292
     {L"复位位置（上中）", L"Reset position (top center)", L"Tank / Witch 数量 HUD", L"Tank / Witch count HUD", L"战斗信息可视化 > Tank / Witch 数量 HUD", L"Combat information > Tank / Witch count HUD", L"", {173, 0, 4}, false, false}, // Text_96a4811a
+    {L"显示普通特感总数", L"Show regular SI total", L"在场特感与普感数量 HUD", L"Active special and common infected count HUD", L"战斗信息可视化 > 在场特感与普感数量 HUD", L"Combat information > Active special and common infected count HUD", L"", {50, 0, 1}, false, false}, // Text_3fc5a8a7
+    {L"显示在场 Smoker 数量", L"Show active Smoker count", L"在场特感与普感数量 HUD", L"Active special and common infected count HUD", L"战斗信息可视化 > 在场特感与普感数量 HUD", L"Combat information > Active special and common infected count HUD", L"", {50, 0, 2}, false, false}, // Text_3ad1c6c1
+    {L"整体", L"Scale", L"在场特感与普感数量 HUD", L"Active special and common infected count HUD", L"战斗信息可视化 > 在场特感与普感数量 HUD", L"Combat information > Active special and common infected count HUD", L"", {50, 0, 3}, false, false}, // Text_97b80292
+    {L"复位位置（上中）", L"Reset position (top center)", L"在场特感与普感数量 HUD", L"Active special and common infected count HUD", L"战斗信息可视化 > 在场特感与普感数量 HUD", L"Combat information > Active special and common infected count HUD", L"", {50, 0, 4}, false, false}, // Text_96a4811a
+    {L"显示普感数量", L"Show common infected count", L"在场特感与普感数量 HUD", L"Active special and common infected count HUD", L"战斗信息可视化 > 在场特感与普感数量 HUD", L"Combat information > Active special and common infected count HUD", L"", {50, 0, 5}, false, false}, // SiPresenceToggleCommon
+    {L"显示 Tank 仇恨目标 HUD", L"Tank aggro target HUD", L"Tank 当前仇恨目标 HUD", L"Tank focus target HUD", L"战斗信息可视化 > Tank 当前仇恨目标 HUD", L"Combat information > Tank focus target HUD", L"", {105, 0, 1}, false, false}, // TankTargetHudEnabled
+    {L"整体", L"Size", L"Tank 当前仇恨目标 HUD", L"Tank focus target HUD", L"战斗信息可视化 > Tank 当前仇恨目标 HUD", L"Combat information > Tank focus target HUD", L"", {105, 0, 2}, false, false}, // TankTargetHudSize
+    {L"复位位置（上中）", L"Reset position", L"Tank 当前仇恨目标 HUD", L"Tank focus target HUD", L"战斗信息可视化 > Tank 当前仇恨目标 HUD", L"Combat information > Tank focus target HUD", L"", {105, 0, 3}, false, false}, // TankTargetHudReset
+    {L"显示伤害来源 HUD", L"Damage source HUD", L"伤害来源 HUD", L"Damage source HUD", L"战斗信息可视化 > 伤害来源 HUD", L"Combat information > Damage source HUD", L"", {106, 0, 1}, false, false}, // DamageSourceHudEnabled
+    {L"来源范围", L"Source filter", L"伤害来源 HUD", L"Damage source HUD", L"战斗信息可视化 > 伤害来源 HUD", L"Combat information > Damage source HUD", L"", {106, 0, 2}, false, false}, // DamageSourceHudMode
+    {L"整体", L"Size", L"伤害来源 HUD", L"Damage source HUD", L"战斗信息可视化 > 伤害来源 HUD", L"Combat information > Damage source HUD", L"", {106, 0, 3}, false, false}, // DamageSourceHudSize
+    {L"复位位置（右上）", L"Reset position (top right)", L"伤害来源 HUD", L"Damage source HUD", L"战斗信息可视化 > 伤害来源 HUD", L"Combat information > Damage source HUD", L"", {106, 0, 4}, false, false}, // DamageSourceHudReset
+    {L"黑枪伤害提示 HUD", L"Friendly-fire damage tip HUD", L"黑枪伤害提示 HUD", L"Friendly-fire damage tip HUD", L"战斗信息可视化 > 黑枪伤害提示 HUD", L"Combat information > Friendly-fire damage tip HUD", L"", {107, 0, 1}, false, false}, // FriendlyFireHudEnabled
+    {L"显示范围", L"Show friendly fire by", L"黑枪伤害提示 HUD", L"Friendly-fire damage tip HUD", L"战斗信息可视化 > 黑枪伤害提示 HUD", L"Combat information > Friendly-fire damage tip HUD", L"", {107, 0, 2}, false, false}, // FriendlyFireHudScope
+    {L"反伤服兼容", L"Reverse-FF server compat", L"黑枪伤害提示 HUD", L"Friendly-fire damage tip HUD", L"战斗信息可视化 > 黑枪伤害提示 HUD", L"Combat information > Friendly-fire damage tip HUD", L"", {107, 0, 3}, false, false}, // FriendlyFireHudReverseCompat
+    {L"整体", L"Size", L"黑枪伤害提示 HUD", L"Friendly-fire damage tip HUD", L"战斗信息可视化 > 黑枪伤害提示 HUD", L"Combat information > Friendly-fire damage tip HUD", L"", {107, 0, 4}, false, false}, // FriendlyFireHudSize
+    {L"复位位置（右上）", L"Reset position", L"黑枪伤害提示 HUD", L"Friendly-fire damage tip HUD", L"战斗信息可视化 > 黑枪伤害提示 HUD", L"Combat information > Friendly-fire damage tip HUD", L"", {107, 0, 5}, false, false}, // FriendlyFireHudReset
+    {L"显示特感仇恨显示", L"SI hate display", L"特感仇恨显示", L"SI hate display", L"战斗信息可视化 > 特感仇恨显示", L"Combat information > SI hate display", L"", {108, 0, 1}, false, false}, // SiAggroHudEnabled
+    {L"整体", L"Size", L"特感仇恨显示", L"SI hate display", L"战斗信息可视化 > 特感仇恨显示", L"Combat information > SI hate display", L"", {108, 0, 2}, false, false}, // SiAggroHudSize
+    {L"复位位置（上中）", L"Reset position", L"特感仇恨显示", L"SI hate display", L"战斗信息可视化 > 特感仇恨显示", L"Combat information > SI hate display", L"", {108, 0, 3}, false, false}, // SiAggroHudReset
+    {L"显示坐妹惊扰度 HUD", L"Witch startle HUD", L"坐妹惊扰度 HUD", L"Witch startle HUD", L"战斗信息可视化 > 坐妹惊扰度 HUD", L"Combat information > Witch startle HUD", L"", {109, 0, 1}, false, false}, // WitchRageHudEnabled
+    {L"游荡怒气细条", L"Wander rage bar", L"坐妹惊扰度 HUD", L"Witch startle HUD", L"战斗信息可视化 > 坐妹惊扰度 HUD", L"Combat information > Witch startle HUD", L"", {109, 0, 2}, false, false}, // WitchRageHudWander
+    {L"整体", L"Size", L"坐妹惊扰度 HUD", L"Witch startle HUD", L"战斗信息可视化 > 坐妹惊扰度 HUD", L"Combat information > Witch startle HUD", L"", {109, 0, 3}, false, false}, // WitchRageHudSize
+    {L"复位位置（上中）", L"Reset position", L"坐妹惊扰度 HUD", L"Witch startle HUD", L"战斗信息可视化 > 坐妹惊扰度 HUD", L"Combat information > Witch startle HUD", L"", {109, 0, 4}, false, false}, // WitchRageHudReset
+    {L"显示 Boss 伤害排行 HUD", L"Boss damage ranking HUD", L"Boss 伤害排行 HUD", L"Boss damage ranking HUD", L"战斗信息可视化 > Boss 伤害排行 HUD", L"Combat information > Boss damage ranking HUD", L"", {110, 0, 1}, false, false}, // BossDmgBoardEnabled
+    {L"整体", L"Size", L"Boss 伤害排行 HUD", L"Boss damage ranking HUD", L"战斗信息可视化 > Boss 伤害排行 HUD", L"Combat information > Boss damage ranking HUD", L"", {110, 0, 2}, false, false}, // BossDmgBoardSize
+    {L"复位位置（右上）", L"Reset position", L"Boss 伤害排行 HUD", L"Boss damage ranking HUD", L"战斗信息可视化 > Boss 伤害排行 HUD", L"Combat information > Boss damage ranking HUD", L"", {110, 0, 3}, false, false}, // BossDmgBoardReset
+    {L"显示 Boss 点燃提示 HUD", L"Boss ignite toast HUD", L"Boss 点燃提示 HUD", L"Boss ignite toast HUD", L"战斗信息可视化 > Boss 点燃提示 HUD", L"Combat information > Boss ignite toast HUD", L"", {111, 0, 1}, false, false}, // IgniteHudEnabled
+    {L"整体", L"Size", L"Boss 点燃提示 HUD", L"Boss ignite toast HUD", L"战斗信息可视化 > Boss 点燃提示 HUD", L"Combat information > Boss ignite toast HUD", L"", {111, 0, 2}, false, false}, // IgniteHudSize
+    {L"复位位置（上中）", L"Reset position", L"Boss 点燃提示 HUD", L"Boss ignite toast HUD", L"战斗信息可视化 > Boss 点燃提示 HUD", L"Combat information > Boss ignite toast HUD", L"", {111, 0, 3}, false, false}, // IgniteHudReset
+    {L"显示 Witch 血量 HUD", L"Witch HP HUD", L"Witch 血量 HUD", L"Witch HP HUD", L"战斗信息可视化 > Witch 血量 HUD", L"Combat information > Witch HP HUD", L"", {112, 0, 1}, false, false}, // WitchHpHudEnabled
+    {L"整体", L"Size", L"Witch 血量 HUD", L"Witch HP HUD", L"战斗信息可视化 > Witch 血量 HUD", L"Combat information > Witch HP HUD", L"", {112, 0, 2}, false, false}, // WitchHpHudSize
+    {L"复位位置", L"Reset position", L"Witch 血量 HUD", L"Witch HP HUD", L"战斗信息可视化 > Witch 血量 HUD", L"Combat information > Witch HP HUD", L"", {112, 0, 3}, false, false}, // WitchHpHudReset
+    {L"显示互动进度 HUD", L"Interact progress HUD", L"互动进度 HUD", L"Interact progress HUD", L"战斗信息可视化 > 互动进度 HUD", L"Combat information > Interact progress HUD", L"", {66, 0, 1}, false, false}, // TextInteractHud
+    {L"整体大小", L"Overall size", L"互动进度 HUD", L"Interact progress HUD", L"战斗信息可视化 > 互动进度 HUD", L"Combat information > Interact progress HUD", L"", {66, 0, 2}, false, false}, // TextInteractHudScale
+    {L"复位位置", L"Reset position", L"互动进度 HUD", L"Interact progress HUD", L"战斗信息可视化 > 互动进度 HUD", L"Combat information > Interact progress HUD", L"", {66, 0, 3}, false, false}, // Text_f7cd8255
+    {L"进度条样式", L"Progress Bar Style", L"互动进度 HUD", L"Interact progress HUD", L"战斗信息可视化 > 互动进度 HUD", L"Combat information > Interact progress HUD", L"", {66, 0, 4}, false, false}, // InteractionBarStyle
+    {L"显示推击 HUD", L"Show shove HUD", L"推击冷却 / 疲劳", L"Shove cooldown / fatigue", L"战斗信息可视化 > 推击冷却 / 疲劳", L"Combat information > Shove cooldown / fatigue", L"", {28, 0, 1}, false, false}, // Text_156ccf36
+    {L"整体", L"Scale", L"推击冷却 / 疲劳", L"Shove cooldown / fatigue", L"战斗信息可视化 > 推击冷却 / 疲劳", L"Combat information > Shove cooldown / fatigue", L"", {28, 0, 2}, false, false}, // Text_9b0dc29a
+    {L"复位位置", L"Reset position", L"推击冷却 / 疲劳", L"Shove cooldown / fatigue", L"战斗信息可视化 > 推击冷却 / 疲劳", L"Combat information > Shove cooldown / fatigue", L"", {28, 0, 3}, false, false}, // Text_f7cd8255
+    {L"显示样式", L"Display style", L"推击冷却 / 疲劳", L"Shove cooldown / fatigue", L"战斗信息可视化 > 推击冷却 / 疲劳", L"Combat information > Shove cooldown / fatigue", L"", {28, 0, 4}, false, false}, // ShoveHudStyle
+    {L"显示世界时间", L"Show real-world clock", L"世界时间", L"Real-world clock", L"战斗信息可视化 > 世界时间", L"Combat information > Real-world clock", L"", {12, 0, 1}, false, false}, // Text_38900053
+    {L"整体", L"Scale", L"世界时间", L"Real-world clock", L"战斗信息可视化 > 世界时间", L"Combat information > Real-world clock", L"", {12, 0, 2}, false, false}, // Text_9b0dc29a
+    {L"复位位置", L"Reset position", L"世界时间", L"Real-world clock", L"战斗信息可视化 > 世界时间", L"Combat information > Real-world clock", L"", {12, 0, 3}, false, false}, // Text_f7cd8255
+    {L"显示样式", L"Display style", L"世界时间", L"Real-world clock", L"战斗信息可视化 > 世界时间", L"Combat information > Real-world clock", L"", {12, 0, 4}, false, false}, // MateAlertStyle
+    {L"显示速度表", L"Show speedometer", L"速度表", L"Speedometer", L"战斗信息可视化 > 速度表", L"Combat information > Speedometer", L"", {13, 0, 1}, false, false}, // Text_724762d7
+    {L"整体", L"Scale", L"速度表", L"Speedometer", L"战斗信息可视化 > 速度表", L"Combat information > Speedometer", L"", {13, 0, 2}, false, false}, // Text_9b0dc29a
+    {L"复位位置", L"Reset position", L"速度表", L"Speedometer", L"战斗信息可视化 > 速度表", L"Combat information > Speedometer", L"", {13, 0, 3}, false, false}, // Text_f7cd8255
+    {L"显示样式", L"Display style", L"速度表", L"Speedometer", L"战斗信息可视化 > 速度表", L"Combat information > Speedometer", L"", {13, 0, 4}, false, false}, // MateAlertStyle
+    {L"显示计时器", L"Show timer", L"局内计时器", L"Round timer", L"战斗信息可视化 > 局内计时器", L"Combat information > Round timer", L"", {14, 0, 1}, false, false}, // Text_4901d872
+    {L"整体", L"Scale", L"局内计时器", L"Round timer", L"战斗信息可视化 > 局内计时器", L"Combat information > Round timer", L"", {14, 0, 2}, false, false}, // Text_9b0dc29a
+    {L"复位位置", L"Reset position", L"局内计时器", L"Round timer", L"战斗信息可视化 > 局内计时器", L"Combat information > Round timer", L"", {14, 0, 3}, false, false}, // Text_f7cd8255
+    {L"显示样式", L"Display style", L"局内计时器", L"Round timer", L"战斗信息可视化 > 局内计时器", L"Combat information > Round timer", L"", {14, 0, 4}, false, false}, // MateAlertStyle
+    {L"显示关卡名 HUD", L"Show map name HUD", L"关卡名 / 章节进度", L"Map name / chapter progress", L"战斗信息可视化 > 关卡名 / 章节进度", L"Combat information > Map name / chapter progress", L"", {22, 0, 1}, false, false}, // Text_1aa7c28f
+    {L"整体", L"Scale", L"关卡名 / 章节进度", L"Map name / chapter progress", L"战斗信息可视化 > 关卡名 / 章节进度", L"Combat information > Map name / chapter progress", L"", {22, 0, 2}, false, false}, // Text_9b0dc29a
+    {L"复位位置", L"Reset position", L"关卡名 / 章节进度", L"Map name / chapter progress", L"战斗信息可视化 > 关卡名 / 章节进度", L"Combat information > Map name / chapter progress", L"", {22, 0, 3}, false, false}, // Text_f7cd8255
+    {L"显示救援 HUD", L"Show revive HUD", L"倒地救援", L"Revive", L"战斗信息可视化 > 倒地救援", L"Combat information > Revive", L"", {24, 0, 1}, false, false}, // Text_9aae33fe
+    {L"整体", L"Scale", L"倒地救援", L"Revive", L"战斗信息可视化 > 倒地救援", L"Combat information > Revive", L"", {24, 0, 2}, false, false}, // Text_9b0dc29a
+    {L"复位位置", L"Reset position", L"倒地救援", L"Revive", L"战斗信息可视化 > 倒地救援", L"Combat information > Revive", L"", {24, 0, 3}, false, false}, // Text_f7cd8255
+    {L"显示终局救援阶段 HUD", L"Show finale rescue phase HUD", L"终局救援阶段 HUD", L"Finale rescue phase HUD", L"战斗信息可视化 > 终局救援阶段 HUD", L"Combat information > Finale rescue phase HUD", L"", {32, 0, 1}, false, false}, // Text_9a5fc7f1
+    {L"整体", L"Scale", L"终局救援阶段 HUD", L"Finale rescue phase HUD", L"战斗信息可视化 > 终局救援阶段 HUD", L"Combat information > Finale rescue phase HUD", L"", {32, 0, 2}, false, false}, // Text_9b0dc29a
+    {L"复位位置（上中）", L"Reset position (top center)", L"终局救援阶段 HUD", L"Finale rescue phase HUD", L"战斗信息可视化 > 终局救援阶段 HUD", L"Combat information > Finale rescue phase HUD", L"", {32, 0, 3}, false, false}, // Text_92ad7249
+    {L"显示道具 HUD", L"Show item HUD", L"额外的药包投掷物 HUD", L"Extra healing / throwable HUD", L"战斗信息可视化 > 额外的药包投掷物 HUD", L"Combat information > Extra healing / throwable HUD", L"", {40, 0, 1}, false, false}, // Text_e3f21fd6
+    {L"整体大小", L"Overall size", L"额外的药包投掷物 HUD", L"Extra healing / throwable HUD", L"战斗信息可视化 > 额外的药包投掷物 HUD", L"Combat information > Extra healing / throwable HUD", L"", {40, 0, 2}, false, false}, // Text_de54c72e
+    {L"复位位置（准星右侧）", L"Reset position (right of crosshair)", L"额外的药包投掷物 HUD", L"Extra healing / throwable HUD", L"战斗信息可视化 > 额外的药包投掷物 HUD", L"Combat information > Extra healing / throwable HUD", L"crosshair", {40, 0, 3}, false, false}, // Text_6b2896d5
+    {L"显示导演压力 HUD", L"Show Director intensity HUD", L"导演压力 HUD", L"Director intensity HUD", L"战斗信息可视化 > 导演压力 HUD", L"Combat information > Director intensity HUD", L"", {17, 0, 1}, false, false}, // Text_363934ad
+    {L"复位位置", L"Reset position", L"导演压力 HUD", L"Director intensity HUD", L"战斗信息可视化 > 导演压力 HUD", L"Combat information > Director intensity HUD", L"", {17, 0, 2}, false, false}, // Text_f7cd8255
+    {L"队友框 / 血条", L"Teammate panels / health bars", L"隐藏原版 HUD", L"Hide stock HUD", L"战斗信息可视化 > 隐藏原版 HUD", L"Combat information > Hide stock HUD", L"", {16, 0, 1}, false, false}, // Text_d85bfc98
+    {L"武器图标和弹药", L"Weapon icons and ammo", L"隐藏原版 HUD", L"Hide stock HUD", L"战斗信息可视化 > 隐藏原版 HUD", L"Combat information > Hide stock HUD", L"", {16, 0, 2}, false, false}, // Text_a00ff4f2
+    {L"雷达 / 速度表 / 计时器", L"Radar / speedometer / timer", L"隐藏原版 HUD", L"Hide stock HUD", L"战斗信息可视化 > 隐藏原版 HUD", L"Combat information > Hide stock HUD", L"radar 找东西", {16, 0, 3}, false, false}, // Text_17b4c466
+    {L"进度条（治疗/救援/使用）", L"Progress bars (heal/revive/use)", L"隐藏原版 HUD", L"Hide stock HUD", L"战斗信息可视化 > 隐藏原版 HUD", L"Combat information > Hide stock HUD", L"", {16, 0, 4}, false, false}, // Text_8941259e
+    {L"提示条", L"Hint bars", L"隐藏原版 HUD", L"Hide stock HUD", L"战斗信息可视化 > 隐藏原版 HUD", L"Combat information > Hide stock HUD", L"", {16, 0, 5}, false, false}, // Text_c90536b7
+    {L"全部", L"all", L"隐藏原版 HUD", L"Hide stock HUD", L"战斗信息可视化 > 隐藏原版 HUD", L"Combat information > Hide stock HUD", L"", {16, 0, 6}, false, false}, // Text_22ef69e5
+    {L"显示额外弹药 HUD", L"Show extra ammo HUD", L"额外的主武器子弹数HUD", L"Extra primary ammo HUD", L"战斗信息可视化 > 额外的主武器子弹数HUD", L"Combat information > Extra primary ammo HUD", L"", {21, 0, 1}, false, false}, // Text_cbbaeb33
+    {L"只显示当前弹匣", L"Current clip only", L"额外的主武器子弹数HUD", L"Extra primary ammo HUD", L"战斗信息可视化 > 额外的主武器子弹数HUD", L"Combat information > Extra primary ammo HUD", L"", {21, 0, 2}, false, false}, // Text_cf4ec8a1
+    {L"显示副武器弹匣", L"Show secondary clip", L"额外的主武器子弹数HUD", L"Extra primary ammo HUD", L"战斗信息可视化 > 额外的主武器子弹数HUD", L"Combat information > Extra primary ammo HUD", L"", {21, 0, 3}, false, false}, // Text_860392cc
+    {L"整体", L"Scale", L"额外的主武器子弹数HUD", L"Extra primary ammo HUD", L"战斗信息可视化 > 额外的主武器子弹数HUD", L"Combat information > Extra primary ammo HUD", L"", {21, 0, 4}, false, false}, // Text_026b97c8
+    {L"复位位置（准星右下方）", L"Reset position (below-right of crosshair)", L"额外的主武器子弹数HUD", L"Extra primary ammo HUD", L"战斗信息可视化 > 额外的主武器子弹数HUD", L"Combat information > Extra primary ammo HUD", L"crosshair", {21, 0, 5}, false, false}, // Text_ea6053db
     {L"显示被控 HUD", L"Show pinned survivor HUD", L"被控信息", L"Pinned survivor info", L"战斗信息可视化 > 被控信息", L"Combat information > Pinned survivor info", L"", {23, 0, 1}, false, false}, // Text_afae46e6
     {L"整体", L"Scale", L"被控信息", L"Pinned survivor info", L"战斗信息可视化 > 被控信息", L"Combat information > Pinned survivor info", L"", {23, 0, 2}, false, false}, // Text_9b0dc29a
     {L"复位位置", L"Reset position", L"被控信息", L"Pinned survivor info", L"战斗信息可视化 > 被控信息", L"Combat information > Pinned survivor info", L"", {23, 0, 3}, false, false}, // Text_f7cd8255
-    {L"背景", L"background", L"被控信息", L"Pinned survivor info", L"战斗信息可视化 > 被控信息", L"Combat information > Pinned survivor info", L"", {23, 0, 4}, false, false}, // Text_8429ffc1
-    {L"背景", L"background", L"被控信息", L"Pinned survivor info", L"战斗信息可视化 > 被控信息", L"Combat information > Pinned survivor info", L"", {23, 0, 5}, false, false}, // Text_8429ffc1
-    {L"背景", L"background", L"被控信息", L"Pinned survivor info", L"战斗信息可视化 > 被控信息", L"Combat information > Pinned survivor info", L"", {23, 0, 6}, false, false}, // Text_8429ffc1
-    {L"背景", L"background", L"被控信息", L"Pinned survivor info", L"战斗信息可视化 > 被控信息", L"Combat information > Pinned survivor info", L"", {23, 0, 7}, false, false}, // Text_8429ffc1
+    {L"Hunter 背景", L"Hunter background", L"被控信息", L"Pinned survivor info", L"战斗信息可视化 > 被控信息", L"Combat information > Pinned survivor info", L"", {23, 0, 4}, false, false}, // Text_8429ffc1
+    {L"Jockey 背景", L"Jockey background", L"被控信息", L"Pinned survivor info", L"战斗信息可视化 > 被控信息", L"Combat information > Pinned survivor info", L"", {23, 0, 5}, false, false}, // Text_8429ffc1
+    {L"Smoker 背景", L"Smoker background", L"被控信息", L"Pinned survivor info", L"战斗信息可视化 > 被控信息", L"Combat information > Pinned survivor info", L"", {23, 0, 6}, false, false}, // Text_8429ffc1
+    {L"Charger 背景", L"Charger background", L"被控信息", L"Pinned survivor info", L"战斗信息可视化 > 被控信息", L"Combat information > Pinned survivor info", L"", {23, 0, 7}, false, false}, // Text_8429ffc1
+    {L"显示后摇环", L"Show recovery ring", L"换弹 / 开火后摇环", L"Reload / fire recovery ring", L"战斗信息可视化 > 换弹 / 开火后摇环", L"Combat information > Reload / fire recovery ring", L"", {29, 0, 1}, false, false}, // Text_e740f374
+    {L"半径", L"Radius", L"换弹 / 开火后摇环", L"Reload / fire recovery ring", L"战斗信息可视化 > 换弹 / 开火后摇环", L"Combat information > Reload / fire recovery ring", L"", {29, 0, 2}, false, false}, // Text_aad393ab
+    {L"复位位置", L"Reset position", L"换弹 / 开火后摇环", L"Reload / fire recovery ring", L"战斗信息可视化 > 换弹 / 开火后摇环", L"Combat information > Reload / fire recovery ring", L"", {29, 0, 3}, false, false}, // Text_f7cd8255
+    {L"环位置 下→上→左→右", L"Ring position Bottom -> Top -> Left -> Right", L"换弹 / 开火后摇环", L"Reload / fire recovery ring", L"战斗信息可视化 > 换弹 / 开火后摇环", L"Combat information > Reload / fire recovery ring", L"", {29, 0, 4}, false, false}, // Text_2283d23c
+    {L"换弹进度", L"Reload progress", L"换弹 / 开火后摇环", L"Reload / fire recovery ring", L"战斗信息可视化 > 换弹 / 开火后摇环", L"Combat information > Reload / fire recovery ring", L"", {29, 0, 5}, false, false}, // FireGateReloadToggle
+    {L"开火后摇", L"Fire cooldown", L"换弹 / 开火后摇环", L"Reload / fire recovery ring", L"战斗信息可视化 > 换弹 / 开火后摇环", L"Combat information > Reload / fire recovery ring", L"", {29, 0, 6}, false, false}, // FireGateFireToggle
+    {L"燃烧瓶地面倒计时", L"Molotov ground countdown", L"地面危险持续时间", L"Ground hazard duration", L"战斗信息可视化 > 地面危险持续时间", L"Combat information > Ground hazard duration", L"", {30, 0, 1}, false, false}, // Text_f84ea730
+    {L"胆汁瓶地面倒计时", L"Bile ground countdown", L"地面危险持续时间", L"Ground hazard duration", L"战斗信息可视化 > 地面危险持续时间", L"Combat information > Ground hazard duration", L"", {30, 0, 2}, false, false}, // Text_5c2a7d50
+    {L"Spitter 酸液倒计时", L"Spitter acid countdown", L"地面危险持续时间", L"Ground hazard duration", L"战斗信息可视化 > 地面危险持续时间", L"Combat information > Ground hazard duration", L"", {30, 0, 3}, false, false}, // Text_fada26cd
+    {L"整体", L"Scale", L"地面危险持续时间", L"Ground hazard duration", L"战斗信息可视化 > 地面危险持续时间", L"Combat information > Ground hazard duration", L"", {30, 0, 4}, false, false}, // Text_026b97c8
+    {L"复位位置", L"Reset position", L"地面危险持续时间", L"Ground hazard duration", L"战斗信息可视化 > 地面危险持续时间", L"Combat information > Ground hazard duration", L"", {30, 0, 5}, false, false}, // Text_a45cebb1
+    {L"隐藏 EMS 脚本 HUD", L"Hide EMS script HUD", L"隐藏 EMS 脚本 HUD", L"Hide EMS script HUD", L"战斗信息可视化 > 隐藏 EMS 脚本 HUD", L"Combat information > Hide EMS script HUD", L"", {26, 0, 1}, false, false}, // Text_d7673bf6
+    {L"关闭所有 Skeeto 准星", L"Hide all Skeeto crosshairs", kMenuDiscoverySummaries[1].text.chinese, L"Choose static, dynamic or image crosshairs and adjust their appearance.", L"准星设置", L"Crosshairs", L"crosshair", {3, 0, 1}, false, false}, // Text_58228105
+    {L"静态准星", L"Static crosshair", kMenuDiscoverySummaries[1].text.chinese, L"Choose static, dynamic or image crosshairs and adjust their appearance.", L"准星设置", L"Crosshairs", L"crosshair", {3, 0, 2}, false, false}, // Text_0d802337
+    {L"动态准星", L"Dynamic crosshair", kMenuDiscoverySummaries[1].text.chinese, L"Choose static, dynamic or image crosshairs and adjust their appearance.", L"准星设置", L"Crosshairs", L"crosshair", {3, 0, 3}, false, false}, // Text_94fa4530
+    {L"贴图准星", L"Texture crosshair", kMenuDiscoverySummaries[1].text.chinese, L"Choose static, dynamic or image crosshairs and adjust their appearance.", L"准星设置", L"Crosshairs", L"crosshair", {3, 0, 4}, false, false}, // Text_c1cf0221
+    {L"第三人称准星", L"Third-person crosshair [Settings]", kMenuDiscoverySummaries[1].text.chinese, L"Choose static, dynamic or image crosshairs and adjust their appearance.", L"准星设置", L"Crosshairs", L"crosshair", {3, 0, 5}, false, false}, // TextXhairTpRow
+    {L"伸手动画时隐藏 Skeeto 准星", L"Hide Skeeto crosshair during reach", kMenuDiscoverySummaries[1].text.chinese, L"Choose static, dynamic or image crosshairs and adjust their appearance.", L"准星设置", L"Crosshairs", L"crosshair", {3, 0, 6}, false, false}, // XhairHideOnReach
     {L"输出 debug 日志 skeeto.log", L"Write debug log to skeeto.log", kMenuDiscoverySummaries[21].text.chinese, L"View developer and project links, the disclaimer and debugging options.", L"关于 Skeeto", L"About Skeeto", L"", {7, 0, 1}, false, false}, // Text_305b68ab
     {L"免责说明", L"Disclaimer [Info]", kMenuDiscoverySummaries[21].text.chinese, L"View developer and project links, the disclaimer and debugging options.", L"关于 Skeeto", L"About Skeeto", L"", {7, 0, 2}, false, false}, // DisclaimerEntry
     {L"Skeeto开发者", L"Skeeto developer", kMenuDiscoverySummaries[21].text.chinese, L"View developer and project links, the disclaimer and debugging options.", L"关于 Skeeto", L"About Skeeto", L"", {7, 0, 3}, false, false}, // SkeetoDeveloperEntry
     {L"skeeto开源仓库", L"Skeeto open source repo", kMenuDiscoverySummaries[21].text.chinese, L"View developer and project links, the disclaimer and debugging options.", L"关于 Skeeto", L"About Skeeto", L"", {7, 0, 4}, false, false}, // SkeetoOpenSourceEntry
     {L"赞助 Skeeto", L"Support Skeeto", kMenuDiscoverySummaries[21].text.chinese, L"View developer and project links, the disclaimer and debugging options.", L"关于 Skeeto", L"About Skeeto", L"", {7, 0, 5}, false, false}, // SkeetoSponsorEntry
-    {L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"crosshair", {158, 0, 1}, false, false}, // CfXhairToggle
-    {L"CF 原版命中贴图", L"Stock CF Hit Texture", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"", {158, 0, 2}, false, false}, // CfXhairHitArt
-    {L"准星样式", L"Crosshair Style", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"crosshair", {158, 0, 3}, false, false}, // CfXhairStyle
-    {L"颜色", L"Color", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"", {158, 0, 4}, false, false}, // CfXhairColor
-    {L"大小", L"Size", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"", {158, 0, 5}, false, false}, // CfXhairSize
-    {L"基础间隙", L"Base Gap", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"", {158, 0, 6}, false, false}, // CfXhairGap
-    {L"霰弹枪额外间隙", L"Extra Shotgun Gap", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"", {158, 0, 7}, false, false}, // CfXhairShotgunGap
-    {L"霰弹圆形准星大小", L"Shotgun Ring Size", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"crosshair", {158, 0, 8}, false, false}, // CfXhairShotgunRing
-    {L"十字长度", L"Arm Length", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"", {158, 0, 9}, false, false}, // CfXhairLength
-    {L"十字粗细", L"Arm Thickness", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"", {158, 1, 1}, false, false}, // CfXhairThick
-    {L"命中变红保持", L"Hit Red Hold", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"", {158, 1, 2}, false, false}, // CfXhairHitTime
-    {L"重置 CF 动态准星参数", L"Reset CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"crosshair", {158, 1, 3}, false, false}, // CfXhairReset
+    {L"人物切换功能", L"Character switching", L"人物切换设置", L"Character switching [Settings]", L"本地服体验优化 > 人物切换设置", L"Local server improvements > Character switching [Settings]", L"", {10, 0, 1}, true, false}, // LocalCharacterToggleRow
+    {L"选择人物", L"Choose survivor", L"人物切换设置", L"Character switching [Settings]", L"本地服体验优化 > 人物切换设置", L"Local server improvements > Character switching [Settings]", L"", {10, 0, 2}, true, false}, // LocalCharacterPickEntry
+    {L"静态准星", L"Static crosshair", L"静态准星", L"Static crosshair", L"准星设置 > 静态准星", L"Crosshairs > Static crosshair", L"crosshair", {18, 0, 1}, false, false}, // Text_aed6a59e
+    {L"样式", L"Style", L"静态准星", L"Static crosshair", L"准星设置 > 静态准星", L"Crosshairs > Static crosshair", L"", {18, 0, 2}, false, false}, // Text_011e1a66
+    {L"颜色", L"Color", L"静态准星", L"Static crosshair", L"准星设置 > 静态准星", L"Crosshairs > Static crosshair", L"", {18, 0, 3}, false, false}, // Text_5a9428d1
+    {L"整体大小", L"Overall size", L"静态准星", L"Static crosshair", L"准星设置 > 静态准星", L"Crosshairs > Static crosshair", L"", {18, 0, 4}, false, false}, // Text_5b90cefa
+    {L"长度", L"Length", L"静态准星", L"Static crosshair", L"准星设置 > 静态准星", L"Crosshairs > Static crosshair", L"", {18, 0, 5}, false, false}, // Text_c99fa85b
+    {L"间隙", L"Gap", L"静态准星", L"Static crosshair", L"准星设置 > 静态准星", L"Crosshairs > Static crosshair", L"", {18, 0, 6}, false, false}, // Text_b46e7957
+    {L"粗细", L"Thickness", L"静态准星", L"Static crosshair", L"准星设置 > 静态准星", L"Crosshairs > Static crosshair", L"", {18, 0, 7}, false, false}, // Text_0d357998
+    {L"中心点", L"Center dot", L"静态准星", L"Static crosshair", L"准星设置 > 静态准星", L"Crosshairs > Static crosshair", L"", {18, 0, 8}, false, false}, // Text_f653934a
+    {L"描边", L"Outline", L"静态准星", L"Static crosshair", L"准星设置 > 静态准星", L"Crosshairs > Static crosshair", L"", {18, 0, 9}, false, false}, // Text_bd3375ef
+    {L"透明度", L"Opacity", L"静态准星", L"Static crosshair", L"准星设置 > 静态准星", L"Crosshairs > Static crosshair", L"", {18, 1, 1}, false, false}, // Text_7ebc9656
+    {L"重置静态准星参数（仅当前样式）", L"Reset static crosshair (current style only)", L"静态准星", L"Static crosshair", L"准星设置 > 静态准星", L"Crosshairs > Static crosshair", L"crosshair", {18, 1, 2}, false, false}, // Text_5e98c394
+    {L"动态准星", L"Dynamic crosshair", L"动态准星", L"Dynamic crosshair", L"准星设置 > 动态准星", L"Crosshairs > Dynamic crosshair", L"crosshair", {19, 0, 1}, false, false}, // Text_e04e43c1
+    {L"CF 动态准星", L"CF Dynamic Crosshair", L"动态准星", L"Dynamic crosshair", L"准星设置 > 动态准星", L"Crosshairs > Dynamic crosshair", L"crosshair", {19, 0, 2}, false, false}, // CfXhairEnter
+    {L"颜色", L"Color", L"动态准星", L"Dynamic crosshair", L"准星设置 > 动态准星", L"Crosshairs > Dynamic crosshair", L"", {19, 0, 3}, false, false}, // Text_8d76a889
+    {L"范围", L"Range", L"动态准星", L"Dynamic crosshair", L"准星设置 > 动态准星", L"Crosshairs > Dynamic crosshair", L"", {19, 0, 4}, false, false}, // Text_eed6ce6f
+    {L"透明度", L"Opacity", L"动态准星", L"Dynamic crosshair", L"准星设置 > 动态准星", L"Crosshairs > Dynamic crosshair", L"", {19, 0, 5}, false, false}, // Text_5931784e
+    {L"枪械散布调试", L"Weapon spread debug", L"动态准星", L"Dynamic crosshair", L"准星设置 > 动态准星", L"Crosshairs > Dynamic crosshair", L"", {19, 0, 6}, false, false}, // Text_6bcb8876
+    {L"CF 动态准星", L"CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"准星设置 > 动态准星 > CF 动态准星", L"Crosshairs > Dynamic crosshair > CF Dynamic Crosshair", L"crosshair", {158, 0, 1}, false, false}, // CfXhairToggle
+    {L"CF 原版命中贴图", L"Stock CF Hit Texture", L"CF 动态准星", L"CF Dynamic Crosshair", L"准星设置 > 动态准星 > CF 动态准星", L"Crosshairs > Dynamic crosshair > CF Dynamic Crosshair", L"", {158, 0, 2}, false, false}, // CfXhairHitArt
+    {L"准星样式", L"Crosshair Style", L"CF 动态准星", L"CF Dynamic Crosshair", L"准星设置 > 动态准星 > CF 动态准星", L"Crosshairs > Dynamic crosshair > CF Dynamic Crosshair", L"crosshair", {158, 0, 3}, false, false}, // CfXhairStyle
+    {L"颜色", L"Color", L"CF 动态准星", L"CF Dynamic Crosshair", L"准星设置 > 动态准星 > CF 动态准星", L"Crosshairs > Dynamic crosshair > CF Dynamic Crosshair", L"", {158, 0, 4}, false, false}, // CfXhairColor
+    {L"大小", L"Size", L"CF 动态准星", L"CF Dynamic Crosshair", L"准星设置 > 动态准星 > CF 动态准星", L"Crosshairs > Dynamic crosshair > CF Dynamic Crosshair", L"", {158, 0, 5}, false, false}, // CfXhairSize
+    {L"基础间隙", L"Base Gap", L"CF 动态准星", L"CF Dynamic Crosshair", L"准星设置 > 动态准星 > CF 动态准星", L"Crosshairs > Dynamic crosshair > CF Dynamic Crosshair", L"", {158, 0, 6}, false, false}, // CfXhairGap
+    {L"霰弹枪额外间隙", L"Extra Shotgun Gap", L"CF 动态准星", L"CF Dynamic Crosshair", L"准星设置 > 动态准星 > CF 动态准星", L"Crosshairs > Dynamic crosshair > CF Dynamic Crosshair", L"", {158, 0, 7}, false, false}, // CfXhairShotgunGap
+    {L"霰弹圆形准星大小", L"Shotgun Ring Size", L"CF 动态准星", L"CF Dynamic Crosshair", L"准星设置 > 动态准星 > CF 动态准星", L"Crosshairs > Dynamic crosshair > CF Dynamic Crosshair", L"crosshair", {158, 0, 8}, false, false}, // CfXhairShotgunRing
+    {L"十字长度", L"Arm Length", L"CF 动态准星", L"CF Dynamic Crosshair", L"准星设置 > 动态准星 > CF 动态准星", L"Crosshairs > Dynamic crosshair > CF Dynamic Crosshair", L"", {158, 0, 9}, false, false}, // CfXhairLength
+    {L"十字粗细", L"Arm Thickness", L"CF 动态准星", L"CF Dynamic Crosshair", L"准星设置 > 动态准星 > CF 动态准星", L"Crosshairs > Dynamic crosshair > CF Dynamic Crosshair", L"", {158, 1, 1}, false, false}, // CfXhairThick
+    {L"命中变红保持", L"Hit Red Hold", L"CF 动态准星", L"CF Dynamic Crosshair", L"准星设置 > 动态准星 > CF 动态准星", L"Crosshairs > Dynamic crosshair > CF Dynamic Crosshair", L"", {158, 1, 2}, false, false}, // CfXhairHitTime
+    {L"重置 CF 动态准星参数", L"Reset CF Dynamic Crosshair", L"CF 动态准星", L"CF Dynamic Crosshair", L"准星设置 > 动态准星 > CF 动态准星", L"Crosshairs > Dynamic crosshair > CF Dynamic Crosshair", L"crosshair", {158, 1, 3}, false, false}, // CfXhairReset
     {L"生化／挑战反馈", L"Bio / Challenge feedback", L"CF 生化 / 挑战反馈", L"CF Bio / Challenge feedback", L"命中反馈 > CF 生化 / 挑战反馈", L"Hit feedback > CF Bio / Challenge feedback", L"", {160, 0, 1}, false, false}, // CfHudEnabled
     {L"反馈模式", L"Feedback mode", L"CF 生化 / 挑战反馈", L"CF Bio / Challenge feedback", L"命中反馈 > CF 生化 / 挑战反馈", L"Hit feedback > CF Bio / Challenge feedback", L"", {160, 0, 2}, false, false}, // CfHudMode
     {L"防化服提示", L"Hazmat suit cue", L"CF 生化 / 挑战反馈", L"CF Bio / Challenge feedback", L"命中反馈 > CF 生化 / 挑战反馈", L"Hit feedback > CF Bio / Challenge feedback", L"", {160, 0, 3}, false, false}, // CfHudDefense
@@ -711,6 +917,27 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"千伤徽章纵向", L"Badge vertical", L"CF 生化 / 挑战反馈", L"CF Bio / Challenge feedback", L"命中反馈 > CF 生化 / 挑战反馈", L"Hit feedback > CF Bio / Challenge feedback", L"", {160, 1, 8}, false, false}, // CfHudBadgeY
     {L"预览位置与动画", L"Preview layout and animation", L"CF 生化 / 挑战反馈", L"CF Bio / Challenge feedback", L"命中反馈 > CF 生化 / 挑战反馈", L"Hit feedback > CF Bio / Challenge feedback", L"", {160, 1, 9}, false, false}, // CfHudPreview
     {L"重置 CF HUD 布局", L"Reset CF HUD layout", L"CF 生化 / 挑战反馈", L"CF Bio / Challenge feedback", L"命中反馈 > CF 生化 / 挑战反馈", L"Hit feedback > CF Bio / Challenge feedback", L"", {160, 2, 1}, false, false}, // CfHudReset
+    {L"贴图准星", L"Texture crosshair", L"贴图准星", L"Texture crosshair", L"准星设置 > 贴图准星", L"Crosshairs > Texture crosshair", L"crosshair", {20, 0, 1}, false, false}, // Text_ff458f9b
+    {L"材质", L"Material", L"贴图准星", L"Texture crosshair", L"准星设置 > 贴图准星", L"Crosshairs > Texture crosshair", L"", {20, 0, 2}, false, false}, // Text_77999777
+    {L"铺满屏幕", L"Fill screen", L"贴图准星", L"Texture crosshair", L"准星设置 > 贴图准星", L"Crosshairs > Texture crosshair", L"", {20, 0, 3}, false, false}, // Text_90ff8d18
+    {L"大小", L"Size [Unavailable when filling screen]", L"贴图准星", L"Texture crosshair", L"准星设置 > 贴图准星", L"Crosshairs > Texture crosshair", L"", {20, 0, 4}, false, false}, // Text_f80f9008
+    {L"主菜单背景引擎", L"Main menu background engine", kMenuDiscoverySummaries[9].text.chinese, L"Choose main-menu images or videos and adjust playback and display.", L"主菜单背景引擎", L"Skeeto Background Engine", L"", {42, 0, 1}, false, false}, // Text_61961eac
+    {L"当前背景", L"Current background", kMenuDiscoverySummaries[9].text.chinese, L"Choose main-menu images or videos and adjust playback and display.", L"主菜单背景引擎", L"Skeeto Background Engine", L"", {42, 0, 2}, false, false}, // Text_8ebecea8
+    {L"显示方式", L"Display mode", kMenuDiscoverySummaries[9].text.chinese, L"Choose main-menu images or videos and adjust playback and display.", L"主菜单背景引擎", L"Skeeto Background Engine", L"", {42, 0, 3}, false, false}, // Text_6864bee3
+    {L"MP4音量", L"MP4 volume", kMenuDiscoverySummaries[9].text.chinese, L"Choose main-menu images or videos and adjust playback and display.", L"主菜单背景引擎", L"Skeeto Background Engine", L"", {42, 0, 4}, false, false}, // Text_be5385d7
+    {L"每次启动随机选择", L"Random background on startup", kMenuDiscoverySummaries[9].text.chinese, L"Choose main-menu images or videos and adjust playback and display.", L"主菜单背景引擎", L"Skeeto Background Engine", L"", {42, 0, 5}, false, false}, // Text_f3ea1048
+    {L"MP4 播完后", L"After MP4 ends", kMenuDiscoverySummaries[9].text.chinese, L"Choose main-menu images or videos and adjust playback and display.", L"主菜单背景引擎", L"Skeeto Background Engine", L"", {42, 0, 6}, false, false}, // BackgroundMp4Advance
+    {L"重新扫描背景资源", L"Rescan backgrounds", kMenuDiscoverySummaries[9].text.chinese, L"Choose main-menu images or videos and adjust playback and display.", L"主菜单背景引擎", L"Skeeto Background Engine", L"", {42, 0, 7}, false, false}, // Text_8e769f9d
+    {L"启用过关自动执行", L"Auto-run after chapter changes", L"Config Override 过关之后自动执行CFG文件", L"Config Override: run CFG after chapter changes [Settings]", L"缺陷修复与功能便利 > Config Override 过关之后自动执行CFG文件", L"Fixes and conveniences > Config Override: run CFG after chapter changes [Settings]", L"", {62, 0, 1}, false, false}, // Text_10b4b817
+    {L"当前预设", L"Current preset", L"Config Override 过关之后自动执行CFG文件", L"Config Override: run CFG after chapter changes [Settings]", L"缺陷修复与功能便利 > Config Override 过关之后自动执行CFG文件", L"Fixes and conveniences > Config Override: run CFG after chapter changes [Settings]", L"", {62, 0, 2}, false, false}, // Text_c7bd84a8
+    {L"重新扫描配置", L"Rescan configs", L"Config Override 过关之后自动执行CFG文件", L"Config Override: run CFG after chapter changes [Settings]", L"缺陷修复与功能便利 > Config Override 过关之后自动执行CFG文件", L"Fixes and conveniences > Config Override: run CFG after chapter changes [Settings]", L"", {62, 0, 3}, false, false}, // Text_74286f2a
+    {L"立即执行当前预设", L"Apply current preset now", L"Config Override 过关之后自动执行CFG文件", L"Config Override: run CFG after chapter changes [Settings]", L"缺陷修复与功能便利 > Config Override 过关之后自动执行CFG文件", L"Fixes and conveniences > Config Override: run CFG after chapter changes [Settings]", L"", {62, 0, 4}, false, false}, // Text_7e83357a
+    {L"过关前撤销旧预设写入", L"Restore old preset values before chapter changes", L"Config Override 过关之后自动执行CFG文件", L"Config Override: run CFG after chapter changes [Settings]", L"缺陷修复与功能便利 > Config Override 过关之后自动执行CFG文件", L"Fixes and conveniences > Config Override: run CFG after chapter changes [Settings]", L"", {62, 0, 5}, false, false}, // Text_e7f0cc90
+    {L"伤害数字", L"Damage numbers", L"伤害数字", L"Damage numbers", L"世界 HUD > 伤害数字", L"World HUD > Damage numbers", L"", {73, 0, 1}, false, false}, // ClientDmgNumToggle
+    {L"数字大小： 像素", L"Number size: px", L"伤害数字", L"Damage numbers", L"世界 HUD > 伤害数字", L"World HUD > Damage numbers", L"", {73, 0, 2}, false, false}, // ClientDmgNumSize
+    {L"暴击阈值1", L"Crit threshold 1", L"伤害数字", L"Damage numbers", L"世界 HUD > 伤害数字", L"World HUD > Damage numbers", L"", {73, 0, 3}, false, false}, // DmgCritThreshPageRow
+    {L"暴击阈值2 >", L"Crit threshold 2 >", L"伤害数字", L"Damage numbers", L"世界 HUD > 伤害数字", L"World HUD > Damage numbers", L"", {73, 0, 4}, false, false}, // DmgCritThresh2PageRow
+    {L"运动轨迹", L"Motion", L"伤害数字", L"Damage numbers", L"世界 HUD > 伤害数字", L"World HUD > Damage numbers", L"", {73, 0, 5}, false, false}, // DmgMotionRow
     {L"3D 伤害与击杀", L"3D Damage and Kills", L"3D 伤害数字与击杀计数", L"3D Damage Numbers and Kills [Settings]", L"命中反馈 > 3D 伤害数字与击杀计数", L"Hit feedback > 3D Damage Numbers and Kills [Settings]", L"", {157, 0, 1}, false, false}, // ScriptDamageKillToggle
     {L"飘字内容", L"Floating effects", L"3D 伤害数字与击杀计数", L"3D Damage Numbers and Kills [Settings]", L"命中反馈 > 3D 伤害数字与击杀计数", L"Hit feedback > 3D Damage Numbers and Kills [Settings]", L"", {157, 0, 2}, false, false}, // ScriptDamageKillMode
     {L"伤害显示方式", L"Damage display", L"3D 伤害数字与击杀计数", L"3D Damage Numbers and Kills [Settings]", L"命中反馈 > 3D 伤害数字与击杀计数", L"Hit feedback > 3D Damage Numbers and Kills [Settings]", L"", {157, 0, 3}, false, false}, // ScriptDamageKillStyle
@@ -719,7 +946,49 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"击杀统计模式", L"Kill counter mode", L"3D 伤害数字与击杀计数", L"3D Damage Numbers and Kills [Settings]", L"命中反馈 > 3D 伤害数字与击杀计数", L"Hit feedback > 3D Damage Numbers and Kills [Settings]", L"", {157, 0, 6}, false, false}, // ScriptDamageKillCounterMode
     {L"特感与 Boss 血量环", L"Special and boss health rings", L"3D 伤害数字与击杀计数", L"3D Damage Numbers and Kills [Settings]", L"命中反馈 > 3D 伤害数字与击杀计数", L"Hit feedback > 3D Damage Numbers and Kills [Settings]", L"", {157, 0, 7}, false, false}, // ScriptDamageKillRings
     {L"重置击杀栏位置", L"Reset kill counter position", L"3D 伤害数字与击杀计数", L"3D Damage Numbers and Kills [Settings]", L"命中反馈 > 3D 伤害数字与击杀计数", L"Hit feedback > 3D Damage Numbers and Kills [Settings]", L"", {157, 0, 8}, false, false}, // ScriptDamageKillResetPosition
+    {L"禁用所有色彩校正", L"Disable all color correction", L"强制移除地图狗屎滤镜", L"Force map color filters off [Settings]", L"战斗增强与视听优化 > 强制 Cvar 修改 > 强制移除地图狗屎滤镜", L"Combat, audio and visuals > Force Cvar overrides [Settings] > Force map color filters off [Settings]", L"", {46, 0, 1}, false, false}, // Text_4300f822
+    {L"仅禁用地图内的色彩校正实体", L"Disable map color-correction entities only", L"强制移除地图狗屎滤镜", L"Force map color filters off [Settings]", L"战斗增强与视听优化 > 强制 Cvar 修改 > 强制移除地图狗屎滤镜", L"Combat, audio and visuals > Force Cvar overrides [Settings] > Force map color filters off [Settings]", L"", {46, 0, 2}, false, false}, // Text_784cf076
+    {L"关闭空间混响与回声环境音", L"Disable environmental reverb and echo", L"优化听声辨位", L"Clearer hearing [settings]", L"更强大的音量调节系统 > 优化听声辨位", L"Audio volume mixer > Clearer hearing [settings]", L"", {57, 0, 1}, false, false}, // Text_3c038245
+    {L"一并关闭整体音效处理", L"Also disable all DSP effects", L"优化听声辨位", L"Clearer hearing [settings]", L"更强大的音量调节系统 > 优化听声辨位", L"Audio volume mixer > Clearer hearing [settings]", L"", {57, 0, 2}, false, false}, // Text_b93f7f8f
+    {L"枪声听感增强", L"Gunshot feel", L"枪声听感增强，即Gunshot Feel", L"Gunshot feel", L"战斗增强与视听优化 > 枪声听感增强，即Gunshot Feel", L"Combat, audio and visuals > Gunshot feel", L"", {127, 0, 1}, false, false}, // ScriptGunFeelMaster
+    {L"处理方法", L"Treatment", L"枪声听感增强，即Gunshot Feel", L"Gunshot feel", L"战斗增强与视听优化 > 枪声听感增强，即Gunshot Feel", L"Combat, audio and visuals > Gunshot feel", L"", {127, 0, 2}, false, false}, // ScriptGunFeelPreset
+    {L"叠层强度", L"Layer strength", L"枪声听感增强，即Gunshot Feel", L"Gunshot feel", L"战斗增强与视听优化 > 枪声听感增强，即Gunshot Feel", L"Combat, audio and visuals > Gunshot feel", L"", {127, 0, 3}, false, false}, // ScriptGunFeelGain
+    {L"显示特感血条", L"Show SI health bars", L"特感血条", L"SI health bars", L"世界 HUD > 特感血条", L"World HUD > SI health bars", L"", {43, 0, 1}, false, false}, // Text_7d584006
+    {L"简洁模式", L"Compact mode", L"特感血条", L"SI health bars", L"世界 HUD > 特感血条", L"World HUD > SI health bars", L"", {43, 0, 2}, false, false}, // Text_a7ea8762
+    {L"大幅降低无声特感发生的概率", L"Reduce silent special infected", L"大幅降低无声特感发生的概率", L"Reduce silent special infected [Settings]", L"缺陷修复与功能便利 > 大幅降低无声特感发生的概率", L"Fixes and conveniences > Reduce silent special infected [Settings]", L"", {56, 0, 1}, false, false}, // Text_b08abdc8
+    {L"近距离再次补发提示音", L"Play another cue at close range", L"大幅降低无声特感发生的概率", L"Reduce silent special infected [Settings]", L"缺陷修复与功能便利 > 大幅降低无声特感发生的概率", L"Fixes and conveniences > Reduce silent special infected [Settings]", L"", {56, 0, 2}, false, false}, // Text_6439f545
+    {L"补发音效来源", L"Extra sound source", L"大幅降低无声特感发生的概率", L"Reduce silent special infected [Settings]", L"缺陷修复与功能便利 > 大幅降低无声特感发生的概率", L"Fixes and conveniences > Reduce silent special infected [Settings]", L"", {56, 0, 3}, false, false}, // Text_6592ddcd
+    {L"显示踉跄提示", L"Show stagger indicator", L"特感硬直 / 踉跄提示", L"SI stun / stagger indicator", L"世界 HUD > 特感硬直 / 踉跄提示", L"World HUD > SI stun / stagger indicator", L"", {51, 0, 1}, false, false}, // Text_83cd1191
+    {L"显示样式", L"Display style", L"特感硬直 / 踉跄提示", L"SI stun / stagger indicator", L"世界 HUD > 特感硬直 / 踉跄提示", L"World HUD > SI stun / stagger indicator", L"", {51, 0, 2}, false, false}, // Text_14f381a3
+    {L"样式", L"Style", L"图形化弹药显示 HUD", L"Graphic ammo HUD", L"战斗信息可视化 > 图形化弹药显示 HUD", L"Combat information > Graphic ammo HUD", L"", {72, 0, 1}, false, false}, // AmmoGfxModeRow
+    {L"大小", L"Size", L"图形化弹药显示 HUD", L"Graphic ammo HUD", L"战斗信息可视化 > 图形化弹药显示 HUD", L"Combat information > Graphic ammo HUD", L"", {72, 0, 2}, false, false}, // AmmoGfxScaleRow
+    {L"显示队友投掷物提示 HUD", L"Show teammate throwable alert HUD", L"队友投掷物提示 HUD", L"Teammate throwable alert HUD", L"战斗信息可视化 > 队友投掷物提示 HUD", L"Combat information > Teammate throwable alert HUD", L"", {44, 0, 1}, false, false}, // Text_ca41d479
+    {L"启用修改人机名字", L"Enable custom bot names", L"修改人机名字", L"Rename bots [Settings]", L"缺陷修复与功能便利 > 修改人机名字", L"Fixes and conveniences > Rename bots [Settings]", L"", {47, 0, 1}, false, false}, // Text_9c1650df
+    {L"Nick", L"Nick", L"修改人机名字", L"Rename bots [Settings]", L"缺陷修复与功能便利 > 修改人机名字", L"Fixes and conveniences > Rename bots [Settings]", L"", {47, 0, 2}, false, false}, // Text_6930b354
+    {L"Rochelle", L"Rochelle", L"修改人机名字", L"Rename bots [Settings]", L"缺陷修复与功能便利 > 修改人机名字", L"Fixes and conveniences > Rename bots [Settings]", L"", {47, 0, 3}, false, false}, // Text_6930b354
+    {L"Coach", L"Coach", L"修改人机名字", L"Rename bots [Settings]", L"缺陷修复与功能便利 > 修改人机名字", L"Fixes and conveniences > Rename bots [Settings]", L"", {47, 0, 4}, false, false}, // Text_6930b354
+    {L"Ellis", L"Ellis", L"修改人机名字", L"Rename bots [Settings]", L"缺陷修复与功能便利 > 修改人机名字", L"Fixes and conveniences > Rename bots [Settings]", L"", {47, 0, 5}, false, false}, // Text_6930b354
+    {L"Bill", L"Bill", L"修改人机名字", L"Rename bots [Settings]", L"缺陷修复与功能便利 > 修改人机名字", L"Fixes and conveniences > Rename bots [Settings]", L"", {47, 0, 6}, false, false}, // Text_6930b354
+    {L"Zoey", L"Zoey", L"修改人机名字", L"Rename bots [Settings]", L"缺陷修复与功能便利 > 修改人机名字", L"Fixes and conveniences > Rename bots [Settings]", L"", {47, 0, 7}, false, false}, // Text_6930b354
+    {L"Francis", L"Francis", L"修改人机名字", L"Rename bots [Settings]", L"缺陷修复与功能便利 > 修改人机名字", L"Fixes and conveniences > Rename bots [Settings]", L"", {47, 0, 8}, false, false}, // Text_6930b354
+    {L"Louis", L"Louis", L"修改人机名字", L"Rename bots [Settings]", L"缺陷修复与功能便利 > 修改人机名字", L"Fixes and conveniences > Rename bots [Settings]", L"", {47, 0, 9}, false, false}, // Text_6930b354
+    {L"聚光灯夜视", L"Spotlight night vision", L"聚光灯夜视", L"Spotlight night vision [Settings]", L"战斗增强与视听优化 > 聚光灯夜视", L"Combat, audio and visuals > Spotlight night vision [Settings]", L"", {38, 0, 1}, false, false}, // Text_9d962b16
+    {L"亮度", L"Brightness", L"聚光灯夜视", L"Spotlight night vision [Settings]", L"战斗增强与视听优化 > 聚光灯夜视", L"Combat, audio and visuals > Spotlight night vision [Settings]", L"", {38, 0, 2}, false, false}, // Text_89e8fe9b
+    {L"光圈范围", L"Light radius", L"聚光灯夜视", L"Spotlight night vision [Settings]", L"战斗增强与视听优化 > 聚光灯夜视", L"Combat, audio and visuals > Spotlight night vision [Settings]", L"", {38, 0, 3}, false, false}, // Text_7df2f610
+    {L"红色 R", L"Red R", L"聚光灯夜视", L"Spotlight night vision [Settings]", L"战斗增强与视听优化 > 聚光灯夜视", L"Combat, audio and visuals > Spotlight night vision [Settings]", L"", {38, 0, 4}, false, false}, // Text_9ffd8f3d
+    {L"绿色 G", L"Green G", L"聚光灯夜视", L"Spotlight night vision [Settings]", L"战斗增强与视听优化 > 聚光灯夜视", L"Combat, audio and visuals > Spotlight night vision [Settings]", L"", {38, 0, 5}, false, false}, // Text_b3e4bae4
+    {L"蓝色 B", L"Blue B", L"聚光灯夜视", L"Spotlight night vision [Settings]", L"战斗增强与视听优化 > 聚光灯夜视", L"Combat, audio and visuals > Spotlight night vision [Settings]", L"", {38, 0, 6}, false, false}, // Text_1a05a889
+    {L"自然白预设", L"Natural white preset", L"聚光灯夜视", L"Spotlight night vision [Settings]", L"战斗增强与视听优化 > 聚光灯夜视", L"Combat, audio and visuals > Spotlight night vision [Settings]", L"", {38, 0, 7}, false, false}, // Text_6a7d6f80
+    {L"暖白预设", L"Warm white preset", L"聚光灯夜视", L"Spotlight night vision [Settings]", L"战斗增强与视听优化 > 聚光灯夜视", L"Combat, audio and visuals > Spotlight night vision [Settings]", L"", {38, 0, 8}, false, false}, // Text_4372f4b3
+    {L"冷白预设", L"Cool white preset", L"聚光灯夜视", L"Spotlight night vision [Settings]", L"战斗增强与视听优化 > 聚光灯夜视", L"Combat, audio and visuals > Spotlight night vision [Settings]", L"", {38, 0, 9}, false, false}, // Text_1ed0f986
     {L"刷新 Steam 生涯数据", L"Refresh Steam career data", kMenuDiscoverySummaries[19].text.chinese, L"View Steam career, weapon and game-mode statistics.", L"L4D2生涯档案", L"L4D2 career archive", L"", {53, 0, 1}, false, false}, // Text_303c716f
+    {L"背景颜色", L"Background color", L"面板样式", L"Panel style [Settings]", L"战斗信息可视化 > TAB 计分面板 HUD > 面板样式", L"Combat information > Skeeto TAB Board HUD > Panel style [Settings]", L"", {82, 0, 1}, false, false}, // PanelStyleBgRow
+    {L"背景不透明度", L"Background opacity", L"面板样式", L"Panel style [Settings]", L"战斗信息可视化 > TAB 计分面板 HUD > 面板样式", L"Combat information > Skeeto TAB Board HUD > Panel style [Settings]", L"", {82, 0, 2}, false, false}, // PanelStyleAlphaRow
+    {L"强调 / 高亮色", L"Accent / highlight", L"面板样式", L"Panel style [Settings]", L"战斗信息可视化 > TAB 计分面板 HUD > 面板样式", L"Combat information > Skeeto TAB Board HUD > Panel style [Settings]", L"", {82, 0, 3}, false, false}, // PanelStyleAccentRow
+    {L"文字颜色", L"Text color", L"面板样式", L"Panel style [Settings]", L"战斗信息可视化 > TAB 计分面板 HUD > 面板样式", L"Combat information > Skeeto TAB Board HUD > Panel style [Settings]", L"", {82, 0, 4}, false, false}, // PanelStyleTextRow
+    {L"边框", L"Border", L"面板样式", L"Panel style [Settings]", L"战斗信息可视化 > TAB 计分面板 HUD > 面板样式", L"Combat information > Skeeto TAB Board HUD > Panel style [Settings]", L"", {82, 0, 5}, false, false}, // PanelStyleBorderRow
+    {L"行斑马纹", L"Row stripes", L"面板样式", L"Panel style [Settings]", L"战斗信息可视化 > TAB 计分面板 HUD > 面板样式", L"Combat information > Skeeto TAB Board HUD > Panel style [Settings]", L"", {82, 0, 6}, false, false}, // PanelStyleZebraRow
+    {L"恢复默认样式", L"Reset style to default", L"面板样式", L"Panel style [Settings]", L"战斗信息可视化 > TAB 计分面板 HUD > 面板样式", L"Combat information > Skeeto TAB Board HUD > Panel style [Settings]", L"", {82, 0, 7}, false, false}, // PanelStyleReset
     {L"背景颜色", L"Background color", L"面板样式", L"Panel style [Settings]", L"战斗信息可视化 > 章节结算面板 HUD > 面板样式", L"Combat information > Chapter Stats Panel HUD > Panel style [Settings]", L"", {83, 0, 1}, false, false}, // PanelStyleBgRow
     {L"背景不透明度", L"Background opacity", L"面板样式", L"Panel style [Settings]", L"战斗信息可视化 > 章节结算面板 HUD > 面板样式", L"Combat information > Chapter Stats Panel HUD > Panel style [Settings]", L"", {83, 0, 2}, false, false}, // PanelStyleAlphaRow
     {L"强调 / 高亮色", L"Accent / highlight", L"面板样式", L"Panel style [Settings]", L"战斗信息可视化 > 章节结算面板 HUD > 面板样式", L"Combat information > Chapter Stats Panel HUD > Panel style [Settings]", L"", {83, 0, 3}, false, false}, // PanelStyleAccentRow
@@ -727,12 +996,12 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"边框", L"Border", L"面板样式", L"Panel style [Settings]", L"战斗信息可视化 > 章节结算面板 HUD > 面板样式", L"Combat information > Chapter Stats Panel HUD > Panel style [Settings]", L"", {83, 0, 5}, false, false}, // PanelStyleBorderRow
     {L"行斑马纹", L"Row stripes", L"面板样式", L"Panel style [Settings]", L"战斗信息可视化 > 章节结算面板 HUD > 面板样式", L"Combat information > Chapter Stats Panel HUD > Panel style [Settings]", L"", {83, 0, 6}, false, false}, // PanelStyleZebraRow
     {L"恢复默认样式", L"Reset style to default", L"面板样式", L"Panel style [Settings]", L"战斗信息可视化 > 章节结算面板 HUD > 面板样式", L"Combat information > Chapter Stats Panel HUD > Panel style [Settings]", L"", {83, 0, 7}, false, false}, // PanelStyleReset
-    {L"缓存搬运", L"Cache offload", L"缓存搬运", L"Cache offload", L"缓存搬运", L"Cache offload", L"", {114, 0, 1}, false, false}, // CacheOffloadToggle
-    {L"回收已搬运缓存", L"Reclaim offloaded cache", L"缓存搬运", L"Cache offload", L"缓存搬运", L"Cache offload", L"", {114, 0, 2}, false, false}, // CacheOffloadReclaim
-    {L"输出缓存状态到控制台", L"Print cache status to console", L"缓存搬运", L"Cache offload", L"缓存搬运", L"Cache offload", L"", {114, 0, 3}, false, false}, // CacheOffloadStatusAction
-    {L"缓存搬运 HUD", L"Cache offload HUD", L"缓存搬运", L"Cache offload", L"缓存搬运", L"Cache offload", L"", {114, 0, 4}, false, false}, // CacheHudToggle
-    {L"整体", L"Scale", L"缓存搬运", L"Cache offload", L"缓存搬运", L"Cache offload", L"", {114, 0, 5}, false, false}, // CacheHudSize
-    {L"复位 HUD 位置（右上）", L"Reset HUD position (top right)", L"缓存搬运", L"Cache offload", L"缓存搬运", L"Cache offload", L"", {114, 0, 6}, false, false}, // CacheHudReset
+    {L"缓存搬运", L"Cache offload", L"缓存搬运", L"Cache offload [Settings]", L"防闪退功能集成 > 缓存搬运", L"Crash prevention > Cache offload [Settings]", L"", {114, 0, 1}, false, false}, // CacheOffloadToggle
+    {L"回收已搬运缓存", L"Reclaim offloaded cache", L"缓存搬运", L"Cache offload [Settings]", L"防闪退功能集成 > 缓存搬运", L"Crash prevention > Cache offload [Settings]", L"", {114, 0, 2}, false, false}, // CacheOffloadReclaim
+    {L"输出缓存状态到控制台", L"Print cache status to console", L"缓存搬运", L"Cache offload [Settings]", L"防闪退功能集成 > 缓存搬运", L"Crash prevention > Cache offload [Settings]", L"", {114, 0, 3}, false, false}, // CacheOffloadStatusAction
+    {L"缓存搬运 HUD", L"Cache offload HUD", L"缓存搬运", L"Cache offload [Settings]", L"防闪退功能集成 > 缓存搬运", L"Crash prevention > Cache offload [Settings]", L"", {114, 0, 4}, false, false}, // CacheHudToggle
+    {L"整体", L"Scale", L"缓存搬运", L"Cache offload [Settings]", L"防闪退功能集成 > 缓存搬运", L"Crash prevention > Cache offload [Settings]", L"", {114, 0, 5}, false, false}, // CacheHudSize
+    {L"复位 HUD 位置（右上）", L"Reset HUD position (top right)", L"缓存搬运", L"Cache offload [Settings]", L"防闪退功能集成 > 缓存搬运", L"Crash prevention > Cache offload [Settings]", L"", {114, 0, 6}, false, false}, // CacheHudReset
     {L"第三人称弹道修正", L"Third-person aim correction", L"第三人称弹道修正，即Third Person Aim Fix", L"Third Person Aim Fix [Settings]", L"Vscript功能客户端化 > 第三人称弹道修正，即Third Person Aim Fix", L"Skeetoscript > Third Person Aim Fix [Settings]", L"", {115, 0, 1}, false, false}, // TpsAimToggle
     {L"Anti-Anti-Cheat轻量反作弊对抗", L"Anti-Anti-Cheat lightweight countermeasures", L"第三人称弹道修正，即Third Person Aim Fix", L"Third Person Aim Fix [Settings]", L"Vscript功能客户端化 > 第三人称弹道修正，即Third Person Aim Fix", L"Skeetoscript > Third Person Aim Fix [Settings]", L"", {115, 0, 2}, false, false}, // TpsAimAacToggle
     {L"复位聊天框位置", L"Reset chat position", L"复位聊天框位置", L"Reset chat position", L"Skeeto", L"Skeeto", L"", {133, 0, 1}, false, false}, // NativeUiPositionReset
@@ -835,43 +1104,42 @@ static constexpr skmenufind::Entry kMenuDiscoveryEntries[] = {
     {L"编辑小地图位置", L"Edit minimap position", L"小地图显示与布局", L"Minimap display and layout [Settings]", L"小地图导航与物资提示 > 小地图显示与布局", L"Minimap, routes and supplies > Minimap display and layout [Settings]", L"", {85, 1, 4}, false, false}, // NavEdit
     {L"重新读取 NAV", L"Reload NAV", L"路线导航与安全屋", L"Route guidance and safehouse [Settings]", L"小地图导航与物资提示 > 路线导航与安全屋", L"Minimap, routes and supplies > Route guidance and safehouse [Settings]", L"", {86, 0, 4}, false, false}, // NavReload
     {L"调整路线提示 HUD 位置", L"Adjust route HUD position", L"路线导航与安全屋", L"Route guidance and safehouse [Settings]", L"小地图导航与物资提示 > 路线导航与安全屋", L"Minimap, routes and supplies > Route guidance and safehouse [Settings]", L"", {86, 0, 7}, false, false}, // NavWorldEdit
-    {L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 0, 1}, false, false}, // RadarItem1
-    {L"电击器", L"Defibrillator", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 0, 2}, false, false}, // RadarItem2
-    {L"止痛药", L"Pain pills", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 0, 3}, false, false}, // RadarItem3
-    {L"肾上腺素", L"Adrenaline", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 0, 4}, false, false}, // RadarItem4
-    {L"燃烧瓶", L"Molotov", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 0, 5}, false, false}, // RadarItem5
-    {L"土制炸弹", L"Pipe bomb", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 0, 6}, false, false}, // RadarItem6
-    {L"胆汁", L"Bile jar", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 0, 7}, false, false}, // RadarItem7
-    {L"弹药堆", L"Ammo pile", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 0, 8}, false, false}, // RadarItem8
-    {L"镭射", L"Laser sight", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 0, 9}, false, false}, // RadarItem9
-    {L"未知武器", L"Unknown weapon", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 1, 1}, false, false}, // RadarItem10
-    {L"AK47", L"AK-47", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 1, 2}, false, false}, // RadarItem11
-    {L"M16", L"M16", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 1, 3}, false, false}, // RadarItem12
-    {L"军用狙击枪", L"Military sniper", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 1, 4}, false, false}, // RadarItem13
-    {L"猎枪", L"Hunting rifle", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 1, 5}, false, false}, // RadarItem14
-    {L"消音冲锋枪", L"MAC-10", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 1, 6}, false, false}, // RadarItem15
-    {L"UZI", L"UZI", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 1, 7}, false, false}, // RadarItem16
-    {L"AWP", L"AWP", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 1, 8}, false, false}, // RadarItem17
-    {L"Scout", L"Scout", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 1, 9}, false, false}, // RadarItem18
-    {L"SCAR", L"SCAR", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 2, 1}, false, false}, // RadarItem19
-    {L"榴弹发射器", L"Grenade launcher", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 2, 2}, false, false}, // RadarItem20
-    {L"M60", L"M60", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 2, 3}, false, false}, // RadarItem21
-    {L"手枪", L"Pistol", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 2, 4}, false, false}, // RadarItem22
-    {L"沙鹰", L"Magnum", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 2, 5}, false, false}, // RadarItem23
-    {L"木喷", L"Pump shotgun", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 2, 6}, false, false}, // RadarItem24
-    {L"铁喷", L"Chrome shotgun", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 2, 7}, false, false}, // RadarItem25
-    {L"连喷", L"Auto shotgun", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 2, 8}, false, false}, // RadarItem26
-    {L"SPAS", L"SPAS", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 2, 9}, false, false}, // RadarItem27
-    {L"MP5", L"MP5", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 3, 1}, false, false}, // RadarItem28
-    {L"SG552", L"SG552", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 3, 2}, false, false}, // RadarItem29
-    {L"近战", L"Melee", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 3, 3}, false, false}, // RadarItem30
-    {L"电锯", L"Chainsaw", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 3, 4}, false, false}, // RadarItem31
-    {L"油桶", L"Gas can", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 3, 5}, false, false}, // RadarItem32
-    {L"烟花盒", L"Fireworks crate", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 3, 6}, false, false}, // RadarItem33
-    {L"终点安全屋", L"End safehouse", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 3, 7}, false, false}, // RadarItem34
-    {L"可乐", L"Cola", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 3, 8}, false, false}, // RadarItem35
-    {L"侏儒", L"Gnome", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 3, 9}, false, false}, // RadarItem36
-    {L"高爆弹", L"Explosive ammo", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 4, 1}, false, false}, // RadarItem37
-    {L"燃烧弹", L"Incendiary ammo", L"医疗包", L"First aid kit", L"医疗包", L"First aid kit", L"", {117, 4, 2}, false, false}, // RadarItem38
-    {L"Tank计数模式", L"Tank count mode", L"单独开关", L"Individual toggles [Settings]", L"战斗信息可视化 > 击杀统计 HUD > 单独开关", L"Combat information > Kill counter HUD > Individual toggles [Settings]", L"", {6, 0, 9}, false, false}, // ElimTankModeRow
+    {L"医疗包", L"First aid kit", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 0, 1}, false, false}, // RadarItem1
+    {L"电击器", L"Defibrillator", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 0, 2}, false, false}, // RadarItem2
+    {L"止痛药", L"Pain pills", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 0, 3}, false, false}, // RadarItem3
+    {L"肾上腺素", L"Adrenaline", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 0, 4}, false, false}, // RadarItem4
+    {L"燃烧瓶", L"Molotov", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 0, 5}, false, false}, // RadarItem5
+    {L"土制炸弹", L"Pipe bomb", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 0, 6}, false, false}, // RadarItem6
+    {L"胆汁", L"Bile jar", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 0, 7}, false, false}, // RadarItem7
+    {L"弹药堆", L"Ammo pile", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 0, 8}, false, false}, // RadarItem8
+    {L"镭射", L"Laser sight", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 0, 9}, false, false}, // RadarItem9
+    {L"未知武器", L"Unknown weapon", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 1, 1}, false, false}, // RadarItem10
+    {L"AK47", L"AK-47", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 1, 2}, false, false}, // RadarItem11
+    {L"M16", L"M16", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 1, 3}, false, false}, // RadarItem12
+    {L"军用狙击枪", L"Military sniper", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 1, 4}, false, false}, // RadarItem13
+    {L"猎枪", L"Hunting rifle", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 1, 5}, false, false}, // RadarItem14
+    {L"消音冲锋枪", L"MAC-10", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 1, 6}, false, false}, // RadarItem15
+    {L"UZI", L"UZI", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 1, 7}, false, false}, // RadarItem16
+    {L"AWP", L"AWP", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 1, 8}, false, false}, // RadarItem17
+    {L"Scout", L"Scout", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 1, 9}, false, false}, // RadarItem18
+    {L"SCAR", L"SCAR", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 2, 1}, false, false}, // RadarItem19
+    {L"榴弹发射器", L"Grenade launcher", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 2, 2}, false, false}, // RadarItem20
+    {L"M60", L"M60", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 2, 3}, false, false}, // RadarItem21
+    {L"手枪", L"Pistol", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 2, 4}, false, false}, // RadarItem22
+    {L"沙鹰", L"Magnum", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 2, 5}, false, false}, // RadarItem23
+    {L"木喷", L"Pump shotgun", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 2, 6}, false, false}, // RadarItem24
+    {L"铁喷", L"Chrome shotgun", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 2, 7}, false, false}, // RadarItem25
+    {L"连喷", L"Auto shotgun", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 2, 8}, false, false}, // RadarItem26
+    {L"SPAS", L"SPAS", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 2, 9}, false, false}, // RadarItem27
+    {L"MP5", L"MP5", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 3, 1}, false, false}, // RadarItem28
+    {L"SG552", L"SG552", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 3, 2}, false, false}, // RadarItem29
+    {L"近战", L"Melee", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 3, 3}, false, false}, // RadarItem30
+    {L"电锯", L"Chainsaw", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 3, 4}, false, false}, // RadarItem31
+    {L"油桶", L"Gas can", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 3, 5}, false, false}, // RadarItem32
+    {L"烟花盒", L"Fireworks crate", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 3, 6}, false, false}, // RadarItem33
+    {L"终点安全屋", L"End safehouse", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 3, 7}, false, false}, // RadarItem34
+    {L"可乐", L"Cola", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 3, 8}, false, false}, // RadarItem35
+    {L"侏儒", L"Gnome", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 3, 9}, false, false}, // RadarItem36
+    {L"高爆弹", L"Explosive ammo", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 4, 1}, false, false}, // RadarItem37
+    {L"燃烧弹", L"Incendiary ammo", L"物品", L"Items [Settings]", L"物资雷达 > 物品", L"Supply radar > Items [Settings]", L"", {117, 4, 2}, false, false}, // RadarItem38
 };

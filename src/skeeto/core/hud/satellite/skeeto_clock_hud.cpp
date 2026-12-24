@@ -258,9 +258,7 @@ bool ClockHudMenuKey(int digit) {
 		g_optClock = !g_optClock;
 		break;
 	case ClockHudMenuAction::AdjustScale:
-		g_clockScale = MenuHudScaleCycle(g_clockScale, kHudScaleMin, kHudScaleMax, kHudScaleStep);
-		g_clockScale = HudClampScale(g_clockScale);
-		break;
+		return MenuSelectChoice(digit);
 	case ClockHudMenuAction::ToggleTexture:
 		g_clockTexture = !g_clockTexture;
 		break;
